@@ -123750,8 +123750,8 @@ function craftVectorTurn(u){return globalThis.KS_TURN_VECTOR!==false&&globalThis
 // Returns the point to steer for, or null. The craft's own attack resumes when no round is closing.
 const MISSILE_EVADE=Object.freeze({range:4500,tgo:5,lead:2500});
 // 2026-11-28 (user「A が照準を切って、B の受動誘導の弾を外す判断を試験用に入れて、そしてミサイルを避ける動きと照準された時の反応と同じく本体にも入れて」):
-// the evasion above, the reaction to a lock (KS_LOCK_REACT) and the lock break below are the game's rule now; a simulator may switch
-// each off (= false). A craft reacts only to a craft's lock: a ship's sensors track every craft it engages (fleetAirStep), and a
+// the evasion above is the game's rule (a simulator may switch it off, = false); the reaction to a lock (KS_LOCK_REACT) and the lock
+// break below are in the game but off until switched on (true, 1 or '1'; see lockBreakOn). A craft reacts only to a craft's lock: a ship's sensors track every craft it engages (fleetAirStep), and a
 // bomber in its dive would otherwise only ever turn away.
 // The lock break: a craft that locks another (its radar lights it: the target is warned, and a passive anti-radiation round homes on
 // that light) drops its lock when such a round is closing on it within LOCK_BREAK.tgo seconds and arrives before its own guided
