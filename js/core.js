@@ -114588,7 +114588,7 @@ function settleMissileMounts(ship){if(!ship.fits.some(f=>FITS[f.k]?.msl&&missile
 function missileStatus(ship,invalid=new Set()){const byFit={};for(const p of missileCells(ship)){const V=partVolume(p),ratio=invalid.has(p.id)?0:clamp(V/Math.max(1e-9,p.requiredVolume),0,1);byFit[p.weaponId]={id:p.id,volume:V,required:p.requiredVolume,ratio,blocked:invalid.has(p.id)};}return byFit;}
 function chargingStatus(ship,invalid=new Set()){
  const byFit={},parts=new Map(weaponCapacitors(ship).flatMap(p=>p.weaponIds?p.weaponIds.map(id=>[id,p]):[[p.weaponId,p]])),ready=turretAllocationReady(ship);
- for(const f of ship.fits){if(!needsCapacitor(f)||f.float)continue;const p=parts.get(f.id),a=turretCompartment(ship,f,ready),blocked=!!p&&invalid.has(p.id),internalVolume=p&&!blocked&&ready&&p._allocationReady?Math.min(a.internalRequired,partVolume(p)*(isTrenchBatteryGroup(f)?weaponChargeSpec(f).targetVolume/Math.max(1e-9,p.targetVolume):1)):0,volume=Math.min(a.plannedVolume,a.housingUsed+internalVolume),q=weaponChargeSpec(f);byFit[f.id]={...a,id:p?.id??null,internalVolume,internalOccupiedVolume:a.embeddedVolume+internalVolume,volume,ratio:clamp(volume/Math.max(1e-9,q.volleyVolume),0,1),capacityRatio:clamp(volume/Math.max(1e-9,q.targetVolume),0,1),storedTT:volume*q.ttPerM3,blocked};}
+ for(const f of ship.fits){if(!needsCapacitor(f)||f.float)continue;const p=parts.get(f.id),a=turretCompartment(ship,f,ready),blocked=!!p&&invalid.has(p.id),internalVolume=p&&!blocked&&ready&&p._allocationReady?Math.min(a.internalRequired,partVolume(p)*(isTrenchBatteryGroup(f)?weaponChargeSpec(f).targetVolume/Math.max(1e-9,p.targetVolume):1)):0,volume=Math.min(a.plannedVolume,a.housingUsed+internalVolume),q=weaponChargeSpec(f);const fed=fitSpec(f).gunRule?.kind!=='laser'/* 2026-11-28 stage 1a (docs/gun-power-heat-spec-2026-11-28.md): a turbolaser's or ion cannon's room no longer sets its power or what it holds; each holds one volley (★) and fires at the power the ship shares out. The point-defence gas room keeps its rule. */;byFit[f.id]={...a,id:p?.id??null,internalVolume,internalOccupiedVolume:a.embeddedVolume+internalVolume,volume,ratio:fed?1:clamp(volume/Math.max(1e-9,q.volleyVolume),0,1),capacityRatio:fed?1:clamp(volume/Math.max(1e-9,q.targetVolume),0,1),storedTT:fed?q.volleyTT:volume*q.ttPerM3,blocked};}
  return byFit;
 }
 function outfittingStats(ship,S){
@@ -115380,6 +115380,27 @@ function gunModelBarrels(d){
   return {bore,outer:b.outerRadiusM>0?2*b.outerRadiusM:bore,length,full:full(b)/* a laser's barrel: root to muzzle as drawn */};});
 }
 function gunRuleKind(k,d){if((d.ion||0)>0)return 'ion';return /^pd$|^monCalPD$|^twin6MT$|^single500MT$/.test(k)?'laser':'turbolaser';/* 2026-11-25 (user「レーザーとターボレーザーの違いは『砲身のみでガスを別で置く』か『給電用の艦内区画が出来る』にして」「CR-90の単装中レーザーを軽ターボレーザー(100MT) 2連装と同じモデルの4連装は中ターボレーザー(200GT)に ハンマーヘッドは2連装中レーザーのみ200MTの軽ターボレーザーに」): single6MT, twin500MT, quad500MT and sphyrnaTwin500MT are turbolasers again, at the shots of GUN_RULES.turbolaserShot; their models are not changed. Earlier: *//* 2026-11-24 (user「500MT系は変えずに、『重レーザー』に変更。この口径通りのレーザーにして」): the corvettes' 500MT guns are heavy lasers by their drawn bores */}
+// 2026-11-28 (user decisions, docs/gun-power-heat-spec-2026-11-28.md, stage 1a): a turbolaser's or ion cannon's rate comes from the power
+// it can take, not from a charging room. A shot costs its charge plus a compression surcharge for its range (COMPRESSION_PER_10KM of
+// the charge per 10 km, ★). The turret's loss rises with its heat: w(f) = w0 + (W_MAX − w0) f², and the turret sheds R_TURRET × V × f
+// to the ship's cooling (V the volume its model encloses). The power it can take for ever is where heat in meets heat out:
+// P* = R_TURRET V ÷ (2 √(w0 (W_MAX − w0))), at fill √(w0 ÷ (W_MAX − w0)) and loss 2 w0. That is the gun's rated power: the ship shares
+// its plant among the guns firing in proportion to it. R_TURRET (★) is set so the ISD 175 TT twin turret, at the power it had
+// before this change (5.62e23 W), held a fill of 0.5. The gas change after each shot and the cartridge change are gone (user「ガスの
+// 交換時間は無くす」); the point-defence cartridge is a rule of its own and stays.
+const GUN_HEAT=Object.freeze({compressionPer10Km:.1,wMax:.5,rTurret:9.53e18/* W per m³ of turret model per unit fill (★) */,minVolumeM3:1});
+const TURRET_MODEL_VOLUME=new Map();
+function turretModelVolume(d){
+ const id=d?.asset,key=id||'';if(TURRET_MODEL_VOLUME.has(key))return TURRET_MODEL_VOLUME.get(key);let V=0;
+ try{const a=REFERENCE_ASSETS[id],m=a&&decodeReference(id);if(m&&Array.isArray(a.c)&&Array.isArray(a.size)){
+  const s=[(d.fm||a.size[0])/a.size[0],(d.hm||a.size[1])/a.size[1],(d.wm||a.size[2])/a.size[2]],P=i=>[(a.c[0]+m.pos[i*3]*a.size[0])*s[0],(a.c[1]+m.pos[i*3+1]*a.size[1])*s[1],(a.c[2]+m.pos[i*3+2]*a.size[2])*s[2]];
+  const tri=t=>{const p=P(m.idx[t]),q=P(m.idx[t+1]),r=P(m.idx[t+2]);return (p[0]*(q[1]*r[2]-q[2]*r[1])-p[1]*(q[0]*r[2]-q[2]*r[0])+p[2]*(q[0]*r[1]-q[1]*r[0]))/6;};
+  const comps=(a.components||[]).filter(c=>Number.isFinite(c.firstIndex)&&c.indices>0);
+  if(comps.length)for(const c of comps){let v=0;for(let t=c.firstIndex;t<c.firstIndex+c.indices;t+=3)v+=tri(t);V+=Math.abs(v);}
+  else{let v=0;for(let t=0;t<m.idx.length;t+=3)v+=tri(t);V=Math.abs(v);}}}catch(e){V=0;}
+ if(!(V>0))V=(d.fm||0)*(d.wm||0)*(d.hm||0)*.3/* no model: a third of its box (★) */;
+ V=Math.max(GUN_HEAT.minVolumeM3,V);TURRET_MODEL_VOLUME.set(key,V);return V;}
+function turretRatedPower(V,w0){const a=Math.max(1e-9,GUN_HEAT.wMax-w0),w=Math.max(1e-9,w0);return {powerW:GUN_HEAT.rTurret*V/(2*Math.sqrt(w*a)),fill:Math.sqrt(w/a),loss:2*w};}
 function applyGunRules(){
  for(const [k,d] of Object.entries(FITS)){
   if(d.cat!=='w'||d.craft||d.fixed&&!d.asset||d.msl||!(d.barrels>0)||!((d.tt||0)+(d.ion||0)>0)||!d.asset)continue;
@@ -115402,9 +115423,9 @@ function applyGunRules(){
    // bore)², each at least 1 (★ the two factors are ours: the length short in proportion, the bore by its area, as the
    // compression ratio is). The feed compartment grows by the same factor (weaponChargeSpec). It was: no hold at all.
    const coilShortK=kind==='ion'?1:Math.max(1,least/Math.max(1e-6,length)),boreShortK=kind==='ion'||!(drawn>0)?1:Math.max(1,(R.minBore/drawn)**2),feedK=coilShortK*boreShortK,holdM=turbolaserHoldM(kt,bore,Math.max(length,kind==='ion'?length:least));
-   const c=length/R.chargeLen,shotCharge=bolt*(1+c)*feedK,defaultVolume=bolt*n/CHARGE_TT_M3,rate=kind==='ion'?GUN_RULES.ion.chargePerM3*(d.fm*d.wm*d.hm+defaultVolume):R.chargePerM3*defaultVolume*feedK,chargeInterval=shotCharge/rate,gunRangeM=kind==='ion'?holdM:holdM+R.fadeM*Math.log(Math.max(1,kt/R.minKt)),gasS=kind==='turbolaser'?GUN_RULES.gas.baseS*gunRangeM/GUN_RULES.gas.baseRangeM:0,shots=kind==='turbolaser'?GUN_RULES.gas.cartridge[k]||0:0,interval=shots>0?chargeInterval+gasS/* a cartridge gun: N shots at the charge time, then N gas changes one after another */:chargeInterval+gasS/n/* each barrel's own period is its charge time (n turret shots) plus its gas change; the turret's shots come n to that period */,meanRate=shotCharge/interval,over=(1+c)*feedK-1;
-   rule={kind,boreM:bore,...(drawn>0&&drawn<bore?{drawnBoreM:drawn}:{}),barrelM:length,leastCoilM:least,shotKt:kt,holdM,rangeM:kind==='ion'?holdM:holdM+R.fadeM*Math.log(Math.max(1,kt/R.minKt)),shotChargeTT:shotCharge,chargeRateTT:meanRate,intervalS:interval,cycle:interval*n,...(gasS>0?{gasS,chargeIntervalS:chargeInterval,chargeRatePeakTT:rate}:{}),...(shots>0?{cartridgeShots:shots,fireS:chargeInterval*n,burstVolleys:shots/n,burstS:shots*chargeInterval,rechargeS:shots*gasS}:{}),heatFrac:R.heat*over/(1+over),...(feedK>1?{feedK,coilShortK,boreShortK}:{})};
-   d.cycle=rule.cycle;d.power=meanRate*TT;
+   const c=length/R.chargeLen,gunRangeM=kind==='ion'?holdM:holdM+R.fadeM*Math.log(Math.max(1,kt/R.minKt)),compression=1+GUN_HEAT.compressionPer10Km*gunRangeM/10000,shotCharge=bolt*(1+c)*feedK*compression,over=(1+c)*feedK*compression-1,w0=R.heat*over/(1+over),V=turretModelVolume(d),rated=turretRatedPower(V,w0),inputTT=rated.powerW/TT,meanRate=inputTT*(1-rated.loss)/* TT a second into the shots at the rated power */,interval=shotCharge/meanRate,gasS=0,shots=0;
+   rule={kind,boreM:bore,...(drawn>0&&drawn<bore?{drawnBoreM:drawn}:{}),barrelM:length,leastCoilM:least,shotKt:kt,holdM,rangeM:gunRangeM,shotChargeTT:shotCharge,compression,chargeRateTT:meanRate,intervalS:interval,cycle:interval*n,turretVolumeM3:V,ratedPowerW:rated.powerW,heatFill:rated.fill,coldLoss:w0,heatFrac:rated.loss/* the loss at the rated power: twice the cold loss */,...(feedK>1?{feedK,coilShortK,boreShortK}:{})};
+   d.cycle=rule.cycle;d.power=rated.powerW/* the input it draws at its rated power (stage 1a; it was the charge rate of its room) */;
   }
   d.gunRule=Object.freeze(rule);d.gunLegacy=legacy;
   const label=GUN_RULE_LABELS[k];if(label)Object.assign(d,label);
