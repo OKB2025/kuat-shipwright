@@ -111143,7 +111143,7 @@ function hullMaterialContains(ship,p,inside=inHull(ship,p)){if(ship.hatches.some
 // records). A design whose closed-door state has that key takes the area from the record, and the closed-door copy is not built again
 // (measured on the Imperial class: its performance calculation 68 → 39 s, its heap's peak 979 → 855 MB). Any change of the design
 // changes the key; the record is only a store of what this function works out. Raise the version when the area is worked out differently.
-const ARMORED_RECORD_VERSION=1;
+const ARMORED_RECORD_VERSION=2;
 function armoredRecordKey(json){let a=0x811c9dc5,b=0x9e3779b9;const fmix=x=>{x^=x>>>16;x=Math.imul(x,0x85ebca6b);x^=x>>>13;x=Math.imul(x,0xc2b2ae35);x^=x>>>16;return x>>>0;};
  const mix=v=>{const k=fmix(v>>>0);a=fmix((a^k)+0x6b43a9b5>>>0);b=fmix(Math.imul(b^k,0x01000193)+(a>>>3)>>>0);};const text=ARMORED_RECORD_VERSION+'|'+profileModelKey()+'|'+json;
  mix(text.length);for(let i=0;i<text.length;i+=2)mix(text.charCodeAt(i)|(i+1<text.length?text.charCodeAt(i+1)<<16:0));
@@ -111154,7 +111154,7 @@ function armoredMaterialArea(ship,currentArea){
  // Rebuilding an identical clone would repeat all room and surface clipping.
  if(!ship.hatches.some(h=>isSlidingHatch(ship,h)&&clamp(h.open??0,0,1)!==0))return currentArea;
  const state=serialize(ship);for(const h of state.hatches)if(isSlidingHatch(state,h))h.open=0;
- const key=JSON.stringify(state,(k,v)=>k==='airWings'||k==='structuralMaterial'||k==='armoredMaterial'?undefined:v);if(ship._armoredMaterial?.key===key)return ship._armoredMaterial.area;
+ const key=JSON.stringify(state,function(k,v){return k==='airWings'||k==='structuralMaterial'||k==='armoredMaterial'||k==='float'||k==='sourceKey'&&this?.footprintSegments!=null?undefined:v;})/* 2026-11-28 (record v2) a fit's float and an engine support's sourceKey are worked out again by remount and syncCompartments, so the saved design, the loaded one and the authoring build had three keys for one shape and the record was never used (Imperial computeStats 74.0 s → 74.4 s): they are left out */;if(ship._armoredMaterial?.key===key)return ship._armoredMaterial.area;
  const owner=ship._surfaceSource||ship,rkey=armoredRecordKey(key),kept=cleanArmoredRecord(owner._armoredRecord);
  if(kept&&kept.key===rkey){ship._armoredMaterial={key,area:kept.area};owner._armoredRecord=kept;return kept.area;}
  // The closed-door copy is rebuilt from scratch so the result never depends on
