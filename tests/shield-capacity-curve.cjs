@@ -19,3 +19,12 @@ test('ships share the curve: a CR90\'s field holds more, the recharge and the re
  assert.ok(k>2&&k<2.6,`CR90 ×${k}`);assert.ok(Math.abs(u.shieldMax-(p.shieldBuffer??0)*C.shieldBufferScale(p))<=1e-12*Math.max(1,u.shieldMax));
  const ven=JSON.parse(JSON.stringify(F.venator.p));assert.equal(C.shieldBufferScale(ven),C.fieldScale(ven));
 });
+// physics review 2026-11-28: the curve first drove the recharge rate and the reserve as well (one scale in shieldRechargeStep), so a
+// watt of shield power bought 7.5 times the energy on an X-wing. The capacity follows the curve; the recharge and the reserve do not.
+test('a recharge step: the rate and the reserve keep the field scale, the capacity takes the curve (X-wing and CR90)',()=>{
+ const xs=C.buildDesign('craft_xwing'),units=[['craft_xwing',JSON.parse(JSON.stringify(C.fleetProfile(C.computeStats(xs),xs.name,xs))),true],['cr90',JSON.parse(JSON.stringify(F.cr90.p)),false]];
+ for(const [k,p,craft] of units){const u=C.fleetUnit('a',k,p,0);u.shield=0;u.shF=1;const r=C.shieldRechargeStep(u,{},1),fs=C.fieldScale(p);
+  const want=(p.D||0)*fs*(craft?1:C.SHIELD_MODEL.returnK);assert.ok(Math.abs(r.generatedTT-want)<=1e-9*Math.max(1e-30,want),`${k}: recharge ${r.generatedTT} against ${want}`);
+  assert.ok(Math.abs(u.bankMax-(p.reserve||0)*fs)<=1e-9*Math.max(1e-30,u.bankMax),`${k}: reserve ${u.bankMax} against ${(p.reserve||0)*fs}`);
+  assert.ok(Math.abs(u.shieldMax-(p.shieldBuffer??0)*C.shieldBufferScale(p))<=1e-9*Math.max(1e-30,u.shieldMax),`${k}: capacity`);}
+});

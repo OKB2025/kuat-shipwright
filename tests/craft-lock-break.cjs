@@ -33,3 +33,11 @@ test('guiding its radar round the craft lights the target; with its lock off the
  {const {C,b,B}=duel({});delete b.lockWarn;B.missiles=[own()];C.fleetTick(B,.25,{});assert.equal(B.missiles[0]?.unguided,undefined,'still guided');assert.equal(b.lockWarn?.from,'a','the target is lit by its guidance');}
  {const {C,a,B}=duel({});a.lockOff=B.time+3;B.missiles=[own()];C.fleetTick(B,.25,{});assert.equal(B.missiles[0].unguided,true,'its launcher dropped the lock');}
 });
+// physics review 2026-11-28: the judgement ran only in the air step (every 3 s) and only for craft with stores left, so a craft guiding
+// its last radar round never dropped its lock. It is now made every tick by any craft guiding a radar round.
+test('a craft guiding its last radar round (no stores left) drops its lock within the tick a passive round comes close',()=>{
+ const {C,a,b,B}=duel({});a.stores=[];
+ const own={id:'r',salvo:'s',team:0,from:'a',target:'b',n:1,tt:.05,kind:'rmsl',ion:false,seekMode:'radar',semiActive:true,range:10000,traveled:0,pos:[-3000,0,0],vel:[600,0,0],s:600,life:20,launchClearance:0};
+ B.missiles=[own,passive(b,a,[1500,0,0],[-1500,0,0])];C.fleetTick(B,.25,{});
+ assert.ok(a.lockOff>B.time-.25,'it dropped its lock');assert.equal(B.missiles.find(m=>m.id==='r')?.unguided,true,'its own radar round lost its guidance');
+});
