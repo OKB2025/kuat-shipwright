@@ -113,7 +113,7 @@ test('actual reactor input charges empty shared banks and funds firing and weapo
   near(u.energy, u.surfaceLastFire.charged - u.surfaceLastFire.spent);
   // 2026-11-24 (user「艦内に行く熱は圧縮分のエネルギーの5%で」): a turbolaser's firing heat is 5% of the confinement's share of its
   // input, 0.05 x c / (1 + c) with c = barrel / 19 m, carried by the profile as weaponWaste (was HEAT.waste.weapon, 5% of the input).
-  {const r = C.FITS.monCal34.gunRule, c = r.barrelM / C.GUN_RULES.turbolaser.chargeLen; near(r.heatFrac, C.GUN_RULES.turbolaser.heat * c / (1 + c)); near(x.profile.weaponWaste, r.heatFrac); assert.ok(x.profile.weaponWaste < C.HEAT.waste.weapon);}
+  {const r = C.FITS.monCal34.gunRule, c = r.barrelM / C.GUN_RULES.turbolaser.chargeLen, o = (1 + c) * (r.feedK || 1) * (r.compression || 1) - 1; near(r.heatFrac, 2 * C.GUN_RULES.turbolaser.heat * o / (1 + o))/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): the shot carries the compression for its range (gunRule.compression) and the heat share is the loss at the rated power, twice the cold loss */; near(x.profile.weaponWaste, r.heatFrac); assert.ok(x.profile.weaponWaste < C.HEAT.waste.weapon);}
   near(u.ht.e.weapon, x.profile.weaponWaste * u.pw.wpn * dt);
   assert.ok(C.shipFuelAvailableEnergyJ(u) < beforeFuel);
   const depleted = unit(x.profile); depleted.energy = 0; depleted.surfaceBanks = Object.fromEntries(x.profile.surface.mounts.map(m => [m.id, 0]));

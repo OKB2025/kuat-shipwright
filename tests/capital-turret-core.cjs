@@ -29,7 +29,7 @@ test('nine capital entries use physical native models and exact per-barrel gun o
   // 2026-11-24 expectation changed (gun rules; docs/benchmarks/gun-rules-2026-11-24/expectation-changes.md): power is the charging
   // rate (gunRule.chargeRateTT × TT) and a cycle charges every barrel's shot with its confinement, E × (1 + barrel ÷ 19 m)
   // (was power = n × bolt × TT ÷ cycle).
-  assert.equal(d.cycle,d.gunRule.cycle);near(d.power,d.gunRule.chargeRateTT*C.TT,d.power*1e-12);near(d.power,n*d.gunRule.shotChargeTT*C.TT/d.cycle,d.power*1e-12);near(d.gunRule.shotChargeTT,bolt*(1+d.gunRule.barrelM/C.GUN_RULES.turbolaser.chargeLen),1e-9);
+  assert.equal(d.cycle,d.gunRule.cycle);near(d.power,d.gunRule.chargeRateTT*C.TT,d.power*1e-12);near(d.power,n*d.gunRule.shotChargeTT*C.TT/d.cycle,d.power*1e-12);near(d.gunRule.shotChargeTT,bolt*(1+d.gunRule.barrelM/C.GUN_RULES.turbolaser.chargeLen)*(d.gunRule.compression||1)/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md, user「射程分のプラスの圧縮電力」): a shot's charge also carries the compression for its range, gunRule.compression */,1e-9);
   near(C.weaponModelScale(k),1);assert.equal(C.weaponSizing(k).calibration,'capital-photo-family');
   vector([d.fm,d.hm,d.wm],a.size);assert.equal(d.casemate,false);assert.equal(d.fixed,false);assert.equal(C.fitCanRotate(k),true);
  }

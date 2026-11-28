@@ -12,7 +12,7 @@ test('catalog outputs follow the user (2 PT prow gun, 360 TT twins, 2.5 PT x2 bo
   // barrel's shot with its confinement, gunRule.shotChargeTT = E × (1 + barrel ÷ 19 m), at the charging rate (power = chargeRateTT × TT;
   // was power × cycle = the salvo's energy). munTwin's cycle is its charging time (gunRule.cycle; was 0.2 s).
   assert.equal(d.barrels,barrels,k);near(d.boltTT,bolt);near(d.tt,barrels*bolt);const r=d.gunRule;assert.equal(r.kind,'turbolaser',k);
-  near(d.power*d.cycle/C.TT,barrels*r.shotChargeTT,barrels*r.shotChargeTT*1e-12);near(r.shotChargeTT,bolt*(1+r.barrelM/C.GUN_RULES.turbolaser.chargeLen),bolt*1e-12);assert.equal(d.cycle,r.cycle);near(d.power,r.chargeRateTT*C.TT,d.power*1e-12);
+  near(d.power*d.cycle/C.TT,barrels*r.shotChargeTT,barrels*r.shotChargeTT*1e-12);near(r.shotChargeTT,bolt*(1+r.barrelM/C.GUN_RULES.turbolaser.chargeLen)*(r.compression||1)/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md, user「射程分のプラスの圧縮電力」): a shot's charge also carries the compression for its range, gunRule.compression */,bolt*1e-12);assert.equal(d.cycle,r.cycle);near(d.power,r.chargeRateTT*C.TT,d.power*1e-12);
   assert.equal(!!d.fixedMount,fixed,k);assert.equal(a.muzzlePoints.length,barrels,k+' a muzzle per barrel');
   if(k==='munTwin'){near(d.cycle,r.cycle);near(d.tt,.6);assert.equal(d.name,'腹部300GT 2連装速射砲');near(a.boltTT,.3);near(a.volleyTT,.6);}
   assert.ok(a.faces<=5000,k+' triangle budget');assert.equal(C.weaponModelScale({k}),1,k+' native model size');assert.equal(C.needsCapacitor({k}),true,k+' charges like any gun');}

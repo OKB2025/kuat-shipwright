@@ -24,7 +24,7 @@ test('maximum input and local heat match the existing shot-energy ledger at full
   // gunRule.rangeM (was its band's). Lasers keep their shots and the usual waste.
   const d=C.fitSpec({k}),q=C.weaponChargeSpec({k}),rating=C.weaponPreviewStats(k),r=d.gunRule,charged=r&&r.kind!=='laser',energy=C.weaponEnergy(d,charged?d.barrels*r.shotChargeTT:q.volleyTT),cycle=d.cycle||C.K.cycle;
   near(rating.maxPowerW,energy.inputJ/cycle);near(rating.maxHeatW,charged?r.heatFrac*energy.inputJ/cycle:energy.lossJ/cycle);near(rating.traverseDegS,C.weaponTraverseDegS(d));near(rating.rangeM,r?r.rangeM:C.GUN_BANDS[C.fitBand(d)].range);
-  if(charged)near(r.heatFrac,C.GUN_RULES.turbolaser.heat*(r.barrelM/C.GUN_RULES.turbolaser.chargeLen)/(1+r.barrelM/C.GUN_RULES.turbolaser.chargeLen));
+  if(charged){const o=(1+r.barrelM/C.GUN_RULES.turbolaser.chargeLen)*(r.feedK||1)*(r.compression||1)-1;near(r.heatFrac,2*C.GUN_RULES.turbolaser.heat*o/(1+o));}/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): the shot carries the compression for its range (gunRule.compression) and the heat share is the loss at the rated power, twice the cold loss */
  }
 });
 
