@@ -1,0 +1,16 @@
+== head-on: 4 x craft_xwing (A) vs 4 x craft_xwing (B), 40 runs: lost per run A 2.0 B 2.5; A wins 11, B wins 4, both lost 0, undecided in 300 s 25; mean time to decision 176.9 s; nearest 158.7 m; seconds on the other's tail A 203.1 B 95.3; seconds guns bearing A 215.4 B 112.9; greatest height off the start plane 5721.1 m; first shot at 95.2 s
+   missiles (KS_DOGFIGHT_STORES, guidance pn): fired 1517, hit 262, spent 1245, target lost first 8; lock warnings 3353, guidance lost (launcher lost sight) 404, locks broken for a passive round 935 [by team lockBreakT0 627, lockBreakT1 308, guidedLostT0 286, guidedLostT1 118], passive rounds that lost the light 625; friendly craft struck (KS_MSL_FF; steps a ready launch was held for a wingman in the line 26) 0, other enemy craft struck 0; proximity bursts (field met first) 262; heat seekers that lost the heat at the last 0; rounds {"T0:rmsl:passive":323,"T1:rmsl:passive":634,"T1:rmsl:radar":138,"T0:rmsl:radar":422}; steps flown by guidance {"pn":18511}
+0s d=7387 A(306,3,5 hdg 6° 1220m/s) B(7694,3,-5 hdg -174° 1220m/s)
+5s d=1972 A(5195,59,1931 hdg 59° 900m/s) B(3258,158,1581 hdg -159° 889m/s)
+10s d=1094 A(4440,769,4687 hdg 130° 554m/s) B(3710,1547,4446 hdg 45° 538m/s)
+15s d=1068 A(3827,2189,5632 hdg 1° 338m/s) B(4797,2141,6076 hdg 117° 345m/s)
+20s d=924 A(4623,2211,6287 hdg 128° 203m/s) B(3843,1721,6345 hdg -117° 207m/s)
+25s d=848 A(4087,1675,6510 hdg -150° 145m/s) B(4012,2104,5783 hdg 5° 151m/s)
+30s d=598 A(3912,1878,6023 hdg -28° 148m/s) B(4225,2331,6256 hdg 128° 147m/s)
+35s d=667 A(4232,2406,6094 hdg 98° 145m/s) B(3665,2133,6313 hdg -101° 145m/s)
+40s d=556 A(3784,2282,6391 hdg -127° 145m/s) B(3995,2269,5876 hdg 1° 146m/s)
+45s d=778 A(3889,2372,5853 hdg 0° 159m/s) B(4611,2661,5856 hdg -8° 147m/s)
+50s d=12674 A(4793,2828,5727 hdg -62° 178m/s) B(2949,3777,-6776 hdg 124° 145m/s)
+55s d=11574 A(4740,3010,4591 hdg -99° 372m/s) B(3258,4336,-6811 hdg -8° 145m/s)
+60s d=9196 A(4523,3236,2301 hdg -96° 473m/s) B(3506,3842,-6819 hdg 168° 145m/s)
+   run 1: A 74.5 s T-65B Xウイング：撃沈（船体破断） | T-65B Xウイング：シールド消失

@@ -1,0 +1,106 @@
+{
+ "storedExampleRecord": {
+  "v": 3,
+  "key": "3:838588:0a2tt1i0whqcxb",
+  "area": 2858910.073095755
+ },
+ "stages": [
+  {
+   "s": "opened without a record",
+   "t": 98.407,
+   "seconds": 90.449,
+   "record": {
+    "v": 3,
+    "key": "3:838594:0intxjf1hx0bx7",
+    "area": 2858910.073095755
+   },
+   "draftRecord": {
+    "v": 3,
+    "key": "3:838594:0intxjf1hx0bx7",
+    "area": 2858910.073095755
+   },
+   "openDoors": 2,
+   "figures": {
+    "mass": 52133237.909262724,
+    "armorMass": 13198694.196555808,
+    "armorHull": 0.5673530044467683,
+    "area": 2858903.9091613353,
+    "hp": 156248.79527186888
+   }
+  },
+  {
+   "s": "reloaded with the saved record",
+   "t": 170.533,
+   "seconds": 65.495,
+   "record": {
+    "v": 3,
+    "key": "3:838594:0intxjf1hx0bx7",
+    "area": 2858910.073095755
+   },
+   "draftRecord": {
+    "v": 3,
+    "key": "3:838594:0intxjf1hx0bx7",
+    "area": 2858910.073095755
+   },
+   "openDoors": 2,
+   "figures": {
+    "mass": 52133237.909262724,
+    "armorMass": 13198694.196555808,
+    "armorHull": 0.5673530044467683,
+    "area": 2858903.9091613353,
+    "hp": 156248.79527186888
+   },
+   "sameFigures": true,
+   "sameKey": true
+  },
+  {
+   "s": "structure 670 moved 2 m",
+   "t": 250.986,
+   "record": {
+    "v": 3,
+    "key": "3:838594:1fiposu1tm0k5q",
+    "area": 2859294.082544572
+   },
+   "draftRecord": {
+    "v": 3,
+    "key": "3:838594:1fiposu1tm0k5q",
+    "area": 2859294.082544572
+   },
+   "openDoors": 2,
+   "figures": {
+    "mass": 52135037.38280744,
+    "armorMass": 13200491.36077624,
+    "armorHull": 0.5673573890096717,
+    "area": 2859287.9186101523,
+    "hp": 156250.2330032445
+   },
+   "keyChanged": true
+  },
+  {
+   "s": "moved back",
+   "t": 339.165,
+   "record": {
+    "v": 3,
+    "key": "3:838594:0intxjf1hx0bx7",
+    "area": 2858910.073095755
+   },
+   "draftRecord": {
+    "v": 3,
+    "key": "3:838594:0intxjf1hx0bx7",
+    "area": 2858910.073095755
+   },
+   "openDoors": 2,
+   "figures": {
+    "mass": 52133237.909262724,
+    "armorMass": 13198694.196555808,
+    "armorHull": 0.5673530044467683,
+    "area": 2858903.9091613353,
+    "hp": 156248.79527186888
+   },
+   "keyBack": true,
+   "areaBack": true,
+   "figuresBack": true
+  }
+ ],
+ "errors": []
+}

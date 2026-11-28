@@ -1,0 +1,29 @@
+# node --trace-gc peak.cjs <root> imperial (deserialize → remount keepFitPose → syncCompartments → computeStats → fleetProfile → fleetGeometry)
+--- 8eac (8eaccd62, the head of PR #130 (code as merged to main): no record)
+### maxRSS 1274 MB
+### END computeStats 74.0s rss 1244
+### END deserialize 0.3s rss 347
+### END fleetGeometry 25.8s rss 1169
+### END fleetProfile 0.9s rss 1257
+### END remount 0.4s rss 358
+### END syncCompartments 12.3s rss 600
+deserialize: peak heap before collections 232 MB (committed)
+remount: peak heap before collections 241 MB (committed)
+syncCompartments: peak heap before collections 428 MB (committed)
+computeStats: peak heap before collections 969 MB (committed)
+fleetProfile: peak heap before collections 553 MB (committed)
+fleetGeometry: peak heap before collections 600 MB (committed)
+--- 268f (268f5ffb: closed-door record v2 used)
+### maxRSS 1112 MB
+### END computeStats 34.0s rss 1084
+### END deserialize 0.3s rss 351
+### END fleetGeometry 18.0s rss 1015
+### END fleetProfile 0.7s rss 1090
+### END remount 0.3s rss 365
+### END syncCompartments 10.3s rss 596
+deserialize: peak heap before collections 236 MB (committed)
+remount: peak heap before collections 246 MB (committed)
+syncCompartments: peak heap before collections 426 MB (committed)
+computeStats: peak heap before collections 856 MB (committed)
+fleetProfile: peak heap before collections 503 MB (committed)
+fleetGeometry: peak heap before collections 572 MB (committed)
