@@ -1,5 +1,5 @@
 # node --trace-gc peak.cjs <root> imperial (deserialize → remount keepFitPose → syncCompartments → computeStats → fleetProfile → fleetGeometry)
---- 8eac (origin/main 8eaccd62: no record)
+--- 8eac (8eaccd62, the head of PR #130 (code as merged to main): no record)
 ### maxRSS 1274 MB
 ### END computeStats 74.0s rss 1244
 ### END deserialize 0.3s rss 347
