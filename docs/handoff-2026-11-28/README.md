@@ -110,6 +110,25 @@
 
 ゲームの計算のしくみを、英語版と日本語版の HTML ページにまとめた（Claude の Artifact、非公開）。今の計算の 13 章と、計画中の作り直しの章がある。
 
+## このフォルダに残したもの（コンテナが変わると消えるものを保存）
+
+- **`stage3-local/0001-3.patch`**：ミサイルの段階 3（設計した弾への点防御、当たった部位で結果が決まる）。
+  - ローカルのブランチ `stage3-local`（e2e135c2）の 1 コミット。どこにも push していないので、パッチで残した。
+  - 当てるときは、作業ブランチの上で `git am docs/handoff-2026-11-28/stage3-local/0001-3.patch` を実行する。古い main の上で作ったので、合わない箇所は手で直す。
+- **`calc/`**：相談のときに数字を出した計算のスクリプトと、その入力のデータ。
+  - `*.json`（cr90 など 9 隻）：砲・電力・熱・射撃管制の数字。砲の作り直し 1a より前の main で取ったもの。
+    - 取り直すには `node guns.cjs <リポジトリ> <作例のキー> <出力>.json` を実行する。
+  - `meshvol.json`、`contact.json`：砲塔の模型の容積と、接地面積の測定（`meshvol.cjs`、`contact.cjs`）。
+  - 撃つ速さの案ごとの計算：`model.cjs`（射撃管制・熱の上限・反応炉の余り）、`heateff.cjs`（熱が溜まるほど損失が増える）、`heatarea.cjs`・`heatmesh.cjs`（熱の上限を面積や模型の容積で決める）、`tubes.cjs`（砲身ごとの電力の配分＋圧縮＋損失）、`control.cjs`（管制の優先と目視の射撃）、`full.cjs`（反応炉を使い切る場合）、`gas.cjs`（ガスの交換を無くす場合）。
+  - どれも、同じフォルダの json を読む。そのため、このフォルダで実行する。
+- **`share/`**：共有用の資料の元の文章。
+  - `systems.md`（今の計算、英語）、`planned.md`（計画中、英語）と、それぞれの日本語版（`*.ja.md`）。
+  - `md2html.py` は、これを HTML のページにするときに使った変換スクリプト。
+- **`sfx/render-manifest.json`**：効果音の候補 23 種類の、ID・書き出したファイル・素材の録音の出典（すべて CC0）。
+  - 書き出し直す手順：
+    1. `git clone --depth 1 https://github.com/LuminaBench/lumina-sfx` を作業用のフォルダに取る（Node.js 22.12 以上）。
+    2. そのフォルダで、ID ごとに `node --experimental-strip-types scripts/install-sfx.mjs <ID> --engine wav --dest <出力先>` を実行する。
+
 ## 注意（CLAUDE.md の要点の再掲）
 
 - 検証の出力は `/tmp/ks-verify/<日時>-<内容>/` かスクラッチパッドに出す。
