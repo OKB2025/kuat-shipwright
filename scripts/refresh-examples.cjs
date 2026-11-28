@@ -41,6 +41,10 @@ function worker(root,key,out){
  // the profile and the display statistics, from the same measurement as its row, so the game's worker can fly or fight it without the
  // performance calculation (user「公試だけでなく艦隊戦も読み込めるように」).
  if(G.exampleKeys(C,data).includes(key)){G.generateEntry(C,R,key,data.designs[key],sources,{onBuilt:b=>{blueprint=b.blueprint;}});
+  // 2026-11-28 (record v2) the closed-door armoured-area record (js/core.js armoredMaterialArea) is worked out again from the saved
+  // design as the game loads it (deserialize, remount keeping the fit pose, syncCompartments): the authoring build's state gives the
+  // record another key, so the record it saved was never used when the example was opened (tests/armored-record.cjs).
+  if(blueprint?.armoredMaterial){const r=C.deserialize(JSON.parse(JSON.stringify(blueprint)));delete r._armoredRecord;C.remount(r,{keepFitPose:true});C.syncCompartments(r);C.armoredMaterialArea(r,0);const rec=C.cleanArmoredRecord(r._armoredRecord);if(rec)blueprint.armoredMaterial=rec;}
   entry=G.compactCatalogEntry(G.generateEntryFromBlueprint(C,R,key,JSON.parse(JSON.stringify(blueprint)),data.designs[key],sources));entry.model={...entry.model,blueprintSha256:F.sha(F.stable(blueprint))};
   // The prepared figures are worked out by the game worker's own steps for an example (js/engine.js handleFleet: deserialize the
   // saved design, remount keeping the fit pose, derive the compartments, then computeStats, fleetProfile and statsOut). The row's
