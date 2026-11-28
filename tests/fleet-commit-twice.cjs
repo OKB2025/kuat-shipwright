@@ -32,7 +32,7 @@ function attackPlan(keys,gap){
  us[0].order={...us[0].order,type:'attack',target:'b',fire:true};us[1].order={...us[1].order,type:'attack',target:'a',fire:true};const B=C.fleetBattle(us);B.seed=7;return B;
 }
 const full=us=>JSON.stringify(us.map(u=>[u.id,u.pos,u.velocity,u.yaw,u.shield,u.energy,u.sec,u.mods,u.dead,u.out,u.pass||null,u.ram||null]));
-for(const [name,keys,gap,ram] of [['an attack run from far apart',['cr90','cr90'],30000,false],['a ship that rams',['hammerhead','gr75'],6000,true]])test('committing twice, '+name+': the same turn, the plan untouched',()=>{
+for(const [name,keys,gap,ram] of [['an attack run from far apart',['cr90','cr90'],30000,false],['a ship that rams',['hammerhead','cr90'],6000,true]/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): with the new gun rates the Hammerhead no longer judges a ram on a GR-75 6 km off; it does on a CR90 (was gr75) */])test('committing twice, '+name+': the same turn, the plan untouched',()=>{
  const B=attackPlan(keys,gap);C.fleetCommit(B);C.fleetFinish(B);if(ram)assert.equal(C.fleetRamJudge(B.units[0],B.units[1]),true,'the fixture rams');
  const before=full(B.units),one=C.fleetCommit(B),first=full(one.units);B.phase='plan';assert.equal(full(B.units),before,'the plan is untouched by a commit');
  if(ram)assert.ok(one.units[0].ram,'the ship was ramming in the turn');assert.ok(one.units.every(u=>!u.dead&&!u.out),'nobody is sunk in the turn');
