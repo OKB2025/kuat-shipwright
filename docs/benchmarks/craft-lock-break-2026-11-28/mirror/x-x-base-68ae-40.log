@@ -1,0 +1,16 @@
+== head-on: 4 x craft_xwing (A) vs 4 x craft_xwing (B), 40 runs: lost per run A 3.1 B 3.1; A wins 20, B wins 18, both lost 0, undecided in 300 s 2; mean time to decision 137.4 s; nearest 152.0 m; seconds on the other's tail A 53.0 B 47.3; seconds guns bearing A 73.3 B 74.3; greatest height off the start plane 2164.9 m; first shot at 86.0 s
+   missiles (KS_DOGFIGHT_STORES, guidance pn): fired 1552, hit 369, spent 1173, target lost first 9; lock warnings 6244, guidance lost (launcher lost sight) 190; friendly craft struck (KS_MSL_FF; steps a ready launch was held for a wingman in the line 63) 0, other enemy craft struck 0; proximity bursts (field met first) 369; heat seekers that lost the heat at the last 0; rounds {"rmsl:passive":991,"rmsl:radar":561}; steps flown by guidance {"pn":16513}
+0s d=7387 A(306,3,5 hdg 6° 1220m/s) B(7694,3,-5 hdg -174° 1220m/s)
+5s d=1772 A(4932,31,2118 hdg 82° 871m/s) B(3239,64,1597 hdg -163° 902m/s)
+10s d=618 A(3287,580,4527 hdg 150° 543m/s) B(3747,991,4494 hdg 22° 522m/s)
+15s d=2486 A(3162,1804,5599 hdg 11° 305m/s) B(3865,-541,5170 hdg 146° 340m/s)
+20s d=1142 A(3930,1141,5886 hdg 73° 209m/s) B(3378,146,5780 hdg 49° 185m/s)
+25s d=506 A(3943,722,6563 hdg 171° 146m/s) B(3709,686,6116 hdg 58° 149m/s)
+30s d=491 A(3608,305,6247 hdg -54° 146m/s) B(3699,453,6706 hdg 178° 147m/s)
+35s d=450 A(4110,45,6293 hdg 92° 146m/s) B(3661,65,6292 hdg -23° 145m/s)
+40s d=347 A(3694,-330,6465 hdg -141° 145m/s) B(3977,-131,6450 hdg 83° 149m/s)
+45s d=650 A(3670,109,6140 hdg 37° 141m/s) B(3803,-384,6542 hdg -133° 144m/s)
+50s d=544 A(3658,398,6674 hdg 145° 145m/s) B(3453,112,6260 hdg -26° 141m/s)
+55s d=435 A(3370,-97,6573 hdg -16° 147m/s) B(3629,247,6633 hdg 166° 145m/s)
+60s d=617 A(3676,-510,6895 hdg 98° 144m/s) B(3257,-214,6554 hdg -18° 147m/s)
+   run 1: A 118.75 s T-65B Xウイング：後部区画 崩壊 | T-65B Xウイング：撃沈（船体破断）
