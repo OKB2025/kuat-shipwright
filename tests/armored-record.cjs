@@ -25,6 +25,7 @@ test('a changed design has another key; a door shut needs no record; malformed r
 // those in the key the stored record was never used (Imperial computeStats 74.0 s → 74.4 s). A marked area must come back on each path.
 // The game opens a design only through remount (js/engine.js: an example is deserialized, remounted keeping the fit pose and its
 // compartments derived; an editor update derives the compartments, remounts and derives them again), so those are the paths checked.
+// A load that skips remount (no game path does) gets another key and works the area out again: slower, never wrong.
 test('the stored Imperial-class record is used after the worker\'s load steps and after the editor\'s update steps',()=>{
  const stored=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/imperial/design.json.gz'))));
  assert.ok(stored.armoredMaterial?.v===C.ARMORED_RECORD_VERSION,'the example carries a current record');
@@ -33,4 +34,15 @@ test('the stored Imperial-class record is used after the worker\'s load steps an
  assert.equal(C.armoredMaterialArea(s,0),12345,'deserialize, remount keeping the fit pose, syncCompartments (js/engine.js)');
  const e=C.deserialize(plain(marked));C.syncCompartments(e);C.remount(e,{keepFitPose:true});C.syncCompartments(e);
  assert.equal(C.armoredMaterialArea(e,0),12345,'syncCompartments, remount keeping the fit pose, syncCompartments (the editor update)');
+});
+// 2026-11-28 (regression review): the page names the design being edited by draftDesignKey (js/app.js); the records that arrive
+// with the Worker's figures (structuralMaterial, armoredMaterial) must not change that name, or a fleet request made before the
+// figures came is refused as "the design changed" and the same design is stored twice.
+test('the draft key of the edited design is the same with and without the saved records',()=>{
+ const src=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),fn=name=>{const m=new RegExp('function '+name+'\\([^)]*\\)\\{').exec(src);assert.ok(m,name);let i=m.index+m[0].length,d=1;while(d>0){const c=src[i++];if(c==='{')d++;else if(c==='}')d--;}return src.slice(m.index,i);};
+ const draftDesignKey=new Function(fn('fleetHash')+';'+fn('draftDesignKey')+';return draftDesignKey;')();
+ const base={name:'x',parts:[{id:1,k:'struct'}]},key=draftDesignKey(base);
+ assert.equal(draftDesignKey({...base,armoredMaterial:{v:C.ARMORED_RECORD_VERSION,key:'1:2:abc',area:5}}),key,'armoredMaterial');
+ assert.equal(draftDesignKey({...base,structuralMaterial:{v:1,key:'k'}}),key,'structuralMaterial');
+ assert.notEqual(draftDesignKey({...base,name:'y'}),key,'a real change');
 });
