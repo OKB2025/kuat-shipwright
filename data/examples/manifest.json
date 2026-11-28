@@ -305,30 +305,30 @@
   },
   "imperial": {
    "combat": {
-    "sha256": "b4017611f4c354f84f3f6f85e1ae257bcc7c6f01e6efb4aab0c9c8951578ca0e"
+    "sha256": "b909aafdb998e3af586ff8c56ca6d6bd2cc415008521d8eba338c3d72f502a48"
    },
    "design": {
-    "sha256": "2f73ebf69382a23be4b294489f664a5c4c5ad7d827ea0f8ebbbc806427c79a0d",
-    "jsonSha256": "ca5887c5e35ffcc24869b3d9916f3471fedcc38b14fd723e14b0ea665d77e83d",
-    "blueprintSha256": "200259d701685dba3a5385e7cac816b2f04abdb03582d2f0881de9c4671c034e"
+    "sha256": "11b5805eb87971b95e4ce19670210efeb7b52b4af01fc4155b1a58ed41d9a1a3",
+    "jsonSha256": "f797dd6424d350c774a0c82625ff054634a5388ebcf5f78d7ed53769a9b29341",
+    "blueprintSha256": "ca1add7a83e7a1c745a8ad465f5e41e0f6cd84318aac907448e4f2c08600b8a4"
    },
    "prepared": {
-    "sha256": "d21a65b0d8b94b7a2e16fcafa78ef14a93059ec32c5bf099e2a7ed528004d56f",
-    "jsonSha256": "bc72c74377bc8320c28df21a8f91d09c24d28007aa61adee9e83cef93e08d32d"
+    "sha256": "36c25b29af468dbedba232730d5db9da10099091c24742f227b03c6bc6829b9d",
+    "jsonSha256": "77d94347bfe246a19fcd91876686631f4d7eff2fc35c652565615fa99d1f7964"
    }
   },
   "imperial2": {
    "combat": {
-    "sha256": "45a671eb846435ef22d2d2aabaa55973ca55fda315fd71f2c2a644a6880d30ad"
+    "sha256": "6ccff5fbfdf0181bd6ff21a881a32fd6ed33218ddc133ca8d533937f63c47b70"
    },
    "design": {
-    "sha256": "f7cc4ab56e35a04a5c523611fbf02ac50c93452df8804e914b155e8b60a28cec",
-    "jsonSha256": "9709144cafd8cbbe000fada4e97d13c695ac438b00affb9cb1c75f3c14f28720",
-    "blueprintSha256": "17ff8b2d6e748ecec2e3e8c5ba6df54072f2c1bb42cba6fe3820e65d3cb756d7"
+    "sha256": "71689ce63ff34d3ea90221c2a77ffe171dcf2ec697c418cd6e2d3e205bfc587a",
+    "jsonSha256": "35dd0be1e87cc81af5d2d7d5cb9ccf26204495fe9781daad11cee7f584fa2e1c",
+    "blueprintSha256": "481f7ccfc5af09410d347c673d28949d5016ac92845de098b440afe92463c275"
    },
    "prepared": {
-    "sha256": "e3799463a4b0c2e9907ff8d914a232216d8d1ec8b3f6ec3a73648fde7350607e",
-    "jsonSha256": "01d3d921afc99a9c5018b444241482a71e1b51f46b550f50ffc97b470d43e80e"
+    "sha256": "276bb740f929d02323bb1d9d62fb3f9adab148956fa716ccf340ac8060dca346",
+    "jsonSha256": "1935f90ea4747acd21c0a50fd853ea135950a6c4e39abb0b370ae3fb3e3ad763"
    }
   },
   "lh3210": {
