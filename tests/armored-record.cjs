@@ -23,11 +23,14 @@ test('a changed design has another key; a door shut needs no record; malformed r
 // 2026-11-28 (record v2): the record stored with the example is the one the game's own load paths use. The saved design's key was
 // made in the authoring build, and remount / syncCompartments work out a fit's float and an engine support's sourceKey again, so with
 // those in the key the stored record was never used (Imperial computeStats 74.0 s → 74.4 s). A marked area must come back on each path.
-test('the stored Imperial-class record is used after a plain load and after the worker\'s load steps (remount keeping the fit pose)',()=>{
+// The game opens a design only through remount (js/engine.js: an example is deserialized, remounted keeping the fit pose and its
+// compartments derived; an editor update derives the compartments, remounts and derives them again), so those are the paths checked.
+test('the stored Imperial-class record is used after the worker\'s load steps and after the editor\'s update steps',()=>{
  const stored=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/imperial/design.json.gz'))));
  assert.ok(stored.armoredMaterial?.v===C.ARMORED_RECORD_VERSION,'the example carries a current record');
  const marked=plain(stored);marked.armoredMaterial.area=12345;
- assert.equal(C.armoredMaterialArea(load(marked),0),12345,'deserialize and syncCompartments');
- const s=C.deserialize(plain(marked));C.remount(s,{keepFitPose:true});C.syncCompartments(s);
+  const s=C.deserialize(plain(marked));C.remount(s,{keepFitPose:true});C.syncCompartments(s);
  assert.equal(C.armoredMaterialArea(s,0),12345,'deserialize, remount keeping the fit pose, syncCompartments (js/engine.js)');
+ const e=C.deserialize(plain(marked));C.syncCompartments(e);C.remount(e,{keepFitPose:true});C.syncCompartments(e);
+ assert.equal(C.armoredMaterialArea(e,0),12345,'syncCompartments, remount keeping the fit pose, syncCompartments (the editor update)');
 });
