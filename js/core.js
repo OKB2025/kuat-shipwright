@@ -123743,8 +123743,8 @@ function craftMassTurnRate(S,length){const cs=S.craftSystems||{},r=Math.max(0,cs
 // 2026-11-24 (user「旋回は質量も推力も」): both are the game's rule now; a simulator may still switch either off (= false).
 function turnMassOn(){return globalThis.KS_TURN_MASS!==false&&globalThis.KS_TURN_MASS!==0&&globalThis.KS_TURN_MASS!=='0';}
 function craftVectorTurn(u){return globalThis.KS_TURN_VECTOR!==false&&globalThis.KS_TURN_VECTOR!==0&&globalThis.KS_TURN_VECTOR!=='0'&&craftUnit(u);}
-// 2026-11-23 Trial (user: 「ミサイルが飛んでくると回避運動を行うようにしよう」). Opt-in for the Node simulators (globalThis.KS_MISSILE_EVADE; the
-// game never sets it): a craft with a guided round closing on it (aimed at it, within MISSILE_EVADE.range, arriving within
+// 2026-11-23 Trial (user: 「ミサイルが飛んでくると回避運動を行うようにしよう」). Since 2026-11-28 the game's rule (on unless
+// globalThis.KS_MISSILE_EVADE is false, 0 or '0'): a craft with a guided round closing on it (aimed at it, within MISSILE_EVADE.range, arriving within
 // MISSILE_EVADE.tgo seconds) turns hard onto the beam: square to the line of sight from the round, on the side its way already
 // leans to, so the round's line of sight swings as fast as the craft can make it (a round turns at most MISSILE_FLIGHT.turn).
 // Returns the point to steer for, or null. The craft's own attack resumes when no round is closing.
