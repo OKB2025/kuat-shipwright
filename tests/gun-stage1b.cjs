@@ -41,8 +41,8 @@ test('a turbolaser\'s charging room only takes room: losing it does not stop the
 });
 
 test('every craft laser triggers at 4 Hz, its heat limit, and keeps its design rate as a record',()=>{
- for(const [k,extra] of [['claser',{boreM:.1,barrelM:.73,rateHz:4}],['claser',{rateHz:10}],['claser',{rateHz:1,nozzle:'track'}],['claserH',{boreM:.15,rateHz:2}],['cturret',{rateHz:1}]]){const r=C.fitSpec({k,...extra}).gunRule;assert.equal(r.rateHz,4,k);near(r.ratedHz,4);near(r.cycle,.25);near(r.heatFrac,2*r.coldLoss,1e-9);assert.equal(r.designRateHz,Math.min(extra.rateHz,extra.nozzle?C.CRAFT_LASER_NOZZLE.trackHz:Infinity));}
- const s=C.fitSpec({k:'claser',boreM:.1,barrelM:.73,rateHz:4});near(s.power,s.gunRule.shotChargeTT*C.TT*4,1e-9);
+ for(const [k,extra] of [['claser',{boreM:.1,barrelM:.73,rateHz:4}],['claser',{rateHz:10}],['claser',{rateHz:1,nozzle:'track'}],['claserH',{boreM:.15,rateHz:2}],['cturret',{rateHz:1}]]){const r=C.fitSpec({k,...extra}).gunRule;assert.equal(r.rateHz,4,k);near(r.ratedHz,4);near(r.cycle,.25);near(r.heatFrac,r.coldLoss,1e-9)/* the plant's loss on the input (physics review 2026-11-29) */;assert.equal(r.designRateHz,Math.min(extra.rateHz,extra.nozzle?C.CRAFT_LASER_NOZZLE.trackHz:Infinity));}
+ const s=C.fitSpec({k:'claser',boreM:.1,barrelM:.73,rateHz:4});near(s.power,s.barrels*s.gunRule.shotChargeTT*C.TT*4,1e-9);const t2=C.fitSpec({k:'cturret'});assert.equal(t2.gunRule.rateHz,4,'a bare craft turret too');near(C.weaponChargeFactor(t2),t2.gunRule.compression,1e-12,'one barrel\'s shot');
  assert.deepEqual(copy(C.turretHeatMount(C.fitSpec({k:'claser',boreM:.1,barrelM:.73,rateHz:4}))),{},'no turret heat for a craft gun');
 });
 

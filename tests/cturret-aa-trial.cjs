@@ -46,8 +46,8 @@ test('the rear twin aircraft turret stays idle without a trigger and fires its b
 
  run('aaReset();var gasBefore=trial.systemsRuntime.gasSeconds,energyBefore=trial.energy.E,need=trialCraftGasNeed(trial.turrets[0]);trialGunnery(.01)');
  assert.equal(run('trial.turrets[0].pdCapable'),false);assert.equal(run('trial.turrets[0].pd'),false);assert.equal(run('trial.turrets[0].pdTarget'),null);assert.equal(run('trial.gun.shots'),1);assert.equal(run('trial.bolts.length'),1);
- near(run('energyBefore-trial.energy.E'),Cvalue('tt')/2,1e-16);near(run('gasBefore-trial.systemsRuntime.gasSeconds'),run('need')/2,1e-10);near(run('powerDemands.at(-1)'),Cvalue('tt')*Number(run('C.TT'))/Number(run('C.FITS.cturret.cycle')),1);
- near(run('trial.turrets[0].reload'),Cvalue('cycle')/2,Cvalue('cycle')*.05);
+ near(run('energyBefore-trial.energy.E'),Cvalue('tt')/2,1e-16);near(run('gasBefore-trial.systemsRuntime.gasSeconds'),run('need')/2,1e-10);near(run('powerDemands.at(-1)'),Cvalue('tt')*Number(run('C.TT'))*4,1)/* 2026-11-29 expectation changed (every craft laser at 4 Hz, the bare turret too after the physics review): the trigger asks for four volleys a second (was 1 / its catalogue cycle of 1 s) */;
+ near(run('trial.turrets[0].reload'),.25/2,.25*.05)/* 2026-11-29 expectation changed: half the 4 Hz trigger's period (was half the catalogue cycle of 1 s) */;
  const first=plain(run('trial.bolts[0].prev'));
  run('var remaining=trial.energy.E,gasRemaining=trial.systemsRuntime.gasSeconds;trialGunnery(.01)');assert.equal(run('trial.gun.shots'),1,'the next barrel waits half a period');assert.equal(run('trial.energy.E'),run('remaining'));assert.equal(run('trial.systemsRuntime.gasSeconds'),run('gasRemaining'));
  run('trial.turrets[0].reload=0;trialGunnery(.01)');assert.equal(run('trial.gun.shots'),2);assert.equal(run('trial.bolts.length'),2);
@@ -72,7 +72,7 @@ test('changing the turret\'s rate of fire keeps each shot (the shot of its bore)
   // A volley's gas is the same at every rate, so the gas a second is rate times as much.
   // 2026-11-29 expectation changed (stage 1b): a turret given a rate goes through Core.craftLaserSpec, whose shot carries its range's compression
   // (+0.86%); the bare type (baseNeed) does not. The gas a volley takes is the same at every rate.
-  if(rate===1)globalThis.cturretNeed1=run('need');near(run('need'),globalThis.cturretNeed1,1e-12);near(run('need'),run('baseNeed')*Number(run('C.fitSpec(makeFit("cturret",{id:2,rateHz:1})).gunRule.compression||1')),1e-12);near(run('gasBefore-trial.systemsRuntime.gasSeconds'),run('need')/2,1e-10);
+  if(rate===1)globalThis.cturretNeed1=run('need');near(run('need'),globalThis.cturretNeed1,1e-12);near(run('need'),run('baseNeed'),1e-12)/* 2026-11-29 expectation changed (physics review): the bare turret goes through the same 4 Hz rule, so its shot carries the compression too (was baseNeed × compression) */;near(run('gasBefore-trial.systemsRuntime.gasSeconds'),run('need')/2,1e-10);
   near(run('powerDemands.at(-1)'),Cvalue('tt')*Number(run('C.TT'))*4/Cvalue('cycle'),1);near(run('trial.turrets[0].reload'),1/4/2,.05/4)/* 2026-11-29: every craft laser triggers at 4 Hz (designRateHz is a record) */;
  }
 });
