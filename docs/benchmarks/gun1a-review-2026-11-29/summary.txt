@@ -1,0 +1,24 @@
+### arquitens-cr90
+ base: arquitens@20,arquitens@19.5,arquitens@20.25 | hull arquitens 1/1/1 cr90 0.581/0.564/0.573 | TT arquitens 4.636/4.539/4.636 cr90 0.08846/0.08846/0
+ cand: arquitens@19.5,arquitens@19,arquitens@19.25 | hull arquitens 1/1/1 cr90 0.584/0.586/0.575 | TT arquitens 5.324/5.895/5.134 cr90 0.02862/0.01378/0.008479
+### imperial-imperial
+ base: none@-,none@-,none@- | hull imperial 1/1/1 imperial 1/1/1 | TT imperial 404900/404900/404900 imperial 404900/404900/404900
+ cand: none@-,none@-,none@- | hull imperial 1/1/1 imperial 1/1/1 | TT imperial 281800/281800/281800 imperial 281800/281800/281800
+### imperial-venator
+ base: imperial@380.75,imperial@380.5,imperial@380.75 | hull imperial 1/1/1 venator 0.73/0.772/0.725 | TT imperial 171200/171100/171200 venator 57410/57400/57350
+ cand: imperial@1.25,imperial@548.5,imperial@1.25 | hull imperial 1/1/1 venator 0.6/0.739/0.6 | TT imperial 382.7/171600/382.7 venator 30.58/16720/30.58
+### mc75-imperial
+ base: imperial@806.25,imperial@806,imperial@806.25 | hull mc75 0.696/0.8/0.8 imperial 1/1/1 | TT mc75 8479/8471/8451 imperial 361300/361300/361400
+ cand: none@-,none@-,none@- | hull mc75 1/1/1 imperial 1/1/1 | TT mc75 14820/14840/14820 imperial 280500/280600/280500
+### mc80liberty-imperial
+ base: imperial@733.75,imperial@733.75,imperial@733.75 | hull mc80liberty 0.6/0.6/0.6 imperial 1/1/1 | TT mc80liberty 168100/168100/168100 imperial 290300/290300/290300
+ cand: none@-,none@-,none@- | hull mc80liberty 1/1/1 imperial 1/1/1 | TT mc80liberty 16050/16060/16050 imperial 187100/187100/187000
+### munificent-nebulonb
+ base: munificent@0.25,munificent@0.25,munificent@0.25 | hull munificent 1/1/1 nebulonb 0.702/0.563/0.71 | TT munificent 58.59/52.08/57.29 nebulonb 0.01662/0.02493/0.03324
+ cand: munificent@2.75,munificent@2,munificent@2.5 | hull munificent 1/1/1 nebulonb 0.718/0.797/0.753 | TT munificent 35.54/31.5/32.78 nebulonb 4.901/2.827/3.393
+### providence-venator
+ base: venator@214.25,venator@214.25,venator@215.5 | hull providence 0.6/0.436/0.251 venator 1/1/1 | TT providence 49810/50070/49890 venator 24010/23980/24010
+ cand: providence@1.25,none@-,providence@1.25 | hull providence 1/1/1 venator 0.6/1/0.6 | TT providence 37.15/24140/36.83 venator 25.55/20210/26.39
+### recusant-acclamator
+ base: recusant@1.25,recusant@1.25,recusant@1 | hull recusant 1/1/1 acclamator 0.6/0.6/0.701 | TT recusant 372/393.2/313.5 acclamator 0.2942/0.3269/0.2615
+ cand: recusant@14,recusant@13.75,recusant@14.25 | hull recusant 1/1/1 acclamator 0.6/0.6/0.6 | TT recusant 473.9/477.4/480.5 acclamator 22.94/31.91/26.61

@@ -1,0 +1,4 @@
+s-base cr90 fired TT/s over 120.0 s: 0.00  gunRateBest 0.391  first null
+s-base hammerhead fired TT/s over 119.5 s: 0.0000605  gunRateBest 0.000142  first 0.5
+wright cr90 fired TT/s over 120.0 s: 0.00  gunRateBest 0.152  first null
+wright hammerhead fired TT/s over 119.8 s: 0.0164  gunRateBest 0.0262  first 0.25
