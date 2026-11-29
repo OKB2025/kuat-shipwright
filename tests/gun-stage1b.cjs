@@ -52,3 +52,25 @@ test('a shield stays under fire for fireQuietS after a hit',()=>{
  C.shieldRechargeStep(u,s,.25,{incomingShieldTT:1});const w0=u.shieldWear;C.shieldRechargeStep(u,s,.25,{incomingShieldTT:0});near(u.shieldWear,w0,1e-12);
  for(let x=0;x<C.SHIELD_MODEL.fireQuietS/.25+2;x++)C.shieldRechargeStep(u,s,.25,{incomingShieldTT:0});assert.ok(u.shieldWear<w0,'the wear comes back once the fire has stopped');
 });
+
+// Gun stage 2 (2026-11-29): fire control by turret, guns not directed fire by eye, ion guns and switched guns follow the order.
+function synced(key){const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz')))));C.syncCompartments(s);return s;}
+test('fire control: the ISD directs 19 turrets, the Venator and the Mandator II 9, the CR-90 2, every other ship 1',()=>{
+ const want={imperial:19,imperial2:19,venator:9,mandator2:9,executor:9,cr90:2,munificent:1,nebulonb:1,mc80liberty:1,arquitens:1};
+ for(const [k,n] of Object.entries(want))assert.equal(C.fireControlTurrets(synced(k)),n,k);
+});
+test('the directed guns are the largest; the point defence is outside the count; the Munificent\'s bow gun is switched',()=>{
+ const p=built('cr90'),ms=p.surface.mounts.filter(m=>m.gun+m.ion>0);assert.equal(p.fireControlTurrets,2);assert.equal(p.fireControlDirected,2);
+ const directed=ms.filter(m=>m.controlled===true),eye=ms.filter(m=>m.controlled===false);assert.equal(directed.length,2);assert.ok(Math.min(...directed.map(m=>m.volleyTT))>=Math.max(...eye.map(m=>m.volleyTT)),'largest volleys first');
+ assert.ok(C.weaponRoles(C.FITS.pd).pointDefense);
+});
+test('the gate: a gun not directed fires by eye only; ion guns and switched guns follow the order',()=>{
+ const u={order:{}},ship={p:{len:300},shield:10,shieldMax:100},craft={p:{len:12,craft:true},craft:true,shield:1,shieldMax:1};
+ const directed={gun:1,ion:0,controlled:true},eye={gun:1,ion:0,controlled:false},ion={gun:0,ion:1,controlled:true},heavy={gun:1,ion:0,controlled:true,manualFire:true};
+ assert.equal(C.mountFireGate(u,ship,directed,9000),1);assert.equal(C.mountFireGate(u,ship,eye,9000),0);assert.equal(C.mountFireGate(u,ship,eye,C.FIRE_CONTROL.visualM),1);
+ assert.equal(C.mountFireGate(u,{...ship,shield:50},ion,9000),0,'auto: no ion at a standing field');assert.equal(C.mountFireGate(u,{...ship,shield:5},ion,9000),1,'auto: ion at a broken field');
+ assert.equal(C.mountFireGate(u,{...ship,shield:50,jump:{phase:'spool'}},ion,9000),1,'auto: ion at a ship about to jump away');
+ assert.equal(C.mountFireGate({tractor:{mode:'capture',target:'x'},order:{}},{...ship,id:'x',shield:50},ion,9000),1,'auto: ion when trying to capture');
+ assert.equal(C.mountFireGate({order:{ion:'on'}},{...ship,shield:50},ion,9000),1);assert.equal(C.mountFireGate({order:{ion:'off'}},{...ship,shield:0},ion,9000),0);
+ assert.equal(C.mountFireGate(u,ship,heavy,9000),1,'auto: the bow gun at a ship');assert.equal(C.mountFireGate({order:{heavy:'off'}},ship,heavy,9000),0);
+});
