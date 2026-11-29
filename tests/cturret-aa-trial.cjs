@@ -70,7 +70,9 @@ test('changing the turret\'s rate of fire keeps each shot (the shot of its bore)
   // One barrel a shot: half the volley's energy and gas, the shot itself unchanged by the rate.
   near(run('before-trial.energy.E'),shot,1e-16);assert.equal(run('trial.bolts.length'),1);for(const b of plain(run('trial.bolts')))near(b.tt,shot,1e-20);
   // A volley's gas is the same at every rate, so the gas a second is rate times as much.
-  near(run('need'),run('baseNeed'),1e-12);near(run('gasBefore-trial.systemsRuntime.gasSeconds'),run('need')/2,1e-10);
+  // 2026-11-29 expectation changed (stage 1b): a turret given a rate goes through Core.craftLaserSpec, whose shot carries its range's compression
+  // (+0.86%); the bare type (baseNeed) does not. The gas a volley takes is the same at every rate.
+  if(rate===1)globalThis.cturretNeed1=run('need');near(run('need'),globalThis.cturretNeed1,1e-12);near(run('need'),run('baseNeed')*Number(run('C.fitSpec(makeFit("cturret",{id:2,rateHz:1})).gunRule.compression||1')),1e-12);near(run('gasBefore-trial.systemsRuntime.gasSeconds'),run('need')/2,1e-10);
   near(run('powerDemands.at(-1)'),Cvalue('tt')*Number(run('C.TT'))*rate/Cvalue('cycle'),1);near(run('trial.turrets[0].reload'),1/rate/2,.05/rate);
  }
 });

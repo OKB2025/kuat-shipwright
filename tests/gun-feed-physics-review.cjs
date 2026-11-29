@@ -37,7 +37,9 @@ test('granted its rated input, each mount fills at its own rate and is charged i
  u.pw={...(u.pw||{}),weaponInputs:Object.fromEntries(mounts.map(m=>[m.module,m.power]))};delete u.pw.weaponInputRemainingJ;
  const offered=mounts.reduce((n,m)=>n+m.power,0),dt=1;C.surfacePowerStep(u,C.fleetSystems(u),null,0,dt,offered);
  let lasers=0;for(const m of mounts){const want=Math.min(m.capacity,m.power*dt/C.TT/m.inputK),got=u.surfaceBanks[m.id];near(got,want,1e-6);
-  const left=u.pw.weaponInputRemainingJ[m.module],taken=m.power*dt-left;near(taken,got*C.TT*m.inputK,1e-6);
+  // 2026-11-29 expectation changed (stage 1b, docs/gun-power-heat-spec-2026-11-28.md): a turbolaser's or ion cannon's turret takes w(f) of its input as
+  // heat (w0 when cold), so it is charged its own input over (1 − w); a laser is charged its own input as before.
+  const left=u.pw.weaponInputRemainingJ[m.module],taken=m.power*dt-left;near(taken,got*C.TT*m.inputK/(m.heat?1-C.turretHeatLoss(m.heat.w0,0):1),1e-6);
   if(m.inputK<mean*(1-1e-6)){lasers++;assert.ok(got>m.power*dt/C.TT/mean*(1+1e-6),'a laser takes more than the mean would have let it');}}
- assert.ok(lasers>0);near(u.surfaceLastFire.acceptedInputTT*C.TT,mounts.reduce((n,m)=>n+u.surfaceBanks[m.id]*C.TT*m.inputK,0),1e-6);
+ assert.ok(lasers>0);near(u.surfaceLastFire.acceptedInputTT*C.TT,mounts.reduce((n,m)=>n+u.surfaceBanks[m.id]*C.TT*m.inputK/(m.heat?1-C.turretHeatLoss(m.heat.w0,0):1),0),1e-6);
 });
