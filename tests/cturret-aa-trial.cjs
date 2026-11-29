@@ -66,14 +66,14 @@ test('changing the turret\'s rate of fire keeps each shot (the shot of its bore)
  const shot=Number(run('C.craftLaserKt(C.CRAFT_LASER_GEOMETRY.cturret.bore)/C.KT_PER_TT'));near(shot,42.88e-9,42.88e-9*1e-9)/* 2026-11-25, later (user「同じ威力と置き換え」): the turret's bore is the one of the same 42.88 kt shot (0.041 m), not 0.12 m at 152 kt */;near(Cvalue('boltTT'),shot,shot*1e-12);assert.equal(Cvalue('cycle'),1);assert.equal(Cvalue('cycle'),Number(run('C.CRAFT_FIRE.cycles.cturret')));
  run('aaReset();var baseNeed=trialCraftGasNeed(trial.turrets[0])');assert.ok(run('baseNeed')>0);
  for(const rate of [1,4]){context.rate=rate;run('aaReset();trial.turrets[0]={...stateFromFit(makeFit("cturret",{id:2,rateHz:rate})),reload:0};var before=trial.energy.E,gasBefore=trial.systemsRuntime.gasSeconds,need=trialCraftGasNeed(trial.turrets[0]);trialGunnery(.01)');
-  near(run('trial.turrets[0].cycle'),1/rate,1e-12);assert.equal(run('trial.turrets[0].rule.rateHz'),rate);
+  near(run('trial.turrets[0].cycle'),1/4,1e-12);assert.equal(run('trial.turrets[0].rule.rateHz'),4);assert.equal(run('trial.turrets[0].rule.designRateHz'),rate)/* 2026-11-29 expectation changed (user「航空機のレーザーは全て最大4Hz…電力の量により連射速度が変わる形」「全部 4 Hz にそろえる」「一律4Hzがギリギリの熱」): every craft laser's trigger is 4 Hz whatever its design rate (kept as designRateHz); the power it is given sets how often it really fires */;
   // One barrel a shot: half the volley's energy and gas, the shot itself unchanged by the rate.
   near(run('before-trial.energy.E'),shot,1e-16);assert.equal(run('trial.bolts.length'),1);for(const b of plain(run('trial.bolts')))near(b.tt,shot,1e-20);
   // A volley's gas is the same at every rate, so the gas a second is rate times as much.
   // 2026-11-29 expectation changed (stage 1b): a turret given a rate goes through Core.craftLaserSpec, whose shot carries its range's compression
   // (+0.86%); the bare type (baseNeed) does not. The gas a volley takes is the same at every rate.
   if(rate===1)globalThis.cturretNeed1=run('need');near(run('need'),globalThis.cturretNeed1,1e-12);near(run('need'),run('baseNeed')*Number(run('C.fitSpec(makeFit("cturret",{id:2,rateHz:1})).gunRule.compression||1')),1e-12);near(run('gasBefore-trial.systemsRuntime.gasSeconds'),run('need')/2,1e-10);
-  near(run('powerDemands.at(-1)'),Cvalue('tt')*Number(run('C.TT'))*rate/Cvalue('cycle'),1);near(run('trial.turrets[0].reload'),1/rate/2,.05/rate);
+  near(run('powerDemands.at(-1)'),Cvalue('tt')*Number(run('C.TT'))*4/Cvalue('cycle'),1);near(run('trial.turrets[0].reload'),1/4/2,.05/4)/* 2026-11-29: every craft laser triggers at 4 Hz (designRateHz is a record) */;
  }
 });
 test('zero and partial electricity or gas cannot fund a manually triggered shot; an exact budget funds only one',()=>{

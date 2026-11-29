@@ -40,10 +40,9 @@ test('a turbolaser\'s charging room only takes room: losing it does not stop the
  near(C.surfaceCapacitorFactor(a,m),1);assert.notEqual(C.surfaceMountState(a,m).state,'蓄電設備破壊');
 });
 
-test('a craft laser fires at no more than its tube sheds and keeps its design rate as the trigger',()=>{
- const tie=C.fitSpec({k:'claser',boreM:.1,barrelM:.73,rateHz:4}).gunRule;near(tie.rateHz,4,1e-9);near(tie.ratedHz,4,1e-9);near(tie.heatFrac,2*tie.coldLoss,1e-6);
- const fast=C.fitSpec({k:'claser',boreM:.1,barrelM:.73,rateHz:10}).gunRule;assert.equal(fast.designRateHz,10);near(fast.rateHz,4,1e-9);
- const slow=C.fitSpec({k:'claser',boreM:.1,barrelM:.73,rateHz:1}).gunRule;near(slow.rateHz,1);assert.ok(slow.heatFrac<tie.heatFrac&&slow.heatFrac>=slow.coldLoss);
+test('every craft laser triggers at 4 Hz, its heat limit, and keeps its design rate as a record',()=>{
+ for(const [k,extra] of [['claser',{boreM:.1,barrelM:.73,rateHz:4}],['claser',{rateHz:10}],['claser',{rateHz:1,nozzle:'track'}],['claserH',{boreM:.15,rateHz:2}],['cturret',{rateHz:1}]]){const r=C.fitSpec({k,...extra}).gunRule;assert.equal(r.rateHz,4,k);near(r.ratedHz,4);near(r.cycle,.25);near(r.heatFrac,2*r.coldLoss,1e-9);assert.equal(r.designRateHz,Math.min(extra.rateHz,extra.nozzle?C.CRAFT_LASER_NOZZLE.trackHz:Infinity));}
+ const s=C.fitSpec({k:'claser',boreM:.1,barrelM:.73,rateHz:4});near(s.power,s.gunRule.shotChargeTT*C.TT*4,1e-9);
  assert.deepEqual(copy(C.turretHeatMount(C.fitSpec({k:'claser',boreM:.1,barrelM:.73,rateHz:4}))),{},'no turret heat for a craft gun');
 });
 
