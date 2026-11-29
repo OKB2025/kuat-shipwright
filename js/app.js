@@ -5721,7 +5721,10 @@ function start(hot) {
   // preparation built an example in a second worker (up to 710 MB) while the editor's own worker computed the opened design (947 MB),
   // and started again while the trial was loading (trial.busy, not yet trial.on). It now also waits while the trial loads and while the
   // editor's figures or model are still being worked out, so two heavy calculations never run side by side.
-  const preloadBusy=()=>eng.waiting||eng.uploading||trial.on||trial.busy||eng.gen>0&&(eng.statsGen<eng.gen||eng.geoGen<eng.gen)||fleet.mode!=='design'||!!voy.w&&!titleVisible();
+  // 2026-11-29 (user「スマホで設計画面を開いている間は、他艦の自動準備を休止させて」): on a phone (a coarse primary pointer, as landscapeTry
+  // reads it) the preparation of the other ships waits for as long as the design screen is open, idle or not; it resumes when the title shows.
+  const phoneDesignOpen=()=>!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches)&&fleet.mode==='design'&&!titleVisible();
+  const preloadBusy=()=>eng.waiting||eng.uploading||trial.on||trial.busy||eng.gen>0&&(eng.statsGen<eng.gen||eng.geoGen<eng.gen)||fleet.mode!=='design'||!!voy.w&&!titleVisible()||phoneDesignOpen();
   engineStart.then(async mode => {
     engineHello(mode); boot?.step('engine', 'done'); titleStatus();
     let downloads=null,preparation=null;
