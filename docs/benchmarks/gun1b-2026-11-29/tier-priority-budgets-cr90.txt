@@ -1,0 +1,5 @@
+budget 2.00e+21 W: directed 2.00e+21 (rated 4.55e+21), by eye 0.00e+0 (rated 8.79e+20)  per gun: E0 0.00e+0, E1 0.00e+0, E2 0.00e+0, E3 0.00e+0, D4 1.00e+21, D5 1.00e+21
+budget 4.00e+21 W: directed 3.43e+21 (rated 4.55e+21), by eye 4.40e+20 (rated 8.79e+20)  per gun: E0 9.77e+19, E1 1.22e+20, E2 9.77e+19, E3 1.22e+20, D4 1.78e+21, D5 1.65e+21
+budget 5.00e+21 W: directed 4.18e+21 (rated 4.55e+21), by eye 4.40e+20 (rated 8.79e+20)  per gun: E0 9.79e+19, E1 1.22e+20, E2 9.79e+19, E3 1.22e+20, D4 2.28e+21, D5 1.90e+21
+budget 6.83e+21 W: directed 5.55e+21 (rated 4.55e+21), by eye 4.42e+20 (rated 8.79e+20)  per gun: E0 9.82e+19, E1 1.23e+20, E2 9.82e+19, E3 1.23e+20, D4 3.19e+21, D5 2.36e+21
+budget 1.23e+22 W: directed 6.83e+21 (rated 4.55e+21), by eye 4.46e+20 (rated 8.79e+20)  per gun: E0 9.90e+19, E1 1.24e+20, E2 9.90e+19, E3 1.24e+20, D4 3.41e+21, D5 3.41e+21
