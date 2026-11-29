@@ -2782,7 +2782,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[5317734710718795000,[[\"main\",5317734710718795000,[[10,2658867355359397400],[11,2658867355359397400]]]],[[10,\"reactor\",28,\"p28\",\"main\",0.5077077469736768,0.5],[11,\"reactor\",29,\"p29\",\"main\",0.5077077469736768,0.5]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 1241.94273177819,
     "heat": {
      "v": 5,
@@ -13578,7 +13578,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1475461216693041400,[[\"main\",1475461216693041400,[[4,1475461216693041400]]]],[[4,\"reactor\",14,\"p14\",\"main\",0.28173766869728195,1]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 2537.0112544601875,
     "heat": {
      "v": 5,
@@ -15216,7 +15216,7 @@ const CRAFT_PRICE_CATALOG={
       "crew": 0,
       "size": 0.7500000103236598,
       "weaponPowerW": 43194192485141.05,
-      "weaponFeedJ": 288367252468731.4,
+      "weaponFeedJ": 43194192485141.05,
       "shotW": 0,
       "bolt": 0,
       "stock": 0,
@@ -17663,7 +17663,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[8063208475972332000,[[\"main\",8063208475972332000,[[12,3216650452121230000],[13,3216650452121230000],[16,1629907571729871400]]]],[[12,\"reactor\",12,\"p12\",\"main\",0.6142158052963801,0.3989293420487108],[13,\"reactor\",13,\"p13\",\"main\",0.6142158052963801,0.3989293420487108],[16,\"reactor\",16,\"p16\",\"main\",0.3112290274090994,0.20214131590257847]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 1268.2771804564454,
     "heat": {
      "v": 5,
@@ -26544,7 +26544,7 @@ const CRAFT_PRICE_CATALOG={
       "crew": 0,
       "size": 1.000000006042959,
       "weaponPowerW": 25283740719841.734,
-      "weaponFeedJ": 935612877588176.4,
+      "weaponFeedJ": 25283740719841.734,
       "shotW": 0,
       "bolt": 0,
       "stock": 0,
@@ -26617,7 +26617,7 @@ const CRAFT_PRICE_CATALOG={
       "crew": 0,
       "size": 1.000000006042959,
       "weaponPowerW": 25283740719841.734,
-      "weaponFeedJ": 782415334093983.8,
+      "weaponFeedJ": 25283740719841.734,
       "shotW": 0,
       "bolt": 0,
       "stock": 0,
@@ -26642,7 +26642,7 @@ const CRAFT_PRICE_CATALOG={
       "crew": 0,
       "size": 1.000000006042959,
       "weaponPowerW": 25283740719841.734,
-      "weaponFeedJ": 782415334093983.8,
+      "weaponFeedJ": 25283740719841.734,
       "shotW": 0,
       "bolt": 0,
       "stock": 0,
@@ -28509,7 +28509,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1418639453112417000,[[\"main\",1418639453112417000,[[8,1418639453112417000]]]],[[8,\"reactor\",133,\"p133\",\"main\",0.27088761650929294,1]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 1170.0068754283584,
     "heat": {
      "v": 5,
@@ -33183,7 +33183,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1141771754396737700,[[\"main\",1141771754396737700,[[12,455493235289508300],[13,455493235289508300],[18,115392641908860530],[19,115392641908860530]]]],[[12,\"reactor\",17,\"p17\",\"main\",0.08697592370843495,0.39893545582599477],[13,\"reactor\",18,\"p18\",\"main\",0.08697592370843495,0.39893545582599477],[18,\"reactor\",23,\"p23\",\"main\",0.022034095880262092,0.10106454417400522],[19,\"reactor\",24,\"p24\",\"main\",0.022034095880262092,0.10106454417400522]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 1068.1746524031005,
     "heat": {
      "v": 5,
@@ -40865,7 +40865,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[766798108676542300,[[\"main\",766798108676542300,[[34,15498322063475362],[35,15498322063475362],[9,735801464549591600]]]],[[9,\"reactor\",252,\"p252\",\"main\",0.14050046649879208,1],[34,\"dissipator\",100,\"p100\",\"main\",1.63803208310368,0.47710411568133504],[35,\"dissipator\",120,\"p120\",\"main\",1.6380320831036816,0.4771041156813355]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 2109.4897802246196,
     "heat": {
      "v": 5,
@@ -44148,7 +44148,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[788193142548612900,[[\"main\",788193142548612900,[[20,32006016000000004],[21,32006016000000004],[3,724181110548612900]]]],[[3,\"reactor\",252,\"p252\",\"main\",0.1382815729022456,1],[20,\"dissipator\",100,\"p100\",\"main\",2.7317348752229855,0.49642871191051924],[21,\"dissipator\",120,\"p120\",\"main\",2.731734875222986,0.4964287119105193]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 1999.9999970708056,
     "heat": {
      "v": 5,
@@ -46639,7 +46639,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[2615659933790814700,[[\"main\",2615659933790814700,[[34,27468571124384332],[35,27468571124384332],[5,2560722791542046000]]]],[[5,\"reactor\",14,\"p14\",\"main\",0.4889671523091919,1],[34,\"dissipator\",11,\"p11\",\"main\",3.6624729765766553,0.44987644470919724],[35,\"dissipator\",12,\"p12\",\"main\",3.662472976576657,0.44987644470919746]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 1135.6958858262105,
     "heat": {
      "v": 5,
@@ -51824,7 +51824,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[530244868936302400,[[\"main\",530244868936302400,[[6,530244868936302400]]]],[[6,\"reactor\",118,\"p118\",\"main\",0.10124966452702708,1]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 1806.5993314221648,
     "heat": {
      "v": 5,
@@ -55379,7 +55379,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[5334600319817789000,[[\"main\",5334600319817789000,[[2,5334600319817789000]]]],[[2,\"reactor\",90,\"p90\",\"main\",1.0186359631368864,1]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 1219.461148300062,
     "heat": {
      "v": 5,
@@ -59841,7 +59841,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1843155042077832200,[[\"main\",1843155042077832200,[[5,904347076315775100],[6,904347076315775100],[7,34460889446282092]]]],[[5,\"reactor\",16,\"p16\",\"main\",0.17268406250993734,0.4906516574407562],[6,\"reactor\",17,\"p17\",\"main\",0.17268406250993734,0.4906516574407562],[7,\"reactor\",18,\"p18\",\"main\",0.006580268287628026,0.018696685118487655]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 2279.0995207013593,
     "heat": {
      "v": 5,
@@ -66709,7 +66709,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[422646374113380030,[[\"main\",422646374113380030,[[11,172347179776819140],[29,125149597168280450],[30,125149597168280450]]]],[[11,\"reactor\",16,\"p16\",\"main\",0.0329095011698801,0.4077810442319917],[29,\"reactor\",99,\"p99\",\"main\",0.023897175571732248,0.29610947788400416],[30,\"reactor\",100,\"p100\",\"main\",0.023897175571732248,0.29610947788400416]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 1880.4460668691875,
     "heat": {
      "v": 5,
@@ -73290,7 +73290,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1404696188302889500,[[\"main\",1404696188302889500,[[4,19548719443474556],[5,68651349331349590],[6,37272057660195256],[7,44961429160969304],[8,44961429160969304],[19,594649578388731800],[20,594651625157199600]]]],[[4,\"reactor\",15,\"p15\",\"main\",0.003732806108157816,0.013916688609437114],[5,\"reactor\",16,\"p16\",\"main\",0.013108898353077502,0.0488727383921302],[6,\"reactor\",17,\"p17\",\"main\",0.0071170577131602925,0.026533892503279446],[7,\"reactor\",18,\"p18\",\"main\",0.00858533459896752,0.032007938467669875],[8,\"reactor\",19,\"p19\",\"main\",0.00858533459896752,0.032007938467669875],[19,\"reactor\",32,\"p32\",\"main\",0.11354767174603231,0.4233296732350139],[20,\"reactor\",33,\"p33\",\"main\",0.11354806257418147,0.42333113032479947]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 2568.909580598352,
     "heat": {
      "v": 5,
@@ -86888,7 +86888,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[2630159440834984400,[[\"main\",2630159440834984400,[[6,2630159440834984400]]]],[[6,\"reactor\",30,\"p30\",\"main\",0.5022260028114027,1]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 1787.372201367866,
     "heat": {
      "v": 5,
@@ -90964,7 +90964,7 @@ const CRAFT_PRICE_CATALOG={
       "crew": 0,
       "size": 1.0000000019559678,
       "weaponPowerW": 8183769140845.904,
-      "weaponFeedJ": 244654500875740.75,
+      "weaponFeedJ": 8183769140845.904,
       "shotW": 0,
       "bolt": 0,
       "stock": 0,
@@ -90989,7 +90989,7 @@ const CRAFT_PRICE_CATALOG={
       "crew": 0,
       "size": 1.0000000019559678,
       "weaponPowerW": 8183769140845.904,
-      "weaponFeedJ": 244654500875740.75,
+      "weaponFeedJ": 8183769140845.904,
       "shotW": 0,
       "bolt": 0,
       "stock": 0,
@@ -93412,7 +93412,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[6441366099477199000,[[\"main\",6441366099477199000,[[12,2427024337001861600],[13,2427024337001861600],[16,1587317425473475000]]]],[[12,\"reactor\",12,\"p12\",\"main\",0.46343758198608553,0.376787206241677],[13,\"reactor\",13,\"p13\",\"main\",0.46343758198608553,0.376787206241677],[16,\"reactor\",16,\"p16\",\"main\",0.30309648662795485,0.24642558751664598]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 1277.4942959575064,
     "heat": {
      "v": 5,
@@ -104197,7 +104197,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[2450380949127564300,[[\"main\",2450380949127564300,[[4,1225190474563782100],[5,1225190474563782100]]]],[[4,\"reactor\",21,\"p21\",\"main\",0.23394875047097158,0.5],[5,\"reactor\",22,\"p22\",\"main\",0.23394875047097158,0.5]]]"
     },
-    "profileVersion": 35,
+    "profileVersion": 36,
     "maxSpeed": 1608.4470117348137,
     "heat": {
      "v": 5,
