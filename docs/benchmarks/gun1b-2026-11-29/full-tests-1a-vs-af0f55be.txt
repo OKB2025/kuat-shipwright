@@ -1,0 +1,7 @@
+1a (3c9000fc) {"n":593,"ok":429,"p":3504,"f":535}
+af0f55be {"n":598,"ok":434,"p":3521,"f":535}
+craft-fixed-gun-arc only-in af0f55be {"c":0,"p":1,"f":0,"t":9}
+gun-stage1b only-in af0f55be {"c":0,"p":10,"f":0,"t":212}
+gun-stage1b-trial only-in af0f55be {"c":0,"p":2,"f":0,"t":2}
+gun-stage2-orders only-in af0f55be {"c":0,"p":1,"f":0,"t":1}
+gun-stage2-voy-ui only-in af0f55be {"c":0,"p":3,"f":0,"t":0}
