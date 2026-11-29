@@ -47,5 +47,5 @@ test('the switched guns follow the flown ship\'s order and an undirected gun see
  run('globalThis.q=setup("ball720",{a:2},42);trial.systemsUnit={p:{modules:[]},order:{}}');
  assert.equal(run('trialGunSwitchOn({manualFire:true})'),false,'the bow gun starts off in the trial');assert.equal(run('trialGunSwitchOn({ionOnly:true})'),true,'the ion guns start on');
  run('trial.systemsUnit.order={heavy:"on",ion:"off"}');assert.equal(run('trialGunSwitchOn({manualFire:true})'),true);assert.equal(run('trialGunSwitchOn({ionOnly:true})'),false);
- run('trial.systemsUnit={p:{modules:[],surface:{mounts:[{id:7,controlled:false,gun:1,ion:0}]}},order:{}}');const st=plain(run('trialFireControlState({id:7},C.FITS.ball720,false)'));assert.equal(st.controlled,false);assert.equal(st.eyeM,run('C.FIRE_CONTROL.visualM'));
+ run('trial.systemsUnit={p:{modules:[],surface:{mounts:[{id:7,controlled:false,gun:1,ion:0}]}},order:{}};trial.p=trial.systemsUnit.p');const st=plain(run('trialFireControlState({id:7},C.FITS.ball720,false)'));assert.equal(st.controlled,false);assert.equal(st.eyeM,run('C.FIRE_CONTROL.visualM'));
 });

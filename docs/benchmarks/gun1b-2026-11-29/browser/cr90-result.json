@@ -1,0 +1,114 @@
+{
+ "status": "DONE",
+ "errors": [],
+ "steps": [
+  {
+   "s": "waiting editor",
+   "d": {
+    "ship": true,
+    "stats": false,
+    "gen": 1,
+    "statsGen": 0,
+    "geoGen": 0,
+    "uploading": false,
+    "title": true,
+    "mode": "worker",
+    "tab": "edit"
+   }
+  },
+  {
+   "s": "arm card",
+   "d": {
+    "k": "single6MT",
+    "card": true,
+    "inert": true,
+    "salvo": false,
+    "scale": true,
+    "text": "100 MT × 1 門 = 100 MT（1 斉射分）"
+   }
+  },
+  {
+   "s": "trial 60 fps",
+   "d": {
+    "dt": 0.016666666666666666,
+    "steps": 600,
+    "shots": 0,
+    "perSecond": 0,
+    "turrets": [
+     {
+      "k": "single6MT",
+      "fed": true,
+      "cycle": 0.0183
+     },
+     {
+      "k": "single6MT",
+      "fed": true,
+      "cycle": 0.0183
+     },
+     {
+      "k": "single6MT",
+      "fed": true,
+      "cycle": 0.0183
+     },
+     {
+      "k": "single6MT",
+      "fed": true,
+      "cycle": 0.0183
+     },
+     {
+      "k": "twin500MT",
+      "fed": true,
+      "cycle": 3.78
+     },
+     {
+      "k": "twin500MT",
+      "fed": true,
+      "cycle": 3.78
+     }
+    ]
+   }
+  },
+  {
+   "s": "trial 30 fps",
+   "d": {
+    "dt": 0.03333333333333333,
+    "steps": 301,
+    "shots": 0,
+    "perSecond": 0,
+    "turrets": [
+     {
+      "k": "single6MT",
+      "fed": true,
+      "cycle": 0.0183
+     },
+     {
+      "k": "single6MT",
+      "fed": true,
+      "cycle": 0.0183
+     },
+     {
+      "k": "single6MT",
+      "fed": true,
+      "cycle": 0.0183
+     },
+     {
+      "k": "single6MT",
+      "fed": true,
+      "cycle": 0.0183
+     },
+     {
+      "k": "twin500MT",
+      "fed": true,
+      "cycle": 3.78
+     },
+     {
+      "k": "twin500MT",
+      "fed": true,
+      "cycle": 3.78
+     }
+    ]
+   }
+  }
+ ],
+ "engineMode": "worker"
+}

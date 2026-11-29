@@ -1,0 +1,6 @@
+== shield full P 1.28e+22 sh 0.00e+0 wpn 6.83e+21
+   軽TL単装（100MT） [目視]                mean grant 7.96e+16 W  rated 2.20e+20 ratio 0.00
+   中TL2連装（200GT・CR90型） [管制]         mean grant 3.41e+21 W  rated 2.28e+21 ratio 1.50
+== shield recharging (20%) P 1.28e+22 sh 3.42e+21 wpn 3.75e+21
+   軽TL単装（100MT） [目視]                mean grant 2.98e+17 W  rated 2.20e+20 ratio 0.00
+   中TL2連装（200GT・CR90型） [管制]         mean grant 2.21e+21 W  rated 2.28e+21 ratio 0.97

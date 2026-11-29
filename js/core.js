@@ -111954,7 +111954,7 @@ function surfacePowerStep(u,s,t,raw,dt,chargingW,volley=1,manual=false){
   kOf=i=>{const m=mounts[i],k=m.inputK>0?m.inputK:factor;return m.heat?k/Math.max(1e-9,1-loss[i]):k;}/* physics re-review 2026-11-25: a mount turns input into charge by its own factor; stage 1b: a fed gun's turret takes w(f) of the input as heat */,
   limits=new Map(domains.map(d=>[d.id,Math.max(0,powerDomainWatts(u,d.id))*dt/TT])),cellLimits=mounts.map((m,i)=>m.heat?Infinity:Math.max(0,m.power)*state[i].operable*state[i].capacitorK*dt/TT/kOf(i)/* a laser: what it can take in a step at its own charging rate */),
   weightOf=i=>{const m=mounts[i];return m.heat?Math.max(0,m.volleyTT||0)*kOf(i)*(share[i]>0?share[i]/* the input of one volley by its share of the arc (operable included) */:state[i].operable*(firing?1e-3:1)/* a gun that does not bear only tops up its volley */):Math.max(0,m.power)*state[i].operable;};
- const offered=Math.max(0,chargingW)*dt/TT;let charge=offered,heatIn=0;
+ const offered=Math.max(0,chargingW)*dt/TT;let charge=offered,heatIn=0,turretIn=0;
  // Grants already share their source and trunk with propulsion and cooling.
  // A full bank cannot lend its unused grant to a different electrical branch,
  // and repeated calls consume the same finite joule ledger.
@@ -111965,14 +111965,14 @@ function surfacePowerStep(u,s,t,raw,dt,chargingW,volley=1,manual=false){
  const baseRoom=i=>manual&&mounts[i].heat?state[i].effectiveCapacity*Math.max(1,Math.ceil(dt/Math.max(1e-6,mounts[i].cycle||1))):state[i].effectiveCapacity;
  let roomOf=baseRoom;u.surfaceRoom=manual?Object.fromEntries(mounts.filter(m=>m.heat).map(m=>[m.id,baseRoom(mounts.indexOf(m))])):null;
  const distribute=()=>{for(let pass=0;pass<4&&charge>0;pass++){const weights=mounts.map((m,i)=>(roomOf(i)===Infinity||banks[m.id]<roomOf(i)-weaponEnergyEpsilon(roomOf(i)))&&(limits.get(domain(m))||0)>0&&cellLimits[i]>0&&(!moduleLimits||(moduleLimits.get(m.module)||0)>0)?weightOf(i):0),sum=weights.reduce((a,b)=>a+b,0);if(!(sum>0))break;let spent=0;for(let i=0;i<mounts.length;i++){if(!(weights[i]>0))continue;const m=mounts[i],name=domain(m),k=kOf(i),n=Math.min(Math.max(0,roomOf(i)-banks[m.id]),charge*weights[i]/sum/k,(limits.get(name)||0)/k,cellLimits[i],moduleLimits?(moduleLimits.get(m.module)||0)/k:Infinity),input=n*k;banks[m.id]+=n;limits.set(name,Math.max(0,(limits.get(name)||0)-input));cellLimits[i]-=n;if(moduleLimits)moduleLimits.set(m.module,Math.max(0,(moduleLimits.get(m.module)||0)-input));spent+=input;
-   if(m.heat){const J=input*loss[i]*TT;heatJ[m.id]=(heatJ[m.id]||0)+J;}else heatIn+=input*(m.heatFrac??u.p.weaponWaste??HEAT.waste.weapon)*TT;}charge-=spent;if(!(spent>0))break;}};
+   if(m.heat){const J=input*loss[i]*TT;heatJ[m.id]=(heatJ[m.id]||0)+J;turretIn+=J;}else heatIn+=input*(m.heatFrac??u.p.weaponWaste??HEAT.waste.weapon)*TT;}charge-=spent;if(!(spent>0))break;}};
  if(firing)roomOf=i=>mounts[i].heat&&share[i]>0?Infinity:baseRoom(i);
  distribute();roomOf=baseRoom;
  let spent=0,spentInput=0,gun=0,ion=0;const cells=[];if(firing){for(let i=0;i<mounts.length;i++){const m=mounts[i],have=Math.max(0,banks[m.id]||0),ready=have>0&&have+weaponEnergyEpsilon(m.boltTT)>=Math.max(0,m.boltTT||0),wanted=m.heat?(share[i]>0?have:0)/* a fed gun fires what it has charged; its share of the arc set its share of the power */:share[i]*(m.gun+m.ion)*dt*Math.max(0,volley),amount=ready?Math.min(have,Math.max(0,wanted)):0,total=m.gun+m.ion;banks[m.id]-=amount;spent+=amount;spentInput+=amount*(m.inputK>0?m.inputK:factor);if(total>0&&amount>0){const g=amount*m.gun/total/dt,i2=amount*m.ion/total/dt;gun+=g;ion+=i2;cells.push({fit:m.id,module:m.module,energy:amount,gun:g,ion:i2});}}}
  distribute();
  // The turrets shed their heat to the ship (R_TURRET × V × f); a store over full passes the excess at once.
  let shed=0;for(const m of mounts){if(!m.heat)continue;const Q=GUN_HEAT.rTurret*m.heat.v*GUN_HEAT.tauS,q=Math.max(0,heatJ[m.id]||0),over=Math.max(0,q-Q),f=Q>0?clamp((q-over)/Q,0,1):0,out=Math.min(q-over,GUN_HEAT.rTurret*m.heat.v*f*Math.max(0,dt))+over;heatJ[m.id]=q-out;shed+=out;}
- const h=heatOf(u);if(h&&dt>0)h.e.weapon=(h.e.weapon||0)+heatIn+shed;u.surfaceWeaponHeatBooked=true;{const inJ=(offered-charge)*TT;u.surfaceWeaponHeatShare=inJ>0?(heatIn+shed)/inJ:u.surfaceWeaponHeatShare;}/* what the guns sent the ship per joule taken, for the next step's heat budget (physics review 2026-11-29) */
+ const h=heatOf(u);if(h&&dt>0)h.e.weapon=(h.e.weapon||0)+heatIn+shed;u.surfaceWeaponHeatBooked=true;{const inJ=(offered-charge)*TT,share=inJ>0?(heatIn+turretIn)/inJ:NaN;if(Number.isFinite(share))u.surfaceWeaponHeatShare=clamp(share,0,GUN_HEAT.wMax);}/* the heat this step's input will make (the turrets' losses at their fill, a laser's heatFrac) per joule, for the next step's heat budget; bounded (physics re-review 2026-11-29) */
  if(moduleLimits)for(const [mi,left] of moduleLimits)u.pw.weaponInputRemainingJ[mi]=left*TT;u.energy=mounts.reduce((n,m)=>n+Math.max(0,banks[m.id]||0),0);u.surfaceLastFire={spent,spentInput,gun,ion,cells,...(t?{targetPoint:t.pos.slice()}:{}),charged:(offered-charge)/factor/* the input accepted, in the ship's mean terms as its readers take it (x weaponInputFactor = the input) */,acceptedInputTT:offered-charge,unusedInputTT:charge,turretHeatJ:shed};if(spent>0&&mounts.some(m=>m.trenchAggregate))u.trenchShotSerial=(u.trenchShotSerial||0)+1;return raw>0&&dt>0?clamp(spentInput/(raw*dt),0,1):0;
 }
 function surfaceRayHit(u,from,aim){const shell=surfaceShellBVH(u.p);if(!shell)return null;const a=hullLocal(u,from),b=hullLocal(u,aim||u.pos),d=norm(sub(b,a)),t=surfaceCachedRay(shell,a,d);return t==null?null:surfaceAdd(a,d,t);}
@@ -115472,7 +115472,7 @@ const FIRE_CONTROL=Object.freeze({base:1,fcRoomM3:52800/7,domeM3:31527/4,domeAss
 // 2026-11-29 (user「イオン砲はオンオフできるといい」; AI「敵が敗走しようとするときとか拿捕を試みるとき、敵のシールドが明らかに破れてると判断するとき」; 「ミュニファスントの
 // 艦首砲は管制砲で自動砲撃は無し。なのでオンにしないと発射できない」「AI は艦を狙うときにオン」): a ship's ion guns and its switched guns follow its order
 // (order.ion / order.heavy: 'auto', 'on' or 'off'). A gun that is off takes no power beyond its one volley.
-const GUN_SWITCH=Object.freeze({manualFire:Object.freeze(['munBow']),ionShieldBroken:.1/* ★ a field under a tenth of its ceiling is plainly down */});
+const GUN_SWITCH=Object.freeze({modes:Object.freeze(['auto','on','off']),manualFire:Object.freeze(['munBow']),ionShieldBroken:.1/* ★ a field under a tenth of its ceiling is plainly down */});
 // A sensor directs fire when it stands outside the hull (user 2026-11-29「ヴェネターの球状センサーの外容積もカウントして」): the ISD-type domes and
 // any other sensor whose centre is outside the hull's envelope, by its outer volume; the processing rooms inside the hull and the tractor-beam
 // control (isd_tractor_*) do not.
@@ -122030,17 +122030,19 @@ function shipCombatPowerDemand(u,want={},dt=0){
    // in proportion to the input of a volley times their share of the arc (as surfacePowerStep shares the charge).
    const fed=!!m.heat&&!!target&&firing>0,fedW=fed?positive(m.volleyTT)*kIn*clamp(firing/Math.max(1e-30,positive(m.gun+m.ion)*state.operable*Math.max(1e-30,want.weaponVolley??1)*TT*kIn),0,1)*state.operable:0;
    const cap=m.heat?Infinity:maxW;actualFireW+=fed?0:Math.min(cap,firing);
-   const requestedInputW=fed?room:Math.min(cap,room+firing);if(fed)fedRows.push({module:m.module,w:fedW,tier:m.controlled===false?1:0,cap:positive(m.power)*state.operable});if(!(requestedInputW>0)&&!fed)continue;
+   const requestedInputW=fed?room:Math.min(cap,room+firing);if(fed)fedRows.push({module:m.module,w:fedW,tier:m.controlled===false?1:0,cap:positive(m.power)*state.operable*clamp(fedW/Math.max(1e-30,positive(m.volleyTT)*kIn*state.operable),0,1)/* rated power by its share of the arc (physics review 2026-11-29) */});if(!(requestedInputW>0)&&!fed)continue;
    const mi=m.module,mod=p.modules?.[mi],id='weapons:'+mi,previous=byModule.get(id);
    if(previous)previous.requestedInputW+=requestedInputW;
    else byModule.set(id,{id,port:mod?.port||(mod?.part!=null?'p'+mod.part:undefined),domain:mod?.domain||'main',requestedInputW});
   }
   weaponLoads=[...byModule.values()];let totalRequest=weaponLoads.reduce((n,l)=>n+l.requestedInputW,0);
-  const fedTotal=fedRows.reduce((n,r)=>n+r.w,0),extra=fedTotal>0&&Number.isFinite(weapons)?Math.max(0,weapons-totalRequest):0;
+  // The budget the guns can really have: the plant after the hotel load, the cooling and the shields asked for this step (the allocator shares
+  // what is left among all weapon loads alike, so a request beyond it would not keep the tiers; physics review 2026-11-29).
+  const plantLeft=Math.max(0,positive(u.pw?.P??g.P)-positive(g.fixed)-positive(shields)),fedTotal=fedRows.reduce((n,r)=>n+r.w,0),extra=fedTotal>0&&Number.isFinite(weapons)?Math.max(0,Math.min(weapons,plantLeft)-totalRequest):0;
   // Stage 2 (user「射撃管制で射撃を行うときは管制してる砲が最優先で配分される」): the directed guns are served first, up to their rated power, then the
   // guns firing by eye, up to theirs; what is left goes to all of them by the input of a volley (the turrets take the excess as heat).
   if(extra>0){let left=extra;const give=(r,W)=>{const load=byModule.get('weapons:'+r.module);if(load&&W>0){load.requestedInputW+=W;left-=W;}};
-   for(const tier of [0,1]){const rows=fedRows.filter(r=>r.tier===tier),want=rows.reduce((n,r)=>n+r.cap,0);if(!(want>0)||!(left>0))continue;const k=Math.min(1,left/want);for(const r of rows)give(r,r.cap*k);}
+   for(const tier of [0,1]){const rows=fedRows.filter(r=>r.tier===tier),want=rows.reduce((n,r)=>n+r.cap,0);if(!(want>0)||!(left>0))continue;if(left>=want){for(const r of rows)give(r,r.cap);continue;}/* short: by the input of a volley, none past its rating */let pool=left;for(let pass=0;pass<3&&pool>1e-9*left;pass++){const open=rows.filter(r=>(r.got||0)<r.cap-1e-9),ws=open.reduce((n,r)=>n+r.w,0);if(!(ws>0))break;let used=0;for(const r of open){const W=Math.min(r.cap-(r.got||0),pool*r.w/ws);r.got=(r.got||0)+W;used+=W;}pool-=used;}for(const r of rows)give(r,r.got||0);}
    if(left>0)for(const r of fedRows)give(r,left*r.w/fedTotal);totalRequest+=extra;actualFireW+=extra;}
   const scale=totalRequest>0?Math.min(1,weapons/totalRequest):0;
   for(const load of weaponLoads)load.requestedInputW*=scale;
@@ -133524,7 +133526,7 @@ function checkResult(w) {
 function orderUnit(w, id, o) {
  const u = w.units.get(id);if (!u || !alive(u) || w.sides[u.side].ai) return false;
  if (o.type && !['group', 'auto', 'hold', 'move', 'attack', 'escort', 'dock'].includes(o.type)) return false;
- if(Object.hasOwn(o,'autoPointDefense')&&typeof o.autoPointDefense!=='boolean')return false;
+ if(Object.hasOwn(o,'autoPointDefense')&&typeof o.autoPointDefense!=='boolean')return false;if(['ion','heavy'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;
  // v25 emission mode (SENS-005) and S-foils (WING-003)
  if (o.emit != null && !EMIT_MODES.includes(o.emit)) return false;if (o.foil != null && !FOIL_MODES.includes(o.foil)) return false;
  if (o.type === 'attack' && !w.units.has(o.target)) return false;
@@ -133540,6 +133542,7 @@ function orderUnit(w, id, o) {
 function orderGroup(w, gid, o) {
  const g = w.groups.get(gid);if (!g || w.sides[g.side].ai) return false;
  if(Object.hasOwn(o,'autoPointDefense')&&typeof o.autoPointDefense!=='boolean')return false;
+ if(['ion','heavy'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;
  // v24 a template sent with the order is added to the battle's own (FORM-008)
  if (o.template) { const n = normalizeFormation(o.template); if (!n) return false; w.formTpls = w.formTpls || {}; w.formTpls[n.id] = n; if (!o.formation) o = {...o, formation: 'tpl:' + n.id}; }
  if (o.formation) { if (!formationKnown(w, o.formation)) return false; if (g.formation !== o.formation) { g.formation = o.formation; if (o.turn === 'form' && g.tf) g.tf.reform = true; } }
@@ -133558,7 +133561,7 @@ function orderGroup(w, gid, o) {
   for (const id of g.units) { const u = w.units.get(id);if(!u||!alive(u)||o.ctg&&u.order.type!=='group')continue;u.order = {...u.order, type: 'group'};delete u.order.target;delete u.order.point; }
  }
  if (o.emit != null && !EMIT_MODES.includes(o.emit) || o.foil != null && !FOIL_MODES.includes(o.foil)) return false;
- for (const k of ['power', 'aim', 'fire', 'volley', 'emit', 'foil', 'autoPointDefense']) if (o[k] != null) for (const id of g.units) { const u = w.units.get(id); if (u && alive(u)) {if(k==='autoPointDefense')C.setAutomaticPointDefense(u,o[k]);else u.order[k] = o[k];} }
+ for (const k of ['power', 'aim', 'fire', 'volley', 'emit', 'foil', 'autoPointDefense', 'ion', 'heavy']/* 2026-11-29 gun stage 2: the ion guns and the switched guns (regression review: a group's order did not reach them) */) if (o[k] != null) for (const id of g.units) { const u = w.units.get(id); if (u && alive(u)) {if(k==='autoPointDefense')C.setAutomaticPointDefense(u,o[k]);else u.order[k] = o[k];} }
  stir(w, g.sys);return true;
 }
 // Joint formation changes arrange task-group centres; internal ship formations remain independent.
