@@ -31,21 +31,21 @@ const RAPID_PAIR="craft.fireArcs=[-1,1].map(sign=>({fixed:true,dir:[1,0,0],up:[0
 test('fixed fighter lasers stream along their barrels, without snapping toward an offset target',()=>{
  // 2026-11-24 gun rules: one shot a second a barrel by default (C.CRAFT_FIRE.cycles, was 0.12 s: 15-18 rounds a second from the pair).
  const run=setup();run('for(let i=0;i<60;i++)df(1/60)');const bolts=plain(run('trial.cbolts'));assert.equal(C.CRAFT_FIRE.cycles.claser,1);
- assert.equal(bolts.length,2,`forward nose pair emitted ${bolts.length} rounds in one second`);
+ assert.equal(bolts.length,8/* 2026-11-29 expectation changed (every craft laser triggers at 4 Hz whatever its arc's period, user「航空機のレーザーは全て最大4Hz」「全部 4 Hz にそろえる」) */,`forward nose pair emitted ${bolts.length} rounds in one second`);
  for(const b of bolts)vec(b.vel,[5200,0,60]);
  const other=setup();other('for(let i=0;i<30;i++)df(1/30)');assert.equal(other('trial.cbolts.length'),bolts.length,'cadence is independent of render frame rate');
- assert.equal(new Set(plain(run('trial.cbolts.map(b=>b.life.toFixed(4))'))).size,2,'the two barrels do not fire as one volley');
+ assert.equal(new Set(plain(run('trial.cbolts.map(b=>b.life.toFixed(4))'))).size,8,'the two barrels do not fire as one volley');
  // A pair set to eight shots a second (an arc carries its own period) still streams as before.
- const rapid=setup();rapid(RAPID_PAIR+'for(let i=0;i<60;i++)df(1/60)');const stream=plain(rapid('trial.cbolts'));assert.ok(stream.length>=15&&stream.length<=18,`rapid nose pair emitted ${stream.length} rounds in one second`);for(const b of stream)vec(b.vel,[5200,0,60]);
+ const rapid=setup();rapid(RAPID_PAIR+'for(let i=0;i<60;i++)df(1/60)');const stream=plain(rapid('trial.cbolts'));assert.equal(stream.length,8/* 2026-11-29 expectation changed (every craft laser triggers at 4 Hz whatever its arc's period, user「航空機のレーザーは全て最大4Hz」「全部 4 Hz にそろえる」) */,`rapid nose pair emitted ${stream.length} rounds in one second (held to 4 Hz a barrel)`);for(const b of stream)vec(b.vel,[5200,0,60]);
  const rapid30=setup();rapid30(RAPID_PAIR+'for(let i=0;i<30;i++)df(1/30)');assert.equal(rapid30('trial.cbolts.length'),stream.length,'cadence is independent of render frame rate');
- assert.ok(new Set(plain(rapid('trial.cbolts.map(b=>b.life.toFixed(4))'))).size>8,'the rounds form a stream rather than one large volley');
+ assert.equal(new Set(plain(rapid('trial.cbolts.map(b=>b.life.toFixed(4))'))).size,8,'the rounds form a stream rather than one large volley');
 });
 
 test('forward fixed guns do not create sideways or rearward streams, while a real rear-facing mount can fire aft',()=>{
  const run=setup();run('target.pos=[-1000,0,0];for(let i=0;i<30;i++)df(1/30)');assert.equal(run('trial.cbolts.length'),0);
  run('target.pos=[0,0,1000];for(let i=0;i<30;i++)df(1/30)');assert.equal(run('trial.cbolts.length'),0);
  run("craft.fireArcs=[{fixed:true,dir:[-1,0,0],up:[0,1,0],pos:[0,0,0],k:'claser',gun:1,aa:1,cycle:.12}];target.pos=[-10000,0,0];for(let i=0;i<30;i++)df(1/30)");
- assert.ok(run('trial.cbolts.length')>=8);for(const b of plain(run('trial.cbolts')))vec(b.vel,[-5200,0,60]);
+ assert.ok(run('trial.cbolts.length')>=4/* 2026-11-29 expectation changed (every craft laser triggers at 4 Hz whatever its arc's period, user「航空機のレーザーは全て最大4Hz」「全部 4 Hz にそろえる」) */);for(const b of plain(run('trial.cbolts')))vec(b.vel,[-5200,0,60]);
 });
 
 test('explicitly unarmed craft emit no lasers and empty gas suppresses laser mounts while keeping ion guns',()=>{

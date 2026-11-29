@@ -10780,6 +10780,8 @@ Object.assign(root.KS_EN.messages,{
  "給電優先順": "Power Priority",
  "固定優先順": "Fixed Priority",
  "シールド・艦内設備 → 兵装 → 航行": "Shields and onboard systems → Weapons → Navigation",
+ "シールド・艦内設備 → 航行 → 兵装": "Shields and onboard systems → Navigation → Weapons",
+ "給電優先順：シールド・艦内設備 → 航行 → 兵装": "Power priority: shields and onboard systems → navigation → weapons",
  "給電優先順：シールド・艦内設備 → 兵装 → 航行": "Power priority: shields and onboard systems → weapons → navigation",
  "シールド再生と兵装の使用・充電に応じて、推進へ回る電力が減ります。": "Shield regeneration and weapon use or charging reduce the power available for propulsion.",
  "スロットル出力（後進25%から前進100%）": "Throttle output (25% reverse to 100% forward)",
