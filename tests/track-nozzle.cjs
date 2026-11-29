@@ -26,10 +26,11 @@ test('the TIE Avenger example: its sixteen wing lasers fire three shots a second
  const s=C.buildDesign('craft_tie_avenger'),host=new Map(s.parts.map(p=>[p.id,p])),wing=s.fits.filter(f=>f.k==='claser'&&/前縁|縁桁/.test(host.get(f.host)?.label||'')),rest=s.fits.filter(f=>f.k==='claser'&&!wing.includes(f));
  /* 2026-11-29 expectation changed (stage 1b, user「戦闘機にも同じ式を適用する」「航空レーザーに砲塔は無いのでもっと熱許容を少なくしていい」): the design's rates stand as the trigger
   (designRateHz); a laser fires at no more than its tube sheds (Core.craftLaserHeatRate), so the wing lasers fire below 3 a second */
- assert.equal(wing.length,16);for(const f of wing){const r=C.fitSpec(f).gunRule;assert.equal(r.designRateHz,3);assert.ok(r.rateHz<=3+1e-12&&r.rateHz>0);}assert.equal(rest.length,4);
+ assert.equal(wing.length,16);for(const f of wing){const r=C.fitSpec(f).gunRule;assert.equal(r.designRateHz,3);assert.ok(r.rateHz<=3+1e-12&&r.rateHz>0);}
+ const wr=wing.map(f=>C.fitSpec(f).gunRule.rateHz),inR=(x,v)=>Math.abs(x-v)<=v*.005;assert.equal(wr.filter(x=>inR(x,.783)).length,12,'twelve wing lasers at 0.783 Hz: '+wr.map(x=>x.toFixed(3)));assert.equal(wr.filter(x=>inR(x,1.53)).length,4,'four at 1.53 Hz');assert.equal(rest.length,4);
  /* 2026-11-27 expectation changed (user「重レーザーは毎秒2発で」): the two heavy guns on the hubs fire 2 a second (were 4 like the nose guns) */
- const heavy=rest.filter(f=>/多角形ハブ/.test(host.get(f.host)?.label||'')),nose=rest.filter(f=>!heavy.includes(f));assert.equal(heavy.length,2);for(const f of heavy){assert.equal(f.boreM,.15);assert.equal(C.fitSpec(f).gunRule.designRateHz,2);assert.ok(C.fitSpec(f).gunRule.rateHz<=2+1e-12);}
- assert.equal(nose.length,2);for(const f of nose){assert.equal(C.fitSpec(f).gunRule.designRateHz,4);assert.ok(C.fitSpec(f).gunRule.rateHz<=4+1e-12);}
+ const heavy=rest.filter(f=>/多角形ハブ/.test(host.get(f.host)?.label||'')),nose=rest.filter(f=>!heavy.includes(f));assert.equal(heavy.length,2);for(const f of heavy){assert.equal(f.boreM,.15);assert.equal(C.fitSpec(f).gunRule.designRateHz,2);assert.equal(C.fitSpec(f).gunRule.rateHz,2,'the heavy guns fire at their trigger (rated 22.5 Hz)');}
+ assert.equal(nose.length,2);for(const f of nose){assert.equal(C.fitSpec(f).gunRule.designRateHz,4);assert.ok(Math.abs(C.fitSpec(f).gunRule.rateHz-4)<1e-9,'the nose guns are rated 4.00 Hz');}
 });
 // 2026-11-27 user「イオン砲はノズルの対象外で」: an ion gun carries no tracking nozzle (mass, price, rule, drawing), even where its design asks for
 // one (the B-wing's three SW-7a ion cannons do); the B-wing example's mass and price are those of the user's table again (17.302 t, 167 446).
