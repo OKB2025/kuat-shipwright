@@ -110851,9 +110851,11 @@ function buildDesign(key){
  }finally{stockShipLauncherBuild=previousLauncherBuild;legacySupportLiftBuild=previousSupportLift;}
 }
 
-// 2026-11-29 stage 1b: the guns all firing share what the plant leaves after the hotel, the cooling and the shields (the order of supply);
+// 2026-11-29 stage 1b: the guns all firing share what the plant leaves after the hotel and the cooling (the shields full; gunPlantSpare);
 // where their rated power is more than that, the fleet's rate figures are what that power charges (the battle's guns are held to it too).
-function gunPlantSpare(S){return Math.max(0,(S.power||0)-(S.draw?.hotel||0)-(S.draw?.ray||0)-Math.max(0,S.dissipatorPower||0)-(S.draw?.shields||0));}
+// What the plant leaves the guns with the shields full (★ the figure's assumption: a full field draws nothing; one being recharged takes
+// its rated draw first and leaves the guns less): the hotel load, the rays and the cooling come first.
+function gunPlantSpare(S){return Math.max(0,(S.power||0)-(S.draw?.hotel||0)-(S.draw?.ray||0)-Math.max(0,S.dissipatorPower||0));}
 function gunPlantK(S,k=null){const W=k!=null&&Array.isArray(S?.gunPowerArc)?Math.max(0,S.gunPowerArc[k]||0):Math.max(0,S?.draw?.weapons||0);if(!(W>0)||!((S?.power||0)>0))return 1/* a design with no plant yet keeps its guns' own figures */;return clamp(gunPlantSpare(S)/W,0,1);}
 // The guns that bear in one direction share the plant (physics review 2026-11-29): each arc's figure is held by the rated power of the guns bearing there.
 const gunPlantArcs=(S,a)=>(a||[]).map((x,k)=>x*gunPlantK(S,k));
