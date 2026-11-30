@@ -89,5 +89,5 @@ test('a fleet-flown craft fires only on a firing solution and so keeps gas to fi
  // 2026-11-29 expectation changed (craft lasers at 4 Hz with feeds of their rated input, and the shield redesign: a craft's field holds ten seconds of its output and does
  // not come back in battle): firing whenever in reach (the rule before) now kills on seed 5 too (16.5 s; it ran dry without a kill). What the firing solution
  // buys is kept as the gas: firing whenever in reach spends more of it, kill or not.
- const old=duel(5,0);assert.ok(old.at==null||old.gas<kills[4].gas,`firing whenever in reach spends more gas (${old.gas} vs ${kills[4].gas})`);
+ const olds=[1,2,3,4,5,6].map(s=>duel(s,0)),gasOf=r=>r.gas,mean=a=>a.reduce((n,x)=>n+x,0)/a.length;assert.ok(mean(olds.map(gasOf))<mean(kills.map(gasOf)),`firing whenever in reach spends more gas over six seeds (${mean(olds.map(gasOf))} vs ${mean(kills.map(gasOf))})`)/* regression review 2026-11-30: over the six seeds, not one */;
 });

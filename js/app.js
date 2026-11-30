@@ -8685,6 +8685,7 @@ function trialPowerStep(dt,want){
  // The world updates a battle unit's thermal state. Solo practice owns one
  // thermal and stored-shield update here; both use the previous update's acceptance limit.
  if(!trial.battle?.me&&me===trial.systemsUnit&&dt>0){const ctx={time:trial.t||0,rand:Math.random,ev:(_u,text)=>toast(text),out:(_u,text)=>toast(text),sunk:(_u,text)=>toast(text),hit:()=>{}};C.swDecay(me,dt,ctx);C.heatTick(ctx,me,dt);if(C.shieldRefillWanted(me,ctx.time))C.shieldRefillStart(me,ctx);if(me.order?.shield==='refill')me.order={...me.order,shield:'auto'};C.shieldRechargeStep(me,s,dt,{ctx});/* 2026-11-29 the refill, as in battle (C.combatResolve) */}
+ if(typeof document!=='undefined'&&me){const b=document.querySelector('[data-trial-cmd="shield-refill"]'),label=me.shieldRefill?'シールド再充填中':'シールド再充填';if(b&&b.textContent!==label){b.textContent=label;b.setAttribute('aria-pressed',String(!!me.shieldRefill));}}/* 2026-11-30 the button follows the refill (browser check: it kept its first label) */
  trial.propulsion=me.propulsion;trial.engF=trialMainOutput(me);trial.power={load:me.load||0,engF:trial.engF,got,demand,P,propulsion:me.propulsion,mainInputW:(me.propulsion?.actualInputW||0)*C.clamp(trial.mainThrustShare??1,0,1),mode};
 }
 const TT_J=C.TT;

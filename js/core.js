@@ -121600,7 +121600,7 @@ function coolingDemandW(u,H,want){
  const dis=H?.dis||[],src=H?.src||[];if(!dis.some(d=>d.power>0&&d.cap>0))return u&&(u._coolingDemandW=dis.map(()=>0)),dis.map(()=>0);
  if(!want&&Array.isArray(u?._coolingDemandW)&&u._coolingDemandW.length===dis.length)return u._coolingDemandW.slice();
  const p=u?.p||{},g=p.grid||{},W=HEAT.waste,w=want||{},fixed=Math.max(0,(g.fixed||0)-(g.cooling||0)),shields=Math.max(0,w.shields||0),weapons=Array.isArray(w.weaponLoads)?w.weaponLoads.reduce((n,r)=>n+Math.max(0,r.requestedInputW||0),0):Math.max(0,w.weapons||0),engines=clamp(w.throttle??u?.maneuver??0,0,1)*Math.max(0,g.De||0);
- const kind={hotel:W.hotel*fixed,shield:(u?.shieldRefill?shieldRefillHeatShare(u.p)*Math.min(shields,Math.max(0,u.p?.grid?.P||0)):W.shield*shields)/* 2026-11-29 a refill's heat is its generator-size share of what it can really take, at most the plant (its request is all it lacks over one step: physics review) */,weapon:(p.weaponWaste??W.weapon)*weapons,engine:(p.propulsion&&(p.propulsion.cores||p.propulsion.engines)?.length&&engines>0?engineHeatForInput(p.propulsion.cores||p.propulsion.engines,engines).wasteHeatW:PROPULSION.wasteFraction*engines),reactor:W.reactor*(fixed+shields+weapons+engines)},weights={};
+ const kind={hotel:W.hotel*fixed,shield:(u?.shieldRefill?shieldRefillHeatShare(u.p)*Math.min(shields,Math.max(0,u.p?.grid?.P||0)):W.shield*shields)/* 2026-11-29 a refill's heat is its generator-size share of what it can really take, at most the plant (its request is all it lacks over one step: physics review) */,weapon:(p.weaponWaste??W.weapon)*weapons,engine:(p.propulsion&&(p.propulsion.cores||p.propulsion.engines)?.length&&engines>0?engineHeatForInput(p.propulsion.cores||p.propulsion.engines,engines).wasteHeatW:PROPULSION.wasteFraction*engines),reactor:W.reactor*(fixed+(u?.shieldRefill?Math.min(shields,Math.max(0,u.p?.grid?.P||0)):shields)/* the refill's request capped at the plant, as the shield's row (physics re-review) */+weapons+engines)},weights={};
  for(const s of src)weights[s.k]=(weights[s.k]||0)+Math.max(0,s.sh??1);
  // A charging superweapon heats the ship whether or not the guns fire (found 2026-11-15: an Onager with no target in
  // reach, or holding fire, reserved cooling for its idle guns only and shut down from charge heat in 5 s). Its source
@@ -123002,7 +123002,7 @@ function localFieldReceive(u,point,beamTT,ctx){
 function combatResolve(ctx,u,o,dt,s){
  const p=u.p,DMG=ctx.damage??1,N=u.sec.length,Z=combatZones(p,N),Q=hullBreakTT(p)*COMBAT.quantum;
  heatTick(ctx,u,dt);
- if((u.order?.shield==='refill'||!(o.sf>0||o.ion>0||o.direct>0||o.ionDirect>0||o.blasts?.length))/* never automatically into the step's fire (regression review 2026-11-29) */&&shieldRefillWanted(u,ctx?.time))shieldRefillStart(u,ctx);if(u.order?.shield==='refill')u.order={...u.order,shield:'auto'}/* a refill ordered starts once */;
+ if((u.order?.shield==='refill'||!(o.sf>0||o.ion>0||o.direct>0||o.ionDirect>0||o.blasts?.length||o.proxBlasts?.length))/* never automatically into the step's fire (regression review 2026-11-29) */&&shieldRefillWanted(u,ctx?.time))shieldRefillStart(u,ctx);if(u.order?.shield==='refill')u.order={...u.order,shield:'auto'}/* a refill ordered starts once */;
  const {had}=shieldRechargeStep(u,s,dt,{damage:DMG,incomingShieldTT:o.sf,ctx});if(u.dead)return;
  // Defence credit, own operating power and received enemy energy have separate
  // books. A blocked ion packet mostly leaves the ship rather than becoming heat.
@@ -123280,7 +123280,7 @@ function swMidFace(t,from){
  return bf;
 }
 function swPulse(ctx,u,t,E){
- const C=SW_COMBAT.sbeam,received=shieldReceive(t,{energy:E,ion:0},ctx),stop=received.blocked;
+ const C=SW_COMBAT.sbeam,received=shieldReceive(t,{energy:E,ion:0,faceK:shieldFaceK(t,u.pos)/* the main field's bearing (physics re-review) */},ctx),stop=received.blocked;
  const e=E>0?(E-stop)/E:0;if(!(e>0)){ctx.ev(t,'超重合成ビームのパルスをシールドで止めた（シールドが大きく減衰）');return;}
  const N=t.sec.length,si=Math.floor(N/2),sec=t.sec[si],Q=hullBreakTT(t.p)*COMBAT.quantum,f=swMidFace(t,u.pos);
  const gut=sec.max*Math.min(1,e*C.pulseK/Math.pow(Math.max(1,sec.max/C.secRef),C.pulseFall));
