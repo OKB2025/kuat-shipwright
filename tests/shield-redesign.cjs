@@ -54,8 +54,9 @@ test('the main field is 4 cos θ towards its bearing and nothing behind; it turn
 
 test('fire is met bin by bin: what comes from behind passes the field untouched',()=>{
  const u=unit('imperial'),inc=C.combatIncoming();u.pos=[0,0,0];u.shieldFace=[1,0,0];const ahead=[9000,0,0],behind=[-9000,0,0];
- C.combatAdd(inc,u,behind,{sf:10,hull:10},null,'b');const before=u.shield,rec=C.combatShieldReceive?C.combatShieldReceive(null,u,inc):null;if(rec){near(rec.beamLeak,10,1e-9);near(u.shield,before,1e-12);}
+ C.combatAdd(inc,u,behind,{sf:10,hull:10},null,'b');const before=u.shield,rec=C.combatShieldReceive(null,u,inc);near(rec.beamLeak,10,1e-9);near(u.shield,before,1e-12);near(rec.leakByKey['0'],1);
  const inc2=C.combatIncoming();C.combatAdd(inc2,u,ahead,{sf:10,hull:10},null,'a');assert.equal(Object.keys(inc2.shieldBins).length,1);assert.equal(Object.values(inc2.shieldBins)[0].k,4);
+ const merged=C.combatIncoming();C.combatMerge(merged,u,inc);C.combatMerge(merged,u,inc2);assert.deepEqual(Object.keys(merged.shieldBins).sort(),['0','4'],'merging keeps the bins');const r2=C.combatShieldReceive(null,u,merged);near(r2.beamLeak,10+r2.leakByKey['4']*10,1e-9);assert.ok(r2.leakByKey['4']<1e-9,'what is faced is held');
 });
 
 test('the ISD carries a local field under each ISD-72x dome: 150 m, 30 TT, lost with its dome, passed only by what gets inside',()=>{
@@ -71,4 +72,16 @@ test('the strategic map takes the shield order for a ship and a task group',()=>
  const p={...copy(F.cr90.p)},w=R.createWorld({region:'kuat',seed:17,sensors:false,designs:[{key:'test',name:'t',p,info:{mass:1000,capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'test',air:[],ground:[],troops:0},{design:'test',air:[],ground:[],troops:0}],[{design:'test',air:[],ground:[],troops:0}]]});
  const own=[...w.units.values()].filter(u=>u.side===0),g=w.groups.get(own[0].group);assert.equal(R.orderUnit(w,own[0].id,{shield:'hold'}),true);assert.equal(own[0].order.shield,'hold');assert.equal(R.orderUnit(w,own[0].id,{shield:'now'}),false);
  assert.equal(R.orderGroup(w,g.id,{shield:'refill'}),true);assert.ok(own.every(u=>u.order.shield==='refill'));
+});
+
+test('a copy of a unit keeps its own refill, bearing and local fields; a refill never starts automatically into the step\'s fire; hold stops one part-way',()=>{
+ const u=unit('imperial');u.shieldFace=[0,0,1];C.localFieldState(u);C.shieldRefillStart(u,null);u.shieldRefill.J=1e25;const c=C.combatClone(u);c.shieldRefill.J+=1e25;c.localFieldTT[0]=0;c.shieldFace[2]=-1;
+ near(u.shieldRefill.J,1e25);near(u.localFieldTT[0],30);near(u.shieldFace[2],1);
+ const v=unit('imperial');v.shield=v.shieldMax*.5;v.shieldQuietS=100;const fire=C.combatIncoming();v.pos=[0,0,0];C.combatAdd(fire,v,[9000,0,0],{sf:1,hull:1},null,'x');const ctx={time:200,rand:()=>.5,ev:()=>{},sunk:()=>{},out:()=>{},hit:()=>{},damage:1};
+ C.combatResolve(ctx,v,fire,.25,C.fleetSystems(v));assert.equal(v.shieldRefill,undefined,'not under the first shot');assert.ok(v.shield>0);
+ const w=unit('imperial');C.shieldRefillStart(w,null);w.shieldRefill.J=w.shieldMax*C.TT*.3;w.order={...w.order,shield:'hold'};C.shieldRechargeStep(w,C.fleetSystems(w),.25,{});assert.equal(w.shieldRefill,null);near(w.shield,w.shieldMax*.3,1e-9);
+});
+test('the ISD\'s generators sit inside its bridge under their domes, and a link to a dome no longer on the ship is dropped',()=>{
+ const p=F.imperial.p;for(const f of p.localFields)assert.ok(Math.abs(f.center[1]+247.35-403.5)<.05,`centre y ${f.center[1]+247.35}`);
+ const ship={parts:[{id:1,k:'localField',c:[0,0,0],d:30,length:33,dir:[0,1,0],fieldSensorId:99}]};const F2=C.localFieldsOf(ship,{bounds:[-1,-1,-1,1,1,1]},[]);assert.equal(F2.length,1);assert.equal(F2[0].sensorPart,undefined);near(F2[0].capacityTT,30,1e-9);
 });

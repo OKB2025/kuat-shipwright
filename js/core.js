@@ -115902,9 +115902,9 @@ function imperialRemodelDesign(key){
    for(const q of into.values())for(const p of made){const share=partVolume(p)/Math.max(1e-9,total),l={kind:q.kind,from:q.out?'p'+p.id:q.end,to:q.out?q.end:'p'+p.id};if(q.capped)l.cap=q.cap*share;ship.links.push(l);}}}
  const domes=[];for(const [id,asset] of [['isdSensor','isd_sensor_port'],['isdSensor','isd_sensor_stbd'],[key==='imperial2'?'isdTractorII':'isdTractorI',key==='imperial2'?'isd_tractor_ii':'isd_tractor_i']]){const a=REFERENCE_ASSETS[asset],o=equipmentOptions(id);const q=placePart(ship,'sensor',a.c.slice(),Math.max(...a.size),{label:a.title,equipmentId:id,skinAsset:asset,skinSize:a.size.slice()});if(id==='isdSensor'&&q)domes.push(q);void o;}
   // 2026-11-29 (user「ISD-72xは艦橋の局点シールドの機能も持ち合わせてる。(ドーム型全てがというわけではなく、ISD-72xの付け根につけられる形で)」, and the
-  // shape of the reference image the user showed: the dome on a cylindrical cage above the bridge): under each ISD-72x dome a 30 m × 60 m upright
+  // shape of the reference image the user showed: the dome on a cylindrical cage above the bridge): under each ISD-72x dome a 30 m × 33 m upright
   // cylinder inside the bridge holds that side's local field generator (localFieldsOf: a 150 m sphere of 30 TT), tied to its dome.
-  for(const q of domes){const g=placePart(ship,'localField',[q.c[0],405,q.c[2]],30,{dir:[0,1,0],length:34,label:'局点シールド発生器（'+(q.c[2]<0?'左':'右')+'・ISD-72x 付け根）'});if(g)g.fieldSensorId=q.id;}}/* the bridge's inside under the domes is y 388…422 (35 m), so the cylinder is 30 m across and 34 m tall (the estimate was 60 m) */
+  for(const q of domes){const g=placePart(ship,'localField',[q.c[0],403.5,q.c[2]],30,{dir:[0,1,0],length:33,label:'局点シールド発生器（'+(q.c[2]<0?'左':'右')+'・ISD-72x 付け根）'});if(g)g.fieldSensorId=q.id;}}/* the bridge's inside under the domes is about y 387…420 at the cylinder's rim, so it is 30 m across and 33 m tall (the estimate was 60 m; 34 m centred at 405 stood 0.2–2 m out of the bridge top at its forward rim: reference-fidelity review, /tmp/ks-verify/20261130-shield-review/fidelity/fit.txt) */
  finally{ship._building=oldBuilding;}
  return ship;
 }
@@ -122292,13 +122292,13 @@ function profileModelKey(){
 }
 // 2026-11-29 local fields (user「ISD-72xは艦橋の局点シールドの機能も持ち合わせてる」「30TTで」「ミサイルでセンサー破壊されればそのまま局点シールドも破壊される」):
 // each localField compartment holds a sphere of SHIELD_FIELD.local.radiusM about its centre and SHIELD_FIELD.local.capacityTT, both scaled from the
-// ISD's generator (a 30 m × 34 m cylinder) by its volume (★ ours: the radius by the cube root, the capacity in proportion). The centre is in the
+// ISD's generator (a 30 m × 33 m cylinder) by its volume (★ ours: the radius by the cube root, the capacity in proportion). The centre is in the
 // frame of the surface hits (the design's coordinates less the centre of its bounds). fieldSensorId names the dome it is tied to.
-const LOCAL_FIELD_REF_M3=Math.PI*15*15*34/* the ISD's generator: 30 m across, 34 m tall */;
+const LOCAL_FIELD_REF_M3=Math.PI*15*15*33/* the ISD's generator: 30 m across, 33 m tall */;
 function localFieldsOf(ship,S,modules){
  const parts=(ship.parts||[]).filter(p=>p.k==='localField');if(!parts.length)return [];const b=S?.bounds||shipBounds(ship),c=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2];
- return parts.map(p=>{const V=partVolume(p),k=V/LOCAL_FIELD_REF_M3;
-  return {part:p.id,...(p.fieldSensorId!=null?{sensorPart:p.fieldSensorId}:{}),center:sub(p.c,c).map(v=>+v.toFixed(2)),radiusM:+(SHIELD_FIELD.local.radiusM*Math.cbrt(Math.max(0,k))).toFixed(2),capacityTT:SHIELD_FIELD.local.capacityTT*k};}).filter(f=>f.capacityTT>0&&f.radiusM>0);
+ return parts.map(p=>{const V=partVolume(p),k=V/LOCAL_FIELD_REF_M3,tied=p.fieldSensorId!=null&&ship.parts.some(q=>q.id===p.fieldSensorId&&q.k==='sensor')/* a link to a dome no longer on the ship is dropped (regression review): the field stands on its generator alone */;
+  return {part:p.id,...(tied?{sensorPart:p.fieldSensorId}:{}),center:sub(p.c,c).map(v=>+v.toFixed(2)),radiusM:+(SHIELD_FIELD.local.radiusM*Math.cbrt(Math.max(0,k))).toFixed(2),capacityTT:SHIELD_FIELD.local.capacityTT*k};}).filter(f=>f.capacityTT>0&&f.radiusM>0);
 }
 function fleetProfile(S,name,ship){
  const draftStatus=ship?placementDraftStatus(ship):S?.placementDraftStatus;if(draftStatus&&!draftStatus.ok){const error=new Error('配置の計算・修正が完了していない部品があります');error.code='placement-unresolved';throw error;}
@@ -122931,6 +122931,7 @@ function shieldRechargeStep(u,s={},dt=0,options={}){
  u.bankMax=Math.max(0,(p.reserve||0)*(s.battery??1))*fieldScale(p);u.bank=clamp(u.bank??u.bankMax,0,u.bankMax);u.bankUse=0;u.bleed=u.shieldMax>0?Math.pow(1-clamp(u.shield/u.shieldMax,0,1),COMBAT.bleedK):1;
  const had=u.shield>0;let gen=0;
  if(u.shieldRefill&&!(u.shieldMax>0))u.shieldRefill=null;
+ if(u.shieldRefill&&(u.order?.shield==='hold'||u.out&&heatOf(u)?.online!==false/* a ship put out by the refill's own heat is lost below, not stopped */)){u.shield=Math.min(u.shieldMax,Math.max(0,u.shieldRefill.J||0)/TT);u.shieldRefill=null;ctx?.ev?.(u,'シールド再充填中止');}/* stopped part-way, the field comes back with what it has (spec) */
  if(u.shieldRefill){
   const R=u.shieldRefill,needJ=u.shieldMax*TT,J=Math.min(Math.max(0,needJ-R.J),Math.max(0,u.pw?.sh||0)*step*damage);u.shield=0;R.J+=J;R.t=(R.t||0)+step;
   const heatJ=J*shieldRefillHeatShare(p);R.heatJ=(R.heatJ||0)+heatJ/* booked by the heat step through the shield's heat source (heatAccrueInner); kept here as a record */;
@@ -123001,7 +123002,7 @@ function localFieldReceive(u,point,beamTT,ctx){
 function combatResolve(ctx,u,o,dt,s){
  const p=u.p,DMG=ctx.damage??1,N=u.sec.length,Z=combatZones(p,N),Q=hullBreakTT(p)*COMBAT.quantum;
  heatTick(ctx,u,dt);
- if(shieldRefillWanted(u,ctx?.time))shieldRefillStart(u,ctx);if(u.order?.shield==='refill')u.order={...u.order,shield:'auto'}/* a refill ordered starts once */;
+ if((u.order?.shield==='refill'||!(o.sf>0||o.ion>0||o.direct>0||o.ionDirect>0||o.blasts?.length))/* never automatically into the step's fire (regression review 2026-11-29) */&&shieldRefillWanted(u,ctx?.time))shieldRefillStart(u,ctx);if(u.order?.shield==='refill')u.order={...u.order,shield:'auto'}/* a refill ordered starts once */;
  const {had}=shieldRechargeStep(u,s,dt,{damage:DMG,incomingShieldTT:o.sf,ctx});if(u.dead)return;
  // Defence credit, own operating power and received enemy energy have separate
  // books. A blocked ion packet mostly leaves the ship rather than becoming heat.
@@ -123095,7 +123096,7 @@ function combatMerge(o,t,x){
  if(x.by)for(const k in x.by)o.by[k]=(o.by[k]||0)+x.by[k];else if(x.src!=null&&w>0)o.by[x.src]=(o.by[x.src]||0)+w;return o;
 }
 // Copies of a unit's combat state (for the fleet screen's planning copies).
-function combatClone(u){const physical={};for(const k of ['powerLossDisabled','liftHold','fuelState','missileLoadCaps','gridState','shieldTransient','shieldLedger','lastShieldHit','ionLedger','lastIonHit','weaponLedger',...Object.keys(u).filter(k=>k.startsWith('surface'))])if(u[k]!==undefined)physical[k]=u[k]&&typeof u[k]==='object'?JSON.parse(JSON.stringify(u[k])):u[k];return {...physical,launcherT:(u.launcherT||[]).slice(),launcherCellAmmo:(u.launcherCellAmmo||[]).map(row=>Array.isArray(row)?row.slice():row),vol:u.vol?{...u.vol}:null,sw:(u.sw||[]).map(x=>({...x})),over:(u.over||[]).map(x=>({...x})),down:u.down?{...u.down}:null,sec:(u.sec||[]).map(x=>({...x})),secLost:[...(u.secLost||[])],secOf:u.secOf,...(u.sortie?{sortie:JSON.parse(JSON.stringify(u.sortie))}:{}),...(u.ionOff?{ionOff:u.ionOff.map(x=>({...x}))}:{}),...(u.ionSt?{ionSt:{J:u.ionSt.J.slice(),q:u.ionSt.q.slice()}}:{})/* 2026-11-26 the ion held in each part (ION_RULE) */,...(u.roundAcc?{roundAcc:{...u.roundAcc}}:{})/* 2026-11-26 the part of a round carried between steps (fleetRounds): a turn played on a copy must not move the plan's own count (tests/fleet-commit-twice.cjs caught it) */,...(u.pass?{pass:JSON.parse(JSON.stringify(u.pass))}:{}),...(u.ram?{ram:{...u.ram,...(u.ram.dir?{dir:u.ram.dir.slice()}:{})}}:{})/* regression review 2026-11-25: the ramming state is the copy's own, as the pass is (a commit changed the plan's) */,...(u._track?{_track:u._track.map(x=>Array.isArray(x)?x.slice():x&&typeof x==='object'?JSON.parse(JSON.stringify(x)):x)}:{})/* extra review 2026-11-19: the track history was shared with the plan, so a second commit of one plan saw the first one's track */,...(u.att?{att:JSON.parse(JSON.stringify(u.att))}:{}),zl:(u.zl||[]).slice(),zi:(u.zi||[]).slice(),zq:(u.zq||[]).slice(),fire:(u.fire||[]).slice(),hitLog:(u.hitLog||[]).slice(),...(u.crewIn?{crewIn:u.crewIn.slice()}:{}),ht:u.ht?JSON.parse(JSON.stringify(u.ht)):undefined};}
+function combatClone(u){const physical={};for(const k of ['powerLossDisabled','liftHold','fuelState','missileLoadCaps','gridState','shieldTransient','shieldLedger','lastShieldHit','shieldRefill','shieldFace','localFieldTT'/* 2026-11-29 shield redesign (regression review): the refill, the field's bearing and the local fields are the copy's own */,'ionLedger','lastIonHit','weaponLedger',...Object.keys(u).filter(k=>k.startsWith('surface'))])if(u[k]!==undefined)physical[k]=u[k]&&typeof u[k]==='object'?JSON.parse(JSON.stringify(u[k])):u[k];return {...physical,launcherT:(u.launcherT||[]).slice(),launcherCellAmmo:(u.launcherCellAmmo||[]).map(row=>Array.isArray(row)?row.slice():row),vol:u.vol?{...u.vol}:null,sw:(u.sw||[]).map(x=>({...x})),over:(u.over||[]).map(x=>({...x})),down:u.down?{...u.down}:null,sec:(u.sec||[]).map(x=>({...x})),secLost:[...(u.secLost||[])],secOf:u.secOf,...(u.sortie?{sortie:JSON.parse(JSON.stringify(u.sortie))}:{}),...(u.ionOff?{ionOff:u.ionOff.map(x=>({...x}))}:{}),...(u.ionSt?{ionSt:{J:u.ionSt.J.slice(),q:u.ionSt.q.slice()}}:{})/* 2026-11-26 the ion held in each part (ION_RULE) */,...(u.roundAcc?{roundAcc:{...u.roundAcc}}:{})/* 2026-11-26 the part of a round carried between steps (fleetRounds): a turn played on a copy must not move the plan's own count (tests/fleet-commit-twice.cjs caught it) */,...(u.pass?{pass:JSON.parse(JSON.stringify(u.pass))}:{}),...(u.ram?{ram:{...u.ram,...(u.ram.dir?{dir:u.ram.dir.slice()}:{})}}:{})/* regression review 2026-11-25: the ramming state is the copy's own, as the pass is (a commit changed the plan's) */,...(u._track?{_track:u._track.map(x=>Array.isArray(x)?x.slice():x&&typeof x==='object'?JSON.parse(JSON.stringify(x)):x)}:{})/* extra review 2026-11-19: the track history was shared with the plan, so a second commit of one plan saw the first one's track */,...(u.att?{att:JSON.parse(JSON.stringify(u.att))}:{}),zl:(u.zl||[]).slice(),zi:(u.zi||[]).slice(),zq:(u.zq||[]).slice(),fire:(u.fire||[]).slice(),hitLog:(u.hitLog||[]).slice(),...(u.crewIn?{crewIn:u.crewIn.slice()}:{}),ht:u.ht?JSON.parse(JSON.stringify(u.ht)):undefined};}
 // ---------- v21 superweapons in battle ----------
 // Both draw their shot from the reactor they are wired to: the charge takes the shot's energy over a share of
 // that reactor's output (split between the superweapons on it, never under tMin). A shot overloads that reactor:

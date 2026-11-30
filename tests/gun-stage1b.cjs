@@ -53,8 +53,6 @@ test('a shield stays under fire for fireQuietS after a hit',()=>{
  const u=C.fleetUnit('s','cr90',copy(built('cr90')),0);u.shield=u.shieldMax*.5;const s=C.fleetSystems(u);
  C.shieldRechargeStep(u,s,.25,{incomingShieldTT:1});assert.equal(u.shieldQuietS,0);assert.equal(u.shieldWear,0,'no wear');
  for(let x=0;x<8;x++)C.shieldRechargeStep(u,s,.25,{incomingShieldTT:0});near(u.shieldQuietS,2);assert.ok(u.shield<u.shieldMax*.5+1e-12*u.shieldMax,'no recovery beyond the dissipation');
-});const w0=u.shieldWear;C.shieldRechargeStep(u,s,.25,{incomingShieldTT:0});near(u.shieldWear,w0,1e-12);
- for(let x=0;x<C.SHIELD_MODEL.fireQuietS/.25+2;x++)C.shieldRechargeStep(u,s,.25,{incomingShieldTT:0});assert.ok(u.shieldWear<w0,'the wear comes back once the fire has stopped');
 });
 
 // Gun stage 2 (2026-11-29): fire control by turret, guns not directed fire by eye, ion guns and switched guns follow the order.

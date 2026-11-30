@@ -10788,6 +10788,7 @@ Object.assign(root.KS_EN.messages,{
  "局点シールド発生器（右・ISD-72x 付け根）": "Local Shield Generator (starboard, ISD-72x base)",
  "シールド再充填開始（シールド停止）": "Shield refill started (shield down)",
  "シールド再充填完了": "Shield refill complete",
+ "シールド再充填中止": "Shield refill stopped",
  "局点シールド消失": "Local shield lost",
  "シールド発生器過熱爆発": "shield generator overheat explosion",
  "張り直さない": "No refill",
