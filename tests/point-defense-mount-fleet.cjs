@@ -51,13 +51,15 @@ function missileShots(sensor,rounds){
  const u=C.fleetUnit('defender','own',shipProfile({sensor}),0),q=shipProfile();q.modules=q.modules.slice(0,1);delete q.aa;q.aaArcs=zeros();const enemy=C.fleetUnit('attacker','enemy',q,1);
  u.pos=[0,0,0];enemy.pos=[20000,0,0];u.yaw=0;enemy.yaw=Math.PI;u.order.fire=false;enemy.order.fire=false;C.setAutomaticPointDefense(u,true);
  const b=C.fleetBattle([u,enemy],true);b.seed=1;
- b.missiles=rounds.map((x,k)=>({id:'m'+k,salvo:'s',team:1,from:'attacker',target:'defender',n:1,tt:1,kind:'cmsl',ion:false,range:400000,traveled:0,pos:[x,0,0],vel:[-1,0,0],s:1,life:60,launchClearance:0,launchDir:[-1,0,0]}));
- const ms=b.missiles.slice();C.fleetTick(b,.25,{collide:false});return {slots:C.shipTrackSlots(u),shot:ms.map(m=>m.pdShotAt||0)};
+ b.missiles=rounds.map((x,k)=>({id:'m'+k,salvo:'s'+k/* each round its own launch group */,team:1,from:'attacker',target:'defender',n:1,tt:1,kind:'cmsl',ion:false,range:400000,traveled:0,pos:[x,0,0],vel:[-1,0,0],s:1,life:60,launchClearance:0,launchDir:[-1,0,0]}));
+ for(const m of b.missiles)if(m.pos[0]<0){m.vel=[1,0,0];m.launchDir=[1,0,0];}const ms=b.missiles.slice();C.fleetTick(b,.25,{collide:false});return {slots:C.shipTrackSlots(u),shot:ms.map(m=>m.pdShotAt||0)};
 }
 test('(c) the interception of rounds in reach is shared by their number, not by the tracking channels',()=>{
  const none=missileShots(0,[1500,2000]),many=missileShots(30340*8,[1500,2000]),one=missileShots(0,[1500]);
  assert.ok(many.slots>none.slots,JSON.stringify([none.slots,many.slots]));
  assert.ok(none.shot.every(v=>v>0),'no channel needed within 3 km: '+JSON.stringify(none.shot));
  for(let i=0;i<2;i++)assert.ok(Math.abs(none.shot[i]-many.shot[i])<1e-9,'the same with any number of channels: '+JSON.stringify([none.shot,many.shot]));
- const sum=none.shot.reduce((n,v)=>n+v,0);assert.ok(sum<=one.shot[0]*1.0001+1e-12,'two rounds share what one would take: '+JSON.stringify([none.shot,one.shot]));
+ // Two groups at the same distance from the mount: each takes half of what one alone would (1/order.length).
+ const pair=missileShots(0,[1500,-1500]),solo=missileShots(0,[1500]);assert.ok(pair.shot.every(v=>v>0));
+ for(const v of pair.shot)assert.ok(Math.abs(v-solo.shot[0]/2)<=solo.shot[0]*1e-6,'each of two groups takes half: '+JSON.stringify([pair.shot,solo.shot]));
 });
