@@ -1,0 +1,10 @@
+imperial parts 179 -> 181 added [{"id":748,"k":"localField","c":[280.9134613,403.5,-100.4812],"d":30,"dir":[0,1,0],"label":"局点シールド発生器（左・ISD-72x 付け根）","length":33,"fieldSensorId":745},{"id":749,"k":"localField","c":[280.9134613,403.5,100.4812],"d":30,"dir":[0,1,0],"label":"局点シールド発生器（右・ISD-72x 付け根）","length":33,"fieldSensorId":746}] removed [] changed 0 []
+ top-level keys changed: [ 'nextId', 'armoredMaterial' ]
+ info 748 {"inside":1,"inHull":0,"exposed":0.023809523809523808,"overlap":false}
+ info 749 {"inside":0.9961389961389961,"inHull":0,"exposed":0.023809523809523808,"overlap":false}
+imperial2 parts 171 -> 173 added [{"id":735,"k":"localField","c":[280.9134613,403.5,-100.4812],"d":30,"dir":[0,1,0],"label":"局点シールド発生器（左・ISD-72x 付け根）","length":33,"fieldSensorId":732},{"id":736,"k":"localField","c":[280.9134613,403.5,100.4812],"d":30,"dir":[0,1,0],"label":"局点シールド発生器（右・ISD-72x 付け根）","length":33,"fieldSensorId":733}] removed [] changed 0 []
+ top-level keys changed: [ 'nextId', 'armoredMaterial' ]
+ info 735 {"inside":1,"inHull":0,"exposed":0.023809523809523808,"overlap":false}
+ info 736 {"inside":0.9961389961389961,"inHull":0,"exposed":0.023809523809523808,"overlap":false}
+armoredMaterial before {"v":3,"key":"3:838588:1k8ossk1cudkoc","area":2858910.073095755}
+after {"v":3,"key":"3:838887:0rsvri81u0ymmw","area":2859120.724465911}

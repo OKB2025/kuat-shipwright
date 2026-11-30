@@ -1,0 +1,6 @@
+imperial t 10.25 dead false fill 1.000 max heat 0.047 safe0 true
+venator t 10.25 dead false fill 1.000 max heat 0.012 safe0 true
+acclamator t 1 dead true fill 0.000 max heat 2.591 safe0 false
+cr90 t 10.5 dead false fill 1.000 max heat 0.011 safe0 true
+mandator2 t 2 dead true fill 0.000 max heat 1.412 safe0 true
+providence t 10.25 dead false fill 1.000 max heat 0.024 safe0 true

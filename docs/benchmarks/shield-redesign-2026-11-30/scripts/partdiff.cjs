@@ -1,0 +1,7 @@
+const fs=require('fs'),zlib=require('zlib'),cp=require('child_process'),path=require('path'),vm=require('vm');const [base,key]=process.argv.slice(2);
+const load=buf=>JSON.parse(zlib.gunzipSync(buf));const A=load(cp.execSync(`git show ${base}:data/examples/${key}/design.json.gz`,{maxBuffer:1<<28})),B=load(fs.readFileSync(`data/examples/${key}/design.json.gz`));
+const pa=A.parts||A.ship?.parts,pb=B.parts||B.ship?.parts;const ma=new Map(pa.map(p=>[p.id,JSON.stringify(p)])),mb=new Map(pb.map(p=>[p.id,JSON.stringify(p)]));
+const added=[...mb.keys()].filter(k=>!ma.has(k)),removed=[...ma.keys()].filter(k=>!mb.has(k)),changed=[...mb.keys()].filter(k=>ma.has(k)&&ma.get(k)!==mb.get(k));
+console.log(key,'parts',pa.length,'->',pb.length,'added',JSON.stringify(added.map(k=>JSON.parse(mb.get(k)))),'removed',removed,'changed',changed.length,changed.slice(0,5));
+const keys=new Set([...Object.keys(A),...Object.keys(B)]);console.log(' top-level keys changed:',[...keys].filter(k=>k!=='parts'&&JSON.stringify(A[k])!==JSON.stringify(B[k])));
+const cx=vm.createContext({console:{log(){},warn(){},error(){}}});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(f,'utf8'),cx,{filename:f});const C=vm.runInContext('Core',cx);const s=C.deserialize(B);C.syncCompartments(s);const S=C.computeStats(s);for(const p of s.parts.filter(p=>p.k==='localField'))console.log(' info',p.id,JSON.stringify(S.info?.[p.id]));
