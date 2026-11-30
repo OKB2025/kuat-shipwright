@@ -12,7 +12,7 @@
 | 20 km・正常な射撃管制 | 99.7% | 85.3% |
 | 40 km・射撃管制なし、または完全停止 | 41.1% | 14.8% |
 
-（いまの値は `tests/gunnery-accuracy.cjs` の治具で `C.gunHitChance` を出したもの。)
+（どちらの列も、`tests/gunnery-accuracy.cjs` の治具〔`source()`・`target()`〕で `C.gunHitChance` を出したもの。射撃管制なしは fireState 0。記録：docs/benchmarks/shield-redesign-2026-11-30/gunnery-current.json。`uncontrolledControlFactor` 0.42 は、射撃管制が無いときの照準の係数〔`GUN_ACCURACY.uncontrolled`。散布は 1/0.42 倍に広がる〕。）
 
 目標が大きいほど、近いほど命中しやすい。艦首を向けた目標は見える幅が狭くなる。センサー・艦橋から求める照準品質の低下、射撃管制の損傷や給電停止は散布を広げる。戦闘機の実物の照準コンピューターも射撃管制として認識し、既に照準品質に含まれる`fireK`を二重に加算しない。RTSの追跡精度、乗員不足、部位狙撃の追加補正も引き続き適用する。
 
