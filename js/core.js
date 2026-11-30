@@ -121139,7 +121139,7 @@ function fleetDefense(u,threats,range=MISSILE_FLIGHT.pdRange){u.p=automaticDefen
  // User decision 2026-11-15: with automatic interception ON, point defence is kept for craft, missiles and torpedoes
  // and never joins the fire on ships, threat or no threat; OFF, it fires on ships in its reach like any gun.
  {const ts=d.tiers;if(ts){u.dualWeights=ts.map(()=>1);u.dualTiers=ts.length;u.dualDivert=dualSum(d,u.dualWeights);}else{u.dualTiers=1;u.dualDivert=d;}u.dualDefense=true;}
- const r=range+(u.p.len||0)*.5;let need=0;for(const q of threats){if(!q?.pos||q.alive===false||q.dead||q.warp||(q.n??1)<=0)continue;if(q.side!=null&&u.side!=null?q.side===u.side:q.team!=null&&u.team!=null&&q.team===u.team)continue;const distance=len(sub(q.pos,u.pos));if(distance>1e-6&&pdMountDistance(u,q.pos)>range/* 2026-11-30 from the nearest mount (physics review) */)continue;if(distance<1e-6?(d.aa||0)>0:fleetArc(u,q,d.aaArcs||[])>0)need+=AA_NEED_PER_THREAT*Math.max(1,q.n??1);}
+ let need=0;for(const q of threats){if(!q?.pos||q.alive===false||q.dead||q.warp||(q.n??1)<=0)continue;if(q.side!=null&&u.side!=null?q.side===u.side:q.team!=null&&u.team!=null&&q.team===u.team)continue;const distance=len(sub(q.pos,u.pos));if(distance>1e-6&&pdMountDistance(u,q.pos,true)>range/* 2026-11-30 from the nearest dual-purpose mount, whose fire is the one held back (physics review; was the centre plus half the length) */)continue;if(distance<1e-6?(d.aa||0)>0:fleetArc(u,q,d.aaArcs||[])>0)need+=AA_NEED_PER_THREAT*Math.max(1,q.n??1);}
  return need>0;}
 // Fire only against a current threat. One finite discharge budget is shared by
 // missile and aircraft engagements for this step; toggling cannot refill it.
@@ -124258,8 +124258,8 @@ function pointDefenseGuns(x){let rate=0,energy=0,n=0;const mods=x.p?.modules||[]
 // 2026-11-30 user「射程は点防御の置かれてるその点からで。艦の中心ではなく」: point defence reaches MISSILE_FLIGHT.pdRange (and closes in at ANTI_AIR.close)
 // from its own mounts, the working point-defence and dual-purpose weapon modules (their places on the hull, modWorld), not from the ship's centre plus
 // half its length. A ship without such a module (an older profile) keeps the centre and half its length.
-function pdMountNearest(x,pos){const mods=x?.p?.modules||[];let best=Infinity,at=null;for(let i=0;i<mods.length;i++){const m=mods[i];if(m.k!=='weapon'||!(m.pd||m.dualPurpose)||!(m.weaponPowerW>0)||!((x.mods?.[i]??1)>0))continue;const w=modWorld(x,m),d=len(sub(pos,w));if(d<best){best=d;at=w;}}if(at)return {d:best,at};const c=len(sub(pos,x.pos)),h=(x?.p?.len||0)*.5;return {d:Math.max(0,c-h),at:c>1e-9?add(x.pos,mul(sub(pos,x.pos),Math.min(h,c)/c)):x.pos.slice()};}
-function pdMountDistance(x,pos){return pdMountNearest(x,pos).d;}
+function pdMountNearest(x,pos,dualOnly=false){const mods=x?.p?.modules||[];let best=Infinity,at=null;for(let i=0;i<mods.length;i++){const m=mods[i];if(m.k!=='weapon'||!(dualOnly?m.dualPurpose:(m.pd||m.dualPurpose))||!(m.weaponPowerW>0)||!((x.mods?.[i]??1)>0))continue;const w=modWorld(x,m),d=len(sub(pos,w));if(d<best){best=d;at=w;}}if(at)return {d:best,at};const c=len(sub(pos,x.pos)),h=(x?.p?.len||0)*.5;return {d:Math.max(0,c-h),at:c>1e-9?add(x.pos,mul(sub(pos,x.pos),Math.min(h,c)/c)):x.pos.slice()};}
+function pdMountDistance(x,pos,dualOnly=false){return pdMountNearest(x,pos,dualOnly).d;}
 function fleetCraftCasualties(b,alive,incoming,dt,DMG,pdStep,sys){
  for(const x of alive){
   if(x.dead||x.out||x.manual||craftUnit(x)||!automaticPointDefenseEnabled(x))continue;const G=pointDefenseGuns(x);if(!(G.rate>0))continue;
@@ -124274,7 +124274,7 @@ function fleetCraftCasualties(b,alive,incoming,dt,DMG,pdStep,sys){
    for(const f of own){const r=sub(f.pos,at),along=dot(r,dir);if(along<0||along>d+POINT_DEFENSE.ffBeyond)continue;const lat=len(sub(r,mul(dir,along)));if(lat<POINT_DEFENSE.ffHold){hold=true;break;}if(lat<POINT_DEFENSE.ffRisk)near.push({f,lat,along});}
    if(hold){x.pdHeld++;continue;}
    const hit=gunHitChance(x,u,d,reach,control)*POINT_DEFENSE.hit*antiAirTrack(x),landed=each*hit*dt*DMG,inc=incoming.get(u.id);if(inc&&landed>0)combatAdd(inc,u,at,{sf:landed,hull:landed,...(G.shot>0?{shot:G.shot}:{})},null,x.id);
-   for(const {f,lat} of near){const stray=each*(1-hit)*POINT_DEFENSE.stray*(1-lat/POINT_DEFENSE.ffRisk)*dt*DMG,fi=incoming.get(f.id);if(fi&&stray>0){combatAdd(fi,f,x.pos,{sf:stray,hull:stray,...(G.shot>0?{shot:G.shot}:{})},null,x.id);f.ffTaken=(f.ffTaken||0)+stray;x.pdStray+=stray;}}}
+   for(const {f,lat} of near){const stray=each*(1-hit)*POINT_DEFENSE.stray*(1-lat/POINT_DEFENSE.ffRisk)*dt*DMG,fi=incoming.get(f.id);if(fi&&stray>0){combatAdd(fi,f,at/* 2026-11-30 from the mount that fired (physics review) */,{sf:stray,hull:stray,...(G.shot>0?{shot:G.shot}:{})},null,x.id);f.ffTaken=(f.ffTaken||0)+stray;x.pdStray+=stray;}}}
  }
 }
 function fleetMissilesFly(b,alive,incoming,dt,DMG,pdStep,sys){
@@ -132374,8 +132374,8 @@ function battleTick(w, sys, dt) {
  }
  // 2026-11-27 user「長距離迎撃に関してはその通りでいい。点防御は点防御で近い目標を勝手に処理する(枠に関係ない)ので撃ち漏らしはその担当になる」: each
  // packet in flight (a single round, or a packet of an older launch) is its own target. A defender's point defence engages, nearest first,
- // every target within ANTI_AIR.close of its hull on its own (no channel), and farther targets within its reach with a channel each
- // (AA_CHANNELS.salvo rounds a channel); its output for the tick is shared over the targets it engages, as in the fleet battle. Was: every
+ // every target within ANTI_AIR.close of its hull on its own (no channel); its output for the tick is shared over the targets it engages, as in the fleet battle.
+ // 2026-11-30 user「点防御は自動迎撃のみで」: farther targets are no longer engaged with channels (ANTI_AIR.close is 3 km, from the nearest mount). Was: every
  // engagement took channels (at least one, the close-in one) and each target took the defender's whole output.
  const pdPlan=new Map();
  for(const x of us){if(x.manual||x.warp||!C.automaticPointDefenseEnabled(x))continue;const reach=RULES.pdRange+x.p.len*.5,close=C.ANTI_AIR.close+x.p.len*.5;
@@ -132589,8 +132589,9 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   if (x.warp || x.manual || !C.automaticPointDefenseEnabled(x)) continue;const k = RULES.pdCraft * sysOf.get(x.id).weapon * C.fleetCrewEff(x) * dt, lim2 = (RULES.pdRange + x.p.len * .5) ** 2, px = x.pos[0], py = x.pos[1], pz = x.pos[2], dp = C.dualIdle(x), a = dp ? x.p.aaArcs?.map((v,i)=>Math.max(0,v-(dp.aaArcs?.[i]||0))) : x.p.aaArcs, arcs = a && (a[0] > 0 || a[1] > 0 || a[2] > 0 || a[3] > 0 || a[4] > 0 || a[5] > 0), cy = Math.cos(x.yaw), sy = Math.sin(x.yaw), flat = Math.max(0,(x.p.aa || 0)-(dp?.aa||0)), xs = x.side;
   if (!(k > 0) || !(arcs || flat > 0)) continue;
   const a0 = arcs ? a[0] || 0 : 0, a1 = arcs ? a[1] || 0 : 0, a2 = arcs ? a[2] || 0 : 0, a3 = arcs ? a[3] || 0 : 0, a4 = arcs ? a[4] || 0 : 0, a5 = arcs ? a[5] || 0 : 0;
-  // v21.2 The squadrons in reach are engaged nearest first, as many flights (four craft) as the fire control has
-  // targets left after the missiles (C.AA_CHANNELS); a squadron only partly engaged takes that share of the fire.
+  // 2026-11-30 The squadrons within RULES.pdRange of a mount are all engaged, each taking 1/(their number) of the fire (no channels).
+  // Was (v21.2): as many flights as the fire control had targets left after the missiles. RTS fund note: fundAutomaticPointDefense
+  // receives the share alone here, while the fleet battle passes POINT_DEFENSE.output*share (left as it was; recorded by the physics review).
   if (x.aaLeft == null || x.aaT !== w.time) { x.aaLeft = Math.max(1, x.p.aaCh ?? 4)/* 2026-11-24 at least the close-in channel */; x.aaT = w.time; }
   const near = [];for (let n = 0; n < N; n++) { if (side[n] === xs) continue; const dx = P[n * 3] - px, dy = P[n * 3 + 1] - py, dz = P[n * 3 + 2] - pz, d2 = dx * dx + dy * dy + dz * dz; if (d2 <= lim2 && C.pdMountDistance(x, [P[n * 3], P[n * 3 + 1], P[n * 3 + 2]]) <= RULES.pdRange) near.push([n, d2]); }/* 2026-11-30 within reach of a mount, not of the centre plus half the length */
   near.sort((a, b) => a[1] - b[1]);
