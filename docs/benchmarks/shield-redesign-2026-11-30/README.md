@@ -51,6 +51,14 @@
 - ページのエラーは 0。Worker で動いた。
 - 艦隊戦・戦略マップの命令カードは、ブラウザでは確かめていない。代わりに `tests/shield-voy-ui.cjs` で、カードの出力を確かめた。
 
+## 全テスト（8966ffb4、`full-tests-1a-vs-8966ffb4.txt`）
+
+- `scripts/fulltests.sh` で、`example-figures-regression` を除く全部を流し、1a（3c9000fc）とテストごとに比べた。
+- 1a：593 本、通過 3,504、失敗 535。8966ffb4：600 本、通過 3,533、失敗 535。
+- 1a より結果の悪いテストは無い。新しいテスト 7 本は全部通る。
+  - craft-fixed-gun-arc、gun-stage1b、gun-stage1b-trial、gun-stage2-orders、gun-stage2-voy-ui、shield-redesign、shield-voy-ui。
+- その前の全テスト（b765a870）で 1a より悪かった 9 本は、期待値・試験の段取りを理由つきで直した（f7ed7f80・d3f26022、各テストのコメント）。
+
 ## レビュー
 
 - 物理：
