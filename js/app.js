@@ -8602,7 +8602,7 @@ function trialGunTarget(lk){
 // (missiles first). Only designated point-defence mounts select these threats
 // automatically, using the same reload and energy bank as their other fire.
 // On a trial flight, target drones make passes at the ship.
-const TRIAL_PD={range:5000/* 2026-11-30 user「点防御の迎撃範囲を5kmまで」「射程は点防御の置かれてるその点から」: measured from each point-defence turret (trialPdTargets), as the fleet does (was 6000) */,drones:4,speed:260,turn:1.15,pKill:{missile:.5,craft:.3},radius:{missile:30,craft:70}};
+const TRIAL_PD={range:3000/* 2026-11-30 user「近接の自動迎撃の範囲を3kmにして。点防御は自動迎撃のみで」「射程は点防御の置かれてるその点から」: measured from each point-defence turret, as the fleet does (was 6000) */,drones:4,speed:260,turn:1.15,pKill:{missile:.5,craft:.3},radius:{missile:30,craft:70}};
 // A pilot's bolts and missiles against small craft: how close counts, the chance a hit downs it, the lock cone.
 const TRIAL_PILOT_HIT={radius:{craft:22,missile:12},pKill:{craft:.5,missile:.7},lock:40,range:10000};
 const trialPdColor=()=>trial.asset?.geometry?.paint==='republic'||trial.asset?.geometry?.reference==='venator'?[150,200,255]:[160,255,160];

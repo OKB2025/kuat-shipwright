@@ -25,7 +25,7 @@ const damage=squad=>squad.n0-squad.n+(squad.hurt||0);
 test('the real RTS aircraft clock obeys OFF and ON without borrowing ordinary gun tracking',()=>{
  for(const enabled of [false,true]){
   const f=rtsFixture(enabled),position=f.squad.pos.slice();R.tick(f.w,.25);assert.deepEqual(copy(f.squad.pos),position,'the finite zero-engine target remains stationary');assert.equal(f.squad.n0,4);
-  if(enabled){assert.ok(damage(f.squad)>0,'actual automatic point defence damages the aircraft');assert.ok(f.u.aaLeft<4,'actual engagement consumes a fire-control channel');assert.equal(f.u.pdOn,f.squad.id);}
+  if(enabled){assert.ok(damage(f.squad)>0,'actual automatic point defence damages the aircraft');assert.equal(f.u.aaLeft,4,'automatic engagement takes no fire-control channel')/* 2026-11-30 expectation changed (user「近接の自動迎撃の範囲を3kmにして。点防御は自動迎撃のみで」: point defence intercepts automatically within 3 km of its mounts, with no fire-control channel, and nowhere farther); was: the engagement consumed a channel */;assert.equal(f.u.pdOn,f.squad.id);}
   else{assert.equal(damage(f.squad),0,'disabled defence leaves the aircraft undamaged');assert.equal(f.u.aaLeft,4,'disabled defence consumes no fire-control channel');assert.equal(f.u.pdOn??null,null);assert.equal(f.u.dualDefense,false);}
   assert.ok(f.u.energy>=0,'interception cannot overdraw the real weapon store');delete R.CRAFT[f.key];
  }

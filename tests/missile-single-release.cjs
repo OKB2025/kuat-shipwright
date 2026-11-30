@@ -59,8 +59,10 @@ const sum=a=>a.reduce((n,v)=>n+v,0),close=x=>({pos:[x,0,0]});
 test('close in, point defence takes rounds on its own: with no channel at all it still engages a round at 1 km, not one at 4 km',()=>{
  const [near]=pdTick([{n:1,...close(1000)}],{channels:0}),[far]=pdTick([{n:1,...close(4000)}],{channels:0});assert.ok(near>0,'close round engaged without a channel');assert.equal(far,0,'a far round needs a channel');
 });
-test('farther out each round takes a channel: two channels engage the two nearest of four rounds',()=>{
- const d=pdTick([3000,3200,3400,3600].map(x=>({n:1,...close(x)})),{channels:2});assert.ok(d[0]>0&&d[1]>0,JSON.stringify(d));assert.equal(d[2],0);assert.equal(d[3],0);
+test('beyond the automatic range no round is engaged, whatever the channels (was: each round farther out took a channel)',()=>{
+ // 2026-11-30 expectation changed (user「近接の自動迎撃の範囲を3kmにして。点防御は自動迎撃のみで」: point defence intercepts automatically within 3 km of its mounts, with no fire-control channel, and nowhere farther)
+ const d=pdTick([3600,3800,4000,4200].map(x=>({n:1,...close(x)})),{channels:2});assert.deepEqual(d,[0,0,0,0],JSON.stringify(d));
+ const inside=pdTick([1000,1500,2000,2500].map(x=>({n:1,...close(x)})),{channels:0});assert.ok(inside.every(v=>v>0),'within 3 km every round is engaged with no channel: '+JSON.stringify(inside));
 });
 // 2026-11-27 user「被弾したらその場で爆発して誘導が切れた状態で慣性で突っ込んでくる。2発目が当たると消滅」: a single round takes whole hits; the first
 // disables it (no guidance, it flies straight on), the second destroys it. A packet of several rounds keeps the fraction model.
