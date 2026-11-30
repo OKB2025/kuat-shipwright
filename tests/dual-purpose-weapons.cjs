@@ -122,7 +122,7 @@ test('real RTS missile interception: the battery is reserved while ON and return
  // enemy in the first tick, the battle closed and the OFF step recorded no new shot. Same pattern as
  // tests/fleet-missiles-arrive.cjs and tests/power-loss-stays-in-battle.cjs.
  for(const x of e.sec){x.max*=1e6;x.s=x.max;}
- w.missiles.push({id:'incoming',sys,side:1,from:e.id,target:u.id,n:8,pos:[4500,0,0],vel:[-220,0,0],s:220,life:45});
+ w.missiles.push({id:'incoming',sys,side:1,from:e.id,target:u.id,n:8,pos:[2500,0,0]/* 2026-11-30 fixture changed (user「近接の自動迎撃の範囲を3kmにして。点防御は自動迎撃のみで」: point defence reaches 3 km from its mounts; was 4500 m, outside it now */,vel:[-220,0,0],s:220,life:45});
  R.tick(w,.25);assert.equal(u.dualDefense,true);assert.ok(w.missiles[0].n<8,'aggregate AA still intercepts the missile');assert.ok(u.lastShot?.gun>0,'the independent ship battery remains active');const defended=u.lastShot.gun;
  // (ON with no threat is checked on the tactical clock below: in this RTS fixture the local battle closes once nobody
  // fires, so a step without a threat records no shot to compare.)
