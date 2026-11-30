@@ -304,15 +304,18 @@ test('aircraft shields and guns share the current finite plant with propulsion',
   R.squadPropulsion(s,.5,0);
   // 2026-11-16 PR #112 (shield recharge x0.5): shields draw C.SHIELD_RECHARGE_K of their 2e17 W design rate, and the guns receive
   // the remainder of the 1e18 W plant (was 2e17 / 8e17 / .8); the priority order and the closed budget are unchanged.
-  const shieldW=2e17*C.SHIELD_RECHARGE_K;
-  near(s.drive.pw.sh,shieldW);near(s.drive.pw.wpn,1e18-shieldW);near(s.propulsion.actualInputW,0);near(s.weaponPowerK,(1e18-shieldW)/1e18);
+  // 2026-11-30 expectation changed: (1) shield redesign: a field not being refilled draws nothing (was C.SHIELD_RECHARGE_K of its 2e17 W);
+  // (2) user「スロットルを戻さないと航空機のレーザーに電力が動かない」(CRAFT_FLIGHT_POWER_POLICY): the squad feeds its half-throttle engines before its guns,
+  // so the guns take what the engines leave (was: the guns first, navigation 0). The closed budget is unchanged.
+  const shieldW=0;
+  near(s.drive.pw.sh,0);assert.ok(s.drive.pw.eng>0,'the engines are fed first');near(s.drive.pw.wpn,1e18-s.drive.pw.eng);near(s.weaponPowerK,(1e18-s.drive.pw.eng)/1e18);
   near(s.drive.pw.eng+s.drive.pw.wpn+s.drive.pw.sh,1e18);
   // With genuinely more connected source power, the same higher-priority
   // demands leave their actual remainder for navigation at half throttle.
   s.drive.p.grid.P=s.drive.p.grid.Pgen=2e18;
   for(const domain of s.drive.p.grid.domains||[]){domain.P=2e18;for(const source of domain.sources||[])source.P=2e18;}
   R.squadPropulsion(s,.5,0);
-  near(s.drive.pw.sh,shieldW);near(s.drive.pw.wpn,1e18);near(s.weaponPowerK,1);near(s.propulsion.actualInputW,2e18-1e18-shieldW); // PR #112: was 2e17 / 8e17
+  near(s.drive.pw.sh,0);near(s.drive.pw.wpn,Math.min(1e18,2e18-s.drive.pw.eng));near(s.weaponPowerK,s.drive.pw.wpn/1e18)/* 2026-11-30 as above: the engines first, the guns the rest */;
   near(s.drive.pw.eng+s.drive.pw.wpn+s.drive.pw.sh,2e18);assert.ok(s.drive.propulsion.power.draw<=s.drive.pw.P*(1+1e-12));
   const d=C.cleanDesignCraft({name:'Shielded',dims:[10,4,3],craft:{role:'fighter',speed:1000,aa:1,armor:1,crew:1,shield:true,powerProfile:profile()}});
   assert.equal(R.CRAFT[R.registerDesignCraft(d)].shield,true);
