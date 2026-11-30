@@ -86,5 +86,8 @@ test('a fleet-flown craft fires only on a firing solution and so keeps gas to fi
  const duel=(seed,min)=>{const keep=C.CRAFT_GUN_SOLUTION.minHit;C.CRAFT_GUN_SOLUTION.minHit=min;try{const x=craft('x','craft_xwing',0),f=craft('f','craft_tie_ln',1);f.pos=[6000,0,0];f.yaw=Math.PI;f.order={...f.order,type:'hold',fire:false};x.order={...x.order,type:'attack',target:'f',fire:true};
   const B=C.fleetBattle([x,f],true);B.seed=seed;let at=null,held=0,fired=0;tick(B,600,{},t=>{if(x.gunSolution!=null){if(x.gunSolution>=min)fired++;else held++;}if(f.dead){at=t;return false;}});return {at,gas:x.laserGas,held,fired};}finally{C.CRAFT_GUN_SOLUTION.minHit=keep;}};
  const kills=[1,2,3,4,5,6].map(s=>duel(s,C.CRAFT_GUN_SOLUTION.minHit));assert.ok(kills.every(r=>r.at!=null&&r.gas>0),JSON.stringify(kills));assert.ok(kills.every(r=>r.held>0&&r.fired>0),'it both held and fired');
- const old=duel(5,0);assert.equal(old.at,null,'firing whenever in reach (the rule before), seed 5 runs dry without a kill');assert.equal(old.gas,0);
+ // 2026-11-29 expectation changed (craft lasers at 4 Hz with feeds of their rated input, and the shield redesign: a craft's field holds ten seconds of its output and does
+ // not come back in battle): firing whenever in reach (the rule before) now kills on seed 5 too (16.5 s; it ran dry without a kill). What the firing solution
+ // buys is kept as the gas: firing whenever in reach spends more of it, kill or not.
+ const old=duel(5,0);assert.ok(old.at==null||old.gas<kills[4].gas,`firing whenever in reach spends more gas (${old.gas} vs ${kills[4].gas})`);
 });

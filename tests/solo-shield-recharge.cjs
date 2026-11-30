@@ -36,59 +36,27 @@ const RK=C.SHIELD_MODEL.returnK;
 const wornMax=(u,E,dt)=>u.p.shieldBuffer-C.SHIELD_MODEL.wear*E+u.p.shieldBuffer*dt/C.SHIELD_MODEL.wearRecoverS;
 const ctx={time:1,damage:1,rand:()=>1,ev(){},out(){},sunk(){},hit(){}};
 
-test('an actual solo hit recharges from paid shield input then releases that power back to propulsion',()=>{
- const u=fixture();tick();near(u.pw.sh,0);near(u.propulsion.actualInputW/TT,95);const healthyInput=u.propulsion.actualInputW,reference=u.p.maxSpeed;
- C.shieldReceive(u,{energy:u.shieldMax*.3/(1-C.SHIELD_MODEL.deflectMax)/C.SHIELD_MODEL.debit/* 2026-11-19 fixture changed: the field loses SHIELD_MODEL.debit of what it absorbs (user instruction「シールドの削り値を減らして」), so the hit that takes it to 70% is that much larger */});near(u.shield/u.shieldMax,.7);u.shieldWear=0;/* the ceiling's wear from this larger hit is not this case's subject (it kept the field from filling within the case's 200 steps) */const damaged=u.shield;let paidJ=0,sourceJ=0,steps=0;
- while(u.shield<u.shieldMax*(1-1e-11)&&steps++<200){tick();paidJ+=u.pw.sh*.1;sourceJ+=u.propulsion.power.draw*.1;assert.ok(u.propulsion.actualInputW<healthyInput);assert.ok(!u.out&&u.ht.online);}
- assert.ok(steps<200,'the actual stored field fills instead of remaining at70percent');near(u.shield,u.shieldMax);near(u.shield-damaged,paidJ/TT*C.K.deflect*RK,'stored field follows actual granted joules (times returnK)');assert.ok(C.shipFuelState(u).generatedElectricalJ>=sourceJ);
- tick();near(u.pw.sh,0);near(u.pw.requestedShieldRechargeW,0);near(u.propulsion.actualInputW,healthyInput);near(u.p.maxSpeed,reference);assert.equal(u.pw.activeCombatPower,false);
+// 2026-11-29 tests replaced (shield redesign, docs/shield-redesign-spec-2026-11-29.md; user「通常兵装優先時の散逸/回復が2390W」「シールド回復の時は一度シールドを
+// 消してから10秒かけて再充填する」): a field no longer recharges from paid power in battle or in solo flight. The eight cases written for the paid recharge
+// (the paid joules × returnK, the headroom trim, decay, battery top-up, under-fire generation) checked a mechanism that is gone; they are replaced by the
+// cases below, on the same fixture and the same solo power step (trialPowerStep): the field stays after a hit and the power goes to navigation; a refill
+// ordered in solo flight is paid once, fills the field and hands the power back; a battle-owned pilot is advanced by its battle only; an unfunded refill fills nothing.
+test('after a solo hit the field stays where it is, and the plant goes on to navigation',()=>{
+ const u=fixture();u.order={...u.order,shield:'hold'};tick();near(u.pw.sh,0);near(u.propulsion.actualInputW/TT,95);const healthyInput=u.propulsion.actualInputW;
+ C.shieldReceive(u,{energy:u.shieldMax*.3/(1-C.SHIELD_MODEL.deflectMax)/C.SHIELD_MODEL.debit});near(u.shield/u.shieldMax,.7);const damaged=u.shield;
+ for(let i=0;i<50;i++)tick();near(u.shield,damaged+u.shieldMax*C.SHIELD_FIELD.dissipationPerJ*5,1e-9);near(u.pw.sh,0);near(u.propulsion.actualInputW,healthyInput);assert.equal(u.pw.activeCombatPower,false);
 });
-test('solo shield storage does not add electrical, fuel or operating heat a second time',()=>{
- const u=fixture(),hitE=u.shieldMax*.3/(1-C.SHIELD_MODEL.deflectMax)/C.SHIELD_MODEL.debit;C.shieldReceive(u,{energy:hitE/* 2026-11-19 fixture changed: the field loses SHIELD_MODEL.debit of what it absorbs (user instruction「シールドの削り値を減らして」), so the hit that takes it to 70% is that much larger */});const fuelBefore=C.shipFuelState(u).generatedElectricalJ;tick();
- /* 2026-11-16 PR #112: shield recharge x0.5 — the funded draw and the stored gain are C.SHIELD_RECHARGE_K of the design 20 TT / +1% */
- near(u.pw.sh/TT,20*C.SHIELD_RECHARGE_K);/* 2026-11-24 expectation changed (SHIELD_MODEL.wear .0126 -> .05, adopted from the fleet battle's duration): the hit wears 5% of what the field took off what the generators can hold, more than the 4.5% (debit x (1 - deflectMax)) it takes off the field, so after a hit the field sits at its worn maximum (here 133.37 TT) and the paid recharge does not lift it above that. Was: 70% + the stored gain (153 TT). */{const worn=wornMax(u,hitE,.1),paid=u.p.shieldBuffer*(.7+.01*C.SHIELD_RECHARGE_K*RK);assert.ok(worn<paid,'the worn maximum is below the recharged field');near(u.shieldMax,worn,'worn maximum');near(u.shield,Math.min(paid,worn));}near(C.shipFuelState(u).generatedElectricalJ-fuelBefore,100*TT*.1,'one funded source generation per allocation');
- const generated=u.ht.actualGeneratedElectricalJ,heat=u.ht.operatingHeatJ+Object.values(u.ht.e).reduce((n,J)=>n+J,0)+u.ht.engineE.reduce((n,J)=>n+J,0)+u.ht.reactorE.reduce((n,J)=>n+J,0),bank=u.bank;
- C.shieldRechargeStep(u,C.fleetSystems(u),0);near(u.ht.actualGeneratedElectricalJ,generated);near(u.ht.operatingHeatJ+Object.values(u.ht.e).reduce((n,J)=>n+J,0)+u.ht.engineE.reduce((n,J)=>n+J,0)+u.ht.reactorE.reduce((n,J)=>n+J,0),heat);near(u.bank,bank);
+test('a solo refill drops the field, is paid once from what the engines leave, fills it and hands the power back',()=>{
+ const u=fixture();C.shieldReceive(u,{energy:u.shieldMax*.3/(1-C.SHIELD_MODEL.deflectMax)/C.SHIELD_MODEL.debit});u.order={...u.order,shield:'refill'};tick();assert.ok(u.shieldRefill,'the order starts it');near(u.shield,0);assert.equal(u.order.shield,'auto');
+ cx.thrust=0;run('trial.thrustWant=thrust;');let paidJ=0,sourceJ=0,steps=0;const fuel0=C.shipFuelState(u).generatedElectricalJ;
+ while(u.shieldRefill&&steps++<400){tick();paidJ+=u.pw.sh*.1;sourceJ+=u.propulsion.power.draw*.1;}
+ assert.ok(steps<400);near(u.shield,u.shieldMax);near(paidJ,u.shieldMax*TT,1e-6,'the field is the joules paid into it');assert.ok(C.shipFuelState(u).generatedElectricalJ-fuel0>=sourceJ*(1-1e-9),'the source generation is the fuel');
+ tick();near(u.pw.sh,0);assert.equal(u.pw.activeCombatPower,false);
 });
-test('a battle-owned pilot receives no duplicate solo recharge before its world combat update',()=>{
- const u=fixture(true),hitE=u.shieldMax*.3/(1-C.SHIELD_MODEL.deflectMax)/C.SHIELD_MODEL.debit;C.shieldReceive(u,{energy:hitE/* 2026-11-19 fixture changed: the field loses SHIELD_MODEL.debit of what it absorbs (user instruction「シールドの削り値を減らして」), so the hit that takes it to 70% is that much larger */});const before=u.shield;tick();near(u.shield,before,'trial allocation leaves world-owned field unchanged');/* 2026-11-24 (wear .05, see the test above): the one advance is held at the worn maximum */const paid=before+u.pw.sh*.1/TT*C.K.deflect*RK,worn=wornMax(u,hitE,.1);assert.ok(worn<paid);const expected=Math.min(paid,worn);
- C.combatResolve(ctx,u,C.combatIncoming(),.1,C.fleetSystems(u));near(u.shield,expected,'the shared combat helper advances storage once');
+test('a battle-owned pilot is advanced by its battle only',()=>{
+ const u=fixture(true);C.shieldReceive(u,{energy:u.shieldMax*.3/(1-C.SHIELD_MODEL.deflectMax)/C.SHIELD_MODEL.debit});const before=u.shield;tick();near(u.shield,before,'the trial step leaves the battle-owned field');
+ u.order={...u.order,shield:'hold'};C.combatResolve(ctx,u,C.combatIncoming(),.1,C.fleetSystems(u));near(u.shield,before+u.shieldMax*C.SHIELD_FIELD.dissipationPerJ*.1,1e-9,'the battle advances it once, by its dissipation');
 });
-test('the shared update retains established under-fire generation, reserve spending and decay',()=>{
- const u=fixture(true);u.p.reserve=50;u.bank=20;u.shield=60;u.p.shieldBuffer=100;u.p.D=10;u.shF=.5*C.SHIELD_RECHARGE_K/* 2026-11-16 PR #112 (shield recharge x0.5): under the flight policy a fully paid request is K of the design draw, so half funding is shF .5K */;u.pw={policy:C.FLIGHT_POWER_POLICY.id,requestedShieldRechargeW:1};
- const dt=.25,incoming=5,gen0=10*RK*u.shF*dt*C.COMBAT.fireGen,decay=.5*10*RK*dt*.5,bd=Math.min(20,C.COMBAT.bankRate*10*RK*dt,incoming+(100-60)+decay-gen0),expected=60+gen0+bd-decay;
- const q=C.shieldRechargeStep(u,{shield:1,battery:1},dt,{incomingShieldTT:incoming});near(q.generatedTT,gen0);near(q.reserveSpentTT,bd);near(q.decayedTT,decay);near(u.bank,20-bd);near(u.shield,expected);
-});
-test('an unfunded solo shield cannot refill stored energy or generate fictitious reactant use',()=>{
- const u=fixture();C.shieldReceive(u,{energy:u.shieldMax*.3/(1-C.SHIELD_MODEL.deflectMax)/C.SHIELD_MODEL.debit/* 2026-11-19 fixture changed: the field loses SHIELD_MODEL.debit of what it absorbs (user instruction「シールドの削り値を減らして」), so the hit that takes it to 70% is that much larger */});u.mods[0]=0;const before=u.shield,fuel=C.shipFuelState(u).generatedElectricalJ;tick();near(u.pw.sh,0);assert.ok(u.shield<=before);near(C.shipFuelState(u).generatedElectricalJ,fuel);assert.ok(u.out);
-});
-
-test('fully funded one-third headroom top-ups finish in one step at varying frame times',()=>{
- for(const dt of [.01,.03,.05,.1,.23,.75,1.7]){
-  const u=fixture(),deficit=u.p.D*RK*dt/3;u.shield-=deficit;const before=u.shield;
-  // 2026-11-19 fixture changed: the deficit is taken off the field directly, as the next test does, instead of by a hit. A hit
-  // now also wears the field's ceiling (SHIELD_MODEL.wear, user decision 2026-11-18「遠距離であれば数十分撃ち合える形に」), which
-  // is not what this top-up check is about and would leave the ceiling below the paid refill.
-  tick(dt);
-  near(u.shF,1/3);near(u.pw.shieldHeadroomFraction,Math.min(1,(1/3)/C.SHIELD_RECHARGE_K))/* 2026-11-16 PR #112: headroom is the top-up against the K-scaled request */;near(u.shield,u.shieldMax,'paid top-up cannot stall at the old one-third fixed point');near(u.shield-before,u.pw.sh*dt/TT*C.K.deflect*RK);tick(dt);near(u.pw.sh,0);near(u.propulsion.actualInputW/TT,95);
- }
-});
-test('intentional headroom never hides real operating derating, finite feed shortage or offline field loss',()=>{
- const dt=.3,u=fixture(),s=C.fleetSystems(u),D=u.p.D*RK/* the field's effective rate, see the head of this file */;u.shield=u.shieldMax-D*dt/3;
- C.allocateShipPower(u,s,{throttle:0,shields:u.p.grid.Ds*.5},dt);
- // 2026-11-16 PR #112 (shield recharge x0.5): the half-derated field asks .5K of the design draw; the top-up need is a third,
- // the headroom is need/request (at most 1), the paid share is shF/K and the half operating limit still decays by half.
- const KS=C.SHIELD_RECHARGE_K,ask=.5*KS,need=1/3,hr=Math.min(1,need/ask),dec=(f,h)=>(1-Math.min(1,(f/KS)/h))*.5;
- near(u.pw.shieldHeadroomFraction,hr);near(u.shF,Math.min(ask,need));const before=u.shield,q=C.shieldRechargeStep(u,s,dt);near(q.decayedTT,D*dt*dec(u.shF,hr),'the pre-existing half operating limit still decays');near(q.decayedTT,D*dt*.25);near(u.shield,before+D*dt*u.shF-D*dt*.25);assert.ok(u.shield<u.shieldMax);
- const limited=fixture(),ls=C.fleetSystems(limited);limited.shield=limited.shieldMax-limited.p.D*RK*dt/3;limited.p.grid.powerPaths.find(l=>l.to==='p3').cap=limited.p.grid.Ds/6;
- C.allocateShipPower(limited,ls,{throttle:0,shields:limited.p.grid.Ds*.5},dt);near(limited.pw.shieldHeadroomFraction,hr);near(limited.shF,1/6);const loss=C.shieldRechargeStep(limited,ls,dt);near(loss.decayedTT,limited.p.D*RK*dt*dec(1/6,hr),'a finite path shortage is not exempted by a paid smaller request');assert.ok(loss.decayedTT>limited.p.D*RK*dt*.25,'the shortage decays more than the operating limit alone');
- const offline=fixture(),os=C.fleetSystems(offline);offline.out='電源喪失';offline.shF=0;offline.pw={policy:C.FLIGHT_POWER_POLICY.id,requestedShieldRechargeW:0,shieldHeadroomFraction:1/3};const field=offline.shield;const stopped=C.shieldRechargeStep(offline,os,dt);near(stopped.generatedTT,0);near(stopped.decayedTT,offline.p.D*RK*dt*.5);near(offline.shield,field-stopped.decayedTT);
- const legacy=fixture(),legacyBefore=legacy.shield;legacy.shF=1/3;legacy.pw={requestedShieldRechargeW:legacy.p.grid.Ds/3,shieldHeadroomFraction:1/3};const old=C.shieldRechargeStep(legacy,C.fleetSystems(legacy),dt);near(old.decayedTT,legacy.p.D*RK*dt/3,'old policy keeps its established nominal maintenance formula');near(legacy.shield,legacyBefore);
-});
-test('field and reserve both finish their variable-step refill before idle power returns to navigation',()=>{
- const u=fixture();u.p.reserve=10*C.K.deflect;u.bankMax=u.p.reserve;u.bank=0;const design=u.shieldMax,hitE=design*.03;C.shieldReceive(u,{energy:hitE});const initial=u.shield+u.bank;let paidJ=0,n=0;
- /* 2026-11-24 expectation changed (wear .05): the hit takes 0.27 TT off the field and 0.30 TT off its maximum; at the first step the maximum has come back 200 x 0.07 / wearRecoverS, and the field is cut to it (0.0067 TT) before the refill. The stored gain is the paid joules less that cut. Was: exactly the paid joules. */
- const clip=Math.max(0,C.SHIELD_MODEL.wear*hitE-(design-u.shield)-design*.07/C.SHIELD_MODEL.wearRecoverS);assert.ok(clip>0&&clip<.01);
- while((u.shield<u.shieldMax*(1-1e-11)||u.bank<u.bankMax*(1-1e-11))&&n<200){const dt=[.07,.13,.4][n++%3];tick(dt);paidJ+=u.pw.sh*dt;}
- assert.ok(n<200);near(u.shield,u.shieldMax);near(u.bank,u.bankMax);near(u.shield+u.bank-initial,paidJ/TT*C.K.deflect*RK-clip);tick(.17);near(u.pw.sh,0);near(u.propulsion.actualInputW/TT,95);assert.equal(u.pw.activeCombatPower,false);
+test('an unfunded solo refill fills nothing and burns no fuel',()=>{
+ const u=fixture();C.shieldRefillStart(u,null);u.mods[0]=0;const fuel=C.shipFuelState(u).generatedElectricalJ;tick();near(u.pw.sh,0);near(u.shield,0);near(C.shipFuelState(u).generatedElectricalJ,fuel);assert.ok(u.out);
 });
