@@ -8602,7 +8602,7 @@ function trialGunTarget(lk){
 // (missiles first). Only designated point-defence mounts select these threats
 // automatically, using the same reload and energy bank as their other fire.
 // On a trial flight, target drones make passes at the ship.
-const TRIAL_PD={range:6000,drones:4,speed:260,turn:1.15,pKill:{missile:.5,craft:.3},radius:{missile:30,craft:70}};
+const TRIAL_PD={range:3000/* 2026-11-30 user「近接の自動迎撃の範囲を3kmにして。点防御は自動迎撃のみで」「射程は点防御の置かれてるその点から」: measured from each point-defence turret, as the fleet does (was 6000) */,drones:4,speed:260,turn:1.15,pKill:{missile:.5,craft:.3},radius:{missile:30,craft:70}};
 // A pilot's bolts and missiles against small craft: how close counts, the chance a hit downs it, the lock cone.
 const TRIAL_PILOT_HIT={radius:{craft:22,missile:12},pKill:{craft:.5,missile:.7},lock:40,range:10000};
 const trialPdColor=()=>trial.asset?.geometry?.paint==='republic'||trial.asset?.geometry?.reference==='venator'?[150,200,255]:[160,255,160];
@@ -15139,7 +15139,7 @@ function gunFiringSequence(guns, place = g => g.at, cycle = g => g.cycle, set = 
 // Fixed barrels never turn toward a target. Their sight cone only decides whether a forward stream is warranted.
 function craftVisualGunGate(g, target, radius = 0) {
  const d = tv.sub(target, g.pos), L = tv.len(d);if (!(L > 1)) return false;const h = tv.scale(d, 1 / L);
- return g.fixed ? tv.dot(g.dir, h) >= Math.cos(((C.CRAFT_FIRE?.fixedCone || 8) * Math.PI / 180) + Math.atan2(Math.max(0, radius), L)) : tv.dot(g.up, h) >= -.02;
+ return g.fixed ? tv.dot(g.dir, h) >= Math.cos(((C.craftFixedConeDeg ? C.craftFixedConeDeg(g.nozzle) : (C.CRAFT_FIRE?.fixedCone || 8)) * Math.PI / 180) + Math.atan2(Math.max(0, radius), L))/* 2026-11-30 a tracking nozzle's wider cone */ : tv.dot(g.up, h) >= -.02;
 }
 function craftGunPulses(a, index, dt, cycle, phase) {
  if (!(dt > 0)) return 0;const clocks = a.gunClocks || (a.gunClocks = []);

@@ -1,0 +1,8 @@
+== subjugator (801)
+  S.gunBandRules.close.#.rangeM
+  S.gunBandRules.close.#.fadeM
+  p.profileVersion
+  p.gunBandRules.close.#.rangeM
+  p.gunBandRules.close.#.fadeM
+  p.surface.mounts.#.rule.rangeM
+  p.surface.mounts.#.rule.fadeM

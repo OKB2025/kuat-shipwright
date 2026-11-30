@@ -2067,6 +2067,18 @@ Renderer.prototype.shadowFleet = function (list) {
 // Electrical feeds remain physical circuits, like the other equipment's power
 // links. Only the separate machinery-to-nozzle drive housings are displayed.
 function isHiddenEngineFeed(p){return !!(p?.k==='machinery'&&p.transmission&&!p.drivetrain);}
+// 2026-11-30 (user「船体の描画負荷がひどいので共有辺を1本にまとめ、隣の面との傾きの差が1°未満の線を省いて」): an outline drawn from faces keeps each
+// shared edge once and leaves out an edge whose two faces bend by less than FEATURE_EDGE_DEG; open edges (one face) and edges of three or more faces
+// stay. Faces are polygons of points (a triangle is three). Ends are matched to FEATURE_EDGE_QUANT metres. Results for a triangle array are cached.
+const FEATURE_EDGE_DEG=1,FEATURE_EDGE_QUANT=1e-3,FEATURE_EDGE_CACHE=new WeakMap();
+function featureEdges(faces,deg=FEATURE_EDGE_DEG){
+  const cosMin=Math.cos(deg*Math.PI/180),q=FEATURE_EDGE_QUANT,key=p=>Math.round(p[0]/q)+','+Math.round(p[1]/q)+','+Math.round(p[2]/q),edges=new Map();
+  for(const f of faces){if(!f||f.length<3)continue;let nx=0,ny=0,nz=0;for(let i=0;i<f.length;i++){const a=f[i],b=f[(i+1)%f.length];nx+=(a[1]-b[1])*(a[2]+b[2]);ny+=(a[2]-b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1]);}const L=Math.hypot(nx,ny,nz);if(!(L>0))continue;const n=[nx/L,ny/L,nz/L];
+    for(let i=0;i<f.length;i++){const a=f[i],b=f[(i+1)%f.length],ka=key(a),kb=key(b);if(ka===kb)continue;const k=ka<kb?ka+'|'+kb:kb+'|'+ka;let e=edges.get(k);if(!e)edges.set(k,e={a,b,n:[]});e.n.push(n);}}
+  const out=[];for(const e of edges.values()){if(e.n.length!==2){out.push([e.a,e.b]);continue;}const [m,o]=e.n;if(m[0]*o[0]+m[1]*o[1]+m[2]*o[2]<cosMin)out.push([e.a,e.b]);}
+  return out;
+}
+function triangleFeatureEdges(T){if(T&&typeof T==='object'){const hit=FEATURE_EDGE_CACHE.get(T);if(hit)return hit;}const faces=[];for(let i=0;i+8<T.length;i+=9)faces.push([[T[i],T[i+1],T[i+2]],[T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]]);const e=featureEdges(faces);if(T&&typeof T==='object')FEATURE_EDGE_CACHE.set(T,e);return e;}
 function lineSet() {
   const pos = [], col = [];
   return {
@@ -2097,14 +2109,14 @@ function lineSet() {
       if(skin){const f=C.frameAxis(skin.u),e0=C.add(pt.c,C.mul(skin.u,skin.t0)),e1=C.add(pt.c,C.mul(skin.u,skin.t1)),r=skin.rad*1.02;for(const e of [e0,e1])this.circle(e,f.v,f.w,r,c,32);for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){const q=C.add(C.mul(f.v,Math.cos(a)*r),C.mul(f.w,Math.sin(a)*r));this.seg(C.add(e0,q),C.add(e1,q),c);}return;}
       if(sh==='cyl'||sh==='engine'){const m=C.partDims(pt),f=C.frameAxis(pt.dir||[1,0,0]);for(const sg of [-1,1])this.circle(C.add(pt.c,C.mul(f.u,sg*m.l/2)),f.v,f.w,m.rad,c,32);for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){const r=C.add(C.mul(f.v,Math.cos(a)*m.rad),C.mul(f.w,Math.sin(a)*m.rad));this.seg(C.add(C.sub(pt.c,C.mul(f.u,m.l/2)),r),C.add(C.add(pt.c,C.mul(f.u,m.l/2)),r),c);}return;}
       if(pt.k==='solarPanel'){const H=C.foilHandles(pt);this.poly(H.points,H.edges,c);return;}
-      if(pt.form==='mesh'&&pt.mesh?.f){const scale=[pt.s[0],pt.s[2],pt.s[1]],point=i=>C.worldStruct(pt,pt.mesh.v[i].map((v,k)=>v*scale[k])),seen=new Set();for(const face of pt.mesh.f)for(let i=0;i<face.length;i++){const a=face[i],b=face[(i+1)%face.length],key=Math.min(a,b)+','+Math.max(a,b);if(seen.has(key))continue;seen.add(key);this.seg(point(a),point(b),c);}return;}
+      if(pt.form==='mesh'&&pt.mesh?.f){const scale=[pt.s[0],pt.s[2],pt.s[1]],point=i=>C.worldStruct(pt,pt.mesh.v[i].map((v,k)=>v*scale[k])),P=pt.mesh.v.map((_,i)=>point(i));for(const [a,b] of featureEdges(pt.mesh.f.map(face=>face.map(i=>P[i]))))this.seg(a,b,c);return;}
       if(C.isHullStructure?.(pt)){const local=C.hullStructureShip(null,pt),g=C.hullGeo(local),world=q=>C.hullWorldPoint(pt,q),rows=pt.hullProfile.stations||[[0],[1]];for(const row of rows){const x=row[0]*pt.s[0],section=C.sampleSection(local,x);for(let i=0;i<section.Z.length;i++)this.seg(world([x,section.Y[i],section.Z[i]]),world([x,section.Y[(i+1)%section.Z.length],section.Z[(i+1)%section.Z.length]]),c);}for(let j=0;j<g.N;j+=Math.max(1,Math.floor(g.N/8)))for(let i=1;i<g.xs.length;i++)this.seg(world([g.xs[i-1],g.secs[i-1].Y[j],g.secs[i-1].Z[j]]),world([g.xs[i],g.secs[i].Y[j],g.secs[i].Z[j]]),c);return;}
-      if(C.isShapePart(pt)||pt.room){const T=C.structTriangles(pt.room?C.roomShape(pt):pt);for(let i=0;i<T.length;i+=9){const a=Array.from(T.slice(i,i+3)),b=Array.from(T.slice(i+3,i+6)),d=Array.from(T.slice(i+6,i+9));this.seg(a,b,c);this.seg(b,d,c);this.seg(d,a,c);}return;}
+      if(C.isShapePart(pt)||pt.room){this.triangles(C.structTriangles(pt.room?C.roomShape(pt):pt),c);return;}
       this.box(C.partAABB(pt), c);
     },
     cross(p, r, c) { this.seg([p[0] - r, p[1], p[2]], [p[0] + r, p[1], p[2]], c); this.seg([p[0], p[1] - r, p[2]], [p[0], p[1] + r, p[2]], c); this.seg([p[0], p[1], p[2] - r], [p[0], p[1], p[2] + r], c); },
-    triangles(T,c) { for(let i=0;i+8<T.length;i+=9){const a=T.slice(i,i+3),b=T.slice(i+3,i+6),d=T.slice(i+6,i+9);this.seg(a,b,c);this.seg(b,d,c);this.seg(d,a,c);} },
-    fit(f,c,ship) { const g=placementFittingMesh(ship,f);for(let i=0;i<g.ni;i+=3){const P=[0,1,2].map(j=>Array.from(g.pos.subarray(g.idx[i+j]*3,g.idx[i+j]*3+3)));this.seg(P[0],P[1],c);this.seg(P[1],P[2],c);this.seg(P[2],P[0],c);} },
+    triangles(T,c) { for(const [a,b] of triangleFeatureEdges(T))this.seg(a,b,c); },
+    fit(f,c,ship) { const g=placementFittingMesh(ship,f),faces=[];for(let i=0;i<g.ni;i+=3)faces.push([0,1,2].map(j=>Array.from(g.pos.subarray(g.idx[i+j]*3,g.idx[i+j]*3+3))));for(const [a,b] of featureEdges(faces))this.seg(a,b,c); },
     out() { return {pos: new Float32Array(pos), col: new Uint8Array(col)}; },
   };
 }
@@ -2661,7 +2673,7 @@ function placementDiagnosticLines(ship,diagnostics){
  if(preview&&contactSide&&C.isShapePart(preview)){
   const local={bottom:[0,-1,0],top:[0,1,0],fore:[1,0,0],aft:[-1,0,0],port:[0,0,-1],stbd:[0,0,1],front:[1,0,0],back:[-1,0,0],left:[0,0,-1],right:[0,0,1]}[contactSide];
   if(local||diagnostics.contactNormal||contactSide==='side'&&selectedPatch){const frame=C.structFrame(preview),normal=diagnostics.contactNormal||(local?C.add(C.add(C.mul(frame.fw,local[0]),C.mul(frame.up,local[1])),C.mul(frame.rt,local[2])):C.mul(selectedPatch.normal,-1)),triangles=T||C.structTriangles(preview);
-   for(let i=0;i+8<triangles.length;i+=9){const a=triangles.slice(i,i+3),b=triangles.slice(i+3,i+6),c=triangles.slice(i+6,i+9),n=C.norm(C.cross(C.sub(b,a),C.sub(c,a)));if(C.dot(n,normal)>.5){lines.seg(a,b,[255,202,104,255]);lines.seg(b,c,[255,202,104,255]);lines.seg(c,a,[255,202,104,255]);}}
+   const faces=[];for(let i=0;i+8<triangles.length;i+=9){const a=triangles.slice(i,i+3),b=triangles.slice(i+3,i+6),c=triangles.slice(i+6,i+9),n=C.norm(C.cross(C.sub(b,a),C.sub(c,a)));if(C.dot(n,normal)>.5)faces.push([a,b,c]);}for(const [a,b] of featureEdges(faces))lines.seg(a,b,[255,202,104,255]);/* 2026-11-30 the contact face's outline: each shared edge once, none between faces within 1° (regression review) */
   }
  }
  if(diagnostics.contactTriangles?.length)lines.triangles(diagnostics.contactTriangles,[135,234,195,255]);
@@ -4115,6 +4127,6 @@ class CompatRenderer {
  }
 }
 
-return {meshFoilFitPreview, meshPreview, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures};
+return {meshFoilFitPreview, meshPreview, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
 })();
 

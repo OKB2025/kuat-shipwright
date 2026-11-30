@@ -1,0 +1,80 @@
+== dreadnaught (45)
+  S.gunBandRules.close.#.rangeM
+  S.gunBandRules.close.#.fadeM
+  p.profileVersion
+  p.gunBandRules.close.#.rangeM
+  p.gunBandRules.close.#.fadeM
+  p.surface.mounts.#.rule.rangeM
+  p.surface.mounts.#.rule.fadeM
+== lucrehulk (13)
+  S.gunBandRules.close.#.rangeM
+  S.gunBandRules.close.#.fadeM
+  p.profileVersion
+  p.gunBandRules.close.#.rangeM
+  p.gunBandRules.close.#.fadeM
+  p.surface.mounts.#.rule.rangeM
+  p.surface.mounts.#.rule.fadeM
+== mc30c (25)
+  S.gunBandRules.close.#.rangeM
+  S.gunBandRules.close.#.fadeM
+  p.profileVersion
+  p.gunBandRules.close.#.rangeM
+  p.gunBandRules.close.#.fadeM
+  p.surface.mounts.#.rule.rangeM
+  p.surface.mounts.#.rule.fadeM
+== mc75 (45)
+  S.gunBandRules.close.#.rangeM
+  S.gunBandRules.close.#.fadeM
+  p.profileVersion
+  p.gunBandRules.close.#.rangeM
+  p.gunBandRules.close.#.fadeM
+  p.surface.mounts.#.rule.rangeM
+  p.surface.mounts.#.rule.fadeM
+== mc80home (117)
+  S.gunBandRules.close.#.rangeM
+  S.gunBandRules.close.#.fadeM
+  p.profileVersion
+  p.gunBandRules.close.#.rangeM
+  p.gunBandRules.close.#.fadeM
+  p.surface.mounts.#.rule.rangeM
+  p.surface.mounts.#.rule.fadeM
+== mc80liberty (181)
+  S.gunBandRules.close.#.rangeM
+  S.gunBandRules.close.#.fadeM
+  p.profileVersion
+  p.gunBandRules.close.#.rangeM
+  p.gunBandRules.close.#.fadeM
+  p.surface.mounts.#.rule.rangeM
+  p.surface.mounts.#.rule.fadeM
+== providence (121)
+  S.gunBandRules.close.#.rangeM
+  S.gunBandRules.close.#.fadeM
+  p.profileVersion
+  p.gunBandRules.close.#.rangeM
+  p.gunBandRules.close.#.fadeM
+  p.surface.mounts.#.rule.rangeM
+  p.surface.mounts.#.rule.fadeM
+== providenceDn (53)
+  S.gunBandRules.close.#.rangeM
+  S.gunBandRules.close.#.fadeM
+  p.profileVersion
+  p.gunBandRules.close.#.rangeM
+  p.gunBandRules.close.#.fadeM
+  p.surface.mounts.#.rule.rangeM
+  p.surface.mounts.#.rule.fadeM
+== recusant (25)
+  S.gunBandRules.close.#.rangeM
+  S.gunBandRules.close.#.fadeM
+  p.profileVersion
+  p.gunBandRules.close.#.rangeM
+  p.gunBandRules.close.#.fadeM
+  p.surface.mounts.#.rule.rangeM
+  p.surface.mounts.#.rule.fadeM
+== subjugator (401)
+  S.gunBandRules.close.#.rangeM
+  S.gunBandRules.close.#.fadeM
+  p.profileVersion
+  p.gunBandRules.close.#.rangeM
+  p.gunBandRules.close.#.fadeM
+  p.surface.mounts.#.rule.rangeM
+  p.surface.mounts.#.rule.fadeM
