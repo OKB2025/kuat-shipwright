@@ -1,0 +1,207 @@
+{
+ "status": "DONE",
+ "errors": [],
+ "steps": [
+  {
+   "s": "waiting editor",
+   "d": {
+    "ship": true,
+    "stats": false,
+    "gen": 1,
+    "statsGen": 0,
+    "geoGen": 0,
+    "uploading": false,
+    "title": true,
+    "mode": "worker",
+    "tab": "edit"
+   }
+  },
+  {
+   "s": "waiting editor",
+   "d": {
+    "ship": true,
+    "stats": false,
+    "gen": 1,
+    "statsGen": 0,
+    "geoGen": 1,
+    "uploading": false,
+    "title": true,
+    "mode": "worker",
+    "tab": "edit"
+   }
+  },
+  {
+   "s": "arm card",
+   "d": {
+    "k": "munBow",
+    "card": true,
+    "inert": true,
+    "salvo": false,
+    "scale": true,
+    "text": "2,500 TT × 2 門 = 5,000 TT（1 斉射分）"
+   }
+  },
+  {
+   "s": "trial buttons",
+   "d": {
+    "heavy": "艦首砲 OFF",
+    "heavyPressed": "false",
+    "ion": null,
+    "turrets": [
+     {
+      "k": "munBow",
+      "manual": true,
+      "ion": false,
+      "controlled": true,
+      "reach": 66371
+     },
+     {
+      "k": "munTwin",
+      "manual": false,
+      "ion": false,
+      "controlled": false,
+      "reach": 2000
+     },
+     {
+      "k": "munTwin",
+      "manual": false,
+      "ion": false,
+      "controlled": false,
+      "reach": 2000
+     },
+     {
+      "k": "munTwin",
+      "manual": false,
+      "ion": false,
+      "controlled": false,
+      "reach": 2000
+     },
+     {
+      "k": "munTwin",
+      "manual": false,
+      "ion": false,
+      "controlled": false,
+      "reach": 2000
+     },
+     {
+      "k": "munTwin",
+      "manual": false,
+      "ion": false,
+      "controlled": false,
+      "reach": 2000
+     }
+    ]
+   }
+  },
+  {
+   "s": "after heavy click",
+   "d": {
+    "text": "艦首砲 ON",
+    "order": "on"
+   }
+  },
+  {
+   "s": "trial 60 fps",
+   "d": {
+    "dt": 0.016666666666666666,
+    "steps": 600,
+    "shots": 0,
+    "perSecond": 0,
+    "turrets": [
+     {
+      "k": "munBow",
+      "fed": true,
+      "cycle": 178
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     }
+    ]
+   }
+  },
+  {
+   "s": "trial 30 fps",
+   "d": {
+    "dt": 0.03333333333333333,
+    "steps": 301,
+    "shots": 0,
+    "perSecond": 0,
+    "turrets": [
+     {
+      "k": "munBow",
+      "fed": true,
+      "cycle": 178
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     },
+     {
+      "k": "munTwin",
+      "fed": true,
+      "cycle": 0.0579
+     }
+    ]
+   }
+  }
+ ],
+ "engineMode": "worker"
+}

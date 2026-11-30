@@ -61,11 +61,12 @@ test('side-mounted and sloped fixed guns use the model frame instead of an assum
 test('each pilot pulse is the shot of its bore, and energy and gas follow the shots fired when the rate of fire changes',()=>{
  const sample=extra=>{context.extra=extra;run('reset("claser",extra);trial.energy.E=1e-5;globalThis.energy0=trial.energy.E;advance(6)');return plain(run('({shots:trial.gun.shots,energy:energy0-trial.energy.E,gas:100-trial.systemsRuntime.gasSeconds,cycle:trial.turrets[0].cycle,rate:trial.turrets[0].rule.rateHz,costK:trial.turrets[0].costK,boltEnergy:trial.emitted.reduce((n,b)=>n+b.tt,0),bolts:trial.emitted.map(b=>b.tt),hitScales:trial.emitted.map(b=>b.hitScale)})'));};
  const base=sample({}),bolt=Number(run('C.FITS.claser.boltTT'));near(bolt,Number(run('C.craftLaserKt(C.CRAFT_LASER_GEOMETRY.claser.bore)/C.KT_PER_TT')),bolt*1e-12);near(bolt,118.28e-9,bolt*1e-9)/* 2026-11-25, later (user「同じ威力と置き換え」): the type's bore is the one of the same 118.28 kt shot (0.102 m), not 0.17 m at 276.29 kt */;/* 2026-11-25 expectation changed (user「では0.3を800kt、0.05を50ktと扱い0.02まで口径を指定できるように」「面積比例で」): the 0.17 m shot is C.craftLaserKt = 276.29 kt (was C.laserShotKt = 118.28 kt) */
- assert.equal(base.rate,1);assert.equal(base.cycle,1);assert.equal(base.cycle,run('C.CRAFT_FIRE.cycles.claser'));assert.ok(base.shots>=5&&base.shots<=6,'one shot a second for six seconds: '+base.shots);
- near(base.energy,base.shots*bolt*base.costK,base.energy*1e-9);near(base.boltEnergy,base.shots*bolt,base.boltEnergy*1e-10);assert.ok(base.hitScales.every(k=>k===1),'physical shots are not diluted by a former reference cycle');near(base.gas,base.shots*Number(run('C.FITS.claser.cycle')),1e-8);
- const rapid=sample({rateHz:4});assert.equal(rapid.rate,4);near(rapid.cycle,.25,1e-12);assert.ok(rapid.shots>=base.shots*3.5&&rapid.shots<=24,'four shots a second: '+rapid.shots);
+ /* 2026-11-29 expectation changed (user「航空機のレーザーは全て最大4Hz…電力の量により連射速度が変わる形」「全部 4 Hz にそろえる」「一律4Hzがギリギリの熱」): every craft laser's trigger is 4 Hz whatever its design rate (kept as designRateHz); the power it is given sets how often it really fires. Was: one shot a second by default, four with rateHz 4 */
+ assert.equal(base.rate,4);near(base.cycle,.25,1e-12);assert.ok(base.shots>=22&&base.shots<=25,'four shots a second for six seconds: '+base.shots);
+ near(base.energy,base.shots*bolt*base.costK,base.energy*1e-9);near(base.boltEnergy,base.shots*bolt,base.boltEnergy*1e-10);assert.ok(base.hitScales.every(k=>k===1),'physical shots are not diluted by a former reference cycle');const comp=Number(run('C.fitSpec({k:"claser"}).gunRule.compression||1'));near(base.gas,base.shots*Number(run('C.FITS.claser.cycle'))*comp,1e-8)/* 2026-11-29 expectation changed (stage 1b): the gas follows the charge, which carries the shot's range compression (+0.86%) */;
+ const rapid=sample({rateHz:1});assert.equal(rapid.rate,4,'a design rate of one a second is a record only');near(rapid.cycle,.25,1e-12);assert.ok(Math.abs(rapid.shots-base.shots)<=1,'the same four shots a second: '+rapid.shots);
  for(const tt of rapid.bolts)near(tt,bolt,bolt*1e-12);near(rapid.energy,rapid.shots*bolt*rapid.costK,rapid.energy*1e-9);near(rapid.boltEnergy,rapid.shots*bolt,rapid.boltEnergy*1e-10);
- near(rapid.gas,rapid.shots*Number(run('C.FITS.claser.cycle')),1e-8);near(rapid.energy/base.energy,rapid.shots/base.shots,1e-7);near(rapid.gas/base.gas,rapid.shots/base.shots,1e-7);
+ near(rapid.gas,rapid.shots*Number(run('C.FITS.claser.cycle'))*comp,1e-8);near(rapid.energy/base.energy,rapid.shots/base.shots,1e-7);near(rapid.gas/base.gas,rapid.shots/base.shots,1e-7);
 });
 
 test('normal and coarse frame steps keep the pulse stream steady without saving up idle shots',()=>{
@@ -74,19 +75,20 @@ test('normal and coarse frame steps keep the pulse stream steady without saving 
   // 2026-11-25 fixture changed (aircraft laser yield, user「では0.3を800kt、0.05を50ktと扱い…」): the 80 shots of 276.29 kt take 2.2e-5 TT, more than
  // the 1e-5 TT this case started with (80 × 118.28 kt = 0.95e-5 TT fitted), so it starts with 1e-4 TT. The expectations are unchanged.
  for(const dt of [.016,.04,.1]){context.dt=dt;run('reset("claser",{rateHz:10});trial.energy.E=1e-4;advance(8,dt)');samples.push(plain(run('({shots:trial.gun.shots,energy:1e-4-trial.energy.E,gas:100-trial.systemsRuntime.gasSeconds})')));}
- for(const sample of samples){assert.ok(sample.shots>=60);assert.ok(Math.abs(sample.shots-samples[0].shots)<=1);assert.ok(Math.abs(sample.energy/samples[0].energy-1)<.03);assert.ok(Math.abs(sample.gas/samples[0].gas-1)<.03);}
+ for(const sample of samples){assert.ok(sample.shots>=30,'4 a second for 8 s (2026-11-29: every craft laser triggers at 4 Hz; was 10 with rateHz 10): '+sample.shots);assert.ok(Math.abs(sample.shots-samples[0].shots)<=1);assert.ok(Math.abs(sample.energy/samples[0].energy-1)<.03);assert.ok(Math.abs(sample.gas/samples[0].gas-1)<.03);}
  run('reset();advance(1,.04);trial.fire=false;advance(10,.1);const idleCount=trial.gun.shots;trial.fire=true;trialGunnery(.1)');assert.ok(run('trial.gun.shots-idleCount')<=1,'releasing the trigger must not accumulate firing debt');
  run('reset();trial.energy.E=0;advance(10,.1);trial.energy.E=1000;trialGunnery(.04)');assert.ok(run('trial.gun.shots')<=1,'power starvation must not accumulate a backlog of pulses');
 });
 
 test('several fixed guns stagger their pulses and the pilot trigger does not wait for a capital salvo',()=>{
  run('reset();trial.turrets=[1,2,3,4].map(id=>stateFromFit(makeFit("claser",{id})));trial.asset.stats.craftSystems.laserUnits=4;trialCraftSystemsReset();const emissionFrames=[];/* 2026-11-24: one period is now 1 s (was 0.12 s) */for(let i=0;i<100;i++){const before=trial.gun.shots;trialGunnery(.01);if(trial.gun.shots>before)emissionFrames.push(trial.gun.shots-before)}');
- assert.deepEqual(plain(run('emissionFrames')),[1,1,1,1]);
+ /* 2026-11-29 expectation changed (every craft laser triggers at 4 Hz): four guns staggered over one second fire 16 single pulses (was 4 at one a second) */
+ {const f=plain(run('emissionFrames'));assert.ok(f.length>=15&&f.length<=16,'16 pulses: '+f.length);assert.ok(f.every(n=>n===1),'one pulse a frame');}
  run('reset();salvo=new Set();trial.turrets[0].reload=0;trialGunnery(.016)');assert.equal(run('trial.gun.shots'),1);
 });
 
 test('pilot lasers fire once a second by default and at the fit\'s rate of fire, while a rotating turret still tracks the reticle',()=>{
- for(const k of ['claser','claserH']){context.key=k;run('reset(key)');assert.equal(run('trial.turrets[0].pilot'),true);assert.equal(run('trial.turrets[0].cycle'),run('C.CRAFT_FIRE.cycles[key]'));/* 2026-11-24: one shot a second a barrel (was a 0.12-0.18 s period); the cadence is the fit's rateHz */assert.equal(run('trial.turrets[0].cycle'),1);run('reset(key,{rateHz:5})');assert.equal(run('trial.turrets[0].pilot'),true);assert.ok(Math.abs(run('trial.turrets[0].cycle')-.2)<1e-12);assert.deepEqual(plain(run('trialLimits(trial.turrets[0])')),{yaw:0,lo:0,hi:0});}
+ for(const k of ['claser','claserH']){context.key=k;run('reset(key)');assert.equal(run('trial.turrets[0].pilot'),true);/* 2026-11-29 expectation changed (user「航空機のレーザーは全て最大4Hz…電力の量により連射速度が変わる形」「全部 4 Hz にそろえる」「一律4Hzがギリギリの熱」): every craft laser's trigger is 4 Hz whatever its design rate (kept as designRateHz); the power it is given sets how often it really fires (was one a second by default and the fit's rateHz) */assert.ok(Math.abs(run('trial.turrets[0].cycle')-.25)<1e-12);run('reset(key,{rateHz:5})');assert.equal(run('trial.turrets[0].pilot'),true);assert.ok(Math.abs(run('trial.turrets[0].cycle')-.25)<1e-12);assert.deepEqual(plain(run('trialLimits(trial.turrets[0])')),{yaw:0,lo:0,hi:0});}
  run('reset("htl");trial.turrets[0].rateRad=20;aimPoint=[10000,0,10000];trialGunnery(.1)');assert.equal(run('trial.turrets[0].pilot'),false);assert.ok(Math.abs(run('trial.turrets[0].yaw'))>.5);
 });
 

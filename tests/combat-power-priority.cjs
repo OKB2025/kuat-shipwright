@@ -32,7 +32,10 @@ function ledger(result){const p=result.propulsion.power;near(p.draw,p.delivered+
 // fixture's 100 and navigation the rest. Expected values below follow KS instead of the former 30 / 15.
 // (2026-11-19 note: the 2026-11-18 decision「艦艇類はシールドの戻りをもっと増やして」set KS back to 1, docs/damage-penetration.md
 // 2nd section of 2026-11-18; the expectations already follow KS, so they are unchanged.)
-const KS=C.SHIELD_RECHARGE_K,SH=30*KS,NAV=15+30*(1-KS);
+// 2026-11-29 expectation changed (shield redesign, docs/shield-redesign-spec-2026-11-29.md; user「通常兵装優先時の散逸/回復が2390W」): a field takes no power in
+// battle unless it is being refilled (it regains only its dissipation), so the depleted field of this fixture asks for nothing and its 30 TT go to
+// navigation (was SH = 30 × KS of the plant to the shield). The refill itself, which takes what the engines leave, is checked in tests/shield-redesign.cjs.
+const KS=C.SHIELD_RECHARGE_K,SH=0,NAV=15+30;
 test('all live stored modes use services, real shield recharge, weapons, then navigation at finite reactor output',()=>{
  for(const mode of Object.keys(C.POWER_MODES)){
   const u=unit();u.shield=0;u.energy=0;const r=allocate(u,{},mode);
@@ -73,15 +76,15 @@ test('surface bank room is allocated before navigation and a full surface bank h
  u.surfaceBanks[4]=999;u.energy=999;r=allocate(u);near(r.got.weapons/TT,1);near(r.got.engines/TT,84);near(C.surfaceManualCharge(u,r.got.weapons,1),1);near(u.surfaceBanks[4],1000);ledger(r);
 });
 test('accepted combat source draw produces actual heat and fuel use, without creating electrical energy',()=>{
- const u=unit();u.maneuver=0;u.energy=0;u.shield=0;const r=allocate(u,{throttle:0});C.heatAccrue(u,r.got,r.cooling.fixed,1);near(u.ht.actualGeneratedElectricalJ/TT,50+SH);near(u.ht.reactorHeatJ/TT,.04*(50+SH));assert.ok(u.ht.e.shield>0);assert.ok(u.ht.e.weapon>0);const fuel=C.shipFuelState(u);assert.ok(fuel.generatedElectricalJ>0);ledger(r);
+ const u=unit();u.maneuver=0;u.energy=0;u.shield=0;const r=allocate(u,{throttle:0});C.heatAccrue(u,r.got,r.cooling.fixed,1);near(u.ht.actualGeneratedElectricalJ/TT,50+SH);near(u.ht.reactorHeatJ/TT,.04*(50+SH));near(u.ht.e.shield||0,0)/* 2026-11-29 expectation changed (shield redesign): a field not being refilled draws no power, so it makes no running heat (was > 0) */;assert.ok(u.ht.e.weapon>0);const fuel=C.shipFuelState(u);assert.ok(fuel.generatedElectricalJ>0);ledger(r);
 });
 
 test('the actual fleet clock pays the same recharge and firing demand as direct control',()=>{
  // 2026-11-15: full heat running (order.heat 'full'). Balanced running, the default, holds this converter-less
  // fixture's weapons to what it can reject; this case is about what the fleet clock pays.
- const u=unit();u.order={...u.order,heat:'full'};C.fleetPowerStep(u,C.fleetSystems(u),null,0,1);near(u.pw.sh,0);near(u.pw.wpn,0);near(u.propulsion.actualInputW/TT,85);
+ const u=unit();u.order={...u.order,heat:'full',shield:'hold'/* 2026-11-29 fixture changed: the quiet ship with an emptied field would start the automatic refill (shield redesign), which takes the power this case checks */};C.fleetPowerStep(u,C.fleetSystems(u),null,0,1);near(u.pw.sh,0);near(u.pw.wpn,0);near(u.propulsion.actualInputW/TT,85);
  u.shield=0;u.energy=0;C.fleetPowerStep(u,C.fleetSystems(u),null,0,1);near(u.pw.sh/TT,SH);near(u.pw.wpn/TT,40);near(u.propulsion.actualInputW/TT,NAV);near(u.energy,40);
- C.combatResolve({time:1,damage:1,rand:()=>1,ev(){},out(){},sunk(){},hit(){}},u,C.combatIncoming(),1,C.fleetSystems(u));assert.ok(u.shield>0);assert.ok(u.shield<=30*C.K.deflect+100*C.K.deflect,'only paid generation and real cell reserve can refill the field');
+ C.combatResolve({time:1,damage:1,rand:()=>1,ev(){},out(){},sunk(){},hit(){}},u,C.combatIncoming(),1,C.fleetSystems(u));assert.ok(u.shield<=u.shieldMax*C.SHIELD_FIELD.dissipationPerJ*1.01,'only the dissipation comes back in battle')/* 2026-11-29 expectation changed (shield redesign): no paid generation and no cell reserve refill the field in battle (was: they did, up to 30 + 100) */;
  u.shield=u.shieldMax;u.bank=u.bankMax;u.energy=1000;C.fleetPowerStep(u,C.fleetSystems(u),null,10,1);near(u.pw.wpn/TT,10);near(u.propulsion.actualInputW/TT,75);assert.equal(u.pw.activeWeaponFire,true);near(u.energy,1000);
  C.fleetPowerStep(u,C.fleetSystems(u),null,0,1);near(u.propulsion.actualInputW/TT,85);assert.equal(u.pw.activeCombatPower,false);
 });
@@ -97,9 +100,12 @@ test('continuous squad firing remains a real weapon demand with full compatibili
  R.CRAFT[key]={name:key,design:true,mass:p.propulsion.massKg/1000,speed:p.maxSpeed,powerProfile:p};
  const s={id:key,craft:key,side:0,pos:[0,0,0],h:[1,0,0],vel:[0,0,0],n:1,ammo:[],ldg:[],weaponDemand:true};
  try{
-  R.squadPropulsion(s,1,.01);near(s.drive.energy,p.wCap,'compatibility bank starts full');near(s.drive.pw.wpn/TT,40,'continuous shots are paid directly');near(s.weaponPowerK,1);near(s.drive.propulsion.actualInputW/TT,45);assert.equal(s.drive.pw.activeWeaponFire,true);
+  // 2026-11-29 expectation changed (user「スロットルを戻さないと航空機のレーザーに電力が動かない」, CRAFT_FLIGHT_POWER_POLICY): a squad feeds its engines before its
+  // lasers, so the lasers are paid at throttle 0 (was: at full throttle, the engines taking what the weapons left). At full throttle the engines take the 85.
+  R.squadPropulsion(s,1,.01);near(s.drive.energy,p.wCap,'compatibility bank starts full');near(s.drive.pw.wpn,0,'full throttle leaves the lasers nothing');near(s.drive.propulsion.actualInputW/TT,85);
+  R.squadPropulsion(s,0,.01);near(s.drive.pw.wpn/TT,40,'continuous shots are paid directly');near(s.weaponPowerK,1);near(s.drive.propulsion.actualInputW,0);assert.equal(s.drive.pw.activeWeaponFire,true);
   s.weaponDemand=false;R.squadPropulsion(s,1,.01);near(s.drive.pw.wpn,0);near(s.drive.propulsion.actualInputW/TT,85);assert.equal(s.drive.pw.activeCombatPower,false);
-  s.weaponDemand=true;s.drive.p.grid.P=30*TT;s.drive.p.grid.domains[0].P=30*TT;s.drive.p.grid.domains[0].sources[0].P=30*TT;R.squadPropulsion(s,1,.01);near(s.drive.pw.wpn/TT,15);near(s.weaponPowerK,15/40);near(s.drive.propulsion.actualInputW,0);
+  s.weaponDemand=true;s.drive.p.grid.P=30*TT;s.drive.p.grid.domains[0].P=30*TT;s.drive.p.grid.domains[0].sources[0].P=30*TT;R.squadPropulsion(s,0,.01)/* throttle 0, as above */;near(s.drive.pw.wpn/TT,15);near(s.weaponPowerK,15/40);near(s.drive.propulsion.actualInputW,0);
  }finally{delete R.CRAFT[key];}
 });
 

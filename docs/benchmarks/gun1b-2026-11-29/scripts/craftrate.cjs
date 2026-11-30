@@ -1,0 +1,5 @@
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');const root=process.argv[2];
+const cx=vm.createContext({console:{log(){},warn(){},error(){}},performance:{now:()=>Date.now()}});
+for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+const C=vm.runInContext('Core',cx);
+for(const k of fs.readdirSync(path.join(root,'data/examples')).filter(k=>k.startsWith('craft_'))){try{const ship=C.buildDesign(k);const rows=ship.fits.map(f=>({f,d:C.fitSpec(f)})).filter(x=>x.d.cat==='w'&&x.d.gunRule?.kind==='laser'&&x.d.craft);const g={};for(const {f,d} of rows){const r=d.gunRule,key=f.k+' '+(r.designRateHz??r.rateHz)+'Hz→'+(+r.rateHz).toPrecision(3)+'Hz (rated '+(r.ratedHz!=null?(+r.ratedHz).toPrecision(3):'-')+') heat '+(r.heatFrac!=null?(+r.heatFrac).toFixed(3):'-');g[key]=(g[key]||0)+1;}console.log(k.padEnd(18),Object.entries(g).map(([a,n])=>n+'×'+a).join(' | '));}catch(e){console.log(k,'ERR',e.message.slice(0,100))}}

@@ -110,7 +110,7 @@ test('worker cache packing produces plain editor data and reference markers only
 
 function catalogueSetup(){
  const cx=vm.createContext({console}),run=code=>vm.runInContext(code,cx);
- run(`const surfaceCalls=[];let forbid=false;const C={G0:10,ISD_W:100,K:{shieldW:10,shieldStd:2,cycle:5},GUN_BANDS:{heavy:{},light:{}},FITS:{gun:{cat:'w'},ion:{cat:'w'},missile:{cat:'w'}},surfaceWorkingShip:s=>{surfaceCalls.push(s);if(forbid)throw Error('Client surface compilation forbidden');return s;},fitSpec:f=>f.spec,fitBand:s=>s.band,isReactor:p=>p.k==='gen',reactorPower:p=>p.w,solarPower:p=>p.solar||0,partVolume:p=>p.volume,shieldLoad:p=>p.capacity};
+ run(`const surfaceCalls=[];let forbid=false;const C={G0:10,ISD_W:100,K:{shieldW:10,shieldStd:2,cycle:5},GUN_BANDS:{heavy:{},light:{}},FITS:{gun:{cat:'w'},ion:{cat:'w'},missile:{cat:'w'}},surfaceWorkingShip:s=>{surfaceCalls.push(s);if(forbid)throw Error('Client surface compilation forbidden');return s;},fitSpec:f=>f.spec,fitBand:s=>s.band,isReactor:p=>p.k==='gen',reactorPower:p=>p.w,solarPower:p=>p.solar||0,partVolume:p=>p.volume,shieldLoad:p=>p.capacity,SHIELD_FIELD:{capacityS:10}/* 2026-11-30 fixture changed (shield redesign): the catalogue reads the field as ten seconds of the plant's output */};
  const ship={parts:[{id:1,k:'gen',w:120},{id:2,k:'shield',volume:3,capacity:500},{id:3,k:'shield',volume:999,capacity:999,surfaceUnplaced:true}],fits:[{id:10,k:'gun',spec:{tt:20,cycle:10,band:'heavy'}},{id:11,k:'ion',spec:{ion:5,cycle:4,band:'light'}},{id:12,k:'missile',spec:{tt:99,msl:1,band:'heavy'}},{id:13,k:'gun',float:true,spec:{tt:999,band:'heavy'}}]};
  const S={name:'Worker fixture',mass:24,area:100,power:1,accelG:0,propulsion:{ratedAccelMps2:100,accelerationLimitMps2:80},fitInfo:{10:[1,.5,0,0,0,0],11:[0,0,1,0,0,0]},surface:{totalArea:100,patches:[{id:'p1',triangles:[1],exposedTriangles:[2],polygon:[3],cells:[4],config:{aggregate:{old:'heavy'},armor:{thickness:.1}}}]}};`);
  for(const name of ['surfaceReportOut','catalogueAccelerationG','catalogueValues','statsOut'])run(fn(engine,name));
@@ -120,7 +120,7 @@ function catalogueSetup(){
 
 test('worker catalogue snapshots match independent ratings and the legacy presentation, without changing operating stats',()=>{
  const {run}=catalogueSetup();run('const before=JSON.stringify(S),out=statsOut(S,ship),legacy=catalogStats(S,ship);');
- const expected={power:120,xISD:1.2,accelG:8,aThrust:100,thrustG:10,shieldP:30,shieldPct:.15,shieldCapacity:500,alpha:[20,10,0,0,0,0],alphaTot:20,alphaBest:20,alphaMean:5,ionTot:5,allGunVolleyTT:25,heavyAlpha:20,arcEff:1,bandRate:{heavy:[2,1,0,0,0,0],light:[0,0,0,0,0,0]}};
+ const expected={power:120,xISD:1.2,accelG:8,aThrust:100,thrustG:10,shieldP:30,shieldPct:.15,shieldCapacity:1200/* 2026-11-30 expectation changed (shield redesign): 10 s × the 120 W plant (was 500, the generators' load) */,alpha:[20,10,0,0,0,0],alphaTot:20,alphaBest:20,alphaMean:5,ionTot:5,allGunVolleyTT:25,heavyAlpha:20,arcEff:1,bandRate:{heavy:[2,1,0,0,0,0],light:[0,0,0,0,0,0]}};
  assert.deepEqual(plain(run('out.catalogue')),expected);for(const [key,value]of Object.entries(expected))assert.deepEqual(plain(run('legacy['+JSON.stringify(key)+']')),value,key);
  assert.equal(run('JSON.stringify(S)===before'),true);assert.equal(run('out.accelG'),0,'actual operating starvation remains distinct from catalogue maximum');assert.equal(run('out.mass'),24);
  assert.deepEqual(plain(run('out.surface.patches[0]')),{id:'p1',config:{armor:{thickness:.1}}});assert.equal(run('out.surface.totalArea'),100);

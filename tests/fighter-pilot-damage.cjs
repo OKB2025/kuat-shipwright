@@ -22,7 +22,7 @@ function setup(){
  function reset(key='claser',rateHz=null){
   Object.assign(trial,{systemsUnit:{p:{modules:[]}},on:true,craft:true,spectate:false,paused:false,p:{len:12},asset:{stats:{craftSystems:{v:1,managed:true,crew:1,suitSeats:0,lifeSupportHours:1,laserUnits:C.FITS.claser.power/C.CRAFT_LASER_UNIT_W,laserGasSeconds:100}},geometry:{center:[0,0,0],targetRadius:5,paint:'republic'}},P:[0,0,0],V:[0,0,0],R:[1,0,0,0,1,0,0,0,1],gunMode:'free',fire:true,fireKey:false,fireTap:0,jump:null,battle:null,energy:{E:1e-4,cap:1e-4},gun:{shots:0,hits:0,kills:0},bolts:[],missiles:[],fx:[],targets:[],rays:{busy:true,last:0}});
   const ship=C.newShip({L:12,W:8,H:4,assembly:true});ship.parts=[];ship.fits=[{id:1,k:key,p:[0,0,0],a:2,ped:0,base:0,low:0,float:false,...(rateHz?{rateHz}:{})}];
-  const t=trialTurretState(G.fleetGeometry(ship,{trial:true}).turrets[0]);if(Math.abs(t.cycle-1/(rateHz||1))>1e-12)throw Error('cycle '+t.cycle+' is not 1/rateHz');t.clear=true;t.clearDir=t.fw.slice();t.charge=1;trial.turrets=[t];trialCraftSystemsReset();
+  const t=trialTurretState(G.fleetGeometry(ship,{trial:true}).turrets[0]);if(Math.abs(t.cycle-1/C.CRAFT_LASER_HEAT.maxHz)>1e-12)throw Error('cycle '+t.cycle+' is not 1/maxHz')/* 2026-11-29 expectation changed (user「航空機のレーザーは全て最大4Hz」「全部 4 Hz にそろえる」): every craft laser's trigger is 4 Hz; the power it is given sets how often it really fires (was 1/rateHz) */;t.clear=true;t.clearDir=t.fw.slice();t.charge=1;trial.turrets=[t];trialCraftSystemsReset();
  }
  function emitted(seconds){const seen=new Set(),out=[];for(let i=0;i<Math.round(seconds/.001);i++){trialGunnery(.001);for(const b of trial.bolts)if(!seen.has(b)){seen.add(b);out.push(b);}}return out;}
  function killsAt(b,p,kind='craft',k=1){downs=0;randomValue=p;trialPilotHit([0,0,0],[20,0,0],[{alive:true,kind,pos:[10,0,0],vel:[0,0,0]}],b.weight,k,b.hitScale);return downs>0;}
@@ -45,15 +45,15 @@ test('actual catalogue pulses retain their per-shot fighter and missile hit prob
  for(const [key,rate,seconds]of [['claser',4,6],['claserH',4,6.3]]){
   run(`reset('${key}',${rate});var fast=emitted(${seconds});var fastP=observedProbability(fast[0]),fastMissileP=observedProbability(fast[0],'missile')`);
   const count=run('fast.length');assert.ok(count>seconds*3,key+' should emit a stream');assert.ok(run(`fast.every(b=>b.hitScale===1&&Math.abs(b.tt-C.FITS['${key}'].boltTT)<1e-20)`),key+' pulses retain complete physical shot energy');
-  run(`reset('${key}');var slow=emitted(${seconds});var slowP=observedProbability(slow[0]),slowMissileP=observedProbability(slow[0],'missile')`);assert.ok(run('slow.length')>=5&&run('slow.length')<=7,key+' fires once a second by default');assert.ok(run(`slow.every(b=>b.hitScale===1&&Math.abs(b.tt-C.FITS['${key}'].boltTT)<1e-20)`),key+' the shot is the same at either cadence');
-  for(const suffix of ['P','MissileP']){near(run(`fast${suffix}`),run(`slow${suffix}`),1e-8);assert.ok(run(`fast.length*Math.log1p(-fast${suffix})<slow.length*Math.log1p(-slow${suffix})`),'more complete physical shots produce more chances to hit');}
+  run(`reset('${key}');var slow=emitted(${seconds});var slowP=observedProbability(slow[0]),slowMissileP=observedProbability(slow[0],'missile')`);assert.ok(Math.abs(run('slow.length')-run('fast.length'))<=1,key+' fires four a second either way')/* 2026-11-29 expectation changed (user「航空機のレーザーは全て最大4Hz…電力の量により連射速度が変わる形」「全部 4 Hz にそろえる」「一律4Hzがギリギリの熱」): every craft laser's trigger is 4 Hz whatever its design rate (kept as designRateHz); the power it is given sets how often it really fires (was once a second by default) */;assert.ok(run(`slow.every(b=>b.hitScale===1&&Math.abs(b.tt-C.FITS['${key}'].boltTT)<1e-20)`),key+' the shot is the same at either cadence');
+  for(const suffix of ['P','MissileP'])near(run(`fast${suffix}`),run(`slow${suffix}`),1e-8);
  }
 });
 
 test('practice-target hit weight scales with the emitted pulse energy rather than the new bolt count',()=>{
  const run=setup();for(const [key,rate,seconds]of [['claser',4,6],['claserH',4,6.3]]){
   run(`reset('${key}',${rate});var fast=emitted(${seconds});var fastWeight=fast.reduce((n,b)=>n+b.weight,0);reset('${key}');var slow=emitted(${seconds});var slowWeight=slow.reduce((n,b)=>n+b.weight,0)`);
-  near(run('fastWeight'),run('fast.length')*2);near(run('slowWeight'),run('slow.length')*2);near(run('fastWeight/slowWeight'),run('fast.length/slow.length'));assert.ok(run('fast.length>slow.length'));
+  near(run('fastWeight'),run('fast.length')*2);near(run('slowWeight'),run('slow.length')*2);near(run('fastWeight/slowWeight'),run('fast.length/slow.length'));assert.ok(Math.abs(run('fast.length-slow.length'))<=1)/* 2026-11-29: both fire four a second (every craft laser triggers at 4 Hz) */;
  }
 });
 

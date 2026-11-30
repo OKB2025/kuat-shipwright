@@ -1,0 +1,406 @@
+{
+ "runs": {
+  "phone": {
+   "errors": [],
+   "samples": [
+    {
+     "label": "design open, idle 5 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "waiting",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": null
+     },
+     "title": false,
+     "mode": "design"
+    },
+    {
+     "label": "design open, idle 10 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "waiting",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": null
+     },
+     "title": false,
+     "mode": "design"
+    },
+    {
+     "label": "design open, idle 15 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "waiting",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": null
+     },
+     "title": false,
+     "mode": "design"
+    },
+    {
+     "label": "design open, idle 20 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "waiting",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": null
+     },
+     "title": false,
+     "mode": "design"
+    },
+    {
+     "label": "design open, idle 25 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "waiting",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": null
+     },
+     "title": false,
+     "mode": "design"
+    },
+    {
+     "label": "design open, idle 30 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "waiting",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": null
+     },
+     "title": false,
+     "mode": "design"
+    },
+    {
+     "label": "title shown 5 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": true,
+     "mode": "design"
+    },
+    {
+     "label": "title shown 10 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": true,
+     "mode": "design"
+    },
+    {
+     "label": "title shown 15 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": true,
+     "mode": "design"
+    },
+    {
+     "label": "title shown 20 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": true,
+     "mode": "design"
+    }
+   ],
+   "console": [
+    "error: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+    "warning: [.WebGL-0x33f403f29200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "warning: [.WebGL-0x33f403f29200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "warning: [.WebGL-0x33f403f29200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "warning: [.WebGL-0x33f403f29200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+   ],
+   "coarse": true
+  },
+  "desktop": {
+   "errors": [],
+   "samples": [
+    {
+     "label": "design open, idle 5 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": false,
+     "mode": "design"
+    },
+    {
+     "label": "design open, idle 10 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": false,
+     "mode": "design"
+    },
+    {
+     "label": "design open, idle 15 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": false,
+     "mode": "design"
+    },
+    {
+     "label": "design open, idle 20 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": false,
+     "mode": "design"
+    },
+    {
+     "label": "design open, idle 25 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": false,
+     "mode": "design"
+    },
+    {
+     "label": "design open, idle 30 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": false,
+     "mode": "design"
+    },
+    {
+     "label": "title shown 5 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": true,
+     "mode": "design"
+    },
+    {
+     "label": "title shown 10 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": true,
+     "mode": "design"
+    },
+    {
+     "label": "title shown 15 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": true,
+     "mode": "design"
+    },
+    {
+     "label": "title shown 20 s",
+     "diag": {
+      "cache": "object",
+      "boot": true,
+      "mode": "worker",
+      "pre": "object",
+      "dl": "complete"
+     },
+     "preload": {
+      "phase": "preparing",
+      "ready": 0,
+      "failed": 0,
+      "total": 47,
+      "current": "venator"
+     },
+     "title": true,
+     "mode": "design"
+    }
+   ],
+   "console": [
+    "error: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED"
+   ],
+   "coarse": false
+  }
+ }
+}

@@ -1,0 +1,7 @@
+centre y 405 height 34 y 388 .. 422 surface points outside 94 / 2112
+centre y 404 height 34 y 387 .. 421 surface points outside 38 / 2112
+centre y 403 height 34 y 386 .. 420 surface points outside 41 / 2112
+centre y 403.5 height 33 y 387 .. 420 surface points outside 5 / 2064
+centre y 403 height 32 y 387 .. 419 surface points outside 4 / 2016
+centre y 402.5 height 31 y 387 .. 418 surface points outside 4 / 1968
+centre y 402 height 30 y 387 .. 417 surface points outside 4 / 1920

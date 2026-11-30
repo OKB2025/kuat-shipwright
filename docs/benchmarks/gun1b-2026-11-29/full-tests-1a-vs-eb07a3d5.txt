@@ -1,0 +1,5 @@
+1a (3c9000fc) {"n":593,"ok":429,"p":3504,"f":535}
+1b+2 (eb07a3d5) {"n":596,"ok":432,"p":3517,"f":535}
+gun-stage1b only-in 1b {"c":0,"p":10,"f":0,"t":205}
+gun-stage1b-trial only-in 1b {"c":0,"p":2,"f":0,"t":2}
+gun-stage2-orders only-in 1b {"c":0,"p":1,"f":0,"t":1}

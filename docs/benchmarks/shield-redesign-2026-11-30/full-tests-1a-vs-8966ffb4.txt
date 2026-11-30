@@ -1,0 +1,9 @@
+base 593 cand 600
+NEW craft-fixed-gun-arc (0, 1, 0)
+NEW gun-stage1b (0, 10, 0)
+NEW gun-stage1b-trial (0, 2, 0)
+NEW gun-stage2-orders (0, 1, 0)
+NEW gun-stage2-voy-ui (0, 3, 0)
+NEW shield-redesign (0, 11, 0)
+NEW shield-voy-ui (0, 4, 0)
+totals: 1a 593 tests, exit0 429, pass 3504, fail 535; 8966ffb4 600 tests, exit0 436, pass 3533, fail 535; no test worse than 1a

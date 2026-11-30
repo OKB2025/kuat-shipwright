@@ -1,0 +1,18 @@
+craft_arc170       2×claser 4Hz→4.00Hz (rated 16.4) heat 0.051 | 2×claser 4Hz→2.33Hz (rated 2.33) heat 0.100
+craft_awing        2×claser 10Hz→0.887Hz (rated 0.887) heat 0.100
+craft_btlb         2×claser 4Hz→4.00Hz (rated 7.67) heat 0.054
+craft_bwing        1×claser 4Hz→4.00Hz (rated 14.3) heat 0.051 | 2×claser 4Hz→1.45Hz (rated 1.45) heat 0.100
+craft_hyena        4×claser 4Hz→4.00Hz (rated 4.22) heat 0.076
+craft_tie_avenger  2×claser 4Hz→4.00Hz (rated 4.00) heat 0.100 | 2×claser 2Hz→2.00Hz (rated 22.5) heat 0.050 | 12×claser 3Hz→0.783Hz (rated 0.783) heat 0.100 | 4×claser 3Hz→1.53Hz (rated 1.53) heat 0.100
+craft_tie_d        4×claser 2Hz→2.00Hz (rated 9.14) heat 0.051 | 2×claser 4Hz→4.00Hz (rated 4.00) heat 0.100
+craft_tie_in       4×claser 2Hz→2.00Hz (rated 9.14) heat 0.051 | 2×claser 4Hz→4.00Hz (rated 4.00) heat 0.100
+craft_tie_ln       2×claser 4Hz→4.00Hz (rated 4.00) heat 0.100
+craft_tie_sa       2×claser 4Hz→4.00Hz (rated 4.00) heat 0.100
+craft_tri          3×claser 4Hz→3.31Hz (rated 3.31) heat 0.100 | 1×claser 4Hz→4.00Hz (rated 6.30) heat 0.056
+craft_uwing        2×claser 4Hz→3.19Hz (rated 3.19) heat 0.100
+craft_v19          2×claser 4Hz→4.00Hz (rated 12.2) heat 0.051
+craft_vulture      4×claser 4Hz→2.45Hz (rated 2.45) heat 0.100
+craft_vwing        2×cturret 4Hz→4.00Hz (rated 51.9) heat 0.050
+craft_xwing        4×claser 1Hz→1.00Hz (rated 20.4) heat 0.050
+craft_ywing        2×claser 4Hz→4.00Hz (rated 4.34) heat 0.072
+craft_z95          2×claser 1Hz→1.00Hz (rated 4.24) heat 0.051

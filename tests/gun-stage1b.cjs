@@ -1,0 +1,78 @@
+// Gun stage 1b (docs/gun-power-heat-spec-2026-11-28.md, 2026-11-29): the turret's heat in battle, the plant shared by shot energy and
+// not held to the rated power, the charge of a step fired in that step, charging rooms that only take room, and the battle copy.
+// Asked for by the regression and physics reviews of 2026-11-29.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console:{log(){},warn(){},error(){}}});
+for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
+const C=vm.runInContext('Core',context),copy=x=>JSON.parse(JSON.stringify(x)),near=(a,b,e=1e-9)=>assert.ok(Math.abs(a-b)<=e*Math.max(1,Math.abs(a),Math.abs(b)),`${a} != ${b}`);
+const F=vm.runInContext('YardFleetData',context).designs,BUILT={};
+// The battle builds a ship's profile from its design (the catalogue rows carry no surface mounts): so does this test.
+function built(key){if(BUILT[key])return BUILT[key];const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz')))));C.syncCompartments(s);C.remount(s);const S=C.computeStats(s);return BUILT[key]=C.fleetProfile(S,s.name,s);}
+function duel(key,dist=1500){const a=C.fleetUnit('a',key,copy(built(key)),0),t=C.fleetUnit('t','imperial',copy(F.imperial.p),1);a.pos=[0,0,0];t.pos=[dist,0,0];a.yaw=0;t.yaw=Math.PI;a.velocity=[0,0,0];t.velocity=[0,0,0];a.order={...a.order,type:'attack',target:'t',fire:true};t.order={...t.order,type:'hold',fire:false};const b=C.fleetBattle([a,t],true);b.seed=1;return {a,t,b};}
+
+test('the turret heat rule: w(f) = w0 + (W_MAX - w0) f^2, and V taken back from the rated power is the model volume of a plain turret',()=>{
+ near(C.turretHeatLoss(.03,0),.03);near(C.turretHeatLoss(.03,1),C.GUN_HEAT.wMax);near(C.turretHeatLoss(.03,.5),.03+(C.GUN_HEAT.wMax-.03)*.25);
+ const d=C.FITS.stl,h=C.turretHeatMount(d).heat;assert.ok(h,'a turbolaser carries its turret heat');near(h.w0,d.gunRule.coldLoss);near(h.v,d.gunRule.turretVolumeM3,1e-9);
+ assert.deepEqual(copy(C.turretHeatMount(C.FITS.pd)),{},'a laser has no turret heat');
+});
+
+test('the example profiles: fed mounts carry their turret heat, fed modules the input of a volley, rates held by the plant',()=>{
+ const p=built('cr90'),fed=p.surface.mounts.filter(m=>m.heat);assert.ok(fed.length>0);for(const m of fed){assert.ok(m.heat.v>0&&m.heat.w0>0);assert.ok(Number.isFinite(m.heatFrac));}
+ assert.ok(p.modules.some(m=>m.k==='weapon'&&m.weaponFeedJ>0));assert.equal(p.profileVersion,C.FLEET_PROFILE_VERSION);
+ for(const k of Object.keys(F)){const q=F[k].p;assert.ok(Number.isFinite(q.gunRateBest)&&q.gunRateBest>=0,k);}
+});
+
+test('a fast fed gun fires more than its one stored volley in a step, and its input is its charge plus its turret heat',()=>{
+ const {a,b}=duel('cr90');let fired=0,steps=0,over=0;const fed=a.p.surface.mounts.filter(m=>m.heat);
+ for(let s=0;s<120;s++){C.fleetTick(b,.25,{});const L=a.surfaceLastFire||{};for(const c of L.cells||[]){const m=fed.find(m=>m.id===c.fit);if(m&&c.energy>m.capacity*(1+1e-9))over++;}fired+=L.spent||0;steps++;}
+ assert.ok(fired>0,'the corvette fires');assert.ok(over>0,'some step fired more than the one volley a fed gun keeps (1a held every gun to it)');
+ assert.ok(fed.some(m=>C.surfaceTurretFill(a,m)>0),'the turrets warm up');
+});
+
+test('the turret heat is the battle copy\'s own: a plan committed twice does not share it',()=>{
+ const {a,b}=duel('cr90');for(let s=0;s<40;s++)C.fleetTick(b,.25,{});const heat=a.surfaceTurretHeatJ;assert.ok(heat&&Object.values(heat).some(J=>J>0));
+ const clone=C.combatClone(a);assert.notEqual(clone.surfaceTurretHeatJ,heat,'deep-copied with the banks');assert.deepEqual(copy(clone.surfaceTurretHeatJ),copy(heat));
+ const before=copy(heat);clone.surfaceTurretHeatJ[Object.keys(heat)[0]]+=1e30;assert.deepEqual(copy(a.surfaceTurretHeatJ),before);
+});
+
+test('a turbolaser\'s charging room only takes room: losing it does not stop the gun',()=>{
+ const {a}=duel('cr90'),m=a.p.surface.mounts.find(m=>m.heat);assert.ok(m);a.mods=a.p.modules.map((q,i)=>q.k==='capacitor'?0:1);
+ near(C.surfaceCapacitorFactor(a,m),1);assert.notEqual(C.surfaceMountState(a,m).state,'蓄電設備破壊');
+});
+
+test('every craft laser triggers at 4 Hz, its heat limit, and keeps its design rate as a record',()=>{
+ for(const [k,extra] of [['claser',{boreM:.1,barrelM:.73,rateHz:4}],['claser',{rateHz:10}],['claser',{rateHz:1,nozzle:'track'}],['claserH',{boreM:.15,rateHz:2}],['cturret',{rateHz:1}]]){const r=C.fitSpec({k,...extra}).gunRule;assert.equal(r.rateHz,4,k);near(r.ratedHz,4);near(r.cycle,.25);near(r.heatFrac,r.coldLoss,1e-9)/* the plant's loss on the input (physics review 2026-11-29) */;assert.equal(r.designRateHz,Math.min(extra.rateHz,extra.nozzle?C.CRAFT_LASER_NOZZLE.trackHz:Infinity));}
+ const s=C.fitSpec({k:'claser',boreM:.1,barrelM:.73,rateHz:4});near(s.power,s.barrels*s.gunRule.shotChargeTT*C.TT*4,1e-9);const t2=C.fitSpec({k:'cturret'});assert.equal(t2.gunRule.rateHz,4,'a bare craft turret too');near(C.weaponChargeFactor(t2),t2.gunRule.compression,1e-12,'one barrel\'s shot');
+ assert.deepEqual(copy(C.turretHeatMount(C.fitSpec({k:'claser',boreM:.1,barrelM:.73,rateHz:4}))),{},'no turret heat for a craft gun');
+});
+
+test('a shield stays under fire for fireQuietS after a hit',()=>{
+ // 2026-11-29 expectation changed (shield redesign, docs/shield-redesign-spec-2026-11-29.md): a field no longer wears or comes back in battle, so this
+ // checks what is left of the rule: the quiet timer (u.shieldQuietS) starts at a hit and counts the seconds since, which the automatic refill reads
+ // (was: the wear held for fireQuietS and then came back).
+ const u=C.fleetUnit('s','cr90',copy(built('cr90')),0);u.shield=u.shieldMax*.5;const s=C.fleetSystems(u);
+ C.shieldRechargeStep(u,s,.25,{incomingShieldTT:1});assert.equal(u.shieldQuietS,0);assert.equal(u.shieldWear,0,'no wear');
+ for(let x=0;x<8;x++)C.shieldRechargeStep(u,s,.25,{incomingShieldTT:0});near(u.shieldQuietS,2);assert.ok(u.shield<u.shieldMax*.5+1e-12*u.shieldMax,'no recovery beyond the dissipation');
+});
+
+// Gun stage 2 (2026-11-29): fire control by turret, guns not directed fire by eye, ion guns and switched guns follow the order.
+function synced(key){const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz')))));C.syncCompartments(s);return s;}
+test('fire control: the ISD directs 19 turrets, the Venator and the Mandator II 9, the CR-90 2, every other ship 1',()=>{
+ const want={imperial:19,imperial2:19,venator:9,mandator2:9,executor:9,cr90:2,munificent:1,nebulonb:1,mc80liberty:1,arquitens:1};
+ for(const [k,n] of Object.entries(want))assert.equal(C.fireControlTurrets(synced(k)),n,k);
+});
+test('the directed guns are the largest; the point defence is outside the count; the Munificent\'s bow gun is switched',()=>{
+ const p=built('cr90'),ms=p.surface.mounts.filter(m=>m.gun+m.ion>0);assert.equal(p.fireControlTurrets,2);assert.equal(p.fireControlDirected,2);
+ const directed=ms.filter(m=>m.controlled===true),eye=ms.filter(m=>m.controlled===false);assert.equal(directed.length,2);assert.ok(Math.min(...directed.map(m=>m.volleyTT))>=Math.max(...eye.map(m=>m.volleyTT)),'largest volleys first');
+ assert.ok(C.weaponRoles(C.FITS.pd).pointDefense);
+});
+test('the gate: a gun not directed fires by eye only; ion guns and switched guns follow the order',()=>{
+ const u={order:{}},ship={p:{len:300},shield:10,shieldMax:100},craft={p:{len:12,craft:true},craft:true,shield:1,shieldMax:1};
+ const directed={gun:1,ion:0,controlled:true},eye={gun:1,ion:0,controlled:false},ion={gun:0,ion:1,controlled:true},heavy={gun:1,ion:0,controlled:true,manualFire:true};
+ assert.equal(C.mountFireGate(u,ship,directed,9000),1);assert.equal(C.mountFireGate(u,ship,eye,9000),0);assert.equal(C.mountFireGate(u,ship,eye,C.FIRE_CONTROL.visualM),1);
+ assert.equal(C.mountFireGate(u,{...ship,shield:50},ion,9000),0,'auto: no ion at a standing field');assert.equal(C.mountFireGate(u,{...ship,shield:5},ion,9000),1,'auto: ion at a broken field');
+ assert.equal(C.mountFireGate(u,{...ship,shield:50,jump:{phase:'spool'}},ion,9000),1,'auto: ion at a ship about to jump away');
+ assert.equal(C.mountFireGate({tractor:{mode:'capture',target:'x'},order:{}},{...ship,id:'x',shield:50},ion,9000),1,'auto: ion when trying to capture');
+ assert.equal(C.mountFireGate({order:{ion:'on'}},{...ship,shield:50},ion,9000),1);assert.equal(C.mountFireGate({order:{ion:'off'}},{...ship,shield:0},ion,9000),0);
+ assert.equal(C.mountFireGate(u,ship,heavy,9000),1,'auto: the bow gun at a ship');assert.equal(C.mountFireGate({order:{heavy:'off'}},ship,heavy,9000),0);
+});

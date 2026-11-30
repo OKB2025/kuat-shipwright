@@ -216,7 +216,7 @@ function isAeroPart(p){return p?.k==='wing'||p?.k==='solarPanel';}
 // Equipment costs its installation plus its volume; fittings cost their mount plus their hardware.
 // The installation covers controls, connections, testing and manufacture that do not vanish on a small hull.
 const COST_CATS = {hull: '船体', armor: '装甲', power: '動力', drive: '推進・超空間', defense: 'シールド・防御', hangar: '格納・搭載', command: '指揮・艦橋', weapons: '武装', systems: 'その他の設備', crew: '乗員'};
-const COST_KIND = {gen: 'power', shield: 'defense', hyper: 'drive', engine: 'drive', hangar: 'hangar', struct: 'hull', vls: 'weapons', capacitor: 'weapons', localShield: 'defense', integrity: 'defense', firecontrol: 'command', scanner: 'command', sensor: 'command',lifeSupport:'systems',ejectSeat:'defense',navComputer:'command',targetComputer:'command',maneuver:'drive',laserGas:'weapons',landingGear:'systems',habitat:'systems'};
+const COST_KIND = {gen: 'power', shield: 'defense', hyper: 'drive', engine: 'drive', hangar: 'hangar', struct: 'hull', vls: 'weapons', capacitor: 'weapons', localShield: 'defense', localField: 'defense', integrity: 'defense', firecontrol: 'command', scanner: 'command', sensor: 'command',lifeSupport:'systems',ejectSeat:'defense',navComputer:'command',targetComputer:'command',maneuver:'drive',laserGas:'weapons',landingGear:'systems',habitat:'systems'};
 const COST_GROUP = {power: 'power', air: 'hangar', command: 'command', craft: 'command', appearance:'command', weapons:'weapons', superweapon: 'weapons', support: 'systems'};
 function costCategory(k) { return COST_KIND[k] || COST_GROUP[PARTS[k]?.group] || 'systems'; }
 // Navigation owns topology only; Galaxy and Rts retain their existing graphs,
@@ -234,7 +234,7 @@ function navigationItinerary(route){
 // later the campaign's budget requests).
 const COST_K = {crew: 1000};
 const COST_MODEL=Object.freeze({version:17,hull:0.6,armor:30,wingInstall:1800,wingArea:18});
-const COST_INSTALL=Object.freeze({gen:18000,aux:6000,engine:7500,hyper:20000,shield:12000,localShield:4000,fuel:2000,battery:2500,powerBus:2500,inertial:7000,integrity:4000,repulsor:3500,sensor:3000,scanner:4000,firecontrol:6000,cockpit:6000,astromech:6000,droidbrain:5000,automation:6000,command:8000,lifeSupport:2500,ejectSeat:1500,navComputer:4500,targetComputer:4000,maneuver:3000,laserGas:2000,landingGear:2500,habitat:2000});
+const COST_INSTALL=Object.freeze({gen:18000,aux:6000,engine:7500,hyper:20000,shield:12000,localShield:4000,localField:4000,fuel:2000,battery:2500,powerBus:2500,inertial:7000,integrity:4000,repulsor:3500,sensor:3000,scanner:4000,firecontrol:6000,cockpit:6000,astromech:6000,droidbrain:5000,automation:6000,command:8000,lifeSupport:2500,ejectSeat:1500,navComputer:4500,targetComputer:4000,maneuver:3000,laserGas:2000,landingGear:2500,habitat:2000});
 const COST_MOUNT_INSTALL=Object.freeze({claser:3500,claserL:3000,claserH:5000,cion:4500,cturret:4500,ctorp:5500,cmsl:4000,cbomb:3500,cpylon:1250,cdrop:800,weapon:750,command:1500});
 function partBuildCost(p,volume){if(p?._surfaceAdapter)return p._surfaceAdapter.cost;const d=PARTS[p?.k];if(!d)return 0;const V=Number.isFinite(volume)?Math.max(0,volume):partVolume(p),area=isWing(p)?Array.isArray(p.s)?partArea(p):6*Math.pow(V,2/3):0;return V>0?V*(d.cost||0)+(p.id<0?0:COST_INSTALL[p.k]||0)+(isWing(p)?COST_MODEL.wingInstall+area*COST_MODEL.wingArea+wingConverterM3(p)*(PARTS.hdis?.cost||0):0)+((p.k==='engineCore'||p.k==='engine'&&(p.machineryId==null||p.machineryId===p.id))?resolveEngineSpec(p).cost:0):0;}
 function fitBuildCost(f,spec){const d=spec||(FITS[f?.k]?fitSpec(f):null);return d?Math.max(0,d.cost||0)+(COST_MOUNT_INSTALL[f.k]??COST_MOUNT_INSTALL[d.cat==='w'?'weapon':'command'])*(isTrenchBatteryGroup(f)?f.aggregateCount:1):0;}
@@ -249,11 +249,11 @@ function costModelSignature(){return costSignature({model:COST_MODEL,propulsion:
 // BEGIN GENERATED CRAFT PRICES — scripts/update-craft-costs.cjs
 const CRAFT_PRICE_CATALOG={
  "modelVersion": 17,
- "modelSignature": "adwdu7",
+ "modelSignature": "1lmyrlw",
  "entries": {
   "arc170": {
    "reference": "craft_arc170",
-   "signature": "1ywa09m",
+   "signature": "1bd6wog",
    "build": 203510,
    "crew": 2000,
    "total": 205510,
@@ -290,10 +290,10 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 48.668000000000006,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 11.70483598241461,
+    "laserUnits": 11.901289448811266,
     "laserGunShare": 1,
     "laserAaShare": 1,
-    "laserGasSeconds": 94.93153100730399,
+    "laserGasSeconds": 93.364505147044,
     "landingSupport": 45.81793160100621,
     "landingRatio": 1,
     "landingReady": true
@@ -315,7 +315,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000001198592,
-      "weaponPowerW": 2005963571200000,
+      "weaponPowerW": 2046917768538009,
       "shotW": 4.79437e-7,
       "bolt": 1.199e-7,
       "stock": 0,
@@ -339,7 +339,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000001198592,
-      "weaponPowerW": 2005963571200000,
+      "weaponPowerW": 2046917768538009,
       "shotW": 4.79437e-7,
       "bolt": 1.199e-7,
       "stock": 0,
@@ -363,7 +363,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000531968,
-      "weaponPowerW": 890301644800000,
+      "weaponPowerW": 897958238945280,
       "shotW": 2.12787e-7,
       "bolt": 5.32e-8,
       "stock": 0,
@@ -387,7 +387,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000531968,
-      "weaponPowerW": 890301644800000,
+      "weaponPowerW": 897958238945280,
       "shotW": 2.12787e-7,
       "bolt": 5.32e-8,
       "stock": 0,
@@ -1372,7 +1372,7 @@ const CRAFT_PRICE_CATALOG={
      "eta": 0.95
     },
     "D": 0.0006151002507302971,
-    "shieldBuffer": 0.0731817485234382,
+    "shieldBuffer": 0.012709690991201708,
     "wCap": 0,
     "fuel": {
      "version": 1,
@@ -1426,11 +1426,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 5317734710718795000,
-     "fixed": 54237963198884700,
-     "cooling": 17033349495235220,
+     "fixed": 54237909446032490,
+     "cooling": 17033295742383002,
      "De": 5317734710718795000,
      "Ds": 2573579449055563300,
-     "Dw": 7792530432000000,
+     "Dw": 7889752014966578,
      "domains": [
       {
        "id": "main",
@@ -1938,7 +1938,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p28",
        "to": "f41",
-       "cap": 125520000000000,
+       "cap": 472609599444884.25,
        "auto": false,
        "ok": true,
        "routeId": "p28>f41",
@@ -1950,7 +1950,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p28",
        "to": "f42",
-       "cap": 125520000000000,
+       "cap": 472609599444884.25,
        "auto": false,
        "ok": true,
        "routeId": "p28>f42",
@@ -2010,7 +2010,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p29",
        "to": "f41",
-       "cap": 125520000000000,
+       "cap": 472609599444884.25,
        "auto": false,
        "ok": true,
        "routeId": "p29>f41",
@@ -2022,7 +2022,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p29",
        "to": "f42",
-       "cap": 125520000000000,
+       "cap": 472609599444884.25,
        "auto": false,
        "ok": true,
        "routeId": "p29>f42",
@@ -2782,7 +2782,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[5317734710718795000,[[\"main\",5317734710718795000,[[10,2658867355359397400],[11,2658867355359397400]]]],[[10,\"reactor\",28,\"p28\",\"main\",0.5077077469736768,0.5],[11,\"reactor\",29,\"p29\",\"main\",0.5077077469736768,0.5]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 1241.94273177819,
     "heat": {
      "v": 5,
@@ -2866,7 +2866,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f39",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.468688,
+       "sh": 0.400589,
        "m": [
         0,
         4
@@ -2881,7 +2881,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f40",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.468688,
+       "sh": 0.400589,
        "m": [
         1,
         5
@@ -2896,7 +2896,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f41",
        "n": "武装（艦尾区画）",
        "g": "high",
-       "sh": 0.0626237,
+       "sh": 0.198823,
        "m": [
         2,
         3
@@ -2937,7 +2937,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>hotel",
        "n": "送電損失 p28>hotel",
        "g": "high",
-       "sh": 0.00509635,
+       "sh": 0.0050943,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -2950,7 +2950,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p9",
        "n": "送電損失 p28>p9",
        "g": "high",
-       "sh": 0.00000646409,
+       "sh": 0.0000064618,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -2963,7 +2963,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p29>p10",
        "n": "送電損失 p29>p10",
        "g": "high",
-       "sh": 0.00000661372,
+       "sh": 0.00000661138,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -2976,7 +2976,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p11",
        "n": "送電損失 p28>p11",
        "g": "high",
-       "sh": 0.00000680943,
+       "sh": 0.00000680702,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -2989,7 +2989,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p29>p12",
        "n": "送電損失 p29>p12",
        "g": "high",
-       "sh": 0.00000680943,
+       "sh": 0.00000680702,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3002,7 +3002,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p13",
        "n": "送電損失 p28>p13",
        "g": "high",
-       "sh": 0.00000379808,
+       "sh": 0.00000379673,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3015,7 +3015,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p29>p14",
        "n": "送電損失 p29>p14",
        "g": "high",
-       "sh": 0.0000036353,
+       "sh": 0.00000363402,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3028,7 +3028,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p15",
        "n": "送電損失 p28>p15",
        "g": "high",
-       "sh": 0.00000370746,
+       "sh": 0.00000370615,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3041,7 +3041,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p29>p16",
        "n": "送電損失 p29>p16",
        "g": "high",
-       "sh": 0.00000357225,
+       "sh": 0.00000357099,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3353,7 +3353,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p32",
        "n": "送電損失 p28>p32",
        "g": "high",
-       "sh": 0.535933,
+       "sh": 0.535718,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3366,7 +3366,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>f39",
        "n": "送電損失 p28>f39",
        "g": "high",
-       "sh": 0.000989454,
+       "sh": 0.000990134,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -3379,7 +3379,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>f40",
        "n": "送電損失 p28>f40",
        "g": "high",
-       "sh": 0.00144529,
+       "sh": 0.00144622,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -3392,7 +3392,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>f41",
        "n": "送電損失 p28>f41",
        "g": "high",
-       "sh": 0.0000328956,
+       "sh": 0.000123809,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -3405,7 +3405,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>f42",
        "n": "送電損失 p28>f42",
        "g": "high",
-       "sh": 0.0000320213,
+       "sh": 0.000120519,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -3418,7 +3418,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>f43",
        "n": "送電損失 p28>f43",
        "g": "high",
-       "sh": 0.000223553,
+       "sh": 0.000223464,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -3431,7 +3431,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p29>p32",
        "n": "送電損失 p29>p32",
        "g": "high",
-       "sh": 0.145595,
+       "sh": 0.145537,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3444,7 +3444,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p29>f39",
        "n": "送電損失 p29>f39",
        "g": "high",
-       "sh": 0.00115623,
+       "sh": 0.00117936,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -3457,7 +3457,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p29>f40",
        "n": "送電損失 p29>f40",
        "g": "high",
-       "sh": 0.000791563,
+       "sh": 0.0008074,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -3470,7 +3470,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p29>f41",
        "n": "送電損失 p29>f41",
        "g": "high",
-       "sh": 0.0000328956,
+       "sh": 0.000123809,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -3483,7 +3483,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p29>f42",
        "n": "送電損失 p29>f42",
        "g": "high",
-       "sh": 0.0000320213,
+       "sh": 0.000120519,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -3496,7 +3496,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p29>f43",
        "n": "送電損失 p29>f43",
        "g": "high",
-       "sh": 0.00019612,
+       "sh": 0.000196042,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -3509,7 +3509,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p37",
        "n": "送電損失 p28>p37",
        "g": "high",
-       "sh": 0.0000570075,
+       "sh": 0.0000569873,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3522,7 +3522,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p61",
        "n": "送電損失 p28>p61",
        "g": "high",
-       "sh": 0.0000923836,
+       "sh": 0.0000923508,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3535,7 +3535,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p62",
        "n": "送電損失 p28>p62",
        "g": "high",
-       "sh": 0.000123249,
+       "sh": 0.000123205,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3548,7 +3548,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p63",
        "n": "送電損失 p28>p63",
        "g": "high",
-       "sh": 0.000145319,
+       "sh": 0.000145267,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3561,7 +3561,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p64",
        "n": "送電損失 p28>p64",
        "g": "high",
-       "sh": 0.000150138,
+       "sh": 0.000150085,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -3574,7 +3574,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p65",
        "n": "送電損失 p28>p65",
        "g": "high",
-       "sh": 0.00017423,
+       "sh": 0.000174169,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3587,7 +3587,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p66",
        "n": "送電損失 p28>p66",
        "g": "high",
-       "sh": 0.00002423,
+       "sh": 0.0000242214,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3691,7 +3691,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>f68",
        "n": "送電損失 p28>f68",
        "g": "high",
-       "sh": 0.000245151,
+       "sh": 0.000245052,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -3704,7 +3704,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p29>f68",
        "n": "送電損失 p29>f68",
        "g": "high",
-       "sh": 0.000178843,
+       "sh": 0.000178771,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -3717,7 +3717,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p150",
        "n": "送電損失 p28>p150",
        "g": "high",
-       "sh": 0.00159779,
+       "sh": 0.00159723,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3743,7 +3743,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p152",
        "n": "送電損失 p28>p152",
        "g": "high",
-       "sh": 0.000662582,
+       "sh": 0.000662347,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3769,7 +3769,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p155",
        "n": "送電損失 p28>p155",
        "g": "high",
-       "sh": 0.00000232071,
+       "sh": 0.00000231978,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -3782,7 +3782,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p30",
        "n": "送電損失 p28>p30",
        "g": "high",
-       "sh": 0.0195286,
+       "sh": 0.0195208,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3795,7 +3795,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p29>p30",
        "n": "送電損失 p29>p30",
        "g": "high",
-       "sh": 0.136651,
+       "sh": 0.136596,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3808,7 +3808,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p28>p31",
        "n": "送電損失 p28>p31",
        "g": "high",
-       "sh": 0.127905,
+       "sh": 0.127853,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -3821,7 +3821,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p29>p31",
        "n": "送電損失 p29>p31",
        "g": "high",
-       "sh": 0.0208647,
+       "sh": 0.0208564,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -12096,7 +12096,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "awing": {
    "reference": "craft_awing",
-   "signature": "1j6av7s",
+   "signature": "91ivf6",
    "build": 152572,
    "crew": 1000,
    "total": 153572,
@@ -12133,10 +12133,10 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 23.328,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 6.024962558577707,
+    "laserUnits": 2.43071089463259,
     "laserGunShare": 1,
     "laserAaShare": 1,
-    "laserGasSeconds": 21.86104871514635,
+    "laserGasSeconds": 54.18661688267487,
     "landingSupport": 10.783407090541205,
     "landingRatio": 1,
     "landingReady": true
@@ -12158,8 +12158,8 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000356316285,
-      "weaponPowerW": 1490827339428571,
-      "shotW": 3.56316e-7,
+      "weaponPowerW": 601459381819062.6,
+      "shotW": 1.42527e-7,
       "bolt": 3.563e-8,
       "stock": 0,
       "at": 0.486,
@@ -12182,8 +12182,8 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000356316285,
-      "weaponPowerW": 1490827339428571,
-      "shotW": 3.56316e-7,
+      "weaponPowerW": 601459381819062.6,
+      "shotW": 1.42527e-7,
       "bolt": 3.563e-8,
       "stock": 0,
       "at": 0.486,
@@ -12800,7 +12800,7 @@ const CRAFT_PRICE_CATALOG={
      "eta": 0.95
     },
     "D": 0.0001981934210813464,
-    "shieldBuffer": 0.014246437348554762,
+    "shieldBuffer": 0.003526436942382986,
     "wCap": 0,
     "fuel": {
      "version": 1,
@@ -12824,11 +12824,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 1475461216693041400,
-     "fixed": 23465016826494944,
-     "cooling": 5623830011372211,
+     "fixed": 23465879222161544,
+     "cooling": 5624692407038809,
      "De": 1475461216693041400,
      "Ds": 829241273804353400,
-     "Dw": 4981654678857142,
+     "Dw": 3202918763638125,
      "domains": [
       {
        "id": "main",
@@ -13116,7 +13116,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p14",
        "to": "f25",
-       "cap": 313800000000000,
+       "cap": 633115138756908,
        "auto": false,
        "ok": true,
        "routeId": "p14>f25",
@@ -13128,7 +13128,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p14",
        "to": "f26",
-       "cap": 313800000000000,
+       "cap": 633115138756908,
        "auto": false,
        "ok": true,
        "routeId": "p14>f26",
@@ -13578,7 +13578,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1475461216693041400,[[\"main\",1475461216693041400,[[4,1475461216693041400]]]],[[4,\"reactor\",14,\"p14\",\"main\",0.28173766869728195,1]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 2537.0112544601875,
     "heat": {
      "v": 5,
@@ -13649,7 +13649,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f25",
        "n": "武装（中央区画）",
        "g": "high",
-       "sh": 0.200661,
+       "sh": 0.3362,
        "m": [
         0,
         1
@@ -13664,7 +13664,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f27",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.799339,
+       "sh": 0.6638,
        "m": [
         2,
         3
@@ -13691,7 +13691,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>hotel",
        "n": "送電損失 p14>hotel",
        "g": "high",
-       "sh": 0.00755719,
+       "sh": 0.00755423,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -13912,7 +13912,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p18",
        "n": "送電損失 p14>p18",
        "g": "high",
-       "sh": 0.358982,
+       "sh": 0.358842,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -13925,7 +13925,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p19",
        "n": "送電損失 p14>p19",
        "g": "high",
-       "sh": 0.358982,
+       "sh": 0.358842,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -13938,7 +13938,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>f25",
        "n": "送電損失 p14>f25",
        "g": "high",
-       "sh": 0.000192547,
+       "sh": 0.000388326,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -13951,7 +13951,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>f26",
        "n": "送電損失 p14>f26",
        "g": "high",
-       "sh": 0.000192547,
+       "sh": 0.000388326,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -13964,7 +13964,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>f27",
        "n": "送電損失 p14>f27",
        "g": "high",
-       "sh": 0.000812441,
+       "sh": 0.000812123,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -13977,7 +13977,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>f28",
        "n": "送電損失 p14>f28",
        "g": "high",
-       "sh": 0.000812441,
+       "sh": 0.000812123,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -13990,7 +13990,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p24",
        "n": "送電損失 p14>p24",
        "g": "high",
-       "sh": 0.000447448,
+       "sh": 0.000447273,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -14003,7 +14003,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p44",
        "n": "送電損失 p14>p44",
        "g": "high",
-       "sh": 0.00224615,
+       "sh": 0.00224527,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -14016,7 +14016,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p45",
        "n": "送電損失 p14>p45",
        "g": "high",
-       "sh": 0.00124984,
+       "sh": 0.00124935,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -14029,7 +14029,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p49",
        "n": "送電損失 p14>p49",
        "g": "high",
-       "sh": 0.000851255,
+       "sh": 0.000850921,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -14042,7 +14042,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p15",
        "n": "送電損失 p14>p15",
        "g": "high",
-       "sh": 0.133837,
+       "sh": 0.133784,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -14055,7 +14055,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p16",
        "n": "送電損失 p14>p16",
        "g": "high",
-       "sh": 0.133837,
+       "sh": 0.133784,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -15057,7 +15057,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "btlb": {
    "reference": "craft_btlb",
-   "signature": "1wiwpqz",
+   "signature": "1hv3qyn",
    "build": 201606,
    "crew": 2000,
    "total": 203606,
@@ -15094,10 +15094,10 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 78.73200000000001,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 11.34205130682642,
+    "laserUnits": 11.459054928827868,
     "laserGunShare": 0.9701376413608124,
     "laserAaShare": 0.7272727272727273,
-    "laserGasSeconds": 14.283130592302765,
+    "laserGasSeconds": 14.137291513670297,
     "landingSupport": 83.66456964371336,
     "landingRatio": 1,
     "landingReady": true
@@ -15119,7 +15119,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000001676922285,
-      "weaponPowerW": 2806497137371429.5,
+      "weaponPowerW": 2835448719525842.5,
       "shotW": 6.70769e-7,
       "bolt": 1.677e-7,
       "stock": 0,
@@ -15143,7 +15143,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000001676922285,
-      "weaponPowerW": 2806497137371429.5,
+      "weaponPowerW": 2835448719525842.5,
       "shotW": 6.70769e-7,
       "bolt": 1.677e-7,
       "stock": 0,
@@ -15216,6 +15216,7 @@ const CRAFT_PRICE_CATALOG={
       "crew": 0,
       "size": 0.7500000103236598,
       "weaponPowerW": 43194192485141.05,
+      "weaponFeedJ": 43194192485141.05,
       "shotW": 0,
       "bolt": 0,
       "stock": 0,
@@ -16121,7 +16122,7 @@ const CRAFT_PRICE_CATALOG={
      "eta": 0.95
     },
     "D": 0.0010166746111776798,
-    "shieldBuffer": 0.08471702163444517,
+    "shieldBuffer": 0.019271530774312456,
     "wCap": 0,
     "fuel": {
      "version": 1,
@@ -16145,11 +16146,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 8063208475972332000,
-     "fixed": 87301391051927760,
-     "cooling": 25516289541095310,
+     "fixed": 87306880391528590,
+     "cooling": 25521778880696140,
      "De": 8063208475972332000,
      "Ds": 4253766573167412700,
-     "Dw": 11656188467228000,
+     "Dw": 11714091631536826,
      "domains": [
       {
        "id": "main",
@@ -16526,7 +16527,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p12",
        "to": "f22",
-       "cap": 313800000000000,
+       "cap": 994894287552927.2,
        "auto": false,
        "ok": true,
        "routeId": "p12>f22",
@@ -16538,7 +16539,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p12",
        "to": "f23",
-       "cap": 313800000000000,
+       "cap": 994894287552927.2,
        "auto": false,
        "ok": true,
        "routeId": "p12>f23",
@@ -16586,7 +16587,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p13",
        "to": "f22",
-       "cap": 313800000000000,
+       "cap": 994894287552927.2,
        "auto": false,
        "ok": true,
        "routeId": "p13>f22",
@@ -16598,7 +16599,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p13",
        "to": "f23",
-       "cap": 313800000000000,
+       "cap": 994894287552927.2,
        "auto": false,
        "ok": true,
        "routeId": "p13>f23",
@@ -16646,7 +16647,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p16",
        "to": "f22",
-       "cap": 313800000000000,
+       "cap": 994894287552927.2,
        "auto": false,
        "ok": true,
        "routeId": "p16>f22",
@@ -16658,7 +16659,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p16",
        "to": "f23",
-       "cap": 313800000000000,
+       "cap": 994894287552927.2,
        "auto": false,
        "ok": true,
        "routeId": "p16>f23",
@@ -17662,7 +17663,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[8063208475972332000,[[\"main\",8063208475972332000,[[12,3216650452121230000],[13,3216650452121230000],[16,1629907571729871400]]]],[[12,\"reactor\",12,\"p12\",\"main\",0.6142158052963801,0.3989293420487108],[13,\"reactor\",13,\"p13\",\"main\",0.6142158052963801,0.3989293420487108],[16,\"reactor\",16,\"p16\",\"main\",0.3112290274090994,0.20214131590257847]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 1268.2771804564454,
     "heat": {
      "v": 5,
@@ -17760,7 +17761,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f22",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.23221,
+       "sh": 0.313125,
        "m": [
         0,
         2
@@ -17775,7 +17776,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f23",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.23221,
+       "sh": 0.313125,
        "m": [
         1,
         3
@@ -17790,7 +17791,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f159",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.0057217,
+       "sh": 0.00399285,
        "m": [
         4
        ],
@@ -17804,7 +17805,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f161",
        "n": "武装（中央区画）",
        "g": "high",
-       "sh": 0.132465,
+       "sh": 0.0924394,
        "m": [
         5
        ],
@@ -17818,7 +17819,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f162",
        "n": "武装（中央区画）",
        "g": "high",
-       "sh": 0.132465,
+       "sh": 0.0924394,
        "m": [
         6
        ],
@@ -17832,7 +17833,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f163",
        "n": "武装（前部区画）",
        "g": "high",
-       "sh": 0.132465,
+       "sh": 0.0924394,
        "m": [
         7
        ],
@@ -17846,7 +17847,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f164",
        "n": "武装（前部区画）",
        "g": "high",
-       "sh": 0.132465,
+       "sh": 0.0924394,
        "m": [
         8
        ],
@@ -17872,7 +17873,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>hotel",
        "n": "送電損失 p16>hotel",
        "g": "high",
-       "sh": 0.000951653,
+       "sh": 0.000951129,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -17885,7 +17886,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p3",
        "n": "送電損失 p16>p3",
        "g": "high",
-       "sh": 0.0000021834,
+       "sh": 0.00000218231,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -17898,7 +17899,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p4",
        "n": "送電損失 p16>p4",
        "g": "high",
-       "sh": 0.0000021834,
+       "sh": 0.00000218231,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18171,7 +18172,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p17",
        "n": "送電損失 p12>p17",
        "g": "high",
-       "sh": 0.420476,
+       "sh": 0.420094,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -18184,7 +18185,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f22",
        "n": "送電損失 p12>f22",
        "g": "high",
-       "sh": 0.0000621072,
+       "sh": 0.0001968,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18197,7 +18198,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f23",
        "n": "送電損失 p12>f23",
        "g": "high",
-       "sh": 0.0000627959,
+       "sh": 0.000198983,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18210,7 +18211,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f25",
        "n": "送電損失 p12>f25",
        "g": "high",
-       "sh": 0.000180951,
+       "sh": 0.000180852,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18223,7 +18224,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f26",
        "n": "送電損失 p12>f26",
        "g": "high",
-       "sh": 0.000184251,
+       "sh": 0.000184149,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18236,7 +18237,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>p17",
        "n": "送電損失 p13>p17",
        "g": "high",
-       "sh": 0.280662,
+       "sh": 0.280508,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -18249,7 +18250,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f22",
        "n": "送電損失 p13>f22",
        "g": "high",
-       "sh": 0.0000627959,
+       "sh": 0.000198983,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18262,7 +18263,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f23",
        "n": "送電損失 p13>f23",
        "g": "high",
-       "sh": 0.0000621072,
+       "sh": 0.0001968,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18275,7 +18276,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f25",
        "n": "送電損失 p13>f25",
        "g": "high",
-       "sh": 0.000147401,
+       "sh": 0.00014732,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18288,7 +18289,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f26",
        "n": "送電損失 p13>f26",
        "g": "high",
-       "sh": 0.000144761,
+       "sh": 0.000144681,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18301,7 +18302,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p17",
        "n": "送電損失 p16>p17",
        "g": "high",
-       "sh": 0.0111337,
+       "sh": 0.0111276,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18314,7 +18315,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f22",
        "n": "送電損失 p16>f22",
        "g": "high",
-       "sh": 0.0000366773,
+       "sh": 0.00011622,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -18327,7 +18328,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f23",
        "n": "送電損失 p16>f23",
        "g": "high",
-       "sh": 0.0000366773,
+       "sh": 0.00011622,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -18340,7 +18341,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f25",
        "n": "送電損失 p16>f25",
        "g": "high",
-       "sh": 0.0000629828,
+       "sh": 0.0000629481,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -18353,7 +18354,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f26",
        "n": "送電損失 p16>f26",
        "g": "high",
-       "sh": 0.0000629828,
+       "sh": 0.0000629481,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -18366,7 +18367,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p20",
        "n": "送電損失 p12>p20",
        "g": "high",
-       "sh": 0.000264,
+       "sh": 0.000263867,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18379,7 +18380,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p44",
        "n": "送電損失 p12>p44",
        "g": "high",
-       "sh": 0.000250956,
+       "sh": 0.00025083,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18392,7 +18393,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p45",
        "n": "送電損失 p12>p45",
        "g": "high",
-       "sh": 0.000235118,
+       "sh": 0.000235001,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18405,7 +18406,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p46",
        "n": "送電損失 p12>p46",
        "g": "high",
-       "sh": 0.000229563,
+       "sh": 0.000229448,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18418,7 +18419,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p47",
        "n": "送電損失 p12>p47",
        "g": "high",
-       "sh": 0.00013394,
+       "sh": 0.000133873,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -18431,7 +18432,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p48",
        "n": "送電損失 p12>p48",
        "g": "high",
-       "sh": 0.000127355,
+       "sh": 0.000127291,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -18444,7 +18445,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p49",
        "n": "送電損失 p12>p49",
        "g": "high",
-       "sh": 0.000130846,
+       "sh": 0.00013078,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -18457,7 +18458,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p50",
        "n": "送電損失 p12>p50",
        "g": "high",
-       "sh": 0.000137654,
+       "sh": 0.000137585,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -18470,7 +18471,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p51",
        "n": "送電損失 p12>p51",
        "g": "high",
-       "sh": 0.000195894,
+       "sh": 0.000195796,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18717,7 +18718,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p153",
        "n": "送電損失 p12>p153",
        "g": "high",
-       "sh": 0.00101897,
+       "sh": 0.00101846,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -18756,7 +18757,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p155",
        "n": "送電損失 p12>p155",
        "g": "high",
-       "sh": 0.000232008,
+       "sh": 0.000231892,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -18795,7 +18796,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f159",
        "n": "送電損失 p12>f159",
        "g": "high",
-       "sh": 0.00000826789,
+       "sh": 0.00000826333,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18808,7 +18809,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f159",
        "n": "送電損失 p13>f159",
        "g": "high",
-       "sh": 0.00000661431,
+       "sh": 0.00000661066,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -18821,7 +18822,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f159",
        "n": "送電損失 p16>f159",
        "g": "high",
-       "sh": 0.00000300636,
+       "sh": 0.0000030047,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -18834,7 +18835,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f161",
        "n": "送電損失 p12>f161",
        "g": "high",
-       "sh": 0.0000676021,
+       "sh": 0.0000675649,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -18847,7 +18848,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f162",
        "n": "送電損失 p13>f162",
        "g": "high",
-       "sh": 0.0000676021,
+       "sh": 0.0000675649,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -18860,7 +18861,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f163",
        "n": "送電損失 p12>f163",
        "g": "high",
-       "sh": 0.0000838956,
+       "sh": 0.0000838493,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -18873,7 +18874,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f164",
        "n": "送電損失 p13>f164",
        "g": "high",
-       "sh": 0.0000838956,
+       "sh": 0.0000838494,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -18886,7 +18887,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p14",
        "n": "送電損失 p12>p14",
        "g": "high",
-       "sh": 0.0103555,
+       "sh": 0.0103498,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -18899,7 +18900,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>p14",
        "n": "送電損失 p13>p14",
        "g": "high",
-       "sh": 0.0873812,
+       "sh": 0.0873331,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -18912,7 +18913,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p14",
        "n": "送電損失 p16>p14",
        "g": "high",
-       "sh": 0.0529691,
+       "sh": 0.0529399,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -18925,7 +18926,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p15",
        "n": "送電損失 p12>p15",
        "g": "high",
-       "sh": 0.0647346,
+       "sh": 0.0646989,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -18938,7 +18939,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>p15",
        "n": "送電損失 p13>p15",
        "g": "high",
-       "sh": 0.0139792,
+       "sh": 0.0139715,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -18951,7 +18952,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p15",
        "n": "送電損失 p16>p15",
        "g": "high",
-       "sh": 0.0529691,
+       "sh": 0.0529399,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -26456,7 +26457,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "bwing": {
    "reference": "craft_bwing",
-   "signature": "15x2j16",
+   "signature": "iaxz3k",
    "build": 167446,
    "crew": 1000,
    "total": 168446,
@@ -26493,17 +26494,17 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 23.627668592711384,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 11.687158799942026,
+    "laserUnits": 11.85702313084357,
     "laserGunShare": 0.950156799857172,
     "laserAaShare": 0.5,
-    "laserGasSeconds": 6.93068361494342,
+    "laserGasSeconds": 6.831394280516786,
     "landingSupport": 18.93358504935394,
     "landingRatio": 1,
     "landingReady": true
    },
    "heat": {
-    "up": 1.158410577860065e-16,
-    "upS": 1.158410577860065e-16,
+    "up": 0,
+    "upS": 0,
     "down": 0.01,
     "T": 1.6
    },
@@ -26518,7 +26519,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000002411964286,
-      "weaponPowerW": 4036663428571428.5,
+      "weaponPowerW": 4105701264399001,
       "shotW": 9.64786e-7,
       "bolt": 2.412e-7,
       "stock": 0,
@@ -26543,6 +26544,7 @@ const CRAFT_PRICE_CATALOG={
       "crew": 0,
       "size": 1.000000006042959,
       "weaponPowerW": 25283740719841.734,
+      "weaponFeedJ": 25283740719841.734,
       "shotW": 0,
       "bolt": 0,
       "stock": 0,
@@ -26566,7 +26568,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000521964285,
-      "weaponPowerW": 873559428571428.4,
+      "weaponPowerW": 881072039657142.6,
       "shotW": 2.08786e-7,
       "bolt": 5.22e-8,
       "stock": 0,
@@ -26590,7 +26592,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000521964285,
-      "weaponPowerW": 873559428571428.4,
+      "weaponPowerW": 881072039657142.6,
       "shotW": 2.08786e-7,
       "bolt": 5.22e-8,
       "stock": 0,
@@ -26615,6 +26617,7 @@ const CRAFT_PRICE_CATALOG={
       "crew": 0,
       "size": 1.000000006042959,
       "weaponPowerW": 25283740719841.734,
+      "weaponFeedJ": 25283740719841.734,
       "shotW": 0,
       "bolt": 0,
       "stock": 0,
@@ -26639,6 +26642,7 @@ const CRAFT_PRICE_CATALOG={
       "crew": 0,
       "size": 1.000000006042959,
       "weaponPowerW": 25283740719841.734,
+      "weaponFeedJ": 25283740719841.734,
       "shotW": 0,
       "bolt": 0,
       "stock": 0,
@@ -27335,7 +27339,7 @@ const CRAFT_PRICE_CATALOG={
      "eta": 0.95
     },
     "D": 0.00021191174579745457,
-    "shieldBuffer": 0.012175613410587035,
+    "shieldBuffer": 0.00339062966805071,
     "wCap": 0,
     "fuel": {
      "version": 1,
@@ -27375,11 +27379,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 1418639453112417000,
-     "fixed": 26445523112971600,
-     "cooling": 5539555230709161,
+     "fixed": 26445660830824384,
+     "cooling": 5539692948561946,
      "De": 1418639453112417000,
      "Ds": 886638744416549900,
-     "Dw": 7859633507873810,
+     "Dw": 7943696565872812,
      "domains": [
       {
        "id": "main",
@@ -28505,7 +28509,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1418639453112417000,[[\"main\",1418639453112417000,[[8,1418639453112417000]]]],[[8,\"reactor\",133,\"p133\",\"main\",0.27088761650929294,1]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 1170.0068754283584,
     "heat": {
      "v": 5,
@@ -28652,7 +28656,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>hotel",
        "n": "送電損失 p133>hotel",
        "g": "high",
-       "sh": 0.0060175,
+       "sh": 0.00601575,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -28665,7 +28669,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>p154",
        "n": "送電損失 p133>p154",
        "g": "high",
-       "sh": 0.000801954,
+       "sh": 0.000801721,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -28678,7 +28682,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>p161",
        "n": "送電損失 p133>p161",
        "g": "high",
-       "sh": 0.000801954,
+       "sh": 0.000801721,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -28691,7 +28695,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>p83",
        "n": "送電損失 p133>p83",
        "g": "high",
-       "sh": 0.0000395635,
+       "sh": 0.000039552,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -28704,7 +28708,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>p93",
        "n": "送電損失 p133>p93",
        "g": "high",
-       "sh": 0.0000395635,
+       "sh": 0.000039552,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -28756,7 +28760,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>p143",
        "n": "送電損失 p133>p143",
        "g": "high",
-       "sh": 0.770539,
+       "sh": 0.770314,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -28782,7 +28786,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>p145",
        "n": "送電損失 p133>p145",
        "g": "high",
-       "sh": 0.0000426616,
+       "sh": 0.0000426492,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -28951,7 +28955,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>f26",
        "n": "送電損失 p133>f26",
        "g": "high",
-       "sh": 0.0155659,
+       "sh": 0.0158275,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -28964,7 +28968,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>f28",
        "n": "送電損失 p133>f28",
        "g": "high",
-       "sh": 0.0000976128,
+       "sh": 0.0000975844,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -28977,7 +28981,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>f64",
        "n": "送電損失 p133>f64",
        "g": "high",
-       "sh": 0.00146365,
+       "sh": 0.00147581,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -28990,7 +28994,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>f66",
        "n": "送電損失 p133>f66",
        "g": "high",
-       "sh": 0.00146365,
+       "sh": 0.00147581,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -29003,7 +29007,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>f86",
        "n": "送電損失 p133>f86",
        "g": "high",
-       "sh": 0.0000344109,
+       "sh": 0.0000344009,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -29016,7 +29020,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>f96",
        "n": "送電損失 p133>f96",
        "g": "high",
-       "sh": 0.0000344109,
+       "sh": 0.0000344009,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -29029,7 +29033,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>f160",
        "n": "送電損失 p133>f160",
        "g": "high",
-       "sh": 0.00376962,
+       "sh": 0.00376852,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -29042,7 +29046,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>f167",
        "n": "送電損失 p133>f167",
        "g": "high",
-       "sh": 0.000915924,
+       "sh": 0.000915657,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -29055,7 +29059,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>p135",
        "n": "送電損失 p133>p135",
        "g": "high",
-       "sh": 0.0480647,
+       "sh": 0.0480507,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -29068,7 +29072,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>p137",
        "n": "送電損失 p133>p137",
        "g": "high",
-       "sh": 0.0480647,
+       "sh": 0.0480507,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -29081,7 +29085,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>p139",
        "n": "送電損失 p133>p139",
        "g": "high",
-       "sh": 0.0511217,
+       "sh": 0.0511068,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -29094,7 +29098,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p133>p141",
        "n": "送電損失 p133>p141",
        "g": "high",
-       "sh": 0.0511217,
+       "sh": 0.0511068,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -30400,7 +30404,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "hyena": {
    "reference": "craft_hyena",
-   "signature": "ktu3fa",
+   "signature": "1cubuek",
    "build": 172848,
    "crew": 0,
    "total": 172848,
@@ -30435,10 +30439,10 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 37.044,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 9.546354896371806,
+    "laserUnits": 9.628453548480602,
     "laserGunShare": 1,
     "laserAaShare": 1,
-    "laserGasSeconds": 26.947458248987846,
+    "laserGasSeconds": 26.71768614811407,
     "landingSupport": 23.67004869785249,
     "landingRatio": 1,
     "landingReady": true
@@ -30460,7 +30464,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000705714285,
-      "weaponPowerW": 1181083428571428.8,
+      "weaponPowerW": 1191240746057142.8,
       "shotW": 2.82286e-7,
       "bolt": 7.057e-8,
       "stock": 0,
@@ -30484,7 +30488,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000705714285,
-      "weaponPowerW": 1181083428571428.8,
+      "weaponPowerW": 1191240746057142.8,
       "shotW": 2.82286e-7,
       "bolt": 7.057e-8,
       "stock": 0,
@@ -30508,7 +30512,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000705714285,
-      "weaponPowerW": 1181083428571428.8,
+      "weaponPowerW": 1191240746057142.8,
       "shotW": 2.82286e-7,
       "bolt": 7.057e-8,
       "stock": 0,
@@ -30532,7 +30536,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000705714285,
-      "weaponPowerW": 1181083428571428.8,
+      "weaponPowerW": 1191240746057142.8,
       "shotW": 2.82286e-7,
       "bolt": 7.057e-8,
       "stock": 0,
@@ -31368,7 +31372,7 @@ const CRAFT_PRICE_CATALOG={
      "cooling": 1231763263683709.5,
      "De": 1141771754396737500,
      "Ds": 0,
-     "Dw": 8724333714285715,
+     "Dw": 8764962984228571,
      "domains": [
       {
        "id": "main",
@@ -33179,7 +33183,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1141771754396737700,[[\"main\",1141771754396737700,[[12,455493235289508300],[13,455493235289508300],[18,115392641908860530],[19,115392641908860530]]]],[[12,\"reactor\",17,\"p17\",\"main\",0.08697592370843495,0.39893545582599477],[13,\"reactor\",18,\"p18\",\"main\",0.08697592370843495,0.39893545582599477],[18,\"reactor\",23,\"p23\",\"main\",0.022034095880262092,0.10106454417400522],[19,\"reactor\",24,\"p24\",\"main\",0.022034095880262092,0.10106454417400522]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 1068.1746524031005,
     "heat": {
      "v": 5,
@@ -39164,7 +39168,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "tie_in": {
    "reference": "craft_tie_in",
-   "signature": "1489ofb",
+   "signature": "17jh4p7",
    "build": 108842,
    "crew": 1000,
    "total": 109842,
@@ -39201,10 +39205,10 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 46.65599999999999,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 11.4803613701145,
+    "laserUnits": 15.422107247003469,
     "laserGunShare": 1,
     "laserAaShare": 1,
-    "laserGasSeconds": 24.615002602237915,
+    "laserGasSeconds": 18.32363894725913,
     "landingSupport": 7.5619102847001605,
     "landingRatio": 1,
     "landingReady": true
@@ -39226,8 +39230,8 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000554514286,
-      "weaponPowerW": 464017554285714.3,
-      "shotW": 1.10903e-7,
+      "weaponPowerW": 943469274339360.9,
+      "shotW": 2.21806e-7,
       "bolt": 5.545e-8,
       "stock": 0,
       "at": 0.821,
@@ -39251,8 +39255,8 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000554514286,
-      "weaponPowerW": 464017554285714.3,
-      "shotW": 1.10903e-7,
+      "weaponPowerW": 943469274339360.9,
+      "shotW": 2.21806e-7,
       "bolt": 5.545e-8,
       "stock": 0,
       "at": 0.821,
@@ -39276,8 +39280,8 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000554514286,
-      "weaponPowerW": 464017554285714.3,
-      "shotW": 1.10903e-7,
+      "weaponPowerW": 943469274339360.9,
+      "shotW": 2.21806e-7,
       "bolt": 5.545e-8,
       "stock": 0,
       "at": 0.821,
@@ -39301,8 +39305,8 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000554514286,
-      "weaponPowerW": 464017554285714.3,
-      "shotW": 1.10903e-7,
+      "weaponPowerW": 943469274339360.9,
+      "shotW": 2.21806e-7,
       "bolt": 5.545e-8,
       "stock": 0,
       "at": 0.821,
@@ -39326,7 +39330,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000001142857142,
-      "weaponPowerW": 1912685714285714.5,
+      "weaponPowerW": 1929134811428571.5,
       "shotW": 4.57143e-7,
       "bolt": 1.143e-7,
       "stock": 0,
@@ -39350,7 +39354,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000001142857142,
-      "weaponPowerW": 1912685714285714.5,
+      "weaponPowerW": 1929134811428571.5,
       "shotW": 4.57143e-7,
       "bolt": 1.143e-7,
       "stock": 0,
@@ -40022,11 +40026,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 766798108676542300,
-     "fixed": 30653257442660452,
-     "cooling": 968459543595562.4,
+     "fixed": 30656941569452964,
+     "cooling": 972143670388077.2,
      "De": 766798108676542200,
      "Ds": 0,
-     "Dw": 7681441645714286,
+     "Dw": 9632146720214586,
      "domains": [
       {
        "id": "main",
@@ -40387,7 +40391,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p252",
        "to": "f400",
-       "cap": 313800000000000,
+       "cap": 993125551936169.4,
        "auto": false,
        "ok": true,
        "routeId": "p252>f400",
@@ -40399,7 +40403,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p252",
        "to": "f401",
-       "cap": 313800000000000,
+       "cap": 993125551936169.4,
        "auto": false,
        "ok": true,
        "routeId": "p252>f401",
@@ -40411,7 +40415,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p252",
        "to": "f402",
-       "cap": 313800000000000,
+       "cap": 993125551936169.4,
        "auto": false,
        "ok": true,
        "routeId": "p252>f402",
@@ -40423,7 +40427,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p252",
        "to": "f403",
-       "cap": 313800000000000,
+       "cap": 993125551936169.4,
        "auto": false,
        "ok": true,
        "routeId": "p252>f403",
@@ -40435,7 +40439,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p252",
        "to": "f404",
-       "cap": 2008320000000000.5,
+       "cap": 2030668222556391,
        "auto": false,
        "ok": true,
        "routeId": "p252>f404",
@@ -40447,7 +40451,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p252",
        "to": "f405",
-       "cap": 2008320000000000.5,
+       "cap": 2030668222556391,
        "auto": false,
        "ok": true,
        "routeId": "p252>f405",
@@ -40861,7 +40865,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[766798108676542300,[[\"main\",766798108676542300,[[34,15498322063475362],[35,15498322063475362],[9,735801464549591600]]]],[[9,\"reactor\",252,\"p252\",\"main\",0.14050046649879208,1],[34,\"dissipator\",100,\"p100\",\"main\",1.63803208310368,0.47710411568133504],[35,\"dissipator\",120,\"p120\",\"main\",1.6380320831036816,0.4771041156813355]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 2109.4897802246196,
     "heat": {
      "v": 5,
@@ -40917,7 +40921,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f400",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.1615,
+       "sh": 0.377108,
        "m": [
         0,
         1,
@@ -40934,7 +40938,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f404",
        "n": "武装（前部区画）",
        "g": "high",
-       "sh": 0.51682,
+       "sh": 0.385555,
        "m": [
         4,
         5
@@ -40949,7 +40953,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f430",
        "n": "武装（中央区画）",
        "g": "high",
-       "sh": 0.32168,
+       "sh": 0.237337,
        "m": [
         6,
         7
@@ -40976,7 +40980,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>hotel",
        "n": "送電損失 p252>hotel",
        "g": "high",
-       "sh": 0.108234,
+       "sh": 0.105096,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -41210,7 +41214,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>p259",
        "n": "送電損失 p252>p259",
        "g": "high",
-       "sh": 0.000612903,
+       "sh": 0.000596357,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -41223,7 +41227,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>p260",
        "n": "送電損失 p252>p260",
        "g": "high",
-       "sh": 0.000680356,
+       "sh": 0.000661989,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -41236,7 +41240,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>p261",
        "n": "送電損失 p252>p261",
        "g": "high",
-       "sh": 0.000524715,
+       "sh": 0.000510549,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -41249,7 +41253,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>p262",
        "n": "送電損失 p252>p262",
        "g": "high",
-       "sh": 0.0011935,
+       "sh": 0.00116128,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -41262,7 +41266,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>f400",
        "n": "送電損失 p252>f400",
        "g": "high",
-       "sh": 0.0034837,
+       "sh": 0.0107057,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -41275,7 +41279,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>f401",
        "n": "送電損失 p252>f401",
        "g": "high",
-       "sh": 0.0034837,
+       "sh": 0.0107057,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -41288,7 +41292,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>f402",
        "n": "送電損失 p252>f402",
        "g": "high",
-       "sh": 0.00337393,
+       "sh": 0.0103683,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -41301,7 +41305,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>f403",
        "n": "送電損失 p252>f403",
        "g": "high",
-       "sh": 0.00337393,
+       "sh": 0.0103683,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -41314,7 +41318,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>f404",
        "n": "送電損失 p252>f404",
        "g": "high",
-       "sh": 0.00734031,
+       "sh": 0.00720679,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -41327,7 +41331,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>f405",
        "n": "送電損失 p252>f405",
        "g": "high",
-       "sh": 0.00734031,
+       "sh": 0.00720679,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -41340,7 +41344,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>f430",
        "n": "送電損失 p252>f430",
        "g": "high",
-       "sh": 0.00842825,
+       "sh": 0.00818387,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -41353,7 +41357,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>f9607",
        "n": "送電損失 p252>f9607",
        "g": "high",
-       "sh": 0.00842825,
+       "sh": 0.00818387,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -41366,7 +41370,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>p253",
        "n": "送電損失 p252>p253",
        "g": "high",
-       "sh": 0.421751,
+       "sh": 0.409522,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -41379,7 +41383,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>p254",
        "n": "送電損失 p252>p254",
        "g": "high",
-       "sh": 0.421751,
+       "sh": 0.409522,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -42971,7 +42975,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "tie_ln": {
    "reference": "craft_tie_ln",
-   "signature": "142qef0",
+   "signature": "1ihivie",
    "build": 76569,
    "crew": 1000,
    "total": 77569,
@@ -43008,10 +43012,10 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 23.328,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 7.729842021353689,
+    "laserUnits": 7.79631866273733,
     "laserGunShare": 1,
     "laserAaShare": 1,
-    "laserGasSeconds": 24.838800000000006,
+    "laserGasSeconds": 24.627007733491975,
     "landingSupport": 8.88585247132563,
     "landingRatio": 1,
     "landingReady": true
@@ -43033,7 +43037,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000001142857142,
-      "weaponPowerW": 1912685714285714.5,
+      "weaponPowerW": 1929134811428571.5,
       "shotW": 4.57143e-7,
       "bolt": 1.143e-7,
       "stock": 0,
@@ -43057,7 +43061,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000001142857142,
-      "weaponPowerW": 1912685714285714.5,
+      "weaponPowerW": 1929134811428571.5,
       "shotW": 4.57143e-7,
       "bolt": 1.143e-7,
       "stock": 0,
@@ -43507,11 +43511,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 788193142548612900,
-     "fixed": 16396538225452812,
-     "cooling": 650348251764494.4,
+     "fixed": 16396591812662052,
+     "cooling": 650401838973734.2,
      "De": 788193142548612900,
      "Ds": 0,
-     "Dw": 3825371428571429,
+     "Dw": 3858269622857143,
      "domains": [
       {
        "id": "main",
@@ -43760,7 +43764,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p252",
        "to": "f404",
-       "cap": 2008320000000000.5,
+       "cap": 2030668222556391,
        "auto": false,
        "ok": true,
        "routeId": "p252>f404",
@@ -43772,7 +43776,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p252",
        "to": "f405",
-       "cap": 2008320000000000.5,
+       "cap": 2030668222556391,
        "auto": false,
        "ok": true,
        "routeId": "p252>f405",
@@ -44144,7 +44148,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[788193142548612900,[[\"main\",788193142548612900,[[20,32006016000000004],[21,32006016000000004],[3,724181110548612900]]]],[[3,\"reactor\",252,\"p252\",\"main\",0.1382815729022456,1],[20,\"dissipator\",100,\"p100\",\"main\",2.7317348752229855,0.49642871191051924],[21,\"dissipator\",120,\"p120\",\"main\",2.731734875222986,0.4964287119105193]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 1999.9999970708056,
     "heat": {
      "v": 5,
@@ -44227,7 +44231,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>hotel",
        "n": "送電損失 p252>hotel",
        "g": "high",
-       "sh": 0.0597068,
+       "sh": 0.0596963,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -44396,7 +44400,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>p262",
        "n": "送電損失 p252>p262",
        "g": "high",
-       "sh": 0.00402434,
+       "sh": 0.00402374,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -44409,7 +44413,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>f404",
        "n": "送電損失 p252>f404",
        "g": "high",
-       "sh": 0.00790879,
+       "sh": 0.00799539,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -44422,7 +44426,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>f405",
        "n": "送電損失 p252>f405",
        "g": "high",
-       "sh": 0.00790879,
+       "sh": 0.00799539,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -44435,7 +44439,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>p253",
        "n": "送電損失 p252>p253",
        "g": "high",
-       "sh": 0.460226,
+       "sh": 0.460145,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -44448,7 +44452,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p252>p254",
        "n": "送電損失 p252>p254",
        "g": "high",
-       "sh": 0.460226,
+       "sh": 0.460145,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -44941,7 +44945,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "tie_sa": {
    "reference": "craft_tie_sa",
-   "signature": "1wu9tac",
+   "signature": "uek95q",
    "build": 100681,
    "crew": 1000,
    "total": 101681,
@@ -44978,10 +44982,10 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 70.304,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 7.729842021353689,
+    "laserUnits": 7.79631866273733,
     "laserGunShare": 1,
     "laserAaShare": 1,
-    "laserGasSeconds": 17.039416800000005,
+    "laserGasSeconds": 16.8941273051755,
     "landingSupport": 47.618899628260834,
     "landingRatio": 1,
     "landingReady": true
@@ -45003,7 +45007,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000001142857142,
-      "weaponPowerW": 1912685714285714.5,
+      "weaponPowerW": 1929134811428571.5,
       "shotW": 4.57143e-7,
       "bolt": 1.143e-7,
       "stock": 0,
@@ -45027,7 +45031,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000001142857142,
-      "weaponPowerW": 1912685714285714.5,
+      "weaponPowerW": 1929134811428571.5,
       "shotW": 4.57143e-7,
       "bolt": 1.143e-7,
       "stock": 0,
@@ -45754,11 +45758,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 2615659933790814700,
-     "fixed": 48741136889340380,
-     "cooling": 2343154122841758.5,
+     "fixed": 48744979612787240,
+     "cooling": 2346996846288617.5,
      "De": 2615659933790814700,
      "Ds": 0,
-     "Dw": 5825371428571429,
+     "Dw": 5858269622857143,
      "domains": [
       {
        "id": "main",
@@ -46035,7 +46039,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p14",
        "to": "f20",
-       "cap": 627600000000000,
+       "cap": 2030668222556391.2,
        "auto": false,
        "ok": true,
        "routeId": "p14>f20",
@@ -46047,7 +46051,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p14",
        "to": "f21",
-       "cap": 627600000000000,
+       "cap": 2030668222556391.2,
        "auto": false,
        "ok": true,
        "routeId": "p14>f21",
@@ -46203,7 +46207,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p14",
        "to": "f169",
-       "cap": 1000000000000000,
+       "cap": 1052631578947368.6,
        "auto": false,
        "ok": true,
        "routeId": "p14>f169",
@@ -46635,7 +46639,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[2615659933790814700,[[\"main\",2615659933790814700,[[34,27468571124384332],[35,27468571124384332],[5,2560722791542046000]]]],[[5,\"reactor\",14,\"p14\",\"main\",0.4889671523091919,1],[34,\"dissipator\",11,\"p11\",\"main\",3.6624729765766553,0.44987644470919724],[35,\"dissipator\",12,\"p12\",\"main\",3.662472976576657,0.44987644470919746]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 1135.6958858262105,
     "heat": {
      "v": 5,
@@ -46720,7 +46724,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>hotel",
        "n": "送電損失 p14>hotel",
        "g": "high",
-       "sh": 0.0135301,
+       "sh": 0.013512,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -46915,7 +46919,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>f20",
        "n": "送電損失 p14>f20",
        "g": "high",
-       "sh": 0.000292621,
+       "sh": 0.000945539,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -46928,7 +46932,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>f21",
        "n": "送電損失 p14>f21",
        "g": "high",
-       "sh": 0.000292621,
+       "sh": 0.000945539,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -46941,7 +46945,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>f22",
        "n": "送電損失 p14>f22",
        "g": "high",
-       "sh": 0.000807326,
+       "sh": 0.000806246,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -46954,7 +46958,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p36",
        "n": "送電損失 p14>p36",
        "g": "high",
-       "sh": 0.00014109,
+       "sh": 0.000140989,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -46967,7 +46971,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p37",
        "n": "送電損失 p14>p37",
        "g": "high",
-       "sh": 0.00014109,
+       "sh": 0.000140989,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -46980,7 +46984,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p38",
        "n": "送電損失 p14>p38",
        "g": "high",
-       "sh": 0.0000990533,
+       "sh": 0.0000989823,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -46993,7 +46997,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p39",
        "n": "送電損失 p14>p39",
        "g": "high",
-       "sh": 0.000108057,
+       "sh": 0.000107979,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -47006,7 +47010,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p40",
        "n": "送電損失 p14>p40",
        "g": "high",
-       "sh": 0.000106892,
+       "sh": 0.000106816,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -47019,7 +47023,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p41",
        "n": "送電損失 p14>p41",
        "g": "high",
-       "sh": 0.000146146,
+       "sh": 0.000146041,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -47032,7 +47036,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p42",
        "n": "送電損失 p14>p42",
        "g": "high",
-       "sh": 0.000146146,
+       "sh": 0.000146041,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -47045,7 +47049,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p43",
        "n": "送電損失 p14>p43",
        "g": "high",
-       "sh": 0.0000868465,
+       "sh": 0.0000867842,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -47058,7 +47062,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p44",
        "n": "送電損失 p14>p44",
        "g": "high",
-       "sh": 0.0000836547,
+       "sh": 0.0000835947,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -47071,7 +47075,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p45",
        "n": "送電損失 p14>p45",
        "g": "high",
-       "sh": 0.000151031,
+       "sh": 0.000150923,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -47084,7 +47088,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p46",
        "n": "送電損失 p14>p46",
        "g": "high",
-       "sh": 0.0000308061,
+       "sh": 0.000030784,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -47097,7 +47101,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>f169",
        "n": "送電損失 p14>f169",
        "g": "high",
-       "sh": 0.000573807,
+       "sh": 0.000603199,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -47110,7 +47114,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p16",
        "n": "送電損失 p14>p16",
        "g": "high",
-       "sh": 0.335704,
+       "sh": 0.335255,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -47123,7 +47127,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p14>p17",
        "n": "送電損失 p14>p17",
        "g": "high",
-       "sh": 0.647559,
+       "sh": 0.646693,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -50246,7 +50250,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "tri": {
    "reference": "craft_tri",
-   "signature": "3sgsf8",
+   "signature": "qb8ybi",
    "build": 103241,
    "crew": 0,
    "total": 103241,
@@ -50281,17 +50285,17 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 10.976000000000003,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 10.734818107154936,
+    "laserUnits": 10.830256104354543,
     "laserGunShare": 1,
     "laserAaShare": 1,
-    "laserGasSeconds": 4.9118671107110705,
+    "laserGasSeconds": 4.868582930259567,
     "landingSupport": 7.745188380436407,
     "landingRatio": 1,
     "landingReady": true
    },
    "heat": {
-    "up": 0,
-    "upS": 0,
+    "up": 1.7529878846652063e-17,
+    "upS": 1.7529878846652063e-17,
     "down": 0.01,
     "T": 0
    },
@@ -50306,7 +50310,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000647857143,
-      "weaponPowerW": 1084253714285714.4,
+      "weaponPowerW": 1093578296228571.2,
       "shotW": 2.59143e-7,
       "bolt": 6.479e-8,
       "stock": 0,
@@ -50330,7 +50334,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000647857143,
-      "weaponPowerW": 1084253714285714.4,
+      "weaponPowerW": 1093578296228571.2,
       "shotW": 2.59143e-7,
       "bolt": 6.479e-8,
       "stock": 0,
@@ -50354,7 +50358,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000647857143,
-      "weaponPowerW": 1084253714285714.4,
+      "weaponPowerW": 1093578296228571.2,
       "shotW": 2.59143e-7,
       "bolt": 6.479e-8,
       "stock": 0,
@@ -50378,7 +50382,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000001230714286,
-      "weaponPowerW": 2059723428571428.5,
+      "weaponPowerW": 2078980374738750.5,
       "shotW": 4.92286e-7,
       "bolt": 1.231e-7,
       "stock": 0,
@@ -50953,11 +50957,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 530244868936302400,
-     "fixed": 13057333776099102,
-     "cooling": 395038329876433.2,
+     "fixed": 13057399252573416,
+     "cooling": 395103806350747.7,
      "De": 530244868936302460,
      "Ds": 0,
-     "Dw": 7312484571428572,
+     "Dw": 7359715263424464,
      "domains": [
       {
        "id": "main",
@@ -51820,7 +51824,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[530244868936302400,[[\"main\",530244868936302400,[[6,530244868936302400]]]],[[6,\"reactor\",118,\"p118\",\"main\",0.10124966452702708,1]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 1806.5993314221648,
     "heat": {
      "v": 5,
@@ -51891,7 +51895,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f44",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.726495,
+       "sh": 0.72825,
        "m": [
         0,
         1,
@@ -51908,7 +51912,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f115",
        "n": "武装（前部区画）",
        "g": "high",
-       "sh": 0.273505,
+       "sh": 0.27175,
        "m": [
         4,
         5
@@ -51935,7 +51939,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>hotel",
        "n": "送電損失 p118>hotel",
        "g": "high",
-       "sh": 0.0115539,
+       "sh": 0.0115519,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -51948,7 +51952,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>p129",
        "n": "送電損失 p118>p129",
        "g": "high",
-       "sh": 0.000275137,
+       "sh": 0.000275107,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -51961,7 +51965,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>p133",
        "n": "送電損失 p118>p133",
        "g": "high",
-       "sh": 0.000275137,
+       "sh": 0.000275107,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -51974,7 +51978,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>p13",
        "n": "送電損失 p118>p13",
        "g": "high",
-       "sh": 0.0000474589,
+       "sh": 0.0000474538,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -51987,7 +51991,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>p46",
        "n": "送電損失 p118>p46",
        "g": "high",
-       "sh": 0.0000511793,
+       "sh": 0.0000511737,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -52000,7 +52004,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>p79",
        "n": "送電損失 p118>p79",
        "g": "high",
-       "sh": 0.0000507799,
+       "sh": 0.0000507744,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -52156,7 +52160,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>f44",
        "n": "送電損失 p118>f44",
        "g": "high",
-       "sh": 0.00455966,
+       "sh": 0.00459808,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -52169,7 +52173,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>f77",
        "n": "送電損失 p118>f77",
        "g": "high",
-       "sh": 0.00450796,
+       "sh": 0.00454594,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -52182,7 +52186,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>f110",
        "n": "送電損失 p118>f110",
        "g": "high",
-       "sh": 0.00450796,
+       "sh": 0.00454594,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -52195,7 +52199,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>f113",
        "n": "送電損失 p118>f113",
        "g": "high",
-       "sh": 0.00599518,
+       "sh": 0.00605019,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -52208,7 +52212,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>f115",
        "n": "送電損失 p118>f115",
        "g": "high",
-       "sh": 0.00152814,
+       "sh": 0.00152787,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -52221,7 +52225,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>f117",
        "n": "送電損失 p118>f117",
        "g": "high",
-       "sh": 0.00152814,
+       "sh": 0.00152787,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -52234,7 +52238,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>p119",
        "n": "送電損失 p118>p119",
        "g": "high",
-       "sh": 0.319714,
+       "sh": 0.319658,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -52247,7 +52251,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>p120",
        "n": "送電損失 p118>p120",
        "g": "high",
-       "sh": 0.322703,
+       "sh": 0.322647,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -52260,7 +52264,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p118>p121",
        "n": "送電損失 p118>p121",
        "g": "high",
-       "sh": 0.322703,
+       "sh": 0.322647,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -53449,7 +53453,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "uwing": {
    "reference": "craft_uwing",
-   "signature": "kls0gp",
+   "signature": "1w7am6p",
    "build": 136198,
    "crew": 2000,
    "total": 138198,
@@ -53486,10 +53490,10 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 157.21600000000004,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 3.3102444562539253,
+    "laserUnits": 3.3395174931765617,
     "laserGunShare": 1,
     "laserAaShare": 1,
-    "laserGasSeconds": 42.28328205053361,
+    "laserGasSeconds": 41.912641657361675,
     "landingSupport": 88.3755225177241,
     "landingRatio": 1,
     "landingReady": true
@@ -53511,7 +53515,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000489419643,
-      "weaponPowerW": 819092714285714.2,
+      "weaponPowerW": 826336086062396.4,
       "shotW": 1.95768e-7,
       "bolt": 4.894e-8,
       "stock": 0,
@@ -53535,7 +53539,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000489419643,
-      "weaponPowerW": 819092714285714.2,
+      "weaponPowerW": 826336086062396.4,
       "shotW": 1.95768e-7,
       "bolt": 4.894e-8,
       "stock": 0,
@@ -54232,7 +54236,7 @@ const CRAFT_PRICE_CATALOG={
      "eta": 0.95
     },
     "D": 0.0005924563962868805,
-    "shieldBuffer": 0.03746905524400037,
+    "shieldBuffer": 0.012750000764382862,
     "wCap": 0,
     "fuel": {
      "version": 1,
@@ -54272,11 +54276,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 5334600319817789000,
-     "fixed": 129129006032876350,
-     "cooling": 16174617173660024,
+     "fixed": 129129029702337040,
+     "cooling": 16174640843120726,
      "De": 5334600319817789000,
      "Ds": 2478837562064307700,
-     "Dw": 1638185428571428.5,
+     "Dw": 1652672172124792.8,
      "domains": [
       {
        "id": "main",
@@ -55375,7 +55379,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[5334600319817789000,[[\"main\",5334600319817789000,[[2,5334600319817789000]]]],[[2,\"reactor\",90,\"p90\",\"main\",1.0186359631368864,1]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 1219.461148300062,
     "heat": {
      "v": 5,
@@ -55516,7 +55520,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>hotel",
        "n": "送電損失 p90>hotel",
        "g": "high",
-       "sh": 0.0228232,
+       "sh": 0.022823,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -55529,7 +55533,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>p95",
        "n": "送電損失 p90>p95",
        "g": "high",
-       "sh": 0.000447229,
+       "sh": 0.000447225,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -55542,7 +55546,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>p105",
        "n": "送電損失 p90>p105",
        "g": "high",
-       "sh": 0.000447229,
+       "sh": 0.000447225,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -55555,7 +55559,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>p112",
        "n": "送電損失 p90>p112",
        "g": "high",
-       "sh": 0.00088878,
+       "sh": 0.000888772,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -55568,7 +55572,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>p120",
        "n": "送電損失 p90>p120",
        "g": "high",
-       "sh": 0.000795274,
+       "sh": 0.000795267,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -55581,7 +55585,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>p13",
        "n": "送電損失 p90>p13",
        "g": "high",
-       "sh": 0.000110262,
+       "sh": 0.000110261,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -55594,7 +55598,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>p53",
        "n": "送電損失 p90>p53",
        "g": "high",
-       "sh": 0.000110275,
+       "sh": 0.000110274,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -55763,7 +55767,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>p114",
        "n": "送電損失 p90>p114",
        "g": "high",
-       "sh": 0.526127,
+       "sh": 0.526122,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -55789,7 +55793,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>p116",
        "n": "送電損失 p90>p116",
        "g": "high",
-       "sh": 0.00000691677,
+       "sh": 0.0000069167,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -55854,7 +55858,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>f100",
        "n": "送電損失 p90>f100",
        "g": "high",
-       "sh": 0.000544969,
+       "sh": 0.000549783,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -55867,7 +55871,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>f110",
        "n": "送電損失 p90>f110",
        "g": "high",
-       "sh": 0.000544969,
+       "sh": 0.000549783,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -55880,7 +55884,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>p91",
        "n": "送電損失 p90>p91",
        "g": "high",
-       "sh": 0.108627,
+       "sh": 0.108625,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -55893,7 +55897,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>p92",
        "n": "送電損失 p90>p92",
        "g": "high",
-       "sh": 0.114951,
+       "sh": 0.114949,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -55906,7 +55910,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>p101",
        "n": "送電損失 p90>p101",
        "g": "high",
-       "sh": 0.108627,
+       "sh": 0.108625,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -55919,7 +55923,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p90>p102",
        "n": "送電損失 p90>p102",
        "g": "high",
-       "sh": 0.114951,
+       "sh": 0.114949,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -57513,7 +57517,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "v19": {
    "reference": "craft_v19",
-   "signature": "1wnx13m",
+   "signature": "uhvq60",
    "build": 146233,
    "crew": 1000,
    "total": 147233,
@@ -57550,17 +57554,17 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 37.706114,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 6.350813082757621,
+    "laserUnits": 6.456452565873462,
     "laserGunShare": 1,
     "laserAaShare": 1,
-    "laserGasSeconds": 20.739391678460276,
+    "laserGasSeconds": 20.400056943991714,
     "landingSupport": 16.845109229491186,
     "landingRatio": 1,
     "landingReady": true
    },
    "heat": {
     "up": 0,
-    "upS": 1.2886145575665203e-16,
+    "upS": 6.443072787832602e-17,
     "down": 0.01,
     "T": 3.2
    },
@@ -57575,7 +57579,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000938967715,
-      "weaponPowerW": 1571456366628571.2,
+      "weaponPowerW": 1597595986256245.5,
       "shotW": 3.75587e-7,
       "bolt": 9.39e-8,
       "stock": 0,
@@ -57599,7 +57603,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000938967715,
-      "weaponPowerW": 1571456366628571.2,
+      "weaponPowerW": 1597595986256245.5,
       "shotW": 3.75587e-7,
       "bolt": 9.39e-8,
       "stock": 0,
@@ -58459,11 +58463,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 1843155042077832200,
-     "fixed": 26821769163523016,
-     "cooling": 2396630380247022.5,
+     "fixed": 26823712320406196,
+     "cooling": 2398573537130202.5,
      "De": 1843155042077832700,
      "Ds": 0,
-     "Dw": 5142912733257142,
+     "Dw": 5195191972512491,
      "domains": [
       {
        "id": "main",
@@ -58820,7 +58824,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p16",
        "to": "f25",
-       "cap": 313800000000000,
+       "cap": 560559995177630,
        "auto": false,
        "ok": true,
        "routeId": "p16>f25",
@@ -58832,7 +58836,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p16",
        "to": "f26",
-       "cap": 313800000000000,
+       "cap": 560559995177630,
        "auto": false,
        "ok": true,
        "routeId": "p16>f26",
@@ -58868,7 +58872,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p17",
        "to": "f25",
-       "cap": 313800000000000,
+       "cap": 560559995177630,
        "auto": false,
        "ok": true,
        "routeId": "p17>f25",
@@ -58880,7 +58884,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p17",
        "to": "f26",
-       "cap": 313800000000000,
+       "cap": 560559995177630,
        "auto": false,
        "ok": true,
        "routeId": "p17>f26",
@@ -58916,7 +58920,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p18",
        "to": "f25",
-       "cap": 313800000000000,
+       "cap": 560559995177630,
        "auto": false,
        "ok": true,
        "routeId": "p18>f25",
@@ -58928,7 +58932,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p18",
        "to": "f26",
-       "cap": 313800000000000,
+       "cap": 560559995177630,
        "auto": false,
        "ok": true,
        "routeId": "p18>f26",
@@ -59837,7 +59841,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1843155042077832200,[[\"main\",1843155042077832200,[[5,904347076315775100],[6,904347076315775100],[7,34460889446282092]]]],[[5,\"reactor\",16,\"p16\",\"main\",0.17268406250993734,0.4906516574407562],[6,\"reactor\",17,\"p17\",\"main\",0.17268406250993734,0.4906516574407562],[7,\"reactor\",18,\"p18\",\"main\",0.006580268287628026,0.018696685118487655]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 2279.0995207013593,
     "heat": {
      "v": 5,
@@ -59935,7 +59939,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f25",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.214786,
+       "sh": 0.286803,
        "m": [
         0
        ],
@@ -59949,7 +59953,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f26",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.214786,
+       "sh": 0.286803,
        "m": [
         1
        ],
@@ -59963,7 +59967,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f27",
        "n": "武装（前部区画）",
        "g": "high",
-       "sh": 0.285214,
+       "sh": 0.213197,
        "m": [
         2
        ],
@@ -59977,7 +59981,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f28",
        "n": "武装（前部区画）",
        "g": "high",
-       "sh": 0.285214,
+       "sh": 0.213197,
        "m": [
         3
        ],
@@ -60003,7 +60007,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>hotel",
        "n": "送電損失 p16>hotel",
        "g": "high",
-       "sh": 0.0127152,
+       "sh": 0.0126851,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60016,7 +60020,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p7",
        "n": "送電損失 p16>p7",
        "g": "high",
-       "sh": 0.0000353739,
+       "sh": 0.0000352904,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60029,7 +60033,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p17>p8",
        "n": "送電損失 p17>p8",
        "g": "high",
-       "sh": 0.0000353739,
+       "sh": 0.0000352904,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60042,7 +60046,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p18>p9",
        "n": "送電損失 p18>p9",
        "g": "high",
-       "sh": 0.00000925889,
+       "sh": 0.00000923702,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60302,7 +60306,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f25",
        "n": "送電損失 p16>f25",
        "g": "high",
-       "sh": 0.000396195,
+       "sh": 0.000706076,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60315,7 +60319,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f26",
        "n": "送電損失 p16>f26",
        "g": "high",
-       "sh": 0.000642005,
+       "sh": 0.00114414,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60328,7 +60332,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f27",
        "n": "送電損失 p16>f27",
        "g": "high",
-       "sh": 0.000616739,
+       "sh": 0.000615283,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60341,7 +60345,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f28",
        "n": "送電損失 p16>f28",
        "g": "high",
-       "sh": 0.000767012,
+       "sh": 0.0007652,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60354,7 +60358,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p17>f25",
        "n": "送電損失 p17>f25",
        "g": "high",
-       "sh": 0.000642005,
+       "sh": 0.00114414,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60367,7 +60371,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p17>f26",
        "n": "送電損失 p17>f26",
        "g": "high",
-       "sh": 0.000396195,
+       "sh": 0.000706076,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60406,7 +60410,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p18>f25",
        "n": "送電損失 p18>f25",
        "g": "high",
-       "sh": 0.000467198,
+       "sh": 0.000832613,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60419,7 +60423,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p18>f26",
        "n": "送電損失 p18>f26",
        "g": "high",
-       "sh": 0.000467198,
+       "sh": 0.000832613,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60458,7 +60462,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p23",
        "n": "送電損失 p16>p23",
        "g": "high",
-       "sh": 0.000217528,
+       "sh": 0.000217014,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60471,7 +60475,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p44",
        "n": "送電損失 p16>p44",
        "g": "high",
-       "sh": 0.000888936,
+       "sh": 0.000886837,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -60484,7 +60488,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p45",
        "n": "送電損失 p16>p45",
        "g": "high",
-       "sh": 0.000183375,
+       "sh": 0.000182941,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60497,7 +60501,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p46",
        "n": "送電損失 p16>p46",
        "g": "high",
-       "sh": 0.000387697,
+       "sh": 0.000386781,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60614,7 +60618,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p94",
        "n": "送電損失 p16>p94",
        "g": "high",
-       "sh": 0.00160844,
+       "sh": 0.00160464,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60653,7 +60657,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p96",
        "n": "送電損失 p16>p96",
        "g": "high",
-       "sh": 0.000673805,
+       "sh": 0.000672213,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60692,7 +60696,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p19",
        "n": "送電損失 p16>p19",
        "g": "high",
-       "sh": 0.0466272,
+       "sh": 0.0465171,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60705,7 +60709,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p20",
        "n": "送電損失 p16>p20",
        "g": "high",
-       "sh": 0.353729,
+       "sh": 0.352893,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60718,7 +60722,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p84",
        "n": "送電損失 p16>p84",
        "g": "high",
-       "sh": 0.0663886,
+       "sh": 0.0662317,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60731,7 +60735,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p17>p19",
        "n": "送電損失 p17>p19",
        "g": "high",
-       "sh": 0.366454,
+       "sh": 0.365589,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60744,7 +60748,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p17>p20",
        "n": "送電損失 p17>p20",
        "g": "high",
-       "sh": 0.0483046,
+       "sh": 0.0481905,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60757,7 +60761,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p17>p84",
        "n": "送電損失 p17>p84",
        "g": "high",
-       "sh": 0.0687769,
+       "sh": 0.0686145,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60770,7 +60774,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p18>p19",
        "n": "送電損失 p18>p19",
        "g": "high",
-       "sh": 0.0142054,
+       "sh": 0.0141718,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60783,7 +60787,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p18>p20",
        "n": "送電損失 p18>p20",
        "g": "high",
-       "sh": 0.0142054,
+       "sh": 0.0141718,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -60796,7 +60800,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p18>p84",
        "n": "送電損失 p18>p84",
        "g": "high",
-       "sh": 0.000159218,
+       "sh": 0.000158842,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -64892,7 +64896,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "vulture": {
    "reference": "craft_vulture",
-   "signature": "x2tz2r",
+   "signature": "jlm7vr",
    "build": 142600,
    "crew": 0,
    "total": 142600,
@@ -64927,17 +64931,17 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 26.042114,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 6.00879269529929,
+    "laserUnits": 6.060468312478863,
     "laserGunShare": 1,
     "laserAaShare": 1,
-    "laserGasSeconds": 42.81226080594326,
+    "laserGasSeconds": 42.44721475901573,
     "landingSupport": 5.925368367800742,
     "landingRatio": 1,
     "landingReady": true
    },
    "heat": {
-    "up": 1.3848154690250292e-16,
-    "upS": 1.3848154690250292e-16,
+    "up": 4.616051563416764e-17,
+    "upS": 4.616051563416764e-17,
     "down": 0.01,
     "T": 0
    },
@@ -64952,7 +64956,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.00000004442,
-      "weaponPowerW": 743413120000000,
+      "weaponPowerW": 749806472832000,
       "shotW": 1.7768e-7,
       "bolt": 4.442e-8,
       "stock": 0,
@@ -64976,7 +64980,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.00000004442,
-      "weaponPowerW": 743413120000000,
+      "weaponPowerW": 749806472832000,
       "shotW": 1.7768e-7,
       "bolt": 4.442e-8,
       "stock": 0,
@@ -65000,7 +65004,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.00000004442,
-      "weaponPowerW": 743413120000000,
+      "weaponPowerW": 749806472832000,
       "shotW": 1.7768e-7,
       "bolt": 4.442e-8,
       "stock": 0,
@@ -65024,7 +65028,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.00000004442,
-      "weaponPowerW": 743413120000000,
+      "weaponPowerW": 749806472832000,
       "shotW": 1.7768e-7,
       "bolt": 4.442e-8,
       "stock": 0,
@@ -65741,11 +65745,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 422646374113380030,
-     "fixed": 21052070327636548,
-     "cooling": 598899965162041.6,
+     "fixed": 21054605161227696,
+     "cooling": 601434798753189.5,
      "De": 422646374113380030,
      "Ds": 0,
-     "Dw": 5973652480000000,
+     "Dw": 5999225891328000,
      "domains": [
       {
        "id": "main",
@@ -66049,7 +66053,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p16",
        "to": "f19",
-       "cap": 313800000000000,
+       "cap": 789269971402105.2,
        "auto": false,
        "ok": true,
        "routeId": "p16>f19",
@@ -66061,7 +66065,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p16",
        "to": "f20",
-       "cap": 313800000000000,
+       "cap": 789269971402105.2,
        "auto": false,
        "ok": true,
        "routeId": "p16>f20",
@@ -66073,7 +66077,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p16",
        "to": "f21",
-       "cap": 313800000000000,
+       "cap": 789269971402105.2,
        "auto": false,
        "ok": true,
        "routeId": "p16>f21",
@@ -66085,7 +66089,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p16",
        "to": "f22",
-       "cap": 313800000000000,
+       "cap": 789269971402105.2,
        "auto": false,
        "ok": true,
        "routeId": "p16>f22",
@@ -66705,7 +66709,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[422646374113380030,[[\"main\",422646374113380030,[[11,172347179776819140],[29,125149597168280450],[30,125149597168280450]]]],[[11,\"reactor\",16,\"p16\",\"main\",0.0329095011698801,0.4077810442319917],[29,\"reactor\",99,\"p99\",\"main\",0.023897175571732248,0.29610947788400416],[30,\"reactor\",100,\"p100\",\"main\",0.023897175571732248,0.29610947788400416]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 1880.4460668691875,
     "heat": {
      "v": 5,
@@ -66789,7 +66793,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f19",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.375129,
+       "sh": 0.409512,
        "m": [
         0,
         2,
@@ -66805,7 +66809,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f20",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.375129,
+       "sh": 0.409512,
        "m": [
         1,
         3,
@@ -66821,7 +66825,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f25",
        "n": "武装（前部区画）",
        "g": "high",
-       "sh": 0.249743,
+       "sh": 0.180977,
        "m": [
         6
        ],
@@ -66847,7 +66851,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>hotel",
        "n": "送電損失 p16>hotel",
        "g": "high",
-       "sh": 0.0266909,
+       "sh": 0.0264331,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -66860,7 +66864,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p100>p4",
        "n": "送電損失 p100>p4",
        "g": "high",
-       "sh": 0.00000348305,
+       "sh": 0.0000034494,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -66873,7 +66877,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p99>p5",
        "n": "送電損失 p99>p5",
        "g": "high",
-       "sh": 0.00000348305,
+       "sh": 0.0000034494,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -66886,7 +66890,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p100>p6",
        "n": "送電損失 p100>p6",
        "g": "high",
-       "sh": 0.00000307719,
+       "sh": 0.00000304746,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -66899,7 +66903,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p99>p7",
        "n": "送電損失 p99>p7",
        "g": "high",
-       "sh": 0.00000307719,
+       "sh": 0.00000304746,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -67094,7 +67098,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f19",
        "n": "送電損失 p16>f19",
        "g": "high",
-       "sh": 0.00161994,
+       "sh": 0.00403511,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -67107,7 +67111,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f20",
        "n": "送電損失 p16>f20",
        "g": "high",
-       "sh": 0.00161994,
+       "sh": 0.00403511,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -67120,7 +67124,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f21",
        "n": "送電損失 p16>f21",
        "g": "high",
-       "sh": 0.00159929,
+       "sh": 0.00398366,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -67133,7 +67137,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f22",
        "n": "送電損失 p16>f22",
        "g": "high",
-       "sh": 0.00159929,
+       "sh": 0.00398366,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -67146,7 +67150,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f23",
        "n": "送電損失 p16>f23",
        "g": "high",
-       "sh": 0.00182604,
+       "sh": 0.0018084,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -67159,7 +67163,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f24",
        "n": "送電損失 p16>f24",
        "g": "high",
-       "sh": 0.00182604,
+       "sh": 0.0018084,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -67172,7 +67176,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f25",
        "n": "送電損失 p16>f25",
        "g": "high",
-       "sh": 0.000186555,
+       "sh": 0.000184753,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -67185,7 +67189,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p13",
        "n": "送電損失 p16>p13",
        "g": "high",
-       "sh": 0.0000439564,
+       "sh": 0.0000435317,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -67198,7 +67202,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p39",
        "n": "送電損失 p16>p39",
        "g": "high",
-       "sh": 0.000131309,
+       "sh": 0.00013004,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -67211,7 +67215,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p40",
        "n": "送電損失 p16>p40",
        "g": "high",
-       "sh": 0.000264887,
+       "sh": 0.000262328,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -67224,7 +67228,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p92",
        "n": "送電損失 p16>p92",
        "g": "high",
-       "sh": 0.000656724,
+       "sh": 0.000650379,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -67237,7 +67241,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p94",
        "n": "送電損失 p16>p94",
        "g": "high",
-       "sh": 0.000656724,
+       "sh": 0.000650379,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -67302,7 +67306,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p17",
        "n": "送電損失 p16>p17",
        "g": "high",
-       "sh": 0.180912,
+       "sh": 0.179164,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -67315,7 +67319,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p18",
        "n": "送電損失 p16>p18",
        "g": "high",
-       "sh": 0.180912,
+       "sh": 0.179164,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -67328,7 +67332,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p99>p17",
        "n": "送電損失 p99>p17",
        "g": "high",
-       "sh": 0.218517,
+       "sh": 0.216406,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -67341,7 +67345,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p99>p18",
        "n": "送電損失 p99>p18",
        "g": "high",
-       "sh": 0.0812042,
+       "sh": 0.0804197,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -67354,7 +67358,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p100>p17",
        "n": "送電損失 p100>p17",
        "g": "high",
-       "sh": 0.0812042,
+       "sh": 0.0804197,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -67367,7 +67371,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p100>p18",
        "n": "送電損失 p100>p18",
        "g": "high",
-       "sh": 0.218517,
+       "sh": 0.216406,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -70202,7 +70206,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "vwing": {
    "reference": "craft_vwing",
-   "signature": "7a0xkl",
+   "signature": "1as6cyl",
    "build": 238449,
    "crew": 1000,
    "total": 239449,
@@ -70239,17 +70243,17 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 37.706114,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 18.539542973090487,
+    "laserUnits": 18.73547162103696,
     "laserGunShare": 1,
     "laserAaShare": 1,
-    "laserGasSeconds": 2.9971612612377845,
+    "laserGasSeconds": 2.9658180548606095,
     "landingSupport": 10.77057690411718,
     "landingRatio": 1,
     "landingReady": true
    },
    "heat": {
     "up": 0,
-    "upS": 2.0408988401074668e-16,
+    "upS": 0,
     "down": 0.01,
     "T": 2.4
    },
@@ -70264,7 +70268,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 0.7500002741071429,
-      "weaponPowerW": 4587457142857143,
+      "weaponPowerW": 4635938072339439,
       "shotW": 0.00000109643,
       "bolt": 1.371e-7,
       "stock": 0,
@@ -70288,7 +70292,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 0.7500002741071429,
-      "weaponPowerW": 4587457142857143,
+      "weaponPowerW": 4635938072339439,
       "shotW": 0.00000109643,
       "bolt": 1.371e-7,
       "stock": 0,
@@ -71189,7 +71193,7 @@ const CRAFT_PRICE_CATALOG={
      "eta": 0.95
     },
     "D": 0.00020572766454337338,
-    "shieldBuffer": 0.02551298707898365,
+    "shieldBuffer": 0.003357304465351074,
     "wCap": 0,
     "fuel": {
      "version": 1,
@@ -71243,11 +71247,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 1404696188302889500,
-     "fixed": 28807937004674656,
-     "cooling": 5182353789230145,
+     "fixed": 28806055511544580,
+     "cooling": 5180472296100069,
      "De": 1404696188302889500,
      "Ds": 860764548449474200,
-     "Dw": 9174914285714286,
+     "Dw": 9271876144678878,
      "domains": [
       {
        "id": "main",
@@ -71702,7 +71706,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p15",
        "to": "f30",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p15>f30",
@@ -71714,7 +71718,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p15",
        "to": "f31",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p15>f31",
@@ -71762,7 +71766,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p16",
        "to": "f30",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p16>f30",
@@ -71774,7 +71778,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p16",
        "to": "f31",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p16>f31",
@@ -71822,7 +71826,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p17",
        "to": "f30",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p17>f30",
@@ -71834,7 +71838,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p17",
        "to": "f31",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p17>f31",
@@ -71882,7 +71886,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p18",
        "to": "f30",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p18>f30",
@@ -71894,7 +71898,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p18",
        "to": "f31",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p18>f31",
@@ -71942,7 +71946,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p19",
        "to": "f30",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p19>f30",
@@ -71954,7 +71958,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p19",
        "to": "f31",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p19>f31",
@@ -72002,7 +72006,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p32",
        "to": "f30",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p32>f30",
@@ -72014,7 +72018,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p32",
        "to": "f31",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p32>f31",
@@ -72062,7 +72066,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p33",
        "to": "f30",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p33>f30",
@@ -72074,7 +72078,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p33",
        "to": "f31",
-       "cap": 125520000000000,
+       "cap": 697133544712697.6,
        "auto": false,
        "ok": true,
        "routeId": "p33>f31",
@@ -73286,7 +73290,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1404696188302889500,[[\"main\",1404696188302889500,[[4,19548719443474556],[5,68651349331349590],[6,37272057660195256],[7,44961429160969304],[8,44961429160969304],[19,594649578388731800],[20,594651625157199600]]]],[[4,\"reactor\",15,\"p15\",\"main\",0.003732806108157816,0.013916688609437114],[5,\"reactor\",16,\"p16\",\"main\",0.013108898353077502,0.0488727383921302],[6,\"reactor\",17,\"p17\",\"main\",0.0071170577131602925,0.026533892503279446],[7,\"reactor\",18,\"p18\",\"main\",0.00858533459896752,0.032007938467669875],[8,\"reactor\",19,\"p19\",\"main\",0.00858533459896752,0.032007938467669875],[19,\"reactor\",32,\"p32\",\"main\",0.11354767174603231,0.4233296732350139],[20,\"reactor\",33,\"p33\",\"main\",0.11354806257418147,0.42333113032479947]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 2568.909580598352,
     "heat": {
      "v": 5,
@@ -73298,7 +73302,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "p15",
        "n": "上部機関用反応炉 #15",
        "g": "high",
-       "sh": 0.0149225,
+       "sh": 0.0149117,
        "m": [
         4
        ],
@@ -73312,7 +73316,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "p16",
        "n": "下部機関用反応炉 #16",
        "g": "high",
-       "sh": 0.0524051,
+       "sh": 0.0523669,
        "m": [
         5
        ],
@@ -73326,7 +73330,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "p17",
        "n": "補助反応炉（機首） #17",
        "g": "high",
-       "sh": 0.0284517,
+       "sh": 0.0284309,
        "m": [
         6
        ],
@@ -73340,7 +73344,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "p18",
        "n": "右舷補助反応炉 #18",
        "g": "high",
-       "sh": 0.0343213,
+       "sh": 0.0342964,
        "m": [
         7
        ],
@@ -73354,7 +73358,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "p19",
        "n": "左舷補助反応炉 #19",
        "g": "high",
-       "sh": 0.0343213,
+       "sh": 0.0342964,
        "m": [
         8
        ],
@@ -73410,7 +73414,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "p32",
        "n": "翼根部の推進・兵装用反応炉 #32",
        "g": "high",
-       "sh": 0.453926,
+       "sh": 0.453596,
        "m": [
         19
        ],
@@ -73424,7 +73428,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "p33",
        "n": "翼根部の推進・兵装用反応炉 #33",
        "g": "high",
-       "sh": 0.381652,
+       "sh": 0.382102,
        "m": [
         20
        ],
@@ -73508,7 +73512,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>hotel",
        "n": "送電損失 p16>hotel",
        "g": "high",
-       "sh": 0.0036516,
+       "sh": 0.00364115,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -73521,7 +73525,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p33>p1",
        "n": "送電損失 p33>p1",
        "g": "high",
-       "sh": 0.00000234118,
+       "sh": 0.00000233498,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -73534,7 +73538,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p32>p2",
        "n": "送電損失 p32>p2",
        "g": "high",
-       "sh": 0.00000242054,
+       "sh": 0.00000241413,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -73547,7 +73551,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p33>p3",
        "n": "送電損失 p33>p3",
        "g": "high",
-       "sh": 0.00000325268,
+       "sh": 0.00000324406,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -73560,7 +73564,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p32>p4",
        "n": "送電損失 p32>p4",
        "g": "high",
-       "sh": 0.00000325268,
+       "sh": 0.00000324406,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -73846,7 +73850,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>p22",
        "n": "送電損失 p15>p22",
        "g": "high",
-       "sh": 0.00533517,
+       "sh": 0.00498712,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -73859,7 +73863,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>p23",
        "n": "送電損失 p15>p23",
        "g": "high",
-       "sh": 0.00143758,
+       "sh": 0.0013438,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -73872,7 +73876,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>p24",
        "n": "送電損失 p15>p24",
        "g": "high",
-       "sh": 0.00143758,
+       "sh": 0.0013438,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -73885,7 +73889,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>f30",
        "n": "送電損失 p15>f30",
        "g": "high",
-       "sh": 0.0000442226,
+       "sh": 0.000244908,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -73898,7 +73902,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>f31",
        "n": "送電損失 p15>f31",
        "g": "high",
-       "sh": 0.0000442226,
+       "sh": 0.000244908,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -73911,7 +73915,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p22",
        "n": "送電損失 p16>p22",
        "g": "high",
-       "sh": 0.00768533,
+       "sh": 0.00766335,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -73924,7 +73928,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p23",
        "n": "送電損失 p16>p23",
        "g": "high",
-       "sh": 0.00164907,
+       "sh": 0.00164436,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -73937,7 +73941,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p24",
        "n": "送電損失 p16>p24",
        "g": "high",
-       "sh": 0.00164907,
+       "sh": 0.00164436,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -73950,7 +73954,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f30",
        "n": "送電損失 p16>f30",
        "g": "high",
-       "sh": 0.0000660224,
+       "sh": 0.000365637,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -73963,7 +73967,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f31",
        "n": "送電損失 p16>f31",
        "g": "high",
-       "sh": 0.0000660224,
+       "sh": 0.000365637,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -73976,7 +73980,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p17>p22",
        "n": "送電損失 p17>p22",
        "g": "high",
-       "sh": 0.00255927,
+       "sh": 0.00255195,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -73989,7 +73993,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p17>p23",
        "n": "送電損失 p17>p23",
        "g": "high",
-       "sh": 0.0027118,
+       "sh": 0.00270404,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74002,7 +74006,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p17>p24",
        "n": "送電損失 p17>p24",
        "g": "high",
-       "sh": 0.0027118,
+       "sh": 0.00270404,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74015,7 +74019,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p17>f30",
        "n": "送電損失 p17>f30",
        "g": "high",
-       "sh": 0.0000821028,
+       "sh": 0.000454692,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74028,7 +74032,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p17>f31",
        "n": "送電損失 p17>f31",
        "g": "high",
-       "sh": 0.0000821028,
+       "sh": 0.000454692,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74041,7 +74045,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p18>p22",
        "n": "送電損失 p18>p22",
        "g": "high",
-       "sh": 0.0128997,
+       "sh": 0.0128628,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74054,7 +74058,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p18>p23",
        "n": "送電損失 p18>p23",
        "g": "high",
-       "sh": 0.00222155,
+       "sh": 0.0022152,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74067,7 +74071,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p18>p24",
        "n": "送電損失 p18>p24",
        "g": "high",
-       "sh": 0.0035971,
+       "sh": 0.00358681,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74080,7 +74084,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p18>f30",
        "n": "送電損失 p18>f30",
        "g": "high",
-       "sh": 0.0000366573,
+       "sh": 0.000203011,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74093,7 +74097,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p18>f31",
        "n": "送電損失 p18>f31",
        "g": "high",
-       "sh": 0.0000605016,
+       "sh": 0.000335063,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74106,7 +74110,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p19>p22",
        "n": "送電損失 p19>p22",
        "g": "high",
-       "sh": 0.0128997,
+       "sh": 0.0128628,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74119,7 +74123,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p19>p23",
        "n": "送電損失 p19>p23",
        "g": "high",
-       "sh": 0.0035971,
+       "sh": 0.00358681,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74132,7 +74136,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p19>p24",
        "n": "送電損失 p19>p24",
        "g": "high",
-       "sh": 0.00222155,
+       "sh": 0.0022152,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74145,7 +74149,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p19>f30",
        "n": "送電損失 p19>f30",
        "g": "high",
-       "sh": 0.0000605016,
+       "sh": 0.000335063,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74158,7 +74162,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p19>f31",
        "n": "送電損失 p19>f31",
        "g": "high",
-       "sh": 0.0000366573,
+       "sh": 0.000203011,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74171,7 +74175,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p32>p22",
        "n": "送電損失 p32>p22",
        "g": "high",
-       "sh": 0.255342,
+       "sh": 0.254612,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74184,7 +74188,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p32>p23",
        "n": "送電損失 p32>p23",
        "g": "high",
-       "sh": 0.0979745,
+       "sh": 0.0976943,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74197,7 +74201,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p32>p24",
        "n": "送電損失 p32>p24",
        "g": "high",
-       "sh": 0.0767271,
+       "sh": 0.0765076,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74210,7 +74214,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p32>f30",
        "n": "送電損失 p32>f30",
        "g": "high",
-       "sh": 0.0000784418,
+       "sh": 0.000434417,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74223,7 +74227,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p32>f31",
        "n": "送電損失 p32>f31",
        "g": "high",
-       "sh": 0.00000322369,
+       "sh": 0.0000178531,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74236,7 +74240,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p33>p22",
        "n": "送電損失 p33>p22",
        "g": "high",
-       "sh": 0.125223,
+       "sh": 0.124865,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74249,7 +74253,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p33>p23",
        "n": "送電損失 p33>p23",
        "g": "high",
-       "sh": 0.0376278,
+       "sh": 0.0375204,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74262,7 +74266,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p33>p24",
        "n": "送電損失 p33>p24",
        "g": "high",
-       "sh": 0.0480479,
+       "sh": 0.0479106,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74275,7 +74279,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p33>f30",
        "n": "送電損失 p33>f30",
        "g": "high",
-       "sh": 0.00000322369,
+       "sh": 0.0000178531,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74288,7 +74292,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p33>f31",
        "n": "送電損失 p33>f31",
        "g": "high",
-       "sh": 0.0000784418,
+       "sh": 0.000434417,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74301,7 +74305,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>p27",
        "n": "送電損失 p15>p27",
        "g": "high",
-       "sh": 0.0000668157,
+       "sh": 0.0000666387,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -74314,7 +74318,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>p49",
        "n": "送電損失 p15>p49",
        "g": "high",
-       "sh": 0.000154577,
+       "sh": 0.000154168,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74327,7 +74331,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>p50",
        "n": "送電損失 p15>p50",
        "g": "high",
-       "sh": 0.0000613221,
+       "sh": 0.0000611597,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74340,7 +74344,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>p51",
        "n": "送電損失 p15>p51",
        "g": "high",
-       "sh": 0.0000613221,
+       "sh": 0.0000611597,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74353,7 +74357,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>p52",
        "n": "送電損失 p15>p52",
        "g": "high",
-       "sh": 0.000298208,
+       "sh": 0.000297418,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74756,7 +74760,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>p90",
        "n": "送電損失 p15>p90",
        "g": "high",
-       "sh": 0.000408615,
+       "sh": 0.000407533,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74847,7 +74851,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>p92",
        "n": "送電損失 p15>p92",
        "g": "high",
-       "sh": 0.000408615,
+       "sh": 0.000407533,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74938,7 +74942,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>p20",
        "n": "送電損失 p15>p20",
        "g": "high",
-       "sh": 0.000750418,
+       "sh": 0.000748271,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74951,7 +74955,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p15>p21",
        "n": "送電損失 p15>p21",
        "g": "high",
-       "sh": 0.000738254,
+       "sh": 0.000736143,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74964,7 +74968,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p20",
        "n": "送電損失 p16>p20",
        "g": "high",
-       "sh": 0.00942622,
+       "sh": 0.00939926,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -74977,7 +74981,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p21",
        "n": "送電損失 p16>p21",
        "g": "high",
-       "sh": 0.00142807,
+       "sh": 0.00142399,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -74990,7 +74994,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p17>p20",
        "n": "送電損失 p17>p20",
        "g": "high",
-       "sh": 0.00718491,
+       "sh": 0.00716436,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -75003,7 +75007,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p17>p21",
        "n": "送電損失 p17>p21",
        "g": "high",
-       "sh": 0.00173388,
+       "sh": 0.00172892,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -75016,7 +75020,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p18>p20",
        "n": "送電損失 p18>p20",
        "g": "high",
-       "sh": 0.00381508,
+       "sh": 0.00380417,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -75029,7 +75033,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p18>p21",
        "n": "送電損失 p18>p21",
        "g": "high",
-       "sh": 0.00107966,
+       "sh": 0.00107658,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -75042,7 +75046,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p19>p20",
        "n": "送電損失 p19>p20",
        "g": "high",
-       "sh": 0.00381508,
+       "sh": 0.00380417,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -75055,7 +75059,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p19>p21",
        "n": "送電損失 p19>p21",
        "g": "high",
-       "sh": 0.00107966,
+       "sh": 0.00107658,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -75068,7 +75072,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p32>p20",
        "n": "送電損失 p32>p20",
        "g": "high",
-       "sh": 0.0596368,
+       "sh": 0.0594662,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -75081,7 +75085,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p32>p21",
        "n": "送電損失 p32>p21",
        "g": "high",
-       "sh": 0.0395315,
+       "sh": 0.0394184,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -75094,7 +75098,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p33>p20",
        "n": "送電損失 p33>p20",
        "g": "high",
-       "sh": 0.0952334,
+       "sh": 0.094961,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -75107,7 +75111,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p33>p21",
        "n": "送電損失 p33>p21",
        "g": "high",
-       "sh": 0.063127,
+       "sh": 0.0629465,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -84460,7 +84464,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "xwing": {
    "reference": "craft_xwing",
-   "signature": "ekwfwp",
+   "signature": "1i0rsqp",
    "build": 194931,
    "crew": 1000,
    "total": 195931,
@@ -84497,10 +84501,10 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 129.336,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 5.140344944200203,
+    "laserUnits": 21.061013628326272,
     "laserGunShare": 1,
     "laserAaShare": 1,
-    "laserGasSeconds": 50.04527960526315,
+    "laserGasSeconds": 12.214511824540503,
     "landingSupport": 29.742144167310165,
     "landingRatio": 1,
     "landingReady": true
@@ -84522,8 +84526,8 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.000000152,
-      "weaponPowerW": 635968000000000,
-      "shotW": 1.52e-7,
+      "weaponPowerW": 2605687139788519.5,
+      "shotW": 6.08e-7,
       "bolt": 1.52e-7,
       "stock": 0,
       "at": 0.42,
@@ -84546,8 +84550,8 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.000000152,
-      "weaponPowerW": 635968000000000,
-      "shotW": 1.52e-7,
+      "weaponPowerW": 2605687139788519.5,
+      "shotW": 6.08e-7,
       "bolt": 1.52e-7,
       "stock": 0,
       "at": 0.42,
@@ -84570,8 +84574,8 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.000000152,
-      "weaponPowerW": 635968000000000,
-      "shotW": 1.52e-7,
+      "weaponPowerW": 2605687139788519.5,
+      "shotW": 6.08e-7,
       "bolt": 1.52e-7,
       "stock": 0,
       "at": 0.42,
@@ -84594,8 +84598,8 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.000000152,
-      "weaponPowerW": 635968000000000,
-      "shotW": 1.52e-7,
+      "weaponPowerW": 2605687139788519.5,
+      "shotW": 6.08e-7,
       "bolt": 1.52e-7,
       "stock": 0,
       "at": 0.42,
@@ -85527,7 +85531,7 @@ const CRAFT_PRICE_CATALOG={
      "eta": 0.95
     },
     "D": 0.0003749457864225638,
-    "shieldBuffer": 0.04654769023882401,
+    "shieldBuffer": 0.006286231933162008,
     "wCap": 0,
     "fuel": {
      "version": 1,
@@ -85581,11 +85585,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 2630159440834984400,
-     "fixed": 84648879104661920,
-     "cooling": 9995397304718182,
+     "fixed": 84659574928351300,
+     "cooling": 10006093128407556,
      "De": 2630159440834984400,
      "Ds": 1568773170392007000,
-     "Dw": 4543872000000000,
+     "Dw": 12422748559154078,
      "domains": [
       {
        "id": "main",
@@ -86024,7 +86028,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p30",
        "to": "f42",
-       "cap": 635968000000000,
+       "cap": 2742828568198441.5,
        "auto": false,
        "ok": true,
        "routeId": "p30>f42",
@@ -86036,7 +86040,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p30",
        "to": "f43",
-       "cap": 635968000000000,
+       "cap": 2742828568198441.5,
        "auto": false,
        "ok": true,
        "routeId": "p30>f43",
@@ -86048,7 +86052,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p30",
        "to": "f44",
-       "cap": 635968000000000,
+       "cap": 2742828568198441.5,
        "auto": false,
        "ok": true,
        "routeId": "p30>f44",
@@ -86060,7 +86064,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p30",
        "to": "f45",
-       "cap": 635968000000000,
+       "cap": 2742828568198441.5,
        "auto": false,
        "ok": true,
        "routeId": "p30>f45",
@@ -86884,7 +86888,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[2630159440834984400,[[\"main\",2630159440834984400,[[6,2630159440834984400]]]],[[6,\"reactor\",30,\"p30\",\"main\",0.5022260028114027,1]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 1787.372201367866,
     "heat": {
      "v": 5,
@@ -87029,7 +87033,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>hotel",
        "n": "送電損失 p30>hotel",
        "g": "high",
-       "sh": 0.0214854,
+       "sh": 0.0214103,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -87042,7 +87046,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p2",
        "n": "送電損失 p30>p2",
        "g": "high",
-       "sh": 0.0000224458,
+       "sh": 0.0000223673,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -87055,7 +87059,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p3",
        "n": "送電損失 p30>p3",
        "g": "high",
-       "sh": 0.0000230524,
+       "sh": 0.0000229719,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -87068,7 +87072,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p16",
        "n": "送電損失 p30>p16",
        "g": "high",
-       "sh": 0.0000226437,
+       "sh": 0.0000225645,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -87081,7 +87085,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p17",
        "n": "送電損失 p30>p17",
        "g": "high",
-       "sh": 0.0000220478,
+       "sh": 0.0000219707,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -87406,7 +87410,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p39",
        "n": "送電損失 p30>p39",
        "g": "high",
-       "sh": 0.82512,
+       "sh": 0.822236,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -87419,7 +87423,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>f42",
        "n": "送電損失 p30>f42",
        "g": "high",
-       "sh": 0.000265279,
+       "sh": 0.00114011,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -87432,7 +87436,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>f43",
        "n": "送電損失 p30>f43",
        "g": "high",
-       "sh": 0.000265279,
+       "sh": 0.00114011,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -87445,7 +87449,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>f44",
        "n": "送電損失 p30>f44",
        "g": "high",
-       "sh": 0.000264125,
+       "sh": 0.00113515,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -87458,7 +87462,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>f45",
        "n": "送電損失 p30>f45",
        "g": "high",
-       "sh": 0.000264125,
+       "sh": 0.00113515,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -87471,7 +87475,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>f46",
        "n": "送電損失 p30>f46",
        "g": "high",
-       "sh": 0.000510261,
+       "sh": 0.000508477,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -87484,7 +87488,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>f47",
        "n": "送電損失 p30>f47",
        "g": "high",
-       "sh": 0.000510261,
+       "sh": 0.000508477,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -87497,7 +87501,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p41",
        "n": "送電損失 p30>p41",
        "g": "high",
-       "sh": 0.000831872,
+       "sh": 0.000828964,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -87510,7 +87514,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p82",
        "n": "送電損失 p30>p82",
        "g": "high",
-       "sh": 0.00124313,
+       "sh": 0.00123879,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -87523,7 +87527,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p83",
        "n": "送電損失 p30>p83",
        "g": "high",
-       "sh": 0.000771499,
+       "sh": 0.000768802,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -87536,7 +87540,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p84",
        "n": "送電損失 p30>p84",
        "g": "high",
-       "sh": 0.000382382,
+       "sh": 0.000381045,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -87549,7 +87553,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p85",
        "n": "送電損失 p30>p85",
        "g": "high",
-       "sh": 0.000361575,
+       "sh": 0.000360311,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -87562,7 +87566,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p172",
        "n": "送電損失 p30>p172",
        "g": "high",
-       "sh": 0.00000577854,
+       "sh": 0.00000575834,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -87575,7 +87579,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p31",
        "n": "送電損失 p30>p31",
        "g": "high",
-       "sh": 0.0386642,
+       "sh": 0.038529,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -87588,7 +87592,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p32",
        "n": "送電損失 p30>p32",
        "g": "high",
-       "sh": 0.0386642,
+       "sh": 0.038529,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -87601,7 +87605,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p33",
        "n": "送電損失 p30>p33",
        "g": "high",
-       "sh": 0.0351504,
+       "sh": 0.0350276,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -87614,7 +87618,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p30>p34",
        "n": "送電損失 p30>p34",
        "g": "high",
-       "sh": 0.0351504,
+       "sh": 0.0350276,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -90801,7 +90805,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "ywing": {
    "reference": "craft_ywing",
-   "signature": "krsguf",
+   "signature": "1obfmuj",
    "build": 196406,
    "crew": 1000,
    "total": 197406,
@@ -90838,17 +90842,17 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 78.73200000000001,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 8.883665877578625,
+    "laserUnits": 8.960065404125801,
     "laserGunShare": 0.9853266799135738,
     "laserAaShare": 0.5,
-    "laserGasSeconds": 18.23571510145038,
+    "laserGasSeconds": 18.080225165031116,
     "landingSupport": 64.60293120943103,
     "landingRatio": 1,
     "landingReady": true
    },
    "heat": {
-    "up": 1.3637657556223621e-16,
-    "upS": 1.3637657556223621e-16,
+    "up": 0,
+    "upS": 0,
     "down": 0.01,
     "T": 0
    },
@@ -90863,7 +90867,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.000000131345,
-      "weaponPowerW": 2198189919999999.8,
+      "weaponPowerW": 2217094353311999.8,
       "shotW": 5.2538e-7,
       "bolt": 1.313e-7,
       "stock": 0,
@@ -90887,7 +90891,7 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.000000131345,
-      "weaponPowerW": 2198189919999999.8,
+      "weaponPowerW": 2217094353311999.8,
       "shotW": 5.2538e-7,
       "bolt": 1.313e-7,
       "stock": 0,
@@ -90960,6 +90964,7 @@ const CRAFT_PRICE_CATALOG={
       "crew": 0,
       "size": 1.0000000019559678,
       "weaponPowerW": 8183769140845.904,
+      "weaponFeedJ": 8183769140845.904,
       "shotW": 0,
       "bolt": 0,
       "stock": 0,
@@ -90984,6 +90989,7 @@ const CRAFT_PRICE_CATALOG={
       "crew": 0,
       "size": 1.0000000019559678,
       "weaponPowerW": 8183769140845.904,
+      "weaponFeedJ": 8183769140845.904,
       "shotW": 0,
       "bolt": 0,
       "stock": 0,
@@ -91854,7 +91860,7 @@ const CRAFT_PRICE_CATALOG={
      "eta": 0.95
     },
     "D": 0.0007951881140177135,
-    "shieldBuffer": 0.08471702163444517,
+    "shieldBuffer": 0.015395234463377627,
     "wCap": 0,
     "fuel": {
      "version": 1,
@@ -91878,11 +91884,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 6441366099477199000,
-     "fixed": 75348774705374660,
-     "cooling": 19911195600943676,
+     "fixed": 75352527253394100,
+     "cooling": 19914948148963124,
      "De": 6441366099477199000,
      "Ds": 3327067069050113500,
-     "Dw": 10412747378281692,
+     "Dw": 10450556244905692,
      "domains": [
       {
        "id": "main",
@@ -92234,7 +92240,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p12",
        "to": "f22",
-       "cap": 313800000000000,
+       "cap": 777927843267368.4,
        "auto": false,
        "ok": true,
        "routeId": "p12>f22",
@@ -92246,7 +92252,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p12",
        "to": "f23",
-       "cap": 313800000000000,
+       "cap": 777927843267368.4,
        "auto": false,
        "ok": true,
        "routeId": "p12>f23",
@@ -92294,7 +92300,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p13",
        "to": "f22",
-       "cap": 313800000000000,
+       "cap": 777927843267368.4,
        "auto": false,
        "ok": true,
        "routeId": "p13>f22",
@@ -92306,7 +92312,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p13",
        "to": "f23",
-       "cap": 313800000000000,
+       "cap": 777927843267368.4,
        "auto": false,
        "ok": true,
        "routeId": "p13>f23",
@@ -92354,7 +92360,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p16",
        "to": "f22",
-       "cap": 313800000000000,
+       "cap": 777927843267368.4,
        "auto": false,
        "ok": true,
        "routeId": "p16>f22",
@@ -92366,7 +92372,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p16",
        "to": "f23",
-       "cap": 313800000000000,
+       "cap": 777927843267368.4,
        "auto": false,
        "ok": true,
        "routeId": "p16>f23",
@@ -93406,7 +93412,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[6441366099477199000,[[\"main\",6441366099477199000,[[12,2427024337001861600],[13,2427024337001861600],[16,1587317425473475000]]]],[[12,\"reactor\",12,\"p12\",\"main\",0.46343758198608553,0.376787206241677],[13,\"reactor\",13,\"p13\",\"main\",0.46343758198608553,0.376787206241677],[16,\"reactor\",16,\"p16\",\"main\",0.30309648662795485,0.24642558751664598]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 1277.4942959575064,
     "heat": {
      "v": 5,
@@ -93504,7 +93510,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f22",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.233041,
+       "sh": 0.294032,
        "m": [
         0,
         2
@@ -93519,7 +93525,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f23",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.233041,
+       "sh": 0.294032,
        "m": [
         1,
         3
@@ -93534,7 +93540,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f189",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.00108791,
+       "sh": 0.000839361,
        "m": [
         4
        ],
@@ -93548,7 +93554,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f190",
        "n": "武装（艦首区画）",
        "g": "high",
-       "sh": 0.00108791,
+       "sh": 0.000839361,
        "m": [
         5
        ],
@@ -93562,7 +93568,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f192",
        "n": "武装（艦尾区画）",
        "g": "high",
-       "sh": 0.265871,
+       "sh": 0.205128,
        "m": [
         6,
         8
@@ -93577,7 +93583,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f193",
        "n": "武装（艦尾区画）",
        "g": "high",
-       "sh": 0.265871,
+       "sh": 0.205128,
        "m": [
         7,
         9
@@ -93604,7 +93610,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>hotel",
        "n": "送電損失 p16>hotel",
        "g": "high",
-       "sh": 0.00211341,
+       "sh": 0.00211192,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -93617,7 +93623,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p3",
        "n": "送電損失 p12>p3",
        "g": "high",
-       "sh": 0.00000174843,
+       "sh": 0.00000174727,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -93630,7 +93636,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>p4",
        "n": "送電損失 p13>p4",
        "g": "high",
-       "sh": 0.00000177174,
+       "sh": 0.00000177057,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -93877,7 +93883,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p17",
        "n": "送電損失 p12>p17",
        "g": "high",
-       "sh": 0.320405,
+       "sh": 0.320075,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -93890,7 +93896,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f22",
        "n": "送電損失 p12>f22",
        "g": "high",
-       "sh": 0.0000900432,
+       "sh": 0.000223065,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -93903,7 +93909,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f23",
        "n": "送電損失 p12>f23",
        "g": "high",
-       "sh": 0.0000929239,
+       "sh": 0.000230201,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -93916,7 +93922,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f25",
        "n": "送電損失 p12>f25",
        "g": "high",
-       "sh": 0.000206329,
+       "sh": 0.000206184,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -93929,7 +93935,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f26",
        "n": "送電損失 p12>f26",
        "g": "high",
-       "sh": 0.000223502,
+       "sh": 0.000223344,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -93942,7 +93948,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>p17",
        "n": "送電損失 p13>p17",
        "g": "high",
-       "sh": 0.233635,
+       "sh": 0.233471,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -93955,7 +93961,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f22",
        "n": "送電損失 p13>f22",
        "g": "high",
-       "sh": 0.0000929239,
+       "sh": 0.000230201,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -93968,7 +93974,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f23",
        "n": "送電損失 p13>f23",
        "g": "high",
-       "sh": 0.0000900432,
+       "sh": 0.000223065,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -93981,7 +93987,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f25",
        "n": "送電損失 p13>f25",
        "g": "high",
-       "sh": 0.000178802,
+       "sh": 0.000178675,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -93994,7 +94000,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f26",
        "n": "送電損失 p13>f26",
        "g": "high",
-       "sh": 0.000165063,
+       "sh": 0.000164947,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94007,7 +94013,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p17",
        "n": "送電損失 p16>p17",
        "g": "high",
-       "sh": 0.0271243,
+       "sh": 0.0271052,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94020,7 +94026,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f22",
        "n": "送電損失 p16>f22",
        "g": "high",
-       "sh": 0.0000907786,
+       "sh": 0.000224886,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -94033,7 +94039,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f23",
        "n": "送電損失 p16>f23",
        "g": "high",
-       "sh": 0.0000907786,
+       "sh": 0.000224886,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -94046,7 +94052,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f25",
        "n": "送電損失 p16>f25",
        "g": "high",
-       "sh": 0.000155886,
+       "sh": 0.000155776,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94059,7 +94065,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f26",
        "n": "送電損失 p16>f26",
        "g": "high",
-       "sh": 0.000155886,
+       "sh": 0.000155776,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94072,7 +94078,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p20",
        "n": "送電損失 p12>p20",
        "g": "high",
-       "sh": 0.000275807,
+       "sh": 0.000275625,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94085,7 +94091,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p44",
        "n": "送電損失 p12>p44",
        "g": "high",
-       "sh": 0.000304988,
+       "sh": 0.000304786,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -94098,7 +94104,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p45",
        "n": "送電損失 p12>p45",
        "g": "high",
-       "sh": 0.000279179,
+       "sh": 0.000278994,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94111,7 +94117,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p46",
        "n": "送電損失 p12>p46",
        "g": "high",
-       "sh": 0.000257247,
+       "sh": 0.000257077,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94124,7 +94130,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p47",
        "n": "送電損失 p12>p47",
        "g": "high",
-       "sh": 0.000135413,
+       "sh": 0.000135323,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -94137,7 +94143,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p48",
        "n": "送電損失 p12>p48",
        "g": "high",
-       "sh": 0.00010244,
+       "sh": 0.000102372,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -94150,7 +94156,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p49",
        "n": "送電損失 p12>p49",
        "g": "high",
-       "sh": 0.000120839,
+       "sh": 0.000120759,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -94163,7 +94169,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p50",
        "n": "送電損失 p12>p50",
        "g": "high",
-       "sh": 0.00012219,
+       "sh": 0.000122109,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94176,7 +94182,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p51",
        "n": "送電損失 p12>p51",
        "g": "high",
-       "sh": 0.000238775,
+       "sh": 0.000238617,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -94423,7 +94429,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p181",
        "n": "送電損失 p12>p181",
        "g": "high",
-       "sh": 0.00181185,
+       "sh": 0.00181065,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94462,7 +94468,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p183",
        "n": "送電損失 p12>p183",
        "g": "high",
-       "sh": 0.000235862,
+       "sh": 0.000235706,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94501,7 +94507,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f189",
        "n": "送電損失 p12>f189",
        "g": "high",
-       "sh": 0.00000207279,
+       "sh": 0.00000207133,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94514,7 +94520,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f189",
        "n": "送電損失 p13>f189",
        "g": "high",
-       "sh": 0.00000163495,
+       "sh": 0.0000016338,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94527,7 +94533,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f189",
        "n": "送電損失 p16>f189",
        "g": "high",
-       "sh": 0.00000152766,
+       "sh": 0.00000152658,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94540,7 +94546,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f190",
        "n": "送電損失 p12>f190",
        "g": "high",
-       "sh": 0.00000204369,
+       "sh": 0.00000204224,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94553,7 +94559,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f190",
        "n": "送電損失 p13>f190",
        "g": "high",
-       "sh": 0.00000165823,
+       "sh": 0.00000165706,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94566,7 +94572,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>f190",
        "n": "送電損失 p16>f190",
        "g": "high",
-       "sh": 0.00000152766,
+       "sh": 0.00000152658,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -94579,7 +94585,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f192",
        "n": "送電損失 p12>f192",
        "g": "high",
-       "sh": 0.000110738,
+       "sh": 0.00011066,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -94592,7 +94598,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f193",
        "n": "送電損失 p13>f193",
        "g": "high",
-       "sh": 0.000110738,
+       "sh": 0.00011066,
        "m": [],
        "pc": [],
        "sec": 0,
@@ -94605,7 +94611,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>f194",
        "n": "送電損失 p12>f194",
        "g": "high",
-       "sh": 0.0000750495,
+       "sh": 0.0000749965,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -94618,7 +94624,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>f195",
        "n": "送電損失 p13>f195",
        "g": "high",
-       "sh": 0.0000750496,
+       "sh": 0.0000749966,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -94631,7 +94637,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p14",
        "n": "送電損失 p12>p14",
        "g": "high",
-       "sh": 0.0190402,
+       "sh": 0.0190268,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -94644,7 +94650,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>p14",
        "n": "送電損失 p13>p14",
        "g": "high",
-       "sh": 0.149197,
+       "sh": 0.149092,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -94657,7 +94663,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p14",
        "n": "送電損失 p16>p14",
        "g": "high",
-       "sh": 0.0491144,
+       "sh": 0.0490797,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -94670,7 +94676,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p12>p15",
        "n": "送電損失 p12>p15",
        "g": "high",
-       "sh": 0.120843,
+       "sh": 0.120758,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -94683,7 +94689,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p13>p15",
        "n": "送電損失 p13>p15",
        "g": "high",
-       "sh": 0.0235093,
+       "sh": 0.0234927,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -94696,7 +94702,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p16>p15",
        "n": "送電損失 p16>p15",
        "g": "high",
-       "sh": 0.0491144,
+       "sh": 0.0490797,
        "m": [],
        "pc": [],
        "sec": 1,
@@ -102305,7 +102311,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "z95": {
    "reference": "craft_z95",
-   "signature": "82slwi",
+   "signature": "9azb9k",
    "build": 145834,
    "crew": 1000,
    "total": 146834,
@@ -102342,10 +102348,10 @@ const CRAFT_PRICE_CATALOG={
     "maneuverSupport": 41.814114,
     "maneuverRatio": 1,
     "turnK": 1,
-    "laserUnits": 1.177154451905889,
+    "laserUnits": 4.749111920769118,
     "laserGunShare": 1,
     "laserAaShare": 1,
-    "laserGasSeconds": 111.89016002679158,
+    "laserGasSeconds": 27.734027371304677,
     "landingSupport": 30.74284999652597,
     "landingRatio": 1,
     "landingReady": true
@@ -102367,8 +102373,8 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000696169142,
-      "weaponPowerW": 291277169371428.5,
-      "shotW": 6.96169e-8,
+      "weaponPowerW": 1175128612112091,
+      "shotW": 2.78468e-7,
       "bolt": 6.962e-8,
       "stock": 0,
       "at": 0.363,
@@ -102391,8 +102397,8 @@ const CRAFT_PRICE_CATALOG={
       "hits": 1,
       "crew": 0,
       "size": 1.0000000696169142,
-      "weaponPowerW": 291277169371428.5,
-      "shotW": 6.96169e-8,
+      "weaponPowerW": 1175128612112091,
+      "shotW": 2.78468e-7,
       "bolt": 6.962e-8,
       "stock": 0,
       "at": 0.363,
@@ -103133,7 +103139,7 @@ const CRAFT_PRICE_CATALOG={
      "eta": 0.95
     },
     "D": 0.0003707697946916828,
-    "shieldBuffer": 0.009707632123382602,
+    "shieldBuffer": 0.005856551025639495,
     "wCap": 0,
     "fuel": {
      "version": 1,
@@ -103157,11 +103163,11 @@ const CRAFT_PRICE_CATALOG={
     },
     "grid": {
      "P": 2450380949127564300,
-     "fixed": 39261255660482250,
-     "cooling": 8966457265711829,
+     "fixed": 39263584964328980,
+     "cooling": 8968786569558553,
      "De": 2450380949127564300,
      "Ds": 1551300820990001000,
-     "Dw": 2582554338742857,
+     "Dw": 4350257224224182,
      "domains": [
       {
        "id": "main",
@@ -103485,7 +103491,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p21",
        "to": "f29",
-       "cap": 313800000000000,
+       "cap": 618488743216890,
        "auto": false,
        "ok": true,
        "routeId": "p21>f29",
@@ -103497,7 +103503,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p21",
        "to": "f30",
-       "cap": 313800000000000,
+       "cap": 618488743216890,
        "auto": false,
        "ok": true,
        "routeId": "p21>f30",
@@ -103533,7 +103539,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p22",
        "to": "f29",
-       "cap": 313800000000000,
+       "cap": 618488743216890,
        "auto": false,
        "ok": true,
        "routeId": "p22>f29",
@@ -103545,7 +103551,7 @@ const CRAFT_PRICE_CATALOG={
        "kind": "power",
        "from": "p22",
        "to": "f30",
-       "cap": 313800000000000,
+       "cap": 618488743216890,
        "auto": false,
        "ok": true,
        "routeId": "p22>f30",
@@ -104191,7 +104197,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[2450380949127564300,[[\"main\",2450380949127564300,[[4,1225190474563782100],[5,1225190474563782100]]]],[[4,\"reactor\",21,\"p21\",\"main\",0.23394875047097158,0.5],[5,\"reactor\",22,\"p22\",\"main\",0.23394875047097158,0.5]]]"
     },
-    "profileVersion": 31,
+    "profileVersion": 38,
     "maxSpeed": 1608.4470117348137,
     "heat": {
      "v": 5,
@@ -104203,7 +104209,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "p21",
        "n": "右舷ナセル核融合炉 #21",
        "g": "high",
-       "sh": 0.509195,
+       "sh": 0.50908,
        "m": [
         4
        ],
@@ -104217,7 +104223,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "p22",
        "n": "左舷ナセル核融合炉 #22",
        "g": "high",
-       "sh": 0.490805,
+       "sh": 0.49092,
        "m": [
         5
        ],
@@ -104275,7 +104281,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f29",
        "n": "武装（前部区画）",
        "g": "high",
-       "sh": 0.112786,
+       "sh": 0.248681,
        "m": [
         0
        ],
@@ -104289,7 +104295,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f30",
        "n": "武装（前部区画）",
        "g": "high",
-       "sh": 0.112786,
+       "sh": 0.248681,
        "m": [
         1
        ],
@@ -104303,7 +104309,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f31",
        "n": "武装（中央区画）",
        "g": "high",
-       "sh": 0.387214,
+       "sh": 0.251319,
        "m": [
         2
        ],
@@ -104317,7 +104323,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "f32",
        "n": "武装（中央区画）",
        "g": "high",
-       "sh": 0.387214,
+       "sh": 0.251319,
        "m": [
         3
        ],
@@ -104357,7 +104363,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>hotel",
        "n": "送電損失 p21>hotel",
        "g": "high",
-       "sh": 0.00823527,
+       "sh": 0.00823049,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -104370,7 +104376,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>p7",
        "n": "送電損失 p21>p7",
        "g": "high",
-       "sh": 0.00000575527,
+       "sh": 0.00000575232,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104383,7 +104389,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p22>p8",
        "n": "送電損失 p22>p8",
        "g": "high",
-       "sh": 0.00000543553,
+       "sh": 0.00000543275,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104630,7 +104636,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>f29",
        "n": "送電損失 p21>f29",
        "g": "high",
-       "sh": 0.000115152,
+       "sh": 0.000226829,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104643,7 +104649,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>f30",
        "n": "送電損失 p21>f30",
        "g": "high",
-       "sh": 0.000242756,
+       "sh": 0.000478186,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104656,7 +104662,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>f31",
        "n": "送電損失 p21>f31",
        "g": "high",
-       "sh": 0.000237774,
+       "sh": 0.000237636,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104669,7 +104675,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>f32",
        "n": "送電損失 p21>f32",
        "g": "high",
-       "sh": 0.00033291,
+       "sh": 0.000332717,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104682,7 +104688,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p22>f29",
        "n": "送電損失 p22>f29",
        "g": "high",
-       "sh": 0.000225357,
+       "sh": 0.000478186,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104695,7 +104701,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p22>f30",
        "n": "送電損失 p22>f30",
        "g": "high",
-       "sh": 0.000106892,
+       "sh": 0.000226829,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104708,7 +104714,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p22>f31",
        "n": "送電損失 p22>f31",
        "g": "high",
-       "sh": 0.000266328,
+       "sh": 0.000266174,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104721,7 +104727,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p22>f32",
        "n": "送電損失 p22>f32",
        "g": "high",
-       "sh": 0.000190219,
+       "sh": 0.000190109,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104734,7 +104740,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>p28",
        "n": "送電損失 p21>p28",
        "g": "high",
-       "sh": 0.000217928,
+       "sh": 0.000217817,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -104747,7 +104753,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>p47",
        "n": "送電損失 p21>p47",
        "g": "high",
-       "sh": 0.00029386,
+       "sh": 0.000293709,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -104760,7 +104766,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>p48",
        "n": "送電損失 p21>p48",
        "g": "high",
-       "sh": 0.000186538,
+       "sh": 0.000186442,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104773,7 +104779,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>p49",
        "n": "送電損失 p21>p49",
        "g": "high",
-       "sh": 0.000167338,
+       "sh": 0.000167253,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104838,7 +104844,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>p59",
        "n": "送電損失 p21>p59",
        "g": "high",
-       "sh": 0.328447,
+       "sh": 0.328116,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104851,7 +104857,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p22>p59",
        "n": "送電損失 p22>p59",
        "g": "high",
-       "sh": 0.20692,
+       "sh": 0.2068,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104864,7 +104870,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>p98",
        "n": "送電損失 p21>p98",
        "g": "high",
-       "sh": 0.00197703,
+       "sh": 0.00197601,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104890,7 +104896,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>p100",
        "n": "送電損失 p21>p100",
        "g": "high",
-       "sh": 0.000344114,
+       "sh": 0.000343938,
        "m": [],
        "pc": [],
        "sec": 3,
@@ -104916,7 +104922,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>p105",
        "n": "送電損失 p21>p105",
        "g": "high",
-       "sh": 0.00000543267,
+       "sh": 0.00000542952,
        "m": [],
        "pc": [],
        "sec": 4,
@@ -104929,7 +104935,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>p23",
        "n": "送電損失 p21>p23",
        "g": "high",
-       "sh": 0.0527463,
+       "sh": 0.0527157,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -104942,7 +104948,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p22>p23",
        "n": "送電損失 p22>p23",
        "g": "high",
-       "sh": 0.190958,
+       "sh": 0.190848,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -104955,7 +104961,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p21>p24",
        "n": "送電損失 p21>p24",
        "g": "high",
-       "sh": 0.130717,
+       "sh": 0.130642,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -104968,7 +104974,7 @@ const CRAFT_PRICE_CATALOG={
        "id": "feed:p22>p24",
        "n": "送電損失 p22>p24",
        "g": "high",
-       "sh": 0.0770545,
+       "sh": 0.0770098,
        "m": [],
        "pc": [],
        "sec": 2,
@@ -107962,10 +107968,10 @@ const FITS = {
   brT: {cat: 'b', name: '塔型艦橋', short: '塔型', fm: 50, wm: 44, hm: 110, sensor: 1.0, pw: 3e21, mass: 45000, crew: 120, cost: 1.5e6, desc: '高さ110m級。視界が広いが標的になりやすい。'},
   brL: {cat: 'b', name: '大型司令塔', short: '大型', fm: 70, wm: 110, hm: 150, sensor: 1.25, pw: 6e21, mass: 110000, crew: 250, cost: 4e6, desc: '旗艦向けの指揮能力。'},
   // v21 Starfighter and small-craft weapons (metres; the pilot fires them, so no gun crew). Fixed guns point to the bow.
-  claser: {cat:'w',craft:true,fixed:true,name:'固定式レーザー砲',short:'レーザー砲',fm:2.6,wm:.32,hm:.32,barrels:1,outputClass:'medium',cycle:.12,fixedPerBarrelEnergy:true,energyBasis:'per-barrel-second',pointDefense:false,aa:2,mass:1.2,crew:0,cost:400,evidence:'ユーザー指定 2026-11-25：航空レーザーは口径（内径）で1発が決まる（0.05 m で 50 kt、0.30 m で 800 kt）',desc:'機首方向に固定した戦闘機用レーザー砲。口径・長さ・連射速度・ノズルを砲ごとに決める円柱の砲身。既定は口径 0.102 m・長さ 1 m で1発118 kt、毎秒1発。'},
-  claserL: {cat:'w',craft:true,fixed:true,name:'固定式レーザー砲',short:'レーザー砲',/* 2026-11-25 one laser, told apart by its bore alone (user); this key is a saved gun whose default bore is 0.12 m */fm:2.2,wm:.26,hm:.26,barrels:1,outputClass:'light',cycle:.12,fixedPerBarrelEnergy:true,energyBasis:'per-barrel-second',pointDefense:false,aa:2,mass:.8,crew:0,cost:300,evidence:'ユーザー指定 2026-11-25：航空レーザーは口径（内径）で1発が決まる（0.05 m で 50 kt、0.30 m で 800 kt）',desc:'機首方向に固定した戦闘機用レーザー砲。口径・長さ・連射速度・ノズルを砲ごとに決める円柱の砲身。既定は口径 0.041 m・長さ 1 m で1発43 kt、毎秒1発。'},
-  claserH: {cat:'w',craft:true,fixed:true,name:'固定式レーザー砲',short:'レーザー砲',/* default bore 0.30 m */fm:3.6,wm:.5,hm:.5,barrels:1,outputClass:'heavy',cycle:.18,fixedPerBarrelEnergy:true,energyBasis:'per-barrel-second',pointDefense:false,aa:1,mass:3,crew:0,cost:1200,evidence:'ユーザー指定 2026-11-25：航空レーザーは口径（内径）で1発が決まる（0.05 m で 50 kt、0.30 m で 800 kt）',desc:'機首方向に固定した戦闘機用レーザー砲。口径・長さ・連射速度・ノズルを砲ごとに決める円柱の砲身。既定は口径 0.218 m・長さ 1.44 m で1発436 kt、毎秒1発。'},
-  cturret: {cat:'w',craft:true,name:'小型旋回砲塔',short:'旋回砲塔',fm:1.3,wm:1.3,hm:.7,barrels:2,outputClass:'light',cycle:.12,fixedPerBarrelEnergy:true,energyBasis:'per-barrel-second',pointDefense:false,dualPurpose:true,aa:1.5,mass:2,crew:0,cost:900,evidence:'ユーザー指定 2026-11-25：航空レーザーは口径（内径）で1発が決まる（0.05 m で 50 kt、0.30 m で 800 kt）',desc:'後部銃座・上部砲塔などの小型連装レーザー砲塔。既定は口径 0.041 m で2門が各1発43 kt、毎秒1発（一斉射86 kt）。'},
+  claser: {cat:'w',craft:true,fixed:true,name:'固定式レーザー砲',short:'レーザー砲',fm:2.6,wm:.32,hm:.32,barrels:1,outputClass:'medium',cycle:.12,fixedPerBarrelEnergy:true,energyBasis:'per-barrel-second',pointDefense:false,aa:2,mass:1.2,crew:0,cost:400,evidence:'ユーザー指定 2026-11-25：航空レーザーは口径（内径）で1発が決まる（0.05 m で 50 kt、0.30 m で 800 kt）',desc:'機首方向に固定した戦闘機用レーザー砲。口径・長さ・連射速度・ノズルを砲ごとに決める円柱の砲身。既定は口径 0.102 m・長さ 1 m で1発118 kt、最大毎秒4発（回った電力しだい）。'},
+  claserL: {cat:'w',craft:true,fixed:true,name:'固定式レーザー砲',short:'レーザー砲',/* 2026-11-25 one laser, told apart by its bore alone (user); this key is a saved gun whose default bore is 0.12 m */fm:2.2,wm:.26,hm:.26,barrels:1,outputClass:'light',cycle:.12,fixedPerBarrelEnergy:true,energyBasis:'per-barrel-second',pointDefense:false,aa:2,mass:.8,crew:0,cost:300,evidence:'ユーザー指定 2026-11-25：航空レーザーは口径（内径）で1発が決まる（0.05 m で 50 kt、0.30 m で 800 kt）',desc:'機首方向に固定した戦闘機用レーザー砲。口径・長さ・連射速度・ノズルを砲ごとに決める円柱の砲身。既定は口径 0.041 m・長さ 1 m で1発43 kt、最大毎秒4発（回った電力しだい）。'},
+  claserH: {cat:'w',craft:true,fixed:true,name:'固定式レーザー砲',short:'レーザー砲',/* default bore 0.30 m */fm:3.6,wm:.5,hm:.5,barrels:1,outputClass:'heavy',cycle:.18,fixedPerBarrelEnergy:true,energyBasis:'per-barrel-second',pointDefense:false,aa:1,mass:3,crew:0,cost:1200,evidence:'ユーザー指定 2026-11-25：航空レーザーは口径（内径）で1発が決まる（0.05 m で 50 kt、0.30 m で 800 kt）',desc:'機首方向に固定した戦闘機用レーザー砲。口径・長さ・連射速度・ノズルを砲ごとに決める円柱の砲身。既定は口径 0.218 m・長さ 1.44 m で1発436 kt、最大毎秒4発（回った電力しだい）。'},
+  cturret: {cat:'w',craft:true,name:'小型旋回砲塔',short:'旋回砲塔',fm:1.3,wm:1.3,hm:.7,barrels:2,outputClass:'light',cycle:.12,fixedPerBarrelEnergy:true,energyBasis:'per-barrel-second',pointDefense:false,dualPurpose:true,aa:1.5,mass:2,crew:0,cost:900,evidence:'ユーザー指定 2026-11-25：航空レーザーは口径（内径）で1発が決まる（0.05 m で 50 kt、0.30 m で 800 kt）',desc:'後部銃座・上部砲塔などの小型連装レーザー砲塔。既定は口径 0.041 m で2門が各1発43 kt、最大毎秒4発（回った電力しだい）。'},
   // v22 Ordnance is carried as stores (ORDNANCE): these fittings are the stations that hold it — launch tubes with
   // their magazines, the bomb bay, wing pylons. The designer gives their capacity; the rounds each squadron carries
   // are chosen in the order of battle (the default is the craft's canon loadout).
@@ -107993,8 +107999,20 @@ for(const [k,d] of Object.entries(FITS)){if(!d.outputClass)continue;const rule=c
 const CRAFT_ION=Object.freeze({chargePerM3:.00062,refM3:50,exp:1.4,minBoxM3:.05,maxBoxM3:2/* ★ ours: the largest compartment the editor gives a craft gun (13,700 kt a shot); a ship-size compartment on a craft would stop main turrets, which the decision keeps for torpedoes */,defaultBoxM3:1,boxDensity:.45,boxCostM3:1,install:1500});
 function craftIonShotTT(boxM3){const V=Math.max(0,+boxM3||0)/* the rule itself; the editor holds a craft gun to maxBoxM3 (craftIonSpec) */;return V>0?CRAFT_ION.chargePerM3*V*(V<CRAFT_ION.refM3?Math.pow(V/CRAFT_ION.refM3,CRAFT_ION.exp):1):0;}
 function craftIonSpec(d,f){const V=clamp(f.ionBoxM3,CRAFT_ION.minBoxM3,CRAFT_ION.maxBoxM3),ion=craftIonShotTT(V),barrels=Math.max(1,d.barrels||1),rule=d.gunRule||craftLaserRule(f)||{};
- return {...d,name:d.fixed?'イオン砲（固定式）':'イオン砲塔',short:d.fixed?'イオン砲':'イオン砲塔',tt:0,ion,boltTT:ion/barrels,barrelTTs:ion/barrels,cycle:1,power:ion*TT,mass:(d.mass||0)+V*CRAFT_ION.boxDensity,cost:(d.cost||0)+V*CRAFT_ION.boxCostM3+CRAFT_ION.install,ionBoxM3:V,craftIon:true,gunRule:Object.freeze({...rule,kind:'ion',shotKt:ion*KT_PER_TT/barrels,rateHz:1,cycle:1,hitK:1})};}
-function craftLaserSpec(d,f){const rule=craftLaserRule(f);if(!rule)return d;const per=rule.shotKt/KT_PER_TT,barrels=Math.max(1,d.barrels||1),tt=per*barrels,fire={cycle:rule.cycle,barrelTTs:per*rule.rateHz,boltTT:per,tt,power:tt*TT*rule.rateHz,gunRule:Object.freeze(rule)};/* a turret keeps its own body: its bore, length and rate change what it fires */if(!d.fixed){if(!(f.boreM>0||f.barrelM>0))return {...d,...fire};const fm=Math.max(.3,rule.barrelM),wm=Math.max(.12,craftLaserOldBodyM(rule.shotKt)),k=fm*wm*wm/Math.max(1e-6,(d.fm||1)*(d.wm||1)*(d.hm||1));return {...d,fm,wm,hm:wm,r:Math.max(fm,wm)/2,mass:(d.mass||0)*k,cost:(d.cost||0)*Math.sqrt(k),laserTube:true,...fire};}/* 2026-11-26 (user「口径 ÷ 0.75の筒の体積から口径分の体積を除く」, density「7.9 t/m³（鉄）」): a fixed laser is the tube it is drawn as. Its body is the barrel's length by the outer diameter (bore ÷ 0.75); its volume is that cylinder less the bore, pi/4 × ((bore ÷ 0.75)² − bore²) × length; its mass is that volume of steel. (Was a box 1.8 × the bore the rule of 2026-11-24 gave the shot, at the type's density of 3.3 to 5.4 t/m³ of box.) The cost goes on as it did, by the old body's volume against the standard laser's (★ ours: the decision gives volume and mass only). */const B=CRAFT_LASER_BODY,fm=f.barrelM>0?rule.barrelM:d.fm/* a gun with no length of its own keeps its type's body length (2.6 m), as it did: its muzzle stays where its save put it; its range goes by the rule's 1 m as before */,outer=rule.boreM*CRAFT_LASER_YIELD.outerK,volume=Math.PI/4*(outer*outer-rule.boreM*rule.boreM)*fm,wOld=Math.max(.12,craftLaserOldBodyM(rule.shotKt)),k=Math.max(.3,fm)*wOld*wOld/(B.costFm*B.costWm*B.costWm);const nz=rule.nozzle==='track'?{mass:trackNozzleMass(rule.boreM),cost:trackNozzleCost(rule.boreM)}:null/* 2026-11-27 the tracking nozzle is a part of the gun (CRAFT_TRACK_NOZZLE) */;return {...d,fm,wm:outer,hm:outer,r:Math.max(fm,outer)/2,volume,mass:volume*B.density+(nz?nz.mass:0),cost:B.cost*Math.sqrt(k)+(nz?nz.cost:0),laserTube:true,...(nz?{nozzleMass:nz.mass,nozzleCost:nz.cost}:{}),...fire};}
+ return {...d,name:d.fixed?'イオン砲（固定式）':'イオン砲塔',short:d.fixed?'イオン砲':'イオン砲塔',tt:0,ion,boltTT:ion/barrels,barrelTTs:ion/barrels,cycle:1,power:ion*TT,mass:(d.mass||0)+V*CRAFT_ION.boxDensity,cost:(d.cost||0)+V*CRAFT_ION.boxCostM3+CRAFT_ION.install,ionBoxM3:V,craftIon:true,gunRule:Object.freeze({...(({shotChargeTT,compression,ratedPowerW,ratedHz,designRateHz,coldLoss,heatFrac,...keep})=>keep)(rule)/* physics review 2026-11-29: the laser's 4 Hz charge does not belong to an ion gun, whose shot is what its compartment gathers */,kind:'ion',shotKt:ion*KT_PER_TT/barrels,rateHz:1,cycle:1,hitK:1})};}
+// 2026-11-29 (user「航空機のレーザーは全て最大4Hzでただスロットルを戻さないと航空機のレーザーに電力が動かないのでそれの量により連射速度が変わる形」,
+// asked about the design rates:「全部 4 Hz にそろえる」, about the tube's heat:「一律4Hzがギリギリの熱」; this replaces the tube-volume rating of the
+// first stage-1b version): every craft laser fires at most CRAFT_LASER_HEAT.maxHz, and that is the rate its heat allows (its rated power is its
+// shot's charge × maxHz, where its loss is twice the cold loss). How fast it really fires is set by the power it is given: the craft's plant
+// serves its engines before its guns (POWER_MODES order), so the lasers charge on what throttling back leaves. The design's own rate (rateHz,
+// and the tracking nozzle's) is kept as a record (designRateHz) only. The shot carries its range's compression as a ship's gun's does.
+const CRAFT_LASER_HEAT={maxHz:4};
+function craftLaserCompression(s){return 1+GUN_HEAT.compressionPer10Km*(s.gunRule?.rangeM||0)/10000;}
+function craftLaserShotCharge(s){return Math.max(0,s.tt||0)*craftLaserCompression(s);}/* a volley (every barrel) */
+function craftLaserHeatRate(s){const r=s.gunRule;if(!r||r.kind!=='laser'||!(r.rateHz>0))return s;const w0=HEAT.waste.weapon,a=Math.max(1e-9,GUN_HEAT.wMax-w0),shot=craftLaserShotCharge(s),rate=CRAFT_LASER_HEAT.maxHz,P=shot*TT*rate,per=s.boltTT||0;
+ const comp=craftLaserCompression(s),rule=Object.freeze({...r,designRateHz:r.rateHz,rateHz:rate,ratedHz:rate,ratedPowerW:P,compression:comp,shotChargeTT:(s.boltTT||0)*comp/* one barrel's shot, as a ship gun's (physics review 2026-11-29: the volley's made the charge factor N × (1+c)) */,cycle:1/rate,coldLoss:w0,heatFrac:w0/* the plant's loss on the input (1 − η), so input = charge + heat (physics review 2026-11-29: 2·w0 made heat out of nothing); 4 Hz is the heat limit itself */,hitK:craftLaserHitK(rate,r.nozzle)});return {...s,cycle:1/rate,barrelTTs:per*rate,power:P,gunRule:rule};}
+function craftLaserSpec(d,f){const s=craftLaserSpecBase(d,f);return s===d?s:craftLaserHeatRate(s);}
+function craftLaserSpecBase(d,f){const rule=craftLaserRule(f);if(!rule)return d;const per=rule.shotKt/KT_PER_TT,barrels=Math.max(1,d.barrels||1),tt=per*barrels,fire={cycle:rule.cycle,barrelTTs:per*rule.rateHz,boltTT:per,tt,power:tt*TT*rule.rateHz,gunRule:Object.freeze(rule)};/* a turret keeps its own body: its bore, length and rate change what it fires */if(!d.fixed){if(!(f.boreM>0||f.barrelM>0))return {...d,...fire};const fm=Math.max(.3,rule.barrelM),wm=Math.max(.12,craftLaserOldBodyM(rule.shotKt)),k=fm*wm*wm/Math.max(1e-6,(d.fm||1)*(d.wm||1)*(d.hm||1));return {...d,fm,wm,hm:wm,r:Math.max(fm,wm)/2,mass:(d.mass||0)*k,cost:(d.cost||0)*Math.sqrt(k),laserTube:true,...fire};}/* 2026-11-26 (user「口径 ÷ 0.75の筒の体積から口径分の体積を除く」, density「7.9 t/m³（鉄）」): a fixed laser is the tube it is drawn as. Its body is the barrel's length by the outer diameter (bore ÷ 0.75); its volume is that cylinder less the bore, pi/4 × ((bore ÷ 0.75)² − bore²) × length; its mass is that volume of steel. (Was a box 1.8 × the bore the rule of 2026-11-24 gave the shot, at the type's density of 3.3 to 5.4 t/m³ of box.) The cost goes on as it did, by the old body's volume against the standard laser's (★ ours: the decision gives volume and mass only). */const B=CRAFT_LASER_BODY,fm=f.barrelM>0?rule.barrelM:d.fm/* a gun with no length of its own keeps its type's body length (2.6 m), as it did: its muzzle stays where its save put it; its range goes by the rule's 1 m as before */,outer=rule.boreM*CRAFT_LASER_YIELD.outerK,volume=Math.PI/4*(outer*outer-rule.boreM*rule.boreM)*fm,wOld=Math.max(.12,craftLaserOldBodyM(rule.shotKt)),k=Math.max(.3,fm)*wOld*wOld/(B.costFm*B.costWm*B.costWm);const nz=rule.nozzle==='track'?{mass:trackNozzleMass(rule.boreM),cost:trackNozzleCost(rule.boreM)}:null/* 2026-11-27 the tracking nozzle is a part of the gun (CRAFT_TRACK_NOZZLE) */;return {...d,fm,wm:outer,hm:outer,r:Math.max(fm,outer)/2,volume,mass:volume*B.density+(nz?nz.mass:0),cost:B.cost*Math.sqrt(k)+(nz?nz.cost:0),laserTube:true,...(nz?{nozzleMass:nz.mass,nozzleCost:nz.cost}:{}),...fire};}
 // One shot of a weapon fired every `cycle` seconds (TT, all barrels). An aircraft laser carries its per-second output
 // over the period it actually fires at (a custom cadence or the catalogue's); other weapons keep their catalogue volley.
 function craftShotTT(d,cycle){const c=Number.isFinite(cycle)&&cycle>0?cycle:d?.cycle;return d?.outputClass&&d.barrelTTs>0&&c>0?d.barrelTTs*c*Math.max(1,d.barrels||1):Math.max(0,d?.tt||0);}
@@ -109239,6 +109257,9 @@ function fireArcs(ship, f, hf, obst) {
     if(FITS[canonicalWeaponKind(f.k)]?.fixedMount){const g=authoredTurretGeometry(f);return SECTORS.map(S=>dot(S.d,g.fw)>.7&&turretClear(ship,f,g.fw,ctx)?1:0);}
     return SECTORS.map(S=>{let free=0;for(const a of offs)for(const b of offs){const dir=norm(add(S.d,add(mul(S.u,a),mul(S.v,b))));if(dot(dir,fitUp(f))>=0&&turretClear(ship,f,dir,ctx))free++;}return free/9;});
   }
+  // 2026-11-29 (user「公試で敵として出したXウイングが360度射撃してくる不具合」): a craft's fixed gun bears only where its bore points, as a ship's
+  // fixed mount does; it was counted like a turret (an X-wing's forward lasers bore 0.56 astern and 1 overhead), so the battle fired them all round.
+  {const d0=fitSpec(f);if(d0.craft&&d0.fixed&&!d0.store){const fr0=fitFrameOf(f),r=FITS[f.k]?.asset?(f.assetYaw||0)*Math.PI/180:0,bore=norm(add(mul(fr0.fw,Math.cos(r)),mul(fr0.rt,Math.sin(r))));return SECTORS.map(S=>dot(S.d,bore)>.7?1:0);}}
   const d = fitSpec(f), fr = fitFrameOf(f),port=surfaceBatteryGeometry(f), o = port?port.mouth:d.casemate?casemateMuzzle(f):add(fitOrigin(f), mul(fr.up, d.hm * 0.7));
   const maxT = ship.hull.L * 2.2 + 400, offs = [-0.55, 0, 0.55], cone = obstSectors(obst, o, f);
   return SECTORS.map((S, si) => {
@@ -109546,7 +109567,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
   let Vacc = 0; for (const H of hangars) { info[H.pt.id].acc = H.acc; info[H.pt.id].doors = [...H.doors].map(id => hatchInfo[id]?.opening).filter(Boolean); if (H.acc&&H.pt.k==='hangar') Vacc += partVolume(H.pt); }
   const aviation=aviationStatus(ship,info),slots=aviation.embarkedCount,chargeInfo=chargingStatus(ship,invalid),vlsInfo=missileStatus(ship,invalid);
   // fittings
-  const alpha = [0, 0, 0, 0, 0, 0], ionS = [0, 0, 0, 0, 0, 0], alphaRate=[0,0,0,0,0,0],ionRate=[0,0,0,0,0,0],aaArc=[0,0,0,0,0,0],bandRate={long:[0,0,0,0,0,0],mid:[0,0,0,0,0,0],close:[0,0,0,0,0,0]},bandRules={long:{},mid:{},close:{}},ionRules={}/* 2026-11-24 the gun rules in each band, weighted by rate (gunRuleRows) */;
+  const alpha = [0, 0, 0, 0, 0, 0], ionS = [0, 0, 0, 0, 0, 0], alphaRate=[0,0,0,0,0,0],gunPowerArc=[0,0,0,0,0,0],ionRate=[0,0,0,0,0,0],aaArc=[0,0,0,0,0,0],bandRate={long:[0,0,0,0,0,0],mid:[0,0,0,0,0,0],close:[0,0,0,0,0,0]},bandRules={long:{},mid:{},close:{}},ionRules={}/* 2026-11-24 the gun rules in each band, weighted by rate (gunRuleRows) */;
   let allGunVolleyTT = 0, alphaTot = 0, ionTot = 0, aa = 0, mslSalvo = 0, imslSalvo = 0, tractors = 0, wPower = 0, wWaste = 0, wOut = 0, bPower = 0, bridges = 0, sensor = 0, viewSum = 0, floatFits = 0, plateFits = 0, clashFits = 0, pedVol = 0, clashFitIds = [], weaponCrew = 0;
   const commandInfo=commandStatus(ship,invalid),fitInfo = {};let aaCh=AA_CHANNELS.base;
   for (const f of ship.fits) {
@@ -109570,7 +109591,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
         const br = bandRate[fitBand(FITS[f.k] || d)];
         if(d.gunRule&&(d.tt||d.ion)){const rows=d.ion?ionRules:bandRules[fitBand(FITS[f.k]||d)],w=(d.tt||d.ion)/(d.cycle||K.cycle),r=rows[f.k]||(rows[f.k]={w:0,kind:d.gunRule.kind,holdM:d.gunRule.holdM,rangeM:d.gunRule.rangeM,fadeM:d.gunRule.fadeM||0,...(d.gunRule.parts?{parts:d.gunRule.parts.map(q=>({...q}))}:{})});r.w+=w;}
         const automaticAA=weaponRoles(d).pointDefense?d.aa||0:0;
-        for (let k = 0; k < 6; k++) { if (d.tt){alpha[k] += d.tt * arc[k];alphaRate[k]+=d.tt*arc[k]/(d.cycle||K.cycle);br[k]+=d.tt*arc[k]/(d.cycle||K.cycle);}if (d.ion){ionS[k] += d.ion * arc[k];ionRate[k]+=d.ion*arc[k]/(d.cycle||K.cycle);}if (automaticAA) aaArc[k] += automaticAA * arc[k]; }
+        for (let k = 0; k < 6; k++) { if ((d.tt||d.ion)&&!d.msl)gunPowerArc[k]+=(d.power||0)*arc[k];if (d.tt){alpha[k] += d.tt * arc[k];alphaRate[k]+=d.tt*arc[k]/(d.cycle||K.cycle);br[k]+=d.tt*arc[k]/(d.cycle||K.cycle);}if (d.ion){ionS[k] += d.ion * arc[k];ionRate[k]+=d.ion*arc[k]/(d.cycle||K.cycle);}if (automaticAA) aaArc[k] += automaticAA * arc[k]; }
         if (d.tt) alphaTot += d.tt; if (d.ion) ionTot += d.ion; if (automaticAA) aa += automaticAA * Math.min(1, mean * 1.6);
       }
       if (d.msl&&(!isCraft(ship)||!isConcussionLauncher(f))&&(missileMount(f)==='ext'||(vlsInfo[f.id]?.ratio||0)>.05)) { const launcher=missileLauncherSpec(f),salvo=isConcussionLauncher(f)&&launcher?launcher.tt*launcher.salvo*20/launcher.cycle:d.msl;if (d.ionMsl) imslSalvo += salvo; else mslSalvo += salvo; } if (d.trac) tractors++;
@@ -109676,9 +109697,9 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
     rc, coreRate,weaponBudget,chargeInfo,vlsInfo, rm, jumpOK, jumpChargeS, jumpChargeJ, jumpSpareW, thrust, aThrust, aStruct, aEff, accelG: aEff / G0, thrustG: aThrust / G0, structG: aStruct / G0,
     weakAt: worstX, cutSection: cut, structLimited: aStruct < aThrust, MGLT: Math.round(aEff / G0 / 30),
     engN, ventEng, engNoSource, Veng, hyperEffectiveVolume, hyperClass: hyperEffectiveVolume > 0 ? clamp(K.hyperK * M / hyperEffectiveVolume, 0.5, 30) : null,
-    shieldP, shieldPct, shieldCapacity:shieldCapacity*coreRate,...(shieldDissipationW!=null?{shieldDissipationW}:{}), shieldTarget:ship.shieldTarget||1, armorHull:ship.surfaces?surfaceArmor.average:ship.armor.hull,armorCit:cit,armorAvg:surfaceArmor.average+(area>0?plateAT/area:0),armorPlate:plateA>0?plateAT/plateA:0,plateArea:plateA,plateShare:area>0?Math.min(1,plateA/area):0,plateMass:plateM,
+    shieldP, shieldPct, shieldCapacity:Vsh>0?SHIELD_FIELD.capacityS*P:0/* 2026-11-29 shield redesign: ten seconds of the plant's output whatever the generators' size (was their load × the core supply share) */,shieldGeneratorLoadJ:shieldCapacity*coreRate,...(shieldDissipationW!=null?{shieldDissipationW}:{}), shieldTarget:ship.shieldTarget||1, armorHull:ship.surfaces?surfaceArmor.average:ship.armor.hull,armorCit:cit,armorAvg:surfaceArmor.average+(area>0?plateAT/area:0),armorPlate:plateA>0?plateAT/plateA:0,plateArea:plateA,plateShare:area>0?Math.min(1,plateA/area):0,plateMass:plateM,
     slots, aviation, deployableSlots:aviation.combatDeployable, launch, launchTime: launch > 0 && aviation.deployableCount > 0 ? aviation.deployableCount / launch : null, Vhang, Vacc, openA, rayA, deadHatch,
-    weaponWasteFrac:wPower>0?wWaste/wPower:HEAT.waste.weapon,weaponChargeFactor:wOut>0?wPower/wOut:1,allGunVolleyTT,alphaRate,ionRate,aaArc,bandRate,gunBandRules:Object.fromEntries(Object.entries(bandRules).map(([k,v])=>[k,Object.values(v)])),ionRules:Object.values(ionRules),alpha, alphaTot, alphaBest, alphaMean, ionBest: Math.max(...ionS), ionMean: ionS.reduce((a, b) => a + b, 0) / 6, ionTot, aa, mslSalvo, imslSalvo, tractors,
+    weaponWasteFrac:wPower>0?wWaste/wPower:HEAT.waste.weapon,weaponChargeFactor:wOut>0?wPower/wOut:1,allGunVolleyTT,alphaRate,gunPowerArc,ionRate,aaArc,bandRate,gunBandRules:Object.fromEntries(Object.entries(bandRules).map(([k,v])=>[k,Object.values(v)])),ionRules:Object.values(ionRules),alpha, alphaTot, alphaBest, alphaMean, ionBest: Math.max(...ionS), ionMean: ionS.reduce((a, b) => a + b, 0) / 6, ionTot, aa, mslSalvo, imslSalvo, tractors,
     arcEff: alphaTot > 0 ? alphaBest / alphaTot : 0,
     commandInfo, bridges, view, accuracy, fireControl:ship.parts.some(p=>p.k==='firecontrol'&&!p.surfaceUnplaced&&!info[p.id]?.overlap)||Object.values(commandInfo).some(c=>c.fireControl&&c.ratio>0),tractorControl:ship.parts.some(p=>isTractorControl(p)&&!info[p.id]?.overlap&&!info[p.id]?.detached),fireControlVolume:ship.parts.filter(p=>['firecontrol','targetComputer'].includes(p.k)&&!p.surfaceUnplaced&&!info[p.id]?.overlap).reduce((n,p)=>n+partVolume(p),0),bridgeVolume:ship.parts.filter(p=>(equipmentSpec(p)?.group==='bridge'||['bridge','command'].includes(p.k))&&!p.surfaceUnplaced&&!info[p.id]?.overlap).reduce((n,p)=>n+partVolume(p),0)+commandCompartments(ship).reduce((n,p)=>n+partVolume(p),0),aimGuns:ship.fits.filter(f=>!f.float&&FITS[f.k]?.cat==='w'&&!FITS[f.k].msl&&!FITS[f.k].craft).reduce((n,f)=>n+(f.aggregateCount||1),0), sensor, aaChannels: Math.max(1, Math.round(aaCh)), airCtl: Number.isFinite(ship.airControl)?Math.max(1,Math.round(ship.airControl))/* the design states its air control (EXAMPLE_AIR_CONTROL) */:Math.max(1, Math.round(airCtl)), protectedFrac, critExpo: expo, genExpFrac, vuln,
     hp: hpSum * K.hpPerT + (armHull + armCit + plateM) * 0.2 * K.hpPerT, crew: Math.round(crew), crewBase: Math.round(crewBase), autoCrew, autoVolume: autoV, autoPower: autoW, weaponCrew: Math.round(weaponCrew), habit, cost:Math.round(cost), costBy:costBreakdown(cost,costBy),structuralRecord:structuralRecordOut/* 2026-11-27 the structures' material, to be kept with the design (structuralMaterial) */,
@@ -109724,6 +109745,8 @@ function warnings(S) {
   if (S.overlap) add2('warn', `重なり合っている区画があります（${S.overlap} 区画）。`);
   if (S.cutSection) add2('bad', '縦強度の断面評価で支持断面が不足しています。縦強度による加速制限を確認してください。');
   if (S.Vgen > 0 && S.coreRate < 0.999) add2('warn', `生命維持・シールド・機関への給電が不足しています（稼働率 ${Math.round(S.coreRate * 100)}%）。`);
+  // 2026-11-29 shield redesign (user「小さいとどれだけ排熱装置を搭載しても間に合わなく自爆する」): the heat of one refill against the heat store.
+  if (S.shieldCapacity > 0 && S.Vsh > 0) { const share = clamp(SHIELD_FIELD.refillHeatK * SHIELD_FIELD.refRefillM3PerJ * S.shieldCapacity / S.Vsh, 0, 1), heatJ = share * S.shieldCapacity, storeJ = Math.max(0, S.mass || 0) * 1000 * HEAT.qAllowJPerKg; if (storeJ > 0 && heatJ > storeJ) add2('warn', `シールドの再充填の熱（${Math.round(share * 100)}%）が蓄熱の容量の ${(heatJ / storeJ).toFixed(1)} 倍です。冷却が追いつかないと、再充填で艦を失います。発生器を大きくしてください。`); }
   else if(S.Vgen>0&&S.rc<.999)add2('info',`兵装の充電速度は機械的な最大連射の ${Math.round(S.rc*100)}%。余剰電力に応じて再充電します。`);
   if (S.structLimited && S.ventEng > 0) add2('warn', `縦強度が推力に耐えられず、加速を ${Math.round(S.aStruct / Math.max(1e-9, S.aThrust) * 100)}% に抑えています。構造物を足すか質量を削ってください。`);
   if (S.Vsh <= 0) add2('warn', 'シールド発生器がありません。'); else if (S.shieldPct < (S.shieldTarget||1)*.999) add2('warn', `シールドが目標強度の ${Math.round(S.shieldPct/(S.shieldTarget||1)*100)}% です。発生器の容量と給電を確認してください。`);
@@ -109975,6 +109998,7 @@ addComp('pump','反応物供給設備','cube',0.3,[197,155,95],'power','ポン�
 // reactors feed the guns directly. Saved cells load as thermal energy converters (hdis).
 
 addComp('localShield','局所シールド発生器','sphere',0.5,[82,192,164],'support','船内に設置し、広域発生器とともに防御出力を担います。',{def:20,crit:true});
+addComp('localField','局点シールド発生器','cyl',0.5,[82,192,164],'support','艦の一部だけを球形のシールドで覆う発生器（2026-11-29）。主シールドを抜けた砲火のうち、球の内に当たるものを受けます。容量は固定で、戦闘中は散逸の分しか回復しません。センサードームと結んだものは、ドームが壊れると失われます。',{def:30,crit:true,ratio:2});
 addComp('inertial','慣性制御装置','cyl',0.4,[134,158,211],'support','艦の質量に応じた慣性制御能力。足りない場合は警告します。',{def:44});
 addComp('integrity','構造維持装置','cube',0.45,[127,156,177],'support','構造維持フィールドを支える装置。艦体規模との適合を確認できます。',{def:36});
 // 2026-11-24 (user「今の艦艇に搭載してるリパルサーリフトを『重力制御装置』」): the ship's lift is its gravity control. The saved key stays 'repulsor'.
@@ -110832,7 +110856,15 @@ function buildDesign(key){
  }finally{stockShipLauncherBuild=previousLauncherBuild;legacySupportLiftBuild=previousSupportLift;}
 }
 
-function profile(S,name){const p=baseProfile(S,name);p.gunRateBest=Math.max(...S.alphaRate);p.gunRateMean=S.alphaRate.reduce((a,b)=>a+b,0)/6;p.ionRateBest=Math.max(...S.ionRate);p.ionRateMean=S.ionRate.reduce((a,b)=>a+b,0)/6;p.allGunVolleyTT=S.allGunVolleyTT||0;p.shieldBuffer=S.shieldCapacity/TT;if(Number.isFinite(S.shieldDissipationW))p.shieldDissipationW=Math.max(0,S.shieldDissipationW);return p;}
+// 2026-11-29 stage 1b: the guns all firing share what the plant leaves after the hotel and the cooling (the shields full; gunPlantSpare);
+// where their rated power is more than that, the fleet's rate figures are what that power charges (the battle's guns are held to it too).
+// What the plant leaves the guns with the shields full (★ the figure's assumption: a full field draws nothing; one being recharged takes
+// its rated draw first and leaves the guns less): the hotel load, the rays and the cooling come first.
+function gunPlantSpare(S){return Math.max(0,(S.power||0)-(S.draw?.hotel||0)-(S.draw?.ray||0)-Math.max(0,S.dissipatorPower||0));}
+function gunPlantK(S,k=null){const W=k!=null&&Array.isArray(S?.gunPowerArc)?Math.max(0,S.gunPowerArc[k]||0):Math.max(0,S?.draw?.weapons||0);if(!(W>0)||!((S?.power||0)>0))return 1/* a design with no plant yet keeps its guns' own figures */;return clamp(gunPlantSpare(S)/W,0,1);}
+// The guns that bear in one direction share the plant (physics review 2026-11-29): each arc's figure is held by the rated power of the guns bearing there.
+const gunPlantArcs=(S,a)=>(a||[]).map((x,k)=>x*gunPlantK(S,k));
+function profile(S,name){const p=baseProfile(S,name),k=gunPlantK(S),g=gunPlantArcs(S,S.alphaRate),io=gunPlantArcs(S,S.ionRate);p.gunRateBest=Math.max(...g);p.gunRateMean=g.reduce((a,b)=>a+b,0)/6;p.ionRateBest=Math.max(...io);p.ionRateMean=io.reduce((a,b)=>a+b,0)/6;if(k<1)p.gunPlantK=k;p.allGunVolleyTT=S.allGunVolleyTT||0;p.shieldBuffer=S.shieldCapacity/TT;if(Number.isFinite(S.shieldDissipationW))p.shieldDissipationW=Math.max(0,S.shieldDissipationW);return p;}
 
 // Parametric shipbuilding: station lofts, shaped rooms, engine bodies and physical bay mouths.
 function aeroMeshPart(p,mesh){const key=JSON.stringify([p.k,p.c,p.s,p.surfaceNormal,p.pitch,p.roll,p.yaw]),old=p._aeroMeshPart;if(old?.mesh===mesh&&old.key===key&&Array.isArray(old.c)&&Array.isArray(old.s))return old;const q={key,k:p.k,c:p.c,s:p.s,surfaceNormal:p.surfaceNormal,pitch:p.pitch||0,roll:p.roll||0,yaw:p.yaw||0,form:'mesh',mesh};p._aeroMeshPart=q;return q;}
@@ -111782,7 +111814,8 @@ function surfaceProfile(ship,S,p){
  // The collision shell is the exposed patches' triangles in patch order. It is
  // not stored on the profile (it doubled every profile message and cache record);
  // surfaceShell derives the identical array where a battle needs it.
- for(const f of ship.fits){const d=fitSpec(f);if(FITS[f.k]?.cat!=='w'||f.float||!((d.tt||0)+(d.ion||0)+(d.aa||0)+(d.msl||0)>0))continue;const mi=(p.modules||[]).findIndex(m=>m.fit===f.id),cr=needsCapacitor(f)?S.chargeInfo?.[f.id]?.ratio||0:1,capacity=needsCapacitor(f)?S.chargeInfo?.[f.id]?.storedTT||0:(d.tt||d.ion||d.aa||0)*(d.gunRule?.burstVolleys>1?d.gunRule.burstVolleys:1)/* 2026-11-25 a point-defence gun's store holds its burst */,mount={id:f.id,module:mi,patch:f.surfacePatch||null,cell:f.surfaceCell||null,name:d.short||d.name,volleyTT:(d.tt||0)+(d.ion||0),boltTT:((d.tt||0)+(d.ion||0))/Math.max(1,d.barrels||1),...(isTrenchBatteryGroup(f)?{}:surfaceWeaponGeometry(f,offset)),center:local(f.surfacePoint||f.p),normal:(f.n||AXES[f.a]||[0,1,0]).slice(),footprint:f.surfaceFootprint?.slice()||[d.fm,d.wm],arcs:Array.isArray(S.fitInfo?.[f.id])?S.fitInfo[f.id].slice():[0,0,0,0,0,0],gun:(d.tt||0)*cr/(d.cycle||K.cycle),ion:(d.ion||0)*cr/(d.cycle||K.cycle),capacity:Math.max(0,capacity),housingCapacity:needsCapacitor(f)?Math.max(0,(S.chargeInfo?.[f.id]?.housingUsed||0)*weaponChargeSpec(f).ttPerM3/* physics review 2026-11-25: at the density the room holds its volleys at (below CHARGE_TT_M3 for a gun at the least volume or with feedK), as storedTT is; at the fixed 0.05 the gunhouse's share came out larger than the whole charge */):undefined/* user report 2026-11-16「武装の充電ができない」: a weapon without a charging plant (a craft laser) held 0 in its housing, so its whole charge counted as an internal capacitor that does not exist (蓄電設備破壊) and it never charged */,power:Math.max(0,d.power||0)*weaponInputFactor(p)/(p?.weaponCharge>1?p.weaponCharge:1)/* physics review 2026-11-25: d.power is already the charging rate of E(1+c); only the plant's efficiency is added */,inputK:p?.energyModel?.version===1?weaponChargeFactor(d)/clamp(p.energyModel.eta||ENERGY_MODEL.eta,.05,1):1/* physics review 2026-11-25: the input this gun takes for the energy it delivers, its own charge factor over the plant's efficiency (the ship's mean, weaponInputFactor, is the same weighted over its guns) */,barrels:Math.max(1,d.barrels||1),crewNeed:(d.crew||0)*WEAPON_CREW_K,crew:(d.crew||0)*WEAPON_CREW_K,cycle:d.cycle||K.cycle,band:fitBand(d),...(d.gunRule?{rule:{kind:d.gunRule.kind,holdM:d.gunRule.holdM,rangeM:d.gunRule.rangeM,fadeM:d.gunRule.fadeM||0,...(d.gunRule.parts?{parts:d.gunRule.parts.map(q=>({...q}))}:{})}}:{}),dualPurpose:weaponRoles(d).dualPurpose,aaTier:antiAirTier(d),missile:!!d.msl,roundKind:d.roundKind||null};if(isTrenchBatteryGroup(f))trenchProfileMount(ship,S,p,mount,f,groups.get(f.id));p.surface.mounts.push(mount);if(f.surfacePatch&&!isTrenchBatteryGroup(f)){const port=surfaceBatteryGeometry(f);p.surface.devices.push({...mount,...(port?{center:local(port.mouth),wallPoint:local(port.wallPoint),wallOffset:port.armorOffset,footprint:[port.width,port.height],u:port.u.slice(),v:port.v.slice(),normal:port.normal.slice(),lip:port.lip}:{}),kind:'weapon',external:true});}}
+ for(const f of ship.fits){const d=fitSpec(f);if(FITS[f.k]?.cat!=='w'||f.float||!((d.tt||0)+(d.ion||0)+(d.aa||0)+(d.msl||0)>0))continue;const mi=(p.modules||[]).findIndex(m=>m.fit===f.id),cr=needsCapacitor(f)?S.chargeInfo?.[f.id]?.ratio||0:1,capacity=needsCapacitor(f)?S.chargeInfo?.[f.id]?.storedTT||0:(d.tt||d.ion||d.aa||0)*(d.gunRule?.burstVolleys>1?d.gunRule.burstVolleys:1)/* 2026-11-25 a point-defence gun's store holds its burst */,mount={id:f.id,module:mi,patch:f.surfacePatch||null,cell:f.surfaceCell||null,name:d.short||d.name,volleyTT:(d.tt||0)+(d.ion||0),boltTT:((d.tt||0)+(d.ion||0))/Math.max(1,d.barrels||1),...(isTrenchBatteryGroup(f)?{}:surfaceWeaponGeometry(f,offset)),center:local(f.surfacePoint||f.p),normal:(f.n||AXES[f.a]||[0,1,0]).slice(),footprint:f.surfaceFootprint?.slice()||[d.fm,d.wm],arcs:Array.isArray(S.fitInfo?.[f.id])?S.fitInfo[f.id].slice():[0,0,0,0,0,0],gun:(d.tt||0)*cr/(d.cycle||K.cycle),ion:(d.ion||0)*cr/(d.cycle||K.cycle),capacity:Math.max(0,capacity),housingCapacity:needsCapacitor(f)?Math.min(Math.max(0,capacity)/* 2026-11-28 stage 1a: never more than the gun holds (one volley for a turbolaser) */,(S.chargeInfo?.[f.id]?.housingUsed||0)*weaponChargeSpec(f).ttPerM3/* physics review 2026-11-25: at the density the room holds its volleys at (below CHARGE_TT_M3 for a gun at the least volume or with feedK), as storedTT is; at the fixed 0.05 the gunhouse's share came out larger than the whole charge */):undefined/* user report 2026-11-16「武装の充電ができない」: a weapon without a charging plant (a craft laser) held 0 in its housing, so its whole charge counted as an internal capacitor that does not exist (蓄電設備破壊) and it never charged */,power:Math.max(0,d.power||0)*weaponInputFactor(p)/(p?.weaponCharge>1?p.weaponCharge:1)/* physics review 2026-11-25: d.power is already the charging rate of E(1+c); only the plant's efficiency is added */,inputK:p?.energyModel?.version===1?weaponChargeFactor(d)/clamp(p.energyModel.eta||ENERGY_MODEL.eta,.05,1):1/* physics review 2026-11-25: the input this gun takes for the energy it delivers, its own charge factor over the plant's efficiency (the ship's mean, weaponInputFactor, is the same weighted over its guns) */,barrels:Math.max(1,d.barrels||1),crewNeed:(d.crew||0)*WEAPON_CREW_K,crew:(d.crew||0)*WEAPON_CREW_K,cycle:d.cycle||K.cycle,band:fitBand(d),...(d.gunRule?{rule:{kind:d.gunRule.kind,holdM:d.gunRule.holdM,rangeM:d.gunRule.rangeM,fadeM:d.gunRule.fadeM||0,...(d.gunRule.parts?{parts:d.gunRule.parts.map(q=>({...q}))}:{})}}:{}),dualPurpose:weaponRoles(d).dualPurpose,aaTier:antiAirTier(d),missile:!!d.msl,roundKind:d.roundKind||null,heatFrac:weaponWasteFrac(d),...turretHeatMount(d)};if(isTrenchBatteryGroup(f))trenchProfileMount(ship,S,p,mount,f,groups.get(f.id));p.surface.mounts.push(mount);if(f.surfacePatch&&!isTrenchBatteryGroup(f)){const port=surfaceBatteryGeometry(f);p.surface.devices.push({...mount,...(port?{center:local(port.mouth),wallPoint:local(port.wallPoint),wallOffset:port.armorOffset,footprint:[port.width,port.height],u:port.u.slice(),v:port.v.slice(),normal:port.normal.slice(),lip:port.lip}:{}),kind:'weapon',external:true});}}
+ assignFireControl(ship,p);/* 2026-11-29 gun stage 2 */
  for(const q of ship.parts)if(q.surfacePatch&&!q.surfaceUnplaced){const mi=(p.modules||[]).findIndex(m=>m.part===q.id);if(q._surfaceAdapter){for(const r of q._surfaceAdapter.cells)if(r[3]===0)p.surface.devices.push({id:r[0],module:mi,patch:q.surfacePatch,cell:r[26],center:local(r.slice(14,17)),normal:r.slice(10,13),footprint:r.slice(17,19),kind:q.k,external:q.k!=='hdis'});}else p.surface.devices.push({id:q.id,module:mi,patch:q.surfacePatch,cell:q.surfaceCell,center:local(q.surfacePoint||q.c),normal:q.surfaceNormal?.slice()||[0,1,0],footprint:q.surfaceFootprint?.slice()||[q.d,q.d],kind:q.k,external:q.k!=='hdis'});}
  if(p.zT&&p.zA){
   const cuts=[0,...(p.sectionCuts||[.2,.4,.6,.8]),1],L=Math.max(1,span[1]-span[0]);p.zT=p.zT.map(t=>Math.max(0,t-(S.armorHull||0)));p.armorHull=0;
@@ -111801,13 +111834,14 @@ function surfaceCapacitorRows(mods,module){
  let row=x.rows.get(module);if(row)return row;row=[];for(let i=0;i<mods.length;i++){const q=mods[i];if(q.k!=='capacitor'||q.link!==module&&!q.links?.includes(module))continue;row.push(i,Math.max(1e-9,q.size||1));}x.rows.set(module,row);return row;
 }
 function surfaceCapacitorFactor(u,m){
+ if(m.heat)return m.module<0?1:clamp(u.mods?.[m.module]??1,0,1);/* 2026-11-29 stage 1b (user「箱は内装上のデメリットとして残し機能だけ廃止」): a turbolaser's or ion cannon's charging room only takes room; losing it does not stop the gun. The gun's own store goes with the gun (full-suite regression, turret-compartment-volume) */
  let total=0,live=0;const row=surfaceCapacitorRows(u.p.modules||[],m.module);for(let j=0;j<row.length;j+=2){const i=row[j],w=row[j+1];total+=w;live+=w*clamp(u.mods?.[i]??1,0,1);}
  if(Number.isFinite(m.housingCapacity)){const outside=Math.max(0,m.housingCapacity),inside=Math.max(0,m.capacity-outside),health=m.module<0?1:clamp(u.mods?.[m.module]??1,0,1),internalFactor=total>0?live/total:inside>0?0:1;return m.capacity>0?clamp((outside*health+inside*internalFactor)/m.capacity,0,1):0;}
  return total>0?live/total:1;
 }
-function surfaceCapacitorSync(u){if(!u.p?.surface?.mounts)return;const banks=surfaceBanks(u);let released=0;for(const m of u.p.surface.mounts){const cap=Math.max(0,m.capacity*surfaceCapacitorFactor(u,m)),extra=Math.max(0,(banks[m.id]||0)-cap);if(extra>0){banks[m.id]=cap;released+=extra;}}if(released>0){const h=heatOf(u);if(h)h.e.weapon+=released*TT;u.surfaceReleasedTT=(u.surfaceReleasedTT||0)+released;}u.energy=u.p.surface.mounts.reduce((n,m)=>n+(banks[m.id]||0),0);}
+function surfaceCapacitorSync(u){if(!u.p?.surface?.mounts)return;const banks=surfaceBanks(u);let released=0;for(const m of u.p.surface.mounts){const cap=Math.max(0,m.capacity*surfaceCapacitorFactor(u,m),u.surfaceRoom?.[m.id]||0)/* stage 1b: the trial keeps a frame's volleys of a fast fed gun */,extra=Math.max(0,(banks[m.id]||0)-cap);if(extra>0){banks[m.id]=cap;released+=extra;}}if(released>0){const h=heatOf(u);if(h)h.e.weapon+=released*TT;u.surfaceReleasedTT=(u.surfaceReleasedTT||0)+released;}u.energy=u.p.surface.mounts.reduce((n,m)=>n+(banks[m.id]||0),0);}
 function surfaceMountEnergy(u,id){return surfaceBanks(u)[id]||0;}
-function surfaceManualCharge(u,inputW,dt){surfacePowerStep(u,null,null,0,dt,inputW);return u.surfaceLastFire?.charged||0;}
+function surfaceManualCharge(u,inputW,dt){surfacePowerStep(u,null,null,0,dt,inputW,1,true);return u.surfaceLastFire?.charged||0;}
 const weaponEnergyEpsilon=energy=>Math.max(Number.MIN_VALUE,Math.abs(energy||0)*1e-12);
 function surfaceSpend(u,id,outputTT){syncPowerLossDisabled(u);surfaceCapacitorSync(u);const m=u.p?.surface?.mounts?.find(m=>m.id===id),banks=surfaceBanks(u);if(u.out||u.dead||!m||!(outputTT>0)||!Number.isFinite(outputTT)||!(surfaceMountState(u,m).operable>0)||(banks[id]||0)+weaponEnergyEpsilon(outputTT)<outputTT)return {ok:false,spent:0,bank:banks[id]||0};banks[id]=Math.max(0,banks[id]-outputTT);u.energy=u.p.surface.mounts.reduce((n,m)=>n+(banks[m.id]||0),0);const total=m.gun+m.ion,gun=total>0?outputTT*m.gun/total:0,ion=total>0?outputTT*m.ion/total:0;u.surfaceLastFire={manual:true,spent:outputTT,gun,ion,cells:[{fit:id,module:m.module,energy:outputTT,gun,ion}]};return {ok:true,spent:outputTT,bank:banks[id]};}
 // First weapon heat source holding each module (as src.findIndex), per profile.
@@ -111904,21 +111938,47 @@ function surfaceMountArc(u,t,m,d,query){
 }
 function surfaceFleetFire(u,t,d){
  const query=surfaceFireQuery(u,t),control=fleetSystems(u).fire,hits={},shared={};let gun=0,ion=0,gunLanded=0,ionLanded=0;
- const chance=band=>hits[band]??(hits[band]=gunHitChance(u,t,d,GUN_BANDS[band]?.range||GUN_BANDS.long.range,control)),ruleChance=(r,band)=>hits['r'+r+band]??(hits['r'+r+band]=gunHitChance(u,t,d,r,control,gunSpreadRange(r,band)));let raw=0,rawInput=0;
+ const chance=band=>hits[band]??(hits[band]=gunHitChance(u,t,d,GUN_BANDS[band]?.range||GUN_BANDS.long.range,control)),ruleChance=(r,band)=>hits['r'+r+band]??(hits['r'+r+band]=gunHitChance(u,t,d,r,control,gunSpreadRange(r,band))),eyeChance=(r,band)=>hits['e'+r+band]??(hits['e'+r+band]=gunHitChance(u,t,d,r,0/* stage 2: by eye, as a ship without fire control */,gunSpreadRange(r,band)));let raw=0,rawInput=0;
  // 2026-11-24 A mount with gun rules lands the share of its bolt still there at d, with the scatter of a gun of its own reach.
- for(const m of u.p.surface.mounts){if(automaticPointDefenseEnabled(u)&&u.dualDefense&&m.dualPurpose&&(u.dualWeights?.[m.aaTier??0]??1)>=.5)continue;const state=surfaceMountState(u,m,shared),k=state.operable;if(!(k>0))continue;const a=surfaceMountArc(u,t,m,d,query),share=m.rule?gunShotShare(m.rule,d):1,g=m.gun*a*k*share,i=m.ion*a*k*share;raw+=(m.gun+m.ion)*a*k;rawInput+=(m.gun+m.ion)*a*k*(m.inputK>0?m.inputK:weaponInputFactor(u.p));gun+=g;ion+=i;const p=m.rule?ruleChance(m.rule.rangeM,m.band||'mid'):null,pi=m.rule&&i>0?ruleChance(m.rule.rangeM,'long'):p;gunLanded+=g*(p??chance(m.band||'mid'));ionLanded+=i*(pi??chance('long'));}
+ for(const m of u.p.surface.mounts){if(automaticPointDefenseEnabled(u)&&u.dualDefense&&m.dualPurpose&&(u.dualWeights?.[m.aaTier??0]??1)>=.5)continue;const state=surfaceMountState(u,m,shared),k=state.operable*mountFireGate(u,t,m,d)/* stage 2 */;if(!(k>0))continue;const a=surfaceMountArc(u,t,m,d,query),share=m.rule?gunShotShare(m.rule,d):1,g=m.gun*a*k*share,i=m.ion*a*k*share;raw+=(m.gun+m.ion)*a*k;rawInput+=(m.gun+m.ion)*a*k*(m.inputK>0?m.inputK:weaponInputFactor(u.p));gun+=g;ion+=i;const eye=m.controlled===false,p=m.rule?(eye?eyeChance(m.rule.rangeM,m.band||'mid'):ruleChance(m.rule.rangeM,m.band||'mid')):null,pi=m.rule&&i>0?(eye?eyeChance(m.rule.rangeM,'long'):ruleChance(m.rule.rangeM,'long')):p;gunLanded+=g*(p??chance(m.band||'mid'));ionLanded+=i*(pi??chance('long'));}
  return {gun,ion,cost:rawInput/* each mount's own input for what it fires (physics re-review 2026-11-25) */,gunHit:gun>0?gunLanded/gun:0,ionHit:ion>0?ionLanded/ion:0,fall:gun+ion>0?(gunLanded+ionLanded)/(gun+ion):0,runtime:true};
 }
-function surfacePowerStep(u,s,t,raw,dt,chargingW,volley=1){
- surfaceCapacitorSync(u);
- const mounts=u.p.surface.mounts||[],banks=surfaceBanks(u),factor=weaponInputFactor(u.p),shared={},state=mounts.map(m=>surfaceMountState(u,m,shared)),domain=m=>u.p.modules?.[m.module]?.domain||'main',domains=u.p.grid?.domains||[{id:'main',P:u.p.grid?.P||0}],kOf=m=>m.inputK>0?m.inputK:factor/* physics re-review 2026-11-25: the domain's power, the charge offered and each module's grant are kept as input; a mount turns input into charge by its own factor, so a laser beside turbolasers fills at its own rate and a turbolaser is charged its own input (a profile without inputK keeps the ship's mean) */,limits=new Map(domains.map(d=>[d.id,Math.max(0,powerDomainWatts(u,d.id))*dt/TT])),cellLimits=mounts.map((m,i)=>Math.max(0,m.power)*state[i].operable*state[i].capacitorK*dt/TT/kOf(m)/* what a mount can take in a step, as charge: its own charging rate over its own input factor, so that it fills as fast as it fires (m.gun) */);const offered=Math.max(0,chargingW)*dt/TT;let charge=offered;
+// 2026-11-29 stage 1b (docs/gun-power-heat-spec-2026-11-28.md, user「今撃つ砲の電力で配分する」「電力は抑えずに全部使う」): a turbolaser or an
+// ion cannon (a mount with `heat`) is charged without the cap of its rated power; the guns that need charge share what is offered in
+// proportion to the input of one volley (its shot energy), so guns that are not held up by heat fire at one interval. Of a fed gun's input
+// the share w(f) of its turret's fill is the turret's heat, the rest is charge; the turret sheds R_TURRET × V × f into the ship's weapon
+// heat each step and what its store cannot hold goes there at once. A firing gun fires what it has charged, the charge of this step
+// included (its store's one volley is only what it keeps between steps), so a gun that charges faster than a step still fires at its rate.
+// Every mount books its own firing heat here (the turret's shedding, or a laser's input × heatFrac); heatAccrue no longer adds it.
+function surfaceTurretHeat(u){return u.surfaceTurretHeatJ||(u.surfaceTurretHeatJ={});}/* named surface… so that combatClone copies it with the banks (regression review 2026-11-29: a plan committed twice shared its turrets' heat) */
+function surfaceTurretFill(u,m){if(!m.heat)return 0;const Q=GUN_HEAT.rTurret*m.heat.v*GUN_HEAT.tauS;return Q>0?clamp((surfaceTurretHeat(u)[m.id]||0)/Q,0,1):0;}
+function surfacePowerStep(u,s,t,raw,dt,chargingW,volley=1,manual=false){
+ if(!manual&&u.surfaceRoom)u.surfaceRoom=null;/* the trial's frame room ends with it (regression review 2026-11-29) */surfaceCapacitorSync(u);
+ const mounts=u.p.surface.mounts||[],banks=surfaceBanks(u),factor=weaponInputFactor(u.p),shared={},state=mounts.map(m=>surfaceMountState(u,m,shared)),domain=m=>u.p.modules?.[m.module]?.domain||'main',domains=u.p.grid?.domains||[{id:'main',P:u.p.grid?.P||0}],heatJ=surfaceTurretHeat(u),
+  loss=mounts.map(m=>m.heat?turretHeatLoss(m.heat.w0,surfaceTurretFill(u,m)):0),
+  kOf=i=>{const m=mounts[i],k=m.inputK>0?m.inputK:factor;return m.heat?k/Math.max(1e-9,1-loss[i]):k;}/* physics re-review 2026-11-25: a mount turns input into charge by its own factor; stage 1b: a fed gun's turret takes w(f) of the input as heat */,
+  limits=new Map(domains.map(d=>[d.id,Math.max(0,powerDomainWatts(u,d.id))*dt/TT])),cellLimits=mounts.map((m,i)=>m.heat?Infinity:Math.max(0,m.power)*state[i].operable*state[i].capacitorK*dt/TT/kOf(i)/* a laser: what it can take in a step at its own charging rate */),
+  weightOf=i=>{const m=mounts[i];return m.heat?Math.max(0,m.volleyTT||0)*kOf(i)*(share[i]>0?share[i]/* the input of one volley by its share of the arc (operable included) */:state[i].operable*(firing?1e-3:1)/* a gun that does not bear only tops up its volley */):Math.max(0,m.power)*state[i].operable;};
+ const offered=Math.max(0,chargingW)*dt/TT;let charge=offered,heatIn=0,turretIn=0,storedOut=0;
  // Grants already share their source and trunk with propulsion and cooling.
  // A full bank cannot lend its unused grant to a different electrical branch,
  // and repeated calls consume the same finite joule ledger.
  const grants=u.pw?.weaponInputs,moduleLimits=grants?new Map(Object.entries(u.pw.weaponInputRemainingJ||(u.pw.weaponInputRemainingJ=Object.fromEntries(Object.entries(grants).map(([id,W])=>[id,Number.isFinite(W)?Math.max(0,W)*Math.max(0,dt):0])))).map(([id,J])=>[+id,Number.isFinite(J)?Math.max(0,J)/TT:0])):null;
- const distribute=()=>{for(let pass=0;pass<4&&charge>0;pass++){const weights=mounts.map((m,i)=>banks[m.id]<state[i].effectiveCapacity-weaponEnergyEpsilon(state[i].effectiveCapacity)&&(limits.get(domain(m))||0)>0&&cellLimits[i]>0&&(!moduleLimits||(moduleLimits.get(m.module)||0)>0)?m.power*state[i].operable:0),sum=weights.reduce((a,b)=>a+b,0);if(!(sum>0))break;let spent=0;for(let i=0;i<mounts.length;i++){const m=mounts[i],name=domain(m),k=kOf(m),n=Math.min(Math.max(0,state[i].effectiveCapacity-banks[m.id]),charge*weights[i]/sum/k,(limits.get(name)||0)/k,cellLimits[i],moduleLimits?(moduleLimits.get(m.module)||0)/k:Infinity),input=n*k;banks[m.id]+=n;limits.set(name,Math.max(0,(limits.get(name)||0)-input));cellLimits[i]-=n;if(moduleLimits)moduleLimits.set(m.module,Math.max(0,(moduleLimits.get(m.module)||0)-input));spent+=input;}charge-=spent;if(!(spent>0))break;}};distribute();
- let spent=0,spentInput=0,gun=0,ion=0;const cells=[];if(t&&raw>0&&dt>0){const d=len(sub(t.pos,u.pos));for(let i=0;i<mounts.length;i++){const m=mounts[i],wanted=(automaticPointDefenseEnabled(u)&&u.dualDefense&&m.dualPurpose?1-(u.dualWeights?.[m.aaTier??0]??1):1)*(m.gun+m.ion)*surfaceMountArc(u,t,m,d)*state[i].operable*dt*Math.max(0,volley),amount=(banks[m.id]||0)>0&&(banks[m.id]||0)+weaponEnergyEpsilon(m.boltTT)>=Math.max(0,m.boltTT||0)?Math.min(Math.max(0,banks[m.id]),Math.max(0,wanted)):0,total=m.gun+m.ion;banks[m.id]-=amount;spent+=amount;spentInput+=amount*kOf(m);if(total>0&&amount>0){const g=amount*m.gun/total/dt,i=amount*m.ion/total/dt;gun+=g;ion+=i;cells.push({fit:m.id,module:m.module,energy:amount,gun:g,ion:i});}}}
- distribute();if(moduleLimits)for(const [mi,left] of moduleLimits)u.pw.weaponInputRemainingJ[mi]=left*TT;u.energy=mounts.reduce((n,m)=>n+Math.max(0,banks[m.id]||0),0);u.surfaceLastFire={spent,spentInput,gun,ion,cells,...(t?{targetPoint:t.pos.slice()}:{}),charged:(offered-charge)/factor/* the input accepted, in the ship's mean terms as its readers take it (x weaponInputFactor = the input) */,acceptedInputTT:offered-charge,unusedInputTT:charge};if(spent>0&&mounts.some(m=>m.trenchAggregate))u.trenchShotSerial=(u.trenchShotSerial||0)+1;return raw>0&&dt>0?clamp(spentInput/(raw*dt),0,1):0;
+ const firing=t&&raw>0&&dt>0,d0=firing?len(sub(t.pos,u.pos)):0,share=mounts.map((m,i)=>firing&&volley>0?clamp(mountFireGate(u,t,m,d0)/* stage 2 */*(automaticPointDefenseEnabled(u)&&u.dualDefense&&m.dualPurpose?1-(u.dualWeights?.[m.aaTier??0]??1):1)*surfaceMountArc(u,t,m,d0)*state[i].operable,0,1):0);
+ // A fed gun that bears on the target may take this step's charge on top of the volley it keeps, and fires it all.
+ // The trial's flown ship (manual) fires from its banks frame by frame: a fed gun faster than a frame keeps a frame's volleys.
+ const baseRoom=i=>manual&&mounts[i].heat?state[i].effectiveCapacity*Math.max(1,Math.ceil(dt/Math.max(1e-6,mounts[i].cycle||1))):state[i].effectiveCapacity;
+ let roomOf=baseRoom;u.surfaceRoom=manual?Object.fromEntries(mounts.filter(m=>m.heat).map(m=>[m.id,baseRoom(mounts.indexOf(m))])):null;
+ const distribute=()=>{for(let pass=0;pass<4&&charge>0;pass++){const weights=mounts.map((m,i)=>(roomOf(i)===Infinity||banks[m.id]<roomOf(i)-weaponEnergyEpsilon(roomOf(i)))&&(limits.get(domain(m))||0)>0&&cellLimits[i]>0&&(!moduleLimits||(moduleLimits.get(m.module)||0)>0)?weightOf(i):0),sum=weights.reduce((a,b)=>a+b,0);if(!(sum>0))break;let spent=0;for(let i=0;i<mounts.length;i++){if(!(weights[i]>0))continue;const m=mounts[i],name=domain(m),k=kOf(i),n=Math.min(Math.max(0,roomOf(i)-banks[m.id]),charge*weights[i]/sum/k,(limits.get(name)||0)/k,cellLimits[i],moduleLimits?(moduleLimits.get(m.module)||0)/k:Infinity),input=n*k;banks[m.id]+=n;storedOut+=n;limits.set(name,Math.max(0,(limits.get(name)||0)-input));cellLimits[i]-=n;if(moduleLimits)moduleLimits.set(m.module,Math.max(0,(moduleLimits.get(m.module)||0)-input));spent+=input;
+   if(m.heat){const J=input*loss[i]*TT;heatJ[m.id]=(heatJ[m.id]||0)+J;turretIn+=J;}else heatIn+=input*(m.heatFrac??u.p.weaponWaste??HEAT.waste.weapon)*TT;}charge-=spent;if(!(spent>0))break;}};
+ if(firing)roomOf=i=>mounts[i].heat&&share[i]>0?Infinity:baseRoom(i);
+ distribute();roomOf=baseRoom;
+ let spent=0,spentInput=0,gun=0,ion=0;const cells=[];if(firing){for(let i=0;i<mounts.length;i++){const m=mounts[i],have=Math.max(0,banks[m.id]||0),ready=have>0&&have+weaponEnergyEpsilon(m.boltTT)>=Math.max(0,m.boltTT||0),wanted=m.heat?(share[i]>0?have:0)/* a fed gun fires what it has charged; its share of the arc set its share of the power */:share[i]*(m.gun+m.ion)*dt*Math.max(0,volley),amount=ready?Math.min(have,Math.max(0,wanted)):0,total=m.gun+m.ion;banks[m.id]-=amount;spent+=amount;spentInput+=amount*(m.inputK>0?m.inputK:factor);if(total>0&&amount>0){const g=amount*m.gun/total/dt,i2=amount*m.ion/total/dt;gun+=g;ion+=i2;cells.push({fit:m.id,module:m.module,energy:amount,gun:g,ion:i2});}}}
+ distribute();
+ // The turrets shed their heat to the ship (R_TURRET × V × f); a store over full passes the excess at once.
+ let shed=0;for(const m of mounts){if(!m.heat)continue;const Q=GUN_HEAT.rTurret*m.heat.v*GUN_HEAT.tauS,q=Math.max(0,heatJ[m.id]||0),over=Math.max(0,q-Q),f=Q>0?clamp((q-over)/Q,0,1):0,out=Math.min(q-over,GUN_HEAT.rTurret*m.heat.v*f*Math.max(0,dt))+over;heatJ[m.id]=q-out;shed+=out;}
+ const h=heatOf(u);if(h&&dt>0)h.e.weapon=(h.e.weapon||0)+heatIn+shed;u.surfaceWeaponHeatBooked=true;{const inJ=(offered-charge)*TT,share=inJ>0?(heatIn+turretIn)/inJ:NaN;if(Number.isFinite(share))u.surfaceWeaponHeatShare=clamp(share,0,GUN_HEAT.wMax);}/* the heat this step's input will make (the turrets' losses at their fill, a laser's heatFrac) per joule, for the next step's heat budget; bounded (physics re-review 2026-11-29) */
+ if(moduleLimits)for(const [mi,left] of moduleLimits)u.pw.weaponInputRemainingJ[mi]=left*TT;u.energy=mounts.reduce((n,m)=>n+Math.max(0,banks[m.id]||0),0);u.surfaceLastFire={spent,spentInput,gun,ion,cells,...(t?{targetPoint:t.pos.slice()}:{}),charged:(offered-charge)/factor/* the input accepted, in the ship's mean terms as its readers take it (x weaponInputFactor = the input) */,acceptedInputTT:offered-charge,unusedInputTT:charge,turretHeatJ:shed,laserHeatJ:heatIn,storedTT:storedOut/* what the banks gained (the input less its loss to the turrets' heat) */};if(spent>0&&mounts.some(m=>m.trenchAggregate))u.trenchShotSerial=(u.trenchShotSerial||0)+1;return raw>0&&dt>0?clamp(spentInput/(raw*dt),0,1):0;
 }
 function surfaceRayHit(u,from,aim){const shell=surfaceShellBVH(u.p);if(!shell)return null;const a=hullLocal(u,from),b=hullLocal(u,aim||u.pos),d=norm(sub(b,a)),t=surfaceCachedRay(shell,a,d);return t==null?null:surfaceAdd(a,d,t);}
 // One armour load algorithm serves the semantic patches and the legacy derived
@@ -112367,7 +112427,7 @@ function deserialize(o,internalOptions=null){
   if(o.hull?.start!=null)s.hull.start=finite(o.hull.start,0,.6,0);
   for(const k of ['chineHeight','keelWidth'])if(o.hull?.[k]!=null)s.hull[k]=finite(o.hull[k],k==='chineHeight'?.2:0,k==='chineHeight'?.95:.98,k==='chineHeight'?.5:0);
   if(o.hull?.maxAt!=null)s.hull.maxAt=finite(o.hull.maxAt,.05,.9,.3);
-  for(const p of s.parts){const q=o.parts.find(q=>q.id===p.id);for(const [k,lo,hi,d] of [['arcInner',.05,.95,.65],['arcStart',-180,180,30],['arcSweep',5,360,300]])if(q[k]!=null)p[k]=finite(q[k],lo,hi,d);if(q.label)p.label=String(q.label).slice(0,80);if((p.k==='shield'||p.k==='localShield')&&Number.isFinite(q.shieldDissipationW)&&q.shieldDissipationW>=0)p.shieldDissipationW=q.shieldDissipationW;if(Array.isArray(q.room)&&q.room.length===3&&(PARTS[p.k].shape==='cube'||p.k==='aux'||p.k==='gen'/* v25: a main reactor may be a room as an auxiliary one may (the Acclamator's plant under the terraces) */||p.k==='inertial'||p.k==='repulsor'/* 2026-11-20 the ships' distributed repulsorlifts are rooms: without their sizes a reloaded design had them back as spheres of the same volume, overlapping one another (the stored rows gave Imperial I 0.01% of its lift) */))setRoomSize(p,q.room.map((v,i)=>finite(v,.02,DESIGN_LIMITS.partSize,40)));
+  for(const p of s.parts){const q=o.parts.find(q=>q.id===p.id);for(const [k,lo,hi,d] of [['arcInner',.05,.95,.65],['arcStart',-180,180,30],['arcSweep',5,360,300]])if(q[k]!=null)p[k]=finite(q[k],lo,hi,d);if(q.label)p.label=String(q.label).slice(0,80);if(p.k==='localField'&&Number.isInteger(q.fieldSensorId)&&q.fieldSensorId>0)p.fieldSensorId=q.fieldSensorId/* 2026-11-29 the dome a local field is tied to */;if((p.k==='shield'||p.k==='localShield')&&Number.isFinite(q.shieldDissipationW)&&q.shieldDissipationW>=0)p.shieldDissipationW=q.shieldDissipationW;if(Array.isArray(q.room)&&q.room.length===3&&(PARTS[p.k].shape==='cube'||p.k==='aux'||p.k==='gen'/* v25: a main reactor may be a room as an auxiliary one may (the Acclamator's plant under the terraces) */||p.k==='inertial'||p.k==='repulsor'/* 2026-11-20 the ships' distributed repulsorlifts are rooms: without their sizes a reloaded design had them back as spheres of the same volume, overlapping one another (the stored rows gave Imperial I 0.01% of its lift) */))setRoomSize(p,q.room.map((v,i)=>finite(v,.02,DESIGN_LIMITS.partSize,40)));
     for(const k of ['aftWidth','foreWidth'])if(q[k]!=null)p[k]=finite(q[k],.03,2,1);
     if(q.loft){if(!Array.isArray(q.loft)||q.loft.length<2||q.loft.length>32)throw new Error('ロフト断面は2〜32個にしてください');p.loft=q.loft.map(a=>[finite(a?.[0],0,1,0),finite(a?.[1],.02,2,1),finite(a?.[2],.03,1.5,1),finite(a?.[3],0,1,0),...(a?.length>4?[finite(a[4],-2,2,0)]:[])]).sort((a,b)=>a[0]-b[0]);if(p.loft.some((a,i)=>a[3]>=a[2]||(i&&a[0]-p.loft[i-1][0]<.002)))throw new Error('ロフトの断面位置か上下寸法が不正です');p.loft[0][0]=0;p.loft.at(-1)[0]=1;}
     if(Array.isArray(q.skinAxial)&&q.skinAxial.length===3&&q.skinAxial.every(v=>Number.isFinite(v)&&v>0&&v<=10000))p.skinAxial=q.skinAxial.slice();
@@ -113743,7 +113803,7 @@ for(const k of ['itl','trc']){FITS[k].evidence='ゲーム用仮定';/* assumptio
 // fitting `ctorp` placed from now on: a cylinder 0.24 m across and 1.2 m long (the missile launcher's size), 0.23 t. The craft catalogue no
 // longer offers the separate missile launcher (`cmsl`); one saved in a design stays as it is.
 const CRAFT_SLIM=Object.freeze({ctorp:Object.freeze({fm:1.2,wm:.24,hm:.24,mass:.23,tube:true}),cpylon:Object.freeze({fm:.6,wm:.08,hm:.12,mass:.0075})}),CRAFT_LAUNCHER_SLIM=CRAFT_SLIM.ctorp;
-function fitSpec(f){f=migrateWeaponFit(f);let d=FITS[f.k];if(f.oneRound===true&&CRAFT_SLIM[f.k]){const q=CRAFT_SLIM[f.k];d={...d,...q,r:Math.max(q.fm??d.fm,q.wm)/2};}if(d?.outputClass&&(d.fixed||f.boreM>0||f.barrelM>0||f.rateHz>0||f.nozzle))d=craftLaserSpec(d,f);if(d?.outputClass&&f.ionBoxM3>0)d=craftIonSpec(d,f);if(isTrenchBatteryGroup(f)){const count=f.aggregateCount;d={...d,mass:d.mass*count,cost:d.cost*count,crew:d.crew*count,power:d.power*count,tt:d.tt?d.tt*count:undefined,ion:d.ion?d.ion*count:undefined,aa:d.aa?d.aa*count:undefined,barrels:Math.max(1,d.barrels||1)*count};}if(isBroadsideBattery(f)){const q=broadsideBatteryConfig(f),source=FITS[{'70TT':'refVen','40TT':'single40','500GT':'single500','200GT':'single200'}[q.caliber]],perGun=1/Math.max(1,source.barrels||1);d={...d,barrels:q.guns,boltTT:q.boltTT,tt:q.volleyTT,ion:0,cycle:q.cycle,power:q.power,mass:300+source.mass*perGun*q.guns,crew:2+Math.ceil(source.crew*perGun*q.guns),cost:20000+source.cost*perGun*q.guns,batteryCaliber:q.caliber,batteryGuns:q.guns};}if(isShipLauncher(f)){const q=shipLauncherConfig(f);d={...d,msl:launcherRound(f).tt*q.cells,...(q.heavy?{fm:HEAVY_LAUNCHER.depth,hm:q.spaced?HEAVY_LAUNCHER.cell+q.rowSpacing*(q.rows-1):HEAVY_LAUNCHER.cell*q.rows,wm:q.spaced?HEAVY_LAUNCHER.cell+q.colSpacing*(q.cols-1):HEAVY_LAUNCHER.cell*q.cols,r:(q.spaced?Math.max(HEAVY_LAUNCHER.depth,HEAVY_LAUNCHER.cell+q.colSpacing*(q.cols-1),HEAVY_LAUNCHER.cell+q.rowSpacing*(q.rows-1)/* spaced rows can be taller than the box is wide (regression review) */):Math.max(HEAVY_LAUNCHER.depth,HEAVY_LAUNCHER.cell*q.cols))/2,mass:SHIP_TORPEDO.mass*HEAVY_LAUNCHER.massK*q.cells,cost:FITS.shipMsl.cost*HEAVY_LAUNCHER.costK*q.cells,power:FITS.shipMsl.power*HEAVY_LAUNCHER.costK*q.cells}:{fm:2.4,hm:.9*q.rows,wm:.9*q.cols,r:Math.max(2.4,.9*q.cols)/2,mass:FITS.shipMsl.mass*q.cells,cost:FITS.shipMsl.cost*q.cells,power:FITS.shipMsl.power*q.cells}),store:{...FITS.shipMsl.store,slots:(q.perCell||6)*q.cells},missileSalvo:q.cells};}const s=f.scale||1;if(s===1)return d;const k=s*s*s,energyScale=d.fixedPerBarrelEnergy?1:k;return {...d,fm:d.fm*s,wm:d.wm*s,hm:d.hm*s,r:d.r*s,mass:d.mass*k,crew:Math.ceil(d.crew*k),cost:d.cost*k,tt:d.tt?d.tt*energyScale:undefined,ion:d.ion?d.ion*energyScale:undefined,power:d.power*energyScale,aa:d.aa?d.aa*s*s:undefined};}
+function fitSpec(f){f=migrateWeaponFit(f);let d=FITS[f.k];if(f.oneRound===true&&CRAFT_SLIM[f.k]){const q=CRAFT_SLIM[f.k];d={...d,...q,r:Math.max(q.fm??d.fm,q.wm)/2};}if(d?.outputClass&&(d.fixed||f.boreM>0||f.barrelM>0||f.rateHz>0||f.nozzle||d.craft&&CRAFT_LASER_GEOMETRY[canonicalWeaponKind(f.k)]&&!(f.ionBoxM3>0)/* 2026-11-29 (physics review): a craft turret with no settings of its own fires at 4 Hz too */))d=craftLaserSpec(d,f);if(d?.outputClass&&f.ionBoxM3>0)d=craftIonSpec(d,f);if(isTrenchBatteryGroup(f)){const count=f.aggregateCount;d={...d,mass:d.mass*count,cost:d.cost*count,crew:d.crew*count,power:d.power*count,tt:d.tt?d.tt*count:undefined,ion:d.ion?d.ion*count:undefined,aa:d.aa?d.aa*count:undefined,barrels:Math.max(1,d.barrels||1)*count};}if(isBroadsideBattery(f)){const q=broadsideBatteryConfig(f),source=FITS[{'70TT':'refVen','40TT':'single40','500GT':'single500','200GT':'single200'}[q.caliber]],perGun=1/Math.max(1,source.barrels||1);d={...d,barrels:q.guns,boltTT:q.boltTT,tt:q.volleyTT,ion:0,cycle:q.cycle,power:q.power,mass:300+source.mass*perGun*q.guns,crew:2+Math.ceil(source.crew*perGun*q.guns),cost:20000+source.cost*perGun*q.guns,batteryCaliber:q.caliber,batteryGuns:q.guns};}if(isShipLauncher(f)){const q=shipLauncherConfig(f);d={...d,msl:launcherRound(f).tt*q.cells,...(q.heavy?{fm:HEAVY_LAUNCHER.depth,hm:q.spaced?HEAVY_LAUNCHER.cell+q.rowSpacing*(q.rows-1):HEAVY_LAUNCHER.cell*q.rows,wm:q.spaced?HEAVY_LAUNCHER.cell+q.colSpacing*(q.cols-1):HEAVY_LAUNCHER.cell*q.cols,r:(q.spaced?Math.max(HEAVY_LAUNCHER.depth,HEAVY_LAUNCHER.cell+q.colSpacing*(q.cols-1),HEAVY_LAUNCHER.cell+q.rowSpacing*(q.rows-1)/* spaced rows can be taller than the box is wide (regression review) */):Math.max(HEAVY_LAUNCHER.depth,HEAVY_LAUNCHER.cell*q.cols))/2,mass:SHIP_TORPEDO.mass*HEAVY_LAUNCHER.massK*q.cells,cost:FITS.shipMsl.cost*HEAVY_LAUNCHER.costK*q.cells,power:FITS.shipMsl.power*HEAVY_LAUNCHER.costK*q.cells}:{fm:2.4,hm:.9*q.rows,wm:.9*q.cols,r:Math.max(2.4,.9*q.cols)/2,mass:FITS.shipMsl.mass*q.cells,cost:FITS.shipMsl.cost*q.cells,power:FITS.shipMsl.power*q.cells}),store:{...FITS.shipMsl.store,slots:(q.perCell||6)*q.cells},missileSalvo:q.cells};}const s=f.scale||1;if(s===1)return d;const k=s*s*s,energyScale=d.fixedPerBarrelEnergy?1:k;return {...d,fm:d.fm*s,wm:d.wm*s,hm:d.hm*s,r:d.r*s,mass:d.mass*k,crew:Math.ceil(d.crew*k),cost:d.cost*k,tt:d.tt?d.tt*energyScale:undefined,ion:d.ion?d.ion*energyScale:undefined,power:d.power*energyScale,aa:d.aa?d.aa*s*s:undefined};}
 
 // Licensed mesh skins and reusable modules. Internal systems remain independent.
 // v24 The Executor-only bridge and domes are retired (docs/executor-stl-rebuild.md). Their mesh data stays
@@ -114588,7 +114648,7 @@ function settleMissileMounts(ship){if(!ship.fits.some(f=>FITS[f.k]?.msl&&missile
 function missileStatus(ship,invalid=new Set()){const byFit={};for(const p of missileCells(ship)){const V=partVolume(p),ratio=invalid.has(p.id)?0:clamp(V/Math.max(1e-9,p.requiredVolume),0,1);byFit[p.weaponId]={id:p.id,volume:V,required:p.requiredVolume,ratio,blocked:invalid.has(p.id)};}return byFit;}
 function chargingStatus(ship,invalid=new Set()){
  const byFit={},parts=new Map(weaponCapacitors(ship).flatMap(p=>p.weaponIds?p.weaponIds.map(id=>[id,p]):[[p.weaponId,p]])),ready=turretAllocationReady(ship);
- for(const f of ship.fits){if(!needsCapacitor(f)||f.float)continue;const p=parts.get(f.id),a=turretCompartment(ship,f,ready),blocked=!!p&&invalid.has(p.id),internalVolume=p&&!blocked&&ready&&p._allocationReady?Math.min(a.internalRequired,partVolume(p)*(isTrenchBatteryGroup(f)?weaponChargeSpec(f).targetVolume/Math.max(1e-9,p.targetVolume):1)):0,volume=Math.min(a.plannedVolume,a.housingUsed+internalVolume),q=weaponChargeSpec(f);byFit[f.id]={...a,id:p?.id??null,internalVolume,internalOccupiedVolume:a.embeddedVolume+internalVolume,volume,ratio:clamp(volume/Math.max(1e-9,q.volleyVolume),0,1),capacityRatio:clamp(volume/Math.max(1e-9,q.targetVolume),0,1),storedTT:volume*q.ttPerM3,blocked};}
+ for(const f of ship.fits){if(!needsCapacitor(f)||f.float)continue;const p=parts.get(f.id),a=turretCompartment(ship,f,ready),blocked=!!p&&invalid.has(p.id),internalVolume=p&&!blocked&&ready&&p._allocationReady?Math.min(a.internalRequired,partVolume(p)*(isTrenchBatteryGroup(f)?weaponChargeSpec(f).targetVolume/Math.max(1e-9,p.targetVolume):1)):0,volume=Math.min(a.plannedVolume,a.housingUsed+internalVolume),q=weaponChargeSpec(f);const fed=fitSpec(f).gunRule?.kind!=='laser'/* 2026-11-28 stage 1a (docs/gun-power-heat-spec-2026-11-28.md): a turbolaser's or ion cannon's room no longer sets its power or what it holds; each holds one volley (★) and fires at the power the ship shares out. The point-defence gas room keeps its rule. */;byFit[f.id]={...a,id:p?.id??null,internalVolume,internalOccupiedVolume:a.embeddedVolume+internalVolume,volume,ratio:fed?1:clamp(volume/Math.max(1e-9,q.volleyVolume),0,1),capacityRatio:fed?1:clamp(volume/Math.max(1e-9,q.targetVolume),0,1),storedTT:fed?q.volleyTT:volume*q.ttPerM3,blocked};}
  return byFit;
 }
 function outfittingStats(ship,S){
@@ -115380,6 +115440,67 @@ function gunModelBarrels(d){
   return {bore,outer:b.outerRadiusM>0?2*b.outerRadiusM:bore,length,full:full(b)/* a laser's barrel: root to muzzle as drawn */};});
 }
 function gunRuleKind(k,d){if((d.ion||0)>0)return 'ion';return /^pd$|^monCalPD$|^twin6MT$|^single500MT$/.test(k)?'laser':'turbolaser';/* 2026-11-25 (user「レーザーとターボレーザーの違いは『砲身のみでガスを別で置く』か『給電用の艦内区画が出来る』にして」「CR-90の単装中レーザーを軽ターボレーザー(100MT) 2連装と同じモデルの4連装は中ターボレーザー(200GT)に ハンマーヘッドは2連装中レーザーのみ200MTの軽ターボレーザーに」): single6MT, twin500MT, quad500MT and sphyrnaTwin500MT are turbolasers again, at the shots of GUN_RULES.turbolaserShot; their models are not changed. Earlier: *//* 2026-11-24 (user「500MT系は変えずに、『重レーザー』に変更。この口径通りのレーザーにして」): the corvettes' 500MT guns are heavy lasers by their drawn bores */}
+// 2026-11-28 (user decisions, docs/gun-power-heat-spec-2026-11-28.md, stage 1a): a turbolaser's or ion cannon's rate comes from the power
+// it can take, not from a charging room. A shot costs its charge plus a compression surcharge for its range (COMPRESSION_PER_10KM of
+// the charge per 10 km, ★). The turret's loss rises with its heat: w(f) = w0 + (W_MAX − w0) f², and the turret sheds R_TURRET × V × f
+// to the ship's cooling (V the volume its model encloses). The power it can take for ever is where heat in meets heat out:
+// P* = R_TURRET V ÷ (2 √(w0 (W_MAX − w0))), at fill √(w0 ÷ (W_MAX − w0)) and loss 2 w0. That is the gun's rated power: the ship shares
+// its plant among the guns firing in proportion to it. R_TURRET (★) is set so the ISD 175 TT twin turret, at the power it had
+// before this change (5.62e23 W), held a fill of 0.5. The gas change after each shot and the cartridge change are gone (user「ガスの
+// 交換時間は無くす」); the point-defence cartridge is a rule of its own and stays.
+const GUN_HEAT=Object.freeze({compressionPer10Km:.1,wMax:.5,rTurret:9.53e18/* W per m³ of turret model per unit fill (★) */,minVolumeM3:1,tauS:10/* 2026-11-29 stage 1b: the turret's heat store, τ seconds of its shedding at full fill (★) */});
+const TURRET_MODEL_VOLUME=new Map();
+function turretModelVolume(d){
+ const id=d?.asset,key=id||'';if(TURRET_MODEL_VOLUME.has(key))return TURRET_MODEL_VOLUME.get(key);let V=0;
+ try{const a=REFERENCE_ASSETS[id],m=a&&decodeReference(id);if(m&&Array.isArray(a.c)&&Array.isArray(a.size)){
+  const s=[(d.fm||a.size[0])/a.size[0],(d.hm||a.size[1])/a.size[1],(d.wm||a.size[2])/a.size[2]],P=i=>[(a.c[0]+m.pos[i*3]*a.size[0])*s[0],(a.c[1]+m.pos[i*3+1]*a.size[1])*s[1],(a.c[2]+m.pos[i*3+2]*a.size[2])*s[2]];
+  const tri=t=>{const p=P(m.idx[t]),q=P(m.idx[t+1]),r=P(m.idx[t+2]);return (p[0]*(q[1]*r[2]-q[2]*r[1])-p[1]*(q[0]*r[2]-q[2]*r[0])+p[2]*(q[0]*r[1]-q[1]*r[0]))/6;};
+  const comps=(a.components||[]).filter(c=>Number.isFinite(c.firstIndex)&&c.indices>0);
+  if(comps.length)for(const c of comps){let v=0;for(let t=c.firstIndex;t<c.firstIndex+c.indices;t+=3)v+=tri(t);V+=Math.abs(v);}
+  else{let v=0;for(let t=0;t<m.idx.length;t+=3)v+=tri(t);V=Math.abs(v);}}}catch(e){V=0;}
+ if(!(V>0))V=(d.fm||0)*(d.wm||0)*(d.hm||0)*.3/* no model: a third of its box (★) */;
+ V=Math.max(GUN_HEAT.minVolumeM3,V);TURRET_MODEL_VOLUME.set(key,V);return V;}
+// 2026-11-29 stage 1b (docs/gun-power-heat-spec-2026-11-28.md): a turbolaser's or ion cannon's turret keeps its heat in battle. Its
+// store holds R_TURRET × V × τ (τ = GUN_HEAT.tauS ★); at fill f its loss is w(f) = w0 + (W_MAX − w0) f² and it sheds R_TURRET × V × f
+// to the ship's cooling. V is taken back from the gun's rated power (V = P* × 2√(w0 (W_MAX − w0)) ÷ R_TURRET), so a battery of N guns,
+// a scaled gun and a broadside battery keep the power they are rated at; for a plain turret it is its model's volume.
+function turretHeatMount(d){const r=d?.gunRule;if(!r||d.craft||d.outputClass||r.kind==='laser'||!(r.coldLoss>=0)||!((d.power||0)>0))return {};const w0=r.coldLoss,a=Math.max(1e-9,GUN_HEAT.wMax-w0);return {heat:{v:d.power*2*Math.sqrt(Math.max(1e-9,w0)*a)/GUN_HEAT.rTurret,w0}};}
+// 2026-11-29 gun stage 2 (docs/gun-power-heat-spec-2026-11-28.md; user「管制容量の単位は砲塔」「管制容量はインペリアル級でちょうど点防御以外の全てが受けれる形に」
+// 「射撃管制区画は艦橋の管制枠の強化をする形」「構造物の管制装置(670)は3門で」「ISD-72xのサイズで4門の統制。2つで8門」「基本的に1番大きい砲が統制射撃出来てれば良い」
+// 「艦橋・指揮所があれば 1 基」「CR-90 … 艦橋1、レーダー1」): a ship directs the fire of so many turrets. Every ship has one (its bridge or command post, or the
+// command built into it); fire-control rooms add one for every FC.fcRoomM3 of their volume and the ISD-type spherical sensor domes one for every
+// FC.domeM3 of an outside sensor's volume (the two are the ISD's own: its two fire-control rooms of 52,800 m³ raise its bridge from 1 to 8, an ISD-72x dome of 31,527 m³ directs 4);
+// the devices named in FC.devices and the hulls in FC.hulls add their own count. The ISD comes to 1 + 7 + 8 + 3 = 19, all its guns but the point
+// defence. The largest guns (by the energy of a volley) are directed first. A gun not directed fires by eye only, out to FC.visualM (user「管制を受けない砲は、
+// 目視で約 2 km まで撃つ」), at the spread of a ship without fire control, and draws no power beyond its one volley while its target is farther.
+const FIRE_CONTROL=Object.freeze({base:1,fcRoomM3:52800/7,domeM3:31527/4,domeAssets:Object.freeze(['isd_sensor_port','isd_sensor_stbd']),devices:Object.freeze({'前部張出甲板・鍔付き中央円筒機器':3}),hulls:Object.freeze({cr90_stl_hull:1}),visualM:2000/* ★ about 2 km */});
+// 2026-11-29 (user「イオン砲はオンオフできるといい」; AI「敵が敗走しようとするときとか拿捕を試みるとき、敵のシールドが明らかに破れてると判断するとき」; 「ミュニファスントの
+// 艦首砲は管制砲で自動砲撃は無し。なのでオンにしないと発射できない」「AI は艦を狙うときにオン」): a ship's ion guns and its switched guns follow its order
+// (order.ion / order.heavy: 'auto', 'on' or 'off'). A gun that is off takes no power beyond its one volley.
+const GUN_SWITCH=Object.freeze({modes:Object.freeze(['auto','on','off']),manualFire:Object.freeze(['munBow']),ionShieldBroken:.1/* ★ a field under a tenth of its ceiling is plainly down */});
+// A sensor directs fire when it stands outside the hull (user 2026-11-29「ヴェネターの球状センサーの外容積もカウントして」): the ISD-type domes and
+// any other sensor whose centre is outside the hull's envelope, by its outer volume; the processing rooms inside the hull and the tractor-beam
+// control (isd_tractor_*) do not.
+function fireControlSensor(ship,q){if(FIRE_CONTROL.domeAssets.includes(q.skinAsset))return true;if(/^isd_tractor/.test(q.skinAsset||''))return false;try{return !insideOriginalEnvelope(ship,q.c);}catch(e){return false;}}
+function fireControlTurrets(ship){
+ let n=FIRE_CONTROL.base,fc=0;for(const q of ship.parts||[]){if(q.surfaceUnplaced)continue;const V=()=>{try{return partVolume(q);}catch(e){return 0;}};
+  if(q.k==='firecontrol')fc+=V();else if(q.k==='sensor'&&fireControlSensor(ship,q))n+=Math.floor(V()/FIRE_CONTROL.domeM3+1e-3);
+  if(q.label&&Object.hasOwn(FIRE_CONTROL.devices,q.label))n+=FIRE_CONTROL.devices[q.label];if(q.skinAsset&&Object.hasOwn(FIRE_CONTROL.hulls,q.skinAsset))n+=FIRE_CONTROL.hulls[q.skinAsset];}
+ return n+Math.floor(fc/FIRE_CONTROL.fcRoomM3+1e-3)/* volumes are measured from meshes: 31,526.997 m³ is the ISD dome */;
+}
+// The mounts the ship directs (largest volley first, the point defence left out), its switched guns marked.
+function assignFireControl(ship,p){const mounts=p.surface?.mounts;if(!mounts?.length)return;const byFit=new Map((ship.fits||[]).map(f=>[f.id,f])),N=fireControlTurrets(ship);p.fireControlTurrets=N;
+ const guns=mounts.filter(m=>{const f=byFit.get(m.id),d=f&&fitSpec(f);return d&&!d.msl&&(m.gun+m.ion>0)&&!weaponRoles(d).pointDefense/* the point defence is its own (automatic interception) and outside the count: 「点防御以外の全て」 */;}).sort((a,b)=>(b.volleyTT||0)-(a.volleyTT||0)||String(a.id).localeCompare(String(b.id)));
+ let left=N;for(const m of guns){const count=m.trenchAggregate?Math.max(1,m.aggregateCount||1):1;if(left>=count){m.controlled=true;left-=count;}else m.controlled=false;const f=byFit.get(m.id);if(f&&GUN_SWITCH.manualFire.includes(canonicalWeaponKind(f.k)))m.manualFire=true;}
+ p.fireControlDirected=guns.filter(m=>m.controlled).length;
+}
+// Whether a mount may fire at t this step (and draw power for it): its switch and, for a gun not directed, the range it sees.
+function gunSwitchOn(u,kind,t){const o=u?.order?.[kind]||'auto';if(o==='on')return true;if(o==='off')return false;if(!t)return true;
+ if(kind==='heavy')return !craftUnit(t);
+ return !!t.jump||!!(u.tractor?.mode==='capture'&&u.tractor?.target===t.id)||!!(t.boarding&&t.boarding.by===u.id)||!(t.shieldMax>0)||t.shield/t.shieldMax<GUN_SWITCH.ionShieldBroken;}
+function mountFireGate(u,t,m,d){if(!m||!t)return 1;if(m.ion>0&&!(m.gun>0)&&!gunSwitchOn(u,'ion',t))return 0;if(m.manualFire&&!gunSwitchOn(u,'heavy',t))return 0;if(m.controlled===false&&d>FIRE_CONTROL.visualM)return 0;return 1;}
+function turretHeatLoss(w0,f){return w0+(GUN_HEAT.wMax-w0)*f*f;}
+function turretRatedPower(V,w0){const a=Math.max(1e-9,GUN_HEAT.wMax-w0),w=Math.max(1e-9,w0);return {powerW:GUN_HEAT.rTurret*V/(2*Math.sqrt(w*a)),fill:Math.sqrt(w/a),loss:2*w};}
 function applyGunRules(){
  for(const [k,d] of Object.entries(FITS)){
   if(d.cat!=='w'||d.craft||d.fixed&&!d.asset||d.msl||!(d.barrels>0)||!((d.tt||0)+(d.ion||0)>0)||!d.asset)continue;
@@ -115402,9 +115523,9 @@ function applyGunRules(){
    // bore)², each at least 1 (★ the two factors are ours: the length short in proportion, the bore by its area, as the
    // compression ratio is). The feed compartment grows by the same factor (weaponChargeSpec). It was: no hold at all.
    const coilShortK=kind==='ion'?1:Math.max(1,least/Math.max(1e-6,length)),boreShortK=kind==='ion'||!(drawn>0)?1:Math.max(1,(R.minBore/drawn)**2),feedK=coilShortK*boreShortK,holdM=turbolaserHoldM(kt,bore,Math.max(length,kind==='ion'?length:least));
-   const c=length/R.chargeLen,shotCharge=bolt*(1+c)*feedK,defaultVolume=bolt*n/CHARGE_TT_M3,rate=kind==='ion'?GUN_RULES.ion.chargePerM3*(d.fm*d.wm*d.hm+defaultVolume):R.chargePerM3*defaultVolume*feedK,chargeInterval=shotCharge/rate,gunRangeM=kind==='ion'?holdM:holdM+R.fadeM*Math.log(Math.max(1,kt/R.minKt)),gasS=kind==='turbolaser'?GUN_RULES.gas.baseS*gunRangeM/GUN_RULES.gas.baseRangeM:0,shots=kind==='turbolaser'?GUN_RULES.gas.cartridge[k]||0:0,interval=shots>0?chargeInterval+gasS/* a cartridge gun: N shots at the charge time, then N gas changes one after another */:chargeInterval+gasS/n/* each barrel's own period is its charge time (n turret shots) plus its gas change; the turret's shots come n to that period */,meanRate=shotCharge/interval,over=(1+c)*feedK-1;
-   rule={kind,boreM:bore,...(drawn>0&&drawn<bore?{drawnBoreM:drawn}:{}),barrelM:length,leastCoilM:least,shotKt:kt,holdM,rangeM:kind==='ion'?holdM:holdM+R.fadeM*Math.log(Math.max(1,kt/R.minKt)),shotChargeTT:shotCharge,chargeRateTT:meanRate,intervalS:interval,cycle:interval*n,...(gasS>0?{gasS,chargeIntervalS:chargeInterval,chargeRatePeakTT:rate}:{}),...(shots>0?{cartridgeShots:shots,fireS:chargeInterval*n,burstVolleys:shots/n,burstS:shots*chargeInterval,rechargeS:shots*gasS}:{}),heatFrac:R.heat*over/(1+over),...(feedK>1?{feedK,coilShortK,boreShortK}:{})};
-   d.cycle=rule.cycle;d.power=meanRate*TT;
+   const c=length/R.chargeLen,gunRangeM=kind==='ion'?holdM:holdM+R.fadeM*Math.log(Math.max(1,kt/R.minKt)),compression=1+GUN_HEAT.compressionPer10Km*gunRangeM/10000,shotCharge=bolt*(1+c)*feedK*compression,over=(1+c)*feedK*compression-1,w0=R.heat*over/(1+over),V=turretModelVolume(d),rated=turretRatedPower(V,w0),meanRate=rated.powerW/TT/* the charge rate is the rated input, as the room's rate was (power = chargeRateTT × TT); the loss at that rate, 2 w0, is the heat share below (heatFrac), the way the gun's loss has always been booked */,interval=shotCharge/meanRate,gasS=0,shots=0;
+   rule={kind,boreM:bore,...(drawn>0&&drawn<bore?{drawnBoreM:drawn}:{}),barrelM:length,leastCoilM:least,shotKt:kt,holdM,rangeM:gunRangeM,shotChargeTT:shotCharge,compression,chargeRateTT:meanRate,intervalS:interval,cycle:interval*n,turretVolumeM3:V,ratedPowerW:rated.powerW,heatFill:rated.fill,coldLoss:w0,heatFrac:rated.loss/* the loss at the rated power: twice the cold loss */,...(feedK>1?{feedK,coilShortK,boreShortK}:{})};
+   d.cycle=rule.cycle;d.power=rated.powerW/* the input it draws at its rated power (stage 1a; it was the charge rate of its room) */;
   }
   d.gunRule=Object.freeze(rule);d.gunLegacy=legacy;
   const label=GUN_RULE_LABELS[k];if(label)Object.assign(d,label);
@@ -115779,7 +115900,11 @@ function imperialRemodelDesign(key){
   /* the designer's lines to the pieces go to the new rooms, each taking its share of their summed capacity by volume */
   if(ship.links){const into=new Map();ship.links=ship.links.filter(l=>{const a=pieceIds.has(l.from),b=pieceIds.has(l.to);if(!a&&!b)return true;if(a&&b)return false;const key=l.kind+'|'+(a?'to:'+l.to:'from:'+l.from),q=into.get(key)||{kind:l.kind,end:a?l.to:l.from,out:a,cap:0,capped:true};if(Number.isFinite(l.cap))q.cap+=l.cap;else q.capped=false;into.set(key,q);return false;});
    for(const q of into.values())for(const p of made){const share=partVolume(p)/Math.max(1e-9,total),l={kind:q.kind,from:q.out?'p'+p.id:q.end,to:q.out?q.end:'p'+p.id};if(q.capped)l.cap=q.cap*share;ship.links.push(l);}}}
- for(const [id,asset] of [['isdSensor','isd_sensor_port'],['isdSensor','isd_sensor_stbd'],[key==='imperial2'?'isdTractorII':'isdTractorI',key==='imperial2'?'isd_tractor_ii':'isd_tractor_i']]){const a=REFERENCE_ASSETS[asset],o=equipmentOptions(id);placePart(ship,'sensor',a.c.slice(),Math.max(...a.size),{label:a.title,equipmentId:id,skinAsset:asset,skinSize:a.size.slice()});void o;}}
+ const domes=[];for(const [id,asset] of [['isdSensor','isd_sensor_port'],['isdSensor','isd_sensor_stbd'],[key==='imperial2'?'isdTractorII':'isdTractorI',key==='imperial2'?'isd_tractor_ii':'isd_tractor_i']]){const a=REFERENCE_ASSETS[asset],o=equipmentOptions(id);const q=placePart(ship,'sensor',a.c.slice(),Math.max(...a.size),{label:a.title,equipmentId:id,skinAsset:asset,skinSize:a.size.slice()});if(id==='isdSensor'&&q)domes.push(q);void o;}
+  // 2026-11-29 (user「ISD-72xは艦橋の局点シールドの機能も持ち合わせてる。(ドーム型全てがというわけではなく、ISD-72xの付け根につけられる形で)」, and the
+  // shape of the reference image the user showed: the dome on a cylindrical cage above the bridge): under each ISD-72x dome a 30 m × 33 m upright
+  // cylinder inside the bridge holds that side's local field generator (localFieldsOf: a 150 m sphere of 30 TT), tied to its dome.
+  for(const q of domes){const g=placePart(ship,'localField',[q.c[0],403.5,q.c[2]],30,{dir:[0,1,0],length:33,label:'局点シールド発生器（'+(q.c[2]<0?'左':'右')+'・ISD-72x 付け根）'});if(g)g.fieldSensorId=q.id;}}/* the bridge's inside under the domes is about y 387…420 at the cylinder's rim, so it is 30 m across and 33 m tall (the estimate was 60 m; 34 m centred at 405 stood 0.2–2 m out of the bridge top at its forward rim: reference-fidelity review, /tmp/ks-verify/20261130-shield-review/fidelity/fit.txt) */
  finally{ship._building=oldBuilding;}
  return ship;
 }
@@ -121249,7 +121374,7 @@ function fleetFightRange(u,t){return t&&fleetPressing(u)?Math.min(fleetPressRang
 function fleetPressJudge(own,foes,was=false){
  const ships=list=>list.filter(u=>u&&!u.dead&&!u.out&&!craftUnit(u)),A=ships(own).filter(u=>!bridgeLost(u)),Z=ships(foes);if(!A.length||!Z.length)return false;
  const fire=L=>L.reduce((n,u)=>n+(bandFireAt(u.p,PRESS.range)+missileFireAt(u.p,PRESS.range))*clamp(fleetSystems(u).weapon??1,0,1),0),
-  back=L=>L.reduce((n,u)=>n+(u.shield>0?(u.p.D||0)*SHIELD_MODEL.returnK*COMBAT.fireGen/* under fire */*clamp(fleetSystems(u).shield??1,0,1):0),0),field=L=>L.reduce((n,u)=>n+Math.max(0,u.shield||0),0);
+  back=L=>L.reduce((n,u)=>n+(u.shield>0?(u.shieldMax||0)*SHIELD_FIELD.dissipationPerJ/* 2026-11-29 a field comes back only at its dissipation in battle (shield redesign; physics review) */:0),0),field=L=>L.reduce((n,u)=>n+Math.max(0,u.shield||0),0);
  const mine=fire(A)-back(Z),theirs=fire(Z)-back(A);if(!(mine>0))return false;if(!(theirs>0))return true;
  return field(Z)/mine<(was?PRESS.release:PRESS.margin)*field(A)/theirs;
 }
@@ -121285,7 +121410,7 @@ const ENERGY_MODEL={version:1,eta:.95,superEta:.88,unit:'TT',assumption:true};
 // User decision 2026-11-16「シールドの吸収熱は無くして、単にシールドを生成する時に作動熱のみで」: a shield makes heat only by
 // running (HEAT.waste.shield × its load); what it absorbs makes none. The 6% of the absorbed beam that was heat leaves
 // the ship with the rest (beamExternal .82 → .88; beamHeat .06 → 0; the 12% held for a moment is unchanged).
-const SHIELD_MODEL={version:3,unit:'J',transientShare:.35,processSeconds:2,ionExternal:.95,ionShieldCost:.05,ionHeat:0,ionStore:0,beamExternal:.88,beamHeat:0,beamStore:.12,deflectMax:.82,leakK:2,holdWhileUp:true,returnK:6.5,debit:.25/* user instructions 2026-11-19「シールドの削り値を減らして」(asked which: 「砲火がシールドを減らす量そのもの」) and「航空機による対艦攻撃ができるくらいまで引き伸ばす形に」: what a field absorbs of the fire on it takes this share off its strength. It was 1, then .5. ★ The figure is ours: in the fleet action of scripts/sim-fleet-air.cjs (two ISDs against five Rebel ships, 80 km) the ships-only action lasted 224 s at .5, 570 s at .25 and 833 s at .15; at .25 both fleets fly their strike (Rebel from 71 s, Imperial from 376 s) and the action is still undecided at 1,200 s */,debitSmall:2,debitSmallTT:1e-6,debitLargeTT:1/* user decision 2026-11-20「小型機のシールドをさらに弱くなるような曲線にする」: the debit follows the field's capacity. A field of debitLargeTT (1 TT; the smallest ship, the Gozanti, has 3.8 TT) or more keeps `debit`; below it the debit rises along a straight line in log-log to debitSmall at debitSmallTT (1e-6 TT; the X-wing's field is 4.7e-8 TT) and stays there. ★ The three figures are ours: the base before the debit was lowered had 1 for every field, so 2 makes a craft's field half as lasting as it was then */,wear:.05/* 2026-11-24 (user「新しい砲による艦の艦隊戦も回して結果によってはシールドの防御値も変えて」): .0126 → .04, then .05 once the battle drew a shot's whole charge (E×(1+c); physics review): 612 s at .04, 513 s at .05 against 497 s with the old guns. With the gun rules a ship's reactor feeds about 0.4 of the fire it did, and a field that is up loses only this share of what it takes from its ceiling: the ships-only action of scripts/sim-fleet-air.cjs (two ISDs against five Rebel ships) ended at 497 s with the earlier guns, was undecided at 900 s with the new ones at .0126, and ends at 764 s at .025, 596 s at .032 and 514 s at .04 (★ the figure is ours; raising debit to 1 or lowering returnK to 1 did not shorten it). Earlier note: user instruction 2026-11-19「シールドの削り値を減らして」: the part of what a shield takes that wears its ceiling down. It is left at .0126: the instruction meant the strength a field loses to fire (debit), not this; a halving tried here changed a fleet action's length by 3 s in 144 */,wearRecoverS:600,assumption:true};
+const SHIELD_MODEL={version:3,unit:'J',transientShare:.35,processSeconds:2,ionExternal:.95,ionShieldCost:.05,ionHeat:0,ionStore:0,beamExternal:.88,beamHeat:0,beamStore:.12,deflectMax:.82,leakK:2,holdWhileUp:true,returnK:6.5,debit:.25/* user instructions 2026-11-19「シールドの削り値を減らして」(asked which: 「砲火がシールドを減らす量そのもの」) and「航空機による対艦攻撃ができるくらいまで引き伸ばす形に」: what a field absorbs of the fire on it takes this share off its strength. It was 1, then .5. ★ The figure is ours: in the fleet action of scripts/sim-fleet-air.cjs (two ISDs against five Rebel ships, 80 km) the ships-only action lasted 224 s at .5, 570 s at .25 and 833 s at .15; at .25 both fleets fly their strike (Rebel from 71 s, Imperial from 376 s) and the action is still undecided at 1,200 s */,debitSmall:2,debitSmallTT:1e-6,debitLargeTT:1/* user decision 2026-11-20「小型機のシールドをさらに弱くなるような曲線にする」: the debit follows the field's capacity. A field of debitLargeTT (1 TT; the smallest ship, the Gozanti, has 3.8 TT) or more keeps `debit`; below it the debit rises along a straight line in log-log to debitSmall at debitSmallTT (1e-6 TT; the X-wing's field is 4.7e-8 TT) and stays there. ★ The three figures are ours: the base before the debit was lowered had 1 for every field, so 2 makes a craft's field half as lasting as it was then */,wear:.05/* 2026-11-24 (user「新しい砲による艦の艦隊戦も回して結果によってはシールドの防御値も変えて」): .0126 → .04, then .05 once the battle drew a shot's whole charge (E×(1+c); physics review): 612 s at .04, 513 s at .05 against 497 s with the old guns. With the gun rules a ship's reactor feeds about 0.4 of the fire it did, and a field that is up loses only this share of what it takes from its ceiling: the ships-only action of scripts/sim-fleet-air.cjs (two ISDs against five Rebel ships) ended at 497 s with the earlier guns, was undecided at 900 s with the new ones at .0126, and ends at 764 s at .025, 596 s at .032 and 514 s at .04 (★ the figure is ours; raising debit to 1 or lowering returnK to 1 did not shorten it). Earlier note: user instruction 2026-11-19「シールドの削り値を減らして」: the part of what a shield takes that wears its ceiling down. It is left at .0126: the instruction meant the strength a field loses to fire (debit), not this; a halving tried here changed a fleet action's length by 3 s in 144 */,wearRecoverS:600,fireQuietS:5/* 2026-11-29 (stage 1b) seconds without a hit before a field is out of fire (★ ours) */,assumption:true};
 const ION_MODEL={version:2,unit:'J',blockedExternal:.95,shieldCost:.05,hullHeat:1,assumption:true};
 function weaponEnergy(spec,outputTT,shots=1){
  if(spec?.energyUnit==='effect')return {outputJ:null,inputJ:null,lossJ:null,eta:null,unit:'effect',outputEffect:Math.max(0,Number(outputTT)||0)*Math.max(0,Number(shots)||0),assumption:false};
@@ -121367,11 +121492,11 @@ function ionShieldEnergyJ(energyJ,shieldJ){
  const E=Number.isFinite(energyJ)?Math.max(0,energyJ):0,S=Number.isFinite(shieldJ)?Math.max(0,shieldJ):0,B=Math.min(E,S);
  return {incomingJ:E,shieldBeforeJ:S,blockedJ:B,externalJ:.95*B,shieldDebitJ:.05*B,shieldWorkJ:.05*B,heatJ:Math.max(0,E-S),shieldAfterJ:S-.05*B};
 }
-function shieldPacketEnergyJ(energyJ,ionJ,shieldJ,transientRoomJ,capacityJ,debitCapacityJ=capacityJ/* the capacity the debit curve is read at; a ship passes Infinity (SHIELD_MODEL.debit whatever its size). Kept apart from capacityJ, which also gives the field's strength f = charge / capacity */){
- const E=Number.isFinite(energyJ)?Math.max(0,energyJ):0,I=Number.isFinite(ionJ)?clamp(ionJ,0,E):0,S=Number.isFinite(shieldJ)?Math.max(0,shieldJ):0,R=Number.isFinite(transientRoomJ)?Math.max(0,transientRoomJ):0,ion=ionShieldEnergyJ(I,S),normalJ=E-I;
+function shieldPacketEnergyJ(energyJ,ionJ,shieldJ,transientRoomJ,capacityJ,debitCapacityJ=capacityJ,faceK=null/* 2026-11-29 the main field's strength towards this packet's bearing (shieldFaceK); null: a packet of unknown bearing meets the field as before *//* the capacity the debit curve is read at; a ship passes Infinity (SHIELD_MODEL.debit whatever its size). Kept apart from capacityJ, which also gives the field's strength f = charge / capacity */){
+ const E=Number.isFinite(energyJ)?Math.max(0,energyJ):0,I=Number.isFinite(ionJ)?clamp(ionJ,0,E):0,S=Number.isFinite(shieldJ)?Math.max(0,shieldJ):0,R=Number.isFinite(transientRoomJ)?Math.max(0,transientRoomJ):0,ion=Number.isFinite(faceK)&&!(faceK>0)?{incomingJ:I,shieldBeforeJ:S,blockedJ:0,externalJ:0,shieldDebitJ:0,shieldWorkJ:0,heatJ:I,shieldAfterJ:S}/* 2026-11-29 ion from where the main field does not stand passes it, and the field keeps what it holds (physics review) */:ionShieldEnergyJ(I,S),normalJ=E-I;
  // v24 Deflection and absorption by the field's strength before this hit. Without a stated capacity (older
  // callers) the field counts as full while it has energy.
- const f=Number.isFinite(capacityJ)&&capacityJ>0?clamp(S/capacityJ,0,1):S>0?1:0,deflectedJ=normalJ*SHIELD_MODEL.deflectMax*f,restJ=normalJ-deflectedJ,passJ=SHIELD_MODEL.holdWhileUp?(f>0?0:restJ):restJ*Math.pow(1-f,SHIELD_MODEL.leakK)/* v30 a standing field lets nothing by: with no durability behind it, the smallest share that bled through destroyed the ship (docs/damage-penetration.md). What the field cannot absorb still gets through. */,toAbsorbJ=restJ-passJ;
+ const f0=Number.isFinite(capacityJ)&&capacityJ>0?clamp(S/capacityJ,0,1):S>0?1:0,f=Number.isFinite(faceK)?clamp(f0*faceK,0,1):f0,deflectedJ=normalJ*SHIELD_MODEL.deflectMax*f,restJ=normalJ-deflectedJ,passJ=SHIELD_MODEL.holdWhileUp?(f>0?0:restJ):restJ*Math.pow(1-f,SHIELD_MODEL.leakK)/* v30 a standing field lets nothing by: with no durability behind it, the smallest share that bled through destroyed the ship (docs/damage-penetration.md). What the field cannot absorb still gets through. */,toAbsorbJ=restJ-passJ;
  // Ion redirection consumes only five percent of the intercepted energy from
  // defence. The absorbed share of the normal portion then uses the remaining
  // defence and its own finite 12% transient buffer; an ion packet never fills
@@ -121446,9 +121571,9 @@ function ionPulseInteractionJ(pulseJ,incidentJ,shieldJ){
  const initialJ=Number.isFinite(pulseJ)?Math.max(0,pulseJ):0,takeJ=Number.isFinite(incidentJ)?clamp(incidentJ,0,initialJ):0,hit=ionShieldEnergyJ(takeJ,shieldJ);
  return {...hit,initialPulseJ:initialJ,remainingPulseJ:Math.max(0,initialJ-takeJ+hit.externalJ),pulseConsumedJ:hit.shieldWorkJ+hit.heatJ};
 }
-function shieldDebitK(capacityTT){const M=SHIELD_MODEL,low=M.debit??1,S=capacityTT;if(!(M.debitSmall>low)||!(S>0)||!Number.isFinite(S)||S>=M.debitLargeTT)return low;if(S<=M.debitSmallTT)return M.debitSmall;const t=Math.log(S/M.debitSmallTT)/Math.log(M.debitLargeTT/M.debitSmallTT);return Math.exp(Math.log(M.debitSmall)*(1-t)+Math.log(low)*t);}
+function shieldDebitK(capacityTT){const M=SHIELD_MODEL,low=M.debit??1,S=capacityTT;return low;/* 2026-11-29 shield redesign (user「小型艦のシールド減少率も「攻撃で出力を100%使用できる」方針ならば必要なくなるはず」): every field loses SHIELD_MODEL.debit; the curve below is kept only as a record */if(!(M.debitSmall>low)||!(S>0)||!Number.isFinite(S)||S>=M.debitLargeTT)return low;if(S<=M.debitSmallTT)return M.debitSmall;const t=Math.log(S/M.debitSmallTT)/Math.log(M.debitLargeTT/M.debitSmallTT);return Math.exp(Math.log(M.debitSmall)*(1-t)+Math.log(low)*t);}
 function shieldReceive(u,packet={},ctx){
- const energyJ=packet.energyJ??Math.max(0,packet.energy??packet.sf??0)*TT,ionJ=packet.ionJ??Math.max(0,packet.ion||0)*TT,capacityJ=Math.max(0,u.shieldMax||0)*TT,stateJ=Math.max(0,u.shieldTransient||0)*TT,roomJ=Math.max(0,capacityJ*SHIELD_MODEL.transientShare-stateJ),l=shieldEnergyLedger(u),/* 2026-11-20 physics review: the capacity curve (shieldDebitK) is for craft (user instruction「小型機のシールドをさらに弱くなるような曲線にする」). Read from every unit's present field it also reached the small ships, whose fields are scaled down by their length (CR90 0.058 TT: .38; Gozanti 2.3e-4 TT: .88) and fall further as they wear. A ship's field loses SHIELD_MODEL.debit whatever its size. */split=shieldPacketEnergyJ(energyJ,ionJ,Math.max(0,u.shield||0)*TT,roomJ,capacityJ,craftUnit(u)?capacityJ:Infinity);
+ const energyJ=packet.energyJ??Math.max(0,packet.energy??packet.sf??0)*TT,ionJ=packet.ionJ??Math.max(0,packet.ion||0)*TT,capacityJ=Math.max(0,u.shieldMax||0)*TT,stateJ=Math.max(0,u.shieldTransient||0)*TT,roomJ=Math.max(0,capacityJ*SHIELD_MODEL.transientShare-stateJ),l=shieldEnergyLedger(u),/* 2026-11-20 physics review: the capacity curve (shieldDebitK) is for craft (user instruction「小型機のシールドをさらに弱くなるような曲線にする」). Read from every unit's present field it also reached the small ships, whose fields are scaled down by their length (CR90 0.058 TT: .38; Gozanti 2.3e-4 TT: .88) and fall further as they wear. A ship's field loses SHIELD_MODEL.debit whatever its size. */split=shieldPacketEnergyJ(energyJ,ionJ,Math.max(0,u.shield||0)*TT,roomJ,capacityJ,craftUnit(u)?capacityJ:Infinity,Number.isFinite(packet.faceK)?packet.faceK:null);
  u.shield=split.shieldAfterJ/TT;u.shieldTransient=(stateJ+split.storedDeltaJ)/TT;if(SHIELD_MODEL.wear>0)u.shieldWear=(u.shieldWear||0)+SHIELD_MODEL.wear*Math.max(0,split.incomingJ-split.leakedJ)/TT;
  const rec={...split,incoming:split.incomingJ/TT,external:split.externalJ/TT,storedDelta:split.storedDeltaJ/TT,onboardHeat:split.onboardHeatJ/TT,leaked:split.leakedJ/TT,blocked:split.blockedJ/TT,ionLeak:split.ionLeakJ/TT,beamLeak:split.beamLeakJ/TT,shieldWork:split.shieldWorkJ/TT,shieldDebit:split.shieldDebitJ/TT,unit:'J',legacyUnit:'TT'};
  l.incomingJ+=split.incomingJ;l.externalJ+=split.externalJ;l.shieldWorkJ+=split.shieldWorkJ;l.shieldDebitJ+=split.shieldDebitJ;l.shieldProcessingHeatJ+=split.shieldProcessingHeatJ;l.hullIonHeatJ+=split.ionLeakJ;l.ionLeakJ+=split.ionLeakJ;l.beamLeakJ+=split.beamLeakJ;l.transientJ=u.shieldTransient*TT;shieldLedgerAliases(l);u.lastShieldHit=rec;
@@ -121475,7 +121600,7 @@ function coolingDemandW(u,H,want){
  const dis=H?.dis||[],src=H?.src||[];if(!dis.some(d=>d.power>0&&d.cap>0))return u&&(u._coolingDemandW=dis.map(()=>0)),dis.map(()=>0);
  if(!want&&Array.isArray(u?._coolingDemandW)&&u._coolingDemandW.length===dis.length)return u._coolingDemandW.slice();
  const p=u?.p||{},g=p.grid||{},W=HEAT.waste,w=want||{},fixed=Math.max(0,(g.fixed||0)-(g.cooling||0)),shields=Math.max(0,w.shields||0),weapons=Array.isArray(w.weaponLoads)?w.weaponLoads.reduce((n,r)=>n+Math.max(0,r.requestedInputW||0),0):Math.max(0,w.weapons||0),engines=clamp(w.throttle??u?.maneuver??0,0,1)*Math.max(0,g.De||0);
- const kind={hotel:W.hotel*fixed,shield:W.shield*shields,weapon:(p.weaponWaste??W.weapon)*weapons,engine:(p.propulsion&&(p.propulsion.cores||p.propulsion.engines)?.length&&engines>0?engineHeatForInput(p.propulsion.cores||p.propulsion.engines,engines).wasteHeatW:PROPULSION.wasteFraction*engines),reactor:W.reactor*(fixed+shields+weapons+engines)},weights={};
+ const kind={hotel:W.hotel*fixed,shield:(u?.shieldRefill?shieldRefillHeatShare(u.p)*Math.min(shields,Math.max(0,u.p?.grid?.P||0)):W.shield*shields)/* 2026-11-29 a refill's heat is its generator-size share of what it can really take, at most the plant (its request is all it lacks over one step: physics review) */,weapon:(p.weaponWaste??W.weapon)*weapons,engine:(p.propulsion&&(p.propulsion.cores||p.propulsion.engines)?.length&&engines>0?engineHeatForInput(p.propulsion.cores||p.propulsion.engines,engines).wasteHeatW:PROPULSION.wasteFraction*engines),reactor:W.reactor*(fixed+(u?.shieldRefill?Math.min(shields,Math.max(0,u.p?.grid?.P||0)):shields)/* the refill's request capped at the plant, as the shield's row (physics re-review) */+weapons+engines)},weights={};
  for(const s of src)weights[s.k]=(weights[s.k]||0)+Math.max(0,s.sh??1);
  // A charging superweapon heats the ship whether or not the guns fire (found 2026-11-15: an Onager with no target in
  // reach, or holding fire, reserved cooling for its idle guns only and shut down from charge heat in 5 s). Its source
@@ -121585,7 +121710,10 @@ function fleetPowerStep(u,s,t,raw,dt,volley=1){
  // step; without the spare rejection a ship with ample converters was held to its store's room, propulsion-surface-power).
  const hb=gov.mode==='balance'&&Number.isFinite(gov.roomJ)&&dt>0?engineHeatThrottleCap(u,gov,dt):null,throttle=hb?Math.min(man*gov.engine,hb.cap()):man*gov.engine,
   weaponHeatW=hb?Math.max(0,hb.budget-hb.heatAt(throttle)):Infinity;
- const want={throttle,shields:u.out?0:nominalShield*heatLim(u,'shield'),shieldGovernor:gov.shield,weapons:u.out?0:Math.min(g.Dw*s.weapon,TT*(raw+Math.max(0,cap-(u.energy||0))*weaponInputFactor(p)/* physics review 2026-11-25: the bank's room in input terms, the plant's efficiency included *//Math.max(1e-9,dt)),weaponHeatW/((u.p.weaponWaste??HEAT.waste.weapon)+HEAT.waste.reactor))*heatLim(u,'weapon')*gov.weapon,weaponFireW:u.out?0:Math.max(0,raw)*TT*gov.weapon,weaponTarget:t,weaponVolley:volley,deferHeat:true};
+ // 2026-11-29 stage 1b (user「電力は抑えずに全部使う」): a ship firing turbolasers or ion cannons offers them the whole plant, not their rated sum;
+ // the order of supply (hotel, cooling, shields, guns, engines), the spare rejection and the thermal governor still bound it.
+ const fedFire=raw>0&&!!t&&!!p.surface?.mounts?.some(m=>m.heat);
+ const want={throttle,shields:u.out?0:nominalShield*heatLim(u,'shield'),shieldGovernor:gov.shield,weapons:u.out?0:Math.min(fedFire?Math.max(g.Dw,g.P||0)*s.weapon:g.Dw*s.weapon,fedFire?Infinity:TT*(raw+Math.max(0,cap-(u.energy||0))*weaponInputFactor(p)/* physics review 2026-11-25: the bank's room in input terms, the plant's efficiency included *//Math.max(1e-9,dt)),weaponHeatW/(Math.max(u.p.weaponWaste??HEAT.waste.weapon,u.surfaceWeaponHeatShare||0)+HEAT.waste.reactor))*heatLim(u,'weapon')*gov.weapon,weaponFireW:u.out?0:Math.max(0,raw)*TT*gov.weapon,weaponTarget:t,weaponVolley:volley,deferHeat:true};
  const {got,P,cooling}=allocateShipPower(u,s,want,dt,mode);if(u.propulsion)u._engineHeatLast={x:want.throttle,wasteW:Math.max(0,u.propulsion.wasteHeatW||0),inputW:Math.max(0,u.propulsion.actualInputW||0)};let surfaceFire=null;
  if(p.surface?.mounts&&typeof surfacePowerStep==='function'){surfaceFire=surfacePowerStep(u,s,t,raw,dt,got.weapons,volley);const accepted=dt>0?(u.surfaceLastFire?.charged||0)*weaponInputFactor(p)*TT/dt:0;got.draw-=Math.max(0,got.weapons-accepted);got.weapons=Math.min(got.weapons,accepted);got.load=P>0?got.draw/P:0;}
  heatAccrue(u,got,cooling.fixed,dt);u.load=P>0?(got.draw+(cooling.sourceDraw??cooling.draw))/P:0;u.shF=nominalShield>0?got.shields/nominalShield:0;u.pw.drawNonCooling=got.draw;u.pw.draw=got.draw+(cooling.sourceDraw??cooling.draw);u.pw.wpn=got.weapons;
@@ -121661,6 +121789,28 @@ const POWER_MODES={
 // Historical mode names remain readable for old snapshots and design previews.
 const FLIGHT_POWER_POLICY=Object.freeze({id:'systems-first',version:1,name:'シールド・艦内設備 → 兵装 → 航行',max:1,weapons:1,shields:1,order:Object.freeze(['fixed','cooling','shields','weapons','engines'])});
 POWER_MODES[FLIGHT_POWER_POLICY.id]=FLIGHT_POWER_POLICY;
+// 2026-11-29 (user「スロットルを戻さないと航空機のレーザーに電力が動かないのでそれの量により連射速度が変わる形」): a craft's plant serves its engines
+// before its guns; the lasers charge on what throttling back leaves. A ship keeps FLIGHT_POWER_POLICY (its guns before its engines).
+const CRAFT_FLIGHT_POWER_POLICY=Object.freeze({...FLIGHT_POWER_POLICY,id:'craft-engines-first',name:'シールド・艦内設備 → 航行 → 兵装',order:Object.freeze(['fixed','cooling','shields','engines','weapons'])});
+POWER_MODES[CRAFT_FLIGHT_POWER_POLICY.id]=CRAFT_FLIGHT_POWER_POLICY;
+// 2026-11-29 shield redesign (docs/shield-redesign-spec-2026-11-29.md; user「シールド回復の時は一度シールドを消してから10秒かけて再充填する」「エンジンで電力を使う…その分の電力は使用されるので10秒では終わらない」):
+// while a field is being refilled it takes what the engines leave, before the weapons.
+const SHIELD_REFILL_POWER_POLICY=Object.freeze({...FLIGHT_POWER_POLICY,id:'shield-refill',name:'艦内設備 → 航行 → シールド再充填 → 兵装',order:Object.freeze(['fixed','cooling','engines','shields','weapons'])});
+POWER_MODES[SHIELD_REFILL_POWER_POLICY.id]=SHIELD_REFILL_POWER_POLICY;
+// The field (user decisions 2026-11-28/29, quoted in the spec):
+// - capacityS: the whole field holds this many seconds of the plant's output (「基本的にシールドは全体で出力の10倍」); the generator's size does not change it.
+// - dissipationPerJ: in battle a field comes back only at its dissipation, W per J it holds (「通常兵装優先時の散逸/回復が2390W」: ISD 1.0e26 J → 2,390 W).
+// - refillHeatK × refRefillM3PerJ ÷ generator m³ (at most 1) of what a refill puts in becomes heat (「シールドジェネレーターが小さいと起動の発熱量が高くなる」), through the
+//   shield's own heat source (heatAccrueInner) in place of its operating share. ★ .035 and the reference (1,710 m³ per 1e24 J, the examples' standard
+//   generator) are ours: .07 (half the ISD's store and ten seconds of cooling, on paper) took a standing ISD to 92% of its store with the plant's
+//   own waste and the one-second heat batches; at .035 the ISD, Venator, CR90 and Providence refill under 3% and the Acclamator (a seventh) is lost.
+// - faceTurnRad: how fast the main field turns to its new bearing (★ 30°/s, user「毎秒 30°（★仮）」).
+// - the automatic refill (★ ours): a ship quiet refillQuietS with its field under refillShipBelow; a craft under refillCraftBelow with nobody locking it.
+const SHIELD_FIELD=Object.freeze({capacityS:10,dissipationPerJ:2.39e-23,refillHeatK:.035,refRefillM3PerJ:1710/1e24,faceTurnRad:30*Math.PI/180,refillQuietS:30,refillShipBelow:.9,refillCraftBelow:.5,refillHeatRoom:.8,lockWarnS:3,modes:Object.freeze(['auto','hold','refill']),local:Object.freeze({radiusM:150,capacityTT:30})});
+function shieldRefillHeatShare(p){const V=shieldGeneratorVolume(p),J=Math.max(0,p?.shieldBuffer||0)*TT;if(!(J>0))return 0;if(!(V>0))return 1;return clamp(SHIELD_FIELD.refillHeatK*SHIELD_FIELD.refRefillM3PerJ*J/V,0,1);}
+// The main field's strength towards a bearing (user「半球に張り、グラデーション的に向けてる方向が1番強くなる」, 2026-11-29「cosθ に比例」): the field's energy
+// spread on its hemisphere as cos θ, so dead ahead it is 4 times the mean of a whole sphere's, 0 at the rim and behind.
+function shieldFaceK(u,from){const f=u?.shieldFace;if(!Array.isArray(f)||!Array.isArray(from)||!Array.isArray(u.pos))return null;const d=sub(from,u.pos),L=len(d);if(!(L>1e-9))return null;const c=dot(f,d)/L;return c>0?4*c:0;}
 function maximumPowerModeFactor(){return Math.max(1,...Object.values(POWER_MODES).map(m=>Number.isFinite(m.max)?m.max:1));}
 function powerSplit(P,fixed,want,mode){
  const m=POWER_MODES[mode]||POWER_MODES.balanced,top=Math.max(0,P*m.max);let left=Math.max(0,top-fixed);const got={engines:0,shields:0,weapons:0};
@@ -121846,9 +121996,13 @@ function syncPowerLossDisabled(u,ctx=null){
  if(owned&&available>0){delete u.powerLossDisabled;u.out=null;const why=fleetOutReason(u);u.out=why;u.fall=null;if(!why)ctx?.ev?.(u,'電源が復旧・航行不能を解除');return true;}
  return false;
 }
+// 2026-11-29 stage 1b: the fed guns' modules are weighted by the input of one volley, scaled so that together they weigh their rated
+// power (the lasers and point defence beside them keep their rated power): the plant is shared among the fed guns by shot energy.
+const WEAPON_FEED_WEIGHT=new WeakMap();
+function weaponFeedWeightK(mods){if(!Array.isArray(mods))return 0;if(WEAPON_FEED_WEIGHT.has(mods))return WEAPON_FEED_WEIGHT.get(mods);let J=0,W=0;for(const m of mods)if(m.k==='weapon'&&m.weaponFeedJ>0){J+=m.weaponFeedJ;W+=Math.max(0,m.weaponPowerW||0);}const k=J>0&&W>0?W/J:0;WEAPON_FEED_WEIGHT.set(mods,k);return k;}
 function shipPowerLoads(u,want={}){
  const p=u.p,g=p.grid||{},mods=p.modules||[],loads=[],add=(kind,total,rows)=>{if(!(total>0))return;const all=rows.reduce((a,r)=>a+Math.max(0,r.weight||0),0);if(!rows.length){loads.push({id:kind,kind,domain:'main',requestedInputW:total});return;}for(const r of rows)loads.push({id:kind+':'+r.id,kind,port:r.port,domain:r.domain||'main',requestedInputW:total*Math.max(0,r.weight||0)/Math.max(1e-30,all)});};
- const rows=kind=>mods.map((m,i)=>({m,i})).filter(x=>x.m.k===kind).map(({m,i})=>({id:i,port:m.port||(m.part!=null?'p'+m.part:m.fit!=null?'f'+m.fit:null),domain:m.domain||'main',weight:Math.max(0,kind==='weapon'&&Number.isFinite(m.weaponPowerW)?m.weaponPowerW:(m.share??m.size??1))*(powerFactor(u,kind,i)>0?1:0)}));
+ const feedK=weaponFeedWeightK(mods),rows=kind=>mods.map((m,i)=>({m,i})).filter(x=>x.m.k===kind).map(({m,i})=>({id:i,port:m.port||(m.part!=null?'p'+m.part:m.fit!=null?'f'+m.fit:null),domain:m.domain||'main',weight:Math.max(0,kind==='weapon'&&m.weaponFeedJ>0&&feedK>0?m.weaponFeedJ*feedK/* stage 1b: a fed gun by the input of its volley */:kind==='weapon'&&Number.isFinite(m.weaponPowerW)?m.weaponPowerW:(m.share??m.size??1))*(powerFactor(u,kind,i)>0?1:0)}));
  const H=heatProfile(p),demand=coolingDemandW(u,H,want),coolers=(H?.dis||[]).map((d,j)=>({d,W:demand[j]})).filter(({d,W})=>d.power>0&&d.m>=0&&W>0),cooling=coolers.reduce((n,c)=>n+c.W,0),coolingRows=coolers.map(({d,W})=>({id:d.id||d.m,port:d.id||mods[d.m]?.port||(mods[d.m]?.part!=null?'p'+mods[d.m].part:null),domain:mods[d.m]?.domain||'main',weight:W}));
  add('fixed',Math.max(0,(g.fixed||0)-(g.cooling||0)),g.fixedLoads||[]);add('cooling',cooling,coolingRows);add('shields',Math.max(0,want.shields||0),rows('shield'));if(Array.isArray(want.weaponLoads))for(const row of want.weaponLoads)loads.push({...row,kind:'weapons'});else add('weapons',Math.max(0,want.weapons||0),rows('weapon'));return loads;
 }
@@ -121885,9 +122039,9 @@ function shipCombatPowerDemand(u,want={},dt=0){
  const positive=v=>Number.isFinite(v)&&v>0?v:0,p=u.p||{},g=p.grid||{},step=positive(dt),enabled=!u.dead&&!u.out;
  // Shields recharge at SHIELD_RECHARGE_K of their design rate and draw that share of their power (user decision 2026-11-16
  // 「もう少しシールドの回復速度を落としていい」, answered ×0.5): the recharge is D × the share of Ds received (shF).
- let shields=enabled?positive(want.shields)*SHIELD_RECHARGE_K:0,weapons=enabled?positive(want.weapons):0,fireW=enabled?Math.min(weapons,positive(want.weaponFireW)):0,weaponLoads;
+ let shields=enabled&&u.shieldRefill&&step>0?Math.max(0,(u.shieldMax||0)*TT-(u.shieldRefill.J||0))/step/* 2026-11-29 shield redesign: a field asks for power only while it is refilled, all it still lacks this step (the allocator gives it what the engines leave); in battle it regains only its dissipation, which takes none */:0,weapons=enabled?positive(want.weapons):0,fireW=enabled?Math.min(weapons,positive(want.weaponFireW)):0,weaponLoads;
  const shieldIntentW=shields;
- if(Number.isFinite(u.shieldMax)&&Number.isFinite(u.shield)){
+ if(!u.shieldRefill&&Number.isFinite(u.shieldMax)&&Number.isFinite(u.shield)){
   const missing=Math.max(0,u.shieldMax-u.shield)+Math.max(0,(u.bankMax||0)-(u.bank||0)),tolerance=Math.max(1e-12,Math.max(u.shieldMax,u.bankMax||0)*1e-12);
   if(!(missing>tolerance)&&!u.underFire)shields=0;
   else if(step>0/* user decision 2026-11-19 (asked whether a full shield should buy power under fire; おすすめで進めて): the shield asks only for what is missing, under fire as well. Before, any ship under fire asked for its full rated draw whatever it lacked, and the heat of it took a CR90 with a full field past its limit */&&p.D>0&&g.Ds>0)shields=Math.min(shields,missing*g.Ds/(p.D*fieldScale(p)*(craftUnit(u)?1:SHIELD_MODEL.returnK)*step))/* test classification 2026-11-19: the cap on what the shield asks for was worked out with p.D alone while the recharge uses D·fieldScale·returnK (shieldRechargeStep), so a ship of 1 km and more paid 6.5 times for its last top-up and a small ship never filled */;
@@ -121898,17 +122052,30 @@ function shipCombatPowerDemand(u,want={},dt=0){
  if(p.surface?.mounts&&step>0){
   surfaceCapacitorSync(u);
   const mounts=p.surface.mounts,banks=surfaceBanks(u),factor=weaponInputFactor(p),shared={},states=mounts.map(m=>surfaceMountState(u,m,shared)),target=want.weaponTarget,query=target?surfaceFireQuery(u,target):null,distance=target?len(sub(target.pos,u.pos)):0,weights=mounts.map((m,i)=>positive(m.power)*states[i].operable*states[i].capacitorK),total=weights.reduce((a,b)=>a+b,0),byModule=new Map();
-  let actualFireW=0;
+  let actualFireW=0;const fedRows=[];
   for(let i=0;i<mounts.length;i++){
    const m=mounts[i],state=states[i],maxW=weights[i],roomTT=Math.max(0,state.effectiveCapacity-(banks[m.id]||0)),kIn=m.inputK>0?m.inputK:factor/* physics re-review 2026-11-25: a mount asks for its own input */,room=roomTT>weaponEnergyEpsilon(state.effectiveCapacity)?roomTT*TT*kIn/step:0;
-   const firing=fireW>0?(target?(u.dualDefense&&m.dualPurpose?1-(u.dualWeights?.[m.aaTier??0]??1):1)*positive(m.gun+m.ion)*surfaceMountArc(u,target,m,distance,query)*state.operable*Math.max(0,want.weaponVolley??1)*TT*kIn:total>0?fireW*maxW/total:0):0;
-   actualFireW+=Math.min(maxW,firing);
-   const requestedInputW=Math.min(maxW,room+firing);if(!(requestedInputW>0))continue;
+   const firing=fireW>0?(target?mountFireGate(u,target,m,distance)/* stage 2: its switch, and a gun not directed only by eye */*(u.dualDefense&&m.dualPurpose?1-(u.dualWeights?.[m.aaTier??0]??1):1)*positive(m.gun+m.ion)*surfaceMountArc(u,target,m,distance,query)*state.operable*Math.max(0,want.weaponVolley??1)*TT*kIn:total>0?fireW*maxW/total:0):0;
+   // 2026-11-29 stage 1b (user「電力は抑えずに全部使う」, regression review 2026-11-29): a turbolaser or ion cannon that bears on the target
+   // is not held to its rated power; it asks for its room here, and the budget left after every other request goes to these guns below,
+   // in proportion to the input of a volley times their share of the arc (as surfacePowerStep shares the charge).
+   const fed=!!m.heat&&!!target&&firing>0,fedW=fed?positive(m.volleyTT)*kIn*clamp(firing/Math.max(1e-30,positive(m.gun+m.ion)*state.operable*Math.max(1e-30,want.weaponVolley??1)*TT*kIn),0,1)*state.operable:0;
+   const cap=m.heat?Infinity:maxW;actualFireW+=fed?0:Math.min(cap,firing);
+   const requestedInputW=fed?room:Math.min(cap,room+firing);if(fed)fedRows.push({module:m.module,w:fedW,tier:m.controlled===false?1:0,cap:positive(m.power)*state.operable*clamp(fedW/Math.max(1e-30,positive(m.volleyTT)*kIn*state.operable),0,1)/* rated power by its share of the arc (physics review 2026-11-29) */});if(!(requestedInputW>0)&&!fed)continue;
    const mi=m.module,mod=p.modules?.[mi],id='weapons:'+mi,previous=byModule.get(id);
    if(previous)previous.requestedInputW+=requestedInputW;
    else byModule.set(id,{id,port:mod?.port||(mod?.part!=null?'p'+mod.part:undefined),domain:mod?.domain||'main',requestedInputW});
   }
-  weaponLoads=[...byModule.values()];const totalRequest=weaponLoads.reduce((n,l)=>n+l.requestedInputW,0),scale=totalRequest>0?Math.min(1,weapons/totalRequest):0;
+  weaponLoads=[...byModule.values()];let totalRequest=weaponLoads.reduce((n,l)=>n+l.requestedInputW,0);
+  // The budget the guns can really have: the plant after the hotel load, the cooling and the shields asked for this step (the allocator shares
+  // what is left among all weapon loads alike, so a request beyond it would not keep the tiers; physics review 2026-11-29).
+  const plantLeft=Math.max(0,positive(u.pw?.P??g.P)-positive(g.fixed)-positive(shields)),fedTotal=fedRows.reduce((n,r)=>n+r.w,0),extra=fedTotal>0&&Number.isFinite(weapons)?Math.max(0,Math.min(weapons,plantLeft)-totalRequest):0;
+  // Stage 2 (user「射撃管制で射撃を行うときは管制してる砲が最優先で配分される」): the directed guns are served first, up to their rated power, then the
+  // guns firing by eye, up to theirs; what is left goes to all of them by the input of a volley (the turrets take the excess as heat).
+  if(extra>0){let left=extra;const give=(r,W)=>{const load=byModule.get('weapons:'+r.module);if(load&&W>0){load.requestedInputW+=W;left-=W;}};
+   for(const tier of [0,1]){const rows=fedRows.filter(r=>r.tier===tier),want=rows.reduce((n,r)=>n+r.cap,0);if(!(want>0)||!(left>0))continue;if(left>=want){for(const r of rows)give(r,r.cap);continue;}/* short: by the input of a volley, none past its rating */let pool=left;for(let pass=0;pass<3&&pool>1e-9*left;pass++){const open=rows.filter(r=>(r.got||0)<r.cap-1e-9),ws=open.reduce((n,r)=>n+r.w,0);if(!(ws>0))break;let used=0;for(const r of open){const W=Math.min(r.cap-(r.got||0),pool*r.w/ws);r.got=(r.got||0)+W;used+=W;}pool-=used;}for(const r of rows)give(r,r.got||0);}
+   if(left>0)for(const r of fedRows)give(r,left*r.w/fedTotal);totalRequest+=extra;actualFireW+=extra;}
+  const scale=totalRequest>0?Math.min(1,weapons/totalRequest):0;
   for(const load of weaponLoads)load.requestedInputW*=scale;
   weapons=totalRequest*scale;fireW=Math.min(fireW,actualFireW);
  }else if(Number.isFinite(u.energy)&&Number.isFinite(p.wCap)&&step>0){
@@ -121921,7 +122088,7 @@ function shipCombatPowerDemand(u,want={},dt=0){
 // Shared by fleet combat and the direct-control trial; weapon stores are spent
 // by their caller after this one allocation has charged them.
 function allocateShipPower(u,s={},want={},dt=0,mode='balanced'){
- syncPowerLossDisabled(u);mode=FLIGHT_POWER_POLICY.id;u.mode=mode;
+ syncPowerLossDisabled(u);mode=u.shieldRefill?SHIELD_REFILL_POWER_POLICY.id/* 2026-11-29 a field being refilled takes what the engines leave, before the weapons */:craftUnit(u)||u.p?.craftShield===true/* a strategic-map squad's drive: its catalogue profile carries no class (physics review 2026-11-29) */?CRAFT_FLIGHT_POWER_POLICY.id:FLIGHT_POWER_POLICY.id;u.mode=mode;
  const p=u.p=reactorSupplyProfile(u.p),g=p.grid||{},profile=p.propulsion||{engines:[],massKg:0,ratedThrustN:0,ratedAccelMps2:0},states=Object.create(null),H=heatProfile(p),h=heatOf(u);
  if(Array.isArray(profile.cores)){
   for(const c of profile.cores){const mi=c.moduleIndex??-1,body=c.machineryModuleIndex??mi,hi=H?.src.findIndex(s=>s.k==='engine'&&s.id===c.heatNode)??-1,thermal=hi>=0?clamp(h?.lm?.[hi]??1,0,1):mi>=0?propulsionModuleHeat(u,'engine',mi):1,damage=mi>=0?clamp(u.mods?.[mi]??1,0,1):0;states[c.id]={coreDamageLimit:body>=0?Math.min(damage,clamp(u.mods?.[body]??1,0,1)):damage,thermalLimit:thermal,available:!u.dead&&!u.out&&c.available!==false,connected:mi>=0&&powerFactor(u,'engine',mi)>0};}
@@ -121929,7 +122096,7 @@ function allocateShipPower(u,s={},want={},dt=0,mode='balanced'){
  }else for(const e of profile.engines||[]){const mi=e.moduleIndex??(p.modules||[]).findIndex(m=>m.k==='engine'&&m.part===e.id),owner=(p.modules||[]).findIndex(m=>m.k==='engine'&&m.part===e.machineryId),body=e.machineryModuleIndex??-1,hi=e.heatNode!=null?(H?.src.findIndex(s=>s.k==='engine'&&s.id===e.heatNode)??-1):-1,thermal=hi>=0?clamp(h?.lm?.[hi]??1,0,1):mi>=0?propulsionModuleHeat(u,'engine',mi):heatLim(u,'engine'),damage=mi>=0?clamp(u.mods?.[mi]??1,0,1):0;states[e.id]={damageLimit:body>=0?Math.min(damage,clamp(u.mods?.[body]??1,0,1)):damage,thermalLimit:thermal,available:!u.dead&&!u.out&&e.available!==false,connected:mi>=0&&powerFactor(u,'engine',mi)>0&&(owner<0||powerFactor(u,'engine',owner)>0)&&(body<0||powerFactor(u,'engine',body)>0),outletAvailable:e.outletAvailable!==false};}
  want=shipCombatPowerDemand(u,want,dt);
  const otherLoads=shipPowerLoads(u,dt>0?{...want,stepS:dt}:want),propulsion=solveShipPropulsion(profile,{states,throttle:want.throttle??u.maneuver??0,sources:shipFuelLimitSources(u,shipPowerSources(u,s),dt,mode),links:shipPowerPaths(u),mode,otherLoads}),power=propulsion.power,P=power.P,got={engines:power.engines,shields:power.shields,weapons:power.weapons,draw:power.draw,load:power.load,fixedGranted:power.fixed,coolingGranted:power.cooling,coolingInputs:otherLoads.filter(l=>l.kind==='cooling').map(l=>({id:l.port||l.id,W:power.granted[l.id]||0,sourceInputs:(power.sourceFunding||power.funding)[l.id],feedLosses:(power.edgeLosses||[]).flatMap(loss=>loss.byConsumer?.[l.id]>0?[{routeId:loss.routeId,heatW:loss.byConsumer[l.id]}]:[])})),propulsion,domains:power.domains};
- const cooling=coolingPowerReserve(u,got,g,dt,P);u.propulsion=propulsion;u.engF=propulsion.outputRatio;u.shF=g.Ds>0?got.shields/(g.Ds*Math.max(1e-30,s.shield??1)):0;u.load=P>0?(got.draw+(cooling.sourceDraw??cooling.draw))/P:0;u.pw={policy:FLIGHT_POWER_POLICY.id,policyVersion:FLIGHT_POWER_POLICY.version,requestedShieldRechargeW:want.requestedShieldRechargeW,shieldHeadroomFraction:want.shieldHeadroomFraction,requestedWeaponChargeW:want.requestedWeaponChargeW,requestedWeaponFireW:want.requestedWeaponFireW,activeWeaponFire:want.activeWeaponFire,activeCombatPower:want.activeCombatPower,P,fixed:power.fixed+cooling.draw,coolingReserved:cooling.reserved,cooling:cooling.draw,coolingSource:cooling.sourceDraw??cooling.draw,drawNonCooling:got.draw,draw:got.draw+(cooling.sourceDraw??cooling.draw),eng:got.engines,sh:got.shields,wpn:got.weapons,wantEng:propulsion.totalRequestedInputW,wantSh:want.shields||0,wantWpn:want.weapons||0,domains:power.domains};
+ const cooling=coolingPowerReserve(u,got,g,dt,P);u.propulsion=propulsion;u.engF=propulsion.outputRatio;u.shF=g.Ds>0?got.shields/(g.Ds*Math.max(1e-30,s.shield??1)):0;u.load=P>0?(got.draw+(cooling.sourceDraw??cooling.draw))/P:0;u.pw={policy:FLIGHT_POWER_POLICY.id/* the flight policy's record (the shield step reads it); a craft's order of supply is u.mode (CRAFT_FLIGHT_POWER_POLICY) */,policyVersion:FLIGHT_POWER_POLICY.version,requestedShieldRechargeW:want.requestedShieldRechargeW,shieldHeadroomFraction:want.shieldHeadroomFraction,requestedWeaponChargeW:want.requestedWeaponChargeW,requestedWeaponFireW:want.requestedWeaponFireW,activeWeaponFire:want.activeWeaponFire,activeCombatPower:want.activeCombatPower,P,fixed:power.fixed+cooling.draw,coolingReserved:cooling.reserved,cooling:cooling.draw,coolingSource:cooling.sourceDraw??cooling.draw,drawNonCooling:got.draw,draw:got.draw+(cooling.sourceDraw??cooling.draw),eng:got.engines,sh:got.shields,wpn:got.weapons,wantEng:propulsion.totalRequestedInputW,wantSh:want.shields||0,wantWpn:want.weapons||0,domains:power.domains};
  if(dt>0){const c=h?.cooling,sourceJ=(got.coolingInputs||[]).reduce((n,q)=>n+reactorSourceEnergyJ(power.sources,Object.fromEntries(Object.entries(q.sourceInputs||{}).map(([id,W])=>[id,W*dt]))),0);if(sourceJ>0){const f=shipFuelState(u),previous=f.reservations.cooling;shipFuelReserveGeneration(u,'cooling',(previous?.generatedElectricalJ||0)+sourceJ,(previous?.reactorConversionHeatJ||0)+sourceJ*HEAT.waste.reactor);}}
  u.pw.weaponInputs=Object.fromEntries(otherLoads.filter(l=>l.kind==='weapons').map(l=>[l.id.slice('weapons:'.length),power.granted[l.id]||0]));u.pw.weaponInputRemainingJ=Object.fromEntries(Object.entries(u.pw.weaponInputs).map(([mi,W])=>[mi,W*Math.max(0,dt)]));
  if(!want.deferHeat)heatAccrue(u,got,cooling.fixed,dt);return {got,P,propulsion,cooling};
@@ -121945,8 +122112,8 @@ function coreDetonation(load){return clamp(.02+.25*Math.max(0,load-.55)**2+1.2*M
 // carries. Weight is the area a module presents (exposed ones count more,
 // critical ones less behind a citadel); hits is how many penetrating hits wreck
 // it. The hull itself takes a share of hits that only damage structure.
-const MODULE_LABEL={superweapon:'超兵器',magazine:'VLS弾庫',hull:'船体構造',reactor:'反応炉',shield:'シールド発生器',engine:'推進機関',sensor:'センサー',hyper:'ハイパードライブ',hangar:'格納庫',battery:'パワーセル',fuel:'反応物サイロ',quarters:'居住空間',bridge:'艦橋・指揮所',fire:'射撃管制',capacitor:'主砲充電装置',weapon:'砲塔',launcher:'ミサイル発射管',other:'その他区画'};
-const MODULE_PART_KIND={engineCore:'engine',sbeam:'superweapon',slaser:'superweapon',hion:'superweapon',automation:'automation',sensor:'sensor',scanner:'sensor',habitat:'quarters',vls:'magazine',gen:'reactor',aux:'reactor',shield:'shield',localShield:'shield',engine:'engine',machinery:'engine',hyper:'hyper',hangar:'hangar',service:'hangar',battery:'battery',powerBus:'other',fuel:'fuel',command:'bridge',firecontrol:'fire',capacitor:'capacitor'};
+const MODULE_LABEL={localField:'局点シールド発生器',superweapon:'超兵器',magazine:'VLS弾庫',hull:'船体構造',reactor:'反応炉',shield:'シールド発生器',engine:'推進機関',sensor:'センサー',hyper:'ハイパードライブ',hangar:'格納庫',battery:'パワーセル',fuel:'反応物サイロ',quarters:'居住空間',bridge:'艦橋・指揮所',fire:'射撃管制',capacitor:'主砲充電装置',weapon:'砲塔',launcher:'ミサイル発射管',other:'その他区画'};
+const MODULE_PART_KIND={engineCore:'engine',sbeam:'superweapon',slaser:'superweapon',hion:'superweapon',automation:'automation',sensor:'sensor',scanner:'sensor',habitat:'quarters',vls:'magazine',gen:'reactor',aux:'reactor',shield:'shield',localShield:'shield',localField:'localField',engine:'engine',machinery:'engine',hyper:'hyper',hangar:'hangar',service:'hangar',battery:'battery',powerBus:'other',fuel:'fuel',command:'bridge',firecontrol:'fire',capacitor:'capacitor'};
 const CRIT_MODULES=new Set(['reactor','shield','hyper','fuel','battery']);
 // v21.2 Anti-craft fire control: how many targets (a flight of four craft, or a salvo of eight missiles, is one)
 // a ship's point defence and guns can engage at once, from its command posts — combat information centres count
@@ -121992,7 +122159,7 @@ function fleetModules(ship,S){
   if(d.cat==='w')k=d.msl?'launcher':'weapon';else if(d.cat==='b'&&(!d.role||d.role==='bridge'||d.role==='combat')&&(S.commandInfo?.[f.id]?.ratio??1)>0)k='bridge';if(!k)continue;
   const s=fitSpec(f);byFit.set(f.id,mods.length);
   const mm=k==='launcher'?MISSILE_MOUNTS[missileMount(f)]:null,cellK=mm&&missileMount(f)==='vls'?clamp(S.vlsInfo?.[f.id]?.ratio??1,0,1):1,launcher=k==='launcher'?missileLauncherSpec(f):null;
-  mods.push(place({k,fit:f.id,name:d.short||d.name,w:s.fm*s.wm*1.2*(mm?mm.expose:1),hits:clamp(Math.round(Math.max(s.fm,s.wm)/24),1,4),crew:s.crew||0,size:k==='weapon'?(s.tt||0)+(s.ion||0)+(s.aa||0)*.5:1,...(k==='weapon'?{weaponPowerW:Math.max(0,s.power||0),shotW:+(Math.max(0,s.tt||0)/(s.cycle||K.cycle)).toPrecision(6),bolt:fleetBoltTT(s)}:{}),stock:launcher?(isConcussionLauncher(launcher.kind)?Math.floor(launcher.ammo*cellK+1e-9):Math.round(launcher.ammo*cellK)):0,mount:launcher?.mount,...(launcher?{missileKind:launcher.kind,...(launcher.heavy?{heavy:true}:{}),...(launcher.torp?{torp:true}:{}),launcherCells:launcher.cells||1,ammoPerCell:launcher.ammoPerCell||6,missileRange:launcher.range??(isConcussionLauncher(launcher.kind)||isCraft(ship)?10000:60000)/* the older torpedo launchers of ships keep their 60 km (physics review 2026-11-19) */,launchMuzzles:(launcher.muzzles||[launcher.origin]).map(q=>sub(q,[(X0+X1)/2,yc,zc])),launchBlocked:!!launcher.blocked||isShipLauncher(f)&&!launcherClearance(ship,f),salvo:launcher.salvo,cycle:launcher.cycle,tt:launcher.tt,ammo0:launcher.ammo0,muzzle:sub(launcher.origin,[(X0+X1)/2,yc,zc]),launchDir:launcher.axis.slice(),...(isConcussionLauncher(launcher.kind)?{launchPowerW:s.power||0}:{})}:{}),ion:k==='launcher'&&d.ionMsl?1:undefined,at:+clamp((f.p[0]-X0)/L,0,1).toFixed(3),pd:k==='weapon'&&weaponRoles(d).pointDefense,dualPurpose:k==='weapon'&&weaponRoles(d).dualPurpose,band:k==='weapon'?fitBand(d):undefined},f.p,Math.max(s.fm,s.wm)/2));}
+  mods.push(place({k,fit:f.id,name:d.short||d.name,w:s.fm*s.wm*1.2*(mm?mm.expose:1),hits:clamp(Math.round(Math.max(s.fm,s.wm)/24),1,4),crew:s.crew||0,size:k==='weapon'?(s.tt||0)+(s.ion||0)+(s.aa||0)*.5:1,...(k==='weapon'?{weaponPowerW:Math.max(0,s.power||0),...(s.gunRule&&s.gunRule.kind!=='laser'?{weaponFeedJ:Math.max(0,(s.tt||0)+(s.ion||0))*weaponChargeFactor(s)*TT/* 2026-11-29 stage 1b: the input of one volley, by which the guns share the plant */}:{}),shotW:+(Math.max(0,s.tt||0)/(s.cycle||K.cycle)).toPrecision(6),bolt:fleetBoltTT(s)}:{}),stock:launcher?(isConcussionLauncher(launcher.kind)?Math.floor(launcher.ammo*cellK+1e-9):Math.round(launcher.ammo*cellK)):0,mount:launcher?.mount,...(launcher?{missileKind:launcher.kind,...(launcher.heavy?{heavy:true}:{}),...(launcher.torp?{torp:true}:{}),launcherCells:launcher.cells||1,ammoPerCell:launcher.ammoPerCell||6,missileRange:launcher.range??(isConcussionLauncher(launcher.kind)||isCraft(ship)?10000:60000)/* the older torpedo launchers of ships keep their 60 km (physics review 2026-11-19) */,launchMuzzles:(launcher.muzzles||[launcher.origin]).map(q=>sub(q,[(X0+X1)/2,yc,zc])),launchBlocked:!!launcher.blocked||isShipLauncher(f)&&!launcherClearance(ship,f),salvo:launcher.salvo,cycle:launcher.cycle,tt:launcher.tt,ammo0:launcher.ammo0,muzzle:sub(launcher.origin,[(X0+X1)/2,yc,zc]),launchDir:launcher.axis.slice(),...(isConcussionLauncher(launcher.kind)?{launchPowerW:s.power||0}:{})}:{}),ion:k==='launcher'&&d.ionMsl?1:undefined,at:+clamp((f.p[0]-X0)/L,0,1).toFixed(3),pd:k==='weapon'&&weaponRoles(d).pointDefense,dualPurpose:k==='weapon'&&weaponRoles(d).dualPurpose,band:k==='weapon'?fitBand(d):undefined},f.p,Math.max(s.fm,s.wm)/2));}
  for(const f of intrinsicCommandFits(ship)){const d=FITS[f.k];if(!d||(d.role!=='bridge'&&d.role!=='combat')||(S.commandInfo?.[f.id]?.ratio??0)<=0)continue;mods.push(place({k:'bridge',name:d.short||d.name,w:(f.width||15)*(f.height||6)*1.2,hits:1,crew:d.crew||16,size:1,at:+clamp((f.p[0]-X0)/L,0,1).toFixed(3)},f.p,(f.width||15)/2));}
  for(const p of [...allOccupied(ship),...ship.parts.filter(isWing)]){
   if(p.windowId!=null||p.turretRoom)continue;const V=partVolume(p);if(!(V>0))continue;const k=isWing(p)?p.wing.thermal==='low'&&!p.wing.solar?'radiator':'dissipator':MODULE_PART_KIND[p.k]||'other';
@@ -122097,7 +122264,7 @@ function referenceSpeedProfile(profile,key){
 // v12: assembled dimensions and separate face-editable structures change physical profiles.
 // Physical nozzle foundations now contribute their real material and thermal
 // mass. Saved combat figures need rebuilding without changing engine ratings.
-const FLEET_PROFILE_VERSION=31;/* 31 (2026-11-26): the ion rule (ION_RULE: each part's feed is in the profile for its allowance) and the craft ion gun; the repulsorlift is no part: its mass, price and power are added by the design's mass (REPULSORLIFT); the saved parts are taken out. 30 (2026-11-26): a turbolaser changes its gas after each shot (1 s for 10 km of its range, added to the charge) and the rapid-fire guns fire a cartridge; the air rounds are a 0.12 x 0.9 m missile, a 0.18 x 1 m torpedo and a 0.3 m ball bomb with the yields of those bodies. 29 (2026-11-25): an aircraft laser's shot is 50 kt at a 0.05 m bore and 800 kt at 0.30 m by the bore's area (bores from 0.02 m), with two nozzles; a point-defence gun fires every 0.1 s a barrel for 15 s, then changes its gas cartridge in 30 s (mean period 0.3 s, a cartridge of 150 volleys, a gas compartment of that size); the aircraft are the user's refit of 2026-11-25; the example craft's lasers fire every 0.25 s (the A-wing 0.1 s; wing-tip guns of the X-wing, TIE/in and TIE/D 1 s), a placed laser's own rate sets its firing period.  28 (2026-11-25): the CR-90's and the Sphyrna's guns are turbolasers (100 MT, 200 GT, 200 MT), a barrel or bore under the least pays in charge and feed (feedK), a laser has no feed compartment and a turbolaser's is at least 50 m³; 27 (2026-11-24): gun rules (each gun's range, hold and fade in gunBandRules / ionRules and on surface mounts, charge-time cycles, laser shots by bore), weaponWaste (firing heat 5% of compression), one shield curve by generator volume, mass and thrust turning, aircraft lasers by bore, barrel and rate; 26 (2026-11-24): a ship profile carries trackModel 1 and its tracking slots as aaCh (1 per 5,000 m³ of sensor volume outside the structure, the anti-air channels too), a craft profile carries its stations for the mission load at launch; a profile made before it kept the stored aaCh without the sensor rule and is rebuilt (regression review 2026-11-24). 25 (2026-11-18, PR #117): weapon efficiency .75 → .95 and weapon heat share .25 → .05 (docs/weapon-heat-share.md). A craft record or profile made before it carries eta .75 and is rebuilt (regression review: saved craft records are judged by this number alone). 24 (2026-11-15, PR #107): heat model - no hull-skin cooling, converters charged for the heat converted, wing coefficient curve, heat paths without a capacity limit. A craft record or profile made before it is rebuilt. */
+const FLEET_PROFILE_VERSION=38;/* 38 (2026-11-30): the ISD's local field generators refitted (30 m × 33 m) and the review fixes. *//* 37 (2026-11-29): the shield redesign (ten seconds of output, dissipation only in battle, refill, the bearing of the main field, local fields) and the guns' feeds at least their rated input. 36 *//* 36 (2026-11-29): the second physics review of the craft lasers (an ion gun keeps none of the laser's 4 Hz charge; the strategic squad feeds its engines first and funds what it fires). 35 (2026-11-29): craft lasers by the physics review (air wing at 4 Hz, one barrel's charge, bare turrets, engines before weapons). 34 (2026-11-29): every craft laser triggers at 4 Hz (its heat limit) and fires on the power the engines leave; a craft's fixed guns bear only where their bores point (an X-wing fired all round). 33 (2026-11-29): gun stage 2: the profile carries the turrets the ship directs (fireControlTurrets, fireControlDirected) and each mount whether it is directed (controlled) and switched (manualFire). 32 (2026-11-29): gun stage 1b (docs/gun-power-heat-spec-2026-11-28.md): a turbolaser's or ion cannon's mount carries its turret's heat (heat: v, w0) and every mount its firing heat share (heatFrac); a fed gun's weapon module carries the input of its volley (weaponFeedJ); the rate figures are held to what the plant leaves the guns (gunPlantK); a craft laser fires at no more than its tube sheds. 31 (2026-11-26): the ion rule (ION_RULE: each part's feed is in the profile for its allowance) and the craft ion gun; the repulsorlift is no part: its mass, price and power are added by the design's mass (REPULSORLIFT); the saved parts are taken out. 30 (2026-11-26): a turbolaser changes its gas after each shot (1 s for 10 km of its range, added to the charge) and the rapid-fire guns fire a cartridge; the air rounds are a 0.12 x 0.9 m missile, a 0.18 x 1 m torpedo and a 0.3 m ball bomb with the yields of those bodies. 29 (2026-11-25): an aircraft laser's shot is 50 kt at a 0.05 m bore and 800 kt at 0.30 m by the bore's area (bores from 0.02 m), with two nozzles; a point-defence gun fires every 0.1 s a barrel for 15 s, then changes its gas cartridge in 30 s (mean period 0.3 s, a cartridge of 150 volleys, a gas compartment of that size); the aircraft are the user's refit of 2026-11-25; the example craft's lasers fire every 0.25 s (the A-wing 0.1 s; wing-tip guns of the X-wing, TIE/in and TIE/D 1 s), a placed laser's own rate sets its firing period.  28 (2026-11-25): the CR-90's and the Sphyrna's guns are turbolasers (100 MT, 200 GT, 200 MT), a barrel or bore under the least pays in charge and feed (feedK), a laser has no feed compartment and a turbolaser's is at least 50 m³; 27 (2026-11-24): gun rules (each gun's range, hold and fade in gunBandRules / ionRules and on surface mounts, charge-time cycles, laser shots by bore), weaponWaste (firing heat 5% of compression), one shield curve by generator volume, mass and thrust turning, aircraft lasers by bore, barrel and rate; 26 (2026-11-24): a ship profile carries trackModel 1 and its tracking slots as aaCh (1 per 5,000 m³ of sensor volume outside the structure, the anti-air channels too), a craft profile carries its stations for the mission load at launch; a profile made before it kept the stored aaCh without the sensor rule and is rebuilt (regression review 2026-11-24). 25 (2026-11-18, PR #117): weapon efficiency .75 → .95 and weapon heat share .25 → .05 (docs/weapon-heat-share.md). A craft record or profile made before it carries eta .75 and is rebuilt (regression review: saved craft records are judged by this number alone). 24 (2026-11-15, PR #107): heat model - no hull-skin cooling, converters charged for the heat converted, wing coefficient curve, heat paths without a capacity limit. A craft record or profile made before it is rebuilt. */
 // Calculation-model version of everything derived from a saved design: statistics,
 // fleet and combat profiles, catalogue rows (data/fleet.js, data/examples/<key>/combat.json)
 // and the engine's derived-data cache. Examples are ordinary saved designs; their stored
@@ -122109,7 +122276,7 @@ const FLEET_PROFILE_VERSION=31;/* 31 (2026-11-26): the ion rule (ION_RULE: each 
 // statistics read, and the tables they use. Then regenerate the stored rows
 // (scripts/refresh-examples.cjs). tests/example-profile-version.cjs recomputes small
 // examples and fails when a bump was forgotten. See docs/prepared-examples.md.
-const EXAMPLE_PROFILE_VERSION=14/* 14: 2026-11-26: no repulsorlift parts (REPULSORLIFT). 13: 2026-11-26: turbolaser gas change, air rounds resized. 2026-11-25: the example craft's laser firing intervals.  2026-11-25: the corvettes' turbolasers, feedK, no feed compartment for a laser, the least feed compartment of 50 m³; 10: 2026-11-24: gun rules, the shield curve, the gravity-control labels and the craft lasers' measured barrels; 9: 2026-11-23: refit systems take whole rooms where they fit, an overlapping structure no longer lifts a turret (supportLift keeps the older lift), a room fitted into the ship obstructs fire with the boxes it was cut to, and a trench's battery made a wall battery keeps the trench's packing. */ /* 2026-11-22: every cut of an example is baked into the structures it reaches (bakeAllCuts; a hull keeps its hull material and stores its shape), and an armed trench becomes a wall battery. Was 7: */;void 7/* 2026-11-21 (next PR): a room crossing the ship's boundary is clipped by joining its faces with the hull's and the structures' (clipCompartmentByMesh) instead of the marching-tetrahedra rebuild, so clipped rooms keep slightly more volume (the grid lost corners; up to a few % on a room). Was 6: */;void 6/* 2026-11-21: hangar hatches open where the compartment overlaps the skin, through its whole depth (user decision; no measured opening for a bay that does not reach the skin), and the builder adds two more rounds of systems volume only when the usual ones fall short (the two Recusants rebuilt); older saved designs load differently (the body they name is dropped; a weapon is re-seated from its own pose; the support-only pass does not ask about interference), which changes syncCompartments/remount results; the Mandator II on the user's second model. Was 5: */;void 5/* 2026-11-20: repulsorlifts for every ship's mass, the stated air control, hangar mouths four times as fast; 4 (2026-11-19): v30 damage, the air rounds' yields in the launchers, m.panel in the profile */;/* 3: 2026-11-17 the hyperdrive charge holds the entry burst (jumpChargeJ/S, grid.Jspare), hangar mouths carry their bay's size (bs), turret supports are round. 2: 2026-11-14 one kind of structure (no light structures, plates as face armour), wing density = structure, every overlap counted once, weapons on ungrounded structures idle */
+const EXAMPLE_PROFILE_VERSION=22/* 22: 2026-11-30 the ISD's local field generators 30 m × 33 m at y 403.5. 21: 21: 2026-11-29 the shield redesign and the guns' feeds; the ISD's local field generators under its ISD-72x domes. 20: 20: 2026-11-29 an ion gun keeps none of the laser's 4 Hz charge (second physics review). 19: 2026-11-29: craft lasers by the physics review (one barrel's shot charge, heat share 1 − η, bare turrets at 4 Hz, the air wing's rate at 4 Hz). 18: 2026-11-29: craft lasers at 4 Hz, craft fixed-gun arcs. 17: 2026-11-29: gun stage 2 (fire control by turret). 16: 2026-11-29: gun stage 1b (turret heat, the plant shared by shot energy, craft lasers by their tubes' heat, charging rooms that only take room). 15: 2026-11-28: gun rates from the rated power of the turret (docs/gun-power-heat-spec-2026-11-28.md): compression, no gas change, rooms hold one volley. 14: 2026-11-26: no repulsorlift parts (REPULSORLIFT). 13: 2026-11-26: turbolaser gas change, air rounds resized. 2026-11-25: the example craft's laser firing intervals.  2026-11-25: the corvettes' turbolasers, feedK, no feed compartment for a laser, the least feed compartment of 50 m³; 10: 2026-11-24: gun rules, the shield curve, the gravity-control labels and the craft lasers' measured barrels; 9: 2026-11-23: refit systems take whole rooms where they fit, an overlapping structure no longer lifts a turret (supportLift keeps the older lift), a room fitted into the ship obstructs fire with the boxes it was cut to, and a trench's battery made a wall battery keeps the trench's packing. */ /* 2026-11-22: every cut of an example is baked into the structures it reaches (bakeAllCuts; a hull keeps its hull material and stores its shape), and an armed trench becomes a wall battery. Was 7: */;void 7/* 2026-11-21 (next PR): a room crossing the ship's boundary is clipped by joining its faces with the hull's and the structures' (clipCompartmentByMesh) instead of the marching-tetrahedra rebuild, so clipped rooms keep slightly more volume (the grid lost corners; up to a few % on a room). Was 6: */;void 6/* 2026-11-21: hangar hatches open where the compartment overlaps the skin, through its whole depth (user decision; no measured opening for a bay that does not reach the skin), and the builder adds two more rounds of systems volume only when the usual ones fall short (the two Recusants rebuilt); older saved designs load differently (the body they name is dropped; a weapon is re-seated from its own pose; the support-only pass does not ask about interference), which changes syncCompartments/remount results; the Mandator II on the user's second model. Was 5: */;void 5/* 2026-11-20: repulsorlifts for every ship's mass, the stated air control, hangar mouths four times as fast; 4 (2026-11-19): v30 damage, the air rounds' yields in the launchers, m.panel in the profile */;/* 3: 2026-11-17 the hyperdrive charge holds the entry burst (jumpChargeJ/S, grid.Jspare), hangar mouths carry their bay's size (bs), turret supports are round. 2: 2026-11-14 one kind of structure (no light structures, plates as face armour), wing density = structure, every overlap counted once, weapons on ungrounded structures idle */
 let profileModelKeyMemo=null;
 // The key also holds, without a manual bump, every other model version the statistics and profiles read and
 // a hash of the part and fitting tables (mass, power, heat, ... values) and of the craft price catalogue (its
@@ -122123,13 +122290,24 @@ function profileModelKey(){
  let tables=null;try{const R=typeof Rts!=='undefined'?Rts:null,craftRates=R?.CRAFT?Object.keys(R.CRAFT).sort().map(t=>[t,craftLaserRate(t)]):[];tables=placementKeyHash(JSON.stringify([PARTS,FITS]))+':'+placementKeyHash(JSON.stringify(CRAFT_PRICE_CATALOG))+':'+placementKeyHash(JSON.stringify(craftRates));}catch(error){console.error('profileModelKey: the part tables cannot be hashed; derived figures are not cached',error);return null;}
  return profileModelKeyMemo='f'+FLEET_PROFILE_VERSION+'.c'+COST_MODEL.version+'.'+costModelSignature()+'.e'+EXAMPLE_PROFILE_VERSION+'.v'+versions+'.t'+tables;
 }
+// 2026-11-29 local fields (user「ISD-72xは艦橋の局点シールドの機能も持ち合わせてる」「30TTで」「ミサイルでセンサー破壊されればそのまま局点シールドも破壊される」):
+// each localField compartment holds a sphere of SHIELD_FIELD.local.radiusM about its centre and SHIELD_FIELD.local.capacityTT, both scaled from the
+// ISD's generator (a 30 m × 33 m cylinder) by its volume (★ ours: the radius by the cube root, the capacity in proportion). The centre is in the
+// frame of the surface hits (the design's coordinates less the centre of its bounds). fieldSensorId names the dome it is tied to.
+const LOCAL_FIELD_REF_M3=Math.PI*15*15*33/* the ISD's generator: 30 m across, 33 m tall */;
+function localFieldsOf(ship,S,modules){
+ const parts=(ship.parts||[]).filter(p=>p.k==='localField');if(!parts.length)return [];const b=S?.bounds||shipBounds(ship),c=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2];
+ return parts.map(p=>{const V=partVolume(p),k=V/LOCAL_FIELD_REF_M3,tied=p.fieldSensorId!=null&&ship.parts.some(q=>q.id===p.fieldSensorId&&q.k==='sensor')/* a link to a dome no longer on the ship is dropped (regression review): the field stands on its generator alone */;
+  return {part:p.id,...(tied?{sensorPart:p.fieldSensorId}:{}),center:sub(p.c,c).map(v=>+v.toFixed(2)),radiusM:+(SHIELD_FIELD.local.radiusM*Math.cbrt(Math.max(0,k))).toFixed(2),capacityTT:SHIELD_FIELD.local.capacityTT*k};}).filter(f=>f.capacityTT>0&&f.radiusM>0);
+}
 function fleetProfile(S,name,ship){
  const draftStatus=ship?placementDraftStatus(ship):S?.placementDraftStatus;if(draftStatus&&!draftStatus.ok){const error=new Error('配置の計算・修正が完了していない部品があります');error.code='placement-unresolved';throw error;}
  if(ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION)return fleetProfile(S,name,surfaceWorkingShip(ship));
  const model=ship?propulsionProfile(ship,S):S.propulsion,planningAcceleration=Math.max(0,Math.min(model?.ratedAccelMps2??S.ratedAccelMps2??0,model?.accelerationLimitMps2??S.maximumAccelMps2??0)),planningG=planningAcceleration/G0;
  const p=profile({...S,accelG:planningG},name),accel=planningAcceleration*FLEET_RULES.accelScale,dr=S.draw||{},mglt=S.craft?craftSpeed(planningG)/MGLT.ms:sublightMGLT(planningG,engineDepthRatio(ship));   // assumed fallback; published reference speeds are applied below
- const out={...p,profileVersion:FLEET_PROFILE_VERSION,embarkedSlots:Math.floor(S.slots||0),aviationSize:S.aviation?.usedSize||0,launch:S.launchPotential??p.launch,slidingHatches:S.slidingHatches||0,hatchOpenSeconds:S.slidingHatches?S.hatchOpenSeconds||4:0,hatchCloseSeconds:S.slidingHatches?S.hatchCloseSeconds||4:0,gunArcs:[...S.alphaRate],ionArcs:[...S.ionRate],aaArcs:[...(S.aaArc||[0,0,0,0,0,0])],accel,mglt:Math.round(mglt*10)/10,maxSpeed:accel>0?mglt*MGLT.ms:0,turnRate:accel>0?(turnMassOn()&&S.craftSystems?.managed?craftMassTurnRate(S,p.len):clamp(.11*Math.sqrt(Math.max(1,planningG)/3000)*Math.sqrt(1600/Math.max(100,p.len)),.015,.24)*(S.craftSystems?.turnK??1)):0,width:S.dims[1],height:S.dims[2],power:S.xISD};
+ const out={...p,profileVersion:FLEET_PROFILE_VERSION,embarkedSlots:Math.floor(S.slots||0),aviationSize:S.aviation?.usedSize||0,launch:S.launchPotential??p.launch,slidingHatches:S.slidingHatches||0,hatchOpenSeconds:S.slidingHatches?S.hatchOpenSeconds||4:0,hatchCloseSeconds:S.slidingHatches?S.hatchCloseSeconds||4:0,gunArcs:gunPlantArcs(S,S.alphaRate),ionArcs:gunPlantArcs(S,S.ionRate),aaArcs:[...(S.aaArc||[0,0,0,0,0,0])],accel,mglt:Math.round(mglt*10)/10,maxSpeed:accel>0?mglt*MGLT.ms:0,turnRate:accel>0?(turnMassOn()&&S.craftSystems?.managed?craftMassTurnRate(S,p.len):clamp(.11*Math.sqrt(Math.max(1,planningG)/3000)*Math.sqrt(1600/Math.max(100,p.len)),.015,.24)*(S.craftSystems?.turnK??1)):0,width:S.dims[1],height:S.dims[2],power:S.xISD};
  if(ship?._referencePhysicalRevision)out.referencePhysicalRevision={...ship._referencePhysicalRevision};
+ {const fields=ship?localFieldsOf(ship,S,out.modules||[]):[];if(fields.length)out.localFields=fields;}
  if(S.craftSystems)out.systems=cleanCraftSystems(S.craftSystems);
  out.energyModel={version:ship?.surfaces?.mode==='strict'?1:0,eta:ENERGY_MODEL.eta,unit:ship?.surfaces?.mode==='strict'?'energy':'legacy-effect',assumption:true};
  // Power figures in watts; weapon energy in TT (one TT fired costs one TT stored).
@@ -122143,8 +122321,8 @@ function fleetProfile(S,name,ship){
  {let n=0,G=0;for(const r of S.aviation?.wings||[]){if(r.kind==='ship'||!isCombatRow(r)||!(r.deployable>0))continue;n+=r.deployable;G+=r.deployable*airWingGunRate(r);}if(n>0)out.airGun=G/n;}
  out.aaCh=S.aaChannels||AA_CHANNELS.base;out.armorHull=S.armorAvg??S.armorHull??0;out.armorPlate=S.armorPlate||0;out.plateShare=S.plateShare||0;out.crewCapacity=Math.max(0,S.crew||0);out.fuel=fuelProfileFromStats(S);out.crewNeed=S.crew||0;out.crewMax=Math.min(S.crew||0,S.crewAboard??S.crew??0);out.autoCrew=S.autoCrew||0;
  out.wCap=ship?ship.fits.filter(f=>FITS[f.k]?.cat==='w'&&!f.float).reduce((n,f)=>{const s=fitSpec(f);return n+(needsCapacitor(f)?S.chargeInfo?.[f.id]?.storedTT||0:(s.tt||0)+(s.ion||0));},0):(S.alphaTot||0)+(S.ionTot||0);
- if(S.bandRate)out.gunBands={long:[...S.bandRate.long],mid:[...S.bandRate.mid],close:[...S.bandRate.close]};if(S.gunBandRules)out.gunBandRules=JSON.parse(JSON.stringify(S.gunBandRules));if(Number.isFinite(S.weaponWasteFrac))out.weaponWaste=S.weaponWasteFrac;if(S.weaponChargeFactor>1)out.weaponCharge=S.weaponChargeFactor;if(S.ionRules)out.ionRules=JSON.parse(JSON.stringify(S.ionRules));
- if(ship){const blank=()=>({gunBands:Object.fromEntries(Object.keys(GUN_BANDS).map(k=>[k,Array(6).fill(0)])),gunArcs:Array(6).fill(0),aaArcs:Array(6).fill(0),aa:0}),dp=blank(),tiers=AA_MODEL.tiers.map(blank).concat([blank()]);for(const f of ship.fits){const d=fitSpec(f);if(f.float||!weaponRoles(d).dualPurpose)continue;const arc=S.fitInfo?.[f.id];if(!Array.isArray(arc))continue;const cr=needsCapacitor(f)?S.chargeInfo?.[f.id]?.ratio||0:1,rate=(d.tt||0)*cr/(d.cycle||K.cycle),band=fitBand(d),aa=(d.aa||0)*Math.min(1,arc.reduce((a,b)=>a+b,0)/6*1.6);for(const g of [dp,tiers[antiAirTier(d)]]){for(let i=0;i<6;i++){g.gunBands[band][i]+=rate*arc[i];g.gunArcs[i]+=rate*arc[i];g.aaArcs[i]+=(d.aa||0)*arc[i];}g.aa+=aa;}}if(dp.aa>0){dp.tiers=tiers;out.dualPurpose=dp;}}
+ if(S.bandRate)out.gunBands={long:gunPlantArcs(S,S.bandRate.long),mid:gunPlantArcs(S,S.bandRate.mid),close:gunPlantArcs(S,S.bandRate.close)}/* stage 1b: by the plant's share (gunPlantK) */;if(S.gunBandRules)out.gunBandRules=JSON.parse(JSON.stringify(S.gunBandRules));if(Number.isFinite(S.weaponWasteFrac))out.weaponWaste=S.weaponWasteFrac;if(S.weaponChargeFactor>1)out.weaponCharge=S.weaponChargeFactor;if(S.ionRules)out.ionRules=JSON.parse(JSON.stringify(S.ionRules));
+ if(ship){const blank=()=>({gunBands:Object.fromEntries(Object.keys(GUN_BANDS).map(k=>[k,Array(6).fill(0)])),gunArcs:Array(6).fill(0),aaArcs:Array(6).fill(0),aa:0}),dp=blank(),tiers=AA_MODEL.tiers.map(blank).concat([blank()]);for(const f of ship.fits){const d=fitSpec(f);if(f.float||!weaponRoles(d).dualPurpose)continue;const arc=S.fitInfo?.[f.id];if(!Array.isArray(arc))continue;const cr=needsCapacitor(f)?S.chargeInfo?.[f.id]?.ratio||0:1,rate=(d.tt||0)*cr/(d.cycle||K.cycle),band=fitBand(d),aa=(d.aa||0)*Math.min(1,arc.reduce((a,b)=>a+b,0)/6*1.6);for(const g of [dp,tiers[antiAirTier(d)]]){for(let i=0;i<6;i++){g.gunBands[band][i]+=rate*arc[i];g.gunArcs[i]+=rate*arc[i];g.aaArcs[i]+=(d.aa||0)*arc[i];}g.aa+=aa;}}if(dp.aa>0){for(const g of [dp,...tiers]){g.gunArcs=gunPlantArcs(S,g.gunArcs);for(const b of Object.keys(g.gunBands))g.gunBands[b]=gunPlantArcs(S,g.gunBands[b]);}/* stage 1b: by the plant's share of each arc, as gunArcs (physics review 2026-11-29) */dp.tiers=tiers;out.dualPurpose=dp;}}
  if(ship){out.modules=fleetModules(ship,S);attachShipPowerProfile(out,ship,S);if(S.cls?.craft)out.stations=JSON.parse(JSON.stringify(craftStations(ship)))/* 2026-11-24 a craft's launch stations, for the load of its mission at launch (missionOrdnance) */;if(!S.cls?.craft){out.trackModel=1;out.aaCh=shipTrackSlots({p:out})/* 2026-11-24 user「枠は対空交戦枠と同一」「対空交戦枠もセンサー外容積で」: a ship's anti-air channels are its tracking slots */;}const hs=hullSectionShares(ship);out.sections=hs.shares;out.sectionCuts=hs.cuts;
   // Armour zones: the exposed skin of each section and face with its thickness
   // (hull armour plus any plating over it).
@@ -122278,7 +122456,7 @@ function legacyPropulsionProfile(p,massTonnes){
 function fleetUnit(id,key,p,team=0){
  p=referenceSpeedProfile(p,key);
  if(!p.propulsion){const propulsion=legacyPropulsionProfile(p,p.mass);if(propulsion)p={...p,propulsion};}
- const shield=Math.max(0,p.shieldBuffer??p.D*K.bufferS)*fieldScale(p),bank=Math.max(0,p.reserve||0)*fieldScale(p),mods=p.modules||[];
+ const shield=Math.max(0,p.shieldBuffer??p.D*K.bufferS)/* 2026-11-29 the field is ten seconds of the plant's output (computeStats); the generator-size curve (fieldScale) no longer scales it */,bank=Math.max(0,p.reserve||0)*fieldScale(p),mods=p.modules||[];
  return combatInit({id,key,name:p.name,team,p,pos:[0,0,0],yaw:0,velocity:[0,0,0],shield,shieldMax:shield,bank,bankMax:bank,armor:1,energy:p.wCap||0,load:0,engF:0,crew:p.crewMax??p.crewNeed??0,mods:mods.map(()=>1),ammo:mods.map(m=>m.stock||0),hitAcc:0,out:null,fate:null,air:0,launched:0,lost:0,hatchOpen:0,hatchTarget:0,queue:[],order:{type:'hold',fire:true,launch:false,power:'auto',aim:'auto',autoPointDefense:true},dead:false});
 }
 // Ranges belong to the round/launcher, including old profiles without the new metadata.
@@ -122620,11 +122798,15 @@ function fleetAim(u,t,ai=false){const a=u.order?.aim;if(a&&a!=='auto')return a;i
  if(!(t.p.len>=COMBAT.bigAim*(u.p?.len||1)))return null;const f=t.shieldMax>0?t.shield/t.shieldMax:0;if(f>COMBAT.bigField)return null;
  const mods=t.p.modules||[];for(let i=0;i<mods.length;i++)if(mods[i].k==='bridge'&&exposedMod(mods[i])&&(t.mods?.[i]??1)>0)return 'bridge';return null;}
 // Fire from one source: amounts in TT this step; from is the source's position.
+// 2026-11-29 shield redesign: the step's fire on a field is kept by the field's strength towards where it came from (shieldFaceK, to a tenth),
+// so a field facing away lets the fire from behind through. Fire of unknown bearing keeps the key 'u' and meets the field as before.
+function combatShieldBin(inc,t,from,amt){const sf=amt.sf||0;if(!(sf>0))return;const k=t?.shieldMax>0?shieldFaceK(t,from):null,key=k==null?'u':String(Math.round(k*10)/10),bins=inc.shieldBins||(inc.shieldBins={}),r=bins[key]||(bins[key]={k:k==null?null:Math.round(k*10)/10,sf:0,ion:0,hull:0});r.sf+=sf;r.ion+=amt.ion||0;r.hull+=amt.hull||0;if(Array.isArray(inc.hits))for(let i=inc.hits.length-1;i>=0&&inc.hits[i].shieldKey==null;i--)inc.hits[i].shieldKey=key;/* the hits this call added */}
 function combatAdd(inc,t,from,amt,aim,src){
  if(Array.isArray(amt.hits))inc.hits=(inc.hits||[]).concat(amt.hits.map(h=>({...h,point:h.point?.slice()})));
  else if(amt.hit?.point)inc.hits=(inc.hits||[]).concat([{...amt.hit,energy:amt.sf||0,ion:amt.ion||0,hull:amt.hull||0,direct:amt.direct||0,src}]);
  else if(t.p.surface&&typeof surfaceRayHit==='function'){const point=surfaceRayHit(t,from,aim?aimPoint(t,aim):undefined);if(point)inc.hits=(inc.hits||[]).concat([{point,energy:amt.sf||0,ion:amt.ion||0,hull:amt.hull||0,direct:amt.direct||0,src}]);}
  inc.sf+=amt.sf||0;inc.hull+=amt.hull||0;inc.direct+=amt.direct||0;inc.ion+=amt.ion||0;inc.ionDirect=(inc.ionDirect||0)+(amt.ionDirect||0);
+ combatShieldBin(inc,t,from,amt);
  const w=(amt.hull||0)+(amt.direct||0)+.1*((amt.sf||0)+(amt.ionDirect||0));if(!(w>0))return;const k=aim||'auto';
  {const h=amt.hull||0,d=amt.direct||0,ds=amt.directShot>0?amt.directShot:amt.shot;if(h>0&&amt.shot>0){inc.shotE=(inc.shotE||0)+h;inc.shotN=(inc.shotN||0)+h/amt.shot;}if(d>0&&ds>0){inc.shotE=(inc.shotE||0)+d;inc.shotN=(inc.shotN||0)+d/ds;}}inc.aim[k]=(inc.aim[k]||0)+w;
  if(from&&COMBAT.exposed[k]){const h=aimHold(t,k,amt.aimRange>0?amt.aimRange:len(sub(from,t.pos))/* v28 a salvo that arrives keeps the range it was aimed from (its launch range); `from` is then where it came in, close to the ship */);if(h>0){inc.snipe=inc.snipe||{};inc.snipe[k]=(inc.snipe[k]||0)+w*h;}}
@@ -122736,27 +122918,53 @@ function combatStatus(ctx,u){
 // Advance stored shield energy and its separate reserve exactly once after
 // allocation. Operating heat and reactor/fuel accounting stay in their existing
 // electrical ledger; this step only spends granted generation or stored cells.
+// 2026-11-29 shield redesign (docs/shield-redesign-spec-2026-11-29.md). The field no longer comes back from its generators in battle:
+// - it holds SHIELD_FIELD.capacityS of the plant's output (the profile's shieldBuffer; s.shield is the share of the generators still working);
+// - in battle it regains only its dissipation, SHIELD_FIELD.dissipationPerJ W for each J it holds (effectively nothing);
+// - a refill (u.shieldRefill) drops the field to nothing and fills it with the power the engines leave (SHIELD_REFILL_POWER_POLICY);
+//   shieldRefillHeatShare(p) of what goes in becomes heat, and a heat store filled by it destroys the generator and the ship.
+// The battery no longer tops the field up, and the wear of the field under fire is gone (there is no recovery to outlast).
 function shieldRechargeStep(u,s={},dt=0,options={}){
- const p=u.p,step=Number.isFinite(dt)&&dt>0?dt:0,damage=Number.isFinite(options.damage)?Math.max(0,options.damage):1,incoming=Math.max(0,options.incomingShieldTT||0),shieldFactor=s.shield??1;
- // v30 Wear (user decision 2026-11-18「遠距離であれば数十分撃ち合える形に」): a field that holds does not come through fire unmarked. Each TT it
- // turns aside or absorbs takes SHIELD_MODEL.wear TT off what the generators can hold, until the fire stops; then it comes back over
- // wearRecoverS. So fire the field can keep up with (long range) still brings it down, in tens of minutes; fire it cannot keep
- // up with (close range) brings it down in a minute or two as before.
- const fieldK=fieldScale(p),fieldBase=Math.max(0,(p.shieldBuffer??p.D*K.bufferS)*shieldFactor)*fieldK;if(!(incoming>0)&&u.shieldWear>0)u.shieldWear=Math.max(0,u.shieldWear-fieldBase*step/SHIELD_MODEL.wearRecoverS);
- u.shieldMax=Math.max(0,fieldBase-Math.min(fieldBase,u.shieldWear||0));if(u.shield>u.shieldMax)u.shield=u.shieldMax;u.bankMax=Math.max(0,(p.reserve||0)*(s.battery??1))*fieldK;u.bank=clamp(u.bank??u.bankMax,0,u.bankMax);
- // Under fire only the established fireGen share replenishes the field.
- // Idle full fields retain their stored energy without a standby reservation.
- // Remove only the deliberate storage-headroom trim from maintenance. A
- // fully paid small top-up is not a failing generator; operating limits,
- // disconnected feeds and unfunded watts still reduce the nominal fraction.
- // Under the flight policy the field asks for SHIELD_RECHARGE_K of its design draw (user decision 2026-11-16, x0.5): fully paid, that
- // share is full maintenance, not a failing generator (shF is measured against the design draw).
- const flight=u.pw?.policy===FLIGHT_POWER_POLICY.id,paid=(u.shF??1)/(flight?SHIELD_RECHARGE_K:1),headroom=flight?u.pw.shieldHeadroomFraction:null,maintenance=Number.isFinite(headroom)&&headroom>0&&headroom<1?clamp(paid/headroom,0,1):clamp(paid,0,1);
- const D=(p.D||0)*shieldFactor*fieldK*(craftUnit(u)?1:SHIELD_MODEL.returnK)/* v30 ships' fields come back returnK times as fast for the same power */,eff=D*(u.shF??1),gen0=eff*step*damage*(incoming>0?COMBAT.fireGen:1),decay=(u.out||u.pw?.policy!==FLIGHT_POWER_POLICY.id||u.pw.requestedShieldRechargeW>0?Math.max(0,1-maintenance)*D*step*damage*.5:0),short=incoming+(u.shieldMax-u.shield)+decay-gen0;
- const bd=short>0&&u.bank>0&&u.shieldMax>0?Math.min(u.bank,COMBAT.bankRate*D*step*damage,short):0;u.bank-=bd;u.bankUse=bd/Math.max(1e-6,step);
- const fr=u.shieldMax>0?clamp(u.shield/u.shieldMax,0,1):0,bleed=u.shieldMax>0?Math.pow(1-fr,COMBAT.bleedK):1,gen=gen0+bd,had=u.shield>0,next=u.shield+gen-decay;u.bleed=bleed;
- if(next>u.shieldMax&&u.bank<u.bankMax)u.bank=Math.min(u.bankMax,u.bank+(next-u.shieldMax));u.shield=clamp(next,0,u.shieldMax);u.shRate=(gen-decay)/Math.max(1e-6,step);
- return {generatedTT:gen0,reserveSpentTT:bd,decayedTT:decay,deltaTT:gen-decay,had};
+ const p=u.p,step=Number.isFinite(dt)&&dt>0?dt:0,damage=Number.isFinite(options.damage)?Math.max(0,options.damage):1,incoming=Math.max(0,options.incomingShieldTT||0),shieldFactor=s.shield??1,ctx=options.ctx||null;
+ u.shieldQuietS=incoming>0?0:(u.shieldQuietS??Infinity)+step;
+ u.shieldMax=Math.max(0,(p.shieldBuffer??p.D*K.bufferS)*shieldFactor);u.shieldWear=0;if(u.shield>u.shieldMax)u.shield=u.shieldMax;
+ u.bankMax=Math.max(0,(p.reserve||0)*(s.battery??1))*fieldScale(p);u.bank=clamp(u.bank??u.bankMax,0,u.bankMax);u.bankUse=0;u.bleed=u.shieldMax>0?Math.pow(1-clamp(u.shield/u.shieldMax,0,1),COMBAT.bleedK):1;
+ const had=u.shield>0;let gen=0;
+ if(u.shieldRefill&&!(u.shieldMax>0))u.shieldRefill=null;
+ if(u.shieldRefill&&(u.order?.shield==='hold'||u.out&&heatOf(u)?.online!==false/* a ship put out by the refill's own heat is lost below, not stopped */)){u.shield=Math.min(u.shieldMax,Math.max(0,u.shieldRefill.J||0)/TT);u.shieldRefill=null;ctx?.ev?.(u,'シールド再充填中止');}/* stopped part-way, the field comes back with what it has (spec) */
+ if(u.shieldRefill){
+  const R=u.shieldRefill,needJ=u.shieldMax*TT,J=Math.min(Math.max(0,needJ-R.J),Math.max(0,u.pw?.sh||0)*step)/* the power paid goes in whole (the damage factor scales fire, not the plant: physics review) */;u.shield=0;R.J+=J;R.t=(R.t||0)+step;
+  const heatJ=J*shieldRefillHeatShare(p);R.heatJ=(R.heatJ||0)+heatJ/* booked by the heat step through the shield's heat source (heatAccrueInner); kept here as a record */;
+  const h=heatOf(u);if((R.J>0||heatJ>0)&&h&&(h.qJ>=h.capacityJ||h.online===false)&&!u.dead){u.dead=true;u.velocity=[0,0,0];u.fate='shield';u.fire=(u.fire||[]).map(()=>0);u.shieldRefill=null;ctx?.sunk?.(u,'シールド発生器過熱爆発');return {generatedTT:0,reserveSpentTT:0,decayedTT:0,deltaTT:0,had};}
+  if(R.J>=needJ*(1-1e-9)){u.shield=u.shieldMax;u.shieldRefill=null;ctx?.ev?.(u,'シールド再充填完了');}
+ }else if(u.shieldMax>0&&u.shield<u.shieldMax){gen=Math.min(u.shieldMax-u.shield,u.shieldMax*SHIELD_FIELD.dissipationPerJ*step*damage);u.shield+=gen;}
+ u.shRate=gen/Math.max(1e-6,step);
+ {const F=localFieldState(u);if(F)for(let i=0;i<F.length;i++)if(!u.localFieldGone?.[i])u.localFieldTT[i]=Math.min(F[i].capacityTT,u.localFieldTT[i]+F[i].capacityTT*SHIELD_FIELD.dissipationPerJ*step*damage)/* the same dissipation as the main field (user 2026-11-29) */;}
+ return {generatedTT:gen,reserveSpentTT:0,decayedTT:0,deltaTT:gen,had};
+}
+// Whether a refill may start now (the order, or the automatic rule), and the heat it would bring against the room the ship has.
+function shieldRefillSafe(u){const h=heatOf(u);if(!h)return true;const fillJ=Math.max(0,u.shieldMax||0)*TT/* a refill fills the whole field */,J=fillJ*(shieldRefillHeatShare(u.p)+HEAT.waste.reactor/* the plant's own waste while it fills the field */),P=Math.max(1e-30,u.p?.grid?.P||0),coolW=(u.p?.heat?.dis||[]).reduce((n,d)=>n+Math.max(0,d.cap||0),0)/* the cooling that works through the refill, at least the fill at the whole plant */;return J<=(Math.max(0,h.capacityJ-h.qJ)+coolW*fillJ/P)*SHIELD_FIELD.refillHeatRoom;}
+function shieldRefillStart(u,ctx){if(u.dead||u.shieldRefill||!(u.shieldMax>0))return false;u.shieldRefill={J:0,t:0,heatJ:0};u.shield=0;ctx?.ev?.(u,'シールド再充填開始（シールド停止）');return true;}
+function shieldRefillWanted(u,time){
+ const mode=u.order?.shield||'auto';if(mode==='hold'||u.dead||u.out||u.shieldRefill||!(u.shieldMax>0))return false;if(mode==='refill')return true;
+ const f=clamp((u.shield||0)/u.shieldMax,0,1);
+ if(craftUnit(u)||u.p?.craftShield===true){const locked=u.lockWarn&&Number.isFinite(time)&&Number.isFinite(u.lockWarn.at)&&time-u.lockWarn.at<=SHIELD_FIELD.lockWarnS;return f<SHIELD_FIELD.refillCraftBelow&&!locked&&(u.shieldQuietS??Infinity)>=SHIELD_MODEL.fireQuietS&&shieldRefillSafe(u);}
+ return f<SHIELD_FIELD.refillShipBelow&&(u.shieldQuietS??Infinity)>=SHIELD_FIELD.refillQuietS&&!u.firingAt&&shieldRefillSafe(u);
+}
+// The main field turns towards the bearing it is meant to face, SHIELD_FIELD.faceTurnRad a second. A ship faces what it tracks (its order's target,
+// the ship it fires at); a craft its first threat (user「照準してきた敵がいたら回避行動に入るし、ミサイルも回避行動に入るから確実にどちらかを1番の脅威と考えるのでそれに合わせてシールドを張る」):
+// the nearest missile coming for it, else the craft locking it, else its own target. With none it keeps its bearing.
+function shieldFaceStep(b,u,dt){
+ if(!u||u.dead||!Array.isArray(u.pos))return;const head=[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)];if(!Array.isArray(u.shieldFace)||u.shieldFace.length!==3)u.shieldFace=head;
+ const byId=id=>id==null?null:(b?.byId?.get?.(id)||(b?.units||[]).find(x=>x.id===id)||null),alive=x=>x&&!x.dead&&Array.isArray(x.pos);let to=null;
+ if(craftUnit(u)){let best=Infinity;for(const m of b?.missiles||[]){if(m.target!==u.id||!Array.isArray(m.pos))continue;const d=len(sub(m.pos,u.pos));if(d<best){best=d;to=m.pos;}}
+  if(!to&&u.lockWarn&&Number.isFinite(b?.time)&&b.time-(u.lockWarn.at??-Infinity)<=SHIELD_FIELD.lockWarnS){const x=byId(u.lockWarn.from);if(alive(x))to=x.pos;}}
+ if(!to){const x=byId(u.order?.target)||byId(u.firingAt);if(alive(x))to=x.pos;}
+ if(!to)return;const d=sub(to,u.pos),L=len(d);if(!(L>1e-9))return;const want=mul(d,1/L),f=u.shieldFace,c=clamp(dot(f,want),-1,1),ang=Math.acos(c),turn=SHIELD_FIELD.faceTurnRad*Math.max(0,dt||0);
+ if(ang<=turn||ang<1e-9){u.shieldFace=want;return;}
+ // rotate f towards want by turn about their common normal (a half-turn picks any normal)
+ let axis=[f[1]*want[2]-f[2]*want[1],f[2]*want[0]-f[0]*want[2],f[0]*want[1]-f[1]*want[0]];let al=len(axis);if(!(al>1e-9)){axis=Math.abs(f[1])<.9?[0,1,0]:[1,0,0];axis=sub(axis,mul(f,dot(axis,f)));al=len(axis);}axis=mul(axis,1/al);
+ const k=axis,cs=Math.cos(turn),sn=Math.sin(turn),kxf=[k[1]*f[2]-k[2]*f[1],k[2]*f[0]-k[0]*f[2],k[0]*f[1]-k[1]*f[0]],r=add(add(mul(f,cs),mul(kxf,sn)),mul(k,dot(k,f)*(1-cs))),rl=len(r);u.shieldFace=rl>0?mul(r,1/rl):want;
 }
 // A penetration is kept for the X-ray replay (u.hitLog, at most 24) and handed
 // to ctx.hit. thick is the nominal plate thickness of the zone (box model, Z.T)
@@ -122768,13 +122976,37 @@ function combatHitRecord(ctx,u,o,rec,armor){
  rec.t=Math.round(ctx.time*10)/10;rec.src=combatTop(o);rec.thick=+(+armor.thickness||0).toFixed(2);rec.integrity=+(+armor.integrity||0).toFixed(2);if(armor.patch!=null)rec.patch=armor.patch;
  u.hitLog.push(rec);if(u.hitLog.length>24)u.hitLog.shift();ctx.hit?.(u,rec);return rec;
 }
+// The step's fire meets the main field bin by bin (combatShieldBin): each bin at the field's strength towards its bearing. What is not in a bin
+// (fire added without combatAdd) meets it as before. The result sums the bins; leakByKey is each bin's share let through, for the hits that carry one.
+function combatShieldReceive(ctx,u,o){
+ const aimHit=o.ion>0&&o.aim?{hit:{aimKinds:o.aim}}:{},bins=Object.entries(o.shieldBins||{}).filter(([,r])=>r.sf>0);
+ if(!bins.length)return shieldReceive(u,{energy:o.sf,ion:o.ion,...aimHit},ctx);
+ const binned=bins.reduce((n,[,r])=>n+r.sf,0),binnedIon=bins.reduce((n,[,r])=>n+r.ion,0),rest=Math.max(0,(o.sf||0)-binned);if(rest>1e-12*Math.max(1,o.sf||0))bins.push(['u+',{k:null,sf:rest,ion:Math.max(0,(o.ion||0)-binnedIon),hull:0}]);
+ const sum={leaked:0,beamLeak:0,blocked:0,incoming:0,external:0,ionLeak:0,shieldWork:0,shieldDebit:0,storedDelta:0,onboardHeat:0,leakByKey:{}},keys=['leaked','beamLeak','blocked','incoming','external','ionLeak','shieldWork','shieldDebit','storedDelta','onboardHeat'];
+ // the strongest-faced fire first: it is what the field meets first as a whole (an order is needed; the field's charge is shared)
+ bins.sort((a,b)=>(b[1].k??2)-(a[1].k??2));
+ for(const [key,r] of bins){const rec=shieldReceive(u,{energy:r.sf,ion:r.ion,faceK:r.k,...aimHit},ctx);for(const k of keys)sum[k]+=rec[k]||0;const beam=Math.max(0,r.sf-r.ion);sum.leakByKey[key]=beam>0?clamp((rec.beamLeak||0)/beam,0,1):0;}
+ return sum;
+}
+// Local fields (localFieldsOf): the beam energy of a hit inside a standing sphere meets that field as the main field does (no bearing, no
+// transient store), and what it lets by goes on. A field is lost with its generator, or with the dome it is tied to.
+function localFieldState(u){const F=u?.p?.localFields;if(!Array.isArray(F)||!F.length)return null;if(!Array.isArray(u.localFieldTT)||u.localFieldTT.length!==F.length)u.localFieldTT=F.map(f=>f.capacityTT);
+ const mods=u.p.modules||[],at=part=>part==null?-1:mods.findIndex(m=>m.part===part);for(let i=0;i<F.length;i++){const f=F[i],gi=at(f.part),si=at(f.sensorPart),gen=gi>=0?(u.mods?.[gi]??1):1,dome=si>=0?(u.mods?.[si]??1):f.sensorPart!=null?0/* the dome it is tied to is not on the ship */:1;if(!(gen>0)||!(dome>0)){if(!u.localFieldGone?.[i])u.localFieldLost=(u.localFieldLost||0)+1;(u.localFieldGone||(u.localFieldGone=[]))[i]=true;u.localFieldTT[i]=0;}}return F;}
+function localFieldReceive(u,point,beamTT,ctx){
+ const out={left:Math.max(0,beamTT||0),blocked:0};const F=out.left>0&&Array.isArray(point)?localFieldState(u):null;if(!F)return out;
+ for(let i=0;i<F.length&&out.left>0;i++){const f=F[i],J=u.localFieldTT[i];if(!(J>0)||len(sub(point,f.center))>f.radiusM)continue;
+  const split=shieldPacketEnergyJ(out.left*TT,0,J*TT,Number.MAX_VALUE/* no transient store limit (an unlimited room reads as none) */,f.capacityTT*TT,Infinity);u.localFieldTT[i]=split.shieldAfterJ/TT;const through=Math.max(0,split.beamLeakJ)/TT;out.blocked+=out.left-through;out.left=through;
+  if(J>0&&!(u.localFieldTT[i]>0))ctx?.ev?.(u,'局点シールド消失');}
+ return out;
+}
 function combatResolve(ctx,u,o,dt,s){
  const p=u.p,DMG=ctx.damage??1,N=u.sec.length,Z=combatZones(p,N),Q=hullBreakTT(p)*COMBAT.quantum;
  heatTick(ctx,u,dt);
- const {had}=shieldRechargeStep(u,s,dt,{damage:DMG,incomingShieldTT:o.sf});
+ if((u.order?.shield==='refill'||!(o.sf>0||o.ion>0||o.direct>0||o.ionDirect>0||o.blasts?.length||o.proxBlasts?.length))/* never automatically into the step's fire (regression review 2026-11-29) */&&shieldRefillWanted(u,ctx?.time))shieldRefillStart(u,ctx);if(u.order?.shield==='refill')u.order={...u.order,shield:'auto'}/* a refill ordered starts once */;
+ const {had}=shieldRechargeStep(u,s,dt,{damage:DMG,incomingShieldTT:o.sf,ctx});if(u.dead)return;
  // Defence credit, own operating power and received enemy energy have separate
  // books. A blocked ion packet mostly leaves the ship rather than becoming heat.
- const received=shieldReceive(u,{energy:o.sf,ion:o.ion,...(o.ion>0&&o.aim?{hit:{aimKinds:o.aim}}:{})},ctx),leak=received.leaked,beamIncoming=Math.max(0,(o.sf||0)-(o.ion||0)),beamLeak=Math.max(0,received.beamLeak||0);
+ const received=combatShieldReceive(ctx,u,o),leak=received.leaked,beamIncoming=Math.max(0,(o.sf||0)-(o.ion||0)),beamLeak=Math.max(0,received.beamLeak||0);
  // v24 Ion torpedoes and ion bombs are physical rounds: they pass the field and work on the ship itself.
  if(o.ionDirect>0&&!u.dead){const rest=o.ionRounds?.length?combatIonRounds(ctx,u,o,o.ionDirect*TT):o.ionDirect*TT;if(rest>0)ionOverloadJ(u,rest,{kind:'ion-ordnance'},ctx);}
  // 2026-11-24 (user: 「直撃ではなく近接で作動するならシールドは動作していいのでは」): a warhead that bursts beside a craft on its proximity
@@ -122813,7 +123045,7 @@ function combatResolve(ctx,u,o,dt,s){
   if(pointHit)si=Math.floor(combatZoneAt(p,pointHit.point,hullHalf(p))/6);else{const weights=o.zw?.some(w=>w>0)?o.zw:Z.A;let pick=ctx.rand()*weights.reduce((n,w)=>n+w,0);const zone=weights.findIndex(w=>(pick-=w)<0);si=Math.floor(Math.max(0,zone)/6);}
   si=clamp(si|0,0,N-1);if(!u.secLost.includes(si)){ctx.ev(u,`${SECTION_NAMES[si]||'区画'}に被弾`);combatSectionLost(ctx,u,si);combatStatus(ctx,u);}return;}
  const surfaceZones=!!p.surface?.patches?.length;let recs=0;try{
- if(hullHit>0&&typeof surfaceHit==='function')for(const hit of o.hits||[]){if(!hit.point)continue;const physical=Math.min(Math.max(0,hit.hull??((hit.energy||0)-(hit.ion||0))),Math.max(0,(hit.energy||0)-(hit.ion||0)))*(beamIncoming>0?beamLeak/beamIncoming:0)+Math.max(0,hit.direct||0),budget=Math.min(hullHit,physical);if(!(budget>0))continue;u.surfaceLastHit=null;const remaining=surfaceHit(ctx,u,hit.point,budget,'shot',surfaceZones),local=u.surfaceLastHit;
+ if(hullHit>0&&typeof surfaceHit==='function')for(const hit of o.hits||[]){if(!hit.point)continue;const beamThrough=localFieldReceive(u,hit.point,Math.min(Math.max(0,hit.hull??((hit.energy||0)-(hit.ion||0))),Math.max(0,(hit.energy||0)-(hit.ion||0)))*(Number.isFinite(received.leakByKey?.[hit.shieldKey])?received.leakByKey[hit.shieldKey]:beamIncoming>0?beamLeak/beamIncoming:0),ctx),physical=beamThrough.left+Math.max(0,hit.direct||0)/* rounds pass every field */;if(beamThrough.blocked>0)hullHit=Math.max(0,hullHit-beamThrough.blocked);const budget=Math.min(hullHit,physical);if(!(budget>0))continue;u.surfaceLastHit=null;const remaining=surfaceHit(ctx,u,hit.point,budget,'shot',surfaceZones),local=u.surfaceLastHit;
   if(local?.handled){hullHit=Math.max(0,hullHit-budget);if(remaining>0){const rec=combatPenetrate(ctx,u,local.section,local.face,remaining,null,Q,shot);if(rec.path.length>0&&recs++<3)combatHitRecord(ctx,u,o,rec,local);}}else hullHit=Math.max(0,hullHit-Math.max(0,budget-remaining));}
  if(p.surface?.patches?.length&&hullHit>0){const patches=p.surface.patches.filter(q=>q.exposed&&q.triangles?.length>=9),fw=o.face?.some(v=>v>0)?o.face:Z.faceShare,weighted=patches.map(q=>({q,w:q.area*(Math.max(0,q.normal[0])*fw[0]+Math.max(0,-q.normal[0])*fw[1]+Math.max(0,q.normal[2])*fw[2]+Math.max(0,-q.normal[2])*fw[3]+Math.max(0,q.normal[1])*fw[4]+Math.max(0,-q.normal[1])*fw[5])}));let total=weighted.reduce((a,x)=>a+x.w,0);if(!(total>0)){for(const x of weighted)x.w=x.q.area;total=weighted.reduce((a,x)=>a+x.w,0);}
    for(const {q,w} of weighted){const budget=hullHit*w/Math.max(1e-30,total);if(!(budget>0))continue;const T=q.triangles,point=[0,1,2].map(i=>(T[i]+T[i+3]+T[i+6])/3),left=surfaceHit(ctx,u,point,budget,'shot',true),local=u.surfaceLastHit;if(left>0&&local?.handled){const rec=combatPenetrate(ctx,u,local.section,local.face,left,null,Q,shot);if(rec.path.length>0&&recs++<3)combatHitRecord(ctx,u,o,rec,local);}}u.surfaceFallback=true;}
@@ -122855,7 +123087,7 @@ function combatResolve(ctx,u,o,dt,s){
 function combatMerge(o,t,x){
  if(Array.isArray(x?.blasts)&&x.blasts.length)o.blasts=(o.blasts||[]).concat(x.blasts);if(Array.isArray(x?.ionRounds)&&x.ionRounds.length)o.ionRounds=(o.ionRounds||[]).concat(x.ionRounds);if(x?.ionHits>0)o.ionHits=(o.ionHits||0)+x.ionHits;
  if(Array.isArray(x?.hits))o.hits=(o.hits||[]).concat(x.hits.map(h=>({...h,point:h.point?.slice()})));
- if(!x)return o;o.sf+=x.sf||0;o.hull+=x.hull||0;o.direct+=x.direct||0;o.ion+=x.ion||0;o.ionDirect=(o.ionDirect||0)+(x.ionDirect||0);const w=(x.hull||0)+(x.direct||0)+.1*(x.sf||0);
+ if(!x)return o;o.sf+=x.sf||0;o.hull+=x.hull||0;o.direct+=x.direct||0;o.ion+=x.ion||0;o.ionDirect=(o.ionDirect||0)+(x.ionDirect||0);if(x.shieldBins){const bins=o.shieldBins||(o.shieldBins={});for(const [key,r] of Object.entries(x.shieldBins)){const q=bins[key]||(bins[key]={k:r.k,sf:0,ion:0,hull:0});q.sf+=r.sf;q.ion+=r.ion;q.hull+=r.hull;}}else if(x.sf>0){const bins=o.shieldBins||(o.shieldBins={}),q=bins.u||(bins.u={k:null,sf:0,ion:0,hull:0});q.sf+=x.sf||0;q.ion+=x.ion||0;q.hull+=x.hull||0;}const w=(x.hull||0)+(x.direct||0)+.1*(x.sf||0);
  for(const [k,v] of Object.entries(x.aim&&Object.keys(x.aim).length?x.aim:{auto:w}))o.aim[k]=(o.aim[k]||0)+v;
  if(x.snipe){o.snipe=o.snipe||{};for(const k in x.snipe)o.snipe[k]=(o.snipe[k]||0)+x.snipe[k];}
  if(Array.isArray(x.face))for(let f=0;f<6;f++)o.face[f]+=x.face[f]||0;else if(x.from&&w>0){const fw=combatFaces(t,x.from);for(let f=0;f<6;f++)o.face[f]+=fw[f]*w;}
@@ -122864,7 +123096,7 @@ function combatMerge(o,t,x){
  if(x.by)for(const k in x.by)o.by[k]=(o.by[k]||0)+x.by[k];else if(x.src!=null&&w>0)o.by[x.src]=(o.by[x.src]||0)+w;return o;
 }
 // Copies of a unit's combat state (for the fleet screen's planning copies).
-function combatClone(u){const physical={};for(const k of ['powerLossDisabled','liftHold','fuelState','missileLoadCaps','gridState','shieldTransient','shieldLedger','lastShieldHit','ionLedger','lastIonHit','weaponLedger',...Object.keys(u).filter(k=>k.startsWith('surface'))])if(u[k]!==undefined)physical[k]=u[k]&&typeof u[k]==='object'?JSON.parse(JSON.stringify(u[k])):u[k];return {...physical,launcherT:(u.launcherT||[]).slice(),launcherCellAmmo:(u.launcherCellAmmo||[]).map(row=>Array.isArray(row)?row.slice():row),vol:u.vol?{...u.vol}:null,sw:(u.sw||[]).map(x=>({...x})),over:(u.over||[]).map(x=>({...x})),down:u.down?{...u.down}:null,sec:(u.sec||[]).map(x=>({...x})),secLost:[...(u.secLost||[])],secOf:u.secOf,...(u.sortie?{sortie:JSON.parse(JSON.stringify(u.sortie))}:{}),...(u.ionOff?{ionOff:u.ionOff.map(x=>({...x}))}:{}),...(u.ionSt?{ionSt:{J:u.ionSt.J.slice(),q:u.ionSt.q.slice()}}:{})/* 2026-11-26 the ion held in each part (ION_RULE) */,...(u.roundAcc?{roundAcc:{...u.roundAcc}}:{})/* 2026-11-26 the part of a round carried between steps (fleetRounds): a turn played on a copy must not move the plan's own count (tests/fleet-commit-twice.cjs caught it) */,...(u.pass?{pass:JSON.parse(JSON.stringify(u.pass))}:{}),...(u.ram?{ram:{...u.ram,...(u.ram.dir?{dir:u.ram.dir.slice()}:{})}}:{})/* regression review 2026-11-25: the ramming state is the copy's own, as the pass is (a commit changed the plan's) */,...(u._track?{_track:u._track.map(x=>Array.isArray(x)?x.slice():x&&typeof x==='object'?JSON.parse(JSON.stringify(x)):x)}:{})/* extra review 2026-11-19: the track history was shared with the plan, so a second commit of one plan saw the first one's track */,...(u.att?{att:JSON.parse(JSON.stringify(u.att))}:{}),zl:(u.zl||[]).slice(),zi:(u.zi||[]).slice(),zq:(u.zq||[]).slice(),fire:(u.fire||[]).slice(),hitLog:(u.hitLog||[]).slice(),...(u.crewIn?{crewIn:u.crewIn.slice()}:{}),ht:u.ht?JSON.parse(JSON.stringify(u.ht)):undefined};}
+function combatClone(u){const physical={};for(const k of ['powerLossDisabled','liftHold','fuelState','missileLoadCaps','gridState','shieldTransient','shieldLedger','lastShieldHit','shieldRefill','shieldFace','localFieldTT','localFieldGone'/* 2026-11-29 shield redesign (regression review): the refill, the field's bearing and the local fields are the copy's own */,'ionLedger','lastIonHit','weaponLedger',...Object.keys(u).filter(k=>k.startsWith('surface'))])if(u[k]!==undefined)physical[k]=u[k]&&typeof u[k]==='object'?JSON.parse(JSON.stringify(u[k])):u[k];return {...physical,launcherT:(u.launcherT||[]).slice(),launcherCellAmmo:(u.launcherCellAmmo||[]).map(row=>Array.isArray(row)?row.slice():row),vol:u.vol?{...u.vol}:null,sw:(u.sw||[]).map(x=>({...x})),over:(u.over||[]).map(x=>({...x})),down:u.down?{...u.down}:null,sec:(u.sec||[]).map(x=>({...x})),secLost:[...(u.secLost||[])],secOf:u.secOf,...(u.sortie?{sortie:JSON.parse(JSON.stringify(u.sortie))}:{}),...(u.ionOff?{ionOff:u.ionOff.map(x=>({...x}))}:{}),...(u.ionSt?{ionSt:{J:u.ionSt.J.slice(),q:u.ionSt.q.slice()}}:{})/* 2026-11-26 the ion held in each part (ION_RULE) */,...(u.roundAcc?{roundAcc:{...u.roundAcc}}:{})/* 2026-11-26 the part of a round carried between steps (fleetRounds): a turn played on a copy must not move the plan's own count (tests/fleet-commit-twice.cjs caught it) */,...(u.pass?{pass:JSON.parse(JSON.stringify(u.pass))}:{}),...(u.ram?{ram:{...u.ram,...(u.ram.dir?{dir:u.ram.dir.slice()}:{})}}:{})/* regression review 2026-11-25: the ramming state is the copy's own, as the pass is (a commit changed the plan's) */,...(u._track?{_track:u._track.map(x=>Array.isArray(x)?x.slice():x&&typeof x==='object'?JSON.parse(JSON.stringify(x)):x)}:{})/* extra review 2026-11-19: the track history was shared with the plan, so a second commit of one plan saw the first one's track */,...(u.att?{att:JSON.parse(JSON.stringify(u.att))}:{}),zl:(u.zl||[]).slice(),zi:(u.zi||[]).slice(),zq:(u.zq||[]).slice(),fire:(u.fire||[]).slice(),hitLog:(u.hitLog||[]).slice(),...(u.crewIn?{crewIn:u.crewIn.slice()}:{}),ht:u.ht?JSON.parse(JSON.stringify(u.ht)):undefined};}
 // ---------- v21 superweapons in battle ----------
 // Both draw their shot from the reactor they are wired to: the charge takes the shot's energy over a share of
 // that reactor's output (split between the superweapons on it, never under tMin). A shot overloads that reactor:
@@ -122952,7 +123184,7 @@ function swBeamTrace(u,w,units,options={}){const origin=options.origin?.slice()|
 
 // The ion bolt drains a ship (E in TT).
 function ionStrike(ctx,t,E,src,hit={}){
- const received=shieldReceive(t,{energy:E,ion:E,from:src?.pos,hit},ctx);
+ const received=shieldReceive(t,{energy:E,ion:E,from:src?.pos,hit,faceK:shieldFaceK(t,src?.pos)/* 2026-11-29 the main field's bearing (physics review) */},ctx);
  ctx?.ev?.(t,`イオンパルス：阻止 ${Math.round(received.blocked)} TT・艦内熱 ${Math.round(received.ionLeak)} TT`);return received;
 }
 // One step of the bolts in flight among `units` (any side); spent bolts and those past their reach are dropped.
@@ -123048,7 +123280,7 @@ function swMidFace(t,from){
  return bf;
 }
 function swPulse(ctx,u,t,E){
- const C=SW_COMBAT.sbeam,received=shieldReceive(t,{energy:E,ion:0},ctx),stop=received.blocked;
+ const C=SW_COMBAT.sbeam,received=shieldReceive(t,{energy:E,ion:0,faceK:shieldFaceK(t,u.pos)/* the main field's bearing (physics re-review) */},ctx),stop=received.blocked;
  const e=E>0?(E-stop)/E:0;if(!(e>0)){ctx.ev(t,'超重合成ビームのパルスをシールドで止めた（シールドが大きく減衰）');return;}
  const N=t.sec.length,si=Math.floor(N/2),sec=t.sec[si],Q=hullBreakTT(t.p)*COMBAT.quantum,f=swMidFace(t,u.pos);
  const gut=sec.max*Math.min(1,e*C.pulseK/Math.pow(Math.max(1,sec.max/C.secRef),C.pulseFall));
@@ -123324,7 +123556,7 @@ function fleetRamJudge(u,t){
  if(!u||!t||u.dead||t.dead||craftUnit(u)||craftUnit(t)||!(u.p?.maxSpeed>0))return false;
  const mu=hullMass(u),mt=hullMass(t),v=u.p.maxSpeed,own=ramShare(v,mu,mt,ramPlate(u,true)),theirs=ramShare(v,mt,mu,ramPlate(t,false));
  if(!(theirs>0)||theirs<RAM.margin*own||own>RAM.ownMax)return false;
- const d=fleetStandoff(u,t),mine=(bandFireAt(u.p,d)+missileFireAt(u.p,d))*clamp(fleetSystems(u).weapon??1,0,1),back=t.shield>0?(t.p.D||0)*fieldScale(t.p)*SHIELD_MODEL.returnK*COMBAT.fireGen*clamp(fleetSystems(t).shield??1,0,1):0;
+ const d=fleetStandoff(u,t),mine=(bandFireAt(u.p,d)+missileFireAt(u.p,d))*clamp(fleetSystems(u).weapon??1,0,1),back=t.shield>0?(t.shieldMax||0)*SHIELD_FIELD.dissipationPerJ/* 2026-11-29 only the dissipation comes back in battle (shield redesign; physics review) */:0;
  return !(mine>back);
 }
 // Where a ramming ship steers: at its target until the hulls meet (or it has passed within RAM.near of the two hulls' clearance),
@@ -124548,6 +124780,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
  if(b.combat)for(const u of alive){if(!u.sw?.length)continue;for(const x of superweaponStep(u,dt,{foes:alive.filter(v=>v.team!==u.team),all:alive,bolts:b.ionBolts,inc:id=>incoming.get(id),ctx,time,damage:DMG,sys:sys.get(u.id)}))shots.push({...x,team:u.team,sw:true});}
  // v21.2 Hyper-ion bolts in flight sweep whatever they pass.
  if(b.ionBolts.length)ionBoltsStep(b.ionBolts,alive,dt,ctx,new Map(b.units.map(u=>[u.id,u])));
+ for(const u of alive)shieldFaceStep(b,u,dt)/* 2026-11-29 the main field turns to its bearing before the step's fire meets it */;
  for(const u of alive)combatResolve(ctx,u,incoming.get(u.id),dt,fleetSystems(u));
  b.time+=dt;return shots;
 }
@@ -126629,7 +126862,7 @@ const CRAFT_FIRE=Object.freeze({fixedCone:8,defaultCycle:1,cycles:Object.freeze(
 // Sustained gun output in TT/s of a set of craft fire arcs: each arc's weapon at its own cadence, as the RTS squadrons
 // fire them (Rts.squadWeaponEnergy): an aircraft laser gives barrels × its output per barrel per second at any cadence.
 function craftArcsGunRate(arcs){
- let rate=0;for(const a of Array.isArray(arcs)?arcs:[]){const k=canonicalWeaponKind(a?.k),d=FITS[k];if(!d||d.retired||d.store||!(d.tt>0)||a.ionBoxM3>0/* an ion gun fires no laser */)continue;if(d.outputClass){/* 2026-11-24 one shot a second a barrel, each by its bore */const rule=craftLaserRule({k,boreM:a.boreM,barrelM:a.barrelM,rateHz:a.rateHz,nozzle:a.nozzle});rate+=(rule?rule.shotKt/KT_PER_TT*rule.rateHz*rule.hitK/* 2026-11-25 what lands: a plain nozzle's faster fire hits less */:d.barrelTTs)*Math.max(1,d.barrels||1);continue;}const cycle=Number.isFinite(a.cycle)&&a.cycle>0?a.cycle:d.cycle||CRAFT_FIRE.defaultCycle;rate+=craftShotTT(d,cycle)/cycle;}return rate;
+ let rate=0;for(const a of Array.isArray(arcs)?arcs:[]){const k=canonicalWeaponKind(a?.k),d=FITS[k];if(!d||d.retired||d.store||!(d.tt>0)||a.ionBoxM3>0/* an ion gun fires no laser */)continue;if(d.outputClass){/* 2026-11-24 one shot a second a barrel, each by its bore */const rule=craftLaserRule({k,boreM:a.boreM,barrelM:a.barrelM,rateHz:a.rateHz,nozzle:a.nozzle});rate+=(rule?rule.shotKt/KT_PER_TT*CRAFT_LASER_HEAT.maxHz*craftLaserHitK(CRAFT_LASER_HEAT.maxHz,rule.nozzle)/* 2026-11-29 every craft laser at 4 Hz (2026-11-25: what lands: a plain nozzle's faster fire hits less) */:d.barrelTTs)*Math.max(1,d.barrels||1);continue;}const cycle=Number.isFinite(a.cycle)&&a.cycle>0?a.cycle:d.cycle||CRAFT_FIRE.defaultCycle;rate+=craftShotTT(d,cycle)/cycle;}return rate;
 }
 // Sustained laser output of one craft of a type in TT/s. A modelled type uses its offline fire-arc snapshot
 // (CRAFT_PRICE_CATALOG); a table-only type uses the RTS's estimated equipment (round(aa × 2) fixed medium lasers,
@@ -128585,7 +128818,8 @@ function heatNetwork(ship,S){
  for(const c of consumers){if(links.some(l=>l.kind==='power'&&l.to===c.id))continue;const r=near(c.at,c.owner);links.push({kind:'power',from:r?'p'+r.id:null,to:c.id,cap:g.fixed*c.weight/Math.max(1,totalConsumer),auto:true,ok:!!r,why:r?null:'no-source'});}
  const allNodes=new Set([...src.filter(s=>s.k!=='feed').map(s=>s.id),...dis.map(d=>d.id),...consumers.map(c=>c.id)]);
  const manualPowerTargets=new Set(manual.filter(l=>l.kind==='power').map(l=>l.to));for(let i=links.length-1;i>=0;i--)if(links[i].kind==='power'&&links[i].auto&&manualPowerTargets.has(links[i].to))links.splice(i,1);
- for(const l of manual)if(l.kind==='power'){const ok=(allNodes.has(l.from)||ship.parts.some(p=>'p'+p.id===l.from&&electricalSourcePower(p)>0))&&allNodes.has(l.to);links.push({kind:'power',from:l.from,to:l.to,cap:l.cap??S.power??0,auto:false,ok,why:ok?null:'missing'});}
+ const gunFeedK=new Map();{const into=new Map();for(const l of manual)if(l.kind==='power'&&/^f\d+$/.test(l.to)){const r=into.get(l.to)||{W:0,open:false};if(Number.isFinite(l.cap))r.W+=Math.max(0,l.cap);else r.open=true;into.set(l.to,r);}for(const [to,r] of into){const f=ship.fits.find(f=>'f'+f.id===to);if(!f||f.float||FITS[f.k]?.cat!=='w'||r.open)continue;const rated=(fitSpec(f).power||0)/ENERGY_MODEL.eta;if(rated>r.W)gunFeedK.set(to,r.W>0?rated/r.W:Infinity);}}/* 2026-11-29 user「給電路を自動で決めるようにする」「艦も自動」: a gun's feeds carry at least its rated input (the shot's charge at its rated rate, conversion loss included). Feeds drawn narrower are widened in their own proportions; wider ones are kept. ★ the rated input is the floor */
+ for(const l of manual)if(l.kind==='power'){const ok=(allNodes.has(l.from)||ship.parts.some(p=>'p'+p.id===l.from&&electricalSourcePower(p)>0))&&allNodes.has(l.to),k=gunFeedK.get(l.to),authored=l.cap??S.power??0,cap=k===Infinity?(fitSpec(ship.fits.find(f=>'f'+f.id===l.to)).power||0)/ENERGY_MODEL.eta/Math.max(1,manual.filter(q=>q.kind==='power'&&q.to===l.to).length):k>1?authored*k:authored;links.push({kind:'power',from:l.from,to:l.to,cap,...(k>1?{authoredCap:authored,gunFeedAuto:true}:{}),auto:false,ok,why:ok?null:'missing'});}
  const enginePorts=new Set(engineOwners.map(p=>'p'+p.id));for(let i=links.length-1;i>=0;i--)if(links[i].kind==='power'&&enginePorts.has(links[i].to))links.splice(i,1);for(const l of links)if(l.kind==='power'){const r=transmission.routes.find(r=>r.from===l.from&&r.to===l.to);if(r){l.capacityGroup=r.id;l.groupCap=r.authoredCapacityW;}}links.push(...transmission.powerLinks);
  // Apply the same source-distance loss to every electrical consumer. These
  // ledger nodes have no geometry, mass, cost or independent damage identity.
@@ -128981,7 +129215,7 @@ function heatAccrueInner(u,got,fixed,dt,h,H){
    acceptedRatios[load.id]=ratio;for(const [id,watts]of Object.entries(funding[load.id]||{}))reactorInputHeat(h,H,sources.get(id),watts*ratio*dt);
   }
  }else reactorInputHeat(h,H,null,Math.max(0,got.draw||0)*dt);
- e.weapon=(e.weapon||0)+(u.p?.weaponWaste??W.weapon)/* the guns' own firing heat (gun rules), the figure the budget and the design use */*Math.max(0,got.weapons||0)*dt;e.shield=(e.shield||0)+W.shield*Math.max(0,got.shields||0)*dt;
+ if(u.surfaceWeaponHeatBooked)u.surfaceWeaponHeatBooked=false;/* 2026-11-29 stage 1b: the surface mounts booked their own firing heat (surfacePowerStep: the turrets' shedding, a laser's input × heatFrac) */else e.weapon=(e.weapon||0)+(u.p?.weaponWaste??W.weapon)/* the guns' own firing heat (gun rules), the figure the budget and the design use */*Math.max(0,got.weapons||0)*dt;e.shield=(e.shield||0)+(u.shieldRefill?shieldRefillHeatShare(u.p)/* 2026-11-29 a refill's heat is its generator-size share of what goes in, through the shield's own heat source so the cooling meets it */:W.shield)*Math.max(0,got.shields||0)*dt;
  if(got.propulsion?.engines||got.propulsion?.cores){for(const engine of got.propulsion.cores||got.propulsion.engines){const spec=u.p.propulsion?.cores?.find(s=>s.id===engine.id)||u.p.propulsion?.engines?.find(s=>s.id===engine.id),i=H.src.findIndex(s=>s.k==='engine'&&(s.id===(engine.heatNode||spec?.heatNode||'p'+engine.id)||s.m?.includes(spec?.moduleIndex))),Q=Math.max(0,engine.wasteHeatW||0)*dt;if(i>=0)h.engineE[i]=(h.engineE[i]||0)+Q;else e.engine=(e.engine||0)+Q;}}
  else {const specs=[...new Map((u.p.propulsion?.cores||u.p.propulsion?.engines||[]).map(s=>[s.machineryId??s.id,s])).values()],input=Math.max(0,got.engines||0),rated=specs.reduce((n,s)=>n+Math.max(0,s.ratedInputW||0),0),waste=specs.reduce((n,s)=>n+(typeof engineOperatingPoint==='function'?engineOperatingPoint(s,input*Math.max(0,s.ratedInputW||0)/Math.max(1e-30,rated)).wasteHeatW:input*Math.max(0,s.ratedInputW||0)/Math.max(1e-30,rated)*W.engine),0);e.engine=(e.engine||0)+(specs.length?waste:input*W.engine)*dt;}
  e.hotel=(e.hotel||0)+W.hotel*Math.max(0,Math.min(fixed||0,got.draw||0))*dt;const losses=power?.edgeLosses?.map(loss=>{if(!loss.byConsumer)return loss;let heatW=0;for(const [id,W]of Object.entries(loss.byConsumer)){const load=power.consumers.find(l=>l.id===id);if(load?.kind!=='cooling')heatW+=W*(acceptedRatios[id]??1);}return {...loss,heatW,byKind:{}};});accrueFeedHeat(h,H,losses,dt);shipFuelSyncThermalLedger(u);
@@ -129678,7 +129912,7 @@ deriveAntiAir();
 initializePlacementCapabilities();
 return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,dualIdle,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceHit,surfaceShell,fleetPrepareCollision,surfaceRemoveConfig,surfaceReassign,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,surfaceDomainAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,coolingPowerReserve,
  PROPULSION_MODEL_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,ENGINE_CONVERSION,engineConversionCoefficient,enginePowerPerKgG,reactorSupplyProfile,shipElectricalAvailableW,syncPowerLossDisabled,PROPULSION,DRIVE_PROFILES,PROPULSION_PROFILES,MACHINERY_GRADES,engineDensityModel,engineOperatingPoint,engineInputForUsefulPower,engineHeatForInput,propulsionForceLimit,limitPropulsionRequests,resolveEngineSpec,updateEngineSpec,migratePropulsionDistribution,migrateLegacyPropulsion,getEngineInputLimit,buildPropulsionRequests,resolvePropulsion,propulsionProfile,
- CRAFT_LASER_EXAMPLES,CRAFT_LASER_RATE,craftLaserExampleRate,craftLaserBoreOf20261124,CRAFT_LASER_YIELD,CRAFT_ION,craftIonShotTT,craftIonSpec,CRAFT_LASER_NOZZLE,CRAFT_LASER_UNIT_KT,CRAFT_LASER_UNIT_W,craftLaserKt,craftLaserHitK,LASER_GAS_TT_M3,laserGasSpec,SHIELD_CURVE,shieldGeneratorVolume,lengthFieldScale,CRAFT_LASER_GEOMETRY,craftLaserRule,GUN_RULES,laserShotKt,laserBoreFor,laserRangeM,turbolaserCoil,turbolaserHoldM,gunShotShare,gunRulesReach,gunRulesShare,weaponWasteFrac,weaponChargeFactor,KT_PER_TT,RETIRED_CRAFT_TYPES,SHIP_MSL_GUIDE,shipTrackSlots,shipTrackKeep,shipMissileMode,shipMissileModeFor,pointDefenseRoundHits,shipMissileRelease,manualMissileFire,heatSeekerPick,LAUNCHER_ROUNDS,missionLoad,missionOrdnance,MISSILE_SEEK,craftMissileChoice,craftHeatLockStep,unitHasSensor,missileSeekerAim,TORPEDO_TURN,TORPEDO_FLIGHT,ROUND_SPEED,proxBodyRadius,craftFuseRadius,fieldScale,shieldGeneratorLength,CRAFT_SHIELD,isCraftRemodel:k=>Object.hasOwn(CRAFT_REMODEL_KEYS,k),FLEET_AIR,fleetAirRelease,craftMissileEvade,craftTurnSupport,craftLockStep,craftLockBreak,roundTimeToGo,LOCK_BREAK,craftInSight,roundTrialRange,ROUND_TRIAL,roundTrialReloadS,craftLineClear,fleetAirSetup,fleetAirStep,fleetAirStrikeWeight,fleetAirFirst,FLEET_AIR_FIRST,fleetAirLoad,fleetAirControl,trackingSensor,CRAFT_ENERGY,craftEnergyStep,GRAVITY,planetGravity,potentialEnergyJ,liftStep,liftPowerless,planetFall,ANTI_AIR,antiAirTrack,antiAirChannels,ION_RULE,ION_KT,ionRefW,ionModuleFeedW,ionAllowJ,ionHeatShare,ionStopSeconds,ionHeldJ,ionDrain,ionRecover,EXAMPLE_AIR_CONTROL,AIR_ROUNDS,airRound,SHIP_TORPEDO,SHIP_MISSILE,HEAVY_LAUNCHER,launcherHeavy,launcherTorpedo,launcherRound,BRIDGE,bridgeRuns,bridgeLost,ionRestarting,PRESS,fleetPressRange,fleetPressing,fleetFightRange,fleetPressJudge,SHIELD_RECHARGE_K,DOCK,dockState,TURN_BLEED,craftBarrelStep,craftAttitudeStep,dogfightGeometry,dogfightAim,dogfightSpeed,turnRateAt,turnRadiusAt,cornerSpeed,CRAFT_DOGFIGHT,craftGunsBear,SHIELD_SHELL,shieldShellInside,CRAFT_PASS,passFighter,craftUnit,craftPassSpeed,craftCruiseSpeed,craftWantSpeed,ORDNANCE_BASIS,ordnanceBody,ROUND_DESIGN,roundDesign,roundDesignOfKind,roundFlightState,launchCarrierVelocity,roundFlightLife,roundLaunchVelocity,roundThrustStep,roundSustain,roundTurnMax,roundTurnToward,roundTurnSpend,SHIP_TORPEDO,AIR_ROUND,BLAST,blastOpenTT,combatIonRounds,blastMassT,combatBlastAdd,combatBlast,ROUND_SPEED,roundSpeed,isTorpedoRound,CRAFT_SHIELD,craftShieldScale,fieldScale,FLAK,POINT_DEFENSE,pointDefenseGuns,PEN,holeArea,modVol,modDens,modBreakTT,hullStructure,hullBreakTT,hullBulk,boreLayer,armorBore,MISSILE_FLIGHT,dockResupplyStep,dockStep,dockNeed,dockWorldToLocal,dockLocalToWorld,engineDesignLimits,giantShip,nozzleShaftCapacity,nominalProfileSources,aviationConnected,surfaceMountState,surfaceCapacitorFactor,engineWasteFraction,CRUISE_SPEED_TARGET,CRUISE_SIZING_MARGIN,shipSustainedCruise,CRUISE_SPEED_TARGET,ENGINE_HEAT_CURVE,outOfAction,fleetActs,hullRadialMap,hullRadialAt,setHullRadial,hullRadialOf,hullRadialDepth,hullRefine,HULL_RADIAL,fleetBoltTT,fleetShotTT,fleetRounds,fleetRoundsDraw,FLEET_ROUNDS,penCrewSurvive,combatShotTT,combatPenetrate,heatRunThrottle,withFrozenStructures,withHullCacheScope,relocateImperialHangarControl,partPlacementMode,isShapeKind,isShapePart,isStructuralPart,isFaceEditablePart,surfaceEditablePatch,structureArmorFaces,setStructureFaceArmor,surfaceArmorOnly,isAeroPart,normalizeAeroPart,dedicateAeroParts,aeroBake,WING_PLANFORM_PRESETS,wingPlanformPreset,wingTipSide,wingTipOffset,wingTipRange,wingShiftTip,AERO_WING_OUTLINE,AERO_WING_SECTION,AERO_PANEL_OUTLINE,SOLAR_PANEL_PRESETS,solarPanelPreset,solarPanelBraces,aeroWingMesh,aeroPanelMesh,aeroPanelRibs,aeroArea,CRAFT_INTERIOR_TARGETS,refitCraftInterior,refitShipThermal,refitShipSystems,refitShipPropulsion,SHIP_SYSTEM_REFIT_KEYS,SHIP_ENGINE_ACCEL_TARGETS,SHIP_MILITARY_ACCEL_TARGETS,stockAccelerationPayload,straightenShipMachineryRooms,sizeStockMilitaryEngines,shipRefitMilitaryEngineVolume,CRAFT_SYSTEMS,CRAFT_SYSTEM_KEYS,REPULSORLIFT,repulsorliftOf,migrateRetiredRepulsorlift,craftSystemRequirements,craftSystemsPower,craftSystemsStats,cleanCraftSystems,installCraftSystems,CRAFT_SYSTEM_RECIPES,CRAFT_HEAT,craftHeat,cleanCraftHeat,squadFireK,squadHeatStep,SOLAR,solarPower,solarCap,solarArea,wingCap,WING,FOIL_AXES,WING_PARTS,normalizeWing,isWing,isFoil,foilHandles,wingPivot,wingMembers,wingMap,foilSweep,foilPose,foilAt,foilFrame,wingStats,EMIT,BANDS,BAND_NAMES,emitBands,EMCON,EMCON_LOW_MAX,emconOf,SENSOR_BANDS,sensorSuite,SENS,sensSNR,sensStageCap,foilInit,foilStep,foilState,HEAT,HEAT_PRESETS,HEAT_KINDS,HEAT_MODE,DISSIPATORS,dissipatorCap,heatLoads,heatWaste,heatSolve,heatNetwork,heatEvaluate,heatStats,heatReadoutRates,heatProfile,heatProfileOf,heatLegacy,FUEL_MODEL,fuelSpecificEnergyJPerKg,fuelProfileFromStats,fuelOperatingSummary,shipFuelState,shipFuelAvailableEnergyJ,shipFuelAvailableElectricalJ,shipFuelAccrueGeneration,reactorSourceEnergyJ,shipFuelReserveGeneration,shipFuelCommitReservation,shipFuelReleaseReservation,shipFuelLimitSources,shipFuelSyncThermalLedger,heatInit,heatOf,shipHeatMassKg,shipHeatCapacity,shipHeatThermalLimit,shipHeatAdd,shipHeatUpdate,shipHeatOutputFactor,shipHeatBlackout,shipHeatCrewFraction,shipHeatRecoveryTick,shipHeatRepairNeed,shipHeatRepairProgress,shipHeatRepairComplete,heatAccrue,heatTick,EXAMPLE_RAW_BUILDERS,heatGovernor,HYPER_CHARGE,hyperChargeStep,hyperCharged,hyperChargeNeedJ,heatStatus,heatLim,heatSwLim,normalizeLinks,LINK_LIMIT,DESIGN_FACTIONS,ionDensity,ionReach,ionGlow,swEnergyTT,swRange,swFree,swAxis,swBeamTrace,superweaponSelection,superweaponCommand,superweaponSetAuto,MGLT,engineDepthRatio,sublightMGLT,SUBLIGHT_REFERENCE_VERSION,SUBLIGHT_REFERENCE,sublightReference,referenceSublightMGLT,referenceSublightSpeed,referenceSpeedProfile,AA_CHANNELS,ION_BOLT,ionDiam,ionArea,ionShare,ionPlan,ionStrike,ionBoltsStep,swMuzzle,weaponRoles,fleetDefense,fleetAim,modWorld,aimPoint,fireScreen,screenShare,escortThreat,escortStation,escortPick,SCREEN,aimHold,aimMark,modQ,exposedMod,standardFit,craftCombat,designCraftSnapshot,cleanDesignCraft,CRAFT_ROLE_RTS,ORDNANCE,ORDNANCE_EVIDENCE,STORE_MOUNTS,STORE_FITS,STORE_DEFAULT,storeCapacity,machineryPastReactorCentre,CRAFT_TRACK_NOZZLE,trackNozzleOn,trackNozzleMass,trackNozzleCost,trackNozzlePieces,trackNozzleLean,craftFitBounds,CRAFT_LAUNCHER_SLIM,CRAFT_SLIM,CRAFT_BAY,ringBayRows,bayRelease,craftMagazineWant,craftMagazine,ringBayDevices,bombChute,ringBayHollowHoldsBox,LAUNCHER_ROUNDS,craftStations,CRAFT_LOADOUT,craftTypeOf,craftLoadout,normalizeLoad,craftOrdnance,ordnanceRuns,ordnanceSalvo,ordnanceSummary,VOLLEY,volleyMode,volleyStep,SUPERWEAPONS,SW_COMBAT,swPower,swChargeRate,swInArc,swHeading,swDecay,swOverload,swCoolDone,swShipShotTT,exampleFleetHidden,heatRunMode,swPulse,swIonWave,superweaponStep,isSuperweapon,superweaponAim,superweaponShape,superweaponBodyTriangles,superweaponMuzzle,superweaponAxis,superweaponOpen,normalizeSuperweapon,superweaponStats,isCraft,partLimits,CRAFT_PART_SIZE,craftPart,craftFieldGain,TROOP_SEAT_M3,ENGINE_GLOWS,engineGlowOK,engineGlowRGB,engineLevel,MISSILE_MOUNTS,missileMount,missileCells,missileStatus,PLATE,plateThickness,shipSpan,HULL_SECTIONS,SECTION_NAMES,hullSectionShares,SHIP_LIGHT_KINDS,SHIP_EXAMPLES,registerShipExample,shipKit,SHELL_ROWS,structRows,shellSection,shellPoint,CIS_PAINT,fitTilt,fitUp,fitCanRotate,isBallTurret,ballTurretPitch,fitFrameOf,openingRimPoint,surfSamples,groundingStats,turretRayContext,turretClear,turretOrigin,turretRate,GROUND_LIMITS,GROUND_PRESETS,GROUND_KINDS,GROUND_VEHICLE_VOLUME,DROID_STORE_M3,CREW_M3_K,CREW_LIVING_M3,personVolume,RETIRED_PARTS,FEED_FLUX,CELL_ENERGY_DENSITY,CELL_DISCHARGE_S,feedConduits,normalizeGroundForces,groundStatus,planStations,bridgeBodyRole,podPoint,podDepth,intrinsicCommandFits,POD_ASSET,BRIDGE_BODY_COMMAND,REFERENCE_TONE,groundingStats,engineMountSamples,engineAppearance,engineSkinMesh,engineCasingSections,engineCasingCapacity,engineCasingFit,fitEngineCasing,referenceFitYaw,rayTris,vmirrorPlane,vmirrorPoint,vmirrorPart,SHIP_CLASSES,shipClassFor,SHIP_LIMITS,designLimitsFor,ensureSuperlaserExhaust,exhaustPortFor,meridianTrenches,slaserEnergyTT,EXHAUST_PORT_LABEL,swFireHeat,referencePhysicalProfileCurrent,canopyShape,setCanopyShape,canopyTriangles,canopyMountPosition,PUBLIC_LISTS,publicJSON,patchShip,patchItem,cache,AIRCRAFT_CLEARANCE,aircraftFitsBay,shipFitsBay,shipStowSize,CRAFT_TYPES,VEHICLE_TYPES,CRAFT_HINTS,VEHICLE_HINTS,craftDims,airWingDims,groundDims,stowSize,vehicleStowSize,VEHICLE_STOW_FACTOR,craftLift,boxFits,stowLoad,stowInit,stowRows,isCombatRow,COMBAT_ROLES,stowPack,stowPasses,stowStatus,aviationBays,hatchOpening,STOW_GAP,STOW_PASS,STOW_ANY_LENGTH,BUILTIN_COMPLEMENTS,builtinComplement,SHIP_STOW_CLEAR,SHIP_STOW_FACTOR,AVIATION_SIZE_VOLUME,AIR_WING_LIMITS,hangarCapacity,normalizeAirWings,aviationStatus,AVIATION_SURFACE_FACES,hatchAxes,aviationSurfaceContacts,setAviationSurfaceMode,syncAviationSurfaces,aviationHatchActive,isSlidingHatch,slidingHatchSpec,slidingHatchPanels,hatchOpenArea,ISD_HYPER_BASELINE,HYPER_CLASS_COEFFICIENT,HYPER_POWER_DENSITY,ISD_SHIELD_VOLUME,SHIELD_BUFFER_SECONDS,SHIELD_ENERGY_DENSITY,SHIELD_POWER_DENSITY,REACTOR_POWER_DENSITY,SOLID_CUT_SHAPES,SOLID_CUT_POLY_MAX,solidCutDisplayTriangles,solidCutVolume,solidCutConvexOK,convexHullFaces,solidCutThinWalls,SOLID_THIN_WALL_M,compiledSolidCut,STRUCT_MESH_LIMITS,meshTopology,meshFaceTriangles,meshTriangles,MESH_IMPORT_UNITS,MESH_IMPORT_AXES,parseMeshFile,meshImportPart,simplifyMesh,ASSEMBLY_LIMITS,ASSEMBLY_MOUNTS,ASSEMBLY_ORIGINS,ASSEMBLY_CATEGORIES,assemblyLinks,assemblyCapture,normalizeAssemblyTemplate,assemblyPlace,placeRotationalCopies,placeLinearCopies,rotationalArray,linearArray,assemblyIssues,assemblyMirrorFit,assemblyPreview,solidCutWorld,solidCutLocal,solidCutFromLocal,solidCutLocalVerts,solidCutToPoly,normalizeStructMesh,meshStructTriangles,inMeshStruct,mirrorStructMesh,structToMesh,refitStructMesh,meshEditCheck,meshPlanarMoves,meshMoveVertices,meshSetVertex,meshLocalVolume,meshFacePlanar,meshAddEdge,meshRemoveEdge,meshSplitEdge,meshCollapseVertex,meshExtrudeFace,meshLocalTris,normalizeSolidCut,mirrorSolidCut,solidCutTriangles,solidCutBounds,solidCutContains,solidCutsContain,applySolidCuts,solidPartCutContains,solidStructVolume,solidCutIntersectsShip,flexibleCompartment,hardConflicts,weaponChargeSpec,weaponPreviewStats,turretCompartment,turretCompartmentProjection,chargingStatus,DREADNOUGHT_EXAMPLES,DESIGN_LIMITS,ALIGNMENTS,alignedPosition,alignPart,replacementShape,replacementOptions,replacePart,COMMAND_ROLES,commandCompartments,commandStatus,habitationSpace,inspectionTargets,planCutEdge,normalizePlanCut,structFrame,alignStructure,FLEET_RULES,POWER_MODES,FLIGHT_POWER_POLICY,shipCombatPowerDemand,POWER_AUTO_NOTE,fleetAutoPower,AIM_KINDS,MODULE_LABEL,FLEET_MIN_CREW,powerSplit,coreDetonation,fleetModules,fleetSystems,fleetCrewEff,fleetCrewRatio,fleetAutoAvail,fleetOutReason,AUTO_M3_PER_CREW,AUTO_W_PER_CREW,AUTO_MIN_HUMAN,fleetEffective,fleetProfile,fleetUnit,fleetIntegrity,trenchBattery,sideBattery,fleetWeaponPackets,combatAddWeapons,fleetFire,fleetReach,fleetStandoff,fleetStandoffJudge,fleetStandoffDistances,gunSpreadRange,RAM,fleetRamJudge,fleetRamStep,fleetHeading,fleetBroadside,fleetPowerStep,bandFireAt,fitBand,GUN_BANDS,GUN_ACCURACY,gunDispersion,gunTargetEllipse,gunHitChance,gunScatter,TRENCH_BATTERY_ARC,NAV_MODEL,uncutRoomInside,settleUncutRooms,bombBayOpen,bombBayBox,convertCraftOrdnance,craftFixedGun,craftGunSink,craftGunSinkMax,craftGunMuzzle,craftMuzzleBlocked,COCKPIT_SEAT,cockpitSeatFits,normalizeCockpitSeat,migrateCockpitSeats,REACTANT_SUPPLY,REACTANT_BURN,reactorBurnEfficiency,reactantBurnEfficiency,reactantSupplyRatio,ratedReactorPower,AIM_MODEL,aimSpread,aimRate,aimAfter,aimMotion,aimFireControlRatio,COMBAT,combatInit,combatIncoming,combatAdd,combatMerge,combatResolve,combatZones,combatClone,combatZoneAt,COMBAT_FACE,unpackBits,fleetFormation,fleetBattle,fleetOrder,fleetArc,fleetTick,hullHalf,hullMass,hullLocal,AIR_CTL,HF,hullField,hullShape,hullCell,hullTB,hullIn,airMouths,hullOverlap,hullSegment,fireBlocker,fireStray,hullCollide,hullGrid,hullNear,hullAlong,hullAround,hullPairs,HULL_GRID,hullImpact,HULL_HIT,HULL_FALL,hullFall,hullCarve,hullAvoid,fleetCommit,fleetFinish,fleetSample,fleetFrame,normalizeBow,bowStation,engineHullEntry,ENGINE_BASELINES,engineBaseline,resizeEngine,parametricEngine,engineRating,sourceEngine,EQUIPMENT,equipmentSpec,equipmentOptions,enforceEquipment,customizeEquipment,adoptEquipment,HYPERDRIVE_REFERENCE,hyperCapacity,arcParameters,arcPoint,arcTriangles,inArc,SEPARATIST_EXAMPLES,STATS_SOURCE,SHIP_REFERENCE,PART_RATINGS,reactorPower,nozzleThrust,nozzleDemand,shieldLoad,partRatingKeys,validOutline,outlinePoints,outlineArea,outlineTriangles,AVIATION_ROLES,CHARGE_TT_M3,aircraftCapacity,aviationConnected,needsCapacitor,weaponCapacitors,refitReferenceInterior,clipReferenceBox,referenceEnginePoint,fitSpec,weaponSizing,weaponModelScale,CORVETTE_WEAPON_KEYS,VENATOR_SIDE_WEAPON_KEYS,TURRET_FAMILY_KEYS,LIGHT_TURRET_KEYS,CAPITAL_TURRET_KEYS,weaponWallOnly,weaponMountAllowed,authoredTurretGeometry,aimAuthoredTurret,authoredTurretAngles,aimAuthoredTurretAt,AUTHORED_TURRET_LIMITS,authoredTurretInArc,WEAPON_NOTES,referenceFitPoint,REFERENCE_ASSETS,decodeReference,referencePartPoint,referenceHullGeometry,refPartBounds,attachReferenceSkin,syncCompartments,isInternal,openingHalf,openingPlanes,clipOpening,ISD_PLANT,ISD_REACTOR_VOLUME,loftProfile,loftRing,fitRoomToEnvelope,insideOriginalEnvelope,clipPoly,triangulateFan,originalSurface,originalInHull:v3InHull,openingSurfacePoint,profileAt,roomShape,openingBounds,subtractBoxMesh,openingInterior,openBay,setRoomSize,partLabel,meshVolume,STRUCT_SHAPES,GROUPS,integratedEngine,nozzleShaftCapacity,propulsionOwners,engineOwner,engineMachineryPaths,enginePaths,engineTransmission,engineDriveRoutes,ENGINE_FEED_LOSS_PER_M,ENGINE_SHAFT_FLUX,ENGINE_TRANSMISSION_VERSION,allOccupied,reactorFor,isReactor,inRoute,inStruct,structTriangles,worldStruct,localStruct,frameAxis,windowFrame,windowBay,engineVented,mirrorPart,conflicts,overlapParts,volSamples,exposedSurface,COST_CATS,COST_K,COST_MODEL,COST_INSTALL,COST_MOUNT_INSTALL,costCategory,partBuildCost,fitBuildCost,costBreakdown,costSignature,costModelSignature,CRAFT_PRICE_CATALOG,craftCatalogPrice,quoteCostBOM,designCost,
+ CRAFT_LASER_EXAMPLES,CRAFT_LASER_RATE,craftLaserExampleRate,craftLaserBoreOf20261124,CRAFT_LASER_YIELD,CRAFT_ION,craftIonShotTT,craftIonSpec,CRAFT_LASER_NOZZLE,CRAFT_LASER_UNIT_KT,CRAFT_LASER_UNIT_W,craftLaserKt,craftLaserHitK,LASER_GAS_TT_M3,laserGasSpec,SHIELD_CURVE,shieldGeneratorVolume,lengthFieldScale,CRAFT_LASER_GEOMETRY,craftLaserRule,CRAFT_LASER_HEAT,GUN_RULES,laserShotKt,laserBoreFor,laserRangeM,turbolaserCoil,turbolaserHoldM,gunShotShare,gunRulesReach,gunRulesShare,weaponWasteFrac,weaponChargeFactor,KT_PER_TT,RETIRED_CRAFT_TYPES,SHIP_MSL_GUIDE,shipTrackSlots,shipTrackKeep,shipMissileMode,shipMissileModeFor,pointDefenseRoundHits,shipMissileRelease,manualMissileFire,heatSeekerPick,LAUNCHER_ROUNDS,missionLoad,missionOrdnance,MISSILE_SEEK,craftMissileChoice,craftHeatLockStep,unitHasSensor,missileSeekerAim,TORPEDO_TURN,TORPEDO_FLIGHT,ROUND_SPEED,proxBodyRadius,craftFuseRadius,fieldScale,shieldGeneratorLength,CRAFT_SHIELD,isCraftRemodel:k=>Object.hasOwn(CRAFT_REMODEL_KEYS,k),FLEET_AIR,fleetAirRelease,craftMissileEvade,craftTurnSupport,craftLockStep,craftLockBreak,roundTimeToGo,LOCK_BREAK,craftInSight,roundTrialRange,ROUND_TRIAL,roundTrialReloadS,craftLineClear,fleetAirSetup,fleetAirStep,fleetAirStrikeWeight,fleetAirFirst,FLEET_AIR_FIRST,fleetAirLoad,fleetAirControl,trackingSensor,CRAFT_ENERGY,craftEnergyStep,GRAVITY,planetGravity,potentialEnergyJ,liftStep,liftPowerless,planetFall,ANTI_AIR,antiAirTrack,antiAirChannels,ION_RULE,ION_KT,ionRefW,ionModuleFeedW,ionAllowJ,ionHeatShare,ionStopSeconds,ionHeldJ,ionDrain,ionRecover,EXAMPLE_AIR_CONTROL,AIR_ROUNDS,airRound,SHIP_TORPEDO,SHIP_MISSILE,HEAVY_LAUNCHER,launcherHeavy,launcherTorpedo,launcherRound,BRIDGE,bridgeRuns,bridgeLost,ionRestarting,PRESS,fleetPressRange,fleetPressing,fleetFightRange,fleetPressJudge,SHIELD_RECHARGE_K,DOCK,dockState,TURN_BLEED,craftBarrelStep,craftAttitudeStep,dogfightGeometry,dogfightAim,dogfightSpeed,turnRateAt,turnRadiusAt,cornerSpeed,CRAFT_DOGFIGHT,craftGunsBear,SHIELD_SHELL,shieldShellInside,CRAFT_PASS,passFighter,craftUnit,craftPassSpeed,craftCruiseSpeed,craftWantSpeed,ORDNANCE_BASIS,ordnanceBody,ROUND_DESIGN,roundDesign,roundDesignOfKind,roundFlightState,launchCarrierVelocity,roundFlightLife,roundLaunchVelocity,roundThrustStep,roundSustain,roundTurnMax,roundTurnToward,roundTurnSpend,SHIP_TORPEDO,AIR_ROUND,BLAST,blastOpenTT,combatIonRounds,blastMassT,combatBlastAdd,combatBlast,ROUND_SPEED,roundSpeed,isTorpedoRound,CRAFT_SHIELD,craftShieldScale,fieldScale,FLAK,POINT_DEFENSE,pointDefenseGuns,PEN,holeArea,modVol,modDens,modBreakTT,hullStructure,hullBreakTT,hullBulk,boreLayer,armorBore,MISSILE_FLIGHT,dockResupplyStep,dockStep,dockNeed,dockWorldToLocal,dockLocalToWorld,engineDesignLimits,giantShip,nozzleShaftCapacity,nominalProfileSources,aviationConnected,surfaceMountState,surfaceCapacitorFactor,surfaceTurretFill,turretHeatMount,turretHeatLoss,weaponFeedWeightK,GUN_HEAT,FIRE_CONTROL,GUN_SWITCH,fireControlTurrets,assignFireControl,gunSwitchOn,mountFireGate,engineWasteFraction,CRUISE_SPEED_TARGET,CRUISE_SIZING_MARGIN,shipSustainedCruise,CRUISE_SPEED_TARGET,ENGINE_HEAT_CURVE,outOfAction,fleetActs,hullRadialMap,hullRadialAt,setHullRadial,hullRadialOf,hullRadialDepth,hullRefine,HULL_RADIAL,fleetBoltTT,fleetShotTT,fleetRounds,fleetRoundsDraw,FLEET_ROUNDS,penCrewSurvive,combatShotTT,combatPenetrate,heatRunThrottle,withFrozenStructures,withHullCacheScope,relocateImperialHangarControl,partPlacementMode,isShapeKind,isShapePart,isStructuralPart,isFaceEditablePart,surfaceEditablePatch,structureArmorFaces,setStructureFaceArmor,surfaceArmorOnly,isAeroPart,normalizeAeroPart,dedicateAeroParts,aeroBake,WING_PLANFORM_PRESETS,wingPlanformPreset,wingTipSide,wingTipOffset,wingTipRange,wingShiftTip,AERO_WING_OUTLINE,AERO_WING_SECTION,AERO_PANEL_OUTLINE,SOLAR_PANEL_PRESETS,solarPanelPreset,solarPanelBraces,aeroWingMesh,aeroPanelMesh,aeroPanelRibs,aeroArea,CRAFT_INTERIOR_TARGETS,refitCraftInterior,refitShipThermal,refitShipSystems,refitShipPropulsion,SHIP_SYSTEM_REFIT_KEYS,SHIP_ENGINE_ACCEL_TARGETS,SHIP_MILITARY_ACCEL_TARGETS,stockAccelerationPayload,straightenShipMachineryRooms,sizeStockMilitaryEngines,shipRefitMilitaryEngineVolume,CRAFT_SYSTEMS,CRAFT_SYSTEM_KEYS,REPULSORLIFT,repulsorliftOf,migrateRetiredRepulsorlift,craftSystemRequirements,craftSystemsPower,craftSystemsStats,cleanCraftSystems,installCraftSystems,CRAFT_SYSTEM_RECIPES,CRAFT_HEAT,craftHeat,cleanCraftHeat,squadFireK,squadHeatStep,SOLAR,solarPower,solarCap,solarArea,wingCap,WING,FOIL_AXES,WING_PARTS,normalizeWing,isWing,isFoil,foilHandles,wingPivot,wingMembers,wingMap,foilSweep,foilPose,foilAt,foilFrame,wingStats,EMIT,BANDS,BAND_NAMES,emitBands,EMCON,EMCON_LOW_MAX,emconOf,SENSOR_BANDS,sensorSuite,SENS,sensSNR,sensStageCap,foilInit,foilStep,foilState,HEAT,HEAT_PRESETS,HEAT_KINDS,HEAT_MODE,DISSIPATORS,dissipatorCap,heatLoads,heatWaste,heatSolve,heatNetwork,heatEvaluate,heatStats,heatReadoutRates,heatProfile,heatProfileOf,heatLegacy,FUEL_MODEL,fuelSpecificEnergyJPerKg,fuelProfileFromStats,fuelOperatingSummary,shipFuelState,shipFuelAvailableEnergyJ,shipFuelAvailableElectricalJ,shipFuelAccrueGeneration,reactorSourceEnergyJ,shipFuelReserveGeneration,shipFuelCommitReservation,shipFuelReleaseReservation,shipFuelLimitSources,shipFuelSyncThermalLedger,heatInit,heatOf,shipHeatMassKg,shipHeatCapacity,shipHeatThermalLimit,shipHeatAdd,shipHeatUpdate,shipHeatOutputFactor,shipHeatBlackout,shipHeatCrewFraction,shipHeatRecoveryTick,shipHeatRepairNeed,shipHeatRepairProgress,shipHeatRepairComplete,heatAccrue,heatTick,EXAMPLE_RAW_BUILDERS,heatGovernor,HYPER_CHARGE,hyperChargeStep,hyperCharged,hyperChargeNeedJ,heatStatus,heatLim,heatSwLim,normalizeLinks,LINK_LIMIT,DESIGN_FACTIONS,ionDensity,ionReach,ionGlow,swEnergyTT,swRange,swFree,swAxis,swBeamTrace,superweaponSelection,superweaponCommand,superweaponSetAuto,MGLT,engineDepthRatio,sublightMGLT,SUBLIGHT_REFERENCE_VERSION,SUBLIGHT_REFERENCE,sublightReference,referenceSublightMGLT,referenceSublightSpeed,referenceSpeedProfile,AA_CHANNELS,ION_BOLT,ionDiam,ionArea,ionShare,ionPlan,ionStrike,ionBoltsStep,swMuzzle,weaponRoles,fleetDefense,fleetAim,modWorld,aimPoint,fireScreen,screenShare,escortThreat,escortStation,escortPick,SCREEN,aimHold,aimMark,modQ,exposedMod,standardFit,craftCombat,designCraftSnapshot,cleanDesignCraft,CRAFT_ROLE_RTS,ORDNANCE,ORDNANCE_EVIDENCE,STORE_MOUNTS,STORE_FITS,STORE_DEFAULT,storeCapacity,machineryPastReactorCentre,CRAFT_TRACK_NOZZLE,trackNozzleOn,trackNozzleMass,trackNozzleCost,trackNozzlePieces,trackNozzleLean,craftFitBounds,CRAFT_LAUNCHER_SLIM,CRAFT_SLIM,CRAFT_BAY,ringBayRows,bayRelease,craftMagazineWant,craftMagazine,ringBayDevices,bombChute,ringBayHollowHoldsBox,LAUNCHER_ROUNDS,craftStations,CRAFT_LOADOUT,craftTypeOf,craftLoadout,normalizeLoad,craftOrdnance,ordnanceRuns,ordnanceSalvo,ordnanceSummary,VOLLEY,volleyMode,volleyStep,SUPERWEAPONS,SW_COMBAT,swPower,swChargeRate,swInArc,swHeading,swDecay,swOverload,swCoolDone,swShipShotTT,exampleFleetHidden,heatRunMode,swPulse,swIonWave,superweaponStep,isSuperweapon,superweaponAim,superweaponShape,superweaponBodyTriangles,superweaponMuzzle,superweaponAxis,superweaponOpen,normalizeSuperweapon,superweaponStats,isCraft,partLimits,CRAFT_PART_SIZE,craftPart,craftFieldGain,TROOP_SEAT_M3,ENGINE_GLOWS,engineGlowOK,engineGlowRGB,engineLevel,MISSILE_MOUNTS,missileMount,missileCells,missileStatus,PLATE,plateThickness,shipSpan,HULL_SECTIONS,SECTION_NAMES,hullSectionShares,SHIP_LIGHT_KINDS,SHIP_EXAMPLES,registerShipExample,shipKit,SHELL_ROWS,structRows,shellSection,shellPoint,CIS_PAINT,fitTilt,fitUp,fitCanRotate,isBallTurret,ballTurretPitch,fitFrameOf,openingRimPoint,surfSamples,groundingStats,turretRayContext,turretClear,turretOrigin,turretRate,GROUND_LIMITS,GROUND_PRESETS,GROUND_KINDS,GROUND_VEHICLE_VOLUME,DROID_STORE_M3,CREW_M3_K,CREW_LIVING_M3,personVolume,RETIRED_PARTS,FEED_FLUX,CELL_ENERGY_DENSITY,CELL_DISCHARGE_S,feedConduits,normalizeGroundForces,groundStatus,planStations,bridgeBodyRole,podPoint,podDepth,intrinsicCommandFits,POD_ASSET,BRIDGE_BODY_COMMAND,REFERENCE_TONE,groundingStats,engineMountSamples,engineAppearance,engineSkinMesh,engineCasingSections,engineCasingCapacity,engineCasingFit,fitEngineCasing,referenceFitYaw,rayTris,vmirrorPlane,vmirrorPoint,vmirrorPart,SHIP_CLASSES,shipClassFor,SHIP_LIMITS,designLimitsFor,ensureSuperlaserExhaust,exhaustPortFor,meridianTrenches,slaserEnergyTT,EXHAUST_PORT_LABEL,swFireHeat,referencePhysicalProfileCurrent,canopyShape,setCanopyShape,canopyTriangles,canopyMountPosition,PUBLIC_LISTS,publicJSON,patchShip,patchItem,cache,AIRCRAFT_CLEARANCE,aircraftFitsBay,shipFitsBay,shipStowSize,CRAFT_TYPES,VEHICLE_TYPES,CRAFT_HINTS,VEHICLE_HINTS,craftDims,airWingDims,groundDims,stowSize,vehicleStowSize,VEHICLE_STOW_FACTOR,craftLift,boxFits,stowLoad,stowInit,stowRows,isCombatRow,COMBAT_ROLES,stowPack,stowPasses,stowStatus,aviationBays,hatchOpening,STOW_GAP,STOW_PASS,STOW_ANY_LENGTH,BUILTIN_COMPLEMENTS,builtinComplement,SHIP_STOW_CLEAR,SHIP_STOW_FACTOR,AVIATION_SIZE_VOLUME,AIR_WING_LIMITS,hangarCapacity,normalizeAirWings,aviationStatus,AVIATION_SURFACE_FACES,hatchAxes,aviationSurfaceContacts,setAviationSurfaceMode,syncAviationSurfaces,aviationHatchActive,isSlidingHatch,slidingHatchSpec,slidingHatchPanels,hatchOpenArea,ISD_HYPER_BASELINE,HYPER_CLASS_COEFFICIENT,HYPER_POWER_DENSITY,ISD_SHIELD_VOLUME,SHIELD_BUFFER_SECONDS,SHIELD_ENERGY_DENSITY,SHIELD_POWER_DENSITY,REACTOR_POWER_DENSITY,SOLID_CUT_SHAPES,SOLID_CUT_POLY_MAX,solidCutDisplayTriangles,solidCutVolume,solidCutConvexOK,convexHullFaces,solidCutThinWalls,SOLID_THIN_WALL_M,compiledSolidCut,STRUCT_MESH_LIMITS,meshTopology,meshFaceTriangles,meshTriangles,MESH_IMPORT_UNITS,MESH_IMPORT_AXES,parseMeshFile,meshImportPart,simplifyMesh,ASSEMBLY_LIMITS,ASSEMBLY_MOUNTS,ASSEMBLY_ORIGINS,ASSEMBLY_CATEGORIES,assemblyLinks,assemblyCapture,normalizeAssemblyTemplate,assemblyPlace,placeRotationalCopies,placeLinearCopies,rotationalArray,linearArray,assemblyIssues,assemblyMirrorFit,assemblyPreview,solidCutWorld,solidCutLocal,solidCutFromLocal,solidCutLocalVerts,solidCutToPoly,normalizeStructMesh,meshStructTriangles,inMeshStruct,mirrorStructMesh,structToMesh,refitStructMesh,meshEditCheck,meshPlanarMoves,meshMoveVertices,meshSetVertex,meshLocalVolume,meshFacePlanar,meshAddEdge,meshRemoveEdge,meshSplitEdge,meshCollapseVertex,meshExtrudeFace,meshLocalTris,normalizeSolidCut,mirrorSolidCut,solidCutTriangles,solidCutBounds,solidCutContains,solidCutsContain,applySolidCuts,solidPartCutContains,solidStructVolume,solidCutIntersectsShip,flexibleCompartment,hardConflicts,weaponChargeSpec,weaponPreviewStats,turretCompartment,turretCompartmentProjection,chargingStatus,DREADNOUGHT_EXAMPLES,DESIGN_LIMITS,ALIGNMENTS,alignedPosition,alignPart,replacementShape,replacementOptions,replacePart,COMMAND_ROLES,commandCompartments,commandStatus,habitationSpace,inspectionTargets,planCutEdge,normalizePlanCut,structFrame,alignStructure,FLEET_RULES,POWER_MODES,FLIGHT_POWER_POLICY,CRAFT_FLIGHT_POWER_POLICY,SHIELD_REFILL_POWER_POLICY,SHIELD_FIELD,combatShieldReceive,combatShieldBin,shieldRefillHeatShare,localFieldsOf,localFieldState,localFieldReceive,shieldFaceK,shieldFaceStep,shieldRefillWanted,shieldRefillStart,shieldRefillSafe,shipCombatPowerDemand,POWER_AUTO_NOTE,fleetAutoPower,AIM_KINDS,MODULE_LABEL,FLEET_MIN_CREW,powerSplit,coreDetonation,fleetModules,fleetSystems,fleetCrewEff,fleetCrewRatio,fleetAutoAvail,fleetOutReason,AUTO_M3_PER_CREW,AUTO_W_PER_CREW,AUTO_MIN_HUMAN,fleetEffective,fleetProfile,fleetUnit,fleetIntegrity,trenchBattery,sideBattery,fleetWeaponPackets,combatAddWeapons,fleetFire,fleetReach,fleetStandoff,fleetStandoffJudge,fleetStandoffDistances,gunSpreadRange,RAM,fleetRamJudge,fleetRamStep,fleetHeading,fleetBroadside,fleetPowerStep,bandFireAt,fitBand,GUN_BANDS,GUN_ACCURACY,gunDispersion,gunTargetEllipse,gunHitChance,gunScatter,TRENCH_BATTERY_ARC,NAV_MODEL,uncutRoomInside,settleUncutRooms,bombBayOpen,bombBayBox,convertCraftOrdnance,craftFixedGun,craftGunSink,craftGunSinkMax,craftGunMuzzle,craftMuzzleBlocked,COCKPIT_SEAT,cockpitSeatFits,normalizeCockpitSeat,migrateCockpitSeats,REACTANT_SUPPLY,REACTANT_BURN,reactorBurnEfficiency,reactantBurnEfficiency,reactantSupplyRatio,ratedReactorPower,AIM_MODEL,aimSpread,aimRate,aimAfter,aimMotion,aimFireControlRatio,COMBAT,combatInit,combatIncoming,combatAdd,combatMerge,combatResolve,combatZones,combatClone,combatZoneAt,COMBAT_FACE,unpackBits,fleetFormation,fleetBattle,fleetOrder,fleetArc,fleetTick,hullHalf,hullMass,hullLocal,AIR_CTL,HF,hullField,hullShape,hullCell,hullTB,hullIn,airMouths,hullOverlap,hullSegment,fireBlocker,fireStray,hullCollide,hullGrid,hullNear,hullAlong,hullAround,hullPairs,HULL_GRID,hullImpact,HULL_HIT,HULL_FALL,hullFall,hullCarve,hullAvoid,fleetCommit,fleetFinish,fleetSample,fleetFrame,normalizeBow,bowStation,engineHullEntry,ENGINE_BASELINES,engineBaseline,resizeEngine,parametricEngine,engineRating,sourceEngine,EQUIPMENT,equipmentSpec,equipmentOptions,enforceEquipment,customizeEquipment,adoptEquipment,HYPERDRIVE_REFERENCE,hyperCapacity,arcParameters,arcPoint,arcTriangles,inArc,SEPARATIST_EXAMPLES,STATS_SOURCE,SHIP_REFERENCE,PART_RATINGS,reactorPower,nozzleThrust,nozzleDemand,shieldLoad,partRatingKeys,validOutline,outlinePoints,outlineArea,outlineTriangles,AVIATION_ROLES,CHARGE_TT_M3,aircraftCapacity,aviationConnected,needsCapacitor,weaponCapacitors,refitReferenceInterior,clipReferenceBox,referenceEnginePoint,fitSpec,weaponSizing,weaponModelScale,CORVETTE_WEAPON_KEYS,VENATOR_SIDE_WEAPON_KEYS,TURRET_FAMILY_KEYS,LIGHT_TURRET_KEYS,CAPITAL_TURRET_KEYS,weaponWallOnly,weaponMountAllowed,authoredTurretGeometry,aimAuthoredTurret,authoredTurretAngles,aimAuthoredTurretAt,AUTHORED_TURRET_LIMITS,authoredTurretInArc,WEAPON_NOTES,referenceFitPoint,REFERENCE_ASSETS,decodeReference,referencePartPoint,referenceHullGeometry,refPartBounds,attachReferenceSkin,syncCompartments,isInternal,openingHalf,openingPlanes,clipOpening,ISD_PLANT,ISD_REACTOR_VOLUME,loftProfile,loftRing,fitRoomToEnvelope,insideOriginalEnvelope,clipPoly,triangulateFan,originalSurface,originalInHull:v3InHull,openingSurfacePoint,profileAt,roomShape,openingBounds,subtractBoxMesh,openingInterior,openBay,setRoomSize,partLabel,meshVolume,STRUCT_SHAPES,GROUPS,integratedEngine,nozzleShaftCapacity,propulsionOwners,engineOwner,engineMachineryPaths,enginePaths,engineTransmission,engineDriveRoutes,ENGINE_FEED_LOSS_PER_M,ENGINE_SHAFT_FLUX,ENGINE_TRANSMISSION_VERSION,allOccupied,reactorFor,isReactor,inRoute,inStruct,structTriangles,worldStruct,localStruct,frameAxis,windowFrame,windowBay,engineVented,mirrorPart,conflicts,overlapParts,volSamples,exposedSurface,COST_CATS,COST_K,COST_MODEL,COST_INSTALL,COST_MOUNT_INSTALL,costCategory,partBuildCost,fitBuildCost,costBreakdown,costSignature,costModelSignature,CRAFT_PRICE_CATALOG,craftCatalogPrice,quoteCostBOM,designCost,
    craftPowerProfile,cleanCraftPowerProfile,CRAFT_FIRE, cleanCraftFireArcs, craftGunMounts, CRAFT_LASER_OUTPUT, CRAFT_LASER_OUTPUT_KT, WEAPON_PROFILE_VERSION, craftShotTT, craftArcsGunRate, craftLaserRate, airWingGunRate, fleetAirGun, FLEET_AIR_GUN_DEFAULT, converterPowerW, wingPowerK, converterShortfall, coolingDemandW, towHeatRelief, wingConverterM3, wingDischargeArea, wingDischargeW,
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates, FLEET_PROFILE_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
@@ -130327,12 +130561,12 @@ function craftLaserArcs(c){
 // shot is its per-second output over the arc's actual period (C.craftShotTT), so cadence does not change output.
 function squadWeaponEnergy(s,target,seconds=C.CRAFT_HEAT.strafeS){
  const c=CRAFT[s?.craft],aim=squadArcAim(s,target),energy={gun:0,ion:0};if(!c||!aim||!(seconds>0)||!Number.isFinite(seconds))return energy;
- const emptyGas=c.systems?.managed&&s.laserGas===0;
- for(const a of craftLaserArcs(c)){const d=C.FITS[a.k];if(!d||d.retired||!(d.tt>0||d.ion>0)||d.store||emptyGas&&d.craft&&d.tt>0&&!(a.ionBoxM3>0)||!squadArcBears(s,target,a,aim))continue;if(a.ionBoxM3>0){energy.ion+=C.craftIonShotTT(a.ionBoxM3)*seconds;continue;}/* 2026-11-26 a craft's ion gun: one shot a second, what its compartment gathers in that second; no laser gas */const rule=d.outputClass?C.craftLaserRule({k:a.k,boreM:a.boreM,barrelM:a.barrelM,rateHz:a.rateHz,nozzle:a.nozzle}):null,cycle=rule?rule.cycle:Number.isFinite(a.cycle)&&a.cycle>0?a.cycle:d.cycle||C.CRAFT_FIRE.defaultCycle;energy.gun+=(d.tt>0?rule?rule.shotKt/1e9*Math.max(1,d.barrels||1)*rule.hitK/* 2026-11-25 the energy that lands; every shot still takes its gas */:C.craftShotTT(d,cycle):0)*seconds/cycle;if(d.tt>0)energy.gunShots=(energy.gunShots||0)+seconds/cycle*Math.max(1,d.barrels||1);/* 2026-11-24 an aircraft laser by its own bore, barrel and rate *//* craftShotTT is a volley of all barrels */energy.ion+=(d.ion||0)*seconds/cycle;}
+ const emptyGas=c.systems?.managed&&s.laserGas===0;let fired=0;
+ for(const a of craftLaserArcs(c)){const d=C.FITS[a.k];if(!d||d.retired||!(d.tt>0||d.ion>0)||d.store||emptyGas&&d.craft&&d.tt>0&&!(a.ionBoxM3>0)||!squadArcBears(s,target,a,aim))continue;if(a.ionBoxM3>0){energy.ion+=C.craftIonShotTT(a.ionBoxM3)*seconds;continue;}/* 2026-11-26 a craft's ion gun: one shot a second, what its compartment gathers in that second; no laser gas */const rule0=d.outputClass?C.craftLaserRule({k:a.k,boreM:a.boreM,barrelM:a.barrelM,rateHz:a.rateHz,nozzle:a.nozzle}):null,rule=rule0?{...rule0,rateHz:C.CRAFT_LASER_HEAT.maxHz,cycle:1/C.CRAFT_LASER_HEAT.maxHz,hitK:C.craftLaserHitK(C.CRAFT_LASER_HEAT.maxHz,rule0.nozzle)}/* 2026-11-29 every craft laser at 4 Hz */:null,cycle=rule?rule.cycle:Number.isFinite(a.cycle)&&a.cycle>0?a.cycle:d.cycle||C.CRAFT_FIRE.defaultCycle;const firedTT=(d.tt>0?rule?rule.shotKt/1e9*Math.max(1,d.barrels||1):C.craftShotTT(d,cycle):0)*seconds/cycle;fired+=firedTT;energy.gun+=firedTT*(rule?rule.hitK:1)/* 2026-11-25 the energy that lands; every shot still takes its gas and its charge (physics review 2026-11-29: the power funds what is fired, fired) */;if(d.tt>0)energy.gunShots=(energy.gunShots||0)+seconds/cycle*Math.max(1,d.barrels||1);/* 2026-11-24 an aircraft laser by its own bore, barrel and rate *//* craftShotTT is a volley of all barrels */energy.ion+=(d.ion||0)*seconds/cycle;}
  // A geometry-only query is nominal. Once an allocation exists, the shared
  // laser/ion battery can emit only the useful energy its received watts fund.
  // This limits firing duty, leaving every catalogue projectile's yield intact.
- if(s.drive?.pw){const received=s.drive.pw.wpn,budget=(Number.isFinite(received)?Math.max(0,received):0)*seconds/C.TT/C.weaponInputFactor(s.drive.p),total=energy.gun+energy.ion;if(total>budget){const duty=budget/total;energy.gun*=duty;energy.ion*=duty;if(energy.gunShots)energy.gunShots*=duty;}}
+ if(s.drive?.pw){const mods=s.drive.p?.modules||[],inputs=s.drive.pw.weaponInputs,gunW=inputs&&Object.keys(inputs).length?Object.entries(inputs).reduce((n,[mi,W])=>{const m=mods[mi],d=C.FITS[m?.weaponKind],gun=d?!d.store&&(d.tt>0||d.ion>0):m?.bolt>0||m?.weaponFeedJ>0/* a laser carries its shot, an ion gun its charge; a launch tube or pylon neither */;return n+(gun?Math.max(0,W||0):0);},0):null/* physics review 2026-11-29: only what the lasers' and ion guns' feeds received funds them; a torpedo tube's draw is not theirs */,received=gunW??s.drive.pw.wpn,budget=(Number.isFinite(received)?Math.max(0,received):0)*seconds/C.TT/C.weaponInputFactor(s.drive.p),total=fired+energy.ion;if(total>budget){const duty=budget/total;energy.gun*=duty;energy.ion*=duty;if(energy.gunShots)energy.gunShots*=duty;}}
  return energy;
 }
 function squadLaserEnergy(s,target,seconds=C.CRAFT_HEAT.strafeS){return squadWeaponEnergy(s,target,seconds).gun;}
@@ -133390,7 +133624,7 @@ function checkResult(w) {
 function orderUnit(w, id, o) {
  const u = w.units.get(id);if (!u || !alive(u) || w.sides[u.side].ai) return false;
  if (o.type && !['group', 'auto', 'hold', 'move', 'attack', 'escort', 'dock'].includes(o.type)) return false;
- if(Object.hasOwn(o,'autoPointDefense')&&typeof o.autoPointDefense!=='boolean')return false;
+ if(Object.hasOwn(o,'autoPointDefense')&&typeof o.autoPointDefense!=='boolean')return false;if(['ion','heavy'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;if(Object.hasOwn(o,'shield')&&!C.SHIELD_FIELD.modes.includes(o.shield))return false;
  // v25 emission mode (SENS-005) and S-foils (WING-003)
  if (o.emit != null && !EMIT_MODES.includes(o.emit)) return false;if (o.foil != null && !FOIL_MODES.includes(o.foil)) return false;
  if (o.type === 'attack' && !w.units.has(o.target)) return false;
@@ -133406,6 +133640,7 @@ function orderUnit(w, id, o) {
 function orderGroup(w, gid, o) {
  const g = w.groups.get(gid);if (!g || w.sides[g.side].ai) return false;
  if(Object.hasOwn(o,'autoPointDefense')&&typeof o.autoPointDefense!=='boolean')return false;
+ if(['ion','heavy'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;if(Object.hasOwn(o,'shield')&&!C.SHIELD_FIELD.modes.includes(o.shield))return false;
  // v24 a template sent with the order is added to the battle's own (FORM-008)
  if (o.template) { const n = normalizeFormation(o.template); if (!n) return false; w.formTpls = w.formTpls || {}; w.formTpls[n.id] = n; if (!o.formation) o = {...o, formation: 'tpl:' + n.id}; }
  if (o.formation) { if (!formationKnown(w, o.formation)) return false; if (g.formation !== o.formation) { g.formation = o.formation; if (o.turn === 'form' && g.tf) g.tf.reform = true; } }
@@ -133424,7 +133659,7 @@ function orderGroup(w, gid, o) {
   for (const id of g.units) { const u = w.units.get(id);if(!u||!alive(u)||o.ctg&&u.order.type!=='group')continue;u.order = {...u.order, type: 'group'};delete u.order.target;delete u.order.point; }
  }
  if (o.emit != null && !EMIT_MODES.includes(o.emit) || o.foil != null && !FOIL_MODES.includes(o.foil)) return false;
- for (const k of ['power', 'aim', 'fire', 'volley', 'emit', 'foil', 'autoPointDefense']) if (o[k] != null) for (const id of g.units) { const u = w.units.get(id); if (u && alive(u)) {if(k==='autoPointDefense')C.setAutomaticPointDefense(u,o[k]);else u.order[k] = o[k];} }
+ for (const k of ['power', 'aim', 'fire', 'volley', 'emit', 'foil', 'autoPointDefense', 'ion', 'heavy', 'shield'/* 2026-11-29 the shield refill order */]/* 2026-11-29 gun stage 2: the ion guns and the switched guns (regression review: a group's order did not reach them) */) if (o[k] != null) for (const id of g.units) { const u = w.units.get(id); if (u && alive(u)) {if(k==='autoPointDefense')C.setAutomaticPointDefense(u,o[k]);else u.order[k] = o[k];} }
  stir(w, g.sys);return true;
 }
 // Joint formation changes arrange task-group centres; internal ship formations remain independent.

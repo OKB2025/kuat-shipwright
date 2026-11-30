@@ -1,0 +1,5 @@
+manifest --check exit 0
+Craft price catalog verified: 16 blueprints, model 17.
+craft --check exit 0
+git diff b765a870 HEAD -- data/examples/imperial data/examples/imperial2:
+(empty above = unchanged)

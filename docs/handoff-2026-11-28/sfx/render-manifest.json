@@ -1,0 +1,686 @@
+{
+  "schemaVersion": 1,
+  "engine": "wav",
+  "sounds": {
+    "plasma-cannon-shot": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "45d739afcef76dd1c638466f2cb49746f7ffa1db75cb4419e62c0a6d08d29bfa",
+      "files": [
+        {
+          "path": "audio/plasma-cannon-shot-01.wav",
+          "sha256": "a61431ccc9d72399a0fb9dc4098d31eb12af72c625f8209c29002cc22e82ca87",
+          "seed": 104729
+        },
+        {
+          "path": "audio/plasma-cannon-shot-02.wav",
+          "sha256": "da12d0f79659b50c4fe193f084467f35f2e879d3f2aea6431a8c003e56c99799",
+          "seed": 112920
+        },
+        {
+          "path": "audio/plasma-cannon-shot-03.wav",
+          "sha256": "e4911f5b80392b2ccfcf30f60ad57ad04aa7a21869fb8293fc91d1e3dfad3e8a",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "ion-blaster-shot": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "2b3decfb74a4b5ce381262871562f67739852433ef6f02430090d86045ab44c0",
+      "files": [
+        {
+          "path": "audio/ion-blaster-shot-01.wav",
+          "sha256": "f196f9ab2afa15506eabd3bd755bd908feb3fe79f829acc588cff39d061c8dc6",
+          "seed": 104729
+        },
+        {
+          "path": "audio/ion-blaster-shot-02.wav",
+          "sha256": "ab08e95cb45d22172d49708fb895186250839cd9ec57233c61b647b868813e91",
+          "seed": 112920
+        },
+        {
+          "path": "audio/ion-blaster-shot-03.wav",
+          "sha256": "c25700f620f67dcc5881a56d17fe4af7c10a82670423edb8cf901141c533292d",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "pulse-laser-burst": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "77357531f2ee48d5bd172f235eb1d6030f456204c85613ad3e9e11af953cd11e",
+      "files": [
+        {
+          "path": "audio/pulse-laser-burst-01.wav",
+          "sha256": "c5bee3995c2780f5cceb004333a4aa80e5f29d9707b679dbdb531e55cae7b120",
+          "seed": 104729
+        },
+        {
+          "path": "audio/pulse-laser-burst-02.wav",
+          "sha256": "78ffd1a5052c0ce654b8b5df962f613ef58a26cb7a77deb6705b35fb673df2b5",
+          "seed": 112920
+        },
+        {
+          "path": "audio/pulse-laser-burst-03.wav",
+          "sha256": "1f43ea7cc236d942a8d63d4415d9717851de71b48e01edb9ed47bbfc02e3e00e",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "prism-laser-triple": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "7a949c3baaf5517b2615a7f929f74760a6114bafed5da635d70355d9575b088b",
+      "files": [
+        {
+          "path": "audio/prism-laser-triple-01.wav",
+          "sha256": "a933bb72d25061a6fe5761f3c2daf9fc6095566a4460ecb63ddcddadc6912199",
+          "seed": 104729
+        },
+        {
+          "path": "audio/prism-laser-triple-02.wav",
+          "sha256": "5abb8ff45d5daffd0c2d1395531d3b5b3baa2ddce872c48076fc85ba8aebc7ac",
+          "seed": 112920
+        },
+        {
+          "path": "audio/prism-laser-triple-03.wav",
+          "sha256": "071bfca97eaf909ec39f9a8ed8f905fb9708cb83a1377a74e379273d95e245b4",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "gravity-projector-shot": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "7158cf97c9d84d8b90cfe6da5c63fb457de91a548c347a105008c8d9ced0757c",
+      "files": [
+        {
+          "path": "audio/gravity-projector-shot-01.wav",
+          "sha256": "9cb3ed4b7ed4a43f197358141cc02dcd5629b36ca63b11768ba9b47fc26be37f",
+          "seed": 104729
+        },
+        {
+          "path": "audio/gravity-projector-shot-02.wav",
+          "sha256": "0d1f395007163dcc4899c05466714983cc9dcd718a9b4a90f183b8700422f120",
+          "seed": 112920
+        },
+        {
+          "path": "audio/gravity-projector-shot-03.wav",
+          "sha256": "f334d5e90f69db79746851056a3f1ec867cb9c9451ecbaed2529f26b46e0baee",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "arcade-pulse-launcher-world-space-charge-release": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "7f865a6d2ad219622a711b13b25f02352fb81818ca35c74ad657e16ed94c45ec",
+      "files": [
+        {
+          "path": "audio/arcade-pulse-launcher-world-space-charge-release-01.wav",
+          "sha256": "65d1bc2ef94e9895af2c4145257b2b300708b3b008a490a24e0f45e546f06dc3",
+          "seed": 104729
+        },
+        {
+          "path": "audio/arcade-pulse-launcher-world-space-charge-release-02.wav",
+          "sha256": "c9512b2ac4a183ca184471aa00580cc7372e70c208677b4393396106a37fcdc2",
+          "seed": 112920
+        },
+        {
+          "path": "audio/arcade-pulse-launcher-world-space-charge-release-03.wav",
+          "sha256": "ea55ec9f0f2f983ede806af9d9f0f6ca1db18c9d8c434e583fde588d443a3164",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "capacitor-charge-up": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "9e256c40af952d0c07eef8256a06361a021752e78d5f20c128ec14162bde6e42",
+      "files": [
+        {
+          "path": "audio/capacitor-charge-up-01.wav",
+          "sha256": "154cf9376644282167aa95c223ed3586637823d820a2c85b9762d3c281056af5",
+          "seed": 104729
+        },
+        {
+          "path": "audio/capacitor-charge-up-02.wav",
+          "sha256": "d389102277520bf048d4194d35e1e2dcc5e49af0f244510554f2022772b8f7a3",
+          "seed": 112920
+        },
+        {
+          "path": "audio/capacitor-charge-up-03.wav",
+          "sha256": "38dfcc2f9e82108d57de287849cef493c181ba4c427c924d07206296ee4faaed",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "interceptor-turbofan-dry-thrust-cruise-loop": {
+      "loopable": true,
+      "level": "balanced",
+      "masterSha256": "c64a9c1f42ed079ccb27dcf0472526941a58fc27e13e9d73a1e020433e2aa93f",
+      "files": [
+        {
+          "path": "audio/interceptor-turbofan-dry-thrust-cruise-loop-01.wav",
+          "sha256": "b47d493dae352e94f108090432a908c8fd841cea897479401e561e4804f708fd",
+          "seed": 104729
+        },
+        {
+          "path": "audio/interceptor-turbofan-dry-thrust-cruise-loop-02.wav",
+          "sha256": "dfa709a9e64da3da4c0d1abb56488edde60370f41d02f280daf3ace79eecb23e",
+          "seed": 112920
+        },
+        {
+          "path": "audio/interceptor-turbofan-dry-thrust-cruise-loop-03.wav",
+          "sha256": "03152875a7e1644510220a90d78fe8491e9fad33f2d5089c3e18e00eb7558f35",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "F16 fighter jet start up.aif",
+          "author": "ikbenraar",
+          "url": "https://freesound.org/people/ikbenraar/sounds/322178/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "F16 takeoff 1.WAV",
+          "author": "Sandermotions",
+          "url": "https://freesound.org/people/Sandermotions/sounds/275990/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "interceptor-turbofan-head-on-flightline-approach": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "aaac5e034bd6d3d2976b5b5a685742f4c1ca3e92e7b7e92024ceb567dd20c997",
+      "files": [
+        {
+          "path": "audio/interceptor-turbofan-head-on-flightline-approach-01.wav",
+          "sha256": "9a943b27889e84f369bb0457b782998387950242cb66156f2b26ea906b3c73bf",
+          "seed": 104729
+        },
+        {
+          "path": "audio/interceptor-turbofan-head-on-flightline-approach-02.wav",
+          "sha256": "d85d5f1a405ba1f0f1deaa282b490c2dc3db5d6d01bf0ca2ac374c3dbda91243",
+          "seed": 112920
+        },
+        {
+          "path": "audio/interceptor-turbofan-head-on-flightline-approach-03.wav",
+          "sha256": "cb1828e70c2644f3c0c54027f4a8ea6986dd145fffb6f4cc0de1c2e305d1f03e",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "F16 fighter jet start up.aif",
+          "author": "ikbenraar",
+          "url": "https://freesound.org/people/ikbenraar/sounds/322178/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "F16 takeoff 1.WAV",
+          "author": "Sandermotions",
+          "url": "https://freesound.org/people/Sandermotions/sounds/275990/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "heavy-jet-low-doppler-sweep": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "dd38d121572c6377e269dc29a1dfb811d3f38faa727a4125fc44854044fab567",
+      "files": [
+        {
+          "path": "audio/heavy-jet-low-doppler-sweep-01.wav",
+          "sha256": "d5d7a4000c41cdd454633b62cbbfaf9e74b47530a4ad9bbab9a59967b5b8ef6e",
+          "seed": 104729
+        },
+        {
+          "path": "audio/heavy-jet-low-doppler-sweep-02.wav",
+          "sha256": "8892e475aaad6b45b9daf9a35e1983685e012ef6bfd48fcdda7b299a7d819667",
+          "seed": 112920
+        },
+        {
+          "path": "audio/heavy-jet-low-doppler-sweep-03.wav",
+          "sha256": "7caf12c0fa2f20987cad6b3f166a4cb4b904702c720d0c5d0c2bd8f5b05f0a56",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Jet Flyby 1",
+          "author": "unfa",
+          "url": "https://freesound.org/people/unfa/sounds/168079/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "jet-pass-overhead": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "de4740b7a94be79767e5890e2de5e7c54f1e9a9948f3d14f3ffd6d4fc63d3776",
+      "files": [
+        {
+          "path": "audio/jet-pass-overhead-01.wav",
+          "sha256": "71b3741e7781e7d0436e3071cabbf6109d08835a476450bf3b11fd505e9ea552",
+          "seed": 104729
+        },
+        {
+          "path": "audio/jet-pass-overhead-02.wav",
+          "sha256": "71b3741e7781e7d0436e3071cabbf6109d08835a476450bf3b11fd505e9ea552",
+          "seed": 112920
+        },
+        {
+          "path": "audio/jet-pass-overhead-03.wav",
+          "sha256": "71b3741e7781e7d0436e3071cabbf6109d08835a476450bf3b11fd505e9ea552",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Jet Flyby 1",
+          "author": "unfa",
+          "url": "https://freesound.org/people/unfa/sounds/168079/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "supersonic-style-fictional-jet-departure": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "e0db3d2e9c8507b967e432c56d721c681b71479950feab7e4ac8dc02ecd3d5cd",
+      "files": [
+        {
+          "path": "audio/supersonic-style-fictional-jet-departure-01.wav",
+          "sha256": "b30eab1cf616cafcddb2bfcccdb4d94528ed6b51ba87f3042949595accb347b3",
+          "seed": 104729
+        },
+        {
+          "path": "audio/supersonic-style-fictional-jet-departure-02.wav",
+          "sha256": "6560bc5ce06f9cf2dcad64cfa70dab9de08323d2caeafcace113289963567725",
+          "seed": 112920
+        },
+        {
+          "path": "audio/supersonic-style-fictional-jet-departure-03.wav",
+          "sha256": "1340de4a5334fc64ea0d651eec9b0e28997cdcf2451de5aaf1fe2569fe28fa27",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Takeoff 1 (Distant)",
+          "author": "clif_creates",
+          "url": "https://freesound.org/people/clif_creates/sounds/251973/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "power-core-spool-up": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "efc2c883c48dda335d972db6dd799aeda8c715dbc3978483a429aae8b548b9d6",
+      "files": [
+        {
+          "path": "audio/power-core-spool-up-01.wav",
+          "sha256": "65eed0e0c868fac193ac7aca130c925f2e9efd95c6d3d7dbc527822a42882fdf",
+          "seed": 104729
+        },
+        {
+          "path": "audio/power-core-spool-up-02.wav",
+          "sha256": "f54aa102c053ec73f65d850772549371232368334240ddd5f25cf72f29402e38",
+          "seed": 112920
+        },
+        {
+          "path": "audio/power-core-spool-up-03.wav",
+          "sha256": "f516216e4f5af826c3b38ae02cf3592e3676f3467361dd75ec5e026b1f47e5b1",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "deep-space-anomaly-wake": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "ddad1c311b5beebf326c9051eb7ca345bd92b44ababbcb57a4359d5dde7b3b9c",
+      "files": [
+        {
+          "path": "audio/deep-space-anomaly-wake-01.wav",
+          "sha256": "2575822edad011a93bcc45e05ab80e19022e3b8c7ad2d4fd7129fa587a7f7d10",
+          "seed": 104729
+        },
+        {
+          "path": "audio/deep-space-anomaly-wake-02.wav",
+          "sha256": "f1c08ad3ac31b06f69062e2e50fb066f3c865d9c727f23864eab1ef3b19883ac",
+          "seed": 112920
+        },
+        {
+          "path": "audio/deep-space-anomaly-wake-03.wav",
+          "sha256": "78b8d8be8cbd6cd034df6c8fd0fcad34cb06bca686d3d936f0da4ac889732386",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "shield-power-cycling-loop": {
+      "loopable": true,
+      "level": "balanced",
+      "masterSha256": "bd6559117db2cd76c3df36b8f2ee9f4fc992bf0d3462e9bfa8d69d1228ea8980",
+      "files": [
+        {
+          "path": "audio/shield-power-cycling-loop-01.wav",
+          "sha256": "50cff1fcda65f0ba5a7dd1836557222472a57ac2c21400f522461865854bbf15",
+          "seed": 104729
+        },
+        {
+          "path": "audio/shield-power-cycling-loop-02.wav",
+          "sha256": "d4135de6767f0420615c59b3600eb4082c0da8fb3d0f000a9d4a0f11052df03d",
+          "seed": 112920
+        },
+        {
+          "path": "audio/shield-power-cycling-loop-03.wav",
+          "sha256": "1b5ccdd277ffb9d55f7e108c5b7517122fd57231b9fc3dbf36d1b227e7a6a2b6",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "environmental-scrubber-bed-loop": {
+      "loopable": true,
+      "level": "balanced",
+      "masterSha256": "c3f29bcbdaf17b4452ddd5bafab9088921a4b02b77246510289334fb5f27394a",
+      "files": [
+        {
+          "path": "audio/environmental-scrubber-bed-loop-01.wav",
+          "sha256": "6ecea6c55c16858ba60d9ccfb72a4af7fd5da3e41564c5d93fb0df905ebde94d",
+          "seed": 104729
+        },
+        {
+          "path": "audio/environmental-scrubber-bed-loop-02.wav",
+          "sha256": "365a7984140f755d97c16b4294fdd4518b5fdf2d05ecdc25e5ed01301aeffdc2",
+          "seed": 112920
+        },
+        {
+          "path": "audio/environmental-scrubber-bed-loop-03.wav",
+          "sha256": "3aeb1cc4d55a61f439349a2e279b7693b2a2b532a7463b2f83cb4fb28b8444df",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "overloaded-cable-loop": {
+      "loopable": true,
+      "level": "balanced",
+      "masterSha256": "81961858a25f47eac2f11e43aad2c35ffdc66cc0c602ce807856094b55ef38ee",
+      "files": [
+        {
+          "path": "audio/overloaded-cable-loop-01.wav",
+          "sha256": "5fb2832899f2387340a09249fc86327f109ac591f7473f5227b5a8f8702848e3",
+          "seed": 104729
+        },
+        {
+          "path": "audio/overloaded-cable-loop-02.wav",
+          "sha256": "c09a3febecad8c21b094d763c97b18b9354308fed115819e3ce3fe931616e7c6",
+          "seed": 112920
+        },
+        {
+          "path": "audio/overloaded-cable-loop-03.wav",
+          "sha256": "283cd48d81d257b08881c65e766534ae8b7180c3c97980e8110a2929754ec74a",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "burned-out-car-hull-single-concussive-blast": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "700c659f0660d3c6b7b2d6ce3c776268b213977e626e6a66d89be46d047df00c",
+      "files": [
+        {
+          "path": "audio/burned-out-car-hull-single-concussive-blast-01.wav",
+          "sha256": "6254e876c2b9dafd50909e0a25a8b12a540254ce627470dabdd8879a44a12b54",
+          "seed": 104729
+        },
+        {
+          "path": "audio/burned-out-car-hull-single-concussive-blast-02.wav",
+          "sha256": "f54e9673b5d0d960d95ab611e58f70f4a78f3ceb17717a4163844058ca5733f1",
+          "seed": 112920
+        },
+        {
+          "path": "audio/burned-out-car-hull-single-concussive-blast-03.wav",
+          "sha256": "83e81c0f232e7d5417e6a6898193ee8738812bfe1a20345366f929257f9c2a96",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Explosion in a can",
+          "author": "SamsterBirdies",
+          "url": "https://freesound.org/people/SamsterBirdies/sounds/587887/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Car Crash (with Glass)",
+          "author": "magnuswaker",
+          "url": "https://freesound.org/people/magnuswaker/sounds/592388/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Glass Break",
+          "author": "unfa",
+          "url": "https://freesound.org/people/unfa/sounds/221528/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "blast-behind-a-heavy-steel-bulkhead": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "37e76afd5543e77122a10cce3cfe268b4816c2f4371735c8a24ca048a2a56fba",
+      "files": [
+        {
+          "path": "audio/blast-behind-a-heavy-steel-bulkhead-01.wav",
+          "sha256": "6c14096475a7cc6987be2812bfb4c8a93a6d7e76fed53fc8576bdc28d8c186a1",
+          "seed": 104729
+        },
+        {
+          "path": "audio/blast-behind-a-heavy-steel-bulkhead-02.wav",
+          "sha256": "cd01dbec2f40f53449fab23cee19e5248b26c75d2afb4e6f068f9f1ee800aba5",
+          "seed": 112920
+        },
+        {
+          "path": "audio/blast-behind-a-heavy-steel-bulkhead-03.wav",
+          "sha256": "64c0f2d016c8a35ef2321396b7df5b3ad7ff90e53ecdd22f3599a547c08b83bc",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Firecracker Explosion",
+          "author": "unfa",
+          "url": "https://freesound.org/people/unfa/sounds/609588/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Scrap metal dropping / crashing",
+          "author": "SamsterBirdies",
+          "url": "https://freesound.org/people/SamsterBirdies/sounds/587443/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "burned-out-car-hull-two-stage-pressure-burst": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "3dc08a81194a6b9d6c4f7700e99268a9b6214cbac0122fe0bdb7c1d504aa4279",
+      "files": [
+        {
+          "path": "audio/burned-out-car-hull-two-stage-pressure-burst-01.wav",
+          "sha256": "59e69ede41b56ae97360f4ed07b7228bb9421d2523f1978ddef39edd8ce7f844",
+          "seed": 104729
+        },
+        {
+          "path": "audio/burned-out-car-hull-two-stage-pressure-burst-02.wav",
+          "sha256": "cd567ef280d6f2f386b225a5253c55c07b0babf87fef09d10d9df1c1a8fc982b",
+          "seed": 112920
+        },
+        {
+          "path": "audio/burned-out-car-hull-two-stage-pressure-burst-03.wav",
+          "sha256": "b3b28b9f797cc9c0c521b31120fc0d72e847c353657fa931aa06cbc5061786a5",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Explosion in a can",
+          "author": "SamsterBirdies",
+          "url": "https://freesound.org/people/SamsterBirdies/sounds/587887/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Car Crash (with Glass)",
+          "author": "magnuswaker",
+          "url": "https://freesound.org/people/magnuswaker/sounds/592388/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Glass Break",
+          "author": "unfa",
+          "url": "https://freesound.org/people/unfa/sounds/221528/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "energy-shield-block": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "8751e0b1d9d1fe9ec1572dfef4b9284dd8f128157fdb6e6e8ab27db25bf3ff5a",
+      "files": [
+        {
+          "path": "audio/energy-shield-block-01.wav",
+          "sha256": "72b9b5d3917efb89c8bfceaf344580aaad9d2f4b9c8e03eca8c848147322f129",
+          "seed": 104729
+        },
+        {
+          "path": "audio/energy-shield-block-02.wav",
+          "sha256": "cd4e26dd55e79ff6b136743225591f2ee42bb75b357cc153beca0b4f43aa06c0",
+          "seed": 112920
+        },
+        {
+          "path": "audio/energy-shield-block-03.wav",
+          "sha256": "294615af49293bffcd5db40c50bc625e79c27cb9057df54dcdb907c711ecc54e",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Car peels off",
+          "author": "therisingorder",
+          "url": "https://freesound.org/people/therisingorder/sounds/271337/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Wooden Chest Lid Latches Open.wav",
+          "author": "The_Frisbee_of_Peace",
+          "url": "https://freesound.org/people/The_Frisbee_of_Peace/sounds/573653/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "energy-shield-collapse": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "31850fdf77029dd36ef70120b699fba13213a8b94f2b8a32f88be5f682ceb796",
+      "files": [
+        {
+          "path": "audio/energy-shield-collapse-01.wav",
+          "sha256": "3b8d6ca0c659be6d84af4063854beea2eab3df1738cbd6ccf6832db9c6ac2e46",
+          "seed": 104729
+        },
+        {
+          "path": "audio/energy-shield-collapse-02.wav",
+          "sha256": "a68ba2c3577dc9b1c6f8ba338cb3c64b717c85e4fc23e901a1db5623dd30efa5",
+          "seed": 112920
+        },
+        {
+          "path": "audio/energy-shield-collapse-03.wav",
+          "sha256": "878edbeb6af696df75e91ef080ebae34ccbce6349f2f37f33c119a78d4cf09b1",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Squeaking tram departing.wav",
+          "author": "dersinnsspace",
+          "url": "https://freesound.org/people/dersinnsspace/sounds/417657/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Light Switch On Off.flac",
+          "author": "qubodup",
+          "url": "https://freesound.org/people/qubodup/sounds/183994/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "arcade-missile-long-bright-thrust-departure": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "e01488712bc219d093684b7d9399faa9c1afdca34e1c473d69a724b86e7d3f03",
+      "files": [
+        {
+          "path": "audio/arcade-missile-long-bright-thrust-departure-01.wav",
+          "sha256": "b36449cb05f1d193be840a92e12abbb931d4d30f0b0fc176962ce87b655563c2",
+          "seed": 104729
+        },
+        {
+          "path": "audio/arcade-missile-long-bright-thrust-departure-02.wav",
+          "sha256": "507ccd9257151936b6f66f5f5293da56c0c17ec0be9db9ab90fe70e7195d9e3a",
+          "seed": 112920
+        },
+        {
+          "path": "audio/arcade-missile-long-bright-thrust-departure-03.wav",
+          "sha256": "bb68c8236a191d36b62a3d2e0efd76ae50322f7a294a16e007b9946e54a1f3a2",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "F16 takeoff 1.WAV",
+          "author": "Sandermotions",
+          "url": "https://freesound.org/people/Sandermotions/sounds/275990/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    }
+  }
+}

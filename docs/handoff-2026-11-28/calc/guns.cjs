@@ -1,0 +1,9 @@
+// usage: node guns.cjs <root> <key> <out.json> : guns, power, heat and fire-control figures of an example
+const fs=require('fs'),path=require('path'),vm=require('vm');const [root,key,out]=process.argv.slice(2);const cx=vm.createContext({console:{log(){},warn(){},error(){}}});
+for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+const C=vm.runInContext('Core',cx);const d=C.buildDesign(key);C.syncCompartments(d);C.remount(d);C.syncCompartments(d);const S=C.computeStats(d);
+const guns=[],other={};
+for(const p of d.fits||[]){const sp=C.fitSpec(p);if(sp.cat!=='w'||sp.craft||!(((sp.tt||0)+(sp.ion||0))>0))continue;const r=sp.gunRule||{},ci=S.chargeInfo?.[p.id];
+ guns.push({id:p.id,k:p.k,name:sp.name,n:p.trenchAggregate?p.aggregateCount||1:1,barrels:sp.barrels,tt:sp.tt,ion:sp.ion,cycle:sp.cycle,powerW:sp.power,kind:r.kind,rangeM:r.rangeM,holdM:r.holdM,chargeIntervalS:r.chargeIntervalS,gasS:r.gasS,dims:[sp.fm,sp.wm,sp.hm],boxV:(sp.fm||0)*(sp.wm||0)*(sp.hm||0),chargeV:ci?.volume,storedTT:ci?.storedTT,msl:!!sp.msl,pd:!!sp.pointDefense,heatFrac:r.heatFrac});}
+for(const p of d.parts){let V=0;try{V=C.partVolume(p);}catch{}const nm=(C.FITS[p.k]?.name)||p.name||'';const t=p.k+':'+nm;if(/sensor|dome|fire|target|bridge|command|センサ|ドーム|艦橋|管制/i.test(t)){other[t]=(other[t]||0)+Math.round(V);}}
+fs.writeFileSync(out,JSON.stringify({key,name:d.name,mass:S.mass,volume:S.volume,hullLen:S.hullLen,power:S.power,draw:S.draw,weaponBudget:S.weaponBudget,weaponChargeFactor:S.weaponChargeFactor,heatCapJ:S.heat?.capacityJ,dissipatorW:S.dissipatorPower,combat:S.heat?.presets?.combat&&{gen:S.heat.presets.combat.gen,cap:S.heat.presets.combat.cap,drawW:S.heat.presets.combat.drawW},fireControl:S.fireControl,fireControlVolume:S.fireControlVolume,bridgeVolume:S.bridgeVolume,aimGuns:S.aimGuns,sensorVolume:S.sensorVolume,accuracy:S.accuracy,shieldP:S.shieldP,guns,other}));

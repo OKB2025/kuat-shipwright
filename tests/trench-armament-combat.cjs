@@ -18,6 +18,9 @@ function design(counts = [{kind: 'monCal34', count: 100}]) {
   const configured = C.configureTrenchArmament(ship, {hostId: 'hull', newTrench: {side: 'both', from: .1, to: .9, level: .5, height: 80, depth: 100, mode: 'split'}, counts});
   assert.equal(configured.ok, true, configured.error);
   const stats = C.computeStats(ship), profile = C.fleetProfile(stats, ship.name, ship);
+  /* 2026-11-29 fixture changed (gun stage 2, docs/gun-power-heat-spec-2026-11-28.md): a ship directs one turret unless it has more fire control, and
+     a battery of N guns counts N; a row not directed fires by eye out to 2 km only. These fixtures test the rows' geometry and ledger at 4 km, so their rows are directed. */
+  for (const m of profile.surface?.mounts || []) if (m.controlled === false) m.controlled = true;
   return {ship, stats, profile};
 }
 let small, large, mixed;
@@ -107,14 +110,17 @@ test('actual reactor input charges empty shared banks and funds firing and weapo
   const {small: x} = fixtures(), u = unit(x.profile), t = target(x.profile), dt = .25;
   u.energy = 0; u.surfaceBanks = Object.fromEntries(x.profile.surface.mounts.map(m => [m.id, 0]));
   const beforeFuel = C.shipFuelAvailableEnergyJ(u), F = C.fleetFire(u, t, RANGE);
-  assert.ok(F.gun > 0 && F.runtime); C.fleetPowerStep(u, C.fleetSystems(u), t, F.cost, dt);
+  assert.ok(F.gun > 0 && F.runtime); let energyBefore = 0;/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): a gun now charges at the rated power of its turret, so a big shot takes seconds to fill from empty and a single 0.25 s step may fire nothing; the step is repeated until a shot is made (at most two minutes) and the same ledger is then checked on that step */
+  for (let i = 0; i < 480; i++) {energyBefore = u.energy; u.ht && (u.ht.e.weapon = 0); C.fleetPowerStep(u, C.fleetSystems(u), t, F.cost, dt); if (u.surfaceLastFire?.spent > 0) break;}
   assert.ok(u.pw.wpn > 0); assert.ok(u.surfaceLastFire.spent > 0); assert.ok(u.surfaceLastFire.charged > 0);
   near(u.surfaceLastFire.charged * C.weaponInputFactor(x.profile) * C.TT / dt, u.pw.wpn);
-  near(u.energy, u.surfaceLastFire.charged - u.surfaceLastFire.spent);
+  /* 2026-11-29 expectation changed (gun stage 1b): a turret takes w(f) of its input as heat, so the banks gain what is stored (surfaceLastFire.storedTT), no more than the input */
+  near(u.energy, energyBefore + u.surfaceLastFire.storedTT - u.surfaceLastFire.spent); assert.ok(u.surfaceLastFire.storedTT <= u.surfaceLastFire.charged * (1 + 1e-9));
   // 2026-11-24 (user「艦内に行く熱は圧縮分のエネルギーの5%で」): a turbolaser's firing heat is 5% of the confinement's share of its
   // input, 0.05 x c / (1 + c) with c = barrel / 19 m, carried by the profile as weaponWaste (was HEAT.waste.weapon, 5% of the input).
-  {const r = C.FITS.monCal34.gunRule, c = r.barrelM / C.GUN_RULES.turbolaser.chargeLen; near(r.heatFrac, C.GUN_RULES.turbolaser.heat * c / (1 + c)); near(x.profile.weaponWaste, r.heatFrac); assert.ok(x.profile.weaponWaste < C.HEAT.waste.weapon);}
-  near(u.ht.e.weapon, x.profile.weaponWaste * u.pw.wpn * dt);
+  {const r = C.FITS.monCal34.gunRule, c = r.barrelM / C.GUN_RULES.turbolaser.chargeLen, o = (1 + c) * (r.feedK || 1) * (r.compression || 1) - 1; near(r.heatFrac, 2 * C.GUN_RULES.turbolaser.heat * o / (1 + o))/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): the shot carries the compression for its range (gunRule.compression) and the heat share is the loss at the rated power, twice the cold loss */; near(x.profile.weaponWaste, r.heatFrac); assert.ok(x.profile.weaponWaste < C.HEAT.waste.weapon);}
+  /* 2026-11-29 expectation changed (gun stage 1b): the ship's weapon heat of the step is what the turrets shed (their stores take w(f) of the input) and the lasers' heat share; the stores keep the rest */
+  near(u.ht.e.weapon, u.surfaceLastFire.turretHeatJ + u.surfaceLastFire.laserHeatJ); assert.ok(u.ht.e.weapon <= Math.max(x.profile.weaponWaste, C.GUN_HEAT.wMax) * u.pw.wpn * dt * (1 + 1e-9) + Object.values(u.surfaceTurretHeatJ || {}).reduce((n, J) => n + J, 0));
   assert.ok(C.shipFuelAvailableEnergyJ(u) < beforeFuel);
   const depleted = unit(x.profile); depleted.energy = 0; depleted.surfaceBanks = Object.fromEntries(x.profile.surface.mounts.map(m => [m.id, 0]));
   for (const fuel of depleted.fuel?.sources || []) fuel.remainingJ = 0;
@@ -163,7 +169,8 @@ test('bounded actual trench-origin packets conserve gun and ion totals in direct
   for (const k of ['sf', 'hull', 'ion', 'direct']) near(inc[k], amount[k]);
   assert.ok(inc.hits.length > 0 && inc.hits.length <= packets.length + 1);
   const a = unit(x.profile, 'A'), b = target(x.profile), battle = C.fleetBattle([a, b], true), before = b.hp;
-  const shots = C.fleetTick(battle, dt, {collide: false}), outgoing = shots.filter(s => s.from === a.id && s.trenchAggregate);
+  let outgoing = [];/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): a gun now charges at the rated power of its turret, so a big shot takes seconds to fill from empty and a single 0.25 s step may fire nothing; the step is repeated until a shot is made (at most two minutes) and the same ledger is then checked on that step */
+  for (let i = 0; i < 480 && !outgoing.length; i++) outgoing = C.fleetTick(battle, dt, {collide: false}).filter(s => s.from === a.id && s.trenchAggregate);
   assert.ok(outgoing.length > 0 && outgoing.length <= x.profile.surface.mounts.length);
   assert.ok(outgoing.every(s => s.sourceMuzzle[2] > 0 && s.gun > 0 && typeof s.ion === 'boolean'));
   assert.ok(b.hp < before || b.surfaceLastHit, 'the actual target receives resolved damage');
@@ -178,7 +185,7 @@ test('RTS battle uses the same compact firing and profile-local muzzle packets a
   t.sys = u.sys; w.groups.get(t.group).sys = u.sys; u.pos = [0, 0, 0]; t.pos = [0, 0, RANGE]; u.yaw = 0;
   u.crew = x.profile.crewNeed; t.crew = x.profile.crewNeed;
   u.order = {...u.order, type: 'attack', target: t.id, power: 'weapons'}; t.order = {...t.order, type: 'hold', fire: false};
-  R.battleTick(w, u.sys, .25);
+  /* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): a gun now charges at the rated power of its turret, so a big shot takes seconds to fill from empty and a single 0.25 s step may fire nothing; the step is repeated until a shot is made (at most two minutes) and the same ledger is then checked on that step */for (let i = 0; i < 480 && !(u.lastShot?.packets?.length > 0); i++) R.battleTick(w, u.sys, .25);
   assert.ok(u.lastShot?.packets?.length > 0); assert.ok(u.lastShot.packets.length <= x.profile.surface.mounts.length + 1);
   assert.ok(u.lastShot.packets.filter(p => p.trenchAggregate).every(p => p.sourceMuzzle[2] > 0));
   near(u.lastShot.packets.reduce((n, p) => n + p.gun, 0), u.lastShot.gun);

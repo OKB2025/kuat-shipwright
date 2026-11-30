@@ -33,7 +33,7 @@ test('prepared figures of another model key are not used: the figures are comput
  const r=await T.fleet({key:'cr90',trial:true});assert.equal(r.profileSrc,'computed');assert.ok(T.computed()>0);
  // a changed file fails the checksums
  const U=worker({tamper:b=>Buffer.concat([b,Buffer.from([0])])});const u=await U.fleet({key:'cr90',trial:true});assert.equal(u.profileSrc,'computed');
- const {E}=worker(),f=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/cr90/prepared.json.gz'))),E.preparedReviver);assert.equal(f.displayStats.heat?.presets?.combat?.limitSeconds,Infinity,'Infinity survives the file');
+ const {E}=worker(),f=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/nebulonb/prepared.json.gz'))),E.preparedReviver);assert.equal(f.displayStats.heat?.presets?.combat?.limitSeconds,Infinity,'Infinity survives the file')/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): with the guns at their turrets' rated power the CR90's combat heat now outruns its cooling (a finite limit); the Nebulon-B is the example that still holds it for ever (was cr90) */;
 });
 // 2026-11-28 (regression review): the fleet battle asks for an example by name with lite:true (js/app.js fleetAssetLoad); a surface
 // ship is never served lite, so that request uses the prepared figures too, as does the page's statsOnly request after it.

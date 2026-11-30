@@ -1,0 +1,11 @@
+1a {"n":593,"ok":429,"p":3504,"f":535} 1b+2 {"n":596,"ok":429,"p":3505,"f":547}
+heavy-laser-aa-trial                         1a exit0 4/0  ->  1b exit1 3/1
+surface-energy-review                        1a exit0 10/0  ->  1b exit1 8/2
+trench-armament-combat                       1a exit1 6/3  ->  1b exit1 2/7
+trench-armament-manual-fire                  1a exit1 1/3  ->  1b exit1 0/4
+trial-manual-threat-targeting                1a exit1 2/12  ->  1b exit1 0/14
+turret-compartment-volume                    1a exit1 16/1  ->  1b exit1 15/2
+weapon-preview-stats                         1a exit0 13/0  ->  1b exit1 12/1
+gun-stage1b-trial only-in 1b {"c":0,"p":2,"f":0,"t":2}
+gun-stage2-orders only-in 1b {"c":0,"p":1,"f":0,"t":1}
+gun-stage1b only-in 1b {"c":0,"p":10,"f":0,"t":226}

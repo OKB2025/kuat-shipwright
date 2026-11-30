@@ -1,0 +1,13 @@
+imperial localField parts (from design.json.gz): [{"id":748,"c":[280.9134613,403.5,-100.4812],"d":30,"length":33,"dir":[0,1,0],"label":"局点シールド発生器（左・ISD-72x 付け根）","fieldSensorId":745},{"id":749,"c":[280.9134613,403.5,100.4812],"d":30,"length":33,"dir":[0,1,0],"label":"局点シールド発生器（右・ISD-72x 付け根）","fieldSensorId":746}]
+ part 748 top outside 1 / 72 288.3,420,-113.3
+ part 748 bottom outside 2 / 72 273.5,387,-113.3 | 277.1,387,-114.8
+ part 748 side outside 1 / 384 295.3,416,-104.3
+  axis inside from y 385 to 425.5
+  rim outboard inside from y 387 to 425
+  rim inboard inside from y 383 to 427.75
+ part 749 top outside 1 / 72 288.3,420,113.3
+ part 749 bottom outside 2 / 72 277.1,387,114.8 | 273.5,387,113.3
+ part 749 side outside 1 / 384 280.9,414,85.6
+  axis inside from y 385 to 425.5
+  rim outboard inside from y 387 to 425
+  rim inboard inside from y 383 to 427.75
