@@ -48,7 +48,7 @@
 
 ## 蓄熱と放熱
 
-（2026-11-30 の注記：この節は前の規則の記録。いまは機関ごとの蓄熱は無く〔`engineDensityModel` の `thermalStoreJ` 0、`PROPULSION.heatBufferSeconds` 0〕、全艦で共有の蓄熱〔全艦質量 kg × 3.1931e13 J/kg〕に入る。docs/whole-vessel-energy-model.md。）
+（2026-11-30 の注記：次の蓄熱容量の 2 段落は前の規則の記録。放熱面・排熱設備・反応炉の出力の分け合いの段落は今も有効〔docs/heat-converters.md〕。いまは機関ごとの蓄熱は無く〔`engineDensityModel` の `thermalStoreJ` 0、`PROPULSION.heatBufferSeconds` 0〕、全艦で共有の蓄熱〔全艦質量 kg × 3.1931e13 J/kg〕に入る。docs/whole-vessel-energy-model.md。）
 
 機関の蓄熱容量は通常定格から決める。
 
