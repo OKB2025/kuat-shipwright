@@ -46,7 +46,7 @@ test('the main field is 4 cos θ towards its bearing and nothing behind; it turn
  const u={pos:[0,0,0],shieldFace:[1,0,0]};near(C.shieldFaceK(u,[100,0,0]),4);near(C.shieldFaceK(u,[100,100,0]),4*Math.SQRT1_2);assert.equal(C.shieldFaceK(u,[0,100,0]),0);assert.equal(C.shieldFaceK(u,[-100,0,0]),0);assert.equal(C.shieldFaceK({pos:[0,0,0]},[1,0,0]),null);
  // strength: a field at 30 % faced head-on stands at full strength (4 × 0.3, at most 1); behind it lets everything through
  const E=1e24,S=.3*1e26,cap=1e26,front=C.shieldPacketEnergyJ(E,0,S,Number.MAX_VALUE,cap,Infinity,4),back=C.shieldPacketEnergyJ(E,0,S,Number.MAX_VALUE,cap,Infinity,0),old=C.shieldPacketEnergyJ(E,0,S,Number.MAX_VALUE,cap,Infinity,null);
- near(front.shieldStrength,1);near(front.deflectedJ,E*C.SHIELD_MODEL.deflectMax);near(back.beamLeakJ,E);near(back.shieldAfterJ,S);near(old.shieldStrength,.3);
+ const ionBack=C.shieldPacketEnergyJ(E,E,S,Number.MAX_VALUE,cap,Infinity,0);near(ionBack.blockedIonJ,0);near(ionBack.shieldAfterJ,S);near(ionBack.ionLeakJ,E)/* ion from behind passes too (physics review) */;near(front.shieldStrength,1);near(front.deflectedJ,E*C.SHIELD_MODEL.deflectMax);near(back.beamLeakJ,E);near(back.shieldAfterJ,S);near(old.shieldStrength,.3);
  const a={id:'a',pos:[0,0,0],yaw:0,order:{target:'t'}},t={id:'t',pos:[0,0,1000]},b={units:[a,t],missiles:[]};C.shieldFaceStep(b,a,1);near(Math.acos(a.shieldFace[0]),Math.PI/6,1e-6);for(let i=0;i<3;i++)C.shieldFaceStep(b,a,1);near(a.shieldFace[2],1,1e-9);
  // a craft faces the missile coming for it first
  const c={id:'c',pos:[0,0,0],yaw:0,order:{target:'t'},p:{cls:{craft:true}}},m={target:'c',pos:[0,1000,0]},b2={units:[c,t],missiles:[m],time:5};c.shieldFace=[0,1,0];C.shieldFaceStep(b2,c,.1);near(c.shieldFace[1],1,1e-9);
