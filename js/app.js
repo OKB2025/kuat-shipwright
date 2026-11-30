@@ -15139,7 +15139,7 @@ function gunFiringSequence(guns, place = g => g.at, cycle = g => g.cycle, set = 
 // Fixed barrels never turn toward a target. Their sight cone only decides whether a forward stream is warranted.
 function craftVisualGunGate(g, target, radius = 0) {
  const d = tv.sub(target, g.pos), L = tv.len(d);if (!(L > 1)) return false;const h = tv.scale(d, 1 / L);
- return g.fixed ? tv.dot(g.dir, h) >= Math.cos(((C.CRAFT_FIRE?.fixedCone || 8) * Math.PI / 180) + Math.atan2(Math.max(0, radius), L)) : tv.dot(g.up, h) >= -.02;
+ return g.fixed ? tv.dot(g.dir, h) >= Math.cos(((C.craftFixedConeDeg ? C.craftFixedConeDeg(g.nozzle) : (C.CRAFT_FIRE?.fixedCone || 8)) * Math.PI / 180) + Math.atan2(Math.max(0, radius), L))/* 2026-11-30 a tracking nozzle's wider cone */ : tv.dot(g.up, h) >= -.02;
 }
 function craftGunPulses(a, index, dt, cycle, phase) {
  if (!(dt > 0)) return 0;const clocks = a.gunClocks || (a.gunClocks = []);
