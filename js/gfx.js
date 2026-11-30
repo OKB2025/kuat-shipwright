@@ -2673,7 +2673,7 @@ function placementDiagnosticLines(ship,diagnostics){
  if(preview&&contactSide&&C.isShapePart(preview)){
   const local={bottom:[0,-1,0],top:[0,1,0],fore:[1,0,0],aft:[-1,0,0],port:[0,0,-1],stbd:[0,0,1],front:[1,0,0],back:[-1,0,0],left:[0,0,-1],right:[0,0,1]}[contactSide];
   if(local||diagnostics.contactNormal||contactSide==='side'&&selectedPatch){const frame=C.structFrame(preview),normal=diagnostics.contactNormal||(local?C.add(C.add(C.mul(frame.fw,local[0]),C.mul(frame.up,local[1])),C.mul(frame.rt,local[2])):C.mul(selectedPatch.normal,-1)),triangles=T||C.structTriangles(preview);
-   for(let i=0;i+8<triangles.length;i+=9){const a=triangles.slice(i,i+3),b=triangles.slice(i+3,i+6),c=triangles.slice(i+6,i+9),n=C.norm(C.cross(C.sub(b,a),C.sub(c,a)));if(C.dot(n,normal)>.5){lines.seg(a,b,[255,202,104,255]);lines.seg(b,c,[255,202,104,255]);lines.seg(c,a,[255,202,104,255]);}}
+   const faces=[];for(let i=0;i+8<triangles.length;i+=9){const a=triangles.slice(i,i+3),b=triangles.slice(i+3,i+6),c=triangles.slice(i+6,i+9),n=C.norm(C.cross(C.sub(b,a),C.sub(c,a)));if(C.dot(n,normal)>.5)faces.push([a,b,c]);}for(const [a,b] of featureEdges(faces))lines.seg(a,b,[255,202,104,255]);/* 2026-11-30 the contact face's outline: each shared edge once, none between faces within 1° (regression review) */
   }
  }
  if(diagnostics.contactTriangles?.length)lines.triangles(diagnostics.contactTriangles,[135,234,195,255]);

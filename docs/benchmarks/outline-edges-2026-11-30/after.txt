@@ -1,0 +1,1 @@
+[{"id":178,"label":"船体構造物","segments":3746,"firstMs":99.6,"againMs":2.5},{"id":50,"label":"大型統合艦橋","segments":2102,"firstMs":29.3,"againMs":1},{"id":670,"label":"前部張出甲板・鍔付き中央円筒機器","segments":768,"firstMs":6.8,"againMs":6.1}]
