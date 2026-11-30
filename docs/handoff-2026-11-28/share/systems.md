@@ -35,7 +35,7 @@ K(M)        = 7.61e9 W/N × (M ÷ 1.18e10 kg)^0.0941             (ENGINE_CONVERS
 
 - **Conversion constant K(M):** 2e9 W/N for an 8,081 kg craft, 7.61e9 W/N for an 11.8-million-tonne ship. Moving a kilogram costs a small craft less. This is a game calibration on the TIE/ln and Venator.
 - **Engine size:** a small engine overfed with power runs hot. A big engine runs cool but takes space.
-- **Note:** `docs/whole-vessel-energy-model.md` gives an older formula, 0.95/(1+0.05·max(0,P/P₀−1)). The code uses √L (`engineWasteFraction`).
+- **Note:** `docs/whole-vessel-energy-model.md` gave an older formula, 0.95/(1+0.05·max(0,P/P₀−1)). The code uses √L (`engineWasteFraction`). The docs were corrected on 2026-11-30 (`docs/engine-density-thermal.md` too).
 - **Structure limits:** framing, longitudinal strength and inertial compensation can cap acceleration before power does.
 - **Battle scale:** design acceleration × 0.002 (`FLEET_RULES.accelScale`), a pure game-scale choice. The ISD example's battle acceleration is 41.1 m/s².
 
@@ -158,7 +158,7 @@ charge rate = 0.0631 TT/s/m³ × (volley ÷ 0.05 TT/m³) × feedK
 | fire control working | 85.3% | 99.7% | 100% |
 | no fire control | 41.1% | 77.2% | 98.6% |
 
-Note: `docs/gunnery-accuracy.md` still shows 50% / 85.3% / 14.8%, figures from before `spreadScale`.
+Note: `docs/gunnery-accuracy.md` showed 50% / 85.3% / 14.8%, figures from before `spreadScale`. The current figures, 85.3% / 99.7% / 41.1%, were added on 2026-11-30.
 
 **Hits in space** (v27):
 
@@ -200,7 +200,7 @@ Note: `docs/gunnery-accuracy.md` still shows 50% / 85.3% / 14.8%, figures from b
 3. **Route the absorbed energy:** 88% leaves the ship (`beamExternal`) and 12% enters a transient store (`beamStore`). The store holds up to 35% of capacity and drains with a 2 s time constant.
 4. **Hold:** while f > 0 nothing else passes (`holdWhileUp: true`). Only what the field's energy or store cannot take reaches the hull.
 
-Notes: `docs/shield-deflection-v24.md` still shows a partial-strength leak of (1−f)², which `holdWhileUp` overrides. The 82/12/6% split in `docs/whole-vessel-energy-model.md` is outdated; the code uses 88/12/0.
+Notes: `docs/shield-deflection-v24.md` still shows a partial-strength leak of (1−f)², which `holdWhileUp` overrides. The 82/12/6% split in `docs/whole-vessel-energy-model.md` is outdated; the code uses 88/12/0. (Both docs were corrected on 2026-11-30.)
 
 **Other rules.**
 
@@ -228,7 +228,7 @@ hole area A = (E ÷ (ε × 1 t/m³))^(2/3);   cost of a layer = ε × ρ × leng
   - Hit internal modules start fires.
   - A shot entering a compartment with 1 TT left kills its occupants (`COMBAT.penCrewTT`).
 - **Warheads** do not bore (`BLAST`). A section takes 4.7e-4 × its density of the burst (all of it at most), loses that TNT tonnage and catches fire. This was tuned so 4–5 anti-ship torpedoes sink an ISD.
-- **Note:** `docs/damage-penetration.md` first states ε = 1e10 J/t. The code has used 4.184e12 J/t since 2026-11-19. The old "50% kill per hit" craft rule (`CRAFT_HIT`, `docs/craft-as-ships.md`) is gone.
+- **Note:** `docs/damage-penetration.md` first states ε = 1e10 J/t. The code has used 4.184e12 J/t since 2026-11-19. The old "50% kill per hit" craft rule (`CRAFT_HIT`, `docs/craft-as-ships.md`) is gone. (Both docs were corrected on 2026-11-30.)
 
 **Ion rule** (`ION_RULE` v3). This covers ship ion guns past the field, ion torpedoes and bombs, and craft ion guns.
 
@@ -358,4 +358,4 @@ Craft fly as small ships in the same `fleetTick` and take damage by the same pen
   - PD on a ship that is also firing (the 2026-11-18 record found it downed almost nothing because the guns drained its charge; not re-measured).
   - Safari (only Chromium was checked).
   - Frame-time stutter.
-- **Doc vs code:** engine heat formula, beam split, shield leak table, accuracy table, and ε (see the notes above).
+- **Doc vs code:** engine heat formula, beam split, shield leak table, accuracy table, and ε (see the notes above). Corrected in the docs on 2026-11-30.
