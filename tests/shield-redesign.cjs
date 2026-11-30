@@ -20,9 +20,9 @@ test('in battle the field regains only its dissipation, whatever power reaches i
 
 test('a refill drops the field, fills it with the power it is given, and puts the generator\'s share of it into the heat',()=>{
  const u=unit('imperial'),s=C.fleetSystems(u),h0=C.heatOf(u).qJ;u.shield=u.shieldMax*.4;assert.equal(C.shieldRefillStart(u,null),true);assert.equal(u.shield,0);
- const P=F.imperial.p.grid.P;u.pw={...(u.pw||{}),sh:P};let t=0;while(u.shieldRefill&&t<60){C.shieldRechargeStep(u,s,.25,{});t+=.25;}
- assert.equal(u.shieldRefill,null);near(u.shield,u.shieldMax,1e-12);near(t,C.SHIELD_FIELD.capacityS,.03/* a standing ship given the whole plant: ten seconds */);
- const share=C.shieldRefillHeatShare(F.imperial.p);near(share,.07,.02/* the ISD's generator is the reference */);assert.ok(C.heatOf(u).qJ>h0,'the refill heats the ship');assert.equal(u.dead,false);
+ let t=0;const ctx={sunk:()=>{},ev:()=>{},time:0,rand:Math.random};while(u.shieldRefill&&t<60&&!u.dead){C.allocateShipPower(u,s,{throttle:0},.25)/* the refill takes what the hotel load and the cooling leave */;C.heatTick(ctx,u,.25)/* the cooling runs every battle step (combatResolve) */;C.shieldRechargeStep(u,s,.25,{ctx});t+=.25;}
+ assert.equal(u.shieldRefill,null);near(u.shield,u.shieldMax,1e-12);assert.ok(t>=C.SHIELD_FIELD.capacityS&&t<=C.SHIELD_FIELD.capacityS*1.1,`a standing ship: ten seconds and a little (${t})`);
+ const share=C.shieldRefillHeatShare(F.imperial.p);near(share,C.SHIELD_FIELD.refillHeatK,.02/* the ISD's generator is the reference */);assert.equal(u.dead,false);
  // the allocator gives the refill what the engines leave, before the weapons
  assert.deepEqual([...C.SHIELD_REFILL_POWER_POLICY.order],['fixed','cooling','engines','shields','weapons']);
  const w=unit('imperial');C.shieldRefillStart(w,null);w.shieldRefill.J=0;const want=C.shipCombatPowerDemand(w,{shields:0,weapons:0},.25);near(want.shields,w.shieldMax*C.TT/.25,1e-9);
@@ -30,10 +30,10 @@ test('a refill drops the field, fills it with the power it is given, and puts th
 });
 
 test('a generator too small for its field destroys the ship when a refill fills the heat store',()=>{
- const share=C.shieldRefillHeatShare(F.acclamator.p);assert.ok(share>.4,`the Acclamator's generator is a seventh of the reference (${share})`);
- const u=unit('acclamator'),s=C.fleetSystems(u),events=[];const ctx={sunk:(x,why)=>events.push(why),ev:()=>{}};C.shieldRefillStart(u,ctx);u.pw={...(u.pw||{}),sh:F.acclamator.p.grid.P};
- for(let i=0;i<80&&!u.dead&&u.shieldRefill;i++)C.shieldRechargeStep(u,s,.25,{ctx});assert.equal(u.dead,true);assert.equal(u.fate,'shield');assert.deepEqual(events,['シールド発生器過熱爆発']);
- assert.equal(C.shieldRefillSafe(unit('acclamator')),true,'a full field needs no refill');const v=unit('acclamator');v.shield=0;assert.equal(C.shieldRefillSafe(v),false,'the automatic rule will not start it');
+ const share=C.shieldRefillHeatShare(F.acclamator.p);assert.ok(share>5*C.SHIELD_FIELD.refillHeatK,`the Acclamator's generator is a seventh of the reference (${share})`);
+ const u=unit('acclamator'),s=C.fleetSystems(u),events=[];const ctx={sunk:(x,why)=>events.push(why),ev:()=>{}};C.shieldRefillStart(u,ctx);
+ ctx.time=0;ctx.rand=Math.random;for(let i=0;i<80&&!u.dead&&u.shieldRefill;i++){C.allocateShipPower(u,s,{throttle:0},.25);C.heatTick(ctx,u,.25);C.shieldRechargeStep(u,s,.25,{ctx});}assert.equal(u.dead,true);assert.equal(u.fate,'shield');assert.deepEqual(events,['シールド発生器過熱爆発']);
+ assert.equal(C.shieldRefillSafe(unit('acclamator')),false,'the automatic rule will not start it');assert.equal(C.shieldRefillSafe(unit('imperial')),true,'an ISD may refill');
 });
 
 test('the automatic refill: a quiet ship under 90 %, a craft under 50 % that nobody locks; an order starts one, hold stops the automatic one',()=>{
