@@ -14,7 +14,7 @@
   - [docs/benchmarks/gun1b-2026-11-29/](../benchmarks/gun1b-2026-11-29/README.md)
   - [docs/benchmarks/shield-redesign-2026-11-30/](../benchmarks/shield-redesign-2026-11-30/README.md)
   - 全テストは 1a と同じ失敗 535 件で、1a より悪いテストは無い。
-- 次は 3（文書とコードの食い違い）。
+- 3（文書とコードの食い違い）は、2026-11-30 に資料をコードに合わせて直した。直した資料：whole-vessel-energy-model、engine-density-thermal、shield-deflection-v24、gunnery-accuracy、damage-penetration（ε の 3 か所）、craft-as-ships（`CRAFT_HIT` の 4 か所）。合わせて 13 か所（引き継ぎの「9 か所」は項目の数え方の違い）。物理レビューの指摘で、古い挙動を今のものとして書いた文にも注記を付けた。共有用の資料の注記も直した。
 - 第 3 段（冷却の作り直し）は、ユーザーが排熱を直した作例を作って渡す（「排熱を修正した作例はこっちで作って渡す」）。
 - ユーザーに確かめること：
   - 半球の強さの正規化（正面 4 倍）。

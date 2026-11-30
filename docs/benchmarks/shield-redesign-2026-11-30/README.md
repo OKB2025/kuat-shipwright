@@ -73,3 +73,12 @@
   - 再レビューでは、partConstraints・referenceShape が PASS。physicalValidity・evidenceValidity は UNVERIFIED。
   - 足りなかった検査のログと作例の一致は、`checks.log` にそろえた。
 - 体当たり：戦闘中の回復が散逸だけになり、体当たりを選ぶのは非武装の艦だけになった。ユーザーの決定（2026-11-30）は「体当たりの作り直しまで保留」。
+
+## 命中率の今の値（`gunnery-current.json`、資料の訂正のため）
+
+- 作り方：`tests/gunnery-accuracy.cjs` の最初の `test(` より前（治具の `source()`・`target()` と読み込み）をそのまま使い、`C.gunHitChance` を出した。
+  - `at40`・`at20`：40 km と 20 km、正常な射撃管制。
+  - `noFC40`：40 km、射撃管制なし（fireState 0）。
+  - `ref_*`：同じ条件で、`GUN_ACCURACY.spreadScale` を 1 にしたもの。
+- `uncontrolledControlFactor` は `GUN_ACCURACY.uncontrolled`（射撃管制が無いときの照準の係数）。
+- 生成のスクリプトは作業用の場所（/tmp/ks-verify/20261130-docfix/acc.cjs）に置いた。テストのファイルの絶対パスが入るので、リポジトリには入れていない。
