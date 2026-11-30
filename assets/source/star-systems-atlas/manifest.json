@@ -11,6 +11,17 @@
    "author_license": "ユーザーの作成。資料内の記載：Wookieepedia contributors による記事をもとに抽出・翻案した部分は CC BY-SA 3.0。個々の記事は各項目の出典に掲載",
    "coverage": "ゲームの銀河マップの星系 84 件のうち 79 件が資料に見つかる（名前での照合、2026-11-20）。見つからないもの：ミンバン、ターミナス、リンゴ・ヴィンダ、カリーダ星雲、ハイポリ（表記の違いの可能性あり。未確認）",
    "script": "未作成（抽出スクリプトは #124 で作る）"
+  },
+  "KUAT_SHIPWRIGHT_Star_Systems_84_JA.json": {
+   "file": "assets/source/star-systems-atlas/KUAT_SHIPWRIGHT_Star_Systems_84_JA.json.gz",
+   "source_sha256": "aad14945f94494b45c2187f6b0e616bc616c394a8bfa1705c99df48ea001358b",
+   "source_bytes": 420583,
+   "gzip_sha256": "c284ba14d6724e25727ec54ada801c4b44b659558e655de19695fc64fbb3c8eb",
+   "format": "JSON（題名「KUAT SHIPWRIGHT 銀河マップ84地点・戦術空間用の星系構成対応表」、formatVersion 1）。systems[Galaxy.SYSTEMS の key] に、地図の地点（map）、図鑑との対応（atlasMatch）、既定の系列（defaultProfile）、系列ごとの天体と場面（profiles.canon / profiles.legends：objects・scene など）。tacticalLayout に戦術画面への渡し方の案（軌道の層、場面の種類、小惑星は位置の記録だけ）、usage に読み方、sources に出典 319 件、credits に権利表記。",
+   "received": "2026-11-30（ユーザーがセッションに添付。指示「1番とマップの拡張、新しいハイパースペースのルールを進めて」）。資料内の作成日は 2026-11-24（日本時間）、基準のコミットは e41b3307",
+   "author_license": "ユーザーの作成。資料内の記載（credits）：星系構成図鑑と Wookieepedia contributors の項目から抽出・再構成した翻案部分は CC BY-SA 3.0。固有名・作品などの権利は各権利者に帰属",
+   "coverage": "地図の 84 地点すべてに対応（図鑑の照合 79、別名・関連 2、外部の補い 3）。カノンの欄 83、レジェンズの欄 69",
+   "compression": "gzip -9 -n（決まった出力）"
   }
  }
 }
