@@ -1,0 +1,202 @@
+[
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 0,
+  "stats": 0,
+  "ready": false,
+  "baked": true,
+  "hullShip": true,
+  "profileSame": true,
+  "dataSame": true,
+  "cutsGetter": "function",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 0
+ },
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 1,
+  "stats": 0,
+  "ready": true,
+  "baked": true,
+  "hullShip": true,
+  "profileSame": true,
+  "dataSame": true,
+  "cutsGetter": "function",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 10
+ },
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 1,
+  "stats": 0,
+  "ready": true,
+  "baked": true,
+  "hullShip": true,
+  "profileSame": true,
+  "dataSame": true,
+  "cutsGetter": "function",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 20
+ },
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 1,
+  "stats": 0,
+  "ready": true,
+  "baked": true,
+  "hullShip": true,
+  "profileSame": true,
+  "dataSame": true,
+  "cutsGetter": "function",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 30
+ },
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 1,
+  "stats": 0,
+  "ready": true,
+  "baked": true,
+  "hullShip": true,
+  "profileSame": true,
+  "dataSame": true,
+  "cutsGetter": "function",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 40
+ },
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 1,
+  "stats": 0,
+  "ready": true,
+  "baked": true,
+  "hullShip": true,
+  "profileSame": true,
+  "dataSame": true,
+  "cutsGetter": "function",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 50
+ },
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 1,
+  "stats": 1,
+  "ready": true,
+  "baked": true,
+  "hullShip": true,
+  "profileSame": true,
+  "dataSame": true,
+  "cutsGetter": "function",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 60
+ },
+ {
+  "placement": {
+   "diag": {
+    "tool": "fit",
+    "drawer": false,
+    "details": false,
+    "pickParent": false,
+    "pick": {
+     "part": 26,
+     "kind": "part",
+     "p": [
+      900,
+      173.3,
+      -149.9
+     ]
+    }
+   },
+   "toastNow": "配置見本を開きました。全区画を編集できます。",
+   "n0": 50,
+   "n1": 52,
+   "last": [
+    {
+     "id": 738,
+     "k": "pd",
+     "p": [
+      900,
+      173.3,
+      149.9
+     ]
+    }
+   ],
+   "hit": [
+    900,
+    173.3,
+    150
+   ],
+   "xy": [
+    700,
+    426.79313067638253
+   ]
+  },
+  "toasts": []
+ },
+ {
+  "readyAgain": {
+   "ready": true,
+   "gen": 2,
+   "geo": 2,
+   "seconds": 9.298
+  }
+ },
+ {
+  "second": {
+   "n0": 52,
+   "n1": 52,
+   "n2": 54,
+   "before": {
+    "tool": "edit",
+    "tab": "edit",
+    "fitTool": "place",
+    "pick": {
+     "part": 178,
+     "p": [
+      1000,
+      168,
+      -119.9
+     ]
+    }
+   },
+   "toast": "配置見本を開きました。全区画を編集できます。"
+  }
+ },
+ {
+  "roundtrip": {
+   "fits": 54,
+   "hull178": true,
+   "fc": [
+    "670:3"
+   ]
+  }
+ },
+ {
+  "selected": {
+   "sel": {
+    "list": "parts",
+    "id": 178
+   },
+   "ready": false,
+   "tab": "mod"
+  },
+  "errors": []
+ },
+ {
+  "done": true
+ }
+]

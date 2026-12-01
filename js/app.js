@@ -2837,12 +2837,16 @@ function editorOwnedHullReady(p){
  const q=requestedPart(p),local=q._hullShip;
  return requestedParts.records.get(p.id)?.geometryContext===currentEditorGeometryContext()&&!!local&&local._hullProfile===q.hullProfile&&local._hullData===q.hullData&&typeof Object.getOwnPropertyDescriptor(local,'cuts')?.get==='function'&&!!local._cache?.geo;
 }
+// 2026-12-01 A hull structure that carries its own baked mesh (the user's remodels: the Imperial I and II's #178) takes its shape from that
+// mesh; the Worker never builds the profile geometry (_hullShip._cache.geo) editorOwnedHullReady waits for, so it was never ready: its outline
+// stayed a box and fittings could not be placed (user「最新確定でも箱」). Such a hull is ready once its geometry context is current.
+function editorHullReady(p){if(!(p?.bakedMesh||p?.placement?.materializedGeometry))return editorOwnedHullReady(p);if(eng.geoGen<eng.gen)return false/* the Worker's geometry for this generation (hatches, cuts) has to be in (regression review) */;requestedPart(p);return requestedParts.records.get(p.id)?.geometryContext===currentEditorGeometryContext();}
 function editorCanMeshPart(p){
  if((p.placement?.pendingGeometry||p.placement?.validationFailed)&&!C.isHullStructure?.(p))return true;
  if(!ship?._client||!C.isHullStructure)return true;
- if(C.isHullStructure(p))return editorOwnedHullReady(p);
+ if(C.isHullStructure(p))return editorHullReady(p);
  if(C.isShapePart?.(p)){requestedPart(p);if(requestedParts.records.get(p.id)?.geometryContext!==currentEditorGeometryContext())return false;}
- if((p.k==='engine'||p.k==='machinery'||p.room||p.k==='hangar')&&ship.parts.some(q=>C.isHullStructure(q)&&!editorOwnedHullReady(q)))return false;
+ if((p.k==='engine'||p.k==='machinery'||p.room||p.k==='hangar')&&ship.parts.some(q=>C.isHullStructure(q)&&!editorHullReady(q)))return false;
  return true;
 }
 function resolveEditorCacheReferences(c){
@@ -2862,7 +2866,7 @@ function editorPickShip() { return !eng.ready||enginePending()||ship?._deferredP
 function placeEditorFit(k,p,n,ped,mirror,options) {
   // Ordinary gun mounting needs the same exact warmed hull used by hovering.
   // Command pods retain their separate compartment-validation path.
-  if(ship?._client&&ship.parts.some(q=>C.isHullStructure?.(q)&&!editorOwnedHullReady(q)))return {err:'形状を計算中…'};
+  if(ship?._client&&ship.parts.some(q=>C.isHullStructure?.(q)&&!editorHullReady(q)))return {err:'形状を計算中…'};
   const model = C.FITS[k]?.window ? ship : editorMountShip();
   try { return C.placeFit(model,k,p,n,ped,mirror,options); }
   finally { ship.nextId = Math.max(ship.nextId || 1,model.nextId || 1); }
@@ -3587,7 +3591,7 @@ const editorCraft={ship:null,key:'',value:false};
 function editorCraftDesign(){
  const key=[eng.gen,eng.adoptedGen,eng.geoGen,eng.statsGen,editorPartsRevision,ship.shipClass].join(':');if(editorCraft.ship===ship&&editorCraft.key===key)return editorCraft.value;
  const max=Math.max(...C.SHIP_CLASSES.filter(c=>c.craft).map(c=>c.max));let length;
- for(const p of ship.parts)if(C.isHullStructure?.(p)&&editorOwnedHullReady(p)){const b=C.partAABB(requestedPart(p));if(b[3]-b[0]>max){length=max+1;break;}}
+ for(const p of ship.parts)if(C.isHullStructure?.(p)&&editorHullReady(p)){const b=C.partAABB(requestedPart(p));if(b[3]-b[0]>max){length=max+1;break;}}
  if(length==null){const b=editorDirectBounds();length=(b[3]-b[0])||ship.hull.L||0;}
  Object.assign(editorCraft,{ship,key,value:!!C.shipClassFor(length,ship.shipClass).craft});return editorCraft.value;
 }
@@ -3601,7 +3605,7 @@ function editorDimensionHint(){
  return[meta?.name===ship.name&&Number.isFinite(meta.L)&&meta.L>0?meta.L:plan.L||ship.hull.L||0,plan.W||ship.hull.W||0,plan.H||ship.hull.H||0];
 }
 function editorDirectBounds(){
- if(editorBounds.ship!==ship||editorBounds.gen!==eng.gen||editorBounds.revision!==editorPartsRevision){editorBounds.ship=ship;editorBounds.gen=eng.gen;editorBounds.revision=editorPartsRevision;editorBounds.value=ship.parts.some(p=>C.isHullStructure?.(p)&&!editorOwnedHullReady(p))?editorAuthoredBounds():C.shipBounds(editorMountShip(),{simple:true});}
+ if(editorBounds.ship!==ship||editorBounds.gen!==eng.gen||editorBounds.revision!==editorPartsRevision){editorBounds.ship=ship;editorBounds.gen=eng.gen;editorBounds.revision=editorPartsRevision;editorBounds.value=ship.parts.some(p=>C.isHullStructure?.(p)&&!editorHullReady(p))?editorAuthoredBounds():C.shipBounds(editorMountShip(),{simple:true});}
  return editorBounds.value.slice();
 }
 function editorHullBox(p){if(!Array.isArray(p.s||p.room))return C.partAABB(p);if(!p.s)p={...p,s:p.room};const corners=[];for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])corners.push(C.worldStruct(p,[x*p.s[0]/2,y*p.s[2]/2,z*p.s[1]/2]));return[0,1,2].map(i=>Math.min(...corners.map(q=>q[i]))).concat([0,1,2].map(i=>Math.max(...corners.map(q=>q[i]))));}
@@ -5714,7 +5718,7 @@ function start(hot) {
     window.claude.hot.snapshot(() => ({design: ship ? designUISavedDesign() : null, ui: {tab: st.tab, part: st.part, partTool: st.partTool, mirror: st.mirror, view: st.view, coded: st.coded, fit: st.fit, bridge: st.bridge, bridgeMode:st.bridgeMode,bridgeEquipment:st.bridgeEquipment,equipmentId:st.equipmentId,group:st.group,ped: st.ped,batteryCaliber:st.batteryCaliber,batteryGuns:st.batteryGuns}}));
   }
   Store.init();
-  window.__yard = {veObject: () => veObject(), designUI, designUIOpen: w => designUIOpen(w), designUIArm: () => designUIArm(), designUIClose: k => designUIClose(k), tool: () => tool(), get ship() { return ship; }, editorAuthoringReady: () => !!ship && ship.parts.filter(p=>C.isHullStructure(p)).every(editorOwnedHullReady), get stats() { return S; }, get retryTimer() { return renderRetryTimer; }, kickLoop: () => requestAnimationFrame(loop), st, draw: requestDraw, renderPanel: () => renderPanel(), fleet, fleetSetMode, renderHealth, restoreRenderer, view: () => view, setShip, C, pick, onTap, touch, eng, openExample, title: titleApi, meshStore, trial, trialCommand, trialStep: dt => trialStep(dt), trialCamera: dt => trialCamera(dt), trialStart: o => trialStart(o), trialJump: k => trialJump(k), spaceBattleLaunch: () => spaceBattleLaunch(), spaceStep: dt => spaceStep(dt), fleetAsset: k => fleetAsset(k), SYSTEMS, JUMP};
+  window.__yard = {veObject: () => veObject(), designUI, designUIOpen: w => designUIOpen(w), designUIArm: () => designUIArm(), designUIClose: k => designUIClose(k), tool: () => tool(), get ship() { return ship; }, editorAuthoringReady: () => !!ship && ship.parts.filter(p=>C.isHullStructure(p)).every(editorHullReady), get stats() { return S; }, get retryTimer() { return renderRetryTimer; }, kickLoop: () => requestAnimationFrame(loop), st, draw: requestDraw, renderPanel: () => renderPanel(), fleet, fleetSetMode, renderHealth, restoreRenderer, view: () => view, setShip, C, pick, onTap, touch, eng, openExample, title: titleApi, meshStore, trial, trialCommand, trialStep: dt => trialStep(dt), trialCamera: dt => trialCamera(dt), trialStart: o => trialStart(o), trialJump: k => trialJump(k), spaceBattleLaunch: () => spaceBattleLaunch(), spaceStep: dt => spaceStep(dt), fleetAsset: k => fleetAsset(k), SYSTEMS, JUMP};
   const boot = window.KSBoot, draft = readDraft(hot);
   const engineStart = YardEngineClient.start(boot ? null : collectSources(), boot ? {workerReady: boot.workerReady} : {});
   // 2026-11-27 (the trial of an Imperial or Venator dropped back to the title on an iPhone): measured in the browser, the background

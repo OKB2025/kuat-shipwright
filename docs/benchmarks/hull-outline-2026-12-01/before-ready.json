@@ -1,0 +1,121 @@
+[
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 0,
+  "stats": 0,
+  "ready": false,
+  "baked": true,
+  "hullShip": false,
+  "profileSame": false,
+  "dataSame": false,
+  "cutsGetter": "undefined",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 0
+ },
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 1,
+  "stats": 0,
+  "ready": false,
+  "baked": true,
+  "hullShip": true,
+  "profileSame": true,
+  "dataSame": true,
+  "cutsGetter": "function",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 10
+ },
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 1,
+  "stats": 0,
+  "ready": false,
+  "baked": true,
+  "hullShip": true,
+  "profileSame": true,
+  "dataSame": true,
+  "cutsGetter": "function",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 20
+ },
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 1,
+  "stats": 0,
+  "ready": false,
+  "baked": true,
+  "hullShip": true,
+  "profileSame": true,
+  "dataSame": true,
+  "cutsGetter": "function",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 30
+ },
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 1,
+  "stats": 0,
+  "ready": false,
+  "baked": true,
+  "hullShip": true,
+  "profileSame": true,
+  "dataSame": true,
+  "cutsGetter": "function",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 40
+ },
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 1,
+  "stats": 0,
+  "ready": false,
+  "baked": true,
+  "hullShip": true,
+  "profileSame": true,
+  "dataSame": true,
+  "cutsGetter": "function",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 50
+ },
+ {
+  "name": "インペリアルII級",
+  "gen": 1,
+  "geo": 1,
+  "stats": 1,
+  "ready": false,
+  "baked": true,
+  "hullShip": true,
+  "profileSame": true,
+  "dataSame": true,
+  "cutsGetter": "function",
+  "geoCache": false,
+  "titleVisible": false,
+  "t": 60
+ },
+ {
+  "selected": {
+   "sel": {
+    "list": "parts",
+    "id": 178
+   },
+   "ready": false,
+   "tab": "mod"
+  },
+  "errors": []
+ },
+ {
+  "done": true
+ }
+]
