@@ -1,6 +1,7 @@
 // 2026-11-30 Fire-control devices counted by what they are (handoff 2026-11-28 item 9; user: the CR-90's radar is the finned unit above and
 // below the mid-body, drawn as ordinary parts; the ISD's structure 670 directs 3 turrets). A part's fireControl gives its count; the parts of
-// one device share fireControlGroup and count once. Saved designs without such a part keep the earlier name and hull rules.
+// one device share fireControlGroup and count once. A part without the value keeps the earlier name rule (the CR-90 hull rule is gone:
+// the hull asset no longer holds the radar).
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console:{log(){},warn(){},error(){}}});
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
@@ -27,7 +28,9 @@ test('the radar parts are exterior: the stock refit puts no machinery inside the
  const s=stored('cr90'),radar=s.parts.filter(p=>/レーダーの/.test(p.label||''));assert.ok(radar.every(p=>p.exterior===true));
  const inside=(p,q)=>{const b=C.partAABB(p);return q.every((v,i)=>v>=b[i]-1e-6&&v<=b[i+3]+1e-6);};
  for(const q of s.parts)if(!/レーダーの/.test(q.label||'')&&!C.isShapePart(q))for(const p of radar)assert.ok(!inside(p,q.c),`${C.partLabel(q)} #${q.id} sits inside ${p.label} #${p.id}`);
- for(const p of radar)assert.equal(C.insideOriginalEnvelope(s,p.c),false,p.label+' is not hull space');
+ // every part's centre and the points through its body are outside the hull space (the reference hull's collision union still holds the
+ // radar's room: reference review 2026-12-01)
+ for(const p of radar){const b=C.partAABB(p);for(const f of [[.5,.5,.5],[.25,.5,.5],[.75,.5,.5],[.5,.25,.5],[.5,.75,.5],[.5,.5,.25],[.5,.5,.75]]){const q=[0,1,2].map(i=>b[i]+(b[i+3]-b[i])*f[i]);if(C.inPart?C.inPart(p,q)!==false:true)assert.equal(C.insideOriginalEnvelope(s,q),false,p.label+' '+f+' is not hull space');}}
  const t=C.deserialize(copy(C.serialize(s)));assert.ok(t.parts.filter(p=>/レーダーの/.test(p.label||'')).every(p=>p.exterior===true));
 });
 test('the radar units left the STL hull render; the payload is the one recorded',()=>{
@@ -35,7 +38,7 @@ test('the radar units left the STL hull render; the payload is the one recorded'
  const asset=vm.runInContext('YardReferenceData.assets.cr90_stl_hull',context);assert.equal(asset.faces,manifest.render_triangles);assert.equal(asset.faces,206939-1300);
  const payload=Buffer.from(asset.data,'base64');assert.equal(require('node:crypto').createHash('sha256').update(payload).digest('hex'),manifest.packed_sha256);
 });
-test('the count follows the value, not the name: a renamed device keeps it, a named part without the value adds nothing',()=>{
+test('the count follows the value, not the name: a renamed device keeps it; a part without the value counts only by the old name rule',()=>{
  const isd=stored('imperial');assert.equal(C.fireControlTurrets(isd),19);
  const fc=isd.parts.find(p=>p.id===670);assert.equal(fc.fireControl,3);fc.label='改名した装置';assert.equal(C.fireControlTurrets(isd),19,'renamed, still 3');
  const t=C.deserialize(copy(C.serialize(isd)));assert.equal(t.parts.find(p=>p.id===670).fireControl,3,'kept through save and load');assert.equal(C.fireControlTurrets(t),19);

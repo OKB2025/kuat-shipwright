@@ -2197,20 +2197,20 @@
   "collision_bounds_clamped_to_source": true,
   "collision_voxel_size_m": 0.2,
   "collision_union_triangles": 1485908,
-  "collision_triangles": 8046,
-  "collision_vertices": 3913,
+  "collision_triangles": 7756,
+  "collision_vertices": 3784,
   "collision_components": 1,
   "collision_nonmanifold_edges": 0,
-  "collision_volume_m3": 49238.88552145915,
+  "collision_volume_m3": 49184.32954942079,
   "collision_bounds_m": [
     [
       0.0,
-      0.15496979053150461,
+      0.47603301932195485,
       -23.61742033853901
     ],
     [
       150.0,
-      32.035231752419804,
+      28.691706725912955,
       23.61745340978646
     ]
   ],
@@ -3590,5 +3590,10 @@
         29937
       ]
     }
-  ]
+  ],
+  "collision_radar_cut": "boolean difference of the radar unit boxes from the recorded union",
+  "collision_blender_module": "bpy 5.3.0",
+  "collision_before_radar_sha256": "66ab194284840589ede9085fb7e96bb10ed473149843db6d6a44c9253a92cff6",
+  "collision_before_radar_volume_m3": 49238.88552145915,
+  "collision_before_radar_triangles": 8046
 }
