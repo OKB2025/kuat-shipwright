@@ -28,8 +28,8 @@ test('the radar parts are exterior: the stock refit puts no machinery inside the
  const s=stored('cr90'),radar=s.parts.filter(p=>/レーダーの/.test(p.label||''));assert.ok(radar.every(p=>p.exterior===true));
  const inside=(p,q)=>{const b=C.partAABB(p);return q.every((v,i)=>v>=b[i]-1e-6&&v<=b[i+3]+1e-6);};
  for(const q of s.parts)if(!/レーダーの/.test(q.label||'')&&!C.isShapePart(q))for(const p of radar)assert.ok(!inside(p,q.c),`${C.partLabel(q)} #${q.id} sits inside ${p.label} #${p.id}`);
- // every part's centre and the points through its body are outside the hull space (the reference hull's collision union still holds the
- // radar's room: reference review 2026-12-01)
+ // every part's centre and the points through its body are outside the hull space (an exterior part is never hull space, and the radar's room is also
+ // cut out of the reference hull's collision union: reviews 2026-12-01)
  for(const p of radar){const b=C.partAABB(p);for(const f of [[.5,.5,.5],[.25,.5,.5],[.75,.5,.5],[.5,.25,.5],[.5,.75,.5],[.5,.5,.25],[.5,.5,.75]]){const q=[0,1,2].map(i=>b[i]+(b[i+3]-b[i])*f[i]);if(C.inPart?C.inPart(p,q)!==false:true)assert.equal(C.insideOriginalEnvelope(s,q),false,p.label+' '+f+' is not hull space');}}
  const t=C.deserialize(copy(C.serialize(s)));assert.ok(t.parts.filter(p=>/レーダーの/.test(p.label||'')).every(p=>p.exterior===true));
 });

@@ -2218,10 +2218,10 @@
     "Source render triangles are retained at one uniform 150 m scale, apart from six independent guns and printed nozzle closing disks.",
     "Six exact complete native gun copies are detached; fixed sockets remain in the hull.",
     "Only fourteen flat closing triangles per engine mouth are hidden in the render; installed nozzle bells and glow replace them. Closed source occupancy is retained.",
-    "Collision is an independent closed union; it does not supply performance or machinery.",
+    "Collision is an independent closed union. It gives the reference hull its volume, surface and inside test; it supplies no machinery or performance of its own.",
     "The eleven measured engine mouths belong to eleven independent installed engine/nozzle units.",
     "Source authorship and license were not supplied; the previous CR90 attribution does not apply.",
-    "2026-11-30: the dorsal and ventral radar units (turntable disc, frame, finned array) are detached from the render and built as ordinary parts (scripts/cr90-detach-radar.py); the collision union is unchanged."
+    "2026-11-30: the dorsal and ventral radar units (turntable disc, frame, finned array) are detached from the render and built as ordinary parts (scripts/cr90-detach-radar.py); the two radar unit boxes are cut out of the collision union (collision_radar_cut, 2026-12-01)."
   ],
   "collision_internal_opposite_face_pairs_removed": 7,
   "collision_serialized_topology_verified": true,
