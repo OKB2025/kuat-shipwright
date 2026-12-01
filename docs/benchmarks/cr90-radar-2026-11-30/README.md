@@ -53,7 +53,10 @@
   - 板の上の小片（成分 53088 / 52818）：表面積 0.99 m²。
   - 空中線板の裏の給電の鉤（成分 52864・52891）：x 58.82〜60.24、y 27.60〜28.66、表面積は合わせて 5.33 m²。
   - 板の中のスラット 5 本と中央の裏板（成分 53733 ほか、53456）は、板の箱の中に入る。
-- ブラウザの画面：`cr90-radar-oblique.png`、`cr90-radar-side.png`、`cr90-radar-below.png`（実際の Worker。部品 20 個、管制の値を持つ部品 2 個）。
+- ブラウザの画面（1f60725e、headless の Chromium・実際の Worker。部品 20 個、管制の値を持つ部品 2 個、ページのエラー 0）：
+  - `cr90-radar-whole.png`：艦の全体。
+  - `cr90-radar-top-unit.png`：上の装置の拡大。
+  - `cr90-radar-oblique.png`、`cr90-radar-side.png`、`cr90-radar-below.png`。
 
 ## 性能表の差（fdf965f7 の data/fleet.js と、当たり判定の切り取り後の組み立て）
 
@@ -66,7 +69,8 @@
 - 冷却の要求：+0.000%。
 - 機関・冷却・配電の配置：変更の前と同じ（冷却の負荷 9、電力の経路 133、排熱 9、モジュール 78）。居住区画の位置が 0.01 ずれ、部品の番号が 20 ずれた。
 - ほかの艦は `profileVersion` だけが変わる。
-- 正確な値は、再生成のあとの `cr90-profile-before-after.txt`。
+- 再生成（1f60725e）のあとの data/fleet.js でも同じ値（`cr90-profile-before-after.txt`）。
+- 全テスト（1f60725e、example-figures-regression を除く）：603 本、通過 3,544、失敗 535。1a（593 本、失敗 535）より結果の悪いテストは無く、新しいテスト 10 本は全部通る（`fire-control-devices` 5/5）。
 
 ## ISD の構造物 670
 
