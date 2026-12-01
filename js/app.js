@@ -2840,7 +2840,7 @@ function editorOwnedHullReady(p){
 // 2026-12-01 A hull structure that carries its own baked mesh (the user's remodels: the Imperial I and II's #178) takes its shape from that
 // mesh; the Worker never builds the profile geometry (_hullShip._cache.geo) editorOwnedHullReady waits for, so it was never ready: its outline
 // stayed a box and fittings could not be placed (user「最新確定でも箱」). Such a hull is ready once its geometry context is current.
-function editorHullReady(p){if(!(p?.bakedMesh||p?.placement?.materializedGeometry))return editorOwnedHullReady(p);requestedPart(p);return requestedParts.records.get(p.id)?.geometryContext===currentEditorGeometryContext();}
+function editorHullReady(p){if(!(p?.bakedMesh||p?.placement?.materializedGeometry))return editorOwnedHullReady(p);if(eng.geoGen<eng.gen)return false/* the Worker's geometry for this generation (hatches, cuts) has to be in (regression review) */;requestedPart(p);return requestedParts.records.get(p.id)?.geometryContext===currentEditorGeometryContext();}
 function editorCanMeshPart(p){
  if((p.placement?.pendingGeometry||p.placement?.validationFailed)&&!C.isHullStructure?.(p))return true;
  if(!ship?._client||!C.isHullStructure)return true;
@@ -3605,7 +3605,7 @@ function editorDimensionHint(){
  return[meta?.name===ship.name&&Number.isFinite(meta.L)&&meta.L>0?meta.L:plan.L||ship.hull.L||0,plan.W||ship.hull.W||0,plan.H||ship.hull.H||0];
 }
 function editorDirectBounds(){
- if(editorBounds.ship!==ship||editorBounds.gen!==eng.gen||editorBounds.revision!==editorPartsRevision){editorBounds.ship=ship;editorBounds.gen=eng.gen;editorBounds.revision=editorPartsRevision;editorBounds.value=ship.parts.some(p=>C.isHullStructure?.(p)&&!editorOwnedHullReady(p))?editorAuthoredBounds():C.shipBounds(editorMountShip(),{simple:true});}
+ if(editorBounds.ship!==ship||editorBounds.gen!==eng.gen||editorBounds.revision!==editorPartsRevision){editorBounds.ship=ship;editorBounds.gen=eng.gen;editorBounds.revision=editorPartsRevision;editorBounds.value=ship.parts.some(p=>C.isHullStructure?.(p)&&!editorHullReady(p))?editorAuthoredBounds():C.shipBounds(editorMountShip(),{simple:true});}
  return editorBounds.value.slice();
 }
 function editorHullBox(p){if(!Array.isArray(p.s||p.room))return C.partAABB(p);if(!p.s)p={...p,s:p.room};const corners=[];for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])corners.push(C.worldStruct(p,[x*p.s[0]/2,y*p.s[2]/2,z*p.s[1]/2]));return[0,1,2].map(i=>Math.min(...corners.map(q=>q[i]))).concat([0,1,2].map(i=>Math.max(...corners.map(q=>q[i]))));}
