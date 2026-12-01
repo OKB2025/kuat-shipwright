@@ -9150,7 +9150,7 @@ function trialJumpReadinessText(r=trialJumpReadiness()){const j=trial.jump;if(j&
  // v27 No speed gate: the drive is ready once powered and charged; it then takes the ship to half light speed itself.
  const charges=r.escort?(r.escorts||[]).map(x=>x.charge??1):[r.charge??1],pct=Math.floor(Math.max(0,Math.min(1,Math.min(...charges)))*100);
  if(r.reason==='hyper-charging')return `${r.escort?'随伴艦のハイパードライブ充電中':'ハイパードライブ充電中'} · ${pct}%`;
- const reason={'disabled':'航行不能','hyper-unpowered':'ハイパードライブ給電停止','hyper-unavailable':'ハイパードライブなし','aligning':'針路合わせ中'}[r.reason];return reason||(r.ready?'ジャンプ準備完了':'ジャンプ待機');}
+ const reason={'disabled':'航行不能','hyper-unpowered':'ハイパードライブ給電停止','hyper-unavailable':'ハイパードライブなし','aligning':'針路合わせ中','low-altitude':'高度 80 km 以下ではジャンプ不可','primary-side':'主星の側の半分ではジャンプ不可'}[r.reason];return reason||(r.ready?'ジャンプ準備完了':'ジャンプ待機');}
 function trialFlightReadouts(hud){
  const unit=trialSystemsUnit(),heat=C.heatStatus(unit),el=hud.querySelector('[data-th="heat"]');if(el){const ok=heat&&Number.isFinite(heat.qJ)&&heat.capacityJ>0,frac=ok?C.clamp(heat.qJ/heat.capacityJ,0,1):0,text=ok?`蓄熱 ${Math.round(frac*100)}%`:'蓄熱 —',full=storedHeatText(heat);if(sourceText(el)!==text)el.textContent=text;el.dataset.heatJ=String(heat?.qJ??'');el.dataset.capacityJ=String(heat?.capacityJ??'');
   // The gauge beside the reactor-load meter: the bar is the stored heat's share of the ship's capacity, the full figures are its title.
@@ -13963,7 +13963,7 @@ function voyTgStatus(g) {
  const w = voy.w, S = w.sector;
  if (g.transit) return `ハイパースペース → ${S.systems[g.transit.to].name}（${voyClock(g.transit.t1 - w.time)}）`;
  if(g.spool&&g.units?.some(id=>w.units.get(id)?.hyperBurst))return `ハイパードライブ加速 → ${S.systems[g.spool.dest].name}`;
- if (g.spool) { const sp = g.spool, to = S.systems[sp.dest].name, rd = sp.readiness; if (sp.blocked) return `発進準備（給電待ち）→ ${to}`; if (sp.t >= sp.need && rd?.reason === 'hyper-charging') return `発進準備 · ハイパードライブ充電 ${voyGroupChargePct(w, g)}% → ${to}`; if (sp.t >= sp.need && rd?.reason === 'aligning') return `発進準備 · 針路合わせ中 → ${to}`; return `発進準備 あと ${Math.ceil(sp.need - sp.t)} 秒 → ${to}`; }
+ if (g.spool) { const sp = g.spool, to = S.systems[sp.dest].name, rd = sp.readiness; if (sp.blocked) return `発進準備（給電待ち）→ ${to}`; if (rd?.units?.some(u => u.barred)) return `発進できません（${rd.units.some(u => u.barred === 'low-altitude') ? '高度 80 km 以下' : '主星の側の半分'}ではジャンプ不可）→ ${to}`;/* 2026-12-01 handoff 2026-11-20 §4.3 */ if (sp.t >= sp.need && rd?.reason === 'hyper-charging') return `発進準備 · ハイパードライブ充電 ${voyGroupChargePct(w, g)}% → ${to}`; if (sp.t >= sp.need && rd?.reason === 'aligning') return `発進準備 · 針路合わせ中 → ${to}`; return `発進準備 あと ${Math.ceil(sp.need - sp.t)} 秒 → ${to}`; }
  if (g.waitJump) return `出発待ち ${voyClock(g.waitJump.at - w.time)} → ${S.systems[g.waitJump.dest].name}`;
  if(g.navigation?.waiting)return `${S.systems[g.sys]?.name||''} · 必須停止・次航程指示待ち`;
  const at = S.systems[g.sys]?.name || '', held = R.groupDisabled(w, g).length;return w.battles.has(g.sys) ? `${at} · 交戦中 · ${voyGroupOrderText(g)}${held ? ` · 航行不能 ${held}` : ''}` : held ? `${at} · 航行不能艦あり（回収か自沈を）` : `${at} · 待機中`;

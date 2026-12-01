@@ -1,0 +1,42 @@
+// 2026-12-01 Hyperspace rules of the wider space (handoff 2026-11-20 §4.3–4.5; docs/space-hyperspace-spec-2026-11-30.md §5): no jump at
+// or under 80 km or on a gas giant's side of a moon's space; the arrival line shifted, the stop chosen and kept short of what bars
+// the way; an emergency stop among a convoy in the way.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
+for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+const {C,R}=vm.runInContext('({C:Core,R:Rts})',cx),copy=x=>JSON.parse(JSON.stringify(x)),P=copy(vm.runInContext('YardFleetData.designs.cr90.p',cx)),INFO=copy(vm.runInContext('YardFleetData.designs.cr90.info',cx));
+function world(region,sensors=false){const w=R.createWorld({region,seed:5,sensors,designs:[{key:'a',name:'A',p:copy(P),info:copy(INFO)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'a',air:[],ground:[],troops:0}]]});
+ const [u,e]=[...w.units.values()],g=[...w.groups.values()].find(q=>q.units.includes(u.id)),h=[...w.groups.values()].find(q=>q.units.includes(e.id)),home=w.sector.systems.findIndex(s=>s.gal===region);return {w,u,e,g,h,home,scene:R.systemScene(w,home)};}
+const put=(w,g,u,sys,pos)=>{g.sys=sys;g.transit=null;g.inbound=null;g.order={type:'hold'};Object.assign(u,{sys,pos,velocity:[0,0,0],warp:null,jump:null});};
+test('leaving: barred at or under 80 km over the body, free above it',()=>{
+ const {w,u,g,home,scene}=world('kuat');put(w,g,u,home,[0,0,0]);assert.equal(R.jumpBarred(w,u),null,'the battle plane is above 80 km');
+ const top=scene.center[1]+scene.bodyRadius;u.pos=[0,top+80000,0];assert.equal(R.jumpBarred(w,u),'low-altitude');u.pos=[0,top+80001,0];assert.equal(R.jumpBarred(w,u),null);
+ assert.equal(scene.parentDir,null,'no primary side in a planet\'s own system');
+});
+test('leaving: in a moon\'s space the half on its gas giant\'s side is barred',()=>{
+ const {w,u,g,home,scene}=world('yavin');assert.ok(scene.parentDir);put(w,g,u,home,[scene.parentDir[0]*5000,0,scene.parentDir[2]*5000]);assert.equal(R.jumpBarred(w,u),'primary-side');
+ u.pos=[-scene.parentDir[0]*5000,0,-scene.parentDir[2]*5000];assert.equal(R.jumpBarred(w,u),null);
+});
+test('a barred ship holds the group\'s departure, with the reason',()=>{
+ const {w,u,e,g,h,home,scene}=world('kuat');const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];put(w,g,u,home,[0,scene.center[1]+scene.bodyRadius+50000-0,0]);put(w,h,e,other,[0,0,0]);
+ u.pos=[0,-(Math.max(200000,scene.bodyRadius*.04)-50000),0];assert.equal(R.jumpBarred(w,u),'low-altitude');u.lift=1;
+ assert.equal(R.orderJump(w,g.id,other).ok,true);for(let i=0;i<8;i++)R.tick(w,.25);const rd=R.groupHyperspaceReadiness(w,g);assert.equal(rd.ready,false);assert.ok(rd.units.some(q=>q.barred==='low-altitude'));assert.ok(!g.spool?.burstStarted);
+});
+test('arriving: the line can be shifted and the stop chosen; the stop is kept on the near side of the body and inside the edge',()=>{
+ const {w,u,e,g,h,home,scene}=world('kuat');const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];put(w,g,u,other,[0,0,0]);put(w,h,e,other,[5000,0,0]);
+ const o0=R.arrivalOptions(w,g.id,home);assert.equal(o0.stop,R.RULES?.arrive??70000);assert.equal(o0.min,0,'on the centre line it cannot stop beyond the body');assert.ok(Math.abs(o0.edge-scene.radius*R.HYPER_SPACE.edgeInset)<1);
+ assert.equal(R.setArrival(w,g.id,{offset:2e7,stop:1e7}),true);const o1=R.arrivalOptions(w,g.id,home);assert.ok(o1.min<0,'clear of the body the line is open to its far side');assert.ok(o1.edge<o0.edge);
+ const dir=o1.dir,right=o1.right;g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);
+ const t=u.pos[0]*dir[0]+u.pos[2]*dir[2],lat=u.pos[0]*right[0]+u.pos[2]*right[2];assert.ok(Math.abs(t-1e7)<2000,'stops where chosen: '+t);assert.ok(Math.abs(lat-2e7)<2000,'on the shifted line: '+lat);assert.equal(g.arrive,undefined,'the choice is used once');assert.equal(u.emergencyStop,undefined);
+ assert.equal(R.setArrival(w,g.id,{stop:NaN}),false);assert.equal(R.setArrival(w,g.id,{formation:'no-such'}),false);
+});
+test('arriving: a convoy in the way that the group does not know of stops it there in an emergency, its heat at 85%; a known one bounds the stop instead',()=>{
+ for(const known of [false,true]){const {w,u,e,g,h,home,scene}=world('kuat',true);const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];put(w,g,u,other,[0,0,0]);
+  const a=w.sector.systems[other].pos,b=w.sector.systems[home].pos,dir=C.norm([a[0]-b[0],0,a[1]-b[1]]);put(w,h,e,home,[dir[0]*2e6,0,dir[2]*2e6]);
+  if(known){w.sides[0].tc=w.sides[0].tc||new Map();w.sides[0].tc.set(e.id,{sys:home,st:2,cap:2,pos:e.pos.slice(),t:w.time});}
+  const o=R.arrivalOptions(w,g.id,home);if(known){assert.ok(Math.abs(o.min-(2e6+R.HYPER_SPACE.shortOf))<1,'the stop cannot be chosen beyond a known convoy: '+o.min);}else assert.equal(o.min,0,'an unknown convoy is not shown as a limit');
+  R.setArrival(w,g.id,{stop:70000});g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);const t=u.pos[0]*dir[0]+u.pos[2]*dir[2],heat=C.heatOf(u);
+  if(known){assert.ok(Math.abs(t-(2e6+R.HYPER_SPACE.shortOf))<2000,'stops short of the known convoy: '+t);assert.equal(u.emergencyStop,undefined);assert.ok(heat.qJ<heat.capacityJ*.5);}
+  else{assert.ok(Math.abs(t-2e6)<2000,'stops among the convoy, not before it: '+t);assert.equal(u.emergencyStop,w.time);assert.ok(Math.abs(heat.qJ/heat.capacityJ-.85)<1e-9);assert.ok(C.len(u.velocity)>0);assert.ok(w.events.some(v=>/緊急停止/.test(v.text)));}
+ }
+});
