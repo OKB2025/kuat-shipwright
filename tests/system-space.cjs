@@ -22,6 +22,8 @@ test('the layers are named by altitude over the surface and change no rule',()=>
 test('the moons of the table stand in the outer part of the disc, in the body\'s plane; a moon the battle is centred on has its parent in the background',()=>{
  const c=world('coruscant').scene;assert.ok(c.moons.length>=1);for(const m of c.moons){const d=Math.hypot(m.pos[0]-c.center[0],m.pos[2]-c.center[2]);assert.ok(d>=c.radius*R.SPACE.moonRing[0]&&d<=c.radius*R.SPACE.moonRing[1],m.name+' '+d);assert.equal(m.pos[1],c.center[1]);assert.ok(m.radius>0);}
  assert.equal(JSON.stringify(world('coruscant').scene.moons.map(m=>m.pos)),JSON.stringify(c.moons.map(m=>m.pos)),'the same place every time');
+ // the bearings differ from moon to moon (2026-12-01: every moon stood due east, the hash having been used as a fraction)
+ {const k=world('corellia').scene,b=k.moons.map(m=>Math.atan2(m.pos[2]-k.center[2],m.pos[0]-k.center[0]));assert.ok(b.length>=2);assert.ok(Math.abs(b[0]-b[1])>.05,'bearings '+b);assert.ok(b.some(v=>Math.abs(v)>.05),'not all due east: '+b);}
  const y=world('yavin').scene;assert.equal(y.mode,'moon_orbit');assert.equal(y.parent.type,'gas_giant');assert.ok(y.background.some(o=>o.id===y.parent.id));
 });
 test('an order beyond the edge is brought to the edge, and a ship does not leave the disc',()=>{

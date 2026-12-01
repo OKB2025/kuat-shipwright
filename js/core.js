@@ -132956,10 +132956,10 @@ function systemScene(w, sys) {
  const cache = w._scenes || (w._scenes = new Map());if (cache.has(sys)) return cache.get(sys);
  const sy = w.sector?.systems?.[sys], P = sysPlanet(w, sys), def = sy?.gal && Object.hasOwn(SYSTEM_SCENES, sy.gal) ? SYSTEM_SCENES[sy.gal] : null, big = P.radius > SPACE.bigBody;
  const radius = (big ? P.radius : 0) + SPACE.radius, half = (big ? P.radius : 0) + SPACE.half, list = def?.moons || [];
- const moons = list.map((m, i) => { const a = Galaxy.hash(`${sy.gal}:${m.id}`) * Math.PI * 2, d = radius * (SPACE.moonRing[0] + (SPACE.moonRing[1] - SPACE.moonRing[0]) * (i + .5) / list.length);
+ const moons = list.map((m, i) => { const a = Galaxy.hash(`${sy.gal}:${m.id}`) / 4294967296 * Math.PI * 2/* the hash is a 32-bit whole number */, d = radius * (SPACE.moonRing[0] + (SPACE.moonRing[1] - SPACE.moonRing[0]) * (i + .5) / list.length);
   return {id: m.id, name: m.name, type: m.type, radius: m.diameterKm > 0 ? m.diameterKm * 500 : SPACE.moonRadius, pos: [P.center[0] + Math.cos(a) * d, P.center[1], P.center[2] + Math.sin(a) * d]}; });
  // the side of a moon's primary (a gas giant in the background): ★ its bearing is ours, fixed per system
- const pa = def?.mode === 'moon_orbit' && def.parent?.type === 'gas_giant' ? Galaxy.hash(`${sy.gal}:${def.parent.id}`) * Math.PI * 2 : null;
+ const pa = def?.mode === 'moon_orbit' && def.parent?.type === 'gas_giant' ? Galaxy.hash(`${sy.gal}:${def.parent.id}`) / 4294967296 * Math.PI * 2 : null;
  const scene = {sys, key: sy?.gal || null, series: def?.series || null, mode: def?.mode || 'body_orbit', parentDir: pa == null ? null : [Math.cos(pa), 0, Math.sin(pa)], center: P.center.slice(), bodyRadius: P.radius, radius, half, layers: SPACE.layers,
   focus: def?.focus || null, parent: def?.parent || null, moons, background: def?.background || [], landmarks: def?.landmarks || [], asteroids: def?.asteroids || []};
  cache.set(sys, scene);return scene;
