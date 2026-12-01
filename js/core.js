@@ -131486,9 +131486,11 @@ function setArrival(w, gid, o) {
  if (o.formation != null) { if (!formationKnown(w, o.formation)) return false; a.formation = o.formation; }
  g.arrive = a;return true;
 }
+// A ship where no jump may begin is not ready (until the burst has begun), with the reason.
+function jumpBarStatus(w,g,u,status){const barred=g.spool?.burstStarted?null:jumpBarred(w,u);return barred?{...status,ready:false,reason:status.reason||barred,barred}:status;}
 function groupHyperspaceReadiness(w,g){
  const towed=towedIn(w,g),units=[];
- for(const id of g.units){const u=w.units.get(id);if(!alive(u)||u.sys==null||towed.has(id))continue;u.hyperTowKg=hyperTowMassKg(w,u);let status=C.hyperspaceReadiness(u,u.velocity,jumpVector(w,u),{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD});const barred=g.spool?.burstStarted?null:jumpBarred(w,u);if(barred)status={...status,ready:false,reason:status.reason||barred,barred};units.push({id:u.id,...status});}
+ for(const id of g.units){const u=w.units.get(id);if(!alive(u)||u.sys==null||towed.has(id))continue;u.hyperTowKg=hyperTowMassKg(w,u);const status=C.hyperspaceReadiness(u,u.velocity,jumpVector(w,u),{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD});units.push(jumpBarStatus(w,g,u,{id:u.id,...status}));}
  const completed=units.length===0&&g.spool?.left>0&&g.units.some(id=>alive(w.units.get(id)));return {ready:completed||units.length>0&&units.every(u=>u.ready),units,reason:units.find(u=>!u.ready)?.reason||null};
 }
 function jumpDepartures(w){
