@@ -1,0 +1,9 @@
+design-inspection-ui: now # pass 5 # fail 0  | full-run(pass/fail) 5/0
+editor-interaction-performance: now # pass 10 # fail 0  | full-run(pass/fail) 10/0
+editor-pending-placement: now # pass 12 # fail 3  | full-run(pass/fail) 12/3
+editor-worker-snapshots: now # pass 24 # fail 0  | full-run(pass/fail) 24/0
+hidden-engine-feed-picking: now # pass 4 # fail 0  | full-run(pass/fail) 4/0
+unified-palette: now # pass 6 # fail 2  | full-run(pass/fail) 6/2
+engine-structure-first-foil-stow: now # pass 2 # fail 0  | full-run(pass/fail) 2/0
+placement-gfx: now # pass 13 # fail 0  | full-run(pass/fail) 13/0
+feature-edges: now # pass 3 # fail 0  | full-run(pass/fail) 3/0
