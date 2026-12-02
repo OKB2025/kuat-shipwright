@@ -40,3 +40,25 @@ test('arriving: a convoy in the way that the group does not know of stops it the
   else{assert.ok(Math.abs(t-2e6)<2000,'stops among the convoy, not before it: '+t);assert.equal(u.emergencyStop,w.time);assert.ok(Math.abs(heat.qJ/heat.capacityJ-.85)<1e-9);assert.ok(C.len(u.velocity)>0);assert.ok(w.events.some(v=>/緊急停止/.test(v.text)));}
  }
 });
+test('a group at rest on the primary\'s side that is ordered to jump makes for the other half and leaves (an AI\'s too)',()=>{
+ // physics review 2026-12-01: it used to stand there for ever, spooling and holding its fire
+ const {w,u,e,g,h,home,scene}=world('yavin');const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];put(w,h,e,other,[0,0,0]);
+ put(w,g,u,home,[scene.parentDir[0]*20000,0,scene.parentDir[2]*20000]);assert.equal(R.jumpBarred(w,u),'primary-side');assert.equal(R.orderJump(w,g.id,other).ok,true);
+ let left=false,cleared=null;for(let i=0;i<4*900&&!left;i++){R.tick(w,.25);if(cleared==null&&u.sys===home&&R.jumpBarred(w,u)==null)cleared=w.time;left=g.transit!=null||g.sys!==home;}
+ assert.ok(cleared!=null,'it came out of the barred half');assert.ok(left,'and jumped: spool '+JSON.stringify(g.spool&&{t:g.spool.t,need:g.spool.need,reason:g.spool.readiness?.reason}));
+});
+test('a known convoy within the corridor and the group\'s half width bounds the stop and causes no emergency stop',()=>{
+ const {w,u,e,g,h,home}=world('kuat',false);const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];put(w,g,u,other,[0,0,0]);
+ const a=w.sector.systems[other].pos,b=w.sector.systems[home].pos,dir=C.norm([a[0]-b[0],0,a[1]-b[1]]),right=[-dir[2],0,dir[0]],off=R.HYPER_SPACE.corridor+1000;
+ put(w,h,e,home,[dir[0]*2e6+right[0]*off,0,dir[2]*2e6+right[2]*off]);R.setArrival(w,g.id,{stop:70000});g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);
+ const t=u.pos[0]*dir[0]+u.pos[2]*dir[2];assert.equal(u.emergencyStop,undefined,'no emergency stop for a convoy it knows of');assert.ok(t>=2e6,'it stops short of that convoy: '+t);
+});
+test('left to itself, a group whose line a moon bars comes in beside the moon, at its usual distance',()=>{
+ // physics review 2026-12-01: the default stop was pushed out behind the moon (35,000 km and more)
+ const {w,u,e,g,h,home,scene}=world('corellia');const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];put(w,g,u,other,[0,0,0]);put(w,h,e,other,[9000,0,0]);
+ const a=w.sector.systems[other].pos,b=w.sector.systems[home].pos,dir=C.norm([a[0]-b[0],0,a[1]-b[1]]),right=[-dir[2],0,dir[0]],m=scene.moons[0];
+ m.pos=[scene.center[0]+dir[0]*4e7,scene.center[1],scene.center[2]+dir[2]*4e7];/* the fixture puts the first moon on the line the group comes in by */
+ const barred=R.arrivalLine(w,0,home,dir,0);assert.ok(barred.blocks.some(q=>q.kind==='moon')&&barred.min>4e7,'the centre line is barred behind the moon: '+barred.min);
+ g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);const t=u.pos[0]*dir[0]+u.pos[2]*dir[2],lat=u.pos[0]*right[0]+u.pos[2]*right[2];
+ assert.ok(Math.abs(t-70000)<2000,'at its usual 70 km: '+t);assert.ok(Math.abs(lat)>=m.radius*(1+R.HYPER_SPACE.moonMargin),'beside the moon: '+lat);assert.equal(u.emergencyStop,undefined);
+});

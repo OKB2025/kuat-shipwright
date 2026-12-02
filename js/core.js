@@ -131313,13 +131313,16 @@ function deployGroup(w, g, fromSys, slot = null) {
  // what bars the way, and a convoy in the way that the group did not stop short of stops it there in an emergency (HYPER_SPACE).
  let base = add(scale(dir, dist), side, shift), emergency = null;
  if (fromSys != null) { const arr = g.arrive || {};if (arr.formation && formationKnown(w, arr.formation)) g.formation = arr.formation;
-  const line = arrivalLine(w, g.side, g.sys, dir, shift + (arr.offset || 0));let stop = clamp(arr.stop ?? dist, line.min, line.edge);
-  let first = null;for (const e of w.units.values()) { if (!alive(e) || e.sys !== g.sys || e.side === g.side || pendingWarp(e) || e.group === g.id) continue; const t = e.pos[0] * dir[0] + e.pos[2] * dir[2], off = e.pos[0] * line.right[0] + e.pos[2] * line.right[2] - line.lat; if (Math.abs(off) <= HYPER_SPACE.corridor + width / 2 && t > stop && t < line.edge && (!first || t > first.t)) first = {t, id: e.id}; }
+  let line = arrivalLine(w, g.side, g.sys, dir, shift + (arr.offset || 0), width / 2);
+  // left to itself (no line or stop chosen) a group whose line a moon bars comes in beside the moon, not 35,000 km out behind it (physics review)
+  if (arr.offset == null && arr.stop == null) { const moon = line.blocks.find(b => b.kind === 'moon'); if (moon && line.min > dist) { const sc = systemScene(w, g.sys), m = sc.moons.find(q => q.id === moon.id), keep = m.radius * (1 + HYPER_SPACE.moonMargin) + width / 2 + 1000, off = (m.pos[0] - sc.center[0]) * line.right[0] + (m.pos[2] - sc.center[2]) * line.right[2]; for (const sg of [1, -1]) { const tryLine = arrivalLine(w, g.side, g.sys, dir, off + sg * keep, width / 2); if (!tryLine.blocks.some(b => b.kind === 'moon')) { line = tryLine; break; } } } }
+  let stop = clamp(arr.stop ?? dist, line.min, line.edge);const knownIds = new Set(line.blocks.filter(b => b.kind === 'convoy').map(b => b.id));
+  let first = null;for (const e of w.units.values()) { if (!alive(e) || e.sys !== g.sys || e.side === g.side || pendingWarp(e) || e.group === g.id) continue; const t = e.pos[0] * dir[0] + e.pos[2] * dir[2], off = e.pos[0] * line.right[0] + e.pos[2] * line.right[2] - line.lat; if (knownIds.has(e.id)) continue;/* a convoy it knew of bounded its stop; only one it did not know of stops it in an emergency */ if (Math.abs(off) <= HYPER_SPACE.corridor + width / 2 && t > stop && t < line.edge && (!first || t > first.t)) first = {t, id: e.id}; }
   if (first) { stop = first.t; emergency = first; }
   base = add(scale(dir, stop), line.right, line.lat);delete g.arrive; }
  const gy = formationGaps(us).gy;
  us.forEach((u, i) => { const o = frameVec(fw, offs[i]); u.pos = add(add(base, o), [(w.rand() - .5) * 60, (w.rand() - .5) * gy * .3, (w.rand() - .5) * 60]); u.yaw = Math.atan2(fw[2], fw[0]); u.velocity = dp?.speed > 0 ? scale(fw, Math.min(dp.speed, u.p.maxSpeed || dp.speed)) : [0, 0, 0]; u.sys = g.sys; u.arrived = w.time;
-  if (emergency) { const h = C.heatOf(u); if (h) h.qJ = Math.max(h.qJ, h.capacityJ * HYPER_SPACE.heat); u.velocity = scale(fw, HYPER_SPACE.residual); u.emergencyStop = w.time; }
+  if (emergency) { const h = C.heatOf(u); if (h && h.qJ < h.capacityJ * HYPER_SPACE.heat) C.shipHeatAdd(u, h.capacityJ * HYPER_SPACE.heat - h.qJ, null, 'hyper-emergency'); u.velocity = scale(fw, HYPER_SPACE.residual); u.emergencyStop = w.time; }
   for (const id of u.squads) { const s = w.squads.get(id); if (s && s.state === 'docked') { s.sys = g.sys; s.pos = [...u.pos]; } } });
  if (emergency) { g.emergencyStop = {t: w.time, by: emergency.id}; event(w, `${g.name}：進路上の船団に当たり、ハイパースペースから緊急停止（蓄熱 ${Math.round(HYPER_SPACE.heat * 100)}%）`, {side: g.side, sys: g.sys}); }
  g.holdPos = null;g.tf = null;
@@ -131468,16 +131471,17 @@ function jumpBarred(w, u) {
 }
 // The line a group comes in on (dir: from the centre toward where it comes from; side: to its right seen from the centre), shifted
 // sideways by `lat`, and how far along it the group may stop: t is the distance from the centre along dir.
-function arrivalLine(w, side, sys, dir, lat = 0) {
+function arrivalLine(w, side, sys, dir, lat = 0, halfWidth = 0) {
  const scene = systemScene(w, sys), right = [-dir[2], 0, dir[0]], R = scene.radius * HYPER_SPACE.edgeInset, l = clamp(lat, -R * .98, R * .98), edge = Math.sqrt(Math.max(0, R * R - l * l)), blocks = [];
  let min = -edge;
  if (Math.abs(l) <= scene.bodyRadius) { min = Math.max(min, 0); blocks.push({kind: 'body', t: 0}); }
  for (const m of scene.moons) { const rx = m.pos[0] - scene.center[0], rz = m.pos[2] - scene.center[2], t = rx * dir[0] + rz * dir[2], off = rx * right[0] + rz * right[2] - l, keep = m.radius * (1 + HYPER_SPACE.moonMargin); if (Math.abs(off) <= keep && t < edge) { min = Math.max(min, t + keep); blocks.push({kind: 'moon', id: m.id, t: t + keep}); } }
- for (const u of w.units.values()) { if (!alive(u) || u.sys !== sys || u.side === side || pendingWarp(u) || !(contactStage(w, side, u) > 0)) continue; const t = u.pos[0] * dir[0] + u.pos[2] * dir[2], off = u.pos[0] * right[0] + u.pos[2] * right[2] - l; if (Math.abs(off) <= HYPER_SPACE.corridor && t < edge) { const q = t + HYPER_SPACE.shortOf; if (q > min) { min = q; } blocks.push({kind: 'convoy', id: u.id, t: q}); } }
+ // a convoy the side knows of: where the side holds it to be (its contact's estimate; its true place only for a side that sees all)
+ for (const u of w.units.values()) { if (!alive(u) || u.sys !== sys || u.side === side || pendingWarp(u) || !(contactStage(w, side, u) > 0)) continue; const c = sensorsOn(w) ? contactOf(w, side, u.id) : null, q0 = sensorsOn(w) ? c?.est || c?.pos || null : u.pos; if (!q0) continue; const t = q0[0] * dir[0] + q0[2] * dir[2], off = q0[0] * right[0] + q0[2] * right[2] - l; if (Math.abs(off) <= HYPER_SPACE.corridor + halfWidth && t < edge) { const q = t + HYPER_SPACE.shortOf; if (q > min) { min = q; } blocks.push({kind: 'convoy', id: u.id, t: q}); } }
  return {dir, right, lat: l, edge, min: Math.min(min, edge), blocks};
 }
 // What a group may choose for its next arrival in `dest` (for the order's display): the line and the range of its stop.
-function arrivalOptions(w, gid, dest) { const g = w.groups.get(gid), S = w.sector.systems; if (!g || g.sys == null || !S[dest]) return null; const a = S[g.sys].pos, b = S[dest].pos, dir = norm([a[0] - b[0], 0, a[1] - b[1]]); return {...arrivalLine(w, g.side, dest, dir, g.arrive?.offset || 0), stop: g.arrive?.stop ?? RULES.arrive, formation: g.arrive?.formation || null}; }
+function arrivalOptions(w, gid, dest) { const g = w.groups.get(gid), S = w.sector.systems; if (!g || g.sys == null || !S[dest]) return null; const a = S[g.sys].pos, b = S[dest].pos, dir = norm([a[0] - b[0], 0, a[1] - b[1]]); const line = arrivalLine(w, g.side, dest, dir, g.arrive?.offset || 0); return {...line, stop: clamp(g.arrive?.stop ?? RULES.arrive, line.min, line.edge), formation: g.arrive?.formation || null}; }/* the line of a direct jump from where the group is; a group coming by way of other systems comes in from the last of them, and groups arriving together stand side by side (deployGroup) */
 // The player's choice for the group's next arrival: the sideways shift of its line (m), where on the line it stops (m from the
 // centre) and the formation it comes out in. null clears it.
 function setArrival(w, gid, o) {
@@ -132300,8 +132304,12 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    // Spooling the hyperdrive: no fire. v21.2 The ship comes round onto its hyperspace vector — the bearing, on the
    // galaxy map, of the next system on its route, the way it is seen to go. v27 (2026-11-17) It holds the way it has: the
    // hyperdrive, not the engines, takes it to 0.5c, so the reactors' spare goes into the charge. A ship at rest only turns.
-   const v = jumpVector(w, u);
-   if (v) { dest = add(u.pos, scale(v, 30000)); head = Math.atan2(v[2], v[0]); speedCap = Math.min(len(u.velocity||[0,0,0]),C.propulsionTerminalSpeed(u)*load);steer=scale(v,speedCap); }
+   const v = jumpVector(w, u), sp = w.groups.get(u.group)?.spool, bar = sp && !sp.burstStarted ? jumpBarred(w, u) : null;
+   // 2026-12-01 Where no jump may begin (HYPER_SPACE) the ship first makes for where one may: out of the half on the primary's side, or up
+   // from under 80 km (physics review: a group at rest there, an AI's above all, never left).
+   if (bar === 'primary-side') { const out = scale(systemScene(w, sys).parentDir, -1); dest = add(u.pos, scale(out, 30000)); head = Math.atan2(out[2], out[0]); }
+   else if (bar === 'low-altitude') { const sc = systemScene(w, sys), up = norm(sub(u.pos, sc.center)); dest = add(u.pos, scale(up, 30000)); }
+   else if (v) { dest = add(u.pos, scale(v, 30000)); head = Math.atan2(v[2], v[0]); speedCap = Math.min(len(u.velocity||[0,0,0]),C.propulsionTerminalSpeed(u)*load);steer=scale(v,speedCap); }
    else { let cx = 0, cz = 0, n = 0;for (const x of us) if (x.side !== u.side && fighting(x)) { cx += x.pos[0]; cz += x.pos[2]; n++; }
     if (n) { const away = norm([u.pos[0] - cx / n, 0, u.pos[2] - cz / n]); dest = add(u.pos, scale(away, 30000)); head = Math.atan2(away[2], away[0]); } }
   } else if (u.tractor && !u.tractor.lock && byId.get(u.tractor.target)) {
@@ -132358,7 +132366,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   const required=C.propulsionTargetAcceleration(u,u.velocity,want,dt),need=len(required),applied=scale(required,Math.min(1,acc/Math.max(1e-12,need))),motion=C.integratePropulsionMotion(u,u.velocity,applied,dt);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);
   u.maneuver = acc0 > 0 ? clamp(Math.max(need/acc0,turnNeed), 0, 1) : 0;
  }
- {const scene = systemScene(w, sys);for (const u of us) { if (!alive(u) || u.warp || u.hyperBurst || u.jump || u.towedBy) continue; if (!spaceHold(scene, u)) u.atEdge = false; }}/* 2026-12-01 the edge of the system's space */
+ {const scene = systemScene(w, sys);for (const u of us) { if (!alive(u) || u.warp || u.hyperBurst || u.towedBy) continue; if (!spaceHold(scene, u)) u.atEdge = false; }}/* 2026-12-01 the edge of the system's space */
  // Hulls that meet are pushed apart, and the impact damages both (C.hullCollide).
 
  const contacts = C.hullCollide(us.filter(u => !u.warp&&!u.hyperBurst), {skip: (a, z) => a.towedBy === z.id || z.towedBy === a.id || dockingAt(w, a, z) || dockingAt(w, z, a)/* v28 a ship entering a hangar passes its host's hull at the mouth */, fixed: u => !!u.towedBy});
