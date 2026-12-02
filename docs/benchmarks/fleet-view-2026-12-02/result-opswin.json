@@ -3,8 +3,8 @@
  "steps": [
   {
    "at": "command window",
-   "time": 9,
-   "frames": 46,
+   "time": 8,
+   "frames": 42,
    "specCam": "fleet",
    "rtsSys": 9,
    "follow": "u3",
@@ -16,15 +16,15 @@
    "hidden": false,
    "screen": "tac",
    "map": null,
-   "bar": "艦隊指揮 作戦マップ 戦術図 閉じる",
+   "bar": "艦隊指揮 作戦マップ 閉じる",
    "selGroup": "g2",
    "selSys": null,
    "dest": null
   },
   {
    "at": "map window",
-   "time": 13,
-   "frames": 66,
+   "time": 12.3,
+   "frames": 63,
    "specCam": "fleet",
    "rtsSys": 9,
    "follow": "u3",
@@ -48,8 +48,8 @@
   },
   {
    "at": "2 s later",
-   "time": 19.8,
-   "frames": 100,
+   "time": 19,
+   "frames": 96,
    "specCam": "fleet",
    "rtsSys": 9,
    "follow": "u3",
@@ -73,8 +73,8 @@
   },
   {
    "at": "group tapped",
-   "time": 24.3,
-   "frames": 123,
+   "time": 23.5,
+   "frames": 119,
    "specCam": "fleet",
    "rtsSys": 9,
    "follow": "u10",
@@ -98,8 +98,8 @@
   },
   {
    "at": "t0",
-   "time": 31.8,
-   "frames": 155,
+   "time": 30.5,
+   "frames": 149,
    "specCam": "fleet",
    "rtsSys": 9,
    "follow": "u10",
@@ -122,9 +122,9 @@
    "dest": null
   },
   {
-   "at": "t9",
-   "time": 88,
-   "frames": 373,
+   "at": "t10",
+   "time": 93.8,
+   "frames": 402,
    "specCam": "chase",
    "rtsSys": 9,
    "follow": "u10",
@@ -148,7 +148,7 @@
   },
   {
    "at": "t20",
-   "time": 279.5,
+   "time": 279,
    "frames": 801,
    "specCam": "chase",
    "rtsSys": 8,
@@ -173,8 +173,8 @@
   },
   {
    "at": "t21",
-   "time": 281.3,
-   "frames": 838,
+   "time": 281,
+   "frames": 842,
    "specCam": "chase",
    "rtsSys": 8,
    "follow": "u10",
@@ -198,7 +198,7 @@
   },
   {
    "at": "t22",
-   "time": 283,
+   "time": 282.8,
    "frames": 882,
    "specCam": "chase",
    "rtsSys": 8,
@@ -223,7 +223,7 @@
   },
   {
    "at": "arrived",
-   "time": 283.3,
+   "time": 282.8,
    "frames": 883,
    "specCam": "chase",
    "rtsSys": 8,
@@ -248,8 +248,8 @@
   },
   {
    "at": "command window again",
-   "time": 284.5,
-   "frames": 911,
+   "time": 284,
+   "frames": 909,
    "specCam": "chase",
    "rtsSys": 8,
    "follow": "u10",
@@ -261,15 +261,15 @@
    "hidden": false,
    "screen": "tac",
    "map": null,
-   "bar": "艦隊指揮 作戦マップ 戦術図 閉じる",
+   "bar": "艦隊指揮 作戦マップ 閉じる",
    "selGroup": "g9",
    "selSys": null,
    "dest": null
   },
   {
    "at": "Esc",
-   "time": 285,
-   "frames": 926,
+   "time": 284.8,
+   "frames": 923,
    "specCam": "chase",
    "rtsSys": 8,
    "follow": "u10",
@@ -286,7 +286,7 @@
     0,
     0
    ],
-   "bar": "艦隊指揮作戦マップ戦術図閉じる",
+   "bar": "艦隊指揮作戦マップ閉じる",
    "selGroup": "g9",
    "selSys": null,
    "dest": null

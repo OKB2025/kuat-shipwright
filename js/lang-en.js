@@ -4939,6 +4939,8 @@ root.KS_EN={
   "この端末では音を鳴らせません": "Audio is unavailable on this device",
   "「命令」を押して地図を開く": "Press Orders to open the map",
   "「作戦図」を押す": "Press Operations Map",
+  "「作戦マップ」を押す": "Press Operations Map",
+  "「艦隊指揮」を押す": "Press Fleet Command",
   "「戦術図」を押す": "Press Tactical Map",
   "「一覧」を押してパネルを開く": "Press List to open the panel",
   "「{0}」タブを押す": "Press the {0} tab",

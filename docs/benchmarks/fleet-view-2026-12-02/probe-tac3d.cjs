@@ -19,6 +19,7 @@ const {chromium}=require('playwright'),fs=require('fs');const [url,out]=process.
   // the reserve: 3D cannot be shown
   await page.evaluate(()=>{const Y=window.__yard,V=window.__voy;V.voy.w&&(window.__sys=Y.trial.rts.sys);Y.trialCommand&&0;});
   await page.evaluate(()=>{const Y=window.__yard;Y.renderHealth.lost=true;});await page.waitForTimeout(800);await step('renderer lost');
+  await page.keyboard.press('KeyM');await page.waitForTimeout(1200);await step('M with the renderer lost');await page.keyboard.press('KeyM');await page.waitForTimeout(600);await step('M again (closed)');
   await page.evaluate(()=>{const V=window.__voy;document.querySelector('#voyage').hidden=false;V.voy.orders=true;V.go('tac:'+window.__sys);});await page.waitForTimeout(1200);await step('tactical map asked for with the renderer lost');await page.screenshot({path:out+'/reserve-2d.png'});
   await page.evaluate(()=>{window.__yard.renderHealth.lost=false;});
  }catch(e){r.errors.push('script: '+String(e.message).slice(0,300));}

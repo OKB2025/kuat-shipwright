@@ -178,6 +178,50 @@
    "hudTac": "艦隊指揮"
   },
   {
+   "at": "M with the renderer lost",
+   "on": true,
+   "spectate": true,
+   "rtsSys": 9,
+   "orders": true,
+   "over3d": false,
+   "opsWin": false,
+   "cls": "voy",
+   "hidden": false,
+   "screen": "ops",
+   "tacSys": 9,
+   "mapShown": true,
+   "th": 4.222,
+   "ph": 0.62,
+   "opsC": [
+    390,
+    229
+   ],
+   "bar": "",
+   "hudTac": "戦術図"
+  },
+  {
+   "at": "M again (closed)",
+   "on": true,
+   "spectate": true,
+   "rtsSys": 9,
+   "orders": false,
+   "over3d": false,
+   "opsWin": false,
+   "cls": "voy",
+   "hidden": true,
+   "screen": "ops",
+   "tacSys": 9,
+   "mapShown": true,
+   "th": 4.222,
+   "ph": 0.62,
+   "opsC": [
+    390,
+    229
+   ],
+   "bar": "",
+   "hudTac": "戦術図"
+  },
+  {
    "at": "tactical map asked for with the renderer lost",
    "on": true,
    "spectate": true,
