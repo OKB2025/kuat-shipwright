@@ -14767,13 +14767,13 @@ function voy3DSeen(u) { const B = trial.battle; return !voy.w || u.side === 0 ||
 // canvas over the view, under the marks; only for the watched system's selection.
 function voy3DOrderLayer() {
  const hud = $('#trialHud');if (!hud) return;let c = hud.querySelector('canvas.th-ord');
- const on = !!(trial.on && trial.spectate && trial.rts && view && voy.w && voy.screen === 'tac' && voy.tac?.sys === trial.rts.sys && !trial.jump?.follow && trial.battle && !trial.battle.left);
+ const on = !!(trial.on && trial.spectate && trial.rts && view && voy.w && !trial.jump?.follow && trial.battle && !trial.battle.left);
  if (!on) { if (c && !c.hidden) c.hidden = true; return; }
  if (!c) { c = document.createElement('canvas'); c.className = 'th-ord'; c.setAttribute('aria-hidden', 'true'); Object.assign(c.style, {position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none'}); hud.insertBefore(c, hud.firstChild); }
  c.hidden = false;const hr = hud.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1), W = Math.max(1, Math.round(hr.width)), H = Math.max(1, Math.round(hr.height));
  if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
  const ctx = c.getContext('2d');ctx.setTransform(d, 0, 0, d, 0, 0);ctx.clearRect(0, 0, W, H);
- const w = voy.w, ts = voyTacSel(), us = R.systemUnits(w, trial.rts.sys).filter(u => !R.pendingWarp(u)), byId = new Map(us.map(u => [u.id, u]));
+ const w = voy.w, ts = voy.screen === 'tac' && voy.tac?.sys === trial.rts.sys ? voyTacSel() : {kind: null}/* the selection is the command panel's, of this system; the guides below are drawn with or without it */, us = R.systemUnits(w, trial.rts.sys).filter(u => !R.pendingWarp(u)), byId = new Map(us.map(u => [u.id, u]));
  // a point of the battle (its own frame) on the screen; behind the eye it is nowhere
  const P = p => { const q = view.project(tv.sub(spaceWorldPos(p), trial.P)); return q[2] > -1 && q[2] < 1 ? [q[0] - hr.left, q[1] - hr.top] : [NaN, NaN]; };
  // a circle lying in the battle plane, as it is seen (48 chords; the part behind the eye is left out)
