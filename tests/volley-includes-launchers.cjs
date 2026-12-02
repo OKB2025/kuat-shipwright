@@ -7,9 +7,9 @@ function helpers(ship){const c=vm.createContext({C,ship});const a=app.indexOf('f
 const load=k=>C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,`data/examples/${k}/design.json.gz`)))));
 test('ship: volley = guns + one salvo of the ship launchers (not the 20-second rate in mslSalvo)',()=>{
  const ship=load('mc30c'),S=C.computeStats(ship),h=helpers(ship);
- const launchers=ship.fits.filter(f=>C.isShipLauncher(f));assert.equal(launchers.length,8,'mc30c carries eight launchers');
+ const launchers=ship.fits.filter(f=>C.isShipLauncher(f));assert.equal(launchers.length,2,'mc30c carries two launchers');/* 2026-12-02 expectation changed: the MC30c example is the user's corrected design (assets/source/user-examples-2026-12-02), which carries two heavy launchers; was the builder's eight */
  const one=launchers.reduce((n,f)=>n+C.fitSpec(f).msl,0);
- assert.ok(Math.abs(one-8*C.fitSpec(launchers[0]).msl)<1e-12);
+ assert.ok(Math.abs(one-2*C.fitSpec(launchers[0]).msl)<1e-12);
  assert.ok(S.mslSalvo>one*10,`mslSalvo is a 20-second rate (${S.mslSalvo} against one salvo ${one})`);
  assert.equal(h.gunVolleyTT(S),S.allGunVolleyTT);
  assert.ok(Math.abs(h.launcherVolleyTT(S)-one)<1e-12,`one salvo ${h.launcherVolleyTT(S)} = ${one}`);

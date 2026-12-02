@@ -77,3 +77,24 @@
 
 ### テストの期待値の変更
 - `tests/craft-cost-parity.cjs`：「部品の値段 = 据え付け費 + 体積 × 単価 + 機械」の式に、`COST_MODEL.scale` を掛けた。
+
+## 2026-12-02 レビューの指摘と修正
+
+### 物理（FAIL 2 件 → 修正）
+- 地上車両の武装の値段に、比率が 2 回掛かっていた（`groundWeapon` の `cost` は `fitBuildCost` で既に × scale、`vehicleStats` がもう一度掛けていた）。2 回目を消した。
+- リパルサーリフトの値段：`repulsorliftOf().cost`（＝`S.repulsorlift.cost`）は定価、合計に入るのは × scale で食い違っていた。`repulsorliftOf().cost` を請求額（定価 × scale）にし、合計にはそのまま足す。合計は変わらない。
+- 緊急停止の文：突入を始めた艦が 1 隻も無いときは「突入を取り消し」と出す（運ばれた艦も熱も無いため）。
+
+### 値段の変更で期待値を変えたテスト（理由は各テストのコメント）
+`craft-cost-parity`、`hull-structure`、`onager-layout`、`ship-repulsorlift`、`structure-copy-placement`、`structure-material-core`、`superweapon-body-geometry`、`track-nozzle`（B ウィング 167,446 → 127,822）。`hull-structure` と `structure-material-core` の 1 行ずつは、合計が整数のクレジットで、× scale の据付費が整数でないため、許容差を 1.5 クレジットにした。
+作例の取り込みで期待値を変えたテスト：`gr75-user-remodel`、`volley-includes-launchers`（MC30c の発射機 8 → 2）。
+
+### 原本照合（evidenceValidity FAIL → 証拠を追加、残りは UNVERIFIED）
+- 18 設計の全項目の比較：`docs/benchmarks/user-examples-2026-12-02/`。部品・装備の追加と削除は 0、位置と寸法は同じ。読み込みの手順が変える項目は、その README の表のとおり。`tests/user-examples-2026-12-02.cjs` の最後のテストが 18 キーすべてで確かめる。
+- `tests/user-examples-2026-12-02.cjs` の 3 番目のテストは、全テストの実行で失敗していた（内容は同じで、配列の出どころの違いを `deepEqual` が区別しただけ）。文字列で比べるように直した。
+- レビューが挙げた作例のテストの失敗（`mandator2-user-exterior`、`acclamator-weapon-mounts`、`imperial-i-ii-remodel`、`imperial-layout-publication`、`ship-example-catalog`、`ship-example-blueprint-sources`）は、失敗するテストの名前が 1a の基準の実行と同じ（ログの `not ok` の名前を 1 件ずつ比べた）。
+- 残る未確認：比較画像、18 設計の接地（浮き）の検査、炉出力・排熱・推進の報告書との照合（質量だけ照合した）、ZIP 自体のハッシュ（ZIP はリポジトリに無い）。
+- 取り込む前からある不具合：マンデーター II 級の発射機 6 基が、読み直しで「ふさがっている」になる（同 README）。未修正。
+
+### 全テスト（5acf9267、期待値を直す前）
+608 本、通過 3,560、失敗 551。1a（593 本、失敗 535）より結果の悪いテストは 10 本で、上の期待値 8 本、`volley-includes-launchers`、`user-examples-2026-12-02`。直したあとの全テストは、作り直しのあとの実行を見ること。

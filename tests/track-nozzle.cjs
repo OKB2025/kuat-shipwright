@@ -36,7 +36,7 @@ test('an ion gun has no tracking nozzle: the B-wing\'s ion cannons ask for one a
  const g={k:'claser',id:1,p:[0,0,0],boreM:.15,barrelM:3.5,ionBoxM3:.08},a=C.fitSpec({...g,nozzle:'track'}),b=C.fitSpec(g);
  assert.equal(C.trackNozzleOn({...g,nozzle:'track'}),false);assert.equal(a.gunRule?.nozzle,undefined);assert.equal(a.mass,b.mass);assert.equal(a.cost,b.cost);
  const s=C.buildDesign('craft_bwing'),ion=s.fits.filter(f=>f.nozzle==='track');assert.equal(ion.length,3,'the design asks for it on three ion cannons');assert.ok(ion.every(f=>f.ionBoxM3>0&&!C.trackNozzleOn(f)));
- const S=C.computeStats(s);assert.equal(+S.mass.toFixed(3),17.302);assert.equal(Math.round(S.cost),167446);
+ const S=C.computeStats(s);assert.equal(+S.mass.toFixed(3),17.302);assert.equal(Math.round(S.cost),127822);/* 2026-12-02 expectation changed (price model 18): the B-wing's build price 167,446 -> 127,822 (the catalogue's 128,822 less the pilot's 1,000); the mass is unchanged */
  assert.equal(C.trackNozzleOn({k:'claser',boreM:.12,nozzle:'track'}),true,'a fixed laser keeps it');
 });
 // 2026-11-27 (reference-fidelity review): stowed, the nozzle goes with the gun: the pieces, in the posed gun's frame (its posed normal), sit on

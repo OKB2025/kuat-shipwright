@@ -5183,6 +5183,7 @@ root.KS_EN={
   "中軌道の上端 {0} km": "Top of middle orbit, {0} km",
   "宙域の端": "Edge of the system space",
   "離脱の進路上に、発見済みの艦隊がいます。このまま突入すると、その艦隊の中で緊急停止します（充電を失い、蓄熱 85%）。進路からずらしてから発進してください。": "A fleet you have found lies in the way of your departure. Jumping now ends in an emergency stop among it (the charge lost, heat at 85%). Move off that line before departing.",
+  "{0}：離脱の進路上に艦隊があり、突入を取り消し": "{0}: a fleet in the way of the departure; the jump is called off",
   "{0}：離脱の進路上の艦隊に当たり、突入を中止して緊急停止（蓄熱 {1}%）": "{0}: a fleet in the way of the departure; the jump is cut short in an emergency stop (heat {1}%)",
   "ハイパースペースからの出方": "Coming out of hyperspace",
   "停止位置（中心から）": "Stop (from the centre)",

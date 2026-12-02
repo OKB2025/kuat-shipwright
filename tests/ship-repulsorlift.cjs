@@ -14,13 +14,13 @@ function box(extra=[]){const s=C.newShip({L:30,W:20,H:10,assembly:true},'lift');
 test('the rule: volume by mass, and from it mass, price, power and support',()=>{
  assert.equal(R.supportTperM3,300);assert.equal(R.margin,1.1);assert.equal(R.density,.35);assert.equal(R.costM3,1);assert.equal(R.install,3500);assert.equal(R.powerWm3,1e15);
  near(R.massShare,1.1*.35/300,1e-12,'share of the whole mass');
- const a=C.repulsorliftOf(3000);near(a.volume,11,1e-12,'3000 t x 1.1 / 300');near(a.mass,3.85,1e-12,'11 m3 x 0.35');near(a.cost,3511,1e-12,'11 x 1 + one installation');near(a.power,1.1e16,1e-12,'11 m3 x 1e15 W');near(a.support,3300,1e-12,'mass x margin');
+ const a=C.repulsorliftOf(3000);near(a.volume,11,1e-12,'3000 t x 1.1 / 300');near(a.mass,3.85,1e-12,'11 m3 x 0.35');/* 2026-12-02 expectation changed (price model 18; physics review): the reported price is the one charged, the list price x C.COST_MODEL.scale (was the list 3511, while the total charged 3511 x scale) */near(a.cost,3511*C.COST_MODEL.scale,1e-12,'(11 x 1 + one installation) x the build price scale');near(a.power,1.1e16,1e-12,'11 m3 x 1e15 W');near(a.support,3300,1e-12,'mass x margin');
  const z=C.repulsorliftOf(0);assert.equal(z.cost,0,'nothing to lift, nothing to pay');assert.equal(z.mass,0);
 });
 
 test('a design carries it without a part: mass, price and power are in the design\'s figures',()=>{
  const s=box(),S=C.computeStats(s),L=S.repulsorlift;
- assert.ok(L&&L.mass>0&&L.cost>R.install,'the figures are reported');
+ assert.ok(L&&L.mass>0&&L.cost>R.install*C.COST_MODEL.scale,'the figures are reported');/* 2026-12-02: the floor is scaled like the price */
  near(L.total,S.mass,1e-9,'sized on the design\'s whole mass');near(L.mass,S.mass*R.massShare,1e-9,'its mass is its share of the whole');
  near(S.repulsorSupport,S.mass*R.margin,1e-9,'support = mass x margin');near(S.craftSystems.landingSupport,S.mass*R.margin,1e-9,'the same in the systems row');
  assert.equal(S.craftSystems.landingRatio,1);assert.equal(S.craftSystems.landingReady,true);

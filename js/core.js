@@ -109651,7 +109651,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
   // 2026-11-26 user decision「リパルサーリフトは質量分搭載されてるという想定でリパルサーリフトの部品自体を無くせない？」「自動で足す／機体も無くす」:
   // every design carries the repulsorlift for its own mass without a part. Its mass is spread over the design as the design's own mass lies.
   const lift=repulsorliftOf(bins.reduce((a, b) => a + b, 0)/(1-REPULSORLIFT.massShare));{const bare=bins.reduce((a, b) => a + b, 0),f=bare>0?lift.total/bare:1;for(let i=0;i<bins.length;i++)bins[i]*=f;}
-  const M = bins.reduce((a, b) => a + b, 0);{const price=lift.cost*COST_MODEL.scale;cost+=price;costBy.systems+=price;}
+  const M = bins.reduce((a, b) => a + b, 0);{const price=lift.cost;cost+=price;costBy.systems+=price;}
   hpSum += Math.max(0, g.volume - Vint) * K.hullDens;
   cost += g.volume*COST_MODEL.hull+(surfaceArmor.volume+ship.armor.cit*citArea)*COST_MODEL.armor;costBy.hull+=g.volume*COST_MODEL.hull;costBy.armor+=(surfaceArmor.volume+ship.armor.cit*citArea)*COST_MODEL.armor;
   crew += g.volume * 0.3 / 1000 + slots * 3;
@@ -110098,7 +110098,7 @@ const CRAFT_SYSTEM_KEYS=Object.freeze(Object.keys(CRAFT_SYSTEMS.power));
 // design, and adds its mass (density, the old ship part's), its price (costM3 a cubic metre and one installation, the old ship part's) and
 // its power (powerWm3, the old landing equipment's) to the design. The saved keys 'repulsor' and 'landingGear' are taken out on load.
 const REPULSORLIFT=Object.freeze({version:1,supportTperM3:300,margin:1.1,density:.35,costM3:1,install:3500,powerWm3:1e15,massShare:1.1*.35/300/* the lift's share of the whole mass: margin x density / supportTperM3 */,shipsLand:false/* S.canLand as it was for every example before the part went; whether a ship lands by itself is the user's to decide */});
-function repulsorliftOf(totalMass){const total=Math.max(0,+totalMass||0),volume=total*REPULSORLIFT.margin/REPULSORLIFT.supportTperM3;return {total,volume,mass:volume*REPULSORLIFT.density,cost:volume>0?volume*REPULSORLIFT.costM3+REPULSORLIFT.install:0,power:volume*REPULSORLIFT.powerWm3,support:total*REPULSORLIFT.margin};}
+function repulsorliftOf(totalMass){const total=Math.max(0,+totalMass||0),volume=total*REPULSORLIFT.margin/REPULSORLIFT.supportTperM3;return {total,volume,mass:volume*REPULSORLIFT.density,cost:volume>0?(volume*REPULSORLIFT.costM3+REPULSORLIFT.install)*COST_MODEL.scale:0/* 2026-12-02 (physics review) the price charged: the list price (costM3, install) x the build price scale, so the reported figure is the one in the total */,power:volume*REPULSORLIFT.powerWm3,support:total*REPULSORLIFT.margin};}
 function migrateRetiredRepulsorlift(o){
  if(!o||!Array.isArray(o.parts)||!o.parts.some(p=>p?.k==='repulsor'||p?.k==='landingGear'))return o;
  const retired=new Set(o.parts.filter(p=>p?.k==='repulsor'||p?.k==='landingGear').map(p=>p.id)),port=s=>typeof s==='string'&&/^p\d+$/.test(s)&&retired.has(+s.slice(1));
@@ -131483,7 +131483,7 @@ function emergencyDepartureStop(w,g){
   else if(hb){C.hyperspaceBurstRefund(u,hb);u.velocity=hb.startVelocity.slice();if(hb.from)u.pos=hb.from.slice();delete u.hyperBurst;}
   u.jump=null;}
  g.spool=null;g.navigation=null;for(const wing of w.wings.values())if(g.units.includes(wing.home))wing.recall=false;
- g.emergencyStop={t:w.time,by:first?.id,leaving:true};event(w,`${g.name}：離脱の進路上の艦隊に当たり、突入を中止して緊急停止（蓄熱 ${Math.round(HYPER_SPACE.heat*100)}%）`,{side:g.side,sys:g.sys});stir(w,g.sys);
+ g.emergencyStop={t:w.time,by:first?.id,leaving:true};event(w,first?`${g.name}：離脱の進路上の艦隊に当たり、突入を中止して緊急停止（蓄熱 ${Math.round(HYPER_SPACE.heat*100)}%）`:`${g.name}：離脱の進路上に艦隊があり、突入を取り消し`/* 2026-12-02 (physics review) no ship had begun its burst: none was carried or heated */,{side:g.side,sys:g.sys});stir(w,g.sys);
 }
 function abortGroupHyperspaceBurst(w,g){
  const sp=g.spool;if(!sp?.burstStarted)return;
@@ -134619,7 +134619,7 @@ function vehicleStats(raw) {
  const parts = [{k: 'gen', volume: reactor * VD_K.reactorM3}];
  if (D.hover) parts.push({k: 'repulsor', volume: mass * .002});else if (walker) parts.push({k: 'landingGear', volume: gear * .004});else parts.push({k: 'engine', volume: mass * .003});
  if (d.shield) parts.push({k: 'localShield', volume: area * .001});
- const q = C.quoteCostBOM({hullVolume: V, armorVolume: armorM3, parts, fits: [], crew: d.crew}), wCost = weapons.reduce((n, w) => n + w.cost * w.count, 0) * C.COST_MODEL.scale;
+ const q = C.quoteCostBOM({hullVolume: V, armorVolume: armorM3, parts, fits: [], crew: d.crew}), wCost = weapons.reduce((n, w) => n + w.cost * w.count, 0);/* 2026-12-02 (physics review) w.cost is already a build price (fitBuildCost x scale); it was scaled a second time */
  const cost = {build: q.build + wCost, crew: q.crew, total: q.total + wCost, by: {...q.by, weapons: (q.by.weapons || 0) + wCost}};
  const dims = [r2(L), r2(W), Htot], warnings = [];
  if (ratio < .999) warnings.push({lv: 'bad', text: `動力が不足しています（${r2(reactor)} MW／必要 ${r2(demand)} MW）。速度と射撃が落ちます。`});
