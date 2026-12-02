@@ -42,5 +42,5 @@ test('in the strategic battle: a move ordered beyond the edge ends at the edge, 
 test('the superlaser reaches the body from the farthest corner of the space (user 2026-12-02「デススターは一番端からでも惑星を撃てるようにして」)',()=>{
  const far=Math.hypot(R.SPACE.radius,R.SPACE.half),K=C.SW_COMBAT.slaser;assert.ok(K.planetRange>=far,`${K.planetRange} >= ${far}`);assert.equal(K.range,2e6,'its reach on ships is unchanged');
  // the trial's planet test takes the larger of the beam's trace and this reach
- const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/trialPlanetHit\(trace\.origin,trace\.axis,Math\.max\(trace\.distance,C\.SW_COMBAT\.slaser\.planetRange/);
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');/* 2026-12-02 the reach is worked out per system (trialPlanetReach: the far corner of that system's space, from the surface for a large body); was the constant alone */assert.match(app,/trialPlanetHit\(trace\.origin,trace\.axis,Math\.max\(trace\.distance,trialPlanetReach\(\)/);assert.match(app,/function trialPlanetReach\(\)\{const S=R\.SPACE,r=trialSys\(\)\.planet\.radius\|\|0,far=r>S\.bigBody\?Math\.hypot\(r\+S\.radius,r\+S\.half\)-r:Math\.hypot\(S\.radius,S\.half\);return Math\.max\(C\.SW_COMBAT\.slaser\.planetRange\|\|0,far\);\}/);
 });

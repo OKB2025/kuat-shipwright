@@ -1,0 +1,96 @@
+{
+ "errors": [],
+ "steps": [
+  {
+   "start": null,
+   "distanceKm": 6280,
+   "speed": 0,
+   "facingPlanetCol": 0.626,
+   "facingPlanetRow": 0,
+   "mode": "trial",
+   "battle": null,
+   "plan": false,
+   "sandbox": false,
+   "menuHtml": true,
+   "button": "Start: Low orbit (default)",
+   "sys": "coruscant"
+  },
+  {
+   "start": "1000",
+   "distanceKm": 7120,
+   "speed": 0,
+   "facingPlanetCol": -1,
+   "facingPlanetRow": 1,
+   "mode": "trial",
+   "battle": null,
+   "plan": false,
+   "sandbox": false,
+   "menuHtml": true,
+   "button": "Start: 1,000 km up",
+   "sys": "coruscant"
+  },
+  {
+   "start": "10000",
+   "distanceKm": 16120,
+   "speed": 0,
+   "facingPlanetCol": -1,
+   "facingPlanetRow": 1,
+   "mode": "battle",
+   "battle": [
+    "b",
+    "O",
+    "E",
+    "acc",
+    "extra",
+    "seen"
+   ],
+   "plan": true,
+   "sandbox": false,
+   "menuHtml": true,
+   "button": "Start: 10,000 km up",
+   "sys": "coruscant"
+  },
+  {
+   "start": "edge",
+   "distanceKm": 49000,
+   "speed": 0,
+   "facingPlanetCol": -1,
+   "facingPlanetRow": 1,
+   "mode": "battle",
+   "battle": [
+    "b",
+    "O",
+    "E",
+    "acc",
+    "extra",
+    "seen"
+   ],
+   "plan": true,
+   "sandbox": false,
+   "menuHtml": true,
+   "button": "Start: Edge of the system space",
+   "sys": "coruscant"
+  },
+  {
+   "start": "low",
+   "distanceKm": 6280,
+   "speed": 0,
+   "facingPlanetCol": 0.626,
+   "facingPlanetRow": 0,
+   "mode": "battle",
+   "battle": [
+    "b",
+    "O",
+    "E",
+    "acc",
+    "extra",
+    "seen"
+   ],
+   "plan": true,
+   "sandbox": false,
+   "menuHtml": true,
+   "button": "Start: Low orbit (default)",
+   "sys": "coruscant"
+  }
+ ]
+}
