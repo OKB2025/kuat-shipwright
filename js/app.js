@@ -9266,7 +9266,7 @@ function trialHudUpdate(full){
 function trialArcHint(){const B=trial.battle,ts=trial.turrets,lk=trial.aim?.lock;if(!B||B.result||!lk?.ship||!ts.length||trial.jump)return '';const live=ts.filter(t=>!t.dead),bad=live.filter(t=>!t.arc||t.arc&&t.clearDir&&!t.clear).length;return live.length&&bad>=live.length*.7?'主砲の射界外 — 機首を下げるかロールして、甲板を敵艦に向けてください':'';}
 function trialWhere(){const s=trialSys();if(trial.jump?.phase==='tunnel')return 'ハイパースペース';return (trial.mode==='battle'&&!trial.battlePlan?.sandbox?'艦隊戦':trial.returnTo==='title'?'パトロール':'公試')+' · '+s.name+(s.planet.ring?'軌道 · '+(s.planet.ringName||'造船リング'):trial.rts?'星系':s.noBody?'深宇宙':trialOrbitName(s));}
 // 2026-12-02 The orbit layer the ship is in (R.SPACE.layers, by altitude over the surface): a trial begun far out no longer reads "low orbit".
-function trialOrbitName(s){const h=tv.len(trial.P)-s.planet.radius;return (R.SPACE.layers.find(l=>h<l.top)||R.SPACE.layers[0]).name;}
+function trialOrbitName(s){const L=Rts.SPACE.layers,P=trial.P,h=Array.isArray(P)&&s.planet?.radius>0?Math.hypot(P[0],P[1],P[2])-s.planet.radius:0;return (L.find(l=>h<l.top)||L[0]).name;}/* (a system with no radius given, or no ship placed yet, reads low orbit, as before) */
 // Flagship status in a battle: shield, hull and armour bars, crew and losses,
 // and the last few lines of the battle log.
 // Armour by face (bow, stern, starboard, port, dorsal, ventral): what is left
@@ -15351,7 +15351,7 @@ async function voySpectate(sys, followId) {
 // worlds take a look of their kind from their name.
 function voySysDesc(w, id) {
  const sy = w.sector.systems[id], radius = sy.planet?.radius || 6e6, gal = SYSTEMS[sy.planet?.gal], look = sy.planet?.look || voyWorldLook(sy);
- return {key: 'rts', noBody: R.sysNoBody(w, id), name: sy.name, note: sy.note || '', short: sy.name, planet: {radius, kind: look?.kind ?? sy.planet?.kind ?? 1, axis: sy.planet?.ring ? [-Math.cos(20 * Math.PI / 180), Math.sin(20 * Math.PI / 180), 0] : gal?.planet.axis || [0, 0, 1], ring: sy.planet?.ring || null, look: look?.look || look || null}, altitude: Math.max(200000, radius * .04), floor: 60000, sun: gal ? gal.sun.slice() : [-0.384, 0.5, 0.776], star: gal?.star ? {...gal.star,color:gal.star.color.slice()} : null, map: [0, 0]};
+ return {key: 'rts', noBody: Rts.sysNoBody(w, id), name: sy.name, note: sy.note || '', short: sy.name, planet: {radius, kind: look?.kind ?? sy.planet?.kind ?? 1, axis: sy.planet?.ring ? [-Math.cos(20 * Math.PI / 180), Math.sin(20 * Math.PI / 180), 0] : gal?.planet.axis || [0, 0, 1], ring: sy.planet?.ring || null, look: look?.look || look || null}, altitude: Math.max(200000, radius * .04), floor: 60000, sun: gal ? gal.sun.slice() : [-0.384, 0.5, 0.776], star: gal?.star ? {...gal.star,color:gal.star.color.slice()} : null, map: [0, 0]};
 }
 function voyWorldLook(sy) {
  if (sy.planet?.gal || !sy.planet) return null;const h = Galaxy.hash(sy.name), seed = (h % 997) / 13, k = sy.planet.kind;
