@@ -134025,6 +134025,8 @@ function raidCheck(w, id, to, hyperOnly = false) {
  if (hc == null) return {ok: false, why: 'ハイパードライブを持たない機体がいます', nohyper: true};
  if (home.sys == null || home.jump || home.out) return {ok: false, why: home.out ? '母艦が航行不能です' : '母艦が移動中です', hc};
  if (to == null || !S[to] || to === home.sys) return {ok: false, why: '目標の星系を選んでください', hc};
+ // 2026-12-02 The wing jumps from where its carrier stands, under the same bars as a ship (docs/space-hyperspace-spec-2026-11-30.md §5: 80 km and below; the primary's side of a moon's scene).
+ { const bar = jumpBarred(w, home); if (bar) return {ok: false, why: bar === 'low-altitude' ? '母艦が高度 80 km 以下にいます（ジャンプ不可）' : '母艦が主星の側の半分にいます（ジャンプ不可）', barred: bar, hc}; }
  if (sq.some(s => s.state !== 'docked')) return {ok: false, why: '発艦中の中隊があります（いったん帰還させてください）', hc};
  // v23 The whole raid must be out and formed up together before it jumps: no more squadrons than the carrier (and its
  // flagship) can control at once.

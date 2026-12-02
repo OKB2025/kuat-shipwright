@@ -2531,6 +2531,8 @@ root.KS_EN={
   "深宇宙": "Deep Space",
   "リアルスペースへ復帰 · 亜光速": "Returning to Realspace · Sublight",
   "すでにこの星系にいます": "Already in this system.",
+  "母艦が高度 80 km 以下にいます（ジャンプ不可）": "The carrier is at 80 km or lower (no jump).",
+  "母艦が主星の側の半分にいます（ジャンプ不可）": "The carrier is on the primary's side (no jump).",
   "この艦にはハイパードライブがありません": "This ship has no hyperdrive.",
   "戦闘不能のためジャンプできません": "Cannot jump while disabled.",
   "離脱して": "Withdraw and",
