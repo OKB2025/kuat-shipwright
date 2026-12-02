@@ -36,19 +36,33 @@ test('what the user changed is there: the MC30c carries two heavy missiles; spee
  for(const key of ['gr75','mc30c','dreadnaught','acclamator']){const row=report.ships.find(s=>s.id===key).after.propulsion,p=data.designs[key].p;
   assert.ok(Math.abs(p.maxSpeed/row.terminalSpeedMps-1)<1e-6,`${key}: top speed ${p.maxSpeed} m/s, the report ${row.terminalSpeedMps} m/s`);assert.ok(row.workingNozzles===row.nozzleCount,key+': every nozzle works');}
 });
-// 2026-12-02 (reference-fidelity review) every one of the eighteen, every field: the load steps add no part and no fitting, remove none,
-// move and resize none. What they write is listed here, with the measured sizes (/tmp/ks-verify/20261202-userex-fielddiff, recorded in
-// docs/user-examples-and-prices-2026-12-02.md): the hull's stored outline (hullProfile, hullData), the engine mounts' and turrets' derived
-// supports (engineMountSupport, mountSupport with base/low within 1 mm), defaults written out (yaw, offsetX, offsetZ = 0; loft's 0.9999… = 1),
-// a fitting's derived pose flags (tilt, localMount, launcherBlocked), and a compartment's depth d fitted to its room (the Mandator II's
-// distributed reactor room #2268 330 -> 304.32 m and the Acclamator's main reactor #14 by 0.29 m; elsewhere rounding only).
+// 2026-12-02 (reference-fidelity review, twice) every one of the eighteen, every field, compared value by value (key order aside): the
+// load steps add no part and no fitting, remove none, move, turn and resize none. What they may write is listed here, each with its
+// own check (measured: docs/benchmarks/user-examples-2026-12-02/detail.json):
+//  - d: a compartment's depth is the cube root of its room, and the room itself is the user's (the first version of this test
+//    allowed 26 m on the Mandator II's #2268 and 0.3 m on the Acclamator's #14 by name; the rule replaces those two allowances);
+//  - engineMountSupport: the cache key only, or the whole derived support where the user's file carried none (Onager);
+//  - mountSupport, base, low: a turret's derived support, every number within 1 mm;
+//  - yaw, offsetX, offsetZ: the default 0 written out; loft: 0.9999… = 1;
+//  - tilt, localMount: an empty value (false, null) dropped, never a direction (the Mandator II's six sloped launchers lost theirs
+//    until deserialize kept it); launcherBlocked is not on the list: it must be the user's;
+//  - top level: shieldTarget's default 1, the material records (derived caches, their keys), nextId, and hatch ids renumbered
+//    when they clash (carrier), nothing else of a hatch.
 test('all eighteen, every field: the stored example differs from the user\'s file only in what the load steps derive',()=>{
- const PART=new Set(['hullProfile','hullData','engineMountSupport','loft','yaw','offsetX','offsetZ','d']),FIT=new Set(['tilt','localMount','launcherBlocked','base','low','mountSupport']),DEPTH={mandator2:{2268:26},acclamator:{14:.3}},same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const obj=x=>x&&typeof x==='object',walk=(a,b,p,o)=>{if(a===b)return o;if(obj(a)&&obj(b)&&Array.isArray(a)===Array.isArray(b)&&(!Array.isArray(a)||a.length===b.length)){for(const k of new Set([...Object.keys(a),...Object.keys(b)]))walk(a[k],b[k],p+'.'+k,o);}else o.push([p,a,b]);return o;};
+ const near=(o,tol)=>o.every(([,a,b])=>typeof a==='number'&&typeof b==='number'&&Math.abs(a-b)<=tol),empty=v=>v===undefined||v===null||v===false;
  for(const key of C.USER_EXAMPLE_KEYS){const own=JSON.parse(file(key)),stored=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz'))));
-  for(const [list,allowed] of [['parts',PART],['fits',FIT]]){assert.equal(JSON.stringify(stored[list].map(p=>p.id)),JSON.stringify(own[list].map(p=>p.id)),key+': the same '+list+' in the same order');
-   own[list].forEach((p,i)=>{const q=stored[list][i];for(const f of new Set([...Object.keys(p),...Object.keys(q)])){if(same(p[f],q[f]))continue;assert.ok(allowed.has(f),`${key} ${list} #${p.id}: ${f} differs`);
-    if(f==='d')assert.ok(Math.abs(p.d-q.d)<=(DEPTH[key]?.[p.id]||1e-9),`${key} #${p.id}: depth ${p.d} -> ${q.d}`);
-    if(f==='base'||f==='low')assert.ok(Math.abs((p[f]||0)-(q[f]||0))<1e-3,`${key} #${p.id}: ${f}`);
-    if(f==='yaw'||f==='offsetX'||f==='offsetZ')assert.ok(p[f]===undefined&&q[f]===0,`${key} #${p.id}: ${f}`);
-    if(f==='loft')assert.ok(p.loft.flat().every((v,j)=>Math.abs(v-q.loft.flat()[j])<1e-12),`${key} #${p.id}: loft`);}});}}
+  for(const f of new Set([...Object.keys(own),...Object.keys(stored)])){if(f==='parts'||f==='fits')continue;const o=walk(own[f],stored[f],f,[]);if(!o.length)continue;
+   if(f==='shieldTarget')assert.ok(own[f]===undefined&&stored[f]===1,key+': shieldTarget');
+   else if(f==='hatches')assert.ok(o.every(([p,a,b])=>/^hatches\.\d+\.id$/.test(p)&&Number.isInteger(a)&&Number.isInteger(b)),key+': hatches differ beyond their ids: '+o[0][0]);
+   else assert.ok(['armoredMaterial','structuralMaterial','nextId'].includes(f),`${key}: ${f} differs (${o[0][0]})`);}
+  for(const list of ['parts','fits']){assert.equal(JSON.stringify(stored[list].map(p=>p.id)),JSON.stringify(own[list].map(p=>p.id)),key+': the same '+list+' in the same order');
+   own[list].forEach((p,i)=>{const q=stored[list][i];for(const f of new Set([...Object.keys(p),...Object.keys(q)])){const o=walk(p[f],q[f],'',[]);if(!o.length)continue;const at=`${key} ${list} #${p.id}: ${f}`;
+    if(list==='parts'&&f==='d'){assert.ok(Array.isArray(q.room)&&JSON.stringify(q.room)===JSON.stringify(p.room),at+': the room is the user\'s');assert.ok(Math.abs(q.d-Math.cbrt(q.room[0]*q.room[1]*q.room[2]))<1e-9,at+': the depth is the room\'s');}
+    else if(list==='parts'&&f==='engineMountSupport')assert.ok(p[f]===undefined||o.every(([path])=>path==='.sourceKey'),at+' differs beyond its cache key: '+o[0][0]);
+    else if(list==='parts'&&(f==='yaw'||f==='offsetX'||f==='offsetZ'))assert.ok(p[f]===undefined&&q[f]===0,at);
+    else if(list==='parts'&&f==='loft')assert.ok(near(o,1e-12),at);
+    else if(list==='fits'&&(f==='base'||f==='low'||f==='mountSupport'))assert.ok(near(o,1e-3),at+': '+o.find(([,a,b])=>!(Math.abs(a-b)<=1e-3))?.[0]);
+    else if(list==='fits'&&(f==='tilt'||f==='localMount'))assert.ok(empty(p[f])&&q[f]===undefined,at+': a pose was dropped');
+    else assert.fail(at+' differs');}});}}
 });
