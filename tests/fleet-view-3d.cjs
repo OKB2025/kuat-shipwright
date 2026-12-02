@@ -8,9 +8,13 @@ test('the 3D view shows the player\'s own ships and the enemies it holds a fix o
  const seen=u=>vm.runInContext('voy3DSeen('+JSON.stringify(u)+')',cx);
  assert.equal(seen({id:'a',side:0,sys:0}),true);assert.equal(seen({id:'e1',side:1,sys:0}),true);assert.equal(seen({id:'e2',side:1,sys:0}),false);
  assert.equal(seen({id:'e3',side:1,sys:0}),true,'the ship the view is on is drawn (regression review)');assert.equal(seen({id:'e4',side:1,sys:1}),true,'a battle the player has no ship in is watched as it is');
+ // whom the view may be put on (high-effort review): not an enemy without a fix, while the player has a ship there
+ vm.runInContext(fn('voySpecCan'),cx);const can=u=>vm.runInContext('voySpecCan('+JSON.stringify(u)+')',cx);
+ assert.equal(can({id:'a',side:0,sys:0}),true);assert.equal(can({id:'e1',side:1,sys:0}),true);assert.equal(can({id:'e2',side:1,sys:0}),false);assert.equal(can({id:'e4',side:1,sys:1}),true);
+ assert.match(fn('voySpectateNext'),/&& voySpecCan\(u\) &&/);assert.match(fn('voySpectateCmd'),/R\.alive\(u\) && voySpecCan\(u\)\) \{ B\.followSq = null; voySpectateFollow\(u, true\); \}/);
  const draw=fn('spaceDrawUnits'),marks=fn('trialMarkers');
- assert.match(draw,/if\(B\.rts&&!voy3DSeen\(u\)\)continue;/,'the ships drawn pass through it');
- assert.match(marks,/if\(B\.rts&&!voy3DSeen\(u\)\)\{const est=voyContactPos\(u\);if\(est\)items\.push\(\{id:'u'\+u\.id,pos:spaceWorldPos\(est\)/,'a mark without a fix stands at the estimate');
+ assert.match(draw,/if\(B\.rts&&B\.spectate&&!voy3DSeen\(u\)\)continue;/,'the ships drawn pass through it');
+ assert.match(marks,/if\(B\.rts&&B\.spectate&&!voy3DSeen\(u\)\)\{const est=voyContactPos\(u\);if\(est\)items\.push\(\{id:'u'\+u\.id,pos:spaceWorldPos\(est\)/,'a mark without a fix stands at the estimate');
 });
 test('a tap in the view with a move in hand: the point of the battle plane under the finger; near the horizon it is refused',()=>{
  const src=fn('voy3DTap'),calls=[];

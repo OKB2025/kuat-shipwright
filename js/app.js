@@ -2611,7 +2611,7 @@ function loop(now=performance.now()) {
   const designMode=!!ship&&fleet.mode==='design'&&!trial.on&&!voy.open;
   if(document.body.classList.contains('designer-ui')!==designMode)designUIPanel();
   // A fleet battle's maps laid over its 3D view run the world; the view waits underneath.
-  if(trial.on&&voy.orders&&voy.open&&trial.rts&&voy.over3d&&view&&!renderHealth.lost&&!renderRetryTimer){try{if(view&&!renderHealth.lost&&!renderRetryTimer)trialLoop(now);if(now-(voy.hudAt||0)>250){voy.hudAt=now;voyRenderSide(true);}}catch(e){renderingFailed(e);}requestAnimationFrame(loop);return;}/* 2026-12-02 the command window: the view runs the world, the panel follows it */
+  if(trial.on&&voy.orders&&voy.open&&trial.rts&&voy.over3d&&view&&!renderHealth.lost&&!renderRetryTimer){try{if(view&&!renderHealth.lost&&!renderRetryTimer)trialLoop(now);}catch(e){renderingFailed(e);}try{if(now-(voy.hudAt||0)>250){voy.hudAt=now;voyRenderSide(true);}}catch(e){console.error(e);}requestAnimationFrame(loop);return;}/* 2026-12-02 the command window: the view runs the world, the panel follows it */
   if(trial.on&&voy.orders&&voy.open&&trial.rts){try{voyLoop(now);}catch(e){console.error(e);}trial.last=0;requestAnimationFrame(loop);return;}
   if(trial.on){try{if(view&&!renderHealth.lost&&!renderRetryTimer)trialLoop(now);}catch(e){renderingFailed(e);}requestAnimationFrame(loop);return;}
   if(voy.open){try{voyLoop(now);}catch(e){console.error(e);}requestAnimationFrame(loop);return;}
@@ -4536,7 +4536,7 @@ function attachControls(canvas) {
     if (mode === 'pinch' && ptrs.size >= 2) {
       const [a, b] = [...ptrs.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      view.cam.r = Math.max(20, Math.min(400000, view.cam.r * pinch.d / Math.max(1, d)));
+      view.cam.r = Math.max(20, Math.min(trialZoomMax(), view.cam.r * pinch.d / Math.max(1, d)));
       pan(mx - pinch.mx, my - pinch.my);
       pinch = {d, mx, my}; requestDraw(); return;
     }
@@ -4569,7 +4569,7 @@ function attachControls(canvas) {
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); if(mode==='cutter')cutterDragEnd(true); if(mode==='verts')veDragEnd(true); if(mode==='item'||mode==='itemPending')dragItemEnd(true); if (!ptrs.size) {mode = null;previewInput(false);} });
   canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !ptrs.size) clearHover(); });
-  canvas.addEventListener('wheel', e => { cancelQueuedHover();previewInput(); e.preventDefault(); view.cam.r = Math.max(20, Math.min(400000, view.cam.r * (1 + Math.sign(e.deltaY) * Math.min(0.25, Math.abs(e.deltaY) * 0.0015)))); requestDraw(); }, {passive: false});
+  canvas.addEventListener('wheel', e => { cancelQueuedHover();previewInput(); e.preventDefault(); view.cam.r = Math.max(20, Math.min(trialZoomMax(), view.cam.r * (1 + Math.sign(e.deltaY) * Math.min(0.25, Math.abs(e.deltaY) * 0.0015)))); requestDraw(); }, {passive: false});
   function pan(dx, dy) {
     const m = view.matrices(), V = m.V, h = canvas.clientHeight || 1;
     const k = 2 * view.cam.r * Math.tan(view.cam.fov / 2) / h;
@@ -8223,6 +8223,8 @@ function trialCardHTML(side){
 // Watching a battle, the range follows the ship in view and reaches out to take in the fight.
 // v21 The fixed pads (60 m, 4 km) suit ships; under 200 m they shrink with the length, so a starfighter's camera sits a few lengths away.
 const trialCamPad=L=>C.clamp(L/200,.02,1);
+// 2026-12-02 (high-effort review) How far the wheel, a pinch or the pad may pull the eye back: 400 km, or as far as the fleet view reaches.
+const trialZoomMax=()=>Math.max(400000,trial.on&&trial.spectate&&trial.specCam==='fleet'?(trial.fleetSpan||0)*12:0);
 const trialCamRange=r=>{const L=trial.spectate&&trial.camLen?trial.camLen:trial.p.len,k=trialCamPad(L);return C.clamp(r,L*.45+60*k,trial.spectate?Math.max(L*12+6000*k,60000*k,trial.specCam==='fleet'?(trial.fleetSpan||0)*12:0/* 2026-12-02 the fleet view pulls back as far as the fleet is spread */):L*10+4000*k);};
 // Runtime wing state is independent of the saved design. A flown battle ship uses
 // its battle state so heat, damage jams and manual orders have one source of truth.
@@ -9004,7 +9006,7 @@ function trialMarkers(){
  const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=hud.getBoundingClientRect(),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
  if(trial.jump?.phase!=='tunnel'&&!trial.jump?.follow){
   for(const t of trial.targets)if(t.alive&&!t.ship)items.push({id:'d'+t.id,pos:t.pos,cls:'',t});
-  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null)continue;if(B.rts&&!voy3DSeen(u)){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
+  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null)continue;if(B.rts&&B.spectate&&!voy3DSeen(u)){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
   // v22 the squadrons in the air, a chevron each: tap one to ride with it (its wing is then drawn craft by craft)
   if(B?.spectate&&!B.left&&B.cf?.sqPos)for(const [id,x] of B.cf.sqPos){const s=x.s;if(!s||s.n<=0||B.followSq===id)continue;if(tv.len(tv.sub(x.pos,trial.P))>60000)continue;items.push({id:'q'+id,pos:x.pos,cls:'sq '+(x.team?'foe':'ally'),sq:true,lab:dist=>`${x.team?'敵':'友'} ${s.name} ${s.n}機 · ${dist} km`});}}
  if(trial.pat&&trial.jump?.phase!=='tunnel')patrolMarks(items);
@@ -10820,7 +10822,7 @@ function spaceDrawUnits(){
  for(const u of B.b.units){if(u.manual||u.dead||u.hidden||skip?.has(u.id))continue;
   // (in a fleet battle, a ship whose turn to come out of hyperspace has not yet come is not there)
   if(B.rts&&u.warp&&u.warp.t<0)continue;
-  if(B.rts&&!voy3DSeen(u))continue;/* 2026-12-02 an enemy the player's side holds no fix on is not drawn (the tactical map never showed it where it is) */
+  if(B.rts&&B.spectate&&!voy3DSeen(u))continue;/* 2026-12-02 an enemy the player's side holds no fix on is not drawn (the tactical map never showed it where it is) */
   let w=spaceWorld(u),stretch=1,flash=0;const R=spaceRotU(B.E,u),f=trialCol(R,0);
   // A ship dropping out of hyperspace, timed on the battle's clock (or, watching a fleet battle, the screen's).
   const aw=B.rts?B.arrive?.get(u.id):null,tt=B.rts?(aw?aw.t:null):u.warp?(u.warp.at!=null?u.warp.t-u.warp.at:u.warp.t):null;
@@ -12271,7 +12273,7 @@ function padScope() {
 function padLook(ax, dt, zoom) {
   if (!view) return;let moved = false;
   if (ax.lookX || ax.lookY) { view.cam.th += ax.lookX * PAD_LOOK * dt; view.cam.ph = Math.max(0.0006, Math.min(Math.PI - 0.02, view.cam.ph + ax.lookY * PAD_LOOK * dt)); moved = true; }
-  if (zoom) { view.cam.r = Math.max(20, Math.min(400000, view.cam.r * Math.exp(-zoom * PAD_ZOOM * dt))); moved = true; }
+  if (zoom) { view.cam.r = Math.max(20, Math.min(trialZoomMax(), view.cam.r * Math.exp(-zoom * PAD_ZOOM * dt))); moved = true; }
   if (moved) requestDraw();
 }
 const padTrig = (btn, th) => (btn.trigR > th ? btn.trigR : 0) - (btn.trigL > th ? btn.trigL : 0);
@@ -14474,7 +14476,7 @@ function voyGo(where) {
  if (where === 'side') { voy.side = !voy.side; voyRenderSide(); voyRenderHud(); setTimeout(voyMapResize, 30); return; }
  if (where === 'quit') { voyConfirmQuit(); return; }
  if (where.startsWith('tac:')) {
-  const sys = +where.slice(4);if (voy.screen === 'tac' && voy.tac.sys === sys) return;voy.tac = {sys, c: [0, 0], mpp: 300, fitted: false};voy.cmd = null;voy.tab = 'ships';voy.sel.units = [];voy.sel.foe = null;voy.sel.dest = null;voy.split = false;
+  const sys = +where.slice(4);if (voy.over3d && sys !== trial.rts?.sys) voyOver3D(false);/* the window is the watched system's alone */if (voy.screen === 'tac' && voy.tac.sys === sys) return;voy.tac = {sys, c: [0, 0], mpp: 300, fitted: false};voy.cmd = null;voy.tab = 'ships';voy.sel.units = [];voy.sel.foe = null;voy.sel.dest = null;voy.split = false;
   // The selected task group stays selected if it is in the battle; else the first of ours there.
   const g = voySelGroup(), c = voySelCtg();if (!(g && voyGroupIn(g, sys)) && !(!g && c && voyCtgGroups(c).some(x => voyGroupIn(x, sys)))) { const h = [...w.groups.values()].find(x => x.side === 0 && voyGroupIn(x, sys)); voy.sel.group = h?.id || null; voy.sel.ctg = h ? R.ctgOf(w, h)?.id || null : null; }
   voy.battleAlert = null;voyShow('tac');
@@ -14725,7 +14727,7 @@ function voyOrdersOpen(where) {
  // A battle where the view is goes straight to its tactical map; otherwise the operational map.
  // 2026-12-02 (handoff 2026-11-20 §10: 俯瞰する操作可能なカメラ視点に艦隊指揮のウィンドウが出る形) With no map asked for, the command panel of the
  // system on show comes up as a window over the 3D view: the view keeps running under it, and ships are picked and sent in the view itself.
- const here = !where && f && f.sys != null && !trial.jump?.follow && R.systemUnits(voy.w, f.sys).some(u => u.side === 0) ? f.sys : null;
+ const here = !where && f && f.sys != null && f.sys === trial.rts?.sys && !trial.jump?.follow && R.systemUnits(voy.w, f.sys).some(u => u.side === 0) ? f.sys : null;
  voyOver3D(here != null);
  if (!where) where = here != null ? 'tac:' + here : f && f.side === 0 && f.sys != null && !trial.jump?.follow && voy.w.battles.has(f.sys) ? 'tac:' + f.sys : 'ops';
  if (where === 'tac:' + voy.tac.sys && voy.tac.sys != null) voyShow('tac');else voyGo(where);
@@ -14734,7 +14736,7 @@ function voyOrdersOpen(where) {
 // 2026-12-02 Taps in the 3D view while the command window is open (handoff 2026-11-20 §10: 選択・移動・攻撃などの命令は、3D 上のタップと指揮の窓で出す).
 // A ship: the same as a tap on it on the tactical map (voyTapUnit: pick its task group, then the ship; or the target of the order in hand).
 // An enemy the player's side has not found cannot be picked.
-function voy3DTapUnit(u) { if (!u || !R.alive(u) || (u.side !== 0 && !voyContactPos(u))) return false; const hit = voyTapUnit(u); voyRenderSide(); return hit; }
+function voy3DTapUnit(u) { if (!u || !R.alive(u) || u.sys !== voy.tac.sys || u.sys !== trial.rts?.sys || (u.side !== 0 && !voyContactPos(u))) return false; const hit = voyTapUnit(u); voyRenderSide(); return hit; }
 // A point of the view: the nearest ship within reach of the finger; else, for a move or a patrol in hand, the point of the battle plane under it.
 function voy3DTap(px, py) {
  const B = trial.battle, w = voy.w;if (!B?.spectate || !view || !w || voy.screen !== 'tac' || trial.jump?.follow || voy.tac.sys !== trial.rts?.sys) return;
@@ -14751,12 +14753,15 @@ function voy3DTap(px, py) {
  if (voy.sel.units.length) voy.sel.units = [];else { voy.sel.group = null; voy.sel.ctg = null; }voy.sel.foe = null;voyRenderSide();
 }
 // What the player's side may see of a ship in the watched battle: its own ships, and enemies it holds a fix on.
+// Whom the view may be put on: the player's ships, enemies it holds a fix on, anyone in a battle the player has no ship in (high-effort review: choosing a ship to
+// follow showed an unfound enemy where it is).
+function voySpecCan(u) { return !!u && (u.side === 0 || voyContactFix(u) || !R.systemUnits(voy.w, u.sys).some(x => x.side === 0 && R.alive(x))); }
 function voy3DSeen(u) { const B = trial.battle; return !voy.w || u.side === 0 || voyContactFix(u) || (B?.spectate && u.id === B.follow)/* the ship the view is on */ || !R.systemUnits(voy.w, u.sys).some(x => x.side === 0 && R.alive(x))/* a battle the player has no ship in is watched as it is */; }
 // The command window over the 3D view (on), or the maps over the whole screen (off).
 function voyOver3D(on) { voy.over3d = !!on; $('#voyage').classList.toggle('over3d', !!on); }
 // 3D視点: back to the view.
 function voyOrdersClose() {
- if (!voy.orders) return;voy.orders = false;voy.cmd = null;voyOver3D(false);$('#voyage').hidden = true;$('#voySheet').hidden = true;voyToast(false);trial.last = 0;
+ if (!voy.orders) return;voy.orders = false;voy.cmd = null;voy.sidePause = false;voyOver3D(false);$('#voyage').hidden = true;$('#voySheet').hidden = true;voyToast(false);trial.last = 0;
  if (voy3D()) voySpectateHudUpdate(true);
 }
 
@@ -15390,7 +15395,7 @@ function voySpectateSwitch(u) {
 }
 function voySpectateNext(dir) {
  const {w, sys} = trial.rts, B = trial.battle, side = voy.specSide || 'all';
- const us = R.systemUnits(w, sys).filter(u => R.alive(u) && !u.warp && (side === 'all' || (side === 'own') === (u.side === 0))).sort((a, b) => a.side - b.side || b.p.len - a.p.len || (a.id > b.id ? 1 : -1));
+ const us = R.systemUnits(w, sys).filter(u => R.alive(u) && !u.warp && voySpecCan(u) && (side === 'all' || (side === 'own') === (u.side === 0))).sort((a, b) => a.side - b.side || b.p.len - a.p.len || (a.id > b.id ? 1 : -1));
  if (!us.length) return null;const i = us.findIndex(u => u.id === B.follow);return us[(((i < 0 ? 0 : i + dir) % us.length) + us.length) % us.length];
 }
 // v22 Following a squadron (中隊) in the view: its wing (飛行隊) is drawn craft by craft, the camera rides at its lead's
@@ -15549,7 +15554,7 @@ function voySpectateCmd(c) {
  else if (c === 'cam') { if (trial.specCam === 'chase') trial.specCam = 'free'; else if (trial.specCam === 'free') voyFleetCam(); else { trial.specCam = 'chase'; if (view) { view.cam.r = trialCamRange(trial.camLen * 1.7 + 320); view.cam.ph = TRIAL_CAM_PH; trial.camF = null; } } }
  else if (c === 'fleetcam') voyFleetCam();
  else if (c.startsWith('speed:')) { voy.speed = +c.slice(6) || 0; if (voy.speed) voy.lastSpeed = voy.speed; }
- else if (c.startsWith('follow:')) { if (trial.jump?.follow) return; const u = w.units.get(c.slice(7)); if (u && R.alive(u)) { B.followSq = null; voySpectateFollow(u, true); } }
+ else if (c.startsWith('follow:')) { if (trial.jump?.follow) return; const u = w.units.get(c.slice(7)); if (u && R.alive(u) && voySpecCan(u)) { B.followSq = null; voySpectateFollow(u, true); } }
  voySpectateHudUpdate(true);
 }
 // Keys in the 3D view: Space pauses, 1–5 set the clock, M (or Esc) opens the
@@ -15648,7 +15653,7 @@ function vtutQ(sel) { for (const q of Array.isArray(sel) ? sel : [sel]) for (con
 // The maps over the 3D view, then the map wanted: 'ops', 'tac' (any system) or a system's tactical map.
 function vtutMaps(want) {
  if (voy3D() && !voy.orders) return {sel: '#trialHud [data-spec=orders]', hint: '「命令」を押して地図を開く'};
- if (want === 'ops' && voy.screen !== 'ops') return {sel: '#voyHud [data-vgo=ops]', hint: '「作戦図」を押す'};
+ if (want === 'ops' && voy.screen !== 'ops') return {sel: ['#voyHud [data-vgo=ops]', '#voySide .vs-winbar [data-vgo=ops]'/* 2026-12-02 the command window's own button */], hint: '「作戦図」を押す'};
  if (want === 'tac' && voy.screen !== 'tac') return {sel: '#voyHud [data-vgo^="tac:"]', hint: '「戦術図」を押す'};
  if (typeof want === 'number' && !(voy.screen === 'tac' && voy.tac.sys === want)) return {sel: [`#voyHud .vh-maps [data-vgo="tac:${want}"]`, `#voySide [data-vgo="tac:${want}"]`, `#voyHud [data-vgo="tac:${want}"]`], hint: '「戦術図」を押す'};
  return null;
@@ -16165,7 +16170,7 @@ window.addEventListener('ks-language-change',()=>{
  for(const k of Object.keys(GMAP))if(GMAP[k].root?.isConnected)gmApply(k);
  if(voy.screen==='setup' && !document.activeElement?.matches('[data-obname]')){voyRenderSetup();if(voy.setup?.editing)voyOrbatSheet();}
 });
-function bindVoyage() { voyDraftLoad().then(d => { if (!voy.setup) voy.draft = d; });voyStorePrime(); voyBindSetup(); voyBindMap(); document.addEventListener('click', e => { const hb = e.target.closest('[data-vhit],[data-vhitplay],[data-vhitclose]'); if (hb) { if (hb.dataset.vhit) { const [id, i] = hb.dataset.vhit.split(':'); voyHitReplay(id, +i); } else if ('vhitplay' in hb.dataset && voy.replay) voy.replay.t0 = performance.now(); else { $('#voySheet').hidden = true; voy.replay = null; } return; } if (trial.spectate) { const sb = e.target.closest('[data-spec]'); if (sb) { voySpectateCmd(sb.dataset.spec); return; } const mk = e.target.closest('.th-tmark'); if (mk?.dataset.tmark?.startsWith('u')) { if (voy.orders && voy.over3d) { voy3DTapUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); return; }/* 2026-12-02 with the command window open a ship's mark picks it (or names it the target of the order in hand) */ voySpectateCmd('follow:' + mk.dataset.tmark.slice(1)); return; } if (mk?.dataset.tmark?.startsWith('q')) { voySpectateCmd('sq:' + mk.dataset.tmark.slice(1)); return; } } const b = e.target.closest('[data-voyopen]'); if (b) { e.preventDefault(); voyOpenWithCurrent(); } }); window.__voy = {voy, R, fed, sbox: {of: voyScenarioOf, apply: voyApplyScenario, exportJSON: voyScenarioExport, importJSON: voyScenarioImport, render: voyRenderSetup, start: voyStartBattle, camp: {slots: campSlots, save: campSave}}, open: voyOpen, pilot: voyPilot, go: voyGo, spectate: voySpectate, step: voySpectateStep, pilotStep: voyPilotStep, tap: voyMapTap, follow: voySpectateSwitch, tut: voyTutStart, vtut, vtutGo, load: {show: loadShow, hide: loadHide, shots}, boardFx: (w, sys, dt) => voyBoardFx(w, sys, dt), fxStep: (dt, n = 1) => { for (let i = 0; i < n; i++) { trialWrecksStep(dt); trialFxStep(dt); } }}; }
+function bindVoyage() { voyDraftLoad().then(d => { if (!voy.setup) voy.draft = d; });voyStorePrime(); voyBindSetup(); voyBindMap(); document.addEventListener('click', e => { const hb = e.target.closest('[data-vhit],[data-vhitplay],[data-vhitclose]'); if (hb) { if (hb.dataset.vhit) { const [id, i] = hb.dataset.vhit.split(':'); voyHitReplay(id, +i); } else if ('vhitplay' in hb.dataset && voy.replay) voy.replay.t0 = performance.now(); else { $('#voySheet').hidden = true; voy.replay = null; } return; } if (trial.spectate) { const sb = e.target.closest('[data-spec]'); if (sb) { voySpectateCmd(sb.dataset.spec); return; } const mk = e.target.closest('.th-tmark'); if (mk?.dataset.tmark?.startsWith('u')) { if (voy.orders && voy.over3d) { voy3DTapUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); return; }/* 2026-12-02 with the command window open a ship's mark picks it (or names it the target of the order in hand) */ voySpectateCmd('follow:' + mk.dataset.tmark.slice(1)); return; } if (mk?.dataset.tmark?.startsWith('q')) { if (voy.orders && voy.over3d) return; voySpectateCmd('sq:' + mk.dataset.tmark.slice(1)); return; } } const b = e.target.closest('[data-voyopen]'); if (b) { e.preventDefault(); voyOpenWithCurrent(); } }); window.__voy = {voy, R, fed, sbox: {of: voyScenarioOf, apply: voyApplyScenario, exportJSON: voyScenarioExport, importJSON: voyScenarioImport, render: voyRenderSetup, start: voyStartBattle, camp: {slots: campSlots, save: campSave}}, open: voyOpen, pilot: voyPilot, go: voyGo, spectate: voySpectate, step: voySpectateStep, pilotStep: voyPilotStep, tap: voyMapTap, follow: voySpectateSwitch, tut: voyTutStart, vtut, vtutGo, load: {show: loadShow, hide: loadHide, shots}, boardFx: (w, sys, dt) => voyBoardFx(w, sys, dt), fxStep: (dt, n = 1) => { for (let i = 0; i < n; i++) { trialWrecksStep(dt); trialFxStep(dt); } }}; }
 
 // ============================================================
 // v23 任務 (mission): one fleet of the player's navy kept from one
