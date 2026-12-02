@@ -62,3 +62,23 @@ test('left to itself, a group whose line a moon bars comes in beside the moon, a
  g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);const t=u.pos[0]*dir[0]+u.pos[2]*dir[2],lat=u.pos[0]*right[0]+u.pos[2]*right[2];
  assert.ok(Math.abs(t-70000)<2000,'at its usual 70 km: '+t);assert.ok(Math.abs(lat)>=m.radius*(1+R.HYPER_SPACE.moonMargin),'beside the moon: '+lat);assert.equal(u.emergencyStop,undefined);
 });
+test('from every lane of the three moon systems a group at rest on the primary\'s side gets away',()=>{
+ // physics re-review 2026-12-02: also where the jump vector points back into the barred half
+ const rows=[];for(const region of ['yavin','endor','ajankloss']){const probe=world(region),links=probe.w.sector.systems[probe.home].links.map(i=>probe.w.sector.edges[i]).map(q=>q.a===probe.home?q.b:q.a);
+  for(const other of links){const {w,u,e,g,h,home,scene}=world(region);put(w,h,e,other,[0,0,0]);put(w,g,u,home,[scene.parentDir[0]*20000,0,scene.parentDir[2]*20000]);if(!R.orderJump(w,g.id,other).ok)continue;
+   const a=w.sector.systems[home].pos,b=w.sector.systems[other].pos,v=C.norm([b[0]-a[0],0,b[1]-a[1]]),into=v[0]*scene.parentDir[0]+v[2]*scene.parentDir[2]>0;
+   let left=false,back=0,was=true;for(let i=0;i<4*1200&&!left;i++){R.tick(w,.25);const bar=u.sys===home&&!g.spool?.burstStarted&&R.jumpBarred(w,u)!=null;if(bar&&!was)back++;was=bar;left=g.transit!=null||g.sys!==home;}
+   rows.push({region,other,into,left,back,t:w.time});}}
+ assert.ok(rows.length>=3);assert.ok(rows.some(r=>r.into),'a lane pointing into the barred half is among them');for(const r of rows){assert.ok(r.left,'left: '+JSON.stringify(r));assert.equal(r.back,0,'never back into the barred half before the burst: '+JSON.stringify(r));}
+});
+test('two groups arriving by the same lane a moon bars stand side by side, not on each other',()=>{
+ const w=R.createWorld({region:'corellia',seed:5,sensors:false,designs:[{key:'a',name:'A',p:copy(P),info:copy(INFO)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0},{design:'a',air:[],ground:[],troops:0}],[{design:'a',air:[],ground:[],troops:0}]]});
+ const home=w.sector.systems.findIndex(s=>s.gal==='corellia'),scene=R.systemScene(w,home),other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0],own=[...w.units.values()].filter(u=>u.side===0),foe=[...w.units.values()].find(u=>u.side===1);
+ assert.ok(own.length>=2);const groups=[];for(const u of own.slice(0,2)){let g=[...w.groups.values()].find(q=>q.units.includes(u.id));if(groups.includes(g)){g=R.splitGroup?R.splitGroup(w,g.id,[u.id]):null;}groups.push(g);}
+ if(groups[0]===groups[1]||!groups[1]){/* one group holds both ships: they are placed by their formation, which is not what this checks */return;}
+ const a=w.sector.systems[other].pos,b=w.sector.systems[home].pos,dir=C.norm([a[0]-b[0],0,a[1]-b[1]]),m=scene.moons[0];m.pos=[scene.center[0]+dir[0]*4e7,scene.center[1],scene.center[2]+dir[2]*4e7];
+ Object.assign(foe,{sys:other,pos:[0,0,0]});w.groups.get(foe.group).sys=other;
+ for(const [i,g] of groups.entries())put(w,g,own[i],other,[i*5000,0,0]);/* both wait in the other system first */
+ for(const g of groups){g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);}
+ const d=C.len(C.sub(own[0].pos,own[1].pos)),right=[-dir[2],0,dir[0]],lat=own.slice(0,2).map(u=>u.pos[0]*right[0]+u.pos[2]*right[2]);assert.ok(d>3000,'apart: '+d);for(const l of lat)assert.ok(Math.abs(l)>=m.radius*(1+R.HYPER_SPACE.moonMargin),'both beside the moon: '+lat);
+});
