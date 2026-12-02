@@ -44,3 +44,20 @@ test('the superlaser reaches the body from the farthest corner of the space (use
  // the trial's planet test takes the larger of the beam's trace and this reach
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');/* 2026-12-02 the reach is worked out per system (trialPlanetReach: the far corner of that system's space, from the surface for a large body); was the constant alone */assert.match(app,/trialPlanetHit\(trace\.origin,trace\.axis,Math\.max\(trace\.distance,trialPlanetReach\(\)/);assert.match(app,/function trialPlanetReach\(\)\{const S=R\.SPACE,r=trialSys\(\)\.planet\.radius\|\|0,far=r>S\.bigBody\?Math\.hypot\(r\+S\.radius,r\+S\.half\)-r:Math\.hypot\(S\.radius,S\.half\);return Math\.max\(C\.SW_COMBAT\.slaser\.planetRange\|\|0,far\);\}/);
 });
+// 2026-12-02 A scene with no body (the user's table: Terminus is a route junction, the Kaliida Nebula open space in a nebula).
+test('a scene with no body: the disc is centred on the battle plane, one layer, no altitude bars a jump, no body bars the arrival line, a powerless ship does not fall',()=>{
+ assert.equal(R.sceneNoBody('terminus'),true);assert.equal(R.sceneNoBody('kaliida'),true);assert.equal(R.sceneNoBody('kuat'),false);assert.equal(R.sceneNoBody('bespin'),false);assert.equal(R.sceneNoBody('yavin'),false);assert.equal(R.sceneNoBody(null),false);
+ assert.equal(JSON.stringify(G.SYSTEMS.map(s=>s.key).filter(R.sceneNoBody).sort()),JSON.stringify(['kaliida','terminus']));
+ for(const key of ['terminus','kaliida']){const {w,sys,scene}=world(key);
+  assert.equal(scene.noBody,true,key);assert.deepEqual([...scene.center],[0,0,0]);assert.equal(scene.bodyRadius,0);assert.equal(scene.radius,5e7);assert.equal(scene.half,2e7);assert.equal(scene.moons.length,0);
+  assert.equal(scene.layers.length,1);assert.equal(R.spaceLayer(scene,[0,0,0]).key,'deep');assert.equal(R.spaceLayer(scene,[4e7,1e7,0]).key,'deep');
+  assert.equal(R.spaceInside(scene,[0,1.9e7,0]),true);assert.equal(R.spaceInside(scene,[0,-1.9e7,0]),true,'as far down as up');assert.equal(R.spaceInside(scene,[0,2.1e7,0]),false);
+  const line=R.arrivalLine(w,0,sys,[1,0,0],0);assert.equal(line.blocks.some(b=>b.kind==='body'),false);assert.equal(line.min,-line.edge,'the line runs through the middle');}
+ // a ship that has lost its power: over Kuat it falls and is lost, at Terminus it drifts
+ const fate=region=>{const p=JSON.parse(JSON.stringify(vm.runInContext('YardFleetData.designs.cr90.p',cx))),w=R.createWorld({region,seed:5,sensors:false,designs:[{key:'a',name:'A',p,info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'a',air:[],ground:[],troops:0}]]});
+  const [u,e]=[...w.units.values()],sys=w.sector.systems.findIndex(s=>s.gal===region);assert.ok(sys>=0,region);for(const q of w.groups.values()){q.sys=sys;q.inbound=null;q.order={type:'hold'};}Object.assign(e,{sys,pos:[-4e7,0,0],velocity:[0,0,0],warp:null,jump:null});Object.assign(u,{sys,pos:[0,0,0],velocity:[0,0,0],warp:null,jump:null});
+  {const sc=R.systemScene(w,sys),at=u.pos;u.pos=[0,sc.center[1]+sc.bodyRadius+5e4,0];assert.equal(R.jumpBarred(w,u),R.sysNoBody(w,sys)?null:'low-altitude',region+': 50 km from the centre of a scene with no body is not a low altitude');u.pos=at;}
+  u.out=true;u.lift=0;for(let i=0;i<8&&!u.dead;i++)R.tick(w,.25);return {dead:!!u.dead,fate:u.fate||null,y:u.pos[1]};};
+ const over=fate('kuat'),deep=fate('terminus');assert.ok(over.dead||over.y<-.1,'over a planet a ship without power falls (2 s): '+JSON.stringify(over));assert.equal(deep.dead,false,'with no body it is not: '+JSON.stringify(deep));assert.equal(deep.y,0);
+ const k=world('kuat');assert.equal(k.scene.noBody,false);assert.equal(R.arrivalLine(k.w,0,k.sys,[1,0,0],0).blocks.some(b=>b.kind==='body'),true);
+});

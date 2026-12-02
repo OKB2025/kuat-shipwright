@@ -8540,12 +8540,12 @@ function trialStep(dt){
  const om=tv.add(tv.add(tv.scale(a.f,trial.w[0]),a.u,-trial.w[1]),a.r,trial.w[2]),mag=tv.len(om);
  if(mag>1e-9){const ax=tv.scale(om,1/mag),ang=mag*dt;trial.R=trialFrame(trialRot(a.f,ax,ang),trialRot(a.u,ax,ang));}
  // The shared integrator applies finite paid thrust and mass-dependent drag.
- const f=trialCol(trial.R,0),lift=unit?C.liftStep(unit,dt):1/* v30 stepped every step, so it comes back with the power (reviews 2026-11-19) */,acceleration=unit?.out?tv.scale(C.planetGravity({center:[0,0,0],radius:trialSys().planet.radius},trial.P),1-lift)/* v30 the planet's gravity, as far as the lift has faded */:tv.scale(f,Math.sign(command)*Math.max(0,motion.acc)*trial.mainThrustShare),falling=!!unit?.out&&lift<1&&!!C.liftPowerless?.(unit),vFall=falling?tv.add(trial.V,acceleration,dt):null,next=falling?{velocity:vFall,displacement:tv.scale(vFall,dt)}/* user decision 2026-11-19「他の艦に合わせる」: a hull without power falls freely as its lift fades, without the resistance that bounds a ship under way, as C.planetFall has it for every other ship */:C.integratePropulsionMotion(unit,trial.V,acceleration,dt,{forward:f});
+ const f=trialCol(trial.R,0),lift=unit?C.liftStep(unit,dt):1/* v30 stepped every step, so it comes back with the power (reviews 2026-11-19) */,acceleration=unit?.out?trialSys().noBody?[0,0,0]:tv.scale(C.planetGravity({center:[0,0,0],radius:trialSys().planet.radius},trial.P),1-lift)/* v30 the planet's gravity, as far as the lift has faded */:tv.scale(f,Math.sign(command)*Math.max(0,motion.acc)*trial.mainThrustShare),falling=!trialSys().noBody&&!!unit?.out&&lift<1&&!!C.liftPowerless?.(unit),vFall=falling?tv.add(trial.V,acceleration,dt):null,next=falling?{velocity:vFall,displacement:tv.scale(vFall,dt)}/* user decision 2026-11-19「他の艦に合わせる」: a hull without power falls freely as its lift fades, without the resistance that bounds a ship under way, as C.planetFall has it for every other ship */:C.integratePropulsionMotion(unit,trial.V,acceleration,dt,{forward:f});
  // v24 Turning, speeding up and braking throw the batteries' aim off (C.AIM_MODEL), read on the next gunnery step.
  if(C.aimMotion)trial.aimMotion=C.aimMotion(Math.max(...[0,1,2].map(i=>Math.abs(trial.w[i])/Math.max(1e-6,max[i]||0))),motion.acc0>0?tv.len(acceleration)/motion.acc0:0);
  trial.V=next.velocity;trial.P=tv.add(trial.P,next.displacement);trial.t+=dt;trial.thrust=trialMainOutput(unit);trial.engF=trial.thrust;
  const up=tv.norm(trial.P),floor=trialSys().planet.radius+trialSys().floor;trial.warn='';
- if(tv.len(trial.P)<floor){trial.P=tv.scale(up,floor);const vr=tv.dot(trial.V,up);if(vr<0)trial.V=tv.add(trial.V,up,-vr);trial.warn='大気圏上層：これ以上は降下できません';}
+ if(trialSys().noBody);else if(tv.len(trial.P)<floor){trial.P=tv.scale(up,floor);const vr=tv.dot(trial.V,up);if(vr<0)trial.V=tv.add(trial.V,up,-vr);trial.warn='大気圏上層：これ以上は降下できません';}
  else if(tv.len(trial.P)<floor+20000)trial.warn='大気圏に接近中';
  trial.vf=tv.dot(trial.V,f);
  const d=trial.dust,H=d.H,mv=tv.scale(trial.V,dt);for(let i=0;i<d.pos.length;i+=3)for(let j=0;j<3;j++){let x=d.pos[i+j]-mv[j];if(x>H)x-=2*H*Math.ceil((x-H)/(2*H));else if(x<-H)x+=2*H*Math.ceil((-H-x)/(2*H));d.pos[i+j]=x;}
@@ -8975,7 +8975,7 @@ function trialLoop(now){
  // The stars stretch around the direction of travel; the tunnel covers them.
  const j=trial.jump,dir=j?.dir||trialCol(trial.R,0),hk=trialTunnelK(j);
  const hyper=tunnel?{dir,time:j.t,k:hk}:null,sky={dir,s:trialStreak(),k:1};
- if(view.draw({fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle,planet:hk>=1?null:trialPlanet(),hyper,sky,noDust:trialFast()||tunnel})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
+ if(view.draw({fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle,planet:hk>=1||trialSys().noBody?null:trialPlanet(),hyper,sky,noDust:trialFast()||tunnel})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
  trialAdaptScale(real);if(dt>0)shotTick(now);
  const hud=$('#trialHud'),fl=hud?.querySelector('[data-th="flash"]'),hf=hud?.querySelector('[data-th="hit"]');if(fl)fl.style.opacity=trial.flash.toFixed(3);if(hf)hf.style.opacity=(trial.hitFlash*.8).toFixed(3);
  trialMarkers();trialCockpitHud();if(trial.battle)hitcamStep(now);
@@ -9370,7 +9370,7 @@ function trialCommand(cmd){
 // systems keep their planets and suns; the others take their sun from their name.
 const SYSTEMS={};
 for(const g of Galaxy.SYSTEMS){const v=g.v,ring=v.ring||null,alt=v.alt||Math.round(C.clamp(v.r*.027,120000,190000)),h=Galaxy.hash(g.key),az=(h%3600)/3600*Math.PI*2,el=.36+((h>>>12)%100)/100*.18;
- SYSTEMS[g.key]={key:g.key,name:g.name,note:g.note,short:g.short,region:g.region,planet:{radius:v.r,kind:v.k,axis:(v.axis||(ring?[-Math.cos(20*Math.PI/180),Math.sin(20*Math.PI/180),0]:[0,0,1])).slice(),ring,ringName:v.ringName||null,look:v.look||null},altitude:alt,floor:v.fl||Math.round(alt*.28),sun:(v.sun||[Math.cos(az),el,Math.sin(az)]).slice(),map:g.at,star:v.star?{name:v.star.name,kind:v.star.kind,ang:v.star.ang,color:v.star.color.slice()}:null};}
+ SYSTEMS[g.key]={key:g.key,noBody:Rts.sceneNoBody(g.key)/* 2026-12-02 a scene with no body (Terminus, the Kaliida Nebula): no planet is drawn, nothing pulls and nothing stops a descent */,name:g.name,note:g.note,short:g.short,region:g.region,planet:{radius:v.r,kind:v.k,axis:(v.axis||(ring?[-Math.cos(20*Math.PI/180),Math.sin(20*Math.PI/180),0]:[0,0,1])).slice(),ring,ringName:v.ringName||null,look:v.look||null},altitude:alt,floor:v.fl||Math.round(alt*.28),sun:(v.sun||[Math.cos(az),el,Math.sin(az)]).slice(),map:g.at,star:v.star?{name:v.star.name,kind:v.star.kind,ang:v.star.ang,color:v.star.color.slice()}:null};}
 for(const s of Object.values(SYSTEMS))if(s.planet?.axis){const l=Math.hypot(...s.planet.axis)||1;s.planet.axis=s.planet.axis.map(x=>x/l);}
 for(const s of Object.values(SYSTEMS)){const l=Math.hypot(...s.sun);s.sun=s.sun.map(x=>x/l);}
 const trialSys=()=>SYSTEMS[trial.sysKey]||SYSTEMS.coruscant;
@@ -10373,11 +10373,11 @@ function trialSwSoloFire(u,selection=trial.swSelect??'all'){
 // their values (nothing else in the flight depends on the planet's body).
 const PLANET_BLAST={hold:1.2,shrink:.9,life:45};
 function trialPlanetHit(origin,axis,range){
- if(trial.battle||trial.planetGone===trialSys().key)return null;const R=trialSys().planet.radius;if(!(R>0))return null;
+ if(trial.battle||trialSys().noBody||trial.planetGone===trialSys().key)return null;const R=trialSys().planet.radius;if(!(R>0))return null;
  const b=tv.dot(origin,axis),c=tv.dot(origin,origin)-R*R,D=b*b-c;if(D<0)return null;const t=-b-Math.sqrt(D);return t>0&&t<=range?t:null;
 }
 function trialPlanetDestroy(point,axis){
- if(trial.planetBlast||trial.planetGone===trialSys().key)return;const R=trialSys().planet.radius,rnd=()=>tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),ax=tv.norm(axis),v=tv.norm(Math.abs(ax[1])<.9?tv.cross(ax,[0,1,0]):tv.cross(ax,[1,0,0])),v2=tv.cross(ax,v);
+ if(trial.planetBlast||trialSys().noBody||trial.planetGone===trialSys().key)return;const R=trialSys().planet.radius,rnd=()=>tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),ax=tv.norm(axis),v=tv.norm(Math.abs(ax[1])<.9?tv.cross(ax,[0,1,0]):tv.cross(ax,[1,0,0])),v2=tv.cross(ax,v);
  trial.planetBlast={age:0,R,point:point.slice(),ax,v,v2,fire:Array.from({length:420},()=>({d:rnd(),k:.35+.65*Math.random()})),debris:Array.from({length:320},()=>({d:rnd(),v:.08+.5*Math.random()*Math.random(),s:.012+.03*Math.random()}))};
  trial.planetGone=trialSys().key;trial.flash=1;sndAt(sndPick('ship_breakup','explosion_large'),trial.P,{gain:1.5,pitch:.35,near:1e9,far:2e9});setTimeout(()=>{if(trial.on)sndAt(sndPick('wreck_boom','explosion_large'),trial.P,{gain:1.5,pitch:.3,near:1e9,far:2e9});},900);
  toast(`${trialSys().name||'惑星'}を破壊しました`);
@@ -10778,7 +10778,7 @@ function spaceStep(dt){
  B.acc+=dt;B.orderT-=dt;
  while(B.acc>=SPACE_RULES.step){B.acc-=SPACE_RULES.step;if(B.orderT<=0){spaceOrders(b);B.orderT=2;}spaceSync();
   const before=new Map(b.units.map(u=>[u.id,{dead:u.dead,out:u.out}]));
-  const shots=C.fleetTick(b,SPACE_RULES.step,{rules:SPACE_RULES,extra:B.extra,boltGuns:B.me?new Set([B.me.id]):null/* v27 enemy gun fire at the flown ship lands only by the bolts that reach it */,gravity:true,planet:{center:trialApplyT(B.E,tv.scale(B.O,-1)),radius:trialSys().planet.radius}/* v30 the planet in the battle's frame: gravity, lift and the fall of wrecks */,radial:true,onHit:(u,rec)=>{if(u.manual)hitcamOffer(u,rec,'taken');else if(B.me&&String(rec.src)===String(B.me.id))hitcamOffer(u,rec,'dealt');}});B.extra=new Map();spaceShots(shots);
+  const shots=C.fleetTick(b,SPACE_RULES.step,{rules:SPACE_RULES,extra:B.extra,boltGuns:B.me?new Set([B.me.id]):null/* v27 enemy gun fire at the flown ship lands only by the bolts that reach it */,gravity:!trialSys().noBody,planet:trialSys().noBody?null:{center:trialApplyT(B.E,tv.scale(B.O,-1)),radius:trialSys().planet.radius}/* v30 the planet in the battle's frame: gravity, lift and the fall of wrecks */,radial:true,onHit:(u,rec)=>{if(u.manual)hitcamOffer(u,rec,'taken');else if(B.me&&String(rec.src)===String(B.me.id))hitcamOffer(u,rec,'dealt');}});B.extra=new Map();spaceShots(shots);
   spaceBumps(b.bumps);spaceBump(B.me);spaceDockStep(SPACE_RULES.step);trialWingStep(SPACE_RULES.step);trialTargetsRespawn(SPACE_RULES.step);
   // A stationary target put out in the trial stays where and as it was put (hits, bumps and station-keeping do not move it).
   if(B.sandbox)for(const u of b.units)if(u.trialStatic&&u.trialAt&&!u.dead){u.pos=u.trialAt.pos.slice();u.yaw=u.trialAt.yaw;u.velocity=[0,0,0];}
@@ -13774,10 +13774,10 @@ function voyDrawTac(ctx, W, H) {
  const scene = R.systemScene(w, sys);
  const kmText = v => typeof num === 'function' ? num(v) : String(v);
  { const c = P(scene.center), k = 1 / t.mpp, ring = (r, stroke, dash, text) => { const rr = r * k; if (rr < 3) return; if (rr > 8 * Math.max(W, H)) { /* a circle far larger than the view crosses it as a nearly straight line: drawn as its tangent there (no huge coordinates reach the canvas) */ const vx = W / 2 - c[0], vy = H / 2 - c[1], d = Math.hypot(vx, vy), diag = Math.hypot(W, H); if (!(d > 0) || Math.abs(d - rr) > diag) return; const ux = vx / d, uy = vy / d, px = W / 2 + ux * (rr - d), py = H / 2 + uy * (rr - d); ctx.strokeStyle = stroke; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(px - uy * diag, py + ux * diag); ctx.lineTo(px + uy * diag, py - ux * diag); ctx.stroke(); ctx.setLineDash([]); if (text) { ctx.fillStyle = stroke; ctx.font = `600 ${(10 * voy.fz).toFixed(1)}px ` + font; ctx.fillText(text, C.clamp(px, 8, W - 160), C.clamp(py - 4, 14, H - 8)); } return; } ctx.strokeStyle = stroke; ctx.setLineDash(dash); ctx.beginPath(); ctx.arc(c[0], c[1], rr, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); if (text && rr > 30) { const x = c[0] + rr * .7071, y = c[1] - rr * .7071; if (x > 0 && x < W && y > 12 && y < H) { ctx.fillStyle = stroke; ctx.font = `600 ${(10 * voy.fz).toFixed(1)}px ` + font; ctx.fillText(text, x + 4, y - 3); } } };
-  ctx.lineWidth = 1;if (scene.bodyRadius * k > 3 && scene.bodyRadius * k <= 8 * Math.max(W, H)) { ctx.fillStyle = 'rgba(90,120,150,.10)'; ctx.beginPath(); ctx.arc(c[0], c[1], scene.bodyRadius * k, 0, Math.PI * 2); ctx.fill(); }
-  ring(scene.bodyRadius, 'rgba(150,190,220,.42)', [], scene.focus?.name || w.sector?.systems?.[sys]?.name || '');
+  ctx.lineWidth = 1;if (!scene.noBody && scene.bodyRadius * k > 3 && scene.bodyRadius * k <= 8 * Math.max(W, H)) { ctx.fillStyle = 'rgba(90,120,150,.10)'; ctx.beginPath(); ctx.arc(c[0], c[1], scene.bodyRadius * k, 0, Math.PI * 2); ctx.fill(); }
+  if (!scene.noBody) ring(scene.bodyRadius, 'rgba(150,190,220,.42)', [], scene.focus?.name || w.sector?.systems?.[sys]?.name || '');
   // a layer's top on the battle plane (y = 0, which stands |centre y| over the body's centre): where the altitude over the surface equals it
-  for (const l of scene.layers) if (Number.isFinite(l.top)) ring(Math.sqrt(Math.max(0, (scene.bodyRadius + l.top) ** 2 - scene.center[1] ** 2)), 'rgba(150,190,220,.24)', [5, 6], `${l.name}の上端 ${kmText(l.top / 1000)} km`);
+  if (!scene.noBody) for (const l of scene.layers) if (Number.isFinite(l.top)) ring(Math.sqrt(Math.max(0, (scene.bodyRadius + l.top) ** 2 - scene.center[1] ** 2)), 'rgba(150,190,220,.24)', [5, 6], `${l.name}の上端 ${kmText(l.top / 1000)} km`);
   ring(scene.radius, 'rgba(240,170,70,.5)', [10, 6], '宙域の端');
   for (const m of scene.moons) { const q = P(m.pos), rr = Math.max(3, m.radius * k); if (q[0] < -rr || q[0] > W + rr || q[1] < -rr || q[1] > H + rr) continue; ctx.fillStyle = 'rgba(170,185,200,.5)'; ctx.beginPath(); ctx.arc(q[0], q[1], rr, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(190,210,225,.8)'; ctx.font = `600 ${(10 * voy.fz).toFixed(1)}px ` + font; ctx.fillText(m.name, q[0] + rr + 4, q[1] + 4); } }
  const fr = voyFree(W, H), sc = `1目盛 ${kmText(step / 1000)} km`;ctx.fillStyle = 'rgba(160,200,220,.55)';ctx.font = `600 ${(11 * voy.fz).toFixed(1)}px ` + font;ctx.fillText(sc, 10, fr.y0 + 16 * voy.fz);label.block(8, fr.y0 + 2, 14 + ctx.measureText(sc).width, fr.y0 + 20 * voy.fz);
@@ -15303,7 +15303,7 @@ async function voySpectate(sys, followId) {
 // worlds take a look of their kind from their name.
 function voySysDesc(w, id) {
  const sy = w.sector.systems[id], radius = sy.planet?.radius || 6e6, gal = SYSTEMS[sy.planet?.gal], look = sy.planet?.look || voyWorldLook(sy);
- return {key: 'rts', name: sy.name, note: sy.note || '', short: sy.name, planet: {radius, kind: look?.kind ?? sy.planet?.kind ?? 1, axis: sy.planet?.ring ? [-Math.cos(20 * Math.PI / 180), Math.sin(20 * Math.PI / 180), 0] : gal?.planet.axis || [0, 0, 1], ring: sy.planet?.ring || null, look: look?.look || look || null}, altitude: Math.max(200000, radius * .04), floor: 60000, sun: gal ? gal.sun.slice() : [-0.384, 0.5, 0.776], star: gal?.star ? {...gal.star,color:gal.star.color.slice()} : null, map: [0, 0]};
+ return {key: 'rts', noBody: R.sysNoBody(w, id), name: sy.name, note: sy.note || '', short: sy.name, planet: {radius, kind: look?.kind ?? sy.planet?.kind ?? 1, axis: sy.planet?.ring ? [-Math.cos(20 * Math.PI / 180), Math.sin(20 * Math.PI / 180), 0] : gal?.planet.axis || [0, 0, 1], ring: sy.planet?.ring || null, look: look?.look || look || null}, altitude: Math.max(200000, radius * .04), floor: 60000, sun: gal ? gal.sun.slice() : [-0.384, 0.5, 0.776], star: gal?.star ? {...gal.star,color:gal.star.color.slice()} : null, map: [0, 0]};
 }
 function voyWorldLook(sy) {
  if (sy.planet?.gal || !sy.planet) return null;const h = Galaxy.hash(sy.name), seed = (h % 997) / 13, k = sy.planet.kind;

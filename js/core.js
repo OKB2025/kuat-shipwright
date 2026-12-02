@@ -131515,7 +131515,7 @@ function spoolSequence(w,g){
 const HYPER_SPACE = Object.freeze({minAltitude: 8e4, heat: .85, corridor: 15000, shortOf: 3000, residual: 150, moonMargin: 1, edgeInset: .98, cancelAfter: .5/* ★ s into the burst before it is cut short */});
 function jumpBarred(w, u) {
  if (!u || u.sys == null) return null;const scene = systemScene(w, u.sys);
- if (spaceAltitude(scene, u.pos) <= HYPER_SPACE.minAltitude) return 'low-altitude';
+ if (!scene.noBody && spaceAltitude(scene, u.pos) <= HYPER_SPACE.minAltitude) return 'low-altitude';
  if (scene.parentDir && (u.pos[0] - scene.center[0]) * scene.parentDir[0] + (u.pos[2] - scene.center[2]) * scene.parentDir[2] > 0) return 'primary-side';
  return null;
 }
@@ -131524,7 +131524,7 @@ function jumpBarred(w, u) {
 function arrivalLine(w, side, sys, dir, lat = 0, halfWidth = 0) {
  const scene = systemScene(w, sys), right = [-dir[2], 0, dir[0]], R = scene.radius * HYPER_SPACE.edgeInset, l = clamp(lat, -R * .98, R * .98), edge = Math.sqrt(Math.max(0, R * R - l * l)), blocks = [];
  let min = -edge;
- if (Math.abs(l) <= scene.bodyRadius) { min = Math.max(min, 0); blocks.push({kind: 'body', t: 0}); }
+ if (!scene.noBody && Math.abs(l) <= scene.bodyRadius) { min = Math.max(min, 0); blocks.push({kind: 'body', t: 0}); }
  for (const m of scene.moons) { const rx = m.pos[0] - scene.center[0], rz = m.pos[2] - scene.center[2], t = rx * dir[0] + rz * dir[2], off = rx * right[0] + rz * right[2] - l, keep = m.radius * (1 + HYPER_SPACE.moonMargin); if (Math.abs(off) <= keep && t < edge) { min = Math.max(min, t + keep); blocks.push({kind: 'moon', id: m.id, t: t + keep}); } }
  // a convoy the side knows of: where the side holds it to be (its contact's estimate; its true place only for a side that sees all)
  for (const u of w.units.values()) { if (!alive(u) || u.sys !== sys || u.side === side || pendingWarp(u) || !(contactStage(w, side, u) > 0)) continue; const c = sensorsOn(w) ? contactOf(w, side, u.id) : null, q0 = sensorsOn(w) ? c?.est || c?.pos || null : u.pos; if (!q0) continue; const t = q0[0] * dir[0] + q0[2] * dir[2], off = q0[0] * right[0] + q0[2] * right[2] - l; if (Math.abs(off) <= HYPER_SPACE.corridor + halfWidth && t < edge) { const q = t + HYPER_SPACE.shortOf; if (q > min) { min = q; } blocks.push({kind: 'convoy', id: u.id, t: q}); } }
@@ -132343,7 +132343,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    u.maneuver=0;u.turnK=0;continue;/* v27 the hyperdrive moves the ship; the engines idle */
   }
   // Disabled: the planet pulls it down until it burns up (C.hullFall), unless a beam holds it.
-  if (u.out) { u.engF=0;u.maneuver=0;u._fallTime=w.time;if(u.towedBy||u.boarding){u.lift=Math.max(u.lift??1,1e-3);continue;}/* v30 held by a beam or with a ship fast alongside: it does not fall, and is not counted shot down while held (regression review 2026-11-19) */if(C.planetFall(u,dt,sysPlanet(w,sys),w.rand)||u.lift<=0)lostToGravity(w,sys,u);continue; }
+  if (u.out) { u.engF=0;u.maneuver=0;u._fallTime=w.time;if(u.towedBy||u.boarding){u.lift=Math.max(u.lift??1,1e-3);continue;}/* v30 held by a beam or with a ship fast alongside: it does not fall, and is not counted shot down while held (regression review 2026-11-19) */if(sysNoBody(w,sys))continue;/* 2026-12-02 no body to fall to: it drifts */if(C.planetFall(u,dt,sysPlanet(w,sys),w.rand)||u.lift<=0)lostToGravity(w,sys,u);continue; }
   C.liftStep(u,dt);if(u.fall&&u.lift>=1)u.fall=null;
   if(C.powerFactor(u,'engine')<=0||C.powerFactor(u,'reactor')<=0){const motion=C.integratePropulsionMotion(u,u.velocity||[0,0,0],[0,0,0],dt);u.engF=0;u.maneuver=0;u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);continue;}
   const load = u.tractor?.lock ? (() => { const t = byId.get(u.tractor.target); return t ? u.info.mass / Math.max(1, u.info.mass + (t.info?.mass || 0)) : 1; })() : 1;
@@ -133013,15 +133013,21 @@ function sysPlanet(w, sys) { const sy = w.sector?.systems?.[sys], radius = sy?.p
 // their order in the table) and their size when the table gives none. The table holds no distances.
 const SPACE = Object.freeze({radius: 5e7, half: 2e7, bigBody: 1e7, moonRing: Object.freeze([.7, .96]), moonRadius: 1.2e6,
  layers: Object.freeze([Object.freeze({key: 'low', name: '低軌道', top: 2e6}), Object.freeze({key: 'mid', name: '中軌道', top: 2e7}), Object.freeze({key: 'high', name: '高軌道', top: Infinity})])});
+// 2026-12-02 A scene with no body (the user's table: a route junction, Terminus; open space in a nebula, the Kaliida Nebula): there is
+// nothing to orbit, fall to or hide behind. The disc is centred on the battle plane itself, there is one layer, no altitude bars a
+// jump and a ship without power drifts instead of falling. (docs/space-hyperspace-spec-2026-11-30.md §3, 惑星の無い場面)
+const NO_BODY_MODES = Object.freeze(['route_junction', 'nebula_space']), DEEP_LAYERS = Object.freeze([Object.freeze({key: 'deep', name: '深宇宙', top: Infinity})]);
+function sceneNoBody(key) { return !!key && Object.hasOwn(SYSTEM_SCENES, key) && NO_BODY_MODES.includes(SYSTEM_SCENES[key].mode); }
+function sysNoBody(w, sys) { return sceneNoBody(w.sector?.systems?.[sys]?.gal); }
 function systemScene(w, sys) {
  const cache = w._scenes || (w._scenes = new Map());if (cache.has(sys)) return cache.get(sys);
- const sy = w.sector?.systems?.[sys], P = sysPlanet(w, sys), def = sy?.gal && Object.hasOwn(SYSTEM_SCENES, sy.gal) ? SYSTEM_SCENES[sy.gal] : null, big = P.radius > SPACE.bigBody;
+ const sy = w.sector?.systems?.[sys], none = sceneNoBody(sy?.gal), P = none ? {center: [0, 0, 0], radius: 0} : sysPlanet(w, sys), def = sy?.gal && Object.hasOwn(SYSTEM_SCENES, sy.gal) ? SYSTEM_SCENES[sy.gal] : null, big = P.radius > SPACE.bigBody;
  const radius = (big ? P.radius : 0) + SPACE.radius, half = (big ? P.radius : 0) + SPACE.half, list = def?.moons || [];
  const moons = list.map((m, i) => { const a = Galaxy.hash(`${sy.gal}:${m.id}`) / 4294967296 * Math.PI * 2/* the hash is a 32-bit whole number */, d = radius * (SPACE.moonRing[0] + (SPACE.moonRing[1] - SPACE.moonRing[0]) * (i + .5) / list.length);
   return {id: m.id, name: m.name, type: m.type, radius: m.diameterKm > 0 ? m.diameterKm * 500 : SPACE.moonRadius, pos: [P.center[0] + Math.cos(a) * d, P.center[1], P.center[2] + Math.sin(a) * d]}; });
  // the side of a moon's primary (a gas giant in the background): ★ its bearing is ours, fixed per system
  const pa = def?.mode === 'moon_orbit' && def.parent?.type === 'gas_giant' ? Galaxy.hash(`${sy.gal}:${def.parent.id}`) / 4294967296 * Math.PI * 2 : null;
- const scene = {sys, key: sy?.gal || null, series: def?.series || null, mode: def?.mode || 'body_orbit', parentDir: pa == null ? null : [Math.cos(pa), 0, Math.sin(pa)], center: P.center.slice(), bodyRadius: P.radius, radius, half, layers: SPACE.layers,
+ const scene = {sys, key: sy?.gal || null, series: def?.series || null, mode: def?.mode || 'body_orbit', parentDir: pa == null ? null : [Math.cos(pa), 0, Math.sin(pa)], center: P.center.slice(), bodyRadius: P.radius, noBody: none, radius, half, layers: none ? DEEP_LAYERS : SPACE.layers,
   focus: def?.focus || null, parent: def?.parent || null, moons, background: def?.background || [], landmarks: def?.landmarks || [], asteroids: def?.asteroids || []};
  cache.set(sys, scene);return scene;
 }
@@ -133065,7 +133071,7 @@ function craftIdle(w, dt) {
 }
 // Disabled ships keep falling out of battle too.
 function driftTick(w, dt) {
- for (const u of w.units.values()) { if(alive(u))C.syncPowerLossDisabled(u,combatCtx(w,u.sys));if (!alive(u) || u.manual || !u.out || u.sys == null || u.towedBy || w.battles.has(u.sys)||u._fallTime===w.time) continue;u._fallTime=w.time;if (C.planetFall(u, dt, sysPlanet(w, u.sys), w.rand) || u.lift <= 0) lostToGravity(w, u.sys, u); }
+ for (const u of w.units.values()) { if(alive(u))C.syncPowerLossDisabled(u,combatCtx(w,u.sys));if (!alive(u) || u.manual || !u.out || u.sys == null || u.towedBy || w.battles.has(u.sys)||u._fallTime===w.time) continue;u._fallTime=w.time;if (sysNoBody(w, u.sys)) continue;if (C.planetFall(u, dt, sysPlanet(w, u.sys), w.rand) || u.lift <= 0) lostToGravity(w, u.sys, u); }
 }
 function applyDamage(w, sys, u, o, dt, s, ctx) {
  // Damage dealt outside the battle model (the bolts of a piloted ship) arrives here.
@@ -134502,7 +134508,7 @@ function normalizeCampaign(raw) {
 // The one transition so far: a stage finished moves the campaign to the next (the events that finish them come with PLAN-019..025).
 function campaignAdvance(st) { const i = CAMPAIGN_STAGES.indexOf(st.stage);if (i < 0 || i >= CAMPAIGN_STAGES.length - 1) return st;if (!st.done.includes(st.stage)) st.done.push(st.stage);st.stage = CAMPAIGN_STAGES[i + 1];st.step = 0;return st; }
 
-return {SPACE, HYPER_SPACE, departureWarning, abortGroupHyperspaceBurst, jumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {SPACE, HYPER_SPACE, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, squadLaserK, squadArmed, squadSlots, craftDown,
