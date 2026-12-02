@@ -14038,7 +14038,7 @@ function voyTgOpsCard(g) {
   ${voyConvoyHTML(g)}
   ${voyDisabledHTML(held)}
   <ul class="vs-ships">${us.map(u => `<li><label>${voy.split ? `<input type="checkbox" data-vsplit="${u.id}" ${voy.splitSel?.has(u.id) ? 'checked' : ''}>` : ''}<b>${u.id === g.flag ? '旗 ' : ''}${esc(u.name)}</b></label>${voyCrewHTML(u)}<small>${voyUnitState(u,true)}</small></li>`).join('')}</ul>
-  ${dest != null ? `<div class="vs-jump"><p>→ <b>${esc(S.systems[dest].name)}</b>　今回の停止まで <b>${eta == null ? '—' : voyClock(eta)}</b></p><div class="vs-route">${voyRouteHTML(from, dest)}</div><div class="vs-acts"><button type="button" class="btn sm primary" data-vact="jump" ${eta == null || !free ? 'disabled' : ''}>ジャンプ</button><button type="button" class="btn sm ghost" data-vact="nodest">取消</button></div></div>` : ''}
+  ${dest != null ? `<div class="vs-jump"><p>→ <b>${esc(S.systems[dest].name)}</b>　今回の停止まで <b>${eta == null ? '—' : voyClock(eta)}</b></p><div class="vs-route">${voyRouteHTML(from, dest)}</div>${free ? voyArrivalHTML(g, dest) : ''}<div class="vs-acts"><button type="button" class="btn sm primary" data-vact="jump" ${eta == null || !free ? 'disabled' : ''}>ジャンプ</button><button type="button" class="btn sm ghost" data-vact="nodest">取消</button></div></div>` : ''}
   <div class="vs-acts">${free ? `<button type="button" class="btn sm" data-vact="pickdest" aria-pressed="${voy.cmd?.type === 'jump'}">ジャンプ先を選ぶ</button>` : ''}${g.spool || g.waitJump ? '<button type="button" class="btn sm ghost" data-vact="cancel">発進を取り消す</button>' : ''}${free && us.length > 1 ? `<button type="button" class="btn sm ghost" data-vact="split" aria-pressed="${!!voy.split}">${voy.split ? '分割を確定' : '任務群を分割'}</button>` : ''}${voyMergeButtons(g)}${g.sys != null && w.battles.has(g.sys) ? `<button type="button" class="btn sm warn" data-vgo="tac:${g.sys}">戦術図</button>` : ''}</div>
   ${voyLandingHTML(g)}
   ${g.spool ? '<p class="note">ハイパードライブを余剰電力で満充電すると、ドライブが自動で光速の50%まで加速してから突入します。通常航行の速度は問いません。準備中も砲撃でき、被弾だけで準備が止まることはありません。突入前の加速中は操縦と射撃を固定します。</p>' : ''}</div>`;
@@ -14091,6 +14091,20 @@ function voyFormPut(t) { const list = voyFormStore().filter(x => x.id !== t.id);
 function voyFormDel(id) { LS.set(FORM_KEY, JSON.stringify({version: 1, list: voyFormStore().filter(x => x.id !== id)})); }
 const VOY_TFTURNS = [[-90, '左90°'], [-45, '左45°'], [45, '右45°'], [90, '右90°'], [180, '反転']], VOY_TFSPEEDS = [['full', '全速'], ['cruise', '巡航'], ['slow', '低速']];
 // The formation and movement block of a task group's (or a combined task group's) card.
+// 2026-12-02 Where the group comes out of hyperspace (handoff 2026-11-20 §4.4; docs/space-hyperspace-spec-2026-11-30.md §5): the line from
+// the system it leaves may be shifted sideways, the stop on it chosen and the formation picked. The limits shown are those the side
+// knows of (the body, a moon on the line, a convoy it has found); a convoy it has not found is not shown.
+function voyArrivalHTML(g, dest) {
+ const w = voy.w, o = R.arrivalOptions(w, g.id, dest);if (!o) return '';
+ const a = g.arrive || {}, km = v => num(Math.round(v / 1000)), cur = a.stop ?? R.RULES.arrive, stops = [[R.RULES.arrive, '既定'], [1e6, '1,000 km'], [1e7, '10,000 km'], [o.edge, '端の近く']];
+ const stopBtn = ([v, n]) => { const t = C.clamp(v, o.min, o.edge); return `<button type="button" class="btn sm${Math.abs(o.stop - t) < 1 ? ' on' : ''}" data-varr="stop:${Math.round(t)}">${n}</button>`; };
+ const offBtn = (dv, n) => `<button type="button" class="btn sm" data-varr="off:${dv}">${n}</button>`;
+ const why = o.blocks.length ? `（${[...new Set(o.blocks.map(b => b.kind === 'body' ? '天体' : b.kind === 'moon' ? '月' : '発見済みの船団'))].join('・')}より先には出られません）` : '';
+ return `<div class="vs-arrive"><p class="vs-sub">ハイパースペースからの出方</p>
+  <p class="vs-sub">停止位置　中心から <b>${km(o.stop)} km</b>（選べる範囲 ${km(o.min)}〜${km(o.edge)} km${why}）</p><div class="vs-acts">${stops.map(stopBtn).join('')}</div>
+  <p class="vs-sub">線の横ずれ　<b>${km(o.lat)} km</b></p><div class="vs-acts">${offBtn(-1e7, '−10,000')}${offBtn(-1e6, '−1,000')}${offBtn(0, '0 に戻す')}${offBtn(1e6, '+1,000')}${offBtn(1e7, '+10,000')}</div>
+  <p class="vs-sub">出現時の陣形　<b>${esc(a.formation ? R.FORMATIONS[a.formation] || a.formation : 'いまの陣形')}</b></p><div class="vs-acts">${Object.entries(R.FORMATIONS).map(([k, n]) => `<button type="button" class="btn sm${a.formation === k ? ' on' : ''}" data-varr="form:${esc(k)}">${esc(n)}</button>`).join('')}<button type="button" class="btn sm ghost" data-varr="form:">いまの陣形</button></div></div>`;
+}
 function voyFormHTML(cur, gs = []) {
  const w = voy.w, tpls = voyFormStore(), one = gs.length === 1 ? gs[0] : null;
  const tm = voyCommon(gs, g => R.TURN_MODES[g.turnMode] ? g.turnMode : 'auto'), sp = voyCommon(gs, g => R.SPEEDS[g.speed] ? g.speed : 'full'), af = voyCommon(gs, g => !!g.autoForm);
@@ -14495,6 +14509,12 @@ function voySidebarClick(e) {
  if (d.vresult) { $('#voySheet').hidden = true; if (d.vresult === 'setup' || d.vresult === 'title') { voyStop3D(); voy.orders = false; voy.w = null; voy.result = null; } if (d.vresult === 'setup') voyShow('setup'); else if (d.vresult === 'title') { voyClose(); showTitle('missions'); } else { voy.resultDismissed = true; if (voy3D()) voyOrdersClose(); } return; }
  if (d.vctg) { voySelect({ctg: d.vctg}); const g = voyCtgGroups(w.ctgs.get(d.vctg))[0]; if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); voyRenderSide(); return; }
  if (d.vgroup) { voySelect({group: d.vgroup}); const g = w.groups.get(d.vgroup); if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); else if (g) { const gd = w.units.get(g.flag); if (gd && gd.sys === voy.tac.sys) voyCenterTac(gd.pos, false); } voyRenderSide(); return; }
+ if (d.varr != null) { const g = w.groups.get(voy.sel.group), dest = voy.sel.dest ?? g?.navigation?.final; if (!g || dest == null) return; const a = {...(g.arrive || {})}, i = d.varr.indexOf(':'), k = d.varr.slice(0, i), v = d.varr.slice(i + 1);
+  if (k === 'stop') a.stop = +v; else if (k === 'off') a.offset = +v === 0 ? 0 : (a.offset || 0) + +v; else if (k === 'form') { if (v) a.formation = v; else delete a.formation; }
+  if (!R.setArrival(w, g.id, a)) { toast('その出方は選べません'); return; }
+  // keep the choice inside what the line allows now (the shift changes the range of the stop)
+  { const o = R.arrivalOptions(w, g.id, dest); if (o) R.setArrival(w, g.id, {...g.arrive, offset: o.lat, stop: C.clamp(g.arrive.stop ?? R.RULES.arrive, o.min, o.edge)}); }
+  voyRenderSide(); return; }
  if (d.vsplit) { voy.splitSel = voy.splitSel || new Set(); if (b.checked) voy.splitSel.add(d.vsplit); else voy.splitSel.delete(d.vsplit); return; }
  if (d.vmerge) { if (R.mergeGroups(w, voy.sel.group, d.vmerge)) toast('任務群を合流しました'); voyRenderSide(); return; }
  if (d.vsend) { const sys = voy.screen === 'tac' ? voy.tac.sys : voy.sel.sys, r = R.orderJump(w, d.vsend, sys); toast(r.ok ? `${esc(w.groups.get(d.vsend)?.name || '')} を ${esc(w.sector.systems[sys].name)} へ（到着まで ${voyClock(r.eta)}）` : esc(r.why)); voyRenderSide(); return; }
