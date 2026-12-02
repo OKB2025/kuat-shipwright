@@ -75,10 +75,22 @@ test('two groups arriving by the same lane a moon bars stand side by side, not o
  const w=R.createWorld({region:'corellia',seed:5,sensors:false,designs:[{key:'a',name:'A',p:copy(P),info:copy(INFO)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0},{design:'a',air:[],ground:[],troops:0}],[{design:'a',air:[],ground:[],troops:0}]]});
  const home=w.sector.systems.findIndex(s=>s.gal==='corellia'),scene=R.systemScene(w,home),other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0],own=[...w.units.values()].filter(u=>u.side===0),foe=[...w.units.values()].find(u=>u.side===1);
  assert.ok(own.length>=2);const groups=[];for(const u of own.slice(0,2)){let g=[...w.groups.values()].find(q=>q.units.includes(u.id));if(groups.includes(g)){g=R.splitGroup?R.splitGroup(w,g.id,[u.id]):null;}groups.push(g);}
- if(groups[0]===groups[1]||!groups[1]){/* one group holds both ships: they are placed by their formation, which is not what this checks */return;}
+ assert.ok(groups[1]&&groups[0]!==groups[1],'the two ships are in two groups');
  const a=w.sector.systems[other].pos,b=w.sector.systems[home].pos,dir=C.norm([a[0]-b[0],0,a[1]-b[1]]),m=scene.moons[0];m.pos=[scene.center[0]+dir[0]*4e7,scene.center[1],scene.center[2]+dir[2]*4e7];
  Object.assign(foe,{sys:other,pos:[0,0,0]});w.groups.get(foe.group).sys=other;
  for(const [i,g] of groups.entries())put(w,g,own[i],other,[i*5000,0,0]);/* both wait in the other system first */
  for(const g of groups){g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);}
  const d=C.len(C.sub(own[0].pos,own[1].pos)),right=[-dir[2],0,dir[0]],lat=own.slice(0,2).map(u=>u.pos[0]*right[0]+u.pos[2]*right[2]);assert.ok(d>3000,'apart: '+d);for(const l of lat)assert.ok(Math.abs(l)>=m.radius*(1+R.HYPER_SPACE.moonMargin),'both beside the moon: '+lat);
+});
+test('a group of three at rest on the primary\'s side gets away together',()=>{
+ // physics review 2026-12-02 (third): every ship has to be out of the barred half and on its heading at once
+ for(const region of ['yavin','endor']){const ship={design:'a',air:[],ground:[],troops:0},w=R.createWorld({region,seed:5,sensors:false,designs:[{key:'a',name:'A',p:copy(P),info:copy(INFO)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[ship,ship,ship],[ship]]});
+  const home=w.sector.systems.findIndex(s=>s.gal===region),scene=R.systemScene(w,home),links=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a),own=[...w.units.values()].filter(u=>u.side===0),foe=[...w.units.values()].find(u=>u.side===1),g=w.groups.get(own[0].group);
+  assert.equal(own.length,3);assert.ok(own.every(u=>u.group===g.id));
+  // the lane whose jump vector points most into the barred half
+  const a=w.sector.systems[home].pos,into=o=>{const b=w.sector.systems[o].pos,v=C.norm([b[0]-a[0],0,b[1]-a[1]]);return v[0]*scene.parentDir[0]+v[2]*scene.parentDir[2];},other=links.slice().sort((x,y)=>into(y)-into(x))[0];
+  Object.assign(foe,{sys:other,pos:[0,0,0]});w.groups.get(foe.group).sys=other;g.sys=home;g.transit=null;g.inbound=null;g.order={type:'hold'};const side=[-scene.parentDir[2],0,scene.parentDir[0]];
+  own.forEach((u,i)=>Object.assign(u,{sys:home,pos:[scene.parentDir[0]*20000+side[0]*(i-1)*3000,0,scene.parentDir[2]*20000+side[2]*(i-1)*3000],velocity:[0,0,0],warp:null,jump:null}));
+  assert.equal(R.orderJump(w,g.id,other).ok,true);let left=false;for(let i=0;i<4*1500&&!left;i++){R.tick(w,.25);left=g.transit!=null||g.sys!==home;}
+  assert.ok(left,region+' (into '+into(other).toFixed(2)+'): '+JSON.stringify({t:w.time,spool:g.spool&&{t:Math.round(g.spool.t),need:Math.round(g.spool.need),reason:g.spool.readiness?.reason,barred:g.spool.readiness?.units?.map(q=>q.barred||'-')}}));}
 });
