@@ -59,9 +59,17 @@ test('a scene with no body: the disc is centred on the battle plane, one layer, 
   {const sc=R.systemScene(w,sys),at=u.pos;u.pos=[0,sc.center[1]+sc.bodyRadius+5e4,0];assert.equal(R.jumpBarred(w,u),R.sysNoBody(w,sys)?null:'low-altitude',region+': 50 km from the centre of a scene with no body is not a low altitude');u.pos=at;}
   u.out=true;u.lift=0;for(let i=0;i<8&&!u.dead;i++)R.tick(w,.25);return {dead:!!u.dead,fate:u.fate||null,y:u.pos[1]};};
  const over=fate('kuat'),deep=fate('terminus');assert.ok(over.dead||over.y<-.1,'over a planet a ship without power falls (2 s): '+JSON.stringify(over));assert.equal(deep.dead,false,'with no body it is not: '+JSON.stringify(deep));assert.equal(deep.y,0);
- // 2026-12-02 (physics review) it drifts: a powerless ship under way keeps moving and is slowed, as a ship with its engines out is; it does not stand still with its speed kept
- {const p=JSON.parse(JSON.stringify(vm.runInContext('YardFleetData.designs.cr90.p',cx))),w=R.createWorld({region:'terminus',seed:5,sensors:false,designs:[{key:'a',name:'A',p,info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'a',air:[],ground:[],troops:0}]]});
-  const [u,e]=[...w.units.values()],sys=w.sector.systems.findIndex(s=>s.gal==='terminus');for(const q of w.groups.values()){q.sys=sys;q.inbound=null;q.order={type:'hold'};}Object.assign(e,{sys,pos:[-4e7,0,0],velocity:[0,0,0],warp:null,jump:null});Object.assign(u,{sys,pos:[0,0,0],velocity:[100,0,0],warp:null,jump:null,out:true,lift:0});
-  for(let i=0;i<8;i++)R.tick(w,.25);assert.equal(!!u.dead,false);assert.ok(u.pos[0]>1&&u.pos[0]<=200.0001,'it moved on along its speed (2 s at up to 100 m/s; the motion resistance of a ship with its engines out slows it: 24.8 m measured): '+u.pos);assert.ok(u.velocity[0]>=0&&u.velocity[0]<100,'and is not sped up: '+u.velocity);assert.equal(u.pos[1],0);}
+ // 2026-12-02 (physics review, twice) it drifts: a powerless ship under way keeps moving and is slowed by the motion resistance alone, as a ship with its
+ // engines out is: v e^(-kt), having run v (1 - e^(-kt)) / k (k = C.massDragRate). In a battle (moveShips) and in peace (driftTick) alike, once per tick.
+ // The first version of this check ran one tick only: its side's one ship was the powerless one, so the world was decided after the first tick.
+ const drift=peace=>{const p=JSON.parse(JSON.stringify(vm.runInContext('YardFleetData.designs.cr90.p',cx))),w=R.createWorld({region:'terminus',seed:5,sensors:false,designs:[{key:'a',name:'A',p,info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0},{design:'a',air:[],ground:[],troops:0}],[{design:'a',air:[],ground:[],troops:0}]]});
+  const own=[...w.units.values()].filter(u=>u.side===0),e=[...w.units.values()].find(u=>u.side===1),[u,mate]=own,sys=w.sector.systems.findIndex(s=>s.gal==='terminus'),other=w.sector.systems.findIndex((s,i)=>i!==sys);
+  for(const q of w.groups.values()){q.inbound=null;q.order={type:'hold'};q.sys=q.side===0||!peace?sys:other;}
+  Object.assign(e,{sys:peace?other:sys,pos:[-4e7,0,0],velocity:[0,0,0],warp:null,jump:null});Object.assign(mate,{sys,pos:[3e6,0,0],velocity:[0,0,0],warp:null,jump:null});Object.assign(u,{sys,pos:[0,0,0],velocity:[100,0,0],warp:null,jump:null,out:true,lift:0});
+  const k=C.massDragRate(u);for(let i=0;i<8;i++){R.tick(w,.25);assert.equal(w.result,null,'the world is not decided at tick '+i);}
+  return {k,x:u.pos[0],v:u.velocity[0],y:u.pos[1],dead:!!u.dead,battle:w.battles.has(sys)};};
+ for(const peace of [false,true]){const d=drift(peace),x=100*(1-Math.exp(-2*d.k))/d.k,v=100*Math.exp(-2*d.k),at=(peace?'in peace':'in a battle')+': '+JSON.stringify(d);
+  assert.equal(d.battle,!peace,at);assert.equal(d.dead,false,at);assert.equal(d.y,0,at);assert.ok(d.k>0,at);
+  assert.ok(Math.abs(d.x/x-1)<1e-9,`${at}; 2 s of drift is ${x} m`);assert.ok(Math.abs(d.v/v-1)<1e-9,`${at}; the speed left is ${v} m/s`);assert.ok(d.x>150&&d.x<200&&d.v>80&&d.v<100,at);}
  const k=world('kuat');assert.equal(k.scene.noBody,false);assert.equal(R.arrivalLine(k.w,0,k.sys,[1,0,0],0).blocks.some(b=>b.kind==='body'),true);
 });
