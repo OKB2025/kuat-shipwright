@@ -14096,12 +14096,12 @@ const VOY_TFTURNS = [[-90, '左90°'], [-45, '左45°'], [45, '右45°'], [90, '
 // knows of (the body, a moon on the line, a convoy it has found); a convoy it has not found is not shown.
 function voyArrivalHTML(g, dest) {
  const w = voy.w, o = R.arrivalOptions(w, g.id, dest);if (!o) return '';
- const a = g.arrive || {}, km = v => num(Math.round(v / 1000)), cur = a.stop ?? R.RULES.arrive, stops = [[R.RULES.arrive, '既定'], [1e6, '1,000 km'], [1e7, '10,000 km'], [o.edge, '端の近く']];
- const stopBtn = ([v, n]) => { const t = C.clamp(v, o.min, o.edge); return `<button type="button" class="btn sm${Math.abs(o.stop - t) < 1 ? ' on' : ''}" data-varr="stop:${Math.round(t)}">${n}</button>`; };
+ const a = g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : {}, km = v => num(Math.round(v / 1000)), stops = [[null, '既定'], [1e6, '1,000 km'], [1e7, '10,000 km'], [o.edge, '端の近く']];
+ const stopBtn = ([v, n]) => { if (v == null) return `<button type="button" class="btn sm${a.stop == null ? ' on' : ''}" data-varr="stop:">${n}</button>`; const t = C.clamp(v, o.min, o.edge); return `<button type="button" class="btn sm${a.stop != null && Math.abs(o.stop - t) < 1 ? ' on' : ''}" data-varr="stop:${Math.round(t)}">${n}</button>`; };
  const offBtn = (dv, n) => `<button type="button" class="btn sm" data-varr="off:${dv}">${n}</button>`;
  const why = o.blocks.length ? `（${[...new Set(o.blocks.map(b => b.kind === 'body' ? '天体' : b.kind === 'moon' ? '月' : '発見済みの船団'))].join('・')}より先には出られません）` : '';
  return `<div class="vs-arrive"><p class="vs-sub">ハイパースペースからの出方</p>
-  <p class="vs-sub">停止位置　中心から <b>${km(o.stop)} km</b>（選べる範囲 ${km(o.min)}〜${km(o.edge)} km${why}）</p><div class="vs-acts">${stops.map(stopBtn).join('')}</div>
+  <p class="vs-sub">停止位置（中心から）　<b>${km(o.stop)} km</b></p><p class="vs-sub">選べる範囲 ${km(o.min)}〜${km(o.edge)} km${why}</p><div class="vs-acts">${stops.map(stopBtn).join('')}</div>
   <p class="vs-sub">線の横ずれ　<b>${km(o.lat)} km</b></p><div class="vs-acts">${offBtn(-1e7, '−10,000')}${offBtn(-1e6, '−1,000')}${offBtn(0, '0 に戻す')}${offBtn(1e6, '+1,000')}${offBtn(1e7, '+10,000')}</div>
   <p class="vs-sub">出現時の陣形　<b>${esc(a.formation ? R.FORMATIONS[a.formation] || a.formation : 'いまの陣形')}</b></p><div class="vs-acts">${Object.entries(R.FORMATIONS).map(([k, n]) => `<button type="button" class="btn sm${a.formation === k ? ' on' : ''}" data-varr="form:${esc(k)}">${esc(n)}</button>`).join('')}<button type="button" class="btn sm ghost" data-varr="form:">いまの陣形</button></div></div>`;
 }
@@ -14509,11 +14509,12 @@ function voySidebarClick(e) {
  if (d.vresult) { $('#voySheet').hidden = true; if (d.vresult === 'setup' || d.vresult === 'title') { voyStop3D(); voy.orders = false; voy.w = null; voy.result = null; } if (d.vresult === 'setup') voyShow('setup'); else if (d.vresult === 'title') { voyClose(); showTitle('missions'); } else { voy.resultDismissed = true; if (voy3D()) voyOrdersClose(); } return; }
  if (d.vctg) { voySelect({ctg: d.vctg}); const g = voyCtgGroups(w.ctgs.get(d.vctg))[0]; if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); voyRenderSide(); return; }
  if (d.vgroup) { voySelect({group: d.vgroup}); const g = w.groups.get(d.vgroup); if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); else if (g) { const gd = w.units.get(g.flag); if (gd && gd.sys === voy.tac.sys) voyCenterTac(gd.pos, false); } voyRenderSide(); return; }
- if (d.varr != null) { const g = w.groups.get(voy.sel.group), dest = voy.sel.dest ?? g?.navigation?.final; if (!g || dest == null) return; const a = {...(g.arrive || {})}, i = d.varr.indexOf(':'), k = d.varr.slice(0, i), v = d.varr.slice(i + 1);
-  if (k === 'stop') a.stop = +v; else if (k === 'off') a.offset = +v === 0 ? 0 : (a.offset || 0) + +v; else if (k === 'form') { if (v) a.formation = v; else delete a.formation; }
-  if (!R.setArrival(w, g.id, a)) { toast('その出方は選べません'); return; }
+ if (d.varr != null) { const g = w.groups.get(voy.sel.group), dest = voy.sel.dest ?? g?.navigation?.final; if (!g || dest == null) return; const a = {...(g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : {}), dest}, i = d.varr.indexOf(':'), k = d.varr.slice(0, i), v = d.varr.slice(i + 1);
+  // 2026-12-02 (regression review) only what was chosen is kept: the default stop and a shift of 0 are no choice, and a choice made for another destination is dropped
+  if (k === 'stop') { if (v) a.stop = +v; else delete a.stop; } else if (k === 'off') { const n = +v === 0 ? 0 : (a.offset || 0) + +v; if (n) a.offset = n; else delete a.offset; } else if (k === 'form') { if (v) a.formation = v; else delete a.formation; }
+  if (!R.setArrival(w, g.id, a.stop == null && a.offset == null && a.formation == null ? null : a)) { toast('その出方は選べません'); return; }
   // keep the choice inside what the line allows now (the shift changes the range of the stop)
-  { const o = R.arrivalOptions(w, g.id, dest); if (o) R.setArrival(w, g.id, {...g.arrive, offset: o.lat, stop: C.clamp(g.arrive.stop ?? R.RULES.arrive, o.min, o.edge)}); }
+  { const o = g.arrive && R.arrivalOptions(w, g.id, dest); if (o) { const b = {...g.arrive}; if (b.offset != null) b.offset = o.lat; if (b.stop != null) b.stop = C.clamp(b.stop, o.min, o.edge); R.setArrival(w, g.id, b); } }
   voyRenderSide(); return; }
  if (d.vsplit) { voy.splitSel = voy.splitSel || new Set(); if (b.checked) voy.splitSel.add(d.vsplit); else voy.splitSel.delete(d.vsplit); return; }
  if (d.vmerge) { if (R.mergeGroups(w, voy.sel.group, d.vmerge)) toast('任務群を合流しました'); voyRenderSide(); return; }
