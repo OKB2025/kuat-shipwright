@@ -1,0 +1,64 @@
+{
+ "errors": [],
+ "steps": [
+  {
+   "at": "M",
+   "orders": true,
+   "over3d": true,
+   "cls": "voy over3d",
+   "hidden": false,
+   "screen": "tac",
+   "sheet": false,
+   "sheetPE": "auto",
+   "mapShown": "none",
+   "specCam": "fleet",
+   "result": false
+  },
+  {
+   "at": "Esc",
+   "orders": false,
+   "over3d": false,
+   "cls": "voy",
+   "hidden": true,
+   "screen": "tac",
+   "sheet": false,
+   "sheetPE": "auto",
+   "mapShown": "block",
+   "specCam": "fleet",
+   "result": false
+  },
+  {
+   "at": "M again",
+   "orders": true,
+   "over3d": true,
+   "cls": "voy over3d",
+   "hidden": false,
+   "screen": "tac",
+   "sheet": false,
+   "sheetPE": "auto",
+   "mapShown": "none",
+   "specCam": "fleet",
+   "result": false
+  },
+  {
+   "at": "result set",
+   "orders": true,
+   "over3d": false,
+   "cls": "voy",
+   "hidden": false,
+   "screen": "ops",
+   "sheet": true,
+   "sheetPE": "auto",
+   "mapShown": "block",
+   "specCam": "fleet",
+   "result": true
+  },
+  {
+   "at": "sheet button",
+   "btn": {
+    "text": "編成画面へ",
+    "reachable": true
+   }
+  }
+ ]
+}

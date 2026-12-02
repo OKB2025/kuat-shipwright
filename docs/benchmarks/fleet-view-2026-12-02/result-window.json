@@ -3,7 +3,7 @@
  "steps": [
   {
    "at": "3D",
-   "time": 1.8,
+   "time": 2,
    "orders": false,
    "over3d": false,
    "cls": "voy",
@@ -16,11 +16,11 @@
    "units": 0,
    "order": null,
    "specCam": "fleet",
-   "frames": 10
+   "frames": 11
   },
   {
    "at": "M",
-   "time": 3,
+   "time": 4.3,
    "orders": true,
    "over3d": true,
    "cls": "voy over3d",
@@ -33,11 +33,11 @@
    "units": 0,
    "order": "{\"type\":\"auto\"}",
    "specCam": "fleet",
-   "frames": 16
+   "frames": 23
   },
   {
    "at": "2 s later",
-   "time": 5.3,
+   "time": 8,
    "orders": true,
    "over3d": true,
    "cls": "voy over3d",
@@ -50,7 +50,7 @@
    "units": 0,
    "order": "{\"type\":\"auto\"}",
    "specCam": "fleet",
-   "frames": 28
+   "frames": 42
   },
   {
    "at": "mark tap",
@@ -59,7 +59,7 @@
     "x": 919.2000122070312,
     "y": 389.1000061035156
    },
-   "time": 6,
+   "time": 9,
    "orders": true,
    "over3d": true,
    "cls": "voy over3d",
@@ -72,12 +72,12 @@
    "units": 1,
    "order": "{\"type\":\"auto\"}",
    "specCam": "fleet",
-   "frames": 32
+   "frames": 47
   },
   {
    "at": "move button",
    "btn": true,
-   "time": 6.8,
+   "time": 10,
    "orders": true,
    "over3d": true,
    "cls": "voy over3d",
@@ -90,11 +90,11 @@
    "units": 1,
    "order": "{\"type\":\"auto\"}",
    "specCam": "fleet",
-   "frames": 35
+   "frames": 51
   },
   {
    "at": "tap on the view",
-   "time": 7.3,
+   "time": 11,
    "orders": true,
    "over3d": true,
    "cls": "voy over3d",
@@ -107,11 +107,11 @@
    "units": 1,
    "order": "{\"type\":\"auto\"}",
    "specCam": "fleet",
-   "frames": 38
+   "frames": 56
   },
   {
    "at": "closed",
-   "time": 9,
+   "time": 12.8,
    "orders": false,
    "over3d": false,
    "cls": "voy",
@@ -124,7 +124,7 @@
    "units": 1,
    "order": "{\"type\":\"auto\"}",
    "specCam": "fleet",
-   "frames": 47
+   "frames": 66
   }
  ]
 }
