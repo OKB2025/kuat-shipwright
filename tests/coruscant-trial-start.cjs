@@ -4,7 +4,7 @@ function fn(name){const m=new RegExp('function '+name+'\\s*\\(').exec(app);asser
 function setup(){
  const cx=vm.createContext({console}),run=s=>vm.runInContext(s,cx);
  for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])run(fs.readFileSync(path.join(root,f),'utf8'));
- run(`const C=Core,tv={dot:C.dot,norm:C.norm,add:(a,b,k=1)=>C.add(a,C.mul(b,k)),scale:C.mul,cross:C.cross};
+ run(`const R=Rts;/* 2026-12-02 fixture changed (no expectation changed): trialReset asks trialInitialPose, which now reads the system's space (R.SPACE) for the chosen start position (user「公試でも遠くに出現できるようにして」); the default start is the same low orbit */const C=Core,tv={dot:C.dot,norm:C.norm,add:(a,b,k=1)=>C.add(a,C.mul(b,k)),scale:C.mul,cross:C.cross};
  const trial={sysKey:'coruscant',p:{len:12,wCap:0},turrets:[],launchers:[],mode:'trial'},view=null,TRIAL_GUN={targets:0};
  const spaceCineEnd=()=>{},trialDust=()=>{},escortsInit=()=>{},trialFoilReset=()=>{},trialCraftSystemsReset=()=>{},trialTargetsBattle=()=>{}/* 2026-11-24 fixture: the reset now starts the trial's target battle (static target ships) instead of placing drifting targets */;`);
  run(fn('trialFrame'));

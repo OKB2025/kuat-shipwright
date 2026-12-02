@@ -9174,7 +9174,7 @@ function trialHudHTML(){
  <div class="th-actions">${trialFoilButtonHTML()}${trial.rts?'':'<button type="button" class="th-btn th-mapbtn" data-trial-cmd="map" aria-expanded="false" aria-controls="thMap" aria-label="星図とハイパードライブ">星図</button>'}<button type="button" class="th-btn th-cambtn" data-trial-cmd="cam" aria-label="視点の切り替え（V）" title="視点の切り替え（V）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span data-th="camq">${trialCamName(trial.camMode)}</span></button><button type="button" class="th-btn snd-btn" data-trial-cmd="mute" data-sound-toggle aria-pressed="false" aria-label="音を切る"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="snd-wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="snd-x" d="M16 9l5 6M21 9l-5 6"/></svg></button><button type="button" class="th-btn th-more" data-trial-cmd="menu" aria-expanded="false" aria-controls="thMenu" aria-label="その他の操作">⋯</button>
  <button type="button" class="th-btn th-exit" data-trial-cmd="exit">${trial.rts?'操艦終了':trial.mode==='battle'&&!trialSandbox()?'戦闘終了':trial.returnTo==='title'?'帰還':'公試終了'}</button>
  <div class="th-card th-menu th-map" id="thMap" hidden></div>
- <div class="th-card th-menu" id="thMenu" hidden><button type="button" class="th-btn" data-trial-cmd="cam" data-th="cam">視点 ${trialCamName(trial.camMode)}</button><button type="button" class="th-btn" data-trial-cmd="gunmode" data-th="gunmenu">主砲 ${GUN_MODES[trial.gunMode||'free'].name} <kbd>G</kbd></button><button type="button" class="th-btn" data-trial-cmd="shot">スクリーンショット <kbd>H</kbd></button><button type="button" class="th-btn" data-trial-cmd="level">水平復帰 <kbd>Z</kbd></button><button type="button" class="th-btn" data-trial-cmd="center">舵中央 <kbd>X</kbd></button><button type="button" class="th-btn" data-trial-cmd="records" data-th="recbtn">記録を表示</button><button type="button" class="th-btn" data-trial-cmd="reset">再開始</button>${trialCanSpawn()?'<button type="button" class="th-btn" data-trial-cmd="spawn" aria-controls="thSpawn">艦を出す</button>':''}${trialWingCan()?'<button type="button" class="th-btn" data-trial-cmd="wing-launch">小型機を発艦</button><button type="button" class="th-btn" data-trial-cmd="wing-attack">小型機：攻撃</button><button type="button" class="th-btn" data-trial-cmd="wing-recall">小型機：帰還</button><button type="button" class="th-btn" data-trial-cmd="wing-fly">小型機を操縦</button>':''}${trialFlyingCraft()?'<button type="button" class="th-btn" data-trial-cmd="wing-home">母艦の操縦に戻る</button>':''}</div>
+ <div class="th-card th-menu" id="thMenu" hidden><button type="button" class="th-btn" data-trial-cmd="cam" data-th="cam">視点 ${trialCamName(trial.camMode)}</button><button type="button" class="th-btn" data-trial-cmd="gunmode" data-th="gunmenu">主砲 ${GUN_MODES[trial.gunMode||'free'].name} <kbd>G</kbd></button><button type="button" class="th-btn" data-trial-cmd="shot">スクリーンショット <kbd>H</kbd></button><button type="button" class="th-btn" data-trial-cmd="level">水平復帰 <kbd>Z</kbd></button><button type="button" class="th-btn" data-trial-cmd="center">舵中央 <kbd>X</kbd></button><button type="button" class="th-btn" data-trial-cmd="records" data-th="recbtn">記録を表示</button><button type="button" class="th-btn" data-trial-cmd="reset">再開始</button>${!trialStartFree()?'':`<button type="button" class="th-btn" data-trial-cmd="start" data-th="startbtn">開始位置 ${trialStartOpt().name}</button>`}${trialCanSpawn()?'<button type="button" class="th-btn" data-trial-cmd="spawn" aria-controls="thSpawn">艦を出す</button>':''}${trialWingCan()?'<button type="button" class="th-btn" data-trial-cmd="wing-launch">小型機を発艦</button><button type="button" class="th-btn" data-trial-cmd="wing-attack">小型機：攻撃</button><button type="button" class="th-btn" data-trial-cmd="wing-recall">小型機：帰還</button><button type="button" class="th-btn" data-trial-cmd="wing-fly">小型機を操縦</button>':''}${trialFlyingCraft()?'<button type="button" class="th-btn" data-trial-cmd="wing-home">母艦の操縦に戻る</button>':''}</div>
  <div class="th-card th-menu th-spawn" id="thSpawn" hidden></div></div></div>
  <div class="th-flash" data-th="flash" aria-hidden="true"></div>${trial.mode==='battle'||trial.pat?'<div class="th-cine" aria-hidden="true"><i class="bar top"></i><i class="bar bot"></i><b>敵艦隊　ハイパースペースより出現</b></div>':''}<div class="th-hit" data-th="hit" aria-hidden="true"></div>
  <p class="th-records" data-th="records"></p><p class="th-warn" data-th="warn" hidden></p><p class="th-hyper" data-th="hyper" hidden aria-live="polite"></p>
@@ -9333,6 +9333,7 @@ function trialCommand(cmd){
  else if(cmd==='neutral'){trial.rudder=0;trial.level=true;}
  else if(cmd==='cam'){trialSetCam(TRIAL_CAMS[(TRIAL_CAMS.indexOf(trial.camMode)+1)%TRIAL_CAMS.length]);toast('視点：'+trialCamName(trial.camMode));}
  else if(cmd==='reset'){if(trial.rts){toast('艦隊戦の途中では再開始できません');return;}if(trialSandbox()){trialSandboxEnd();return;}trialReset();}
+ else if(cmd==='start'){if(!trialStartFree()){toast('戦闘の途中では開始位置を変えられません');return;}const i=TRIAL_STARTS.indexOf(trialStartOpt());trial.start=TRIAL_STARTS[(i+1)%TRIAL_STARTS.length].k;if(trialSandbox())trialSandboxEnd();else{trialReset();trialHudRemount();}const alt=trialStartAltitude(trialSys());toast('開始位置：'+trialStartOpt().name+(alt?`（高度 ${num(Math.round(alt/1000))} km）`:''));}
  else if(cmd==='spawn'||cmd==='spawn-close'||cmd==='spawn-go'||cmd.startsWith('spawn-role:')){trialSpawnCommand(cmd);return;}
  else if(cmd==='wing-launch'){trialWingLaunch();return;}else if(cmd==='wing-fly'){const u=trialWingUnits().filter(u=>u.wing.aboard==null&&!u.docked&&!C.outOfAction(u)).sort((a,z)=>C.len(C.sub(a.pos,trial.battle.me.pos))-C.len(C.sub(z.pos,trial.battle.me.pos)))[0];if(!u){toast('発艦している小型機がありません');return;}trialFly(u.id).catch(e=>console.error(e));return;}else if(cmd==='wing-home'){const h=trialFlyHomeUnit();if(h)trialFly(h.id).catch(e=>console.error(e));return;}else if(cmd==='wing-recall'||cmd==='wing-attack'){trialWingOrder(cmd==='wing-recall');return;}
  else if(cmd==='foil'||cmd==='foil:open'||cmd==='foil:close'){trialFoilCommand(cmd.split(':')[1]);return;}
@@ -9374,7 +9375,18 @@ for(const s of Object.values(SYSTEMS))if(s.planet?.axis){const l=Math.hypot(...s
 for(const s of Object.values(SYSTEMS)){const l=Math.hypot(...s.sun);s.sun=s.sun.map(x=>x/l);}
 const trialSys=()=>SYSTEMS[trial.sysKey]||SYSTEMS.coruscant;
 const trialPlanet=()=>{const s=trialSys(),gone=trial.planetGone===s.key?trial.planetBlast?Math.max(1e-6,1-trial.planetBlast.age/PLANET_BLAST.shrink):1e-6:1;return {center:tv.scale(trial.P,-1),radius:s.planet.radius*gone,sun:s.sun,kind:s.planet.kind,axis:s.planet.axis,ring:s.planet.ring,look:s.planet.look||null,star:s.star?{dir:s.sun,ang:s.star.ang,color:s.star.color}:null};};
+// 2026-12-02 (user「公試でも遠くに出現できるようにして」) Where the trial begins: the usual low orbit, 1,000 km or 10,000 km up, or near the edge of the
+// system's space (the same disc as the fleet game's: R.SPACE; a body over R.SPACE.bigBody across is measured from its surface). A far
+// start faces the planet. Chosen in the trial menu (開始位置); the choice lasts for the session.
+const TRIAL_STARTS=[{k:'low',name:'低軌道（既定）'},{k:'1000',alt:1e6,name:'高度 1,000 km'},{k:'10000',alt:1e7,name:'高度 10,000 km'},{k:'edge',name:'宙域の端'}];
+const trialStartOpt=()=>TRIAL_STARTS.find(x=>x.k===trial.start)||TRIAL_STARTS[0];
+// The ordinary trial (its target ships make it a sandbox battle); not a fleet battle, the fleet game's pilot view or the title's patrol.
+const trialStartFree=()=>!trial.rts&&!trial.spectate&&trial.returnTo!=='title'&&(!trial.battlePlan||!!trial.battlePlan.sandbox);
+function trialStartAltitude(s){const st=trialStartOpt(),S=R.SPACE,r=s.planet.radius;return st.k==='edge'?S.radius*R.HYPER_SPACE.edgeInset-(r>S.bigBody?0:r):st.alt||null;}
+// How far the superlaser's full shot reaches the planet: from anywhere in the system's space (its far corner), whatever the body's size.
+function trialPlanetReach(){const S=R.SPACE,r=trialSys().planet.radius||0,far=r>S.bigBody?Math.hypot(r+S.radius,r+S.half)-r:Math.hypot(S.radius,S.half);return Math.max(C.SW_COMBAT.slaser.planetRange||0,far);}
 function trialInitialPose(s){
+ const far=trialStartFree()?trialStartAltitude(s):null;if(far)return {P:[0,s.planet.radius+far,0],R:trialFrame([0,-1,0],[1,0,0])};
  const radius=s.planet.radius+s.altitude;
  if(s.key!=='coruscant')return {P:[0,radius,0],R:[1,0,0,0,1,0,0,0,1]};
  // Begin above the evening/night side, with the sun four degrees below the
@@ -10389,7 +10401,7 @@ function planetBlastPoints(dt){
 function trialSwSoloFx(i,w,mode,to,distance,planet=false){
  trial.swfx=trial.swfx||[];
  if(mode==='beam'){const e=trial.swfx.find(e=>e.solo&&e.i===i&&e.mode==='beam');if(e){e.life=.3;e.to=to;e.free=!to;e.distance=distance;e.planet=planet;return;}}
- const life=mode==='beam'?.3:mode==='pulse'?.7:2.2;trial.swfx.push({solo:true,i,k:w.k,mode,to,free:!to,distance,life,max:life,age:0});
+ const life=mode==='beam'?.3:mode==='pulse'?.7:2.2;trial.swfx.push({solo:true,i,k:w.k,mode,to,free:!to,distance,planet,life,max:life,age:0});
  sndAt(w.k==='hion'?sndPick('ion_heavy','ion'):w.k==='slaser'?sndPick('superlaser','turbolaser_heavy'):sndPick('turbolaser_heavy','turbolaser'),trial.P,{gain:1.3,pitch:w.k==='hion'?.55:w.k==='slaser'?1:mode==='pulse'?.6:.75,near:Math.max(3000,trial.p.len*2),far:90000});
  trial.flash=Math.min(1,(trial.flash||0)+.5);
 }
@@ -10424,7 +10436,7 @@ function trialSwSoloStep(dt){
    if(x.tgt!==ref){x.tgt=ref;x.burn=0;}x.free=!ref;if(ref){x.burn+=spent;if(x.burn>=TRIAL_SW.burn)trialSwStrike(trace.hit,'beam');}else x.burn=0;
    // A superlaser's beam that meets the planet with no ship before it is the full shot (user decision 2026-11-15
    // 「最大出力の惑星射撃は惑星が破壊されるように」): held on the surface, it destroys the planet.
-   const onPlanet=w.k==='slaser'&&!ref?trialPlanetHit(trace.origin,trace.axis,trace.distance):null;
+   const onPlanet=w.k==='slaser'&&!ref?trialPlanetHit(trace.origin,trace.axis,Math.max(trace.distance,trialPlanetReach())/* 2026-12-02 the planet is in reach from the edge of the space */):null;
    if(onPlanet!=null){x.planetBurn=(x.planetBurn||0)+spent;if(x.planetBurn>=SLASER_FX.main+PLANET_BLAST.hold)trialPlanetDestroy(tv.add(trace.origin,trace.axis,onPlanet),trace.axis);}else x.planetBurn=0;
    trialSwSoloFx(i,w,'beam',ref,onPlanet??trace.distance,onPlanet!=null);
    if(x.t<=0){trialSwSoloBeamEnergy(u,i,x,0,true);x.st='cool';x.t=K.over.T;x.tgt=null;C.swOverload(u,w);}continue;
@@ -10557,7 +10569,7 @@ function swFxPoints(dt){
    // each ship the pulse washes over crackles with it (the battle's log of the bolt; the solo flight's strikes sound on their own)
    if(!e.solo&&b.log&&b.log.length>(e.heard||0)){for(const h of b.log.slice(e.heard||0)){const t=byId?.get(h.id);if(t)sndAt(sndPick('ion_wash','ion'),t.manual?trial.P:spaceWorld(t),{gain:1.2,near:Math.max(2500,(t.p.len||300)*2),far:80000});}e.heard=b.log.length;}
    continue;}
-  if(e.mode==='beam'&&w.k==='slaser'){const F=slaserFx(e,w,m,ax),u=slaserBeamAxis(e,ax),range=C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),L=C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range),fl=.85+.15*Math.sin(e.age*37),a=F.a,f=tv.sub(m,P);
+  if(e.mode==='beam'&&w.k==='slaser'){const F=slaserFx(e,w,m,ax),u=slaserBeamAxis(e,ax),range=e.planet?Math.max(C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),trialPlanetReach()):C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),L=C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range),fl=.85+.15*Math.sin(e.age*37),a=F.a,f=tv.sub(m,P);
    // the tributaries: a bright thread from each emitter to the focus, and a glow at the emitter
    for(let j=0;j<8;j++){if(!(F.tr[j]>0))continue;const a0=tv.sub(F.em[j],P),d=tv.sub(f,a0);out.push([a0,[150,255,170,230],a*.09*fl]);for(let q=1;q<=16;q++){const k=q/16;if(k>F.tr[j])break;out.push([tv.add(a0,d,k),[205,255,210,235],a*.022*fl],[tv.add(a0,d,k),[40,255,90,120],a*.07*fl]);}}
    // the focus: it swells as the tributaries arrive and stays lit under the beam
@@ -14038,7 +14050,7 @@ function voyTgOpsCard(g) {
   ${voyConvoyHTML(g)}
   ${voyDisabledHTML(held)}
   <ul class="vs-ships">${us.map(u => `<li><label>${voy.split ? `<input type="checkbox" data-vsplit="${u.id}" ${voy.splitSel?.has(u.id) ? 'checked' : ''}>` : ''}<b>${u.id === g.flag ? '旗 ' : ''}${esc(u.name)}</b></label>${voyCrewHTML(u)}<small>${voyUnitState(u,true)}</small></li>`).join('')}</ul>
-  ${dest != null ? `<div class="vs-jump"><p>→ <b>${esc(S.systems[dest].name)}</b>　今回の停止まで <b>${eta == null ? '—' : voyClock(eta)}</b></p><div class="vs-route">${voyRouteHTML(from, dest)}</div><div class="vs-acts"><button type="button" class="btn sm primary" data-vact="jump" ${eta == null || !free ? 'disabled' : ''}>ジャンプ</button><button type="button" class="btn sm ghost" data-vact="nodest">取消</button></div></div>` : ''}
+  ${dest != null ? `<div class="vs-jump"><p>→ <b>${esc(S.systems[dest].name)}</b>　今回の停止まで <b>${eta == null ? '—' : voyClock(eta)}</b></p><div class="vs-route">${voyRouteHTML(from, dest)}</div>${free && R.departureWarning(w, g.id, dest) ? '<p class="note warn">離脱の進路上に、発見済みの艦隊がいます。このまま突入すると、その艦隊の中で緊急停止します（充電を失い、蓄熱 85%）。進路からずらしてから発進してください。</p>' : ''}${free ? voyArrivalHTML(g, dest) : ''}<div class="vs-acts"><button type="button" class="btn sm primary" data-vact="jump" ${eta == null || !free ? 'disabled' : ''}>ジャンプ</button><button type="button" class="btn sm ghost" data-vact="nodest">取消</button></div></div>` : ''}
   <div class="vs-acts">${free ? `<button type="button" class="btn sm" data-vact="pickdest" aria-pressed="${voy.cmd?.type === 'jump'}">ジャンプ先を選ぶ</button>` : ''}${g.spool || g.waitJump ? '<button type="button" class="btn sm ghost" data-vact="cancel">発進を取り消す</button>' : ''}${free && us.length > 1 ? `<button type="button" class="btn sm ghost" data-vact="split" aria-pressed="${!!voy.split}">${voy.split ? '分割を確定' : '任務群を分割'}</button>` : ''}${voyMergeButtons(g)}${g.sys != null && w.battles.has(g.sys) ? `<button type="button" class="btn sm warn" data-vgo="tac:${g.sys}">戦術図</button>` : ''}</div>
   ${voyLandingHTML(g)}
   ${g.spool ? '<p class="note">ハイパードライブを余剰電力で満充電すると、ドライブが自動で光速の50%まで加速してから突入します。通常航行の速度は問いません。準備中も砲撃でき、被弾だけで準備が止まることはありません。突入前の加速中は操縦と射撃を固定します。</p>' : ''}</div>`;
@@ -14091,6 +14103,20 @@ function voyFormPut(t) { const list = voyFormStore().filter(x => x.id !== t.id);
 function voyFormDel(id) { LS.set(FORM_KEY, JSON.stringify({version: 1, list: voyFormStore().filter(x => x.id !== id)})); }
 const VOY_TFTURNS = [[-90, '左90°'], [-45, '左45°'], [45, '右45°'], [90, '右90°'], [180, '反転']], VOY_TFSPEEDS = [['full', '全速'], ['cruise', '巡航'], ['slow', '低速']];
 // The formation and movement block of a task group's (or a combined task group's) card.
+// 2026-12-02 Where the group comes out of hyperspace (handoff 2026-11-20 §4.4; docs/space-hyperspace-spec-2026-11-30.md §5): the line from
+// the system it leaves may be shifted sideways, the stop on it chosen and the formation picked. The limits shown are those the side
+// knows of (the body, a moon on the line, a convoy it has found); a convoy it has not found is not shown.
+function voyArrivalHTML(g, dest) {
+ const w = voy.w, o = R.arrivalOptions(w, g.id, dest);if (!o) return '';
+ const a = g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : {}, km = v => num(Math.round(v / 1000)), stops = [[null, '既定'], [1e6, '1,000 km'], [1e7, '10,000 km'], [o.edge, '端の近く']];
+ const stopBtn = ([v, n]) => { if (v == null) return `<button type="button" class="btn sm${a.stop == null ? ' on' : ''}" data-varr="stop:">${n}</button>`; const t = C.clamp(v, o.min, o.edge); return `<button type="button" class="btn sm${a.stop != null && Math.abs(o.stop - t) < 1 ? ' on' : ''}" data-varr="stop:${Math.round(t)}">${n}</button>`; };
+ const offBtn = (dv, n) => `<button type="button" class="btn sm" data-varr="off:${dv}">${n}</button>`;
+ const why = o.blocks.length ? `（${[...new Set(o.blocks.map(b => b.kind === 'body' ? '天体' : b.kind === 'moon' ? '月' : '発見済みの船団'))].join('・')}より先には出られません）` : '';
+ return `<div class="vs-arrive"><p class="vs-sub">ハイパースペースからの出方</p>
+  <p class="vs-sub">停止位置（中心から）　<b>${km(o.stop)} km</b></p><p class="vs-sub">選べる範囲 ${km(o.min)}〜${km(o.edge)} km${why}</p><div class="vs-acts">${stops.map(stopBtn).join('')}</div>
+  <p class="vs-sub">線の横ずれ　<b>${km(o.lat)} km</b></p><div class="vs-acts">${offBtn(-1e7, '−10,000')}${offBtn(-1e6, '−1,000')}${offBtn(0, '0 に戻す')}${offBtn(1e6, '+1,000')}${offBtn(1e7, '+10,000')}</div>
+  <p class="vs-sub">出現時の陣形　<b>${esc(a.formation ? R.FORMATIONS[a.formation] || a.formation : 'いまの陣形')}</b></p><div class="vs-acts">${Object.entries(R.FORMATIONS).map(([k, n]) => `<button type="button" class="btn sm${a.formation === k ? ' on' : ''}" data-varr="form:${esc(k)}">${esc(n)}</button>`).join('')}<button type="button" class="btn sm ghost" data-varr="form:">いまの陣形</button></div></div>`;
+}
 function voyFormHTML(cur, gs = []) {
  const w = voy.w, tpls = voyFormStore(), one = gs.length === 1 ? gs[0] : null;
  const tm = voyCommon(gs, g => R.TURN_MODES[g.turnMode] ? g.turnMode : 'auto'), sp = voyCommon(gs, g => R.SPEEDS[g.speed] ? g.speed : 'full'), af = voyCommon(gs, g => !!g.autoForm);
@@ -14495,6 +14521,13 @@ function voySidebarClick(e) {
  if (d.vresult) { $('#voySheet').hidden = true; if (d.vresult === 'setup' || d.vresult === 'title') { voyStop3D(); voy.orders = false; voy.w = null; voy.result = null; } if (d.vresult === 'setup') voyShow('setup'); else if (d.vresult === 'title') { voyClose(); showTitle('missions'); } else { voy.resultDismissed = true; if (voy3D()) voyOrdersClose(); } return; }
  if (d.vctg) { voySelect({ctg: d.vctg}); const g = voyCtgGroups(w.ctgs.get(d.vctg))[0]; if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); voyRenderSide(); return; }
  if (d.vgroup) { voySelect({group: d.vgroup}); const g = w.groups.get(d.vgroup); if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); else if (g) { const gd = w.units.get(g.flag); if (gd && gd.sys === voy.tac.sys) voyCenterTac(gd.pos, false); } voyRenderSide(); return; }
+ if (d.varr != null) { const g = w.groups.get(voy.sel.group), dest = voy.sel.dest ?? g?.navigation?.final; if (!g || dest == null) return; const a = {...(g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : {}), dest}, i = d.varr.indexOf(':'), k = d.varr.slice(0, i), v = d.varr.slice(i + 1);
+  // 2026-12-02 (regression review) only what was chosen is kept: the default stop and a shift of 0 are no choice, and a choice made for another destination is dropped
+  if (k === 'stop') { if (v) a.stop = +v; else delete a.stop; } else if (k === 'off') { const n = +v === 0 ? 0 : (a.offset || 0) + +v; if (n) a.offset = n; else delete a.offset; } else if (k === 'form') { if (v) a.formation = v; else delete a.formation; }
+  if (!R.setArrival(w, g.id, a.stop == null && a.offset == null && a.formation == null ? null : a)) { toast('その出方は選べません'); return; }
+  // keep the choice inside what the line allows now (the shift changes the range of the stop)
+  { const o = g.arrive && R.arrivalOptions(w, g.id, dest); if (o) { const b = {...g.arrive}; if (b.offset != null) b.offset = o.lat; if (b.stop != null) b.stop = C.clamp(b.stop, o.min, o.edge); R.setArrival(w, g.id, b); } }
+  voyRenderSide(); return; }
  if (d.vsplit) { voy.splitSel = voy.splitSel || new Set(); if (b.checked) voy.splitSel.add(d.vsplit); else voy.splitSel.delete(d.vsplit); return; }
  if (d.vmerge) { if (R.mergeGroups(w, voy.sel.group, d.vmerge)) toast('任務群を合流しました'); voyRenderSide(); return; }
  if (d.vsend) { const sys = voy.screen === 'tac' ? voy.tac.sys : voy.sel.sys, r = R.orderJump(w, d.vsend, sys); toast(r.ok ? `${esc(w.groups.get(d.vsend)?.name || '')} を ${esc(w.sector.systems[sys].name)} へ（到着まで ${voyClock(r.eta)}）` : esc(r.why)); voyRenderSide(); return; }

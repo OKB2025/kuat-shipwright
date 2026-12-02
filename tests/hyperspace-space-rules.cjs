@@ -94,3 +94,63 @@ test('a group of three at rest on the primary\'s side gets away together',()=>{
   assert.equal(R.orderJump(w,g.id,other).ok,true);let left=false;for(let i=0;i<4*1500&&!left;i++){R.tick(w,.25);left=g.transit!=null||g.sys!==home;}
   assert.ok(left,region+' (into '+into(other).toFixed(2)+'): '+JSON.stringify({t:w.time,spool:g.spool&&{t:Math.round(g.spool.t),need:Math.round(g.spool.need),reason:g.spool.readiness?.reason,barred:g.spool.readiness?.units?.map(q=>q.barred||'-')}}));}
 });
+test('leaving: a fleet in the way of the departure cuts the burst short; the ship stops among it, its charge spent and its heat at 85%',()=>{
+ // handoff 2026-11-20 §4.5: 離脱する方向に敵艦隊がいる場合も同じことが起きる。判定はマップの端まで。止まる位置は相手の手前ではない。
+ for(const blocked of [true,false]){const {w,u,e,g,h,home}=world('kuat');const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];
+  const a=w.sector.systems[home].pos,b=w.sector.systems[other].pos,v=C.norm([b[0]-a[0],0,b[1]-a[1]]),side=[-v[2],0,v[0]];put(w,g,u,home,[0,0,0]);u.yaw=Math.atan2(v[2],v[0]);
+  // the other side's ship 3,000 km down the departure line (well beyond gun range), or 100 km off the line
+  put(w,h,e,home,blocked?[v[0]*3e6+side[0]*5000,0,v[2]*3e6+side[2]*5000]:[v[0]*3e6+side[0]*1e5,0,v[2]*3e6+side[2]*1e5]);h.order={type:'hold',fire:false};g.order={type:'hold',fire:false};
+  assert.equal(!!R.departureWarning(w,g.id,other),blocked,'the order\'s warning (sensors off: the side sees all)');
+  assert.equal(R.orderJump(w,g.id,other).ok,true);let left=false,stopped=false;for(let i=0;i<4*900&&!left&&!stopped;i++){R.tick(w,.25);left=g.transit!=null||g.sys!==home;stopped=u.emergencyStop!=null;}
+  if(blocked){assert.ok(stopped&&!left,'it did not get away');const t=C.dot(C.sub(u.pos,[0,0,0]),v),heat=C.heatOf(u);assert.ok(Math.abs(t-3e6)<20000,'it stops level with that ship, not short of it: '+t);assert.ok(heat.qJ/heat.capacityJ>.8,'heat '+heat.qJ/heat.capacityJ);
+   assert.equal(u.hyperE,0,'the charge is spent');assert.equal(g.spool,null);assert.equal(u.hyperBurst,undefined);assert.equal(u.jump,null);assert.ok(w.events.some(q=>/離脱の進路上/.test(q.text)));assert.ok(C.len(u.velocity)<=R.HYPER_SPACE.residual+1e-6);}
+  else{assert.ok(left,'a clear way: it leaves');assert.equal(u.emergencyStop,undefined);}}
+});
+test('arriving: judged ship by ship — only the ship whose own line meets the unknown convoy stops there',()=>{
+ const ship={design:'a',air:[],ground:[],troops:0},w=R.createWorld({region:'kuat',seed:5,sensors:true,designs:[{key:'a',name:'A',p:copy(P),info:copy(INFO)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[ship,ship],[ship]]});
+ const home=w.sector.systems.findIndex(s=>s.gal==='kuat'),other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0],own=[...w.units.values()].filter(u=>u.side===0),foe=[...w.units.values()].find(u=>u.side===1),g=w.groups.get(own[0].group),h=w.groups.get(foe.group);
+ assert.ok(own.every(u=>u.group===g.id));const a=w.sector.systems[other].pos,b=w.sector.systems[home].pos,dir=C.norm([a[0]-b[0],0,a[1]-b[1]]),right=[-dir[2],0,dir[0]];
+ g.sys=other;g.inbound=null;g.order={type:'hold'};own.forEach((u,i)=>Object.assign(u,{sys:other,pos:[i*4000,0,0],velocity:[0,0,0],warp:null,jump:null}));
+ // a first, undisturbed arrival tells where each ship stands across the line; then the convoy is put on the line of one of them, 1,000 km out
+ g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);const lat=own.map(u=>u.pos[0]*right[0]+u.pos[2]*right[2]),apart=Math.abs(lat[0]-lat[1]);
+ if(apart<=2*R.HYPER_SPACE.corridor){assert.equal(R.setArrival(w,g.id,{formation:'abreast'}),true);}
+ g.sys=other;own.forEach((u,i)=>Object.assign(u,{sys:other,pos:[i*4000,0,0],velocity:[0,0,0],warp:null,jump:null,emergencyStop:undefined}));
+ // widen the two ships' lines beyond the corridor by placing the convoy far to one side of the first ship's line
+ const off=lat[0]+(lat[0]>=lat[1]?1:-1)*(R.HYPER_SPACE.corridor-1000);h.sys=home;h.transit=null;h.inbound=null;h.order={type:'hold',fire:false};Object.assign(foe,{sys:home,pos:[dir[0]*1e6+right[0]*off,0,dir[2]*1e6+right[2]*off],velocity:[0,0,0],warp:null,jump:null});
+ g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);const t=own.map(u=>u.pos[0]*dir[0]+u.pos[2]*dir[2]),hit=own.map(u=>u.emergencyStop!=null),far=own.map((u,i)=>Math.abs((u.pos[0]*right[0]+u.pos[2]*right[2])-off));
+ assert.equal(hit[0],true,'the ship within the corridor of the convoy stops: '+JSON.stringify({lat,off,far}));assert.ok(Math.abs(t[0]-1e6)<2000,'among it: '+t[0]);
+ for(let i=0;i<2;i++)assert.equal(hit[i],far[i]<=R.HYPER_SPACE.corridor,'ship '+i+' judged by its own line: '+JSON.stringify({far,hit}));
+ if(!hit[1])assert.ok(Math.abs(t[1]-70000)<3000,'the other goes on to its place: '+t[1]);
+});
+test('leaving: the judgement of the departure line belongs to one burst — an interrupted burst that starts again on a clear way is not stopped',()=>{
+ // 2026-12-02 (regression review) the record of the fleet in the way stayed on the spool when a burst was interrupted; the burst that began again
+ // was then cut at once although the way was clear, and the ship was thrown to the old position with its heat at 85%.
+ const {w,u,e,g,h,home}=world('kuat');const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];
+ const a=w.sector.systems[home].pos,b=w.sector.systems[other].pos,v=C.norm([b[0]-a[0],0,b[1]-a[1]]),side=[-v[2],0,v[0]];put(w,g,u,home,[0,0,0]);u.yaw=Math.atan2(v[2],v[0]);
+ put(w,h,e,home,[v[0]*3e6,0,v[2]*3e6]);h.order={type:'hold',fire:false};g.order={type:'hold',fire:false};
+ assert.equal(R.orderJump(w,g.id,other).ok,true);let began=false;for(let i=0;i<40*900&&!began;i++){R.tick(w,.1);began=!!g.spool?.burstStarted;}
+ assert.ok(began&&g.spool.block,'the burst began with the fleet in its way on record');assert.equal(u.emergencyStop,undefined);
+ const first=g.spool.entryStartedAt;e.pos=[v[0]*3e6+side[0]*1e6,0,v[2]*3e6+side[2]*1e6];// the other ship moves 1,000 km off the line
+ R.abortGroupHyperspaceBurst(w,g);// the burst is interrupted (as when a ship's burst is held or its power fails: jumpDepartures), refunded, and may begin again
+ assert.equal(g.spool.burstStarted,false,'the first burst was interrupted');assert.ok(first>0);assert.equal(g.spool.block,undefined,'and its judgement went with it');
+ let left=false;for(let i=0;i<40*900&&!left&&u.emergencyStop==null;i++){R.tick(w,.1);left=g.transit!=null||g.sys!==home;}
+ assert.equal(u.emergencyStop,undefined,'no emergency stop on a clear way');assert.ok(left,'it leaves');
+});
+test('arriving: a choice made for one destination is not used for another',()=>{
+ const {w,g,home}=world('kuat');const links=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a),d1=links[0],d2=links.find(x=>x!==d1)??d1;
+ assert.equal(R.setArrival(w,g.id,{stop:5e6,offset:2e6,dest:d1}),true);const o1=R.arrivalOptions(w,g.id,d1);assert.ok(Math.abs(o1.lat)>0);assert.ok(o1.stop>R.RULES.arrive);
+ if(d2!==d1){const o2=R.arrivalOptions(w,g.id,d2);assert.equal(o2.lat,0);assert.equal(o2.stop,Math.max(o2.min,Math.min(o2.edge,R.RULES.arrive)));}
+ assert.equal(R.setArrival(w,g.id,{stop:5e6,dest:99999}),false,'an unknown destination');assert.equal(R.setArrival(w,g.id,null),true);assert.equal(g.arrive,undefined);
+});
+test('leaving: of a group of three, only the ships whose own burst has begun are carried to the fleet in the way; the others stay, with their charge',()=>{
+ // physics review 2026-12-02: the ships leave one after the other (the flagship last); half a second into the burst the later ones have not moved yet.
+ const ship={design:'a',air:[],ground:[],troops:0},w=R.createWorld({region:'kuat',seed:5,sensors:false,designs:[{key:'a',name:'A',p:copy(P),info:copy(INFO)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[ship,ship,ship],[ship]]});
+ const home=w.sector.systems.findIndex(s=>s.gal==='kuat'),other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0],own=[...w.units.values()].filter(u=>u.side===0),foe=[...w.units.values()].find(u=>u.side===1),g=w.groups.get(own[0].group),h=w.groups.get(foe.group);
+ const a=w.sector.systems[home].pos,b=w.sector.systems[other].pos,v=C.norm([b[0]-a[0],0,b[1]-a[1]]),side=[-v[2],0,v[0]];g.sys=home;g.transit=null;g.inbound=null;g.order={type:'hold',fire:false};h.order={type:'hold',fire:false};
+ own.forEach((u,i)=>Object.assign(u,{sys:home,pos:[side[0]*2000*i,0,side[2]*2000*i],velocity:[0,0,0],warp:null,jump:null,yaw:Math.atan2(v[2],v[0])}));put(w,h,foe,home,[v[0]*3e6,0,v[2]*3e6]);
+ assert.equal(R.orderJump(w,g.id,other).ok,true);let stopped=false;for(let i=0;i<40*900&&!stopped&&g.sys===home&&!g.transit;i++){R.tick(w,.1);stopped=g.emergencyStop!=null;}
+ assert.ok(stopped,'the departure was cut short');const carried=own.filter(u=>u.emergencyStop!=null),stayed=own.filter(u=>u.emergencyStop==null);
+ assert.ok(carried.length>=1&&stayed.length>=1,`carried ${carried.length}, stayed ${stayed.length}`);
+ for(const u of carried){assert.ok(Math.abs(C.dot(u.pos,v)-3e6)<20000,'level with the fleet');assert.equal(u.hyperE,0);}
+ for(const u of stayed){assert.ok(C.len(C.sub(u.pos,[side[0]*2000*own.indexOf(u),0,side[2]*2000*own.indexOf(u)]))<5000,'where it was: '+u.pos);assert.ok(u.hyperE>0,'its charge is kept');assert.equal(u.hyperBurst,undefined);assert.equal(u.jump,null);const heat=C.heatOf(u);assert.ok(heat.qJ/heat.capacityJ<.8,'no emergency heat');}
+});

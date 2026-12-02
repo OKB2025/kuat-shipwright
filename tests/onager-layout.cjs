@@ -16,7 +16,7 @@ test('Onager retains its measured exterior and the specified normal armament in 
 
 test('the two paid cannon bodies occupy the fork arms and transverse bow wings, leaving the slot open',()=>{
  near(C.partVolume(guns[0]),C.partVolume(guns[1]),1e-8);
- for(const p of guns){const sign=Math.sign(p.c[2]),volume=C.partVolume(p),bounds=C.partAABB(p);assert.ok(volume>4e6&&volume<5e6);assert.ok(volume*C.CHARGE_TT_M3>=125000,'the paid machinery exceeds the ordinary storage volume for its125PT shot');assert.ok(C.partBuildCost(p)>volume*C.PARTS.sbeam.cost*.99);assert.ok(Math.max(Math.abs(bounds[2]),Math.abs(bounds[5]))>380);
+ for(const p of guns){const sign=Math.sign(p.c[2]),volume=C.partVolume(p),bounds=C.partAABB(p);assert.ok(volume>4e6&&volume<5e6);assert.ok(volume*C.CHARGE_TT_M3>=125000,'the paid machinery exceeds the ordinary storage volume for its125PT shot');/* 2026-12-02 expectation changed (price model 18): a build price is the list price x C.COST_MODEL.scale, so the floor is scaled the same way; the body is still paid by its volume */assert.ok(C.partBuildCost(p)>volume*C.PARTS.sbeam.cost*C.COST_MODEL.scale*.99);assert.ok(Math.max(Math.abs(bounds[2]),Math.abs(bounds[5]))>380);
   let fork=0,occupiedFork=0,wing=0,occupiedWing=0;
   for(let x=660;x<=1230;x+=30)for(let z=55;z<=180;z+=15)for(let y=42;y<=96;y+=9){const q=[x,y,sign*z];if(C.insideOriginalEnvelope(s,q)){fork++;if(C.inPart(p,q))occupiedFork++;}}
   for(let x=1110;x<=1250;x+=10)for(let z=155;z<=375;z+=20)for(let y=40;y<=96;y+=8){const q=[x,y,sign*z];if(C.insideOriginalEnvelope(s,q)){wing++;if(C.inPart(p,q))occupiedWing++;}}

@@ -16,13 +16,14 @@ test('equipment installation fees remain when a unit is small and apply to every
   for (const key of ['gen', 'engine', 'hyper', 'lifeSupport', 'navComputer', 'maneuver']) {
     const unit = {k: key, d: 1};
     const machinery = key === 'engine' ? C.resolveEngineSpec(unit).cost : 0;
-    assert.ok(Math.abs(C.partBuildCost(unit, .01)-(C.COST_INSTALL[key]+.01*C.PARTS[key].cost+machinery))<1e-8);
+    // 2026-12-02 expectation changed: the price charged is the list price times COST_MODEL.scale (user: the X-wing 150,000, the TIE/ln 60,000 and the Imperial I 150,000,000 cr; every part's price was lowered by one ratio). Was: the list price itself.
+    assert.ok(Math.abs(C.partBuildCost(unit, .01)-(C.COST_INSTALL[key]+.01*C.PARTS[key].cost+machinery)*C.COST_MODEL.scale)<1e-8);
     if(key === 'engine')assert.ok(machinery>0,'rated machinery is charged in addition to its retained installation fee');
     assert.equal(C.partBuildCost({...unit, reference: 'craft_xwing'}, .01), C.partBuildCost(unit, .01));
     assert.equal(C.partBuildCost(unit, 0), 0);
     assert.ok(C.partBuildCost(unit, 1) > C.partBuildCost(unit, .01));
   }
-  /* 2026-11-26 expectation changed (user「口径 ÷ 0.75の筒の体積から口径分の体積を除く」; followup-2026-11-25/README.md): a fixed laser with no bore of its own is the default tube (0.102 m across the bore, its type's 2.6 m long), whose cost goes by its shot and length, 382.5 (was the type's 400); the installation fee is unchanged */assert.equal(C.fitBuildCost({k: 'claser'}), C.fitSpec({k: 'claser'}).cost+C.COST_MOUNT_INSTALL.claser);assert.ok(Math.abs(C.fitSpec({k: 'claser'}).cost-382.5)<1e-3);
+  /* 2026-11-26 expectation changed (user「口径 ÷ 0.75の筒の体積から口径分の体積を除く」; followup-2026-11-25/README.md): a fixed laser with no bore of its own is the default tube (0.102 m across the bore, its type's 2.6 m long), whose cost goes by its shot and length, 382.5 (was the type's 400); the installation fee is unchanged *//* 2026-12-02 expectation changed: a fitting is charged its list price (its own cost plus the installation fee) times COST_MODEL.scale; was the list price */assert.ok(Math.abs(C.fitBuildCost({k: 'claser'})-(C.fitSpec({k: 'claser'}).cost+C.COST_MOUNT_INSTALL.claser)*C.COST_MODEL.scale)<1e-9);assert.ok(Math.abs(C.fitSpec({k: 'claser'}).cost-382.5)<1e-3);
 });
 
 test('engineering and equipment-list quotes have integer categories that sum exactly to their total', () => {

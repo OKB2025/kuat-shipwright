@@ -233,11 +233,21 @@ function navigationItinerary(route){
 // training, COST_K.crew cr a head. Every side's figures come from here (fleet organisation, scenario cost limits,
 // later the campaign's budget requests).
 const COST_K = {crew: 1000};
-const COST_MODEL=Object.freeze({version:17,hull:0.6,armor:30,wingInstall:1800,wingArea:18});
-const COST_INSTALL=Object.freeze({gen:18000,aux:6000,engine:7500,hyper:20000,shield:12000,localShield:4000,localField:4000,fuel:2000,battery:2500,powerBus:2500,inertial:7000,integrity:4000,repulsor:3500,sensor:3000,scanner:4000,firecontrol:6000,cockpit:6000,astromech:6000,droidbrain:5000,automation:6000,command:8000,lifeSupport:2500,ejectSeat:1500,navComputer:4500,targetComputer:4000,maneuver:3000,laserGas:2000,landingGear:2500,habitat:2000});
+// 2026-12-02 (user: "Xウィングが150,000クレジット、TIE/lnが60,000クレジット、インペリアルI級が150,000,000 クレジットになるように各部品、区画の値段を調整")
+// Every part, compartment and fitting is priced at its list price (PARTS/FITS cost, the install fees, the machinery) times
+// COST_MODEL.scale; the hull and armour (the envelope's volume, the armour's volume and the parts in those two categories) are
+// priced lower again by COST_MODEL.hullArmor; the hyperdrive's install fee went from 20,000 to 18,438 (list). The three figures
+// were solved together on the three examples (X-wing 149,000 + 1 crew, TIE/ln 59,000 + 1 crew, Imperial I 123,609,000 + 26,391
+// crew); the crew's 1,000 cr a head is unchanged. hull and armor below are the rates in use (list 0.6 and 30 cr/m3).
+const COST_LIST=Object.freeze({hull:0.6,armor:30}),COST_SCALE=0.7705653,COST_HULL_ARMOR=0.90676861;
+const COST_MODEL=Object.freeze({version:18,scale:COST_SCALE,hullArmor:COST_HULL_ARMOR,hull:COST_LIST.hull*COST_SCALE*COST_HULL_ARMOR,armor:COST_LIST.armor*COST_SCALE*COST_HULL_ARMOR,wingInstall:1800,wingArea:18});
+const costRate=k=>COST_MODEL.scale*(k==='hull'||k==='armor'?COST_MODEL.hullArmor:1);
+const COST_INSTALL=Object.freeze({gen:18000,aux:6000,engine:7500,hyper:18438,shield:12000,localShield:4000,localField:4000,fuel:2000,battery:2500,powerBus:2500,inertial:7000,integrity:4000,repulsor:3500,sensor:3000,scanner:4000,firecontrol:6000,cockpit:6000,astromech:6000,droidbrain:5000,automation:6000,command:8000,lifeSupport:2500,ejectSeat:1500,navComputer:4500,targetComputer:4000,maneuver:3000,laserGas:2000,landingGear:2500,habitat:2000});
 const COST_MOUNT_INSTALL=Object.freeze({claser:3500,claserL:3000,claserH:5000,cion:4500,cturret:4500,ctorp:5500,cmsl:4000,cbomb:3500,cpylon:1250,cdrop:800,weapon:750,command:1500});
-function partBuildCost(p,volume){if(p?._surfaceAdapter)return p._surfaceAdapter.cost;const d=PARTS[p?.k];if(!d)return 0;const V=Number.isFinite(volume)?Math.max(0,volume):partVolume(p),area=isWing(p)?Array.isArray(p.s)?partArea(p):6*Math.pow(V,2/3):0;return V>0?V*(d.cost||0)+(p.id<0?0:COST_INSTALL[p.k]||0)+(isWing(p)?COST_MODEL.wingInstall+area*COST_MODEL.wingArea+wingConverterM3(p)*(PARTS.hdis?.cost||0):0)+((p.k==='engineCore'||p.k==='engine'&&(p.machineryId==null||p.machineryId===p.id))?resolveEngineSpec(p).cost:0):0;}
-function fitBuildCost(f,spec){const d=spec||(FITS[f?.k]?fitSpec(f):null);return d?Math.max(0,d.cost||0)+(COST_MOUNT_INSTALL[f.k]??COST_MOUNT_INSTALL[d.cat==='w'?'weapon':'command'])*(isTrenchBatteryGroup(f)?f.aggregateCount:1):0;}
+// partListCost is the list price; partBuildCost the price charged (surface cells keep list prices in their rows).
+function partBuildCost(p,volume){return partListCost(p,volume)*costRate(costCategory(p?.k));}
+function partListCost(p,volume){if(p?._surfaceAdapter)return p._surfaceAdapter.cost;const d=PARTS[p?.k];if(!d)return 0;const V=Number.isFinite(volume)?Math.max(0,volume):partVolume(p),area=isWing(p)?Array.isArray(p.s)?partArea(p):6*Math.pow(V,2/3):0;return V>0?V*(d.cost||0)+(p.id<0?0:COST_INSTALL[p.k]||0)+(isWing(p)?COST_MODEL.wingInstall+area*COST_MODEL.wingArea+wingConverterM3(p)*(PARTS.hdis?.cost||0):0)+((p.k==='engineCore'||p.k==='engine'&&(p.machineryId==null||p.machineryId===p.id))?resolveEngineSpec(p).cost:0):0;}
+function fitBuildCost(f,spec){const d=spec||(FITS[f?.k]?fitSpec(f):null);return d?(Math.max(0,d.cost||0)+(COST_MOUNT_INSTALL[f.k]??COST_MOUNT_INSTALL[d.cat==='w'?'weapon':'command'])*(isTrenchBatteryGroup(f)?f.aggregateCount:1))*COST_MODEL.scale:0;}
 function costBreakdown(total,source){
  const keys=Object.keys(COST_CATS).filter(k=>k!=='crew'),raw=keys.map(k=>Number.isFinite(source?.[k])?Math.max(0,source[k]):0),sum=raw.reduce((a,b)=>a+b,0),target=Number.isFinite(total)?Math.max(0,Math.round(total)):0;
  if(!(sum>0))return target?{systems:target}:{};const values=raw.map(v=>v/sum*target),by=Object.fromEntries(keys.map((k,i)=>[k,Math.floor(values[i])])),order=keys.map((k,i)=>({k,r:values[i]-by[k]})).sort((a,b)=>b.r-a.r);
@@ -248,24 +258,24 @@ function costSignature(value){const text=JSON.stringify(value,(key,v)=>v&&typeof
 function costModelSignature(){return costSignature({model:COST_MODEL,propulsion:{model:PROPULSION,profiles:DRIVE_PROFILES,grades:MACHINERY_GRADES,shaftFlux:ENGINE_SHAFT_FLUX},electrical:{model:'source-distance',version:ENGINE_TRANSMISSION_PRICE_VERSION,lossPerM:ENGINE_FEED_LOSS_PER_M},systems:CRAFT_SYSTEMS,wing:WING,wingSection:AERO_WING_SECTION,wingPlanforms:WING_PLANFORM_PRESETS,wingMesh:'point-tip-v1',solar:SOLAR,solarPresets:SOLAR_PANEL_PRESETS,heat:HEAT,surface:{version:SURFACE_VERSION,materials:SURFACE_MATERIALS},energy:ENERGY_MODEL,crew:COST_K.crew,install:COST_INSTALL,mount:COST_MOUNT_INSTALL,categories:COST_KIND,parts:Object.fromEntries(Object.entries(PARTS).map(([k,d])=>[k,{cost:d.cost||0,group:d.group||''}])),fits:Object.fromEntries(Object.entries(FITS).map(([k,d])=>[k,{cost:d.cost||0,cat:d.cat||''}]))});}
 // BEGIN GENERATED CRAFT PRICES — scripts/update-craft-costs.cjs
 const CRAFT_PRICE_CATALOG={
- "modelVersion": 17,
- "modelSignature": "1lmyrlw",
+ "modelVersion": 18,
+ "modelSignature": "l8094g",
  "entries": {
   "arc170": {
    "reference": "craft_arc170",
-   "signature": "1bd6wog",
-   "build": 203510,
+   "signature": "p6e63y",
+   "build": 155608,
    "crew": 2000,
-   "total": 205510,
+   "total": 157608,
    "by": {
-    "hull": 46,
-    "armor": 31,
-    "power": 56756,
-    "drive": 48546,
-    "defense": 16503,
-    "command": 35506,
-    "weapons": 33121,
-    "systems": 13001,
+    "hull": 32,
+    "armor": 22,
+    "power": 43734,
+    "drive": 36204,
+    "defense": 12717,
+    "command": 27360,
+    "weapons": 25521,
+    "systems": 10018,
     "crew": 2000
    },
    "detailed": true,
@@ -12096,19 +12106,19 @@ const CRAFT_PRICE_CATALOG={
   },
   "awing": {
    "reference": "craft_awing",
-   "signature": "91ivf6",
-   "build": 152572,
+   "signature": "4x7qfk",
+   "build": 116362,
    "crew": 1000,
-   "total": 153572,
+   "total": 117362,
    "by": {
-    "hull": 9,
-    "armor": 4,
-    "power": 20004,
-    "drive": 47303,
-    "defense": 25501,
-    "command": 14502,
-    "weapons": 25249,
-    "systems": 20000,
+    "hull": 6,
+    "armor": 3,
+    "power": 15414,
+    "drive": 35247,
+    "defense": 19650,
+    "command": 11175,
+    "weapons": 19456,
+    "systems": 15411,
     "crew": 1000
    },
    "detailed": true,
@@ -15057,19 +15067,19 @@ const CRAFT_PRICE_CATALOG={
   },
   "btlb": {
    "reference": "craft_btlb",
-   "signature": "1hv3qyn",
-   "build": 201606,
+   "signature": "1l9ldmr",
+   "build": 154136,
    "crew": 2000,
-   "total": 203606,
+   "total": 156136,
    "by": {
-    "hull": 117,
-    "armor": 26,
-    "power": 60935,
-    "drive": 48053,
-    "defense": 15004,
-    "command": 26505,
-    "weapons": 37965,
-    "systems": 13001,
+    "hull": 82,
+    "armor": 18,
+    "power": 46954,
+    "drive": 35824,
+    "defense": 11561,
+    "command": 20424,
+    "weapons": 29255,
+    "systems": 10018,
     "crew": 2000
    },
    "detailed": true,
@@ -26457,19 +26467,19 @@ const CRAFT_PRICE_CATALOG={
   },
   "bwing": {
    "reference": "craft_bwing",
-   "signature": "iaxz3k",
-   "build": 167446,
+   "signature": "1v8aqum",
+   "build": 127822,
    "crew": 1000,
-   "total": 168446,
+   "total": 128822,
    "by": {
-    "hull": 28,
-    "armor": 4,
-    "power": 12117,
-    "drive": 68041,
-    "defense": 13501,
-    "command": 17502,
-    "weapons": 43253,
-    "systems": 13000,
+    "hull": 20,
+    "armor": 2,
+    "power": 9337,
+    "drive": 51226,
+    "defense": 10403,
+    "command": 13487,
+    "weapons": 33329,
+    "systems": 10018,
     "crew": 1000
    },
    "detailed": true,
@@ -30404,18 +30414,18 @@ const CRAFT_PRICE_CATALOG={
   },
   "hyena": {
    "reference": "craft_hyena",
-   "signature": "1cubuek",
-   "build": 172848,
+   "signature": "1lwbk4a",
+   "build": 133189,
    "crew": 0,
-   "total": 172848,
+   "total": 133189,
    "by": {
-    "hull": 24,
-    "armor": 11,
-    "power": 59468,
-    "drive": 42572,
-    "command": 13501,
-    "weapons": 46772,
-    "systems": 10500
+    "hull": 17,
+    "armor": 8,
+    "power": 45824,
+    "drive": 32805,
+    "command": 10403,
+    "weapons": 36041,
+    "systems": 8091
    },
    "detailed": true,
    "systems": {
@@ -39168,19 +39178,19 @@ const CRAFT_PRICE_CATALOG={
   },
   "tie_in": {
    "reference": "craft_tie_in",
-   "signature": "17jh4p7",
-   "build": 108842,
+   "signature": "x4mk2n",
+   "build": 83869,
    "crew": 1000,
-   "total": 109842,
+   "total": 84869,
    "by": {
-    "hull": 8,
-    "armor": 5,
-    "power": 13536,
-    "drive": 39124,
-    "defense": 5500,
-    "command": 10001,
-    "weapons": 27668,
-    "systems": 13000,
+    "hull": 5,
+    "armor": 3,
+    "power": 10430,
+    "drive": 30148,
+    "defense": 4238,
+    "command": 7707,
+    "weapons": 21320,
+    "systems": 10018,
     "crew": 1000
    },
    "detailed": true,
@@ -42975,19 +42985,19 @@ const CRAFT_PRICE_CATALOG={
   },
   "tie_ln": {
    "reference": "craft_tie_ln",
-   "signature": "1ihivie",
-   "build": 76569,
+   "signature": "14lks9g",
+   "build": 59000,
    "crew": 1000,
-   "total": 77569,
+   "total": 60000,
    "by": {
-    "hull": 8,
-    "armor": 8,
-    "power": 15502,
-    "drive": 27150,
-    "defense": 1500,
-    "command": 10001,
-    "weapons": 9400,
-    "systems": 13000,
+    "hull": 5,
+    "armor": 5,
+    "power": 11945,
+    "drive": 20921,
+    "defense": 1156,
+    "command": 7707,
+    "weapons": 7243,
+    "systems": 10018,
     "crew": 1000
    },
    "detailed": true,
@@ -44945,19 +44955,19 @@ const CRAFT_PRICE_CATALOG={
   },
   "tie_sa": {
    "reference": "craft_tie_sa",
-   "signature": "uek95q",
-   "build": 100681,
+   "signature": "8rhcmk",
+   "build": 77574,
    "crew": 1000,
-   "total": 101681,
+   "total": 78574,
    "by": {
-    "hull": 64,
-    "armor": 29,
-    "power": 26998,
-    "drive": 27461,
-    "defense": 1500,
-    "command": 14529,
-    "weapons": 19600,
-    "systems": 10500,
+    "hull": 45,
+    "armor": 20,
+    "power": 20803,
+    "drive": 21160,
+    "defense": 1156,
+    "command": 11196,
+    "weapons": 15103,
+    "systems": 8091,
     "crew": 1000
    },
    "detailed": true,
@@ -50250,18 +50260,18 @@ const CRAFT_PRICE_CATALOG={
   },
   "tri": {
    "reference": "craft_tri",
-   "signature": "qb8ybi",
-   "build": 103241,
+   "signature": "2ybpxo",
+   "build": 79553,
    "crew": 0,
-   "total": 103241,
+   "total": 79553,
    "by": {
-    "hull": 9,
+    "hull": 6,
     "armor": 1,
-    "power": 13948,
-    "drive": 34513,
-    "command": 13500,
-    "weapons": 30770,
-    "systems": 10500
+    "power": 10748,
+    "drive": 26594,
+    "command": 10403,
+    "weapons": 23710,
+    "systems": 8091
    },
    "detailed": true,
    "systems": {
@@ -53453,19 +53463,19 @@ const CRAFT_PRICE_CATALOG={
   },
   "uwing": {
    "reference": "craft_uwing",
-   "signature": "1w7am6p",
-   "build": 136198,
+   "signature": "1g7zl2t",
+   "build": 103736,
    "crew": 2000,
-   "total": 138198,
+   "total": 105736,
    "by": {
-    "hull": 124,
-    "armor": 12,
-    "power": 13155,
-    "drive": 62037,
-    "defense": 15002,
-    "command": 23509,
-    "weapons": 9357,
-    "systems": 13002,
+    "hull": 87,
+    "armor": 8,
+    "power": 10137,
+    "drive": 46600,
+    "defense": 11560,
+    "command": 18115,
+    "weapons": 7210,
+    "systems": 10019,
     "crew": 2000
    },
    "detailed": true,
@@ -57517,19 +57527,19 @@ const CRAFT_PRICE_CATALOG={
   },
   "v19": {
    "reference": "craft_v19",
-   "signature": "uhvq60",
-   "build": 146233,
+   "signature": "1kmbnx2",
+   "build": 112680,
    "crew": 1000,
-   "total": 147233,
+   "total": 113680,
    "by": {
-    "hull": 11,
-    "armor": 16,
-    "power": 38691,
-    "drive": 45838,
-    "defense": 1500,
-    "command": 14502,
-    "weapons": 25675,
-    "systems": 20000,
+    "hull": 7,
+    "armor": 11,
+    "power": 29814,
+    "drive": 35321,
+    "defense": 1156,
+    "command": 11175,
+    "weapons": 19784,
+    "systems": 15412,
     "crew": 1000
    },
    "detailed": true,
@@ -64896,18 +64906,17 @@ const CRAFT_PRICE_CATALOG={
   },
   "vulture": {
    "reference": "craft_vulture",
-   "signature": "jlm7vr",
-   "build": 142600,
+   "signature": "2hzd2j",
+   "build": 109882,
    "crew": 0,
-   "total": 142600,
+   "total": 109882,
    "by": {
-    "hull": 6,
-    "armor": 1,
-    "power": 51824,
-    "drive": 27113,
-    "command": 13500,
-    "weapons": 39656,
-    "systems": 10500
+    "hull": 4,
+    "power": 39934,
+    "drive": 20892,
+    "command": 10403,
+    "weapons": 30558,
+    "systems": 8091
    },
    "detailed": true,
    "systems": {
@@ -70206,19 +70215,19 @@ const CRAFT_PRICE_CATALOG={
   },
   "vwing": {
    "reference": "craft_vwing",
-   "signature": "1as6cyl",
-   "build": 238449,
+   "signature": "1sd3j2p",
+   "build": 183740,
    "crew": 1000,
-   "total": 239449,
+   "total": 184740,
    "by": {
-    "hull": 10,
-    "armor": 3,
-    "power": 113543,
-    "drive": 33273,
-    "defense": 37501,
-    "command": 20502,
-    "weapons": 13617,
-    "systems": 20000,
+    "hull": 7,
+    "armor": 2,
+    "power": 87492,
+    "drive": 25639,
+    "defense": 28897,
+    "command": 15798,
+    "weapons": 10493,
+    "systems": 15412,
     "crew": 1000
    },
    "detailed": true,
@@ -84464,19 +84473,19 @@ const CRAFT_PRICE_CATALOG={
   },
   "xwing": {
    "reference": "craft_xwing",
-   "signature": "1i0rsqp",
-   "build": 194931,
+   "signature": "1w2937p",
+   "build": 149000,
    "crew": 1000,
-   "total": 195931,
+   "total": 150000,
    "by": {
-    "hull": 35,
-    "armor": 13,
-    "power": 16835,
-    "drive": 86079,
-    "defense": 13502,
-    "command": 23502,
-    "weapons": 41965,
-    "systems": 13000,
+    "hull": 25,
+    "armor": 9,
+    "power": 12972,
+    "drive": 65126,
+    "defense": 10404,
+    "command": 18110,
+    "weapons": 32336,
+    "systems": 10018,
     "crew": 1000
    },
    "detailed": true,
@@ -90805,19 +90814,19 @@ const CRAFT_PRICE_CATALOG={
   },
   "ywing": {
    "reference": "craft_ywing",
-   "signature": "1obfmuj",
-   "build": 196406,
+   "signature": "19ockqn",
+   "build": 150133,
    "crew": 1000,
-   "total": 197406,
+   "total": 151133,
    "by": {
-    "hull": 77,
-    "armor": 20,
-    "power": 60167,
-    "drive": 47180,
-    "defense": 13504,
-    "command": 20503,
-    "weapons": 41954,
-    "systems": 13001,
+    "hull": 54,
+    "armor": 14,
+    "power": 46363,
+    "drive": 35152,
+    "defense": 10405,
+    "command": 15799,
+    "weapons": 32328,
+    "systems": 10018,
     "crew": 1000
    },
    "detailed": true,
@@ -102311,19 +102320,19 @@ const CRAFT_PRICE_CATALOG={
   },
   "z95": {
    "reference": "craft_z95",
-   "signature": "9azb9k",
-   "build": 145834,
+   "signature": "hely12",
+   "build": 112371,
    "crew": 1000,
-   "total": 146834,
+   "total": 113371,
    "by": {
-    "hull": 41,
-    "armor": 11,
-    "power": 43116,
-    "drive": 33276,
-    "defense": 13501,
-    "command": 17502,
-    "weapons": 25387,
-    "systems": 13000,
+    "hull": 29,
+    "armor": 8,
+    "power": 33224,
+    "drive": 25641,
+    "defense": 10403,
+    "command": 13486,
+    "weapons": 19562,
+    "systems": 10018,
     "crew": 1000
    },
    "detailed": true,
@@ -109642,7 +109651,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
   // 2026-11-26 user decision「リパルサーリフトは質量分搭載されてるという想定でリパルサーリフトの部品自体を無くせない？」「自動で足す／機体も無くす」:
   // every design carries the repulsorlift for its own mass without a part. Its mass is spread over the design as the design's own mass lies.
   const lift=repulsorliftOf(bins.reduce((a, b) => a + b, 0)/(1-REPULSORLIFT.massShare));{const bare=bins.reduce((a, b) => a + b, 0),f=bare>0?lift.total/bare:1;for(let i=0;i<bins.length;i++)bins[i]*=f;}
-  const M = bins.reduce((a, b) => a + b, 0);cost+=lift.cost;costBy.systems+=lift.cost;
+  const M = bins.reduce((a, b) => a + b, 0);{const price=lift.cost;cost+=price;costBy.systems+=price;}
   hpSum += Math.max(0, g.volume - Vint) * K.hullDens;
   cost += g.volume*COST_MODEL.hull+(surfaceArmor.volume+ship.armor.cit*citArea)*COST_MODEL.armor;costBy.hull+=g.volume*COST_MODEL.hull;costBy.armor+=(surfaceArmor.volume+ship.armor.cit*citArea)*COST_MODEL.armor;
   crew += g.volume * 0.3 / 1000 + slots * 3;
@@ -110089,7 +110098,7 @@ const CRAFT_SYSTEM_KEYS=Object.freeze(Object.keys(CRAFT_SYSTEMS.power));
 // design, and adds its mass (density, the old ship part's), its price (costM3 a cubic metre and one installation, the old ship part's) and
 // its power (powerWm3, the old landing equipment's) to the design. The saved keys 'repulsor' and 'landingGear' are taken out on load.
 const REPULSORLIFT=Object.freeze({version:1,supportTperM3:300,margin:1.1,density:.35,costM3:1,install:3500,powerWm3:1e15,massShare:1.1*.35/300/* the lift's share of the whole mass: margin x density / supportTperM3 */,shipsLand:false/* S.canLand as it was for every example before the part went; whether a ship lands by itself is the user's to decide */});
-function repulsorliftOf(totalMass){const total=Math.max(0,+totalMass||0),volume=total*REPULSORLIFT.margin/REPULSORLIFT.supportTperM3;return {total,volume,mass:volume*REPULSORLIFT.density,cost:volume>0?volume*REPULSORLIFT.costM3+REPULSORLIFT.install:0,power:volume*REPULSORLIFT.powerWm3,support:total*REPULSORLIFT.margin};}
+function repulsorliftOf(totalMass){const total=Math.max(0,+totalMass||0),volume=total*REPULSORLIFT.margin/REPULSORLIFT.supportTperM3;return {total,volume,mass:volume*REPULSORLIFT.density,cost:volume>0?(volume*REPULSORLIFT.costM3+REPULSORLIFT.install)*COST_MODEL.scale:0/* 2026-12-02 (physics review) the price charged: the list price (costM3, install) x the build price scale, so the reported figure is the one in the total */,power:volume*REPULSORLIFT.powerWm3,support:total*REPULSORLIFT.margin};}
 function migrateRetiredRepulsorlift(o){
  if(!o||!Array.isArray(o.parts)||!o.parts.some(p=>p?.k==='repulsor'||p?.k==='landingGear'))return o;
  const retired=new Set(o.parts.filter(p=>p?.k==='repulsor'||p?.k==='landingGear').map(p=>p.id)),port=s=>typeof s==='string'&&/^p\d+$/.test(s)&&retired.has(+s.slice(1));
@@ -110850,7 +110859,19 @@ function bridgeLooseStructures(ship){
 // its name; the generic designs and the Death Star have no class and keep theirs). A ship known by a model number takes no 級 (user
 // 「MC-80のような型番系は級は無し。ホームワンはMC-80Aで」), written with a hyphen in capitals (「ハイフン入れて大文字」).
 const EXAMPLE_CLASS_NAMES=Object.freeze({"acclamator": "アクラメイター級", "arquitens": "アークワイテンス級", "cr90": "CR-90", "dreadnaught": "ドレッドノート級", "executor": "エグゼクター級", "gozanti": "ゴザンティ級", "gr75": "GR-75", "hammerhead": "スフィルナ級", "heraklon": "ヘラクロン級", "imperial": "インペリアルI級", "imperial2": "インペリアルII級", "lh3210": "LH-3210", "lucrehulk": "ルクレハルク級", "mandator2": "マンデイターII級", "mc30c": "MC-30C", "mc75": "MC-75", "mc80home": "MC-80A", "mc80liberty": "MC-80", "munificent": "ミュニフィセント級", "nebulonb": "ネビュロン-B", "onager": "オナガー級", "providence": "プロヴィデンス級", "providenceDn": "プロヴィデンス級ドレッドノート", "recusant": "レキューザント級", "recusantDn": "レキューザント級ドレッドノート", "subjugator": "サブジュゲイター級", "venator": "ヴェネター級"});
+// 2026-12-02 The examples the user built and handed over as finished designs (cooling and propulsion corrected; handoff 2026-11-28
+// "排熱を修正した作例はこっちで作って渡す"). They are taken as they are: the example is the user's file, loaded. None of the passes
+// below runs on them (no systems refit, no strut pass, no reseating). The files are assets/source/user-examples-2026-12-02/
+// and reach the build as USER_EXAMPLES in data/imperial2.js (scripts/build-user-examples.cjs). The older builders of these
+// keys stay in the code for the tests that read their stages; they no longer make the example.
+const USER_EXAMPLE_KEYS=Object.freeze(["acclamator","bc","carrier","destroyer","dreadnaught","executor","frigate","gozanti","gr75","heavy","imperial","imperial2","mandator2","mc30c","nebulonb","onager","reptransport","sample"]);
+const isUserExample=key=>USER_EXAMPLE_KEYS.includes(key);
+function userExampleDesign(key){
+ if(typeof USER_EXAMPLES==='undefined'||typeof USER_EXAMPLES[key]!=='string')throw new Error('The user\'s design of the example "'+key+'" is not loaded (data/imperial2.js, USER_EXAMPLES)');
+ return deserialize(JSON.parse(USER_EXAMPLES[key]));
+}
 function buildDesign(key){
+ if(isUserExample(key))return userExampleDesign(key);
  const previousLauncherBuild=stockShipLauncherBuild,previousSupportLift=legacySupportLiftBuild;stockShipLauncherBuild=!SHIP_EXAMPLES[key]?.craft&&!key.startsWith('craft_');legacySupportLiftBuild=true;/* the builders were authored under the older turret lift */try{
   const finish=s=>{if(EXAMPLE_CLASS_NAMES[key])s.name=EXAMPLE_CLASS_NAMES[key];/* 2026-11-24..26 the example craft's lasers. Their files carry bores set under the rule of 2026-11-24: each becomes the one fixed laser with the bore of the same shot (user「同じ威力と置き換え」), the X-wing's, ARC-170's and Z-95's from their measured barrels, the B-wing's and the tri-fighter's at their measured apertures (user「測った口径をそのまま使う」). The body is now the drawn tube, thinner than the body the file was seated by, so its axis would drop: a sunk gun is raised out of its sink by half the difference (or sunk further where the body grew). A seat point is moved only inside the structure it is buried in; no part is added or changed. */if(/^craft_/.test(key)&&s._craftLaserRuleSaved!==CRAFT_LASER_RULE_VERSION/* a design saved under the present rule is taken as it is: its bores are not replaced and its guns are not moved */)for(let i=0;i<(s.fits||[]).length;i++){let f=s.fits[i];if(f.k==='cturret'&&f.boreM>0){f.boreM=craftLaserBoreOf20261124(f.boreM);continue;}/* a turret: the bore of the same shot; its body is its own */if(!(f.k==='claser'||Object.hasOwn(LEGACY_CRAFT_LASER,f.k))||!(f.boreM>0))continue;const ex0=CRAFT_LASER_EXAMPLES[key]?.claser,ex=ex0&&Math.abs(f.boreM-ex0[2])<1e-9?ex0:null/* the measured main guns, told by the bore their file carries (the kinds are already one by now) */,oldBore=f.boreM,hOld=Math.max(.12,Math.max(.10,oldBore)*1.8);f=s.fits[i]=migrateWeaponFit(f);f.boreM=CRAFT_LASER_MEASURED[key]?.[f.id]??craftLaserBoreOf20261124(oldBore);if(ex)f.barrelM=ex[1];let lift=(hOld-fitSpec(f).hm)/2;if(!Number.isFinite(lift)||Math.abs(lift)<1e-9)continue;if(lift<0){f.sink=(f.sink>0?f.sink:0)-lift;continue;}const out=Math.min(lift,f.sink>0?f.sink:0);if(out>0){f.sink-=out;if(!(f.sink>1e-9))delete f.sink;lift-=out;}if(lift>1e-9){/* what is left: a gun whose seat point lies inside a structure (a barrel the design models around it: the B-wing's, the tri-fighter's) is raised within it, so its muzzle stays in the modelled bore; a gun standing on a face stays on it, its axis lower by what is left (the X-wing's four: 0.087 m) */try{const up=norm(fitUp(f)||[0,1,0]),q=add(f.p,mul(up,.004));if(s.parts.some(P=>{if(!isShapePart(P))return false;try{return inPart(P,q);}catch(e){return false;}}))f.p=add(f.p,mul(up,lift));}catch(e){}}}seatIsdCommandAssets(s);dedicateAeroParts(s);s.hullLocked=true;if(EXAMPLE_AIR_CONTROL[key]!=null)s.airControl=EXAMPLE_AIR_CONTROL[key];if(SHIP_EXAMPLES[key]?.craft||isCraft(s)){convertCraftOrdnance(s);if(!s._craftRemodel)settleUncutRooms(s,['cockpit'],null);settleUncutRooms(s,['bombBay'],p=>bombBayOpen(s,p));}if(CRAFT_SYSTEM_RECIPES[key]&&!s._craftRemodel)installCraftSystems(s,CRAFT_SYSTEM_RECIPES[key]);let out=initializeAviation(s,key);settleMissileMounts(out);migrateLegacyPropulsion(out);if(MONCAL_ENGINE_LAYOUTS[key])ensurePrimaryHull(out);if(SHIP_SYSTEM_REFIT_KEYS.includes(key))out=refitShipSystems(out,key);ensurePrimaryHull(out);/* 2026-11-26 a design the user provided is taken as it is: no strut is added to it (reference-fidelity-rules.md; the B-wing's wing markings stand on its wing, which this pass does not count as a support, and got five 1 m struts, 2.9 t) */if(!(s._craftRemodel||out._craftRemodel))bridgeLooseStructures(out);if(PLAIN_SKIN_EXAMPLES.has(key))for(const p of out.parts)if(p.k==='struct')p.skin='plain';const version=SHIP_EXAMPLES[key]?.physicalRevision;if(Number.isSafeInteger(version)&&version>0)out._referencePhysicalRevision={key,version};convertArmorPlates(out);/* 2026-11-22 the example's cuts are baked, as a cut confirmed in the editor is */if((out.solidCuts||[]).length||out.parts.some(p=>isHullStructure(p)&&p.hullData?.solidCuts?.length)){const r=bakeAllCuts(out);if(!r.ok)throw new Error(key+': 削りを焼き込めません '+JSON.stringify(r.failed));}return out;};
   if(Object.hasOwn(SHIP_EXAMPLES,key)){const s=SHIP_EXAMPLES[key].build();s.reference=s.reference||key;return finish(s);}
@@ -111684,7 +111705,7 @@ function surfaceNormalizeAggregate(a){
  if(a&&Array.isArray(a.guns))a=migrateWeaponSurfaces({patches:[{aggregate:a}]}).patches[0].aggregate;
  if(!a||typeof a!=='object')return undefined;const area=a.version===2&&a.capacityModel===SURFACE_AREA_MODEL;
  const valid=r=>Array.isArray(r)&&r.length>=27&&r.slice(0,26).every(Number.isFinite)&&Number.isInteger(r[0])&&r[0]>0&&SURFACE_CELL_KINDS[r[2]]&&typeof r[26]==='string',raw=(Array.isArray(a.cells)?a.cells:[]).filter(valid),inventory=area?raw.filter(r=>r[30]!==1).slice(0,SURFACE_DEVICE_MAX):raw.slice(0,SURFACE_DEVICE_MAX),regions=area?raw.filter(r=>r[30]===1).slice(0,SURFACE_AREA_REGIONS):[];
- const cells=[...inventory,...regions].map(r=>{const continuum=area&&r[30]===1,c=r.slice(0,continuum?31:29);c[27]=Object.hasOwn(SENSOR_BANDS,r[27])?r[27]:'multi';c[28]=r[28]===0?0:1;for(const i of [7,8,9])c[i]=clamp(c[i],continuum?1e-6:.02,DESIGN_LIMITS.partSize);c[3]=c[3]?1:0;c[20]=clamp(c[20],0,1);if(continuum)return surfaceAreaResource(c);c[21]=clamp(c[21],0,c[7]*c[8]*c[9]);c[22]=partBuildCost({id:c[0],k:SURFACE_CELL_KINDS[c[2]]},c[21]);c[23]=Math.max(0,c[23]);c[24]=clamp(Math.cbrt(c[21]/AA_CHANNELS.podRef),.05,3);c[25]=clamp(Math.cbrt(c[21]/AA_CHANNELS.podRef),.3,2);return c;});
+ const cells=[...inventory,...regions].map(r=>{const continuum=area&&r[30]===1,c=r.slice(0,continuum?31:29);c[27]=Object.hasOwn(SENSOR_BANDS,r[27])?r[27]:'multi';c[28]=r[28]===0?0:1;for(const i of [7,8,9])c[i]=clamp(c[i],continuum?1e-6:.02,DESIGN_LIMITS.partSize);c[3]=c[3]?1:0;c[20]=clamp(c[20],0,1);if(continuum)return surfaceAreaResource(c);c[21]=clamp(c[21],0,c[7]*c[8]*c[9]);c[22]=partListCost({id:c[0],k:SURFACE_CELL_KINDS[c[2]]},c[21]);c[23]=Math.max(0,c[23]);c[24]=clamp(Math.cbrt(c[21]/AA_CHANNELS.podRef),.05,3);c[25]=clamp(Math.cbrt(c[21]/AA_CHANNELS.podRef),.3,2);return c;});
  const guns=(Array.isArray(a.guns)?a.guns:[]).slice(0,SURFACE_DEVICE_MAX).filter(r=>Array.isArray(r)&&r.length>=21&&Number.isInteger(r[0])&&r[0]>0&&FITS[r[1]]?.cat==='w'&&r.slice(2,20).every(Number.isFinite)&&typeof r[20]==='string').map(r=>{const row=r.slice(0,21);if(isBroadsideBattery(r[1])){const q=broadsideBatteryConfig({k:r[1],batteryCaliber:r[21],batteryGuns:r[22]});row.push(q.caliber,q.guns,!!r[23]);}return row;});
  const out={version:area?2:1,...(area?{capacityModel:SURFACE_AREA_MODEL}:{}),signature:typeof a.signature==='string'?a.signature.slice(0,100):'',cells,guns,errors:(Array.isArray(a.errors)?a.errors:[]).filter(v=>typeof v==='string').slice(0,32).map(v=>v.slice(0,240)),requested:Number.isFinite(a.requested)?clamp(a.requested,0,1000000):guns.length,requestedEquipment:Number.isFinite(a.requestedEquipment)?clamp(a.requestedEquipment,0,1000000):cells.length,demand:Object.fromEntries(SURFACE_ROLES.map(k=>[k,{requested:Number.isFinite(a.demand?.[k]?.requested)?clamp(a.demand[k].requested,0,1000000):0,budgetArea:Number.isFinite(a.demand?.[k]?.budgetArea)?clamp(a.demand[k].budgetArea,0,1e14):0}])),...(a.retainInventory?{retainInventory:true}:{}),...(a.legacyVLS?{legacyVLS:true}:{}),...(typeof a.equipmentKey==='string'?{equipmentKey:a.equipmentKey.slice(0,100)}:{})};
  if(area){const seen=new Set();out.aliases=(Array.isArray(a.aliases)?a.aliases:[]).filter(r=>Array.isArray(r)&&r.length===6&&r.every(Number.isFinite)&&Number.isInteger(r[0])&&r[0]>0&&r[1]>=1&&r[1]<=3&&!seen.has(r[0])&&seen.add(r[0])).slice(0,DESIGN_LIMITS.parts).map(r=>[r[0],r[1],r[2]?1:0,...r.slice(3,6)]);out.sensorMix=Object.fromEntries(Object.keys(SENSOR_BANDS).map(k=>[k,Number.isFinite(a.sensorMix?.[k])?clamp(a.sensorMix[k],0,1):k==='multi'?1:0]));const sum=Object.values(out.sensorMix).reduce((n,v)=>n+v,0);if(sum>1+1e-12)for(const k in out.sensorMix)out.sensorMix[k]/=sum;out.manifestKey=typeof a.manifestKey==='string'?a.manifestKey.slice(0,100):'';}
@@ -111708,7 +111729,7 @@ function surfaceAggregateKey(ship){
  const text=JSON.stringify([FLEET_PROFILE_VERSION,hull,ship.cuts,ship.trenches,ship.subs,ship.solidCuts,ship.hatches,parts,fits,configs,ship.surfaces?.partitions],(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)&&!ArrayBuffer.isView(v)?Object.fromEntries(Object.keys(v).filter(k=>k[0]!=='_').sort().map(k=>[k,v[k]])):v);return surfaceHash(text);
 }
 function surfaceTransformAggregate(a,point,vector){if(!a)return;for(const r of a.cells||[]){const fw=structFrame({surfaceNormal:r.slice(10,13),yaw:r[13]}).fw,c=point(r.slice(4,7)),n=norm(vector(r.slice(10,13))),f=vector(fw),base=structFrame({surfaceNormal:n}),p=point(r.slice(14,17));r.splice(4,3,...c);r.splice(10,3,...n);r[13]=Math.atan2(dot(f,base.rt),dot(f,base.fw))*180/Math.PI;r.splice(14,3,...p);}for(const r of a.aliases||[])r.splice(3,3,...point(r.slice(3,6)));for(const r of a.guns||[]){r.splice(2,3,...point(r.slice(2,5)));r.splice(6,3,...norm(vector(r.slice(6,9))));r.splice(9,3,...point(r.slice(9,12)));}a.signature='';}
-function surfaceEncodeCell(q){const V=partVolume(q),room=q.room||[q.d,q.d,q.d],n=q.surfaceNormal||[0,1,0],pt=q.surfacePoint||q.c,k=SURFACE_CELL_KINDS.indexOf(q.k),role=SURFACE_ROLES.indexOf(q.surfaceRole||'cooling');return [q.id,role,k,q.surfaceUnplaced?1:0,...q.c,...room,...n,q.yaw||0,...pt,...(q.surfaceFootprint||room.slice(0,2)),q.surfaceDepth||room[2],q.surfaceExposure??1,V,partBuildCost(q,V),partArea(q),clamp(Math.cbrt(V/AA_CHANNELS.podRef),.05,3),clamp(Math.cbrt(V/AA_CHANNELS.podRef),.3,2),q.surfaceCell||'e0',Object.hasOwn(SENSOR_BANDS,q.band)?q.band:'multi',/通信/.test(q.label||'')&&!/センサー|標的|追跡|走査|索敵/.test(q.label||'')?0:1];}
+function surfaceEncodeCell(q){const V=partVolume(q),room=q.room||[q.d,q.d,q.d],n=q.surfaceNormal||[0,1,0],pt=q.surfacePoint||q.c,k=SURFACE_CELL_KINDS.indexOf(q.k),role=SURFACE_ROLES.indexOf(q.surfaceRole||'cooling');return [q.id,role,k,q.surfaceUnplaced?1:0,...q.c,...room,...n,q.yaw||0,...pt,...(q.surfaceFootprint||room.slice(0,2)),q.surfaceDepth||room[2],q.surfaceExposure??1,V,partListCost(q,V),partArea(q),clamp(Math.cbrt(V/AA_CHANNELS.podRef),.05,3),clamp(Math.cbrt(V/AA_CHANNELS.podRef),.3,2),q.surfaceCell||'e0',Object.hasOwn(SENSOR_BANDS,q.band)?q.band:'multi',/通信/.test(q.label||'')&&!/センサー|標的|追跡|走査|索敵/.test(q.label||'')?0:1];}
 function surfaceDecodeCell(r,patch){return {id:r[0],k:SURFACE_CELL_KINDS[r[2]],c:r.slice(4,7),room:r.slice(7,10),d:Math.cbrt(r[7]*r[8]*r[9]),surfaceNormal:r.slice(10,13),yaw:r[13],surfacePoint:r.slice(14,17),surfaceFootprint:r.slice(17,19),surfaceDepth:r[19],surfaceExposure:r[20],surfaceUnplaced:r[3]!==0,surfacePatch:patch,surfaceRole:SURFACE_ROLES[r[1]],surfaceCell:r[26],band:r[27]||'multi',...(r[28]===0?{label:'通信'}:{})};}
 function surfaceEncodeGun(f){const d=fitSpec(f);return [f.id,f.k,...f.p,f.a,...(f.n||AXES[f.a]||[0,1,0]),...(f.surfacePoint||f.p),...(f.surfaceFootprint||[d.fm,d.wm]),f.surfaceDepth||.2,f.surfaceArmorOffset||0,f.assetYaw||0,f.frameFlip?1:0,f.surfaceUnplaced?1:0,f.scale||1,f.surfaceCell||'w0',...(isBroadsideBattery(f)?[broadsideBatteryConfig(f).caliber,broadsideBatteryConfig(f).guns,!!f.batteryLegacyHull]:d.exposedSurfaceTurret&&isBallTurret(f)&&f.assetPitch?[null,null,null,ballTurretPitch(f)]:[])];}
 function surfaceDecodeGun(r,patch,host){const q={id:r[0],k:canonicalWeaponKind(r[1]),p:r.slice(2,5),a:r[5],n:r.slice(6,9),tilt:r.slice(6,9),surfacePoint:r.slice(9,12),surfaceFootprint:r.slice(12,14),surfaceDepth:r[14],surfaceArmorOffset:r[15],assetYaw:r[16],frameFlip:!!r[17],surfaceUnplaced:!!r[18],scale:r[19],surfaceCell:r[20],surfacePatch:patch,surfaceRole:'weapons',localMount:true,ped:0,base:0,low:0,slope:0,float:!!r[18],...(FITS[canonicalWeaponKind(r[1])]?.exposedSurfaceTurret&&Number.isFinite(r[24])?{assetPitch:r[24]}:{})};if(host)q.host=host.id;if(isBroadsideBattery(q)){setBroadsideBattery(q,{caliber:r[21],guns:r[22]});if(r[23])q.batteryLegacyHull=true;if(!q.batteryLegacyHull&&(!isShapePart(host)||host.plate||Math.abs(dot(q.n,structFrame(host).up))>=.65)){q.float=true;q.surfaceUnplaced=true;}}return normalizeFitMount(q);}
@@ -112470,7 +112491,7 @@ function deserialize(o,internalOptions=null){
   {const r=cleanStructuralRecord(o.structuralMaterial);if(r)s._structuralRecord=r;}{const r=cleanArmoredRecord(o.armoredMaterial);if(r)s._armoredRecord=r;}/* 2026-11-28 the closed-door armoured area: used when its key is the present closed-door design's *//* 2026-11-27 the structures' material kept with the design: used when its key is the present geometry's */
   if(o.craftLaserRule===CRAFT_LASER_RULE_VERSION)s._craftLaserRuleSaved=CRAFT_LASER_RULE_VERSION;
   s.craftLaserRule=CRAFT_LASER_RULE_VERSION;/* 2026-11-26 the design in memory is under the present rule from here on, and says so wherever it is written out (publicJSON as well as serialize): a copy sent to the worker or saved again is not raised a second time */
-  s.paint=['republic','neutral','dark','cis','station'].includes(o.paint)?o.paint:'neutral';if(o.batteries!=null){const b=normalizeBatteries(o.batteries);if(b.length)s.batteries=b;}if(o.decals!=null||o.decalImages!=null){const z=normalizeDecals(o.decals,o.decalImages);if(z.decals.length){s.decals=z.decals;if(Object.keys(z.images).length)s.decalImages=z.images;}}if(DESIGN_FACTIONS[o.faction]||/^u_[a-z0-9]{2,20}$/.test(o.faction||''))s.faction=o.faction;s.detail=finite(o.detail,0,2,1);if(o.reference)s.reference=String(o.reference).slice(0,80);for(const h of s.hatches){const q=o.hatches.find(q=>q.id===h.id);if(q.motion==='fixed')h.motion='fixed';else if(q.motion==='slide'||isSlidingHatch(s,h))h.motion='slide';}if(REFERENCE_ASSETS[o.hullSkin?.asset]?.kind==='hull'&&o.hullSkin.base?.hull){const b=o.hullSkin.base,valid=[b.hull.L,b.hull.W,b.hull.H].every(v=>Number.isFinite(v)&&v>0&&v<=4000)&&Array.isArray(b.hull.stations)&&b.hull.stations.length>=2&&b.hull.stations.length<=64&&b.hull.stations.every(a=>Array.isArray(a)&&a.length>=3&&a.every(Number.isFinite))&&Array.isArray(b.trenches)&&b.trenches.length<=30&&Array.isArray(b.cuts)&&b.cuts.length<=50;if(valid){s.hullSkin=JSON.parse(JSON.stringify(o.hullSkin));s.hullSkin.enabled=!!o.hullSkin.enabled;}}for(const p of s.parts)if(p.k==='bombBay'){const q=o.parts.find(q=>q.id===p.id);if(q?.bayRing===true)p.bayRing=true;else delete p.bayRing;}/* 2026-11-26 a ring bomb bay */for(const f of s.fits){const q=o.fits.find(q=>q.id===f.id);if(FITS[f.k]?.store?.craftTube&&Number.isFinite(q?.magazine))f.magazine=clamp(Math.round(q.magazine),0,CRAFT_BAY.magazineMax);else delete f.magazine;if(CRAFT_SLIM[f.k]&&q?.oneRound===true)f.oneRound=true;else delete f.oneRound;/* 2026-11-26 a launcher's magazine (rounds asked for behind the launcher) *//* 2026-11-24 an aircraft laser's own bore and barrel (gun rules) */for(const [key,lo,hi] of [['boreM',CRAFT_LASER_YIELD.minBore,CRAFT_LASER_YIELD.maxBore],['barrelM',.2,10],['rateHz',.2,10]]/* the editor's and craftLaserBarrel's limits */){if(CRAFT_LASER_GEOMETRY[f.k]&&Number.isFinite(q?.[key])&&q[key]>0)f[key]=clamp(q[key],lo,hi);else delete f[key];}if(CRAFT_LASER_GEOMETRY[f.k]&&FITS[f.k]?.fixed&&q?.nozzle==='track'){f.nozzle='track';if(f.rateHz>CRAFT_LASER_NOZZLE.trackHz)f.rateHz=CRAFT_LASER_NOZZLE.trackHz;}else delete f.nozzle;if(CRAFT_LASER_GEOMETRY[f.k]&&Number.isFinite(q?.ionBoxM3)&&q.ionBoxM3>0)f.ionBoxM3=clamp(q.ionBoxM3,CRAFT_ION.minBoxM3,CRAFT_ION.maxBoxM3);else delete f.ionBoxM3;/* 2026-11-26 a craft's ion gun: its charging compartment */ /* 2026-11-22 a gun's own colour */if(typeof q.paint==='string'&&/^#[0-9a-f]{6}$/i.test(q.paint))f.paint=q.paint.toLowerCase();else delete f.paint;/* 2026-11-23 the older turret lift (TURRET_SUPPORT_RULE) */if(q.supportLift===true&&FITS[f.k]?.cat==='w')f.supportLift=true;else delete f.supportLift;if(o.turretSupportRule!==TURRET_SUPPORT_RULE&&FITS[f.k]?.cat==='w'&&!f.supportLift)f._supportLiftCheck=true;if(isBroadsideBattery(f)){setBroadsideBattery(f,{batteryCaliber:q.batteryCaliber,batteryGuns:q.batteryGuns});if(q.batteryLegacyHull)f.batteryLegacyHull=true;const n=q.tilt||q.n;if(Array.isArray(n)&&n.length===3&&n.every(Number.isFinite)&&len(n)>.5)f.tilt=norm(n);}if(isShipLauncher(f)){const z=shipLauncherConfig(q);f.launcherCols=z.cols;f.launcherRows=z.rows;f.launchYaw=z.yaw;if(z.roll)f.launchRoll=z.roll;f.launcherEmbedded=z.embedded;if(z.heavy){f.launcherHeavy=true;if(q.round==='msl')f.round='msl';if(z.colSpacing!==HEAVY_LAUNCHER.cell)f.launcherColSpacing=z.colSpacing;if(z.rowSpacing!==HEAVY_LAUNCHER.cell)f.launcherRowSpacing=z.rowSpacing;}/* regression review 2026-11-19: the heavy cells and their load were dropped on every load, so Undo, autosave and a reload turned them back into small cells. A load on small cells is not kept */}if(['top','bottom','auto','trench'].includes(q.mountMode))f.mountMode=q.mountMode;if(craftFixedGun(f)&&Number.isFinite(q.sink)&&q.sink>0)f.sink=Math.min(q.sink,craftGunSinkMax(f.k));if(validTurretSupport(q.mountSupport))f.mountSupport=JSON.parse(JSON.stringify(q.mountSupport));else if(q.mountSupport&&q.mountSupport.version!==TURRET_SUPPORT_VERSION)f._supportRemake=true;/* an older support is made again below */if(q.localMount)f.localMount=true;if(Array.isArray(q.tilt)&&q.tilt.length===3&&q.tilt.every(Number.isFinite)&&len(q.tilt)>.5&&FITS[f.k].cat==='w'&&!FITS[f.k].casemate&&!f.localMount){f.tilt=norm(q.tilt);if(!f.n)f.n=f.tilt.slice();}if(typeof q.batteryZone==='string')f.batteryZone=q.batteryZone.slice(0,40);if(Array.isArray(q.referencePlan)&&q.referencePlan.length===2&&q.referencePlan.every(v=>Number.isFinite(v)&&v>=0&&v<=DESIGN_LIMITS.coordinate))f.referencePlan=q.referencePlan.slice();if(FITS[f.k].window){f.commandEnabled=q.commandEnabled!==false;if(q.commandDepth!=null)f.commandDepth=finite(q.commandDepth,2,200,12);if(q.commandHeight!=null)f.commandHeight=finite(q.commandHeight,2,80,8);}if(q.mount==='ext'&&FITS[f.k]?.msl)f.mount='ext';if(isConcussionLauncher(f)&&Number.isFinite(q.launchPitch))f.launchPitch=finite(q.launchPitch,-90,90,0);if(q.legacyMissileMount==='vls'||q.legacyMissileMount==='vls-orphan')f.legacyMissileMount=q.legacyMissileMount;if(Number.isFinite(q.chargeSalvos))f.chargeSalvos=finite(q.chargeSalvos,1,20,1);if(Number.isFinite(q.chargeDepth))f.chargeDepth=finite(q.chargeDepth,1,500,10);if(Number.isFinite(q.chargeScale))f.chargeScale=finite(q.chargeScale,.25,4,1);if(q.trenchAggregate===true){if(!Number.isSafeInteger(q.aggregateCount)||q.aggregateCount<1||q.aggregateCount>TRENCH_ARMAMENT_MAX||!q.trenchRef||!(['port','stbd'].includes(q.trenchRef.side)||q.trenchRef.hostId==='battery'&&q.trenchRef.side==='wall'))throw new Error('トレンチ砲列の保存データが不正です');if(!Array.isArray(q.trenchMuzzles)||q.trenchMuzzles.length>8||q.trenchMuzzles.some(m=>!Array.isArray(m.p)||m.p.length!==3||!m.p.every(Number.isFinite)||!Array.isArray(m.normal)||m.normal.length!==3||!m.normal.every(Number.isFinite)||!Number.isFinite(m.weight)||m.weight<=0))throw new Error('トレンチ砲列の射線が不正です');if(q.trenchLocalMuzzles&&(!Array.isArray(q.trenchLocalMuzzles)||q.trenchLocalMuzzles.length>8||q.trenchLocalMuzzles.some(m=>!Array.isArray(m.p)||m.p.length!==3||!m.p.every(Number.isFinite)||!Array.isArray(m.normal)||m.normal.length!==3||!m.normal.every(Number.isFinite)||!Number.isFinite(m.weight)||m.weight<=0)))throw new Error('トレンチ砲列のローカル射線が不正です');if(q.trenchCharge){const r=q.trenchCharge;if(!Number.isFinite(r.volume)||r.volume<=0||!Array.isArray(r.c)||r.c.length!==3||!r.c.every(Number.isFinite)||!Array.isArray(r.boxSize)||r.boxSize.length!==3||r.boxSize.some(v=>!Number.isFinite(v)||v<=0)||Math.abs(r.boxSize.reduce((a,b)=>a*b,1)-r.volume)>Math.max(1e-6,r.volume*1e-6))throw new Error('トレンチ充電区画の形状が不正です');if(r.localCenter&&(!Array.isArray(r.localCenter)||r.localCenter.length!==3||!r.localCenter.every(Number.isFinite)))throw new Error('トレンチ充電区画の基準点が不正です');for(const k of ['fw','up','rt'])if(!Array.isArray(r.boxFrame?.[k])||r.boxFrame[k].length!==3||!r.boxFrame[k].every(Number.isFinite)||Math.abs(len(r.boxFrame[k])-1)>1e-5)throw new Error('トレンチ充電区画の姿勢が不正です');}for(const key of ['trenchAggregate','aggregateCount','trenchRef','noModel','trenchMuzzles','trenchRowSpan','trenchValid','trenchError','trenchCharge','trenchLocalMuzzles','trenchPacking'])if(q[key]!=null)f[key]=JSON.parse(JSON.stringify(q[key]));}for(const key of ['frameForward','localForward'])if(Array.isArray(q[key])&&q[key].length===3&&q[key].every(Number.isFinite)&&len(q[key])>1e-12)f[key]=q[key].slice();if(Number.isFinite(q.assetYaw))f.assetYaw=finite(q.assetYaw,-180,180,0);if(isBallTurret(f)&&Number.isFinite(q.assetPitch))f.assetPitch=finite(q.assetPitch,-90,90,0);standardFit(f);if(Number.isInteger(q.mountAxis)&&q.mountAxis>=0&&q.mountAxis<=5)f.mountAxis=q.mountAxis;if(Number.isFinite(q.mountOffset))f.mountOffset=finite(q.mountOffset,-50,50,0);if(REFERENCE_ASSETS[q.skinAsset])f.skinAsset=q.skinAsset;}for(const h of s.hatches){const q=o.hatches.find(q=>q.id===h.id);if(q.referenceMouth)h.referenceMouth=true;if(REFERENCE_ASSETS[q.skinAsset]){h.skinAsset=q.skinAsset;if(Array.isArray(q.skinBayAnchor)&&q.skinBayAnchor.length===3&&q.skinBayAnchor.every(Number.isFinite))h.skinBayAnchor=q.skinBayAnchor.slice();}}migrateAviationSurfaces(s,o);migrateAviation(s,o);
+  s.paint=['republic','neutral','dark','cis','station'].includes(o.paint)?o.paint:'neutral';if(o.batteries!=null){const b=normalizeBatteries(o.batteries);if(b.length)s.batteries=b;}if(o.decals!=null||o.decalImages!=null){const z=normalizeDecals(o.decals,o.decalImages);if(z.decals.length){s.decals=z.decals;if(Object.keys(z.images).length)s.decalImages=z.images;}}if(DESIGN_FACTIONS[o.faction]||/^u_[a-z0-9]{2,20}$/.test(o.faction||''))s.faction=o.faction;s.detail=finite(o.detail,0,2,1);if(o.reference)s.reference=String(o.reference).slice(0,80);for(const h of s.hatches){const q=o.hatches.find(q=>q.id===h.id);if(q.motion==='fixed')h.motion='fixed';else if(q.motion==='slide'||isSlidingHatch(s,h))h.motion='slide';}if(REFERENCE_ASSETS[o.hullSkin?.asset]?.kind==='hull'&&o.hullSkin.base?.hull){const b=o.hullSkin.base,valid=[b.hull.L,b.hull.W,b.hull.H].every(v=>Number.isFinite(v)&&v>0&&v<=4000)&&Array.isArray(b.hull.stations)&&b.hull.stations.length>=2&&b.hull.stations.length<=64&&b.hull.stations.every(a=>Array.isArray(a)&&a.length>=3&&a.every(Number.isFinite))&&Array.isArray(b.trenches)&&b.trenches.length<=30&&Array.isArray(b.cuts)&&b.cuts.length<=50;if(valid){s.hullSkin=JSON.parse(JSON.stringify(o.hullSkin));s.hullSkin.enabled=!!o.hullSkin.enabled;}}for(const p of s.parts)if(p.k==='bombBay'){const q=o.parts.find(q=>q.id===p.id);if(q?.bayRing===true)p.bayRing=true;else delete p.bayRing;}/* 2026-11-26 a ring bomb bay */for(const f of s.fits){const q=o.fits.find(q=>q.id===f.id);if(FITS[f.k]?.store?.craftTube&&Number.isFinite(q?.magazine))f.magazine=clamp(Math.round(q.magazine),0,CRAFT_BAY.magazineMax);else delete f.magazine;if(CRAFT_SLIM[f.k]&&q?.oneRound===true)f.oneRound=true;else delete f.oneRound;/* 2026-11-26 a launcher's magazine (rounds asked for behind the launcher) *//* 2026-11-24 an aircraft laser's own bore and barrel (gun rules) */for(const [key,lo,hi] of [['boreM',CRAFT_LASER_YIELD.minBore,CRAFT_LASER_YIELD.maxBore],['barrelM',.2,10],['rateHz',.2,10]]/* the editor's and craftLaserBarrel's limits */){if(CRAFT_LASER_GEOMETRY[f.k]&&Number.isFinite(q?.[key])&&q[key]>0)f[key]=clamp(q[key],lo,hi);else delete f[key];}if(CRAFT_LASER_GEOMETRY[f.k]&&FITS[f.k]?.fixed&&q?.nozzle==='track'){f.nozzle='track';if(f.rateHz>CRAFT_LASER_NOZZLE.trackHz)f.rateHz=CRAFT_LASER_NOZZLE.trackHz;}else delete f.nozzle;if(CRAFT_LASER_GEOMETRY[f.k]&&Number.isFinite(q?.ionBoxM3)&&q.ionBoxM3>0)f.ionBoxM3=clamp(q.ionBoxM3,CRAFT_ION.minBoxM3,CRAFT_ION.maxBoxM3);else delete f.ionBoxM3;/* 2026-11-26 a craft's ion gun: its charging compartment */ /* 2026-11-22 a gun's own colour */if(typeof q.paint==='string'&&/^#[0-9a-f]{6}$/i.test(q.paint))f.paint=q.paint.toLowerCase();else delete f.paint;/* 2026-11-23 the older turret lift (TURRET_SUPPORT_RULE) */if(q.supportLift===true&&FITS[f.k]?.cat==='w')f.supportLift=true;else delete f.supportLift;if(o.turretSupportRule!==TURRET_SUPPORT_RULE&&FITS[f.k]?.cat==='w'&&!f.supportLift)f._supportLiftCheck=true;if(isBroadsideBattery(f)){setBroadsideBattery(f,{batteryCaliber:q.batteryCaliber,batteryGuns:q.batteryGuns});if(q.batteryLegacyHull)f.batteryLegacyHull=true;const n=q.tilt||q.n;if(Array.isArray(n)&&n.length===3&&n.every(Number.isFinite)&&len(n)>.5)f.tilt=norm(n);}if(isShipLauncher(f)){const z=shipLauncherConfig(q);f.launcherCols=z.cols;f.launcherRows=z.rows;f.launchYaw=z.yaw;if(z.roll)f.launchRoll=z.roll;f.launcherEmbedded=z.embedded;/* 2026-12-02 (reference review) an embedded launcher on a sloped face: its saved axis is kept, as a broadside battery's is. It was dropped on every load, the launcher turned back to its main axis under remount keepFitPose and was judged blocked (Mandator II #8790-#8795) */if(z.embedded&&q.localMount){const n=q.tilt||q.n;if(Array.isArray(n)&&n.length===3&&n.every(Number.isFinite)&&len(n)>.5)f.tilt=norm(n);}if(z.heavy){f.launcherHeavy=true;if(q.round==='msl')f.round='msl';if(z.colSpacing!==HEAVY_LAUNCHER.cell)f.launcherColSpacing=z.colSpacing;if(z.rowSpacing!==HEAVY_LAUNCHER.cell)f.launcherRowSpacing=z.rowSpacing;}/* regression review 2026-11-19: the heavy cells and their load were dropped on every load, so Undo, autosave and a reload turned them back into small cells. A load on small cells is not kept */}if(['top','bottom','auto','trench'].includes(q.mountMode))f.mountMode=q.mountMode;if(craftFixedGun(f)&&Number.isFinite(q.sink)&&q.sink>0)f.sink=Math.min(q.sink,craftGunSinkMax(f.k));if(validTurretSupport(q.mountSupport))f.mountSupport=JSON.parse(JSON.stringify(q.mountSupport));else if(q.mountSupport&&q.mountSupport.version!==TURRET_SUPPORT_VERSION)f._supportRemake=true;/* an older support is made again below */if(q.localMount)f.localMount=true;if(Array.isArray(q.tilt)&&q.tilt.length===3&&q.tilt.every(Number.isFinite)&&len(q.tilt)>.5&&FITS[f.k].cat==='w'&&!FITS[f.k].casemate&&!f.localMount){f.tilt=norm(q.tilt);if(!f.n)f.n=f.tilt.slice();}if(typeof q.batteryZone==='string')f.batteryZone=q.batteryZone.slice(0,40);if(Array.isArray(q.referencePlan)&&q.referencePlan.length===2&&q.referencePlan.every(v=>Number.isFinite(v)&&v>=0&&v<=DESIGN_LIMITS.coordinate))f.referencePlan=q.referencePlan.slice();if(FITS[f.k].window){f.commandEnabled=q.commandEnabled!==false;if(q.commandDepth!=null)f.commandDepth=finite(q.commandDepth,2,200,12);if(q.commandHeight!=null)f.commandHeight=finite(q.commandHeight,2,80,8);}if(q.mount==='ext'&&FITS[f.k]?.msl)f.mount='ext';if(isConcussionLauncher(f)&&Number.isFinite(q.launchPitch))f.launchPitch=finite(q.launchPitch,-90,90,0);if(q.legacyMissileMount==='vls'||q.legacyMissileMount==='vls-orphan')f.legacyMissileMount=q.legacyMissileMount;if(Number.isFinite(q.chargeSalvos))f.chargeSalvos=finite(q.chargeSalvos,1,20,1);if(Number.isFinite(q.chargeDepth))f.chargeDepth=finite(q.chargeDepth,1,500,10);if(Number.isFinite(q.chargeScale))f.chargeScale=finite(q.chargeScale,.25,4,1);if(q.trenchAggregate===true){if(!Number.isSafeInteger(q.aggregateCount)||q.aggregateCount<1||q.aggregateCount>TRENCH_ARMAMENT_MAX||!q.trenchRef||!(['port','stbd'].includes(q.trenchRef.side)||q.trenchRef.hostId==='battery'&&q.trenchRef.side==='wall'))throw new Error('トレンチ砲列の保存データが不正です');if(!Array.isArray(q.trenchMuzzles)||q.trenchMuzzles.length>8||q.trenchMuzzles.some(m=>!Array.isArray(m.p)||m.p.length!==3||!m.p.every(Number.isFinite)||!Array.isArray(m.normal)||m.normal.length!==3||!m.normal.every(Number.isFinite)||!Number.isFinite(m.weight)||m.weight<=0))throw new Error('トレンチ砲列の射線が不正です');if(q.trenchLocalMuzzles&&(!Array.isArray(q.trenchLocalMuzzles)||q.trenchLocalMuzzles.length>8||q.trenchLocalMuzzles.some(m=>!Array.isArray(m.p)||m.p.length!==3||!m.p.every(Number.isFinite)||!Array.isArray(m.normal)||m.normal.length!==3||!m.normal.every(Number.isFinite)||!Number.isFinite(m.weight)||m.weight<=0)))throw new Error('トレンチ砲列のローカル射線が不正です');if(q.trenchCharge){const r=q.trenchCharge;if(!Number.isFinite(r.volume)||r.volume<=0||!Array.isArray(r.c)||r.c.length!==3||!r.c.every(Number.isFinite)||!Array.isArray(r.boxSize)||r.boxSize.length!==3||r.boxSize.some(v=>!Number.isFinite(v)||v<=0)||Math.abs(r.boxSize.reduce((a,b)=>a*b,1)-r.volume)>Math.max(1e-6,r.volume*1e-6))throw new Error('トレンチ充電区画の形状が不正です');if(r.localCenter&&(!Array.isArray(r.localCenter)||r.localCenter.length!==3||!r.localCenter.every(Number.isFinite)))throw new Error('トレンチ充電区画の基準点が不正です');for(const k of ['fw','up','rt'])if(!Array.isArray(r.boxFrame?.[k])||r.boxFrame[k].length!==3||!r.boxFrame[k].every(Number.isFinite)||Math.abs(len(r.boxFrame[k])-1)>1e-5)throw new Error('トレンチ充電区画の姿勢が不正です');}for(const key of ['trenchAggregate','aggregateCount','trenchRef','noModel','trenchMuzzles','trenchRowSpan','trenchValid','trenchError','trenchCharge','trenchLocalMuzzles','trenchPacking'])if(q[key]!=null)f[key]=JSON.parse(JSON.stringify(q[key]));}for(const key of ['frameForward','localForward'])if(Array.isArray(q[key])&&q[key].length===3&&q[key].every(Number.isFinite)&&len(q[key])>1e-12)f[key]=q[key].slice();if(Number.isFinite(q.assetYaw))f.assetYaw=finite(q.assetYaw,-180,180,0);if(isBallTurret(f)&&Number.isFinite(q.assetPitch))f.assetPitch=finite(q.assetPitch,-90,90,0);standardFit(f);if(Number.isInteger(q.mountAxis)&&q.mountAxis>=0&&q.mountAxis<=5)f.mountAxis=q.mountAxis;if(Number.isFinite(q.mountOffset))f.mountOffset=finite(q.mountOffset,-50,50,0);if(REFERENCE_ASSETS[q.skinAsset])f.skinAsset=q.skinAsset;}for(const h of s.hatches){const q=o.hatches.find(q=>q.id===h.id);if(q.referenceMouth)h.referenceMouth=true;if(REFERENCE_ASSETS[q.skinAsset]){h.skinAsset=q.skinAsset;if(Array.isArray(q.skinBayAnchor)&&q.skinBayAnchor.length===3&&q.skinBayAnchor.every(Number.isFinite))h.skinBayAnchor=q.skinBayAnchor.slice();}}migrateAviationSurfaces(s,o);migrateAviation(s,o);
   // Old window rows on a model bridge repeat the role the body now carries.
   for(const p of s.parts){const q=o.parts.find(q=>q.id===p.id);if(bridgeBodyRole(p)){if(['bridge','air','hangar','combat'].includes(q.commandRole))p.commandRole=q.commandRole;if(q.commandEnabled===false)p.commandEnabled=false;}}
   const dropped=new Set(s.fits.filter(f=>f.legacyWindow&&bridgeBodyRole(s.parts.find(p=>p.id===f.host))===FITS[f.k].role).map(f=>f.id));
@@ -122309,7 +122330,7 @@ const FLEET_PROFILE_VERSION=44;/* 44 (2026-12-01): the CR-90 collision union wit
 // statistics read, and the tables they use. Then regenerate the stored rows
 // (scripts/refresh-examples.cjs). tests/example-profile-version.cjs recomputes small
 // examples and fails when a bump was forgotten. See docs/prepared-examples.md.
-const EXAMPLE_PROFILE_VERSION=28/* 28: 2026-12-01 the CR-90 collision union without the radar. 27: 27: 2026-12-01 the CR-90 radar's beams and exterior flag. 26: 26: 2026-11-30 the CR-90 radar parts and the fire-control device value. 25: 25: 2026-11-30 the mount rule's nozzle and the 3 km point-defence floor. 24: 24: 2026-11-30 point-defence lasers reach at least 5 km. 23: 23: 2026-11-30 the craft lasers' hit share is the aim's convergence (no fixed 1/√rate). 22: 22: 2026-11-30 the ISD's local field generators 30 m × 33 m at y 403.5. 21: 21: 2026-11-29 the shield redesign and the guns' feeds; the ISD's local field generators under its ISD-72x domes. 20: 20: 2026-11-29 an ion gun keeps none of the laser's 4 Hz charge (second physics review). 19: 2026-11-29: craft lasers by the physics review (one barrel's shot charge, heat share 1 − η, bare turrets at 4 Hz, the air wing's rate at 4 Hz). 18: 2026-11-29: craft lasers at 4 Hz, craft fixed-gun arcs. 17: 2026-11-29: gun stage 2 (fire control by turret). 16: 2026-11-29: gun stage 1b (turret heat, the plant shared by shot energy, craft lasers by their tubes' heat, charging rooms that only take room). 15: 2026-11-28: gun rates from the rated power of the turret (docs/gun-power-heat-spec-2026-11-28.md): compression, no gas change, rooms hold one volley. 14: 2026-11-26: no repulsorlift parts (REPULSORLIFT). 13: 2026-11-26: turbolaser gas change, air rounds resized. 2026-11-25: the example craft's laser firing intervals.  2026-11-25: the corvettes' turbolasers, feedK, no feed compartment for a laser, the least feed compartment of 50 m³; 10: 2026-11-24: gun rules, the shield curve, the gravity-control labels and the craft lasers' measured barrels; 9: 2026-11-23: refit systems take whole rooms where they fit, an overlapping structure no longer lifts a turret (supportLift keeps the older lift), a room fitted into the ship obstructs fire with the boxes it was cut to, and a trench's battery made a wall battery keeps the trench's packing. */ /* 2026-11-22: every cut of an example is baked into the structures it reaches (bakeAllCuts; a hull keeps its hull material and stores its shape), and an armed trench becomes a wall battery. Was 7: */;void 7/* 2026-11-21 (next PR): a room crossing the ship's boundary is clipped by joining its faces with the hull's and the structures' (clipCompartmentByMesh) instead of the marching-tetrahedra rebuild, so clipped rooms keep slightly more volume (the grid lost corners; up to a few % on a room). Was 6: */;void 6/* 2026-11-21: hangar hatches open where the compartment overlaps the skin, through its whole depth (user decision; no measured opening for a bay that does not reach the skin), and the builder adds two more rounds of systems volume only when the usual ones fall short (the two Recusants rebuilt); older saved designs load differently (the body they name is dropped; a weapon is re-seated from its own pose; the support-only pass does not ask about interference), which changes syncCompartments/remount results; the Mandator II on the user's second model. Was 5: */;void 5/* 2026-11-20: repulsorlifts for every ship's mass, the stated air control, hangar mouths four times as fast; 4 (2026-11-19): v30 damage, the air rounds' yields in the launchers, m.panel in the profile */;/* 3: 2026-11-17 the hyperdrive charge holds the entry burst (jumpChargeJ/S, grid.Jspare), hangar mouths carry their bay's size (bs), turret supports are round. 2: 2026-11-14 one kind of structure (no light structures, plates as face armour), wing density = structure, every overlap counted once, weapons on ungrounded structures idle */
+const EXAMPLE_PROFILE_VERSION=29/* 29: 2026-12-02 eighteen examples are the user's corrected designs (cooling, propulsion); the prices were lowered (COST_MODEL 18). 28: 2026-12-01 the CR-90 collision union without the radar. 27: 27: 2026-12-01 the CR-90 radar's beams and exterior flag. 26: 26: 2026-11-30 the CR-90 radar parts and the fire-control device value. 25: 25: 2026-11-30 the mount rule's nozzle and the 3 km point-defence floor. 24: 24: 2026-11-30 point-defence lasers reach at least 5 km. 23: 23: 2026-11-30 the craft lasers' hit share is the aim's convergence (no fixed 1/√rate). 22: 22: 2026-11-30 the ISD's local field generators 30 m × 33 m at y 403.5. 21: 21: 2026-11-29 the shield redesign and the guns' feeds; the ISD's local field generators under its ISD-72x domes. 20: 20: 2026-11-29 an ion gun keeps none of the laser's 4 Hz charge (second physics review). 19: 2026-11-29: craft lasers by the physics review (one barrel's shot charge, heat share 1 − η, bare turrets at 4 Hz, the air wing's rate at 4 Hz). 18: 2026-11-29: craft lasers at 4 Hz, craft fixed-gun arcs. 17: 2026-11-29: gun stage 2 (fire control by turret). 16: 2026-11-29: gun stage 1b (turret heat, the plant shared by shot energy, craft lasers by their tubes' heat, charging rooms that only take room). 15: 2026-11-28: gun rates from the rated power of the turret (docs/gun-power-heat-spec-2026-11-28.md): compression, no gas change, rooms hold one volley. 14: 2026-11-26: no repulsorlift parts (REPULSORLIFT). 13: 2026-11-26: turbolaser gas change, air rounds resized. 2026-11-25: the example craft's laser firing intervals.  2026-11-25: the corvettes' turbolasers, feedK, no feed compartment for a laser, the least feed compartment of 50 m³; 10: 2026-11-24: gun rules, the shield curve, the gravity-control labels and the craft lasers' measured barrels; 9: 2026-11-23: refit systems take whole rooms where they fit, an overlapping structure no longer lifts a turret (supportLift keeps the older lift), a room fitted into the ship obstructs fire with the boxes it was cut to, and a trench's battery made a wall battery keeps the trench's packing. */ /* 2026-11-22: every cut of an example is baked into the structures it reaches (bakeAllCuts; a hull keeps its hull material and stores its shape), and an armed trench becomes a wall battery. Was 7: */;void 7/* 2026-11-21 (next PR): a room crossing the ship's boundary is clipped by joining its faces with the hull's and the structures' (clipCompartmentByMesh) instead of the marching-tetrahedra rebuild, so clipped rooms keep slightly more volume (the grid lost corners; up to a few % on a room). Was 6: */;void 6/* 2026-11-21: hangar hatches open where the compartment overlaps the skin, through its whole depth (user decision; no measured opening for a bay that does not reach the skin), and the builder adds two more rounds of systems volume only when the usual ones fall short (the two Recusants rebuilt); older saved designs load differently (the body they name is dropped; a weapon is re-seated from its own pose; the support-only pass does not ask about interference), which changes syncCompartments/remount results; the Mandator II on the user's second model. Was 5: */;void 5/* 2026-11-20: repulsorlifts for every ship's mass, the stated air control, hangar mouths four times as fast; 4 (2026-11-19): v30 damage, the air rounds' yields in the launchers, m.panel in the profile */;/* 3: 2026-11-17 the hyperdrive charge holds the entry burst (jumpChargeJ/S, grid.Jspare), hangar mouths carry their bay's size (bs), turret supports are round. 2: 2026-11-14 one kind of structure (no light structures, plates as face armour), wing density = structure, every overlap counted once, weapons on ungrounded structures idle */
 let profileModelKeyMemo=null;
 // The key also holds, without a manual bump, every other model version the statistics and profiles read and
 // a hash of the part and fitting tables (mass, power, heat, ... values) and of the craft price catalogue (its
@@ -123150,7 +123171,7 @@ const SW_COMBAT={
  // The full shot is for a planet; on ships it fires shipShare of it (2 ZT of 53: user decision 2026-11-15) and keeps
  // the rest of its charge. A full charge takes 24 hours (tMin; user decision 2026-11-15), so a ship shot is back
  // in about 54 minutes.
- slaser:{name:'スーパーレーザー',E:5.3e10,shipShare:2/53,refD:54720,share:.6,tMin:86400,range:2e6,cone:.4,beamT:6,over:{floor:.3,T:120},pulseShield:2.5,secRef:2.2e-3/* TT: about a section of an Imperial-class ship; was 29000 of the retired strength scale */,pulseK:1.5,pulseFall:.3},
+ slaser:{name:'スーパーレーザー',E:5.3e10,shipShare:2/53,refD:54720,share:.6,tMin:86400,range:2e6,planetRange:5.5e7/* 2026-12-02 user「デススターは一番端からでも惑星を撃てるようにして」: the full shot reaches the body from anywhere in the system's space (the disc's far corner is 53,900 km from the body's centre: 50,000 km out, 20,000 km up); the reach on ships stays `range` */,cone:.4,beamT:6,over:{floor:.3,T:120},pulseShield:2.5,secRef:2.2e-3/* TT: about a section of an Imperial-class ship; was 29000 of the retired strength scale */,pulseK:1.5,pulseFall:.3},
  hion:{name:'ハイパーイオン砲',E:40000,share:.6,tMin:60,range:30000,cone:.44,over:{floor:.3,T:90},down:45,auxMin:.15,shieldCut:.5,holdS:600}
 };
 // Shot energy is per physical emitter, in TT. Both Onager emitters together deliver 250 PT.
@@ -129950,7 +129971,7 @@ deriveAntiAir();
 initializePlacementCapabilities();
 return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,dualIdle,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceHit,surfaceShell,fleetPrepareCollision,surfaceRemoveConfig,surfaceReassign,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,surfaceDomainAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,coolingPowerReserve,
  PROPULSION_MODEL_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,ENGINE_CONVERSION,engineConversionCoefficient,enginePowerPerKgG,reactorSupplyProfile,shipElectricalAvailableW,syncPowerLossDisabled,PROPULSION,DRIVE_PROFILES,PROPULSION_PROFILES,MACHINERY_GRADES,engineDensityModel,engineOperatingPoint,engineInputForUsefulPower,engineHeatForInput,propulsionForceLimit,limitPropulsionRequests,resolveEngineSpec,updateEngineSpec,migratePropulsionDistribution,migrateLegacyPropulsion,getEngineInputLimit,buildPropulsionRequests,resolvePropulsion,propulsionProfile,
- CRAFT_LASER_EXAMPLES,CRAFT_LASER_RATE,craftLaserExampleRate,craftLaserBoreOf20261124,CRAFT_LASER_YIELD,CRAFT_ION,craftIonShotTT,craftIonSpec,CRAFT_LASER_NOZZLE,craftFixedConeDeg,pdMountDistance,CRAFT_LASER_UNIT_KT,CRAFT_LASER_UNIT_W,craftLaserKt,craftLaserHitK,LASER_GAS_TT_M3,laserGasSpec,SHIELD_CURVE,shieldGeneratorVolume,lengthFieldScale,CRAFT_LASER_GEOMETRY,craftLaserRule,CRAFT_LASER_HEAT,GUN_RULES,laserShotKt,laserBoreFor,laserRangeM,turbolaserCoil,turbolaserHoldM,gunShotShare,gunRulesReach,gunRulesShare,weaponWasteFrac,weaponChargeFactor,KT_PER_TT,RETIRED_CRAFT_TYPES,SHIP_MSL_GUIDE,shipTrackSlots,shipTrackKeep,shipMissileMode,shipMissileModeFor,pointDefenseRoundHits,shipMissileRelease,manualMissileFire,heatSeekerPick,LAUNCHER_ROUNDS,missionLoad,missionOrdnance,MISSILE_SEEK,craftMissileChoice,craftHeatLockStep,unitHasSensor,missileSeekerAim,TORPEDO_TURN,TORPEDO_FLIGHT,ROUND_SPEED,proxBodyRadius,craftFuseRadius,fieldScale,shieldGeneratorLength,CRAFT_SHIELD,isCraftRemodel:k=>Object.hasOwn(CRAFT_REMODEL_KEYS,k),FLEET_AIR,fleetAirRelease,craftMissileEvade,craftTurnSupport,craftLockStep,craftLockBreak,roundTimeToGo,LOCK_BREAK,craftInSight,roundTrialRange,ROUND_TRIAL,roundTrialReloadS,craftLineClear,fleetAirSetup,fleetAirStep,fleetAirStrikeWeight,fleetAirFirst,FLEET_AIR_FIRST,fleetAirLoad,fleetAirControl,trackingSensor,CRAFT_ENERGY,craftEnergyStep,GRAVITY,planetGravity,potentialEnergyJ,liftStep,liftPowerless,planetFall,ANTI_AIR,antiAirTrack,antiAirChannels,ION_RULE,ION_KT,ionRefW,ionModuleFeedW,ionAllowJ,ionHeatShare,ionStopSeconds,ionHeldJ,ionDrain,ionRecover,EXAMPLE_AIR_CONTROL,AIR_ROUNDS,airRound,SHIP_TORPEDO,SHIP_MISSILE,HEAVY_LAUNCHER,launcherHeavy,launcherTorpedo,launcherRound,BRIDGE,bridgeRuns,bridgeLost,ionRestarting,PRESS,fleetPressRange,fleetPressing,fleetFightRange,fleetPressJudge,SHIELD_RECHARGE_K,DOCK,dockState,TURN_BLEED,craftBarrelStep,craftAttitudeStep,dogfightGeometry,dogfightAim,dogfightSpeed,turnRateAt,turnRadiusAt,cornerSpeed,CRAFT_DOGFIGHT,craftGunsBear,SHIELD_SHELL,shieldShellInside,CRAFT_PASS,passFighter,craftUnit,craftPassSpeed,craftCruiseSpeed,craftWantSpeed,ORDNANCE_BASIS,ordnanceBody,ROUND_DESIGN,roundDesign,roundDesignOfKind,roundFlightState,launchCarrierVelocity,roundFlightLife,roundLaunchVelocity,roundThrustStep,roundSustain,roundTurnMax,roundTurnToward,roundTurnSpend,SHIP_TORPEDO,AIR_ROUND,BLAST,blastOpenTT,combatIonRounds,blastMassT,combatBlastAdd,combatBlast,ROUND_SPEED,roundSpeed,isTorpedoRound,CRAFT_SHIELD,craftShieldScale,fieldScale,FLAK,POINT_DEFENSE,pointDefenseGuns,PEN,holeArea,modVol,modDens,modBreakTT,hullStructure,hullBreakTT,hullBulk,boreLayer,armorBore,MISSILE_FLIGHT,dockResupplyStep,dockStep,dockNeed,dockWorldToLocal,dockLocalToWorld,engineDesignLimits,giantShip,nozzleShaftCapacity,nominalProfileSources,aviationConnected,surfaceMountState,surfaceCapacitorFactor,surfaceTurretFill,turretHeatMount,turretHeatLoss,weaponFeedWeightK,GUN_HEAT,FIRE_CONTROL,GUN_SWITCH,fireControlTurrets,assignFireControl,gunSwitchOn,mountFireGate,engineWasteFraction,CRUISE_SPEED_TARGET,CRUISE_SIZING_MARGIN,shipSustainedCruise,CRUISE_SPEED_TARGET,ENGINE_HEAT_CURVE,outOfAction,fleetActs,hullRadialMap,hullRadialAt,setHullRadial,hullRadialOf,hullRadialDepth,hullRefine,HULL_RADIAL,fleetBoltTT,fleetShotTT,fleetRounds,fleetRoundsDraw,FLEET_ROUNDS,penCrewSurvive,combatShotTT,combatPenetrate,heatRunThrottle,withFrozenStructures,withHullCacheScope,relocateImperialHangarControl,partPlacementMode,isShapeKind,isShapePart,isStructuralPart,isFaceEditablePart,surfaceEditablePatch,structureArmorFaces,setStructureFaceArmor,surfaceArmorOnly,isAeroPart,normalizeAeroPart,dedicateAeroParts,aeroBake,WING_PLANFORM_PRESETS,wingPlanformPreset,wingTipSide,wingTipOffset,wingTipRange,wingShiftTip,AERO_WING_OUTLINE,AERO_WING_SECTION,AERO_PANEL_OUTLINE,SOLAR_PANEL_PRESETS,solarPanelPreset,solarPanelBraces,aeroWingMesh,aeroPanelMesh,aeroPanelRibs,aeroArea,CRAFT_INTERIOR_TARGETS,refitCraftInterior,refitShipThermal,refitShipSystems,refitShipPropulsion,SHIP_SYSTEM_REFIT_KEYS,SHIP_ENGINE_ACCEL_TARGETS,SHIP_MILITARY_ACCEL_TARGETS,stockAccelerationPayload,straightenShipMachineryRooms,sizeStockMilitaryEngines,shipRefitMilitaryEngineVolume,CRAFT_SYSTEMS,CRAFT_SYSTEM_KEYS,REPULSORLIFT,repulsorliftOf,migrateRetiredRepulsorlift,craftSystemRequirements,craftSystemsPower,craftSystemsStats,cleanCraftSystems,installCraftSystems,CRAFT_SYSTEM_RECIPES,CRAFT_HEAT,craftHeat,cleanCraftHeat,squadFireK,squadHeatStep,SOLAR,solarPower,solarCap,solarArea,wingCap,WING,FOIL_AXES,WING_PARTS,normalizeWing,isWing,isFoil,foilHandles,wingPivot,wingMembers,wingMap,foilSweep,foilPose,foilAt,foilFrame,wingStats,EMIT,BANDS,BAND_NAMES,emitBands,EMCON,EMCON_LOW_MAX,emconOf,SENSOR_BANDS,sensorSuite,SENS,sensSNR,sensStageCap,foilInit,foilStep,foilState,HEAT,HEAT_PRESETS,HEAT_KINDS,HEAT_MODE,DISSIPATORS,dissipatorCap,heatLoads,heatWaste,heatSolve,heatNetwork,heatEvaluate,heatStats,heatReadoutRates,heatProfile,heatProfileOf,heatLegacy,FUEL_MODEL,fuelSpecificEnergyJPerKg,fuelProfileFromStats,fuelOperatingSummary,shipFuelState,shipFuelAvailableEnergyJ,shipFuelAvailableElectricalJ,shipFuelAccrueGeneration,reactorSourceEnergyJ,shipFuelReserveGeneration,shipFuelCommitReservation,shipFuelReleaseReservation,shipFuelLimitSources,shipFuelSyncThermalLedger,heatInit,heatOf,shipHeatMassKg,shipHeatCapacity,shipHeatThermalLimit,shipHeatAdd,shipHeatUpdate,shipHeatOutputFactor,shipHeatBlackout,shipHeatCrewFraction,shipHeatRecoveryTick,shipHeatRepairNeed,shipHeatRepairProgress,shipHeatRepairComplete,heatAccrue,heatTick,EXAMPLE_RAW_BUILDERS,heatGovernor,HYPER_CHARGE,hyperChargeStep,hyperCharged,hyperChargeNeedJ,heatStatus,heatLim,heatSwLim,normalizeLinks,LINK_LIMIT,DESIGN_FACTIONS,ionDensity,ionReach,ionGlow,swEnergyTT,swRange,swFree,swAxis,swBeamTrace,superweaponSelection,superweaponCommand,superweaponSetAuto,MGLT,engineDepthRatio,sublightMGLT,SUBLIGHT_REFERENCE_VERSION,SUBLIGHT_REFERENCE,sublightReference,referenceSublightMGLT,referenceSublightSpeed,referenceSpeedProfile,AA_CHANNELS,ION_BOLT,ionDiam,ionArea,ionShare,ionPlan,ionStrike,ionBoltsStep,swMuzzle,weaponRoles,fleetDefense,fleetAim,modWorld,aimPoint,fireScreen,screenShare,escortThreat,escortStation,escortPick,SCREEN,aimHold,aimMark,modQ,exposedMod,standardFit,craftCombat,designCraftSnapshot,cleanDesignCraft,CRAFT_ROLE_RTS,ORDNANCE,ORDNANCE_EVIDENCE,STORE_MOUNTS,STORE_FITS,STORE_DEFAULT,storeCapacity,machineryPastReactorCentre,CRAFT_TRACK_NOZZLE,trackNozzleOn,trackNozzleMass,trackNozzleCost,trackNozzlePieces,trackNozzleLean,craftFitBounds,CRAFT_LAUNCHER_SLIM,CRAFT_SLIM,CRAFT_BAY,ringBayRows,bayRelease,craftMagazineWant,craftMagazine,ringBayDevices,bombChute,ringBayHollowHoldsBox,LAUNCHER_ROUNDS,craftStations,CRAFT_LOADOUT,craftTypeOf,craftLoadout,normalizeLoad,craftOrdnance,ordnanceRuns,ordnanceSalvo,ordnanceSummary,VOLLEY,volleyMode,volleyStep,SUPERWEAPONS,SW_COMBAT,swPower,swChargeRate,swInArc,swHeading,swDecay,swOverload,swCoolDone,swShipShotTT,exampleFleetHidden,heatRunMode,swPulse,swIonWave,superweaponStep,isSuperweapon,superweaponAim,superweaponShape,superweaponBodyTriangles,superweaponMuzzle,superweaponAxis,superweaponOpen,normalizeSuperweapon,superweaponStats,isCraft,partLimits,CRAFT_PART_SIZE,craftPart,craftFieldGain,TROOP_SEAT_M3,ENGINE_GLOWS,engineGlowOK,engineGlowRGB,engineLevel,MISSILE_MOUNTS,missileMount,missileCells,missileStatus,PLATE,plateThickness,shipSpan,HULL_SECTIONS,SECTION_NAMES,hullSectionShares,SHIP_LIGHT_KINDS,SHIP_EXAMPLES,registerShipExample,shipKit,SHELL_ROWS,structRows,shellSection,shellPoint,CIS_PAINT,fitTilt,fitUp,fitCanRotate,isBallTurret,ballTurretPitch,fitFrameOf,openingRimPoint,surfSamples,groundingStats,turretRayContext,turretClear,turretOrigin,turretRate,GROUND_LIMITS,GROUND_PRESETS,GROUND_KINDS,GROUND_VEHICLE_VOLUME,DROID_STORE_M3,CREW_M3_K,CREW_LIVING_M3,personVolume,RETIRED_PARTS,FEED_FLUX,CELL_ENERGY_DENSITY,CELL_DISCHARGE_S,feedConduits,normalizeGroundForces,groundStatus,planStations,bridgeBodyRole,podPoint,podDepth,intrinsicCommandFits,POD_ASSET,BRIDGE_BODY_COMMAND,REFERENCE_TONE,groundingStats,engineMountSamples,engineAppearance,engineSkinMesh,engineCasingSections,engineCasingCapacity,engineCasingFit,fitEngineCasing,referenceFitYaw,rayTris,vmirrorPlane,vmirrorPoint,vmirrorPart,SHIP_CLASSES,shipClassFor,SHIP_LIMITS,designLimitsFor,ensureSuperlaserExhaust,exhaustPortFor,meridianTrenches,slaserEnergyTT,EXHAUST_PORT_LABEL,swFireHeat,referencePhysicalProfileCurrent,canopyShape,setCanopyShape,canopyTriangles,canopyMountPosition,PUBLIC_LISTS,publicJSON,patchShip,patchItem,cache,AIRCRAFT_CLEARANCE,aircraftFitsBay,shipFitsBay,shipStowSize,CRAFT_TYPES,VEHICLE_TYPES,CRAFT_HINTS,VEHICLE_HINTS,craftDims,airWingDims,groundDims,stowSize,vehicleStowSize,VEHICLE_STOW_FACTOR,craftLift,boxFits,stowLoad,stowInit,stowRows,isCombatRow,COMBAT_ROLES,stowPack,stowPasses,stowStatus,aviationBays,hatchOpening,STOW_GAP,STOW_PASS,STOW_ANY_LENGTH,BUILTIN_COMPLEMENTS,builtinComplement,SHIP_STOW_CLEAR,SHIP_STOW_FACTOR,AVIATION_SIZE_VOLUME,AIR_WING_LIMITS,hangarCapacity,normalizeAirWings,aviationStatus,AVIATION_SURFACE_FACES,hatchAxes,aviationSurfaceContacts,setAviationSurfaceMode,syncAviationSurfaces,aviationHatchActive,isSlidingHatch,slidingHatchSpec,slidingHatchPanels,hatchOpenArea,ISD_HYPER_BASELINE,HYPER_CLASS_COEFFICIENT,HYPER_POWER_DENSITY,ISD_SHIELD_VOLUME,SHIELD_BUFFER_SECONDS,SHIELD_ENERGY_DENSITY,SHIELD_POWER_DENSITY,REACTOR_POWER_DENSITY,SOLID_CUT_SHAPES,SOLID_CUT_POLY_MAX,solidCutDisplayTriangles,solidCutVolume,solidCutConvexOK,convexHullFaces,solidCutThinWalls,SOLID_THIN_WALL_M,compiledSolidCut,STRUCT_MESH_LIMITS,meshTopology,meshFaceTriangles,meshTriangles,MESH_IMPORT_UNITS,MESH_IMPORT_AXES,parseMeshFile,meshImportPart,simplifyMesh,ASSEMBLY_LIMITS,ASSEMBLY_MOUNTS,ASSEMBLY_ORIGINS,ASSEMBLY_CATEGORIES,assemblyLinks,assemblyCapture,normalizeAssemblyTemplate,assemblyPlace,placeRotationalCopies,placeLinearCopies,rotationalArray,linearArray,assemblyIssues,assemblyMirrorFit,assemblyPreview,solidCutWorld,solidCutLocal,solidCutFromLocal,solidCutLocalVerts,solidCutToPoly,normalizeStructMesh,meshStructTriangles,inMeshStruct,mirrorStructMesh,structToMesh,refitStructMesh,meshEditCheck,meshPlanarMoves,meshMoveVertices,meshSetVertex,meshLocalVolume,meshFacePlanar,meshAddEdge,meshRemoveEdge,meshSplitEdge,meshCollapseVertex,meshExtrudeFace,meshLocalTris,normalizeSolidCut,mirrorSolidCut,solidCutTriangles,solidCutBounds,solidCutContains,solidCutsContain,applySolidCuts,solidPartCutContains,solidStructVolume,solidCutIntersectsShip,flexibleCompartment,hardConflicts,weaponChargeSpec,weaponPreviewStats,turretCompartment,turretCompartmentProjection,chargingStatus,DREADNOUGHT_EXAMPLES,DESIGN_LIMITS,ALIGNMENTS,alignedPosition,alignPart,replacementShape,replacementOptions,replacePart,COMMAND_ROLES,commandCompartments,commandStatus,habitationSpace,inspectionTargets,planCutEdge,normalizePlanCut,structFrame,alignStructure,FLEET_RULES,POWER_MODES,FLIGHT_POWER_POLICY,CRAFT_FLIGHT_POWER_POLICY,SHIELD_REFILL_POWER_POLICY,SHIELD_FIELD,combatShieldReceive,combatShieldBin,shieldRefillHeatShare,localFieldsOf,localFieldState,localFieldReceive,shieldFaceK,shieldFaceStep,shieldRefillWanted,shieldRefillStart,shieldRefillSafe,shipCombatPowerDemand,POWER_AUTO_NOTE,fleetAutoPower,AIM_KINDS,MODULE_LABEL,FLEET_MIN_CREW,powerSplit,coreDetonation,fleetModules,fleetSystems,fleetCrewEff,fleetCrewRatio,fleetAutoAvail,fleetOutReason,AUTO_M3_PER_CREW,AUTO_W_PER_CREW,AUTO_MIN_HUMAN,fleetEffective,fleetProfile,fleetUnit,fleetIntegrity,trenchBattery,sideBattery,fleetWeaponPackets,combatAddWeapons,fleetFire,fleetReach,fleetStandoff,fleetStandoffJudge,fleetStandoffDistances,gunSpreadRange,RAM,fleetRamJudge,fleetRamStep,fleetHeading,fleetBroadside,fleetPowerStep,bandFireAt,fitBand,GUN_BANDS,GUN_ACCURACY,gunDispersion,gunTargetEllipse,gunHitChance,gunScatter,TRENCH_BATTERY_ARC,NAV_MODEL,uncutRoomInside,settleUncutRooms,bombBayOpen,bombBayBox,convertCraftOrdnance,craftFixedGun,craftGunSink,craftGunSinkMax,craftGunMuzzle,craftMuzzleBlocked,COCKPIT_SEAT,cockpitSeatFits,normalizeCockpitSeat,migrateCockpitSeats,REACTANT_SUPPLY,REACTANT_BURN,reactorBurnEfficiency,reactantBurnEfficiency,reactantSupplyRatio,ratedReactorPower,AIM_MODEL,aimSpread,aimRate,aimAfter,aimMotion,aimFireControlRatio,COMBAT,combatInit,combatIncoming,combatAdd,combatMerge,combatResolve,combatZones,combatClone,combatZoneAt,COMBAT_FACE,unpackBits,fleetFormation,fleetBattle,fleetOrder,fleetArc,fleetTick,hullHalf,hullMass,hullLocal,AIR_CTL,HF,hullField,hullShape,hullCell,hullTB,hullIn,airMouths,hullOverlap,hullSegment,fireBlocker,fireStray,hullCollide,hullGrid,hullNear,hullAlong,hullAround,hullPairs,HULL_GRID,hullImpact,HULL_HIT,HULL_FALL,hullFall,hullCarve,hullAvoid,fleetCommit,fleetFinish,fleetSample,fleetFrame,normalizeBow,bowStation,engineHullEntry,ENGINE_BASELINES,engineBaseline,resizeEngine,parametricEngine,engineRating,sourceEngine,EQUIPMENT,equipmentSpec,equipmentOptions,enforceEquipment,customizeEquipment,adoptEquipment,HYPERDRIVE_REFERENCE,hyperCapacity,arcParameters,arcPoint,arcTriangles,inArc,SEPARATIST_EXAMPLES,STATS_SOURCE,SHIP_REFERENCE,PART_RATINGS,reactorPower,nozzleThrust,nozzleDemand,shieldLoad,partRatingKeys,validOutline,outlinePoints,outlineArea,outlineTriangles,AVIATION_ROLES,CHARGE_TT_M3,aircraftCapacity,aviationConnected,needsCapacitor,weaponCapacitors,refitReferenceInterior,clipReferenceBox,referenceEnginePoint,fitSpec,weaponSizing,weaponModelScale,CORVETTE_WEAPON_KEYS,VENATOR_SIDE_WEAPON_KEYS,TURRET_FAMILY_KEYS,LIGHT_TURRET_KEYS,CAPITAL_TURRET_KEYS,weaponWallOnly,weaponMountAllowed,authoredTurretGeometry,aimAuthoredTurret,authoredTurretAngles,aimAuthoredTurretAt,AUTHORED_TURRET_LIMITS,authoredTurretInArc,WEAPON_NOTES,referenceFitPoint,REFERENCE_ASSETS,decodeReference,referencePartPoint,referenceHullGeometry,refPartBounds,attachReferenceSkin,syncCompartments,isInternal,openingHalf,openingPlanes,clipOpening,ISD_PLANT,ISD_REACTOR_VOLUME,loftProfile,loftRing,fitRoomToEnvelope,insideOriginalEnvelope,clipPoly,triangulateFan,originalSurface,originalInHull:v3InHull,openingSurfacePoint,profileAt,roomShape,openingBounds,subtractBoxMesh,openingInterior,openBay,setRoomSize,partLabel,meshVolume,STRUCT_SHAPES,GROUPS,integratedEngine,nozzleShaftCapacity,propulsionOwners,engineOwner,engineMachineryPaths,enginePaths,engineTransmission,engineDriveRoutes,ENGINE_FEED_LOSS_PER_M,ENGINE_SHAFT_FLUX,ENGINE_TRANSMISSION_VERSION,allOccupied,reactorFor,isReactor,inRoute,inStruct,structTriangles,worldStruct,localStruct,frameAxis,windowFrame,windowBay,engineVented,mirrorPart,conflicts,overlapParts,volSamples,exposedSurface,COST_CATS,COST_K,COST_MODEL,COST_INSTALL,COST_MOUNT_INSTALL,costCategory,partBuildCost,fitBuildCost,costBreakdown,costSignature,costModelSignature,CRAFT_PRICE_CATALOG,craftCatalogPrice,quoteCostBOM,designCost,
+ USER_EXAMPLE_KEYS,isUserExample,CRAFT_LASER_EXAMPLES,CRAFT_LASER_RATE,craftLaserExampleRate,craftLaserBoreOf20261124,CRAFT_LASER_YIELD,CRAFT_ION,craftIonShotTT,craftIonSpec,CRAFT_LASER_NOZZLE,craftFixedConeDeg,pdMountDistance,CRAFT_LASER_UNIT_KT,CRAFT_LASER_UNIT_W,craftLaserKt,craftLaserHitK,LASER_GAS_TT_M3,laserGasSpec,SHIELD_CURVE,shieldGeneratorVolume,lengthFieldScale,CRAFT_LASER_GEOMETRY,craftLaserRule,CRAFT_LASER_HEAT,GUN_RULES,laserShotKt,laserBoreFor,laserRangeM,turbolaserCoil,turbolaserHoldM,gunShotShare,gunRulesReach,gunRulesShare,weaponWasteFrac,weaponChargeFactor,KT_PER_TT,RETIRED_CRAFT_TYPES,SHIP_MSL_GUIDE,shipTrackSlots,shipTrackKeep,shipMissileMode,shipMissileModeFor,pointDefenseRoundHits,shipMissileRelease,manualMissileFire,heatSeekerPick,LAUNCHER_ROUNDS,missionLoad,missionOrdnance,MISSILE_SEEK,craftMissileChoice,craftHeatLockStep,unitHasSensor,missileSeekerAim,TORPEDO_TURN,TORPEDO_FLIGHT,ROUND_SPEED,proxBodyRadius,craftFuseRadius,fieldScale,shieldGeneratorLength,CRAFT_SHIELD,isCraftRemodel:k=>Object.hasOwn(CRAFT_REMODEL_KEYS,k),FLEET_AIR,fleetAirRelease,craftMissileEvade,craftTurnSupport,craftLockStep,craftLockBreak,roundTimeToGo,LOCK_BREAK,craftInSight,roundTrialRange,ROUND_TRIAL,roundTrialReloadS,craftLineClear,fleetAirSetup,fleetAirStep,fleetAirStrikeWeight,fleetAirFirst,FLEET_AIR_FIRST,fleetAirLoad,fleetAirControl,trackingSensor,CRAFT_ENERGY,craftEnergyStep,GRAVITY,planetGravity,potentialEnergyJ,liftStep,liftPowerless,planetFall,ANTI_AIR,antiAirTrack,antiAirChannels,ION_RULE,ION_KT,ionRefW,ionModuleFeedW,ionAllowJ,ionHeatShare,ionStopSeconds,ionHeldJ,ionDrain,ionRecover,EXAMPLE_AIR_CONTROL,AIR_ROUNDS,airRound,SHIP_TORPEDO,SHIP_MISSILE,HEAVY_LAUNCHER,launcherHeavy,launcherTorpedo,launcherRound,BRIDGE,bridgeRuns,bridgeLost,ionRestarting,PRESS,fleetPressRange,fleetPressing,fleetFightRange,fleetPressJudge,SHIELD_RECHARGE_K,DOCK,dockState,TURN_BLEED,craftBarrelStep,craftAttitudeStep,dogfightGeometry,dogfightAim,dogfightSpeed,turnRateAt,turnRadiusAt,cornerSpeed,CRAFT_DOGFIGHT,craftGunsBear,SHIELD_SHELL,shieldShellInside,CRAFT_PASS,passFighter,craftUnit,craftPassSpeed,craftCruiseSpeed,craftWantSpeed,ORDNANCE_BASIS,ordnanceBody,ROUND_DESIGN,roundDesign,roundDesignOfKind,roundFlightState,launchCarrierVelocity,roundFlightLife,roundLaunchVelocity,roundThrustStep,roundSustain,roundTurnMax,roundTurnToward,roundTurnSpend,SHIP_TORPEDO,AIR_ROUND,BLAST,blastOpenTT,combatIonRounds,blastMassT,combatBlastAdd,combatBlast,ROUND_SPEED,roundSpeed,isTorpedoRound,CRAFT_SHIELD,craftShieldScale,fieldScale,FLAK,POINT_DEFENSE,pointDefenseGuns,PEN,holeArea,modVol,modDens,modBreakTT,hullStructure,hullBreakTT,hullBulk,boreLayer,armorBore,MISSILE_FLIGHT,dockResupplyStep,dockStep,dockNeed,dockWorldToLocal,dockLocalToWorld,engineDesignLimits,giantShip,nozzleShaftCapacity,nominalProfileSources,aviationConnected,surfaceMountState,surfaceCapacitorFactor,surfaceTurretFill,turretHeatMount,turretHeatLoss,weaponFeedWeightK,GUN_HEAT,FIRE_CONTROL,GUN_SWITCH,fireControlTurrets,assignFireControl,gunSwitchOn,mountFireGate,engineWasteFraction,CRUISE_SPEED_TARGET,CRUISE_SIZING_MARGIN,shipSustainedCruise,CRUISE_SPEED_TARGET,ENGINE_HEAT_CURVE,outOfAction,fleetActs,hullRadialMap,hullRadialAt,setHullRadial,hullRadialOf,hullRadialDepth,hullRefine,HULL_RADIAL,fleetBoltTT,fleetShotTT,fleetRounds,fleetRoundsDraw,FLEET_ROUNDS,penCrewSurvive,combatShotTT,combatPenetrate,heatRunThrottle,withFrozenStructures,withHullCacheScope,relocateImperialHangarControl,partPlacementMode,isShapeKind,isShapePart,isStructuralPart,isFaceEditablePart,surfaceEditablePatch,structureArmorFaces,setStructureFaceArmor,surfaceArmorOnly,isAeroPart,normalizeAeroPart,dedicateAeroParts,aeroBake,WING_PLANFORM_PRESETS,wingPlanformPreset,wingTipSide,wingTipOffset,wingTipRange,wingShiftTip,AERO_WING_OUTLINE,AERO_WING_SECTION,AERO_PANEL_OUTLINE,SOLAR_PANEL_PRESETS,solarPanelPreset,solarPanelBraces,aeroWingMesh,aeroPanelMesh,aeroPanelRibs,aeroArea,CRAFT_INTERIOR_TARGETS,refitCraftInterior,refitShipThermal,refitShipSystems,refitShipPropulsion,SHIP_SYSTEM_REFIT_KEYS,SHIP_ENGINE_ACCEL_TARGETS,SHIP_MILITARY_ACCEL_TARGETS,stockAccelerationPayload,straightenShipMachineryRooms,sizeStockMilitaryEngines,shipRefitMilitaryEngineVolume,CRAFT_SYSTEMS,CRAFT_SYSTEM_KEYS,REPULSORLIFT,repulsorliftOf,migrateRetiredRepulsorlift,craftSystemRequirements,craftSystemsPower,craftSystemsStats,cleanCraftSystems,installCraftSystems,CRAFT_SYSTEM_RECIPES,CRAFT_HEAT,craftHeat,cleanCraftHeat,squadFireK,squadHeatStep,SOLAR,solarPower,solarCap,solarArea,wingCap,WING,FOIL_AXES,WING_PARTS,normalizeWing,isWing,isFoil,foilHandles,wingPivot,wingMembers,wingMap,foilSweep,foilPose,foilAt,foilFrame,wingStats,EMIT,BANDS,BAND_NAMES,emitBands,EMCON,EMCON_LOW_MAX,emconOf,SENSOR_BANDS,sensorSuite,SENS,sensSNR,sensStageCap,foilInit,foilStep,foilState,HEAT,HEAT_PRESETS,HEAT_KINDS,HEAT_MODE,DISSIPATORS,dissipatorCap,heatLoads,heatWaste,heatSolve,heatNetwork,heatEvaluate,heatStats,heatReadoutRates,heatProfile,heatProfileOf,heatLegacy,FUEL_MODEL,fuelSpecificEnergyJPerKg,fuelProfileFromStats,fuelOperatingSummary,shipFuelState,shipFuelAvailableEnergyJ,shipFuelAvailableElectricalJ,shipFuelAccrueGeneration,reactorSourceEnergyJ,shipFuelReserveGeneration,shipFuelCommitReservation,shipFuelReleaseReservation,shipFuelLimitSources,shipFuelSyncThermalLedger,heatInit,heatOf,shipHeatMassKg,shipHeatCapacity,shipHeatThermalLimit,shipHeatAdd,shipHeatUpdate,shipHeatOutputFactor,shipHeatBlackout,shipHeatCrewFraction,shipHeatRecoveryTick,shipHeatRepairNeed,shipHeatRepairProgress,shipHeatRepairComplete,heatAccrue,heatTick,EXAMPLE_RAW_BUILDERS,heatGovernor,HYPER_CHARGE,hyperChargeStep,hyperCharged,hyperChargeNeedJ,heatStatus,heatLim,heatSwLim,normalizeLinks,LINK_LIMIT,DESIGN_FACTIONS,ionDensity,ionReach,ionGlow,swEnergyTT,swRange,swFree,swAxis,swBeamTrace,superweaponSelection,superweaponCommand,superweaponSetAuto,MGLT,engineDepthRatio,sublightMGLT,SUBLIGHT_REFERENCE_VERSION,SUBLIGHT_REFERENCE,sublightReference,referenceSublightMGLT,referenceSublightSpeed,referenceSpeedProfile,AA_CHANNELS,ION_BOLT,ionDiam,ionArea,ionShare,ionPlan,ionStrike,ionBoltsStep,swMuzzle,weaponRoles,fleetDefense,fleetAim,modWorld,aimPoint,fireScreen,screenShare,escortThreat,escortStation,escortPick,SCREEN,aimHold,aimMark,modQ,exposedMod,standardFit,craftCombat,designCraftSnapshot,cleanDesignCraft,CRAFT_ROLE_RTS,ORDNANCE,ORDNANCE_EVIDENCE,STORE_MOUNTS,STORE_FITS,STORE_DEFAULT,storeCapacity,machineryPastReactorCentre,CRAFT_TRACK_NOZZLE,trackNozzleOn,trackNozzleMass,trackNozzleCost,trackNozzlePieces,trackNozzleLean,craftFitBounds,CRAFT_LAUNCHER_SLIM,CRAFT_SLIM,CRAFT_BAY,ringBayRows,bayRelease,craftMagazineWant,craftMagazine,ringBayDevices,bombChute,ringBayHollowHoldsBox,LAUNCHER_ROUNDS,craftStations,CRAFT_LOADOUT,craftTypeOf,craftLoadout,normalizeLoad,craftOrdnance,ordnanceRuns,ordnanceSalvo,ordnanceSummary,VOLLEY,volleyMode,volleyStep,SUPERWEAPONS,SW_COMBAT,swPower,swChargeRate,swInArc,swHeading,swDecay,swOverload,swCoolDone,swShipShotTT,exampleFleetHidden,heatRunMode,swPulse,swIonWave,superweaponStep,isSuperweapon,superweaponAim,superweaponShape,superweaponBodyTriangles,superweaponMuzzle,superweaponAxis,superweaponOpen,normalizeSuperweapon,superweaponStats,isCraft,partLimits,CRAFT_PART_SIZE,craftPart,craftFieldGain,TROOP_SEAT_M3,ENGINE_GLOWS,engineGlowOK,engineGlowRGB,engineLevel,MISSILE_MOUNTS,missileMount,missileCells,missileStatus,PLATE,plateThickness,shipSpan,HULL_SECTIONS,SECTION_NAMES,hullSectionShares,SHIP_LIGHT_KINDS,SHIP_EXAMPLES,registerShipExample,shipKit,SHELL_ROWS,structRows,shellSection,shellPoint,CIS_PAINT,fitTilt,fitUp,fitCanRotate,isBallTurret,ballTurretPitch,fitFrameOf,openingRimPoint,surfSamples,groundingStats,turretRayContext,turretClear,turretOrigin,turretRate,GROUND_LIMITS,GROUND_PRESETS,GROUND_KINDS,GROUND_VEHICLE_VOLUME,DROID_STORE_M3,CREW_M3_K,CREW_LIVING_M3,personVolume,RETIRED_PARTS,FEED_FLUX,CELL_ENERGY_DENSITY,CELL_DISCHARGE_S,feedConduits,normalizeGroundForces,groundStatus,planStations,bridgeBodyRole,podPoint,podDepth,intrinsicCommandFits,POD_ASSET,BRIDGE_BODY_COMMAND,REFERENCE_TONE,groundingStats,engineMountSamples,engineAppearance,engineSkinMesh,engineCasingSections,engineCasingCapacity,engineCasingFit,fitEngineCasing,referenceFitYaw,rayTris,vmirrorPlane,vmirrorPoint,vmirrorPart,SHIP_CLASSES,shipClassFor,SHIP_LIMITS,designLimitsFor,ensureSuperlaserExhaust,exhaustPortFor,meridianTrenches,slaserEnergyTT,EXHAUST_PORT_LABEL,swFireHeat,referencePhysicalProfileCurrent,canopyShape,setCanopyShape,canopyTriangles,canopyMountPosition,PUBLIC_LISTS,publicJSON,patchShip,patchItem,cache,AIRCRAFT_CLEARANCE,aircraftFitsBay,shipFitsBay,shipStowSize,CRAFT_TYPES,VEHICLE_TYPES,CRAFT_HINTS,VEHICLE_HINTS,craftDims,airWingDims,groundDims,stowSize,vehicleStowSize,VEHICLE_STOW_FACTOR,craftLift,boxFits,stowLoad,stowInit,stowRows,isCombatRow,COMBAT_ROLES,stowPack,stowPasses,stowStatus,aviationBays,hatchOpening,STOW_GAP,STOW_PASS,STOW_ANY_LENGTH,BUILTIN_COMPLEMENTS,builtinComplement,SHIP_STOW_CLEAR,SHIP_STOW_FACTOR,AVIATION_SIZE_VOLUME,AIR_WING_LIMITS,hangarCapacity,normalizeAirWings,aviationStatus,AVIATION_SURFACE_FACES,hatchAxes,aviationSurfaceContacts,setAviationSurfaceMode,syncAviationSurfaces,aviationHatchActive,isSlidingHatch,slidingHatchSpec,slidingHatchPanels,hatchOpenArea,ISD_HYPER_BASELINE,HYPER_CLASS_COEFFICIENT,HYPER_POWER_DENSITY,ISD_SHIELD_VOLUME,SHIELD_BUFFER_SECONDS,SHIELD_ENERGY_DENSITY,SHIELD_POWER_DENSITY,REACTOR_POWER_DENSITY,SOLID_CUT_SHAPES,SOLID_CUT_POLY_MAX,solidCutDisplayTriangles,solidCutVolume,solidCutConvexOK,convexHullFaces,solidCutThinWalls,SOLID_THIN_WALL_M,compiledSolidCut,STRUCT_MESH_LIMITS,meshTopology,meshFaceTriangles,meshTriangles,MESH_IMPORT_UNITS,MESH_IMPORT_AXES,parseMeshFile,meshImportPart,simplifyMesh,ASSEMBLY_LIMITS,ASSEMBLY_MOUNTS,ASSEMBLY_ORIGINS,ASSEMBLY_CATEGORIES,assemblyLinks,assemblyCapture,normalizeAssemblyTemplate,assemblyPlace,placeRotationalCopies,placeLinearCopies,rotationalArray,linearArray,assemblyIssues,assemblyMirrorFit,assemblyPreview,solidCutWorld,solidCutLocal,solidCutFromLocal,solidCutLocalVerts,solidCutToPoly,normalizeStructMesh,meshStructTriangles,inMeshStruct,mirrorStructMesh,structToMesh,refitStructMesh,meshEditCheck,meshPlanarMoves,meshMoveVertices,meshSetVertex,meshLocalVolume,meshFacePlanar,meshAddEdge,meshRemoveEdge,meshSplitEdge,meshCollapseVertex,meshExtrudeFace,meshLocalTris,normalizeSolidCut,mirrorSolidCut,solidCutTriangles,solidCutBounds,solidCutContains,solidCutsContain,applySolidCuts,solidPartCutContains,solidStructVolume,solidCutIntersectsShip,flexibleCompartment,hardConflicts,weaponChargeSpec,weaponPreviewStats,turretCompartment,turretCompartmentProjection,chargingStatus,DREADNOUGHT_EXAMPLES,DESIGN_LIMITS,ALIGNMENTS,alignedPosition,alignPart,replacementShape,replacementOptions,replacePart,COMMAND_ROLES,commandCompartments,commandStatus,habitationSpace,inspectionTargets,planCutEdge,normalizePlanCut,structFrame,alignStructure,FLEET_RULES,POWER_MODES,FLIGHT_POWER_POLICY,CRAFT_FLIGHT_POWER_POLICY,SHIELD_REFILL_POWER_POLICY,SHIELD_FIELD,combatShieldReceive,combatShieldBin,shieldRefillHeatShare,localFieldsOf,localFieldState,localFieldReceive,shieldFaceK,shieldFaceStep,shieldRefillWanted,shieldRefillStart,shieldRefillSafe,shipCombatPowerDemand,POWER_AUTO_NOTE,fleetAutoPower,AIM_KINDS,MODULE_LABEL,FLEET_MIN_CREW,powerSplit,coreDetonation,fleetModules,fleetSystems,fleetCrewEff,fleetCrewRatio,fleetAutoAvail,fleetOutReason,AUTO_M3_PER_CREW,AUTO_W_PER_CREW,AUTO_MIN_HUMAN,fleetEffective,fleetProfile,fleetUnit,fleetIntegrity,trenchBattery,sideBattery,fleetWeaponPackets,combatAddWeapons,fleetFire,fleetReach,fleetStandoff,fleetStandoffJudge,fleetStandoffDistances,gunSpreadRange,RAM,fleetRamJudge,fleetRamStep,fleetHeading,fleetBroadside,fleetPowerStep,bandFireAt,fitBand,GUN_BANDS,GUN_ACCURACY,gunDispersion,gunTargetEllipse,gunHitChance,gunScatter,TRENCH_BATTERY_ARC,NAV_MODEL,uncutRoomInside,settleUncutRooms,bombBayOpen,bombBayBox,convertCraftOrdnance,craftFixedGun,craftGunSink,craftGunSinkMax,craftGunMuzzle,craftMuzzleBlocked,COCKPIT_SEAT,cockpitSeatFits,normalizeCockpitSeat,migrateCockpitSeats,REACTANT_SUPPLY,REACTANT_BURN,reactorBurnEfficiency,reactantBurnEfficiency,reactantSupplyRatio,ratedReactorPower,AIM_MODEL,aimSpread,aimRate,aimAfter,aimMotion,aimFireControlRatio,COMBAT,combatInit,combatIncoming,combatAdd,combatMerge,combatResolve,combatZones,combatClone,combatZoneAt,COMBAT_FACE,unpackBits,fleetFormation,fleetBattle,fleetOrder,fleetArc,fleetTick,hullHalf,hullMass,hullLocal,AIR_CTL,HF,hullField,hullShape,hullCell,hullTB,hullIn,airMouths,hullOverlap,hullSegment,fireBlocker,fireStray,hullCollide,hullGrid,hullNear,hullAlong,hullAround,hullPairs,HULL_GRID,hullImpact,HULL_HIT,HULL_FALL,hullFall,hullCarve,hullAvoid,fleetCommit,fleetFinish,fleetSample,fleetFrame,normalizeBow,bowStation,engineHullEntry,ENGINE_BASELINES,engineBaseline,resizeEngine,parametricEngine,engineRating,sourceEngine,EQUIPMENT,equipmentSpec,equipmentOptions,enforceEquipment,customizeEquipment,adoptEquipment,HYPERDRIVE_REFERENCE,hyperCapacity,arcParameters,arcPoint,arcTriangles,inArc,SEPARATIST_EXAMPLES,STATS_SOURCE,SHIP_REFERENCE,PART_RATINGS,reactorPower,nozzleThrust,nozzleDemand,shieldLoad,partRatingKeys,validOutline,outlinePoints,outlineArea,outlineTriangles,AVIATION_ROLES,CHARGE_TT_M3,aircraftCapacity,aviationConnected,needsCapacitor,weaponCapacitors,refitReferenceInterior,clipReferenceBox,referenceEnginePoint,fitSpec,weaponSizing,weaponModelScale,CORVETTE_WEAPON_KEYS,VENATOR_SIDE_WEAPON_KEYS,TURRET_FAMILY_KEYS,LIGHT_TURRET_KEYS,CAPITAL_TURRET_KEYS,weaponWallOnly,weaponMountAllowed,authoredTurretGeometry,aimAuthoredTurret,authoredTurretAngles,aimAuthoredTurretAt,AUTHORED_TURRET_LIMITS,authoredTurretInArc,WEAPON_NOTES,referenceFitPoint,REFERENCE_ASSETS,decodeReference,referencePartPoint,referenceHullGeometry,refPartBounds,attachReferenceSkin,syncCompartments,isInternal,openingHalf,openingPlanes,clipOpening,ISD_PLANT,ISD_REACTOR_VOLUME,loftProfile,loftRing,fitRoomToEnvelope,insideOriginalEnvelope,clipPoly,triangulateFan,originalSurface,originalInHull:v3InHull,openingSurfacePoint,profileAt,roomShape,openingBounds,subtractBoxMesh,openingInterior,openBay,setRoomSize,partLabel,meshVolume,STRUCT_SHAPES,GROUPS,integratedEngine,nozzleShaftCapacity,propulsionOwners,engineOwner,engineMachineryPaths,enginePaths,engineTransmission,engineDriveRoutes,ENGINE_FEED_LOSS_PER_M,ENGINE_SHAFT_FLUX,ENGINE_TRANSMISSION_VERSION,allOccupied,reactorFor,isReactor,inRoute,inStruct,structTriangles,worldStruct,localStruct,frameAxis,windowFrame,windowBay,engineVented,mirrorPart,conflicts,overlapParts,volSamples,exposedSurface,COST_CATS,COST_K,COST_MODEL,COST_INSTALL,COST_MOUNT_INSTALL,costCategory,partBuildCost,fitBuildCost,costBreakdown,costSignature,costModelSignature,CRAFT_PRICE_CATALOG,craftCatalogPrice,quoteCostBOM,designCost,
    craftPowerProfile,cleanCraftPowerProfile,CRAFT_FIRE, cleanCraftFireArcs, craftGunMounts, CRAFT_LASER_OUTPUT, CRAFT_LASER_OUTPUT_KT, WEAPON_PROFILE_VERSION, craftShotTT, craftArcsGunRate, craftLaserRate, airWingGunRate, fleetAirGun, FLEET_AIR_GUN_DEFAULT, converterPowerW, wingPowerK, converterShortfall, coolingDemandW, towHeatRelief, wingConverterM3, wingDischargeArea, wingDischargeW,
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates, FLEET_PROFILE_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
@@ -131311,18 +131332,22 @@ function deployGroup(w, g, fromSys, slot = null) {
  const offs = us.length ? groupSlots(w, g, us).offs : [], span = us.length ? Math.max(...offs.map(o => Math.abs(o[2]))) * 2 + formationGaps(us).gz : 0, width = Math.max(4000, span), shift = (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * (width + 3000);
  // 2026-12-01 Out of hyperspace (fromSys): the line may be shifted and the stop chosen (g.arrive, setArrival); the stop is kept short of
  // what bars the way, and a convoy in the way that the group did not stop short of stops it there in an emergency (HYPER_SPACE).
- let base = add(scale(dir, dist), side, shift), emergency = null;
- if (fromSys != null) { const arr = g.arrive || {};if (arr.formation && formationKnown(w, arr.formation)) g.formation = arr.formation;
+ let base = add(scale(dir, dist), side, shift), emergency = null, lineOf = null;const foes = [];
+ if (fromSys != null) { const arr = g.arrive && (g.arrive.dest == null || g.arrive.dest === g.sys) ? g.arrive : {};/* 2026-12-02 (regression review) a choice made for another destination is not used here */if (arr.formation && formationKnown(w, arr.formation)) g.formation = arr.formation;
   let line = arrivalLine(w, g.side, g.sys, dir, shift + (arr.offset || 0), width / 2);
   // left to itself (no line or stop chosen) a group whose line a moon bars comes in beside the moon, not 35,000 km out behind it (physics review)
   if (arr.offset == null && arr.stop == null) { const moon = line.blocks.find(b => b.kind === 'moon'); if (moon && moon.t > dist/* the moon bars the near side of the line (not one beyond the usual stop) */) { const sc = systemScene(w, g.sys), m = sc.moons.find(q => q.id === moon.id), keep = m.radius * (1 + HYPER_SPACE.moonMargin) + width / 2 + 1000, off = (m.pos[0] - sc.center[0]) * line.right[0] + (m.pos[2] - sc.center[2]) * line.right[2]; for (const sg of shift < 0 ? [-1, 1] : [1, -1]) { const tryLine = arrivalLine(w, g.side, g.sys, dir, off + sg * (keep + Math.abs(shift))/* groups arriving together keep their places side by side (physics review) */, width / 2); if (!tryLine.blocks.some(b => b.kind === 'moon')) { line = tryLine; break; } } } }
   let stop = clamp(arr.stop ?? dist, line.min, line.edge);const knownIds = new Set(line.blocks.filter(b => b.kind === 'convoy').map(b => b.id));
-  let first = null;for (const e of w.units.values()) { if (!alive(e) || e.sys !== g.sys || e.side === g.side || pendingWarp(e) || e.group === g.id) continue; const t = e.pos[0] * dir[0] + e.pos[2] * dir[2], off = e.pos[0] * line.right[0] + e.pos[2] * line.right[2] - line.lat; if (knownIds.has(e.id)) continue;/* a convoy it knew of bounded its stop; only one it did not know of stops it in an emergency */ if (Math.abs(off) <= HYPER_SPACE.corridor + width / 2 && t > stop && t < line.edge && (!first || t > first.t)) first = {t, id: e.id}; }
-  if (first) { stop = first.t; emergency = first; }
+  // 2026-12-02 judged ship by ship (handoff 2026-11-20 §4.6「急停止は艦ごとに判定する」): the convoys in the way that the group did not know of
+  for (const e of w.units.values()) { if (!alive(e) || e.sys !== g.sys || e.side === g.side || pendingWarp(e) || e.group === g.id || knownIds.has(e.id)) continue; foes.push({t: e.pos[0] * dir[0] + e.pos[2] * dir[2], off: e.pos[0] * line.right[0] + e.pos[2] * line.right[2], id: e.id}); }
+  lineOf = {dir, right: line.right, edge: line.edge};
   base = add(scale(dir, stop), line.right, line.lat);delete g.arrive; }
  const gy = formationGaps(us).gy;
- us.forEach((u, i) => { const o = frameVec(fw, offs[i]); u.pos = add(add(base, o), [(w.rand() - .5) * 60, (w.rand() - .5) * gy * .3, (w.rand() - .5) * 60]); u.yaw = Math.atan2(fw[2], fw[0]); u.velocity = dp?.speed > 0 ? scale(fw, Math.min(dp.speed, u.p.maxSpeed || dp.speed)) : [0, 0, 0]; u.sys = g.sys; u.arrived = w.time;
-  if (emergency) { const h = C.heatOf(u); if (h && h.qJ < h.capacityJ * HYPER_SPACE.heat) C.shipHeatAdd(u, h.capacityJ * HYPER_SPACE.heat - h.qJ, null, 'hyper-emergency'); u.velocity = scale(fw, HYPER_SPACE.residual); u.emergencyStop = w.time; }
+ us.forEach((u, i) => { const o = frameVec(fw, offs[i]); u.pos = add(add(base, o), [(w.rand() - .5) * 60, (w.rand() - .5) * gy * .3, (w.rand() - .5) * 60]);
+  // a ship whose own line meets a convoy before its place stops there, among those ships (its place across the line kept)
+  let hit = null;if (lineOf && foes.length) { const t = u.pos[0] * lineOf.dir[0] + u.pos[2] * lineOf.dir[2], lat = u.pos[0] * lineOf.right[0] + u.pos[2] * lineOf.right[2]; for (const f of foes) if (Math.abs(f.off - lat) <= HYPER_SPACE.corridor && f.t > t && f.t < lineOf.edge && (!hit || f.t > hit.t)) hit = f; if (hit) { u.pos = add(u.pos, scale(lineOf.dir, hit.t - t)); emergency = emergency || hit; } }
+  u.yaw = Math.atan2(fw[2], fw[0]); u.velocity = dp?.speed > 0 ? scale(fw, Math.min(dp.speed, u.p.maxSpeed || dp.speed)) : [0, 0, 0]; u.sys = g.sys; u.arrived = w.time;
+  if (hit) { const h = C.heatOf(u); if (h && h.qJ < h.capacityJ * HYPER_SPACE.heat) C.shipHeatAdd(u, h.capacityJ * HYPER_SPACE.heat - h.qJ, null, 'hyper-emergency'); u.velocity = scale(fw, HYPER_SPACE.residual); u.emergencyStop = w.time; }
   for (const id of u.squads) { const s = w.squads.get(id); if (s && s.state === 'docked') { s.sys = g.sys; s.pos = [...u.pos]; } } });
  if (emergency) { g.emergencyStop = {t: w.time, by: emergency.id}; event(w, `${g.name}：進路上の船団に当たり、ハイパースペースから緊急停止（蓄熱 ${Math.round(HYPER_SPACE.heat * 100)}%）`, {side: g.side, sys: g.sys}); }
  g.holdPos = null;g.tf = null;
@@ -131437,10 +131462,33 @@ function groupJumpers(w,g){const towed=towedIn(w,g);return g.units.map(id=>w.uni
 function groupChargeLeftS(w,g){let t=0;for(const u of groupJumpers(w,g))t=Math.max(t,C.hyperChargeLeftS(u));return Number.isFinite(t)?t:1e9;}
 function groupFullChargeS(w,g){let t=0;for(const u of groupJumpers(w,g)){const need=C.hyperUnitNeedJ(u),r=C.hyperChargeNominalW(u.p);if(need>0)t=Math.max(t,r>0?need/r:1e9);}return t;}
 function hyperTowMassKg(w,u){const t=u?.tractor?.lock&&u.tractor.mode==='tow'?w.units.get(u.tractor.target):null;return alive(t)&&t.sys===u.sys?C.motionMassKg(t.p):0;}
+// The first ship of another side that stands in the way of u's departure along v: within HYPER_SPACE.corridor of its line, ahead of it.
+// With `side` given, only what that side knows of, where it holds it to be (for the order's warning); else the true places (the rule).
+function departureFoe(w,u,v,side=null){
+ let best=null;for(const e of w.units.values()){if(!alive(e)||e.sys!==u.sys||e.side===u.side||pendingWarp(e))continue;let q=e.pos;
+  if(side!=null){if(!(contactStage(w,side,e)>0))continue;if(sensorsOn(w)){const c=contactOf(w,side,e.id);q=c?.est||c?.pos||null;if(!q)continue;}}
+  const r=sub(q,u.pos),t=dot(r,v);if(!(t>0))continue;const lat=len(sub(r,scale(v,t)));if(lat<=HYPER_SPACE.corridor&&(!best||t<best.t))best={t,id:e.id};}
+ return best;
+}
+// What the player is told before ordering the jump: a convoy the side knows of in the way of the departure (null when the way is clear).
+function departureWarning(w,gid,dest){const g=w.groups.get(gid),S=w.sector.systems;if(!g||g.sys==null||!S[dest])return null;const plan=routeItinerary(w.sector,g.sys,dest),next=plan?.segments?.[0]?.path?.[1]??dest,a=S[g.sys].pos,b=S[next]?.pos;if(!b)return null;const v=norm([b[0]-a[0],0,b[1]-a[1]]);
+ let hit=null;for(const id of g.units){const u=w.units.get(id);if(!alive(u)||u.sys!==g.sys)continue;const f=departureFoe(w,u,v,g.side);if(f&&(!hit||f.t<hit.t))hit={...f,unit:u.id};}return hit;}
+// The burst is cut short: the ships with a fleet in their way stop among it (not short of it), their charge spent and their heat near
+// the limit; the others' bursts are undone and refunded. The jump is off; it has to be ordered again. ★ ours: the charge is lost.
+function emergencyDepartureStop(w,g){
+ const sp=g.spool,foes=sp.block.foes;let first=null;
+ for(const id of g.units){const u=w.units.get(id);if(!u||!alive(u)||u.sys==null)continue;const f=foes.get(id),hb=u.hyperBurst;
+  // 2026-12-02 (physics review) only a ship whose own burst has begun is carried to the fleet in its way; one still waiting its turn in the sequence has not moved and keeps its charge
+  if(f&&hb){u.pos=add(f.from,scale(f.v,f.t));u.velocity=scale(f.v,HYPER_SPACE.residual);u.hyperE=0;delete u.hyperBurst;const h=C.heatOf(u);if(h&&h.qJ<h.capacityJ*HYPER_SPACE.heat)C.shipHeatAdd(u,h.capacityJ*HYPER_SPACE.heat-h.qJ,null,'hyper-emergency');u.emergencyStop=w.time;first=first||f;}
+  else if(hb){C.hyperspaceBurstRefund(u,hb);u.velocity=hb.startVelocity.slice();if(hb.from)u.pos=hb.from.slice();delete u.hyperBurst;}
+  u.jump=null;}
+ g.spool=null;g.navigation=null;for(const wing of w.wings.values())if(g.units.includes(wing.home))wing.recall=false;
+ g.emergencyStop={t:w.time,by:first?.id,leaving:true};event(w,first?`${g.name}：離脱の進路上の艦隊に当たり、突入を中止して緊急停止（蓄熱 ${Math.round(HYPER_SPACE.heat*100)}%）`:`${g.name}：離脱の進路上に艦隊があり、突入を取り消し`/* 2026-12-02 (physics review) no ship had begun its burst: none was carried or heated */,{side:g.side,sys:g.sys});stir(w,g.sys);
+}
 function abortGroupHyperspaceBurst(w,g){
  const sp=g.spool;if(!sp?.burstStarted)return;
  for(const id of g.units){const u=w.units.get(id);if(!u?.hyperBurst||u.sys==null)continue;C.hyperspaceBurstRefund(u,u.hyperBurst);u.velocity=u.hyperBurst.startVelocity.slice();delete u.hyperBurst;if(u.jump)u.jump.phase='spool';}
- sp.burstStarted=false;delete sp.entryStartedAt;
+ sp.burstStarted=false;delete sp.entryStartedAt;delete sp.block;/* 2026-12-02 (regression review) the judgement of the departure line belongs to one burst: an interrupted burst takes it along */
 }
 function spoolSequence(w,g){
  const sp=g.spool;if(!sp||sp.blocked||sp.t<sp.need||!sp.burstStarted&&!groupHyperspaceReadiness(w,g).ready)return;
@@ -131448,8 +131496,10 @@ function spoolSequence(w,g){
  if(!sp.burstStarted){
   if(!sp.seq){sp.seq=jumpSequence(w,g);sp.gap=sp.seq.length?Math.min(JUMP_STAGGER.gap,JUMP_STAGGER.span/sp.seq.length):0;sp.left=0;}
   sp.burstStarted=true;sp.entryStartedAt=w.time;sp.burstBase=sp.left;
+  // 2026-12-02 A fleet in the way of the departure (handoff 2026-11-20 §4.5): judged ship by ship as the burst begins, out to the edge of the space.
+  delete sp.block;if(!sp.left){const foes=new Map();for(const id of g.units){const u=w.units.get(id);if(!alive(u)||u.sys==null)continue;const v=jumpVector(w,u),f=v?departureFoe(w,u,v):null;if(f)foes.set(id,{...f,from:u.pos.slice(),v:v.slice()});}if(foes.size)sp.block={at:w.time+HYPER_SPACE.cancelAfter,foes};}
  }
- const start=(u,index)=>{if(!u||!alive(u)||u.sys==null||w.time-sp.entryStartedAt+1e-12<(index-(sp.burstBase||0))*sp.gap)return;if(!u.hyperBurst){const previous=index>0?w.units.get(sp.seq[index-1]):null;if(alive(previous)&&previous.sys!=null&&!previous.hyperBurst)return;u.hyperTowKg=hyperTowMassKg(w,u);if(!C.hyperspaceReadiness(u,u.velocity,jumpVector(w,u),{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD}).ready)return;u.hyperBurst=C.hyperspaceBurstStart(u.velocity,jumpVector(w,u),C.motionMassKg(u.p)+(u.hyperTowKg||0));u.jump={...u.jump,phase:'enter',dest:sp.dest};}};
+ const start=(u,index)=>{if(!u||!alive(u)||u.sys==null||w.time-sp.entryStartedAt+1e-12<(index-(sp.burstBase||0))*sp.gap)return;if(!u.hyperBurst){const previous=index>0?w.units.get(sp.seq[index-1]):null;if(alive(previous)&&previous.sys!=null&&!previous.hyperBurst)return;u.hyperTowKg=hyperTowMassKg(w,u);if(!C.hyperspaceReadiness(u,u.velocity,jumpVector(w,u),{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD}).ready)return;u.hyperBurst=C.hyperspaceBurstStart(u.velocity,jumpVector(w,u),C.motionMassKg(u.p)+(u.hyperTowKg||0));u.hyperBurst.from=u.pos.slice();u.jump={...u.jump,phase:'enter',dest:sp.dest};}};
  for(let i=sp.left;i<sp.seq.length;i++)start(w.units.get(sp.seq[i]),i);
  for(const u of pending)if(!sp.seq.includes(u.id))start(u,sp.seq.length);
  while(sp.left<sp.seq.length){const u=w.units.get(sp.seq[sp.left]);if(!alive(u)||u.sys==null){sp.left++;continue;}if(!u.hyperBurst||u.hyperBurst.t<C.HYPERSPACE_BURST_SECONDS-1e-12)break;jumpAhead(w,u);sp.left++;}
@@ -131462,7 +131512,7 @@ function spoolSequence(w,g){
 // (one it does not know of) brings it out of hyperspace there in an emergency stop, among those ships, its heat near the limit.
 // ★ ours: the heat (0.85 of the capacity; the handoff says 80–90%), the corridor's half width, the gap kept short of a known convoy,
 // the speed left after the stop, the margin round a moon, how near the edge a line may run.
-const HYPER_SPACE = Object.freeze({minAltitude: 8e4, heat: .85, corridor: 15000, shortOf: 3000, residual: 150, moonMargin: 1, edgeInset: .98});
+const HYPER_SPACE = Object.freeze({minAltitude: 8e4, heat: .85, corridor: 15000, shortOf: 3000, residual: 150, moonMargin: 1, edgeInset: .98, cancelAfter: .5/* ★ s into the burst before it is cut short */});
 function jumpBarred(w, u) {
  if (!u || u.sys == null) return null;const scene = systemScene(w, u.sys);
  if (spaceAltitude(scene, u.pos) <= HYPER_SPACE.minAltitude) return 'low-altitude';
@@ -131481,13 +131531,14 @@ function arrivalLine(w, side, sys, dir, lat = 0, halfWidth = 0) {
  return {dir, right, lat: l, edge, min: Math.min(min, edge), blocks};
 }
 // What a group may choose for its next arrival in `dest` (for the order's display): the line and the range of its stop.
-function arrivalOptions(w, gid, dest) { const g = w.groups.get(gid), S = w.sector.systems; if (!g || g.sys == null || !S[dest]) return null; const a = S[g.sys].pos, b = S[dest].pos, dir = norm([a[0] - b[0], 0, a[1] - b[1]]); const line = arrivalLine(w, g.side, dest, dir, g.arrive?.offset || 0); return {...line, stop: clamp(g.arrive?.stop ?? RULES.arrive, line.min, line.edge), formation: g.arrive?.formation || null}; }/* the line of a direct jump from where the group is; a group coming by way of other systems comes in from the last of them, and groups arriving together stand side by side (deployGroup) */
+function arrivalOptions(w, gid, dest) { const g = w.groups.get(gid), S = w.sector.systems; if (!g || g.sys == null || !S[dest]) return null; const a = S[g.sys].pos, b = S[dest].pos, dir = norm([a[0] - b[0], 0, a[1] - b[1]]); const arr = g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : null, line = arrivalLine(w, g.side, dest, dir, arr?.offset || 0); return {...line, stop: clamp(arr?.stop ?? RULES.arrive, line.min, line.edge), formation: arr?.formation || null}; }/* the line of a direct jump from where the group is; a group coming by way of other systems comes in from the last of them, and groups arriving together stand side by side (deployGroup) */
 // The player's choice for the group's next arrival: the sideways shift of its line (m), where on the line it stops (m from the
 // centre) and the formation it comes out in. null clears it.
 function setArrival(w, gid, o) {
  const g = w.groups.get(gid);if (!g) return false;if (o == null) { delete g.arrive; return true; }
  const a = {};if (o.offset != null) { if (!Number.isFinite(o.offset)) return false; a.offset = o.offset; } if (o.stop != null) { if (!Number.isFinite(o.stop)) return false; a.stop = o.stop; }
  if (o.formation != null) { if (!formationKnown(w, o.formation)) return false; a.formation = o.formation; }
+ if (o.dest != null) { if (!w.sector.systems[o.dest]) return false; a.dest = o.dest; }/* 2026-12-02 the destination the choice was made for */
  g.arrive = a;return true;
 }
 // A ship where no jump may begin is not ready (until the burst has begun), with the reason.
@@ -131499,7 +131550,7 @@ function groupHyperspaceReadiness(w,g){
 }
 function jumpDepartures(w){
  for(const g of w.groups.values()){
-  const sp=g.spool;if(!sp)continue;const status=groupHyperspaceReadiness(w,g);sp.readiness=status;
+  const sp=g.spool;if(!sp)continue;if(sp.block&&sp.burstStarted&&w.time>=sp.block.at){emergencyDepartureStop(w,g);continue;}const status=groupHyperspaceReadiness(w,g);sp.readiness=status;
   if(sp.burstStarted&&(sp.blocked||status.units.some(u=>!u.powerReady)||g.units.some(id=>w.units.get(id)?.hyperBurst?.held))){abortGroupHyperspaceBurst(w,g);continue;}/* v27 a burst held for want of charge is aborted and refunded, not left waiting (regression review 2026-11-17) */
   if(sp.blocked||!sp.burstStarted&&!status.ready)continue;spoolSequence(w,g);
   if(g.spool&&sp.seq&&sp.left>=sp.seq.length&&Number.isFinite(sp.entryStartedAt)&&w.time-sp.entryStartedAt>=sp.seq.length*sp.gap)departGroup(w,g);
@@ -134451,7 +134502,7 @@ function normalizeCampaign(raw) {
 // The one transition so far: a stage finished moves the campaign to the next (the events that finish them come with PLAN-019..025).
 function campaignAdvance(st) { const i = CAMPAIGN_STAGES.indexOf(st.stage);if (i < 0 || i >= CAMPAIGN_STAGES.length - 1) return st;if (!st.done.includes(st.stage)) st.done.push(st.stage);st.stage = CAMPAIGN_STAGES[i + 1];st.step = 0;return st; }
 
-return {SPACE, HYPER_SPACE, jumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {SPACE, HYPER_SPACE, departureWarning, abortGroupHyperspaceBurst, jumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, squadLaserK, squadArmed, squadSlots, craftDown,
@@ -134568,7 +134619,7 @@ function vehicleStats(raw) {
  const parts = [{k: 'gen', volume: reactor * VD_K.reactorM3}];
  if (D.hover) parts.push({k: 'repulsor', volume: mass * .002});else if (walker) parts.push({k: 'landingGear', volume: gear * .004});else parts.push({k: 'engine', volume: mass * .003});
  if (d.shield) parts.push({k: 'localShield', volume: area * .001});
- const q = C.quoteCostBOM({hullVolume: V, armorVolume: armorM3, parts, fits: [], crew: d.crew}), wCost = weapons.reduce((n, w) => n + w.cost * w.count, 0);
+ const q = C.quoteCostBOM({hullVolume: V, armorVolume: armorM3, parts, fits: [], crew: d.crew}), wCost = weapons.reduce((n, w) => n + w.cost * w.count, 0);/* 2026-12-02 (physics review) w.cost is already a build price (fitBuildCost x scale); it was scaled a second time */
  const cost = {build: q.build + wCost, crew: q.crew, total: q.total + wCost, by: {...q.by, weapons: (q.by.weapons || 0) + wCost}};
  const dims = [r2(L), r2(W), Htot], warnings = [];
  if (ratio < .999) warnings.push({lv: 'bad', text: `動力が不足しています（${r2(reactor)} MW／必要 ${r2(demand)} MW）。速度と射撃が落ちます。`});

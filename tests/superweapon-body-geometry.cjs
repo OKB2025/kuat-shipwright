@@ -11,7 +11,7 @@ function meshMatches(p,source,transform){const expected=source.map(transform),ac
 function rotate(v,axis,a){const c=Math.cos(a),s=Math.sin(a);return axis===0?[v[0],c*v[1]-s*v[2],s*v[1]+c*v[2]]:axis===1?[c*v[0]+s*v[2],v[1],-s*v[0]+c*v[2]]:[c*v[0]-s*v[1],s*v[0]+c*v[1],v[2]];}
 
 test('paid cannon volume and picking follow both solids while the intervening gap stays empty',()=>{
- const p=part();near(C.partVolume(p),1088);near(C.partBuildCost(p),1088*C.PARTS.sbeam.cost);vector(C.partAABB(p),[90,37,18,110,43,36]);assert.ok(C.partDims(p).r>=Math.hypot(10,3,16));
+ const p=part();near(C.partVolume(p),1088);near(C.partBuildCost(p),1088*C.PARTS.sbeam.cost*C.COST_MODEL.scale); /* 2026-12-02 expectation changed (price model 18, docs/user-examples-and-prices-2026-12-02.md): build prices are list prices x C.COST_MODEL.scale */vector(C.partAABB(p),[90,37,18,110,43,36]);assert.ok(C.partDims(p).r>=Math.hypot(10,3,16));
  assert.equal(C.inPart(p,[100,40,20]),true);assert.equal(C.inPart(p,[100,40,32]),true);assert.equal(C.inPart(p,[100,40,25]),false);
  const room={id:2,k:'hangar',c:[100,40,32],room:[4,4,4],d:4,autoFit:false};assert.equal(C.overlapParts(p,room),true,'the wing machinery is occupied, not decoration');room.c=[100,40,25];assert.equal(C.overlapParts(p,room),false,'its bounding box must not become a solid box');
  const hit=C.rayPart([100,60,32],[0,-1,0],p);assert.ok(hit);near(hit.t,17);vector(hit.p,[100,43,32]);

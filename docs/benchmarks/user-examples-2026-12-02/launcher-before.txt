@@ -1,0 +1,29 @@
+user file
+  8790 blocked=false local=true tilt=0.2079,0,0.9781 n=0.2079,0,0.9781 float=false
+  8791 blocked=false local=true tilt=0.2079,0,-0.9781 n=0.2079,0,-0.9781 float=false
+  8792 blocked=false local=true tilt=0.2079,0,0.9781 n=0.2079,0,0.9781 float=false
+  8793 blocked=false local=true tilt=0.2079,0,-0.9781 n=0.2079,0,-0.9781 float=false
+  8794 blocked=false local=true tilt=0.2079,0,0.9781 n=0.2079,0,0.9781 float=false
+  8795 blocked=false local=true tilt=0.2079,0,-0.9781 n=0.2079,0,-0.9781 float=false
+deserialize
+  8790 blocked=undefined local=true tilt=- n=0.2079,0,0.9781 float=false
+  8791 blocked=undefined local=true tilt=- n=0.2079,0,-0.9781 float=false
+  8792 blocked=undefined local=true tilt=- n=0.2079,0,0.9781 float=false
+  8793 blocked=undefined local=true tilt=- n=0.2079,0,-0.9781 float=false
+  8794 blocked=undefined local=true tilt=- n=0.2079,0,0.9781 float=false
+  8795 blocked=undefined local=true tilt=- n=0.2079,0,-0.9781 float=false
+remount keepFitPose
+  8790 blocked=true local=true tilt=- n=0.2079,0,0.9781 float=false
+  8791 blocked=true local=true tilt=- n=0.2079,0,-0.9781 float=false
+  8792 blocked=true local=true tilt=- n=0.2079,0,0.9781 float=false
+  8793 blocked=true local=true tilt=- n=0.2079,0,-0.9781 float=false
+  8794 blocked=true local=true tilt=- n=0.2079,0,0.9781 float=false
+  8795 blocked=true local=true tilt=- n=0.2079,0,-0.9781 float=false
+stats msl {"mass":2028363172.3485124,"cost":4913505761}
+serialized
+  8790 blocked=true local=true tilt=- n=0.2079,0,0.9781 float=false
+  8791 blocked=true local=true tilt=- n=0.2079,0,-0.9781 float=false
+  8792 blocked=true local=true tilt=- n=0.2079,0,0.9781 float=false
+  8793 blocked=true local=true tilt=- n=0.2079,0,-0.9781 float=false
+  8794 blocked=true local=true tilt=- n=0.2079,0,0.9781 float=false
+  8795 blocked=true local=true tilt=- n=0.2079,0,-0.9781 float=false

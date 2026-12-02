@@ -25,7 +25,8 @@ function designOnlyKeys(C,data){const ships=new Set(exampleKeys(C,data));return 
 // built by the authoring tool, then the ordinary load steps, then serialized.
 // 2026-11-23 A user's remodel keeps its fittings where the designer put them, as the game does when it loads a design
 // (engine.js remounts with keepFitPose); the stock builders' fittings are seated afresh as before.
-const keepPose=(C,key)=>C.isCraftRemodel?.(key)?{keepFitPose:true}:undefined;
+// 2026-12-02 The same for the user's finished example designs (Core.isUserExample).
+const keepPose=(C,key)=>C.isCraftRemodel?.(key)||C.isUserExample?.(key)?{keepFitPose:true}:undefined;
 function generateBlueprint(C,key){
  if(!C.DESIGNS[key])throw new Error('Unknown example design: '+key);
  // 2026-11-27 (save-format review) the figures are worked out once before saving, so the design carries the structures' material record
