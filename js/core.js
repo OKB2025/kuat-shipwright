@@ -131311,18 +131311,22 @@ function deployGroup(w, g, fromSys, slot = null) {
  const offs = us.length ? groupSlots(w, g, us).offs : [], span = us.length ? Math.max(...offs.map(o => Math.abs(o[2]))) * 2 + formationGaps(us).gz : 0, width = Math.max(4000, span), shift = (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * (width + 3000);
  // 2026-12-01 Out of hyperspace (fromSys): the line may be shifted and the stop chosen (g.arrive, setArrival); the stop is kept short of
  // what bars the way, and a convoy in the way that the group did not stop short of stops it there in an emergency (HYPER_SPACE).
- let base = add(scale(dir, dist), side, shift), emergency = null;
+ let base = add(scale(dir, dist), side, shift), emergency = null, lineOf = null;const foes = [];
  if (fromSys != null) { const arr = g.arrive || {};if (arr.formation && formationKnown(w, arr.formation)) g.formation = arr.formation;
   let line = arrivalLine(w, g.side, g.sys, dir, shift + (arr.offset || 0), width / 2);
   // left to itself (no line or stop chosen) a group whose line a moon bars comes in beside the moon, not 35,000 km out behind it (physics review)
   if (arr.offset == null && arr.stop == null) { const moon = line.blocks.find(b => b.kind === 'moon'); if (moon && moon.t > dist/* the moon bars the near side of the line (not one beyond the usual stop) */) { const sc = systemScene(w, g.sys), m = sc.moons.find(q => q.id === moon.id), keep = m.radius * (1 + HYPER_SPACE.moonMargin) + width / 2 + 1000, off = (m.pos[0] - sc.center[0]) * line.right[0] + (m.pos[2] - sc.center[2]) * line.right[2]; for (const sg of shift < 0 ? [-1, 1] : [1, -1]) { const tryLine = arrivalLine(w, g.side, g.sys, dir, off + sg * (keep + Math.abs(shift))/* groups arriving together keep their places side by side (physics review) */, width / 2); if (!tryLine.blocks.some(b => b.kind === 'moon')) { line = tryLine; break; } } } }
   let stop = clamp(arr.stop ?? dist, line.min, line.edge);const knownIds = new Set(line.blocks.filter(b => b.kind === 'convoy').map(b => b.id));
-  let first = null;for (const e of w.units.values()) { if (!alive(e) || e.sys !== g.sys || e.side === g.side || pendingWarp(e) || e.group === g.id) continue; const t = e.pos[0] * dir[0] + e.pos[2] * dir[2], off = e.pos[0] * line.right[0] + e.pos[2] * line.right[2] - line.lat; if (knownIds.has(e.id)) continue;/* a convoy it knew of bounded its stop; only one it did not know of stops it in an emergency */ if (Math.abs(off) <= HYPER_SPACE.corridor + width / 2 && t > stop && t < line.edge && (!first || t > first.t)) first = {t, id: e.id}; }
-  if (first) { stop = first.t; emergency = first; }
+  // 2026-12-02 judged ship by ship (handoff 2026-11-20 §4.6「急停止は艦ごとに判定する」): the convoys in the way that the group did not know of
+  for (const e of w.units.values()) { if (!alive(e) || e.sys !== g.sys || e.side === g.side || pendingWarp(e) || e.group === g.id || knownIds.has(e.id)) continue; foes.push({t: e.pos[0] * dir[0] + e.pos[2] * dir[2], off: e.pos[0] * line.right[0] + e.pos[2] * line.right[2], id: e.id}); }
+  lineOf = {dir, right: line.right, edge: line.edge};
   base = add(scale(dir, stop), line.right, line.lat);delete g.arrive; }
  const gy = formationGaps(us).gy;
- us.forEach((u, i) => { const o = frameVec(fw, offs[i]); u.pos = add(add(base, o), [(w.rand() - .5) * 60, (w.rand() - .5) * gy * .3, (w.rand() - .5) * 60]); u.yaw = Math.atan2(fw[2], fw[0]); u.velocity = dp?.speed > 0 ? scale(fw, Math.min(dp.speed, u.p.maxSpeed || dp.speed)) : [0, 0, 0]; u.sys = g.sys; u.arrived = w.time;
-  if (emergency) { const h = C.heatOf(u); if (h && h.qJ < h.capacityJ * HYPER_SPACE.heat) C.shipHeatAdd(u, h.capacityJ * HYPER_SPACE.heat - h.qJ, null, 'hyper-emergency'); u.velocity = scale(fw, HYPER_SPACE.residual); u.emergencyStop = w.time; }
+ us.forEach((u, i) => { const o = frameVec(fw, offs[i]); u.pos = add(add(base, o), [(w.rand() - .5) * 60, (w.rand() - .5) * gy * .3, (w.rand() - .5) * 60]);
+  // a ship whose own line meets a convoy before its place stops there, among those ships (its place across the line kept)
+  let hit = null;if (lineOf && foes.length) { const t = u.pos[0] * lineOf.dir[0] + u.pos[2] * lineOf.dir[2], lat = u.pos[0] * lineOf.right[0] + u.pos[2] * lineOf.right[2]; for (const f of foes) if (Math.abs(f.off - lat) <= HYPER_SPACE.corridor && f.t > t && f.t < lineOf.edge && (!hit || f.t > hit.t)) hit = f; if (hit) { u.pos = add(u.pos, scale(lineOf.dir, hit.t - t)); emergency = emergency || hit; } }
+  u.yaw = Math.atan2(fw[2], fw[0]); u.velocity = dp?.speed > 0 ? scale(fw, Math.min(dp.speed, u.p.maxSpeed || dp.speed)) : [0, 0, 0]; u.sys = g.sys; u.arrived = w.time;
+  if (hit) { const h = C.heatOf(u); if (h && h.qJ < h.capacityJ * HYPER_SPACE.heat) C.shipHeatAdd(u, h.capacityJ * HYPER_SPACE.heat - h.qJ, null, 'hyper-emergency'); u.velocity = scale(fw, HYPER_SPACE.residual); u.emergencyStop = w.time; }
   for (const id of u.squads) { const s = w.squads.get(id); if (s && s.state === 'docked') { s.sys = g.sys; s.pos = [...u.pos]; } } });
  if (emergency) { g.emergencyStop = {t: w.time, by: emergency.id}; event(w, `${g.name}：進路上の船団に当たり、ハイパースペースから緊急停止（蓄熱 ${Math.round(HYPER_SPACE.heat * 100)}%）`, {side: g.side, sys: g.sys}); }
  g.holdPos = null;g.tf = null;
@@ -131437,6 +131441,28 @@ function groupJumpers(w,g){const towed=towedIn(w,g);return g.units.map(id=>w.uni
 function groupChargeLeftS(w,g){let t=0;for(const u of groupJumpers(w,g))t=Math.max(t,C.hyperChargeLeftS(u));return Number.isFinite(t)?t:1e9;}
 function groupFullChargeS(w,g){let t=0;for(const u of groupJumpers(w,g)){const need=C.hyperUnitNeedJ(u),r=C.hyperChargeNominalW(u.p);if(need>0)t=Math.max(t,r>0?need/r:1e9);}return t;}
 function hyperTowMassKg(w,u){const t=u?.tractor?.lock&&u.tractor.mode==='tow'?w.units.get(u.tractor.target):null;return alive(t)&&t.sys===u.sys?C.motionMassKg(t.p):0;}
+// The first ship of another side that stands in the way of u's departure along v: within HYPER_SPACE.corridor of its line, ahead of it.
+// With `side` given, only what that side knows of, where it holds it to be (for the order's warning); else the true places (the rule).
+function departureFoe(w,u,v,side=null){
+ let best=null;for(const e of w.units.values()){if(!alive(e)||e.sys!==u.sys||e.side===u.side||pendingWarp(e))continue;let q=e.pos;
+  if(side!=null){if(!(contactStage(w,side,e)>0))continue;if(sensorsOn(w)){const c=contactOf(w,side,e.id);q=c?.est||c?.pos||null;if(!q)continue;}}
+  const r=sub(q,u.pos),t=dot(r,v);if(!(t>0))continue;const lat=len(sub(r,scale(v,t)));if(lat<=HYPER_SPACE.corridor&&(!best||t<best.t))best={t,id:e.id};}
+ return best;
+}
+// What the player is told before ordering the jump: a convoy the side knows of in the way of the departure (null when the way is clear).
+function departureWarning(w,gid,dest){const g=w.groups.get(gid),S=w.sector.systems;if(!g||g.sys==null||!S[dest])return null;const plan=routeItinerary(w.sector,g.sys,dest),next=plan?.segments?.[0]?.path?.[1]??dest,a=S[g.sys].pos,b=S[next]?.pos;if(!b)return null;const v=norm([b[0]-a[0],0,b[1]-a[1]]);
+ let hit=null;for(const id of g.units){const u=w.units.get(id);if(!alive(u)||u.sys!==g.sys)continue;const f=departureFoe(w,u,v,g.side);if(f&&(!hit||f.t<hit.t))hit={...f,unit:u.id};}return hit;}
+// The burst is cut short: the ships with a fleet in their way stop among it (not short of it), their charge spent and their heat near
+// the limit; the others' bursts are undone and refunded. The jump is off; it has to be ordered again. ★ ours: the charge is lost.
+function emergencyDepartureStop(w,g){
+ const sp=g.spool,foes=sp.block.foes;let first=null;
+ for(const id of g.units){const u=w.units.get(id);if(!u||!alive(u)||u.sys==null)continue;const f=foes.get(id),hb=u.hyperBurst;
+  if(f){u.pos=add(f.from,scale(f.v,f.t));u.velocity=scale(f.v,HYPER_SPACE.residual);u.hyperE=0;delete u.hyperBurst;const h=C.heatOf(u);if(h&&h.qJ<h.capacityJ*HYPER_SPACE.heat)C.shipHeatAdd(u,h.capacityJ*HYPER_SPACE.heat-h.qJ,null,'hyper-emergency');u.emergencyStop=w.time;first=first||f;}
+  else if(hb){C.hyperspaceBurstRefund(u,hb);u.velocity=hb.startVelocity.slice();if(hb.from)u.pos=hb.from.slice();delete u.hyperBurst;}
+  u.jump=null;}
+ g.spool=null;g.navigation=null;for(const wing of w.wings.values())if(g.units.includes(wing.home))wing.recall=false;
+ g.emergencyStop={t:w.time,by:first?.id,leaving:true};event(w,`${g.name}：離脱の進路上の艦隊に当たり、突入を中止して緊急停止（蓄熱 ${Math.round(HYPER_SPACE.heat*100)}%）`,{side:g.side,sys:g.sys});stir(w,g.sys);
+}
 function abortGroupHyperspaceBurst(w,g){
  const sp=g.spool;if(!sp?.burstStarted)return;
  for(const id of g.units){const u=w.units.get(id);if(!u?.hyperBurst||u.sys==null)continue;C.hyperspaceBurstRefund(u,u.hyperBurst);u.velocity=u.hyperBurst.startVelocity.slice();delete u.hyperBurst;if(u.jump)u.jump.phase='spool';}
@@ -131448,8 +131474,10 @@ function spoolSequence(w,g){
  if(!sp.burstStarted){
   if(!sp.seq){sp.seq=jumpSequence(w,g);sp.gap=sp.seq.length?Math.min(JUMP_STAGGER.gap,JUMP_STAGGER.span/sp.seq.length):0;sp.left=0;}
   sp.burstStarted=true;sp.entryStartedAt=w.time;sp.burstBase=sp.left;
+  // 2026-12-02 A fleet in the way of the departure (handoff 2026-11-20 §4.5): judged ship by ship as the burst begins, out to the edge of the space.
+  if(!sp.left){const foes=new Map();for(const id of g.units){const u=w.units.get(id);if(!alive(u)||u.sys==null)continue;const v=jumpVector(w,u),f=v?departureFoe(w,u,v):null;if(f)foes.set(id,{...f,from:u.pos.slice(),v:v.slice()});}if(foes.size)sp.block={at:w.time+HYPER_SPACE.cancelAfter,foes};}
  }
- const start=(u,index)=>{if(!u||!alive(u)||u.sys==null||w.time-sp.entryStartedAt+1e-12<(index-(sp.burstBase||0))*sp.gap)return;if(!u.hyperBurst){const previous=index>0?w.units.get(sp.seq[index-1]):null;if(alive(previous)&&previous.sys!=null&&!previous.hyperBurst)return;u.hyperTowKg=hyperTowMassKg(w,u);if(!C.hyperspaceReadiness(u,u.velocity,jumpVector(w,u),{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD}).ready)return;u.hyperBurst=C.hyperspaceBurstStart(u.velocity,jumpVector(w,u),C.motionMassKg(u.p)+(u.hyperTowKg||0));u.jump={...u.jump,phase:'enter',dest:sp.dest};}};
+ const start=(u,index)=>{if(!u||!alive(u)||u.sys==null||w.time-sp.entryStartedAt+1e-12<(index-(sp.burstBase||0))*sp.gap)return;if(!u.hyperBurst){const previous=index>0?w.units.get(sp.seq[index-1]):null;if(alive(previous)&&previous.sys!=null&&!previous.hyperBurst)return;u.hyperTowKg=hyperTowMassKg(w,u);if(!C.hyperspaceReadiness(u,u.velocity,jumpVector(w,u),{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD}).ready)return;u.hyperBurst=C.hyperspaceBurstStart(u.velocity,jumpVector(w,u),C.motionMassKg(u.p)+(u.hyperTowKg||0));u.hyperBurst.from=u.pos.slice();u.jump={...u.jump,phase:'enter',dest:sp.dest};}};
  for(let i=sp.left;i<sp.seq.length;i++)start(w.units.get(sp.seq[i]),i);
  for(const u of pending)if(!sp.seq.includes(u.id))start(u,sp.seq.length);
  while(sp.left<sp.seq.length){const u=w.units.get(sp.seq[sp.left]);if(!alive(u)||u.sys==null){sp.left++;continue;}if(!u.hyperBurst||u.hyperBurst.t<C.HYPERSPACE_BURST_SECONDS-1e-12)break;jumpAhead(w,u);sp.left++;}
@@ -131462,7 +131490,7 @@ function spoolSequence(w,g){
 // (one it does not know of) brings it out of hyperspace there in an emergency stop, among those ships, its heat near the limit.
 // ★ ours: the heat (0.85 of the capacity; the handoff says 80–90%), the corridor's half width, the gap kept short of a known convoy,
 // the speed left after the stop, the margin round a moon, how near the edge a line may run.
-const HYPER_SPACE = Object.freeze({minAltitude: 8e4, heat: .85, corridor: 15000, shortOf: 3000, residual: 150, moonMargin: 1, edgeInset: .98});
+const HYPER_SPACE = Object.freeze({minAltitude: 8e4, heat: .85, corridor: 15000, shortOf: 3000, residual: 150, moonMargin: 1, edgeInset: .98, cancelAfter: .5/* ★ s into the burst before it is cut short */});
 function jumpBarred(w, u) {
  if (!u || u.sys == null) return null;const scene = systemScene(w, u.sys);
  if (spaceAltitude(scene, u.pos) <= HYPER_SPACE.minAltitude) return 'low-altitude';
@@ -131499,7 +131527,7 @@ function groupHyperspaceReadiness(w,g){
 }
 function jumpDepartures(w){
  for(const g of w.groups.values()){
-  const sp=g.spool;if(!sp)continue;const status=groupHyperspaceReadiness(w,g);sp.readiness=status;
+  const sp=g.spool;if(!sp)continue;if(sp.block&&sp.burstStarted&&w.time>=sp.block.at){emergencyDepartureStop(w,g);continue;}const status=groupHyperspaceReadiness(w,g);sp.readiness=status;
   if(sp.burstStarted&&(sp.blocked||status.units.some(u=>!u.powerReady)||g.units.some(id=>w.units.get(id)?.hyperBurst?.held))){abortGroupHyperspaceBurst(w,g);continue;}/* v27 a burst held for want of charge is aborted and refunded, not left waiting (regression review 2026-11-17) */
   if(sp.blocked||!sp.burstStarted&&!status.ready)continue;spoolSequence(w,g);
   if(g.spool&&sp.seq&&sp.left>=sp.seq.length&&Number.isFinite(sp.entryStartedAt)&&w.time-sp.entryStartedAt>=sp.seq.length*sp.gap)departGroup(w,g);
@@ -134451,7 +134479,7 @@ function normalizeCampaign(raw) {
 // The one transition so far: a stage finished moves the campaign to the next (the events that finish them come with PLAN-019..025).
 function campaignAdvance(st) { const i = CAMPAIGN_STAGES.indexOf(st.stage);if (i < 0 || i >= CAMPAIGN_STAGES.length - 1) return st;if (!st.done.includes(st.stage)) st.done.push(st.stage);st.stage = CAMPAIGN_STAGES[i + 1];st.step = 0;return st; }
 
-return {SPACE, HYPER_SPACE, jumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {SPACE, HYPER_SPACE, departureWarning, jumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, squadLaserK, squadArmed, squadSlots, craftDown,
