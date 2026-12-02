@@ -10389,7 +10389,7 @@ function planetBlastPoints(dt){
 function trialSwSoloFx(i,w,mode,to,distance,planet=false){
  trial.swfx=trial.swfx||[];
  if(mode==='beam'){const e=trial.swfx.find(e=>e.solo&&e.i===i&&e.mode==='beam');if(e){e.life=.3;e.to=to;e.free=!to;e.distance=distance;e.planet=planet;return;}}
- const life=mode==='beam'?.3:mode==='pulse'?.7:2.2;trial.swfx.push({solo:true,i,k:w.k,mode,to,free:!to,distance,life,max:life,age:0});
+ const life=mode==='beam'?.3:mode==='pulse'?.7:2.2;trial.swfx.push({solo:true,i,k:w.k,mode,to,free:!to,distance,planet,life,max:life,age:0});
  sndAt(w.k==='hion'?sndPick('ion_heavy','ion'):w.k==='slaser'?sndPick('superlaser','turbolaser_heavy'):sndPick('turbolaser_heavy','turbolaser'),trial.P,{gain:1.3,pitch:w.k==='hion'?.55:w.k==='slaser'?1:mode==='pulse'?.6:.75,near:Math.max(3000,trial.p.len*2),far:90000});
  trial.flash=Math.min(1,(trial.flash||0)+.5);
 }
@@ -10424,7 +10424,7 @@ function trialSwSoloStep(dt){
    if(x.tgt!==ref){x.tgt=ref;x.burn=0;}x.free=!ref;if(ref){x.burn+=spent;if(x.burn>=TRIAL_SW.burn)trialSwStrike(trace.hit,'beam');}else x.burn=0;
    // A superlaser's beam that meets the planet with no ship before it is the full shot (user decision 2026-11-15
    // 「最大出力の惑星射撃は惑星が破壊されるように」): held on the surface, it destroys the planet.
-   const onPlanet=w.k==='slaser'&&!ref?trialPlanetHit(trace.origin,trace.axis,trace.distance):null;
+   const onPlanet=w.k==='slaser'&&!ref?trialPlanetHit(trace.origin,trace.axis,Math.max(trace.distance,C.SW_COMBAT.slaser.planetRange||0)/* 2026-12-02 the planet is in reach from the edge of the space */):null;
    if(onPlanet!=null){x.planetBurn=(x.planetBurn||0)+spent;if(x.planetBurn>=SLASER_FX.main+PLANET_BLAST.hold)trialPlanetDestroy(tv.add(trace.origin,trace.axis,onPlanet),trace.axis);}else x.planetBurn=0;
    trialSwSoloFx(i,w,'beam',ref,onPlanet??trace.distance,onPlanet!=null);
    if(x.t<=0){trialSwSoloBeamEnergy(u,i,x,0,true);x.st='cool';x.t=K.over.T;x.tgt=null;C.swOverload(u,w);}continue;
@@ -10557,7 +10557,7 @@ function swFxPoints(dt){
    // each ship the pulse washes over crackles with it (the battle's log of the bolt; the solo flight's strikes sound on their own)
    if(!e.solo&&b.log&&b.log.length>(e.heard||0)){for(const h of b.log.slice(e.heard||0)){const t=byId?.get(h.id);if(t)sndAt(sndPick('ion_wash','ion'),t.manual?trial.P:spaceWorld(t),{gain:1.2,near:Math.max(2500,(t.p.len||300)*2),far:80000});}e.heard=b.log.length;}
    continue;}
-  if(e.mode==='beam'&&w.k==='slaser'){const F=slaserFx(e,w,m,ax),u=slaserBeamAxis(e,ax),range=C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),L=C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range),fl=.85+.15*Math.sin(e.age*37),a=F.a,f=tv.sub(m,P);
+  if(e.mode==='beam'&&w.k==='slaser'){const F=slaserFx(e,w,m,ax),u=slaserBeamAxis(e,ax),range=e.planet?Math.max(C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),C.SW_COMBAT.slaser.planetRange||0):C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),L=C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range),fl=.85+.15*Math.sin(e.age*37),a=F.a,f=tv.sub(m,P);
    // the tributaries: a bright thread from each emitter to the focus, and a glow at the emitter
    for(let j=0;j<8;j++){if(!(F.tr[j]>0))continue;const a0=tv.sub(F.em[j],P),d=tv.sub(f,a0);out.push([a0,[150,255,170,230],a*.09*fl]);for(let q=1;q<=16;q++){const k=q/16;if(k>F.tr[j])break;out.push([tv.add(a0,d,k),[205,255,210,235],a*.022*fl],[tv.add(a0,d,k),[40,255,90,120],a*.07*fl]);}}
    // the focus: it swells as the tributaries arrive and stays lit under the beam

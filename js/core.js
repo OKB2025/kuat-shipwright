@@ -123150,7 +123150,7 @@ const SW_COMBAT={
  // The full shot is for a planet; on ships it fires shipShare of it (2 ZT of 53: user decision 2026-11-15) and keeps
  // the rest of its charge. A full charge takes 24 hours (tMin; user decision 2026-11-15), so a ship shot is back
  // in about 54 minutes.
- slaser:{name:'スーパーレーザー',E:5.3e10,shipShare:2/53,refD:54720,share:.6,tMin:86400,range:2e6,cone:.4,beamT:6,over:{floor:.3,T:120},pulseShield:2.5,secRef:2.2e-3/* TT: about a section of an Imperial-class ship; was 29000 of the retired strength scale */,pulseK:1.5,pulseFall:.3},
+ slaser:{name:'スーパーレーザー',E:5.3e10,shipShare:2/53,refD:54720,share:.6,tMin:86400,range:2e6,planetRange:5.5e7/* 2026-12-02 user「デススターは一番端からでも惑星を撃てるようにして」: the full shot reaches the body from anywhere in the system's space (the disc's far corner is 53,900 km from the body's centre: 50,000 km out, 20,000 km up); the reach on ships stays `range` */,cone:.4,beamT:6,over:{floor:.3,T:120},pulseShield:2.5,secRef:2.2e-3/* TT: about a section of an Imperial-class ship; was 29000 of the retired strength scale */,pulseK:1.5,pulseFall:.3},
  hion:{name:'ハイパーイオン砲',E:40000,share:.6,tMin:60,range:30000,cone:.44,over:{floor:.3,T:90},down:45,auxMin:.15,shieldCut:.5,holdS:600}
 };
 // Shot energy is per physical emitter, in TT. Both Onager emitters together deliver 250 PT.

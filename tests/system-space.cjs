@@ -39,3 +39,8 @@ test('in the strategic battle: a move ordered beyond the edge ends at the edge, 
  for(let i=0;i<40;i++)R.tick(w,.25);
  assert.ok(R.spaceInside(scene,u.pos),'still inside: '+u.pos);assert.ok(Math.hypot(u.pos[0]-scene.center[0],u.pos[2]-scene.center[2])<=scene.radius+1e-6);assert.ok(u.velocity[0]<=1e-6,'no speed outward at the edge: '+u.velocity);
 });
+test('the superlaser reaches the body from the farthest corner of the space (user 2026-12-02「デススターは一番端からでも惑星を撃てるようにして」)',()=>{
+ const far=Math.hypot(R.SPACE.radius,R.SPACE.half),K=C.SW_COMBAT.slaser;assert.ok(K.planetRange>=far,`${K.planetRange} >= ${far}`);assert.equal(K.range,2e6,'its reach on ships is unchanged');
+ // the trial's planet test takes the larger of the beam's trace and this reach
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/trialPlanetHit\(trace\.origin,trace\.axis,Math\.max\(trace\.distance,C\.SW_COMBAT\.slaser\.planetRange/);
+});
