@@ -4,7 +4,7 @@
 // While a craft guides a radar round it lights the target. A craft reacts only to a craft's lock (not to a ship's tracking).
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));
-function runtime(extra={}){const cx=vm.createContext({console:{log(){},warn(){},error:console.error},...extra});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});return vm.runInContext('Core',cx);}
+function runtime(extra={}){const cx=vm.createContext({console:{log(){},warn(){},error:console.error},...extra});for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});return vm.runInContext('Core',cx);}
 function duel(flags){const C=runtime({KS_LOCK_BREAK:true,KS_LOCK_REACT:true,...flags})/* 2026-11-28 the rules are off by default for now (js/core.js lockBreakOn) */,s=C.buildDesign('craft_xwing'),p=JSON.parse(JSON.stringify(C.fleetProfile(C.computeStats(s),s.name,s))),a=C.fleetUnit('a','craft_xwing',p,0),b=C.fleetUnit('b','craft_xwing',p,1);
  a.pos=[0,0,0];a.yaw=0;a.velocity=[300,0,0];b.pos=[3000,0,0];b.yaw=0;b.velocity=[300,0,0];a.order={type:'hold',fire:false};b.order={type:'hold',fire:false};const B=C.fleetBattle([a,b],true);return {C,a,b,B};}
 const passive=(from,to,pos,vel)=>({id:'p',salvo:'s',team:from.team,from:from.id,target:to.id,n:1,tt:.05,kind:'rmsl',ion:false,seekMode:'passive',range:10000,traveled:0,pos,vel,s:Math.hypot(...vel),life:20,launchClearance:0});

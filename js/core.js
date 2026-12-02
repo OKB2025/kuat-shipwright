@@ -110862,12 +110862,12 @@ const EXAMPLE_CLASS_NAMES=Object.freeze({"acclamator": "アクラメイター級
 // 2026-12-02 The examples the user built and handed over as finished designs (cooling and propulsion corrected; handoff 2026-11-28
 // "排熱を修正した作例はこっちで作って渡す"). They are taken as they are: the example is the user's file, loaded. None of the passes
 // below runs on them (no systems refit, no strut pass, no reseating). The files are assets/source/user-examples-2026-12-02/
-// and reach the build as USER_EXAMPLES in data/imperial2.js (scripts/build-user-examples.cjs). The older builders of these
+// and reach the build as USER_EXAMPLES in data/user-examples.js (scripts/build-user-examples.cjs; loaded by the tools and tests, never by the game). The older builders of these
 // keys stay in the code for the tests that read their stages; they no longer make the example.
 const USER_EXAMPLE_KEYS=Object.freeze(["acclamator","bc","carrier","destroyer","dreadnaught","executor","frigate","gozanti","gr75","heavy","imperial","imperial2","mandator2","mc30c","nebulonb","onager","reptransport","sample"]);
 const isUserExample=key=>USER_EXAMPLE_KEYS.includes(key);
 function userExampleDesign(key){
- if(typeof USER_EXAMPLES==='undefined'||typeof USER_EXAMPLES[key]!=='string')throw new Error('The user\'s design of the example "'+key+'" is not loaded (data/imperial2.js, USER_EXAMPLES)');
+ if(typeof USER_EXAMPLES==='undefined'||typeof USER_EXAMPLES[key]!=='string')throw new Error('The user\'s design of the example "'+key+'" is not loaded (data/user-examples.js, a file of the tools and tests: USER_EXAMPLES)');
  return deserialize(JSON.parse(USER_EXAMPLES[key]));
 }
 function buildDesign(key){

@@ -16,7 +16,7 @@ const baselineRoot = process.argv[2] && path.resolve(process.argv[2]);
 if (!baselineRoot) throw Error('Usage: node scripts/compare-placement-physics.cjs IMMUTABLE_MAIN_ROOT [OUTPUT_JSON]');
 const currentRoot = path.resolve(__dirname, '..');
 const output = path.resolve(process.argv[3] || '/tmp/kuat-placement-physics-comparison.json');
-const files = ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js'];
+const files = ['data/reference.js', 'data/imperial2.js', 'data/user-examples.js', 'data/fleet.js', 'js/core.js'];
 const keys = ['imperial', 'imperial2', 'venator', 'cr90'];
 const statsKeys = ['mass', 'framingMass', 'hp', 'armorMass', 'cost', 'power', 'thrust', 'aThrust',
   'aStruct', 'bareStructAccel', 'aEff', 'accelG', 'structG', 'cutSection', 'structLimited',

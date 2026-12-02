@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),ctx=vm.createContext({console});
-for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),ctx,{filename:f});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),ctx,{filename:f});
 const C=vm.runInContext('Core',ctx),plain=x=>JSON.parse(C.publicJSON(x)),near=(a,b,e=1e-6)=>assert.ok(Math.abs(a-b)<=e,`${a} != ${b}`);
 const insidePoly=(P,x,z)=>{let inP=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inP=!inP;}return inP;};
 function panel(key,extra={}){const shape=C.solarPanelPreset(key),ship=C.newShip({L:12,W:8,H:4,assembly:true}),p=C.placePart(ship,'solarPanel',[5,2,4],[3,3*shape.aspect,.08],{...shape,panelFrame:3*shape.frameRatio,panelRib:3*shape.ribRatio,roll:90,...extra},false);return {ship,p,shape};}

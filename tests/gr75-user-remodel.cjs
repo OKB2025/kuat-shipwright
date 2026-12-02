@@ -4,7 +4,7 @@
 // that is gone is no choice any more: such an engine is fed as one with no reactor chosen.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console:{log(){},warn(){},error(){}}});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
 const C=vm.runInContext('Core',context),/* 2026-12-02 expectation changed: the example is the user's corrected design of 2026-12-02 (cooling compartments made smaller; assets/source/user-examples-2026-12-02/gr75.json.gz), no longer the file of 2026-11-25 (docs/handoff-2026-11-20/refs/gr75-remodel-2026-11-25.json). */source=JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/gr75.json.gz'))).toString('utf8'));
 const shape=p=>JSON.stringify([p.k,p.form,p.c,p.s,p.d,p.outline,p.label]),seat=f=>JSON.stringify([f.k,f.p,f.a,f.assetYaw||0,f.base||0,f.ped||0]);
 test('the example is the user\'s file: every part and both turrets as saved',()=>{

@@ -6,8 +6,8 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),cryp
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),args=process.argv.slice(2),value=flag=>{const i=args.indexOf(flag);return i<0?null:args[i+1];};
 const allKeys=['acclamator','arquitens','dreadnaught','lucrehulk','lh3210'],keys=value('--keys')?.split(',').filter(Boolean)||allKeys,outDir=path.resolve(value('--output-dir')||'/tmp/kuat-light-turret-profiles'),hash=x=>crypto.createHash('sha256').update(x).digest('hex');
 assert.ok(keys.length&&new Set(keys).size===keys.length&&keys.every(k=>allKeys.includes(k)),'--keys must select unique affected example keys');
-function assetHashes(){const x=vm.createContext({});for(const f of ['data/reference.js','data/imperial2.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),x);const a=vm.runInContext('({...YardReferenceData.assets,...YardImperial2Data.assets})',x);return Object.fromEntries(Object.entries(a).map(([k,v])=>[k,hash(JSON.stringify(v))]));}
-function runtime(){const cx=vm.createContext({console,performance});for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});return vm.runInContext('({C:Core,R:Rts,D:YardFleetData})',cx);}
+function assetHashes(){const x=vm.createContext({});for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),x);const a=vm.runInContext('({...YardReferenceData.assets,...YardImperial2Data.assets})',x);return Object.fromEntries(Object.entries(a).map(([k,v])=>[k,hash(JSON.stringify(v))]));}
+function runtime(){const cx=vm.createContext({console,performance});for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});return vm.runInContext('({C:Core,R:Rts,D:YardFleetData})',cx);}
 function worker(key){
  assert.ok(allKeys.includes(key));const {C,R,D}=runtime(),begin=performance.now(),ship=C.buildDesign(key),built=performance.now();
  C.syncCompartments(ship);C.remount(ship);C.syncCompartments(ship);const stats=C.computeStats(ship),computed=performance.now();
@@ -36,7 +36,7 @@ async function main(){
  if(retained.length){
   assert.ok(previous&&priorAssets,'A subset refresh requires existing per-asset provenance, or --provenance-baseline for an older report');
   assert.ok(changedAssets.every(k=>k==='arq_turret_quad500')&&retained.every(k=>k!=='arquitens'),'Only Arquitens may be recomputed after a quad500-only asset correction');
-  for(const f of ['js/core.js','data/imperial2.js'])assert.equal(inputs[f],(baseline?.sourceSha256||previous.sourceSha256)[f],f+' changed; do a full affected-example refresh');
+  for(const f of ['js/core.js','data/imperial2.js','data/user-examples.js'])assert.equal(inputs[f],(baseline?.sourceSha256||previous.sourceSha256)[f],f+' changed; do a full affected-example refresh');
  }
  const latestSources=Object.fromEntries(['js/core.js','data/reference.js','data/imperial2.js'].map(f=>[f,inputs[f]])),rows=new Map((previous?.examples||[]).map(r=>[r.key,{...r,generatedSourceSha256:r.generatedSourceSha256||previous.sourceSha256,assetDependencySha256:r.assetDependencySha256||Object.fromEntries((r.key==='arquitens'?['arq_turret_quad500']:['light_quad200']).map(k=>[k,priorAssets?.[k]]))}]));
  for(const r of results)rows.set(r.report.key,r.report);

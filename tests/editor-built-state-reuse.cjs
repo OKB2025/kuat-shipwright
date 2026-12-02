@@ -4,7 +4,7 @@ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),helper=app.split('
 assert.ok(helper,'the editor must serialize worker state separately from its save identity');
 function fixture(){
  const cx=vm.createContext({console,performance,setTimeout,clearTimeout,structuredClone,...require('./helpers/example-reader.cjs')(root)});
- for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js','js/engine.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
+ for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js','js/gfx.js','js/engine.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
  vm.runInContext('const C=Core;'+helper,cx);
  const {C,E,state}=vm.runInContext('({C:Core,E:YardEngine,state:engineShipState})',cx),messages=[],waiting=[],sync=[],mount=[];
  const deserialize=C.deserialize,syncCompartments=C.syncCompartments,remount=C.remount;let builtShip;

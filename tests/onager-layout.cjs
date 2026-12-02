@@ -2,7 +2,7 @@
 // power paths and thermal equipment separately, and has its own replay test.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),ctx=vm.createContext({console,performance:{now:()=>0}});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx,{filename:file});
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx,{filename:file});
 const C=vm.runInContext('Core',ctx),s=C.SHIP_EXAMPLES.onager.build(),guns=s.parts.filter(p=>p.k==='sbeam'),plain=v=>JSON.parse(JSON.stringify(v)),near=(a,b,e=1e-7)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.abs(b))*e,`${a} != ${b}`);
 
 test('Onager retains its measured exterior and the specified normal armament in mirrored rows',()=>{

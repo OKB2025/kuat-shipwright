@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const {readBlueprint}=require('../scripts/replay-ship-examples.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console,performance});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
 const C=vm.runInContext('Core',cx),plain=value=>JSON.parse(JSON.stringify(value)),near=(a,b,label)=>assert.ok(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=Math.max(1,Math.abs(a),Math.abs(b))*1e-8,label+': '+a+' != '+b);
 const targets={dreadnaught:{count:12,housing:/機関ハウジング/},nebulonb:{count:7,housing:/^機関ブロック/}};
 function archive(key){const directory=path.join(root,'assets/source/ship-example-blueprints'),manifest=JSON.parse(fs.readFileSync(path.join(directory,'manifest.json')));return readBlueprint(directory,key,manifest).blueprint;}

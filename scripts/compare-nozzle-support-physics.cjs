@@ -5,7 +5,7 @@
 // successful historical measurement only when source and input hashes match.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process'),{performance}=require('node:perf_hooks');
 const baselineRoot=process.argv[2]&&path.resolve(process.argv[2]);if(!baselineRoot)throw Error('Usage: node scripts/compare-nozzle-support-physics.cjs BEFORE_ROOT [OUTPUT_JSON]');
-const currentRoot=path.resolve(__dirname,'..'),output=path.resolve(process.argv[3]||'/tmp/nozzle-support-physics-comparison.json'),files=['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'],keys=['imperial','imperial2','venator','cr90'];
+const currentRoot=path.resolve(__dirname,'..'),output=path.resolve(process.argv[3]||'/tmp/nozzle-support-physics-comparison.json'),files=['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'],keys=['imperial','imperial2','venator','cr90'];
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex'),plain=v=>JSON.parse(JSON.stringify(v)),canonical=v=>JSON.stringify(v,(_,q)=>q&&typeof q==='object'&&!Array.isArray(q)?Object.fromEntries(Object.keys(q).sort().map(k=>[k,q[k]])):q),same=(a,b)=>canonical(a)===canonical(b),hashes=root=>Object.fromEntries(files.map(f=>[f,sha(fs.readFileSync(path.join(root,f)))]));
 function revision(root){try{return execFileSync('git',['-C',root,'rev-parse','HEAD'],{encoding:'utf8'}).trim();}catch{return null;}}
 function load(root){const context=vm.createContext({console,performance});for(const file of files)vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});return {C:vm.runInContext('Core',context),sourceSha256:hashes(root)};}

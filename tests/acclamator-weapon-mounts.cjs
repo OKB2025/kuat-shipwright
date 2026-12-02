@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console}),plain=v=>JSON.parse(JSON.stringify(v));
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js']){
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js']){
  let source=fs.readFileSync(path.join(root,file),'utf8');
  if(file==='js/core.js')for(const name of ['accBuild','arqBuild','mc30Build']){const hook='build:'+name+'\n';assert.equal(source.split(hook).length,2,name+' staged test hook must be unique');source=source.replace(hook,'build:'+name+',_testBuild:'+name+',_testStation:presetStationPoint\n');}
  vm.runInContext(source,cx,{filename:file});

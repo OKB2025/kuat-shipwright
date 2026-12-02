@@ -6,7 +6,7 @@ const {test} = require('node:test');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..'));
 function runtime(lang = false) {
   const context = vm.createContext({console, navigator: {language: 'en-US'}});
-  for (const file of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', ...(lang ? ['js/lang-en.js', 'js/i18n.js'] : [])]) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, {filename: file});
+  for (const file of ['data/reference.js', 'data/imperial2.js','data/user-examples.js', 'data/fleet.js', 'js/core.js', ...(lang ? ['js/lang-en.js', 'js/i18n.js'] : [])]) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, {filename: file});
   return vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs,I:globalThis.KSI18n})', context);
 }
 const plain = v => JSON.parse(JSON.stringify(v));

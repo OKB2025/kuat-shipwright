@@ -2,7 +2,7 @@
 // (js/core.js CRAFT_SHIELD, fieldScale) is read at the size of the unit's shield generators, not at its hull length.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
-for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 // 2026-11-24, later the same day (user「シールドはヴェネターとXウイングをつなぐ曲線で決まるはずだ」「実際の被弾距離で」): ships and craft share one
 // curve by generator volume (C.SHIELD_CURVE): the X-wing generator (0.333 m3) gives 6.158e-6, the Venator's (61,561 m3) gives 1.
 // CRAFT_SHIELD (refScale 3e-6, by length) is left only for a unit that lists no generator.

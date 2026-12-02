@@ -11,7 +11,7 @@ const root=process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),trace=JSON.par
 if(!process.argv[3])throw new Error('usage: record-dogfight-3d.cjs <trace.json> <outdir> [fps] [speed]');fs.mkdirSync(path.join(out,'frames'),{recursive:true});
 // The models: every mesh of the craft's fleet geometry, as plain triangles about the model's centre (x forward, y up, z starboard).
 const cx=vm.createContext({console:{log(){},warn(){},error(){}},self:{},window:{},document:{createElement(){return {getContext(){return null},style:{}};}},navigator:{userAgent:''},performance:{now:()=>0}});
-for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const G=vm.runInContext('Gfx',cx),C=vm.runInContext('Core',cx);
 function model(key){const g=G.fleetGeometry(C.buildDesign(key)),c=g.center,pos=[],nor=[],col=[];
  for(const m of Object.values(g.meshes)){const q=m.geo;if(!(q.n>0)||!q.pos||!q.nor)continue;const n=q.ni>0?q.ni:q.n%3===0?q.n:0,emi=m.emi||0;

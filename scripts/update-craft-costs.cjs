@@ -9,7 +9,7 @@ const args=process.argv.slice(2),outputIndex=args.indexOf('--output'),output=out
 if(outputIndex>=0&&(!output||output.startsWith('--')))throw new Error('--output requires a destination file for the generated JavaScript block');
 if(output&&args.includes('--check'))throw new Error('--output and --check cannot be combined');
 const context = vm.createContext({console});
-for (const file of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) {
+for (const file of ['data/reference.js', 'data/imperial2.js','data/user-examples.js', 'data/fleet.js', 'js/core.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, {filename: file});
 }
 const {C, R} = vm.runInContext('({C:Core,R:Rts})', context);

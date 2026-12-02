@@ -12,7 +12,7 @@ test('the eighteen designs are the user\'s files, hash for hash, and the report 
  for(const key of keys){const raw=file(key),row=report.ships.find(s=>s.id===key);assert.equal(sha(raw),manifest.designs[key].source_sha256,key);assert.equal(sha(raw),row.fileSha256,key+': the report\'s hash');}
  assert.deepEqual(report.ships.filter(s=>!s.changed).map(s=>s.id).sort(),[...manifest.unchanged].sort());
 });
-test('the block in data/imperial2.js is these files and Core lists the same keys',()=>{
+test('data/user-examples.js is these files, the game does not load it, and Core lists the same keys',()=>{
  assert.match(execFileSync(process.execPath,[path.join(root,'scripts/build-user-examples.cjs'),'--check'],{env:{...process.env,KS_TEST_ROOT:root}}).toString(),/18 designs/);
 });
 test('buildDesign gives the user\'s design: the same parts and fittings, nothing added, nothing reseated',()=>{

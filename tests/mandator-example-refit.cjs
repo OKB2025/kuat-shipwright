@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console,performance});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js']){
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js']){
  let source=fs.readFileSync(path.join(root,file),'utf8');
  if(file==='js/core.js')source=source.replace('return {BROADSIDE_BATTERY_CALIBERS,','return {shipRefitMeasure,BROADSIDE_BATTERY_CALIBERS,');
  vm.runInContext(source,context,{filename:file});

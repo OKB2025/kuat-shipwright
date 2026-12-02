@@ -2,7 +2,7 @@
 // were counted as a turret's (an X-wing's forward lasers bore 0.56 astern and 1 overhead), so a battle fired them at targets all round.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error(){}}});
-for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx),F=vm.runInContext('YardFleetData',cx).designs,copy=x=>JSON.parse(JSON.stringify(x));
 test('an X-wing\'s fixed lasers bear ahead only, in the profile and in the battle\'s fire',()=>{
  const s=C.buildDesign('craft_xwing'),S=C.computeStats(s),p=C.fleetProfile(S,s.name,s);

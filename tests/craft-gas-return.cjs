@@ -2,7 +2,7 @@
 // whose gas is spent makes for its carrier and docks, the carrier fills its tanks, and it then takes a task again.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
-for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx),F=vm.runInContext('YardFleetData',cx),plain=x=>JSON.parse(JSON.stringify(x));
 test('a fighter out of laser gas docks with its carrier, is refilled and leaves again',()=>{
  const profiles={};for(const r of [C.FLEET_AIR.roles.tie_ln,C.FLEET_AIR.roles.ywing]){const xs=C.buildDesign(r.key),S=C.computeStats(xs);profiles[r.key]={p:C.fleetProfile(S,xs.name,xs),liftSpare:Math.max(0,(S.craftSystems?.landingSupport||0)-S.mass)};}const key=C.FLEET_AIR.roles.tie_ln.key;
