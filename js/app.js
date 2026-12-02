@@ -2611,7 +2611,7 @@ function loop(now=performance.now()) {
   const designMode=!!ship&&fleet.mode==='design'&&!trial.on&&!voy.open;
   if(document.body.classList.contains('designer-ui')!==designMode)designUIPanel();
   // A fleet battle's maps laid over its 3D view run the world; the view waits underneath.
-  if(trial.on&&voy.orders&&voy.open&&trial.rts&&voy.over3d&&view&&!renderHealth.lost&&!renderRetryTimer){try{if(view&&!renderHealth.lost&&!renderRetryTimer)trialLoop(now);}catch(e){renderingFailed(e);}try{if(now-(voy.hudAt||0)>250){voy.hudAt=now;voyRenderSide(true);}}catch(e){console.error(e);}requestAnimationFrame(loop);return;}/* 2026-12-02 the command window: the view runs the world, the panel follows it */
+  if(trial.on&&voy.orders&&voy.open&&trial.rts&&voy.over3d&&view&&!renderHealth.lost&&!renderRetryTimer){try{if(view&&!renderHealth.lost&&!renderRetryTimer)trialLoop(now);}catch(e){renderingFailed(e);}try{if(voy.screen==='ops')voyDraw();if(now-(voy.hudAt||0)>250){voy.hudAt=now;voyRenderSide(true);}}catch(e){console.error(e);}requestAnimationFrame(loop);return;}/* 2026-12-02 the command window: the view runs the world, the panel follows it */
   if(trial.on&&voy.orders&&voy.open&&trial.rts){try{voyLoop(now);}catch(e){console.error(e);}trial.last=0;requestAnimationFrame(loop);return;}
   if(trial.on){try{if(view&&!renderHealth.lost&&!renderRetryTimer)trialLoop(now);}catch(e){renderingFailed(e);}requestAnimationFrame(loop);return;}
   if(voy.open){try{voyLoop(now);}catch(e){console.error(e);}requestAnimationFrame(loop);return;}
@@ -12836,7 +12836,8 @@ function voyClose() {
  vtutStop();voyMsnLeave();voy.open = false;voy.screen = null;$('#voyage').hidden = true;document.body.classList.remove('voy-on');voyToast(false);requestDraw();
 }
 function voyShow(screen) {
- if (screen !== 'tac') voyOver3D(false);/* 2026-12-02 (regression review) the command window belongs to the tactical panel alone: any other screen takes the whole display */
+ if (screen === 'setup' || (screen === 'ops' && !voy.opsWin)) voyOver3D(false);/* 2026-12-02 over the 3D view: the command panel of the watched system, or the operational map as a window (voy.opsWin); every other screen takes the whole display (regression review) */
+ $('#voyage').classList.toggle('opswin', !!voy.over3d && screen === 'ops');
  if (fed.open && (screen === 'setup' ? fed.src?.g : fed.src?.tg)) voyFedClose();
  voy.screen = screen;for (const id of ['voySetup', 'voyMapScreen']) $('#' + id).hidden = true;$('#voySheet').hidden = true;
  if (screen === 'setup') { $('#voySetup').hidden = false; voyRenderSetup(); }
@@ -13964,7 +13965,7 @@ function voyBoardCmd(arg) {
 function voyRenderSide(tick) {
  const el = $('#voySide'), w = voy.w;if (!el || !w) return;if (fed.open) { el.hidden = true; return; }el.hidden = !voy.side;if (!voy.side) return;
  if (tick && voy.sidePause) return;
- const html0 = (voy.over3d ? `<div class="vs-winbar"><b>艦隊指揮</b><span><button type="button" class="btn sm" data-vgo="ops">作戦図</button><button type="button" class="btn sm" data-vgo="fulltac">戦術図</button><button type="button" class="btn sm" data-vgo="3d" aria-label="艦隊指揮の窓を閉じる">閉じる</button></span></div>` : '') + (voy.screen === 'tac' ? voyTacSide() : voyOpsSide()), html = voy.over3d ? html0.replace('移動先を地図でタップ', '移動先を画面でタップ') : html0;
+ const html0 = (voy.over3d ? voy.screen === 'ops' ? `<div class="vs-winbar"><b>作戦マップ</b><span><button type="button" class="btn sm" data-vgo="cmdwin">艦隊指揮</button><button type="button" class="btn sm" data-vgo="fullops">全画面</button><button type="button" class="btn sm" data-vgo="3d" aria-label="作戦マップの窓を閉じる">閉じる</button></span></div>` : `<div class="vs-winbar"><b>艦隊指揮</b><span><button type="button" class="btn sm" data-vgo="ops">作戦マップ</button><button type="button" class="btn sm" data-vgo="fulltac">戦術図</button><button type="button" class="btn sm" data-vgo="3d" aria-label="艦隊指揮の窓を閉じる">閉じる</button></span></div>` : '') + (voy.screen === 'tac' ? voyTacSide() : voyOpsSide()), html = voy.over3d ? html0.replace('移動先を地図でタップ', '移動先を画面でタップ') : html0;
  if (el.dataset.html !== html) { const t = document.createElement('div'); t.innerHTML = html; voyMorph(el, t); el.dataset.html = html; }
 }
 // Brings a's children in line with b's, keeping every node that is still the
@@ -14471,7 +14472,11 @@ function voyWingFollowText(x){
 function voyGo(where) {
  const w = voy.w;
  if (where === '3d') { voyOrdersClose(); return; }
- if (where === 'ops') { voy.cmd = null; voyOver3D(false); voyShow('ops'); return; }
+ // 2026-12-02 (handoff 2026-11-20 §10: 作戦マップを押すとウィンドウで作戦マップが出る。そこで星系を選択してハイパージャンプ、艦隊を選択して視点移動) From the command
+ // window the operational map comes as a window too: the 3D view runs on under it. 'fullops' is the map over the whole screen, as before.
+ if (where === 'ops') { voy.cmd = null; voy.opsWin = !!voy.over3d; voyShow('ops'); if (voy.over3d) { voy.side = true; voyRenderSide(); setTimeout(voyMapResize, 30); } return; }
+ if (where === 'fullops') { voy.cmd = null; voyOver3D(false); voyShow('ops'); setTimeout(voyMapResize, 30); return; }
+ if (where === 'cmdwin') { voyOrdersOpen(); return; }
  if (where === 'fulltac') { const sys = voy.tac.sys; voyOver3D(false); if (sys != null) { voyShow('tac'); setTimeout(voyMapResize, 30); } return; }
  if (where === 'side') { voy.side = !voy.side; voyRenderSide(); voyRenderHud(); setTimeout(voyMapResize, 30); return; }
  if (where === 'quit') { voyConfirmQuit(); return; }
@@ -14635,7 +14640,7 @@ function voyMapTap(x, y) {
   const S = w.sector;let best = null, bd = 16;
   if (voy.cmd?.type !== 'jump') for (const m of voy.opsMarks || []) { const dd = Math.hypot(m.x - x, m.y - y); if (dd < bd) { bd = dd; best = m.g; } }
   let sb = null, sd = 18;for (const s of S.systems) { const p = opsP(s.pos, W, H), dd = Math.hypot(p[0] - x, p[1] - y); if (dd < sd) { sd = dd; sb = s; } }
-  if (best && (!sb || bd < sd)) { voySelect({group: best}); voyRenderSide(); return; }
+  if (best && (!sb || bd < sd)) { voySelect({group: best}); voyRenderSide(); if (voy.over3d) voyOpsWinLook(best); return; }
   if (sb) {
    const g = voySelGroup(), cg = g ? null : voySelCtg(), away = g ? !g.transit && g.sys !== sb.id : !!cg && voyCtgGroups(cg).some(h => h.sys !== sb.id);
    if ((g || cg) && (voy.cmd?.type === 'jump' || away)) { voy.sel.dest = away ? sb.id : null; voy.cmd = null; }
@@ -14728,7 +14733,7 @@ function voyOrdersOpen(where) {
  // 2026-12-02 (handoff 2026-11-20 §10: 俯瞰する操作可能なカメラ視点に艦隊指揮のウィンドウが出る形) With no map asked for, the command panel of the
  // system on show comes up as a window over the 3D view: the view keeps running under it, and ships are picked and sent in the view itself.
  const here = !where && f && f.sys != null && f.sys === trial.rts?.sys && !trial.jump?.follow && R.systemUnits(voy.w, f.sys).some(u => u.side === 0) ? f.sys : null;
- voyOver3D(here != null);
+ voyOver3D(here != null || !where);voy.opsWin = voy.over3d && here == null;
  if (!where) where = here != null ? 'tac:' + here : f && f.side === 0 && f.sys != null && !trial.jump?.follow && voy.w.battles.has(f.sys) ? 'tac:' + f.sys : 'ops';
  if (where === 'tac:' + voy.tac.sys && voy.tac.sys != null) voyShow('tac');else voyGo(where);
  if (voy.over3d) { voy.side = true; voyRenderSide(); }
@@ -14757,8 +14762,10 @@ function voy3DTap(px, py) {
 // follow showed an unfound enemy where it is).
 function voySpecCan(u) { return !!u && (u.side === 0 || voyContactFix(u) || !R.systemUnits(voy.w, u.sys).some(x => x.side === 0 && R.alive(x))); }
 function voy3DSeen(u) { const B = trial.battle; return !voy.w || u.side === 0 || voyContactFix(u) || (B?.spectate && u.id === B.follow)/* the ship the view is on */ || !R.systemUnits(voy.w, u.sys).some(x => x.side === 0 && R.alive(x))/* a battle the player has no ship in is watched as it is */; }
+// The map window: choosing one of the player's task groups moves the 3D view to it (its flagship, wherever it is: in a system or under way).
+function voyOpsWinLook(gid) { const w = voy.w, g = w?.groups.get(gid);if (!g || g.side !== 0 || !voy3D()) return;const u = [w.units.get(g.flag), ...g.units.map(id => w.units.get(id))].find(x => x && R.alive(x));if (!u || u.id === trial.battle?.follow) return;voySpectateSwitch(u);voySpectateHudUpdate(true); }
 // The command window over the 3D view (on), or the maps over the whole screen (off).
-function voyOver3D(on) { voy.over3d = !!on; $('#voyage').classList.toggle('over3d', !!on); }
+function voyOver3D(on) { voy.over3d = !!on; if (!on) voy.opsWin = false; const el = $('#voyage'); el.classList.toggle('over3d', !!on); if (!on) el.classList.remove('opswin'); }
 // 3D視点: back to the view.
 function voyOrdersClose() {
  if (!voy.orders) return;voy.orders = false;voy.cmd = null;voy.sidePause = false;voyOver3D(false);$('#voyage').hidden = true;$('#voySheet').hidden = true;voyToast(false);trial.last = 0;
@@ -15379,7 +15386,7 @@ function voySpectateFollow(u, snap) {
 }
 // The scene moves to the system u is in: its planet, and a frame anchored on u.
 function voySpectateRebase(u) {
- if (voy.over3d) voyOrdersClose();/* 2026-12-02 (regression review) the command window was the old system's */
+ if (voy.over3d && voy.screen === 'tac') voyOrdersClose();/* 2026-12-02 (regression review) the command window was the old system's; the map window stays */
  const w = voy.w;trial.rts.sys = u.sys;trial.rts.uid = u.id;SYSTEMS.rts = voySysDesc(w, u.sys);trial.sysKey = 'rts';
  const s = trialSys();trial.P = [0, s.planet.radius + s.altitude, 0];trial.R = [1, 0, 0, 0, 1, 0, 0, 0, 1];trial.V = [0, 0, 0];trial.w = [0, 0, 0];
  trial.bolts = [];trial.vbolts = [];trial.fx = [];trial.wrecks = [];trial.missiles = [];trial.hitcam = null;trialDust();spaceCineEnd();
@@ -15423,7 +15430,7 @@ function voySqNext(dir) {
 // v20.6 The group jumps one ship after another: mates that went ahead (or go after) are met again
 // in the tunnel, at their places around the ship.
 function voyFollowDepart(f, mates, ahead = []) {
- if (voy.over3d) voyOrdersClose();if (trial.specCam === 'fleet') { trial.specCam = 'chase'; if (view) { view.cam.r = trialCamRange((trial.camLen || 0) * 1.7 + 320); view.cam.ph = TRIAL_CAM_PH; } }/* 2026-12-02 (regression review) the ride through hyperspace is the followed ship's view */
+ if (voy.over3d && voy.screen === 'tac') voyOrdersClose();if (trial.specCam === 'fleet') { trial.specCam = 'chase'; if (view) { view.cam.r = trialCamRange((trial.camLen || 0) * 1.7 + 320); view.cam.ph = TRIAL_CAM_PH; } }/* 2026-12-02 (regression review) the ride through hyperspace is the followed ship's view */
  const B = trial.battle, P = spaceWorld(f), fw = trialApply(B.E, [Math.cos(f.yaw), 0, Math.sin(f.yaw)]), g = voy.w.groups.get(f.group);
  trial.P = P;trial.R = trialFrame(fw, tv.norm(P));trial.V = trialApply(B.E,f.hyperEntryVelocity||[0,0,0]);spaceCineEnd();
  const burstDone=tv.len(trial.V)>=SUBLIGHT*(1-1e-9);
@@ -15432,7 +15439,7 @@ function voyFollowDepart(f, mates, ahead = []) {
 }
 // Picked up while already in hyperspace: straight into the tunnel.
 function voyFollowTransit(u) {
- if (voy.over3d) voyOrdersClose();if (trial.specCam === 'fleet') { trial.specCam = 'chase'; if (view) { view.cam.r = trialCamRange((trial.camLen || 0) * 1.7 + 320); view.cam.ph = TRIAL_CAM_PH; } }
+ if (voy.over3d && voy.screen === 'tac') voyOrdersClose();if (trial.specCam === 'fleet') { trial.specCam = 'chase'; if (view) { view.cam.r = trialCamRange((trial.camLen || 0) * 1.7 + 320); view.cam.ph = TRIAL_CAM_PH; } }
  const w = voy.w, B = trial.battle, g = w.groups.get(u.group), P0 = trialApply(B.E, u.pos);
  B.follow = u.id;trial.camLen = u.p.len;trial.camF = null;
  if (view) { view.cam.r = trialCamRange(u.p.len * 1.7 + 320); view.cam.ph = TRIAL_CAM_PH; }
