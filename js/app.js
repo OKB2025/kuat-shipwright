@@ -8989,7 +8989,7 @@ function trialLoop(now){
  if(view.draw({fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle,planet:hk>=1||trialSys().noBody?null:trialPlanet(),hyper,sky,noDust:trialFast()||tunnel})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
  trialAdaptScale(real);if(dt>0)shotTick(now);
  const hud=$('#trialHud'),fl=hud?.querySelector('[data-th="flash"]'),hf=hud?.querySelector('[data-th="hit"]');if(fl)fl.style.opacity=trial.flash.toFixed(3);if(hf)hf.style.opacity=(trial.hitFlash*.8).toFixed(3);
- trialMarkers();trialCockpitHud();if(trial.battle)hitcamStep(now);
+ trialMarkers();voy3DOrderLayer();trialCockpitHud();if(trial.battle)hitcamStep(now);
  if(now-trial.hud>120){trial.hud=now;if(trial.spectate)voySpectateHudUpdate();else trialHudUpdate();}
  if(trial.pat&&trial.hud===now)patrolHud();
 }
@@ -14762,6 +14762,26 @@ function voy3DTap(px, py) {
 // follow showed an unfound enemy where it is).
 function voySpecCan(u) { return !!u && (u.side === 0 || voyContactFix(u) || !R.systemUnits(voy.w, u.sys).some(x => x.side === 0 && R.alive(x))); }
 function voy3DSeen(u) { const B = trial.battle; return !voy.w || u.side === 0 || voyContactFix(u) || (B?.spectate && u.id === B.follow)/* the ship the view is on */ || !R.systemUnits(voy.w, u.sys).some(x => x.side === 0 && R.alive(x))/* a battle the player has no ship in is watched as it is */; }
+// 2026-12-03 What the tactical map showed of the selection, in the 3D view (towards retiring the 2D map, handoff 2026-11-20 §10): a ring on each selected
+// ship, the dashed line of its order to the point it is sent to (a small circle there) or to the ship it is to attack (where the sensors hold it). Drawn on a
+// canvas over the view, under the marks; only for the watched system's selection.
+function voy3DOrderLayer() {
+ const hud = $('#trialHud');if (!hud) return;let c = hud.querySelector('canvas.th-ord');
+ const on = !!(trial.on && trial.spectate && trial.rts && view && voy.w && voy.screen === 'tac' && voy.tac?.sys === trial.rts.sys && !trial.jump?.follow && trial.battle && !trial.battle.left);
+ if (!on) { if (c && !c.hidden) c.hidden = true; return; }
+ if (!c) { c = document.createElement('canvas'); c.className = 'th-ord'; c.setAttribute('aria-hidden', 'true'); Object.assign(c.style, {position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none'}); hud.insertBefore(c, hud.firstChild); }
+ c.hidden = false;const hr = hud.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1), W = Math.max(1, Math.round(hr.width)), H = Math.max(1, Math.round(hr.height));
+ if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
+ const ctx = c.getContext('2d');ctx.setTransform(d, 0, 0, d, 0, 0);ctx.clearRect(0, 0, W, H);
+ const w = voy.w, ts = voyTacSel(), us = R.systemUnits(w, trial.rts.sys).filter(u => !R.pendingWarp(u)), byId = new Map(us.map(u => [u.id, u]));if (!ts?.kind) return;
+ // a point of the battle (its own frame) on the screen; behind the eye it is nowhere
+ const P = p => { const q = view.project(tv.sub(spaceWorldPos(p), trial.P)); return q[2] > -1 && q[2] < 1 ? [q[0] - hr.left, q[1] - hr.top] : [NaN, NaN]; };
+ ctx.lineWidth = 1.5;
+ for (const u of voySelUnits(ts)) { if (!R.alive(u) || u.sys !== trial.rts.sys) continue; const a = P(u.pos), b = P(add3(u.pos, [u.p.len * .5, 0, 0])), r = C.clamp(Math.hypot(b[0] - a[0], b[1] - a[1]) || 0, 12, 60); ctx.strokeStyle = 'rgba(200,240,255,.75)'; ctx.beginPath(); ctx.arc(a[0], a[1], r + 4, 0, Math.PI * 2); ctx.stroke(); }
+ if (ts.kind === 'ship') for (const u of ts.units) voyOrderLine(ctx, P, u.pos, R.effectiveOrder(u, w), byId, u.order.type !== 'attack' && u.order.type !== 'move');
+ else for (const g of ts.kind === 'tg' ? [ts.g] : voyCtgGroups(ts.c)) { const guide = byId.get(g.flag) || g.units.map(id => byId.get(id)).find(Boolean); if (guide) voyOrderLine(ctx, P, guide.pos, R.groupOrder(w, g), byId, g.order.type === 'auto'); }
+}
+const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 // The map window: choosing one of the player's task groups moves the 3D view to it (its flagship, wherever it is: in a system or under way).
 function voyOpsWinLook(gid) { const w = voy.w, g = w?.groups.get(gid);if (!g || g.side !== 0 || !voy3D()) return;const u = [w.units.get(g.flag), ...g.units.map(id => w.units.get(id))].find(x => x && R.alive(x));if (!u || u.id === trial.battle?.follow) return;voySpectateSwitch(u);voySpectateHudUpdate(true); }
 // The command window over the 3D view (on), or the maps over the whole screen (off).
