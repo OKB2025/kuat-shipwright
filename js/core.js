@@ -132343,7 +132343,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    u.maneuver=0;u.turnK=0;continue;/* v27 the hyperdrive moves the ship; the engines idle */
   }
   // Disabled: the planet pulls it down until it burns up (C.hullFall), unless a beam holds it.
-  if (u.out) { u.engF=0;u.maneuver=0;u._fallTime=w.time;if(u.towedBy||u.boarding){u.lift=Math.max(u.lift??1,1e-3);continue;}/* v30 held by a beam or with a ship fast alongside: it does not fall, and is not counted shot down while held (regression review 2026-11-19) */if(sysNoBody(w,sys))continue;/* 2026-12-02 no body to fall to: it drifts */if(C.planetFall(u,dt,sysPlanet(w,sys),w.rand)||u.lift<=0)lostToGravity(w,sys,u);continue; }
+  if (u.out) { u.engF=0;u.maneuver=0;u._fallTime=w.time;if(u.towedBy||u.boarding){u.lift=Math.max(u.lift??1,1e-3);continue;}/* v30 held by a beam or with a ship fast alongside: it does not fall, and is not counted shot down while held (regression review 2026-11-19) */if(sysNoBody(w,sys)){{const motion=C.integratePropulsionMotion(u,u.velocity||[0,0,0],[0,0,0],dt);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);}continue;}/* 2026-12-02 no body to fall to: it drifts on, slowed as a ship with its engines out is (physics review: it stood still, its speed kept) */if(C.planetFall(u,dt,sysPlanet(w,sys),w.rand)||u.lift<=0)lostToGravity(w,sys,u);continue; }
   C.liftStep(u,dt);if(u.fall&&u.lift>=1)u.fall=null;
   if(C.powerFactor(u,'engine')<=0||C.powerFactor(u,'reactor')<=0){const motion=C.integratePropulsionMotion(u,u.velocity||[0,0,0],[0,0,0],dt);u.engF=0;u.maneuver=0;u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);continue;}
   const load = u.tractor?.lock ? (() => { const t = byId.get(u.tractor.target); return t ? u.info.mass / Math.max(1, u.info.mass + (t.info?.mass || 0)) : 1; })() : 1;
@@ -133071,7 +133071,7 @@ function craftIdle(w, dt) {
 }
 // Disabled ships keep falling out of battle too.
 function driftTick(w, dt) {
- for (const u of w.units.values()) { if(alive(u))C.syncPowerLossDisabled(u,combatCtx(w,u.sys));if (!alive(u) || u.manual || !u.out || u.sys == null || u.towedBy || w.battles.has(u.sys)||u._fallTime===w.time) continue;u._fallTime=w.time;if (sysNoBody(w, u.sys)) continue;if (C.planetFall(u, dt, sysPlanet(w, u.sys), w.rand) || u.lift <= 0) lostToGravity(w, u.sys, u); }
+ for (const u of w.units.values()) { if(alive(u))C.syncPowerLossDisabled(u,combatCtx(w,u.sys));if (!alive(u) || u.manual || !u.out || u.sys == null || u.towedBy || w.battles.has(u.sys)||u._fallTime===w.time) continue;u._fallTime=w.time;if (sysNoBody(w, u.sys)) { {const motion=C.integratePropulsionMotion(u,u.velocity||[0,0,0],[0,0,0],dt);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);} continue; }if (C.planetFall(u, dt, sysPlanet(w, u.sys), w.rand) || u.lift <= 0) lostToGravity(w, u.sys, u); }
 }
 function applyDamage(w, sys, u, o, dt, s, ctx) {
  // Damage dealt outside the battle model (the bolts of a piloted ship) arrives here.

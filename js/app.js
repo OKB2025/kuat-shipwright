@@ -8541,7 +8541,7 @@ function trialStep(dt){
  const om=tv.add(tv.add(tv.scale(a.f,trial.w[0]),a.u,-trial.w[1]),a.r,trial.w[2]),mag=tv.len(om);
  if(mag>1e-9){const ax=tv.scale(om,1/mag),ang=mag*dt;trial.R=trialFrame(trialRot(a.f,ax,ang),trialRot(a.u,ax,ang));}
  // The shared integrator applies finite paid thrust and mass-dependent drag.
- const f=trialCol(trial.R,0),lift=unit?C.liftStep(unit,dt):1/* v30 stepped every step, so it comes back with the power (reviews 2026-11-19) */,acceleration=unit?.out?trialSys().noBody?[0,0,0]:tv.scale(C.planetGravity({center:[0,0,0],radius:trialSys().planet.radius},trial.P),1-lift)/* v30 the planet's gravity, as far as the lift has faded */:tv.scale(f,Math.sign(command)*Math.max(0,motion.acc)*trial.mainThrustShare),falling=!trialSys().noBody&&!!unit?.out&&lift<1&&!!C.liftPowerless?.(unit),vFall=falling?tv.add(trial.V,acceleration,dt):null,next=falling?{velocity:vFall,displacement:tv.scale(vFall,dt)}/* user decision 2026-11-19「他の艦に合わせる」: a hull without power falls freely as its lift fades, without the resistance that bounds a ship under way, as C.planetFall has it for every other ship */:C.integratePropulsionMotion(unit,trial.V,acceleration,dt,{forward:f});
+ const f=trialCol(trial.R,0),lift=unit&&!trialSys().noBody?C.liftStep(unit,dt):1/* 2026-12-02 with no body there is no lift to lose (physics review: the flown ship was shot down after 180 s without power) *//* v30 stepped every step, so it comes back with the power (reviews 2026-11-19) */,acceleration=unit?.out?trialSys().noBody?[0,0,0]:tv.scale(C.planetGravity({center:[0,0,0],radius:trialSys().planet.radius},trial.P),1-lift)/* v30 the planet's gravity, as far as the lift has faded */:tv.scale(f,Math.sign(command)*Math.max(0,motion.acc)*trial.mainThrustShare),falling=!trialSys().noBody&&!!unit?.out&&lift<1&&!!C.liftPowerless?.(unit),vFall=falling?tv.add(trial.V,acceleration,dt):null,next=falling?{velocity:vFall,displacement:tv.scale(vFall,dt)}/* user decision 2026-11-19「他の艦に合わせる」: a hull without power falls freely as its lift fades, without the resistance that bounds a ship under way, as C.planetFall has it for every other ship */:C.integratePropulsionMotion(unit,trial.V,acceleration,dt,{forward:f});
  // v24 Turning, speeding up and braking throw the batteries' aim off (C.AIM_MODEL), read on the next gunnery step.
  if(C.aimMotion)trial.aimMotion=C.aimMotion(Math.max(...[0,1,2].map(i=>Math.abs(trial.w[i])/Math.max(1e-6,max[i]||0))),motion.acc0>0?tv.len(acceleration)/motion.acc0:0);
  trial.V=next.velocity;trial.P=tv.add(trial.P,next.displacement);trial.t+=dt;trial.thrust=trialMainOutput(unit);trial.engF=trial.thrust;
@@ -10798,7 +10798,7 @@ function spaceStep(dt){
   for(const l of trial.launchers){const i=B.modIndex.get(l.id);l.dead=i!=null&&B.me.mods[i]<=0;}
   for(;B.seen<b.events.length;B.seen++){const e=b.events[B.seen],u=b.units.find(x=>x.id===e.id),text=e.text.replace(/^[^：]*：/,'');spaceLog(text,u);if(u?.manual&&/破壊|停止|誘爆|消失|喪失|戦闘不能|撃沈/.test(text))toast('自艦：'+text);}
   // Power loss is not out of action (user decision 2026-11-16): a ship without power drifts on in the battle.
-  if(!B.me.dead&&B.me.out&&B.me.lift<=0&&!B.me.docked&&!B.me.towedBy&&!B.me.boarding){B.me.dead=true;B.me.fate='fall';spaceLog('リパルサーリフト喪失：撃墜',B.me);}/* extra review 2026-11-19: the ship being flown is counted shot down when its lift is gone, like every other (C.fleetTick skips it as manual) */
+  if(!B.me.dead&&!trialSys().noBody&&B.me.out&&B.me.lift<=0&&!B.me.docked&&!B.me.towedBy&&!B.me.boarding){B.me.dead=true;B.me.fate='fall';spaceLog('リパルサーリフト喪失：撃墜',B.me);}/* extra review 2026-11-19: the ship being flown is counted shot down when its lift is gone, like every other (C.fleetTick skips it as manual) */
   if(B.me.dead||C.outOfAction(B.me)){if(trialFlyLost())break;spaceEnd(B.me.dead?'sunk':'out');break;}
   if(!B.sandbox&&b.units.filter(u=>u.team===1).every(u=>u.dead||C.outOfAction(u))&&!b.units.some(u=>u.team===1&&u.warp)){spaceEnd('win');break;}
   if(!b.units.some(u=>!u.dead&&!u.absent&&!u.out)){spaceEnd('out','standoff');break;}/* no ship on either side can act: a stand-off */}
@@ -15973,7 +15973,7 @@ function patrolCivStep(c, dt) {
  // Leaving: the drive spools up at full speed, then the ship is gone in a streak.
  if (c.spool != null) { if ((c.spool -= dt) <= 0) { c.jumpT = 0;c.vis = false;sndAt('hyperspace_out', c.pos, {gain: .4, far: 60000}); } }
  else if (c.flee && c.flee.t <= 0 || c.t >= c.life) c.spool = 1.6 + Math.random();
- const sy = trialSys();if (d > PATROL.range || tv.len(c.pos) - sy.planet.radius < sy.floor + 8000) c.gone = true;
+ const sy = trialSys();if (d > PATROL.range || (!sy.noBody && tv.len(c.pos) - sy.planet.radius < sy.floor + 8000)) c.gone = true;
 }
 function patrolTraffic(dt) {
  const P = trial.pat;for (const c of P.civ) patrolCivStep(c, dt);P.civ = P.civ.filter(c => !c.gone);
