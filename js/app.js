@@ -13497,7 +13497,6 @@ function voyLoop(now) {
 // view. 2026-12-01 (user「プレイヤーが倍率を選ぶ」): the clock is the player's; a battle of ours no longer holds it at 16×.
 function voyTick(real) {
  const w = voy.w;if (!w) return;
- const ours = [...w.battles.keys()].some(sys => R.systemUnits(w, sys).some(u => u.side === 0));
  voySim(w, real, voy.speed);
  voyEvents();
  if (w.result && !voy.result) voyShowResult();
@@ -13519,7 +13518,7 @@ function voyEvents() {
  for (; i < ev.length; i++) {
   // The battle's own blow-by-blow stays on the tactical map; losses come as world events.
   const e = ev[i];voy.seenEv = e.n;if (e.battle) sndVoyEvent(e);if (e.combat) continue;if (e.side != null && e.side !== 0 && !e.battle && !e.result && !e.sunk && !e.captured) continue;
-  if (e.battle && !e.end && R.systemUnits(w, e.sys).some(u => u.side === 0)) { /* 2026-12-01 the clock stays where the player set it (was: back to 1×) */toast(`${esc(e.text)} — ${voy3D() && !voy.orders ? '「命令」の戦術図で' : '戦術図で'}指揮できます`); voy.battleAlert = e.sys; }
+  if (e.battle && !e.end && R.systemUnits(w, e.sys).some(u => u.side === 0)) { /* 2026-12-01 the clock stays where the player set it (was: back to 1×); the tutorial alone slows to 1× for its battle lesson (regression review) */if (typeof vtut !== 'undefined' && vtut.on && voy.speed > 1) { voy.speed = 1; voyRenderHud(); } toast(`${esc(e.text)} — ${voy3D() && !voy.orders ? '「命令」の戦術図で' : '戦術図で'}指揮できます`); voy.battleAlert = e.sys; }
   voyNote((e.sunk && e.side != null && e.side !== 0 ? '敵 ' : '') + e.text, e.sys);
  }
 }
@@ -14622,7 +14621,7 @@ function voyBindMap() {
  voyFedBind();
  const side = $('#voySide');side.addEventListener('click', voySidebarClick);side.addEventListener('pointerenter', () => { voy.sidePause = true; });side.addEventListener('pointerleave', () => { voy.sidePause = false; });
  $('#voyHud').addEventListener('click', voySidebarClick);$('#voySheet').addEventListener('click', e => { if (voy.screen !== 'setup') voySidebarClick(e); });
- window.addEventListener('keydown', e => { if (!voy.open || voy.screen === 'setup' || trial.on && !voy.orders || e.target.matches('input,textarea,select')) return; if (e.code === 'Space') { e.preventDefault(); voy.speed = voy.speed ? 0 : voy.lastSpeed || 1; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); } else if (e.key === 'Escape') { if (!$('#voySheet').hidden && voy.result) return; if (voy.cmd) { voy.cmd = null; voyRenderSide(); } else if (voy.screen === 'tac') voyGo('ops'); else if (voy3D()) voyOrdersClose(); } else if (e.code === 'KeyM' && voy3D()) voyOrdersClose(); else if (/^Digit[1-5]$/.test(e.code)) { voy.speed = VOY_SPEEDS[+e.code.slice(5) - 1]; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); } else if (e.key === 'Shift') voy.multi = true; });
+ window.addEventListener('keydown', e => { if (!voy.open || voy.screen === 'setup' || trial.on && !voy.orders || e.target.matches('input,textarea,select')) return; if (e.code === 'Space') { e.preventDefault(); voy.speed = voy.speed ? 0 : voy.lastSpeed || 1; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); } else if (e.key === 'Escape') { if (!$('#voySheet').hidden && voy.result) return; if (voy.cmd) { voy.cmd = null; voyRenderSide(); } else if (voy.screen === 'tac') voyGo('ops'); else if (voy3D()) voyOrdersClose(); } else if (e.code === 'KeyM' && voy3D()) voyOrdersClose(); else if (/^Digit[1-7]$/.test(e.code)) { voy.speed = VOY_SPEEDS[+e.code.slice(5) - 1]; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); } else if (e.key === 'Shift') voy.multi = true; });
  window.addEventListener('keyup', e => { if (e.key === 'Shift') voy.multi = false; });
 }
 
