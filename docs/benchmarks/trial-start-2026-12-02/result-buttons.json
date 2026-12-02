@@ -1,0 +1,19 @@
+{
+ "errors": [],
+ "steps": [
+  {
+   "via": "btnTrialQuick",
+   "on": true,
+   "km": 6280
+  },
+  {
+   "via": "data-trial=start",
+   "on": true
+  }
+ ],
+ "quick": {
+  "visible": true
+ },
+ "afterExit": false,
+ "startButtons": 1
+}
