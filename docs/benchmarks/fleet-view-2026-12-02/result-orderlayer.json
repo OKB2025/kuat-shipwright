@@ -3,7 +3,7 @@
  "steps": [
   {
    "at": "3D",
-   "time": 8.5,
+   "time": 7,
    "orders": false,
    "over3d": false,
    "cls": "voy",
@@ -16,12 +16,12 @@
    "units": 0,
    "order": null,
    "specCam": "fleet",
-   "frames": 44,
+   "frames": 36,
    "layer": null
   },
   {
    "at": "M",
-   "time": 13,
+   "time": 11,
    "orders": true,
    "over3d": true,
    "cls": "voy over3d",
@@ -34,16 +34,16 @@
    "units": 0,
    "order": "{\"type\":\"auto\"}",
    "specCam": "fleet",
-   "frames": 67,
+   "frames": 56,
    "layer": {
     "w": 1400,
     "h": 800,
-    "inked": 853
+    "inked": 936
    }
   },
   {
    "at": "2 s later",
-   "time": 19.8,
+   "time": 17.8,
    "orders": true,
    "over3d": true,
    "cls": "voy over3d",
@@ -56,11 +56,11 @@
    "units": 0,
    "order": "{\"type\":\"auto\"}",
    "specCam": "fleet",
-   "frames": 101,
+   "frames": 90,
    "layer": {
     "w": 1400,
     "h": 800,
-    "inked": 853
+    "inked": 936
    }
   },
   {
@@ -70,7 +70,7 @@
     "x": 919.2000122070312,
     "y": 389.1000061035156
    },
-   "time": 21.8,
+   "time": 19.5,
    "orders": true,
    "over3d": true,
    "cls": "voy over3d",
@@ -83,17 +83,17 @@
    "units": 1,
    "order": "{\"type\":\"auto\"}",
    "specCam": "fleet",
-   "frames": 111,
+   "frames": 99,
    "layer": {
     "w": 1400,
     "h": 800,
-    "inked": 314
+    "inked": 2069
    }
   },
   {
    "at": "move button",
    "btn": true,
-   "time": 23.8,
+   "time": 21,
    "orders": true,
    "over3d": true,
    "cls": "voy over3d",
@@ -106,16 +106,16 @@
    "units": 1,
    "order": "{\"type\":\"auto\"}",
    "specCam": "fleet",
-   "frames": 120,
+   "frames": 107,
    "layer": {
     "w": 1400,
     "h": 800,
-    "inked": 314
+    "inked": 2069
    }
   },
   {
    "at": "tap on the view",
-   "time": 25.8,
+   "time": 23,
    "orders": true,
    "over3d": true,
    "cls": "voy over3d",
@@ -128,16 +128,16 @@
    "units": 1,
    "order": "{\"type\":\"auto\"}",
    "specCam": "fleet",
-   "frames": 130,
+   "frames": 117,
    "layer": {
     "w": 1400,
     "h": 800,
-    "inked": 793
+    "inked": 2548
    }
   },
   {
    "at": "1.5 s after the order",
-   "time": 30.5,
+   "time": 27.8,
    "orders": true,
    "over3d": true,
    "cls": "voy over3d",
@@ -150,16 +150,16 @@
    "units": 1,
    "order": "{\"type\":\"auto\"}",
    "specCam": "fleet",
-   "frames": 154,
+   "frames": 140,
    "layer": {
     "w": 1400,
     "h": 800,
-    "inked": 772
+    "inked": 2546
    }
   },
   {
    "at": "closed",
-   "time": 33.8,
+   "time": 30.8,
    "orders": false,
    "over3d": false,
    "cls": "voy",
@@ -172,11 +172,11 @@
    "units": 1,
    "order": "{\"type\":\"auto\"}",
    "specCam": "fleet",
-   "frames": 171,
+   "frames": 156,
    "layer": {
     "w": 1400,
     "h": 800,
-    "inked": 749
+    "inked": 2497
    }
   }
  ]
