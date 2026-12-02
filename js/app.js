@@ -8225,7 +8225,7 @@ function trialCardHTML(side){
 // v21 The fixed pads (60 m, 4 km) suit ships; under 200 m they shrink with the length, so a starfighter's camera sits a few lengths away.
 const trialCamPad=L=>C.clamp(L/200,.02,1);
 // 2026-12-02 (high-effort review) How far the wheel, a pinch or the pad may pull the eye back: 400 km, or as far as the fleet view reaches.
-const trialZoomMax=()=>Math.max(400000,trial.on&&trial.spectate&&trial.specCam==='fleet'?(trial.fleetSpan||0)*12:0);
+function trialZoomMax(){return Math.max(400000,trial.on&&trial.spectate&&trial.specCam==='fleet'?(trial.fleetSpan||0)*12:0);}
 const trialCamRange=r=>{const L=trial.spectate&&trial.camLen?trial.camLen:trial.p.len,k=trialCamPad(L);return C.clamp(r,L*.45+60*k,trial.spectate?Math.max(L*12+6000*k,60000*k,trial.specCam==='fleet'?(trial.fleetSpan||0)*12:0/* 2026-12-02 the fleet view pulls back as far as the fleet is spread */):L*10+4000*k);};
 // Runtime wing state is independent of the saved design. A flown battle ship uses
 // its battle state so heat, damage jams and manual orders have one source of truth.
