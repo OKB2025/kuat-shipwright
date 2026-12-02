@@ -12837,7 +12837,7 @@ function voyClose() {
 }
 function voyShow(screen) {
  if (screen === 'setup' || (screen === 'ops' && !voy.opsWin)) voyOver3D(false);/* 2026-12-02 over the 3D view: the command panel of the watched system, or the operational map as a window (voy.opsWin); every other screen takes the whole display (regression review) */
- $('#voyage').classList.toggle('opswin', !!voy.over3d && screen === 'ops');
+ voy.opsWin = !!voy.over3d && screen === 'ops';/* (regression review) the map window is a state of this screen, never a value left over */$('#voyage').classList.toggle('opswin', voy.opsWin);
  if (fed.open && (screen === 'setup' ? fed.src?.g : fed.src?.tg)) voyFedClose();
  voy.screen = screen;for (const id of ['voySetup', 'voyMapScreen']) $('#' + id).hidden = true;$('#voySheet').hidden = true;
  if (screen === 'setup') { $('#voySetup').hidden = false; voyRenderSetup(); }
@@ -13878,7 +13878,7 @@ function voyRenderHud() {
  <div class="vh-speed seg" role="group" aria-label="時間の速さ">${VOY_SPEEDS.map(v => `<button type="button" data-vspeed="${v}" aria-pressed="${voy.speed === v}">${v ? v + '×' : '❚❚'}</button>`).join('')}</div>
  <div class="vh-str"><span>戦力</span><i><em style="width:${pct(ownNow, own.initial)}%"></em></i><small>自軍 ${pct(ownNow, own.initial)}%</small><small class="foe">敵（推定） ${foeKnown ? Math.round(foeKnown) : '不明'}</small></div>
  ${voySupplyHud(own)}
- <div class="vh-r">${alert ? `<button type="button" class="btn sm warn" data-vgo="tac:${voy.battleAlert}">交戦中：${esc(S.systems[voy.battleAlert].name)}</button>` : ''}<div class="seg vh-maps" role="group" aria-label="地図"><button type="button" data-vgo="ops" aria-pressed="${!tac}">作戦図</button><button type="button" ${tsys != null ? `data-vgo="tac:${tsys}"` : 'disabled'} aria-pressed="${tac}">戦術図</button></div>${v3 ? '<button type="button" class="btn sm primary vh-3d" data-vgo="3d" title="地図を閉じて3D視点に戻る（M）">3D視点</button>' : ''}<button type="button" class="btn sm ghost" data-vgo="side" aria-pressed="${voy.side}">一覧</button><button type="button" class="btn sm ghost" data-vgo="quit">終了</button></div>`;
+ <div class="vh-r">${alert ? `<button type="button" class="btn sm warn" data-vgo="tac:${voy.battleAlert}">交戦中：${esc(S.systems[voy.battleAlert].name)}</button>` : ''}<div class="seg vh-maps" role="group" aria-label="地図"><button type="button" data-vgo="ops" aria-pressed="${!tac}">作戦図</button><button type="button" ${tsys != null ? `data-vgo="tac:${tsys}"` : 'disabled'} aria-pressed="${tac}">${voyCan3D() ? '艦隊指揮' : '戦術図'}</button></div>${v3 ? '<button type="button" class="btn sm primary vh-3d" data-vgo="3d" title="地図を閉じて3D視点に戻る（M）">3D視点</button>' : ''}<button type="button" class="btn sm ghost" data-vgo="side" aria-pressed="${voy.side}">一覧</button><button type="button" class="btn sm ghost" data-vgo="quit">終了</button></div>`;
  // Morphed in place, so a button stays the same node while the clock ticks and a tap on it lands.
  if (el.dataset.html !== html) { const t = document.createElement('div'); t.innerHTML = html; voyMorph(el, t); el.dataset.html = html; }
 }
@@ -13965,7 +13965,7 @@ function voyBoardCmd(arg) {
 function voyRenderSide(tick) {
  const el = $('#voySide'), w = voy.w;if (!el || !w) return;if (fed.open) { el.hidden = true; return; }el.hidden = !voy.side;if (!voy.side) return;
  if (tick && voy.sidePause) return;
- const html0 = (voy.over3d ? voy.screen === 'ops' ? `<div class="vs-winbar"><b>作戦マップ</b><span><button type="button" class="btn sm" data-vgo="cmdwin">艦隊指揮</button><button type="button" class="btn sm" data-vgo="fullops">全画面</button><button type="button" class="btn sm" data-vgo="3d" aria-label="作戦マップの窓を閉じる">閉じる</button></span></div>` : `<div class="vs-winbar"><b>艦隊指揮</b><span><button type="button" class="btn sm" data-vgo="ops">作戦マップ</button><button type="button" class="btn sm" data-vgo="fulltac">戦術図</button><button type="button" class="btn sm" data-vgo="3d" aria-label="艦隊指揮の窓を閉じる">閉じる</button></span></div>` : '') + (voy.screen === 'tac' ? voyTacSide() : voyOpsSide()), html = voy.over3d ? html0.replace('移動先を地図でタップ', '移動先を画面でタップ') : html0;
+ const html0 = (voy.over3d ? voy.screen === 'ops' ? `<div class="vs-winbar"><b>作戦マップ</b><span><button type="button" class="btn sm" data-vgo="cmdwin">艦隊指揮</button><button type="button" class="btn sm" data-vgo="fullops">全画面</button><button type="button" class="btn sm" data-vgo="3d" aria-label="作戦マップの窓を閉じる">閉じる</button></span></div>` : `<div class="vs-winbar"><b>艦隊指揮</b><span><button type="button" class="btn sm" data-vgo="ops">作戦マップ</button><button type="button" class="btn sm" data-vgo="3d" aria-label="艦隊指揮の窓を閉じる">閉じる</button></span></div>` : '') + (voy.screen === 'tac' ? voyTacSide() : voyOpsSide()), html = voy.over3d ? html0.replace('移動先を地図でタップ', '移動先を画面でタップ') : html0;
  if (el.dataset.html !== html) { const t = document.createElement('div'); t.innerHTML = html; voyMorph(el, t); el.dataset.html = html; }
 }
 // Brings a's children in line with b's, keeping every node that is still the
@@ -14089,7 +14089,7 @@ function voySysCard(s) {
   ${mine.length ? `<p>自軍：${mine.map(h => esc(h.name)).join('・')}</p>` : ''}${c.length ? `<p class="foe">敵：${c.map(x => `${x.exact ? x.ships : '約' + x.ships} 隻（${voyClock(w.time - x.time)} 前）`).join('・')}</p>` : ''}
   <p class="vs-sub">ここへ送る部隊</p><ul class="vs-send">${ctgs.map(x => { const eta = ctgEta(x); return `<li><div><b>${esc(x.name)}</b><small>${eta == null ? 'ジャンプ不能' : '全任務群の到着まで ' + voyClock(eta)}</small></div><button type="button" class="btn sm" data-vsendc="${x.id}" ${eta == null ? 'disabled' : ''}>合同で送る</button></li>`; }).join('')}${send.map(h => { const eta = R.etaTo(w, h.id, s.id); return `<li><div><b>${esc(h.name)}</b><small>${eta == null ? 'ジャンプ不能' : '到着まで ' + voyClock(eta)}</small></div><button type="button" class="btn sm" data-vsend="${h.id}" ${eta == null || h.transit || h.spool ? 'disabled' : ''}>送る</button></li>`; }).join('') || '<li class="muted">送れる部隊がありません</li>'}</ul>
   ${voyRaidHTML(s)}
-  ${w.battles.has(s.id) ? `<button type="button" class="btn sm warn" data-vgo="tac:${s.id}">戦術図</button>` : mine.length ? `<button type="button" class="btn sm" data-vgo="tac:${s.id}">戦術図（艦隊を動かす）</button>` : ''}</div>`;
+  ${w.battles.has(s.id) ? `<button type="button" class="btn sm warn" data-vgo="tac:${s.id}">${voyCan3D() && mine.length ? '艦隊指揮' : '戦術図'}</button>` : mine.length ? `<button type="button" class="btn sm" data-vgo="tac:${s.id}">${voyCan3D() ? '艦隊指揮（艦隊を動かす）' : '戦術図（艦隊を動かす）'}</button>` : ''}</div>`;
 }
 // v22 Cross-system strikes: our wings whose craft all have hyperdrives, sent from their carrier's system to strike
 // here; and those already on their way, striking here or coming back.
@@ -14481,7 +14481,7 @@ function voyGo(where) {
  if (where === 'side') { voy.side = !voy.side; voyRenderSide(); voyRenderHud(); setTimeout(voyMapResize, 30); return; }
  if (where === 'quit') { voyConfirmQuit(); return; }
  if (where.startsWith('tac:')) {
-  const sys = +where.slice(4);if (voy.over3d && sys !== trial.rts?.sys) voyOver3D(false);/* the window is the watched system's alone */if (voy.screen === 'tac' && voy.tac.sys === sys) return;voy.tac = {sys, c: [0, 0], mpp: 300, fitted: false};voy.cmd = null;voy.tab = 'ships';voy.sel.units = [];voy.sel.foe = null;voy.sel.dest = null;voy.split = false;
+  const sys = +where.slice(4);if (voyTac3D(sys)) return;if (voy.over3d && sys !== trial.rts?.sys) voyOver3D(false);/* the window is the watched system's alone */if (voy.screen === 'tac' && voy.tac.sys === sys) return;voy.tac = {sys, c: [0, 0], mpp: 300, fitted: false};voy.cmd = null;voy.tab = 'ships';voy.sel.units = [];voy.sel.foe = null;voy.sel.dest = null;voy.split = false;
   // The selected task group stays selected if it is in the battle; else the first of ours there.
   const g = voySelGroup(), c = voySelCtg();if (!(g && voyGroupIn(g, sys)) && !(!g && c && voyCtgGroups(c).some(x => voyGroupIn(x, sys)))) { const h = [...w.groups.values()].find(x => x.side === 0 && voyGroupIn(x, sys)); voy.sel.group = h?.id || null; voy.sel.ctg = h ? R.ctgOf(w, h)?.id || null : null; }
   voy.battleAlert = null;voyShow('tac');
@@ -14798,7 +14798,19 @@ function voy3DOrderLayer() {
 }
 const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 // The map window: choosing one of the player's task groups moves the 3D view to it (its flagship, wherever it is: in a system or under way).
-function voyOpsWinLook(gid) { const w = voy.w, g = w?.groups.get(gid);if (!g || g.side !== 0 || !voy3D()) return;const u = [w.units.get(g.flag), ...g.units.map(id => w.units.get(id))].find(x => x && R.alive(x));if (!u || u.id === trial.battle?.follow) return;voySpectateSwitch(u);voySpectateHudUpdate(true); }
+function voyOpsWinLook(gid) { const w = voy.w, g = w?.groups.get(gid);if (!g || g.side !== 0 || !voy3D() || voy.loading) return;const u = [w.units.get(g.flag), ...g.units.map(id => w.units.get(id))].find(x => x && R.alive(x));if (!u || u.id === trial.battle?.follow) return;voySpectateSwitch(u);voySpectateHudUpdate(true); }
+// 2026-12-03 The 2D tactical map is the reserve (user 2026-12-03「非常用として残す」: where the 3D view runs, the ways into the 2D tactical map go away; it opens
+// only when 3D cannot be shown). A system's tactical map asked for where 3D runs is answered by the 3D view on that system with its command window.
+// False: the caller goes on to the 2D map (no 3D; no ship of the player's there to put the view on; the window of the watched system itself being opened).
+function voyTac3D(sys) {
+ const w = voy.w;if (!w || voy.tac2D || !voyCan3D()) return false;
+ if (voy3D() && voy.over3d && sys === trial.rts?.sys) return false;
+ const us = R.systemUnits(w, sys).filter(u => u.side === 0 && R.alive(u) && !R.pendingWarp(u));if (!us.length) return false;
+ const g = voySelGroup(), u = (g && us.find(x => x.id === g.flag)) || us.find(x => w.groups.get(x.group)?.flag === x.id) || us[0];
+ const window3D = () => { if (voy3D() && trial.rts?.sys === sys) { voyOrdersClose(); voyOrdersOpen(); } };
+ if (voy3D()) { if (trial.jump?.follow) return false; if (trial.rts.sys !== sys || trial.battle?.follow == null || w.units.get(trial.battle.follow)?.sys !== sys) voySpectateSwitch(u); window3D(); return true; }
+ voyEnter3D(sys, u.id).then(ok => { if (ok) window3D(); else { voy.tac2D = true; try { voyGo('tac:' + sys); } finally { voy.tac2D = false; } } });return true;
+}
 // The command window over the 3D view (on), or the maps over the whole screen (off).
 function voyOver3D(on) { voy.over3d = !!on; if (!on) voy.opsWin = false; const el = $('#voyage'); el.classList.toggle('over3d', !!on); if (!on) el.classList.remove('opswin'); }
 // 3D視点: back to the view.

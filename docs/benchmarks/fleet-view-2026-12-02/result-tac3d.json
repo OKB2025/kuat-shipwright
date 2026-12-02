@@ -1,0 +1,203 @@
+{
+ "errors": [],
+ "steps": [
+  {
+   "at": "command window",
+   "on": true,
+   "spectate": true,
+   "rtsSys": 9,
+   "orders": true,
+   "over3d": true,
+   "opsWin": false,
+   "cls": "voy over3d",
+   "hidden": false,
+   "screen": "tac",
+   "tacSys": 9,
+   "mapShown": false,
+   "th": 3.142,
+   "ph": 0.8,
+   "opsC": [
+    250,
+    250
+   ],
+   "bar": "艦隊指揮 作戦マップ 閉じる",
+   "hudTac": "艦隊指揮"
+  },
+  {
+   "at": "map window",
+   "on": true,
+   "spectate": true,
+   "rtsSys": 9,
+   "orders": true,
+   "over3d": true,
+   "opsWin": true,
+   "cls": "voy over3d opswin",
+   "hidden": false,
+   "screen": "ops",
+   "tacSys": 9,
+   "mapShown": true,
+   "th": 3.142,
+   "ph": 0.8,
+   "opsC": [
+    250,
+    250
+   ],
+   "bar": "作戦マップ 艦隊指揮 全画面 閉じる",
+   "hudTac": "艦隊指揮"
+  },
+  {
+   "at": "drag outside the map window (3D)",
+   "on": true,
+   "spectate": true,
+   "rtsSys": 9,
+   "orders": true,
+   "over3d": true,
+   "opsWin": true,
+   "cls": "voy over3d opswin",
+   "hidden": false,
+   "screen": "ops",
+   "tacSys": 9,
+   "mapShown": true,
+   "th": 4.222,
+   "ph": 0.62,
+   "opsC": [
+    250,
+    250
+   ],
+   "bar": "作戦マップ 艦隊指揮 全画面 閉じる",
+   "hudTac": "艦隊指揮"
+  },
+  {
+   "at": "drag inside the map window",
+   "on": true,
+   "spectate": true,
+   "rtsSys": 9,
+   "orders": true,
+   "over3d": true,
+   "opsWin": true,
+   "cls": "voy over3d opswin",
+   "hidden": false,
+   "screen": "ops",
+   "tacSys": 9,
+   "mapShown": true,
+   "th": 4.222,
+   "ph": 0.62,
+   "opsC": [
+    250,
+    250
+   ],
+   "bar": "作戦マップ 艦隊指揮 全画面 閉じる",
+   "hudTac": "艦隊指揮"
+  },
+  {
+   "at": "full operations map",
+   "on": true,
+   "spectate": true,
+   "rtsSys": 9,
+   "orders": true,
+   "over3d": false,
+   "opsWin": false,
+   "cls": "voy",
+   "hidden": false,
+   "screen": "ops",
+   "tacSys": 9,
+   "mapShown": true,
+   "th": 4.222,
+   "ph": 0.62,
+   "opsC": [
+    390,
+    229
+   ],
+   "bar": "",
+   "hudTac": "艦隊指揮"
+  },
+  {
+   "at": "the HUD's second map button",
+   "on": true,
+   "spectate": true,
+   "rtsSys": 9,
+   "orders": true,
+   "over3d": true,
+   "opsWin": false,
+   "cls": "voy over3d",
+   "hidden": false,
+   "screen": "tac",
+   "tacSys": 9,
+   "mapShown": false,
+   "th": 4.222,
+   "ph": 0.62,
+   "opsC": [
+    390,
+    229
+   ],
+   "bar": "艦隊指揮 作戦マップ 閉じる",
+   "hudTac": "艦隊指揮"
+  },
+  {
+   "at": "Esc",
+   "on": true,
+   "spectate": true,
+   "rtsSys": 9,
+   "orders": false,
+   "over3d": false,
+   "opsWin": false,
+   "cls": "voy",
+   "hidden": true,
+   "screen": "tac",
+   "tacSys": 9,
+   "mapShown": true,
+   "th": 4.222,
+   "ph": 0.62,
+   "opsC": [
+    390,
+    229
+   ],
+   "bar": "艦隊指揮作戦マップ閉じる",
+   "hudTac": "艦隊指揮"
+  },
+  {
+   "at": "renderer lost",
+   "on": true,
+   "spectate": true,
+   "rtsSys": 9,
+   "orders": false,
+   "over3d": false,
+   "opsWin": false,
+   "cls": "voy",
+   "hidden": true,
+   "screen": "tac",
+   "tacSys": 9,
+   "mapShown": true,
+   "th": 4.222,
+   "ph": 0.62,
+   "opsC": [
+    390,
+    229
+   ],
+   "bar": "艦隊指揮作戦マップ閉じる",
+   "hudTac": "艦隊指揮"
+  },
+  {
+   "at": "tactical map asked for with the renderer lost",
+   "on": true,
+   "spectate": true,
+   "rtsSys": 9,
+   "orders": true,
+   "over3d": false,
+   "opsWin": false,
+   "cls": "voy",
+   "hidden": false,
+   "screen": "tac",
+   "tacSys": 9,
+   "mapShown": true,
+   "th": 4.222,
+   "ph": 0.62,
+   "opsC": [
+    390,
+    229
+   ],
+   "bar": "",
+   "hudTac": "戦術図"
+  }
+ ]
+}
