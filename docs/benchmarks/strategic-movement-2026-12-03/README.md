@@ -318,3 +318,22 @@
 この修正後：`fighter-attack-runs` 8/8、`raid-regressions` 6/6、`strategic-squad-flight` 3/3。`fighter-air-superiority` 8 本目と `fighter-auto-integration` 3 本目の失敗は第 2 段の全テストと同じ名前（変更前から）。`ip-trace.cjs` の出力は修正前と同一。
 
 不足している証拠（未取得）：外へ回っている間に目標・進入方向を変えた時や、呼び戻して同じ目標へ再出撃した時のトレース。旋回の損失だけを切り分けるテスト。追撃（最高速度）の経路のテスト。`turnRate` の無い古い保存性能（1.3 rad/s のまま）。ジャンプ前の回頭への影響。格闘戦・点防御の集計と AI の出撃計画の変更前後の比較。ブラウザでの確認。
+
+### 第 3 段 a の全テスト（再生成後、8c3fa798）
+
+`/tmp/ks-verify/scripts/regen-and-test.sh /tmp/ks-verify/20261203-move3-regen "Strategic movement, stage 3 a: regenerate"`（b88d2332 から再生成 → 8c3fa798 → 全テスト）。
+
+| | ファイル | 通過 | 失敗 |
+| --- | --- | --- | --- |
+| 第 2 段（d8100077、比較の基準） | 610 | 3,596 | 537 |
+| 第 3 段 a（8c3fa798） | 611 | 3,604 | 535 |
+
+失敗したテストの名前を 1 本ずつ比べた結果、違いは次の 3 件だけ（新しい失敗は無い）：
+
+- `fleet-commit-twice` 4 本目：基準では失敗、今回は通過（テストの設定を直した 69885770 の効果。理由は第 2 段の節に記録済み）。
+- `hull-outer-surface-contact`：基準ではメモリ不足で強制終了、今回は 4/4 通過。
+- `strategic-squad-flight`：新しいテスト、3/3 通過。
+
+`node scripts/update-asset-manifest.cjs --check` は終了コード 0。`data/fleet.js` を第 2 段のものと値ごとに比べると、29 設計で変わったのはハッシュ（`model.modelKey`・`preparedFigures`・`preparedBlueprint` の 95 か所）だけで、艦の性能値は同じ。
+
+未実施：ブラウザでの確認（第 3 段 b と合わせて行う）。
