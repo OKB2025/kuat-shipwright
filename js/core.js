@@ -124044,12 +124044,14 @@ function passClear(u){return CRAFT_PASS.clear;}/* just off the hull: inside the 
 // dash: {point,speed} flies at a point at a speed instead of fighting t (fleetTick's dash branch with the caller's speed).
 // Returns {pos,velocity,yaw,att,angle,need}: where it is after dt, the angle its bow swung, and the share of its thrust it asked for.
 function craftFightStep(u,t,pass,dt,motion,mates=null,steer=null,dash=null){
+ // no power to the engines or from the reactor: it drifts, as fleetTick has it before its dogfight branch
+ if(powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0){const m=integratePropulsionMotion(u,[...(u.velocity||[0,0,0])],[0,0,0],dt),f=u.att?.f||[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)];return {pos:add(u.pos,m.displacement),velocity:m.velocity,yaw:u.yaw,att:{f:[...f],up:[...(u.att?.up||[0,1,0])]},angle:0,need:0};}
  const acc=Math.max(0,motion?.acc||0),turn=motion?.turn??1,nominalTurn=motion?.nominalTurn??(u.p.turnRate||0)*craftTurnSupport(u),v0=[...(u.velocity||[0,0,0])];
  let dest=dash?dash.point:dogfightAim(u,t,pass,dt,mates);if(steer)dest=steer(dest);
  const pullRate=craftVectorTurn(u)?nominalTurn*turn:Math.min(nominalTurn*turn,turnRateAt(acc,len(v0))),A=!dash&&pass.barrel>0?craftBarrelStep(u,pullRate,pass.barrelDir||1,dt):craftAttitudeStep(u,u,dest,pullRate,dt),d=len(sub(dest,u.pos));
  let want=mul(A.f,dash?dash.speed:dogfightSpeed(u,t,0,d)),accLeft=acc;
  if(A.angle>0){const side=len(v0)*A.angle/dt;accLeft=Math.sqrt(Math.max(0,acc*acc-side*side));const k=Math.exp(-.5*TURN_BLEED.craft*A.angle);v0[0]*=k;v0[1]*=k;v0[2]*=k;}
- const after={...u,att:{f:A.f,up:A.up},yaw:Math.atan2(A.f[2],A.f[0])},vectored=craftVectorTurn(u),required=vectored?mul(A.f,clamp((len(want)-dot(v0,A.f))/Math.max(1e-6,dt),0,accLeft)):propulsionTargetAcceleration(after,v0,want,dt),need=len(required),applied=vectored?required:mul(required,Math.min(1,accLeft/Math.max(1e-12,need))),m=integratePropulsionMotion(after,v0,applied,dt);
+ const after=Object.assign(Object.create(Object.getPrototypeOf(u)),u,{att:{f:A.f,up:A.up},yaw:Math.atan2(A.f[2],A.f[0])})/* keeps what u inherits (a strategic craft is a view on its squadron's drive: grid, heat, fuel) */,vectored=craftVectorTurn(u),required=vectored?mul(A.f,clamp((len(want)-dot(v0,A.f))/Math.max(1e-6,dt),0,accLeft)):propulsionTargetAcceleration(after,v0,want,dt),need=len(required),applied=vectored?required:mul(required,Math.min(1,accLeft/Math.max(1e-12,need))),m=integratePropulsionMotion(after,v0,applied,dt);
  return {pos:add(u.pos,m.displacement),velocity:m.velocity,yaw:after.yaw,att:after.att,angle:A.angle,need:Math.max(motion?.acc0>0?need/motion.acc0:0,A.need)};
 }
 function passFighter(u,t){if(craftUnit(u))return true;if(transportUnit(u))return false;const L=u?.p?.len||0;return L>0&&L<=COMBAT.smallShip&&!!t?.p&&(t.p.len||0)<=COMBAT.smallShip&&!(u.p.sw?.length);}
@@ -132692,7 +132694,7 @@ const shipToWorld = (u, v) => { const c = Math.cos(u.yaw), s = Math.sin(u.yaw); 
 // wear each squadron down by itself.
 const WING_PHASE = {docked: '艦内', form: '発艦・集合', go: '進撃', run: '攻撃航過', egress: '離脱', on: '任務中', return: '帰還', hyper: 'ハイパースペース'};
 function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
- const sq = [];for (const s of w.squads.values()) if (s.sys === sys && s.state !== 'lost' && s.state !== 'stranded') sq.push(s);
+ const sq = [];for (const s of w.squads.values()) if (s.sys === sys) { if (s.state !== 'lost' && s.state !== 'stranded') sq.push(s); else if (s.ind) s.ind = null;/* 2026-12-03 lost with its carrier while in pieces */ }
  if (!sq.length) return;
  for (const s of sq) { squadSlots(s); if (s.ind && (s.state !== 'out' || s.ops || !(s.n > 0))) squadRejoin(s);/* 2026-12-03 stage 3 b: sent home (or onto a rail) since the last step, it flies as one again before it is steered */ }
  if (w.craftRuns?.length && w.time - w.craftRuns[0].t > 10) w.craftRuns = w.craftRuns.filter(x => w.time - x.t <= 10);
@@ -132717,7 +132719,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
    if (s.state === 'docked') { if (home) s.pos = [...home.pos]; if (s.t > 0) s.t -= dt; continue; }
    if (s.state === 'return' && (s.raid || s.follow)) {if(s.hyperPreparing)squadHyperspaceAdvance(w,s,s.hyperRoute,dt);else steer(s, add(s.pos, scale(s.h, 5000)), sqHomeSpeed(s), dt); continue; }
    // v23 Home through a hatch mouth (squadHome): lined up on it, in single file, aboard once the last craft is in.
-   if (s.state === 'return') { if (!home || home.dead || home.sys !== sys) { if(followCarrier(w,s,sys))continue;s.state = 'lost'; s.lostN = (s.lostN || 0) + s.n; s.n = 0; s.slots = []; s.ops = null; continue; } squadHome(w, s, home, dt, hk); continue; }
+   if (s.state === 'return') { if (!home || home.dead || home.sys !== sys) { if(followCarrier(w,s,sys))continue;s.state = 'lost'; s.ind = null; s.lostN = (s.lostN || 0) + s.n; s.n = 0; s.slots = []; s.ops = null; continue; } squadHome(w, s, home, dt, hk); continue; }
    if (s.ops?.k === 'launch') launchStep(w, s, byId.get(s.ops.u));
   }
   const all = list.filter(s => s.state === 'out' && s.n > 0);
@@ -132875,7 +132877,7 @@ function squadSlots(s) {
 // hull; by: the ship), 'ship' (aboard its carrier when it was lost) or 'behind' (left outside when it jumped).
 function craftDown(w, sys, s, id, why, by) {
  if (!s || !(s.n > 0)) return false;const sl = squadSlots(s);let i = id != null ? sl.indexOf(id) : -1;if(id!=null&&i<0)return false;if (i < 0) i = Math.min(sl.length - 1, Math.floor(w.rand() * sl.length));
- const cid = sl.splice(i, 1)[0];s.n = sl.length;s.lostN = (s.lostN || 0) + 1;
+ const cid = sl.splice(i, 1)[0];s.n = sl.length;s.lostN = (s.lostN || 0) + 1;if (s.ind) s.ind = s.ind.filter(q => q.id !== cid);
  // Keep rescue outcomes off the combat RNG, so escape seats cannot change the next hit or kill.
  const c=CRAFT[s.craft],crew=Math.max(0,Math.round(c?.systems?.crew??c?.crew??0)),eject=['air','pd','hull'].includes(why)||why==null,survival=eject&&c?.systems?.managed?clamp(c.systems.ejectionSurvival||0,0,1):0,expected=crew*survival;
  let h=2166136261;const token=(w.seed??0)+'|'+s.id+'|'+cid+'|'+s.lostN;for(let j=0;j<token.length;j++)h=Math.imul(h^token.charCodeAt(j),16777619);
@@ -132925,7 +132927,7 @@ function squadPlaces(s) {
 }
 function squadBreak(w, s) { s.ind = squadPlaces(s).map(q => ({...q, st: {}, foe: null})); s.indQuiet = 0; s.indPick = -1e9; }
 function squadMean(s) { const L = s.ind;if (!L?.length) return;let p = [0, 0, 0], v = [0, 0, 0], f = [0, 0, 0];for (const q of L) { p = add(p, q.pos); v = add(v, q.vel); f = add(f, q.f); } const k = 1 / L.length;s.pos = scale(p, k);s.vel = scale(v, k);s.h = len(v) * k > 1 ? norm(v) : len(f) > 1e-6 ? norm(f) : s.h; }
-function squadRejoin(s) { squadMean(s); s.ind = null; s.indQuiet = 0; }
+function squadRejoin(s) { const L = s.ind, sp = L?.length ? L.reduce((n, q) => n + len(q.vel), 0) / L.length : 0;squadMean(s);if (sp > 1 && len(s.vel) > 1) s.vel = scale(norm(s.vel), sp);/* the formation goes on at its craft's average speed, along their average way: craft turning every way average to almost no velocity, and the squadron would stop dead (review 2026-12-03) */ s.ind = null; s.indQuiet = 0; }
 function airFight(w, sys, sq, dt) {
  for (const s of sq) if (s.ind && (s.state !== 'out' || s.ops || !(s.n > 0))) squadRejoin(s);
  const air = sq.filter(s => s.state === 'out' && s.n > 0 && !s.ops), R2 = AIR_FIGHT.range ** 2, d2 = (a, b) => { const x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return x * x + y * y + z * z; }, near = (s, k) => air.some(e => e.side !== s.side && d2(e.pos, s.pos) <= R2 * k * k);
@@ -132941,12 +132943,12 @@ function airFight(w, sys, sq, dt) {
    l = (s.ind || squadPlaces(s)).map(q => { const u = Object.create(d || null); u.id = s.id + '#' + q.id; u.cid = q.id; u.sq = s; u.p = ip || {len: 10, cls: {craft: true}}; u.pos = q.pos.slice(); u.velocity = q.vel.slice(); u.yaw = q.yaw; u.att = {f: q.f.slice(), up: q.up.slice()}; u.team = s.side; return u; });units.set(s.id, l);return l; };
  const reach2 = (AIR_FIGHT.range * AIR_FIGHT.leave + 1500) ** 2, byKey = new Map(), taken = new Map(), find = foe => { if (!foe) return null; let u = byKey.get(foe.sq + '#' + foe.id); if (u === undefined) { const e = w.squads.get(foe.sq); u = e && air.includes(e) && e.side !== undefined ? unitsOf(e).find(x => x.cid === foe.id) || null : null; byKey.set(foe.sq + '#' + foe.id, u); } return u; };
  for (const s of broken) for (const q of s.ind) { if (q.foe && !find(q.foe)) q.foe = null; }
- for (const s of broken) { const pick = w.time - (s.indPick ?? -1e9) >= AIR_FIGHT.every - 1e-9;if (pick) { s.indPick = w.time; for (const q of s.ind) q.foe = null; } }
+ for (const s of broken) { const pick = w.time - (s.indPick ?? -1e9) >= AIR_FIGHT.every - 1e-9;if (pick) { s.indPick = w.time; for (const q of s.ind) { q.was = q.foe; q.foe = null; } } }
  for (const s of broken) for (const q of s.ind) if (q.foe) { const k = q.foe.sq + '#' + q.foe.id; taken.set(k, (taken.get(k) || 0) + 1); }
  for (const s of broken) { let foes = null;
   for (const q of s.ind) { if (q.foe) continue;if (!foes) { foes = []; for (const e of air) if (e.side !== s.side && d2(e.pos, s.pos) <= reach2) for (const u of unitsOf(e)) foes.push(u); }
    let best = null, score = Infinity;for (const u of foes) { const v = Math.sqrt(d2(u.pos, q.pos)) * (1 + AIR_FIGHT.crowd * (taken.get(u.id) || 0)); if (v < score) { score = v; best = u; } }
-   if (best) { q.foe = {sq: best.sq.id, id: best.cid}; q.st = {}; taken.set(best.id, (taken.get(best.id) || 0) + 1); } } }
+   if (best) { if (!(q.was && q.was.sq === best.sq.id && q.was.id === best.cid)) q.st = {};/* the same foe again: the fight goes on as it stood (rolls, breaks, circle), as fleetTick keeps u.pass */ q.foe = {sq: best.sq.id, id: best.cid}; taken.set(best.id, (taken.get(best.id) || 0) + 1); } } }
  const on = new Map();for (const s of broken) { const mine = unitsOf(s); s.ind.forEach((q, i) => { if (!q.foe) return; const k = q.foe.sq + '#' + q.foe.id; let l = on.get(k + '|' + s.side); if (!l) on.set(k + '|' + s.side, l = []); l.push(mine[i]); }); }
  const hurt = [];
  for (const s of broken) { const c = CRAFT[s.craft], mine = unitsOf(s), base = squadPropulsion(s, 1, dt), motion = {acc: base.acc, acc0: base.acc0, turn: base.turn, nominalTurn: sqTurnRate(s)}, cruise = sqCruise(s);let ask = 0, fired = null, shots = 0;
@@ -133122,7 +133124,7 @@ function launchRail(u, m) {
  if (!tb) return {exit: RULES.exitD, off: 0};
  const off = (e0[1] >= (tb[0] + tb[1]) / 2 ? tb[0] + M : tb[1] - M) - e0[1];let ray = Infinity;
  for (let d = RULES.exitD + 20, end = RULES.exitD + Math.abs(off) + 20; d <= end; d += 20) if (!inside(add(m.p, m.n, d))) { ray = d; break; }
- return ray - RULES.exitD <= Math.abs(off) ? {exit: ray, off: 0} : {exit: RULES.exitD, off};
+ return ray <= Math.hypot(RULES.exitD, off) ? {exit: ray, off: 0} : {exit: RULES.exitD, off};
 }
 // A squadron coming home flies to the gate of the mouth it gets aboard soonest (RULES.gateD out along its normal),
 // holds there with the carrier while the mouth is busy (or its doors open), then comes in single file at the mouth's
@@ -133231,7 +133233,7 @@ function lostToGravity(w, sys, u) { u.dead = true;u.fate = 'fall';u.velocity = [
 // Aircraft unable to follow a departing carrier are written off. Craft with a
 // usable independent drive take followCarrier's route instead.
 function craftLostBehind(w, s, sys) {
- const n = Math.ceil(s.n);s.lostN = (s.lostN || 0) + s.n;s.n = 0;s.state = 'lost';s.slots = [];
+ const n = Math.ceil(s.n);s.lostN = (s.lostN || 0) + s.n;s.n = 0;s.state = 'lost';s.ind = null;s.slots = [];
  if (n > 0) { blog(w, sys, `${s.name}：母艦がハイパースペースに入り帰還できず全機喪失（${n} 機）`, {side: s.side}); event(w, `${s.name} 全機喪失（母艦の離脱に間に合わず）`, {side: s.side, sys}); }
 }
 // Out of battle, craft still in the air fly home and land; those whose carrier
@@ -134283,7 +134285,7 @@ function raidDepart(w, wing, here, dt=TICK) {
 function raidHome(w, wing) {
  const r = wing.raid, home = w.units.get(wing.home), sq = r.squads.map(id => w.squads.get(id)).filter(s => s && s.state === 'raid' && s.n > 0), at = r.phase === 'wait' ? r.at : r.dest;
  if (!sq.length) { wing.raid = null; wing.phase = 'docked'; return; }
- if (!home || !alive(home)) { let n = 0; for (const s of sq) { n += Math.ceil(s.n); s.lostN = (s.lostN || 0) + s.n; s.n = 0; s.state = 'lost'; s.slots = []; s.raid = null; } wing.raid = null; wing.phase = 'docked'; event(w, `${wing.name}：帰還する母艦を失い全機喪失（${n} 機）`, {side: wing.side}); return; }
+ if (!home || !alive(home)) { let n = 0; for (const s of sq) { n += Math.ceil(s.n); s.lostN = (s.lostN || 0) + s.n; s.n = 0; s.state = 'lost'; s.ind = null; s.slots = []; s.raid = null; } wing.raid = null; wing.phase = 'docked'; event(w, `${wing.name}：帰還する母艦を失い全機喪失（${n} 機）`, {side: wing.side}); return; }
  if (home.sys != null && home.sys === at) {
   // v23 They drop out off the carrier's beam and come aboard through its hatches like any squadron coming home.
   sq.forEach((s, i) => { s.state = 'return'; s.sys = home.sys; s.pos = add(home.pos, shipToWorld(home, [-(home.p.len || 500) * .3, 1500 + 250 * (i % 2), (home.p.width || 300) + 5000 + (i - (sq.length - 1) / 2) * 800])); s.h = norm(sub(home.pos, s.pos)); s.vel = [0, 0, 0]; s.raid = null; s.runs = 0; s.hurt = 0; s.warpIn = w.time; s.ops = null; s.landM = null; s.runOn = null; });

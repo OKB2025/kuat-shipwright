@@ -66,3 +66,37 @@ test('squadrons launched by the Imperial I\'s recessed hangar door and the Subju
   for(let s=0;s<40;s+=.25){const on=!!q.ops;R.tick(w,.25);if(q.state==='out')out=true;if(on&&!q.ops&&ended==null){ended=s;const l=C.hullLocal(t,q.pos),tb=C.hullTB(C.hullShape(t.p),l,0);assert.ok(!tb||l[1]>tb[0]||l[1]<tb[1],design+': off the rail at '+l.map(x=>x.toFixed(0))+', hull there '+tb);}}
   assert.ok(out&&ended!=null,design+' launched');assert.equal(q.n,12,design+' lost none: '+JSON.stringify(q.downs||[]));}
 });
+
+// Review 2026-12-03 (physics-reviewer FAIL 1): the look for a foe every AIR_FIGHT.every seconds must not start the fight over when it
+// finds the same foe (fleetTick keeps u.pass: rolls, breaks, the circle). Also: the list of craft follows every loss at once, and a
+// squadron called home, or whose carrier is lost, is not left in pieces.
+test('a craft that keeps its foe keeps its fight; the craft list follows losses, recalls and the loss of the carrier',()=>{
+ const {w,u,sq}=meet([{craft:'xwing',n:12,wingNo:1}],[{craft:'tie_ln',n:12,wingNo:1}]);let kept=0,fresh=0,across=0,rolls=0;const key=c=>c.foe?c.foe.sq+'#'+c.foe.id:null;
+ for(let s=0;s<140;s+=.25){const before=new Map();for(const q of sq)if(q.ind)for(const c of q.ind)before.set(q.id+'#'+c.id,{foe:key(c),st:c.st,barrel:c.st?.barrel,pick:q.indPick});
+  R.tick(w,.25);
+  for(const q of sq)if(q.ind)for(const c of q.ind){const b=before.get(q.id+'#'+c.id);if(!b||!b.foe)continue;if(c.st?.barrel>0)rolls++;
+   if(key(c)===b.foe){kept++;assert.equal(c.st,b.st,`${q.craft} ${c.id} kept its foe at ${s}s and its fight was started over`);if(q.indPick!==b.pick)across++;}else fresh++;}
+  if(sq.every(q=>q.ind)&&across>40)break;}
+ assert.ok(kept>500&&across>40,`craft steps with the same foe: ${kept}, of them across a new look: ${across}`);
+ const a=sq.find(q=>q.side===0),b=sq.find(q=>q.side===1);assert.ok(a.ind&&b.ind,'both are in pieces for the rest of the test');
+ // a loss from outside the air fight (point defence, a ship's guns) with no craft named
+ const n=b.n;assert.equal(R.craftDown(w,b.sys,b,null,'pd',u.id),true);assert.equal(b.n,n-1);assert.equal(b.ind.length,b.n,'the craft brought down is off the list at once');
+ assert.equal(b.ind.map(c=>c.id).sort().join(),R.squadSlots(b).slice().sort().join());
+ // called home: one formation from the next step
+ const wing=w.wings.get(a.wing);assert.equal(R.orderWing(w,wing.id,{type:'standby'}),true);R.tick(w,.25);R.tick(w,.25);assert.ok(!a.ind,'the squadron called home flies as one ('+a.state+')');
+ // the carrier is lost with its squadron still in pieces
+ if(!b.ind){for(let i=0;i<40&&!b.ind;i++)R.tick(w,.25);}
+ const home=w.units.get(b.home);home.hp=0;home.dead=true;home.alive=false;for(let i=0;i<8;i++)R.tick(w,.25);
+ assert.ok(!b.ind||b.state==='out','a squadron whose carrier is lost is either still flying or not in pieces: '+b.state+' '+(b.ind?b.ind.length:0));
+});
+// Review 2026-12-03 (physics-reviewer 2): a strategic craft is a view on its squadron's drive (Object.create), so what it inherits
+// (heat, grid, fuel) must reach the step: with the drive shut down it drifts, as a fleet unit does.
+test('a craft whose drive is shut down drifts; a view on a unit steps as the unit itself',()=>{
+ const xs=C.buildDesign('craft_xwing'),p=C.fleetProfile(C.computeStats(xs),xs.name,xs),base=C.fleetUnit('a','craft_xwing',plain(p),0),foe=C.fleetUnit('b','craft_xwing',plain(p),1);
+ base.pos=[0,0,0];base.yaw=0;base.velocity=[250,0,40];foe.pos=[900,100,600];foe.yaw=2;foe.velocity=[-200,0,90];C.fleetBattle([base,foe],true);/* sets the units up (grid, heat) as a battle does */base.pos=[0,0,0];base.yaw=0;base.velocity=[250,0,40];foe.pos=[900,100,600];foe.yaw=2;foe.velocity=[-200,0,90];
+ const view=Object.create(base);view.pos=[0,0,0];view.velocity=[250,0,40];view.yaw=0;view.att={f:[1,0,0],up:[0,1,0]};
+ const P=()=>({target:'b',phase:'dogfight',side:0}),live=C.craftFightStep(view,foe,P(),.25,C.propulsionMotion(base)),own=C.craftFightStep({...base,att:{f:[1,0,0],up:[0,1,0]}},foe,P(),.25,C.propulsionMotion(base));
+ assert.ok(C.len(C.sub(live.velocity,own.velocity))<1e-9&&C.len(C.sub(live.pos,own.pos))<1e-9,'a view on a unit steps as the unit itself');assert.notEqual(live.att.up.join(),'0,1,0','it rolls onto its foe');
+ base.ht={...(base.ht||{}),online:false};const off=C.craftFightStep(view,foe,P(),.25,C.propulsionMotion(base)),drift=C.integratePropulsionMotion(base,[250,0,40],[0,0,0],.25);
+ assert.ok(C.len(C.sub(off.velocity,drift.velocity))<1e-9,'shut down, it drifts');assert.equal(off.angle,0);assert.equal(off.att.f.join(),'1,0,0');
+});
