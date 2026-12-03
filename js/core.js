@@ -124045,7 +124045,7 @@ function passClear(u){return CRAFT_PASS.clear;}/* just off the hull: inside the 
 // Returns {pos,velocity,yaw,att,angle,need}: where it is after dt, the angle its bow swung, and the share of its thrust it asked for.
 function craftFightStep(u,t,pass,dt,motion,mates=null,steer=null,dash=null){
  // no power to the engines or from the reactor: it drifts, as fleetTick has it before its dogfight branch
- if(powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0){const m=integratePropulsionMotion(u,[...(u.velocity||[0,0,0])],[0,0,0],dt),f=u.att?.f||[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)];return {pos:add(u.pos,m.displacement),velocity:m.velocity,yaw:u.yaw,att:{f:[...f],up:[...(u.att?.up||[0,1,0])]},angle:0,need:0};}
+ if(u.out||powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0){const m=integratePropulsionMotion(u,[...(u.velocity||[0,0,0])],[0,0,0],dt),f=u.att?.f||[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)];return {pos:add(u.pos,m.displacement),velocity:m.velocity,yaw:u.yaw,att:{f:[...f],up:[...(u.att?.up||[0,1,0])]},angle:0,need:0};}
  const acc=Math.max(0,motion?.acc||0),turn=motion?.turn??1,nominalTurn=motion?.nominalTurn??(u.p.turnRate||0)*craftTurnSupport(u),v0=[...(u.velocity||[0,0,0])];
  let dest=dash?dash.point:dogfightAim(u,t,pass,dt,mates);if(steer)dest=steer(dest);
  const pullRate=craftVectorTurn(u)?nominalTurn*turn:Math.min(nominalTurn*turn,turnRateAt(acc,len(v0))),A=!dash&&pass.barrel>0?craftBarrelStep(u,pullRate,pass.barrelDir||1,dt):craftAttitudeStep(u,u,dest,pullRate,dt),d=len(sub(dest,u.pos));
@@ -132943,12 +132943,12 @@ function airFight(w, sys, sq, dt) {
    l = (s.ind || squadPlaces(s)).map(q => { const u = Object.create(d || null); u.id = s.id + '#' + q.id; u.cid = q.id; u.sq = s; u.p = ip || {len: 10, cls: {craft: true}}; u.pos = q.pos.slice(); u.velocity = q.vel.slice(); u.yaw = q.yaw; u.att = {f: q.f.slice(), up: q.up.slice()}; u.team = s.side; return u; });units.set(s.id, l);return l; };
  const reach2 = (AIR_FIGHT.range * AIR_FIGHT.leave + 1500) ** 2, byKey = new Map(), taken = new Map(), find = foe => { if (!foe) return null; let u = byKey.get(foe.sq + '#' + foe.id); if (u === undefined) { const e = w.squads.get(foe.sq); u = e && air.includes(e) && e.side !== undefined ? unitsOf(e).find(x => x.cid === foe.id) || null : null; byKey.set(foe.sq + '#' + foe.id, u); } return u; };
  for (const s of broken) for (const q of s.ind) { if (q.foe && !find(q.foe)) q.foe = null; }
- for (const s of broken) { const pick = w.time - (s.indPick ?? -1e9) >= AIR_FIGHT.every - 1e-9;if (pick) { s.indPick = w.time; for (const q of s.ind) { q.was = q.foe; q.foe = null; } } }
+ for (const s of broken) { const pick = w.time - (s.indPick ?? -1e9) >= AIR_FIGHT.every - 1e-9;if (pick) { s.indPick = w.time; for (const q of s.ind) q.foe = null; } }
  for (const s of broken) for (const q of s.ind) if (q.foe) { const k = q.foe.sq + '#' + q.foe.id; taken.set(k, (taken.get(k) || 0) + 1); }
  for (const s of broken) { let foes = null;
   for (const q of s.ind) { if (q.foe) continue;if (!foes) { foes = []; for (const e of air) if (e.side !== s.side && d2(e.pos, s.pos) <= reach2) for (const u of unitsOf(e)) foes.push(u); }
    let best = null, score = Infinity;for (const u of foes) { const v = Math.sqrt(d2(u.pos, q.pos)) * (1 + AIR_FIGHT.crowd * (taken.get(u.id) || 0)); if (v < score) { score = v; best = u; } }
-   if (best) { if (!(q.was && q.was.sq === best.sq.id && q.was.id === best.cid)) q.st = {};/* the same foe again: the fight goes on as it stood (rolls, breaks, circle), as fleetTick keeps u.pass */ q.foe = {sq: best.sq.id, id: best.cid}; taken.set(best.id, (taken.get(best.id) || 0) + 1); } } }
+   if (best) { if (q.st?.foeKey !== best.id) q.st = {foeKey: best.id};/* the same foe again: the fight goes on as it stood (rolls, breaks, circle), as fleetTick keeps u.pass while its target is the same; any other foe starts it afresh */ q.foe = {sq: best.sq.id, id: best.cid}; taken.set(best.id, (taken.get(best.id) || 0) + 1); } } }
  const on = new Map();for (const s of broken) { const mine = unitsOf(s); s.ind.forEach((q, i) => { if (!q.foe) return; const k = q.foe.sq + '#' + q.foe.id; let l = on.get(k + '|' + s.side); if (!l) on.set(k + '|' + s.side, l = []); l.push(mine[i]); }); }
  const hurt = [];
  for (const s of broken) { const c = CRAFT[s.craft], mine = unitsOf(s), base = squadPropulsion(s, 1, dt), motion = {acc: base.acc, acc0: base.acc0, turn: base.turn, nominalTurn: sqTurnRate(s)}, cruise = sqCruise(s);let ask = 0, fired = null, shots = 0;
