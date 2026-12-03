@@ -1,0 +1,15 @@
+{"case":"turn 90","key":"cr90","speedBefore":224,"minSpeed":81,"lost":"63.7%","onCourseS":10.5,"speedThen":252,"speedAfter600":197}
+{"case":"jump","key":"cr90","dest":0,"turnDeg":103,"speedBefore":224,"minSpeed":0,"lost":"100%","speedAtBurst":0,"burstS":11.5}
+{"case":"jump","key":"cr90","dest":1,"turnDeg":103,"speedBefore":224,"minSpeed":0,"lost":"100%","speedAtBurst":0,"burstS":11.5}
+{"case":"jump","key":"cr90","dest":2,"turnDeg":103,"speedBefore":224,"minSpeed":0,"lost":"100%","speedAtBurst":0,"burstS":11.5}
+{"case":"jump","key":"cr90","dest":3,"turnDeg":103,"speedBefore":224,"minSpeed":0,"lost":"100%","speedAtBurst":0,"burstS":11.5}
+{"case":"turn 90","key":"nebulonb","speedBefore":490,"minSpeed":159,"lost":"67.5%","onCourseS":28.75,"speedThen":294,"speedAfter600":490}
+{"case":"jump","key":"nebulonb","dest":0,"turnDeg":97,"speedBefore":490,"minSpeed":132,"lost":"73.1%","speedAtBurst":132,"burstS":16.25}
+{"case":"jump","key":"nebulonb","dest":1,"turnDeg":97,"speedBefore":490,"minSpeed":132,"lost":"73.1%","speedAtBurst":132,"burstS":16.25}
+{"case":"jump","key":"nebulonb","dest":2,"turnDeg":97,"speedBefore":490,"minSpeed":132,"lost":"73.1%","speedAtBurst":132,"burstS":16.25}
+{"case":"jump","key":"nebulonb","dest":3,"turnDeg":97,"speedBefore":490,"minSpeed":132,"lost":"73.1%","speedAtBurst":132,"burstS":16.25}
+{"case":"turn 90","key":"imperial","speedBefore":115,"minSpeed":24,"lost":"79%","onCourseS":67.5,"speedThen":380,"speedAfter600":117}
+{"case":"jump","key":"imperial","dest":0,"turnDeg":97,"speedBefore":115,"minSpeed":0,"lost":"100%","speedAtBurst":0,"burstS":31.5}
+{"case":"jump","key":"imperial","dest":1,"turnDeg":97,"speedBefore":115,"minSpeed":0,"lost":"100%","speedAtBurst":0,"burstS":31.5}
+{"case":"jump","key":"imperial","dest":2,"turnDeg":97,"speedBefore":115,"minSpeed":0,"lost":"100%","speedAtBurst":0,"burstS":31.5}
+{"case":"jump","key":"imperial","dest":3,"turnDeg":97,"speedBefore":115,"minSpeed":0,"lost":"100%","speedAtBurst":0,"burstS":31.5}

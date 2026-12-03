@@ -1,0 +1,4 @@
+{"key":"cr90","n":4,"formation":"column","speedAtTurn":132,"errBefore":2,"gap":323,"frameTurn90s":8,"maxErr":1016,"maxErrMed":1063,"minShipSpeed":52,"settledS":77.75,"endErr":3}
+{"key":"cr90","n":4,"formation":"abreast","speedAtTurn":132,"errBefore":2,"gap":323,"frameTurn90s":6.5,"maxErr":907,"maxErrMed":929,"minShipSpeed":34,"settledS":71.5,"endErr":4}
+{"key":"nebulonb","n":3,"formation":"wedge","speedAtTurn":490,"errBefore":0,"gap":495,"frameTurn90s":16,"maxErr":1440,"maxErrMed":1581,"minShipSpeed":143,"settledS":98,"endErr":0}
+{"key":"imperial","n":3,"formation":"column","speedAtTurn":73,"errBefore":1,"gap":1990,"frameTurn90s":22,"maxErr":2045,"maxErrMed":2235,"minShipSpeed":18,"settledS":22,"endErr":2}

@@ -1,0 +1,12 @@
+convoy at 28 phase out ships 非武装/補給船 1-1 escorts 2 transport? n/a
+0s foes 3 battle true phase out spool false transit false | supply ships: d=20000 v=0 | escorts: d=20013 ; d=20042
+30s foes 1 battle true phase out spool false transit false | supply ships: d=15781 v=114 | escorts: d=14310 ; d=15074
+60s foes 1 battle true phase out spool false transit false | supply ships: d=15781 v=114 | escorts: d=14310 ; d=15074
+90s foes 1 battle true phase out spool false transit false | supply ships: d=15781 v=114 | escorts: d=14310 ; d=15074
+120s foes 1 battle true phase out spool false transit false | supply ships: d=15781 v=114 | escorts: d=14310 ; d=15074
+150s foes 1 battle true phase out spool false transit false | supply ships: d=15781 v=114 | escorts: d=14310 ; d=15074
+180s foes 1 battle true phase out spool false transit false | supply ships: d=15781 v=114 | escorts: d=14310 ; d=15074
+210s foes 1 battle true phase out spool false transit false | supply ships: d=15781 v=114 | escorts: d=14310 ; d=15074
+240s foes 1 battle true phase out spool false transit false | supply ships: d=15781 v=114 | escorts: d=14310 ; d=15074
+270s foes 1 battle true phase out spool false transit false | supply ships: d=15781 v=114 | escorts: d=14310 ; d=15074
+300s foes 1 battle true phase out spool false transit false | supply ships: d=15781 v=114 | escorts: d=14310 ; d=15074

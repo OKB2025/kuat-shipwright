@@ -15,8 +15,10 @@ const awake=(w,u)=>{w.stir=w.stir||new Map();if(!w.stir.has(u.sys))w.stir.set(u.
 function turnTicks(key,runUp=60,ticks=40){
  const {w,g,u}=world(key),f=[Math.cos(u.yaw),0,Math.sin(u.yaw)];R.orderGroup(w,g.id,{type:'move',point:C.add(u.pos,C.mul(f,400000))});
  for(let t=0;t<runUp;t+=.25){awake(w,u);R.tick(w,.25);}
- const f1=[Math.cos(u.yaw),0,Math.sin(u.yaw)];R.orderGroup(w,g.id,{type:'move',point:C.add(u.pos,C.mul([-f1[2],0,f1[0]],60000))});
- const rows=[];for(let i=0;i<ticks;i++){awake(w,u);const yaw=u.yaw,v0=C.len(u.velocity);R.tick(w,.25);const m=C.propulsionMotion(u);/* the thrust of this tick: its power step runs inside it */let dy=u.yaw-yaw;dy=Math.abs(Math.atan2(Math.sin(dy),Math.cos(dy)));rows.push({dy,v0,v1:C.len(u.velocity),acc:m.acc,turn:m.turn});}
+ // 2026-12-03 the turn is ordered to the ship itself (R.orderUnit): since the physics review of stage 2 a task group's frame turns no faster than its
+ // ships' engines allow (groupStations), so a ship keeping its station in the frame no longer meets its own limit; a ship on an order of its own does.
+ const f1=[Math.cos(u.yaw),0,Math.sin(u.yaw)];R.orderUnit(w,u.id,{type:'move',point:C.add(u.pos,C.mul([-f1[2],0,f1[0]],60000))});
+ const rows=[];for(let i=0;i<ticks;i++){awake(w,u);const yaw=u.yaw,v0=C.len(u.velocity);R.tick(w,.25);const m=C.propulsionMotion(u);/* the thrust of this tick: its power step runs inside it */let dy=u.yaw-yaw;dy=Math.abs(Math.atan2(Math.sin(dy),Math.cos(dy)));rows.push({dy,v0,v1:C.len(u.velocity),acc:m.acc,turn:m.turn,drag:C.massDragRate(u)});}
  return {u,rows};
 }
 test('a ship under way on the strategic map turns no faster than its engines can bend its way',()=>{
@@ -37,4 +39,13 @@ test('a ship at rest still turns at its hull rate',()=>{
  const {w,g,u}=world('imperial'),f=[Math.cos(u.yaw),0,Math.sin(u.yaw)];R.orderGroup(w,g.id,{type:'move',point:C.add(u.pos,C.mul(f,-60000))});
  let most=0;for(let i=0;i<40;i++){awake(w,u);const yaw=u.yaw;R.tick(w,.25);let dy=u.yaw-yaw;most=Math.max(most,Math.abs(Math.atan2(Math.sin(dy),Math.cos(dy))));}
  const m=C.propulsionMotion(u);assert.ok(most>u.p.turnRate*m.turn*.25*.9,`turned ${most} a tick at most, hull rate ${u.p.turnRate*m.turn*.25}`);assert.ok(most<=u.p.turnRate*.25+1e-9);
+});
+// (physics review 2026-12-03: the two tests above only bound the turn and the speed from above.) Where the engines hold the turn at their limit all
+// of the thrust goes into it (accLeft = 0), so the speed after the tick is the speed before it less TURN_BLEED for the angle turned and the drag of
+// a ship without thrust, no more and no less.
+test('at the engines\' limit the speed lost in a tick is TURN_BLEED and the drag, exactly',()=>{
+ const {u,rows}=turnTicks('cr90');let seen=0;
+ for(const r of rows){if(!(r.acc>0)||!(r.dy>1e-6))continue;const hull=u.p.turnRate*r.turn,eng=C.turnRateAt(r.acc,r.v0);if(!(eng<hull)||Math.abs(r.dy-eng*.25)>1e-9)continue;seen++;
+  const want=r.v0*Math.exp(-.5*C.TURN_BLEED.energy*r.dy)*Math.exp(-r.drag*.25);assert.ok(Math.abs(r.v1-want)<r.v0*2e-4+.02,`${r.v0} -> ${r.v1}, TURN_BLEED and drag give ${want}`);}
+ assert.ok(seen>3,`ticks at the engines' limit: ${seen}`);
 });
