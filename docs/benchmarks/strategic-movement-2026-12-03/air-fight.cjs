@@ -1,11 +1,11 @@
 // Stage 3 b trial: two carriers 60 km apart, one fighter wing each, both ordered to patrol the point midway. Prints each squadron every 20 s (* = flying craft by craft)
 // and a summary: when they first broke, craft flying singly at most, their speeds and fastest turn, craft left, kills, time per 0.25 s tick.
-// usage: [CA=xwing] [CB=tie_ln] [DB=venator|imperial] [CORE=<another core.js>] node air-fight.cjs <root> [craft A=12] [craft B=12] [seconds=240]
+// usage: [SEED=13] [CA=xwing] [CB=tie_ln] [DB=venator|imperial] [CORE=<another core.js>] node air-fight.cjs <root> [craft A=12] [craft B=12] [seconds=240]
 const fs=require('fs'),path=require('path'),vm=require('vm');const root=process.argv[2],nA=+process.argv[3]||12,nB=+process.argv[4]||12,T=+process.argv[5]||240,cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
 for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(f==='js/core.js'&&process.env.CORE?process.env.CORE:path.join(root,f),'utf8'),cx,{filename:f});
 const {C,R,D}=vm.runInContext('({C:Core,R:Rts,D:YardFleetData.designs})',cx),plain=v=>JSON.parse(JSON.stringify(v));
 const da=plain(D.venator),db=plain(D[process.env.DB||'venator']);da.key='A';db.key='B';
-const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[da,db],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'A',air:[{craft:process.env.CA||'xwing',n:nA,wingNo:1}]}],[{design:'B',air:[{craft:process.env.CB||'tie_ln',n:nB,wingNo:1}]}]]});
+const w=R.createWorld({mode:'test',region:'kuat',seed:+process.env.SEED||13,sensors:false,designs:[da,db],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'A',air:[{craft:process.env.CA||'xwing',n:nA,wingNo:1}]}],[{design:'B',air:[{craft:process.env.CB||'tie_ln',n:nB,wingNo:1}]}]]});
 const gs=[...w.groups.values()],g=gs.find(g=>g.side===0),fg=gs.find(g=>g.side===1),u=w.units.get(g.flag),t=w.units.get(fg.flag),f=[Math.cos(u.yaw),0,Math.sin(u.yaw)];
 fg.sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,C.mul(f,60000));t.yaw=u.yaw+Math.PI;t.velocity=[0,0,0];R.orderGroup(w,fg.id,{type:'hold'});R.orderGroup(w,g.id,{type:'hold'});
 for(const q of w.squads.values())if(q.home===t.id){q.sys=u.sys;q.pos=[...t.pos];}
