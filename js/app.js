@@ -15010,11 +15010,11 @@ function craftClear(p, near, skip, span) {
 // single file and into the bay — eased from and to its place in the formation; inside the bay it is not drawn.
 function craftRail(w, s, home) {
  const o = s.ops;if (!o || (o.k !== 'launch' && o.k !== 'land') || !home || !R.alive(home)) return null;const m = R.mouthsOf(home)[o.m];if (!m) return null;
- const sh = craftShip(home), at = tv.add(sh.c, trialApply(sh.R, m.p)), n = trialApply(sh.R, m.n), ax = trialApply(sh.R, m.ax || [1, 0, 0]), V = R.RULES.hatchV, X = R.RULES.exitD, depth = m.d || 10;
+ const sh = craftShip(home), at = tv.add(sh.c, trialApply(sh.R, m.p)), n = trialApply(sh.R, m.n), ax = trialApply(sh.R, m.ax || [1, 0, 0]), V = R.RULES.hatchV, X = o.k === 'launch' && o.exit > 0 ? o.exit : R.RULES.exitD, off = o.k === 'launch' && o.off ? tv.scale(trialApply(sh.R, [0, 1, 0]), o.off) : null/* 2026-12-03 a rail out of a recessed mouth runs on, or slants, until it is clear of the hull (R launchRail) */, depth = m.d || 10;
  const tc = w.time + (w.acc || 0), gate = R.RULES.gateD + 300 * (o.stack || 0), lat = Math.min(12, (m.o?.[0] || 30) * .2);
  return i => {
   const T = o.t0 + i * o.per, side = (i % 2 ? 1 : -1) * lat;
-  if (o.k === 'launch') { const d = (tc - T) * V;if (d < -depth) return {hide: true};return {p: tv.add(tv.add(at, n, Math.min(d, X)), ax, side * C.clamp(d / 60, 0, 1)), k: 1 - smoothstep((d - X * .5) / (X * .5))}; }
+  if (o.k === 'launch') { const d = (tc - T) * V;if (d < -depth) return {hide: true};return {p: tv.add(tv.add(off ? tv.add(at, off, C.clamp(d / X, 0, 1)) : at, n, Math.min(d, X)), ax, side * C.clamp(d / 60, 0, 1)), k: 1 - smoothstep((d - X * .5) / (X * .5))}; }
   const d = (T - tc) * V;if (d < -depth) return {hide: true};return {p: tv.add(tv.add(at, n, Math.min(d, gate)), ax, side * C.clamp(d / 120, 0, 1)), k: smoothstep((gate + 150 - d) / 300)};
  };
 }
@@ -15046,14 +15046,27 @@ function craftLayout(cf, st, a) {
   const id = slots[i];let q = st.qs.get(id);if (!q) st.qs.set(id, q = a.make(id));
   if (q.k !== i) { q.k = i; q.want = R.craftFormation(i, c.role, c.dims); q.set = false; if (!q.off) { q.off = q.want.slice(); q.set = true; } }
   const o = q.off, wt = q.want;if (!q.set) { let dd = 0; for (let j = 0; j < 3; j++) { o[j] += (wt[j] - o[j]) * k1; dd += Math.abs(wt[j] - o[j]); } if (dd < .3) { o[0] = wt[0]; o[1] = wt[1]; o[2] = wt[2]; q.set = true; } }
+  // 2026-12-03 Strategic movement, stage 3 b: a squadron in an air fight flies craft by craft (Rts airFight, s.ind). Each craft is drawn
+  // where the battle has it and as it points there (eased between the battle's steps), not on a manoeuvre made up about its place in
+  // the formation. Its place in the formation's frame is kept as it goes, so that it eases back into the formation afterwards.
+  const real = a.ind?.get(id);let p;
+  if (real) {
+   if (q.rt !== a.time) { q.r0 = q.r1 && a.time > q.rt && a.time - q.rt < a.T * 1.5 ? q.r1 : [real.pos[0] - real.vel[0] * a.T, real.pos[1] - real.vel[1] * a.T, real.pos[2] - real.vel[2] * a.T]; q.r1 = real.pos.slice(); q.rt = a.time; }
+   p = a.world([q.r0[0] + (q.r1[0] - q.r0[0]) * a.k, q.r0[1] + (q.r1[1] - q.r0[1]) * a.k, q.r0[2] + (q.r1[2] - q.r0[2]) * a.k]);
+   const dW = tv.sub(p, fr.c);o[0] = tv.dot(dW, fr.fw) / spread;o[1] = tv.dot(dW, fr.uv) / spread;o[2] = tv.dot(dW, fr.rt) / spread;q.set = false;q.dW = null;q.vm = null;
+   q.h = a.dir(real.f);q.up = a.dir(real.up);q.hd = q.h;q.upS = q.up;q.pos = p;q.vel = a.dir(real.vel);
+  } else {
+  if (q.rt != null) { q.rt = null; q.r1 = null; }
   const m = craftMan(q, S, i, id, d, st, ct, cdt), ox = o[0] * spread + m[0], oy = o[1] * spread + m[1], oz = o[2] * spread + m[2];
-  let p = [fr.c[0] + fr.fw[0] * ox + fr.uv[0] * oy + fr.rt[0] * oz, fr.c[1] + fr.fw[1] * ox + fr.uv[1] * oy + fr.rt[1] * oz, fr.c[2] + fr.fw[2] * ox + fr.uv[2] * oy + fr.rt[2] * oz];
+  p = [fr.c[0] + fr.fw[0] * ox + fr.uv[0] * oy + fr.rt[0] * oz, fr.c[1] + fr.fw[1] * ox + fr.uv[1] * oy + fr.rt[1] * oz, fr.c[2] + fr.fw[2] * ox + fr.uv[2] * oy + fr.rt[2] * oz];
   const rl = a.rail ? a.rail(i) : null;if (rl?.hide) continue;
   if (rl && rl.k > 0) p = rl.k >= 1 ? rl.p : tv.add(p, tv.sub(rl.p, p), rl.k);
   else if (run && st.runK > .02) p = craftSkim(p, run, span, i);
   if (a.near?.length) p = craftClear(p, a.near, rl ? a.home : null, span * .6 + 4);
   craftAttitude(q, p, fr, S, cdt, ct, fk);
-  q.pos = p;q.vel = q.vm && cdt > 1e-5 ? tv.add(vel, q.vm) : vel;q.alive = true;q.team = team;q.glow = glow;q.model = null;q.f = cf.f;q.far = false;out.push(q);list.push(q);
+  q.pos = p;q.vel = q.vm && cdt > 1e-5 ? tv.add(vel, q.vm) : vel;
+  }
+  q.alive = true;q.team = team;q.glow = glow;q.model = null;q.f = cf.f;q.far = false;out.push(q);list.push(q);
   // models: the selected wing's craft; else the wing's lead as soon as it shows, its squadrons' leads and the other
   // craft only close (a few pixels more), so a wing off in the distance is one model
   if (models) { const dd = Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]), px = L * focal / Math.max(1, dd); if (px >= 2.2 && (pri === 0 || (i === 0 && a.wingLead) || px >= (i === 0 ? 4 : 8))) cand.push({q, mk, d: dd, pri: pri === 0 ? 0 : i === 0 && a.wingLead ? 1 : 2, px}); }
@@ -15095,7 +15108,7 @@ function voyPilotThreats() {
   if (mk) voyCraftWant(mk, dS);
   // v23 the hulls near it (each craft keeps out of them) and, on a hatch's rails, its carrier's mouth
   const reach = d * 16 + 500, near = hulls.filter(x => Math.hypot(x.c[0] - c0[0], x.c[1] - c0[1], x.c[2] - c0[2]) < x.H.R + reach);
-  const list = craftLayout(cf, st, {c, S, d, fr, ct, cdt, slots: R.squadSlots(s), mk, models, eye, focal, cand, out, team, glow, pri: isSel ? 0 : 1, wingLead: wingLead.get(s.wing) === s, run: st.run, vel: v, near, home, rail: rails ? craftRail(w, s, home) : null,
+  const list = craftLayout(cf, st, {c, S, d, fr, ct, cdt, slots: R.squadSlots(s), mk, models, eye, focal, cand, out, team, glow, pri: isSel ? 0 : 1, wingLead: wingLead.get(s.wing) === s, run: st.run, vel: v, near, home, rail: rails ? craftRail(w, s, home) : null, ind: s.ind?.length ? new Map(s.ind.map(x => [x.id, x])) : null, world, dir: x => trialApply(B.E, x), time: w.time, T: R.TICK || .25, k: C.clamp((w.acc || 0) / (R.TICK || .25), 0, 1),
    make: id => craftQ(cf, s.id + ':' + id, s, id, c, () => { cf.done.add(s.id + ':' + id); R.craftDown(w, sys, s, id, 'pd', me.id); })});
   st.fr = fr;
   // Craft gone since the last frame: shot down where they flew (or landed, or out of sight).

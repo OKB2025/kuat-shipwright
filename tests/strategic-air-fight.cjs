@@ -1,0 +1,68 @@
+// Strategic movement, stage 3 b (2026-12-03; user decision 2026-11-19, docs/handoff-2026-11-19/README.md §14「空中戦闘に入った編隊、対艦攻撃に突入した
+// 編隊を崩して各機体ごとで動かし、移動中や突入前に長距離対空砲火を受けてる段階は編隊纏めて動かす」). A fighter squadron on the strategic map that meets enemy
+// craft breaks into its craft, each flying the turning fight of a fleet battle (Core.craftFightStep: fleetTick's dogfight branch), and is
+// one formation again when the enemy has gone. Also here: the launch rail out of a recessed hangar door (the Imperial I's since 2026-11-24).
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+const {C,R,D}=vm.runInContext('({C:Core,R:Rts,D:YardFleetData.designs})',cx),plain=v=>JSON.parse(JSON.stringify(v));
+// Two carriers 60 km apart in one system, each with one wing; the wings are ordered to patrol the point midway.
+function meet(airA,airB,designB='venator'){
+ const da=plain(D.venator),db=plain(D[designB]);da.key='A';db.key='B';
+ const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[da,db],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'A',air:airA}],[{design:'B',air:airB}]]});
+ const gs=[...w.groups.values()],g=gs.find(g=>g.side===0),fg=gs.find(g=>g.side===1),u=w.units.get(g.flag),t=w.units.get(fg.flag),f=[Math.cos(u.yaw),0,Math.sin(u.yaw)];
+ fg.sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,C.mul(f,60000));t.yaw=u.yaw+Math.PI;t.velocity=[0,0,0];for(const q of w.squads.values())if(q.home===t.id){q.sys=u.sys;q.pos=[...t.pos];}
+ R.orderGroup(w,fg.id,{type:'hold'});R.orderGroup(w,g.id,{type:'hold'});const mid=C.add(u.pos,C.mul(f,30000));
+ for(const wing of w.wings.values())assert.equal(R.orderWing(w,wing.id,{type:'cap',point:mid,radius:8000}),true);
+ return {w,u,t,mid,sq:[...w.squads.values()]};
+}
+test('Core.craftFightStep is the fleet battle\'s dogfight step',()=>{
+ const prof=key=>{const xs=C.buildDesign(key),S=C.computeStats(xs);return C.fleetProfile(S,xs.name,xs);},pa=prof('craft_xwing'),pb=prof('craft_tie_ln');
+ for(const kind of ['head-on','tail']){
+  const a=C.fleetUnit('a','craft_xwing',plain(pa),0),b=C.fleetUnit('b','craft_tie_ln',plain(pb),1);
+  a.pos=[0,0,0];a.yaw=0;a.velocity=[300,0,0];b.pos=[4000,0,200];b.yaw=kind==='head-on'?Math.PI:0;b.velocity=C.mul([Math.cos(b.yaw),0,Math.sin(b.yaw)],kind==='tail'?250:300);
+  a.order={...a.order,type:'attack',target:'b',fire:false};b.order={...b.order,type:'attack',target:'a',fire:false};const B=C.fleetBattle([a,b],true);B.seed=3;let n=0,turned=0;
+  for(let t=0;t<120;t+=.25){
+   const old=[a,b].map(u=>({u,o:{...u,pos:[...u.pos],velocity:[...u.velocity],att:u.att?{f:[...u.att.f],up:[...u.att.up]}:undefined},pass:u.pass?.phase==='dogfight'?plain(u.pass):{target:u===a?'b':'a',phase:'dogfight',side:0}}));
+   C.fleetTick(B,.25);assert.ok(!a.dead&&!b.dead);
+   old.forEach((x,i)=>{const r=C.craftFightStep(x.o,old[1-i].o,x.pass,.25,C.propulsionMotion(x.u));n++;if(r.angle>0)turned++;
+    assert.ok(C.len(C.sub(r.pos,x.u.pos))<=1e-6&&C.len(C.sub(r.velocity,x.u.velocity))<=1e-6,`${kind} ${x.u.id} at ${t}s: place off by ${C.len(C.sub(r.pos,x.u.pos))} m, way by ${C.len(C.sub(r.velocity,x.u.velocity))} m/s`);
+    assert.ok(Math.abs(r.yaw-x.u.yaw)<=1e-9);});}
+  assert.ok(n===960&&turned>900,`${kind}: ${n} steps, ${turned} with a turn`);}
+});
+test('fighter squadrons that meet break into their craft, which turn within their rate, and are formations again afterwards',()=>{
+ const {w,sq}=meet([{craft:'xwing',n:12,wingNo:1}],[{craft:'tie_ln',n:12,wingNo:1}]),prev=new Map(),rate=q=>Math.min(1,q.drive.p.turnRate);home=new Set();let broke=null,rejoined=null,steps=0,fired=0;
+ for(let s=0;s<300;s+=.25){R.tick(w,.25);
+  for(const q of sq){if(q.dogfight===w.time&&q.ind)fired++;
+   if(!q.ind){home.delete(q.id);for(const k of [...prev.keys()])if(k.startsWith(q.id+'#'))prev.delete(k);if(broke!=null&&rejoined==null&&sq.every(x=>!x.ind))rejoined=s;continue;}
+   if(broke==null)broke=s;if(q.state!=='out'){home.add(q.id);continue;}/* sent home in this step (its laser gas is spent): one formation again from the next */assert.ok(!home.has(q.id),'a squadron sent home flies as one from the next step');assert.equal(q.ind.length,q.n,'one flying craft for each craft left');assert.equal(q.ind.map(c=>c.id).join(),[...q.slots].join(),'the craft are the squadron\'s slots');
+   const mean=q.ind.reduce((a,c)=>C.add(a,c.pos),[0,0,0]).map(x=>x/q.ind.length);assert.ok(C.len(C.sub(mean,q.pos))<1e-6,'the squadron is where its craft are, on average');
+   for(const c of q.ind){const k=q.id+'#'+c.id,h=prev.get(k),v=C.len(c.vel);steps++;assert.ok(v<=C.propulsionTerminalSpeed(q.drive.p)*1.02,`${q.craft} at ${v} m/s`);assert.ok(Math.abs(C.len(c.f)-1)<1e-9);
+    if(h){const a=Math.acos(Math.max(-1,Math.min(1,C.dot(h,c.f))));assert.ok(a<=rate(q)*.25+1e-9,`${q.craft} turned ${a} rad in a tick at ${s}s; its rate allows ${rate(q)*.25}`);}prev.set(k,c.f.slice());
+}}}
+ assert.ok(broke!=null&&broke<90,'they met and broke at '+broke);assert.ok(steps>1000,'craft steps flown singly: '+steps);assert.ok(fired>20,'ticks with a craft firing: '+fired);
+ assert.ok(rejoined!=null,'both were formations again');assert.ok(sq.some(q=>q.n<12),'craft were lost: '+sq.map(q=>q.n));assert.ok(sq.reduce((n,q)=>n+(q.kills||0),0)>=1);
+ for(const q of sq)assert.equal((q.downs||[]).filter(d=>d.why==='hull').length,0,q.craft+' lost none to a hull');
+});
+test('bombers keep their formation under attack; past RULES.airFightMax craft a squadron fights as a formation',()=>{
+ {const {w,sq}=meet([{craft:'ywing',n:12,wingNo:1}],[{craft:'tie_ln',n:12,wingNo:1}]),y=sq.find(q=>q.craft==='ywing'),tie=sq.find(q=>q.craft==='tie_ln');let tieBroke=false;
+  for(let s=0;s<240&&y.n===12;s+=.25){R.tick(w,.25);assert.ok(!y.ind,'a bomber squadron flies as one');if(tie.ind)tieBroke=true;}
+  assert.ok(tieBroke,'the fighters broke onto them');assert.ok(y.n<12,'and brought a bomber down: '+y.n);}
+ {const keep=R.RULES.airFightMax;R.RULES.airFightMax=12;try{const {w,sq}=meet([{craft:'xwing',n:12,wingNo:1}],[{craft:'tie_ln',n:12,wingNo:1}]);let most=0,both=0;
+   for(let s=0;s<120;s+=.25){R.tick(w,.25);const n=sq.reduce((a,q)=>a+(q.ind?q.ind.length:0),0);most=Math.max(most,n);if(sq.every(q=>q.ind))both++;}
+   assert.ok(most>0&&most<=12,'craft flying singly at most: '+most);assert.equal(both,0);}finally{R.RULES.airFightMax=keep;}}
+});
+test('a launch rail ends clear of its carrier\'s hull, for every example\'s every mouth; one whose plain end is clear is unchanged',()=>{
+ let mouths=0,moved=[];
+ for(const [k,d] of Object.entries(D)){const p=d.p,ms=p?.mouths||[];if(!ms.length)continue;const sh=C.hullShape(p),M=R.RULES.hullM*.5,inside=e=>{const tb=C.hullTB(sh,e,M);return !!tb&&e[1]<=tb[0]+M&&e[1]>=tb[1]-M;};
+  ms.forEach((m,i)=>{mouths++;const r=R.launchRail({p},m),plainEnd=C.add(m.p,C.mul(m.n,R.RULES.exitD)),end=C.add(C.add(m.p,C.mul(m.n,r.exit)),[0,r.off,0]);
+   {const tb=C.hullTB(sh,end,0);assert.ok(!tb||end[1]>tb[0]||end[1]<tb[1],`${k} mouth ${i}: the rail ends inside the hull at ${end.map(x=>x.toFixed(0))}`);}
+   if(!inside(plainEnd))assert.ok(r.exit===R.RULES.exitD&&r.off===0,`${k} mouth ${i} was clear and is changed`);else{moved.push(k);assert.ok(r.exit>R.RULES.exitD&&r.off===0||r.exit===R.RULES.exitD&&r.off!==0);}});}
+ assert.ok(mouths>=50,'mouths looked at: '+mouths);for(const k of ['imperial','imperial2','subjugator','deathstar'])assert.ok(moved.includes(k),k+' has a recessed mouth');
+});
+test('squadrons launched by the Imperial I\'s recessed hangar door and the Subjugator\'s upper hangars are not lost to their own hull',()=>{
+ for(const [design,craft] of [['imperial','tie_ln'],['subjugator','vulture']]){
+  const {w,t,sq}=meet([{craft:'xwing',n:12,wingNo:1}],[{craft,n:12,wingNo:1}],design),q=sq.find(x=>x.craft===craft);let out=false,ended=null;
+  for(let s=0;s<40;s+=.25){const on=!!q.ops;R.tick(w,.25);if(q.state==='out')out=true;if(on&&!q.ops&&ended==null){ended=s;const l=C.hullLocal(t,q.pos),tb=C.hullTB(C.hullShape(t.p),l,0);assert.ok(!tb||l[1]>tb[0]||l[1]<tb[1],design+': off the rail at '+l.map(x=>x.toFixed(0))+', hull there '+tb);}}
+  assert.ok(out&&ended!=null,design+' launched');assert.equal(q.n,12,design+' lost none: '+JSON.stringify(q.downs||[]));}
+});
