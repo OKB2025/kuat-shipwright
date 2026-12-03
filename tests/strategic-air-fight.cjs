@@ -80,7 +80,7 @@ test('a craft that keeps its foe keeps its fight; the craft list follows losses,
  assert.ok(kept>500&&across>40,`craft steps with the same foe: ${kept}, of them across a new look: ${across}`);
  // a foe brought down between two looks: the next foe starts a fight of its own, whoever it is (review 2026-12-03, second round)
  {const q=sq.find(x=>x.side===0&&x.ind?.some(c=>c.foe)),c=q.ind.find(c=>c.foe),e=w.squads.get(c.foe.sq),old=c.st,oldKey=key(c);q.indPick=w.time;/* no new look in the next step */
-  assert.equal(R.craftDown(w,e.sys,e,c.foe.id,'pd',u.id),true);R.tick(w,.25);const now=q.ind.find(x=>x.id===c.id);if(now&&now.foe){assert.notEqual(key(now),oldKey);assert.notEqual(now.st,old,'the fight with the lost foe is not carried to the next');assert.equal(now.st.foeKey,key(now));}}
+  assert.equal(R.craftDown(w,e.sys,e,c.foe.id,'pd',u.id),true);R.tick(w,.25);const now=q.ind.find(x=>x.id===c.id);assert.ok(now&&now.foe,'it took another foe in the same step');{assert.notEqual(key(now),oldKey);assert.notEqual(now.st,old,'the fight with the lost foe is not carried to the next');assert.equal(now.st.foeKey,key(now));}}
  const a=sq.find(q=>q.side===0),b=sq.find(q=>q.side===1);assert.ok(a.ind&&b.ind,'both are in pieces for the rest of the test');
  // a loss from outside the air fight (point defence, a ship's guns) with no craft named
  const n=b.n;assert.equal(R.craftDown(w,b.sys,b,null,'pd',u.id),true);assert.equal(b.n,n-1);assert.equal(b.ind.length,b.n,'the craft brought down is off the list at once');
@@ -91,8 +91,8 @@ test('a craft that keeps its foe keeps its fight; the craft list follows losses,
  if(!b.ind){for(let i=0;i<40&&!b.ind;i++)R.tick(w,.25);}
  const home=w.units.get(b.home);home.hp=0;home.dead=true;home.alive=false;for(let i=0;i<8;i++)R.tick(w,.25);
  assert.ok(!b.ind||b.state==='out','a squadron whose carrier is lost is either still flying or not in pieces: '+b.state+' '+(b.ind?b.ind.length:0));
- // and the three ways a whole squadron is written off leave no list behind (the next step of its system clears what is left)
- b.state='lost';b.n=0;R.tick(w,.25);assert.equal(b.ind,null);
+ // a squadron written off while in pieces leaves no list behind (the next step of its system clears what is left)
+ {const m=meet([{craft:'xwing',n:12,wingNo:1}],[{craft:'tie_ln',n:12,wingNo:1}]);for(let i=0;i<400&&!m.sq.every(q=>q.ind);i++)R.tick(m.w,.25);const c=m.sq.find(q=>q.ind);assert.ok(c,'a squadron is in pieces');c.state='lost';c.n=0;R.tick(m.w,.25);assert.equal(c.ind,null);}
 });
 // Review 2026-12-03 (physics-reviewer 2): a strategic craft is a view on its squadron's drive (Object.create), so what it inherits
 // (heat, grid, fuel) must reach the step: with the drive shut down it drifts, as a fleet unit does.
