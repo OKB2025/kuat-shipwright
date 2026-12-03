@@ -1,0 +1,4 @@
+craft_xwing move | hull turnRate 0.491 | max yaw rate 0.349 rad/s at 208 m/s where acc/speed = 0.349 | ticks over acc/speed 2 of 480 | min speed 204 | faced about at 25 s
+craft_xwing attack | hull turnRate 0.491 | max yaw rate 0.313 rad/s at 232 m/s where acc/speed = 0.313 | ticks over acc/speed 7 of 480 | min speed 227 | pass "in"
+craft_ywing move | hull turnRate 0.202 | max yaw rate 0.202 rad/s at 260 m/s where acc/speed = 0.204 | ticks over acc/speed 2 of 480 | min speed 249 | faced about at 24.75 s
+craft_ywing attack | hull turnRate 0.202 | max yaw rate 0.202 rad/s at 260 m/s where acc/speed = 0.204 | ticks over acc/speed 7 of 480 | min speed 249 | pass "in"

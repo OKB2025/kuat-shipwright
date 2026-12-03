@@ -1,0 +1,8 @@
+const fs=require('fs'),path=require('path'),vm=require('vm');const [root]=process.argv.slice(2),cx=vm.createContext({console:{log(){},warn(){},error(){},info(){}}});
+for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+const {C,Rts,D}=vm.runInContext('({C:Core,Rts,D:YardFleetData.designs})',cx),designs=['mc80home','imperial'].map(k=>({...JSON.parse(JSON.stringify(D[k])),key:k}));
+const w=Rts.createWorld({mode:'test',region:'kuat',seed:13,designs,sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'mc80home',air:[{craft:'xwing',n:12}]}],[{design:'imperial'}]]});
+const home=[...w.units.values()].find(u=>u.side===0),enemy=[...w.units.values()].find(u=>u.side===1),wing=[...w.wings.values()][0],edge=w.sector.edges[w.sector.systems[home.sys].links[0]],to=edge.a===home.sys?edge.b:edge.a;
+enemy.sys=to;enemy.pos=[0,0,0];w.groups.get(enemy.group).sys=to;for(const u of [home,enemy]){Rts.orderUnit(w,u.id,{type:'hold'});u.velocity=[0,0,0];u.warp=null;}
+Rts.orderRaid(w,wing.id,to);const s=[...w.squads.values()][0];let last='';
+for(let i=0;i<2400;i++){Rts.tick(w,.25);const k=[wing.phase,wing.raid?.phase,s.state,s.sys===to].join('/');if(k!==last||i%120===0){process.stdout.write("\n"+[(i*.25).toFixed(1),k,'d',Math.round(C.len(C.sub(s.pos,enemy.pos))),'v',Math.round(C.len(s.vel||[0,0,0])),'h·to',C.dot(s.h,C.norm(C.sub(enemy.pos,s.pos))).toFixed(2),'missiles',w.missiles.length,'fired',!!s.fired].join(" "));last=k;}if(w.missiles.some(m=>m.side===0&&m.craft)){process.stdout.write("\nMISSILE at "+i*.25+"\n");break;}}
