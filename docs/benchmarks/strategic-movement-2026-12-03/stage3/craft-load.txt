@@ -1,0 +1,3 @@
+{"squadronsPerSide":2,"craftSetUp":48,"units":38,"peakCraftInAir":36,"craftLeft":[11,8],"ticks":480,"meanMs":23.8,"p50":23.3,"p95":36.6,"maxMs":60.9,"meanMsNearPeak":29,"wallS":11.4}
+{"squadronsPerSide":4,"craftSetUp":96,"units":98,"peakCraftInAir":96,"craftLeft":[28,26],"ticks":480,"meanMs":68.9,"p50":70.1,"p95":103.8,"maxMs":136.9,"meanMsNearPeak":79.7,"wallS":33.1}
+{"squadronsPerSide":8,"craftSetUp":192,"units":194,"peakCraftInAir":190,"craftLeft":[85,81],"ticks":360,"meanMs":114.9,"p50":123.2,"p95":195.7,"maxMs":245.5,"meanMsNearPeak":164.3,"wallS":41.4}
