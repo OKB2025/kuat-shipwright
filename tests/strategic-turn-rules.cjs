@@ -55,7 +55,7 @@ test('a ship keeping station in a task group that turns: the bound holds for the
  for(const key of ['cr90','imperial']){
   const {u,rows}=turnTicks(key,60,60,true);let turned=0;
   for(const r of rows){if(!(r.acc>0))continue;const hull=u.p.turnRate*r.turn,eng=C.turnRateAt(r.acc,r.v0),cap=Math.min(hull,eng)*.25;assert.ok(r.dy<=cap+1e-9,`${key}: turned ${r.dy} in a tick, cap ${cap}`);
-   if(r.dh>1e-9){turned++;assert.ok(r.dh<=C.turnRateAt(r.acc,r.fv0)*.25*1.02+1e-9,`${key}: the frame turned ${r.dh} in a tick at ${r.fv0.toFixed(0)} m/s, engines allow ${C.turnRateAt(r.acc,r.fv0)*.25}`);}}
+   if(r.dh>1e-9){turned++;assert.ok(r.dh<=C.turnRateAt(r.acc,r.fv0)*.25*1.02/* 2 % for the speed the frame gains or loses within the tick: the bound is taken at the speed the tick began with (physics review 3) */+1e-9,`${key}: the frame turned ${r.dh} in a tick at ${r.fv0.toFixed(0)} m/s, engines allow ${C.turnRateAt(r.acc,r.fv0)*.25}`);}}
   assert.ok(turned>3,`${key}: the frame turned (${turned} ticks)`);
  }
 });
