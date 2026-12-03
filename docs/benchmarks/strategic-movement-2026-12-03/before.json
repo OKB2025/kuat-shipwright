@@ -1,0 +1,289 @@
+{
+ "imperial": {
+  "restir": 2,
+  "len": 1600,
+  "maxSpeed": 677.3551962216687,
+  "turnRate": 0.09193713491075833,
+  "acc": 41.13,
+  "accOverV": 0.0607,
+  "runUp": {
+   "t": 600,
+   "speed": 115,
+   "minSpeed": 0,
+   "maxSpeed": 405.4,
+   "turnedDeg": 0,
+   "t90": null,
+   "t170": null,
+   "left": 259097,
+   "path": 140903
+  },
+  "abeam60km": {
+   "t": 200,
+   "speed": 18.5,
+   "minSpeed": 18.5,
+   "maxSpeed": 398.6,
+   "turnedDeg": 109,
+   "t90": 29.75,
+   "t170": null,
+   "left": 59,
+   "path": 60059
+  },
+  "astern60km": {
+   "t": 218,
+   "speed": 16.1,
+   "minSpeed": 0,
+   "maxSpeed": 401.9,
+   "turnedDeg": 220.5,
+   "t90": 28,
+   "t170": 56,
+   "left": 45,
+   "path": 60045
+  }
+ },
+ "venator": {
+  "restir": 4,
+  "len": 1138.300048828125,
+  "maxSpeed": 678.5762243078898,
+  "turnRate": 0.10698671868697951,
+  "acc": 39.56,
+  "accOverV": 0.0583,
+  "runUp": {
+   "t": 600,
+   "speed": 373.4,
+   "minSpeed": 0,
+   "maxSpeed": 373.8,
+   "turnedDeg": 0,
+   "t90": null,
+   "t170": null,
+   "left": 185436,
+   "path": 214564
+  },
+  "abeam60km": {
+   "t": 187.5,
+   "speed": 18.2,
+   "minSpeed": 18.2,
+   "maxSpeed": 408.6,
+   "turnedDeg": 119.1,
+   "t90": 27.5,
+   "t170": null,
+   "left": 65,
+   "path": 60065
+  },
+  "astern60km": {
+   "t": 207.75,
+   "speed": 14.2,
+   "minSpeed": 0,
+   "maxSpeed": 409.3,
+   "turnedDeg": 214.8,
+   "t90": 23.75,
+   "t170": 47.25,
+   "left": 82,
+   "path": 60082
+  }
+ },
+ "cr90": {
+  "restir": 4,
+  "len": 150.00434726895764,
+  "maxSpeed": 1849.446870999326,
+  "turnRate": 0.24,
+  "acc": 95.53,
+  "accOverV": 0.0517,
+  "runUp": {
+   "t": 600,
+   "speed": 223.6,
+   "minSpeed": 19.3,
+   "maxSpeed": 1220.5,
+   "turnedDeg": 0,
+   "t90": null,
+   "t170": null,
+   "left": 75626,
+   "path": 324374
+  },
+  "abeam60km": {
+   "t": 96.75,
+   "speed": 16.4,
+   "minSpeed": 16.4,
+   "maxSpeed": 896.8,
+   "turnedDeg": 104.6,
+   "t90": 10.5,
+   "t170": null,
+   "left": 187,
+   "path": 60186
+  },
+  "astern60km": {
+   "t": 138.25,
+   "speed": 14,
+   "minSpeed": 0,
+   "maxSpeed": 745.8,
+   "turnedDeg": 196,
+   "t90": 9,
+   "t170": 18,
+   "left": 152,
+   "path": 60151
+  }
+ },
+ "nebulonb": {
+  "restir": 6,
+  "len": 300.0053447736427,
+  "maxSpeed": 740.1820215871821,
+  "turnRate": 0.20584271448060024,
+  "acc": 38.61,
+  "accOverV": 0.0522,
+  "runUp": {
+   "t": 600,
+   "speed": 490.1,
+   "minSpeed": 0,
+   "maxSpeed": 518.3,
+   "turnedDeg": 0,
+   "t90": null,
+   "t170": null,
+   "left": 112323,
+   "path": 287677
+  },
+  "abeam60km": {
+   "t": 149.5,
+   "speed": 15.1,
+   "minSpeed": 15.1,
+   "maxSpeed": 508.6,
+   "turnedDeg": 99.7,
+   "t90": 21,
+   "t170": null,
+   "left": 88,
+   "path": 60088
+  },
+  "astern60km": {
+   "t": 164.5,
+   "speed": 19.5,
+   "minSpeed": 0,
+   "maxSpeed": 497.8,
+   "turnedDeg": 197.8,
+   "t90": 10.5,
+   "t170": 20.75,
+   "left": 87,
+   "path": 60087
+  }
+ },
+ "dreadnaught": {
+  "restir": 8,
+  "len": 601.0050477981567,
+  "maxSpeed": 885.0525483716682,
+  "turnRate": 0.16366962540491564,
+  "acc": 48.89,
+  "accOverV": 0.0552,
+  "runUp": {
+   "t": 600,
+   "speed": 496.3,
+   "minSpeed": 0,
+   "maxSpeed": 626.3,
+   "turnedDeg": 0,
+   "t90": null,
+   "t170": null,
+   "left": 90614,
+   "path": 309386
+  },
+  "abeam60km": {
+   "t": 130,
+   "speed": 10.2,
+   "minSpeed": 10.2,
+   "maxSpeed": 607.7,
+   "turnedDeg": 102.3,
+   "t90": 17.25,
+   "t170": null,
+   "left": 92,
+   "path": 60092
+  },
+  "astern60km": {
+   "t": 146,
+   "speed": 13.5,
+   "minSpeed": 0,
+   "maxSpeed": 603.3,
+   "turnedDeg": 204.6,
+   "t90": 13,
+   "t170": 26,
+   "left": 90,
+   "path": 60089
+  }
+ },
+ "munificent": {
+  "restir": 10,
+  "len": 824.8499999940395,
+  "maxSpeed": 680.1552190574646,
+  "turnRate": 0.12442138579917682,
+  "acc": 38.78,
+  "accOverV": 0.057,
+  "runUp": {
+   "t": 600,
+   "speed": 439.4,
+   "minSpeed": 0,
+   "maxSpeed": 479,
+   "turnedDeg": 0,
+   "t90": null,
+   "t170": null,
+   "left": 140662,
+   "path": 259338
+  },
+  "abeam60km": {
+   "t": 163,
+   "speed": 19.8,
+   "minSpeed": 19.8,
+   "maxSpeed": 472.6,
+   "turnedDeg": 107.5,
+   "t90": 22.25,
+   "t170": null,
+   "left": 65,
+   "path": 60065
+  },
+  "astern60km": {
+   "t": 178.25,
+   "speed": 17.7,
+   "minSpeed": 0,
+   "maxSpeed": 473.4,
+   "turnedDeg": 207.4,
+   "t90": 17.75,
+   "t170": 34.75,
+   "left": 69,
+   "path": 60069
+  }
+ },
+ "executor": {
+  "restir": 18,
+  "len": 19000,
+  "maxSpeed": 233.22093274773343,
+  "turnRate": 0.017026017741843334,
+  "acc": 16.73,
+  "accOverV": 0.0717,
+  "runUp": {
+   "t": 600,
+   "speed": 137.6,
+   "minSpeed": 0,
+   "maxSpeed": 178.9,
+   "turnedDeg": 0,
+   "t90": null,
+   "t170": null,
+   "left": 312900,
+   "path": 87100
+  },
+  "abeam60km": {
+   "t": 425.5,
+   "speed": 19.9,
+   "minSpeed": 10.7,
+   "maxSpeed": 178.1,
+   "turnedDeg": 134.6,
+   "t90": 118.5,
+   "t170": null,
+   "left": 107,
+   "path": 59893
+  },
+  "astern60km": {
+   "t": 537,
+   "speed": 20,
+   "minSpeed": 0,
+   "maxSpeed": 178.1,
+   "turnedDeg": 205.2,
+   "t90": 118.5,
+   "t170": 236.75,
+   "left": 198,
+   "path": 59866
+  }
+ }
+}

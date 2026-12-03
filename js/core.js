@@ -132347,7 +132347,11 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   C.liftStep(u,dt);if(u.fall&&u.lift>=1)u.fall=null;
   if(C.powerFactor(u,'engine')<=0||C.powerFactor(u,'reactor')<=0){const motion=C.integratePropulsionMotion(u,u.velocity||[0,0,0],[0,0,0],dt);u.engF=0;u.maneuver=0;u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);continue;}
   const load = u.tractor?.lock ? (() => { const t = byId.get(u.tractor.target); return t ? u.info.mass / Math.max(1, u.info.mass + (t.info?.mass || 0)) : 1; })() : 1;
-  const {acc0,acc,turn}=C.propulsionMotion(u,load),turnRate=(u.p.turnRate||0)*turn;
+  // 2026-12-03 (handoff 2026-11-24「3D視点を元の視点に統合する時に戦略マップ専用の動きは無くす」, user 2026-12-03「1から順に実装していって」) Stage 1: the
+  // turn is what it is in the trial and the fleet battle (fleetTick's moveFleet): bounded by what the engines can bend the way at this speed
+  // (turnRateAt: acc / speed) as well as by the hull's own rate, and each radian turned takes TURN_BLEED of the kinetic energy, the thrust that
+  // holds the turn not being there to win the speed back (below).
+  const {acc0,acc,turn}=C.propulsionMotion(u,load),turnRate=Math.min((u.p.turnRate||0)*C.craftTurnSupport(u)*turn,C.turnRateAt(acc,len(u.velocity||[0,0,0]))),yaw0=u.yaw;
   let dest = null, head = null, speedCap = u.p.maxSpeed, near = 2000, attack = false, steer = null;
   // v24 the engines' share of the reactor, smoothed (a task force paces itself on what its ships can keep up)
   u.engS = (u.engS ?? turn) + (turn - (u.engS ?? turn)) * Math.min(1, dt / 20);
@@ -132416,7 +132420,8 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   }
   want = C.hullAvoid(u, clearOf, want, x => dockingAt(w, u, x) || dockingAt(w, x, u) || u.tractor?.mode === 'capture' && u.tractor.target === x.id || x.tractor?.mode === 'capture' && x.tractor.target === u.id/* v30 a boarding ship comes right beside its target */);
   u.turnK = clamp(turned / Math.max(1e-6, (u.p.turnRate||0) * dt), -1, 1);
-  const required=C.propulsionTargetAcceleration(u,u.velocity,want,dt),need=len(required),applied=scale(required,Math.min(1,acc/Math.max(1e-12,need))),motion=C.integratePropulsionMotion(u,u.velocity,applied,dt);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);
+  let accLeft=acc,v0=u.velocity||[0,0,0];{const dyA=Math.abs(angle(u.yaw-yaw0));if(dyA>0){const side=len(v0)*dyA/dt;accLeft=Math.sqrt(Math.max(0,acc*acc-side*side));v0=scale(v0,Math.exp(-.5*(C.craftUnit(u)?C.TURN_BLEED.craft:C.TURN_BLEED.energy)*dyA));}}
+  const required=C.propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=scale(required,Math.min(1,accLeft/Math.max(1e-12,need))),motion=C.integratePropulsionMotion(u,v0,applied,dt);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);
   u.maneuver = acc0 > 0 ? clamp(Math.max(need/acc0,turnNeed), 0, 1) : 0;
  }
  {const scene = systemScene(w, sys);for (const u of us) { if (!alive(u) || u.warp || u.hyperBurst || u.towedBy) continue; if (!spaceHold(scene, u)) u.atEdge = false; }}/* 2026-12-01 the edge of the system's space */
