@@ -32,11 +32,11 @@ test('Core.craftFightStep is the fleet battle\'s dogfight step',()=>{
 });
 test('fighter squadrons that meet break into their craft, which turn within their rate, and are formations again afterwards',()=>{
  const {w,sq}=meet([{craft:'xwing',n:12,wingNo:1}],[{craft:'tie_ln',n:12,wingNo:1}]),prev=new Map(),rate=q=>Math.min(1,q.drive.p.turnRate);home=new Set();let broke=null,rejoined=null,steps=0,fired=0;
- for(let s=0;s<300;s+=.25){R.tick(w,.25);
+ for(let s=0;s<450&&rejoined==null;s+=.25){/* stage 3 b-3 (changed 2026-12-03, was 300 s): after the fight the craft fly back to their places, which takes up to JOIN.maxS = 120 s */R.tick(w,.25);
   for(const q of sq){if(q.dogfight===w.time&&q.ind)fired++;
    if(!q.ind){home.delete(q.id);for(const k of [...prev.keys()])if(k.startsWith(q.id+'#'))prev.delete(k);if(broke!=null&&rejoined==null&&sq.every(x=>!x.ind))rejoined=s;continue;}
-   if(broke==null)broke=s;if(q.state!=='out'){home.add(q.id);continue;}/* sent home in this step (its laser gas is spent): one formation again from the next */assert.ok(!home.has(q.id),'a squadron sent home flies as one from the next step');assert.equal(q.ind.length,q.n,'one flying craft for each craft left');assert.equal(q.ind.map(c=>c.id).join(),[...q.slots].join(),'the craft are the squadron\'s slots');
-   const mean=q.ind.reduce((a,c)=>C.add(a,c.pos),[0,0,0]).map(x=>x/q.ind.length);assert.ok(C.len(C.sub(mean,q.pos))<1e-6,'the squadron is where its craft are, on average');
+   if(broke==null)broke=s;if(q.state!=='out'){/* sent home (its laser gas is spent). Stage 3 b-3 (expectation changed 2026-12-03): it is no longer one formation from the next step; its craft form up on the way (s.indJoin) */if(home.has(q.id))assert.ok(q.indJoin!=null,'a squadron sent home in pieces is forming up');home.add(q.id);continue;}assert.equal(q.ind.length,q.n,'one flying craft for each craft left');assert.equal(q.ind.map(c=>c.id).join(),[...q.slots].join(),'the craft are the squadron\'s slots');
+   const mean=q.ind.reduce((a,c)=>C.add(a,c.pos),[0,0,0]).map(x=>x/q.ind.length);if(q.indJoin==null)assert.ok(C.len(C.sub(mean,q.pos))<1e-6,'the squadron is where its craft are, on average');else assert.ok(C.len(C.sub(mean,q.pos))<400,'forming up, the squadron\'s point is its formation\'s point, by the middle of its craft');
    for(const c of q.ind){const k=q.id+'#'+c.id,h=prev.get(k),v=C.len(c.vel);steps++;assert.ok(v<=C.propulsionTerminalSpeed(q.drive.p)*1.02,`${q.craft} at ${v} m/s`);assert.ok(Math.abs(C.len(c.f)-1)<1e-9);
     if(h){const a=Math.acos(Math.max(-1,Math.min(1,C.dot(h,c.f))));assert.ok(a<=rate(q)*.25+1e-9,`${q.craft} turned ${a} rad in a tick at ${s}s; its rate allows ${rate(q)*.25}`);}prev.set(k,c.f.slice());
 }}}
@@ -86,7 +86,8 @@ test('a craft that keeps its foe keeps its fight; the craft list follows losses,
  const n=b.n;assert.equal(R.craftDown(w,b.sys,b,null,'pd',u.id),true);assert.equal(b.n,n-1);assert.equal(b.ind.length,b.n,'the craft brought down is off the list at once');
  assert.equal(b.ind.map(c=>c.id).sort().join(),R.squadSlots(b).slice().sort().join());
  // called home: one formation from the next step
- const wing=w.wings.get(a.wing);assert.equal(R.orderWing(w,wing.id,{type:'standby'}),true);R.tick(w,.25);R.tick(w,.25);assert.ok(!a.ind,'the squadron called home flies as one ('+a.state+')');
+ const wing=w.wings.get(a.wing);assert.equal(R.orderWing(w,wing.id,{type:'standby'}),true);R.tick(w,.25);R.tick(w,.25);/* stage 3 b-3 (expectation changed 2026-12-03): called home in pieces it forms up on the way, then is one formation, without a jump */assert.ok(!a.ind||a.indJoin!=null,'the squadron called home is forming up ('+a.state+')');
+ {let n=0,snap=0;while(a.ind&&n++<4*(R.JOIN.maxS+5)){const at=new Map(a.ind.map(c=>[c.id,C.add(c.pos,C.mul(c.vel,.25))])),far=C.len(C.sub(w.units.get(a.home).pos,a.pos));R.tick(w,.25);if(!a.ind&&a.state==='return'&&far>R.JOIN.homeM+500)for(const q of R.squadPlaces(a))if(at.has(q.id))snap=Math.max(snap,C.len(C.sub(q.pos,at.get(q.id))));}assert.ok(!a.ind&&a.indJoin==null,'one formation in the end ('+a.state+')');assert.ok(snap<=Math.max(R.JOIN.near+25,a.joinEnd||0),'no jump into formation away from the carrier: '+snap);}
  // the carrier is lost with its squadron still in pieces
  if(!b.ind){for(let i=0;i<40&&!b.ind;i++)R.tick(w,.25);}
  const home=w.units.get(b.home);home.hp=0;home.dead=true;home.alive=false;for(let i=0;i<8;i++)R.tick(w,.25);
