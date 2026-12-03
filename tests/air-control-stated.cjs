@@ -5,6 +5,8 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=
 for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx);
 test('the examples state 3 for the Imperial class and 4 for the Venator',()=>{assert.equal(C.EXAMPLE_AIR_CONTROL.imperial,3);assert.equal(C.EXAMPLE_AIR_CONTROL.imperial2,3);assert.equal(C.EXAMPLE_AIR_CONTROL.venator,4);});
+// User decision 2026-12-03「ルクレハルク級の管制数はヴェネターの3倍程度に変更する」.
+test('the Lucrehulk states three times the Venator\'s',()=>{assert.equal(C.EXAMPLE_AIR_CONTROL.lucrehulk,3*C.EXAMPLE_AIR_CONTROL.venator);});
 test('a design that states its air control has that many, through saving and loading; one that does not is worked out as before',()=>{
  const ship=C.newShip({L:300,W:80,H:40},'Air control'),worked=C.computeStats(ship).airCtl;assert.ok(worked>=1);
  ship.airControl=3;ship._cache=null;assert.equal(C.computeStats(ship).airCtl,3);

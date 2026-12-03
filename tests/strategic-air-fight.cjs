@@ -139,3 +139,32 @@ test('a squadron in pieces on its run is one formation again when the wing is ca
   R.tick(w,.25);R.tick(w,.25);assert.equal(s.ind??null,null,how+': one formation');assert.equal(s.indRun??null,null);assert.ok(C.len(s.vel)>300,how+': still flying at '+C.len(s.vel));
   for(let i=0;i<40;i++)R.tick(w,.25);assert.ok(!s.indRun&&(s.n===12||(s.downs||[]).every(d=>d.why!=='hull')));}
 });
+
+// Stage 3 b-3 (2026-12-03; user「爆弾投下とミサイル/魚雷投下、機銃掃射は単機ごとで対艦攻撃(各機の連携は行う)」): on its run each craft lets its
+// stores go, strafes and drops by itself, from where it is; the squadron's stores are spent once and its damage is the sum of its craft's.
+test('on its run each craft releases its stores, strafes and drops its bombs by itself; the squadron\'s stores are spent once',()=>{
+ for(const [craft,approach] of [['xwing','bow'],['tie_sa','bow']]){
+  const {w,t,wing,s}=strike(craft,approach),ammo0=s.ammo.slice(),seen=new Set(),from=[],dmgT=new Set(),shotT=new Map();let last=s.dmg||0,spent=null,broke=false,maxOff=0;
+  for(let tm=0;tm<200&&!((s.runs||0)>=1&&!s.ind);tm+=.25){const pos=new Map((s.ind||[]).map(q=>[q.id,q.pos.slice()])),was=new Map((s.ind||[]).map(q=>[q.id,[!!q.rel,!!q.shot,!!q.ran]]));R.tick(w,.25);if(s.ind&&s.indRun===t.id)broke=true;
+   for(const m of w.missiles)if(m.sq===s.id&&!seen.has(m.id)){seen.add(m.id);/* the round left from a craft's place at the start of this step, not from the squadron's centre */let best=Infinity;for(const p of pos.values())best=Math.min(best,C.len(C.sub(p,m.pos)));from.push({t:w.time,n:m.n,bomb:!!m.bomb,kind:m.kind,off:best});}
+   if((s.dmg||0)>last+1e-12){dmgT.add(w.time);last=s.dmg;}
+   for(const q of s.ind||[]){const b=was.get(q.id);if(b&&!b[1]&&q.shot)shotT.set(q.id,w.time);}
+   if((s.runs||0)>=1&&!spent)spent=s.ammo.slice();}
+  assert.ok(broke,craft+': in pieces on its run');const stores=from.filter(m=>!m.bomb),bombs=from.filter(m=>m.bomb);
+  // each station that let go: twelve rounds' worth, in twelve places, a craft's salvo each; the squadron's count went down by one salvo
+  s.ldg.forEach((x,i)=>{const k=Math.min(ammo0[i],x.salvo),rs=from.filter(m=>m.kind===x.kind&&!!m.bomb===!!x.bomb);if(!(k>0)||!rs.length)return;assert.equal(rs.length,12*s.ldg.filter(y=>y.kind===x.kind&&!!y.bomb===!!x.bomb).length,`${craft} ${x.kind}: ${rs.length} salvoes for 12 craft`);assert.ok(rs.every(m=>m.n===k),'a craft\'s salvo each');assert.equal(spent[i],ammo0[i]-k,`${craft} ${x.kind}: the squadron's stores spent once`);});
+  assert.ok(stores.length+bombs.length>=12,`${craft}: let go ${stores.length} + ${bombs.length}`);for(const m of from)maxOff=Math.max(maxOff,m.off);assert.ok(maxOff<1,`${craft}: a round left ${maxOff} m from any craft`);
+  assert.equal(shotT.size,12,craft+': every craft strafed once');if(craft==='tie_sa')assert.ok(bombs.length===12,'twelve bomb salvoes: '+bombs.length);
+  assert.ok(s.dmg>0);
+ }
+});
+test('a craft shot down before its turn takes its share of the salvo with it; a second break on the same run lets nothing go twice',()=>{
+ const {w,t,wing,s}=strike('ywing','bow');let n=0;while(!s.ind&&n++<600)R.tick(w,.25);assert.ok(s.ind&&s.indRun===t.id);assert.ok(s.ind.every(q=>!q.rel&&!q.shot&&!q.ran),'nothing let go yet at the break');
+ const id=R.squadSlots(s)[0];R.craftDown(w,s.sys,s,id,'pd',t.id);assert.equal(s.n,11);const seen=[];
+ for(let i=0;i<400&&!((s.runs||0)>=1);i++){R.tick(w,.25);for(const m of w.missiles)if(m.sq===s.id&&!seen.includes(m))seen.push(m);}
+ const kinds=new Map();for(const m of seen){const k=m.kind+(m.bomb?':b':'');kinds.set(k,(kinds.get(k)||0)+1);}assert.ok(kinds.size>=1);for(const [k,c] of kinds)assert.ok(c<=s.n+1&&c<=11,`${k}: ${c} salvoes from at most 11 craft`);
+ // a squadron that has let its torpedoes go, is made one formation and breaks again on the same run: its craft start as having let go
+ const {w:w2,t:t2,s:s2}=strike('xwing','bow');n=0;while(!(s2.fired&&s2.ind)&&n++<800)R.tick(w2,.25);assert.ok(s2.fired&&s2.ind&&s2.indRun===t2.id);const all=new Set(w2.missiles.filter(m=>m.sq===s2.id).map(m=>m.id)),am=s2.ammo.slice();
+ s2.ind=null;s2.indRun=null;let again=false;for(let i=0;i<60&&!((s2.runs||0)>=1);i++){R.tick(w2,.25);if(s2.ind){again=true;assert.ok(s2.ind.every(q=>q.rel),'they have let go already');}for(const m of w2.missiles)if(m.sq===s2.id)all.add(m.id);}
+ assert.ok(again,'it broke again on the same run');assert.ok(all.size<=12,'torpedo salvoes on the one run: '+all.size);assert.deepEqual(s2.ammo,am);
+});

@@ -122202,7 +122202,8 @@ const AA_CHANNELS={base:1,k:2,w:{combat:3,bridge:1.5,cockpit:.5},flight:4,salvo:
 // Designers raise it with more air command pods.
 // User decision 2026-11-19「インペリアル級の艦橋での管制数は3くらいに　ヴェネターの航空艦橋で4に」: the squadrons these examples direct in the
 // air at once, stated on the design (ship.airControl) in place of the count worked out from the command rooms (which gave 6 and 5).
-const EXAMPLE_AIR_CONTROL=Object.freeze({imperial:3,imperial2:3,venator:4});
+// User decision 2026-12-03「ルクレハルク級の管制数はヴェネターの3倍程度に変更する」: 12 (the count worked out from its rooms and droid control gave 28).
+const EXAMPLE_AIR_CONTROL=Object.freeze({imperial:3,imperial2:3,venator:4,lucrehulk:12});
 const AIR_CTL={base:1,w:{air:2,hangar:1.5,combat:.5,bridge:.5},room:.5,roomRef:10000,pod:.25,droidRe:/ドロイド制御/,droidRef:25000};
 const AIM_KINDS={auto:'自動（艦全体）',reactor:'反応炉',bridge:'艦橋',weapon:'砲塔',engine:'推進機関',shield:'シールド発生器'};
 const MAGAZINE_MISSILES=120,FLEET_MIN_CREW=.35,QUARTERS_WEIGHT=.15;
@@ -132764,7 +132765,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
     if (!wing.ipOut && len(sub(ip, c)) < 2500 && inward) {
     const sh=C.hullShape(t.p),v=ap[1]?[-1,0,0]:[-ap[0],0,-ap[2]],side=ap[1]?Math.sign(ap[1]):c[1]<t.pos[1]-40?-1:1,speed=Math.min(...out.map(sqCruise));
     wing.phase = 'run';wing.ipOut=null;wing.ipDone=null;wing.attackRun={target:t.id,dir:shipToWorld(t,v),side,extent:Math.abs(v[0])*sh.hx+Math.abs(v[2])*sh.hz,clear:Math.max(4500,speed*2.5),lineReady:!ap[1],until:w.time+Math.max(12,len(sub(t.pos,c))/Math.max(100,speed)*3+6)};
-    for (const s of out) { s.ran = false; s.fired = false;s.runShot=false;s.strafeT=null; }
+    for (const s of out) { s.ran = false; s.fired = false;s.runShot=false;s.strafeT=null;s.indM=null;s.indB=null;s.relB=null; }
    } }
    if (wing.phase === 'run') { const r=wing.attackRun;if(!r||r.target!==t.id){wing.phase='go';continue;}goal=runGoal(t,ap,r.side);tight=.45;runOn=t;
     // A steep above/below entry levels off outside the bow before the horizontal pass; it must not dive
@@ -132778,13 +132779,14 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
     const aimK = o.aim && o.aim !== 'auto' ? o.aim : C.fleetAim({p: {len: 20}, order: {aim: 'auto'}}, t, true);
     for (const s of out) { const dd = len(sub(t.pos, s.pos)),gate=r.lineReady&&dd<Math.max(3000,t.p.len*.6+2200)?squadFireArc(s,t,'gun'):0;
      if (r.lineReady && !r.late && !s.ind && alive(t) && dd < Math.max(3000, t.p.len * .6 + 2200) * RULES.runBreakK && sq.reduce((n, q) => n + (q.ind ? q.ind.length : 0), 0) + s.n <= RULES.airFightMax) squadBreak(w, s, t.id);/* 2026-12-03 stage 3 b-2: lined up on its run, craft by craft (indFly) until it has broken away */
+     if (s.ind && s.indRun === t.id) { runCraft(w, sys, s, t, r, aimK, inc); continue; }/* 2026-12-03 stage 3 b-3: each craft releases, strafes and drops by itself */
      const releaseRange=Math.min(Math.max(3000,t.p.len*.6),...(s.ldg||[]).filter((x,i)=>!x.bomb&&(s.ammo[i]||0)>0).map(x=>C.ORDNANCE[x.kind]?.range||Infinity));
      if (!s.fired && dd <= releaseRange) { s.fired = true; squadRelease(w, sys, s, t, false, aimK); }
      if(!(gate>0))s.strafeT=null;
      if (r.lineReady&&!s.runShot && gate>0 && dd < Math.max(3000,t.p.len*.6+2200)) { const energy=squadWeaponEnergy(s,t),factor=s.n*RULES.damage*C.squadFireK(s)*(s.drive?.pw?1:0),gun=energy.gun*factor,ion=energy.ion*factor,tt=gun+ion,x=inc.get(t.id);
       if(tt>0){s.runShot=true;s.strafeT=w.time+C.CRAFT_HEAT.strafeS;if(x)/* craft attack from inside the shield shell: guns and ion guns act on the ship itself (user decision 2026-11-16) */C.combatAdd(x,t,s.pos,{direct:gun,ionDirect:ion,...(energy.gunShots>0&&energy.gun>0?{shot:energy.gun/energy.gunShots}:{})},aimK,s.home);s.dmg=(s.dmg||0)+tt;(w.craftRuns||(w.craftRuns=[])).push({sys,t:w.time,sq:s.id,to:t.id,n:s.n,ord:[...(s.relG||[])]});s.relG=null;}
      }
-     if(r.lineReady&&!s.ran&&(dd<Math.max(900,t.p.len*.45)||dd<Math.max(1800,t.p.len*.6)&&dot(sub(s.pos,t.pos),r.dir)>0||w.time>=r.until)){const rel=squadRelease(w,sys,s,t,true,aimK);s.ran=true;s.runs=(s.runs||0)+1;
+     if(r.lineReady&&!s.ran&&(dd<Math.max(900,t.p.len*.45)||dd<Math.max(1800,t.p.len*.6)&&dot(sub(s.pos,t.pos),r.dir)>0||w.time>=r.until)){const rel=s.indB?(s.relB||[])/* its craft had begun to drop one by one (runCraft): that salvo is spent */:squadRelease(w,sys,s,t,true,aimK);s.relB=null;s.ran=true;s.runs=(s.runs||0)+1;
       if(rel.length||s.relG?.length){(w.craftRuns||(w.craftRuns=[])).push({sys,t:w.time,sq:s.id,to:t.id,n:s.n,ord:[...(s.relG||[]),...rel]});s.relG=null;}
      }
     }
@@ -132932,7 +132934,35 @@ function squadPlaces(s) {
  const c = CRAFT[s.craft], fw = norm(s.h || [1, 0, 0]), alt = Math.abs(fw[1]) > .97 ? [0, 0, 1] : [0, 1, 0], rt = norm(C.cross(fw, alt)), up = norm(C.cross(rt, fw));
  return squadSlots(s).map((id, i) => { const o = craftFormation(i, c.role, c.dims); return {id, pos: add(add(add(s.pos, fw, o[0]), up, o[1]), rt, o[2]), vel: [...(s.vel || [0, 0, 0])], f: fw.slice(), up: up.slice(), yaw: Math.atan2(fw[2], fw[0])}; });
 }
-function squadBreak(w, s, run = null) { s.ind = squadPlaces(s).map(q => ({...q, st: {}, foe: null, lane: sub(q.pos, s.pos)})); s.indQuiet = 0; s.indPick = -1e9; s.indRun = run; }
+// Stage 3 b-3 (2026-12-03; user「爆弾投下とミサイル/魚雷投下、機銃掃射は単機ごとで対艦攻撃(各機の連携は行う)」): on its run each craft of a
+// squadron in pieces releases its stores at their range, strafes when its own guns bear, and drops its bombs as it passes itself — from
+// where it is, at the squadron's one aim point and on the lane it holds in the squadron's pass (that is the working together). The
+// squadron's stores are spent once, when its first craft lets go (s.indM / s.indB: rounds a craft for each station); a craft shot down
+// before its turn takes its share with it. One craft's guns are the squadron's sum over its craft (squadWeaponEnergy is a craft's).
+function craftRelease(w, sys, s, q, t, bombs, aim) {
+ if (s.drive) C.syncPowerLossDisabled(s.drive);if (s.disabled || s.drive?.out || !s.ldg?.length) return;
+ const key = bombs ? 'indB' : 'indM', at = x => { const o = C.ORDNANCE[x.kind], sp = Math.max(o.speed, bombs ? 0 : len(q.vel)); return {sp, range: o.range || sp * (bombs ? 8 : 20)}; };let ks = s[key];
+ if (!ks) { ks = s[key] = s.ldg.map((x, i) => { if (!!x.bomb !== bombs || len(sub(t.pos, q.pos)) > at(x).range) return 0; const k = Math.min(s.ammo[i] || 0, x.salvo); if (!(k > 0)) return 0; s.ammo[i] -= k; return k; }); if (ks.some(k => k > 0)) squadMassK(s); }
+ const log = bombs ? s.relB || (s.relB = []) : s.relG || (s.relG = []), dir = norm(sub(t.pos, q.pos));
+ ks.forEach((k, i) => { if (!(k > 0)) return;const x = s.ldg[i], {sp, range} = at(x);
+  w.missiles.push({id: 'm' + (w.nextId++), side: s.side, sys, from: s.home, sq: s.id, target: t.id, n: k, kind: x.kind, tt: x.tt, range, traveled: 0, ion: x.ion, bomb: x.bomb, craft: true, aim: aim || null, pos: [...q.pos], vel: scale(dir, sp), s: sp, top: sp, life: Math.min(bombs ? 8 : 20, range / Math.max(1, sp))});
+  const e = log.find(y => y.kind === x.kind);if (e) e.n += k; else log.push({kind: x.kind, n: k}); });
+}
+function runCraft(w, sys, s, t, r, aimK, inc) {
+ const near = Math.max(3000, t.p.len * .6 + 2200), releaseRange = Math.min(Math.max(3000, t.p.len * .6), ...(s.ldg || []).filter((x, i) => !x.bomb && ((s.ammo[i] || 0) > 0 || s.indM?.[i] > 0)).map(x => C.ORDNANCE[x.kind]?.range || Infinity));let bears = false;
+ for (const q of s.ind) { const dd = len(sub(t.pos, q.pos));
+  if (!q.rel && dd <= releaseRange) { q.rel = true; s.fired = true; craftRelease(w, sys, s, q, t, false, aimK); }
+  if (r.lineReady && dd < near) { const v = Object.create(s);v.pos = q.pos;v.h = q.f;v.vel = q.vel;
+   if (squadFireArc(v, t, 'gun') > 0) { bears = true;
+    if (!q.shot) { const energy = squadWeaponEnergy(v, t), factor = RULES.damage * C.squadFireK(s) * (s.drive?.pw ? 1 : 0), gun = energy.gun * factor, ion = energy.ion * factor, tt = gun + ion, x = inc.get(t.id);
+     if (tt > 0) { q.shot = true;s.strafeT = w.time + C.CRAFT_HEAT.strafeS;if (x) C.combatAdd(x, t, q.pos, {direct: gun, ionDirect: ion, ...(energy.gunShots > 0 && energy.gun > 0 ? {shot: energy.gun / energy.gunShots} : {})}, aimK, s.home);s.dmg = (s.dmg || 0) + tt;
+      if (!s.runShot) { s.runShot = true;(w.craftRuns || (w.craftRuns = [])).push({sys, t: w.time, sq: s.id, to: t.id, n: s.n, ord: [...(s.relG || [])]});s.relG = null; } } } } }
+  if (r.lineReady && !q.ran && (dd < Math.max(900, t.p.len * .45) || dd < Math.max(1800, t.p.len * .6) && dot(sub(q.pos, t.pos), r.dir) > 0 || w.time >= r.until)) { q.ran = true; craftRelease(w, sys, s, q, t, true, aimK); }
+ }
+ if (!bears) s.strafeT = null;
+ if (!s.ran && s.ind.every(q => q.ran)) { s.ran = true;s.runs = (s.runs || 0) + 1;const ord = [...(s.relG || []), ...(s.relB || [])];if (ord.length) (w.craftRuns || (w.craftRuns = [])).push({sys, t: w.time, sq: s.id, to: t.id, n: s.n, ord});s.relG = null;s.relB = null; }
+}
+function squadBreak(w, s, run = null) { s.ind = squadPlaces(s).map(q => ({...q, st: {}, foe: null, lane: sub(q.pos, s.pos), rel: !!(run && s.fired), shot: !!(run && s.runShot), ran: !!(run && s.ran)/* what the squadron has already done on this run */})); s.indQuiet = 0; s.indPick = -1e9; s.indRun = run; }
 // Stage 3 b-2 (2026-12-03; same user decision): a squadron on its attack run (s.indRun: the target's id) flies craft by craft too. Each
 // craft keeps the lane it had in the formation (its offset from the squadron's middle when it broke) and flies to the squadron's goal
 // shifted by it, with the same step as in an air fight (Core.craftFightStep, on a point: attitude, turn rate, bleed, thrust along the
