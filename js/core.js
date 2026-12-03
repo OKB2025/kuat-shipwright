@@ -132722,12 +132722,17 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
     // 2026-12-03 The run starts at its start headed in. A wing that comes to it headed another way (back out after a pass, or from
     // the side) can no longer turn on the spot: it flies on out to a point RULES-free 8 km beyond (★ ours: room for the turn at the
     // speed it slows to), comes about there and returns through the start.
-    const inward = !!ap[1]/* from above or below the run levels off at its own entry (lineReady) */ || dot(hd, norm(sub(t.pos, c))) > .5, beyond = add(ip, scale(norm(sub(ip, t.pos)), 8000));
-    if (!wing.ipOut && len(sub(ip, c)) < 2500 && !inward) wing.ipOut = true;
-    if (wing.ipOut) { if (len(sub(beyond, c)) < 2500) wing.ipOut = false; else goal = beyond; }
+    // (physics review 2) The turn out is this target's and this approach's only (wing.ipOut names the target and ends by the clock), and it
+    // is made once: back at the start after it the run begins whichever way the wing heads, as it did before (wing.ipDone), so no wing
+    // circles between the two points.
+    if (wing.ipOut && (wing.ipOut.target !== t.id || w.time >= wing.ipOut.until)) { wing.ipDone = wing.ipOut.target === t.id ? t.id : null; wing.ipOut = null; }
+    if (wing.ipDone && wing.ipDone !== t.id) wing.ipDone = null;
+    const inward = !!ap[1]/* from above or below the run levels off at its own entry (lineReady) */ || wing.ipDone === t.id || dot(hd, norm(sub(t.pos, c))) > .5, beyond = add(ip, scale(norm(sub(ip, t.pos)), 8000));
+    if (!wing.ipOut && len(sub(ip, c)) < 2500 && !inward) wing.ipOut = {target: t.id, until: w.time + 90/* ★ ours: well over the 8 km out and the turn */};
+    if (wing.ipOut) { if (len(sub(beyond, c)) < 2500) { wing.ipOut = null; wing.ipDone = t.id; } else goal = beyond; }
     if (!wing.ipOut && len(sub(ip, c)) < 2500 && inward) {
     const sh=C.hullShape(t.p),v=ap[1]?[-1,0,0]:[-ap[0],0,-ap[2]],side=ap[1]?Math.sign(ap[1]):c[1]<t.pos[1]-40?-1:1,speed=Math.min(...out.map(sqCruise));
-    wing.phase = 'run';wing.ipOut=false;wing.attackRun={target:t.id,dir:shipToWorld(t,v),side,extent:Math.abs(v[0])*sh.hx+Math.abs(v[2])*sh.hz,clear:Math.max(4500,speed*2.5),lineReady:!ap[1],until:w.time+Math.max(12,len(sub(t.pos,c))/Math.max(100,speed)*3+6)};
+    wing.phase = 'run';wing.ipOut=null;wing.ipDone=null;wing.attackRun={target:t.id,dir:shipToWorld(t,v),side,extent:Math.abs(v[0])*sh.hx+Math.abs(v[2])*sh.hz,clear:Math.max(4500,speed*2.5),lineReady:!ap[1],until:w.time+Math.max(12,len(sub(t.pos,c))/Math.max(100,speed)*3+6)};
     for (const s of out) { s.ran = false; s.fired = false;s.runShot=false;s.strafeT=null; }
    } }
    if (wing.phase === 'run') { const r=wing.attackRun;if(!r||r.target!==t.id){wing.phase='go';continue;}goal=runGoal(t,ap,r.side);tight=.45;runOn=t;
@@ -132773,7 +132778,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
    for(const e of centres){if(e.side===wing.side||!e.c)continue;const d2=dot(sub(e.c,ref),sub(e.c,ref));if(d2>engageR*engageR)continue;const rank=d2*(e.id===o.airTarget ? .25 : 1);if(rank<score){score=rank;best=e;}}
    wing.engaged=best?best.id:null;if(best){const info=wingAirInfo(w,best,sys);const cruise=Math.min(...out.map(sqCruise));fast=!!info&&len(sub(best.c,wing.c||lead.pos))>C.CRAFT_PASS.chaseRange&&len(info.v||[0,0,0])>=cruise*C.CRAFT_PASS.chase;/* as Core.craftBaseSpeed: top speed only after a fast one far off */goal=info?airInterceptPoint(wing.c||lead.pos,info,fast?Math.min(...out.map(sqSpeed)):cruise):best.c;tight=.35;}
   } else wing.engaged = null;
-  steerWing(out, goal, hd, dt, tight, fast);
+  steerWing(out, goal, hd, dt, tight, fast, o.type === 'strike' ? C.CRAFT_PASS.slow : .08);
   // 2026-11-23 An above/below run keeps to its side of the hull through the pass and the egress: a faster craft (the TIE/ln remodel,
   // 1,789 m/s) turned through the target's mid-plane and came out on the far side (tests/fighter-attack-runs.cjs).
   {const r=wing.attackRun,t=o.type==='strike'?byId.get(o.target):null;if((wing.phase==='run'&&r?.lineReady||wing.phase==='egress')&&r&&APPROACH[o.approach]?.[1]&&t&&!t.dead){const floor=t.pos[1]+r.side*(C.hullShape(t.p).hy+RULES.hullM);for(const q of out)if((q.pos[1]-floor)*r.side<0){q.pos[1]=floor;if(q.vel&&q.vel[1]*r.side<0)q.vel[1]=0;}}}
@@ -132875,14 +132880,14 @@ function craftFormation(k, role, dims) {
  return [(a[0] - Math.abs(sd) * 1.6 - row * 4.2) * d, (a[1] + sd * .25 - (row % 2) * .5) * d, a[2] * d + sd * W];
 }
 // A wing's squadrons in a loose vee behind the leader, each heading for its place.
-function steerWing(out, goal, hd, dt, tight = 1, fast = false) {
+function steerWing(out, goal, hd, dt, tight = 1, fast = false, slow = .08) {
  const right = [-hd[2], 0, hd[0]], vmin = Math.min(...out.map(fast ? sqSpeed : sqCruise)), lead = out.reduce((a, b) => (b.slot ?? 0) < (a.slot ?? 0) ? b : a), leadLag = len(sub(goal, lead.pos));/* 2026-12-03 (physics review) behind = further from its place than the leader is from the goal (was: from its place at all, so the whole wing flew 15 % over its speed until it arrived) */
- for (const s of out) { const k = s.slot ?? 0, row = Math.ceil(k / 2), sg = k % 2 ? 1 : -1, off = add(scale(hd, -row * 420 * tight), right, sg * row * 520 * tight), g = add(goal, off), lag = len(sub(g, s.pos)) - leadLag; steer(s, g, Math.min(sqSpeed(s), vmin * (lag > 1500 ? 1.15 : 1)), dt, true); }/* one behind its place closes at up to 15 % over the wing's speed, within its own top speed */
+ for (const s of out) { const k = s.slot ?? 0, row = Math.ceil(k / 2), sg = k % 2 ? 1 : -1, off = add(scale(hd, -row * 420 * tight), right, sg * row * 520 * tight), g = add(goal, off), lag = len(sub(g, s.pos)) - leadLag; steer(s, g, Math.min(sqSpeed(s), vmin * (lag > 1500 ? 1.15 : 1)), dt, true, slow); }/* one behind its place closes at up to 15 % over the wing's speed, within its own top speed */
 }
-function steer(s, goal, speed, dt, flyThrough = false) {
+function steer(s, goal, speed, dt, flyThrough = false, slow = .08) {
  if(!(dt>0))return;const d = sub(goal, s.pos), l = len(d),profile=craftPowerOf(CRAFT[s.craft]),descriptor=profile?.propulsion;
  let want=l>=1?scale(d,1/l):s.h.slice();if (HULLS) want = hullSteer(s, want, speed, goal, l);
- let v=l<1&&!flyThrough?0:flyThrough?speed:Math.min(speed,l/dt);v*=Math.max(C.CRAFT_PASS.slow,dot(s.h,want));/* 2026-12-03 off its heading it slows, so the turn is tighter (fleetTick: CRAFT_PASS.slow, cos of the error) */if(HULLS)v=Math.min(v,hullFree(s,v*dt)/dt);
+ let v=l<1&&!flyThrough?0:flyThrough?speed:Math.min(speed,l/dt);v*=Math.max(slow,dot(s.h,want));/* 2026-12-03 off its heading it slows, so the turn is tighter (fleetTick: the cos of the error, no less than .08 on a move and CRAFT_PASS.slow on an attack) */if(HULLS)v=Math.min(v,hullFree(s,v*dt)/dt);
  const before=s.vel||[0,0,0],rated=descriptor?Math.min(descriptor.ratedAccelMps2,descriptor.accelerationLimitMps2)*C.FLEET_RULES.accelScale:0,change=len(C.propulsionTargetAcceleration(s.drive||profile,before,scale(want,v),dt)),ang=Math.acos(clamp(dot(s.h,want),-1,1)),rate=sqTurnRate(s),request=rated>0?clamp(Math.max(change/rated,ang/Math.max(1e-9,rate*dt)),0,1):0;
  const motion=squadPropulsion(s,s.throttle==null?request:Number.isFinite(s.throttle)?clamp(s.throttle,0,1):0,dt),maxA=Math.min(sqTurnRate(s)*motion.turn,C.turnRateAt(motion.acc,len(before)))*dt;let turned=0;/* 2026-12-03 (physics review) and by what its engines can bend its way at this speed, as fleetTick's turnToward *//* 2026-12-03 the craft's own turn rate (was 1.3 rad/s for every type) */
  if (ang > 1e-4) { const turn=Math.min(ang,maxA);turned=turn;let axis=C.cross(s.h,want);if(len(axis)<1e-8)axis=C.cross(s.h,Math.abs(s.h[1])<.9?[0,1,0]:[1,0,0]);axis=norm(axis);s.h=norm(add(scale(s.h,Math.cos(turn)),C.cross(axis,s.h),Math.sin(turn))); }
