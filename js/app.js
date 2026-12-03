@@ -2469,7 +2469,7 @@ const LOAD_TIPS=[
  '母艦がハイパースペースに入るまでに戻れなかった艦載機は失われます。',
  '航行不能の艦は惑星の重力に引かれて落ちていきます。牽引ビームで捕まえれば止められます。',
  '戦術図で艦をタップすると、1回目でその任務群、2回目でその艦を選びます。',
- '「命令」で作戦図と戦術図を開きます。3D視点に戻るには「3D視点」を押します。',
+ '「命令」で艦隊指揮の窓を開きます。窓の「作戦マップ」で宙域全体の地図に替わります。',
  'ハイパードライブを余剰電力で満充電すると、ドライブが自動で光速の50%まで加速してから突入します。通常航行の速度は問いません。準備中も砲撃でき、被弾だけで準備が止まることはありません。突入前の加速中は操縦と射撃を固定します。',
  '母港の星系では、破壊された機器の交換や乗員の補充まで行えます。',
  '船体破断・爆沈・航行不能。艦の最期はその壊れ方で決まります。'
@@ -13547,7 +13547,7 @@ function voyEvents() {
  for (; i < ev.length; i++) {
   // The battle's own blow-by-blow stays on the tactical map; losses come as world events.
   const e = ev[i];voy.seenEv = e.n;if (e.battle) sndVoyEvent(e);if (e.combat) continue;if (e.side != null && e.side !== 0 && !e.battle && !e.result && !e.sunk && !e.captured) continue;
-  if (e.battle && !e.end && R.systemUnits(w, e.sys).some(u => u.side === 0)) { /* 2026-12-01 the clock stays where the player set it (was: back to 1×); the tutorial alone slows to 1× for its battle lesson (regression review) */if (typeof vtut !== 'undefined' && vtut.on && voy.speed > 1) { voy.speed = 1; voyRenderHud(); } toast(`${esc(e.text)} — ${voy3D() && !voy.orders ? '「命令」の戦術図で' : '戦術図で'}指揮できます`); voy.battleAlert = e.sys; }
+  if (e.battle && !e.end && R.systemUnits(w, e.sys).some(u => u.side === 0)) { /* 2026-12-01 the clock stays where the player set it (was: back to 1×); the tutorial alone slows to 1× for its battle lesson (regression review) */if (typeof vtut !== 'undefined' && vtut.on && voy.speed > 1) { voy.speed = 1; voyRenderHud(); } toast(`${esc(e.text)} — ${voyCan3D() ? voy3D() && !voy.orders ? '「命令」の艦隊指揮で' : '艦隊指揮で' : '戦術図で'}指揮できます`); voy.battleAlert = e.sys; }
   voyNote((e.sunk && e.side != null && e.side !== 0 ? '敵 ' : '') + e.text, e.sys);
  }
 }
@@ -14068,7 +14068,7 @@ function voyTgOpsCard(g) {
   ${voyDisabledHTML(held)}
   <ul class="vs-ships">${us.map(u => `<li><label>${voy.split ? `<input type="checkbox" data-vsplit="${u.id}" ${voy.splitSel?.has(u.id) ? 'checked' : ''}>` : ''}<b>${u.id === g.flag ? '旗 ' : ''}${esc(u.name)}</b></label>${voyCrewHTML(u)}<small>${voyUnitState(u,true)}</small></li>`).join('')}</ul>
   ${dest != null ? `<div class="vs-jump"><p>→ <b>${esc(S.systems[dest].name)}</b>　今回の停止まで <b>${eta == null ? '—' : voyClock(eta)}</b></p><div class="vs-route">${voyRouteHTML(from, dest)}</div>${free && R.departureWarning(w, g.id, dest) ? '<p class="note warn">離脱の進路上に、発見済みの艦隊がいます。このまま突入すると、その艦隊の中で緊急停止します（充電を失い、蓄熱 85%）。進路からずらしてから発進してください。</p>' : ''}${free ? voyArrivalHTML(g, dest) : ''}<div class="vs-acts"><button type="button" class="btn sm primary" data-vact="jump" ${eta == null || !free ? 'disabled' : ''}>ジャンプ</button><button type="button" class="btn sm ghost" data-vact="nodest">取消</button></div></div>` : ''}
-  <div class="vs-acts">${free ? `<button type="button" class="btn sm" data-vact="pickdest" aria-pressed="${voy.cmd?.type === 'jump'}">ジャンプ先を選ぶ</button>` : ''}${g.spool || g.waitJump ? '<button type="button" class="btn sm ghost" data-vact="cancel">発進を取り消す</button>' : ''}${free && us.length > 1 ? `<button type="button" class="btn sm ghost" data-vact="split" aria-pressed="${!!voy.split}">${voy.split ? '分割を確定' : '任務群を分割'}</button>` : ''}${voyMergeButtons(g)}${g.sys != null && w.battles.has(g.sys) ? `<button type="button" class="btn sm warn" data-vgo="tac:${g.sys}">戦術図</button>` : ''}</div>
+  <div class="vs-acts">${free ? `<button type="button" class="btn sm" data-vact="pickdest" aria-pressed="${voy.cmd?.type === 'jump'}">ジャンプ先を選ぶ</button>` : ''}${g.spool || g.waitJump ? '<button type="button" class="btn sm ghost" data-vact="cancel">発進を取り消す</button>' : ''}${free && us.length > 1 ? `<button type="button" class="btn sm ghost" data-vact="split" aria-pressed="${!!voy.split}">${voy.split ? '分割を確定' : '任務群を分割'}</button>` : ''}${voyMergeButtons(g)}${g.sys != null && w.battles.has(g.sys) ? `<button type="button" class="btn sm warn" data-vgo="tac:${g.sys}">${voyCan3D() ? '艦隊指揮' : '戦術図'}</button>` : ''}</div>
   ${voyLandingHTML(g)}
   ${g.spool ? '<p class="note">ハイパードライブを余剰電力で満充電すると、ドライブが自動で光速の50%まで加速してから突入します。通常航行の速度は問いません。準備中も砲撃でき、被弾だけで準備が止まることはありません。突入前の加速中は操縦と射撃を固定します。</p>' : ''}</div>`;
 }
@@ -14079,7 +14079,7 @@ function voyCtgOpsCard(c) {
  return `<div class="vs-card"><div class="vs-head"><h3>${esc(c.name)}</h3><span>${gs.length} 個任務群 · ${ships} 隻</span></div>
   <ul class="vs-tree">${gs.map(g => voyTgRow(g)).join('')}</ul>${heldC.length ? `<p class="vs-sub bad">航行不能艦のある任務群はジャンプできません（回収か自沈を）</p>${voyDisabledHTML(heldC, false)}` : ''}
   ${dest != null ? `<div class="vs-jump"><p>→ <b>${esc(S.systems[dest].name)}</b>　全任務群の今回の停止まで <b>${eta == null ? '—' : voyClock(eta)}</b></p>${go[0] ? `<div class="vs-route">${voyRouteHTML(go[0].sys, dest)}</div>` : ''}<div class="vs-acts"><button type="button" class="btn sm primary" data-vact="ctgjump" ${eta == null ? 'disabled' : ''}>合同でジャンプ</button><button type="button" class="btn sm" data-vact="ctgjump1" ${eta == null ? 'disabled' : ''}>各個にジャンプ</button><button type="button" class="btn sm ghost" data-vact="nodest">取消</button></div><p class="note">合同でジャンプすると、早く着く任務群は出発を遅らせて全任務群が同時に到着します。</p></div>` : ''}
-  <div class="vs-acts"><button type="button" class="btn sm" data-vact="pickdest" aria-pressed="${voy.cmd?.type === 'jump'}">ジャンプ先を選ぶ</button>${busy ? '<button type="button" class="btn sm ghost" data-vact="cancel">発進を取り消す</button>' : ''}${battle ? `<button type="button" class="btn sm warn" data-vgo="tac:${battle.sys}">戦術図</button>` : ''}</div></div>`;
+  <div class="vs-acts"><button type="button" class="btn sm" data-vact="pickdest" aria-pressed="${voy.cmd?.type === 'jump'}">ジャンプ先を選ぶ</button>${busy ? '<button type="button" class="btn sm ghost" data-vact="cancel">発進を取り消す</button>' : ''}${battle ? `<button type="button" class="btn sm warn" data-vgo="tac:${battle.sys}">${voyCan3D() ? '艦隊指揮' : '戦術図'}</button>` : ''}</div></div>`;
 }
 function voySysCard(s) {
  const w = voy.w, mine = [...w.groups.values()].filter(h => h.side === 0 && h.sys === s.id && voyLive(h)), c = [...w.sides[0].contacts.values()].filter(x => x.sys === s.id && !x.transit), seen = w.sides[0].seen.get(s.id), lanes = s.links.map(i => w.sector.edges[i]);
@@ -14812,7 +14812,7 @@ function voyTac3D(sys) {
  const window3D = () => { if (voy3D() && trial.rts?.sys === sys) { if (!(voy.screen === 'tac' && voy.over3d) && voy.tac.sys === sys) voy.tac.sys = null;/* so that the panel is set up afresh: selection, tab, the alert cleared */ voyOrdersClose(); voyOrdersOpen(); } };
  const map2D = () => { voy.tac2D = true; try { voyGo('tac:' + sys); } finally { voy.tac2D = false; } };
  if (voy3D()) { if (trial.jump?.follow) return false; if (trial.rts.sys !== sys || trial.battle?.follow == null || w.units.get(trial.battle.follow)?.sys !== sys) voySpectateSwitch(u); window3D(); return true; }
- voyEnter3D(sys, u.id).then(ok => { if (ok) window3D(); else map2D(); }).catch(e => { console.error(e); map2D(); });return true;
+ voyEnter3D(sys, u.id).then(ok => { if (voy.w !== w) return;/* (high-effort review) the battle was left while the models loaded */ if (ok) window3D(); else map2D(); }).catch(e => { console.error(e); if (voy.w === w) map2D(); });return true;
 }
 // The command window over the 3D view (on), or the maps over the whole screen (off).
 function voyOver3D(on) { voy.over3d = !!on; if (!on) voy.opsWin = false; const el = $('#voyage'); el.classList.toggle('over3d', !!on); if (!on) el.classList.remove('opswin'); }
@@ -15711,8 +15711,8 @@ function vtutQ(sel) { for (const q of Array.isArray(sel) ? sel : [sel]) for (con
 function vtutMaps(want) {
  if (voy3D() && !voy.orders) return {sel: '#trialHud [data-spec=orders]', hint: '「命令」を押して窓を開く'};
  if (want === 'ops' && voy.screen !== 'ops') return {sel: ['#voyHud [data-vgo=ops]', '#voySide .vs-winbar [data-vgo=ops]'/* 2026-12-02 the command window's own button */], hint: voy.over3d ? '「作戦マップ」を押す' : '「作戦図」を押す'};
- if (want === 'tac' && voy.screen !== 'tac') return {sel: ['#voyHud [data-vgo^="tac:"]', '#voySide .vs-winbar [data-vgo=cmdwin]'], hint: voyCan3D() ? '「艦隊指揮」を押す' : '「戦術図」を押す'};
  if ((typeof want === 'number' || want === 'tac') && voy3D() && voy.over3d && trial.jump?.follow && voy.screen !== 'tac') return {wait: 'ハイパースペースを抜けるのを待っています。'};/* 2026-12-03 the command window is the arrived system's */
+ if (want === 'tac' && voy.screen !== 'tac') return {sel: ['#voyHud [data-vgo^="tac:"]', '#voySide .vs-winbar [data-vgo=cmdwin]'], hint: voyCan3D() ? '「艦隊指揮」を押す' : '「戦術図」を押す'};
  if (typeof want === 'number' && !(voy.screen === 'tac' && voy.tac.sys === want)) return {sel: [`#voyHud .vh-maps [data-vgo="tac:${want}"]`, `#voySide [data-vgo="tac:${want}"]`, `#voyHud [data-vgo="tac:${want}"]`, ...(want === trial.rts?.sys ? ['#voySide .vs-winbar [data-vgo=cmdwin]'] : [])/* 2026-12-03 from the map window, back to the command window of the system on show */], hint: voyCan3D() ? '「艦隊指揮」を押す' : '「戦術図」を押す'};
  return null;
 }
@@ -15749,7 +15749,7 @@ const VTUT_STEPS = [
    if (voy.cmd?.type !== 'jump' && voy.sel.dest == null) return vtutSide('#voySide [data-vact=pickdest]', '「ジャンプ先を選ぶ」を押す');
    const pt = vtutSysPt(vtut.foeSys);return pt ? {pt, r: 17, hint: '敵（赤い◆）のいる星系をタップ', map: true} : null;
   }},
- {title: '時間を速める', text: '上の<b>「16×」</b>で時間を速めます（交戦が始まっても、時間の速さは自分で選んだままです）。ハイパースペースを抜けると<b>交戦</b>が始まり、3D視点では艦が次々にハイパースペースから現れます。', done: () => vtutBattle() != null, auto: () => { voy.speed = 16; voyRenderHud(); }, adv: true,
+ {title: '時間を速める', text: '上の<b>「16×」</b>で時間を速めます（交戦が始まっても、時間の速さは自分で選んだままです。このチュートリアルだけは、交戦が始まると1×に戻ります）。ハイパースペースを抜けると<b>交戦</b>が始まり、3D視点では艦が次々にハイパースペースから現れます。', done: () => vtutBattle() != null, auto: () => { voy.speed = 16; voyRenderHud(); }, adv: true,
   focus: () => vtutBattle() != null ? null : voy.speed >= 16 ? {wait: 'ハイパースペースを航行中です。交戦が始まると次の手順へ進みます。'} : vtutHud3D() ? {sel: '#trialHud [data-spec="speed:16"]', hint: '「16×」を押す'} : {sel: '#voyHud [data-vspeed="16"]', hint: '「16×」を押す'}},
  {title: '艦隊指揮で戦う', text: '交戦中の星系は<b>艦隊指揮</b>の窓で指揮します。画面の艦をタップすると1回目でその<b>任務群</b>、2回目でその<b>艦</b>を選びます。<b>「攻撃」</b>を押して敵艦（位置を確定していない敵は<b>「敵 未確認」</b>の印）をタップすると、その艦を狙います。<b>「移動」</b>は、見下ろす向きで移動先を画面でタップします。陣形・出力配分・照準部位も選べます。味方艦が射線上にいると主砲は撃てず、艦どうしがぶつかると損傷します。', done: () => { const w = vtutW(); return vtutOwnGroups().some(g => g.order.type === 'attack') || (!!w && [...w.units.values()].some(u => u.side === 0 && R.alive(u) && u.order.type === 'attack')) || (!!w && !vtutFoes().some(u => R.fighting(u))); }, auto: () => { const w = vtutW(), foes = vtutFoes().filter(u => R.fighting(u)); for (const g of vtutOwnGroups()) { const f = w.units.get(g.flag) || w.units.get(g.units[0]); const t = foes.slice().sort((a, b) => C.len(C.sub(a.pos, f.pos)) - C.len(C.sub(b.pos, f.pos)))[0]; if (t) R.orderGroup(w, g.id, {type: 'attack', target: t.id}); } const b = [...w.battles.keys()].find(s => R.systemUnits(w, s).some(u => u.side === 0)); if (b != null) { if (!voy.orders && voy3D()) voyOrdersOpen('tac:' + b); else voyGo('tac:' + b); } voyRenderSide(); }, adv: true,
   focus: () => {
@@ -15759,7 +15759,7 @@ const VTUT_STEPS = [
    if (!s.kind) { const g = own.map(u => w.groups.get(u.group)).find(Boolean), u = g && (own.find(x => x.id === g.flag) || own.find(x => x.group === g.id)), pt = vtutUnitPt(u); return pt ? {pt, r: vtutUnitR(u), hint: '自軍の艦（青）をタップ', map: !voy.over3d, view: voy.over3d} : vtutSide('#voySide [data-vgroup]', '任務群を選ぶ'); }
    if (voy.cmd?.type !== 'attack') return vtutSide('#voySide [data-vact="cmd:attack"]', '「攻撃」を押す');
    const from = voySelUnits(s)[0] || own[0];if (!from) return null;const t = vtutFoes().filter(u => u.sys === b && R.fighting(u) && !R.pendingWarp(u)).sort((p, q) => C.len(C.sub(p.pos, from.pos)) - C.len(C.sub(q.pos, from.pos)))[0], pt = vtutUnitPt(t);
-   return pt ? {pt, r: vtutUnitR(t), hint: '狙う敵艦（赤）をタップ', map: !voy.over3d, view: voy.over3d} : null;
+   return pt ? {pt, r: vtutUnitR(t), hint: '狙う敵艦（赤）をタップ', map: !voy.over3d, view: voy.over3d} : voy.over3d && t ? {wait: '視点を回して、狙う敵艦（赤い印）を画面に入れてタップします。'} : null;
   }},
  {title: '飛行隊', text: '艦隊指揮の窓の<b>「飛行隊」</b>タブで艦載機に命令します。<b>自動</b>では迎撃・制空・攻撃隊護衛・対艦攻撃を判断します。<b>攻撃</b>（目標と進入方向）・<b>制空</b>・<b>直掩</b>を個別に指定することもできます。母艦の離脱時、飛行中のハイパードライブ搭載機は自力で母艦を追います。非搭載機は離脱までに帰還させましょう。', done: () => voy.screen === 'tac' && voy.tab === 'wings', auto: () => { const b = vtutBattle(); if (voy.screen !== 'tac' && b != null) { if (!voy.orders && voy3D()) voyOrdersOpen('tac:' + b); else voyGo('tac:' + b); } voy.tab = 'wings'; voyRenderSide(); },
   focus: () => { const m = vtutMaps(vtutBattle() ?? 'tac');if (m) return m; return voy.tab !== 'wings' ? vtutSide('#voySide [data-vtab=wings]', '「飛行隊」タブを押す', false, null) : vtutSide('#voySide [data-vwsel]', '飛行隊を選ぶと命令できます', true, 'wings'); }, act: true},
@@ -15772,10 +15772,10 @@ const VTUT_STEPS = [
    const g = w.groups.get(u.group);return vtutSide(`#voySide [data-vgroup="${u.group}"]`, `「${g?.name || '任務群'}」を押す`);
   }},
  {title: '補給線と回復力', text: '作戦マップの<b>緑の線</b>が補給線です。母港（緑の点線の円）から航路沿いに延び、<b>敵艦のいる星系は越えられません</b>。<b>「補給」</b>（窓では<b>「全画面」</b>を押すと上に出ます）は艦隊全体の回復力（毎分配れる資材）と、修理・補充を待つ艦の需要です。戦闘のない星系で修理・ミサイル・艦載機・乗員が補われます。あちこちで同時に戦うと回復が追いつきません。一覧と地図の<b>「乗員 %」</b>は、出撃時の乗員のうち艦に残っている割合です。', done: () => true, auto: () => { if (!voy.orders && voy3D()) voyOrdersOpen(); voyGo('ops'); },
-  focus: () => { const m = vtutMaps('ops');if (m) return {...m, info: true}; return voy.over3d ? {sel: '#voySide .vs-winbar [data-vgo=fullops]', hint: '「全画面」で補給の数字が上に出ます', info: true} : {sel: '#voyHud .vh-sup', hint: '補給の回復力と需要', info: true}; }},
+  focus: () => { const m = vtutMaps('ops');if (m) return m.wait ? m : {...m, info: true}; return voy.over3d ? {sel: '#voySide .vs-winbar [data-vgo=fullops]', hint: '「全画面」で補給の数字が上に出ます', info: true} : {sel: '#voyHud .vh-sup', hint: '補給の回復力と需要', info: true}; }},
  {title: '自分で操艦する', text: '艦を選んで<b>「この艦を3Dで操艦」</b>を押すと、その艦を自分で動かして撃てます（W/S：速力、A/D：転舵、Space：射撃）。ほかの艦は命令どおりに戦い続けます。', done: () => true,
   focus: () => {
-   const m = vtutMaps(vtutBattle() ?? 'tac');if (m) return {...m, info: true, hint: m.hint.replace('を押す', 'で艦を選ぶ')};
+   const m = vtutMaps(vtutBattle() ?? 'tac');if (m) return m.wait ? m : {...m, info: true, hint: m.hint.replace(/を押す$/, 'で艦を選ぶ')};
    const e = voy.side && voy.tab === 'ships' && vtutQ('#voySide [data-vpilot]');if (e) return {el: e, hint: '押すと自分で操艦（任意）', info: true};
    if (voy.screen === 'tac' && !vtutQ('#voySide [data-vunit]')) { const w = vtutW(), u = R.systemUnits(w, voy.tac.sys).filter(x => x.side === 0 && R.fighting(x) && !R.pendingWarp(x)).sort((a, b) => b.p.len - a.p.len)[0], pt = vtutUnitPt(u); if (pt) return {pt, r: vtutUnitR(u), hint: '艦を2回タップすると操艦ボタンが出ます', info: true, map: !voy.over3d, view: voy.over3d}; }
    return vtutSide('#voySide [data-vunit]', '艦を選ぶと操艦ボタンが出ます', true);
@@ -15896,7 +15896,7 @@ function vtutHiFrame() {
   const [x, y] = f.pt, r = f.r || 16, key = vtut.i + '|' + hint;
   if (key !== vtut.hiKey) { vtut.hiKey = key; vtutPlace(null, true); }
   const inside = x > 6 && y > 6 && x < W - 6 && y < H - 6, top = inside ? document.elementsFromPoint(...vtutPhys(x, y)).find(e => !e.closest('#vtut')) : null;   // (the box moves aside by itself)
-  if (!inside || top && (f.view ? !!top.closest('#voyage')/* under the window */ : top.id !== 'voyMap')) hint = (f.view ? '視点を回して見えるところへ：' : '地図をドラッグして見えるところへ：') + hint;
+  if (!inside || top && (f.view ? !!top.closest('#voyage,#trialHud button,#trialHud .th-card')/* under the window or the view's own bar */ : top.id !== 'voyMap')) hint = (f.view ? '視点を回して見えるところへ：' : '地図をドラッグして見えるところへ：') + hint;
   const cx = C.clamp(x, r + 4, W - r - 4), cy = C.clamp(y, r + 4, H - r - 4);
   tr = {left: cx - r, top: cy - r, right: cx + r, bottom: cy + r};round = true;
  }
