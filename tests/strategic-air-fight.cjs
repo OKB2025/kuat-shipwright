@@ -105,3 +105,27 @@ test('a craft whose drive is shut down drifts; a view on a unit steps as the uni
  base.ht={...(base.ht||{}),online:false};const off=C.craftFightStep(view,foe,P(),.25,C.propulsionMotion(base)),drift=C.integratePropulsionMotion(base,[250,0,40],[0,0,0],.25);
  assert.ok(C.len(C.sub(off.velocity,drift.velocity))<1e-9,'shut down, it drifts');assert.equal(off.angle,0);assert.equal(off.att.f.join(),'1,0,0');
 });
+
+// Stage 3 b-2 (2026-12-03): a squadron lined up on its attack run flies craft by craft from RULES.runBreakK times its gun range,
+// through the pass and the breaking away, and is one formation again when the wing turns for its next pass or home. The run itself
+// (release, strafe, bombs) is still the squadron's (★).
+function strike(craft,approach){
+ const da=plain(D.venator),db=plain(D.imperial);da.key='A';db.key='B';
+ const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[da,db],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'A',air:[{craft,n:12,wingNo:1}]}],[{design:'B'}]]});
+ const gs=[...w.groups.values()],g=gs.find(g=>g.side===0),fg=gs.find(g=>g.side===1),u=w.units.get(g.flag),t=w.units.get(fg.flag),f=[Math.cos(u.yaw),0,Math.sin(u.yaw)];
+ fg.sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,C.mul(f,40000));t.yaw=u.yaw+Math.PI;t.velocity=[0,0,0];R.orderGroup(w,fg.id,{type:'hold'});R.orderGroup(w,g.id,{type:'hold'});
+ const wing=[...w.wings.values()].find(x=>x.side===0);assert.equal(R.orderWing(w,wing.id,{type:'strike',target:t.id,approach}),true);return {w,t,wing,s:[...w.squads.values()].find(q=>q.side===0)};
+}
+test('a squadron on its attack run flies craft by craft, within each craft\'s turn rate and clear of the hull, and is a formation again after',()=>{
+ for(const [craft,approach] of [['xwing','bow'],['ywing','stern'],['tie_ln','port']]){
+  const {w,t,wing,s}=strike(craft,approach),rate=Math.min(1,R.CRAFT[craft].turnRate??1),prev=new Map(),sh=C.hullShape(t.p);let broke=0,rejoined=0,steps=0,inRunOnly=true,worst=0;
+  for(let tm=0;tm<200&&!((s.runs||0)>=1&&!s.ind&&wing.phase!=='run'&&wing.phase!=='egress');tm+=.25){const had=!!s.ind,was=wing.phase;R.tick(w,.25);
+   if(!had&&s.ind){broke++;assert.equal(s.indRun,t.id);}if(had&&!s.ind){rejoined++;prev.clear();}
+   if(!s.ind)continue;if(!['run','egress'].includes(wing.phase)&&!['run','egress'].includes(was))inRunOnly=false;/* it is one formation again from the step after the wing turned away */assert.equal(s.ind.length,s.n);
+   for(const c of s.ind){steps++;const h=prev.get(c.id);if(h){const a=Math.acos(Math.max(-1,Math.min(1,C.dot(h,c.f))));worst=Math.max(worst,a/.25);}prev.set(c.id,c.f.slice());
+    const l=C.hullLocal(t,c.pos),tb=C.hullTB(sh,l,0);assert.ok(!tb||l[1]>tb[0]||l[1]<tb[1],`${craft} ${approach}: a craft inside the hull at ${l.map(x=>x.toFixed(0))}`);}}
+  assert.ok(broke>=1&&rejoined>=1&&steps>100,`${craft} ${approach}: broke ${broke}, formation again ${rejoined}, craft steps ${steps}`);assert.ok(inRunOnly,'in pieces only on the run and the breaking away');
+  assert.ok(worst<=s.drive.p.turnRate*1.0001+1e-9,`${craft} ${approach}: a craft turned at ${worst} rad/s; its rate is ${s.drive.p.turnRate}`);
+  assert.ok((s.runs||0)>=1&&s.dmg>0,`${craft} ${approach}: runs ${s.runs}, damage ${s.dmg}`);assert.equal((s.downs||[]).filter(d=>d.why==='hull').length,0);
+ }
+});
