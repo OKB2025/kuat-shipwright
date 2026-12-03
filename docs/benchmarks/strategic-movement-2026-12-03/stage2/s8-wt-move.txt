@@ -1,0 +1,12 @@
+before the attack order: frame speed 1206 m/s
+0s frame speed 1187.1 frame moved 297 m | on a pass 3 of 3 | target alive | ships from frame 1985/3937/3938
+30s frame speed 1187.1 frame moved 35910 m | on a pass 3 of 3 | target alive | ships from frame 25620/26967/26975
+60s frame speed 1187.1 frame moved 71522 m | on a pass 3 of 3 | target alive | ships from frame 69330/69849/69845
+90s frame speed 1187.1 frame moved 107135 m | on a pass 3 of 3 | target alive | ships from frame 104837/104992/105162
+120s frame speed 1187.1 frame moved 142748 m | on a pass 3 of 3 | target alive | ships from frame 140282/139612/140616
+150s frame speed 1187.1 frame moved 178361 m | on a pass 3 of 3 | target alive | ships from frame 176175/176356/175486
+180s frame speed 1187.1 frame moved 213974 m | on a pass 3 of 3 | target alive | ships from frame 211650/212213/211773
+210s frame speed 0.0 frame moved 223936 m | on a pass 0 of 3 | target out | ships from frame 214290/203326/207139
+240s frame speed 0.0 frame moved 223936 m | on a pass 0 of 3 | target out | ships from frame 182745/167540/172615
+270s frame speed 0.0 frame moved 223936 m | on a pass 0 of 3 | target out | ships from frame 144332/129345/134209
+300s frame speed 0.0 frame moved 223936 m | on a pass 0 of 3 | target out | ships from frame 106066/91823/96452

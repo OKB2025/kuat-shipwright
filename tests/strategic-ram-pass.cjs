@@ -74,3 +74,16 @@ test('in the fleet battle a transport runs too (fleetTick), and neither a craft 
  assert.ok(A.pos[0]<-5000,`it ran the other way (x ${A.pos[0].toFixed(0)})`);assert.equal(A.ram,undefined);assert.equal(A.order.type,'attack','its order is left as given');
  assert.equal(C.transportUnit(C.fleetUnit('s','deathstar',D.deathstar.p,0)),false);const cu=C.fleetUnit('c','lh3210',{...D.lh3210.p,cls:{...D.lh3210.p.cls,craft:true}},0);assert.equal(C.craftUnit(cu),true);assert.equal(C.transportUnit(cu),false);
 });
+// 2026-12-03 (physics review, second round) with every ship of a task group away on its pass the group's frame must still brake: left without any
+// acceleration figure it kept the speed it had and ran on (measured 224 km in 190 s; docs/benchmarks/strategic-movement-2026-12-03, measure8.cjs).
+test('a task group under way whose ships all go onto passes: its frame stops, it does not run on',()=>{
+ const da=plain(D.cr90),db=plain(D.gozanti);da.key='A';db.key='B';
+ const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[da,db],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[{ctgs:[{name:'c',tgs:[{name:'g',formation:'abreast',ships:[{design:'A'},{design:'A'},{design:'A'}]}]}]},[{design:'B'}]]});
+ const g=[...w.groups.values()].find(g=>g.side===0),fg=[...w.groups.values()].find(g=>g.side===1),u=w.units.get(g.flag),t=w.units.get(fg.flag),us=g.units.map(id=>w.units.get(id)),f=[Math.cos(u.yaw),0,Math.sin(u.yaw)];
+ fg.sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,C.mul(f,60000));t.yaw=u.yaw+Math.PI;t.velocity=[0,0,0];R.orderGroup(w,fg.id,{type:'hold'});
+ R.orderGroup(w,g.id,{type:'move',point:C.add(u.pos,C.mul(f,400000))});for(let s=0;s<60;s+=.25)R.tick(w,.25);
+ const v0=Math.hypot(g.tf.vel[0],g.tf.vel[2]),ref0=g.tf.ref.slice();assert.ok(v0>500,`the group is under way (${v0.toFixed(0)} m/s)`);
+ R.orderGroup(w,g.id,{type:'attack',target:t.id});let all=0;for(let s=0;s<60;s+=.25){R.tick(w,.25);if(us.every(x=>x.pass))all++;}
+ assert.ok(all>100,`all three were on passes (${all} ticks)`);const v=Math.hypot(g.tf.vel[0],g.tf.vel[2]),moved=C.len(C.sub(g.tf.ref,ref0));
+ assert.ok(v<1,`the frame has stopped (${v.toFixed(1)} m/s)`);assert.ok(moved<v0*30,`the frame moved ${moved.toFixed(0)} m in 60 s (at ${v0.toFixed(0)} m/s it would run ${(v0*60).toFixed(0)} m)`);
+});

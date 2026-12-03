@@ -131949,8 +131949,8 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   // (a ship whose drives can no longer make TF.cripple of the others' median speed falls out of line too: it is not
   // allowed to stop the whole task force)
   const vs = m.map(u => sustainSpeed(u, sysOf.get(u.id) || C.fleetSystems(u))), vMed = vs.slice().sort((a, b) => a - b)[vs.length >> 1];
-  m.forEach((u, i) => { if (battle && unitStruct(u) < TF.breakOff || vs[i] < vMed * TF.cripple) { broken.add(u.id); return; } if (battle && (u.fleeing || u.pass || u.ram)) { away.add(u.id); return; }/* 2026-12-03 (physics review) a ship that has left the formation to run, to fly passes or to ram: the formation neither paces itself on it nor waits for it */ const motion=C.propulsionMotion(u),v = vs[i]; if (v < vSus) { vSus = v; slow = u.id; } acc = Math.min(acc,motion.acc0);accNow = Math.min(accNow, motion.acc); wmin = Math.min(wmin,u.p.turnRate||0); });
-  if (!(vSus < Infinity)) { vSus=0;acc=0;wmin=0; }
+  m.forEach((u, i) => { if (battle && unitStruct(u) < TF.breakOff || vs[i] < vMed * TF.cripple) { broken.add(u.id); return; } const gone = battle && (u.fleeing || u.pass || u.ram);if (gone) away.add(u.id);/* 2026-12-03 (physics review) a ship that has left the formation to run, to fly passes or to ram: the formation neither paces itself on it nor waits for it (its speed and its distance off station are left out); what the frame can do is still bounded by its engines and its turn, so with every ship away the frame can still brake */ const motion=C.propulsionMotion(u),v = vs[i]; if (!gone && v < vSus) { vSus = v; slow = u.id; } acc = Math.min(acc,motion.acc0);if (motion.acc > 0) accNow = Math.min(accNow, motion.acc);/* a ship with no thrust just now does not stop the frame turning (it is not moving by the frame) */ wmin = Math.min(wmin,u.p.turnRate||0); });
+  if (!(vSus < Infinity)) { vSus=0;if (!(acc < Infinity)) { acc=0;wmin=0; } }
   tf.vSus = vSus;tf.slow = slow;
   // the formation's centre and extent in its frame
   let cx = 0, cy = 0, cz = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, rmax = 0;
@@ -132440,7 +132440,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   }
   let want = [0, 0, 0], turned = 0, turnNeed = 0;
   // A ship blocked from its target by one of its own climbs or dives off the line of fire.
-  if (dest && u.dodge && w.time < u.dodge.until) dest = [dest[0], clamp(dest[1] + u.dodge.dy, -15000, 15000), dest[2]];
+  if (dest && !passing && !charge/* 2026-12-03 (physics review) not on a pass or a run in to ram: the fleet battle has no such step, and it would aim 900 m over the hull */ && u.dodge && w.time < u.dodge.until) dest = [dest[0], clamp(dest[1] + u.dodge.dy, -15000, 15000), dest[2]];
   if (dest && steer && !(u.dodge && w.time < u.dodge.until)) {
    const err = angle(head - u.yaw), dy = clamp(err, -turnRate * dt, turnRate * dt);turnNeed=Math.abs(err)/Math.max(1e-9,(u.p.turnRate||0)*C.craftTurnSupport(u)*dt);u.yaw += dy;turned = dy;u.broadside = false;
    const hs = hyp(steer[0], steer[2]) * Math.max(.08, Math.cos(err));want = [Math.cos(u.yaw) * hs, steer[1], Math.sin(u.yaw) * hs];

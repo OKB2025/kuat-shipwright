@@ -12,13 +12,13 @@ function world(key){
 }
 const awake=(w,u)=>{w.stir=w.stir||new Map();if(!w.stir.has(u.sys))w.stir.set(u.sys,{t0:w.time,still:0});};
 // The ship runs up ahead for a while, then is sent to a point abeam; the ticks of the turn are recorded.
-function turnTicks(key,runUp=60,ticks=40){
+function turnTicks(key,runUp=60,ticks=40,byGroup=false){
  const {w,g,u}=world(key),f=[Math.cos(u.yaw),0,Math.sin(u.yaw)];R.orderGroup(w,g.id,{type:'move',point:C.add(u.pos,C.mul(f,400000))});
  for(let t=0;t<runUp;t+=.25){awake(w,u);R.tick(w,.25);}
  // 2026-12-03 the turn is ordered to the ship itself (R.orderUnit): since the physics review of stage 2 a task group's frame turns no faster than its
  // ships' engines allow (groupStations), so a ship keeping its station in the frame no longer meets its own limit; a ship on an order of its own does.
- const f1=[Math.cos(u.yaw),0,Math.sin(u.yaw)];R.orderUnit(w,u.id,{type:'move',point:C.add(u.pos,C.mul([-f1[2],0,f1[0]],60000))});
- const rows=[];for(let i=0;i<ticks;i++){awake(w,u);const yaw=u.yaw,v0=C.len(u.velocity);R.tick(w,.25);const m=C.propulsionMotion(u);/* the thrust of this tick: its power step runs inside it */let dy=u.yaw-yaw;dy=Math.abs(Math.atan2(Math.sin(dy),Math.cos(dy)));rows.push({dy,v0,v1:C.len(u.velocity),acc:m.acc,turn:m.turn,drag:C.massDragRate(u)});}
+ const f1=[Math.cos(u.yaw),0,Math.sin(u.yaw)];const turnTo={type:'move',point:C.add(u.pos,C.mul([-f1[2],0,f1[0]],60000))};if(byGroup)R.orderGroup(w,g.id,turnTo);else R.orderUnit(w,u.id,turnTo);
+ const rows=[];for(let i=0;i<ticks;i++){awake(w,u);const yaw=u.yaw,v0=C.len(u.velocity),h0=g.tf?.hdg,fv0=g.tf?Math.hypot(g.tf.vel[0],g.tf.vel[2]):0;R.tick(w,.25);const m=C.propulsionMotion(u);/* the thrust of this tick: its power step runs inside it */let dy=u.yaw-yaw;dy=Math.abs(Math.atan2(Math.sin(dy),Math.cos(dy)));rows.push({dh:g.tf&&h0!=null?Math.abs(Math.atan2(Math.sin(g.tf.hdg-h0),Math.cos(g.tf.hdg-h0))):0,fv0,dy,v0,v1:C.len(u.velocity),acc:m.acc,turn:m.turn,drag:C.massDragRate(u)});}
  return {u,rows};
 }
 test('a ship under way on the strategic map turns no faster than its engines can bend its way',()=>{
@@ -48,4 +48,14 @@ test('at the engines\' limit the speed lost in a tick is TURN_BLEED and the drag
  for(const r of rows){if(!(r.acc>0)||!(r.dy>1e-6))continue;const hull=u.p.turnRate*r.turn,eng=C.turnRateAt(r.acc,r.v0);if(!(eng<hull)||Math.abs(r.dy-eng*.25)>1e-9)continue;seen++;
   const want=r.v0*Math.exp(-.5*C.TURN_BLEED.energy*r.dy)*Math.exp(-r.drag*.25);assert.ok(Math.abs(r.v1-want)<r.v0*2e-4+.02,`${r.v0} -> ${r.v1}, TURN_BLEED and drag give ${want}`);}
  assert.ok(seen>3,`ticks at the engines' limit: ${seen}`);
+});
+// 2026-12-03 (physics review of stage 2) a ship that follows its task group's frame: the same bound holds for it, and the frame itself turns no
+// faster than the engines allow at the frame's speed (groupStations); such a ship need not reach its own limit.
+test('a ship keeping station in a task group that turns: the bound holds for the ship and for the group\'s frame',()=>{
+ for(const key of ['cr90','imperial']){
+  const {u,rows}=turnTicks(key,60,60,true);let turned=0;
+  for(const r of rows){if(!(r.acc>0))continue;const hull=u.p.turnRate*r.turn,eng=C.turnRateAt(r.acc,r.v0),cap=Math.min(hull,eng)*.25;assert.ok(r.dy<=cap+1e-9,`${key}: turned ${r.dy} in a tick, cap ${cap}`);
+   if(r.dh>1e-9){turned++;assert.ok(r.dh<=C.turnRateAt(r.acc,r.fv0)*.25*1.02+1e-9,`${key}: the frame turned ${r.dh} in a tick at ${r.fv0.toFixed(0)} m/s, engines allow ${C.turnRateAt(r.acc,r.fv0)*.25}`);}}
+  assert.ok(turned>3,`${key}: the frame turned (${turned} ticks)`);
+ }
 });
