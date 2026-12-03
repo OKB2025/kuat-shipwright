@@ -347,16 +347,16 @@
   },
   "lucrehulk": {
    "combat": {
-    "sha256": "c376e34242f8e3adf1dc4608c6495f4dcca8df1695418361dd31c89a00128f77"
+    "sha256": "6a92a01654ced042a2a82363cb2288a5fe3ac9aac49f1cf68f4eb936b242db60"
    },
    "design": {
-    "sha256": "fdefa7428b4eb9ce03db13ae7ef0b2822b5efdf493cd1c3fb21bbf0b983c113d",
-    "jsonSha256": "52ddad5ce3b2dce8fdfcd481bc491a9094237b53aa1dc45cf2e82a0e6342938a",
-    "blueprintSha256": "02be96b1a57060a2c90693fb19f49857565839e257ec2d0aa806dc9744219488"
+    "sha256": "84fb47463ee1bde6289b165375930fd155568364a34b8e5f7880f772a6ae3d59",
+    "jsonSha256": "8fa8faafa1744e8c86d9bdb4410263bdc7a93a8a8c75319ca980452722a63321",
+    "blueprintSha256": "93abfac753e49ca10dbbd238f1ced4e57022320dc97563df95026bf27f5ebdf1"
    },
    "prepared": {
-    "sha256": "e6e8458b73d37c94abc8cc486cefa179491438699832af049bf28d74f1d676cc",
-    "jsonSha256": "536777f2c92722c18a44ee35794ff2a0792d64911c7ebd63545d4445fad7dc1d"
+    "sha256": "bb8ccf744b6e9998750fb92ea259763a7caddd50e447e616af4704ececcdae98",
+    "jsonSha256": "280eb93cba253dd4bf25e5fc7765bb6be15629d56dcc29f6af87335fc3201cd7"
    }
   },
   "mandator2": {
