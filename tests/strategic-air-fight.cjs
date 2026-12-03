@@ -134,8 +134,8 @@ test('a squadron on its attack run flies craft by craft, within each craft\'s tu
 
 // Review 2026-12-03 (regression-reviewer): a run cut short leaves no squadron in pieces.
 test('a squadron in pieces on its run is one formation again when the wing is called off or its target is lost',()=>{
- for(const how of ['standby','cap','target lost']){const {w,u,t,wing,s}=strike('xwing','bow');let n=0;while(!s.ind&&n++<600)R.tick(w,.25);assert.ok(s.ind&&s.indRun===t.id,how+': in pieces on its run');
-  if(how==='target lost'){t.hp=0;t.dead=true;t.alive=false;}else assert.equal(R.orderWing(w,wing.id,how==='cap'?{type:'cap',point:C.add(u.pos,[0,0,9000]),radius:6000}:{type:'standby'}),true);
+ for(const how of ['standby','cap','target lost','order changed under it']){const {w,u,t,wing,s}=strike('xwing','bow');let n=0;while(!s.ind&&n++<600)R.tick(w,.25);assert.ok(s.ind&&s.indRun===t.id,how+': in pieces on its run');
+  if(how==='target lost'){t.hp=0;t.dead=true;t.alive=false;}else if(how==='order changed under it'){/* as the automatic orders do (aiWing writes wing.auto and leaves the phase): the order is no longer the strike, the phase still 'run' */const ph=wing.phase;wing.order={type:'escort',target:wing.home};assert.ok(['run','egress'].includes(ph));}else assert.equal(R.orderWing(w,wing.id,how==='cap'?{type:'cap',point:C.add(u.pos,[0,0,9000]),radius:6000}:{type:'standby'}),true);
   R.tick(w,.25);R.tick(w,.25);assert.equal(s.ind??null,null,how+': one formation');assert.equal(s.indRun??null,null);assert.ok(C.len(s.vel)>300,how+': still flying at '+C.len(s.vel));
   for(let i=0;i<40;i++)R.tick(w,.25);assert.ok(!s.indRun&&(s.n===12||(s.downs||[]).every(d=>d.why!=='hull')));}
 });
