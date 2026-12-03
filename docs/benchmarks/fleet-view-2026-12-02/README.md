@@ -248,3 +248,10 @@
 - 窓をたたむ処理は、描画の喪失だけでなく、3D の描画の例外 1 回でも働く。
 
 確認（修正後、ページのエラー 0）：`result-tutorial-ja.json`・`result-tutorial-en.json` を取り直した（11 手順を最後まで。英語の札は Camera cycles Follow, Free and Fleet ほか）。関係するテスト 7 本は前と同じ数。全テストは流していない。待ちの案内・視点の後ろの敵・別の星系の交戦は、ブラウザでは踏んでいない（コードの変更だけ）。
+
+## 全テスト（d55c3c07）
+
+- 609 本、通過 3,580、失敗 536（1 回目はコンテナの再起動で 243 本目で止まり、流し直した）。基準（1a）と失敗の名前まで比べて、悪くなったのは 1 件。
+  - `fighter-air-control-localization` #5：手順 7 の文の頭を「艦隊指揮の窓の」に変えたため、テストが見る断片の訳が無く、英語の文もテストの期待（hyperdrives follow a withdrawing carrier ほか）と違う言い回しにしていた。
+  - 対処：英語の文を、前の訳の「Tactical Map's」を「Fleet Command window's」に替えただけのものに戻し、断片「艦隊指揮の窓の」の訳を足した。テストは変えていない。修正後は通過 5・失敗 0。
+- cc44d66b で悪かった `editor-worker-snapshots` #18 は、この回では通過。
