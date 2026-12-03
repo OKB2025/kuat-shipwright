@@ -132699,7 +132699,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
    if (s.ops?.k === 'launch') launchStep(w, s, byId.get(s.ops.u));
   }
   const all = list.filter(s => s.state === 'out' && s.n > 0);
-  if (!active) { for (const s of all) { s.state = 'return'; s.ops = null; s.runOn = null;s.strafeT=null; } for (const s of list) s.wait = null;wing.attackRun=null; wing.phase = list.some(s => s.state === 'return') ? 'return' : 'docked'; continue; }
+  if (!active) { for (const s of all) { s.state = 'return'; s.ops = null; s.runOn = null;s.strafeT=null; } for (const s of list) s.wait = null;wing.attackRun=null;wing.ipOut=null;wing.ipDone=null; wing.phase = list.some(s => s.state === 'return') ? 'return' : 'docked'; continue; }
   // v23 Launch: the wing's rearmed squadrons go out through the carrier's hatch mouths (launchSquad), as many as its
   // air control has room for; the rest wait aboard (管制容量待ち) until squadrons come home or are lost. Transports
   // (shuttles, landing craft) stay aboard in a fleet battle, as the order of battle says.
@@ -132715,7 +132715,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   if (wing.phase === 'docked' || wing.phase === 'return') wing.phase = o.type === 'strike' ? 'go' : 'on';
   let goal = null, engageR = 0, tight = 1, runOn = null, fast = false;
   if (o.type === 'strike') {
-   const t = byId.get(o.target);if (!t || t.dead || t.side === wing.side) { for (const s of all) { s.state = 'return'; s.ops = null; s.runOn = null;s.strafeT=null; } wing.phase='return';wing.attackRun=null;continue; }
+   const t = byId.get(o.target);if (!t || t.dead || t.side === wing.side) { for (const s of all) { s.state = 'return'; s.ops = null; s.runOn = null;s.strafeT=null; } wing.phase='return';wing.attackRun=null;wing.ipOut=null;wing.ipDone=null;continue; }
    if (wing.phase === 'on') wing.phase = 'go';
    const ap = APPROACH[o.approach] || APPROACH.bow, ip = add(t.pos, shipToWorld(t, scale(ap, 12000 + t.p.len * .6))), c = wing.c || lead.pos;
    if (wing.phase !== 'run' && wing.phase !== 'egress') { wing.phase = 'go'; goal = ip;
@@ -132725,11 +132725,12 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
     // (physics review 2) The turn out is this target's and this approach's only (wing.ipOut names the target and ends by the clock), and it
     // is made once: back at the start after it the run begins whichever way the wing heads, as it did before (wing.ipDone), so no wing
     // circles between the two points.
-    if (wing.ipOut && (wing.ipOut.target !== t.id || w.time >= wing.ipOut.until)) { wing.ipDone = wing.ipOut.target === t.id ? t.id : null; wing.ipOut = null; }
-    if (wing.ipDone && wing.ipDone !== t.id) wing.ipDone = null;
-    const inward = !!ap[1]/* from above or below the run levels off at its own entry (lineReady) */ || wing.ipDone === t.id || dot(hd, norm(sub(t.pos, c))) > .5, beyond = add(ip, scale(norm(sub(ip, t.pos)), 8000));
-    if (!wing.ipOut && len(sub(ip, c)) < 2500 && !inward) wing.ipOut = {target: t.id, until: w.time + 90/* ★ ours: well over the 8 km out and the turn */};
-    if (wing.ipOut) { if (len(sub(beyond, c)) < 2500) { wing.ipOut = null; wing.ipDone = t.id; } else goal = beyond; }
+    const mark = t.id + '/' + (o.approach || 'bow');/* (physics review 3) the target and the approach: another bearing ordered on the same ship starts afresh; a wing going home drops both marks */
+    if (wing.ipOut && (wing.ipOut.target !== mark || w.time >= wing.ipOut.until)) { wing.ipDone = wing.ipOut.target === mark ? mark : null; wing.ipOut = null; }
+    if (wing.ipDone && wing.ipDone !== mark) wing.ipDone = null;
+    const inward = !!ap[1]/* from above or below the run levels off at its own entry (lineReady) */ || wing.ipDone === mark || dot(hd, norm(sub(t.pos, c))) > .5, beyond = add(ip, scale(norm(sub(ip, t.pos)), 8000));
+    if (!wing.ipOut && len(sub(ip, c)) < 2500 && !inward) wing.ipOut = {target: mark, until: w.time + 90/* ★ ours: well over the 8 km out and the turn */};
+    if (wing.ipOut) { if (len(sub(beyond, c)) < 2500) { wing.ipOut = null; wing.ipDone = mark; } else goal = beyond; }
     if (!wing.ipOut && len(sub(ip, c)) < 2500 && inward) {
     const sh=C.hullShape(t.p),v=ap[1]?[-1,0,0]:[-ap[0],0,-ap[2]],side=ap[1]?Math.sign(ap[1]):c[1]<t.pos[1]-40?-1:1,speed=Math.min(...out.map(sqCruise));
     wing.phase = 'run';wing.ipOut=null;wing.ipDone=null;wing.attackRun={target:t.id,dir:shipToWorld(t,v),side,extent:Math.abs(v[0])*sh.hx+Math.abs(v[2])*sh.hz,clear:Math.max(4500,speed*2.5),lineReady:!ap[1],until:w.time+Math.max(12,len(sub(t.pos,c))/Math.max(100,speed)*3+6)};
@@ -132761,7 +132762,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
    else if (wing.phase === 'egress') { const r=wing.attackRun;goal=r?runExit(t,r):wing.egress||ip;wing.egress=goal;runOn=t;for(const s of out)s.strafeT=null;if (len(sub(goal,c))<1800||r&&(dot(sub(c,t.pos),r.dir)>r.extent+r.clear-1800||w.time>=r.egressUntil)) {
      // Every sortie has a departure: gun-only fighters return after two passes; armed craft return to rearm.
      const bomb = out.some(s => CRAFT[s.craft].role === 'bomber'), had = out.some(s => s.ord0 > 0), left = out.some(squadArmed);
-     if ((bomb || had) && !left||!had&&!bomb&&out.every(s=>(s.runs||0)>=2)) { for (const s of all) { s.state='return';s.ops=null;s.runOn=null;s.strafeT=null; }wing.phase='return';wing.attackRun=null;continue; }wing.phase='go';wing.attackRun=null;runOn=null; }
+     if ((bomb || had) && !left||!had&&!bomb&&out.every(s=>(s.runs||0)>=2)) { for (const s of all) { s.state='return';s.ops=null;s.runOn=null;s.strafeT=null; }wing.phase='return';wing.attackRun=null;wing.ipOut=null;wing.ipDone=null;continue; }wing.phase='go';wing.attackRun=null;runOn=null; }
    }
    engageR = out.every(s => CRAFT[s.craft].role === 'bomber') ? 0 : 3000;
   } else if (o.type === 'cap') { goal = o.point || home.pos; engageR = (o.radius || 15000) + 4000; }
