@@ -130685,7 +130685,7 @@ const squadArmed = s => !s.disabled&&!s.drive?.out&&(s.ammo || []).some(n => n >
 function squadMassK(s) { const c = CRAFT[s.craft], M = c?.mass;if (!(M > 0)) { s.spK = 1; return; } const left = (s.ldg || []).reduce((n, x, i) => n + (s.ammo?.[i] || 0) * x.mass, 0);s.spK = Math.pow((M + (c.ordMass || 0)) / (M + left), .34); }
 // 2026-12-03 (strategic movement, stage 3) A squadron flies as its craft do in a fleet battle (Core.craftBaseSpeed): at cruise (CRUISE_SPEED_TARGET.target
 // of its top speed), at top speed only after a fast enemy far off (steerWing's fast) and going home with losses (sqHomeSpeed).
-const sqCruise=s=>sqSpeed(s)*C.CRUISE_SPEED_TARGET.target,sqHomeSpeed=s=>s.n<(s.n0??s.n)?sqSpeed(s):sqCruise(s),sqTurnRate=s=>{const p=s.drive?.p||craftPowerOf(CRAFT[s.craft]),r=p?.turnRate;return r>0?r*(s.drive?C.craftTurnSupport(s.drive):1):1.3*(CRAFT[s.craft]?.systems?.turnK??1);/* a profile from before the rate was stored turns as it did */};
+const sqCruise=s=>sqSpeed(s)*C.CRUISE_SPEED_TARGET.target,sqNeed=s=>{const out=s.nOut>0?s.nOut:s.n,left=(s.ammo||[]).reduce((n,x)=>n+(x>0?x:0),0),full=(s.ldg||[]).reduce((n,x)=>n+(x.n||0),0);/* s.ammo is each craft's rounds by station (rearmSquad) */return Math.max(out>0?1-s.n/out:0,full>0?1-Math.min(1,left/full):0);}/* what it wants of its carrier: the craft lost since it went out (s.nOut) and the rounds spent, as Core.dockNeed counts hull and launcher rounds */,sqHomeSpeed=s=>sqNeed(s)>=C.DOCK.want?sqSpeed(s):sqCruise(s),sqTurnRate=s=>{const p=s.drive?.p||craftPowerOf(CRAFT[s.craft]),r=p?.turnRate;return r>0?Math.min(1,r)*(s.drive?C.craftTurnSupport(s.drive):1):1.3*(CRAFT[s.craft]?.systems?.turnK??1);/* a profile from before the rate was stored turns as it did */};
 const sqSpeed=s=>{const c=CRAFT[s.craft],base=craftPowerOf(c),profile=s.drive?.p||base;return profile?C.propulsionTerminalSpeed(profile):Math.max(0,c?.speed||0)*(s.spK||1);};
 // Table-only craft have a priced equipment estimate, not an editable design.
 // Keep their established mass, input plant and nominal force; allocate enough
@@ -132718,9 +132718,16 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
    const t = byId.get(o.target);if (!t || t.dead || t.side === wing.side) { for (const s of all) { s.state = 'return'; s.ops = null; s.runOn = null;s.strafeT=null; } wing.phase='return';wing.attackRun=null;continue; }
    if (wing.phase === 'on') wing.phase = 'go';
    const ap = APPROACH[o.approach] || APPROACH.bow, ip = add(t.pos, shipToWorld(t, scale(ap, 12000 + t.p.len * .6))), c = wing.c || lead.pos;
-   if (wing.phase !== 'run' && wing.phase !== 'egress') { wing.phase = 'go'; goal = ip; if (len(sub(ip, c)) < 2500) {
+   if (wing.phase !== 'run' && wing.phase !== 'egress') { wing.phase = 'go'; goal = ip;
+    // 2026-12-03 The run starts at its start headed in. A wing that comes to it headed another way (back out after a pass, or from
+    // the side) can no longer turn on the spot: it flies on out to a point RULES-free 8 km beyond (★ ours: room for the turn at the
+    // speed it slows to), comes about there and returns through the start.
+    const inward = !!ap[1]/* from above or below the run levels off at its own entry (lineReady) */ || dot(hd, norm(sub(t.pos, c))) > .5, beyond = add(ip, scale(norm(sub(ip, t.pos)), 8000));
+    if (!wing.ipOut && len(sub(ip, c)) < 2500 && !inward) wing.ipOut = true;
+    if (wing.ipOut) { if (len(sub(beyond, c)) < 2500) wing.ipOut = false; else goal = beyond; }
+    if (!wing.ipOut && len(sub(ip, c)) < 2500 && inward) {
     const sh=C.hullShape(t.p),v=ap[1]?[-1,0,0]:[-ap[0],0,-ap[2]],side=ap[1]?Math.sign(ap[1]):c[1]<t.pos[1]-40?-1:1,speed=Math.min(...out.map(sqCruise));
-    wing.phase = 'run';wing.attackRun={target:t.id,dir:shipToWorld(t,v),side,extent:Math.abs(v[0])*sh.hx+Math.abs(v[2])*sh.hz,clear:Math.max(4500,speed*2.5),lineReady:!ap[1],until:w.time+Math.max(12,len(sub(t.pos,c))/Math.max(100,speed)*3+6)};
+    wing.phase = 'run';wing.ipOut=false;wing.attackRun={target:t.id,dir:shipToWorld(t,v),side,extent:Math.abs(v[0])*sh.hx+Math.abs(v[2])*sh.hz,clear:Math.max(4500,speed*2.5),lineReady:!ap[1],until:w.time+Math.max(12,len(sub(t.pos,c))/Math.max(100,speed)*3+6)};
     for (const s of out) { s.ran = false; s.fired = false;s.runShot=false;s.strafeT=null; }
    } }
    if (wing.phase === 'run') { const r=wing.attackRun;if(!r||r.target!==t.id){wing.phase='go';continue;}goal=runGoal(t,ap,r.side);tight=.45;runOn=t;
@@ -132818,7 +132825,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
 function squadRelease(w, sys, s, t, bombs, aim) {
  if(s.drive)C.syncPowerLossDisabled(s.drive);
  const out = [];if (s.disabled||s.drive?.out||!s.ldg?.length || !(s.n > 0)) return out;
- s.ldg.forEach((x, i) => { if (!!x.bomb !== bombs) return;const o=C.ORDNANCE[x.kind],sp=Math.max(o.speed,bombs?0:sqCruise(s)),range=o.range||sp*(bombs?8:20);if(len(sub(t.pos,s.pos))>range)return;
+ s.ldg.forEach((x, i) => { if (!!x.bomb !== bombs) return;const o=C.ORDNANCE[x.kind],sp=Math.max(o.speed,bombs?0:len(s.vel||[0,0,0])),range=o.range||sp*(bombs?8:20);if(len(sub(t.pos,s.pos))>range)return;
   const k = Math.min(s.ammo[i] || 0, x.salvo);if (!(k > 0)) return; s.ammo[i] -= k;
   const n = k * s.n, dir = norm(sub(t.pos, s.pos));
   w.missiles.push({id: 'm' + (w.nextId++), side: s.side, sys, from: s.home, sq: s.id, target: t.id, n, kind: x.kind, tt: x.tt, range,traveled:0,ion: x.ion, bomb: x.bomb, craft: true, aim: aim || null, pos: [...s.pos], vel: scale(dir, sp), s: sp, top: sp, life:Math.min(bombs?8:20,range/Math.max(1,sp))});
@@ -132869,15 +132876,15 @@ function craftFormation(k, role, dims) {
 }
 // A wing's squadrons in a loose vee behind the leader, each heading for its place.
 function steerWing(out, goal, hd, dt, tight = 1, fast = false) {
- const right = [-hd[2], 0, hd[0]], vmin = Math.min(...out.map(fast ? sqSpeed : sqCruise));
- for (const s of out) { const k = s.slot ?? 0, row = Math.ceil(k / 2), sg = k % 2 ? 1 : -1, off = add(scale(hd, -row * 420 * tight), right, sg * row * 520 * tight), g = add(goal, off), lag = len(sub(g, s.pos)); steer(s, g, Math.min(sqSpeed(s), vmin * (lag > 1500 ? 1.15 : 1)), dt, true); }/* one behind its place closes at up to 15 % over the wing's speed, within its own top speed */
+ const right = [-hd[2], 0, hd[0]], vmin = Math.min(...out.map(fast ? sqSpeed : sqCruise)), lead = out.reduce((a, b) => (b.slot ?? 0) < (a.slot ?? 0) ? b : a), leadLag = len(sub(goal, lead.pos));/* 2026-12-03 (physics review) behind = further from its place than the leader is from the goal (was: from its place at all, so the whole wing flew 15 % over its speed until it arrived) */
+ for (const s of out) { const k = s.slot ?? 0, row = Math.ceil(k / 2), sg = k % 2 ? 1 : -1, off = add(scale(hd, -row * 420 * tight), right, sg * row * 520 * tight), g = add(goal, off), lag = len(sub(g, s.pos)) - leadLag; steer(s, g, Math.min(sqSpeed(s), vmin * (lag > 1500 ? 1.15 : 1)), dt, true); }/* one behind its place closes at up to 15 % over the wing's speed, within its own top speed */
 }
 function steer(s, goal, speed, dt, flyThrough = false) {
  if(!(dt>0))return;const d = sub(goal, s.pos), l = len(d),profile=craftPowerOf(CRAFT[s.craft]),descriptor=profile?.propulsion;
  let want=l>=1?scale(d,1/l):s.h.slice();if (HULLS) want = hullSteer(s, want, speed, goal, l);
- let v=l<1&&!flyThrough?0:flyThrough?speed:Math.min(speed,l/dt);if(HULLS)v=Math.min(v,hullFree(s,v*dt)/dt);
+ let v=l<1&&!flyThrough?0:flyThrough?speed:Math.min(speed,l/dt);v*=Math.max(C.CRAFT_PASS.slow,dot(s.h,want));/* 2026-12-03 off its heading it slows, so the turn is tighter (fleetTick: CRAFT_PASS.slow, cos of the error) */if(HULLS)v=Math.min(v,hullFree(s,v*dt)/dt);
  const before=s.vel||[0,0,0],rated=descriptor?Math.min(descriptor.ratedAccelMps2,descriptor.accelerationLimitMps2)*C.FLEET_RULES.accelScale:0,change=len(C.propulsionTargetAcceleration(s.drive||profile,before,scale(want,v),dt)),ang=Math.acos(clamp(dot(s.h,want),-1,1)),rate=sqTurnRate(s),request=rated>0?clamp(Math.max(change/rated,ang/Math.max(1e-9,rate*dt)),0,1):0;
- const motion=squadPropulsion(s,s.throttle==null?request:Number.isFinite(s.throttle)?clamp(s.throttle,0,1):0,dt),maxA=sqTurnRate(s)*dt*motion.turn;let turned=0;/* 2026-12-03 the craft's own turn rate (was 1.3 rad/s for every type) */
+ const motion=squadPropulsion(s,s.throttle==null?request:Number.isFinite(s.throttle)?clamp(s.throttle,0,1):0,dt),maxA=Math.min(sqTurnRate(s)*motion.turn,C.turnRateAt(motion.acc,len(before)))*dt;let turned=0;/* 2026-12-03 (physics review) and by what its engines can bend its way at this speed, as fleetTick's turnToward *//* 2026-12-03 the craft's own turn rate (was 1.3 rad/s for every type) */
  if (ang > 1e-4) { const turn=Math.min(ang,maxA);turned=turn;let axis=C.cross(s.h,want);if(len(axis)<1e-8)axis=C.cross(s.h,Math.abs(s.h[1])<.9?[0,1,0]:[1,0,0]);axis=norm(axis);s.h=norm(add(scale(s.h,Math.cos(turn)),C.cross(axis,s.h),Math.sin(turn))); }
  // 2026-12-03 a turn costs way as in a fleet battle (Core.fleetTick): each radian takes TURN_BLEED.craft of the kinetic energy, and the thrust that holds the turn is not there to win speed back.
  const v0=turned>0?scale(before,Math.exp(-.5*C.TURN_BLEED.craft*turned)):before,side=turned>0?len(before)*turned/dt:0,accLeft=Math.sqrt(Math.max(0,motion.acc*motion.acc-side*side));
@@ -132996,7 +133003,7 @@ function launchSquad(w, u, s, k = 1) {
  if (best < 0) return false;const m = ms[best];requestHatch(w,u,m,best);
  if ((q[best] || 0) > w.time || m.sl && mouthOpen(u,m,best) < .999) return false;
  const per = c.size / Math.max(.02, m.r * k);q[best] = w.time + s.n * per;
- s.state = 'out';s.ops = {k: 'launch', u: u.id, m: best, t0: w.time, per, n: s.n, t1: w.time + (s.n - 1) * per + RULES.exitD / RULES.hatchV};
+ s.state = 'out';s.nOut = s.n;/* the craft it went out with (sqNeed) */s.ops = {k: 'launch', u: u.id, m: best, t0: w.time, per, n: s.n, t1: w.time + (s.n - 1) * per + RULES.exitD / RULES.hatchV};
  s.runs = 0;s.ran = false;s.fired = false;s.launched = w.time;s.wait = null;s.landM = null;s.runOn = null;if (!s.ldg) squadStores(s);rearmSquad(s);opsPlace(w, s, u);return true;
 }
 function launchStep(w, s, u) { if (!u || !alive(u) || u.sys !== s.sys) { s.ops = null; return; } opsPlace(w, s, u); if (w.time >= s.ops.t1) s.ops = null; }
@@ -134146,7 +134153,7 @@ function raidOrder(w, wing, us, prefer = null) {
 function raidArrive(w, wing) {
  const r = wing.raid, S = w.sector.systems, sys = S[r.to], prev = r.path?.[r.path.length - 2] ?? r.from, a = S[prev].pos;let d = norm([a[0] - sys.pos[0], 0, a[1] - sys.pos[1]]);if (!(len(d) > 0)) d = [1, 0, 0];
  const fw = scale(d, -1), side = [-d[2], 0, d[0]], sq = r.squads.map(id => w.squads.get(id)).filter(s => s && s.state === 'raid' && s.n > 0);
- sq.forEach((s, i) => { s.sys = r.to; s.state = 'out'; s.pos = add(add(scale(d, RULES.raidArrive), side, (i - (sq.length - 1) / 2) * 900), [0, 600 + 200 * (i % 2), 0]); s.h = [...fw]; s.vel = scale(fw, sqSpeed(s)); s.warpIn = w.time; s.launched = w.time; s.ran = false; s.fired = false; });
+ sq.forEach((s, i) => { s.sys = r.to; s.state = 'out'; s.pos = add(add(scale(d, RULES.raidArrive), side, (i - (sq.length - 1) / 2) * 900), [0, 600 + 200 * (i % 2), 0]); s.h = [...fw]; s.vel = scale(fw, sqCruise(s));/* 2026-12-03 out of the jump at the speed it flies at */ s.nOut = s.n; s.warpIn = w.time; s.launched = w.time; s.ran = false; s.fired = false; });
  r.phase = 'strike';r.arrived = w.time;r.leaveAt = null;seeSystem(w, wing.side, r.to);stir(w, r.to);
  wing.c = sq.length ? sq[0].pos : null;r.order = r.recall ? null : raidOrder(w, wing, systemUnits(w, r.to), r.target);wing.phase = r.order ? 'go' : 'return';
  event(w, r.order ? `${wing.name} が ${sys.name} に出現：${w.units.get(r.order.target)?.name || '敵艦'}を攻撃` : `${wing.name} が ${sys.name} に到着：攻撃目標なし・帰還`, {side: wing.side, sys: r.to});
