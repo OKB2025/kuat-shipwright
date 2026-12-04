@@ -88,3 +88,15 @@ test('the embarked craft\'s lasers from inside the field reach the local fields 
  assert.ok(Math.abs(inc.hits.reduce((n,h)=>n+(h.beamIn||0),0)-19)<1e-9,'beamIn '+inc.hits.map(h=>h.beamIn));assert.ok(Math.abs(inc.direct-21)<1e-9);
  assert.match(core,/direct:\(gun\+msl\+fd\)\*hd,beamIn:\(gun\+fd\)\*hd/,'fleetTick books the craft lasers inside as energy fire');
 });
+
+// physics re-review 2026-12-04: a craft that loses a section to a shot that came through lost the section of the step's first hit, also of a hit
+// the field kept (from ahead), not of the one that came through (from behind).
+test('a craft loses the section the shot that came through struck, not one the field kept',()=>{
+ const craft=()=>{const p=JSON.parse(JSON.stringify(vm.runInContext('YardFleetData.designs.cr90.p',cx)));p.cls={craft:true};const u=C.fleetUnit('c','c',p,1);u.pos=[0,0,0];u.yaw=0;u.shield=u.shieldMax;u.shieldFace=[1,0,0];return u;};
+ const ctx={time:200,rand:()=>.1,ev:()=>{},sunk:()=>{},out:()=>{},hit:()=>{},damage:1},u=craft(),h=C.hullHalf(u.p),E=1e-9*u.shieldMax,fire=C.combatIncoming();
+ C.combatAdd(fire,u,[9000,0,0],{sf:E,hull:E,shot:E,hit:{point:[h[0]*.8,0,0]}},null,'x');C.combatAdd(fire,u,[-9000,0,0],{sf:E,hull:E,shot:E,hit:{point:[-h[0]*.8,0,0]}},null,'x');
+ assert.equal(fire.hits.length,2);assert.notEqual(fire.hits[0].shieldKey,fire.hits[1].shieldKey,'two bearings');
+ C.combatResolve(ctx,u,fire,.25,C.fleetSystems(u));assert.deepEqual(copy(u.secLost),[0],'the stern, where the shot from behind struck (was the bow): '+u.secLost);
+ // and the fleet battle's screen keeps the craft's lasers from inside as energy fire (beamIn) on both sides of it
+ assert.ok(/direct:amt\.direct\*f,\.\.\.\(amt\.beamIn>0\?\{beamIn:amt\.beamIn\*f\}:\{\}\)/.test(core),'the screen\'s split carries beamIn');
+});

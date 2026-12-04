@@ -106,3 +106,19 @@ test('trial: the flown craft\'s and ship\'s lasers from inside the field are ene
  const m=book(true,[300,0,0],'missile');assert.equal(m.hits[0].beamIn,undefined,'a missile is a round');
  const o=book(true,[3000,0,0],'bolt');assert.equal(o.hits[0].beamIn,undefined,'from outside it meets the main field as field fire');
 });
+
+// 2026-12-04 S-9 (physics re-review: the trial handed its own fire over as a raw amount, split by weight, so a step of stopped lasers and a
+// missile still set the missile's shot energy and aim by the mixed average): each field shot now marks its part of the weights itself.
+run(cut('function spaceBoltDamage(','function spaceBoltBands('));
+test('S-9 trial: what the field keeps of the lasers does not set the shot energy, aim or faces of a missile in the same step',()=>{
+ const r=JSON.parse(JSON.stringify(run(`(()=>{trial.craft=false;trial.P=[3000,0,0];trial.battle.me.pos=[3000,0,0];trial.battle.extra=new Map();
+  for(let i=0;i<10;i++)spaceDamage(ship,1,'bolt',null,null);spaceDamage(ship,10,'missile',null,null,'bridge');
+  const x=trial.battle.extra.get('t'),o=C.combatMerge(C.combatIncoming(),ship,x),oh=C.combatFieldWeights(o,{u:0}),half=C.combatFieldWeights(o,{u:.5});return {x,o,oh,half,shot:C.combatShotTT(oh),all:C.combatShotTT(o),halfShot:C.combatShotTT(half),fw:C.combatFaces(ship,[3000,0,0])};})()`)));
+ assert.ok(r.x.fieldW?.u,'the lasers marked their part');assert.ok(Math.abs(r.all-20/11)<1e-9,'all of it: the mixed average '+r.all);
+ assert.ok(Math.abs(r.shot-10)<1e-9,'kept lasers: the missile\'s 10 TT ('+r.shot+'; was 1.82)');assert.deepEqual(Object.keys(r.oh.aim),['bridge'],'its aim stands alone');assert.ok(Math.abs(r.oh.aim.bridge-10)<1e-9);
+ const sum=a=>a.reduce((s,v)=>s+v,0);assert.ok(Math.abs(sum(r.oh.face)-10*sum(r.fw))<1e-9,'the faces of the missile only: '+sum(r.oh.face));
+ assert.ok(Math.abs(r.half.aim.auto-5.5)<1e-9&&Math.abs(r.halfShot-15/6)<1e-9,'half the lasers through: half their part ('+JSON.stringify(r.half.aim)+')');
+ const b=JSON.parse(JSON.stringify(run(`(()=>{trial.battle.extra=new Map();spaceBoltDamage(ship,{gun:10,shot:1,from:[3000,0,0],src:'e'});spaceBoltDamage(ship,{direct:10,shot:10,from:[3000,0,0],src:'e'});
+  const x=trial.battle.extra.get('t'),o=C.combatMerge(C.combatIncoming(),ship,x);return {shot:C.combatShotTT(C.combatFieldWeights(o,{u:0})),all:C.combatShotTT(o)};})()`)));
+ assert.ok(Math.abs(b.all-20/11)<1e-9,'the enemy\'s bolts and a round, all: '+b.all);assert.ok(Math.abs(b.shot-10)<1e-9,'the bolts kept: the round\'s 10 TT ('+b.shot+')');
+});
