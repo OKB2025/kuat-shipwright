@@ -1,4 +1,6 @@
-# 17c48851 (X-3, M-11 at designed rounds) and the flight-controls-ui fixture: hyperspace, trial and missile tests (pass/fail); base = the same test file run in an eb4e2baf worktree. Logs: /tmp/ks-verify/20261204-x3/run2/{new,base}/
+# Related tests at 5eec00c6 (X-3/X-6 review follow-up) against eb4e2baf, each run with its own commit's test file; (new) = no such test at eb4e2baf.
+# The new side ran on 5eec00c6's working tree; js/lang-en.js (3 translations) was added during the run (localization tests rerun after it: i18n 6/0, i18n-lazy-catalog 3/0, hud-localization 6/1, map-localization 4/1, all as eb4e2baf).
+# The new tests against c42975f2's code (KS_TEST_ROOT): trial-jump-bar 0/14 (its setup reads the new functions), trial-jump-departure-flow fails to load, trial-space-edge-others 2/1.
 craft-missile-trial-rules 6/0 base=6/0
 craft-proximity-shield 8/0 base=8/0
 craft-systems-runtime 13/0 base=13/0
@@ -45,7 +47,9 @@ system-space 8/0 base=8/0
 throttle-output-trial 19/0 base=19/0
 trial-air-target 2/0 base=2/0
 trial-guidance 11/0 base=11/0
-trial-jump-bar 9/0 base=(new)
+trial-jump-bar 14/0 base=(new)
+trial-jump-departure-flow 4/0 base=(new)
 trial-pd-craft-once 2/0 base=2/0
 trial-space-edge 5/0 base=5/0
+trial-space-edge-others 3/0 base=(new)
 volley-includes-launchers 3/0 base=3/0

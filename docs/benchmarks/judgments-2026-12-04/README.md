@@ -146,33 +146,65 @@
   - tests/missile-extend-return.cjs：新しい Core で 4/4、前の Core で 1/4。真後ろ 200 m の項目は余裕が薄い（上の 42 m）ので、飛び方の小さな変更で外れに変わり得る。テストの中に注記した。
   - tests/missile-launcher-clearance.cjs は期待値を変えていない（4 秒の時点ではまだ戻る途中）。注記だけ直した。
 
-## X-3：公試のハイパースペースの禁止と離脱の緊急停止（`tests/trial-jump-bar.cjs`）
+## X-3：公試のハイパースペースの禁止と離脱の緊急停止（`tests/trial-jump-bar.cjs`、`tests/trial-jump-departure-flow.cjs`）
 
 - 前：公試のジャンプは、戦略マップの禁止（高度 80 km 以下、主星の側の半分）を通らず、離脱の方向に敵艦がいても止まらなかった。
 - 今：
   - 禁止は戦略マップと同じ関数（Core `Rts.sceneJumpBarred`）。`jumpBarred` はこれを呼ぶだけにした（戦略マップの挙動は同じ）。
-  - 公試の宙域（`trialScene()`、惑星は原点）で、自艦と随伴艦の位置を見る。突入が始まるまで。スーパーレーザーで惑星が消えた星系では、高度の禁止は無い。
+  - 公試の宙域（`trialScene()`、惑星は原点）で、自艦・随伴艦と、自艦と一緒に離脱する公試の戦闘の味方（第 0 陣営、`trialAlliesAlong`）の位置を見る。突入が始まるまで。戦略マップが群れの艦をすべて見るのと同じ。スーパーレーザーで惑星が消えた星系では、高度の禁止は無い。
   - 艦隊戦の操縦（`trial.rts`）は、戦略マップの部隊を `Rts.jumpBarred` で見る。
   - 離脱の緊急停止は、戦略マップの `departureFoe`・`emergencyDepartureStop` と同じ規則を公試の座標で行う（`trialDepartureFoe`・`trialDepartureBlock`・`trialEmergencyDeparture`）。
-  - 敵艦の位置は本当の位置（戦略マップの規則と同じ）。艦隊戦の画面の味方（第 0 陣営）と、操縦している艦は数えない。
-  - 突入の前に、自艦の進路上に敵艦がいれば「ジャンプ準備完了 · 進路上に敵艦（緊急停止になります）」と出す。
+  - 敵艦の位置は本当の位置（B.O + B.E·位置。描画の先読み `spaceWorld` は使わない。物理レビューの注意）。艦隊戦の画面の味方（第 0 陣営）と、操縦している艦は数えない。
+  - 進路が敵艦を貫く場合（進路と直角の距離が、二つの船体の半幅の和以内。戦略マップと同じ判定）は、止まった艦とその敵艦の両方に、400 m/s ★（`HYPER_SPACE.impact`）の衝突の損害を 1 回与える（`trialHyperImpact`、`C.hullImpact`）。戦略マップの `hyperImpact` と同じ（物理・回帰レビューの指摘）。
+    - 同じ 2 隻で、公試と戦略マップの 1 回の衝突の量は同じ（`/tmp/ks-verify/20261204-x3b/impact-probe.txt`）：
+      - CR-90 と CR-90：2.5187e-6 TT。どちらも船体の壊れる量の 8.57 %。
+      - CR-90 とインペリアル級：1.5718e-6 TT。CR-90 は 8.80 %、インペリアル級は 0.00 %。
+    - 押し離しは公試の既存の衝突による。自艦は戦闘の衝突（`C.hullCollide` → `spaceBump`）。随伴艦は公試の戦闘の艦とぶつかる処理が前から無く、持ち場へ戻る。
+  - 突入の前に、自艦か随伴艦の進路上に敵艦がいれば「ジャンプ準備完了 · 進路上に敵艦（緊急停止になります）」と出す（戦略マップの departureWarning は群れのすべての艦を見る。公試は敵艦の本当の位置、戦略マップは自陣営が知っている位置）。
+  - 公試の戦闘の味方（`spaceDepartEscorts`）は、ジャンプを命じたときではなく、突入が始まったときに離脱を始める（回帰レビューの指摘）。前は、禁止で止まっている間や充電中に離脱して消え、取り消しても戻らなかった（標的の戦闘 `jumpCarry` 以外）。今は、取り消し（`trialCancelJump`）と緊急停止のとき、離脱を始めた味方が元の場所に戻る。味方の進路と充電は、前と同じく判定しない（自艦と一緒に離脱する扱い）。
+  - 英語表示：緊急停止と取り消しの通知、「進路上に敵艦（緊急停止になります）」の訳を `js/lang-en.js` に足した。
 - 公試の通常の開始高度は 120〜190 km（星系ごと）で、禁止に当たらない。開始位置の 1,000 km・10,000 km・宙域の端も当たらない。
-- テスト：tests/trial-jump-bar.cjs 9 件（新しいコードで 9/0、前のコードで 0/9）。
+- テスト：
+  - tests/trial-jump-bar.cjs 14 件。禁止 5 件・緊急停止 4 件に、衝突 2 件、味方が戻る 1 件、警告と本当の位置 1 件、味方の禁止 1 件を足した。新しいコード（5eec00c6）で 14/0。前の候補 c42975f2 のコードでは 0/14（準備で新しい関数を読むため、全件が落ちる）。
+  - tests/trial-jump-departure-flow.cjs（新規、4 件、回帰レビューの指摘 1）：`trialJumpStep` を 0.05 秒ごとに回す。tests/hyperspace-trial-physics.cjs と同じ準備に、緊急停止の関数と `spaceDepartEscorts` を app.js から取り出して足した。
+    - 敵艦が進路上（横ずれ 0）：spool の 1.8 秒が過ぎてから突入する。突入の始めに進路の判定と味方の離脱が入る。突入から 0.5 秒で止まる（敵艦と同じ x、150 m/s、充電 0、蓄熱 85 %）。双方に衝突の損害が出て、味方は戻る。
+    - 敵艦がいない：突入からトンネルまで進み、味方は離脱する。
+    - 横 5 km の敵艦：止まるが、衝突の損害は無い。
+    - 取り消し：spool 中なら味方は出ていない。突入中なら味方が戻る。
+    - 新しいコードで 4/0。c42975f2 のコードでは、ファイルの読み込みで落ちる（新しい関数が無い）。
+  - tests/trial-space-edge-others.cjs：X-6 の下。
   - tests/hyperspace-trial-physics.cjs は、公試の関数を名前で取り出して動かす仕組み。新しい関数（緊急停止の 3 つ）を取り出す一覧に足し、宙域の無い仮の設定なので `trialJumpBar` は常に null の代わりを置いた。期待値は変えていない。理由はテストの中に記録。
   - tests/flight-controls-ui.cjs も同じ仕組みで、同じ理由で 8 件目が落ちた（`trialJumpBar is not defined`）。`trialJumpBar` の代わりと `trialDepartureFoe` を足した。期待値は変えていない。
-- 関連テスト 50 本（ハイパースペース・公試・ミサイル）を、17c48851 と eb4e2baf の作業ツリーで同じテストファイルを走らせて比べた（`tests-x3.txt`）。
-  - 数が変わったものは無い（flight-controls-ui は上の直しのあと 8/0、eb4e2baf も 8/0）。新しい trial-jump-bar は 9/0。
-  - 前から落ちるもの（eb4e2baf でも同じ数）：fleet-localization 3/2、hud-localization 6/1、hyper-charge 15/1、ship-launcher-core 9/1、ship-thermal-refit 4/3、superweapon-unit-controls 1/11。
-- 確認していないもの：ブラウザでの確認（下の「実行していないもの」）。敵艦と重なる位置に止まったときの衝突は、公試の既存の衝突の処理に任せている（戦略マップは 2026-12-04 から、進路が敵艦を貫くときに衝突の損害を与える）。
+- 関連テスト 52 本（ハイパースペース・公試・ミサイル）を、5eec00c6 と eb4e2baf の作業ツリーで比べた（`tests-x3.txt`、下の「レビューのあとの再実行」）。
+- 画面での確認（`/tmp/ks-verify/20261204-x3b/browser/`、`probe2.cjs`、英語表示、CR-90 の公試、コルサントの標的の戦闘）：
+  - 高度 60 km でジャンプを命じると、spool のまま 3.9 秒止まった（spool の長さは 1.8 秒）。理由は 'low-altitude'（充電は満タン）。HUD は「…· No jump at or under 80 km altitude」（`x3b-held.png`）。
+  - 標的艦を、200 km へ上げたあとの自艦の 1,000 km 前方（横ずれ 0）に置いた。突入が始まり、進路の判定は自艦に t = 1,000 km、横ずれ 0。
+    - 0.5 秒で停止した。速さ 150 m/s、充電 0、蓄熱 85 %。自艦と標的艦の両方に衝突の損害（左舷の装甲 86 %）。
+    - 通知は英語「A fleet in the way of the departure: the jump is cut short in an emergency stop (heat 85%)」（`final/x3b-stopped.png`）。
+  - ページのエラー 0 件。
+  - 既存の表示の問題（今回の変更の前から）：英語表示で、spool 中の行の前半「ハイパードライブ充填中 · シャンドリラへ 0.0 秒」が日本語のまま。`trialHyperText` と準備の文を「 · 」でつないだ 1 行は、辞書の項目「ハイパードライブ充填中 · {0}へ {1} 秒」と一致しないため。直していない。
 
 ## X-6：公試で宙域の端に止まる艦（`tests/trial-space-edge-others.cjs`）
 
 - 前：通常の公試で、宙域の端で止まるのは自艦だけ（`trialSpaceHold`）。随伴艦と公試の戦闘の艦は、端を越えて飛び続けた。
-- 今：`trialSpaceHoldBattle`（戦闘の 1 ステップごと、戦闘のあと流れていく間も）と `trialSpaceHoldEscorts`（随伴艦の 1 ステップごと、ジャンプ中を除く）。
+- 今：`trialSpaceHoldBattle`（戦闘の 1 ステップごと、戦闘のあと流れていく間も）と `trialSpaceHoldEscorts`（随伴艦の 1 ステップごと）。
   - 式は `Rts.spaceHold` と同じ：円盤の内側へ戻し、外向きの速度を消し、ほかの速度は残す。
-  - 戦闘の艦の位置は戦闘の座標なので、公試の宙域の座標（B.O + B.E·位置）に直して判定し、戻す。速度も同じく直す。
-- テスト：新しいコードで 3/0、前のコード（17c48851）で 0/3。周りのテスト（`/tmp/ks-verify/20261204-x6/summary.txt`）：throttle-output-trial 19/0、trial-space-edge 5/0 は新旧同じ。superweapon-unit-controls 1/11 は前から同じ数で落ちる。
-- 画面では確認していない（下の「実行していないもの」）。
+  - 戦闘の艦の位置は戦闘の座標なので、公試の宙域の座標（B.O + B.E·位置）に直して判定し、戻す。速度も同じく直す。`B.O`・`B.E` は到着や戦闘の作り直しで変わるが（回帰レビューの指摘、app.js の trialTargetsRestore と trialTargetsBattle）、毎回読み直すので式はそのまま成り立つ。
+  - 随伴艦は、充電を待つ間（spool）も止める（物理レビューの注意。自艦も spool 中は止まる）。突入からあとは、ジャンプが運ぶ・自艦の周りに置く。
+- テスト：新しいコードで 3/0。3 件目に、spool 中は止める・トンネルから到着までは止めない、を足した。前の候補 c42975f2 のコードでは 2/1（spool 中に止めない）、17c48851 では 0/3。
+- 画面での確認（同じ `probe2.cjs`）：標的艦 1 隻を、置いたままの扱いから外した。宙域の端（半径 50,000 km）の 50 km 外に置き、外向き 300 m/s を与えた。1.5 秒後には端の内側（半径 49,999.98 km）にいて、外向きの速度は無く（−29 m/s、内向き）、`atEdge` が立っていた。
+
+## レビューのあとの再実行（5eec00c6）
+
+- 関連テスト 52 本（前の 50 本と trial-jump-departure-flow・trial-space-edge-others）を、5eec00c6 と eb4e2baf の作業ツリーで、それぞれのコミットのテストファイルで走らせた（`tests-x3.txt`）。
+  - 数が変わったのは新しいテスト 3 本だけ：trial-jump-bar 14/0、trial-jump-departure-flow 4/0、trial-space-edge-others 3/0。eb4e2baf には無い。
+  - 前から落ちるもの（eb4e2baf でも同じ数）：fleet-localization 3/2、hud-localization 6/1、hyper-charge 15/1、ship-launcher-core 9/1、ship-thermal-refit 4/3、superweapon-unit-controls 1/11。
+- 走らせている途中で js/lang-en.js に訳 3 行を足した。翻訳のテストは、そのあとで新旧を走らせ直した。どれも eb4e2baf と同じ数：i18n 6/0、i18n-lazy-catalog 3/0、hud-localization 6/1、map-localization 4/1。
+- 新しいテストを、前の候補 c42975f2 のコードで走らせた結果（KS_TEST_ROOT）：
+  - trial-jump-bar 0/14（準備で新しい関数を読むため）。
+  - trial-jump-departure-flow は読み込みで落ちる。
+  - trial-space-edge-others 2/1。
+- ログ：`/tmp/ks-verify/20261204-x3b/run/`。
 
 ## S-16 と航空機（`s16-craft.txt`、`s16-craft-measure.cjs`、`s16-craft-bearings.py`）
 
@@ -203,7 +235,7 @@
 
 ## 実行していないもの
 
-- 候補での全テストの再実行。関連テスト 42 本と、C-3・C-5 の周りの 7 本だけ走らせた。
+- 候補での全テストの再実行。関連テスト 42 本と、C-3・C-5 の周りの 7 本だけ走らせた。X-3・X-6 のレビューのあとは、関連 52 本と翻訳のテスト 4 本だけ（5eec00c6 と翻訳の追加）。
 - 画面での確認：
   - C-3・C-5（航空隊を描く先を含む）：公試の艦隊戦で、敵の航空隊に自艦を襲わせる手順を組んでいない。
   - X-7：tests/trial-ally-line.cjs は、app.js の関数をそのまま動かして確かめている。
