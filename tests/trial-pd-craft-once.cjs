@@ -1,8 +1,10 @@
 // 2026-12-04 C-5 (docs/judgment-audit-2026-12-04.md; user「古い判定、誤った判定を全て作り直して」「シールドに限らず全て」): in the trial's
 // fleet battle the flown ship's point-defence turrets shoot the enemy craft the trial draws (js/app.js trialPdPick, trialThreatDown:
 // each kill takes one craft from the squadron's carrier, u.air). Core fleetTick also took craft from a carrier whose craft attack a
-// ship, by that ship's abstract point defence. For the flown ship (opts.boltGuns) both ran, so its point defence counted each
-// attacking squadron twice (and spent its banks twice). Now the abstract loss is left out for the flown ship; every other ship keeps it.
+// ship, by that ship's abstract point defence. For the flown ship (opts.boltGuns) both ran, so a pure (not dual-purpose) point defence
+// counted each attacking squadron twice (and spent its banks twice). Now the abstract loss is left out for the flown ship; every other
+// ship keeps it. The catalogue's point-defence guns (pd, monCalPD) are all dual-purpose, which a flown ship already left out of the
+// abstract defence (defenseAA = aa - dualPurpose.aa), so no example ship was counted twice: this guards a pure point defence.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});

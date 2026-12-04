@@ -1,0 +1,8 @@
+== down-noair 12km seed=13 old
+DEAD {"imperial/u8":0.25}
+== down-noair 12km seed=13 new
+DEAD {"imperial/u8":0.25}
+== down-noair 12km seed=7 old
+DEAD {"imperial/u8":0.25}
+== down-noair 12km seed=7 new
+DEAD {"imperial/u8":0.25}

@@ -1,0 +1,97 @@
+== down seed=13 old
+t=30 d=36895 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial: sh=0.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=60 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:return
+t=90 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=120 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=150 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=180 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=210 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=240 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=270 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=300 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+DEAD {"imperial/u9":40.75}
+== down seed=13 new
+t=30 d=36895 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial: sh=0.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=60 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:return
+t=90 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=120 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=150 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=180 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=210 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=240 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=270 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=300 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=2 mods=0.289 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+DEAD {"imperial/u9":40.75}
+== down seed=7 old
+t=30 d=36895 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial: sh=0.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=60 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:return
+t=90 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=120 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=150 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=180 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=210 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=240 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=270 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=300 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+DEAD {"imperial/u9":40.75}
+== down seed=7 new
+t=30 d=36895 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial: sh=0.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=60 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:return
+t=90 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=120 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=150 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=180 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=210 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=240 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=270 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+t=300 d=22970 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial:D(hull)O sh=0.00 sec=1 mods=0.338 ar=0.964 lf=0.0/0.0 || xwing:12:docked
+DEAD {"imperial/u9":40.75}
+== normal seed=13 old
+t=30 d=36895 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=60 d=15478 mc80home: sh=0.99 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=90 d=14985 mc80home: sh=0.97 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=120 d=14985 mc80home: sh=0.95 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=150 d=14985 mc80home: sh=0.93 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=180 d=14985 mc80home: sh=0.91 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:out
+t=210 d=14985 mc80home: sh=0.89 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:return
+t=240 d=14985 mc80home: sh=0.87 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:docked
+t=270 d=14985 mc80home: sh=0.85 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:docked
+t=300 d=14985 mc80home: sh=0.83 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:out
+DEAD {"cr90/u6":64.75,"cr90/u5":65.75}
+== normal seed=13 new
+t=30 d=36895 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=60 d=15478 mc80home: sh=0.99 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=90 d=14985 mc80home: sh=0.97 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=120 d=14985 mc80home: sh=0.95 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=150 d=14985 mc80home: sh=0.93 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=180 d=14985 mc80home: sh=0.91 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:out
+t=210 d=14985 mc80home: sh=0.89 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:return
+t=240 d=14985 mc80home: sh=0.87 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:docked
+t=270 d=14985 mc80home: sh=0.85 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:docked
+t=300 d=14985 mc80home: sh=0.83 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.261 ar=0.559 | cr90:D(hull)O sh=0.00 sec=2 mods=0.269 ar=0.542 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:out
+DEAD {"cr90/u6":64.75,"cr90/u5":65.75}
+== normal seed=7 old
+t=30 d=36895 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=60 d=15478 mc80home: sh=0.99 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=90 d=14985 mc80home: sh=0.97 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=120 d=14985 mc80home: sh=0.95 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=150 d=14985 mc80home: sh=0.93 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=180 d=14985 mc80home: sh=0.91 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:out
+t=210 d=14985 mc80home: sh=0.89 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:return
+t=240 d=14985 mc80home: sh=0.87 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:docked
+t=270 d=14985 mc80home: sh=0.85 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:docked
+t=300 d=14985 mc80home: sh=0.83 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:out
+DEAD {"cr90/u6":62.75,"cr90/u5":70.25}
+== normal seed=7 new
+t=30 d=36895 mc80home: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=60 d=15478 mc80home: sh=0.99 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | cr90: sh=1.00 sec=0 mods=1.000 ar=1.000 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=90 d=14985 mc80home: sh=0.97 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=120 d=14985 mc80home: sh=0.95 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=150 d=14985 mc80home: sh=0.93 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:12:out
+t=180 d=14985 mc80home: sh=0.91 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:out
+t=210 d=14985 mc80home: sh=0.89 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:return
+t=240 d=14985 mc80home: sh=0.87 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:docked
+t=270 d=14985 mc80home: sh=0.85 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:docked
+t=300 d=14985 mc80home: sh=0.83 sec=0 mods=1.000 ar=1.000 | cr90:D(hull)O sh=0.00 sec=2 mods=0.205 ar=0.526 | cr90:D(hull)O sh=0.00 sec=2 mods=0.293 ar=0.576 | imperial: sh=1.00 sec=0 mods=1.000 ar=1.000 lf=30.0/30.0 || xwing:11:out
+DEAD {"cr90/u6":62.75,"cr90/u5":70.25}
+ALL_DONE
