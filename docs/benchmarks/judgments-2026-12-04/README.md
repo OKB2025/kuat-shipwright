@@ -37,6 +37,10 @@
 - f055a3bc（C-5 の追加・M-11）のあと（`tests-f055a3bc.txt`）：
   - ミサイル関連 21 本は、M-11 の前と同じ数で通った。ship-launcher-core の 1 件は前から。
   - 新しいテスト missile-extend-return 4/0、trial-air-target 2/0、trial-pd-craft-once 2/0。
+- 3f2b36ad（M-11 を艦を狙う弾だけにした版）のあと（`tests-final.txt`）：
+  - ミサイル関連 21 本は、M-11 の前と同じ数で通った。ship-launcher-core の 1 件は前から。
+  - missile-extend-return 4/0、trial-air-target 2/0、trial-pd-craft-once 2/0。
+  - trial-guidance（KS_GUIDANCE の比例航法を含む）11/0。前の HEAD でも 11/0。
   - superweapon-unit-controls（1/11）と trial-manual-threat-targeting（2/12）は、369bb15e・HEAD・候補で同じ数で落ちる。テストが app.js から探す関数が無い（`function spaceStep(dt){`、`trialSystemsUnit`）。今回の変更とは関係ない。
 - C-3・C-5 の周りのテストは、どれも前と同じ数で通った。
   - fighter-pilot-guns 9 / 0
@@ -130,7 +134,8 @@
     - A ウィング 2 対 TIE/in 2（並走）：命中 18 → 0、A の勝ち 9 → 0。
     - Y ウィング 2 対 TIE/ln 3（正面）：命中 26 → 0、A の勝ち 9 → 0。
   - 旋回する航空機には、そばで追い続けるほうが近接信管の炸裂の機会がある。2026-11-19 の決定（円の内側で急旋回する航空機は弾を避けられる）とも合う。
-  - そこで、直進は艦を狙う弾だけにした。艦を狙う比べ（上の数字）は変わらない。空戦が前の HEAD と同じになるかの確認は下の記録。
+  - そこで、直進は艦を狙う弾だけにした。艦を狙う比べ（上の数字）は変わらない。
+  - 艦だけにした版（3f2b36ad）で空戦をもう一度走らせると、3 組とも前の HEAD と全く同じ結果になった（発射・命中・勝ち負け・時間の行がすべて一致。`m11-dogfight.txt` の最後の行）。
 - テスト：
   - tests/missile-extend-return.cjs：新しい Core で 4/4、前の Core で 1/4。真後ろ 200 m の項目は余裕が薄い（上の 42 m）ので、飛び方の小さな変更で外れに変わり得る。テストの中に注記した。
   - tests/missile-launcher-clearance.cjs は期待値を変えていない（4 秒の時点ではまだ戻る途中）。注記だけ直した。
