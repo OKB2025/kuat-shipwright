@@ -31,6 +31,7 @@ test('the trial ship is held at the edge: no farther, the outward speed is lost,
  const t=run('trial');assert.ok(Math.abs(t.P[0]-sc.radius)<1e-6);assert.equal(t.V[0],0);assert.equal(t.V[2],40);assert.match(t.warn,/宙域の端/);
  run(`trial.P=[0,${sc.half+100},0];trial.V=[0,-20,0];trial.warn='';`);assert.equal(run('trialSpaceHold()'),true);assert.equal(run('trial').P[1],sc.half);assert.equal(run('trial').V[1],-20,'inward speed kept');
  run(`trial.P=[1e6,0,0];trial.warn='';`);assert.equal(run('trialSpaceHold()'),false);assert.equal(run('trial').warn,'');
+ run(`trial.P=[${sc.radius-1000},0,0];trial.warn='';`);assert.equal(run('trialSpaceHold()'),false);assert.match(run('trial').warn,/接近/,'warned near the edge');
  run('trial.rts={}');run(`trial.P=[${sc.radius*2},0,0]`);assert.equal(run('trialSpaceHold()'),false,'fleet battles keep their own space');
 });
 test('the system moons are drawn around the trial ship at their scene places',()=>{

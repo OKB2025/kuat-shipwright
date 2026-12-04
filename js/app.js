@@ -9418,8 +9418,9 @@ const trialStartOpt=()=>TRIAL_STARTS.find(x=>x.k===trial.start)||TRIAL_STARTS[0]
 const trialStartFree=()=>!trial.rts&&!trial.spectate&&trial.returnTo!=='title'&&(!trial.battlePlan||!!trial.battlePlan.sandbox);
 // 2026-12-04 (#14「公試の宙域戦を同じ宙域に」) The ordinary trial's space: the fleet game's disc for this system (R.sceneForKey, the planet at the
 // origin as in the trial), with its moons. The trial ship stays inside it like a fleet ship (spaceHold): what it had of speed outward is lost.
+const TRIAL_EDGE_WARN=50000/* ★ m: the warning shows within this of the edge */;
 const trialScene=()=>{const s=trialSys(),k=s.key+':'+s.planet.radius;if(trial.sceneKey!==k){trial.scene=R.sceneForKey(s.key,s.noBody?0:s.planet.radius);trial.sceneKey=k;}return trial.scene;};
-function trialSpaceHold(){if(trial.rts)return false;const sc=trialScene();if(R.spaceInside(sc,trial.P))return false;const q=R.spaceClamp(sc,trial.P),n=tv.sub(trial.P,q),l=tv.len(n);trial.P=q;
+function trialSpaceHold(){if(trial.rts)return false;const sc=trialScene();if(R.spaceInside(sc,trial.P)){if(Math.hypot(trial.P[0]-sc.center[0],trial.P[2]-sc.center[2])>sc.radius-TRIAL_EDGE_WARN||Math.abs(trial.P[1]-sc.center[1])>sc.half-TRIAL_EDGE_WARN)trial.warn='宙域の端に接近中';return false;}const q=R.spaceClamp(sc,trial.P),n=tv.sub(trial.P,q),l=tv.len(n);trial.P=q;
  if(l>0){const out=tv.dot(trial.V,n)/l;if(out>0)trial.V=tv.add(trial.V,n,-out/l);}trial.warn='宙域の端：これ以上は進めません';return true;}
 function trialStartAltitude(s){const st=trialStartOpt(),S=R.SPACE,r=s.planet.radius;return st.k==='edge'?S.radius*R.HYPER_SPACE.edgeInset-(r>S.bigBody?0:r):st.alt||null;}
 // How far the superlaser's full shot reaches the planet: from anywhere in the system's space (its far corner), whatever the body's size.
