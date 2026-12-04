@@ -1764,7 +1764,7 @@ class Renderer {
     const e = m.eye;
     if (sky) this.drawStars(m, sky);
     else if (!opt.sky && !opt.noStars && !opt.hyper) this.drawPoints('stars', m, [e[0], e[1], e[2]], this.cam.r * 6 + 3000, 1, true);
-    this.planetLight = !!opt.planet; if (opt.planet) this.drawPlanet(m, opt.planet); if (opt.hyper) this.drawHyper(m, opt.hyper);
+    this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.hyper) this.drawHyper(m, opt.hyper);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if(opt.fleet){this.drawFleet(m,opt);this.shTile=null;if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
