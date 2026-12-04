@@ -37,8 +37,10 @@ test('ships that neither ram nor count as small keep their distance as before',(
 });
 // 2026-12-04 (judgment audit S-1, user「古い判定、誤った判定を全て作り直して」) the order is given at 30 s, on the run in of the same pass; it was
 // given at 40 s, on the run out. The strategic map's main fields are now hemispheres that turn 30°/s: the pass goes by 55 m off at about
-// 200 m/s, faster than either field turns, and at 37 s each ship's fire meets the other's open side and both hulls break (a hull breaks under
-// about 1/10,000 of a second of a warship's fire). The rule under test (the order ends the pass) is the same on either leg. Q-15 in the audit.
+// 200 m/s, and as the two ships draw apart each field trails the other ship's bearing by about 90°. At 37.25 s each ship's fire comes in just
+// behind the edge of the other's field (cosθ = -0.001) and both hulls break (a hull breaks under 1/10,000 or less of a second of a warship's
+// fire). At 37 s it came in just ahead of the edge (k = .018), which a rounding of the field's strength took for the open side (fixed; physics
+// review round 4). The rule under test (the order ends the pass) is the same on either leg (moveShips drops u.pass alike). Q-15 in the audit.
 test('the pass ends with the order: a ship told to hold forgets it',()=>{
  const r=duel('hammerhead','cr90',{secs:30});assert.equal(r.u.pass?.phase,'in','on the run in');assert.ok(r.u.pass,'on its pass');R.orderGroup(r.w,r.g.id,{type:'hold'});for(let i=0;i<8;i++)R.tick(r.w,.25);
  assert.equal(r.u.pass,undefined);assert.equal(r.u.ram,undefined);
@@ -87,10 +89,12 @@ test('a task group under way whose ships all go onto passes: its frame stops, it
  fg.sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,C.mul(f,60000));t.yaw=u.yaw+Math.PI;t.velocity=[0,0,0];R.orderGroup(w,fg.id,{type:'hold'});
  R.orderGroup(w,g.id,{type:'move',point:C.add(u.pos,C.mul(f,400000))});for(let s=0;s<60;s+=.25)R.tick(w,.25);
  const v0=Math.hypot(g.tf.vel[0],g.tf.vel[2]),ref0=g.tf.ref.slice();assert.ok(v0>500,`the group is under way (${v0.toFixed(0)} m/s)`);
- R.orderGroup(w,g.id,{type:'attack',target:t.id});let all=0,stood=0,vPass=null;for(let s=0;s<60;s+=.25){R.tick(w,.25);if(R.alive(t))stood++;if(us.every(x=>x.pass)){all++;vPass=Math.hypot(g.tf.vel[0],g.tf.vel[2]);}}
- // 2026-12-04 (judgment audit S-1) all three are on passes for as long as the target stands; it was more than 100 ticks (25 s). With the
- // map's fields hemispheres turning 30°/s, the first pass (110 m off) leaves the target's open side to the passing ship and its hull breaks in
- // the next step (64 s, any of the stock small targets: Gozanti, Hammerhead, CR-90, Arquitens, Nebulon-B). The frame is held to the same marks.
- assert.ok(stood>=8&&all>=stood,`all three were on passes while the target stood (${all} of ${stood} ticks)`);assert.ok(vPass<v0-100,`the frame was slowing while they were on passes (${vPass?.toFixed(0)} of ${v0.toFixed(0)} m/s)`);const v=Math.hypot(g.tf.vel[0],g.tf.vel[2]),moved=C.len(C.sub(g.tf.ref,ref0));
+ R.orderGroup(w,g.id,{type:'attack',target:t.id});let both=0,stood=0,vFirst=null,vLast=null;for(let s=0;s<60;s+=.25){R.tick(w,.25);if(R.alive(t)){stood++;if(us.every(x=>x.pass)){both++;const v=Math.hypot(g.tf.vel[0],g.tf.vel[2]);if(vFirst==null)vFirst=v;vLast=v;}}}
+ // 2026-12-04 (judgment audit S-1) all three are on passes at every tick the target stands; it was more than 100 ticks (25 s). With the map's
+ // fields hemispheres turning 30°/s, the first pass (110 m off, after a run in at about 1,190 m/s) leaves the target's open side to the passing
+ // ship and its hull breaks in the next step (64 s, any of the stock small targets: Gozanti, Hammerhead, CR-90, Arquitens, Nebulon-B). The
+ // frame must slow while they are on passes (from the first such tick to the last); the two marks below are as before, though they cannot tell
+ // whether it stopped while they were on passes or after the target was gone (physics review round 4).
+ assert.ok(stood>=8&&both===stood,`all three were on passes at every tick the target stood (${both} of ${stood})`);assert.ok(vFirst-vLast>100,`the frame slowed while they were on passes (${vFirst?.toFixed(0)} to ${vLast?.toFixed(0)} m/s)`);const v=Math.hypot(g.tf.vel[0],g.tf.vel[2]),moved=C.len(C.sub(g.tf.ref,ref0));
  assert.ok(v<1,`the frame has stopped (${v.toFixed(1)} m/s)`);assert.ok(moved<v0*30,`the frame moved ${moved.toFixed(0)} m in 60 s (at ${v0.toFixed(0)} m/s it would run ${(v0*60).toFixed(0)} m)`);
 });

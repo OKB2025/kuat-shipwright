@@ -100,3 +100,43 @@ test('a craft loses the section the shot that came through struck, not one the f
  // and the fleet battle's screen keeps the craft's lasers from inside as energy fire (beamIn) on both sides of it
  assert.ok(/direct:amt\.direct\*f,\.\.\.\(amt\.beamIn>0\?\{beamIn:amt\.beamIn\*f\}:\{\}\)/.test(core),'the screen\'s split carries beamIn');
 });
+// 2026-12-04 S-15 (docs/shield-redesign-spec-2026-11-29.md「誰が始めるか」「向き」): the automatic refill waits for a ship within an enemy's reach
+// and for a craft a missile comes for; a craft's field faces the nearer of the craft locking it and the missile coming for it.
+test('the automatic refill waits while the ship stands within an enemy\'s reach, or a missile comes for a craft',()=>{
+ const unit=(id,team,pos,p=copy(P))=>{const u=C.fleetUnit(id,'cr90',p,team);u.pos=pos;u.yaw=0;return u;};
+ const u=unit('u',0,[0,0,0]),near=unit('n',1,[500,0,0]),far=unit('f',1,[500000,0,0]),friend=unit('k',0,[500,0,0]);
+ assert.ok(C.bandFireAt(near.p,500)>0,'a CR-90 reaches 500 m');assert.equal(C.bandFireAt(far.p,500000),0,'and not 500 km');
+ assert.equal(C.shieldRefillThreat(u,{units:[u,near],missiles:[]}),true,'an enemy within reach');
+ assert.equal(C.shieldRefillThreat(u,{units:[u,far,friend],missiles:[]}),false,'one out of reach, a friend near');
+ assert.equal(C.shieldRefillThreat(u,{units:[u,{...near,out:'電源喪失'}],missiles:[]}),false,'one out of the fight');
+ assert.equal(C.shieldRefillThreat(u,null),false,'nothing known round it (the trial on its own)');
+ Object.assign(u,{shield:u.shieldMax*.5,shieldQuietS:60,firingAt:null});
+ assert.equal(C.shieldRefillWanted(u,100,{units:[u,near],missiles:[]}),false,'waits: within reach');assert.equal(C.shieldRefillWanted(u,100,{units:[u,far],missiles:[]}),true,'starts out of reach');
+ const c=unit('c',0,[0,0,0],{...copy(P),craftShield:true});Object.assign(c,{shield:c.shieldMax*.4,shieldQuietS:60});
+ const msl={target:'c',n:2,pos:[4000,0,0]};
+ assert.equal(C.shieldRefillWanted(c,100,{units:[c,near],missiles:[msl]}),false,'a craft waits while a missile comes for it');
+ assert.equal(C.shieldRefillWanted(c,100,{units:[c,near],missiles:[{...msl,target:'x'}]}),true,'one for another, and a craft does not wait for ships\' reach');
+ assert.ok(/scene:\(\)=>\(\{units:b\.units\|\|\[\],missiles:b\.missiles\|\|\[\]\}\)/.test(core),'the fleet battle gives its scene');
+ assert.ok(/scene: \(\) => \(\{units: systemUnits\(w, sys\), missiles: w\.missiles\.filter\(m => m\.sys === sys\)\}\)/.test(core),'the strategic map gives its scene');
+ assert.ok(/shieldRefillWanted\(u,ctx\?\.time,typeof ctx\?\.scene==='function'\?ctx\.scene\(\):null\)/.test(core),'combatResolve passes it');
+ assert.ok(/scene:\(\)=>\(\{units:B\.b\.units\|\|\[\],missiles:B\.b\.missiles\|\|\[\]\}\)/.test(fs.readFileSync(path.join(root,'js/app.js'),'utf8')),'the trial\'s space battle gives its scene');
+});
+test('a craft\'s field faces the nearer of the craft locking it and the missile coming for it (a missile always came first)',()=>{
+ const p={...copy(P),cls:{...(P.cls||{}),craft:true}},u=C.fleetUnit('c',"x",p,0),x=C.fleetUnit('x','cr90',copy(P),1);u.pos=[0,0,0];u.yaw=0;x.pos=[0,0,800];u.shieldFace=[0,1,0];
+ assert.equal(C.craftUnit(u),true);u.lockWarn={at:9.5,from:'x'};const m={target:'c',pos:[5000,0,0]},b={units:[u,x],byId:new Map([['c',u],['x',x]]),missiles:[m],time:10};
+ C.shieldFaceStep(b,u,100);assert.ok(C.dot(u.shieldFace,[0,0,1])>.999,'the locking craft, 800 m, before the missile 5 km off: '+u.shieldFace);
+ m.pos=[300,0,0];C.shieldFaceStep(b,u,100);assert.ok(C.dot(u.shieldFace,[1,0,0])>.999,'the missile, now 300 m: '+u.shieldFace);
+ u.lockWarn={at:1,from:'x'};m.pos=[0,-5000,0];C.shieldFaceStep(b,u,100);assert.ok(C.dot(u.shieldFace,[0,-1,0])>.999,'an old lock warning is not a threat');
+});
+// 2026-12-04 (physics review round 4): fire binned by the field's strength towards it kept that strength rounded to tenths, so a field facing
+// the fire by a hair (0 < k < .05, about 89° off) met it as its open side and let it all through (strategic-ram-pass: both ships broke up at
+// k = .018). A bin now keeps the fire-weighted mean of its strengths, and a strength above 0 never falls in the 0 bin.
+test('fire just ahead of the field\'s edge is met by the field; only fire behind the edge goes through',()=>{
+ const u=C.fleetUnit('u','cr90',copy(P),0);u.pos=[0,0,0];u.yaw=0;u.shieldFace=[1,0,0];const th=Math.acos(.018/4),edge=[Math.cos(th)*1000,Math.sin(th)*1000,0],behind=[-.001*1000,Math.sqrt(1-1e-6)*1000,0];
+ const inc=C.combatIncoming();C.combatShieldBin(inc,u,edge,{sf:1e-6,hull:1e-6});C.combatShieldBin(inc,u,[0,1000,0].map((v,i)=>i===0?Math.cos(Math.acos(.03/4))*1000:i===1?Math.sin(Math.acos(.03/4))*1000:0),{sf:1e-6,hull:1e-6});
+ const keys=Object.keys(inc.shieldBins);assert.deepEqual(keys,['0+'],'one bin for both, not the open side: '+keys);const r=inc.shieldBins['0+'];assert.ok(Math.abs(r.k-.024)<1e-9,'the mean of .018 and .03: '+r.k);
+ C.combatShieldBin(inc,u,behind,{sf:2e-6,hull:2e-6});assert.equal(inc.shieldBins['0'].k,0,'behind the edge: the open side');
+ const merged=C.combatMerge(C.combatIncoming(),u,inc);assert.ok(Math.abs(merged.shieldBins['0+'].k-.024)<1e-9&&merged.shieldBins['0'].k===0,'merging keeps them');
+ const s0=u.shield,rec=C.combatShieldReceive({time:1,rand:()=>.5},u,{sf:4e-6,ion:0,shieldBins:inc.shieldBins});
+ assert.equal(rec.leakByKey['0+'],0,'the field met what came in ahead of its edge');assert.equal(rec.leakByKey['0'],1,'and let through what came in behind it');assert.ok(u.shield<=s0);
+});
