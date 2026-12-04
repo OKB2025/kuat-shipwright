@@ -42,7 +42,24 @@ test('a point-defence mount stops with one craft ion shot; a main turret does no
 
 test('an ion torpedo stops a main turret',()=>{const E=C.airRound('itorp').tt*C.TT,u=unit([gun('MAIN',.5,C.FITS.htl.power,2.2)]);C.ionOverloadJ(u,E,{i:0},ctx());assert.equal(u.mods[0],0,'stopped ('+(E/KT)+' kt against '+(C.ionAllowJ(u.p.modules[0])/KT)+' kt)');});
 
-test('more ion on a stopped part lengthens its stop and never shortens it',()=>{const u=unit([gun('PD',.5,PD,2.2)]);C.ionOverloadJ(u,300*KT,{i:0},ctx(0));const t1=u.ionOff[0].until;C.ionOverloadJ(u,300*KT,{i:0},ctx(1));assert.ok(u.ionOff[0].until>t1);assert.equal(u.ionOff.length,1);});
+// 2026-12-04 Q-19: was 'more ion on a stopped part lengthens its stop and never shortens it'. More ion still lengthens its time (checked here
+// at the hits); the crew's restart work may now bring it back first (user「イオンの艦停止と同じルールを設ける」, the next test).
+test('more ion on a stopped part lengthens its stop',()=>{const u=unit([gun('PD',.5,PD,2.2)]);C.ionOverloadJ(u,300*KT,{i:0},ctx(0));const t1=u.ionOff[0].until;C.ionOverloadJ(u,300*KT,{i:0},ctx(1));assert.ok(u.ionOff[0].until>t1);assert.equal(u.ionOff.length,1);});
+
+test('Q-19: a stopped part is also brought back by the crew\'s restart work, as the whole ship is: 300 s with a full crew, longer with fewer',()=>{
+ assert.equal(C.SHIP_RESTART_S,300);const big=C.airRound('itorp').tt*C.TT*10;
+ const crewed=(c)=>{const u=unit([gun('MAIN',.5,C.FITS.htl.power,2.2)]);u.p.crewCapacity=100;u.crew=100*c;return u;};
+ const u=crewed(1);C.ionOverloadJ(u,big,{i:0},ctx(0));const off=u.ionOff[0];assert.ok(off.until>300,`its 2026-11-26 time is long: ${off.until.toFixed(0)} s`);
+ C.ionRecover(u,ctx(150));assert.equal(u.mods[0],0);near(off.work,.5,1e-12,'half the work at 150 s');C.ionRecover(u,ctx(299.9));assert.equal(u.mods[0],0);
+ const c1=ctx(300);C.ionRecover(u,c1);assert.equal(u.mods[0],1,'back at 300 s with a full crew');assert.ok(c1.events.some(t=>/MAIN 復旧/.test(t)));
+ const h=crewed(.5);C.ionOverloadJ(h,big,{i:0},ctx(0));C.ionRecover(h,ctx(300));assert.equal(h.mods[0],0,'half a crew: not yet');C.ionRecover(h,ctx(600));assert.equal(h.mods[0],1,'600 s');
+ const z=crewed(0);C.ionOverloadJ(z,big,{i:0},ctx(0));const T=z.ionOff[0].until;C.ionRecover(z,ctx(T-1));assert.equal(z.mods[0],0,'no crew: no work');C.ionRecover(z,ctx(T));assert.equal(z.mods[0],1,'its own time still brings it back');
+ // a small stop ends at its own time, before the work
+ const s=crewed(1);C.ionOverloadJ(s,C.craftIonShotTT(1)*C.TT,{i:0},ctx(0));const pd=unit([gun('PD',.5,PD,2.2)]);pd.p.crewCapacity=10;pd.crew=10;C.ionOverloadJ(pd,C.craftIonShotTT(1)*C.TT,{i:0},ctx(0));const t1=pd.ionOff[0].until;assert.ok(t1<300);C.ionRecover(pd,ctx(t1));assert.equal(pd.mods[0],1,'the point-defence mount at its '+t1.toFixed(0)+' s');
+ // more ion lengthens the time but keeps the work done
+ const m=crewed(1);C.ionOverloadJ(m,big,{i:0},ctx(0));C.ionRecover(m,ctx(200));C.ionOverloadJ(m,big,{i:0},ctx(200));C.ionRecover(m,ctx(300));assert.equal(m.mods[0],1,'the work begun at 0 s is done at 300 s');
+ // an entry from before Q-19 (no .at) keeps its time alone
+ const w=crewed(1);w.mods[0]=0;w.ionOff=[{i:0,until:500,was:1}];C.ionRecover(w,ctx(400));assert.equal(w.mods[0],0);C.ionRecover(w,ctx(500));assert.equal(w.mods[0],1);});
 
 test('what is held goes to heat at 20 kt a second, one part after another in the order they were charged',()=>{
  const u=unit([gun('A',.1,PD*1e9,.5),gun('B',.9,PD*1e9,.5)]);C.ionOverloadJ(u,100*KT,{i:1},ctx());C.ionOverloadJ(u,100*KT,{i:0},ctx());

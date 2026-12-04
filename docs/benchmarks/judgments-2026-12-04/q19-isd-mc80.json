@@ -1,0 +1,773 @@
+{
+ "time": 0.25,
+ "stops": 84,
+ "back": 0,
+ "longest": [
+  {
+   "t": 0.25,
+   "who": "imperial",
+   "text": "インペリアルI級：800kt 点防御2連装 イオンで停止（1323909 秒）",
+   "sec": 1323909
+  },
+  {
+   "t": 0.25,
+   "who": "imperial",
+   "text": "インペリアルI級：800kt 点防御2連装 イオンで停止（1295994 秒）",
+   "sec": 1295994
+  },
+  {
+   "t": 0.25,
+   "who": "imperial",
+   "text": "インペリアルI級：800kt 点防御2連装 イオンで停止（852397 秒）",
+   "sec": 852397
+  },
+  {
+   "t": 0.25,
+   "who": "imperial",
+   "text": "インペリアルI級：800kt 点防御2連装 イオンで停止（828474 秒）",
+   "sec": 828474
+  },
+  {
+   "t": 0.25,
+   "who": "imperial",
+   "text": "インペリアルI級：重砲旋回・射撃管制機構 イオンで停止（571913 秒）",
+   "sec": 571913
+  },
+  {
+   "t": 0.25,
+   "who": "imperial",
+   "text": "インペリアルI級：右舷格納庫連絡口 イオンで停止（495572 秒）",
+   "sec": 495572
+  },
+  {
+   "t": 0.25,
+   "who": "imperial",
+   "text": "インペリアルI級：800kt 点防御2連装 イオンで停止（468599 秒）",
+   "sec": 468599
+  },
+  {
+   "t": 0.25,
+   "who": "imperial",
+   "text": "インペリアルI級：左舷格納庫連絡口 イオンで停止（349031 秒）",
+   "sec": 349031
+  }
+ ],
+ "refills": [],
+ "sunk": [
+  {
+   "t": 0.25,
+   "who": "cr90",
+   "text": "CR-90：撃沈（船体破断）"
+  },
+  {
+   "t": 0.25,
+   "who": "?",
+   "text": "CR-90 撃沈（船体破断）"
+  },
+  {
+   "t": 0.25,
+   "who": "imperial",
+   "text": "インペリアルI級：撃沈（船体破断）"
+  },
+  {
+   "t": 0.25,
+   "who": "?",
+   "text": "インペリアルI級 撃沈（船体破断）"
+  }
+ ],
+ "off": [
+  {
+   "who": "mc80home",
+   "alive": true,
+   "offNow": []
+  },
+  {
+   "who": "cr90",
+   "alive": true,
+   "offNow": []
+  },
+  {
+   "who": "cr90",
+   "alive": false,
+   "offNow": []
+  },
+  {
+   "who": "imperial",
+   "alive": false,
+   "offNow": [
+    {
+     "part": "175TT イオン2連装",
+     "k": "weapon",
+     "until": 183.8,
+     "left": 183.5,
+     "heldKt": 386272,
+     "allowKt": 63147.3
+    },
+    {
+     "part": "175TT イオン2連装",
+     "k": "weapon",
+     "until": 1598.2,
+     "left": 1598,
+     "heldKt": 3363581,
+     "allowKt": 63147.3
+    },
+    {
+     "part": "175TT 2連装",
+     "k": "weapon",
+     "until": 229.8,
+     "left": 229.5,
+     "heldKt": 390691,
+     "allowKt": 51065.3
+    },
+    {
+     "part": "175TT 2連装",
+     "k": "weapon",
+     "until": 2191.9,
+     "left": 2191.7,
+     "heldKt": 3730619,
+     "allowKt": 51065.3
+    },
+    {
+     "part": "175TT 2連装",
+     "k": "weapon",
+     "until": 227.5,
+     "left": 227.2,
+     "heldKt": 386763,
+     "allowKt": 51065.3
+    },
+    {
+     "part": "175TT 2連装",
+     "k": "weapon",
+     "until": 1998.2,
+     "left": 1997.9,
+     "heldKt": 3400794,
+     "allowKt": 51065.3
+    },
+    {
+     "part": "175TT 2連装",
+     "k": "weapon",
+     "until": 220.8,
+     "left": 220.6,
+     "heldKt": 375497,
+     "allowKt": 51065.3
+    },
+    {
+     "part": "175TT 2連装",
+     "k": "weapon",
+     "until": 1581.1,
+     "left": 1580.9,
+     "heldKt": 2690886,
+     "allowKt": 51065.3
+    },
+    {
+     "part": "40TT 3連装ターボレーザー",
+     "k": "weapon",
+     "until": 470.7,
+     "left": 470.4,
+     "heldKt": 392762,
+     "allowKt": 25045.9
+    },
+    {
+     "part": "40TT 3連装ターボレーザー",
+     "k": "weapon",
+     "until": 424.1,
+     "left": 423.8,
+     "heldKt": 353829,
+     "allowKt": 25045.9
+    },
+    {
+     "part": "40TT 3連装ターボレーザー",
+     "k": "weapon",
+     "until": 387,
+     "left": 386.8,
+     "heldKt": 322921,
+     "allowKt": 25045.9
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 127066.2,
+     "left": 127065.9,
+     "heldKt": 224483,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 828474.6,
+     "left": 828474.4,
+     "heldKt": 1463638,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 150169.2,
+     "left": 150168.9,
+     "heldKt": 265298,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 1323909.1,
+     "left": 1323908.8,
+     "heldKt": 2338906,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 156568.2,
+     "left": 156567.9,
+     "heldKt": 276603,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 852397,
+     "left": 852396.7,
+     "heldKt": 1505901,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 118376.4,
+     "left": 118376.1,
+     "heldKt": 209131,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 211119,
+     "left": 211118.8,
+     "heldKt": 372976,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 87092.8,
+     "left": 87092.6,
+     "heldKt": 153864,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 116084.1,
+     "left": 116083.9,
+     "heldKt": 205081,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 61400.6,
+     "left": 61400.3,
+     "heldKt": 108474,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 69295.2,
+     "left": 69295,
+     "heldKt": 122421,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 197123.4,
+     "left": 197123.2,
+     "heldKt": 348251,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 1295993.8,
+     "left": 1295993.5,
+     "heldKt": 2289589,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 178827.8,
+     "left": 178827.5,
+     "heldKt": 315929,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 468598.8,
+     "left": 468598.6,
+     "heldKt": 827858,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 70701.8,
+     "left": 70701.5,
+     "heldKt": 124906,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 80275.3,
+     "left": 80275.1,
+     "heldKt": 141819,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 53011.5,
+     "left": 53011.2,
+     "heldKt": 93653,
+     "allowKt": 53
+    },
+    {
+     "part": "800kt 点防御2連装",
+     "k": "weapon",
+     "until": 56282.8,
+     "left": 56282.5,
+     "heldKt": 99432,
+     "allowKt": 53
+    },
+    {
+     "part": "牽引",
+     "k": "weapon",
+     "until": 787.8,
+     "left": 787.6,
+     "heldKt": 334522,
+     "allowKt": 12742.4
+    },
+    {
+     "part": "牽引",
+     "k": "weapon",
+     "until": 1014.6,
+     "left": 1014.4,
+     "heldKt": 430852,
+     "allowKt": 12742.4
+    },
+    {
+     "part": "牽引",
+     "k": "weapon",
+     "until": 720.6,
+     "left": 720.4,
+     "heldKt": 305987,
+     "allowKt": 12742.4
+    },
+    {
+     "part": "牽引",
+     "k": "weapon",
+     "until": 905.9,
+     "left": 905.6,
+     "heldKt": 384651,
+     "allowKt": 12742.4
+    },
+    {
+     "part": "牽引",
+     "k": "weapon",
+     "until": 660,
+     "left": 659.8,
+     "heldKt": 280243,
+     "allowKt": 12742.4
+    },
+    {
+     "part": "牽引",
+     "k": "weapon",
+     "until": 812.1,
+     "left": 811.8,
+     "heldKt": 344830,
+     "allowKt": 12742.4
+    },
+    {
+     "part": "牽引",
+     "k": "weapon",
+     "until": 605.5,
+     "left": 605.2,
+     "heldKt": 257070,
+     "allowKt": 12742.4
+    },
+    {
+     "part": "牽引",
+     "k": "weapon",
+     "until": 731,
+     "left": 730.8,
+     "heldKt": 310401,
+     "allowKt": 12742.4
+    },
+    {
+     "part": "牽引",
+     "k": "weapon",
+     "until": 556.4,
+     "left": 556.2,
+     "heldKt": 236233,
+     "allowKt": 12742.4
+    },
+    {
+     "part": "牽引",
+     "k": "weapon",
+     "until": 660.7,
+     "left": 660.5,
+     "heldKt": 280525,
+     "allowKt": 12742.4
+    },
+    {
+     "part": "40TT 3連装ターボレーザー",
+     "k": "weapon",
+     "until": 76.4,
+     "left": 76.2,
+     "heldKt": 63589,
+     "allowKt": 25045.9
+    },
+    {
+     "part": "40TT 3連装ターボレーザー",
+     "k": "weapon",
+     "until": 75.7,
+     "left": 75.5,
+     "heldKt": 63015,
+     "allowKt": 25045.9
+    },
+    {
+     "part": "40TT 3連装ターボレーザー",
+     "k": "weapon",
+     "until": 402.3,
+     "left": 402,
+     "heldKt": 335654,
+     "allowKt": 25045.9
+    },
+    {
+     "part": "40TT 3連装ターボレーザー",
+     "k": "weapon",
+     "until": 565.3,
+     "left": 565,
+     "heldKt": 471712,
+     "allowKt": 25045.9
+    },
+    {
+     "part": "40TT 3連装ターボレーザー",
+     "k": "weapon",
+     "until": 242.2,
+     "left": 242,
+     "heldKt": 202018,
+     "allowKt": 25045.9
+    },
+    {
+     "part": "40TT 3連装ターボレーザー",
+     "k": "weapon",
+     "until": 262.5,
+     "left": 262.2,
+     "heldKt": 218907,
+     "allowKt": 25045.9
+    },
+    {
+     "part": "70TT 4連装舷側重ターボレーザー",
+     "k": "weapon",
+     "until": 296.2,
+     "left": 296,
+     "heldKt": 237030,
+     "allowKt": 24026.5
+    },
+    {
+     "part": "70TT 4連装舷側重ターボレーザー",
+     "k": "weapon",
+     "until": 1284.1,
+     "left": 1283.8,
+     "heldKt": 1028201,
+     "allowKt": 24026.5
+    },
+    {
+     "part": "艦橋",
+     "k": "bridge",
+     "until": 21617.7,
+     "left": 21617.4,
+     "heldKt": 1920202,
+     "allowKt": 2664.8
+    },
+    {
+     "part": "主イオン機関・ベル型ノズル",
+     "k": "engine",
+     "until": 301.2,
+     "left": 300.9,
+     "heldKt": 494971,
+     "allowKt": 49347.8
+    },
+    {
+     "part": "主イオン機関・ベル型ノズル",
+     "k": "engine",
+     "until": 560.3,
+     "left": 560.1,
+     "heldKt": 921306,
+     "allowKt": 49347.8
+    },
+    {
+     "part": "主イオン機関・ベル型ノズル",
+     "k": "engine",
+     "until": 813.8,
+     "left": 813.5,
+     "heldKt": 1338225,
+     "allowKt": 49347.8
+    },
+    {
+     "part": "上下二段の補助イオン機関",
+     "k": "engine",
+     "until": 819,
+     "left": 818.8,
+     "heldKt": 657952,
+     "allowKt": 24107
+    },
+    {
+     "part": "上下二段の補助イオン機関",
+     "k": "engine",
+     "until": 859,
+     "left": 858.7,
+     "heldKt": 690061,
+     "allowKt": 24107
+    },
+    {
+     "part": "上下二段の補助イオン機関",
+     "k": "engine",
+     "until": 1386.9,
+     "left": 1386.6,
+     "heldKt": 1114228,
+     "allowKt": 24107
+    },
+    {
+     "part": "上下二段の補助イオン機関",
+     "k": "engine",
+     "until": 1505.5,
+     "left": 1505.2,
+     "heldKt": 1209539,
+     "allowKt": 24107
+    },
+    {
+     "part": "主ハイパードライブ",
+     "k": "hyper",
+     "until": 1097.5,
+     "left": 1097.2,
+     "heldKt": 1726555,
+     "allowKt": 47207.8
+    },
+    {
+     "part": "舷側シールド発生器",
+     "k": "shield",
+     "until": 638.1,
+     "left": 637.9,
+     "heldKt": 1025519,
+     "allowKt": 48232.4
+    },
+    {
+     "part": "重砲旋回・射撃管制機構",
+     "k": "fire",
+     "until": 72099.8,
+     "left": 72099.6,
+     "heldKt": 859593,
+     "allowKt": 357.7
+    },
+    {
+     "part": "前部補助防御発生器",
+     "k": "shield",
+     "until": 704.1,
+     "left": 703.9,
+     "heldKt": 262888,
+     "allowKt": 11204.9
+    },
+    {
+     "part": "舷側シールド発生器",
+     "k": "shield",
+     "until": 4920.8,
+     "left": 4920.5,
+     "heldKt": 7910948,
+     "allowKt": 48232.4
+    },
+    {
+     "part": "重砲旋回・射撃管制機構",
+     "k": "fire",
+     "until": 571913.1,
+     "left": 571912.9,
+     "heldKt": 6818516,
+     "allowKt": 357.7
+    },
+    {
+     "part": "前部補助防御発生器",
+     "k": "shield",
+     "until": 724.3,
+     "left": 724,
+     "heldKt": 270430,
+     "allowKt": 11204.9
+    },
+    {
+     "part": "主格納庫・発着ウェル後壁の艦内側",
+     "k": "hangar",
+     "until": 57365.5,
+     "left": 57365.2,
+     "heldKt": 2433659,
+     "allowKt": 1272.7
+    },
+    {
+     "part": "前方シャトル格納庫",
+     "k": "hangar",
+     "until": 45258,
+     "left": 45257.7,
+     "heldKt": 813815,
+     "allowKt": 539.5
+    },
+    {
+     "part": "艦内・左舷センサー処理区画",
+     "k": "sensor",
+     "until": 28815.2,
+     "left": 28814.9,
+     "heldKt": 1843853,
+     "allowKt": 1919.7
+    },
+    {
+     "part": "艦内・右舷センサー処理区画",
+     "k": "sensor",
+     "until": 60649.1,
+     "left": 60648.8,
+     "heldKt": 3880908,
+     "allowKt": 1919.7
+    },
+    {
+     "part": "艦内・通信処理区画",
+     "k": "sensor",
+     "until": 34589.9,
+     "left": 34589.6,
+     "heldKt": 2297591,
+     "allowKt": 1992.7
+    },
+    {
+     "part": "主格納庫・艦尾側移送路",
+     "k": "hangar",
+     "until": 211784,
+     "left": 211783.7,
+     "heldKt": 2923411,
+     "allowKt": 414.1
+    },
+    {
+     "part": "左舷航空機格納庫",
+     "k": "hangar",
+     "until": 43098.7,
+     "left": 43098.4,
+     "heldKt": 1269552,
+     "allowKt": 883.7
+    },
+    {
+     "part": "左舷格納庫連絡口",
+     "k": "hangar",
+     "until": 349031.4,
+     "left": 349031.1,
+     "heldKt": 1689273,
+     "allowKt": 145.2
+    },
+    {
+     "part": "航空機整備・補給区画",
+     "k": "hangar",
+     "until": 53246.7,
+     "left": 53246.4,
+     "heldKt": 903914,
+     "allowKt": 509.3
+    },
+    {
+     "part": "右舷航空機格納庫",
+     "k": "hangar",
+     "until": 59170.1,
+     "left": 59169.8,
+     "heldKt": 1742968,
+     "allowKt": 883.7
+    },
+    {
+     "part": "右舷格納庫連絡口",
+     "k": "hangar",
+     "until": 495572.5,
+     "left": 495572.2,
+     "heldKt": 2398516,
+     "allowKt": 145.2
+    },
+    {
+     "part": "航空機整備・補給区画",
+     "k": "hangar",
+     "until": 66739.1,
+     "left": 66738.9,
+     "heldKt": 1132977,
+     "allowKt": 509.3
+    },
+    {
+     "part": "主推進機関 1",
+     "k": "engine",
+     "until": 380.2,
+     "left": 380,
+     "heldKt": 1741861,
+     "allowKt": 137517.3
+    },
+    {
+     "part": "副推進機関 2",
+     "k": "engine",
+     "until": 1409,
+     "left": 1408.7,
+     "heldKt": 1099131,
+     "allowKt": 23406.9
+    },
+    {
+     "part": "副推進機関 3",
+     "k": "engine",
+     "until": 2141.3,
+     "left": 2141.1,
+     "heldKt": 1670519,
+     "allowKt": 23406.9
+    },
+    {
+     "part": "ISD-72x 複合センサドーム（左）",
+     "k": "sensor",
+     "until": 25728,
+     "left": 25727.8,
+     "heldKt": 1091454,
+     "allowKt": 1272.7
+    },
+    {
+     "part": "ISD-72x 複合センサドーム（右）",
+     "k": "sensor",
+     "until": 48184.8,
+     "left": 48184.6,
+     "heldKt": 2044144,
+     "allowKt": 1272.7
+    },
+    {
+     "part": "トラクタービーム管制装置（ISD I 型）",
+     "k": "sensor",
+     "until": 30048.8,
+     "left": 30048.5,
+     "heldKt": 1452090,
+     "allowKt": 1449.7
+    },
+    {
+     "part": "艦橋・射撃管制区画",
+     "k": "fire",
+     "until": 131638.3,
+     "left": 131638,
+     "heldKt": 1508922,
+     "allowKt": 343.9
+    },
+    {
+     "part": "艦橋・航法計算区画",
+     "k": "other",
+     "until": 12975.8,
+     "left": 12975.5,
+     "heldKt": 1921638,
+     "allowKt": 4442.9
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,4 @@
+COST_HULL_ARMOR 0.9078028824 -> 0.9083334059 raw 123581143 target 123627000 slope 86437266.85748184
+check {"imperial":{"build":123627000,"crew":26373000,"raw":123627000},"craft_xwing":{"build":149000,"crew":1000,"raw":149000},"craft_tie_ln":{"build":59000,"crew":1000,"raw":59000}} imperial total 150000000
+
+[exited with code 0]

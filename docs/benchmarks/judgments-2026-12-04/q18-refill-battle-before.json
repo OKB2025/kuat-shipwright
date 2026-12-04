@@ -1,0 +1,25 @@
+{
+ "time": 600,
+ "starts": [],
+ "hitWhileRefilling": 0,
+ "sunk": [
+  {
+   "t": 31.75,
+   "who": "a2:undefined"
+  },
+  {
+   "t": 31.75,
+   "who": "b1:undefined"
+  },
+  {
+   "t": 31.75,
+   "who": "b2:undefined"
+  }
+ ],
+ "alive": [
+  "a0:undefined 99%",
+  "a1:undefined 0%",
+  "b0:undefined 59%",
+  "b3:undefined 100%"
+ ]
+}
