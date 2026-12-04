@@ -71,6 +71,8 @@ test('射撃管制装置（ISD 型）: the shape of structure #670, one size, 3 
   const o=copy(C.serialize(s)),q=o.parts.find(x=>x.id===670);q.s=q.s.map(v=>v*3);const big=C.deserialize(o),bp=big.parts.find(x=>x.id===670);for(let i=0;i<3;i++)assert.ok(Math.abs(bp.s[i]-p.s[i])<1e-9,'size put back');assert.equal(C.fireControlTurrets(big),19);
   // a second device placed on the deck directs 3 more; the part taken away, 3 fewer
   const two=C.deserialize(copy(C.serialize(s))),n=C.placePart(two,'struct',[p.c[0]-60,p.c[1],p.c[2]],p.s.slice(),{...C.equipmentOptions('isdFireDirector')});assert.ok(n&&n.equipmentId==='isdFireDirector');assert.equal(C.fireControlTurrets(two),22);
+  // the device renamed to the structure's old name is still counted once (physics review 2026-12-04: the old name rule counted it again)
+  {const t=C.deserialize(copy(C.serialize(s))),q=t.parts.find(x=>x.equipmentId==='isdFireDirector');q.label='前部張出甲板・鍔付き中央円筒機器';assert.equal(C.fireControlTurrets(t),19);}
   two.parts=two.parts.filter(x=>x.equipmentId!=='isdFireDirector');assert.equal(C.fireControlTurrets(two),16);
  }
  // the prepared designs (regenerated) carry the part

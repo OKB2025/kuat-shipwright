@@ -85,3 +85,24 @@ test('a sensor drawn from a model is hit by the model, not by the ellipsoid of i
   const V=C.volSamples(q),E=C.volSamples(ell);assert.equal(V.length,E.length,id+' volume samples');assert.deepEqual(C.surfSamples(q).length,C.surfSamples(ell).length,id+' surface samples');}
 });
 test('a plain sensor keeps its sphere',()=>{const s=blank(),q=C.placePart(s,'sensor',[100,150,0],20,{allowOverlap:true});assert.ok(C.inPart(q,[100,150,0]));assert.ok(C.inPart(q,[100,159,0]));assert.ok(!C.inPart(q,[100,161,0]));});
+
+test('a pasted copy: one generator per dome, and the field counted once per dome (physics review 2026-12-04)',()=>{
+ const s=blank(),q=dome(s,[100,150,0]);C.syncDomeFields(s);const g=gens(s)[0];
+ // the generator alone pasted (its JSON copied with a new id, as the editor's paste does): it still names the dome
+ s.parts.push({...copy(g),id:s.nextId++,c:[g.c[0]+40,g.c[1],g.c[2]]});assert.equal(gens(s).length,2);assert.equal(C.syncDomeFields(s),true);
+ assert.equal(gens(s).length,1);assert.equal(gens(s)[0].id,g.id,'the dome keeps its own');assert.equal(fields(s).length,1);
+ // the dome and its generator pasted together: the pasted dome gets its own, the pasted generator goes
+ const d2={...copy(q),id:s.nextId++,c:[q.c[0]+80,q.c[1],q.c[2]]};delete d2._sensorShape;s.parts.push(d2,{...copy(g),id:s.nextId++,c:[g.c[0]+80,g.c[1],g.c[2]]});
+ C.syncDomeFields(s);assert.equal(domes(s).length,2);assert.equal(gens(s).length,2);assert.deepEqual(gens(s).map(p=>p.fieldSensorId).sort(),[q.id,d2.id].sort());
+ const F=fields(s);assert.equal(F.length,2);for(const f of F){near(f.radiusM,150);near(f.capacityTT,30);}
+ for(const p of gens(s))seated(s,s.parts.find(x=>x.id===p.fieldSensorId),p);
+ // a generator saved before the rule (no fieldRoot) tied to the same dome as the dome's own one stays a generator by itself
+ s.parts.push({id:s.nextId++,k:'localField',c:[300,100,0],d:30,length:33,dir:[0,1,0],fieldSensorId:q.id});C.syncDomeFields(s);assert.equal(gens(s).length,3);
+ assert.equal(gens(s).filter(p=>p.fieldRoot).length,2);
+});
+test('a dome fixed to a sloped structure carries its generator along its own up; a free dome stands upright',()=>{
+ const s=blank(),q=dome(s,[100,150,0]);q.surfaceNormal=C.norm([.3,1,0]);C.syncDomeFields(s);let g=gens(s)[0];assert.deepEqual([...g.dir],[0,1,0],'a free dome is drawn upright: its normal is not its axis');seated(s,q,g);
+ q.placement={mode:'direct',parentStructureId:999};q.pitch=10;delete q._sensorShape;C.syncDomeFields(s);g=gens(s)[0];
+ const up=C.structFrame?C.structFrame(C.sensorShape(q)).up:null;if(up){for(let i=0;i<3;i++)near(g.dir[i],up[i],1e-9,'axis '+i);
+  const h=q.skinSize[1],foot=C.add(q.c,C.mul(up,-h/2)),top=C.add(g.c,C.mul(up,g.length/2));near(C.len(C.sub(foot,top)),C.DOME_FIELD.gapM,1e-9,'top the gap under the foot, along the axis');}
+});

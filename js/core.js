@@ -114064,8 +114064,9 @@ function sensorShape(p){return memoShape(p,'_sensorShape',sensorShapeRaw);}
 // this, as before 2026-12-04: the model's shape decides what is hit, picked and in the way, not the sensor's performance, mass or price.
 function sensorBoundsShape(p){return memoShape(p,'_sensorBounds',q=>{const m=sensorShapeRaw(q);if(m.form!=='reference')return m;const {skinAsset,meshCollider,...rest}=m;return {...rest,form:'ellipsoid'};});}
 function sensorShapeRaw(p){const a=p.skinSize||[p.d,p.d,p.d],scale=p.d/Math.max(...a),rigid=p.placement?.mode==='direct'&&p.placement.parentStructureId!=null;const model=referenceMeshCollider(p.skinAsset)?{form:'reference',skinAsset:p.skinAsset,meshCollider:true}:{form:'ellipsoid'};
- // 2026-12-04 (user「パーツの当たり判定は楕円形ではなく実際のパーツ形状に沿って」): a sensor drawn from a model is hit, picked, tested for interference and for standing on the
- // ship by the model's own triangles (the ones drawn), not by the ellipsoid of its bounds. Its volume for performance stays the bounds' ellipsoid (unclippedPartVolume).
+ // 2026-12-04 (user「パーツの当たり判定は楕円形ではなく実際のパーツ形状に沿って」): a sensor drawn from a model is hit, picked and tested for interference by the
+ // model's own triangles (the ones drawn), not by the ellipsoid of its bounds. What the ship's figures count (its volume, area and the samples of the exposed and enclosed
+ // shares, and so the floating warning) stays the bounds' ellipsoid (sensorBoundsShape).
  return {k:'struct',...model,c:p.c,s:[a[0]*scale,a[2]*scale,a[1]*scale],yaw:p.yaw||0,...(rigid?{surfaceNormal:p.surfaceNormal,pitch:p.pitch||0,roll:p.roll||0}:{})};}
 function referenceMeshCollider(id){const a=REFERENCE_ASSETS[id];if(!a)return null;if(a._meshCollider!==undefined)return a._meshCollider;const d=decodeReference(id);if(!d?.idx?.length){a._meshCollider=null;return null;}
  const T=new Float32Array(d.idx.length*3);for(let i=0;i<d.idx.length;i++){const v=d.idx[i]*3;T[i*3]=d.pos[v];T[i*3+1]=d.pos[v+1];T[i*3+2]=d.pos[v+2];}a._meshCollider=T;return T;}
@@ -115566,7 +115567,7 @@ function fireControlDeviceCount(ship){const groups=new Map();let n=0,any=false;f
 function fireControlTurrets(ship){
  const dev=fireControlDeviceCount(ship);let n=FIRE_CONTROL.base+dev.n,fc=0;for(const q of ship.parts||[]){if(q.surfaceUnplaced)continue;const V=()=>{try{return partVolume(q);}catch(e){return 0;}};
   if(q.k==='firecontrol')fc+=V();else if(q.k==='sensor'&&fireControlSensor(ship,q))n+=Math.floor(V()/FIRE_CONTROL.domeM3+1e-3);
-  if(q.label&&Object.hasOwn(FIRE_CONTROL.devices,q.label)&&!(q.fireControl>0))n+=FIRE_CONTROL.devices[q.label];}
+  if(q.label&&Object.hasOwn(FIRE_CONTROL.devices,q.label)&&!(q.fireControl>0)&&!isFireDirector(q))n+=FIRE_CONTROL.devices[q.label];}
  return n+Math.floor(fc/FIRE_CONTROL.fcRoomM3+1e-3)/* volumes are measured from meshes: 31,526.997 m³ is the ISD dome */;
 }
 // The mounts the ship directs (largest volley first, the point defence left out), its switched guns marked.
@@ -115990,7 +115991,7 @@ function imperialRemodelDesign(key){
   // 2026-11-29 (user「ISD-72xは艦橋の局点シールドの機能も持ち合わせてる。(ドーム型全てがというわけではなく、ISD-72xの付け根につけられる形で)」, and the
   // shape of the reference image the user showed: the dome on a cylindrical cage above the bridge): under each ISD-72x dome a 30 m × 33 m upright
   // cylinder inside the bridge holds that side's local field generator (localFieldsOf: a 150 m sphere of 30 TT), tied to its dome.
-  for(const q of domes){const g=placePart(ship,'localField',[q.c[0],403.5,q.c[2]],30,{dir:[0,1,0],length:33,label:'局点シールド発生器（'+(q.c[2]<0?'左':'右')+'・ISD-72x 付け根）'});if(g)g.fieldSensorId=q.id;}}/* the bridge's inside under the domes is about y 387…420 at the cylinder's rim, so it is 30 m across and 33 m tall (the estimate was 60 m; 34 m centred at 405 stood 0.2–2 m out of the bridge top at its forward rim: reference-fidelity review, /tmp/ks-verify/20261130-shield-review/fidelity/fit.txt) */
+  syncDomeFields(ship);/* 2026-12-04 the domes' own generators, by the one rule (physics review: this build placed the 30 m × 33 m ones by hand) */}/* the bridge's inside under the domes is about y 387…420 at the cylinder's rim, so it is 30 m across and 33 m tall (the estimate was 60 m; 34 m centred at 405 stood 0.2–2 m out of the bridge top at its forward rim: reference-fidelity review, /tmp/ks-verify/20261130-shield-review/fidelity/fit.txt) */
  finally{ship._building=oldBuilding;}
  return ship;
 }
@@ -122402,7 +122403,7 @@ const LOCAL_FIELD_REF_M3=Math.PI*15*15*33/* a generator placed by itself: 30 m a
 // follows the dome's size (the radius by its scale, the capacity by its cube), not the generator's volume.
 const DOME_FIELD=Object.freeze({d:15,length:16.5,gapM:2.6,assets:Object.freeze(['isd_sensor_port','isd_sensor_stbd'])});
 function domeFieldDome(p){return !!p&&p.k==='sensor'&&DOME_FIELD.assets.includes(p.skinAsset)&&!p.surfaceUnplaced&&Array.isArray(p.c)&&p.d>0;}
-function domeFieldPlace(q){const a=q.skinSize||REFERENCE_ASSETS[q.skinAsset].size,scale=q.d/Math.max(...a),n=q.surfaceNormal&&len(q.surfaceNormal)>.001?norm(q.surfaceNormal):[0,1,0],d=DOME_FIELD.d*scale,L=DOME_FIELD.length*scale;
+function domeFieldPlace(q){const a=q.skinSize||REFERENCE_ASSETS[q.skinAsset].size,scale=q.d/Math.max(...a),n=q.placement?.mode==='direct'&&q.placement.parentStructureId!=null?structFrame(sensorShape(q)).up.slice()/* a fixed dome stands by its own frame (normal, yaw, pitch, roll), as it is drawn and hit */:[0,1,0]/* a free one stands upright, as it is drawn (physics review 2026-12-04) */,d=DOME_FIELD.d*scale,L=DOME_FIELD.length*scale;
  return {scale,dir:n,d,length:L,c:add(q.c,mul(n,-(a[1]*scale/2+DOME_FIELD.gapM*scale+L/2)))};}
 function domeFieldScale(ship,p){if(!p?.fieldRoot)return null;const q=(ship.parts||[]).find(x=>x.id===p.fieldSensorId&&domeFieldDome(x));return q?domeFieldPlace(q).scale:null;}
 // Every ISD-72x dome has its generator at its root, and a root generator has its dome. Returns whether the design was changed.
@@ -122410,7 +122411,11 @@ function syncDomeFields(ship){
  if(!ship?.parts?.length)return false;let changed=false;const domes=ship.parts.filter(domeFieldDome);
  const gone=ship.parts.filter(p=>p.k==='localField'&&p.fieldRoot&&!domes.some(q=>q.id===p.fieldSensorId));
  if(gone.length){const ids=new Set(gone.map(p=>'p'+p.id));ship.parts=ship.parts.filter(p=>!gone.includes(p));if(ship.links){ship.links=ship.links.filter(l=>!ids.has(l.from)&&!ids.has(l.to));if(!ship.links.length)delete ship.links;}changed=true;}
- for(const q of domes){const w=domeFieldPlace(q);let g=ship.parts.find(p=>p.k==='localField'&&p.fieldSensorId===q.id);
+ // A dome has one generator. A copy pasted with or without its dome still names the first dome; it is not the dome's (physics review 2026-12-04: it
+ // held the whole field at an eighth of the size), so it goes, and a pasted dome gets its own below.
+ for(const q of domes){const mine=ship.parts.filter(p=>p.k==='localField'&&p.fieldSensorId===q.id),keep=mine.find(p=>p.fieldRoot)||mine[0],extra=mine.filter(p=>p!==keep&&p.fieldRoot);
+  if(extra.length){const ids=new Set(extra.map(p=>'p'+p.id));ship.parts=ship.parts.filter(p=>!extra.includes(p));if(ship.links){ship.links=ship.links.filter(l=>!ids.has(l.from)&&!ids.has(l.to));if(!ship.links.length)delete ship.links;}changed=true;}}
+ for(const q of domes){const w=domeFieldPlace(q);let g=ship.parts.find(p=>p.k==='localField'&&p.fieldSensorId===q.id&&p.fieldRoot)||ship.parts.find(p=>p.k==='localField'&&p.fieldSensorId===q.id);
   if(!g){g=placePart(ship,'localField',w.c.slice(),w.d,{dir:w.dir.slice(),length:w.length,label:'局点シールド発生器（ISD-72x 付け根）',allowOverlap:true/* its place is the dome's, not a choice */});if(!g)continue;g.fieldSensorId=q.id;g.fieldRoot=true;changed=true;continue;}
   if(!g.fieldRoot){g.fieldRoot=true;changed=true;}/* one saved before the rule, tied to its dome: it becomes the dome's own */
   if(Math.abs(g.d-w.d)>1e-9||Math.abs((g.length||0)-w.length)>1e-9||len(sub(g.c,w.c))>1e-9||len(sub(g.dir||[0,1,0],w.dir))>1e-9){g.c=w.c.slice();g.d=w.d;g.length=w.length;g.dir=w.dir.slice();for(const k of Object.keys(g))if(k.startsWith('_')&&k!=='_envelope')delete g[k];changed=true;}}
