@@ -54,10 +54,11 @@ test('a raid coming in with nothing on its line drops out where it always did',(
 test('a raid going out is stopped by a ship ahead on its departure line: the jump is called off, the squadrons among that ship',()=>{
  const r=run(`(()=>{const a=scenario(),S=a.w.sector.systems,from=a.home.sys;const p=S[from].pos,q=S[a.to].pos,v=Core.norm([q[0]-p[0],0,q[1]-p[1]]);
   a.enemy.sys=from;a.w.groups.get(a.enemy.group).sys=from;Rts.orderUnit(a.w,a.enemy.id,{type:'hold',fire:false});Rts.orderUnit(a.w,a.home.id,{type:'hold',fire:false});
-  const ok=Rts.orderRaid(a.w,a.wing.id,a.to);let seen=false,stop=null;for(let i=0;i<4*900&&!a.wing.raid?.legs;i++){if(!stop&&a.w.events.some(e=>/離脱の進路上の艦隊/.test(e.text)))stop=i;
+  const ok=Rts.orderRaid(a.w,a.wing.id,a.to);let seen=false,stop=null,spent=null;for(let i=0;i<4*900&&!a.wing.raid?.legs;i++){if(!stop&&a.w.events.some(e=>/離脱の進路上の艦隊/.test(e.text)))stop=i;
    if(a.wing.raid?.readyToJump&&!seen){seen=true;const sq=a.wing.raid.squads.map(id=>a.w.squads.get(id));const c=sq[0].pos;a.enemy.pos=[c[0]+v[0]*3e6,c[1],c[2]+v[2]*3e6];a.enemy.velocity=[0,0,0];}
-   Rts.tick(a.w,.25);if(stop!=null)break;}
-  const sq=[...a.w.squads.values()].filter(s=>s.side===0);return {ok:ok.ok,seen,stop,raid:a.wing.raid,ev:a.w.events.filter(e=>/離脱の進路上の艦隊/.test(e.text)).length,stopped:sq.filter(s=>s.emergencyStop!=null).map(s=>Core.len(Core.sub(s.pos,a.enemy.pos)))};})()`);
+   const pre=[...a.w.squads.values()].filter(s=>s.side===0).map(s=>s.hyperE);Rts.tick(a.w,.25);if(!spent&&a.w.events.some(e=>/離脱の進路上の艦隊/.test(e.text)))spent={pre,post:[...a.w.squads.values()].filter(s=>s.side===0&&s.emergencyStop!=null).map(s=>s.hyperE)};if(stop!=null)break;}
+  const sq=[...a.w.squads.values()].filter(s=>s.side===0);return {ok:ok.ok,seen,stop,raid:a.wing.raid,ev:a.w.events.filter(e=>/離脱の進路上の艦隊/.test(e.text)).length,stopped:sq.filter(s=>s.emergencyStop!=null).map(s=>Core.len(Core.sub(s.pos,a.enemy.pos))),spent};})()`);
  assert.equal(r.ok,true);assert.ok(r.seen,'the wing formed up');assert.ok(r.stop!=null,'the jump was called off');assert.equal(r.raid,null,'no raid goes');assert.equal(r.ev,1);
  assert.ok(r.stopped.length>0&&r.stopped.every(d=>d<20000),'the squadrons stand among that ship: '+r.stopped);
+ assert.ok(r.spent.pre.every(e=>e>0)&&r.spent.post.length&&r.spent.post.every(e=>e===0),'2026-12-04 judged as the burst begins, once charged; the stop spends the charge as a ship\'s does: '+JSON.stringify(r.spent));
 });

@@ -177,9 +177,21 @@ test('leaving: a ship whose departure line runs through the ship in the way coll
  const {w,u,e,g,h,home}=world('kuat');const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];
  const a=w.sector.systems[home].pos,b=w.sector.systems[other].pos,v=C.norm([b[0]-a[0],0,b[1]-a[1]]);put(w,g,u,home,[0,0,0]);u.yaw=Math.atan2(v[2],v[0]);
  put(w,h,e,home,[v[0]*3e6,0,v[2]*3e6]);h.order={type:'hold',fire:false};g.order={type:'hold',fire:false};const e0=JSON.stringify(e.sec);
- assert.equal(R.orderJump(w,g.id,other).ok,true);let stopped=false,impact=null;for(let i=0;i<4*900&&!stopped;i++){R.tick(w,.25);stopped=u.emergencyStop!=null;}
+ const blows=[],hit0=C.hullImpact;C.hullImpact=function(inc,v,o,c){const sf=inc?.sf,d=inc?.direct;const tt=hit0.apply(this,arguments);if(c.hyper)blows.push({id:v.id,tt,sf:inc.sf-sf,direct:inc.direct-d});return tt;};
+ try{assert.equal(R.orderJump(w,g.id,other).ok,true);let stopped=false,impact=null;for(let i=0;i<4*900&&!stopped;i++){R.tick(w,.25);stopped=u.emergencyStop!=null;}
  assert.ok(stopped);assert.deepEqual({...u.hyperImpact},{by:e.id});for(let i=0;i<8;i++)R.tick(w,.25);
- assert.equal(u.hyperImpact,undefined);assert.equal(e.lastBump?.vn,R.HYPER_SPACE.impact,'the blow at the impact speed');assert.ok(JSON.stringify(e.sec)!==e0||e.lastShieldHit?.incomingJ>0,'the ship in the way takes it (its shield first, as any blow of hulls)');
+ assert.equal(u.hyperImpact,undefined);assert.equal(e.lastBump?.vn,R.HYPER_SPACE.impact,'the blow at the impact speed');/* 2026-12-04 check changed (was: "sections changed OR its shield took it"). User 2026-12-04「物理的な衝突やミサイルはシールドを介さないのが正解」:
+  a blow of hulls goes to the hull, not through the shield. Both ships here also fire, and the step's hull damage lands in whole shots of the
+  gunfire's size with the chance of its share (v30, the mean kept), so the sections need not change in these steps: the blow itself is checked. */
+ }finally{C.hullImpact=hit0;}
+ for(const id of [u.id,e.id]){const b=blows.filter(x=>x.id===id);assert.equal(b.length,1,'one blow on '+id);assert.ok(b[0].tt>0,'it does damage');assert.equal(b[0].direct,b[0].tt,'all of it straight to the hull');assert.equal(b[0].sf,0,'none to the shield');}
+});
+test('an AI group steps aside at most AI_SIDESTEP.tries times, then jumps (the emergency-stop rules stand); its point stays inside the space (2026-12-04 physics review)',()=>{
+ const {w,u,e,g,h,home}=world('kuat');const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];
+ const a=w.sector.systems[home].pos,b=w.sector.systems[other].pos,v=C.norm([b[0]-a[0],0,b[1]-a[1]]),side=[-v[2],0,v[0]];put(w,g,u,home,[0,0,0]);u.yaw=Math.atan2(v[2],v[0]);
+ put(w,h,e,home,[v[0]*3e6+side[0]*2000,0,v[2]*3e6+side[2]*2000]);h.order={type:'hold',fire:false};g.order={type:'hold',fire:false};w.sides[0].ai=true;
+ const got=[];for(let k=0;k<R.AI_SIDESTEP.tries+1;k++){g.waitJump=null;const r=R.orderJump(w,g.id,other);got.push(!!r.sidestep);if(r.sidestep)assert.ok(R.spaceInside(R.systemScene(w,home),g.sidestep.point));}
+ assert.deepEqual(got,[...Array(R.AI_SIDESTEP.tries).fill(true),false]);assert.equal(g.sidestep,null);
 });
 test('an AI group with a known fleet on its departure line moves off the line first, then leaves without an emergency stop',()=>{
  const {w,u,e,g,h,home}=world('kuat');const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];
