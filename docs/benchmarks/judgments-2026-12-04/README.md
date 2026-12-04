@@ -159,7 +159,20 @@
 - 公試の通常の開始高度は 120〜190 km（星系ごと）で、禁止に当たらない。開始位置の 1,000 km・10,000 km・宙域の端も当たらない。
 - テスト：tests/trial-jump-bar.cjs 9 件（新しいコードで 9/0、前のコードで 0/9）。
   - tests/hyperspace-trial-physics.cjs は、公試の関数を名前で取り出して動かす仕組み。新しい関数（緊急停止の 3 つ）を取り出す一覧に足し、宙域の無い仮の設定なので `trialJumpBar` は常に null の代わりを置いた。期待値は変えていない。理由はテストの中に記録。
+  - tests/flight-controls-ui.cjs も同じ仕組みで、同じ理由で 8 件目が落ちた（`trialJumpBar is not defined`）。`trialJumpBar` の代わりと `trialDepartureFoe` を足した。期待値は変えていない。
+- 関連テスト 50 本（ハイパースペース・公試・ミサイル）を、17c48851 と eb4e2baf の作業ツリーで同じテストファイルを走らせて比べた（`tests-x3.txt`）。
+  - 数が変わったものは無い（flight-controls-ui は上の直しのあと 8/0、eb4e2baf も 8/0）。新しい trial-jump-bar は 9/0。
+  - 前から落ちるもの（eb4e2baf でも同じ数）：fleet-localization 3/2、hud-localization 6/1、hyper-charge 15/1、ship-launcher-core 9/1、ship-thermal-refit 4/3、superweapon-unit-controls 1/11。
 - 確認していないもの：ブラウザでの確認（下の「実行していないもの」）。敵艦と重なる位置に止まったときの衝突は、公試の既存の衝突の処理に任せている（戦略マップは 2026-12-04 から、進路が敵艦を貫くときに衝突の損害を与える）。
+
+## X-6：公試で宙域の端に止まる艦（`tests/trial-space-edge-others.cjs`）
+
+- 前：通常の公試で、宙域の端で止まるのは自艦だけ（`trialSpaceHold`）。随伴艦と公試の戦闘の艦は、端を越えて飛び続けた。
+- 今：`trialSpaceHoldBattle`（戦闘の 1 ステップごと、戦闘のあと流れていく間も）と `trialSpaceHoldEscorts`（随伴艦の 1 ステップごと、ジャンプ中を除く）。
+  - 式は `Rts.spaceHold` と同じ：円盤の内側へ戻し、外向きの速度を消し、ほかの速度は残す。
+  - 戦闘の艦の位置は戦闘の座標なので、公試の宙域の座標（B.O + B.E·位置）に直して判定し、戻す。速度も同じく直す。
+- テスト：新しいコードで 3/0、前のコード（17c48851）で 0/3。周りのテスト（`/tmp/ks-verify/20261204-x6/summary.txt`）：throttle-output-trial 19/0、trial-space-edge 5/0 は新旧同じ。superweapon-unit-controls 1/11 は前から同じ数で落ちる。
+- 画面では確認していない（下の「実行していないもの」）。
 
 ## S-16 と航空機（`s16-craft.txt`、`s16-craft-measure.cjs`、`s16-craft-bearings.py`）
 

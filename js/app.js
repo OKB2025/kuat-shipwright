@@ -9004,7 +9004,7 @@ function trialLoop(now){
  // else waits, while a fleet battle watched in 3D runs on (the far end of the
  // tunnel is where the followed group comes out).
  let tunnel=trial.jump?.phase==='tunnel',ph=trial.jump?.phase;
- if(dt>0){escortsStep(dt);if(trial.spectate)voySpectateStep(dt);else if(!tunnel){if(trialCoasting())trialSublight(dt);else if(ph==='exit'||ph==='brake'){}else{const n=dt>.025?2:1;for(let i=0;i<n;i++)trialStep(dt/n);}trialSwSyncFrame();if(trial.rts)voyPilotStep(dt);else if(trial.battle)spaceStep(dt);}if(!tunnel){spaceBolts(dt);trialFxStep(dt);trialWrecksStep(dt);trialSwSoloStep(dt);}}
+ if(dt>0){escortsStep(dt);trialSpaceHoldEscorts()/* X-6 */;if(trial.spectate)voySpectateStep(dt);else if(!tunnel){if(trialCoasting())trialSublight(dt);else if(ph==='exit'||ph==='brake'){}else{const n=dt>.025?2:1;for(let i=0;i<n;i++)trialStep(dt/n);}trialSwSyncFrame();if(trial.rts)voyPilotStep(dt);else if(trial.battle)spaceStep(dt);}if(!tunnel){spaceBolts(dt);trialFxStep(dt);trialWrecksStep(dt);trialSwSoloStep(dt);}}
  if(trial.battle&&!tunnel){spaceAttStep(dt);spaceDeaths();trialSwBeamCheck();}
  trialJumpStep(dt);tunnel=trial.jump?.phase==='tunnel';ph=trial.jump?.phase;
  if(trial.pat)patrolStep(dt,tunnel);
@@ -9439,6 +9439,18 @@ const TRIAL_EDGE_WARN=50000/* ★ m: the warning shows within this of the edge *
 const trialScene=()=>{const s=trialSys(),k=s.key+':'+s.planet.radius;if(trial.sceneKey!==k){trial.scene=R.sceneForKey(s.key,s.noBody?0:s.planet.radius);trial.sceneKey=k;}return trial.scene;};
 function trialSpaceHold(){if(trial.rts)return false;const sc=trialScene();if(R.spaceInside(sc,trial.P)){if(Math.hypot(trial.P[0]-sc.center[0],trial.P[2]-sc.center[2])>sc.radius-TRIAL_EDGE_WARN||Math.abs(trial.P[1]-sc.center[1])>sc.half-TRIAL_EDGE_WARN)trial.warn='宙域の端に接近中';return false;}const q=R.spaceClamp(sc,trial.P),n=tv.sub(trial.P,q),l=tv.len(n);trial.P=q;
  if(l>0){const out=tv.dot(trial.V,n)/l;if(out>0)trial.V=tv.add(trial.V,n,-out/l);}trial.warn='宙域の端：これ以上は進めません';return true;}
+// 2026-12-04 X-6 (docs/judgment-audit-2026-12-04.md; user「古い判定、誤った判定を全て作り直して」「シールドに限らず全て」): in the ordinary trial only
+// the trial ship stopped at the edge of the system space (trialSpaceHold); its escorts and the ships of its battle flew on out of it. They
+// are held there as the trial ship and the fleet game's ships are (Rts.spaceHold): no farther; what they had of speed outward is lost.
+// A battle ship is judged where it is in the trial's space (B.O + B.E·pos: spaceWorld without the drawing's lead). Not in the fleet battle's
+// pilot view (trial.rts), whose ships the fleet game holds; an escort only in ordinary flight (not during a jump).
+function trialSpaceHoldBattle(){const B=trial.battle;if(trial.rts||!B?.b)return;const sc=trialScene();
+ for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.warp||!Array.isArray(u.pos))continue;const w=tv.add(B.O,trialApply(B.E,u.pos));if(R.spaceInside(sc,w))continue;
+  const q=R.spaceClamp(sc,w),n=tv.sub(w,q),l=tv.len(n);u.pos=trialApplyT(B.E,tv.sub(q,B.O));
+  if(l>0&&Array.isArray(u.velocity)){const v=trialApply(B.E,u.velocity),out=tv.dot(v,n)/l;if(out>0)u.velocity=trialApplyT(B.E,tv.add(v,n,-out/l));}u.atEdge=true;}}
+function trialSpaceHoldEscorts(){if(trial.rts||trial.jump)return;const sc=trialScene();
+ for(const e of trial.escorts||[]){if(!Array.isArray(e.pos)||R.spaceInside(sc,e.pos))continue;const q=R.spaceClamp(sc,e.pos),n=tv.sub(e.pos,q),l=tv.len(n);e.pos=q;
+  if(l>0&&Array.isArray(e.V)){const out=tv.dot(e.V,n)/l;if(out>0)e.V=tv.add(e.V,n,-out/l);}}}
 function trialStartAltitude(s){const st=trialStartOpt(),S=R.SPACE,r=s.planet.radius;return st.k==='edge'?S.radius*R.HYPER_SPACE.edgeInset-(r>S.bigBody?0:r):st.alt||null;}
 // How far the superlaser's full shot reaches the planet: from anywhere in the system's space (its far corner), whatever the body's size.
 function trialPlanetReach(){const S=R.SPACE,r=trialSys().planet.radius||0,far=r>S.bigBody?Math.hypot(r+S.radius,r+S.half)-r:Math.hypot(S.radius,S.half);return Math.max(C.SW_COMBAT.slaser.planetRange||0,far);}
@@ -10891,12 +10903,12 @@ function spaceStep(dt){
  if(!B.cined&&b.units.some(u=>u.warp&&u.warp.t+dt>=u.warp.at-.5)){B.cined=true;spaceCineStart();}
  for(const u of b.units){if(u.warp){const t0=u.warp.t-u.warp.at;u.warp.t+=dt;const tt=u.warp.t-u.warp.at;if(t0<0&&tt>=0)sndAt('hyperspace_in',spaceWorld(u),{gain:.5,far:90000});if(tt>=.9){u.absent=false;delete u.warp;spaceLog('ハイパースペースから出現',u);if(b.units.filter(x=>x.team===1).every(x=>!x.warp))toast('敵艦隊がハイパースペースから出現');}}
   if(u.depart){const t0=u.depart.t;u.depart.t+=dt;if(t0<=0&&u.depart.t>0)sndAt('hyperspace_out',spaceWorld(u),{gain:.45,far:90000});if(u.depart.t>=.8){u.absent=true;u.hidden=true;delete u.depart;}}}
- if(B.result){trialSwFinishBeams(dt);for(const u of b.units)if(!u.manual&&!u.dead)u.pos=tv.add(u.pos,u.velocity||[0,0,0],dt);spaceRefresh();return;}
+ if(B.result){trialSwFinishBeams(dt);for(const u of b.units)if(!u.manual&&!u.dead)u.pos=tv.add(u.pos,u.velocity||[0,0,0],dt);trialSpaceHoldBattle()/* X-6 */;spaceRefresh();return;}
  B.acc+=dt;B.orderT-=dt;
  while(B.acc>=SPACE_RULES.step){B.acc-=SPACE_RULES.step;if(B.orderT<=0){spaceOrders(b);B.orderT=2;}spaceSync();
   const before=new Map(b.units.map(u=>[u.id,{dead:u.dead,out:u.out}]));
   const shots=C.fleetTick(b,SPACE_RULES.step,{rules:SPACE_RULES,extra:B.extra,boltGuns:B.me?new Set([B.me.id]):null/* v27 enemy gun fire at the flown ship lands only by the bolts that reach it */,gravity:!trialSys().noBody,planet:trialSys().noBody?null:{center:trialApplyT(B.E,tv.scale(B.O,-1)),radius:trialSys().planet.radius}/* v30 the planet in the battle's frame: gravity, lift and the fall of wrecks */,radial:true,onHit:(u,rec)=>{if(u.manual)hitcamOffer(u,rec,'taken');else if(B.me&&String(rec.src)===String(B.me.id))hitcamOffer(u,rec,'dealt');}});B.extra=new Map();spaceShots(shots);
-  spaceBumps(b.bumps);spaceBump(B.me);spaceDockStep(SPACE_RULES.step);trialWingStep(SPACE_RULES.step);trialTargetsRespawn(SPACE_RULES.step);
+  spaceBumps(b.bumps);spaceBump(B.me);spaceDockStep(SPACE_RULES.step);trialWingStep(SPACE_RULES.step);trialTargetsRespawn(SPACE_RULES.step);trialSpaceHoldBattle()/* X-6 */;
   // A stationary target put out in the trial stays where and as it was put (hits, bumps and station-keeping do not move it).
   if(B.sandbox)for(const u of b.units)if(u.trialStatic&&u.trialAt&&!u.dead){u.pos=u.trialAt.pos.slice();u.yaw=u.trialAt.yaw;u.velocity=[0,0,0];}
   for(const u of b.units){const was=before.get(u.id);if(u.dead&&!was.dead){if(u.team===1)B.kills++;}else if(C.outOfAction(u)&&!C.outOfAction(was)&&u.team===1)B.disabled++;}
