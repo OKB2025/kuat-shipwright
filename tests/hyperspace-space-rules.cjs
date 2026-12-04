@@ -191,7 +191,7 @@ test('an AI group steps aside at most AI_SIDESTEP.tries times, then jumps (the e
  const a=w.sector.systems[home].pos,b=w.sector.systems[other].pos,v=C.norm([b[0]-a[0],0,b[1]-a[1]]),side=[-v[2],0,v[0]];put(w,g,u,home,[0,0,0]);u.yaw=Math.atan2(v[2],v[0]);
  put(w,h,e,home,[v[0]*3e6+side[0]*2000,0,v[2]*3e6+side[2]*2000]);h.order={type:'hold',fire:false};g.order={type:'hold',fire:false};w.sides[0].ai=true;
  const got=[];for(let k=0;k<R.AI_SIDESTEP.tries+1;k++){g.waitJump=null;const r=R.orderJump(w,g.id,other);got.push(!!r.sidestep);if(r.sidestep)assert.ok(R.spaceInside(R.systemScene(w,home),g.sidestep.point));}
- assert.deepEqual(got,[...Array(R.AI_SIDESTEP.tries).fill(true),false]);assert.equal(g.sidestep,null);
+ assert.deepEqual(got,[...Array(R.AI_SIDESTEP.tries).fill(true),false]);assert.equal(g.sidestep,null);assert.equal(g.sidestepTries,0,'the count starts again once it jumps');
 });
 test('an AI group with a known fleet on its departure line moves off the line first, then leaves without an emergency stop',()=>{
  const {w,u,e,g,h,home}=world('kuat');const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];

@@ -131517,7 +131517,7 @@ function orderJump(w, gid, dest) {
  const sideHit = w.sides[g.side].ai ? departureWarning(w, gid, dest) : null;if (!sideHit) g.sidestepTries = 0;
  if (sideHit && (g.sidestepTries || 0) < AI_SIDESTEP.tries) { const hit = sideHit;{ const u = w.units.get(hit.unit), S = w.sector.systems, nx = plan.segments[0]?.path?.[1] ?? plan.next, a = S[g.sys].pos, b = S[nx].pos, v = norm([b[0] - a[0], 0, b[1] - a[1]]), right = [-v[2], 0, v[0]], e = w.units.get(hit.id);
    if (u && e) { const my = dot(u.pos, right), theirs = dot(hit.at || e.pos, right)/* 2026-12-04 the place it judged the fleet to be, not the true one */, to = theirs + (my >= theirs ? 1 : -1) * (HYPER_SPACE.corridor + AI_SIDESTEP.margin);g.sidestepTries = (g.sidestepTries || 0) + 1;g.sidestep = {point: spaceClamp(systemScene(w, g.sys), add(u.pos, scale(right, to - my)))/* inside the space */, dir: v, sys: g.sys};g.waitJump = {dest, at: w.time + AI_SIDESTEP.retry};return {ok: true, eta: (etaTo(w, g.id, dest) ?? 0) + AI_SIDESTEP.retry, deferred: true, sidestep: true}; } } }
- g.sidestep = null;
+ g.sidestep = null;g.sidestepTries = 0;/* it jumps: the count starts again for the next system (physics review 2026-12-04) */
  dest=plan.next;
  // Carriers take their small ships back aboard for the jump when they are near.
  for (const id of [...g.units]) { const c = w.units.get(id); if (alive(c) && !c.out) recoverCarried(w, c.id, true); }
