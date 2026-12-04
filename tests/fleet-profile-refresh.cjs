@@ -142,10 +142,10 @@ test('direct trial rejects compact current replies and requests physical figures
 
 // 2026-12-04 (user「設計画面がすでに戦闘用の性能データを持っている状態でも、今回の公試ではWorkerが性能データと表示用統計をもう一度ページへ返してるので修正」)
 test('design-screen trial: the editor\'s current profile and figures are not sent back by the worker; a stale or missing one still is',async()=>{
- for(const c of [{name:'current',gen:7,statsGen:7,profileGen:7,profile:true,want:true},{name:'edit in progress',gen:8,statsGen:7,profileGen:7,profile:true,want:false},{name:'provisional placement',gen:7,statsGen:7,profileGen:7,profile:false,want:false}]){
+ for(const c of [{name:'current',gen:7,statsGen:7,profileGen:7,profile:true,want:true},{name:'edit in progress',gen:8,statsGen:7,profileGen:7,profile:true,want:false},{name:'provisional placement',gen:7,statsGen:7,profileGen:7,profile:false,want:false},{name:'renamed since',gen:7,statsGen:7,profileGen:7,profile:true,rename:true,want:false},{name:'while dragging',gen:7,statsGen:7,profileGen:7,profile:true,drag:true,want:false}]){
   const cx=vm.createContext({console:{error(){},warn(){}}}),run=code=>vm.runInContext(code,cx);
-  run(`const requests=[],messages=[];const trial={on:false,busy:false},ship={name:'S',parts:[]},S={chargeInfo:{}},view={loadFleet(){}},fleet={mode:'design',assets:new Map()},C={serialize:x=>({...x}),setHullRadial(){}};
-  const eng={gen:${c.gen},statsGen:${c.statsGen},profileGen:${c.profileGen},profile:${c.profile?'{accel:0,maxSpeed:100,len:150}':'null'}};
+  run(`const requests=[],messages=[];const trial={on:false,busy:false},ship={name:${c.rename?"'S2'":"'S'"},parts:[]},S={chargeInfo:{}},dragSnap=${c.drag?'{}':'null'},view={loadFleet(){}},fleet={mode:'design',assets:new Map()},C={serialize:x=>({...x}),setHullRadial(){}};
+  const eng={gen:${c.gen},statsGen:${c.statsGen},profileGen:${c.profileGen},profile:${c.profile?"{name:'S',accel:0,maxSpeed:100,len:150}":'null'}};
   const trialFigures=()=>({ok:true}),trialProfile=()=>null,fleetExampleData=()=>null,fleetHash=()=>'hash',loadShow=()=>{},loadHide=()=>{},hideBusyOverlay=()=>{},toast=m=>messages.push(m),esc=m=>m;
   const YardEngineClient={request:(type,payload)=>{requests.push(payload);return Promise.resolve({profile:payload.profileKnown||payload.statsOnly?null:{accel:0,maxSpeed:100,len:150},stats:payload.statsKnown?null:{chargeInfo:{}},design:{},geometry:{}});}};`);
   run(section('async function trialStart(opts={})','function trialStop()'));run(section('function trialEditorKnown(){','function trialProfile(){'));await run('trialStart({})');await run('Promise.resolve()');
