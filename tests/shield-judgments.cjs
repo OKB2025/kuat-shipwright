@@ -110,6 +110,8 @@ test('the automatic refill waits while the ship stands within an enemy\'s reach,
  assert.equal(C.shieldRefillThreat(u,{units:[u,far,friend],missiles:[]}),false,'one out of reach, a friend near');
  assert.equal(C.shieldRefillThreat(u,{units:[u,{...near,out:'電源喪失'}],missiles:[]}),false,'one out of the fight');
  assert.equal(C.shieldRefillThreat(u,null),false,'nothing known round it (the trial on its own)');
+ const dry=unit('d',1,[500,0,0]);dry.p.modules.forEach((m,i)=>{if(m.k==='weapon')dry.mods[i]=0;});assert.equal(C.fleetSystems(dry).weapon,0);
+ assert.equal(C.shieldRefillThreat(u,{units:[u,dry],missiles:[]}),false,'one whose weapons are all broken (physics review round 5)');
  Object.assign(u,{shield:u.shieldMax*.5,shieldQuietS:60,firingAt:null});
  assert.equal(C.shieldRefillWanted(u,100,{units:[u,near],missiles:[]}),false,'waits: within reach');assert.equal(C.shieldRefillWanted(u,100,{units:[u,far],missiles:[]}),true,'starts out of reach');
  const c=unit('c',0,[0,0,0],{...copy(P),craftShield:true});Object.assign(c,{shield:c.shieldMax*.4,shieldQuietS:60});
@@ -117,8 +119,16 @@ test('the automatic refill waits while the ship stands within an enemy\'s reach,
  assert.equal(C.shieldRefillWanted(c,100,{units:[c,near],missiles:[msl]}),false,'a craft waits while a missile comes for it');
  assert.equal(C.shieldRefillWanted(c,100,{units:[c,near],missiles:[{...msl,target:'x'}]}),true,'one for another, and a craft does not wait for ships\' reach');
  assert.ok(/scene:\(\)=>\(\{units:b\.units\|\|\[\],missiles:b\.missiles\|\|\[\]\}\)/.test(core),'the fleet battle gives its scene');
- assert.ok(/scene: \(\) => \(\{units: systemUnits\(w, sys\), missiles: w\.missiles\.filter\(m => m\.sys === sys\)\}\)/.test(core),'the strategic map gives its scene');
- assert.ok(/shieldRefillWanted\(u,ctx\?\.time,typeof ctx\?\.scene==='function'\?ctx\.scene\(\):null\)/.test(core),'combatResolve passes it');
+ // Regression review round 5: the look round is the costly part (the strategic map lists the system's units), so it is asked for only once
+ // every other condition holds, and the map lists a system once a step for all its ships (sceneOf).
+ let calls=0;const lazy=()=>{calls++;return {units:[u,near],missiles:[]};};
+ u.shield=u.shieldMax;assert.equal(C.shieldRefillWanted(u,100,lazy),false,'full');u.shield=u.shieldMax*.5;u.order={shield:'hold'};assert.equal(C.shieldRefillWanted(u,100,lazy),false,'held');u.order=null;
+ u.shieldQuietS=5;assert.equal(C.shieldRefillWanted(u,100,lazy),false,'fired on 5 s ago');u.shieldQuietS=60;assert.equal(calls,0,'not looked round while anything else says no');
+ assert.equal(C.shieldRefillWanted(u,100,lazy),false,'waits: within reach (asked when the rest holds)');assert.equal(calls,1,'looked round once');
+ assert.ok(/scene: \(\) => sceneOf\(w, sys\)/.test(core),'the strategic map gives its scene');
+ assert.ok(/function sceneOf\(w, sys\) \{\n const c = w\._scene, key = w\.time \+ '\|' \+ w\.units\.size \+ '\|' \+ w\.missiles\.length;/.test(core),'listed once a step');
+ assert.ok(/units: systemUnits\(w, sys\), missiles: w\.missiles\.filter\(x => x\.sys === sys\)/.test(core),'the system\'s units and missiles');
+ assert.ok(/shieldRefillWanted\(u,ctx\?\.time,typeof ctx\?\.scene==='function'\?ctx\.scene:null/.test(core),'combatResolve passes the function, not its list');
  assert.ok(/scene:\(\)=>\(\{units:B\.b\.units\|\|\[\],missiles:B\.b\.missiles\|\|\[\]\}\)/.test(fs.readFileSync(path.join(root,'js/app.js'),'utf8')),'the trial\'s space battle gives its scene');
 });
 test('a craft\'s field faces the nearer of the craft locking it and the missile coming for it (a missile always came first)',()=>{
@@ -139,4 +149,16 @@ test('fire just ahead of the field\'s edge is met by the field; only fire behind
  const merged=C.combatMerge(C.combatIncoming(),u,inc);assert.ok(Math.abs(merged.shieldBins['0+'].k-.024)<1e-9&&merged.shieldBins['0'].k===0,'merging keeps them');
  const s0=u.shield,rec=C.combatShieldReceive({time:1,rand:()=>.5},u,{sf:4e-6,ion:0,shieldBins:inc.shieldBins});
  assert.equal(rec.leakByKey['0+'],0,'the field met what came in ahead of its edge');assert.equal(rec.leakByKey['0'],1,'and let through what came in behind it');assert.ok(u.shield<=s0);
+});
+// Physics review round 5: the rule in the battle itself, not only its function. Both ships hold their fire (the map's order.fire false; in the
+// fleet battle, ships flown by hand), so no fire comes in and only what stands round the ship decides.
+test('in the fleet battle and on the strategic map the refill waits for an armed enemy within reach, not for one out of reach or disarmed',()=>{
+ const fleet=(dist,broken)=>{const u=C.fleetUnit('u','cr90',copy(P),0),e=C.fleetUnit('e','cr90',copy(P),1);u.pos=[0,0,0];e.pos=[dist,0,0];u.yaw=0;e.yaw=Math.PI;
+  for(const x of [u,e]){x.manual=true;x.order={...(x.order||{}),type:'hold',fire:false};}if(broken)e.p.modules.forEach((m,i)=>{if(m.k==='weapon')e.mods[i]=0;});
+  u.shield=u.shieldMax*.4;u.shieldQuietS=60;const b=C.fleetBattle([u,e],true);for(let i=0;i<8;i++)C.fleetTick(b,.25,{collide:false});return u;};
+ assert.ok(C.bandFireAt(P,800)>0,'a CR-90 reaches 800 m');
+ assert.ok(!fleet(800,false).shieldRefill,'fleet battle: an armed enemy at 800 m, it waits');assert.ok(fleet(800,true).shieldRefill,'its weapons all broken: it starts');assert.ok(fleet(500000,false).shieldRefill,'500 km off: it starts');
+ const map=dist=>{const {w,u,e}=world();e.pos=[dist,0,0];for(const x of [u,e])x.order={...x.order,type:'hold',fire:false};for(const g of w.groups.values())g.order={...g.order,fire:false};
+  u.shield=u.shieldMax*.4;u.shieldQuietS=60;for(let i=0;i<8;i++)R.tick(w,.25);return u;};
+ assert.ok(!map(800).shieldRefill,'strategic map: an armed enemy at 800 m, it waits');assert.ok(map(500000).shieldRefill,'500 km off: it starts');
 });

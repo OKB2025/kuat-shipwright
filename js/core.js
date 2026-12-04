@@ -123145,14 +123145,17 @@ function shieldRefillSafe(u){const h=heatOf(u);if(!h)return true;const fillJ=Mat
 function shieldRefillStart(u,ctx){if(u.dead||u.shieldRefill||!(u.shieldMax>0))return false;u.shieldRefill={J:0,t:0,heatJ:0};u.shield=0;ctx?.ev?.(u,'シールド再充填開始（シールド停止）');return true;}
 // 2026-12-04 S-15 (user「古い判定、誤った判定を全て作り直して」; docs/shield-redesign-spec-2026-11-29.md「誰が始めるか」): the automatic rule
 // also looks round the ship. scene ({units,missiles} of its battle: ctx.scene()) gives what is there; without one (the trial on its own)
-// nothing round it is known and the rule is as it was.
-// - A ship waits while it stands within an enemy's reach (its guns' or its launchers': bandFireAt, missileFireAt at the distance).
+// nothing round it is known and the rule is as it was. scene may be the function itself: it is called only once every other condition
+// holds (regression review round 5: it was called for every ship each quiet step, before the rest was looked at).
+// - A ship waits while it stands within an enemy's reach (its guns' or its launchers': bandFireAt, missileFireAt at the distance), an enemy
+//   whose weapons still work (fleetSystems weapon, as the press judgment weighs them; physics review round 5). The reach is the profile's, as
+//   the standoff reads it (audit Q-18: not the launchers' guided reach, nor the rounds left, nor missiles already coming at the ship).
 // - A craft waits while a missile comes for it (as while a craft locks it).
 function shieldRefillThreat(u,scene){
- if(!scene)return false;const craft=craftUnit(u)||u.p?.craftShield===true;
+ if(typeof scene==='function')scene=scene();if(!scene)return false;const craft=craftUnit(u)||u.p?.craftShield===true;
  if(craft){for(const m of scene.missiles||[])if(m&&m.target===u.id&&!m.dead&&(m.n??1)>0)return true;return false;}
  const foe=x=>x&&x!==u&&!x.dead&&!x.out&&!x.warp&&!x.absent&&x.p&&Array.isArray(x.pos)&&(x.team!=null&&u.team!=null?x.team!==u.team:x.side!=null&&u.side!=null&&x.side!==u.side);
- for(const x of scene.units||[]){if(!foe(x))continue;const d=len(sub(x.pos,u.pos));if(bandFireAt(x.p,d)>0||missileFireAt(x.p,d)>0)return true;}
+ for(const x of scene.units||[]){if(!foe(x))continue;const d=len(sub(x.pos,u.pos));if((bandFireAt(x.p,d)>0||missileFireAt(x.p,d)>0)&&clamp(fleetSystems(x).weapon??1,0,1)>0)return true;}
  return false;
 }
 function shieldRefillWanted(u,time,scene=null){
@@ -123163,7 +123166,8 @@ function shieldRefillWanted(u,time,scene=null){
 }
 // The main field turns towards the bearing it is meant to face, SHIELD_FIELD.faceTurnRad a second. A ship faces what it tracks (its order's target,
 // the ship it fires at); a craft its first threat (user「照準してきた敵がいたら回避行動に入るし、ミサイルも回避行動に入るから確実にどちらかを1番の脅威と考えるのでそれに合わせてシールドを張る」):
-// the nearest missile coming for it, else the craft locking it, else its own target. With none it keeps its bearing.
+// the nearer of the nearest missile coming for it and the craft locking it, else its own target. With none it keeps its bearing.
+// (Only a craft, craftUnit: a ship that carries a craft's field, p.craftShield, faces as a ship; the refill rule reads both as craft.)
 // aim (optional): where the ship's order points it (the strategic map's commanded target, which u.order alone does not name).
 function shieldFaceStep(b,u,dt,aim=null){
  if(!u||u.dead||!Array.isArray(u.pos))return;const head=[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)];if(!Array.isArray(u.shieldFace)||u.shieldFace.length!==3)u.shieldFace=head;
@@ -123220,7 +123224,7 @@ function localFieldReceive(u,point,beamTT,ctx){
 function combatResolve(ctx,u,o,dt,s){
  const p=u.p,DMG=ctx.damage??1,N=u.sec.length,Z=combatZones(p,N),Q=hullBreakTT(p)*COMBAT.quantum;
  heatTick(ctx,u,dt);
- if((u.order?.shield==='refill'||!(o.sf>0||o.ion>0||o.direct>0||o.ionDirect>0||o.blasts?.length||o.proxBlasts?.length))/* never automatically into the step's fire (regression review 2026-11-29) */&&shieldRefillWanted(u,ctx?.time,typeof ctx?.scene==='function'?ctx.scene():null))shieldRefillStart(u,ctx);if(u.order?.shield==='refill')u.order={...u.order,shield:'auto'}/* a refill ordered starts once */;
+ if((u.order?.shield==='refill'||!(o.sf>0||o.ion>0||o.direct>0||o.ionDirect>0||o.blasts?.length||o.proxBlasts?.length))/* never automatically into the step's fire (regression review 2026-11-29) */&&shieldRefillWanted(u,ctx?.time,typeof ctx?.scene==='function'?ctx.scene:null/* called only when the rest holds */))shieldRefillStart(u,ctx);if(u.order?.shield==='refill')u.order={...u.order,shield:'auto'}/* a refill ordered starts once */;
  const {had}=shieldRechargeStep(u,s,dt,{damage:DMG,incomingShieldTT:o.sf,ctx});if(u.dead)return;
  // Defence credit, own operating power and received enemy energy have separate
  // books. A blocked ion packet mostly leaves the ship rather than becoming heat.
@@ -133506,8 +133510,15 @@ function hatchTick(w, dt) { for (const u of w.units.values()) {
 } }
 
 // ---- damage: the core's combat model (shields, armour zones, penetrations, fires) ----
+// The system's units and missiles, listed once a step for every ship that asks (regression review round 5): kept while the time and the
+// numbers of units and missiles stay the same; the lists hold the live objects, so one lost since is still seen as lost.
+function sceneOf(w, sys) {
+ const c = w._scene, key = w.time + '|' + w.units.size + '|' + w.missiles.length;
+ const m = c?.key === key ? c.m : (w._scene = {key, m: new Map()}).m;
+ let s = m.get(sys); if (!s) m.set(sys, s = {units: systemUnits(w, sys), missiles: w.missiles.filter(x => x.sys === sys)}); return s;
+}
 function combatCtx(w, sys) {
- return {rand: () => w.rand(), time: w.time, damage: RULES.damage, scene: () => ({units: systemUnits(w, sys), missiles: w.missiles.filter(m => m.sys === sys)})/* S-15 what the automatic refill looks round at */,
+ return {rand: () => w.rand(), time: w.time, damage: RULES.damage, scene: () => sceneOf(w, sys)/* S-15 what the automatic refill looks round at */,
   ev: (u, text) => blog(w, sys, u.name + '：' + text, u),
   sunk: (u, why) => shipLost(w, sys, u, `${u.name}：撃沈（${why}）`, `${u.name} 撃沈（${why}）`),
   out: (u, why) => { blog(w, sys, `${u.name}：戦闘不能（${why}）`, u); event(w, `${u.name} 戦闘不能（${why}）`, {side: u.side, sys}); },
