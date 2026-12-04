@@ -110156,6 +110156,9 @@ for(const [k,name,role,col] of [['podBridge','艦橋ポッド','bridge',[172,223
    at and size are fractions of the body's box along its length, height and width */
 const BRIDGE_BODY_COMMAND={isd_bridge:{role:'bridge',at:[.5,-.0374,0],airSquadrons:2,fireControl:true,navigation:true,rooms:[{k:'firecontrol',label:'艦橋・射撃管制区画',at:[.08,-.05,-.12],size:[.26,.18,.16]},{k:'navComputer',label:'艦橋・航法計算区画',at:[.08,-.05,.12],size:[.26,.18,.16]}]},isdh_bridge:{role:'bridge',at:[.5,-.025,0]},ven_bridge_stbd:{role:'bridge',at:[.5,-.207,0]},ven_bridge_port:{role:'air',at:[.5,-.207,0]}};
 function isTractorControl(p){return !!p&&p.k==='sensor'&&(EQUIPMENT[p.equipmentId]?.tractorControl===true||/^isd_tractor_/.test(p.skinAsset||''));}
+// 2026-12-04 A fire-control device placed as equipment (EQUIPMENT.*.fireControl: the turrets it directs; a structure in its reference shape).
+function fireDirectorTurrets(p){const d=p?equipmentSpec(p):null;return d?.fireControl>0?d.fireControl:0;}
+function isFireDirector(p){return fireDirectorTurrets(p)>0;}
 function bridgeRoomReady(ship,host,k){const r=commandCompartments(ship).find(p=>p.bridgeRoom&&p.host===host&&p.k===k);return !!r&&partVolume(r)>=.5*r.requiredVolume;}
 function bridgeBodyRole(p){const d=isStructuralPart(p)&&p.form==='reference'&&BRIDGE_BODY_COMMAND[p.skinAsset];if(!d)return null;return ['bridge','air','hangar','combat'].includes(p.commandRole)?p.commandRole:d.role;}
 function podDepth(f){const a=REFERENCE_ASSETS[POD_ASSET];return (f.width||FITS[f.k].fm)*a.size[0]/a.size[2];}
@@ -110884,7 +110887,16 @@ const USER_EXAMPLE_KEYS=Object.freeze(["acclamator","bc","carrier","destroyer","
 const isUserExample=key=>USER_EXAMPLE_KEYS.includes(key);
 function userExampleDesign(key){
  if(typeof USER_EXAMPLES==='undefined'||typeof USER_EXAMPLES[key]!=='string')throw new Error('The user\'s design of the example "'+key+'" is not loaded (data/user-examples.js, a file of the tools and tests: USER_EXAMPLES)');
- return deserialize(JSON.parse(USER_EXAMPLES[key]));
+ const ship=deserialize(JSON.parse(USER_EXAMPLES[key]));if(key==='imperial'||key==='imperial2')isdFireDirectorPart(ship);/* 2026-12-04 the one change to these two designs: their fire-control device (#670) becomes the part of its kind (user「ISDの射撃管制装置はまだ部品化されてないの？」) */return ship;
+}
+// The Imperial class's fire-control device as a part: the structure the design carries it as (#670, 前部張出甲板・鍔付き中央円筒機器, of the user's remodels) becomes
+// the equipment of the same shape (isd_fire_director, built from that structure's mesh), the same part where it stood. A design without the structure is left as it is.
+function isdFireDirectorPart(ship){
+ const fc=ship.parts.find(p=>p.id===670&&p.k==='struct'&&p.label==='前部張出甲板・鍔付き中央円筒機器');if(!fc)return null;const a=REFERENCE_ASSETS.isd_fire_director;
+ if(Math.hypot(fc.c[0]-a.c[0],fc.c[1]-a.c[1],fc.c[2]-a.c[2])>1e-6||(fc.yaw||0)!==0)throw new Error('インペリアル級の射撃管制装置 #670 が、部品の形を取った位置にありません');
+ for(const k of ['mesh','loft','outline','taper','angles','yaw','pitch','roll','surfaceNormal','imported','fireControl','fireControlGroup','_solidCutShip'])delete fc[k];Object.assign(fc,equipmentOptions('isdFireDirector'),{c:a.c.slice()});/* as the bridge body is made the 大型統合艦橋: the same part, its id, place and size kept; its number of turrets now comes from its kind */
+ if(fireDirectorTurrets(fc)!==3||fc.s.some((v,i)=>Math.abs(v-[a.size[0],a.size[2],a.size[1]][i])>1e-9))throw new Error('インペリアル級の射撃管制装置を部品にできません');
+ return fc;
 }
 function buildDesign(key){
  if(isUserExample(key))return userExampleDesign(key);
@@ -114161,6 +114173,10 @@ const EQUIPMENT = {
  // (the capture itself is the combat PR's; without one, tractor beams only assist launch and recovery).
  isdTractorI:{name:'トラクタービーム管制装置（ISD I 型）',k:'sensor',group:'support',tractorControl:true,assets:['isd_tractor_i'],oldNames:['外装式指向性通信装置','ISD 通信マスト','インペリアルI級 通信アンテナ']},
  isdTractorII:{name:'トラクタービーム管制装置（ISD II 型）',k:'sensor',group:'support',tractorControl:true,assets:['isd_tractor_ii']},
+ // 2026-12-04 The Imperial class's fire-control device (the forward deck's flanged central cylinder, structure #670 of the user's remodels) as a part to place
+ // (user「ISDの射撃管制装置はまだ部品化されてないの？」「固定の大きさで 3 門」): it directs 3 turrets at the one size it has. It stays a structure in its own shape,
+ // as the bridge body is (a sensor part's body is an ellipsoid, which would stand on the deck by a point).
+ isdFireDirector:{name:'射撃管制装置（ISD 型）',k:'struct',group:'support',fireControl:3,fixedSize:true,assets:['isd_fire_director']},
  // v24 The Executor-only bridge and domes are retired; saved parts load as the Imperial-class ones.
 };
 const EQUIPMENT_MIRRORS={isd_engine_0:'isd_engine_2',isd_engine_2:'isd_engine_0',isd_engine_3:'isd_engine_5',isd_engine_5:'isd_engine_3',isd_engine_4:'isd_engine_6',isd_engine_6:'isd_engine_4'};
@@ -114190,6 +114206,7 @@ function enforceEquipment(p){
   if(d.k==='engine')p.skinAnchor=defaults.skinAnchor;
   if(d.k==='sensor')p.skinSize=defaults.skinSize;
  }
+ if(d.fixedSize&&isStructuralPart(d)&&(!p.s||p.s.some((v,i)=>v!==d.s[i])))p.s=d.s.slice();/* 2026-12-04 a device of one size (its count does not follow its volume) */
 }
 // Vertical symmetry mirrors across the hull's mid-depth at each station.
 function vmirrorPlane(ship,x){const hp=ship.hull;if(hp.assembly)return hp.H/2;const b=sectionBase(hp,clamp(x,0,hp.L));if(b.ell)return b.yc;let lo=Infinity,hi=-Infinity;for(const q of b.poly||[]){if(q[1]<lo)lo=q[1];if(q[1]>hi)hi=q[1];}return Number.isFinite(lo)&&hi>lo?(lo+hi)/2:(b.yc??hp.H/2);}
@@ -115534,7 +115551,7 @@ function fireControlSensor(ship,q){if(FIRE_CONTROL.domeAssets.includes(q.skinAss
 // device is counted by what it is, part.fireControl, not by its name. The parts of one device carry the same part.fireControlGroup and count once
 // (the largest of them). The names in FC.devices are kept only for designs saved before, which carry no such part. The CR-90 hull rule
 // (cr90_stl_hull counting 1) is gone: the hull asset no longer holds the radar, so a design without the radar parts has no radar.
-function fireControlDeviceCount(ship){const groups=new Map();let n=0,any=false;for(const q of ship.parts||[]){if(q.surfaceUnplaced||!(q.fireControl>0))continue;any=true;const k=Math.floor(q.fireControl);if(q.fireControlGroup!=null)groups.set(q.fireControlGroup,Math.max(groups.get(q.fireControlGroup)||0,k));else n+=k;}
+function fireControlDeviceCount(ship){const groups=new Map();let n=0,any=false;for(const q of ship.parts||[]){const own=q.fireControl>0?q.fireControl:fireDirectorTurrets(q);/* 2026-12-04 a device placed as equipment carries its number in its kind */if(q.surfaceUnplaced||!(own>0))continue;any=true;const k=Math.floor(own);if(q.fireControlGroup!=null)groups.set(q.fireControlGroup,Math.max(groups.get(q.fireControlGroup)||0,k));else n+=k;}
  for(const k of groups.values())n+=k;return {n,any};}
 function fireControlTurrets(ship){
  const dev=fireControlDeviceCount(ship);let n=FIRE_CONTROL.base+dev.n,fc=0;for(const q of ship.parts||[]){if(q.surfaceUnplaced)continue;const V=()=>{try{return partVolume(q);}catch(e){return 0;}};
@@ -115944,7 +115961,8 @@ function imperialRemodelDesign(key){
  ship.parts=ship.parts.filter(p=>!drop.has(p.id));
  // 2026-11-30 Structure 670 (the forward deck's flanged central cylinder) is the fire-control device that directs 3 turrets (user「構造物の管制装置(670)は3門で」),
  // carried as its own value so that it does not hang on the label.
- {const fc=ship.parts.find(p=>p.id===670);if(!fc||fc.label!=='前部張出甲板・鍔付き中央円筒機器')throw new Error('インペリアル級のリモデル設計に射撃管制装置 #670 がありません');fc.fireControl=3;}
+ // 2026-12-04 It is made a part of its own, as the domes are: the structure is taken out here and the equipment placed where it stood (below, with the domes).
+ {const fc=ship.parts.find(p=>p.id===670);if(!fc||fc.label!=='前部張出甲板・鍔付き中央円筒機器')throw new Error('インペリアル級のリモデル設計に射撃管制装置 #670 がありません');}
  // Lines to the parts made into equipment go with them; the designs also hold one line to a gun that is in neither design
  // (p65 → f39: left behind when that gun was deleted, removeItem did not drop lines then).
  {const nodes=new Set([...ship.parts.map(p=>'p'+p.id),...ship.fits.map(f=>'f'+f.id)]);if(ship.links){ship.links=ship.links.filter(l=>nodes.has(l.from)&&nodes.has(l.to));if(!ship.links.length)delete ship.links;}}
@@ -115958,6 +115976,7 @@ function imperialRemodelDesign(key){
   if(ship.links){const into=new Map();ship.links=ship.links.filter(l=>{const a=pieceIds.has(l.from),b=pieceIds.has(l.to);if(!a&&!b)return true;if(a&&b)return false;const key=l.kind+'|'+(a?'to:'+l.to:'from:'+l.from),q=into.get(key)||{kind:l.kind,end:a?l.to:l.from,out:a,cap:0,capped:true};if(Number.isFinite(l.cap))q.cap+=l.cap;else q.capped=false;into.set(key,q);return false;});
    for(const q of into.values())for(const p of made){const share=partVolume(p)/Math.max(1e-9,total),l={kind:q.kind,from:q.out?'p'+p.id:q.end,to:q.out?q.end:'p'+p.id};if(q.capped)l.cap=q.cap*share;ship.links.push(l);}}}
  const domes=[];for(const [id,asset] of [['isdSensor','isd_sensor_port'],['isdSensor','isd_sensor_stbd'],[key==='imperial2'?'isdTractorII':'isdTractorI',key==='imperial2'?'isd_tractor_ii':'isd_tractor_i']]){const a=REFERENCE_ASSETS[asset],o=equipmentOptions(id);const q=placePart(ship,'sensor',a.c.slice(),Math.max(...a.size),{label:a.title,equipmentId:id,skinAsset:asset,skinSize:a.size.slice()});if(id==='isdSensor'&&q)domes.push(q);void o;}
+ isdFireDirectorPart(ship);
   // 2026-11-29 (user「ISD-72xは艦橋の局点シールドの機能も持ち合わせてる。(ドーム型全てがというわけではなく、ISD-72xの付け根につけられる形で)」, and the
   // shape of the reference image the user showed: the dome on a cylindrical cage above the bridge): under each ISD-72x dome a 30 m × 33 m upright
   // cylinder inside the bridge holds that side's local field generator (localFieldsOf: a 150 m sphere of 30 TT), tied to its dome.
@@ -130038,7 +130057,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
   solveFitPlacement,acceptFitPlacementResult,refreshFitPlacementAttachments,fitPlacementShapeKey,normalizeFitPlacementMetadata,placementFitContact,rehostFitPlacement,remapFitPlacementCopy,
   combatModuleDamage, convertArmorPlates, PLACEMENT_MODEL_VERSION, PLACEMENT_TOLERANCES,placementCapability,interiorAnchorHostId,clipCompartmentByMesh,clipCompartmentMesh,interiorConnectedSolid,aviationEnvelope,aviationSkinOverlap,interiorEnvelopeHostIds,placementFailureRecord,convertStructToMesh,PLACEMENT_BODY_KEYS,placementDeriveBody,preparePlacementDraft,placementPendingInputKey,placementDraftStatus,authoredStateDrift,AUTHORED_DRIFT_NOISE,AUTHORED_SOLVE_KEYS,placementSinkToSurface,placementSameShape,placementEquipmentContact,placementEquipmentAnyContact,PLACEMENT_FIT_KEEP_CODES,hullMirrorIsWorldMirror,solidCutWorldPieces,sameSolidCut,mergeHullMirrorHalves,solidCutMirrorPartner,solidCutMirrorOf,structuralConnectivity,severingCuts,structuralJoinBoundary,structuralMeshVolume,structuralMaterial,structuralRecordKey,cleanStructuralRecord,STRUCTURAL_RECORD_VERSION,armoredRecordKey,cleanArmoredRecord,ARMORED_RECORD_VERSION,armoredMaterialArea,solidCutScope,setSolidCutScope,solidCutEquipmentHits,placementSeveredByCut,placementLocalParentHash,placementPositionKey,placementCachedGeometryInputCurrent,placementCachedGeometryCurrent,resizeStructureHeightAtContact,solvePlacement,commitPlacement,acceptPlacementResult,placementDiagnostics,placementContact,updatePlacementChildren,refreshPlacementGeometry,solveInteriorPlacement,normalizePlacementMetadata,remapPlacementCopy,placementCopyClosure,removeParts,syncEngineMountSupports,buildEngineMountSupport,engineMountSupportGeometry,engineMountSupportContact,normalizeEngineMountSupport,
   rayEnv, rayPart, rayAABB, raySphere, mountFit, remount, fitFrame, fitOrigin, fitAABB, fitHasPedestal, normalizeFitMount, turretSupportFootprint, turretSupportMassRatio, turretSupportGeometry, fitClash, fireArcs, placePart, placeFit, removeItem, twinOf,
-  hatchGrid, hatchFrame, fillHangars, computeStats, normalizeGroups, GROUP_DEPTH, serialize, deserialize, isTractorControl, normalizeBatteries, batteryRail, batteryLayout, bakeTrenchBatteries, configureBattery, bakeStructure, bakeAllCuts, bakeTargets, BATTERY_LIMITS, normalizeDecals, decalFrame, decalInstances, DECAL_LIMITS, DECAL_KINDS, buildDesign, profile, simulate,
+  hatchGrid, hatchFrame, fillHangars, computeStats, normalizeGroups, GROUP_DEPTH, serialize, deserialize, isTractorControl, isFireDirector, fireDirectorTurrets, normalizeBatteries, batteryRail, batteryLayout, bakeTrenchBatteries, configureBattery, bakeStructure, bakeAllCuts, bakeTargets, BATTERY_LIMITS, normalizeDecals, decalFrame, decalInstances, DECAL_LIMITS, DECAL_KINDS, buildDesign, profile, simulate,
   clamp, lerp, add, sub, mul, dot, cross, norm, len, mirrorP};
 })();
 if (typeof module !== 'undefined') module.exports = Core;

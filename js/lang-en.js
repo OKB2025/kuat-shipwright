@@ -4341,6 +4341,8 @@ root.KS_EN={
   "{0}・{1}の船体を用意しました": "Prepared a {0} / {1} hull",
   "最弱断面：艦尾から {0}。質量を削るか、構造物を太くすると上がります。": "Weakest cross-section: {0} from the stern. Reduce mass or enlarge structures to strengthen it.",
   "{0} × {1} × {2} m · 指揮所を内蔵": "{0} × {1} × {2} m · Built-in Command Station",
+  "{0} × {1} × {2} m · 砲塔 {3} 基を管制": "{0} × {1} × {2} m · Directs {3} Turrets",
+  "射撃管制装置（ISD 型）": "Fire-Control Device (ISD Type)",
   "第{0}飛行隊": "Air Wing {0}",
   "第{0}ストームトルーパー連隊": "Stormtrooper Regiment {0}",
   "第{0}クローン連隊": "Clone Regiment {0}",
