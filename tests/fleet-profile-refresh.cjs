@@ -139,3 +139,19 @@ test('direct trial rejects compact current replies and requests physical figures
  run(section('async function trialStart(opts={})','function trialStop()'));await run("trialStart({design:{},rts:{uid:'u',w:{units:new Map([['u',{design:'venator'}]])}}})");
  assert.equal(run('requests[0].lite'),false);assert.equal(run('trial.on'),false);assert.equal(run('trial.busy'),false);assert.equal(run('trial.asset'),undefined);assert.equal(run('messages.length'),1);
 });
+
+// 2026-12-04 (user「設計画面がすでに戦闘用の性能データを持っている状態でも、今回の公試ではWorkerが性能データと表示用統計をもう一度ページへ返してるので修正」)
+test('design-screen trial: the editor\'s current profile and figures are not sent back by the worker; a stale or missing one still is',async()=>{
+ for(const c of [{name:'current',gen:7,statsGen:7,profileGen:7,profile:true,want:true},{name:'edit in progress',gen:8,statsGen:7,profileGen:7,profile:true,want:false},{name:'provisional placement',gen:7,statsGen:7,profileGen:7,profile:false,want:false}]){
+  const cx=vm.createContext({console:{error(){},warn(){}}}),run=code=>vm.runInContext(code,cx);
+  run(`const requests=[],messages=[];const trial={on:false,busy:false},ship={name:'S',parts:[]},S={chargeInfo:{}},view={loadFleet(){}},fleet={mode:'design',assets:new Map()},C={serialize:x=>({...x}),setHullRadial(){}};
+  const eng={gen:${c.gen},statsGen:${c.statsGen},profileGen:${c.profileGen},profile:${c.profile?'{accel:0,maxSpeed:100,len:150}':'null'}};
+  const trialFigures=()=>({ok:true}),trialProfile=()=>null,fleetExampleData=()=>null,fleetHash=()=>'hash',loadShow=()=>{},loadHide=()=>{},hideBusyOverlay=()=>{},toast=m=>messages.push(m),esc=m=>m;
+  const YardEngineClient={request:(type,payload)=>{requests.push(payload);return Promise.resolve({profile:payload.profileKnown||payload.statsOnly?null:{accel:0,maxSpeed:100,len:150},stats:payload.statsKnown?null:{chargeInfo:{}},design:{},geometry:{}});}};`);
+  run(section('async function trialStart(opts={})','function trialStop()'));run(section('function trialEditorKnown(){','function trialProfile(){'));await run('trialStart({})');await run('Promise.resolve()');
+  const r=JSON.parse(JSON.stringify(run('requests')));
+  assert.equal(!!r[0].profileKnown,c.want,c.name+': profileKnown');assert.equal(!!r[0].statsKnown,c.want,c.name+': statsKnown');
+  assert.equal(r.length,1,c.name+': one request (the figures come with the model, or are already on the page)');
+  assert.match(run('messages[0]'),/0 G/,c.name+': reached the profile check (accel 0 here)');
+ }
+});
