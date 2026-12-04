@@ -102,7 +102,7 @@ test('a pasted copy: one generator per dome, and the field counted once per dome
 });
 test('a dome fixed to a sloped structure carries its generator along its own up; a free dome stands upright',()=>{
  const s=blank(),q=dome(s,[100,150,0]);q.surfaceNormal=C.norm([.3,1,0]);C.syncDomeFields(s);let g=gens(s)[0];assert.deepEqual([...g.dir],[0,1,0],'a free dome is drawn upright: its normal is not its axis');seated(s,q,g);
- q.placement={mode:'direct',parentStructureId:999};q.pitch=10;delete q._sensorShape;C.syncDomeFields(s);g=gens(s)[0];
+ q.placement={mode:'direct',parentStructureId:999};q.pitch=10;C.syncDomeFields(s);/* no cache cleared by hand: becoming fixed is in the shape's signature */g=gens(s)[0];
  const up=C.structFrame?C.structFrame(C.sensorShape(q)).up:null;if(up){for(let i=0;i<3;i++)near(g.dir[i],up[i],1e-9,'axis '+i);
   const h=q.skinSize[1],foot=C.add(q.c,C.mul(up,-h/2)),top=C.add(g.c,C.mul(up,g.length/2));near(C.len(C.sub(foot,top)),C.DOME_FIELD.gapM,1e-9,'top the gap under the foot, along the axis');}
 });

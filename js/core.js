@@ -110954,7 +110954,7 @@ function sectionBase(hp,x){
 }
 // Rooms and sensors are measured through a struct-like shape. The shape object
 // is reused while the part is unchanged so its triangle caches survive.
-function shapeSig(p){const j=a=>a?a.join(','):'';let s=j(p.c)+'|'+p.d+'|'+j(p.room)+'|'+(p.yaw||0)+'|'+(p.pitch||0)+'|'+(p.roll||0)+'|'+j(p.surfaceNormal)+'|'+(p.corner??'')+'|'+(p.aftWidth??'')+'|'+(p.foreWidth??'')+'|'+(p.deckSlope||0)+'|'+(p.ridge||0)+'|'+j(p.skinSize)+'|'+(p.k==='sensor'&&p.skinAsset||'');if(p.outline)s+='|'+p.outline.map(j).join(';');return s;}
+function shapeSig(p){const j=a=>a?a.join(','):'';let s=j(p.c)+'|'+p.d+'|'+j(p.room)+'|'+(p.yaw||0)+'|'+(p.pitch||0)+'|'+(p.roll||0)+'|'+j(p.surfaceNormal)+'|'+(p.corner??'')+'|'+(p.aftWidth??'')+'|'+(p.foreWidth??'')+'|'+(p.deckSlope||0)+'|'+(p.ridge||0)+'|'+j(p.skinSize)+'|'+(p.k==='sensor'&&p.skinAsset||'')+(p.k==='sensor'&&p.placement?.mode==='direct'&&p.placement.parentStructureId!=null?'|fixed':'')/* a sensor's shape turns with its frame only when fixed (physics review 2026-12-04) */;if(p.outline)s+='|'+p.outline.map(j).join(';');return s;}
 function memoShape(p,slot,make){const sig=shapeSig(p),old=p[slot];if(old&&old.sig===sig)return old.shape;const s=make(p);p[slot]={sig,shape:s};return s;}
 // Bounds of the unpierced solid. Every inStruct() point lies inside them.
 function structBounds(p){const T=unpiercedStructTriangles(p),old=p._structBounds;if(old&&old.T===T)return old.b;const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(let i=0;i<T.length;i++){const a=i%3;if(T[i]<b[a])b[a]=T[i];if(T[i]>b[a+3])b[a+3]=T[i];}const pad=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])*.05+1e-4;for(let a=0;a<3;a++){b[a]-=pad;b[a+3]+=pad;}p._structBounds={T,b};return b;}
