@@ -8467,7 +8467,7 @@ async function trialStart(opts={}){
  requestAnimationFrame(()=>{requestDraw();});loadHideSoon();
 }
 function trialStop(){
- if(!trial.on)return;if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.hitcam=null;trial.fire=trial.fireKey=false;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};
+ if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.hitcam=null;trial.fire=trial.fireKey=false;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};
  document.body.classList.remove('trial-on');const hud=$('#trialHud');hud.hidden=true;hud.innerHTML='';hud.classList.remove('spectate');if(view)view.renderScale=1;
  if(view){if(trial.designCamera){view.cam=trial.designCamera.cam;view.off=trial.designCamera.off;}delete view.cam.frame;delete view.cam.far;delete view.cam.near;}
  trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
@@ -10097,16 +10097,18 @@ function spaceDamage(u,tt,kind,q,t,aimK){const B=trial.battle;if(!B||B.result)re
  // h: what this hit brings to the armour (hull share plus the part that bypasses shields).
  // v24 Missiles, and a craft's bolts fired from inside the target's shield shell (spaceInShell), strike the hull directly; ion torpedoes are physical
  // rounds that work on the ship itself without the field (docs/shield-deflection-v24.md).
- const kind0=kind;if(kind==='bolt'&&trial.craft)kind='direct';
+ // 2026-12-04 (physics review; Core combatAddWeapons judges every mount so) a flown ship's guns inside the target's field strike the ship as a
+ // craft's do; they met the field from inside it.
+ const kind0=kind,inField=!trial.craft&&u.shield>0&&spaceInShell(u,trial.P);if(kind==='bolt'&&(trial.craft||inField))kind='direct';
  // User decision 2026-11-16「シールドは艦の周囲に展開される形で、小型機はその中に入り込んで攻撃できる」: a craft inside the target's
  // shield shell strikes the ship itself with every weapon, its ion guns included (on the ship, as ion torpedoes do);
  // from outside the shell its fire meets the shield like any other.
- if(kind==='ion'&&trial.craft)kind='iontorp';if(kind!==kind0&&u.shield>0&&!spaceInShell(u,trial.P))kind=kind0;/* no field up: the craft's fire reaches the ship from anywhere, as before (regression review 2026-11-16) */
+ if(kind==='ion'&&(trial.craft||inField))kind='iontorp';if(kind!==kind0&&u.shield>0&&!spaceInShell(u,trial.P))kind=kind0;/* no field up: the craft's fire reaches the ship from anywhere, as before (regression review 2026-11-16) */
  let h;if(kind==='ion'){x.sf+=tt;x.hull+=C.COMBAT.ionHull*tt;x.ion+=tt;h=C.COMBAT.ionHull*tt;}else if(kind==='iontorp'){x.ionDirect=(x.ionDirect||0)+tt;h=0;}else if(kind==='missile'||kind==='direct'){x.direct+=tt;h=tt;}else{x.sf+=tt;x.hull+=tt;h=tt;}
  // Each call is one shot of `shot` TT (user decision 2026-11-15「1発ごとに各区画で判断」); combatMerge carries the count.
  if(h>0&&shot>0){x.shotE=(x.shotE||0)+h;x.shotN=(x.shotN||0)+h/shot;}
  const ak=aimK&&aimK!=='auto'?aimK:'auto',aw=ak==='auto'?h+.1*tt:h;x.aim[ak]=(x.aim[ak]||0)+aw;if(ak!=='auto'&&C.COMBAT?.exposed?.[ak]&&h>0){x.snipe=x.snipe||{};x.snipe[ak]=(x.snipe[ak]||0)+h;}/* an aimed missile weighs its hull share, as combatAdd weighs a missile's direct hit (physics review 2026-11-16) *//* a missile guided onto that part strikes it (hold 1) */if(B.me)x.from=[...B.me.pos];
- if(q&&t?.rot&&t.semi){const point=trialApplyT(t.rot,tv.sub(q,t.pos)),z=C.combatZoneAt(u.p,point,t.semi);x.zw=x.zw||new Array(30).fill(0);x.zw[z]+=h;(x.hits||(x.hits=[])).push({point,energy:kind==='missile'||kind==='direct'||kind==='iontorp'?0:tt,ion:kind==='ion'?tt:0,direct:kind==='missile'||kind==='direct'?tt:0,src:B.me?.id});}
+ if(q&&t?.rot&&t.semi){const point=trialApplyT(t.rot,tv.sub(q,t.pos)),z=C.combatZoneAt(u.p,point,t.semi);x.zw=x.zw||new Array(30).fill(0);x.zw[z]+=h;(x.hits||(x.hits=[])).push({point,energy:kind==='missile'||kind==='direct'||kind==='iontorp'?0:tt,ion:kind==='ion'?tt:0,direct:kind==='missile'||kind==='direct'?tt:0,...(kind0==='bolt'&&kind==='direct'?{beamIn:tt}:{})/* S-8: a laser from inside the main field still meets a local one (physics review 2026-12-04) */,src:B.me?.id});}
  // 2026-12-04 what meets the field is kept by its strength towards the flown ship, as Core's combatAdd keeps fire (the hemisphere); it met the
  // field from all round before. After the hit above, so the hit carries its bearing's key.
  if(kind==='ion'||!['iontorp','missile','direct'].includes(kind))C.combatShieldBin(x,u,B.me?.pos,{sf:tt,ion:kind==='ion'?tt:0,hull:kind==='ion'?C.COMBAT.ionHull*tt:tt});
@@ -15429,7 +15431,7 @@ function voyPilotStep(dt) {
 // in the 3D view, following the ship that was flown; the maps are shown when
 // there is no 3D view to go back to.
 function voyPilotEnd() {
- const p = voy.pilot;voy.pilot = null;if (voy.w && p && p.uid != null) { const u = voy.w.units.get(p.uid); if (u) { u.manual = false; u.extra = null; } }
+ const p = voy.pilot;voy.pilot = null;if (voy.w && p && p.uid != null) { const u = voy.w.units.get(p.uid); if (u) { u.manual = false; u.extra = null; delete u.trackId;/* the player's lock goes with the player (regression review 2026-12-04) */ } }
  trial.foeCraft = [];trial.ownCraft = [];trial.foeMissiles = [];trial.cbolts = [];trial.craftGhosts = [];trial.cord = [];voy.orders = false, voyOver3D(false);
  if (!voy.w || voy.quiet) return;
  if (p && !p.spectate && voyCan3D()) { const u = voy.w.units.get(p.uid), ok = u && R.alive(u) && u.sys != null; voyEnter3D(ok ? u.sys : null, ok ? u.id : null).then(r => { if (!r && !trial.on) voyShowMaps(p); }); return; }

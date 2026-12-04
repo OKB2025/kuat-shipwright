@@ -29,10 +29,17 @@ test('a craft inside the shell strikes the ship: guns on the hull, ion guns on t
  const g=hit(true,[300,0,0],'bolt');assert.equal(g.direct,1);assert.equal(g.sf,0);assert.equal(g.hull,0);
  const i=hit(true,[300,0,0],'ion');assert.equal(i.ionDirect,1);assert.equal(i.sf,0);assert.equal(i.ion,0);
 });
-test('from outside the shell a craft fire meets the shield; a ship fire always does',()=>{
+test('from outside the shell a craft fire meets the shield; a ship fire too, and from inside it strikes the ship as a craft\'s',()=>{
  const g=hit(true,[3000,0,0],'bolt');assert.equal(g.direct,0);assert.equal(g.sf,1);
  const i=hit(true,[3000,0,0],'ion');assert.equal(i.ionDirect||0,0);assert.equal(i.ion,1);
- const s=hit(false,[300,0,0],'bolt');assert.equal(s.direct,0);assert.equal(s.sf,1);
+ /* 2026-12-04 expectation changed (user「古い判定、誤った判定を全て作り直して」; physics review 2026-12-04, docs/judgment-audit-2026-12-04.md S-8):
+    was that a flown ship's fire from inside the target's shell met the field (s.direct 0, s.sf 1). The fleet battle has struck the ship itself
+    from inside since v30 (fleetTick, shieldShellInside at the firer) and judges every mount so (combatAddWeapons); the trial now does as it
+    does. What stays: a ship's fire from outside meets the field. */
+ const s=hit(false,[300,0,0],'bolt');assert.equal(s.direct,1);assert.equal(s.sf,0);
+ const so=hit(false,[3000,0,0],'bolt');assert.equal(so.direct,0);assert.equal(so.sf,1);
+ const si=hit(false,[300,0,0],'ion');assert.equal(si.ionDirect,1);assert.equal(si.ion,0);
+ run('ship.shield=0');const s0=hit(false,[300,0,0],'bolt');run('ship.shield=1');assert.equal(s0.direct,0,'no field up: a ship\'s fire keeps the field\'s form (nothing to keep it), as Core');assert.equal(s0.sf,1);
 });
 test('a bolt meets the shell where it first enters it; a shot starting inside the shell meets nothing',()=>{
  run(cut('function ellipsoidEntry(','// A bolt bursting on a shield'));
@@ -88,4 +95,14 @@ test('trial: a bolt fired at the flown ship from inside its field strikes the sh
  assert.equal(inside.sf,0);assert.equal(inside.direct,2);assert.equal(inside.ionDirect,1);assert.equal(inside.shieldBins,undefined,'nothing to the field');
  assert.equal(outside.sf,2+run('C.COMBAT.ionShield'));assert.equal(outside.direct,0);assert.deepEqual(Object.keys(outside.shieldBins),['4']);
  assert.match(app,/!\(Array\.isArray\(b\.dmg\?\.from\)&&C\.shieldShellInside\(t,b\.dmg\.from\)\)/,'such a bolt does not burst on the field');
+});
+
+// physics review 2026-12-04 (docs/judgment-audit-2026-12-04.md S-8): a laser fired from inside the main field passes it but still meets a local
+// field (combatResolve takes hit.beamIn there); the trial's own fire from inside carried no beamIn, so the flown craft's lasers passed the
+// ISD's dome fields that every other shooter's met.
+test('trial: the flown craft\'s and ship\'s lasers from inside the field are energy fire for the local fields; missiles are not',()=>{
+ const book=(craft,P,kind)=>JSON.parse(JSON.stringify(run(`trial.craft=${craft};trial.P=${JSON.stringify(P)};trial.battle.extra=new Map();spaceDamage({...ship,rot:I,semi:[500,100,200]},1,'${kind}',[0,0,0],{rot:I,semi:[500,100,200],pos:[0,0,0]});trial.battle.extra.get('t')`)));
+ for(const craft of [true,false]){const b=book(craft,[300,0,0],'bolt');assert.equal(b.hits.length,1);assert.equal(b.hits[0].direct,1);assert.equal(b.hits[0].beamIn,1,(craft?'craft':'ship')+': a laser');}
+ const m=book(true,[300,0,0],'missile');assert.equal(m.hits[0].beamIn,undefined,'a missile is a round');
+ const o=book(true,[3000,0,0],'bolt');assert.equal(o.hits[0].beamIn,undefined,'from outside it meets the main field as field fire');
 });

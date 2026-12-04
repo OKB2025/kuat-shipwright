@@ -54,4 +54,37 @@ test('a flown ship\'s field turns towards its locked target (trackId); never a f
  u.trackId='e';C.shieldFaceStep(b,u,10);assert.ok(u.shieldFace[2]>.999,'faces the locked foe: '+u.shieldFace);
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/trial\.battle\.me\.trackId=a\.lock\?\.alive&&a\.lock\.unit\?\.id!=null\?a\.lock\.unit\.id:null/,'the trial sets it each step');
  assert.ok(/const ct = u\.order && !u\.manual/.test(core),'on the strategic map a flown ship faces what its player tracks, not its order');
+ // regression review 2026-12-04: a ship handed back to the AI keeps no lock: its field follows the foe it fires at, not the player's old lock
+ const g={...mk('g',1,[3000,0,0])};b.units.push(g);u.manual=false;u.shieldFace=[0,0,1];u.firingAt='g';u.trackId='e';C.shieldFaceStep(b,u,10);assert.ok(u.shieldFace[0]>.999,'the AI\'s own target, not the old lock: '+u.shieldFace);
+ assert.match(app,/u\.manual = false; u\.extra = null; delete u\.trackId;/,'the strategic map\'s flown ship drops the lock when flying ends');assert.match(app,/function trialStop\(\)\{\n if\(!trial\.on\)return;if\(trial\.battle\?\.me\)delete trial\.battle\.me\.trackId;/,'and the trial\'s');
+});
+// 2026-12-04 (docs/judgment-audit-2026-12-04.md S-9): what came through the field was spread over the faces, aims and shot energy of all
+// the fire, the fire the field kept included. A held salvo on the bow then decided where a stern hit landed (with the bow's weight and
+// its shot energy, a stern hit that went through marked no plate and no section). Fire the field kept no longer counts there.
+test('fire the field kept does not decide where the fire that came through lands',()=>{
+ const D=vm.runInContext('YardFleetData.designs',cx);
+ for(const key of ['cr90','imperial']){
+  const run=withBow=>{const u=C.fleetUnit('t','t',copy(D[key].p),1);u.pos=[0,0,0];u.yaw=0;u.shield=u.shieldMax;u.shieldFace=[1,0,0];
+   const ctx={time:200,rand:()=>.5,ev(){},sunk(){},out(){},hit(){},damage:1},bow=u.shieldMax*.2,stern=C.hullBreakTT(u.p)*.05,fire=C.combatIncoming();
+   if(withBow)C.combatAdd(fire,u,[9000,0,0],{sf:bow,hull:bow,shot:bow/50},null,'a');C.combatAdd(fire,u,[-9000,0,0],{sf:stern,hull:stern,shot:stern/50},null,'b');
+   C.combatResolve(ctx,u,fire,.25,C.fleetSystems(u));return {zi:u.zi.slice(),sec:copy(u.sec),lost:u.secLost.slice(),fire};};
+  const alone=run(false),both=run(true);
+  const sternLoss=alone.zi.reduce((n,v,z)=>n+(z%6===1?1-v:0),0);assert.ok(sternLoss>0,key+': the stern hit marks the stern plates');
+  for(let z=0;z<alone.zi.length;z++)assert.ok(Math.abs(alone.zi[z]-both.zi[z])<1e-9,key+' zone '+z+': '+alone.zi[z]+' vs '+both.zi[z]+' (a held bow salvo moved the stern hit)');
+  assert.equal(both.sec.length,alone.sec.length);both.sec.forEach((x,i)=>{for(const k of Object.keys(alone.sec[i]))if(typeof alone.sec[i][k]==='number')assert.ok(Math.abs(x[k]-alone.sec[i][k])<=1e-9*Math.max(1e-30,Math.abs(alone.sec[i][k])),key+' section '+i+' '+k+': '+x[k]+' vs '+alone.sec[i][k]);});assert.deepEqual(both.lost,alone.lost,key);
+  // the weights themselves: the bow's share leaves with what the field kept of it
+  const R=both.fire,leak={};for(const k of Object.keys(R.fieldW))leak[k]=k==='4'?0:1;const W=C.combatFieldWeights(R,leak);
+  assert.ok(R.face[0]>R.face[1]&&W.face[0]<1e-9*R.face[0]&&Math.abs(W.face[1]-R.face[1])<1e-12*R.face[1],key+': faces '+R.face+' → '+W.face);
+ }
+});
+// physics review 2026-12-04 (S-8): the embarked craft's lasers fired from inside the field (fleetTick books them with the guns as direct fire)
+// are energy fire a local field meets; only the guns' share carried beamIn. Checked on the ISD's whole profile (its prepared figures carry the
+// outer surface, which gives the hits their points).
+test('the embarked craft\'s lasers from inside the field reach the local fields as the guns\' do',()=>{
+ const zlib=require('node:zlib'),N={Infinity,'-Infinity':-Infinity,NaN},f=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/imperial/prepared.json.gz'))).toString(),(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)&&typeof v.$num==='string'?N[v.$num]:v);
+ const t=C.fleetUnit('t','t',f.profile,1);Object.assign(t,{pos:[0,0,0],yaw:0});t.shield=t.shieldMax;assert.ok(t.p.surface&&t.p.localFields?.length,'the whole profile');
+ const semi=C.shieldShellSemi(t.p),a=C.fleetUnit('a','a',copy(P),0);a.pos=[semi[0]*.6,semi[1]*.6,0];
+ const inc=C.combatIncoming();C.combatAddWeapons(inc,t,a,{direct:17+2+2,ionDirect:3,beamIn:17+2}/* guns 17, craft lasers 2, missiles 2 */,17,3,1,null);
+ assert.ok(Math.abs(inc.hits.reduce((n,h)=>n+(h.beamIn||0),0)-19)<1e-9,'beamIn '+inc.hits.map(h=>h.beamIn));assert.ok(Math.abs(inc.direct-21)<1e-9);
+ assert.match(core,/direct:\(gun\+msl\+fd\)\*hd,beamIn:\(gun\+fd\)\*hd/,'fleetTick books the craft lasers inside as energy fire');
 });

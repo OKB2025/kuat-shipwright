@@ -24,7 +24,9 @@ test('the hull turns with the ship (yaw), and a path that starts inside strikes 
 });
 test('fleet battle and strategic map judge a ship strike by the hull; craft keep the fuse',()=>{
  assert.ok(!/<Math\.max\(300,t\.p\.len\*\.4\)/.test(core),'no 300 m sphere for ships in the fleet battle');
- assert.match(core,/C\.craftUnit\(t\) \? d < Math\.max\(300, t\.p\.len \* \.4\) : C\.roundMeetsHull\(t, from, m\.pos\) != null/);
+ /* 2026-12-04 test code changed (physics review, M-9 on the map): the map's ship test is hullStrikeAt, roundMeetsHull's point (the same k), so the
+    warhead also gets the point it struck; was C.roundMeetsHull(t, from, m.pos) != null */
+ assert.match(core,/C\.craftUnit\(t\) \? d < Math\.max\(300, t\.p\.len \* \.4\) : \(strikeAt = C\.hullStrikeAt\(t, from, m\.pos\)\) != null/);
  assert.match(core,/craftUnit\(t\)\?d<\(\(m\.torp\|\|isTorpedoRound\(m\.kind\)\)\?proxBodyRadius\(t\)/);
 });
 // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」, docs/judgment-audit-2026-12-04.md M-9): a warhead bursts on the section where its path
@@ -38,4 +40,42 @@ test('a warhead from astern bursts on the stern section; with no strike point th
  const v=C.fleetUnit('v','v',JSON.parse(JSON.stringify(D.cr90.p)),1),b0=v.sec.map(s=>s.s),inc2=C.combatIncoming();C.combatBlastAdd(inc2,1,10,'x');i=0;C.combatBlast(ctx,v,inc2);
  assert.deepEqual(v.sec.map((s,k)=>s.s<b0[k]?k:-1).filter(k=>k>=0),[v.sec.length-1],'no point: the draw (the last section with this draw)');
  assert.match(core,/combatBlastAdd\(inc,m\.n\*DMG/,'M-8: the fleet\'s warheads take the battle\'s damage scale');
+});
+
+// physics review 2026-12-04 (docs/judgment-audit-2026-12-04.md M-9): the strategic map's warheads strike the section their path meets, as
+// the fleet battle's do; the map drew it by size (a torpedo from astern could wreck the bow).
+test('M-9 on the strategic map: a warhead from astern wrecks the stern section, one from ahead the bow',()=>{
+ const R=vm.runInContext('Rts',cx),copy=x=>JSON.parse(JSON.stringify(x));
+ const run=side=>{const w=R.createWorld({region:'kuat',seed:5,sensors:false,designs:[{key:'a',name:'A',p:copy(D.arquitens.p),info:copy(D.arquitens.info)},{key:'b',name:'B',p:copy(D.cr90.p),info:copy(D.cr90.info)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'b',air:[],ground:[],troops:0}]]});
+  const [u,e]=[...w.units.values()],home=w.sector.systems.findIndex(s=>s.gal==='kuat');
+  for(const [U,pos] of [[u,[0,0,0]],[e,[5000,0,0]]]){const G=[...w.groups.values()].find(q=>q.units.includes(U.id));G.sys=home;G.transit=null;G.inbound=null;G.order={type:'hold'};Object.assign(U,{sys:home,pos,velocity:[0,0,0],warp:null,jump:null,yaw:0});}
+  e.order={...e.order,fire:false};u.order={...u.order,fire:false};for(let i=0;i<4;i++)R.tick(w,.25);u.manual=true;
+  let rounds=[];for(let i=0;i<400&&!rounds.length;i++)rounds=R.pilotMissileFire(w,u,e,.25).rounds;assert.ok(rounds.length,'a launch');
+  const m=rounds[0];w.missiles=w.missiles.filter(x=>x===m);Object.assign(e,{yaw:0,pos:[5000,0,0],velocity:[0,0,0]});const sp=C.len(m.vel)||800;
+  Object.assign(m,{pos:[5000+side*(e.p.len/2+60),0,0],vel:[-side*sp,0,0],launchClearance:0,traveled:100,tt:(m.tt||1)*1e6/* enough to wreck what it strikes */});
+  for(let i=0;i<4&&w.missiles.includes(m);i++)R.tick(w,.25);assert.ok(m.hit>0,'it strikes');return {lost:copy(e.secLost),N:e.sec.length};};
+ const astern=run(-1),ahead=run(1);assert.deepEqual(astern.lost,[0],'from astern: the stern');assert.deepEqual(ahead.lost,[ahead.N-1],'from ahead: the bow');
+});
+// physics review 2026-12-04 (M-8): a proximity burst goes on with the battle's damage scale, as a struck warhead does; only the energy the field
+// met had it, so in the space trial (damage 0.7) a burst beside a craft came at full strength.
+test('M-8 a proximity burst that comes through carries the damage scale',()=>{
+ const p=JSON.parse(JSON.stringify(D.cr90.p));p.cls={craft:true};const u=C.fleetUnit('c','c',p,1);Object.assign(u,{pos:[0,0,0],yaw:0,shield:0,shieldMax:0});
+ const o=C.combatIncoming();o.proxBlasts=[{n:2,tt:1e-9,src:'x',inShield:false}];C.combatResolve({time:200,rand:()=>.5,ev(){},sunk(){},out(){},hit(){},damage:.7},u,o,.25,C.fleetSystems(u));
+ assert.equal(o.blasts.length,1);assert.ok(Math.abs(o.blasts[0].n-1.4)<1e-9,'2 rounds × 0.7: '+o.blasts[0].n);
+});
+
+// physics review 2026-12-04: the path was clipped to the hull's box (the parts' bounds) before the radial map was sampled, so a part of the
+// drawn model standing beyond that box (a turret's barrels, a fitting) could never be struck.
+test('a ship with a radial map is struck on its surface beyond the hull\'s box (the box clipped the path first)',()=>{
+ const nLon=360,nLat=180,r=new Float32Array(nLon*nLat).fill(30),key='radial-probe-'+process.pid,t={key,p:{len:100,height:20,width:35},pos:[0,0,0],yaw:0},h=C.hullHalf(t.p);
+ assert.ok(h[1]<25&&h[2]<25,'the box is lower and narrower than the surface: '+h);
+ C.setHullRadial(key,{nLon,nLat,R:31,r});
+ try{
+  const k=C.roundMeetsHull(t,[-100,25,0],[100,25,0]);assert.ok(k!=null,'25 m up, through the 30 m surface');
+  const x=-100+200*k;assert.ok(Math.abs(Math.abs(x)-Math.sqrt(30*30-25*25))<2,'where it meets the surface: '+x);
+  assert.ok(C.roundMeetsHull(t,[-100,0,27],[100,0,27])!=null,'27 m beside it');
+  assert.equal(C.roundMeetsHull(t,[-100,32,0],[100,32,0]),null,'2 m clear of the surface: a miss');
+  assert.ok(Math.abs(C.hullStrikeAt(t,[-100,25,0],[100,25,0])[1]-25)<1e-9,'the strike point');
+ }finally{C.setHullRadial(key,null);}
+ assert.equal(C.roundMeetsHull(t,[-100,25,0],[100,25,0]),null,'without the map: the box, as before');
 });
