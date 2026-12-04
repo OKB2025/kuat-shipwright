@@ -16,7 +16,9 @@ const ship={id:'t',pos:[0,0,0],shield:1,p:{len:1000,height:200,width:400}};// sh
 run('globalThis.ship='+JSON.stringify(ship));
 const hit=(craft,P,kind)=>run(`trial.craft=${craft};trial.P=${JSON.stringify(P)};trial.battle.extra=new Map();spaceDamage(ship,1,'${kind}',null,null);trial.battle.extra.get('t')`);
 test('the shell: the hull half-dimensions × k + m metres',()=>{
- const k=run('SHIELD_SHELL');assert.equal(k.k,1.2);assert.equal(k.m,20);
+ // 2026-12-04 test code changed (user「古い判定、誤った判定を全て作り直して」): the shell's size is Core's (shieldShellSemi), so the trial and
+ // the fleet battle judge the same field; the trial's own SHIELD_SHELL (and its default dimensions) is gone. The values are unchanged.
+ const k=run('C.SHIELD_SHELL');assert.equal(k.k,1.2);assert.equal(k.m,20);assert.equal(k.craftM,0);
  assert.equal(run('spaceInShell(ship,[600,0,0])'),true);assert.equal(run('spaceInShell(ship,[640,0,0])'),false);assert.equal(run('spaceInShell(ship,[0,150,0])'),false);
 });
 test('a turned ship: inside and outside follow the ship, not the world axes (physics review 2026-11-16)',()=>{
@@ -44,10 +46,32 @@ test('a ship with no field up: a craft strikes it from anywhere, as before (regr
 });
 test('the field stops only a bolt whose line meets the hull: the hit area stays the hull (physics review 2026-11-16)',()=>{
  run(cut('function shellHitPoint(','// A bolt bursting on a shield'));
- const hit=run('shellHitPoint([0,0,0],I,[500,100,200],[2000,0,0],[0,0,0])');assert.ok(Math.abs(hit.shell[0]-620)<1e-9&&Math.abs(hit.hull[0]-500)<1e-9);
- assert.equal(run('shellHitPoint([0,0,0],I,[500,100,200],[2000,130,0],[0,130,0])'),null,'through the shell above the hull: no hit');
+ // 2026-12-04 test code changed: shellHitPoint takes the shell's half-axes (Core's shieldShellSemi) beside the hull's; the same shell (×1.2+20)
+ const hit=run('shellHitPoint([0,0,0],I,[500,100,200],[620,140,260],[2000,0,0],[0,0,0])');assert.ok(Math.abs(hit.shell[0]-620)<1e-9&&Math.abs(hit.hull[0]-500)<1e-9);
+ assert.equal(run('shellHitPoint([0,0,0],I,[500,100,200],[620,140,260],[2000,130,0],[0,130,0])'),null,'through the shell above the hull: no hit');
 });
 test('the shell itself is not drawn: no glow over the whole field',()=>{assert.ok(!/trialShellPoints|spaceShellFlash/.test(app));assert.match(app,/function spaceShieldBurst\(pos,vel,size,ion\)/);});
 test('fleet and RTS: a craft attack acts on the ship directly, ion guns included',()=>{
  assert.match(core,/C\.combatAdd\(x,t,s\.pos,\{direct:gun,ionDirect:ion,/);
+});
+// 2026-12-04 (user「シールドは指向性を持って張られるのでは？」「古い判定、誤った判定を全て作り直して」) the main field is a hemisphere
+// (docs/shield-redesign-spec-2026-11-29.md): on the shell it stands only where its strength towards the fire's source is above 0.
+test('a craft field hugs its hull: no standoff (craftM 0)',()=>{
+ const s=run(`C.shieldShellSemi({len:12.5,height:2.4,width:11,cls:{craft:true}})`),h=run(`C.hullHalf({len:12.5,height:2.4,width:11})`);
+ s.forEach((v,i)=>assert.ok(Math.abs(v-h[i]*1.2)<1e-9,String(s)));
+ const sh=JSON.parse(JSON.stringify(run(`C.shieldShellSemi({len:1000,height:200,width:400})`)));assert.deepEqual(sh.map(v=>+v.toFixed(6)),[620,140,260]);
+});
+test('the hemisphere: the field meets fire from the side it faces, not from behind; with no bearing yet it meets it as before',()=>{
+ run(`globalThis.faced={...ship,shieldFace:[1,0,0]}`);
+ assert.equal(run('C.shieldFieldMeets(faced,[3000,0,0])'),true);assert.equal(run('C.shieldFieldMeets(faced,[-3000,0,0])'),false);
+ assert.equal(run('C.shieldFieldMeets(faced,[0,0,3000])'),false,'at the rim the strength is 0');assert.equal(run('C.shieldFieldMeets(ship,[-3000,0,0])'),true,'no face yet');
+ assert.equal(run('C.shieldFieldMeets({...faced,shield:0},[3000,0,0])'),false,'no field up');
+});
+test('the trial keeps its fire by the field strength towards the flown ship, as Core keeps fleet fire',()=>{
+ run(`globalThis.faced={...ship,shieldMax:1,shieldFace:[1,0,0]}`);
+ const key=(P)=>run(`trial.craft=false;trial.battle.me.pos=${JSON.stringify(P)};trial.battle.extra=new Map();spaceDamage(faced,1,'bolt',null,null);trial.battle.extra.get('t').shieldBins`);
+ const front=key([3000,0,0]),back=key([-3000,0,0]);assert.deepEqual(Object.keys(front),['4']);assert.equal(front['4'].sf,1);
+ assert.deepEqual(Object.keys(back),['0'],'from behind the field holds nothing (Core lets it through)');assert.equal(back['0'].k,0);
+ assert.match(app,/C\.shieldFieldMeets\(u,trial\.battle\?\.me\?\.pos\)/,'the flown ship\'s bolts burst on the shell only where the field faces it');
+ assert.match(app,/C\.shieldFieldMeets\(t,b\.dmg\?\.from\|\|b\.from\)/,'bolts at a ship burst on the shell only where its field faces their shooter');
 });
