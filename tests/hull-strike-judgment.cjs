@@ -27,3 +27,15 @@ test('fleet battle and strategic map judge a ship strike by the hull; craft keep
  assert.match(core,/C\.craftUnit\(t\) \? d < Math\.max\(300, t\.p\.len \* \.4\) : C\.roundMeetsHull\(t, from, m\.pos\) != null/);
  assert.match(core,/craftUnit\(t\)\?d<\(\(m\.torp\|\|isTorpedoRound\(m\.kind\)\)\?proxBodyRadius\(t\)/);
 });
+// 2026-12-04 (user「古い判定、誤った判定を全て作り直して」, docs/judgment-audit-2026-12-04.md M-9): a warhead bursts on the section where its path
+// met the hull (hullStrikeAt), as a gun's point hit lands; it drew a section by size, so a torpedo from astern could wreck the bow.
+test('a warhead from astern bursts on the stern section; with no strike point the draw stands',()=>{
+ const u=C.fleetUnit('t','t',JSON.parse(JSON.stringify(D.cr90.p)),1);u.pos=[0,0,0];u.yaw=0;const h=C.hullHalf(u.p);
+ const at=C.hullStrikeAt(u,[-3000,0,0],[0,0,0]);assert.ok(at&&Math.abs(at[0]+h[0])<1e-6,'the stern end: '+at);
+ const z=Math.floor(C.combatZoneAt(u.p,at,h)/6),before=u.sec.map(s=>s.s),inc=C.combatIncoming();C.combatBlastAdd(inc,1,10,'x',null,0,at);assert.deepEqual(JSON.parse(JSON.stringify(inc.blasts[0].at)),JSON.parse(JSON.stringify(at)));
+ let i=0;const ctx={rand:()=>[.999,.999,.999][i++%3]/* the draw alone would take the last (bow) section */,ev(){},sunk(){},out(){},time:0};C.combatBlast(ctx,u,inc);
+ const hit=u.sec.map((s,k)=>s.s<before[k]?k:-1).filter(k=>k>=0);assert.deepEqual(hit,[z],'only section '+z+' (stern) took it: '+hit);assert.equal(z,0);
+ const v=C.fleetUnit('v','v',JSON.parse(JSON.stringify(D.cr90.p)),1),b0=v.sec.map(s=>s.s),inc2=C.combatIncoming();C.combatBlastAdd(inc2,1,10,'x');i=0;C.combatBlast(ctx,v,inc2);
+ assert.deepEqual(v.sec.map((s,k)=>s.s<b0[k]?k:-1).filter(k=>k>=0),[v.sec.length-1],'no point: the draw (the last section with this draw)');
+ assert.match(core,/combatBlastAdd\(inc,m\.n\*DMG/,'M-8: the fleet\'s warheads take the battle\'s damage scale');
+});

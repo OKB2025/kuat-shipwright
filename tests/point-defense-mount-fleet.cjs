@@ -63,3 +63,11 @@ test('(c) the interception of rounds in reach is shared by their number, not by 
  const pair=missileShots(0,[1500,-1500]),solo=missileShots(0,[1500]);assert.ok(pair.shot.every(v=>v>0));
  for(const v of pair.shot)assert.ok(Math.abs(v-solo.shot[0]/2)<=solo.shot[0]*1e-6,'each of two groups takes half: '+JSON.stringify([pair.shot,solo.shot]));
 });
+// 2026-12-04 (user「古い判定、誤った判定を全て作り直して」, docs/judgment-audit-2026-12-04.md C-6): within the automatic range the guns track a
+// craft by themselves, as they do a missile there; the sensors' share (antiAirTrack) made a ship without one fire at it and strike nothing.
+test('(d) without a working sensor the automatic close-in fire still strikes a craft, as it does a missile',()=>{
+ for(const sensor of [0,500]){const u=C.fleetUnit('defender','own',shipProfile({at:0,sensor}),0),enemy=C.fleetUnit('bandit','enemy',craftProfile(),1);
+  u.pos=[0,0,0];u.yaw=0;u.order.fire=false;C.setAutomaticPointDefense(u,true);enemy.pos=[-1000,2000,0];enemy.yaw=0;enemy.order.fire=false;
+  const b=C.fleetBattle([u,enemy],true),s0=JSON.stringify(enemy.sec);b.seed=1;let t=0;for(;t<200&&!enemy.dead&&JSON.stringify(enemy.sec)===s0;t++)C.fleetTick(b,.25,{collide:false});
+  assert.equal(C.antiAirTrack(u),sensor?1:0,'the fixture');assert.ok(enemy.dead||JSON.stringify(enemy.sec)!==s0,'struck (sensor '+sensor+') within '+t+' steps');}
+});

@@ -56,7 +56,7 @@ test('fleet and RTS: a craft attack from inside the field acts on the ship direc
     struck the ship directly wherever the craft was, up to 3 km out. It now goes by where the craft is as it fires (strafeAmount: inside the
     field or no field up, the ship itself; outside, the field), as the 2026-11-16 decision says; tests/map-judgments.cjs checks the amounts. */
  assert.match(core,/C\.combatAdd\(x,t,s\.pos,strafeAmount\(t,s\.pos,gun,ion,energy\)/);
- assert.match(core,/if \(!\(t\.shield > 0\) \|\| C\.shieldShellInside\(t, at\)\) return \{direct: gun, ionDirect: ion, \.\.\.shot\};/);
+ assert.match(core,/if \(!\(t\.shield > 0\) \|\| C\.shieldShellInside\(t, at\)\) return \{direct: gun, ionDirect: ion, /);
 });
 // 2026-12-04 (user「シールドは指向性を持って張られるのでは？」「古い判定、誤った判定を全て作り直して」) the main field is a hemisphere
 // (docs/shield-redesign-spec-2026-11-29.md): on the shell it stands only where its strength towards the fire's source is above 0.
@@ -78,4 +78,14 @@ test('the trial keeps its fire by the field strength towards the flown ship, as 
  assert.deepEqual(Object.keys(back),['0'],'from behind the field holds nothing (Core lets it through)');assert.equal(back['0'].k,0);
  assert.match(app,/C\.shieldFieldMeets\(u,trial\.battle\?\.me\?\.pos\)/,'the flown ship\'s bolts burst on the shell only where the field faces it');
  assert.match(app,/C\.shieldFieldMeets\(t,b\.dmg\?\.from\|\|b\.from\)/,'bolts at a ship burst on the shell only where its field faces their shooter');
+});
+// 2026-12-04 (user「古い判定、誤った判定を全て作り直して」, docs/judgment-audit-2026-12-04.md S-12): a bolt fired at the flown ship from inside its
+// field strikes the ship itself, as Core books fire from inside; the trial put it through the field.
+test('trial: a bolt fired at the flown ship from inside its field strikes the ship itself; from outside it meets the field',()=>{
+ run(cut('function spaceBoltDamage(','\n// The range of the gun band'));
+ const book=from=>JSON.parse(JSON.stringify(run(`trial.battle.extra=new Map();spaceBoltDamage({...ship,shieldMax:1,shieldFace:[1,0,0]},{gun:2,ion:1,shot:2,src:'x',from:${JSON.stringify(from)}},null);trial.battle.extra.get('t')`)));
+ const inside=book([500,0,0]),outside=book([3000,0,0]);
+ assert.equal(inside.sf,0);assert.equal(inside.direct,2);assert.equal(inside.ionDirect,1);assert.equal(inside.shieldBins,undefined,'nothing to the field');
+ assert.equal(outside.sf,2+run('C.COMBAT.ionShield'));assert.equal(outside.direct,0);assert.deepEqual(Object.keys(outside.shieldBins),['4']);
+ assert.match(app,/!\(Array\.isArray\(b\.dmg\?\.from\)&&C\.shieldShellInside\(t,b\.dmg\.from\)\)/,'such a bolt does not burst on the field');
 });

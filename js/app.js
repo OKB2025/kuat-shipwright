@@ -8746,6 +8746,9 @@ function trialGunnery(dt){
  const color=trial.asset.geometry.reference==='venator'||trial.asset.geometry.paint==='republic'?[120,175,255]:[95,255,120],spd=TRIAL_GUN.boltSpeed;
  // Main batteries follow the gun mode; point defence alone chooses close threats.
  const mode=trial.gunMode||'free',home=mode==='home',lock=home?null:mode==='enemy'?trialGunTarget(a.lock):a.lock;trial.heldLock=mode==='enemy'?lock:null;
+ // 2026-12-04 (docs/judgment-audit-2026-12-04.md S-11) the flown ship's main field turns towards what its player has locked (Core shieldFaceStep:
+ // the tracked target); it kept the bearing it started with
+ if(trial.battle?.me)trial.battle.me.trackId=a.lock?.alive&&a.lock.unit?.id!=null?a.lock.unit.id:null;
  const u=lock?tv.sub(lock.vel,trial.V):null,lockRel=lock?tv.sub(lock.pos,trial.P):null;
  // Lead for the ship's centre (HUD marker); each turret solves its own below.
  trial.lead=null;if(lock){const t=trialIntercept(lockRel,u,spd);if(t)trial.lead=tv.add(lockRel,u,t);}
@@ -8848,8 +8851,8 @@ function trialAimPart(t,k,from){
 function trialBattleMissiles(dt,lock){
  const B=trial.battle;if(!trial.mslOrder)return;trial.mslOrder=false;const t=lock?.alive&&lock.unit;
  if(!t){toast('ミサイルは目標をロックしてから発射します（艦隊戦と同じ）');return;}
- spaceSync();const aim=trial.mslAim&&trial.mslAim!=='auto'?trial.mslAim:null,r=C.manualMissileFire(B.b,B.me,t,dt,{aim});
- if(!r.rounds.length){toast(r.reason==='range'?'目標はミサイルの射程外です':r.reason==='mode'?'捕捉枠が空いていないため、この距離ではミサイルを誘導できません':trial.launchers.every(l=>l.dead)?'ミサイル発射管はすべて破壊されています':'発射できる発射管がありません（再装填中・弾切れ・給電なし）');return;}
+ spaceSync();const aim=trial.mslAim&&trial.mslAim!=='auto'?trial.mslAim:null,r=B.rts&&trial.rts?.w?R.pilotMissileFire(trial.rts.w,B.me,t,dt,{aim})/* 2026-12-04 on the strategic map the rounds fly in the system's flight (they went into a list nothing flew) */:C.manualMissileFire(B.b,B.me,t,dt,{aim});
+ if(!r.rounds.length){toast(r.reason==='range'?'目標はミサイルの射程外です':r.reason==='unknown'?'目標の位置をつかめていないため、ミサイルを撃てません':r.reason==='mode'?'捕捉枠が空いていないため、この距離ではミサイルを誘導できません':trial.launchers.every(l=>l.dead)?'ミサイル発射管はすべて破壊されています':'発射できる発射管がありません（再装填中・弾切れ・給電なし）');return;}
  const n=r.rounds.reduce((a,m)=>a+Math.ceil(m.n),0);trial.gun.missiles=(trial.gun.missiles||0)+n;sndAt('missile',trial.P,{gain:.8});
  if(r.mode)toast(r.mode==='radar'?'レーダー誘導で発射':'熱源誘導で発射');
 }
@@ -10699,12 +10702,16 @@ function spaceShots(shots){
 // v27 A bolt fired at the flown ship that reaches it: its share of the fired energy goes into the next step's incoming
 // (merged in Core like any hit; dmg already carries the battle's damage scale).
 function spaceBoltDamage(t,d,at){const B=trial.battle;if(!B||B.result||!d||t.dead)return;const g=Math.max(0,d.gun||0),i=Math.max(0,d.ion||0),dr=Math.max(0,d.direct||0),di=Math.max(0,d.ionDirect||0);if(!(g+i+dr+di>0))return;
- const x=B.extra.get(t.id)||{sf:0,hull:0,direct:0,ion:0,ionDirect:0,aim:{},from:null,src:d.src};x.sf+=g+C.COMBAT.ionShield*i;x.hull+=g+C.COMBAT.ionHull*i;x.ion+=i;x.direct+=dr;x.ionDirect=(x.ionDirect||0)+di;
- const h=g+C.COMBAT.ionHull*i+dr;if(h>0&&d.shot>0){x.shotE=(x.shotE||0)+h;x.shotN=(x.shotN||0)+h/d.shot;}x.aim.auto=(x.aim.auto||0)+h+.1*(g+i+di);if(d.from)x.from=d.from.slice();x.src=d.src;
+ // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」, docs/judgment-audit-2026-12-04.md S-12) fired from inside the target's main field
+ // (Core shieldShellInside at the shooter, user decision 2026-11-16) the guns strike the ship itself, as Core books them; the trial put them
+ // through the field. A local field still meets the lasers (beamIn).
+ const inside=g+i>0&&t.shield>0&&Array.isArray(d.from)&&C.shieldShellInside(t,d.from);
+ const x=B.extra.get(t.id)||{sf:0,hull:0,direct:0,ion:0,ionDirect:0,aim:{},from:null,src:d.src};if(inside){x.direct+=g+dr;x.ionDirect=(x.ionDirect||0)+i+di;}else{x.sf+=g+C.COMBAT.ionShield*i;x.hull+=g+C.COMBAT.ionHull*i;x.ion+=i;x.direct+=dr;x.ionDirect=(x.ionDirect||0)+di;}
+ const h=inside?g+dr:g+C.COMBAT.ionHull*i+dr;if(h>0&&d.shot>0){x.shotE=(x.shotE||0)+h;x.shotN=(x.shotN||0)+h/d.shot;}x.aim.auto=(x.aim.auto||0)+h+.1*(g+i+di);if(d.from)x.from=d.from.slice();x.src=d.src;
  // where it struck, in the target's hull frame: the damage goes to the plating there, not spread over the whole surface
- if(at&&g+i>0&&typeof C.hullLocal==='function'){try{const local=C.hullLocal(t,trialApplyT(B.E,tv.sub(at,B.O)));if(local?.every?.(Number.isFinite))(x.hits||(x.hits=[])).push({point:local,energy:g+C.COMBAT.ionShield*i,ion:i,hull:g+C.COMBAT.ionHull*i,direct:0,src:d.src});}catch{}}
+ if(at&&g+i>0&&typeof C.hullLocal==='function'){try{const local=C.hullLocal(t,trialApplyT(B.E,tv.sub(at,B.O)));if(local?.every?.(Number.isFinite))(x.hits||(x.hits=[])).push(inside?{point:local,energy:0,ion:0,hull:0,direct:g,...(g>0?{beamIn:g}:{}),src:d.src}:{point:local,energy:g+C.COMBAT.ionShield*i,ion:i,hull:g+C.COMBAT.ionHull*i,direct:0,src:d.src});}catch{}}
  // 2026-12-04 kept by the field's strength towards the shooter (d.from, as Core's combatAdd); it met the field from all round before
- if(g+i>0)C.combatShieldBin(x,t,d.from,{sf:g+C.COMBAT.ionShield*i,ion:i,hull:g+C.COMBAT.ionHull*i});
+ if(g+i>0&&!inside)C.combatShieldBin(x,t,d.from,{sf:g+C.COMBAT.ionShield*i,ion:i,hull:g+C.COMBAT.ionHull*i});
  B.extra.set(t.id,x);}
 // The range of the gun band a bolt from a to t belongs to, drawn by the fire each band brings to bear at this bearing and distance
 // (the same weights as Core's fleetFire).
@@ -10715,7 +10722,7 @@ function spaceBolts(dt){
   if(b.delay>0){b.delay-=dt;return true;}const previous=b.pos,step=Math.min(dt,Math.max(0,b.life));b.pos=tv.add(b.pos,b.vel,step);b.life-=dt;const t=b.target;
   // Fleet damage is already accounted for in Core, except for fire at the flown ship (b.dmg): a visible bolt
   // makes an impact flash, and for the flown ship delivers its share, only if this physical segment meets the shield or hull.
-  if(t&&C.shieldFieldMeets(t,b.dmg?.from||b.from)/* the hemisphere faces the shooter; a bolt from the side it does not face goes on to the hull */){const f=spaceShellFrame(t),h=f&&shellHitPoint(f.center,f.R,f.hull,f.semi,previous,b.pos),q=h?.shell;if(q){if(b.dmg)spaceBoltDamage(t,b.dmg,q);spaceShieldBurst(q,spaceVel(t),Math.max(8,t.p.len*.02),!!b.ion);if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.12);return false;}}
+  if(t&&C.shieldFieldMeets(t,b.dmg?.from||b.from)/* the hemisphere faces the shooter; a bolt from the side it does not face goes on to the hull */&&!(Array.isArray(b.dmg?.from)&&C.shieldShellInside(t,b.dmg.from))/* 2026-12-04 nor one fired from inside the field (S-12) */){const f=spaceShellFrame(t),h=f&&shellHitPoint(f.center,f.R,f.hull,f.semi,previous,b.pos),q=h?.shell;if(q){if(b.dmg)spaceBoltDamage(t,b.dmg,q);spaceShieldBurst(q,spaceVel(t),Math.max(8,t.p.len*.02),!!b.ion);if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.12);return false;}}
   if(t){const R=spaceRotU(trial.battle.E,t),center=spaceWorld(t),semi=[t.p.len/2,(t.p.height||t.p.len*.2)/2,(t.p.width||t.p.len*.5)/2],a=trialApplyT(R,tv.sub(previous,center)).map((v,i)=>v/semi[i]),z=trialApplyT(R,tv.sub(b.pos,center)).map((v,i)=>v/semi[i]),v=tv.sub(z,a),k=C.clamp(-tv.dot(a,v)/Math.max(1e-12,tv.dot(v,v)),0,1);
    const m=tv.len(tv.add(a,v,k))<1&&C.hullRadialOf?.(t),rp=m?radialSegment(m,trialApplyT(R,tv.sub(previous,center)),trialApplyT(R,tv.sub(b.pos,center)),previous,b.pos):null;
    if(m?rp:tv.len(tv.add(a,v,k))<1){const point=rp||tv.add(previous,tv.sub(b.pos,previous),k);if(b.dmg)spaceBoltDamage(t,b.dmg,point);spaceImpact(point,spaceVel(t),t,Math.max(8,t.p.len*.02));if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+(t.shield>0?.12:.35));return false;}}

@@ -13,9 +13,9 @@ function strafeAmount(){const i=core.indexOf('function strafeAmount('),j=core.in
 test('C-1 a strafe strikes the ship itself only from inside its field; from outside it meets the field (it struck the ship from 3 km)',()=>{
  const f=strafeAmount(),t=ship('t',1,[0,0,0]),semi=C.shieldShellSemi(t.p),energy={gun:10,gunShots:5,ion:0};
  const inside=f(t,[semi[0]*.8,0,0],8,2,energy),outside=f(t,[3000,0,0],8,2,energy);
- assert.deepEqual(copy(inside),{direct:8,ionDirect:2,shot:2},'inside the field: the ship itself');
+ assert.deepEqual(copy(inside),{direct:8,ionDirect:2,beamIn:8,shot:2},'inside the field: the ship itself (beamIn: a local field still meets the lasers)');
  assert.deepEqual(copy(outside),{sf:8+C.COMBAT.ionShield*2,hull:8+C.COMBAT.ionHull*2,ion:2,shot:2},'outside: the field, kept by its strength towards the craft (combatAdd bins it by bearing)');
- t.shield=0;assert.deepEqual(copy(f(t,[3000,0,0],8,2,energy)),{direct:8,ionDirect:2,shot:2},'no field up: the ship itself');
+ t.shield=0;assert.deepEqual(copy(f(t,[3000,0,0],8,2,energy)),{direct:8,ionDirect:2,beamIn:8,shot:2},'no field up: the ship itself');
  assert.ok(!/C\.combatAdd\([^;]*\{direct: ?gun, ?ionDirect: ?ion/.test(rts),'no strafe books its guns straight onto the ship any more');
  assert.equal((rts.match(/strafeAmount\(t, ?[sq]\.pos/g)||[]).length,2,'the squad\'s run and each craft\'s run both judge where the craft is');
 });
@@ -56,4 +56,19 @@ test('G-1 a strategic map ship\'s aim settles while it holds fire and is thrown 
  assert.ok(seen.every(Number.isFinite),'kept: '+seen);assert.ok(seen[7]>C.AIM_MODEL.start&&seen[7]>seen[0],'settles while the guns hold: '+seen);
  u.order={...u.order,type:'attack',target:e.id,fire:true};const before=u.aim;let low=before;for(let i=0;i<40;i++){R.tick(w,.25);low=Math.min(low,u.aim);}
  assert.ok(low<before,'a volley throws it off: '+before+' → '+low);
+});
+
+test('M-7 the flown ship\'s missiles on the strategic map fly in the system\'s flight and keep their aim (they never left it)',()=>{
+ const A=copy(vm.runInContext('YardFleetData.designs.arquitens',cx));
+ const w=R.createWorld({region:'kuat',seed:5,sensors:false,designs:[{key:'a',name:'A',p:A.p,info:A.info},{key:'b',name:'B',p:copy(P),info:copy(INFO)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'b',air:[],ground:[],troops:0}]]});
+ const [u,e]=[...w.units.values()],home=w.sector.systems.findIndex(s=>s.gal==='kuat');
+ for(const [U,pos] of [[u,[0,0,0]],[e,[5000,0,0]]]){const G=[...w.groups.values()].find(q=>q.units.includes(U.id));G.sys=home;G.transit=null;G.inbound=null;G.order={type:'hold'};Object.assign(U,{sys:home,pos,velocity:[0,0,0],warp:null,jump:null});}
+ e.order={...e.order,fire:false};u.order={...u.order,fire:false};for(let i=0;i<4;i++)R.tick(w,.25);/* its plant comes up as the map steps it; the flown ship's own power step (the trial's, allocateShipPower) keeps it after */u.manual=true;
+ assert.equal(R.pilotMissileFire(w,u,{...e,pos:[5e7,0,0]},.25).reason,'range','out of reach');
+ let rounds=[];for(let i=0;i<400&&!rounds.length;i++){rounds=R.pilotMissileFire(w,u,e,.25,{aim:'bridge'}).rounds;R.tick(w,.25);}
+ assert.ok(rounds.length>0,'a launch');for(const m of rounds){assert.equal(m.from,u.id);assert.equal(m.target,e.id);assert.equal(m.aim,'bridge');assert.ok(Math.abs(m.aimRange-5000)<1,'the aim\'s range: '+m.aimRange);}
+ assert.ok(rounds.every(m=>w.missiles.includes(m))||rounds.some(m=>m.hit>0),'in the system\'s flight');
+ for(let i=0;i<400&&rounds.some(m=>w.missiles.includes(m));i++)R.tick(w,.25);
+ assert.ok(rounds.every(m=>!w.missiles.includes(m)),'each ends (hit, intercepted or spent)');assert.ok(rounds.every(m=>m.traveled>0||m.hit>0),'each flew');
+ assert.ok(rounds.some(m=>m.hit>0)||rounds.every(m=>m.n===0),'met: '+JSON.stringify(rounds.map(m=>({hit:m.hit,n:m.n,life:m.life}))));
 });
