@@ -2714,7 +2714,7 @@ function syncOwnedParts(){
 function mutate(label, fn, what, opts) {
   const before = snap();
   let res;
-  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
+  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
   if (snap() === before) { if (!(opts && opts.silent)) toast(typeof res === 'string' ? res : '変化はありません'); return false; }
   sndEdit(label);
 
@@ -2725,7 +2725,7 @@ function mutate(label, fn, what, opts) {
 function beginDrag(label) { if (!dragSnap) { dragSnap = snap(); dragLabel = label; } }
 function endDrag() {
   if (!dragSnap) return;
-  if(syncOwnedParts())touch('all');
+  if(typeof syncOwnedParts==='function'&&syncOwnedParts())touch('all');
   if (snap() !== dragSnap) { undoStack.push(dragSnap); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0; lastOp = dragLabel; scheduleStats(30); updateUndo(); autosave(); }
   dragSnap = null;
   const surface = meshStore.pendingSurfaceGeometry; meshStore.pendingSurfaceGeometry = null;
@@ -4309,7 +4309,7 @@ function dragSupportY(c, skip) {
 function dragItemMove(px, py) {
   const D = itemDrag; if (!D || !ship) return;
   const r = view.ray(px, py); if (!r) return;
-  if (D.multi) { dragSelMove(D, r); syncOwnedParts(); const now = performance.now(); if (now - itemDragTouch > 90) { itemDragTouch = now; touch('all'); scheduleStats(400); } requestDraw(); return; }
+  if (D.multi) { dragSelMove(D, r); if(typeof syncOwnedParts==='function')syncOwnedParts(); const now = performance.now(); if (now - itemDragTouch > 90) { itemDragTouch = now; touch('all'); scheduleStats(400); } requestDraw(); return; }
   if (!D.moving) { D.moving = true; beginDrag(D.list === 'parts' ? 'ドラッグで移動' : '装備をドラッグで移動'); st.sel = {list: D.list, id: D.id}; }
   if (D.list === 'parts') {
     const den = C.dot(r.d, D.normal); if (Math.abs(den) < 1e-6) return;
@@ -4638,7 +4638,7 @@ function editSel(fn) {   // live edit of the selected part/fit (and its mirrored
     else { copyFitSettings(it, vt); if (vtw) copyFitSettings(it, vtw); }
   } else if (vt && !st.vmirror && list === 'parts') { delete vt.vt; delete it.vt; }
   const moved=[it, tw, vt && st.vmirror ? vt : null, vtw];
-  if(list==='parts'&&syncOwnedParts()){const ids=new Set(moved.filter(Boolean).map(q=>q.id));moved.push(...ship.parts.filter(q=>q.fieldRoot&&ids.has(q.fieldSensorId)));}/* 2026-12-04 the dome's generator follows it while it is dragged or resized */
+  if(list==='parts'&&typeof syncOwnedParts==='function'&&syncOwnedParts()){const ids=new Set(moved.filter(Boolean).map(q=>q.id));moved.push(...ship.parts.filter(q=>q.fieldRoot&&ids.has(q.fieldSensorId)));}/* 2026-12-04 the dome's generator follows it while it is dragged or resized */
   queuePreview(list, moved);
 }
 const PED_SHAPES = [['round', '円形'], ['trap', '台形']];

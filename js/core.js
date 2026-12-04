@@ -239,8 +239,8 @@ const COST_K = {crew: 1000};
 // priced lower again by COST_MODEL.hullArmor; the hyperdrive's install fee went from 20,000 to 18,438 (list). The three figures
 // were solved together on the three examples (X-wing 149,000 + 1 crew, TIE/ln 59,000 + 1 crew, Imperial I 123,609,000 + 26,391
 // crew); the crew's 1,000 cr a head is unchanged. hull and armor below are the rates in use (list 0.6 and 30 cr/m3).
-const COST_LIST=Object.freeze({hull:0.6,armor:30}),COST_SCALE=0.7705653,COST_HULL_ARMOR=0.90676861;
-const COST_MODEL=Object.freeze({version:18,scale:COST_SCALE,hullArmor:COST_HULL_ARMOR,hull:COST_LIST.hull*COST_SCALE*COST_HULL_ARMOR,armor:COST_LIST.armor*COST_SCALE*COST_HULL_ARMOR,wingInstall:1800,wingArea:18});
+const COST_LIST=Object.freeze({hull:0.6,armor:30}),COST_SCALE=0.7705653,COST_HULL_ARMOR=0.9078028824;/* 2026-12-04 (model 19) hullArmor re-solved from 0.90676861 alone: the ISD-72x's local field generators at half size lowered the Imperial I to 123,527,600 + 26,383 crew; the X-wing and TIE/ln stay at their targets (their hull moves them by under 0.1 cr). Records: docs/benchmarks/dome-field-2026-12-04/README.md */
+const COST_MODEL=Object.freeze({version:19,scale:COST_SCALE,hullArmor:COST_HULL_ARMOR,hull:COST_LIST.hull*COST_SCALE*COST_HULL_ARMOR,armor:COST_LIST.armor*COST_SCALE*COST_HULL_ARMOR,wingInstall:1800,wingArea:18});
 const costRate=k=>COST_MODEL.scale*(k==='hull'||k==='armor'?COST_MODEL.hullArmor:1);
 const COST_INSTALL=Object.freeze({gen:18000,aux:6000,engine:7500,hyper:18438,shield:12000,localShield:4000,localField:4000,fuel:2000,battery:2500,powerBus:2500,inertial:7000,integrity:4000,repulsor:3500,sensor:3000,scanner:4000,firecontrol:6000,cockpit:6000,astromech:6000,droidbrain:5000,automation:6000,command:8000,lifeSupport:2500,ejectSeat:1500,navComputer:4500,targetComputer:4000,maneuver:3000,laserGas:2000,landingGear:2500,habitat:2000});
 const COST_MOUNT_INSTALL=Object.freeze({claser:3500,claserL:3000,claserH:5000,cion:4500,cturret:4500,ctorp:5500,cmsl:4000,cbomb:3500,cpylon:1250,cdrop:800,weapon:750,command:1500});

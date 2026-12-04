@@ -56,8 +56,20 @@ test('all eighteen, every field: the stored example differs from the user\'s fil
    if(f==='shieldTarget')assert.ok(own[f]===undefined&&stored[f]===1,key+': shieldTarget');
    else if(f==='hatches')assert.ok(o.every(([p,a,b])=>/^hatches\.\d+\.id$/.test(p)&&Number.isInteger(a)&&Number.isInteger(b)),key+': hatches differ beyond their ids: '+o[0][0]);
    else assert.ok(['armoredMaterial','structuralMaterial','nextId'].includes(f),`${key}: ${f} differs (${o[0][0]})`);}
-  for(const list of ['parts','fits']){assert.equal(JSON.stringify(stored[list].map(p=>p.id)),JSON.stringify(own[list].map(p=>p.id)),key+': the same '+list+' in the same order');
-   own[list].forEach((p,i)=>{const q=stored[list][i];for(const f of new Set([...Object.keys(p),...Object.keys(q)])){const o=walk(p[f],q[f],'',[]);if(!o.length)continue;const at=`${key} ${list} #${p.id}: ${f}`;
+  // 2026-12-04 (user: the ISD-72x's local field generator comes with the dome, at half size) the generator at each ISD-72x's root is
+  // derived on load (syncDomeFields): the user's generator under a dome is adopted and resized, a missing one is added. Those parts are
+  // checked against what loading the user's own file derives, and left out of the field-by-field comparison below.
+  const derived=new Set(stored.parts.filter(p=>p.fieldRoot).map(p=>p.id)),loaded=C.deserialize(structuredClone(own));
+  for(const id of derived){const q=stored.parts.find(p=>p.id===id),r=loaded.parts.find(p=>p.id===id);assert.ok(r&&r.fieldRoot&&r.k==='localField'&&r.fieldSensorId===q.fieldSensorId,key+': generator #'+id+' is what loading derives');
+   assert.ok(Math.abs(r.d-q.d)<1e-9&&r.c.every((v,j)=>Math.abs(v-q.c[j])<1e-6),key+': generator #'+id+' sits where loading puts it');}
+  // 2026-12-04 (user「ISDの射撃管制装置はまだ部品化されてないの？」→ fixed size, 3 turrets) the one builder change to the two Imperial
+  // designs: their fire-control device #670 is replaced by the part of its kind at its own place and size (Core.isdFireDirectorPart).
+  if(key==='imperial'||key==='imperial2'){const p=own.parts.find(x=>x.id===670),q=stored.parts.find(x=>x.id===670);
+   assert.ok(p&&q&&q.equipmentId==='isdFireDirector'&&q.skinAsset==='isd_fire_director'&&q.form==='reference'&&q.fireControl===undefined&&q.mesh===undefined,key+': #670 is the fire director');
+   assert.ok(q.c.every((v,j)=>Math.abs(v-p.c[j])<1e-9)&&q.s.every((v,j)=>Math.abs(v-p.s[j])<1e-9),key+': #670 keeps its place and size');derived.add(670);}
+  const keep=(list,a)=>list==='parts'?a.filter(p=>!derived.has(p.id)):a;
+  for(const list of ['parts','fits']){const mine=keep(list,own[list]),theirs=keep(list,stored[list]);assert.equal(JSON.stringify(theirs.map(p=>p.id)),JSON.stringify(mine.map(p=>p.id)),key+': the same '+list+' in the same order');
+   mine.forEach((p,i)=>{const q=theirs[i];for(const f of new Set([...Object.keys(p),...Object.keys(q)])){const o=walk(p[f],q[f],'',[]);if(!o.length)continue;const at=`${key} ${list} #${p.id}: ${f}`;
     if(list==='parts'&&f==='d'){assert.ok(Array.isArray(q.room)&&JSON.stringify(q.room)===JSON.stringify(p.room),at+': the room is the user\'s');assert.ok(Math.abs(q.d-Math.cbrt(q.room[0]*q.room[1]*q.room[2]))<1e-9,at+': the depth is the room\'s');}
     else if(list==='parts'&&f==='engineMountSupport')assert.ok(p[f]===undefined||o.every(([path])=>path==='.sourceKey'),at+' differs beyond its cache key: '+o[0][0]);
     else if(list==='parts'&&(f==='yaw'||f==='offsetX'||f==='offsetZ'))assert.ok(p[f]===undefined&&q[f]===0,at);

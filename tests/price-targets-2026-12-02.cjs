@@ -15,7 +15,7 @@ test('the Imperial I example: 150,000,000 cr',()=>{
  const price=C.designCost(data.designs.imperial.info);assert.equal(price.total,150000000);assert.equal(price.crew,Math.round(data.designs.imperial.info.crewNeed*1000));
 });
 test('the price model: one ratio on every part and fitting, a lower one on hull and armour, the crew unchanged',()=>{
- const M=C.COST_MODEL;assert.equal(M.version,18);assert.ok(M.scale>0&&M.scale<1&&M.hullArmor>0&&M.hullArmor<1);
+ const M=C.COST_MODEL;assert.equal(M.version,19);/* 2026-12-04 expectation changed: model 19, hullArmor re-solved after the ISD-72x generators were halved (the three targets unchanged) */assert.ok(M.scale>0&&M.scale<1&&M.hullArmor>0&&M.hullArmor<1);
  assert.ok(Math.abs(M.hull-0.6*M.scale*M.hullArmor)<1e-12);assert.ok(Math.abs(M.armor-30*M.scale*M.hullArmor)<1e-12);
  const list=k=>C.COST_INSTALL[k]+2*C.PARTS[k].cost;
  for(const k of ['gen','shield','hyper','fuel'])assert.ok(Math.abs(C.partBuildCost({k,d:1},2)-list(k)*M.scale)<1e-6,k);
