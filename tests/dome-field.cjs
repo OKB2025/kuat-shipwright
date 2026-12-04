@@ -79,7 +79,9 @@ test('a sensor drawn from a model is hit by the model, not by the ellipsoid of i
   const top=C.rayPart([q.c[0],b[4]+50,q.c[2]],[0,-1,0],q);if(id==='isdSensor'){assert.ok(top);near(b[4]+50-top.t,b[4],.05,'the dome\'s top');}
   let miss=0;for(let i=0;i<10;i++)for(let k=0;k<10;k++){const u=[(i+.5)/10,(k+.5)/10];if((2*u[0]-1)**2+(2*u[1]-1)**2>.9)continue;if(!C.rayPart([b[0]+u[0]*(b[3]-b[0]),b[4]+50,b[2]+u[1]*(b[5]-b[2])],[0,-1,0],q))miss++;}
   if(id!=='isdSensor')assert.ok(miss>0,id+' rays through the ellipsoid that miss the model');
-  // performance volume is unchanged: the ellipsoid of the bounds
-  near(C.partVolume(q),Math.PI/6*q.skinSize.reduce((t,v)=>t*v*scale,1),1e-6,id+' volume');}
+  // what the ship's figures are counted on is unchanged: the volume and the area of the bounds' ellipsoid, and its samples for the exposed and enclosed shares
+  near(C.partVolume(q),Math.PI/6*q.skinSize.reduce((t,v)=>t*v*scale,1),1e-6,id+' volume');
+  const ell={k:'struct',form:'ellipsoid',c:q.c,s:shape.s,yaw:shape.yaw};near(C.partArea(q),C.partArea(ell),1e-6,id+' area');
+  const V=C.volSamples(q),E=C.volSamples(ell);assert.equal(V.length,E.length,id+' volume samples');assert.deepEqual(C.surfSamples(q).length,C.surfSamples(ell).length,id+' surface samples');}
 });
 test('a plain sensor keeps its sphere',()=>{const s=blank(),q=C.placePart(s,'sensor',[100,150,0],20,{allowOverlap:true});assert.ok(C.inPart(q,[100,150,0]));assert.ok(C.inPart(q,[100,159,0]));assert.ok(!C.inPart(q,[100,161,0]));});
