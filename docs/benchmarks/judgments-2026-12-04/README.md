@@ -221,6 +221,15 @@
   - ページのエラー 0 件。
 - 関連テストの再実行は下の「物理レビューのあとの再実行（c6def6d1）」。
 
+## 物理レビューのあとの再実行（c6def6d1）
+
+- 関連テスト 85 本：前の 52 本（`tests-x3.txt`）に、Core の戦闘のステップ・衝突（`fleetTick`・`hullCollide`・`hullImpact`）を通すテスト 33 本を足した。c6def6d1 と eb4e2baf の作業ツリーで、それぞれのコミットのテストファイルで走らせた（`tests-x3c.txt`、ログは `/tmp/ks-verify/20261204-x3c/run/`）。
+  - 数が変わったのは新しいテスト 3 本だけ：trial-jump-bar 14/0、trial-jump-departure-flow 4/0、trial-space-edge-others 3/0（eb4e2baf には無い）。
+  - 落ちるものは、どれも eb4e2baf と同じ数で、落ちるテストの名前も同じ（確かめた）：
+    - 前の 52 本から：fleet-localization 3/2、hud-localization 6/1、hyper-charge 15/1、ship-launcher-core 9/1、ship-thermal-refit 4/3、superweapon-unit-controls 1/11。
+    - 足した 33 本から：fleet-air-restraint 10/3、fleet-battle-determinism 0/1、fleet-independent-engagement 7/1、fleet-record-release 7/1、gunnery-accuracy 6/2、heat-running 6/1、trench-armament-combat 6/3。
+- `node scripts/update-asset-manifest.cjs --check` が通る。
+
 ## レビューのあとの再実行（5eec00c6）
 
 - 関連テスト 52 本（前の 50 本と trial-jump-departure-flow・trial-space-edge-others）を、5eec00c6 と eb4e2baf の作業ツリーで、それぞれのコミットのテストファイルで走らせた（`tests-x3.txt`）。
@@ -262,7 +271,7 @@
 
 ## 実行していないもの
 
-- 候補での全テストの再実行。関連テスト 42 本と、C-3・C-5 の周りの 7 本だけ走らせた。X-3・X-6 のレビューのあとは、関連 52 本と翻訳のテスト 4 本だけ（5eec00c6 と翻訳の追加）。
+- 候補での全テストの再実行。関連テスト 42 本と、C-3・C-5 の周りの 7 本だけ走らせた。X-3・X-6 のレビューのあとは、関連 52 本と翻訳のテスト 4 本だけ（5eec00c6 と翻訳の追加）。X-3 の物理レビューのあと（c6def6d1）は、関連 85 本だけ。
 - 画面での確認：
   - C-3・C-5（航空隊を描く先を含む）：公試の艦隊戦で、敵の航空隊に自艦を襲わせる手順を組んでいない。
   - X-7：tests/trial-ally-line.cjs は、app.js の関数をそのまま動かして確かめている。
