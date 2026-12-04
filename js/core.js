@@ -131460,6 +131460,7 @@ function deployGroup(w, g, fromSys, slot = null) {
   // a ship whose own line meets a convoy before its place stops there, among those ships (its place across the line kept)
   let hit = null;if (lineOf && foes.length) { const t = u.pos[0] * lineOf.dir[0] + u.pos[2] * lineOf.dir[2], lat = u.pos[0] * lineOf.right[0] + u.pos[2] * lineOf.right[2]; for (const f of foes) if (Math.abs(f.off - lat) <= HYPER_SPACE.corridor && f.t > t && f.t < lineOf.edge && (!hit || f.t > hit.t)) hit = f; if (hit) { u.pos = add(u.pos, scale(lineOf.dir, hit.t - t)); emergency = emergency || hit; } }
   u.yaw = Math.atan2(fw[2], fw[0]); u.velocity = dp?.speed > 0 ? scale(fw, Math.min(dp.speed, u.p.maxSpeed || dp.speed)) : [0, 0, 0]; u.sys = g.sys; u.arrived = w.time;
+  if (lineOf) u.arriveRun = Math.max(0, lineOf.edge - (u.pos[0] * lineOf.dir[0] + u.pos[2] * lineOf.dir[2]));/* 2026-12-04 (handoff 2026-11-20 §4.4「出現する場所はほぼマップの端」) the way it runs in from the edge of the system space to its place (m), for the screen's drop-out; the run is drawn only */
   if (hit) { const h = C.heatOf(u); if (h && h.qJ < h.capacityJ * HYPER_SPACE.heat) C.shipHeatAdd(u, h.capacityJ * HYPER_SPACE.heat - h.qJ, null, 'hyper-emergency'); u.velocity = scale(fw, HYPER_SPACE.residual); u.emergencyStop = w.time; }
   for (const id of u.squads) { const s = w.squads.get(id); if (s && s.state === 'docked') { s.sys = g.sys; s.pos = [...u.pos]; } } });
  if (emergency) { g.emergencyStop = {t: w.time, by: emergency.id}; event(w, `${g.name}：進路上の船団に当たり、ハイパースペースから緊急停止（蓄熱 ${Math.round(HYPER_SPACE.heat * 100)}%）`, {side: g.side, sys: g.sys}); }
@@ -131700,7 +131701,7 @@ function arriveGroup(w, g) {
  for (const u of us) if (u.tractor?.lock) { const t = w.units.get(u.tractor.target); if (t && t.group === g.id) towedBy.set(t.id, u.id); }
  const lead = us.filter(u => !towedBy.has(u.id)).sort((a, b) => (b.id === g.flag) - (a.id === g.flag) || (b.p.len || 0) - (a.p.len || 0) || (a.id > b.id ? 1 : -1));
  const gap = lead.length > 1 ? Math.min(JUMP_STAGGER.gap, JUMP_STAGGER.span / (lead.length - 1)) : 0, at = new Map(lead.map((u, i) => [u.id, -i * gap]));
- for (const u of us) { delete u.hyperBurst;u.warp = {t: at.get(u.id) ?? at.get(towedBy.get(u.id)) ?? 0}; for (const sid of u.squads) { const s = w.squads.get(sid); if (s && s.state === 'docked') { s.sys = g.sys; s.pos = [...u.pos]; } } }
+ for (const u of us) { delete u.hyperBurst;u.warp = {t: at.get(u.id) ?? at.get(towedBy.get(u.id)) ?? 0};if (u.arriveRun > 0) u.warp.run = u.arriveRun;delete u.arriveRun; for (const sid of u.squads) { const s = w.squads.get(sid); if (s && s.state === 'docked') { s.sys = g.sys; s.pos = [...u.pos]; } } }
  // A tower and its charge come out of hyperspace side by side.
  for (const id of g.units) { const u = w.units.get(id); if (alive(u) && u.tractor?.lock) { const t = w.units.get(u.tractor.target); if (t && t.group === g.id) { t.pos = add(u.pos, frameVec([Math.cos(u.yaw), 0, Math.sin(u.yaw)], [-(u.p.len + t.p.len) * .45, 0, (u.p.width || u.p.len * .4) + 300])); t.yaw = u.yaw; } } }
  seeSystem(w, g.side, g.sys);

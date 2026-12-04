@@ -9446,7 +9446,9 @@ function galArrivalDir(from,to){const b=galBearing(from,to);return b==null?[1,0,
 // A ship dropping out covers D(t)=D0·e^(−kt) in its last instants; it is drawn
 // stretched by that speed, bow in place, and washed blue-white.
 const WARP={D0:160,k:22,cap:36};
-function warpLook(t,L){const tt=Math.max(0,t),D=WARP.D0*L*Math.exp(-WARP.k*tt),stretch=1+Math.min(WARP.cap,D/Math.max(1,L)*.9);return {D,stretch,tint:C.clamp((stretch-1)/16,0,.45)};}
+// 2026-12-04 run: a ship out of hyperspace in a system battle comes in from the edge of the system space (handoff 2026-11-20 §4.4) and runs
+// along its line to its place in the drop-out's 0.9 s, slowing to a stop (eased cubic ★); the run is drawn only, the ship is at its place.
+function warpLook(t,L,run=0){const tt=Math.max(0,t),D=Math.max(WARP.D0*L*Math.exp(-WARP.k*tt),run>0?run*Math.max(0,1-tt/.9)**3:0),stretch=1+Math.min(WARP.cap,D/Math.max(1,L)*.9);return {D,stretch,tint:C.clamp((stretch-1)/16,0,.45)};}
 // ---------- patrol escorts (v17) ----------
 // Ships of the player's choosing keep station astern and abeam of the flown
 // ship, ride along through hyperspace, and put their fire on the target the
@@ -10838,7 +10840,7 @@ function spaceDrawUnits(){
   let w=spaceWorld(u),stretch=1,flash=0;const R=spaceRotU(B.E,u),f=trialCol(R,0);
   // A ship dropping out of hyperspace, timed on the battle's clock (or, watching a fleet battle, the screen's).
   const aw=B.rts?B.arrive?.get(u.id):null,tt=B.rts?(aw?aw.t:null):u.warp?(u.warp.at!=null?u.warp.t-u.warp.at:u.warp.t):null;
-  if(tt!=null&&tt<.9){if(tt<0)continue;const k=warpLook(tt,u.p.len);w=tv.add(w,f,-k.D);stretch=k.stretch;flash=k.tint;}
+  if(tt!=null&&tt<.9){if(tt<0)continue;const k=warpLook(tt,u.p.len,B.rts?aw?.run:0);w=tv.add(w,f,-k.D);stretch=k.stretch;flash=k.tint;}
   else if(u.absent&&!u.depart)continue;
   if(u.hyperBurst){const k=C.clamp(tv.len(u.velocity||[0,0,0])/SUBLIGHT,0,1);stretch=1+12*k;flash=.35*k;}
   if(u.depart&&u.depart.t>0){const t=u.depart.t;w=tv.add(w,f,u.p.len*40*(t/.8)**3);stretch=1+25*t*t;flash=C.clamp((stretch-1)/16,0,.45);}
@@ -15446,7 +15448,7 @@ function voySpectateInit(snap = true) {
  const up = tv.norm(trial.P), E = trialFrame(trialCol(trial.R, 0), up), O = tv.sub(trial.P, trialApply(E, f.pos));
  const B = {rts: true, spectate: true, hadBattle: w.battles.has(sys), O, E, acc: 0, extra: new Map(), seen: w.battles.get(sys)?.log.at(-1)?.n || 0, result: null, me: null, follow: f.id, ticker: [], kills: 0, disabled: 0, cined: true, modIndex: new Map(), arrive: new Map(), ghosts: [], b: {get units() { return R.systemUnits(w, sys); }, get time() { return w.time; }, get ionBolts() { return (w.ionBolts || []).filter(b => b.sys === sys); }}};
  // Ships still coming out of hyperspace as the view opens arrive as seen from outside.
- for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0) B.arrive.set(u.id, {t: Math.min(.9, u.warp.t)});
+ for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0) B.arrive.set(u.id, {t: Math.min(.9, u.warp.t), run: u.warp.run || 0});
  trial.battle = B;trial.targets = [];trial.vbolts = [];trial.foeCraft = [];trial.ownCraft = [];trial.foeMissiles = [];
  voySpectateFollow(f, snap);spaceRefresh();
  if (snap) voyFleetCam();/* 2026-12-02 the battle opens on the whole fleet (handoff 2026-11-20 §10) */
@@ -15575,7 +15577,7 @@ function voyGhost(u) { const B = trial.battle, p = spaceWorld(u); B.ghosts.push(
 // Ships coming out of hyperspace, each when its turn comes (warp.t from 0), timed on the screen's clock;
 // and the streaks of ships that jumped out, fading.
 function voyWarpFx(B, w, sys, dt, skip) {
- for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0 && !B.arrive.has(u.id) && !skip?.(u)) { B.arrive.set(u.id, {t: 0}); sndAt('hyperspace_in', spaceWorld(u), {gain: .5, far: 90000}); }
+ for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0 && !B.arrive.has(u.id) && !skip?.(u)) { B.arrive.set(u.id, {t: 0, run: u.warp.run || 0}); sndAt('hyperspace_in', spaceWorld(u), {gain: .5, far: 90000}); }
  for (const [id, a] of B.arrive) { a.t += dt; if (a.t > 1.2 && !w.units.get(id)?.warp) B.arrive.delete(id); }
  for (const g of B.ghosts) g.t += dt;B.ghosts = B.ghosts.filter(g => g.t < (g.burstDone?.15:.8));
 }

@@ -154,3 +154,11 @@ test('leaving: of a group of three, only the ships whose own burst has begun are
  for(const u of carried){assert.ok(Math.abs(C.dot(u.pos,v)-3e6)<20000,'level with the fleet');assert.equal(u.hyperE,0);}
  for(const u of stayed){assert.ok(C.len(C.sub(u.pos,[side[0]*2000*own.indexOf(u),0,side[2]*2000*own.indexOf(u)]))<5000,'where it was: '+u.pos);assert.ok(u.hyperE>0,'its charge is kept');assert.equal(u.hyperBurst,undefined);assert.equal(u.jump,null);const heat=C.heatOf(u);assert.ok(heat.qJ/heat.capacityJ<.8,'no emergency heat');}
 });
+test('arriving: each ship comes in from the edge of the space, its run the way along its line from the edge to its place (drawn only)',()=>{
+ const {w,u,e,g,h,home}=world('kuat');const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];put(w,g,u,other,[0,0,0]);put(w,h,e,other,[5000,0,0]);
+ R.setArrival(w,g.id,{stop:1e7});const o=R.arrivalOptions(w,g.id,home);g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);
+ const t=u.pos[0]*o.dir[0]+u.pos[2]*o.dir[2];assert.ok(u.warp&&Math.abs(u.warp.run-(o.edge-t))<1e-6,'the run: '+u.warp?.run+' vs '+(o.edge-t));assert.ok(u.warp.run>3e7,'tens of thousands of km');assert.equal(u.arriveRun,undefined);
+ const at=u.pos.slice();for(let i=0;i<8;i++)R.tick(w,.25);assert.ok(C.len(C.sub(u.pos,at))<1000,'the ship itself is at its place: the run is not moved');
+ // a group coming in from the start of the game (no line) has no run
+ const {w:w2}=world('kuat');assert.ok([...w2.units.values()].every(q=>!q.warp?.run));
+});
