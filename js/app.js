@@ -9448,7 +9448,7 @@ function trialSpaceHoldBattle(){const B=trial.battle;if(trial.rts||!B?.b)return;
  for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.warp||!Array.isArray(u.pos))continue;const w=tv.add(B.O,trialApply(B.E,u.pos));if(R.spaceInside(sc,w))continue;
   const q=R.spaceClamp(sc,w),n=tv.sub(w,q),l=tv.len(n);u.pos=trialApplyT(B.E,tv.sub(q,B.O));
   if(l>0&&Array.isArray(u.velocity)){const v=trialApply(B.E,u.velocity),out=tv.dot(v,n)/l;if(out>0)u.velocity=trialApplyT(B.E,tv.add(v,n,-out/l));}u.atEdge=true;}}
-function trialSpaceHoldEscorts(){if(trial.rts||trial.jump)return;const sc=trialScene();
+function trialSpaceHoldEscorts(){if(trial.rts||trial.jump&&trial.jump.phase!=='spool')return;/* (physics review 2026-12-04) held while the drives charge, as the flown ship is (trialStep) */const sc=trialScene();
  for(const e of trial.escorts||[]){if(!Array.isArray(e.pos)||R.spaceInside(sc,e.pos))continue;const q=R.spaceClamp(sc,e.pos),n=tv.sub(e.pos,q),l=tv.len(n);e.pos=q;
   if(l>0&&Array.isArray(e.V)){const out=tv.dot(e.V,n)/l;if(out>0)e.V=tv.add(e.V,n,-out/l);}}}
 function trialStartAltitude(s){const st=trialStartOpt(),S=R.SPACE,r=s.planet.radius;return st.k==='edge'?S.radius*R.HYPER_SPACE.edgeInset-(r>S.bigBody?0:r):st.alt||null;}
@@ -9570,6 +9570,7 @@ function trialCancelJump(force=false){
  const unit=trialSystemsUnit();if(j.burst?.startVelocity){C.hyperspaceBurstRefund(unit,j.burst);trial.V=j.burst.startVelocity.slice();trial.vf=tv.dot(trial.V,trialCol(trial.R,0));}
  if(j.burst&&unit?.hyperBurst===j.burst){delete unit.hyperBurst;unit.velocity=trial.battle?.E?trialApplyT(trial.battle.E,trial.V):trial.V.slice();}
  for(const e of trial.escorts||[])if(e.burst?.startVelocity){C.hyperspaceBurstRefund(escortSystemsUnit(e),e.burst);e.V=e.burst.startVelocity.slice();e.burst=null;e.stretch=1;}
+ if(j.departed&&trial.battle?.b)for(const u of trial.battle.b.units)if(j.departed.includes(u.id)&&!u.dead){u.absent=false;u.hidden=false;delete u.depart;}/* X-3 (regression review 2026-12-04): the ships of our side that had begun to leave are back (before, they stayed gone unless the battle was a carried one) */
  trial.jump=null;/* v27 the jump no longer takes the lever, so a cancel leaves it where the pilot has it (regression review 2026-11-17) */if(trial.battle?.jumpCarry)trialTargetsRestore(false)/* the trial's targets come back */;return true;
 }
 // 2026-12-04 X-3 (docs/judgment-audit-2026-12-04.md; user「古い判定、誤った判定を全て作り直して」「シールドに限らず全て」): the trial's jump obeys the
@@ -9578,7 +9579,13 @@ function trialCancelJump(force=false){
 // jumpBarStatus judges every ship of a group. A planet the superlaser took bars nothing.
 function trialJumpBar(){if(trial.rts){const w=trial.rts.w,u=w?.units?.get(trial.rts.uid);return u?R.jumpBarred(w,u):null;}
  const sc=trialScene(),s=trialSys(),scene=trial.planetGone===s.key?{...sc,noBody:true}:sc;
- for(const p of [trial.P,...(trial.escorts||[]).map(e=>e.pos)]){const b=Array.isArray(p)?R.sceneJumpBarred(scene,p):null;if(b)return b;}return null;}
+ for(const p of [trial.P,...(trial.escorts||[]).map(e=>e.pos),...trialAlliesAlong().map(u=>trialBattleWorld(u))]){const b=Array.isArray(p)?R.sceneJumpBarred(scene,p):null;if(b)return b;}return null;}
+// 2026-12-04 X-3 (regression review): the ships of our side in the trial's battle that leave with the flown ship (spaceDepartEscorts) are
+// judged by the bar as well, as the fleet game judges every ship of a group; and they leave only once the burst has begun (trialJumpStep),
+// not while the jump is held or charging, and come back where they were when it is cancelled or cut short. Where a ship of the battle is,
+// in the trial's space: B.O + B.E·pos (its true place: spaceWorld adds the drawing's lead within a step).
+function trialAlliesAlong(){const B=trial.battle;return !B?.b||B.result||trial.rts?[]:B.b.units.filter(u=>u.team===0&&!u.manual&&!u.dead&&!u.absent&&!u.warp&&Array.isArray(u.pos));}
+function trialBattleWorld(u){const B=trial.battle;return tv.add(B.O,trialApply(B.E,u.pos));}
 // 2026-12-04 X-3: the departure's emergency stop of the fleet game (Rts departureFoe, emergencyDepartureStop; docs/space-hyperspace-spec-2026-11-30.md
 // 「離脱の側の緊急停止」, handoff 2026-11-20 §4.5). As the burst begins, each ship (the flown ship, each escort) looks along the jump line for a ship
 // of another side within HYPER_SPACE.corridor (±15 km ★) ahead of it, at its true place; with one, HYPER_SPACE.cancelAfter (0.5 s ★) into the
@@ -9587,24 +9594,41 @@ function trialJumpBar(){if(trial.rts){const w=trial.rts.w,u=w?.units?.get(trial.
 // whose way is clear has its burst undone and refunded where it began. The jump is off; it has to be ordered again. Not in the fleet
 // battle's pilot view (trial.rts), whose ships the fleet game moves.
 function trialDepartureFoe(from,dir){const B=trial.battle;if(!B?.b||trial.rts||!Array.isArray(from))return null;const H=R.HYPER_SPACE;let best=null;
- for(const u of B.b.units){if(u.team===0||u.manual||u.dead||u.absent||u.warp)continue;const r=tv.sub(spaceWorld(u),from),t=tv.dot(r,dir);if(!(t>0))continue;const lat=tv.len(tv.sub(r,tv.scale(dir,t)));if(lat<=H.corridor&&(!best||t<best.t))best={t,lat,id:u.id};}
+ for(const u of B.b.units){if(u.team===0||u.manual||u.dead||u.absent||u.warp)continue;const r=tv.sub(trialBattleWorld(u),from),t=tv.dot(r,dir);if(!(t>0))continue;const lat=tv.len(tv.sub(r,tv.scale(dir,t)));if(lat<=H.corridor&&(!best||t<best.t))best={t,lat,id:u.id};}
  return best;}
 function trialDepartureBlock(dir){const foes=new Map();for(const [key,pos] of [['me',trial.P],...(trial.escorts||[]).map(e=>[e,e.pos])]){const f=trialDepartureFoe(pos,dir);if(f)foes.set(key,{...f,from:pos.slice()});}return foes.size?{at:R.HYPER_SPACE.cancelAfter,foes}:null;}
+// X-3 (physics and regression reviews 2026-12-04): a ship stopped on a line that runs through the ship in its way (within their two half
+// widths across the line, as Rts emergencyDepartureStop judges it) runs into it: both take, once, the blow of a collision at
+// HYPER_SPACE.impact (400 m/s ★; handoff 2026-11-20 §4.5「完全にかち合う艦は衝突して損害を受ける」) where they meet, as C.hullImpact counts
+// a collision (the fleet game's hyperImpact in Rts moveShips). The hulls are then pushed apart by the trial's own collisions: the flown
+// ship's by the battle's (C.hullCollide → spaceBump); an escort meets no ship of the battle in the trial (as before) and keeps station again.
+// u: the stopped ship's unit; w, f: its place and heading in the trial's space.
+function trialHyperImpact(u,w,f,foe){
+ const B=trial.battle;if(!u?.p||!foe||foe.dead||!B?.b)return 0;
+ const p=trialApplyT(B.E,tv.sub(w,B.O)),h=trialApplyT(B.E,f),keep=u===B.me?null:{pos:u.pos,yaw:u.yaw};u.pos=p;u.yaw=Math.atan2(h[2],h[0]);
+ const c={a:u,z:foe,point:tv.scale(tv.add(p,foe.pos),.5),vn:R.HYPER_SPACE.impact,ma:C.hullMass(u),mz:C.hullMass(foe)},iu=C.combatIncoming(),iz=C.combatIncoming(),tt=C.hullImpact(iu,u,foe,c)+C.hullImpact(iz,foe,u,c);
+ const ctx={time:B.b.time||0,damage:SPACE_RULES.damage??1,rand:Math.random,scene:()=>({units:B.b.units||[],missiles:B.b.missiles||[]}),ev:(x,text)=>spaceLog(text,x),sunk:(x,why)=>spaceLog(`撃沈（${why}）`,x),out:(x,why)=>spaceLog(`戦闘不能（${why}）`,x)};
+ C.combatResolve(ctx,u,iu,SPACE_RULES.step,C.fleetSystems(u));C.combatResolve(ctx,foe,iz,SPACE_RULES.step,C.fleetSystems(foe));
+ if(keep)Object.assign(u,keep);return tt;
+}
 function trialEmergencyDeparture(j){
  const H=R.HYPER_SPACE,unit=trialSystemsUnit(),foes=j.block.foes;let first=null;
- const stop=(u,f,set)=>{set(tv.add(f.from,j.dir,f.t),tv.scale(j.dir,H.residual));if(u){u.hyperE=0;delete u.hyperBurst;const h=C.heatOf(u);if(h&&h.qJ<h.capacityJ*H.heat)C.shipHeatAdd(u,h.capacityJ*H.heat-h.qJ,null,'hyper-emergency');}first=first||f;};
+ const half=q=>(q.p.width||q.p.len*.4)/2;
+ const stop=(u,f,set)=>{const w=tv.add(f.from,j.dir,f.t);set(w,tv.scale(j.dir,H.residual));if(u){u.hyperE=0;delete u.hyperBurst;const h=C.heatOf(u);if(h&&h.qJ<h.capacityJ*H.heat)C.shipHeatAdd(u,h.capacityJ*H.heat-h.qJ,null,'hyper-emergency');
+   const foe=trial.battle?.b?.units.find(x=>x.id===f.id);if(u.p&&foe?.p&&!foe.dead&&f.lat<=half(foe)+half(u))f.impact=trialHyperImpact(u,w,j.dir,foe);}first=first||f;};
  const undo=(u,b,from,set)=>{if(!b)return;C.hyperspaceBurstRefund(u,b);set(Array.isArray(from)?from.slice():null,b.startVelocity.slice());if(u?.hyperBurst===b)delete u.hyperBurst;};
  const me=foes.get('me'),setMe=(P,V)=>{if(P)trial.P=P;trial.V=V;};
  if(me&&j.burst)stop(unit,me,setMe);else undo(unit,j.burst,j.burstFrom,setMe);
  trial.vf=tv.dot(trial.V,trialCol(trial.R,0));if(unit)unit.velocity=trial.battle?.E?trialApplyT(trial.battle.E,trial.V):trial.V.slice();
  for(const e of trial.escorts||[]){const eu=escortSystemsUnit(e),f=foes.get(e),set=(P,V)=>{if(P)e.pos=P;e.V=V;};if(f&&e.burst)stop(eu,f,set);else undo(eu,e.burst,e.burstFrom,set);e.burst=null;e.burstFrom=null;e.stretch=1;}
+ if(j.departed&&trial.battle?.b)for(const u of trial.battle.b.units)if(j.departed.includes(u.id)&&!u.dead){u.absent=false;u.hidden=false;delete u.depart;}/* the ships of our side that had begun to leave are back where they were (their way not judged: they leave with the flown ship) */
  trial.jump=null;trial.navigation=null;if(trial.battle?.jumpCarry)trialTargetsRestore(false)/* the trial's targets come back, as on a cancel */;
  toast(first?`離脱の進路上の艦隊に当たり、突入を中止して緊急停止（蓄熱 ${Math.round(H.heat*100)}%）`:'離脱の進路上に艦隊があり、突入を取り消し');
 }
 function trialHyperspaceReadiness(){
  const unit=trialSystemsUnit(),dir=trial.jump?.dir||trialCol(trial.R,0),status=C.hyperspaceReadiness(unit,trial.V,dir,{forwardDirection:trialCol(trial.R,0),hyperClass:trialHyperClass(),requireCharge:true}),escorts=(trial.escorts||[]).map(e=>C.hyperspaceReadiness(escortSystemsUnit(e),e.V,dir,{forwardDirection:e.f||trialCol(e.R,0),hyperClass:e.p?.hyperClass??e.p?.hyper,requireCharge:true})),waiting=escorts.find(e=>!e.ready);
  const out=!status.ready?{...status,escorts}:waiting?{...waiting,escorts,escort:true}: {...status,escorts},bar=trial.jump?.burst?null:trialJumpBar()/* X-3 */;
- const foeAhead=trial.jump?.burst?null:trialDepartureFoe(trial.P,dir)/* X-3: told before the burst (the fleet game's departureWarning) */;
+ const foeAhead=trial.jump?.burst?null:[trial.P,...(trial.escorts||[]).map(e=>e.pos)].map(p=>trialDepartureFoe(p,dir)).find(Boolean)||null/* X-3: told before the burst along each ship's line (the fleet game's departureWarning) */;
  return bar?{...out,ready:false,reason:out.reason||bar,barred:bar,foeAhead}:{...out,foeAhead};
 }
 function trialJump(dest){
@@ -9615,7 +9639,7 @@ function trialJump(dest){
  const plan=Galaxy.itinerary(trial.sysKey,dest);if(!plan?.segments.length){toast('航路がありません');return;}trial.navigation={version:1,final:dest,stop:plan.next,remaining:plan.stops.slice(1),waiting:false};dest=plan.next;
  spaceCineEnd();trial.jump={phase:'spool',t:0,priorThrottle:C.clamp(trialThrottleCommand(),0,1),dest,final:plan.final,from:trial.sysKey,tunnel:trialJumpSecs(hc,trial.sysKey,dest),dir:trialCol(trial.R,0)};
  trialMapShow(false);const way=Galaxy.path(trial.sysKey,dest);toast(`ハイパードライブ起動 — ${SYSTEMS[dest].name}へ（超空間 ${trialDurText(trial.jump.tunnel)}${way&&way.legs.length>1?`・${way.legs.length - 1} 星系経由`:''}）`);
- if(trial.battle&&!trial.battle.result)spaceDepartEscorts();
+ /* X-3 (regression review 2026-12-04): the ships of our side in the battle leave as the burst begins (trialJumpStep), not here: a jump held by the bar or still charging took them away, and a cancel left them gone */
 }
 // Seconds left in the tunnel (known for a flight; for a ship followed in a
 // fleet battle, set once its group reaches the far end).
@@ -9674,7 +9698,7 @@ function trialJumpStep(dt){
   if(j.readiness.reason==='hyper-unpowered')return;
  }
  j.t+=dt;j.age=(j.age||0)+dt;const next=p=>{j.phase=p;j.t=0;if(p==='exit')j.exit0=j.age;};
- if(j.phase==='spool'){if(!j.follow&&j.t>=JUMP.spool&&j.readiness?.ready){next('enter');j.burst=C.hyperspaceBurstStart(trial.V,j.dir,C.motionMassKg(unit?.p));j.burstFrom=trial.P.slice();if(unit)unit.hyperBurst=j.burst;for(const e of trial.escorts||[]){e.burst=C.hyperspaceBurstStart(e.V,j.dir,C.motionMassKg(e.p));e.burstFrom=Array.isArray(e.pos)?e.pos.slice():null;}trial.w=[0,0,0];j.block=trialDepartureBlock(j.dir)/* X-3 */;}}
+ if(j.phase==='spool'){if(!j.follow&&j.t>=JUMP.spool&&j.readiness?.ready){next('enter');j.burst=C.hyperspaceBurstStart(trial.V,j.dir,C.motionMassKg(unit?.p));j.burstFrom=trial.P.slice();if(unit)unit.hyperBurst=j.burst;for(const e of trial.escorts||[]){e.burst=C.hyperspaceBurstStart(e.V,j.dir,C.motionMassKg(e.p));e.burstFrom=Array.isArray(e.pos)?e.pos.slice():null;}trial.w=[0,0,0];j.block=trialDepartureBlock(j.dir)/* X-3 */;if(trial.battle&&!trial.battle.result)j.departed=spaceDepartEscorts()/* X-3: they go as the burst begins */;}}
  else if(j.phase==='accel'){if(j.follow&&j.t>=JUMP.accel)next('enter');}
  else if(j.phase==='enter'){
   if(!j.follow&&!j.burst){next('spool');return;}
@@ -10893,7 +10917,7 @@ function spaceCineStart(){
 }
 function spaceCineEnd(){const k=trial.cine;if(!k)return;trial.cine=null;if(view)Object.assign(view.cam,k.save);$('#trialHud')?.classList.remove('cine');}
 // v20.6 The escorts jump one after another (the smallest first), not all at once: each waits its turn (depart.t below 0).
-function spaceDepartEscorts(){const B=trial.battle,us=B.b.units.filter(u=>u.team===0&&!u.manual&&!u.dead&&!u.absent).sort((a,b)=>(a.p.len||0)-(b.p.len||0)),gap=us.length>1?Math.min(.6,2.4/(us.length-1)):0;us.forEach((u,i)=>{u.depart={t:-i*gap};});}
+function spaceDepartEscorts(){const B=trial.battle,us=B.b.units.filter(u=>u.team===0&&!u.manual&&!u.dead&&!u.absent).sort((a,b)=>(a.p.len||0)-(b.p.len||0)),gap=us.length>1?Math.min(.6,2.4/(us.length-1)):0;us.forEach((u,i)=>{u.depart={t:-i*gap};});return us.map(u=>u.id);}
 function spaceWithdraw(){const B=trial.battle;B.result={kind:'withdrew',dest:trial.jump?.dest};B.left=true;trial.targets=[];}
 function spaceEnd(kind,why){const B=trial.battle;if(B.result)return;if(B.patrol&&patrolBattleEnd(kind))return;B.result={kind,fate:B.me.fate,why:why??B.me.out};trial.fire=trial.fireKey=false;if(!trial.jump)setTimeout(spaceShowResult,kind==='win'?1500:2600);}
 function spaceLog(text,u){const B=trial.battle;if(!B)return;const who=!u?'':u.manual?'自艦：':(u.team?'敵 ':'友 ')+shipShort(u.name)+'：';B.ticker.push({t:B.b.time,text:who+text});if(B.ticker.length>40)B.ticker.shift();}

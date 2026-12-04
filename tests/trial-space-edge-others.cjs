@@ -42,6 +42,9 @@ test('an escort past the edge is held there; not during a jump, not in the fleet
  run(`trial.escorts=[{pos:[${R0+3000},0,0],V:[100,0,-40]},{pos:[${R0-3000},0,0],V:[100,0,0]}];trialSpaceHoldEscorts();`);
  const es=run('trial.escorts');near(es[0].pos,[R0,0,0],'at the edge');near(es[0].V,[0,0,-40],'outward speed lost');near(es[1].pos,[R0-3000,0,0],'inside: untouched');
  run(`trial.escorts=[{pos:[${R0+3000},0,0],V:[100,0,0]}];trial.jump={phase:'enter'};trialSpaceHoldEscorts();`);assert.equal(run('trial.escorts[0].pos[0]'),R0+3000,'a jump carries them out (the burst)');
+ // physics review 2026-12-04: while the drives charge (the spool) they are held, as the flown ship is; only the burst on carries them out
+ run(`trial.escorts=[{pos:[${R0+3000},0,0],V:[100,0,0]}];trial.jump={phase:'spool'};trialSpaceHoldEscorts();`);assert.equal(run('trial.escorts[0].pos[0]'),R0,'held while the drives charge');
+ for(const ph of ['tunnel','exit','brake','arrive']){run(`trial.escorts=[{pos:[${R0+3000},0,0],V:[100,0,0]}];trial.jump={phase:'${ph}'};trialSpaceHoldEscorts();`);assert.equal(run('trial.escorts[0].pos[0]'),R0+3000,ph+': placed by the jump about the flown ship');}
  run(`trial.jump=null;trial.rts={};trialSpaceHoldEscorts();trial.battle={b:{units:[{id:'x',team:1,pos:[${R0*2},0,0],velocity:[0,0,0]}]},O:[0,0,0],E:[1,0,0,0,1,0,0,0,1],acc:0};trialSpaceHoldBattle();`);
  assert.equal(run('trial.escorts[0].pos[0]'),R0+3000,'the fleet battle\'s pilot view: its own space');assert.equal(run('trial.battle.b.units[0].pos[0]'),R0*2);
 });
