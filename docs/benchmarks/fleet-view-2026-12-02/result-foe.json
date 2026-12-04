@@ -1,0 +1,179 @@
+{
+ "errors": [],
+ "steps": [
+  {
+   "at": "before",
+   "time": 6,
+   "battle": false,
+   "own": 3,
+   "foes": [],
+   "marks": [
+    "uu8:友 インヴィクタ · 15 km",
+    "uu10:友 フォルティス · 15 km"
+   ],
+   "ink": 0,
+   "specCam": "fleet",
+   "result": false
+  },
+  {
+   "at": "enemy 400 km off, 6 s",
+   "time": 9.8,
+   "battle": true,
+   "own": 3,
+   "foes": [
+    {
+     "id": "u13",
+     "stage": 0,
+     "dist": 400
+    },
+    {
+     "id": "u14",
+     "stage": 0,
+     "dist": 400
+    }
+   ],
+   "marks": [
+    "uu8:友 インヴィクタ · 15 km",
+    "uu10:友 フォルティス · 15 km"
+   ],
+   "ink": 0,
+   "specCam": "fleet",
+   "result": false
+  },
+  {
+   "at": "enemy 30 km off, 8 s",
+   "time": 14,
+   "battle": true,
+   "own": 3,
+   "foes": [
+    {
+     "id": "u13",
+     "stage": 2,
+     "dist": 30
+    },
+    {
+     "id": "u14",
+     "stage": 2,
+     "dist": 30
+    }
+   ],
+   "marks": [
+    "uu8:友 インヴィクタ · 15 km",
+    "uu10:友 フォルティス · 15 km",
+    "qs4:友 第1迎撃中隊 12機 · 14 km",
+    "qs5:友 第2迎撃中隊 12機 · 14 km",
+    "qs6:友 第3迎撃中隊 12機 · 15 km",
+    "qs7:友 第4戦闘中隊 12機 · 15 km"
+   ],
+   "ink": 0,
+   "specCam": "fleet",
+   "result": false
+  },
+  {
+   "at": "pulled back to 90 km",
+   "time": 15,
+   "battle": true,
+   "own": 3,
+   "foes": [
+    {
+     "id": "u13",
+     "stage": 2,
+     "dist": 30
+    },
+    {
+     "id": "u14",
+     "stage": 3,
+     "dist": 30
+    }
+   ],
+   "marks": [
+    "uu8:友 インヴィクタ · 67 km",
+    "uu10:友 フォルティス · 67 km",
+    "uu13:敵 未確認 · 約 80 km",
+    "uu14:敵 未確認 · 約 81 km",
+    "qs4:友 第1迎撃中隊 12機 · 66 km",
+    "qs5:友 第2迎撃中隊 12機 · 66 km",
+    "qs6:友 第3迎撃中隊 12機 · 67 km",
+    "qs7:友 第4戦闘中隊 12機 · 67 km"
+   ],
+   "ink": 269,
+   "specCam": "fleet",
+   "result": false
+  },
+  {
+   "at": "window",
+   "time": 16,
+   "battle": true,
+   "own": 3,
+   "foes": [
+    {
+     "id": "u13",
+     "stage": 3,
+     "dist": 30
+    },
+    {
+     "id": "u14",
+     "stage": 3,
+     "dist": 30
+    }
+   ],
+   "marks": [
+    "uu8:友 インヴィクタ · 67 km",
+    "uu10:友 フォルティス · 67 km",
+    "uu13:敵 未確認 · 約 80 km",
+    "uu14:敵 未確認 · 約 81 km",
+    "qs4:友 第1迎撃中隊 12機 · 66 km",
+    "qs5:友 第2迎撃中隊 12機 · 66 km",
+    "qs6:友 第3迎撃中隊 12機 · 66 km",
+    "qs7:友 第4戦闘中隊 12機 · 67 km"
+   ],
+   "ink": 1112,
+   "specCam": "fleet",
+   "result": false
+  },
+  {
+   "at": "attack ordered",
+   "time": 17.5,
+   "battle": true,
+   "own": 3,
+   "foes": [
+    {
+     "id": "u13",
+     "stage": 3,
+     "dist": 30
+    },
+    {
+     "id": "u14",
+     "stage": 4,
+     "dist": 30
+    }
+   ],
+   "marks": [
+    "uu8:友 インヴィクタ · 67 km",
+    "uu10:友 フォルティス · 67 km",
+    "uu13:敵 未確認 · 約 80 km",
+    "uu14:敵 レバレッジ · 81 km",
+    "qs4:友 第1迎撃中隊 12機 · 66 km",
+    "qs5:友 第2迎撃中隊 12機 · 66 km",
+    "qs6:友 第3迎撃中隊 12機 · 66 km",
+    "qs7:友 第4戦闘中隊 12機 · 66 km"
+   ],
+   "ink": 1026,
+   "specCam": "fleet",
+   "result": false
+  }
+ ],
+ "placed": {
+  "g": "g12",
+  "n": 2
+ },
+ "placed2": {
+  "g": "g12",
+  "n": 2
+ },
+ "attack": {
+  "button": true,
+  "mark": "uu13",
+  "order": "{\"type\":\"attack\",\"target\":\"u13\",\"dir\":null}"
+ }
+}

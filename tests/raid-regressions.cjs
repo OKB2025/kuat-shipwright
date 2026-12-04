@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
 const run=code=>vm.runInContext(code,context);
 run(`
 function scenario(){
@@ -26,3 +26,14 @@ test('recalling a raid keeps combat active and resolves fired missiles',()=>{
 });
 test('a missile progresses after the last raiding squadron leaves',()=>{const r=run(`(()=>{const a=firstMissile(),life=a.m.life,id=a.m.id;for(const s of a.w.squads.values())if(s.side===0&&s.sys===a.to){s.sys=null;s.state='raidBack';}Rts.tick(a.w,.25);const m=a.w.missiles.find(m=>m.id===id);return !m||m.life<life;})()`);assert.equal(r,true);});
 test('missiles whose targets leave the system are discarded',()=>{assert.equal(run(`(()=>{const a=firstMissile(),id=a.m.id;a.enemy.sys=null;Rts.tick(a.w,.25);return a.w.missiles.some(m=>m.id===id);})()`),false);});
+// 2026-12-02 A wing on its own hyperdrive leaves from its carrier's place and is barred where a ship is (the primary's side of a moon's
+// scene; 80 km and below): docs/space-hyperspace-spec-2026-11-30.md §5.
+test('a raid is barred where its carrier could not jump: the primary\'s side at Yavin, low altitude; elsewhere the bar is not the reason',()=>{
+ const r=run(`(()=>{const designs=['mc80home','imperial'].map(k=>JSON.parse(JSON.stringify(YardFleetData.designs[k])));
+  const w=Rts.createWorld({mode:'test',region:'yavin',seed:13,designs,sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'mc80home',air:[{craft:'xwing',n:12}]}],[{design:'imperial'}]]});
+  const home=[...w.units.values()].find(u=>u.side===0),wing=[...w.wings.values()][0],sys=w.sector.systems.findIndex(s=>s.gal==='yavin'),edge=w.sector.edges[w.sector.systems[sys].links[0]],to=edge.a===sys?edge.b:edge.a,sc=Rts.systemScene(w,sys);
+  home.sys=sys;w.groups.get(home.group).sys=sys;home.velocity=[0,0,0];home.warp=null;home.jump=null;const at=p=>{home.pos=p;const c=Rts.raidCheck(w,wing.id,to);return {ok:c.ok,barred:c.barred||null,why:c.why||null};};
+  return {dir:sc.parentDir,toward:at([sc.parentDir[0]*3e5,0,sc.parentDir[2]*3e5]),away:at([-sc.parentDir[0]*3e5,0,-sc.parentDir[2]*3e5]),low:at([-sc.parentDir[0]*1e3,sc.center[1]+sc.bodyRadius+5e4,-sc.parentDir[2]*1e3])};})()`);
+ assert.ok(r.dir,'Yavin has its gas giant to one side');assert.equal(r.toward.ok,false);assert.equal(r.toward.barred,'primary-side');assert.match(r.toward.why,/主星の側/);
+ assert.equal(r.away.barred,null,'not barred on the far side: '+JSON.stringify(r.away));assert.equal(r.low.ok,false);assert.equal(r.low.barred,'low-altitude');
+});

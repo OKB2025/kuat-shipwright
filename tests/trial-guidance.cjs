@@ -2,7 +2,7 @@
 // 「とりあえず数式を入れて動かせるようにして、試験は別のAIで空戦を回す形」). Off by default (the game never sets KS_GUIDANCE).
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));
-function runtime(extra={}){const cx=vm.createContext({console:{log(){},warn(){},error:console.error},...extra});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});return vm.runInContext('Core',cx);}
+function runtime(extra={}){const cx=vm.createContext({console:{log(){},warn(){},error:console.error},...extra});for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});return vm.runInContext('Core',cx);}
 const prof=C=>{const s=C.buildDesign('craft_tie_ln');return JSON.parse(JSON.stringify(C.fleetProfile(C.computeStats(s),s.name,s)));};
 // One round fired along +x at a target 3 km ahead and 1 km to the side, crossing at 200 m/s; returns the round after one step.
 function step(C,kind){const P=prof(C),a=C.fleetUnit('a',P.key||'craft_tie_ln',P,0),t=C.fleetUnit('t',P.key||'craft_tie_ln',P,1);a.pos=[0,0,0];t.pos=[3000,0,1000];t.velocity=[0,0,-200];a.velocity=[0,0,0];t.velocity=[0,0,-200];

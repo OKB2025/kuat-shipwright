@@ -2,7 +2,7 @@
 // for less power than the internal converter at a craft's heat and for the same power at a ship's heat.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console,performance});
-for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx),near=(a,b,rel=1e-9)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*rel,`${a} != ${b}`);
 test('the wing coefficient is 0.005 up to 2e18 W, 0.015 from 2e20 W and a straight line in log10 between',()=>{
  const c=C.HEAT.wingPowerCurve;assert.deepEqual(JSON.parse(JSON.stringify(c)),{lowW:2e18,highW:2e20,low:.005,high:.015});assert.equal(c.high,C.HEAT.disPowerK.hdis,'at ship scale a wing costs what the internal converter costs');

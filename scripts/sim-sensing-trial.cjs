@@ -13,7 +13,7 @@ const OUT = process.argv[2], SCENE_ARG = process.argv[3] || 'all', RUNS = +(proc
 if (!OUT) { console.error('使い方: node scripts/sim-sensing-trial.cjs <出力先フォルダ> [場面=all] [回数=5]'); process.exit(2); }
 const PAR = Math.max(1, +(process.env.KS_PAR || 1)), WORKER = process.env.KS_WORKER === '1', v8 = require('node:v8');
 const cx = vm.createContext({console: {log() {}, warn() {}, error: console.error}});
-for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), cx, {filename: f});
+for (const f of ['data/reference.js', 'data/imperial2.js','data/user-examples.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), cx, {filename: f});
 const C = vm.runInContext('Core', cx), F = vm.runInContext('YardFleetData', cx);
 
 // ====================================================================================================

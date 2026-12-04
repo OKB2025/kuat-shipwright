@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const E=require('../scripts/arquitens-engine-evidence.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console,performance});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
 const C=vm.runInContext('Core',cx),plain=value=>JSON.parse(JSON.stringify(value)),near=(a,b,label)=>assert.ok(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=Math.max(1,Math.abs(a),Math.abs(b))*1e-9,label+': '+a+' != '+b);
 const podFor=new Map([[78,49],[80,54],[82,59]]),oldFile=path.join(root,'assets/source/ship-example-blueprints/arquitens.json.gz');
 function nozzlePose(ship){return plain(ship.parts.filter(p=>p.k==='engine').map(p=>{const a=C.engineAppearance(p);return {id:p.id,d:p.d,dir:p.dir,mouth:C.add(p.c,C.mul(C.norm(p.dir),C.partDims(p).l/2)),appearance:Object.fromEntries(['skinAsset','skinAnchor','skinDiameter','skinAxial','nozzleLength','bodyLength','engineLength'].filter(k=>a[k]!=null).map(k=>[k,a[k]]))};}));}

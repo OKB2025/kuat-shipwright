@@ -4,7 +4,7 @@
 // head of tests/ship-launcher-rounds.cjs. Cell count, magazine, cycle, mass, power and geometry checks are unchanged.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
 const C=vm.runInContext('Core',cx),plain=v=>JSON.parse(JSON.stringify(v)),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
 function fixture(depth=20){const s=C.newShip({L:100,W:60,H:depth,assembly:true},'Ship launcher core');s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:0,cit:0};const host=C.placePart(s,'struct',[50,depth/2,0],[90,60,depth],{form:'box'},false);return{s,host};}
 function placed(s,options={},z=0){const r=C.placeFit(s,'shipMsl',[50,s.hull.H,z],[0,1,0],0,false,options);assert.ok(!r.err,r.err);return r.fit;}

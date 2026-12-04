@@ -14,7 +14,7 @@ const stable=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object
 function sourceHashes(root){return Object.fromEntries(SOURCE_FILES.map(file=>[file,sha(fs.readFileSync(path.join(root,file)))]));}
 function loadRuntime(root,{engine=false}={}){
  const context=vm.createContext({console,performance,...(engine?{setTimeout,clearTimeout,structuredClone,URL}:{})});
- for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js',...(engine?['js/gfx.js','js/engine.js']:[])])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
+ for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js'/* 2026-12-02 the user's designs the builds read: a file of the tools, not of the game */,'data/fleet.js','js/core.js',...(engine?['js/gfx.js','js/engine.js']:[])])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
  return vm.runInContext(engine?'({C:Core,R:Rts,data:YardFleetData,E:YardEngine})':'({C:Core,R:Rts,data:YardFleetData})',context);
 }
 function exampleKeys(C,data){return Object.keys(data.designs).filter(key=>C.DESIGNS[key]&&!C.SHIP_EXAMPLES[key]?.craft&&!key.startsWith('craft_')).sort();}

@@ -4,7 +4,7 @@
 // CRAFT_HIT.kill; a ship's point defence downs craft at the missiles' rate, a channel's share for each flight in reach).
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),{test}=require('node:test');
 const root=process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
-for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx),F=vm.runInContext('YardFleetData',cx),plain=x=>JSON.parse(JSON.stringify(x));
 const profiles=new Map(),craftP=k=>{if(!profiles.has(k)){const s=C.buildDesign(k),S=C.computeStats(s);profiles.set(k,plain(C.fleetProfile(S,s.name,s)));}return plain(profiles.get(k));};
 const craft=(id,key,team)=>C.fleetUnit(id,key,craftP(key),team),ship=(id,key,team)=>C.fleetUnit(id,key,plain(F.designs[key].p),team);

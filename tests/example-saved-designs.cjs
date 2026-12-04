@@ -29,7 +29,7 @@ const REF_HASHES=Object.fromEntries(['data/reference.js','data/imperial2.js'].ma
 const modelPrefix=C=>'m'+C.profileModelKey()+'.r'+REF_HASHES['data/reference.js'].slice(0,16)+'.i'+REF_HASHES['data/imperial2.js'].slice(0,16)+'.d';
 function engine({idb=null,stamp='0123456789abcdef0123',reads=[],readAsset=null,refs=REF_HASHES}={}){
  const cx=vm.createContext({console,performance,setTimeout,clearTimeout,structuredClone,importScripts(){},...(idb?{indexedDB:idb}:{}),KS_SOURCE_STAMP:stamp,KS_SOURCE_SHA256:refs,...reader(root,{reads,read:readAsset})});
- for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(read(f),cx,{filename:f});
+ for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(read(f),cx,{filename:f});
  const source=read('js/engine.js');vm.runInContext(source.slice(0,source.indexOf('/* Interface-side connection')),cx,{filename:'js/engine.js'});
  const {C,E,D}=vm.runInContext('({C:Core,E:YardEngine,D:YardFleetData})',cx),pending=[],calls={build:0,stats:0};
  const computeStats=C.computeStats;C.buildDesign=()=>{calls.build++;throw Error('buildDesign is an authoring tool');};C.computeStats=(...a)=>{calls.stats++;return computeStats(...a);};

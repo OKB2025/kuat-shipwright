@@ -10,7 +10,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const {figuresDigest,figuresDiff}=require('./helpers/figures-digest.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
 const C=vm.runInContext('Core',context),recorded=JSON.parse(fs.readFileSync(path.join(__dirname,'helpers','example-figures.json'),'utf8')).ships;
 const only=(process.env.KS_FIGURES_KEYS||'').split(',').filter(Boolean),keys=Object.keys(recorded).filter(k=>!only.length||only.includes(k));
 

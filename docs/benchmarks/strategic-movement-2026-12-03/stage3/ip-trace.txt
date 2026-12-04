@@ -1,0 +1,20 @@
+tie_ln  target still  bow  | turns out 1 | phases 0f 13g 46r 57e 60g 161r 177e 181rt | runs 2 | max turn rate in flight 0.523 of 0.523
+tie_ln  target still  port | turns out 2 | phases 0f 13g 104r 119e 122g 220r 236e 239rt | runs 2 | max turn rate in flight 0.523 of 0.523
+tie_ln  target 75 m/s bow  | turns out 2 | phases 0f 13g 107r 139e 151g 238r 265e 269rt | runs 2 | max turn rate in flight 0.523 of 0.523
+tie_ln  target 75 m/s port | turns out 1 | phases 0f 13g 46r 84e 84g 209r 243e 246rt | runs 2 | max turn rate in flight 0.523 of 0.523
+xwing   target still  bow  | turns out 1 | phases 0f 14g 49r 61e 64g 162r 180e 184rt | runs 2 | max turn rate in flight 0.491 of 0.491
+xwing   target still  port | turns out 2 | phases 0f 14g 106r 120e 124g 221r 238e 242rt | runs 2 | max turn rate in flight 0.491 of 0.491
+xwing   target 75 m/s bow  | turns out 2 | phases 0f 14g 145r 180e 187g 299r 335e 342rt | runs 2 | max turn rate in flight 0.491 of 0.491
+xwing   target 75 m/s port | turns out 2 | phases 0f 14g 189r 226e 230g 369r 406e 410rt | runs 2 | max turn rate in flight 0.491 of 0.491
+ywing   target still  bow  | turns out 1 | phases 0f 15g 58r 74e 79g 192r 212e 218rt | runs 2 | max turn rate in flight 0.202 of 0.202
+ywing   target still  port | turns out 2 | phases 0f 15g 118r 137e 141g 253r 274e 278rt | runs 2 | max turn rate in flight 0.202 of 0.202
+ywing   target 75 m/s bow  | turns out 2 | phases 0f 15g 226r 273e 303g 481r 528e 560rt | runs 2 | max turn rate in flight 0.202 of 0.202
+ywing   target 75 m/s port | turns out 3 | phases 0f 15g 221r 270e 270g 509r 558e 558g | runs 2 | max turn rate in flight 0.202 of 0.202
+bwing   target still  bow  | turns out 1 | phases 0f 15g 61r 79e 85g 205r 226e 232rt | runs 2 | max turn rate in flight 0.447 of 0.447
+bwing   target still  port | turns out 2 | phases 0f 15g 124r 145e 150g 269r 291e 296rt | runs 2 | max turn rate in flight 0.447 of 0.447
+bwing   target 75 m/s bow  | turns out 2 | phases 0f 15g 248r 299e 338g 553r | runs 1 | max turn rate in flight 0.447 of 0.447
+bwing   target 75 m/s port | turns out 3 | phases 0f 15g 245r 298e 306g 505r 559e 567g | runs 2 | max turn rate in flight 0.447 of 0.447
+awing   target still  bow  | turns out 2 | phases 0f 12g 41r 50e 53g 151r 163e 167g 253r 267e 271rt | runs 3 | max turn rate in flight 0.489 of 0.489
+awing   target still  port | turns out 3 | phases 0f 12g 97r 112e 115g 205r 218e 221g 310r 323e 327rt | runs 3 | max turn rate in flight 0.489 of 0.489
+awing   target 75 m/s bow  | turns out 4 | phases 0f 12g 94r 122e 129g 201r 221e 225g 307r 331e 335g 414r 434e 438rt | runs 4 | max turn rate in flight 0.489 of 0.489
+awing   target 75 m/s port | turns out 2 | phases 0f 12g 40r 72e 73g 176r 204e 205g 303r 331e 334rt | runs 3 | max turn rate in flight 0.489 of 0.489

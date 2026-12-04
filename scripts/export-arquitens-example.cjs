@@ -2,7 +2,7 @@
 // Export the native example through the same builder and save format as the game.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),crypto=require('node:crypto'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),output=path.resolve(process.argv[2]||'/tmp/arquitens-native'),cx=vm.createContext({console,performance});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
 const {C,R,D}=vm.runInContext('({C:Core,R:Rts,D:YardFleetData.designs})',cx);
 const begin=performance.now(),ship=C.buildDesign('arquitens'),built=performance.now(),stats=C.computeStats(ship),computed=performance.now(),profile=C.fleetProfile(stats,ship.name,ship),blueprint=C.serialize(ship);
 const structures=ship.parts.filter(p=>p.k==='struct');

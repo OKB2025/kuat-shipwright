@@ -1,7 +1,7 @@
 const drawAsset=k=>G.turretRenderAsset(C.FITS[k]?.asset||k).asset;
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),crypto=require('node:crypto'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console,performance:{now:()=>0}});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
 const {C,G}=vm.runInContext('({C:Core,G:Gfx})',cx),plain=v=>JSON.parse(JSON.stringify(v)),near=(a,b,e=.003)=>assert.ok(Math.abs(a-b)<=e,`${a} != ${b}`),vector=(a,b,e)=>a.forEach((v,i)=>near(v,b[i],e));
 const FAMILY=[['single40','family_single40',1,40],['quad40Ion','family_quad40_ion',4,40],['twin40Dome','family_twin40_dome',2,40],['twin40','family_twin40_box',2,40],['triple40','family_triple40',3,40],['oct40','isd_heavy_octuple',8,40],['refVen','ven_turret70_native',2,70],['triple70','family_triple70',3,70],['quad70Side','family_quad70_side',4,70]];
 const fit=(k,extra={})=>({id:1,k,p:[40,18,-11],a:k==='quad70Side'?4:2,ped:0,base:0,low:0,float:false,...extra});

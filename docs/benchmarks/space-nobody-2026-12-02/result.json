@@ -1,0 +1,44 @@
+{
+ "errors": [],
+ "steps": [
+  {
+   "head": "CR-90 Trial · Kuat Orbit · Shipyard Ring T+0:00 Speed 0 m/s Heading 090° Altitude 180.0 km Pitch +0.0° Roll 0.",
+   "sys": "kuat",
+   "on": true,
+   "warn": "",
+   "dist": 5380,
+   "battle": false
+  },
+  {
+   "head": "CR-90 Trial · Terminus Deep Space T+0:01 Speed 0 m/s Heading 090° Altitude — Pitch +0.0° Roll 0.0° Star Map Fo",
+   "sys": "terminus",
+   "on": true,
+   "warn": "",
+   "dist": 5340,
+   "battle": false
+  },
+  {
+   "head": "CR-90 Trial · Kaliida Nebula Deep Space T+0:01 Speed 0 m/s Heading 090° Altitude — Pitch +0.0° Roll 0.0° Star ",
+   "sys": "kaliida",
+   "on": true,
+   "warn": "",
+   "dist": 3220,
+   "battle": true
+  },
+  {
+   "head": "CR-90 Trial · Kuat Orbit · Shipyard Ring T+0:00 Speed 0 m/s Heading 000° Altitude 1000.0 km Pitch -90.0° Roll ",
+   "start": "1000",
+   "dist": 6200
+  },
+  {
+   "head": "CR-90 Trial · Kuat Orbit · Shipyard Ring T+0:00 Speed 0 m/s Heading 000° Altitude 10000.0 km Pitch -90.0° Roll",
+   "start": "10000",
+   "dist": 15200
+  },
+  {
+   "head": "CR-90 Trial · Kuat Orbit · Shipyard Ring T+0:00 Speed 0 m/s Heading 000° Altitude 43800.0 km Pitch -90.0° Roll",
+   "start": "edge",
+   "dist": 49000
+  }
+ ]
+}

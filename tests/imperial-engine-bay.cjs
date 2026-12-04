@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console,performance});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
 const {C,G}=vm.runInContext('({C:Core,G:Gfx})',cx),source=JSON.parse(fs.readFileSync(path.join(root,'assets/source/imperial-ii-user-layout/imperial-ii-upload.json'))),plain=v=>JSON.parse(C.publicJSON(v));
 const sheetPoints=[[20,139,0],[80,139,0],[80,139,100],[140,139,0],[140,139,100],[140,139,233.6],[140,139,-233.6],[180,139,0],[180,139,100],[180,139,233.6],[180,139,-233.6]];
 const primary=s=>s.parts.find(p=>p.id===178),upper=s=>primary(s).hullData.solidCuts.find(c=>c.id===2),lower=s=>primary(s).hullData.solidCuts.find(c=>c.id===3),top=c=>c.c[1]+c.s[2]/2,bottom=c=>c.c[1]-c.s[2]/2;

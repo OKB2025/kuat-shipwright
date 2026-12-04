@@ -1,0 +1,73 @@
+{
+ "errors": [],
+ "console": [
+  "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+  "Error: 作例の設計ファイルがありません：__cannot_load__\n    at loadExample (blob:http://127.0.0.1:8791/b0c8b033-f1d5-4222-ae86-90942206c849:140224:32)\n    at fleetJob (blob:http"
+ ],
+ "steps": [
+  {
+   "at": "started with the renderer lost (2D)",
+   "trialOn": false,
+   "spectate": false,
+   "orders": false,
+   "over3d": false,
+   "opsWin": false,
+   "screen": "ops",
+   "tacSys": null,
+   "tac2D": false,
+   "loading": false,
+   "voyageHidden": false,
+   "mapShown": "block",
+   "toast": "",
+   "tries": 0
+  },
+  {
+   "at": "just after asking (try under way)",
+   "trialOn": false,
+   "spectate": false,
+   "orders": false,
+   "over3d": false,
+   "opsWin": false,
+   "screen": "ops",
+   "tacSys": null,
+   "tac2D": false,
+   "loading": true,
+   "voyageHidden": false,
+   "mapShown": "block",
+   "toast": "",
+   "tries": 0
+  },
+  {
+   "at": "after the failed try",
+   "trialOn": false,
+   "spectate": false,
+   "orders": false,
+   "over3d": false,
+   "opsWin": false,
+   "screen": "tac",
+   "tacSys": 9,
+   "tac2D": false,
+   "loading": false,
+   "voyageHidden": false,
+   "mapShown": "block",
+   "toast": "3D視点を開始できません：作例の設計ファイルがありません：__cannot_load__",
+   "tries": 1
+  },
+  {
+   "at": "designs back: asked again",
+   "trialOn": true,
+   "spectate": true,
+   "orders": true,
+   "over3d": true,
+   "opsWin": false,
+   "screen": "tac",
+   "tacSys": 9,
+   "tac2D": false,
+   "loading": false,
+   "voyageHidden": false,
+   "mapShown": "none",
+   "toast": "3D視点を開始できません：作例の設計ファイルがありません：__cannot_load__",
+   "tries": 1
+  }
+ ]
+}

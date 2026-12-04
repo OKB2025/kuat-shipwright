@@ -3,7 +3,7 @@
 // 艦船は発射機で航空機の速度に加速させる…方向転換数、距離によって減衰する。なので魚雷も比例誘導に」.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
-for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx),F=vm.runInContext('YardFleetData',cx).designs,plain=x=>JSON.parse(JSON.stringify(x));
 const prof=k=>{const s=C.buildDesign(k),S=C.computeStats(s);return plain(C.fleetProfile(S,s.name,s));};
 const unit=(id,key,p,team)=>{const u=C.fleetUnit(id,key,plain(p),team);u.velocity=[0,0,0];u.order={...u.order,type:'hold',fire:false};return u;};

@@ -1,0 +1,20 @@
+ordered true
+0s form xwing docked n12 v0 d60000 | ywing docked n12 v0 d60000
+30s go xwing out n12 v518 d56697 | ywing out n12 v426 d57391
+60s go xwing out n12 v893 d31470 | ywing out n12 v1026 d33717
+90s run xwing out n12 v893 d4875 | ywing out n12 v893 d6565
+120s go xwing out n12 v289 d12094 | ywing out n12 v303 d11882
+150s go xwing out n12 v893 d10773 | ywing out n12 v882 d5506
+180s go xwing out n12 v316 d25965 | ywing out n12 v365 d24055
+210s run xwing out n12 v618 d8302 | ywing out n12 v469 d14190
+240s return xwing return n12 v398 d11670 | ywing return n12 v529 d6672
+270s return xwing return n12 v1209 d10912 | ywing return n12 v711 d5561
+300s return xwing return n12 v1616 d53369 | ywing return n12 v1114 d29241
+330s return xwing docked n12 v0 d60000 | ywing return n12 v0 d59705
+360s return xwing docked n12 v0 d60000 | ywing docked n12 v0 d60000
+390s go xwing out n12 v311 d59690 | ywing docked n12 v0 d60000
+420s go xwing out n12 v893 d39833 | ywing out n12 v593 d54515
+phases: 0.0s form/docked,docked → 4.0s form/out,docked → 5.3s form/out,out → 16.5s go/out,out → 79.5s run/out,out → 96.8s egress/out,out → 100.8s go/out,out → 204.0s run/out,out → 229.5s egress/out,out → 229.8s return/return,return → 313.8s return/docked,return → 335.8s return/docked,docked → 373.8s form/docked,docked → 377.8s form/out,docked → 387.3s go/out,docked → 399.8s go/out,out
+xwing max speed 1640 m/s, max turn rate 6.560 rad/s, left 12 of 12 runs 0 dmg 0
+ywing max speed 1222 m/s, max turn rate 6.652 rad/s, left 12 of 12 runs 0 dmg 0
+target shield 23901 / 23901 alive true

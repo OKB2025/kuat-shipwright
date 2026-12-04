@@ -1,0 +1,16 @@
+// What the target gets from one squadron's attack. usage: CRAFT= AP= [NOSHIELD=1] node target.cjs <root> [seconds]
+const fs=require('fs'),path=require('path'),vm=require('vm');const root=process.argv[2],T=+process.argv[3]||200,cx=vm.createContext({console:{log(){},warn(){},error(){}}});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+const {C,R,D}=vm.runInContext('({C:Core,R:Rts,D:YardFleetData.designs})',cx),plain=v=>JSON.parse(JSON.stringify(v));
+const da=plain(D.venator),db=plain(D[process.env.DB||'imperial']);da.key='A';db.key='B';
+const w=R.createWorld({mode:'test',region:'kuat',seed:+process.env.SEED||13,sensors:false,designs:[da,db],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'A',air:[{craft:process.env.CRAFT||'xwing',n:12,wingNo:1}]}],[{design:'B'}]]});
+const gs=[...w.groups.values()],g=gs.find(g=>g.side===0),fg=gs.find(g=>g.side===1),u=w.units.get(g.flag),t=w.units.get(fg.flag),f=[Math.cos(u.yaw),0,Math.sin(u.yaw)];
+fg.sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,C.mul(f,40000));t.yaw=u.yaw+Math.PI;t.velocity=[0,0,0];R.orderGroup(w,fg.id,{type:'hold'});R.orderGroup(w,g.id,{type:'hold'});
+const num=o=>{const r={};for(const k of Object.keys(o)){const v=o[k];if(typeof v==='number')r[k]=v;else if(Array.isArray(v)&&v.length&&v.every(x=>typeof x==='number'))r[k+'[sum]']=v.reduce((a,b)=>a+b,0);else if(v&&typeof v==='object'&&!Array.isArray(v)&&k!=='p'&&k!=='order'){for(const j of Object.keys(v))if(typeof v[j]==='number')r[k+'.'+j]=v[j];}}return r;};
+if(process.env.NOSHIELD){for(const k of Object.keys(t))if(/shield/i.test(k)&&typeof t[k]==='number')t[k]=0;if(t.sh&&typeof t.sh==='object')for(const k of Object.keys(t.sh))if(typeof t.sh[k]==='number')t.sh[k]=0;}
+const before=num(t),wing=[...w.wings.values()].find(x=>x.side===0);R.orderWing(w,wing.id,{type:'strike',target:t.id,approach:process.env.AP||'bow'});const s=[...w.squads.values()].find(q=>q.side===0);
+const ms=new Map();let keys=new Set();
+for(let tm=0;tm<T;tm+=.25){R.tick(w,.25);for(const m of w.missiles)if(m.sq===s.id){if(!ms.has(m.id))ms.set(m.id,{n0:m.n,kind:m.kind,bomb:!!m.bomb});const e=ms.get(m.id);e.n=m.n;for(const k of Object.keys(m)){keys.add(k);if(['hit','downed','lost','stray','dud','blind','unguided','done'].includes(k))e[k]=m[k];}}}
+const after=num(t),diff={};for(const k of Object.keys(after))if(k!=='pos[sum]'&&Math.abs((after[k]||0)-(before[k]||0))>1e-9*Math.max(1,Math.abs(before[k]||0)))diff[k]=[+(before[k]||0).toPrecision(6),+after[k].toPrecision(6)];
+const agg={};for(const e of ms.values()){const k=e.kind+(e.bomb?':bomb':'');const a=agg[k]||(agg[k]={objects:0,rounds:0,lastN:0,flags:{}});a.objects++;a.rounds+=e.n0;a.lastN+=e.n;for(const f of ['hit','downed','lost','stray','dud','blind','unguided','done'])if(e[f])a.flags[f]=(a.flags[f]||0)+(typeof e[f]==='number'?e[f]:1);}
+console.log(JSON.stringify({craft:s.craft,ap:process.env.AP||'bow',left:s.n,runs:s.runs,dmg:+(s.dmg||0).toFixed(5),laserGas:s.laserGas==null?null:+s.laserGas.toFixed(2),missiles:agg,target:diff,hits:(t.hits||[]).length,missileKeys:[...keys].join(',')}));

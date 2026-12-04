@@ -3,7 +3,7 @@
 // KS_ROUND_PROFILE, KS_MSL_FF and the overrides KS_LOCK_S, KS_MSL_RELOAD, KS_MSL_TURN, KS_MSL_RANGE.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));
-function core(flags={}){const cx=vm.createContext({console:{log(){},warn(){},error:console.error},...flags});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});return {C:vm.runInContext('Core',cx),cx};}
+function core(flags={}){const cx=vm.createContext({console:{log(){},warn(){},error:console.error},...flags});for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});return {C:vm.runInContext('Core',cx),cx};}
 const plain=x=>JSON.parse(JSON.stringify(x));
 function craft(C,key){const s=C.buildDesign(key),S=C.computeStats(s);return plain(C.fleetProfile(S,s.name,s));}
 

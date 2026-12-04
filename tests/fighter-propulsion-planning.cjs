@@ -6,7 +6,7 @@ const {test} = require('node:test');
 
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..'));
 const context = vm.createContext({console});
-for (const file of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) {
+for (const file of ['data/reference.js', 'data/imperial2.js','data/user-examples.js', 'data/fleet.js', 'js/core.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, {filename: file});
 }
 const {C, R} = vm.runInContext('({C:Core,R:Rts})', context);

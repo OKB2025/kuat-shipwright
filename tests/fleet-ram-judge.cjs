@@ -4,7 +4,7 @@
 // its structure, and its guns cannot outrun what the target's field brings back.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
 const C=vm.runInContext('Core',context),six=v=>[v,v,v,v,v,v];
 // Five sections of six faces (fore, aft, the four sides): every face `plate` metres, the bow section's fore face `bow`.
 function profile({len=120,plate=.2,bow=plate,gun=0,D=1,speed=1200}={}){const zA=[],zT=[];for(let s=0;s<5;s++)for(let f=0;f<6;f++){zA.push(100);zT.push(s===4&&f===0?bow:plate);}

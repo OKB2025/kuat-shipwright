@@ -1,0 +1,105 @@
+{
+ "errors": [],
+ "steps": [
+  {
+   "at": "open",
+   "on": true,
+   "spectate": true,
+   "specCam": "fleet",
+   "r": 14458,
+   "ph": 0.8,
+   "far": 280256,
+   "span": 5561,
+   "target": [
+    1543,
+    60,
+    -1277
+   ],
+   "own": 3,
+   "foe": 0,
+   "camBtn": "視点 艦隊",
+   "marks": 2,
+   "speed": 4
+  },
+  {
+   "at": "V→chase",
+   "on": true,
+   "spectate": true,
+   "specCam": "chase",
+   "r": 2255,
+   "ph": 1.54,
+   "far": 90000,
+   "span": 5561,
+   "target": [
+    0,
+    451,
+    0
+   ],
+   "own": 3,
+   "foe": 0,
+   "camBtn": "視点 追尾",
+   "marks": 2,
+   "speed": 4
+  },
+  {
+   "at": "V→free",
+   "on": true,
+   "spectate": true,
+   "specCam": "free",
+   "r": 2255,
+   "ph": 1.54,
+   "far": 90000,
+   "span": 5561,
+   "target": [
+    0,
+    451,
+    0
+   ],
+   "own": 3,
+   "foe": 0,
+   "camBtn": "視点 自由",
+   "marks": 2,
+   "speed": 4
+  },
+  {
+   "at": "V→fleet",
+   "on": true,
+   "spectate": true,
+   "specCam": "fleet",
+   "r": 14458,
+   "ph": 0.8,
+   "far": 280256,
+   "span": 5561,
+   "target": [
+    1543,
+    60,
+    -1277
+   ],
+   "own": 3,
+   "foe": 0,
+   "camBtn": "視点 艦隊",
+   "marks": 2,
+   "speed": 4
+  },
+  {
+   "at": "wheel out",
+   "on": true,
+   "spectate": true,
+   "specCam": "fleet",
+   "r": 18072,
+   "ph": 0.8,
+   "far": 330858,
+   "span": 5561,
+   "target": [
+    1543,
+    60,
+    -1277
+   ],
+   "own": 3,
+   "foe": 0,
+   "camBtn": "視点 艦隊",
+   "marks": 2,
+   "speed": 4
+  }
+ ]
+}

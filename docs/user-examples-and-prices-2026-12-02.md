@@ -112,3 +112,23 @@
   - `data/imperial2.js` の 12 MB の増分は、ページと各 Worker が毎回読み込む（読むだけで使わない）。実行時のファイルから外す案がある（未着手）。
 - 原本照合（再）：referenceShape FAIL（マンデーター II 級の発射機 6 基の向き）→ 本体を直した（`docs/benchmarks/user-examples-2026-12-02/README.md` の「2 回目のレビュー」）。ほかは UNVERIFIED。
 - 報告書との照合：性能表のある 29 隻で、質量・最高速・反応炉出力が一致（上の「15 件」「質量だけ」の記述は、この結果で置き換える）。
+
+## 2026-12-02 PR #137 のマージのあと
+
+- 全テスト（7470d047、発射機の修正と作り直しのあと。マージの時点では実行中だったもの）：608 本、通過 3,577、失敗 535。基準 1a（593 本、失敗 535）と、失敗の名前まで同じ。悪くなったテストは無い。
+- **ユーザーの作例の原本を、ゲームが読むファイルから外した**（ユーザー 2026-12-02「外す」）。
+  - `USER_EXAMPLES` は `data/user-examples.js` に移した。道具（`scripts/`）とテストだけが読む。ページと Worker は読まず、マニフェストにも入れない。
+  - `data/imperial2.js` は 20.1 MB → 8.1 MB（取り込む前と同じ大きさ）。
+  - ゲームは作例を実行時に組み直さない（保存済みの `data/examples/<key>/design.json.gz` を開く）ので、動きは変わらない。
+  - テストの治具の変更（期待値は変えていない）：作例を組むテストとスクリプトの読み込みの一覧に、新しいファイルを足した（`scripts/update-ship-examples.cjs` の `loadRuntime` と、個別の読み込み 95 か所）。
+  - `node scripts/build-user-examples.cjs --check` は、ゲームのファイルが新しいファイルを読んでいないことと、`imperial2.js` にブロックが残っていないことも確かめる。
+
+## 2026-12-02 全テスト（読み込みの軽量化・惑星の無い場面・艦隊の視点と窓のあと）
+
+- 作例の作り直し：書き換わった作例は 0 件。性能表は変わらない。`update-asset-manifest --check`・`update-craft-costs --check`・`build-user-examples --check` は通過。
+- 全テスト（e52db6cf、`example-figures-regression` を除く）：609 本、通過 3,568、失敗 539。基準 1a（593 本、失敗 535）と、失敗の名前まで比べた。悪くなったのは 4 本：
+  - `engine-runtime-revision`（10 番）：読み込みの一覧を直すとき、`scripts/verify-engine-runtime-revision.cjs` も書き換えていた。このスクリプトは、テストがハッシュで固定している原本。元に戻した（004e1287）。
+  - `hud-localization`（4 番）、`stellar-lighting`（5 番）：画面側の `trialOrbitName` と `voySysDesc` が、テストの治具に無い変数（`tv`、`R`）を使っていた。`Rts` と素の計算に直した（治具は変えていない）。
+  - `fleet-loadout-separation`：全テストの途中で、892 秒で強制終了された（原因は特定していない。同じ時刻にブラウザの確認は動かしていない）。単独で流し直すと、通過 10・失敗 0（20 分 55 秒。基準の実行も 1,283 秒）。
+  - 直したあとの 3 本と、`system-space`・`fleet-view-3d` は、単独で基準と同じ結果（004e1287）。直したあとの全テストは、流していない。
+- 新しいファイル `data/user-examples.js` を読まないために失敗したテストは無い。

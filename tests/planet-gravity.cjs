@@ -3,7 +3,7 @@
 // 墜落する」). Fleet battle (Core.fleetTick with opts.planet).
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error(){}}});
-for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx),F=vm.runInContext('YardFleetData',cx),plain=x=>JSON.parse(JSON.stringify(x));
 const P={center:[0,-(6.12e6+160000),0],radius:6.12e6},opts={gravity:true,planet:P},alt=u=>C.len(C.sub(u.pos,P.center))-P.radius;
 function pair(key='imperial'){const a=C.fleetUnit('a',key,plain(F.designs[key].p),0),b=C.fleetUnit('b','cr90',plain(F.designs.cr90.p),1);b.pos=[60000,0,0];for(const u of [a,b])u.order={...u.order,type:'hold',fire:false};return {a,b,B:C.fleetBattle([a,b],true)};}

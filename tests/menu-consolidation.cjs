@@ -1,7 +1,7 @@
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict'), {test} = require('node:test');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..'));
 const context = vm.createContext({console: {...console, warn() {}}, performance: {now: () => 0}});
-for (const file of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, {filename: file});
+for (const file of ['data/reference.js', 'data/imperial2.js','data/user-examples.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, {filename: file});
 const C = vm.runInContext('Core', context), app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
 
 test('the designer tabs: 表面 is a sub-menu of 編集, 搭載 and 地上部隊 are gone', () => {

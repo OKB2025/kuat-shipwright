@@ -7,7 +7,7 @@
 // those checks went with the rooms. Building is slow; KS_LIFT_KEYS picks other examples.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error(){}}});
-for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx),R=C.REPULSORLIFT,liftKind=p=>p.k==='repulsor'||p.k==='landingGear',near=(a,b,rel,msg)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*rel+1e-12,msg+': '+a+' vs '+b);
 function box(extra=[]){const s=C.newShip({L:30,W:20,H:10,assembly:true},'lift');s.parts=[{id:1,k:'struct',form:'box',c:[0,0,0],s:[30,20,10]},...extra];s.fits=[];s.nextId=50;return s;}
 

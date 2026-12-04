@@ -19,7 +19,7 @@ test('no example file, manifest entry or catalogue row carries source-file hashe
  for(const word of ['sourceSha256','coreSha256','js/core.js'])assert.equal(text.includes(word),false,word);
 });
 test('every design the game offers as an example is a saved design file listed in the catalogue',()=>{
- const vm=require('node:vm'),cx=vm.createContext({console});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx);
+ const vm=require('node:vm'),cx=vm.createContext({console});for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx);
  const C=vm.runInContext('Core',cx),fleet=F.loadFleet(root),m=F.readManifest(root);
  for(const key of Object.keys(C.DESIGNS)){const a=fleet.blueprints[key];assert.ok(a,key+' has a saved design');assert.equal(a.url,F.designPath(key));assert.equal(F.sha(fs.readFileSync(path.join(root,a.url))),a.sha256,key);assert.ok(m.ships[key]?.design,key);}
 });

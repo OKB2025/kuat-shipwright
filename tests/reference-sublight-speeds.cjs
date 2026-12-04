@@ -3,7 +3,7 @@
 // the frozen legacy rows (helpers/sublight-legacy-physical.json) lose the Eta-2 row (11 → 10).
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console,performance});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js']){
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js']){
  let text=fs.readFileSync(path.join(root,file),'utf8');
  if(file==='js/core.js'){const marker='function craftPowerOf(c){';assert.equal(text.split(marker).length,2);text=text.replace(marker,'globalThis.__sublightRuntimeProbe={sqSpeed,squadMassK};\n'+marker);}
  vm.runInContext(text,cx,{filename:file});

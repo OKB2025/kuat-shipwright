@@ -281,7 +281,7 @@ function main(){
 const root=path.resolve(__dirname,'..'),args=process.argv.slice(2),option=(key,fallback)=>args.find(x=>x.startsWith('--'+key+'='))?.split('=').slice(1).join('=')??fallback;
 const source=option('source','c805f05'),destination=path.resolve(root,option('output','docs/benchmarks/ship-examples-before.json'));
 const sourceSha256={},cx=vm.createContext({console}),read=file=>{const code=source==='current'?fs.readFileSync(path.join(root,file),'utf8'):cp.execFileSync('git',['show',source+':'+file],{cwd:root,encoding:'utf8',maxBuffer:64*1024*1024});sourceSha256[file]=crypto.createHash('sha256').update(code).digest('hex');return code;};
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(read(file),cx,{filename:file});
+for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(read(file),cx,{filename:file});
 const C=vm.runInContext('Core',cx);
 const all=['imperial','venator',...Object.keys(C.SHIP_EXAMPLES).filter(k=>!C.SHIP_EXAMPLES[k].craft),'executor'];
 const keys=option('keys','').split(',').filter(Boolean),chosen=keys.length?keys:all;

@@ -16,7 +16,7 @@ function near(actual, expected, label) {
 }
 function load(source) {
   const context = vm.createContext({console, performance});
-  for (const file of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js']) {
+  for (const file of ['data/reference.js', 'data/imperial2.js','data/user-examples.js', 'data/fleet.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, {filename: file});
   }
   vm.runInContext(source, context, {filename: 'js/core.js'});

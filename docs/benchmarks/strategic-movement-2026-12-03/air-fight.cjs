@@ -1,0 +1,19 @@
+// Stage 3 b trial: two carriers 60 km apart, one fighter wing each, both ordered to patrol the point midway. Prints each squadron every 20 s (* = flying craft by craft)
+// and a summary: when they first broke, craft flying singly at most, their speeds and fastest turn, craft left, kills, time per 0.25 s tick.
+// usage: [SEED=13] [CA=xwing] [CB=tie_ln] [DB=venator|imperial] [CORE=<another core.js>] node air-fight.cjs <root> [craft A=12] [craft B=12] [seconds=240]
+const fs=require('fs'),path=require('path'),vm=require('vm');const root=process.argv[2],nA=+process.argv[3]||12,nB=+process.argv[4]||12,T=+process.argv[5]||240,cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(f==='js/core.js'&&process.env.CORE?process.env.CORE:path.join(root,f),'utf8'),cx,{filename:f});
+const {C,R,D}=vm.runInContext('({C:Core,R:Rts,D:YardFleetData.designs})',cx),plain=v=>JSON.parse(JSON.stringify(v));
+const da=plain(D.venator),db=plain(D[process.env.DB||'venator']);da.key='A';db.key='B';
+const w=R.createWorld({mode:'test',region:'kuat',seed:+process.env.SEED||13,sensors:false,designs:[da,db],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'A',air:[{craft:process.env.CA||'xwing',n:nA,wingNo:1}]}],[{design:'B',air:[{craft:process.env.CB||'tie_ln',n:nB,wingNo:1}]}]]});
+const gs=[...w.groups.values()],g=gs.find(g=>g.side===0),fg=gs.find(g=>g.side===1),u=w.units.get(g.flag),t=w.units.get(fg.flag),f=[Math.cos(u.yaw),0,Math.sin(u.yaw)];
+fg.sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,C.mul(f,60000));t.yaw=u.yaw+Math.PI;t.velocity=[0,0,0];R.orderGroup(w,fg.id,{type:'hold'});R.orderGroup(w,g.id,{type:'hold'});
+for(const q of w.squads.values())if(q.home===t.id){q.sys=u.sys;q.pos=[...t.pos];}
+const wings=[...w.wings.values()],wa=wings.find(x=>x.side===0),wb=wings.find(x=>x.side===1),mid=C.add(u.pos,C.mul(f,30000));
+console.log('orders',R.orderWing(w,wa.id,{type:'cap',point:mid,radius:8000}),R.orderWing(w,wb.id,process.env.BSTRIKE?{type:'strike',target:u.id}:{type:'cap',point:mid,radius:8000}));
+const sq=[...w.squads.values()];const fireTicks={};let ms=[],brokeAt=null,maxInd=0,vmax=0,vsum=0,vn=0,turnMax=0;const prev=new Map();
+for(let s=0;s<T;s+=.25){const t0=process.hrtime.bigint();R.tick(w,.25);ms.push(Number(process.hrtime.bigint()-t0)/1e6);
+ let ind=0;for(const q of sq){if(!q.ind){for(const k of [...prev.keys()])if(k.startsWith(q.id+'#'))prev.delete(k);}if(q.dogfight===w.time)fireTicks[q.id]=(fireTicks[q.id]||0)+1;if(q.ind){ind+=q.ind.length;if(brokeAt==null)brokeAt=s;for(const c of q.ind){const v=C.len(c.vel);vmax=Math.max(vmax,v);vsum+=v;vn++;const k=q.id+'#'+c.id,h=prev.get(k);if(h){turnMax=Math.max(turnMax,Math.acos(Math.max(-1,Math.min(1,C.dot(h,c.f))))/.25);}prev.set(k,c.f.slice());}}}maxInd=Math.max(maxInd,ind);
+ if(Math.abs(s%20)<1e-9||s>=T-.25)console.log(s.toFixed(0).padStart(4),sq.map(q=>`${q.craft}:${q.state}${q.ind?'*':''} n=${q.n} d=${(C.len(C.sub(q.pos,mid))/1000).toFixed(1)}km v=${C.len(q.vel||[0,0,0]).toFixed(0)}${q.ind?' hurt='+(q.hurt||0).toFixed(2)+' foe='+q.ind.filter(c=>c.foe).length:''}${q.returnReason?' ret='+q.returnReason:''} gas=${q.laserGas==null?'-':q.laserGas.toFixed(0)} heat=${(q.heat||0).toFixed(2)}`).join(' | '));}
+console.log(JSON.stringify(sq.map(q=>({why:(q.downs||[]).map(d=>d.why+'@'+d.t.toFixed(1)).join(','),lostN:q.lostN}))));
+ms.sort((a,b)=>a-b);console.log(JSON.stringify({fireTicks,brokeAt,maxInd,vmaxInd:+vmax.toFixed(0),vmeanInd:vn?+(vsum/vn).toFixed(0):null,turnMaxRadS:+turnMax.toFixed(3),left:sq.map(q=>q.n),kills:sq.map(q=>q.kills||0),meanMs:+(ms.reduce((a,b)=>a+b,0)/ms.length).toFixed(2),p95:+ms[Math.floor(ms.length*.95)].toFixed(2),maxMs:+ms[ms.length-1].toFixed(2)}));

@@ -2,7 +2,7 @@
 // (the user's BTL-A4 remodel stores ring braces at roll 225 and 315, which the clamp turned to 180).
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
-for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx);
 function ship(angles){const s=C.newShip({L:40,W:20,H:10,assembly:true},'Angles');s.parts=[];s.fits=[];s.nextId=1;
  angles.forEach(([pitch,roll],i)=>{const p=C.placePart(s,'struct',[10+i*3,5,0],[1,.6,.1],{form:'box'});p.pitch=pitch;p.roll=roll;});return s;}
