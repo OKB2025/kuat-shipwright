@@ -130545,7 +130545,7 @@ const RULES = {
  hatchV: 160, exitD: 260, gateD: 700,   // v23 craft pass a hatch mouth at this speed (m/s); launched, a squadron forms this far out of its mouth; coming home it lines up this far out and flies in single file
  hullM: 110, skim: 35, hullLook: 1.3,   // v23 the clearance craft keep from hulls they fly round, how close they skim the one they strafe, how far ahead they look (seconds at speed)
  maxSquadSize: 36,
- airFightMax: 480, runBreakK: 2/* ★ a squadron on its run breaks into craft at this many times its gun range from the target */,         // 2026-12-03 stage 3 b: no more than this many craft fly singly in a system at once (★ a safety valve; squadrons past it fight as formations)
+ airFightMax: 480, runLineMinS: 60/* ★ a squadron lining up on a run from above or below has at least this many seconds to reach its entry (2026-12-04) */, runBreakK: 2/* ★ a squadron on its run breaks into craft at this many times its gun range from the target */,         // 2026-12-03 stage 3 b: no more than this many craft fly singly in a system at once (★ a safety valve; squadrons past it fight as formations)
  carryRange: 5000        // a carrier takes its small ships back aboard this close
 };
 const CAPITAL_LENGTH = 900;   // star destroyers and up count against the 24-ship limit
@@ -132764,7 +132764,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
     if (wing.ipOut) { if (len(sub(beyond, c)) < 2500) { wing.ipOut = null; wing.ipDone = mark; } else goal = beyond; }
     if (!wing.ipOut && len(sub(ip, c)) < 2500 && inward) {
     const sh=C.hullShape(t.p),v=ap[1]?[-1,0,0]:[-ap[0],0,-ap[2]],side=ap[1]?Math.sign(ap[1]):c[1]<t.pos[1]-40?-1:1,speed=Math.min(...out.map(sqCruise));
-    wing.phase = 'run';wing.ipOut=null;wing.ipDone=null;wing.attackRun={target:t.id,dir:shipToWorld(t,v),side,extent:Math.abs(v[0])*sh.hx+Math.abs(v[2])*sh.hz,clear:Math.max(4500,speed*2.5),lineReady:!ap[1],until:w.time+Math.max(12,len(sub(t.pos,c))/Math.max(100,speed)*3+6)};
+    wing.phase = 'run';wing.ipOut=null;wing.ipDone=null;wing.attackRun={target:t.id,dir:shipToWorld(t,v),side,extent:Math.abs(v[0])*sh.hx+Math.abs(v[2])*sh.hz,clear:Math.max(4500,speed*2.5),lineReady:!ap[1],until:0};wing.attackRun.until=w.time+Math.max(RULES.runLineMinS,(len(sub(t.pos,c))+wing.attackRun.extent+wing.attackRun.clear)/Math.max(100,speed)*3+6);/* 2026-12-04 the time to line up from above or below. It was len/speed*3+6, least 12 s: a squadron slows to turn onto its entry, so the time it needs does not fall with its cruise speed (measured about 45 s against an Imperial I for craft of 880 to 1,740 m/s), and X-wings, A-wings and TIE/ln ran out of time on every such run and stayed one formation (docs/benchmarks/strategic-movement-2026-12-03/README.md) */
     for (const s of out) { s.ran = false; s.fired = false;s.runShot=false;s.strafeT=null;s.indM=null;s.indB=null;s.relB=null;s.runNo=(s.runNo||0)+1; }
    } }
    if (wing.phase === 'run') { const r=wing.attackRun;if(!r||r.target!==t.id){wing.phase='go';continue;}goal=runGoal(t,ap,r.side);tight=.45;runOn=t;

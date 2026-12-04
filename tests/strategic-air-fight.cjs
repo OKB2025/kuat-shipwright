@@ -169,3 +169,64 @@ test('a craft shot down before its turn takes its share of the salvo with it; a 
  s2.ind=null;s2.indRun=null;let again=false;for(let i=0;i<60&&!((s2.runs||0)>=1);i++){R.tick(w2,.25);if(s2.ind){again=true;assert.ok(s2.ind.every(q=>q.rel),'they have let go already');}for(const m of w2.missiles)if(m.sq===s2.id)all.add(m.id);}
  assert.ok(again,'it broke again on the same run');assert.ok(all.size<=12,'torpedo salvoes on the one run: '+all.size);assert.deepEqual(s2.ammo,am);
 });
+
+// 2026-12-04: the paths of stage 3 b-3 that had no test (docs/benchmarks/strategic-movement-2026-12-03/README.md, "テストの無い経路"), and the
+// time a squadron has to line up on a run from above or below (RULES.runLineMinS).
+test('fast craft line up on a run from above or below in time, and fly it craft by craft',()=>{
+ // Until 2026-12-04 the limit was distance / cruise speed * 3 + 6 s. A squadron slows to turn onto its entry, so the time it needs does not
+ // fall with its cruise speed: X-wings, A-wings and TIE/ln ran out of time on every such run (attackRun.late) and stayed one formation.
+ for(const [craft,approach] of [['xwing','above'],['awing','below'],['tie_ln','above']]){const {w,t,wing,s}=strike(craft,approach);let ready=null,late=null,lim=null,broke=false,t0=null;
+  for(let i=0;i<1200&&!(s.runs>=1);i++){const was=wing.phase;R.tick(w,.25);if(wing.phase==='run'&&was!=='run'&&t0==null){t0=w.time;lim=wing.attackRun.until-w.time;}
+   if(t0!=null&&wing.phase==='run'){const r=wing.attackRun;if(r.lineReady&&ready==null){ready=w.time-t0;late=!!r.late;}if(s.ind&&s.indRun===t.id)broke=true;}}
+  assert.ok(lim>=R.RULES.runLineMinS,`${craft} ${approach}: ${lim} s to line up`);assert.equal(late,false,`${craft} ${approach}: lined up after ${ready} s of ${lim} s`);assert.ok(broke,`${craft} ${approach}: craft by craft on its run`);
+  assert.ok(s.runs>=1&&s.dmg>0);assert.equal((s.downs||[]).filter(d=>d.why==='hull').length,0);}
+});
+// A raid: the carrier in one system, its target in the next (as tests/raid-regressions.cjs sets it up).
+function raid(){
+ const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:['mc80home','imperial'].map(k=>plain(D[k])),sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'mc80home',air:[{craft:'xwing',n:12}]}],[{design:'imperial'}]]});
+ const us=[...w.units.values()],home=us.find(u=>u.side===0),t=us.find(u=>u.side===1),wing=[...w.wings.values()][0],s=w.squads.get(wing.squads[0]),g=w.groups.get(home.group),from=home.sys,edge=w.sector.edges[w.sector.systems[from].links[0]],to=edge.a===from?edge.b:edge.a;
+ for(const u of us){u.manual=false;u.velocity=[0,0,0];u.warp=null;u.jump=null;R.orderUnit(w,u.id,{type:'hold'});}
+ return {w,home,t,wing,s,g,from,to};
+}
+test('a raiding squadron recalled in pieces on its run is one formation at once, and comes home through hyperspace',()=>{
+ const {w,home,t,wing,s,from,to}=raid();t.sys=to;t.pos=[0,0,0];w.groups.get(t.group).sys=to;assert.equal(R.orderRaid(w,wing.id,to).ok,true);
+ let n=0;while(!(s.ind&&s.indRun)&&n++<1600)R.tick(w,.25);assert.ok(s.ind&&s.indRun===t.id&&s.sys===to,'in pieces on its run in the raided system');for(let i=0;i<24;i++)R.tick(w,.25);assert.ok(s.ind,'still on its run');
+ const mean=s.ind.reduce((a,c)=>C.add(a,c.pos),[0,0,0]).map(x=>x/s.ind.length);assert.equal(R.orderWing(w,wing.id,{type:'standby'}),true);R.tick(w,.25);R.tick(w,.25);
+ assert.equal(s.ind??null,null,'one formation: the way home of a raid is steered as a formation');assert.equal(s.indRun??null,null);assert.equal(s.indJoin??null,null);assert.equal(s.state,'return');
+ assert.ok(C.len(C.sub(s.pos,mean))<1500,'it goes on from where its craft were, '+C.len(C.sub(s.pos,mean))+' m off');assert.ok(C.len(s.vel)>300,'still flying, at '+C.len(s.vel));
+ for(n=0;s.state!=='docked'&&n<3200;n++){R.tick(w,.25);assert.equal(s.ind??null,null);}assert.equal(s.state,'docked');assert.equal(home.sys,from);assert.equal(s.n,12);
+});
+test('a squadron forming up on its way home when its carrier jumps is one formation, and follows it',()=>{
+ const {w,home,t,wing,s,g,from,to}=raid(),f=[Math.cos(home.yaw),0,Math.sin(home.yaw)];t.sys=from;w.groups.get(t.group).sys=from;t.pos=C.add(home.pos,C.mul(f,40000));
+ assert.equal(R.orderWing(w,wing.id,{type:'strike',target:t.id,approach:'bow'}),true);let n=0;while(!(s.ind&&s.indRun)&&n++<1200)R.tick(w,.25);assert.ok(s.ind&&s.indRun);for(let i=0;i<32;i++)R.tick(w,.25);assert.ok(s.ind,'still on its run');
+ // the departure of tests/fighter-follow-integration.cjs: a full charge, the bow on the jump vector
+ const route=R.routePath(w.sector,from,to),a=w.sector.systems[route.path[0]].pos,b=w.sector.systems[route.path[1]].pos;home.yaw=Math.atan2(b[1]-a[1],b[0]-a[0]);home.velocity=[0,0,0];for(const id of g.units){const u=w.units.get(id);if(u)u.hyperE=C.hyperChargeNeedJ(u.p);}
+ assert.equal(R.orderJump(w,g.id,to).ok,true);R.tick(w,.25);assert.equal(s.state,'return');assert.ok(s.ind&&s.indJoin!=null,'recalled for the jump in pieces: forming up on the way');
+ g.spool.t=g.spool.need-.25;for(n=0;n<80&&!s.follow;n++)R.tick(w,.25);assert.ok(s.follow,'it follows its carrier with its own hyperdrive');R.tick(w,.25);
+ assert.equal(s.ind??null,null,'one formation for the jump');assert.equal(s.indJoin??null,null);
+ for(n=0;s.state!=='docked'&&n<3200;n++){R.tick(w,.25);assert.equal(s.ind??null,null);}assert.equal(s.state,'docked');assert.equal(s.sys,to);assert.equal(home.sys,to);assert.equal(s.n,12);
+});
+test('a squadron forming up that the enemy comes upon fights on from where its craft are; forming up ends at JOIN.maxS',()=>{
+ const {w,t,sq}=meet([{craft:'xwing',n:12,wingNo:1}],[{craft:'tie_ln',n:6,wingNo:1},{craft:'tie_ln',n:12,wingNo:2}]),a=sq.find(q=>q.side===0),w2=[...w.wings.values()].filter(x=>x.side===1)[1],b2=sq.find(q=>q.wing===w2.id);
+ assert.equal(R.orderWing(w,w2.id,{type:'cap',point:C.add(t.pos,[0,0,90000]),radius:6000}),true);/* the second enemy squadron waits far off */
+ let n=0;while(!(a.ind&&a.indJoin>=3&&a.state==='out')&&n++<2400)R.tick(w,.25);assert.ok(a.ind&&a.indJoin>=3,'the first fight over, forming up');assert.ok(!b2.ind&&b2.state==='out'&&b2.n===12);
+ // forming up left alone ends by JOIN.maxS at the latest (a squadron circling its patrol point: measured 120 s, some craft still 100 to 300 m out)
+ {const x=meet([{craft:'xwing',n:12,wingNo:1}],[{craft:'tie_ln',n:6,wingNo:1}]),q=x.sq.find(q=>q.side===0);let most=0,ended=false,m=0;while(!(q.ind&&q.indJoin!=null)&&m++<2400)R.tick(x.w,.25);
+  for(m=0;m<2400&&!ended;m++){R.tick(x.w,.25);if(q.ind&&q.indJoin!=null){most=Math.max(most,q.indJoin);assert.equal(q.ind.length,q.n);}else if(q.ind)most=0;/* the enemy came upon it again */else ended=true;}
+  assert.ok(ended&&!q.ind,'one formation after '+most+' s');assert.ok(most<=R.JOIN.maxS,'forming up took '+most+' s');assert.ok(q.joinEnd<=R.JOIN.near||most>=R.JOIN.maxS-.25,`ended ${q.joinEnd} m out after ${most} s`);assert.ok(q.n>0&&C.len(q.vel)>100);}
+ // a craft moves by about its own speed times the step: one flown twice in the step it is taken up again (once to its place, once in its fight) would move about double
+ const snapOf=()=>new Map(a.ind.map(c=>[c.id,{p:c.pos.slice(),v:C.len(c.vel)}])),moved=(c,h)=>{const d=C.len(C.sub(c.pos,h.p)),lim=(Math.max(h.v,C.len(c.vel))*1.15+40)*.25;assert.ok(d<=lim,`a craft moved ${d} m in a step at ${h.v} to ${C.len(c.vel)} m/s`);};
+ const at=snapOf();b2.pos=C.add(a.pos,[0,200,1200]);R.tick(w,.25);
+ assert.ok(a.ind&&a.indJoin==null,'its craft fight on');assert.equal(a.ind.length,a.n);for(const c of a.ind)moved(c,at.get(c.id));
+ let fought=0;for(let i=0;i<8;i++){const p=snapOf();R.tick(w,.25);assert.ok(a.ind&&a.indJoin==null);if(a.dogfight===w.time)fought++;for(const c of a.ind)if(p.has(c.id))moved(c,p.get(c.id));}
+ assert.ok(fought>=6,'in its air fight again: '+fought+' of 8 steps');assert.ok(b2.ind,'and the squadron that came upon it');
+});
+test('a craft of a squadron forming up on its way home that flies into a hull is lost to it',()=>{
+ const {w,u,t,sq}=meet([{craft:'xwing',n:12,wingNo:1}],[{craft:'tie_ln',n:12,wingNo:1}],'imperial'),a=sq.find(q=>q.side===0);
+ let n=0;while(!(a.ind&&a.indJoin==null)&&n++<1200)R.tick(w,.25);for(let i=0;i<40;i++)R.tick(w,.25);assert.ok(a.ind&&a.n===12,'in its air fight');
+ assert.equal(R.orderWing(w,a.wing,{type:'standby'}),true);R.tick(w,.25);R.tick(w,.25);assert.equal(a.state,'return');assert.ok(a.ind&&a.indJoin!=null,'sent home in pieces: forming up on the way');
+ // one craft is put in the middle of the enemy carrier's hull (a state the test sets by hand: the way home does not steer round hulls, and this is the check that takes the craft)
+ const sh=C.hullShape(t.p),tb=C.hullTB(sh,[0,0,0],0),c=a.ind[3];c.pos=[t.pos[0],t.pos[1]+(tb[0]+tb[1])/2,t.pos[2]];R.tick(w,.25);
+ assert.equal(a.n,11);assert.equal(a.ind.length,11);assert.ok(!a.ind.some(x=>x.id===c.id));const d=a.downs[a.downs.length-1];assert.equal(d.why,'hull');assert.equal(d.by,t.id);assert.equal(d.id,c.id);
+ for(n=0;a.state!=='docked'&&n<2400;n++)R.tick(w,.25);assert.equal(a.state,'docked');assert.equal(a.n,11);assert.equal(a.ind??null,null);
+});
