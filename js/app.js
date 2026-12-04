@@ -8784,7 +8784,10 @@ function trialGunnery(dt){
   if(t.pilot){if(t.firing&&!t.wasFiring&&t.seqN>1)t.reload=Math.max(t.reload,t.seq*t.cycle/t.seqN)/* 2026-11-25 the pilot's guns of one interval fire in turn from one end, from the moment the trigger is pressed */;t.wasFiring=t.firing;}
   t.reload=Math.max(t.pilot&&t.firing?-3*t.cycle:t.firing&&(t.seqFire||t.fed)?-dt:0,t.reload-dt)/* stage 1b: a fed gun faster than a frame keeps its remainder too, so its rate does not follow the frame rate *//* a mount in rapid fire keeps this frame's remainder only (physics review 2026-11-15: shots were rounded to whole frames; high review: a whole period owed fired every barrel at once after a hold) */;t.starved=false;
   // A main battery holds its fire while one of our own ships is across its line.
-  if(t.firing&&!t.pd&&trial.battle){t.held=!!trialAllyOnLine(tv.add(trial.P,t.oW),trialApply(R,t.bd),Math.max(t.reach||TRIAL_GUN.range,trial.p.len*2));if(t.held)held++;}else t.held=false;}
+  // 2026-12-04 X-7 (user「古い判定、誤った判定を全て作り直して」「シールドに限らず全て」; docs/judgment-audit-2026-12-04.md): at a locked target the line
+  // ends at the target, as the battle's (Core fireBlocker: the line to the target); it ran to the gun's full reach, so a friend beyond the
+  // target held the gun. A friend near the target is a stray bolt's chance, as in the battle. With no lock the line is the reach, as before.
+  if(t.firing&&!t.pd&&trial.battle){const reachLine=Math.max(t.reach||TRIAL_GUN.range,trial.p.len*2),toLock=lock&&lockRel?tv.len(tv.sub(lockRel,t.oW)):null;t.held=!!trialAllyOnLine(tv.add(trial.P,t.oW),trialApply(R,t.bd),toLock!=null?Math.min(reachLine,toLock):reachLine);if(t.held)held++;}else t.held=false;}
  // v20.6 Salvo fire: the guns of each battery wait for one another and fire together.
  const salvo=trialSalvoPlan(dt);
  for(const t of trial.turrets){
@@ -10125,7 +10128,7 @@ function spaceDamage(u,tt,kind,q,t,aimK){const B=trial.battle;if(!B||B.result)re
    if(h>0&&shot>0){R.shotE+=h;R.shotN+=h/shot;}if(zHit!=null&&h>0){R.zw=R.zw||new Array(30).fill(0);R.zw[zHit]+=h;}}}
  B.extra.set(u.id,x);}
 // The shield shell: the field stands around the ship as an ellipsoid a little larger than the hull (Core's shieldShellSemi: half-dimensions
-// × k + m metres; a craft's hugs its hull). Small craft fly inside it to attack (spaceDamage); bolts burst on it (spaceShieldBurst) only
+// × k + m metres, widened where the hull's own shape stands outside it, S-16; a craft's hugs its hull). Small craft fly inside it to attack (spaceDamage); bolts burst on it (spaceShieldBurst) only
 // where the main field faces where they came from (2026-12-04, Core's hemisphere: shieldFieldMeets); elsewhere they go on to the hull.
 // (Was the whole shell with the trial's own half-dimensions, whatever the field's bearing.)
 function spaceShellFrame(u){const B=trial.battle;if(!B||!u?.p)return null;return {center:spaceWorld(u),R:spaceRotU(B.E,u),semi:C.shieldShellSemi(u.p),hull:C.hullHalf(u.p)};}

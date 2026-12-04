@@ -117,18 +117,21 @@ function placeFit(ship,hull,x){
  assert.equal(r.ok,true,r.error);const fit=C.acceptFitPlacementResult(ship,r).fit;assert.equal(fit.placement.hostSurfaceId,patch.id);return fit;
 }
 
-test('a fitting 30 m from a hull cut stays seated, and one whose support was cut away is a severed warning',()=>{
+// E-4 (2026-12-04, judgment audit; user「古い判定、誤った判定を全て作り直して」): this test was written on 2026-11-11, when a fitting cut
+// off its seat was a yellow 'severed' warning. The user decision of 2026-11-13 (docs/design-placement-v1.2.md「切り離しの区別（廃止）」)
+// dropped that category: contact alone decides. Structures were changed then; fittings kept the yellow warning by oversight. The
+// expectation is now the same as for structures: red (an unseated fitting, 'ungrounded'), with a select link, before and after a reload.
+test('a fitting 30 m from a hull cut stays seated, and one whose support was cut away is red by contact (no severed category)',()=>{
  const ship=C.newShip(CIGAR,'new');ship.fits=[];C.ensurePrimaryHull(ship);const hull=ship.parts[0];
  const near=placeFit(ship,hull,110),gone=placeFit(ship,hull,60);C.refreshPlacementGeometry(ship);assert.equal(near.float,false);assert.equal(gone.float,false);
  hullCut(ship,hull,[140,28,0],[10,10,10]);hullCut(ship,hull,[60,30,0],[30,12,30]);ship._cache=null;
  const r=C.refreshPlacementGeometry(ship),S=grounding(ship);
  assert.equal(near.float,false,'the fitting 30 m from the cut keeps its seat');assert.equal(near._fitPlacementError,undefined);
  assert.ok(!S.ungrounded.floatingFits.includes(near.id));assert.ok(!r.failed.some(q=>q.fitId===near.id));
- assert.equal(gone.float,true,'a fitting with nothing left under it is unseated');assert.ok(!r.failed.some(q=>q.fitId===gone.id),'not a failure');same(r.severed.filter(q=>q.fitId!=null),[{fitId:gone.id,code:'severed'}]);
- // User decision 2026-11-11: cut away is a warning with a select link, not a 'bad' floating fitting.
- assert.ok(!S.ungrounded.floatingFits.includes(gone.id));same(S.severedFits,[gone.id]);const w=S.warnings.find(x=>x.code==='severed');assert.equal(w?.lv,'warn');assert.ok(w.targets.some(t=>t.list==='fits'&&t.id===gone.id),'select link');
- assert.ok(!S.warnings.some(x=>x.code==='ungrounded'&&/浮いている/.test(x.text)));
- const {L}=reload(ship),S2=grounding(L);assert.equal(L.fits.find(f=>f.id===near.id).float,false,'reload keeps the near fitting seated');same(S2.severedFits,[gone.id]);assert.ok(!S2.ungrounded.floatingFits.includes(gone.id));
+ assert.equal(gone.float,true,'a fitting with nothing left under it is unseated');assert.ok(r.failed.some(q=>q.fitId===gone.id),'red: touches nothing');same((r.severed||[]).filter(q=>q.fitId!=null),[],'no severed category');
+ assert.ok(S.ungrounded.floatingFits.includes(gone.id));same(S.severedFits,[]);assert.ok(!S.warnings.some(x=>x.code==='severed'),'no yellow warning');
+ const w=S.warnings.find(x=>x.code==='ungrounded'&&/浮いている/.test(x.text));assert.equal(w?.lv,'bad');assert.ok(C.inspectionTargets(ship,S,w).some(t=>t.list==='fits'&&t.id===gone.id),'select link');
+ const {L}=reload(ship),S2=grounding(L);assert.equal(L.fits.find(f=>f.id===near.id).float,false,'reload keeps the near fitting seated');same(S2.severedFits,[]);assert.ok(S2.ungrounded.floatingFits.includes(gone.id),'red after a reload too');
 });
 
 // High-effort review 2026-11-11 (9668a2f): the same design gives the same result live, after reload,

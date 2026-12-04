@@ -26,8 +26,12 @@ test('fleet battle and strategic map judge a ship strike by the hull; craft keep
  assert.ok(!/<Math\.max\(300,t\.p\.len\*\.4\)/.test(core),'no 300 m sphere for ships in the fleet battle');
  /* 2026-12-04 test code changed (physics review, M-9 on the map): the map's ship test is hullStrikeAt, roundMeetsHull's point (the same k), so the
     warhead also gets the point it struck; was C.roundMeetsHull(t, from, m.pos) != null */
- assert.match(core,/C\.craftUnit\(t\) \? d < Math\.max\(300, t\.p\.len \* \.4\) : \(strikeAt = C\.hullStrikeAt\(t, from, m\.pos\)\) != null/);
- assert.match(core,/craftUnit\(t\)\?d<\(\(m\.torp\|\|isTorpedoRound\(m\.kind\)\)\?proxBodyRadius\(t\)/);
+ /* 2026-12-04 test code changed (judgment audit M-12): the map's craft test is now the fleet battle's (craftRoundReach: the fuse, a torpedo's
+    body); it kept the 300 m sphere here (was: C.craftUnit(t) ? d < Math.max(300, t.p.len * .4) : ...), and the fleet battle's inline
+    torpedo/fuse choice moved into craftRoundReach (was: craftUnit(t)?d<((m.torp||isTorpedoRound(m.kind))?proxBodyRadius(t)...).
+    tests/map-craft-missile-fuse.cjs checks the craft rule itself. */
+ assert.match(core,/C\.craftUnit\(t\) \? d < C\.craftRoundReach\(t, m\)\/\*[^*]*\*\/ : \(strikeAt = C\.hullStrikeAt\(t, from, m\.pos\)\) != null/);
+ assert.match(core,/craftUnit\(t\)\?d<craftRoundReach\(t,m\)/);assert.match(core,/function craftRoundReach\(t,m\)\{return \(m\?\.torp\|\|isTorpedoRound\(m\?\.kind\)\)\?proxBodyRadius\(t\):craftFuseRadius\(t\);\}/);
 });
 // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」, docs/judgment-audit-2026-12-04.md M-9): a warhead bursts on the section where its path
 // met the hull (hullStrikeAt), as a gun's point hit lands; it drew a section by size, so a torpedo from astern could wreck the bow.

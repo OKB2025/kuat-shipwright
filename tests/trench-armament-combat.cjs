@@ -21,6 +21,11 @@ function design(counts = [{kind: 'monCal34', count: 100}]) {
   /* 2026-11-29 fixture changed (gun stage 2, docs/gun-power-heat-spec-2026-11-28.md): a ship directs one turret unless it has more fire control, and
      a battery of N guns counts N; a row not directed fires by eye out to 2 km only. These fixtures test the rows' geometry and ledger at 4 km, so their rows are directed. */
   for (const m of profile.surface?.mounts || []) if (m.controlled === false) m.controlled = true;
+  /* 2026-12-04 fixture changed (G-5, docs/judgment-audit-2026-12-04.md; user「古い判定、誤った判定を全て作り直して」): a ship in battle now counts its
+     directed guns again from what stands (Core fireControlSlotsNow over p.fireControlSlots/p.fireControlOrder), and the marks above no longer decide.
+     This hull has no bridge or fire-control room, so its 50-gun rows fell outside the count and stopped firing at 4 km. The record is taken off so the
+     marks decide again, as for a profile made before G-5; the recount itself is tested in tests/fire-control-battle.cjs. */
+  delete profile.fireControlSlots; delete profile.fireControlOrder;
   return {ship, stats, profile};
 }
 let small, large, mixed;
