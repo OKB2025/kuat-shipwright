@@ -108860,7 +108860,7 @@ function rayEnv(ship, o, d, opts) {
     if (opts.skip && opts.skip === pt) continue;
     if (opts.skipSet && opts.skipSet.has(pt)) continue;
     let h;
-    if (lock && isShapePart(pt) && !pt._surfaceAdapter) { let T = lock.tris.get(pt); if (!T) { T = lockedRayTris(pt); lock.tris.set(pt, T); } h = pt.form==='reference'||pt.k==='sensor'&&pt.skinSize&&sensorShape(pt).form==='reference'?rayReferenceMesh(T,o,d):rayTris(T, o, d); }
+    if (lock && isShapePart(pt) && !pt._surfaceAdapter) { let T = lock.tris.get(pt); if (!T) { T = lockedRayTris(pt); lock.tris.set(pt, T); } h = pt.form==='reference'?rayReferenceMesh(T,o,d):rayTris(T, o, d); }
     else h = rayPart(o, d, pt);
     if(opts.launcherCuts&&isShapePart(pt))h=rayTris(launcherRecessTriangles(ship,pt.id,lockedRayTris(pt)),o,d,opts.maxT);
     if (h && (!best || h.t < best.t) && (opts.maxT == null || h.t < opts.maxT)) { best = h; best.kind = 'part'; best.part = pt; }
