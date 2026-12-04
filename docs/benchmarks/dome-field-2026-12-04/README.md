@@ -77,5 +77,9 @@
 3. `tests/price-targets-2026-12-02.cjs` の 3 件目：インペリアル I 級が 150,000,000 → 149,910,600 クレジット（建造 123,609,000 → 123,527,600、乗員 26,391 → 26,383 人）。発生器を 1/8 の体積にしたため。
    - ユーザーの目標（X ウィング 150,000・TIE/ln 60,000・インペリアル I 級 150,000,000）を保つため、価格の係数を解き直した（`/tmp/ks-verify/20261204-price/solve.txt`）。3 つとも解くと、全体の倍率 0.7705652（変更前 0.7705653）、ハイパードライブの設置費 18,438（同じ）、船体・装甲の倍率だけが 0.90676861 → 0.90780。
    - そこで船体・装甲の倍率 `COST_HULL_ARMOR` だけを 0.9078028824 に変えた。X ウィングと TIE/ln は船体の分が小さく、1 クレジット未満しか動かない。確認（`check.txt`）：X ウィング 149,000 + 乗員 1,000、TIE/ln 59,000 + 1,000、インペリアル I 級 123,617,000 + 26,383,000 = 150,000,000。
-   - 価格の規則が変わったので `COST_MODEL.version` を 18 → 19 にした（ファイル冒頭の規則どおり）。`tests/price-targets-2026-12-02.cjs` の版数の期待値も 19 に変更。船体・装甲の多い艦はどれも値段が約 0.11% 上がる。
+   - 価格の規則が変わったので `COST_MODEL.version` を 18 → 19 にした（ファイル冒頭の規則どおり）。`tests/price-targets-2026-12-02.cjs` の版数の期待値も 19 に変更。船体・装甲の分の値段が 0.114% 上がり、艦全体ではその割合を掛けた分だけ上がる（例：インペリアル I 級の建造費は +89,400、+0.072%）。
    - 値段を固定値で見ているテスト（ship-repulsorlift・superweapon-body-geometry・structure-copy-placement・structure-material-core・track-nozzle・hull-structure・onager-layout）は変更後も通る（`/tmp/ks-verify/20261204-price/t/`）。
+
+### physics-reviewer（価格の係数）：UNVERIFIED、FAIL 無し
+- 係数・単位・版数の更新に誤りは無い。1 つの係数だけ変える判断も妥当（3 定数を連立で解いた値を 7 桁に丸めると、インペリアル I 級が +8 cr ずれる）。
+- 再生成後に確かめること：price-targets・craft-cost-parity・example-profile-version・fleet-cost-refresh のテスト、`data/fleet.js` のインペリアル I 級の値、マニフェストの検査。`tests/example-figures-regression.cjs` は全テストの一覧に入っておらず、期待値は以前から古い（docs/claude-verification.md）ので、値段の差が cost と costBy だけかを別に確かめる。
