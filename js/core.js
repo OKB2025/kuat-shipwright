@@ -125196,6 +125196,12 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
  // Outer-surface maps only where the caller asks (the trial, whose ships each have their map before they appear): a fleet
  // battle or a voyage started before its maps arrive keeps the hull box throughout (Opus/high review 2026-11-16).
  const contacts=opts.collide===false?[]:hullCollide(alive.filter(u=>!u.dead&&!u.hyperBurst&&!u.docked&&u.order?.type!=='dock'&&!u.dockCorridor/* v26 docked and docking ships pass through their host's hangar mouth (the player's ship: dockCorridor, set by the trial) */),{radial:!!opts.radial});
+ // X-3 (physics review 2026-12-04): a ship the trial stopped on a hyperspace line that runs through another (u.hyperImpact {by, vn}) runs into
+ // it here, in the battle's own step: one blow for the pair at the larger of vn and the push's closing speed, as Rts moveShips does (a {by}
+ // without vn is the fleet game's and is left to Rts).
+ for(const u of alive){const h=u.hyperImpact;if(!(h?.vn>0))continue;delete u.hyperImpact;const f=alive.find(x=>x.id===h.by);if(!f||f===u||u.dead||f.dead||f.hyperBurst||f.docked)continue;
+  const d=sub(f.pos,u.pos),l=Math.hypot(d[0],d[1],d[2]),c={a:u,z:f,point:mul(add(u.pos,f.pos),.5),n:l>0?mul(d,1/l):[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)],vn:h.vn,ma:hullMass(u),mz:hullMass(f),hyper:true},same=contacts.find(q=>q.a===u&&q.z===f||q.a===f&&q.z===u);
+  if(same){same.vn=Math.max(same.vn,c.vn);same.hyper=true;}else contacts.push(c);}
  for(const c of contacts){hullImpact(incoming.get(c.a.id),c.a,c.z,c);hullImpact(incoming.get(c.z.id),c.z,c.a,c);if(c.vn>HULL_HIT.min){b.bumps.push({a:c.a.id,z:c.z.id,point:c.point,vn:c.vn});if(c.vn>5)b.events.push({time:b.time+dt,text:`${c.a.name}と${c.z.name}が衝突（相対速度 ${Math.round(c.vn)} m/s）`,id:c.a.id});}}
  const time=b.time+dt,ctx={rand:()=>fleetRandom(b),time,damage:DMG,scene:()=>({units:b.units||[],missiles:b.missiles||[]})/* S-15 what the automatic refill looks round at */,ev:(u,text)=>b.events.push({time,text:u.name+'：'+text,id:u.id}),sunk:(u,why)=>b.events.push({time,text:`${u.name}：撃沈（${why}）`,id:u.id,sunk:true}),out:(u,why)=>b.events.push({time,text:`${u.name}：戦闘不能（${why}）`,id:u.id}),hit:opts.onHit};
  // v21 Superweapons (a piloted ship's fire on command); stopped and overloaded reactors recover.

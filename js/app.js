@@ -9600,16 +9600,21 @@ function trialDepartureBlock(dir){const foes=new Map();for(const [key,pos] of [[
 // X-3 (physics and regression reviews 2026-12-04): a ship stopped on a line that runs through the ship in its way (within their two half
 // widths across the line, as Rts emergencyDepartureStop judges it) runs into it: both take, once, the blow of a collision at
 // HYPER_SPACE.impact (400 m/s ★; handoff 2026-11-20 §4.5「完全にかち合う艦は衝突して損害を受ける」) where they meet, as C.hullImpact counts
-// a collision (the fleet game's hyperImpact in Rts moveShips). The hulls are then pushed apart by the trial's own collisions: the flown
-// ship's by the battle's (C.hullCollide → spaceBump); an escort meets no ship of the battle in the trial (as before) and keeps station again.
+// a collision (the fleet game's hyperImpact in Rts moveShips).
+// - The flown ship (a ship of the battle): the blow comes in the battle's next step (C.fleetTick, u.hyperImpact {by, vn}), merged with the
+//   push of the same pair into one blow at the larger closing speed, as Rts moveShips merges them (physics review 2026-12-04: given here
+//   and again by the push, the pair took two blows, and a resolve out of the step ran heat, shields and ions on by a step).
+// - An escort meets no ship of the battle in the trial (as before), so it is not pushed and takes no second blow: the blow is given here,
+//   resolved with no time step (dt 0: only the damage, no heat, shield or ion time). It returns the TT given (0 for the flown ship: later).
 // u: the stopped ship's unit; w, f: its place and heading in the trial's space.
 function trialHyperImpact(u,w,f,foe){
  const B=trial.battle;if(!u?.p||!foe||foe.dead||!B?.b)return 0;
  const p=trialApplyT(B.E,tv.sub(w,B.O)),h=trialApplyT(B.E,f),keep=u===B.me?null:{pos:u.pos,yaw:u.yaw};u.pos=p;u.yaw=Math.atan2(h[2],h[0]);
+ if(!keep){u.hyperImpact={by:foe.id,vn:R.HYPER_SPACE.impact};return 0;}
  const c={a:u,z:foe,point:tv.scale(tv.add(p,foe.pos),.5),vn:R.HYPER_SPACE.impact,ma:C.hullMass(u),mz:C.hullMass(foe)},iu=C.combatIncoming(),iz=C.combatIncoming(),tt=C.hullImpact(iu,u,foe,c)+C.hullImpact(iz,foe,u,c);
  const ctx={time:B.b.time||0,damage:SPACE_RULES.damage??1,rand:Math.random,scene:()=>({units:B.b.units||[],missiles:B.b.missiles||[]}),ev:(x,text)=>spaceLog(text,x),sunk:(x,why)=>spaceLog(`撃沈（${why}）`,x),out:(x,why)=>spaceLog(`戦闘不能（${why}）`,x)};
- C.combatResolve(ctx,u,iu,SPACE_RULES.step,C.fleetSystems(u));C.combatResolve(ctx,foe,iz,SPACE_RULES.step,C.fleetSystems(foe));
- if(keep)Object.assign(u,keep);return tt;
+ C.combatResolve(ctx,u,iu,0,C.fleetSystems(u));C.combatResolve(ctx,foe,iz,0,C.fleetSystems(foe));
+ Object.assign(u,keep);return tt;
 }
 function trialEmergencyDeparture(j){
  const H=R.HYPER_SPACE,unit=trialSystemsUnit(),foes=j.block.foes;let first=null;

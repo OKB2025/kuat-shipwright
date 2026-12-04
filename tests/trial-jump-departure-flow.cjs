@@ -50,8 +50,14 @@ test('a ship of another side on the line: spool, burst, and 0.5 s into the burst
  assert.equal(phase,'enter','the jump ended in the burst');assert.equal(run('trial.jump'),null,'the jump is off');assert.ok(spoolT>=run('JUMP.spool')-1e-9);
  const P=plain(run('trial.P'));assert.ok(Math.abs(P[0]-(3e6+10000))<1e-6&&P[1]===from[1]&&P[2]===from[2],'stopped level with the ship in the way (x 3,010,000 m), on its line from where its burst began: '+P);assert.deepEqual(plain(run('trial.V')),[H.residual,0,0]);
  assert.equal(u.hyperE,0);assert.equal(u.hyperBurst,undefined);const h=C.heatOf(u);assert.ok(h.qJ>=h.capacityJ*H.heat*(1-1e-9));
- assert.ok(block.foes.get('me').impact>0,'its line runs through that ship: the blow');assert.notEqual(hurt(unit('foe')),foe0);assert.notEqual(hurt(u),me0);
+ // Physics review 2026-12-04 (this PR's own test, changed with the fix): the flown ship's blow is not given at the stop but in the battle's
+ // next step (C.fleetTick, u.hyperImpact), merged with the push of the same pair into one blow at the larger closing speed (Rts moveShips).
+ assert.equal(block.foes.get('me').impact,0,'the flown ship\'s blow is left to the battle\'s step');assert.deepEqual(plain(u.hyperImpact),{by:'foe',vn:H.impact},'its line runs through that ship');
+ assert.equal(hurt(unit('foe')),foe0,'no damage before the step');assert.equal(hurt(u),me0);
  assert.deepEqual(plain(u.pos),plain(run('trial.P')),'the battle unit is at the flown ship\'s new place');
+ const b=Object.assign(run('trial.battle.b'),C.fleetBattle(run('trial.battle.b.units'),false));C.fleetTick(b,run('SPACE_RULES.step'),{rules:run('SPACE_RULES'),radial:true,gravity:false});
+ assert.equal(u.hyperImpact,undefined,'taken in the step');const pair=b.bumps.filter(x=>[x.a,x.z].includes('foe')&&[x.a,x.z].includes(u.id));
+ assert.equal(pair.length,1,'one blow for the pair');assert.equal(pair[0].vn,H.impact,'at the impact speed');assert.notEqual(hurt(unit('foe')),foe0,'the ship in the way is damaged');assert.notEqual(hurt(u),me0,'so is the flown ship');
  const a=unit('ally');assert.equal(a.depart,undefined);assert.equal(!!a.absent,false,'the ship of our side is back');
 });
 test('no ship in the way: the burst runs on to the tunnel and the ships of our side go',()=>{

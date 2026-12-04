@@ -79,8 +79,9 @@ function departure(){
 }
 // The flown ship at the origin heading +x, one escort 30 km to its side; the burst begun, both carried 1,000 km on before the cut.
 function cut(run,foes){
- run(`{me=ship('me',0);trial.P=[0,0,0];trial.V=[100,0,0];trial.R=[1,0,0,0,1,0,0,0,1];const esc={pos:[0,0,-30000],V:[100,0,0],unit:ship('esc',0)};trial.escorts=[esc];
-  trial.battle={b:{units:${JSON.stringify(foes)}.map(([id,team,pos,real])=>real?Object.assign(ship(id,team),{pos,velocity:[0,0,0]}):({id,team,pos,velocity:[0,0,0]})),time:0},O:[0,0,0],E:[1,0,0,0,1,0,0,0,1],acc:0};
+ // (physics review 2026-12-04: the flown ship is the battle's own ship, B.me, in its units, as js/app.js has it; trialHyperImpact tells it apart)
+ run(`{me=Object.assign(ship('me',0),{manual:true,pos:[0,0,0],velocity:[100,0,0]});trial.P=[0,0,0];trial.V=[100,0,0];trial.R=[1,0,0,0,1,0,0,0,1];const esc={pos:[0,0,-30000],V:[100,0,0],unit:ship('esc',0)};trial.escorts=[esc];
+  trial.battle={b:{units:[...${JSON.stringify(foes)}.map(([id,team,pos,real])=>real?Object.assign(ship(id,team),{pos,velocity:[0,0,0]}):({id,team,pos,velocity:[0,0,0]})),me],time:0},me,O:[0,0,0],E:[1,0,0,0,1,0,0,0,1],acc:0};
   const dir=[1,0,0],j=trial.jump={phase:'enter',t:.5,dir,burst:Core.hyperspaceBurstStart(trial.V,dir,1e6),burstFrom:trial.P.slice()};me.hyperBurst=j.burst;
   esc.burst=Core.hyperspaceBurstStart(esc.V,dir,1e6);esc.burstFrom=esc.pos.slice();j.block=trialDepartureBlock(dir);
   const charge0={me:me.hyperE,esc:esc.unit.hyperE};j.burst.spentJ=me.hyperE*.25;me.hyperE*=.75;esc.burst.spentJ=esc.unit.hyperE*.25;esc.unit.hyperE*=.75;
@@ -122,27 +123,36 @@ test('the readiness tells of a ship in the way before the burst',()=>{
 // Review follow-up 2026-12-04 (physics and regression reviews of X-3).
 // A ship whose own line runs through the ship in its way (within their two half widths, as Rts emergencyDepartureStop judges it)
 // collides with it: both take the blow at HYPER_SPACE.impact (400 m/s ★), as C.hullImpact counts it (the fleet game's hyperImpact).
+// Physics review 2026-12-04 (this test is new in this PR and was changed with the fix): the flown ship's blow comes in the battle's next
+// step (C.fleetTick, u.hyperImpact {by, vn}), merged with the push of the same pair into one blow (Rts moveShips), not at the stop.
 const hurt=u=>JSON.stringify([u.hp,u.sec,u.zi,u.out,u.dead]);
-test('a line through the ship in the way: the stopped ship and that ship both take the blow of a 400 m/s collision; a line beside it does not',()=>{
+test('a line through the ship in the way: the stopped ship and that ship both take the blow of a 400 m/s collision, once, in the battle\'s next step; a line beside it does not',()=>{
  const {run,C}=departure(),H=run('R.HYPER_SPACE');assert.equal(H.impact,400);
- let block=cut(run,[['foe',1,[3e6,0,0],true]]);const foe=run('trial.battle.b.units[0]'),before=run('hurt0=JSON.stringify([me.hp,me.sec,me.zi])');
+ let block=cut(run,[['foe',1,[3e6,0,0],true]]);const before=run('hurt0=JSON.stringify([me.hp,me.sec,me.zi])');
  const foe0=run(`JSON.stringify([trial.battle.b.units[0].hp,trial.battle.b.units[0].sec,trial.battle.b.units[0].zi])`);
  run('trialEmergencyDeparture(trial.jump)');
- assert.ok(block.foes.get('me').impact>0,'the blow counted: '+block.foes.get('me').impact);
+ assert.equal(block.foes.get('me').impact,0,'nothing given at the stop');assert.deepEqual({...run('me.hyperImpact')},{by:'foe',vn:400});
+ assert.equal(run('JSON.stringify([me.hp,me.sec,me.zi])'),before,'not yet');assert.equal(run(`JSON.stringify([trial.battle.b.units[0].hp,trial.battle.b.units[0].sec,trial.battle.b.units[0].zi])`),foe0);
+ assert.deepEqual([...run('me.pos')],[3e6,0,0],'the battle unit stands where the flown ship stopped');
+ run(`var bb=Object.assign(trial.battle.b,Core.fleetBattle(trial.battle.b.units,false));Core.fleetTick(bb,SPACE_RULES.step,{rules:SPACE_RULES,radial:true,gravity:false});`);
+ assert.equal(run('me.hyperImpact'),undefined);const pair=run('bb.bumps').filter(x=>[x.a,x.z].sort().join()==='foe,me');assert.equal(pair.length,1,'one blow for the pair');assert.equal(pair[0].vn,400);
  assert.notEqual(run('JSON.stringify([me.hp,me.sec,me.zi])'),before,'the stopped ship is damaged');
  assert.notEqual(run(`JSON.stringify([trial.battle.b.units[0].hp,trial.battle.b.units[0].sec,trial.battle.b.units[0].zi])`),foe0,'the ship in the way is damaged');
  assert.deepEqual([...run('trial.P')],[3e6,0,0],'stopped where the fleet game stops it');
  // CR-90 widths: 9.4 m (p.width) → half widths 4.7 + 4.7 m. 5 km beside the line: in the corridor, no collision.
  const w=run('ship("x",1).p.width');assert.ok(w>0);
  const {run:run2}=departure();block=cut(run2,[['foe',1,[3e6,0,5000],true]]);const f0=run2(`JSON.stringify([trial.battle.b.units[0].hp,trial.battle.b.units[0].sec])`),m0=run2('JSON.stringify([me.hp,me.sec])');
- run2('trialEmergencyDeparture(trial.jump)');assert.equal(block.foes.get('me').impact,undefined,'no blow');
+ run2('trialEmergencyDeparture(trial.jump)');assert.equal(block.foes.get('me').impact,undefined,'no blow');assert.equal(run2('me.hyperImpact'),undefined);
  assert.equal(run2(`JSON.stringify([trial.battle.b.units[0].hp,trial.battle.b.units[0].sec])`),f0);assert.equal(run2('JSON.stringify([me.hp,me.sec])'),m0);
  assert.deepEqual([...run2('trial.P')],[3e6,0,0],'stopped all the same');
 });
 test('an escort whose line runs through the ship in its way takes the blow too; its unit keeps its own place afterwards',()=>{
- const {run}=departure();const block=cut(run,[['foe',1,[2e6,0,-30000],true]]);
+ const {run,C}=departure();const block=cut(run,[['foe',1,[2e6,0,-30000],true]]);
  const e0=run('JSON.stringify([esc0.unit.hp,esc0.unit.sec])'),f0=run(`JSON.stringify([trial.battle.b.units[0].hp,trial.battle.b.units[0].sec])`),pos0=run('JSON.stringify(esc0.unit.pos)');
+ const fu=run('trial.battle.b.units[0]'),heatT=u=>{const h=C.heatOf(u);return JSON.stringify([h.qJ,h.t||0,h.elapsed||0]);}/* the heat's clock too: a step of time adds to it (C.heatTick) */,fh0=heatT(fu),fs0=JSON.stringify(fu.shield??null);
  run('trialEmergencyDeparture(trial.jump)');
+ // (physics review 2026-12-04) resolved with no time step: the ship in the way's heat and shield do not run on
+ assert.equal(heatT(fu),fh0,'its heat and the heat\'s clock as they were');assert.equal(JSON.stringify(fu.shield??null),fs0,'its shield as it was');assert.equal(run('me.hyperImpact'),undefined,'the flown ship, clear, is not flagged');
  assert.ok(block.foes.get(run('esc0')).impact>0);assert.notEqual(run('JSON.stringify([esc0.unit.hp,esc0.unit.sec])'),e0,'the escort is damaged');
  assert.notEqual(run(`JSON.stringify([trial.battle.b.units[0].hp,trial.battle.b.units[0].sec])`),f0,'so is the ship in its way');
  assert.equal(run('JSON.stringify(esc0.unit.pos)'),pos0,'the escort\'s unit is put back where it was (the escort\'s place is esc.pos)');
