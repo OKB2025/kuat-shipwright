@@ -1,0 +1,55 @@
+# strategic map (Rts), tests/missile-launcher-clearance.cjs fixture; HEAD = aa275497, new = candidate. Script: m11-map-grid.cjs
+## new
+target -200,0: STRUCK at 13.1 s, closest 79 m, extend steps 9
+target -600,0: missed at 11.7 s, closest 95 m, extend steps 13
+target -1000,0: STRUCK at 2.4 s, closest 86 m, extend steps 0
+target -2000,0: STRUCK at 3.3 s, closest 113 m, extend steps 0
+target -4000,0: STRUCK at 5.2 s, closest 124 m, extend steps 0
+target 0,500: missed at 11.8 s, closest 520 m, extend steps 20
+target 0,1500: missed at 8.9 s, closest 162 m, extend steps 19
+target 0,3000: STRUCK at 3.4 s, closest 77 m, extend steps 0
+target 500,300: missed at 10.7 s, closest 167 m, extend steps 11
+target 1500,200: STRUCK at 1.9 s, closest 70 m, extend steps 0
+target 3000,0: STRUCK at 2.9 s, closest 76 m, extend steps 0
+target 6000,400: STRUCK at 4.9 s, closest 158 m, extend steps 0
+target -1500,1500: STRUCK at 3.2 s, closest 67 m, extend steps 0
+struck 9/13
+## HEAD aa275497
+target -200,0: missed at 13.2 s, closest 77 m, extend steps 0
+target -600,0: missed at 11.7 s, closest 83 m, extend steps 0
+target -1000,0: STRUCK at 2.4 s, closest 86 m, extend steps 0
+target -2000,0: STRUCK at 3.3 s, closest 113 m, extend steps 0
+target -4000,0: STRUCK at 5.2 s, closest 124 m, extend steps 0
+target 0,500: missed at 11.4 s, closest 214 m, extend steps 0
+target 0,1500: missed at 8.9 s, closest 113 m, extend steps 0
+target 0,3000: STRUCK at 3.4 s, closest 77 m, extend steps 0
+target 500,300: missed at 12.6 s, closest 167 m, extend steps 0
+target 1500,200: STRUCK at 1.9 s, closest 70 m, extend steps 0
+target 3000,0: STRUCK at 2.9 s, closest 76 m, extend steps 0
+target 6000,400: STRUCK at 4.9 s, closest 158 m, extend steps 0
+target -1500,1500: STRUCK at 3.2 s, closest 67 m, extend steps 0
+struck 8/13
+
+# fleet battle (fleetMissilesFly), tests/fleet-missiles-arrive.cjs duel, 60 s. Script: m11-fleet-grid.cjs
+## new
+target -500,0,0: launched 72, hit 43.00, log {"hit":43,"downed":0}
+target -1000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
+target -2000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
+target 0,0,800: launched 72, hit 72.00, log {"hit":72,"downed":0}
+target 0,0,1500: launched 72, hit 72.00, log {"hit":72,"downed":0}
+target 0,600,0: launched 72, hit 36.00, log {"hit":36,"downed":0}
+target 1200,0,300: launched 72, hit 72.00, log {"hit":72,"downed":0}
+target 3000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
+target -1500,0,1500: launched 72, hit 72.00, log {"hit":72,"downed":0}
+total launched 648, hit 583.00
+## HEAD aa275497
+target -500,0,0: launched 72, hit 36.00, log {"hit":36,"downed":0}
+target -1000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
+target -2000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
+target 0,0,800: launched 72, hit 0.00, log {}
+target 0,0,1500: launched 72, hit 12.00, log {"hit":12,"downed":0}
+target 0,600,0: launched 72, hit 12.00, log {"hit":12,"downed":0}
+target 1200,0,300: launched 72, hit 72.00, log {"hit":72,"downed":0}
+target 3000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
+target -1500,0,1500: launched 72, hit 72.00, log {"hit":72,"downed":0}
+total launched 648, hit 420.00

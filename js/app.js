@@ -10759,6 +10759,12 @@ function spaceAirType(u){
  for(const r of d?.airWings||[]){const c=Rts.CRAFT[r.type];if(!c||c.role==='transport'||c.stay)continue;const k=(r.count||0)*(c.role==='bomber'?.8:1);if(k>n){n=k;best=r.type;}}
  const t=best||'tie_ln';spaceAirTypes.set(u.key,t);return t;
 }
+// The ship a carrier's squadron flies at in the trial's fleet battle. 2026-12-04 C-5 (docs/judgment-audit-2026-12-04.md, physics review):
+// the ship its craft attack in Core (u.firingAt, the target fleetTick chose on its last step), not the standing order's target, which Core
+// may not be attacking (a masked line of fire, another of the candidates, or an order up to 2 s old). Core takes no craft from the flown
+// ship's abstract point defence (opts.boltGuns), as the trial's turrets shoot the craft drawn here: these must be the craft that attack it.
+// With no target in Core (holding fire, nothing in reach) the order's target, as before.
+function spaceAirTarget(u,byId,live){const t=byId.get(u.firingAt??u.order?.target);return live(t)&&t.team!==u.team?t:null;}
 function spaceAirStep(dt){
  const B=trial.battle;if(!B||B.rts||!B.b)return;const b=B.b,A=B.air||(B.air=new Map()),me=B.me,cf=voyCf(B,null);
  const F0=++cf.f,fdt=Math.max(0,Math.min(.1,dt)),cdt=trial.paused?0:fdt,ct=cf.ct+=cdt,up=[0,1,0],upW=trialApply(B.E,up),altW=trialApply(B.E,[1,0,0]),P=trial.P,eye=view?tv.add(P,view.eye()):P,focal=(view?.canvas?.height||800)/(2*Math.tan((view?.cam?.fov||.72)/2)),cand=[],own=[],foe=[],k1=1-Math.exp(-fdt*1.1),jobs={df:[],runs:[],pd:[]};
@@ -10774,7 +10780,7 @@ function spaceAirStep(dt){
   // Where the squadron goes. v22 Over its carrier's target it flies strafing passes, as the films show them: in low
   // along the hull from one end to the other, then up and round over the beam for the next; with no target it
   // circles its carrier.
-  const t=byId.get(u.order?.target),tgt=live(t)&&t.team!==u.team?t:null,home=live(u)?u:null;let goal;
+  const tgt=spaceAirTarget(u,byId,live),home=live(u)?u:null;let goal;
   if(tgt){const L=tgt.p.len,H=tgt.p.height||L*.2,Wd=tgt.p.width||L*.5,Xr=L*.5+1500,yL=H*.5+40,Yh=900+H*.4,Zr=Wd*.5+1100,om=Math.min(g.c.speed*.5,1000)/(Xr*1.35),a=ct*om+g.ph,sn=Math.sin(a),cy=Math.cos(tgt.yaw),sy=Math.sin(tgt.yaw),lx=Xr*Math.cos(a),ly=yL+Yh*Math.max(0,sn),lz=Zr*sn*(sn>0?1:.15);
    goal=[tgt.pos[0]+lx*cy-lz*sy,tgt.pos[1]+ly,tgt.pos[2]+lx*sy+lz*cy];}
   else{const R0=1200+(home||u).p.len*.5,a=ct*.22+g.ph,ctr=(home||g).pos;goal=tv.add(ctr,[Math.cos(a)*R0,700+Math.sin(a*.7)*200,Math.sin(a)*R0]);}
