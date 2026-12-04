@@ -10765,7 +10765,7 @@ function spaceAirType(u){
 // ship's abstract point defence (opts.boltGuns), as the trial's turrets shoot the craft drawn here: these must be the craft that attack it.
 // With no target in Core (holding fire, nothing in reach), or one sunk since Core's step (regression review 2026-12-04), the order's
 // target, as before.
-function spaceAirTarget(u,byId,live){for(const id of [u.firingAt,u.order?.target]){const t=id==null?null:byId.get(id);if(live(t)&&t.team!==u.team)return t;}return null;}
+function spaceAirTarget(u,byId,live){for(const id of u.manual?[u.order?.target]/* a flown carrier: Core picks it no target (fleetTick passes it by), so a firingAt left from before it was flown is stale (physics review 2026-12-04) */:[u.firingAt,u.order?.target]){const t=id==null?null:byId.get(id);if(live(t)&&t.team!==u.team)return t;}return null;}
 function spaceAirStep(dt){
  const B=trial.battle;if(!B||B.rts||!B.b)return;const b=B.b,A=B.air||(B.air=new Map()),me=B.me,cf=voyCf(B,null);
  const F0=++cf.f,fdt=Math.max(0,Math.min(.1,dt)),cdt=trial.paused?0:fdt,ct=cf.ct+=cdt,up=[0,1,0],upW=trialApply(B.E,up),altW=trialApply(B.E,[1,0,0]),P=trial.P,eye=view?tv.add(P,view.eye()):P,focal=(view?.canvas?.height||800)/(2*Math.tan((view?.cam?.fov||.72)/2)),cand=[],own=[],foe=[],k1=1-Math.exp(-fdt*1.1),jobs={df:[],runs:[],pd:[]};

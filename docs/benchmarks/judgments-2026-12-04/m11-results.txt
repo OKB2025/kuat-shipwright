@@ -1,20 +1,22 @@
-# strategic map (Rts), tests/missile-launcher-clearance.cjs fixture; HEAD = aa275497, new = candidate. Script: m11-map-grid.cjs
-## new
-target -200,0: STRUCK at 13.1 s, closest 79 m, extend steps 9
-target -600,0: missed at 11.7 s, closest 95 m, extend steps 13
+# M-11 comparisons. HEAD = aa275497; candidate = this commit (roundExtendDir: f055a3bc's rule, with a designed round's acceleration read from its motor, physics review 2026-12-04).
+# Scripts: m11-map-grid.cjs (strategic map, tests/missile-launcher-clearance.cjs fixture), m11-fleet-grid.cjs (fleet battle, tests/fleet-missiles-arrive.cjs duel, 60 s).
+
+## strategic map: candidate
+target -200,0: STRUCK at 13.1 s, closest 77 m, extend steps 10
+target -600,0: missed at 11.7 s, closest 108 m, extend steps 14
 target -1000,0: STRUCK at 2.4 s, closest 86 m, extend steps 0
 target -2000,0: STRUCK at 3.3 s, closest 113 m, extend steps 0
 target -4000,0: STRUCK at 5.2 s, closest 124 m, extend steps 0
-target 0,500: missed at 11.8 s, closest 520 m, extend steps 20
-target 0,1500: missed at 8.9 s, closest 162 m, extend steps 19
+target 0,500: missed at 11.4 s, closest 214 m, extend steps 12
+target 0,1500: missed at 8.9 s, closest 184 m, extend steps 20
 target 0,3000: STRUCK at 3.4 s, closest 77 m, extend steps 0
-target 500,300: missed at 10.7 s, closest 167 m, extend steps 11
+target 500,300: missed at 12.6 s, closest 155 m, extend steps 9
 target 1500,200: STRUCK at 1.9 s, closest 70 m, extend steps 0
 target 3000,0: STRUCK at 2.9 s, closest 76 m, extend steps 0
 target 6000,400: STRUCK at 4.9 s, closest 158 m, extend steps 0
 target -1500,1500: STRUCK at 3.2 s, closest 67 m, extend steps 0
 struck 9/13
-## HEAD aa275497
+## strategic map: HEAD aa275497
 target -200,0: missed at 13.2 s, closest 77 m, extend steps 0
 target -600,0: missed at 11.7 s, closest 83 m, extend steps 0
 target -1000,0: STRUCK at 2.4 s, closest 86 m, extend steps 0
@@ -30,19 +32,18 @@ target 6000,400: STRUCK at 4.9 s, closest 158 m, extend steps 0
 target -1500,1500: STRUCK at 3.2 s, closest 67 m, extend steps 0
 struck 8/13
 
-# fleet battle (fleetMissilesFly), tests/fleet-missiles-arrive.cjs duel, 60 s. Script: m11-fleet-grid.cjs
-## new
+## fleet battle: candidate
 target -500,0,0: launched 72, hit 43.00, log {"hit":43,"downed":0}
 target -1000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
 target -2000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
 target 0,0,800: launched 72, hit 72.00, log {"hit":72,"downed":0}
 target 0,0,1500: launched 72, hit 72.00, log {"hit":72,"downed":0}
-target 0,600,0: launched 72, hit 36.00, log {"hit":36,"downed":0}
+target 0,600,0: launched 72, hit 60.00, log {"hit":60,"downed":0}
 target 1200,0,300: launched 72, hit 72.00, log {"hit":72,"downed":0}
 target 3000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
 target -1500,0,1500: launched 72, hit 72.00, log {"hit":72,"downed":0}
-total launched 648, hit 583.00
-## HEAD aa275497
+total launched 648, hit 607.00
+## fleet battle: HEAD aa275497
 target -500,0,0: launched 72, hit 36.00, log {"hit":36,"downed":0}
 target -1000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
 target -2000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
@@ -53,3 +54,17 @@ target 1200,0,300: launched 72, hit 72.00, log {"hit":72,"downed":0}
 target 3000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
 target -1500,0,1500: launched 72, hit 72.00, log {"hit":72,"downed":0}
 total launched 648, hit 420.00
+
+# Variants tried and set aside
+## f055a3bc (acceleration read from the speed): map struck 9/13, fleet total launched 648, hit 583.00
+## physics review's two suggestions together (acceleration from the motor; turn back once the target is outside the circle by 10 %): map struck 8/13, fleet total launched 648, hit 572.00
+   target -500,0,0: launched 72, hit 44.00, log {"hit":44,"downed":0}
+   target -1000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
+   target -2000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
+   target 0,0,800: launched 72, hit 72.00, log {"hit":72,"downed":0}
+   target 0,0,1500: launched 72, hit 24.00, log {"hit":24,"downed":0}
+   target 0,600,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
+   target 1200,0,300: launched 72, hit 72.00, log {"hit":72,"downed":0}
+   target 3000,0,0: launched 72, hit 72.00, log {"hit":72,"downed":0}
+   target -1500,0,1500: launched 72, hit 72.00, log {"hit":72,"downed":0}
+## the hull's reach along the line the circle passes nearest the target: map struck 7/13, fleet total launched 648, hit 383.00

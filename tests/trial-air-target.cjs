@@ -41,5 +41,8 @@ test('with no target in Core, or a sunk one, the order\'s target, as before; nev
  assert.equal(spaceAirTarget(f.enemy,f.byId,live),f.u,'a friend is no target: the order\'s target');
  const sunk={id:'sunk',team:f.u.team,dead:true};f.byId.set('sunk',sunk);f.enemy.firingAt='sunk';
  assert.equal(spaceAirTarget(f.enemy,f.byId,live),f.u,'Core\'s target sunk since its step (regression review 2026-12-04): the order\'s target, not circling the carrier');
+ const other={id:'other',team:f.u.team};f.byId.set('other',other);f.enemy.firingAt='other';f.enemy.manual=true;
+ assert.equal(spaceAirTarget(f.enemy,f.byId,live),f.u,'a flown carrier (Core picks it no target): a firingAt left from before it was flown is not read, its order is (physics review 2026-12-04)');
+ f.enemy.manual=false;assert.equal(spaceAirTarget(f.enemy,f.byId,live),other,'the same carrier not flown: Core\'s target');
  f.enemy.firingAt=null;f.u.dead=true;assert.equal(spaceAirTarget(f.enemy,f.byId,live),null,'nothing alive: no target');
 });

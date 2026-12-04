@@ -1,0 +1,362 @@
+# Example figures, base (369bb15e Core) vs candidate (d4ddb008 + C-3/C-5 Core), 40 examples (the Death Star not compared: one computeStats ran over 20 minutes). Script: figures-digest.cjs (digests); compare: every digest key that differs.
+# Summary: only refillHeat (new record, 34 ships) and warnings (23 ships) differ; 6 craft without a shield: nothing.
+
+acclamator: 12 changed
+  warnings.$.n: 12 -> 8
+  warnings.$.s: 848 -> 734
+  warnings.$.a: 848 -> 734
+  warnings.$.w: 1306.0204484025016 -> 947.2940522697754
+  warnings.$.h: "ccc91603" -> "7b41a242"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 5.667319170913004e+24
+  refillHeat.$.a: — -> 5.667319170913004e+24
+  refillHeat.$.w: — -> 8.718027068201429e+24
+  refillHeat.$.t: — -> 0
+  refillHeat.$.h: — -> "c47b1c61"
+arquitens: 6 changed
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 8.563579250248632e+22
+  refillHeat.$.a: — -> 8.563579250248632e+22
+  refillHeat.$.w: — -> 1.3917047789911112e+23
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+cr90: 12 changed
+  warnings.$.n: 29 -> 27
+  warnings.$.s: 824 -> 765
+  warnings.$.a: 824 -> 765
+  warnings.$.w: 1236.9292973456904 -> 1224.6273553585634
+  warnings.$.h: "48538365" -> "4b13e40f"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 2.3754995121171515e+22
+  refillHeat.$.a: — -> 2.3754995121171515e+22
+  refillHeat.$.w: — -> 3.875191019185253e+22
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+craft_arc170: 6 changed
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 35440242221028970000
+  refillHeat.$.a: — -> 35440242221028970000
+  refillHeat.$.w: — -> 59584051500485800000
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+craft_awing: 6 changed
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 6491770736793479000
+  refillHeat.$.a: — -> 6491770736793479000
+  refillHeat.$.w: — -> 10861711705885213000
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+craft_btlb: 6 changed
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 51506111643489395000
+  refillHeat.$.a: — -> 51506111643489395000
+  refillHeat.$.w: — -> 86535032186803390000
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+craft_hyena: 0 changed
+craft_tie_in: 0 changed
+craft_tie_ln: 0 changed
+craft_tie_sa: 0 changed
+craft_v19: 0 changed
+craft_vulture: 0 changed
+craft_vwing: 6 changed
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 9820761723845913000
+  refillHeat.$.a: — -> 9820761723845913000
+  refillHeat.$.w: — -> 16521442323876004000
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+craft_xwing: 6 changed
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 10174109435030274000
+  refillHeat.$.a: — -> 10174109435030274000
+  refillHeat.$.w: — -> 17012834522365155000
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+craft_z95: 6 changed
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 26492353689650856000
+  refillHeat.$.a: — -> 26492353689650856000
+  refillHeat.$.w: — -> 44605676262411030000
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+dreadnaught: 12 changed
+  warnings.$.n: 6 -> 4
+  warnings.$.s: 539 -> 450
+  warnings.$.a: 539 -> 450
+  warnings.$.w: 886.5572217758745 -> 592.3687077648938
+  warnings.$.h: "4549be88" -> "960f6014"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 1.0100625326150244e+24
+  refillHeat.$.a: — -> 1.0100625326150244e+24
+  refillHeat.$.w: — -> 1.6344748917620277e+24
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+executor: 12 changed
+  warnings.$.n: 2059 -> 2055
+  warnings.$.s: 114693284 -> 114692046
+  warnings.$.a: 114693284 -> 114692046
+  warnings.$.w: 171525399.51054308 -> 172082280.59068713
+  warnings.$.h: "7209c08b" -> "bf71792c"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 9.205898307538716e+27
+  refillHeat.$.a: — -> 9.205898307538716e+27
+  refillHeat.$.w: — -> 1.5308700658741431e+28
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+gozanti: 12 changed
+  warnings.$.n: 16 -> 15
+  warnings.$.s: 735 -> 694
+  warnings.$.a: 735 -> 694
+  warnings.$.w: 1096.3058593177702 -> 1105.345596225001
+  warnings.$.h: "7391c78c" -> "72eb89d5"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 5.467288153905354e+21
+  refillHeat.$.a: — -> 5.467288153905354e+21
+  refillHeat.$.w: — -> 9.142127044395971e+21
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+gr75: 12 changed
+  warnings.$.n: 10 -> 8
+  warnings.$.s: 689 -> 558
+  warnings.$.a: 689 -> 558
+  warnings.$.w: 1122.655843123328 -> 727.5056637087837
+  warnings.$.h: "f40fea96" -> "9bd2dbd4"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 1.0951820287021425e+22
+  refillHeat.$.a: — -> 1.0951820287021425e+22
+  refillHeat.$.w: — -> 1.8035369877985649e+22
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+hammerhead: 12 changed
+  warnings.$.n: 4 -> 3
+  warnings.$.s: 96 -> 81
+  warnings.$.a: 96 -> 81
+  warnings.$.w: 162.34099183091894 -> 109.5090367149096
+  warnings.$.h: "e838c7d2" -> "4dd0aa47"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 1.5342119894090248e+22
+  refillHeat.$.a: — -> 1.5342119894090248e+22
+  refillHeat.$.w: — -> 2.501089356911855e+22
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+heraklon: 6 changed
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 9.48736412764965e+22
+  refillHeat.$.a: — -> 9.48736412764965e+22
+  refillHeat.$.w: — -> 1.5695213359674285e+23
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+imperial: 12 changed
+  warnings.$.n: 12 -> 8
+  warnings.$.s: 2366 -> 2080
+  warnings.$.a: 2366 -> 2080
+  warnings.$.w: 3556.7703814527486 -> 3062.69315509405
+  warnings.$.h: "7042b508" -> "ce5bd377"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 1.6927151842678584e+25
+  refillHeat.$.a: — -> 1.6927151842678584e+25
+  refillHeat.$.w: — -> 2.722184412860026e+25
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+imperial2: 12 changed
+  warnings.$.n: 12 -> 8
+  warnings.$.s: 2366 -> 2080
+  warnings.$.a: 2366 -> 2080
+  warnings.$.w: 3556.7703814527486 -> 3062.69315509405
+  warnings.$.h: "6751cef6" -> "72925f01"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 1.692443897234575e+25
+  refillHeat.$.a: — -> 1.692443897234575e+25
+  refillHeat.$.w: — -> 2.7217246447887236e+25
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+lh3210: 6 changed
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 1.5629047715621506e+26
+  refillHeat.$.a: — -> 1.5629047715621506e+26
+  refillHeat.$.w: — -> 2.5754720854570658e+26
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+lucrehulk: 6 changed
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 1.5644629893093038e+26
+  refillHeat.$.a: — -> 1.5644629893093038e+26
+  refillHeat.$.w: — -> 2.5781129000939006e+26
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+mandator2: 12 changed
+  warnings.$.n: 12 -> 6
+  warnings.$.s: 27464 -> 13769
+  warnings.$.a: 27464 -> 13769
+  warnings.$.w: 37731.35042705643 -> 22343.437724560266
+  warnings.$.h: "eb7fcfdd" -> "cb8964fc"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 1.269968632589153e+27
+  refillHeat.$.a: — -> 1.269968632589153e+27
+  refillHeat.$.w: — -> 2.0394394294039457e+27
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+mc30c: 12 changed
+  warnings.$.n: 8 -> 4
+  warnings.$.s: 964 -> 586
+  warnings.$.a: 964 -> 586
+  warnings.$.w: 1474.1730013652705 -> 771.6778500741348
+  warnings.$.h: "750f33a7" -> "8fb18c61"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 9.098602982880551e+22
+  refillHeat.$.a: — -> 9.098602982880551e+22
+  refillHeat.$.w: — -> 1.474017315044115e+23
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+mc75: 6 changed
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 3.2888244009553587e+24
+  refillHeat.$.a: — -> 3.2888244009553587e+24
+  refillHeat.$.w: — -> 5.337504039246433e+24
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+mc80home: 12 changed
+  warnings.$.n: 12 -> 6
+  warnings.$.s: 1548 -> 1185
+  warnings.$.a: 1548 -> 1185
+  warnings.$.w: 2390.368393011857 -> 1460.2198852244765
+  warnings.$.h: "cce9fb70" -> "78aa8482"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 8.019079371020298e+24
+  refillHeat.$.a: — -> 8.019079371020298e+24
+  refillHeat.$.w: — -> 1.307665731251246e+25
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+mc80liberty: 12 changed
+  warnings.$.n: 11 -> 5
+  warnings.$.s: 1588 -> 1075
+  warnings.$.a: 1588 -> 1075
+  warnings.$.w: 2483.1257833547425 -> 1357.2270555039868
+  warnings.$.h: "e81678b" -> "ee677489"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 3.8576441046835346e+24
+  refillHeat.$.a: — -> 3.8576441046835346e+24
+  refillHeat.$.w: — -> 6.262976434101209e+24
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+munificent: 12 changed
+  warnings.$.n: 31 -> 29
+  warnings.$.s: 4609 -> 4498
+  warnings.$.a: 4609 -> 4498
+  warnings.$.w: 6767.816684038611 -> 6667.637461248552
+  warnings.$.h: "a39d5217" -> "198fdcde"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 4.063377831805348e+24
+  refillHeat.$.a: — -> 4.063377831805348e+24
+  refillHeat.$.w: — -> 6.657845997111784e+24
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+nebulonb: 12 changed
+  warnings.$.n: 5 -> 3
+  warnings.$.s: 392 -> 261
+  warnings.$.a: 392 -> 261
+  warnings.$.w: 643.0211367169395 -> 354.3780067486223
+  warnings.$.h: "43e85f88" -> "5db02a54"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 8.877832428371347e+22
+  refillHeat.$.a: — -> 8.877832428371347e+22
+  refillHeat.$.w: — -> 1.4589030251656512e+23
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+onager: 12 changed
+  warnings.$.n: 6 -> 4
+  warnings.$.s: 751 -> 620
+  warnings.$.a: 751 -> 620
+  warnings.$.w: 1077.8067007735372 -> 962.8082266231067
+  warnings.$.h: "de355622" -> "86828dbd"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 3.0124840194430043e+25
+  refillHeat.$.a: — -> 3.0124840194430043e+25
+  refillHeat.$.w: — -> 5.052689943499274e+25
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+providence: 12 changed
+  warnings.$.n: 9 -> 7
+  warnings.$.s: 1186 -> 1117
+  warnings.$.a: 1186 -> 1117
+  warnings.$.w: 1945.3916723965667 -> 1899.821842603851
+  warnings.$.h: "e6e4dc51" -> "e5f9de43"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 1.048477620234143e+25
+  refillHeat.$.a: — -> 1.048477620234143e+25
+  refillHeat.$.w: — -> 1.7028148604364116e+25
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+providenceDn: 12 changed
+  warnings.$.n: 6 -> 4
+  warnings.$.s: 630 -> 561
+  warnings.$.a: 630 -> 561
+  warnings.$.w: 1032.3410998063628 -> 866.2481847230811
+  warnings.$.h: "350ca595" -> "9c595599"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 9.478465617806807e+25
+  refillHeat.$.a: — -> 9.478465617806807e+25
+  refillHeat.$.w: — -> 1.5469802286573584e+26
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+recusant: 12 changed
+  warnings.$.n: 33 -> 31
+  warnings.$.s: 203852 -> 203803
+  warnings.$.a: 203852 -> 203803
+  warnings.$.w: 313472.51218714216 -> 313628.2098394609
+  warnings.$.h: "a053ce60" -> "37992c7c"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 5.588427354191416e+24
+  refillHeat.$.a: — -> 5.588427354191416e+24
+  refillHeat.$.w: — -> 9.171102178477907e+24
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+recusantDn: 12 changed
+  warnings.$.n: 25 -> 23
+  warnings.$.s: 204188 -> 204139
+  warnings.$.a: 204188 -> 204139
+  warnings.$.w: 313563.8654050275 -> 314010.49955118215
+  warnings.$.h: "b48b26e9" -> "330ed37b"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 3.699907108192343e+25
+  refillHeat.$.a: — -> 3.699907108192343e+25
+  refillHeat.$.w: — -> 6.030497085979279e+25
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+reptransport: 12 changed
+  warnings.$.n: 7 -> 6
+  warnings.$.s: 135 -> 122
+  warnings.$.a: 135 -> 122
+  warnings.$.w: 180.1524283795152 -> 196.92767919413745
+  warnings.$.h: "4c1e26f6" -> "17d0c814"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 6.653678140320412e+21
+  refillHeat.$.a: — -> 6.653678140320412e+21
+  refillHeat.$.w: — -> 1.0993611116361332e+22
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+subjugator: 12 changed
+  warnings.$.n: 6 -> 4
+  warnings.$.s: 531 -> 378
+  warnings.$.a: 531 -> 378
+  warnings.$.w: 865.323581127217 -> 497.4403383070603
+  warnings.$.h: "75952d51" -> "38c3d2ff"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 5.8153480151233986e+26
+  refillHeat.$.a: — -> 5.8153480151233986e+26
+  refillHeat.$.w: — -> 9.633392444688875e+26
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"
+venator: 12 changed
+  warnings.$.n: 24 -> 22
+  warnings.$.s: 4838 -> 4752
+  warnings.$.a: 4838 -> 4752
+  warnings.$.w: 7902.213263894664 -> 6965.135575459804
+  warnings.$.h: "d5eb0c9c" -> "1b8d6e59"
+  refillHeat.$.n: — -> 3
+  refillHeat.$.s: — -> 1.0347254710444383e+25
+  refillHeat.$.a: — -> 1.0347254710444383e+25
+  refillHeat.$.w: — -> 1.701991858792936e+25
+  refillHeat.$.t: — -> 1
+  refillHeat.$.h: — -> "4b09dd06"

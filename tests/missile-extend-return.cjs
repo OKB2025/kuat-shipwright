@@ -38,7 +38,9 @@ function mapShot(targetPos){
 
 test('the strategic map: a round fired at a target 200 m behind flies on, comes back and strikes before its range is spent',()=>{
  const r=mapShot([-200,1000,0]);
- assert.ok(r.extended,'it flew on past the target');assert.ok(r.struck,'and struck it: '+JSON.stringify(r));assert.ok(r.traveled<r.range,'with range to spare');
+ assert.ok(r.extended,'it flew on past the target');assert.ok(r.struck,'and struck it: '+JSON.stringify(r));assert.ok(r.traveled<r.range,'with range to spare: '+JSON.stringify(r));
+ // physics review 2026-12-04: the margin is thin (about 13.1 s, near the end of its 10 km; docs/benchmarks/judgments-2026-12-04/README.md M-11):
+ // a small change in its flight may turn this strike into a miss, which is then a change to look at, not a fault of this rule alone.
  // before (aa275497): it circled the target at 77–130 m until its 10 km were spent, 13.2 s
 });
 

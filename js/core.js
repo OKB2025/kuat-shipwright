@@ -124605,10 +124605,15 @@ function roundTurnSpend(m,turned){const R=m.rd;if(!R||!(turned>0))return;R.ctl=M
 // stays. Only where the circle passes clear of it, a round whose motor no longer speeds it up flies straight on until the circle would
 // meet it with ROUND_EXTEND.margin of the radius to spare (★ ours, so it does not switch at the edge), then turns back to it.
 // While it still speeds up it chases as before: its circle grows as its speed squared, faster than flying on takes it out (tried: a round
-// 1 km from its target that struck by turning while slow then missed), and turning while slow is its best chance.
-// Returns the direction to fly this step.
+// 1 km from its target that struck by turning while slow then missed), and turning while slow is its best chance. A designed round speeds
+// up while its motor burns ('accel' propellant left: rd.use, rd.acc; physics review 2026-12-04: its speed can fall while it burns, when it
+// pushes along a body turned far from its velocity); another round while its speed rises (to its top speed, never falling).
+// `reach` is a guide judged from the target's centre (its largest half-axis, which a box's corner exceeds); tried in the physics review of
+// 2026-12-04 and set aside, as both did worse than this in docs/benchmarks/judgments-2026-12-04/m11-results.txt: flying on until the
+// target is outside the circle (longer ways back: range spent), and the hull's reach along the line the circle passes nearest it.
+// Returns the direction to fly this step. The Node simulators' opt-in guidance (KS_GUIDANCE 'pn') goes through it too.
 const ROUND_EXTEND=Object.freeze({margin:.1});
-function roundExtendDir(m,aim,dir,w,reach){const sp=Math.max(1,Number.isFinite(m.s)?m.s:len(m.vel||[0,0,0])),faster=!(m.extendS!=null&&sp<=m.extendS+1e-6)/* speeding up, or its first guided step (not yet known) */;m.extendS=sp;
+function roundExtendDir(m,aim,dir,w,reach){const sp=Math.max(1,Number.isFinite(m.s)?m.s:len(m.vel||[0,0,0])),faster=m.rd?m.rd.use==='accel'&&m.rd.acc>0:!(m.extendS!=null&&sp<=m.extendS+1e-6)/* speeding up, or its first guided step (not yet known) */;m.extendS=sp;
  if(faster||!(w>0)||!(len(m.vel||[0,0,0])>1)){m.extend=false;return dir;}
  const f=norm(m.vel),Rt=sp/w,along=dot(aim,f),sl=len(sub(aim,mul(f,along))),dc=Math.hypot(along,sl-Rt)/* from the centre of its circle on the target's side */,clear=Rt-Math.max(0,reach||0);
  if(dc<clear)m.extend=true;else if(dc>clear+ROUND_EXTEND.margin*Rt)m.extend=false;return m.extend?f:dir;}
