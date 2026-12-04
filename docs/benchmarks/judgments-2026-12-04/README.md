@@ -31,7 +31,7 @@
   | trial-ally-line | 2 / 0 | — |
   | refill-heat-warning | 3 / 0 | — |
   | trial-pd-craft-once | 2 / 0 | 1 / 1（操縦艦の項目が落ちる） |
-  | trial-air-target | 2 / 0 | 0 / 2（前の規則：命令の標的だけ） |
+  | trial-air-target | 2 / 0 | 1 / 1（前の規則：命令の標的だけ。標的の無い・古い命令の項目が落ちる） |
   | missile-extend-return | 4 / 0 | 1 / 3（前の Core） |
 
 - f055a3bc（C-5 の追加・M-11）のあと（`tests-f055a3bc.txt`）：
@@ -87,7 +87,8 @@
 - 確認：tests/trial-air-target.cjs。
   - 命令の標的が無いとき、名前の古い標的のとき：Core は操縦艦を襲い、航空隊は操縦艦のところに描かれる。
   - 撃ち方やめでは命令の標的。味方・沈んだ艦は標的にならない。
-  - 前の規則（命令の標的だけ）に戻すと 2 件とも落ちる（`/tmp/ks-verify/20261204-judgments/c5b/`）。
+  - 前の規則（命令の標的だけ）に戻すと 1 件目（標的の無い・古い命令）が落ちる（`/tmp/ks-verify/20261204-judgments/c5b/`）。
+  - 回帰レビュー（2026-12-04、PASS）の注意を受けて：Core の標的がそのステップのあとに沈んだときも、命令の標的へ落とす（前は 1 ステップのあいだ母艦の周りを回って見えた）。
 
 ## M-11：旋回円の内側の目標（`m11-results.txt`、`m11-map-grid.cjs`、`m11-fleet-grid.cjs`）
 

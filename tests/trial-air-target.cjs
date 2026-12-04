@@ -33,11 +33,13 @@ test('the squadron is drawn at the ship Core\'s craft attack, not at a missing o
  }
 });
 
-test('with no target in Core the order\'s target, as before; never a friend',()=>{
+test('with no target in Core, or a sunk one, the order\'s target, as before; never a friend',()=>{
  const f=fixture({target:'defender',fire:false});
  assert.equal(f.enemy.firingAt??null,null,'holding fire: Core has no target');
  assert.equal(spaceAirTarget(f.enemy,f.byId,live),f.u,'the order\'s target');
  const friend={id:'friend',team:f.enemy.team};f.byId.set('friend',friend);f.enemy.firingAt='friend';
- assert.equal(spaceAirTarget(f.enemy,f.byId,live),null,'a friend is no target');
- f.enemy.firingAt=null;f.u.dead=true;assert.equal(spaceAirTarget(f.enemy,f.byId,live),null,'nor a sunk ship');
+ assert.equal(spaceAirTarget(f.enemy,f.byId,live),f.u,'a friend is no target: the order\'s target');
+ const sunk={id:'sunk',team:f.u.team,dead:true};f.byId.set('sunk',sunk);f.enemy.firingAt='sunk';
+ assert.equal(spaceAirTarget(f.enemy,f.byId,live),f.u,'Core\'s target sunk since its step (regression review 2026-12-04): the order\'s target, not circling the carrier');
+ f.enemy.firingAt=null;f.u.dead=true;assert.equal(spaceAirTarget(f.enemy,f.byId,live),null,'nothing alive: no target');
 });
