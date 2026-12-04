@@ -258,15 +258,15 @@ function costSignature(value){const text=JSON.stringify(value,(key,v)=>v&&typeof
 function costModelSignature(){return costSignature({model:COST_MODEL,propulsion:{model:PROPULSION,profiles:DRIVE_PROFILES,grades:MACHINERY_GRADES,shaftFlux:ENGINE_SHAFT_FLUX},electrical:{model:'source-distance',version:ENGINE_TRANSMISSION_PRICE_VERSION,lossPerM:ENGINE_FEED_LOSS_PER_M},systems:CRAFT_SYSTEMS,wing:WING,wingSection:AERO_WING_SECTION,wingPlanforms:WING_PLANFORM_PRESETS,wingMesh:'point-tip-v1',solar:SOLAR,solarPresets:SOLAR_PANEL_PRESETS,heat:HEAT,surface:{version:SURFACE_VERSION,materials:SURFACE_MATERIALS},energy:ENERGY_MODEL,crew:COST_K.crew,install:COST_INSTALL,mount:COST_MOUNT_INSTALL,categories:COST_KIND,parts:Object.fromEntries(Object.entries(PARTS).map(([k,d])=>[k,{cost:d.cost||0,group:d.group||''}])),fits:Object.fromEntries(Object.entries(FITS).map(([k,d])=>[k,{cost:d.cost||0,cat:d.cat||''}]))});}
 // BEGIN GENERATED CRAFT PRICES — scripts/update-craft-costs.cjs
 const CRAFT_PRICE_CATALOG={
- "modelVersion": 18,
- "modelSignature": "l8094g",
+ "modelVersion": 19,
+ "modelSignature": "h2lc7j",
  "entries": {
   "arc170": {
    "reference": "craft_arc170",
-   "signature": "p6e63y",
-   "build": 155608,
+   "signature": "byeu5y",
+   "build": 155609,
    "crew": 2000,
-   "total": 157608,
+   "total": 157609,
    "by": {
     "hull": 32,
     "armor": 22,
@@ -274,7 +274,7 @@ const CRAFT_PRICE_CATALOG={
     "drive": 36204,
     "defense": 12717,
     "command": 27360,
-    "weapons": 25521,
+    "weapons": 25522,
     "systems": 10018,
     "crew": 2000
    },
@@ -12107,7 +12107,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "awing": {
    "reference": "craft_awing",
-   "signature": "4x7qfk",
+   "signature": "1qwpa9g",
    "build": 116362,
    "crew": 1000,
    "total": 117362,
@@ -15069,14 +15069,14 @@ const CRAFT_PRICE_CATALOG={
   },
   "btlb": {
    "reference": "craft_btlb",
-   "signature": "1l9ldmr",
-   "build": 154136,
+   "signature": "3u5mp3",
+   "build": 154137,
    "crew": 2000,
-   "total": 156136,
+   "total": 156137,
    "by": {
     "hull": 82,
     "armor": 18,
-    "power": 46954,
+    "power": 46955,
     "drive": 35824,
     "defense": 11561,
     "command": 20424,
@@ -26470,7 +26470,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "bwing": {
    "reference": "craft_bwing",
-   "signature": "1v8aqum",
+   "signature": "1i0bewm",
    "build": 127822,
    "crew": 1000,
    "total": 128822,
@@ -30418,7 +30418,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "hyena": {
    "reference": "craft_hyena",
-   "signature": "1lwbk4a",
+   "signature": "aafmju",
    "build": 133189,
    "crew": 0,
    "total": 133189,
@@ -39183,7 +39183,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "tie_in": {
    "reference": "craft_tie_in",
-   "signature": "x4mk2n",
+   "signature": "cpttsb",
    "build": 83869,
    "crew": 1000,
    "total": 84869,
@@ -42991,7 +42991,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "tie_ln": {
    "reference": "craft_tie_ln",
-   "signature": "14lks9g",
+   "signature": "phxggg",
    "build": 59000,
    "crew": 1000,
    "total": 60000,
@@ -44962,7 +44962,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "tie_sa": {
    "reference": "craft_tie_sa",
-   "signature": "8rhcmk",
+   "signature": "b65vs",
    "build": 77574,
    "crew": 1000,
    "total": 78574,
@@ -50268,7 +50268,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "tri": {
    "reference": "craft_tri",
-   "signature": "2ybpxo",
+   "signature": "1mtwrvs",
    "build": 79553,
    "crew": 0,
    "total": 79553,
@@ -53472,7 +53472,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "uwing": {
    "reference": "craft_uwing",
-   "signature": "1g7zl2t",
+   "signature": "bhoci5",
    "build": 103736,
    "crew": 2000,
    "total": 105736,
@@ -57537,7 +57537,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "v19": {
    "reference": "craft_v19",
-   "signature": "1kmbnx2",
+   "signature": "10jyplq",
    "build": 112680,
    "crew": 1000,
    "total": 113680,
@@ -64917,7 +64917,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "vulture": {
    "reference": "craft_vulture",
-   "signature": "2hzd2j",
+   "signature": "q1silr",
    "build": 109882,
    "crew": 0,
    "total": 109882,
@@ -70227,7 +70227,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "vwing": {
    "reference": "craft_vwing",
-   "signature": "1sd3j2p",
+   "signature": "16jry9t",
    "build": 183740,
    "crew": 1000,
    "total": 184740,
@@ -84486,7 +84486,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "xwing": {
    "reference": "craft_xwing",
-   "signature": "1w2937p",
+   "signature": "ppul",
    "build": 149000,
    "crew": 1000,
    "total": 150000,
@@ -90828,7 +90828,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "ywing": {
    "reference": "craft_ywing",
-   "signature": "19ockqn",
+   "signature": "jgy1uz",
    "build": 150133,
    "crew": 1000,
    "total": 151133,
@@ -102335,7 +102335,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "z95": {
    "reference": "craft_z95",
-   "signature": "hely12",
+   "signature": "18k1nke",
    "build": 112371,
    "crew": 1000,
    "total": 113371,
