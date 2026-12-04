@@ -1,0 +1,25 @@
+# X-3 one blow per pair: every collision blow (C.hullImpact) on the two ships in the 2 s after the emergency stop (x3-blow-probe.cjs)
+# CR-90 vs CR-90. trial: js/app.js trialEmergencyDeparture then C.fleetTick x8 (spaceBump applied); map: Rts R.tick until stopped, then x8 (level lines only).
+# vn in m/s, h = the merged hyperspace blow; TT summed per ship
+
+## c6def6d1
+foe yaw 0°, jump 0°: trial me 1x 1.2594e-6 TT, foe 1x 1.2863e-6 TT, vn [400h, 400h] (given at the stop: 0) | map me 1x 1.2745e-6 TT, foe 1x 1.2917e-6 TT, vn [400h, 400h]
+foe yaw 0°, jump 30°: trial me 1x 1.2594e-6 TT, foe 1x 1.2863e-6 TT, vn [400h, 400h] (given at the stop: 0)
+foe yaw 0°, jump -30°: trial me 1x 1.2594e-6 TT, foe 1x 1.2863e-6 TT, vn [400h, 400h] (given at the stop: 0)
+foe yaw 45°, jump 0°: trial me 1x 1.2594e-6 TT, foe 1x 1.2863e-6 TT, vn [400h, 400h] (given at the stop: 0) | map me 1x 1.2745e-6 TT, foe 1x 1.2917e-6 TT, vn [400h, 400h]
+foe yaw 45°, jump 30°: trial me 1x 1.2594e-6 TT, foe 1x 1.2863e-6 TT, vn [400h, 400h] (given at the stop: 0)
+foe yaw 45°, jump -30°: trial me 1x 1.2594e-6 TT, foe 1x 1.2863e-6 TT, vn [400h, 400h] (given at the stop: 0)
+foe yaw 90°, jump 0°: trial me 1x 1.2594e-6 TT, foe 1x 1.2863e-6 TT, vn [400h, 400h] (given at the stop: 0) | map me 1x 1.2745e-6 TT, foe 1x 1.2879e-6 TT, vn [400h, 400h]
+foe yaw 90°, jump 30°: trial me 1x 1.2594e-6 TT, foe 1x 1.2863e-6 TT, vn [400h, 400h] (given at the stop: 0)
+foe yaw 90°, jump -30°: trial me 1x 1.2594e-6 TT, foe 1x 1.2863e-6 TT, vn [400h, 400h] (given at the stop: 0)
+
+## 5dd09ae0
+foe yaw 0°, jump 0°: trial me 1x 1.2594e-6 TT, foe 1x 1.2594e-6 TT, vn [400, 400] (given at the stop: 2, counted in the list) | map me 1x 1.2745e-6 TT, foe 1x 1.2917e-6 TT, vn [400h, 400h]
+foe yaw 0°, jump 30°: trial me 1x 1.2594e-6 TT, foe 1x 1.2594e-6 TT, vn [400, 400] (given at the stop: 2, counted in the list)
+foe yaw 0°, jump -30°: trial me 2x 1.4960e-6 TT, foe 2x 1.4953e-6 TT, vn [400, 400, 75, 75] (given at the stop: 2, counted in the list)
+foe yaw 45°, jump 0°: trial me 1x 1.2594e-6 TT, foe 1x 1.2594e-6 TT, vn [400, 400] (given at the stop: 2, counted in the list) | map me 1x 1.2745e-6 TT, foe 1x 1.2917e-6 TT, vn [400h, 400h]
+foe yaw 45°, jump 30°: trial me 1x 1.2594e-6 TT, foe 1x 1.2594e-6 TT, vn [400, 400] (given at the stop: 2, counted in the list)
+foe yaw 45°, jump -30°: trial me 2x 1.4960e-6 TT, foe 2x 1.4953e-6 TT, vn [400, 400, 75, 75] (given at the stop: 2, counted in the list)
+foe yaw 90°, jump 0°: trial me 1x 1.2594e-6 TT, foe 1x 1.2594e-6 TT, vn [400, 400] (given at the stop: 2, counted in the list) | map me 1x 1.2745e-6 TT, foe 1x 1.2879e-6 TT, vn [400h, 400h]
+foe yaw 90°, jump 30°: trial me 1x 1.2594e-6 TT, foe 1x 1.2594e-6 TT, vn [400, 400] (given at the stop: 2, counted in the list)
+foe yaw 90°, jump -30°: trial me 2x 1.4960e-6 TT, foe 2x 1.4953e-6 TT, vn [400, 400, 75, 75] (given at the stop: 2, counted in the list)
