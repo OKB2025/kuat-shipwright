@@ -8562,6 +8562,7 @@ function trialStep(dt){
  const up=tv.norm(trial.P),floor=trialSys().planet.radius+trialSys().floor;trial.warn='';
  if(trialSys().noBody);else if(tv.len(trial.P)<floor){trial.P=tv.scale(up,floor);const vr=tv.dot(trial.V,up);if(vr<0)trial.V=tv.add(trial.V,up,-vr);trial.warn='大気圏上層：これ以上は降下できません';}
  else if(tv.len(trial.P)<floor+20000)trial.warn='大気圏に接近中';
+ trialSpaceHold();
  trial.vf=tv.dot(trial.V,f);
  const d=trial.dust,H=d.H,mv=tv.scale(trial.V,dt);for(let i=0;i<d.pos.length;i+=3)for(let j=0;j<3;j++){let x=d.pos[i+j]-mv[j];if(x>H)x-=2*H*Math.ceil((x-H)/(2*H));else if(x<-H)x+=2*H*Math.ceil((-H-x)/(2*H));d.pos[i+j]=x;}
  const r=trial.rec,vmax=p.maxSpeed;r.top=Math.max(r.top,trial.vf);
@@ -9402,8 +9403,8 @@ const trialSys=()=>SYSTEMS[trial.sysKey]||SYSTEMS.coruscant;
 // 2026-12-04 (docs/space-hyperspace-spec-2026-11-30.md「3D の月と背景の天体」) in a system battle the scene's moons (barren ★) and, around
 // a moon, its gas giant in the sky (★ SCENE_SKY: its bearing is the scene's, its distance and size ours) are drawn with the planet.
 const SCENE_SKY={moonKind:5,parentKind:3,parentDist:4e9,parentAng:.16};
-function trialSceneBodies(){const B=trial.battle;if(!B?.rts||!trial.rts?.w||trial.jump)return null;const sc=R.systemScene(trial.rts.w,trial.rts.sys),s=trialSys();if(!sc||(!sc.moons.length&&!sc.parentDir))return null;
- const c0=spaceWorldPos(sc.center),rel=p=>tv.sub(tv.sub(spaceWorldPos(p),c0),trial.P),body=(center,radius,kind)=>({center,radius,sun:s.sun,kind,axis:[0,1,0],ring:[0,0],look:null,star:null});
+function trialSceneBodies(){if(trial.jump)return null;const rts=!!trial.rts;if(rts&&(!trial.battle?.rts||!trial.rts.w))return null;const sc=rts?R.systemScene(trial.rts.w,trial.rts.sys):trialScene(),s=trialSys();if(!sc||(!sc.moons.length&&!sc.parentDir))return null;
+ const c0=rts?spaceWorldPos(sc.center):sc.center,rel=p=>tv.sub(tv.sub(rts?spaceWorldPos(p):p,c0),trial.P),body=(center,radius,kind)=>({center,radius,sun:s.sun,kind,axis:[0,1,0],ring:[0,0],look:null,star:null});
  const out=sc.moons.map(m=>body(rel(m.pos),m.radius,SCENE_SKY.moonKind));
  if(sc.parentDir)out.push(body(rel(tv.add(sc.center,tv.scale(sc.parentDir,SCENE_SKY.parentDist))),SCENE_SKY.parentDist*Math.sin(SCENE_SKY.parentAng),SCENE_SKY.parentKind));
  return out;}
@@ -9415,11 +9416,16 @@ const TRIAL_STARTS=[{k:'low',name:'低軌道（既定）'},{k:'1000',alt:1e6,nam
 const trialStartOpt=()=>TRIAL_STARTS.find(x=>x.k===trial.start)||TRIAL_STARTS[0];
 // The ordinary trial (its target ships make it a sandbox battle); not a fleet battle, the fleet game's pilot view or the title's patrol.
 const trialStartFree=()=>!trial.rts&&!trial.spectate&&trial.returnTo!=='title'&&(!trial.battlePlan||!!trial.battlePlan.sandbox);
+// 2026-12-04 (#14「公試の宙域戦を同じ宙域に」) The ordinary trial's space: the fleet game's disc for this system (R.sceneForKey, the planet at the
+// origin as in the trial), with its moons. The trial ship stays inside it like a fleet ship (spaceHold): what it had of speed outward is lost.
+const trialScene=()=>{const s=trialSys(),k=s.key+':'+s.planet.radius;if(trial.sceneKey!==k){trial.scene=R.sceneForKey(s.key,s.noBody?0:s.planet.radius);trial.sceneKey=k;}return trial.scene;};
+function trialSpaceHold(){if(trial.rts)return false;const sc=trialScene();if(R.spaceInside(sc,trial.P))return false;const q=R.spaceClamp(sc,trial.P),n=tv.sub(trial.P,q),l=tv.len(n);trial.P=q;
+ if(l>0){const out=tv.dot(trial.V,n)/l;if(out>0)trial.V=tv.add(trial.V,n,-out/l);}trial.warn='宙域の端：これ以上は進めません';return true;}
 function trialStartAltitude(s){const st=trialStartOpt(),S=R.SPACE,r=s.planet.radius;return st.k==='edge'?S.radius*R.HYPER_SPACE.edgeInset-(r>S.bigBody?0:r):st.alt||null;}
 // How far the superlaser's full shot reaches the planet: from anywhere in the system's space (its far corner), whatever the body's size.
 function trialPlanetReach(){const S=R.SPACE,r=trialSys().planet.radius||0,far=r>S.bigBody?Math.hypot(r+S.radius,r+S.half)-r:Math.hypot(S.radius,S.half);return Math.max(C.SW_COMBAT.slaser.planetRange||0,far);}
 function trialInitialPose(s){
- const far=trialStartFree()?trialStartAltitude(s):null;if(far)return {P:[0,s.planet.radius+far,0],R:trialFrame([0,-1,0],[1,0,0])};
+ const far=trialStartFree()?trialStartAltitude(s):null;if(far)return trialStartOpt().k==='edge'?{P:[(s.noBody?0:s.planet.radius)+far,0,0],R:trialFrame([-1,0,0],[0,1,0])}/* 2026-12-04 the edge of the disc lies sideways (R.SPACE.half is only 20,000 km up) */:{P:[0,s.planet.radius+far,0],R:trialFrame([0,-1,0],[1,0,0])};
  const radius=s.planet.radius+s.altitude;
  if(s.key!=='coruscant')return {P:[0,radius,0],R:[1,0,0,0,1,0,0,0,1]};
  // Begin above the evening/night side, with the sun four degrees below the
