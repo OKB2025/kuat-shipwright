@@ -41,3 +41,20 @@ test('the system moons are drawn around the trial ship at their scene places',()
  sc.moons.forEach((m,i)=>{for(let k=0;k<3;k++)assert.ok(Math.abs(b[i].center[k]-(m.pos[k]-t.P[k]))<1e-6);assert.equal(b[i].radius,m.radius);});
  run('trial.jump={}');assert.equal(run('trialSceneBodies()'),null,'none in hyperspace');
 });
+test('fleet-battle pilot view: the moons come from the fleet scene, turned by the battle frame (spaceWorldPos), relative to the ship',()=>{
+ const {run,C}=setup('bespin');run(fn('spaceWorldPos'));run(app.match(/const trialApply=.*;/)[0]);
+ const sc=run('Rts.sceneForKey("bespin",SYSTEMS.bespin.planet.radius)');assert.ok(sc.moons.length>0);
+ run(`const __sc=Rts.sceneForKey("bespin",SYSTEMS.bespin.planet.radius);__sc.center=[5e6,-2e6,7e6];__sc.moons.forEach(m=>{m.pos=C.add(m.pos,__sc.center);});Rts.systemScene=()=>__sc;
+  trial.battle={rts:true,O:[1e5,2e5,-3e5],E:trialFrame([0,0,1],[0,1,0])};trial.rts={w:{},sys:'s'};trial.P=[1000,2000,3000];`);
+ const b=run('trialSceneBodies()'),t=run('trial'),s2=run('__sc'),E=t.battle.E;
+ const rot=v=>[E[0]*v[0]+E[3]*v[1]+E[6]*v[2],E[1]*v[0]+E[4]*v[1]+E[7]*v[2],E[2]*v[0]+E[5]*v[1]+E[8]*v[2]];
+ s2.moons.forEach((m,i)=>{const want=C.sub(rot(C.sub(m.pos,s2.center)),t.P);for(let k=0;k<3;k++)assert.ok(Math.abs(b[i].center[k]-want[k])<1e-3,`moon ${i} axis ${k}`);});
+ run('trial.battle={}');assert.equal(run('trialSceneBodies()'),null,'not before the fleet battle is set up');
+});
+test('arrival run from the edge (warpLook): starts the full run behind, gone by 0.9 s, the old look when there is no run',()=>{
+ const {run}=setup('coruscant');run(app.match(/const WARP=\{[^}]*\};/)[0]);run(fn('warpLook'));
+ assert.equal(run('warpLook(0,100,5e7).D'),5e7);
+ const late=run('warpLook(.9,100,5e7)'),old=run('warpLook(.9,100,0)');assert.equal(late.D,old.D);assert.equal(late.stretch,old.stretch);
+ for(const t of [0,.1,.5,2])assert.deepEqual(run(`warpLook(${t},100)`),run(`warpLook(${t},100,0)`));
+ assert.ok(run('warpLook(.3,100,5e7).D')<run('warpLook(.1,100,5e7).D'),'shrinks');
+});
