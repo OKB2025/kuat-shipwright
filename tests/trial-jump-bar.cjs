@@ -143,6 +143,9 @@ test('a line through the ship in the way: the stopped ship and that ship both ta
  const w=run('ship("x",1).p.width');assert.ok(w>0);
  const {run:run2}=departure();block=cut(run2,[['foe',1,[3e6,0,5000],true]]);const f0=run2(`JSON.stringify([trial.battle.b.units[0].hp,trial.battle.b.units[0].sec])`),m0=run2('JSON.stringify([me.hp,me.sec])');
  run2('trialEmergencyDeparture(trial.jump)');assert.equal(block.foes.get('me').impact,undefined,'no blow');assert.equal(run2('me.hyperImpact'),undefined);
+ // Once the battle has its result, spaceStep runs no fleetTick: the flown ship takes the blow at the stop, as an escort does (physics review 2026-12-04).
+ const {run:run3}=departure();block=cut(run3,[['foe',1,[3e6,0,0],true]]);run3('trial.battle.result={won:true}');const m3=run3('JSON.stringify([me.hp,me.sec,me.zi])');
+ run3('trialEmergencyDeparture(trial.jump)');assert.ok(block.foes.get('me').impact>0,'given at the stop');assert.equal(run3('me.hyperImpact'),undefined,'no flag left for a step that will not come');assert.notEqual(run3('JSON.stringify([me.hp,me.sec,me.zi])'),m3);
  assert.equal(run2(`JSON.stringify([trial.battle.b.units[0].hp,trial.battle.b.units[0].sec])`),f0);assert.equal(run2('JSON.stringify([me.hp,me.sec])'),m0);
  assert.deepEqual([...run2('trial.P')],[3e6,0,0],'stopped all the same');
 });
