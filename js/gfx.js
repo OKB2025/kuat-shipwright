@@ -2101,7 +2101,7 @@ function lineSet() {
       if(pt._packing?.tris){this.triangles(pt._packing.tris,c);return;}
       if(pt._packing){for(const b of pt._packing.boxes||[])this.box(b,c);return;}
       if(pt._clip?.tris){this.triangles(pt._clip.tris,c);return;}
-      if(pt.k==='sensor'&&pt.skinSize&&pt.placement?.mode==='direct'&&pt.placement.parentStructureId!=null){const a=pt.skinSize,scale=pt.d/Math.max(...a),shape={k:'struct',form:'ellipsoid',c:pt.c,s:[a[0]*scale,a[2]*scale,a[1]*scale],yaw:pt.yaw||0,pitch:pt.pitch||0,roll:pt.roll||0,surfaceNormal:pt.surfaceNormal};this.triangles(C.structTriangles(shape),c);return;}
+      if(pt.k==='sensor'&&pt.skinSize&&pt.placement?.mode==='direct'&&pt.placement.parentStructureId!=null){const a=pt.skinSize,scale=pt.d/Math.max(...a),shape=C.sensorShape?C.sensorShape(pt)/* 2026-12-04 the model's own triangles */:{k:'struct',form:'ellipsoid',c:pt.c,s:[a[0]*scale,a[2]*scale,a[1]*scale],yaw:pt.yaw||0,pitch:pt.pitch||0,roll:pt.roll||0,surfaceNormal:pt.surfaceNormal};this.triangles(C.structTriangles(shape),c);return;}
       const sh = C.PARTS[pt.k].shape;
       if(pt.k==='machinery'){for(const s of pt.segments||[pt.seg]){for(const [end,r] of [[s.a,s.r0],[s.b,s.r1]])this.circle(end,s.v,s.w,r,c,32);for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){const r=C.add(C.mul(s.v,Math.cos(a)),C.mul(s.w,Math.sin(a)));this.seg(C.add(s.a,C.mul(r,s.r0)),C.add(s.b,C.mul(r,s.r1)),c);}}return;}
       if (sh === 'sphere') { const r = pt.d / 2 * 1.02; this.circle(pt.c, [1, 0, 0], [0, 1, 0], r, c); this.circle(pt.c, [1, 0, 0], [0, 0, 1], r, c); this.circle(pt.c, [0, 1, 0], [0, 0, 1], r, c); return; }

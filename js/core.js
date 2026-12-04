@@ -108860,7 +108860,7 @@ function rayEnv(ship, o, d, opts) {
     if (opts.skip && opts.skip === pt) continue;
     if (opts.skipSet && opts.skipSet.has(pt)) continue;
     let h;
-    if (lock && isShapePart(pt) && !pt._surfaceAdapter) { let T = lock.tris.get(pt); if (!T) { T = lockedRayTris(pt); lock.tris.set(pt, T); } h = pt.form==='reference'?rayReferenceMesh(T,o,d):rayTris(T, o, d); }
+    if (lock && isShapePart(pt) && !pt._surfaceAdapter) { let T = lock.tris.get(pt); if (!T) { T = lockedRayTris(pt); lock.tris.set(pt, T); } h = pt.form==='reference'||pt.k==='sensor'&&pt.skinSize&&sensorShape(pt).form==='reference'?rayReferenceMesh(T,o,d):rayTris(T, o, d); }
     else h = rayPart(o, d, pt);
     if(opts.launcherCuts&&isShapePart(pt))h=rayTris(launcherRecessTriangles(ship,pt.id,lockedRayTris(pt)),o,d,opts.maxT);
     if (h && (!best || h.t < best.t) && (opts.maxT == null || h.t < opts.maxT)) { best = h; best.kind = 'part'; best.part = pt; }
@@ -110954,7 +110954,7 @@ function sectionBase(hp,x){
 }
 // Rooms and sensors are measured through a struct-like shape. The shape object
 // is reused while the part is unchanged so its triangle caches survive.
-function shapeSig(p){const j=a=>a?a.join(','):'';let s=j(p.c)+'|'+p.d+'|'+j(p.room)+'|'+(p.yaw||0)+'|'+(p.pitch||0)+'|'+(p.roll||0)+'|'+j(p.surfaceNormal)+'|'+(p.corner??'')+'|'+(p.aftWidth??'')+'|'+(p.foreWidth??'')+'|'+(p.deckSlope||0)+'|'+(p.ridge||0)+'|'+j(p.skinSize);if(p.outline)s+='|'+p.outline.map(j).join(';');return s;}
+function shapeSig(p){const j=a=>a?a.join(','):'';let s=j(p.c)+'|'+p.d+'|'+j(p.room)+'|'+(p.yaw||0)+'|'+(p.pitch||0)+'|'+(p.roll||0)+'|'+j(p.surfaceNormal)+'|'+(p.corner??'')+'|'+(p.aftWidth??'')+'|'+(p.foreWidth??'')+'|'+(p.deckSlope||0)+'|'+(p.ridge||0)+'|'+j(p.skinSize)+'|'+(p.k==='sensor'&&p.skinAsset||'');if(p.outline)s+='|'+p.outline.map(j).join(';');return s;}
 function memoShape(p,slot,make){const sig=shapeSig(p),old=p[slot];if(old&&old.sig===sig)return old.shape;const s=make(p);p[slot]={sig,shape:s};return s;}
 // Bounds of the unpierced solid. Every inStruct() point lies inside them.
 function structBounds(p){const T=unpiercedStructTriangles(p),old=p._structBounds;if(old&&old.T===T)return old.b;const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(let i=0;i<T.length;i++){const a=i%3;if(T[i]<b[a])b[a]=T[i];if(T[i]>b[a+3])b[a+3]=T[i];}const pad=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])*.05+1e-4;for(let a=0;a<3;a++){b[a]-=pad;b[a+3]+=pad;}p._structBounds={T,b};return b;}
@@ -111083,7 +111083,7 @@ function rayRouteSegment(o,d,s){
  if(Math.abs(dx)>1e-12)for(const [at,radius,sign]of [[0,s.r0,-1],[s.l,s.r1,1]]){const t=(at-x)/dx;if(t<1e-6||best&&t>=best.t)continue;const p=add(o,mul(d,t)),v=sub(sub(p,s.a),mul(s.u,at));if(dot(v,v)<=radius*radius+1e-7)best={t,p,n:mul(s.u,sign)};}
  return best;
 }
-function unclippedRayPart(o,d,p){const canopy=canopyTriangles(p);if(canopy)return rayTris(canopy,o,d);const body=superweaponBodyTriangles(p);if(body)return rayTris(body,o,d);if(p.k==='sensor'&&p.skinSize)return rayTris(structTriangles(sensorShape(p)),o,d);if(p.room)return rayTris(structTriangles(roomShape(p)),o,d);if(p.k==='machinery'){let best=null;for(const s of p.segments||[p.seg]){const h=rayRouteSegment(o,d,s);if(h&&(!best||h.t<best.t))best=h;}return best;}return v3RayPart(o,d,p);}
+function unclippedRayPart(o,d,p){const canopy=canopyTriangles(p);if(canopy)return rayTris(canopy,o,d);const body=superweaponBodyTriangles(p);if(body)return rayTris(body,o,d);if(p.k==='sensor'&&p.skinSize)return v3RayPart(o,d,sensorShape(p));if(p.room)return rayTris(structTriangles(roomShape(p)),o,d);if(p.k==='machinery'){let best=null;for(const s of p.segments||[p.seg]){const h=rayRouteSegment(o,d,s);if(h&&(!best||h.t<best.t))best=h;}return best;}return v3RayPart(o,d,p);}
 // Project a separate, level gun deck from a hull or superstructure wall.
 // The root overlaps the host; the tapped height is the top of the new deck.
 function canPlaceSponson(hit){
@@ -113916,14 +113916,14 @@ function decodeReference(id){
 STRUCT_SHAPES.reference='参照モデル構造物';
 function referencePartPoint(p,v){return worldStruct(p,[v[0]*p.s[0],v[1]*p.s[2],v[2]*p.s[1]]);}
 function referenceTriangles(p){
- const a=REFERENCE_ASSETS[p.skinAsset];if(!a?.collider)return v3StructTriangles({...p,form:'box'});
+ const collider=referenceCollider(p);if(!collider)return v3StructTriangles({...p,form:'box'});
  const key=JSON.stringify([p.skinAsset,p.c,p.s,p.surfaceNormal,p.pitch,p.roll,p.yaw]);if(p._refShape?.key===key)return p._refShape.tris;
- const T=a.collider,out=new Float32Array(T.length);for(let i=0;i<T.length;i+=3)out.set(referencePartPoint(p,T.slice(i,i+3)),i);
+ const T=collider,out=new Float32Array(T.length);for(let i=0;i<T.length;i+=3)out.set(referencePartPoint(p,[T[i],T[i+1],T[i+2]]),i);
  const bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(let i=0;i<out.length;i++){const k=i%3;bounds[k]=Math.min(bounds[k],out[i]);bounds[k+3]=Math.max(bounds[k+3],out[i]);}p._refShape={key,tris:out,bounds};return out;
 }
 function inReferenceStructure(p,q){
  const bound=refPartBounds(p);if(bound&&q.some((v,i)=>v<bound[i]-.001||v>bound[i+3]+.001))return false;
- const T=referenceTriangles(p);if(!REFERENCE_ASSETS[p.skinAsset]?.collider)return v3InStruct({...p,form:'box'},q);
+ const T=referenceTriangles(p);if(!referenceCollider(p))return v3InStruct({...p,form:'box'},q);
  const s=p._refShape;if(q.some((v,i)=>v<s.bounds[i]-.001||v>s.bounds[i+3]+.001))return false;s.bvh||=buildBVH(T);let o=q.slice(),hits=0,dist=0;const d=[.937426,.202719,.283022],max=len(p.s)*3;
  // Step only past floating-point roundoff: imported skins can contain real
  // crossings less than a millimetre apart. The ray itself rejects zero hits.
@@ -114060,7 +114060,13 @@ for(const [key,asset,name,short,barrels,boltTT,cycle,mass,crew,cost,aa,dualPurpo
 }
 
 function sensorShape(p){return memoShape(p,'_sensorShape',sensorShapeRaw);}
-function sensorShapeRaw(p){const a=p.skinSize||[p.d,p.d,p.d],scale=p.d/Math.max(...a),rigid=p.placement?.mode==='direct'&&p.placement.parentStructureId!=null;return {k:'struct',form:'ellipsoid',c:p.c,s:[a[0]*scale,a[2]*scale,a[1]*scale],yaw:p.yaw||0,...(rigid?{surfaceNormal:p.surfaceNormal,pitch:p.pitch||0,roll:p.roll||0}:{})};}
+function sensorShapeRaw(p){const a=p.skinSize||[p.d,p.d,p.d],scale=p.d/Math.max(...a),rigid=p.placement?.mode==='direct'&&p.placement.parentStructureId!=null;const model=referenceMeshCollider(p.skinAsset)?{form:'reference',skinAsset:p.skinAsset,meshCollider:true}:{form:'ellipsoid'};
+ // 2026-12-04 (user「パーツの当たり判定は楕円形ではなく実際のパーツ形状に沿って」): a sensor drawn from a model is hit, picked, tested for interference and for standing on the
+ // ship by the model's own triangles (the ones drawn), not by the ellipsoid of its bounds. Its volume for performance stays the bounds' ellipsoid (unclippedPartVolume).
+ return {k:'struct',...model,c:p.c,s:[a[0]*scale,a[2]*scale,a[1]*scale],yaw:p.yaw||0,...(rigid?{surfaceNormal:p.surfaceNormal,pitch:p.pitch||0,roll:p.roll||0}:{})};}
+function referenceMeshCollider(id){const a=REFERENCE_ASSETS[id];if(!a)return null;if(a._meshCollider!==undefined)return a._meshCollider;const d=decodeReference(id);if(!d?.idx?.length){a._meshCollider=null;return null;}
+ const T=new Float32Array(d.idx.length*3);for(let i=0;i<d.idx.length;i++){const v=d.idx[i]*3;T[i*3]=d.pos[v];T[i*3+1]=d.pos[v+1];T[i*3+2]=d.pos[v+2];}a._meshCollider=T;return T;}
+function referenceCollider(p){return REFERENCE_ASSETS[p.skinAsset]?.collider||(p.meshCollider?referenceMeshCollider(p.skinAsset):null);}
 
 function mountReferenceFit(ship,f){
  // Newly placed model turrets mount directly on their selected surface.
@@ -130079,7 +130085,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
   solveFitPlacement,acceptFitPlacementResult,refreshFitPlacementAttachments,fitPlacementShapeKey,normalizeFitPlacementMetadata,placementFitContact,rehostFitPlacement,remapFitPlacementCopy,
   combatModuleDamage, convertArmorPlates, PLACEMENT_MODEL_VERSION, PLACEMENT_TOLERANCES,placementCapability,interiorAnchorHostId,clipCompartmentByMesh,clipCompartmentMesh,interiorConnectedSolid,aviationEnvelope,aviationSkinOverlap,interiorEnvelopeHostIds,placementFailureRecord,convertStructToMesh,PLACEMENT_BODY_KEYS,placementDeriveBody,preparePlacementDraft,placementPendingInputKey,placementDraftStatus,authoredStateDrift,AUTHORED_DRIFT_NOISE,AUTHORED_SOLVE_KEYS,placementSinkToSurface,placementSameShape,placementEquipmentContact,placementEquipmentAnyContact,PLACEMENT_FIT_KEEP_CODES,hullMirrorIsWorldMirror,solidCutWorldPieces,sameSolidCut,mergeHullMirrorHalves,solidCutMirrorPartner,solidCutMirrorOf,structuralConnectivity,severingCuts,structuralJoinBoundary,structuralMeshVolume,structuralMaterial,structuralRecordKey,cleanStructuralRecord,STRUCTURAL_RECORD_VERSION,armoredRecordKey,cleanArmoredRecord,ARMORED_RECORD_VERSION,armoredMaterialArea,solidCutScope,setSolidCutScope,solidCutEquipmentHits,placementSeveredByCut,placementLocalParentHash,placementPositionKey,placementCachedGeometryInputCurrent,placementCachedGeometryCurrent,resizeStructureHeightAtContact,solvePlacement,commitPlacement,acceptPlacementResult,placementDiagnostics,placementContact,updatePlacementChildren,refreshPlacementGeometry,solveInteriorPlacement,normalizePlacementMetadata,remapPlacementCopy,placementCopyClosure,removeParts,syncEngineMountSupports,buildEngineMountSupport,engineMountSupportGeometry,engineMountSupportContact,normalizeEngineMountSupport,
   rayEnv, rayPart, rayAABB, raySphere, mountFit, remount, fitFrame, fitOrigin, fitAABB, fitHasPedestal, normalizeFitMount, turretSupportFootprint, turretSupportMassRatio, turretSupportGeometry, fitClash, fireArcs, placePart, placeFit, removeItem, twinOf,
-  hatchGrid, hatchFrame, fillHangars, computeStats, normalizeGroups, GROUP_DEPTH, serialize, deserialize, isTractorControl, isFireDirector, fireDirectorTurrets, syncDomeFields, DOME_FIELD, normalizeBatteries, batteryRail, batteryLayout, bakeTrenchBatteries, configureBattery, bakeStructure, bakeAllCuts, bakeTargets, BATTERY_LIMITS, normalizeDecals, decalFrame, decalInstances, DECAL_LIMITS, DECAL_KINDS, buildDesign, profile, simulate,
+  hatchGrid, hatchFrame, fillHangars, computeStats, normalizeGroups, GROUP_DEPTH, serialize, deserialize, isTractorControl, isFireDirector, fireDirectorTurrets, syncDomeFields, DOME_FIELD, sensorShape, normalizeBatteries, batteryRail, batteryLayout, bakeTrenchBatteries, configureBattery, bakeStructure, bakeAllCuts, bakeTargets, BATTERY_LIMITS, normalizeDecals, decalFrame, decalInstances, DECAL_LIMITS, DECAL_KINDS, buildDesign, profile, simulate,
   clamp, lerp, add, sub, mul, dot, cross, norm, len, mirrorP};
 })();
 if (typeof module !== 'undefined') module.exports = Core;

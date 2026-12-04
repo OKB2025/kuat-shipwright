@@ -64,3 +64,22 @@ test('the prepared designs carry the generators as built (no change on load)',()
   const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(file))),G=raw.parts.filter(p=>p.k==='localField');assert.equal(G.length,2,key+' prepared');for(const g of G){assert.equal(g.fieldRoot,true,key);near(g.d,15,1e-9);near(g.length,16.5,1e-9);}
   const s=stored(key);assert.equal(s.parts.length,raw.parts.length,key);}
 });
+
+// 2026-12-04 (user「パーツの当たり判定は楕円形ではなく実際のパーツ形状に沿って」): a sensor drawn from a model is hit by the model's own triangles.
+test('a sensor drawn from a model is hit by the model, not by the ellipsoid of its bounds',()=>{
+ for(const id of ['isdSensor','isdTractorI','isdTractorII']){const s=blank(),e=C.equipmentOptions(id),q=C.placePart(s,'sensor',[100,150,0],e.d,{...e,allowOverlap:true}),shape=C.sensorShape(q);
+  assert.equal(shape.form,'reference',id);assert.equal(shape.skinAsset,q.skinAsset);
+  // the triangles are the drawn model's: as many as its faces, within its bounds, and reaching every side of them
+  const a=C.REFERENCE_ASSETS[q.skinAsset],T=C.structTriangles(shape);assert.equal(T.length,a.faces*9,id+' one triangle per drawn face');
+  const b=C.partAABB(q),scale=q.d/Math.max(...q.skinSize);for(let i=0;i<3;i++){near(b[i+3]-b[i],q.skinSize[i]*scale,.05,id+' bounds '+i);near((b[i]+b[i+3])/2,q.c[i],.05,id+' centre '+i);}
+  // the corners of the bounds' ellipsoid's box are outside, and so is a part of the ellipsoid itself: less of the box is filled than an ellipsoid fills (52%)
+  let inside=0,inEllipsoidOnly=0,n=0;for(let i=0;i<12;i++)for(let j=0;j<12;j++)for(let k=0;k<12;k++){n++;const u=[(i+.5)/12,(j+.5)/12,(k+.5)/12],p=u.map((v,x)=>b[x]+v*(b[x+3]-b[x])),hit=C.inPart(q,p),ell=u.reduce((t,v)=>t+(2*v-1)**2,0)<=1;if(hit)inside++;else if(ell)inEllipsoidOnly++;}
+  assert.ok(inside>0&&inside/n<.45,`${id} fills ${(inside/n).toFixed(3)} of its bounds`);assert.ok(inEllipsoidOnly>n*.1,id+' space inside the old ellipsoid is now free');
+  // a ray from above lands on the model where it stands, and passes where the ellipsoid stood but the model does not
+  const top=C.rayPart([q.c[0],b[4]+50,q.c[2]],[0,-1,0],q);if(id==='isdSensor'){assert.ok(top);near(b[4]+50-top.t,b[4],.05,'the dome\'s top');}
+  let miss=0;for(let i=0;i<10;i++)for(let k=0;k<10;k++){const u=[(i+.5)/10,(k+.5)/10];if((2*u[0]-1)**2+(2*u[1]-1)**2>.9)continue;if(!C.rayPart([b[0]+u[0]*(b[3]-b[0]),b[4]+50,b[2]+u[1]*(b[5]-b[2])],[0,-1,0],q))miss++;}
+  if(id!=='isdSensor')assert.ok(miss>0,id+' rays through the ellipsoid that miss the model');
+  // performance volume is unchanged: the ellipsoid of the bounds
+  near(C.partVolume(q),Math.PI/6*q.skinSize.reduce((t,v)=>t*v*scale,1),1e-6,id+' volume');}
+});
+test('a plain sensor keeps its sphere',()=>{const s=blank(),q=C.placePart(s,'sensor',[100,150,0],20,{allowOverlap:true});assert.ok(C.inPart(q,[100,150,0]));assert.ok(C.inPart(q,[100,159,0]));assert.ok(!C.inPart(q,[100,161,0]));});
