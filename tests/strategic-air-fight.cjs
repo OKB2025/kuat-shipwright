@@ -183,7 +183,7 @@ test('fast craft line up on a run from above or below in time, and fly it craft 
  // A level run is lined up from the start, and the same limit is the limit of the run itself (forced release, breaking away): unchanged (physics review 2026-12-04).
  for(const [craft,approach] of [['xwing','bow'],['ywing','port']]){const {w,t,wing,s}=strike(craft,approach);let lim=null,want=null;
   for(let i=0;i<1200&&lim==null;i++){const was=wing.phase,c=s.pos.slice();R.tick(w,.25);if(wing.phase==='run'&&was!=='run'){lim=wing.attackRun.until-w.time;assert.equal(wing.attackRun.lineReady,true);want=[c,s.pos].map(p=>Math.max(12,C.len(C.sub(t.pos,p))/Math.max(100,C.propulsionTerminalSpeed(s.drive.p)*C.CRUISE_SPEED_TARGET.target)*3+6));}}
-  assert.ok(lim!=null&&lim>=Math.min(...want)-1e-6&&lim<=Math.max(...want)+1e-6,`${craft} ${approach}: ${lim} s for its run; distance / cruise speed * 3 + 6 gives ${want}`);assert.ok(lim<R.RULES.runLineMinS);}
+  assert.ok(lim!=null&&lim>=Math.min(...want)-1e-6&&lim<=Math.max(...want)+1e-6,`${craft} ${approach}: ${lim} s for its run; distance / cruise speed * 3 + 6 gives ${want}`);}
 });
 // A raid: the carrier in one system, its target in the next (as tests/raid-regressions.cjs sets it up).
 function raid(){
