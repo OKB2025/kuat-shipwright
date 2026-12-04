@@ -1,0 +1,120 @@
+// 2026-12-04 X-3 (docs/judgment-audit-2026-12-04.md; user「古い判定、誤った判定を全て作り直して」「シールドに限らず全て」): the trial's jump
+// took no notice of the wider space's bars (docs/space-hyperspace-spec-2026-11-30.md §5; user「ジャンプ不可になるのは低層の80km以下で」「ジャンプ不可の
+// 範囲は作る。主星がある側の半分」), which the fleet game applies (Rts.jumpBarred). js/app.js trialJumpBar now judges the trial's ship and its
+// escorts with the same rule (Rts.sceneJumpBarred on the trial's scene, the planet at the origin), and trialHyperspaceReadiness holds the
+// jump while barred, until the burst has begun.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
+function fn(name){const m=new RegExp('function '+name+'\\s*\\(').exec(app);assert.ok(m,name);for(let i=app.indexOf('}',m.index);i>=0;i=app.indexOf('}',i+1)){const s=app.slice(m.index,i+1);try{new vm.Script(s);return s;}catch{}}assert.fail(name);}
+// The harness of tests/trial-space-edge.cjs: the trial's systems and scene, the planet at the origin.
+function setup(sysKey){
+ const cx=vm.createContext({console}),run=s=>vm.runInContext(s,cx);
+ for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])run(fs.readFileSync(path.join(root,f),'utf8'));
+ run(`const R=Rts,C=Core,tv={dot:C.dot,norm:C.norm,add:(a,b,k=1)=>C.add(a,C.mul(b,k)),sub:C.sub,len:C.len,scale:C.mul,cross:C.cross};
+ const trial={sysKey:${JSON.stringify(sysKey)},p:{len:12,wCap:0},turrets:[],launchers:[],mode:'trial',start:'low'},view=null,TRIAL_GUN={targets:0};
+ const spaceCineEnd=()=>{},trialDust=()=>{},escortsInit=()=>{},trialFoilReset=()=>{},trialCraftSystemsReset=()=>{},trialTargetsBattle=()=>{};`);
+ run(fn('trialFrame'));
+ const a=app.indexOf('const SYSTEMS={};'),b=app.indexOf('function trialDust()',a);assert.ok(a>=0&&b>a);run(app.slice(a,b));run(fn('trialReset'));run(fn('trialPilotFiringOrder'));run(fn('gunFiringSequence'));
+ run(fn('trialJumpBar'));
+ assert.ok(run(`!!SYSTEMS[${JSON.stringify(sysKey)}]`),sysKey);run('trialReset()');
+ return {run,C:run('Core'),R:run('Rts')};
+}
+const at=(run,p)=>{run(`trial.P=${JSON.stringify(p)};trial.escorts=[];`);return run('trialJumpBar()');};
+
+test('at or under 80 km over the planet the trial ship may not jump; above it, it may',()=>{
+ const {run,R}=setup('coruscant'),r=run('trialSys()').planet.radius;
+ assert.equal(R.HYPER_SPACE.minAltitude,8e4);
+ assert.equal(at(run,[0,r+6e4,0]),'low-altitude','60 km up');
+ assert.equal(at(run,[0,r+8e4,0]),'low-altitude','80 km up: the bar takes its edge');
+ assert.equal(at(run,[0,r+8.1e4,0]),null,'81 km up');
+ run('trialReset()');assert.ok(run('trialSys()').altitude>8e4,'the usual start is above the bar');assert.equal(run('trialJumpBar()'),null,'so a trial begins free to jump');
+ assert.equal(R.jumpBarred({},null),null,'the fleet game\'s wrapper: no ship, no bar');
+});
+
+test('in a moon\'s system, the primary\'s side of the space is barred, the other side is not (as on the strategic map)',()=>{
+ for(const key of ['yavin','endor']){
+  const {run}=setup(key),sc=run('trialScene()'),d=sc.parentDir,far=sc.radius*.5;assert.ok(d,`${key}: the scene has a primary`);
+  assert.equal(at(run,[d[0]*far,0,d[2]*far]),'primary-side',`${key}: toward the primary`);
+  assert.equal(at(run,[-d[0]*far,0,-d[2]*far]),null,`${key}: away from it`);
+  assert.equal(run(`R.sceneJumpBarred(trialScene(),[${-d[0]*far},0,${-d[2]*far}])`),run(`R.sceneJumpBarred(trialScene(),trial.P)`),`${key}: one rule`);
+ }
+});
+
+test('no body, or a planet the superlaser took: no altitude bar',()=>{
+ const {run}=setup('terminus');assert.equal(run('trialSys().noBody'),true);assert.equal(at(run,[0,1000,0]),null,'Terminus: nothing to be low over');
+ const c=setup('coruscant'),r=c.run('trialSys()').planet.radius;assert.equal(at(c.run,[0,r+6e4,0]),'low-altitude');
+ c.run('trial.planetGone=trial.sysKey');assert.equal(at(c.run,[0,r+6e4,0]),null,'the planet is gone');
+});
+
+test('an escort under the bar holds the jump too; the fleet battle\'s pilot view asks the fleet game',()=>{
+ const {run}=setup('coruscant'),r=run('trialSys()').planet.radius;
+ run(`trial.P=[0,${r+2e5},0];trial.escorts=[{pos:[0,${r+5e4},0]}];`);assert.equal(run('trialJumpBar()'),'low-altitude','the escort is low');
+ run(`trial.escorts=[{pos:[0,${r+3e5},0]}];`);assert.equal(run('trialJumpBar()'),null);
+ run('trial.rts={w:{units:new Map([["u1",{id:"u1",sys:3}]])},uid:"u1"};var seen=[];Rts.jumpBarred=(w,u)=>(seen.push(u.id),"primary-side");');
+ assert.equal(run('trialJumpBar()'),'primary-side');assert.equal(run('seen.join()'),'u1','the flown unit of the strategic map, judged by Rts.jumpBarred');
+});
+
+test('the readiness holds a barred jump (reason shown) until the burst has begun',()=>{
+ const {run}=setup('coruscant'),r=run('trialSys()').planet.radius;
+ run(fn('trialDepartureFoe'));run(fn('trialHyperspaceReadiness'));
+ run(`var trialSystemsUnit=()=>({}),trialCol=()=>[1,0,0],trialHyperClass=()=>1,escortSystemsUnit=e=>e;Core.hyperspaceReadiness=()=>({ready:true,powerReady:true});`);
+ run(`trial.P=[0,${r+6e4},0];trial.escorts=[];trial.jump=null;`);
+ let s=run('trialHyperspaceReadiness()');assert.equal(s.ready,false);assert.equal(s.reason,'low-altitude');assert.equal(s.barred,'low-altitude');
+ run(`Core.hyperspaceReadiness=()=>({ready:false,reason:'hyper-charging',charge:.4})`);s=run('trialHyperspaceReadiness()');assert.equal(s.reason,'hyper-charging','charging is told first');assert.equal(s.barred,'low-altitude');
+ run(`Core.hyperspaceReadiness=()=>({ready:true,powerReady:true});trial.jump={burst:{t:.1}}`);s=run('trialHyperspaceReadiness()');assert.equal(s.ready,true,'the burst has begun: no bar (Rts jumpBarStatus)');
+ run(`trial.jump=null;trial.P=[0,${r+2e5},0]`);s=run('trialHyperspaceReadiness()');assert.equal(s.ready,true);assert.equal(s.barred,undefined);
+});
+
+// The departure's emergency stop (js/app.js trialDepartureFoe / trialDepartureBlock / trialEmergencyDeparture), as the fleet game's
+// (Rts departureFoe, emergencyDepartureStop; tests/hyperspace-space-rules.cjs): a ship of another side within ±15 km of a ship's jump line,
+// ahead of it, cuts the burst short 0.5 s in; that ship stops level with it at 150 m/s, its charge spent, its heat at 85 %; a ship whose
+// way is clear goes back to where its burst began with its charge refunded; the jump is off.
+function departure(){
+ const {run,C}=setup('coruscant'),decl=n=>{const m=new RegExp('^const '+n+'=.*;$','m').exec(app);assert.ok(m,n);return m[0];};
+ for(const n of ['trialApply','trialApplyT'])run(decl(n));
+ for(const n of ['spaceWorld','trialDepartureFoe','trialDepartureBlock','trialEmergencyDeparture','trialJumpReadinessText'])run(fn(n));
+ run(`var toasts=[],toast=t=>toasts.push(t),trialCol=(r,i)=>r.slice(i*3,i*3+3),trialTargetsRestore=()=>{},trialHyperText=()=>'',escortSystemsUnit=e=>e.unit,me=null,trialSystemsUnit=()=>me;
+  const plain=x=>JSON.parse(JSON.stringify(x)),ship=(id,team)=>{const u=Core.fleetUnit(id,'cr90',plain(YardFleetData.designs.cr90.p),team);u.hyperE=Core.hyperUnitNeedJ(u);return u;};`);
+ return {run,C};
+}
+// The flown ship at the origin heading +x, one escort 30 km to its side; the burst begun, both carried 1,000 km on before the cut.
+function cut(run,foes){
+ run(`{me=ship('me',0);trial.P=[0,0,0];trial.V=[100,0,0];trial.R=[1,0,0,0,1,0,0,0,1];const esc={pos:[0,0,-30000],V:[100,0,0],unit:ship('esc',0)};trial.escorts=[esc];
+  trial.battle={b:{units:${JSON.stringify(foes)}.map(([id,team,pos])=>({id,team,pos,velocity:[0,0,0]}))},O:[0,0,0],E:[1,0,0,0,1,0,0,0,1],acc:0};
+  const dir=[1,0,0],j=trial.jump={phase:'enter',t:.5,dir,burst:Core.hyperspaceBurstStart(trial.V,dir,1e6),burstFrom:trial.P.slice()};me.hyperBurst=j.burst;
+  esc.burst=Core.hyperspaceBurstStart(esc.V,dir,1e6);esc.burstFrom=esc.pos.slice();j.block=trialDepartureBlock(dir);
+  const charge0={me:me.hyperE,esc:esc.unit.hyperE};j.burst.spentJ=me.hyperE*.25;me.hyperE*=.75;esc.burst.spentJ=esc.unit.hyperE*.25;esc.unit.hyperE*=.75;
+  trial.P=[1e6,0,0];esc.pos=[1e6,0,-30000];var esc0=esc,charge=charge0,block=j.block;}`);
+ return run('block');
+}
+test('a ship of another side on the flown ship\'s line: the flown ship stops level with it, the escort goes back with its charge',()=>{
+ const {run,C}=departure();const block=cut(run,[['foe',1,[3e6,0,5000]]]);
+ assert.ok(block&&block.foes.has('me'),'the flown ship\'s way is blocked');assert.equal(block.foes.size,1,'the escort 30 km to the side has a clear way (35 km off its line)');assert.equal(block.at,.5);
+ run('trialEmergencyDeparture(trial.jump)');const t=run('trial'),me=run('me'),esc=run('esc0'),H=run('R.HYPER_SPACE');
+ assert.deepEqual([...t.P],[3e6,0,0],'level with the ship in the way, along its line from where its burst began (not short of it)');
+ assert.deepEqual([...t.V],[H.residual,0,0]);assert.equal(me.hyperE,0,'its charge spent');assert.equal(me.hyperBurst,undefined);
+ const h=C.heatOf(me);assert.ok(h.qJ>=h.capacityJ*H.heat*(1-1e-9),'its heat at 85 %: '+h.qJ/h.capacityJ);
+ assert.deepEqual([...esc.pos],[0,0,-30000],'the escort back where its burst began');assert.deepEqual([...esc.V],[100,0,0]);assert.equal(esc.burst,null);
+ assert.ok(Math.abs(esc.unit.hyperE-run('charge.esc'))<1e-6*run('charge.esc'),'its charge refunded');
+ assert.equal(t.jump,null,'the jump is off');assert.match(run('toasts.join()'),/緊急停止/);
+});
+test('a ship in the escort\'s way only: the escort stops among it, the flown ship goes back with its charge',()=>{
+ const {run,C}=departure();const block=cut(run,[['foe',1,[2e6,0,-31000]]]);
+ assert.equal(block.foes.size,1);assert.ok(!block.foes.has('me'),'31 km off the flown ship\'s line: clear');
+ run('trialEmergencyDeparture(trial.jump)');const t=run('trial'),me=run('me'),esc=run('esc0');
+ assert.deepEqual([...t.P],[0,0,0],'the flown ship back where its burst began');assert.deepEqual([...t.V],[100,0,0]);assert.ok(Math.abs(me.hyperE-run('charge.me'))<1e-6*run('charge.me'),'its charge refunded');
+ assert.deepEqual([...esc.pos],[2e6,0,-30000],'the escort level with the ship in its way');assert.equal(esc.unit.hyperE,0);
+});
+test('no cut: nothing ahead, a friend, a ship behind, one beyond 15 km of every line',()=>{
+ const {run}=departure();
+ assert.equal(cut(run,[]),null,'nothing there');
+ assert.equal(cut(run,[['friend',0,[3e6,0,0]]]),null,'a ship of our side');
+ assert.equal(cut(run,[['behind',1,[-3e6,0,0]]]),null,'behind the line');
+ assert.equal(cut(run,[['wide',1,[3e6,0,15500]]]),null,'15.5 km off the flown ship\'s line, 45.5 km off the escort\'s');
+ assert.ok(cut(run,[['edge',1,[3e6,0,15000]]])?.foes.has('me'),'15 km: in the corridor');
+});
+test('the readiness tells of a ship in the way before the burst',()=>{
+ const {run}=departure();run('trial.jump=null');
+ assert.match(run(`trialJumpReadinessText({ready:true,foeAhead:{t:3e6,lat:0,id:'foe'}})`),/進路上に敵艦/);
+ assert.equal(run(`trialJumpReadinessText({ready:true,foeAhead:null})`),'ジャンプ準備完了');
+});

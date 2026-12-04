@@ -9191,7 +9191,7 @@ function trialJumpReadinessText(r=trialJumpReadiness()){const j=trial.jump;if(j&
  // v27 No speed gate: the drive is ready once powered and charged; it then takes the ship to half light speed itself.
  const charges=r.escort?(r.escorts||[]).map(x=>x.charge??1):[r.charge??1],pct=Math.floor(Math.max(0,Math.min(1,Math.min(...charges)))*100);
  if(r.reason==='hyper-charging')return `${r.escort?'随伴艦のハイパードライブ充電中':'ハイパードライブ充電中'} · ${pct}%`;
- const reason={'disabled':'航行不能','hyper-unpowered':'ハイパードライブ給電停止','hyper-unavailable':'ハイパードライブなし','aligning':'針路合わせ中','low-altitude':'高度 80 km 以下ではジャンプ不可','primary-side':'主星の側の半分ではジャンプ不可'}[r.reason];return reason||(r.ready?'ジャンプ準備完了':'ジャンプ待機');}
+ const reason={'disabled':'航行不能','hyper-unpowered':'ハイパードライブ給電停止','hyper-unavailable':'ハイパードライブなし','aligning':'針路合わせ中','low-altitude':'高度 80 km 以下ではジャンプ不可','primary-side':'主星の側の半分ではジャンプ不可'}[r.reason];return reason||(r.ready?(r.foeAhead?'ジャンプ準備完了 · 進路上に敵艦（緊急停止になります）':'ジャンプ準備完了'):'ジャンプ待機');}
 function trialFlightReadouts(hud){
  const unit=trialSystemsUnit(),heat=C.heatStatus(unit),el=hud.querySelector('[data-th="heat"]');if(el){const ok=heat&&Number.isFinite(heat.qJ)&&heat.capacityJ>0,frac=ok?C.clamp(heat.qJ/heat.capacityJ,0,1):0,text=ok?`蓄熱 ${Math.round(frac*100)}%`:'蓄熱 —',full=storedHeatText(heat);if(sourceText(el)!==text)el.textContent=text;el.dataset.heatJ=String(heat?.qJ??'');el.dataset.capacityJ=String(heat?.capacityJ??'');
   // The gauge beside the reactor-load meter: the bar is the stored heat's share of the ship's capacity, the full figures are its title.
@@ -9560,9 +9560,40 @@ function trialCancelJump(force=false){
  for(const e of trial.escorts||[])if(e.burst?.startVelocity){C.hyperspaceBurstRefund(escortSystemsUnit(e),e.burst);e.V=e.burst.startVelocity.slice();e.burst=null;e.stretch=1;}
  trial.jump=null;/* v27 the jump no longer takes the lever, so a cancel leaves it where the pilot has it (regression review 2026-11-17) */if(trial.battle?.jumpCarry)trialTargetsRestore(false)/* the trial's targets come back */;return true;
 }
+// 2026-12-04 X-3 (docs/judgment-audit-2026-12-04.md; user「古い判定、誤った判定を全て作り直して」「シールドに限らず全て」): the trial's jump obeys the
+// wider space's bars as the fleet game's does (Rts.sceneJumpBarred; docs/space-hyperspace-spec-2026-11-30.md §5): none at or under 80 km over
+// the body, nor on the primary's side of a moon's space. Judged for the flown ship and its escorts until the burst has begun, as Rts
+// jumpBarStatus judges every ship of a group. A planet the superlaser took bars nothing.
+function trialJumpBar(){if(trial.rts){const w=trial.rts.w,u=w?.units?.get(trial.rts.uid);return u?R.jumpBarred(w,u):null;}
+ const sc=trialScene(),s=trialSys(),scene=trial.planetGone===s.key?{...sc,noBody:true}:sc;
+ for(const p of [trial.P,...(trial.escorts||[]).map(e=>e.pos)]){const b=Array.isArray(p)?R.sceneJumpBarred(scene,p):null;if(b)return b;}return null;}
+// 2026-12-04 X-3: the departure's emergency stop of the fleet game (Rts departureFoe, emergencyDepartureStop; docs/space-hyperspace-spec-2026-11-30.md
+// 「離脱の側の緊急停止」, handoff 2026-11-20 §4.5). As the burst begins, each ship (the flown ship, each escort) looks along the jump line for a ship
+// of another side within HYPER_SPACE.corridor (±15 km ★) ahead of it, at its true place; with one, HYPER_SPACE.cancelAfter (0.5 s ★) into the
+// burst it is cut short. A ship with a fleet in its way stops among it, at its distance along the line from where its burst began (not short
+// of it), at HYPER_SPACE.residual m/s, its charge spent and its heat brought to HYPER_SPACE.heat of its capacity ('hyper-emergency'); a ship
+// whose way is clear has its burst undone and refunded where it began. The jump is off; it has to be ordered again. Not in the fleet
+// battle's pilot view (trial.rts), whose ships the fleet game moves.
+function trialDepartureFoe(from,dir){const B=trial.battle;if(!B?.b||trial.rts||!Array.isArray(from))return null;const H=R.HYPER_SPACE;let best=null;
+ for(const u of B.b.units){if(u.team===0||u.manual||u.dead||u.absent||u.warp)continue;const r=tv.sub(spaceWorld(u),from),t=tv.dot(r,dir);if(!(t>0))continue;const lat=tv.len(tv.sub(r,tv.scale(dir,t)));if(lat<=H.corridor&&(!best||t<best.t))best={t,lat,id:u.id};}
+ return best;}
+function trialDepartureBlock(dir){const foes=new Map();for(const [key,pos] of [['me',trial.P],...(trial.escorts||[]).map(e=>[e,e.pos])]){const f=trialDepartureFoe(pos,dir);if(f)foes.set(key,{...f,from:pos.slice()});}return foes.size?{at:R.HYPER_SPACE.cancelAfter,foes}:null;}
+function trialEmergencyDeparture(j){
+ const H=R.HYPER_SPACE,unit=trialSystemsUnit(),foes=j.block.foes;let first=null;
+ const stop=(u,f,set)=>{set(tv.add(f.from,j.dir,f.t),tv.scale(j.dir,H.residual));if(u){u.hyperE=0;delete u.hyperBurst;const h=C.heatOf(u);if(h&&h.qJ<h.capacityJ*H.heat)C.shipHeatAdd(u,h.capacityJ*H.heat-h.qJ,null,'hyper-emergency');}first=first||f;};
+ const undo=(u,b,from,set)=>{if(!b)return;C.hyperspaceBurstRefund(u,b);set(Array.isArray(from)?from.slice():null,b.startVelocity.slice());if(u?.hyperBurst===b)delete u.hyperBurst;};
+ const me=foes.get('me'),setMe=(P,V)=>{if(P)trial.P=P;trial.V=V;};
+ if(me&&j.burst)stop(unit,me,setMe);else undo(unit,j.burst,j.burstFrom,setMe);
+ trial.vf=tv.dot(trial.V,trialCol(trial.R,0));if(unit)unit.velocity=trial.battle?.E?trialApplyT(trial.battle.E,trial.V):trial.V.slice();
+ for(const e of trial.escorts||[]){const eu=escortSystemsUnit(e),f=foes.get(e),set=(P,V)=>{if(P)e.pos=P;e.V=V;};if(f&&e.burst)stop(eu,f,set);else undo(eu,e.burst,e.burstFrom,set);e.burst=null;e.burstFrom=null;e.stretch=1;}
+ trial.jump=null;trial.navigation=null;if(trial.battle?.jumpCarry)trialTargetsRestore(false)/* the trial's targets come back, as on a cancel */;
+ toast(first?`離脱の進路上の艦隊に当たり、突入を中止して緊急停止（蓄熱 ${Math.round(H.heat*100)}%）`:'離脱の進路上に艦隊があり、突入を取り消し');
+}
 function trialHyperspaceReadiness(){
  const unit=trialSystemsUnit(),dir=trial.jump?.dir||trialCol(trial.R,0),status=C.hyperspaceReadiness(unit,trial.V,dir,{forwardDirection:trialCol(trial.R,0),hyperClass:trialHyperClass(),requireCharge:true}),escorts=(trial.escorts||[]).map(e=>C.hyperspaceReadiness(escortSystemsUnit(e),e.V,dir,{forwardDirection:e.f||trialCol(e.R,0),hyperClass:e.p?.hyperClass??e.p?.hyper,requireCharge:true})),waiting=escorts.find(e=>!e.ready);
- return !status.ready?{...status,escorts}:waiting?{...waiting,escorts,escort:true}: {...status,escorts};
+ const out=!status.ready?{...status,escorts}:waiting?{...waiting,escorts,escort:true}: {...status,escorts},bar=trial.jump?.burst?null:trialJumpBar()/* X-3 */;
+ const foeAhead=trial.jump?.burst?null:trialDepartureFoe(trial.P,dir)/* X-3: told before the burst (the fleet game's departureWarning) */;
+ return bar?{...out,ready:false,reason:out.reason||bar,barred:bar,foeAhead}:{...out,foeAhead};
 }
 function trialJump(dest){
  if(!trial.on||trial.jump||!SYSTEMS[dest])return;if(dest===trial.sysKey){toast('すでにこの星系にいます');return;}
@@ -9631,10 +9662,11 @@ function trialJumpStep(dt){
   if(j.readiness.reason==='hyper-unpowered')return;
  }
  j.t+=dt;j.age=(j.age||0)+dt;const next=p=>{j.phase=p;j.t=0;if(p==='exit')j.exit0=j.age;};
- if(j.phase==='spool'){if(!j.follow&&j.t>=JUMP.spool&&j.readiness?.ready){next('enter');j.burst=C.hyperspaceBurstStart(trial.V,j.dir,C.motionMassKg(unit?.p));if(unit)unit.hyperBurst=j.burst;for(const e of trial.escorts||[])e.burst=C.hyperspaceBurstStart(e.V,j.dir,C.motionMassKg(e.p));trial.w=[0,0,0];}}
+ if(j.phase==='spool'){if(!j.follow&&j.t>=JUMP.spool&&j.readiness?.ready){next('enter');j.burst=C.hyperspaceBurstStart(trial.V,j.dir,C.motionMassKg(unit?.p));j.burstFrom=trial.P.slice();if(unit)unit.hyperBurst=j.burst;for(const e of trial.escorts||[]){e.burst=C.hyperspaceBurstStart(e.V,j.dir,C.motionMassKg(e.p));e.burstFrom=Array.isArray(e.pos)?e.pos.slice():null;}trial.w=[0,0,0];j.block=trialDepartureBlock(j.dir)/* X-3 */;}}
  else if(j.phase==='accel'){if(j.follow&&j.t>=JUMP.accel)next('enter');}
  else if(j.phase==='enter'){
   if(!j.follow&&!j.burst){next('spool');return;}
+  if(bursting&&j.block&&j.t>=j.block.at-1e-9){trialEmergencyDeparture(j);return;}/* X-3 */
   if(bursting&&!C.hyperspaceReadiness(unit,trial.V,j.dir,{forwardDirection:trialCol(trial.R,0),hyperClass:trialHyperClass()}).powerReady){trialCancelJump(true);return;}
   if(j.follow?j.t>=JUMP.enter:j.burst.t>=j.burst.duration&&(trial.escorts||[]).every(e=>e.burst?.t>=e.burst?.duration)){next('tunnel');shotSoon('hyper',1.1);trial.flash=Math.max(trial.flash||0,.8);trial.bolts=[];trial.missiles=[];trial.fx=[];trial.wrecks=[];trial.vbolts=[];if(j.follow)j.end=null;else{if(unit)unit.hyperE=0;for(const e of trial.escorts||[]){const eu=escortSystemsUnit(e);if(eu)eu.hyperE=0;}j.end=j.tunnel;if(trial.battle?.jumpCarry)trialTargetsTake()/* a trial's target battle goes along (trialTargetsCarry) */;else if(trial.battle&&!trial.battle.result)spaceWithdraw();}}
  }

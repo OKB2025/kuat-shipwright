@@ -1,4 +1,5 @@
-# M-11 comparisons. HEAD = aa275497; candidate = this commit (roundExtendDir: f055a3bc's rule, with a designed round's acceleration read from its motor, physics review 2026-12-04).
+# M-11 comparisons. HEAD = aa275497 (before M-11); candidate = taken at ffa661c4 (roundExtendDir: f055a3bc's rule, with a designed round's acceleration read from its motor, physics review 2026-12-04).
+# Rerun after M-11 was limited to rounds at ships (3f2b36ad) and to designed rounds in the fleet battle (physics review 2026-12-04, second round; the commit after eb4e2baf that adds this line): every candidate and HEAD line below is the same. The map grid prints the distance flown since then: m11-map-final.txt (the round 200 m behind: 9958 of 10000 m).
 # Scripts: m11-map-grid.cjs (strategic map, tests/missile-launcher-clearance.cjs fixture), m11-fleet-grid.cjs (fleet battle, tests/fleet-missiles-arrive.cjs duel, 60 s).
 
 ## strategic map: candidate

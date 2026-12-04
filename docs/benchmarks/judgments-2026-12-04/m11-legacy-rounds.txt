@@ -1,0 +1,12 @@
+# Rounds of the older kinds in the fleet battle (m11-legacy-probe.cjs: tests/missile-launcher-clearance.cjs's profile(false), a legacy ion launcher whose rounds are 'itorp' with no m.rd), 60 s, the target held fire.
+# Since the physics review of 2026-12-04 (second round) M-11 is not applied to them (js/core.js fleetMissilesFly: m.rd&&!m.profile); measured before that too (eb4e2baf), where it was.
+## new (the commit that adds this file)
+{"at":[-200,0],"kinds":["itorp"],"rdSteps":0,"steps":25,"extendSteps":0,"log":{"hit":24,"downed":0}}
+{"at":[0,800],"kinds":["itorp"],"rdSteps":0,"steps":121,"extendSteps":0,"log":{"hit":24,"downed":0}}
+{"at":[0,1500],"kinds":["itorp"],"rdSteps":0,"steps":241,"extendSteps":0,"log":{"hit":24,"downed":0}}
+{"at":[-500,300],"kinds":["itorp"],"rdSteps":0,"steps":97,"extendSteps":0,"log":{"hit":24,"downed":0}}
+## eb4e2baf (M-11 applied to every round at a ship)
+{"at":[-200,0],"kinds":["itorp"],"rdSteps":0,"steps":25,"extendSteps":0,"log":{"hit":24,"downed":0}}
+{"at":[0,800],"kinds":["itorp"],"rdSteps":0,"steps":121,"extendSteps":0,"log":{"hit":24,"downed":0}}
+{"at":[0,1500],"kinds":["itorp"],"rdSteps":0,"steps":241,"extendSteps":0,"log":{"hit":24,"downed":0}}
+{"at":[-500,300],"kinds":["itorp"],"rdSteps":0,"steps":97,"extendSteps":0,"log":{"hit":24,"downed":0}}

@@ -10,12 +10,12 @@ const trialRateBase=()=>({tau:1}),trialMaxRates=()=>[1,1,1],trialStickInput=()=>
 function trialSetThrottle(v){trial.throttle=C.clamp(v,0,1);trial.tele=v===.25?2:v>0?5:1;}
 const SYSTEMS=Object.fromEntries(Galaxy.SYSTEMS.map(s=>[s.key,{name:s.name}])),ESC_JUMP={gap:()=>0},escOrder=es=>es;
 const trialBoxOnLine=()=>false,trialIntercept=()=>null,TRIAL_GUN={boltSpeed:100000},sndAt=()=>{};
-const trialHyperClass=()=>1,trialJumpSecs=()=>10,trialDurText=()=>'',trialMapShow=()=>{},spaceCineEnd=()=>{},spaceDepartEscorts=()=>{},trialReversion=()=>{},shotSoon=()=>{},spaceWithdraw=()=>{},trialArrive=()=>{},spaceShowResult=()=>{},escortHyperFx=()=>{};
+const R=Rts,trialJumpBar=()=>null/* 2026-12-04 fixture changed (no expectation changed): X-3 judges the jump bar on the trial's scene (js/app.js trialJumpBar, tested in tests/trial-jump-bar.cjs); this fixture has no scene and flies with no body */,trialHyperClass=()=>1,trialJumpSecs=()=>10,trialDurText=()=>'',trialMapShow=()=>{},spaceCineEnd=()=>{},spaceDepartEscorts=()=>{},trialReversion=()=>{},shotSoon=()=>{},spaceWithdraw=()=>{},trialArrive=()=>{},spaceShowResult=()=>{},escortHyperFx=()=>{};
 function trialGunnery(dt){trialPowerStep(dt,0);}
 `);
 for(const n of['JUMP','trialCoasting','trialTunnelLeft'])run(decl(n));
 const begin=app.indexOf('function trialSystemsUnit(){'),end=app.indexOf('// ---- gunnery ----',begin);assert.ok(begin>=0&&end>begin);run(app.slice(begin,end));
-for(const n of['trialHyperReady','trialPowerStep','escortSystemsUnit','escortPowerStep','escortsStep','escortsFire','trialJumpCommitted','trialCancelJump','trialHyperspaceReadiness','trialJump','trialSublight','trialJumpStep','trialJumpReadiness','trialJumpReadinessText','trialHyperText'])run(fn(n));
+for(const n of['trialHyperReady','trialPowerStep','escortSystemsUnit','escortPowerStep','escortsStep','escortsFire','trialJumpCommitted','trialCancelJump','trialDepartureFoe','trialDepartureBlock','trialEmergencyDeparture'/* 2026-12-04 X-3: the departure's emergency stop, which trialJumpStep and trialHyperspaceReadiness call (no foe in these fixtures) */,'trialHyperspaceReadiness','trialJump','trialSublight','trialJumpStep','trialJumpReadiness','trialJumpReadinessText','trialHyperText'])run(fn(n));
 const plain=x=>JSON.parse(JSON.stringify(x)),near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.abs(b))*1e-9,`${a} != ${b}`);
 // Independent of Core: the speed of light, the 0.5c entry target of the user decision (2026-11-17), and the exact relativistic
 // kinetic energy (gamma-1)mc^2 written without cancellation at low speed.

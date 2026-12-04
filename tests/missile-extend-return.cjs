@@ -2,8 +2,8 @@
 // so on a circle of radius speed ÷ turn rate. Chasing a target inside that circle it circled the target until its range was spent
 // (tests/missile-launcher-clearance.cjs: 200 m behind its launcher, at 110–130 m, never struck). Core roundExtendDir: once its motor no
 // longer speeds it up, where its circle passes clear of the target it flies straight on, then turns back to it; while it speeds up, or
-// where its circle meets the target, it chases as before. Both flight paths use it: the fleet battle (fleetMissilesFly: the fleet screen
-// and the trial) and the strategic map (Rts).
+// where its circle meets the target, it chases as before. Both flight paths use it, for designed rounds at ships: the fleet battle
+// (fleetMissilesFly: the fleet screen and the trial) and the strategic map (Rts).
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
@@ -19,6 +19,13 @@ test('roundExtendDir: on, off, and the chase kept where the circle meets the tar
  m=round();m.extendS=700;assert.equal(C.roundExtendDir(m,[0,0,300],chase,.5,50),chase,'speeding up (700 → 800 m/s): the chase stays');
  m=round();assert.equal(C.roundExtendDir(m,[0,0,300],chase,0,50),chase,'no turn left: unchanged');
  m=round();const ahead=[1,0,0];assert.equal(C.roundExtendDir(m,[3000,0,0],ahead,.5,50),ahead,'dead ahead: the chase');
+ // a designed round (m.rd, the only kind the games pass since the physics review of 2026-12-04): speeding up is read from its motor's
+ // 'accel' propellant, not from its speed, which can fall while it burns (pushing along a body turned far from its velocity)
+ const designed=(use,acc)=>({s:800,vel:[800,0,0],extendS:900,rd:{use,acc,lat:400,ctl:1}});
+ m=designed('accel',10);assert.equal(C.roundExtendDir(m,[0,0,300],chase,.5,50),chase,'its motor still burns, though slower than last step (900 → 800 m/s): the chase stays');assert.ok(!m.extend);
+ m=designed('accel',0);on(C.roundExtendDir(m,[0,0,300],chase,.5,50),'its accelerating propellant spent: it flies on');assert.equal(m.extend,true);
+ m=designed('sustain',10);on(C.roundExtendDir(m,[0,0,300],chase,.5,50),'its motor only sustains: it flies on');
+ m={...designed('accel',0),extendS:700};on(C.roundExtendDir(m,[0,0,300],chase,.5,50),'burnt out, its speed risen since (700 → 800 m/s): the motor, not the speed, decides: it flies on');
 });
 
 // tests/missile-launcher-clearance.cjs's fixture: a 100 m launcher whose tube points up and forward, its target placed by the caller.
