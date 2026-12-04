@@ -21,7 +21,7 @@ test('a ship that has lost nothing directs as many guns as its profile says, the
 
 test('an ISD counts again from its bridge, rooms, domes and director as they are lost',()=>{
  const u=unit('imperial'),p=u.p,S=p.fireControlSlots,idx=new Map(p.modules.map((m,i)=>[m.part,i])),bridges=p.modules.flatMap((m,i)=>m.k==='bridge'?[i]:[]);
- const [r1,r2]=S.rooms.map(r=>idx.get(r[0])),[d1,d2]=S.sensors.map(r=>idx.get(r[0]));assert.ok([r1,r2,d1,d2].every(Number.isInteger),'each is a module');
+ const [r1,r2]=S.rooms.map(r=>idx.get(r[0])),[d1,d2]=S.sensors.map(r=>idx.get(r[0]));assert.ok([r1,r2,d1,d2].every(Number.isInteger),'each is a module');assert.deepEqual([r1,r2].map(i=>p.modules[i].k),['fire','fire'],'the rooms are fire-control modules');assert.deepEqual([d1,d2].map(i=>p.modules[i].k),['sensor','sensor'],'the domes are sensor modules');
  const set=(i,v)=>{u.mods[i]=v;},reset=()=>{for(const i of [r1,r2,d1,d2,...bridges])u.mods[i]=1;u.secLost=[];};
  set(d1,0);assert.equal(C.fireControlSlotsNow(u),15,'one dome gone: 4 fewer');set(d1,.3);assert.equal(C.fireControlSlotsNow(u),16,'a dome at 0.3 directs 1');reset();
  set(r1,0);assert.equal(C.fireControlSlotsNow(u),15,'one room gone: 3 of the 7 left (26,400 m³)');set(r2,.5);assert.equal(C.fireControlSlotsNow(u),13,'and half the other: 1');reset();
@@ -32,6 +32,15 @@ test('an ISD counts again from its bridge, rooms, domes and director as they are
  assert.equal(C.fireControlDirected(u).size,0);reset();assert.equal(C.fireControlSlotsNow(u),19,'restored');same(C.fireControlDirected(u),controlled(u),'the same guns again');
 });
 
+// Physics review round 3: a module counts by its own state, as fleetSystems counts it. A lost section breaks most of its modules
+// (combatSectionLost), and one that outlived the loss still works; only a device, which is structure, goes with its section.
+test('a room that outlived the loss of its section still counts, as fleetSystems counts it',()=>{
+ const u=unit('imperial'),p=u.p,S=p.fireControlSlots,idx=new Map(p.modules.map((m,i)=>[m.part,i])),r1=idx.get(S.rooms[0][0]),sec=u.secOf[r1];
+ const cuts=p.sectionCuts||[.2,.4,.6,.8],dev=(()=>{let k=0;while(k<cuts.length&&S.devices[0][0]>=cuts[k])k++;return k;})()===sec?3:0;
+ u.secLost=[sec];assert.equal(C.fireControlSlotsNow(u),19-dev,'the room still counts; only a device in that section goes ('+dev+')');
+ u.mods[r1]=0;assert.equal(C.fireControlSlotsNow(u),15-dev,'broken by the loss, it no longer counts: 3 of the 7 left');
+});
+
 test('the largest guns keep the count, and a gun no longer directed fires only by eye',()=>{
  const u=unit('imperial'),p=u.p,idx=new Map(p.modules.map((m,i)=>[m.part,i])),d1=idx.get(p.fireControlSlots.sensors[0][0]),mounts=p.surface.mounts;
  u.mods[d1]=0;const D=C.fireControlDirected(u),first=p.fireControlOrder.slice(0,15).map(([i])=>mounts[i]),rest=p.fireControlOrder.slice(15).map(([i])=>mounts[i]);
@@ -40,6 +49,20 @@ test('the largest guns keep the count, and a gun no longer directed fires only b
  const t={id:'t',p:{len:150},shieldMax:0,shield:0},gun=rest.find(m=>m.gun>0&&!m.manualFire);assert.ok(gun,'a gun that lost its direction');
  assert.equal(C.mountFireGate(u,t,gun,3000),0,'beyond eye range (2 km)');assert.equal(C.mountFireGate(u,t,gun,1500),1,'within it');
  assert.equal(C.mountFireGate(u,t,first.find(m=>m.gun>0&&!m.manualFire),3000),1,'a gun still directed');
+});
+
+// Physics review round 3: the trial's flown ship marked its guns once, when boarded, so a ship that lost its bridge fired past eye range.
+// trialFireControlRefresh (js/app.js) marks them again whenever the count changes. Run here on the source itself, with the ISD as the flown ship.
+test('the trial\'s flown ship marks its guns again as its count changes: past 2 km only while directed',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cut=name=>{const i=app.indexOf('function '+name+'(');assert.ok(i>=0,name);const j=app.indexOf('\nfunction ',i+1);return app.slice(i,j);};
+ const u=unit('imperial'),p=u.p,X=vm.createContext({C,u,trial:null});vm.runInContext(cut('trialFireControlState')+'\n'+cut('trialFireControlRefresh')+'\nfunction trialSystemsUnit(){return u;}',X);
+ const guns=p.surface.mounts.filter(m=>m.controlled!=null),turrets=guns.map(m=>({id:m.id,k:'x',reach0:5000,reach:5000}));X.trial={p,craft:false,turrets};
+ const run=()=>vm.runInContext('trialFireControlRefresh()',X),far=t=>t.reach>3000;assert.ok(guns.some(m=>m.controlled===true),'directed guns');
+ run();for(const [i,t] of turrets.entries())assert.equal(far(t),guns[i].controlled===true,'boarded whole: '+t.id);
+ const bridges=p.modules.flatMap((m,i)=>m.k==='bridge'?[i]:[]);for(const i of bridges)u.mods[i]=0;run();
+ for(const t of turrets){assert.equal(t.reach,2000,'no bridge: every gun sees out to 2 km ('+t.id+')');assert.equal(t.eyeM,2000);assert.equal(t.controlled,false);}
+ for(const i of bridges)u.mods[i]=1;run();for(const [i,t] of turrets.entries()){assert.equal(far(t),guns[i].controlled===true,'restored: '+t.id);if(guns[i].controlled)assert.equal(t.eyeM,undefined);}
+ assert.ok(/C\.syncPowerLossDisabled\(me\);trialFireControlRefresh\(\);/.test(app),'trialGunnery calls it each frame');
 });
 
 test('a profile made before keeps its number; every use reads the count that stands',()=>{

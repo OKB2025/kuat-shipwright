@@ -115595,7 +115595,8 @@ function assignFireControl(ship,p){const mounts=p.surface?.mounts;if(!mounts?.le
 function fireControlCount(m){return m.trenchAggregate?Math.max(1,m.aggregateCount||1):1;}
 // G-5 The count a ship in battle still has (the profile's p.fireControlTurrets before it is hurt): none while it has bridges and none stands
 // (fleetSystems: no directed fire without a bridge); its rooms by the volume still working (a module's state, u.mods), its outside sensors
-// each by its own, a device while its section stands (u.secLost; a device is structure, not a module). A ship whose profile has no record
+// each by its own, a device while its section stands (u.secLost; a device is structure, not a module). A module counts by u.mods alone, as
+// fleetSystems counts it (physics review round 3: a room that outlived its section's loss was 0 here and working there). A ship whose profile has no record
 // (made before) keeps the profile's count.
 const FC_MODULE_INDEX=new WeakMap();
 function fireControlModuleIndex(p){const mods=p.modules||[];let x=FC_MODULE_INDEX.get(mods);if(!x){x=new Map();mods.forEach((m,i)=>{if(m?.part!=null&&!x.has(m.part))x.set(m.part,i);});FC_MODULE_INDEX.set(mods,x);}return x;}
@@ -115603,7 +115604,7 @@ function fireControlSectionOf(u,at){const cuts=u.p.sectionCuts||[.2,.4,.6,.8];le
 function fireControlSlotsNow(u){
  const p=u?.p,S=p?.fireControlSlots;if(!S||!Array.isArray(u.mods))return p?.fireControlTurrets;
  const X=fleetSysIdx(p.modules||[]);if(X.bridge.length){let br=false;for(let j=0;j<X.bridge.length&&!br;j++)if(u.mods[X.bridge[j]]>0)br=true;if(!br)return 0;}
- const lost=u.secLost||[],idx=fireControlModuleIndex(p),stand=(id,at)=>{const i=idx.get(id);if(i!=null)return lost.includes(u.secOf?.[i])?0:clamp(u.mods[i]||0,0,1);return lost.includes(fireControlSectionOf(u,at))?0:1;};
+ const lost=u.secLost||[],idx=fireControlModuleIndex(p),stand=(id,at)=>{const i=idx.get(id);if(i!=null)return clamp(u.mods[i]||0,0,1)/* a module by its own state, as fleetSystems counts it (a lost section breaks most of its modules: combatSectionLost) */;return lost.includes(fireControlSectionOf(u,at))?0:1;};
  let n=S.base;for(const [at,k] of S.devices)if(!lost.includes(fireControlSectionOf(u,at)))n+=k;
  let fc=0;for(const [id,V,at] of S.rooms)fc+=V*stand(id,at);for(const [id,V,at] of S.sensors)n+=Math.floor(V*stand(id,at)/FIRE_CONTROL.domeM3+1e-3);
  return n+Math.floor(fc/FIRE_CONTROL.fcRoomM3+1e-3);
