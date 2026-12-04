@@ -34,6 +34,10 @@
   | trial-air-target | 2 / 0 | 0 / 2（前の規則：命令の標的だけ） |
   | missile-extend-return | 4 / 0 | 1 / 3（前の Core） |
 
+- f055a3bc（C-5 の追加・M-11）のあと（`tests-f055a3bc.txt`）：
+  - ミサイル関連 21 本は、M-11 の前と同じ数で通った。ship-launcher-core の 1 件は前から。
+  - 新しいテスト missile-extend-return 4/0、trial-air-target 2/0、trial-pd-craft-once 2/0。
+  - superweapon-unit-controls（1/11）と trial-manual-threat-targeting（2/12）は、369bb15e・HEAD・候補で同じ数で落ちる。テストが app.js から探す関数が無い（`function spaceStep(dt){`、`trialSystemsUnit`）。今回の変更とは関係ない。
 - C-3・C-5 の周りのテストは、どれも前と同じ数で通った。
   - fighter-pilot-guns 9 / 0
   - fighter-pilot-damage 3 / 0
