@@ -83,3 +83,12 @@
 ### physics-reviewer（価格の係数）：UNVERIFIED、FAIL 無し
 - 係数・単位・版数の更新に誤りは無い。1 つの係数だけ変える判断も妥当（3 定数を連立で解いた値を 7 桁に丸めると、インペリアル I 級が +8 cr ずれる）。
 - 再生成後に確かめること：price-targets・craft-cost-parity・example-profile-version・fleet-cost-refresh のテスト、`data/fleet.js` のインペリアル I 級の値、マニフェストの検査。`tests/example-figures-regression.cjs` は全テストの一覧に入っておらず、期待値は以前から古い（docs/claude-verification.md）ので、値段の差が cost と costBy だけかを別に確かめる。
+
+## 再生成と全テスト（2 回目、`/tmp/ks-verify/20261204-domefield-regen2/`、コミット 9af02374）
+
+- 再生成：価格モデル 19 で、船体・装甲を持つ艦の戦闘データと準備済み設計が書き換わった（設計そのものは変わらない）。機体の価格表 16 機も model 19 で付け直した。
+- 全テストを変更前（`/tmp/ks-verify/20261204-move3b3-regen2/full`）と比べると、違うのは `fleet-loadout-separation` だけ。690 秒で外から止められた（SIGKILL）。単独で実行し直した結果は下に書く。1 回目に出た UI テスト 22 本・ユーザー作例の比較・値段の失敗は、すべて変更前と同じに戻った。
+- 個別に実行したテスト（`targeted/`）：dome-field 11/11、fire-control-devices 6/6、shield-redesign 11/11、price-targets 4/4、craft-cost-parity 25/25、example-profile-version 2/2、user-examples 6/6。`fleet-cost-refresh` は 0/11（`C.exampleFleetHidden` が無い）。変更前から同じ失敗。
+- `data/fleet.js`：インペリアル I 級は建造 123,617,000 ＋ 乗員 26,383 人 ＝ 150,000,000 クレジット。
+- `node scripts/update-asset-manifest.cjs --check`：通る。
+- `tests/example-figures-regression.cjs`（全テストの一覧に入っていない。期待値は以前から古い）を、基準 b9eb85bc と候補で `KS_FIGURES_KEYS=craft_xwing,craft_tie_ln,gozanti` で実行した（`figures/`）。どちらも 3 件通って 4 件失敗。違うのはゴザンティの cost（121,623 → 121,636、+13）と costBy の合計だけ。船体・装甲の倍率の変更から予想される差で、期待値は取り直していない。
