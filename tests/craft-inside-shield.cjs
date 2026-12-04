@@ -51,8 +51,12 @@ test('the field stops only a bolt whose line meets the hull: the hit area stays 
  assert.equal(run('shellHitPoint([0,0,0],I,[500,100,200],[620,140,260],[2000,130,0],[0,130,0])'),null,'through the shell above the hull: no hit');
 });
 test('the shell itself is not drawn: no glow over the whole field',()=>{assert.ok(!/trialShellPoints|spaceShellFlash/.test(app));assert.match(app,/function spaceShieldBurst\(pos,vel,size,ion\)/);});
-test('fleet and RTS: a craft attack acts on the ship directly, ion guns included',()=>{
- assert.match(core,/C\.combatAdd\(x,t,s\.pos,\{direct:gun,ionDirect:ion,/);
+test('fleet and RTS: a craft attack from inside the field acts on the ship directly, ion guns included',()=>{
+ /* 2026-12-04 expectation changed (user「古い判定、誤った判定を全て作り直して」, docs/judgment-audit-2026-12-04.md C-1): the strategic map's strafe
+    struck the ship directly wherever the craft was, up to 3 km out. It now goes by where the craft is as it fires (strafeAmount: inside the
+    field or no field up, the ship itself; outside, the field), as the 2026-11-16 decision says; tests/map-judgments.cjs checks the amounts. */
+ assert.match(core,/C\.combatAdd\(x,t,s\.pos,strafeAmount\(t,s\.pos,gun,ion,energy\)/);
+ assert.match(core,/if \(!\(t\.shield > 0\) \|\| C\.shieldShellInside\(t, at\)\) return \{direct: gun, ionDirect: ion, \.\.\.shot\};/);
 });
 // 2026-12-04 (user「シールドは指向性を持って張られるのでは？」「古い判定、誤った判定を全て作り直して」) the main field is a hemisphere
 // (docs/shield-redesign-spec-2026-11-29.md): on the shell it stands only where its strength towards the fire's source is above 0.

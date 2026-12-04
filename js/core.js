@@ -121375,10 +121375,16 @@ function fleetWeaponPackets(u,gun,ion,target=null){
 }
 function combatAddWeapons(incoming,target,u,amount,gun,ion,seconds,aim){
  if(amount.air>0)combatAdd(incoming,target,u.pos,{sf:amount.air,hull:amount.air,shot:FLEET_AIR_GUN_BOLT},aim,u.id);if('air' in amount){amount={...amount};delete amount.air;}
- const packets=fleetWeaponPackets(u,gun,ion,target);if(!packets){combatAdd(incoming,target,u.pos,{...amount,shot:fleetShotTT(u)},aim,u.id);return null;}
- const used={sf:0,hull:0,direct:0,ion:0};
- const shot=fleetShotTT(u);for(const p of packets){const a={sf:(p.gun+COMBAT.ionShield*p.ion)*seconds,hull:(p.gun+COMBAT.ionHull*p.ion)*seconds,ion:p.ion*seconds};for(const k of Object.keys(a))used[k]+=a[k];combatAdd(incoming,target,p.point,{...a,shot},aim,u.id);}
- const rest=Object.fromEntries(['sf','hull','direct','ion','ionDirect'].map(k=>[k,Math.max(0,(amount[k]||0)-(used[k]||0))]));if(Object.values(rest).some(v=>v>0))combatAdd(incoming,target,u.pos,{...rest,shot,...(amount.directShot>0?{directShot:amount.directShot}:{})},aim,u.id);return packets;
+ // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) the guns are judged mount by mount: from inside the target's field (shieldShellInside, user
+ // decision 2026-11-16) they strike the ship itself, from outside they meet the field. The caller's amount carries the guns in one form (fleetTick
+ // judged at the ship's centre, the strategic map not at all); that part is taken out of it and booked again per mount. The strategic map's
+ // guns met the field from inside it, and a trench battery inside a field was booked both through the field and directly.
+ const inShell=pt=>target?.shield>0&&shieldShellInside(target,pt),form=(g,i,inside)=>inside?{direct:g,ionDirect:i}:{sf:g+COMBAT.ionShield*i,hull:g+COMBAT.ionHull*i,ion:i};
+ const callerInside=!(amount.sf>0||amount.hull>0||amount.ion>0)&&(amount.direct>0||amount.ionDirect>0),guns=form(Math.max(0,gun||0)*seconds,Math.max(0,ion||0)*seconds,callerInside);
+ const rest=Object.fromEntries(['sf','hull','direct','ion','ionDirect'].map(k=>[k,Math.max(0,(amount[k]||0)-(guns[k]||0))]));
+ const shot=fleetShotTT(u),packets=fleetWeaponPackets(u,gun,ion,target);
+ for(const p of packets||[{gun:Math.max(0,gun||0),ion:Math.max(0,ion||0),point:u.pos}]){const a=form(p.gun*seconds,p.ion*seconds,inShell(p.point));if(Object.values(a).some(v=>v>0))combatAdd(incoming,target,p.point,{...a,shot},aim,u.id);}
+ if(Object.values(rest).some(v=>v>0))combatAdd(incoming,target,u.pos,{...rest,shot,...(amount.directShot>0?{directShot:amount.directShot}:{})},aim,u.id);return packets||null;
 }
 // 2026-11-24 Gun rules in battle: how far a band's (or the ion guns') rules reach, and the share of their energy that is
 // still there at d (rate-weighted over the guns in it). A profile made before the rules has none: the band's range, all of it.
@@ -123087,7 +123093,10 @@ function shieldFaceStep(b,u,dt,aim=null){
  if(craftUnit(u)){let best=Infinity;for(const m of b?.missiles||[]){if(m.target!==u.id||!Array.isArray(m.pos))continue;const d=len(sub(m.pos,u.pos));if(d<best){best=d;to=m.pos;}}
   if(!to&&u.lockWarn&&Number.isFinite(b?.time)&&b.time-(u.lockWarn.at??-Infinity)<=SHIELD_FIELD.lockWarnS){const x=byId(u.lockWarn.from);if(alive(x))to=x.pos;}}
  if(!to&&Array.isArray(aim))to=aim;
- if(!to){const x=byId(u.order?.target)||byId(u.firingAt);if(alive(x))to=x.pos;}
+ // 2026-12-04 never a friend: an escort's or a docking ship's order names its ward or its host, which is not a tracked target (user 2026-11-28
+ // 「艦補足による判断がそのままシールドを張る方向になるはず」); the field faced into its own formation
+ const foe=x=>alive(x)&&(x.team!=null&&u.team!=null?x.team!==u.team:x.side!=null&&u.side!=null?x.side!==u.side:true);
+ if(!to){const o=byId(u.order?.target),x=foe(o)?o:byId(u.firingAt);if(foe(x))to=x.pos;}
  if(!to)return;const d=sub(to,u.pos),L=len(d);if(!(L>1e-9))return;const want=mul(d,1/L),f=u.shieldFace,c=clamp(dot(f,want),-1,1),ang=Math.acos(c),turn=SHIELD_FIELD.faceTurnRad*Math.max(0,dt||0);
  if(ang<=turn||ang<1e-9){u.shieldFace=want;return;}
  // rotate f towards want by turn about their common normal (a half-turn picks any normal)
@@ -132657,11 +132666,11 @@ function battleTick(w, sys, dt) {
  // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) the main fields are hemispheres here too (docs/shield-redesign-spec-2026-11-29.md):
  // each turns towards its commanded target, else the ship it fired at, before the step's fire is binned by its bearing. They had no bearing
  // here, so every field met fire from all round.
- {const faceB = {byId, units: us, missiles: w.missiles.filter(m => m.sys === sys), time: w.time};for (const u of us) {if (u.warp) continue;const ct = u.order ? commandedTarget(w, u, effectiveOrder(u, w)) : null;C.shieldFaceStep(faceB, u, dt, ct && alive(ct) && ct.sys === sys ? ct.pos : null);}}
+ {const faceB = {byId, units: us, missiles: w.missiles.filter(m => m.sys === sys), time: w.time};for (const u of us) {if (u.warp) continue;const ct = u.order ? commandedTarget(w, u, effectiveOrder(u, w)) : null;C.shieldFaceStep(faceB, u, dt, ct && alive(ct) && ct.sys === sys && ct.side !== u.side/* never a ward it escorts */ ? ct.pos : null);}}
  for (const u of us) {
   if (u.manual || u.warp) continue;const o = effectiveOrder(u, w), p = u.p, s = sysOf.get(u.id), crewEff = C.fleetCrewEff(u), reach = C.fleetReach(p);
   // v25 only what this side has located (概略位置 or better) can be fired at
-  const foes = us.filter(x => x.side !== u.side && !x.warp && known(w, u.side, x, 3)), live = foes.filter(x => !x.out), pool = live.length ? live : foes;
+  const foes = us.filter(x => x.side !== u.side && !x.warp && known(w, u.side, x, 3)), live = foes.filter(C.fleetEffective)/* 2026-12-04 a ship whose power is lost is still in the battle (fleetEffective, user decision 2026-11-16), as in the fleet battle; it was passed over while anything else was in range */, pool = live.length ? live : foes;
   // Guns fire by range band: a commanded target takes priority; otherwise each
   // ship chooses an available bearing ahead of its own bow, also while moving.
   // A ship spooling its hyperdrive has its reactor on the drive and does not fire.
@@ -132677,6 +132686,10 @@ function battleTick(w, sys, dt) {
   }
   u.firingAt = t ? t.id : null;u.lastShot = null;
   const vk=C.volleyStep(u,dt,!!t&&(F.gun+F.ion>0)),accounted=F?.runtime||p.energyModel?.version===1;if(accounted)raw*=vk;
+  // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) the aim settles while the guns hold and is thrown off by each volley, turning and
+  // accelerating, as in the fleet battle (AIM_MODEL v24; the hit chance reads u.aim). It was never kept here, so every ship fired at a fixed spread.
+  {const aimBefore=u.aim??C.AIM_MODEL.start,prev=u.aimPrev,vel=u.velocity||[0,0,0],yaw=u.yaw||0;let motion=0;if(prev&&dt>0){const dyaw=Math.abs(Math.atan2(Math.sin(yaw-prev.yaw),Math.cos(yaw-prev.yaw)))/dt,acc0=C.propulsionMotion(u).acc0||0;motion=C.aimMotion(p.turnRate>0?dyaw/p.turnRate:0,acc0>0?len(sub(vel,prev.vel))/dt/acc0:0);}u.aimPrev={yaw,vel:vel.slice()};
+   u.aim=C.aimAfter(aimBefore,p,dt,vk>0?(C.volleyMode(u)==='salvo'?1:dt/C.VOLLEY.T):0,motion);}
   const fire = C.fleetPowerStep(u, s, t, raw, dt,vk);
   if (!t || u.out)continue;
   const aim = C.fleetAim(u, t, true);
@@ -132699,7 +132712,7 @@ function battleTick(w, sys, dt) {
  for (const u of us) {
   const eligible=!u.manual&&!u.out&&!u.warp&&!C.hyperspaceCommitted(u.jump)&&u.order.fire!==false&&(u.p.msl>0||u.p.imsl>0),mods=u.p.modules||[],total=mods.filter(m=>m.k==='launcher').length;
   let t=null;
-  if(eligible){const o=effectiveOrder(u,w),want=commandedTarget(w,u,o),reach=C.missileMaxRange(u),missileFoes=us.filter(x=>x.side!==u.side&&!x.warp&&!x.out&&known(w,u.side,x,4)&&len(sub(x.pos,u.pos))<=reach);
+  if(eligible){const o=effectiveOrder(u,w),want=commandedTarget(w,u,o),reach=C.missileMaxRange(u),missileFoes=us.filter(x=>x.side!==u.side&&!x.warp&&C.fleetEffective(x)/* 2026-12-04 as the guns: a ship without power is still a target */&&known(w,u.side,x,4)&&len(sub(x.pos,u.pos))<=reach);
    t=want&&byId.has(want.id)&&want.side!==u.side&&!want.warp&&known(w,u.side,want,4)&&len(sub(want.pos,u.pos))<=reach?want:forwardTarget(missileFoes,u,u.firingAt);}
   const packets=C.fleetMissileStep(u,dt,!!t,{distance:m=>!t||m.torp&&C.craftUnit?.(t)?Infinity/* torpedoes are for ships */:len(sub(t.pos,u.pos))});
   if(!t)continue;
@@ -132741,7 +132754,7 @@ function battleTick(w, sys, dt) {
   if (!(m.launchClearance>0) && (C.craftUnit(t) ? d < Math.max(300, t.p.len * .4) : C.roundMeetsHull(t, from, m.pos) != null)/* 2026-12-04 a ship: only a path that meets its hull (it was any path within max(300 m, 0.4 × length) of its centre) */) {
    // v22 a round's own hit (craft stores) or the ship missile's; ion rounds work on the ion channel
    const tt = m.n * (m.tt ?? RULES.missileTT) * DMG, amt = m.ion ? {ionDirect: tt} : {blastRounds: m.n * DMG, blastTT: m.tt ?? RULES.missileTT};
-   if (m.ion) { const I = inc.get(t.id);C.combatAdd(I, t, from/* v28 where the step began: the side the round came in on (m.pos may be past the ship) */, amt, m.aim || null, m.from);if (I) I.ionHits = (I.ionHits || 0) + m.n * DMG; } else C.combatBlastAdd(inc.get(t.id), amt.blastRounds, amt.blastTT, m.from);/* v30 warheads wreck the section they strike */ m.hit = m.n; m.n = 0; if (m.sq) { const q = w.squads.get(m.sq); if (q) q.dmg = (q.dmg || 0) + tt; } else { const src = byId.get(m.from); if (src) src.dmgDone += tt; } }
+   if (m.ion) { const I = inc.get(t.id);C.combatAdd(I, t, from/* v28 where the step began: the side the round came in on (m.pos may be past the ship) */, amt, m.aim || null, m.from);if (I) I.ionHits = (I.ionHits || 0) + m.n * DMG; } else C.combatBlastAdd(inc.get(t.id), amt.blastRounds, amt.blastTT, m.from, typeof m.aim === 'string' ? m.aim : null, m.aimRange)/* 2026-12-04 the warhead keeps the part it was aimed at, as in the fleet battle (it was dropped here) */;/* v30 warheads wreck the section they strike */ m.hit = m.n; m.n = 0; if (m.sq) { const q = w.squads.get(m.sq); if (q) q.dmg = (q.dmg || 0) + tt; } else { const src = byId.get(m.from); if (src) src.dmgDone += tt; } }
   else if (m.life <= 0) m.n = 0;
  }
  w.missiles = w.missiles.filter(m => m.n > 0 && m.life > 0 || m.sys !== sys);
@@ -132885,7 +132898,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
      if (!s.fired && dd <= releaseRange) { s.fired = true; squadRelease(w, sys, s, t, false, aimK); }
      if(!(gate>0))s.strafeT=null;
      if (r.lineReady&&!s.runShot && gate>0 && dd < Math.max(3000,t.p.len*.6+2200)) { const energy=squadWeaponEnergy(s,t),factor=s.n*RULES.damage*C.squadFireK(s)*(s.drive?.pw?1:0),gun=energy.gun*factor,ion=energy.ion*factor,tt=gun+ion,x=inc.get(t.id);
-      if(tt>0){s.runShot=true;s.strafeT=w.time+C.CRAFT_HEAT.strafeS;if(x)/* craft attack from inside the shield shell: guns and ion guns act on the ship itself (user decision 2026-11-16) */C.combatAdd(x,t,s.pos,{direct:gun,ionDirect:ion,...(energy.gunShots>0&&energy.gun>0?{shot:energy.gun/energy.gunShots}:{})},aimK,s.home);s.dmg=(s.dmg||0)+tt;(w.craftRuns||(w.craftRuns=[])).push({sys,t:w.time,sq:s.id,to:t.id,n:s.n,ord:[...(s.relG||[])]});s.relG=null;}
+      if(tt>0){s.runShot=true;s.strafeT=w.time+C.CRAFT_HEAT.strafeS;if(x)C.combatAdd(x,t,s.pos,strafeAmount(t,s.pos,gun,ion,energy),aimK,s.home);s.dmg=(s.dmg||0)+tt;(w.craftRuns||(w.craftRuns=[])).push({sys,t:w.time,sq:s.id,to:t.id,n:s.n,ord:[...(s.relG||[])]});s.relG=null;}
      }
      if(r.lineReady&&!s.ran&&(dd<Math.max(900,t.p.len*.45)||dd<Math.max(1800,t.p.len*.6)&&dot(sub(s.pos,t.pos),r.dir)>0||w.time>=r.until)){const rel=s.indB?(s.relB||[])/* its craft had begun to drop one by one (runCraft): that salvo is spent */:squadRelease(w,sys,s,t,true,aimK);s.relB=null;s.ran=true;s.runs=(s.runs||0)+1;
       if(rel.length||s.relG?.length){(w.craftRuns||(w.craftRuns=[])).push({sys,t:w.time,sq:s.id,to:t.id,n:s.n,ord:[...(s.relG||[]),...rel]});s.relG=null;}
@@ -133056,7 +133069,7 @@ function runCraft(w, sys, s, t, r, aimK, inc) {
   if (r.lineReady && dd < near) { const v = Object.create(s);v.pos = q.pos;v.h = q.f;v.vel = q.vel;
    if (squadFireArc(v, t, 'gun') > 0) { bears = true;
     if (!q.shot) { const energy = squadWeaponEnergy(v, t), factor = RULES.damage * C.squadFireK(s) * (s.drive?.pw ? 1 : 0), gun = energy.gun * factor, ion = energy.ion * factor, tt = gun + ion, x = inc.get(t.id);
-     if (tt > 0) { q.shot = true;q.shotT = w.time + C.CRAFT_HEAT.strafeS;s.strafeT = w.time + C.CRAFT_HEAT.strafeS;if (x) C.combatAdd(x, t, q.pos, {direct: gun, ionDirect: ion, ...(energy.gunShots > 0 && energy.gun > 0 ? {shot: energy.gun / energy.gunShots} : {})}, aimK, s.home);s.dmg = (s.dmg || 0) + tt;
+     if (tt > 0) { q.shot = true;q.shotT = w.time + C.CRAFT_HEAT.strafeS;s.strafeT = w.time + C.CRAFT_HEAT.strafeS;if (x) C.combatAdd(x, t, q.pos, strafeAmount(t, q.pos, gun, ion, energy), aimK, s.home);s.dmg = (s.dmg || 0) + tt;
       if (!s.runShot) { s.runShot = true;(w.craftRuns || (w.craftRuns = [])).push({sys, t: w.time, sq: s.id, to: t.id, n: s.n, ord: [...(s.relG || [])]});s.relG = null; } } } } }
   if (r.lineReady && !q.ran && (dd < Math.max(900, t.p.len * .45) || dd < Math.max(1800, t.p.len * .6) && dot(sub(q.pos, t.pos), r.dir) > 0 || w.time >= r.until)) { q.ran = true; craftRelease(w, sys, s, q, t, true, aimK); }
  }
@@ -133330,6 +133343,15 @@ function opsDone(w, s) { const o = s.ops;return !o || (o.k !== 'launch' && o.k !
 function opsCut(w, sys, s, aboard, why, by) {
  const o = s.ops;if (!o || (o.k !== 'launch' && o.k !== 'land')) return 0;const sl = squadSlots(s).slice(), done = opsDone(w, s), first = o.k === 'launch' ? !aboard : aboard, ids = first ? sl.slice(0, done) : sl.slice(done);
  for (const id of ids) craftDown(w, sys, s, id, why, by);return ids.length;
+}
+// 2026-12-04 (user「古い判定、誤った判定を全て作り直して」; 2026-11-24「シールドに当たる場合はシールドに防がれる。スレスレを飛行してシールドの内側に
+// 入ると直接ダメージ」) A strafe's guns and ion guns strike the ship itself only from inside its field (C.shieldShellInside, where the craft
+// is as it fires) or when no field is up; from outside they meet the field like a ship's fire, kept by its strength towards them (combatAdd
+// bins by bearing: the hemisphere). Every strafe struck the ship itself before, from up to 3 km out, as the fleet battle's craft do not.
+function strafeAmount(t, at, gun, ion, energy) {
+ const shot = energy.gunShots > 0 && energy.gun > 0 ? {shot: energy.gun / energy.gunShots} : {};
+ if (!(t.shield > 0) || C.shieldShellInside(t, at)) return {direct: gun, ionDirect: ion, ...shot};
+ return {sf: gun + C.COMBAT.ionShield * ion, hull: gun + C.COMBAT.ionHull * ion, ion, ...shot};
 }
 // The far end of an attack run: through the target from the bearing it came in on and past its far side (a run from
 // above or below dives on its middle and strafes aft along it), where the wing breaks away.

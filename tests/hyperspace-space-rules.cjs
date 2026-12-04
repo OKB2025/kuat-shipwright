@@ -184,7 +184,7 @@ test('leaving: a ship whose departure line runs through the ship in the way coll
   a blow of hulls goes to the hull, not through the shield. Both ships here also fire, and the step's hull damage lands in whole shots of the
   gunfire's size with the chance of its share (v30, the mean kept), so the sections need not change in these steps: the blow itself is checked. */
  }finally{C.hullImpact=hit0;}
- for(const id of [u.id,e.id]){const b=blows.filter(x=>x.id===id);assert.equal(b.length,1,'one blow on '+id);assert.ok(b[0].tt>0,'it does damage');assert.equal(b[0].direct,b[0].tt,'all of it straight to the hull');assert.equal(b[0].sf,0,'none to the shield');}
+ for(const id of [u.id,e.id]){const b=blows.filter(x=>x.id===id);assert.equal(b.length,1,'one blow on '+id);assert.ok(b[0].tt>0,'it does damage');/* 2026-12-04 check changed (was exact equality): the two ships end inside each other's fields, whose guns now strike the hull itself from there (docs/judgment-audit-2026-12-04.md S-13), so the step's direct sum is not 0 before the blow and the difference read back carries rounding */assert.ok(Math.abs(b[0].direct-b[0].tt)<=1e-9*b[0].tt,'all of it straight to the hull: '+b[0].direct+' / '+b[0].tt);assert.equal(b[0].sf,0,'none to the shield');}
 });
 test('an AI group steps aside at most AI_SIDESTEP.tries times, then jumps (the emergency-stop rules stand); its point stays inside the space (2026-12-04 physics review)',()=>{
  const {w,u,e,g,h,home}=world('kuat');const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];
