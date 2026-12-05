@@ -1,7 +1,7 @@
 // Strategic movement, stage 3 a (2026-12-03; user decision 2026-11-19「移動中や突入前に長距離対空砲火を受けてる段階は編隊纏めて動かす」, docs/handoff-2026-11-19 §14:
 // the formation flies as its leader would). A squadron on the strategic map flies by the rules its craft fly by in a fleet battle: at cruise
 // (Core.CRUISE_SPEED_TARGET.target of its top speed; top speed home with losses), turning at the craft's own rate (Core.designTurnRate, the fleet
-// profile's rule, stored in the craft's catalogue profile), each radian turned taking Core.TURN_BLEED.craft of its kinetic energy.
+// profile's rule, stored in the craft's catalogue profile), each radian turned taking Core.TURN_BLEED.energy of its kinetic energy (2026-12-05 phase B: one value for every design; it was TURN_BLEED.craft).
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
 for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});

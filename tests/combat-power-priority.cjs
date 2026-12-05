@@ -59,7 +59,7 @@ test('only the missing shield and capacitor joules are requested near full, incl
  // 2026-11-19 expectation changed: the shield asks for what its recharge can use of the missing part. The recharge works with
  // D·fieldScale·returnK (shieldRechargeStep), and the request's cap now divides by the same (it divided by D alone, so the
  // request was too large for a big ship and too small for a small one). The missing 3 and 2 units therefore ask for 3/Q and 2/Q, no more than the generators' rated draw SH (on this 100 m hull Q is small, so the rated draw is what binds).
- const Q=C.fieldScale({len:100})*C.SHIELD_MODEL.returnK,u=unit();u.shield-=3*C.K.deflect;u.energy-=2;let r=allocate(u);near(r.got.shields/TT,Math.min(SH,3/Q));near(r.got.weapons/TT,2);near(r.got.engines/TT,83-Math.min(SH,3/Q));
+ /* 2026-12-05 expectation changed (parts consolidation phase B, P-10: the 6.5x cap on the shield return is gone): Q is the field scale alone (was x returnK 6.5); on this hull the rated draw still binds */const Q=C.fieldScale({len:100}),u=unit();u.shield-=3*C.K.deflect;u.energy-=2;let r=allocate(u);near(r.got.shields/TT,Math.min(SH,3/Q));near(r.got.weapons/TT,2);near(r.got.engines/TT,83-Math.min(SH,3/Q));
  u.shield=u.shieldMax;u.energy=1000;u.bank-=2*C.K.deflect;r=allocate(u);near(r.got.shields/TT,Math.min(SH,2/Q));near(r.got.engines/TT,85-Math.min(SH,2/Q));ledger(r);
 });
 test('throttle cannot displace combat consumers and disabling thrust leaves their finite grants unchanged',()=>{

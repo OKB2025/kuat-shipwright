@@ -3,6 +3,7 @@
 //   size curve, C.fieldScale (1e-6 at 20 m up to 1 at 1,000 m), applied to the field, its reserve and its rate in battle. At
 //   100 m the fixture's 200 TT field would be about 0.06 TT; at 1,000 m the scale is exactly 1, so the field this file was
 //   written around is unchanged and nothing below has to carry the curve.
+// (2026-12-05 phase B: SHIELD_MODEL.returnK is removed; the lines below describe the mechanism of 2026-11-18, kept as history.)
 // - stored gain, decay and reserve spending per unit of the design rate D are times C.SHIELD_MODEL.returnK (RK): user decision
 //   2026-11-18 (2nd)「艦艇類はシールドの戻りをもっと増やして」, "同じ電力での回復を 3 倍（returnK）", later 6.5 (3rd section). In
 //   shieldRechargeStep the field's rate is D*fieldScale*returnK for ships, for the gain and the decay alike, so every
@@ -31,7 +32,7 @@ function fixture(battle=false){
  return u;
 }
 function tick(dt=.1){cx.step=dt;run('trialPowerStep(step,0);trial.t+=step;');}
-const RK=C.SHIELD_MODEL.returnK;
+/* 2026-12-05 parts consolidation phase B (P-10): SHIELD_MODEL.returnK (the 6.5x cap on the return, unused by these tests since the 2026-11-29 redesign) is removed */
 // The most the generators hold a step dt after a hit of E TT that the field took whole: the design field less the wear, plus what came back in the step.
 const wornMax=(u,E,dt)=>u.p.shieldBuffer-C.SHIELD_MODEL.wear*E+u.p.shieldBuffer*dt/C.SHIELD_MODEL.wearRecoverS;
 const ctx={time:1,damage:1,rand:()=>1,ev(){},out(){},sunk(){},hit(){}};
