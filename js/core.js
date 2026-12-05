@@ -127704,6 +127704,16 @@ function groundingStats(ship,S){
  // Two parts whose padded bounding boxes overlap are treated as touching: the
  // check is meant to catch parts left out in space, never to reject a fit-up.
  const nearSolid=(p,q)=>safeIn(p,q)||AXES.some(u=>safeIn(p,add(q,mul(u,tol))));
+ // E-2 (2026-12-05, the all-examples comparison): the samples above sit `tol` off a part's faces (1.5 m at the least). On a part much
+ // smaller than that (a 2.5 cm marking on a 6 m craft) every sample is far from it, and a part it sinks into was not seen. Where the
+ // smaller of two parts is thinner than 2 tol and their bare boxes come within tol/4, that part's own face samples are also tried, as
+ // they are and stepped off by tol/4, tol/16 and tol/64 along the axes. This only adds contacts. (The first form tried both parts' samples
+ // at four steps and made the TIE Avenger's check 3.4 times slower.)
+ const fineS=new Map(),smFine=p=>{let a=fineS.get(p.id);if(!a){try{a=surfSamples(p,0);}catch(e){a=[];}if(a.length>180){const k=a.length/180;a=Array.from({length:180},(_,i)=>a[Math.floor(i*k)]);}fineS.set(p.id,a);}return a;};
+ const FINE_STEPS=[1/4,1/16,1/64],nearFine=(p,q)=>safeIn(p,q)||FINE_STEPS.some(k=>AXES.some(u=>safeIn(p,add(q,mul(u,tol*k)))));
+ const thin=b=>Math.min(b[3]-b[0],b[4]-b[1],b[5]-b[2]),size=b=>(b[3]-b[0])+(b[4]-b[1])+(b[5]-b[2]);
+ const fineTouch=(a,b)=>{const A=raw.get(a.id),B=raw.get(b.id),g=tol/4;if(!A||!B||A[0]>B[3]+g||B[0]>A[3]+g||A[1]>B[4]+g||B[1]>A[4]+g||A[2]>B[5]+g||B[2]>A[5]+g)return false;const [s,o]=size(A)<=size(B)?[a,b]:[b,a],S=raw.get(s.id);return thin(S)<2*tol&&smFine(s).some(q=>nearFine(o,q));};
+ const shapeTouch=(a,b)=>sm(a).some(q=>nearSolid(b,q))||sm(b).some(q=>nearSolid(a,q))||fineTouch(a,b);
  // Stage 1 (user decision 2026-11-11): a placed structure touches every body it really touches (the
  // contact graph), not only its own parent; placed equipment still mounts on its parent.
  let graph=null;const contactGraph=()=>graph||(graph=structuralConnectivity(ship));
@@ -127711,10 +127721,10 @@ function groundingStats(ship,S){
  const touch=(a,b)=>{if(explicit(a)){if(a._placementError)return false;if(structureExplicit(a)&&isShapePart(b))return !b._placementError&&!!contactGraph().adj.get(a.id)?.has(b.id);if(!isShapePart(b)||b.plate||!near(a,b))return false;b._solidCutShip=ship;try{return placementEquipmentContact(ship,a,b).connected;}catch(e){return false;}}/* bounding-box check first (high review M2) *//* equipment touches any structure at its seat (no parent relation) */if(explicit(b)&&isShapePart(a)){if(b._placementError)return false;if(structureExplicit(b))return !!contactGraph().adj.get(b.id)?.has(a.id);if(a.plate)return false;a._solidCutShip=ship;try{return isShapePart(b)?placementContact(ship,b,a).connected:placementEquipmentContact(ship,b,a).connected;}catch(e){return false;}}/* equipment is judged by its mounting contact, never as a solid */if(!near(a,b))return false;if(a.k==='engine'||b.k==='engine'){const engine=a.k==='engine'?a:b,other=engine===a?b:a;return sm(engine).some(q=>nearSolid(other,q));}
  // v24 Two structures touch only where their shapes do, not where their bounding boxes overlap: a thin slab lying
  // inside another structure's box but clear of its shape (a measured layer floating over a tower) is loose.
- if(isShapePart(a)&&isShapePart(b))return sm(a).some(q=>nearSolid(b,q))||sm(b).some(q=>nearSolid(a,q));
+ if(isShapePart(a)&&isShapePart(b))return shapeTouch(a,b);
  // E-2 (2026-12-05): a room or fitting with no placement record (an older design) touches where its shape does, as two structures
  // do: the padded boxes' overlap alone took a part beside a structure's box corner, clear of its shape, as mounted.
- return sm(a).some(q=>nearSolid(b,q))||sm(b).some(q=>nearSolid(a,q));};
+ return shapeTouch(a,b);};
  const grounded=new Set();for(const p of parts)if(touchesHull(p))grounded.add(p.id);
  if(!hullOK&&parts.length){const candidates=parts.filter(p=>!explicit(p)||p.placement.root&&p.placement.parentStructureId==null);if(candidates.length){const big=candidates.reduce((a,b)=>partVolume(b)>partVolume(a)?b:a);grounded.add(big.id);}}
  const engineEntries=engineDriveRoutes(ship).routes.filter(r=>r.ok).flatMap(r=>r.entrySegments||[]);

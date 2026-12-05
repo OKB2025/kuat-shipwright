@@ -15,3 +15,18 @@ test('a room that meets the structure\'s shape is mounted',()=>{
  const touching={id:3,k:'hangar',d:20,c:[345,0,0]},s=ship(touching),S={warnings:[]};
  C.groundingStats(s,S);assert.deepEqual(JSON.parse(JSON.stringify(S.ungrounded.parts)),[]);
 });
+// 2026-12-05 (E-2, the all-examples comparison): the contact samples sit `tol` off a part's faces (1.5 m at the least), so on a part much
+// smaller than that the samples are far from it, and a part it sinks into was not seen. The TIE Avenger's 2.5 cm markings, sunk into slanted
+// wing panels, were found loose once the padded boxes no longer stood for their contact. Where the smaller of two parts is thinner than 2 tol
+// and their bare boxes come within tol/4, its own face samples are also tried (as they are, and stepped off by tol/4, tol/16 and tol/64).
+// Before that, this test fails.
+test('a 2.5 cm marking sunk 5 mm into a slanted panel of a small craft is mounted; lifted 2.5 m off, it is loose',()=>{
+ const n=[0,0.5623,-0.8269],k=Math.hypot(...n),N=n.map(x=>x/k),wc=[0,2.2,-1.2];
+ const craft=lift=>{const s=C.newShip({assembly:true,L:2.2,W:2.6,H:2.6},'Thin marking'),off=0.05+0.0125-0.005+lift;
+  s.parts=[{id:1,k:'struct',form:'outline',c:wc,s:[1.2,3,0.1],outline:[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]],surfaceNormal:N},
+   {id:2,k:'struct',form:'outline',c:[0.1,wc[1]+N[1]*off,wc[2]+N[2]*off],s:[0.23,0.12,0.025],outline:[[-0.47,-0.5],[0.5,0.2],[0.47,0.5],[-0.5,-0.2]],surfaceNormal:N}];
+  s.fits=[];s.detail=0;const S={warnings:[]};C.groundingStats(s,S);return JSON.parse(JSON.stringify(S.ungrounded.parts));};
+ assert.ok(C.surfSamples({k:'struct',form:'outline',c:[0.1,wc[1]+N[1]*0.0575,wc[2]+N[2]*0.0575],s:[0.23,0.12,0.025],outline:[[-0.47,-0.5],[0.5,0.2],[0.47,0.5],[-0.5,-0.2]],surfaceNormal:N},0).length>0);
+ assert.deepEqual(craft(0),[],'sunk into the panel: mounted');
+ assert.deepEqual(craft(2.5),[2],'2.5 m off the panel, beyond the 1.5 m tolerance: loose');
+});
