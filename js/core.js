@@ -110713,9 +110713,13 @@ function mountEmbeddedLauncher(ship,f){
  for(const y of [-H/2+.03,H/2-.03])for(const z of [-W/2+.03,W/2-.03]){const q=add(g.bodyCenter,add(mul(g.bodyFrame.fw,-L/2+.04),add(mul(g.bodyFrame.up,y),mul(g.bodyFrame.rt,z))));if(!inside(q))valid=false;}
  f.float=!valid;f.launcherBlocked=!valid||!launcherClearance(ship,f);f._launcherHostPoint=f.p.slice();return f;
 }
+// E-12 (judgment audit 2026-12-04, fixed 2026-12-05) the line also meets the sensors and the engines that stand outside the hull, by
+// their own shapes (a model sensor's triangles, an engine's bell and mount): it met the structures and the fittings' boxes only, so a
+// launcher fired through an ISD-72x dome or an engine. A sensor or engine inside the hull is behind the hull, which the line meets first.
 function launcherClearance(ship,f){
  if(!isShipLauncher(f))return true;const g=launcherGeometry(f),temporary=ship.fits.includes(f)?ship:{...ship,fits:[...ship.fits.filter(q=>q.id!==f.id),f]},distance=Math.max(ship.hull.L,ship.hull.W,ship.hull.H)*2+20;
- return g.muzzles.every(m=>{const start=add(m,mul(g.axis,.025));if(rayEnv(temporary,start,g.axis,{maxT:distance,structOnly:true,launcherCuts:true}))return false;for(const other of ship.fits){if(other===f||other.id===f.id||other.float)continue;const hit=rayAABB(start,g.axis,fitAABB(other));if(hit&&hit.t<distance)return false;}return true;});
+ const machines=ship.parts.filter(p=>(p.k==='sensor'||p.k==='scanner'||p.k==='engine')&&!p.surfaceUnplaced);
+ return g.muzzles.every(m=>{const start=add(m,mul(g.axis,.025));if(rayEnv(temporary,start,g.axis,{maxT:distance,structOnly:true,launcherCuts:true}))return false;for(const p of machines){const hit=rayPart(start,g.axis,p);if(hit&&hit.t>0&&hit.t<distance)return false;}for(const other of ship.fits){if(other===f||other.id===f.id||other.float)continue;const hit=rayAABB(start,g.axis,fitAABB(other));if(hit&&hit.t<distance)return false;}return true;});
 }
 function mountBroadsideBattery(ship,f){
  const host=f.host?ship.parts.find(p=>p.id===f.host):null,n=f.tilt||f.n||AXES[f.a],probe=(p,out)=>rayEnv(ship,add(p,mul(out,4)),mul(out,-1),{maxT:8,structOnly:true});let p=f.p,h=null;
@@ -121427,7 +121431,7 @@ function gunControl(p,fireState=1){
 function gunDispersion(p,range=GUN_BANDS.long.range,fireState=1){return GUN_ACCURACY.spreadScale*GUN_REFERENCE_SPREAD/Math.max(1,range)/gunControl(p,fireState);}
 function gunTargetEllipse(target,direction){
  const p=target.p||target,n=norm(direction),right=norm(cross(Math.abs(n[1])>.99?[1,0,0]:[0,1,0],n)),up=cross(n,right),rot=target.rot;
- const local=v=>{if(rot?.length===9)return [v[0]*rot[0]+v[1]*rot[3]+v[2]*rot[6],v[0]*rot[1]+v[1]*rot[4]+v[2]*rot[7],v[0]*rot[2]+v[1]*rot[5]+v[2]*rot[8]];const c=Math.cos(target.yaw||0),s=Math.sin(target.yaw||0);return [v[0]*c+v[2]*s,v[1],-v[0]*s+v[2]*c];},r=local(right),u=local(up),size=target.semi||[(p.len||1)/2,(p.height||p.len*.2||1)/2,(p.width||p.len*.5||1)/2];
+ const local=v=>{if(rot?.length===9)return [v[0]*rot[0]+v[1]*rot[3]+v[2]*rot[6],v[0]*rot[1]+v[1]*rot[4]+v[2]*rot[7],v[0]*rot[2]+v[1]*rot[5]+v[2]*rot[8]];return worldToBody(target,v);/* X-2 */},r=local(right),u=local(up),size=target.semi||[(p.len||1)/2,(p.height||p.len*.2||1)/2,(p.width||p.len*.5||1)/2];
  let a=0,b=0,c=0;for(let i=0;i<3;i++){const s=size[i]*size[i];a+=r[i]*r[i]*s;b+=r[i]*u[i]*s;c+=u[i]*u[i]*s;}const d=Math.hypot(a-c,2*b);return [Math.sqrt(Math.max(1e-12,(a+c+d)/2)),Math.sqrt(Math.max(1e-12,(a+c-d)/2))];
 }
 // v27 Hits are decided in space, not on the ship (user decisions 2026-11-17「速度の出てる艦が…避けようとしてて弾も逸れてるのに当たった
@@ -121449,7 +121453,7 @@ function gunHitChance(u,t,d,range=GUN_BANDS.long.range,fireState,spreadRange/* 2
    // polar coordinates about the aim point: along each direction the Rayleigh integral over the chord inside the ellipse is exact
    // (exp(-r1^2/2s^2)-exp(-r2^2/2s^2)); only the angle is sampled (the whole circle when the aim point is inside the hull, the
    // span between the two tangents when it is outside). With no offset this is gunEllipseChance (physics review 2026-11-17).
-   const rot=t.rot,local=v=>{if(rot?.length===9)return [v[0]*rot[0]+v[1]*rot[3]+v[2]*rot[6],v[0]*rot[1]+v[1]*rot[4]+v[2]*rot[7],v[0]*rot[2]+v[1]*rot[5]+v[2]*rot[8]];const c=Math.cos(t.yaw||0),sn=Math.sin(t.yaw||0);return [v[0]*c+v[2]*sn,v[1],-v[0]*sn+v[2]*c];},p=t.p||t,r=local(right),w=local(up),size=t.semi||[(p.len||1)/2,(p.height||p.len*.2||1)/2,(p.width||p.len*.5||1)/2];
+   const rot=t.rot,local=v=>{if(rot?.length===9)return [v[0]*rot[0]+v[1]*rot[3]+v[2]*rot[6],v[0]*rot[1]+v[1]*rot[4]+v[2]*rot[7],v[0]*rot[2]+v[1]*rot[5]+v[2]*rot[8]];return worldToBody(t,v);/* X-2 */},p=t.p||t,r=local(right),w=local(up),size=t.semi||[(p.len||1)/2,(p.height||p.len*.2||1)/2,(p.width||p.len*.5||1)/2];
    let A=0,B=0,Cc=0;for(let i=0;i<3;i++){const q=size[i]*size[i];A+=r[i]*r[i]*q;B+=r[i]*w[i]*q;Cc+=w[i]*w[i]*q;}const det=Math.max(1e-12,A*Cc-B*B),Q=(x,y,x2,y2)=>(Cc*x*x2-B*(x*y2+y*x2)+A*y*y2)/det,ax=-ox,ay=-oy,qc=Q(ax,ay,ax,ay)-1,inside=qc<=1e-12/* on the edge counts as inside: the tangents are ill-conditioned there */;
    if(!(sigma>0))return inside?1:0;const N=64,k2=1/(2*sigma*sigma);let lo=-Math.PI,hi=Math.PI;
    if(!inside){
@@ -122934,7 +122938,7 @@ function combatInit(u){
 // The share of fire from a point that lands on each face of t: by the bearing
 // in t's frame and how much area each face shows that way.
 function combatFaces(t,from){
- const Z=combatZones(t.p,t.sec?.length||HULL_SECTIONS),d=[from[0]-t.pos[0],from[1]-t.pos[1],from[2]-t.pos[2]],c=Math.cos(t.yaw||0),s=Math.sin(t.yaw||0),v0=d[0]*c+d[2]*s,v2=-d[0]*s+d[2]*c,v1=d[1];
+ const Z=combatZones(t.p,t.sec?.length||HULL_SECTIONS),d=[from[0]-t.pos[0],from[1]-t.pos[1],from[2]-t.pos[2]],[v0,v1,v2]=worldToBody(t,d)/* X-2 the section struck, in the ship's own frame */;
  const w=[Math.max(0,v0)*Z.faceA[0],Math.max(0,-v0)*Z.faceA[1],Math.max(0,v2)*Z.faceA[2],Math.max(0,-v2)*Z.faceA[3],Math.max(0,v1)*Z.faceA[4],Math.max(0,-v1)*Z.faceA[5]],sum=w[0]+w[1]+w[2]+w[3]+w[4]+w[5];
  return sum>0?w.map(x=>x/sum):Z.faceShare;
 }
@@ -123050,7 +123054,7 @@ function aimHold(t,k,d){const s=aimMark(t.p,k);return s>0?clamp(s/(COMBAT.spread
 // it fires first on the ships firing on its charge; and a ship standing across a line of fire takes a share of
 // that fire (COMBAT.screen: most of a shot aimed at a small mark, less of fire spread over a large hull).
 const SCREEN={aimed:.85,min:.12,max:.7};
-function modWorld(t,m){const h=hullHalf(t.p),lx=((m.at??.5)-.5)*2*h[0],ly=(m.y??0)*h[1],lz=(m.z??0)*h[2],c=Math.cos(t.yaw||0),s=Math.sin(t.yaw||0);return [t.pos[0]+lx*c-lz*s,t.pos[1]+ly,t.pos[2]+lx*s+lz*c];}
+function modWorld(t,m){const h=hullHalf(t.p),lx=((m.at??.5)-.5)*2*h[0],ly=(m.y??0)*h[1],lz=(m.z??0)*h[2];return add(t.pos,bodyToWorld(t,[lx,ly,lz]));/* X-2 */}
 function aimPoint(t,aim){if(!aim||!COMBAT.exposed[aim])return t.pos;const mods=t.p.modules||[];let best=null,bw=0;for(let i=0;i<mods.length;i++){const m=mods[i];if(m.k===aim&&exposedMod(m)&&(t.mods?.[i]??1)>0&&m.w>bw){best=m;bw=m.w;}}return best?modWorld(t,best):t.pos;}
 function fireScreen(list,u,t,pt,k=.9){const a=u.pos,b=pt||t.pos;let best=null,bd=Infinity;if(list&&list.g)list=hullAlong(list,a,b);for(const x of list){if(x===u||x===t||x.team!==t.team||x.dead||x.absent||x.warp)continue;if(!hullSegment(x,a,b,k))continue;const d=len(sub(x.pos,a));if(d<bd){bd=d;best=x;}}return best;}
 // The share of a shot a screening ship takes: nearly all of fire held on a small mark, else its side area over the target's.
@@ -123579,7 +123583,7 @@ function ionGlow(b){const rho=ionDensity(b.E,b.d,b.x);return rho>ION_BOLT.fade?c
 const HION_CHARGE_K=2;
 function swRange(u,w,i){const C=SW_COMBAT[w.k];if(w.k!=='hion'||!w.Emax)return C.range;const x=u?.sw?.[i??(u.p?.sw||[]).indexOf(w)],c=x?(x.st==='charge'?clamp(x.c,0,1):1):1;return ionReach(w.Emax*c,w.d||SUPERWEAPONS.hion.d);}
 // A ship's area seen along a direction (its box, filled to `fill`).
-function ionArea(t,dir){const c=Math.cos(t.yaw||0),sn=Math.sin(t.yaw||0),nx=Math.abs(dir[0]*c+dir[2]*sn),ny=Math.abs(dir[1]),nz=Math.abs(-dir[0]*sn+dir[2]*c),L=t.p.len||100,H=t.p.height||L*.2,W=t.p.width||L*.35;return ION_BOLT.fill*(H*W*nx+L*W*ny+L*H*nz);}
+function ionArea(t,dir){const b=worldToBody(t,dir)/* X-2 */,nx=Math.abs(b[0]),ny=Math.abs(b[1]),nz=Math.abs(b[2]),L=t.p.len||100,H=t.p.height||L*.2,W=t.p.width||L*.35;return ION_BOLT.fill*(H*W*nx+L*W*ny+L*H*nz);}
 // The share of a bolt's energy a ship takes as the disc passes it at distance s along the line, off it by r.
 function ionShare(t,dir,s,r,d){const D=ionDiam(d,s),Rb=D/2,A=ionArea(t,dir),rs=Math.sqrt(A/Math.PI);if(r>=Rb+rs)return 0;const fin=r+rs<=Rb?1:clamp((Rb+rs-r)/(2*rs),0,1);return Math.min(1,A*fin/(Math.PI*Rb*Rb));}
 // What a bolt from o along dir with energy E would do to the ships in its way, in the order it meets them.
@@ -123803,7 +123807,7 @@ const fleetIntegrity=u=>{if(!u.sec?.length)return 1;let s=0,m=0;for(const x of u
 function hullHalf(p){const L=Math.max(10,p?.len||100);return [L*.5,Math.max(4,(p?.height||L*.2)*.5),Math.max(4,(p?.width||L*.35)*.5)];}
 function hullMass(u){const m=u.info?.mass;if(m>0)return m;const h=hullHalf(u.p);return h[0]*h[1]*h[2]*.4;}
 // Where a hull point lies in the ship's own frame (x ahead, y up, z starboard).
-function hullLocal(u,pt){const c=Math.cos(u.yaw||0),s=Math.sin(u.yaw||0),dx=pt[0]-u.pos[0],dy=pt[1]-u.pos[1],dz=pt[2]-u.pos[2];return [dx*c+dz*s,dy,-dx*s+dz*c];}
+function hullLocal(u,pt){return worldToBody(u,[pt[0]-u.pos[0],pt[1]-u.pos[1],pt[2]-u.pos[2]]);}/* X-2 2026-12-05 the flown ship's full rotation, a craft's attitude, else the yaw (was the yaw alone) */
 // Overlap of two hull boxes: the depth and unit normal (from a toward z) of
 // the shallowest way apart — along one of the boxes' four horizontal axes, or
 // up — and a point between them where they meet. Null when they do not touch.
@@ -124278,8 +124282,14 @@ function hyperspaceReadiness(u,velocity=u?.velocity,direction=null,options={}){
 // slower than DOCK.speed relative to the host it is docked: it rides with the host and is resupplied as at its home port.
 // Craft will land the same way (the same mouths).
 const DOCK=Object.freeze({speed:60,refillS:60,repairS:180,want:.35,full:.02,margin:1.2});
-function dockLocalToWorld(host,v){const c=Math.cos(host.yaw||0),s=Math.sin(host.yaw||0);return [host.pos[0]+v[0]*c-v[2]*s,host.pos[1]+v[1],host.pos[2]+v[0]*s+v[2]*c];}
-function dockWorldToLocal(host,w){const c=Math.cos(host.yaw||0),s=Math.sin(host.yaw||0),d=[w[0]-host.pos[0],w[1]-host.pos[1],w[2]-host.pos[2]];return [d[0]*c+d[2]*s,d[1],-d[0]*s+d[2]*c];}
+// X-2 (judgment audit 2026-12-04, fixed 2026-12-05) a unit's own frame: the flown ship's full rotation (swFrameOf: the trial passes its
+// axes each step), else a craft's 3D attitude (unitFrame, as G-4), else the yaw alone (a ship in the fleet battle; the old formula).
+// The docks, the hatch exits and the shield shell were turned by the yaw alone, so a flown ship pitched or rolled took its docked
+// craft, its hangar mouths and its shell with it only about the vertical axis (the trial's own shell, spaceInShell, used the full rotation).
+function bodyToWorld(u,v){const f=swFrameOf(u);if(f)return [0,1,2].map(k=>v[0]*f.axes[0][k]+v[1]*f.axes[1][k]+v[2]*f.axes[2][k]);const X=unitFrame(u);if(X)return [0,1,2].map(k=>v[0]*X.f[k]+v[1]*X.up[k]+v[2]*X.z[k]);const c=Math.cos(u.yaw||0),s=Math.sin(u.yaw||0);return [v[0]*c-v[2]*s,v[1],v[0]*s+v[2]*c];}
+function worldToBody(u,v){const f=swFrameOf(u);if(f)return f.axes.map(a=>dot(v,a));const X=unitFrame(u);if(X)return [dot(v,X.f),dot(v,X.up),dot(v,X.z)];const c=Math.cos(u.yaw||0),s=Math.sin(u.yaw||0);return [v[0]*c+v[2]*s,v[1],-v[0]*s+v[2]*c];}
+function dockLocalToWorld(host,v){return add(host.pos,bodyToWorld(host,v));}
+function dockWorldToLocal(host,w){return worldToBody(host,[w[0]-host.pos[0],w[1]-host.pos[1],w[2]-host.pos[2]]);}
 function dockShipDims(u){const p=u?.p||{},L=Math.max(1,p.len||10);return {len:L,width:Math.max(1,p.width||L*.4),height:Math.max(1,p.height||L*.2)};}
 function dockFits(m,u){if(!Array.isArray(m?.o)||!Array.isArray(m?.bs))return false;const {len:L,width,height}=dockShipDims(u),o=[...m.o].sort((a,b)=>b-a),x=[width,height].sort((a,b)=>b-a);return x[0]<=o[0]&&x[1]<=o[1]&&L<=Math.max(...m.bs);}
 // Where u stands to its host's hangar mouths: the nearest mouth it fits, the point outside it to approach, the bay centre (the
@@ -124993,10 +125003,10 @@ function fleetAirArrive(b,q,home){
 // One step of a ship's hatches: the craft of its squadrons that are going up leave by the mouths they fit, at each mouth's rate.
 function fleetAirEmerge(b,home,dt){
  const air=b.air,going=air.squadrons.filter(q=>q.home===home.id&&q.out&&q.pending>0);if(!going.length||home.dead||home.out)return [];
- const mouths=home.p.mouths||[],share=fleetSystems(home).hangar,made=[],acc=air.hatch||(air.hatch={}),cy=Math.cos(home.yaw||0),sy=Math.sin(home.yaw||0);
+ const mouths=home.p.mouths||[],share=fleetSystems(home).hangar,made=[],acc=air.hatch||(air.hatch={});
  mouths.forEach((m,mi)=>{if(!(m.r>0))return;const key=home.id+':'+mi;acc[key]=Math.min(1.999,(acc[key]||0)+m.r*share*dt);
   while(acc[key]>=1){let q=null,xi=-1;for(const g of going){xi=g.queue.findIndex(x=>fleetAirFits(air.profiles[x.key].p,m));if(xi>=0){q=g;break;}}if(!q){acc[key]=Math.min(acc[key],1);break;}acc[key]-=1;const x=q.queue.splice(xi,1)[0];q.pending=q.queue.length;
-   const L=air.profiles[x.key].p.len||10,out=[m.n[0]*cy-m.n[2]*sy,m.n[1],m.n[0]*sy+m.n[2]*cy],pos=dockLocalToWorld(home,add(m.p,mul(m.n,L*.5+4)));
+   const L=air.profiles[x.key].p.len||10,out=bodyToWorld(home,m.n)/* X-2 the mouth turns with the ship */,pos=dockLocalToWorld(home,add(m.p,mul(m.n,L*.5+4)));
    const k=fleetAirCraft(b,q,home,pos,add(home.velocity||[0,0,0],mul(out,FLEET_AIR.exit)),Math.hypot(out[0],out[2])>.3?Math.atan2(out[2],out[0]):home.yaw||0,x);k.dockCorridor=true;k.sortie.clearAt=b.time+FLEET_AIR.clear;k.sortie.outDir=out.slice();/* it passes its ship's hull by the hangar mouth: no hull contact until it is clear (without this the craft coming out pushed an ISD 3.7 km off in 40 s) */made.push(k);}});
  return made;
 }
@@ -127695,7 +127705,16 @@ function groundingStats(ship,S){
  let cutEquipment=[];try{cutEquipment=solidCutEquipmentHits(ship);}catch(e){cutEquipment=[];}S.cutEquipment=cutEquipment;
  if(cutEquipment.length)S.warnings.push({lv:'warn',code:'cut-equipment',text:`削りが固定機器（反応炉・機関など）${cutEquipment.length} 基に重なっています。機器は動かしていません。削りか機器の位置を確認してください。`,targets:cutEquipment.map(h=>({list:'parts',id:h.partId}))});
  S.severedFits=severedFits;/* E-4 (2026-12-04): the yellow 'severed' warning is gone with its category (user decision 2026-11-13); both lists stay empty */
- if(S.floating){const n=parts.filter(p=>S.info?.[p.id]?.floating&&!looseSet.has(p.id)).length;S.warnings=S.warnings.filter(w=>!/浮いている区画/.test(w.text));if(n)S.warnings.unshift({lv:'bad',text:`船体から離れて浮いている区画が ${n} 個あります。`});}
+ // E-9 (2026-12-05) every item computeStats marked floating is reported: the parts under the old warning, and the items placed
+ // with a part (an engine's machinery path, a gun's charging room or gunhouse, a command room) under their own, which selects the
+ // part they belong to. The count read the parts only, so the Munificent (2 machinery paths) and the Venator (8) carried a floating
+ // count with no warning. An item whose owner is loose is left to that warning.
+ if(S.floating){const own=new Set(parts.map(p=>p.id)),floatingParts=parts.filter(p=>S.info?.[p.id]?.floating&&!looseSet.has(p.id)),n=floatingParts.length;
+  const placed=allOccupied(ship).filter(p=>!own.has(p.id)&&S.info?.[p.id]?.floating&&!looseSet.has(occupiedOwner(p).id));
+  S.floatingPlacedWith=placed.map(p=>({id:p.id,owner:occupiedOwner(p),kind:p.k==='machinery'?'機関の動力路':p.turretRoom?'砲塔区画（船内）':p.k==='capacitor'?'充電区画':p.k==='command'?'指揮区画':(p.label||p.k)}));
+  S.warnings=S.warnings.filter(w=>!/浮いている区画/.test(w.text));
+  if(placed.length){const seen=new Set(),targets=S.floatingPlacedWith.map(x=>x.owner).filter(t=>{const k=t.list+t.id;return !seen.has(k)&&seen.add(k);});S.warnings.unshift({lv:'bad',code:'floating-placed',text:`部品に付いて置かれる区画（機関の動力路・砲の充電区画・指揮区画）が ${placed.length} 個、船体から離れて浮いています。元の部品を船体か構造物の中へ動かしてください。`,targets});}
+  if(n)S.warnings.unshift({lv:'bad',text:`船体から離れて浮いている区画が ${n} 個あります。`,targets:floatingParts.map(p=>({list:'parts',id:p.id}))});}
  if(loose.length)S.warnings.unshift({lv:'bad',code:'ungrounded',text:`接地していない部品が ${loose.length} 個あります。船体にも、船体につながる構造物・区画にも接していません。動かして接するようにしてください。`});
  if(looseFits.length)S.warnings.unshift({lv:'bad',code:'ungrounded',text:`接地していない構造物の上に取り付けた装備が ${looseFits.length} 基あります。`});
  if(floatingFits.length)S.warnings.unshift({lv:'bad',code:'ungrounded',text:`どこにも取り付いていない（浮いている）装備が ${floatingFits.length} 基あります。船体・構造物・区画の表面に取り付けてください。`});
@@ -127711,9 +127730,13 @@ function buriedStructures(ship){
  let material;try{material=structuralMaterial(ship);}catch(e){return [];}
  return parts.filter(p=>{const own=partVolume(p),exposed=material.envelopeVolumes.get(p.id);return own>0&&Number.isFinite(exposed)&&exposed<own*BURIED_EXPOSED_RATIO;}).map(p=>p.id);
 }
+// E-9 (2026-12-05) what the user selects for an occupied item: the item itself, or for one placed with a part (an engine's
+// machinery path, a gun's charging room or gunhouse, a bridge's command room) the part or fitting it belongs to. Drive routes
+// name their nozzle nozzleId (the machinery paths name it nozzle); before, a drive route selected itself, which no list holds.
+function occupiedOwner(p){return p.windowId?{list:'fits',id:p.windowId}:p.weaponId?{list:'fits',id:p.weaponId}:p.nozzle?{list:'parts',id:p.nozzle}:p.nozzleId!=null?{list:'parts',id:p.nozzleId}:{list:'parts',id:p.id};}
 function inspectionTargets(ship,S,w){
  if(w.code==='ungrounded')return [...(S.ungrounded?.parts||[]).map(id=>({list:'parts',id})),...(S.ungrounded?.fits||[]).map(id=>({list:'fits',id})),...(S.ungrounded?.floatingFits||[]).map(id=>({list:'fits',id}))];
- const target=(p)=>p.windowId?{list:'fits',id:p.windowId}:p.weaponId?{list:'fits',id:p.weaponId}:p.nozzle?{list:'parts',id:p.nozzle}:{list:'parts',id:p.id};
+ const target=occupiedOwner;
  const parts=(pred,fallback)=>{const a=allOccupied(ship).filter(pred).map(target);return a.length?a:[{part:fallback}];};
  const txt=w.text;
  // v27 Every link opens a place to act: the item selected in 編集, a part kind in 配置, or a surface in 編集 → 表面.
@@ -127734,7 +127757,7 @@ function inspectionTargets(ship,S,w){
  if(/^操縦席/.test(txt))return [{part:'cockpit'}];
  if(w.code==='automation')return parts(p=>p.k==='automation','automation');
  if(/重なり|干渉/.test(txt))return parts(p=>S.info[p.id]?.overlap,'struct');
- if(/浮いている区画/.test(txt))return parts(p=>S.info[p.id]?.inside<.02&&S.info[p.id]?.exposed>.98&&!attachedEngine(ship,p),'struct');
+ if(/浮いている区画/.test(txt)){const loose=new Set(S.ungrounded?.parts||[]),a=ship.parts.filter(p=>p.id>0&&S.info[p.id]?.floating&&!loose.has(p.id)).map(p=>({list:'parts',id:p.id}));return a.length?a:[{part:'struct'}];}/* E-9 the parts the count reads (a floating structure was never listed: allOccupied holds no structure) */
  if(/取り付け面/.test(txt))return ship.fits.filter(f=>f.float).map(f=>({list:'fits',id:f.id}));
  if(/ノズル|エンジン|噴射口/.test(txt))return parts(p=>p.k==='engine'&&(!reactorFor(ship,p)||!S.info[p.id]?.vent),'engine');
  if(/艦橋/.test(txt))return [{tab:'bridge',section:'command'}];
@@ -130489,7 +130512,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
   solveFitPlacement,acceptFitPlacementResult,refreshFitPlacementAttachments,fitPlacementShapeKey,normalizeFitPlacementMetadata,placementFitContact,rehostFitPlacement,remapFitPlacementCopy,
   combatModuleDamage, convertArmorPlates, PLACEMENT_MODEL_VERSION, PLACEMENT_TOLERANCES,placementCapability,interiorAnchorHostId,clipCompartmentByMesh,clipCompartmentMesh,interiorConnectedSolid,aviationEnvelope,aviationSkinOverlap,interiorEnvelopeHostIds,placementFailureRecord,convertStructToMesh,PLACEMENT_BODY_KEYS,placementDeriveBody,preparePlacementDraft,placementPendingInputKey,placementDraftStatus,authoredStateDrift,AUTHORED_DRIFT_NOISE,AUTHORED_SOLVE_KEYS,placementSinkToSurface,placementSameShape,placementEquipmentContact,placementEquipmentAnyContact,PLACEMENT_FIT_KEEP_CODES,hullMirrorIsWorldMirror,solidCutWorldPieces,sameSolidCut,mergeHullMirrorHalves,solidCutMirrorPartner,solidCutMirrorOf,structuralConnectivity,severingCuts,structuralJoinBoundary,structuralMeshVolume,structuralMaterial,structuralRecordKey,cleanStructuralRecord,STRUCTURAL_RECORD_VERSION,armoredRecordKey,cleanArmoredRecord,ARMORED_RECORD_VERSION,armoredMaterialArea,solidCutScope,setSolidCutScope,solidCutEquipmentHits,placementSeveredByCut,placementLocalParentHash,placementPositionKey,placementCachedGeometryInputCurrent,placementCachedGeometryCurrent,resizeStructureHeightAtContact,solvePlacement,commitPlacement,acceptPlacementResult,placementDiagnostics,placementContact,updatePlacementChildren,refreshPlacementGeometry,solveInteriorPlacement,normalizePlacementMetadata,remapPlacementCopy,placementCopyClosure,removeParts,syncEngineMountSupports,buildEngineMountSupport,engineMountSupportGeometry,engineMountSupportContact,normalizeEngineMountSupport,
   rayEnv, rayPart, rayAABB, raySphere, mountFit, remount, fitFrame, fitOrigin, fitAABB, fitHasPedestal, normalizeFitMount, turretSupportFootprint, turretSupportMassRatio, turretSupportGeometry, fitClash, fireArcs, placePart, placeFit, removeItem, twinOf,
-  hatchGrid, hatchFrame, fillHangars, computeStats, normalizeGroups, GROUP_DEPTH, serialize, deserialize, isTractorControl, PART_ROLE_VERSION, legacyCommsLabel, commsOnlyPart, droidControlPart, isFireDirector, fireDirectorTurrets, syncDomeFields, DOME_FIELD, sensorShape, normalizeBatteries, batteryRail, batteryLayout, bakeTrenchBatteries, configureBattery, bakeStructure, bakeAllCuts, bakeTargets, BATTERY_LIMITS, normalizeDecals, decalFrame, decalInstances, DECAL_LIMITS, DECAL_KINDS, buildDesign, profile, simulate,
+  hatchGrid, hatchFrame, fillHangars, computeStats, normalizeGroups, GROUP_DEPTH, serialize, deserialize, isTractorControl, PART_ROLE_VERSION, legacyCommsLabel, commsOnlyPart, droidControlPart, occupiedOwner, bodyToWorld, worldToBody, isFireDirector, fireDirectorTurrets, syncDomeFields, DOME_FIELD, sensorShape, normalizeBatteries, batteryRail, batteryLayout, bakeTrenchBatteries, configureBattery, bakeStructure, bakeAllCuts, bakeTargets, BATTERY_LIMITS, normalizeDecals, decalFrame, decalInstances, DECAL_LIMITS, DECAL_KINDS, buildDesign, profile, simulate,
   clamp, lerp, add, sub, mul, dot, cross, norm, len, mirrorP};
 })();
 if (typeof module !== 'undefined') module.exports = Core;
