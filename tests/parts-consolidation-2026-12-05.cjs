@@ -155,15 +155,15 @@ test('the strategic map\'s main guns fire the laser gas and no more, and a tank 
 // the charging room had, an error where it meets another compartment or leaves the hull; trench rows keep their long box).
 test('a gun\'s room under the deck is a cylinder from its underside, of the seat\'s diameter and the old volume; it is never reshaped',()=>{
  const mk=(H,extra=[])=>{const s=C.newShip({L:800,W:300,H},'Trunk');s.parts=[{id:1,k:'gen',c:[600,H/2,0],d:20},{id:2,k:'fuel',c:[100,H/2,0],d:10},...extra];s.fits=[];s.nextId=100;
-  const top=C.rayEnv(s,[400,500,0],[0,-1,0],{});s.fits.push({id:30,k:'monCal80',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);return s;};
+  const top=C.rayEnv(s,[400,500,0],[0,-1,0],{});s.fits.push({id:30,k:'triple40',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);return s;};
  const s=mk(160),f=s.fits[0],a=C.turretCompartment(s,f,false),t=C.weaponCapacitors(s).find(p=>p.weaponId===30);
  assert.equal(t.k,'gunTrunk');assert.equal(C.PARTS.gunTrunk.shape,'cyl');assert.equal(C.PARTS.gunTrunk.catalogHidden,true);assert.equal(t.boxSize,undefined,'no box');
- near(t.d,2*C.fitSeatRadius(f),1e-9,'the seat\'s diameter');near(Math.PI*(t.d/2)**2*t.length,a.internalRequired,1e-9,'the volume the charging room had');near(C.partVolume(t),a.internalRequired,1e-6);
+ near(t.d,2*C.fitSeatRadius(f),1e-9,'the seat\'s diameter');near(Math.PI*(t.d/2)**2*t.length,a.internalRequired,1e-9,'the volume the charging room had');near(C.partVolume(t),a.internalRequired,1e-3)/* 2026-12-05 fixture and tolerance changed (user「3球体砲は区画を作らない」): the gun was the ball turret monCal80, which has no room now; triple40 stands in. Its cylinder is wide enough (12.6 m) to be meshed as a 96-sided prism, which holds 7.1e-4 less than the round cylinder (the loss trunkError allows, 1e-3) */;
  assert.deepEqual(plain(t.dir),[0,-1,0],'straight in');const topY=t.c[1]+t.length/2;assert.ok(topY<=f.p[1]+1e-9&&topY>f.p[1]-5,'it starts at the gun\'s underside: '+topY+' under '+f.p[1]);
  f.chargeDepth=60;delete s._capacitors;near(C.weaponCapacitors(s).find(p=>p.weaponId===30).c[1],t.c[1],1e-9,'the old offset is not read');
- const S=C.computeStats(s);assert.equal(S.chargeInfo[30].trunkError,false);assert.ok(!S.warnings.some(w=>w.code==='gun-trunk'));near(S.chargeInfo[30].internalVolume,a.internalRequired,1e-6);
+ const S=C.computeStats(s);assert.equal(S.chargeInfo[30].trunkError,false);assert.ok(!S.warnings.some(w=>w.code==='gun-trunk'));near(S.chargeInfo[30].internalVolume,a.internalRequired,1e-3)/* as above */;
  const hit=C.computeStats(mk(160,[{id:5,k:'gen',c:[400,62,0],d:14}]));assert.equal(hit.chargeInfo[30].trunkError,true,'a reactor in its way');const w=hit.warnings.find(w=>w.code==='gun-trunk');assert.equal(w.lv,'bad');assert.deepEqual(plain(w.fits),[30]);
- const thin=mk(40),T=C.computeStats(thin),cut=C.weaponCapacitors(thin).find(p=>p.weaponId===30);assert.ok(C.partVolume(cut)<cut.gunTrunkVolume*.99,'the hull cuts it');assert.equal(T.chargeInfo[30].trunkError,true);assert.ok(T.warnings.some(w=>w.code==='gun-trunk'));
+ const thin=mk(10)/* 2026-12-05: 40 m cut monCal80's 29.8 m cylinder; triple40's is 12.2 m long, so the thin hull is 10 m */,T=C.computeStats(thin),cut=C.weaponCapacitors(thin).find(p=>p.weaponId===30);assert.ok(C.partVolume(cut)<cut.gunTrunkVolume*.99,'the hull cuts it');assert.equal(T.chargeInfo[30].trunkError,true);assert.ok(T.warnings.some(w=>w.code==='gun-trunk'));
  assert.throws(()=>C.placePart(mk(160),'gunTrunk',[400,60,0],8),/配置できない部品/);
 });
 // 2026-12-05 (user「そこまで大きくない砲には内部区画は必要ないのでは？」「その線で実装して」「小型機でも無くす」): a single turbolaser or ion
@@ -177,7 +177,8 @@ test('a gun under 2.5 TT a volley takes no room inside the ship',()=>{
  {const s=mk('single200');s.fits[0].chargeScale=4;s.fits[0].chargeSalvos=20;assert.equal(C.turretCompartment(s,s.fits[0],false).internalRequired,0,'the old sliders ask nothing inside');const back=C.deserialize(C.serialize(s));assert.equal(C.weaponCapacitors(back).length,0,'saved and loaded: still no room');assert.ok(!JSON.stringify(C.serialize(s)).includes('gunTrunk'));}
  // a surface battery's cell keeps the depth the least gave it
  near(C.surfaceWeaponDepth('single200'),C.GUN_RULES.feedMinM3/Math.max(1,C.FITS.single200.fm*C.FITS.single200.wm),1e-9);
- for(const k of ['monCal34','monCal80']){const s=mk(k),f=s.fits[0];assert.equal(C.gunRoomless(f),false,k);assert.ok(C.turretCompartment(s,f,false).internalRequired>0);assert.equal(C.weaponCapacitors(s).filter(p=>p.k==='gunTrunk').length,1,k+' keeps its cylinder');}
+ /* 2026-12-05 expectation changed (user「3球体砲は区画を作らない(減り込み前提のため)」): the guns over the line were the Mon Calamari ball turrets (monCal34, monCal80); a ball turret has no room now, so two guns with an ordinary house stand in */
+ for(const k of ['triple40','refVen']){const s=mk(k),f=s.fits[0];assert.equal(C.isBallTurret(f),false,k);assert.equal(C.gunRoomless(f),false,k);assert.ok(C.turretCompartment(s,f,false).internalRequired>0);assert.equal(C.weaponCapacitors(s).filter(p=>p.k==='gunTrunk').length,1,k+' keeps its cylinder');}
  // a trench row keeps the least for each of its guns
  assert.equal(C.gunRoomless({k:'single200',trenchAggregate:true,aggregateCount:4}),false);near(C.weaponChargeSpec({k:'single200',id:1,trenchAggregate:true,aggregateCount:4}).targetVolume,4*C.GUN_RULES.feedMinM3,1e-9);
  // a point-defence laser's gas room is another rule
@@ -198,17 +199,55 @@ test('what the tanks hold weighs but does not make the ship tougher',()=>{
 // (f.p - max(sunk, drop)), not a further mountOffset below it.
 test('the cylinder starts at the skin for a gun with a mount offset',()=>{
  const run=m=>{const s=C.newShip({L:800,W:300,H:160},'Trunk offset');s.parts=[{id:1,k:'gen',c:[600,80,0],d:20}];s.nextId=100;const skin=C.rayEnv(s,[400,500,0],[0,-1,0],{}).p[1];
-  s.fits=[{id:30,k:'monCal80',p:[400,skin+m,0],n:[0,1,0],a:2,mountOffset:m}];const t=C.weaponCapacitors(s).find(p=>p.weaponId===30);return {skin,top:t.c[1]+t.length/2};};
- // monCal80 has a turret room that reaches below its mount point: with no offset the cylinder starts at that room's floor
+  s.fits=[{id:30,k:'triple40',p:[400,skin+m,0],n:[0,1,0],a:2,mountOffset:m}];const t=C.weaponCapacitors(s).find(p=>p.weaponId===30);return {skin,top:t.c[1]+t.length/2};};
+ // (2026-12-05 the gun was the ball turret monCal80; triple40 stands in, user「3球体砲は区画を作らない」) the gun's turret room may reach below its mount point: with no offset the cylinder starts at that room's floor
  const base=run(0),sunk=base.skin-base.top;assert.ok(sunk>=0&&sunk<5,'the turret room\'s depth '+sunk);
- for(const m of [3,-3,10/* more than the seat's diameter (8 m): the stand-off is followed in full */]){const r=run(m),want=Math.min(r.skin,r.skin+m-sunk);near(r.top,want,0.05,'offset '+m+': the top is at the skin or the turret room\'s floor, whichever is lower');}
+ for(const m of [3,-3,10/* more than the seat's diameter for the first fixture gun (8 m): the stand-off is followed in full */]){const r=run(m),want=Math.min(r.skin,r.skin+m-sunk);near(r.top,want,0.05,'offset '+m+': the top is at the skin or the turret room\'s floor, whichever is lower');}
 });
 // Regression review 2026-12-05: the cylinder reads the skin under the seat and the seat's radius, so editing the hull or the mount fields
 // (without moving the gun) must not return the cached cylinders.
 test('the cylinders are recomputed when the hull or the gun\'s mount fields change',()=>{
- const s=C.newShip({L:800,W:300,H:160},'Trunk key');s.parts=[{id:1,k:'gen',c:[600,80,0],d:20}];s.nextId=100;const top=C.rayEnv(s,[400,500,0],[0,-1,0],{});s.fits=[{id:30,k:'monCal80',p:Array.from(top.p),n:[0,1,0],a:2}];
+ const s=C.newShip({L:800,W:300,H:160},'Trunk key');s.parts=[{id:1,k:'gen',c:[600,80,0],d:20}];s.nextId=100;const top=C.rayEnv(s,[400,500,0],[0,-1,0],{});s.fits=[{id:30,k:'triple40',p:Array.from(top.p),n:[0,1,0],a:2}];
  const a=C.weaponCapacitors(s);assert.equal(C.weaponCapacitors(s),a,'unchanged: the cached list');
  const key=Object.keys(s.hull).find(k=>typeof s.hull[k]==='number');s.hull[key]*=1.01;const b=C.weaponCapacitors(s);assert.notEqual(b,a,'hull edited ('+key+')');
  {const before=C.weaponCapacitors(s);s.hullSkin={enabled:false,asset:'none'};assert.notEqual(C.weaponCapacitors(s),before,'the detailed skin switched');}
  for(const [k,v] of [['mountMode','support'],['localMount',true],['mountSupport',{lift:2}]]){const before=C.weaponCapacitors(s);s.fits[0][k]=v;assert.notEqual(C.weaponCapacitors(s),before,k);}
+});
+// 2026-12-05 (user's answers to the three open points: 「1入れない」「2運ぶ」「3球体砲は区画を作らない(減り込み前提のため)」).
+test('the heat capacity leaves out what the tanks hold',()=>{
+ const mk=d=>{const s=C.newShip({L:400,W:120,H:60},'Tank');s.parts=[{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[120,30,0],d,length:d},{id:3,k:'laserGas',c:[80,30,0],d:4,length:4}];s.fits=[];s.nextId=100;return s;};
+ const s=mk(10),S=C.computeStats(s),p=C.fleetProfile(S,s.name,s);assert.ok(S.tankContentT>100);
+ near(S.heat.massKg,(S.mass-S.tankContentT)*1000,1e-9,'the design screen');near(S.heat.capacityJ,(S.mass-S.tankContentT)*1000*C.HEAT.qAllowJPerKg,1e-9);
+ near(C.shipHeatMassKg({p}),p.propulsion.massKg-p.tankContentKg,1e-9,'the battle');near(C.shipHeatCapacity({p}),(p.propulsion.massKg-p.tankContentKg)*C.HEAT.qAllowJPerKg,1e-9);
+ near(C.heatProfile(p).capacityJ??C.shipHeatCapacity({p}),C.shipHeatCapacity({p}),1e-9);
+ // a larger tank: the mass rises by its contents, the heat capacity only by the tank itself less the hull it displaces
+ const big=mk(20),B=C.computeStats(big),dV=C.partVolume(big.parts[1])-C.partVolume(s.parts[1]);assert.ok(B.mass-S.mass>dV*20);assert.ok(Math.abs(B.heat.massKg-S.heat.massKg)<=dV*.5*1000,'heat mass changes by '+(B.heat.massKg-S.heat.massKg)+' kg for '+dV+' m³');
+});
+test('a ball turret takes no room inside the ship, whatever its volley',()=>{
+ const mk=k=>{const s=C.newShip({L:800,W:300,H:160},'Ball');s.parts=[{id:1,k:'gen',c:[600,80,0],d:20},{id:2,k:'fuel',c:[100,80,0],d:10}];s.nextId=100;const top=C.rayEnv(s,[400,500,0],[0,-1,0],{});s.fits=[{id:30,k,p:Array.from(top.p),n:[0,1,0],a:2}];return s;};
+ for(const k of ['monCal34','monCal80','monCal200','monCal200Triple','monCal150Ion','ball175Quad','ball175TripleIon','ball175QuadIon','ball720','quad40Ion']){const s=mk(k),f=s.fits[0],d=C.fitSpec(f);
+  assert.equal(C.isBallTurret(f),true,k);assert.ok(Math.max(d.tt||0,d.ion||0)>=2.5,k+' is over the 2.5 TT line');assert.equal(C.gunRoomless(f),true,k);
+  const a=C.turretCompartment(s,f,false);assert.equal(a.internalRequired,0,k);assert.equal(C.weaponCapacitors(s).length,0,k+' has no cylinder');
+  const S=C.computeStats(s);assert.equal(S.chargeInfo[30].trunkError,false);assert.equal(S.chargeInfo[30].ratio,1,k+' holds its volley');near(S.chargeInfo[30].storedTT,Math.max(d.tt||0,d.ion||0),1e-9);assert.ok(!S.warnings.some(w=>w.code==='gun-trunk'));}
+ // a gun with an ordinary house over the line keeps its cylinder; a ball turret in a trench row keeps the row's box rule
+ {const s=mk('triple70');assert.equal(C.gunRoomless(s.fits[0]),false);assert.equal(C.weaponCapacitors(s).filter(p=>p.k==='gunTrunk').length,1);}
+ assert.equal(C.gunRoomless({k:'monCal80',trenchAggregate:true,aggregateCount:4}),false);
+});
+test('the supply line carries laser gas: a ship short of gas asks for its weight and is refilled',()=>{
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10},{id:3,k:'laserGas',c:[100,30,0],d:2,room:[2,2,2]}]);
+ const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
+ const p=C.fleetProfile(C.computeStats(s),s.name,s),g=p.systems.laserGasSeconds,rate=C.laserGasRateTTs(p);assert.ok(g>0&&rate>0);
+ const w=R.createWorld({region:'kuat',seed:3,sensors:false,designs:[{key:'own',name:'Own',p:plain(p),info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:plain(p),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
+ const u=[...w.units.values()][0];
+ assert.equal(R.supplyNeeds(w,u,null).gas,0,'never fired: full');
+ u.laserGas=g/4;u.gasOutPending=true;const nd=R.supplyNeeds(w,u,null),want=g*.75*rate/C.LASER_GAS_TT_M3*(22.59-.30);
+ near(nd.gas,want,1e-9,'three quarters of the gas, as volume at the gas\'s energy density, at what a tank\'s contents weigh');assert.ok(nd.total>=nd.gas&&nd.total>0,'asked for however little');
+ assert.equal(nd.total,nd.gas,'nothing else is short on this ship');R.supplyGive(w,u,nd,nd.gas/2);near(u.laserGas,g/4+g*.75/2,1e-9,'half the gas asked for arrives');assert.equal(u.gasOutPending,undefined);
+ // additional review 2026-12-05: gas takes its share by weight, so a repair is not held back until the tanks are full
+ {const i=u.sec.findIndex((x,j)=>!u.secLost.includes(j)&&x.max>0),x=u.sec[i];x.s=x.max/2;u.laserGas=g/4;const n=R.supplyNeeds(w,u,null);assert.ok(n.hull>0&&n.gas>0);const s0=x.s,g0=u.laserGas;
+  R.supplyGive(w,u,n,n.total/4);assert.ok(x.s>s0,'the hull is repaired while the gas is still short');near(u.laserGas,g0+(g-g0)/4,1e-6,'the gas gets a quarter of its need from a quarter of the total');
+  near((x.s-s0)/(x.max-s0),.25,1e-6,'and the hull a quarter of its');x.s=x.max;}
+ // a refill by a small share may stop an ulp short of full: that dust is no need (additional review)
+ u.laserGas=g*(1-1e-12);assert.equal(R.supplyNeeds(w,u,null).gas,0);
+ u.laserGas=g/4;const nd2=R.supplyNeeds(w,u,null);R.supplyGive(w,u,nd2,nd2.total+1);near(u.laserGas,g,1e-9,'full again');assert.equal(R.supplyNeeds(w,u,null).gas,0);
 });

@@ -5349,6 +5349,7 @@ root.KS_EN={
   "効率 {0}%": "Efficiency {0}%",
   "補給・修理は不要": "No Supply or Repair Needed",
   "機器交換 {0} t": "Replacement Equipment {0} t",
+  "レーザーガス {0} t": "Laser Gas {0} t",
   "艦載機の補充": "Craft Replenishment",
   "補給待ち：": "Awaiting Supply:",
   "分遣隊": "Detachment",
@@ -6904,6 +6905,8 @@ root.KS_EN={
   "部品の色": "Part Color",
   "砲の色": "Gun Color",
   "標準の色に戻す": "Reset to Standard Color",
+  "この砲は 1 斉射 2.5 TT 未満のため、船内の区画を使いません。": "This gun fires under 2.5 TT a volley, so it uses no room inside the ship.",
+  "球体の砲は船体に埋め込んで据えるため、船内の区画を使いません。": "A ball turret sits sunk in the hull, so it uses no room inside the ship.",
   "この砲は以前の仕様で、上に重なった構造物の天面まで台座を上げて据えています。": "Under the earlier rule this gun's base is raised to the top of the structure laid over it.",
   "取り付け面に据え直す": "Seat on Its Mounting Surface",
   "砲を取り付け面に据え直す": "Seat the gun on its mounting surface",
@@ -10792,7 +10795,7 @@ Object.assign(root.KS_EN.messages,{
  "熱制御中 · 推力 {0}% · 砲の充電 {1}%": "Heat governor active · Thrust {0}% · Weapon charging {1}%",
  "パワーセル {0} 区画を熱エネルギー変換装置に置き換えました（v24 から砲の蓄電は各砲塔の充電装置が担います）": "Replaced {0} power-cell compartments with thermal energy converters (from v24, each turret's charging plant stores its own gun energy)",
  "前部の脊柱へ移設したエネルギー・セル": "Energy cell moved forward along the spine",
- "反応炉・武装・推進・シールド・生活設備・超兵器は一つの給電網と熱輸送網につながります。廃熱は消費電力のうち砲弾・排気・有効出力として出ていかない分です。熱計算は全設計で厳格運転です。設備の廃熱は、生活・電子設備の低温の熱も含めて、実際に搭載した熱エネルギー変換装置（船体内の変換装置と主翼の放出面）へ熱輸送路で運び、運びきれない分は蓄熱します。外殻からの放熱はありません。変換装置は変換した熱に比例して電力を使い、その電力も艦内の熱になります。旧設計の内蔵冷却や超兵器への散逸能力の自動割当は使用しません。蓄熱容量は全艦質量に比例し、艦全体で共有します。70%から安全弁が働き、100%で全艦の電源を即時遮断します。到達した蓄熱率による出力低下は冷却後も残り、修理で回復します。再起動には蓄熱90%以下と乗員による復旧作業の完了が必要です（定員充足時300秒）。低放射持続は、散逸を止めて全廃熱を蓄熱した場合に続けられる時間です。数値はすべて仮の調整値です。": "Reactors, weapons, propulsion, shields, hotel loads and superweapons share the power and thermal networks. Actual operating waste, including low-grade hotel heat, is carried through finite installed paths to thermal energy converters (internal converters and wing discharge surfaces); the hull skin sheds no heat. Converters draw power in proportion to the heat they convert, and that power also becomes heat aboard. One heat reservoir scales with total vessel mass. The safety valve starts at 70%; 100% immediately cuts all electrical power. Output damage persists after cooling and requires completed repairs. Restart requires heat at or below 90% and completed crew restoration work (300 seconds at full complement). Low-emission endurance assumes heat rejection is stopped. Fictional game coefficients."
+ "反応炉・武装・推進・シールド・生活設備・超兵器は一つの給電網と熱輸送網につながります。廃熱は消費電力のうち砲弾・排気・有効出力として出ていかない分です。熱計算は全設計で厳格運転です。設備の廃熱は、生活・電子設備の低温の熱も含めて、実際に搭載した熱エネルギー変換装置（船体内の変換装置と主翼の放出面）へ熱輸送路で運び、運びきれない分は蓄熱します。外殻からの放熱はありません。変換装置は変換した熱に比例して電力を使い、その電力も艦内の熱になります。旧設計の内蔵冷却や超兵器への散逸能力の自動割当は使用しません。蓄熱容量は全艦質量（貯蔵庫の中身を除く）に比例し、艦全体で共有します。70%から安全弁が働き、100%で全艦の電源を即時遮断します。到達した蓄熱率による出力低下は冷却後も残り、修理で回復します。再起動には蓄熱90%以下と乗員による復旧作業の完了が必要です（定員充足時300秒）。低放射持続は、散逸を止めて全廃熱を蓄熱した場合に続けられる時間です。数値はすべて仮の調整値です。": "Reactors, weapons, propulsion, shields, hotel loads and superweapons share the power and thermal networks. Actual operating waste, including low-grade hotel heat, is carried through finite installed paths to thermal energy converters (internal converters and wing discharge surfaces); the hull skin sheds no heat. Converters draw power in proportion to the heat they convert, and that power also becomes heat aboard. One heat reservoir scales with total vessel mass, less what the tanks hold. The safety valve starts at 70%; 100% immediately cuts all electrical power. Output damage persists after cooling and requires completed repairs. Restart requires heat at or below 90% and completed crew restoration work (300 seconds at full complement). Low-emission endurance assumes heat rejection is stopped. Fictional game coefficients."
 });
 Object.assign(root.KS_EN.terms,{"熱損傷":"Thermal Damage","被弾収支":"Impact Energy","入射":"Incident","艦外放出":"Released Outside","シールド消費":"Shield Debit","一時保持":"Temporary Shield Storage","艦内蓄熱":"Onboard Heat"});
 Object.assign(root.KS_EN.terms,{
