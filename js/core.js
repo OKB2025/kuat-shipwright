@@ -109259,6 +109259,7 @@ function obstacles(ship) {
   for (const pt of ship.parts) {
     if (isShapePart(pt)) continue;
     if(superweaponShape(pt))out.push({part:pt,b:partAABB(pt)});
+    else if (modelSensorPart(pt)) out.push({part: pt, b: partAABB(pt)}); // E-6: the model's triangles, not a sphere of its longest side
     else if (PARTS[pt.k].shape === 'sphere') out.push({sphere: true, c: pt.c, r: pt.d / 2 * 0.98});
     // 2026-11-23 A room fitted into the ship (autoFit) obstructs with the boxes it was cut to, not with its uncut box: the
     // uncut box of the Venator's heat-dissipation room stood 23 m above the deck between the turret rows (218,000 m³ for
@@ -109444,6 +109445,7 @@ function fillHangars(ship, size, x0f, x1f, mirror, ylimit) {
     for (const pt of reserved) {
       if (isShapePart(pt)) continue;
       if(pt.k==='machinery'||pt.boxSize){if(overlapParts({k:'hangar',d:e,c},pt))return false;continue;}
+      if(modelSensorPart(pt)){if(modelSensorHitsBox(pt,bb))return false;continue;} // E-6
       const b = partAABB(pt);
       if (bb[0] < b[3] - 0.5 && bb[3] > b[0] + 0.5 && bb[1] < b[4] - 0.5 && bb[4] > b[1] + 0.5 && bb[2] < b[5] - 0.5 && bb[5] > b[2] + 0.5) {
         if (PARTS[pt.k].shape === 'sphere') { const q = [clamp(pt.c[0], bb[0], bb[3]), clamp(pt.c[1], bb[1], bb[4]), clamp(pt.c[2], bb[2], bb[5])]; if (len(sub(q, pt.c)) >= pt.d / 2) continue; }
@@ -112890,10 +112892,40 @@ function packingMesh(boxes){
   for(const r of rects){const ps=[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]].map(([a,c])=>{const q=[0,0,0];q[ax]=plane;q[u]=a;q[v]=c;return q;});if(!side)ps.reverse();triangulateFan(ps,T);area+=(r[2]-r[0])*(r[3]-r[1]);}
  }return {tris:Float32Array.from(T),area};
 }
+// E-6 (2026-12-05): a sensor drawn from a reference model (ISD-72x, the tractor-beam controls) takes the room of its model's triangles, the ones
+// its hits use since 2026-12-04, in the guns' arcs, the placing of rooms and hangars and the drive's routes. These used a sphere of p.d, the model's
+// longest side: 99.6 m across around the tractor-beam control I, which is 18 m thick.
+function modelSensorPart(p){return !!p&&p.k==='sensor'&&!!p.skinSize&&!p.room;}
+const modelSensorTriBounds=new WeakMap();
+function modelSensorTris(p){const T=lockedRayTris(p);let B=modelSensorTriBounds.get(T);if(!B){B=new Float64Array(T.length/9*6);for(let i=0,j=0;i<T.length;i+=9,j+=6)for(let a=0;a<3;a++){B[j+a]=Math.min(T[i+a],T[i+3+a],T[i+6+a]);B[j+3+a]=Math.max(T[i+a],T[i+3+a],T[i+6+a]);}modelSensorTriBounds.set(T,B);}return {T,B};}
+// Separating axes of a triangle and a box (centre c, half sizes h).
+function triangleTouchesBox(c,h,T,i){const v0=[T[i]-c[0],T[i+1]-c[1],T[i+2]-c[2]],v1=[T[i+3]-c[0],T[i+4]-c[1],T[i+5]-c[2]],v2=[T[i+6]-c[0],T[i+7]-c[1],T[i+8]-c[2]],E=[sub(v1,v0),sub(v2,v1),sub(v0,v2)];
+ for(const e of E)for(const ax of [[0,-e[2],e[1]],[e[2],0,-e[0]],[-e[1],e[0],0]]){const p0=dot(ax,v0),p1=dot(ax,v1),p2=dot(ax,v2),r=h[0]*Math.abs(ax[0])+h[1]*Math.abs(ax[1])+h[2]*Math.abs(ax[2]);if(Math.min(p0,p1,p2)>r||Math.max(p0,p1,p2)<-r)return false;}
+ const n=cross(E[0],E[1]);return Math.abs(dot(n,v0))<=h[0]*Math.abs(n[0])+h[1]*Math.abs(n[1])+h[2]*Math.abs(n[2]);}
+// A box meets the model when a triangle meets it, or else when the box lies wholly inside.
+function modelSensorHitsBox(p,b){if(!boxesOverlap(partAABB(p),b,1e-7))return false;const {T,B}=modelSensorTris(p),c=[0,1,2].map(a=>(b[a]+b[a+3])/2),h=[0,1,2].map(a=>(b[a+3]-b[a])/2);
+ for(let i=0,j=0;i<T.length;i+=9,j+=6){if(B[j]>b[3]||B[j+3]<b[0]||B[j+1]>b[4]||B[j+4]<b[1]||B[j+2]>b[5]||B[j+5]<b[2])continue;if(triangleTouchesBox(c,h,T,i))return true;}
+ return inPart(p,c);}
+// Closest distance between segment a-b and the triangle at T[i]: zero where the segment passes through it, else the least of the ends to the
+// face and the segment to the three edges.
+function pointTriangleDistance(q,a,b,c){const ab=sub(b,a),ac=sub(c,a),ap=sub(q,a),d1=dot(ab,ap),d2=dot(ac,ap);if(d1<=0&&d2<=0)return len(ap);
+ const bp=sub(q,b),d3=dot(ab,bp),d4=dot(ac,bp);if(d3>=0&&d4<=d3)return len(bp);const vc=d1*d4-d3*d2;if(vc<=0&&d1>=0&&d3<=0)return len(sub(q,add(a,mul(ab,d1/(d1-d3)))));
+ const cp=sub(q,c),d5=dot(ab,cp),d6=dot(ac,cp);if(d6>=0&&d5<=d6)return len(cp);const vb=d5*d2-d1*d6;if(vb<=0&&d2>=0&&d6<=0)return len(sub(q,add(a,mul(ac,d2/(d2-d6)))));
+ const va=d3*d6-d5*d4;if(va<=0&&d4-d3>=0&&d5-d6>=0)return len(sub(q,add(b,mul(sub(c,b),(d4-d3)/((d4-d3)+(d5-d6))))));const den=1/(va+vb+vc);return len(sub(q,add(a,add(mul(ab,vb*den),mul(ac,vc*den)))));}
+function segmentSegmentDistance(p1,q1,p2,q2){const d1=sub(q1,p1),d2=sub(q2,p2),r=sub(p1,p2),a=dot(d1,d1),e=dot(d2,d2),f=dot(d2,r);let s,t;
+ if(a<=1e-18&&e<=1e-18)return len(r);if(a<=1e-18){s=0;t=clamp(f/e,0,1);}else{const c=dot(d1,r);if(e<=1e-18){t=0;s=clamp(-c/a,0,1);}else{const b=dot(d1,d2),den=a*e-b*b;s=den>1e-18?clamp((b*f-c*e)/den,0,1):0;t=(b*s+f)/e;if(t<0){t=0;s=clamp(-c/a,0,1);}else if(t>1){t=1;s=clamp((b-c)/a,0,1);}}}
+ return len(sub(add(p1,mul(d1,s)),add(p2,mul(d2,t))));}
+function segmentTriangleDistance(a,b,T,i){const t0=[T[i],T[i+1],T[i+2]],t1=[T[i+3],T[i+4],T[i+5]],t2=[T[i+6],T[i+7],T[i+8]];if(segTri(a,b,t0,t1,t2))return 0;
+ return Math.min(pointTriangleDistance(a,t0,t1,t2),pointTriangleDistance(b,t0,t1,t2),segmentSegmentDistance(a,b,t0,t1),segmentSegmentDistance(a,b,t1,t2),segmentSegmentDistance(a,b,t2,t0));}
+// A route of radius r from a to b meets the model when its axis comes within r of a triangle, or else lies inside.
+function modelSensorHitsSegment(p,a,b,r){const lo=[0,1,2].map(k=>Math.min(a[k],b[k])-r),hi=[0,1,2].map(k=>Math.max(a[k],b[k])+r);if(!boxesOverlap(partAABB(p),[...lo,...hi],0))return false;const {T,B}=modelSensorTris(p);
+ for(let i=0,j=0;i<T.length;i+=9,j+=6){if(B[j]>hi[0]||B[j+3]<lo[0]||B[j+1]>hi[1]||B[j+4]<lo[1]||B[j+2]>hi[2]||B[j+5]<lo[2])continue;if(segmentTriangleDistance(a,b,T,i)<r)return true;}
+ return inPart(p,a);}
 function packingObstacleHits(p,b,bounds){
  if(!boxesOverlap(bounds,b,1e-7))return false;
  if(p._packing)return p._packing.boxes.some(a=>boxesOverlap(a,b,1e-7));
  if(p.transmission||p.drivetrain)return p.segments.some(s=>{const B=partAABB({k:'machinery',seg:s});if(!boxesOverlap(B,b,1e-7))return false;const D=sub(s.b,s.a),distance=t=>[0,1,2].reduce((n,i)=>{const q=s.a[i]+D[i]*t,d=Math.max(b[i]-q,0,q-b[i+3]);return n+d*d;},0);let lo=0,hi=1;for(let i=0;i<24;i++){const a=lo+(hi-lo)/3,c=hi-(hi-lo)/3;if(distance(a)<distance(c))hi=c;else lo=a;}return Math.min(distance(0),distance(1),distance((lo+hi)/2))<=(s.r0+.002)**2;});
+ if(modelSensorPart(p))return modelSensorHitsBox(p,b);/* E-6 */
  if(PARTS[p.k]?.shape==='sphere'&&!p.room){const q=p.c.map((x,i)=>clamp(x,b[i],b[i+3]));return dot(sub(q,p.c),sub(q,p.c))<(p.d/2+.001)**2;}
  // Bounds of fixed rooms and machinery are deliberately conservative. Packing
  // cannot carve through an engine, an airway or a source model's hidden solid.
@@ -113453,7 +113485,7 @@ function physicalEngineDriveNetwork(ship){
  const existingConduits=[],raw=p=>({...p,_packing:null,_clip:null,_envelope:null}),hard=[...ship.parts.filter(p=>!isShapePart(p)&&!flexibleCompartment(ship,p)),...bodies,...turretIntrusions(ship),...weaponCapacitors(ship).filter(p=>!flexibleCompartment(ship,p)),...missileCells(ship).filter(p=>!flexibleCompartment(ship,p)),...commandCompartments(ship)].map(p=>({p:raw(p),b:partAABB(raw(p))}));
  const shapeBoxes=ship.parts.filter(isShapePart).map(p=>partAABB(p)),hullBox=ship.hull.assembly?null:[0,-Math.max(ship.hull.H,1),-ship.hull.W/2,ship.hull.L,Math.max(ship.hull.H*2,1),ship.hull.W/2],boxes=[...shapeBoxes,...(hullBox?[hullBox]:[])],bounds=boxes.length?packingBounds(boxes):[0,0,0,ship.hull.L,ship.hull.H,ship.hull.W],spans=[0,1,2].map(i=>Math.max(.1,bounds[i+3]-bounds[i]));
  const shapeBounds=ship.parts.filter(isShapePart).map(p=>({p,b:partAABB(p)})),insideLast={hit:null},insideExact=q=>{if(ship.subs.some(c=>(ship.hull.assembly||c.structures)&&inBox(q,c.b)))return false;const cutS=solidCutsContain(ship,q,true);/* 2026-11-21: the samples of a route follow one another closely, so the structure that held the last point is asked first. The answer is the same: with no structure cut here, a point in any structure is inside. */{const h=insideLast.hit;if(!cutS&&h&&q[0]>=h.b[0]-.01&&q[0]<=h.b[3]+.01&&q[1]>=h.b[1]-.01&&q[1]<=h.b[4]+.01&&q[2]>=h.b[2]-.01&&q[2]<=h.b[5]+.01&&unpiercedInStruct(h.p,q))return true;}if(!solidCutsContain(ship,q)&&v3InHull(ship,q))return true;if(cutS)return false;for(const s of shapeBounds){const B=s.b;if(q[0]>=B[0]-.01&&q[0]<=B[3]+.01&&q[1]>=B[1]-.01&&q[1]<=B[4]+.01&&q[2]>=B[2]-.01&&q[2]<=B[5]+.01&&unpiercedInStruct(s.p,q)){insideLast.hit=s;return true;}}return false;},inside=insideExact,bodyFor=p=>bodies.find(b=>b.nozzle===(p.machineryId??p.id)),centre=p=>mechanical&&p.k==='engine'&&!legacySharedEngine(p,ship)?sub(p.c,mul(norm(p.dir||[-1,0,0]),partDims(p).l/2)):p.k==='engine'&&bodyFor(p)?mul(add(bodyFor(p).machinerySegment.a,bodyFor(p).machinerySegment.b),.5):p.c;
- const wall=(p,towards,radius=0)=>{if(p.k==='engine')return centre(p).slice();const c=centre(p),u=norm(sub(towards,c));if(len(u)<1e-8)return c.slice();const h=rayPart(add(c,mul(u,Math.max(...spans)*3)),mul(u,-1),raw(p));if(h&&!p.room&&PARTS[p.k]?.shape==='sphere'&&radius>0){const f=frameAxis(u);if([h.p,...Array.from({length:8},(_,j)=>add(h.p,add(mul(f.v,Math.cos(j*Math.PI/4)*radius),mul(f.w,Math.sin(j*Math.PI/4)*radius))))].every(q=>inPart(p,q)))return h.p;const R=p.d/2,inset=R-Math.sqrt(Math.max(0,R*R-radius*radius))+.001;return sub(h.p,mul(u,Math.min(R,inset)));}
+ const wall=(p,towards,radius=0)=>{if(p.k==='engine')return centre(p).slice();const c=centre(p),u=norm(sub(towards,c));if(len(u)<1e-8)return c.slice();const h=rayPart(add(c,mul(u,Math.max(...spans)*3)),mul(u,-1),raw(p));if(h&&!p.room&&!modelSensorPart(p)/* E-6: a model's wall is where its ray meets it */&&PARTS[p.k]?.shape==='sphere'&&radius>0){const f=frameAxis(u);if([h.p,...Array.from({length:8},(_,j)=>add(h.p,add(mul(f.v,Math.cos(j*Math.PI/4)*radius),mul(f.w,Math.sin(j*Math.PI/4)*radius))))].every(q=>inPart(p,q)))return h.p;const R=p.d/2,inset=R-Math.sqrt(Math.max(0,R*R-radius*radius))+.001;return sub(h.p,mul(u,Math.min(R,inset)));}
   // A slanted finite pipe needs a real chord inside a reactor room too.
   // Preserve valid face contacts; otherwise find the nearest interior circle.
   // The final route still checks all 33 points in its actual first direction.
@@ -113461,7 +113493,7 @@ function physicalEngineDriveNetwork(ship){
   return h?.p||c.slice();};
  const segment=(a,b,r)=>({a,b,r0:r,r1:r,l:len(sub(b,a)),...frameAxis(sub(b,a))});
  const slab=(a,b,B,r)=>{let lo=0,hi=1;for(let i=0;i<3;i++){const v=b[i]-a[i],mn=B[i]-r,mx=B[i+3]+r;if(Math.abs(v)<1e-12){if(a[i]<mn||a[i]>mx)return false;}else{let x=(mn-a[i])/v,y=(mx-a[i])/v;if(x>y)[x,y]=[y,x];lo=Math.max(lo,x);hi=Math.min(hi,y);if(lo>hi)return false;}}return hi>1e-6&&lo<1-1e-6;};
- const hitsObstacle=(A,B,o,r)=>{if(!slab(A,B,o.b,r))return false;const p=o.p;if(!p.room&&PARTS[p.k]?.shape==='sphere'){const d=sub(B,A),t=clamp(dot(sub(p.c,A),d)/Math.max(1e-30,dot(d,d)),0,1);return len(sub(add(A,mul(d,t)),p.c))<p.d/2+r;}return true;};
+ const hitsObstacle=(A,B,o,r)=>{if(!slab(A,B,o.b,r))return false;const p=o.p;if(modelSensorPart(p))return modelSensorHitsSegment(p,A,B,r)/* E-6 */;if(!p.room&&PARTS[p.k]?.shape==='sphere'){const d=sub(B,A),t=clamp(dot(sub(p.c,A),d)/Math.max(1e-30,dot(d,d)),0,1);return len(sub(add(A,mul(d,t)),p.c))<p.d/2+r;}return true;};
  const plannedCapacity=e=>{const from=ports.get(e.from);return Math.min(e.limit,demand(e.to),sourcePower(from)>0?sourcePower(from)*(mechanical?1:1.4):PROPULSION.maxInputW);},roomPorts=new Map();
  // A decimal cap can round a few ulps outside its own cylinder. Retry only
  // rejected generated points just inside that cap; all finite-radius contact
@@ -130512,7 +130544,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
   solveFitPlacement,acceptFitPlacementResult,refreshFitPlacementAttachments,fitPlacementShapeKey,normalizeFitPlacementMetadata,placementFitContact,rehostFitPlacement,remapFitPlacementCopy,
   combatModuleDamage, convertArmorPlates, PLACEMENT_MODEL_VERSION, PLACEMENT_TOLERANCES,placementCapability,interiorAnchorHostId,clipCompartmentByMesh,clipCompartmentMesh,interiorConnectedSolid,aviationEnvelope,aviationSkinOverlap,interiorEnvelopeHostIds,placementFailureRecord,convertStructToMesh,PLACEMENT_BODY_KEYS,placementDeriveBody,preparePlacementDraft,placementPendingInputKey,placementDraftStatus,authoredStateDrift,AUTHORED_DRIFT_NOISE,AUTHORED_SOLVE_KEYS,placementSinkToSurface,placementSameShape,placementEquipmentContact,placementEquipmentAnyContact,PLACEMENT_FIT_KEEP_CODES,hullMirrorIsWorldMirror,solidCutWorldPieces,sameSolidCut,mergeHullMirrorHalves,solidCutMirrorPartner,solidCutMirrorOf,structuralConnectivity,severingCuts,structuralJoinBoundary,structuralMeshVolume,structuralMaterial,structuralRecordKey,cleanStructuralRecord,STRUCTURAL_RECORD_VERSION,armoredRecordKey,cleanArmoredRecord,ARMORED_RECORD_VERSION,armoredMaterialArea,solidCutScope,setSolidCutScope,solidCutEquipmentHits,placementSeveredByCut,placementLocalParentHash,placementPositionKey,placementCachedGeometryInputCurrent,placementCachedGeometryCurrent,resizeStructureHeightAtContact,solvePlacement,commitPlacement,acceptPlacementResult,placementDiagnostics,placementContact,updatePlacementChildren,refreshPlacementGeometry,solveInteriorPlacement,normalizePlacementMetadata,remapPlacementCopy,placementCopyClosure,removeParts,syncEngineMountSupports,buildEngineMountSupport,engineMountSupportGeometry,engineMountSupportContact,normalizeEngineMountSupport,
   rayEnv, rayPart, rayAABB, raySphere, mountFit, remount, fitFrame, fitOrigin, fitAABB, fitHasPedestal, normalizeFitMount, turretSupportFootprint, turretSupportMassRatio, turretSupportGeometry, fitClash, fireArcs, placePart, placeFit, removeItem, twinOf,
-  hatchGrid, hatchFrame, fillHangars, computeStats, normalizeGroups, GROUP_DEPTH, serialize, deserialize, isTractorControl, PART_ROLE_VERSION, legacyCommsLabel, commsOnlyPart, droidControlPart, occupiedOwner, bodyToWorld, worldToBody, isFireDirector, fireDirectorTurrets, syncDomeFields, DOME_FIELD, sensorShape, normalizeBatteries, batteryRail, batteryLayout, bakeTrenchBatteries, configureBattery, bakeStructure, bakeAllCuts, bakeTargets, BATTERY_LIMITS, normalizeDecals, decalFrame, decalInstances, DECAL_LIMITS, DECAL_KINDS, buildDesign, profile, simulate,
+  hatchGrid, hatchFrame, fillHangars, computeStats, normalizeGroups, GROUP_DEPTH, serialize, deserialize, isTractorControl, PART_ROLE_VERSION, legacyCommsLabel, commsOnlyPart, droidControlPart, occupiedOwner, bodyToWorld, worldToBody, modelSensorPart, modelSensorHitsBox, modelSensorHitsSegment, isFireDirector, fireDirectorTurrets, syncDomeFields, DOME_FIELD, sensorShape, normalizeBatteries, batteryRail, batteryLayout, bakeTrenchBatteries, configureBattery, bakeStructure, bakeAllCuts, bakeTargets, BATTERY_LIMITS, normalizeDecals, decalFrame, decalInstances, DECAL_LIMITS, DECAL_KINDS, buildDesign, profile, simulate,
   clamp, lerp, add, sub, mul, dot, cross, norm, len, mirrorP};
 })();
 if (typeof module !== 'undefined') module.exports = Core;
