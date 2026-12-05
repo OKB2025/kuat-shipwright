@@ -3104,7 +3104,7 @@ function ghostFor(hit) {
 }
 function refreshOverlay() {
   if (!view || !ship) return;
-  refreshSolidCutterOverlay();refreshVertexOverlay();
+  refreshSolidCutterOverlay();refreshVertexOverlay();refreshZoneOverlay();
   const ls = Gfx.lineSet(), it = selItem(), cy = [105, 195, 220, 255];
   const partOutline=ls.part.bind(ls);ls.part=(p,c)=>editorCanMeshPart(p)?partOutline(p,c):ls.box(editorHullBox(p),c);
   if(live.active)for(const p of ship.parts)if(C.isHullStructure?.(p)&&!editorCanMeshPart(p))ls.box(editorHullBox(p),[105,195,220,120]);
@@ -4546,10 +4546,11 @@ function attachControls(canvas) {
       mode = (e.button === 2 || e.button === 1 || e.shiftKey) ? 'pan' : 'pending';
       if(mode === 'pending' && !designUIInspectMode() && veDragStart(e.clientX,e.clientY,start.add)) mode='verts';
       else if(mode === 'pending' && !designUIInspectMode() && cutterDragStart(e.clientX,e.clientY)) mode='cutter';
+      else if(mode === 'pending' && e.button === 0 && zoneDragStart(e.clientX,e.clientY)) mode='zone';
       else if(mode === 'pending' && e.button === 0 && dragItemStart(e.clientX,e.clientY)) mode='itemPending';
       if (e.pointerType !== 'mouse') onHover(e.clientX, e.clientY);
     } else if (ptrs.size === 2) {
-      cutterDragEnd(false);if(mode === 'verts')veDragEnd(true);if(mode === 'item' || mode === 'itemPending')dragItemEnd(true);
+      cutterDragEnd(false);if(mode === 'zone')zoneDragEnd(true);/* 2026-12-05 a second finger ends the partition drag, as a cancel */if(mode === 'verts')veDragEnd(true);if(mode === 'item' || mode === 'itemPending')dragItemEnd(true);
       const [a, b] = [...ptrs.values()];
       pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2};
       mode = 'pinch'; clearHover();
@@ -4568,6 +4569,7 @@ function attachControls(canvas) {
     }
     const dx = e.clientX - last.x, dy = e.clientY - last.y;
     if(mode === 'cutter'){cutterDragMove(e.clientX,e.clientY);last={x:e.clientX,y:e.clientY};moved=true;return;}
+    if(mode === 'zone'){zoneDragMove(e.clientX,e.clientY);last={x:e.clientX,y:e.clientY};moved=true;return;}
     if(mode === 'verts'){veDragMove(e.clientX,e.clientY);last={x:e.clientX,y:e.clientY};moved=true;return;}
     if(mode === 'itemPending' && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 7){mode='item';moved=true;clearHover();}
     if(mode === 'item'){dragItemMove(e.clientX,e.clientY);last={x:e.clientX,y:e.clientY};return;}
@@ -4582,6 +4584,7 @@ function attachControls(canvas) {
     ptrs.delete(e.pointerId);
     if(!ptrs.size)previewInput(false);
     if(mode === 'cutter')cutterDragEnd(false);
+    if(mode === 'zone')zoneDragEnd(false);
     if(mode === 'verts')veDragEnd(false);
     if(mode === 'item')dragItemEnd(false);
     if(mode === 'itemPending'){itemDrag=null;if(ptrs.size === 0)onTap(e.clientX, e.clientY, false, e.pointerType);}
@@ -4593,7 +4596,7 @@ function attachControls(canvas) {
     else if (ptrs.size === 1) { const p = [...ptrs.values()][0]; last = {x: p.x, y: p.y}; mode = 'rotate'; moved = true; }
   };
   canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); if(mode==='cutter')cutterDragEnd(true); if(mode==='verts')veDragEnd(true); if(mode==='item'||mode==='itemPending')dragItemEnd(true); if (!ptrs.size) {mode = null;previewInput(false);} });
+  canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); if(mode==='cutter')cutterDragEnd(true); if(mode==='zone')zoneDragEnd(true); if(mode==='verts')veDragEnd(true); if(mode==='item'||mode==='itemPending')dragItemEnd(true); if (!ptrs.size) {mode = null;previewInput(false);} });
   canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !ptrs.size) clearHover(); });
   canvas.addEventListener('wheel', e => { cancelQueuedHover();previewInput(); e.preventDefault(); view.cam.r = Math.max(20, Math.min(trialZoomMax(), view.cam.r * (1 + Math.sign(e.deltaY) * Math.min(0.25, Math.abs(e.deltaY) * 0.0015)))); requestDraw(); }, {passive: false});
   function pan(dx, dy) {
@@ -5116,7 +5119,7 @@ function designUICancel(message){
  designUI.pending=null;designUI.lastStamp=null;designUI.sequence++;designUI.armed=false;designUI.pickParent=false;designUI.touchPreview=null;hoverLines=null;
  view?.setPlacementDiagnostics?.(ship,null);if(message)toast(message);designUIBar();requestDraw();
 }
-function designUIInspectMode(){return !!ship&&fleet.mode==='design'&&!trial.on&&!designUI.armed&&!designUI.pickParent&&(!designUI.drawer||['list','performance'].includes(designUI.layout));}
+function designUIInspectMode(){return !!ship&&fleet.mode==='design'&&!trial.on&&!designUI.armed&&!designUI.pickParent&&(!designUI.drawer||['list','performance','zones'].includes(designUI.layout));}
 function designUISymmetryHTML(editing=false){
  return `<div class="design-symmetry-controls" data-design-symmetry-controls role="group" aria-label="対称配置">${editing?`<button type="button" class="chip" data-design-selection-multi aria-pressed="${st.editTool==='multi'}">複数</button>`:''}<button type="button" class="chip" data-design-symmetry="mirror" aria-pressed="${!!st.mirror}">${st.mirror?'左右対称: ON':'左右対称: OFF'}</button><button type="button" class="chip" data-design-symmetry="vmirror" aria-pressed="${!!st.vmirror}">${st.vmirror?'上下対称: ON':'上下対称: OFF'}</button></div>`;
 }
@@ -5224,14 +5227,14 @@ function designUIOpen(which){
   if(copy){designUI.parentId=null;palettePick(copy.type,copy.key);designUI.category=designCategoryForPick(copy.type,copy.key);st.sel=selRef;carryToPlace();}
   // v24 Otherwise it reopens on what was placed last in this space, not on the default structure.
   else if(typeof designNewRestore==='function')designNewRestore();
- }else if(which==='edit'||which==='list'){st.tab='edit';st.editTool='select';}else if(which==='performance')st.tab='spec';
- renderPanel();syncHud();requestDraw();
+ }else if(which==='edit'||which==='list'){st.tab='edit';st.editTool='select';}else if(which==='performance')st.tab='spec';else if(which==='zones'){/* 2026-12-05 phase C: the interior zones, with the 3D view beside the list */selClear();st.tab='systems';st.zone.show=true;st.view='xray';}
+ renderPanel();syncHud();if(typeof refreshZoneOverlay==='function')refreshZoneOverlay();/* 2026-12-05 the zone lines follow the open menu */requestDraw();
 }
 function designUIClose(keepPlacement=false){
  if(!keepPlacement&&designUIEditSession())designUIEditApply({close:true});
  if(typeof trenchArmamentCancel==='function')trenchArmamentCancel();
  designUI.drawer=false;designUI.info=null;designUI.context=null;if(!keepPlacement){designUICancel();designUI.layout=null;designUI.details=false;st.tab='edit';st.editTool='select';}
- designUI.preview?.dispose?.();designUI.preview=null;designUIBar();designUIPanel();requestDraw();
+ designUI.preview?.dispose?.();designUI.preview=null;designUIBar();designUIPanel();if(typeof refreshZoneOverlay==='function')refreshZoneOverlay();requestDraw();
 }
 function designUISpace(space){
  if(!['exterior','interior'].includes(space)||space===designUI.space)return;
@@ -5240,7 +5243,7 @@ function designUISpace(space){
  designUI.space=space;designUI.mode=null;designUI.category=space==='exterior'?'structure':'support';designUI.info=null;designUI.drawer=false;designUI.details=false;designUI.layout=null;
  selClear();xfReset();itemDrag=null;st.inspect=null;st.selInfo=false;hideInspect();
  st.view=space==='interior'?'xray':'normal';st.tab='edit';syncHud();
- if(open)designUIOpen(['new','list','performance'].includes(layout)?layout:'edit');else designUIPanel();refreshOverlay();requestDraw();
+ if(open)designUIOpen(['new','list','performance','zones'].includes(layout)?layout:'edit');else designUIPanel();refreshOverlay();requestDraw();
 }
 function designUICatalog(category=designUI.category){
  return paletteItems().filter(it=>{
@@ -5307,11 +5310,11 @@ function designUIPanel(){
  const active=!!ship&&fleet.mode==='design'&&!trial.on&&!voy.open;
  if(designUI.source!==ship){delete st.newEngineCoreId;delete st.lastEngineCore;designUI.source=ship;designUICancel();designUI.parentId=null;designUI.hostId=null;designUI.mode=null;designUI.continuous=false;designUI.drawer=false;designUI.info=null;designUI.layout=null;}
  const layout=designUI.layout||'new';
- document.body.classList.toggle('designer-ui',active);document.body.classList.toggle('design-sheet-open',false);document.body.classList.toggle('design-new-open',active&&designUI.drawer&&layout==='new');document.body.classList.toggle('design-editor-open',active&&designUI.drawer&&['edit','list','performance'].includes(layout));
+ document.body.classList.toggle('designer-ui',active);document.body.classList.toggle('design-sheet-open',false);document.body.classList.toggle('design-new-open',active&&designUI.drawer&&layout==='new');document.body.classList.toggle('design-editor-open',active&&designUI.drawer&&['edit','list','performance','zones'].includes(layout));
  dock.dataset.designLayout=layout;dock.classList.toggle('design-open',active&&designUI.drawer);dock.classList.toggle('design-details',false);dock.classList.toggle('design-editing',active&&layout==='edit');
  const footer=$('[data-design-modal-actions]');if(footer)footer.hidden=!(active&&designUI.drawer&&layout==='new');
  if(!active){designUIEditFooter(false);designUIInfoPanel();return;}
- const title=$('#designDrawerTitle');if(title)title.textContent=layout==='list'?'設置一覧':layout==='performance'?'性能':layout==='edit'?'配置済み部品の編集':'新規配置';
+ const title=$('#designDrawerTitle');if(title)title.textContent=layout==='list'?'設置一覧':layout==='zones'?'区画割':layout==='performance'?'性能':layout==='edit'?'配置済み部品の編集':'新規配置';
  const close=$('#dock .design-drawer-head [data-design-action="close"]');if(close){const editing=layout==='edit';/* 2c closing the edit window applies the edit; 取消（破棄） is in the footer */close.textContent=T(layout==='new'?'取消':editing?'閉じる（適用）':'閉じる');close.setAttribute('aria-label',T(layout==='new'?'取消':editing?'閉じる（変更を適用）':'パネルを閉じる'));}
  $$('#designMenu [data-design-space]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.designSpace===designUI.space)));
  $$('#designMenu [data-design-open]').forEach(b=>b.setAttribute('aria-pressed',String(designUI.drawer&&b.dataset.designOpen===layout)));
@@ -5385,6 +5388,7 @@ function designUIReadPanel(){
  const panel=$('#panel');if(!panel||!ship)return;
  if(designUI.layout==='list'){selSync();panel.innerHTML=designUIBulkRemoveHTML()+editListHTML().replace(/data-edpick=/g,'data-design-list-pick=');}
  else if(designUI.layout==='performance')panel.innerHTML=specHTML(S,{warnings:false})+propulsionFiguresHTML()+heatHTML()+specExtrasHTML();
+ else if(designUI.layout==='zones')panel.innerHTML=zonesHTML()+habitationHTML();
 }
 function designUIContextOpen(context){
  if(context==='back'){designUI.resetScroll=true;designUI.context=null;st.tab='edit';renderPanel();return;}
@@ -5697,7 +5701,7 @@ function bindDesignUI(){
  viewport.insertAdjacentHTML('beforeend','<aside id="designInfoWindow" data-design-info class="design-info" hidden aria-label="部品情報"></aside><aside class="design-readouts" id="designReadouts" aria-label="艦艇の諸元と点検"><dl class="design-metrics" id="designMetrics" aria-label="艦艇の主要諸元"></dl><section id="designInspection" class="design-inspection"></section></aside><div class="design-placement-bar" id="designPlacementBar" hidden></div>');
  const inspection=$('#inspBar');if(inspection)$('#designInspection').append(inspection);
  $('#designMetrics')?.addEventListener('click',e=>{if(e.target.closest?.('[data-dmtoggle]'))toggleDesignMetrics();});
- document.querySelector('.main').insertAdjacentHTML('beforeend','<nav class="design-menu" id="designMenu" aria-label="艦艇設計"><div class="seg" role="group" aria-label="配置する空間"><button type="button" data-design-space="exterior" aria-pressed="true">外装</button><button type="button" data-design-space="interior" aria-pressed="false">内装</button></div><button type="button" class="btn" data-design-open="new">新規配置</button><button type="button" class="btn ghost" data-design-open="list">設置一覧</button><button type="button" class="btn ghost" data-design-open="performance">性能</button></nav>');
+ document.querySelector('.main').insertAdjacentHTML('beforeend','<nav class="design-menu" id="designMenu" aria-label="艦艇設計"><div class="seg" role="group" aria-label="配置する空間"><button type="button" data-design-space="exterior" aria-pressed="true">外装</button><button type="button" data-design-space="interior" aria-pressed="false">内装</button></div><button type="button" class="btn" data-design-open="new">新規配置</button><button type="button" class="btn ghost" data-design-open="list">設置一覧</button><button type="button" class="btn ghost" data-design-open="zones">区画割</button><button type="button" class="btn ghost" data-design-open="performance">性能</button></nav>');
  dock.insertAdjacentHTML('beforeend','<div class="design-edit-footer" id="designEditFooter" data-design-edit-footer hidden></div>');
  dock.insertAdjacentHTML('afterbegin','<div class="design-drawer-head"><strong id="designDrawerTitle">新規配置</strong><button type="button" class="btn sm ghost" data-design-action="close" aria-label="取消">取消</button><div class="design-modal-actions" data-design-modal-actions hidden><button type="button" class="btn primary" data-design-action="arm">設置</button></div></div>');
  document.addEventListener('click',e=>{
@@ -5736,7 +5740,7 @@ function start(hot) {
   $('#newHulls').innerHTML = Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-newhull="${k}">${silhouette(v)}<span>${v.name}</span></button>`).join('');
   $('#refGrid').innerHTML = [...exampleList(false), ...exampleList(true)].map(e => `<button class="btn" data-reference="${e.key}">${esc(e.name)}<small>${esc(e.side)} · ${esc(exampleLine(e))}</small></button>`).join('') || '<p class="muted">配置見本はまだありません。</p>'/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the catalogue is empty until the user's designs come in */;
   restoreRenderer(false,false);bindRendering();
-  bindDesignUI();bind();bindEngineering();bindWing();bindRealism();bindReference();bindAviation();bindFleet();bindSurface();bindPlanCuts();bindLayout();bindSolidCuts();bindVertexEdit();bindUserParts();bindImport();bindTitle();bindTutorial();bindTrial();bindMulti();bindEdit();bindInspBar();bindDockToggle();bindShot();bindVoyage();bindRail();bindPalette();bindPlacementRepeat();bindSound();
+  bindDesignUI();bind();bindEngineering();bindWing();bindRealism();bindReference();bindAviation();bindFleet();bindSurface();bindPlanCuts();bindLayout();bindZones();bindSolidCuts();bindVertexEdit();bindUserParts();bindImport();bindTitle();bindTutorial();bindTrial();bindMulti();bindEdit();bindInspBar();bindDockToggle();bindShot();bindVoyage();bindRail();bindPalette();bindPlacementRepeat();bindSound();
   if (hot && hot.ui) { for (const k of ['tab', 'part', 'partTool', 'mirror', 'view', 'coded', 'fit', 'bridge', 'bridgeMode', 'bridgeEquipment', 'equipmentId', 'group', 'ped', 'batteryCaliber', 'batteryGuns']) if (hot.ui[k] != null) st[k] = hot.ui[k]; }
   st.fit=C.canonicalWeaponKind?.(st.fit)||st.fit;
   if(!BRIDGES.includes(st.bridge))st.bridge='brT';
@@ -6840,7 +6844,7 @@ function editRedirect(){
 }
 // v27 The 搭載 and 地上部隊 tabs are gone: their figures are in 性能 (a tab only on narrow screens).
 const legacyTab = t => t === 'surface' ? 'edit' : t === 'launch' || t === 'ground' ? (isWide() ? 'mod' : 'spec') : t;
-function renderPanel(){const scroll=!nativeRender?designUICaptureScroll():null;if(!nativeRender&&designUI.drawer&&['list','performance'].includes(designUI.layout)){designUIReadPanel();designUIPanel();designUIRestoreScroll(scroll);return;}if(!nativeRender&&typeof designUIEditSync==='function')designUIEditSync();const r=renderPanelContent();if(!nativeRender){designUIPanel();designUIRestoreScroll(scroll);}return r;}
+function renderPanel(){const scroll=!nativeRender?designUICaptureScroll():null;if(!nativeRender&&designUI.drawer&&['list','performance','zones'].includes(designUI.layout)){designUIReadPanel();designUIPanel();designUIRestoreScroll(scroll);return;}if(!nativeRender&&typeof designUIEditSync==='function')designUIEditSync();const r=renderPanelContent();if(!nativeRender){designUIPanel();designUIRestoreScroll(scroll);}return r;}
 function renderPanelContent(){if(st.tab==='hull'&&!nativeRender)selectInitialHull();st.tab=legacyTab(st.tab);if(!nativeRender&&fleet.mode==='design'&&ship){editRedirect();selSync();if(st.tab==='edit'){editRenderPanel();renderInspBar();return;}}craftPaletteGuard();if(st.tab==='bridge')st.cmdSub=st.bridgeMode==='windows'?'windows':'body';else if(st.tab==='mod'&&st.group==='command')st.cmdSub='rooms';
   if(fleet.mode!=='design'){fleetRender();return;}
   refreshSolidCutterOverlay();
@@ -11376,7 +11380,7 @@ function layoutPanel(panel){
  if(!isSponsonPlacement()&&(((st.tab==='mod'&&st.group!=='weapons'||st.tab==='bridge'&&st.bridgeMode==='body')&&st.partTool==='place')||(st.tab==='bridge'&&st.bridgeMode==='windows'&&st.bridgeTool==='place'))){const anchor=panel.querySelector('.command-sub')||panel.querySelector('[data-group]')?.closest('.pgroup');if(anchor)anchor.insertAdjacentHTML('afterend',alignmentControls());else panel.insertAdjacentHTML('afterbegin',alignmentControls());}
  if(p&&st.sel.list==='parts'&&['mod','bridge'].includes(st.tab))panel.insertAdjacentHTML('beforeend',alignmentControls(true)+replacementControls(p)+(C.isStructuralPart(p)?derivedRoomsHTML(p.id):''));
  if(p&&st.sel.list==='fits'&&C.FITS[p.k].window&&st.tab==='bridge')panel.insertAdjacentHTML('beforeend',alignmentControls(true)+commandControls(p));
- if(st.tab==='systems')panel.insertAdjacentHTML('afterbegin',habitationHTML()+derivedRoomsHTML());
+ if(st.tab==='systems')panel.insertAdjacentHTML('afterbegin',habitationHTML()+zonesHTML()+derivedRoomsHTML());
  if(st.tab==='mod'&&st.group==='command')panel.insertAdjacentHTML('beforeend',derivedRoomsHTML()+`<button class="btn" data-habitation-menu>空き容積と乗員</button>`);
 }
 function inspectionHTML(w){
@@ -11425,6 +11429,69 @@ function deckSection(rows){
   return true;
 }
 function blockedHullControl(t){return false;const d=t.dataset||{},sl=d.sl;return ['hull','sec','assembly','station','loftHull','addstation','dropstation'].some(k=>k in d)||['L','W','H','bowW','bowH','stern','deckWidth','keelWidth','belt','chineHeight','hullStart'].includes(sl);}
+// ---------- interior zones (parts consolidation phase C, P-14, 2026-12-05) ----------
+// User「配置した構造物、船体の内部を全て区画にする、構造物、船体内に区画割を視覚的にわかるドラックやバーで作りその割られた区画をどの区画にするか割り当てる」:
+// the free interior is cut by flat partitions (Core zoneSplit / zoneMove / zoneMerge) and each piece is given a kind (zoneSetKind).
+// The panel lists the pieces and a bar for every partition; with the view on, the pieces are drawn as boxes and the picked partition can be dragged in the 3D view.
+st.zone={show:false,leaf:null,cut:null};let zoneDrag=null,zoneOverlayKey='';
+const ZONE_AXES=['前後','上下','左右'];
+function zoneActive(){return !!ship&&st.tab==='systems'&&st.zone.show&&fleet.mode==='design'&&!trial.on&&!voy.open&&(!document.body.classList.contains('designer-ui')||designUI.drawer&&designUI.layout==='zones');}
+function zoneReportNow(){try{return C.zoneReport(ship);}catch(e){return null;}}
+function zonePos(v){return (Math.round(v*100)/100).toLocaleString('ja-JP')+' m';}
+function zonesHTML(){
+ const R=zoneReportNow();if(!R)return '';
+ const css=k=>`rgb(${C.ZONE_KINDS[k].color.join(',')})`,kinds=Object.entries(C.ZONE_KINDS);
+ if(st.zone.leaf!=null&&!R.zones.some(z=>z.id===st.zone.leaf))st.zone.leaf=null;if(st.zone.cut!=null&&!R.cuts.some(c=>c.id===st.zone.cut))st.zone.cut=null;
+ const zrow=z=>`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>区画 ${z.id}</span><b>${ja(z.volume)} m³</b></button><select data-zone-kind="${z.id}" aria-label="区画 ${z.id} の種類">${kinds.map(([k,v])=>`<option value="${k}"${k===z.kind?' selected':''}>${v.name}</option>`).join('')}</select><span class="zone-split">${ZONE_AXES.map((n,a)=>`<button type="button" class="btn" data-zone-split="${z.id}:${a}">${n}に割る</button>`).join('')}</span></div>`;
+ const crow=c=>{const [lo,hi]=c.range;return `<div class="zone-cut${st.zone.cut===c.id?' on':''}"><button type="button" class="zone-pick" data-zone-cut-pick="${c.id}"><span>仕切り ${c.id}（${ZONE_AXES[c.axis]}）</span><b data-zone-cut-label="${c.id}">${zonePos(c.at)}</b></button><input type="range" data-zone-cut="${c.id}" min="${lo}" max="${hi}" step="any" value="${c.at}" aria-label="仕切り ${c.id} の位置"${hi>lo?'':' disabled'}><button type="button" class="btn" data-zone-merge="${c.id}">仕切りを外す</button></div>`;};
+ const totals=kinds.map(([k,v])=>`<div><dt><i class="zone-dot" style="background:${css(k)}"></i>${v.name}</dt><dd>${ja(R.total[k]||0)} m³</dd></div>`).join('');
+ return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4><p class="note">部品を除いた船内の空きを仕切りで割り、割った区画ごとに種類を決めます。割らなければ全部が乗員区画です。</p><dl class="engineering-stats">${totals}</dl><button class="btn" data-zone-view>${st.zone.show?'区画割の表示を隠す':'区画割を透視'}</button><h4>区画</h4><div class="zone-list">${R.zones.map(zrow).join('')}</div>${R.cuts.length?`<h4>仕切り</h4><div class="zone-list">${R.cuts.map(crow).join('')}</div><p class="note">バーを動かすか、仕切りを選んで 3D 画面でドラッグすると位置が変わります。</p>`:''}<p class="note">格納区画は、出入口のある格納庫に接していると艦載機が出入りできます。排熱区画は熱を電力に変え、貯蔵区画は貨物を積みます。レーザーガスとハイパーマターはタンクの部品に積みます。</p></div>`;
+}
+function zoneOverlayLines(){
+ const ls=Gfx.lineSet();if(!zoneActive())return ls.out();const R=zoneReportNow();if(!R)return ls.out();
+ for(const z of R.zones){if(!(z.volume>0))continue;const c=C.ZONE_KINDS[z.kind].color,on=st.zone.leaf===z.id;ls.box(z.box,[c[0],c[1],c[2],on?255:150]);if(on){const b=z.box,g=1e-3;ls.box([b[0]+g,b[1]+g,b[2]+g,b[3]-g,b[4]-g,b[5]-g],[255,255,255,220]);}}
+ for(const q of R.cuts){const b=q.box.slice(),on=st.zone.cut===q.id,col=on?[255,235,120,255]:[255,255,255,110];b[q.axis]=b[q.axis+3]=q.at;ls.box(b,col);
+  if(on){const u=(q.axis+1)%3,v=(q.axis+2)%3,P=(a,c)=>{const o=[0,0,0];o[q.axis]=q.at;o[u]=a;o[v]=c;return o;};ls.seg(P(b[u],b[v]),P(b[u+3],b[v+3]),col);ls.seg(P(b[u+3],b[v]),P(b[u],b[v+3]),col);}}
+ return ls.out();
+}
+function refreshZoneOverlay(force){
+ if(!view)return;const key=zoneActive()?JSON.stringify([ship.zones||null,st.zone.leaf,st.zone.cut,eng.adoptedGen]):'off';if(!force&&key===zoneOverlayKey)return;zoneOverlayKey=key;view.setLines('zones',zoneOverlayLines());requestDraw();
+}
+function zoneMoveLive(id,at){
+ beginDrag('仕切りを動かす');const r=C.zoneMove(ship,id,at);if(!r.ok)return null;
+ const label=$(`[data-zone-cut-label="${id}"]`);if(label)label.textContent=zonePos(r.at);refreshZoneOverlay(true);return r.at;
+}
+function zoneMoveDone(){if(!dragSnap)return;const changed=snap()!==dragSnap;if(changed){lastOp='仕切りを動かす';touch('none');}endDrag();if(!changed&&eng.statsGen<eng.gen){/* figures that arrived during the drag were dropped: ask again */eng.sentGen=eng.gen-1;kickEngine();}renderPanel();}
+// The point of the partition's own axis nearest the pointer's ray: dragging slides the partition along that axis.
+function zoneAxisAt(px,py,cut){
+ const r=view.ray(px,py);if(!r)return null;const o=[0,1,2].map(i=>(cut.box[i]+cut.box[i+3])/2),a=[0,0,0];a[cut.axis]=1;o[cut.axis]=0;
+ const w=C.sub(o,r.o),b=C.dot(a,r.d),d=C.dot(a,w),e=C.dot(r.d,w),den=1-b*b;if(den<1e-4)return null;return (b*e-d)/den;
+}
+function zoneDragStart(px,py){
+ if(!zoneActive()||st.zone.cut==null||!view)return false;const cut=zoneReportNow()?.cuts.find(c=>c.id===st.zone.cut);if(!cut||!(cut.range[1]>cut.range[0]))return false;
+ const r=view.ray(px,py);if(!r||Math.abs(r.d[cut.axis])<1e-6)return false;
+ // Only a press on the partition itself takes the drag; anywhere else turns the camera as usual.
+ const t=(cut.at-r.o[cut.axis])/r.d[cut.axis];if(!(t>0))return false;const hit=C.add(r.o,C.mul(r.d,t)),u=(cut.axis+1)%3,v=(cut.axis+2)%3;
+ if(hit[u]<cut.box[u]||hit[u]>cut.box[u+3]||hit[v]<cut.box[v]||hit[v]>cut.box[v+3])return false;
+ const at=zoneAxisAt(px,py,cut);if(at==null){toast('仕切りを横から見られる視点に変えてください');return false;}
+ zoneDrag={id:cut.id,cut,from:cut.at,anchor:at};return true;
+}
+function zoneDragMove(px,py){if(!zoneDrag)return;const at=zoneAxisAt(px,py,zoneDrag.cut);if(at==null)return;const now=zoneMoveLive(zoneDrag.id,zoneDrag.from+at-zoneDrag.anchor);if(now!=null){const input=$(`[data-zone-cut="${zoneDrag.id}"]`);if(input)input.value=now;}}
+function zoneDragEnd(cancel=false){if(!zoneDrag)return;if(cancel&&dragSnap){/* back exactly where it was (not clamped again), and the lines with it (review 2026-12-05) */const n=(function find(q){return !q?null:q.id===zoneDrag.id?q:q.a?find(q.a)||find(q.b):null;})(ship.zones?.root);if(n&&n.a)n.at=zoneDrag.from;}zoneDrag=null;zoneMoveDone();refreshZoneOverlay(true);}
+function bindZones(){
+ $('#panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!ship)return;const d=b.dataset;
+  if('zoneView'in d){st.zone.show=!st.zone.show;if(st.zone.show)st.view='xray';touch('view');syncHud();renderPanel();refreshZoneOverlay(true);return;}
+  if(d.zonePick){const id=+d.zonePick;st.zone.leaf=st.zone.leaf===id?null:id;st.zone.cut=null;renderPanel();refreshZoneOverlay(true);return;}
+  if(d.zoneCutPick){const id=+d.zoneCutPick;st.zone.cut=st.zone.cut===id?null:id;st.zone.leaf=null;if(st.zone.cut!=null&&!st.zone.show){st.zone.show=true;st.view='xray';touch('view');syncHud();}renderPanel();refreshZoneOverlay(true);return;}
+  if(d.zoneSplit){const [id,axis]=d.zoneSplit.split(':').map(Number);let made=null;mutate('区画を割る',()=>{const r=C.zoneSplit(ship,id,axis);if(!r.ok)return r.error;made=r;},'none');if(made){st.zone.cut=made.cut;st.zone.leaf=null;if(!st.zone.show){st.zone.show=true;st.view='xray';touch('view');syncHud();}}renderPanel();refreshZoneOverlay(true);return;}
+  if(d.zoneMerge){const id=+d.zoneMerge;mutate('仕切りを外す',()=>{const r=C.zoneMerge(ship,id);if(!r.ok)return r.error;},'none');st.zone.cut=null;renderPanel();refreshZoneOverlay(true);return;}
+ });
+ $('#panel').addEventListener('input',e=>{const t=e.target;if(!t.dataset||!('zoneCut'in t.dataset)||!ship)return;const id=+t.dataset.zoneCut;if(st.zone.cut!==id){st.zone.cut=id;st.zone.leaf=null;}zoneMoveLive(id,+t.value);});
+ $('#panel').addEventListener('change',e=>{const t=e.target;if(!t.dataset||!ship)return;
+  if('zoneCut'in t.dataset){zoneMoveDone();return;}
+  if('zoneKind'in t.dataset){const id=+t.dataset.zoneKind,kind=t.value;mutate('区画の種類を変える',()=>{const r=C.zoneSetKind(ship,id,kind);if(!r.ok)return r.error;},'none');st.zone.leaf=id;st.zone.cut=null;renderPanel();refreshZoneOverlay(true);}
+ });
+}
 function bindLayout(){
  const click=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.inspectTarget){try{openLayoutTarget(JSON.parse(d.inspectTarget));}catch(err){toast('編集対象が見つかりません');}return;}

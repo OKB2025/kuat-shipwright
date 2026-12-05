@@ -49,7 +49,7 @@ test('a cold selected authored nozzle without structural dimensions gets a finit
  const ctx=vm.createContext({C,console,engine}),run=source=>vm.runInContext(source,ctx);
  run(`const ship={parts:[engine],fits:[]},st={tab:'edit',sel:{list:'parts',id:55},multi:{parts:new Set([55]),fits:new Set()}},fleet={mode:'design'},S={ungrounded:{parts:[55],fits:[]}},designUI={drawer:false},live={active:false},hoverLines=null;
  const boxes=[],view={setLines(){}},Gfx={lineSet:()=>({part(){throw Error('Cold nozzle should use the pending box');},box(b){boxes.push(b);},out(){return {pos:new Float32Array(),col:new Uint8Array()};}})};
- const selItem=()=>engine,enginePending=()=>true,requestedPart=p=>p,editorCanMeshPart=()=>false,refreshSolidCutterOverlay=()=>{},refreshVertexOverlay=()=>{},xfPreviewLines=()=>{},tool=()=> 'edit',armMode=()=>false,requestDraw=()=>{};
+ const selItem=()=>engine,enginePending=()=>true,requestedPart=p=>p,editorCanMeshPart=()=>false,refreshSolidCutterOverlay=()=>{},refreshVertexOverlay=()=>{},refreshZoneOverlay=()=>{}/* 2026-12-05 harness only: refreshOverlay also refreshes the zone lines (phase C); no expectation changed */,xfPreviewLines=()=>{},tool=()=> 'edit',armMode=()=>false,requestDraw=()=>{};
  `);
  for(const name of ['editorHullBox','refreshOverlay'])run(fn(name));
  run('refreshOverlay()');assert.ok(run('boxes.length')>=2,'both warning and selection outlines are emitted');

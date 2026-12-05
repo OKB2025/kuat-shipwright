@@ -327,3 +327,7 @@ html #trialHud:not(.spectate) .th-hitcam{left:50%;right:auto;transform:translate
 @container ks (max-width:640px){
  #trialHud .th-left .th-rudderbar .th-rudder{min-width:72px}
 }
+/* 2026-12-05 parts consolidation phase C: the zone list leaves the 3D view in sight (the partitions are dragged there) */
+body.designer-ui #dock[data-design-layout="zones"]{max-height:min(42cqh,var(--design-sheet-height))}
+body.designer-ui #dock[data-design-layout="zones"] .panel{display:block}
+@container ks (min-width:900px){body.designer-ui #dock[data-design-layout="zones"]{right:auto;width:min(430px,40cqw);max-height:calc(100cqh - 170px)}}

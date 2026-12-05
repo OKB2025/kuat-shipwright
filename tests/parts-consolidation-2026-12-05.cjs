@@ -68,7 +68,11 @@ test('a placed part keeps its placement record through the conversion (the recor
 
 test('every gun needs laser gas and every crewed ship life support (decisions 10, 11)',()=>{
  const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10}]);const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
- const dry=C.computeStats(s);assert.equal(dry.craftSystems.managed,true);assert.ok(dry.warnings.some(w=>w.lv==='bad'&&/レーザーガスがありません/.test(w.text)));assert.ok(dry.warnings.some(w=>/生命維持の対応人数が不足/.test(w.text)));
+ const dry=C.computeStats(s);assert.equal(dry.craftSystems.managed,true);assert.ok(dry.warnings.some(w=>w.lv==='bad'&&/レーザーガスがありません/.test(w.text)));
+ // 2026-12-05 phase C (P-16 A, user: life support is part of the crew zone): was「a ship with no life-support part is short」. The free interior
+ // is a crew zone and supports the crew living in it; the ship is short when it has no crew zone (here: the whole interior made storage).
+ assert.equal(dry.warnings.some(w=>/生命維持の対応人数が不足/.test(w.text)),false);
+ {const t=C.deserialize(plain(C.serialize(s)));assert.equal(C.zoneSetKind(t,1,'storage').ok,true);const none=C.computeStats(t);assert.ok(none.warnings.some(w=>/生命維持の対応人数が不足/.test(w.text)),'no crew zone, no life support');}
  // Physics review F14 (2026-12-05): the full-rate need comes from the gun's own volley and cycle, not from the systems record it checks.
  s.parts.push({id:3,k:'laserGas',c:[100,30,0],d:4,room:[4,4,4]});const wet=C.computeStats(s),d=C.fitSpec(s.fits[0]),need=((d.tt||0)+(d.ion||0))/d.cycle;
  assert.ok(need>0);near(wet.craftSystems.gasTTs,need,1e-9,'the guns\' full-rate fire a second, TT');
