@@ -1,5 +1,5 @@
 // 2026-12-05 C-2 (user「古い判定、誤った判定を全て作り直して」; audit C-2): a strategic-map strafe lands as the fleet battle lands a craft's fire
-// on a ship (fleetFire, fleetAirStep): only while the target's centre is within the gun's reach and the gun bears, by the common hit chance
+// on a ship (fleetFire, fleetAirStep): only while the target's hull (G-6) is within the gun's reach and the gun bears, by the common hit chance
 // (no fire control, the aim thrown off by its own fire), what is left of each bolt over that distance (gunShotShare), and not while less
 // than CRAFT_GUN_SOLUTION.minHit would land (Rts.strafeLand). Before, a strafe landed its 4 s of fire in full from wherever its guns first
 // bore within 3 km, on a ship of any size.
@@ -7,6 +7,10 @@
 // limits the guns' rate while they fire, not the strafe's mean; the ion guns spread as the long band; the gas goes by the share fired; the
 // aim settles from the run's line-up; the strafe opens when its first shot comes in the step. strafeLand takes the gun's rule, not its reach.
 // Changed 2026-12-05 G-6: the distance is to the target's hull (Core.fleetFireDistance), not to its centre, in the fleet battle as here.
+// Changed 2026-12-05 after the second physics review (FAIL): a strafe's path ends where it meets the hull (★ the craft breaks off). A path at
+// the centre ran on inside the hull, where the distance to the hull is 0, and every point there landed in full (77-90 % of what an Imperial I
+// took in the measurement). The 5th test's expectation was the time from the hull's reach to the centre: it is now to the hull. Two tests
+// added (the path ends at the hull; the gas goes by the lasers' fire alone).
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error(){}}});
 for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
@@ -53,8 +57,8 @@ test('a small ship is missed more: the spread on its shadow, the aim thrown off 
  assert.ok(Math.abs(d-(r.rangeM-50))<1,`${d}`);assert.ok(k<C.CRAFT_GUN_SOLUTION.minHit,`${k}`);none(R.strafeLand(craft('xwing',[xx,0,0],[1,0,0]),ship('cr90'),a,r,S));});
 
 test('a pass at speed lands only while in reach; a slow approach reports when it first fires',()=>{
- const a=laser('tie_ln'),r=rule(a),v=2000,t=ship('cr90'),L=R.strafeLand(craft('tie_ln',[0,0,-3000],[0,0,1],v),t,a,r,S),near=3000-fd([0,0,-3000],t)/* the hull's near side from the centre */,want=(r.rangeM+near)/v/S/* from reach of the hull to the centre; past it a forward gun no longer bears */;
- assert.ok(L.fire>want*.5&&L.fire<want*1.6+.05,`fires ${L.fire} of the strafe (${want.toFixed(3)} to the centre)`);assert.ok(L.land<=L.fire+1e-12);
+ const a=laser('tie_ln'),r=rule(a),v=2000,t=ship('cr90'),L=R.strafeLand(craft('tie_ln',[0,0,-3000],[0,0,1],v),t,a,r,S),near=3000-fd([0,0,-3000],t)/* the hull's near side from the centre */,want=r.rangeM/v/S/* from reach of the hull to the hull, where the strafe ends (physics review 2026-12-05) */;
+ assert.ok(L.fire>want*.5&&L.fire<=want+1/160+1e-9,`fires ${L.fire} of the strafe (${want.toFixed(3)} to the hull)`);assert.ok(L.land<=L.fire+1e-12);
  assert.ok(L.lead>=(3000-near-r.rangeM)/v-.05&&L.lead<(3000-near-r.rangeM)/v+.6,`first fires after ${L.lead} s`);
  const slow=R.strafeLand(craft('tie_ln',[0,0,-1500],[0,0,1],200),t,a,r,S);assert.ok(slow.lead>=(1500-near-r.rangeM)/200-.3&&slow.lead<S,`${slow.lead}`);
  none(R.strafeLand(craft('tie_ln',[-1500,0,0],[1,0,0],NaN),ship('imperial'),a,r,S));});
@@ -85,3 +89,15 @@ test('the map\'s strafes ask for it, open when their first shot comes, and are f
  assert.equal((core.match(/tt ?> ?0 ?&& ?!\(energy\.lead ?>= ?dt\)/g)||[]).length,2,'both open when the first shot comes in the step');
  assert.ok(/runCraft\(w, sys, s, t, r, aimK, inc, dt\)/.test(core));assert.ok(/total=landOn\?demand/.test(core));assert.ok(/r\.lineReady=true;r\.lineAt=w\.time/.test(core));
  assert.ok(/strafeGasShare\(w,s\)/.test(core.slice(core.indexOf('function squadSystemsTick('),core.indexOf('const squadArmed'))),'the gas');});
+
+// 2026-12-05 (second physics review, FAIL): the craft cannot fly on through the plating; its strafe ends where its path meets the hull.
+test('a strafe ends where its path meets the hull: nothing from inside it; a run over the plating is not cut',()=>{
+ const a=laser('tie_ln'),r=rule(a),v=2000,t=ship('imperial'),L=R.strafeLand(craft('tie_ln',[-3000,0,0],[1,0,0],v),t,a,r,S);
+ assert.ok(L.fire>0&&L.fire<=r.rangeM/v/S+1/160+1e-9,`at the centre, bow on: fires ${L.fire}, no more than from the hull's reach to the bow (${(r.rangeM/v/S).toFixed(4)})`);
+ none(R.strafeLand(craft('tie_ln',[0,0,0],[1,0,0],v),t,a,r,S));
+ // the map's run goes over the hull at RULES.skim + 50 m above its top (runGoal): its path does not meet the hull and is not cut
+ const y=C.hullShape(t.p).hy+R.RULES.skim+50,over=R.strafeLand(craft('tie_ln',[-3000,y,0],[1,0,0],v),t,a,r,S);
+ assert.equal(C.roundMeetsHull(t,[-3000,y,0],[-3000+v*S,y,0]),null);assert.ok(over.fire>L.fire,`over the plating it fires longer: ${over.fire} ${L.fire}`);});
+test('the gas goes by the lasers\' fire alone: with the laser gas spent, the Y-wing\'s ion guns fire and take no gas',()=>{
+ const t=ship('imperial'),y=C.hullShape(t.p).hy+R.RULES.skim+50,e=gas=>R.squadWeaponEnergy({craft:'ywing',pos:[-1500,y,0],h:[1,0,0],vel:[R.CRAFT.ywing.speed,0,0],laserGas:gas},t,S,true);
+ const full=e(100),dry=e(0);assert.ok(full.fire>0&&full.gun>0);assert.equal(dry.gun,0);assert.ok(dry.ion>0,'its ion guns fire');assert.equal(dry.fire,0,'no gas for them');});
