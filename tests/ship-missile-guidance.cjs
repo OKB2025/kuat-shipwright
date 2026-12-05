@@ -15,7 +15,10 @@ function launch(dome,dist,craft=false,heavy=true){const u=C.fleetUnit('s','s',pr
 test('tracking slots (= anti-air channels, user「枠は対空交戦枠と同一」): 1 for each 5,000 m³ of working sensor volume outside the structure, rounded down; none without a dome (user「5000m3あたり1枠として」)',()=>{
  assert.equal(G.refVol,5000);assert.equal(C.shipTrackSlots({p:profile(30340)}),6,'an ISD-72x as mounted');assert.equal(C.shipTrackSlots({p:profile(9999)}),1);assert.equal(C.shipTrackSlots({p:profile(4999)}),0);assert.equal(C.shipTrackSlots({p:profile()}),0);
  const u=C.fleetUnit('s','s',profile(G.refVol),0);u.mods[2]=0;assert.equal(C.shipTrackSlots(u),0,'a destroyed dome gives none');
- const d=C.buildDesign('imperial'),P=C.fleetProfile(C.computeStats(d),d.name,d);assert.equal(P.aaCh,12,'the ISD\'s anti-air channels are its tracking slots');assert.equal(C.shipTrackSlots({p:P}),12,'the ISD: two ISD-72x domes; its tractor-beam control does not count (user「トラクタービーム管制装置は含まない」)');
+ // 2026-12-05 expectation changed 12 → 8 (Q-14, user「外に出てる部分だけ」; audit Q-14, ac548e23, regenerated in b2159d8f): the slots count only the
+ // part of each ISD-72x outside the hull, and with Q-13 its volume is its model's (21,649 m³ less what is inside): 4 slots a dome. Missed when
+ // Q-14 was made; failed in the full run of b2159d8f (/tmp/ks-verify/20261205-q-regen3/full).
+ const d=C.buildDesign('imperial'),P=C.fleetProfile(C.computeStats(d),d.name,d);assert.equal(P.aaCh,8,'the ISD\'s anti-air channels are its tracking slots');assert.equal(C.shipTrackSlots({p:P}),8,'the ISD: two ISD-72x domes, the part outside the hull; its tractor-beam control does not count (user「トラクタービーム管制装置は含まない」)');
 });
 test('beyond 10 km only a large missile goes, radar-guided out to 50 km with a slot; within 10 km heat-seeking without one',()=>{
  const far=launch(0,20000);assert.equal(far.m,undefined,'no dome: nothing at 20 km');

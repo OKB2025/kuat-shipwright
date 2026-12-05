@@ -1,0 +1,214 @@
+// Parts consolidation of 2026-12-05 (the user's doc "KUAT SHIPWRIGHT 部品整理の仕様", answers P-1..P-16; docs/parts-consolidation-2026-12-05.md).
+// Phase A: the merged parts, the saved-design conversion, the reactor's three power densities (P-4), hypermatter by the Sheet (2.03e21 J/m³),
+// a reactor that runs only while a tank holds fuel (P-1), laser gas for every gun (decision 11), life support on ships (decision 10) and the
+// command post inside a bridge's outline (P-5, P-6).
+const assert=require('node:assert/strict'),path=require('node:path'),{test}=require('node:test');
+const {C,R}=require('../scripts/update-ship-examples.cjs').loadRuntime(process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'));
+const plain=x=>JSON.parse(JSON.stringify(x))/* the runtime's objects come from another realm */,near=(a,b,rel=1e-9,msg)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*rel,msg||`${a} != ${b}`);
+const plainShip=(parts,fits=[])=>{const s=C.newShip({L:400,W:120,H:60},'Consolidation');s.parts=parts;s.fits=fits;s.nextId=100;return s;};
+
+test('hypermatter and laser gas carry the Sheet energy density, and the three reactor densities are the ones given',()=>{
+ near(C.FUEL_MODEL.energyDensityJPerM3,22590*299792458**2,1e-12,'osmium density at E = mc²');near(C.FUEL_MODEL.energyDensityJPerM3,2.03e21,2e-3);
+ near(C.LASER_GAS_TT_M3,C.FUEL_MODEL.energyDensityJPerM3/C.TT,1e-12,'the gas holds what hypermatter holds (decision 14)');
+ assert.deepEqual(plain(Object.fromEntries(Object.entries(C.REACTOR_GRADES).map(([k,g])=>[k,g.densityWm3]))),{sheet:1.22e18,mid:1e18,low:8e17});
+ assert.equal(C.REACTOR_GRADE_DEFAULT,'sheet');assert.ok(C.REACTOR_GRADES.sheet.cost>C.REACTOR_GRADES.mid.cost&&C.REACTOR_GRADES.mid.cost>C.REACTOR_GRADES.low.cost,'a lower density costs less a cubic metre');
+ for(const k of ['aux','pump','localShield','targetComputer','service','scanner'])assert.equal(C.PARTS[k].catalogHidden,true,k+' is out of the catalogue');
+ for(const k of ['podBridge','podAir','podHangar','podCombat'])assert.equal(C.FITS[k].catalogHidden,true,k+' is out of the catalogue');
+});
+
+test('a reactor runs only while a hypermatter tank holds fuel, with no feed cap (P-1)',()=>{
+ const none=C.computeStats(plainShip([{id:1,k:'gen',c:[200,30,0],d:20}]));assert.equal(none.power,0);assert.ok(none.warnings.some(w=>w.code==='reactant-supply'&&w.lv==='bad'));
+ const tiny=C.computeStats(plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:1}]));
+ near(tiny.power,C.partVolume({k:'gen',c:[200,30,0],d:20})*1.22e18,1e-6,'a small tank still runs the whole reactor at its rated output');assert.ok(!tiny.warnings.some(w=>w.code==='reactant-supply'));
+});
+
+test('a tank that overlaps another part feeds no reactor, and another sound tank still does (physics review F10)',()=>{
+ // Physics review 2026-12-05 F10: the fuel check ran before the overlap check, so a tank that overlapped a shield generator ran the reactor.
+ const gen={id:1,k:'gen',c:[200,30,0],d:20},tank={id:2,k:'fuel',c:[150,30,0],d:10},shield={id:3,k:'shield',c:[150,30,0],d:6};
+ const lone=C.computeStats(plainShip([gen,tank,shield]));assert.equal(lone.power,0);assert.equal(lone.supplyRatio,0);
+ assert.ok(lone.warnings.some(w=>w.code==='reactant-supply'&&w.lv==='bad'),'the reactor is out of fuel');assert.ok(lone.warnings.some(w=>/重なり合っている区画/.test(w.text)),'the overlap is still reported');
+ const spare=C.computeStats(plainShip([gen,tank,shield,{id:4,k:'fuel',c:[100,30,0],d:6}]));near(spare.power,C.partVolume(gen)*1.22e18,1e-6,'a second sound tank runs the reactor');assert.equal(spare.supplyRatio,1);
+});
+
+test('the reactor power density is chosen per reactor, priced by it, and saved only when not the default (P-4)',()=>{
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10}]),g=s.parts[0],V=C.partVolume(g);
+ const sheet=C.computeStats(s);near(sheet.power,V*1.22e18,1e-6);
+ g.reactorGrade='low';const low=C.computeStats(s);near(low.power,V*8e17,1e-6);assert.ok(low.costBy.power<sheet.costBy.power,'the low density reactor is cheaper');
+ const round=C.deserialize(C.serialize(s));assert.equal(round.parts.find(p=>p.id===1).reactorGrade,'low');
+ g.reactorGrade='nonsense';assert.equal(C.reactorGradeKey(g),'sheet');assert.equal(C.deserialize(C.serialize(s)).parts.find(p=>p.id===1).reactorGrade,undefined,'an unknown grade loads as the default');
+ delete g.reactorGrade;assert.equal(C.serialize(s).parts.find(p=>p.id===1).reactorGrade,undefined,'the default is not written');
+});
+
+test('a saved design converts the retired parts on load and says what it converted (the doc\'s conversion table)',()=>{
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20,label:'主反応炉'},{id:2,k:'aux',c:[230,30,0],d:8,label:'左舷の炉'},{id:3,k:'pump',c:[150,30,0],d:4},{id:4,k:'fuel',c:[120,30,0],d:6,label:'反応物サイロ'},
+  {id:5,k:'localShield',c:[260,30,0],d:6},{id:6,k:'targetComputer',c:[100,30,0],d:1},{id:7,k:'service',c:[80,30,0],d:6},{id:8,k:'scanner',c:[300,30,0],d:4},{id:9,k:'command',c:[60,30,0],d:4,label:'無窓式指揮室'}]);
+ const raw=C.serialize(s);raw.fits=[{id:20,k:'podAir',p:[200,60,0],n:[0,1,0],a:1}];raw.links=[{kind:'power',from:'p1',to:'p8',cap:1e20},{kind:'power',from:'p1',to:'p5',cap:1e20},{kind:'power',from:'p1',to:'f20',cap:1e20}/* to the pod (regression review 2026-12-05) */];
+ const m=C.migrateConsolidatedParts(raw),kinds=Object.fromEntries(m.parts.map(p=>[p.id,p.k]));
+ assert.deepEqual(kinds,{1:'gen',2:'gen',3:'fuel',4:'fuel',5:'shield',6:'firecontrol',7:'hangar',9:'command'});
+ assert.equal(m.parts.find(p=>p.id===2).hullClipped,true,'an auxiliary reactor keeps its clipping to the hull');assert.equal(m.parts.find(p=>p.id===1).hullClipped,undefined);
+ assert.deepEqual(plain(m.parts.find(p=>p.id===3).room),[4,4,4],'the feed box becomes a tank of the same box');
+ assert.equal(m.parts.find(p=>p.id===1).label,undefined,'a retired default name is dropped');assert.equal(m.parts.find(p=>p.id===4).label,undefined);assert.equal(m.parts.find(p=>p.id===9).label,undefined);assert.equal(m.parts.find(p=>p.id===2).label,'左舷の炉','a name the user gave is kept');
+ assert.deepEqual(plain(m.fits),[]);assert.deepEqual(plain(m.links.map(l=>l.to)),['p5'],'links to a removed scanner or pod go with them');
+ assert.deepEqual(plain(m._consolidated),{pods:1,aux:1,pump:1,localShield:1,targetComputer:1,service:1,scanner:1});
+ const loaded=C.deserialize(raw);assert.deepEqual(plain(loaded.consolidatedParts),plain(m._consolidated));assert.ok(loaded.parts.every(p=>!['aux','pump','localShield','targetComputer','service','scanner'].includes(p.k)));
+ const again=C.deserialize(C.serialize(loaded));assert.equal(again.consolidatedParts,undefined,'a converted design loads without a second conversion');assert.equal(again.parts.find(p=>p.id===2).hullClipped,true);
+});
+
+test('a placed part keeps its placement record through the conversion (the record names the kind it was asked as)',()=>{
+ // Found by the full suite (craft-laser-save-roundtrip): the user's TIE Avenger of 2026-11-25 has an auxiliary reactor, a feed pump and a
+ // targeting computer placed with records (placement.requestedGeometry) of their old kinds, and the load refused a record of another kind.
+ const fs=require('node:fs'),root=process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),raw=JSON.parse(fs.readFileSync(path.join(root,'docs/handoff-2026-11-20/refs/tie-avenger-prototype-2026-11-25.json'),'utf8'));
+ const s=C.deserialize(raw),by=id=>s.parts.find(p=>p.id===id);
+ for(const [id,k] of [[252,'gen'],[265,'fuel'],[267,'firecontrol']]){const p=by(id);assert.equal(p.k,k,'#'+id);assert.ok(p.placement,'#'+id+' keeps its record');assert.equal(p.placement.requestedGeometry.k,k,'#'+id+' record kind');}
+ assert.equal(by(252).hullClipped,true);assert.equal(by(252).placement.requestedGeometry.hullClipped,true);
+ assert.deepEqual(plain(by(265).room),[.35,.35,.35]);assert.deepEqual(plain(by(265).placement.requestedGeometry.room),[.35,.35,.35]);
+ assert.equal(by(267).label,undefined,'the retired default name goes');assert.equal(by(267).placement.requestedGeometry.label,undefined);assert.equal(by(252).label,'I-a3a 太陽イオン化反応炉','a given name stays');
+ assert.deepEqual(plain(s.consolidatedParts),{aux:1,pump:1,targetComputer:1});
+});
+
+test('every gun needs laser gas and every crewed ship life support (decisions 10, 11)',()=>{
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10}]);const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
+ const dry=C.computeStats(s);assert.equal(dry.craftSystems.managed,true);assert.ok(dry.warnings.some(w=>w.lv==='bad'&&/レーザーガスがありません/.test(w.text)));assert.ok(dry.warnings.some(w=>/生命維持の対応人数が不足/.test(w.text)));
+ // Physics review F14 (2026-12-05): the full-rate need comes from the gun's own volley and cycle, not from the systems record it checks.
+ s.parts.push({id:3,k:'laserGas',c:[100,30,0],d:4,room:[4,4,4]});const wet=C.computeStats(s),d=C.fitSpec(s.fits[0]),need=((d.tt||0)+(d.ion||0))/d.cycle;
+ assert.ok(need>0);near(wet.craftSystems.gasTTs,need,1e-9,'the guns\' full-rate fire a second, TT');
+ near(wet.craftSystems.laserGasSeconds,C.partVolume(s.parts[2])*C.LASER_GAS_TT_M3/need,1e-6,'the gas lasts its energy over the guns\' fire a second');
+});
+
+test('a bridge holds a command post that fills its outline and adds air control by that volume (P-5, P-6)',()=>{
+ for(const k of ['brS','brT','brL']){const share=C.bridgeOutlineShare(k);assert.ok(share>.3&&share<.8,k+' '+share);}
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10}]),before=C.computeStats(s);
+ const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:9,k:'brT',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
+ const f=s.fits[0],V=C.bridgeCommandVolume(f),after=C.computeStats(s);assert.ok(V>0);near(after.bridgePostVolume,V,1e-9);assert.ok(after.airCtl>before.airCtl,'the bridge adds air control');
+ const big={...f,scale:2};assert.ok(C.bridgeCommandVolume(big)>V,'the post follows the bridge size');
+});
+
+// Physics re-review 2026-12-05 (F2): a unit fired while any gas was left, so a step could fire past the tank (1.7 % in a probe, a whole volley per
+// battery on the surface-mount path). The fleet battle now fires no more than the gas left can (remaining seconds x gasTTs), on both paths.
+test('the fleet battle fires no more energy than the laser gas holds, on the plain and the surface-mount path (physics re-review F2)',()=>{
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10},{id:3,k:'laserGas',c:[100,30,0],d:2,room:[2,2,2]}]);
+ const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
+ const p=C.fleetProfile(C.computeStats(s),s.name,s),a=C.fleetUnit('a','a',p,0),b=C.fleetUnit('b','b',plain(p),1);a.pos=[0,0,0];b.pos=[3000,0,0];b.yaw=Math.PI;assert.ok(!p.surface,'the plain path');
+ const B=C.fleetBattle([a,b]);B.phase='run';let fired=0;for(let i=0;i<80;i++){C.fleetTick(B,.25);fired+=a.gunFiredTT||0;}
+ const tank=p.systems.laserGasSeconds*p.systems.gasTTs;assert.equal(a.laserGas,0);near(fired,tank,1e-9,'it fires the tank and no more');
+ assert.ok(B.events.some(e=>e.id==='a'&&/レーザーガス切れ/.test(e.text)));
+ const ship=C.newShip({L:8000,W:2000,H:1000,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},'Trench gas');ship.autoHabitation=false;ship.detail=0;
+ ship.parts=[{id:1,k:'gen',c:[4000,500,0],d:1000},{id:2,k:'fuel',c:[6000,500,0],d:500},{id:4,k:'laserGas',c:[2000,500,0],d:10,room:[10,10,10]}];ship.fits=[];ship.hatches=[];ship.nextId=5;
+ assert.equal(C.configureTrenchArmament(ship,{hostId:'hull',newTrench:{side:'both',from:.1,to:.9,level:.5,height:80,depth:100,mode:'split'},counts:[{kind:'monCal34',count:100}]}).ok,true);
+ const q=C.fleetProfile(C.computeStats(ship),ship.name,ship);for(const m of q.surface.mounts)m.controlled=true;delete q.fireControlSlots;delete q.fireControlOrder;
+ const u=C.fleetUnit('u','u',q,0),t=C.fleetUnit('t','t',plain(q),1);u.pos=[0,0,0];u.crew=q.crewNeed;u.order={...u.order,type:'hold',power:'weapons',fire:true};t.pos=[0,0,4000];t.crew=q.crewNeed;t.order={...t.order,type:'hold',fire:false};
+ const T=C.fleetBattle([u,t]);T.phase='run';let shot=0;for(let i=0;i<40;i++){C.fleetTick(T,.25);shot+=u.gunFiredTT||0;}
+ const held=q.systems.laserGasSeconds*q.systems.gasTTs,volley=q.surface.mounts.reduce((n,m)=>n+(m.volleyTT||0),0);
+ assert.ok(volley>held*2,'one volley is more than the tank holds');assert.equal(u.laserGas,0);near(shot,held,1e-9,'the volley is cut to the gas left');
+});
+test('point defence fires no more than the gas left, and the battle says when it empties the gas (physics re-review)',()=>{
+ const TT=C.TT,zeros=()=>Array(6).fill(0),arcs=Array(6).fill(10);
+ const p={profileVersion:C.FLEET_PROFILE_VERSION,name:'PD gas',hp:1e9,len:100,width:40,height:20,D:0,reserve:0,wCap:100,crewNeed:0,maxSpeed:100,accel:1,turnRate:.1,aa:6,aaArcs:Array(6).fill(6),gunArcs:arcs.slice(),ionArcs:zeros(),gunBands:{long:zeros(),mid:arcs.slice(),close:zeros()},
+  modules:[{k:'reactor',part:1,port:'p1',domain:'main',size:1,share:1},{k:'weapon',fit:3,port:'f3',domain:'main',size:1,share:1,powerConnected:true,pd:true,weaponPowerW:10*TT}],
+  surface:{mounts:[{id:3,module:1,power:20*TT,capacity:100,gun:10,ion:0,boltTT:1,band:'mid',arcs:Array(6).fill(1),muzzle:[0,0,0],pd:true}],patches:[],devices:[]},
+  systems:{managed:true,laserGasSeconds:.5,gasTTs:10}/* 5 TT of gas; the mount fires 10 TT a second */};
+ const u=C.fleetUnit('pd','PD gas',p,0);u.pos=[0,0,0];u.side=0;u.energy=100;u.order.fire=false;u.surfaceBanks={3:100};C.heatInit(u);C.powerStatus(u);C.fleetDefense(u,[{side:1,n:8,pos:[1000,0,0]}]);
+ C.fundAutomaticPointDefense(u,[1000,0,0],1,{});near(u.pointDefenseLastFire.spentTT,5,1e-9,'it fires the 5 TT the gas holds');assert.equal(u.laserGas,0);assert.equal(u.gasOutPending,true);
+ assert.equal(C.fundAutomaticPointDefense(u,[1000,0,0],1,{}),0,'no gas, no point defence');
+});
+// Physics re-review round 3 (2026-12-05): on the strategic map the point defence's gas-out mark waits on the unit until its next battle step;
+// it is reported there only while the gas is still out, and the dock and the yard (rearTick) refill the gas and take the mark away.
+test('the strategic map reports the point defence\'s gas-out only while the gas is out, and the dock and the yard refill it (physics re-review round 3)',()=>{
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10},{id:3,k:'laserGas',c:[100,30,0],d:2,room:[2,2,2]}]);
+ const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
+ const p=C.fleetProfile(C.computeStats(s),s.name,s);assert.ok(p.systems.laserGasSeconds>0);
+ const world=()=>{const w=R.createWorld({region:'kuat',seed:3,sensors:false,designs:[{key:'own',name:'Own',p:plain(p),info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:plain(p),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
+  const [u,e]=[...w.units.values()],sys=u.sys;for(const g of w.groups.values()){g.sys=sys;g.inbound=null;g.order={type:'hold'};}
+  for(const x of [u,e])Object.assign(x,{sys,pos:x===u?[0,0,0]:[9000,0,0],yaw:x===u?0:Math.PI,velocity:[0,0,0],warp:null,jump:null,order:{type:'hold',fire:false,power:'balanced',aim:'auto',volley:'stream'}});return {w,u};};
+ const said=(w,u)=>w.events.filter(x=>x.id===u.id&&/レーザーガス切れ/.test(x.text)).length;
+ {const {w,u}=world();u.laserGas=0;u.gasOutPending=true;R.tick(w,.25);R.tick(w,.25);assert.equal(w.battles.size,1,'the two ships are in a battle');
+  assert.equal(said(w,u),1,'reported once at the next battle step');assert.equal(u.gasOutPending,undefined);}
+ {const {w,u}=world();u.laserGas=5;u.gasOutPending=true;R.tick(w,.25);assert.equal(said(w,u),0,'refilled before the step: not reported');assert.equal(u.gasOutPending,undefined);}
+ {const {w,u}=world();u.laserGas=0;u.gasOutPending=true;u.status='rear';u.rear={back:0};R.tick(w,.25);
+  assert.equal(u.status,'ready');assert.equal(u.laserGas,undefined,'the yard empties the record; laserGasStart fills it at the next shot');assert.equal(u.gasOutPending,undefined);}
+ {const u={p:plain(p),laserGas:0,gasOutPending:true,energy:0};C.dockResupplyStep(u,1);assert.ok(u.laserGas>0,'the dock refills the gas');assert.equal(u.gasOutPending,undefined);}
+});
+// Additional save-format review 2026-12-05 (FAIL-b): a current design keeps the names the user gave, even an old default name;
+// the old default names go only from a design that still has a retired kind or pod. (FAIL-a) the Worker drops the load's record.
+test('a converted design keeps every name, and the Worker keeps no conversion record (additional save-format review)',()=>{
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20,label:'主反応炉'},{id:2,k:'hangar',c:[120,30,0],d:10,label:'航空区画'}]);
+ const m=C.migrateConsolidatedParts(plain(s));assert.equal(m.parts.find(p=>p.id===1).label,'主反応炉','a name on a current design stays');assert.equal(m.parts.find(p=>p.id===2).label,'航空区画');assert.equal(m._consolidated,undefined,'nothing to convert, no notice');
+ const engine=require('node:fs').readFileSync(path.join(process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),'js/engine.js'),'utf8');
+ assert.ok(/const d=C\.deserialize\(JSON\.parse\(new TextDecoder\(\)\.decode\(raw\)\)\);delete d\.consolidatedParts;/.test(engine),'loadExample drops the record');
+ assert.ok(/C\.deserialize\(job\.design\); delete d\.consolidatedParts;/.test(engine),'a fleet job drops the record');
+});
+// 2026-12-05 (user「全部ガスを使う」「貯蔵庫は搭載ガス分の重量が発生するようにして」): on the strategic map a ship's main guns spend the
+// laser gas as in the fleet battle, and a tank weighs the hypermatter or gas it holds (22.59 t/m3).
+test('the strategic map\'s main guns fire the laser gas and no more, and a tank weighs what it holds',()=>{
+ assert.equal(C.PARTS.fuel.dens,22.59);assert.equal(C.PARTS.laserGas.dens,22.59);near(C.fuelProfileFromStats({fuelVolume:1,reactorVolumes:[1e9]}).specificEnergyJPerKg,299792458**2,1e-6,'the stored hypermatter is all energy');
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10},{id:3,k:'laserGas',c:[100,30,0],d:2,room:[2,2,2]}]);
+ const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
+ const p=C.fleetProfile(C.computeStats(s),s.name,s),tank=p.systems.laserGasSeconds*p.systems.gasTTs;
+ const w=R.createWorld({region:'kuat',seed:3,sensors:false,designs:[{key:'own',name:'Own',p:plain(p),info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:plain(p),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
+ const [u,e]=[...w.units.values()],sys=u.sys;for(const g of w.groups.values()){g.sys=sys;g.inbound=null;g.order={type:'hold'};}
+ for(const x of [u,e])Object.assign(x,{sys,pos:x===u?[0,0,0]:[3000,0,0],yaw:x===u?0:Math.PI,velocity:[0,0,0],warp:null,jump:null,order:{type:'hold',fire:true,power:'weapons',aim:'auto',volley:'stream'}});
+ let fired=0;for(let i=0;i<200;i++){R.tick(w,.25);fired+=u.gunFiredTT||0;}
+ assert.equal(u.laserGas,0);near(fired,tank,1e-9,'it fires the tank and no more');assert.equal(u.gasCapTT,undefined);
+ assert.equal(w.events.filter(x=>x.id===u.id&&/レーザーガス切れ/.test(x.text)).length,1,'said once');
+});
+// 2026-12-05 (user「充電区画は箱は廃止、しかし艦内占有区画として砲の下面から円筒状の区画を作る」; asked: the gun seat's diameter, the volume
+// the charging room had, an error where it meets another compartment or leaves the hull; trench rows keep their long box).
+test('a gun\'s room under the deck is a cylinder from its underside, of the seat\'s diameter and the old volume; it is never reshaped',()=>{
+ const mk=(H,extra=[])=>{const s=C.newShip({L:800,W:300,H},'Trunk');s.parts=[{id:1,k:'gen',c:[600,H/2,0],d:20},{id:2,k:'fuel',c:[100,H/2,0],d:10},...extra];s.fits=[];s.nextId=100;
+  const top=C.rayEnv(s,[400,500,0],[0,-1,0],{});s.fits.push({id:30,k:'monCal80',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);return s;};
+ const s=mk(160),f=s.fits[0],a=C.turretCompartment(s,f,false),t=C.weaponCapacitors(s).find(p=>p.weaponId===30);
+ assert.equal(t.k,'gunTrunk');assert.equal(C.PARTS.gunTrunk.shape,'cyl');assert.equal(C.PARTS.gunTrunk.catalogHidden,true);assert.equal(t.boxSize,undefined,'no box');
+ near(t.d,2*C.fitSeatRadius(f),1e-9,'the seat\'s diameter');near(Math.PI*(t.d/2)**2*t.length,a.internalRequired,1e-9,'the volume the charging room had');near(C.partVolume(t),a.internalRequired,1e-6);
+ assert.deepEqual(plain(t.dir),[0,-1,0],'straight in');const topY=t.c[1]+t.length/2;assert.ok(topY<=f.p[1]+1e-9&&topY>f.p[1]-5,'it starts at the gun\'s underside: '+topY+' under '+f.p[1]);
+ f.chargeDepth=60;delete s._capacitors;near(C.weaponCapacitors(s).find(p=>p.weaponId===30).c[1],t.c[1],1e-9,'the old offset is not read');
+ const S=C.computeStats(s);assert.equal(S.chargeInfo[30].trunkError,false);assert.ok(!S.warnings.some(w=>w.code==='gun-trunk'));near(S.chargeInfo[30].internalVolume,a.internalRequired,1e-6);
+ const hit=C.computeStats(mk(160,[{id:5,k:'gen',c:[400,62,0],d:14}]));assert.equal(hit.chargeInfo[30].trunkError,true,'a reactor in its way');const w=hit.warnings.find(w=>w.code==='gun-trunk');assert.equal(w.lv,'bad');assert.deepEqual(plain(w.fits),[30]);
+ const thin=mk(40),T=C.computeStats(thin),cut=C.weaponCapacitors(thin).find(p=>p.weaponId===30);assert.ok(C.partVolume(cut)<cut.gunTrunkVolume*.99,'the hull cuts it');assert.equal(T.chargeInfo[30].trunkError,true);assert.ok(T.warnings.some(w=>w.code==='gun-trunk'));
+ assert.throws(()=>C.placePart(mk(160),'gunTrunk',[400,60,0],8),/配置できない部品/);
+});
+// 2026-12-05 (user「そこまで大きくない砲には内部区画は必要ないのでは？」「その線で実装して」「小型機でも無くす」): a single turbolaser or ion
+// cannon under 2.5 TT a volley (GUN_RULES.feedMinM3 × CHARGE_TT_M3) has no room inside; at the line and above it has its cylinder.
+test('a gun under 2.5 TT a volley takes no room inside the ship',()=>{
+ near(C.GUN_RULES.feedMinM3*C.CHARGE_TT_M3,2.5,1e-12,'the line');
+ const mk=k=>{const s=C.newShip({L:800,W:300,H:160},'Roomless');s.parts=[{id:1,k:'gen',c:[600,80,0],d:20},{id:2,k:'fuel',c:[100,80,0],d:10}];s.nextId=100;const top=C.rayEnv(s,[400,500,0],[0,-1,0],{});s.fits=[{id:30,k,p:Array.from(top.p),n:[0,1,0],a:2}];return s;};
+ for(const k of ['single200','twin200','quad200','single6MT','twin500MT','quad500MT']){const s=mk(k),f=s.fits[0],d=C.fitSpec(f);assert.ok(Math.max(d.tt||0,d.ion||0)<2.5,k+' is under the line');assert.equal(C.gunRoomless(f),true,k);
+  const a=C.turretCompartment(s,f,false);assert.equal(a.internalRequired,0,k+' asks nothing inside');assert.equal(C.weaponCapacitors(s).length,0,k+' has no cylinder');
+  const S=C.computeStats(s);assert.equal(S.chargeInfo[30].trunkError,false);assert.equal(S.chargeInfo[30].ratio,1);assert.ok(!S.warnings.some(w=>w.code==='gun-trunk'));}
+ {const s=mk('single200');s.fits[0].chargeScale=4;s.fits[0].chargeSalvos=20;assert.equal(C.turretCompartment(s,s.fits[0],false).internalRequired,0,'the old sliders ask nothing inside');const back=C.deserialize(C.serialize(s));assert.equal(C.weaponCapacitors(back).length,0,'saved and loaded: still no room');assert.ok(!JSON.stringify(C.serialize(s)).includes('gunTrunk'));}
+ // a surface battery's cell keeps the depth the least gave it
+ near(C.surfaceWeaponDepth('single200'),C.GUN_RULES.feedMinM3/Math.max(1,C.FITS.single200.fm*C.FITS.single200.wm),1e-9);
+ for(const k of ['monCal34','monCal80']){const s=mk(k),f=s.fits[0];assert.equal(C.gunRoomless(f),false,k);assert.ok(C.turretCompartment(s,f,false).internalRequired>0);assert.equal(C.weaponCapacitors(s).filter(p=>p.k==='gunTrunk').length,1,k+' keeps its cylinder');}
+ // a trench row keeps the least for each of its guns
+ assert.equal(C.gunRoomless({k:'single200',trenchAggregate:true,aggregateCount:4}),false);near(C.weaponChargeSpec({k:'single200',id:1,trenchAggregate:true,aggregateCount:4}).targetVolume,4*C.GUN_RULES.feedMinM3,1e-9);
+ // a point-defence laser's gas room is another rule
+ assert.equal(C.gunRoomless({k:'pd'}),false);
+});
+// Physics review 2026-12-05 (finding 4): what a tank holds adds weight, not hit points or hull structure. Measured on saved designs
+// (review5/probe-density.txt): without this the Gozanti's hp rose 56 % and its hull's break energy 94 % from the fuel alone.
+test('what the tanks hold weighs but does not make the ship tougher',()=>{
+ const mk=d=>{const s=C.newShip({L:400,W:120,H:60},'Tank');s.parts=[{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[120,30,0],d,length:d},{id:3,k:'laserGas',c:[80,30,0],d:4,length:4}];s.fits=[];s.nextId=100;return s;};
+ const s=mk(10),S=C.computeStats(s),p=C.fleetProfile(S,s.name,s),Vf=C.partVolume(s.parts[1]),Vg=C.partVolume(s.parts[2]),content=Vf*(22.59-.25)+Vg*(22.59-.30);
+ near(S.tankContentT,content,content*1e-9,'the contents: the part density less the tank itself (0.25 and 0.30 t/m³)');near(p.tankContentKg,content*1000,content*1e-6);
+ near(C.hullBulk(p),(p.propulsion.massKg-p.tankContentKg)/1000*.004,1e-9,'the hull\'s bulk is counted without the contents');
+ const big=mk(20),B=C.computeStats(big),dV=C.partVolume(big.parts[1])-Vf;assert.ok(dV>0);
+ // a larger tank: the mass rises by the contents' density; hp rises only by the tank itself less the hull material it displaces (bounded by the old 0.25 t/m³ rule)
+ assert.ok(B.mass-S.mass>dV*20,'mass +'+(B.mass-S.mass)+' for '+dV+' m³');assert.ok(Math.abs(B.hp-S.hp)<=dV*.5*.004,'hp changes by '+(B.hp-S.hp)+', not by the contents ('+dV*22.59*.65*.004+')');
+});
+// Physics review 2026-12-05: a gun standing off (or sunk into) the skin by mountOffset: the cylinder's top is at the skin under the seat
+// (f.p - max(sunk, drop)), not a further mountOffset below it.
+test('the cylinder starts at the skin for a gun with a mount offset',()=>{
+ const run=m=>{const s=C.newShip({L:800,W:300,H:160},'Trunk offset');s.parts=[{id:1,k:'gen',c:[600,80,0],d:20}];s.nextId=100;const skin=C.rayEnv(s,[400,500,0],[0,-1,0],{}).p[1];
+  s.fits=[{id:30,k:'monCal80',p:[400,skin+m,0],n:[0,1,0],a:2,mountOffset:m}];const t=C.weaponCapacitors(s).find(p=>p.weaponId===30);return {skin,top:t.c[1]+t.length/2};};
+ // monCal80 has a turret room that reaches below its mount point: with no offset the cylinder starts at that room's floor
+ const base=run(0),sunk=base.skin-base.top;assert.ok(sunk>=0&&sunk<5,'the turret room\'s depth '+sunk);
+ for(const m of [3,-3,10/* more than the seat's diameter (8 m): the stand-off is followed in full */]){const r=run(m),want=Math.min(r.skin,r.skin+m-sunk);near(r.top,want,0.05,'offset '+m+': the top is at the skin or the turret room\'s floor, whichever is lower');}
+});
+// Regression review 2026-12-05: the cylinder reads the skin under the seat and the seat's radius, so editing the hull or the mount fields
+// (without moving the gun) must not return the cached cylinders.
+test('the cylinders are recomputed when the hull or the gun\'s mount fields change',()=>{
+ const s=C.newShip({L:800,W:300,H:160},'Trunk key');s.parts=[{id:1,k:'gen',c:[600,80,0],d:20}];s.nextId=100;const top=C.rayEnv(s,[400,500,0],[0,-1,0],{});s.fits=[{id:30,k:'monCal80',p:Array.from(top.p),n:[0,1,0],a:2}];
+ const a=C.weaponCapacitors(s);assert.equal(C.weaponCapacitors(s),a,'unchanged: the cached list');
+ const key=Object.keys(s.hull).find(k=>typeof s.hull[k]==='number');s.hull[key]*=1.01;const b=C.weaponCapacitors(s);assert.notEqual(b,a,'hull edited ('+key+')');
+ {const before=C.weaponCapacitors(s);s.hullSkin={enabled:false,asset:'none'};assert.notEqual(C.weaponCapacitors(s),before,'the detailed skin switched');}
+ for(const [k,v] of [['mountMode','support'],['localMount',true],['mountSupport',{lift:2}]]){const before=C.weaponCapacitors(s);s.fits[0][k]=v;assert.notEqual(C.weaponCapacitors(s),before,k);}
+});

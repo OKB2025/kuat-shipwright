@@ -48,10 +48,11 @@ test('forward fixed guns do not create sideways or rearward streams, while a rea
  assert.ok(run('trial.cbolts.length')>=4/* 2026-11-29 expectation changed (every craft laser triggers at 4 Hz whatever its arc's period, user「航空機のレーザーは全て最大4Hz」「全部 4 Hz にそろえる」) */);for(const b of plain(run('trial.cbolts')))vec(b.vel,[-5200,0,60]);
 });
 
-test('explicitly unarmed craft emit no lasers and empty gas suppresses laser mounts while keeping ion guns',()=>{
+// 2026-12-05 parts consolidation decision 11 (「レーザーガスを、ターボレーザー・イオン砲を含む全砲で必要にする」): every gun spends laser gas, so with none left the ion gun and the capital guns stop too; they kept firing before.
+test('explicitly unarmed craft emit no lasers and empty gas suppresses every gun mount (decision 11)',()=>{
  const run=setup();run('craft.fireArcs=[];for(let i=0;i<60;i++)df(1/60)');assert.equal(run('trial.cbolts.length'),0);
  run("craft.systems={managed:true,laserGunShare:.5,laserAaShare:.5};craft.fireArcs=['claser','claserH','cturret','ion','htl','refVen'].map(k=>({fixed:true,dir:[1,0,0],up:[0,1,0],pos:[0,0,0],k,gun:.5,aa:.5}))");
- assert.deepEqual(plain(run("craftVisualGuns(q,craft,'aa',{laserGas:0}).map(g=>g.k)")),['ion','htl','refVen']);
+ assert.deepEqual(plain(run("craftVisualGuns(q,craft,'aa',{laserGas:0}).map(g=>g.k)")),[]);assert.equal(plain(run("craftVisualGuns(q,craft,'aa',{laserGas:5}).length")),6,'with gas every mount fires');
 });
 
 test('pausing freezes streams and clocks and resuming cannot release a saved backlog',()=>{

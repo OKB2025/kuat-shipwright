@@ -1,0 +1,57 @@
+# E-13 across the examples: design screen S.refillHeat.ok (candidate digests) against the battle's Core.shieldRefillSafe (cold), same example.
+## ships (fleet profiles of data/fleet.js)
+acclamator: design ok=false battle safe=false
+arquitens: design ok=true battle safe=true
+cr90: design ok=true battle safe=true
+craft_arc170: no fleet profile
+craft_awing: no fleet profile
+craft_btlb: no fleet profile
+craft_hyena: no fleet profile
+craft_tie_in: no fleet profile
+craft_tie_ln: no fleet profile
+craft_tie_sa: no fleet profile
+craft_v19: no fleet profile
+craft_vulture: no fleet profile
+craft_vwing: no fleet profile
+craft_xwing: no fleet profile
+craft_z95: no fleet profile
+dreadnaught: design ok=true battle safe=true
+executor: design ok=true battle safe=true
+gozanti: design ok=true battle safe=true
+gr75: design ok=true battle safe=true
+hammerhead: design ok=true battle safe=true
+heraklon: design ok=true battle safe=true
+imperial: design ok=true battle safe=true
+imperial2: design ok=true battle safe=true
+lh3210: design ok=true battle safe=true
+lucrehulk: design ok=true battle safe=true
+mandator2: design ok=true battle safe=true
+mc30c: design ok=true battle safe=true
+mc75: design ok=true battle safe=true
+mc80home: design ok=true battle safe=true
+mc80liberty: design ok=true battle safe=true
+munificent: design ok=true battle safe=true
+nebulonb: design ok=true battle safe=true
+onager: design ok=true battle safe=true
+providence: design ok=true battle safe=true
+providenceDn: design ok=true battle safe=true
+recusant: design ok=true battle safe=true
+recusantDn: design ok=true battle safe=true
+reptransport: design ok=true battle safe=true
+subjugator: design ok=true battle safe=true
+venator: design ok=true battle safe=true
+agree 28, differ 0, skipped 12
+## craft (runtime power profiles, Rts.CRAFT)
+craft_arc170: design ok=true battle safe=true
+craft_awing: design ok=true battle safe=true
+craft_btlb: design ok=true battle safe=true
+craft_hyena: no shield (both)
+craft_tie_in: no shield (both)
+craft_tie_ln: no shield (both)
+craft_tie_sa: no shield (both)
+craft_v19: no shield (both)
+craft_vulture: no shield (both)
+craft_vwing: design ok=true battle safe=true
+craft_xwing: design ok=true battle safe=true
+craft_z95: design ok=true battle safe=true
+craft agree 6, differ 0

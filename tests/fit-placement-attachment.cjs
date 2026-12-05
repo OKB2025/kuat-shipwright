@@ -54,9 +54,12 @@ test('existing wall-only equipment rules still reject a deck mount in direct mod
  const entry=Object.entries(C.FITS).find(([,d])=>d.wallOnly&&!d.craft);assert.ok(entry,'the real catalogue supplies a side-mounted fitting');const s=fixture(),before=state(s),r=solve(s,{}, {k:entry[0]});assert.equal(r.ok,false);assert.ok(r.error);assert.equal(state(s),before);
 });
 
-test('command pods retain normal wall mounting and cannot use a roof as a valid mount',()=>{
+// 2026-12-05 parts consolidation (decision 5: the four bridge pods are retired; docs/parts-consolidation-2026-12-05.md). This test placed a
+// bridge pod on a wall and checked that a roof was refused; a pod can no longer be placed at all, and the refusal names the pod (it gave
+// the aircraft ion cannon's text before).
+test('a retired bridge pod cannot be placed on a roof or a wall, and the design is left as it was',()=>{
  const s=fixture(),before=state(s),roof=solve(s,{}, {k:'podBridge',assetYaw:undefined,ped:0});assert.equal(roof.ok,false);assert.equal(state(s),before);
- const p=[83,10,80],n=[0,0,1],side=solve(s,{hit:{p,n}},{k:'podBridge',assetYaw:undefined,ped:0,p,n,a:4});assert.equal(side.ok,true,side.error);assert.equal(side.fit.host,1);assert.equal(side.fit.float,false);vector(side.fit.p,p);vector(side.fit.n,n);assert.equal(side.fit.placement.mode,'direct');
+ const p=[83,10,80],n=[0,0,1],side=solve(s,{hit:{p,n}},{k:'podBridge',assetYaw:undefined,ped:0,p,n,a:4});assert.equal(side.ok,false);assert.match(String(side.error),/艦橋ポッドは廃止/);assert.equal(state(s),before);
 });
 
 // Stage C (2026-11-13, user decisions 2026-11-12/13): a fitting has no parent; it keeps its world pose when its host

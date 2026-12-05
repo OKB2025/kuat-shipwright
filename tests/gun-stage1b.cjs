@@ -57,8 +57,11 @@ test('a shield stays under fire for fireQuietS after a hit',()=>{
 
 // Gun stage 2 (2026-11-29): fire control by turret, guns not directed fire by eye, ion guns and switched guns follow the order.
 function synced(key){const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz')))));C.syncCompartments(s);return s;}
-test('fire control: the ISD directs 19 turrets, the Venator and the Mandator II 9, the CR-90 2, every other ship 1',()=>{
- const want={imperial:19,imperial2:19,venator:9,mandator2:9,executor:9,cr90:2,munificent:1,nebulonb:1,mc80liberty:1,arquitens:1};
+// 2026-12-04 the Venator 9 → 7 (user Q-14「外に出てる部分だけ」): a sensor counts by its volume outside the hull. The Venator's two spheres are
+// 32,025 m³ each and 39.7 % inside the hull (19,322 m³ outside): 3 each at 21,649 / 4 m³ (the ISD-72x's model volume, E-7 / Q-13), where their
+// whole volume gave 4 each at 31,527 / 4. The ISD-72x domes are wholly outside, so the ISD, the Mandator II and the Executor keep their counts.
+test('fire control: the ISD directs 19 turrets, the Mandator II 9, the Venator 7, the CR-90 2, every other ship 1',()=>{
+ const want={imperial:19,imperial2:19,venator:7,mandator2:9,executor:9,cr90:2,munificent:1,nebulonb:1,mc80liberty:1,arquitens:1};
  for(const [k,n] of Object.entries(want))assert.equal(C.fireControlTurrets(synced(k)),n,k);
 });
 test('the directed guns are the largest; the point defence is outside the count; the Munificent\'s bow gun is switched',()=>{

@@ -2017,9 +2017,11 @@ const fTime = (s) => s == null ? '—' : s < 60 ? Math.round(s) + '秒' : Math.f
 const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
 
 // ---------- state ----------
-const PART_KEYS = Object.keys(C.PARTS).filter(k=>!['machinery','capacitor'].includes(k));
+const PART_KEYS = Object.keys(C.PARTS).filter(k=>!['machinery','capacitor','gunTrunk'].includes(k));
 const WEAPONS = ['single40','quad40Ion','twin40Dome','twin40','triple40','oct40','refVen','triple70','quad70Side',...(C.VENATOR_SIDE_WEAPON_KEYS||[]),'ion','stl','quad175','triple175','ball175TripleIon','ball175Quad','ball175QuadIon','ball720','utl','monCalPD','monCal34','monCal80','monCal200','monCal200Triple','monCal150Ion','single500','twin200','quad500',...(C.CORVETTE_WEAPON_KEYS||[]),'quad1Rapid','recProw','recTwin','recKeel','munBow','munTwin','quad200','single200','twin200Fast','pd','cmsl','shipMsl','itl','trc'];
-const BRIDGES = ['podBridge','podAir','podHangar','podCombat'];
+// 2026-12-05 parts consolidation (decisions 5, 6): the four bridge pods are retired; the bridge tab's second list places the three
+// bridges, each with a built-in command post that fills its outline (Core bridgeCommandVolume).
+const BRIDGES = ['brS','brT','brL'];
 // Every design uses the same catalogue. Compact hulls put smaller equipment first
 // and keep separate placement-size defaults, without hiding the ship equipment.
 // v24 Craft carry ordnance on pylons (launch tubes retired) and in bomb-bay compartments (an interior part).
@@ -2027,7 +2029,7 @@ const CRAFT_WEAPONS = ['claser'/* 2026-11-25 one laser: its bore, length and rat
 const craftDesign = () => !!ship && editorCraftDesign();
 const weaponKeys = () => [...new Set((craftDesign() ? [...CRAFT_WEAPONS,...WEAPONS] : [...WEAPONS,...CRAFT_WEAPONS]).map(k=>C.canonicalWeaponKind?.(k)||k))].filter(k=>C.FITS[k]&&!C.FITS[k].catalogHidden);
 const weaponReplacementKeys = f => {const keys=weaponKeys();return f&&C.FITS[f.k]&&!keys.includes(f.k)?[f.k,...keys]:keys;};
-const partOffered = k => !!C.PARTS[k]&&!C.PARTS[k].catalogHidden&&!['machinery','capacitor','vls'].includes(k);
+const partOffered = k => !!C.PARTS[k]&&!C.PARTS[k].catalogHidden&&!['machinery','capacitor','gunTrunk','vls'].includes(k);
 const smallPartSize = k => C.PARTS[k]?.group==='craft'||craftDesign()&&C.craftPart(k);
 function pSize(k){const v=smallPartSize(k)?st.sizeCraft?.[k]:st.size?.[k];return Number.isFinite(v)&&v>0?v:C.partLimits(ship,k).def;}
 function setPSize(k,v){const key=smallPartSize(k)?'sizeCraft':'size';(st[key]||(st[key]={}))[k]=v;}
@@ -2048,7 +2050,7 @@ const armMode = () => st.tab === 'arm' || st.tab === 'mod' && st.group === 'weap
 // second row picks which. Its group key stays 'command' for every hull category.
 const CMD_LABEL = '指揮・艦橋';
 function layoutGroups() { const out = []; for (const e of Object.entries(C.GROUPS)) { if (e[0] !== 'weapons' && !PART_KEYS.some(k => C.PARTS[k].group === e[0] && partOffered(k))) continue; out.push(e[0] === 'command' ? ['command', CMD_LABEL] : e); } out.push(['user', 'ユーザー部品']); return out; }
-const CMD_SUB = [['rooms', '指揮区画'], ['body', '艦橋本体'], ['windows', '艦橋ポッド']];
+const CMD_SUB = [['rooms', '指揮区画'], ['body', '艦橋本体'], ['windows', '艦橋']];
 const cmdSubNow = () => st.tab === 'bridge' ? (st.bridgeMode === 'windows' ? 'windows' : 'body') : 'rooms';
 function bridgeSubHTML() { return `<div class="pgroup command-sub panel-nav">${seg('cmdsub', CMD_SUB, cmdSubNow())}</div>`; }
 // The menu opens on the part last used: rooms (区画 → 指揮), a bridge body or a pod (the 'bridge' editor).
@@ -2065,7 +2067,7 @@ const st = {
   size: {gen: 110, shield: 34, hyper: 50, engine: 60, hangar: 45},
   structSize: [180, 110, 60], structPlacement:'normal',sponsonSize:[24,20,5], structTaper: 0.2, fill: [0.3, 0.8], sizeCraft: {},
   sel: null, hatchA: null,
-  fit: 'refVen', fitTool: 'place', batteryCaliber: '40TT', batteryGuns: 2, bridge: 'podBridge', bridgeTool: 'place', ped: 0, pedShape: 'round', pedSize: 1,
+  fit: 'refVen', fitTool: 'place', batteryCaliber: '40TT', batteryGuns: 2, bridge: 'brT', bridgeTool: 'place', ped: 0, pedShape: 'round', pedSize: 1,
   carveTool: 'solid', hullShapeTool: null, razee: {side: 'both', edge: 'top', inset: 60, slope: 50, from: 0.1, to: 1, prop: true}, notch: {l: 120, w: 80, d: 40}, notchStructures: false,
   mirror: true, view: 'normal', coded: false, cut: {x: 1, y: 1, z: 1},
   simOpp: 'destroyer', dockCollapsed: false,
@@ -2653,11 +2655,15 @@ function syncHullEditor(fromProfile=true){if(!ship||!C.syncHullStructure)return;
 function selectInitialHull(){const p=C.primaryHullPart?.(ship);if(!p)return false;st.tab='edit';st.editTool='select';st.sel={list:'parts',id:p.id};st.multi.parts=new Set([p.id]);st.multi.fits.clear();st.edReveal=true;return true;}
 
 // ---------- ship lifecycle & history ----------
+// 2026-12-05 the notice of the parts consolidation's conversion (decision table of docs/parts-consolidation-2026-12-05.md), on load and on a
+// paste of an older clipboard (save-format review 2026-12-05).
+function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→射撃指揮装置', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）'}; const list = Object.entries(c).map(([k, n]) => `${names[k] || k} ${n}`).join('、'); return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・射撃指揮装置・姿勢制御が足りない場合は警告を確認してください`; }
 function setShip(s, opts) {
   if(typeof designUIEditApply==='function')designUIEditApply({close:true});
   C.ensurePrimaryHull?.(s,{newDesign:opts?.newDesign===true});
   if(fleet.mode!=='design')fleetSetMode('design');
   if(ship && !(opts&&opts.keepHistory)){undoStack.push(snap());if(undoStack.length>60)undoStack.shift();redoStack.length=0;}
+  if (s.consolidatedParts) { const c = s.consolidatedParts; delete s.consolidatedParts; setTimeout(() => toast(consolidationNotice(c)), 500); }
   if (s.retiredCells) { const n = s.retiredCells; delete s.retiredCells; setTimeout(() => toast(`パワーセル ${n} 区画を熱エネルギー変換装置に置き換えました（v24 から砲の蓄電は各砲塔の充電装置が担います）`), 450); }
   if (s.retiredHabitats) { const n = s.retiredHabitats; delete s.retiredHabitats; setTimeout(() => toast(`居住設備区画 ${n} 区画を外しました（乗員は船内の空き容積に乗ります。居住設備区画は廃止されました）`), 450); }
   if (s.retiredRooms) { const n = s.retiredRooms; delete s.retiredRooms; setTimeout(() => toast(`居住区・兵員室 ${n} 区画を外しました（v19 から乗員と兵員は船内の空き容積に乗ります）`), 400); }
@@ -2696,6 +2702,7 @@ function restore(json) {
   // Undo keeps the editor's objects (and their caches) and patches the design.
   const before = view ? JSON.parse(JSON.stringify(ship,(key,value)=>key.startsWith('_')?undefined:value)) : null;
   const state = JSON.parse(json), s = C.deserialize(state,{deferPlacementGeometry:true}), src = JSON.parse(JSON.stringify(s,(key,value)=>key.startsWith('_')?undefined:value));
+  delete src.consolidatedParts; /* 2026-12-05 save-format review: the load's conversion record is for setShip's notice, not a field of the edited design */
   src.saveId = state._historySaveId || newSaveId();
   if (src.saveId !== ship.saveId) { S = null; prevS = null; }
   const nameChanged = ship.name !== src.name;
@@ -2703,10 +2710,18 @@ function restore(json) {
   const sel = st.sel; st.sel = sel && findSel(sel) ? sel : null; st.hatchA = null;
   touch('all'); if(before)previewHistory(before); hideInspect(); if (nameChanged) updateName(); renderPanel(); scheduleStats(60); updateUndo(); autosave();
 }
+// 2026-12-04 Parts that belong to another part (the ISD-72x dome's local field generator) are brought in line with their owner after every edit:
+// mutate, the end of a drag, and each step of a live edit (regression review: drags and sliders do not pass through mutate). Returns whether anything changed.
+function syncOwnedParts(){
+  if(!ship||!C.syncDomeFields(ship))return false;const has=id=>ship.parts.some(p=>p.id===id);
+  if(st.sel&&st.sel.list==='parts'&&!has(st.sel.id))st.sel=null;
+  if(st.multi?.parts)for(const id of [...st.multi.parts])if(!has(id))st.multi.parts.delete(id);
+  return true;
+}
 function mutate(label, fn, what, opts) {
   const before = snap();
   let res;
-  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before); } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
+  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
   if (snap() === before) { if (!(opts && opts.silent)) toast(typeof res === 'string' ? res : '変化はありません'); return false; }
   sndEdit(label);
 
@@ -2717,6 +2732,7 @@ function mutate(label, fn, what, opts) {
 function beginDrag(label) { if (!dragSnap) { dragSnap = snap(); dragLabel = label; } }
 function endDrag() {
   if (!dragSnap) return;
+  if(typeof syncOwnedParts==='function'&&syncOwnedParts())touch('all');
   if (snap() !== dragSnap) { undoStack.push(dragSnap); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0; lastOp = dragLabel; scheduleStats(30); updateUndo(); autosave(); }
   dragSnap = null;
   const surface = meshStore.pendingSurfaceGeometry; meshStore.pendingSurfaceGeometry = null;
@@ -3349,7 +3365,7 @@ function partInfoHTML(pt) {
   const d = C.PARTS[pt.k], inf = S && S.info[pt.id], V = C.isHullStructure?.(pt)&&Number.isFinite(inf?.materialVolume)?inf.materialVolume:C.partVolume(enginePending() ? requestedPart(pt) : pt);
   if(pt.transmission||pt.drivetrain){const route=(pt.drivetrain?driveForUI():transmissionForUI())?.routes.find(r=>r.id===pt.routeId);return `<b>${pt.drivetrain?'機関動力伝達路':'推進配電路'}</b><div class="ins-row">${esc(transmissionPortLabel(pt.from))} → ${esc(transmissionPortLabel(pt.to))} · ${pt.ok===false?'<span class="neg">経路不通</span>':'伝達経路あり'}</div><div class="ins-row">伝達容量 ${fW(pt.capacityW||0)} · 経路長 ${fLen(pt.lengthM||0)} · 直径 ${num(pt.d,3)} m</div>${!pt.drivetrain&&Number.isFinite(route?.efficiency)?`<div class="ins-row">電送効率 ${num(route.efficiency*100,4)}%（損失は配電路の熱になります）</div>`:''}<div class="ins-row">占有 ${num(V,3)} m³ · 質量 ${fMass(V*(d.dens||0))}</div>${pt.entrySegments?.length?`<div class="ins-row">外装ケーシング ${fLen(pt.entrySegments.reduce((n,s)=>n+s.l,0))}（経路の占有に含む）</div>`:''}`;}
   let h = `<b>${esc(C.partLabel(pt))}</b><div class="ins-row">${C.isShapePart(pt)||pt.room ? `${(pt.room||pt.s).map(v => num(v,3)).join('×')} m` : `${pt.k === 'hangar' ? '一辺' : '直径'} ${precisePartSize(pt) ? num(pt.d, 3) + ' m' : fLen(pt.d)}`}・体積 ${num(V,3)} m³</div>`;
-  if (C.isReactor(pt)) h += `<div class="ins-row" data-reactor-output>発電出力（体積換算） ${reactorOutputText(pt)}</div>`;
+  if (C.isReactor(pt)) h += `<div class="ins-row" data-reactor-output>発電出力（体積換算） ${reactorOutputText(pt)}</div><label class="field-label">出力密度（低いほど安く、同じ出力により大きな炉が要ります）<select data-reactor-grade="${pt.id}">${Object.entries(C.REACTOR_GRADES).map(([k, g]) => `<option value="${k}" ${C.reactorGradeKey(pt) === k ? 'selected' : ''}>${esc(g.name)} · ${g.densityWm3.toExponential(2)} W/m³ · ${g.cost} cr/m³</option>`).join('')}</select></label>`;
   if (pt.k === 'automation') { const V2 = C.partVolume(pt); h += `<div class="ins-row" data-auto-output>受け持てる持ち場 ${num(Math.floor(V2 / C.AUTO_M3_PER_CREW))} 名分 · 消費電力 ${fW(V2 / C.AUTO_M3_PER_CREW * C.AUTO_W_PER_CREW)}${S && S.autoCrew ? `<br>艦全体で ${num(S.autoCrew)} 名分を受け持ち中（全持ち場の ${fPct(S.autoCrew / Math.max(1, S.crewBase))}）` : ''}</div>`; }
   if (pt.k === 'battery') { const ci = S && S.feedCellInfo && S.feedCellInfo[pt.id], cap = ci ? ci[0] : V * C.CELL_ENERGY_DENSITY / C.CELL_DISCHARGE_S; h += `<div class="ins-row" data-cell-output>蓄電量 ${sci(V * C.CELL_ENERGY_DENSITY)} J · 武装へ出せる電力 ${fW(cap)}${ci ? `<br>近くの武装へ給電中 ${fW(ci[1])}（${fPct(ci[1] / Math.max(1, cap))}）` : ''}</div>`; }
   if (['shield','localShield'].includes(pt.k)) h += `<div class="ins-row" data-equipment-performance>シールド出力（体積換算） ${fW(V * C.K.shieldW)}<br>蓄積容量 ${sci(C.shieldLoad(pt))} J${Number.isFinite(pt.shieldDissipationW)?`<br>シールド散逸（一時蓄積の外部放出） ${fW(pt.shieldDissipationW)}`:''}</div>`;
@@ -3528,7 +3544,7 @@ function craftCombatHTML(S){
  const ref=c.speedReference,published=ref?.status==='published',basis='実給電の推力と共通抵抗から計算',source=published&&/^https:\/\//.test(ref.source||'')?` <a href="${esc(ref.source)}" target="_blank" rel="noopener noreferrer">速度の資料</a>`:'';
  return `<h4>艦載機としての性能（航行）</h4><dl class="kv">${row('速度',`${num(c.speed)} m/s`,`約 ${num(Math.round(c.speed/C.MGLT.ms))} MGLT・${basis}`)}${row('加速',fG(c.accelG),'速度とは別に計算')}${row('空戦',c.aa,`機首の砲と機動性${c.shield?'・シールド':''}${c.role==='bomber'?'（爆撃機は空戦が苦手）':''}`)}${row('対艦',num(c.strike),`1回目の攻撃航過（砲 ${num(c.gun)}・お任せの搭載）`)}${row('耐久',c.armor,`質量 ${fMass(S.mass)}${c.shield?'・シールドあり':''}`)}${row('役割',esc(S.cls.role),`格納サイズ ${num(c.size,1)}`)}</dl><p class="note">速度は実給電の推力と艦全体の質量に対する共通抵抗から計算します。公表されたMGLTは校正資料です。1 MGLT＝20 m/s はゲーム内の換算です。${source}</p><p class="note">母艦の「編成」→「航空」で「設計した機体・小型艦」からこの設計を選ぶと、航行ではこの性能で出撃します。</p>${craftStoresHTML(c)}`;
 }
-const CRAFT_SYSTEM_KEYS=['lifeSupport','ejectSeat','navComputer','targetComputer','maneuver','laserGas'];
+const CRAFT_SYSTEM_KEYS=['lifeSupport','ejectSeat','navComputer','firecontrol','maneuver','laserGas'];/* 2026-12-05 decision 8: the targeting computer is the fire-control device */
 function craftSystemsHTML(stats){
  const c=stats?.craftSystems;if(!c||!c.managed&&!C.isCraft(ship)&&!ship.parts.some(p=>CRAFT_SYSTEM_KEYS.includes(p.k)))return '';
  const row=(name,value)=>`<div><dt>${name}</dt><dd>${value}</dd></div>`,duration=(value,unit)=>value==null?'不要':num(value,1)+' '+unit;
@@ -3563,7 +3579,7 @@ const isWide = () => window.matchMedia('(min-width: 1000px)').matches;
 function specCarryHTML(){
  if(!S||!ship)return '';
  const a=aviationNumbers(),bays=ship.parts.filter(p=>p.k==='hangar'),g=groundNumbers();
- const bayList=bays.length?`<ul class="ilist">${bays.map(p=>`<li><button type="button" class="btn sm ghost" data-layout-part="${p.id}">${esc(C.partLabel(p))}</button><span data-aviation-capacity="${p.id}">${esc(bayText(p,a))}</span></li>`).join('')}</ul>`:'<p class="note">航空区画はありません。「配置」から格納区画を置けます。</p>';
+ const bayList=bays.length?`<ul class="ilist">${bays.map(p=>`<li><button type="button" class="btn sm ghost" data-layout-part="${p.id}">${esc(C.partLabel(p))}</button><span data-aviation-capacity="${p.id}">${esc(bayText(p,a))}</span></li>`).join('')}</ul>`:'<p class="note">格納庫はありません。「配置」から格納庫を置けます。</p>';
  return `<div class="spec-carry"><h4>搭載と地上部隊</h4><p class="note">設計で決めるのは格納区画の大きさと出入口、乗せられる量だけです。航空機・搭載艦・陸戦隊を積むのは「編成」画面です。格納区画を選ぶと、用途と接触面の出入口を「編集」で変えられます。</p>${aviationRoomHTML(a)}${bayList}<dl class="kv"><div><dt>兵員枠</dt><dd>${num(g.troops.capacity)} 名</dd></div><div><dt>停止保管ドロイド</dt><dd>${num(g.droids.capacity)} 体</dd></div><div><dt>車両（格納庫と共用）</dt><dd>${aviationSize(S.aviation?.capacity||0)} サイズ · ${num(S.vehicleCapacity||0)} 両</dd></div><div><dt>着陸</dt><dd>${S.canLand?'できる（車両を直接降ろせる）':'できない'}</dd></div></dl></div>`;
 }
 function hyperReferenceHTML(){return S&&Object.hasOwn(C.HYPERDRIVE_REFERENCE,ship.reference)?`<div class="pgroup blueprint-card"><h4>ハイパードライブの主機クラス</h4><p>作例の基準 <b>${C.HYPERDRIVE_REFERENCE[ship.reference].class.toFixed(1)}</b> · 現在 <b>${S.hyperClass==null?'なし':S.hyperClass.toFixed(1)}</b></p><p class="note">数字が小さいほど高速です。装置の有効体積と艦の質量から計算し、装置を大きくするか艦を軽くすると小さくなります。</p></div>`:'';}
@@ -3732,7 +3748,7 @@ function partList() {
   const items = ship.parts.filter(p => !(p.tw && p.id > p.tw));
   const nh = ship.parts.filter(p => p.k === 'hangar').length;
   if (!items.length && !nh) return '<p class="note">区画はまだありません。</p>';
-  return `<div class="plist">${items.map(p => `<button type="button" class="chip${st.sel && st.sel.id === p.id ? ' on' : ''}" data-selpart="${p.id}"><i class="sw sh-${C.PARTS[p.k].shape}" style="background:${rgb(C.PARTS[p.k].col)}"></i>${esc(C.partLabel(p))}${C.isShapePart(p) ? '' : ' ' + (p.room?p.room.map(v=>num(v,2)).join('×'):num(p.d,2)) + 'm'}${p.tw ? ' ×2' : ''}</button>`).join('')}${nh ? `<span class="chip ghost">航空区画 ${nh} 個</span>` : ''}</div>`;
+  return `<div class="plist">${items.map(p => `<button type="button" class="chip${st.sel && st.sel.id === p.id ? ' on' : ''}" data-selpart="${p.id}"><i class="sw sh-${C.PARTS[p.k].shape}" style="background:${rgb(C.PARTS[p.k].col)}"></i>${esc(C.partLabel(p))}${C.isShapePart(p) ? '' : ' ' + (p.room?p.room.map(v=>num(v,2)).join('×'):num(p.d,2)) + 'm'}${p.tw ? ' ×2' : ''}</button>`).join('')}${nh ? `<span class="chip ghost">格納庫 ${nh} 個</span>` : ''}</div>`;
 }
 function isSponsonPlacement(){return st.tab==='mod'&&st.group==='shape'&&st.part==='struct'&&st.partTool==='place'&&!activeEquipment()&&st.structPlacement==='sponson';}
 function chooseSponsonPlacement(){
@@ -3781,7 +3797,7 @@ function baseRenderPanel() {
           if (k === 'hangar') h += `<div class="pgroup sliders"><h4>自動充填</h4>
             ${slider('ffrom', '範囲（艦尾側）', Math.round(st.fill[0] * 100), 0, 95, 1, Math.round(st.fill[0] * 100) + '%')}
             ${slider('fto', '範囲（艦首側）', Math.round(st.fill[1] * 100), 5, 100, 1, Math.round(st.fill[1] * 100) + '%')}
-            <div class="row2"><button type="button" class="btn primary" id="btnFill">空きを ${st.size.hangar} m 格納庫で埋める</button><button type="button" class="btn ghost" id="btnUnfill">航空区画をすべて外す</button></div>
+            <div class="row2"><button type="button" class="btn primary" id="btnFill">空きを ${st.size.hangar} m 格納庫で埋める</button><button type="button" class="btn ghost" id="btnUnfill">格納庫をすべて外す</button></div>
             <p class="note">ほかの区画を避けて、船体の内側だけを埋めます。</p></div>`;
         }
       } else if (st.partTool === 'multi') {
@@ -3948,7 +3964,7 @@ function hullDimsHTML() {
     <div class="sliders">${metreSlider('L', '船体長', hp.L, lo, hi, fLen(hp.L))}${nudge('L')}${metreSlider('W', '船体幅', hp.W, Math.min(hp.W,cr ? .5 : 20), wMax, fLen(hp.W) + ` · 船体長比 ${(hp.W / hp.L * 100).toFixed(1)}%`)}${nudge('W')}${metreSlider('H', '船体高', hp.H, Math.min(hp.H,cr ? .3 : 10), hMax, fLen(hp.H) + ` · 船体長比 ${(hp.H / hp.L * 100).toFixed(1)}%`)}${nudge('H')}</div>
     <label class="check"><input type="checkbox" data-hullratio ${st.hullRatio ? 'checked' : ''}> 船体長を変えるとき幅と高さも同じ比率で変える</label>
     <h4>寸法を変えたときの搭載物</h4>${seg('hullfollow', HULL_FOLLOW, st.hullFollow)}
-    <p class="note">${st.hullFollow === 'surface' ? '格納庫・貨物庫などの内部区画は位置と寸法を保ちます。武装・艦橋ポッド・構造物・露出した機関は外板に合わせて移動します。' : st.hullFollow === 'scale' ? 'すべての区画と装備の位置を船体寸法の比率で移動します。区画の大きさは変わりません。' : '区画も装備も位置を保ちます。外板から離れた装備は浮いた扱いになります。'}</p></div>`;
+    <p class="note">${st.hullFollow === 'surface' ? '格納庫・貨物庫などの内部区画は位置と寸法を保ちます。武装・構造物・露出した機関は外板に合わせて移動します。' : st.hullFollow === 'scale' ? 'すべての区画と装備の位置を船体寸法の比率で移動します。区画の大きさは変わりません。' : '区画も装備も位置を保ちます。外板から離れた装備は浮いた扱いになります。'}</p></div>`;
 }
 
 // v22.3 The hull's sections: a row of chips picks one, and only that section's eight figures are shown
@@ -3973,6 +3989,15 @@ function runSim(){voyOpenWithCurrent();}
 // ---------- engine-side operations ----------
 // Building an example and auto-filling bays are long searches; they run in the
 // engine while the interface stays responsive.
+// A blank hull of the given kind, as the sheet's new-hull buttons make it.
+function openBlankDesign(hullKey = 'wedge') {
+  const P = C.HULLS[hullKey] || C.HULLS.wedge, s = C.newShip(Object.assign({}, P), '新設計艦');
+  C.ensurePrimaryHull?.(s,{newDesign:true});
+  C.enableSurfaceMode(s,true,{report:false});
+  s.surfaces.compatAllowed=false;
+  setShip(s,{newDesign:true});selectInitialHull();renderPanel(); toast(`${P.name}の白紙の船体を用意しました`);
+  return s;
+}
 async function openExample(key) {
   showBusyOverlay('配置見本を準備中…');
   try {
@@ -3986,7 +4011,7 @@ async function openExample(key) {
 }
 async function fillHangarsRemote() {
   if (!ship) return;
-  const before = snap(), target = ship, sent = C.publicJSON(ship), history = [undoStack.length, undoStack[undoStack.length - 1], redoStack.length, redoStack[redoStack.length - 1]]; showBusyOverlay('空き容積に航空区画を配置中…');
+  const before = snap(), target = ship, sent = C.publicJSON(ship), history = [undoStack.length, undoStack[undoStack.length - 1], redoStack.length, redoStack[redoStack.length - 1]]; showBusyOverlay('空き容積に格納庫を配置中…');
   try {
     const r = await YardEngineClient.request('op', {gen: eng.gen, state: sent, op: 'fillHangars', args: [st.size.hangar, st.fill[0], st.fill[1], st.mirror]});
     // Audit 2026-11-16: the reply is for the design as it was sent. A different ship, or an edit, Undo, Redo or Delete
@@ -4300,7 +4325,7 @@ function dragSupportY(c, skip) {
 function dragItemMove(px, py) {
   const D = itemDrag; if (!D || !ship) return;
   const r = view.ray(px, py); if (!r) return;
-  if (D.multi) { dragSelMove(D, r); const now = performance.now(); if (now - itemDragTouch > 90) { itemDragTouch = now; touch('all'); scheduleStats(400); } requestDraw(); return; }
+  if (D.multi) { dragSelMove(D, r); if(typeof syncOwnedParts==='function')syncOwnedParts(); const now = performance.now(); if (now - itemDragTouch > 90) { itemDragTouch = now; touch('all'); scheduleStats(400); } requestDraw(); return; }
   if (!D.moving) { D.moving = true; beginDrag(D.list === 'parts' ? 'ドラッグで移動' : '装備をドラッグで移動'); st.sel = {list: D.list, id: D.id}; }
   if (D.list === 'parts') {
     const den = C.dot(r.d, D.normal); if (Math.abs(den) < 1e-6) return;
@@ -4437,7 +4462,7 @@ function fitLinkTargets(f, g) {
 // check for the move feedback only; the measured volume and its warning come from the ship statistics.
 function fitInteriorShort(f) {
   try {
-    const spec = C.FITS[f.k]; if (!spec || f.float || !(C.needsCapacitor?.(f) || spec.msl && f.mount !== 'ext')) return false;
+    const spec = C.FITS[f.k]; if (!spec || f.float || !(C.needsCapacitor?.(f) && !C.gunRoomless?.(f)/* 2026-12-05: a gun under 2.5 TT a volley has no room inside to check */ || spec.msl && f.mount !== 'ext')) return false;
     const up = C.norm(C.fitUp(f)), s = f.scale || 1, depth = spec.msl ? 24 * s : 12 * s, top = 2 + (f.mountOffset || 0), m = editorMountShip();
     const samples = [top + depth * .25, top + depth * .5, top + depth * .75].map(t => C.sub(f.p, C.mul(up, t)));
     return samples.filter(q => C.insideOriginalEnvelope(m, q)).length < 2;
@@ -4499,7 +4524,7 @@ function dragItemEnd(cancel) {
   if (cancel && dragSnap) { const old = dragSnap; dragSnap = null; restore(old); return; }
   touch(D.list); endDrag(); scheduleStats(30);
   const it = D.list === 'fits' ? ship.fits.find(q => q.id === D.id) : null;
-  if (it?.float) toast(C.FITS[it.k].window ? '艦橋ポッドは構造物の壁に移してください' : 'この位置には据え付けられません。面の上へ移してください'); else if (it && D.seated) fitInteriorNotice({interior: [it, ...fitLinks(it).map(l => l.fit)].filter(fitInteriorShort).map(q => q.id)});
+  if (it?.float) toast(C.FITS[it.k].window ? 'この部品は構造物の壁に移してください' : 'この位置には据え付けられません。面の上へ移してください'); else if (it && D.seated) fitInteriorNotice({interior: [it, ...fitLinks(it).map(l => l.fit)].filter(fitInteriorShort).map(q => q.id)});
   renderPanel(); requestDraw();
 }
 function attachControls(canvas) {
@@ -4628,7 +4653,9 @@ function editSel(fn) {   // live edit of the selected part/fit (and its mirrored
     if (list === 'parts') { assignMirror(vt, C.vmirrorPart(it, ship)); if (vtw) assignMirror(vtw, C.mirrorPart(vt, ship)); }
     else { copyFitSettings(it, vt); if (vtw) copyFitSettings(it, vtw); }
   } else if (vt && !st.vmirror && list === 'parts') { delete vt.vt; delete it.vt; }
-  queuePreview(list, [it, tw, vt && st.vmirror ? vt : null, vtw]);
+  const moved=[it, tw, vt && st.vmirror ? vt : null, vtw];
+  if(list==='parts'&&typeof syncOwnedParts==='function'&&syncOwnedParts()){const ids=new Set(moved.filter(Boolean).map(q=>q.id));moved.push(...ship.parts.filter(q=>q.fieldRoot&&ids.has(q.fieldSensorId)));}/* 2026-12-04 the dome's generator follows it while it is dragged or resized */
+  queuePreview(list, moved);
 }
 const PED_SHAPES = [['round', '円形'], ['trap', '台形']];
 function fitPedestalAllowed(f) { const k = typeof f === 'string' ? f : f?.k; return !!C.FITS[k] && (C.FITS[k].cat !== 'w' || C.fitHasPedestal(f)); }
@@ -4822,7 +4849,7 @@ function bind() {
     else if (d.delsub) { mutate('切り欠きを取り消す', () => { hullEditorShip().subs = hullEditorShip().subs.filter(c => c.id !== +d.delsub); }, 'hull'); renderPanel(); }
     else if (d.opp) { st.simOpp = d.opp; $$('#panel .opp').forEach(x => { x.classList.toggle('on', x.dataset.opp === d.opp); x.setAttribute('aria-pressed', String(x.dataset.opp === d.opp)); }); }
     else if (b.id === 'btnFill') fillHangarsRemote();
-    else if (b.id === 'btnUnfill') { mutate('航空区画を外す', () => { editorRemoveParts(ship.parts.filter(p=>p.k==='hangar').map(p=>p.id)); }, 'parts'); renderPanel(); }
+    else if (b.id === 'btnUnfill') { mutate('格納庫を外す', () => { editorRemoveParts(ship.parts.filter(p=>p.k==='hangar').map(p=>p.id)); }, 'parts'); renderPanel(); }
     else if (b.id === 'btnRazee') { const r = st.razee; mutate('ラザー化', () => { hullEditorShip().cuts.push({id: ship.nextId++, side: r.side, edge: r.edge, inset: r.inset, slope: r.slope, from: Math.min(r.from, r.to - 0.02), to: r.to, prop: r.prop}); }, 'hull'); renderPanel(); }
     else if (b.id === 'btnClear') {
       if (!confirmClear) { confirmClear = true; renderPanel(); clearTimeout(confirmT); confirmT = setTimeout(() => { confirmClear = false; if (st.tab === 'hull') renderPanel(); }, 4000); return; }
@@ -4886,6 +4913,17 @@ function bind() {
     const t = e.target;
     if ('yardenginecolor' in t.dataset) { setEngineGlow(t.value); return; }
     if ('hullratio' in t.dataset) { st.hullRatio = t.checked; return; }
+    if ('reactorGrade' in t.dataset) {
+      // 2026-12-05 parts consolidation P-4: one reactor part with three power densities (the Sheet's 1.22e18, 1e18, 8e17 W/m³), the price per m³
+      // with them. The default (the Sheet's) is not saved; the others are saved on the part as reactorGrade. Stats only: the shape is the same.
+      const p = ship.parts.find(q => q.id === +t.dataset.reactorGrade), g = t.value;
+      if (!p || !C.isReactor(p) || !Object.hasOwn(C.REACTOR_GRADES, g)) return;
+      // The mirrored and the vertically mirrored reactors take the same density while the symmetry is on, as the other edits do (editSel,
+      // paintPartById; regression review 2026-12-05).
+      const vt = st.vmirror && p.vt != null ? ship.parts.find(q => q.id === p.vt) : null, peers = new Set([p, st.mirror ? twinOfItem('parts', p) : null, vt, vt && st.mirror ? twinOfItem('parts', vt) : null].filter(q => q && C.isReactor(q)));
+      mutate(`反応炉の出力密度を${C.REACTOR_GRADES[g].name}に`, () => { for (const q of peers) { if (g === C.REACTOR_GRADE_DEFAULT) delete q.reactorGrade; else q.reactorGrade = g; } }, 'view');
+      renderPanelInfo(); return;
+    }
     if ('shipclass' in t.dataset) {
       const c = C.SHIP_CLASSES.find(c => c.id === t.value); if (!c) return;
       mutate(`艦種を${c.name}に`, () => { ship.shipClass = c.id; }, 'view'); renderPanel();
@@ -4913,14 +4951,7 @@ function bind() {
     else if (b.id === 'btnCopy') { const ta = $('#ioText'); try { await navigator.clipboard.writeText(ta.value); toast('コピーしました'); } catch (err) { ta.focus(); ta.select(); toast('選択しました。コピーしてください'); } }
     else if (b.id === 'btnImportText') importText($('#ioText').value);
     else if (b.id === 'btnShowImport') { $('#ioText').value = ''; $('#ioBox').hidden = false; $('#ioText').focus(); }
-    else if (b.id === 'btnSample') { closeSheet(); openExample('venator'); }
-    else if (b.dataset.newhull) {
-      const P = C.HULLS[b.dataset.newhull], s = C.newShip(Object.assign({}, P), '新設計艦');
-      C.ensurePrimaryHull?.(s,{newDesign:true});
-      C.enableSurfaceMode(s,true,{report:false});
-      s.surfaces.compatAllowed=false;
-      setShip(s,{newDesign:true}); closeSheet();selectInitialHull();renderPanel(); toast(`${P.name}の白紙の船体を用意しました`);
-    }
+    else if (b.dataset.newhull) { openBlankDesign(b.dataset.newhull); closeSheet(); }
     else if (b.dataset.load) loadSaved(b.dataset.load);
     else if (b.dataset.exopen) { closeSheet(); openExample(b.dataset.exopen); }
     else if (b.dataset.excopy) { b.disabled = true; try { const where = await LocalExamples.copy(b.dataset.excopy); toast(where === 'cloud' ? '作例を複製して保存しました（あなたのアカウント）' : '作例を複製して保存しました（この端末）'); } catch (err) { toast('複製できませんでした：' + esc(err.message || '')); } renderSaves(); }
@@ -5092,7 +5123,7 @@ function designUISymmetryHTML(editing=false){
 function designUIHatchesHTML(hatches){
  return `<section data-design-hatch-controls><h4>${esc(T('航空ハッチ'))}</h4>${hatches.map(h=>{
   const bay=ship.parts.find(p=>p.id===h.bay),sliding=C.isSlidingHatch(ship,h),face=C.AVIATION_SURFACE_FACES[h.face]||h.face||'';
-  return `<div class="bay-control"><b>${esc(bay?C.partLabel(bay):'#'+h.id)} · ${esc(T(face))}</b><p class="note">${esc(T('スライド扉の開き'))} ${Math.round((h.open??0)*100)}%</p><div class="design-info-actions">${sliding?`<button type="button" class="btn sm" data-design-hatch-id="${h.id}" data-design-hatch-action="open" ${h.open>=1?'disabled':''}>${esc(T('開く'))}</button><button type="button" class="btn sm ghost" data-design-hatch-id="${h.id}" data-design-hatch-action="close" ${h.open<=0?'disabled':''}>${esc(T('閉じる'))}</button>`:''}${bay?`<button type="button" class="btn sm ghost" data-design-hatch-id="${h.id}" data-design-hatch-action="edit">${esc(T('航空区画を編集'))}</button>`:''}</div></div>`;
+  return `<div class="bay-control"><b>${esc(bay?C.partLabel(bay):'#'+h.id)} · ${esc(T(face))}</b><p class="note">${esc(T('スライド扉の開き'))} ${Math.round((h.open??0)*100)}%</p><div class="design-info-actions">${sliding?`<button type="button" class="btn sm" data-design-hatch-id="${h.id}" data-design-hatch-action="open" ${h.open>=1?'disabled':''}>${esc(T('開く'))}</button><button type="button" class="btn sm ghost" data-design-hatch-id="${h.id}" data-design-hatch-action="close" ${h.open<=0?'disabled':''}>${esc(T('閉じる'))}</button>`:''}${bay?`<button type="button" class="btn sm ghost" data-design-hatch-id="${h.id}" data-design-hatch-action="edit">${esc(T('格納庫を編集'))}</button>`:''}</div></div>`;
  }).join('')}</section>`;
 }
 function designUIHatchAction(id,action){
@@ -5122,6 +5153,7 @@ function designUIInfoPanel(){
  if(info&&Number.isFinite(info.materialVolume))add('体積',num(info.materialVolume,3)+' m³');
  if(info&&Number.isFinite(info.materialMass))add('質量',fMass(info.materialMass));
  if(part.placement?.pendingGeometry)add('接続状態',T('計算中'));else if(part.placement?.validationFailed)add('接続状態',T('計算失敗'));else if(info)add('接続状態',T(info.floating||part._placementError||part.placement?.repairRequired?'未接続':'接続済み'));
+ {const placed=current?(S.floatingPlacedWith||[]).filter(x=>x.owner?.list===(fit?'fits':'parts')&&x.owner.id===part.id):[];if(placed.length)add('付属の区画',T('浮いている')+' '+placed.length+'（'+[...new Set(placed.map(x=>x.kind))].join('・')+'）');}/* E-9 2026-12-05 a nozzle selected from the floating warning shows its floating machinery path */
  const stage=part.placement?.validationFailed?'failed':part.placement?.pendingGeometry?'pending':current?'current':'pending';
  const editable=designEntityEditable(ref.list,part),struct=editable&&ref.list==='parts'&&C.isStructuralPart(part),hatches=struct&&C.isHullStructure?.(part)?ship.hatches.filter(h=>h.hullOwner===part.id&&h.portal):[];
  box.innerHTML=`<div class="design-info-head"><h3>${esc(T(fit?(C.FITS[part.k]?.name||part.k):C.partLabel(part)))}${selN()>1?` <small>(${selN()})</small>`:''}</h3><button type="button" class="btn sm ghost" data-design-info-close aria-label="情報を閉じる">閉じる</button></div><dl data-info-values>${rows.join('')}</dl><p class="note" role="status">${esc(T(stage==='failed'?'計算失敗':stage==='pending'?'形状・性能を計算中':'最新確定'))}</p><div class="design-info-actions">${editable?'<button type="button" class="btn primary" data-design-info-edit>編集</button><button type="button" class="btn ghost" data-design-info-duplicate>複製</button><button type="button" class="btn ghost danger" data-design-info-delete>削除</button><button type="button" class="btn ghost" data-design-selection-multi aria-pressed="'+(st.editTool==='multi')+'">複数</button>':''}${struct?'<button type="button" class="btn" data-design-here>ここに構造物を追加</button>':''}${ref.trench?'<button type="button" class="btn" data-design-trench-edit>外装に切り替えて砲群を編集</button>':''}</div>${hatches.length?designUIHatchesHTML(hatches):''}`;
@@ -5702,12 +5734,12 @@ function collectSources() {
 function start(hot) {
   $('#tabs').innerHTML = TABS.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="false" class="tab-${k}">${l}</button>`).join('');
   $('#newHulls').innerHTML = Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-newhull="${k}">${silhouette(v)}<span>${v.name}</span></button>`).join('');
-  $('#refGrid').innerHTML = [...exampleList(false), ...exampleList(true)].map(e => `<button class="btn" data-reference="${e.key}">${esc(e.name)}<small>${esc(e.side)} · ${esc(exampleLine(e))}</small></button>`).join('');
+  $('#refGrid').innerHTML = [...exampleList(false), ...exampleList(true)].map(e => `<button class="btn" data-reference="${e.key}">${esc(e.name)}<small>${esc(e.side)} · ${esc(exampleLine(e))}</small></button>`).join('') || '<p class="muted">配置見本はまだありません。</p>'/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the catalogue is empty until the user's designs come in */;
   restoreRenderer(false,false);bindRendering();
   bindDesignUI();bind();bindEngineering();bindWing();bindRealism();bindReference();bindAviation();bindFleet();bindSurface();bindPlanCuts();bindLayout();bindSolidCuts();bindVertexEdit();bindUserParts();bindImport();bindTitle();bindTutorial();bindTrial();bindMulti();bindEdit();bindInspBar();bindDockToggle();bindShot();bindVoyage();bindRail();bindPalette();bindPlacementRepeat();bindSound();
   if (hot && hot.ui) { for (const k of ['tab', 'part', 'partTool', 'mirror', 'view', 'coded', 'fit', 'bridge', 'bridgeMode', 'bridgeEquipment', 'equipmentId', 'group', 'ped', 'batteryCaliber', 'batteryGuns']) if (hot.ui[k] != null) st[k] = hot.ui[k]; }
   st.fit=C.canonicalWeaponKind?.(st.fit)||st.fit;
-  if(!BRIDGES.includes(st.bridge))st.bridge='podBridge';
+  if(!BRIDGES.includes(st.bridge))st.bridge='brT';
   if(!['body','windows'].includes(st.bridgeMode))st.bridgeMode='body';
   if(!Object.hasOwn(C.EQUIPMENT,st.bridgeEquipment)||C.EQUIPMENT[st.bridgeEquipment].group!=='bridge')st.bridgeEquipment='isdBridge';
   if(!Object.hasOwn(C.EQUIPMENT,st.equipmentId)||C.EQUIPMENT[st.equipmentId].group==='bridge')st.equipmentId=null;
@@ -5734,7 +5766,7 @@ function start(hot) {
   engineStart.then(async mode => {
     engineHello(mode); boot?.step('engine', 'done'); titleStatus();
     let downloads=null,preparation=null;
-    const preparationStatus=()=>{const el=document.getElementById('preloadStatus');if(!el)return;const labels=[];if(downloads&&downloads.phase==='downloading')labels.push(`作例データを取得中 ${downloads.ready} / ${downloads.total}`);if(preparation&&!['unavailable','stopped'].includes(preparation.phase))labels.push(preparation.phase==='complete'&&!preparation.failed?'保存した設計と作例の準備が完了しました':preparation.phase==='complete'?`保存した設計と作例を準備しました ${preparation.ready} / ${preparation.total}`:`保存した設計と作例を準備中 ${preparation.ready} / ${preparation.total}`);el.hidden=!labels.length;el.replaceChildren(...labels.flatMap((label,i)=>{const span=document.createElement('span');span.textContent=label;return i?[document.createTextNode(' · '),span]:[span];}));};
+    const preparationStatus=()=>{const el=document.getElementById('preloadStatus');if(!el)return;const labels=[];if(downloads&&downloads.phase==='downloading')labels.push(`作例データを取得中 ${downloads.ready} / ${downloads.total}`);if(preparation&&!['unavailable','stopped'].includes(preparation.phase)&&preparation.total>0/* 2026-12-05 regression review: nothing to prepare (no saved design, no example) shows no「準備中 0 / 0」 */)labels.push(preparation.phase==='complete'&&!preparation.failed?'保存した設計と作例の準備が完了しました':preparation.phase==='complete'?`保存した設計と作例を準備しました ${preparation.ready} / ${preparation.total}`:`保存した設計と作例を準備中 ${preparation.ready} / ${preparation.total}`);el.hidden=!labels.length;el.replaceChildren(...labels.flatMap((label,i)=>{const span=document.createElement('span');span.textContent=label;return i?[document.createTextNode(' · '),span]:[span];}));};
     if(window.KSAssetCache){window.KSAssetDownloads?.stop();window.KSAssetDownloads=KSAssetCache.preloadAssets({assets:[...Object.values(YardFleetData.blueprints||{}),...Object.values(YardFleetData.designs).map(e=>e.model?.preparedBlueprint)].filter(Boolean),onProgress:s=>{downloads=s;window.dispatchEvent(new CustomEvent('ks-download-progress',{detail:s}));preparationStatus();}});window.KSAssetDownloads.done.then(()=>LocalExamples.seed()).catch(()=>{});}
     if(mode==='worker'&&boot?.createBackgroundWorker&&window.KSAssetCache){
       window.KSPreload?.stop();
@@ -5752,19 +5784,14 @@ function start(hot) {
   // player has not selected. Continue starts its preparation when requested.
   if (draft) { boot?.step('draft', 'skip'); setShip(draft, {keepHistory: true,deferPreparation:!!(boot||hot?.title)}); }
   else boot?.step('draft', 'skip');
-  if (boot || hot?.title) showTitle(); else if (!draft) openExample('venator');
+  if (boot || hot?.title) showTitle(); else if (!draft) openBlankDesign()/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): a blank hull (it opened the Venator example) */;
 }
 
 // ---------- title screen ----------
 // The examples are listed by class, size and purpose only.
 const EXAMPLE_PURPOSE = {venator: '艦隊戦・艦載機運用', imperial: '艦隊主力・星系制圧', imperial2: '艦隊主力・重砲撃戦', executor: '艦隊旗艦・指揮', cr90: '護衛・高速輸送', dreadnaught: '艦隊戦・護衛', gozanti: '輸送・護衛', gr75: '物資輸送', heraklon: '貨物・旅客輸送', lucrehulk: 'ドロイド軍の司令・母艦', munificent: '通信中継・艦隊戦', nebulonb: '船団護衛', providence: '艦隊旗艦・艦載機運用', recusant: '艦隊戦', reptransport: '兵員・物資輸送', mc80home: '艦隊旗艦・イオン砲と艦載機', mc80liberty: '主力・イオン砲戦', mc75: '旗艦・イオン砲戦', providenceDn: '艦隊旗艦・強襲揚陸', recusantDn: '重砲撃戦', mc30c: '雷撃・近距離砲戦', mandator2: '艦隊旗艦・重砲撃戦', acclamator: '強襲揚陸・兵員輸送', arquitens: '護衛・哨戒', hammerhead: '護衛・武装輸送・体当たり', onager: '長距離砲撃・攻城（超兵器）', subjugator: 'ハイパーイオン砲で艦隊を無力化・撃滅'};
+// 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the built-in Venator, Imperial I and Executor are gone with every other example; the list is the catalogue's.
 const EXAMPLES = [
-  ...[
-    {key: 'venator', name: 'ヴェネター級', len: 1137, side: '銀河共和国'},
-    {key: 'imperial', name: 'インペリアルI級', len: 1600, side: '銀河帝国'},
-    {key: 'executor', name: 'エグゼクター級', len: 19000, side: '銀河帝国'},
-  ].filter(e => !Object.hasOwn(C.SHIP_EXAMPLES, e.key)),
-  // Ships measured from attached models (src/ships/*.js).
   ...Object.values(C.SHIP_EXAMPLES).map(d => ({key: d.key, name: d.name, len: d.length, role: d.role, side: d.side, craft: !!d.craft})),
 ].map(e => ({...e, purpose: EXAMPLE_PURPOSE[e.key] || e.role || ''}));
 // v21 Example craft (starfighters, small craft) are listed apart from the ships, once craft are open in the designer.
@@ -5865,8 +5892,8 @@ function titleLoadHTML() {
   <h3>保存した設計</h3><ul class="saves" id="titleSaves"><li class="muted">一覧を確認中…</li></ul>
   <h3>ファイル・文字列</h3><div class="iorow"><label class="btn file-btn">設計図ファイル（.json）を選ぶ<input type="file" data-title-file accept=".json,application/json"></label></div>
   <details class="trench-editor"><summary>設計図の文字列を貼り付ける</summary><textarea data-title-text spellcheck="false" aria-label="設計図の文字列"></textarea><button type="button" class="btn sm primary" data-title-import>この文字列を読み込む</button></details>
-  <h3>配置見本</h3>${grid(exampleList(false))}${crafts.length ? `<h3>小型機の見本（スターファイター・小型艇）</h3>${grid(crafts)}` : ''}
-  <p class="note">見本は全区画を編集できます。大型艦は準備に時間がかかります。</p>`;
+  <h3>配置見本</h3>${grid(exampleList(false)) || '<p class="muted">配置見本はまだありません。</p>'/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the catalogue is empty until the user's designs come in */}${crafts.length ? `<h3>小型機の見本（スターファイター・小型艇）</h3>${grid(crafts)}` : ''}
+  ${EXAMPLES.length ? '<p class="note">見本は全区画を編集できます。大型艦は準備に時間がかかります。</p>' : ''}`;
 }
 // Patrol: one ship flown through a system — the design on the board, a saved
 // design or one of the examples.
@@ -6574,9 +6601,13 @@ function wingControls(p){
   if(p.form!=='mesh')h+=`<button type="button" class="btn sm" data-meshconvert>翼の形を頂点編集できる形に変換</button>`;
   return h+`<p class="note">翼の形は「編集」タブの頂点編集で変えられます。蓄電池や構造維持装置などは翼内に配置できます。</p></div>`;
 }
+// E-11 (2026-12-05) what the part does is set here, not by its name: communications gear (no sensing, no tracking channel) and a
+// droid control computer (it directs squadrons by its volume) are marks on the part.
 function sensorBandControls(p){
+  if(p.k==='command')return `<div class="pgroup"><h4>指揮区画の働き</h4>${seg('cmdrole',[['crew','指揮室'],['droid','ドロイド制御コンピューター']],p.droidControl===true?'droid':'crew')}<p class="note">ドロイド制御コンピューターは、容積に応じて多くの航空隊を管制します（名前では決まりません）。</p></div>`;
   if(p.k!=='sensor'&&p.k!=='scanner')return '';
-  return `<div class="pgroup"><h4>センサーの帯域</h4>${seg('sensband',Object.entries(C.SENSOR_BANDS),p.band||'multi')}<p class="note">多帯域は全帯域に広く、専用センサーはその帯域に強く働きます。ニュートリノは受動センサーだけが捉え、能動センサー（レーダー）は反射断面で探知します。</p></div>`;
+  const use=C.isTractorControl(p)?'':`<div class="pgroup"><h4>センサーの働き</h4>${seg('sensuse',[['track','索敵・追跡'],['comms','通信のみ']],p.comms===true?'comms':'track')}<p class="note">通信のみの機器は、探知・追跡（迎撃の管制枠）に数えません。航空隊の管制には数えます（名前では決まりません）。</p></div>`;
+  return use+`<div class="pgroup"><h4>センサーの帯域</h4>${seg('sensband',Object.entries(C.SENSOR_BANDS),p.band||'multi')}<p class="note">多帯域は全帯域に広く、専用センサーはその帯域に強く働きます。ニュートリノは受動センサーだけが捉え、能動センサー（レーダー）は反射断面で探知します。</p></div>`;
 }
 // The designer's signature figures (heat card): what the ship radiates at the chosen load, by band (SENS-001),
 // with the S-foils stowed if it has any, and its sensor suite (SENS-002).
@@ -6646,6 +6677,8 @@ function bindWing(){
     }
     if(d.foilaxis){mutate('Sフォイルの回転軸',()=>editSel(p=>{if(C.isFoil(p))p.wing.axis=d.foilaxis;}),'parts');refreshFoilEditor();renderPanel();return;}
     if(d.foilview){foilPreview(d.foilview==='stow');renderPanel();return;}
+    if(d.sensuse){mutate('センサーの働き',()=>editSel(p=>{if((p.k==='sensor'||p.k==='scanner')&&!C.isTractorControl(p)){if(d.sensuse==='comms')p.comms=true;else delete p.comms;}}),'parts');renderPanel();return;}
+    if(d.cmdrole){mutate('指揮区画の働き',()=>editSel(p=>{if(p.k==='command'){if(d.cmdrole==='droid')p.droidControl=true;else delete p.droidControl;}}),'parts');renderPanel();return;}
     if(d.sensband){mutate('センサーの帯域',()=>editSel(p=>{if(p.k==='sensor'||p.k==='scanner'){if(d.sensband==='multi')delete p.band;else p.band=d.sensband;}}),'parts');renderPanel();return;}
   });
   $('#panel').addEventListener('keydown',e=>{
@@ -6709,10 +6742,10 @@ function systemsHTML(){
   const rs=ship.parts.filter(C.isReactor),nozzles=ship.parts.filter(p=>p.k==='engine'),owners=C.propulsionOwners?C.propulsionOwners(ship):nozzles.filter(p=>engineConnectionOwner(p)===p),S0=S;
   const ownerRow=e=>{const physical=transmissionForUI()?.engines?.[e.id],broken=physical?!physical.connected:!C.reactorFor(ship,e),outlets=e.k==='engineCore'?nozzles.filter(n=>n.machineryId===e.id):[];return `<button class="engine-row${broken?' neg':''}" data-goto="${e.id}"><span>↳ ${esc(C.partLabel(e))} #${e.id}</span><b>${broken?'給電元を点検':fW(engineSourceInput(engineSpecForUI(e)))}</b></button>${outlets.map(n=>{const path=driveForUI()?.engines?.[n.id];return `<button class="engine-row${path&&!path.connected?' neg':''}" data-goto="${n.id}"><span>　↳ ノズル #${n.id}</span><b>${path?.connected?fW(path.capacityW):'動力未接続'}</b></button>`;}).join('')}`;};
   return `<div class="flow-intro"><span class="eyebrow">ENGINEERING / 03</span><h3>機関本体とノズルを接続する</h3><p>反応炉から機関への配電は自動接続されます。独立した配電区画は不要です。機関本体 → 動力伝達路 → ノズル。内部機関は独立して配置し、一つの機関から複数のノズルを駆動できます。外部機関は本体とノズルが一体です。</p><button class="btn primary" data-internal>内部を透視する</button></div>
-  <h4>動力の接続</h4>${rs.map(r=>`<div class="system-card"><button class="system-title" data-goto="${r.id}"><i style="background:${rgb(C.PARTS[r.k].col)}"></i>${esc(C.partLabel(r))} #${r.id}<span>${fW(C.reactorPower(r))}</span></button>${owners.filter(e=>C.reactorFor(ship,e)?.id===r.id).map(ownerRow).join('')||'<p class="note">接続された機関はありません。</p>'}</div>`).join('')||'<p class="note">先に主反応炉か補助反応炉を配置してください。</p>'}
+  <h4>動力の接続</h4>${rs.map(r=>`<div class="system-card"><button class="system-title" data-goto="${r.id}"><i style="background:${rgb(C.PARTS[r.k].col)}"></i>${esc(C.partLabel(r))} #${r.id}<span>${fW(C.reactorPower(r))}</span></button>${owners.filter(e=>C.reactorFor(ship,e)?.id===r.id).map(ownerRow).join('')||'<p class="note">接続された機関はありません。</p>'}</div>`).join('')||'<p class="note">先に反応炉を配置してください。</p>'}
   ${owners.filter(e=>!C.reactorFor(ship,e)).map(ownerRow).join('')}${nozzles.filter(n=>!engineConnectionOwner(n)).map(n=>`<button class="engine-row neg" data-goto="${n.id}">機関未接続のノズル #${n.id}</button>`).join('')}
   ${engineTransmissionSystemsHTML()}${engineDriveSystemsHTML()}${propulsionFiguresHTML()}${heatHTML()}
-  ${S0?`<h4>区画の能力</h4><dl class="engineering-stats">${[['機関・推進経路の占有',ja(S0.engineVolume)+' m³'],['反応物貯蔵',ja(S0.fuelVolume)+' m³'],['通常航行の航続',Number.isFinite(S0.fuelHours)?S0.fuelHours.toFixed(1)+' 時間':'—'],['反応物供給能力',fPct(S0.supplyRatio)],['慣性制御 対応質量',fMass(S0.inertialSupport)],['構造維持 対応質量',fMass(S0.integritySupport)],['リパルサーリフト 支持質量（自動）',fMass(S0.repulsorSupport)],['航空整備',num(S0.serviceCapacity)+' 機分'],['貨物容量',fMass(S0.cargoCapacity)]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p class="note">航続は通常航行で実際に発電する電力と炉の変換損失から算出します。戦闘中の燃料消費も実発電量に従います。</p>`:''}`;
+  ${S0?`<h4>区画の能力</h4><dl class="engineering-stats">${[['機関・推進経路の占有',ja(S0.engineVolume)+' m³'],['ハイパーマター貯蔵',ja(S0.fuelVolume)+' m³'],['通常航行の航続',Number.isFinite(S0.fuelHours)?S0.fuelHours.toFixed(S0.fuelHours<1?2:1)+' 時間':'—'],['慣性制御 対応質量',fMass(S0.inertialSupport)],['構造維持 対応質量',fMass(S0.integritySupport)],['リパルサーリフト 支持質量（自動）',fMass(S0.repulsorSupport)],['格納庫の整備・補給',num(S0.serviceCapacity)+' 機分'],['貨物容量',fMass(S0.cargoCapacity)]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p class="note">航続は通常航行で実際に発電する電力と炉の変換損失から算出します。戦闘中の燃料消費も実発電量に従います。</p>`:''}`;
 }
 function bindEngineering(){
   $('#panel').addEventListener('change',e=>{const t=e.target;if(t.dataset.nozzleAppearance){changeNozzleAppearance(t.value,t.dataset.nozzleAppearance==='selected');return;}if(trenchArmamentInput(t))return;if('engineMachinery'in t.dataset){if(t.dataset.engineMachineryNew==='1'){if(t.value==='auto')delete st.newEngineCoreId;else st.newEngineCoreId=Number(t.value)||0;updateHint();renderPanel();}else engineMachineryAction(t.value);return;}if(t.dataset.engineField)engineSpecAction(t.dataset.engineField,t.value,t.dataset.engineNew==='1');});
@@ -6856,7 +6889,7 @@ function partEditor(){
   // PLAN-013: free-form structures are edited by their vertices; others can be converted.
   if(C.isShapePart(p)&&p.form==='mesh'&&p.mesh)html+=st.ve.target?.kind==='struct'&&st.ve.target.id===p.id?vertexPanelHTML():`<div class="pgroup"><h4>頂点編集</h4><button class="btn" data-veopen>頂点を編集する</button><p class="note">頂点 ${p.mesh.v.length}・面 ${p.mesh.f.length}。前後・上下・左右（X/Y/Z）に頂点を動かせます。${p.imported?'外部ファイルから取り込んだ構造形状です（機能は持ちません）。':''}</p></div>`;
   else if(C.isShapePart(p)&&p.form!=='reference')html+=`<div class="pgroup"><h4>頂点編集</h4><button class="btn" data-meshconvert>頂点編集できる形に変換</button><p class="note">今の外形を頂点と面に置き換え、上下（Y）を含む3方向に頂点を動かせるようにします。元の形の寸法パラメータは使えなくなります（元に戻すで戻せます）。</p></div>`;
-  if(p.k==='struct')html+=`<div class="pgroup"><h4>構造物のスキン</h4>${seg('partskin',[['armor','装甲板'],['service','整備機器'],['plain','追加模様なし']],p.skin||'armor')}<p class="note">スキンは外板の模様です。指揮所が必要なら艦橋ポッドを壁に取り付けます。</p><label>構造物の塗色 <input type="color" data-partpaint value="${p.paint||'#ced2d6'}"></label></div>`;
+  if(p.k==='struct')html+=`<div class="pgroup"><h4>構造物のスキン</h4>${seg('partskin',[['armor','装甲板'],['service','整備機器'],['plain','追加模様なし']],p.skin||'armor')}<p class="note">スキンは外板の模様です。指揮所が必要なら、艦内に指揮所を置くか、艦橋を設置します。</p><label>構造物の塗色 <input type="color" data-partpaint value="${p.paint||'#ced2d6'}"></label></div>`;
   if(C.PARTS[p.k].shape==='cyl'&&!C.PARTS[p.k].fixed)html+=`<div class="sliders">${metreSlider('cylLength','筒の長さ',p.length||C.partDims(p).l,.1,Math.max(p.length||C.partDims(p).l,p.k==='hyper'?C.DESIGN_LIMITS.partSize:Math.min(C.DESIGN_LIMITS.partSize,C.designEnvelope(ship).L)))}</div>`;
   if(C.isInternal(p)&&C.PARTS[p.k].shape==='cube'&&!ship.hatches.some(h=>h.bay===p.id)&&!['flight','dock'].includes(p.airRole))html+=`<div class="pgroup blueprint-card"><label><input type="checkbox" data-autofit ${p.autoFit!==false?'checked':''}> 干渉時に容積を保って自動統合</label><p class="note">近くの区画と用途・必要容積を分けたまま統合し、空き空間に形を組み替えます。指定した位置・寸法は基準形状として保持します。</p></div>`;
   if(p._packingGroup)html+=packingInfoHTML(p);
@@ -6867,7 +6900,7 @@ function partEditor(){
   if(p.k==='hangar')html+=aviationPartHTML(p);
   if(C.isShapePart(p)&&p.form==='arc')html+=`<div class="pgroup"><h4>環状船体の空洞と開き</h4>${[['arcInner','内径の比率',(p.arcInner??.65)*100,5,95],['arcStart','円弧の開始角',p.arcStart??30,-180,180],['arcSweep','円弧の角度',p.arcSweep??300,5,360]].map(([k,n,v,lo,hi])=>`<label>${n}<input type="number" data-arc="${k}" value="${v}" min="${lo}" max="${hi}" step="1"></label>`).join('')}<p class="note">360°で閉じた環。0°は艦首側です。内径を広げると船内容積と質量が減ります。</p></div>`;
   if(p.k!=='struct')html+=`<div class="pgroup" data-part-color><h4>部品の色</h4><label>部品の色 <input type="color" data-partpaint value="${p.paint||'#a4acb4'}"></label>${p.paint?'<button type="button" class="btn sm ghost" data-partpaintclear>標準の色に戻す</button>':''}</div>`;
-  if(p.k==='struct')html+=`<div class="pgroup"><label><input type="checkbox" data-bands ${p.bands?.length?'checked':''}> 青色の識別帯</label><p class="note">構造物の塗装です。艦橋ポッドや指揮区画は追加しません。</p></div>`;
+  if(p.k==='struct')html+=`<div class="pgroup"><label><input type="checkbox" data-bands ${p.bands?.length?'checked':''}> 青色の識別帯</label><p class="note">構造物の塗装です。指揮所は追加しません。</p></div>`;
   return html;
 }
 function bindRealism(){
@@ -6935,7 +6968,7 @@ function referencePanel(panel){
   const selectedSpec=activeEquipment();if(st.partTool==='place'&&selectedSpec)panel.insertAdjacentHTML('beforeend',equipmentInfo(selectedSpec));
   const p=selItem();if(p&&st.sel.list==='parts'&&C.parametricEngine(p))panel.insertAdjacentHTML('beforeend',equipmentInfo(C.equipmentSpec(p),p));
   if(p&&st.sel.list==='parts'&&p.skinAsset&&!C.parametricEngine(p))panel.insertAdjacentHTML('beforeend',`<div class="pgroup"><h4>外形の編集</h4><p class="note">寸法と位置を編集できます。基本形状に切り替えると、外形を構造・ノズルの形状設定で作れます。</p><button class="btn sm" data-removeskin>基本形状へ変更する</button></div>`);
-  if((p&&st.sel?.list==='parts'&&C.isReactor(p))||(st.partTool==='place'&&!selectedSpec&&C.isReactor({k:st.part})))panel.insertAdjacentHTML('beforeend','<div class="pgroup blueprint-card"><h4>炉の大きさと発電出力</h4><p>出力は実際に使える炉の体積に比例します。主炉と補助炉は、同じ実体積なら同じ出力です。</p><p class="note">球全体を使える配置では、直径2倍で出力8倍。大きくするか炉を追加すると出力が増えます。補助炉は船体外の部分を除いて計算します。ほかの区画との干渉で停止した炉は発電しません。</p></div>');
+  if((p&&st.sel?.list==='parts'&&C.isReactor(p))||(st.partTool==='place'&&!selectedSpec&&C.isReactor({k:st.part})))panel.insertAdjacentHTML('beforeend','<div class="pgroup blueprint-card"><h4>炉の大きさと発電出力</h4><p>出力は実際に使える炉の体積と、炉ごとに選ぶ出力密度（標準 1 m³ あたり 1.22e18 W・中出力 1e18・低出力 8e17）に比例します。</p><p class="note">球全体を使える配置では、直径2倍で出力8倍。大きくするか炉を追加すると出力が増えます。船体の内側に切り詰める炉（旧版の補助反応炉）は船体外の部分を除いて計算します。ほかの区画との干渉で停止した炉は発電しません。</p></div>');
   if(p&&st.sel.list==='parts'&&['hyper','shield','localShield'].includes(p.k))panel.insertAdjacentHTML('beforeend',`<div class="pgroup blueprint-card"><h4>寸法と性能</h4><p class="note">${p.k==='hyper'?'有効容量は船内で使える装置の体積です。艦全体の容量と質量から主機クラスを計算します。装置を大きくするとクラスは小さくなり、艦が重くなると大きくなります。':'シールドの出力と蓄積容量は、使える発生器の体積から共通の係数で計算します。実効防御には艦の表面積と給電も関係します。'}</p></div>`);
  }
  if(st.tab==='hull'&&hullEditorShip().hullSkin)panel.insertAdjacentHTML('afterbegin',`<div class="pgroup blueprint-card"><h4>外板の表示</h4><label class="field-label"><input type="checkbox" data-refhull ${hullEditorShip().hullSkin.enabled?'checked':''}>詳細な外板形状を表示</label><p class="note">船体の断面・トレンチ・切削に追従。外板形状と内部区画は独立しています。内部容量・構造強度は設計断面による近似です。</p></div>`);
@@ -7030,7 +7063,7 @@ function activeEquipment(){
 }
 function equipmentCard(id){
  const d=C.EQUIPMENT[id],on=activeEquipment()?.id===id;
- const spec=d.k==='engine'?d.engineStyle==='exposed'?'径・全長を変更 / 機関胴を外に露出':'独立した内部機関へ接続するノズル':d.k==='struct'?d.s.map(v=>num(v,1)).join(' × ')+' m · 指揮所を内蔵':'センサー・通信設備';
+ const spec=d.k==='engine'?d.engineStyle==='exposed'?'径・全長を変更 / 機関胴を外に露出':'独立した内部機関へ接続するノズル':d.k==='struct'?d.s.map(v=>num(v,1)).join(' × ')+' m · '+(d.fireControl>0?'砲塔 '+d.fireControl+' 基を管制':'指揮所を内蔵')/* 2026-12-04 a fire-control device (射撃管制装置（ISD 型）) */:'センサー・通信設備';
  return `<button type="button" class="part${on?' on':''}" data-equipment="${id}" aria-pressed="${on}"><i class="sw sh-${C.PARTS[d.k].shape}" style="background:${rgb(C.PARTS[d.k].col)}"></i><span class="pn">${esc(d.name)}</span><span class="pd">${spec}</span></button>`;
 }
 function pendingEngine(d){const p={id:-1,c:[0,0,0],dir:(st.engineDir||[-1,0,0]).slice(),...C.equipmentOptions(d.id),...st.engineSizes[d.id],...(d.engineStyle==='internal'?{machineryId:st.newEngineCoreId??0,nozzleAppearance:st.nozzleAppearance||'bell'}:{})};C.enforceEquipment(p);if(d.engineStyle==='exposed'){p.machineryOffsetM=(p.nozzleLength??C.partDims(p).l)/2;C.updateEngineSpec(p,{},ship);}if(d.engineStyle==='internal'){p.machineryId=st.newEngineCoreId??0;for(const key of ENGINE_SPEC_FIELDS)if(key!=='propulsionModelVersion')delete p[key];p.propulsionModelVersion=C.PROPULSION_MODEL_VERSION||1;}if(!st.engineSizes[d.id])st.engineSizes[d.id]={...engineSpecSnapshot(p),d:p.d,engineLength:p.engineLength,nozzleLength:p.nozzleLength};if(d.engineStyle==='internal'){p._autoEngineOwner=st.newEngineCoreId==null;bindPendingEngineOwner(p,null);}delete p.ratedInputW;delete p.machineryGradeId;return p;}
@@ -7097,7 +7130,7 @@ function bodyRoleHTML(p){const role=C.bridgeBodyRole(p);if(!role||st.sel?.list!=
 function bridgePanel(){
  const body=st.bridgeMode==='body',selected=selItem(),bodies=ship.parts.filter(p=>C.equipmentSpec(p)?.group==='bridge'||C.REFERENCE_ASSETS[p.skinAsset]?.kind==='bridge');
  const head='';
- if(!body)return head+`<div class="pgroup">${seg('bridgetool',[['place','ポッドを設置'],['adjust','調整'],['remove','撤去']],st.bridgeTool)}</div>${st.bridgeTool==='adjust'?fitEditor():''}<div class="fits">${BRIDGES.map(k=>fitBtn(k,st.bridge===k,'bridge')).join('')}</div><p class="note">インペリアル級艦橋の円筒形ポッドです。構造物の側面や前後の壁に取り付けると、その役割の指揮所になります。甲板と船体には置けません。ポッドの背後には指揮区画が確保されます。インペリアル級・ヴェネター級の艦橋本体は、ポッドを足さなくても艦橋として機能します。</p><button class="btn" data-commandroom>無窓式指揮室を配置する</button>`;
+ if(!body)return head+`<div class="pgroup">${seg('bridgetool',[['place','艦橋を設置'],['adjust','調整'],['remove','撤去']],st.bridgeTool)}</div>${st.bridgeTool==='adjust'?fitEditor():''}<div class="fits">${BRIDGES.map(k=>fitBtn(k,st.bridge===k,'bridge')).join('')}</div><p class="note">艦橋は甲板の上に置きます。内部は外形いっぱいの指揮所で、その容積に応じて同時に管制できる艦載機の中隊が増えます（${BRIDGES.map(k=>`${esc(C.FITS[k].name)} 約 ${num(Math.round(C.bridgeOutlineShare(k)*C.FITS[k].fm*C.FITS[k].wm*C.FITS[k].hm))} m³`).join('・')}）。</p><p class="note">大型統合艦橋（インペリアル級の艦橋本体）は「艦橋本体」から置けます。艦橋がなくても、艦内の指揮所で指揮できます。</p><button class="btn" data-commandroom>指揮所を配置する</button>`;
  return head+`<div class="pgroup">${seg('parttool',[['place','本体を配置'],['select','選択・調整'],['multi','複数選択'],['remove','撤去']],st.partTool)}</div><div class="parts">${Object.values(C.EQUIPMENT).filter(d=>d.group==='bridge').map(d=>equipmentCard(d.id)).join('')}</div>${st.partTool==='place'?equipmentInfo(C.EQUIPMENT[st.bridgeEquipment])+coordinateControls():(bodyRoleHTML(selected)+(partEditor()||'<p class="note">艦橋本体をタップするか下の一覧から選択してください。</p>'))}<div class="pgroup"><h4>配置済みの艦橋本体</h4><div class="plist">${bodies.map(p=>`<button class="chip${selected?.id===p.id?' on':''}" data-selpart="${p.id}">${esc(C.partLabel(p))}</button>`).join('')||'<p class="note">まだ配置されていません。</p>'}</div></div><button class="btn" data-custombridge>構造パーツから艦橋を組む</button>`;
 }
 
@@ -7191,8 +7224,9 @@ function broadsideBatteryControls(){return '';}
 function changeBroadsideBattery(){return false;}
 function turretCompartmentHTML(f){
  const d=C.fitSpec(f),fed=!!d.gunRule&&d.gunRule.kind!=='laser'/* 2026-11-29 stage 1b: a turbolaser's or ion cannon's room is only a box that takes room */,c=C.weaponChargeSpec(f),ready=!!S&&(typeof eng==='undefined'||eng.gen===eng.statsGen),measured=ready&&S.chargeInfo?.[f.id],q=measured||{required:c.targetVolume,plannedVolume:c.targetVolume*C.clamp(f.chargeScale??1,.25,4)},cap=measured?ship._capacitors?.parts?.find(p=>p.weaponId===f.id):null,depth=f.chargeDepth??(6*(f.scale||1)+4),pending=!measured||!!measured.allocationPending;
+ const capShape=p=>p.k==='gunTrunk'?' 砲下区画（円筒）直径 '+num(p.d,1)+' m × 長さ '+num(p.length,1)+' m':p.boxSize?' 船内区画 '+p.boxSize.map(v=>num(v,1)).join(' × ')+' m':'';
  const value=k=>q&&Number.isFinite(q[k])?num(q[k],1)+' m³':pending?'計算中…':'—',row=(label,key,actual=false)=>`<div><dt>${label}</dt><dd data-turret-volume="${key}">${actual&&pending?'計算中…':value(key)}</dd></div>`,inside=(q?.internalRequired??c.targetVolume)>1e-6;
- return `<div class="pgroup blueprint-card" data-turret-compartment><h4>砲室・充電装置</h4><p>${fed?`${fTT(c.boltTT)} × ${c.barrels} 門 = ${fTT(c.volleyTT)}（1 斉射分）`:`${fTT(c.boltTT)} × ${c.barrels} 門 × ${c.salvos} 斉射分 = ${fTT(c.volleyTT*c.salvos)}`}</p><dl class="engineering-stats">${row('充電装置の必要容積','required')}${row('確保する装置容積','plannedVolume')}${row('砲室の容積','housingVolume')}${row('船外の砲室容積','externalVolume')}${row('船内に埋まる砲室容積','embeddedVolume')}${row('砲室内に確保した装置','housingUsed')}${row('船内に追加する装置容積','internalRequired')}${row('船内に追加した装置容積','internalVolume',true)}${row('船内で占有する総容積','internalOccupiedVolume',true)}${row('装置の合計容積','volume',true)}</dl>${fed?`<p class="note" data-charge-room-inert>充電区画は艦内の場所を取るだけで、撃つ速さと溜める量には効きません（砲は 1 斉射分を溜め、反応炉の電力と砲塔の熱で撃ちます）。${cap?' 船内区画 '+cap.boxSize.map(v=>num(v,1)).join(' × ')+' m':''}</p>`:`<p>充電容量 ${pending?'計算中…':q?fPct(q.capacityRatio):'—'}${cap?' · 船内区画 '+cap.boxSize.map(v=>num(v,1)).join(' × ')+' m':''}</p>`}<div class="sliders">${fed?'':slider('chargeSalvos','蓄える斉射回数',c.salvos,1,20,1,c.salvos+' 回分')}${inside?slider('chargeDepth','装備面から内側への深さ',depth,1,180,1,fmtM(depth)):''}${slider('chargeScale','充電区画の容積',(f.chargeScale??1)*100,25,400,5,Math.round((f.chargeScale??1)*100)+'%')}</div>${cap?packingInfoHTML(cap):''}<p class="note">砲室全体を武装区画として使い、不足分だけ船内に装置を追加します。船体・構造物に埋まる砲室も船内の占有容積に含め、他の区画と重複利用しません。容量密度 ${num(C.CHARGE_TT_M3,2)} TT/m³。再充電の目安 ${ready&&S.rc?((d.cycle||1)/S.rc).toFixed(2)+' 秒':'給電なし'}。</p></div>`;
+ return `<div class="pgroup blueprint-card" data-turret-compartment><h4>砲室・充電装置</h4><p>${fed?`${fTT(c.boltTT)} × ${c.barrels} 門 = ${fTT(c.volleyTT)}（1 斉射分）`:`${fTT(c.boltTT)} × ${c.barrels} 門 × ${c.salvos} 斉射分 = ${fTT(c.volleyTT*c.salvos)}`}</p><dl class="engineering-stats">${row('充電装置の必要容積','required')}${row('確保する装置容積','plannedVolume')}${row('砲室の容積','housingVolume')}${row('船外の砲室容積','externalVolume')}${row('船内に埋まる砲室容積','embeddedVolume')}${row('砲室内に確保した装置','housingUsed')}${row('船内に追加する装置容積','internalRequired')}${row('船内に追加した装置容積','internalVolume',true)}${row('船内で占有する総容積','internalOccupiedVolume',true)}${row('装置の合計容積','volume',true)}</dl>${fed?`<p class="note" data-charge-room-inert>砲の下の区画は艦内の場所を取るだけで、撃つ速さと溜める量には効きません（砲は 1 斉射分を溜め、反応炉の電力と砲塔の熱で撃ちます）。${C.gunRoomless(f)?' この砲は 1 斉射 2.5 TT 未満のため、船内の区画を使いません。':''}${cap?capShape(cap):''}${measured?.trunkError?' <b class="ng">砲下区画がほかの区画に重なるか、船体の外に出ています。</b>':''}</p>`:`<p>充電容量 ${pending?'計算中…':q?fPct(q.capacityRatio):'—'}${cap?' ·'+capShape(cap):''}</p>`}<div class="sliders">${fed?'':slider('chargeSalvos','蓄える斉射回数',c.salvos,1,20,1,c.salvos+' 回分')}${''/* 2026-12-05: the depth slider (chargeDepth) is gone. Nothing reads the value any more: a gun's room is a cylinder from its underside, and a trench row's box never read it (additional review) *//* 2026-12-05 the cylinder under a gun starts at the gun's underside: no depth to set */}${C.gunRoomless(f)?''/* nothing inside to scale */:slider('chargeScale','充電区画の容積',(f.chargeScale??1)*100,25,400,5,Math.round((f.chargeScale??1)*100)+'%')}</div>${cap?packingInfoHTML(cap):''}<p class="note">砲室全体を武装区画として使い、不足分だけ船内に装置を追加します。船体・構造物に埋まる砲室も船内の占有容積に含め、他の区画と重複利用しません。容量密度 ${num(C.CHARGE_TT_M3,2)} TT/m³。再充電の目安 ${ready&&S.rc?((d.cycle||1)/S.rc).toFixed(2)+' 秒':'給電なし'}。</p></div>`;
 }
 function weaponMountControls(){
  const selected=st.sel?.list==='fits'?selItem():null,wall=C.weaponWallOnly?.(selected||curFit()),choices=wall?[['auto','舷側面に合わせる'],['trench','トレンチ内']]:[['auto','面に合わせる'],['top','上面に配置'],['bottom','下面に配置'],['trench','トレンチ内']],note=wall?'左右の舷側面に直接取り付けます。艦首・艦尾・甲板・船底には配置できません。砲室は壁に固定され、砲身と揺架だけが射界内で動きます。':'「面に合わせる」では斜めの面にも面の傾きに沿って傾けて据え付け、射界はその面の外向き半球になります。垂直に立てるときは「上面に配置」「下面に配置」。下面を選ぶと船底へ視点を切り替えます。船体・構造物の下面をタップして搭載。砲塔は下向き、充電装置は取付面の船内側に配置されます。射界は取付面の外向き半球です。「トレンチ内」では溝の床・内壁に局所固定し、外甲板へ移しません。';
@@ -7213,7 +7247,7 @@ function aviationSize(v){return num(Number.isFinite(v)?v:0,2);}
 const ROOM_REF_CRAFT=[['tie_ln','TIE/LN'],['xwing','Xウイング'],['vwing','Vウイング'],['laat','LAAT/i']];
 function aviationRoomHTML(a){
  const bays=ship.parts.filter(p=>p.k==='hangar'),flight=bays.filter(p=>['flight','dock'].includes(p.airRole)).length,eq=ROOM_REF_CRAFT.filter(([k])=>C.CRAFT_TYPES[k]).map(([k,n])=>`${n} 約 ${num(Math.floor(a.capacity/Math.max(.05,C.stowSize(C.craftDims(k)))))} 機`).join('・');
- return `<div class="aviation-budget"><span>格納容量（航空機・搭載艦・車両で共用）</span><strong>${aviationSize(a.capacity)} <small>サイズ</small></strong><p>格納・兼用区画 ${num(bays.length-flight)} · 発着・ドック区画 ${num(flight)}</p><p>航空管制 <b>${num(S?.airCtl||1)} 中隊</b>（同時に飛ばせる中隊の数。艦橋・指揮所・センサーと通信アレイで決まり、航空指揮ポッドで増えます）</p>${a.capacity>0?`<p class="note">目安：${eq}（機種ごとの格納サイズで割った数。実際の搭載は区画の内寸と出入口で決まります）</p>`:''}</div>`;
+ return `<div class="aviation-budget"><span>格納容量（航空機・搭載艦・車両で共用）</span><strong>${aviationSize(a.capacity)} <small>サイズ</small></strong><p>格納・兼用区画 ${num(bays.length-flight)} · 発着・ドック区画 ${num(flight)}</p><p>航空管制 <b>${num(S?.airCtl||1)} 中隊</b>（同時に飛ばせる中隊の数。艦橋・指揮所・センサーと通信アレイで決まり、指揮所と艦橋の容積に応じて増えます）</p>${a.capacity>0?`<p class="note">目安：${eq}（機種ごとの格納サイズで割った数。実際の搭載は区画の内寸と出入口で決まります）</p>`:''}</div>`;
 }
 // v20 Sizes and shapes: a craft is its type's official box; it fits a bay with STOW_GAP clear on every side.
 const CRAFT_SIDE_NAMES={empire:'銀河帝国',republic:'銀河共和国',cis:'独立星系連合',rebel:'反乱同盟',neutral:'汎用'};
@@ -7249,11 +7283,11 @@ function aviationSurfacesHTML(p){
  const names={none:'ハッチ化しない',open:'開放型',ray:'シールド'},contacts=C.aviationSurfaceContacts(ship,p),kept=p._packing?.retained??p._clip?.retained??1;
  // A bay left entirely in a cut-away space has no volume to open from.
  const outside=!contacts.some(q=>q.contact)&&kept<.05?'<p class="note neg keep">この区画はほぼ全体が船体の外（切り取った空間など）にあり、使える容積がありません。区画の一部が切り取った面の奥（船体の内側）に入るよう、位置か寸法を調整してください。</p>':'';
- return `<div class="aviation-surfaces"><h4>表面に接触した面の開口</h4><p class="note">航空区画を船体・外装の表面まで広げ、接触した面の方式を選びます。切り取った凹みの天井や壁に接した面も開口できます。開口は区画の位置と大きさに追従します。</p>${outside}${contacts.map(q=>`<div class="aviation-surface ${q.contact?'':'inactive'}"><label>${esc(q.label)}<select data-aviation-surface="${q.face}" data-aviation-bay="${p.id}" ${q.contact?'':'disabled'} aria-label="${esc(C.partLabel(p))} ${esc(q.label)}の開口方式"><option value="none" ${q.kind==='none'?'selected':''}>ハッチ化しない</option><option value="open" ${q.kind==='open'?'selected':''}>開放型</option><option value="ray" ${q.kind==='ray'?'selected':''}>シールド</option></select></label>${q.contact&&q.kind!=='none'?`<label class="note"><input type="checkbox" data-aviation-door="${q.face}" data-aviation-bay="${p.id}" ${ship.hatches.some(h=>h.bay===p.id&&h.face===q.face&&C.isSlidingHatch(ship,h))?'checked':''}> 装甲スライド扉を併設</label>`:''}<p class="note">${q.contact?'接触面積 '+num(q.area,1)+' m²':q.kind!=='none'?'未接触 · '+names[q.kind]+'の設定を保持。表面に再び接触すると開口が戻ります。':'船体・外装の表面に接触していません。区画の位置・寸法を調整すると選択できます。'}</p></div>`).join('')}</div>`;
+ return `<div class="aviation-surfaces"><h4>表面に接触した面の開口</h4><p class="note">格納庫を船体・外装の表面まで広げ、接触した面の方式を選びます。切り取った凹みの天井や壁に接した面も開口できます。開口は区画の位置と大きさに追従します。</p>${outside}${contacts.map(q=>`<div class="aviation-surface ${q.contact?'':'inactive'}"><label>${esc(q.label)}<select data-aviation-surface="${q.face}" data-aviation-bay="${p.id}" ${q.contact?'':'disabled'} aria-label="${esc(C.partLabel(p))} ${esc(q.label)}の開口方式"><option value="none" ${q.kind==='none'?'selected':''}>ハッチ化しない</option><option value="open" ${q.kind==='open'?'selected':''}>開放型</option><option value="ray" ${q.kind==='ray'?'selected':''}>シールド</option></select></label>${q.contact&&q.kind!=='none'?`<label class="note"><input type="checkbox" data-aviation-door="${q.face}" data-aviation-bay="${p.id}" ${ship.hatches.some(h=>h.bay===p.id&&h.face===q.face&&C.isSlidingHatch(ship,h))?'checked':''}> 装甲スライド扉を併設</label>`:''}<p class="note">${q.contact?'接触面積 '+num(q.area,1)+' m²':q.kind!=='none'?'未接触 · '+names[q.kind]+'の設定を保持。表面に再び接触すると開口が戻ります。':'船体・外装の表面に接触していません。区画の位置・寸法を調整すると選択できます。'}</p></div>`).join('')}</div>`;
 }
 function aviationPartHTML(p){
  if(!p||p.k!=='hangar')return '';
- return `<div class="pgroup blueprint-card aviation-part"><h4>航空区画の用途と容量</h4><label class="field-label">用途<select data-airrole>${Object.entries(C.AVIATION_ROLES).map(([k,n])=>`<option value="${k}" ${(p.airRole||'mixed')===k?'selected':''}>${n}</option>`).join('')}</select></label><p>この区画の容量 <b data-aviation-capacity="${p.id}">${aviationSize(C.hangarCapacity(p))} サイズ</b></p><p class="note">外殻内で使える実容積から計算します。格納・兼用区画を大きくすると容量が増え、飛行・移送甲板とドッキング区画は格納容量に含みません。機体・車両が入るかは区画の内寸（全長・全幅・高さ）で、発艦できるかは出入口の開口で決まります。</p>${ship.hatches.filter(h=>h.bay===p.id&&C.isSlidingHatch(ship,h)).map(aviationDoorHTML).join('')}${aviationSurfacesHTML(p)}</div>`;
+ return `<div class="pgroup blueprint-card aviation-part"><h4>格納庫の用途と容量</h4><label class="field-label">用途<select data-airrole>${Object.entries(C.AVIATION_ROLES).map(([k,n])=>`<option value="${k}" ${(p.airRole||'mixed')===k?'selected':''}>${n}</option>`).join('')}</select></label><p>この区画の容量 <b data-aviation-capacity="${p.id}">${aviationSize(C.hangarCapacity(p))} サイズ</b></p><p class="note">外殻内で使える実容積から計算します。格納・兼用区画を大きくすると容量が増え、飛行・移送甲板とドッキング区画は格納容量に含みません。機体・車両が入るかは区画の内寸（全長・全幅・高さ）で、発艦できるかは出入口の開口で決まります。</p>${ship.hatches.filter(h=>h.bay===p.id&&C.isSlidingHatch(ship,h)).map(aviationDoorHTML).join('')}${aviationSurfacesHTML(p)}</div>`;
 }
 function aviationDoorHTML(h){
  const p=ship.parts.find(p=>p.id===h.bay);if(!p)return '';const active=!!C.openingBounds(ship,h),face=C.aviationSurfaceContacts(ship,p).find(q=>q.face===h.face)?.label||h.face;
@@ -7471,7 +7505,7 @@ function paletteItems(){
  for(const d of Object.values(C.EQUIPMENT).filter(d=>!d.catalogHidden))out.push({type:'equipment',key:d.id,name:d.name,sub:d.group==='bridge'?'艦橋本体':C.GROUPS[d.group]||'',col:C.PARTS[d.k]?.col,shape:C.PARTS[d.k]?.shape,group:gname(d.group)});
  // v24 The craft weapons (固定式レーザー砲 and the rest) belong to the same catalogue.
  for(const k of (typeof weaponKeys==='function'?weaponKeys():WEAPONS.filter(k=>C.FITS[k]&&!C.FITS[k].catalogHidden)))out.push({type:'fit',key:k,name:C.FITS[k].name,sub:C.FITS[k].short||'',col:[214,120,90],shape:'fit',group:'武装'});
- for(const k of BRIDGES)if(C.FITS[k])out.push({type:'bridge',key:k,name:C.FITS[k].name,sub:'艦橋ポッド',col:[150,200,230],shape:'pod',group:CMD_LABEL});
+ for(const k of BRIDGES)if(C.FITS[k])out.push({type:'bridge',key:k,name:C.FITS[k].name,sub:'艦橋',col:[150,200,230],shape:'pod',group:CMD_LABEL});
  for(const t of userParts())out.push({type:'user',key:t.id,name:t.name,sub:upCat(t.category),col:[198,170,230],shape:'cube',group:'ユーザー部品'});
  return out;
 }
@@ -7586,7 +7620,11 @@ function designClipboardEditable(clipboard){
  return count>0;
 }
 function multiPaste(){
- const c=clipRead();if(!c||!(c.parts.length||c.fits.length)){toast('クリップボードは空です');return;}
+ let c=clipRead();if(!c||!(c.parts.length||c.fits.length)){toast('クリップボードは空です');return;}
+ // 2026-12-05 save-format review: a clipboard copied before the parts consolidation (it stays in localStorage) is converted as a load is:
+ // retired kinds become the merged part, pods and the scanning array go with their links, and the same notice says so.
+ const migrated=C.migrateConsolidatedParts?.({parts:c.parts,fits:c.fits,links:c.netLinks||[]}),converted=migrated?._consolidated||null;
+ if(converted){c={...c,parts:migrated.parts,fits:migrated.fits,netLinks:migrated.links};if(!(c.parts.length||c.fits.length)){toast(consolidationNotice(converted));return;}}
  if(typeof designClipboardEditable==='function'&&!designClipboardEditable(c)){designSpaceNotice();return;}
  if((ship.surfaces?.patches?.length||0)+(c.surfaces?.patches?.length||0)>(C.SURFACE_MAX||512)){toast('貼り付けると表面パッチの上限を超えます。選択する構造物を減らしてください。');return;}
  const k=st.pasteMode==='scale'&&c.from?.L>0?[ship.hull.L/c.from.L,ship.hull.H/(c.from.H||ship.hull.H),ship.hull.W/(c.from.W||ship.hull.W)]:[1,1,1],sc=v=>v.map((x,i)=>x*k[i]);
@@ -7606,7 +7644,7 @@ function multiPaste(){
   C.surfacePasteConfig(ship,c.surfaces,map,false,c.netLinks||[]);
  },'all');
  if(ok===false)return;st.multi={parts:new Set(made.parts.map(q=>q.id)),fits:new Set(made.fits.map(q=>q.id))};const primary=made.parts.length?'parts':'fits';st.sel={list:primary,id:made[primary][0].id};
- toast(`貼り付けました：区画・構造物 ${made.parts.length}・装備 ${made.fits.length}`);
+ toast(`貼り付けました：区画・構造物 ${made.parts.length}・装備 ${made.fits.length}`);if(converted)setTimeout(()=>toast(consolidationNotice(converted)),500);
 }
 function multiMove(axis,sign){
  const m=multiItems(),step=C.clamp(+st.multiStep||0,0,C.DESIGN_LIMITS?.coordinate||1e5);if(!(m.parts.length||m.fits.length)||!step)return;
@@ -7977,7 +8015,7 @@ function editRenameGroup(id,name){const g=edGroup(id);if(!g)return;name=String(n
 // Category, then item; an item inside a group is listed under its group only. With 左右対称 / 上下対称 on, a
 // symmetric set is one row (×2, ×4).
 function edCategory(list,q){
- if(list==='fits'){const d=C.FITS[q.k];return d?.window||d?.cat==='b'?['pods','艦橋ポッド']:['weapons',C.GROUPS.weapons];}
+ if(list==='fits'){const d=C.FITS[q.k];return d?.window||d?.cat==='b'?['pods','艦橋']:['weapons',C.GROUPS.weapons];}
  const spec=C.equipmentSpec(q);if(spec?.group==='bridge')return ['command',CMD_LABEL];const g=C.PARTS[q.k]?.group||'shape';return [g,g==='command'?CMD_LABEL:C.GROUPS[g]||g];
 }
 function edRowShown(list,q){if(typeof designEntityEditable==='function'&&!designEntityEditable(list,q))return false;const find=id=>id==null?null:ship[list].find(x=>x.id===id);if(st.mirror&&q.tw!=null&&find(q.tw)&&q.id>q.tw)return false;if(st.vmirror&&q.vt!=null&&find(q.vt)&&q.id>q.vt)return false;return true;}
@@ -8215,6 +8253,8 @@ const trialApplyT=(M,v)=>[M[0]*v[0]+M[1]*v[1]+M[2]*v[2],M[3]*v[0]+M[4]*v[1]+M[5]
 // Rotation about a unit axis, column-major.
 function trialAxisMatrix(a,t,out){const c=Math.cos(t),s=Math.sin(t),k=1-c,[x,y,z]=a;out=out||new Array(9);out[0]=c+x*x*k;out[1]=y*x*k+z*s;out[2]=z*x*k-y*s;out[3]=x*y*k-z*s;out[4]=c+y*y*k;out[5]=z*y*k+x*s;out[6]=x*z*k+y*s;out[7]=y*z*k-x*s;out[8]=c+z*z*k;return out;}
 const trialWrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+// The editor's own figures for the design as it stands now (none while an edit is still being worked out, or the placement is provisional).
+function trialEditorKnown(){return ship&&S&&!dragSnap/* a drag's figures come after it */&&eng.profile&&eng.statsGen===eng.gen&&eng.profileGen===eng.gen&&!eng.profile.catalogOnly&&eng.profile.name===ship.name/* a rename does not ask the engine again (no new edit); the profile carries the name */?{p:eng.profile,stats:S}:null;}
 function trialProfile(){if(!ship||!S)return null;if(typeof eng!=='undefined'&&eng.profile&&eng.profileGen===eng.statsGen)return eng.profile;try{return C.fleetProfile(S,ship.name,ship);}catch(e){return null;}}
 function trialFigures(p){const v=p?.maxSpeed||0,ok=!!(p&&p.accel>0&&v>0&&p.turnRate>0),craft=!!ship&&C.isCraft(ship),b=ok?trialRateBase(p,craft):null,yaw=craft&&b?b.yaw:p?.turnRate||0;const rates=(ship?.fits||[]).filter(f=>{const d=C.FITS[f.k];return d.cat==='w'&&(d.tt||d.ion)&&!f.float&&!d.casemate;}).map(f=>C.turretRate(f));return {ok,v,kmh:v*3.6,accelTime:ok?v/p.accel:0,turn:ok?yaw*180/Math.PI:0,circle:ok?2*v/yaw:0,craft,pitch:b?b.pitch*180/Math.PI:0,roll:b?b.roll*180/Math.PI:0,traverse:rates.length?[Math.min(...rates),Math.max(...rates)]:null};}
 function trialCardHTML(side){
@@ -8289,7 +8329,9 @@ function trialPoseFoilMounts(){
 // These consumables belong to this sortie, never to the editable design. The
 // tactical model owns squadron consumables; this state is only for the piloted ship.
 function trialCraftSystemsSpec(){
- const s=trial.asset?.stats?.craftSystems||trial.p?.systems;return trial.craft&&s?.managed?s:null;
+ // 2026-12-05 parts consolidation (decision 12「大型艦と小型機の区別をなくす」, physics review F3): a ship flown in the trial carries its laser
+ // gas and life support the same as an aircraft (was aircraft only).
+ const s=trial.asset?.stats?.craftSystems||trial.p?.systems;return s?.managed?s:null;
 }
 function trialCraftSystemsReset(){
  const s=trialCraftSystemsSpec();
@@ -8310,13 +8352,19 @@ function trialCraftLaserUnits(t){
  const f=C.FITS[t.k];if(!f?.craft||!(f.tt>0)||f.store||t.ion)return 0;
  return Math.max(0,t.power||0)/(C.CRAFT_LASER_UNIT_W||Math.max(1,C.FITS.claser.power));
 }
+// 2026-12-05 parts consolidation (decision 11, P-9 B, physics review F3): every other gun, turbolasers, ion guns and point defence included,
+// takes the gas of the energy its shot leaves the barrels with over the full-rate energy of all the guns (systems.gasTTs TT a second; the
+// seconds of gas are seconds of that full rate), the same as the fleet battle (Core spendLaserGas). Launchers and stores take none.
+function trialGasRateTTs(spec){return spec?.gasTTs>0?spec.gasTTs:spec?.laserUnits>0?spec.laserUnits*C.CRAFT_LASER_UNIT_W/C.TT:0;}
 function trialCraftGasNeed(t,seqN=1){
  const r=trial.systemsRuntime,units=trialCraftLaserUnits(t);
- if(!r||r.gasSeconds==null||!units)return 0;
- // An aircraft laser's shot is its per-second output over the period it actually fires at, so its gas follows that period.
- const spec=C.FITS[t.k],cycle=spec?.outputClass&&t.cycle>0?t.cycle:spec?.craft&&spec.boltTT>0&&!spec.ion?(spec.cycle||C.CRAFT_FIRE.cycles[t.k]||C.CRAFT_FIRE.defaultCycle):t.cycle;
+ if(!r||r.gasSeconds==null)return 0;
+ // Physics review 2026-12-05 (second round, F3): an aircraft laser takes the same measure. It took its charging power over the guns' full
+ // rate (t.power ÷ laserUnits), which carries the range's compression surcharge while gasTTs does not, so its gas ran down that much faster
+ // (5 % for a 5 km laser). trialShotEnergyTT gives the energy its shot leaves the barrels with, as for every other gun.
+ const d=C.FITS[t.k];if(!d||d.store||d.msl||(d.cat!=='w'&&!units))return 0;
  // Rapid fire one barrel at a time (seqN shots a period) takes the period's gas over its shots.
- return Math.max(0,cycle||0)*units/Math.max(1e-9,r.spec.laserUnits||units)/Math.max(1,seqN);
+ const rate=trialGasRateTTs(r.spec);return rate>0?Math.max(0,trialShotEnergyTT(t))/Math.max(1,seqN)/rate:0;
 }
 function trialCraftGasReady(t,seqN=1){
  const r=trial.systemsRuntime,need=trialCraftGasNeed(t,seqN);return !r||r.gasSeconds==null||!need||r.gasSeconds+need*1e-12>=need;
@@ -8327,7 +8375,7 @@ function trialCraftGasTake(t,dt,seqN=1){
  if(!(dt>0)||!Number.isFinite(dt)||r.gasSeconds+need*1e-12<need)return false;
  r.gasSeconds=Math.max(0,r.gasSeconds-need);
  if(r.gasSeconds<need*1e-12)r.gasSeconds=0;
- if(r.gasSeconds===0&&!r.gasWarned){r.gasWarned=true;toast('レーザーガスがなくなりました。レーザー砲は補給まで撃てません。');}
+ if(r.gasSeconds===0&&!r.gasWarned){r.gasWarned=true;toast('レーザーガスがなくなりました。砲は補給まで撃てません。');}
  return true;
 }
 function trialCraftSystemsWarning(){
@@ -8420,9 +8468,15 @@ function trialShotEnergyTT(t){
 }
 // 2026-11-29 gun stage 2: a gun the ship does not direct fires by eye, out to Core.FIRE_CONTROL.visualM; the ion guns and the switched guns
 // follow the flown ship's order (the trial starts with the ion guns on and the switched guns off: 「オンにしないと発射できない」).
-function trialFireControlState(t,spec,pilot){if(pilot||trial.craft)return {};const u=typeof trialSystemsUnit==='function'?trialSystemsUnit():null;if(!u||u.p!==trial.p&&u.p?.name!==trial.p?.name)return {};/* the flown ship's own mounts only (regression review 2026-11-29) */const m=(u.p?.surface?.mounts||[]).find(x=>x.id===t.id),eye=m?.controlled===false;return {controlled:!eye,ionOnly:(spec.ion||0)>0&&!((spec.tt||0)>0),manualFire:!!m?.manualFire,...(eye?{eyeM:C.FIRE_CONTROL.visualM}:{})};}
+function trialFireControlState(t,spec,pilot){if(pilot||trial.craft)return {};const u=typeof trialSystemsUnit==='function'?trialSystemsUnit():null;if(!u||u.p!==trial.p&&u.p?.name!==trial.p?.name)return {};/* the flown ship's own mounts only (regression review 2026-11-29) */const m=(u.p?.surface?.mounts||[]).find(x=>x.id===t.id),eye=!!m&&C.mountDirected(u,m)===false/* 2026-12-04 G-5 the count that still stands (bridge, rooms, sensors, devices) */;return {controlled:!eye,ionOnly:(spec.ion||0)>0&&!((spec.tt||0)>0),manualFire:!!m?.manualFire,...(eye?{eyeM:C.FIRE_CONTROL.visualM}:{})};}
+// 2026-12-04 G-5 (physics review round 3): the flown ship's guns follow the fire-control count that still stands (Core fireControlSlotsNow), as
+// the fleet battle's do. They were marked once, when the ship was boarded, so a ship that lost its bridge went on firing past eye range. Each
+// frame (trialGunnery), when the count has changed, every gun is marked again: one no longer directed sees out to eyeM, one directed again
+// its own range (reach0).
+function trialFireControlRefresh(){if(trial.craft||!trial.turrets?.length)return;const u=typeof trialSystemsUnit==='function'?trialSystemsUnit():null;if(!u?.p||typeof C.fireControlSlotsNow!=='function')return;const n=C.fireControlSlotsNow(u);if(trial.fcNow?.u===u&&Object.is(trial.fcNow.n,n)&&trial.fcNow.list===trial.turrets)return;trial.fcNow={u,n,list:trial.turrets};
+ for(const t of trial.turrets){if(t.pilot)continue;const fc=trialFireControlState(t,C.FITS[t.k]||{},false);if(!('controlled' in fc))continue;const r0=t.reach0??t.reach;t.controlled=fc.controlled;if(fc.eyeM){t.eyeM=fc.eyeM;t.reach=Math.min(r0,fc.eyeM);}else{delete t.eyeM;t.reach=r0;}}}
 function trialGunSwitchOn(t){if(!t.ionOnly&&!t.manualFire)return true;const o=(typeof trialSystemsUnit==='function'?trialSystemsUnit():null)?.order||{};if(t.ionOnly&&o.ion==='off')return false;if(t.manualFire&&o.heavy!=='on')return false;return true;}
-function trialTurretState(t){const fw=tv.norm(t.fw),axis=tv.norm(t.axis),spec=C.FITS[t.k]||{},roles=C.weaponRoles(spec),band=C.fitBand(spec),pilot=!!(trial.craft&&spec.craft&&spec.fixed),cycle=pilot?(t.rule?.kind==='laser'&&t.cycle>0?t.cycle:TRIAL_PILOT_CYCLE[t.k]||C.CRAFT_FIRE.defaultCycle):t.cycle;const reach0=t.rule?.rangeM||spec.gunRule?.rangeM||C.GUN_BANDS[band]?.range||TRIAL_GUN.range,fc=trialFireControlState(t,spec,pilot);return {...t,band,reach:fc.eyeM?Math.min(reach0,fc.eyeM):reach0/* 2026-11-24 each gun's own range (gun rules); 2026-11-29 a gun not directed sees out to eyeM */,costK:(trial.p?.energyModel?.version===1||spec.ion?1:C.COMBAT.bandCost[band]??1)/* physics review 2026-11-25: the bank holds delivered energy (it fills by input ÷ weaponInputFactor, which carries the charge factor), so a shot takes its delivered energy from it, as in the fleet battle */,fed:!pilot&&!!spec.gunRule&&spec.gunRule.kind!=='laser'/* 2026-11-29 stage 1b: a turbolaser or ion cannon, charged by the plant's power (it may fire several volleys in a frame) */,...fc,pd:roles.purePointDefense&&!pilot,pdCapable:roles.pointDefense&&!pilot,dualPurpose:roles.dualPurpose&&!pilot,pilot,cycle,...(pilot&&(t.rule||spec.gunRule)?.kind==='laser'?{trackDeg:(t.rule||spec.gunRule).nozzle==='track'?(t.rule||spec.gunRule).trackDeg||0:0,plainRate:(t.rule||spec.gunRule).nozzle==='track'?0:(t.rule||spec.gunRule).rateHz||1}:{}),...(!pilot&&spec.gunRule?.fireS>0?{fireCycle:spec.gunRule.fireS,rechargeS:spec.gunRule.rechargeS,cartridgeFull:spec.gunRule.burstVolleys,cartridge:spec.gunRule.burstVolleys}:{})/* 2026-11-25 (user「点防御は1門0.1で約15秒間持続射撃でき、その後リチャージに30秒で」): the gun fires every fireCycle while its store lasts; cycle is its mean period */,fw,axis,e2:tv.cross(axis,fw),rateRad:t.rate*Math.PI/180,yaw:0,el:0,reload:pilot?((Math.abs(t.id||0)*.61803398875)%1)*cycle:0,clear:false,clearDir:null,aimed:false,arc:true,rot:trialAxisMatrix(axis,0)};}
+function trialTurretState(t){const fw=tv.norm(t.fw),axis=tv.norm(t.axis),spec=C.FITS[t.k]||{},roles=C.weaponRoles(spec),band=C.fitBand(spec),pilot=!!(trial.craft&&spec.craft&&spec.fixed),cycle=pilot?(t.rule?.kind==='laser'&&t.cycle>0?t.cycle:TRIAL_PILOT_CYCLE[t.k]||C.CRAFT_FIRE.defaultCycle):t.cycle;const reach0=t.rule?.rangeM||spec.gunRule?.rangeM||C.GUN_BANDS[band]?.range||TRIAL_GUN.range,fc=trialFireControlState(t,spec,pilot);return {...t,band,reach0,reach:fc.eyeM?Math.min(reach0,fc.eyeM):reach0/* 2026-11-24 each gun's own range (gun rules); 2026-11-29 a gun not directed sees out to eyeM; reach0 is kept for trialFireControlRefresh */,costK:(trial.p?.energyModel?.version===1||spec.ion?1:C.COMBAT.bandCost[band]??1)/* physics review 2026-11-25: the bank holds delivered energy (it fills by input ÷ weaponInputFactor, which carries the charge factor), so a shot takes its delivered energy from it, as in the fleet battle */,fed:!pilot&&!!spec.gunRule&&spec.gunRule.kind!=='laser'/* 2026-11-29 stage 1b: a turbolaser or ion cannon, charged by the plant's power (it may fire several volleys in a frame) */,...fc,pd:roles.purePointDefense&&!pilot,pdCapable:roles.pointDefense&&!pilot,dualPurpose:roles.dualPurpose&&!pilot,pilot,cycle,...(pilot&&(t.rule||spec.gunRule)?.kind==='laser'?{trackDeg:(t.rule||spec.gunRule).nozzle==='track'?(t.rule||spec.gunRule).trackDeg||0:0}:{}),...(!pilot&&spec.gunRule?.fireS>0?{fireCycle:spec.gunRule.fireS,rechargeS:spec.gunRule.rechargeS,cartridgeFull:spec.gunRule.burstVolleys,cartridge:spec.gunRule.burstVolleys}:{})/* 2026-11-25 (user「点防御は1門0.1で約15秒間持続射撃でき、その後リチャージに30秒で」): the gun fires every fireCycle while its store lasts; cycle is its mean period */,fw,axis,e2:tv.cross(axis,fw),rateRad:t.rate*Math.PI/180,yaw:0,el:0,reload:pilot?((Math.abs(t.id||0)*.61803398875)%1)*cycle:0,clear:false,clearDir:null,aimed:false,arc:true,rot:trialAxisMatrix(axis,0)};}
 // opts.design flies another design than the one on the drawing board;
 // opts.battle starts a space battle with that plan; opts.system picks the system.
 async function trialStart(opts={}){
@@ -8435,7 +8489,10 @@ async function trialStart(opts={}){
  // A design the page already holds with its full profile (a fleet battle's flagship, a voyage ship) is not sent
  // back again: the engine is told so and returns only the trial model (the profile is tens of MB on a large ship).
  // The trial gets its own top-level copy, so a renamed flagship does not rename the fleet's asset.
- const known=opts.design&&fleet.assets?[...fleet.assets.values()].find(x=>x.design===opts.design&&x.p&&!x.p.catalogOnly)||null:null;
+ // 2026-12-04 (user「設計画面がすでに戦闘用の性能データを持っている状態でも…もう一度ページへ返してるので修正」) The design on the
+ // screen: the editor already holds its battle profile and display figures for the current edit (engine 'stats' message: the same
+ // C.fleetProfile and statsOut as the fleet job), so they are not sent back either.
+ const known=opts.design?(fleet.assets?[...fleet.assets.values()].find(x=>x.design===opts.design&&x.p&&!x.p.catalogOnly)||null:null):trialEditorKnown();
  let a=null;try{const data=opts.design||C.serialize(ship),key='trial-'+fleetHash(JSON.stringify(data)),r=await (trial.modelSeq=(trial.modelSeq||0)+1/* counted as trialModelAsk counts */,YardEngineClient.request('fleet',{design:data,trial:true,lite:!!ex&&!ex.p?.catalogOnly,...(known?{profileKnown:true,statsKnown:!!known.stats}:{})})),profile=r.profile||(known?{...known.p}:null)||(ex?.p?.catalogOnly?null:ex?.p);if(!profile||profile.catalogOnly)throw new Error('catalogue-only fleet profile');a={key,design:r.design,stats:r.stats||known?.stats||null,p:profile,geometry:r.geometry};C.setHullRadial?.(key,r.radial||null);if(view)view.loadFleet(key,r.geometry);
   if(!a.stats)YardEngineClient.request('fleet',{design:data,statsOnly:true,...(known?{profileKnown:true}:{})}).then(r=>{a.stats=r.stats;if(trial.asset!==a)return;for(const t of trial.turrets)if(t.cap)t.charge=Math.max(t.charge||0,C.clamp(r.stats?.chargeInfo?.[t.id]?.ratio??0,0,1));}).catch(e=>console.warn('trial figures',e));
   if(opts.escorts?.length){$('#lsText').textContent='随伴艦の3Dモデルを準備中…';for(const k of opts.escorts)await fleetAsset(k,{lite:true});}}
@@ -8451,7 +8508,7 @@ async function trialStart(opts={}){
  requestAnimationFrame(()=>{requestDraw();});loadHideSoon();
 }
 function trialStop(){
- if(!trial.on)return;if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.hitcam=null;trial.fire=trial.fireKey=false;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};
+ if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.hitcam=null;trial.fire=trial.fireKey=false;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};
  document.body.classList.remove('trial-on');const hud=$('#trialHud');hud.hidden=true;hud.innerHTML='';hud.classList.remove('spectate');if(view)view.renderScale=1;
  if(view){if(trial.designCamera){view.cam=trial.designCamera.cam;view.off=trial.designCamera.off;}delete view.cam.frame;delete view.cam.far;delete view.cam.near;}
  trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
@@ -8551,6 +8608,7 @@ function trialStep(dt){
  const up=tv.norm(trial.P),floor=trialSys().planet.radius+trialSys().floor;trial.warn='';
  if(trialSys().noBody);else if(tv.len(trial.P)<floor){trial.P=tv.scale(up,floor);const vr=tv.dot(trial.V,up);if(vr<0)trial.V=tv.add(trial.V,up,-vr);trial.warn='大気圏上層：これ以上は降下できません';}
  else if(tv.len(trial.P)<floor+20000)trial.warn='大気圏に接近中';
+ trialSpaceHold();
  trial.vf=tv.dot(trial.V,f);
  const d=trial.dust,H=d.H,mv=tv.scale(trial.V,dt);for(let i=0;i<d.pos.length;i+=3)for(let j=0;j<3;j++){let x=d.pos[i+j]-mv[j];if(x>H)x-=2*H*Math.ceil((x-H)/(2*H));else if(x<-H)x+=2*H*Math.ceil((-H-x)/(2*H));d.pos[i+j]=x;}
  const r=trial.rec,vmax=p.maxSpeed;r.top=Math.max(r.top,trial.vf);
@@ -8626,7 +8684,8 @@ function trialPdPick(t,oW,threats){
 function trialPdBoltHit(b){
  const q=b.target;if(!q||!q.alive||b.life<=0)return;const seg=tv.sub(b.pos,b.prev),l2=tv.dot(seg,seg)||1,k=C.clamp(tv.dot(tv.sub(q.pos,b.prev),seg)/l2,0,1),p=tv.add(b.prev,seg,k);
  if(tv.len(tv.sub(p,q.pos))>(TRIAL_PD.radius[q.kind]||40))return;b.life=0;
- const base=TRIAL_PD.pKill[q.kind]||.2,multiplicity=Number.isFinite(b.shotMultiplicity)?Math.max(0,b.shotMultiplicity):1,chance=1-Math.pow(1-base,multiplicity);
+ const multiplicity=Number.isFinite(b.shotMultiplicity)?Math.max(0,b.shotMultiplicity):1;if(q.round){trialRoundStruck(q,p,multiplicity,false);return;}
+ const base=TRIAL_PD.pKill[q.kind]||.2,chance=1-Math.pow(1-base,multiplicity);
  if(Math.random()<chance)trialThreatDown(q,p);else trial.fx.push({pos:p,vel:q.vel,life:.15,max:.15,size:12,col:[255,220,160]});
 }
 // Small craft and missiles a pilot or capital ship can target manually.
@@ -8636,12 +8695,30 @@ function trialPilotThreats(range=TRIAL_PILOT_HIT.range){const out=[],P=trial.P,R
 function trialPilotHit(a0,a1,qs,w,k=1,exposure=1){
  const seg=tv.sub(a1,a0),l2=tv.dot(seg,seg)||1;
  for(const q of qs){if(!q.alive)continue;const t=C.clamp(tv.dot(tv.sub(q.pos,a0),seg)/l2,0,1),p=tv.add(a0,seg,t);if(tv.len(tv.sub(p,q.pos))>(TRIAL_PILOT_HIT.radius[q.kind]||20)*k)continue;
+  if(q.round&&!(k>1)){trial.gun.hits+=w;trialRoundStruck(q,p,Number.isFinite(exposure)?exposure:1,true);return true;}/* C-4 a round: the fleet's rule */
+  // regression review 2026-12-05: a missile of the trial (k > 1) bursting on a round of the battle takes that round off it (one of a packet,
+  // the single round whole: ★ the fleet battle has no rule of missiles striking missiles). Before, the drawn threat went down and the round
+  // flew on.
+  if(q.round&&k>1){const m=q.round;if(m.n>0&&m.life>0){const d=Math.min(1,m.n);m.n-=d;m.downed=(m.downed||0)+d;}trial.gun.hits+=w;trialThreatDown(q,p,true,true);return true;}
   const base=TRIAL_PILOT_HIT.pKill[q.kind]||.4,chance=1-Math.pow(1-base,Math.max(0,Number.isFinite(exposure)?exposure:1));
   trial.gun.hits+=w;if(k>1||Math.random()<chance)trialThreatDown(q,p,true);else trial.fx.push({pos:p,vel:q.vel,life:.2,max:.2,size:6,col:[255,220,160]});return true;}
  return false;
 }
-function trialThreatDown(q,p,gun){
- q.alive=false;q.respawn=6;if(gun)trial.gun.kills++;else trial.gun.pdKills=(trial.gun.pdKills||0)+1;if(q.onDown)q.onDown(q);const L=q.kind==='missile'?14:30;
+// 2026-12-05 C-4, rounds (user「古い判定、誤った判定を全て作り直して」; docs/judgment-audit-2026-12-04.md): a drawn bolt that reaches a round of the
+// battle in flight (q.round: B.b.missiles, or the strategic map's w.missiles) strikes it as the fleet's point defence does. POINT_DEFENSE.hit of the
+// bolts it stands for (shotMultiplicity; a pilot's, its exposure) are hits. A single round takes them as Core.pointDefenseRoundHits draws them: the
+// first leaves it unguided, coasting on with its warhead; the second destroys it. A packet of several rounds keeps the fleet's fraction model:
+// the hits take that many rounds off it. Before, one fixed chance a bolt (TRIAL_PD.pKill .5, TRIAL_PILOT_HIT.pKill .7) took a whole round off.
+// How near a bolt must pass (TRIAL_PD.radius, TRIAL_PILOT_HIT.radius) stays the trial's own (★).
+function trialRoundStruck(q,p,mult,gun){
+ const m=q.round,x=Math.max(0,Number(mult)||0)*C.POINT_DEFENSE.hit;if(!(m?.n>0)||!(m.life>0)/* regression review 2026-12-05 (Opus check): a round the battle ended (it struck, or ran out of reach: life 0, n kept) is not downed again */){q.alive=false;return false;}if(!(x>0))return false;
+ let down=false;
+ if(m.n<=1+1e-9){const was=!!m.pdDisabled;down=C.pointDefenseRoundHits(m,x,Math.random)>0;if(down)m.downed=(m.downed||0)+1;else if(m.pdDisabled&&!was)trial.fx.push({pos:p,vel:q.vel,life:.3,max:.3,size:16,col:[255,190,120]})/* its motor gone: it coasts on */;}
+ else{const k=Math.min(m.n,x);m.n-=k;m.downed=(m.downed||0)+k;down=Math.random()<Math.min(1,k);}
+ if(down)trialThreatDown(q,p,gun,true);else trial.fx.push({pos:p,vel:q.vel,life:.15,max:.15,size:12,col:[255,220,160]});
+ return down;}
+function trialThreatDown(q,p,gun,quiet=false){
+ q.alive=false;q.respawn=6;if(gun)trial.gun.kills++;else trial.gun.pdKills=(trial.gun.pdKills||0)+1;if(q.onDown&&!quiet)q.onDown(q);const L=q.kind==='missile'?14:30;
  trial.fx.push({pos:p,vel:q.vel,life:.4,max:.4,size:L*2.4,col:[255,240,210]});sndAt(q.kind==='missile'?'explosion_small':sndPick('explosion_fighter','explosion_small'),p,{gain:.6});
  for(let k=0;k<(q.kind==='missile'?6:14);k++)trial.fx.push({pos:p,vel:tv.add(q.vel,tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),40+Math.random()*120),life:.7,max:.7,size:L*.5,col:[255,170+(Math.random()*60|0),80]});
 }
@@ -8723,12 +8800,15 @@ function trialShotGeometry(t,bw){
 }
 function trialGunnery(dt){
  if(!(dt>0))return;
- const me=trialSystemsUnit();if(me)C.syncPowerLossDisabled(me);
+ const me=trialSystemsUnit();if(me)C.syncPowerLossDisabled(me);trialFireControlRefresh();
  const committed=typeof trialJumpCommitted==='function'?trialJumpCommitted():!!trial.jump,autoPD=C.automaticPointDefenseEnabled?.(me)??me?.order?.autoPointDefense!==false;
  const a=trial.aim=trialAim();if(!a){trialPowerStep(dt,0);return;}trialDronesStep(dt);const R=trial.R,center=trial.asset.geometry.center,wantFire=(trial.fire||trial.fireKey||trial.fireTap>0)&&!committed&&!me?.dead&&!me?.out&&!C.hyperspaceCommitted(me?.jump);trial.fireTap=Math.max(0,trial.fireTap-dt);
  const color=trial.asset.geometry.reference==='venator'||trial.asset.geometry.paint==='republic'?[120,175,255]:[95,255,120],spd=TRIAL_GUN.boltSpeed;
  // Main batteries follow the gun mode; point defence alone chooses close threats.
  const mode=trial.gunMode||'free',home=mode==='home',lock=home?null:mode==='enemy'?trialGunTarget(a.lock):a.lock;trial.heldLock=mode==='enemy'?lock:null;
+ // 2026-12-04 (docs/judgment-audit-2026-12-04.md S-11) the flown ship's main field turns towards what its player has locked (Core shieldFaceStep:
+ // the tracked target); it kept the bearing it started with
+ if(trial.battle?.me)trial.battle.me.trackId=a.lock?.alive&&a.lock.unit?.id!=null?a.lock.unit.id:null;
  const u=lock?tv.sub(lock.vel,trial.V):null,lockRel=lock?tv.sub(lock.pos,trial.P):null;
  // Lead for the ship's centre (HUD marker); each turret solves its own below.
  trial.lead=null;if(lock){const t=trialIntercept(lockRel,u,spd);if(t)trial.lead=tv.add(lockRel,u,t);}
@@ -8758,7 +8838,10 @@ function trialGunnery(dt){
   if(t.pilot){if(t.firing&&!t.wasFiring&&t.seqN>1)t.reload=Math.max(t.reload,t.seq*t.cycle/t.seqN)/* 2026-11-25 the pilot's guns of one interval fire in turn from one end, from the moment the trigger is pressed */;t.wasFiring=t.firing;}
   t.reload=Math.max(t.pilot&&t.firing?-3*t.cycle:t.firing&&(t.seqFire||t.fed)?-dt:0,t.reload-dt)/* stage 1b: a fed gun faster than a frame keeps its remainder too, so its rate does not follow the frame rate *//* a mount in rapid fire keeps this frame's remainder only (physics review 2026-11-15: shots were rounded to whole frames; high review: a whole period owed fired every barrel at once after a hold) */;t.starved=false;
   // A main battery holds its fire while one of our own ships is across its line.
-  if(t.firing&&!t.pd&&trial.battle){t.held=!!trialAllyOnLine(tv.add(trial.P,t.oW),trialApply(R,t.bd),Math.max(t.reach||TRIAL_GUN.range,trial.p.len*2));if(t.held)held++;}else t.held=false;}
+  // 2026-12-04 X-7 (user「古い判定、誤った判定を全て作り直して」「シールドに限らず全て」; docs/judgment-audit-2026-12-04.md): at a locked target the line
+  // ends at the target, as the battle's (Core fireBlocker: the line to the target); it ran to the gun's full reach, so a friend beyond the
+  // target held the gun. A friend near the target is a stray bolt's chance, as in the battle. With no lock the line is the reach, as before.
+  if(t.firing&&!t.pd&&trial.battle){const reachLine=Math.max(t.reach||TRIAL_GUN.range,trial.p.len*2),toLock=lock&&lockRel?tv.len(tv.sub(lockRel,t.oW)):null;t.held=!!trialAllyOnLine(tv.add(trial.P,t.oW),trialApply(R,t.bd),toLock!=null?Math.min(reachLine,toLock):reachLine);if(t.held)held++;}else t.held=false;}
  // v20.6 Salvo fire: the guns of each battery wait for one another and fire together.
  const salvo=trialSalvoPlan(dt);
  for(const t of trial.turrets){
@@ -8770,7 +8853,7 @@ function trialGunnery(dt){
    const seqN=!t.pilot&&!t.trenchAggregate&&(t.pd||!salvo)&&t.barrels>1?t.barrels:1,shotTT=trialShotEnergyTT(t)/seqN,cost=shotTT*(t.costK??1),cellUnit=me||trial.systemsUnit,cell=cellUnit?.p?.surface?.mounts&&typeof C.surfaceSpend==='function';if(en.E<cost||cell&&C.surfaceMountEnergy(cellUnit,t.id)+Math.abs(cost)*1e-12<cost){t.starved=true;if(t.pilot)t.reload=0;break;}if(!trialCraftGasTake(t,dt,seqN)){t.gasStarved=true;if(t.pilot)t.reload=0;break;}if(cell){const used=C.surfaceSpend(cellUnit,t.id,cost);if(!used.ok){t.starved=true;break;}en.E=cellUnit.energy;}else en.E-=cost;
    actualFireW+=cost*TT_J/dt;
    if(t.cartridgeFull>0){t.cartridge-=1/seqN;if(t.cartridge<=1e-9){t.rechargeT=t.rechargeS||0;t.cartridge=t.cartridgeFull;}}/* 2026-11-25 (user「カートリッジごと交換してる」): the gun fires its cartridge out and then changes it; nothing is refilled while it fires */
-   t.seqFire=!t.pilot&&!t.trenchAggregate&&(t.pd||!salvo);t.reload=t.pilot?t.reload+t.cycle:t.seqFire?t.reload+(t.fireCycle||t.cycle)/seqN*(1+Math.random()*(salvo&&!t.pd?.01:.08)):t.fed?t.reload+(t.fireCycle||t.cycle)*(1+Math.random()*.01)/* stage 1b: a fed gun keeps the remainder of its period (several volleys in a frame when it is faster than one), so its rate does not follow the frame rate */:(t.fireCycle||t.cycle)*(1+Math.random()*(salvo&&!t.pd?.01:.08));/* rapid fire, single barrel too, carries the remainder; a salvo sets a fresh period */const bd=t.bd,n=seqN>1?1:t.trenchAggregate?Math.max(1,Math.min(8,t.barrels||1)):t.authored||C.FITS[t.k]?.fixedPerBarrelEnergy?t.barrels:Math.min(t.barrels,t.r>12?2:t.barrels>2?2:1),barrels=seqN>1?1:t.trenchAggregate?Math.max(0,t.aggregateBarrels||0):t.barrels,seqI=seqN>1?(t.seqI=((t.seqI??-1)+1)%seqN):0,sc=t.pd?.009:t.pilot&&t.plainRate>1?.0012+.004*(Math.sqrt(t.plainRate)-1)/* 2026-11-25 a plain nozzle fired faster than once a second scatters more (user「上げるほど命中率は下がる」; ★ the figure is ours) */:.0012,g=()=>(Math.random()+Math.random()+Math.random()-1.5)*sc,bw=trialTrackBolt(t,trialApply(R,tv.norm(tv.add(tv.add(bd,t.e2,g()),t.axis,g())))),{side,base,spread,muzzles}=trialShotGeometry(t,bw);
+   t.seqFire=!t.pilot&&!t.trenchAggregate&&(t.pd||!salvo);t.reload=t.pilot?t.reload+t.cycle:t.seqFire?t.reload+(t.fireCycle||t.cycle)/seqN*(1+Math.random()*(salvo&&!t.pd?.01:.08)):t.fed?t.reload+(t.fireCycle||t.cycle)*(1+Math.random()*.01)/* stage 1b: a fed gun keeps the remainder of its period (several volleys in a frame when it is faster than one), so its rate does not follow the frame rate */:(t.fireCycle||t.cycle)*(1+Math.random()*(salvo&&!t.pd?.01:.08));/* rapid fire, single barrel too, carries the remainder; a salvo sets a fresh period */const bd=t.bd,n=seqN>1?1:t.trenchAggregate?Math.max(1,Math.min(8,t.barrels||1)):t.authored||C.FITS[t.k]?.fixedPerBarrelEnergy?t.barrels:Math.min(t.barrels,t.r>12?2:t.barrels>2?2:1),barrels=seqN>1?1:t.trenchAggregate?Math.max(0,t.aggregateBarrels||0):t.barrels,seqI=seqN>1?(t.seqI=((t.seqI??-1)+1)%seqN):0,sc=t.pd?.009:.0012/* 2026-12-04 C-3 (docs/judgment-audit-2026-12-04.md): a piloted craft's plain nozzle no longer scatters more for firing faster; the user's decision of 2026-11-30 (「命中の倍率は単に収束率」, Core craftLaserHitK = 1) left what lands to the aim and the shot's geometry. Was .0012 + .004 × (√(shots a second) − 1) above one a second (2026-11-25). */,g=()=>(Math.random()+Math.random()+Math.random()-1.5)*sc,bw=trialTrackBolt(t,trialApply(R,tv.norm(tv.add(tv.add(bd,t.e2,g()),t.axis,g())))),{side,base,spread,muzzles}=trialShotGeometry(t,bw);
    if(t.pd){sndAt('point_defense',base,{gain:.45});trial.gun.pd=(trial.gun.pd||0)+barrels;for(let i=0;i<n;i++){const off=seqN>1?(seqI/(seqN-1)-.5)*spread:n>1?(i/(n-1)-.5)*spread:0,pos=(seqN>1?muzzles?.[seqI%muzzles.length]:muzzles?.[i])||tv.add(base,side,off);trial.bolts.push({pos,prev:pos,vel:tv.add(tv.scale(bw,spd),trial.V),life:TRIAL_PD.range*1.15/spd,len:Math.max(40,t.r*6),size:Math.max(3,t.r*.45),col:trialPdColor(),weight:0,tt:shotTT/n,pd:true,target:t.pdTarget,...(t.trenchAggregate?{shotMultiplicity:barrels/n*(t.charge??1)}:{})});}continue;}
    trial.gun.shots+=barrels;
    // (a pilot's guns: a fighter's laser, its bolts and flash sized like the other craft's)
@@ -8789,8 +8872,8 @@ function trialGunnery(dt){
    for(let k=0;k<6;k++)trial.fx.push({pos:q,vel:tv.add(t.vel,tv.scale(tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),40+Math.random()*120)),life:.5,max:.5,size:Rt*.18,col:[255,200,120]});
    if(t.hits>=TRIAL_GUN.hitsToKill){t.alive=false;t.respawn=4;trial.gun.kills++;sndAt('explosion_small',t.pos);for(let k=0;k<46;k++)trial.fx.push({pos:t.pos,vel:tv.add(t.vel,tv.scale(tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),Rt*(.6+Math.random()*2.2))),life:1.6,max:1.6,size:Rt*(.25+Math.random()*.4),col:[255,170+Math.random()*60|0,90]});trial.fx.push({pos:t.pos,vel:t.vel,life:.5,max:.5,size:Rt*4,col:[255,245,220]});}};
  const segHit=(t,a0,a1)=>{const seg=tv.sub(a1,a0),l2=tv.dot(seg,seg)||1,k=C.clamp(tv.dot(tv.sub(t.pos,a0),seg)/l2,0,1),q=tv.add(a0,seg,k);return tv.len(tv.sub(q,t.pos))<Rt?q:null;};
- // Ships are ellipsoids of their own length, height and width.
- const segShip=(t,a0,a1)=>{const s=t.semi,la=trialApplyT(t.rot,tv.sub(a0,t.pos)),lb=trialApplyT(t.rot,tv.sub(a1,t.pos)),pa=[la[0]/s[0],la[1]/s[1],la[2]/s[2]],pb=[lb[0]/s[0],lb[1]/s[1],lb[2]/s[2]],d=tv.sub(pb,pa),l2=tv.dot(d,d)||1,k=C.clamp(-tv.dot(pa,d)/l2,0,1);if(!(tv.len(tv.add(pa,d,k))<1))return null;const m=C.hullRadialOf?.(t.unit);return m?radialSegment(m,la,lb,a0,a1):tv.add(a0,tv.sub(a1,a0),k);};
+ // A ship is struck on its outer surface (hullSegmentHit; the ellipsoid of its length, height and width without a map).
+ const segShip=(t,a0,a1)=>hullSegmentHit(C.hullRadialOf?.(t.unit),trialApplyT(t.rot,tv.sub(a0,t.pos)),trialApplyT(t.rot,tv.sub(a1,t.pos)),a0,a1,t.semi)/* X-1 */;
  const shipHit=(t,q,tt,kind,w,shell,aimK)=>{if(t.ally){trial.gun.ff=(trial.gun.ff||0)+w;if(performance.now()-(trial.ffToast||0)>4000){trial.ffToast=performance.now();toast(`誤射：味方艦 ${esc(shipShort(t.unit.name))} に命中`);}}else{trial.gun.hits+=w;t.hits+=w;}spaceDamage(t.unit,tt,kind,q,t,aimK);if(shell)spaceShieldBurst(shell,t.vel,Math.max(8,t.radius*.05),kind==='ion');/* shell: where the bolt met the field (q is the hull point below it, for the zone of the hit) */else spaceImpact(q,t.vel,t.unit,Math.max(8,t.radius*.05));};
  /* 2026-11-24 what is left of a bolt where it lands (C.gunShotShare over the distance flown), as in the fleet battle */
  const boltTT=b=>(b.tt||0)*(b.rule&&b.age!=null?C.gunShotShare(b.rule,b.age*b.spd):1);
@@ -8799,7 +8882,7 @@ function trialGunnery(dt){
   if(b.pd){trialPdBoltHit(b);continue;}
   if(!b.esc&&liveDt>0&&pq.length&&trialPilotHit(b.prev,liveDt<dt?tv.add(b.prev,b.vel,liveDt):b.pos,pq,b.weight,1,b.hitScale)){b.life=0;continue;}
   if(!b.esc&&trial.escorts?.length){let hitE=null;for(const e of trial.escorts){const sd=tv.sub(b.pos,b.prev),l=tv.len(sd);if(l>0&&trialBoxOnLine({pos:e.pos,rot:e.R,radius:e.p.len*.5,semi:[e.p.len*.5,(e.p.height||e.p.len*.2)*.5,(e.p.width||e.p.len*.5)*.5]},b.prev,tv.scale(sd,1/l),l,1)){hitE=e;break;}}if(hitE){b.life=0;spaceImpact(b.pos,hitE.V,{shield:1},10);if(performance.now()-(trial.ffToast||0)>4000){trial.ffToast=performance.now();toast(`誤射：随伴艦 ${esc(hitE.name)} に命中`);}continue;}}
-  for(const t of trial.targets){if(!t.alive||b.life<=0)continue;if(t.ship){const u=t.unit,qs=u?.shield>0&&!(trial.craft&&spaceInShell(u,trial.P));if(qs){const h=shellHitPoint(t.pos,t.rot,t.semi,b.prev,b.pos);if(h){b.life=0;shipHit(t,h.hull,boltTT(b),b.ion?'ion':'bolt',b.weight,h.shell);continue;}}const q=segShip(t,b.prev,b.pos);if(q){b.life=0;shipHit(t,q,boltTT(b),b.ion?'ion':'bolt',b.weight);}continue;}const q=segHit(t,b.prev,b.pos);if(q){b.life=0;hitTarget(t,q,b.weight,b.esc);}}}
+  for(const t of trial.targets){if(!t.alive||b.life<=0)continue;if(t.ship){const u=t.unit,qs=u?.shield>0&&!(trial.craft&&spaceInShell(u,trial.P))&&C.shieldFieldMeets(u,trial.battle?.me?.pos)/* the hemisphere faces the flown ship */;if(qs){const h=shellHitPoint(t.pos,t.rot,t.semi,C.shieldShellSemi(u.p),b.prev,b.pos);if(h){b.life=0;shipHit(t,h.hull,boltTT(b),b.ion?'ion':'bolt',b.weight,h.shell);continue;}}const q=segShip(t,b.prev,b.pos);if(q){b.life=0;shipHit(t,q,boltTT(b),b.ion?'ion':'bolt',b.weight);}continue;}const q=segHit(t,b.prev,b.pos);if(q){b.life=0;hitTarget(t,q,b.weight,b.esc);}}}
  // (a missile homing on a small craft bursts on it)
  for(const m of trial.missiles){const q=m.target;if(pq&&q?.kind&&q.alive&&m.life>0&&trialPilotHit(m.prev,m.pos,[q],1,1.5))m.life=0;}
  for(const m of trial.missiles)for(const t of trial.targets){if(!t.alive||m.life<=0)continue;if(t.ship){const q=segShip(t,m.prev,m.pos);if(q){m.life=0;shipHit(t,q,m.tt??10,m.ion?'iontorp':'missile',m.weight,null,m.aimK);}continue;}const q=segHit(t,m.prev,m.pos);if(q){m.life=0;hitTarget(t,q,m.weight);for(let k=0;k<10;k++)trial.fx.push({pos:q,vel:tv.add(t.vel,tv.scale(tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),60+Math.random()*200)),life:.8,max:.8,size:Rt*.3,col:[255,150,70]});}}
@@ -8831,11 +8914,20 @@ function trialAimPart(t,k,from){
 function trialBattleMissiles(dt,lock){
  const B=trial.battle;if(!trial.mslOrder)return;trial.mslOrder=false;const t=lock?.alive&&lock.unit;
  if(!t){toast('ミサイルは目標をロックしてから発射します（艦隊戦と同じ）');return;}
- spaceSync();const aim=trial.mslAim&&trial.mslAim!=='auto'?trial.mslAim:null,r=C.manualMissileFire(B.b,B.me,t,dt,{aim});
- if(!r.rounds.length){toast(r.reason==='range'?'目標はミサイルの射程外です':r.reason==='mode'?'捕捉枠が空いていないため、この距離ではミサイルを誘導できません':trial.launchers.every(l=>l.dead)?'ミサイル発射管はすべて破壊されています':'発射できる発射管がありません（再装填中・弾切れ・給電なし）');return;}
+ spaceSync();const aim=trial.mslAim&&trial.mslAim!=='auto'?trial.mslAim:null,r=B.rts&&trial.rts?.w?R.pilotMissileFire(trial.rts.w,B.me,t,dt,{aim})/* 2026-12-04 on the strategic map the rounds fly in the system's flight (they went into a list nothing flew) */:C.manualMissileFire(B.b,B.me,t,dt,{aim});
+ if(!r.rounds.length){toast(r.reason==='range'?'目標はミサイルの射程外です':r.reason==='unknown'?'目標の位置をつかめていないため、ミサイルを撃てません':r.reason==='mode'?'捕捉枠が空いていないため、この距離ではミサイルを誘導できません':trial.launchers.every(l=>l.dead)?'ミサイル発射管はすべて破壊されています':'発射できる発射管がありません（再装填中・弾切れ・給電なし）');return;}
  const n=r.rounds.reduce((a,m)=>a+Math.ceil(m.n),0);trial.gun.missiles=(trial.gun.missiles||0)+n;sndAt('missile',trial.P,{gain:.8});
  if(r.mode)toast(r.mode==='radar'?'レーダー誘導で発射':'熱源誘導で発射');
 }
+// 2026-12-05 M-5 (user「古い判定、誤った判定を全て作り直して」; docs/judgment-audit-2026-12-04.md): the battle's rounds coming at our side
+// (B.b.missiles; those at the flown ship fly there now too) are what the flown ship's point defence and a pilot's guns see, as on the
+// strategic map (voyPilotThreats): one for each round of a salvo within reach (at most 24 a salvo), where the round is drawn; a bolt that
+// reaches one strikes the round by the fleet's rule (trialRoundStruck, C-4).
+function spaceRoundThreats(B,me){const out=[];if(!B?.b?.missiles||!me)return out;const P=trial.P,R2=Math.max(TRIAL_PILOT_HIT.range,TRIAL_PD.range+(trial.p?.len||0))**2;
+ for(const m of B.b.missiles){if(!(m.n>0)||!(m.life>0)||m.team===me.team)continue;const c0=tv.add(B.O,trialApply(B.E,m.pos)),x=c0[0]-P[0],y=c0[1]-P[1],z=c0[2]-P[2];if(x*x+y*y+z*z>R2)continue;
+  const v=trialApply(B.E,m.vel||[0,0,0]),h=tv.norm(tv.len(v)>1?v:trialApply(B.E,[1,0,0])),n=Math.min(24,Math.ceil(m.n));
+  for(let i=0;i<n;i++)out.push({id:m.id+':'+i,kind:'missile',ion:!!m.ion,pos:tv.add(c0,[((i*7)%5-2)*9,((i*3)%4-1.5)*7,((i*11)%5-2)*9]),vel:v,h,alive:true,round:m/* C-4: struck by the fleet's rule (trialRoundStruck) */});}
+ return out;}
 function spaceMissileView(){const B=trial.battle;if(!B?.b?.missiles)return [];const out=[];for(const m of B.b.missiles){if(!(m.n>0))continue;const v=C.len(m.vel||[0,0,0])>1?m.vel:[1,0,0];out.push({pos:tv.add(B.O,trialApply(B.E,m.pos)),h:tv.norm(trialApply(B.E,v)),ion:!!m.ion});}return out;}
 function trialMissiles(dt,lock){
  if(!(dt>0)||!Number.isFinite(dt))return;
@@ -8848,13 +8940,23 @@ function trialMissiles(dt,lock){
   if(l.kind==='shipMsl'){l.pendingCells=trialMissileCells(l).map((count,cell)=>count>0?cell:-1).filter(cell=>cell>=0);l.queue=l.pendingCells.length;}else l.queue=l.salvo;
   l.reload=l.cycle;l.next=0/* 2026-11-27 the order's first round leaves at once; the gap after a launcher's last round does not carry over */;n++;
  }if(!n&&trial.launchers.length)toast(trial.launchers.every(l=>l.dead)?'ミサイル発射管はすべて破壊されています':trial.launchers.every(l=>!inRange(l))?'目標はミサイルの射程外です':trial.launchers.every(l=>!trialLauncherPowered(l))?'ミサイル発射装置に給電されていません':'ミサイルは装填中か残弾がありません');}
+ // 2026-12-05 M-6 (user「古い判定、誤った判定を全て作り直して」; docs/judgment-audit-2026-12-04.md): a craft the player flies in a battle, locked on a
+ // ship or craft of the battle, puts its rounds into the battle (Core.fleetAirRelease, as the fleet's craft release theirs): they fly, are guided
+ // (a heat seeker by its aspect chance on a craft, a radar missile on the lock, a torpedo inertially), meet point defence and strike only what
+ // their path meets. Before, they flew here, turned at TRIAL_MSL.turn and were sure to down a craft they came near. The tube, its stock and
+ // its cadence are the trial's as before (the craft's stocks are one of the M-6 remainders). Drones and the drawn craft of an air group,
+ // which are not units of the battle, keep the trial's own flight.
+ const BB=trial.battle,coreTarget=BB?.b&&BB.me&&trial.craft&&lock?.alive&&lock.unit&&!lock.unit.dead&&!lock.unit.absent&&!lock.unit.warp&&!lock.unit.docked/* regression review 2026-12-05: not a unit gone from the field (in hyperspace, docked) */&&lock.unit.team!==BB.me.team?lock.unit:null;if(coreTarget)spaceSync();
  for(const l of trial.launchers){l.reload=Math.max(0,l.reload-dt);if(!(l.queue>0)||l.blocked||!trialLauncherPowered(l))continue;if(!inRange(l)){l.queue=0;l.pendingCells=[];continue;}if((l.next-=dt)>1e-9)continue;
   const ship=l.kind==='shipMsl',cells=ship?trialMissileCells(l):null,count=1;l.next+=ship?l.cycle/Math.max(1,cells.filter(n=>n>0).length):l.cycle/Math.max(1,l.salvo||1)/* 2026-11-27 user「ミサイルは基本1発ずつ発射されるように」: one round at a time as in the fleet's launch step: a cell launcher's each loaded cell once over its cycle (was every cell at once), another launcher cycle/salvo apart (was TRIAL_MSL.ripple); the remainder carries over (physics review: it was dropped, so a gap rounded up to whole steps) */;
   for(let i=0;i<count;i++){
    const cell=ship?l.pendingCells?.shift()??i:0;if(ship&&!(cells[cell]>0)){l.queue--;continue;}
    if(!spaceAmmo(l,true,1)){l.queue=0;break;}l.queue--;if(ship)cells[cell]--;
    const ax=trialApply(R,l.axis),mouth=ship?l.muzzles?.[cell]||l.origin:l.origin,pos=tv.add(trial.P,trialApply(R,tv.sub(mouth,center))),jit=tv.norm(tv.add(ax,tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),.12)),range=C.missileRange(l);
-   const aimK=lock&&trial.mslAim&&trial.mslAim!=='auto'?trial.mslAim:null,aimLocal=aimK?trialAimPart(lock,aimK,pos):null;
+   const aimK=lock&&trial.mslAim&&trial.mslAim!=='auto'?trial.mslAim:null;
+   if(coreTarget){const o=C.ORDNANCE[l.kind]||{},seekMode=o.seeker==='radar'?'radar':o.seeker==='heat'?'heat':'passive';C.fleetAirRelease(BB.b,BB.me,coreTarget,l.kind,1,{kind:l.kind,ion:!!l.ion,range,release:range,seekMode},aimK);
+    trial.fx.push({pos,vel:trial.V,life:.25,max:.25,size:14,col:l.ion?[190,220,255]:[255,210,150]});trial.gun.missiles=(trial.gun.missiles||0)+1;sndAt('missile',pos,{gain:.8});continue;}
+   const aimLocal=aimK?trialAimPart(lock,aimK,pos):null;
    trial.missiles.push({pos,prev:pos,base:[...trial.V],h:jit,s:TRIAL_MSL.launch,life:C.missileFlightLife(range),range,traveled:0,kind:l.kind,cell:ship?cell:undefined,target:lock||null,dir:trial.aim?trial.aim.dir:ax,weight:1,trail:0,boost:.6,tt:l.tt,ion:!!l.ion,...(aimLocal?{aimK,aimLocal}:{})});
    trial.fx.push({pos,vel:trial.V,life:.25,max:.25,size:14,col:l.ion?[190,220,255]:[255,210,150]});trial.gun.missiles=(trial.gun.missiles||0)+1;sndAt('missile',pos,{gain:.8});
   }
@@ -8975,7 +9077,7 @@ function trialLoop(now){
  // else waits, while a fleet battle watched in 3D runs on (the far end of the
  // tunnel is where the followed group comes out).
  let tunnel=trial.jump?.phase==='tunnel',ph=trial.jump?.phase;
- if(dt>0){escortsStep(dt);if(trial.spectate)voySpectateStep(dt);else if(!tunnel){if(trialCoasting())trialSublight(dt);else if(ph==='exit'||ph==='brake'){}else{const n=dt>.025?2:1;for(let i=0;i<n;i++)trialStep(dt/n);}trialSwSyncFrame();if(trial.rts)voyPilotStep(dt);else if(trial.battle)spaceStep(dt);}if(!tunnel){spaceBolts(dt);trialFxStep(dt);trialWrecksStep(dt);trialSwSoloStep(dt);}}
+ if(dt>0){escortsStep(dt);trialSpaceHoldEscorts()/* X-6 */;if(trial.spectate)voySpectateStep(dt);else if(!tunnel){if(trialCoasting())trialSublight(dt);else if(ph==='exit'||ph==='brake'){}else{const n=dt>.025?2:1;for(let i=0;i<n;i++)trialStep(dt/n);}trialSwSyncFrame();if(trial.rts)voyPilotStep(dt);else if(trial.battle)spaceStep(dt);}if(!tunnel){spaceBolts(dt);trialFxStep(dt);trialWrecksStep(dt);trialSwSoloStep(dt);}}
  if(trial.battle&&!tunnel){spaceAttStep(dt);spaceDeaths();trialSwBeamCheck();}
  trialJumpStep(dt);tunnel=trial.jump?.phase==='tunnel';ph=trial.jump?.phase;
  if(trial.pat)patrolStep(dt,tunnel);
@@ -8987,7 +9089,7 @@ function trialLoop(now){
  // The stars stretch around the direction of travel; the tunnel covers them.
  const j=trial.jump,dir=j?.dir||trialCol(trial.R,0),hk=trialTunnelK(j);
  const hyper=tunnel?{dir,time:j.t,k:hk}:null,sky={dir,s:trialStreak(),k:1};
- if(view.draw({fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle,planet:hk>=1||trialSys().noBody?null:trialPlanet(),hyper,sky,noDust:trialFast()||tunnel})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
+ if(view.draw({fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle,planet:hk>=1||trialSys().noBody?null:trialPlanet(),bodies:hk>=1?null:trialSceneBodies(),hyper,sky,noDust:trialFast()||tunnel})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
  trialAdaptScale(real);if(dt>0)shotTick(now);
  const hud=$('#trialHud'),fl=hud?.querySelector('[data-th="flash"]'),hf=hud?.querySelector('[data-th="hit"]');if(fl)fl.style.opacity=trial.flash.toFixed(3);if(hf)hf.style.opacity=(trial.hitFlash*.8).toFixed(3);
  trialMarkers();try{voy3DOrderLayer();}catch(e){console.error(e);}/* the guides are not the renderer: their failure does not stop the view */trialCockpitHud();if(trial.battle)hitcamStep(now);
@@ -9162,7 +9264,7 @@ function trialJumpReadinessText(r=trialJumpReadiness()){const j=trial.jump;if(j&
  // v27 No speed gate: the drive is ready once powered and charged; it then takes the ship to half light speed itself.
  const charges=r.escort?(r.escorts||[]).map(x=>x.charge??1):[r.charge??1],pct=Math.floor(Math.max(0,Math.min(1,Math.min(...charges)))*100);
  if(r.reason==='hyper-charging')return `${r.escort?'随伴艦のハイパードライブ充電中':'ハイパードライブ充電中'} · ${pct}%`;
- const reason={'disabled':'航行不能','hyper-unpowered':'ハイパードライブ給電停止','hyper-unavailable':'ハイパードライブなし','aligning':'針路合わせ中','low-altitude':'高度 80 km 以下ではジャンプ不可','primary-side':'主星の側の半分ではジャンプ不可'}[r.reason];return reason||(r.ready?'ジャンプ準備完了':'ジャンプ待機');}
+ const reason={'disabled':'航行不能','hyper-unpowered':'ハイパードライブ給電停止','hyper-unavailable':'ハイパードライブなし','aligning':'針路合わせ中','low-altitude':'高度 80 km 以下ではジャンプ不可','primary-side':'主星の側の半分ではジャンプ不可'}[r.reason];return reason||(r.ready?(r.foeAhead?'ジャンプ準備完了 · 進路上に敵艦（緊急停止になります）':'ジャンプ準備完了'):'ジャンプ待機');}
 function trialFlightReadouts(hud){
  const unit=trialSystemsUnit(),heat=C.heatStatus(unit),el=hud.querySelector('[data-th="heat"]');if(el){const ok=heat&&Number.isFinite(heat.qJ)&&heat.capacityJ>0,frac=ok?C.clamp(heat.qJ/heat.capacityJ,0,1):0,text=ok?`蓄熱 ${Math.round(frac*100)}%`:'蓄熱 —',full=storedHeatText(heat);if(sourceText(el)!==text)el.textContent=text;el.dataset.heatJ=String(heat?.qJ??'');el.dataset.capacityJ=String(heat?.capacityJ??'');
   // The gauge beside the reactor-load meter: the bar is the stored heat's share of the ship's capacity, the full figures are its title.
@@ -9388,6 +9490,14 @@ for(const g of Galaxy.SYSTEMS){const v=g.v,ring=v.ring||null,alt=v.alt||Math.rou
 for(const s of Object.values(SYSTEMS))if(s.planet?.axis){const l=Math.hypot(...s.planet.axis)||1;s.planet.axis=s.planet.axis.map(x=>x/l);}
 for(const s of Object.values(SYSTEMS)){const l=Math.hypot(...s.sun);s.sun=s.sun.map(x=>x/l);}
 const trialSys=()=>SYSTEMS[trial.sysKey]||SYSTEMS.coruscant;
+// 2026-12-04 (docs/space-hyperspace-spec-2026-11-30.md「3D の月と背景の天体」) in a system battle the scene's moons (barren ★) and, around
+// a moon, its gas giant in the sky (★ SCENE_SKY: its bearing is the scene's, its distance and size ours) are drawn with the planet.
+const SCENE_SKY={moonKind:5,parentKind:3,parentDist:4e9,parentAng:.16};
+function trialSceneBodies(){if(trial.jump)return null;const rts=!!trial.rts;if(rts&&(!trial.battle?.rts||!trial.rts.w))return null;const sc=rts?R.systemScene(trial.rts.w,trial.rts.sys):trialScene(),s=trialSys();if(!sc||(!sc.moons.length&&!sc.parentDir))return null;
+ const c0=rts?spaceWorldPos(sc.center):sc.center,rel=p=>tv.sub(tv.sub(rts?spaceWorldPos(p):p,c0),trial.P),body=(center,radius,kind)=>({center,radius,sun:s.sun,kind,axis:[0,1,0],ring:[0,0],look:null,star:null});
+ const out=sc.moons.map(m=>body(rel(m.pos),m.radius,SCENE_SKY.moonKind));
+ if(sc.parentDir)out.push(body(rel(tv.add(sc.center,tv.scale(sc.parentDir,SCENE_SKY.parentDist))),SCENE_SKY.parentDist*Math.sin(SCENE_SKY.parentAng),SCENE_SKY.parentKind));
+ return out;}
 const trialPlanet=()=>{const s=trialSys(),gone=trial.planetGone===s.key?trial.planetBlast?Math.max(1e-6,1-trial.planetBlast.age/PLANET_BLAST.shrink):1e-6:1;return {center:tv.scale(trial.P,-1),radius:s.planet.radius*gone,sun:s.sun,kind:s.planet.kind,axis:s.planet.axis,ring:s.planet.ring,look:s.planet.look||null,star:s.star?{dir:s.sun,ang:s.star.ang,color:s.star.color}:null};};
 // 2026-12-02 (user「公試でも遠くに出現できるようにして」) Where the trial begins: the usual low orbit, 1,000 km or 10,000 km up, or near the edge of the
 // system's space (the same disc as the fleet game's: R.SPACE; a body over R.SPACE.bigBody across is measured from its surface). A far
@@ -9396,11 +9506,29 @@ const TRIAL_STARTS=[{k:'low',name:'低軌道（既定）'},{k:'1000',alt:1e6,nam
 const trialStartOpt=()=>TRIAL_STARTS.find(x=>x.k===trial.start)||TRIAL_STARTS[0];
 // The ordinary trial (its target ships make it a sandbox battle); not a fleet battle, the fleet game's pilot view or the title's patrol.
 const trialStartFree=()=>!trial.rts&&!trial.spectate&&trial.returnTo!=='title'&&(!trial.battlePlan||!!trial.battlePlan.sandbox);
+// 2026-12-04 (#14「公試の宙域戦を同じ宙域に」) The ordinary trial's space: the fleet game's disc for this system (R.sceneForKey, the planet at the
+// origin as in the trial), with its moons. The trial ship stays inside it like a fleet ship (spaceHold): what it had of speed outward is lost.
+const TRIAL_EDGE_WARN=50000/* ★ m: the warning shows within this of the edge */;
+const trialScene=()=>{const s=trialSys(),k=s.key+':'+s.planet.radius;if(trial.sceneKey!==k){trial.scene=R.sceneForKey(s.key,s.noBody?0:s.planet.radius);trial.sceneKey=k;}return trial.scene;};
+function trialSpaceHold(){if(trial.rts)return false;const sc=trialScene();if(R.spaceInside(sc,trial.P)){if(Math.hypot(trial.P[0]-sc.center[0],trial.P[2]-sc.center[2])>sc.radius-TRIAL_EDGE_WARN||Math.abs(trial.P[1]-sc.center[1])>sc.half-TRIAL_EDGE_WARN)trial.warn='宙域の端に接近中';return false;}const q=R.spaceClamp(sc,trial.P),n=tv.sub(trial.P,q),l=tv.len(n);trial.P=q;
+ if(l>0){const out=tv.dot(trial.V,n)/l;if(out>0)trial.V=tv.add(trial.V,n,-out/l);}trial.warn='宙域の端：これ以上は進めません';return true;}
+// 2026-12-04 X-6 (docs/judgment-audit-2026-12-04.md; user「古い判定、誤った判定を全て作り直して」「シールドに限らず全て」): in the ordinary trial only
+// the trial ship stopped at the edge of the system space (trialSpaceHold); its escorts and the ships of its battle flew on out of it. They
+// are held there as the trial ship and the fleet game's ships are (Rts.spaceHold): no farther; what they had of speed outward is lost.
+// A battle ship is judged where it is in the trial's space (B.O + B.E·pos: spaceWorld without the drawing's lead). Not in the fleet battle's
+// pilot view (trial.rts), whose ships the fleet game holds; an escort only in ordinary flight (not during a jump).
+function trialSpaceHoldBattle(){const B=trial.battle;if(trial.rts||!B?.b)return;const sc=trialScene();
+ for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.warp||!Array.isArray(u.pos))continue;const w=tv.add(B.O,trialApply(B.E,u.pos));if(R.spaceInside(sc,w))continue;
+  const q=R.spaceClamp(sc,w),n=tv.sub(w,q),l=tv.len(n);u.pos=trialApplyT(B.E,tv.sub(q,B.O));
+  if(l>0&&Array.isArray(u.velocity)){const v=trialApply(B.E,u.velocity),out=tv.dot(v,n)/l;if(out>0)u.velocity=trialApplyT(B.E,tv.add(v,n,-out/l));}u.atEdge=true;}}
+function trialSpaceHoldEscorts(){if(trial.rts||trial.jump&&trial.jump.phase!=='spool')return;/* (physics review 2026-12-04) held while the drives charge, as the flown ship is (trialStep) */const sc=trialScene();
+ for(const e of trial.escorts||[]){if(!Array.isArray(e.pos)||R.spaceInside(sc,e.pos))continue;const q=R.spaceClamp(sc,e.pos),n=tv.sub(e.pos,q),l=tv.len(n);e.pos=q;
+  if(l>0&&Array.isArray(e.V)){const out=tv.dot(e.V,n)/l;if(out>0)e.V=tv.add(e.V,n,-out/l);}}}
 function trialStartAltitude(s){const st=trialStartOpt(),S=R.SPACE,r=s.planet.radius;return st.k==='edge'?S.radius*R.HYPER_SPACE.edgeInset-(r>S.bigBody?0:r):st.alt||null;}
 // How far the superlaser's full shot reaches the planet: from anywhere in the system's space (its far corner), whatever the body's size.
 function trialPlanetReach(){const S=R.SPACE,r=trialSys().planet.radius||0,far=r>S.bigBody?Math.hypot(r+S.radius,r+S.half)-r:Math.hypot(S.radius,S.half);return Math.max(C.SW_COMBAT.slaser.planetRange||0,far);}
 function trialInitialPose(s){
- const far=trialStartFree()?trialStartAltitude(s):null;if(far)return {P:[0,s.planet.radius+far,0],R:trialFrame([0,-1,0],[1,0,0])};
+ const far=trialStartFree()?trialStartAltitude(s):null;if(far)return trialStartOpt().k==='edge'?{P:[(s.noBody?0:s.planet.radius)+far,0,0],R:trialFrame([-1,0,0],[0,1,0])}/* 2026-12-04 the edge of the disc lies sideways (R.SPACE.half is only 20,000 km up) */:{P:[0,s.planet.radius+far,0],R:trialFrame([0,-1,0],[1,0,0])};
  const radius=s.planet.radius+s.altitude;
  if(s.key!=='coruscant')return {P:[0,radius,0],R:[1,0,0,0,1,0,0,0,1]};
  // Begin above the evening/night side, with the sun four degrees below the
@@ -9435,7 +9563,9 @@ function galArrivalDir(from,to){const b=galBearing(from,to);return b==null?[1,0,
 // A ship dropping out covers D(t)=D0·e^(−kt) in its last instants; it is drawn
 // stretched by that speed, bow in place, and washed blue-white.
 const WARP={D0:160,k:22,cap:36};
-function warpLook(t,L){const tt=Math.max(0,t),D=WARP.D0*L*Math.exp(-WARP.k*tt),stretch=1+Math.min(WARP.cap,D/Math.max(1,L)*.9);return {D,stretch,tint:C.clamp((stretch-1)/16,0,.45)};}
+// 2026-12-04 run: a ship out of hyperspace in a system battle comes in from the edge of the system space (handoff 2026-11-20 §4.4) and runs
+// along its line to its place in the drop-out's 0.9 s, slowing to a stop (eased cubic ★); the run is drawn only, the ship is at its place.
+function warpLook(t,L,run=0){const tt=Math.max(0,t),D=Math.max(WARP.D0*L*Math.exp(-WARP.k*tt),run>0?run*Math.max(0,1-tt/.9)**3:0),stretch=1+Math.min(WARP.cap,D/Math.max(1,L)*.9);return {D,stretch,tint:C.clamp((stretch-1)/16,0,.45)};}
 // ---------- patrol escorts (v17) ----------
 // Ships of the player's choosing keep station astern and abeam of the flown
 // ship, ride along through hyperspace, and put their fire on the target the
@@ -9513,11 +9643,72 @@ function trialCancelJump(force=false){
  const unit=trialSystemsUnit();if(j.burst?.startVelocity){C.hyperspaceBurstRefund(unit,j.burst);trial.V=j.burst.startVelocity.slice();trial.vf=tv.dot(trial.V,trialCol(trial.R,0));}
  if(j.burst&&unit?.hyperBurst===j.burst){delete unit.hyperBurst;unit.velocity=trial.battle?.E?trialApplyT(trial.battle.E,trial.V):trial.V.slice();}
  for(const e of trial.escorts||[])if(e.burst?.startVelocity){C.hyperspaceBurstRefund(escortSystemsUnit(e),e.burst);e.V=e.burst.startVelocity.slice();e.burst=null;e.stretch=1;}
+ if(j.departed&&trial.battle?.b)for(const u of trial.battle.b.units)if(j.departed.includes(u.id)&&!u.dead){u.absent=false;u.hidden=false;delete u.depart;}/* X-3 (regression review 2026-12-04): the ships of our side that had begun to leave are back (before, they stayed gone unless the battle was a carried one) */
  trial.jump=null;/* v27 the jump no longer takes the lever, so a cancel leaves it where the pilot has it (regression review 2026-11-17) */if(trial.battle?.jumpCarry)trialTargetsRestore(false)/* the trial's targets come back */;return true;
+}
+// 2026-12-04 X-3 (docs/judgment-audit-2026-12-04.md; user「古い判定、誤った判定を全て作り直して」「シールドに限らず全て」): the trial's jump obeys the
+// wider space's bars as the fleet game's does (Rts.sceneJumpBarred; docs/space-hyperspace-spec-2026-11-30.md §5): none at or under 80 km over
+// the body, nor on the primary's side of a moon's space. Judged for the flown ship and its escorts until the burst has begun, as Rts
+// jumpBarStatus judges every ship of a group. A planet the superlaser took bars nothing.
+function trialJumpBar(){if(trial.rts){const w=trial.rts.w,u=w?.units?.get(trial.rts.uid);return u?R.jumpBarred(w,u):null;}
+ const sc=trialScene(),s=trialSys(),scene=trial.planetGone===s.key?{...sc,noBody:true}:sc;
+ for(const p of [trial.P,...(trial.escorts||[]).map(e=>e.pos),...trialAlliesAlong().map(u=>trialBattleWorld(u))]){const b=Array.isArray(p)?R.sceneJumpBarred(scene,p):null;if(b)return b;}return null;}
+// 2026-12-04 X-3 (regression review): the ships of our side in the trial's battle that leave with the flown ship (spaceDepartEscorts) are
+// judged by the bar as well, as the fleet game judges every ship of a group; and they leave only once the burst has begun (trialJumpStep),
+// not while the jump is held or charging, and come back where they were when it is cancelled or cut short. Where a ship of the battle is,
+// in the trial's space: B.O + B.E·pos (its true place: spaceWorld adds the drawing's lead within a step).
+function trialAlliesAlong(){const B=trial.battle;return !B?.b||B.result||trial.rts?[]:B.b.units.filter(u=>u.team===0&&!u.manual&&!u.dead&&!u.absent&&!u.warp&&Array.isArray(u.pos));}
+function trialBattleWorld(u){const B=trial.battle;return tv.add(B.O,trialApply(B.E,u.pos));}
+// 2026-12-04 X-3: the departure's emergency stop of the fleet game (Rts departureFoe, emergencyDepartureStop; docs/space-hyperspace-spec-2026-11-30.md
+// 「離脱の側の緊急停止」, handoff 2026-11-20 §4.5). As the burst begins, each ship (the flown ship, each escort) looks along the jump line for a ship
+// of another side within HYPER_SPACE.corridor (±15 km ★) ahead of it, at its true place; with one, HYPER_SPACE.cancelAfter (0.5 s ★) into the
+// burst it is cut short. A ship with a fleet in its way stops among it, at its distance along the line from where its burst began (not short
+// of it), at HYPER_SPACE.residual m/s, its charge spent and its heat brought to HYPER_SPACE.heat of its capacity ('hyper-emergency'); a ship
+// whose way is clear has its burst undone and refunded where it began. The jump is off; it has to be ordered again. Not in the fleet
+// battle's pilot view (trial.rts), whose ships the fleet game moves.
+function trialDepartureFoe(from,dir){const B=trial.battle;if(!B?.b||trial.rts||!Array.isArray(from))return null;const H=R.HYPER_SPACE;let best=null;
+ for(const u of B.b.units){if(u.team===0||u.manual||u.dead||u.absent||u.warp)continue;const r=tv.sub(trialBattleWorld(u),from),t=tv.dot(r,dir);if(!(t>0))continue;const lat=tv.len(tv.sub(r,tv.scale(dir,t)));if(lat<=H.corridor&&(!best||t<best.t))best={t,lat,id:u.id};}
+ return best;}
+function trialDepartureBlock(dir){const foes=new Map();for(const [key,pos] of [['me',trial.P],...(trial.escorts||[]).map(e=>[e,e.pos])]){const f=trialDepartureFoe(pos,dir);if(f)foes.set(key,{...f,from:pos.slice()});}return foes.size?{at:R.HYPER_SPACE.cancelAfter,foes}:null;}
+// X-3 (physics and regression reviews 2026-12-04): a ship stopped on a line that runs through the ship in its way (within their two half
+// widths across the line, as Rts emergencyDepartureStop judges it) runs into it: both take, once, the blow of a collision at
+// HYPER_SPACE.impact (400 m/s ★; handoff 2026-11-20 §4.5「完全にかち合う艦は衝突して損害を受ける」) where they meet, as C.hullImpact counts
+// a collision (the fleet game's hyperImpact in Rts moveShips).
+// - The flown ship (a ship of the battle): the blow comes in the battle's next step (C.fleetTick, u.hyperImpact {by, vn}), merged with the
+//   push of the same pair into one blow at the larger closing speed, as Rts moveShips merges them (physics review 2026-12-04: given here
+//   and again by the push, the pair took two blows, and a resolve out of the step ran heat, shields and ions on by a step).
+// - An escort meets no ship of the battle in the trial (as before), so it is not pushed and takes no second blow: the blow is given here,
+//   resolved with no time step (dt 0: only the damage, no heat, shield or ion time). So is the flown ship's once the battle has its result
+//   (no more steps). It returns the TT given (0 for the flown ship while the battle runs: later).
+// u: the stopped ship's unit; w, f: its place and heading in the trial's space.
+function trialHyperImpact(u,w,f,foe){
+ const B=trial.battle;if(!u?.p||!foe||foe.dead||!B?.b)return 0;
+ const p=trialApplyT(B.E,tv.sub(w,B.O)),h=trialApplyT(B.E,f),keep=u===B.me?null:{pos:u.pos,yaw:u.yaw};u.pos=p;u.yaw=Math.atan2(h[2],h[0]);
+ if(!keep&&!B.result){u.hyperImpact={by:foe.id,vn:R.HYPER_SPACE.impact};return 0;}/* (after the battle's result spaceStep runs no fleetTick: then given here, as an escort's; physics review 2026-12-04) */
+ const c={a:u,z:foe,point:tv.scale(tv.add(p,foe.pos),.5),vn:R.HYPER_SPACE.impact,ma:C.hullMass(u),mz:C.hullMass(foe)},iu=C.combatIncoming(),iz=C.combatIncoming(),tt=C.hullImpact(iu,u,foe,c)+C.hullImpact(iz,foe,u,c);
+ const ctx={time:B.b.time||0,damage:SPACE_RULES.damage??1,rand:Math.random,scene:()=>({units:B.b.units||[],missiles:B.b.missiles||[]}),ev:(x,text)=>spaceLog(text,x),sunk:(x,why)=>spaceLog(`撃沈（${why}）`,x),out:(x,why)=>spaceLog(`戦闘不能（${why}）`,x)};
+ C.combatResolve(ctx,u,iu,0,C.fleetSystems(u));C.combatResolve(ctx,foe,iz,0,C.fleetSystems(foe));
+ if(keep)Object.assign(u,keep);return tt;
+}
+function trialEmergencyDeparture(j){
+ const H=R.HYPER_SPACE,unit=trialSystemsUnit(),foes=j.block.foes;let first=null;
+ const half=q=>(q.p.width||q.p.len*.4)/2;
+ const stop=(u,f,set)=>{const w=tv.add(f.from,j.dir,f.t);set(w,tv.scale(j.dir,H.residual));if(u){u.hyperE=0;delete u.hyperBurst;const h=C.heatOf(u);if(h&&h.qJ<h.capacityJ*H.heat)C.shipHeatAdd(u,h.capacityJ*H.heat-h.qJ,null,'hyper-emergency');
+   const foe=trial.battle?.b?.units.find(x=>x.id===f.id);if(u.p&&foe?.p&&!foe.dead&&f.lat<=half(foe)+half(u))f.impact=trialHyperImpact(u,w,j.dir,foe);}first=first||f;};
+ const undo=(u,b,from,set)=>{if(!b)return;C.hyperspaceBurstRefund(u,b);set(Array.isArray(from)?from.slice():null,b.startVelocity.slice());if(u?.hyperBurst===b)delete u.hyperBurst;};
+ const me=foes.get('me'),setMe=(P,V)=>{if(P)trial.P=P;trial.V=V;};
+ if(me&&j.burst)stop(unit,me,setMe);else undo(unit,j.burst,j.burstFrom,setMe);
+ trial.vf=tv.dot(trial.V,trialCol(trial.R,0));if(unit)unit.velocity=trial.battle?.E?trialApplyT(trial.battle.E,trial.V):trial.V.slice();
+ for(const e of trial.escorts||[]){const eu=escortSystemsUnit(e),f=foes.get(e),set=(P,V)=>{if(P)e.pos=P;e.V=V;};if(f&&e.burst)stop(eu,f,set);else undo(eu,e.burst,e.burstFrom,set);e.burst=null;e.burstFrom=null;e.stretch=1;}
+ if(j.departed&&trial.battle?.b)for(const u of trial.battle.b.units)if(j.departed.includes(u.id)&&!u.dead){u.absent=false;u.hidden=false;delete u.depart;}/* the ships of our side that had begun to leave are back where they were (their way not judged: they leave with the flown ship) */
+ trial.jump=null;trial.navigation=null;if(trial.battle?.jumpCarry)trialTargetsRestore(false)/* the trial's targets come back, as on a cancel */;
+ toast(first?`離脱の進路上の艦隊に当たり、突入を中止して緊急停止（蓄熱 ${Math.round(H.heat*100)}%）`:'離脱の進路上に艦隊があり、突入を取り消し');
 }
 function trialHyperspaceReadiness(){
  const unit=trialSystemsUnit(),dir=trial.jump?.dir||trialCol(trial.R,0),status=C.hyperspaceReadiness(unit,trial.V,dir,{forwardDirection:trialCol(trial.R,0),hyperClass:trialHyperClass(),requireCharge:true}),escorts=(trial.escorts||[]).map(e=>C.hyperspaceReadiness(escortSystemsUnit(e),e.V,dir,{forwardDirection:e.f||trialCol(e.R,0),hyperClass:e.p?.hyperClass??e.p?.hyper,requireCharge:true})),waiting=escorts.find(e=>!e.ready);
- return !status.ready?{...status,escorts}:waiting?{...waiting,escorts,escort:true}: {...status,escorts};
+ const out=!status.ready?{...status,escorts}:waiting?{...waiting,escorts,escort:true}: {...status,escorts},bar=trial.jump?.burst?null:trialJumpBar()/* X-3 */;
+ const foeAhead=trial.jump?.burst?null:[trial.P,...(trial.escorts||[]).map(e=>e.pos)].map(p=>trialDepartureFoe(p,dir)).find(Boolean)||null/* X-3: told before the burst along each ship's line (the fleet game's departureWarning) */;
+ return bar?{...out,ready:false,reason:out.reason||bar,barred:bar,foeAhead}:{...out,foeAhead};
 }
 function trialJump(dest){
  if(!trial.on||trial.jump||!SYSTEMS[dest])return;if(dest===trial.sysKey){toast('すでにこの星系にいます');return;}
@@ -9527,7 +9718,7 @@ function trialJump(dest){
  const plan=Galaxy.itinerary(trial.sysKey,dest);if(!plan?.segments.length){toast('航路がありません');return;}trial.navigation={version:1,final:dest,stop:plan.next,remaining:plan.stops.slice(1),waiting:false};dest=plan.next;
  spaceCineEnd();trial.jump={phase:'spool',t:0,priorThrottle:C.clamp(trialThrottleCommand(),0,1),dest,final:plan.final,from:trial.sysKey,tunnel:trialJumpSecs(hc,trial.sysKey,dest),dir:trialCol(trial.R,0)};
  trialMapShow(false);const way=Galaxy.path(trial.sysKey,dest);toast(`ハイパードライブ起動 — ${SYSTEMS[dest].name}へ（超空間 ${trialDurText(trial.jump.tunnel)}${way&&way.legs.length>1?`・${way.legs.length - 1} 星系経由`:''}）`);
- if(trial.battle&&!trial.battle.result)spaceDepartEscorts();
+ /* X-3 (regression review 2026-12-04): the ships of our side in the battle leave as the burst begins (trialJumpStep), not here: a jump held by the bar or still charging took them away, and a cancel left them gone */
 }
 // Seconds left in the tunnel (known for a flight; for a ship followed in a
 // fleet battle, set once its group reaches the far end).
@@ -9586,10 +9777,11 @@ function trialJumpStep(dt){
   if(j.readiness.reason==='hyper-unpowered')return;
  }
  j.t+=dt;j.age=(j.age||0)+dt;const next=p=>{j.phase=p;j.t=0;if(p==='exit')j.exit0=j.age;};
- if(j.phase==='spool'){if(!j.follow&&j.t>=JUMP.spool&&j.readiness?.ready){next('enter');j.burst=C.hyperspaceBurstStart(trial.V,j.dir,C.motionMassKg(unit?.p));if(unit)unit.hyperBurst=j.burst;for(const e of trial.escorts||[])e.burst=C.hyperspaceBurstStart(e.V,j.dir,C.motionMassKg(e.p));trial.w=[0,0,0];}}
+ if(j.phase==='spool'){if(!j.follow&&j.t>=JUMP.spool&&j.readiness?.ready){next('enter');j.burst=C.hyperspaceBurstStart(trial.V,j.dir,C.motionMassKg(unit?.p));j.burstFrom=trial.P.slice();if(unit)unit.hyperBurst=j.burst;for(const e of trial.escorts||[]){e.burst=C.hyperspaceBurstStart(e.V,j.dir,C.motionMassKg(e.p));e.burstFrom=Array.isArray(e.pos)?e.pos.slice():null;}trial.w=[0,0,0];j.block=trialDepartureBlock(j.dir)/* X-3 */;if(trial.battle&&!trial.battle.result)j.departed=spaceDepartEscorts()/* X-3: they go as the burst begins */;}}
  else if(j.phase==='accel'){if(j.follow&&j.t>=JUMP.accel)next('enter');}
  else if(j.phase==='enter'){
   if(!j.follow&&!j.burst){next('spool');return;}
+  if(bursting&&j.block&&j.t>=j.block.at-1e-9){trialEmergencyDeparture(j);return;}/* X-3 */
   if(bursting&&!C.hyperspaceReadiness(unit,trial.V,j.dir,{forwardDirection:trialCol(trial.R,0),hyperClass:trialHyperClass()}).powerReady){trialCancelJump(true);return;}
   if(j.follow?j.t>=JUMP.enter:j.burst.t>=j.burst.duration&&(trial.escorts||[]).every(e=>e.burst?.t>=e.burst?.duration)){next('tunnel');shotSoon('hyper',1.1);trial.flash=Math.max(trial.flash||0,.8);trial.bolts=[];trial.missiles=[];trial.fx=[];trial.wrecks=[];trial.vbolts=[];if(j.follow)j.end=null;else{if(unit)unit.hyperE=0;for(const e of trial.escorts||[]){const eu=escortSystemsUnit(e);if(eu)eu.hyperE=0;}j.end=j.tunnel;if(trial.battle?.jumpCarry)trialTargetsTake()/* a trial's target battle goes along (trialTargetsCarry) */;else if(trial.battle&&!trial.battle.result)spaceWithdraw();}}
  }
@@ -9902,7 +10094,7 @@ function trialWingUnits(){const B=trial.battle,home=B?(trial.fly?.home??B.me?.id
 // Out of a mouth the craft fits (they are used in turn): just outside the opening, moving out along its axis with the ship's own way.
 function trialWingPlace(u,n){
  const B=trial.battle,me=B.me;spaceSync();const L=u.p.len||10,fit=(me.p.mouths||[]).filter(m=>{const probe={...u,pos:C.dockLocalToWorld(me,C.add(m.p,C.mul(m.n,L)))};return C.dockState(me,probe)?.mouth===m;});if(!fit.length)return false;
- const m=fit[n%fit.length],cy=Math.cos(me.yaw||0),sy=Math.sin(me.yaw||0),out=[m.n[0]*cy-m.n[2]*sy,m.n[1],m.n[0]*sy+m.n[2]*cy];
+ const m=fit[n%fit.length],out=C.bodyToWorld(me,m.n)/* X-2 2026-12-05 the mouth turns with the flown ship (pitch and roll too) */;
  u.pos=C.dockLocalToWorld(me,C.add(m.p,C.mul(m.n,L*.5+4)));u.velocity=C.add(me.velocity||[0,0,0],C.mul(out,TRIAL_WING.exit));u.yaw=Math.hypot(out[0],out[2])>.3?Math.atan2(out[2],out[0]):me.yaw;
  u.dockCorridor=true;u.wing.clear=TRIAL_WING.clear;delete u.docked;u.absent=false;u.hidden=false;return true;
 }
@@ -10061,32 +10253,52 @@ function spaceDamage(u,tt,kind,q,t,aimK){const B=trial.battle;if(!B||B.result)re
  // h: what this hit brings to the armour (hull share plus the part that bypasses shields).
  // v24 Missiles, and a craft's bolts fired from inside the target's shield shell (spaceInShell), strike the hull directly; ion torpedoes are physical
  // rounds that work on the ship itself without the field (docs/shield-deflection-v24.md).
- const kind0=kind;if(kind==='bolt'&&trial.craft)kind='direct';
+ // 2026-12-04 (physics review; Core combatAddWeapons judges every mount so) a flown ship's guns inside the target's field strike the ship as a
+ // craft's do; they met the field from inside it.
+ const kind0=kind,inField=!trial.craft&&u.shield>0&&spaceInShell(u,trial.P);if(kind==='bolt'&&(trial.craft||inField))kind='direct';
  // User decision 2026-11-16「シールドは艦の周囲に展開される形で、小型機はその中に入り込んで攻撃できる」: a craft inside the target's
  // shield shell strikes the ship itself with every weapon, its ion guns included (on the ship, as ion torpedoes do);
  // from outside the shell its fire meets the shield like any other.
- if(kind==='ion'&&trial.craft)kind='iontorp';if(kind!==kind0&&u.shield>0&&!spaceInShell(u,trial.P))kind=kind0;/* no field up: the craft's fire reaches the ship from anywhere, as before (regression review 2026-11-16) */
+ if(kind==='ion'&&(trial.craft||inField))kind='iontorp';if(kind!==kind0&&u.shield>0&&!spaceInShell(u,trial.P))kind=kind0;/* no field up: the craft's fire reaches the ship from anywhere, as before (regression review 2026-11-16) */
  let h;if(kind==='ion'){x.sf+=tt;x.hull+=C.COMBAT.ionHull*tt;x.ion+=tt;h=C.COMBAT.ionHull*tt;}else if(kind==='iontorp'){x.ionDirect=(x.ionDirect||0)+tt;h=0;}else if(kind==='missile'||kind==='direct'){x.direct+=tt;h=tt;}else{x.sf+=tt;x.hull+=tt;h=tt;}
  // Each call is one shot of `shot` TT (user decision 2026-11-15「1発ごとに各区画で判断」); combatMerge carries the count.
  if(h>0&&shot>0){x.shotE=(x.shotE||0)+h;x.shotN=(x.shotN||0)+h/shot;}
  const ak=aimK&&aimK!=='auto'?aimK:'auto',aw=ak==='auto'?h+.1*tt:h;x.aim[ak]=(x.aim[ak]||0)+aw;if(ak!=='auto'&&C.COMBAT?.exposed?.[ak]&&h>0){x.snipe=x.snipe||{};x.snipe[ak]=(x.snipe[ak]||0)+h;}/* an aimed missile weighs its hull share, as combatAdd weighs a missile's direct hit (physics review 2026-11-16) *//* a missile guided onto that part strikes it (hold 1) */if(B.me)x.from=[...B.me.pos];
- if(q&&t?.rot&&t.semi){const point=trialApplyT(t.rot,tv.sub(q,t.pos)),z=C.combatZoneAt(u.p,point,t.semi);x.zw=x.zw||new Array(30).fill(0);x.zw[z]+=h;(x.hits||(x.hits=[])).push({point,energy:kind==='missile'||kind==='direct'||kind==='iontorp'?0:tt,ion:kind==='ion'?tt:0,direct:kind==='missile'||kind==='direct'?tt:0,src:B.me?.id});}
+ let zHit=null;if(q&&t?.rot&&t.semi){const point=trialApplyT(t.rot,tv.sub(q,t.pos)),z=C.combatZoneAt(u.p,point,t.semi);zHit=z;x.zw=x.zw||new Array(30).fill(0);x.zw[z]+=h;(x.hits||(x.hits=[])).push({point,energy:kind==='missile'||kind==='direct'||kind==='iontorp'?0:tt,ion:kind==='ion'?tt:0,direct:kind==='missile'||kind==='direct'?tt:0,...(kind0==='bolt'&&kind==='direct'?{beamIn:tt}:{})/* S-8: a laser from inside the main field still meets a local one (physics review 2026-12-04) */,src:B.me?.id});}
+ // 2026-12-04 what meets the field is kept by its strength towards the flown ship, as Core's combatAdd keeps fire (the hemisphere); it met the
+ // field from all round before. After the hit above, so the hit carries its bearing's key.
+ if(kind==='ion'||!['iontorp','missile','direct'].includes(kind)){const key=C.combatShieldBin(x,u,B.me?.pos,{sf:tt,ion:kind==='ion'?tt:0,hull:kind==='ion'?C.COMBAT.ionHull*tt:tt});
+  // S-9 (physics re-review 2026-12-04): this shot's part of the weights is field fire of its bin (Core's combatAdd keeps the same), so what the
+  // field keeps of it decides neither the faces, the aims, the zones nor the shot energy of what came through (a missile's, in the same step)
+  if(key!=null){const R=C.combatFieldPart(x,key);R.aim[ak]=(R.aim[ak]||0)+aw;if(ak!=='auto'&&C.COMBAT?.exposed?.[ak]&&h>0)R.snipe[ak]=(R.snipe[ak]||0)+h;
+   if(B.me?.pos){const fw=C.combatFaces(u,B.me.pos),wf=h+.1*tt/* its part of combatMerge's weight for the faces */;for(let f=0;f<6;f++)R.face[f]+=fw[f]*wf;}
+   if(h>0&&shot>0){R.shotE+=h;R.shotN+=h/shot;}if(zHit!=null&&h>0){R.zw=R.zw||new Array(30).fill(0);R.zw[zHit]+=h;}}}
  B.extra.set(u.id,x);}
-// The shield shell: the field stands around the ship as an ellipsoid a little larger than the hull (half-dimensions
-// × k + m metres). Small craft fly inside it to attack (spaceDamage); ships' bolts burst on it (spaceShieldBurst).
-const SHIELD_SHELL={k:1.2,m:20};
-function spaceShellFrame(u){const B=trial.battle;if(!B||!u?.p)return null;const semi=[u.p.len/2,(u.p.height||u.p.len*.2)/2,(u.p.width||u.p.len*.5)/2].map(v=>v*SHIELD_SHELL.k+SHIELD_SHELL.m);return {center:spaceWorld(u),R:spaceRotU(B.E,u),semi};}
+// The shield shell: the field stands around the ship as an ellipsoid a little larger than the hull (Core's shieldShellSemi: half-dimensions
+// × k + m metres, widened where the hull's own shape stands outside it, S-16; a craft's hugs its hull). Small craft fly inside it to attack (spaceDamage); bolts burst on it (spaceShieldBurst) only
+// where the main field faces where they came from (2026-12-04, Core's hemisphere: shieldFieldMeets); elsewhere they go on to the hull.
+// (Was the whole shell with the trial's own half-dimensions, whatever the field's bearing.)
+function spaceShellFrame(u){const B=trial.battle;if(!B||!u?.p)return null;return {center:spaceWorld(u),R:spaceRotU(B.E,u),semi:C.shieldShellSemi(u.p),hull:C.hullHalf(u.p)};}
 function spaceInShell(u,world){const f=spaceShellFrame(u);if(!f||!world)return false;const l=trialApplyT(f.R,tv.sub(world,f.center));return Math.hypot(l[0]/f.semi[0],l[1]/f.semi[1],l[2]/f.semi[2])<1;}
 // Where a segment first meets a ship's outer surface (its radial map; la, lb in the ship's frame about its centre), as a
 // world point between a0 and a1; null if it passes outside (user request 2026-11-16「当たり判定は船の外面に出るように」).
 function radialSegment(m,la,lb,a0,a1){const inside=l=>{const r=Math.hypot(l[0],l[1],l[2]);return r<1e-6||r<C.hullRadialAt(m,[l[0]/r,l[1]/r,l[2]/r]);},len=tv.len(tv.sub(lb,la)),n=Math.min(256,Math.max(8,Math.ceil(len/Math.max(1,m.R*.004))));
  for(let i=0;i<=n;i++){const k=i/n,l=tv.add(la,tv.sub(lb,la),k);if(inside(l))return tv.add(a0,tv.sub(a1,a0),k);}return null;}
+// X-1 (judgment audit 2026-12-04, fixed 2026-12-05) where a segment (la→lb in the ship's frame about its centre; a0→a1 in the world)
+// meets a ship: its outer surface (the radial map m) wherever the segment comes within the map's bounding sphere; without a map,
+// where it enters the ellipsoid of the half-dimensions (a point on that surface; a segment starting inside meets it at its start).
+// The ellipsoid was the gate for both, and the hull's corners stand outside it (a wedge's stern corners were never struck); without
+// a map the point was the segment's closest approach to the centre, inside the ellipsoid, not on its surface.
+function hullSegmentHit(m,la,lb,a0,a1,semi){
+ if(m){const d=tv.sub(lb,la),l2=tv.dot(d,d),k=l2>0?C.clamp(-tv.dot(la,d)/l2,0,1):0;return tv.len(tv.add(la,d,k))<=m.R?radialSegment(m,la,lb,a0,a1):null;}
+ const p=la.map((v,i)=>v/semi[i]);if(tv.dot(p,p)<1)return a0.slice();
+ const d=lb.map((v,i)=>v/semi[i]-p[i]),A=tv.dot(d,d),B=2*tv.dot(p,d),Cc=tv.dot(p,p)-1,D=B*B-4*A*Cc;if(!(A>0)||D<0)return null;const k=(-B-Math.sqrt(D))/(2*A);return k>=0&&k<=1?tv.add(a0,tv.sub(a1,a0),k):null;}
 // Where a segment a0→a1 first enters an ellipsoid (centre, world→local R, half-axes); null if it does not, or if it
 // starts inside (a craft firing from within a shell).
 function ellipsoidEntry(center,R,semi,a0,a1){const la=trialApplyT(R,tv.sub(a0,center)),lb=trialApplyT(R,tv.sub(a1,center)),p=la.map((v,i)=>v/semi[i]),d=lb.map((v,i)=>v/semi[i]-p[i]),A=tv.dot(d,d),B=2*tv.dot(p,d),Cc=tv.dot(p,p)-1;if(!(A>0)||Cc<=0)return null;const D=B*B-4*A*Cc;if(D<0)return null;const k=(-B-Math.sqrt(D))/(2*A);return k>=0&&k<=1?tv.add(a0,tv.sub(a1,a0),k):null;}
 // Where a bolt from a0 to a1 meets a raised shield, and the hull point its line goes on to: the field stops only a bolt
 // whose line meets the hull, so the hit area stays the hull's, as in the fleet model (physics review 2026-11-16).
-function shellHitPoint(center,R,hullSemi,a0,a1){const shell=ellipsoidEntry(center,R,hullSemi.map(v=>v*SHIELD_SHELL.k+SHIELD_SHELL.m),a0,a1);if(!shell)return null;const d=tv.norm(tv.sub(a1,a0)),hull=ellipsoidEntry(center,R,hullSemi,shell,tv.add(shell,d,4*Math.max(...hullSemi)));return hull?{shell,hull}:null;}
+function shellHitPoint(center,R,hullSemi,shellSemi,a0,a1){const shell=ellipsoidEntry(center,R,shellSemi,a0,a1);if(!shell)return null;const d=tv.norm(tv.sub(a1,a0)),hull=ellipsoidEntry(center,R,hullSemi,shell,tv.add(shell,d,4*Math.max(...hullSemi)));return hull?{shell,hull}:null;}
 // A bolt bursting on a shield: the turbolaser's flash, or an ion bolt's blue-white crackle, at the field (user decision
 // 2026-11-16「被弾した時にシールド全体を光らせる必要はなく、シールドの位置でターボレーザー、イオンが炸裂するだけでいい」).
 function spaceShieldBurst(pos,vel,size,ion){sndAt('hit_shield',pos,{gain:.7});trial.fx.push({pos,vel,life:.18,max:.18,size:size*2.2,col:ion?[225,240,255]:[255,225,170]});
@@ -10233,9 +10445,8 @@ function spaceDeaths(){
  B.started=true;
 }
 // Fire and debris age in every mode (flight, battle or a fleet battle watched in 3D).
-// v27 A missile fired at the flown ship (e.home, e.dmg) homes on it and delivers its share when it reaches its shield or hull
-// (spaceBoltDamage); one that runs out of range delivers nothing.
-function trialFxStep(dt){for(const e of trial.fx){if(e.home&&e.dmg){const t=e.home,B=trial.battle;if(t.dead||!B||B.result){e.life=0;continue;}const c=spaceWorld(t),d=tv.sub(c,e.pos),l=tv.len(d),sp=Math.max(2600,tv.len(tv.sub(e.vel,spaceVel(t))));e.vel=tv.add(spaceVel(t),tv.scale(d,sp/Math.max(1,l)));const R=Math.max(t.p.len||100,t.p.width||0)*.5*(t.shield>0?1.15:.9);if(l<=R+sp*dt){spaceBoltDamage(t,e.dmg);spaceImpact(e.pos,spaceVel(t),t,Math.max(8,(t.p.len||100)*.02));e.life=0;continue;}}e.pos=tv.add(e.pos,e.vel,dt);e.life-=dt;}trial.fx=trial.fx.filter(e=>e.life>0);if(trial.fx.length>3000){let drop=trial.fx.length-3000;trial.fx=trial.fx.filter(e=>e.dmg||drop--<=0);}}
+// (2026-12-05 M-5: the missiles at the flown ship that homed here and delivered on arrival, e.home and e.dmg, are gone: they fly in the battle.)
+function trialFxStep(dt){for(const e of trial.fx){e.pos=tv.add(e.pos,e.vel,dt);e.life-=dt;}trial.fx=trial.fx.filter(e=>e.life>0);if(trial.fx.length>3000){let drop=trial.fx.length-3000;trial.fx=trial.fx.filter(e=>e.dmg||drop--<=0);}}
 // ---------- v21 superweapons in the 3D battle ----------
 // B fires the selected emitters (all or an individual cannon); N changes that selection. Composite beams
 // stay on their actual muzzle axis while hyper-ion cannons use their own side arcs. Core accounts for
@@ -10262,7 +10473,7 @@ function trialSwMode(){const me=trial.battle?.me||trialSwSolo();if(!me?.p?.sw?.l
 function trialSwSyncFrame(){const B=trial.battle,u=B?.me;if(!u||!B.E||!B.O)return;u.swFrame={origin:trialApplyT(B.E,tv.sub(trial.P,B.O)),axes:[0,1,2].map(i=>trialApplyT(B.E,trialCol(trial.R,i)))};}
 // Victory ends target acquisition; an already fired beam still spends its full store.
 function trialSwFinishBeams(dt){
- const B=trial.battle;if(!B||B.rts||!(dt>0))return [];trialSwSyncFrame();const units=B.b.units.filter(u=>!u.dead&&!u.absent&&!u.warp),incoming=new Map(),shots=[],time=B.b.time+dt,damage=SPACE_RULES.damage??1,ctx={time,damage,rand:Math.random,ev:(u,text)=>spaceLog(text,u),sunk:(u,why)=>spaceLog(`撃沈（${why}）`,u),out:(u,why)=>spaceLog(`戦闘不能（${why}）`,u)};
+ const B=trial.battle;if(!B||B.rts||!(dt>0))return [];trialSwSyncFrame();const units=B.b.units.filter(u=>!u.dead&&!u.absent&&!u.warp),incoming=new Map(),shots=[],time=B.b.time+dt,damage=SPACE_RULES.damage??1,ctx={time,damage,rand:Math.random,scene:()=>({units:B.b.units||[],missiles:B.b.missiles||[]})/* S-15 what the automatic refill looks round at */,ev:(u,text)=>spaceLog(text,u),sunk:(u,why)=>spaceLog(`撃沈（${why}）`,u),out:(u,why)=>spaceLog(`戦闘不能（${why}）`,u)};
  for(const u of units)if(u.sw?.some(x=>x.st==='beam'))for(const shot of C.superweaponStep(u,dt,{finishBeamsOnly:true,foes:[],all:units,inc:id=>{if(!incoming.has(id))incoming.set(id,C.combatIncoming());return incoming.get(id);},ctx,time,damage,sys:C.fleetSystems(u)}))shots.push({...shot,team:u.team,sw:true});
  for(const u of units)if(incoming.has(u.id))C.combatResolve(ctx,u,incoming.get(u.id),dt,C.fleetSystems(u));B.b.time=time;if(shots.length)spaceShots(shots);return shots;
 }
@@ -10649,11 +10860,10 @@ function spaceShots(shots){
   // longest band for every bolt, a short-band ship hit up to three times Core's expectation).
   const bandOf=s.bolt?spaceBoltBands(a,t):null;
   const made=[];for(let i=0;i<n;i++){const emitter=spaceShotEmitter(a,t,i,!!s.ion,s.sourceFit,s.sourceMuzzle);if(!emitter)continue;const from=emitter.pos,tw=spaceWorld(t),delay=sv?Math.random()*.12:Math.random()*SPACE_RULES.step,tof=(()=>{let x=C.len(C.sub(tw,from))/TRIAL_GUN.boltSpeed;if(s.bolt)for(let k=0;k<3;k++)x=tv.len(tv.sub(tv.add(tw,spaceVel(t),x+delay),from))/TRIAL_GUN.boltSpeed;return x+(s.bolt?delay:0);})()/* a damage-carrying bolt leads the target over its launch delay and its real flight time (three fixed-point steps; physics review 2026-11-17) */,to=tv.add(tw,spaceVel(t),tof),d=tv.sub(to,from),dist=tv.len(d),mount=a.p.surface?.mounts.find(m=>m.id===emitter.fit),ionBolt=!!s.bolt&&(s.bolt.ion>0&&(s.bolt.gun<=0||i<Math.max(1,Math.round(n*s.bolt.ion/(s.bolt.gun+s.bolt.ion))))),reach=s.bolt?(ionBolt?C.GUN_BANDS.long.range:C.GUN_BANDS[mount?.band]?.range||bandOf()):s.ion?C.GUN_BANDS.long.range:C.GUN_BANDS[mount?.band]?.range||C.fleetReach(a.p),direction=s.bolt?C.gunScatter(tv.norm(d),a.p,reach,C.fleetSystems(a).fire,Math.random,Number.isFinite(s.bolt.aim)?s.bolt.aim:Number.isFinite(a.aim)?a.aim:undefined)/* v27 a damage-carrying bolt flies at the lead point with the ship's aim convergence, as Core's hit chance assumes (physics review 2026-11-17) */:C.gunScatter(emitter.dir||tv.norm(d),a.p,reach,C.fleetSystems(a).fire);if(dist<1)continue;
-   trial.vbolts.push({pos:from,vel:tv.scale(direction,TRIAL_GUN.boltSpeed),life:reach/TRIAL_GUN.boltSpeed,delay,len:Math.max(80,a.p.len*.06),size:Math.max(6,a.p.len*.007),col:s.ion?[170,215,255]:a.team?[255,95,70]:[110,255,140],ion:s.bolt?ionBolt:!!s.ion,target:t,sourceFit:emitter.fit,sourceCell:emitter.cell,sourceUnit:emitter.unit,dmg:null});made.push(trial.vbolts[trial.vbolts.length-1]);}
-  if(s.bolt&&!made.length){/* no emitter could be drawn: one bolt from the hull still carries the fired energy */const from=spaceHullPoint(a,.4),tw=spaceWorld(t),tof=C.len(C.sub(tw,from))/TRIAL_GUN.boltSpeed,d=tv.sub(tv.add(tw,spaceVel(t),tof),from);if(tv.len(d)>1){trial.vbolts.push({pos:from,vel:tv.scale(C.gunScatter(tv.norm(d),a.p,s.bolt.reach||C.fleetReach(a.p),C.fleetSystems(a).fire,Math.random,Number.isFinite(s.bolt.aim)?s.bolt.aim:undefined),TRIAL_GUN.boltSpeed),life:(s.bolt.reach||C.fleetReach(a.p))/TRIAL_GUN.boltSpeed,delay:0,len:Math.max(80,a.p.len*.06),size:Math.max(6,a.p.len*.007),col:s.ion?[170,215,255]:[255,95,70],ion:!!s.ion,target:t,dmg:null});made.push(trial.vbolts[trial.vbolts.length-1]);}}
+   trial.vbolts.push({pos:from,vel:tv.scale(direction,TRIAL_GUN.boltSpeed),life:reach/TRIAL_GUN.boltSpeed,delay,len:Math.max(80,a.p.len*.06),size:Math.max(6,a.p.len*.007),col:s.ion?[170,215,255]:a.team?[255,95,70]:[110,255,140],ion:s.bolt?ionBolt:!!s.ion,target:t,from:a.pos.slice()/* the shooter's place in the battle's frame: the bearing its bolt meets the field at */,sourceFit:emitter.fit,sourceCell:emitter.cell,sourceUnit:emitter.unit,dmg:null});made.push(trial.vbolts[trial.vbolts.length-1]);}
+  if(s.bolt&&!made.length){/* no emitter could be drawn: one bolt from the hull still carries the fired energy */const from=spaceHullPoint(a,.4),tw=spaceWorld(t),tof=C.len(C.sub(tw,from))/TRIAL_GUN.boltSpeed,d=tv.sub(tv.add(tw,spaceVel(t),tof),from);if(tv.len(d)>1){trial.vbolts.push({pos:from,vel:tv.scale(C.gunScatter(tv.norm(d),a.p,s.bolt.reach||C.fleetReach(a.p),C.fleetSystems(a).fire,Math.random,Number.isFinite(s.bolt.aim)?s.bolt.aim:undefined),TRIAL_GUN.boltSpeed),life:(s.bolt.reach||C.fleetReach(a.p))/TRIAL_GUN.boltSpeed,delay:0,len:Math.max(80,a.p.len*.06),size:Math.max(6,a.p.len*.007),col:s.ion?[170,215,255]:[255,95,70],ion:!!s.ion,target:t,from:a.pos.slice(),dmg:null});made.push(trial.vbolts[trial.vbolts.length-1]);}}
   if(s.bolt&&made.length){/* the fired energy is shared over the bolts actually drawn: the guns' over the gun bolts, the ion guns' over the ion bolts */let gb=made.filter(q=>!q.ion),ib=made.filter(q=>q.ion);if(!gb.length&&s.bolt.gun>0)gb=made;if(!ib.length&&s.bolt.ion>0)ib=made;for(const q of made)q.dmg={gun:gb.includes(q)?s.bolt.gun/gb.length:0,ion:ib.includes(q)?s.bolt.ion/ib.length:0,shot:s.bolt.shot,src:s.bolt.src,from:s.bolt.from};}
-  if(s.launches?.length){sndAt(sndPick('missile_salvo','missile'),spaceWorld(a),{gain:.6,near:Math.max(1500,a.p.len*1.5),far:Math.max(30000,a.p.len*20)});for(const packet of s.launches){if(!s.mdmg)continue/* 2026-11-24 the battle's rounds are drawn where they fly (spaceMissileView); only the older missiles at the flown ship, delivered on arrival, are drawn here */;const from=packet.origin?tv.add(B.O,trialApply(B.E,packet.origin)):spaceHullPoint(a,.3),axis=packet.axis?trialApply(B.E,packet.axis):tv.norm(tv.sub(spaceWorld(t),from)),vel=tv.add(spaceVel(a),axis,2600),life=s.mdmg?Math.max(2.5,C.missileRange(packet)/2600*1.5):Math.min(2.5,C.missileRange(packet)/Math.max(1,tv.len(vel))),nk=Math.min(4,Math.ceil(packet.n)),ofKind=s.launches.filter(q=>!!q.ion===!!packet.ion).reduce((n,q)=>n+Math.min(4,Math.ceil(q.n)),0),dmg=s.mdmg?{direct:packet.ion?0:s.mdmg.direct/ofKind,ionDirect:packet.ion?s.mdmg.ionDirect/ofKind:0,shot:s.mdmg.shot,src:s.mdmg.src,from:s.mdmg.from}:null;for(let k=0;k<nk;k++)trial.fx.push({pos:from,vel,life,max:life,size:packet.ion?10:9,col:packet.ion?[205,230,255]:[255,210,150],...(dmg?{home:t,dmg}:{})});}}
-  else if(s.mdmg){/* v27 legacy missiles at the flown ship: they fly to it and deliver on arrival */const from=spaceHullPoint(a,.3),life=Math.max(2.5,tv.len(tv.sub(spaceWorld(t),from))/2600*1.5);trial.fx.push({pos:from,vel:tv.add(spaceVel(a),tv.norm(tv.sub(spaceWorld(t),from)),2600),life,max:life,size:9,col:[255,210,150],home:t,dmg:{...s.mdmg}});}
+  if(s.launches?.length)sndAt(sndPick('missile_salvo','missile'),spaceWorld(a),{gain:.6,near:Math.max(1500,a.p.len*1.5),far:Math.max(30000,a.p.len*20)})/* the battle's rounds are drawn where they fly (spaceMissileView); since 2026-12-05 (M-5) those at the flown ship too */;
   else if(s.msl>0&&Math.random()<.5&&(sndAt(sndPick('missile_salvo','missile'),spaceWorld(a),{gain:.6,near:Math.max(1500,a.p.len*1.5),far:Math.max(30000,a.p.len*20)}),true))for(let k=0;k<2;k++){const from=spaceHullPoint(a,.3);trial.fx.push({pos:from,vel:tv.add(spaceVel(a),tv.norm(tv.sub(spaceWorld(t),from)),2600),life:2.5,max:2.5,size:9,col:[255,210,150]});}
   // v22 ion torpedoes: blue-white, flickering as they go
   if(!s.launches?.length&&s.imsl>0&&Math.random()<.5&&(sndAt('missile',spaceWorld(a),{gain:.6}),true))for(let k=0;k<2;k++){const from=spaceHullPoint(a,.3),v=tv.add(spaceVel(a),tv.norm(tv.sub(spaceWorld(t),from)),2600);trial.fx.push({pos:from,vel:v,life:2.5,max:2.5,size:10,col:[205,230,255]});for(let j=0;j<3;j++)trial.fx.push({pos:tv.add(from,v,.2+j*.25),vel:tv.add(v,tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),60),life:.5+j*.3,max:.5+j*.3,size:5,col:[150,195,255]});}}
@@ -10662,24 +10872,31 @@ function spaceShots(shots){
 // v27 A bolt fired at the flown ship that reaches it: its share of the fired energy goes into the next step's incoming
 // (merged in Core like any hit; dmg already carries the battle's damage scale).
 function spaceBoltDamage(t,d,at){const B=trial.battle;if(!B||B.result||!d||t.dead)return;const g=Math.max(0,d.gun||0),i=Math.max(0,d.ion||0),dr=Math.max(0,d.direct||0),di=Math.max(0,d.ionDirect||0);if(!(g+i+dr+di>0))return;
- const x=B.extra.get(t.id)||{sf:0,hull:0,direct:0,ion:0,ionDirect:0,aim:{},from:null,src:d.src};x.sf+=g+C.COMBAT.ionShield*i;x.hull+=g+C.COMBAT.ionHull*i;x.ion+=i;x.direct+=dr;x.ionDirect=(x.ionDirect||0)+di;
- const h=g+C.COMBAT.ionHull*i+dr;if(h>0&&d.shot>0){x.shotE=(x.shotE||0)+h;x.shotN=(x.shotN||0)+h/d.shot;}x.aim.auto=(x.aim.auto||0)+h+.1*(g+i+di);if(d.from)x.from=d.from.slice();x.src=d.src;
+ // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」, docs/judgment-audit-2026-12-04.md S-12) fired from inside the target's main field
+ // (Core shieldShellInside at the shooter, user decision 2026-11-16) the guns strike the ship itself, as Core books them; the trial put them
+ // through the field. A local field still meets the lasers (beamIn).
+ const inside=g+i>0&&t.shield>0&&Array.isArray(d.from)&&C.shieldShellInside(t,d.from);
+ const x=B.extra.get(t.id)||{sf:0,hull:0,direct:0,ion:0,ionDirect:0,aim:{},from:null,src:d.src};if(inside){x.direct+=g+dr;x.ionDirect=(x.ionDirect||0)+i+di;}else{x.sf+=g+C.COMBAT.ionShield*i;x.hull+=g+C.COMBAT.ionHull*i;x.ion+=i;x.direct+=dr;x.ionDirect=(x.ionDirect||0)+di;}
+ const h=inside?g+dr:g+C.COMBAT.ionHull*i+dr;if(h>0&&d.shot>0){x.shotE=(x.shotE||0)+h;x.shotN=(x.shotN||0)+h/d.shot;}x.aim.auto=(x.aim.auto||0)+h+.1*(g+i+di);if(d.from)x.from=d.from.slice();x.src=d.src;
  // where it struck, in the target's hull frame: the damage goes to the plating there, not spread over the whole surface
- if(at&&g+i>0&&typeof C.hullLocal==='function'){try{const local=C.hullLocal(t,trialApplyT(B.E,tv.sub(at,B.O)));if(local?.every?.(Number.isFinite))(x.hits||(x.hits=[])).push({point:local,energy:g+C.COMBAT.ionShield*i,ion:i,hull:g+C.COMBAT.ionHull*i,direct:0,src:d.src});}catch{}}
+ if(at&&g+i>0&&typeof C.hullLocal==='function'){try{const local=C.hullLocal(t,trialApplyT(B.E,tv.sub(at,B.O)));if(local?.every?.(Number.isFinite))(x.hits||(x.hits=[])).push(inside?{point:local,energy:0,ion:0,hull:0,direct:g,...(g>0?{beamIn:g}:{}),src:d.src}:{point:local,energy:g+C.COMBAT.ionShield*i,ion:i,hull:g+C.COMBAT.ionHull*i,direct:0,src:d.src});}catch{}}
+ // 2026-12-04 kept by the field's strength towards the shooter (d.from, as Core's combatAdd); it met the field from all round before
+ if(g+i>0&&!inside){const hf=g+C.COMBAT.ionHull*i,sf=g+C.COMBAT.ionShield*i,key=C.combatShieldBin(x,t,d.from,{sf,ion:i,hull:hf});
+  // S-9 (physics re-review 2026-12-04): the guns' part of the weights is field fire of its bin, as Core's combatAdd keeps it
+  if(key!=null){const R=C.combatFieldPart(x,key);R.aim.auto=(R.aim.auto||0)+hf+.1*(g+i);if(Array.isArray(d.from)){const fw=C.combatFaces(t,d.from),wf=hf+.1*sf;for(let f=0;f<6;f++)R.face[f]+=fw[f]*wf;}if(hf>0&&d.shot>0){R.shotE+=hf;R.shotN+=hf/d.shot;}}}
  B.extra.set(t.id,x);}
 // The range of the gun band a bolt from a to t belongs to, drawn by the fire each band brings to bear at this bearing and distance
 // (the same weights as Core's fleetFire).
-function spaceBoltBands(a,t){const B=a.p.gunBands,d=C.len(C.sub(t.pos,a.pos)),rows=[];if(B)for(const k in C.GUN_BANDS){const r=C.gunRulesReach?C.gunRulesReach(a.p.gunBandRules?.[k],C.GUN_BANDS[k].range):C.GUN_BANDS[k].range;if(d>r||!B[k])continue;const g=Math.max(0,C.fleetArc(a,t,B[k]));if(g>0)rows.push([g,r]);}
+function spaceBoltBands(a,t){const B=a.p.gunBands,d=C.fleetFireDistance?C.fleetFireDistance(a,t)/* 2026-12-05 G-6: the bands Core fires at the distance to the hull */:C.len(C.sub(t.pos,a.pos)),rows=[];if(B)for(const k in C.GUN_BANDS){const r=C.gunRulesReach?C.gunRulesReach(a.p.gunBandRules?.[k],C.GUN_BANDS[k].range):C.GUN_BANDS[k].range;if(d>r||!B[k])continue;const g=Math.max(0,C.fleetArc(a,t,B[k]));if(g>0)rows.push([g,r]);}
  const total=rows.reduce((n,x)=>n+x[0],0),fallback=C.fleetReach(a.p);return ()=>{if(!(total>0))return fallback;let x=Math.random()*total;for(const [g,r] of rows){x-=g;if(x<=0)return r;}return rows[rows.length-1][1];};}
 function spaceBolts(dt){
  trial.vbolts=trial.vbolts.filter(b=>{
   if(b.delay>0){b.delay-=dt;return true;}const previous=b.pos,step=Math.min(dt,Math.max(0,b.life));b.pos=tv.add(b.pos,b.vel,step);b.life-=dt;const t=b.target;
   // Fleet damage is already accounted for in Core, except for fire at the flown ship (b.dmg): a visible bolt
   // makes an impact flash, and for the flown ship delivers its share, only if this physical segment meets the shield or hull.
-  if(t&&t.shield>0){const f=spaceShellFrame(t),h=f&&shellHitPoint(f.center,f.R,f.semi.map(v=>(v-SHIELD_SHELL.m)/SHIELD_SHELL.k),previous,b.pos),q=h?.shell;if(q){if(b.dmg)spaceBoltDamage(t,b.dmg,q);spaceShieldBurst(q,spaceVel(t),Math.max(8,t.p.len*.02),!!b.ion);if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.12);return false;}}
-  if(t){const R=spaceRotU(trial.battle.E,t),center=spaceWorld(t),semi=[t.p.len/2,(t.p.height||t.p.len*.2)/2,(t.p.width||t.p.len*.5)/2],a=trialApplyT(R,tv.sub(previous,center)).map((v,i)=>v/semi[i]),z=trialApplyT(R,tv.sub(b.pos,center)).map((v,i)=>v/semi[i]),v=tv.sub(z,a),k=C.clamp(-tv.dot(a,v)/Math.max(1e-12,tv.dot(v,v)),0,1);
-   const m=tv.len(tv.add(a,v,k))<1&&C.hullRadialOf?.(t),rp=m?radialSegment(m,trialApplyT(R,tv.sub(previous,center)),trialApplyT(R,tv.sub(b.pos,center)),previous,b.pos):null;
-   if(m?rp:tv.len(tv.add(a,v,k))<1){const point=rp||tv.add(previous,tv.sub(b.pos,previous),k);if(b.dmg)spaceBoltDamage(t,b.dmg,point);spaceImpact(point,spaceVel(t),t,Math.max(8,t.p.len*.02));if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+(t.shield>0?.12:.35));return false;}}
+  if(t&&C.shieldFieldMeets(t,b.dmg?.from||b.from)/* the hemisphere faces the shooter; a bolt from the side it does not face goes on to the hull */&&!(Array.isArray(b.dmg?.from)&&C.shieldShellInside(t,b.dmg.from))/* 2026-12-04 nor one fired from inside the field (S-12) */){const f=spaceShellFrame(t),h=f&&shellHitPoint(f.center,f.R,f.hull,f.semi,previous,b.pos),q=h?.shell;if(q){if(b.dmg)spaceBoltDamage(t,b.dmg,q);spaceShieldBurst(q,spaceVel(t),Math.max(8,t.p.len*.02),!!b.ion);if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.12);return false;}}
+  if(t){const R=spaceRotU(trial.battle.E,t),center=spaceWorld(t),semi=[t.p.len/2,(t.p.height||t.p.len*.2)/2,(t.p.width||t.p.len*.5)/2],point=hullSegmentHit(C.hullRadialOf?.(t),trialApplyT(R,tv.sub(previous,center)),trialApplyT(R,tv.sub(b.pos,center)),previous,b.pos,semi)/* X-1 */;
+   if(point){if(b.dmg)spaceBoltDamage(t,b.dmg,point);spaceImpact(point,spaceVel(t),t,Math.max(8,t.p.len*.02));if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+(t.shield>0?.12:.35));return false;}}
   return b.life>0;
  });
 }
@@ -10695,6 +10912,13 @@ function spaceAirType(u){
  for(const r of d?.airWings||[]){const c=Rts.CRAFT[r.type];if(!c||c.role==='transport'||c.stay)continue;const k=(r.count||0)*(c.role==='bomber'?.8:1);if(k>n){n=k;best=r.type;}}
  const t=best||'tie_ln';spaceAirTypes.set(u.key,t);return t;
 }
+// The ship a carrier's squadron flies at in the trial's fleet battle. 2026-12-04 C-5 (docs/judgment-audit-2026-12-04.md, physics review):
+// the ship its craft attack in Core (u.firingAt, the target fleetTick chose on its last step), not the standing order's target, which Core
+// may not be attacking (a masked line of fire, another of the candidates, or an order up to 2 s old). Core takes no craft from the flown
+// ship's abstract point defence (opts.boltGuns), as the trial's turrets shoot the craft drawn here: these must be the craft that attack it.
+// With no target in Core (holding fire, nothing in reach), or one sunk since Core's step (regression review 2026-12-04), the order's
+// target, as before.
+function spaceAirTarget(u,byId,live){for(const id of u.manual?[u.order?.target]/* a flown carrier: Core picks it no target (fleetTick passes it by), so a firingAt left from before it was flown is stale (physics review 2026-12-04) */:[u.firingAt,u.order?.target]){const t=id==null?null:byId.get(id);if(live(t)&&t.team!==u.team)return t;}return null;}
 function spaceAirStep(dt){
  const B=trial.battle;if(!B||B.rts||!B.b)return;const b=B.b,A=B.air||(B.air=new Map()),me=B.me,cf=voyCf(B,null);
  const F0=++cf.f,fdt=Math.max(0,Math.min(.1,dt)),cdt=trial.paused?0:fdt,ct=cf.ct+=cdt,up=[0,1,0],upW=trialApply(B.E,up),altW=trialApply(B.E,[1,0,0]),P=trial.P,eye=view?tv.add(P,view.eye()):P,focal=(view?.canvas?.height||800)/(2*Math.tan((view?.cam?.fov||.72)/2)),cand=[],own=[],foe=[],k1=1-Math.exp(-fdt*1.1),jobs={df:[],runs:[],pd:[]};
@@ -10710,7 +10934,7 @@ function spaceAirStep(dt){
   // Where the squadron goes. v22 Over its carrier's target it flies strafing passes, as the films show them: in low
   // along the hull from one end to the other, then up and round over the beam for the next; with no target it
   // circles its carrier.
-  const t=byId.get(u.order?.target),tgt=live(t)&&t.team!==u.team?t:null,home=live(u)?u:null;let goal;
+  const tgt=spaceAirTarget(u,byId,live),home=live(u)?u:null;let goal;
   if(tgt){const L=tgt.p.len,H=tgt.p.height||L*.2,Wd=tgt.p.width||L*.5,Xr=L*.5+1500,yL=H*.5+40,Yh=900+H*.4,Zr=Wd*.5+1100,om=Math.min(g.c.speed*.5,1000)/(Xr*1.35),a=ct*om+g.ph,sn=Math.sin(a),cy=Math.cos(tgt.yaw),sy=Math.sin(tgt.yaw),lx=Xr*Math.cos(a),ly=yL+Yh*Math.max(0,sn),lz=Zr*sn*(sn>0?1:.15);
    goal=[tgt.pos[0]+lx*cy-lz*sy,tgt.pos[1]+ly,tgt.pos[2]+lx*sy+lz*cy];}
   else{const R0=1200+(home||u).p.len*.5,a=ct*.22+g.ph,ctr=(home||g).pos;goal=tv.add(ctr,[Math.cos(a)*R0,700+Math.sin(a*.7)*200,Math.sin(a)*R0]);}
@@ -10744,7 +10968,7 @@ function spaceAirStep(dt){
  for(const [id,q] of cf.leads)if(q.f!==F0)cf.leads.delete(id);
  for(const g of groups){if(!g.list.length)continue;const gun=craftGun(null,{side:g.u.team,craft:g.type}),enemy=groups.find(x=>x.u.team!==g.u.team&&x.list.length&&tv.len(tv.sub(x.pos,g.pos))<3000);if(enemy)jobs.df.push({m:g.list,fm:enemy.list,c:g.c,col:g.col,gun});
   const t=g.tgt;if(t&&g.run)jobs.runs.push({r:g.run,m:g.list,u:t,c:g.c,key:g.type,col:g.col,gun});if(t&&tv.len(tv.sub(g.pos,t.pos))<2600+t.p.len*.6&&!t.manual)jobs.pd.push({u:t,m:g.list,col:t.team?[255,120,90]:[130,255,150]});}
- trial.foeCraft=foe;trial.ownCraft=own;
+ trial.foeCraft=foe;trial.ownCraft=own;trial.foeMissiles=spaceRoundThreats(B,me)/* M-5 */;
  voyCraftDraw(B,cand);craftFx(B,cf,fdt,eye,jobs);
 }
 // In a battle each tube draws its salvo from its own magazine.
@@ -10778,7 +11002,7 @@ function spaceCineStart(){
 }
 function spaceCineEnd(){const k=trial.cine;if(!k)return;trial.cine=null;if(view)Object.assign(view.cam,k.save);$('#trialHud')?.classList.remove('cine');}
 // v20.6 The escorts jump one after another (the smallest first), not all at once: each waits its turn (depart.t below 0).
-function spaceDepartEscorts(){const B=trial.battle,us=B.b.units.filter(u=>u.team===0&&!u.manual&&!u.dead&&!u.absent).sort((a,b)=>(a.p.len||0)-(b.p.len||0)),gap=us.length>1?Math.min(.6,2.4/(us.length-1)):0;us.forEach((u,i)=>{u.depart={t:-i*gap};});}
+function spaceDepartEscorts(){const B=trial.battle,us=B.b.units.filter(u=>u.team===0&&!u.manual&&!u.dead&&!u.absent).sort((a,b)=>(a.p.len||0)-(b.p.len||0)),gap=us.length>1?Math.min(.6,2.4/(us.length-1)):0;us.forEach((u,i)=>{u.depart={t:-i*gap};});return us.map(u=>u.id);}
 function spaceWithdraw(){const B=trial.battle;B.result={kind:'withdrew',dest:trial.jump?.dest};B.left=true;trial.targets=[];}
 function spaceEnd(kind,why){const B=trial.battle;if(B.result)return;if(B.patrol&&patrolBattleEnd(kind))return;B.result={kind,fate:B.me.fate,why:why??B.me.out};trial.fire=trial.fireKey=false;if(!trial.jump)setTimeout(spaceShowResult,kind==='win'?1500:2600);}
 function spaceLog(text,u){const B=trial.battle;if(!B)return;const who=!u?'':u.manual?'自艦：':(u.team?'敵 ':'友 ')+shipShort(u.name)+'：';B.ticker.push({t:B.b.time,text:who+text});if(B.ticker.length>40)B.ticker.shift();}
@@ -10788,12 +11012,12 @@ function spaceStep(dt){
  if(!B.cined&&b.units.some(u=>u.warp&&u.warp.t+dt>=u.warp.at-.5)){B.cined=true;spaceCineStart();}
  for(const u of b.units){if(u.warp){const t0=u.warp.t-u.warp.at;u.warp.t+=dt;const tt=u.warp.t-u.warp.at;if(t0<0&&tt>=0)sndAt('hyperspace_in',spaceWorld(u),{gain:.5,far:90000});if(tt>=.9){u.absent=false;delete u.warp;spaceLog('ハイパースペースから出現',u);if(b.units.filter(x=>x.team===1).every(x=>!x.warp))toast('敵艦隊がハイパースペースから出現');}}
   if(u.depart){const t0=u.depart.t;u.depart.t+=dt;if(t0<=0&&u.depart.t>0)sndAt('hyperspace_out',spaceWorld(u),{gain:.45,far:90000});if(u.depart.t>=.8){u.absent=true;u.hidden=true;delete u.depart;}}}
- if(B.result){trialSwFinishBeams(dt);for(const u of b.units)if(!u.manual&&!u.dead)u.pos=tv.add(u.pos,u.velocity||[0,0,0],dt);spaceRefresh();return;}
+ if(B.result){trialSwFinishBeams(dt);for(const u of b.units)if(!u.manual&&!u.dead)u.pos=tv.add(u.pos,u.velocity||[0,0,0],dt);trialSpaceHoldBattle()/* X-6 */;spaceRefresh();return;}
  B.acc+=dt;B.orderT-=dt;
  while(B.acc>=SPACE_RULES.step){B.acc-=SPACE_RULES.step;if(B.orderT<=0){spaceOrders(b);B.orderT=2;}spaceSync();
   const before=new Map(b.units.map(u=>[u.id,{dead:u.dead,out:u.out}]));
   const shots=C.fleetTick(b,SPACE_RULES.step,{rules:SPACE_RULES,extra:B.extra,boltGuns:B.me?new Set([B.me.id]):null/* v27 enemy gun fire at the flown ship lands only by the bolts that reach it */,gravity:!trialSys().noBody,planet:trialSys().noBody?null:{center:trialApplyT(B.E,tv.scale(B.O,-1)),radius:trialSys().planet.radius}/* v30 the planet in the battle's frame: gravity, lift and the fall of wrecks */,radial:true,onHit:(u,rec)=>{if(u.manual)hitcamOffer(u,rec,'taken');else if(B.me&&String(rec.src)===String(B.me.id))hitcamOffer(u,rec,'dealt');}});B.extra=new Map();spaceShots(shots);
-  spaceBumps(b.bumps);spaceBump(B.me);spaceDockStep(SPACE_RULES.step);trialWingStep(SPACE_RULES.step);trialTargetsRespawn(SPACE_RULES.step);
+  spaceBumps(b.bumps);spaceBump(B.me);spaceDockStep(SPACE_RULES.step);trialWingStep(SPACE_RULES.step);trialTargetsRespawn(SPACE_RULES.step);trialSpaceHoldBattle()/* X-6 */;
   // A stationary target put out in the trial stays where and as it was put (hits, bumps and station-keeping do not move it).
   if(B.sandbox)for(const u of b.units)if(u.trialStatic&&u.trialAt&&!u.dead){u.pos=u.trialAt.pos.slice();u.yaw=u.trialAt.yaw;u.velocity=[0,0,0];}
   for(const u of b.units){const was=before.get(u.id);if(u.dead&&!was.dead){if(u.team===1)B.kills++;}else if(C.outOfAction(u)&&!C.outOfAction(was)&&u.team===1)B.disabled++;}
@@ -10827,7 +11051,7 @@ function spaceDrawUnits(){
   let w=spaceWorld(u),stretch=1,flash=0;const R=spaceRotU(B.E,u),f=trialCol(R,0);
   // A ship dropping out of hyperspace, timed on the battle's clock (or, watching a fleet battle, the screen's).
   const aw=B.rts?B.arrive?.get(u.id):null,tt=B.rts?(aw?aw.t:null):u.warp?(u.warp.at!=null?u.warp.t-u.warp.at:u.warp.t):null;
-  if(tt!=null&&tt<.9){if(tt<0)continue;const k=warpLook(tt,u.p.len);w=tv.add(w,f,-k.D);stretch=k.stretch;flash=k.tint;}
+  if(tt!=null&&tt<.9){if(tt<0)continue;const k=warpLook(tt,u.p.len,B.rts?aw?.run:0);w=tv.add(w,f,-k.D);stretch=k.stretch;flash=k.tint;}
   else if(u.absent&&!u.depart)continue;
   if(u.hyperBurst){const k=C.clamp(tv.len(u.velocity||[0,0,0])/SUBLIGHT,0,1);stretch=1+12*k;flash=.35*k;}
   if(u.depart&&u.depart.t>0){const t=u.depart.t;w=tv.add(w,f,u.p.len*40*(t/.8)**3);stretch=1+25*t*t;flash=C.clamp((stretch-1)/16,0,.45);}
@@ -10889,9 +11113,9 @@ function updateAviationUI(){
 function bindAviation(){
  const panel=$('#panel');
  panel.addEventListener('change',e=>{const t=e.target;
-  if('airrole'in t.dataset&&Object.hasOwn(C.AVIATION_ROLES,t.value)){mutate('航空区画の用途',()=>editSel(p=>{if(p.k==='hangar')p.airRole=t.value;}),'parts');renderPanel();return;}
+  if('airrole'in t.dataset&&Object.hasOwn(C.AVIATION_ROLES,t.value)){mutate('格納庫の用途',()=>editSel(p=>{if(p.k==='hangar')p.airRole=t.value;}),'parts');renderPanel();return;}
   if(t.dataset.aviationDoor){const p=ship.parts.find(p=>p.id===+t.dataset.aviationBay);if(!p)return;const face=t.dataset.aviationDoor;mutate('スライド扉の有無',()=>{const targets=[{p,face}];const twin=st.mirror&&p.tw?ship.parts.find(q=>q.id===p.tw):null;if(twin)targets.push({p:twin,face:face==='port'?'stbd':face==='stbd'?'port':face});for(const q of targets){const h=ship.hatches.find(h=>h.bay===q.p.id&&h.face===q.face);if(h){h.motion=t.checked?'slide':'fixed';h.open=t.checked?0:1;}}},'all');renderPanel();return;}
-  if(t.dataset.aviationSurface){const p=ship.parts.find(p=>p.id===+t.dataset.aviationBay),face=t.dataset.aviationSurface,mode=t.value;if(!p||!['none','open','ray'].includes(mode))return;const contact=C.aviationSurfaceContacts(ship,p).find(q=>q.face===face);if(!contact?.contact){toast('この面は船体・外装の表面に接触していません');return;}mutate('航空区画の開口方式',()=>{C.setAviationSurfaceMode(ship,p,face,mode);const twin=st.mirror&&p.tw?ship.parts.find(q=>q.id===p.tw):null;if(twin)C.setAviationSurfaceMode(ship,twin,face==='port'?'stbd':face==='stbd'?'port':face,mode);},'all');renderPanel();}
+  if(t.dataset.aviationSurface){const p=ship.parts.find(p=>p.id===+t.dataset.aviationBay),face=t.dataset.aviationSurface,mode=t.value;if(!p||!['none','open','ray'].includes(mode))return;const contact=C.aviationSurfaceContacts(ship,p).find(q=>q.face===face);if(!contact?.contact){toast('この面は船体・外装の表面に接触していません');return;}mutate('格納庫の開口方式',()=>{C.setAviationSurfaceMode(ship,p,face,mode);const twin=st.mirror&&p.tw?ship.parts.find(q=>q.id===p.tw):null;if(twin)C.setAviationSurfaceMode(ship,twin,face==='port'?'stbd':face==='stbd'?'port':face,mode);},'all');renderPanel();}
  });
 }
 
@@ -11027,7 +11251,7 @@ async function fleetSetMode(mode){
  if(!fleet.battle)fleet.battle=C.fleetBattle([]);fleet.selected=fleetUnits()[0]?.id||null;
  if(view){view.off=[0,0,0];if(fleet.sceneCamera[mode])view.cam=fleet.sceneCamera[mode];else{view.cam.target=[0,0,0];view.cam.th=.85;view.cam.ph=mode==='tactical'?.0006:1.04;view.cam.ortho=mode==='tactical';}}
  fleetRender();try{fleet.saves=await Store.list();}catch(e){fleet.saves=[];}if(token!==fleet.modeToken)return;
- if(!fleetUnits().length&&ship){await fleetAdd('current',0);if(fleetUnits().length){await fleetAdd(mode==='review'?'imperial':'current',mode==='review'?0:1);}fleet.selected=fleetUnits().find(u=>u.team===0)?.id||fleetUnits()[0]?.id||null;}if(mode==='tactical'&&fleet.battle.phase==='execute')fleet.frame=C.fleetSample(fleet.battle.last,fleet.elapsed);fleetRender();fleetFit();
+ if(!fleetUnits().length&&ship){await fleetAdd('current',0);if(fleetUnits().length&&(mode!=='review'||fleetExampleData('imperial'))){await fleetAdd(mode==='review'?'imperial':'current',mode==='review'?0:1)/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the review adds the Imperial only when the catalogue has one */;}fleet.selected=fleetUnits().find(u=>u.team===0)?.id||fleetUnits()[0]?.id||null;}if(mode==='tactical'&&fleet.battle.phase==='execute')fleet.frame=C.fleetSample(fleet.battle.last,fleet.elapsed);fleetRender();fleetFit();
 }
 function fleetArrange(){
  const units=fleetUnits();if(fleet.mode==='review'){C.fleetFormation(units,fleet.form,fleet.gap,false);return;}
@@ -11131,9 +11355,9 @@ function bindPlanCuts(){
 
 st.alignment='none';st.showHabitation=false;
 function alignmentControls(selected=false){return `<div class="pgroup"><h4>${selected?'中心線・中心面へ整列':'配置位置を揃える'}</h4>${seg(selected?'alignselected':'placementalign',Object.entries(C.ALIGNMENTS).filter(([k])=>!selected||k!=='none'),selected?'':st.alignment)}<p class="note">基準は基本船体の寸法。中心線は上下中心面と左右中心面の交線です。${selected?'左右対を中心線へ移すと1個にまとめます。':'選択した座標だけ固定し、残りはタップした位置に合わせます。'}</p></div>`;}
-function replacementControls(p){const keys=C.replacementOptions(p);return keys.length?`<div class="pgroup"><h4>同じ形状の設備へ交換</h4><label>交換先<select data-replacement>${keys.map(k=>`<option value="${k}" ${k===p.k?'selected':''}>${esc(C.PARTS[k].name)}</option>`).join('')}</select></label><p class="note">位置・寸法・輪郭を維持して用途を交換します。${C.isReactor(p)?'主炉と補助炉は、同じ実体積なら同じ発電出力です。補助炉は船体外の部分を除いて計算します。':'性能は交換先の設備と寸法に従います。'}航空区画を別用途にすると、付随する開口も撤去します。元に戻す操作に対応。</p></div>`:'';}
+function replacementControls(p){const keys=C.replacementOptions(p);return keys.length?`<div class="pgroup"><h4>同じ形状の設備へ交換</h4><label>交換先<select data-replacement>${keys.map(k=>`<option value="${k}" ${k===p.k?'selected':''}>${esc(C.PARTS[k].name)}</option>`).join('')}</select></label><p class="note">位置・寸法・輪郭を維持して用途を交換します。${C.isReactor(p)?'反応炉の発電出力は、実体積と出力密度で決まります。':'性能は交換先の設備と寸法に従います。'}格納庫を別用途にすると、付随する開口も撤去します。元に戻す操作に対応。</p></div>`:'';}
 function commandControls(f){const p=editorCommandCompartments().find(p=>p.windowId===f.id),inf=S?.commandInfo?.[f.id];return `<div class="pgroup blueprint-card" id="command-editor"><h4>${esc(C.COMMAND_ROLES[C.FITS[f.k].role])}区画</h4><label><input type="checkbox" data-command-enabled ${f.commandEnabled!==false?'checked':''}> ポッドの背後に指揮区画を確保</label><div class="sliders">${slider('commandDepth','壁から船内への奥行き',f.commandDepth??12,2,200,1,fmtM(f.commandDepth??12))}${slider('commandHeight','指揮室の高さ',f.commandHeight??Math.max(8,(f.height||4)+3),2,80,1,fmtM(f.commandHeight??Math.max(8,(f.height||4)+3)))}</div><p>占有 ${ja(p?C.partVolume(p):0)} m³ · 稼働 ${fPct(inf?.ratio||0)}</p><p class="note">幅はポッドの直径に連動。外殻内に切取り、機関・主砲充電装置との干渉も点検します。指揮能力はこの区画の有効容積に応じます。</p><button class="btn" data-command-view="${f.id}">指揮区画を透視</button>${f.host?`<button class="btn" data-layout-part="${f.host}">艦橋の構造を編集</button>`:''}</div>`;}
-function derivedRoomsHTML(host){const commands=editorCommandCompartments().filter(p=>host==null||p.host===host);return `<div class="pgroup"><h4>艦橋に付随する指揮区画</h4>${commands.map(p=>`<button class="engine-row" data-command-view="${p.windowId}"><span>${esc(p.label)} #${p.windowId}</span><b>${ja(C.partVolume(p))} m³</b></button>`).join('')||'<p class="note">艦橋ポッド・航空指揮所窓を構造の壁面に配置すると、背後に指揮区画を確保します。無窓式指揮室は「指揮・艦橋 → 指揮区画」から配置できます。</p>'}</div>`;}
+function derivedRoomsHTML(host){const commands=editorCommandCompartments().filter(p=>host==null||p.host===host);return `<div class="pgroup"><h4>艦橋に付随する指揮区画</h4>${commands.map(p=>`<button class="engine-row" data-command-view="${p.windowId}"><span>${esc(p.label)} #${p.windowId}</span><b>${ja(C.partVolume(p))} m³</b></button>`).join('')||'<p class="note">指揮所は「艦橋」の部品一覧から艦内に置けます。艦橋本体には、外形の中に指揮所が入っています。</p>'}</div>`;}
 function feedSrc(fd,short=false){const c=fd?.[2]||0;return c>.999?(short?'セル':'パワーセルから'):c<.001?(short?'炉':'炉から'):(short?'セル+炉':`セル ${Math.round(c*100)}%・炉 ${Math.round((1-c)*100)}% · 平均`);}
 function feedTop(n=5){const info=S?.feedInfo||{};return Object.entries(info).map(([id,fd])=>({f:ship.fits.find(f=>f.id===+id),fd,l:fd[1]})).filter(r=>r.f&&r.l>0).sort((a,b)=>b.l-a.l).slice(0,n);}
 function habitationHTML(){const K=S?.personVolume||0,F=S?.autoHabitationVolume||0,H=S?.habitableVolume??F,top=feedTop(5),short=(S?.habit??1)<1;
@@ -11183,7 +11407,7 @@ function openLayoutTarget(t){
   const bay=ship.parts.find(q=>q.id===p.bay);if(bay){selClear();st.tab='mod';st.group=C.PARTS[bay.k].group;st.partTool='select';st.sel={list:'parts',id:bay.id};}else{st.tab='mod';st.group=C.PARTS.hangar.group;st.part='hangar';st.partTool='place';}st.view='normal';
  }else if(t.patch){const patch=C.surfacePatches(ship).find(q=>q.id===t.patch),host=patch&&ship.parts.find(q=>'p'+q.id===patch.host);if(host){st.tab='mod';st.group=C.PARTS[host.k].group;st.partTool='select';st.sel={list:'parts',id:host.id};}else st.tab='hull';}
  else if(t.part){st.tab='mod';st.group=C.PARTS[t.part].group;st.part=t.part;st.partTool='place';}
- else{st.tab=legacyTab(t.tab||'mod');if(st.tab==='bridge'){st.bridgeMode='windows';st.bridgeTool='place';st.bridge=t.window||'podBridge';}if(st.tab==='arm'){st.tab='mod';st.group='weapons';st.fitTool='adjust';}}
+ else{st.tab=legacyTab(t.tab||'mod');if(st.tab==='bridge'){st.bridgeMode='windows';st.bridgeTool='place';st.bridge=BRIDGES.includes(t.window)?t.window:'brT';}if(st.tab==='arm'){st.tab='mod';st.group='weapons';st.fitTool='adjust';}}
  if(p&&['parts','fits'].includes(t.list)){st.tab='edit';designUI.drawer=true;designUI.details=false;designUI.context=null;designUI.layout='edit';designUI.mode=null;designUI.parentId=p.host??p.placement?.parentStructureId??null;designUI.hostId=null;}
  syncHud();renderPanel();
  if(p&&view){const c=p.c||p.p||C.mul(C.add(p.a,p.b),.5);view.cam.target=C.add(c,view.off);view.cam.r=Math.max(180,p.c?C.partDims(p).r*6:250);}
@@ -11221,7 +11445,7 @@ function bindLayout(){
   if('commandEnabled'in t.dataset){mutate('指揮システムを切り替え',()=>editSel(f=>f.commandEnabled=t.checked),'fits');renderPanel();}
   if('bodycommand'in t.dataset){mutate('艦橋本体の指揮所を切り替え',()=>editSel(p=>{if(C.bridgeBodyRole(p)){if(t.checked)delete p.commandEnabled;else p.commandEnabled=false;}}),'parts');renderPanel();}
   if(['commandDepth','commandHeight'].includes(t.dataset.sl)){endDrag();renderPanel();}
-  if(['fitX','fitZ','fitY','fitAlong'].includes(t.dataset.sl)){endDrag();const f=selItem(),moved=fitSliderMove;fitSliderMove=null;if(moved&&f&&!f.float)fitInteriorNotice({interior:[f,...fitLinks(f).map(l=>l.fit)].filter(fitInteriorShort).map(q=>q.id)});if(f?.float)toast(weaponMountIssue(f,C.fitUp(f))||(C.FITS[f.k].window?'艦橋ポッドが壁から外れています。位置を戻してください':'この位置には据え付けられません'));renderPanel();}
+  if(['fitX','fitZ','fitY','fitAlong'].includes(t.dataset.sl)){endDrag();const f=selItem(),moved=fitSliderMove;fitSliderMove=null;if(moved&&f&&!f.float)fitInteriorNotice({interior:[f,...fitLinks(f).map(l=>l.fit)].filter(fitInteriorShort).map(q=>q.id)});if(f?.float)toast(weaponMountIssue(f,C.fitUp(f))||(C.FITS[f.k].window?'この部品が壁から外れています。位置を戻してください':'この位置には据え付けられません'));renderPanel();}
  });
  $('#panel').addEventListener('input',e=>{const t=e.target;if(t.value===''||!Number.isFinite(+t.value))return;const k=t.dataset.sl;
   if(['commandDepth','commandHeight'].includes(k)){beginDrag('指揮区画の寸法');editSel(f=>f[k]=C.clamp(+t.value,2,k==='commandDepth'?200:80));touch('fits');scheduleStats(150);const out=$('#out-'+k);if(out)out.textContent=fmtM(+t.value);}
@@ -12006,25 +12230,25 @@ const TUT_STEPS=[
   focus:['#tabs [data-tab="mod"]','[data-group="command"]','[data-cmdsub="body"]','[data-equipment="isdBridge"]'],
   setup(){st.tab='bridge';st.bridgeMode='body';st.bridgeEquipment='isdBridge';st.equipmentId=null;st.partTool='place';st.sel=null;st.view='normal';tutCam('iso');},
   done:()=>!!tutBridge(),auto:()=>tutTap(...tutDeck(TUT_HULL.L*.2,0))},
- tutPartStep({title:'主反応炉を積む',group:'power',text:'<b>主反応炉</b>（球）が艦のすべての電力をまかないます。艦橋の少し前、<b>甲板の中心線</b>をタップすると、面の内側に収まるよう置かれます。透視表示で船内が見えます。',
+ tutPartStep({title:'反応炉を積む',group:'power',text:'<b>反応炉</b>（球）が艦のすべての電力をまかないます。艦橋の少し前、<b>甲板の中心線</b>をタップすると、面の内側に収まるよう置かれます。透視表示で船内が見えます。',
   items:[{k:'gen',size:130,mirror:false,at:()=>tutDeck(TUT_HULL.L*.3,0)}]}),
- tutPartStep({title:'反応物の貯蔵と供給',group:'power',text:'炉を動かし続けるには<b>反応物サイロ</b>（燃料）と<b>反応物供給設備</b>が要ります。炉の前の<b>甲板の中心線</b>にサイロ、炉の<b>横</b>に供給設備を順にタップしてください。1つ置くと次の区画に切り替わります。',
-  items:[{k:'fuel',size:60,mirror:false,at:()=>tutDeck(TUT_HULL.L*.39,0)},{k:'pump',room:[60,40,24],mirror:false,at:()=>tutDeck(TUT_HULL.L*.3,110)}]}),
+ tutPartStep({title:'ハイパーマターを積む',group:'power',text:'炉を動かし続けるには<b>ハイパーマター貯蔵庫</b>（燃料の貯蔵と供給を兼ねる円筒）が要ります。残っている限り炉を動かせます。炉の前の<b>甲板の中心線</b>をタップしてください。',
+  items:[{k:'fuel',size:60,mirror:false,at:()=>tutDeck(TUT_HULL.L*.39,0)}]}),
  {title:'艦尾にエンジンを付ける',text:'<b>タービン内蔵型エンジン</b>を選び、艦尾から見る視点にしました。<b>艦尾の面</b>をタップします。「左右対称」がオンなので、中心から離れた所をタップすると左右一対になります。中央にもう1基置けばインペリアル級らしい3基です。炉とノズルの間の機関は自動でつながります。',
   focus:['[data-part="engine"]','#chipMirror'],
   setup(){chooseEquipment('internalTurbine');st.mirror=true;st.vmirror=false;st.engineDir=[-1,0,0];st.view='normal';syncHud();tutCam('back');},
   done:()=>tutCount(p=>p.k==='engine')>=2,auto:()=>{tutTap(...tutStern(TUT_HULL.H*.5,150));tutTap(...tutStern(TUT_HULL.H*.5,0));}},
- tutPartStep({title:'ハイパードライブを積む',group:'power',text:'<b>ハイパードライブ</b>がないと超空間へ跳べません。反応物サイロより前の<b>甲板の中心線</b>をタップして船内に収めます。',
+ tutPartStep({title:'ハイパードライブを積む',group:'power',text:'<b>ハイパードライブ</b>がないと超空間へ跳べません。ハイパーマター貯蔵庫より前の<b>甲板の中心線</b>をタップして船内に収めます。',
   items:[{k:'hyper',size:60,mirror:false,at:()=>tutDeck(TUT_HULL.L*.48,0)}]}),
  tutPartStep({title:'慣性制御と構造維持',group:'support',text:'<b>慣性制御装置</b>がないと乗員が加速に耐えられず、艦は動けません。<b>構造維持装置</b>は推力に船体が耐えられるよう補強します。<b>甲板の中心から少し外</b>を順にタップすると左右一対で置かれます。',
   items:[{k:'inertial',size:60,at:()=>tutDeck(TUT_HULL.L*.56,90)},{k:'integrity',room:[110,50,30],at:()=>tutDeck(TUT_HULL.L*.33,150)}]}),
- tutPartStep({title:'シールド発生器を据える',group:'support',view:'normal',text:'<b>広域シールド発生器</b>を選んであります。<b>艦橋本体の上</b>を中心から少しずらしてタップすると、左右一対の球形ドームが据わります。インペリアル級の艦橋の上にある、あの2つの球です。',
+ tutPartStep({title:'シールド発生器を据える',group:'support',view:'normal',text:'<b>シールド発生器</b>を選んであります。<b>艦橋本体の上</b>を中心から少しずらしてタップすると、左右一対の球形ドームが据わります。インペリアル級の艦橋の上にある、あの2つの球です。',
   items:[{k:'shield',size:34,at:()=>{const b=tutBridge();return tutDeck(b?b.c[0]-b.s[0]*.25:TUT_HULL.L*.2,b?b.s[1]*.28:80);}}]}),
  {title:'主砲を並べる',text:'「配置 → 武装」で<b>2連装重ターボレーザー</b>を選んであります。<b>甲板の左右の縁</b>を艦尾から艦首へ2〜3か所タップしてください。左右対称なので1回で両舷に付きます。',
   focus:['[data-group="weapons"]','[data-fit="stl"]'],
   setup(){st.tab='mod';st.group='weapons';st.fit='stl';st.fitTool='place';st.weaponMount='auto';st.mirror=true;st.sel=null;st.view='normal';syncHud();tutCam('iso');},
   done:()=>ship&&ship.fits.filter(f=>C.FITS[f.k].cat==='w').length>=4,auto:()=>{for(const [x,z] of [[.22,300],[.36,230],[.5,160]])tutTap(...tutDeck(TUT_HULL.L*x,z));}},
- tutPartStep({title:'格納庫を設ける',group:'air',cam:'bottom',text:'<b>航空区画</b>（格納庫）を選び、下から見る視点にしました。<b>船底の中央</b>をタップすると船内に収まります。続けて「腹面に発着口を開ける」を押すと、格納庫を船底まで下げてシールド式の発着口を開けます。航空隊の編成は「航空隊」タブで決めます。',
+ tutPartStep({title:'格納庫を設ける',group:'air',cam:'bottom',text:'<b>格納庫</b>を選び、下から見る視点にしました。<b>船底の中央</b>をタップすると船内に収まります。続けて「腹面に発着口を開ける」を押すと、格納庫を船底まで下げてシールド式の発着口を開けます。航空隊の編成は「航空隊」タブで決めます。',
   items:[{k:'hangar',room:[240,120,40],mirror:false,at:()=>tutBelly(TUT_HULL.L*.42,0)}],extra:{label:'腹面に発着口を開ける',show:()=>!!tutClosedHangar(),run:()=>tutOpenHangar()},after:()=>tutOpenHangar()}),
  {title:'性能を確かめて完成',text:'ごく簡素なインペリアル級の完成です。「性能」タブと右の性能諸元で出力・加速・火力を確かめ、注意点は画面下の「点検」で確かめます。「公試に出る」でコルサント上空を操艦し、標的ブイへの射撃で砲塔の射界も確かめられます。艦名を付けて「設計図」から保存しましょう。次は装甲・トレンチ・航空隊や地上部隊の編成に挑戦できます。',
   focus:['#tabs [data-tab="spec"]','#btnMenu'],setup(){st.tab='spec';st.view='normal';st.sel=null;tutCam('iso');},done:()=>true,summary:true}
@@ -15137,8 +15361,8 @@ function voyPilotThreats() {
    if (!far) for (let i = 0; i < Math.min(n, 24); i++) { let p = world(tv.add(base, [((i * 7) % 5 - 2) * 9, ((i * 3) % 4 - 1.5) * 7, ((i * 11) % 5 - 2) * 9])); if (dO) p = tv.add(p, dO); mOrd.push({id: m.id + ':' + i, kind: o.kind, live: true, pos: p, vel: v, t: ct - o.t0}); if (o.kind === 'itorp' && Math.random() < .25) trial.fx.push({pos: tv.add(p, tv.norm([Math.random() - .5, Math.random() - .5, Math.random() - .5]), 3 + Math.random() * 5), vel: v, life: .1, max: .1, size: 2.4, col: [190, 225, 255]}); }
   }
   if (!B.spectate && m.side === me.side) continue;
-  if (far) { mis.push({id: m.id, kind: 'missile', ion: !!m.ion, pos: c0, vel: v, h, alive: true, far: true,onDown:()=>{if(m.n>0){m.n=Math.max(0,m.n-1);m.downed=(m.downed||0)+1;}}}); continue; }
-  for (let i = 0; i < n; i++) mis.push({id: m.id + ':' + i, kind: 'missile', ion: !!m.ion, ordK: ok, pos: world(tv.add(base, ok ? [((i * 7) % 5 - 2) * 9, ((i * 3) % 4 - 1.5) * 7, ((i * 11) % 5 - 2) * 9] : [((i * 7) % 5 - 2) * 14, ((i * 3) % 4 - 1.5) * 12, ((i * 11) % 5 - 2) * 14])), vel: v, h, alive: true, onDown: () => { m.n = Math.max(0, m.n - 1); m.downed = (m.downed || 0) + 1; }});
+  if (far) { mis.push({id: m.id, kind: 'missile', ion: !!m.ion, pos: c0, vel: v, h, alive: true, far: true, round: m/* C-4 */,onDown:()=>{if(m.n>0){m.n=Math.max(0,m.n-1);m.downed=(m.downed||0)+1;}}}); continue; }
+  for (let i = 0; i < n; i++) mis.push({id: m.id + ':' + i, kind: 'missile', ion: !!m.ion, ordK: ok, pos: world(tv.add(base, ok ? [((i * 7) % 5 - 2) * 9, ((i * 3) % 4 - 1.5) * 7, ((i * 11) % 5 - 2) * 9] : [((i * 7) % 5 - 2) * 14, ((i * 3) % 4 - 1.5) * 12, ((i * 11) % 5 - 2) * 14])), vel: v, h, alive: true, round: m/* C-4 */, onDown: () => { m.n = Math.max(0, m.n - 1); m.downed = (m.downed || 0) + 1; }});
  }
  // rounds gone since the last frame: those that reached their ship burst on it
  for (const [id, o] of seenM) if (o.f !== F0) { seenM.delete(id); if (o.ship) continue; const u = w.units.get(o.to); if (!u || !o.last || tv.len(tv.sub(o.last, eye)) > 15000) continue; const c = spaceWorld(u); if (tv.len(tv.sub(o.last, c)) > u.p.len * .7 + 600) continue; for (let k = 0; k < Math.min(3, Math.ceil((o.n || 1) / 4)); k++) craftOrdBurst({kind: o.kind, pos: k ? tv.add(o.last, tv.norm([Math.random() - .5, Math.random() - .5, Math.random() - .5]), 15 + Math.random() * 25) : o.last}, R.alive(u) ? u : null, k > 0); }
@@ -15283,7 +15507,7 @@ function craftVisualGuns(a, c, mode, s) {
  const explicit = Array.isArray(c.fireArcs), L = c.dims?.[0] || 8, W = c.dims?.[1] || 8, span = W * (W > 9 ? .45 : .18), frame = trialFrame(a.h || [1, 0, 0], a.up || [0, 1, 0]);
  const center = fleet.assets.get(voyCraftModel(a.craft))?.geometry?.center;
  const arcs = explicit ? c.fireArcs : (mode === 'aa' ? c.aa > 0 : (c.gun ?? c.strike) > 0) ? [-1, 1].map(sign => ({fixed: true, dir: [1, 0, 0], up: [0, 1, 0], pos: [L * .45, 0, span * sign], centered: true, k: 'claser', gun: 1, aa: 1})) : [];
- const emptyGas = c.systems?.managed && s?.laserGas === 0, share = mode === 'aa' ? c.systems?.laserAaShare : c.systems?.laserGunShare, usesGas = g => { const d = C.FITS[g.k];return !!(d?.craft && d.tt > 0 && !d.store); };
+ const emptyGas = c.systems?.managed && s?.laserGas === 0, share = mode === 'aa' ? c.systems?.laserAaShare : c.systems?.laserGunShare, usesGas = g => { const d = C.FITS[g.k];return !!(d && (d.tt > 0 || d.ion > 0 || g.ionBoxM3 > 0) && !d.store); }/* 2026-12-05 decision 11: every gun spends laser gas */;
  return gunFiringSequence(arcs.map((g, i) => ({...g, i})).filter(g => (g[mode] || 0) > 0 && (!emptyGas || (explicit ? !usesGas(g) : (share ?? 1) < 1))).slice(0, 16).map(g => {
   const dir = tv.norm(trialApply(frame, g.dir)), up = tv.norm(trialApply(frame, g.up || [0, 1, 0])), pos = g.centered ? tv.add(a.pos, trialApply(frame, g.pos)) : center && g.pos ? tv.add(a.pos, trialApply(frame, tv.sub(g.pos, center))) : tv.add(a.pos, dir, L * .45);
   return {...g, dir, up, pos, at: g.pos || [0, 0, 0], cycle: (C.FITS[g.k]?.outputClass && !(g.ionBoxM3 > 0) && C.CRAFT_LASER_HEAT ? 1 / C.CRAFT_LASER_HEAT.maxHz : 0) || (g.ionBoxM3 > 0 ? 1 : 0)/* an ion gun fires once a second */ || (g.rateHz > 0 ? 1 / g.rateHz : 0) || g.cycle || C.CRAFT_FIRE?.cycles?.[g.k] || C.CRAFT_FIRE?.defaultCycle || .12/* 2026-11-29 every craft laser fires at 4 Hz */};
@@ -15383,7 +15607,7 @@ function voyPilotStep(dt) {
 // in the 3D view, following the ship that was flown; the maps are shown when
 // there is no 3D view to go back to.
 function voyPilotEnd() {
- const p = voy.pilot;voy.pilot = null;if (voy.w && p && p.uid != null) { const u = voy.w.units.get(p.uid); if (u) { u.manual = false; u.extra = null; } }
+ const p = voy.pilot;voy.pilot = null;if (voy.w && p && p.uid != null) { const u = voy.w.units.get(p.uid); if (u) { u.manual = false; u.extra = null; delete u.trackId;/* the player's lock goes with the player (regression review 2026-12-04) */ } }
  trial.foeCraft = [];trial.ownCraft = [];trial.foeMissiles = [];trial.cbolts = [];trial.craftGhosts = [];trial.cord = [];voy.orders = false, voyOver3D(false);
  if (!voy.w || voy.quiet) return;
  if (p && !p.spectate && voyCan3D()) { const u = voy.w.units.get(p.uid), ok = u && R.alive(u) && u.sys != null; voyEnter3D(ok ? u.sys : null, ok ? u.id : null).then(r => { if (!r && !trial.on) voyShowMaps(p); }); return; }
@@ -15435,7 +15659,7 @@ function voySpectateInit(snap = true) {
  const up = tv.norm(trial.P), E = trialFrame(trialCol(trial.R, 0), up), O = tv.sub(trial.P, trialApply(E, f.pos));
  const B = {rts: true, spectate: true, hadBattle: w.battles.has(sys), O, E, acc: 0, extra: new Map(), seen: w.battles.get(sys)?.log.at(-1)?.n || 0, result: null, me: null, follow: f.id, ticker: [], kills: 0, disabled: 0, cined: true, modIndex: new Map(), arrive: new Map(), ghosts: [], b: {get units() { return R.systemUnits(w, sys); }, get time() { return w.time; }, get ionBolts() { return (w.ionBolts || []).filter(b => b.sys === sys); }}};
  // Ships still coming out of hyperspace as the view opens arrive as seen from outside.
- for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0) B.arrive.set(u.id, {t: Math.min(.9, u.warp.t)});
+ for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0) B.arrive.set(u.id, {t: Math.min(.9, u.warp.t), run: u.warp.run || 0});
  trial.battle = B;trial.targets = [];trial.vbolts = [];trial.foeCraft = [];trial.ownCraft = [];trial.foeMissiles = [];
  voySpectateFollow(f, snap);spaceRefresh();
  if (snap) voyFleetCam();/* 2026-12-02 the battle opens on the whole fleet (handoff 2026-11-20 §10) */
@@ -15564,7 +15788,7 @@ function voyGhost(u) { const B = trial.battle, p = spaceWorld(u); B.ghosts.push(
 // Ships coming out of hyperspace, each when its turn comes (warp.t from 0), timed on the screen's clock;
 // and the streaks of ships that jumped out, fading.
 function voyWarpFx(B, w, sys, dt, skip) {
- for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0 && !B.arrive.has(u.id) && !skip?.(u)) { B.arrive.set(u.id, {t: 0}); sndAt('hyperspace_in', spaceWorld(u), {gain: .5, far: 90000}); }
+ for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0 && !B.arrive.has(u.id) && !skip?.(u)) { B.arrive.set(u.id, {t: 0, run: u.warp.run || 0}); sndAt('hyperspace_in', spaceWorld(u), {gain: .5, far: 90000}); }
  for (const [id, a] of B.arrive) { a.t += dt; if (a.t > 1.2 && !w.units.get(id)?.warp) B.arrive.delete(id); }
  for (const g of B.ghosts) g.t += dt;B.ghosts = B.ghosts.filter(g => g.t < (g.burstDone?.15:.8));
 }
@@ -16518,6 +16742,7 @@ async function msNewClick(b) {
  // (the player's saved designs are prepared first, so that the starting fleet can sail those of its faction, FACTION-001)
  try { voy.saves = await Store.list(); if (voy.saves.length) { toast('保存した設計を準備しています'); await voyPrepareSaves(); } } catch (e) { /* the examples suffice */ }
  MS = msNew(cur?.faction || voy.setup?.own || 'empire');msLoaded = true;msUI.tab = 'fleet';msUI.report = null;msUI.tg = msUI.foe = null;msUI.pick = {};msSave();msOpenEditor();
+ if (!voyObShips(MS.ob).length) toast('作例がまだ無いため、開始時の艦隊は空です。保存した設計から艦を加えてください')/* 2026-12-05 regression review: with no example the starting fleet is empty, and the editor alone did not say why */;
 }
 function msContinue() {
  const st = msLoad();if (!st) return;msEnsureDesigns();voyEnsureDesigns(st.ob);

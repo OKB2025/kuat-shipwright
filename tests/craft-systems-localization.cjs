@@ -40,6 +40,9 @@ run(`const C=Core,R=Rts,esc=s=>String(s),num=s=>String(s),fCr=s=>s+' cr',fW=s=>s
 section('const CRAFT_SYSTEM_KEYS=', 'function editCockpitEquipment(');
 section('function voyCraftPriceHTML(', 'function voySquadronsHTML(');
 section('function trialCraftSystemsSpec()', 'function trialReset()');
+// 2026-12-05 harness changed (no expectation changed; physics re-review F3, docs/parts-consolidation-2026-12-05.md): trialCraftGasNeed now takes the
+// shot's energy from trialShotEnergyTT, as for every other gun, so that function is extracted too.
+section('function trialShotEnergyTT(', '// 2026-11-29 gun stage 2: a gun the ship does not direct');
 section('function trialDurText(', 'function trialHyperUpdate(');
 section('function voyCraftTally(', '// ---------- the 3D view:');
 

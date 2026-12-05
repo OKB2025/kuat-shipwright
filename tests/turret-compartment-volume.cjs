@@ -44,7 +44,7 @@ test('coincident closed house pieces are counted once and open or missing metada
 });
 
 test('a larger external house reduces the reserved internal depth without increasing stored energy',()=>{
- const small=fixture([box(5,1,5)]),large=fixture([box(10,1,5)]),full=fixture([box(10,3,5)]),a=status(small.s,small.f),b=status(large.s,large.f),c=status(full.s,full.f);near(a.internalRequired,75);near(b.internalRequired,50);near(c.internalRequired,0);assert.ok(C.weaponCapacitors(large.s)[0].boxSize[1]<C.weaponCapacitors(small.s)[0].boxSize[1]);assert.equal(C.weaponCapacitors(full.s).length,0);for(const q of [a,b,c]){near(q.required,100);near(q.volume,100);near(q.storedTT,5);near(q.ratio,1);}
+ const small=fixture([box(5,1,5)]),large=fixture([box(10,1,5)]),full=fixture([box(10,3,5)]),a=status(small.s,small.f),b=status(large.s,large.f),c=status(full.s,full.f);near(a.internalRequired,75);near(b.internalRequired,50);near(c.internalRequired,0);/* 2026-12-05 expectation changed (user「充電区画は箱は廃止、しかし艦内占有区画として砲の下面から円筒状の区画を作る」, docs/parts-consolidation-2026-12-05.md 追加の指示): the room under the gun is a cylinder (gunTrunk); its length is read, was the box's depth boxSize[1] */assert.ok(C.weaponCapacitors(large.s)[0].length<C.weaponCapacitors(small.s)[0].length);assert.equal(C.weaponCapacitors(full.s).length,0);for(const q of [a,b,c]){near(q.required,100);near(q.volume,100);near(q.storedTT,5);near(q.ratio,1);}
 });
 
 // 2026-11-25 expectation changed (gun rules): lasers (pd, monCalPD, twin6MT, single500MT, and the retired ltl that reads as pd) have no feed
@@ -96,12 +96,19 @@ test('a laser has no feed compartment: no bank room, no gunhouse reservation in 
 test('a turbolaser feed compartment is never under the least volume, and a compartment at the least holds its volleys and no more',()=>{
  const least=C.GUN_RULES.feedMinM3,per=C.CHARGE_TT_M3;assert.equal(least,50);
  // 1 TT a volley: 20 m³ by the volley, so the least 50 m³, holding 1 TT (not 50 × 0.05 = 2.5 TT).
- const {s,f}=fixture([box(5,1,5)],{tt:1}),spec=C.weaponChargeSpec(f);assert.ok(1/per<least);near(spec.volleyVolume,least);near(spec.targetVolume,least);near(spec.ttPerM3,1/least);let q=status(s,f);near(q.required,least);near(q.externalUsed,25);near(q.internalRequired,least-25);near(q.volume,least);near(q.storedTT,1);near(q.ratio,1);
+ const {s,f}=fixture([box(5,1,5)],{tt:1}),spec=C.weaponChargeSpec(f);assert.ok(1/per<least);/* 2026-12-05 expectation changed (user「そこまで大きくない砲には内部区画は必要ないのでは？」「その線で実装して」「小型機でも無くす」, docs/parts-consolidation-2026-12-05.md): a single turbolaser or ion cannon under 2.5 TT a volley (GUN_RULES.feedMinM3 × CHARGE_TT_M3) has no room inside and no least volume; only a trench row keeps the least. Was: a 1 TT gun took the least 50 m³, 25 in its house and 25 inside */near(spec.volleyVolume,1/per);near(spec.targetVolume,1/per);near(spec.ttPerM3,per);assert.equal(C.gunRoomless(f),true);let q=status(s,f);near(q.required,1/per);near(q.externalUsed,1/per);near(q.internalRequired,0);near(q.volume,1/per);near(q.storedTT,1);near(q.ratio,1);assert.ok(!C.weaponCapacitors(s).some(p=>p.weaponId===f.id),'no room inside');
  // Two volleys still fit the least (40 m³ by the volleys); three need 60 m³, above the least, at the plain 0.05 TT/m³.
- f.chargeSalvos=2;let two=C.weaponChargeSpec(f);near(two.targetVolume,Math.max(least,2/per));near(two.targetVolume,least);near(two.ttPerM3,2/least);/* physics review 2026-11-25: one volley's room is its share of the whole at the density the room holds its volleys at, not the least again */near(two.volleyVolume,least/2);q=status(s,f);near(q.volume,least);near(q.storedTT,two.volleyTT)/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): a turbolaser's room holds one volley whatever its salvo setting, and no longer sets what the gun holds */;
+ f.chargeSalvos=2;let two=C.weaponChargeSpec(f);near(two.targetVolume,2/per);near(two.ttPerM3,per);/* physics review 2026-11-25: one volley's room is its share of the whole at the density the room holds its volleys at, not the least again */near(two.volleyVolume,1/per);q=status(s,f);near(q.volume,25/* what its house holds: nothing is asked inside */);near(q.internalRequired,0);near(q.storedTT,two.volleyTT)/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): a turbolaser's room holds one volley whatever its salvo setting, and no longer sets what the gun holds */;
  f.chargeSalvos=3;let three=C.weaponChargeSpec(f);near(three.targetVolume,3/per);assert.ok(three.targetVolume>least);near(three.ttPerM3,per);near(three.volleyVolume,1/per);q=status(s,f);near(q.required,3/per);near(q.storedTT,three.volleyTT)/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): a turbolaser's room holds one volley whatever its salvo setting */;
  // The 5 TT fixture gun is above the least: 100 m³ as before.
  const plain5=fixture(),big=C.weaponChargeSpec(plain5.f);near(big.targetVolume,5/per);near(big.ttPerM3,per);
+});
+
+// 2026-12-05 (user「その線で実装して」: a gun under 2.5 TT a volley has no room inside): the line itself. At exactly 2.5 TT the gun keeps its
+// room (50 m³, the house's share and the rest inside); a little under it has none.
+test('the line is 2.5 TT a volley: at it a gun keeps its room inside, just under it has none',()=>{
+ const at=fixture([box(5,1,5)],{tt:2.5}),qa=status(at.s,at.f);assert.equal(C.gunRoomless(at.f),false);near(qa.required,50);near(qa.externalUsed,25);near(qa.internalRequired,25);assert.ok(C.weaponCapacitors(at.s).some(p=>p.weaponId===at.f.id&&p.k==='gunTrunk'));
+ const under=fixture([box(5,1,5)],{tt:2.49}),qu=status(under.s,under.f);assert.equal(C.gunRoomless(under.f),true);near(qu.internalRequired,0);near(qu.externalUsed,25);assert.ok(!C.weaponCapacitors(under.s).some(p=>p.weaponId===under.f.id));near(qu.storedTT,2.49);near(qu.ratio,1);
 });
 
 test('a gun with a feed factor needs that many times the compartment for the same stored volley',()=>{

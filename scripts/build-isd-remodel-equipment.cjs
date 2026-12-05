@@ -8,6 +8,7 @@
 //   isd_sensor_port  ISD-72x: the port dome and its post (#724); isd_sensor_stbd the starboard one (#725)
 //   isd_tractor_i    the Imperial I's centre antenna (a tractor beam control unit, not a communications mast)
 //   isd_tractor_ii   the Imperial II's centre antenna
+//   isd_fire_director the forward deck's fire-control device (#670, the same in both remodels)
 // The support tower and the deck fittings stay structures of the design. Writes a generated block at the end of
 // data/reference.js (the same keys replace the older assets). usage: node scripts/build-isd-remodel-equipment.cjs [--check]
 const fs=require('fs'),path=require('path'),zlib=require('zlib'),crypto=require('crypto');
@@ -21,6 +22,7 @@ const ASSETS={
  isd_sensor_stbd:{from:'ii',ids:[725],title:'ISD-72x 複合センサドーム（右）',kind:'sensor'},
  isd_tractor_i:{from:'i',ids:[726,727,732,733,734,735,736],title:'トラクタービーム管制装置（ISD I 型）',kind:'tractor'},
  isd_tractor_ii:{from:'ii',ids:[726,727],title:'トラクタービーム管制装置（ISD II 型）',kind:'tractor'},
+ isd_fire_director:{from:'i',ids:[670],collider:[670]/* a structure in its own shape: what it stands on the deck by */,title:'射撃管制装置（ISD 型）',kind:'firecontrol'},/* 2026-12-04 the forward deck's flanged central cylinder (前部張出甲板・鍔付き中央円筒機器), the same part in both remodels: the fire-control device that directs 3 turrets (user 2026-11-29「構造物の管制装置(670)は3門で」, 2026-12-04「固定の大きさで 3 門」) */
 };
 function worldTriangles(ship,ids){
  const T=[];for(const id of ids){const p=ship.parts.find(q=>q.id===id);if(!p||p.form!=='mesh'||!p.mesh)throw new Error('設計に部品 #'+id+' のメッシュがありません');

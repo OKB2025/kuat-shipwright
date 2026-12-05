@@ -5,13 +5,15 @@ function active(g,field){return Array.from(g[field].subarray(0,field==='idx'?g.n
 function prefix(actual,before){for(const field of ['pos','nor','uv','col','idx'])assert.deepEqual(active(actual,field).slice(0,active(before,field).length),active(before,field),field+' retains the unchanged draft');}
 const fit=(id,k,x)=>({id,k,p:[x,30,0],a:2,n:[0,1,0],base:0,low:0,ped:0,float:false});
 
+// 2026-12-05 expectation changed (parts consolidation, decision 5): the blueprint's 535 fits include two bridge pods (podCombat, podAir),
+// which are retired and taken out on load, so the loaded design has 533.
 test('a cold missed ray over the actual535 Mandator fittings never constructs their visible meshes',()=>{
  const {C,G}=runtime(),raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/ship-example-blueprints/mandator2.json.gz')))),ship=C.deserialize(raw);
  let decoded=0,bounds=0;const decode=C.decodeReference,box=C.fitAABB;C.decodeReference=(...a)=>{decoded++;return decode(...a);};C.fitAABB=(...a)=>{bounds++;return box(...a);};
  const origin=[-10000,5000,4000],direction=[-1,0,0];for(const f of ship.fits)assert.equal(G.rayFit(origin,direction,f),null);
- assert.equal(ship.fits.length,535);assert.equal(decoded,0,'a miss is rejected before reference mesh decoding or triangulation');assert.equal(bounds,535);
- for(const f of ship.fits)assert.equal(G.rayFit(origin,direction,f),null);assert.equal(bounds,535,'unchanged fittings reuse their conservative bounds');
- ship.fits[0].p[0]+=50;assert.equal(G.rayFit(origin,direction,ship.fits[0]),null);assert.equal(bounds,536,'a moved fitting invalidates its own bounds');assert.equal(decoded,0);
+ assert.equal(ship.fits.length,533);assert.equal(decoded,0,'a miss is rejected before reference mesh decoding or triangulation');assert.equal(bounds,533);
+ for(const f of ship.fits)assert.equal(G.rayFit(origin,direction,f),null);assert.equal(bounds,533,'unchanged fittings reuse their conservative bounds');
+ ship.fits[0].p[0]+=50;assert.equal(G.rayFit(origin,direction,ship.fits[0]),null);assert.equal(bounds,534,'a moved fitting invalidates its own bounds');assert.equal(decoded,0);
 });
 
 test('adding a gun keeps existing preview geometry without rebuilding unchanged parts or turrets',()=>{

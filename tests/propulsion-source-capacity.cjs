@@ -25,7 +25,7 @@ test('mechanical route planning uses the finite connected source once and retain
 });
 test('limited mechanical routes recover the real cross-section between coarse half-radius fallbacks',()=>{
  const s=C.newShip({L:40,W:40,H:4},'Finite four-metre corridor');s.hull.assembly=true;
- s.parts=[{id:1,k:'struct',c:[20,0,0],s:[40,40,4],form:'box'},{id:2,k:'gen',c:[500,0,0],d:1,room:[100,100,4]},{id:3,k:'engineCore',c:[35,0,0],d:8,length:10,dir:[-1,0,0],reactor:2,propulsionModelVersion:1,driveProfileId:'standard',machineryGradeId:'standard'},{id:4,k:'engine',c:[0,0,0],d:8,nozzleLength:1,dir:[-1,0,0],reactor:2,machineryId:3,propulsionModelVersion:1}];s.links=[{kind:'power',from:'p2',to:'p3'}];s.nextId=5;
+ s.parts=[{id:1,k:'struct',c:[20,0,0],s:[40,40,4],form:'box'},{id:2,k:'gen',c:[500,0,0],d:1,room:[100,100,18]/* 2026-12-05 was [100,100,4]: at the Sheet's 1.22e18 W/m³ (about 4.3 times less) a 4 m reactor no longer outruns the core's rating, so the requested shaft fell from 2.8 m to 2.72 m; 18 m gives the reactor its old surplus */},{id:3,k:'engineCore',c:[35,0,0],d:8,length:10,dir:[-1,0,0],reactor:2,propulsionModelVersion:1,driveProfileId:'standard',machineryGradeId:'standard'},{id:4,k:'engine',c:[0,0,0],d:8,nozzleLength:1,dir:[-1,0,0],reactor:2,machineryId:3,propulsionModelVersion:1}];s.links=[{kind:'power',from:'p2',to:'p3'}];s.nextId=5;
  const before=C.publicJSON(s),network=C.engineDriveRoutes(s),route=network.routes.find(r=>r.nozzleId===4);assert.ok(route?.valid&&route.inside&&route.clear);assert.equal(C.publicJSON(s),before);
  // This measured corridor admits a radius just below two metres. The
  // requested radius is 2.8 m, so the old first-success 1.4 m pipe discarded

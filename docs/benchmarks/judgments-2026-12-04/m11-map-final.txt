@@ -1,0 +1,37 @@
+# M-11, strategic map grid with the distance flown (m11-map-grid.cjs). new = the commit after eb4e2baf that adds this file (M-11 at designed rounds at ships); head = aa275497 (before M-11).
+## new
+target -200,0: STRUCK at 13.1 s, closest 77 m, extend steps 10, flown 9958 of 10000 m
+target -600,0: missed at 11.7 s, closest 108 m, extend steps 14, flown 10000 of 10000 m
+target -1000,0: STRUCK at 2.4 s, closest 86 m, extend steps 0, flown 1538 of 10000 m
+target -2000,0: STRUCK at 3.3 s, closest 113 m, extend steps 0, flown 2491 of 10000 m
+target -4000,0: STRUCK at 5.2 s, closest 124 m, extend steps 0, flown 4470 of 10000 m
+target 0,500: missed at 11.4 s, closest 214 m, extend steps 12, flown 10000 of 10000 m
+target 0,1500: missed at 8.9 s, closest 184 m, extend steps 20, flown 10000 of 10000 m
+target 0,3000: STRUCK at 3.4 s, closest 77 m, extend steps 0, flown 3339 of 10000 m
+target 500,300: missed at 12.6 s, closest 155 m, extend steps 9, flown 10000 of 10000 m
+target 1500,200: STRUCK at 1.9 s, closest 70 m, extend steps 0, flown 1658 of 10000 m
+target 3000,0: STRUCK at 2.9 s, closest 76 m, extend steps 0, flown 3128 of 10000 m
+target 6000,400: STRUCK at 4.9 s, closest 158 m, extend steps 0, flown 6056 of 10000 m
+target -1500,1500: STRUCK at 3.2 s, closest 67 m, extend steps 0, flown 2614 of 10000 m
+struck 9/13
+
+## head aa275497
+target -200,0: missed at 13.2 s, closest 77 m, extend steps 0, flown 10000 of 10000 m
+target -600,0: missed at 11.7 s, closest 83 m, extend steps 0, flown 10000 of 10000 m
+target -1000,0: STRUCK at 2.4 s, closest 86 m, extend steps 0, flown 1538 of 10000 m
+target -2000,0: STRUCK at 3.3 s, closest 113 m, extend steps 0, flown 2491 of 10000 m
+target -4000,0: STRUCK at 5.2 s, closest 124 m, extend steps 0, flown 4470 of 10000 m
+target 0,500: missed at 11.4 s, closest 214 m, extend steps 0, flown 10000 of 10000 m
+target 0,1500: missed at 8.9 s, closest 113 m, extend steps 0, flown 10000 of 10000 m
+target 0,3000: STRUCK at 3.4 s, closest 77 m, extend steps 0, flown 3339 of 10000 m
+target 500,300: missed at 12.6 s, closest 167 m, extend steps 0, flown 10000 of 10000 m
+target 1500,200: STRUCK at 1.9 s, closest 70 m, extend steps 0, flown 1658 of 10000 m
+target 3000,0: STRUCK at 2.9 s, closest 76 m, extend steps 0, flown 3128 of 10000 m
+target 6000,400: STRUCK at 4.9 s, closest 158 m, extend steps 0, flown 6056 of 10000 m
+target -1500,1500: STRUCK at 3.2 s, closest 67 m, extend steps 0, flown 2614 of 10000 m
+struck 8/13
+
+## fleet battle (m11-fleet-grid.cjs), new: same lines as m11-results.txt's candidate
+total launched 648, hit 607.00
+## fleet battle, head aa275497
+total launched 648, hit 420.00

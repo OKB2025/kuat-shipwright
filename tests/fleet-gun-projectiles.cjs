@@ -10,6 +10,9 @@ run(`const C=Core,I=[1,0,0,0,1,0,0,0,1],impacts=[],trial={battle:{b:{units:[]},E
  let seed=77;Math.random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296;};
 `);
 const a=app.indexOf('function spaceShots('),b=app.indexOf('// ---------- v21.2 small craft',a);assert.ok(a>=0&&b>a);run(app.slice(a,b));
+// 2026-12-05 (X-1, test code changed, no expectation changed) spaceBolts now strikes a ship through hullSegmentHit (the outer surface, or
+// the ellipsoid's entry point without a map), which stands with radialSegment above the slice; both are loaded with it.
+{const c=app.indexOf('function radialSegment('),d=app.indexOf('// Where a segment a0→a1 first enters an ellipsoid',c);assert.ok(c>=0&&d>c);run(app.slice(c,d));}
 
 test('production fleet bolts leave their real emitter with shared physical scatter and nominal range lifetime',()=>{
  run(`const p={...C.GUN_ACCURACY.reference,fireControl:true,modules:[]},shooter={id:'a',p,pos:[0,0,0],yaw:0,mods:[],team:0},target={id:'b',p,pos:[0,0,40000],yaw:0};trial.battle.b.units=[shooter,target];spaceShots([{from:'a',to:'b',gun:300,ion:false}]);`);

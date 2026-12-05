@@ -10,7 +10,7 @@ const C=vm.runInContext('Core',context),near=(a,b,e=1e-9)=>assert.ok(Math.abs(a-
 function built(key){const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz')))));C.syncCompartments(s);C.remount(s);const S=C.computeStats(s);return {s,S,p:C.fleetProfile(S,s.name,s)};}
 test('the least feed compartment is for each gun of a battery',()=>{
  const one=C.weaponChargeSpec({k:'single6MT',id:1}),forty=C.weaponChargeSpec({k:'single6MT',id:1,trenchAggregate:true,aggregateCount:40});
- near(one.targetVolume,C.GUN_RULES.feedMinM3);near(forty.targetVolume,40*C.GUN_RULES.feedMinM3);near(forty.ttPerM3,one.ttPerM3);near(forty.volleyTT,40*one.volleyTT);
+ /* 2026-12-05 expectation changed (user「そこまで大きくない砲には内部区画は必要ないのでは？」「その線で実装して」「小型機でも無くす」, docs/parts-consolidation-2026-12-05.md): a single turbolaser or ion cannon under 2.5 TT a volley (GUN_RULES.feedMinM3 × CHARGE_TT_M3) has no room inside and no least volume; only a trench row keeps the least. Was: one.targetVolume === feedMinM3 and the same density for both */near(one.targetVolume,one.volleyTT*(C.FITS.single6MT.gunRule.feedK>1?C.FITS.single6MT.gunRule.feedK:1)/C.CHARGE_TT_M3);assert.equal(C.gunRoomless({k:'single6MT',id:1}),true);assert.equal(C.gunRoomless({k:'single6MT',id:1,trenchAggregate:true,aggregateCount:40}),false);near(forty.targetVolume,40*C.GUN_RULES.feedMinM3);near(forty.volleyTT,40*one.volleyTT);
  const big=C.weaponChargeSpec({k:'oct40',id:1}),bigTen=C.weaponChargeSpec({k:'oct40',id:1,trenchAggregate:true,aggregateCount:10});near(bigTen.targetVolume,10*big.targetVolume);assert.ok(big.targetVolume>C.GUN_RULES.feedMinM3);
 });
 test('a gunhouse holds its share of the charge at the compartment\'s own density, never more than the whole',()=>{

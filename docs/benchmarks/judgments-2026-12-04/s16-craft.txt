@@ -1,0 +1,43 @@
+# S-16 on the craft examples (buildDesign -> computeStats -> fleetProfile), candidate Core. Script: s16-craft-measure.cjs
+# old = hull half x SHIELD_SHELL.k + craftM (0); new = shieldShellSemi (x shieldShellEnclose). axes: burst at craftFuseRadius along each local axis, I inside / o outside (old,new).
+craft	shieldMax	len	cls.craft	hf	old semi x/y/z	new semi x/y/z	f	fuse	body	burst	axes x y z (old,new)	flips
+craft_arc170	0.013	12.7	true	true	7.6/4.8/12.3	8.4/5.3/13.5	1.099	10.0	8.3	prox	oo oo II	-
+craft_awing	0.004	6.9	true	true	6.0/4.8/4.8	6.0/4.8/4.8	1.000	10.0	2.9	prox	oo oo oo	-
+craft_btlb	0.019	23.0	true	true	13.8/4.8/6.0	16.6/5.8/7.2	1.200	10.0	8.3	prox	II oo oo	-
+craft_hyena	0.000	12.4	true	true	7.5/4.8/5.3	8.9/5.7/6.4	1.191	10.0	5.3	prox	oo oo oo	-
+craft_tie_in	0.000	7.7	true	true	6.0/4.8/4.8	6.0/4.8/4.8	1.000	10.0	3.6	prox	oo oo oo	-
+craft_tie_ln	0.000	7.2	true	true	6.0/5.3/4.8	6.9/6.1/5.5	1.145	10.0	3.5	prox	oo oo oo	-
+craft_tie_sa	0.000	7.9	true	true	6.0/4.8/5.3	6.6/5.3/5.8	1.095	10.0	4.2	prox	oo oo oo	-
+craft_v19	0.000	6.0	true	true	6.0/4.8/8.0	6.0/4.8/8.0	1.000	10.0	4.8	prox	oo oo oo	-
+craft_vulture	0.000	7.0	true	true	6.0/4.8/4.8	6.0/4.8/4.8	1.000	10.0	2.8	prox	oo oo oo	-
+craft_vwing	0.003	7.9	true	true	6.0/4.8/4.8	6.0/4.8/4.8	1.000	10.0	3.1	prox	oo oo oo	-
+craft_xwing	0.006	13.4	true	true	8.0/4.8/7.0	8.9/5.3/7.8	1.107	10.0	6.3	prox	oo oo oo	-
+craft_z95	0.006	16.8	true	true	10.1/4.8/10.0	10.1/4.8/10.0	1.008	10.0	8.3	prox	II oo oI	z
+craft_tie_d	0.006	9.2	true	true	6.0/5.9/6.8	6.7/6.6/7.6	1.114	10.0	5.1	prox	oo oo oo	-
+craft_ywing	0.015	22.7	true	true	13.6/4.8/6.1	16.4/5.8/7.3	1.204	10.0	8.2	prox	II oo oo	-
+craft_tie_avenger	0.013	13.4	true	true	8.0/4.8/4.8	9.2/5.5/5.5	1.144	10.0	5.2	prox	oo oo oo	-
+craft_bwing	0.003	4.7	true	true	6.0/10.1/4.8	6.0/10.1/4.8	1.000	10.0	3.0	prox	oo II oo	-
+craft_tri	0.000	5.4	true	true	6.0/4.8/4.8	6.0/4.8/4.8	1.000	10.0	2.2	prox	oo oo oo	-
+craft_uwing	0.013	20.1	true	true	12.1/4.8/24.3	14.2/5.7/28.7	1.178	10.0	15.2	body	II oo II	-
+craft examples 18, with a flip 1
+
+# share of approach bearings (4000 on a Fibonacci sphere) whose burst at the fuse radius lies inside the shell
+craft	shieldMax	f	burst	share of approach bearings whose 10 m burst lies inside the shell: old	new	change
+craft_arc170	0.013	1.099	prox	0.091	0.154	+0.063
+craft_awing	0.004	1.000	prox	0.000	0.000	+0.000
+craft_btlb	0.019	1.200	prox	0.084	0.173	+0.088
+craft_hyena	0.000	1.191	prox	0.000	0.000	+0.000
+craft_tie_in	0.000	1.000	prox	0.000	0.000	+0.000
+craft_tie_ln	0.000	1.145	prox	0.000	0.000	+0.000
+craft_tie_sa	0.000	1.095	prox	0.000	0.000	+0.000
+craft_v19	0.000	1.000	prox	0.000	0.000	+0.000
+craft_vulture	0.000	1.000	prox	0.000	0.000	+0.000
+craft_vwing	0.003	1.000	prox	0.000	0.000	+0.000
+craft_xwing	0.006	1.107	prox	0.000	0.000	+0.000
+craft_z95	0.006	1.008	prox	0.050	0.050	+0.000
+craft_tie_d	0.006	1.114	prox	0.000	0.000	+0.000
+craft_ywing	0.015	1.204	prox	0.085	0.175	+0.090
+craft_tie_avenger	0.013	1.144	prox	0.000	0.000	+0.000
+craft_bwing	0.003	1.000	prox	0.004	0.004	+0.000
+craft_tri	0.000	1.000	prox	0.000	0.000	+0.000
+craft_uwing	0.013	1.178	body	0.377	0.497	+0.120

@@ -82,6 +82,6 @@ test('a copy of a unit keeps its own refill, bearing and local fields; a refill 
  const w=unit('imperial');C.shieldRefillStart(w,null);w.shieldRefill.J=w.shieldMax*C.TT*.3;w.order={...w.order,shield:'hold'};C.shieldRechargeStep(w,C.fleetSystems(w),.25,{});assert.equal(w.shieldRefill,null);near(w.shield,w.shieldMax*.3,1e-9);
 });
 test('the ISD\'s generators sit inside its bridge under their domes, and a link to a dome no longer on the ship is dropped',()=>{
- const p=F.imperial.p;for(const f of p.localFields)assert.ok(Math.abs(f.center[1]+247.35-403.5)<.05,`centre y ${f.center[1]+247.35}`);
+ const p=F.imperial.p;for(const f of p.localFields)assert.ok(Math.abs(f.center[1]+247.30-411.72)<.05,`centre y ${f.center[1]+247.30}`);/* 2026-12-04 the dome's own generator at half the size: its top 2.6 m under the dome's foot (403.5 before, the 30 m × 33 m one). The bounds' centre is 247.30 (403.5 − 156.2 before, 411.72 − 164.42 after); 247.35 left the check 0.05 from its limit (physics review 2026-12-04) */
  const ship={parts:[{id:1,k:'localField',c:[0,0,0],d:30,length:33,dir:[0,1,0],fieldSensorId:99}]};const F2=C.localFieldsOf(ship,{bounds:[-1,-1,-1,1,1,1]},[]);assert.equal(F2.length,1);assert.equal(F2[0].sensorPart,undefined);near(F2[0].capacityTT,30,1e-9);
 });

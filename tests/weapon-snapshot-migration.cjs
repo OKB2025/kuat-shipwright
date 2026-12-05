@@ -49,12 +49,15 @@ test('an embarked model refreshes cached combat output when its retired weapon c
   // 2026-11-24 expectation changed 327 -> 328 (accepted): the anti-air rating is calibrated on the point defence twin (traverse x barrels /
   // cycle = 6), and that twin now fires once a second (was every 0.2 s), so the coefficient is five times larger and every gun that is not a
   // laser rates 2-5 times higher against craft (oct40 0.69 -> 2.18). Known side effect, recorded in expectation-changes.md.
-  const GUN = Math.round(6 + C.FITS.oct40.aa + 320);
+  // 2026-12-05 expectation changed 326 -> 212 (parts consolidation, decision 12「大型艦と小型機の区別をなくす」; docs/parts-consolidation-2026-12-05.md):
+  // every design now runs the craft systems check, and this gunboat has no fire-control device (targetRatio 0), so its fire takes
+  // fireK = .65 + .35 x 0 = .65: round(326.08 x .65) = 212. FIRE_K is that factor; the base points, battery and anti-air are unchanged.
+  const FIRE_K = .65, GUN = Math.round((6 + C.FITS.oct40.aa + 320) * FIRE_K);
   // 2026-11-25 expectation changed 328 -> 327 (user「点防御は1門0.1で約15秒間持続射撃でき、その後リチャージに30秒で」; expectation-changes-2026-11-25.md): the point
   // defence twin the anti-air rating is calibrated on (deriveAntiAir: traverse x barrels / cycle = 6) now has the mean period 0.3 s (was 1 s), so the
   // coefficient is 0.3 times what it was and oct40 rates 2.179405854 x 0.3 = 0.653821756 against craft (was 2.179405854): 6 + 0.65 + 320 rounds to 327.
   assert.equal(C.FITS.pd.cycle, .1 * (15 + 30) / 15);
-  /* 2026-11-26 expectation changed 327 -> 326 (user「1発ごとに基本は交換／充電にプラスする形で」; expectation-changes-2026-11-25.md): the octuple's cycle now includes its gas change (4.885 s), so it rates 0.211971605 against craft (was 0.653821756): 6 + 0.21 + 320 rounds to 326 */assert.equal(GUN, 326); assert.ok(Math.abs(C.FITS.oct40.aa - .08105469) < 1e-6)/* 2026-11-28 expectation changed .211971605 -> .08105469 (docs/gun-power-heat-spec-2026-11-28.md): the octuple's cycle is now its charge at the rated power of its turret (12.78 s, was 4.885 s with its gas change); 6 + 0.08 + 320 still rounds to 326 */;
+  /* 2026-11-26 expectation changed 327 -> 326 (user「1発ごとに基本は交換／充電にプラスする形で」; expectation-changes-2026-11-25.md): the octuple's cycle now includes its gas change (4.885 s), so it rates 0.211971605 against craft (was 0.653821756): 6 + 0.21 + 320 rounds to 326 */assert.equal(Math.round(6 + C.FITS.oct40.aa + 320), 326); assert.ok(Math.abs(C.FITS.oct40.aa - .08105469) < 1e-6)/* 2026-11-28 expectation changed .211971605 -> .08105469 (docs/gun-power-heat-spec-2026-11-28.md): the octuple's cycle is now its charge at the rated power of its turret (12.78 s, was 4.885 s with its gas change); 6 + 0.08 + 320 still rounds to 326 */;
   assert.equal(snapshot.craft.gun, GUN, 'six base points, the current octuple 320 TT battery and its traverse-based anti-air');
   assert.equal(snapshot.craft.strike, GUN);
   assert.equal(snapshot.craft.fireArcs[0].k, 'oct40');
@@ -76,7 +79,7 @@ test('engine transport retains a pending combat refresh after weapon ids become 
   assert.equal(transported.weaponProfileVersion, 0, 'transport must retain evidence that cached stats need rebuilding');
   assert.equal(transported.craft.fireArcs[0].k, 'oct40');
   const snapshot = C.cleanDesignCraft(transported);
-  assert.equal(snapshot.craft.gun, 326/* 2026-11-26 expectation changed 327 -> 326 (the octuple's cycle includes its gas change; see the first test). 2026-11-25 expectation changed 328 -> 327 (point defence's mean period 0.3 s; see the first test). 2026-11-24: 327 -> 328 */);
+  assert.equal(snapshot.craft.gun, 212/* 2026-12-05 expectation changed 326 -> 212 (fireK .65 without a fire-control device; see the first test). 2026-11-26 expectation changed 327 -> 326 (the octuple's cycle includes its gas change; see the first test). 2026-11-25 expectation changed 328 -> 327 (point defence's mean period 0.3 s; see the first test). 2026-11-24: 327 -> 328 */);
   assert.equal(snapshot.weaponProfileVersion, C.WEAPON_PROFILE_VERSION);
   const saved = JSON.parse(C.publicJSON(snapshot));
   assert.equal(saved.weaponProfileVersion, C.WEAPON_PROFILE_VERSION);

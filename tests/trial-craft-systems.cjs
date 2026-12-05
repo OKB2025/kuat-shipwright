@@ -50,12 +50,21 @@ test('only actual qualifying laser shots consume their weighted reload-cycle sha
  run('reset({laserGasSeconds:C.FITS.claser.cycle*.99/2});fire();');assert.equal(run('trial.gun.shots'),0);near(run('trial.systemsRuntime.gasSeconds'),run('C.FITS.claser.cycle')*.99/2);run('reset({laserGasSeconds:C.FITS.claser.cycle/2});fire();');assert.equal(run('trial.systemsRuntime.gasSeconds'),0);assert.equal(run('trial.gun.shots'),1);run('fire();');assert.equal(run('trial.gun.shots'),1);
 });
 
-test('empty gas blocks craft lasers until reset while ion and ship batteries retain fire',()=>{
+// 2026-12-05 expectation changed (parts consolidation, decision 11「レーザーガスを、ターボレーザー・イオン砲を含む全砲で必要にする」; docs/parts-consolidation-2026-12-05.md):
+// with the gas empty, the ion gun and the ship battery are held as well (they fired before), and they spend gas by their shot's energy.
+test('empty gas blocks every gun, craft lasers, ion guns and ship batteries alike, until reset',()=>{
  run('reset({laserGasSeconds:C.FITS.claser.cycle*2});for(let i=0;i<4;i++)fire();');assert.equal(run('trial.systemsRuntime.gasSeconds'),0);assert.equal(run('trial.gun.shots'),4);
  run('trialCraftSystemsStep(100);fire();fire();');assert.equal(run('trial.systemsRuntime.gasSeconds'),0);assert.equal(run('trial.gun.shots'),4);
  assert.equal(run('notices.filter(s=>s.includes("レーザーガス")).length'),1);
- run('trial.turrets=[makeTurret("ion"),makeTurret("refVen")];fire();');assert.equal(run('trial.gun.shots'),4+run('[C.FITS.ion,C.FITS.refVen].reduce((n,d)=>n+((d.barrels||1)>1?1:(d.barrels||1)),0)'),'one barrel a shot from each mount');assert.equal(run('trial.systemsRuntime.gasSeconds'),0);
- run('trial.turrets=[makeTurret()];trialCraftSystemsReset();fire();');assert.equal(run('trial.gun.shots'),5+run('[C.FITS.ion,C.FITS.refVen].reduce((n,d)=>n+((d.barrels||1)>1?1:(d.barrels||1)),0)'));near(run('trial.systemsRuntime.gasSeconds'),run('C.FITS.claser.cycle')*1.5);
+ run('trial.turrets=[makeTurret("ion"),makeTurret("refVen")];fire();');assert.equal(run('trial.gun.shots'),4,'the ion gun and the turbolaser are held too (was one barrel a shot from each mount)');assert.equal(run('trial.systemsRuntime.gasSeconds'),0);
+ run('trial.turrets=[makeTurret()];trialCraftSystemsReset();fire();');assert.equal(run('trial.gun.shots'),5);near(run('trial.systemsRuntime.gasSeconds'),run('C.FITS.claser.cycle')*1.5);
+ for(const k of ['ion','refVen']){c.gunKey=k;run('reset({laserGasSeconds:1e6,gasTTs:50});trial.turrets=[makeTurret(gunKey)];globalThis.gas0=trial.systemsRuntime.gasSeconds;globalThis.seq0=trial.turrets[0].barrels>1?trial.turrets[0].barrels:1/* rapid fire, one barrel a shot */;globalThis.need0=trialCraftGasNeed(trial.turrets[0],seq0);fire();');
+  const need=run('need0'),shots=run('trial.gun.shots');assert.ok(need>0,k+' takes gas');assert.equal(shots,1,k);near(run('gas0-trial.systemsRuntime.gasSeconds'),need);near(need*50,run('trialShotEnergyTT(trial.turrets[0])/seq0'),k+': its shot\'s energy over the full rate of 50 TT a second');}
+ // Physics review 2026-12-05 (second round, F3): an aircraft laser with its real charging power (C.fitSpec: the shot's charge with the range's
+ // compression surcharge, at its rate) spends the energy its shot leaves the barrels with, d.tt, over the full rate, as the fleet battle
+ // does, not its charge (it spent the compression factor more, about 5 % for a 5 km laser).
+ run('reset({laserGasSeconds:1e6,gasTTs:50});globalThis.dl=C.fitSpec({k:"claser"});trial.turrets=[{...makeTurret(),power:dl.power,cycle:dl.cycle,rule:dl.gunRule}];globalThis.needL=trialCraftGasNeed(trial.turrets[0],1);');
+ assert.ok(run('C.weaponChargeFactor({gunRule:dl.gunRule})')>1,'the laser carries a compression surcharge');near(run('needL*50'),run('dl.tt'));
 });
 
 test('zero-time frames cannot fire, consume life support, or spend gas',()=>{
@@ -77,7 +86,8 @@ test('legacy, suit-supported, unmanned, and capital designs keep distinct endura
  run('reset({crew:1,suitSeats:1,lifeSupportHours:4});trialCraftSystemsStep(1);');assert.equal(run('trial.systemsRuntime.lifeSeconds'),14399);assert.match(run('trialCraftSystemsHTML()'),/宇宙服の酸素/);
  run('reset({crew:0,suitSeats:0,lifeSupportHours:null});trialCraftSystemsStep(10000);');assert.equal(run('trial.systemsRuntime.lifeSeconds'),null);assert.doesNotMatch(run('trialCraftSystemsHTML()'),/生命維持|宇宙服/);
  run('reset({crew:1,suitSeats:0,lifeSupportHours:0});trialCraftSystemsStep(1);');assert.equal(run('trial.systemsRuntime.lifeSeconds'),0);assert.match(run('trialCraftSystemsWarning()'),/帰還/);
- run('reset();trial.craft=false;trialCraftSystemsReset();');assert.equal(run('trial.systemsRuntime'),null);assert.equal(run('trialCraftSystemsHTML()'),'');
+ // 2026-12-05 expectation changed (parts consolidation, decision 12): a ship carries its gas and life support in the trial as an aircraft does (was null).
+ run('reset();trial.craft=false;trialCraftSystemsReset();');assert.ok(run('trial.systemsRuntime'));assert.match(run('trialCraftSystemsHTML()'),/レーザーガス/);
 });
 
 test('runtime use and refill never alter design, published systems metadata, undo, or autosave',()=>{

@@ -1,0 +1,57 @@
+[
+ {
+  "name": "craft ion shot",
+  "E": 2593,
+  "stopped": 0,
+  "longestGiven": 0,
+  "bridgeGiven": null,
+  "bridgeBack": null,
+  "lastBack": null,
+  "leftAt": 0,
+  "bridgeAllowKt": 2664.8
+ },
+ {
+  "name": "ion torpedo",
+  "E": 725237,
+  "stopped": 40,
+  "longestGiven": 970,
+  "bridgeGiven": 154,
+  "bridgeBack": 154,
+  "lastBack": 971,
+  "leftAt": 0,
+  "bridgeAllowKt": 2664.8
+ },
+ {
+  "name": "10 ion torpedoes",
+  "E": 7252367,
+  "stopped": 40,
+  "longestGiven": 9704,
+  "bridgeGiven": 1539,
+  "bridgeBack": 1539,
+  "lastBack": 9720,
+  "leftAt": 0,
+  "bridgeAllowKt": 2664.8
+ },
+ {
+  "name": "1e6 kt",
+  "E": 1000000,
+  "stopped": 40,
+  "longestGiven": 1338,
+  "bridgeGiven": 212,
+  "bridgeBack": 213,
+  "lastBack": 1339,
+  "leftAt": 0,
+  "bridgeAllowKt": 2664.8
+ },
+ {
+  "name": "1e7 kt",
+  "E": 10000000,
+  "stopped": 43,
+  "longestGiven": 13381,
+  "bridgeGiven": 2122,
+  "bridgeBack": 2122,
+  "lastBack": 13440,
+  "leftAt": 0,
+  "bridgeAllowKt": 2664.8
+ }
+]

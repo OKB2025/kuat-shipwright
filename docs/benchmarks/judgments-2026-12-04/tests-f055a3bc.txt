@@ -1,0 +1,30 @@
+# f055a3bc: missile tests and the new tests (pass/fail); third column: the same tests before M-11 (aa275497 worktree, /tmp/ks-verify/20261204-judgments/m11/new/summary.txt)
+missile-extend-return 4/0 
+missile-launcher-clearance 2/0 base=2/0
+craft-missile-trial-rules 6/0 base=6/0
+craft-proximity-shield 8/0 base=8/0
+fleet-missiles-arrive 10/0 base=10/0
+fleet-rounds 6/0 base=6/0
+heavy-launcher-spacing 10/0 base=10/0
+map-craft-missile-fuse 4/0 base=
+missile-aim-parts 3/0 base=3/0
+missile-launcher-range 15/0 base=15/0
+missile-launcher-runtime 15/0 base=15/0
+missile-launcher-trial 13/0 base=13/0
+missile-seekers-torpedo-flight 11/0 base=11/0
+missile-single-release 11/0 base=11/0
+round-design 6/0 base=6/0
+round-flight 11/0 base=11/0
+ship-launcher-core 9/1 base=9/1
+ship-launcher-rounds 7/0 base=7/0
+ship-missile-guidance 8/0 base=8/0
+volley-includes-launchers 3/0 base=3/0
+hull-strike-judgment 8/0 base=8/0
+shield-judgments 13/0 base=13/0
+trial-air-target 2/0 
+trial-pd-craft-once 2/0 
+
+# C-5 follow-up (js/app.js spaceAirTarget), related tests: candidate / HEAD aa275497 / 369bb15e
+fleet-air-restraint 10/3 (369bb15e summary 10/3)
+superweapon-unit-controls 1/11 / 1/11 / 1/11 (the test does not find 'function spaceStep(dt){' in app.js)
+trial-manual-threat-targeting 2/12 / 2/12 / 2/12 (trialSystemsUnit is not defined in the test's extract)

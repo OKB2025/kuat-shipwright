@@ -1,4 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+// 2026-12-05 parts consolidation (decision 1, P-1): the reactant feed ('pump') is merged into the hypermatter tank ('fuel'), and a reactor runs
+// while a tank holds fuel, with no feed cap. The fixtures' feed is now a tank of the same size and place; nothing else in them changed.
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const {C,R}=vm.runInContext('({C:Core,R:Rts})',cx),plain=x=>JSON.parse(JSON.stringify(x)),TT=4.184e21,close=(a,b,k=1e-9)=>assert.ok(Math.abs(a-b)<=k*Math.max(1,Math.abs(a),Math.abs(b)),`${a} != ${b}`),ctx={time:0,damage:1,rand:()=>.9,ev(){},sunk(){},out(){}};
@@ -60,7 +62,7 @@ test('an isolated surviving source contributes its actual share without applying
 });
 
 test('strict cooling uses real powered devices and exposes electronic and hyperdrive connections',()=>{
- const ship=C.newShip({L:100,W:80,H:40,plan:'rect',sec:'rect'},'Strict heat');ship.parts=[{id:1,k:'gen',d:8,c:[20,20,0]},{id:2,k:'hdis',d:3,c:[65,20,0]},{id:3,k:'sensor',d:2,c:[45,20,0]},{id:4,k:'hyper',d:2,c:[80,20,0]},{id:5,k:'pump',d:1.8,c:[20,20,6]}];ship.fits=[];ship.nextId=6;ship.surfaces={version:1,mode:'strict',patches:[]};
+ const ship=C.newShip({L:100,W:80,H:40,plan:'rect',sec:'rect'},'Strict heat');ship.parts=[{id:1,k:'gen',d:8,c:[20,20,0]},{id:2,k:'hdis',d:3,c:[65,20,0]},{id:3,k:'sensor',d:2,c:[45,20,0]},{id:4,k:'hyper',d:2,c:[80,20,0]},{id:5,k:'fuel',d:1.8,c:[20,20,6]}];ship.fits=[];ship.nextId=6;ship.surfaces={version:1,mode:'strict',patches:[]};
  const S=C.computeStats(ship),p=C.fleetProfile(S,ship.name,ship),u=C.fleetUnit('heat','heat',p);assert.equal(S.heat.builtin,0);assert.equal(S.heat.legacy,0);assert.ok(S.draw.dissipators>0);
  for(const id of [2,3,4])assert.ok(S.heat.powerPaths.some(l=>l.to==='p'+id&&l.ok),'actual device power path '+id);
  const sensor=p.modules.findIndex(m=>m.part===3),hyper=p.modules.findIndex(m=>m.part===4);assert.equal(p.modules[sensor].k,'sensor');assert.equal(C.powerFactor(u,'sensor',sensor),1);assert.equal(C.powerFactor(u,'hyper',hyper),1);

@@ -11,13 +11,16 @@ test('explicit equipment uses the shared capacity coefficients and cannot stack 
  assert.ok(a.managed);assert.equal(a.lifeSupportCapacity,1);assert.ok(Math.abs(a.lifeSupportHours-12)<.001);assert.equal(a.ejectionSeats,1);assert.equal(a.navReady,true);assert.equal(a.maneuverRatio,1);assert.equal(a.landingReady,true);
  add(s,'targetComputer',10);C.craftSystemsStats(s,st);assert.equal(st.craftSystems.fireK,1);assert.equal(st.accuracy,1);
 });
-test('legacy saves retain implicit systems and a new managed design stays managed after equipment removal',()=>{
- const s=fixture(),old=C.serialize(s);delete old.systemsVersion;const legacy=C.deserialize(old),st=basicStats(legacy);C.craftSystemsStats(legacy,st);assert.equal(st.craftSystems.managed,false);assert.equal(st.craftSystems.laserGasSeconds,null);
+// 2026-12-05 parts consolidation, decision 12 (「大型艦と小型機の区別をなくす。部品も計算規則も一本化する」, P-10 by the proposal): every design
+// takes the systems check, a legacy save and a capital ship too; they were exempt (managed false) before. The two tests below now say so.
+test('legacy saves take the systems check too (decision 12) and a managed design stays managed after equipment removal',()=>{
+ const s=fixture(),old=C.serialize(s);delete old.systemsVersion;const legacy=C.deserialize(old),st=basicStats(legacy);C.craftSystemsStats(legacy,st);assert.equal(st.craftSystems.managed,true);assert.equal(st.craftSystems.laserGasSeconds,null,'no gun, so no gas figure');
  add(s,'lifeSupport',.05);s.parts=s.parts.filter(p=>p.k!=='lifeSupport');const loaded=C.deserialize(C.serialize(s)),next=basicStats(loaded);C.craftSystemsStats(loaded,next);assert.equal(next.craftSystems.managed,true);assert.equal(next.craftSystems.lifeSupportHours,0);
 });
-test('capital ships with integrated controls do not acquire small-craft penalties from the new format flag',()=>{
- const s=C.newShip({L:1200,W:400,H:200},'Capital'),st=basicStats(s);C.craftSystemsStats(s,st);assert.equal(st.craftSystems.managed,false);assert.equal(st.craftSystems.turnK,1);assert.equal(st.accuracy,1);assert.equal(st.jumpOK,true);
- add(s,'maneuver',.2);C.craftSystemsStats(s,st);assert.equal(st.craftSystems.managed,true);
+test('capital ships take the same systems check as craft (decision 12): no attitude control turns slowly until it is fitted',()=>{
+ const s=C.newShip({L:1200,W:400,H:200},'Capital'),st=basicStats(s);C.craftSystemsStats(s,st);assert.equal(st.craftSystems.managed,true);assert.equal(st.craftSystems.turnK,.2);assert.equal(st.accuracy,1);assert.equal(st.jumpOK,true);
+ assert.ok(st.warnings.some(w=>/生命維持の対応人数が不足/.test(w.text||w)),'life support is required on a ship too (decision 10)');
+ add(s,'maneuver',.2);C.craftSystemsStats(s,st);assert.equal(st.craftSystems.managed,true);assert.equal(st.craftSystems.turnK,1,'0.2 m³ of attitude control carries 200 t, over the fixture mass of 100 t');
 });
 test('TIE suit operation and unmanned craft stay distinct from cabin life support',()=>{
  const s=fixture();s.parts[0].suit=true;const copy=C.deserialize(C.serialize(s));assert.equal(copy.parts[0].suit,true);let st=basicStats(copy);C.craftSystemsStats(copy,st);assert.equal(st.craftSystems.suitSeats,1);assert.equal(st.craftSystems.lifeSupportHours,4);

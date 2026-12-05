@@ -35,11 +35,15 @@ test('missiles and bombs strike the hull, craft lasers meet the field unless fir
  // craft's lasers (fd) meet the field like the guns, as their own bolts (the `air` amount, FLEET_AIR_GUN_BOLT); only fire from inside the
  // field strikes the ship itself. Missiles still take the direct channel. Was: direct:(msl+fd)*hd from outside the field too.
  assert.match(src,/\{sf:\(gun\+COMBAT\.ionShield\*ion\)\*hd,hull:\(gun\+COMBAT\.ionHull\*ion\)\*hd,air:fd\*hd(?:\/\*[^]*?\*\/)?,direct:msl\*hd,ion:ion\*hd,ionDirect:\(imsl\+iord\)\*hd\}/);
- assert.match(src,/amt=inside\?\{sf:0,hull:0,direct:\(gun\+msl\+fd\)\*hd,ion:0,ionDirect:\(ion\+imsl\+iord\)\*hd\}:/,'from inside the field every kind of fire, the craft lasers too, strikes the ship itself');
+ // 2026-12-04 pattern changed (user「古い判定、誤った判定を全て作り直して」; S-8, physics review: a local field meets energy fire from inside the
+ // main field): the inside amount also marks the guns' and the craft's lasers as energy fire (beamIn); still all direct. Was without beamIn.
+ assert.match(src,/amt=inside\?\{sf:0,hull:0,direct:\(gun\+msl\+fd\)\*hd,beamIn:\(gun\+fd\)\*hd(?:\/\*[^]*?\*\/)?,ion:0,ionDirect:\(ion\+imsl\+iord\)\*hd\}:/,'from inside the field every kind of fire, the craft lasers too, strikes the ship itself');
  assert.match(src,/if\(amount\.air>0\)combatAdd\(incoming,target,u\.pos,\{sf:amount\.air,hull:amount\.air,shot:FLEET_AIR_GUN_BOLT\},aim,u\.id\)/,'the craft lasers reach the field as shield fire (sf), not as a direct strike');
  assert.match(src,/combatBlastAdd\(incoming\.get\(t\.id\),ord\*hd\/oShot/);
  assert.match(src,/amt = m\.ion \? \{ionDirect: tt\} : \{blastRounds: m\.n \* DMG/);
  /* 2026-11-26: the call is now made through the ion rule (ION_RULE): aimed rounds first, the rest after; still without the field. Was /if\(o\.ionDirect>0\)ionOverloadJ\(u,o\.ionDirect\*TT/ */assert.match(src,/if\(o\.ionDirect>0&&!u\.dead\)\{const rest=o\.ionRounds\?\.length\?combatIonRounds\(ctx,u,o,o\.ionDirect\*TT\):o\.ionDirect\*TT;if\(rest>0\)ionOverloadJ\(u,rest,\{kind:'ion-ordnance'\},ctx\);\}/);
- assert.match(app,/if\(kind==='bolt'&&trial\.craft\)kind='direct';/);assert.match(app,/m\.ion\?'iontorp':'missile'/);
+ // 2026-12-04 pattern changed (user「古い判定、誤った判定を全て作り直して」, physics review): a flown ship's own guns inside the target's field strike the ship as
+ // a craft's do (inField). Was /if\(kind==='bolt'&&trial\.craft\)kind='direct';/
+ assert.match(app,/if\(kind==='bolt'&&\(trial\.craft\|\|inField\)\)kind='direct';/);assert.match(app,/m\.ion\?'iontorp':'missile'/);
  const inc=C.combatIncoming();assert.equal(inc.ionDirect,0);
 });

@@ -122,7 +122,9 @@ test('equipment spanning the hull and two overlapping structures is valid; protr
 // carries the ordinary fixed-outside warning, the same as after a deletion.
 function boxHull(name){const s=C.newShip({L:300,W:100,H:60,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},name);s.fits=[];C.ensurePrimaryHull(s,{newDesign:true});return {s,hull:s.parts.find(p=>C.isShapePart(p))};}
 function putGen(s,hull,id,c,d=8){const r=C.preparePlacementDraft(s,{id,k:'gen',c,d},{mode:'direct',hostId:hull.id,placementModelVersion:C.PLACEMENT_MODEL_VERSION});assert.equal(r.ok,true,r.error);s.parts.push(r.part);s.nextId=Math.max(s.nextId,id+1);}
-const reactorWarnings=S=>Array.from(S.warnings.filter(w=>/反応炉|配置先|配置の計算/.test(w.text)),w=>w.text);
+// 2026-12-05 parts consolidation: the fixtures carry no hypermatter tank; the new 'reactant-supply' warning (no tank, so no fuel) names the
+// reactor too, but this file judges placement only, so that warning is left out here.
+const reactorWarnings=S=>Array.from(S.warnings.filter(w=>w.code!=='reactant-supply'&&/反応炉|配置先|配置の計算/.test(w.text)),w=>w.text);
 
 test('a new structure placed over existing valid interior equipment is accepted and the equipment stays valid without a warning',()=>{
  const {s,hull}=boxHull('Structure over equipment');putGen(s,hull,10,[60,55,0],6);C.refreshPlacementGeometry(s);C.syncCompartments(s);

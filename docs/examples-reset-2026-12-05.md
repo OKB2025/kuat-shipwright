@@ -1,0 +1,86 @@
+# 作例の破棄と、JSON での受け取り（2026-12-05）
+
+## 経緯
+
+- ユーザー（2026-12-05）：「作例自体を一度破棄する。全て作り直す」
+- 続けて：「作例は再生成しない。全て空にする。こっちからJSONで渡す」
+
+これを受けて、作例を **0 隻** にした。組み立て直し（再生成）はしない。新しい作例は、ユーザーが設計画面で作った設計を JSON で受け取り、そのまま読み込む。
+
+## 消したもの
+
+| 場所 | 内容 |
+| --- | --- |
+| `data/examples/<key>/` | 53 隻分（design.json.gz・prepared.json.gz・combat.json）をすべて削除。`manifest.json` は `"ships":{}` |
+| `data/fleet.js` | 性能表 `YardFleetData` の `designs` と `blueprints` を空に |
+| `data/user-examples.js` | `USER_EXAMPLES` を空に |
+| `js/core.js` | `USER_EXAMPLE_KEYS` を `[]` に。`SHIP_EXAMPLES`・`EXAMPLE_COMPLEMENTS`・`EXAMPLE_RAW_BUILDERS`・`DESIGNS`・`DREADNOUGHT_EXAMPLES` を読み込みの最後で空にし、そのあとユーザーの作例（`USER_EXAMPLE_META`）だけを登録する。`buildDesign(key)` はユーザーの設計だけを返し、それ以外は「設計見本が見つかりません」。生成される `CRAFT_PRICE_CATALOG`（航空機の設計図の値段）は 0 件 |
+| `index.html`・`js/app.js` | 「ヴェネター配置見本を開く」ボタンを削除。下書きのない起動と「新しい船体」は、作例ではなく白紙の船体（`openBlankDesign`）を開く。作例の一覧は `SHIP_EXAMPLES` からだけ作る（内蔵のヴェネター・インペリアル I 級・エグゼクター級も消えた）。作例が 0 隻のときは「配置見本はまだありません。」と出す |
+
+削除した 53 隻：acclamator arquitens bc carrier cr90 craft_arc170 craft_awing craft_btlb craft_bwing craft_hyena craft_tie_avenger craft_tie_d craft_tie_in craft_tie_ln craft_tie_sa craft_tri craft_uwing craft_v19 craft_vulture craft_vwing craft_xwing craft_ywing craft_z95 deathstar destroyer dreadnaught executor frigate gozanti gr75 hammerhead heavy heraklon imperial imperial2 lh3210 lucrehulk mandator2 mc30c mc75 mc80home mc80liberty munificent nebulonb onager providence providenceDn recusant recusantDn reptransport sample subjugator venator
+
+## 残したもの
+
+- `SHIP_EXAMPLES`・`DREADNOUGHT_EXAMPLES`・`referenceDesign` などの組み立て関数のコード。作例はもう作らないが、その中に設計画面の部品の定義（模型付きの砲塔・センサーなどの `FITS`・`REFERENCE_ASSETS`）が書かれているため、切り分けるまで残す。切り分けたあとで削除する。
+- `assets/source/user-examples-2026-12-02/`（2026-12-02 に受け取った設計）。記録として残す。もう作例ではない。`tests/user-examples-2026-12-02.cjs` が読む。
+- `assets/source/` の STL などの原本。
+
+### 追記：ヴェネター級の艦橋部品も廃止（同日）
+
+ユーザー「ヴェネターの艦橋パーツも使ってないので破棄して」。分散式艦橋航空・分散式艦橋航行を部品一覧から外した。保存済みの設計では同じ位置・大きさの直方体になる。詳しくは [command-equipment-v24.md](command-equipment-v24.md) の追記。
+
+## 作例が来るまで使えない機能
+
+どれもエラーにはならない（ブラウザで確認：`/tmp/ks-verify/20261205-empty-examples/`）。
+
+- 公試の標的（既定の CR-90）と、随伴機の既定（作例の航空機）：案内を出して止まる。
+- 任務（初めから）：開始時の艦隊が空の編成画面になり、「作例がまだ無いため、開始時の艦隊は空です。保存した設計から艦を加えてください」と出る。保存した設計を加えれば始められる。
+- 艦隊戦チュートリアル：押せるが、「作例の艦を準備できません」と出て戻る。
+- パトロールの敵・随伴の候補（`YardFleetData` にある艦から選ぶ）：候補が 0。
+- 艦隊戦の観閲（review）：インペリアル I 級を足さず、現在の設計だけ。
+- 航空機の値段と性能：設計図の値段表が 0 件なので、組み込みの 22 機種はすべて推定値（`estimated-table-runtime-v2`）になる。22 機種とも推定の性能を作れることを確認した（`/tmp/ks-verify/20261205-empty-examples/craft-estimates.json`）。値段は変わる：X ウィング 150,000 → 97,094、TIE/ln 60,000 → 56,359 クレジットなど（2026-12-03 に合わせた値段は、作例の設計図から計算していたため）。
+- 旧版で作例から作った保存データ（下書き・任務）は開ける。詳しくは下の「旧版の保存データ」。
+
+## 旧版の保存データ
+
+作例を空にする前の版（3c75f765）で作った保存データを、空にした版（bad3bcae）で開いた。ブラウザで確認：`/tmp/ks-verify/20261205-upgrade/run1/`（`result.json` は `DONE`、ページのエラー 0 件）。
+
+- 手順：旧版で CR-90 の作例を下書きに開き、任務を始めて保存する。同じブラウザのデータのまま、新しい版を開く。
+- 下書き：作例の CR-90 から作った下書き（部品 71 個）はそのまま開き、性能も計算される。下書きが持つ作例の名前（`cr90`）は残るが、作例の一覧にはもう無いので、作例として開き直すことはできない。
+- 任務：タイトルの「続きから」が使え、「銀河帝国艦隊 · 銀河内戦 · 第1日 00:00 · 30 隻」で再開した。編成画面にも 30 隻が並ぶ。艦は保存データに入っているため、作例が無くても消えない。
+- 作例の名前で艦を探す所（性能表 `YardFleetData` の行）は見つからず、コンソールに警告が出るだけで、エラーやトーストは出なかった。
+- 部品の整理（[parts-consolidation-2026-12-05.md](parts-consolidation-2026-12-05.md)）のあとは、旧版の部品（補助反応炉・反応物供給設備など）を持つ保存データを開くと、読み込みで置き換え、何を置き換えたかをトーストで知らせる。
+
+## 作例の受け取り手順
+
+1. ユーザーが設計画面で保存した設計ファイル（`"format":"starship-yard"`、`parts` の配列を持つ JSON）を受け取る。
+2. `node scripts/build-user-examples.cjs --add <key> <ファイル.json>`：中身を変えずに gzip にして `assets/source/examples/<key>.json.gz` に置き、`assets/source/examples/manifest.json` にハッシュ（`gzip_sha256`・`source_sha256`・`source_bytes`）を登録する。
+   - 艦は自由なキー（英小文字・数字・`_`）。航空機は `craft_<機種>` にする（機種は組み込みの `tie_ln tie_in tie_sa lambda xwing ywing awing bwing vwing arc170 btlb v19 z95 laat vulture tri hyena sentinel barge laatc uwing c9979` のどれか）。値段表（`update-craft-costs.cjs`）がこの名前で機種を決めるため。
+3. `js/core.js` の `USER_EXAMPLE_KEYS` に `<key>` を足し、`USER_EXAMPLE_META` に、ゲームが表示する内容を書く：`{name, side, faction, role, length, craft}`。
+   - `side` は表示名（銀河帝国・反乱同盟・銀河共和国・独立星系連合）。`faction` は艦隊の陣営（`empire`・`rebel`・`republic`・`cis`）。`length` は全長（m）。航空機は `craft: true`。
+   - 書き漏らすと Core の読み込みが止まる（名前・全長、艦なら陣営）。
+4. `node scripts/build-user-examples.cjs` で `data/user-examples.js` を書く。
+5. `node scripts/refresh-examples.cjs --keys <key,...>` で `data/examples/<key>/` と `data/fleet.js` を作る（まだ性能表に行の無い艦は、`USER_EXAMPLE_META` から最初の行を作る）。
+6. 航空機を受け取ったら `node scripts/update-craft-costs.cjs`。最後に `node scripts/update-asset-manifest.cjs`。
+7. 次の `--check` をすべて通す：`build-user-examples`・`update-craft-costs`・`example-files`・`update-asset-manifest`。
+8. 公試の標的・任務・パトロールなど、作例のキーを名前で持っている所を、新しいキーに合わせる。
+
+**試験（2026-12-05）**：2026-12-02 の設計の 1 つ（ゴザンティ級）を、受け取ったファイルの代わりにして、別のチェックアウト（`/tmp/ks-verify/20261205-intake-dryrun/tree`）で 1〜7 を通した。
+
+- 結果：性能表の行（陣営 empire、艦種コルベット、質量・値段あり）、`data/examples/gozanti/` の 3 ファイル、4 つの `--check` すべて通過。
+- 保存された設計と、ユーザーのファイルの比較：部品 56・装備 2 の種類・位置・大きさ・名前・向きが完全に一致した。違いは、読み込み時に付く `partRoleVersion` だけ。
+- 航空機の受け取りは、まだ試していない。
+
+## テストへの影響
+
+作例のキー（`cr90`・`imperial` など）や `YardFleetData` を使うテストは、作例が来るまで失敗する。失敗は作例が 0 隻であることによるもので、テストは飛ばさず、そのまま記録する（記録は PR #139 の説明と `/tmp/ks-verify/20261205-empty-examples/` の全テストの結果）。
+
+作例を空にした木（bad3bcae）で、ブラウザ以外の 649 本のうち 303 本が失敗した。失敗した 303 本を、作例を空にする前（3c75f765）でもう一度流して分けた（`/tmp/ks-verify/20261205-empty-examples/classification.json`、分け方は同じ所の `classify.cjs`）：
+
+| 分類 | 本数 | 内容 |
+| --- | --- | --- |
+| 前から失敗 | 178 | 3c75f765 でも失敗していた |
+| 作例が無い（エラー文で判定） | 104 | 「設計見本が見つかりません」、`YardFleetData`・`SHIP_EXAMPLES`・`data/examples` の読み込みなど |
+| その他（手で確認） | 21 | 21 本とも作例が無いことによる：`data/examples/<key>` のファイルが無い、`YardFleetData` の行を `undefined` として JSON で読む、空にした `SHIP_EXAMPLES` の組み立て、空にした小型機の値段表、作例の無い `example-files` |
+
+作例が無いことで新しく失敗したのは 125 本（104 + 21）で、ほかの原因の新しい失敗は無かった。

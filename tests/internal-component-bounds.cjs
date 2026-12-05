@@ -9,7 +9,7 @@ test('real clipped internal reactor volume does not enlarge the external ship di
  assert.ok(reactor._clip?.tris.length);assert.ok(C.partVolume(reactor)>0);assert.ok(C.partVolume(reactor)<4*Math.PI*Math.pow(2,3)/3);assert.ok(C.partAABB(reactor)[1]<before[1]-1,'the nominal sphere extends below the keel');
  const bounds=C.shipBounds(ship);for(let axis=0;axis<6;axis++)near(bounds[axis],before[axis]);
  const stats=C.computeStats(ship);for(let axis=0;axis<3;axis++)near(stats.dims[axis],[20,10,8][axis]);
- const loaded=C.deserialize(C.serialize(ship));C.syncCompartments(loaded);for(let axis=0;axis<6;axis++)near(C.shipBounds(loaded)[axis],bounds[axis]);near(C.partVolume(loaded.parts.find(p=>p.k==='aux')),C.partVolume(reactor),1e-3);
+ const loaded=C.deserialize(C.serialize(ship));C.syncCompartments(loaded);for(let axis=0;axis<6;axis++)near(C.shipBounds(loaded)[axis],bounds[axis]);/* 2026-12-05 parts consolidation (decision 1): an auxiliary reactor loads as a reactor ('gen') that stays clipped to the hull (hullClipped), so its volume and the bounds are the same as before */const converted=loaded.parts.find(p=>p.id===reactor.id);assert.equal(converted.k,'gen');assert.equal(converted.hullClipped,true);near(C.partVolume(converted),C.partVolume(reactor),1e-3);
 });
 test('actual external components still contribute their visible bounds beside a clipped internal plant',()=>{
  const ship=fixture();C.placePart(ship,'aux',[10,.4,0],4,{autoFit:false},false);// v24 A crew seat is interior; a sensor is the external component here.
