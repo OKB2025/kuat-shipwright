@@ -8649,7 +8649,8 @@ function trialPdPick(t,oW,threats){
 function trialPdBoltHit(b){
  const q=b.target;if(!q||!q.alive||b.life<=0)return;const seg=tv.sub(b.pos,b.prev),l2=tv.dot(seg,seg)||1,k=C.clamp(tv.dot(tv.sub(q.pos,b.prev),seg)/l2,0,1),p=tv.add(b.prev,seg,k);
  if(tv.len(tv.sub(p,q.pos))>(TRIAL_PD.radius[q.kind]||40))return;b.life=0;
- const base=TRIAL_PD.pKill[q.kind]||.2,multiplicity=Number.isFinite(b.shotMultiplicity)?Math.max(0,b.shotMultiplicity):1,chance=1-Math.pow(1-base,multiplicity);
+ const multiplicity=Number.isFinite(b.shotMultiplicity)?Math.max(0,b.shotMultiplicity):1;if(q.round){trialRoundStruck(q,p,multiplicity,false);return;}
+ const base=TRIAL_PD.pKill[q.kind]||.2,chance=1-Math.pow(1-base,multiplicity);
  if(Math.random()<chance)trialThreatDown(q,p);else trial.fx.push({pos:p,vel:q.vel,life:.15,max:.15,size:12,col:[255,220,160]});
 }
 // Small craft and missiles a pilot or capital ship can target manually.
@@ -8659,12 +8660,26 @@ function trialPilotThreats(range=TRIAL_PILOT_HIT.range){const out=[],P=trial.P,R
 function trialPilotHit(a0,a1,qs,w,k=1,exposure=1){
  const seg=tv.sub(a1,a0),l2=tv.dot(seg,seg)||1;
  for(const q of qs){if(!q.alive)continue;const t=C.clamp(tv.dot(tv.sub(q.pos,a0),seg)/l2,0,1),p=tv.add(a0,seg,t);if(tv.len(tv.sub(p,q.pos))>(TRIAL_PILOT_HIT.radius[q.kind]||20)*k)continue;
+  if(q.round&&!(k>1)){trial.gun.hits+=w;trialRoundStruck(q,p,Number.isFinite(exposure)?exposure:1,true);return true;}/* C-4 a round: the fleet's rule */
   const base=TRIAL_PILOT_HIT.pKill[q.kind]||.4,chance=1-Math.pow(1-base,Math.max(0,Number.isFinite(exposure)?exposure:1));
   trial.gun.hits+=w;if(k>1||Math.random()<chance)trialThreatDown(q,p,true);else trial.fx.push({pos:p,vel:q.vel,life:.2,max:.2,size:6,col:[255,220,160]});return true;}
  return false;
 }
-function trialThreatDown(q,p,gun){
- q.alive=false;q.respawn=6;if(gun)trial.gun.kills++;else trial.gun.pdKills=(trial.gun.pdKills||0)+1;if(q.onDown)q.onDown(q);const L=q.kind==='missile'?14:30;
+// 2026-12-05 C-4, rounds (user「古い判定、誤った判定を全て作り直して」; docs/judgment-audit-2026-12-04.md): a drawn bolt that reaches a round of the
+// battle in flight (q.round: B.b.missiles, or the strategic map's w.missiles) strikes it as the fleet's point defence does. POINT_DEFENSE.hit of the
+// bolts it stands for (shotMultiplicity; a pilot's, its exposure) are hits. A single round takes them as Core.pointDefenseRoundHits draws them: the
+// first leaves it unguided, coasting on with its warhead; the second destroys it. A packet of several rounds keeps the fleet's fraction model:
+// the hits take that many rounds off it. Before, one fixed chance a bolt (TRIAL_PD.pKill .5, TRIAL_PILOT_HIT.pKill .7) took a whole round off.
+// How near a bolt must pass (TRIAL_PD.radius, TRIAL_PILOT_HIT.radius) stays the trial's own (★).
+function trialRoundStruck(q,p,mult,gun){
+ const m=q.round,x=Math.max(0,Number(mult)||0)*C.POINT_DEFENSE.hit;if(!(m?.n>0)){q.alive=false;return false;}if(!(x>0))return false;
+ let down=false;
+ if(m.n<=1+1e-9){const was=!!m.pdDisabled;down=C.pointDefenseRoundHits(m,x,Math.random)>0;if(down)m.downed=(m.downed||0)+1;else if(m.pdDisabled&&!was)trial.fx.push({pos:p,vel:q.vel,life:.3,max:.3,size:16,col:[255,190,120]})/* its motor gone: it coasts on */;}
+ else{const k=Math.min(m.n,x);m.n-=k;m.downed=(m.downed||0)+k;down=Math.random()<Math.min(1,k);}
+ if(down)trialThreatDown(q,p,gun,true);else trial.fx.push({pos:p,vel:q.vel,life:.15,max:.15,size:12,col:[255,220,160]});
+ return down;}
+function trialThreatDown(q,p,gun,quiet=false){
+ q.alive=false;q.respawn=6;if(gun)trial.gun.kills++;else trial.gun.pdKills=(trial.gun.pdKills||0)+1;if(q.onDown&&!quiet)q.onDown(q);const L=q.kind==='missile'?14:30;
  trial.fx.push({pos:p,vel:q.vel,life:.4,max:.4,size:L*2.4,col:[255,240,210]});sndAt(q.kind==='missile'?'explosion_small':sndPick('explosion_fighter','explosion_small'),p,{gain:.6});
  for(let k=0;k<(q.kind==='missile'?6:14);k++)trial.fx.push({pos:p,vel:tv.add(q.vel,tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),40+Math.random()*120),life:.7,max:.7,size:L*.5,col:[255,170+(Math.random()*60|0),80]});
 }
@@ -8867,12 +8882,12 @@ function trialBattleMissiles(dt,lock){
 }
 // 2026-12-05 M-5 (user「古い判定、誤った判定を全て作り直して」; docs/judgment-audit-2026-12-04.md): the battle's rounds coming at our side
 // (B.b.missiles; those at the flown ship fly there now too) are what the flown ship's point defence and a pilot's guns see, as on the
-// strategic map (voyPilotThreats): one for each round of a salvo within reach (at most 24 a salvo), where the round is drawn; each one
-// shot down takes one round off its salvo (m.downed counts them).
+// strategic map (voyPilotThreats): one for each round of a salvo within reach (at most 24 a salvo), where the round is drawn; a bolt that
+// reaches one strikes the round by the fleet's rule (trialRoundStruck, C-4).
 function spaceRoundThreats(B,me){const out=[];if(!B?.b?.missiles||!me)return out;const P=trial.P,R2=Math.max(TRIAL_PILOT_HIT.range,TRIAL_PD.range+(trial.p?.len||0))**2;
  for(const m of B.b.missiles){if(!(m.n>0)||m.team===me.team)continue;const c0=tv.add(B.O,trialApply(B.E,m.pos)),x=c0[0]-P[0],y=c0[1]-P[1],z=c0[2]-P[2];if(x*x+y*y+z*z>R2)continue;
   const v=trialApply(B.E,m.vel||[0,0,0]),h=tv.norm(tv.len(v)>1?v:trialApply(B.E,[1,0,0])),n=Math.min(24,Math.ceil(m.n));
-  for(let i=0;i<n;i++)out.push({id:m.id+':'+i,kind:'missile',ion:!!m.ion,pos:tv.add(c0,[((i*7)%5-2)*9,((i*3)%4-1.5)*7,((i*11)%5-2)*9]),vel:v,h,alive:true,onDown:()=>{if(m.n>0){m.n=Math.max(0,m.n-1);m.downed=(m.downed||0)+1;}}});}
+  for(let i=0;i<n;i++)out.push({id:m.id+':'+i,kind:'missile',ion:!!m.ion,pos:tv.add(c0,[((i*7)%5-2)*9,((i*3)%4-1.5)*7,((i*11)%5-2)*9]),vel:v,h,alive:true,round:m/* C-4: struck by the fleet's rule (trialRoundStruck) */});}
  return out;}
 function spaceMissileView(){const B=trial.battle;if(!B?.b?.missiles)return [];const out=[];for(const m of B.b.missiles){if(!(m.n>0))continue;const v=C.len(m.vel||[0,0,0])>1?m.vel:[1,0,0];out.push({pos:tv.add(B.O,trialApply(B.E,m.pos)),h:tv.norm(trialApply(B.E,v)),ion:!!m.ion});}return out;}
 function trialMissiles(dt,lock){
@@ -15289,8 +15304,8 @@ function voyPilotThreats() {
    if (!far) for (let i = 0; i < Math.min(n, 24); i++) { let p = world(tv.add(base, [((i * 7) % 5 - 2) * 9, ((i * 3) % 4 - 1.5) * 7, ((i * 11) % 5 - 2) * 9])); if (dO) p = tv.add(p, dO); mOrd.push({id: m.id + ':' + i, kind: o.kind, live: true, pos: p, vel: v, t: ct - o.t0}); if (o.kind === 'itorp' && Math.random() < .25) trial.fx.push({pos: tv.add(p, tv.norm([Math.random() - .5, Math.random() - .5, Math.random() - .5]), 3 + Math.random() * 5), vel: v, life: .1, max: .1, size: 2.4, col: [190, 225, 255]}); }
   }
   if (!B.spectate && m.side === me.side) continue;
-  if (far) { mis.push({id: m.id, kind: 'missile', ion: !!m.ion, pos: c0, vel: v, h, alive: true, far: true,onDown:()=>{if(m.n>0){m.n=Math.max(0,m.n-1);m.downed=(m.downed||0)+1;}}}); continue; }
-  for (let i = 0; i < n; i++) mis.push({id: m.id + ':' + i, kind: 'missile', ion: !!m.ion, ordK: ok, pos: world(tv.add(base, ok ? [((i * 7) % 5 - 2) * 9, ((i * 3) % 4 - 1.5) * 7, ((i * 11) % 5 - 2) * 9] : [((i * 7) % 5 - 2) * 14, ((i * 3) % 4 - 1.5) * 12, ((i * 11) % 5 - 2) * 14])), vel: v, h, alive: true, onDown: () => { m.n = Math.max(0, m.n - 1); m.downed = (m.downed || 0) + 1; }});
+  if (far) { mis.push({id: m.id, kind: 'missile', ion: !!m.ion, pos: c0, vel: v, h, alive: true, far: true, round: m/* C-4 */,onDown:()=>{if(m.n>0){m.n=Math.max(0,m.n-1);m.downed=(m.downed||0)+1;}}}); continue; }
+  for (let i = 0; i < n; i++) mis.push({id: m.id + ':' + i, kind: 'missile', ion: !!m.ion, ordK: ok, pos: world(tv.add(base, ok ? [((i * 7) % 5 - 2) * 9, ((i * 3) % 4 - 1.5) * 7, ((i * 11) % 5 - 2) * 9] : [((i * 7) % 5 - 2) * 14, ((i * 3) % 4 - 1.5) * 12, ((i * 11) % 5 - 2) * 14])), vel: v, h, alive: true, round: m/* C-4 */, onDown: () => { m.n = Math.max(0, m.n - 1); m.downed = (m.downed || 0) + 1; }});
  }
  // rounds gone since the last frame: those that reached their ship burst on it
  for (const [id, o] of seenM) if (o.f !== F0) { seenM.delete(id); if (o.ship) continue; const u = w.units.get(o.to); if (!u || !o.last || tv.len(tv.sub(o.last, eye)) > 15000) continue; const c = spaceWorld(u); if (tv.len(tv.sub(o.last, c)) > u.p.len * .7 + 600) continue; for (let k = 0; k < Math.min(3, Math.ceil((o.n || 1) / 4)); k++) craftOrdBurst({kind: o.kind, pos: k ? tv.add(o.last, tv.norm([Math.random() - .5, Math.random() - .5, Math.random() - .5]), 15 + Math.random() * 25) : o.last}, R.alive(u) ? u : null, k > 0); }
