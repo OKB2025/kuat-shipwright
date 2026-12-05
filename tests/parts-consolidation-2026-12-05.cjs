@@ -166,6 +166,20 @@ test('a gun\'s room under the deck is a cylinder from its underside, of the seat
  const thin=mk(40),T=C.computeStats(thin),cut=C.weaponCapacitors(thin).find(p=>p.weaponId===30);assert.ok(C.partVolume(cut)<cut.gunTrunkVolume*.99,'the hull cuts it');assert.equal(T.chargeInfo[30].trunkError,true);assert.ok(T.warnings.some(w=>w.code==='gun-trunk'));
  assert.throws(()=>C.placePart(mk(160),'gunTrunk',[400,60,0],8),/配置できない部品/);
 });
+// 2026-12-05 (user「そこまで大きくない砲には内部区画は必要ないのでは？」「その線で実装して」「小型機でも無くす」): a single turbolaser or ion
+// cannon under 2.5 TT a volley (GUN_RULES.feedMinM3 × CHARGE_TT_M3) has no room inside; at the line and above it has its cylinder.
+test('a gun under 2.5 TT a volley takes no room inside the ship',()=>{
+ near(C.GUN_RULES.feedMinM3*C.CHARGE_TT_M3,2.5,1e-12,'the line');
+ const mk=k=>{const s=C.newShip({L:800,W:300,H:160},'Roomless');s.parts=[{id:1,k:'gen',c:[600,80,0],d:20},{id:2,k:'fuel',c:[100,80,0],d:10}];s.nextId=100;const top=C.rayEnv(s,[400,500,0],[0,-1,0],{});s.fits=[{id:30,k,p:Array.from(top.p),n:[0,1,0],a:2}];return s;};
+ for(const k of ['single200','twin200','quad200','single6MT','twin500MT','quad500MT']){const s=mk(k),f=s.fits[0],d=C.fitSpec(f);assert.ok(Math.max(d.tt||0,d.ion||0)<2.5,k+' is under the line');assert.equal(C.gunRoomless(f),true,k);
+  const a=C.turretCompartment(s,f,false);assert.equal(a.internalRequired,0,k+' asks nothing inside');assert.equal(C.weaponCapacitors(s).length,0,k+' has no cylinder');
+  const S=C.computeStats(s);assert.equal(S.chargeInfo[30].trunkError,false);assert.equal(S.chargeInfo[30].ratio,1);assert.ok(!S.warnings.some(w=>w.code==='gun-trunk'));}
+ for(const k of ['monCal34','monCal80']){const s=mk(k),f=s.fits[0];assert.equal(C.gunRoomless(f),false,k);assert.ok(C.turretCompartment(s,f,false).internalRequired>0);assert.equal(C.weaponCapacitors(s).filter(p=>p.k==='gunTrunk').length,1,k+' keeps its cylinder');}
+ // a trench row keeps the least for each of its guns
+ assert.equal(C.gunRoomless({k:'single200',trenchAggregate:true,aggregateCount:4}),false);near(C.weaponChargeSpec({k:'single200',id:1,trenchAggregate:true,aggregateCount:4}).targetVolume,4*C.GUN_RULES.feedMinM3,1e-9);
+ // a point-defence laser's gas room is another rule
+ assert.equal(C.gunRoomless({k:'pd'}),false);
+});
 // Physics review 2026-12-05 (finding 4): what a tank holds adds weight, not hit points or hull structure. Measured on saved designs
 // (review5/probe-density.txt): without this the Gozanti's hp rose 56 % and its hull's break energy 94 % from the fuel alone.
 test('what the tanks hold weighs but does not make the ship tougher',()=>{
