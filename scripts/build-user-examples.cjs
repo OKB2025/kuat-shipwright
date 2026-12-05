@@ -11,9 +11,28 @@
 // longer examples.
 //   node scripts/build-user-examples.cjs          rewrite data/user-examples.js (and take the old block out of data/imperial2.js)
 //   node scripts/build-user-examples.cjs --check  exit 1 if the block, the manifest, the sources or Core's key list disagree
+//   node scripts/build-user-examples.cjs --add <key> <design.json>
+//        take in one design file the user handed over: stored gzipped, byte for byte, as assets/source/examples/<key>.json.gz and
+//        listed in the folder's manifest with its hashes. Then add <key> to USER_EXAMPLE_KEYS and its entry to USER_EXAMPLE_META in
+//        js/core.js, and run this script without arguments (docs/examples-reset-2026-12-05.md).
 const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), crypto = require('node:crypto'), vm = require('node:vm');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), dir = path.join(root, 'assets/source/examples');
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+const writeNew = (file, data) => { fs.writeFileSync(file + '.new', data); fs.renameSync(file + '.new', file); }/* a new file: a hard-linked copy elsewhere keeps its text */;
+if (process.argv[2] === '--add') {
+  const [key, src] = process.argv.slice(3);
+  if (!/^[a-z][a-z0-9_]*$/.test(key || '') || !src) { console.error('usage: build-user-examples.cjs --add <key: a-z, 0-9, _> <design.json>'); process.exit(1); }
+  const raw = fs.readFileSync(path.resolve(src)), d = JSON.parse(raw.toString('utf8'));
+  if (d.format !== 'starship-yard' || !Array.isArray(d.parts)) { console.error(src + ': not a design file (format starship-yard, parts)'); process.exit(1); }
+  const listFile = path.join(dir, 'manifest.json'), list = JSON.parse(fs.readFileSync(listFile, 'utf8')), rel = 'assets/source/examples/' + key + '.json.gz', gz = zlib.gzipSync(raw, {level: 9});
+  if (!zlib.gunzipSync(gz).equals(raw)) throw new Error('the stored file does not give back the design');
+  writeNew(path.join(root, rel), gz);
+  list.designs[key] = {file: rel, gzip_sha256: sha(gz), source_sha256: sha(raw), source_bytes: raw.length};
+  list.designs = Object.fromEntries(Object.entries(list.designs).sort(([a], [b]) => a < b ? -1 : 1));
+  writeNew(listFile, JSON.stringify(list, null, 1) + '\n');
+  console.log('Took in ' + key + ' (' + raw.length + ' bytes, ' + d.parts.length + ' parts, name "' + (d.name || '') + '", hull length ' + (d.hull?.L ?? '?') + ' m). Next: USER_EXAMPLE_KEYS and USER_EXAMPLE_META in js/core.js, then run this script without arguments.');
+  process.exit(0);
+}
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')), out = {};
 for (const [key, m] of Object.entries(manifest.designs)) {
   const gz = fs.readFileSync(path.join(root, m.file)), raw = zlib.gunzipSync(gz);
@@ -36,4 +55,4 @@ if (process.argv.includes('--check')) {
   const listed = m ? vm.runInNewContext(m[1]).slice().sort() : null;
   if (!listed || JSON.stringify(listed) !== JSON.stringify(keys)) { console.error('Core.USER_EXAMPLE_KEYS is not the manifest\'s keys'); process.exit(1); }
   console.log('USER_EXAMPLES matches the user\'s files (' + keys.length + ' designs)');
-} else { fs.writeFileSync(file + '.new', next); fs.renameSync(file + '.new', file)/* a new file: a hard-linked copy elsewhere keeps its text */; if (i >= 0 && j > i) fs.writeFileSync(oldFile, old.slice(0, i) + old.slice(j + end.length)); console.log('Wrote USER_EXAMPLES: ' + keys.length + ' designs, ' + block.length + ' bytes'); }
+} else { writeNew(file, next); if (i >= 0 && j > i) fs.writeFileSync(oldFile, old.slice(0, i) + old.slice(j + end.length)); console.log('Wrote USER_EXAMPLES: ' + keys.length + ' designs, ' + block.length + ' bytes'); }

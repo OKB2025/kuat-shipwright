@@ -17,7 +17,10 @@ function loadRuntime(root,{engine=false}={}){
  for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js'/* 2026-12-02 the user's designs the builds read: a file of the tools, not of the game */,'data/fleet.js','js/core.js',...(engine?['js/gfx.js','js/engine.js']:[])])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
  return vm.runInContext(engine?'({C:Core,R:Rts,data:YardFleetData,E:YardEngine})':'({C:Core,R:Rts,data:YardFleetData})',context);
 }
-function exampleKeys(C,data){return Object.keys(data.designs).filter(key=>C.DESIGNS[key]&&!C.SHIP_EXAMPLES[key]?.craft&&!key.startsWith('craft_')).sort();}
+// 2026-12-05 (regression review of the reset: the intake must work end to end): a user example that has no row yet (Core.userExampleRow) is a catalogue
+// ship too; its first row is that entry (rowSeed).
+function exampleKeys(C,data){return [...new Set([...Object.keys(data.designs),...(C.USER_EXAMPLE_KEYS||[]).filter(key=>C.userExampleRow?.(key))])].filter(key=>C.DESIGNS[key]&&!C.SHIP_EXAMPLES[key]?.craft&&!key.startsWith('craft_')).sort();}
+function rowSeed(C,data,key){return data.designs[key]||C.userExampleRow?.(key)||undefined;}
 // Every other design the game offers as an example (craft, the older sample designs): stored as a saved
 // design only, without a catalogue row.
 function designOnlyKeys(C,data){const ships=new Set(exampleKeys(C,data));return Object.keys(C.DESIGNS).filter(key=>!ships.has(key)).sort();}
@@ -120,7 +123,7 @@ function main(args=process.argv.slice(2)){
   const merged=mergePatches(data,patches,C,sources);
   patch=createPatch(C,Object.fromEntries([...new Set(patches.flatMap(p=>Object.keys(p.entries)))].map(key=>[key,merged.designs[key]])),sources,baselineSha);
  }else{
-  const entries={};for(const key of keys){const started=performance.now();entries[key]=generateEntry(C,R,key,data.designs[key],sources,{onBuilt:({ship,stats,profile,blueprint})=>{if(audit){audit.models.push(auditTools.auditBuilt(C,key,ship,stats,profile));checkpointAudit();}if(options.blueprints){const destination=path.resolve(options.blueprints,key+'.json');fs.mkdirSync(path.dirname(destination),{recursive:true});fs.writeFileSync(destination,JSON.stringify(blueprint)+'\n');}}});if(options.patch){const destination=path.resolve(options.patch);fs.mkdirSync(path.dirname(destination),{recursive:true});fs.writeFileSync(destination+'.tmp',JSON.stringify(createPatch(C,entries,sources,baselineSha))+'\n');fs.renameSync(destination+'.tmp',destination);}process.stderr.write(`Generated ${key} (${Math.round(performance.now()-started)} ms)\n`);}
+  const entries={};for(const key of keys){const started=performance.now();entries[key]=generateEntry(C,R,key,rowSeed(C,data,key),sources,{onBuilt:({ship,stats,profile,blueprint})=>{if(audit){audit.models.push(auditTools.auditBuilt(C,key,ship,stats,profile));checkpointAudit();}if(options.blueprints){const destination=path.resolve(options.blueprints,key+'.json');fs.mkdirSync(path.dirname(destination),{recursive:true});fs.writeFileSync(destination,JSON.stringify(blueprint)+'\n');}}});if(options.patch){const destination=path.resolve(options.patch);fs.mkdirSync(path.dirname(destination),{recursive:true});fs.writeFileSync(destination+'.tmp',JSON.stringify(createPatch(C,entries,sources,baselineSha))+'\n');fs.renameSync(destination+'.tmp',destination);}process.stderr.write(`Generated ${key} (${Math.round(performance.now()-started)} ms)\n`);}
   patch=createPatch(C,entries,sources,baselineSha);
  }
  if(stable(sources)!==stable(sourceHashes(root)))throw new Error('Model sources changed during generation; rerun after the implementation is stable');
@@ -135,5 +138,5 @@ function main(args=process.argv.slice(2)){
  const destination=path.resolve(options.output||path.join(root,'data/fleet.js'));
  console.log(`Updated ${Object.keys(patch.entries).length} ship profiles (model ${C.FLEET_PROFILE_VERSION}) at ${destination}`);
 }
-module.exports={SOURCE_FILES,sourceHashes,loadRuntime,exampleKeys,designOnlyKeys,generateBlueprint,generateEntry,generateEntryFromShip,generateEntryFromBlueprint,createPatch,mergePatches,compactCatalogProfile,compactCatalogEntry,compactPatch,parseArgs,stable};
+module.exports={SOURCE_FILES,sourceHashes,loadRuntime,exampleKeys,rowSeed,designOnlyKeys,generateBlueprint,generateEntry,generateEntryFromShip,generateEntryFromBlueprint,createPatch,mergePatches,compactCatalogProfile,compactCatalogEntry,compactPatch,parseArgs,stable};
 if(require.main===module){try{main();}catch(error){console.error(error.message);process.exitCode=1;}}

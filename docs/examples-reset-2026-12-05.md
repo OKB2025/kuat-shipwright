@@ -14,7 +14,7 @@
 | `data/examples/<key>/` | 53 隻分（design.json.gz・prepared.json.gz・combat.json）をすべて削除。`manifest.json` は `"ships":{}` |
 | `data/fleet.js` | 性能表 `YardFleetData` の `designs` と `blueprints` を空に |
 | `data/user-examples.js` | `USER_EXAMPLES` を空に |
-| `js/core.js` | `USER_EXAMPLE_KEYS` を `[]` に。`SHIP_EXAMPLES`・`EXAMPLE_COMPLEMENTS`・`EXAMPLE_RAW_BUILDERS`・`DESIGNS` を読み込みの最後で空にする。`buildDesign(key)` はユーザーの設計だけを返し、それ以外は「設計見本が見つかりません」。生成される `CRAFT_PRICE_CATALOG`（航空機の設計図の値段）は 0 件 |
+| `js/core.js` | `USER_EXAMPLE_KEYS` を `[]` に。`SHIP_EXAMPLES`・`EXAMPLE_COMPLEMENTS`・`EXAMPLE_RAW_BUILDERS`・`DESIGNS`・`DREADNOUGHT_EXAMPLES` を読み込みの最後で空にし、そのあとユーザーの作例（`USER_EXAMPLE_META`）だけを登録する。`buildDesign(key)` はユーザーの設計だけを返し、それ以外は「設計見本が見つかりません」。生成される `CRAFT_PRICE_CATALOG`（航空機の設計図の値段）は 0 件 |
 | `index.html`・`js/app.js` | 「ヴェネター配置見本を開く」ボタンを削除。下書きのない起動と「新しい船体」は、作例ではなく白紙の船体（`openBlankDesign`）を開く。作例の一覧は `SHIP_EXAMPLES` からだけ作る（内蔵のヴェネター・インペリアル I 級・エグゼクター級も消えた）。作例が 0 隻のときは「配置見本はまだありません。」と出す |
 
 削除した 53 隻：acclamator arquitens bc carrier cr90 craft_arc170 craft_awing craft_btlb craft_bwing craft_hyena craft_tie_avenger craft_tie_d craft_tie_in craft_tie_ln craft_tie_sa craft_tri craft_uwing craft_v19 craft_vulture craft_vwing craft_xwing craft_ywing craft_z95 deathstar destroyer dreadnaught executor frigate gozanti gr75 hammerhead heavy heraklon imperial imperial2 lh3210 lucrehulk mandator2 mc30c mc75 mc80home mc80liberty munificent nebulonb onager providence providenceDn recusant recusantDn reptransport sample subjugator venator
@@ -31,26 +31,35 @@
 
 ## 作例が来るまで使えない機能
 
-画面はエラーにならず、案内を出して止まる。
+どれもエラーにはならない（ブラウザで確認：`/tmp/ks-verify/20261205-empty-examples/`）。
 
-- 公試の標的（既定の CR-90）と、随伴機の既定（作例の航空機）。
-- 任務（初めから）：必要な作例がないと始まらない。
+- 公試の標的（既定の CR-90）と、随伴機の既定（作例の航空機）：案内を出して止まる。
+- 任務（初めから）：開始時の艦隊が空の編成画面になり、「作例がまだ無いため、開始時の艦隊は空です。保存した設計から艦を加えてください」と出る。保存した設計を加えれば始められる。
+- 艦隊戦チュートリアル：押せるが、「作例の艦を準備できません」と出て戻る。
 - パトロールの敵・随伴の候補（`YardFleetData` にある艦から選ぶ）：候補が 0。
 - 艦隊戦の観閲（review）：インペリアル I 級を足さず、現在の設計だけ。
-- 航空機の値段：設計図の値段表が 0 件なので、推定値になる。
+- 航空機の値段と性能：設計図の値段表が 0 件なので、組み込みの 22 機種はすべて推定値（`estimated-table-runtime-v2`）になる。22 機種とも推定の性能を作れることを確認した（`/tmp/ks-verify/20261205-empty-examples/craft-estimates.json`）。値段は変わる：X ウィング 150,000 → 97,094、TIE/ln 60,000 → 56,359 クレジットなど（2026-12-03 に合わせた値段は、作例の設計図から計算していたため）。
+- 旧版で作例から作った保存データ（下書き・任務）を開いたときの扱い：確認の結果を下の「旧版の保存データ」に書く。
 
 ## 作例の受け取り手順
 
 1. ユーザーが設計画面で保存した設計ファイル（`"format":"starship-yard"`、`parts` の配列を持つ JSON）を受け取る。
-2. gzip にして `assets/source/examples/<key>.json.gz` に置く。内容は一切変えない。
-3. `assets/source/examples/manifest.json` の `designs` に登録する：
-   `"<key>": {"file": "assets/source/examples/<key>.json.gz", "gzip_sha256": "…", "source_sha256": "…", "source_bytes": …}`
-   （`source_*` は展開した JSON の SHA-256 とバイト数）
-4. `js/core.js` の `USER_EXAMPLE_KEYS` に `<key>` を足す。
-5. 作例の名前・陣営・艦種・役割・航空機かどうかを登録する（今は `SHIP_EXAMPLES` が空なので、受け取るときに登録先を決める）。
-6. `node scripts/build-user-examples.cjs` で `data/user-examples.js` を書き、`--check` で確かめる。
-7. `node scripts/refresh-examples.cjs --keys <key,...>` で `data/examples/<key>/` と `data/fleet.js` を作り、`node scripts/update-craft-costs.cjs`・`node scripts/update-asset-manifest.cjs` を続けて、それぞれ `--check` を通す。
+2. `node scripts/build-user-examples.cjs --add <key> <ファイル.json>`：中身を変えずに gzip にして `assets/source/examples/<key>.json.gz` に置き、`assets/source/examples/manifest.json` にハッシュ（`gzip_sha256`・`source_sha256`・`source_bytes`）を登録する。
+   - 艦は自由なキー（英小文字・数字・`_`）。航空機は `craft_<機種>` にする（機種は組み込みの `tie_ln tie_in tie_sa lambda xwing ywing awing bwing vwing arc170 btlb v19 z95 laat vulture tri hyena sentinel barge laatc uwing c9979` のどれか）。値段表（`update-craft-costs.cjs`）がこの名前で機種を決めるため。
+3. `js/core.js` の `USER_EXAMPLE_KEYS` に `<key>` を足し、`USER_EXAMPLE_META` に、ゲームが表示する内容を書く：`{name, side, faction, role, length, craft}`。
+   - `side` は表示名（銀河帝国・反乱同盟・銀河共和国・独立星系連合）。`faction` は艦隊の陣営（`empire`・`rebel`・`republic`・`cis`）。`length` は全長（m）。航空機は `craft: true`。
+   - 書き漏らすと Core の読み込みが止まる（名前・全長、艦なら陣営）。
+4. `node scripts/build-user-examples.cjs` で `data/user-examples.js` を書く。
+5. `node scripts/refresh-examples.cjs --keys <key,...>` で `data/examples/<key>/` と `data/fleet.js` を作る（まだ性能表に行の無い艦は、`USER_EXAMPLE_META` から最初の行を作る）。
+6. 航空機を受け取ったら `node scripts/update-craft-costs.cjs`。最後に `node scripts/update-asset-manifest.cjs`。
+7. 次の `--check` をすべて通す：`build-user-examples`・`update-craft-costs`・`example-files`・`update-asset-manifest`。
 8. 公試の標的・任務・パトロールなど、作例のキーを名前で持っている所を、新しいキーに合わせる。
+
+**試験（2026-12-05）**：2026-12-02 の設計の 1 つ（ゴザンティ級）を、受け取ったファイルの代わりにして、別のチェックアウト（`/tmp/ks-verify/20261205-intake-dryrun/tree`）で 1〜7 を通した。
+
+- 結果：性能表の行（陣営 empire、艦種コルベット、質量・値段あり）、`data/examples/gozanti/` の 3 ファイル、4 つの `--check` すべて通過。
+- 保存された設計と、ユーザーのファイルの比較：部品 56・装備 2 の種類・位置・大きさ・名前・向きが完全に一致した。違いは、読み込み時に付く `partRoleVersion` だけ。
+- 航空機の受け取りは、まだ試していない。
 
 ## テストへの影響
 

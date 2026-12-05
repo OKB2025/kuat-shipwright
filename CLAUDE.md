@@ -1,7 +1,7 @@
 # KUAT SHIPWRIGHT — Claude Code 開発ルール
 
 ブラウザで動く艦船設計・戦闘ゲーム。ビルド工程も `package.json` もない静的サイトです（`index.html`、`js/*.js`、`data/*.js`）。
-計算の本体は `js/core.js`、Worker 側は `js/engine.js` が同じ Core を使います。作例艦は `data/examples/<key>/design.json.gz`（準備済み設計）と `data/fleet.js`（性能表）に生成済みで、ソースのハッシュが一致しないと Worker は `Core.buildDesign` で組み直します。
+計算の本体は `js/core.js`、Worker 側は `js/engine.js` が同じ Core を使います。作例艦は `data/examples/<key>/design.json.gz`（準備済み設計）と `data/fleet.js`（性能表）に生成済みで、ゲームと Worker はそれを読むだけです（`Core.buildDesign` を呼ぶのは `scripts/` の生成ツールだけ）。
 
 **2026-12-05 から作例は 0 隻**（ユーザー「作例は再生成しない。全て空にする。こっちからJSONで渡す」）。作例はユーザーが JSON で渡す設計だけで、`assets/source/examples/` に置き、`Core.buildDesign` はその設計をそのまま読み込む（組み立て直さない）。それまでの作例を組んでいた `SHIP_EXAMPLES` などの組み立て関数は、部品の定義を含むため残っているだけで、作例は作らない。経緯と受け取りの手順は [docs/examples-reset-2026-12-05.md](docs/examples-reset-2026-12-05.md)。
 
