@@ -7208,7 +7208,7 @@ function needsCapacitor(f){if(f&&typeof f==='object')f=migrateWeaponFit(f);const
 // least 50 m³): otherwise the point defence guns of five examples moved 8 to 27 m to seats the rule had passed over.
 function exampleSeatRoom(f){if(f&&typeof f==='object')f=migrateWeaponFit(f);const d0=FITS[f?.k];if(!d0||d0.cat!=='w'||d0.craft||d0.fixed||d0.msl||!(Math.max(d0.tt||0,d0.ion||0)>0))return null;const d=fitSpec(f),salvos=clamp(f.chargeSalvos??1,1,20);return {targetVolume:Math.max(d.tt||0,d.ion||0)*salvos/CHARGE_TT_M3};}
 // The feed compartment of a gun: 1 m³ for CHARGE_TT_M3 of its volley, more by the gun's feedK (a barrel or bore under the least),
-// and never under GUN_RULES.feedMinM3 for a gun under the gun rules. ttPerM3 is what a cubic metre of it holds, so that a room at
+// and, in a trench row only, never under GUN_RULES.feedMinM3 for each gun (2026-12-05: a single gun under 2.5 TT a volley has no room inside, gunRoomless). ttPerM3 is what a cubic metre of it holds, so that a room at
 // the least volume holds its volleys and no more.
 // 2026-11-25 Firing gas of a ship's point-defence laser (user「0.1秒で15秒間射撃できる量の発射ガス区画を作って」): the gas of burstS of fire at
 // one volley every fireS, at the density an aircraft's laser gas has (CRAFT_SYSTEMS.laserSeconds of one standard laser's
@@ -8268,7 +8268,7 @@ function applyGunRules(){
 const GUN_RULE_LABELS={
  pd:{name:'800kt 2連装点防御レーザー',short:'800kt 点防御2連装',desc:'中央の機器ケースの左右に、円形の俯仰軸とレーザー砲身を1門ずつ取り付けた2連装PD。砲身 0.40 m・長さ 6 m で1発800 kt、射程5 km。艦載機・ミサイル迎撃と対艦射撃を兼ねる。'},
  monCalPD:{name:'133kt 3連装球状点防御レーザー',short:'133kt 球状PD 3連装',desc:'図の寸法に合わせた小型球状砲塔に点防御レーザー3門を収める。砲身 0.178 m で1発133 kt、射程1.7 km。球体全体が旋回・俯仰し、対艦射撃と艦載機・ミサイル迎撃を兼ねる。'},
- single6MT:{name:'100MT 単装軽ターボレーザー',short:'軽TL単装（100MT）',desc:'CR90標準型の小型単装の軽ターボレーザー。1発100 MT、100%を保つ距離0.86 km・射程1.6 km。描かれた砲身（外径 0.169 m・コイル 3.0 m）は最低口径 0.45 m・最低コイル 3.3 m に足りないので、充電と給電が7.7倍要る。給電区画は最小の50 m³。提供されたSTLを船体と同じ縮尺で使用する。'},
+ single6MT:{name:'100MT 単装軽ターボレーザー',short:'軽TL単装（100MT）',desc:'CR90標準型の小型単装の軽ターボレーザー。1発100 MT、100%を保つ距離0.86 km・射程1.6 km。描かれた砲身（外径 0.169 m・コイル 3.0 m）は最低口径 0.45 m・最低コイル 3.3 m に足りないので、充電と給電が7.7倍要る。単独で置くと船内の区画は要らない。提供されたSTLを船体と同じ縮尺で使用する。'},
  // 2026-11-25 (user): the CR-90's single and the twin and quad of its model, and the Sphyrna's twin, are turbolasers (100 MT, 200 GT,
  // 200 MT); the single 613 kt and the Sphyrna's bow twin stay lasers. Their models are not changed.
  // Earlier: the corvettes' 500MT guns are lasers at their drawn bores (user 2026-11-24); their models are not changed. Named by their actual
@@ -8276,7 +8276,7 @@ const GUN_RULE_LABELS={
  quad500MT:{name:'200GT 4連装中ターボレーザー',short:'中TL4連装（200GT）',desc:'CR90型の4連装の中ターボレーザー。1発200 GT、100%を保つ距離0.86 km・射程3.0 km。描かれた砲身（外径 0.245 m・コイル 6.6 m）は最低口径 0.45 m・最低コイル 7.1 m に足りないので、充電と給電が3.6倍要る。提供されたSTLを船体と同じ縮尺で使用する。'},
  twin500MT:{name:'200GT 2連装中ターボレーザー（CR90型）',short:'中TL2連装（200GT・CR90型）',desc:'CR90型の2連装の中ターボレーザー。1発200 GT、100%を保つ距離0.86 km・射程3.0 km。描かれた砲身（外径 0.247 m・コイル 6.7 m）は最低口径 0.45 m・最低コイル 7.1 m に足りないので、充電と給電が3.5倍要る。'},
  single500MT:{name:'613kt 単装重レーザー',short:'重レーザー単装',desc:'単装の重レーザー砲。砲身 0.352 m・長さ 11.1 m で1発613 kt、射程9.0 km。'},
- sphyrnaTwin500MT:{name:'200MT 2連装軽ターボレーザー（スフィルナ型）',short:'軽TL2連装（200MT・スフィルナ型）',desc:'スフィルナ型の2連装の軽ターボレーザー。1発200 MT、100%を保つ距離13 km・射程14 km。描かれた砲身（外径 0.237 m）は最低口径 0.45 m に足りないので、充電と給電が3.6倍要る。給電区画は最小の50 m³。'},
+ sphyrnaTwin500MT:{name:'200MT 2連装軽ターボレーザー（スフィルナ型）',short:'軽TL2連装（200MT・スフィルナ型）',desc:'スフィルナ型の2連装の軽ターボレーザー。1発200 MT、100%を保つ距離13 km・射程14 km。描かれた砲身（外径 0.237 m）は最低口径 0.45 m に足りないので、充電と給電が3.6倍要る。単独で置くと船内の区画は要らない。'},
  twin6MT:{name:'2連装重レーザー砲（658kt・1.57MT）',short:'重レーザー2連装',desc:'スフィルナ型船体の艦首側面にある上下2本の砲身。細い砲身（0.364 m）は1発658 kt・射程3.9 km、太い砲身（0.554 m）は1発1.57 MT・射程7.9 km（ターボレーザーではなくレーザーとして扱う）。'}
 };
 // The point defence twin's barrels thickened to 0.40 m outside (user 2026-11-24; 800 kt by the laser rule): from 0.231 m.
