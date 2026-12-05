@@ -54,5 +54,15 @@ test('an armed squadron of the strategic map within the craft missiles\' reach i
 test('a craft keeps the craft\'s rule: rounds coming at it, not the ships\' reach',()=>{
  const c=unit('c',0,[0,0,0],{...copy(P),craftShield:true}),x=unit('x',1,[500,0,0]);assert.equal(C.shieldRefillThreat(c,{units:[c,x],missiles:[]},0),false);assert.equal(C.shieldRefillThreat(c,{units:[c,x],missiles:[{target:'c',n:1}]},0),true);});
 
-test('the strategic map gives its squadrons out on a sortie to the look round',()=>{
- const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.ok(/squads: sceneSquads\(w, sys\)/.test(core));assert.ok(/s\.state !== 'out'/.test(core.slice(core.indexOf('function sceneSquads'),core.indexOf('function sceneOf'))));});
+// regression review 2026-12-05: sceneOf caches a step's list by time, ship count and round count, which do not see a squadron launch,
+// return or lose craft within the step; its squadrons are read afresh each time (before: a string match on the source only).
+test('the strategic map gives its squadrons out on a sortie to the look round, as they are when it looks',()=>{
+ const R=vm.runInContext('Rts',cx);
+ const w=R.createWorld({region:'kuat',seed:3,sensors:false,designs:[{key:'own',name:'Own',p:copy(P),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'own',air:[],ground:[],troops:0}]]});
+ const sys=[...w.units.values()][0].sys;w.squads.set('qa',{id:'qa',sys,side:1,state:'docked',n:4,pos:[100,0,0],craft:'xwing'});w.squads.set('qb',{id:'qb',sys,side:1,state:'out',n:3,pos:[200,0,0],craft:'ywing'});
+ const ids=()=>R.sceneOf(w,sys).squads.map(q=>q.id+':'+q.n).sort().join(',');
+ assert.equal(ids(),'qb:3','only the squadron out on a sortie');
+ w.squads.get('qa').state='out';assert.equal(ids(),'qa:4,qb:3','one launched within the same step is seen');
+ w.squads.get('qb').n=1;assert.equal(ids(),'qa:4,qb:1','craft lost within the step');
+ w.squads.get('qb').n=0;w.squads.get('qa').state='docked';assert.equal(ids(),'','lost and landed');
+ assert.ok(R.sceneOf(w,sys).squads.length===0&&w._scene.m.size===1,'the ships and rounds stay listed once a step');});

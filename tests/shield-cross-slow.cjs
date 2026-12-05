@@ -62,3 +62,18 @@ test('the strategic map: the same pass; the fields keep facing and neither sinks
  let min=Infinity,lag=0;for(let s=0;s<60;s+=.25){R.tick(w,.25);if(!R.alive(u)||!R.alive(t))break;const d=C.len(C.sub(t.pos,u.pos));min=Math.min(min,d);if(d<3000)lag=Math.max(lag,lagDeg(u,t),lagDeg(t,u));}
  assert.ok(R.alive(u)&&R.alive(t),'neither sunk in a minute (both sank at 37.25 s before)');assert.ok(min<300,`it runs in over the hull: ${min.toFixed(0)} m`);assert.ok(lag<30,`fields within ${lag.toFixed(1)}° (98° before)`);
 });
+// regression review 2026-12-05: a ship the player flies is not held (the callers skip u.manual: fleetTick's moves and Rts moveShips);
+// its fast pass stays the player's. Run, not read from the source.
+test('a ship the player flies keeps the way the player gives it, in the fleet battle and on the strategic map',()=>{
+ // a fast crossing 300 m off the enemy: 400 m/s across the bearing, where the rule allows ω × 300 m (≈ 79 m/s)
+ const a=C.fleetUnit('a','hammerhead',plain(F.designs.hammerhead.p),0),b=C.fleetUnit('b','cr90',plain(F.designs.cr90.p),1);a.pos=[0,0,0];b.pos=[300,0,0];a.yaw=Math.PI/2;b.yaw=Math.PI;
+ const capped=C.shieldCrossCap({...a,pos:[0,0,0]},[0,0,400],[{...b,pos:[300,0,0],velocity:[0,0,0]}],a.p.propulsion.ratedAccelMps2,null,.5);
+ assert.ok(C.len(capped)<=W*300*1.001,`the rule would hold this crossing to ${C.len(capped).toFixed(1)} m/s`);
+ a.manual=true;a.velocity=[0,0,400];a.order={...a.order,type:'attack',target:'b',fire:false};b.order={...b.order,type:'hold',fire:false};const bt=C.fleetBattle([a,b],true);bt.seed=7;
+ C.fleetTick(bt,.25);assert.deepEqual(plain(a.velocity),[0,0,400],'the battle does not take way off the flown ship');
+ const da=plain(F.designs.hammerhead),db=plain(F.designs.cr90);da.key='A-hammerhead';db.key='B-cr90';
+ const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[da,db],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[{ctgs:[{name:'c',tgs:[{name:'g',ships:[{design:da.key}]}]}]},[{design:db.key}]]});
+ const g=[...w.groups.values()].find(g=>g.side===0),fg=[...w.groups.values()].find(g=>g.side===1),u=w.units.get(g.flag),t=w.units.get(fg.flag),dir=[Math.cos(u.yaw),0,Math.sin(u.yaw)],across=[-dir[2],0,dir[0]];
+ fg.sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,C.mul(dir,300));t.yaw=u.yaw+Math.PI;t.velocity=[0,0,0];R.orderGroup(w,fg.id,{type:'hold'});
+ const v=C.mul(across,400);u.manual=true;u.velocity=[...v];R.tick(w,.25);assert.deepEqual(plain(u.velocity),plain(v),'the map does not take way off the flown ship');
+});
