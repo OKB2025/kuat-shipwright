@@ -44,7 +44,7 @@ test('coincident closed house pieces are counted once and open or missing metada
 });
 
 test('a larger external house reduces the reserved internal depth without increasing stored energy',()=>{
- const small=fixture([box(5,1,5)]),large=fixture([box(10,1,5)]),full=fixture([box(10,3,5)]),a=status(small.s,small.f),b=status(large.s,large.f),c=status(full.s,full.f);near(a.internalRequired,75);near(b.internalRequired,50);near(c.internalRequired,0);assert.ok(C.weaponCapacitors(large.s)[0].boxSize[1]<C.weaponCapacitors(small.s)[0].boxSize[1]);assert.equal(C.weaponCapacitors(full.s).length,0);for(const q of [a,b,c]){near(q.required,100);near(q.volume,100);near(q.storedTT,5);near(q.ratio,1);}
+ const small=fixture([box(5,1,5)]),large=fixture([box(10,1,5)]),full=fixture([box(10,3,5)]),a=status(small.s,small.f),b=status(large.s,large.f),c=status(full.s,full.f);near(a.internalRequired,75);near(b.internalRequired,50);near(c.internalRequired,0);/* 2026-12-05 expectation changed (user「充電区画は箱は廃止、しかし艦内占有区画として砲の下面から円筒状の区画を作る」, docs/parts-consolidation-2026-12-05.md 追加の指示): the room under the gun is a cylinder (gunTrunk); its length is read, was the box's depth boxSize[1] */assert.ok(C.weaponCapacitors(large.s)[0].length<C.weaponCapacitors(small.s)[0].length);assert.equal(C.weaponCapacitors(full.s).length,0);for(const q of [a,b,c]){near(q.required,100);near(q.volume,100);near(q.storedTT,5);near(q.ratio,1);}
 });
 
 // 2026-11-25 expectation changed (gun rules): lasers (pd, monCalPD, twin6MT, single500MT, and the retired ltl that reads as pd) have no feed

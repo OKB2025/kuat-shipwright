@@ -278,7 +278,7 @@ function costModelSignature(){return costSignature({model:COST_MODEL,reactorGrad
 // BEGIN GENERATED CRAFT PRICES — scripts/update-craft-costs.cjs
 const CRAFT_PRICE_CATALOG={
  "modelVersion": 21,
- "modelSignature": "k7sm1n",
+ "modelSignature": "1u28bn2",
  "entries": {}
 };
 // END GENERATED CRAFT PRICES
@@ -7253,7 +7253,11 @@ function weaponCapacitors(ship){
   // 2026-12-05: a cylinder of the gun seat's diameter from the gun's underside (below its embedded body, if it has one) straight in;
   // its length gives the volume the box had. f.chargeDepth (the box's offset) is no longer read.
   const up=fitUp(f),seat=fitSeatRadius(f),r=seat>1e-6?seat:Math.cbrt(V/(2*Math.PI))/* no seat figure: as deep as it is wide */,length=V/(Math.PI*r*r),room=intrusions.find(p=>p.weaponId===f.id),b=room?._turretBounds,
-   sunk=b?Math.max(0,...[0,1,2,3,4,5,6,7].map(i=>dot(sub(f.p,[b[i&1?3:0],b[i&2?4:1],b[i&4?5:2]]),up))):0,top=sub(f.p,mul(up,sunk+(f.mountOffset||0)));
+   sunk=b?Math.max(0,...[0,1,2,3,4,5,6,7].map(i=>dot(sub(f.p,[b[i&1?3:0],b[i&2?4:1],b[i&4?5:2]]),up))):0,fr=frameAxis(up),
+   // On a sloping or curved skin the seat's rim lies lower than the mount point on one side: the cylinder starts where its whole top
+   // face is under the skin (the lowest of the skin under the rim), so a gun on a slope is not cut by the hull at once.
+   drop=Math.max(0,...Array.from({length:12},(_,i)=>{const a=i/12*Math.PI*2,o=add(f.p,add(mul(fr.v,Math.cos(a)*r),mul(fr.w,Math.sin(a)*r))),h=rayEnv(ship,add(o,mul(up,4*r+20)),mul(up,-1),{});return h?dot(sub(f.p,h.p),up):0;})),
+   top=sub(f.p,mul(up,Math.max(sunk,Math.min(drop,2*r)/* a rim past the hull's edge finds no skin near: not followed down */)+(f.mountOffset||0)));
   parts.push({id:-200000-f.id,k:'gunTrunk',autoFit:false,label:partLabel({label:FITS[f.k].short})+' #'+f.id+' 砲下区画',c:sub(top,mul(up,length/2)),d:2*r,length,dir:mul(up,-1),weaponId:f.id,gunTrunkVolume:V,requiredVolume:Math.max(0,q.volleyVolume-allocation.housingUsed),targetVolume:Math.max(0,q.targetVolume-allocation.housingUsed),nominalTT:q.volleyTT,barrels:q.barrels,boltTT:q.boltTT,salvos:q.salvos,housingUsed:allocation.housingUsed,_allocationReady:false});
  }
  ship._capacitors={key,envelope,parts};return parts;

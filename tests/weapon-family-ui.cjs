@@ -89,6 +89,6 @@ test('the selected-gun card separates exterior and embedded housing from pending
 test('the selected-gun card reports actual stats allocation and hides an unnecessary internal depth control',()=>{
  const run=setup();run("install('single40');S=C.computeStats(ship);eng.statsGen=eng.gen;globalThis.ledger=S.chargeInfo[selItem().id]");const q=plain(run('ledger')),html=run('turretCompartmentHTML(selItem())');
  for(const key of ['required','housingUsed','internalRequired','internalVolume','internalOccupiedVolume','volume'])assert.equal(value(html,key),q[key].toFixed(1)+' m³',key);
- assert.equal(/data-sl="chargeDepth"/.test(html),q.internalRequired>1e-6);assert.ok(Math.abs(q.volume-q.housingUsed-q.internalVolume)<1e-6,'displayed external and internal values reconcile to the functional total');
+ /* 2026-12-05 expectation changed (user「充電区画は箱は廃止、しかし艦内占有区画として砲の下面から円筒状の区画を作る」, docs/parts-consolidation-2026-12-05.md 追加の指示): the cylinder starts at the gun's underside, so the depth slider is never offered for a turret (was: offered when it needs room inside) */assert.ok(q.internalRequired>1e-6);assert.equal(/data-sl="chargeDepth"/.test(html),false);assert.ok(Math.abs(q.volume-q.housingUsed-q.internalVolume)<1e-6,'displayed external and internal values reconcile to the functional total');
  assert.ok(Math.abs(q.internalOccupiedVolume-q.embeddedVolume-q.internalVolume)<1e-6,'the embedded room remains physically reserved in addition to the extra bank');
 });
