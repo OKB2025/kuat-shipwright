@@ -79,10 +79,15 @@ test('a sensor drawn from a model is hit by the model, not by the ellipsoid of i
   const top=C.rayPart([q.c[0],b[4]+50,q.c[2]],[0,-1,0],q);if(id==='isdSensor'){assert.ok(top);near(b[4]+50-top.t,b[4],.05,'the dome\'s top');}
   let miss=0;for(let i=0;i<10;i++)for(let k=0;k<10;k++){const u=[(i+.5)/10,(k+.5)/10];if((2*u[0]-1)**2+(2*u[1]-1)**2>.9)continue;if(!C.rayPart([b[0]+u[0]*(b[3]-b[0]),b[4]+50,b[2]+u[1]*(b[5]-b[2])],[0,-1,0],q))miss++;}
   if(id!=='isdSensor')assert.ok(miss>0,id+' rays through the ellipsoid that miss the model');
-  // what the ship's figures are counted on is unchanged: the volume and the area of the bounds' ellipsoid, and its samples for the exposed and enclosed shares
-  near(C.partVolume(q),Math.PI/6*q.skinSize.reduce((t,v)=>t*v*scale,1),1e-6,id+' volume');
+  // what the ship's figures are counted on: the area of the bounds' ellipsoid and its samples for the exposed share, as before; the volume is
+  // the model's own (2026-12-05 expectation changed: Q-13 / E-7, user「計算し直す」, ac548e23. It was the bounds' ellipsoid, π/6 × the bounds'
+  // product: ISD-72x 31,527 m³, now 21,649 m³ — tests/sensor-model-volume.cjs measures it; this test was missed among the related tests then
+  // and failed in the full run at b2159d8f)
+  {const V=C.partVolume(q);near(V,C.referenceUnionVolume(q.skinAsset)*shape.s[0]*shape.s[1]*shape.s[2],1e-6,id+' volume');assert.ok(V<Math.PI/6*q.skinSize.reduce((t,v)=>t*v*scale,1),id+' less than the bounds\' ellipsoid');}
   const ell={k:'struct',form:'ellipsoid',c:q.c,s:shape.s,yaw:shape.yaw};near(C.partArea(q),C.partArea(ell),1e-6,id+' area');
-  const V=C.volSamples(q),E=C.volSamples(ell);assert.equal(V.length,E.length,id+' volume samples');assert.deepEqual(C.surfSamples(q).length,C.surfSamples(ell).length,id+' surface samples');}
+  // 2026-12-05 expectation changed (Q-13 / E-7, as the volume above): the volume samples lie inside the model (the share inside the hull,
+  // Q-14, is the model's), where they were the bounds' ellipsoid's as many (ISD-72x 179, now 125); the surface samples are still the ellipsoid's
+  const V=C.volSamples(q),E=C.volSamples(ell);assert.ok(V.length>0&&V.length<E.length,`${id} volume samples ${V.length} of the ellipsoid's ${E.length}`);assert.ok(V.every(p=>C.inPart(q,p)),id+' every volume sample inside the model');assert.deepEqual(C.surfSamples(q).length,C.surfSamples(ell).length,id+' surface samples');}
 });
 test('a plain sensor keeps its sphere',()=>{const s=blank(),q=C.placePart(s,'sensor',[100,150,0],20,{allowOverlap:true});assert.ok(C.inPart(q,[100,150,0]));assert.ok(C.inPart(q,[100,159,0]));assert.ok(!C.inPart(q,[100,161,0]));});
 
