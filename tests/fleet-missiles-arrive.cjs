@@ -1,7 +1,7 @@
 // User decisions 2026-11-17「ミサイル、魚雷は実際に届いた時にして。航空機と同じ扱い」and 2026-11-18「ミサイル、魚雷も小型機と同じ扱いで
 // 点防御で撃墜できるように」(docs/missiles-arrive.md): in a fleet battle a launch puts a salvo into b.missiles; it flies, point
-// defence shoots at it while it is within reach, and only what arrives strikes the hull. A salvo that runs out of range, or whose target is gone, delivers nothing. The trial's flown ship
-// (opts.boltGuns) keeps the launch-time record the trial flies itself (v27, tests/gun-hit-in-space.cjs).
+// defence shoots at it while it is within reach, and only what arrives strikes the hull. A salvo that runs out of range, or whose target is gone, delivers nothing. Rounds at the trial's
+// flown ship (opts.boltGuns) fly the same way (2026-12-05 M-5; before, v27, they were damage at the launch the trial flew to it, tests/gun-hit-in-space.cjs).
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),{test}=require('node:test');
 const root=process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
@@ -75,9 +75,15 @@ test('point defence shoots the salvo down in flight, not at the launch',()=>{
  assert.ok(held.B.missileLog.hit<open.B.missileLog.hit);assert.ok(Math.abs(held.B.missileLog.hit+held.B.missileLog.downed-open.B.missileLog.hit)<1e-9,'every round either arrived or was shot down');
 });
 
-test('missiles at the trial\'s flown ship keep the launch record the trial flies itself',()=>{
- const f=duel(D);f.b.manual=true;/* 2026-11-19 fixture changed: at D (see duel) */const shots=tick(f.B,3,{boltGuns:new Set(['b'])});
- assert.equal((f.B.missiles||[]).length,0,'no salvo in the battle');assert.ok(shots.some(s=>s.from==='a'&&s.mdmg&&(s.mdmg.direct>0)),'the shot record carries the damage to deliver');
+// 2026-12-05 expectation changed (M-5, user「古い判定、誤った判定を全て作り直して」, docs/judgment-audit-2026-12-04.md): rounds at the
+// trial's flown ship were damage at the launch (s.mdmg), less 1 - 0.7 × AA / (AA + 0.5 × launchers) taken off there, which the trial flew
+// to the ship and always delivered (v27). They now fly in the battle as at every other ship: the same salvos as at a ship the AI sails,
+// nothing at the launch, and only what arrives strikes.
+test('missiles at the trial\'s flown ship fly in the battle as at any other ship, and strike when they arrive',()=>{
+ const f=duel(D,{tough:true}),g=duel(D,{tough:true});g.b.manual=true;const hp=hullOf(g.b),shots=tick(g.B,3,{boltGuns:new Set(['b'])});tick(f.B,3);
+ assert.ok(g.B.missiles.length>0,'salvos in the battle');assert.equal(shots.some(s=>s.mdmg),false,'no launch-time record');same(hullOf(g.b),hp,'no damage while they fly');
+ const sum=B=>B.missiles.reduce((n,m)=>n+m.n,0);same(sum(g.B),sum(f.B),'as many rounds as at a ship the AI sails');for(const m of g.B.missiles)assert.equal(m.target,'b');
+ tick(g.B,20,{boltGuns:new Set(['b'])});assert.ok(g.B.missileLog.hit>0,'they arrive: '+JSON.stringify(g.B.missileLog));assert.ok(hullOf(g.b)<hp,'and strike the hull');
 });
 
 test('a salvo carries the part its ship aims at and the range it aimed from',()=>{

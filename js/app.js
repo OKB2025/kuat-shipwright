@@ -8865,6 +8865,15 @@ function trialBattleMissiles(dt,lock){
  const n=r.rounds.reduce((a,m)=>a+Math.ceil(m.n),0);trial.gun.missiles=(trial.gun.missiles||0)+n;sndAt('missile',trial.P,{gain:.8});
  if(r.mode)toast(r.mode==='radar'?'レーダー誘導で発射':'熱源誘導で発射');
 }
+// 2026-12-05 M-5 (user「古い判定、誤った判定を全て作り直して」; docs/judgment-audit-2026-12-04.md): the battle's rounds coming at our side
+// (B.b.missiles; those at the flown ship fly there now too) are what the flown ship's point defence and a pilot's guns see, as on the
+// strategic map (voyPilotThreats): one for each round of a salvo within reach (at most 24 a salvo), where the round is drawn; each one
+// shot down takes one round off its salvo (m.downed counts them).
+function spaceRoundThreats(B,me){const out=[];if(!B?.b?.missiles||!me)return out;const P=trial.P,R2=Math.max(TRIAL_PILOT_HIT.range,TRIAL_PD.range+(trial.p?.len||0))**2;
+ for(const m of B.b.missiles){if(!(m.n>0)||m.team===me.team)continue;const c0=tv.add(B.O,trialApply(B.E,m.pos)),x=c0[0]-P[0],y=c0[1]-P[1],z=c0[2]-P[2];if(x*x+y*y+z*z>R2)continue;
+  const v=trialApply(B.E,m.vel||[0,0,0]),h=tv.norm(tv.len(v)>1?v:trialApply(B.E,[1,0,0])),n=Math.min(24,Math.ceil(m.n));
+  for(let i=0;i<n;i++)out.push({id:m.id+':'+i,kind:'missile',ion:!!m.ion,pos:tv.add(c0,[((i*7)%5-2)*9,((i*3)%4-1.5)*7,((i*11)%5-2)*9]),vel:v,h,alive:true,onDown:()=>{if(m.n>0){m.n=Math.max(0,m.n-1);m.downed=(m.downed||0)+1;}}});}
+ return out;}
 function spaceMissileView(){const B=trial.battle;if(!B?.b?.missiles)return [];const out=[];for(const m of B.b.missiles){if(!(m.n>0))continue;const v=C.len(m.vel||[0,0,0])>1?m.vel:[1,0,0];out.push({pos:tv.add(B.O,trialApply(B.E,m.pos)),h:tv.norm(trialApply(B.E,v)),ion:!!m.ion});}return out;}
 function trialMissiles(dt,lock){
  if(!(dt>0)||!Number.isFinite(dt))return;
@@ -10363,9 +10372,8 @@ function spaceDeaths(){
  B.started=true;
 }
 // Fire and debris age in every mode (flight, battle or a fleet battle watched in 3D).
-// v27 A missile fired at the flown ship (e.home, e.dmg) homes on it and delivers its share when it reaches its shield or hull
-// (spaceBoltDamage); one that runs out of range delivers nothing.
-function trialFxStep(dt){for(const e of trial.fx){if(e.home&&e.dmg){const t=e.home,B=trial.battle;if(t.dead||!B||B.result){e.life=0;continue;}const c=spaceWorld(t),d=tv.sub(c,e.pos),l=tv.len(d),sp=Math.max(2600,tv.len(tv.sub(e.vel,spaceVel(t))));e.vel=tv.add(spaceVel(t),tv.scale(d,sp/Math.max(1,l)));const R=Math.max(t.p.len||100,t.p.width||0)*.5*(t.shield>0?1.15:.9);if(l<=R+sp*dt){spaceBoltDamage(t,e.dmg);spaceImpact(e.pos,spaceVel(t),t,Math.max(8,(t.p.len||100)*.02));e.life=0;continue;}}e.pos=tv.add(e.pos,e.vel,dt);e.life-=dt;}trial.fx=trial.fx.filter(e=>e.life>0);if(trial.fx.length>3000){let drop=trial.fx.length-3000;trial.fx=trial.fx.filter(e=>e.dmg||drop--<=0);}}
+// (2026-12-05 M-5: the missiles at the flown ship that homed here and delivered on arrival, e.home and e.dmg, are gone: they fly in the battle.)
+function trialFxStep(dt){for(const e of trial.fx){e.pos=tv.add(e.pos,e.vel,dt);e.life-=dt;}trial.fx=trial.fx.filter(e=>e.life>0);if(trial.fx.length>3000){let drop=trial.fx.length-3000;trial.fx=trial.fx.filter(e=>e.dmg||drop--<=0);}}
 // ---------- v21 superweapons in the 3D battle ----------
 // B fires the selected emitters (all or an individual cannon); N changes that selection. Composite beams
 // stay on their actual muzzle axis while hyper-ion cannons use their own side arcs. Core accounts for
@@ -10782,8 +10790,7 @@ function spaceShots(shots){
    trial.vbolts.push({pos:from,vel:tv.scale(direction,TRIAL_GUN.boltSpeed),life:reach/TRIAL_GUN.boltSpeed,delay,len:Math.max(80,a.p.len*.06),size:Math.max(6,a.p.len*.007),col:s.ion?[170,215,255]:a.team?[255,95,70]:[110,255,140],ion:s.bolt?ionBolt:!!s.ion,target:t,from:a.pos.slice()/* the shooter's place in the battle's frame: the bearing its bolt meets the field at */,sourceFit:emitter.fit,sourceCell:emitter.cell,sourceUnit:emitter.unit,dmg:null});made.push(trial.vbolts[trial.vbolts.length-1]);}
   if(s.bolt&&!made.length){/* no emitter could be drawn: one bolt from the hull still carries the fired energy */const from=spaceHullPoint(a,.4),tw=spaceWorld(t),tof=C.len(C.sub(tw,from))/TRIAL_GUN.boltSpeed,d=tv.sub(tv.add(tw,spaceVel(t),tof),from);if(tv.len(d)>1){trial.vbolts.push({pos:from,vel:tv.scale(C.gunScatter(tv.norm(d),a.p,s.bolt.reach||C.fleetReach(a.p),C.fleetSystems(a).fire,Math.random,Number.isFinite(s.bolt.aim)?s.bolt.aim:undefined),TRIAL_GUN.boltSpeed),life:(s.bolt.reach||C.fleetReach(a.p))/TRIAL_GUN.boltSpeed,delay:0,len:Math.max(80,a.p.len*.06),size:Math.max(6,a.p.len*.007),col:s.ion?[170,215,255]:[255,95,70],ion:!!s.ion,target:t,from:a.pos.slice(),dmg:null});made.push(trial.vbolts[trial.vbolts.length-1]);}}
   if(s.bolt&&made.length){/* the fired energy is shared over the bolts actually drawn: the guns' over the gun bolts, the ion guns' over the ion bolts */let gb=made.filter(q=>!q.ion),ib=made.filter(q=>q.ion);if(!gb.length&&s.bolt.gun>0)gb=made;if(!ib.length&&s.bolt.ion>0)ib=made;for(const q of made)q.dmg={gun:gb.includes(q)?s.bolt.gun/gb.length:0,ion:ib.includes(q)?s.bolt.ion/ib.length:0,shot:s.bolt.shot,src:s.bolt.src,from:s.bolt.from};}
-  if(s.launches?.length){sndAt(sndPick('missile_salvo','missile'),spaceWorld(a),{gain:.6,near:Math.max(1500,a.p.len*1.5),far:Math.max(30000,a.p.len*20)});for(const packet of s.launches){if(!s.mdmg)continue/* 2026-11-24 the battle's rounds are drawn where they fly (spaceMissileView); only the older missiles at the flown ship, delivered on arrival, are drawn here */;const from=packet.origin?tv.add(B.O,trialApply(B.E,packet.origin)):spaceHullPoint(a,.3),axis=packet.axis?trialApply(B.E,packet.axis):tv.norm(tv.sub(spaceWorld(t),from)),vel=tv.add(spaceVel(a),axis,2600),life=s.mdmg?Math.max(2.5,C.missileRange(packet)/2600*1.5):Math.min(2.5,C.missileRange(packet)/Math.max(1,tv.len(vel))),nk=Math.min(4,Math.ceil(packet.n)),ofKind=s.launches.filter(q=>!!q.ion===!!packet.ion).reduce((n,q)=>n+Math.min(4,Math.ceil(q.n)),0),dmg=s.mdmg?{direct:packet.ion?0:s.mdmg.direct/ofKind,ionDirect:packet.ion?s.mdmg.ionDirect/ofKind:0,shot:s.mdmg.shot,src:s.mdmg.src,from:s.mdmg.from}:null;for(let k=0;k<nk;k++)trial.fx.push({pos:from,vel,life,max:life,size:packet.ion?10:9,col:packet.ion?[205,230,255]:[255,210,150],...(dmg?{home:t,dmg}:{})});}}
-  else if(s.mdmg){/* v27 legacy missiles at the flown ship: they fly to it and deliver on arrival */const from=spaceHullPoint(a,.3),life=Math.max(2.5,tv.len(tv.sub(spaceWorld(t),from))/2600*1.5);trial.fx.push({pos:from,vel:tv.add(spaceVel(a),tv.norm(tv.sub(spaceWorld(t),from)),2600),life,max:life,size:9,col:[255,210,150],home:t,dmg:{...s.mdmg}});}
+  if(s.launches?.length)sndAt(sndPick('missile_salvo','missile'),spaceWorld(a),{gain:.6,near:Math.max(1500,a.p.len*1.5),far:Math.max(30000,a.p.len*20)})/* the battle's rounds are drawn where they fly (spaceMissileView); since 2026-12-05 (M-5) those at the flown ship too */;
   else if(s.msl>0&&Math.random()<.5&&(sndAt(sndPick('missile_salvo','missile'),spaceWorld(a),{gain:.6,near:Math.max(1500,a.p.len*1.5),far:Math.max(30000,a.p.len*20)}),true))for(let k=0;k<2;k++){const from=spaceHullPoint(a,.3);trial.fx.push({pos:from,vel:tv.add(spaceVel(a),tv.norm(tv.sub(spaceWorld(t),from)),2600),life:2.5,max:2.5,size:9,col:[255,210,150]});}
   // v22 ion torpedoes: blue-white, flickering as they go
   if(!s.launches?.length&&s.imsl>0&&Math.random()<.5&&(sndAt('missile',spaceWorld(a),{gain:.6}),true))for(let k=0;k<2;k++){const from=spaceHullPoint(a,.3),v=tv.add(spaceVel(a),tv.norm(tv.sub(spaceWorld(t),from)),2600);trial.fx.push({pos:from,vel:v,life:2.5,max:2.5,size:10,col:[205,230,255]});for(let j=0;j<3;j++)trial.fx.push({pos:tv.add(from,v,.2+j*.25),vel:tv.add(v,tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),60),life:.5+j*.3,max:.5+j*.3,size:5,col:[150,195,255]});}}
@@ -10889,7 +10896,7 @@ function spaceAirStep(dt){
  for(const [id,q] of cf.leads)if(q.f!==F0)cf.leads.delete(id);
  for(const g of groups){if(!g.list.length)continue;const gun=craftGun(null,{side:g.u.team,craft:g.type}),enemy=groups.find(x=>x.u.team!==g.u.team&&x.list.length&&tv.len(tv.sub(x.pos,g.pos))<3000);if(enemy)jobs.df.push({m:g.list,fm:enemy.list,c:g.c,col:g.col,gun});
   const t=g.tgt;if(t&&g.run)jobs.runs.push({r:g.run,m:g.list,u:t,c:g.c,key:g.type,col:g.col,gun});if(t&&tv.len(tv.sub(g.pos,t.pos))<2600+t.p.len*.6&&!t.manual)jobs.pd.push({u:t,m:g.list,col:t.team?[255,120,90]:[130,255,150]});}
- trial.foeCraft=foe;trial.ownCraft=own;
+ trial.foeCraft=foe;trial.ownCraft=own;trial.foeMissiles=spaceRoundThreats(B,me)/* M-5 */;
  voyCraftDraw(B,cand);craftFx(B,cf,fdt,eye,jobs);
 }
 // In a battle each tube draws its salvo from its own magazine.
