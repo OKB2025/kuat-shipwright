@@ -128,3 +128,12 @@ test('the strategic map reports the point defence\'s gas-out only while the gas 
   assert.equal(u.status,'ready');assert.equal(u.laserGas,undefined,'the yard empties the record; laserGasStart fills it at the next shot');assert.equal(u.gasOutPending,undefined);}
  {const u={p:plain(p),laserGas:0,gasOutPending:true,energy:0};C.dockResupplyStep(u,1);assert.ok(u.laserGas>0,'the dock refills the gas');assert.equal(u.gasOutPending,undefined);}
 });
+// Additional save-format review 2026-12-05 (FAIL-b): a current design keeps the names the user gave, even an old default name;
+// the old default names go only from a design that still has a retired kind or pod. (FAIL-a) the Worker drops the load's record.
+test('a converted design keeps every name, and the Worker keeps no conversion record (additional save-format review)',()=>{
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20,label:'主反応炉'},{id:2,k:'hangar',c:[120,30,0],d:10,label:'航空区画'}]);
+ const m=C.migrateConsolidatedParts(plain(s));assert.equal(m.parts.find(p=>p.id===1).label,'主反応炉','a name on a current design stays');assert.equal(m.parts.find(p=>p.id===2).label,'航空区画');assert.equal(m._consolidated,undefined,'nothing to convert, no notice');
+ const engine=require('node:fs').readFileSync(path.join(process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),'js/engine.js'),'utf8');
+ assert.ok(/const d=C\.deserialize\(JSON\.parse\(new TextDecoder\(\)\.decode\(raw\)\)\);delete d\.consolidatedParts;/.test(engine),'loadExample drops the record');
+ assert.ok(/C\.deserialize\(job\.design\); delete d\.consolidatedParts;/.test(engine),'a fleet job drops the record');
+});

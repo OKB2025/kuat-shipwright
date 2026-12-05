@@ -808,7 +808,7 @@ async function loadExample(key){
   if(asset.sha256&&typeof KSAssetCache==='undefined'&&await sha256Hex(await gz.arrayBuffer())!==asset.sha256)throw Error('file checksum mismatch');
   const raw=await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   if(await sha256Hex(raw)!==asset.jsonSha256)throw Error('design checksum mismatch');
-  return C.deserialize(JSON.parse(new TextDecoder().decode(raw)));
+  const d=C.deserialize(JSON.parse(new TextDecoder().decode(raw)));delete d.consolidatedParts;/* additional save-format review 2026-12-05 (FAIL-a): the load's conversion record is the editor's note, not part of the state the Worker caches and returns */return d;
  }catch(error){throw Object.assign(new Error('作例の設計ファイルを読み込めません：'+key+'（'+(error?.message||error)+'）'),{code:'example-unreadable'});}
 }
 
@@ -975,7 +975,7 @@ async function fleetJob(job) {
       try { const state = C.publicJSON(ship), caches = packCaches(ship, {runtime: true}); rec = {d: ship/* 2026-11-27 (the trial of an Imperial on an iPhone): the editor's own ship, not a second copy rebuilt from its packed caches; nothing here edits it (the model works on a render clone where doors move) and the editor waits while the trial loads. The copy doubled the worker's ship for the whole trial (trialHold) */, state, caches, stats: lastStats.S, profile: lastStats.profile, serial: job.design}; src = 'editor'; save = true; } catch (e) { rec = null; }
     }
     if (!rec) {
-      const d = job.key ? await loadExample(job.key) : C.deserialize(job.design); if (job.paint) d.paint = job.paint;
+      const d = job.key ? await loadExample(job.key) : C.deserialize(job.design); delete d.consolidatedParts;/* additional save-format review (FAIL-a) */ if (job.paint) d.paint = job.paint;
       C.remount(d, {keepFitPose: true}); C.syncCompartments(d);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */
       rec = {d, state: C.publicJSON(d), stats: null, profile: null, serial: null}; src = 'built'; save = true;
     }

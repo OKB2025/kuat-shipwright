@@ -2527,14 +2527,14 @@ function repulsorliftOf(totalMass){const total=Math.max(0,+totalMass||0),volume=
 // 2026-12-05 parts consolidation (user doc「部品整理の仕様」, the saved-design table; P-11 taken as its proposal A): a saved design's
 // retired kinds become the merged part in place, keeping id, place and size, on load. CONSOLIDATED_PARTS maps old kind -> new kind.
 // A feed room (a box) becomes a hypermatter tank of its own box, so the stored volume is the silos' and feed rooms' together.
-// A label that is only a retired default name is dropped so the new name shows. The counts go to s.consolidatedParts (the
+// A label that is only a retired default name is dropped so the new name shows (only in a design that still needs converting). The counts go to s.consolidatedParts (the
 // editor's load note). Kinds with no successor (scanner, the bridge pods) are removed by the same pass (removed).
 const CONSOLIDATED_PARTS=Object.freeze({aux:'gen',pump:'fuel',localShield:'shield',targetComputer:'firecontrol',service:'hangar'});
 const CONSOLIDATED_REMOVED=new Set(['scanner']);
 const CONSOLIDATED_REMOVED_FITS=new Set(['podBridge','podAir','podHangar','podCombat','winBridge','winAir','winHangar','winCombat']);
 const RETIRED_DEFAULT_NAMES=Object.freeze({gen:['主反応炉','ジェネレーター','補助反応炉'],fuel:['反応物サイロ','反応物供給設備'],shield:['広域シールド発生器','局所シールド発生器'],command:['無窓式指揮室'],firecontrol:['照準コンピューター'],hangar:['航空区画','航空整備・補給区画']});
 function migrateConsolidatedParts(o){
- if(!o||!Array.isArray(o.parts)||!o.parts.some(p=>Object.hasOwn(CONSOLIDATED_PARTS,p?.k)||CONSOLIDATED_REMOVED.has(p?.k)||RETIRED_DEFAULT_NAMES[p?.k]?.includes(p?.label))&&!(Array.isArray(o.fits)&&o.fits.some(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k))))return o;
+ if(!o||!Array.isArray(o.parts)||!o.parts.some(p=>Object.hasOwn(CONSOLIDATED_PARTS,p?.k)||CONSOLIDATED_REMOVED.has(p?.k))&&!(Array.isArray(o.fits)&&o.fits.some(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k))))return o/* additional save-format review 2026-12-05 (FAIL-b): only a design that still has a retired kind or pod is converted, and only then are the old default names dropped; a converted design keeps every name, so a name the user gives later (even an old default one) is not cleared on load or by the Worker */;
  const counts={},removed=new Set(o.parts.filter(p=>CONSOLIDATED_REMOVED.has(p?.k)).map(p=>p.id)),removedFits=new Set((Array.isArray(o.fits)?o.fits:[]).filter(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k)).map(f=>f.id)),
   port=x=>typeof x==='string'&&(/^p\d+$/.test(x)&&removed.has(+x.slice(1))||/^f\d+$/.test(x)&&removedFits.has(+x.slice(1)))/* a link to a removed part ('p<id>') or a removed pod ('f<id>') goes with it (regression review 2026-12-05) */;
  if(Array.isArray(o.fits)&&o.fits.some(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k))){const pods=o.fits.filter(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k)).length;counts.pods=pods;o={...o,fits:o.fits.filter(f=>!CONSOLIDATED_REMOVED_FITS.has(f?.k))};}
