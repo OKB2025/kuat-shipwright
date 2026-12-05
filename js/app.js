@@ -2660,7 +2660,7 @@ function setShip(s, opts) {
   C.ensurePrimaryHull?.(s,{newDesign:opts?.newDesign===true});
   if(fleet.mode!=='design')fleetSetMode('design');
   if(ship && !(opts&&opts.keepHistory)){undoStack.push(snap());if(undoStack.length>60)undoStack.shift();redoStack.length=0;}
-  if (s.consolidatedParts) { const c = s.consolidatedParts; delete s.consolidatedParts; const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→射撃指揮装置', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）'}; const list = Object.entries(c).map(([k, n]) => `${names[k] || k} ${n}`).join('、'); setTimeout(() => toast(`部品の整理（2026-12-05）に合わせて置き換えました：${list}。生命維持装置・レーザーガス・射撃指揮装置・姿勢制御が足りない場合は警告を確認してください`), 500); }
+  if (s.consolidatedParts) { const c = s.consolidatedParts; delete s.consolidatedParts; const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→射撃指揮装置', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）'}; const list = Object.entries(c).map(([k, n]) => `${names[k] || k} ${n}`).join('、'); setTimeout(() => toast(`部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・射撃指揮装置・姿勢制御が足りない場合は警告を確認してください`), 500); }
   if (s.retiredCells) { const n = s.retiredCells; delete s.retiredCells; setTimeout(() => toast(`パワーセル ${n} 区画を熱エネルギー変換装置に置き換えました（v24 から砲の蓄電は各砲塔の充電装置が担います）`), 450); }
   if (s.retiredHabitats) { const n = s.retiredHabitats; delete s.retiredHabitats; setTimeout(() => toast(`居住設備区画 ${n} 区画を外しました（乗員は船内の空き容積に乗ります。居住設備区画は廃止されました）`), 450); }
   if (s.retiredRooms) { const n = s.retiredRooms; delete s.retiredRooms; setTimeout(() => toast(`居住区・兵員室 ${n} 区画を外しました（v19 から乗員と兵員は船内の空き容積に乗ります）`), 400); }
@@ -4914,7 +4914,10 @@ function bind() {
       // with them. The default (the Sheet's) is not saved; the others are saved on the part as reactorGrade. Stats only: the shape is the same.
       const p = ship.parts.find(q => q.id === +t.dataset.reactorGrade), g = t.value;
       if (!p || !C.isReactor(p) || !Object.hasOwn(C.REACTOR_GRADES, g)) return;
-      mutate(`反応炉の出力密度を${C.REACTOR_GRADES[g].name}に`, () => { if (g === C.REACTOR_GRADE_DEFAULT) delete p.reactorGrade; else p.reactorGrade = g; }, 'view');
+      // The mirrored and the vertically mirrored reactors take the same density while the symmetry is on, as the other edits do (editSel,
+      // paintPartById; regression review 2026-12-05).
+      const vt = st.vmirror && p.vt != null ? ship.parts.find(q => q.id === p.vt) : null, peers = new Set([p, st.mirror ? twinOfItem('parts', p) : null, vt, vt && st.mirror ? twinOfItem('parts', vt) : null].filter(q => q && C.isReactor(q)));
+      mutate(`反応炉の出力密度を${C.REACTOR_GRADES[g].name}に`, () => { for (const q of peers) { if (g === C.REACTOR_GRADE_DEFAULT) delete q.reactorGrade; else q.reactorGrade = g; } }, 'view');
       renderPanelInfo(); return;
     }
     if ('shipclass' in t.dataset) {
@@ -6961,7 +6964,7 @@ function referencePanel(panel){
   const selectedSpec=activeEquipment();if(st.partTool==='place'&&selectedSpec)panel.insertAdjacentHTML('beforeend',equipmentInfo(selectedSpec));
   const p=selItem();if(p&&st.sel.list==='parts'&&C.parametricEngine(p))panel.insertAdjacentHTML('beforeend',equipmentInfo(C.equipmentSpec(p),p));
   if(p&&st.sel.list==='parts'&&p.skinAsset&&!C.parametricEngine(p))panel.insertAdjacentHTML('beforeend',`<div class="pgroup"><h4>外形の編集</h4><p class="note">寸法と位置を編集できます。基本形状に切り替えると、外形を構造・ノズルの形状設定で作れます。</p><button class="btn sm" data-removeskin>基本形状へ変更する</button></div>`);
-  if((p&&st.sel?.list==='parts'&&C.isReactor(p))||(st.partTool==='place'&&!selectedSpec&&C.isReactor({k:st.part})))panel.insertAdjacentHTML('beforeend','<div class="pgroup blueprint-card"><h4>炉の大きさと発電出力</h4><p>出力は実際に使える炉の体積に比例します。主炉と補助炉は、同じ実体積なら同じ出力です。</p><p class="note">球全体を使える配置では、直径2倍で出力8倍。大きくするか炉を追加すると出力が増えます。補助炉は船体外の部分を除いて計算します。ほかの区画との干渉で停止した炉は発電しません。</p></div>');
+  if((p&&st.sel?.list==='parts'&&C.isReactor(p))||(st.partTool==='place'&&!selectedSpec&&C.isReactor({k:st.part})))panel.insertAdjacentHTML('beforeend','<div class="pgroup blueprint-card"><h4>炉の大きさと発電出力</h4><p>出力は実際に使える炉の体積と、炉ごとに選ぶ出力密度（標準 1 m³ あたり 1.22e18 W・中出力 1e18・低出力 8e17）に比例します。</p><p class="note">球全体を使える配置では、直径2倍で出力8倍。大きくするか炉を追加すると出力が増えます。船体の内側に切り詰める炉（旧版の補助反応炉）は船体外の部分を除いて計算します。ほかの区画との干渉で停止した炉は発電しません。</p></div>');
   if(p&&st.sel.list==='parts'&&['hyper','shield','localShield'].includes(p.k))panel.insertAdjacentHTML('beforeend',`<div class="pgroup blueprint-card"><h4>寸法と性能</h4><p class="note">${p.k==='hyper'?'有効容量は船内で使える装置の体積です。艦全体の容量と質量から主機クラスを計算します。装置を大きくするとクラスは小さくなり、艦が重くなると大きくなります。':'シールドの出力と蓄積容量は、使える発生器の体積から共通の係数で計算します。実効防御には艦の表面積と給電も関係します。'}</p></div>`);
  }
  if(st.tab==='hull'&&hullEditorShip().hullSkin)panel.insertAdjacentHTML('afterbegin',`<div class="pgroup blueprint-card"><h4>外板の表示</h4><label class="field-label"><input type="checkbox" data-refhull ${hullEditorShip().hullSkin.enabled?'checked':''}>詳細な外板形状を表示</label><p class="note">船体の断面・トレンチ・切削に追従。外板形状と内部区画は独立しています。内部容量・構造強度は設計断面による近似です。</p></div>`);

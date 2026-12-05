@@ -277,7 +277,7 @@ function costModelSignature(){return costSignature({model:COST_MODEL,propulsion:
 // BEGIN GENERATED CRAFT PRICES — scripts/update-craft-costs.cjs
 const CRAFT_PRICE_CATALOG={
  "modelVersion": 20,
- "modelSignature": "137s6hl",
+ "modelSignature": "4yr05a",
  "entries": {}
 };
 // END GENERATED CRAFT PRICES
@@ -2532,14 +2532,18 @@ const CONSOLIDATED_REMOVED_FITS=new Set(['podBridge','podAir','podHangar','podCo
 const RETIRED_DEFAULT_NAMES=Object.freeze({gen:['主反応炉','ジェネレーター','補助反応炉'],fuel:['反応物サイロ','反応物供給設備'],shield:['広域シールド発生器','局所シールド発生器'],command:['無窓式指揮室'],firecontrol:['照準コンピューター'],hangar:['航空区画','航空整備・補給区画']});
 function migrateConsolidatedParts(o){
  if(!o||!Array.isArray(o.parts)||!o.parts.some(p=>Object.hasOwn(CONSOLIDATED_PARTS,p?.k)||CONSOLIDATED_REMOVED.has(p?.k)||RETIRED_DEFAULT_NAMES[p?.k]?.includes(p?.label))&&!(Array.isArray(o.fits)&&o.fits.some(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k))))return o;
- const counts={},removed=new Set(o.parts.filter(p=>CONSOLIDATED_REMOVED.has(p?.k)).map(p=>p.id)),port=x=>typeof x==='string'&&/^p\d+$/.test(x)&&removed.has(+x.slice(1));
+ const counts={},removed=new Set(o.parts.filter(p=>CONSOLIDATED_REMOVED.has(p?.k)).map(p=>p.id)),removedFits=new Set((Array.isArray(o.fits)?o.fits:[]).filter(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k)).map(f=>f.id)),
+  port=x=>typeof x==='string'&&(/^p\d+$/.test(x)&&removed.has(+x.slice(1))||/^f\d+$/.test(x)&&removedFits.has(+x.slice(1)))/* a link to a removed part ('p<id>') or a removed pod ('f<id>') goes with it (regression review 2026-12-05) */;
  if(Array.isArray(o.fits)&&o.fits.some(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k))){const pods=o.fits.filter(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k)).length;counts.pods=pods;o={...o,fits:o.fits.filter(f=>!CONSOLIDATED_REMOVED_FITS.has(f?.k))};}
- const parts=o.parts.filter(p=>{if(!CONSOLIDATED_REMOVED.has(p?.k))return true;counts[p.k]=(counts[p.k]||0)+1;return false;}).map(p=>{
-  const to=CONSOLIDATED_PARTS[p?.k],q={...p};if(to){counts[p.k]=(counts[p.k]||0)+1;q.k=to;
+ const convert=(p,count)=>{const to=CONSOLIDATED_PARTS[p?.k],q={...p};if(to){if(count)counts[p.k]=(counts[p.k]||0)+1;q.k=to;
    if(p.k==='pump'&&!(Array.isArray(p.room)&&p.room.length===3)){const d=Number.isFinite(p.d)&&p.d>0?p.d:PARTS.pump.def;q.room=[d,d,d];}
    if(p.k==='aux')q.hullClipped=true/* an auxiliary reactor was clipped to the hull (INTERNAL_PARTS); the reactor it becomes keeps that (isInternal), so its saved volume and the ship's bounds stay */;}
-  if(RETIRED_DEFAULT_NAMES[q.k]?.includes(q.label))delete q.label;return q;});
- const out={...o,parts};if(removed.size&&Array.isArray(o.links))out.links=o.links.filter(l=>!port(l?.from)&&!port(l?.to));if(Object.keys(counts).length)out._consolidated=counts;return out;
+  if(RETIRED_DEFAULT_NAMES[q.k]?.includes(q.label))delete q.label;return q;};
+ // A placed part's record keeps the shape it was asked for (placement.requestedGeometry, the part as placementShape saw it, its
+ // kind included; normalizePlacementMetadata refuses a record of another kind). The record is converted the same way as the part.
+ const parts=o.parts.filter(p=>{if(!CONSOLIDATED_REMOVED.has(p?.k))return true;counts[p.k]=(counts[p.k]||0)+1;return false;}).map(p=>{
+  const q=convert(p,true),g=p?.placement?.requestedGeometry;if(g&&typeof g==='object'&&g.k===p.k&&(q.k!==p.k||q.label!==p.label))q.placement={...p.placement,requestedGeometry:convert(g,false)};return q;});
+ const out={...o,parts};if((removed.size||removedFits.size)&&Array.isArray(o.links))out.links=o.links.filter(l=>!port(l?.from)&&!port(l?.to));if(Object.keys(counts).length)out._consolidated=counts;return out;
 }
 function migrateRetiredRepulsorlift(o){
  if(!o||!Array.isArray(o.parts)||!o.parts.some(p=>p?.k==='repulsor'||p?.k==='landingGear'))return o;
