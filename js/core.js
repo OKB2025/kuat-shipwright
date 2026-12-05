@@ -43,6 +43,9 @@ const REACTOR_GRADE_DEFAULT='sheet';
 // 2026-12-05 parts consolidation (decisions 13, 14): the Server Ship Sheet's hypermatter (osmium's density, 22,590 kg/m3, turned wholly
 // to energy, E = mc2 = 2.03e21 J/m3). The hypermatter tank (FUEL_MODEL) and the laser gas (LASER_GAS_TT_M3) both hold this a cubic metre.
 const HYPERMATTER=Object.freeze({densityKgPerM3:22590,c:299792458});
+// 2026-12-05 (user「貯蔵庫は搭載ガス分の重量が発生するようにして」, physics review): a tank's part density is that of its contents (22.59 t/m³).
+// The tank itself (shell, piping: the densities the parts had before) is what counts for hit points and the hull's structure.
+const TANK_SHELL_DENS=Object.freeze({fuel:.25,laserGas:.30});
 const HYPERMATTER_J_M3=HYPERMATTER.densityKgPerM3*HYPERMATTER.c*HYPERMATTER.c;
 const reactorGradeKey=p=>Object.hasOwn(REACTOR_GRADES,p?.reactorGrade)?p.reactorGrade:REACTOR_GRADE_DEFAULT;
 const reactorGradeOf=p=>REACTOR_GRADES[reactorGradeKey(p)];
@@ -259,7 +262,8 @@ const COST_K = {crew: 1000};
 // crew); the crew's 1,000 cr a head is unchanged. hull and armor below are the rates in use (list 0.6 and 30 cr/m3).
 const COST_LIST=Object.freeze({hull:0.6,armor:30}),COST_SCALE=0.7705653,COST_HULL_ARMOR=0.9083334059;/* 2026-12-04 (model 20) re-solved from 0.9078028824 alone: the model sensors' volume is now their model's (E-7 / Q-13; the ISD-72x 31,527 → 21,649 m³, the tractor beam directors 43,662 → 16,945 and 92,461 → 32,759 m³) and lowered the Imperial I to 123,581,143 + 26,373,000 crew; the X-wing (149,000 + 1,000) and TIE/ln (59,000 + 1,000) stay at their targets. Records: docs/benchmarks/judgments-2026-12-04/README.md (Q-13). Model 19: */ /* 2026-12-04 (model 19) hullArmor re-solved from 0.90676861 alone: the ISD-72x's local field generators at half size lowered the Imperial I to 123,527,600 + 26,383 crew; the X-wing and TIE/ln stay at their targets (their hull moves them by under 0.1 cr). Records: docs/benchmarks/dome-field-2026-12-04/README.md */
 /* model 21 (2026-12-05): parts consolidation (docs/parts-consolidation-2026-12-05.md) — the reactor's three densities and their prices (P-4), the merged parts' prices, ships' systems: a saved price (an embarked craft's priceVersion) is made again (save-format review 2026-12-05) */
-const COST_MODEL=Object.freeze({version:21,scale:COST_SCALE,hullArmor:COST_HULL_ARMOR,hull:COST_LIST.hull*COST_SCALE*COST_HULL_ARMOR,armor:COST_LIST.armor*COST_SCALE*COST_HULL_ARMOR,wingInstall:1800,wingArea:18});
+/* 22 (2026-12-05, additional review): tanks weigh their contents, so the repulsorlift's price (by the ship's mass) changes; stored craft prices are remade. */
+const COST_MODEL=Object.freeze({version:22,scale:COST_SCALE,hullArmor:COST_HULL_ARMOR,hull:COST_LIST.hull*COST_SCALE*COST_HULL_ARMOR,armor:COST_LIST.armor*COST_SCALE*COST_HULL_ARMOR,wingInstall:1800,wingArea:18});
 const costRate=k=>COST_MODEL.scale*(k==='hull'||k==='armor'?COST_MODEL.hullArmor:1);
 const COST_INSTALL=Object.freeze({gen:18000,aux:6000,engine:7500,hyper:18438,shield:12000,localShield:4000,localField:4000,fuel:2000,battery:2500,powerBus:2500,inertial:7000,integrity:4000,repulsor:3500,sensor:3000,scanner:4000,firecontrol:6000,cockpit:6000,astromech:6000,droidbrain:5000,automation:6000,command:8000,lifeSupport:2500,ejectSeat:1500,navComputer:4500,targetComputer:4000,maneuver:3000,laserGas:2000,landingGear:2500,habitat:2000});
 const COST_MOUNT_INSTALL=Object.freeze({claser:3500,claserL:3000,claserH:5000,cion:4500,cturret:4500,ctorp:5500,cmsl:4000,cbomb:3500,cpylon:1250,cdrop:800,weapon:750,command:1500});
@@ -277,8 +281,8 @@ function costSignature(value){const text=JSON.stringify(value,(key,v)=>v&&typeof
 function costModelSignature(){return costSignature({model:COST_MODEL,reactorGrades:REACTOR_GRADES/* physics review F12: the grades' densities and prices */,propulsion:{model:PROPULSION,profiles:DRIVE_PROFILES,grades:MACHINERY_GRADES,shaftFlux:ENGINE_SHAFT_FLUX},electrical:{model:'source-distance',version:ENGINE_TRANSMISSION_PRICE_VERSION,lossPerM:ENGINE_FEED_LOSS_PER_M},systems:CRAFT_SYSTEMS,wing:WING,wingSection:AERO_WING_SECTION,wingPlanforms:WING_PLANFORM_PRESETS,wingMesh:'point-tip-v1',solar:SOLAR,solarPresets:SOLAR_PANEL_PRESETS,heat:HEAT,surface:{version:SURFACE_VERSION,materials:SURFACE_MATERIALS},energy:ENERGY_MODEL,crew:COST_K.crew,install:COST_INSTALL,mount:COST_MOUNT_INSTALL,categories:COST_KIND,parts:Object.fromEntries(Object.entries(PARTS).map(([k,d])=>[k,{cost:d.cost||0,group:d.group||''}])),fits:Object.fromEntries(Object.entries(FITS).map(([k,d])=>[k,{cost:d.cost||0,cat:d.cat||''}]))});}
 // BEGIN GENERATED CRAFT PRICES — scripts/update-craft-costs.cjs
 const CRAFT_PRICE_CATALOG={
- "modelVersion": 21,
- "modelSignature": "1u28bn2",
+ "modelVersion": 22,
+ "modelSignature": "47vail",
  "entries": {}
 };
 // END GENERATED CRAFT PRICES
@@ -1886,7 +1890,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
     if(overlapParts(a,b)){invalid.add(a.id);invalid.add(b.id);}
   }
   applyReactantSupply(ship,id=>invalid.has(id)||detached.has(id))/* physics review F10: an overlapping or detached tank feeds no reactor */;
-  let crew = 0, cost = 0, hpSum = 0;const costBy = {hull: 0, armor: 0, power: 0, drive: 0, defense: 0, hangar: 0, command: 0, weapons: 0, systems: 0};   // PLAN-002 the build cost by category (costCategory)
+  let crew = 0, cost = 0, hpSum = 0, tankContentT = 0;const costBy = {hull: 0, armor: 0, power: 0, drive: 0, defense: 0, hangar: 0, command: 0, weapons: 0, systems: 0};   // PLAN-002 the build cost by category (costCategory)
   let Vgen = 0, Vsh = 0, Vhyp = 0, Veng = 0, ventEng = 0, engN = 0, engNoSource = 0, Vhang = 0, Vstruct = 0, structOut = 0, Vint = 0;
   const reactorVolumes=[];let reactorOutput=0,availableThrust=0,engineDemand=0,shieldCapacity=0,shieldDissipationW,hyperEffectiveVolume=0;
   let exposedArea = 0, critExp = 0, critN = 0, critProt = 0, genExpFrac = 0, floating = 0, overlap = 0, citArea = 0, plateA = 0, plateAT = 0, plateM = 0;
@@ -1919,7 +1923,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
       { const k0 = binOf(b.x0), k1 = binOf(b.x1), nk = k1 - k0 + 1; for (let k = k0; k <= k1; k++) { strA[k] += b.w * b.h * (1 - b.tp * 0.5) * .12 * materialRatio; bins[k] += m / nk; } }
       continue;
     }
-    const m = V * d.dens; hpSum += m * d.hp; const price=partBuildCost(pt,V);cost += price; costBy[costCategory(pt.k)] += price; crew += V * d.crew / 1000; Vint += V * newHull/Math.max(1,vs.length);
+    const m = V * d.dens, shellT = TANK_SHELL_DENS[pt.k] != null ? V * TANK_SHELL_DENS[pt.k] : m; tankContentT += m - shellT; hpSum += shellT * d.hp/* physics review 2026-12-05: what a tank holds weighs but does not make the ship tougher */; const price=partBuildCost(pt,V);cost += price; costBy[costCategory(pt.k)] += price; crew += V * d.crew / 1000; Vint += V * newHull/Math.max(1,vs.length);
     const ab = partAABB(pt), k0 = binOf(ab[0]), k1 = binOf(ab[3]), span = k1 - k0 + 1;
     for (let k = k0; k <= k1; k++) {bins[k]+=m/span;hullBins[k]-=V*newHull/Math.max(1,vs.length)*K.hullDens/span;} if(!pt.distributedWiring)accepted.push(pt); if(!pt.distributedWiring){ const pad = Math.max(ab[3] - ab[0], ab[4] - ab[1], ab[5] - ab[2]) * .05; acceptedBounds.push([ab[0] - pad, ab[1] - pad, ab[2] - pad, ab[3] + pad, ab[4] + pad, ab[5] + pad]); }
     if (V > 0 && fE < 0.02 && expF > 0.98 && !attachedEngine(ship,pt)) { floating++; info[pt.id].floating = true; }
@@ -2125,7 +2129,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
     weaponWasteFrac:wPower>0?wWaste/wPower:HEAT.waste.weapon,weaponChargeFactor:wOut>0?wPower/wOut:1,allGunVolleyTT,alphaRate,gunPowerArc,ionRate,aaArc,bandRate,gunBandRules:Object.fromEntries(Object.entries(bandRules).map(([k,v])=>[k,Object.values(v)])),ionRules:Object.values(ionRules),alpha, alphaTot, alphaBest, alphaMean, ionBest: Math.max(...ionS), ionMean: ionS.reduce((a, b) => a + b, 0) / 6, ionTot, aa, mslSalvo, imslSalvo, tractors,
     arcEff: alphaTot > 0 ? alphaBest / alphaTot : 0,
     commandInfo, bridgePostVolume, bridges, view, accuracy, fireControl:ship.parts.some(p=>p.k==='firecontrol'&&!p.surfaceUnplaced&&!info[p.id]?.overlap)||Object.values(commandInfo).some(c=>c.fireControl&&c.ratio>0),tractorControl:ship.parts.some(p=>isTractorControl(p)&&!info[p.id]?.overlap&&!info[p.id]?.detached),fireControlVolume:ship.parts.filter(p=>['firecontrol','targetComputer'].includes(p.k)&&!p.surfaceUnplaced&&!info[p.id]?.overlap).reduce((n,p)=>n+partVolume(p),0),bridgeVolume:ship.parts.filter(p=>(equipmentSpec(p)?.group==='bridge'||['bridge','command'].includes(p.k))&&!p.surfaceUnplaced&&!info[p.id]?.overlap).reduce((n,p)=>n+partVolume(p),0)+commandCompartments(ship).reduce((n,p)=>n+partVolume(p),0),aimGuns:ship.fits.filter(f=>!f.float&&FITS[f.k]?.cat==='w'&&!FITS[f.k].msl&&!FITS[f.k].craft).reduce((n,f)=>n+(f.aggregateCount||1),0), sensor, aaChannels: Math.max(1, Math.round(aaCh)), airCtl: Number.isFinite(ship.airControl)?Math.max(1,Math.round(ship.airControl))/* the design states its air control (EXAMPLE_AIR_CONTROL) */:Math.max(1, Math.round(airCtl)), protectedFrac, critExpo: expo, genExpFrac, vuln,
-    hp: hpSum * K.hpPerT + (armHull + armCit + plateM) * 0.2 * K.hpPerT, crew: Math.round(crew), crewBase: Math.round(crewBase), autoCrew, autoVolume: autoV, autoPower: autoW, weaponCrew: Math.round(weaponCrew), habit, cost:Math.round(cost), costBy:costBreakdown(cost,costBy),structuralRecord:structuralRecordOut/* 2026-11-27 the structures' material, to be kept with the design (structuralMaterial) */,
+    hp: hpSum * K.hpPerT + (armHull + armCit + plateM) * 0.2 * K.hpPerT, tankContentT/* t: the hypermatter and gas the tanks hold (in mass; not in hp or the hull's structure) */, crew: Math.round(crew), crewBase: Math.round(crewBase), autoCrew, autoVolume: autoV, autoPower: autoW, weaponCrew: Math.round(weaponCrew), habit, cost:Math.round(cost), costBy:costBreakdown(cost,costBy),structuralRecord:structuralRecordOut/* 2026-11-27 the structures' material, to be kept with the design (structuralMaterial) */,
     floating, floatFits, plateFits, clashFits, clashFitIds, overlap, info, fitInfo, hatchInfo, pedVol, engineSupportVolume:nozzleFoundations.reduce((n,e)=>n+e.volume,0),engineSupportMass:nozzleFoundations.reduce((n,e)=>n+e.volume*.3,0),
     frac: {gen: Vgen / Math.max(1, ship.hull.assembly?volume:g.volume), engine: Veng / Math.max(1, ship.hull.assembly?volume:g.volume), hyper: Vhyp / Math.max(1, ship.hull.assembly?volume:g.volume), shield: Vsh / Math.max(1, ship.hull.assembly?volume:g.volume), hangar: Vhang / Math.max(1, ship.hull.assembly?volume:g.volume), struct: Vstruct / Math.max(1, ship.hull.assembly?volume:g.volume)},
     Vgen, Vsh, Vhyp, reactorVolumes, reactantEfficiency:reactantBurnEfficiency(reactorVolumes),
@@ -4555,7 +4559,7 @@ const structCache=new WeakMap();
 function hullStructure(p){
  let c=structCache.get(p);if(c)return c;const mods=p.modules||[],N=p.sections?.length||HULL_SECTIONS,shares=p.sections?.length?p.sections:new Array(N).fill(1/N),tot=shares.reduce((a,b)=>a+b,0)||1;
  const L=Math.max(1,p.len||100),W=Math.max(1,p.width||L*.35),H=Math.max(1,p.height||L*.2),box=L*W*H;
- const massT=p.propulsion?.massKg>0?p.propulsion.massKg/1000:Array.isArray(p.secMass)?0:Math.max(1,(p.hp||1)/K.hpPerT),modT=mods.reduce((n,m)=>n+modDens(m)*modVol(p,m),0),structT=Math.max(massT*PEN.minStructShare,massT-modT);
+ const massT=p.propulsion?.massKg>0?Math.max(1e-6,(p.propulsion.massKg-(p.tankContentKg||0))/1000)/* less what the tanks hold: it is no structure */:Array.isArray(p.secMass)?0:Math.max(1,(p.hp||1)/K.hpPerT),modT=mods.reduce((n,m)=>n+modDens(m)*modVol(p,m),0),structT=Math.max(massT*PEN.minStructShare,massT-modT);
  const sec=shares.map((sh,i)=>{const mass=Array.isArray(p.secMass)?p.secMass[i]:structT*sh/tot,vol=Math.max(1e-6,box*PEN.structFill*sh/tot);return {mass,vol,dens:mass/vol,breakTT:PEN.eps*mass*PEN.destroyed};});
  c={sec,total:sec.reduce((n,x)=>n+x.breakTT,0),massT,dims:[L,H,W]};structCache.set(p,c);return c;
 }
@@ -7246,7 +7250,7 @@ function weaponCapacitors(ship){
  syncTrenchArmament(ship);
  if(!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION)return weaponCapacitors(surfaceWorkingShip(ship));
  if(!ship.fits.some(f=>needsCapacitor(f)&&!f.float))return [];
- const hasHousing=ship.fits.some(f=>needsCapacitor(f)&&!f.float&&!isTrenchBatteryGroup(f)&&REFERENCE_ASSETS[f.skinAsset||FITS[f.k]?.asset]?.turretCompartment),hasTrunk=ship.fits.some(f=>needsCapacitor(f)&&!f.float&&!isTrenchBatteryGroup(f)),envelope=hasHousing||hasTrunk/* regression review 2026-12-05: the cylinder under a gun reads the skin under its seat (drop) and the seat's radius (mount mode), so the hull's shape and the mount fields are in the key */?turretGeometryKey(ship):null,key=JSON.stringify(ship.fits.map(f=>[f.id,f.k,f.skinAsset,f.p,f.a,f.tilt,f.assetYaw,f.assetPitch,f.mountAxis,f.mountOffset,f.mountMode,f.localMount,f.mountSupport,f.placement?.supportEligible,f.float,f.scale,f.base,f.ped,f.chargeDepth,f.chargeScale,f.chargeSalvos,f.batteryCaliber,f.batteryGuns,f.aggregateCount,f.trenchRef,f.trenchMuzzles]));
+ const hasHousing=ship.fits.some(f=>needsCapacitor(f)&&!f.float&&!isTrenchBatteryGroup(f)&&REFERENCE_ASSETS[f.skinAsset||FITS[f.k]?.asset]?.turretCompartment),hasTrunk=ship.fits.some(f=>needsCapacitor(f)&&!f.float&&!isTrenchBatteryGroup(f)),envelope=hasHousing||hasTrunk/* regression review 2026-12-05: the cylinder under a gun reads the skin under its seat (drop) and the seat's radius (mount mode), so the hull's shape and the mount fields are in the key */?turretGeometryKey(ship)+JSON.stringify(ship.hullSkin||null,(k,v)=>k.startsWith('_')?undefined:v)/* the detailed skin is what rayEnv hits */:null,key=JSON.stringify(ship.fits.map(f=>[f.id,f.k,f.skinAsset,f.p,f.a,f.tilt,f.assetYaw,f.assetPitch,f.mountAxis,f.mountOffset,f.mountMode,f.localMount,f.mountSupport,f.placement?.supportEligible,f.float,f.scale,f.base,f.ped,f.chargeDepth,f.chargeScale,f.chargeSalvos,f.batteryCaliber,f.batteryGuns,f.aggregateCount,f.trenchRef,f.trenchMuzzles]));
  if(ship._capacitors?.key===key&&ship._capacitors.envelope===envelope)return ship._capacitors.parts;
  const parts=trenchChargeCompartments(ship),intrusions=turretIntrusions(ship);for(const f of ship.fits){if(!needsCapacitor(f)||f.float||isTrenchBatteryGroup(f))continue;
   const q=weaponChargeSpec(f),allocation=turretCompartment(ship,f,false),V=allocation.internalRequired;if(!(V>1e-8))continue;
@@ -7256,8 +7260,8 @@ function weaponCapacitors(ship){
    sunk=b?Math.max(0,...[0,1,2,3,4,5,6,7].map(i=>dot(sub(f.p,[b[i&1?3:0],b[i&2?4:1],b[i&4?5:2]]),up))):0,fr=frameAxis(up),
    // On a sloping or curved skin the seat's rim lies lower than the mount point on one side: the cylinder starts where its whole top
    // face is under the skin (the lowest of the skin under the rim), so a gun on a slope is not cut by the hull at once.
-   drop=Math.max(0,...Array.from({length:12},(_,i)=>{const a=i/12*Math.PI*2,o=add(f.p,add(mul(fr.v,Math.cos(a)*r),mul(fr.w,Math.sin(a)*r))),h=rayEnv(ship,add(o,mul(up,4*r+20)),mul(up,-1),{});return h?dot(sub(f.p,h.p),up):0;})),
-   top=sub(f.p,mul(up,Math.max(sunk,Math.min(drop,2*r)/* a rim past the hull's edge finds no skin near: not followed down */)+(f.mountOffset||0)));
+   drop=Math.max(0,...Array.from({length:12},(_,i)=>{const a=i/12*Math.PI*2,o=add(f.p,add(mul(fr.v,Math.cos(a)*r),mul(fr.w,Math.sin(a)*r))),h=rayEnv(ship,add(o,mul(up,4*r+20)),mul(up,-1),{structOnly:true}/* the hull and structures only, as the other seat rays (additional review 2026-12-05) */);return h?dot(sub(f.p,h.p),up):0;})),
+   top=sub(f.p,mul(up,Math.max(sunk,Math.min(drop,2*r)/* a rim past the hull's edge finds no skin near: not followed down */)))/* physics review 2026-12-05: sunk and drop are both measured from f.p, which already stands mountOffset off the skin (remountFit), so the offset is not added again */;
   parts.push({id:-200000-f.id,k:'gunTrunk',autoFit:false,label:partLabel({label:FITS[f.k].short})+' #'+f.id+' 砲下区画',c:sub(top,mul(up,length/2)),d:2*r,length,dir:mul(up,-1),weaponId:f.id,gunTrunkVolume:V,requiredVolume:Math.max(0,q.volleyVolume-allocation.housingUsed),targetVolume:Math.max(0,q.targetVolume-allocation.housingUsed),nominalTT:q.volleyTT,barrels:q.barrels,boltTT:q.boltTT,salvos:q.salvos,housingUsed:allocation.housingUsed,_allocationReady:false});
  }
  ship._capacitors={key,envelope,parts};return parts;
@@ -7316,7 +7320,7 @@ function settleMissileMounts(ship){if(!ship.fits.some(f=>FITS[f.k]?.msl&&missile
 function missileStatus(ship,invalid=new Set()){const byFit={};for(const p of missileCells(ship)){const V=partVolume(p),ratio=invalid.has(p.id)?0:clamp(V/Math.max(1e-9,p.requiredVolume),0,1);byFit[p.weaponId]={id:p.id,volume:V,required:p.requiredVolume,ratio,blocked:invalid.has(p.id)};}return byFit;}
 function chargingStatus(ship,invalid=new Set()){
  const byFit={},parts=new Map(weaponCapacitors(ship).flatMap(p=>p.weaponIds?p.weaponIds.map(id=>[id,p]):[[p.weaponId,p]])),ready=turretAllocationReady(ship);
- for(const f of ship.fits){if(!needsCapacitor(f)||f.float)continue;const p=parts.get(f.id),a=turretCompartment(ship,f,ready),blocked=!!p&&invalid.has(p.id),internalVolume=p&&!blocked&&ready&&p._allocationReady?Math.min(a.internalRequired,partVolume(p)*(isTrenchBatteryGroup(f)?weaponChargeSpec(f).targetVolume/Math.max(1e-9,p.targetVolume):1)):0,volume=Math.min(a.plannedVolume,a.housingUsed+internalVolume),q=weaponChargeSpec(f);const fed=fitSpec(f).gunRule?.kind!=='laser'/* 2026-11-28 stage 1a (docs/gun-power-heat-spec-2026-11-28.md): a turbolaser's or ion cannon's room no longer sets its power or what it holds; each holds one volley (★) and fires at the power the ship shares out. The point-defence gas room keeps its rule. */;byFit[f.id]={...a,id:p?.id??null,internalVolume,internalOccupiedVolume:a.embeddedVolume+internalVolume,volume,ratio:fed?1:clamp(volume/Math.max(1e-9,q.volleyVolume),0,1),capacityRatio:fed?1:clamp(volume/Math.max(1e-9,q.targetVolume),0,1),storedTT:fed?q.volleyTT:volume*q.ttPerM3,blocked,trunkError:!!p&&p.k==='gunTrunk'&&ready&&(blocked||partVolume(p)<p.gunTrunkVolume*(1-1e-3))/* it met another compartment, or the hull cut it */};}
+ for(const f of ship.fits){if(!needsCapacitor(f)||f.float)continue;const p=parts.get(f.id),a=turretCompartment(ship,f,ready),blocked=!!p&&invalid.has(p.id),internalVolume=p&&!blocked&&ready&&p._allocationReady?Math.min(a.internalRequired,partVolume(p)*(isTrenchBatteryGroup(f)?weaponChargeSpec(f).targetVolume/Math.max(1e-9,p.targetVolume):1)):0,volume=Math.min(a.plannedVolume,a.housingUsed+internalVolume),q=weaponChargeSpec(f);const fed=fitSpec(f).gunRule?.kind!=='laser'/* 2026-11-28 stage 1a (docs/gun-power-heat-spec-2026-11-28.md): a turbolaser's or ion cannon's room no longer sets its power or what it holds; each holds one volley (★) and fires at the power the ship shares out. The point-defence gas room keeps its rule. */;byFit[f.id]={...a,id:p?.id??null,internalVolume,internalOccupiedVolume:a.embeddedVolume+internalVolume,volume,ratio:fed?1:clamp(volume/Math.max(1e-9,q.volleyVolume),0,1),capacityRatio:fed?1:clamp(volume/Math.max(1e-9,q.targetVolume),0,1),storedTT:fed?q.volleyTT:volume*q.ttPerM3,blocked,trunkError:!!p&&p.k==='gunTrunk'&&ready&&(blocked||partVolume(p)<p.gunTrunkVolume*(1-1e-3))/* it met another compartment, or the hull cut it. A cylinder that only touches the skin is counted as its 96-sided mesh (7.1e-4 less than the circle), which this 1e-3 must stay above (physics review 2026-12-05) */};}
  return byFit;
 }
 function outfittingStats(ship,S){
@@ -15096,7 +15100,7 @@ function fleetProfile(S,name,ship){
  if(ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION)return fleetProfile(S,name,surfaceWorkingShip(ship));
  const model=ship?propulsionProfile(ship,S):S.propulsion,planningAcceleration=Math.max(0,Math.min(model?.ratedAccelMps2??S.ratedAccelMps2??0,model?.accelerationLimitMps2??S.maximumAccelMps2??0)),planningG=planningAcceleration/G0;
  const p=profile({...S,accelG:planningG},name),accel=planningAcceleration*FLEET_RULES.accelScale,dr=S.draw||{},mglt=S.craft?craftSpeed(planningG)/MGLT.ms:sublightMGLT(planningG,engineDepthRatio(ship));   // assumed fallback; published reference speeds are applied below
- const out={...p,profileVersion:FLEET_PROFILE_VERSION,embarkedSlots:Math.floor(S.slots||0),aviationSize:S.aviation?.usedSize||0,launch:S.launchPotential??p.launch,slidingHatches:S.slidingHatches||0,hatchOpenSeconds:S.slidingHatches?S.hatchOpenSeconds||4:0,hatchCloseSeconds:S.slidingHatches?S.hatchCloseSeconds||4:0,gunArcs:gunPlantArcs(S,S.alphaRate),ionArcs:gunPlantArcs(S,S.ionRate),aaArcs:[...(S.aaArc||[0,0,0,0,0,0])],accel,mglt:Math.round(mglt*10)/10,maxSpeed:accel>0?mglt*MGLT.ms:0,turnRate:accel>0?designTurnRate(S,p.len,planningG):0,width:S.dims[1],height:S.dims[2],power:S.xISD};
+ const out={...p,profileVersion:FLEET_PROFILE_VERSION,tankContentKg:Math.max(0,S.tankContentT||0)*1000,embarkedSlots:Math.floor(S.slots||0),aviationSize:S.aviation?.usedSize||0,launch:S.launchPotential??p.launch,slidingHatches:S.slidingHatches||0,hatchOpenSeconds:S.slidingHatches?S.hatchOpenSeconds||4:0,hatchCloseSeconds:S.slidingHatches?S.hatchCloseSeconds||4:0,gunArcs:gunPlantArcs(S,S.alphaRate),ionArcs:gunPlantArcs(S,S.ionRate),aaArcs:[...(S.aaArc||[0,0,0,0,0,0])],accel,mglt:Math.round(mglt*10)/10,maxSpeed:accel>0?mglt*MGLT.ms:0,turnRate:accel>0?designTurnRate(S,p.len,planningG):0,width:S.dims[1],height:S.dims[2],power:S.xISD};
  if(ship?._referencePhysicalRevision)out.referencePhysicalRevision={...ship._referencePhysicalRevision};
  {const fields=ship?localFieldsOf(ship,S,out.modules||[]):[];if(fields.length)out.localFields=fields;}
  if(S.craftSystems)out.systems=cleanCraftSystems(S.craftSystems);
@@ -15471,7 +15475,7 @@ function combatFaces(t,from){
  return sum>0?w.map(x=>x/sum):Z.faceShare;
 }
 // v30 The bulk of a hull for estimates of strength (AI, supply): its mass in the measure the earlier structure figure had.
-function hullBulk(p){const kg=p?.propulsion?.massKg;return kg>0?kg/1000*K.hpPerT:Math.max(1,p?.hp||1);}
+function hullBulk(p){const kg=(p?.propulsion?.massKg||0)-(p?.tankContentKg||0)/* less what the tanks hold */;return kg>0?kg/1000*K.hpPerT:Math.max(1,p?.hp||1);}
 // User decision 2026-11-18「Xウィングのシールドは下げる。小型機のジェネレーター出力を頑張っても「数発しか防げないシールド」しか出せないくらいに数値を
 // 調整する」: a craft's generator gives CRAFT_SHIELD.scale of what the ship rule gives for its size (field, recharge and the heat
 // it sheds alike). 「Xウィング対TIEはTIEが後方を取れれば4〜5秒間レーザーをあてつずければシールドが破れて撃墜できる形に」: the X-wing's field

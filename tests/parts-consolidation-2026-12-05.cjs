@@ -166,11 +166,32 @@ test('a gun\'s room under the deck is a cylinder from its underside, of the seat
  const thin=mk(40),T=C.computeStats(thin),cut=C.weaponCapacitors(thin).find(p=>p.weaponId===30);assert.ok(C.partVolume(cut)<cut.gunTrunkVolume*.99,'the hull cuts it');assert.equal(T.chargeInfo[30].trunkError,true);assert.ok(T.warnings.some(w=>w.code==='gun-trunk'));
  assert.throws(()=>C.placePart(mk(160),'gunTrunk',[400,60,0],8),/配置できない部品/);
 });
+// Physics review 2026-12-05 (finding 4): what a tank holds adds weight, not hit points or hull structure. Measured on saved designs
+// (review5/probe-density.txt): without this the Gozanti's hp rose 56 % and its hull's break energy 94 % from the fuel alone.
+test('what the tanks hold weighs but does not make the ship tougher',()=>{
+ const mk=d=>{const s=C.newShip({L:400,W:120,H:60},'Tank');s.parts=[{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[120,30,0],d,length:d},{id:3,k:'laserGas',c:[80,30,0],d:4,length:4}];s.fits=[];s.nextId=100;return s;};
+ const s=mk(10),S=C.computeStats(s),p=C.fleetProfile(S,s.name,s),Vf=C.partVolume(s.parts[1]),Vg=C.partVolume(s.parts[2]),content=Vf*(22.59-.25)+Vg*(22.59-.30);
+ near(S.tankContentT,content,content*1e-9,'the contents: the part density less the tank itself (0.25 and 0.30 t/m³)');near(p.tankContentKg,content*1000,content*1e-6);
+ near(C.hullBulk(p),(p.propulsion.massKg-p.tankContentKg)/1000*.004,1e-9,'the hull\'s bulk is counted without the contents');
+ const big=mk(20),B=C.computeStats(big),dV=C.partVolume(big.parts[1])-Vf;assert.ok(dV>0);
+ // a larger tank: the mass rises by the contents' density; hp rises only by the tank itself less the hull material it displaces (bounded by the old 0.25 t/m³ rule)
+ assert.ok(B.mass-S.mass>dV*20,'mass +'+(B.mass-S.mass)+' for '+dV+' m³');assert.ok(Math.abs(B.hp-S.hp)<=dV*.5*.004,'hp changes by '+(B.hp-S.hp)+', not by the contents ('+dV*22.59*.65*.004+')');
+});
+// Physics review 2026-12-05: a gun standing off (or sunk into) the skin by mountOffset: the cylinder's top is at the skin under the seat
+// (f.p - max(sunk, drop)), not a further mountOffset below it.
+test('the cylinder starts at the skin for a gun with a mount offset',()=>{
+ const run=m=>{const s=C.newShip({L:800,W:300,H:160},'Trunk offset');s.parts=[{id:1,k:'gen',c:[600,80,0],d:20}];s.nextId=100;const skin=C.rayEnv(s,[400,500,0],[0,-1,0],{}).p[1];
+  s.fits=[{id:30,k:'monCal80',p:[400,skin+m,0],n:[0,1,0],a:2,mountOffset:m}];const t=C.weaponCapacitors(s).find(p=>p.weaponId===30);return {skin,top:t.c[1]+t.length/2};};
+ // monCal80 has a turret room that reaches below its mount point: with no offset the cylinder starts at that room's floor
+ const base=run(0),sunk=base.skin-base.top;assert.ok(sunk>=0&&sunk<5,'the turret room\'s depth '+sunk);
+ for(const m of [3,-3]){const r=run(m),want=Math.min(r.skin,r.skin+m-sunk);near(r.top,want,0.05,'offset '+m+': the top is at the skin or the turret room\'s floor, whichever is lower');}
+});
 // Regression review 2026-12-05: the cylinder reads the skin under the seat and the seat's radius, so editing the hull or the mount fields
 // (without moving the gun) must not return the cached cylinders.
 test('the cylinders are recomputed when the hull or the gun\'s mount fields change',()=>{
  const s=C.newShip({L:800,W:300,H:160},'Trunk key');s.parts=[{id:1,k:'gen',c:[600,80,0],d:20}];s.nextId=100;const top=C.rayEnv(s,[400,500,0],[0,-1,0],{});s.fits=[{id:30,k:'monCal80',p:Array.from(top.p),n:[0,1,0],a:2}];
  const a=C.weaponCapacitors(s);assert.equal(C.weaponCapacitors(s),a,'unchanged: the cached list');
  const key=Object.keys(s.hull).find(k=>typeof s.hull[k]==='number');s.hull[key]*=1.01;const b=C.weaponCapacitors(s);assert.notEqual(b,a,'hull edited ('+key+')');
+ {const before=C.weaponCapacitors(s);s.hullSkin={enabled:false,asset:'none'};assert.notEqual(C.weaponCapacitors(s),before,'the detailed skin switched');}
  for(const [k,v] of [['mountMode','support'],['localMount',true],['mountSupport',{lift:2}]]){const before=C.weaponCapacitors(s);s.fits[0][k]=v;assert.notEqual(C.weaponCapacitors(s),before,k);}
 });
