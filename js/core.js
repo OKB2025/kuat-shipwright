@@ -109283,6 +109283,11 @@ function obstSectors(obst,o,f){const P=obstPack(obst),L6=[[],[],[],[],[],[]],[cm
   if(L<=r){for(const l of L6)l.push(ob);continue;}const sr=r/L,th=(cm*Math.sqrt(1-sr*sr)-sm*sr)*L;
   if(vx>=th)L6[0].push(ob);if(-vx>=th)L6[1].push(ob);if(vz>=th)L6[2].push(ob);if(-vz>=th)L6[3].push(ob);if(vy>=th)L6[4].push(ob);if(-vy>=th)L6[5].push(ob);}
  return L6;}
+// E-10 (2026-12-05): a firing ray reaches past the whole ship: its obstacles' and heightfield's extent, not hull.L alone, which for an
+// assembled ship is its main hull (the Lucrehulk's 651 m of 3,234 m, the Munificent's 128 m of 825 m), so rays stopped short of its far side.
+const arcReachCache=new WeakMap();
+function arcReach(ship,hf,obst){let r=arcReachCache.get(obst);if(r!=null)return r;const b=hfBox(hf).slice();for(const ob of obst){const a=ob.sphere?[ob.c[0]-ob.r,ob.c[1]-ob.r,ob.c[2]-ob.r,ob.c[0]+ob.r,ob.c[1]+ob.r,ob.c[2]+ob.r]:ob.b;if(!a)continue;for(let i=0;i<3;i++){b[i]=Math.min(b[i],a[i]);b[i+3]=Math.max(b[i+3],a[i+3]);}}
+ r=Math.max(ship.hull.L,Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2]))*2.2+400;arcReachCache.set(obst,r);return r;}
 function fireArcs(ship, f, hf, obst) {
   if(isTrenchBatteryGroup(f))return trenchGroupFireArcs(ship,f,obst);
   hf = hf || heightfield(ship); obst = obst || obstacles(ship);
@@ -109297,7 +109302,7 @@ function fireArcs(ship, f, hf, obst) {
   // fixed mount does; it was counted like a turret (an X-wing's forward lasers bore 0.56 astern and 1 overhead), so the battle fired them all round.
   {const d0=fitSpec(f);if(d0.craft&&d0.fixed&&!d0.store){const fr0=fitFrameOf(f),r=FITS[f.k]?.asset?(f.assetYaw||0)*Math.PI/180:0,bore=norm(add(mul(fr0.fw,Math.cos(r)),mul(fr0.rt,Math.sin(r))));return SECTORS.map(S=>dot(S.d,bore)>.7?1:0);}}
   const d = fitSpec(f), fr = fitFrameOf(f),port=surfaceBatteryGeometry(f), o = port?port.mouth:d.casemate?casemateMuzzle(f):add(fitOrigin(f), mul(fr.up, d.hm * 0.7));
-  const maxT = ship.hull.L * 2.2 + 400, offs = [-0.55, 0, 0.55], cone = obstSectors(obst, o, f);
+  const maxT = arcReach(ship, hf, obst), offs = [-0.55, 0, 0.55], cone = obstSectors(obst, o, f);
   return SECTORS.map((S, si) => {
     let free = 0;const obst = cone[si];
     for (const a of offs) for (const b of offs) {
@@ -109336,7 +109341,7 @@ function turretClear(ship,f,dir,ctx,posedMuzzles){
   if(authored){const points=posedMuzzles??aimAuthoredTurretAt(authored,dir).muzzles;if(!Array.isArray(points)||points.length!==authored.muzzles.length||!points.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)))return false;starts=points.map(p=>add(p,mul(dir,.02)));}
   else if(isBroadsideBattery(f))starts=broadsideBatteryMuzzles(f).map(p=>add(p,mul(dir,.02)));
   else starts=[add(turretOrigin(f),mul(dir,port?.001:d.casemate?.2:d.r*1.1))];
-  const maxT=ship.hull.L*2.2+400;
+  const maxT=arcReach(ship,ctx.hf,ctx.obst);/* E-10 */
   return starts.every(start=>{
     if(authored||port||f.localMount||d.casemate){
       const c=cache(ship);if(!c.trenchBVH||c.trenchBVHKey!==c.hfKey){const tris=[...hullGeo(ship).tris];for(const p of ship.parts)if(isShapePart(p))for(const n of structTriangles(p))tris.push(n);c.trenchBVH=buildBVH(Float32Array.from(tris));c.trenchBVHKey=c.hfKey;}
@@ -114685,7 +114690,7 @@ function syncTrenchArmament(ship){
  }finally{delete ship._trenchSyncing;}
 }
 function trenchGroupFireArcs(ship,f,obst){
- if(!f.trenchValid||!f.trenchMuzzles?.length)return [0,0,0,0,0,0];const d=FITS[f.k],maxT=ship.hull.L*2.2+400,c=cache(ship);if(!c.trenchBVH||c.trenchBVHKey!==c.hfKey){const tris=[...launcherRecessTriangles(ship,'hull',hullGeo(ship).tris)];for(const p of ship.parts)if(isShapePart(p))for(const n of launcherRecessTriangles(ship,p.id,structTriangles(p)))tris.push(n);c.trenchBVH=buildBVH(Float32Array.from(tris));c.trenchBVHKey=c.hfKey;}obst=obst||obstacles(ship);const offs=[-.55,0,.55];return SECTORS.map(S=>{let free=0;for(const a of offs)for(const b of offs){const dir=norm(add(S.d,add(mul(S.u,a),mul(S.v,b))));for(const m of f.trenchMuzzles){const facing=dot(dir,m.normal);if(facing<0||d.casemate&&(facing<Math.cos(65*Math.PI/180)||Math.abs(dot(dir,[0,1,0]))>Math.sin(20*Math.PI/180)))continue;const start=add(m.p,mul(m.normal,.03));if(rayBVH(c.trenchBVH,start,dir,maxT))continue;if(obst.some(o=>{const h=o.part?rayPart(start,dir,o.part):o.sphere?raySphere(start,dir,o.c,o.r):rayAABB(start,dir,o.b);return h&&h.t<maxT;}))continue;free+=m.weight;}}return clamp(free/9,0,1);});
+ if(!f.trenchValid||!f.trenchMuzzles?.length)return [0,0,0,0,0,0];obst=obst||obstacles(ship);const d=FITS[f.k],maxT=arcReachCache.get(obst)??arcReach(ship,heightfield(ship),obst)/* E-10 */,c=cache(ship);if(!c.trenchBVH||c.trenchBVHKey!==c.hfKey){const tris=[...launcherRecessTriangles(ship,'hull',hullGeo(ship).tris)];for(const p of ship.parts)if(isShapePart(p))for(const n of launcherRecessTriangles(ship,p.id,structTriangles(p)))tris.push(n);c.trenchBVH=buildBVH(Float32Array.from(tris));c.trenchBVHKey=c.hfKey;}obst=obst||obstacles(ship);const offs=[-.55,0,.55];return SECTORS.map(S=>{let free=0;for(const a of offs)for(const b of offs){const dir=norm(add(S.d,add(mul(S.u,a),mul(S.v,b))));for(const m of f.trenchMuzzles){const facing=dot(dir,m.normal);if(facing<0||d.casemate&&(facing<Math.cos(65*Math.PI/180)||Math.abs(dot(dir,[0,1,0]))>Math.sin(20*Math.PI/180)))continue;const start=add(m.p,mul(m.normal,.03));if(rayBVH(c.trenchBVH,start,dir,maxT))continue;if(obst.some(o=>{const h=o.part?rayPart(start,dir,o.part):o.sphere?raySphere(start,dir,o.c,o.r):rayAABB(start,dir,o.b);return h&&h.t<maxT;}))continue;free+=m.weight;}}return clamp(free/9,0,1);});
 }
 function LerpTrenchX(scope,t){return (t.from+t.to)*scope.local.hull.L/2;}
 function trenchChargeCompartments(ship){syncTrenchArmament(ship);return (ship._trenchRows||ship.fits.filter(f=>isTrenchBatteryGroup(f)&&f.trenchCharge).map(f=>f.trenchCharge)).map(row=>{const fits=ship.fits.filter(f=>isTrenchBatteryGroup(f)&&needsCapacitor(f)&&trenchArmamentKey(f.trenchRef)===row.key);if(!fits.length)return null;const id=-9000000000-fits[0].id,parent=ship.parts.find(p=>p.id===fits[0].trenchRef.hostId&&isHullStructure(p)),scope=parent&&{parent},center=parent&&row.localCenter?hullWorldPoint(parent,row.localCenter):row.c,lf=row.localFrame||{fw:[1,0,0],up:[0,1,0],rt:[0,0,1]},boxFrame=parent&&row.localCenter?{fw:trenchArmamentVector(scope,lf.fw),up:trenchArmamentVector(scope,lf.up),rt:trenchArmamentVector(scope,lf.rt)}:row.boxFrame;return {id,k:'capacitor',label:row.ref.side==='port'?'左舷トレンチ充電区画':'右舷トレンチ充電区画',c:center.slice(),d:Math.cbrt(row.volume),boxSize:row.boxSize.slice(),boxFrame,autoFit:false,trenchChargeRow:true,trenchRef:{...fits[0].trenchRef},weaponIds:fits.map(f=>f.id),requiredVolume:row.volume,targetVolume:row.volume,_trenchValid:row.valid,_trenchError:row.error,_allocationReady:false};}).filter(Boolean);}
@@ -124648,10 +124653,10 @@ function manualMissileFire(b,u,t,dt,{aim=null}={}){
 function shipTracked(b,u){const set=new Set();for(const m of b.missiles||[])if(m.from===u.id&&m.shipGuide==='radar'&&!m.unguided&&m.n>0)set.add(m.target);return set;}
 // The heat seeker's pick: within SHIP_MSL_GUIDE.cone of the round's way and SHIP_MSL_GUIDE.heatRange, weighted by heat (mass^(2/3)); for a
 // craft the pick holds with its aspect chance. Returns the unit or null (no lock).
-function heatSeekerPick(b,m,alive,intended){const cue=intended&&!intended.dead?sub(intended.pos,m.pos):null,v=cue&&len(cue)>1?norm(cue)/* 2026-11-24 (physics review) the seeker is cued along the bearing of the target its ship gave it: a cell launcher throws its round up out of the hull, so the round's own heading at launch does not point at it */:len(m.vel)>1?norm(m.vel):m.launchDir||[1,0,0],cands=[];let tot=0;
+function heatSeekerPick(b,m,alive,intended,rand=()=>fleetRandom(b)){const cue=intended&&!intended.dead?sub(intended.pos,m.pos):null,v=cue&&len(cue)>1?norm(cue)/* 2026-11-24 (physics review) the seeker is cued along the bearing of the target its ship gave it: a cell launcher throws its round up out of the hull, so the round's own heading at launch does not point at it */:len(m.vel)>1?norm(m.vel):m.launchDir||[1,0,0],cands=[];let tot=0;
  for(const x of alive){if(x.dead||x.id===m.from)continue;const r=sub(x.pos,m.pos),d=len(r);if(!(d>1)||d>SHIP_MSL_GUIDE.heatRange)continue;if(Math.acos(clamp(dot(v,r)/d,-1,1))>SHIP_MSL_GUIDE.cone*Math.PI/180)continue;const w=Math.pow(Math.max(1,x.p?.propulsion?.massKg||1),2/3);cands.push([x,w]);tot+=w;}
- if(!cands.length)return null;let q=fleetRandom(b)*tot,pick=cands[0][0];for(const [x,w] of cands){q-=w;if(q<=0){pick=x;break;}}
- if(craftUnit(pick)){const f=pick.att?.f||[Math.cos(pick.yaw||0),0,Math.sin(pick.yaw||0)],asp=MISSILE_SEEK.heatBase+(1-MISSILE_SEEK.heatBase)*(1-clamp(dot(f,norm(sub(m.pos,pick.pos))),-1,1))/2;if(fleetRandom(b)>=asp)return null;}
+ if(!cands.length)return null;let q=rand()*tot,pick=cands[0][0];for(const [x,w] of cands){q-=w;if(q<=0){pick=x;break;}}
+ if(craftUnit(pick)){const f=pick.att?.f||[Math.cos(pick.yaw||0),0,Math.sin(pick.yaw||0)],asp=MISSILE_SEEK.heatBase+(1-MISSILE_SEEK.heatBase)*(1-clamp(dot(f,norm(sub(m.pos,pick.pos))),-1,1))/2;if(rand()>=asp)return null;}
  return pick;}
 // Which missile a craft fires now, at what, and how: {kind, target, mode:'heat'|'radar'|'passive'} or null. kinds: the rounds it carries.
 function craftMissileChoice(b,units,u,target,kinds,reach){if(!craftUnit(u))return null;const has=k=>kinds.includes(k),d=x=>len(sub(x.pos,u.pos));
@@ -127680,9 +127685,13 @@ function layoutStats(ship,S){
 // is tested with surface samples pushed slightly outward (into whatever the
 // part rests on). Fittings follow the surface they were mounted on.
 function groundingStats(ship,S){
- const parts=ship.parts.filter(p=>p.id>0),tol=clamp(ship.hull.L*.001,1.5,6),hullOK=!ship.hull.assembly;
+ // E-10 (2026-12-05): the contact tolerance scales with the parts' whole extent, not hull.L alone, which for an assembled ship is its main
+ // hull (the Lucrehulk's 651 m of 3,234 m: 1.5 m where 3.2 m is due).
+ const parts=ship.parts.filter(p=>p.id>0),hullOK=!ship.hull.assembly,raw=new Map(),all=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
+ for(const p of parts){try{const b=partAABB(p),skin=p.k==='engine'&&engineSkinMesh(p);if(skin)for(let i=0;i<3;i++){b[i]=Math.min(b[i],skin.b[i]);b[i+3]=Math.max(b[i+3],skin.b[i+3]);}raw.set(p.id,b);for(let i=0;i<3;i++){all[i]=Math.min(all[i],b[i]);all[i+3]=Math.max(all[i+3],b[i+3]);}}catch(e){}}
+ const extent=raw.size?Math.max(all[3]-all[0],all[4]-all[1],all[5]-all[2]):0,tol=clamp(Math.max(ship.hull.L,extent)*.001,1.5,6);
  const box=new Map(),samples=new Map();
- for(const p of parts){try{const b=partAABB(p),skin=p.k==='engine'&&engineSkinMesh(p);if(skin)for(let i=0;i<3;i++){b[i]=Math.min(b[i],skin.b[i]);b[i+3]=Math.max(b[i+3],skin.b[i+3]);}box.set(p.id,[b[0]-tol,b[1]-tol,b[2]-tol,b[3]+tol,b[4]+tol,b[5]+tol]);}catch(e){}}
+ for(const [id,b] of raw)box.set(id,[b[0]-tol,b[1]-tol,b[2]-tol,b[3]+tol,b[4]+tol,b[5]+tol]);
  const sm=p=>{let a=samples.get(p.id);if(!a){try{a=p.k==='engine'?engineMountSamples(ship,p):surfSamples(p,tol);}catch(e){a=[];}if(p.k!=='engine'&&a.length>180){const k=a.length/180;a=Array.from({length:180},(_,i)=>a[Math.floor(i*k)]);}samples.set(p.id,a);}return a;};
  const safeIn=(p,q)=>{try{return inPart(p,q);}catch(e){return false;}};
  // Hull mesh corners inside a part's padded box catch contact along edges and
@@ -127702,7 +127711,10 @@ function groundingStats(ship,S){
  const touch=(a,b)=>{if(explicit(a)){if(a._placementError)return false;if(structureExplicit(a)&&isShapePart(b))return !b._placementError&&!!contactGraph().adj.get(a.id)?.has(b.id);if(!isShapePart(b)||b.plate||!near(a,b))return false;b._solidCutShip=ship;try{return placementEquipmentContact(ship,a,b).connected;}catch(e){return false;}}/* bounding-box check first (high review M2) *//* equipment touches any structure at its seat (no parent relation) */if(explicit(b)&&isShapePart(a)){if(b._placementError)return false;if(structureExplicit(b))return !!contactGraph().adj.get(b.id)?.has(a.id);if(a.plate)return false;a._solidCutShip=ship;try{return isShapePart(b)?placementContact(ship,b,a).connected:placementEquipmentContact(ship,b,a).connected;}catch(e){return false;}}/* equipment is judged by its mounting contact, never as a solid */if(!near(a,b))return false;if(a.k==='engine'||b.k==='engine'){const engine=a.k==='engine'?a:b,other=engine===a?b:a;return sm(engine).some(q=>nearSolid(other,q));}
  // v24 Two structures touch only where their shapes do, not where their bounding boxes overlap: a thin slab lying
  // inside another structure's box but clear of its shape (a measured layer floating over a tower) is loose.
- if(isShapePart(a)&&isShapePart(b))return sm(a).some(q=>nearSolid(b,q))||sm(b).some(q=>nearSolid(a,q));return true;};
+ if(isShapePart(a)&&isShapePart(b))return sm(a).some(q=>nearSolid(b,q))||sm(b).some(q=>nearSolid(a,q));
+ // E-2 (2026-12-05): a room or fitting with no placement record (an older design) touches where its shape does, as two structures
+ // do: the padded boxes' overlap alone took a part beside a structure's box corner, clear of its shape, as mounted.
+ return sm(a).some(q=>nearSolid(b,q))||sm(b).some(q=>nearSolid(a,q));};
  const grounded=new Set();for(const p of parts)if(touchesHull(p))grounded.add(p.id);
  if(!hullOK&&parts.length){const candidates=parts.filter(p=>!explicit(p)||p.placement.root&&p.placement.parentStructureId==null);if(candidates.length){const big=candidates.reduce((a,b)=>partVolume(b)>partVolume(a)?b:a);grounded.add(big.id);}}
  const engineEntries=engineDriveRoutes(ship).routes.filter(r=>r.ok).flatMap(r=>r.entrySegments||[]);
@@ -130544,7 +130556,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
   solveFitPlacement,acceptFitPlacementResult,refreshFitPlacementAttachments,fitPlacementShapeKey,normalizeFitPlacementMetadata,placementFitContact,rehostFitPlacement,remapFitPlacementCopy,
   combatModuleDamage, convertArmorPlates, PLACEMENT_MODEL_VERSION, PLACEMENT_TOLERANCES,placementCapability,interiorAnchorHostId,clipCompartmentByMesh,clipCompartmentMesh,interiorConnectedSolid,aviationEnvelope,aviationSkinOverlap,interiorEnvelopeHostIds,placementFailureRecord,convertStructToMesh,PLACEMENT_BODY_KEYS,placementDeriveBody,preparePlacementDraft,placementPendingInputKey,placementDraftStatus,authoredStateDrift,AUTHORED_DRIFT_NOISE,AUTHORED_SOLVE_KEYS,placementSinkToSurface,placementSameShape,placementEquipmentContact,placementEquipmentAnyContact,PLACEMENT_FIT_KEEP_CODES,hullMirrorIsWorldMirror,solidCutWorldPieces,sameSolidCut,mergeHullMirrorHalves,solidCutMirrorPartner,solidCutMirrorOf,structuralConnectivity,severingCuts,structuralJoinBoundary,structuralMeshVolume,structuralMaterial,structuralRecordKey,cleanStructuralRecord,STRUCTURAL_RECORD_VERSION,armoredRecordKey,cleanArmoredRecord,ARMORED_RECORD_VERSION,armoredMaterialArea,solidCutScope,setSolidCutScope,solidCutEquipmentHits,placementSeveredByCut,placementLocalParentHash,placementPositionKey,placementCachedGeometryInputCurrent,placementCachedGeometryCurrent,resizeStructureHeightAtContact,solvePlacement,commitPlacement,acceptPlacementResult,placementDiagnostics,placementContact,updatePlacementChildren,refreshPlacementGeometry,solveInteriorPlacement,normalizePlacementMetadata,remapPlacementCopy,placementCopyClosure,removeParts,syncEngineMountSupports,buildEngineMountSupport,engineMountSupportGeometry,engineMountSupportContact,normalizeEngineMountSupport,
   rayEnv, rayPart, rayAABB, raySphere, mountFit, remount, fitFrame, fitOrigin, fitAABB, fitHasPedestal, normalizeFitMount, turretSupportFootprint, turretSupportMassRatio, turretSupportGeometry, fitClash, fireArcs, placePart, placeFit, removeItem, twinOf,
-  hatchGrid, hatchFrame, fillHangars, computeStats, normalizeGroups, GROUP_DEPTH, serialize, deserialize, isTractorControl, PART_ROLE_VERSION, legacyCommsLabel, commsOnlyPart, droidControlPart, occupiedOwner, bodyToWorld, worldToBody, modelSensorPart, modelSensorHitsBox, modelSensorHitsSegment, isFireDirector, fireDirectorTurrets, syncDomeFields, DOME_FIELD, sensorShape, normalizeBatteries, batteryRail, batteryLayout, bakeTrenchBatteries, configureBattery, bakeStructure, bakeAllCuts, bakeTargets, BATTERY_LIMITS, normalizeDecals, decalFrame, decalInstances, DECAL_LIMITS, DECAL_KINDS, buildDesign, profile, simulate,
+  hatchGrid, hatchFrame, fillHangars, computeStats, normalizeGroups, GROUP_DEPTH, serialize, deserialize, isTractorControl, PART_ROLE_VERSION, legacyCommsLabel, commsOnlyPart, droidControlPart, occupiedOwner, bodyToWorld, worldToBody, modelSensorPart, modelSensorHitsBox, modelSensorHitsSegment, arcReach, isFireDirector, fireDirectorTurrets, syncDomeFields, DOME_FIELD, sensorShape, normalizeBatteries, batteryRail, batteryLayout, bakeTrenchBatteries, configureBattery, bakeStructure, bakeAllCuts, bakeTargets, BATTERY_LIMITS, normalizeDecals, decalFrame, decalInstances, DECAL_LIMITS, DECAL_KINDS, buildDesign, profile, simulate,
   clamp, lerp, add, sub, mul, dot, cross, norm, len, mirrorP};
 })();
 if (typeof module !== 'undefined') module.exports = Core;
@@ -133099,13 +133111,17 @@ function peaceMoves(w, dt) {
  // A system is settled when no ship moves: at once if all are on their marks, after a few seconds at rest if some cannot close on theirs.
  for (const [sys, r] of [...w.stir]) { if (w.battles.has(sys)) { w.stir.delete(sys); continue; } const st = peaceTick(w, sys, dt); if (!st || !st.moving && !st.far) { w.stir.delete(sys); continue; } r.still = st.moving ? 0 : r.still + dt; if (r.still > 5) w.stir.delete(sys); }
 }
+// 2026-12-05 M-2: what the fleet battle's guidance rules read (shipTracked, shipTrackKeep): the system's rounds and the clock.
+function missileGuideView(w, sys) { return {get missiles() { return w.missiles.filter(m => m.sys === sys); }, time: w.time}; }
 // One launch (a round or a packet of them) put into a system's flight: the ships' own launches (battleTick) and the flown ship's
 // (pilotMissileFire). aim: the part kind the rounds go for, kept with the range it was taken at (combatBlastAdd).
-function launchRound(w, sys, u, t, packet, aim = null, aimRange = 0) {
- const launch=C.missileLaunchWorld(u,packet,t),native=C.isConcussionLauncher(packet.kind),range=C.missileRange(packet);
- const m={id:'m'+(w.nextId++),side:u.side,sys,from:u.id,target:t.id,n:packet.n,tt:packet.tt,kind:packet.kind,...(packet.torp?{torp:true}:{}),ion:packet.ion,launcher:packet.module,cell:packet.cell,range,traveled:0,pos:launch.origin.slice(),...(()=>{const rd=packet.ion?null:C.roundDesignOfKind(packet.kind,{torp:!!packet.torp,heavy:!!u.p?.modules?.[packet.module]?.heavy});if(!rd)return {vel:scale(launch.axis,220),s:220,life:native?C.missileFlightLife(range,C.roundSpeed(packet))/* physics review 2026-11-19: the life is that of the round's own speed, as in the fleet battle */:45};const v0=C.roundLaunchVelocity(C.launchCarrierVelocity(u),launch.axis)/* 2026-11-27 as in the fleet battle: the ship's velocity plus 200 m/s along the launcher */;return {vel:v0,s:len(v0),rd:C.roundFlightState(rd),hd:norm(launch.axis),...(packet.torp?{inertial:true,torpLen:50}:{}),life:C.roundFlightLife(rd,len(v0),range)};})(),...(native?{launchOrigin:launch.origin.slice(),launchDir:launch.axis.slice(),launchClearance:.35}:{})};
+function launchRound(w, sys, u, t, packet, aim = null, aimRange = 0, mode = null) {
+ // 2026-12-05 M-2: a ship's round carries its guidance (C.shipMissileMode, the fleet battle's rule of 2026-11-24) and the fleet's reach for it:
+ // radar-guided to SHIP_MSL_GUIDE.radarRange, a torpedo (no motor) to 400 km, as shipMissileRelease. The strategic map's rounds had neither.
+ const launch=C.missileLaunchWorld(u,packet,t),native=C.isConcussionLauncher(packet.kind),tl=!!packet.torp,guide=!tl&&mode?mode:null,range=tl?Math.max(C.missileRange(packet),400000):guide==='radar'?Math.max(C.missileRange(packet),C.SHIP_MSL_GUIDE.radarRange):C.missileRange(packet);
+ const m={id:'m'+(w.nextId++),side:u.side,sys,from:u.id,target:t.id,n:packet.n,tt:packet.tt,kind:packet.kind,...(packet.torp?{torp:true}:{}),...(guide?{shipGuide:guide}:{}),ion:packet.ion,launcher:packet.module,cell:packet.cell,range,traveled:0,pos:launch.origin.slice(),...(()=>{const rd=packet.ion?null:C.roundDesignOfKind(packet.kind,{torp:!!packet.torp,heavy:!!u.p?.modules?.[packet.module]?.heavy});if(!rd)return {vel:scale(launch.axis,220),s:220,life:native?C.missileFlightLife(range,C.roundSpeed(packet))/* physics review 2026-11-19: the life is that of the round's own speed, as in the fleet battle */:45};const v0=C.roundLaunchVelocity(C.launchCarrierVelocity(u),launch.axis)/* 2026-11-27 as in the fleet battle: the ship's velocity plus 200 m/s along the launcher */;return {vel:v0,s:len(v0),rd:C.roundFlightState(rd),hd:norm(launch.axis),...(packet.torp?{inertial:true,torpLen:50}:{}),life:C.roundFlightLife(rd,len(v0),range)};})(),...(native?{launchOrigin:launch.origin.slice(),launchDir:launch.axis.slice(),launchClearance:.35}:{})};
  if (aim && aim !== 'auto') { m.aim = aim; if (aimRange > 0) m.aimRange = aimRange; }
- w.missiles.push(m);return m;
+ w.missiles.push(m);if (u._trackKeep) u._trackKeep = null/* M-2: a new round, the slots are shared out again (C.shipTrackKeep), as shipMissileRelease */;return m;
 }
 // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) The flown ship's launchers on the player's order on the strategic map: the trial's
 // launch step (C.fleetMissileStep with the target's distance: reach, reload, cells, power; the crew's share), its rounds put into this
@@ -133115,13 +133131,15 @@ function pilotMissileFire(w, u, t, dt, {aim = null} = {}) {
  const none = reason => ({rounds: [], mode: null, reason});
  if (!u || !t || !alive(u) || !alive(t) || u.out || u.warp || C.hyperspaceCommitted(u.jump)/* as the AI's launches (eligible): not out of action, in hyperspace or committed to a jump (regression review 2026-12-04) */ || t.sys !== u.sys || t.side === u.side || t.warp) return none('none');
  if (!known(w, u.side, t, 4)) return none('unknown');
- const distance = len(sub(t.pos, u.pos));if (distance > C.missileMaxRange(u)) return none('range');
- const packets = C.fleetMissileStep(u, dt, true, {distance: m => m.torp && C.craftUnit(t) ? Infinity/* torpedoes are for ships */ : distance}), crewEff = C.fleetCrewEff(u), rounds = [];
- for (const packet of packets) { const k = C.isConcussionLauncher(packet.kind) ? 1 : crewEff; if (packet.n * k > 0) rounds.push(launchRound(w, u.sys, u, t, {...packet, n: packet.n * k}, aim, distance)); }
- return {rounds, mode: null, reason: rounds.length ? null : 'none'};
+ // 2026-12-05 M-2: the guidance and slots as the trial's (C.manualMissileFire): radar-guided at a ship with a tracking slot free, heat-seeking
+ // within the seeker's reach, none beyond it ('mode', which the trial shows as no slot free).
+ const distance = len(sub(t.pos, u.pos)), craft = C.craftUnit(u), mode = craft ? null : C.shipMissileMode(missileGuideView(w, u.sys), u, t, distance);if (distance > C.missileMaxRange(u)) return {...none('range'), mode};if (!craft && !mode) return {...none('mode'), mode};
+ const packets = C.fleetMissileStep(u, dt, true, {missileMode: craft ? null : m => C.shipMissileModeFor(mode, m, distance), distance: m => m.torp && C.craftUnit(t) ? Infinity/* torpedoes are for ships */ : distance}), crewEff = C.fleetCrewEff(u), rounds = [];
+ for (const packet of packets) { const k = C.isConcussionLauncher(packet.kind) ? 1 : crewEff; if (packet.n * k > 0) rounds.push(launchRound(w, u.sys, u, t, {...packet, n: packet.n * k}, aim, distance, mode)); }
+ return {rounds, mode, reason: rounds.length ? null : 'none'};
 }
 function battleTick(w, sys, dt) {
- const pdStep=pointDefenseStep(w);
+ const pdStep=pointDefenseStep(w),guideView=missileGuideView(w,sys)/* M-2 */;
  const us = systemUnits(w, sys), byId = new Map(us.map(u => [u.id, u])), sysOf = new Map(us.map(u => [u.id, C.fleetSystems(u)]));C.observeMotion(us,dt,w.time);/* v27 evasion counts in the hit chance */
  for(const u of us)if(u.maneuver===undefined)u.maneuver=effectiveOrder(u,w).type==='hold'&&!(len(u.velocity||[0,0,0])>0)?0:1;
  const DMG = RULES.damage, inc = new Map(us.map(u => [u.id, C.combatIncoming()])), plan = groupStations(w, sys, us, byId, sysOf, dt);
@@ -133185,12 +133203,15 @@ function battleTick(w, sys, dt) {
   let t=null;
   if(eligible){const o=effectiveOrder(u,w),want=commandedTarget(w,u,o),reach=C.missileMaxRange(u),missileFoes=us.filter(x=>x.side!==u.side&&!x.warp&&C.fleetEffective(x)/* 2026-12-04 as the guns: a ship without power is still a target */&&known(w,u.side,x,4)&&len(sub(x.pos,u.pos))<=reach);
    t=want&&byId.has(want.id)&&want.side!==u.side&&!want.warp&&known(w,u.side,want,4)&&len(sub(want.pos,u.pos))<=reach?want:forwardTarget(missileFoes,u,u.firingAt);}
-  const packets=C.fleetMissileStep(u,dt,!!t,{distance:m=>!t||m.torp&&C.craftUnit?.(t)?Infinity/* torpedoes are for ships */:len(sub(t.pos,u.pos))});
+  // 2026-12-05 M-2: the fleet battle's guidance (fleetTick): radar at a ship with a tracking slot free (a large missile to 50 km, a cell's small
+  // ones within the seeker's 10 km), heat within 10 km, else the launcher holds. The strategic map threw every launcher at any target in reach.
+  const tD=t?len(sub(t.pos,u.pos)):0,mslMode=t&&!C.craftUnit(u)?C.shipMissileMode(guideView,u,t,tD):null;
+  const packets=C.fleetMissileStep(u,dt,!!t,{missileMode:C.craftUnit(u)?null:m=>C.shipMissileModeFor(mslMode,m,tD),distance:m=>!t||m.torp&&C.craftUnit?.(t)?Infinity/* torpedoes are for ships */:tD});
   if(!t)continue;
   if(!total&&!(u.p.profileVersion>=5)&&(u.pw?.P||0)>0&&C.powerFactor(u,'reactor')>0){u.mslT=(u.mslT||0)-dt;if(u.mslT<=0){u.mslT=20;const n=Math.round((u.p.msl||0)/10),ni=Math.round((u.p.imsl||0)/10);if(n>0)packets.push({n,tt:10,ion:false,kind:'legacy'});if(ni>0)packets.push({n:ni,tt:10,ion:true,kind:'itorp'});}}
   // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) the crew's share counts as in the fleet battle (fleetTick: a concussion launcher is
   // worked by its own gear, every other by its crew). It was left out here, so a short-handed ship's launchers threw full salvoes.
-  for(const packet of packets){const k=C.isConcussionLauncher(packet.kind)?1:C.fleetCrewEff(u);if(packet.n*k>0)launchRound(w,sys,u,t,{...packet,n:packet.n*k});}
+  for(const packet of packets){const k=C.isConcussionLauncher(packet.kind)?1:C.fleetCrewEff(u);if(packet.n*k>0)launchRound(w,sys,u,t,{...packet,n:packet.n*k},null,0,mslMode);}
  }
  // 2026-11-27 user「長距離迎撃に関してはその通りでいい。点防御は点防御で近い目標を勝手に処理する(枠に関係ない)ので撃ち漏らしはその担当になる」: each
  // packet in flight (a single round, or a packet of an older launch) is its own target. A defender's point defence engages, nearest first,
@@ -133203,7 +133224,15 @@ function battleTick(w, sys, dt) {
   let left=Math.max(0,x.p.aaCh??4);const engaged=[];for(const q of near){const need=Math.max(1,Math.ceil(q.m.n/C.AA_CHANNELS.salvo));if(q.r<=C.ANTI_AIR.close){engaged.push({m:q.m,cover:1});continue;}continue/* 2026-11-30 user「近接の自動迎撃の範囲を3kmにして。点防御は自動迎撃のみで」: no tracked interception */;if(!(left>0))continue;const got=Math.min(need,left);left-=got;engaged.push({m:q.m,cover:got/need});}
   {const used=Math.max(0,x.p.aaCh??4)-left;if(used>0){x.aaLeft=Math.max(0,Math.max(1,x.p.aaCh??4)-used);x.aaT=w.time;}}/* the channels taken here are busy for the tick's other anti-air work, as before */for(const e of engaged){let row=pdPlan.get(e.m);if(!row)pdPlan.set(e.m,row=[]);row.push({x,share:1/engaged.length,cover:e.cover});}}
  for (const m of w.missiles) {
-  if (m.sys !== sys || m.n <= 0) continue;const t = byId.get(m.target);if (!t) { m.life = 0; continue; }
+  if (m.sys !== sys || m.n <= 0) continue;let t = byId.get(m.target);if (!t) { m.life = 0; continue; }
+  // 2026-12-05 M-2: a ship's round guided as in the fleet battle (fleetMissilesFly, 2026-11-24): radar-guided while its ship lives and holds a
+  // tracking slot for its target (at a craft it hands over to heat within SHIP_MSL_GUIDE.heatRange); losing it within that reach it turns
+  // heat-seeking, farther out it flies on unguided; heat-seeking, it locks what its seeker picks (C.heatSeekerPick), which may be another ship.
+  if (m.shipGuide && !m.unguided && !m.pdDisabled) {
+   const reachHeat = len(sub(t.pos, m.pos)) <= C.SHIP_MSL_GUIDE.heatRange;
+   if (m.shipGuide === 'radar') { const L = byId.get(m.from); if (!L || !alive(L) || !(C.shipTrackSlots(L) > 0) || !C.shipTrackKeep(guideView, L).has(m.target)) { if (reachHeat) { m.shipGuide = 'heat'; m.heatPicked = false; } else m.unguided = true; } else if (C.craftUnit(t) && reachHeat) { m.shipGuide = 'heat'; m.heatPicked = false; } }
+   if (m.shipGuide === 'heat' && !m.heatPicked && !m.unguided) { m.heatPicked = true; const pick = C.heatSeekerPick(guideView, m, us.filter(alive), t, w.rand); if (!pick) m.unguided = true; else if (pick.id !== m.target) { m.target = pick.id; t = pick; } }
+  }
   m.range=Number.isFinite(m.range)&&m.range>0?m.range:C.missileRange(m);m.traveled=Math.max(0,m.traveled||0);
   if(!(m.life>0)||m.traveled>=m.range){m.life=0;m.n=0;continue;}
   const from=m.pos,flightDt=Math.min(dt,m.life);if(!m.pdDisabled){if(m.rd&&!m.top)C.roundThrustStep(m,flightDt)/* 2026-11-27 a designed round, as in the fleet battle */;else m.s=m.top?m.top:Math.min(C.roundSpeed(m),m.s+650*flightDt);}/* 2026-11-27 a round whose propellant point defence blew coasts at its speed (user「推進剤が爆発して弾頭だけ飛んでくる」) */;

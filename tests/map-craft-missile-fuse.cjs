@@ -11,8 +11,8 @@ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');
 const XP=(()=>{const s=C.buildDesign('craft_xwing'),S=C.computeStats(s);return copy(C.fleetProfile(S,s.name,s));})();
 // An Arquitens and an X-wing in one system, both holding fire; one missile from the Arquitens set to fly at the X-wing from +x (from behind:
 // the X-wing's nose points to -x), `miss` metres off its centre. face: the X-wing's field towards the round (1) or away from it (-1).
-function shot(miss,{straight=false,face=1,shieldUp=true}={}){
- const A=copy(D.arquitens),w=R.createWorld({region:'kuat',seed:5,sensors:false,designs:[{key:'a',name:'A',p:A.p,info:A.info},{key:'x',name:'X',p:copy(XP)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'x',air:[],ground:[],troops:0}]]});
+function shot(miss,{straight=false,face=1,shieldUp=true,seed=5}={}){
+ const A=copy(D.arquitens),w=R.createWorld({region:'kuat',seed,sensors:false,designs:[{key:'a',name:'A',p:A.p,info:A.info},{key:'x',name:'X',p:copy(XP)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'x',air:[],ground:[],troops:0}]]});
  const [u,e]=[...w.units.values()],home=w.sector.systems.findIndex(s=>s.gal==='kuat');
  for(const [U,pos] of [[u,[0,0,0]],[e,[5000,0,0]]]){const G=[...w.groups.values()].find(q=>q.units.includes(U.id));G.sys=home;G.transit=null;G.inbound=null;G.order={type:'hold'};Object.assign(U,{sys:home,pos,velocity:[0,0,0],warp:null,jump:null,yaw:0});}
  e.order={...e.order,fire:false};u.order={...u.order,fire:false};for(let i=0;i<4;i++)R.tick(w,.25);u.manual=true;
@@ -37,8 +37,15 @@ test('strategic map: a round flying straight past 50 m or 20 m off a craft misse
 });
 test('strategic map: the burst beside a craft is taken by its field where the field faces it, as in the fleet battle (it struck the craft)',()=>{
  const towards=shot(5);assert.equal(towards.hit,1);assert.equal(towards.dead,false,'the field faces the round');assert.equal(towards.secHit,false);assert.ok(towards.fieldTook>0);
- const away=shot(5,{face:-1});assert.equal(away.dead,true,'the field faces away: the burst comes through');
- const down=shot(5,{shieldUp:false});assert.equal(down.dead,true,'no field');
+ // 2026-12-05 (M-2, test code changed): a burst that the field lets through strikes by the battle's damage draw (combatBlast: a round
+ // scaled by the map's damage, 0.7, is a whole one with that chance), so one world's draw does not settle it. Since M-2 the map's heat
+ // seeker draws from the world's random stream as the fleet battle's does, and seed 5's draw now spares the craft. The rule checked is
+ // unchanged: through a field facing away or with none, the field takes nothing and the burst wrecks the craft in some of a few worlds;
+ // a field facing the round never lets it.
+ const away=shot(5,{face:-1});assert.equal(away.hit,1);assert.ok(!(away.fieldTook>1e-9),'the field faces away: it takes nothing');
+ const down=shot(5,{shieldUp:false});assert.equal(down.hit,1);
+ const kills=o=>[1,2,3,4,5,6,7,8].filter(seed=>shot(5,{...o,seed}).dead).length;
+ assert.ok(kills({face:-1})>0,'the field faces away: the burst comes through');assert.ok(kills({shieldUp:false})>0,'no field');assert.equal(kills({}),0,'the field faces it: never');
 });
 test('the fleet battle and the strategic map call the same rule',()=>{
  const fly=core.slice(core.indexOf('function fleetMissilesFly('),core.indexOf('function fleetMissilesFly(')+20000),map=core.slice(core.indexOf('function battleTick('));
