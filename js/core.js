@@ -2525,7 +2525,7 @@ for(const [k,name,role,col] of [['podBridge','艦橋ポッド','bridge',[172,223
    fire control and navigation computers (user: 「2コ飛行隊の同時管制能力と艦橋の構造物内部空間を射撃管制装置と航法計算装置系をつけこれ一個で指揮統制が可能な形に」) */
 /* rooms: compartments the body keeps inside itself, as a command pod keeps its command room (user 2026-11-23「内装で実際に中身に区画が出来るようにして」):
    at and size are fractions of the body's box along its length, height and width */
-const BRIDGE_BODY_COMMAND={isd_bridge:{role:'bridge',at:[.5,-.0374,0],airSquadrons:2,fireControl:true,navigation:true,rooms:[{k:'firecontrol',label:'艦橋・射撃管制区画',at:[.08,-.05,-.12],size:[.26,.18,.16]},{k:'navComputer',label:'艦橋・航法計算区画',at:[.08,-.05,.12],size:[.26,.18,.16]}]},isdh_bridge:{role:'bridge',at:[.5,-.025,0]},ven_bridge_stbd:{role:'bridge',at:[.5,-.207,0]},ven_bridge_port:{role:'air',at:[.5,-.207,0]}};
+const BRIDGE_BODY_COMMAND={isd_bridge:{role:'bridge',at:[.5,-.0374,0],airSquadrons:2,fireControl:true,navigation:true,rooms:[{k:'firecontrol',label:'艦橋・射撃管制区画',at:[.08,-.05,-.12],size:[.26,.18,.16]},{k:'navComputer',label:'艦橋・航法計算区画',at:[.08,-.05,.12],size:[.26,.18,.16]}]},isdh_bridge:{role:'bridge',at:[.5,-.025,0]}}/* 2026-12-05 (user「ヴェネターの艦橋パーツも使ってないので破棄して」): the Venator's two bridge bodies (ven_bridge_stbd, ven_bridge_port) are retired */;
 function isTractorControl(p){return !!p&&p.k==='sensor'&&(EQUIPMENT[p.equipmentId]?.tractorControl===true||/^isd_tractor_/.test(p.skinAsset||''));}
 // E-11 (2026-12-05) What a sensor or a command room does is a mark on the part, set by the designer, not its name (a name is the
 // designer's free text: a tractor-beam controller renamed counted as a targeting sensor in battle, and any command room named
@@ -4855,6 +4855,11 @@ function deserialize(o,internalOptions=null){
   {const RETIRED={exe_bridge:['isd_bridge','isdBridge'],isdh_bridge:['isd_bridge','isdBridge'],exe_sensor_port:['isd_sensor_port','isdSensor'],exe_sensor_stbd:['isd_sensor_stbd','isdSensor'],isdh_sensor_port:['isd_sensor_port','isdSensor'],isdh_sensor_stbd:['isd_sensor_stbd','isdSensor'],isdh_mast:['isd_tractor_i','isdTractorI'],isd_mast:['isd_tractor_i','isdTractorI']};
    if(Array.isArray(o?.parts)&&o.parts.some(p=>Object.hasOwn(RETIRED,p?.skinAsset||'')))o={...o,parts:o.parts.map(p=>{const r=RETIRED[p?.skinAsset];if(!r)return p;const [k,id]=r,e=equipmentOptions(id);
     if(e.k==='struct')return {...p,skinAsset:k,equipmentId:id,s:e.s.slice(),label:e.label};const a=REFERENCE_ASSETS[k];return {...p,skinAsset:k,equipmentId:id,skinSize:a.size.slice(),d:Math.max(...a.size),label:e.label};})};}
+  // 2026-12-05 (user「ヴェネターの艦橋パーツも使ってないので破棄して」): a saved Venator bridge body (分散式艦橋航空・航行) keeps its place,
+  // size and name as a plain box structure, with no model and no command of its own. A design whose only bridge it was shows no
+  // command post until the designer places another (it is not turned into the Imperial bridge, which is several times its size).
+  {const RETIRED_VEN=new Set(['ven_bridge_port','ven_bridge_stbd','venAirBridge','venNavBridge']),hit=p=>RETIRED_VEN.has(p?.skinAsset)||RETIRED_VEN.has(p?.equipmentId);
+   if(Array.isArray(o?.parts)&&o.parts.some(hit))o={...o,parts:o.parts.map(p=>{if(!hit(p))return p;const q={...p,form:'box'};delete q.skinAsset;delete q.equipmentId;return q;})};}
   o=migrateRetiredRepulsorlift(o);o=migrateRetiredHabitatRefs(migrateRetiredRadiators(migratePropulsionDistribution(migrateWeaponDesign(migrateAeroParts(migrateExternalDissipators(o))))));
   const s=v3Deserialize(o),finite=(v,lo,hi,d)=>Number.isFinite(v)?clamp(v,lo,hi):d;
   // 2026-11-24 an angle outside ±180 is the same pose turned once more, so it wraps rather than clamps (the user's BTL-A4 remodel
@@ -6298,7 +6303,9 @@ function fitSpec(f){f=migrateWeaponFit(f);let d=FITS[f.k];if(f.oneRound===true&&
 // in data/reference.js, byte for byte, so the archived publications that hash that file still verify; the
 // game no longer offers or draws them (saved parts load as the Imperial bridge and domes).
 // v24 Also retired: the unused hammerhead ISD-I bridge, domes and antenna (isdh_*), merged into the Imperial set.
-const RETIRED_REFERENCE_ASSETS=Object.freeze(['exe_bridge','exe_sensor_port','exe_sensor_stbd','isdh_bridge','isdh_sensor_port','isdh_sensor_stbd','isdh_mast']);
+// 2026-12-05 (user「ヴェネターの艦橋パーツも使ってないので破棄して」): the Venator's two bridge bodies (ven_bridge_port, ven_bridge_stbd) are retired the same way.
+// The game no longer offers or draws them; a saved one loads as a plain box (deserialize).
+const RETIRED_REFERENCE_ASSETS=Object.freeze(['exe_bridge','exe_sensor_port','exe_sensor_stbd','isdh_bridge','isdh_sensor_port','isdh_sensor_stbd','isdh_mast','ven_bridge_port','ven_bridge_stbd']);
 const REFERENCE_ASSETS=Object.fromEntries(Object.entries(YardReferenceData.assets).filter(([id])=>!RETIRED_REFERENCE_ASSETS.includes(id)));
 // The supplied turret uses its authored turntable origin and floor as the mount.
 // The small dual-purpose turret is drawn procedurally. Its footprint keeps the bounds of the supplied model it
@@ -6635,8 +6642,8 @@ const EQUIPMENT = {
  // v24 One set of Imperial-class command equipment (the user's names). The second, unused set from the
  // hammerhead ISD-I model (isdh_*) is retired and loads as these (see RETIRED_EQUIPMENT_ASSETS).
  isdBridge:{name:'大型統合艦橋',k:'struct',group:'bridge',assets:['isd_bridge'],oldNames:['インペリアル級 艦橋本体','インペリアルI級 艦橋本体（ハンマーヘッド）','エグゼクター級 艦橋本体']},
- venAirBridge:{name:'分散式艦橋航空',k:'struct',group:'bridge',assets:['ven_bridge_port'],mirror:'venNavBridge',oldNames:['ヴェネター 航空指揮艦橋本体']},
- venNavBridge:{name:'分散式艦橋航行',k:'struct',group:'bridge',assets:['ven_bridge_stbd'],mirror:'venAirBridge',oldNames:['ヴェネター 航行艦橋本体']},
+ // 2026-12-05 (user「ヴェネターの艦橋パーツも使ってないので破棄して」): the Venator's two bridges (分散式艦橋航空 venAirBridge, 分散式艦橋航行 venNavBridge) are retired; no
+ // example or other part used them. A saved one loads as a plain box (deserialize).
  isdSensor:{name:'ISD-72x複合センサドーム',k:'sensor',group:'support',assets:['isd_sensor_port','isd_sensor_stbd'],oldNames:['ISD 球形センサー','インペリアルI級 標的追跡ドーム']},
  // 2026-11-23 The centre antenna over an Imperial bridge is a tractor beam control unit, not a communications mast (user:
  // 「中央のアンテナは通信システムではなくトラクタービーム管制装置」), in the shapes of the user's Imperial I and II remodels.
