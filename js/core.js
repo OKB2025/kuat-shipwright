@@ -264,7 +264,8 @@ const COST_LIST=Object.freeze({hull:0.6,armor:30}),COST_SCALE=0.7705653,COST_HUL
 /* model 21 (2026-12-05): parts consolidation (docs/parts-consolidation-2026-12-05.md) — the reactor's three densities and their prices (P-4), the merged parts' prices, ships' systems: a saved price (an embarked craft's priceVersion) is made again (save-format review 2026-12-05) */
 /* 22 (2026-12-05, additional review): tanks weigh their contents, so the repulsorlift's price (by the ship's mass) changes; stored craft prices are remade. */
 /* 23 (2026-12-05): guns under 2.5 TT a volley no longer pay for a room inside. */
-const COST_MODEL=Object.freeze({version:24/* 24 (2026-12-05): a ball turret no longer pays for a room inside */,scale:COST_SCALE,hullArmor:COST_HULL_ARMOR,hull:COST_LIST.hull*COST_SCALE*COST_HULL_ARMOR,armor:COST_LIST.armor*COST_SCALE*COST_HULL_ARMOR,wingInstall:1800,wingArea:18});
+/* 24 (2026-12-05): a ball turret no longer pays for a room inside. The number stays right after `version:`: tests/fleet-cost-refresh.cjs reads it from this line. */
+const COST_MODEL=Object.freeze({version:24,scale:COST_SCALE,hullArmor:COST_HULL_ARMOR,hull:COST_LIST.hull*COST_SCALE*COST_HULL_ARMOR,armor:COST_LIST.armor*COST_SCALE*COST_HULL_ARMOR,wingInstall:1800,wingArea:18});
 const costRate=k=>COST_MODEL.scale*(k==='hull'||k==='armor'?COST_MODEL.hullArmor:1);
 const COST_INSTALL=Object.freeze({gen:18000,aux:6000,engine:7500,hyper:18438,shield:12000,localShield:4000,localField:4000,fuel:2000,battery:2500,powerBus:2500,inertial:7000,integrity:4000,repulsor:3500,sensor:3000,scanner:4000,firecontrol:6000,cockpit:6000,astromech:6000,droidbrain:5000,automation:6000,command:8000,lifeSupport:2500,ejectSeat:1500,navComputer:4500,targetComputer:4000,maneuver:3000,laserGas:2000,landingGear:2500,habitat:2000});
 const COST_MOUNT_INSTALL=Object.freeze({claser:3500,claserL:3000,claserH:5000,cion:4500,cturret:4500,ctorp:5500,cmsl:4000,cbomb:3500,cpylon:1250,cdrop:800,weapon:750,command:1500});
@@ -26664,19 +26665,23 @@ function supplyNeeds(w, u, ln) {
  out.total = out.ammo + out.gas + out.craft + out.hull + out.mods + out.parts + out.plate + out.crew + out.thermal;if (out.total < .5 && !(out.gas > 0)/* gas is asked for however little: without it no gun fires */) out.total = 0;
  return out;
 }
-// t tonnes handed to a ship: crew, missiles, laser gas (2026-12-05), craft, then repairs.
+// t tonnes handed to a ship: crew, missiles, craft, then repairs; laser gas (2026-12-05) takes its share by weight beside them.
 function supplyGive(w, u, nd, t) {
  if (!(t > 0)) return;const p = u.p, mods = p.modules || [];
  const use = (want, f) => { if (!(want > 0) || !(t > 0)) return; const k = Math.min(1, t / want); t -= want * k; f(k); };
+ // 2026-12-05 additional review: gas weighs far more than the other needs (hundreds or thousands of tonnes against tens), so handed out in turn it
+ // would hold every repair back until the tanks were full. It takes its share of what arrives by weight (gas / total); the rest goes down the
+ // list as before, and what the list leaves over goes to the gas too.
+ let gasGot = 0;if (nd.gas > 0 && nd.total > 0) { gasGot = Math.min(nd.gas, t * nd.gas / nd.total); t -= gasGot; }
  use(nd.crew, k => { const cm = p.crewMax ?? p.crewNeed ?? 0; u.crew = Math.min(cm, u.crew + Math.max(0, cm - u.crew) * k); if (u.crewIn) u.crewIn = u.crewIn.map(v => v + (1 - v) * k); /* replacements man the emptied compartments again */ });
  use(nd.ammo, k => { for (let i = 0; i < mods.length; i++) if (mods[i].k === 'launcher' && u.mods[i] > 0) u.ammo[i] = Math.min(mods[i].stock || 0, u.ammo[i] + Math.max(0, (mods[i].stock || 0) - u.ammo[i]) * k); });
- use(nd.gas, k => C.laserGasRefill(u, k));
  use(nd.craft, k => { for (const sid of u.squads) { const q = w.squads.get(sid); if (!q || q.followSplit || q.followParent || !(q.n0 > 0) || (q.state !== 'docked' && q.state !== 'lost')) continue; squadSlots(q); q.rep = (q.rep || 0) + Math.max(0, q.n0 - q.n - (q.rep || 0)) * k; const add = Math.min(q.n0 - q.n, Math.floor(q.rep + .002)); if (add > 0) { q.n += add; q.rep = Math.max(0, q.rep - add); squadSlots(q); } if (q.n >= q.n0) q.rep = 0; if (q.state === 'lost' && q.n >= 1) { q.state = 'docked'; q.sys = u.sys; q.pos = [...u.pos]; q.t = RULES.craftRearm; } } });
  use(nd.mods, k => { for (let i = 0; i < mods.length; i++) { const v = u.mods[i]; if (v > 0 && v < 1 && !u.secLost.includes(u.secOf[i])) u.mods[i] = Math.min(1, v + (1 - v) * k); } });
  use(nd.thermal,k=>C.shipHeatRepairProgress(u,k));
  use(nd.hull, k => { let hp = 0; for (let i = 0; i < u.sec.length; i++) { const x = u.sec[i]; if (!u.secLost.includes(i)) x.s = Math.min(x.max, Math.max(0, x.s) + (x.max - Math.max(0, x.s)) * k); hp += Math.max(0, x.s); } });
  use(nd.plate, k => { const Z = C.combatZones(p, u.sec.length);let a = 0, s = 0; for (let z = 0; z < u.zi.length; z++) { if (u.zi[z] < 1) u.zi[z] = Math.min(1, u.zi[z] + (1 - u.zi[z]) * k); a += Z.A[z] || 0; s += (Z.A[z] || 0) * u.zi[z]; } u.armor = a > 0 ? s / a : 1; });
  use(nd.parts, k => { for (let i = 0; i < mods.length; i++) if (u.mods[i] <= 0 && mods[i].k !== 'hull' && !u.secLost.includes(u.secOf[i])) u.mods[i] = Math.max(.02, k); });
+ if (nd.gas > 0) { const more = Math.min(nd.gas - gasGot, Math.max(0, t)); gasGot += more; t -= more; if (gasGot > 0) C.laserGasRefill(u, gasGot / nd.gas); }
  // A disabled ship whose power, bridge and crew are restored is back in the fight.
  if (u.out) {C.syncPowerLossDisabled(u);const why = C.fleetOutReason(u);
   if (!why) { u.out = null; u.fall = null; u.order = {...u.order, type: 'group'}; blog(w, u.sys, `${u.name}：修理を終えて戦列に復帰`, u); event(w, `${u.name} が修理を終えて戦列に復帰`, {side: u.side, sys: u.sys}); } }

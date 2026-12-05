@@ -242,6 +242,12 @@ test('the supply line carries laser gas: a ship short of gas asks for its weight
  assert.equal(R.supplyNeeds(w,u,null).gas,0,'never fired: full');
  u.laserGas=g/4;u.gasOutPending=true;const nd=R.supplyNeeds(w,u,null),want=g*.75*rate/C.LASER_GAS_TT_M3*(22.59-.30);
  near(nd.gas,want,1e-9,'three quarters of the gas, as volume at the gas\'s energy density, at what a tank\'s contents weigh');assert.ok(nd.total>=nd.gas&&nd.total>0,'asked for however little');
- const other=nd.total-nd.gas;R.supplyGive(w,u,nd,nd.ammo+nd.gas/2);near(u.laserGas,g/4+g*.75/2,1e-9,'half the gas asked for arrives after the missiles');assert.equal(u.gasOutPending,undefined);
- const nd2=R.supplyNeeds(w,u,null);R.supplyGive(w,u,nd2,nd2.total+1);near(u.laserGas,g,1e-9,'full again');assert.equal(R.supplyNeeds(w,u,null).gas,0);assert.ok(other>=0);
+ assert.equal(nd.total,nd.gas,'nothing else is short on this ship');R.supplyGive(w,u,nd,nd.gas/2);near(u.laserGas,g/4+g*.75/2,1e-9,'half the gas asked for arrives');assert.equal(u.gasOutPending,undefined);
+ // additional review 2026-12-05: gas takes its share by weight, so a repair is not held back until the tanks are full
+ {const i=u.sec.findIndex((x,j)=>!u.secLost.includes(j)&&x.max>0),x=u.sec[i];x.s=x.max/2;u.laserGas=g/4;const n=R.supplyNeeds(w,u,null);assert.ok(n.hull>0&&n.gas>0);const s0=x.s,g0=u.laserGas;
+  R.supplyGive(w,u,n,n.total/4);assert.ok(x.s>s0,'the hull is repaired while the gas is still short');near(u.laserGas,g0+(g-g0)/4,1e-6,'the gas gets a quarter of its need from a quarter of the total');
+  near((x.s-s0)/(x.max-s0),.25,1e-6,'and the hull a quarter of its');x.s=x.max;}
+ // a refill by a small share may stop an ulp short of full: that dust is no need (additional review)
+ u.laserGas=g*(1-1e-12);assert.equal(R.supplyNeeds(w,u,null).gas,0);
+ u.laserGas=g/4;const nd2=R.supplyNeeds(w,u,null);R.supplyGive(w,u,nd2,nd2.total+1);near(u.laserGas,g,1e-9,'full again');assert.equal(R.supplyNeeds(w,u,null).gas,0);
 });
