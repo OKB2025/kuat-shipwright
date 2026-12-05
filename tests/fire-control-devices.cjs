@@ -59,6 +59,10 @@ test('射撃管制装置（ISD 型）: the shape of structure #670, one size, 3 
  for(const key of ['imperial','imperial2']){
   const raw=C.deserialize(JSON.parse(vm.runInContext('USER_EXAMPLES.'+key,context))),was=raw.parts.find(p=>p.id===670),s=C.buildDesign(key),p=s.parts.find(q=>q.id===670);
   assert.equal(s.parts.length,raw.parts.length,'no part added or taken');assert.equal(p.k,'struct');assert.equal(p.form,'reference');assert.equal(p.equipmentId,'isdFireDirector');assert.equal(p.skinAsset,'isd_fire_director');assert.equal(p.mesh,undefined);
+  // E-14 (2026-12-05): an exterior device, as the CR-90's radar: its inside is no hull space; the mark comes with the kind, a saved part without it takes it on load
+  assert.equal(p.exterior,true);assert.equal(C.equipmentOptions('isdFireDirector').exterior,true);
+  {const o=copy(C.serialize(s));delete o.parts.find(x=>x.id===670).exterior;const t=C.deserialize(o);assert.equal(t.parts.find(x=>x.id===670).exterior,true,'taken on load');}
+  {const b=C.partAABB(p),q=[0,1,2].map(i=>(b[i]+b[i+3])/2);if(C.inPart?C.inPart(p,q)!==false:true)assert.equal(C.insideOriginalEnvelope(s,q),false,'the device\'s middle is not hull space');}
   for(let i=0;i<3;i++){assert.ok(Math.abs(p.c[i]-was.c[i])<1e-9);assert.ok(Math.abs(p.s[i]-was.s[i])<1e-9,`size ${i}: ${p.s[i]} vs ${was.s[i]}`);}
   // the asset is the structure's own mesh: every vertex of the structure is a vertex of the asset's collider (to the packing's 1e-4 m), and the two have the same bounds and volume
   const sc=[was.s[0],was.s[2],was.s[1]],W=was.mesh.v.map(v=>C.worldStruct(was,v.map((x,i)=>x*sc[i]))),T=[];for(let i=0;i<a.collider.length;i+=3)T.push([0,1,2].map(k=>a.c[k]+a.collider[i+k]*a.size[k]));

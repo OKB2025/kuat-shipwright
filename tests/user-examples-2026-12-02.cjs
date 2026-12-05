@@ -55,6 +55,9 @@ test('all eighteen, every field: the stored example differs from the user\'s fil
   for(const f of new Set([...Object.keys(own),...Object.keys(stored)])){if(f==='parts'||f==='fits')continue;const o=walk(own[f],stored[f],f,[]);if(!o.length)continue;
    if(f==='shieldTarget')assert.ok(own[f]===undefined&&stored[f]===1,key+': shieldTarget');
    else if(f==='hatches')assert.ok(o.every(([p,a,b])=>/^hatches\.\d+\.id$/.test(p)&&Number.isInteger(a)&&Number.isInteger(b)),key+': hatches differ beyond their ids: '+o[0][0]);
+   // 2026-12-05 (E-11: what a sensor is for and whether a command room is the droid computer are marks on the part, not read from its
+   // name) the load step writes the marks' version; the user's files predate it.
+   else if(f==='partRoleVersion')assert.ok(own[f]===undefined&&stored[f]===C.PART_ROLE_VERSION,key+': partRoleVersion');
    else assert.ok(['armoredMaterial','structuralMaterial','nextId'].includes(f),`${key}: ${f} differs (${o[0][0]})`);}
   // 2026-12-04 (user: the ISD-72x's local field generator comes with the dome, at half size) the generator at each ISD-72x's root is
   // derived on load (syncDomeFields): the user's generator under a dome is adopted and resized, a missing one is added. Those parts are
@@ -75,6 +78,10 @@ test('all eighteen, every field: the stored example differs from the user\'s fil
     else if(list==='parts'&&(f==='yaw'||f==='offsetX'||f==='offsetZ'))assert.ok(p[f]===undefined&&q[f]===0,at);
     else if(list==='parts'&&f==='loft')assert.ok(near(o,1e-12),at);
     else if(list==='fits'&&(f==='base'||f==='low'||f==='mountSupport'))assert.ok(near(o,1e-3),at+': '+o.find(([,a,b])=>!(Math.abs(a-b)<=1e-3))?.[0]);
+    // 2026-12-05 (E-11) a file without the marks' version gets them from the old name rule, once: comms on a sensor whose name says
+    // communications only (the two ISDs' #106), droidControl on a command room named for the droid computer (none of the eighteen).
+    else if(list==='parts'&&f==='comms')assert.ok(p[f]===undefined&&q[f]===true&&(q.k==='sensor'||q.k==='scanner')&&C.legacyCommsLabel(q.label),at);
+    else if(list==='parts'&&f==='droidControl')assert.ok(p[f]===undefined&&q[f]===true&&q.k==='command'&&/ドロイド制御/.test(q.label||''),at);
     else if(list==='fits'&&(f==='tilt'||f==='localMount'))assert.ok(empty(p[f])&&q[f]===undefined,at+': a pose was dropped');
     else assert.fail(at+' differs');}});}}
 });

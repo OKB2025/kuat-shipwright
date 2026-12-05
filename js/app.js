@@ -6585,9 +6585,13 @@ function wingControls(p){
   if(p.form!=='mesh')h+=`<button type="button" class="btn sm" data-meshconvert>翼の形を頂点編集できる形に変換</button>`;
   return h+`<p class="note">翼の形は「編集」タブの頂点編集で変えられます。蓄電池や構造維持装置などは翼内に配置できます。</p></div>`;
 }
+// E-11 (2026-12-05) what the part does is set here, not by its name: communications gear (no sensing, no tracking channel) and a
+// droid control computer (it directs squadrons by its volume) are marks on the part.
 function sensorBandControls(p){
+  if(p.k==='command')return `<div class="pgroup"><h4>指揮区画の働き</h4>${seg('cmdrole',[['crew','指揮室'],['droid','ドロイド制御コンピューター']],p.droidControl===true?'droid':'crew')}<p class="note">ドロイド制御コンピューターは、容積に応じて多くの航空隊を管制します（名前では決まりません）。</p></div>`;
   if(p.k!=='sensor'&&p.k!=='scanner')return '';
-  return `<div class="pgroup"><h4>センサーの帯域</h4>${seg('sensband',Object.entries(C.SENSOR_BANDS),p.band||'multi')}<p class="note">多帯域は全帯域に広く、専用センサーはその帯域に強く働きます。ニュートリノは受動センサーだけが捉え、能動センサー（レーダー）は反射断面で探知します。</p></div>`;
+  const use=C.isTractorControl(p)?'':`<div class="pgroup"><h4>センサーの働き</h4>${seg('sensuse',[['track','索敵・追跡'],['comms','通信のみ']],p.comms===true?'comms':'track')}<p class="note">通信のみの機器は、探知・追跡（迎撃の管制枠）に数えません。航空隊の管制には数えます（名前では決まりません）。</p></div>`;
+  return use+`<div class="pgroup"><h4>センサーの帯域</h4>${seg('sensband',Object.entries(C.SENSOR_BANDS),p.band||'multi')}<p class="note">多帯域は全帯域に広く、専用センサーはその帯域に強く働きます。ニュートリノは受動センサーだけが捉え、能動センサー（レーダー）は反射断面で探知します。</p></div>`;
 }
 // The designer's signature figures (heat card): what the ship radiates at the chosen load, by band (SENS-001),
 // with the S-foils stowed if it has any, and its sensor suite (SENS-002).
@@ -6657,6 +6661,8 @@ function bindWing(){
     }
     if(d.foilaxis){mutate('Sフォイルの回転軸',()=>editSel(p=>{if(C.isFoil(p))p.wing.axis=d.foilaxis;}),'parts');refreshFoilEditor();renderPanel();return;}
     if(d.foilview){foilPreview(d.foilview==='stow');renderPanel();return;}
+    if(d.sensuse){mutate('センサーの働き',()=>editSel(p=>{if((p.k==='sensor'||p.k==='scanner')&&!C.isTractorControl(p)){if(d.sensuse==='comms')p.comms=true;else delete p.comms;}}),'parts');renderPanel();return;}
+    if(d.cmdrole){mutate('指揮区画の働き',()=>editSel(p=>{if(p.k==='command'){if(d.cmdrole==='droid')p.droidControl=true;else delete p.droidControl;}}),'parts');renderPanel();return;}
     if(d.sensband){mutate('センサーの帯域',()=>editSel(p=>{if(p.k==='sensor'||p.k==='scanner'){if(d.sensband==='multi')delete p.band;else p.band=d.sensband;}}),'parts');renderPanel();return;}
   });
   $('#panel').addEventListener('keydown',e=>{
