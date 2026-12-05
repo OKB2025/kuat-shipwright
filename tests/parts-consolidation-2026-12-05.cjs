@@ -174,6 +174,9 @@ test('a gun under 2.5 TT a volley takes no room inside the ship',()=>{
  for(const k of ['single200','twin200','quad200','single6MT','twin500MT','quad500MT']){const s=mk(k),f=s.fits[0],d=C.fitSpec(f);assert.ok(Math.max(d.tt||0,d.ion||0)<2.5,k+' is under the line');assert.equal(C.gunRoomless(f),true,k);
   const a=C.turretCompartment(s,f,false);assert.equal(a.internalRequired,0,k+' asks nothing inside');assert.equal(C.weaponCapacitors(s).length,0,k+' has no cylinder');
   const S=C.computeStats(s);assert.equal(S.chargeInfo[30].trunkError,false);assert.equal(S.chargeInfo[30].ratio,1);assert.ok(!S.warnings.some(w=>w.code==='gun-trunk'));}
+ {const s=mk('single200');s.fits[0].chargeScale=4;s.fits[0].chargeSalvos=20;assert.equal(C.turretCompartment(s,s.fits[0],false).internalRequired,0,'the old sliders ask nothing inside');const back=C.deserialize(C.serialize(s));assert.equal(C.weaponCapacitors(back).length,0,'saved and loaded: still no room');assert.ok(!JSON.stringify(C.serialize(s)).includes('gunTrunk'));}
+ // a surface battery's cell keeps the depth the least gave it
+ near(C.surfaceWeaponDepth('single200'),C.GUN_RULES.feedMinM3/Math.max(1,C.FITS.single200.fm*C.FITS.single200.wm),1e-9);
  for(const k of ['monCal34','monCal80']){const s=mk(k),f=s.fits[0];assert.equal(C.gunRoomless(f),false,k);assert.ok(C.turretCompartment(s,f,false).internalRequired>0);assert.equal(C.weaponCapacitors(s).filter(p=>p.k==='gunTrunk').length,1,k+' keeps its cylinder');}
  // a trench row keeps the least for each of its guns
  assert.equal(C.gunRoomless({k:'single200',trenchAggregate:true,aggregateCount:4}),false);near(C.weaponChargeSpec({k:'single200',id:1,trenchAggregate:true,aggregateCount:4}).targetVolume,4*C.GUN_RULES.feedMinM3,1e-9);
