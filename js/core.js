@@ -7225,7 +7225,7 @@ function spendLaserGas(u,firedTT,dt){if(!(firedTT>0)||!(u?.laserGas>0))return fa
  u.laserGas=left>u.laserGas*1e-12?left:0/* physics re-review round 3: a step capped at the gas left (u.gasCapTT) fires laserGas x rate, and that over rate may miss laserGas by an ulp; the dust left is no gas */;return u.laserGas===0;}
 // 2026-12-05 (user「2運ぶ」): the supply line carries laser gas. The tonnes a unit lacks: the seconds short x the full rate, as volume at the
 // gas's energy density, at the weight of what a tank holds (the tank's density less its shell).
-function laserGasNeedT(u){const g=u?.p?.systems?.laserGasSeconds;if(!(Number.isFinite(g)&&g>0)||!Number.isFinite(u.laserGas))return 0/* never fired: still full (laserGasStart) */;return Math.max(0,g-u.laserGas)*laserGasRateTTs(u.p)/LASER_GAS_TT_M3*(PARTS.laserGas.dens-TANK_SHELL_DENS.laserGas);}
+function laserGasNeedT(u){const g=u?.p?.systems?.laserGasSeconds;if(!(Number.isFinite(g)&&g>0)||!Number.isFinite(u.laserGas))return 0/* never fired: still full (laserGasStart) */;const short=g-u.laserGas;return short>g*1e-9/* float dust left by a refill is no need */?short*laserGasRateTTs(u.p)/LASER_GAS_TT_M3*(PARTS.laserGas.dens-TANK_SHELL_DENS.laserGas):0;}
 function laserGasRefill(u,k){const g=u?.p?.systems?.laserGasSeconds;if(!(Number.isFinite(g)&&g>0)||!Number.isFinite(u.laserGas)||!(k>0))return;u.laserGas=Math.min(g,u.laserGas+Math.max(0,g-u.laserGas)*Math.min(1,k));if(u.laserGas>0)delete u.gasOutPending;}
 function laserGasSpec(d){const r=d?.gunRule;if(!(r?.kind==='laser'&&r.burstVolleys>1))return null;const barrels=Math.max(1,d.barrels||1),volleyTT=d.tt||0,boltTT=volleyTT/barrels,shots=r.burstS/r.fireS,targetVolume=volleyTT*shots/LASER_GAS_TT_M3,salvos=r.burstVolleys;return {barrels,boltTT,salvos,volleyTT,volleyVolume:targetVolume/salvos,targetVolume,ttPerM3:volleyTT*salvos/targetVolume,gas:true,burstVolleysOfGas:shots};}
 // 2026-12-05 (user, as above): a turbolaser or ion cannon whose volley is under GUN_RULES.feedMinM3 × CHARGE_TT_M3 (2.5 TT) takes no room
@@ -16673,7 +16673,7 @@ const MOTION_RESISTANCE=(()=>{
  return Object.freeze({version:MOTION_RESISTANCE_VERSION,model:'global-mass-power-law',referenceMassKg:smallMass,referenceAccelMps2:smallAccel,referenceSpeedMps:smallSpeed,referenceRatePerS:smallRate,referenceLargeMassKg:largeMass,referenceLargeAccelMps2:largeAccel,referenceLargeSpeedMps:largeSpeed,referenceLargeRatePerS:largeRate,massExponent:Math.log(largeRate/smallRate)/Math.log(largeMass/smallMass)});
 })();
 const MASS_DRAG=MOTION_RESISTANCE;
-function motionMassKg(profile){return [profile?.propulsion?.massKg,profile?.heat?.massKg,Number.isFinite(profile?.mass)?profile.mass*1000:null].find(m=>Number.isFinite(m)&&m>0)||0;}
+function motionMassKg(profile){return [profile?.propulsion?.massKg,Number.isFinite(profile?.heat?.massKg)?profile.heat.massKg+(profile.tankContentKg>0?profile.tankContentKg:0)/* physics review 2026-12-05: the heat mass leaves out what the tanks hold; what moves does not */:null,Number.isFinite(profile?.mass)?profile.mass*1000:null].find(m=>Number.isFinite(m)&&m>0)||0;}
 const HEALTHY_MOTION_PLANS=new WeakMap();
 function healthyMotionPlan(profile){
  if(!profile||typeof profile!=='object')return null;
@@ -26664,7 +26664,7 @@ function supplyNeeds(w, u, ln) {
  out.total = out.ammo + out.gas + out.craft + out.hull + out.mods + out.parts + out.plate + out.crew + out.thermal;if (out.total < .5 && !(out.gas > 0)/* gas is asked for however little: without it no gun fires */) out.total = 0;
  return out;
 }
-// t tonnes handed to a ship: crew, missiles, craft, then repairs.
+// t tonnes handed to a ship: crew, missiles, laser gas (2026-12-05), craft, then repairs.
 function supplyGive(w, u, nd, t) {
  if (!(t > 0)) return;const p = u.p, mods = p.modules || [];
  const use = (want, f) => { if (!(want > 0) || !(t > 0)) return; const k = Math.min(1, t / want); t -= want * k; f(k); };
