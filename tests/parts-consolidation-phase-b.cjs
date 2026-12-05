@@ -39,12 +39,14 @@ test('a troop bay seats troops on any design; free interior carries more by the 
 });
 test('ship lasers take the small-craft yield formula; the point-defence laser keeps 800 kt',()=>{
  const Y=C.CRAFT_LASER_YIELD,L=C.GUN_RULES.laser;
- for(const bore of [.178,.352,.364,.4,.554])near(C.laserShotKt(bore),C.craftLaserKt(bore/Y.outerK),1e-12,'bore '+bore);
+ for(const bore of [.178,.352,.364,.4,.5])near(C.laserShotKt(bore),C.craftLaserKt(bore/Y.outerK),1e-12,'bore '+bore);
+ // A ship's barrel is measured, so the curve runs past the craft editor's widest bore (physics review 2026-12-05).
+ const curve=b=>Y.kt0+(Y.kt1-Y.kt0)*(b*b-Y.bore0**2)/(Y.bore1**2-Y.bore0**2);near(C.laserShotKt(.554),curve(.554*.75),1e-12);assert.ok(C.laserShotKt(.554)>C.craftLaserKt(1));assert.ok(C.laserShotKt(.8)>C.laserShotKt(.554));
  near(C.laserShotKt(0),C.craftLaserKt(L.minBore/Y.outerK),1e-12,'below the smallest bore');
  const pd=C.FITS.pd.gunRule.perBarrel;assert.ok(pd.every(b=>Math.abs(b.kt-800)<1e-6),'user 2026-11-25: 800 kt a barrel');
  for(const k of ['monCalPD','single500MT','twin6MT'])for(const b of C.FITS[k].gunRule.perBarrel)near(b.kt,C.laserShotKt(b.bore),1e-9,k);
  near(C.FITS.monCalPD.gunRule.perBarrel[0].kt,181.7,1e-3);near(C.FITS.single500MT.gunRule.perBarrel[0].kt,626.8,1e-3);
- near(C.FITS.twin6MT.gunRule.perBarrel[0].kt,667.9,1e-3);near(C.FITS.twin6MT.gunRule.perBarrel[1].kt,1400,2e-3);
+ near(C.FITS.twin6MT.gunRule.perBarrel[0].kt,667.9,1e-3);near(C.FITS.twin6MT.gunRule.perBarrel[1].kt,1510.4,1e-3);
 });
 test('a ship laser fires four shots a second like a craft laser; point defence keeps its burst',()=>{
  assert.equal(C.GUN_RULES.laser.shotsPerBarrel,4);
@@ -62,4 +64,27 @@ test('craft or ship goes by length alone: 60 m and up is a ship whatever class t
  const s=mk(70,30,20,[60,15,20]);s.shipClass='smallcraft';assert.equal(C.isCraft(s),false);assert.equal(C.computeStats(s).craft,undefined);
  const below=Math.max(...C.SHIP_CLASSES.filter(c=>c.craft).map(c=>c.max)),ships=Math.min(...C.SHIP_CLASSES.filter(c=>!c.craft).map(c=>c.min));
  assert.equal(below,ships,'no length is both a craft and a ship');
+});
+test('a design of 60-100 m saved as a small craft loads as a ship and keeps its parts',()=>{
+ // regression review 2026-12-05: the class a save kept no longer decides; the design is a ship.
+ const s=mk(70,30,20,[60,15,20],q=>seat(q,[40,10,0]));s.shipClass='smallcraft';
+ const saved=JSON.parse(JSON.stringify(C.serialize(s))),loaded=C.deserialize(saved),S=C.computeStats(loaded);
+ assert.equal(loaded.parts.length,s.parts.length);assert.equal(C.isCraft(loaded),false);assert.equal(S.craft,undefined);assert.equal(S.cls.name,'コルベット');assert.equal(S.seats,1);
+ assert.deepEqual(JSON.parse(JSON.stringify(C.serialize(loaded).parts)),saved.parts,'the round trip keeps the parts');
+});
+test('ships keep the fire-control aiming ratio (the aiming formulas are not unified yet)',()=>{
+ const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.ok(src.includes('aimRatio:S.craft&&Number.isFinite(S.craftSystems?.targetRatio)?S.craftSystems.targetRatio'));
+});
+test('ground forces count a troop bay\'s seats and the living space the same way the capacities do',()=>{
+ // Physics review 2026-12-05: groundStatus divided the bay's volume by the living space per person, so a design showed 50 troop places and embarked 28.
+ const bay=s=>C.placePart(s,'troopbay',[s.hull.L*.6,s.hull.H/2,0],3);
+ const row=n=>[{id:'t',kind:'troops',name:'t',count:n}];
+ for(const make of [x=>{seat(x,[20,5,0]);bay(x);},null]){for(const dims of [[40,20,10,[30,8,12]],[120,40,30,[100,25,30]]]){
+  if(!make&&dims[0]<60)continue;
+  const S=C.computeStats(mk(...dims,x=>{if(make){if(dims[0]>60)seat(x,[60,15,0]);else seat(x,[20,5,0]);bay(x);}}));
+  assert.equal(S.ground.troops.capacity,S.troopCapacity,'troops '+dims[0]);assert.equal(S.ground.droids.capacity,S.droidCapacity,'droids '+dims[0]);assert.ok(S.troopCapacity>0);
+  // A design carries no forces (clearDesignLoadouts); the same count serves a manifest's rows.
+  const emb=n=>C.groundStatus({hull:{L:dims[0]},groundForces:row(n)},S).troops.embarked;
+  assert.equal(emb(S.troopCapacity),S.troopCapacity,'every place can be filled '+dims[0]);assert.equal(emb(S.troopCapacity+1),S.troopCapacity,'and no more '+dims[0]);
+ }}
 });
