@@ -58,6 +58,6 @@ test('the corvette guns once rated 500 MT preserve traverse, fire their own shot
  }
 });
 
-test('dedicated twin and spherical PD packets carry the laser shot of their bores (800 kt, 133 kt) per physical barrel while intercepting',()=>{
+test('dedicated twin and spherical PD packets carry the laser shot of their bores (800 kt, 182 kt; 133 kt before 2026-12-05 phase B) per physical barrel while intercepting',()=>{
  for(const key of ['pd','monCalPD']){cx.key=key;run('reset(key);trial.fire=false;threat("craft");trialGunnery(.01)');assert.equal(run('trial.gun.pd'),1,'one barrel a shot');assert.equal(run('trial.bolts.length'),1);cx.bolt=laserBolt(key);assert.equal(Math.round(cx.bolt*C.KT_PER_TT),/* 2026-12-05 expectation changed (parts consolidation phase B, P-10: ship lasers take the small-craft yield formula, C.laserShotKt = C.craftLaserKt(bore / 0.75)): the spherical PD is 182 kt (was 133); the twin stays 800 kt */{pd:800,monCalPD:182}[key],key);assert.ok(run('trial.bolts.every(b=>b.pd&&Math.abs(b.tt-bolt)<1e-20)'));}
 });

@@ -5,7 +5,7 @@ const C=vm.runInContext('Core',cx),near=(a,b,label='value')=>assert.ok(Number.is
 // 2026-11-24 expectation changed (gun rules, docs/handoff-2026-11-20/gun-energy-model-2026-11-24.md; recorded in
 // docs/benchmarks/gun-rules-2026-11-24/expectation-changes.md): a laser's shot comes from its bore (laserShotKt; single6MT
 // 0.169 m = 117 kt, twin6MT 658 kt / 1.57 MT, was 6 MT each). The corvettes' four 500 MT guns are lasers at their drawn outer bores
-// (gunRuleKind, user 2026-11-24; quad500MT 279 kt, twin500MT 285 kt, single500MT 613 kt, sphyrnaTwin500MT 261 kt; was 500 MT).
+// (gunRuleKind, user 2026-11-24; quad500MT 279 kt, twin500MT 285 kt, single500MT 613 kt, sphyrnaTwin500MT 261 kt; was 500 MT). 2026-12-05 phase B: single500MT is 627 kt.
 const laserBolt=k=>{assert.equal(C.FITS[k].gunRule.kind,'laser',k+' is a laser');return C.FITS[k].gunRule.perBarrel.reduce((t,b)=>t+C.laserShotKt(b.bore),0)/C.FITS[k].barrels*1e-9;};
 // 2026-11-25 expectation changed (gun rules, user: a laser is its barrel alone with its gas kept elsewhere, a turbolaser has a feed compartment
 // in the ship; single6MT a 100 MT light turbolaser, twin500MT and quad500MT 200 GT medium turbolasers, sphyrnaTwin500MT a 200 MT light

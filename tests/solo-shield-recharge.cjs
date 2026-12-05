@@ -3,6 +3,7 @@
 //   size curve, C.fieldScale (1e-6 at 20 m up to 1 at 1,000 m), applied to the field, its reserve and its rate in battle. At
 //   100 m the fixture's 200 TT field would be about 0.06 TT; at 1,000 m the scale is exactly 1, so the field this file was
 //   written around is unchanged and nothing below has to carry the curve.
+// (2026-12-05 phase B: SHIELD_MODEL.returnK is removed; the lines below describe the mechanism of 2026-11-18, kept as history.)
 // - stored gain, decay and reserve spending per unit of the design rate D are times C.SHIELD_MODEL.returnK (RK): user decision
 //   2026-11-18 (2nd)「艦艇類はシールドの戻りをもっと増やして」, "同じ電力での回復を 3 倍（returnK）", later 6.5 (3rd section). In
 //   shieldRechargeStep the field's rate is D*fieldScale*returnK for ships, for the gain and the decay alike, so every
