@@ -1,0 +1,50 @@
+// Parts consolidation of 2026-12-05 (docs/parts-consolidation-2026-12-05.md): a clipboard copied before the consolidation stays in
+// localStorage (yard.clipboard1) and is pasted with the editor's multiPaste. The save-format review of 2026-12-05 found the paste put the
+// retired kinds (auxiliary reactor, feed equipment, scanning array, bridge pods) back into the design; it now converts them as a load does
+// and gives the same notice.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));
+const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
+
+function setup(clip){
+ const context=vm.createContext({console,setTimeout:f=>f()});
+ for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
+ const run=code=>vm.runInContext(code,context);
+ context.clipSource=clip;
+ run(`
+ const C=Core;
+ let ship=C.newShip({L:400,W:120,H:60},'Paste target');ship.parts=[{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10}];ship.fits=[];ship.nextId=10;
+ const st={pasteMode:'same',multi:{parts:new Set(),fits:new Set()}},messages=[];
+ const clipRead=()=>JSON.parse(JSON.stringify(clipSource)),toast=message=>messages.push(message),mutate=(label,action)=>action(),designEntityEditable=()=>true;
+ `);
+ const extract=(start,end)=>{const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);run(app.slice(a,b));};
+ extract('function consolidationNotice(', '\n');
+ extract('function copyWingLinks(', 'function multiPaste(');
+ extract('function multiPaste()', 'function multiMove(');
+ return run;
+}
+
+test('an older clipboard pastes the merged parts, drops the retired ones with their links, and says what it converted',()=>{
+ const clip={v:1,from:{L:400,H:60,W:120},
+  parts:[{id:1,k:'aux',c:[260,30,0],d:6,label:'補助反応炉'},{id:2,k:'pump',c:[100,30,0],d:3},{id:3,k:'scanner',c:[300,30,0],d:4},{id:4,k:'targetComputer',c:[80,30,0],d:1}],
+  fits:[{id:5,k:'podAir',p:[200,60,0],n:[0,1,0],a:1}],netLinks:[{kind:'power',from:'p1',to:'p3',cap:1e20},{kind:'power',from:'p1',to:'p4',cap:1e20}]};
+ const run=setup(clip);run('multiPaste()');
+ const kinds=JSON.parse(run('JSON.stringify(ship.parts.map(p=>p.k))'));
+ assert.deepEqual(kinds,['gen','fuel','gen','fuel','firecontrol'],'the auxiliary reactor, the feed equipment and the targeting computer come in as the merged parts; the array does not');
+ assert.equal(run('ship.fits.length'),0,'the pod does not come in');
+ const aux=JSON.parse(run('JSON.stringify(ship.parts[2])'));assert.equal(aux.hullClipped,true);assert.equal(aux.label,undefined,'the retired default name goes');
+ assert.deepEqual(JSON.parse(run('JSON.stringify(ship.parts[3].room)')),[3,3,3],'the feed box becomes a tank of the same box');
+ const messages=JSON.parse(run('JSON.stringify(messages)'));assert.equal(messages.length,2);assert.match(messages[0],/貼り付けました：区画・構造物 3・装備 0/);
+ assert.match(messages[1],/部品の整理（2026-12-05）に合わせて置き換えました/);assert.match(messages[1],/補助反応炉→反応炉 1/);assert.match(messages[1],/艦橋ポッド（廃止） 1/);
+});
+
+test('a current clipboard pastes as before, with no notice',()=>{
+ const run=setup({v:1,from:{L:400,H:60,W:120},parts:[{id:1,k:'gen',c:[260,30,0],d:6}],fits:[]});run('multiPaste()');
+ assert.deepEqual(JSON.parse(run('JSON.stringify(ship.parts.map(p=>p.k))')),['gen','fuel','gen']);assert.equal(run('messages.length'),1);
+});
+
+test('a clipboard of retired parts alone pastes nothing and says why',()=>{
+ const run=setup({v:1,from:{L:400,H:60,W:120},parts:[{id:1,k:'scanner',c:[300,30,0],d:4}],fits:[{id:2,k:'podBridge',p:[200,60,0],n:[0,1,0],a:1}]});run('multiPaste()');
+ assert.equal(run('ship.parts.length'),2);assert.equal(run('ship.fits.length'),0);const messages=JSON.parse(run('JSON.stringify(messages)'));assert.equal(messages.length,1);assert.match(messages[0],/指向性通信・走査アレイ（廃止） 1/);
+});

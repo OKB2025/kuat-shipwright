@@ -24,7 +24,7 @@ test('the authentic closed Venator hatch is reachable by tapping its exterior hu
  const r=setup(),before=C.publicJSON(r.s);assert.equal(r.s.hatches.length,5);assert.ok(r.s.hatches.every(h=>h.open===0&&C.aviationHatchActive(r.s,h)));
  selected(r);assert.equal(r.run('designUI.drawer'),false);assert.equal(r.run('designUI.info.id'),363);assert.equal(C.publicJSON(r.s),before,'selection must not force closed doors open');
  const html=r.run('$("#designInfoWindow").innerHTML');assert.match(html,/data-design-hatch-controls/);for(const id of [33,49,56,58,92])assert.match(html,new RegExp('data-design-hatch-id="'+id+'" data-design-hatch-action="open"'));
- assert.match(html,/航空区画を編集/);assert.ok(r.run('designUIHatchesHTML(ship.hatches)').length>0,'controls remain accessible from the hull when every door is fully open');
+ assert.match(html,/格納庫を編集/)/* 2026-12-05 parts consolidation (decision 9): the aviation bay and its service bay are one part named 格納庫 (was 航空区画を編集) */;assert.ok(r.run('designUIHatchesHTML(ship.hatches)').length>0,'controls remain accessible from the hull when every door is fully open');
 });
 test('opening the owned top hatch is one reversible edit and keeps its bay and other hatches intact',()=>{
  const r=setup();selected(r);const bayBefore=C.publicJSON(r.s.parts.find(p=>p.id===55));

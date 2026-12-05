@@ -9685,7 +9685,7 @@ Object.assign(root.KS_EN.messages,{
 "生命維持の残時間が少なくなっています。帰還してください。": "Life support is running low. Return to base.",
 "生命維持の残時間なし。帰還してください。": "Life support depleted. Return to base.",
 "生命維持の残時間が少なくなっています。": "Life support is running low.",
-"レーザーガスがなくなりました。レーザー砲は補給まで撃てません。": "Laser gas has run out. Laser cannons cannot fire until resupplied.",
+"レーザーガスがなくなりました。砲は補給まで撃てません。": "Laser gas has run out. The guns cannot fire until resupplied.",
 "生命維持の対応人数が不足しています（{0} 名分／必要 {1} 名）。無補給持続時間を確認してください。": "Life support capacity is insufficient ({0} people supported / {1} required). Check endurance without resupply.",
 "生命維持の対応人数が不足しています（{0} 名分／必要 {1} 名）。生命維持装置は1 m³ で {2} 名を {3} 時間支えます。": "Life support capacity is insufficient ({0} people supported / {1} required). 1 m³ of life support sustains {2} people for {3} hours.",
 "宇宙服で生命を維持する乗員が {0} 名います（無補給 {1} 時間）。": "{0} crew rely on spacesuits for life support ({1} h without resupply).",
@@ -10700,7 +10700,7 @@ Object.assign(root.KS_EN.messages,{
  "ユーザー指定：航空機レーザーは1砲身あたり毎秒出力で定義（重 400 kt/s）": "User specification: aircraft lasers are rated by output per barrel per second (heavy 400 kt/s)",
  "ユーザー指定：航空機レーザーは1砲身あたり毎秒出力で定義（軽 10 kt/s）": "User specification: aircraft lasers are rated by output per barrel per second (light 10 kt/s)"
 });
-Object.assign(root.KS_EN.messages,{'100kt 点防御2連装':'Twin 100 kt PD','100kt 球状PD 3連装':'Triple 100 kt Spherical PD','航空機用イオン砲は廃止されています':'Aircraft ion cannons have been removed.'});
+Object.assign(root.KS_EN.messages,{'100kt 点防御2連装':'Twin 100 kt PD','100kt 球状PD 3連装':'Triple 100 kt Spherical PD','航空機用イオン砲は廃止されています':'Aircraft ion cannons have been removed.','艦橋ポッドは廃止されています。艦橋の内蔵指揮所か指揮所を使ってください':'Bridge pods have been removed. Use a bridge\'s built-in command post or a command post.'});
 Object.assign(root.KS_EN.messages,{'70TT×2 舷側':'70 TT Twin Side Mount'});
 
 

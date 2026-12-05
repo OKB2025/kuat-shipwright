@@ -74,3 +74,13 @@
 ## テストへの影響
 
 作例のキー（`cr90`・`imperial` など）や `YardFleetData` を使うテストは、作例が来るまで失敗する。失敗は作例が 0 隻であることによるもので、テストは飛ばさず、そのまま記録する（記録は PR #139 の説明と `/tmp/ks-verify/20261205-empty-examples/` の全テストの結果）。
+
+作例を空にした木（bad3bcae）で、ブラウザ以外の 649 本のうち 303 本が失敗した。失敗した 303 本を、作例を空にする前（3c75f765）でもう一度流して分けた（`/tmp/ks-verify/20261205-empty-examples/classification.json`、分け方は同じ所の `classify.cjs`）：
+
+| 分類 | 本数 | 内容 |
+| --- | --- | --- |
+| 前から失敗 | 178 | 3c75f765 でも失敗していた |
+| 作例が無い（エラー文で判定） | 104 | 「設計見本が見つかりません」、`YardFleetData`・`SHIP_EXAMPLES`・`data/examples` の読み込みなど |
+| その他（手で確認） | 21 | 21 本とも作例が無いことによる：`data/examples/<key>` のファイルが無い、`YardFleetData` の行を `undefined` として JSON で読む、空にした `SHIP_EXAMPLES` の組み立て、空にした小型機の値段表、作例の無い `example-files` |
+
+作例が無いことで新しく失敗したのは 125 本（104 + 21）で、ほかの原因の新しい失敗は無かった。

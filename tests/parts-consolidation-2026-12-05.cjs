@@ -22,6 +22,14 @@ test('a reactor runs only while a hypermatter tank holds fuel, with no feed cap 
  near(tiny.power,C.partVolume({k:'gen',c:[200,30,0],d:20})*1.22e18,1e-6,'a small tank still runs the whole reactor at its rated output');assert.ok(!tiny.warnings.some(w=>w.code==='reactant-supply'));
 });
 
+test('a tank that overlaps another part feeds no reactor, and another sound tank still does (physics review F10)',()=>{
+ // Physics review 2026-12-05 F10: the fuel check ran before the overlap check, so a tank that overlapped a shield generator ran the reactor.
+ const gen={id:1,k:'gen',c:[200,30,0],d:20},tank={id:2,k:'fuel',c:[150,30,0],d:10},shield={id:3,k:'shield',c:[150,30,0],d:6};
+ const lone=C.computeStats(plainShip([gen,tank,shield]));assert.equal(lone.power,0);assert.equal(lone.supplyRatio,0);
+ assert.ok(lone.warnings.some(w=>w.code==='reactant-supply'&&w.lv==='bad'),'the reactor is out of fuel');assert.ok(lone.warnings.some(w=>/重なり合っている区画/.test(w.text)),'the overlap is still reported');
+ const spare=C.computeStats(plainShip([gen,tank,shield,{id:4,k:'fuel',c:[100,30,0],d:6}]));near(spare.power,C.partVolume(gen)*1.22e18,1e-6,'a second sound tank runs the reactor');assert.equal(spare.supplyRatio,1);
+});
+
 test('the reactor power density is chosen per reactor, priced by it, and saved only when not the default (P-4)',()=>{
  const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10}]),g=s.parts[0],V=C.partVolume(g);
  const sheet=C.computeStats(s);near(sheet.power,V*1.22e18,1e-6);
@@ -61,7 +69,9 @@ test('a placed part keeps its placement record through the conversion (the recor
 test('every gun needs laser gas and every crewed ship life support (decisions 10, 11)',()=>{
  const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10}]);const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
  const dry=C.computeStats(s);assert.equal(dry.craftSystems.managed,true);assert.ok(dry.warnings.some(w=>w.lv==='bad'&&/レーザーガスがありません/.test(w.text)));assert.ok(dry.warnings.some(w=>/生命維持の対応人数が不足/.test(w.text)));
- s.parts.push({id:3,k:'laserGas',c:[100,30,0],d:4,room:[4,4,4]});const wet=C.computeStats(s),need=wet.craftSystems.laserUnits*C.CRAFT_LASER_UNIT_W/C.TT;
+ // Physics review F14 (2026-12-05): the full-rate need comes from the gun's own volley and cycle, not from the systems record it checks.
+ s.parts.push({id:3,k:'laserGas',c:[100,30,0],d:4,room:[4,4,4]});const wet=C.computeStats(s),d=C.fitSpec(s.fits[0]),need=((d.tt||0)+(d.ion||0))/d.cycle;
+ assert.ok(need>0);near(wet.craftSystems.gasTTs,need,1e-9,'the guns\' full-rate fire a second, TT');
  near(wet.craftSystems.laserGasSeconds,C.partVolume(s.parts[2])*C.LASER_GAS_TT_M3/need,1e-6,'the gas lasts its energy over the guns\' fire a second');
 });
 

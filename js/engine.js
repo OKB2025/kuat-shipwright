@@ -323,7 +323,10 @@ let settledState = null;
 // 2026-11-26 A state that still carries the retired repulsorlift parts (a design that did not come through C.deserialize) has them taken
 // out here as a load does, so the Worker's figures are those of a loaded design (tests/structure-refusal-recheck-worker.cjs: the Worker's mass
 // was the parts' mass above a cold load's).
-const retiredOut = state => C.migrateRetiredRepulsorlift ? C.migrateRetiredRepulsorlift(state) : state;
+// 2026-12-05 the parts consolidation's retired kinds (aux, pump, scanner, the pods, ...) go the same way (C.migrateConsolidatedParts; the same test
+// found the Worker's mass 73 t off a cold load's while the feed equipment stayed as it was saved). The editor's own state has none, so this
+// is a no-op for it.
+const retiredOut = state => { const s = C.migrateRetiredRepulsorlift ? C.migrateRetiredRepulsorlift(state) : state, out = C.migrateConsolidatedParts ? C.migrateConsolidatedParts(s) : s; if (out !== s) delete out._consolidated; return out; };
 function applyState(job) {
   shipGen++;
   if (job.reset || !ship) {

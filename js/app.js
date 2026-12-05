@@ -2655,12 +2655,15 @@ function syncHullEditor(fromProfile=true){if(!ship||!C.syncHullStructure)return;
 function selectInitialHull(){const p=C.primaryHullPart?.(ship);if(!p)return false;st.tab='edit';st.editTool='select';st.sel={list:'parts',id:p.id};st.multi.parts=new Set([p.id]);st.multi.fits.clear();st.edReveal=true;return true;}
 
 // ---------- ship lifecycle & history ----------
+// 2026-12-05 the notice of the parts consolidation's conversion (decision table of docs/parts-consolidation-2026-12-05.md), on load and on a
+// paste of an older clipboard (save-format review 2026-12-05).
+function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→射撃指揮装置', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）'}; const list = Object.entries(c).map(([k, n]) => `${names[k] || k} ${n}`).join('、'); return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・射撃指揮装置・姿勢制御が足りない場合は警告を確認してください`; }
 function setShip(s, opts) {
   if(typeof designUIEditApply==='function')designUIEditApply({close:true});
   C.ensurePrimaryHull?.(s,{newDesign:opts?.newDesign===true});
   if(fleet.mode!=='design')fleetSetMode('design');
   if(ship && !(opts&&opts.keepHistory)){undoStack.push(snap());if(undoStack.length>60)undoStack.shift();redoStack.length=0;}
-  if (s.consolidatedParts) { const c = s.consolidatedParts; delete s.consolidatedParts; const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→射撃指揮装置', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）'}; const list = Object.entries(c).map(([k, n]) => `${names[k] || k} ${n}`).join('、'); setTimeout(() => toast(`部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・射撃指揮装置・姿勢制御が足りない場合は警告を確認してください`), 500); }
+  if (s.consolidatedParts) { const c = s.consolidatedParts; delete s.consolidatedParts; setTimeout(() => toast(consolidationNotice(c)), 500); }
   if (s.retiredCells) { const n = s.retiredCells; delete s.retiredCells; setTimeout(() => toast(`パワーセル ${n} 区画を熱エネルギー変換装置に置き換えました（v24 から砲の蓄電は各砲塔の充電装置が担います）`), 450); }
   if (s.retiredHabitats) { const n = s.retiredHabitats; delete s.retiredHabitats; setTimeout(() => toast(`居住設備区画 ${n} 区画を外しました（乗員は船内の空き容積に乗ります。居住設備区画は廃止されました）`), 450); }
   if (s.retiredRooms) { const n = s.retiredRooms; delete s.retiredRooms; setTimeout(() => toast(`居住区・兵員室 ${n} 区画を外しました（v19 から乗員と兵員は船内の空き容積に乗ります）`), 400); }
@@ -2699,6 +2702,7 @@ function restore(json) {
   // Undo keeps the editor's objects (and their caches) and patches the design.
   const before = view ? JSON.parse(JSON.stringify(ship,(key,value)=>key.startsWith('_')?undefined:value)) : null;
   const state = JSON.parse(json), s = C.deserialize(state,{deferPlacementGeometry:true}), src = JSON.parse(JSON.stringify(s,(key,value)=>key.startsWith('_')?undefined:value));
+  delete src.consolidatedParts; /* 2026-12-05 save-format review: the load's conversion record is for setShip's notice, not a field of the edited design */
   src.saveId = state._historySaveId || newSaveId();
   if (src.saveId !== ship.saveId) { S = null; prevS = null; }
   const nameChanged = ship.name !== src.name;
@@ -7615,7 +7619,11 @@ function designClipboardEditable(clipboard){
  return count>0;
 }
 function multiPaste(){
- const c=clipRead();if(!c||!(c.parts.length||c.fits.length)){toast('クリップボードは空です');return;}
+ let c=clipRead();if(!c||!(c.parts.length||c.fits.length)){toast('クリップボードは空です');return;}
+ // 2026-12-05 save-format review: a clipboard copied before the parts consolidation (it stays in localStorage) is converted as a load is:
+ // retired kinds become the merged part, pods and the scanning array go with their links, and the same notice says so.
+ const migrated=C.migrateConsolidatedParts?.({parts:c.parts,fits:c.fits,links:c.netLinks||[]}),converted=migrated?._consolidated||null;
+ if(converted){c={...c,parts:migrated.parts,fits:migrated.fits,netLinks:migrated.links};if(!(c.parts.length||c.fits.length)){toast(consolidationNotice(converted));return;}}
  if(typeof designClipboardEditable==='function'&&!designClipboardEditable(c)){designSpaceNotice();return;}
  if((ship.surfaces?.patches?.length||0)+(c.surfaces?.patches?.length||0)>(C.SURFACE_MAX||512)){toast('貼り付けると表面パッチの上限を超えます。選択する構造物を減らしてください。');return;}
  const k=st.pasteMode==='scale'&&c.from?.L>0?[ship.hull.L/c.from.L,ship.hull.H/(c.from.H||ship.hull.H),ship.hull.W/(c.from.W||ship.hull.W)]:[1,1,1],sc=v=>v.map((x,i)=>x*k[i]);
@@ -7635,7 +7643,7 @@ function multiPaste(){
   C.surfacePasteConfig(ship,c.surfaces,map,false,c.netLinks||[]);
  },'all');
  if(ok===false)return;st.multi={parts:new Set(made.parts.map(q=>q.id)),fits:new Set(made.fits.map(q=>q.id))};const primary=made.parts.length?'parts':'fits';st.sel={list:primary,id:made[primary][0].id};
- toast(`貼り付けました：区画・構造物 ${made.parts.length}・装備 ${made.fits.length}`);
+ toast(`貼り付けました：区画・構造物 ${made.parts.length}・装備 ${made.fits.length}`);if(converted)setTimeout(()=>toast(consolidationNotice(converted)),500);
 }
 function multiMove(axis,sign){
  const m=multiItems(),step=C.clamp(+st.multiStep||0,0,C.DESIGN_LIMITS?.coordinate||1e5);if(!(m.parts.length||m.fits.length)||!step)return;
@@ -8320,7 +8328,9 @@ function trialPoseFoilMounts(){
 // These consumables belong to this sortie, never to the editable design. The
 // tactical model owns squadron consumables; this state is only for the piloted ship.
 function trialCraftSystemsSpec(){
- const s=trial.asset?.stats?.craftSystems||trial.p?.systems;return trial.craft&&s?.managed?s:null;
+ // 2026-12-05 parts consolidation (decision 12「大型艦と小型機の区別をなくす」, physics review F3): a ship flown in the trial carries its laser
+ // gas and life support the same as an aircraft (was aircraft only).
+ const s=trial.asset?.stats?.craftSystems||trial.p?.systems;return s?.managed?s:null;
 }
 function trialCraftSystemsReset(){
  const s=trialCraftSystemsSpec();
@@ -8341,9 +8351,14 @@ function trialCraftLaserUnits(t){
  const f=C.FITS[t.k];if(!f?.craft||!(f.tt>0)||f.store||t.ion)return 0;
  return Math.max(0,t.power||0)/(C.CRAFT_LASER_UNIT_W||Math.max(1,C.FITS.claser.power));
 }
+// 2026-12-05 parts consolidation (decision 11, P-9 B, physics review F3): every other gun, turbolasers, ion guns and point defence included,
+// takes the gas of the energy its shot leaves the barrels with over the full-rate energy of all the guns (systems.gasTTs TT a second; the
+// seconds of gas are seconds of that full rate), the same as the fleet battle (Core spendLaserGas). Launchers and stores take none.
+function trialGasRateTTs(spec){return spec?.gasTTs>0?spec.gasTTs:spec?.laserUnits>0?spec.laserUnits*C.CRAFT_LASER_UNIT_W/C.TT:0;}
 function trialCraftGasNeed(t,seqN=1){
  const r=trial.systemsRuntime,units=trialCraftLaserUnits(t);
- if(!r||r.gasSeconds==null||!units)return 0;
+ if(!r||r.gasSeconds==null)return 0;
+ if(!units){const d=C.FITS[t.k];if(!d||d.store||d.msl||d.cat!=='w')return 0;const rate=trialGasRateTTs(r.spec);return rate>0?Math.max(0,trialShotEnergyTT(t))/Math.max(1,seqN)/rate:0;}
  // An aircraft laser's shot is its per-second output over the period it actually fires at, so its gas follows that period.
  const spec=C.FITS[t.k],cycle=spec?.outputClass&&t.cycle>0?t.cycle:spec?.craft&&spec.boltTT>0&&!spec.ion?(spec.cycle||C.CRAFT_FIRE.cycles[t.k]||C.CRAFT_FIRE.defaultCycle):t.cycle;
  // Rapid fire one barrel at a time (seqN shots a period) takes the period's gas over its shots.
@@ -8358,7 +8373,7 @@ function trialCraftGasTake(t,dt,seqN=1){
  if(!(dt>0)||!Number.isFinite(dt)||r.gasSeconds+need*1e-12<need)return false;
  r.gasSeconds=Math.max(0,r.gasSeconds-need);
  if(r.gasSeconds<need*1e-12)r.gasSeconds=0;
- if(r.gasSeconds===0&&!r.gasWarned){r.gasWarned=true;toast('レーザーガスがなくなりました。レーザー砲は補給まで撃てません。');}
+ if(r.gasSeconds===0&&!r.gasWarned){r.gasWarned=true;toast('レーザーガスがなくなりました。砲は補給まで撃てません。');}
  return true;
 }
 function trialCraftSystemsWarning(){

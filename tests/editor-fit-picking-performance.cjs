@@ -6,9 +6,11 @@ function triangles(G,f){const s={parts:[],fits:[f],hatches:[]},groups=[G.meshFit
 function ray(C,T){for(let i=0;i<T.length;i+=9){const a=Array.from(T.subarray(i,i+3)),b=Array.from(T.subarray(i+3,i+6)),c=Array.from(T.subarray(i+6,i+9)),n=C.cross(C.sub(b,a),C.sub(c,a));if(C.len(n)<1e-6)continue;const center=C.mul(C.add(C.add(a,b),c),1/3),normal=C.norm(n);return {o:C.add(center,C.mul(normal,10)),d:C.mul(normal,-1)};}throw Error('no visible triangle');}
 function sameBytes(a,b,message){assert.equal(a.length,b.length,message+' triangle count');assert.deepEqual(Buffer.from(a.buffer,a.byteOffset,a.byteLength),Buffer.from(b.buffer,b.byteOffset,b.byteLength),message);}
 
+// 2026-12-05 expectation changed (parts consolidation, decision 5): the blueprint's 535 fits include two bridge pods (podCombat, podAir),
+// which are retired and taken out on load, so the loaded design has 533.
 test('a cold centerline hover over the actual535 Mandator guns does not decode nearby missed assets',()=>{
  const {C,G}=runtime(),raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/ship-example-blueprints/mandator2.json.gz')))),s=C.deserialize(raw);let decodes=0;const decode=C.decodeReference;C.decodeReference=(...args)=>{decodes++;return decode(...args);};
- for(const f of s.fits)assert.equal(G.rayFit([4000,5000,0],[0,-1,0],f),null);assert.equal(s.fits.length,535);assert.equal(decodes,0,'complete asset boxes reject unrelated guns before any render or pick mesh is built');
+ for(const f of s.fits)assert.equal(G.rayFit([4000,5000,0],[0,-1,0],f),null);assert.equal(s.fits.length,533);assert.equal(decodes,0,'complete asset boxes reject unrelated guns before any render or pick mesh is built');
 });
 
 test('cold reference picking keeps every exact rendered triangle without generating render materials',()=>{

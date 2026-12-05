@@ -36,7 +36,7 @@ test('all hull classes offer the same weapons, placeable parts, command rooms an
  for(const small of [true,false]){
   context.small=small;run('reset(small);');
   const offered=plain(run('PART_KEYS.filter(partOffered).sort()')),weapons=plain(run('weaponKeys()'));
-  assert.ok(offered.includes('cockpit'));assert.ok(offered.includes('command'));assert.ok(offered.includes('pump'));
+  assert.ok(offered.includes('cockpit'));assert.ok(offered.includes('command'));assert.ok(offered.includes('fuel'))/* 2026-12-05 parts consolidation (decision 1): the feed equipment 'pump' is merged into the hypermatter tank and out of the catalogue */;assert.ok(!offered.includes('pump'));
   assert.ok(weapons.includes('claser'));assert.ok(weapons.includes('stl'));assert.equal(new Set(weapons).size,weapons.length);
   for(const k of ['stl','oct40','ion','refVen','venSide70'])assert.equal(weapons.filter(v=>v===k).length,1,k+' appears once');
   for(const k of ['refISD','refISDh','refIon','refIonH','casemate40'])assert.equal(weapons.includes(k),false,k+' is migration input only');
@@ -50,8 +50,8 @@ test('all hull classes offer the same weapons, placeable parts, command rooms an
 });
 
 test('compact hulls prioritize small equipment without filtering capital components or replacing valid selections',()=>{
- run('reset(true);st.fit="stl";st.part="pump";craftPaletteGuard();');
- assert.equal(run('weaponKeys()[0]'),'claser');assert.equal(run('st.fit'),'stl');assert.equal(run('st.part'),'pump');
+ run('reset(true);st.fit="stl";st.part="fuel";craftPaletteGuard();')/* 2026-12-05 was the retired 'pump' (decision 1) */;
+ assert.equal(run('weaponKeys()[0]'),'claser');assert.equal(run('st.fit'),'stl');assert.equal(run('st.part'),'fuel');
  assert.equal(run('paletteParts("power")[0]'),'gen');
  run('ship={...ship,hull:{L:300,W:100,H:40},shipClass:"frigate"};st.part="cockpit";st.fit="claser";craftPaletteGuard();');
  assert.equal(run('st.part'),'cockpit');assert.equal(run('st.fit'),'claser');assert.equal(run('weaponKeys()[0]'),'single40');
@@ -70,7 +70,7 @@ test('every catalogue part has finite placement defaults even when no previous p
 test('small hull palette renders standard equipment and both weapon scales with valid slider dimensions',()=>{
  run('reset(true);craftPaletteGuard();baseRenderPanel();');
  assert.match(run('panel.innerHTML'),/data-equipment=/);assert.doesNotMatch(run('panel.innerHTML'),/data-place=|<h4>置き方<|data-equipment="internalTurbine"/);assert.doesNotMatch(run('panel.innerHTML'),/NaN|undefined/);
- run('st.part="pump";baseRenderPanel();');assert.match(run('panel.innerHTML'),/data-part="pump"/);assert.doesNotMatch(run('panel.innerHTML'),/NaN|undefined/);
+ run('st.part="fuel";baseRenderPanel();');assert.match(run('panel.innerHTML'),/data-part="fuel"/)/* 2026-12-05 was the retired 'pump' (decision 1) */;assert.doesNotMatch(run('panel.innerHTML'),/NaN|undefined/);
  run('st.tab="arm";baseRenderPanel();');assert.match(run('panel.innerHTML'),/data-fit="stl"/);assert.match(run('panel.innerHTML'),/data-fit="claser"/);
  for(const k of ['stl','oct40','ion'])assert.equal(run('panel.innerHTML').split('data-fit="'+k+'"').length,2,k+' renders one button');
  assert.doesNotMatch(run('panel.innerHTML'),/data-fit="(?:refISD|refISDh|refIon|refIonH|casemate40)"/);

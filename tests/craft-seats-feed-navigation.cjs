@@ -4,12 +4,14 @@ for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js',
 const C=vm.runInContext('Core',cx),plain=x=>JSON.parse(JSON.stringify(x)),near=(a,b,e=1e-9)=>assert.ok(Math.abs(a-b)<=Math.max(1,Math.abs(b))*e,`${a} != ${b}`);
 const box=()=>{const s=C.newShip({L:12,W:6,H:4,assembly:true},'Seat fixture');C.placePart(s,'struct',[6,2,0],[8,3,3],{form:'box'});return s;};
 
-test('reactor output follows its reactant feed; small reactors burn their reactant less completely',()=>{
+// 2026-12-05 expectation changed (parts consolidation, decision 1 and P-1「ハイパーマターの量分だけ反応炉を回すことができる」): the feed
+// equipment is retired; a hypermatter tank feeds the reactors with no feed cap, so half the old feed no longer gives half the output.
+test('reactor output follows its hypermatter tank; small reactors burn their reactant less completely',()=>{
  const s=C.newShip({L:300,W:160,H:120,sec:'rect',plan:'rect'},'Feed');s.parts=[{id:1,k:'gen',c:[200,60,0],d:20}];s.fits=[];s.nextId=2;
- const rated=C.ratedReactorPower(s.parts[0]),V=C.partVolume(s.parts[0]);
- assert.equal(C.reactantSupplyRatio(s),0);assert.equal(C.computeStats(s).power,0,'no feed equipment, no output');
- s.parts.push({id:2,k:'pump',c:[200,60,30],d:Math.cbrt(V/C.REACTANT_SUPPLY.reactorPerPump/2)});s.nextId=3;
- near(C.reactantSupplyRatio(s),.5,1e-6);near(C.computeStats(s).power,rated*.5,1e-6);
+ const rated=C.ratedReactorPower(s.parts[0]);
+ assert.equal(C.reactantSupplyRatio(s),0);assert.equal(C.computeStats(s).power,0,'no tank, no output');
+ s.parts.push({id:2,k:'fuel',c:[200,60,30],d:1});s.nextId=3;
+ near(C.reactantSupplyRatio(s),1,1e-12);near(C.computeStats(s).power,rated,1e-6,'a small tank runs the reactor at its rated output');
  near(C.reactorBurnEfficiency(20),.5);near(C.reactorBurnEfficiency(600),600/620);assert.ok(C.reactorBurnEfficiency(.1)<.01);
  near(C.reactantBurnEfficiency([20,600]),(20*.5+600*600/620)/620);
 });
