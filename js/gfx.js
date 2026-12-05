@@ -1807,6 +1807,8 @@ class Renderer {
     this.drawMesh('cutter',m,.24,.5);
     gl.disable(gl.DEPTH_TEST);this.drawLines('cutter',m,.38);
     gl.enable(gl.DEPTH_TEST);this.drawLines('cutter',m,1);this.clip=cutterClip;
+    // 2026-12-05 phase C: the interior zones and their partitions lie inside the hull, so they are drawn over it.
+    gl.disable(gl.DEPTH_TEST);this.drawLines('zones',m,.95);gl.enable(gl.DEPTH_TEST);
     // 1c symmetry planes: faint lines, brighter where not hidden by the ship.
     gl.disable(gl.DEPTH_TEST); this.drawLines('symmetry', m, 0.45);
     gl.enable(gl.DEPTH_TEST); this.drawLines('symmetry', m, 1);
@@ -4083,7 +4085,7 @@ class CompatRenderer {
    this.rasterMesh(this.meshes['placement-ghost']?.geo,'placement-ghost',.24,null);
   }
   ctx.putImageData(image,0,0);
-  for(const name of opt.fleet?['fleetGrid','fleetOrders','fleetShots',...(opt.planet||opt.hyper||opt.sky?['trialBeams']:[])]:['grid',...(opt.mode==='cut'?['section']:[]),'symmetry','ghost','placement-repeat','placement-diagnostics','cutter','verts','surfaces'])this.paintLines(name,name==='grid'||name==='fleetGrid'||name==='surfaces'||name==='trialBeams');
+  for(const name of opt.fleet?['fleetGrid','fleetOrders','fleetShots',...(opt.planet||opt.hyper||opt.sky?['trialBeams']:[])]:['grid',...(opt.mode==='cut'?['section']:[]),'symmetry','ghost','placement-repeat','placement-diagnostics','cutter','zones','verts','surfaces'])this.paintLines(name,name==='grid'||name==='fleetGrid'||name==='surfaces'||name==='trialBeams');
   delete this._frame;this.frames++;this._lastDrawOptions=opt;return true;
  }
  rasterMesh(g,name,alpha,clip,transform){

@@ -98,7 +98,10 @@ test('computed system warnings translate complete sentences and retain engineeri
   const warnings = run('fixture().warnings.filter(w=>w.code==="craft-systems"||w.code==="navigation").map(w=>w.text)');
   // 2026-11-26: was 7. The seventh was「リパルサーリフトの支持質量が不足しています…」; the repulsorlift is now carried for the mass without a part
   // (user decision 2026-11-26, C.REPULSORLIFT), so it cannot be short and the warning no longer exists.
-  assert.equal(warnings.length, 6, 'exercise each shortage warning from the engineering model');
+  // 2026-12-05 phase C (P-16 A, user: life support is part of the crew zone): was 6. The sixth was「生命維持の対応人数が不足しています…」;
+  // this 20 × 10 × 5 m fixture has more than 100 m³ of free interior, which is a crew zone and supports its 3 crew, so it is not short.
+  assert.equal(warnings.length, 5, 'exercise each shortage warning from the engineering model');
+  assert.equal(warnings.some(w => w.startsWith('生命維持の対応人数')), false);
   for (const source of warnings) {
     const output = translated(source);
     assert.deepEqual(output.match(/\d+(?:\.\d+)?/g), source.match(/\d+(?:\.\d+)?/g), source);

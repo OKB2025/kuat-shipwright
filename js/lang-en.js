@@ -11293,4 +11293,31 @@ Object.assign(root.KS_EN.terms,{
  "発射管": "Launch Tube",
  "機首方向へ撃つ円筒の発射管。魚雷とミサイルで共通。発射管そのものは1発ぶんで、残りの弾は発射管の真後ろから構造物の中に自動で作られる弾薬庫に入る（真後ろ、次に左右・上下へ均等に広がり、入らない側のぶんは反対側へ回る）。プロトン魚雷・イオン魚雷・震盪ミサイルを装填できる。": "A cylindrical launch tube firing toward the nose, for torpedoes and missiles alike. The tube itself holds one round; the rest go into a magazine made automatically in the structure, starting straight behind it (then evenly to the left, right, above and below; what does not fit on one side goes to the opposite side). Takes proton torpedoes, ion torpedoes and concussion missiles."
 });/* 2026-11-26 the common launch tube */
+Object.assign(root.KS_EN.terms,{
+ "区画割": "Interior Zones",
+ "乗員区画": "Crew Zone",
+ "格納区画": "Hangar Zone",
+ "排熱区画": "Heat Zone",
+ "貯蔵区画": "Storage Zone",
+ "区画": "Zones",
+ "仕切り": "Partitions",
+ "仕切りを外す": "Remove partition",
+ "前後に割る": "Split fore-aft",
+ "上下に割る": "Split up-down",
+ "左右に割る": "Split port-starboard",
+ "区画割を透視": "Show zones in X-ray",
+ "区画割の表示を隠す": "Hide zones",
+ "部品を除いた船内の空きを仕切りで割り、割った区画ごとに種類を決めます。割らなければ全部が乗員区画です。": "The free interior, less the parts, is cut by partitions, and each piece is given a kind. With no partition it is all one crew zone.",
+ "バーを動かすか、仕切りを選んで 3D 画面でドラッグすると位置が変わります。": "Move the bar, or pick a partition and drag it in the 3D view, to move it.",
+ "格納区画は、出入口のある格納庫に接していると艦載機が出入りできます。排熱区画は熱を電力に変え、貯蔵区画は貨物を積みます。レーザーガスとハイパーマターはタンクの部品に積みます。": "A hangar zone that touches a hangar with an opening lets craft in and out. A heat zone turns heat into power, and a storage zone carries cargo. Laser gas and hypermatter go in their tank parts.",
+ "区画を割る": "Split zone",
+ "仕切りを動かす": "Move partition",
+ "区画の種類を変える": "Change zone kind",
+ "仕切りを横から見られる視点に変えてください": "Turn the view so the partition is seen from the side",
+ "区画が見つかりません": "Zone not found",
+ "仕切りが見つかりません": "Partition not found",
+ "この区画はこの向きにはこれ以上割れません": "This zone cannot be split further in this direction",
+ "区画を割る向きが不正です": "Invalid split direction",
+ "区画の種類が不正です": "Invalid zone kind"
+});/* 2026-12-05 parts consolidation phase C: interior zones */
 })(typeof window==="undefined"?globalThis:window);
