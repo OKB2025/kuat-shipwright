@@ -125268,7 +125268,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   // 航空機と同じ扱い」, docs/missiles-arrive.md). A launch puts a salvo into b.missiles; fleetMissilesFly moves it, point defence
   // shoots at it while it is within reach, and a salvo that runs out of range or whose target is gone delivers nothing.
   // msl/imsl (damage of this step) stay 0 for flown salvos; mslL/imslL are what was launched, for the shot record.
-  // Only the trial's flown ship (boltOnly) keeps the launch-time record: the trial flies those itself (v27).
+  // The trial's flown ship takes its rounds as every ship does since M-5 (2026-12-05); the launch-time record it kept (v27) is gone.
   let msl=0,imsl=0,mslL=0,imslL=0;const mt=(p.msl||0)+(p.imsl||0);if(mt>0&&mT&&mD<=missileMaxRange(u)){const total=(p.modules||[]).filter(m=>m.k==='launcher').length,flown=[];
    if(!total&&!(p.profileVersion>=5)&&(u.pw?.P||0)>0&&powerFactor(u,'reactor')>0){u.mslT=(u.mslT||0)-dt;if(u.mslT<=0){u.mslT=20;const n=(p.msl||0)/RULES_MISSILE_TT*crewEff,ni=(p.imsl||0)/RULES_MISSILE_TT*crewEff;if(n>0)flown.push({n,tt:RULES_MISSILE_TT,ion:false,kind:'legacy'});if(ni>0)flown.push({n:ni,tt:RULES_MISSILE_TT,ion:true,kind:'itorp'});}}
    else for(const packet of missilePackets){const k=isConcussionLauncher(packet.kind)?1:crewEff;flown.push({...packet,n:packet.n*k});}

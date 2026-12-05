@@ -35,3 +35,9 @@ test('the round flies in the battle and strikes its target when it arrives',()=>
  for(let s=0;s<8&&B.b.missiles.length;s+=.25)C.fleetTick(B.b,.25,{boltGuns:new Set(['me'])});
  assert.equal(B.b.missiles.length,0,'gone');assert.ok((B.b.missileLog?.hit||0)>0,'it struck: '+JSON.stringify(B.b.missileLog));
 });
+// regression review 2026-12-05: the lock was taken as a unit of the battle while it was not dead; a unit gone from the field (in hyperspace,
+// docked: absent, warp, docked) is no target of the battle's rounds. Its missile keeps the trial's flight. Before the fix, this test fails.
+test('locked on a unit gone from the field (absent, in hyperspace or docked), the missile keeps the trial\'s flight',()=>{
+ for(const flag of ['absent','warp','docked']){const {B,t}=battle();t[flag]=true;const tr=run({alive:true,unit:t,pos:[3000,0,0],vel:[0,0,0]},B);
+  assert.equal((B.b.missiles||[]).length,0,flag+': no round in the battle');assert.equal(tr.missiles.length,1,flag+': the trial\'s flight');}
+});

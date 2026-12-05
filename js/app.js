@@ -8661,6 +8661,10 @@ function trialPilotHit(a0,a1,qs,w,k=1,exposure=1){
  const seg=tv.sub(a1,a0),l2=tv.dot(seg,seg)||1;
  for(const q of qs){if(!q.alive)continue;const t=C.clamp(tv.dot(tv.sub(q.pos,a0),seg)/l2,0,1),p=tv.add(a0,seg,t);if(tv.len(tv.sub(p,q.pos))>(TRIAL_PILOT_HIT.radius[q.kind]||20)*k)continue;
   if(q.round&&!(k>1)){trial.gun.hits+=w;trialRoundStruck(q,p,Number.isFinite(exposure)?exposure:1,true);return true;}/* C-4 a round: the fleet's rule */
+  // regression review 2026-12-05: a missile of the trial (k > 1) bursting on a round of the battle takes that round off it (one of a packet,
+  // the single round whole: ★ the fleet battle has no rule of missiles striking missiles). Before, the drawn threat went down and the round
+  // flew on.
+  if(q.round&&k>1){const m=q.round;if(m.n>0&&m.life>0){const d=Math.min(1,m.n);m.n-=d;m.downed=(m.downed||0)+d;}trial.gun.hits+=w;trialThreatDown(q,p,true,true);return true;}
   const base=TRIAL_PILOT_HIT.pKill[q.kind]||.4,chance=1-Math.pow(1-base,Math.max(0,Number.isFinite(exposure)?exposure:1));
   trial.gun.hits+=w;if(k>1||Math.random()<chance)trialThreatDown(q,p,true);else trial.fx.push({pos:p,vel:q.vel,life:.2,max:.2,size:6,col:[255,220,160]});return true;}
  return false;
@@ -8672,7 +8676,7 @@ function trialPilotHit(a0,a1,qs,w,k=1,exposure=1){
 // the hits take that many rounds off it. Before, one fixed chance a bolt (TRIAL_PD.pKill .5, TRIAL_PILOT_HIT.pKill .7) took a whole round off.
 // How near a bolt must pass (TRIAL_PD.radius, TRIAL_PILOT_HIT.radius) stays the trial's own (★).
 function trialRoundStruck(q,p,mult,gun){
- const m=q.round,x=Math.max(0,Number(mult)||0)*C.POINT_DEFENSE.hit;if(!(m?.n>0)){q.alive=false;return false;}if(!(x>0))return false;
+ const m=q.round,x=Math.max(0,Number(mult)||0)*C.POINT_DEFENSE.hit;if(!(m?.n>0)||!(m.life>0)/* regression review 2026-12-05 (Opus check): a round the battle ended (it struck, or ran out of reach: life 0, n kept) is not downed again */){q.alive=false;return false;}if(!(x>0))return false;
  let down=false;
  if(m.n<=1+1e-9){const was=!!m.pdDisabled;down=C.pointDefenseRoundHits(m,x,Math.random)>0;if(down)m.downed=(m.downed||0)+1;else if(m.pdDisabled&&!was)trial.fx.push({pos:p,vel:q.vel,life:.3,max:.3,size:16,col:[255,190,120]})/* its motor gone: it coasts on */;}
  else{const k=Math.min(m.n,x);m.n-=k;m.downed=(m.downed||0)+k;down=Math.random()<Math.min(1,k);}
@@ -8885,7 +8889,7 @@ function trialBattleMissiles(dt,lock){
 // strategic map (voyPilotThreats): one for each round of a salvo within reach (at most 24 a salvo), where the round is drawn; a bolt that
 // reaches one strikes the round by the fleet's rule (trialRoundStruck, C-4).
 function spaceRoundThreats(B,me){const out=[];if(!B?.b?.missiles||!me)return out;const P=trial.P,R2=Math.max(TRIAL_PILOT_HIT.range,TRIAL_PD.range+(trial.p?.len||0))**2;
- for(const m of B.b.missiles){if(!(m.n>0)||m.team===me.team)continue;const c0=tv.add(B.O,trialApply(B.E,m.pos)),x=c0[0]-P[0],y=c0[1]-P[1],z=c0[2]-P[2];if(x*x+y*y+z*z>R2)continue;
+ for(const m of B.b.missiles){if(!(m.n>0)||!(m.life>0)||m.team===me.team)continue;const c0=tv.add(B.O,trialApply(B.E,m.pos)),x=c0[0]-P[0],y=c0[1]-P[1],z=c0[2]-P[2];if(x*x+y*y+z*z>R2)continue;
   const v=trialApply(B.E,m.vel||[0,0,0]),h=tv.norm(tv.len(v)>1?v:trialApply(B.E,[1,0,0])),n=Math.min(24,Math.ceil(m.n));
   for(let i=0;i<n;i++)out.push({id:m.id+':'+i,kind:'missile',ion:!!m.ion,pos:tv.add(c0,[((i*7)%5-2)*9,((i*3)%4-1.5)*7,((i*11)%5-2)*9]),vel:v,h,alive:true,round:m/* C-4: struck by the fleet's rule (trialRoundStruck) */});}
  return out;}
@@ -8907,7 +8911,7 @@ function trialMissiles(dt,lock){
  // their path meets. Before, they flew here, turned at TRIAL_MSL.turn and were sure to down a craft they came near. The tube, its stock and
  // its cadence are the trial's as before (the craft's stocks are one of the M-6 remainders). Drones and the drawn craft of an air group,
  // which are not units of the battle, keep the trial's own flight.
- const BB=trial.battle,coreTarget=BB?.b&&BB.me&&trial.craft&&lock?.alive&&lock.unit&&!lock.unit.dead&&lock.unit.team!==BB.me.team?lock.unit:null;if(coreTarget)spaceSync();
+ const BB=trial.battle,coreTarget=BB?.b&&BB.me&&trial.craft&&lock?.alive&&lock.unit&&!lock.unit.dead&&!lock.unit.absent&&!lock.unit.warp&&!lock.unit.docked/* regression review 2026-12-05: not a unit gone from the field (in hyperspace, docked) */&&lock.unit.team!==BB.me.team?lock.unit:null;if(coreTarget)spaceSync();
  for(const l of trial.launchers){l.reload=Math.max(0,l.reload-dt);if(!(l.queue>0)||l.blocked||!trialLauncherPowered(l))continue;if(!inRange(l)){l.queue=0;l.pendingCells=[];continue;}if((l.next-=dt)>1e-9)continue;
   const ship=l.kind==='shipMsl',cells=ship?trialMissileCells(l):null,count=1;l.next+=ship?l.cycle/Math.max(1,cells.filter(n=>n>0).length):l.cycle/Math.max(1,l.salvo||1)/* 2026-11-27 user「ミサイルは基本1発ずつ発射されるように」: one round at a time as in the fleet's launch step: a cell launcher's each loaded cell once over its cycle (was every cell at once), another launcher cycle/salvo apart (was TRIAL_MSL.ripple); the remainder carries over (physics review: it was dropped, so a gap rounded up to whole steps) */;
   for(let i=0;i<count;i++){

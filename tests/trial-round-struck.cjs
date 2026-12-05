@@ -38,3 +38,18 @@ test('a pilot\'s bolt on a round takes the same rule (it was a fixed 0.7 to take
 test('a drone or a craft keeps the trial\'s own chance (its rule waits on how craft are lost, M-4)',()=>{
  const cx=make(()=>0),q={kind:'craft',pos:[100,0,0],vel:[0,0,0],alive:true};cx.f.trialPdBoltHit(bolt(q,1));assert.equal(q.alive,false);
 });
+// regression review 2026-12-05: a missile of the trial (trialPilotHit with k > 1, homing on what it is locked on) bursting on a round of the
+// battle took the drawn threat down while the round itself flew on (m.n unchanged). It now takes that round off (★ one round: the fleet
+// battle has no rule of missiles striking missiles). Before the fix, this test fails.
+test('a trial missile bursting on a round of the battle takes that round off it',()=>{
+ const cx=make(()=>.99),m=round(),q=pseudo(m);assert.equal(cx.f.trialPilotHit([0,0,0],[200,0,0],[q],1,1.5),true);
+ assert.equal(m.n,0,'the single round is gone');assert.equal(m.downed,1);assert.equal(q.alive,false);
+ const p=round({n:6}),qp=pseudo(p);cx.f.trialPilotHit([0,0,0],[200,0,0],[qp],1,1.5);assert.equal(p.n,5,'one of a packet');assert.equal(p.downed,1);
+});
+// regression review 2026-12-05 (the Opus check of the two sides writing one round): the battle ends a round that struck or ran out of reach
+// with life 0, its n kept; a trial bolt still on its way to the drawn threat counted it downed (m.downed, the kills). Before the fix, this fails.
+test('a round the battle has ended (life 0) is not downed again',()=>{
+ const cx=make(()=>0),m=round({life:0}),q=pseudo(m);cx.f.trialPdBoltHit(bolt(q,10/C.POINT_DEFENSE.hit));
+ assert.equal(m.n,1);assert.equal(m.downed,undefined);assert.equal(cx.trial.gun.pdKills,0);assert.equal(q.alive,false);
+ const p=round({n:6,life:0}),qp=pseudo(p);cx.f.trialPilotHit([0,0,0],[200,0,0],[qp],1,1.5);assert.equal(p.n,6);assert.equal(p.downed,undefined);
+});
