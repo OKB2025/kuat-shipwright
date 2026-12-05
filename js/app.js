@@ -3982,6 +3982,15 @@ function runSim(){voyOpenWithCurrent();}
 // ---------- engine-side operations ----------
 // Building an example and auto-filling bays are long searches; they run in the
 // engine while the interface stays responsive.
+// A blank hull of the given kind, as the sheet's new-hull buttons make it.
+function openBlankDesign(hullKey = 'wedge') {
+  const P = C.HULLS[hullKey] || C.HULLS.wedge, s = C.newShip(Object.assign({}, P), '新設計艦');
+  C.ensurePrimaryHull?.(s,{newDesign:true});
+  C.enableSurfaceMode(s,true,{report:false});
+  s.surfaces.compatAllowed=false;
+  setShip(s,{newDesign:true});selectInitialHull();renderPanel(); toast(`${P.name}の白紙の船体を用意しました`);
+  return s;
+}
 async function openExample(key) {
   showBusyOverlay('配置見本を準備中…');
   try {
@@ -4924,14 +4933,7 @@ function bind() {
     else if (b.id === 'btnCopy') { const ta = $('#ioText'); try { await navigator.clipboard.writeText(ta.value); toast('コピーしました'); } catch (err) { ta.focus(); ta.select(); toast('選択しました。コピーしてください'); } }
     else if (b.id === 'btnImportText') importText($('#ioText').value);
     else if (b.id === 'btnShowImport') { $('#ioText').value = ''; $('#ioBox').hidden = false; $('#ioText').focus(); }
-    else if (b.id === 'btnSample') { closeSheet(); openExample('venator'); }
-    else if (b.dataset.newhull) {
-      const P = C.HULLS[b.dataset.newhull], s = C.newShip(Object.assign({}, P), '新設計艦');
-      C.ensurePrimaryHull?.(s,{newDesign:true});
-      C.enableSurfaceMode(s,true,{report:false});
-      s.surfaces.compatAllowed=false;
-      setShip(s,{newDesign:true}); closeSheet();selectInitialHull();renderPanel(); toast(`${P.name}の白紙の船体を用意しました`);
-    }
+    else if (b.dataset.newhull) { openBlankDesign(b.dataset.newhull); closeSheet(); }
     else if (b.dataset.load) loadSaved(b.dataset.load);
     else if (b.dataset.exopen) { closeSheet(); openExample(b.dataset.exopen); }
     else if (b.dataset.excopy) { b.disabled = true; try { const where = await LocalExamples.copy(b.dataset.excopy); toast(where === 'cloud' ? '作例を複製して保存しました（あなたのアカウント）' : '作例を複製して保存しました（この端末）'); } catch (err) { toast('複製できませんでした：' + esc(err.message || '')); } renderSaves(); }
@@ -5714,7 +5716,7 @@ function collectSources() {
 function start(hot) {
   $('#tabs').innerHTML = TABS.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="false" class="tab-${k}">${l}</button>`).join('');
   $('#newHulls').innerHTML = Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-newhull="${k}">${silhouette(v)}<span>${v.name}</span></button>`).join('');
-  $('#refGrid').innerHTML = [...exampleList(false), ...exampleList(true)].map(e => `<button class="btn" data-reference="${e.key}">${esc(e.name)}<small>${esc(e.side)} · ${esc(exampleLine(e))}</small></button>`).join('');
+  $('#refGrid').innerHTML = [...exampleList(false), ...exampleList(true)].map(e => `<button class="btn" data-reference="${e.key}">${esc(e.name)}<small>${esc(e.side)} · ${esc(exampleLine(e))}</small></button>`).join('') || '<p class="muted">配置見本はまだありません。</p>'/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the catalogue is empty until the user's designs come in */;
   restoreRenderer(false,false);bindRendering();
   bindDesignUI();bind();bindEngineering();bindWing();bindRealism();bindReference();bindAviation();bindFleet();bindSurface();bindPlanCuts();bindLayout();bindSolidCuts();bindVertexEdit();bindUserParts();bindImport();bindTitle();bindTutorial();bindTrial();bindMulti();bindEdit();bindInspBar();bindDockToggle();bindShot();bindVoyage();bindRail();bindPalette();bindPlacementRepeat();bindSound();
   if (hot && hot.ui) { for (const k of ['tab', 'part', 'partTool', 'mirror', 'view', 'coded', 'fit', 'bridge', 'bridgeMode', 'bridgeEquipment', 'equipmentId', 'group', 'ped', 'batteryCaliber', 'batteryGuns']) if (hot.ui[k] != null) st[k] = hot.ui[k]; }
@@ -5764,19 +5766,14 @@ function start(hot) {
   // player has not selected. Continue starts its preparation when requested.
   if (draft) { boot?.step('draft', 'skip'); setShip(draft, {keepHistory: true,deferPreparation:!!(boot||hot?.title)}); }
   else boot?.step('draft', 'skip');
-  if (boot || hot?.title) showTitle(); else if (!draft) openExample('venator');
+  if (boot || hot?.title) showTitle(); else if (!draft) openBlankDesign()/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): a blank hull (it opened the Venator example) */;
 }
 
 // ---------- title screen ----------
 // The examples are listed by class, size and purpose only.
 const EXAMPLE_PURPOSE = {venator: '艦隊戦・艦載機運用', imperial: '艦隊主力・星系制圧', imperial2: '艦隊主力・重砲撃戦', executor: '艦隊旗艦・指揮', cr90: '護衛・高速輸送', dreadnaught: '艦隊戦・護衛', gozanti: '輸送・護衛', gr75: '物資輸送', heraklon: '貨物・旅客輸送', lucrehulk: 'ドロイド軍の司令・母艦', munificent: '通信中継・艦隊戦', nebulonb: '船団護衛', providence: '艦隊旗艦・艦載機運用', recusant: '艦隊戦', reptransport: '兵員・物資輸送', mc80home: '艦隊旗艦・イオン砲と艦載機', mc80liberty: '主力・イオン砲戦', mc75: '旗艦・イオン砲戦', providenceDn: '艦隊旗艦・強襲揚陸', recusantDn: '重砲撃戦', mc30c: '雷撃・近距離砲戦', mandator2: '艦隊旗艦・重砲撃戦', acclamator: '強襲揚陸・兵員輸送', arquitens: '護衛・哨戒', hammerhead: '護衛・武装輸送・体当たり', onager: '長距離砲撃・攻城（超兵器）', subjugator: 'ハイパーイオン砲で艦隊を無力化・撃滅'};
+// 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the built-in Venator, Imperial I and Executor are gone with every other example; the list is the catalogue's.
 const EXAMPLES = [
-  ...[
-    {key: 'venator', name: 'ヴェネター級', len: 1137, side: '銀河共和国'},
-    {key: 'imperial', name: 'インペリアルI級', len: 1600, side: '銀河帝国'},
-    {key: 'executor', name: 'エグゼクター級', len: 19000, side: '銀河帝国'},
-  ].filter(e => !Object.hasOwn(C.SHIP_EXAMPLES, e.key)),
-  // Ships measured from attached models (src/ships/*.js).
   ...Object.values(C.SHIP_EXAMPLES).map(d => ({key: d.key, name: d.name, len: d.length, role: d.role, side: d.side, craft: !!d.craft})),
 ].map(e => ({...e, purpose: EXAMPLE_PURPOSE[e.key] || e.role || ''}));
 // v21 Example craft (starfighters, small craft) are listed apart from the ships, once craft are open in the designer.
@@ -5877,8 +5874,8 @@ function titleLoadHTML() {
   <h3>保存した設計</h3><ul class="saves" id="titleSaves"><li class="muted">一覧を確認中…</li></ul>
   <h3>ファイル・文字列</h3><div class="iorow"><label class="btn file-btn">設計図ファイル（.json）を選ぶ<input type="file" data-title-file accept=".json,application/json"></label></div>
   <details class="trench-editor"><summary>設計図の文字列を貼り付ける</summary><textarea data-title-text spellcheck="false" aria-label="設計図の文字列"></textarea><button type="button" class="btn sm primary" data-title-import>この文字列を読み込む</button></details>
-  <h3>配置見本</h3>${grid(exampleList(false))}${crafts.length ? `<h3>小型機の見本（スターファイター・小型艇）</h3>${grid(crafts)}` : ''}
-  <p class="note">見本は全区画を編集できます。大型艦は準備に時間がかかります。</p>`;
+  <h3>配置見本</h3>${grid(exampleList(false)) || '<p class="muted">配置見本はまだありません。</p>'/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the catalogue is empty until the user's designs come in */}${crafts.length ? `<h3>小型機の見本（スターファイター・小型艇）</h3>${grid(crafts)}` : ''}
+  ${EXAMPLES.length ? '<p class="note">見本は全区画を編集できます。大型艦は準備に時間がかかります。</p>' : ''}`;
 }
 // Patrol: one ship flown through a system — the design on the board, a saved
 // design or one of the examples.
@@ -11223,7 +11220,7 @@ async function fleetSetMode(mode){
  if(!fleet.battle)fleet.battle=C.fleetBattle([]);fleet.selected=fleetUnits()[0]?.id||null;
  if(view){view.off=[0,0,0];if(fleet.sceneCamera[mode])view.cam=fleet.sceneCamera[mode];else{view.cam.target=[0,0,0];view.cam.th=.85;view.cam.ph=mode==='tactical'?.0006:1.04;view.cam.ortho=mode==='tactical';}}
  fleetRender();try{fleet.saves=await Store.list();}catch(e){fleet.saves=[];}if(token!==fleet.modeToken)return;
- if(!fleetUnits().length&&ship){await fleetAdd('current',0);if(fleetUnits().length){await fleetAdd(mode==='review'?'imperial':'current',mode==='review'?0:1);}fleet.selected=fleetUnits().find(u=>u.team===0)?.id||fleetUnits()[0]?.id||null;}if(mode==='tactical'&&fleet.battle.phase==='execute')fleet.frame=C.fleetSample(fleet.battle.last,fleet.elapsed);fleetRender();fleetFit();
+ if(!fleetUnits().length&&ship){await fleetAdd('current',0);if(fleetUnits().length&&(mode!=='review'||fleetExampleData('imperial'))){await fleetAdd(mode==='review'?'imperial':'current',mode==='review'?0:1)/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the review adds the Imperial only when the catalogue has one */;}fleet.selected=fleetUnits().find(u=>u.team===0)?.id||fleetUnits()[0]?.id||null;}if(mode==='tactical'&&fleet.battle.phase==='execute')fleet.frame=C.fleetSample(fleet.battle.last,fleet.elapsed);fleetRender();fleetFit();
 }
 function fleetArrange(){
  const units=fleetUnits();if(fleet.mode==='review'){C.fleetFormation(units,fleet.form,fleet.gap,false);return;}
