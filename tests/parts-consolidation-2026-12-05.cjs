@@ -166,3 +166,11 @@ test('a gun\'s room under the deck is a cylinder from its underside, of the seat
  const thin=mk(40),T=C.computeStats(thin),cut=C.weaponCapacitors(thin).find(p=>p.weaponId===30);assert.ok(C.partVolume(cut)<cut.gunTrunkVolume*.99,'the hull cuts it');assert.equal(T.chargeInfo[30].trunkError,true);assert.ok(T.warnings.some(w=>w.code==='gun-trunk'));
  assert.throws(()=>C.placePart(mk(160),'gunTrunk',[400,60,0],8),/配置できない部品/);
 });
+// Regression review 2026-12-05: the cylinder reads the skin under the seat and the seat's radius, so editing the hull or the mount fields
+// (without moving the gun) must not return the cached cylinders.
+test('the cylinders are recomputed when the hull or the gun\'s mount fields change',()=>{
+ const s=C.newShip({L:800,W:300,H:160},'Trunk key');s.parts=[{id:1,k:'gen',c:[600,80,0],d:20}];s.nextId=100;const top=C.rayEnv(s,[400,500,0],[0,-1,0],{});s.fits=[{id:30,k:'monCal80',p:Array.from(top.p),n:[0,1,0],a:2}];
+ const a=C.weaponCapacitors(s);assert.equal(C.weaponCapacitors(s),a,'unchanged: the cached list');
+ const key=Object.keys(s.hull).find(k=>typeof s.hull[k]==='number');s.hull[key]*=1.01;const b=C.weaponCapacitors(s);assert.notEqual(b,a,'hull edited ('+key+')');
+ for(const [k,v] of [['mountMode','support'],['localMount',true],['mountSupport',{lift:2}]]){const before=C.weaponCapacitors(s);s.fits[0][k]=v;assert.notEqual(C.weaponCapacitors(s),before,k);}
+});
