@@ -37,6 +37,13 @@ test('two rounds share the step\'s output; one beyond the reach is not engaged',
  for(const m of ms.slice(0,2)){const want=fleetRule(u,m)/2;assert.ok(Math.abs(given.get(m)-want)<=want*1e-9,`${m.id} ${given.get(m)} = ${want}`);}
  assert.equal(given.get(ms[2])||0,0,'beyond 3 km');assert.deepEqual(asked,[C.POINT_DEFENSE.output/2,C.POINT_DEFENSE.output/2]);});
 
+// 2026-12-05 (physics review of the first version: FAIL): a ship whose profile gives no point-defence guns asked its mounts for all of their
+// fire (1 × its share) for the old rate; the fleet battle asks POINT_DEFENSE.output of them whichever rule shoots.
+test('a ship with no point-defence guns in its profile asks its mounts for what the fleet battle asks, and downs at the old rate',()=>{
+ const guns=C.pointDefenseGuns;let r;C.pointDefenseGuns=()=>({rate:0,shot:0});try{r=tick([{n:1,pos:[1000,0,0]}]);}finally{C.pointDefenseGuns=guns;}
+ assert.deepEqual(r.asked,[C.POINT_DEFENSE.output]);const m=r.ms[0],aa=r.given.get(m);assert.ok(aa>0,'the old rate still downs it');
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.ok(!/bolts > 0 \? C\.POINT_DEFENSE\.output : 1/.test(core));});
+
 test('the source: no ±20 % draw and no RULES.pdMissile left in the interception',()=>{
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),a=core.indexOf('2026-12-05 M-4'),body=core.slice(a,core.indexOf('let strikeAt = null;',a));
  assert.ok(a>0&&!/kill \+= RULES\.pdMissile/.test(body)&&!/w\.rand\(\) - \.5\) \* \.4/.test(body),'the old rate and the draw are gone');assert.ok(/C\.MISSILE_FLIGHT\.pdKill \* aa \* k/.test(body),'the old rate stays for a ship without point-defence guns');});
