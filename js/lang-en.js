@@ -11195,7 +11195,7 @@ Object.assign(root.KS_EN.messages,{
  "スフィルナ型の2連装の中レーザー砲。砲身 0.237 m・長さ 5.1 m で1発261 kt、射程3.7 km。": "The Sphyrna's twin medium laser cannon. Each 0.237 m bore, 5.1 m barrel fires a 261 kt shot to a range of 3.7 km.",
  "2連装重レーザー砲（668kt・1.51MT）": "Twin Heavy Laser Cannon (668 kt / 1.51 MT)",
  "重レーザー2連装": "Twin Heavy Laser",
- "スフィルナ型船体の艦首側面にある上下2本の砲身。細い砲身（0.364 m）は1発668 kt・射程3.9 km、太い砲身（0.554 m）は1発1.51 MT・射程7.8 km（ターボレーザーではなくレーザーとして扱う）。": "Two barrels, one above the other, on the bow flank of the Sphyrna hull. The thin barrel (0.364 m) fires a 668 kt shot to a range of 3.9 km; the thick barrel (0.554 m) fires a 1.40 MT shot to a range of 7.8 km (treated as a laser, not a turbolaser).",
+ "スフィルナ型船体の艦首側面にある上下2本の砲身。細い砲身（0.364 m）は1発668 kt・射程3.9 km、太い砲身（0.554 m）は1発1.51 MT・射程7.9 km（ターボレーザーではなくレーザーとして扱う）。": "Two barrels, one above the other, on the bow flank of the Sphyrna hull. The thin barrel (0.364 m) fires a 668 kt shot to a range of 3.9 km; the thick barrel (0.554 m) fires a 1.51 MT shot to a range of 7.9 km (treated as a laser, not a turbolaser).",
  "ユーザー指定 2026-11-24：航空レーザーは口径で1発が決まる（口径 0.17 m で 118 kt）、連射は毎秒1発が目安": "User specification 2026-11-24: an aircraft laser's shot follows its bore (118 kt at 0.17 m); about one shot per second",
  "ユーザー指定 2026-11-24：航空レーザーは口径で1発が決まる（口径 0.12 m で 43 kt）、連射は毎秒1発が目安": "User specification 2026-11-24: an aircraft laser's shot follows its bore (43 kt at 0.12 m); about one shot per second",
  "ユーザー指定 2026-11-24：航空レーザーは口径で1発が決まる（口径 0.30 m で 436 kt）、連射は毎秒1発が目安": "User specification 2026-11-24: an aircraft laser's shot follows its bore (436 kt at 0.30 m); about one shot per second",

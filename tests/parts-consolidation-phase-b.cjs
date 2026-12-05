@@ -85,6 +85,8 @@ test('ground forces count a troop bay\'s seats and the living space the same way
   assert.equal(S.ground.troops.capacity,S.troopCapacity,'troops '+dims[0]);assert.equal(S.ground.droids.capacity,S.droidCapacity,'droids '+dims[0]);assert.ok(S.troopCapacity>0);
   // A design carries no forces (clearDesignLoadouts); the same count serves a manifest's rows.
   const emb=n=>C.groundStatus({hull:{L:dims[0]},groundForces:row(n)},S).troops.embarked;
-  assert.equal(emb(S.troopCapacity),S.troopCapacity,'every place can be filled '+dims[0]);assert.equal(emb(S.troopCapacity+1),S.troopCapacity,'and no more '+dims[0]);
+  assert.equal(emb(S.troopCapacity),S.troopCapacity,'every place can be filled '+dims[0]);
+  // Soldiers are seated first whatever the order of the rows: droids listed first do not take their seats.
+  if(S.seatTroops){const g=C.groundStatus({hull:{L:dims[0]},groundForces:[{id:'d',kind:'droids',name:'d',count:S.seatTroops},{id:'t',kind:'troops',name:'t',count:S.seatTroops}]},S);assert.equal(g.troops.embarked,S.seatTroops);assert.equal(g.space.used,S.seatTroops*g.droidVolume,'only the droids ask for volume');}assert.equal(emb(S.troopCapacity+1),S.troopCapacity,'and no more '+dims[0]);
  }}
 });

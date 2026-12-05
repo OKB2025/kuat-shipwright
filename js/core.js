@@ -7463,9 +7463,11 @@ function normalizeGroundForces(rows){
 function groundStatus(ship,S){
  const rows=normalizeGroundForces(ship.groundForces),K=S?.personVolume||personVolume(ship.hull?.L),room=Math.max(0,S?.troopVolume||0),seats=Math.max(0,S?.seatTroops||0)/* 2026-12-05 phase B (physics review): a troop bay's seats carry one soldier or one droid each (seatCrew), the living volume the rest — the same count as S.troopCapacity and S.droidCapacity */,stowed=new Map((S?.aviation?.vehicles||[]).map(r=>[r.id,r])),veh=(S?.aviation?.vehicleSize||0)+(S?.aviation?.freeSize||0),used={troops:0,droids:0,vehicle:0};
  let left=room,seatsLeft=seats,usedV=0/* the volume asked of the living space; the seated ask none */;
+ // Soldiers take the seats first (a droid in store asks 5 m³, a soldier the living space of one person), whatever the order of the rows (physics review 2026-12-05).
+ const seatOf=new Map();for(const r of rows)if(r.kind==='troops'){const n=Math.min(r.count,seatsLeft);seatOf.set(r.id,n);seatsLeft-=n;}for(const r of rows)if(r.kind==='droids'){const n=Math.min(r.count,seatsLeft);seatOf.set(r.id,n);seatsLeft-=n;}
  const out=rows.map(r=>{let fit;used[r.kind]+=r.kind==='vehicle'?r.size*r.count:r.count;
   if(r.kind==='vehicle'){const q=stowed.get(r.id);fit=q?.embarked??0;return {...r,embarked:fit,unembarked:r.count-fit,loaded:q?.loaded||0,stowed:q?.stowed||0,landable:!!q?.landable,tooLarge:!!q?.tooLarge,dims:q?.dims||groundDims(r)};}
-  else{const per=r.kind==='droids'?DROID_STORE_M3:K,seated=Math.min(r.count,seatsLeft),inRoom=Math.min(r.count-seated,Math.max(0,Math.floor((left+1e-6)/per)));seatsLeft-=seated;left-=inRoom*per;fit=seated+inRoom;usedV+=(r.count-seated)*per;}
+  else{const per=r.kind==='droids'?DROID_STORE_M3:K,seated=seatOf.get(r.id)||0,inRoom=Math.min(r.count-seated,Math.max(0,Math.floor((left+1e-6)/per)));left-=inRoom*per;fit=seated+inRoom;usedV+=(r.count-seated)*per;}
   return {...r,embarked:fit,unembarked:r.count-fit};});
  const sum=(k,f)=>out.filter(r=>r.kind===k).reduce((n,r)=>n+r[f],0);
  return {rows:out,personVolume:K,droidVolume:DROID_STORE_M3,space:{used:usedV,capacity:room,left:Math.max(0,left)},
@@ -8106,7 +8108,7 @@ const GUN_RULES=Object.freeze({
 // bore is that x 0.75, as a craft's tube is drawn (CRAFT_LASER_YIELD.outerK): the 0.40 m point-defence barrel is 0.30 m inside, 800 kt as before.
 // It was 20 + 780 x (outer² - 0.10²) / (0.40² - 0.10²) kt (laserShotKtOld; the turbolaser's least coil still goes by that curve, laserBoreFor).
 const craftLaserCurveKt=b=>{const Y=CRAFT_LASER_YIELD;return Y.kt0+(Y.kt1-Y.kt0)*(b*b-Y.bore0**2)/(Y.bore1**2-Y.bore0**2);};
-/* A craft's bore stops at the editor's widest (CRAFT_LASER_YIELD.maxBore); a ship's barrel is measured, so the curve runs on past it (physics review 2026-12-05: the 0.554 m barrel is 1,508 kt, not the 1,400 kt of the editor's limit). The least barrel stays GUN_RULES.laser.minBore (0.10 m across, 76.8 kt). */
+/* A craft's bore stops at the editor's widest (CRAFT_LASER_YIELD.maxBore); a ship's barrel is measured, so the curve runs on past it (physics review 2026-12-05: the 0.554 m barrel is 1,510 kt, not the 1,400 kt of the editor's limit). The least barrel stays GUN_RULES.laser.minBore (0.10 m across, 76.8 kt). */
 const laserShotKt=bore=>craftLaserCurveKt(Math.max(GUN_RULES.laser.minBore,bore||0)/CRAFT_LASER_YIELD.outerK);
 const laserShotKtOld=bore=>{const L=GUN_RULES.laser,b=Math.max(L.minBore,bore||0);return L.minKt+(L.refKt-L.minKt)*(b*b-L.minBore**2)/(L.refBore**2-L.minBore**2);};
 const laserBoreFor=kt=>{const L=GUN_RULES.laser;return Math.sqrt(L.minBore**2+Math.max(0,kt-L.minKt)*(L.refBore**2-L.minBore**2)/(L.refKt-L.minKt));};
@@ -8292,7 +8294,7 @@ const GUN_RULE_LABELS={
  twin500MT:{name:'200GT 2連装中ターボレーザー（CR90型）',short:'中TL2連装（200GT・CR90型）',desc:'CR90型の2連装の中ターボレーザー。1発200 GT、100%を保つ距離0.86 km・射程3.0 km。描かれた砲身（外径 0.247 m・コイル 6.7 m）は最低口径 0.45 m・最低コイル 7.1 m に足りないので、充電と給電が3.5倍要る。'},
  single500MT:{name:'627kt 単装重レーザー',short:'重レーザー単装',desc:'単装の重レーザー砲。砲身 0.352 m・長さ 11.1 m で1発627 kt、射程9.0 km。'},
  sphyrnaTwin500MT:{name:'200MT 2連装軽ターボレーザー（スフィルナ型）',short:'軽TL2連装（200MT・スフィルナ型）',desc:'スフィルナ型の2連装の軽ターボレーザー。1発200 MT、100%を保つ距離13 km・射程14 km。描かれた砲身（外径 0.237 m）は最低口径 0.45 m に足りないので、充電と給電が3.6倍要る。単独で置くと船内の区画は要らない。'},
- twin6MT:{name:'2連装重レーザー砲（668kt・1.51MT）',short:'重レーザー2連装',desc:'スフィルナ型船体の艦首側面にある上下2本の砲身。細い砲身（0.364 m）は1発668 kt・射程3.9 km、太い砲身（0.554 m）は1発1.51 MT・射程7.8 km（ターボレーザーではなくレーザーとして扱う）。'}
+ twin6MT:{name:'2連装重レーザー砲（668kt・1.51MT）',short:'重レーザー2連装',desc:'スフィルナ型船体の艦首側面にある上下2本の砲身。細い砲身（0.364 m）は1発668 kt・射程3.9 km、太い砲身（0.554 m）は1発1.51 MT・射程7.9 km（ターボレーザーではなくレーザーとして扱う）。'}
 };
 // The point defence twin's barrels thickened to 0.40 m outside (user 2026-11-24; 800 kt by the laser rule): from 0.231 m.
 // The turbolasers drawn below the 0.45 m least bore are thickened to it (user 2026-11-24, 0.6 of the outer diameter where no bore is
