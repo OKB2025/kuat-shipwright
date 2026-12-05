@@ -22524,7 +22524,7 @@ const CRAFT_HEAT={burst:1,throttleAt:.70,floor:.60,max:1,strafeS:4,minDown:.01,d
 function craftHeat(S){
  const N=S?.heat?.net;if(!N?.src?.length)return null;const capacityJ=heatMassT(S)*1000*HEAT.qAllowJPerKg;if(!(capacityJ>0))return null;
  const D=N.src.map(x=>x.rated?.combat||0),gen=D.reduce((a,b)=>a+b,0),L=N.links.filter(l=>l.s>=0&&l.d>=0),left=caps=>Math.max(0,gen-heatSolve(D,caps,L).used.reduce((a,b)=>a+b,0)),foil=(S.wings||[]).filter(w=>w.foil),T=foil.length?Math.max(...foil.map(w=>w.T||0)):0;
- return {capacityModel:'whole-ship-mass',capacityJ,massKg:S.mass*1000,up:left(N.dis.map(d=>d.cap))/capacityJ,upS:left(N.dis.map(d=>d.cap*(d.fo>=0?d.cs:1)))/capacityJ,down:0,T};
+ return {capacityModel:'whole-ship-mass',capacityJ,massKg:heatMassT(S)*1000/* regression review 2026-12-05: the same mass the capacity is made from */,up:left(N.dis.map(d=>d.cap))/capacityJ,upS:left(N.dis.map(d=>d.cap*(d.fo>=0?d.cs:1)))/capacityJ,down:0,T};
 }
 function cleanCraftHeat(h){if(!h||typeof h!=='object')return null;const n=(v,hi)=>Number.isFinite(v)?clamp(v,0,hi):0;const o={up:n(h.up,10),upS:n(h.upS,10),down:Math.max(CRAFT_HEAT.minDown,n(h.down,10)),T:n(h.T,600)};if(o.upS<o.up)o.upS=o.up;return o;}
 // Retained output damage and blackout state follow the craft's actual runtime vessel.

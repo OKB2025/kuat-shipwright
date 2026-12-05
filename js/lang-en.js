@@ -5349,6 +5349,7 @@ root.KS_EN={
   "効率 {0}%": "Efficiency {0}%",
   "補給・修理は不要": "No Supply or Repair Needed",
   "機器交換 {0} t": "Replacement Equipment {0} t",
+  "レーザーガス {0} t": "Laser Gas {0} t",
   "艦載機の補充": "Craft Replenishment",
   "補給待ち：": "Awaiting Supply:",
   "分遣隊": "Detachment",
