@@ -131104,17 +131104,39 @@ function craftLaserArcs(c){
 }
 // TT delivered by the installed, bearing laser barrels over one strafe. An aircraft laser's
 // shot is its per-second output over the arc's actual period (C.craftShotTT), so cadence does not change output.
-function squadWeaponEnergy(s,target,seconds=C.CRAFT_HEAT.strafeS){
+// `land` (2026-12-05 C-2): a strafe on a ship: each gun's fire lands only as the fleet battle lands it (strafeLand). Without it, the fire
+// the bearing guns put out (a position or a bearing check).
+function squadWeaponEnergy(s,target,seconds=C.CRAFT_HEAT.strafeS,land=false){
  const c=CRAFT[s?.craft],aim=squadArcAim(s,target),energy={gun:0,ion:0};if(!c||!aim||!(seconds>0)||!Number.isFinite(seconds))return energy;
- const emptyGas=c.systems?.managed&&s.laserGas===0;let fired=0;
- for(const a of craftLaserArcs(c)){const d=C.FITS[a.k];if(!d||d.retired||!(d.tt>0||d.ion>0)||d.store||emptyGas&&d.craft&&d.tt>0&&!(a.ionBoxM3>0)||!squadArcBears(s,target,a,aim))continue;if(a.ionBoxM3>0){energy.ion+=C.craftIonShotTT(a.ionBoxM3)*seconds;continue;}/* 2026-11-26 a craft's ion gun: one shot a second, what its compartment gathers in that second; no laser gas */const rule0=d.outputClass?C.craftLaserRule({k:a.k,boreM:a.boreM,barrelM:a.barrelM,rateHz:a.rateHz,nozzle:a.nozzle}):null,rule=rule0?{...rule0,rateHz:C.CRAFT_LASER_HEAT.maxHz,cycle:1/C.CRAFT_LASER_HEAT.maxHz,hitK:C.craftLaserHitK(C.CRAFT_LASER_HEAT.maxHz,rule0.nozzle)}/* 2026-11-29 every craft laser at 4 Hz */:null,cycle=rule?rule.cycle:Number.isFinite(a.cycle)&&a.cycle>0?a.cycle:d.cycle||C.CRAFT_FIRE.defaultCycle;const firedTT=(d.tt>0?rule?rule.shotKt/1e9*Math.max(1,d.barrels||1):C.craftShotTT(d,cycle):0)*seconds/cycle;fired+=firedTT;energy.gun+=firedTT*(rule?rule.hitK:1)/* 2026-11-25 the energy that lands; every shot still takes its gas and its charge (physics review 2026-11-29: the power funds what is fired, fired) */;if(d.tt>0)energy.gunShots=(energy.gunShots||0)+seconds/cycle*Math.max(1,d.barrels||1);/* 2026-11-24 an aircraft laser by its own bore, barrel and rate *//* craftShotTT is a volley of all barrels */energy.ion+=(d.ion||0)*seconds/cycle;}
+ const emptyGas=c.systems?.managed&&s.laserGas===0,landOn=land&&!Array.isArray(target)&&target?.p;let fired=0,firedIon=0;
+ for(const a of craftLaserArcs(c)){const d=C.FITS[a.k];if(!d||d.retired||!(d.tt>0||d.ion>0)||d.store||emptyGas&&d.craft&&d.tt>0&&!(a.ionBoxM3>0)||!squadArcBears(s,target,a,aim))continue;if(a.ionBoxM3>0){const L=landOn?strafeLand(s,target,a,C.craftIonSpec(d,a)?.gunRule?.rangeM,seconds):null,x=C.craftIonShotTT(a.ionBoxM3)*seconds;firedIon+=x*(L?L.fire:1);energy.ion+=x*(L?L.land:1);continue;}/* 2026-11-26 a craft's ion gun: one shot a second, what its compartment gathers in that second; no laser gas */const rule0=d.outputClass?C.craftLaserRule({k:a.k,boreM:a.boreM,barrelM:a.barrelM,rateHz:a.rateHz,nozzle:a.nozzle}):null,rule=rule0?{...rule0,rateHz:C.CRAFT_LASER_HEAT.maxHz,cycle:1/C.CRAFT_LASER_HEAT.maxHz,hitK:C.craftLaserHitK(C.CRAFT_LASER_HEAT.maxHz,rule0.nozzle)}/* 2026-11-29 every craft laser at 4 Hz */:null,cycle=rule?rule.cycle:Number.isFinite(a.cycle)&&a.cycle>0?a.cycle:d.cycle||C.CRAFT_FIRE.defaultCycle;const L=landOn?strafeLand(s,target,a,rule0?rule0.rangeM:C.GUN_BANDS.close.range/* a catalogue gun without a rule: the close band, as a profile without rows */,seconds):null,fireK=L?L.fire:1,landK=L?L.land:1;const firedTT=(d.tt>0?rule?rule.shotKt/1e9*Math.max(1,d.barrels||1):C.craftShotTT(d,cycle):0)*seconds/cycle;fired+=firedTT*fireK;energy.gun+=firedTT*(rule?rule.hitK:1)*landK/* 2026-11-25 the energy that lands; every shot still takes its gas and its charge (physics review 2026-11-29: the power funds what is fired, fired) */;if(d.tt>0)energy.gunShots=(energy.gunShots||0)+seconds/cycle*Math.max(1,d.barrels||1)*landK/* the shots that land: the shot's size stays the bolt's */;/* 2026-11-24 an aircraft laser by its own bore, barrel and rate *//* craftShotTT is a volley of all barrels */firedIon+=(d.ion||0)*seconds/cycle*fireK;energy.ion+=(d.ion||0)*seconds/cycle*landK;}
  // A geometry-only query is nominal. Once an allocation exists, the shared
  // laser/ion battery can emit only the useful energy its received watts fund.
  // This limits firing duty, leaving every catalogue projectile's yield intact.
- if(s.drive?.pw){const mods=s.drive.p?.modules||[],inputs=s.drive.pw.weaponInputs,gunW=inputs&&Object.keys(inputs).length?Object.entries(inputs).reduce((n,[mi,W])=>{const m=mods[mi],d=C.FITS[m?.weaponKind],gun=d?!d.store&&(d.tt>0||d.ion>0):m?.bolt>0||m?.weaponFeedJ>0/* a laser carries its shot, an ion gun its charge; a launch tube or pylon neither */;return n+(gun?Math.max(0,W||0):0);},0):null/* physics review 2026-11-29: only what the lasers' and ion guns' feeds received funds them; a torpedo tube's draw is not theirs */,received=gunW??s.drive.pw.wpn,budget=(Number.isFinite(received)?Math.max(0,received):0)*seconds/C.TT/C.weaponInputFactor(s.drive.p),total=fired+energy.ion;if(total>budget){const duty=budget/total;energy.gun*=duty;energy.ion*=duty;if(energy.gunShots)energy.gunShots*=duty;}}
+ if(s.drive?.pw){const mods=s.drive.p?.modules||[],inputs=s.drive.pw.weaponInputs,gunW=inputs&&Object.keys(inputs).length?Object.entries(inputs).reduce((n,[mi,W])=>{const m=mods[mi],d=C.FITS[m?.weaponKind],gun=d?!d.store&&(d.tt>0||d.ion>0):m?.bolt>0||m?.weaponFeedJ>0/* a laser carries its shot, an ion gun its charge; a launch tube or pylon neither */;return n+(gun?Math.max(0,W||0):0);},0):null/* physics review 2026-11-29: only what the lasers' and ion guns' feeds received funds them; a torpedo tube's draw is not theirs */,received=gunW??s.drive.pw.wpn,budget=(Number.isFinite(received)?Math.max(0,received):0)*seconds/C.TT/C.weaponInputFactor(s.drive.p),total=fired+firedIon/* what is fired, landed or not (C-2) */;if(total>budget){const duty=budget/total;energy.gun*=duty;energy.ion*=duty;if(energy.gunShots)energy.gunShots*=duty;}}
  return energy;
 }
 function squadLaserEnergy(s,target,seconds=C.CRAFT_HEAT.strafeS){return squadWeaponEnergy(s,target,seconds).gun;}
+// 2026-12-05 C-2 (user「古い判定、誤った判定を全て作り直して」): a strafe's fire lands as the fleet battle lands a craft's fire on a ship
+// (fleetFire, fleetAirStep): only while the target's centre is within the gun's reach and the gun bears on it, by the common hit chance
+// (C.gunHitChance: the spread at that distance on the hull's shadow, with the motion since the bolts' time of flight; the craft's targeting
+// computer is its fire control, as in the fleet battle's craft profile; the design's accuracy is not in the map's craft table, so the
+// reference accuracy stands for it: 0.704 against 0.7625 for the built-in craft, a spread 8 % wider), with the aim thrown off by its own
+// streaming fire (C.aimAfter, from AIM_MODEL.start at the strafe's start), and a craft holds
+// its fire while less than CRAFT_GUN_SOLUTION.minHit would land. The strafe is CRAFT_HEAT.strafeS seconds of fire: ★ the craft is taken
+// to hold its course and its speed relative to the target through them, and the shares are means over moments STRAFE_LAND.stepM apart
+// along that path (at least STRAFE_LAND.min, at most STRAFE_LAND.max of them: a craft at 2,400 m/s crosses an 860 m reach in 0.7 s).
+// fire: the share of the strafe it fires (what its power and gas pay for); land: the share of that fire's energy that lands. Before, a
+// strafe landed in full from wherever its guns first bore within 3 km (a TIE/ln's lasers reach 860 m) and on a ship of any size.
+const STRAFE_LAND={stepM:50,min:8,max:160};
+function strafeLand(s,t,a,reach,seconds){
+ if(!(reach>0)||!(seconds>0)||!Array.isArray(s?.pos)||!Array.isArray(t?.pos))return {fire:0,land:0};
+ const sys=CRAFT[s.craft]?.systems,rel=sub(s.vel||[0,0,0],t.velocity||[0,0,0]),N=clamp(Math.ceil(len(rel)*seconds/STRAFE_LAND.stepM),STRAFE_LAND.min,STRAFE_LAND.max),dt=seconds/N,shooter={p:{fireControl:false,systems:sys?{targetCapacity:sys.targetCapacity||0}:undefined/* the targeting computer, as the fleet battle's craft profile (gunControl) */,...(Number.isFinite(sys?.targetRatio)?{aimRatio:sys.targetRatio}:{})/* its aim settles at the fleet profile's rate */},aim:C.AIM_MODEL.start},spread=C.gunSpreadRange(reach,'close');let fire=0,land=0;
+ for(let i=0;i<N;i++){const pos=add(s.pos,rel,(i+.5)*dt),d=len(sub(t.pos,pos));let k=0;
+  if(d<=reach){const v={pos,h:s.h},aim=squadArcAim(v,t);if(aim&&squadArcBears(v,t,a,aim)){shooter.pos=pos;k=C.gunHitChance(shooter,t,d,reach,1,spread);}}
+  const on=k>=C.CRAFT_GUN_SOLUTION.minHit;if(on){fire++;land+=k;}shooter.aim=C.aimAfter(shooter.aim,shooter.p,dt,on?dt/C.VOLLEY.T:0,0);}
+ return {fire:fire/N,land:land/N};
+}
 
 function squadSystemsReturn(w,s,why) {
  s.returnReason=why;const wing=w.wings.get(s.wing);
@@ -133111,8 +133133,16 @@ function battleTick(w, sys, dt) {
   const seg=sub(m.pos,from),sl=seg[0]*seg[0]+seg[1]*seg[1]+seg[2]*seg[2],tk=sl>0?clamp(((t.pos[0]-from[0])*seg[0]+(t.pos[1]-from[1])*seg[1]+(t.pos[2]-from[2])*seg[2])/sl,0,1):0,d=len(sub(t.pos,[from[0]+seg[0]*tk,from[1]+seg[1]*tk,from[2]+seg[2]*tk]));
   // Every enemy ship within reach adds its point defence, weighted by the arc facing the salvo.
   // v21.2 …as far as its fire control has targets to spare (C.AA_CHANNELS: a salvo of eight is one target).
-  let kill = 0;for (const {x,share,cover} of pdPlan.get(m) || []) { if (x.dead || x.out) continue; const aa = pdToward(x, m.pos, true), funded = aa > 0 ? C.fundAutomaticPointDefense(x, m.pos, dt, pdStep, share * cover) : 0; if (!(funded > 0)) continue; kill += RULES.pdMissile * aa * sysOf.get(x.id).weapon * C.fleetCrewEff(x) * dt * share * cover * funded; }
-  if (kill > 0) { const e = kill * (1 + (w.rand() - .5) * .4); if (m.n === 1) { if (C.pointDefenseRoundHits(m, e, w.rand)) m.downed = (m.downed || 0) + 1; } else { const k = Math.min(m.n, e); m.n -= k; m.downed = (m.downed || 0) + k; } }
+  // 2026-12-05 M-4 (user「古い判定、誤った判定を全て作り直して」): point defence downs rounds as in the fleet battle (v30, fleetTick): its
+  // guns' bolts (POINT_DEFENSE.output of their power, Core.pointDefenseGuns), the common hit chance on a body the round's size, one bolt a
+  // round, funded as POINT_DEFENSE.output of the mounts' fire (a profile with no point-defence guns: the old rate, MISSILE_FLIGHT.pdKill per
+  // point of anti-air, as the fleet battle keeps it). Before, every ship took the old rate (RULES.pdMissile, the same .012), spent all of
+  // its mounts' fire on it, and a salvo's losses were drawn ±20 % about it.
+  let kill = 0;for (const {x,share,cover} of pdPlan.get(m) || []) { if (x.dead || x.out) continue; const aa = pdToward(x, m.pos, true);if (!(aa > 0)) continue;
+   const G = C.pointDefenseGuns(x), bolts = G.shot > 0 ? G.rate * C.POINT_DEFENSE.output / G.shot : 0, funded = C.fundAutomaticPointDefense(x, m.pos, dt, pdStep, (bolts > 0 ? C.POINT_DEFENSE.output : 1) * share * cover); if (!(funded > 0)) continue;
+   const k = sysOf.get(x.id).weapon * C.fleetCrewEff(x) * dt * share * cover * funded, L = C.POINT_DEFENSE.roundLen * C.POINT_DEFENSE.barrage;
+   kill += bolts > 0 ? bolts * C.gunHitChance(x, {pos: m.pos, velocity: m.vel, p: {len: L, width: L, height: L}}, C.pdMountDistance(x, m.pos), C.MISSILE_FLIGHT.pdRange, C.fleetSystems(x).fire) * C.POINT_DEFENSE.hit * k : C.MISSILE_FLIGHT.pdKill * aa * k; }
+  if (kill > 0) { if (m.n === 1) { m.pdShotAt = (m.pdShotAt || 0) + kill; if (C.pointDefenseRoundHits(m, kill, w.rand)) m.downed = (m.downed || 0) + 1; } else { const k = Math.min(m.n, kill); m.n -= k; m.downed = (m.downed || 0) + k; } }
   if (!(m.n > 0) || m.downed > 0 && m.n < .5) { m.n = 0; continue; }/* what interception leaves under half a round is gone; a launch the crew made short (fleetCrewEff, at least 0.4) flies as its share, as in the fleet battle (regression review 2026-12-04: it was dropped before it flew) */
   let strikeAt = null;
   if (!(m.launchClearance>0) && (C.craftUnit(t) ? d < C.craftRoundReach(t, m)/* 2026-12-04 M-12 a craft: the fleet battle's fuse reach (a torpedo: its body); it was any path within max(300 m, 0.4 × length) of its centre */ : (strikeAt = C.hullStrikeAt(t, from, m.pos)) != null)/* 2026-12-04 a ship: only a path that meets its hull (it was any path within max(300 m, 0.4 × length) of its centre) */) {
@@ -133261,7 +133291,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
      const releaseRange=Math.min(Math.max(3000,t.p.len*.6),...(s.ldg||[]).filter((x,i)=>!x.bomb&&(s.ammo[i]||0)>0).map(x=>C.ORDNANCE[x.kind]?.range||Infinity));
      if (!s.fired && dd <= releaseRange) { s.fired = true; squadRelease(w, sys, s, t, false, aimK); }
      if(!(gate>0))s.strafeT=null;
-     if (r.lineReady&&!s.runShot && gate>0 && dd < Math.max(3000,t.p.len*.6+2200)) { const energy=squadWeaponEnergy(s,t),factor=s.n*RULES.damage*C.squadFireK(s)*(s.drive?.pw?1:0),gun=energy.gun*factor,ion=energy.ion*factor,tt=gun+ion,x=inc.get(t.id);
+     if (r.lineReady&&!s.runShot && gate>0 && dd < Math.max(3000,t.p.len*.6+2200)) { const energy=squadWeaponEnergy(s,t,C.CRAFT_HEAT.strafeS,true),factor=s.n*RULES.damage*C.squadFireK(s)*(s.drive?.pw?1:0),gun=energy.gun*factor,ion=energy.ion*factor,tt=gun+ion,x=inc.get(t.id);
       if(tt>0){s.runShot=true;s.strafeT=w.time+C.CRAFT_HEAT.strafeS;if(x)C.combatAdd(x,t,s.pos,strafeAmount(t,s.pos,gun,ion,energy),aimK,s.home);s.dmg=(s.dmg||0)+tt;(w.craftRuns||(w.craftRuns=[])).push({sys,t:w.time,sq:s.id,to:t.id,n:s.n,ord:[...(s.relG||[])]});s.relG=null;}
      }
      if(r.lineReady&&!s.ran&&(dd<Math.max(900,t.p.len*.45)||dd<Math.max(1800,t.p.len*.6)&&dot(sub(s.pos,t.pos),r.dir)>0||w.time>=r.until)){const rel=s.indB?(s.relB||[])/* its craft had begun to drop one by one (runCraft): that salvo is spent */:squadRelease(w,sys,s,t,true,aimK);s.relB=null;s.ran=true;s.runs=(s.runs||0)+1;
@@ -133432,7 +133462,7 @@ function runCraft(w, sys, s, t, r, aimK, inc) {
   if (!q.rel && dd <= releaseRange) { q.rel = true; s.fired = true; craftRelease(w, sys, s, q, t, false, aimK); }
   if (r.lineReady && dd < near) { const v = Object.create(s);v.pos = q.pos;v.h = q.f;v.vel = q.vel;
    if (squadFireArc(v, t, 'gun') > 0) { bears = true;
-    if (!q.shot) { const energy = squadWeaponEnergy(v, t), factor = RULES.damage * C.squadFireK(s) * (s.drive?.pw ? 1 : 0), gun = energy.gun * factor, ion = energy.ion * factor, tt = gun + ion, x = inc.get(t.id);
+    if (!q.shot) { const energy = squadWeaponEnergy(v, t, C.CRAFT_HEAT.strafeS, true), factor = RULES.damage * C.squadFireK(s) * (s.drive?.pw ? 1 : 0), gun = energy.gun * factor, ion = energy.ion * factor, tt = gun + ion, x = inc.get(t.id);
      if (tt > 0) { q.shot = true;q.shotT = w.time + C.CRAFT_HEAT.strafeS;s.strafeT = w.time + C.CRAFT_HEAT.strafeS;if (x) C.combatAdd(x, t, q.pos, strafeAmount(t, q.pos, gun, ion, energy), aimK, s.home);s.dmg = (s.dmg || 0) + tt;
       if (!s.runShot) { s.runShot = true;(w.craftRuns || (w.craftRuns = [])).push({sys, t: w.time, sq: s.id, to: t.id, n: s.n, ord: [...(s.relG || [])]});s.relG = null; } } } } }
   if (r.lineReady && !q.ran && (dd < Math.max(900, t.p.len * .45) || dd < Math.max(1800, t.p.len * .6) && dot(sub(q.pos, t.pos), r.dir) > 0 || w.time >= r.until)) { q.ran = true; craftRelease(w, sys, s, q, t, true, aimK); }
@@ -135308,7 +135338,7 @@ return {SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarnin
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, squadLaserK, squadArmed, squadSlots, craftDown,
- squadFireArc,squadLaserEnergy,squadWeaponEnergy,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
+ squadFireArc,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, AIR_FIGHT, squadPlaces, launchRail, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, battleTick, sectorGal, sideBearing, sideStarts,
  squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, CRAFT_HYPER, wingOrder, airCtlOf, airCtlCap, airCtlUsed, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event};
 })();
