@@ -25442,7 +25442,7 @@ const boardFac = (w, u) => { const f = w.sides[u?.origSide ?? u?.side]?.faction;
 const boardDroid = (w, u) => boardFac(w, u) === 'cis';
 // Tractor projectors: modules of the fit trc (named by its short name in the generated profiles); their intact share.
 function tracShare(u,holding=false) {
- if(!u||u.dead||u.out||!(C.powerFactor(u,'reactor')>0))return 0;const ms=u.p.modules||[],fixed=u.p.grid?.fixedLoads||[],fixedWeight=fixed.reduce((a,r)=>a+Math.max(0,r.weight||0),0),fixedW=C.gridHotelW(u,u.p.grid),systems=holding?C.fleetSystems(u):null,legacy=systems?.hasReactor?systems.reactor:1;let n=0,ok=0;
+ if(!u||u.dead||u.out||!(C.powerFactor(u,'reactor')>0))return 0;const ms=u.p.modules||[],fixed=u.p.grid?.fixedLoads||[],fixedWeight=fixed.reduce((a,r)=>a+Math.max(0,r.weight||0),0),fixedW=Math.max(0,(u.p.grid?.fixed||0)-(u.p.grid?.cooling||0)),systems=holding?C.fleetSystems(u):null,legacy=systems?.hasReactor?systems.reactor:1;let n=0,ok=0;
  ms.forEach((m,i)=>{if(m.k!=='weapon'||m.name!==C.FITS.trc.short)return;n++;if(!((u.mods?.[i]??1)>0&&C.powerFactor(u,'weapon',i)>0))return;const port=m.port||(m.fit!=null?'f'+m.fit:m.part!=null?'p'+m.part:null),row=fixed.find(r=>r.port===port);if(row){const requested=fixedW*Math.max(0,row.weight||0)/Math.max(1e-30,fixedWeight),actual=u.propulsion?.power?.granted?.['fixed:'+row.id]||0;ok+=requested>0?clamp(actual/requested,0,1):0;}else ok+=holding?legacy:1;});return n?ok/n:u.p.trac>0?holding?legacy:1:0;
 }
 // What the projectors hold (t·m/s²) and what the enemy's engines pull with; strain = pull / hold.
@@ -27363,7 +27363,7 @@ function finishBeamTails(w,dt,owners,all){
 }
 function resultBeamTail(w,dt){
  const all=[...w.units.values()].filter(alive),owners=all.filter(activeBeam);if(!owners.length)return;w.time+=dt;
- for(const u of owners){const ctx=combatCtx(w,u.sys);C.swDecay(u,dt,ctx);C.allocateShipPower(u,C.fleetSystems(u),{throttle:0,shields:0,weapons:0},dt);}
+ for(const u of owners){const ctx=combatCtx(w,u.sys);C.swDecay(u,dt,ctx);u.turnUse=0;C.allocateShipPower(u,C.fleetSystems(u),{throttle:0,shields:0,weapons:0},dt);}
  const incoming=finishBeamTails(w,dt,owners,all);
  for(const u of all){const inc=incoming.get(u.id);if(inc&&(inc.sf>0||inc.direct>0||inc.ion>0))C.combatResolve(combatCtx(w,u.sys),u,inc,0,C.fleetSystems(u));}
  for(const u of owners)if(alive(u))C.heatTick(combatCtx(w,u.sys),u,dt);
@@ -27399,7 +27399,7 @@ function tick(w, dt) {
  dockTick(w, dt);carriedTick(w, dt);
  for (const [sys] of w.battles) battleTick(w, sys, dt);
  peaceMoves(w, dt);
- for (const u of w.units.values()) if (alive(u)&&!u.manual&&u.sys!=null&&!w.battles.has(u.sys)&&u._peacePowerTime!==w.time){C.fleetPowerStep(u,C.fleetSystems(u),null,0,dt);u._peacePowerTime=w.time;}
+ for (const u of w.units.values()) if (alive(u)&&!u.manual&&u.sys!=null&&!w.battles.has(u.sys)&&u._peacePowerTime!==w.time){u.turnUse=0;C.fleetPowerStep(u,C.fleetSystems(u),null,0,dt);u._peacePowerTime=w.time;}
  for (const u of w.units.values()) if (u.tractor && alive(u) && u.sys != null && !w.battles.has(u.sys)) tractorTick(w, u, dt);
  boardTick(w, dt);
  // Out of battle, a continuing beam still traces real nearby hulls. Capture
@@ -27409,7 +27409,7 @@ function tick(w, dt) {
  const quietIncoming=finishBeamTails(w,dt,quiet,quiet);
  // Out of battle, shields recharge and docked craft rearm. Beam damage and
  // normal heat/shield clocks resolve together once, with power already paid.
- for(const u of quiet)if(alive(u)&&u.sys!=null){const s=C.fleetSystems(u);if(!u.manual&&u._peacePowerTime!==w.time)C.fleetPowerStep(u,s,null,0,dt);C.combatResolve(combatCtx(w,u.sys),u,quietIncoming.get(u.id)||C.combatIncoming(),dt,s);if(u.warp){u.warp.t+=dt;if(u.warp.t>1)delete u.warp;}}
+ for(const u of quiet)if(alive(u)&&u.sys!=null){const s=C.fleetSystems(u);if(!u.manual&&u._peacePowerTime!==w.time){u.turnUse=0;C.fleetPowerStep(u,s,null,0,dt);}C.combatResolve(combatCtx(w,u.sys),u,quietIncoming.get(u.id)||C.combatIncoming(),dt,s);if(u.warp){u.warp.t+=dt;if(u.warp.t>1)delete u.warp;}}
  for (const s of w.squads.values()) if (s.state === 'docked' && s.t > 0 && !w.battles.has(s.sys)) s.t -= dt;
  squadSystemsTick(w, dt);craftIdle(w, dt);driftTick(w, dt);supplyTick(w, dt);convoyTick(w, dt);rearTick(w, dt);followTick(w,dt);raidTick(w,dt);jumpDepartures(w);
  hatchTick(w, dt);

@@ -54,3 +54,17 @@ test('the built-in craft carry their thrusters\' draw apart, so a squadron flyin
   const u=C.fleetUnit('s',k,p,0);u.turnUse=0;near(C.gridHotelW(u,u.p.grid),hotel-g.attitude,1e-9,k+' straight');u.turnUse=1;near(C.gridHotelW(u,u.p.grid),hotel,1e-9,k+' turning');}
  assert.ok(n>0,'some craft have a power profile');
 });
+// Extra review (2026-12-05): on the strategic map a ship lying still in a quiet system has no movement step, so nothing
+// set its turn share and it kept the whole draw. The quiet-system power step now counts it as not turning; a share left
+// over from an earlier turn is cleared as well.
+test('on the strategic map a ship lying still in a quiet system does not pay for its thrusters',()=>{
+ const g=design().profile.grid,whole=g.fixed-g.cooling;
+ for(const left of [undefined,.7]){
+  const w=R.createWorld({mode:'test',sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[]}),u=unit('q'+left);
+  Object.assign(u,{side:0,sys:0,velocity:[0,0,0]});if(left===undefined)delete u.turnUse;else u.turnUse=left;w.units.set(u.id,u);
+  assert.equal(R.step(w,R.TICK),1);assert.ok(!w.battles.has(0)&&!w.stir?.has(0),'the system is quiet');
+  assert.equal(u.turnUse,0,'left '+left);near(C.gridHotelW(u,u.p.grid),whole-g.attitude,1e-12,'the services without the thrusters');
+  const fixedGot=Object.entries(u.propulsion?.power?.granted||{}).filter(([k])=>k==='fixed'||k.startsWith('fixed:')).reduce((a,[,v])=>a+v,0);
+  assert.ok(fixedGot<=(whole-g.attitude)*(1+1e-9),`the granted fixed load holds no thruster share: ${fixedGot} of ${whole-g.attitude}`);assert.ok(fixedGot>0);
+ }
+});
