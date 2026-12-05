@@ -11,7 +11,7 @@ const editorOwnedHullReady=()=>false,editorMountShip=()=>ship,hullEditorProfile=
 const st={size:{},sizeCraft:{},placeBy:{},structSize:[180,110,60],roomSize:[120,60,24]};
 const panel={innerHTML:''},$=selector=>selector==='#panel'?panel:null;
 const esc=s=>String(s??''),num=(n,d=0)=>Number(n).toFixed(d),fmtM=n=>n+' m',rgb=c=>'rgb('+c.join(',')+')',sizeOut=(k,n)=>n+' m';
-const activeEquipment=()=>null,equipmentCard=id=>'<button data-equipment="'+id+'"></button>',partList=()=>'',markTabs=()=>{},renderPanelInfo=()=>{},updateHint=()=>{},refreshOverlay=()=>{};
+/* 2026-12-05 the placing panel asks whether a reactor is being placed again before it shows the capsule length and axis; this harness has no template, so the lookup is stubbed (harness change only, no expectation changed) */const activeTemplate=()=>null,activeEquipment=()=>null,equipmentCard=id=>'<button data-equipment="'+id+'"></button>',partList=()=>'',markTabs=()=>{},renderPanelInfo=()=>{},updateHint=()=>{},refreshOverlay=()=>{};
 const findSel=()=>null,partInfoHTML=()=>'',selItem=()=>ship.parts[0],twinOfItem=()=>null;
 const fitBtn=(k,on,data)=>'<button data-'+data+'="'+k+'"></button>',storeCapText=()=>'';
 function reset(small=true){
@@ -27,6 +27,7 @@ section('function basePartEditor()','function baseFitEditor(');
 section('const PED_SHAPES =','const TEMPLATE_SKIP =');
 section('function launcherCanPitch(','function weaponMountControls(');
 section('function baseRenderPanel()','function sizeOut(');
+section('function capsuleChoice()','function extentAlong(');/* 2026-12-05 the panel's capsule length and axis, and the preview's capsule shape, read these app functions */
 section('function extentAlong(','function partPreview(');
 section('function unalignedPartPreview(','function notchBox(');
 section('let paletteShip=null;','// v23 Item selection');
@@ -113,4 +114,13 @@ test('surface placement follows each equipment kind and ignores retired placemen
  run('st.part="shield";st.size.shield=20;st.placeBy.shield="inside";');
  const exterior=plain(run('unalignedPartPreview({kind:"hull",p:[100,40,0],n:[0,1,0]})'));
  assert.ok(exterior.c[1]>40,'the shield dome sits outside the surface');
+});
+
+// 2026-12-05 (regression review): the placing panel of a reactor shows the capsule's length and axis with finite values.
+test('the reactor placing panel shows a finite capsule length and the three axes',()=>{
+ run('reset(true);st.tab="mod";st.part="gen";st.group=C.PARTS.gen.group;st.capsuleRatio=undefined;st.capsuleAxis=undefined;setPSize("gen",20);baseRenderPanel();');
+ const html=run('panel.innerHTML');
+ assert.match(html,/pcaplen/);for(const a of ['x','y','z'])assert.match(html,new RegExp('pcapaxis[^>]*'+a));
+ assert.doesNotMatch(html,/NaN|undefined/);
+ run('st.capsuleRatio=2.5;st.capsuleAxis="z";baseRenderPanel();');assert.doesNotMatch(run('panel.innerHTML'),/NaN|undefined/);assert.match(run('panel.innerHTML'),/50/,'20 m at ratio 2.5 is 50 m long');
 });

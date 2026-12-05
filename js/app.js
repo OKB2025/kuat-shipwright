@@ -3023,8 +3023,23 @@ function hintText() {
   }
 }
 function updateHint() { const h = $('#hint'); if (h) h.textContent = hintText(); }
+// 2026-12-05 The capsule a preview shows: the one being placed again (「同じ設定で設置」 keeps its length ratio and its axis;
+// regression review) or a new one of the default ratio along the ship.
+function capsuleChoice() { const r = st.capsuleRatio, a = st.capsuleAxis; return {ratio: Number.isFinite(r) && r >= 1 ? r : C.CAPSULE_DEFAULT_RATIO, axis: a === 'y' || a === 'z' ? a : 'x', dir: a === 'y' ? [0, 1, 0] : a === 'z' ? [0, 0, 1] : [1, 0, 0]}; }
+function capsuleLengthMax(len) { return Math.max(len, Math.min(C.DESIGN_LIMITS.partSize, C.designEnvelope(ship).L)); }
+function capsulePreviewShape(k, size) {
+  const t = activeTemplate('parts', k)?.data, ok = t && Number.isFinite(t.length) && t.d > 0 && t.length > t.d;
+  // 2026-12-05 re-review: "place again" of a spherical reactor (an old design's, or one whose length was set back to its
+  // diameter) or of a reactor room keeps that shape; only a reactor new from the list takes the default capsule.
+  if (t && t.d > 0 && !ok) return t.room || !Number.isFinite(t.length) ? {} : {length: size};
+  // 2026-12-05 (user「カプセルの長さは自分で決めれるようにして」): a reactor new from the list takes the length and the axis
+  // chosen in the placing panel (capsuleChoice); they start at 1.5 diameters, fore and aft.
+  const own = capsuleChoice();
+  return {length: size * (ok ? t.length / t.d : own.ratio), dir: ok && Array.isArray(t.dir) && C.len(t.dir) > 1e-9 ? C.norm(t.dir) : own.dir};
+}
 function extentAlong(k, size, n) {
   const sh = C.PARTS[k].shape;
+  if (C.CAPSULE_KINDS.has(k)) { const cap = capsulePreviewShape(k, size); return size / 2 + ((cap.length ?? size) - size) / 2 * Math.abs(C.dot(n, cap.dir || [1, 0, 0])); } // 2026-12-05 a new reactor is a capsule along the ship
   if (sh === 'sphere') return size / 2;
   if (sh === 'cube') return size / 2 * (Math.abs(n[0]) + Math.abs(n[1]) + Math.abs(n[2]));
   const l = size * C.PARTS[k].ratio; return Math.abs(n[0]) * l / 2 + Math.hypot(n[1], n[2]) * size / 2;
@@ -3057,7 +3072,7 @@ function unalignedPartPreview(hit) {
     const mg = Math.max(ship.hull.L||0,ship.hull.W||0,ship.hull.H||0)<100 ? .03 : 1, off = mode === 'inside' ? -(e + mg) : mode === 'partial' ? -e * 0.4 : e * 0.92;
     c = C.add(hit.p, C.mul(hit.n, off));
   }
-  return {id:-1,k,c,d:size,...(k==='cockpit'?{room:C.COCKPIT_SEAT.room.slice()}:k==='bombBay'?{room:(st.roomSize&&Math.max(...st.roomSize)<=20?st.roomSize:[2,.6,.7]).slice()}:k==='droidbrain'?{}:C.PARTS[k].shape==='cube'?{room:(st.roomSize||[120,60,24]).slice()}:{}),...(k==='engine'?{...pendingGenericEngine(),id:-1,c,d:size,dir:st.engineDir.slice(),reactor:st.reactor}:{}),...(k==='engineCore'?{...pendingEngineCore(),id:-1,c,dir:st.engineDir.slice(),reactor:st.reactor}:{}),...(k==='astromech'?{dir:[0,1,0]}:{}),...(k==='cockpit'?{seats:1}:{})};
+  return {id:-1,k,c,d:size,...(k==='cockpit'?{room:C.COCKPIT_SEAT.room.slice()}:k==='bombBay'?{room:(st.roomSize&&Math.max(...st.roomSize)<=20?st.roomSize:[2,.6,.7]).slice()}:k==='droidbrain'?{}:C.PARTS[k].shape==='cube'?{room:(st.roomSize||[120,60,24]).slice()}:{}),...(k==='engine'?{...pendingGenericEngine(),id:-1,c,d:size,dir:st.engineDir.slice(),reactor:st.reactor}:{}),...(k==='engineCore'?{...pendingEngineCore(),id:-1,c,dir:st.engineDir.slice(),reactor:st.reactor}:{}),...(k==='astromech'?{dir:[0,1,0]}:{}),...(C.CAPSULE_KINDS.has(k)?capsulePreviewShape(k,size)/* 2026-12-05 (user「反応炉は球体と円筒ではなくカプセル型で」): placed as a capsule 1.5 diameters long, fore and aft; its length and axis are edited afterwards */:{}),...(k==='cockpit'?{seats:1}:{})};
 }
 function notchBox(hit) {
   const n = hit.n, a = Math.abs(n[0]) > Math.abs(n[1]) && Math.abs(n[0]) > Math.abs(n[2]) ? 0 : Math.abs(n[1]) >= Math.abs(n[2]) ? 1 : 2;
@@ -3793,7 +3808,7 @@ function baseRenderPanel() {
           if (k === 'hangar') h += `<div class="pgroup"><h4>自動充填のセルサイズ</h4><div class="chips">${C.PARTS.hangar.sizes.map(s => `<button type="button" class="chip" data-psize="${s}" aria-pressed="${st.size.hangar === s}">${s} m</button>`).join('')}</div></div>`;
           else if(C.PARTS[k].fixed) h += `<div class="pgroup"><h4>固定寸法</h4><p class="note">直径 ${fmtM(C.PARTS[k].def)}・長さ ${fmtM(C.PARTS[k].def * C.PARTS[k].ratio)}。${C.SUPERWEAPONS[k]?.aim === 'bow' ? '艦首方向に固定して置きます。' : '置いた側の舷側方向に固定して置きます（左右対称で一対）。'}給電する炉は最寄りの炉に自動で接続し、選択して変えられます。</p></div>`;
           else if(k==='cockpit'||k==='droidbrain')h+=`<div class="pgroup"><h4>固定寸法</h4><p class="note">${k==='cockpit'?'幅0.7 m・高さ1.2 m・奥行1.1 m（1名分の座席）。構造物の中に完全に収めて置きます。':'一辺0.34 m。'}</p></div>`;
-          else if(!activeEquipment()&&C.PARTS[k].shape!=='cube'){const r=partSizeRange(k);h+=`<div class="pgroup sliders">${slider('psize','直径',pSize(k),r.min,r.max,r.step,sizeOut(k,pSize(k)),'any')}</div>`;}
+          else if(!activeEquipment()&&C.PARTS[k].shape!=='cube'){const r=partSizeRange(k);h+=`<div class="pgroup sliders">${slider('psize','直径',pSize(k),r.min,r.max,r.step,sizeOut(k,pSize(k)),'any')}</div>`;if(C.CAPSULE_KINDS.has(k)&&!activeTemplate('parts',k)){const d=pSize(k),own=capsuleChoice(),len=+(d*own.ratio).toFixed(4);h+=`<div class="pgroup sliders">${slider('pcaplen','カプセルの全長',len,d,capsuleLengthMax(len),r.step,fmtM(len),'any')}</div><div class="pgroup"><h4>カプセルの向き</h4>${seg('pcapaxis',[['x','前後'],['y','上下'],['z','左右']],own.axis)}<p class="note">直径の両端が半球のカプセルです。全長を直径と同じにすると球になります。直径を変えると全長も同じ比で変わります。</p></div>`;}}
           if (k === 'hangar') h += `<div class="pgroup sliders"><h4>自動充填</h4>
             ${slider('ffrom', '範囲（艦尾側）', Math.round(st.fill[0] * 100), 0, 95, 1, Math.round(st.fill[0] * 100) + '%')}
             ${slider('fto', '範囲（艦首側）', Math.round(st.fill[1] * 100), 5, 100, 1, Math.round(st.fill[1] * 100) + '%')}
@@ -4879,7 +4894,7 @@ function bind() {
       case 'ex': live('移動', 'parts', () => editSel(it => { it.c[0] = v; }), fmtM(v)); break;
       case 'ey': live('移動', 'parts', () => editSel(it => { it.c[1] = v; }), fmtM(v)); break;
       case 'ez': live('移動', 'parts', () => editSel(it => { it.c[2] = v; }), fmtM(v)); break;
-      case 'ed': live('大きさ', 'parts', () => editSel(it => { if (C.PARTS[it.k]?.fixed || (C.equipmentSpec(it) && it.k !== 'engine')) return; it.d = v; }), precisePartSize(selItem() || {}) ? num(v, 2) + ' m' : fmtM(v)); break;
+      case 'ed': live('大きさ', 'parts', () => editSel(it => { if (C.PARTS[it.k]?.fixed || (C.equipmentSpec(it) && it.k !== 'engine')) return; if (C.CAPSULE_KINDS.has(it.k) && !it.room && Number.isFinite(it.length) && it.d > 0) it.length *= v / it.d;/* 2026-12-05 a capsule keeps its proportions; so does one set back to a sphere (length = diameter), which otherwise turned into a capsule when its diameter shrank */ it.d = v; }), precisePartSize(selItem() || {}) ? num(v, 2) + ' m' : fmtM(v)); break;
       case 'el': live('大きさ', 'parts', () => editSel(it => { if (it.form === 'reference' && C.equipmentSpec(it)) return; it.s[0] = v; }), fmtM(v)); break;
       case 'ew': live('大きさ', 'parts', () => editSel(it => { if (it.form === 'reference' && C.equipmentSpec(it)) return; it.s[1] = v; }), fmtM(v)); break;
       case 'eh': live('大きさ', 'parts', () => editSel(it => { if (it.form === 'reference' && C.equipmentSpec(it)) return; if(!C.resizeStructureHeightAtContact||!C.resizeStructureHeightAtContact(it,v))it.s[2]=v; }), fmtM(v)); break;
@@ -4887,7 +4902,10 @@ function bind() {
       case 'pedsel': if (st.sel?.list !== 'fits' || !fitPedestalAllowed(selItem())) break; live('支持台の高さ', 'fits', () => { editSel(it => { it.ped = v; }); }, `${v.toFixed(1)} m`); { const it = selItem(), pi = $('#pedinfo'); if (it && pi) pi.textContent = `傾斜に合わせた自動の高さ ${it.base.toFixed(1)} m ＋ 追加 ${it.ped.toFixed(1)} m。高くすると射界が開けますが、標的にもなりやすくなります。`; } break;
       case 'arh': live('外殻装甲', 'none', () => { ship.armor.hull = v; }, craftDesign() ? `${(v * 1000).toFixed(0)} mm` : `${v.toFixed(2)} m`); break;
       case 'arc': live('集中防御', 'none', () => { ship.armor.cit = v; }, `${v.toFixed(1)} m`); break;
-      case 'psize': setPSize(st.part, v); if (out) out.textContent = sizeOut(st.part, v); updateHint(); break;
+      case 'psize': setPSize(st.part, v); if (out) out.textContent = sizeOut(st.part, v);
+        if (C.CAPSULE_KINDS.has(st.part)) { const len = +(v * capsuleChoice().ratio).toFixed(4), o = $('#out-pcaplen'); for (const el of document.querySelectorAll('[data-sl="pcaplen"]')) { el.min = v; el.max = capsuleLengthMax(len); el.value = len; } if (o) o.textContent = fmtM(len); } // the chosen length keeps its ratio to the diameter
+        updateHint(); break;
+      case 'pcaplen': { const d = pSize(st.part); st.capsuleRatio = d > 0 ? Math.max(1, v / d) : C.CAPSULE_DEFAULT_RATIO; if (out) out.textContent = fmtM(Math.max(d, v)); updateHint(); break; }
       case 'sl': st.structSize[0] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
       case 'sw': st.structSize[1] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
       case 'sh': st.structSize[2] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
@@ -6335,6 +6353,7 @@ function v3PartEditor(){
   let h=basePartEditor(),p=selItem();if(!p||st.sel.list!=='parts')return h;
   let extra=isAeroKind(p.k)?aeroShapeControls(p,true)+wingControls(p):C.isStructuralPart(p)?structureControls(p,true)+structureFaceArmorControls(p):['engine','engineCore'].includes(p.k)?engineControls(p,true):sensorBandControls(p);
   if(C.isSuperweapon(p))extra+=superweaponControls(p);
+  else if(C.CAPSULE_KINDS.has(p.k)&&!p.room)extra+=`<div class="pgroup"><h4>カプセルの向き</h4>${seg('partaxis',[['x','前後'],['y','上下'],['z','左右']],Math.abs(p.dir?.[1]||0)>.9?'y':Math.abs(p.dir?.[2]||0)>.9?'z':'x')}</div>`;
   else if(C.PARTS[p.k].shape==='cyl')extra+=`<div class="pgroup"><h4>円筒の向き</h4>${seg('partaxis',[['x','前後'],['y','上下'],['z','左右']],Math.abs(p.dir?.[1]||0)>.9?'y':Math.abs(p.dir?.[2]||0)>.9?'z':'x')}</div>`;
   if(C.isShapePart(p))extra+=`<button class="btn sm" data-duplicate="${p.id}">${isAeroKind(p.k)?'パーツを複製':'構造物を複製'}</button>`;
   return h+extra;
@@ -6766,8 +6785,9 @@ function bindEngineering(){
     if(d.group){if(d.group==='weapons')st.weaponEntity='fit';st.equipmentId=null;if(st.structForm==='reference'){st.structForm='trap';delete st.skinAsset;}st.tab='mod';st.group=d.group;if(st.group!=='weapons')st.part=PART_KEYS.find(k=>C.PARTS[k].group===st.group);st.partTool='place';renderPanel();}
     if(d.cmdsub){openCommandMenu(d.cmdsub);renderPanel();return;}
     if(d.structform){st.structForm=d.structform;renderPanel();}
+    if(d.pcapaxis){st.capsuleAxis=d.pcapaxis;renderPanel();updateHint();}
     if(d.editform){if(d.editform==='hull'&&!C.isHullStructure?.(selItem()))return;mutate('構造物の形状',()=>editSel(p=>{p.form=d.editform;if(d.editform!=='reference'){delete p.skinAsset;delete p.equipmentId;}}),'parts');renderPanel();}
-    if(d.partaxis){mutate('円筒の向き',()=>editSel(p=>p.dir=d.partaxis==='y'?[0,1,0]:d.partaxis==='z'?[0,0,1]:[1,0,0]),'parts');renderPanel();}
+    if(d.partaxis){mutate(C.CAPSULE_KINDS.has(selItem()?.k)&&!selItem()?.room?'カプセルの向き':'円筒の向き',()=>editSel(p=>p.dir=d.partaxis==='y'?[0,1,0]:d.partaxis==='z'?[0,0,1]:[1,0,0]),'parts');renderPanel();}
     if(d.duplicate){const p=selItem();if(!p)return;st.multi={parts:new Set([p.id]),fits:new Set()};st.sel={list:'parts',id:p.id};editDuplicate();renderPanel();}
     if('trenchArmamentEdit'in d){trenchArmamentChoose(Number(d.trenchArmamentEdit));return;}
     if('trenchArmamentNew'in d){trenchArmamentChoose(null);return;}
@@ -6894,6 +6914,7 @@ function partEditor(){
   if(C.isShapePart(p)&&p.form==='mesh'&&p.mesh)html+=st.ve.target?.kind==='struct'&&st.ve.target.id===p.id?vertexPanelHTML():`<div class="pgroup"><h4>頂点編集</h4><button class="btn" data-veopen>頂点を編集する</button><p class="note">頂点 ${p.mesh.v.length}・面 ${p.mesh.f.length}。前後・上下・左右（X/Y/Z）に頂点を動かせます。${p.imported?'外部ファイルから取り込んだ構造形状です（機能は持ちません）。':''}</p></div>`;
   else if(C.isShapePart(p)&&p.form!=='reference')html+=`<div class="pgroup"><h4>頂点編集</h4><button class="btn" data-meshconvert>頂点編集できる形に変換</button><p class="note">今の外形を頂点と面に置き換え、上下（Y）を含む3方向に頂点を動かせるようにします。元の形の寸法パラメータは使えなくなります（元に戻すで戻せます）。</p></div>`;
   if(p.k==='struct')html+=`<div class="pgroup"><h4>構造物のスキン</h4>${seg('partskin',[['armor','装甲板'],['service','整備機器'],['plain','追加模様なし']],p.skin||'armor')}<p class="note">スキンは外板の模様です。指揮所が必要なら、艦内に指揮所を置くか、艦橋を設置します。</p><label>構造物の塗色 <input type="color" data-partpaint value="${p.paint||'#ced2d6'}"></label></div>`;
+  if(C.CAPSULE_KINDS.has(p.k)&&!p.room)html+=`<div class="sliders">${metreSlider('cylLength','カプセルの全長',Math.max(p.d,p.length||p.d),p.d,Math.max(p.length||p.d,Math.min(C.DESIGN_LIMITS.partSize,C.designEnvelope(ship).L)))}</div><p class="note">直径の両端が半球のカプセルです。全長を直径と同じにすると球になります。</p>`;/* 2026-12-05 the capsule reactor */
   if(C.PARTS[p.k].shape==='cyl'&&!C.PARTS[p.k].fixed)html+=`<div class="sliders">${metreSlider('cylLength','筒の長さ',p.length||C.partDims(p).l,.1,Math.max(p.length||C.partDims(p).l,p.k==='hyper'?C.DESIGN_LIMITS.partSize:Math.min(C.DESIGN_LIMITS.partSize,C.designEnvelope(ship).L)))}</div>`;
   if(C.isInternal(p)&&C.PARTS[p.k].shape==='cube'&&!ship.hatches.some(h=>h.bay===p.id)&&!['flight','dock'].includes(p.airRole))html+=`<div class="pgroup blueprint-card"><label><input type="checkbox" data-autofit ${p.autoFit!==false?'checked':''}> 干渉時に容積を保って自動統合</label><p class="note">近くの区画と用途・必要容積を分けたまま統合し、空き空間に形を組み替えます。指定した位置・寸法は基準形状として保持します。</p></div>`;
   if(p._packingGroup)html+=packingInfoHTML(p);
@@ -7810,7 +7831,7 @@ const r6=v=>Math.round(v*1e6)/1e6;
 function xfRot(axis,deg){const a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return v=>axis===0?[v[0],v[1]*c-v[2]*s,v[1]*s+v[2]*c]:axis===1?[v[0]*c+v[2]*s,v[1],-v[0]*s+v[2]*c]:[v[0]*c-v[1]*s,v[0]*s+v[1]*c,v[2]];}
 // Which parts turn: structures, rooms and box compartments (a box becomes a room with its own frame), cylinders and
 // nozzles (their axis). Spheres look the same every way; superweapons keep their fixed aim; sensors keep their mesh.
-function xfTurns(q){const d=C.PARTS[q.k];return !!d&&!C.isSuperweapon(q)&&!d.fixed&&q.k!=='sensor'&&d.shape!=='sphere';}
+function xfTurns(q){const d=C.PARTS[q.k];return !!d&&!C.isSuperweapon(q)&&!d.fixed&&q.k!=='sensor'&&(d.shape!=='sphere'||C.capsulePart(q)/* 2026-12-05 a capsule has an axis to turn */);}
 // A turned frame stored the way Core.structFrame reads it: the new up as surfaceNormal (left out when level) and the
 // heading about it as yaw; pitch and roll fold into those two.
 function xfFrame(o,fw,up){
@@ -7823,7 +7844,7 @@ function xfPartOut(q,T){
  if(q.wing?.pivot)o.wing.pivot=T.pt(q.wing.pivot).map(r6);
  if(T.R&&xfTurns(q)){const sh=C.PARTS[q.k].shape;
   if(C.isShapePart(q)||q.room||sh==='cube'){if(!C.isShapePart(q)&&!o.room)C.setRoomSize(o,[q.d,q.d,q.d]);const f=C.structFrame(q);xfFrame(o,T.R(f.fw),T.R(f.up));}
-  else if(sh==='cyl'||sh==='engine')o.dir=C.norm(T.R(q.dir||[1,0,0])).map(r6);}
+  else if(sh==='cyl'||sh==='engine'||C.capsulePart(q))o.dir=C.norm(T.R(q.dir||[1,0,0])).map(r6);}
  return o;
 }
 function xfMirrorOut(o,f){let q=o;if(f.y)q=C.vmirrorPart(q,ship);if(f.z)q=C.mirrorPart(q,ship);const r=publicCopy(q);r.id=f.it.id;delete r.tw;delete r.vt;if(f.it.tw!=null)r.tw=f.it.tw;if(f.it.vt!=null)r.vt=f.it.vt;return r;}
@@ -12285,7 +12306,7 @@ function tutTap(o,d){const t=tool(),hit=pickRay(o,d,tapWant(t));if(!hit){toast('
 // One step can ask for several compartments; it selects the first one still missing.
 function tutPartStep(o){
  const has=it=>tutCount(p=>p.k===it.k)>=(it.n||1),next=()=>o.items.find(it=>!has(it))||o.items[o.items.length-1];
- const pick=it=>{st.tab='mod';st.group=o.group;st.part=it.k;st.equipmentId=null;st.partTool='place';st.sel=null;if(it.size)st.size[it.k]=it.size;if(it.room)st.roomSize=it.room.slice();st.mirror=it.mirror!==false;st.vmirror=false;};
+ const pick=it=>{st.tab='mod';st.group=o.group;st.part=it.k;st.equipmentId=null;st.partTool='place';st.sel=null;if(it.size)st.size[it.k]=it.size;if(it.room)st.roomSize=it.room.slice();st.mirror=it.mirror!==false;st.vmirror=false;if(C.CAPSULE_KINDS.has(it.k)){st.capsuleRatio=it.capsuleRatio??C.CAPSULE_DEFAULT_RATIO;st.capsuleAxis='x';}/* 2026-12-05 the tutorial's part does not take a length or axis the player chose earlier in the placing panel */};
  return {title:o.title,text:o.text,extra:o.extra,focus:[`[data-group="${o.group}"]`,()=>`[data-part="${next().k}"]`],phase:()=>next().k,
   select(){pick(next());syncHud();},setup(){pick(next());st.view=o.view||'xray';syncHud();tutCam(o.cam||'iso');},
   done:()=>o.items.every(has),
@@ -12299,7 +12320,7 @@ const TUT_STEPS=[
   setup(){st.tab='bridge';st.bridgeMode='body';st.bridgeEquipment='isdBridge';st.equipmentId=null;st.partTool='place';st.sel=null;st.view='normal';tutCam('iso');},
   done:()=>!!tutBridge(),auto:()=>tutTap(...tutDeck(TUT_HULL.L*.2,0))},
  tutPartStep({title:'反応炉を積む',group:'power',text:'<b>反応炉</b>（球）が艦のすべての電力をまかないます。艦橋の少し前、<b>甲板の中心線</b>をタップすると、面の内側に収まるよう置かれます。透視表示で船内が見えます。',
-  items:[{k:'gen',size:130,mirror:false,at:()=>tutDeck(TUT_HULL.L*.3,0)}]}),
+  items:[{k:'gen',size:130,capsuleRatio:1/* the tutorial's reactor stays the 130 m sphere its text and figures describe */,mirror:false,at:()=>tutDeck(TUT_HULL.L*.3,0)}]}),
  tutPartStep({title:'ハイパーマターを積む',group:'power',text:'炉を動かし続けるには<b>ハイパーマター貯蔵庫</b>（燃料の貯蔵と供給を兼ねる円筒）が要ります。残っている限り炉を動かせます。炉の前の<b>甲板の中心線</b>をタップしてください。',
   items:[{k:'fuel',size:60,mirror:false,at:()=>tutDeck(TUT_HULL.L*.39,0)}]}),
  {title:'艦尾にエンジンを付ける',text:'<b>タービン内蔵型エンジン</b>を選び、艦尾から見る視点にしました。<b>艦尾の面</b>をタップします。「左右対称」がオンなので、中心から離れた所をタップすると左右一対になります。中央にもう1基置けばインペリアル級らしい3基です。炉とノズルの間の機関は自動でつながります。',
