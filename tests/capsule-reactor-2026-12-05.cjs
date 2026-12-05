@@ -83,3 +83,15 @@ test('the editor scales a reactor length with its diameter also when the length 
  const b=run({k:'gen',d:30,length:60},20,Cx);near(b.length,40);const c=run({k:'gen',d:30},20,Cx);assert.equal(c.length,undefined);
  const r=run({k:'gen',d:30,length:60,room:[1,1,1]},20,Cx);assert.equal(r.length,60,'a reactor room is not a capsule');
 });
+// 2026-12-05 (user「カプセルの長さは自分で決めれるようにして」): the placing panel has the capsule's length and axis; a reactor new
+// from the list takes them (they start at 1.5 diameters, fore and aft), and the length keeps its ratio when the diameter changes.
+test('the placing panel lets the player choose the capsule length and axis of a new reactor',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),pick=name=>{const m=app.match(new RegExp('function '+name+'\\([^\\n]*\\n(?:[^\\n]*\\n)*?\\}\\n'))||app.match(new RegExp('function '+name+'\\([^\\n]*\\}\\n'));assert.ok(m,name);return m[0];};
+ const st={},make=tpl=>new Function('st','C','activeTemplate',pick('capsuleChoice')+pick('capsulePreviewShape')+'return capsulePreviewShape;')(st,C,()=>tpl?{data:tpl}:null);
+ assert.deepEqual(plain(make(null)('gen',10)),{length:15,dir:[1,0,0]},'the start: 1.5 diameters, fore and aft');
+ st.capsuleRatio=2.5;st.capsuleAxis='z';assert.deepEqual(plain(make(null)('gen',4)),{length:10,dir:[0,0,1]});assert.deepEqual(plain(make(null)('gen',5)),{length:12.5,dir:[0,0,1]},'the ratio is kept');
+ st.capsuleRatio=1;assert.equal(C.capsulePart({k:'gen',d:5,...make(null)('gen',5)}),false,'a length equal to the diameter is a sphere');
+ st.capsuleRatio=.2;assert.equal(make(null)('gen',10).length,15,'a ratio under 1 is not a choice');
+ st.capsuleRatio=3;assert.deepEqual(plain(make({k:'gen',d:7,length:14,dir:[0,1,0]})('gen',7)),{length:14,dir:[0,1,0]},'placing a copy keeps the copied shape');
+ for(const t of ["slider('pcaplen','カプセルの全長'","seg('pcapaxis'","case 'pcaplen':","if(d.pcapaxis)"])assert.ok(app.includes(t),t);
+});

@@ -3025,12 +3025,17 @@ function hintText() {
 function updateHint() { const h = $('#hint'); if (h) h.textContent = hintText(); }
 // 2026-12-05 The capsule a preview shows: the one being placed again (「同じ設定で設置」 keeps its length ratio and its axis;
 // regression review) or a new one of the default ratio along the ship.
+function capsuleChoice() { const r = st.capsuleRatio, a = st.capsuleAxis; return {ratio: Number.isFinite(r) && r >= 1 ? r : C.CAPSULE_DEFAULT_RATIO, axis: a === 'y' || a === 'z' ? a : 'x', dir: a === 'y' ? [0, 1, 0] : a === 'z' ? [0, 0, 1] : [1, 0, 0]}; }
+function capsuleLengthMax(len) { return Math.max(len, Math.min(C.DESIGN_LIMITS.partSize, C.designEnvelope(ship).L)); }
 function capsulePreviewShape(k, size) {
   const t = activeTemplate('parts', k)?.data, ok = t && Number.isFinite(t.length) && t.d > 0 && t.length > t.d;
   // 2026-12-05 re-review: "place again" of a spherical reactor (an old design's, or one whose length was set back to its
   // diameter) or of a reactor room keeps that shape; only a reactor new from the list takes the default capsule.
   if (t && t.d > 0 && !ok) return t.room || !Number.isFinite(t.length) ? {} : {length: size};
-  return {length: size * (ok ? t.length / t.d : C.CAPSULE_DEFAULT_RATIO), dir: ok && Array.isArray(t.dir) && C.len(t.dir) > 1e-9 ? C.norm(t.dir) : [1, 0, 0]};
+  // 2026-12-05 (user「カプセルの長さは自分で決めれるようにして」): a reactor new from the list takes the length and the axis
+  // chosen in the placing panel (capsuleChoice); they start at 1.5 diameters, fore and aft.
+  const own = capsuleChoice();
+  return {length: size * (ok ? t.length / t.d : own.ratio), dir: ok && Array.isArray(t.dir) && C.len(t.dir) > 1e-9 ? C.norm(t.dir) : own.dir};
 }
 function extentAlong(k, size, n) {
   const sh = C.PARTS[k].shape;
@@ -3803,7 +3808,7 @@ function baseRenderPanel() {
           if (k === 'hangar') h += `<div class="pgroup"><h4>自動充填のセルサイズ</h4><div class="chips">${C.PARTS.hangar.sizes.map(s => `<button type="button" class="chip" data-psize="${s}" aria-pressed="${st.size.hangar === s}">${s} m</button>`).join('')}</div></div>`;
           else if(C.PARTS[k].fixed) h += `<div class="pgroup"><h4>固定寸法</h4><p class="note">直径 ${fmtM(C.PARTS[k].def)}・長さ ${fmtM(C.PARTS[k].def * C.PARTS[k].ratio)}。${C.SUPERWEAPONS[k]?.aim === 'bow' ? '艦首方向に固定して置きます。' : '置いた側の舷側方向に固定して置きます（左右対称で一対）。'}給電する炉は最寄りの炉に自動で接続し、選択して変えられます。</p></div>`;
           else if(k==='cockpit'||k==='droidbrain')h+=`<div class="pgroup"><h4>固定寸法</h4><p class="note">${k==='cockpit'?'幅0.7 m・高さ1.2 m・奥行1.1 m（1名分の座席）。構造物の中に完全に収めて置きます。':'一辺0.34 m。'}</p></div>`;
-          else if(!activeEquipment()&&C.PARTS[k].shape!=='cube'){const r=partSizeRange(k);h+=`<div class="pgroup sliders">${slider('psize','直径',pSize(k),r.min,r.max,r.step,sizeOut(k,pSize(k)),'any')}</div>`;}
+          else if(!activeEquipment()&&C.PARTS[k].shape!=='cube'){const r=partSizeRange(k);h+=`<div class="pgroup sliders">${slider('psize','直径',pSize(k),r.min,r.max,r.step,sizeOut(k,pSize(k)),'any')}</div>`;if(C.CAPSULE_KINDS.has(k)&&!activeTemplate('parts',k)){const d=pSize(k),own=capsuleChoice(),len=+(d*own.ratio).toFixed(4);h+=`<div class="pgroup sliders">${slider('pcaplen','カプセルの全長',len,d,capsuleLengthMax(len),r.step,fmtM(len),'any')}</div><div class="pgroup"><h4>カプセルの向き</h4>${seg('pcapaxis',[['x','前後'],['y','上下'],['z','左右']],own.axis)}<p class="note">直径の両端が半球のカプセルです。全長を直径と同じにすると球になります。直径を変えると全長も同じ比で変わります。</p></div>`;}}
           if (k === 'hangar') h += `<div class="pgroup sliders"><h4>自動充填</h4>
             ${slider('ffrom', '範囲（艦尾側）', Math.round(st.fill[0] * 100), 0, 95, 1, Math.round(st.fill[0] * 100) + '%')}
             ${slider('fto', '範囲（艦首側）', Math.round(st.fill[1] * 100), 5, 100, 1, Math.round(st.fill[1] * 100) + '%')}
@@ -4897,7 +4902,10 @@ function bind() {
       case 'pedsel': if (st.sel?.list !== 'fits' || !fitPedestalAllowed(selItem())) break; live('支持台の高さ', 'fits', () => { editSel(it => { it.ped = v; }); }, `${v.toFixed(1)} m`); { const it = selItem(), pi = $('#pedinfo'); if (it && pi) pi.textContent = `傾斜に合わせた自動の高さ ${it.base.toFixed(1)} m ＋ 追加 ${it.ped.toFixed(1)} m。高くすると射界が開けますが、標的にもなりやすくなります。`; } break;
       case 'arh': live('外殻装甲', 'none', () => { ship.armor.hull = v; }, craftDesign() ? `${(v * 1000).toFixed(0)} mm` : `${v.toFixed(2)} m`); break;
       case 'arc': live('集中防御', 'none', () => { ship.armor.cit = v; }, `${v.toFixed(1)} m`); break;
-      case 'psize': setPSize(st.part, v); if (out) out.textContent = sizeOut(st.part, v); updateHint(); break;
+      case 'psize': setPSize(st.part, v); if (out) out.textContent = sizeOut(st.part, v);
+        if (C.CAPSULE_KINDS.has(st.part)) { const len = +(v * capsuleChoice().ratio).toFixed(4), o = $('#out-pcaplen'); for (const el of document.querySelectorAll('[data-sl="pcaplen"]')) { el.min = v; el.max = capsuleLengthMax(len); el.value = len; } if (o) o.textContent = fmtM(len); } // the chosen length keeps its ratio to the diameter
+        updateHint(); break;
+      case 'pcaplen': { const d = pSize(st.part); st.capsuleRatio = d > 0 ? Math.max(1, v / d) : C.CAPSULE_DEFAULT_RATIO; if (out) out.textContent = fmtM(Math.max(d, v)); updateHint(); break; }
       case 'sl': st.structSize[0] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
       case 'sw': st.structSize[1] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
       case 'sh': st.structSize[2] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
@@ -6777,6 +6785,7 @@ function bindEngineering(){
     if(d.group){if(d.group==='weapons')st.weaponEntity='fit';st.equipmentId=null;if(st.structForm==='reference'){st.structForm='trap';delete st.skinAsset;}st.tab='mod';st.group=d.group;if(st.group!=='weapons')st.part=PART_KEYS.find(k=>C.PARTS[k].group===st.group);st.partTool='place';renderPanel();}
     if(d.cmdsub){openCommandMenu(d.cmdsub);renderPanel();return;}
     if(d.structform){st.structForm=d.structform;renderPanel();}
+    if(d.pcapaxis){st.capsuleAxis=d.pcapaxis;renderPanel();updateHint();}
     if(d.editform){if(d.editform==='hull'&&!C.isHullStructure?.(selItem()))return;mutate('構造物の形状',()=>editSel(p=>{p.form=d.editform;if(d.editform!=='reference'){delete p.skinAsset;delete p.equipmentId;}}),'parts');renderPanel();}
     if(d.partaxis){mutate(C.CAPSULE_KINDS.has(selItem()?.k)&&!selItem()?.room?'カプセルの向き':'円筒の向き',()=>editSel(p=>p.dir=d.partaxis==='y'?[0,1,0]:d.partaxis==='z'?[0,0,1]:[1,0,0]),'parts');renderPanel();}
     if(d.duplicate){const p=selItem();if(!p)return;st.multi={parts:new Set([p.id]),fits:new Set()};st.sel={list:'parts',id:p.id};editDuplicate();renderPanel();}
@@ -12297,7 +12306,7 @@ function tutTap(o,d){const t=tool(),hit=pickRay(o,d,tapWant(t));if(!hit){toast('
 // One step can ask for several compartments; it selects the first one still missing.
 function tutPartStep(o){
  const has=it=>tutCount(p=>p.k===it.k)>=(it.n||1),next=()=>o.items.find(it=>!has(it))||o.items[o.items.length-1];
- const pick=it=>{st.tab='mod';st.group=o.group;st.part=it.k;st.equipmentId=null;st.partTool='place';st.sel=null;if(it.size)st.size[it.k]=it.size;if(it.room)st.roomSize=it.room.slice();st.mirror=it.mirror!==false;st.vmirror=false;};
+ const pick=it=>{st.tab='mod';st.group=o.group;st.part=it.k;st.equipmentId=null;st.partTool='place';st.sel=null;if(it.size)st.size[it.k]=it.size;if(it.room)st.roomSize=it.room.slice();st.mirror=it.mirror!==false;st.vmirror=false;if(C.CAPSULE_KINDS.has(it.k)){st.capsuleRatio=it.capsuleRatio??C.CAPSULE_DEFAULT_RATIO;st.capsuleAxis='x';}/* 2026-12-05 the tutorial's part does not take a length or axis the player chose earlier in the placing panel */};
  return {title:o.title,text:o.text,extra:o.extra,focus:[`[data-group="${o.group}"]`,()=>`[data-part="${next().k}"]`],phase:()=>next().k,
   select(){pick(next());syncHud();},setup(){pick(next());st.view=o.view||'xray';syncHud();tutCam(o.cam||'iso');},
   done:()=>o.items.every(has),
@@ -12311,7 +12320,7 @@ const TUT_STEPS=[
   setup(){st.tab='bridge';st.bridgeMode='body';st.bridgeEquipment='isdBridge';st.equipmentId=null;st.partTool='place';st.sel=null;st.view='normal';tutCam('iso');},
   done:()=>!!tutBridge(),auto:()=>tutTap(...tutDeck(TUT_HULL.L*.2,0))},
  tutPartStep({title:'反応炉を積む',group:'power',text:'<b>反応炉</b>（球）が艦のすべての電力をまかないます。艦橋の少し前、<b>甲板の中心線</b>をタップすると、面の内側に収まるよう置かれます。透視表示で船内が見えます。',
-  items:[{k:'gen',size:130,mirror:false,at:()=>tutDeck(TUT_HULL.L*.3,0)}]}),
+  items:[{k:'gen',size:130,capsuleRatio:1/* the tutorial's reactor stays the 130 m sphere its text and figures describe */,mirror:false,at:()=>tutDeck(TUT_HULL.L*.3,0)}]}),
  tutPartStep({title:'ハイパーマターを積む',group:'power',text:'炉を動かし続けるには<b>ハイパーマター貯蔵庫</b>（燃料の貯蔵と供給を兼ねる円筒）が要ります。残っている限り炉を動かせます。炉の前の<b>甲板の中心線</b>をタップしてください。',
   items:[{k:'fuel',size:60,mirror:false,at:()=>tutDeck(TUT_HULL.L*.39,0)}]}),
  {title:'艦尾にエンジンを付ける',text:'<b>タービン内蔵型エンジン</b>を選び、艦尾から見る視点にしました。<b>艦尾の面</b>をタップします。「左右対称」がオンなので、中心から離れた所をタップすると左右一対になります。中央にもう1基置けばインペリアル級らしい3基です。炉とノズルの間の機関は自動でつながります。',
