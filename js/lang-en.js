@@ -6904,6 +6904,8 @@ root.KS_EN={
   "部品の色": "Part Color",
   "砲の色": "Gun Color",
   "標準の色に戻す": "Reset to Standard Color",
+  "この砲は 1 斉射 2.5 TT 未満のため、船内の区画を使いません。": "This gun fires under 2.5 TT a volley, so it uses no room inside the ship.",
+  "球体の砲は船体に埋め込んで据えるため、船内の区画を使いません。": "A ball turret sits sunk in the hull, so it uses no room inside the ship.",
   "この砲は以前の仕様で、上に重なった構造物の天面まで台座を上げて据えています。": "Under the earlier rule this gun's base is raised to the top of the structure laid over it.",
   "取り付け面に据え直す": "Seat on Its Mounting Surface",
   "砲を取り付け面に据え直す": "Seat the gun on its mounting surface",
