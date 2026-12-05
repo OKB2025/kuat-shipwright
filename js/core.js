@@ -16846,6 +16846,41 @@ const MOTION_RESISTANCE=(()=>{
  return Object.freeze({version:MOTION_RESISTANCE_VERSION,model:'global-mass-power-law',referenceMassKg:smallMass,referenceAccelMps2:smallAccel,referenceSpeedMps:smallSpeed,referenceRatePerS:smallRate,referenceLargeMassKg:largeMass,referenceLargeAccelMps2:largeAccel,referenceLargeSpeedMps:largeSpeed,referenceLargeRatePerS:largeRate,massExponent:Math.log(largeRate/smallRate)/Math.log(largeMass/smallMass)});
 })();
 const MASS_DRAG=MOTION_RESISTANCE;
+// 2026-12-05 (user spec「通常空間航行・交戦・燃料の式」). The shield is stowed or deployed.
+// Stowed: the ship makes 1 G inside; the field it leaves in the space it has passed pulls it back, and the part of that
+// pull against its motion is the resistance. With q = (M / M0)^(1/3): the reach l = l0 q, the limit a_inf = a0 q,
+//   a_wake(M, v) = a_inf v / (v + v*),  v* = l / tau   (m/s2; M kg, v m/s)
+// Deployed: the resistance the game had, k(M) v (motionResistanceRate), whatever is left of the shield.
+// The figures are the spec's trial basis: M0 10 million tonnes, tau 10 s, l0 1,000 km, a0 0.10 G, fleet cruise 100 km/s
+// (provisional), the design condition 168 hours of that cruise with the shield stowed.
+const WAKE_RESISTANCE=Object.freeze({version:1,referenceMassKg:1e10,tauS:10,referenceReachM:1e6,referenceLimitMps2:.10*G0,cruiseSpeedMps:1e5,cruiseHours:168});
+function wakeScale(massKg){return Number.isFinite(massKg)&&massKg>0?Math.cbrt(massKg/WAKE_RESISTANCE.referenceMassKg):0;}
+function wakeLimitAccel(massKg){return WAKE_RESISTANCE.referenceLimitMps2*wakeScale(massKg);}
+function wakeHalfSpeed(massKg){return WAKE_RESISTANCE.referenceReachM*wakeScale(massKg)/WAKE_RESISTANCE.tauS;}
+function wakeResistanceAccel(massKg,speedMps){const v=Math.abs(speedMps),h=wakeHalfSpeed(massKg);return Number.isFinite(v)&&v>0&&h>0?wakeLimitAccel(massKg)*v/(v+h):0;}
+// The resistance (m/s2) on a ship of that mass at that speed, by the state of its shield.
+function motionResistanceAccel(massKg,speedMps,stowed){const v=Math.abs(speedMps);return stowed?wakeResistanceAccel(massKg,v):Number.isFinite(v)?motionResistanceRate(massKg)*v:0;}
+// The speed a constant thrust acceleration settles at. Stowed, a thrust at or above the wake's limit has none (Infinity).
+function wakeEquilibriumSpeed(massKg,thrustAccelMps2){const a=thrustAccelMps2,lim=wakeLimitAccel(massKg);if(!(a>0)||!(lim>0))return 0;return a>=lim?Infinity:wakeHalfSpeed(massKg)*a/(lim-a);}
+function motionEquilibriumSpeed(massKg,thrustAccelMps2,stowed){if(stowed)return wakeEquilibriumSpeed(massKg,thrustAccelMps2);const k=motionResistanceRate(massKg);return thrustAccelMps2>0&&k>0?thrustAccelMps2/k:0;}
+// Seconds to fall from v0 to v1 (0 < v1 < v0) with the engines off, by the resistance alone.
+function motionCoastSeconds(massKg,v0,v1,stowed){if(!(v1>0)||!(v0>v1))return 0;if(stowed){const lim=wakeLimitAccel(massKg);return lim>0?(v0-v1+wakeHalfSpeed(massKg)*Math.log(v0/v1))/lim:Infinity;}const k=motionResistanceRate(massKg);return k>0?Math.log(v0/v1)/k:Infinity;}
+// No speed limit, but the mass grows toward the speed of light (user 2026-12-05): a force changes the momentum, and the
+// velocity follows from it. With w = gamma v (the momentum a unit of rest mass), a step adds a dt to w and v = w / sqrt(1 + w2/c2).
+// Far below c this is v + a dt; no step takes the speed to c.
+function relativisticVelocityStep(velocity,acceleration,dt){
+ const c=HYPERMATTER.c,v=velocity||[0,0,0],a=acceleration||[0,0,0],t=Number.isFinite(dt)&&dt>0?dt:0,v2=v[0]*v[0]+v[1]*v[1]+v[2]*v[2];
+ if(!(v2<c*c))return v.map(x=>x*(1-1e-12)*c/Math.sqrt(v2));
+ const gamma=1/Math.sqrt(1-v2/(c*c)),w=[0,1,2].map(i=>gamma*v[i]+(a[i]||0)*t),w2=w[0]*w[0]+w[1]*w[1]+w[2]*w[2],k=1/Math.sqrt(1+w2/(c*c));
+ return w.map(x=>x*k);
+}
+// What the 7-day cruise asks of the tank: the fuel energy of 168 h at the cruise load, the volume and mass that holds at
+// the plant's burn efficiency, and the days the present tank gives.
+function wakeCruiseFuel(fuel,cruise){
+ if(!cruise)return null;const seconds=cruise.hours*3600,e=Math.max(0,fuel?.specificEnergyJPerKg||0),dens=Math.max(0,PARTS.fuel?.dens||0)*1000,needJ=cruise.fuelPowerW*seconds,needKg=e>0?needJ/e:null,known=fuel?.capacityKnown===true;
+ const endurance=known?(cruise.fuelPowerW>0?fuel.capacityJ/cruise.fuelPowerW:Infinity):null;
+ return {...cruise,needFuelJ:needJ,needFuelKg:needKg,needFuelM3:needKg!=null&&dens>0?needKg/dens:null,capacityKnown:known,enduranceSeconds:endurance,enduranceDays:endurance==null?null:endurance/86400,enough:endurance==null?null:endurance>=seconds*(1-1e-9)};
+}
 function motionMassKg(profile){return [profile?.propulsion?.massKg,Number.isFinite(profile?.heat?.massKg)?profile.heat.massKg+(profile.tankContentKg>0?profile.tankContentKg:0)/* physics review 2026-12-05: the heat mass leaves out what the tanks hold; what moves does not */:null,Number.isFinite(profile?.mass)?profile.mass*1000:null].find(m=>Number.isFinite(m)&&m>0)||0;}
 const HEALTHY_MOTION_PLANS=new WeakMap();
 function healthyMotionPlan(profile){
@@ -22336,8 +22371,11 @@ function heatNetwork(ship,S){
  // 2026-11-12). Pass 0 solves the plant without converter input; pass 1 charges each converter
  // disPowerK × the heat it converts at pass 0's loads; the input's own heat is missing from that basis, an
  // error of disPowerK² (~2e-4) of the heat, disPowerK (~1.5%) of the converter input.
+ let solvePreset=null;
  for(let pass=0;pass<2;pass++){
- for(const pr in HEAT_PRESETS){const X=HEAT_PRESETS[pr],mode=POWER_MODES[X.mode],loads=[];
+ // One operating point: the plant solved for the preset's loads; its heat, power and fuel figures are filed under pr.
+ // (2026-12-05: a function, so the shield-stowed cruise below is solved by the same code as the presets.)
+ solvePreset=(pr,X)=>{const mode=POWER_MODES[X.mode],loads=[];
   for(const [kind,total,k] of [['fixed',g.fixed,'hotel'],['shields',g.Ds*X.sh,'shield'],['weapons',g.Dw*mode.weapons*X.wpn,'weapon']]){const rows=src.filter(s=>s.k===k),weight=rows.reduce((a,s)=>a+s.w,0);for(const s of rows)loads.push({id:kind+':'+s.id,kind,port:s.id,domain:domains.of(ship.parts.find(p=>p.id===s.part)||ship.fits.find(f=>f.id===s.fit)||{powerDomain:'main'}),requestedInputW:total*s.w/Math.max(1e-30,weight)});}
   dis.forEach((d,j)=>{const W=coolingLoad[pr]?.[j]||0;if(d.power>0&&W>0)loads.push({id:'cooling:'+d.id,kind:'cooling',port:d.id,domain:domains.of(ship.parts.find(p=>p.id===d.part)||{powerDomain:'main'}),requestedInputW:Math.min(d.power,W)});});
   const sources=rs.map(r=>({id:'p'+r.id,domain:domains.of(r),powerW:Math.max(0,electricalSourcePower(r)-(X.sw?sws.filter(w=>w.reactor===r.id).reduce((a,w)=>a+Math.max(0,w.chargeW||SW_COMBAT[w.k].share*electricalSourcePower(r)/Math.max(1,sws.filter(v=>v.reactor===r.id).length)),0):0))})),propulsion=solveShipPropulsion(profile,{sources,links:powerLinks,otherLoads:loads,mode:X.mode,throttle:X.eng}),power=propulsion.power,engineHeat=new Map(),feedHeat=new Map();
@@ -22351,14 +22389,31 @@ function heatNetwork(ship,S){
   W[pr].engine=[...engineHeat.values()].reduce((n,w)=>n+w,0);const generatedElectricalW=power.sources.reduce((n,r)=>n+(ship.parts.some(p=>'p'+p.id===r.id&&isReactor(p))?Math.max(0,r.drawW||0):0),0);fuelPresets[pr]=fuelOperatingSummary(fuelProfileFromStats(S),generatedElectricalW,HEAT.waste.reactor*generatedElectricalW);
   for(const s of src){if(s.k==='engine')s.rated[pr]=engineHeat.get(s.id)||0;else if(s.k==='feed')s.rated[pr]=feedHeat.get(s.routeId)||0;else if(s.k==='reactor')s.rated[pr]=HEAT.waste.reactor*(power.sources.find(r=>r.id===s.id)?.drawW||0);else if(s.k==='weapon')s.rated[pr]=weaponWasteFrac(fitSpec(ship.fits.find(f=>'f'+f.id===s.id)||{}))*(power.granted['weapons:'+s.id]||0);else if(s.k==='shield')s.rated[pr]=HEAT.waste.shield*(power.granted['shields:'+s.id]||0);else if(s.k==='hotel')s.rated[pr]=HEAT.waste.hotel*((power.granted['fixed:'+s.id]||0)+power.cooling*s.w/Math.max(1e-30,tot.hotel||1));}
   presetPower[pr]={supplyW:Math.max(0,power.P||0),drawW:Math.max(0,power.draw||0),coolingW:Math.max(0,power.cooling||0),coolingRequestedW:loads.filter(l=>l.kind==='cooling').reduce((n,l)=>n+l.requestedInputW,0),fixedW:Math.max(0,power.fixed||0),shieldsW:Math.max(0,power.shields||0),weaponsW:Math.max(0,power.weapons||0),enginesW:Math.max(0,power.engines||0),enginesRequestedW:Math.max(0,propulsion.totalRequestedInputW||0)};
- }
+  return propulsion;
+ };
+ for(const pr in HEAT_PRESETS)solvePreset(pr,HEAT_PRESETS[pr]);
  if(pass===0){
   // The ship's wing coefficient from its combat heat (before converter input); a wing's rated input and its power path follow it.
   wingK=wingPowerK(src.reduce((n,s)=>n+(s.rated.combat||0),0));for(const d of dis)if(isWingConverter(d.k)&&d.power>0){d.power=d.cap*wingK;const l=links.find(l=>l.kind==='power'&&l.auto&&l.to===d.id);if(l)l.cap=d.power;}
   for(const pr in HEAT_PRESETS){const used=heatSolve(src.map(s=>s.rated[pr]||0),dis.map(d=>d.cap),heatLinks).used;coolingLoad[pr]=dis.map((d,j)=>d.power>0?converterPowerW(d.k,used[j],wingK):0);}}
  }
+ // 2026-12-05 (user spec「通常空間航行・交戦・燃料の式」§4): the design condition is 168 hours at the fleet cruise speed with
+ // the shield stowed. The thrust that holds that speed against the wake resistance is found on the same plant (services and
+ // cooling on, shield and guns drawing nothing); what the reactors then generate, with their conversion loss, is the fuel use.
+ let wakeCruise=null;
+ {const key='\u0000wakeCruise',X={mode:'cruise',eng:1,sh:0,wpn:0,sw:0},massKg=profile?.massKg,scale=FLEET_RULES.accelScale,v=WAKE_RESISTANCE.cruiseSpeedMps,need=wakeResistanceAccel(massKg,v);
+  if(Number.isFinite(massKg)&&massKg>0&&rs.length&&(profile.engines?.length||profile.cores?.length)){
+   W[key]=heatWaste(heatLoads(g,X,swIn));for(const x of src)x.rated[key]=0;
+   const at=eng=>{X.eng=eng;return Math.max(0,solvePreset(key,X).actualAccelMps2||0)*scale;},full=at(1);let eng=1,got=full;
+   if(full>need){eng=need/full;got=at(eng);for(let i=0;i<2&&Math.abs(got-need)>need*1e-4&&got>0;i++){eng=clamp(eng*need/got,0,1);got=at(eng);}
+    // the converters' input at this load, then the same thrust once more with it
+    const used=heatSolve(src.map(x=>x.rated[key]||0),dis.map(d=>d.cap),heatLinks).used;coolingLoad[key]=dis.map((d,j)=>d.power>0?converterPowerW(d.k,used[j],wingK):0);got=at(eng);if(got>0&&Math.abs(got-need)>need*1e-4){eng=clamp(eng*need/got,0,1);got=at(eng);}}
+   const fuel=fuelPresets[key],holds=full>need&&got>=need*(1-1e-3),P=presetPower[key];
+   wakeCruise={speedMps:v,hours:WAKE_RESISTANCE.cruiseHours,massKg,resistanceMps2:need,forceN:massKg*need,throttle:eng,accelerationMps2:got,holds,equilibriumSpeedMps:holds?v:wakeEquilibriumSpeed(massKg,full),generatedElectricalW:fuel.generatedElectricalW,fuelPowerW:fuel.fuelPowerW,enginesW:P.enginesW,fixedW:P.fixedW,coolingW:P.coolingW};
+   delete W[key];delete fuelPresets[key];delete presetPower[key];delete coolingLoad[key];for(const x of src)delete x.rated[key];
+  }}
  for(const s of src){s.size=Math.max(...HEAT_SIZING.map(pr=>s.rated[pr]||0));s.store=0;}
- return {src,dis,links,waste:W,g,massKg:heatMassT(S)*1000,capacityJ:heatMassT(S)*1000*HEAT.qAllowJPerKg,fuelPresets,presetPower,wingPowerK:wingK};
+ return {src,dis,links,waste:W,g,massKg:heatMassT(S)*1000,capacityJ:heatMassT(S)*1000*HEAT.qAllowJPerKg,fuelPresets,presetPower,wingPowerK:wingK,wakeCruise};
 }
 // The network at a load preset, in steady state: what each source makes, what its paths and dissipators take,
 // what it stores (and how soon its output is limited), the margin and the low-emission endurance (how long
@@ -22397,7 +22452,7 @@ function heatStats(ship,S){
  // Converter input is charged from the heat actually converted (combat preset), not from the rating.
  S.draw=S.draw||{};const baseHotel=Math.max(0,(S.draw.hotel||0)-(S.dissipatorPower||0));S.draw.hotel=baseHotel;S.dissipatorPower=0;S.dissipatorRatedPower=rated;
  let net;try{net=heatNetwork(ship,S);}catch(e){S.draw.dissipators=0;S.heat=null;return S;}
- const converterW=net.presetPower?.combat?.coolingW||0;S.draw.hotel=baseHotel+converterW;S.draw.dissipators=converterW;S.dissipatorPower=converterW;S.fuel=fuelProfileFromStats(S);S.fuelPresets=net.fuelPresets;S.fuelHours=(net.fuelPresets?.cruise?.enduranceSeconds??0)/3600;S.fuelHoursBasis='actual-reactor-generation-and-conversion-loss';
+ const converterW=net.presetPower?.combat?.coolingW||0;S.draw.hotel=baseHotel+converterW;S.draw.dissipators=converterW;S.dissipatorPower=converterW;S.fuel=fuelProfileFromStats(S);S.fuelPresets=net.fuelPresets;S.wakeCruise=wakeCruiseFuel(S.fuel,net.wakeCruise);if(S.wakeCruise&&S.warnings&&!S.craft){const w=S.wakeCruise,kms=Math.round(w.speedMps/1000);/* 2026-12-05 shown and warned, not required: the design can still be saved and used (user) */if(!w.holds)S.warnings.push({lv:'warn',code:'cruise-thrust',text:`シールド収納での艦隊巡航速度（${kms} km/s）を主機で維持できません。`});else if(w.enough===false)S.warnings.push({lv:'warn',code:'cruise-fuel',text:`ハイパーマターが7日間の巡航（シールド収納・${kms} km/s）に足りません：必要 ${Math.ceil(w.needFuelM3).toLocaleString('ja-JP')} m³、今の貯蔵で ${w.enduranceDays>=1?w.enduranceDays.toFixed(1):w.enduranceDays.toFixed(2)} 日。`});}S.fuelHours=(net.fuelPresets?.cruise?.enduranceSeconds??0)/3600;S.fuelHoursBasis='actual-reactor-generation-and-conversion-loss';
  // v25 each preset with the S-foils deployed (as modelled) and stowed, and the band signatures of what is actually shed (SENS-001)
  const hasFoil=net.dis.some(d=>d.fo>=0),capS=net.dis.map(d=>d.cap*(d.fo>=0?d.cs:1)),sig=(e,stow)=>{const b=emitBands(net.dis,e.flow.used,stow?net.dis.map(()=>0):null);return {nu:b.nu,ir:b.ir,em:b.em};};
  const presets={};for(const pr in HEAT_PRESETS){if(HEAT_PRESETS[pr].hidden)continue;const e=heatEvaluate(net,pr),pw=net.presetPower?.[pr]||{},stored=e.stored>e.gen*1e-6?e.stored:0,need=converterShortfall(stored,pw);presets[pr]={name:HEAT_PRESETS[pr].name,gen:e.gen,out:e.out,cap:e.cap,used:e.used,margin:e.margin,stored:e.stored,capacityJ:e.capacityJ,limitSeconds:e.limitSeconds,endurance:e.endurance,
@@ -23425,7 +23480,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
-  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
+  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, wakeCruiseFuel, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,

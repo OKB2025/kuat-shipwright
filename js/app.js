@@ -3028,6 +3028,15 @@ function updateHint() { const h = $('#hint'); if (h) h.textContent = hintText();
 // regression review) or a new one of the default ratio along the ship.
 function capsuleChoice() { const r = st.capsuleRatio, a = st.capsuleAxis; return {ratio: Number.isFinite(r) && r >= 1 ? r : C.CAPSULE_DEFAULT_RATIO, axis: a === 'y' || a === 'z' ? a : 'x', dir: a === 'y' ? [0, 1, 0] : a === 'z' ? [0, 0, 1] : [1, 0, 0]}; }
 function capsuleLengthMax(len) { return Math.max(len, Math.min(C.DESIGN_LIMITS.partSize, C.designEnvelope(ship).L)); }
+// 2026-12-05 (user spec「通常空間航行・交戦・燃料の式」§4): the design condition, 7 days at the fleet cruise speed with the
+// shield stowed — the thrust that holds the speed, the fuel 7 days take and the days the present tank gives.
+function wakeCruiseRows(S) {
+  const w = S?.wakeCruise; if (!w || S.craft) return []; // ships only: a craft is carried, it does not cruise for a week
+  const days = v => !Number.isFinite(v) ? '—' : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2), kms = Math.round(w.speedMps / 1000);
+  return [[`巡航の維持推力（シールド収納・${kms} km/s）`, w.holds ? `${sci(w.forceN)} N（主機の ${(w.throttle * 100).toFixed(w.throttle < .1 ? 1 : 0)}%）` : `維持できません（釣り合う速度 ${Number.isFinite(w.equilibriumSpeedMps) ? (w.equilibriumSpeedMps / 1000).toFixed(1) + ' km/s' : '—'}）`],
+    ['7日間の巡航に必要なハイパーマター', w.needFuelM3 == null ? '—' : `${ja(w.needFuelM3)} m³（${fMass(w.needFuelKg / 1000)}）`],
+    ['今の貯蔵での巡航日数', w.enduranceDays == null ? '—' : `${days(w.enduranceDays)} 日${w.enough ? '' : '（7日に不足）'}`]];
+}
 function capsulePreviewShape(k, size) {
   const t = activeTemplate('parts', k)?.data, ok = t && Number.isFinite(t.length) && t.d > 0 && t.length > t.d;
   // 2026-12-05 re-review: "place again" of a spherical reactor (an old design's, or one whose length was set back to its
@@ -6770,7 +6779,7 @@ function systemsHTML(){
   <h4>動力の接続</h4>${rs.map(r=>`<div class="system-card"><button class="system-title" data-goto="${r.id}"><i style="background:${rgb(C.PARTS[r.k].col)}"></i>${esc(C.partLabel(r))} #${r.id}<span>${fW(C.reactorPower(r))}</span></button>${owners.filter(e=>C.reactorFor(ship,e)?.id===r.id).map(ownerRow).join('')||'<p class="note">接続された機関はありません。</p>'}</div>`).join('')||'<p class="note">先に反応炉を配置してください。</p>'}
   ${owners.filter(e=>!C.reactorFor(ship,e)).map(ownerRow).join('')}${nozzles.filter(n=>!engineConnectionOwner(n)).map(n=>`<button class="engine-row neg" data-goto="${n.id}">機関未接続のノズル #${n.id}</button>`).join('')}
   ${engineTransmissionSystemsHTML()}${engineDriveSystemsHTML()}${propulsionFiguresHTML()}${heatHTML()}
-  ${S0?`<h4>区画の能力</h4><dl class="engineering-stats">${[['機関・推進経路の占有',ja(S0.engineVolume)+' m³'],['ハイパーマター貯蔵',ja(S0.fuelVolume)+' m³'],['通常航行の航続',Number.isFinite(S0.fuelHours)?S0.fuelHours.toFixed(S0.fuelHours<1?2:1)+' 時間':'—'],['リパルサーリフト 支持質量（自動）',fMass(S0.repulsorSupport)],['格納庫の整備・補給',num(S0.serviceCapacity)+' 機分'],['貨物容量',fMass(S0.cargoCapacity)]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p class="note">航続は通常航行で実際に発電する電力と炉の変換損失から算出します。戦闘中の燃料消費も実発電量に従います。</p>`:''}`;
+  ${S0?`<h4>区画の能力</h4><dl class="engineering-stats">${[['機関・推進経路の占有',ja(S0.engineVolume)+' m³'],['ハイパーマター貯蔵',ja(S0.fuelVolume)+' m³'],['通常航行の航続',Number.isFinite(S0.fuelHours)?S0.fuelHours.toFixed(S0.fuelHours<1?2:1)+' 時間':'—'],...wakeCruiseRows(S0),['リパルサーリフト 支持質量（自動）',fMass(S0.repulsorSupport)],['格納庫の整備・補給',num(S0.serviceCapacity)+' 機分'],['貨物容量',fMass(S0.cargoCapacity)]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p class="note">航続は通常航行で実際に発電する電力と炉の変換損失から算出します。戦闘中の燃料消費も実発電量に従います。</p>`:''}`;
 }
 function bindEngineering(){
   $('#panel').addEventListener('change',e=>{const t=e.target;if(t.dataset.nozzleAppearance){changeNozzleAppearance(t.value,t.dataset.nozzleAppearance==='selected');return;}if(trenchArmamentInput(t))return;if('engineMachinery'in t.dataset){if(t.dataset.engineMachineryNew==='1'){if(t.value==='auto')delete st.newEngineCoreId;else st.newEngineCoreId=Number(t.value)||0;updateHint();renderPanel();}else engineMachineryAction(t.value);return;}if(t.dataset.engineField)engineSpecAction(t.dataset.engineField,t.value,t.dataset.engineNew==='1');});
