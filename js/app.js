@@ -8402,7 +8402,7 @@ function trialReset(){
  if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,level:false,t:0,last:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null});
  trial.rec={top:0,accel:null,run:null,turn:null,turnSpeed:0};trial.gun={shots:0,hits:0,kills:0,missiles:0};for(const l of trial.launchers){l.reload=0;l.queue=0;l.next=0;if(l.ammo0!=null)l.ammo=l.ammo0;}
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
- const bank=trial.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);trial.energy={E:bank,cap:bank};trial.engF=0;trial.thrustWant=0;trial.mainThrustShare=0;trial.steeringWant=0;trial.power=null;trial.propulsion=null;
+ const bank=trial.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);trial.energy={E:bank,cap:bank};trial.engF=0;trial.thrustWant=0;trial.mainThrustShare=0;trial.steeringWant=0;trial.turnUse=0;trial.power=null;trial.propulsion=null;
  const L=trial.p.len;trialDust();
  for(const t of trial.turrets){t.yaw=0;t.el=0;t.reload=Math.random()*t.cycle;t.clear=false;t.clearDir=null;t.aimed=false;t.arc=true;t.dead=false;t.rot=trialAxisMatrix(t.axis,0,t.rot);}trialPilotFiringOrder();for(const l of trial.launchers)l.dead=false;
  trial.targets=[];trial.battle=null;trial.wing=null;if(trial.rts)voyPilotInit();else if(trial.mode==='battle'&&trial.battlePlan){spaceBattleInit(trial.battlePlan);if(trial.battlePlan.targets)trialTargetsBattle();}else if(trial.returnTo==='title')patrolReset();else{trial.mode='trial';trial.battlePlan=null;trialTargetsBattle();}
@@ -8596,10 +8596,10 @@ function trialStep(dt){
  // The lever requests engine output, independent of the ship's current speed.
  // RCS can use the same paid propulsion budget without lighting the main drive.
  const planned=trialPropulsionMotion(),command=blocked?0:trialThrottleCommand(),main=Math.abs(command),steering=C.clamp(Math.max(...want.map((v,i)=>Math.abs(v-trial.w[i])/Math.max(.001,max[i]))),0,1),total=Math.max(main,steering);
- trial.steeringWant=steering;trial.mainThrustShare=planned.acc0>0&&total>0?main/total:0;trial.thrustWant=planned.acc0>0?total:0;
+ trial.steeringWant=steering;trial.turnUse=blocked?0:C.clamp(Math.max(steering,...trial.w.map((v,i)=>Math.abs(v)/Math.max(.001,max[i]))),0,1);/* 2026-12-05 the manoeuvring thrusters draw while the ship turns or is asked to */trial.mainThrustShare=planned.acc0>0&&total>0?main/total:0;trial.thrustWant=planned.acc0>0?total:0;
  const unit=trialSystemsUnit();if(unit)unit.mainThrustShare=trial.mainThrustShare;
  trialGunnery(dt);
- const disabled=!!(unit?.out||unit?.dead);if(disabled){trial.w=[0,0,0];trial.mainThrustShare=0;trial.thrustWant=0;}
+ const disabled=!!(unit?.out||unit?.dead);if(disabled){trial.w=[0,0,0];trial.turnUse=0;trial.mainThrustShare=0;trial.thrustWant=0;}
  const motion=trialPropulsionMotion(),control=C.clamp(motion.turn||0,0,1),k=(1-Math.exp(-dt/trialRateBase(p,cr).tau))*control;for(let i=0;i<3;i++)trial.w[i]+=(want[i]-trial.w[i])*k;
  // roll about forward, yaw (positive = starboard) about -up, pitch about starboard
  const om=tv.add(tv.add(tv.scale(a.f,trial.w[0]),a.u,-trial.w[1]),a.r,trial.w[2]),mag=tv.len(om);
@@ -8759,7 +8759,7 @@ function trialPowerStep(dt,want){
  }
  const mode='balanced',s=C.fleetSystems(me),input=C.weaponInputFactor(p),lim=x=>C.heatLim(me,x);
  if(me.ionDrained){en.E=Math.max(0,en.E-me.ionDrained);me.ionDrained=0;}
- me.energy=en.E;me.maneuver=C.clamp(trial.thrustWant||0,0,1);me.order={...me.order,power:mode};
+ me.energy=en.E;me.maneuver=C.clamp(trial.thrustWant||0,0,1);me.turnUse=C.clamp(trial.turnUse||0,0,1);me.order={...me.order,power:mode};
  const gov=C.heatGovernor(me);me.heatGov=gov;
  const demand={throttle:me.maneuver*gov.engine,deferHeat:true,shields:Math.max(0,g.Ds*s.shield*lim('shield')),shieldGovernor:gov.shield,weaponFireW:Math.max(0,want||0)*input*gov.weapon,weapons:Math.max(0,Math.min((want>0&&me.p?.surface?.mounts?.some(m=>m.heat)?Math.max(g.Dw,g.P||0):g.Dw)*s.weapon/* 2026-11-29 stage 1b: the guns firing may take the whole plant */,(Math.max(0,want||0)+Math.max(0,en.cap-en.E)*TT_J/Math.max(dt,1e-3))*input)*lim('weapon')*gov.weapon)};
  const solved=C.allocateShipPower(me,s,demand,dt,mode),got=solved.got,P=solved.P||0;/* regression review 2026-11-19: the ship being flown does not go through C.fleetPowerStep, so an ion round's cut and its heat never reached it */
@@ -9593,6 +9593,7 @@ function escortSystemsUnit(e){
 }
 function escortPowerStep(e,dt,throttle){
  const u=escortSystemsUnit(e),s=C.fleetSystems(u);u.maneuver=C.clamp(throttle||0,0,1);
+ {const raw=e.f||(e.R?trialCol(e.R,0):null),f=raw?tv.norm(raw):null,f0=u._turnF,rate=(e.p?.turnRate||0)*C.craftTurnSupport(u);u.turnUse=f&&f0&&dt>0&&rate>0?C.clamp(Math.acos(C.clamp(tv.dot(f,f0),-1,1))/(rate*dt),0,1):0;if(f&&dt>0)u._turnF=[f[0],f[1],f[2]];}/* 2026-12-05 the manoeuvring thrusters draw only while it turns */
  const solved=C.allocateShipPower(u,s,{throttle:u.maneuver,shields:Math.max(0,e.p.grid?.Ds||0)*s.shield,weapons:0},dt,'balanced');
  // v24 An escort's hyperdrive charges from its spare power like the flagship's (C.hyperChargeStep).
  if(typeof C.hyperChargeStep==='function')C.hyperChargeStep(u,solved?.P||0,(solved?.got?.draw||0)+(solved?.cooling?.sourceDraw??solved?.cooling?.draw??0),dt);
@@ -9747,7 +9748,7 @@ function trialSublight(dt){
  if(!j.follow){
   if(j.phase!=='enter'){trialStep(dt);return;}
   // v27 the hyperdrive moves the ship; its engines idle, as the escorts' do (2026-11-17 review: full engine input for the burst)
-  trial.w=[0,0,0];trial.mainThrustShare=1;trial.thrustWant=0;trialGunnery(dt);
+  trial.w=[0,0,0];trial.turnUse=0;trial.mainThrustShare=1;trial.thrustWant=0;trialGunnery(dt);
   const unit=trialSystemsUnit(),next=C.hyperspaceBurstStep(unit,j.burst,dt,{forwardDirection:trialCol(trial.R,0),hyperClass:trialHyperClass()});
   if(next.blocked){trialCancelJump(true);return;}
   trial.V=next.velocity;trial.P=tv.add(trial.P,next.displacement);trial.vf=tv.dot(trial.V,j.dir);trial.t+=dt;trial.thrust=trialMainOutput(unit);trial.engF=trial.thrust;return;
@@ -10146,7 +10147,7 @@ function trialFlyAdopt(a,u,kept=null){
  if(view)view.loadFleet(a.key,a.geometry);/* a redraw rebuild keeps only the flown ship's model */
  const bank=a.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);
  Object.assign(trial,{P:spaceWorld(u),V:spaceVel(u),R:spaceRotU(B.E,u),w:[0,0,0],rudder:0,level:false,vf:0,thrust:0,camF:null,warn:'',aim:null,lead:null,mslOrder:false,gunTarget:null,heldLock:null,fire:false,fireKey:false,stick:{x:0,y:0},keyStick:{x:0,y:0},
-  energy:{E:Math.min(bank,Number.isFinite(u.energy)?u.energy:bank),cap:bank},engF:0,thrustWant:0,mainThrustShare:0,steeringWant:0,power:null,propulsion:null,systemsUnit:null,swSelect:'all',swSolo:null,surfaceTurretPoses:new Map()});
+  energy:{E:Math.min(bank,Number.isFinite(u.energy)?u.energy:bank),cap:bank},engF:0,thrustWant:0,mainThrustShare:0,steeringWant:0,turnUse:0,power:null,propulsion:null,systemsUnit:null,swSelect:'all',swSolo:null,surfaceTurretPoses:new Map()});
  trial.throttle=C.clamp(tv.len(trial.V)/Math.max(1,a.p.maxSpeed),0,1);
  u.manual=true;delete u.pass;delete u.trialParked;u.order={...u.order,power:trial.powerMode,volley:trial.volley==='salvo'?'salvo':'stream'};B.me=u;B.modIndex=new Map((a.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null));
  if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((L*1.35+260*trialCamPad(L))*Math.max(1,.95/asp));if(trial.camMode==='cockpit')trial.chaseR=r;else view.cam.r=r;}
