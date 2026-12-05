@@ -397,7 +397,7 @@ function baseMeshParts(ship, opt) {
   for (const pt of ship.parts) {
     const k = pt.k;
     if (C.isShapeKind(k)) { triangleMesh(out.struct,C.structTriangles(pt),STRUCT_PAINT); continue; }
-    if (k === 'gen') { sphere(out.gen, pt.c, pt.d / 2, coded ? [255, 214, 176] : PAINT, 8, 3); continue; }
+    if (k === 'gen') { if (C.capsulePart(pt)) triangleMesh(out.gen, C.capsuleTriangles(pt), coded ? [255, 214, 176] : PAINT); /* 2026-12-05 a reactor longer than wide is a capsule */ else sphere(out.gen, pt.c, pt.d / 2, coded ? [255, 214, 176] : PAINT, 8, 3); continue; }
     if (k === 'shield') { sphere(out.shield, pt.c, pt.d / 2, coded ? [190, 255, 244] : PAINT, 12, 6); continue; }
     if (k === 'hangar') { const h = pt.d / 2; boxSolid(out.hangar, [pt.c[0] - h, pt.c[1] - h, pt.c[2] - h], [pt.c[0] + h, pt.c[1] + h, pt.c[2] + h], colOf(k), 0); continue; }
     const m = C.partDims(pt);
@@ -2107,6 +2107,7 @@ function lineSet() {
       if(pt.k==='sensor'&&pt.skinSize&&pt.placement?.mode==='direct'&&pt.placement.parentStructureId!=null){const a=pt.skinSize,scale=pt.d/Math.max(...a),shape=C.sensorShape?C.sensorShape(pt)/* 2026-12-04 the model's own triangles */:{k:'struct',form:'ellipsoid',c:pt.c,s:[a[0]*scale,a[2]*scale,a[1]*scale],yaw:pt.yaw||0,pitch:pt.pitch||0,roll:pt.roll||0,surfaceNormal:pt.surfaceNormal};this.triangles(C.structTriangles(shape),c);return;}
       const sh = C.PARTS[pt.k].shape;
       if(pt.k==='machinery'){for(const s of pt.segments||[pt.seg]){for(const [end,r] of [[s.a,s.r0],[s.b,s.r1]])this.circle(end,s.v,s.w,r,c,32);for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){const r=C.add(C.mul(s.v,Math.cos(a)),C.mul(s.w,Math.sin(a)));this.seg(C.add(s.a,C.mul(r,s.r0)),C.add(s.b,C.mul(r,s.r1)),c);}}return;}
+      if (C.capsulePart(pt)) { /* 2026-12-05 the capsule: a ring at each end of the straight part, four lines along it, and the rounded ends */ const m = C.capsuleAxis(pt), f = C.frameAxis(m.u), r = m.r * 1.02; for (const e of [m.a, m.b]) { this.circle(e, f.v, f.w, r, c, 32); this.circle(e, f.u, f.v, r, c, 32); this.circle(e, f.u, f.w, r, c, 32); } for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) { const q = C.add(C.mul(f.v, Math.cos(a) * r), C.mul(f.w, Math.sin(a) * r)); this.seg(C.add(m.a, q), C.add(m.b, q), c); } return; }
       if (sh === 'sphere') { const r = pt.d / 2 * 1.02; this.circle(pt.c, [1, 0, 0], [0, 1, 0], r, c); this.circle(pt.c, [1, 0, 0], [0, 0, 1], r, c); this.circle(pt.c, [0, 1, 0], [0, 0, 1], r, c); return; }
       const skin=pt.k==='engine'&&C.engineSkinMesh(pt);
       if(skin){const f=C.frameAxis(skin.u),e0=C.add(pt.c,C.mul(skin.u,skin.t0)),e1=C.add(pt.c,C.mul(skin.u,skin.t1)),r=skin.rad*1.02;for(const e of [e0,e1])this.circle(e,f.v,f.w,r,c,32);for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){const q=C.add(C.mul(f.v,Math.cos(a)*r),C.mul(f.w,Math.sin(a)*r));this.seg(C.add(e0,q),C.add(e1,q),c);}return;}
@@ -2300,6 +2301,7 @@ function meshOnePart(out,p,ship,opt,glow){
     // v24 A crew seat (a fixed room) draws as an interior compartment like any room.
     if(k==='cockpit'&&!p.room){const canopy=C.canopyTriangles?.(p);if(canopy)triangleMesh(out.struct,canopy,opt.coded?color:CANOPY_GLASS,36);else sphere(C.isInternal(p)?out.interior:out.struct,p.c,p.d/2,opt.coded?color:CANOPY_GLASS,10,4);return;}
     if(k==='astromech'){const r=p.d/2,u=C.norm(p.dir||[0,1,0]),h=p.d*1.05,base=C.sub(p.c,C.mul(u,h/2)),top=C.add(p.c,C.mul(u,h*.18));axisFrustum(C.isInternal(p)?out.interior:out.struct,base,top,r*.82,r*.82,opt.coded?color:[188,196,204],false);if(!C.isInternal(p))sphere(out.struct,top,r*.8,opt.coded?color:ASTRO_DOME,8,3);return;}
+    if(C.capsulePart(p)){triangleMesh(C.isInternal(p)?out.interior:out.gen,C.capsuleTriangles(p),color);return;}/* 2026-12-05 the capsule reactor */
     if(d.shape==='sphere'){sphere(C.isInternal(p)?out.interior:k==='gen'?out.gen:out.shield,p.c,p.d/2,color,8,3);return;}
     // 2026-11-26 A ring bomb bay is drawn as what it is (user「爆弾倉が円筒型になってなくない？」): a cylinder along its length, as wide as its room, with the
     // hollow inside the 0.3 m ring of bombs shown at both ends.
