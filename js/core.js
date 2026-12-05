@@ -405,7 +405,8 @@ for(const [k,d] of Object.entries(FITS)){if(!d.outputClass)continue;const rule=c
 // the box behind it (with the tracking nozzle if the designer sets it), the SW-4 kind the turret with the compartment under it. One shot
 // is what the compartment gathers in a second, by the ships' ion cannon rule (GUN_RULES.ion.chargePerM3 = 0.00062 TT a second a cubic
 // metre); a compartment smaller than the ships' least (refM3 = 50 m3) gathers (volume / 50)^1.4 of that a cubic metre. It fires once a
-// second, takes no laser gas, and keeps the gun's own body, seat and range. The compartment adds its mass and price to the gun.
+// second and keeps the gun's own body, seat and range. The compartment adds its mass and price to the gun. (It took no laser gas until
+// 2026-12-05; since the parts consolidation, decision 11, every gun, ion guns included, runs on laser gas: systems.gasTTs counts its shot.)
 // ★ Ours: the compartment is carried by the gun's own record (its volume, mass and price), not as a separate room in the structure;
 // its density and price a cubic metre are the ships' charging room's (PARTS.capacitor: 0.45 t/m3, 1), with one installation (install).
 const CRAFT_ION=Object.freeze({chargePerM3:.00062,refM3:50,exp:1.4,minBoxM3:.05,maxBoxM3:2/* ★ ours: the largest compartment the editor gives a craft gun (13,700 kt a shot); a ship-size compartment on a craft would stop main turrets, which the decision keeps for torpedoes */,defaultBoxM3:1,boxDensity:.45,boxCostM3:1,install:1500});
@@ -7210,7 +7211,8 @@ const LASER_GAS_TT_M3=HYPERMATTER_J_M3/TT;
 // rate (systems.gasTTs TT a second), main guns and point defence alike. Before, it ran down a second a second while any gun fired.
 function laserGasRateTTs(p){const s=p?.systems;if(!s)return 0;if(s.gasTTs>0)return s.gasTTs;return s.laserUnits>0?s.laserUnits*CRAFT_LASER_UNIT_W/TT:0/* a record from before gasTTs */;}
 function laserGasStart(u){const g=u?.p?.systems?.laserGasSeconds;if(!Number.isFinite(g))return false;if(u.laserGas==null)u.laserGas=Math.max(0,g);return true;}
-function spendLaserGas(u,firedTT,dt){if(!(firedTT>0)||!(u?.laserGas>0))return false;const rate=laserGasRateTTs(u.p),used=rate>0?firedTT/rate:Math.max(0,dt||0);u.laserGas=Math.max(0,u.laserGas-used);return u.laserGas===0;}
+function spendLaserGas(u,firedTT,dt){if(!(firedTT>0)||!(u?.laserGas>0))return false;const rate=laserGasRateTTs(u.p),used=rate>0?firedTT/rate:Math.max(0,dt||0),left=u.laserGas-used;
+ u.laserGas=left>u.laserGas*1e-12?left:0/* physics re-review round 3: a step capped at the gas left (u.gasCapTT) fires laserGas x rate, and that over rate may miss laserGas by an ulp; the dust left is no gas */;return u.laserGas===0;}
 function laserGasSpec(d){const r=d?.gunRule;if(!(r?.kind==='laser'&&r.burstVolleys>1))return null;const barrels=Math.max(1,d.barrels||1),volleyTT=d.tt||0,boltTT=volleyTT/barrels,shots=r.burstS/r.fireS,targetVolume=volleyTT*shots/LASER_GAS_TT_M3,salvos=r.burstVolleys;return {barrels,boltTT,salvos,volleyTT,volleyVolume:targetVolume/salvos,targetVolume,ttPerM3:volleyTT*salvos/targetVolume,gas:true,burstVolleysOfGas:shots};}
 function weaponChargeSpec(f){const d=fitSpec(f),gas=laserGasSpec(d);if(gas)return gas;const barrels=Math.max(1,d.barrels||1),boltTT=Math.max(d.tt||0,d.ion||0)/barrels,salvos=clamp(f.chargeSalvos??1,1,20),volleyTT=boltTT*barrels,least=d.gunRule&&d.gunRule.kind!=='laser'?GUN_RULES.feedMinM3*Math.max(1,f?.trenchAggregate?f.aggregateCount||1:1)/* physics review 2026-11-25: the least is for each gun; a battery's record stands for aggregateCount of them */:0,k=d.gunRule?.feedK>1?d.gunRule.feedK:1,targetVolume=Math.max(least,volleyTT*k*salvos/CHARGE_TT_M3),ttPerM3=targetVolume>0?volleyTT*salvos/targetVolume:CHARGE_TT_M3,volleyVolume=ttPerM3>0?volleyTT/ttPerM3:targetVolume/* the room one volley takes at the density the whole holds its volleys at: with several volleys kept in a room at the least, a volley's share, not the least again */;return {barrels,boltTT,salvos,volleyTT,volleyVolume,targetVolume,ttPerM3};}
 // Read-only catalogue/preview ratings use the same barrel, range, electrical
@@ -17176,7 +17178,7 @@ function dockResupplyStep(u,dt){
  if(!u||u.dead||!(dt>0))return;const p=u.p||{},mods=p.modules||[],k=1-Math.exp(-dt/DOCK.refillS),r=1-Math.exp(-dt/DOCK.repairS),lost=new Set(u.secLost||[]);
  for(let i=0;i<mods.length;i++)if(mods[i].k==='launcher'&&(u.mods?.[i]??1)>0&&Array.isArray(u.ammo))u.ammo[i]=Math.min(mods[i].stock||0,(u.ammo[i]||0)+Math.max(0,(mods[i].stock||0)-(u.ammo[i]||0))*k);
  if(Number.isFinite(p.wCap))u.energy=Math.min(p.wCap,(u.energy||0)+Math.max(0,p.wCap-(u.energy||0))*k);
- {const g=p.systems?.laserGasSeconds;if(Number.isFinite(g)&&g>0&&Number.isFinite(u.laserGas))u.laserGas=Math.min(g,u.laserGas+Math.max(0,g-u.laserGas)*k);}/* 2026-11-23 the carrier fills a craft's laser gas */
+ {const g=p.systems?.laserGasSeconds;if(Number.isFinite(g)&&g>0&&Number.isFinite(u.laserGas)){u.laserGas=Math.min(g,u.laserGas+Math.max(0,g-u.laserGas)*k);if(u.laserGas>0)delete u.gasOutPending;}}/* 2026-11-23 the carrier fills a craft's laser gas; 2026-12-05 and a ship's, and the point defence's gas-out mark goes (physics re-review round 3) */
  if(Number.isFinite(u.bankMax))u.bank=Math.min(u.bankMax,(u.bank||0)+Math.max(0,u.bankMax-(u.bank||0))*k);
  {const need=hyperUnitNeedJ(u);if(need>0)u.hyperE=Math.min(need,(u.hyperE||0)+Math.max(0,need-(u.hyperE||0))*k);}/* 「燃料・充電」: the host also charges the hyperdrive */
  {const f=shipFuelState(u);if(f?.capacityKnown){f.fuelEnergyJ=Math.max(0,f.fuelEnergyJ*(1-k));f.consumedKg=Math.max(0,(f.consumedKg||0)*(1-k));f.remainingKg=Math.max(0,f.capacityJ-f.fuelEnergyJ)/f.specificEnergyJPerKg;f.overdrawJ=Math.max(0,f.fuelEnergyJ-f.capacityJ);}}
@@ -17791,7 +17793,8 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   {const rate=t&&F&&laserGasStart(u)?laserGasRateTTs(p):0;u.gasCapTT=rate>0?Math.max(0,u.laserGas)*rate:null;}
   const fire=fleetPowerStep(u,s,t&&byId.get(t.id),raw,dt,vk);u.firingAt=t?t.id:null;delete u.gasCapTT;
   // The point defence spends the same gas (fundAutomaticPointDefense); the one that empties it leaves u.gasOutPending for this event.
-  if((t&&F&&F.gun+F.ion>0&&spendLaserGas(u,u.gunFiredTT,dt))||u.gasOutPending){delete u.gasOutPending;b.events.push({time:b.time+dt,text:u.name+'：レーザーガス切れ',id:u.id});}
+  // Physics re-review round 3: the mark is reported only while the gas is still out (a refill in between clears it, see dockResupplyStep).
+  if((t&&F&&F.gun+F.ion>0&&spendLaserGas(u,u.gunFiredTT,dt))||u.gasOutPending&&!(u.laserGas>0)){delete u.gasOutPending;b.events.push({time:b.time+dt,text:u.name+'：レーザーガス切れ',id:u.id});}
   const boltTarget=!u.manual&&!!t&&!!opts.boltGuns?.has?.(t.id),mslReach=missileMaxRange(u),airShot=b.combat&&!u.out&&!u.manual&&mslReach>0&&t&&distance>mslReach/* physics review 2026-11-19: only a ship that has a target of its own and may fire. Without one (cease fire, every target masked) the launchers stepped and spent their rounds while nothing was launched below. ★ A ship with no ship to fire at does not fire its missiles at craft */?enemies.reduce((best,e)=>{if(!craftUnit(e)||e.dead||e.absent||e.docked)return best;const d=len(sub(e.pos,u.pos));return d<=mslReach&&(!best||d<best.d)?{t:e,d}:best;},null):null/* no ship within the missiles' reach: they are fired at the nearest craft in it */,mT=airShot?airShot.t:t,mD=airShot?airShot.d:distance,shipMslMode=shipMissileMode(b,u,mT,mD),missilePackets=fleetMissileStep(u,dt,!!(b.combat&&!u.out&&mT&&((p.msl||0)+(p.imsl||0)>0)),{missileMode:craftUnit(u)?null:m=>shipMissileModeFor(shipMslMode,m,mD),distance:(m)=>m.torp&&mT&&craftUnit(mT)?Infinity/* torpedoes are for ships */:mD});
   const requested=!!b.combat&&!u.out&&o.launch===true&&u.launched<p.slots&&p.launch>0,sliding=(p.slidingHatches||0)>0,oldOpen=clamp(u.hatchOpen||0,0,1);u.hatchTarget=sliding&&requested?1:0;
   const hatchSeconds=u.hatchTarget?(p.hatchOpenSeconds||4):(p.hatchCloseSeconds||4);u.hatchOpen=sliding?clamp(oldOpen+(u.hatchTarget?1:-1)*dt/hatchSeconds,0,1):0;
@@ -25692,7 +25695,7 @@ function battleTick(w, sys, dt) {
    u.aim=C.aimAfter(aimBefore,p,dt,vk>0?(C.volleyMode(u)==='salvo'?1:dt/C.VOLLEY.T):0,motion);}
   const fire = C.fleetPowerStep(u, s, t, raw, dt,vk);
   // 2026-12-05 parts consolidation: the point defence spends laser gas here too (C.fundAutomaticPointDefense); the battle log says when it runs out.
-  if (u.gasOutPending) { delete u.gasOutPending; blog(w, u.sys, `${u.name}：レーザーガス切れ`, u); }
+  if (u.gasOutPending) { delete u.gasOutPending; if (!(u.laserGas > 0)) blog(w, u.sys, `${u.name}：レーザーガス切れ`, u); }/* physics re-review round 3: reported only while the gas is still out */
   if (!t || u.out)continue;
   const aim = C.fleetAim(u, t, true);
   // v20.6 Continuous fire lands every tick; salvos land all at once every few seconds (C.VOLLEY).
@@ -26546,7 +26549,7 @@ function rearTick(w, dt = 0) {
   if (u.status === 'rear' && !u.dead && dt > 0) { const dp = w.sides[u.side]?.supply?.depot || 0; if (dp > 0) u.rear.back += dt * SUPPLY.rearSlow * dp; }
   if (u.status !== 'rear' || u.dead || w.time < u.rear.back) continue;
   const p = u.p, sd = w.sides[u.side], home = sd.start;C.combatInit(u);
-  u.mods = u.mods.map(() => 1);u.ammo = (p.modules || []).map(m => m.stock || 0);u.crew = p.crewMax ?? p.crewNeed ?? 0;delete u.crewIn;u.out = null;delete u.powerLossDisabled;u.fate = null;u.fateHint = null;u.fall = null;u.load = 0;u.energy = p.wCap || 0;delete u.laserGas/* 2026-12-05 parts consolidation: the yard fills the laser gas too (laserGasStart refills it at the next shot) */;
+  u.mods = u.mods.map(() => 1);u.ammo = (p.modules || []).map(m => m.stock || 0);u.crew = p.crewMax ?? p.crewNeed ?? 0;delete u.crewIn;u.out = null;delete u.powerLossDisabled;u.fate = null;u.fateHint = null;u.fall = null;u.load = 0;u.energy = p.wCap || 0;delete u.laserGas;delete u.gasOutPending/* 2026-12-05 parts consolidation: the yard fills the laser gas too (laserGasStart refills it at the next shot), and a point defence gas-out mark left from before goes (physics re-review round 3) */;
   u.shield = u.shieldMax = Math.max(0, p.shieldBuffer ?? p.D * C.K.bufferS);u.bank = u.bankMax = Math.max(0, p.reserve || 0);u.status = 'ready';C.shipHeatRepairComplete(u);
   const g = makeGroup(w, u.side, `${u.name}（修理完了）`, home);g.units = [u.id];g.flag = u.id;u.group = g.id;u.sys = home;u.order = {type: 'group', fire: true, power: 'auto', aim: 'auto', autoPointDefense:C.automaticPointDefenseEnabled(u)};deployGroup(w, g, null);
   for (const sid of u.squads) { const q = w.squads.get(sid); if (q && q.state === 'docked') { q.sys = home; q.pos = [...u.pos]; } }

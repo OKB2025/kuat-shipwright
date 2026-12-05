@@ -3,7 +3,7 @@
 // a reactor that runs only while a tank holds fuel (P-1), laser gas for every gun (decision 11), life support on ships (decision 10) and the
 // command post inside a bridge's outline (P-5, P-6).
 const assert=require('node:assert/strict'),path=require('node:path'),{test}=require('node:test');
-const {C}=require('../scripts/update-ship-examples.cjs').loadRuntime(process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'));
+const {C,R}=require('../scripts/update-ship-examples.cjs').loadRuntime(process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'));
 const plain=x=>JSON.parse(JSON.stringify(x))/* the runtime's objects come from another realm */,near=(a,b,rel=1e-9,msg)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*rel,msg||`${a} != ${b}`);
 const plainShip=(parts,fits=[])=>{const s=C.newShip({L:400,W:120,H:60},'Consolidation');s.parts=parts;s.fits=fits;s.nextId=100;return s;};
 
@@ -110,4 +110,21 @@ test('point defence fires no more than the gas left, and the battle says when it
  const u=C.fleetUnit('pd','PD gas',p,0);u.pos=[0,0,0];u.side=0;u.energy=100;u.order.fire=false;u.surfaceBanks={3:100};C.heatInit(u);C.powerStatus(u);C.fleetDefense(u,[{side:1,n:8,pos:[1000,0,0]}]);
  C.fundAutomaticPointDefense(u,[1000,0,0],1,{});near(u.pointDefenseLastFire.spentTT,5,1e-9,'it fires the 5 TT the gas holds');assert.equal(u.laserGas,0);assert.equal(u.gasOutPending,true);
  assert.equal(C.fundAutomaticPointDefense(u,[1000,0,0],1,{}),0,'no gas, no point defence');
+});
+// Physics re-review round 3 (2026-12-05): on the strategic map the point defence's gas-out mark waits on the unit until its next battle step;
+// it is reported there only while the gas is still out, and the dock and the yard (rearTick) refill the gas and take the mark away.
+test('the strategic map reports the point defence\'s gas-out only while the gas is out, and the dock and the yard refill it (physics re-review round 3)',()=>{
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10},{id:3,k:'laserGas',c:[100,30,0],d:2,room:[2,2,2]}]);
+ const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
+ const p=C.fleetProfile(C.computeStats(s),s.name,s);assert.ok(p.systems.laserGasSeconds>0);
+ const world=()=>{const w=R.createWorld({region:'kuat',seed:3,sensors:false,designs:[{key:'own',name:'Own',p:plain(p),info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:plain(p),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
+  const [u,e]=[...w.units.values()],sys=u.sys;for(const g of w.groups.values()){g.sys=sys;g.inbound=null;g.order={type:'hold'};}
+  for(const x of [u,e])Object.assign(x,{sys,pos:x===u?[0,0,0]:[9000,0,0],yaw:x===u?0:Math.PI,velocity:[0,0,0],warp:null,jump:null,order:{type:'hold',fire:false,power:'balanced',aim:'auto',volley:'stream'}});return {w,u};};
+ const said=(w,u)=>w.events.filter(x=>x.id===u.id&&/レーザーガス切れ/.test(x.text)).length;
+ {const {w,u}=world();u.laserGas=0;u.gasOutPending=true;R.tick(w,.25);R.tick(w,.25);assert.equal(w.battles.size,1,'the two ships are in a battle');
+  assert.equal(said(w,u),1,'reported once at the next battle step');assert.equal(u.gasOutPending,undefined);}
+ {const {w,u}=world();u.laserGas=5;u.gasOutPending=true;R.tick(w,.25);assert.equal(said(w,u),0,'refilled before the step: not reported');assert.equal(u.gasOutPending,undefined);}
+ {const {w,u}=world();u.laserGas=0;u.gasOutPending=true;u.status='rear';u.rear={back:0};R.tick(w,.25);
+  assert.equal(u.status,'ready');assert.equal(u.laserGas,undefined,'the yard empties the record; laserGasStart fills it at the next shot');assert.equal(u.gasOutPending,undefined);}
+ {const u={p:plain(p),laserGas:0,gasOutPending:true,energy:0};C.dockResupplyStep(u,1);assert.ok(u.laserGas>0,'the dock refills the gas');assert.equal(u.gasOutPending,undefined);}
 });
