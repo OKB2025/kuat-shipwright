@@ -33,11 +33,15 @@ test('drawing apart, the way across the bearing is held to ω × the distance no
  const u=at(ship,[0,0,0],[0,0,0],'u'),f=at(ship,[100,0,0]);const out=C.shieldCrossCap(u,[-10,0,100],[f],10);
  near(out[2],W*100);near(out[0],-10*W*100/100);assert.ok(Math.hypot(out[2])/100<=W+1e-12);
 });
-test('the callers plan the braking with what the engines give now, and leave out ships out of the fight',()=>{
- // 2026-12-05: tried with the rated acceleration (acc0): the passes came in faster and the bearing peaked higher (0.94 rad/s); kept acc
+test('the braking is planned with the rated acceleration, less what the ship covers before its engines answer; ships out of the fight are left out',()=>{
+ // 2026-12-05 (physics re-review): planned with acc (what the engines give at last step's throttle) the cap followed the ship's own throttle,
+ // 102↔108 m/s a step at 1 km; with acc0 and two steps' way taken off (lagS = 2 dt) the approach is steady and the pass peak lower
+ // (docs/benchmarks/judgments-2026-12-04/q15-review-trials.txt)
+ const u=at(ship,[0,0,0],[0,0,0],'u'),f=at(ship,[1000,0,0]),lag=.5,out=C.shieldCrossCap(u,[200,0,0],[f],10,null,lag);
+ near(out[0],Math.sqrt((W*C.SHIELD_CROSS.minM)**2+2*C.SHIELD_CROSS.brake*10*(1000-200*lag)),1e-3/* the relative speed is the capped one's: solved for the f that meets it */);
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');
- assert.ok(/want=shieldCrossCap\(old,want,before\.filter\(x=>x\.team!==u\.team&&!x\.out\)[^;]*,acc,crossFloors\)/.test(core),'the fleet battle');
- assert.ok(/C\.shieldCrossCap\(u, want, us\.filter\([^;]*!x\.out\), acc, crossFloors\)/.test(core),'the strategic map');
+ assert.ok(/want=shieldCrossCap\(old,want,before\.filter\(x=>x\.team!==u\.team&&!x\.out\)[^;]*,acc0,crossFloors,2\*dt/.test(core),'the fleet battle');
+ assert.ok(/C\.shieldCrossCap\(u, want, us\.filter\([^;]*!x\.out\), acc0, crossFloors, 2 \* dt/.test(core),'the strategic map');
 });
 test('a craft is not held, nor held for',()=>{
  assert.deepEqual(plain(C.shieldCrossCap(at(craft,[0,0,0],[0,0,0],'u'),[200,0,0],[at(ship,[300,0,0])],10)),[200,0,0]);

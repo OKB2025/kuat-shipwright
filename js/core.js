@@ -123278,20 +123278,20 @@ function shieldRefillWanted(u,time,scene=null){
 // (ω = SHIELD_CROSS.k × SHIELD_FIELD.faceTurnRad). It does so only by taking way off the velocity it wants (want × f, 0 ≤ f ≤ 1, the largest f
 // that serves): it never speeds up or turns to match an enemy's way (a ship told to hold holds). The velocity relative to that enemy is held:
 //  - where it is coming up on the enemy, the whole relative speed to what it can still brake from (at brake × its acceleration) over the way left to
-//    the nearest point, down to ω × the predicted miss distance there (at least minM; for the ship it is attacking, while it is farther than
-//    the distance it stops at, at least that distance, floors: id → m);
+//    the nearest point (less lagS × the relative speed: what it covers before its engines answer), down to ω × the predicted miss distance
+//    there (at least minM; for the ship it is attacking, while it is farther than the distance it stops at, at least that distance, floors: id → m);
 //  - otherwise the part across the bearing to ω × the distance now (the bearing's turn now).
 // Where no f serves (the enemy's own way is too fast), it takes the f that leaves the least. A ship running in to ram, docking, towing or flown by a
 // player is not held (the callers leave it out); an enemy craft is not counted. ★ k, minM and brake are ours.
-const SHIELD_CROSS=Object.freeze({k:.5,minM:50,brake:.25/* plans to brake with a quarter of its acceleration (physics review 2026-12-04: with half, the hammerhead's pass over the CR-90 still came in at about 90 m/s at 100 m and the bearing turned 0.86 rad/s; the engines answer the throttle a step late, and the climb or dive that keeps the hulls clear, hullAvoid, takes its share of the same thrust. A quarter: 0.52 rad/s at the peak, the fields at most 7° off; docs/benchmarks/judgments-2026-12-04, Q-15) */});
+const SHIELD_CROSS=Object.freeze({k:.5,minM:50,brake:.25/* plans to brake with a quarter of its rated acceleration, from the way left less two steps' way (callers' lagS; physics review 2026-12-04 and re-review 2026-12-05: with half, the hammerhead's pass over the CR-90 came in at about 90 m/s at 100 m and the bearing turned 0.86 rad/s; the engines answer the throttle a step late, and the climb or dive that keeps the hulls clear, hullAvoid, takes its share of the same thrust. Now: at most 0.46–0.50 rad/s at the nearest point of a pass over the hull, the fields at most 7° off; docs/benchmarks/judgments-2026-12-04, Q-15) */});
 // The largest f in [0, 1] with |f a − b| ≤ top (else the f in [0, 1] that leaves |f a − b| least).
 function shieldCrossScale(a,b,top){const aa=dot(a,a);if(!(aa>1e-12))return 1;const ab=dot(a,b),bb=dot(b,b),disc=ab*ab-aa*(bb-top*top);
  if(disc>=0){const r=Math.sqrt(disc),f1=(ab-r)/aa,f2=(ab+r)/aa;if(f2>=0&&f1<=1)return clamp(f2,Math.max(0,f1),1);}return clamp(ab/aa,0,1);}
-function shieldCrossCap(u,want,foes,acc,floors=null){
+function shieldCrossCap(u,want,foes,acc,floors=null,lagS=0){
  if(!u||!Array.isArray(want)||!Array.isArray(u.pos)||craftUnit(u)||!foes?.length)return want;const w=SHIELD_CROSS.k*SHIELD_FIELD.faceTurnRad;let out=want.slice();
  for(const f of foes){if(!f||f===u||f.dead||!Array.isArray(f.pos)||craftUnit(f))continue;const vf=Array.isArray(f.velocity)?f.velocity:[0,0,0],r=sub(f.pos,u.pos),d=len(r);if(!(d>1)||!(len(out)>1e-6))continue;
   const v=sub(out,vf),sp=len(v);if(!(sp>1e-6))continue;const rv=dot(r,v),fl=floors?.[f.id]||0,floor=Math.max(SHIELD_CROSS.minM,d>fl?fl:0)/* the stop distance only while outside it: inside it (a pass) the miss decides (physics review 2026-12-04: a floor kept inside let the bearing turn 0.86 rad/s at 100 m) */;let k=1;
-  if(rv>0){const tc=rv/(sp*sp),miss=len(sub(r,mul(v,tc))),at=w*Math.max(miss,floor),top=Math.sqrt(at*at+2*SHIELD_CROSS.brake*Math.max(0,acc||0)*sp*tc/* the way left to the nearest point */);if(sp>top)k=shieldCrossScale(out,vf,top);}
+  if(rv>0){const tc=rv/(sp*sp),miss=len(sub(r,mul(v,tc))),at=w*Math.max(miss,floor),top=Math.sqrt(at*at+2*SHIELD_CROSS.brake*Math.max(0,acc||0)*Math.max(0,sp*tc-sp*Math.max(0,lagS||0))/* the way left to the nearest point, less what it covers before its engines answer (lagS) */);if(sp>top)k=shieldCrossScale(out,vf,top);}
   else{const rh=mul(r,1/d),across=x=>sub(x,mul(rh,dot(x,rh))),top=w*d;if(len(across(v))>top)k=shieldCrossScale(across(out),across(vf),top);}
   if(k<1)out=mul(out,k);}
  return out;
@@ -125197,7 +125197,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   // v30 Turning costs way (user decision 2026-11-19「慣性エネルギーは旋回により失われる形に」): each radian turned takes TURN_BLEED.energy of
   // the hull's kinetic energy; its engines have to win the speed back.
   let accLeft=acc;{const dy=u.turned3??Math.abs(fleetAngle(u.yaw-old.yaw));if(dy>0){const side=len(v0)*dy/dt;accLeft=Math.sqrt(Math.max(0,acc*acc-side*side));/* the thrust that holds the turn is not there to win speed back */const k=Math.exp(-.5*(craftUnit(u)?TURN_BLEED.craft:TURN_BLEED.energy)*dy);v0[0]*=k;v0[1]*=k;v0[2]*=k;}}
-  if(!ramming&&o.type!=='dock'&&!u.tractor)want=shieldCrossCap(old,want,before.filter(x=>x.team!==u.team&&!x.out)/* as on the strategic map: a ship out of the fight is not held for (physics review 2026-12-04) */,acc,crossFloors);/* 2026-12-04 Q-15 cross slowly (a craft is left as it was inside) */
+  if(!ramming&&o.type!=='dock'&&!u.tractor)want=shieldCrossCap(old,want,before.filter(x=>x.team!==u.team&&!x.out)/* as on the strategic map: a ship out of the fight is not held for (physics review 2026-12-04) */,acc0,crossFloors,2*dt/* (physics re-review 2026-12-05) planned with the rated acceleration, less two steps' way: the engines answer the throttle a step late (acc, what they give now, made the cap follow its own throttle: 102↔108 m/s a step at 1 km) */);/* 2026-12-04 Q-15 cross slowly (a craft is left as it was inside) */
   want=hullAvoid(old,before,want,x=>x.id===ramming||fleetDockingPair(old,x)/* v29 a docking ship and its host do not steer clear of each other (as on the strategic map) */);
   if(craftUnit(u)&&!u.att&&len(want)>1){const f=norm(want),r=cross(f,[0,1,0]);u.att={f,up:len(r)>1e-6?norm(cross(norm(r),f)):[0,1,0]};}/* v30 physics review 2026-11-19: outside the fight and the dash too (an attack run over a ship, a climb to a station) a craft's way follows the pitch it steers at, not the level heading */
   // 2026-11-23 Trial (user: 「旋回に必要なのは質量、全長で、推力と姿勢制御スラスタの動きで迎角が変わり加速方向が変わりさらに旋回速度が上がる」):
@@ -132952,7 +132952,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    }
   }
   // 2026-12-04 Q-15 cross slowly, as in the fleet battle (C.shieldCrossCap): not on a run in to ram, spooling or with a beam on another ship
-  if (!charge && !u.jump && !u.tractor) want = C.shieldCrossCap(u, want, us.filter(x => x !== u && x.side !== u.side && alive(x) && !x.warp && !x.out), acc, crossFloors);
+  if (!charge && !u.jump && !u.tractor) want = C.shieldCrossCap(u, want, us.filter(x => x !== u && x.side !== u.side && alive(x) && !x.warp && !x.out), acc0, crossFloors, 2 * dt/* as in the fleet battle */);
   want = C.hullAvoid(u, clearOf, want, x => x.id === ramming || dockingAt(w, u, x) || dockingAt(w, x, u) || u.tractor?.mode === 'capture' && u.tractor.target === x.id || x.tractor?.mode === 'capture' && x.tractor.target === u.id/* v30 a boarding ship comes right beside its target */);
   u.turnK = clamp(turned / Math.max(1e-6, (u.p.turnRate||0) * C.craftTurnSupport(u) * dt), -1, 1);
   let accLeft=acc,v0=u.velocity||[0,0,0];{const dyA=Math.abs(angle(u.yaw-yaw0));if(dyA>0){const side=len(v0)*dyA/dt;accLeft=Math.sqrt(Math.max(0,acc*acc-side*side));v0=scale(v0,Math.exp(-.5*(C.craftUnit(u)?C.TURN_BLEED.craft:C.TURN_BLEED.energy)*dyA));}}
