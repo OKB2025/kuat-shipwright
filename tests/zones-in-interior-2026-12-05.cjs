@@ -27,6 +27,7 @@ test('a design that already holds a cargo hold or a heat converter keeps them an
 
 test('the interior list of parts to place has a row that opens the zone editor',()=>{
  assert.match(app,/:\[\['zones','区画割'\]/,'the interior categories start with the zone editor');
+ assert.match(app,/key==='user'\|\|key==='zones'\|\|designUICatalog\(key\)\.length/,'the zone row is shown although it lists no part (found in the browser check)');
  assert.match(app,/if\(d\.designCategory==='zones'\)\{designUIOpen\('zones'\);return;\}/);
 });
 
