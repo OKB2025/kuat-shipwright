@@ -258,12 +258,12 @@ function costSignature(value){const text=JSON.stringify(value,(key,v)=>v&&typeof
 function costModelSignature(){return costSignature({model:COST_MODEL,propulsion:{model:PROPULSION,profiles:DRIVE_PROFILES,grades:MACHINERY_GRADES,shaftFlux:ENGINE_SHAFT_FLUX},electrical:{model:'source-distance',version:ENGINE_TRANSMISSION_PRICE_VERSION,lossPerM:ENGINE_FEED_LOSS_PER_M},systems:CRAFT_SYSTEMS,wing:WING,wingSection:AERO_WING_SECTION,wingPlanforms:WING_PLANFORM_PRESETS,wingMesh:'point-tip-v1',solar:SOLAR,solarPresets:SOLAR_PANEL_PRESETS,heat:HEAT,surface:{version:SURFACE_VERSION,materials:SURFACE_MATERIALS},energy:ENERGY_MODEL,crew:COST_K.crew,install:COST_INSTALL,mount:COST_MOUNT_INSTALL,categories:COST_KIND,parts:Object.fromEntries(Object.entries(PARTS).map(([k,d])=>[k,{cost:d.cost||0,group:d.group||''}])),fits:Object.fromEntries(Object.entries(FITS).map(([k,d])=>[k,{cost:d.cost||0,cat:d.cat||''}]))});}
 // BEGIN GENERATED CRAFT PRICES — scripts/update-craft-costs.cjs
 const CRAFT_PRICE_CATALOG={
- "modelVersion": 19,
- "modelSignature": "h2lc7j",
+ "modelVersion": 20,
+ "modelSignature": "137s6hl",
  "entries": {
   "arc170": {
    "reference": "craft_arc170",
-   "signature": "byeu5y",
+   "signature": "ghahc2",
    "build": 155609,
    "crew": 2000,
    "total": 157609,
@@ -1120,6 +1120,7 @@ const CRAFT_PRICE_CATALOG={
       "at": 0.679,
       "feedW": 18405500000000,
       "part": 155,
+      "exp": 0,
       "y": -0.16,
       "z": 0,
       "r": 0.008,
@@ -2792,7 +2793,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[5317734710718795000,[[\"main\",5317734710718795000,[[10,2658867355359397400],[11,2658867355359397400]]]],[[10,\"reactor\",28,\"p28\",\"main\",0.5077077469736768,0.5],[11,\"reactor\",29,\"p29\",\"main\",0.5077077469736768,0.5]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 1241.94273177819,
     "turnRate": 0.2516183051160922,
     "heat": {
@@ -12107,7 +12108,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "awing": {
    "reference": "craft_awing",
-   "signature": "1qwpa9g",
+   "signature": "zvgtxo",
    "build": 116362,
    "crew": 1000,
    "total": 117362,
@@ -13589,7 +13590,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1475461216693041400,[[\"main\",1475461216693041400,[[4,1475461216693041400]]]],[[4,\"reactor\",14,\"p14\",\"main\",0.28173766869728195,1]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 2537.0112544601875,
     "turnRate": 0.4885953706089034,
     "heat": {
@@ -15069,7 +15070,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "btlb": {
    "reference": "craft_btlb",
-   "signature": "3u5mp3",
+   "signature": "e6skjp",
    "build": 154137,
    "crew": 2000,
    "total": 156137,
@@ -17675,7 +17676,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[8063208475972332000,[[\"main\",8063208475972332000,[[12,3216650452121230000],[13,3216650452121230000],[16,1629907571729871400]]]],[[12,\"reactor\",12,\"p12\",\"main\",0.6142158052963801,0.3989293420487108],[13,\"reactor\",13,\"p13\",\"main\",0.6142158052963801,0.3989293420487108],[16,\"reactor\",16,\"p16\",\"main\",0.3112290274090994,0.20214131590257847]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 1268.2771804564454,
     "turnRate": 0.1761441786092661,
     "heat": {
@@ -26470,7 +26471,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "bwing": {
    "reference": "craft_bwing",
-   "signature": "1i0bewm",
+   "signature": "1mg5lqa",
    "build": 127822,
    "crew": 1000,
    "total": 128822,
@@ -26871,6 +26872,7 @@ const CRAFT_PRICE_CATALOG={
       "at": 0.521,
       "feedW": 34314600000000,
       "part": 145,
+      "exp": 0.0313,
       "y": -0.18,
       "z": 0,
       "r": 0.027,
@@ -28522,7 +28524,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1418639453112417000,[[\"main\",1418639453112417000,[[8,1418639453112417000]]]],[[8,\"reactor\",133,\"p133\",\"main\",0.27088761650929294,1]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 1170.0068754283584,
     "turnRate": 0.447110874716736,
     "heat": {
@@ -30418,7 +30420,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "hyena": {
    "reference": "craft_hyena",
-   "signature": "aafmju",
+   "signature": "1aqyz8m",
    "build": 133189,
    "crew": 0,
    "total": 133189,
@@ -33197,7 +33199,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1141771754396737700,[[\"main\",1141771754396737700,[[12,455493235289508300],[13,455493235289508300],[18,115392641908860530],[19,115392641908860530]]]],[[12,\"reactor\",17,\"p17\",\"main\",0.08697592370843495,0.39893545582599477],[13,\"reactor\",18,\"p18\",\"main\",0.08697592370843495,0.39893545582599477],[18,\"reactor\",23,\"p23\",\"main\",0.022034095880262092,0.10106454417400522],[19,\"reactor\",24,\"p24\",\"main\",0.022034095880262092,0.10106454417400522]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 1068.1746524031005,
     "turnRate": 0.30832334868228245,
     "heat": {
@@ -39183,7 +39185,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "tie_in": {
    "reference": "craft_tie_in",
-   "signature": "cpttsb",
+   "signature": "aldrnd",
    "build": 83869,
    "crew": 1000,
    "total": 84869,
@@ -40880,7 +40882,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[766798108676542300,[[\"main\",766798108676542300,[[34,15498322063475362],[35,15498322063475362],[9,735801464549591600]]]],[[9,\"reactor\",252,\"p252\",\"main\",0.14050046649879208,1],[34,\"dissipator\",100,\"p100\",\"main\",1.63803208310368,0.47710411568133504],[35,\"dissipator\",120,\"p120\",\"main\",1.6380320831036816,0.4771041156813355]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 2109.4897802246196,
     "turnRate": 0.7783242976034479,
     "heat": {
@@ -42991,7 +42993,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "tie_ln": {
    "reference": "craft_tie_ln",
-   "signature": "phxggg",
+   "signature": "7znlk8",
    "build": 59000,
    "crew": 1000,
    "total": 60000,
@@ -44164,7 +44166,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[788193142548612900,[[\"main\",788193142548612900,[[20,32006016000000004],[21,32006016000000004],[3,724181110548612900]]]],[[3,\"reactor\",252,\"p252\",\"main\",0.1382815729022456,1],[20,\"dissipator\",100,\"p100\",\"main\",2.7317348752229855,0.49642871191051924],[21,\"dissipator\",120,\"p120\",\"main\",2.731734875222986,0.4964287119105193]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 1999.9999970708056,
     "turnRate": 0.5228616037551675,
     "heat": {
@@ -44962,7 +44964,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "tie_sa": {
    "reference": "craft_tie_sa",
-   "signature": "b65vs",
+   "signature": "hbn0rk",
    "build": 77574,
    "crew": 1000,
    "total": 78574,
@@ -46656,7 +46658,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[2615659933790814700,[[\"main\",2615659933790814700,[[34,27468571124384332],[35,27468571124384332],[5,2560722791542046000]]]],[[5,\"reactor\",14,\"p14\",\"main\",0.4889671523091919,1],[34,\"dissipator\",11,\"p11\",\"main\",3.6624729765766553,0.44987644470919724],[35,\"dissipator\",12,\"p12\",\"main\",3.662472976576657,0.44987644470919746]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 1135.6958858262105,
     "turnRate": 0.376505004344732,
     "heat": {
@@ -50268,7 +50270,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "tri": {
    "reference": "craft_tri",
-   "signature": "1mtwrvs",
+   "signature": "dkpabk",
    "build": 79553,
    "crew": 0,
    "total": 79553,
@@ -51842,7 +51844,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[530244868936302400,[[\"main\",530244868936302400,[[6,530244868936302400]]]],[[6,\"reactor\",118,\"p118\",\"main\",0.10124966452702708,1]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 1806.5993314221648,
     "turnRate": 0.44451243869538476,
     "heat": {
@@ -53472,7 +53474,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "uwing": {
    "reference": "craft_uwing",
-   "signature": "bhoci5",
+   "signature": "75m7n3",
    "build": 103736,
    "crew": 2000,
    "total": 105736,
@@ -53940,6 +53942,7 @@ const CRAFT_PRICE_CATALOG={
       "at": 0.79,
       "feedW": 18405500000000,
       "part": 116,
+      "exp": 0,
       "y": -0.13,
       "z": 0,
       "r": 0.005,
@@ -55398,7 +55401,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[5334600319817789000,[[\"main\",5334600319817789000,[[2,5334600319817789000]]]],[[2,\"reactor\",90,\"p90\",\"main\",1.0186359631368864,1]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 1219.461148300062,
     "turnRate": 0.2589159732253046,
     "heat": {
@@ -57537,7 +57540,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "v19": {
    "reference": "craft_v19",
-   "signature": "10jyplq",
+   "signature": "1dxg71m",
    "build": 112680,
    "crew": 1000,
    "total": 113680,
@@ -59861,7 +59864,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1843155042077832200,[[\"main\",1843155042077832200,[[5,904347076315775100],[6,904347076315775100],[7,34460889446282092]]]],[[5,\"reactor\",16,\"p16\",\"main\",0.17268406250993734,0.4906516574407562],[6,\"reactor\",17,\"p17\",\"main\",0.17268406250993734,0.4906516574407562],[7,\"reactor\",18,\"p18\",\"main\",0.006580268287628026,0.018696685118487655]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 2279.0995207013593,
     "turnRate": 0.5284573190701682,
     "heat": {
@@ -64917,7 +64920,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "vulture": {
    "reference": "craft_vulture",
-   "signature": "q1silr",
+   "signature": "19x7ci5",
    "build": 109882,
    "crew": 0,
    "total": 109882,
@@ -66729,7 +66732,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[422646374113380030,[[\"main\",422646374113380030,[[11,172347179776819140],[29,125149597168280450],[30,125149597168280450]]]],[[11,\"reactor\",16,\"p16\",\"main\",0.0329095011698801,0.4077810442319917],[29,\"reactor\",99,\"p99\",\"main\",0.023897175571732248,0.29610947788400416],[30,\"reactor\",100,\"p100\",\"main\",0.023897175571732248,0.29610947788400416]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 1880.4460668691875,
     "turnRate": 0.6902905908858132,
     "heat": {
@@ -70227,7 +70230,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "vwing": {
    "reference": "craft_vwing",
-   "signature": "16jry9t",
+   "signature": "1ke0tab",
    "build": 183740,
    "crew": 1000,
    "total": 184740,
@@ -73311,7 +73314,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[1404696188302889500,[[\"main\",1404696188302889500,[[4,19548719443474556],[5,68651349331349590],[6,37272057660195256],[7,44961429160969304],[8,44961429160969304],[19,594649578388731800],[20,594651625157199600]]]],[[4,\"reactor\",15,\"p15\",\"main\",0.003732806108157816,0.013916688609437114],[5,\"reactor\",16,\"p16\",\"main\",0.013108898353077502,0.0488727383921302],[6,\"reactor\",17,\"p17\",\"main\",0.0071170577131602925,0.026533892503279446],[7,\"reactor\",18,\"p18\",\"main\",0.00858533459896752,0.032007938467669875],[8,\"reactor\",19,\"p19\",\"main\",0.00858533459896752,0.032007938467669875],[19,\"reactor\",32,\"p32\",\"main\",0.11354767174603231,0.4233296732350139],[20,\"reactor\",33,\"p33\",\"main\",0.11354806257418147,0.42333113032479947]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 2568.909580598352,
     "turnRate": 0.5782197124350906,
     "heat": {
@@ -84486,7 +84489,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "xwing": {
    "reference": "craft_xwing",
-   "signature": "ppul",
+   "signature": "1rr85mn",
    "build": 149000,
    "crew": 1000,
    "total": 150000,
@@ -85325,6 +85328,7 @@ const CRAFT_PRICE_CATALOG={
       "at": 0.554,
       "feedW": 18405500000000,
       "part": 172,
+      "exp": 0,
       "y": -0.1,
       "z": -0.04,
       "r": 0.008,
@@ -86910,7 +86914,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[2630159440834984400,[[\"main\",2630159440834984400,[[6,2630159440834984400]]]],[[6,\"reactor\",30,\"p30\",\"main\",0.5022260028114027,1]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 1787.372201367866,
     "turnRate": 0.4905031993418249,
     "heat": {
@@ -90828,7 +90832,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "ywing": {
    "reference": "craft_ywing",
-   "signature": "jgy1uz",
+   "signature": "bm81p5",
    "build": 150133,
    "crew": 1000,
    "total": 151133,
@@ -93435,7 +93439,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[6441366099477199000,[[\"main\",6441366099477199000,[[12,2427024337001861600],[13,2427024337001861600],[16,1587317425473475000]]]],[[12,\"reactor\",12,\"p12\",\"main\",0.46343758198608553,0.376787206241677],[13,\"reactor\",13,\"p13\",\"main\",0.46343758198608553,0.376787206241677],[16,\"reactor\",16,\"p16\",\"main\",0.30309648662795485,0.24642558751664598]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 1277.4942959575064,
     "turnRate": 0.20206034764902372,
     "heat": {
@@ -102335,7 +102339,7 @@ const CRAFT_PRICE_CATALOG={
   },
   "z95": {
    "reference": "craft_z95",
-   "signature": "18k1nke",
+   "signature": "1r7k8d6",
    "build": 112371,
    "crew": 1000,
    "total": 113371,
@@ -103009,6 +103013,7 @@ const CRAFT_PRICE_CATALOG={
       "at": 0.535,
       "feedW": 18405500000000,
       "part": 105,
+      "exp": 0,
       "y": -0.43,
       "z": 0,
       "r": 0.006,
@@ -104221,7 +104226,7 @@ const CRAFT_PRICE_CATALOG={
      "accelerationLimitBasis": "structural",
      "sourceBudgetKey": "[2450380949127564300,[[\"main\",2450380949127564300,[[4,1225190474563782100],[5,1225190474563782100]]]],[[4,\"reactor\",21,\"p21\",\"main\",0.23394875047097158,0.5],[5,\"reactor\",22,\"p22\",\"main\",0.23394875047097158,0.5]]]"
     },
-    "profileVersion": 45,
+    "profileVersion": 46,
     "maxSpeed": 1608.4470117348137,
     "turnRate": 0.24789399160357403,
     "heat": {
