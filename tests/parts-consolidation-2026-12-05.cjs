@@ -137,3 +137,17 @@ test('a converted design keeps every name, and the Worker keeps no conversion re
  assert.ok(/const d=C\.deserialize\(JSON\.parse\(new TextDecoder\(\)\.decode\(raw\)\)\);delete d\.consolidatedParts;/.test(engine),'loadExample drops the record');
  assert.ok(/C\.deserialize\(job\.design\); delete d\.consolidatedParts;/.test(engine),'a fleet job drops the record');
 });
+// 2026-12-05 (user「全部ガスを使う」「貯蔵庫は搭載ガス分の重量が発生するようにして」): on the strategic map a ship's main guns spend the
+// laser gas as in the fleet battle, and a tank weighs the hypermatter or gas it holds (22.59 t/m3).
+test('the strategic map\'s main guns fire the laser gas and no more, and a tank weighs what it holds',()=>{
+ assert.equal(C.PARTS.fuel.dens,22.59);assert.equal(C.PARTS.laserGas.dens,22.59);near(C.fuelProfileFromStats({fuelVolume:1,reactorVolumes:[1e9]}).specificEnergyJPerKg,299792458**2,1e-6,'the stored hypermatter is all energy');
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10},{id:3,k:'laserGas',c:[100,30,0],d:2,room:[2,2,2]}]);
+ const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
+ const p=C.fleetProfile(C.computeStats(s),s.name,s),tank=p.systems.laserGasSeconds*p.systems.gasTTs;
+ const w=R.createWorld({region:'kuat',seed:3,sensors:false,designs:[{key:'own',name:'Own',p:plain(p),info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:plain(p),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
+ const [u,e]=[...w.units.values()],sys=u.sys;for(const g of w.groups.values()){g.sys=sys;g.inbound=null;g.order={type:'hold'};}
+ for(const x of [u,e])Object.assign(x,{sys,pos:x===u?[0,0,0]:[3000,0,0],yaw:x===u?0:Math.PI,velocity:[0,0,0],warp:null,jump:null,order:{type:'hold',fire:true,power:'weapons',aim:'auto',volley:'stream'}});
+ let fired=0;for(let i=0;i<200;i++){R.tick(w,.25);fired+=u.gunFiredTT||0;}
+ assert.equal(u.laserGas,0);near(fired,tank,1e-9,'it fires the tank and no more');assert.equal(u.gasCapTT,undefined);
+ assert.equal(w.events.filter(x=>x.id===u.id&&/レーザーガス切れ/.test(x.text)).length,1,'said once');
+});
