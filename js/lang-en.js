@@ -11300,6 +11300,7 @@ Object.assign(root.KS_EN.terms,{
 });/* 2026-11-26 the common launch tube */
 Object.assign(root.KS_EN.terms,{
  "区画割": "Interior Zones",
+ "区画は部品ではなく、船内の空きを割ったものです。押すと区画割が開きます。": "Zones are not parts: they are the free interior, divided. Tap one to open Interior Zones.",
  "乗員区画": "Crew Zone",
  "格納区画": "Hangar Zone",
  "排熱区画": "Heat Zone",
