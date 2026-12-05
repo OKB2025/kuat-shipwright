@@ -104,6 +104,13 @@ test('a turbolaser feed compartment is never under the least volume, and a compa
  const plain5=fixture(),big=C.weaponChargeSpec(plain5.f);near(big.targetVolume,5/per);near(big.ttPerM3,per);
 });
 
+// 2026-12-05 (user「その線で実装して」: a gun under 2.5 TT a volley has no room inside): the line itself. At exactly 2.5 TT the gun keeps its
+// room (50 m³, the house's share and the rest inside); a little under it has none.
+test('the line is 2.5 TT a volley: at it a gun keeps its room inside, just under it has none',()=>{
+ const at=fixture([box(5,1,5)],{tt:2.5}),qa=status(at.s,at.f);assert.equal(C.gunRoomless(at.f),false);near(qa.required,50);near(qa.externalUsed,25);near(qa.internalRequired,25);assert.ok(C.weaponCapacitors(at.s).some(p=>p.weaponId===at.f.id&&p.k==='gunTrunk'));
+ const under=fixture([box(5,1,5)],{tt:2.49}),qu=status(under.s,under.f);assert.equal(C.gunRoomless(under.f),true);near(qu.internalRequired,0);near(qu.externalUsed,25);assert.ok(!C.weaponCapacitors(under.s).some(p=>p.weaponId===under.f.id));near(qu.storedTT,2.49);near(qu.ratio,1);
+});
+
 test('a gun with a feed factor needs that many times the compartment for the same stored volley',()=>{
  const k=C.FITS.twin500MT.gunRule.feedK,per=C.CHARGE_TT_M3;assert.ok(k>1,'twin500MT is drawn under the least coil and bore');const {s,f,key}=fixture([box(10,3,5)],{base:'twin500MT'});assert.equal(C.FITS[key].gunRule.feedK,k);const spec=C.weaponChargeSpec(f);near(spec.volleyTT,5);near(spec.volleyVolume,5*k/per);near(spec.targetVolume,5*k/per);near(spec.ttPerM3,per/k);const q=status(s,f);near(q.required,5*k/per);near(q.housingUsed,150);near(q.internalRequired,5*k/per-150);near(q.volume,5*k/per);near(q.storedTT,5);near(q.ratio,1);
 });

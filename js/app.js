@@ -4462,7 +4462,7 @@ function fitLinkTargets(f, g) {
 // check for the move feedback only; the measured volume and its warning come from the ship statistics.
 function fitInteriorShort(f) {
   try {
-    const spec = C.FITS[f.k]; if (!spec || f.float || !(C.needsCapacitor?.(f) || spec.msl && f.mount !== 'ext')) return false;
+    const spec = C.FITS[f.k]; if (!spec || f.float || !(C.needsCapacitor?.(f) && !C.gunRoomless?.(f)/* 2026-12-05: a gun under 2.5 TT a volley has no room inside to check */ || spec.msl && f.mount !== 'ext')) return false;
     const up = C.norm(C.fitUp(f)), s = f.scale || 1, depth = spec.msl ? 24 * s : 12 * s, top = 2 + (f.mountOffset || 0), m = editorMountShip();
     const samples = [top + depth * .25, top + depth * .5, top + depth * .75].map(t => C.sub(f.p, C.mul(up, t)));
     return samples.filter(q => C.insideOriginalEnvelope(m, q)).length < 2;
