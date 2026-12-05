@@ -151,3 +151,18 @@ test('the strategic map\'s main guns fire the laser gas and no more, and a tank 
  assert.equal(u.laserGas,0);near(fired,tank,1e-9,'it fires the tank and no more');assert.equal(u.gasCapTT,undefined);
  assert.equal(w.events.filter(x=>x.id===u.id&&/レーザーガス切れ/.test(x.text)).length,1,'said once');
 });
+// 2026-12-05 (user「充電区画は箱は廃止、しかし艦内占有区画として砲の下面から円筒状の区画を作る」; asked: the gun seat's diameter, the volume
+// the charging room had, an error where it meets another compartment or leaves the hull; trench rows keep their long box).
+test('a gun\'s room under the deck is a cylinder from its underside, of the seat\'s diameter and the old volume; it is never reshaped',()=>{
+ const mk=(H,extra=[])=>{const s=C.newShip({L:800,W:300,H},'Trunk');s.parts=[{id:1,k:'gen',c:[600,H/2,0],d:20},{id:2,k:'fuel',c:[100,H/2,0],d:10},...extra];s.fits=[];s.nextId=100;
+  const top=C.rayEnv(s,[400,500,0],[0,-1,0],{});s.fits.push({id:30,k:'monCal80',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);return s;};
+ const s=mk(160),f=s.fits[0],a=C.turretCompartment(s,f,false),t=C.weaponCapacitors(s).find(p=>p.weaponId===30);
+ assert.equal(t.k,'gunTrunk');assert.equal(C.PARTS.gunTrunk.shape,'cyl');assert.equal(C.PARTS.gunTrunk.catalogHidden,true);assert.equal(t.boxSize,undefined,'no box');
+ near(t.d,2*C.fitSeatRadius(f),1e-9,'the seat\'s diameter');near(Math.PI*(t.d/2)**2*t.length,a.internalRequired,1e-9,'the volume the charging room had');near(C.partVolume(t),a.internalRequired,1e-6);
+ assert.deepEqual(plain(t.dir),[0,-1,0],'straight in');const topY=t.c[1]+t.length/2;assert.ok(topY<=f.p[1]+1e-9&&topY>f.p[1]-5,'it starts at the gun\'s underside: '+topY+' under '+f.p[1]);
+ f.chargeDepth=60;delete s._capacitors;near(C.weaponCapacitors(s).find(p=>p.weaponId===30).c[1],t.c[1],1e-9,'the old offset is not read');
+ const S=C.computeStats(s);assert.equal(S.chargeInfo[30].trunkError,false);assert.ok(!S.warnings.some(w=>w.code==='gun-trunk'));near(S.chargeInfo[30].internalVolume,a.internalRequired,1e-6);
+ const hit=C.computeStats(mk(160,[{id:5,k:'gen',c:[400,62,0],d:14}]));assert.equal(hit.chargeInfo[30].trunkError,true,'a reactor in its way');const w=hit.warnings.find(w=>w.code==='gun-trunk');assert.equal(w.lv,'bad');assert.deepEqual(plain(w.fits),[30]);
+ const thin=mk(40),T=C.computeStats(thin),cut=C.weaponCapacitors(thin).find(p=>p.weaponId===30);assert.ok(C.partVolume(cut)<cut.gunTrunkVolume*.99,'the hull cuts it');assert.equal(T.chargeInfo[30].trunkError,true);assert.ok(T.warnings.some(w=>w.code==='gun-trunk'));
+ assert.throws(()=>C.placePart(mk(160),'gunTrunk',[400,60,0],8),/配置できない部品/);
+});
