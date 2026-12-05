@@ -10807,7 +10807,7 @@ function spaceBoltDamage(t,d,at){const B=trial.battle;if(!B||B.result||!d||t.dea
  B.extra.set(t.id,x);}
 // The range of the gun band a bolt from a to t belongs to, drawn by the fire each band brings to bear at this bearing and distance
 // (the same weights as Core's fleetFire).
-function spaceBoltBands(a,t){const B=a.p.gunBands,d=C.len(C.sub(t.pos,a.pos)),rows=[];if(B)for(const k in C.GUN_BANDS){const r=C.gunRulesReach?C.gunRulesReach(a.p.gunBandRules?.[k],C.GUN_BANDS[k].range):C.GUN_BANDS[k].range;if(d>r||!B[k])continue;const g=Math.max(0,C.fleetArc(a,t,B[k]));if(g>0)rows.push([g,r]);}
+function spaceBoltBands(a,t){const B=a.p.gunBands,d=C.fleetFireDistance?C.fleetFireDistance(a,t)/* 2026-12-05 G-6: the bands Core fires at the distance to the hull */:C.len(C.sub(t.pos,a.pos)),rows=[];if(B)for(const k in C.GUN_BANDS){const r=C.gunRulesReach?C.gunRulesReach(a.p.gunBandRules?.[k],C.GUN_BANDS[k].range):C.GUN_BANDS[k].range;if(d>r||!B[k])continue;const g=Math.max(0,C.fleetArc(a,t,B[k]));if(g>0)rows.push([g,r]);}
  const total=rows.reduce((n,x)=>n+x[0],0),fallback=C.fleetReach(a.p);return ()=>{if(!(total>0))return fallback;let x=Math.random()*total;for(const [g,r] of rows){x-=g;if(x<=0)return r;}return rows[rows.length-1][1];};}
 function spaceBolts(dt){
  trial.vbolts=trial.vbolts.filter(b=>{

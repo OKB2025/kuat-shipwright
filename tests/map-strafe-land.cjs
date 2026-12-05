@@ -6,6 +6,7 @@
 // Changed 2026-12-05 after the physics review of the first version (FAIL): the bolts fade with the distance (fleetFire's share); the power
 // limits the guns' rate while they fire, not the strafe's mean; the ion guns spread as the long band; the gas goes by the share fired; the
 // aim settles from the run's line-up; the strafe opens when its first shot comes in the step. strafeLand takes the gun's rule, not its reach.
+// Changed 2026-12-05 G-6: the distance is to the target's hull (Core.fleetFireDistance), not to its centre, in the fleet battle as here.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error(){}}});
 for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
@@ -13,14 +14,14 @@ const {C,R,F}=vm.runInContext('({C:Core,R:Rts,F:YardFleetData})',cx),copy=v=>JSO
 const ship=k=>{const t=C.fleetUnit('t',k,copy(F.designs[k].p),1);t.pos=[0,0,0];t.yaw=0;t.velocity=[0,0,0];return t;};
 const S=C.CRAFT_HEAT.strafeS,laser=key=>R.craftLaserArcs(R.CRAFT[key]).find(a=>!(a.ionBoxM3>0)),rule=a=>C.craftLaserRule({k:a.k,boreM:a.boreM,barrelM:a.barrelM,rateHz:a.rateHz,nozzle:a.nozzle});
 const craft=(key,pos,h,speed=0)=>({craft:key,pos,h,vel:h.map(x=>x*speed),laserGas:100});
-const none=L=>{assert.equal(L.fire,0);assert.equal(L.land,0);assert.equal(L.lead,Infinity);};
+const fd=(pos,t)=>C.fleetFireDistance({pos},t),none=L=>{assert.equal(L.fire,0);assert.equal(L.land,0);assert.equal(L.lead,Infinity);};
 
 test('out of the gun\'s reach nothing lands and nothing is fired; held still within it on a large ship nearly all of what is left of the bolts lands',()=>{
  const a=laser('tie_ln'),r=rule(a);assert.ok(r.rangeM>800&&r.rangeM<900,`a TIE/ln laser reaches ${r.rangeM} m`);
- none(R.strafeLand(craft('tie_ln',[-(r.rangeM+200),0,0],[1,0,0]),ship('imperial'),a,r,S));
+ {const t=ship('imperial'),bow=3000-fd([-3000,0,0],t),x=-(r.rangeM+200+bow);assert.ok(bow>700&&bow<900,`${bow}`);assert.ok(Math.abs(fd([x,0,0],t)-(r.rangeM+200))<1);none(R.strafeLand(craft('tie_ln',[x,0,0],[1,0,0]),t,a,r,S));}/* 200 m beyond its reach of the bow (G-6) */
  // 700 m above the Imperial I's centre (its top is about 220 m up): nose down, then nose up
- const L=R.strafeLand(craft('tie_ln',[0,700,0],[0,-1,0]),ship('imperial'),a,r,S),left=C.gunShotShare(r,700);assert.equal(L.fire,1,'fires through the strafe');assert.equal(L.lead,0,'from now');
- assert.ok(left>0&&left<.1,`what is left of a TIE/ln bolt at 700 m: ${left}`);assert.ok(L.land<=left+1e-12&&L.land>.95*left,`lands ${L.land} of ${left}`);
+ const t=ship('imperial'),L=R.strafeLand(craft('tie_ln',[0,700,0],[0,-1,0]),t,a,r,S),h=fd([0,700,0],t),left=C.gunShotShare(r,h);assert.ok(h>300&&h<600,`the hull ${h} m below`);assert.equal(L.fire,1,'fires through the strafe');assert.equal(L.lead,0,'from now');
+ assert.ok(left>0&&left<.3,`what is left of a TIE/ln bolt at ${h} m: ${left}`);assert.ok(L.land<=left+1e-12&&L.land>.95*left,`lands ${L.land} of ${left}`);
  none(R.strafeLand(craft('tie_ln',[0,700,0],[0,1,0]),ship('imperial'),a,r,S));});
 
 test('the bolts fade as in the fleet battle: the map\'s rule for each gun is its fleet profile\'s, and nearer lands more',()=>{
@@ -28,8 +29,8 @@ test('the bolts fade as in the fleet battle: the map\'s rule for each gun is its
  for(const key of ['xwing','tie_ln','ywing']){const s=C.buildDesign('craft_'+key),p=C.fleetProfile(C.computeStats(s),s.name,s),rows=[...Object.values(p.gunBandRules||{}).flat(),...(p.ionRules||[])];
   for(const a of R.craftLaserArcs(R.CRAFT[key])){const m=a.ionBoxM3>0?C.craftIonSpec(C.FITS[a.k],a).gunRule:rule(a),row=rows.find(x=>x.kind===m.kind);assert.ok(row,`${key} ${m.kind}`);
    assert.ok(Math.abs(row.rangeM-m.rangeM)<1e-6,`${key} ${m.kind} reach ${row.rangeM} ${m.rangeM}`);if(m.kind==='laser')assert.ok(Math.abs(row.fadeM-m.fadeM)<1e-6,`${key} fade`);else assert.equal(row.holdM,m.holdM,`${key} ion holds`);}}
- const a=laser('xwing'),r=rule(a),at=d=>R.strafeLand(craft('xwing',[0,d,0],[0,-1,0]),ship('imperial'),a,r,S).land;
- const near=at(400),far=at(900);assert.ok(near>far,`${near} ${far}`);assert.ok(Math.abs(near/far-C.gunShotShare(r,400)/C.gunShotShare(r,900))<.05*near/far,'by the share left, the hit chance on the Imperial I being nearly whole at both');});
+ const a=laser('xwing'),r=rule(a),t=ship('imperial'),at=d=>R.strafeLand(craft('xwing',[0,d,0],[0,-1,0]),t,a,r,S).land;
+ const near=at(600),far=at(1100);assert.ok(near>far,`${near} ${far}`);assert.ok(Math.abs(near/far-C.gunShotShare(r,fd([0,600,0],t))/C.gunShotShare(r,fd([0,1100,0],t)))<.05*near/far,'by the share left, the hit chance on the Imperial I being nearly whole at both');});
 
 test('C-6 a craft\'s ion bolt carries its whole charge to its reach, in the fleet battle as on the map',()=>{
  const s=C.buildDesign('craft_ywing'),p=C.fleetProfile(C.computeStats(s),s.name,s),u=C.fleetUnit('y','craft_ywing',p,1);u.pos=[0,0,0];u.yaw=0;
@@ -38,24 +39,24 @@ test('C-6 a craft\'s ion bolt carries its whole charge to its reach, in the flee
  const a=R.craftLaserArcs(R.CRAFT.ywing).find(a=>a.ionBoxM3>0),g=C.craftIonSpec(C.FITS[a.k],a).gunRule;assert.equal(g.holdM,g.rangeM);assert.equal(C.gunShotShare(g,g.rangeM-1),1);});
 
 test('a small ship is missed more: the spread on its shadow, the aim thrown off by the craft\'s own fire, and fire held below the least share',()=>{
- const a=laser('xwing'),r=rule(a),big=R.strafeLand(craft('xwing',[-1000,0,0],[1,0,0]),ship('imperial'),a,r,S),small=R.strafeLand(craft('xwing',[-1000,0,0],[1,0,0]),ship('cr90'),a,r,S),left=C.gunShotShare(r,1000);
- assert.ok(big.land>.95*left,`ISD ${big.land}`);assert.ok(small.land<big.land*.6&&small.land>0,`CR-90 ${small.land}`);
+ const a=laser('xwing'),r=rule(a),big=R.strafeLand(craft('xwing',[0,0,-1000],[0,0,1]),ship('imperial'),a,r,S),small=R.strafeLand(craft('xwing',[0,0,-1000],[0,0,1]),ship('cr90'),a,r,S),dc=fd([0,0,-1000],ship('cr90')),left=C.gunShotShare(r,dc);
+ assert.ok(big.land>.95*C.gunShotShare(r,fd([0,0,-1000],ship('imperial'))),`ISD ${big.land}`);assert.ok(small.land<big.land*.6&&small.land>0,`CR-90 ${small.land}`);
  // the first moment is the common hit chance at the aim of the strafe's start; the craft's own fire throws it off from there
  const P={fireControl:false,systems:{targetCapacity:R.CRAFT.xwing.systems.targetCapacity}};assert.ok(P.systems.targetCapacity>0,'the X-wing\'s targeting computer');
- const first=C.gunHitChance({p:P,pos:[-1000,0,0],aim:C.AIM_MODEL.start},ship('cr90'),1000,r.rangeM,1,C.gunSpreadRange(r.rangeM,'close'));assert.ok(small.land<first*left,`${small.land} < ${first*left}`);
+ const first=C.gunHitChance({p:P,pos:[0,0,-1000],aim:C.AIM_MODEL.start},ship('cr90'),dc,r.rangeM,1,C.gunSpreadRange(r.rangeM,'close'));assert.ok(small.land<first*left,`${small.land} < ${first*left}`);
  // a settled aim (the run's straight course from its line-up) lands more than the start's
- const settled=R.strafeLand(craft('xwing',[-1000,0,0],[1,0,0]),ship('cr90'),a,r,S,'close',.96);assert.ok(settled.land>small.land*1.2,`${settled.land} ${small.land}`);
+ const settled=R.strafeLand(craft('xwing',[0,0,-1000],[0,0,1]),ship('cr90'),a,r,S,'close',.96);assert.ok(settled.land>small.land*1.2,`${settled.land} ${small.land}`);
  // without its targeting computer it would land less again (the fleet battle's craft profile counts it as fire control)
- assert.ok(C.gunHitChance({p:{fireControl:false},pos:[-1000,0,0],aim:C.AIM_MODEL.start},ship('cr90'),1000,r.rangeM,1,C.gunSpreadRange(r.rangeM,'close'))<first*.6);
+ assert.ok(C.gunHitChance({p:{fireControl:false},pos:[0,0,-1000],aim:C.AIM_MODEL.start},ship('cr90'),dc,r.rangeM,1,C.gunSpreadRange(r.rangeM,'close'))<first*.6);
  // far enough that less than the least share would land: the craft holds its fire
- const d=r.rangeM-50,k=C.gunHitChance({p:P,pos:[-d,0,0],aim:C.AIM_MODEL.start},ship('cr90'),d,r.rangeM,1,C.gunSpreadRange(r.rangeM,'close'));
- assert.ok(k<C.CRAFT_GUN_SOLUTION.minHit,`${k}`);none(R.strafeLand(craft('xwing',[-d,0,0],[1,0,0]),ship('cr90'),a,r,S));});
+ const d0=1000-fd([-1000,0,0],ship('cr90'))/* bow on: the centre to the bow */,xx=-(r.rangeM-50+d0),d=fd([xx,0,0],ship('cr90')),k=C.gunHitChance({p:P,pos:[xx,0,0],aim:C.AIM_MODEL.start},ship('cr90'),d,r.rangeM,1,C.gunSpreadRange(r.rangeM,'close'));
+ assert.ok(Math.abs(d-(r.rangeM-50))<1,`${d}`);assert.ok(k<C.CRAFT_GUN_SOLUTION.minHit,`${k}`);none(R.strafeLand(craft('xwing',[xx,0,0],[1,0,0]),ship('cr90'),a,r,S));});
 
 test('a pass at speed lands only while in reach; a slow approach reports when it first fires',()=>{
- const a=laser('tie_ln'),r=rule(a),v=2000,L=R.strafeLand(craft('tie_ln',[-3000,0,0],[1,0,0],v),ship('imperial'),a,r,S),want=r.rangeM/v/S/* from reach to the centre; past it a forward gun no longer bears on the centre's side */;
- assert.ok(L.fire>want*.8&&L.fire<want*2.2+.05,`fires ${L.fire} of the strafe (in reach ${(2*r.rangeM/v/S).toFixed(3)})`);assert.ok(L.land<=L.fire+1e-12);
- assert.ok(Math.abs(L.lead-(3000-r.rangeM)/v)<.1,`first fires after ${L.lead} s`);
- const slow=R.strafeLand(craft('tie_ln',[-1500,0,0],[1,0,0],200),ship('imperial'),a,r,S);assert.ok(slow.lead>=(1500-r.rangeM)/200-.3&&slow.lead<S,`${slow.lead}`);
+ const a=laser('tie_ln'),r=rule(a),v=2000,t=ship('cr90'),L=R.strafeLand(craft('tie_ln',[0,0,-3000],[0,0,1],v),t,a,r,S),near=3000-fd([0,0,-3000],t)/* the hull's near side from the centre */,want=(r.rangeM+near)/v/S/* from reach of the hull to the centre; past it a forward gun no longer bears */;
+ assert.ok(L.fire>want*.5&&L.fire<want*1.6+.05,`fires ${L.fire} of the strafe (${want.toFixed(3)} to the centre)`);assert.ok(L.land<=L.fire+1e-12);
+ assert.ok(L.lead>=(3000-near-r.rangeM)/v-.05&&L.lead<(3000-near-r.rangeM)/v+.6,`first fires after ${L.lead} s`);
+ const slow=R.strafeLand(craft('tie_ln',[0,0,-1500],[0,0,1],200),t,a,r,S);assert.ok(slow.lead>=(1500-near-r.rangeM)/200-.3&&slow.lead<S,`${slow.lead}`);
  none(R.strafeLand(craft('tie_ln',[-1500,0,0],[1,0,0],NaN),ship('imperial'),a,r,S));});
 
 test('the strafe\'s energy: landed by each gun\'s share; a shot keeps its size; a position target as before; the Y-wing\'s ion guns land',()=>{
