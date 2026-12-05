@@ -31,7 +31,7 @@ function fixture(battle=false){
  return u;
 }
 function tick(dt=.1){cx.step=dt;run('trialPowerStep(step,0);trial.t+=step;');}
-const RK=C.SHIELD_MODEL.returnK;
+/* 2026-12-05 parts consolidation phase B (P-10): SHIELD_MODEL.returnK (the 6.5x cap on the return, unused by these tests since the 2026-11-29 redesign) is removed */
 // The most the generators hold a step dt after a hit of E TT that the field took whole: the design field less the wear, plus what came back in the step.
 const wornMax=(u,E,dt)=>u.p.shieldBuffer-C.SHIELD_MODEL.wear*E+u.p.shieldBuffer*dt/C.SHIELD_MODEL.wearRecoverS;
 const ctx={time:1,damage:1,rand:()=>1,ev(){},out(){},sunk(){},hit(){}};
