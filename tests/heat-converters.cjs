@@ -2,6 +2,8 @@
 // converters (hdis inside the hull, wing discharge surfaces outside) take every heat grade; a wing's
 // capacity scales with its exposed discharge area; converters draw electricity in proportion to the
 // heat they actually convert, and that input is heat aboard counted once.
+// 2026-12-05 parts consolidation (decision 1, P-1): the reactant feed ('pump') is merged into the hypermatter tank ('fuel'), and a reactor runs
+// while a tank holds fuel, with no feed cap. The fixtures' feed is now a tank of the same size and place; nothing else in them changed.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),context,{filename:f});
@@ -9,7 +11,7 @@ const C=vm.runInContext('Core',context),near=(a,b,k=1e-9,m='')=>assert.ok(Number
 function wingShip(){
  const s=C.newShip({L:8,W:4,H:2,assembly:true});
  const w=C.placePart(s,'struct',[4,1,3],[2,3,.06],{form:'box',wing:{thermal:'high',foil:true,axis:'x',open:15,stow:0,T:1}},false);
- C.placePart(s,'gen',[4,1,0],.5,{allowOverlap:true},false);C.placePart(s,'struct',[5.2,1,0],[.4,.4,.4],{form:'box'},false);C.placePart(s,'pump',[5.2,1,0],.15,{allowOverlap:true},false);
+ C.placePart(s,'gen',[4,1,0],.5,{allowOverlap:true},false);C.placePart(s,'struct',[5.2,1,0],[.4,.4,.4],{form:'box'},false);C.placePart(s,'fuel',[5.2,1,0],.15,{allowOverlap:true},false);
  return {s,w};
 }
 // 2026-11-16 PR #112: converter capacity per volume x0.25 (HEAT.disK.hdis 2 → .5). The lightly loaded 0.6 m converter of
@@ -17,7 +19,7 @@ function wingShip(){
 const LIGHT_HDIS_D=.6*Math.cbrt(4);
 function boxShip(hdisD){
  const ship=C.newShip({L:40,W:24,H:20,plan:'rect',sec:'rect'},'Converter fixture');
- ship.parts=[{id:1,k:'gen',c:[30,10,0],d:2},{id:4,k:'pump',c:[30,10,3],d:.5},...(hdisD?[{id:2,k:'hdis',c:[20,10,0],d:hdisD}]:[])];ship.fits=[];ship.nextId=5;return ship;
+ ship.parts=[{id:1,k:'gen',c:[30,10,0],d:2},{id:4,k:'fuel',c:[30,10,3],d:.5},...(hdisD?[{id:2,k:'hdis',c:[20,10,0],d:hdisD}]:[])];ship.fits=[];ship.nextId=5;return ship;
 }
 
 test('the hull skin removes no heat and is not a sink in any network',()=>{

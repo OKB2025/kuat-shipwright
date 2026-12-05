@@ -1,4 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+// 2026-12-05 parts consolidation (decision 1, P-1): the reactant feed ('pump') is merged into the hypermatter tank ('fuel'), and a reactor runs
+// while a tank holds fuel, with no feed cap. The fixtures' feed is now a tank of the same size and place; nothing else in them changed.
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console});
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
 const C=vm.runInContext('Core',context),plain=value=>JSON.parse(JSON.stringify(value)),near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.abs(b))*1e-10,`${a} differs from ${b}`);
@@ -7,7 +9,7 @@ const C=vm.runInContext('Core',context),plain=value=>JSON.parse(JSON.stringify(v
 const LIGHT_HDIS_D=.6*Math.cbrt(4);
 function fixture({cooler=false,power=true,pathCapacity=null}={}){
  const ship=C.newShip({L:40,W:24,H:20,plan:'rect',sec:'rect'},'Thermal readout fixture');
- ship.parts=[...(power?[{id:1,k:'gen',c:[30,10,0],d:2},{id:4,k:'pump',c:[30,10,3],d:.5}]:[]),...(cooler?[{id:2,k:'hdis',c:[20,10,0],d:LIGHT_HDIS_D}]:[])];ship.fits=[];ship.nextId=5;
+ ship.parts=[...(power?[{id:1,k:'gen',c:[30,10,0],d:2},{id:4,k:'fuel',c:[30,10,3],d:.5}]:[]),...(cooler?[{id:2,k:'hdis',c:[20,10,0],d:LIGHT_HDIS_D}]:[])];ship.fits=[];ship.nextId=5;
  if(pathCapacity!=null)ship.links=[{kind:'heat',from:'p1',to:'p2',cap:pathCapacity}];
  return {ship,stats:C.computeStats(ship)};
 }

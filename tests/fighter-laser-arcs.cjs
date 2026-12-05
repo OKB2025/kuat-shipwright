@@ -62,17 +62,18 @@ test('a live custom aircraft carries its actual fitted barrel directions into an
  const s={craft:key,pos:[0,0,0],h:[1,0,0]};assert.ok(R.squadFireArc(s,[1000,0,0])>0,'both guns bear ahead');near(R.squadFireArc(s,[0,1000,0]),0);near(R.squadFireArc(s,[-1000,0,0]),0);
 });
 
-test('an exhausted forward laser cannot borrow an aft ion cannon share of damage',()=>{
+// 2026-12-05 parts consolidation decision 11 (「レーザーガスを、ターボレーザー・イオン砲を含む全砲で必要にする」): every gun spends laser gas, so with none left the ion gun and the capital guns stop too; they kept firing before.
+test('with the gas exhausted neither the forward laser nor the aft ion cannon fires (decision 11)',()=>{
  const key=custom([{...fixed([1,0,0],.75,.8),k:'claser'},{...fixed([-1,0,0],.25,.2),k:'ion'}]),craft=R.CRAFT[key];craft.systems={managed:true,laserUnits:1,laserGunShare:.6,laserAaShare:.8};
  const s={craft:key,pos:[0,0,0],h:[1,0,0],laserGas:0};
- for(const mode of ['gun','aa']){near(R.squadFireArc(s,[1000,0,0],mode),0);near(R.squadFireArc(s,[-1000,0,0],mode),1);near(R.squadFireArc(s,[-1000,0,0],mode)*R.squadLaserK(s,mode),mode==='aa'?.2:.4);}
+ for(const mode of ['gun','aa']){near(R.squadFireArc(s,[1000,0,0],mode),0);near(R.squadFireArc(s,[-1000,0,0],mode),0);}
  s.laserGas=2;near(R.squadFireArc(s,[1000,0,0]),.75);near(R.squadFireArc(s,[-1000,0,0]),.25);
 });
 
-test('gas-starved craft turrets stop while generic and reference guns keep only their own surviving arcs',()=>{
+test('gas-starved craft turrets stop, and the generic and reference guns stop with them (decision 11)',()=>{
  for(const k of ['htl','refVen']){const key=custom([{fixed:false,dir:[1,0,0],up:[0,1,0],k:'cturret',gun:.4,aa:.5},{...fixed([-1,0,0],.6,.5),k}]);R.CRAFT[key].systems={managed:true,laserUnits:1,laserGunShare:.4,laserAaShare:.5};const s={craft:key,pos:[0,0,0],h:[1,0,0],laserGas:0};
-  near(R.squadFireArc(s,[1000,0,0]),0);near(R.squadFireArc(s,[-1000,0,0]),1);near(R.squadFireArc(s,[-1000,0,0])*R.squadLaserK(s),.6);
-  near(R.squadFireArc(s,[1000,0,0],'aa'),0);near(R.squadFireArc(s,[-1000,0,0],'aa'),1);near(R.squadFireArc(s,[-1000,0,0],'aa')*R.squadLaserK(s,'aa'),.5);
+  near(R.squadFireArc(s,[1000,0,0]),0);near(R.squadFireArc(s,[-1000,0,0]),0);
+  near(R.squadFireArc(s,[1000,0,0],'aa'),0);near(R.squadFireArc(s,[-1000,0,0],'aa'),0);
  }
  const key=custom([{...fixed([1,0,0]),k:'claser'}]);R.CRAFT[key].systems={managed:true,laserUnits:1,laserGunShare:1,laserAaShare:1};const s={craft:key,pos:[0,0,0],h:[1,0,0],laserGas:0};near(R.squadFireArc(s,[1000,0,0]),0);near(R.squadFireArc(s,[1000,0,0],'aa'),0);
 });

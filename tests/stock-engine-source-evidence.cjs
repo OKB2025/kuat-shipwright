@@ -4,7 +4,12 @@ const allRows=ship=>[...ship.parts,...ship.fits,...ship.hatches],nextId=ship=>Ma
 
 test('all six authenticated native sources and ordinary save normalizations preserve the complete exterior',()=>{
  assert.deepEqual([...E.keys],['cr90','hammerhead','mc80home','mc80liberty','mc75','mc30c']);const before=fs.readFileSync(path.join(root,'assets/source/ship-example-blueprints/manifest.json')),build=C.buildDesign;C.buildDesign=()=>{throw Error('This evidence must never run a constructor');};
- try{for(const key of E.keys){const input=source(key),payload=sourcePayload(C,input.blueprint);assert.ok(payload.reactorPowerW>0);const raw=E.layoutEvidence(C,input.blueprint,input,key),expected=E.expectedSourceLayout(input,key).blueprint,loaded=C.serialize(C.deserialize(expected)),roundtrip=E.layoutEvidence(C,loaded,input,key);assert.equal(raw.passed,key!=='mc75',key+' unchanged historical source (MC75 declares a new paid grid)');assert.equal(raw.rawPreservation.structures,true);assert.equal(raw.rawPreservation.fittings,true);assert.equal(roundtrip.passed,true,key+' expected layout through production deserializer');assert.equal(raw.expectedCounts.parts,input.manifest.models[key].partCount);assert.equal(raw.expectedCounts.fittings,input.manifest.models[key].fitCount);}}
+ try{for(const key of E.keys){const input=source(key),payload=sourcePayload(C,input.blueprint);assert.ok(payload.reactorPowerW>0);const raw=E.layoutEvidence(C,input.blueprint,input,key),expected=E.expectedSourceLayout(input,key).blueprint,loaded=C.serialize(C.deserialize(expected)),roundtrip=E.layoutEvidence(C,loaded,input,key);assert.equal(raw.passed,key!=='mc75',key+' unchanged historical source (MC75 declares a new paid grid)');assert.equal(raw.rawPreservation.structures,true);assert.equal(raw.rawPreservation.fittings,true);if(key==='mc80home'){/* 2026-12-05 parts consolidation (decision 5, the user doc's conversion table: 艦橋ポッド4種 → 削除): the deserializer drops the
+   MC80 Home One's air-control pod (podAir), so its round trip keeps every structure, nozzle and hatch and has exactly one fitting fewer, that pod. */
+  const pods=expected.fits.filter(f=>C.CONSOLIDATED_REMOVED_FITS.has(f.k));assert.deepEqual(pods.map(f=>f.k),['podAir']);assert.ok(!C.deserialize(expected).fits.some(f=>C.CONSOLIDATED_REMOVED_FITS.has(f.k)));
+  assert.equal(roundtrip.rawPreservation.structures,true);assert.equal(roundtrip.rawPreservation.nozzles,true);assert.equal(roundtrip.rawPreservation.fittings,false);
+  assert.deepEqual({...roundtrip.actualCounts,fittings:roundtrip.actualCounts.fittings+pods.length},roundtrip.expectedCounts,key+' only the pod is gone');}
+  else assert.equal(roundtrip.passed,true,key+' expected layout through production deserializer');assert.equal(raw.expectedCounts.parts,input.manifest.models[key].partCount);assert.equal(raw.expectedCounts.fittings,input.manifest.models[key].fitCount);}}
  finally{C.buildDesign=build;}assert.deepEqual(fs.readFileSync(path.join(root,'assets/source/ship-example-blueprints/manifest.json')),before,'historical provenance is read only');
 });
 
@@ -88,7 +93,7 @@ test('the MC75 paid framing exception is an exact pinned array and never an exte
 });
 
 test('live runtime objects with cyclic private caches retain the same strict primary identity evidence',()=>{
- const {input,ship,id}=reboundPrimary('mc80home'),live=C.deserialize(ship),primary=live.parts.find(p=>p.id===id);C.syncCompartments(live);C.hullStructureGeometry(live,primary);primary._solidCutShip=live;live._cycle=live;live.fits[0]._ownerCache=live;
+ const {input,ship,id}=reboundPrimary('mc80liberty'/* 2026-12-05: the MC80 Home One's air-control pod is dropped on load (decision 5), so this cache test uses the MC80 Liberty, which has none */),live=C.deserialize(ship),primary=live.parts.find(p=>p.id===id);C.syncCompartments(live);C.hullStructureGeometry(live,primary);primary._solidCutShip=live;live._cycle=live;live.fits[0]._ownerCache=live;
  const proof=E.layoutEvidence(C,live,input);assert.equal(proof.passed,true);assert.equal(proof.generatedPrimaryHull.worldTrianglesIdentical,true);assert.equal(primary._solidCutShip,live,'copying for the independent proof cannot mutate actual caches');
  live.fits.find(f=>f.host===id).host=input.blueprint.parts.find(p=>p.primaryHull).id;assert.equal(E.layoutEvidence(C,live,input).passed,false,'private-cache sanitizing cannot repair a wrong observed binding');
 });

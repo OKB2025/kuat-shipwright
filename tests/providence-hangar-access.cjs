@@ -13,7 +13,7 @@ test('Providence: every hangar compartment of the stored example reaches a hatch
  assert.ok(hangars.length>=10,`hangar compartments (${hangars.length})`);
  for(const p of hangars)assert.equal(S.info[p.id]?.acc,true,`${p.label} #${p.id} reaches a hatch`);
  assert.ok(S.Vacc>=S.Vhang-1,`connected hangar volume ${S.Vacc} of ${S.Vhang}`);
- assert.ok(!(S.warnings||[]).some(w=>String(w.text||w).includes('ハッチに通じていない航空区画')),'no unconnected-compartment warning');
+ assert.ok(!(S.warnings||[]).some(w=>String(w.text||w).includes('ハッチに通じていない格納庫')/* 2026-12-05: the hangar part is named 格納庫 (decision 9) */),'no unconnected-compartment warning');
 });
 
 test('Providence: the side openings of the rear hangar deck are where the deck meets the skin',()=>{

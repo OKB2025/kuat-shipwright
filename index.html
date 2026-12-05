@@ -1599,16 +1599,16 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <div class="hulls" id="newHulls"></div>
     </section>
     <section>
-      <h3>設計の手順</h3><p class="note">①船体・構造物で外殻を作る → ②炉と艦尾ノズルを置く → ③「系統」で接続と自動占有を確認 → ④空きへ主要区画・格納庫を配置 → ⑤航空区画の接触面に出口を設定し、航空隊を編成 → ⑥武装・艦橋・装甲を付ける。</p><h3>計算の考え方</h3>
+      <h3>設計の手順</h3><p class="note">①船体・構造物で外殻を作る → ②炉と艦尾ノズルを置く → ③「系統」で接続と自動占有を確認 → ④空きへ主要区画・格納庫を配置 → ⑤格納庫の接触面に出口を設定し、航空隊を編成 → ⑥武装・艦橋・装甲を付ける。</p><h3>計算の考え方</h3>
       <ul class="rules">
         <li><b>移動と複製</b>　選択した区画・構造物・装備は、3D画面で枠ごとドラッグして動かせる。甲板に載った構造物は甲板に沿い、装備は面に沿って動く。「新規配置」で選んだ部品は、配置を終了するまで同じ設定で続けて置ける。</li>
         <li><b>艦橋とスキン</b>　スキンは外板の形状・塗装。大型統合艦橋（インペリアル級の艦橋本体）はそれだけで指揮所になる。自作の艦橋には、インペリアル級艦橋の円筒形ポッドを構造物の側面・前後壁へ取り付ける（船体・甲板・天井には置けない）。</li>
         <li><b>出力</b>　球形ジェネレーターの有効体積（直径の3乗）で決まる。標準インペリアル級の主炉・予備炉・補助炉の合計を1 ISDとし、全艦に同じ係数を適用する。干渉した炉は停止する。</li>
         <li><b>内部区画</b>　船体と構造物の範囲で自動切取り。容量と質量は内側の実体積で計算する。指定寸法は保持され、構造物を広げると利用できる部分も増える。</li>
-        <li><b>張出し</b>　主出力炉・シールド発生器・エンジンは船外へ張り出せる。武装・艦橋ポッド・センサーも外装として設置する。露出した主炉は防御上の弱点になる。</li>
+        <li><b>張出し</b>　反応炉・シールド発生器・エンジンは船外へ張り出せる。武装・センサーも外装として設置する。露出した主炉は防御上の弱点になる。</li>
         <li><b>表面積</b>　装甲の質量とシールドに要る出力は表面積に比例する。削って凹凸を増やすほど負担が増える。</li>
         <li><b>加速と縦強度</b>　加速は「推力÷質量」と「骨組みと構造物の断面÷その断面が支える質量」の小さいほう。骨組みは船体の断面に比例し、その分の質量も各断面に載る。</li>
-        <li><b>航空区画</b>　長さ・幅・高さと前後幅を指定する。船体・外装に接する面の開放型・シールド型・ハッチ化しないを選ぶ。「航空隊」で機体サイズと機数を入力する。</li>
+        <li><b>格納庫</b>　長さ・幅・高さと前後幅を指定する。船体・外装に接する面の開放型・シールド型・ハッチ化しないを選ぶ。「航空隊」で機体サイズと機数を入力する。</li>
         <li><b>射界</b>　砲ごとに6方向の射界を計算する。傾斜面の砲は支持台で水平を保ち、高くするほど射界が開ける。</li>
         <li><b>縮尺</b>　同じ形で長さを2倍にすると表面積は4倍、体積は8倍。大型艦ほどシールドと装甲は楽になり、縦強度は厳しくなる。</li>
       </ul>
@@ -1653,9 +1653,9 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 
 <style>.ks-language{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 0;color:#b7c9d2}.ks-language select{font:inherit;color:#eef4f7;background:#14232c;border:1px solid #34505e;border-radius:6px;padding:6px}.brand,.brand-txt{min-width:0}.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html[lang=en] #tabs button{font-size:11px}.title-foot{flex-wrap:wrap}</style>
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
-window.KS_EN_SRC="js/lang-en.js?v=e4271b2e62";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
+window.KS_EN_SRC="js/lang-en.js?v=d51b91662d";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
 <script src="js/i18n.js?v=4b3c56c2bb"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":6899,"data/reference.js":18317467,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":8147721,"data/fleet.js":197,"js/core.js":5319756,"js/gfx.js":415988,"js/engine.js":93089,"js/app.js":2117300},"hashes":{"js/asset-cache.js":"bac41ba18efc30f41b27b6190fe0420e7726950730c011b5e3424364b07e475c","data/reference.js":"280f93dcaf03027830e145d4c3f7ceefd8214125455ddfde6cac3ef2d20478e8","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"f7d58fa928478bc5d8d516eb52ccfe5531e9fecd748112943b29103e4f00eca8","data/fleet.js":"be263e05d900b6e36be8e94e0cdbc6deddc25808684685c0f4f1f77b2d0bc9a8","js/core.js":"0152a63bb7de812ef85cae962fdc6e306f4e8c550a02155bdb3cea83c849bec1","js/gfx.js":"e768f8d5b7a8cc7d9ff498820f0342f03fbc8cc90bd1d9cb5b2e900d72ad6a99","js/engine.js":"8eb5f8a79c17966db7bbabc94e7a4c9087aee662dde5e899cf982079e63defa7","js/app.js":"837dd1ae015e6c8c3343c3b34b4ce22921e1279e9cfd2c5a7efe6b45e8599cae"},"preload":"js/asset-cache.js"};</script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":6899,"data/reference.js":18317467,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":8147721,"data/fleet.js":197,"js/core.js":5334685,"js/gfx.js":415988,"js/engine.js":93089,"js/app.js":2119348},"hashes":{"js/asset-cache.js":"bac41ba18efc30f41b27b6190fe0420e7726950730c011b5e3424364b07e475c","data/reference.js":"280f93dcaf03027830e145d4c3f7ceefd8214125455ddfde6cac3ef2d20478e8","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"f7d58fa928478bc5d8d516eb52ccfe5531e9fecd748112943b29103e4f00eca8","data/fleet.js":"be263e05d900b6e36be8e94e0cdbc6deddc25808684685c0f4f1f77b2d0bc9a8","js/core.js":"b95dc918c3a6952a203ca44a8178bd992a16a1c918bcdb82d2484c0fd292986e","js/gfx.js":"e768f8d5b7a8cc7d9ff498820f0342f03fbc8cc90bd1d9cb5b2e900d72ad6a99","js/engine.js":"8eb5f8a79c17966db7bbabc94e7a4c9087aee662dde5e899cf982079e63defa7","js/app.js":"a64ab9860dd93687fc9cda8f04ffb2fcb85c8ccd99944b9ddb9d9db04cd6271d"},"preload":"js/asset-cache.js"};</script>
 <script src="js/asset-cache.js?v=bac41ba18efc"></script>
 <script>
 /* ============================================================
