@@ -8358,11 +8358,12 @@ function trialGasRateTTs(spec){return spec?.gasTTs>0?spec.gasTTs:spec?.laserUnit
 function trialCraftGasNeed(t,seqN=1){
  const r=trial.systemsRuntime,units=trialCraftLaserUnits(t);
  if(!r||r.gasSeconds==null)return 0;
- if(!units){const d=C.FITS[t.k];if(!d||d.store||d.msl||d.cat!=='w')return 0;const rate=trialGasRateTTs(r.spec);return rate>0?Math.max(0,trialShotEnergyTT(t))/Math.max(1,seqN)/rate:0;}
- // An aircraft laser's shot is its per-second output over the period it actually fires at, so its gas follows that period.
- const spec=C.FITS[t.k],cycle=spec?.outputClass&&t.cycle>0?t.cycle:spec?.craft&&spec.boltTT>0&&!spec.ion?(spec.cycle||C.CRAFT_FIRE.cycles[t.k]||C.CRAFT_FIRE.defaultCycle):t.cycle;
+ // Physics review 2026-12-05 (second round, F3): an aircraft laser takes the same measure. It took its charging power over the guns' full
+ // rate (t.power ÷ laserUnits), which carries the range's compression surcharge while gasTTs does not, so its gas ran down that much faster
+ // (5 % for a 5 km laser). trialShotEnergyTT gives the energy its shot leaves the barrels with, as for every other gun.
+ const d=C.FITS[t.k];if(!d||d.store||d.msl||(d.cat!=='w'&&!units))return 0;
  // Rapid fire one barrel at a time (seqN shots a period) takes the period's gas over its shots.
- return Math.max(0,cycle||0)*units/Math.max(1e-9,r.spec.laserUnits||units)/Math.max(1,seqN);
+ const rate=trialGasRateTTs(r.spec);return rate>0?Math.max(0,trialShotEnergyTT(t))/Math.max(1,seqN)/rate:0;
 }
 function trialCraftGasReady(t,seqN=1){
  const r=trial.systemsRuntime,need=trialCraftGasNeed(t,seqN);return !r||r.gasSeconds==null||!need||r.gasSeconds+need*1e-12>=need;

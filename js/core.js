@@ -4516,7 +4516,10 @@ function surfacePowerStep(u,s,t,raw,dt,chargingW,volley=1,manual=false){
    if(m.heat){const J=input*loss[i]*TT;heatJ[m.id]=(heatJ[m.id]||0)+J;turretIn+=J;}else heatIn+=input*(m.heatFrac??u.p.weaponWaste??HEAT.waste.weapon)*TT;}charge-=spent;if(!(spent>0))break;}};
  if(firing)roomOf=i=>mounts[i].heat&&share[i]>0?Infinity:baseRoom(i);
  distribute();roomOf=baseRoom;
- let spent=0,spentInput=0,gun=0,ion=0;const cells=[];if(firing){for(let i=0;i<mounts.length;i++){const m=mounts[i],have=Math.max(0,banks[m.id]||0),ready=have>0&&have+weaponEnergyEpsilon(m.boltTT)>=Math.max(0,m.boltTT||0),wanted=m.heat?(share[i]>0?have:0)/* a fed gun fires what it has charged; its share of the arc set its share of the power */:share[i]*(m.gun+m.ion)*dt*Math.max(0,volley),amount=ready?Math.min(have,Math.max(0,wanted)):0,total=m.gun+m.ion;banks[m.id]-=amount;spent+=amount;spentInput+=amount*(m.inputK>0?m.inputK:factor);if(total>0&&amount>0){const g=amount*m.gun/total/dt,i2=amount*m.ion/total/dt;gun+=g;ion+=i2;cells.push({fit:m.id,module:m.module,energy:amount,gun:g,ion:i2});}}}
+ let spent=0,spentInput=0,gun=0,ion=0;const cells=[];if(firing){const plan=mounts.map((m,i)=>{const have=Math.max(0,banks[m.id]||0),ready=have>0&&have+weaponEnergyEpsilon(m.boltTT)>=Math.max(0,m.boltTT||0),wanted=m.heat?(share[i]>0?have:0)/* a fed gun fires what it has charged; its share of the arc set its share of the power */:share[i]*(m.gun+m.ion)*dt*Math.max(0,volley);return ready?Math.min(have,Math.max(0,wanted)):0;}),planned=plan.reduce((a,b)=>a+b,0),
+  // Physics re-review 2026-12-05 (F2): the laser gas left (u.gasCapTT, the TT it can still fire; set by fleetTick) bounds the step's fire. Each mount's
+  // volley is cut by the same share, so a charged battery cannot fire a whole volley on the last drop of gas. The trial (manual) keeps its own count.
+  gasK=!manual&&Number.isFinite(u.gasCapTT)&&planned>Math.max(0,u.gasCapTT)?Math.max(0,u.gasCapTT)/planned:1;for(let i=0;i<mounts.length;i++){const m=mounts[i],amount=plan[i]*gasK,total=m.gun+m.ion;banks[m.id]-=amount;spent+=amount;spentInput+=amount*(m.inputK>0?m.inputK:factor);if(total>0&&amount>0){const g=amount*m.gun/total/dt,i2=amount*m.ion/total/dt;gun+=g;ion+=i2;cells.push({fit:m.id,module:m.module,energy:amount,gun:g,ion:i2});}}}
  distribute();
  // The turrets shed their heat to the ship (R_TURRET × V × f); a store over full passes the excess at once.
  let shed=0;for(const m of mounts){if(!m.heat)continue;const Q=GUN_HEAT.rTurret*m.heat.v*GUN_HEAT.tauS,q=Math.max(0,heatJ[m.id]||0),over=Math.max(0,q-Q),f=Q>0?clamp((q-over)/Q,0,1):0,out=Math.min(q-over,GUN_HEAT.rTurret*m.heat.v*f*Math.max(0,dt))+over;heatJ[m.id]=q-out;shed+=out;}
@@ -13863,7 +13866,8 @@ const automaticPointDefenseBudgets=new WeakMap();
 function fundAutomaticPointDefense(u,point,dt,step,share=1){
  if(!automaticPointDefenseEnabled(u)||u?.out||u?.dead||!(dt>0)||!Number.isFinite(dt)||!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite)||!(share>0))return 0;
  syncPowerLossDisabled(u);if(u.out||!(powerFactor(u,'weapon')>0)||!(heatLim(u,'weapon')>0))return 0;
- if(laserGasStart(u)&&!(u.laserGas>0))return 0/* 2026-12-05 decision 11: point defence is a gun and runs on laser gas too */;
+ const gasOn=laserGasStart(u);if(gasOn&&!(u.laserGas>0))return 0/* 2026-12-05 decision 11: point defence is a gun and runs on laser gas too */;
+ const gasRate=gasOn?laserGasRateTTs(u.p):0,gasLeft=gasRate>0?u.laserGas*gasRate:Infinity/* physics re-review 2026-12-05 (F2): the TT the gas left can fire */;
  let budget=automaticPointDefenseBudgets.get(u);if(!budget||budget.step!==step){budget={step,mounts:new Map(),legacyRemaining:null};automaticPointDefenseBudgets.set(u,budget);u.pointDefenseLastFire={spentTT:0,outputJ:0,inputEquivalentJ:0,cells:[]};}
  const mounts=u.p?.surface?.mounts||[],target={pos:point,p:{}},distance=len(sub(point,u.pos)),factor=weaponInputFactor(u.p);let wanted=0,spent=0;const cells=[];
  if(mounts.length){
@@ -13876,7 +13880,7 @@ function fundAutomaticPointDefense(u,point,dt,step,share=1){
    const arc=step?.abstractPointDefense?fleetArc(u,target,m.arcs||[]):surfaceMountArc(u,target,m,distance),rate=m.gun*state.operable*reserved;if(!(arc>0)||!Number.isFinite(rate))continue;
    const request=rate*dt*arc*Math.min(1,share);wanted+=request;
    if(!budget.mounts.has(m.id))budget.mounts.set(m.id,rate*dt);
-   const amount=Math.min(request,budget.mounts.get(m.id),state.bank);if(!(amount>0)||state.bank+weaponEnergyEpsilon(m.boltTT)<Math.max(0,m.boltTT||0))continue;
+   const amount=Math.min(request,budget.mounts.get(m.id),state.bank,gasLeft-spent/* F2: no more than the gas left */);if(!(amount>0)||state.bank+weaponEnergyEpsilon(m.boltTT)<Math.max(0,m.boltTT||0))continue;
    const previous=u.surfaceLastFire,result=surfaceSpend(u,m.id,amount);u.surfaceLastFire=previous;if(!result.ok)continue;
    budget.mounts.set(m.id,Math.max(0,budget.mounts.get(m.id)-result.spent));spent+=result.spent;cells.push({fit:m.id,module:m.module,spentTT:result.spent});
   }
@@ -13892,10 +13896,10 @@ function fundAutomaticPointDefense(u,point,dt,step,share=1){
   const idle=dualIdle(u),arcs=u.p.aaArcs?.map((v,i)=>Math.max(0,v-(idle?.aaArcs?.[i]||0))),activeAA=Math.max(0,(u.p.aa||0)-(idle?.aa||0)),arcAA=arcs?.some(v=>v>0)?fleetArc(u,target,arcs):activeAA,independentAA=Math.max(0,(u.p.aa||0)-(u.p.dualPurpose?.aa||0));
   const independentToward=independentAA>0?independentRate*clamp((arcAA-(dp?fleetArc(u,target,dp.aaArcs||[]):0))/independentAA,0,1):u.p.dualPurpose?0:independentRate*(activeAA>0?clamp(arcAA/activeAA,0,1):0);
   const rate=dpRate+independentRate,request=(dpToward+independentToward)*dt*Math.min(1,share);wanted=request;if(budget.legacyRemaining===null)budget.legacyRemaining=rate*dt;
-  const amount=Math.min(request,budget.legacyRemaining,Math.max(0,u.energy||0));if(Number.isFinite(amount)&&amount>0){u.energy=Math.max(0,u.energy-amount);budget.legacyRemaining=Math.max(0,budget.legacyRemaining-amount);spent=amount;cells.push({aggregate:true,spentTT:amount});}
+  const amount=Math.min(request,budget.legacyRemaining,Math.max(0,u.energy||0),gasLeft);if(Number.isFinite(amount)&&amount>0){u.energy=Math.max(0,u.energy-amount);budget.legacyRemaining=Math.max(0,budget.legacyRemaining-amount);spent=amount;cells.push({aggregate:true,spentTT:amount});}
  }
  if(spent>0){
-  spendLaserGas(u,spent,dt);
+  if(spendLaserGas(u,spent,dt))u.gasOutPending=true/* physics re-review 2026-12-05: the fleet battle reports it (fleetTick) */;
   const outputJ=spent*TT,inputJ=outputJ*factor,previous=u.pointDefenseLastFire||{spentTT:0,outputJ:0,inputEquivalentJ:0,cells:[]};u.pointDefenseLastFire={spentTT:previous.spentTT+spent,outputJ:previous.outputJ+outputJ,inputEquivalentJ:previous.inputEquivalentJ+inputJ,cells:[...previous.cells,...cells]};
   const power=u.pw||{};u.pw={...power,activeWeaponFire:true,activeCombatPower:true,requestedWeaponFireW:Math.max(0,power.requestedWeaponFireW||0)+inputJ/dt,weaponFireOutputJ:Math.max(0,power.weaponFireOutputJ||0)+outputJ};
  }
@@ -14467,7 +14471,7 @@ function fleetPowerStep(u,s,t,raw,dt,volley=1){
   // User decision 2026-11-19「点防御の給電を優先」: the guns leave in the store what the ship's point defence can fire in this step
  // (POINT_DEFENSE.output of its working point-defence and dual-purpose modules, once against craft and once against rounds), so a ship
  // that is firing its guns can still shoot rounds and craft down.
- const eta=1/weaponInputFactor(p),avail=u.energy+got.weapons*dt/TT*eta,request=raw*eta*dt,pdKeep=automaticPointDefenseEnabled(u)&&!craftUnit(u)?2*POINT_DEFENSE.output*pointDefenseGuns(u).rate*dt:0,spend=powerFactor(u,'weapon')>0?Math.min(Math.max(0,avail-pdKeep),request):0,fire=request>0?spend/request:0,spill=Math.max(0,avail-spend-cap);u.energy=clamp(avail-spend,0,cap);u.gunFiredTT=Math.max(0,spend);if(spend>0&&dt>0){u.pw.requestedWeaponFireW=Math.max(u.pw.requestedWeaponFireW||0,spend*weaponInputFactor(p)*TT/dt);u.pw.activeWeaponFire=true;u.pw.activeCombatPower=true;}if(spill>0){const h=heatOf(u);if(h)h.e.weapon+=spill*TT;u.capacitorLedger={releasedJ:(u.capacitorLedger?.releasedJ||0)+spill*TT};}return fire;
+ const eta=1/weaponInputFactor(p),avail=u.energy+got.weapons*dt/TT*eta,request=raw*eta*dt,pdKeep=automaticPointDefenseEnabled(u)&&!craftUnit(u)?2*POINT_DEFENSE.output*pointDefenseGuns(u).rate*dt:0,spend=powerFactor(u,'weapon')>0?Math.min(Math.max(0,avail-pdKeep),request,Number.isFinite(u.gasCapTT)?Math.max(0,u.gasCapTT):Infinity/* F2: no more than the laser gas left can fire */):0,fire=request>0?spend/request:0,spill=Math.max(0,avail-spend-cap);u.energy=clamp(avail-spend,0,cap);u.gunFiredTT=Math.max(0,spend);if(spend>0&&dt>0){u.pw.requestedWeaponFireW=Math.max(u.pw.requestedWeaponFireW||0,spend*weaponInputFactor(p)*TT/dt);u.pw.activeWeaponFire=true;u.pw.activeCombatPower=true;}if(spill>0){const h=heatOf(u);if(h)h.e.weapon+=spill*TT;u.capacitorLedger={releasedJ:(u.capacitorLedger?.releasedJ||0)+spill*TT};}return fire;
 }
 const COMBAT={
  tau:30,            // s: armour sheds its load (heat, stress) with this time constant
@@ -17782,8 +17786,12 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   // v24 Holding fire settles the aim; each volley fired throws it off (AIM_MODEL).
   {const prev=u.aimPrev,vel=u.velocity||[0,0,0],yaw=u.yaw||0;let motion=0;if(prev&&dt>0){const dyaw=Math.abs(Math.atan2(Math.sin(yaw-prev.yaw),Math.cos(yaw-prev.yaw)))/dt,acc0=propulsionMotion(u).acc0||0;motion=aimMotion(p.turnRate>0?dyaw/p.turnRate:0,acc0>0?len(sub(vel,prev.vel))/dt/acc0:0);}u.aimPrev={yaw,vel:vel.slice()};
   u.aim=aimAfter(aimBefore,p,dt,vk>0?(volleyMode(u)==='salvo'?1:dt/VOLLEY.T):0,motion);}
-  const fire=fleetPowerStep(u,s,t&&byId.get(t.id),raw,dt,vk);u.firingAt=t?t.id:null;
-  if(t&&F&&F.gun+F.ion>0&&spendLaserGas(u,u.gunFiredTT,dt))b.events.push({time:b.time+dt,text:u.name+'：レーザーガス切れ',id:u.id});
+  // Physics re-review 2026-12-05 (F2): the step may fire no more than the gas left (in TT at the guns' full rate); fleetPowerStep and
+  // surfacePowerStep read u.gasCapTT and cut the fire to it, so a battery cannot fire a whole volley on the last drop.
+  {const rate=t&&F&&laserGasStart(u)?laserGasRateTTs(p):0;u.gasCapTT=rate>0?Math.max(0,u.laserGas)*rate:null;}
+  const fire=fleetPowerStep(u,s,t&&byId.get(t.id),raw,dt,vk);u.firingAt=t?t.id:null;delete u.gasCapTT;
+  // The point defence spends the same gas (fundAutomaticPointDefense); the one that empties it leaves u.gasOutPending for this event.
+  if((t&&F&&F.gun+F.ion>0&&spendLaserGas(u,u.gunFiredTT,dt))||u.gasOutPending){delete u.gasOutPending;b.events.push({time:b.time+dt,text:u.name+'：レーザーガス切れ',id:u.id});}
   const boltTarget=!u.manual&&!!t&&!!opts.boltGuns?.has?.(t.id),mslReach=missileMaxRange(u),airShot=b.combat&&!u.out&&!u.manual&&mslReach>0&&t&&distance>mslReach/* physics review 2026-11-19: only a ship that has a target of its own and may fire. Without one (cease fire, every target masked) the launchers stepped and spent their rounds while nothing was launched below. ★ A ship with no ship to fire at does not fire its missiles at craft */?enemies.reduce((best,e)=>{if(!craftUnit(e)||e.dead||e.absent||e.docked)return best;const d=len(sub(e.pos,u.pos));return d<=mslReach&&(!best||d<best.d)?{t:e,d}:best;},null):null/* no ship within the missiles' reach: they are fired at the nearest craft in it */,mT=airShot?airShot.t:t,mD=airShot?airShot.d:distance,shipMslMode=shipMissileMode(b,u,mT,mD),missilePackets=fleetMissileStep(u,dt,!!(b.combat&&!u.out&&mT&&((p.msl||0)+(p.imsl||0)>0)),{missileMode:craftUnit(u)?null:m=>shipMissileModeFor(shipMslMode,m,mD),distance:(m)=>m.torp&&mT&&craftUnit(mT)?Infinity/* torpedoes are for ships */:mD});
   const requested=!!b.combat&&!u.out&&o.launch===true&&u.launched<p.slots&&p.launch>0,sliding=(p.slidingHatches||0)>0,oldOpen=clamp(u.hatchOpen||0,0,1);u.hatchTarget=sliding&&requested?1:0;
   const hatchSeconds=u.hatchTarget?(p.hatchOpenSeconds||4):(p.hatchCloseSeconds||4);u.hatchOpen=sliding?clamp(oldOpen+(u.hatchTarget?1:-1)*dt/hatchSeconds,0,1):0;
@@ -25683,6 +25691,8 @@ function battleTick(w, sys, dt) {
   {const aimBefore=u.aim??C.AIM_MODEL.start,prev=u.aimPrev,vel=u.velocity||[0,0,0],yaw=u.yaw||0;let motion=0;if(prev&&dt>0){const dyaw=Math.abs(Math.atan2(Math.sin(yaw-prev.yaw),Math.cos(yaw-prev.yaw)))/dt,acc0=C.propulsionMotion(u).acc0||0;motion=C.aimMotion(p.turnRate>0?dyaw/p.turnRate:0,acc0>0?len(sub(vel,prev.vel))/dt/acc0:0);}u.aimPrev={yaw,vel:vel.slice()};
    u.aim=C.aimAfter(aimBefore,p,dt,vk>0?(C.volleyMode(u)==='salvo'?1:dt/C.VOLLEY.T):0,motion);}
   const fire = C.fleetPowerStep(u, s, t, raw, dt,vk);
+  // 2026-12-05 parts consolidation: the point defence spends laser gas here too (C.fundAutomaticPointDefense); the battle log says when it runs out.
+  if (u.gasOutPending) { delete u.gasOutPending; blog(w, u.sys, `${u.name}：レーザーガス切れ`, u); }
   if (!t || u.out)continue;
   const aim = C.fleetAim(u, t, true);
   // v20.6 Continuous fire lands every tick; salvos land all at once every few seconds (C.VOLLEY).
@@ -26536,7 +26546,7 @@ function rearTick(w, dt = 0) {
   if (u.status === 'rear' && !u.dead && dt > 0) { const dp = w.sides[u.side]?.supply?.depot || 0; if (dp > 0) u.rear.back += dt * SUPPLY.rearSlow * dp; }
   if (u.status !== 'rear' || u.dead || w.time < u.rear.back) continue;
   const p = u.p, sd = w.sides[u.side], home = sd.start;C.combatInit(u);
-  u.mods = u.mods.map(() => 1);u.ammo = (p.modules || []).map(m => m.stock || 0);u.crew = p.crewMax ?? p.crewNeed ?? 0;delete u.crewIn;u.out = null;delete u.powerLossDisabled;u.fate = null;u.fateHint = null;u.fall = null;u.load = 0;u.energy = p.wCap || 0;
+  u.mods = u.mods.map(() => 1);u.ammo = (p.modules || []).map(m => m.stock || 0);u.crew = p.crewMax ?? p.crewNeed ?? 0;delete u.crewIn;u.out = null;delete u.powerLossDisabled;u.fate = null;u.fateHint = null;u.fall = null;u.load = 0;u.energy = p.wCap || 0;delete u.laserGas/* 2026-12-05 parts consolidation: the yard fills the laser gas too (laserGasStart refills it at the next shot) */;
   u.shield = u.shieldMax = Math.max(0, p.shieldBuffer ?? p.D * C.K.bufferS);u.bank = u.bankMax = Math.max(0, p.reserve || 0);u.status = 'ready';C.shipHeatRepairComplete(u);
   const g = makeGroup(w, u.side, `${u.name}（修理完了）`, home);g.units = [u.id];g.flag = u.id;u.group = g.id;u.sys = home;u.order = {type: 'group', fire: true, power: 'auto', aim: 'auto', autoPointDefense:C.automaticPointDefenseEnabled(u)};deployGroup(w, g, null);
   for (const sid of u.squads) { const q = w.squads.get(sid); if (q && q.state === 'docked') { q.sys = home; q.pos = [...u.pos]; } }

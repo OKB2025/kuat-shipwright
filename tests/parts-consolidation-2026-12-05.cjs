@@ -82,3 +82,32 @@ test('a bridge holds a command post that fills its outline and adds air control 
  const f=s.fits[0],V=C.bridgeCommandVolume(f),after=C.computeStats(s);assert.ok(V>0);near(after.bridgePostVolume,V,1e-9);assert.ok(after.airCtl>before.airCtl,'the bridge adds air control');
  const big={...f,scale:2};assert.ok(C.bridgeCommandVolume(big)>V,'the post follows the bridge size');
 });
+
+// Physics re-review 2026-12-05 (F2): a unit fired while any gas was left, so a step could fire past the tank (1.7 % in a probe, a whole volley per
+// battery on the surface-mount path). The fleet battle now fires no more than the gas left can (remaining seconds x gasTTs), on both paths.
+test('the fleet battle fires no more energy than the laser gas holds, on the plain and the surface-mount path (physics re-review F2)',()=>{
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10},{id:3,k:'laserGas',c:[100,30,0],d:2,room:[2,2,2]}]);
+ const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
+ const p=C.fleetProfile(C.computeStats(s),s.name,s),a=C.fleetUnit('a','a',p,0),b=C.fleetUnit('b','b',plain(p),1);a.pos=[0,0,0];b.pos=[3000,0,0];b.yaw=Math.PI;assert.ok(!p.surface,'the plain path');
+ const B=C.fleetBattle([a,b]);B.phase='run';let fired=0;for(let i=0;i<80;i++){C.fleetTick(B,.25);fired+=a.gunFiredTT||0;}
+ const tank=p.systems.laserGasSeconds*p.systems.gasTTs;assert.equal(a.laserGas,0);near(fired,tank,1e-9,'it fires the tank and no more');
+ assert.ok(B.events.some(e=>e.id==='a'&&/レーザーガス切れ/.test(e.text)));
+ const ship=C.newShip({L:8000,W:2000,H:1000,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},'Trench gas');ship.autoHabitation=false;ship.detail=0;
+ ship.parts=[{id:1,k:'gen',c:[4000,500,0],d:1000},{id:2,k:'fuel',c:[6000,500,0],d:500},{id:4,k:'laserGas',c:[2000,500,0],d:10,room:[10,10,10]}];ship.fits=[];ship.hatches=[];ship.nextId=5;
+ assert.equal(C.configureTrenchArmament(ship,{hostId:'hull',newTrench:{side:'both',from:.1,to:.9,level:.5,height:80,depth:100,mode:'split'},counts:[{kind:'monCal34',count:100}]}).ok,true);
+ const q=C.fleetProfile(C.computeStats(ship),ship.name,ship);for(const m of q.surface.mounts)m.controlled=true;delete q.fireControlSlots;delete q.fireControlOrder;
+ const u=C.fleetUnit('u','u',q,0),t=C.fleetUnit('t','t',plain(q),1);u.pos=[0,0,0];u.crew=q.crewNeed;u.order={...u.order,type:'hold',power:'weapons',fire:true};t.pos=[0,0,4000];t.crew=q.crewNeed;t.order={...t.order,type:'hold',fire:false};
+ const T=C.fleetBattle([u,t]);T.phase='run';let shot=0;for(let i=0;i<40;i++){C.fleetTick(T,.25);shot+=u.gunFiredTT||0;}
+ const held=q.systems.laserGasSeconds*q.systems.gasTTs,volley=q.surface.mounts.reduce((n,m)=>n+(m.volleyTT||0),0);
+ assert.ok(volley>held*2,'one volley is more than the tank holds');assert.equal(u.laserGas,0);near(shot,held,1e-9,'the volley is cut to the gas left');
+});
+test('point defence fires no more than the gas left, and the battle says when it empties the gas (physics re-review)',()=>{
+ const TT=C.TT,zeros=()=>Array(6).fill(0),arcs=Array(6).fill(10);
+ const p={profileVersion:C.FLEET_PROFILE_VERSION,name:'PD gas',hp:1e9,len:100,width:40,height:20,D:0,reserve:0,wCap:100,crewNeed:0,maxSpeed:100,accel:1,turnRate:.1,aa:6,aaArcs:Array(6).fill(6),gunArcs:arcs.slice(),ionArcs:zeros(),gunBands:{long:zeros(),mid:arcs.slice(),close:zeros()},
+  modules:[{k:'reactor',part:1,port:'p1',domain:'main',size:1,share:1},{k:'weapon',fit:3,port:'f3',domain:'main',size:1,share:1,powerConnected:true,pd:true,weaponPowerW:10*TT}],
+  surface:{mounts:[{id:3,module:1,power:20*TT,capacity:100,gun:10,ion:0,boltTT:1,band:'mid',arcs:Array(6).fill(1),muzzle:[0,0,0],pd:true}],patches:[],devices:[]},
+  systems:{managed:true,laserGasSeconds:.5,gasTTs:10}/* 5 TT of gas; the mount fires 10 TT a second */};
+ const u=C.fleetUnit('pd','PD gas',p,0);u.pos=[0,0,0];u.side=0;u.energy=100;u.order.fire=false;u.surfaceBanks={3:100};C.heatInit(u);C.powerStatus(u);C.fleetDefense(u,[{side:1,n:8,pos:[1000,0,0]}]);
+ C.fundAutomaticPointDefense(u,[1000,0,0],1,{});near(u.pointDefenseLastFire.spentTT,5,1e-9,'it fires the 5 TT the gas holds');assert.equal(u.laserGas,0);assert.equal(u.gasOutPending,true);
+ assert.equal(C.fundAutomaticPointDefense(u,[1000,0,0],1,{}),0,'no gas, no point defence');
+});

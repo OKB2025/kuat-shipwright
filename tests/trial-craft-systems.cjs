@@ -60,6 +60,11 @@ test('empty gas blocks every gun, craft lasers, ion guns and ship batteries alik
  run('trial.turrets=[makeTurret()];trialCraftSystemsReset();fire();');assert.equal(run('trial.gun.shots'),5);near(run('trial.systemsRuntime.gasSeconds'),run('C.FITS.claser.cycle')*1.5);
  for(const k of ['ion','refVen']){c.gunKey=k;run('reset({laserGasSeconds:1e6,gasTTs:50});trial.turrets=[makeTurret(gunKey)];globalThis.gas0=trial.systemsRuntime.gasSeconds;globalThis.seq0=trial.turrets[0].barrels>1?trial.turrets[0].barrels:1/* rapid fire, one barrel a shot */;globalThis.need0=trialCraftGasNeed(trial.turrets[0],seq0);fire();');
   const need=run('need0'),shots=run('trial.gun.shots');assert.ok(need>0,k+' takes gas');assert.equal(shots,1,k);near(run('gas0-trial.systemsRuntime.gasSeconds'),need);near(need*50,run('trialShotEnergyTT(trial.turrets[0])/seq0'),k+': its shot\'s energy over the full rate of 50 TT a second');}
+ // Physics review 2026-12-05 (second round, F3): an aircraft laser with its real charging power (C.fitSpec: the shot's charge with the range's
+ // compression surcharge, at its rate) spends the energy its shot leaves the barrels with, d.tt, over the full rate, as the fleet battle
+ // does, not its charge (it spent the compression factor more, about 5 % for a 5 km laser).
+ run('reset({laserGasSeconds:1e6,gasTTs:50});globalThis.dl=C.fitSpec({k:"claser"});trial.turrets=[{...makeTurret(),power:dl.power,cycle:dl.cycle,rule:dl.gunRule}];globalThis.needL=trialCraftGasNeed(trial.turrets[0],1);');
+ assert.ok(run('C.weaponChargeFactor({gunRule:dl.gunRule})')>1,'the laser carries a compression surcharge');near(run('needL*50'),run('dl.tt'));
 });
 
 test('zero-time frames cannot fire, consume life support, or spend gas',()=>{
