@@ -16,7 +16,11 @@ test('coming up on an enemy, the relative speed is what can still brake to ω ×
  // head on: miss 0 → minM; the way left 1,000 m; braking at brake × 10 m/s²
  const top=Math.sqrt((W*C.SHIELD_CROSS.minM)**2+2*C.SHIELD_CROSS.brake*10*1000);near(out[0],top);near(out[1],0);near(out[2],0);
  assert.deepEqual(plain(C.shieldCrossCap(u,[200,0,0],[at(ship,[1e5,0,0])],10)),[200,0,0],'far off: full way');
- const floor=C.shieldCrossCap(u,[200,0,0],[f],10,{f:6500});assert.deepEqual(plain(floor),[200,0,0],'the ship it attacks: not nearer than where it stops');
+ // 2026-12-05 (physics review 2026-12-04): the stop distance is a floor only while the ship is farther than it. Before, this case put the
+ // enemy 1,000 m off with a floor of 6,500 m and expected the full way; inside the floor (a pass, or pushed in) the floor let the bearing turn
+ // fast, so the miss decides there now, as with no floor.
+ const far=at(ship,[8000,0,0]);assert.deepEqual(plain(C.shieldCrossCap(u,[200,0,0],[far],10,{f:6500})),[200,0,0],'the ship it attacks, beyond where it stops: planned to stop there');
+ const inside=C.shieldCrossCap(u,[200,0,0],[f],10,{f:6500});near(inside[0],top);near(inside[1],0);near(inside[2],0);
 });
 test('a ship only takes way off: one told to hold keeps still, one moving does not speed up to match the enemy',()=>{
  const u=at(ship,[0,0,0],[0,0,0],'u'),f=at(ship,[500,0,0],[-600,0,0]);
@@ -28,6 +32,12 @@ test('a ship only takes way off: one told to hold keeps still, one moving does n
 test('drawing apart, the way across the bearing is held to ω × the distance now',()=>{
  const u=at(ship,[0,0,0],[0,0,0],'u'),f=at(ship,[100,0,0]);const out=C.shieldCrossCap(u,[-10,0,100],[f],10);
  near(out[2],W*100);near(out[0],-10*W*100/100);assert.ok(Math.hypot(out[2])/100<=W+1e-12);
+});
+test('the callers plan the braking with what the engines give now, and leave out ships out of the fight',()=>{
+ // 2026-12-05: tried with the rated acceleration (acc0): the passes came in faster and the bearing peaked higher (0.94 rad/s); kept acc
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');
+ assert.ok(/want=shieldCrossCap\(old,want,before\.filter\(x=>x\.team!==u\.team&&!x\.out\)[^;]*,acc,crossFloors\)/.test(core),'the fleet battle');
+ assert.ok(/C\.shieldCrossCap\(u, want, us\.filter\([^;]*!x\.out\), acc, crossFloors\)/.test(core),'the strategic map');
 });
 test('a craft is not held, nor held for',()=>{
  assert.deepEqual(plain(C.shieldCrossCap(at(craft,[0,0,0],[0,0,0],'u'),[200,0,0],[at(ship,[300,0,0])],10)),[200,0,0]);

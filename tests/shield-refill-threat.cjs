@@ -13,6 +13,8 @@ function gunReach(p){let lo=0,hi=1e6;if(!(C.bandFireAt(p,lo)>0))return 0;while(h
 test('the refill time it reckons with: the field over the power the refill can have now, at most SHIELD_THREAT.maxS',()=>{
  const u=unit('u',0,[0,0,0]);u.pw={P:1e20,fixed:2e19,cooling:0,eng:3e19};u.shieldMax=5e20/C.TT;
  assert.equal(C.shieldRefillSecondsEst(u),10,'5e20 J over the 5e19 W left');u.pw.eng=1e21;assert.equal(C.shieldRefillSecondsEst(u),50,'engines take it all: a tenth of the plant');
+ // the cooling's draw is one of the fixed loads (u.pw.fixed holds it): it is not taken off a second time (physics review 2026-12-04)
+ u.pw={P:1e20,fixed:2e19,cooling:1e19,eng:3e19};assert.equal(C.shieldRefillSecondsEst(u),10,'the cooling within the fixed loads');
  u.pw={P:0};u.p={...u.p,grid:{P:0}};assert.equal(C.shieldRefillSecondsEst(u),C.SHIELD_THREAT.maxS,'no plant');});
 
 test('a round coming at a ship holds its refill, wherever it was fired from; a radar lock on it too',()=>{
@@ -27,6 +29,9 @@ test('an enemy out of reach now but able to close into it before the refill is d
  const inside=R+top*T*.9,outside=R+top*T*1.1+C.shieldThreatLauncherReach(unit('y',1,[0,0,0]));
  assert.equal(C.bandFireAt(P,inside),0,'out of gun reach now');assert.equal(C.shieldRefillThreat(u,{units:[u,at(inside)],missiles:[]},0),true,`closes from ${inside.toFixed(0)} m into its ${R.toFixed(0)} m in ${T.toFixed(1)} s`);
  assert.equal(C.shieldRefillThreat(u,{units:[u,at(outside)],missiles:[]},0),false,'too far to close in time');
+ // a ship with no gun reach and no launcher reach (an unarmed transport) is no threat however near (physics review 2026-12-04)
+ const bare=unit('t',1,[100,0,0]/* close enough to be on it within the refill */,{...copy(P),gunBands:null,gunArcs:[0,0,0,0],ionArcs:[0,0,0,0],modules:P.modules.filter(m=>m.k!=='launcher'),msl:0});
+ assert.equal(C.bandFireAt(bare.p,0),0,'no gun reach');assert.equal(C.shieldThreatLauncherReach(bare),0,'no launcher reach');assert.equal(C.shieldRefillThreat(u,{units:[u,bare],missiles:[]},0),false,'unarmed');
  // the ship's own way towards the enemy counts too
  const v=unit('v',0,[0,0,0]);v.velocity=[top,0,0];assert.equal(C.shieldRefillThreat(v,{units:[v,at(R+top*T*1.5)],missiles:[]},0),true,'both closing');});
 

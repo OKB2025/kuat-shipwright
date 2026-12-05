@@ -46,6 +46,15 @@ test('Q-14: a sensor counts towards fire control by its volume outside the hull;
  const n=C.fireControlTurrets(sunk);assert.ok(n<19,`a sunk dome takes its slots away: ${n}`);assert.ok(C.sensorOutsideShare(sunk,d)<.05,'almost none of it outside');
 });
 
+test('Q-14 (physics review 2026-12-04): no test of where a sensor\'s centre lies; the outside volume alone decides, read to 2 % of a dome',()=>{
+ // Before the review a sensor counted only if its centre was outside the hull, so a mast half out with its centre inside counted nothing,
+ // whatever stood out; and the slack was 1e-3 of a dome (the share is read from about 340 samples, about 0.3 % a sample).
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),gate=core.slice(core.indexOf('function fireControlSensor('),core.indexOf('\n',core.indexOf('function fireControlSensor(')));
+ assert.ok(!/inHull|centre|insideOriginal|v3InHull/.test(gate),gate);assert.equal(C.FIRE_CONTROL.sensorSlack,.02);
+ assert.ok(/k=Math\.floor\(v\/FIRE_CONTROL\.domeM3\+FIRE_CONTROL\.sensorSlack\)/.test(core),'the count');
+ // the examples whose sensors have their centre inside and some of them out (arquitens, onager, the TIE/D) stay at 0: too little stands out
+ // (docs/benchmarks/judgments-2026-12-04, Q-14)
+});
 test('Q-11: a trench row is never directed, however few its guns; the guns after it take the count; it fires by eye',()=>{
  const ship={parts:[{id:9,k:'struct',fireControl:4}],fits:[{id:1,k:'stl'},{id:2,k:'stl'},{id:3,k:'stl'}]};
  const mounts=[{id:1,gun:1,ion:0,volleyTT:5},{id:2,gun:1,ion:0,volleyTT:50,trenchAggregate:true,aggregateCount:2},{id:3,gun:1,ion:0,volleyTT:4}],p={surface:{mounts}};

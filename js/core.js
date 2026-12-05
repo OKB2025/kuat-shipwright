@@ -115591,7 +115591,7 @@ function turretHeatMount(d){const r=d?.gunRule;if(!r||d.craft||d.outputClass||r.
 // a fire-control device adds its own count (part.fireControl; the parts of one device share part.fireControlGroup and count once). The ISD comes to 1 + 7 + 8 + 3 = 19, all its guns but the point
 // defence. The largest guns (by the energy of a volley) are directed first. A gun not directed fires by eye only, out to FC.visualM (user「管制を受けない砲は、
 // 目視で約 2 km まで撃つ」), at the spread of a ship without fire control, and draws no power beyond its one volley while its target is farther.
-const FIRE_CONTROL=Object.freeze({base:1,fcRoomM3:52800/7,domeM3:21649/4/* the ISD-72x's model volume (referenceUnionVolume × its sizes as the examples mount it) ÷ 4 */,domeAssets:Object.freeze(['isd_sensor_port','isd_sensor_stbd']),devices:Object.freeze({'前部張出甲板・鍔付き中央円筒機器':3}),visualM:2000/* ★ about 2 km */});
+const FIRE_CONTROL=Object.freeze({base:1,fcRoomM3:52800/7,domeM3:21649/4/* the ISD-72x's model volume (referenceUnionVolume × its sizes as the examples mount it) ÷ 4 */,sensorSlack:.02/* ★ a sensor's count is floor(outside volume / domeM3 + this): its inside share is read from about 340 volume samples, one of which is 0.3–0.8 % of a dome (physics review 2026-12-04: 1e-3 let one sample inside take a dome from 4 to 3) */,domeAssets:Object.freeze(['isd_sensor_port','isd_sensor_stbd']),devices:Object.freeze({'前部張出甲板・鍔付き中央円筒機器':3}),visualM:2000/* ★ about 2 km */});
 // 2026-11-29 (user「イオン砲はオンオフできるといい」; AI「敵が敗走しようとするときとか拿捕を試みるとき、敵のシールドが明らかに破れてると判断するとき」; 「ミュニファスントの
 // 艦首砲は管制砲で自動砲撃は無し。なのでオンにしないと発射できない」「AI は艦を狙うときにオン」): a ship's ion guns and its switched guns follow its order
 // (order.ion / order.heavy: 'auto', 'on' or 'off'). A gun that is off takes no power beyond its one volley.
@@ -115599,7 +115599,9 @@ const GUN_SWITCH=Object.freeze({modes:Object.freeze(['auto','on','off']),manualF
 // A sensor directs fire when it stands outside the hull (user 2026-11-29「ヴェネターの球状センサーの外容積もカウントして」): the ISD-type domes and
 // any other sensor whose centre is outside the hull's envelope, by its outer volume; the processing rooms inside the hull and the tractor-beam
 // control (isd_tractor_*) do not.
-function fireControlSensor(ship,q){if(FIRE_CONTROL.domeAssets.includes(q.skinAsset))return true;if(/^isd_tractor/.test(q.skinAsset||''))return false;try{return !insideOriginalEnvelope(ship,q.c);}catch(e){return false;}}
+// 2026-12-04 Q-14 (physics review): no test of its centre any more; every sensor but the tractor-beam control counts by its volume outside
+// (fireControlTurrets), so one inside the hull counts nothing and one partly out counts its outside part (it counted nothing while its centre was in).
+function fireControlSensor(ship,q){if(FIRE_CONTROL.domeAssets.includes(q.skinAsset))return true;return !/^isd_tractor/.test(q.skinAsset||'');}
 // 2026-11-30 (handoff 2026-11-28 item 9; user: the CR-90's radar is the dorsal and ventral finned units, drawn as ordinary parts): a fire-control
 // device is counted by what it is, part.fireControl, not by its name. The parts of one device carry the same part.fireControlGroup and count once
 // (the largest of them). The names in FC.devices are kept only for designs saved before, which carry no such part. The CR-90 hull rule
@@ -115614,7 +115616,7 @@ function fireControlDeviceCount(ship,list){const groups=new Map();let n=0,any=fa
 function fireControlTurrets(ship,src,info){
  const devs=src?[]:null,dev=fireControlDeviceCount(ship,devs);let n=FIRE_CONTROL.base+dev.n,fc=0;if(src){src.rooms=[];src.sensors=[];}
  for(const q of ship.parts||[]){if(q.surfaceUnplaced)continue;const V=()=>{try{return partVolume(q);}catch(e){return 0;}};
-  if(q.k==='firecontrol'){const v=V();fc+=v;if(src&&v>0)src.rooms.push([q,v]);}else if(q.k==='sensor'&&fireControlSensor(ship,q)){const v=V()*sensorOutsideShare(ship,q,info),k=Math.floor(v/FIRE_CONTROL.domeM3+1e-3);n+=k;if(src&&k>0)src.sensors.push([q,v]);}
+  if(q.k==='firecontrol'){const v=V();fc+=v;if(src&&v>0)src.rooms.push([q,v]);}else if(q.k==='sensor'&&fireControlSensor(ship,q)){const v=V()*sensorOutsideShare(ship,q,info),k=Math.floor(v/FIRE_CONTROL.domeM3+FIRE_CONTROL.sensorSlack);n+=k;if(src&&k>0)src.sensors.push([q,v]);}
   if(q.label&&Object.hasOwn(FIRE_CONTROL.devices,q.label)&&!(q.fireControl>0)&&!isFireDirector(q)){n+=FIRE_CONTROL.devices[q.label];devs?.push([q,FIRE_CONTROL.devices[q.label]]);}}
  if(src)src.devices=devs;
  return n+Math.floor(fc/FIRE_CONTROL.fcRoomM3+1e-3)/* volumes are measured from meshes: 31,526.997 m³ is the ISD dome */;
@@ -121742,7 +121744,9 @@ function ionOverloadJ(u,energyJ,hit={},ctx){
   // a ship with none of those takes it on any part. ★ Ours: the choice among the outside parts (the decision says where it spreads from, not which part is struck).
   if(c<0){const rnd=()=>ctx?.rand?ctx.rand():.5,live=k=>u.mods?.[k]>0||!u.mods,pick=list=>{let w=0;for(const k of list)w+=mods[k].w||1;let q=rnd()*w,r=list[list.length-1];for(const k of list){q-=mods[k].w||1;if(q<=0){r=k;break;}}return r;};
    let kind=null;const aims=hit?.aimKinds?Object.entries(hit.aimKinds).filter(([,v])=>v>0):[];if(aims.length){const tot=aims.reduce((n,[,v])=>n+v,0);let q=rnd()*tot;for(const [k,v] of aims){q-=v;if(q<=0){kind=k;break;}}}
-   let list=kind&&kind!=='auto'?idx.filter(k=>mods[k].k===kind&&(!COMBAT.exposed[kind]||exposedMod(mods[k]))&&live(k)):[];if(!list.length)list=idx.filter(k=>exposedMod(mods[k])&&live(k))/* Q-12 what stands outside, as fire reads it (was by kind) */;if(!list.length)list=idx;c=pick(list);}
+   // (2026-12-05) a profile before Q-12 has no measured share (exp): its parts keep the reading by kind the ion rule had (any part of an outside kind)
+   const out=m=>Number.isFinite(m.exp)||m.fit!=null||m.ext===1?exposedMod(m):COMBAT.exposed[m.k]>0;
+   let list=kind&&kind!=='auto'?idx.filter(k=>mods[k].k===kind&&(!COMBAT.exposed[kind]||out(mods[k]))&&live(k)):[];if(!list.length)list=idx.filter(k=>out(mods[k])&&live(k))/* Q-12 what stands outside, as fire reads it (was by kind) */;if(!list.length)list=idx;c=pick(list);}
   const at=pos(mods[c]),share=idx.map(k=>{const q=pos(mods[k]),d2=(q[0]-at[0])**2+(q[1]-at[1])**2+(q[2]-at[2])**2;return 1/(1+d2/(R*R));}),sum=share.reduce((a,b)=>a+b,0),st=u.ionSt||(u.ionSt={J:[],q:[]});heatJ=0;
   idx.forEach((k,n)=>{const m=mods[k],e=incomingJ*share[n]/sum,h=e*ionHeatShare(m),keep=e-h;heatJ+=h;if(!(keep>0))return;if(!(st.J[k]>0))st.q.push(k);st.J[k]=(st.J[k]||0)+keep;storedJ+=keep;
    const A=ionAllowJ(m),T=ionStopSeconds(st.J[k],A);if(!(T>0))return;const off=(u.ionOff||(u.ionOff=[])).find(x=>x.i===k);
@@ -123005,6 +123009,7 @@ function combatShotTT(o){return o?.shotN>0?o.shotE/o.shotN:0;}
 // directly) when fire can reach it: when any of it stands outside the hull, by the share measured in the design (m.exp, the info's exposed;
 // profile 46). Before, by its kind: a command room inside the hull was always exposed, a sensor or fire-control part never. A weapon, launcher
 // or bridge fitting stands on the hull and stays exposed. A profile made before (no m.exp) keeps the old reading.
+const FIRE_OUTSIDE=.5;/* ★ (physics review 2026-12-04) */
 const exposedMod=m=>!!m&&(m.ext===1||COMBAT.exposed[m.k]===1&&(m.fit!=null||(Number.isFinite(m.exp)?m.exp>0:m.k==='bridge')));
 const modQ=(m,Q)=>exposedMod(m)?Math.min(Q,COMBAT.fitQ):Q;
 // The aim mark of a kind on a profile: the square root of its exposed modules' mean footprint (m).
@@ -123148,7 +123153,7 @@ function combatFires(ctx,u,dt,Q){
  const p=u.p,mods=p.modules||[],N=u.sec.length,dc=COMBAT.fireDC*fleetCrewEff(u)*(u.out?.6:1);
  for(let si=0;si<N;si++){
   let f=u.fire[si];if(!(f>0))continue;if(u.secLost.includes(si)){u.fire[si]=0;continue;}
-  let fuel=0,all=0;const idx=[];for(let i=0;i<mods.length;i++){if(u.secOf[i]!==si||mods[i].k==='hull')continue;all+=mods[i].w;if(u.mods[i]>0){if(!exposedMod(mods[i])||mods[i].k==='bridge')idx.push(i);/* v30 fire works on what is inside the hull; the bridge's compartments are inside */fuel+=mods[i].w*(FLAMMABLE[mods[i].k]||0);}}
+  let fuel=0,all=0;const idx=[];for(let i=0;i<mods.length;i++){if(u.secOf[i]!==si||mods[i].k==='hull')continue;all+=mods[i].w;if(u.mods[i]>0){if(!exposedMod(mods[i])||mods[i].k==='bridge'||Number.isFinite(mods[i].exp)&&mods[i].exp<FIRE_OUTSIDE)idx.push(i);/* Q-12: a sensor or fire-control part burns unless at least FIRE_OUTSIDE of it is outside (it is exposed to fire with any of it out) *//* v30 fire works on what is inside the hull; the bridge's compartments are inside */fuel+=mods[i].w*(FLAMMABLE[mods[i].k]||0);}}
   const share=all>0?fuel/all:0;f=Math.min(1,f+(COMBAT.fireGrow*(.5+share*1.6)*(.4+f)-dc)*dt);
   if(f<=0){u.fire[si]=0;ctx.ev(u,`${SECTION_NAMES[si]||'区画'}の火災を鎮火`);continue;}
   u.fire[si]=f;u.sec[si].s-=f*COMBAT.fireFrame*COMBAT.fireShare*u.sec[si].max*dt;u.crew-=(p.crewNeed||0)*COMBAT.fireCrew*f*dt;
@@ -123220,7 +123225,7 @@ function shieldRefillStart(u,ctx){if(u.dead||u.shieldRefill||!(u.shieldMax>0))re
 // holds (regression review round 5: it was called for every ship each quiet step, before the rest was looked at).
 // 2026-12-04 Q-18 (user「多角的に判断して「脅威はない」とはんだんしたとき」): a ship starts a refill only when, looked at from every side,
 // nothing threatens it for as long as the refill takes (shieldRefillSecondsEst: the field over the plant's power the refill can have now,
-// what the fixed loads, cooling and engines leave; ★ at most SHIELD_THREAT.maxS). It waits while:
+// what the fixed loads (with the cooling) and engines leave; ★ at most SHIELD_THREAT.maxS). It waits while:
 // - a round is coming at it (any missile or torpedo whose target it is, also one fired from beyond reach or by a ship since lost);
 // - a radar lock is on it (lockWarn within lockWarnS);
 // - an enemy ship or craft whose weapons still work could fire on it before the refill is done: its guns (the profile's bands,
@@ -123235,7 +123240,7 @@ function shieldRefillStart(u,ctx){if(u.dead||u.shieldRefill||!(u.shieldMax>0))re
 // craft locks it).
 const SHIELD_THREAT=Object.freeze({maxS:300,squadReachM:10000});
 function shieldRefillSecondsEst(u){
- const P=Math.max(0,u?.pw?.P>0?u.pw.P:u?.p?.grid?.P||0),busy=Math.max(0,u?.pw?.fixed||0)+Math.max(0,u?.pw?.cooling||0)+Math.max(0,u?.pw?.eng||0),spare=Math.max(.1*P,P-busy),J=Math.max(0,u?.shieldMax||0)*TT-Math.max(0,u?.shieldRefill?.J||0);
+ const P=Math.max(0,u?.pw?.P>0?u.pw.P:u?.p?.grid?.P||0),busy=Math.max(0,u?.pw?.fixed||0)/* the fixed loads with the cooling's draw (heatTick, allocateShipPower) */+Math.max(0,u?.pw?.eng||0),spare=Math.max(.1*P,P-busy),J=Math.max(0,u?.shieldMax||0)*TT-Math.max(0,u?.shieldRefill?.J||0);
  return spare>0?Math.min(SHIELD_THREAT.maxS,J/spare):SHIELD_THREAT.maxS;
 }
 function shieldThreatLauncherReach(x){
@@ -123253,7 +123258,7 @@ function shieldRefillThreat(u,scene,time){
  const T=shieldRefillSecondsEst(u),mine=Array.isArray(u.velocity)?u.velocity:[0,0,0],enemy=x=>x.team!=null&&u.team!=null?x.team!==u.team:x.side!=null&&u.side!=null&&x.side!==u.side;
  const foe=x=>x&&x!==u&&!x.dead&&!x.out&&!x.warp&&!x.absent&&x.p&&Array.isArray(x.pos)&&enemy(x);
  for(const x of scene.units||[]){if(!foe(x)||!(clamp(fleetSystems(x).weapon??1,0,1)>0))continue;const r=sub(x.pos,u.pos),d=len(r),toward=d>0?Math.max(0,dot(mine,r)/d):0,top=Math.max(Number.isFinite(x.p.maxSpeed)?x.p.maxSpeed:0,len(Array.isArray(x.velocity)?x.velocity:[0,0,0])),near=Math.max(0,d-(top+toward)*T);
-  if(bandFireAt(x.p,near)>0||near<=shieldThreatLauncherReach(x))return true;}
+  const reach=shieldThreatLauncherReach(x);if(bandFireAt(x.p,near)>0||reach>0&&near<=reach/* a ship with no launcher reach (an unarmed transport) is no threat by it: physics review 2026-12-04 */)return true;}
  for(const s of scene.squads||[]){if(!s||!(s.n>0)||!s.armed||!Array.isArray(s.pos)||!enemy(s))continue;const r=sub(s.pos,u.pos),d=len(r),toward=d>0?Math.max(0,dot(mine,r)/d):0;if(d-(Math.max(0,s.speed||0)+toward)*T<=SHIELD_THREAT.squadReachM)return true;}
  return false;
 }
@@ -123268,19 +123273,19 @@ function shieldRefillWanted(u,time,scene=null){
 // (ω = SHIELD_CROSS.k × SHIELD_FIELD.faceTurnRad). It does so only by taking way off the velocity it wants (want × f, 0 ≤ f ≤ 1, the largest f
 // that serves): it never speeds up or turns to match an enemy's way (a ship told to hold holds). The velocity relative to that enemy is held:
 //  - where it is coming up on the enemy, the whole relative speed to what it can still brake from (at brake × its acceleration) over the way left to
-//    the nearest point, down to ω × the predicted miss distance there (at least minM; for the ship it is attacking, at least the distance it
-//    stops at, floors: id → m);
+//    the nearest point, down to ω × the predicted miss distance there (at least minM; for the ship it is attacking, while it is farther than
+//    the distance it stops at, at least that distance, floors: id → m);
 //  - otherwise the part across the bearing to ω × the distance now (the bearing's turn now).
 // Where no f serves (the enemy's own way is too fast), it takes the f that leaves the least. A ship running in to ram, docking, towing or flown by a
 // player is not held (the callers leave it out); an enemy craft is not counted. ★ k, minM and brake are ours.
-const SHIELD_CROSS=Object.freeze({k:.5,minM:50,brake:.5/* plans to brake with half its acceleration, as a ship closing on another does */});
+const SHIELD_CROSS=Object.freeze({k:.5,minM:50,brake:.25/* plans to brake with a quarter of its acceleration (physics review 2026-12-04: with half, the hammerhead's pass over the CR-90 still came in at about 90 m/s at 100 m and the bearing turned 0.86 rad/s; the engines answer the throttle a step late, and the climb or dive that keeps the hulls clear, hullAvoid, takes its share of the same thrust. A quarter: 0.52 rad/s at the peak, the fields at most 7° off; docs/benchmarks/judgments-2026-12-04, Q-15) */});
 // The largest f in [0, 1] with |f a − b| ≤ top (else the f in [0, 1] that leaves |f a − b| least).
 function shieldCrossScale(a,b,top){const aa=dot(a,a);if(!(aa>1e-12))return 1;const ab=dot(a,b),bb=dot(b,b),disc=ab*ab-aa*(bb-top*top);
  if(disc>=0){const r=Math.sqrt(disc),f1=(ab-r)/aa,f2=(ab+r)/aa;if(f2>=0&&f1<=1)return clamp(f2,Math.max(0,f1),1);}return clamp(ab/aa,0,1);}
 function shieldCrossCap(u,want,foes,acc,floors=null){
  if(!u||!Array.isArray(want)||!Array.isArray(u.pos)||craftUnit(u)||!foes?.length)return want;const w=SHIELD_CROSS.k*SHIELD_FIELD.faceTurnRad;let out=want.slice();
  for(const f of foes){if(!f||f===u||f.dead||!Array.isArray(f.pos)||craftUnit(f))continue;const vf=Array.isArray(f.velocity)?f.velocity:[0,0,0],r=sub(f.pos,u.pos),d=len(r);if(!(d>1)||!(len(out)>1e-6))continue;
-  const v=sub(out,vf),sp=len(v);if(!(sp>1e-6))continue;const rv=dot(r,v),floor=Math.max(SHIELD_CROSS.minM,floors?.[f.id]||0);let k=1;
+  const v=sub(out,vf),sp=len(v);if(!(sp>1e-6))continue;const rv=dot(r,v),fl=floors?.[f.id]||0,floor=Math.max(SHIELD_CROSS.minM,d>fl?fl:0)/* the stop distance only while outside it: inside it (a pass) the miss decides (physics review 2026-12-04: a floor kept inside let the bearing turn 0.86 rad/s at 100 m) */;let k=1;
   if(rv>0){const tc=rv/(sp*sp),miss=len(sub(r,mul(v,tc))),at=w*Math.max(miss,floor),top=Math.sqrt(at*at+2*SHIELD_CROSS.brake*Math.max(0,acc||0)*sp*tc/* the way left to the nearest point */);if(sp>top)k=shieldCrossScale(out,vf,top);}
   else{const rh=mul(r,1/d),across=x=>sub(x,mul(rh,dot(x,rh))),top=w*d;if(len(across(v))>top)k=shieldCrossScale(across(out),across(vf),top);}
   if(k<1)out=mul(out,k);}
@@ -125187,7 +125192,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   // v30 Turning costs way (user decision 2026-11-19「慣性エネルギーは旋回により失われる形に」): each radian turned takes TURN_BLEED.energy of
   // the hull's kinetic energy; its engines have to win the speed back.
   let accLeft=acc;{const dy=u.turned3??Math.abs(fleetAngle(u.yaw-old.yaw));if(dy>0){const side=len(v0)*dy/dt;accLeft=Math.sqrt(Math.max(0,acc*acc-side*side));/* the thrust that holds the turn is not there to win speed back */const k=Math.exp(-.5*(craftUnit(u)?TURN_BLEED.craft:TURN_BLEED.energy)*dy);v0[0]*=k;v0[1]*=k;v0[2]*=k;}}
-  if(!ramming&&o.type!=='dock'&&!u.tractor)want=shieldCrossCap(old,want,before.filter(x=>x.team!==u.team),acc,crossFloors);/* 2026-12-04 Q-15 cross slowly (a craft is left as it was inside) */
+  if(!ramming&&o.type!=='dock'&&!u.tractor)want=shieldCrossCap(old,want,before.filter(x=>x.team!==u.team&&!x.out)/* as on the strategic map: a ship out of the fight is not held for (physics review 2026-12-04) */,acc,crossFloors);/* 2026-12-04 Q-15 cross slowly (a craft is left as it was inside) */
   want=hullAvoid(old,before,want,x=>x.id===ramming||fleetDockingPair(old,x)/* v29 a docking ship and its host do not steer clear of each other (as on the strategic map) */);
   if(craftUnit(u)&&!u.att&&len(want)>1){const f=norm(want),r=cross(f,[0,1,0]);u.att={f,up:len(r)>1e-6?norm(cross(norm(r),f)):[0,1,0]};}/* v30 physics review 2026-11-19: outside the fight and the dash too (an attack run over a ship, a climb to a station) a craft's way follows the pitch it steers at, not the level heading */
   // 2026-11-23 Trial (user: 「旋回に必要なのは質量、全長で、推力と姿勢制御スラスタの動きで迎角が変わり加速方向が変わりさらに旋回速度が上がる」):

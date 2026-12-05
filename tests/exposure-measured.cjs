@@ -27,3 +27,11 @@ test('ion with no part named lands on what stands outside; aimed at a kind that 
  const centre=(u)=>u.ionSt.J.indexOf(Math.max(...u.ionSt.J.filter(Number.isFinite)));
  for(const r of [.01,.3,.6,.99]){const u=unit();C.ionOverloadJ(u,1*C.ION_KT,{},{time:0,rand:()=>r,ev(){}});assert.notEqual(centre(u),0,'never centred on the command room inside');}
  for(const r of [.01,.5,.99]){const u=unit();C.ionOverloadJ(u,1*C.ION_KT,{aimKinds:{bridge:1}},{time:0,rand:()=>r,ev(){}});assert.equal(centre(u),2,'aimed at the bridge: the tower, not the room inside');}});
+
+test('fire burns what is inside: a sensor or fire-control part mostly outside does not burn, one mostly inside does (FIRE_OUTSIDE)',()=>{
+ // 2026-12-05 (physics review 2026-12-04): with Q-12 a part with any of it outside became exposed, and the fire rule ("fire works on what is
+ // inside the hull") then spared it; a sensor 1 % outside would never burn. The fire now spares only a part at least half outside. combatFires is
+ // not exported: the rule is checked in the source.
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),body=core.slice(core.indexOf('function combatFires('),core.indexOf('function combatStatus('));
+ assert.ok(/const FIRE_OUTSIDE=\.5;/.test(core),'the share');
+ assert.ok(/if\(!exposedMod\(mods\[i\]\)\|\|mods\[i\]\.k==='bridge'\|\|Number\.isFinite\(mods\[i\]\.exp\)&&mods\[i\]\.exp<FIRE_OUTSIDE\)idx\.push\(i\)/.test(body),'what can burn');});
