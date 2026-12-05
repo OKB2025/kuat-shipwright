@@ -184,7 +184,7 @@ test('the cylinder starts at the skin for a gun with a mount offset',()=>{
   s.fits=[{id:30,k:'monCal80',p:[400,skin+m,0],n:[0,1,0],a:2,mountOffset:m}];const t=C.weaponCapacitors(s).find(p=>p.weaponId===30);return {skin,top:t.c[1]+t.length/2};};
  // monCal80 has a turret room that reaches below its mount point: with no offset the cylinder starts at that room's floor
  const base=run(0),sunk=base.skin-base.top;assert.ok(sunk>=0&&sunk<5,'the turret room\'s depth '+sunk);
- for(const m of [3,-3]){const r=run(m),want=Math.min(r.skin,r.skin+m-sunk);near(r.top,want,0.05,'offset '+m+': the top is at the skin or the turret room\'s floor, whichever is lower');}
+ for(const m of [3,-3,10/* more than the seat's diameter (8 m): the stand-off is followed in full */]){const r=run(m),want=Math.min(r.skin,r.skin+m-sunk);near(r.top,want,0.05,'offset '+m+': the top is at the skin or the turret room\'s floor, whichever is lower');}
 });
 // Regression review 2026-12-05: the cylinder reads the skin under the seat and the seat's radius, so editing the hull or the mount fields
 // (without moving the gun) must not return the cached cylinders.
