@@ -1,5 +1,5 @@
-/* 2026-12-06 new zone model (user: an undivided design is one empty zone, 「空き区画のまま」): with no crew zone a ship carries no crew
-   and cannot fight, so the fixture ships below get a crew zone over the whole interior (crewZone), which is what an undivided design was before. */
+/* 2026-12-06 new zone model (user: an undivided design is one empty zone, 「空き区画のまま」): with no crew zone a design has no living
+   space (here: the craft's life support comes from its crew zone), so the fixture below gets a crew zone over the whole interior (crewZone), which is what an undivided design was before. */
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
