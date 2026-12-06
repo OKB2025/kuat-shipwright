@@ -316,7 +316,7 @@ const PARTS = {
   hangar: {name: '航空区画', shape: 'cube', dens: 0.05, hp: 0.4, crew: 0.4, cost: 0.4, col: [74, 88, 99], sizes: [20, 30, 45, 60, 90, 120], def: 45,
     desc: '形状を編集できる格納区画。実際のハッチへつながる飛行甲板・格納庫を通って出入りする。'},
   struct: {name: '構造物', shape: 'box', dens: 0.40, hp: 1.5, crew: 0.05, cost: 1.0, col: [201, 205, 208],
-    desc: '上部構造・船台。縦強度を担い、内部の区画を覆い隠す。'},
+    desc: '上部構造・船台。内部の区画を覆い隠す。'},
 };
 const ARMOR_MAX = {hull: 3, cit: 4};
 
@@ -2178,7 +2178,9 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
     const A2 = firstStr < 0 ? Math.min(strA[k], strA[k + 1]) : k === firstStr - 1 ? strA[firstStr] : k === lastStr ? strA[lastStr] : Math.min(strA[k], strA[k + 1]); if (A2 <= 1e-6) cut = true;
     const r = A2 / dem; if (r < worst) { worst = r; worstX = spanStart+(k + 1) * dxb; }
   }
-  const aStruct = worst === Infinity ? 1e9 : K.sigma * worst / 1000;
+  // 2026-12-05 (user「縦強度、構造維持装置、慣性制御装置は廃止で」): the hull's longitudinal strength no longer limits the acceleration.
+  // 1e9 is the value this figure always had for "no limit"; the section scan above stays only for weakAt.
+  const aStruct = 1e9; cut = false;
   const aEff = Math.min(aThrust, aStruct);
   const shieldP = Math.min(coreRate * Ds,Vsh*K.shieldW), shieldPct = area > 0 ? shieldP / area / K.shieldStd : 0;
   const launch = openA * K.launchOpen + rayA * K.launchRay;
@@ -2244,13 +2246,11 @@ function warnings(S) {
   if (S.floatFits - (S.plateFits || 0) - (S.clashFits || 0) > 0) add2('bad', `取り付け面を失った装備が ${S.floatFits - (S.plateFits || 0) - (S.clashFits || 0)} 基あります。`);
   if (S.plateFits) add2('bad', `装甲外板の上に置かれた装備が ${S.plateFits} 基あります。装甲外板には武装・装備を取り付けられません。`);
   if (S.overlap) add2('warn', `重なり合っている区画があります（${S.overlap} 区画）。`);
-  if (S.cutSection) add2('bad', '縦強度の断面評価で支持断面が不足しています。縦強度による加速制限を確認してください。');
   if (S.Vgen > 0 && S.coreRate < 0.999) add2('warn', `生命維持・シールド・機関への給電が不足しています（稼働率 ${Math.round(S.coreRate * 100)}%）。`);
   // 2026-11-29 shield redesign (user「小さいとどれだけ排熱装置を搭載しても間に合わなく自爆する」): the heat of one refill. 2026-12-04 E-13 it is
   // judged by the battle's rule once the heat figures are known (shieldRefillHeatStats, a stage of computeStats).
   if (S.shieldCapacity > 0 && S.Vsh > 0) {}
   else if(S.Vgen>0&&S.rc<.999)add2('info',`兵装の充電速度は機械的な最大連射の ${Math.round(S.rc*100)}%。余剰電力に応じて再充電します。`);
-  if (S.structLimited && S.ventEng > 0) add2('warn', `縦強度が推力に耐えられず、加速を ${Math.round(S.aStruct / Math.max(1e-9, S.aThrust) * 100)}% に抑えています。構造物を足すか質量を削ってください。`);
   if (S.Vsh <= 0) add2('warn', 'シールド発生器がありません。'); else if (S.shieldPct < (S.shieldTarget||1)*.999) add2('warn', `シールドが目標強度の ${Math.round(S.shieldPct/(S.shieldTarget||1)*100)}% です。発生器の容量と給電を確認してください。`);
   if (S.Vhyp <= 0) add2('info', 'ハイパードライブがありません（星系内専用艦）。'); else if (!S.jumpOK) add2('warn', '跳躍に必要な電力が足りません。');
   if (S.genExpFrac > 0.02) add2(S.armorCit > 0 ? 'info' : 'warn', `ジェネレーターの表面の ${Math.round(S.genExpFrac * 100)}% が露出しています。構造物で覆うか集中防御で守れます。`);
@@ -2513,6 +2513,23 @@ PARTS.localShield.catalogHidden=PARTS.localShield.retired=true;/* 2026-12-05 mer
 addComp('localField','局点シールド発生器','cyl',0.5,[82,192,164],'support','艦の一部だけを球形のシールドで覆う発生器（2026-11-29）。主シールドを抜けた砲火のうち、球の内に当たるものを受けます。容量は固定で、戦闘中は散逸の分しか回復しません。センサードームと結んだものは、ドームが壊れると失われます。',{def:30,crit:true,ratio:2});
 addComp('inertial','慣性制御装置','cyl',0.4,[134,158,211],'support','艦の質量に応じた慣性制御能力。足りない場合は警告します。',{def:44});
 addComp('integrity','構造維持装置','cube',0.45,[127,156,177],'support','構造維持フィールドを支える装置。艦体規模との適合を確認できます。',{def:36});
+// 2026-12-06 (user「『廃止部品』という名前の置き換え用部品を作って。特に機能無し。読み込み時のエラーをなくす」): the stand-in a saved design gets
+// for a part whose kind is abolished (the inertial and integrity devices) or is not known to this version. It keeps the id, place
+// and size, so links, groups and placements that name the part still resolve. It does nothing: no mass, price, crew, power or heat.
+// It is not in the list of parts to place; the designer deletes it or replaces it.
+addComp('obsolete','廃止部品','cube',0,[120,120,128],'support','廃止された部品の置き換えです。働きはありません。削除するか、別の部品に置き換えてください。',{def:36,crew:0,cost:0,hp:.1,min:.05,catalogHidden:true});
+const OBSOLETE_PART='obsolete';
+// The stand-in is a box. A part that was a box (a room, or a box kind saved with its side) keeps exactly that box, so it is fitted
+// and clipped as before. A part that was a cylinder or a sphere becomes the box inscribed in it (side = diameter / sqrt 2 across
+// the axis, the full length along an axis-aligned axis; a cube inside the sphere otherwise), so the stand-in never reaches outside
+// the shape it replaces and cannot start a new interference. Fields that only meant something to the old kind are dropped.
+function obsoleteStandIn(p,oldName){const q={...p,k:OBSOLETE_PART},d=Number.isFinite(p?.d)&&p.d>0?p.d:PARTS.obsolete.def,old=PARTS[p?.k];
+ q.d=d;if(!(Array.isArray(p?.room)&&p.room.length===3)&&old?.shape!=='cube'){
+  const len=Number.isFinite(p?.length)&&p.length>0?p.length:old?.shape==='cyl'?d*(old.ratio||1):0,a=Array.isArray(p?.dir)?p.dir.map(v=>Math.abs(+v||0)):[1,0,0],ax=a.findIndex(v=>v>.999),side=d/Math.SQRT2;
+  if(len>0&&ax>=0){q.room=[side,side,side];q.room[ax]=len;}else{const c=(len>0?Math.min(len,d):d)/Math.sqrt(3);q.room=[c,c,c];}
+  q.autoFit=false;/* it stays where the old shape was */}
+ for(const key of ['length','dir','form','s','taper','angles','reactor','seats','suit','airRole','equipmentId','skinAsset','skinSize','hullData','hullClipped'])delete q[key];
+ if(!q.label||q.label===oldName)q.label=oldName?`廃止部品（旧：${oldName}）`:'廃止部品';return q;}
 // 2026-11-24 (user「今の艦艇に搭載してるリパルサーリフトを『重力制御装置』」): the ship's lift is its gravity control. The saved key stays 'repulsor'.
 addComp('repulsor','重力制御装置','cyl',0.35,[112,199,202],'support','艦内に1Gを合成し、艦を重力に抗して支える重力制御装置。支えられる質量は容積で決まり、艦の質量ぶんを積みます。合成した重力の起点は空間にしばらく残るため、動く艦は後ろへ引かれます（重い艦ほど少し強く減速する運動抵抗）。浮揚と接地の支持能力、給電をそれぞれ点検します。',{def:40});
 addComp('service','航空整備・補給区画','cube',0.1,[79,140,162],'air','航空機の整備・補給能力を確保します。格納庫とは別に空間を使います。',{def:60});
@@ -2612,7 +2629,8 @@ function repulsorliftOf(totalMass){const total=Math.max(0,+totalMass||0),volume=
 // A feed room (a box) becomes a hypermatter tank of its own box, so the stored volume is the silos' and feed rooms' together.
 // A label that is only a retired default name is dropped so the new name shows (only in a design that still needs converting). The counts go to s.consolidatedParts (the
 // editor's load note). Kinds with no successor (scanner, the bridge pods) are removed by the same pass (removed).
-const CONSOLIDATED_PARTS=Object.freeze({aux:'gen',pump:'fuel',localShield:'shield',targetComputer:'firecontrol',service:'hangar'});
+const CONSOLIDATED_PARTS=Object.freeze({aux:'gen',pump:'fuel',localShield:'shield',targetComputer:'firecontrol',service:'hangar',inertial:'obsolete',integrity:'obsolete'});
+const ABOLISHED_ACCEL_PARTS=new Set(['inertial','integrity']);/* 2026-12-05 (user「縦強度、構造維持装置、慣性制御装置は廃止で」) */
 const CONSOLIDATED_REMOVED=new Set(['scanner']);
 const CONSOLIDATED_REMOVED_FITS=new Set(['podBridge','podAir','podHangar','podCombat','winBridge','winAir','winHangar','winCombat']);
 const RETIRED_DEFAULT_NAMES=Object.freeze({gen:['主反応炉','ジェネレーター','補助反応炉'],fuel:['反応物サイロ','反応物供給設備'],shield:['広域シールド発生器','局所シールド発生器'],command:['無窓式指揮室'],firecontrol:['照準コンピューター'],hangar:['航空区画','航空整備・補給区画']});
@@ -2621,7 +2639,7 @@ function migrateConsolidatedParts(o){
  const counts={},removed=new Set(o.parts.filter(p=>CONSOLIDATED_REMOVED.has(p?.k)).map(p=>p.id)),removedFits=new Set((Array.isArray(o.fits)?o.fits:[]).filter(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k)).map(f=>f.id)),
   port=x=>typeof x==='string'&&(/^p\d+$/.test(x)&&removed.has(+x.slice(1))||/^f\d+$/.test(x)&&removedFits.has(+x.slice(1)))/* a link to a removed part ('p<id>') or a removed pod ('f<id>') goes with it (regression review 2026-12-05) */;
  if(Array.isArray(o.fits)&&o.fits.some(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k))){const pods=o.fits.filter(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k)).length;counts.pods=pods;o={...o,fits:o.fits.filter(f=>!CONSOLIDATED_REMOVED_FITS.has(f?.k))};}
- const convert=(p,count)=>{const to=CONSOLIDATED_PARTS[p?.k],q={...p};if(to){if(count)counts[p.k]=(counts[p.k]||0)+1;q.k=to;
+ const convert=(p,count)=>{const to=CONSOLIDATED_PARTS[p?.k];if(to===OBSOLETE_PART){if(count)counts[p.k]=(counts[p.k]||0)+1;return obsoleteStandIn(p,PARTS[p.k]?.name);}const q={...p};if(to){if(count)counts[p.k]=(counts[p.k]||0)+1;q.k=to;
    if(p.k==='pump'&&!(Array.isArray(p.room)&&p.room.length===3)){const d=Number.isFinite(p.d)&&p.d>0?p.d:PARTS.pump.def;q.room=[d,d,d];}
    if(p.k==='aux')q.hullClipped=true/* an auxiliary reactor was clipped to the hull (INTERNAL_PARTS); the reactor it becomes keeps that (isInternal), so its saved volume and the ship's bounds stay */;}
   if(RETIRED_DEFAULT_NAMES[q.k]?.includes(q.label))delete q.label;return q;};
@@ -2630,6 +2648,14 @@ function migrateConsolidatedParts(o){
  const parts=o.parts.filter(p=>{if(!CONSOLIDATED_REMOVED.has(p?.k))return true;counts[p.k]=(counts[p.k]||0)+1;return false;}).map(p=>{
   const q=convert(p,true),g=p?.placement?.requestedGeometry;if(g&&typeof g==='object'&&g.k===p.k&&(q.k!==p.k||q.label!==p.label))q.placement={...p.placement,requestedGeometry:convert(g,false)};return q;});
  const out={...o,parts};if((removed.size||removedFits.size)&&Array.isArray(o.links))out.links=o.links.filter(l=>!port(l?.from)&&!port(l?.to));if(Object.keys(counts).length)out._consolidated=counts;return out;
+}
+// 2026-12-06 a part of a kind this version does not know becomes the stand-in 「廃止部品」 instead of vanishing: its id stays for the
+// links, groups and placements that name it. Kinds with their own load rule (the v19 rooms, vehicle bays, power cells) are left to it.
+const LOAD_RULE_KINDS=new Set(['vehicle','battery','habitat','repulsor','landingGear','scanner']);
+function migrateUnknownParts(o){
+ const hit=p=>p&&typeof p==='object'&&typeof p.k==='string'&&!Object.hasOwn(PARTS,p.k)&&!RETIRED_PARTS.has(p.k)&&!LOAD_RULE_KINDS.has(p.k);
+ if(!o||!Array.isArray(o.parts)||!o.parts.some(hit))return o;
+ const n=o.parts.filter(hit).length;return {...o,parts:o.parts.map(p=>{if(!hit(p))return p;const q=obsoleteStandIn(p,''),g=p.placement?.requestedGeometry;if(g&&typeof g==='object'&&g.k===p.k)q.placement={...p.placement,requestedGeometry:obsoleteStandIn(g,'')};return q;}),_consolidated:{...(o._consolidated||{}),unknown:n}};
 }
 function migrateRetiredRepulsorlift(o){
  if(!o||!Array.isArray(o.parts)||!o.parts.some(p=>p?.k==='repulsor'||p?.k==='landingGear'))return o;
@@ -2656,7 +2682,7 @@ Object.assign(PARTS.navComputer,{group:'command'});
 // the habitation compartment, added on 2026-11-03 for the equipment faces' habitation share, was left in the parts list when those
 // faces were retired (2026-11-05). It is retired like the crew quarters (v19): not offered, and a placed one is dropped on load.
 // The definition stays only for the old equipment faces' compatibility layout (surfacePatch rooms).
-PARTS.habitat.catalogHidden=true;PARTS.repulsor.catalogHidden=PARTS.repulsor.retired=true;PARTS.landingGear.catalogHidden=PARTS.landingGear.retired=true;/* 2026-11-26 no longer parts (REPULSORLIFT); the entries stay for the labels of old saves until they are taken out on load */
+PARTS.habitat.catalogHidden=true;PARTS.inertial.catalogHidden=PARTS.inertial.retired=true;PARTS.integrity.catalogHidden=PARTS.integrity.retired=true;/* 2026-12-05 abolished; a saved one is taken out on load (migrateConsolidatedParts) */PARTS.repulsor.catalogHidden=PARTS.repulsor.retired=true;PARTS.landingGear.catalogHidden=PARTS.landingGear.retired=true;/* 2026-11-26 no longer parts (REPULSORLIFT); the entries stay for the labels of old saves until they are taken out on load */
 PARTS.targetComputer.catalogHidden=PARTS.targetComputer.retired=true;/* 2026-12-05 merged into the fire-control device (migrateConsolidatedParts) */
 Object.assign(CRAFT_PART_SIZE,{firecontrol:[.05,30,.26],command:[.05,30,.5]});/* 2026-12-05 decision 12: the merged fire-control device and the command post fit an aircraft too (the targeting computer's sizes) */
 addComp('engineCore','内蔵推進機関','cyl',1.1,[87,164,205],'power','反応炉の電力を受け取り、独立した動力伝達路を通じて一つ以上のノズルを駆動する内蔵機関。入力容量は実寸と機関等級で決まります。',{def:8,min:.1,max:4000,ratio:2,crew:.2,cost:1,hp:1});
@@ -3157,11 +3183,11 @@ function engineeringStats(ship,S){
   S.fuelVolume=v('fuel');S.fuelHours=0;
   // 2026-12-05 no feed limit (P-1): 1 with a hypermatter tank, 0 without; the ratio already sets the reactor output (reactorPower).
   S.supplyRatio=reactantSupplyRatio(ship,id=>!!info[id]?.overlap)/* physics review F10: the tanks S.fuelVolume counts */;
-  S.fieldGain=craftFieldGain(Math.max(.001,S.dims?.[0]||0));S.inertialSupport=v('inertial')*120*S.fieldGain;S.integritySupport=v('integrity')*180*S.fieldGain;S.repulsorlift=repulsorliftOf(S.mass);S.repulsorSupport=S.repulsorlift.support/* 2026-11-26 no part: carried for the design's mass (REPULSORLIFT) */;
+  S.fieldGain=craftFieldGain(Math.max(.001,S.dims?.[0]||0));/* 2026-12-05 the inertial and integrity devices are abolished: no support figure, no factor on the acceleration */S.repulsorlift=repulsorliftOf(S.mass);S.repulsorSupport=S.repulsorlift.support/* 2026-11-26 no part: carried for the design's mass (REPULSORLIFT) */;
   S.crewCapacity=0;S.troopCapacity=0;S.vehicleCapacity=(S.aviation?.vehicles||[]).reduce((n,r)=>n+r.embarked,0);S.vehicleSizeCapacity=(S.aviation?.vehicleSize||0)+(S.aviation?.freeSize||0);S.cargoCapacity=v('cargo')*.4;S.serviceCapacity=Math.floor((v('hangar')+v('service'))/1500)/* 2026-12-05 P-7 A: the hangar's volume serves too */;
   S.airControl=Object.values(S.commandInfo).filter(c=>c.role==='air'&&c.ratio>=.5).length;S.hangarControl=Object.values(S.commandInfo).filter(c=>c.role==='hangar'&&c.ratio>=.5).length;
   // Field-strength gain is a common game coefficient, not a class-name override.
-  S.bareStructAccel=S.aStruct;S.aStruct*=1+12*Math.min(1,S.integritySupport/Math.max(1,S.mass));S.structLimited=S.aStruct<S.aThrust;S.aEff=Math.min(S.aThrust,S.aStruct)*Math.min(1,S.inertialSupport/Math.max(1,S.mass));S.accelG=S.aEff/G0;S.structG=S.aStruct/G0;S.MGLT=Math.round(S.accelG/30);
+  S.bareStructAccel=S.aStruct;S.structLimited=S.aStruct<S.aThrust;S.aEff=S.aThrust;S.accelG=S.aEff/G0;S.structG=S.aStruct/G0;S.MGLT=Math.round(S.accelG/30);
   S.supportVolumes=volumes;
   S.warnings=warnings(S).filter(w=>!w.text.startsWith('居住区画'));
   if(S.engineShaftBroken)S.warnings.push({lv:'bad',code:'drive-path-blocked',text:`機関からノズルへの動力伝達路を確保できない経路が ${S.engineShaftBroken} 本あります。`});
@@ -3177,8 +3203,6 @@ function engineeringStats(ship,S){
   if(S.Vgen>0&&!S.fuelVolume)S.warnings.push({lv:'bad',code:'reactant-supply',text:'ハイパーマター貯蔵庫がありません。燃料が無いため反応炉は動きません。',targets:[{tab:'mod',group:PARTS.fuel.group,part:'fuel'}]});
   // Troop space is known once the free volume is (layoutStats); vehicles use their bays.
   S.ground=groundStatus(ship,S);
-  if(S.inertialSupport<S.mass)S.warnings.push({lv:'warn',text:'慣性制御装置の対応質量が不足しています。'});
-  if(S.integritySupport<S.mass)S.warnings.push({lv:'warn',text:'構造維持装置の対応質量が不足しています。'});
   if(S.slots>S.serviceCapacity)S.warnings.push({lv:'warn',text:`航空整備能力 ${S.serviceCapacity} 機分／搭載 ${Math.floor(S.slots)} 機。`});
   if(S.slots>0&&!real.some(p=>p.k==='command'))S.warnings.push({lv:'info',code:'air-command-post',text:'指揮所を置くと、その容積に応じて同時に管制できる艦載機の中隊が増えます。'});
   S.propulsion=propulsionProfile(ship,S);S.ratedThrustN=S.propulsion.ratedThrustN;S.ratedAccelMps2=S.propulsion.ratedAccelMps2;S.maximumAccelMps2=S.propulsion.accelerationLimitMps2;
@@ -5044,7 +5068,7 @@ function deserialize(o,internalOptions=null){
   // command post until the designer places another (it is not turned into the Imperial bridge, which is several times its size).
   {const RETIRED_VEN=new Set(['ven_bridge_port','ven_bridge_stbd','venAirBridge','venNavBridge']),hit=p=>RETIRED_VEN.has(p?.skinAsset)||RETIRED_VEN.has(p?.equipmentId);
    if(Array.isArray(o?.parts)&&o.parts.some(hit))o={...o,parts:o.parts.map(p=>{if(!hit(p))return p;const q={...p,form:'box'};delete q.skinAsset;delete q.equipmentId;return q;})};}
-  o=migrateConsolidatedParts(o);o=migrateRetiredRepulsorlift(o);o=migrateRetiredHabitatRefs(migrateRetiredRadiators(migratePropulsionDistribution(migrateWeaponDesign(migrateAeroParts(migrateExternalDissipators(o))))));
+  o=migrateConsolidatedParts(o);o=migrateUnknownParts(o);o=migrateRetiredRepulsorlift(o);o=migrateRetiredHabitatRefs(migrateRetiredRadiators(migratePropulsionDistribution(migrateWeaponDesign(migrateAeroParts(migrateExternalDissipators(o))))));
   const s=v3Deserialize(o),finite=(v,lo,hi,d)=>Number.isFinite(v)?clamp(v,lo,hi):d;
   // 2026-11-24 an angle outside ±180 is the same pose turned once more, so it wraps rather than clamps (the user's BTL-A4 remodel
   // stores ring braces at roll 225 and 315, which the clamp turned to 180).
@@ -5254,7 +5278,7 @@ function ellipsoidTriangles(p){
 // by the hull and structural envelope. External machinery and fittings stay free.
 // Placement is a property of each kind; saved positions are never moved.
 function partPlacementMode(p){const k=typeof p==='string'?p:p?.k;return isShapeKind(k)||['engine','sensor','scanner'].includes(k)||Object.hasOwn(SUPERWEAPONS,k)?'outside':'inside';}
-const INTERNAL_PARTS=new Set(['aux','hyper','fuel','pump','battery','powerBus','engineCore','hangar','inertial','integrity','repulsor','cargo','service','habitat','command','firecontrol','automation','cockpit','bombBay',...CRAFT_SYSTEM_KEYS]);
+const INTERNAL_PARTS=new Set(['obsolete',/* 2026-12-06 the stand-in sits inside the hull as the parts it replaces did */'aux','hyper','fuel','pump','battery','powerBus','engineCore','hangar','inertial','integrity','repulsor','cargo','service','habitat','command','firecontrol','automation','cockpit','bombBay',...CRAFT_SYSTEM_KEYS]);
 function isInternal(p){return !p._surfaceAdapter&&(INTERNAL_PARTS.has(p.k)||p.k==='gen'&&p.hullClipped===true/* 2026-12-05 a reactor converted from an auxiliary one (migrateConsolidatedParts) */||['shield','localShield'].includes(p.k)&&p.placement?.hostId!=null);}
 function inPart(p,q){if(p._zone)return p._zone.contains(q);if(p._surfaceAdapter)return surfaceAdapterContains(p,q);if(p._clip?.explicitPlacement)return interiorMeshContains(p._clip,q);return p._packing?packingContains(p,q):unclippedInPart(p,q)&&(explicitInteriorPlacement(p)||!p._envelope||!isInternal(p)||insideOriginalEnvelope(p._envelope,q));}
 function partVolume(p){if(p._zone)return p._zone.volume;if(isHullStructure(p))return hullStructureGeometry(p._solidCutShip,p).volume;if(p._surfaceAdapter)return p._surfaceAdapter.volume;return p._packing?p._packing.volume:p._clip?p._clip.volume:unclippedPartVolume(p);}
@@ -6349,7 +6373,7 @@ function resolvePropulsion(requests,actualInputs={},massKg){
 function propulsionProfile(ship,S={}){
  if(ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION)return propulsionProfile(surfaceWorkingShip(ship),S);
  const massKg=Number.isFinite(S.mass)&&S.mass>0?S.mass*1000:0,parts=ship?.parts||[],paths=engineMachineryPaths(ship),electrical=engineTransmission(ship),drive=engineDriveRoutes(ship),mods=fleetModules(ship,S),cores=propulsionOwners(ship).map(p=>{const spec=resolveEngineSpec(p,ship,massKg),source=parts.find(r=>isReactor(r)&&r.id===spec.reactorId),body=paths.find(r=>r.nozzle===p.id),moduleIndex=mods.findIndex(m=>m.part===p.id),machineryModuleIndex=p.k==='engineCore'?moduleIndex:mods.findIndex(m=>m.part===-p.id),feed=electrical.cores?.[p.id]||electrical.engines[p.id],available=spec.valid&&!!source&&!(S.info?.[p.id]?.overlap||S.info?.[p.id]?.detached)&&!(S.info?.[source?.id]?.overlap||S.info?.[source?.id]?.detached)&&!(S.info?.[body?.id]?.overlap||S.info?.[body?.id]?.detached);return {...spec,moduleIndex,machineryModuleIndex,available:available&&feed?.connected===true,connected:feed?.connected===true,outletAvailable:true,pathCapacityW:Math.min(spec.maxInputW,feed?.capacityW||0),transmissionRouteIds:feed?.routeIds||[]};}),byCore=new Map(cores.map(c=>[c.id,c])),engines=parts.filter(p=>p.k==='engine').map(p=>{const spec=resolveEngineSpec(p,ship,massKg),core=byCore.get(spec.machineryId),route=drive.routes.find(r=>r.nozzleId===p.id),integrated=integratedEngine(p),moduleIndex=mods.findIndex(m=>m.part===p.id),shaftModuleIndices=route?.partId!=null?[mods.findIndex(m=>m.part===route.partId)].filter(i=>i>=0):[],available=!!core&&core.valid&&engineVented(ship,p)&&!(S.info?.[p.id]?.overlap||S.info?.[p.id]?.detached)&&(integrated?integratedEngineContact(p,ship):route?.ok===true),shaftCapacityW=integrated?nozzleShaftCapacity(p):route?.capacityW||0;return {...spec,moduleIndex,coreModuleIndex:core?.moduleIndex??-1,machineryModuleIndex:core?.machineryModuleIndex??-1,shaftModuleIndices,nozzleShaftCapacityW:nozzleShaftCapacity(p),shaftCapacityW,ratedShaftCapacityW:integrated?shaftCapacityW:route?.requestedCapacityW||0,shaftRouteId:route?.id||null,available,connected:!!core?.connected&&(integrated||route?.ok===true),outletAvailable:engineVented(ship,p),pathCapacityW:core?.pathCapacityW||0};});
- const ratedThrustN=cores.reduce((n,c)=>n+c.ratedThrustN,0),ratedAccelMps2=massKg>0?ratedThrustN/massKg:0,inertialFactor=S.inertialSupport==null?1:clamp(S.inertialSupport/Math.max(1,S.mass),0,1),structuralAccelerationLimitMps2=Number.isFinite(S.aStruct)?Math.max(0,S.aStruct):1e9,accelerationLimitMps2=Math.min(structuralAccelerationLimitMps2,ratedAccelMps2)*inertialFactor;
+ const ratedThrustN=cores.reduce((n,c)=>n+c.ratedThrustN,0),ratedAccelMps2=massKg>0?ratedThrustN/massKg:0,inertialFactor=1,structuralAccelerationLimitMps2=1e9/* 2026-12-05 abolished: no structural limit, no inertial factor (the fields stay so a stored profile reads the same) */,accelerationLimitMps2=ratedAccelMps2;
  const raw={version:PROPULSION_MODEL_VERSION,inputModelVersion:ENGINE_INPUT_MODEL_VERSION,architectureVersion:2,cores,engines,massKg,ratedThrustN,ratedAccelMps2,structuralAccelerationLimitMps2,inertialFactor,accelerationLimitMps2};return reactorSupplyProfile({modules:mods,grid:{P:S.power||0,domains:powerDomainProfile(ship,S,mods),powerPaths:electrical.powerLinks||[]},propulsion:raw},true).propulsion;
 }
 function nozzleThrust(p){return resolveEngineSpec(p).ratedThrustN;}
@@ -10476,7 +10500,7 @@ function installCraftSystems(ship,recipe){
 // Rebuild only the stock constructor's engineering. Saved and edited ships are
 // never passed through this routine. Every rating below belongs to installed
 // finite machinery; derived mass, thrust and power remain solver results.
-function shipRefitMeasure(ship){return withFrozenStructures(()=>{const work=surfaceWorkingShip(ship),old=work._lockedCache;work._lockedCache=cache(work);work._boundsPass={};try{const S=baseComputeStats(work,{engineeringOnly:true}),field=craftFieldGain(Math.max(.001,S.dims?.[0]||0)),volume=k=>work.parts.filter(p=>p.k===k&&!S.info?.[p.id]?.overlap).reduce((n,p)=>n+partVolume(p),0);S.inertialSupport=volume('inertial')*120*field;S.integritySupport=volume('integrity')*180*field;S.bareStructAccel=S.aStruct;S.aStruct*=1+12*Math.min(1,S.integritySupport/Math.max(1,S.mass));S.structG=S.aStruct/G0;return S;}finally{delete work._boundsPass;if(old)work._lockedCache=old;else delete work._lockedCache;}});}
+function shipRefitMeasure(ship){return withFrozenStructures(()=>{const work=surfaceWorkingShip(ship),old=work._lockedCache;work._lockedCache=cache(work);work._boundsPass={};try{const S=baseComputeStats(work,{engineeringOnly:true}),field=craftFieldGain(Math.max(.001,S.dims?.[0]||0)),volume=k=>work.parts.filter(p=>p.k===k&&!S.info?.[p.id]?.overlap).reduce((n,p)=>n+partVolume(p),0);S.inertialSupport=S.integritySupport=Infinity/* 2026-12-05 abolished: the refit never finds them short and adds none */;S.bareStructAccel=S.aStruct;S.structG=S.aStruct/G0;return S;}finally{delete work._boundsPass;if(old)work._lockedCache=old;else delete work._lockedCache;}});}
 function shipRefitAnchors(ship,fine=false){
  const b=shipBounds(ship),out=[],put=q=>{if(q.every(Number.isFinite)&&insideOriginalEnvelope(ship,q))out.push(q.slice());};
  if(fine)/* 2026-11-20 the lifts go in the hull proper only: a thin hull has few of the coarse points in it */for(let x=1;x<24;x++)for(let y=1;y<12;y++)for(let z=1;z<12;z++)put([lerp(b[0],b[3],x/24),lerp(b[1],b[4],y/12),lerp(b[2],b[5],z/12)]);
@@ -10502,7 +10526,7 @@ const shipHasHullProper=ship=>ship.hullStructureVersion===1?ship.parts.some(isHu
 // A hull proper too small for the lifts (Heraklon: the hull structure is 5% of the ship's structures) takes what fits; the rest
 // goes into the other structures (ship._liftAnywhere, set while the ship is built).
 const liftRoomBad=(info,p,ship)=>!!info?.[p.id]?.overlap||(!ship||shipHasHullProper(ship)&&!ship._liftAnywhere)&&(info?.[p.id]?.inHull??1)<.999;
-function shipRefitAddVolume(ship,k,volume,label,extraRounds=0){
+function shipRefitAddVolume(ship,k,volume,label,extraRounds=0){if(ABOLISHED_ACCEL_PARTS.has(k))return [];
  if(!(volume>1e-6))return [];
  if(['aux','pump','integrity','hdis','inertial','repulsor'].includes(k)){
   /* 2026-11-23 (user: 「内部区画が無理に分割されすぎてて重くなってるものが散見される。入り込むのであれば各区画は基本一まとめにして」)
@@ -15158,7 +15182,7 @@ function referenceSpeedProfile(profile,key){
 // v12: assembled dimensions and separate face-editable structures change physical profiles.
 // Physical nozzle foundations now contribute their real material and thermal
 // mass. Saved combat figures need rebuilding without changing engine ratings.
-const FLEET_PROFILE_VERSION=55;/* 55 (2026-12-05): the manoeuvring thrusters' electricity is carried apart (grid.attitude) and drawn only while the ship turns. */
+const FLEET_PROFILE_VERSION=56;/* 56 (2026-12-06): the longitudinal strength and the inertial factor no longer limit the acceleration (abolished). 55 (2026-12-05): the manoeuvring thrusters' electricity is carried apart (grid.attitude) and drawn only while the ship turns. */
 /* 54 (2026-12-05, parts consolidation phase C, P-14/P-16): the interior is divided into zones (ship.zones); a crew zone gives the life support of the people it houses on every design. *//* 53 (2026-12-05, parts consolidation phase B, P-10): one rule for ships and craft — seats count as crew on every design, lasers take the small-craft yield formula and 4 shots a second, no 6.5x cap on shield return, one turning energy loss, craft below 60 m. (The two aiming formulas stay: docs/parts-consolidation-2026-12-05.md.) *//* 52 (2026-12-05, user「1入れない」「3球体砲は区画を作らない」): the heat capacity leaves out what the tanks hold; a ball turret has no room inside. */
 ///* 51 (2026-12-05, user「そこまで大きくない砲には内部区画は必要ないのでは？」): a single turbolaser or ion cannon under 2.5 TT a volley has no room inside (its mass and occupied volume go). */
 /* 50 (2026-12-05, user「貯蔵庫は搭載ガス分の重量が発生するようにして」「充電区画は箱は廃止…円筒状の区画」): tanks weigh their contents (22.59 t/m³), the room under a gun is a cylinder, and the strategic map's guns spend gas; saved profiles are recomputed. */
@@ -18063,7 +18087,7 @@ function structFrame(p){
 // Only editable input is public; the fitted solid is a reproducible cache.
 const PLACEMENT_MODEL_VERSION=1;
 const PLACEMENT_TOLERANCES=Object.freeze({coordinate:1e-6,relativeCoordinate:3e-7,volumeRelative:1e-3,contactAreaRelative:1e-10,minThicknessRelative:1e-5});
-const PLACEMENT_FLEXIBLE_KINDS=new Set(['hangar','cargo','service','habitat','fuel','pump','hdis','inertial','integrity']);
+const PLACEMENT_FLEXIBLE_KINDS=new Set(['obsolete','hangar','cargo','service','habitat','fuel','pump','hdis','inertial','integrity']);
 // Shields authored by the former exterior catalogue retain that attachment
 // while every new shield request and UI classification uses the interior.
 function legacyExteriorShieldAttachment(p){return ['shield','localShield'].includes(p?.k)&&p.placement?.mode==='direct'&&p.placement.parentStructureId!=null&&p.placement.hostId==null;}
@@ -18078,7 +18102,7 @@ function placementCapability(value){
 }
 function initializePlacementCapabilities(){if(PARTS.vls)PARTS.vls.catalogHidden=true;for(const [k,d] of Object.entries(PARTS)){
  const structure=isShapeKind(k),outside=structure||['engine','sensor','scanner','sbeam','hion','slaser'].includes(k),deformable=!outside&&PLACEMENT_FLEXIBLE_KINDS.has(k);
- d.placement=Object.freeze({space:outside?'exterior':'interior',kind:structure?'structure':['engine','engineCore'].includes(k)?'propulsion':['sbeam','hion'].includes(k)?'weapon':['sensor','scanner','command','firecontrol','targetComputer','navComputer'].includes(k)?'command':deformable?'compartment':'equipment',deformable,allowedModes:Object.freeze(structure?['horizontal','vertical','surface']:deformable?['clip','preserve-volume']:['direct'])});
+ d.placement=Object.freeze({space:outside?'exterior':'interior',kind:structure?'structure':['engine','engineCore'].includes(k)?'propulsion':['sbeam','hion'].includes(k)?'weapon':['sensor','scanner','command','firecontrol','targetComputer','navComputer'].includes(k)?'command':deformable?'compartment':'equipment',deformable,allowedModes:Object.freeze(structure?['horizontal','vertical','surface']:k==='obsolete'?['clip','preserve-volume','direct']/* 2026-12-06 the stand-in keeps whatever interior placement record the part it replaces was saved with */:deformable?['clip','preserve-volume']:['direct'])});
 }
 for(const d of Object.values(FITS))d.placement=Object.freeze({space:'exterior',kind:d.cat==='w'?'weapon':'command',deformable:false,allowedModes:Object.freeze(['direct'])});}
 function placementShape(p){const q=publicCopyOf(p);delete q.engineMountSupport;delete q.placement;delete q.tw;delete q.vt;return q;}
@@ -22330,7 +22354,7 @@ function heatStats(ship,S){
  const short=(e,label,lv,tail)=>{const t=e.over.length?e.over[0].t:e.limitSeconds,base=`${label}で廃熱 ${heatPowerText(e.gen)} に対し変換 ${heatPowerText(e.out)}、不足 ${heatPowerText(e.shortfallW)}（最短 ${f(t)} で出力制限）。`;
   if(e.pathLimited)return warn(lv,base+'変換能力は足りています。熱輸送路を足してください。');
   const power=e.addConverterW>Math.max(0,e.supplyW-e.drawW)*(1+1e-9)?`その消費電力 ${heatPowerText(e.addConverterW)} は反応炉の余力 ${heatPowerText(Math.max(0,e.supplyW-e.drawW))} を超え、推進・武装の出力が削られます。`:`その消費電力は ${heatPowerText(e.addConverterW)} です。`;
-  warn(lv,base+`熱エネルギー変換装置を約 ${e.addConverterM3<10?e.addConverterM3.toPrecision(2):Math.ceil(e.addConverterM3).toLocaleString('ja-JP')} m³ 追加すると解消します。`+power+tail);};
+  warn(lv,base+`排熱区画の熱エネルギー変換装置を約 ${e.addConverterM3<10?e.addConverterM3.toPrecision(2):Math.ceil(e.addConverterM3).toLocaleString('ja-JP')} m³ 追加すると解消します。`+power+tail);};
  if(c.shortfallW>0)short(c,'戦闘負荷','warn','');
  else if(m.shortfallW>0)short(m,'最大出力','info','追加しない場合は熱の危険を受け入れた運用になります。');
  if(c.converterRequestedW>0&&c.converterW<c.converterRequestedW*.99)warn('warn',`戦闘負荷で熱エネルギー変換装置への給電が ${heatPowerText(c.converterRequestedW-c.converterW)} 不足し、その分の熱を変換できません。`);
@@ -23324,7 +23348,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
-  ZONE_ONLY_PARTS, MOTION_RESISTANCE_VERSION, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
+  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, MOTION_RESISTANCE_VERSION, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,

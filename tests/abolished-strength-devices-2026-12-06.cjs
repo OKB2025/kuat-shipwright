@@ -1,0 +1,60 @@
+// 2026-12-05/06 user「縦強度、構造維持装置、慣性制御装置は廃止で」「『廃止部品』という名前の置き換え用部品を作って。特に機能無し。読み込み時のエラーをなくす」.
+// The longitudinal strength, the integrity device and the inertial device no longer exist as rules or parts to place. A saved
+// part of an abolished kind, or of a kind this version does not know, loads as the stand-in 「廃止部品」: same id and place, a box
+// that stays inside the old shape, no mass, price, crew or power.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
+const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');
+const base=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Abolition fixture');s.parts=[{id:1,k:'gen',c:[200,0,0],d:20},{id:2,k:'fuel',c:[200,0,30],d:5},{id:3,k:'engineCore',c:[40,0,0],d:20}];s.nextId=4;return s;};
+const saved=extra=>{const o=JSON.parse(JSON.stringify(C.serialize(base())));o.parts.push(...extra);return o;};
+const near=(a,b,m)=>assert.ok(Math.abs(a-b)<=Math.max(1,Math.abs(b))*1e-9,`${m}: ${a} != ${b}`);
+
+test('no structural limit and no inertial factor: the acceleration is the thrust\'s',()=>{
+ const S=C.computeStats(base());
+ assert.equal(S.aStruct,1e9);assert.equal(S.structLimited,false);assert.equal(!!S.cutSection,false);near(S.aEff,S.aThrust,'aEff');
+ assert.equal(S.inertialSupport,undefined);assert.equal(S.integritySupport,undefined);
+ assert.ok(!S.warnings.some(w=>/縦強度|慣性制御装置|構造維持装置/.test(w.text)),JSON.stringify(S.warnings.map(w=>w.text.slice(0,30))));
+ const P=C.propulsionProfile(base(),S);near(P.inertialFactor,1,'factor');near(P.accelerationLimitMps2,P.ratedAccelMps2,'limit');
+});
+
+test('the two devices are not offered and the stand-in is not offered either',()=>{
+ for(const k of ['inertial','integrity']){assert.equal(C.PARTS[k].catalogHidden,true,k);assert.equal(C.PARTS[k].retired,true,k);}
+ assert.equal(C.PARTS.obsolete.name,'廃止部品');assert.equal(C.PARTS.obsolete.catalogHidden,true);assert.equal(C.PARTS.obsolete.dens,0);assert.equal(C.PARTS.obsolete.cost,0);assert.equal(C.PARTS.obsolete.crew,0);
+});
+
+test('saved devices load as stand-ins that keep id, place and box, and do nothing',()=>{
+ const o=saved([{id:7,k:'inertial',c:[150,0,0],d:20,length:40,dir:[1,0,0]},{id:8,k:'integrity',c:[100,0,0],d:20,room:[30,20,16]},{id:9,k:'integrity',c:[100,0,30],d:12},{id:10,k:'inertial',c:[150,0,-30],d:10,room:[10,8,6]}]);
+ const s=C.deserialize(o),by=id=>s.parts.find(p=>p.id===id);
+ for(const id of [7,8,9,10]){assert.equal(by(id).k,'obsolete','#'+id);assert.deepEqual([...by(id).c],o.parts.find(p=>p.id===id).c,'#'+id+' place');}
+ assert.deepEqual([...by(8).room],[30,20,16],'a room stays that box');assert.deepEqual([...by(10).room],[10,8,6]);assert.equal(by(9).room,undefined);near(C.partVolume(by(9)),12**3,'a box kind saved with its side keeps the cube');
+ near(by(7).room[0],40,'cylinder length');near(by(7).room[1],20/Math.SQRT2,'inscribed side');near(by(7).room[2],20/Math.SQRT2,'inscribed side');
+ assert.equal(by(7).label,'廃止部品（旧：慣性制御装置）');assert.equal(by(8).label,'廃止部品（旧：構造維持装置）');
+ assert.deepEqual({...s.consolidatedParts},{inertial:2,integrity:2});
+ const A=C.computeStats(C.deserialize(saved([]))),B=C.computeStats(s);
+ assert.ok(B.mass<=A.mass,'the stand-ins add no mass');assert.ok(B.cost<=A.cost,'and no price');near(B.aThrust*B.mass,A.aThrust*A.mass,'thrust unchanged');near(B.power,A.power,'power unchanged');
+ assert.ok(!B.warnings.some(w=>/廃止部品/.test(w.text)),'no warning names a stand-in: '+JSON.stringify(B.warnings.filter(w=>/廃止部品/.test(w.text)).map(w=>w.text)));
+ const again=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));assert.deepEqual(again.parts.map(p=>p.id+p.k),s.parts.map(p=>p.id+p.k),'a second load changes nothing');assert.equal(again.consolidatedParts,undefined,'and reports nothing');
+});
+
+test('a part of a kind this version does not know loads as a stand-in instead of vanishing',()=>{
+ const o=saved([{id:7,k:'futureDevice',c:[150,0,0],d:10},{id:8,k:'futureRoom',c:[100,0,0],d:20,room:[30,20,16],label:'my room'}]);
+ const s=C.deserialize(o),by=id=>s.parts.find(p=>p.id===id);
+ assert.equal(by(7).k,'obsolete');assert.equal(by(8).k,'obsolete');assert.equal(by(8).label,'my room','a given name stays');assert.equal(by(7).label,'廃止部品');
+ assert.deepEqual([...by(8).room],[30,20,16]);assert.equal(s.consolidatedParts.unknown,2);
+ C.computeStats(s);
+ // kinds with their own load rule keep it
+ const t=C.deserialize(saved([{id:7,k:'scanner',c:[150,0,0],d:10},{id:8,k:'crew',c:[100,0,0],d:10}]));assert.equal(t.parts.some(p=>p.id===7||p.id===8),false,'scanner and the v19 rooms are still taken out');
+});
+
+test('a stand-in keeps the placement record its part was saved with (no load refusal)',()=>{
+ const g={id:8,k:'integrity',c:[100,0,0],d:20,room:[30,20,16]};
+ for(const mode of ['clip','preserve-volume']){const o=saved([{...g,placement:{modelVersion:C.PLACEMENT_MODEL_VERSION,space:'interior',mode,hostId:null,requestedGeometry:{...g}}}]);
+  let s;assert.doesNotThrow(()=>{s=C.deserialize(o);},mode);assert.equal(s.parts.find(p=>p.id===8).k,'obsolete');}
+ assert.deepEqual([...C.PARTS.obsolete.placement.allowedModes],['clip','preserve-volume','direct']);
+});
+
+test('the screens no longer show the strength row, the two support rows or the tutorial step',()=>{
+ for(const t of ['<span>縦強度</span>','慣性制御 対応質量','構造維持 対応質量',"title:'慣性制御と構造維持'","k:'inertial'","k:'integrity'"])assert.equal(app.includes(t),false,t);
+ assert.match(app,/inertial: '慣性制御装置→廃止部品', integrity: '構造維持装置→廃止部品', unknown: 'この版にない部品→廃止部品'/);
+ for(const k of ['廃止部品','慣性制御装置→廃止部品','構造維持装置→廃止部品','この版にない部品→廃止部品','推力の上限'])assert.ok(en.includes(JSON.stringify(k)+': '),k);
+});

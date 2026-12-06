@@ -15,23 +15,20 @@ for(const row of fixture.cases)test(`saved ${row.expected.owned?'owned hull':'le
  check(restored.profile.propulsion,expected.propulsion,'round trip profile');check(restored.unit.propulsion,expected.runtime,'round trip runtime');
 });
 
-test('retained structural acceleration and inertia constrain the actual input and propulsion heat',()=>{
- const ship=C.deserialize(plain(fixture.cases[0].design)),{stats,profile}=measure(ship),limited=C.propulsionProfile(ship,{...stats,aStruct:100,inertialSupport:stats.mass/2});
- near(limited.structuralAccelerationLimitMps2,100,'structural limit');near(limited.inertialFactor,.5,'inertial factor');near(limited.accelerationLimitMps2,50,'combined limit');
- profile.propulsion=limited;const unit=C.fleetUnit('limited-input','limited-input',profile,0);unit.order={...unit.order,power:'balanced'};unit.maneuver=1;
+// 2026-12-06 (user「縦強度、構造維持装置、慣性制御装置は廃止で」): this test fed a structural limit of 100 m/s² and half the inertial support into the propulsion profile and
+// expected a combined limit of 50 m/s², a structurally limited input and the heat of that limited input. Neither figure limits the
+// drive any more, so the same inputs must now leave the profile at its rated acceleration, and the live drive is not structurally limited.
+test('a structural limit or an inertial shortfall in the figures no longer constrains the drive',()=>{
+ const ship=C.deserialize(plain(fixture.cases[0].design)),{stats,profile}=measure(ship),free=C.propulsionProfile(ship,stats),fed=C.propulsionProfile(ship,{...stats,aStruct:100,inertialSupport:stats.mass/2});
+ near(fed.inertialFactor,1,'no inertial factor');near(fed.accelerationLimitMps2,fed.ratedAccelMps2,'the limit is the rated acceleration');near(fed.accelerationLimitMps2,free.accelerationLimitMps2,'the fed figures change nothing');
+ assert.ok(!(fed.structuralAccelerationLimitMps2<fed.ratedAccelMps2),'the structural figure never binds');
+ profile.propulsion=fed;const unit=C.fleetUnit('free-input','free-input',profile,0);unit.order={...unit.order,power:'balanced'};unit.maneuver=1;
  C.allocateShipPower(unit,C.fleetSystems(unit),{throttle:1,shields:0,weapons:0},.25,'balanced');
- assert.equal(unit.propulsion.structuralInputLimited,true);
- assert.ok(unit.propulsion.actualInputW>0,'the structurally limited engine still receives a physical power allocation');
- assert.ok(unit.propulsion.actualAccelMps2<=50*(1+1e-9),'structure and inertia remain effective in live propulsion');
- const thrustLimit=limited.massKg*limited.accelerationLimitMps2;
- assert.ok(unit.propulsion.actualThrustN<=thrustLimit*(1+1e-9));
- /* 2026-11-16 engine curve B (user decision: waste = clamp(0.05*sqrt(L),0,0.6), L = input / normal input): was actualInputW*.05, the retired flat
-    waste. The check still ties the heat to the structurally limited input that each core actually received. */
- const normal=new Map(limited.engines.map(e=>[e.machineryId??e.id,e.normalInputW]));assert.ok((unit.propulsion.cores||[]).length>0&&unit.propulsion.cores.every(c=>normal.get(c.id)>0),'every live core has its installed normal input');
- near(unit.propulsion.wasteHeatW,unit.propulsion.cores.reduce((n,c)=>n+c.actualInputW*C.engineWasteFraction(c.actualInputW/normal.get(c.id)),0),'heat uses the limited received input');
- near(unit.propulsion.cores.reduce((n,c)=>n+c.actualInputW,0),unit.propulsion.actualInputW,'the cores share the limited input');
+ assert.ok(!unit.propulsion.structuralInputLimited,'the live drive is not structurally limited');assert.ok(unit.propulsion.actualInputW>0);
+ const normal=new Map(fed.engines.map(e=>[e.machineryId??e.id,e.normalInputW]));assert.ok((unit.propulsion.cores||[]).length>0&&unit.propulsion.cores.every(c=>normal.get(c.id)>0),'every live core has its installed normal input');
+ near(unit.propulsion.wasteHeatW,unit.propulsion.cores.reduce((n,c)=>n+c.actualInputW*C.engineWasteFraction(c.actualInputW/normal.get(c.id)),0),'heat uses the received input');
+ near(unit.propulsion.cores.reduce((n,c)=>n+c.actualInputW,0),unit.propulsion.actualInputW,'the cores share the input');
 });
-
 test('a real attachment diagnosis does not replace the retained framing and longitudinal calculations',()=>{
  const row=fixture.cases.find(r=>r.expected.owned),ship=C.deserialize(plain(row.design)),parent=C.primaryHullPart(ship),child=ship.parts.find(p=>p.id===8);
  child.placement={modelVersion:C.PLACEMENT_MODEL_VERSION,mode:'horizontal',parentStructureId:parent.id,geometryRevision:0,parentGeometryRevision:0,contactSide:'bottom',contactNormal:[0,1,0],parentLocalAnchor:C.localStruct(parent,child.c),surfaceAnchor:C.localStruct(parent,[50,30,0]),requestedGeometry:JSON.parse(C.publicJSON(child))};
@@ -41,9 +38,10 @@ test('a real attachment diagnosis does not replace the retained framing and long
  const repair=measure(ship);check(repair.stats,row.expected.stats,'repairable stats');check(repair.unit.propulsion,row.expected.runtime,'repairable runtime');
 });
 
-test('longitudinal section failure remains a strength diagnosis rather than an attachment result',()=>{
+// 2026-12-06 (user「縦強度、構造維持装置、慣性制御装置は廃止で」): was「longitudinal section failure remains a strength diagnosis」(cutSection true, aStruct 0, the 縦強度 warning). Two separate
+// structures are no longer a strength fault; the test now holds that they give no strength report at all.
+test('two separated structures give no longitudinal strength report',()=>{
  const ship=C.newShip({assembly:true,L:100,W:40,H:30},'Separated strength sections');ship.parts=[{id:1,k:'struct',form:'box',c:[10,15,0],s:[10,10,10]},{id:2,k:'struct',form:'box',c:[90,15,0],s:[10,10,10]}];ship.nextId=3;ship.armor={hull:0,cit:0};
- const stats=C.computeStats(ship);assert.equal(stats.cutSection,true);near(stats.aStruct,0,'missing supporting section');
- const warning=stats.warnings.find(w=>JSON.stringify(w).includes('縦強度の断面評価'));
- assert.ok(warning,'the retained warning explicitly identifies the longitudinal section evaluation');
+ const stats=C.computeStats(ship);assert.equal(!!stats.cutSection,false);assert.equal(stats.aStruct,1e9);
+ assert.ok(!stats.warnings.some(w=>JSON.stringify(w).includes('縦強度')));
 });

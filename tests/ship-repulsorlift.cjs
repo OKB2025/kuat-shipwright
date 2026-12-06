@@ -38,7 +38,7 @@ test('saved lift parts are taken out on load, with their lines and group entries
  o.links=[...(o.links||[]),{kind:'power',from:'p2',to:'p10'},{kind:'power',from:'p2',to:'p3'}];o.groups=[{id:40,name:'g',parts:[3,10,12],fits:[]}];o.nextId=60;
  const m=C.migrateRetiredRepulsorlift(o);assert.equal(m.parts.filter(liftKind).length,0);assert.ok(!m.links.some(l=>l.to==='p10'||l.from==='p10'),'the line to the lift part is gone');assert.ok(m.links.some(l=>l.to==='p3'),'other lines stay');assert.deepEqual(Array.from(m.groups[0].parts),[3]);
  assert.equal(o.parts.filter(liftKind).length,3,'the saved object itself is not altered');
- const s=C.deserialize(o);assert.equal(s.parts.filter(liftKind).length,0,'none after load');for(const k of ['gen','inertial','integrity'])assert.equal(s.parts.filter(p=>p.k===k).length,1,k+' stays (user: 「3はそのまま」)');
+ const s=C.deserialize(o);assert.equal(s.parts.filter(liftKind).length,0,'none after load');assert.equal(s.parts.filter(p=>p.k==='gen').length,1,'gen stays');assert.deepEqual(s.parts.filter(p=>p.k==='obsolete').map(p=>p.id).sort(),[3,4],'the inertial and integrity parts stay in place as stand-ins')/* 2026-12-06 the inertial and integrity devices are abolished (user「縦強度、構造維持装置、慣性制御装置は廃止で」「『廃止部品』という名前の置き換え用部品を作って」): was「inertial and integrity stay (3はそのまま)」; they keep their ids and places but no longer their kind */;
  const again=C.serialize(s);assert.equal(again.parts.filter(liftKind).length,0,'none written again');
  const S=C.computeStats(s);near(S.repulsorSupport,S.mass*R.margin,1e-9,'the loaded design is carried all the same');
 });

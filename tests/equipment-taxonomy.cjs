@@ -17,7 +17,7 @@ test('catalogue consolidation preserves the saved legacy equipment kinds',()=>{
 // metre. Those figures belonged to the parts and went with them.
 test('saved repulsors and landing gear are taken out on load and the design is carried for its mass',()=>{
  for(const part of [{k:'landingGear'},{k:'repulsor'},{k:'repulsor',landingEquipment:true}]){
-  const ship=restored(model(part)),stats=C.computeStats(ship),bare=C.computeStats(restored(model({k:'inertial'})));
+  const ship=restored(model(part)),stats=C.computeStats(ship),bare=C.computeStats(restored(model({k:'navComputer'})))/* 2026-12-06 the inertial and integrity devices are abolished (user「縦強度、構造維持装置、慣性制御装置は廃止で」「『廃止部品』という名前の置き換え用部品を作って」): the comparison part was 'inertial', which now loads as a weightless stand-in */;
   assert.equal(ship.parts.filter(p=>p.k==='repulsor'||p.k==='landingGear').length,0,part.k+' is gone after load');
   near(stats.repulsorSupport,stats.mass*C.REPULSORLIFT.margin,'support by mass');near(stats.craftSystems.landingSupport,stats.mass*C.REPULSORLIFT.margin,'the systems row says the same');assert.equal(stats.craftSystems.landingReady,true);
   assert.ok(stats.mass<bare.mass,'and the part\'s own mass is not in the design');
