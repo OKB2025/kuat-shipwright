@@ -150,10 +150,10 @@ test('the editor\'s picture follows the hull copy it was made from: cells until 
  s._geoProxy={hull:geo};const first=C.zoneSolidsFitted(s);assert.ok(first[0].fitted);assert.equal(first.reduce((n,z)=>n+z.tris.length,0),want.reduce((n,z)=>n+z.tris.length,0),'the same picture as the ship solved here');assert.equal(C.zoneSolidsFitted(s),first,'kept while the copy is the same');
  /* another copy is adopted while a job runs: the job starts again from it, and the kept picture is not shown */
  const other={...geo,tris:geo.tris.slice(0,Math.floor(geo.tris.length/18)*9)};s._geoProxy={hull:other};const again=C.zoneSolidsFitted(s);assert.notEqual(again,first);assert.ok(again.reduce((n,z)=>n+z.tris.length,0)<first.reduce((n,z)=>n+z.tris.length,0),'made from the new copy');
- s._geoProxy={hull:geo};assert.equal(C.zoneSolidsFitted(s,1e-6),null,'a job for the copy now adopted');s._geoProxy={hull:other};let r,k=0;while(!(r=C.zoneSolidsFitted(s,1e-6))&&k++<1e6);assert.deepEqual(r.map(z=>z.tris.length),again.map(z=>z.tris.length),'a job begun on one copy does not finish on another');
+ s._geoProxy={hull:geo};assert.equal(C.zoneSolidsFitted(s,-1),null,'a job for the copy now adopted');s._geoProxy={hull:other};let r,k=0;while(!(r=C.zoneSolidsFitted(s,-1))&&k++<1e6);assert.deepEqual(r.map(z=>z.tris.length),again.map(z=>z.tris.length),'a job begun on one copy does not finish on another');
 });
 
 test('slices give the same picture as one go on a ship of several structures',()=>{
  const mk=()=>{const s=C.newShip({L:240,W:160,H:160,assembly:true},'Zone skin, slices');s.parts=[];s.fits=[];C.placePart(s,'struct',[90,70,0],[100,60,60],{form:'box'},false);C.placePart(s,'struct',[160,70,0],[80,40,40],{form:'box'},false);C.placePart(s,'struct',[100,110,0],[40,30,30],{form:'box'},false);C.zoneSplit(s,1,0,120);return s;};
- const whole=C.zoneSolidsFitted(mk()),t=mk();let r,n=0;while(!(r=C.zoneSolidsFitted(t,1e-6))&&n++<1e6);/* a ship this small is done within one clock tick, so whether it stopped between slices depends on the machine (n is printed, not asserted) */console.log('# slices '+n);r.forEach((z,i)=>assert.deepEqual(Array.from(z.tris),Array.from(whole[i].tris)));
+ const whole=C.zoneSolidsFitted(mk()),t=mk();let r,n=0;while(!(r=C.zoneSolidsFitted(t,-1))&&n++<1e6);/* a negative budget stops at every second time check, so the going-on is passed on any machine */assert.ok(n>3,'it stopped between slices: '+n);r.forEach((z,i)=>assert.deepEqual(Array.from(z.tris),Array.from(whole[i].tris)));
 });

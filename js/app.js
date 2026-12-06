@@ -11503,12 +11503,12 @@ function zoneOverlayLines(){
 // every zone is drawn as the solid it is. The key is the design as last adopted, so a part placed or moved in a zone
 // shows as the hollow it takes once its figures are in.
 let zoneFillKey='';
-let zoneFitTimer=0;
+let zoneFitTimer=0,zoneFillHull=null;
 // One slice of the fitting; the picture is built again only when it is done (not once a slice: building it costs more than the slice).
 function zoneFitStep(){zoneFitTimer=0;if(!view||!zoneFillActive())return;let done=null;try{done=C.zoneSolidsFitted(ship,25);}catch(e){return;}if(done)refreshZoneFill(true);else zoneFitTimer=setTimeout(zoneFitStep,0);}
 function zoneFillActive(){return !!ship&&st.view==='xray'&&fleet.mode==='design'&&!trial.on&&!voy.open;}
 function refreshZoneFill(force){
- if(!view)return;const on=zoneFillActive(),key=on?JSON.stringify([ship.saveId??null,ship.zones||null,st.zone.leaf,eng.adoptedGen,ship.parts.length]):'off';if(!force&&key===zoneFillKey)return;zoneFillKey=key;
+ if(!view)return;const on=zoneFillActive(),key=on?JSON.stringify([ship.saveId??null,ship.zones||null,st.zone.leaf,eng.adoptedGen,ship.parts.length]):'off';/* regression review 2026-12-06: the hull copy the picture is made from is part of what it shows (one path replaces the copy without a new adopted generation) */const hullCopy=on?ship._geoProxy?.hull||null:null;if(!force&&key===zoneFillKey&&hullCopy===zoneFillHull)return;zoneFillKey=key;zoneFillHull=hullCopy;
  let geo=null;if(on)try{/* 2026-12-06 the zones are drawn brought onto the hull where they meet the skin (the cells stood as steps). The fitting can take seconds on a large hull: it is done in slices, the cells shown meanwhile. */
   let fitted=null,broke=false;try{fitted=C.zoneSolidsFitted(ship,12);}catch(e){broke=true;/* the fitting failed: the cells are still a true picture (review 2026-12-06) */}clearTimeout(zoneFitTimer);zoneFitTimer=fitted||broke?0:setTimeout(zoneFitStep,0);
   geo=Gfx.meshZones(fitted||C.zoneSolids(ship),C.ZONE_KINDS,zoneActive()?st.zone.leaf:null);}catch(e){geo=null;}else{clearTimeout(zoneFitTimer);zoneFitTimer=0;}
