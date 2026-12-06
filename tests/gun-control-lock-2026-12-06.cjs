@@ -125,4 +125,10 @@ test('a locked AI task group fights or leaves by its odds (the ship, the fleet) 
  {const s=mk(1);s.g.role='recon';assert.equal(s.act(),'leave','scouts slip away unless overwhelming (3)');}
  {const s=mk(3,false);assert.equal(s.act(),'fight','a player\'s group left to itself answers the lock, it does not run on its own');}
  {const s=mk(1);s.f.gunWarn={from:s.L.id,at:s.w.time-C.GUN_LOCK.markS-1};assert.equal(s.act(),null,'an old lock: no answer');}
+ // physics review 2026-12-06: a group that left did not hold it (back after GUN_LOCK.markS, locked again, away again, for ever)
+ {const s=mk(3);s.f.p={...s.f.p,hyper:null};s.f.info={...s.f.info,hyper:null};s.w.sides[1].brain={fled:new Map()};assert.equal(s.act(),'leave');const away=s.g.lockAnswer.away;
+  assert.ok(away,'no hyperdrive: it moves off');{delete s.f.gunWarn;s.w.time+=C.GUN_LOCK.markS*3;s.g.auto={type:'attack',target:s.L.id};assert.equal(s.act(),'leave','held past the lock');assert.equal(s.g.auto,away,'still on the way off');}
+  assert.equal(s.w.sides[1].brain.fled.get(s.g.id).length,1,'counted as a break-off');
+  s.w.time+=R.LOCK_ANSWER.holdS+1;delete s.f.gunWarn;assert.equal(s.act(),null,'then let go');
+  s.w.sides[1].brain.fled.set(s.g.id,[s.w.time,s.w.time]);s.f.gunWarn={from:s.L.id,at:s.w.time};assert.equal(s.act(),'fight','after enough break-offs this hour it stands');}
 });
