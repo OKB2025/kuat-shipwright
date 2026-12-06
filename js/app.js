@@ -7252,8 +7252,7 @@ function turretHeadingLines(ls,f,col){
 function weaponTiltMode(k,mode=st.weaponMount){if(C.isShipLauncher?.(k)&&st.launcherEmbedded)return true;const d=C.FITS[k];return d?.cat==='w'&&!d.casemate&&mode==='auto';}
 // 2026-12-06 A face a solid cut made (the wall of a cut-out bay) holds what is tapped on it: the ordinary mounting looks for the
 // outer skin along the axis and would carry the fitting through the wall to the far side of the hull.
-function hitOnSolidCutWall(hit){return !!hit?.p&&!!hit?.n&&!!ship?.solidCuts?.length&&ship.solidCuts.some(c=>C.solidCutContains(c,C.add(hit.p,C.mul(hit.n,.05))));}
-function weaponLocalMount(hit){return C.isShipLauncher?.(curFit())&&st.launcherEmbedded||st.weaponMount==='trench'||hit?.part?.sponson===true||hitOnSolidCutWall(hit);}
+function weaponLocalMount(hit){return C.isShipLauncher?.(curFit())&&st.launcherEmbedded||st.weaponMount==='trench'||hit?.part?.sponson===true||/* a wall a solid cut made */(!!hit?.p&&!!hit?.n&&!!ship?.solidCuts?.length&&ship.solidCuts.some(c=>C.solidCutContains(c,C.add(hit.p,C.mul(hit.n,.05)))));}
 function weaponPlacementNormal(k,n,mode=st.weaponMount){if(C.isShipLauncher?.(k)&&st.launcherEmbedded)return n;return C.FITS[k]?.cat==='w'&&!C.weaponWallOnly?.(k)&&!['auto','trench'].includes(mode)?(mode==='bottom'?[0,-1,0]:[0,1,0]):n;}
 function weaponMountIssue(k,n){return C.weaponMountAllowed?.(k,n)===false?'この砲は垂直に近い壁面に配置してください':'';}
 // Retired UI hooks stay inert for older integrations; imported batteries are
