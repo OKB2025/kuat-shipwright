@@ -93,7 +93,10 @@ test('fleet acceleration is bounded by supplied force rather than legacy p.accel
 function freeFallSteps(w,sys,v0,p0,dt,n,lift0=1){const P=R.sysPlanet(w,sys);let v=v0.slice(),pos=p0.slice(),lift=lift0;for(let k=0;k<n;k++){lift=Math.max(0,lift-dt/C.GRAVITY.liftFade);const g=C.planetGravity(P,pos);v=v.map((x,i)=>x+g[i]*(1-lift)*dt);pos=pos.map((x,i)=>x+v[i]*dt);}return {v,pos};}
 test('peaceful movement shares current power and uses disabled gravity after a blackout', () => {
   const u = unit();u.sys = 0;u.side = 0;u.info = {mass: 1000};
-  u.order = {...u.order, type: 'move', point: [10000, 0, 0]};
+  // 2026-12-06 normal-space motion stage 2: out of battle with no enemy detected a ship now stows its shield (the wake's
+  // resistance, user spec 2026-12-05). This test checks the deployed curve k(M) v, so the ship is ordered deployed; the
+  // expected value itself is unchanged. The stowed motion is checked in tests/shield-stow-motion-2026-12-06.cjs.
+  u.order = {...u.order, type: 'move', point: [10000, 0, 0], stow: 'deploy'};
   const w = {time: 10, rand:()=>.5, units: new Map([[u.id, u]]), groups: new Map(),
     ctgs: new Map(), battles: new Map(), sides: [], sensors: false};
   R.peaceTick(w, 0, .25);

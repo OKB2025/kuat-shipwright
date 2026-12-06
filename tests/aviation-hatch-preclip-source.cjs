@@ -10,7 +10,7 @@ function fixture(explicit=false){
 function source(p){return {...p,_clip:null,_packing:null,_envelope:null};}
 function rendering(s,p){const g=G.meshParts({...s,_client:true},{}).g,mesh=s.hatches.some(h=>h.bay===p.id)?g.hangar:g.interior,points=[];for(let i=0;i<mesh.ni;i++)points.push(...mesh.pos.slice(mesh.idx[i]*3,mesh.idx[i]*3+3));return points;}
 function confirmShape(s,p,volume,requested){
- near(C.partVolume(p),volume);near(C.hangarCapacity(p),volume/C.AVIATION_SIZE_VOLUME);const authored=source(p);delete authored.aviationSurfaces;assert.equal(C.publicJSON(authored),requested);assert.ok(p._clip?.tris.length);assert.equal(p._interiorPlacementError,undefined);
+ near(C.partVolume(p),volume);/* 2026-12-06 expectation changed (user「しまうのは格納区画だけ、運用甲板は待機だけ」): the part is the operations deck and stores nothing, so its capacity is 0 whatever its clipped volume; the volume is still checked. Was: capacity = volume / AVIATION_SIZE_VOLUME. */assert.equal(C.hangarCapacity(p),0);const authored=source(p);delete authored.aviationSurfaces;assert.equal(C.publicJSON(authored),requested);assert.ok(p._clip?.tris.length);assert.equal(p._interiorPlacementError,undefined);
  const outside=p.placement?[-9,0,0]:[-17,-6,0];assert.equal(C.inPart(p,outside),false,'the original request must not replace the clipped solid');assert.equal(C.inPart(source(p),outside),true);
  const render=rendering(s,p);assert.ok(render.length>0);for(let i=0;i<render.length;i+=3)assert.ok(render[i]>=-10.00001&&render[i]<=10.00001,'renderer uses the real clipped bay');
 }

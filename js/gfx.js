@@ -1810,7 +1810,7 @@ class Renderer {
     gl.disable(gl.DEPTH_TEST);this.drawLines('cutter',m,.38);
     gl.enable(gl.DEPTH_TEST);this.drawLines('cutter',m,1);this.clip=cutterClip;
     // 2026-12-05 phase C: the interior zones and their partitions lie inside the hull, so they are drawn over it.
-    gl.disable(gl.DEPTH_TEST);this.drawLines('zones',m,.95);gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.DEPTH_TEST);this.drawLines('zones',m,.95);/* 2026-12-06 the operations decks laid over a zone: their outlines show through the zone's solid */this.drawLines('zoneDecks',m,.9);gl.enable(gl.DEPTH_TEST);
     // 1c symmetry planes: faint lines, brighter where not hidden by the ship.
     gl.disable(gl.DEPTH_TEST); this.drawLines('symmetry', m, 0.45);
     gl.enable(gl.DEPTH_TEST); this.drawLines('symmetry', m, 1);
@@ -2304,6 +2304,10 @@ function meshOnePart(out,p,ship,opt,glow){
     if(k==='cockpit'&&!p.room){const canopy=C.canopyTriangles?.(p);if(canopy)triangleMesh(out.struct,canopy,opt.coded?color:CANOPY_GLASS,36);else sphere(C.isInternal(p)?out.interior:out.struct,p.c,p.d/2,opt.coded?color:CANOPY_GLASS,10,4);return;}
     if(k==='astromech'){const r=p.d/2,u=C.norm(p.dir||[0,1,0]),h=p.d*1.05,base=C.sub(p.c,C.mul(u,h/2)),top=C.add(p.c,C.mul(u,h*.18));axisFrustum(C.isInternal(p)?out.interior:out.struct,base,top,r*.82,r*.82,opt.coded?color:[188,196,204],false);if(!C.isInternal(p))sphere(out.struct,top,r*.8,opt.coded?color:ASTRO_DOME,8,3);return;}
     if(C.capsulePart(p)){triangleMesh(C.isInternal(p)?out.interior:out.gen,C.capsuleTriangles(p),color);return;}/* 2026-12-05 the capsule reactor */
+    // 2026-12-06 A part given a room (width x height x depth) is judged as that box (Core.roomShape) whatever its kind's usual shape, so it is drawn as that box.
+    // A tank or a reactor with a room used to fall to the cylinder or sphere below: the tank drew nothing (it has no length) and the reactor a sphere, while both were
+    // judged as boxes, so a part could overlap a box nobody could see (user「艦橋が干渉扱いされる」).
+    if(Array.isArray(p.room)&&d.shape!=='cube'&&k!=='engine'/* an engine keeps its bell */&&!(k==='bombBay'&&p.bayRing===true)){roomMesh(ship,p,C.isInternal(p)?out.interior:d.shape==='sphere'?(k==='gen'?out.gen:out.shield):out.hyper,color);return;}
     if(d.shape==='sphere'){sphere(C.isInternal(p)?out.interior:k==='gen'?out.gen:out.shield,p.c,p.d/2,color,8,3);return;}
     // 2026-11-26 A ring bomb bay is drawn as what it is (user「爆弾倉が円筒型になってなくない？」): a cylinder along its length, as wide as its room, with the
     // hollow inside the 0.3 m ring of bombs shown at both ends.
@@ -2387,7 +2391,7 @@ function meshHull(ship){
 }
 function roomMesh(ship,p,g,col){
   if(p.placement?.pendingGeometry||p.placement?.validationFailed){triangleMesh(g,C.structTriangles(C.roomShape(p)),col,36);return;}
-  let T=p._clip?.tris||C.structTriangles(C.roomShape(p));for(const h of ship.hatches.filter(h=>h.bay===p.id)){const b=C.openingBounds(ship,h);if(b)T=C.subtractBoxMesh(T,b);}
+  let T=p._clip?.tris||C.structTriangles(C.roomShape(p));const T0=T;for(const h of ship.hatches.filter(h=>h.bay===p.id)){const b=C.openingBounds(ship,h);if(b)T=C.subtractBoxMesh(T,b);}
   let front=T,back=T;
   if(ship.hatches.some(h=>h.bay===p.id&&h.hullOwner)){
     // The clipped room and its owning hull share aperture walls. Retain the
@@ -2396,7 +2400,40 @@ function roomMesh(ship,p,g,col){
   }
   triangleMesh(g,front,col,36);
   // Interior surfaces remain visible through a mouth, with a deck beneath the opening.
-  const rev=Float32Array.from(back);for(let i=0;i<rev.length;i+=9)for(let j=0;j<3;j++){const a=rev[i+3+j];rev[i+3+j]=rev[i+6+j];rev[i+6+j]=a;}triangleMesh(g,rev,col.map(v=>Math.round(v*.52)),36);
+  const rev=Float32Array.from(back);for(let i=0;i<rev.length;i+=9)for(let j=0;j<3;j++){const a=rev[i+3+j];rev[i+3+j]=rev[i+6+j];rev[i+6+j]=a;}
+  const run=deckRunway(ship,p);
+  if(!run){triangleMesh(g,rev,col.map(v=>Math.round(v*.52)),36);return;}
+  // 2026-12-06 (user「下面は滑走路のスキンになり」「滑走路は発艦方向に線が引かれるように」): the operations deck's floor is its runway —
+  // the inward faces that lie on the deck's own lower face take the runway's colour, and lines run along the way craft go out.
+  const wall=[],floor=[],{fr,c,h}=run;for(let i=0;i<rev.length;i+=9){const at=[0,1,2].map(k=>(rev[i+k]+rev[i+3+k]+rev[i+6+k])/3),e=[rev[i+3]-rev[i],rev[i+4]-rev[i+1],rev[i+5]-rev[i+2]],f=[rev[i+6]-rev[i],rev[i+7]-rev[i+1],rev[i+8]-rev[i+2]],n=C.norm(C.cross(e,f)),low=C.dot(C.sub(at,c),fr.up)<-h[1]+Math.max(.05,h[1]*.02)&&C.dot(n,fr.up)>.9;const to=low?floor:wall;for(let j=0;j<9;j++)to.push(rev[i+j]);}
+  triangleMesh(g,Float32Array.from(wall),col.map(v=>Math.round(v*.52)),36);triangleMesh(g,Float32Array.from(floor),RUNWAY_FLOOR,36);
+  // The paint lies just over the floor, cut to the floor that is really there (the room as the hull and the cuts leave it): each floor triangle is
+  // drawn again in the runway's colour (under a mouth the hull draws the bottom of the opening in its own plating at the floor's height), and each
+  // line is the part of its strip that lies on a floor triangle. (Review 2026-12-06: pieces tested by their centre stood out past a clipped room.)
+  const {A,B,lift,rects}=run,up=fr.up,put=(poly,y,colr)=>{if(poly.length<3)return;g.room(poly.length);const b0=g.n;for(const q of poly){const v=[0,1,2].map(k=>c[k]+A[k]*q[0]+B[k]*q[1]+up[k]*(q[2]+y));g.v(v[0],v[1],v[2],up[0],up[1],up[2],RUNWAY_UV[0],RUNWAY_UV[1],colr,255);}for(let k=1;k+1<poly.length;k++)g.tri(b0,b0+k,b0+k+1);};
+  const cut=(poly,ax,lim,sg)=>{const out=[];for(let i=0;i<poly.length;i++){const P=poly[i],Q=poly[(i+1)%poly.length],dp=sg*(lim-P[ax]),dq=sg*(lim-Q[ax]);if(dp>=0)out.push(P);if((dp>=0)!==(dq>=0)){const t=dp/(dp-dq);out.push([P[0]+(Q[0]-P[0])*t,P[1]+(Q[1]-P[1])*t,P[2]+(Q[2]-P[2])*t]);}}return out;};
+  /* the paint goes on the whole floor of the room as it is (T0, before the mouths are taken out of the mesh: under a mouth overhead the room's own floor face is cut away and the hull draws the opening's bottom there) */
+  const paint=[];for(let i=0;i<T0.length;i+=9){const at=[0,1,2].map(k=>(T0[i+k]+T0[i+3+k]+T0[i+6+k])/3),e=[T0[i+3]-T0[i],T0[i+4]-T0[i+1],T0[i+5]-T0[i+2]],f=[T0[i+6]-T0[i],T0[i+7]-T0[i+1],T0[i+8]-T0[i+2]],n=C.norm(C.cross(e,f));if(C.dot(C.sub(at,c),fr.up)<-h[1]+Math.max(.05,h[1]*.02)&&C.dot(n,fr.up)<-.9)paint.push(T0[i],T0[i+1],T0[i+2],T0[i+6],T0[i+7],T0[i+8],T0[i+3],T0[i+4],T0[i+5]);}
+  for(let i=0;i<paint.length;i+=9){const tri=[0,3,6].map(o=>{const d=[paint[i+o]-c[0],paint[i+o+1]-c[1],paint[i+o+2]-c[2]];return [C.dot(d,A),C.dot(d,B),C.dot(d,up)];}),lo=[Math.min(tri[0][0],tri[1][0],tri[2][0]),Math.min(tri[0][1],tri[1][1],tri[2][1])],hi=[Math.max(tri[0][0],tri[1][0],tri[2][0]),Math.max(tri[0][1],tri[1][1],tri[2][1])];
+   put(tri,lift*.5,RUNWAY_FLOOR);
+   for(const r of rects){if(r.a1<=lo[0]||r.a0>=hi[0]||r.b1<=lo[1]||r.b0>=hi[1])continue;let poly=cut(tri,0,r.a0,-1);if(poly.length)poly=cut(poly,0,r.a1,1);if(poly.length)poly=cut(poly,1,r.b0,-1);if(poly.length)poly=cut(poly,1,r.b1,1);put(poly,lift,r.col);}}
+}
+// The runway of an operations deck (not of a hangar zone's room): its own frame, centre and half sizes, and the strips of paint on its floor
+// (in the deck's own frame: a along the way out, b across it). The lines run along the way out — toward the deck's first mouth on a side or
+// an end; with only a mouth overhead (or none), along the deck's longer side. Lane edges are solid, lane centres dashed. roomMesh draws the
+// strips only on the floor that is really there (a deck the hull or a cut takes part of keeps its figures — the floor is counted whole — but
+// is shown cut: user「外見的に切り抜かれ」).
+const RUNWAY_FLOOR=[62,66,72],RUNWAY_EDGE=[226,230,234],RUNWAY_CENTRE=[224,186,92],RUNWAY_UV=[.5,31.5/256]/* on a lit bar of the hangar texture */;
+function deckRunway(ship,p){
+ if(p.k!=='hangar'||p._zone||!Array.isArray(p.c))return null;
+ const r=Array.isArray(p.room)&&p.room.length>=3?p.room:p.d>0?[p.d,p.d,p.d]/* an older deck is a cube of its side (roomShape) */:null;if(!r||!r.every(v=>v>0))return null;
+ const fr=C.structFrame(C.roomShape(p)),h=[r[0]/2,r[2]/2,r[1]/2],c=p.c;let along=null;
+ for(const m of ship.hatches||[]){if(m.bay!==p.id||!m.n)continue;const a=Math.abs(C.dot(m.n,fr.fw)),b=Math.abs(C.dot(m.n,fr.rt));if(Math.max(a,b)>.5){along=a>=b?0:1;break;}}
+ if(along==null)along=r[0]>=r[1]?0:1;
+ const A=along?fr.rt:fr.fw,B=along?fr.fw:fr.rt,ha=along?h[2]:h[0],hb=along?h[0]:h[2],lanes=Math.max(1,Math.min(16,Math.round(2*hb/12))),w=Math.max(.3,Math.min(1.4,hb/40)),seg=Math.max(2,Math.min(12,ha/20)),ns=Math.max(1,Math.ceil(2*ha/seg)),lift=Math.max(.04,h[1]*.006),rects=[];
+ for(let i=0;i<=lanes;i++){const b=-hb+2*hb*i/lanes,e=Math.max(-hb+w,Math.min(hb-w,b));rects.push({a0:-ha,a1:ha,b0:e-w/2,b1:e+w/2,col:RUNWAY_EDGE});
+  if(i<lanes){const m=b+hb/lanes;for(let k=0;k<ns;k+=2)rects.push({a0:-ha+2*ha*k/ns,a1:-ha+2*ha*(k+1)/ns,b0:m-w/2,b1:m+w/2,col:RUNWAY_CENTRE});}}
+ return {fr,c,h,along,A,B,lift,rects};
 }
 // Surface visuals read the installed design. Detail quality changes only the
 // decorative pass; armour and equipment ports are always derived from the same
@@ -4007,9 +4044,13 @@ function meshZones(solids,kinds,picked=null){
  // 2026-12-06 (user「乗員区画以外を透明ではない普通の区画として描く形」): `other` holds the zones that are not crew zones and is drawn
  // opaque, as the compartments they are; `pick` is a crew zone being edited (see-through, but stronger than the rest).
  const N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]],shade=[.78,.9,.62,1,.7,.84],uv=[[0,0],[1,0],[1,1],[0,1]],slot=z=>z.kind!=='crew'?'other':picked===z.id?'pick':'crew';
- const size=f=>Math.max(64,solids.filter(z=>slot(z)===f).reduce((n,z)=>n+z.dirs.length,0)*4),out={crew:new Geo(size('crew')),other:new Geo(size('other')),pick:new Geo(size('pick'))},{crew,other}=out;
- for(const z of solids){const base=kinds[z.kind]?.color||[150,150,150],on=picked===z.id,Q=z.quads,g=out[slot(z)];
-  for(let i=0;i<z.dirs.length;i++){const d=z.dirs[i],k=shade[d],col=base.map(v=>Math.round(Math.min(255,(on?v+(255-v)*.45:v)*k))),o=i*12;quad(g,[[Q[o],Q[o+1],Q[o+2]],[Q[o+3],Q[o+4],Q[o+5]],[Q[o+6],Q[o+7],Q[o+8]],[Q[o+9],Q[o+10],Q[o+11]]],N[d],uv,col,255);}}
+ const size=f=>Math.max(64,solids.filter(z=>slot(z)===f).reduce((n,z)=>n+(z.tris?z.tris.length/9*3:z.dirs.length*4),0)),out={crew:new Geo(size('crew')),other:new Geo(size('other')),pick:new Geo(size('pick'))};
+ for(const z of solids){const base=kinds[z.kind]?.color||[150,150,150],on=picked===z.id,g=out[slot(z)],tone=k=>base.map(v=>Math.round(Math.min(255,(on?v+(255-v)*.45:v)*k)));
+  if(z.tris){/* 2026-12-06 the zone drawn with the ship's own skin as its outer wall (Core.zoneSolidsFitted): each triangle takes its own normal, and the shade the six sides would give it */
+   const T=z.tris;for(let i=0;i<T.length;i+=9){const A=[T[i],T[i+1],T[i+2]],Bv=[T[i+3],T[i+4],T[i+5]],Cv=[T[i+6],T[i+7],T[i+8]],e=[Bv[0]-A[0],Bv[1]-A[1],Bv[2]-A[2]],f=[Cv[0]-A[0],Cv[1]-A[1],Cv[2]-A[2]],c=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]],l=Math.hypot(c[0],c[1],c[2]);if(!(l>1e-9))continue;const u=[c[0]/l,c[1]/l,c[2]/l];let k=0;for(let a=0;a<3;a++)k+=u[a]*u[a]*shade[a*2+(u[a]>0?1:0)];
+    const col=tone(k);g.room(3);const b0=g.n;g.v(A[0],A[1],A[2],u[0],u[1],u[2],0,0,col,255);g.v(Bv[0],Bv[1],Bv[2],u[0],u[1],u[2],1,0,col,255);g.v(Cv[0],Cv[1],Cv[2],u[0],u[1],u[2],1,1,col,255);g.tri(b0,b0+1,b0+2);}
+   continue;}
+  const Q=z.quads;for(let i=0;i<z.dirs.length;i++){const d=z.dirs[i],o=i*12,P=[[Q[o],Q[o+1],Q[o+2]],[Q[o+3],Q[o+4],Q[o+5]],[Q[o+6],Q[o+7],Q[o+8]],[Q[o+9],Q[o+10],Q[o+11]]];quad(g,P,N[d],uv,tone(shade[d]),255);}}
  return out;
 }
 function meshSolidCutter(c,pieces=null){
@@ -4102,7 +4143,7 @@ class CompatRenderer {
    this.rasterMesh(this.meshes['placement-ghost']?.geo,'placement-ghost',.24,null);
   }
   ctx.putImageData(image,0,0);
-  for(const name of opt.fleet?['fleetGrid','fleetOrders','fleetShots',...(opt.planet||opt.hyper||opt.sky?['trialBeams']:[])]:['grid',...(opt.mode==='cut'?['section']:[]),'symmetry','ghost','placement-repeat','placement-diagnostics','cutter','zones','verts','surfaces'])this.paintLines(name,name==='grid'||name==='fleetGrid'||name==='surfaces'||name==='trialBeams');
+  for(const name of opt.fleet?['fleetGrid','fleetOrders','fleetShots',...(opt.planet||opt.hyper||opt.sky?['trialBeams']:[])]:['grid',...(opt.mode==='cut'?['section']:[]),'symmetry','ghost','placement-repeat','placement-diagnostics','cutter','zones','zoneDecks','verts','surfaces'])this.paintLines(name,name==='grid'||name==='fleetGrid'||name==='surfaces'||name==='trialBeams');
   delete this._frame;this.frames++;this._lastDrawOptions=opt;return true;
  }
  rasterMesh(g,name,alpha,clip,transform){
