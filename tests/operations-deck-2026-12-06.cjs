@@ -40,7 +40,9 @@ test('the feed from storage to the deck follows the area over which the hangar z
  /* the deck is x 250..350; the zone is x > 330: the deck's last 20 m lies in it — top 20×60 and two sides 20×12 = 1,680 m² (the floor is the ship's skin; the fore face looks into the cut,
     its mouth, and is not counted). Sampled on the interior grid's cells (three 7.1 m bands of the deck's fourteen): 1,791 m².
     2026-12-06 expectation changed (physics review): the range was 1,440–2,760 around a 2,400 m² that counted the fore face, and passed whether that face was counted or not. */
- assert.ok(a>1680*.98&&a<1800,'about 1,680 m², not more than the grid\'s 1,791: '+a);assert.ok(Math.abs(S.deckContactArea-a)<1e-6);assert.ok(Math.abs(S.deckFeed-a*C.K.launchOpen)<1e-9,'as through an open mouth of that area');
+ /* 2026-12-06 expectation changed (physics review 4): the faces are the room's own, not those of its bounds after the hull and the cut have taken their part, so the figure is the
+    same before and after the pass: three 7.14 m bands × (60 + 2×12) m = 1,800 m² (it was 1,791 with the half metre the cut takes off the fore end). The bound is now ≤ 1,800. */
+ assert.ok(a>1680*.98&&a<=1800+1e-6,'about 1,680 m², not more than the grid\'s 1,800: '+a);assert.ok(Math.abs(S.deckContactArea-a)<1e-6);assert.ok(Math.abs(S.deckFeed-a*C.K.launchOpen)<1e-9,'as through an open mouth of that area');
  const far=carrier(120),b=C.deckContact(far.s,far.p);assert.equal(b,0,'a deck that does not touch the zone gets nothing from it');assert.ok(C.computeStats(far.s).deckFeed===0);
  const deep=carrier(380),c=C.deckContact(deep.s,deep.p);assert.ok(c>a*1.5,'a deck wholly inside the zone touches it over more area: '+c+' against '+a);
  console.log(`# contact straddling ${a.toFixed(0)} m², inside ${c.toFixed(0)} m², feed ${S.deckFeed.toFixed(3)} craft/s`);
@@ -117,6 +119,6 @@ test('two rows of the same craft stand in whole rows; different craft share the 
  /* physics review 3: the split was judged by the number of rows, so the same craft in two rows lost places. 100×60 m floor, 32×29 m craft with the 2 m gap:
     rows floor(102/34)×floor(62/31)=6; by area floor(6000/(34×31))=5 */
  const {s,p}=carrier(300),w=(n,dims)=>({kind:'craft',dims,deployable:n,count:n,waiting:C.deckWaiting(p,dims)}),ready=wings=>C.deckReady(s,{aviation:{wings},decks:{[p.id]:{contact:0}}}).ready;
- assert.equal(C.deckWaiting(p,[32,29,3]),6);assert.equal(ready([w(6,[32,29,3])]),6,'one row');assert.equal(ready([w(3,[32,29,3]),w(3,[32,29,3])]),6,'the same craft in two rows');
+ assert.equal(C.deckWaiting(p,[32,29,3]),6);assert.equal(ready([w(6,[32,29,3])]),6,'one row');assert.equal(ready([w(3,[32,29,3]),w(3,[32,29,3])]),6,'the same craft in two rows');assert.equal(ready([w(6,[32,29,3]),w(6,[32,29,3])]),6,'physics review 4: two rows of 6 do not stand 12 on a floor for 6');
  assert.equal(ready([w(3,[32,29,3]),w(3,[32,28,3])]),5,'two kinds share by area: 3, then floor((6000-3×34×31)/(34×30))=2');
 });

@@ -7600,9 +7600,13 @@ function deckWaiting(p,dims){const f=deckFloor(p);if(!f||!Array.isArray(dims)||d
 function deckContact(ship,p){
  if(p?.k!=='hangar'||p._zone)return 0;const src=ship?._surfaceSource||ship;if(!src?.zones)return 0;const m=zoneMeasure(ship),rooms=m.rooms.filter(r=>r.k==='hangar');if(!rooms.length)return 0;
  /* physics review 2026-12-06: a sample counts only in a hangar zone's own room — a free cell of that zone, not the crew's quarters and not a cell another part fills (zoneAt also answered for filled cells) */
- const hs=habitationSpace(ship),b=aviationPartBounds(p);let area=0;
- for(let ax=0;ax<3;ax++){const u=(ax+1)%3,v=(ax+2)%3,nu=Math.max(1,Math.min(200,Math.ceil((b[u+3]-b[u])/hs.cell[u]))),nv=Math.max(1,Math.min(200,Math.ceil((b[v+3]-b[v])/hs.cell[v]))),du=(b[u+3]-b[u])/nu,dv=(b[v+3]-b[v])/nv;
-  for(const end of [0,1])for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const q=[0,0,0];q[ax]=b[ax+end*3]+(end?1:-1)*hs.cell[ax]*.5;q[u]=b[u]+(i+.5)*du;q[v]=b[v]+(j+.5)*dv;if(rooms.some(r=>r._zone.contains(q)))area+=du*dv;}}
+ /* physics review 4 (2026-12-06): the faces are the deck's own (a room's length, height and width along its own axes), not those of its axis-aligned bounds — a deck turned 45° was
+    sampled over a box 2.3 times its floor, away from its real sides. A part with no room is read from its bounds. The cell along an own axis is the grid's cell seen along it. */
+ const hs=habitationSpace(ship),room=Array.isArray(p.room)&&p.room.length>=3&&Array.isArray(p.c)?p.room:null,b=room?null:aviationPartBounds(p),fr=room?structFrame(roomShape(p)):null,
+  A=fr?[fr.fw,fr.up,fr.rt]:[[1,0,0],[0,1,0],[0,0,1]],c=room?p.c:[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2],h=room?[room[0]/2,room[2]/2,room[1]/2]:[(b[3]-b[0])/2,(b[4]-b[1])/2,(b[5]-b[2])/2],
+  cell=A.map(a=>Math.abs(a[0])*hs.cell[0]+Math.abs(a[1])*hs.cell[1]+Math.abs(a[2])*hs.cell[2]);let area=0;
+ for(let ax=0;ax<3;ax++){const u=(ax+1)%3,v=(ax+2)%3,nu=Math.max(1,Math.min(200,Math.ceil(2*h[u]/cell[u]))),nv=Math.max(1,Math.min(200,Math.ceil(2*h[v]/cell[v]))),du=2*h[u]/nu,dv=2*h[v]/nv;
+  for(const end of [0,1])for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const l=[0,0,0];l[ax]=(end?1:-1)*(h[ax]+cell[ax]*.5);l[u]=-h[u]+(i+.5)*du;l[v]=-h[v]+(j+.5)*dv;const q=[0,1,2].map(k=>c[k]+A[0][k]*l[0]+A[1][k]*l[1]+A[2][k]*l[2]);if(rooms.some(r=>r._zone.contains(q)))area+=du*dv;}}
  return area;
 }
 // The decks that count: placed, and not refused for overlapping or standing loose (as the launch rate leaves those out).
@@ -7611,8 +7615,9 @@ function deckParts(ship,S){return ship.parts.filter(p=>p.k==='hangar'&&!p.surfac
 function deckReady(ship,S){
  const decks=deckParts(ship,S).filter(p=>ship.hatches.some(h=>h.bay===p.id&&aviationHatchActive(ship,h)));let area=decks.reduce((n,p)=>n+(deckFloor(p)?.area||0),0),ready=0;
  const kinds=(S.aviation?.wings||[]).filter(w=>w.kind!=='ship'&&Array.isArray(w.dims)&&w.deployable>0);
- /* physics review 3: two rows of the same craft are one kind (judged by the craft's dimensions, not by the rows) */const several=new Set(kinds.map(w=>w.dims.slice(0,3).join())).size>1;
- for(const w of kinds){const foot=(Math.max(.1,w.dims[0])+STOW_GAP)*(Math.max(.1,w.dims[1])+STOW_GAP),n=Math.max(0,Math.min(w.deployable,w.waiting??Infinity,/* one kind of craft stands in whole rows (deckWaiting); several kinds share the floors by area */several?Math.floor(area/foot+1e-9):Infinity));ready+=n;area-=n*foot;}
+ /* physics reviews 3 and 4: rows of the same craft (the same dimensions) are one kind — their craft are added up and bounded together by what the floors hold (two rows of 6 on a floor for 6 gave 12) */
+ const groups=new Map();for(const w of kinds){const key=w.dims.slice(0,3).join(),g=groups.get(key)||{dims:w.dims,deployable:0,waiting:w.waiting??Infinity};g.deployable+=w.deployable;g.waiting=Math.min(g.waiting,w.waiting??Infinity);groups.set(key,g);}
+ for(const w of groups.values()){const foot=(Math.max(.1,w.dims[0])+STOW_GAP)*(Math.max(.1,w.dims[1])+STOW_GAP),n=Math.max(0,Math.min(w.deployable,w.waiting,/* one kind of craft stands in whole rows (deckWaiting); several kinds share the floors by area */groups.size>1?Math.floor(area/foot+1e-9):Infinity));ready+=n;area-=n*foot;}
  /* ★ a design carries no wings (they are chosen in the fleet's 編成): its figure is for the reference craft the designer's room display uses first (TIE/LN) */
  const wings=(S.aviation?.wings||[]).some(w=>w.kind!=='ship'&&w.count>0);if(!wings){const d=airWingDims({type:'tie_ln'});ready=Array.isArray(d)?decks.reduce((n,p)=>n+deckWaiting(p,d),0):0;}
  const contact=decks.reduce((n,p)=>n+(S.decks?.[p.id]?.contact??deckContact(ship,p)),0);return {ready,feed:contact*K.launchOpen,contact,reference:!wings};
