@@ -11510,7 +11510,7 @@ function zoneFillActive(){return !!ship&&st.view==='xray'&&fleet.mode==='design'
 function refreshZoneFill(force){
  if(!view)return;const on=zoneFillActive(),key=on?JSON.stringify([ship.saveId??null,ship.zones||null,st.zone.leaf,eng.adoptedGen,ship.parts.length]):'off';if(!force&&key===zoneFillKey)return;zoneFillKey=key;
  let geo=null;if(on)try{/* 2026-12-06 the zones are drawn brought onto the hull where they meet the skin (the cells stood as steps). The fitting can take seconds on a large hull: it is done in slices, the cells shown meanwhile. */
-  const fitted=C.zoneSolidsFitted(ship,12);clearTimeout(zoneFitTimer);zoneFitTimer=fitted?0:setTimeout(zoneFitStep,0);
+  let fitted=null,broke=false;try{fitted=C.zoneSolidsFitted(ship,12);}catch(e){broke=true;/* the fitting failed: the cells are still a true picture (review 2026-12-06) */}clearTimeout(zoneFitTimer);zoneFitTimer=fitted||broke?0:setTimeout(zoneFitStep,0);
   geo=Gfx.meshZones(fitted||C.zoneSolids(ship),C.ZONE_KINDS,zoneActive()?st.zone.leaf:null);}catch(e){geo=null;}else{clearTimeout(zoneFitTimer);zoneFitTimer=0;}
  view.upload('zoneCrew',geo?.crew||new Gfx.Geo(4));view.upload('zoneFill',geo?.other||new Gfx.Geo(4));view.upload('zonePick',geo?.pick||new Gfx.Geo(4));requestDraw();
 }

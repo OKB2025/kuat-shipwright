@@ -4953,6 +4953,7 @@ root.KS_EN={
   "エンジンがありません。": "No engines installed.",
   "艦橋がありません。命中率が大きく落ちます。": "No bridge. Accuracy is greatly reduced.",
   "艦橋が他の区画と重なっていて働いていません（艦橋が無い扱いです）。命中率が大きく落ちます。": "The bridge overlaps another compartment and does not work (counted as no bridge). Accuracy is greatly reduced.",
+  "操縦席（またはドロイド制御中枢）が他の区画と重なっていて働いていません。命中率が大きく落ちます。": "The cockpit (or droid control core) overlaps another compartment and does not work. Accuracy is greatly reduced.",
   "シールド発生器がありません。": "No shield generators installed.",
   "ハイパードライブがありません（星系内専用艦）。": "No hyperdrive: restricted to travel within a system.",
   "全陣営": "All Factions",

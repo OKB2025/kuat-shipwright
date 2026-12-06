@@ -20044,7 +20044,7 @@ function craftCrew(ship,S){
  const bombs=ship.fits.some(f=>f.k==='cbomb'),heavy=S.alphaTot+(S.ionTot||0)/3,L=ship.hull.L;
  const role=troops>0?(heavy>=.4?'ガンシップ':L>30?'揚陸艇':'シャトル'):bombs?'爆撃機':droid&&!seats?'ドロイド戦闘機':S.accelG>=4000&&seats<=1?'迎撃機':seats>=2||heavy>=.3?'重戦闘機':heavy>0?'戦闘機':'非武装艇';
  S.cls={name:shipClassFor(L,ship.shipClass).name,role,hangarFrac:0,craft:true};
- for(const w of S.warnings){if(w.text.startsWith('構造維持装置の対応質量')&&!S.integritySupport){w.lv='info';w.text='構造維持装置がありません（小型の機体は船体の強度だけで飛べます）。';}if(w.text.startsWith('シールド発生器がありません')){w.lv='info';w.text='シールド発生器がありません（TIE のように機動と数で補う機体もあります）。';}if(w.text.startsWith('艦橋がありません'))w.text='操縦席（またはドロイド制御中枢）がありません。命中率が大きく落ちます。';}
+ for(const w of S.warnings){if(w.text.startsWith('構造維持装置の対応質量')&&!S.integritySupport){w.lv='info';w.text='構造維持装置がありません（小型の機体は船体の強度だけで飛べます）。';}if(w.text.startsWith('シールド発生器がありません')){w.lv='info';w.text='シールド発生器がありません（TIE のように機動と数で補う機体もあります）。';}if(w.text.startsWith('艦橋がありません'))w.text='操縦席（またはドロイド制御中枢）がありません。命中率が大きく落ちます。';if(w.text.startsWith('艦橋が他の区画と重なっていて'))w.text='操縦席（またはドロイド制御中枢）が他の区画と重なっていて働いていません。命中率が大きく落ちます。';/* 2026-12-06 the same warning in a craft's words (review) */}
  if(!seats&&!droid&&!S.warnings.some(w=>w.text.startsWith('操縦席')))S.warnings.push({lv:'bad',text:'操縦席（またはドロイド制御中枢）がありません。'});
 }
 // These requirements are shared with the stock builders and the runtime's gas accounting.

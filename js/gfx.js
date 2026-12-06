@@ -2307,7 +2307,7 @@ function meshOnePart(out,p,ship,opt,glow){
     // 2026-12-06 A part given a room (width x height x depth) is judged as that box (Core.roomShape) whatever its kind's usual shape, so it is drawn as that box.
     // A tank or a reactor with a room used to fall to the cylinder or sphere below: the tank drew nothing (it has no length) and the reactor a sphere, while both were
     // judged as boxes, so a part could overlap a box nobody could see (user「艦橋が干渉扱いされる」).
-    if(Array.isArray(p.room)&&d.shape!=='cube'&&!(k==='bombBay'&&p.bayRing===true)){roomMesh(ship,p,C.isInternal(p)?out.interior:d.shape==='sphere'?(k==='gen'?out.gen:out.shield):out.hyper,color);return;}
+    if(Array.isArray(p.room)&&d.shape!=='cube'&&k!=='engine'/* an engine keeps its bell */&&!(k==='bombBay'&&p.bayRing===true)){roomMesh(ship,p,C.isInternal(p)?out.interior:d.shape==='sphere'?(k==='gen'?out.gen:out.shield):out.hyper,color);return;}
     if(d.shape==='sphere'){sphere(C.isInternal(p)?out.interior:k==='gen'?out.gen:out.shield,p.c,p.d/2,color,8,3);return;}
     // 2026-11-26 A ring bomb bay is drawn as what it is (user「爆弾倉が円筒型になってなくない？」): a cylinder along its length, as wide as its room, with the
     // hollow inside the 0.3 m ring of bombs shown at both ends.

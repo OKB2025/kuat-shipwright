@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});const{C,G}=vm.runInContext('({C:Core,G:Gfx})',cx);
 function drawnBox(g,id){const b=[1e9,1e9,1e9,-1e9,-1e9,-1e9];let n=0;for(const [name,start,count] of g.ranges[id]||[]){const m=g.g[name];for(let i=start;i<start+count;i++){const v=m.idx[i]*3;for(let a=0;a<3;a++){b[a]=Math.min(b[a],m.pos[v+a]);b[a+3]=Math.max(b[a+3],m.pos[v+a]);}n++;}}return {n,b};}
-for(const k of ['fuel','gen','shield'])test(`a ${k} with a room is drawn as the box it is judged as`,()=>{
+for(const k of ['fuel','gen','shield','hyper','aux','scanner','repulsor'])test(`a ${k} with a room is drawn as the box it is judged as`,()=>{
  const s=C.newShip({L:240,W:160,H:160,assembly:true},'room part');s.parts=[];s.fits=[];s.armor={hull:0,cit:0};s.detail=0;C.placePart(s,'struct',[120,70,0],[160,100,100],{form:'box'},false);
  const p={id:s.nextId++,k,c:[120,70,0],d:20,room:[30,12,18],corner:0};s.parts.push(p);
  const g=G.meshParts(s,{coded:true}),d=drawnBox(g,p.id),want=C.partAABB(p);
