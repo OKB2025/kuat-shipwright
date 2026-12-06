@@ -185,3 +185,14 @@ test('the hollow of a cylinder, a sphere and a room part each takes the part\'s 
   const s=mk(),hs=C.habitationSpace(s);s.parts.push({id:s.nextId++,c:[100,(hs.b[1]+hs.b[4])/2,0],...part});const p=s.parts[0],want=C.partVolume(p);
   const got=empty-vol(C.zoneSolidsFitted(s)[0].tris);assert.ok(Math.abs(got-want)<want*.08,`${part.k}: the picture loses ${got} m³ for the part's ${want}`);}
 });
+
+// Opus/high review 2026-12-06: quarters in a zone that is not a crew zone are crew space there (zoneMeasure, quartersCells), so the picture
+// takes their hollow out of that zone; in a crew zone they are the zone's own space and leave no hollow.
+test('living quarters leave a hollow in a zone that is not a crew zone, and none in a crew zone',()=>{
+ const vol=T=>{let V=0;for(let i=0;i<T.length;i+=9)V+=C.dot([T[i],T[i+1],T[i+2]],C.cross([T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]));return V/6;};
+ for(const kind of ['storage','crew']){
+  const mk2=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone body fixture');s.parts=[];s.nextId=1;const a=C.zoneSplit(s,1,0,120);if(kind!=='crew')C.zoneSetKind(s,a.ids[0],kind);return s;};
+  const s0=mk2(),hs=C.habitationSpace(s0),v0=vol(C.zoneSolidsFitted(s0)[0].tris),s=mk2();s.parts.push({id:s.nextId++,k:'habitat',c:[60,(hs.b[1]+hs.b[4])/2,0],d:16});
+  const got=v0-vol(C.zoneSolidsFitted(s)[0].tris),want=kind==='crew'?0:C.partVolume(s.parts[0]);
+  assert.ok(Math.abs(got-want)<=C.partVolume(s.parts[0])*.08,`${kind}: the picture loses ${got} m³, expected ${want}`);}
+});

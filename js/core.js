@@ -20186,13 +20186,13 @@ function partSurfaceTriangles(p){
  if(!(p.d>0))return null;const m=partDims(p);cyl(p.c,I,m.l/2,m.rad)/* baseInPart: a cylinder along x */;return Float64Array.from(T);
 }
 // The parts that take their space out of each zone's picture (zoneSolidsFitted, step 3), with their surface and a test for a point inside them: in the crew zone every
-// occupied part but living quarters (habitationSpace); in the other zones only those that keep their space there (not zoneYields: equipment's own rooms, the zone's own
+// occupied part but living quarters (habitationSpace); in the other zones the placed living quarters too (zoneMeasure counts their cells as crew space, quartersCells); in the other zones only those that keep their space there (not zoneYields: equipment's own rooms, the zone's own
 // kind), and over a hangar zone the operations decks laid on it (zoneSolids leaves them out of the zone). Parts placed into such a zone do not hollow it (zoneMeasure).
 function zoneSubtractors(ws,src,m,solids,hs){
- const rowOf=new Map(m.rows.map(r=>[r.id,r])),parts=allOccupied(ws).filter(p=>p.k!=='habitat'&&!p.surfaceUnplaced).map(p=>{let b=null;try{b=partAABB(p);}catch(e){}return b&&b.every(Number.isFinite)?{p,b}:null;}).filter(Boolean),decks=(src?.parts||ws.parts||[]).filter(zoneDeck);
+ const rowOf=new Map(m.rows.map(r=>[r.id,r])),parts=allOccupied(ws).filter(p=>p.k!=='habitat').concat((ws.parts||[]).filter(p=>p.k==='habitat'&&!p.surfaceUnplaced)).map(p=>{let b=null;try{b=partAABB(p);}catch(e){}return b&&b.every(Number.isFinite)?{p,b}:null;}).filter(Boolean),decks=(src?.parts||ws.parts||[]).filter(zoneDeck);
  const tris=new Map(),of=p=>{if(!tris.has(p)){let T=null;try{T=partSurfaceTriangles(p);}catch(e){T=null;}tris.set(p,T&&T.length?T:null);}return tris.get(p);};
  return solids.map(z=>{const R=rowOf.get(z.id),box=R.region,kind=R.kind,out=[];
-  for(const {p,b} of parts){if(b[3]<box[0]||b[0]>box[3]||b[4]<box[1]||b[1]>box[4]||b[5]<box[2]||b[2]>box[5])continue;const deck=kind==='hangar'&&decks.includes(p);if(kind!=='crew'&&!deck&&zoneYields(p,kind))continue;
+  for(const {p,b} of parts){if(b[3]<box[0]||b[0]>box[3]||b[4]<box[1]||b[1]>box[4]||b[5]<box[2]||b[2]>box[5])continue;if(p.k==='habitat'&&kind==='crew')continue;const deck=kind==='hangar'&&decks.includes(p);if(kind!=='crew'&&!deck&&zoneYields(p,kind))continue;
    const T=of(p);out.push({p,tris:T,has:q=>q[0]>=b[0]&&q[0]<=b[3]&&q[1]>=b[1]&&q[1]<=b[4]&&q[2]>=b[2]&&q[2]<=b[5]&&(deck?unclippedInPart(p,q):inPart(p,q))});}
   return out;});
 }
