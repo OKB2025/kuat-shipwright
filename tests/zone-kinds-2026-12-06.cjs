@@ -73,7 +73,10 @@ test('losing the quarters kills at most the crew they house',()=>{
  const run=housed=>{const p={...P,crewHoused:housed};const u=C.fleetUnit('z','z',p,0);const b=C.fleetBattle([u],true);const ctx={ev(){},out(){},rand:()=>1/* no fire, no detonation */};const c0=u.crew;
   for(const [m,i] of q){const crewIn=u.crewIn||(u.crewIn=p.modules.map(()=>1));crewIn[i]=0;/* only the off-duty loss, not the station crew */C.combatModuleDamage(ctx,u,i,1e30,{},'blast');}
   return c0-u.crew;};
+ /* physics re-review: fleetProfile gives the crew living in the living space (no seats here, so crewAboard) */
+ assert.equal(P.crewHoused,Math.max(0,S.crewInLiving));assert.equal(S.crewInLiving,S.crewAboard);
  const full=run(S.crew),small=run(S.crew*.05);
+ near(full,.3*Math.min(S.crew,P.crewHoused),1e-9,'losing every quarters module kills 0.3 of the housed crew');
  assert.ok(full>0,'losing the quarters kills crew');assert.ok(Math.abs(small/full-.05)<1e-6,`the loss scales with the housed crew: ${small} vs ${full}`);
 });
 /* finding 5: crewShortOut still fires for a unit whose crew is already short (strategic map after losses). */
@@ -81,4 +84,10 @@ test('a unit already short of crew is out of action at the start of the battle',
  const s=mk(),S=C.computeStats(s),P=JSON.parse(JSON.stringify(C.fleetProfile(S,'z',s)));delete P.grid;delete P.energyModel;
  const u=C.fleetUnit('z','z',P,0);u.crew=S.crew*.2;u.order={...u.order,type:'hold',fire:false};const b=C.fleetBattle([u],true);C.fleetTick(b,.25,{collide:false});
  assert.equal(u.out,'乗員不足');
+});
+/* physics re-review finding 1: the saved craft profile keeps the housed crew (cleanCraftPowerProfile kept a fixed list of fields) */
+test('a saved craft profile keeps the crew fields, with or without the blueprint',()=>{
+ const s=mk();s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const S=C.computeStats(s),p=JSON.parse(JSON.stringify(C.craftPowerProfile(s,S)));
+ for(const q of [C.cleanCraftPowerProfile(JSON.parse(JSON.stringify(p))),C.cleanCraftPowerProfile(JSON.parse(JSON.stringify(p)),C.serialize(s))]){
+  assert.ok(q,'cleaned');assert.equal(q.crewHoused,p.crewHoused);assert.equal(q.crewMax,S.crew);assert.equal(q.crewNeed,S.crew);}
 });
