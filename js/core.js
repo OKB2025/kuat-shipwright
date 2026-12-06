@@ -2248,7 +2248,7 @@ function warnings(S) {
   if (S.floatFits - (S.plateFits || 0) - (S.clashFits || 0) > 0) add2('bad', `取り付け面を失った装備が ${S.floatFits - (S.plateFits || 0) - (S.clashFits || 0)} 基あります。`);
   if (S.plateFits) add2('bad', `装甲外板の上に置かれた装備が ${S.plateFits} 基あります。装甲外板には武装・装備を取り付けられません。`);
   if (S.overlap) add2('warn', `重なり合っている区画があります（${S.overlap} 区画）。`);
-  if (S.zoneHeld) w.push({lv: 'warn', code: 'zone-held', text: `乗員区画以外の区画に入り込んでいる部品が ${S.zoneHeld} 個あります。区画が優先され、その部品は働きません。乗員区画へ移してください。`});
+  if (S.zoneHeld) w.push({lv: 'warn', code: 'zone-held', text: `貯蔵区画・格納区画に入り込んでいる部品が ${S.zoneHeld} 個あります。区画が優先され、その部品は働きません。空き区画か乗員区画へ移してください。`});
   if (S.Vgen > 0 && S.coreRate < 0.999) add2('warn', `生命維持・シールド・機関への給電が不足しています（稼働率 ${Math.round(S.coreRate * 100)}%）。`);
   // 2026-11-29 shield redesign (user「小さいとどれだけ排熱装置を搭載しても間に合わなく自爆する」): the heat of one refill. 2026-12-04 E-13 it is
   // judged by the battle's rule once the heat figures are known (shieldRefillHeatStats, a stage of computeStats).
@@ -2539,10 +2539,10 @@ addComp('repulsor','重力制御装置','cyl',0.35,[112,199,202],'support','艦�
 addComp('service','航空整備・補給区画','cube',0.1,[79,140,162],'air','航空機の整備・補給能力を確保します。格納庫とは別に空間を使います。',{def:60});
 PARTS.service.catalogHidden=PARTS.service.retired=true;/* 2026-12-05 merged into the hangar (migrateConsolidatedParts) */
 // 2026-12-05 (user「区画と同じパーツは削除で。ハッチを作る機能として格納区画のパーツは残す」): the cargo hold and the heat converter are no
-// longer placed as parts — a storage zone and a heat zone of the interior do their work (ZONE_KINDS). The kinds stay defined:
+// longer placed as parts — a storage zone and a heat zone of the interior do their work (ZONE_KINDS). (2026-12-06: the heat zone is gone again and the converter is a part.) The kinds stay defined:
 // a zone works as the room part of its kind, and a design that still holds such a part keeps it working. The hangar part stays
 // in the list, because the hatches are made on it.
-const ZONE_ONLY_PARTS=Object.freeze(['cargo','hdis']);
+const ZONE_ONLY_PARTS=Object.freeze(['cargo'])/* 2026-12-06 user「熱エネルギー変換装置は復活させて」: the heat zone is gone, the converter is placed as a part again */;
 addComp('cargo','貨物・物資庫','cube',0.05,[157,137,111],'air','貨物搭載量を確保する区画。',{def:45});
 // Provisional game equipment: rooms reserve existing envelope living volume;
 // they do not create occupants or add free space outside the ship.
@@ -15224,7 +15224,7 @@ function fleetModules(ship,S){
  // v19: the crew and troops live in the free volume; hits through it kill people
  // (living zones by quarter length, weighted lightly against the systems).
  const hab=habitationSpace(ship);if(hab.points?.length){const dv=hab.cell.reduce((a,b)=>a*b,1),zones=[0,1,2,3].map(()=>({n:0,c:[0,0,0]}));
-  const zoned=!!(ship._surfaceSource||ship).zones;for(const q of hab.points){if(zoned&&zoneAt(ship,q).kind!=='crew')continue;/* phase C: people live in the crew zones only */const z=zones[clamp(Math.floor((q[0]-X0)/L*4),0,3)];z.n++;z.c[0]+=q[0];z.c[1]+=q[1];z.c[2]+=q[2];}
+  for(const q of hab.points){if(zoneAt(ship,q).kind!=='crew')continue;/* phase C: people live in the crew zones only */const z=zones[clamp(Math.floor((q[0]-X0)/L*4),0,3)];z.n++;z.c[0]+=q[0];z.c[1]+=q[1];z.c[2]+=q[2];}
   zones.forEach((z,i)=>{if(!z.n)return;const V=z.n*dv*(hab.freeVolume??hab.volume)/Math.max(1e-30,hab.volume),c=z.c.map(v=>v/z.n);if(!(V>0))return;mods.push(place({k:'quarters',name:'居住空間（'+['後部','中央後部','中央前部','前部'][i]+'）',w:Math.pow(V,2/3)*QUARTERS_WEIGHT,hits:clamp(Math.round(Math.cbrt(V)/22),1,5),crew:0,size:V,at:+clamp((c[0]-X0)/L,0,1).toFixed(3)},c,Math.cbrt(V)/2));});}
  const total={};for(const m of mods)total[m.k]=(total[m.k]||0)+m.size;for(const m of mods)m.share=total[m.k]>0?m.size/total[m.k]:0;
  // 2026-11-26 The feed of the drives, the shield generators and the hyperdrives is the design's demand for them, by each one's share; a bridge fitted as equipment takes its own power.
@@ -19957,8 +19957,14 @@ function habitationSpace(ship){
 // costs and serves by the same coefficients (zoneRooms gives them to the statistics as parts; they are never in
 // ship.parts and never saved).
 const ZONE_VERSION=1,ZONE_MAX_LEAVES=48,ZONE_ID_BASE=900000000,ZONE_MIN_M=.25;
-const ZONE_KINDS=Object.freeze({crew:Object.freeze({name:'乗員区画',part:null,color:[120,170,230]}),hangar:Object.freeze({name:'格納区画',part:'hangar',color:[240,190,90]}),heat:Object.freeze({name:'排熱区画',part:'hdis',color:[230,100,120]}),storage:Object.freeze({name:'貯蔵区画',part:'cargo',color:[150,200,130]})});
-function zoneDefault(){return {version:ZONE_VERSION,nextId:2,root:{id:1,kind:'crew'}};}
+// 2026-12-06 user「ストレージ、ハンガー、乗員区画の3つを部品として区画分け、空き区画を作れるようにしてそこに他のパーツを設置する。熱エネルギー変換装置は
+// 復活させて」, with the answers: an empty zone's space without parts counts for nothing; an undivided design is one empty zone; a saved heat zone
+// loads as an empty zone (ZONE_RETIRED_KINDS); 「乗員区画はパーツよりも優先度を低くして」. So: the empty zone (empty) takes the parts and serves
+// nothing; the crew zone is living space and a part placed in it takes its own room out of it; the storage and hangar zones (priority) keep
+// their space and a part placed in them is out of use (zoneYields, zoneIntruders). The heat zone is gone: the converter is a part again.
+const ZONE_KINDS=Object.freeze({empty:Object.freeze({name:'空き区画',part:null,color:[165,170,178]}),crew:Object.freeze({name:'乗員区画',part:null,color:[120,170,230]}),hangar:Object.freeze({name:'格納区画',part:'hangar',priority:true,color:[240,190,90]}),storage:Object.freeze({name:'貯蔵区画',part:'cargo',priority:true,color:[150,200,130]})});
+const ZONE_ROOT_KIND='empty',ZONE_RETIRED_KINDS=Object.freeze({heat:'empty'});
+function zoneDefault(){return {version:ZONE_VERSION,nextId:2,root:{id:1,kind:ZONE_ROOT_KIND}};}
 function normalizeZones(v){
  if(!v||typeof v!=='object'||!v.root||typeof v.root!=='object')return null;
  const seen=new Set(),fresh=[];let leaves=0,cuts=0;
@@ -19967,12 +19973,12 @@ function normalizeZones(v){
   const id=Number.isInteger(n.id)&&n.id>0&&n.id<1e6&&!seen.has(n.id)?n.id:0,take=o=>{if(id)seen.add(id);else fresh.push(o);return o;};
   if(n.a&&n.b&&[0,1,2].includes(n.axis)&&Number.isFinite(n.at)&&depth<24&&cuts<ZONE_MAX_LEAVES-1&&++cuts/* each cut adds one zone: no more than ZONE_MAX_LEAVES zones however the tree is shaped (review 2026-12-05) */){const o=take({id,axis:n.axis,at:n.at}),a=walk(n.a,depth+1),b=walk(n.b,depth+1);if(a&&b){o.a=a;o.b=b;return o;}return a||b||null;}
   if(n.a||n.b){/* too deep, too many or a broken cut: its first zone stands for it */let q=n;while(q&&q.a)q=q.a;n=q||{};}
-  leaves++;return take({id:Number.isInteger(n.id)&&n.id>0&&n.id<1e6&&!seen.has(n.id)?n.id:id,kind:Object.hasOwn(ZONE_KINDS,n.kind)?n.kind:'crew'});
+  leaves++;return take({id:Number.isInteger(n.id)&&n.id>0&&n.id<1e6&&!seen.has(n.id)?n.id:id,kind:Object.hasOwn(ZONE_KINDS,n.kind)?n.kind:ZONE_RETIRED_KINDS[n.kind]||ZONE_ROOT_KIND});
  };
  const root=walk(v.root,0);if(!root)return null;
  let next=Math.max(1,...seen)+1;for(const o of fresh)if(!o.id||seen.has(o.id)&&false)o.id=next++;
  {const ids=new Set();const fix=n=>{if(!n.id||ids.has(n.id))n.id=next++;ids.add(n.id);if(n.a){fix(n.a);fix(n.b);}};fix(root);}
- if(!root.a&&root.kind==='crew')return null;
+ if(!root.a&&root.kind===ZONE_ROOT_KIND)return null;
  return {version:ZONE_VERSION,nextId:next,root};
 }
 const ZONE_ALL=Object.freeze([-Infinity,-Infinity,-Infinity,Infinity,Infinity,Infinity]);
@@ -19980,7 +19986,7 @@ const ZONE_ALL=Object.freeze([-Infinity,-Infinity,-Infinity,Infinity,Infinity,In
 function zoneState(ship){
  const src=ship?._surfaceSource||ship,z=src?.zones,leaves=[],splits=[];
  const walk=(n,box,parent)=>{if(n.a){splits.push({id:n.id,axis:n.axis,at:n.at,box,parent});const A=box.slice(),B=box.slice();A[n.axis+3]=Math.min(box[n.axis+3],Math.max(box[n.axis],n.at));B[n.axis]=A[n.axis+3];walk(n.a,A,n.id);walk(n.b,B,n.id);}else leaves.push({id:n.id,kind:n.kind,box,parent});};
- walk(z?.root||{id:1,kind:'crew'},ZONE_ALL.slice(),null);return {leaves,splits};
+ walk(z?.root||{id:1,kind:ZONE_ROOT_KIND},ZONE_ALL.slice(),null);return {leaves,splits};
 }
 function zoneNode(ship,id){let found=null,parent=null;const walk=(n,up)=>{if(found)return;if(n.id===id){found=n;parent=up;return;}if(n.a){walk(n.a,n);walk(n.b,n);}};if(ship?.zones?.root)walk(ship.zones.root,null);return found?{node:found,parent}:null;}
 function zoneBounds(ship){return habitationSpace(ship).b.slice();}
@@ -19989,8 +19995,8 @@ function zoneClip(box,b){return [0,1,2].map(i=>Math.max(box[i],b[i])).concat([3,
 function zoneSplit(ship,leafId,axis,at){
  if(![0,1,2].includes(axis))return {ok:false,error:'区画を割る向きが不正です'};
  if(!ship.zones)ship.zones=zoneDefault();
- const st=zoneState(ship),leaf=st.leaves.find(l=>l.id===leafId);if(!leaf){if(!ship.zones.root.a&&ship.zones.root.kind==='crew')delete ship.zones;return {ok:false,error:'区画が見つかりません'};}
- const fail=error=>{if(!ship.zones.root.a&&ship.zones.root.kind==='crew')delete ship.zones;return {ok:false,error};};
+ const st=zoneState(ship),leaf=st.leaves.find(l=>l.id===leafId);if(!leaf){if(!ship.zones.root.a&&ship.zones.root.kind===ZONE_ROOT_KIND)delete ship.zones;return {ok:false,error:'区画が見つかりません'};}
+ const fail=error=>{if(!ship.zones.root.a&&ship.zones.root.kind===ZONE_ROOT_KIND)delete ship.zones;return {ok:false,error};};
  if(st.leaves.length>=ZONE_MAX_LEAVES)return fail(`区画は ${ZONE_MAX_LEAVES} 個までです`);
  const r=zoneClip(leaf.box,zoneBounds(ship)),lo=r[axis],hi=r[axis+3];if(!(hi-lo>2*ZONE_MIN_M))return fail('この区画はこの向きにはこれ以上割れません');
  const x=clamp(Number.isFinite(at)?at:(lo+hi)/2,lo+ZONE_MIN_M,hi-ZONE_MIN_M),found=zoneNode(ship,leafId),n=found.node,a={id:n.id,kind:n.kind},b={id:ship.zones.nextId++,kind:n.kind},cut=ship.zones.nextId++;
@@ -20004,12 +20010,12 @@ function zoneCutRange(ship,splitId,known){/* `known`: the state and bounds a cal
 }
 function zoneMove(ship,splitId,at){const range=zoneCutRange(ship,splitId);if(!range||!Number.isFinite(at))return {ok:false,error:'仕切りが見つかりません'};const n=zoneNode(ship,splitId).node;n.at=clamp(at,range[0],range[1]);return {ok:true,at:n.at};}
 // Removing a cut joins everything on its two sides into one zone of the kind of its first zone.
-function zoneMerge(ship,splitId){const found=zoneNode(ship,splitId);if(!found||!found.node.a)return {ok:false,error:'仕切りが見つかりません'};const n=found.node;let q=n;while(q.a)q=q.a;const keep={id:q.id,kind:q.kind};for(const k of ['axis','at','a','b'])delete n[k];Object.assign(n,keep);if(!ship.zones.root.a&&ship.zones.root.kind==='crew')delete ship.zones;return {ok:true,id:keep.id};}
+function zoneMerge(ship,splitId){const found=zoneNode(ship,splitId);if(!found||!found.node.a)return {ok:false,error:'仕切りが見つかりません'};const n=found.node;let q=n;while(q.a)q=q.a;const keep={id:q.id,kind:q.kind};for(const k of ['axis','at','a','b'])delete n[k];Object.assign(n,keep);if(!ship.zones.root.a&&ship.zones.root.kind===ZONE_ROOT_KIND)delete ship.zones;return {ok:true,id:keep.id};}
 function zoneSetKind(ship,leafId,kind){
  if(!Object.hasOwn(ZONE_KINDS,kind))return {ok:false,error:'区画の種類が不正です'};
- if(!ship.zones){if(kind==='crew')return {ok:true};ship.zones=zoneDefault();}
- const found=zoneNode(ship,leafId);if(!found||found.node.a){if(!ship.zones.root.a&&ship.zones.root.kind==='crew')delete ship.zones;return {ok:false,error:'区画が見つかりません'};}
- found.node.kind=kind;if(!ship.zones.root.a&&ship.zones.root.kind==='crew')delete ship.zones;return {ok:true};
+ if(!ship.zones){if(kind===ZONE_ROOT_KIND)return {ok:true};ship.zones=zoneDefault();}
+ const found=zoneNode(ship,leafId);if(!found||found.node.a){if(!ship.zones.root.a&&ship.zones.root.kind===ZONE_ROOT_KIND)delete ship.zones;return {ok:false,error:'区画が見つかりません'};}
+ found.node.kind=kind;if(!ship.zones.root.a&&ship.zones.root.kind===ZONE_ROOT_KIND)delete ship.zones;return {ok:true};
 }
 const zoneCache=new WeakMap();
 // The measured zones: each one's free volume, the box of that volume and its centre, and the room parts of the
@@ -20020,15 +20026,15 @@ function zoneMeasure(ship){
  const only=st.leaves.length===1?acc.get(st.leaves[0].id):null;
  // physics review 2026-12-05: a living-quarters part stays living space whatever zone it stands in. Its inside is free
  // space in the grid; counted into a storage, hangar or heat zone it would be counted twice (as the part and as the zone).
- const quarters=root?.a||root&&root.kind!=='crew'?(ship.parts||[]).filter(p=>p.k==='habitat'&&!p.surfaceUnplaced).map(p=>({p,b:partAABB(p)})):[];let quartersCells=0;
- const tree=root?JSON.parse(JSON.stringify(root)):null/* the measure keeps its own copy: a partition moved later does not change what an already measured room contains (physics re-review 2026-12-05) */,leafOf=q=>{let n=tree;while(n.a)n=q[n.axis]<n.at?n.a:n.b;return n;};const inQuarters=q=>quarters.some(h=>q[0]>=h.b[0]&&q[0]<=h.b[3]&&q[1]>=h.b[1]&&q[1]<=h.b[4]&&q[2]>=h.b[2]&&q[2]<=h.b[5]&&inPart(h.p,q));
- for(const q of hs.points||[]){let a=only;if(!a){const n=leafOf(q);if(n.kind!=='crew'&&inQuarters(q)){quartersCells++;continue;}a=acc.get(n.id);}else if(root&&root.kind!=='crew'&&inQuarters(q)){quartersCells++;continue;}a.n++;for(let i=0;i<3;i++){a.c[i]+=q[i];if(q[i]<a.b[i])a.b[i]=q[i];if(q[i]>a.b[i+3])a.b[i+3]=q[i];}a.pts.push(q);}
+ const rootNode=root||{id:1,kind:ZONE_ROOT_KIND},quarters=st.leaves.some(l=>l.kind!=='crew')?(ship.parts||[]).filter(p=>p.k==='habitat'&&!p.surfaceUnplaced).map(p=>({p,b:partAABB(p)})):[];let quartersCells=0;
+ const tree=JSON.parse(JSON.stringify(rootNode))/* the measure keeps its own copy: a partition moved later does not change what an already measured room contains (physics re-review 2026-12-05) */,leafOf=q=>{let n=tree;while(n.a)n=q[n.axis]<n.at?n.a:n.b;return n;};const inQuarters=q=>quarters.some(h=>q[0]>=h.b[0]&&q[0]<=h.b[3]&&q[1]>=h.b[1]&&q[1]<=h.b[4]&&q[2]>=h.b[2]&&q[2]<=h.b[5]&&inPart(h.p,q));
+ for(const q of hs.points||[]){let a=only;if(!a){const n=leafOf(q);if(n.kind!=='crew'&&inQuarters(q)){quartersCells++;continue;}a=acc.get(n.id);}else if(rootNode.kind!=='crew'&&inQuarters(q)){quartersCells++;continue;}a.n++;for(let i=0;i<3;i++){a.c[i]+=q[i];if(q[i]<a.b[i])a.b[i]=q[i];if(q[i]>a.b[i+3])a.b[i+3]=q[i];}a.pts.push(q);}
  // 2026-12-06 (user「乗員区画以外を透明ではない普通の区画として描く形。乗員区画にパーツ類を入れ込む、ほかの区画は区画優先(砲基部は入り込める)」):
  // a zone that is not a crew zone keeps its space. A part the builder placed inside it does not take its cells out of it
  // (zoneYields; the part is out of use instead, zoneIntruders); the rooms a mounted weapon or other equipment makes for
  // itself (turret base rooms and the like) and a part of the zone's own kind do take theirs, as before.
- const kept=new Set(),held=new Map();if(root&&st.leaves.some(l=>l.kind!=='crew')&&hs.mask.length){const bodies=allOccupied(ship).filter(p=>p.k!=='habitat').map(p=>({p,b:partAABB(p)})),ns=hs.ns;
-  for(let i=0;i<ns[0];i++){const x=hs.b[0]+(i+.5)*hs.cell[0];let row=null;for(let j=0;j<ns[1];j++)for(let k=0;k<ns[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(hs.mask[id]!==2)continue;const q=[x,hs.b[1]+(j+.5)*hs.cell[1],hs.b[2]+(k+.5)*hs.cell[2]],n=leafOf(q);if(n.kind==='crew'||inQuarters(q)/* quarters stay living space (as for the free cells above) */)continue;
+ const kept=new Set(),held=new Map();if(st.leaves.some(l=>ZONE_KINDS[l.kind]?.priority)&&hs.mask.length){const bodies=allOccupied(ship).filter(p=>p.k!=='habitat').map(p=>({p,b:partAABB(p)})),ns=hs.ns;
+  for(let i=0;i<ns[0];i++){const x=hs.b[0]+(i+.5)*hs.cell[0];let row=null;for(let j=0;j<ns[1];j++)for(let k=0;k<ns[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(hs.mask[id]!==2)continue;const q=[x,hs.b[1]+(j+.5)*hs.cell[1],hs.b[2]+(k+.5)*hs.cell[2]],n=leafOf(q);if(!ZONE_KINDS[n.kind]?.priority||inQuarters(q)/* quarters stay living space (as for the free cells above) */)continue;
    row=row||bodies.filter(r=>x>=r.b[0]&&x<=r.b[3]);const here=row.filter(r=>q[1]>=r.b[1]&&q[1]<=r.b[4]&&q[2]>=r.b[2]&&q[2]<=r.b[5]&&inPart(r.p,q)),stay=here.filter(r=>!zoneYields(r.p,n.kind));
    /* 2026-12-06 (user「格納区画に運用甲板を重ねられるように(重なった分の格納区画は無効)」): an operations deck laid over a hangar zone stays in use, and the cell stays the zone's —
       what the deck really takes of the zone is taken off the zone's volume below (the cell alone was all or nothing: a 12 m deck in 13 m cells took 41,000 m³ for its 72,000) */
@@ -20062,7 +20068,7 @@ function zoneMeasure(ship){
 // An operations deck with a room of its own (not a hangar zone's room), placed.
 /* a deck's room [length, width, height]: an older deck without one is a cube of its side (roomShape). Extra review 2026-12-06: such a deck is under the same rule */function deckRoom(p){return Array.isArray(p?.room)&&p.room.length>=3?p.room:p?.d>0?[p.d,p.d,p.d]:null;}
 function zoneDeck(p){return !!p&&p.k==='hangar'&&!p._zone&&p.id>0&&!p.surfaceUnplaced&&!!deckRoom(p)&&deckRoom(p).every(v=>v>0)&&Array.isArray(p.c);}
-function zoneYields(p,kind){return !!p&&p.id>0&&!p.turretRoom&&!p.distributedWiring&&p.k!=='habitat'&&kind!=='crew'&&p.k!==ZONE_KINDS[kind]?.part&&!isShapePart(p)&&p.surfacePatch==null&&!p._surfaceAdapter/* physics review 2026-12-06: surface equipment lies on the skin, it is not placed in the interior */&&placementCapability(p).space!=='exterior';}
+function zoneYields(p,kind){return !!p&&p.id>0&&!p.turretRoom&&!p.distributedWiring&&p.k!=='habitat'&&!!ZONE_KINDS[kind]?.priority&&p.k!==ZONE_KINDS[kind]?.part&&!isShapePart(p)&&p.surfacePatch==null&&!p._surfaceAdapter/* physics review 2026-12-06: surface equipment lies on the skin, it is not placed in the interior */&&placementCapability(p).space!=='exterior';}
 // 2026-12-06 (user, of the picture:「何故区画がこんな段差になってるのか。普通に船体に合わせて」, then「角を『いちばん近い外板』へ寄せる方法ではなく、
 // 外板をそのまま区画の外壁に使えばいい」): the solids above are the cells of the interior grid — exact for the volume, but against the skin
 // they stand as steps. For the picture only, a zone is drawn as what it is: its outer wall is the ship's own skin (the triangles of the
@@ -20207,7 +20213,7 @@ function zoneSubtractors(ws,src,m,solids,hs){
 // such a part is out of use (computeStats treats it as it treats a part overlapping another).
 function zoneIntruders(ship){
  const src=ship?._surfaceSource||ship;if(!src?.zones)return new Map();const m=zoneMeasure(ship);if(m.intruders)return m.intruders;const out=new Map(m.held)/* the parts whose cells the zone took back; the sample points below add the parts too small or too oblique to hold a cell centre */;
- if(m.rows.some(r=>r.kind!=='crew'))for(const p of allOccupied(ship)){if(!(p.id>0)||p.surfaceUnplaced||out.has(p.id))continue;for(const q of volSamples(p)){const z=m.zoneAt(q);if(z&&zoneYields(p,z.kind)){out.set(p.id,z.id);break;}}}
+ if(m.rows.some(r=>ZONE_KINDS[r.kind]?.priority))for(const p of allOccupied(ship)){if(!(p.id>0)||p.surfaceUnplaced||out.has(p.id))continue;for(const q of volSamples(p)){const z=m.zoneAt(q);if(z&&zoneYields(p,z.kind)){out.set(p.id,z.id);break;}}}
  if(src&&zoneCache.get(src)===m)m.intruders=out;return out;
 }
 // 2026-12-06 (user「区画は内装構造物として確認でき、実際に詰められてるようにして。乗員区画部分に他の部品を入れ込める形」): the solid a
@@ -20235,7 +20241,7 @@ function zoneSolids(ship){
 function zoneRooms(ship){const src=ship?._surfaceSource||ship;return src?.zones?zoneMeasure(ship).rooms:[];}
 function zoneReport(ship){const m=zoneMeasure(ship),st=zoneState(ship),b=m.bounds.slice(),known={st,b};return {bounds:b,total:{...m.total},zones:m.rows.map(r=>({id:r.id,kind:r.kind,name:ZONE_KINDS[r.kind].name,volume:r.volume,box:r.b.slice(),region:r.region.slice(),centre:r.c.slice()})),cuts:st.splits.map(q=>({id:q.id,axis:q.axis,at:q.at,box:zoneClip(q.box,b),range:zoneCutRange(ship._surfaceSource||ship,q.id,known)}))};}
 // The zone a point of the interior lies in.
-function zoneAt(ship,q){const src=ship?._surfaceSource||ship;let n=src?.zones?.root;if(!n)return {id:1,kind:'crew'};while(n.a)n=q[n.axis]<n.at?n.a:n.b;return {id:n.id,kind:n.kind};}
+function zoneAt(ship,q){const src=ship?._surfaceSource||ship;let n=src?.zones?.root;if(!n)return {id:1,kind:ZONE_ROOT_KIND};while(n.a)n=q[n.axis]<n.at?n.a:n.b;return {id:n.id,kind:n.kind};}
 // ---------- weapon power conduits ----------
 // Weapon supply is a numerical association with source power points. No grid,
 // polyline, cable volume, cable mass or cable cost is generated.
@@ -20851,10 +20857,10 @@ function cleanDesignCraft(d){
  return {ref:str(d.ref,80),name:str(d.name,40)||'設計機',...(dims?{dims}:{}),...(blueprint?{blueprint}:{}),...(weaponProfileVersion!=null?{weaponProfileVersion}:{}),...(requiresBlueprint?{requiresBlueprint:true,legacyReadOnly:true,...(Number.isSafeInteger(sourceProfileVersion)?{sourceProfileVersion}:{})}:{}),craft:{role:c.role,roleName:str(c.roleName,20),speed:Number.isFinite(physicalSpeed)?physicalSpeed:referenceSublightSpeed(speedKey,shipSpeed?Math.round(num(c.speed,0,20000,0)):Number.isFinite(c.accelG)?craftSpeed(Math.max(0,c.accelG)):Math.round(num(c.speed,500,3200,1500)),hasThrust),speedReference,...(Number.isFinite(c.speedLoaded)||Number.isFinite(c.accelLoaded)?{speedLoaded:Number.isFinite(physicalLoadedSpeed)?physicalLoadedSpeed:referenceSublightSpeed(speedKey,shipSpeed?Math.round(num(c.speedLoaded,0,20000,c.speed||0)):Number.isFinite(c.accelLoaded)?craftSpeed(Math.max(0,c.accelLoaded)):Math.round(num(c.speedLoaded,0,3200,c.speed||0)),Number.isFinite(c.accelLoaded)?c.accelLoaded>0:hasThrust)}:{}),...(Number.isFinite(c.accelLoaded)?{accelLoaded:Math.round(num(c.accelLoaded,0,20000,0))}:{}),...(shipSpeed?{speedMode:'ship'}:{}),aa:Math.round(num(c.aa,0,2,1)*100)/100,strike:Math.round(num(c.strike,0,1e12,10)),gun:Math.round(num(c.gun,0,1e12,num(c.strike,0,1e12,10))),armor:Math.round(num(c.armor,.1,100,1)*100)/100,crew:Math.round(num(c.crew,0,1e9,1)),...(Number.isFinite(c.accelG)?{accelG:Math.round(num(c.accelG,0,20000,0))}:{}),shield:!!c.shield,hyper:Number.isFinite(c.hyper)&&c.hyper>0?c.hyper:null,stations,load,mass:num(c.mass,0,1e15,0)||null,...(hasCost?{cost:build,...(c.costBy&&typeof c.costBy==='object'?{costBy:costBreakdown(build,c.costBy)}:{}),...(Number.isFinite(c.priceVersion)?{priceVersion:Math.round(num(c.priceVersion,1,1e6,1))}:{})}:{}),...(systems?{systems}:{}),...(powerProfile?{powerProfile}:{}),...(Array.isArray(c.fireArcs)?{fireArcs:cleanCraftFireArcs(c.fireArcs)}:{}),...(cleanCraftHeat(c.heat)?{heat:cleanCraftHeat(c.heat)}:{})}};
 }
 function layoutStats(ship,S){
- const h=habitationSpace(ship),zm=(ship._surfaceSource||ship).zones?zoneMeasure(ship):null,crewShare=zm&&h.volume>0?clamp(zm.total.crew/h.volume,0,1):1;
+ const h=habitationSpace(ship),zm=zoneMeasure(ship)/* 2026-12-06 an undivided design is one empty zone: living space is the crew zones' (and quarters') only */,crewShare=h.volume>0?clamp(zm.total.crew/h.volume,0,1):0;
  // 2026-12-05 phase C (P-14): people live in the crew zones; the other zones' free volume serves as their rooms. With no zones the whole free interior is one crew zone.
  S.autoHabitationVolume=h.volume*crewShare;S.unassignedVolume=h.volume*crewShare;S.envelopeVolume=h.envelopeVolume;S.interiorVolume=h.volume;
- S.zones=zm?{total:{...zm.total},zones:zm.rows.map(r=>({id:r.id,kind:r.kind,volume:r.volume}))}:{total:{crew:h.volume,hangar:0,heat:0,storage:0},zones:[{id:1,kind:'crew',volume:h.volume}]};
+ S.zones={total:{...zm.total},zones:zm.rows.map(r=>({id:r.id,kind:r.kind,volume:r.volume}))};
  // Numerical electrical distribution reserves no physical living volume.
  const fd=feedConduits(ship);S.feedVolume=fd.volume;S.feedBranchVolume=fd.branchVolume;S.feedChargeVolume=fd.chargeVolume;S.feedDemand=fd.demand;S.feedLength=fd.length;S.feedCount=fd.count;S.feedFlux=fd.flux;
  S.feedCellCount=fd.cells.length;S.feedCellCap=fd.cellCap;S.feedCellDraw=fd.cellDraw;S.feedCellShare=fd.demand>0?fd.cellDraw/fd.demand:0;S.feedCellInfo=Object.fromEntries(fd.cells.map(c=>[c.id,[c.cap,c.used]]));
@@ -22814,7 +22820,7 @@ function heatStats(ship,S){
  const short=(e,label,lv,tail)=>{const t=e.over.length?e.over[0].t:e.limitSeconds,base=`${label}で廃熱 ${heatPowerText(e.gen)} に対し変換 ${heatPowerText(e.out)}、不足 ${heatPowerText(e.shortfallW)}（最短 ${f(t)} で出力制限）。`;
   if(e.pathLimited)return warn(lv,base+'変換能力は足りています。熱輸送路を足してください。');
   const power=e.addConverterW>Math.max(0,e.supplyW-e.drawW)*(1+1e-9)?`その消費電力 ${heatPowerText(e.addConverterW)} は反応炉の余力 ${heatPowerText(Math.max(0,e.supplyW-e.drawW))} を超え、推進・武装の出力が削られます。`:`その消費電力は ${heatPowerText(e.addConverterW)} です。`;
-  warn(lv,base+`排熱区画の熱エネルギー変換装置を約 ${e.addConverterM3<10?e.addConverterM3.toPrecision(2):Math.ceil(e.addConverterM3).toLocaleString('ja-JP')} m³ 追加すると解消します。`+power+tail);};
+  warn(lv,base+`熱エネルギー変換装置を約 ${e.addConverterM3<10?e.addConverterM3.toPrecision(2):Math.ceil(e.addConverterM3).toLocaleString('ja-JP')} m³ 追加すると解消します。`+power+tail);};
  if(c.shortfallW>0)short(c,'戦闘負荷','warn','');
  else if(m.shortfallW>0)short(m,'最大出力','info','追加しない場合は熱の危険を受け入れた運用になります。');
  if(c.converterRequestedW>0&&c.converterW<c.converterRequestedW*.99)warn('warn',`戦闘負荷で熱エネルギー変換装置への給電が ${heatPowerText(c.converterRequestedW-c.converterW)} 不足し、その分の熱を変換できません。`);

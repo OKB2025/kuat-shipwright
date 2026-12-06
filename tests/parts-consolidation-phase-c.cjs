@@ -8,20 +8,28 @@ for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js',
 const C=vm.runInContext('Core',cx),near=(a,b,e=1e-9,m='')=>assert.ok(Math.abs(a-b)<=Math.max(1,Math.abs(b))*e,`${m} ${a} != ${b}`);
 const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Phase C fixture');s.parts=[{id:1,k:'gen',c:[200,40,0],d:20},{id:2,k:'fuel',c:[200,40,30],d:5}];s.nextId=3;return s;};
 const plain=o=>JSON.parse(JSON.stringify(o));
+// 2026-12-06 new zone model (user「ストレージ、ハンガー、乗員区画の3つを部品として区画分け、空き区画を作れるようにしてそこに他のパーツを設置する。
+// 熱エネルギー変換装置は復活させて」; 未分割は空き区画; 排熱区画は空き区画に変える; 乗員区画はパーツよりも優先度を低く): the undivided interior is
+// one empty zone (no living space), there is no heat zone, and the expectations below were changed to that. `mkCrew` gives a fixture
+// whose whole interior is a crew zone, which is what an undivided design was before.
+const mkCrew=()=>{const s=mk();s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};return s;};
 // 2026-12-06 expectation fixtures changed (user「乗員区画にパーツ類を入れ込む、ほかの区画は区画優先」): a part placed in a zone that is
 // not a crew zone is now out of use and the zone keeps its space, so the tests that measure what a zone itself does keep
 // the fixture's reactor and tank in the part of the interior that stays a crew zone (`at`: where to put them).
 const mkAt=at=>{const s=mk();s.parts[0].c=[at[0],at[1],at[2]];s.parts[1].c=[at[0],at[1],at[2]+(at[2]>0?-18:18)];return s;};
 
-test('a design with no cut is one crew zone, saves no zones and keeps its figures',()=>{
+test('a design with no cut is one empty zone, saves no zones and has no living space from zones',()=>{
  const s=mk(),S=C.computeStats(s),R=C.zoneReport(s);
  assert.equal(s.zones,undefined);assert.equal('zones' in C.serialize(s),false);
- assert.equal(R.zones.length,1);assert.equal(R.zones[0].kind,'crew');assert.equal(R.cuts.length,0);
- near(R.zones[0].volume,S.interiorVolume,1e-9);near(S.autoHabitationVolume,S.interiorVolume,1e-9,'all of the free interior is living space');
- assert.deepEqual(Object.keys(S.zones.total).sort(),['crew','hangar','heat','storage']);near(S.zones.total.crew,S.interiorVolume);
- // Setting the only zone to crew, or a failed split, leaves the design without zones.
- assert.equal(C.zoneSetKind(s,1,'crew').ok,true);assert.equal(s.zones,undefined);assert.equal(C.zoneSplit(s,99,0).ok,false);assert.equal(s.zones,undefined);
- assert.equal(C.normalizeZones({root:{id:1,kind:'crew'}}),null);assert.equal(C.normalizeZones(null),null);assert.equal(C.normalizeZones({root:7}),null);
+ assert.equal(R.zones.length,1);assert.equal(R.zones[0].kind,'empty');assert.equal(R.cuts.length,0);
+ near(R.zones[0].volume,S.interiorVolume,1e-9);assert.equal(S.autoHabitationVolume,0,'2026-12-06 an empty zone is not living space');
+ assert.deepEqual(Object.keys(S.zones.total).sort(),['crew','empty','hangar','storage']);near(S.zones.total.empty,S.interiorVolume);
+ // A whole-crew interior is what an undivided design was before: all of the free interior is living space.
+ const w=mkCrew(),W=C.computeStats(w);near(W.autoHabitationVolume,W.interiorVolume,1e-9);near(W.zones.total.crew,W.interiorVolume);assert.ok('zones' in C.serialize(w));
+ // Setting the only zone to empty, or a failed split, leaves the design without zones.
+ assert.equal(C.zoneSetKind(s,1,'empty').ok,true);assert.equal(s.zones,undefined);assert.equal(C.zoneSplit(s,99,0).ok,false);assert.equal(s.zones,undefined);
+ assert.equal(C.zoneSetKind(w,1,'empty').ok,true);assert.equal(w.zones,undefined);
+ assert.equal(C.normalizeZones({root:{id:1,kind:'empty'}}),null);assert.equal(C.normalizeZones({root:{id:1,kind:'heat'}}),null,'a saved heat zone becomes empty');assert.equal(C.normalizeZones(null),null);assert.equal(C.normalizeZones({root:7}),null);
 });
 test('splitting, moving and removing partitions keeps every part of the interior in exactly one zone',()=>{
  const s=mk(),whole=C.zoneReport(s).zones[0].volume;
@@ -37,27 +45,27 @@ test('splitting, moving and removing partitions keeps every part of the interior
  C.zoneSetKind(s,d.ids[1],'storage');for(const id of [d.cut,c.cut,b.cut,a.cut])assert.equal(C.zoneMerge(s,id).ok,true);
  assert.equal(s.zones,undefined);near(C.zoneReport(s).zones[0].volume,whole,1e-9);
 });
-test('a storage zone carries cargo, a hangar zone is hangar volume, a heat zone converts heat; crew zones are the living space',()=>{
- const s=mkAt([75,20,32])/* x<150, y<40, z>0 stays crew below */,base=C.computeStats(s);assert.equal(base.cargoCapacity||0,0);assert.equal(base.aviationVolume||0,0);
+test('a storage zone carries cargo, a hangar zone is hangar volume, an empty zone is nothing; crew zones are the living space',()=>{
+ const s=mkAt([75,20,32])/* x<150, y<40, z>0 stays crew below */;s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const base=C.computeStats(s);assert.equal(base.cargoCapacity||0,0);assert.equal(base.aviationVolume||0,0);
  const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[1],'storage');
  const S1=C.computeStats(s),z1=C.zoneReport(s);near(S1.zones.total.storage,z1.zones.find(z=>z.kind==='storage').volume);
  assert.ok(S1.cargoCapacity>0,'the storage zone carries cargo');near(S1.autoHabitationVolume,S1.zones.total.crew,1e-9,'living space is the crew zones');
  assert.ok(S1.crewCapacity<base.crewCapacity);
  const b=C.zoneSplit(s,a.ids[0],1,40);C.zoneSetKind(s,b.ids[1],'hangar');const S2=C.computeStats(s);
  near(S2.aviationVolume,S2.zones.total.hangar,1e-9,'the hangar zone is the hangar volume');
- const c=C.zoneSplit(s,b.ids[0],2,0);C.zoneSetKind(s,c.ids[0],'heat');const S3=C.computeStats(s),N=C.heatNetwork(s,S3);
- const heat=N.dis.find(d=>d.id==='p'+(C.ZONE_ID_BASE+c.ids[0]));assert.ok(heat&&heat.cap>0,'the heat zone converts heat with the reactor\'s power');
- near(S3.zones.total.crew+S3.zones.total.hangar+S3.zones.total.heat+S3.zones.total.storage,base.interiorVolume,1e-6,'the kinds add up to the interior');
+ const c=C.zoneSplit(s,b.ids[0],2,0);assert.equal(C.zoneSetKind(s,c.ids[0],'heat').ok,false,'2026-12-06 there is no heat zone');C.zoneSetKind(s,c.ids[0],'empty');const S3=C.computeStats(s),N=C.heatNetwork(s,S3);
+ assert.ok(!N.dis.some(d=>String(d.id).startsWith('p')&&Number(String(d.id).slice(1))>=C.ZONE_ID_BASE),'no zone converts heat');assert.ok(S3.autoHabitationVolume<S2.autoHabitationVolume,'the empty zone is not living space');
+ near(S3.zones.total.crew+S3.zones.total.hangar+S3.zones.total.empty+S3.zones.total.storage,base.interiorVolume,1e-6,'the kinds add up to the interior');
  // The zone rooms are never parts of the design.
  assert.deepEqual(plain(s.parts.map(p=>p.id)),[1,2]);assert.ok(C.zoneRooms(s).every(p=>p.id>=C.ZONE_ID_BASE));
 });
 test('zones are saved with the design and read back the same; broken zone data is repaired or dropped',()=>{
- const s=mk(),a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[1],'storage');const b=C.zoneSplit(s,a.ids[0],2,10);C.zoneSetKind(s,b.ids[1],'heat');
+ const s=mk(),a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[1],'storage');const b=C.zoneSplit(s,a.ids[0],2,10);C.zoneSetKind(s,b.ids[1],'crew')/* 2026-12-06 was heat */;
  const o=plain(C.serialize(s)),t=C.deserialize(plain(o));assert.deepEqual(plain(t.zones),plain(s.zones));
  const A=C.computeStats(s),B=C.computeStats(t);near(B.cargoCapacity,A.cargoCapacity);near(B.autoHabitationVolume,A.autoHabitationVolume);near(B.mass,A.mass);
- // A wrong kind becomes a crew zone, a duplicate id gets a fresh one, a cut with one side missing collapses to the other.
+ // A wrong kind becomes an empty zone, a duplicate id gets a fresh one, a cut with one side missing collapses to the other.
  const z=C.normalizeZones({root:{id:5,axis:0,at:10,a:{id:5,kind:'nope'},b:{id:6,axis:1,at:3,a:{id:7,kind:'storage'}}}});
- const ids=[];(function walk(n){ids.push(n.id);if(n.a){walk(n.a);walk(n.b);}})(z.root);assert.equal(new Set(ids).size,ids.length);assert.equal(z.root.a.kind,'crew');assert.equal(z.root.b.kind,'storage');
+ const ids=[];(function walk(n){ids.push(n.id);if(n.a){walk(n.a);walk(n.b);}})(z.root);assert.equal(new Set(ids).size,ids.length);assert.equal(z.root.a.kind,'empty')/* 2026-12-06 a wrong kind becomes the root kind, now empty */;assert.equal(z.root.b.kind,'storage');
  // Too many zones: no more than ZONE_MAX_LEAVES.
  const m=mk();let leaf=1,n=1;for(let i=0;i<200;i++){const r=C.zoneSplit(m,leaf,i%3);if(!r.ok)break;n++;leaf=r.ids[i%2];}
  assert.ok(C.zoneReport(m).zones.length<=C.ZONE_MAX_LEAVES);
@@ -77,12 +85,12 @@ test('a craft snapshot of a design keeps its zones, and the blueprint computes t
 test('after the hull is made smaller the zones still add up to the interior',()=>{
  const s=mk(),a=C.zoneSplit(s,1,0,250);C.zoneSetKind(s,a.ids[1],'storage');s.parts=[{id:1,k:'gen',c:[100,40,0],d:20},{id:2,k:'fuel',c:[100,40,30],d:5}];
  s.hull.L=200;const S=C.computeStats(s),R=C.zoneReport(s);near(R.zones.reduce((n,z)=>n+z.volume,0),S.interiorVolume,1e-6);
- assert.ok(R.zones.every(z=>z.volume>=0));near(S.zones.total.crew+S.zones.total.storage,S.interiorVolume,1e-6);
+ assert.ok(R.zones.every(z=>z.volume>=0));near(S.zones.total.empty+S.zones.total.storage,S.interiorVolume,1e-6)/* 2026-12-06 the other side is an empty zone, was crew */;
 });
 // 2026-12-05 physics review. The free interior is hull material (0.20 t/m3); a zone replaces it with its part's density, all
 // of it, in a tapering half as in a box-shaped one. Before the fix 40 % of the replaced material stayed (ratio 0.45–0.48).
 test('a zone changes the mass by the difference between its density and the hull material, wherever it lies',()=>{
- for(const kind of ['storage','hangar','heat'])for(const side of [0,1]){const at=[side?75:200,40,0],base=C.computeStats(mkAt(at)).mass,s=mkAt(at),r=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,r.ids[side],kind);const S=C.computeStats(s),V=S.zones.total[kind],dens=C.PARTS[C.ZONE_KINDS[kind].part].dens;
+ for(const kind of ['storage','hangar']/* 2026-12-06 no heat zone */)for(const side of [0,1]){const at=[side?75:200,40,0],base=C.computeStats(mkAt(at)).mass,s=mkAt(at),r=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,r.ids[side],kind);const S=C.computeStats(s),V=S.zones.total[kind],dens=C.PARTS[C.ZONE_KINDS[kind].part].dens;
   const ratio=(S.mass-base)/((dens-.2)*V);assert.ok(ratio>.999&&ratio<1.004,`${kind} ${side}: ${ratio}`);}
 });
 // A living-quarters part stays living space in a storage zone: its volume is not counted as storage too.

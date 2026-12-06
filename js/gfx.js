@@ -1773,19 +1773,23 @@ class Renderer {
     gl.disable(gl.BLEND); gl.depthMask(true);
     const solids = ['gen', 'shield', 'hyper', 'engine', 'refEngine', 'nozzle', 'hangar'];
     if (opt.mode === 'xray') {
-      gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-      for (const n of solids) this.drawMesh(n, m, 1);
-      this.drawMesh('plant',m,1);this.drawMesh('refPlant',m,1);this.drawMesh('interior',m,1);this.drawMesh('preview',m,1);this.drawMesh('previewRef',m,1,0);
-      gl.disable(gl.CULL_FACE); this.drawMesh('fits', m, 1);this.drawMesh('refFits', m, 1);this.drawMesh('previewFits',m,1);this.drawMesh('previewRefFits',m,1,0);
-      /* 2026-12-06 the zones that are not crew zones are ordinary, opaque compartments (depth is written: they hide what is behind and inside them) */gl.enable(gl.CULL_FACE);this.drawMesh('zoneFill', m, 1, 0.25);gl.disable(gl.CULL_FACE);
+      /* 2026-12-06 (user「各パーツも分かりやすいように編集画面で色分けして。各パーツ、区画はわかりやすいように半透明に」): in the see-through view
+         every part and every zone is see-through. Nothing here writes depth, so a part inside a zone, a zone behind a part and a part behind
+         another all show; the parts carry their kind's colour (the app builds them coded in this view). Before, the parts and the hangar and
+         storage zones were opaque. */
       this.drawGlow(m);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.CULL_FACE);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+      this.drawMesh('zoneFill', m, XRAY_ZONE_ALPHA, 0.25);
+      for (const n of solids) this.drawMesh(n, m, XRAY_PART_ALPHA);
+      this.drawMesh('plant',m,XRAY_PART_ALPHA);this.drawMesh('refPlant',m,XRAY_PART_ALPHA);this.drawMesh('interior',m,XRAY_PART_ALPHA);this.drawMesh('preview',m,XRAY_PART_ALPHA);this.drawMesh('previewRef',m,XRAY_PART_ALPHA,0);
+      gl.disable(gl.CULL_FACE); this.drawMesh('fits', m, XRAY_PART_ALPHA);this.drawMesh('refFits', m, XRAY_PART_ALPHA);this.drawMesh('previewFits',m,XRAY_PART_ALPHA);this.drawMesh('previewRefFits',m,XRAY_PART_ALPHA,0);
+      gl.enable(gl.CULL_FACE);
       this.drawMesh('hull', m, 0.13, 0.25); this.drawMesh('struct', m, 0.16, 0.25); this.drawMesh('plate', m, 0.16, 0.25);this.drawMesh('refHull',m,.13,0);this.drawMesh('refStruct',m,.16,0);this.drawMesh('refHatches',m,.3,0);
       for(const name of ['surfaceArmor','surfaceDevices','surfaceDetail'])this.drawMesh(name,m,.22,0);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2);
       this.drawMesh('hatchOpen', m, 0.45);
       gl.disable(gl.POLYGON_OFFSET_FILL);
-      /* 2026-12-06 the crew zone fills the rest of the interior; the parts placed in it show through (blending is still on, depth is not written) */this.drawMesh('zoneCrew', m, 0.16, 0.55);this.drawMesh('zonePick', m, 0.42, 0.55);
+      /* the crew zone fills the rest of the interior, fainter than the other zones */this.drawMesh('zoneCrew', m, 0.16, 0.55);this.drawMesh('zonePick', m, 0.42, 0.55);
       this.drawRays(m, ['hatchRay'], 0.8);
     } else {
       const cut = opt.mode === 'cut';
@@ -4039,11 +4043,13 @@ Renderer.prototype.drawFleet=function(m,opt){
 // pieces: the world pieces the cut removes (Core.solidCutWorldPieces), when its mirror half is not at -z.
 // 2026-12-06 the interior zones as the solids they are (C.zoneSolids): each zone in its kind's colour, the picked one
 // lighter. Drawn translucent inside the see-through hull, so the parts standing in a zone show through it.
+// 2026-12-06 how see-through the parts and the hangar/storage zones are in the see-through view (the crew zone is fainter, 0.16).
+const XRAY_PART_ALPHA=.55,XRAY_ZONE_ALPHA=.32;
 function meshZones(solids,kinds,picked=null){
  // The crew zone is everything not given another use: it goes in its own, fainter mesh, so the others and the parts stand out.
- // 2026-12-06 (user「乗員区画以外を透明ではない普通の区画として描く形」): `other` holds the zones that are not crew zones and is drawn
- // opaque, as the compartments they are; `pick` is a crew zone being edited (see-through, but stronger than the rest).
- const N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]],shade=[.78,.9,.62,1,.7,.84],uv=[[0,0],[1,0],[1,1],[0,1]],slot=z=>z.kind!=='crew'?'other':picked===z.id?'pick':'crew';
+ // 2026-12-06 (user「乗員区画以外を透明ではない普通の区画として描く形」): `other` holds the zones that are not crew zones; it was drawn
+ // opaque until the user asked for see-through parts and zones the same day (now XRAY_ZONE_ALPHA, stronger than the crew zone); `pick` is a crew zone being edited (see-through, but stronger than the rest).
+ const N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]],shade=[.78,.9,.62,1,.7,.84],uv=[[0,0],[1,0],[1,1],[0,1]],slot=z=>(kinds?.[z.kind]?kinds[z.kind].priority:z.kind!=='crew'&&z.kind!=='empty')?'other':picked===z.id?'pick':'crew'/* 2026-12-06 the zones that hold parts (crew, empty) are the faint mesh; storage and hangar (priority) the stronger one */;
  const size=f=>Math.max(64,solids.filter(z=>slot(z)===f).reduce((n,z)=>n+(z.tris?z.tris.length/9*3:z.dirs.length*4),0)),out={crew:new Geo(size('crew')),other:new Geo(size('other')),pick:new Geo(size('pick'))};
  for(const z of solids){const base=kinds[z.kind]?.color||[150,150,150],on=picked===z.id,g=out[slot(z)],tone=k=>base.map(v=>Math.round(Math.min(255,(on?v+(255-v)*.45:v)*k)));
   if(z.tris){/* 2026-12-06 the zone drawn with the ship's own skin as its outer wall (Core.zoneSolidsFitted): each triangle takes its own normal, and the shade the six sides would give it */
@@ -4135,10 +4141,11 @@ class CompatRenderer {
   else {
    const clip=opt.mode==='cut'?opt.clip:null,translucent=new Set(['hull','struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refHull','refStruct','refHatches','hatchOpen','hatchRay']);
    if(opt.mode==='xray'){
-    for(const name of [...external.filter(n=>!translucent.has(n)),...inside])this.rasterMesh(this.meshes[name]?.geo,name,1,clip);
+    /* 2026-12-06 the parts and zones are see-through here too (alpha below .99 writes no depth) */this.rasterMesh(this.meshes.zoneFill?.geo,'zoneFill',XRAY_ZONE_ALPHA,null);
+    for(const name of [...external.filter(n=>!translucent.has(n)),...inside])this.rasterMesh(this.meshes[name]?.geo,name,XRAY_PART_ALPHA,clip);
     for(const name of external.filter(n=>translucent.has(n)))this.rasterMesh(this.meshes[name]?.geo,name,.20,clip);
    }else for(const name of [...external,...(opt.mode==='cut'?inside:[])])this.rasterMesh(this.meshes[name]?.geo,name,name==='hatchRay'?.5:1,clip);
-   if(opt.mode==='xray'){this.rasterMesh(this.meshes.zoneFill?.geo,'zoneFill',1,null);this.rasterMesh(this.meshes.zoneCrew?.geo,'zoneCrew',.16,null);this.rasterMesh(this.meshes.zonePick?.geo,'zonePick',.42,null);}
+   if(opt.mode==='xray'){this.rasterMesh(this.meshes.zoneCrew?.geo,'zoneCrew',.16,null);this.rasterMesh(this.meshes.zonePick?.geo,'zonePick',.42,null);}
    this.rasterMesh(this.meshes.cutter?.geo,'cutter',.28,null);
    this.rasterMesh(this.meshes['placement-ghost']?.geo,'placement-ghost',.24,null);
   }

@@ -1,0 +1,44 @@
+'use strict';
+/* 2026-12-06 new zone model (user「ストレージ、ハンガー、乗員区画の3つを部品として区画分け、空き区画を作れるようにしてそこに他のパーツを設置する。
+   熱エネルギー変換装置は復活させて」; answers: 空き区画の残りは「何にも使わない」, 未分割は「空き区画」, 排熱区画は「空き区画に変える。また乗員区画は
+   パーツよりも優先度を低くして」). The kinds are empty, crew, hangar and storage. Hangar and storage zones keep their space (a part in them is out of
+   use); crew and empty zones take parts in, and the parts take their volume out of the zone. */
+const test=require('node:test'),assert=require('node:assert/strict'),path=require('path');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
+const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone kinds');s.parts=[{id:1,k:'gen',c:[200,40,0],d:20},{id:2,k:'fuel',c:[200,40,30],d:5}];s.nextId=3;return s;};
+const near=(a,b,e=1e-6,m='')=>assert.ok(Math.abs(a-b)<=Math.max(1,Math.abs(b))*e,`${m} ${a} != ${b}`);
+test('the kinds are empty, crew, hangar and storage; only hangar and storage take priority over parts',()=>{
+ assert.deepEqual(Object.keys(C.ZONE_KINDS).sort(),['crew','empty','hangar','storage']);
+ assert.equal(C.ZONE_KINDS.empty.name,'空き区画');assert.equal(C.ZONE_KINDS.empty.part,null);
+ for(const k of ['hangar','storage'])assert.equal(C.ZONE_KINDS[k].priority,true,k);for(const k of ['crew','empty'])assert.notEqual(C.ZONE_KINDS[k].priority,true,k);
+});
+test('an undivided design is one empty zone: no living space from the interior, and nothing else either',()=>{
+ const s=mk(),S=C.computeStats(s),R=C.zoneReport(s);assert.equal(R.zones.length,1);assert.equal(R.zones[0].kind,'empty');
+ assert.equal(S.autoHabitationVolume,0);near(S.zones.total.empty,S.interiorVolume);assert.equal(S.zones.total.crew,0);
+ assert.equal(S.cargoCapacity||0,0);assert.equal(S.aviationVolume||0,0);
+});
+test('a part in an empty or crew zone works and takes its volume out of the zone; in a storage zone it is out of use',()=>{
+ for(const kind of ['empty','crew']){const s=mk();const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[1],kind);const S=C.computeStats(s);
+  assert.equal(S.zoneHeld||0,0,kind+': no part is held');}
+ const s=mk();const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[1],'storage');const S=C.computeStats(s);assert.ok(S.zoneHeld>=1,'the reactor in the storage zone is held: '+S.zoneHeld);
+ // the crew zone gives way: the same reactor makes the crew zone smaller than the zone's whole room
+ const c=mk();const b=C.zoneSplit(c,1,0,150);C.zoneSetKind(c,b.ids[1],'crew');const e=mk();const d=C.zoneSplit(e,1,0,150);C.zoneSetKind(e,d.ids[1],'crew');e.parts=[];
+ const SC=C.computeStats(c),SE=C.computeStats(e);assert.ok(SC.zones.total.crew<SE.zones.total.crew,'the parts take space from the crew zone: '+SC.zones.total.crew+' < '+SE.zones.total.crew);
+});
+test('living quarters in an empty zone are living space',()=>{
+ const a=mk(),b=mk();b.parts.push({id:3,k:'habitat',c:[60,40,0],d:30,room:[30,30,30]});b.nextId=4;
+ const A=C.computeStats(a),B=C.computeStats(b);assert.equal(A.autoHabitationVolume,0);assert.ok(B.zones.total.crew>27000*.9&&B.zones.total.crew<27000*1.1,'the quarters: '+B.zones.total.crew);
+ near(Object.values(B.zones.total).reduce((x,y)=>x+y,0),B.interiorVolume,1e-6,'the kinds add up to the interior');
+});
+test('a saved heat zone loads as an empty zone; a saved undivided crew design stays crew',()=>{
+ const s=mk();s.zones={version:1,nextId:4,root:{id:1,axis:0,at:150,a:{id:2,kind:'heat'},b:{id:3,kind:'storage'}}};
+ const t=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));assert.equal(t.zones.root.a.kind,'empty');assert.equal(t.zones.root.b.kind,'storage');
+ const u=mk();u.zones={version:1,nextId:2,root:{id:1,kind:'heat'}};const v=C.deserialize(JSON.parse(JSON.stringify(C.serialize(u))));assert.equal(v.zones,undefined,'one heat zone is the undivided empty design');
+ const w=mk();w.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const x=C.deserialize(JSON.parse(JSON.stringify(C.serialize(w))));assert.equal(x.zones.root.kind,'crew');
+ assert.equal(C.zoneSetKind(mk(),1,'heat').ok,false,'no heat zone can be made');
+});
+test('the heat converter is a part in the list again; only the cargo hold repeats a zone',()=>{
+ assert.notEqual(C.PARTS.hdis.catalogHidden,true);assert.notEqual(C.PARTS.hdis.retired,true);assert.deepEqual([...C.ZONE_ONLY_PARTS],['cargo']);
+ const s=mk();s.parts.push({id:3,k:'hdis',c:[60,40,0],d:30,room:[30,30,30],autoFit:false});s.nextId=4;
+ assert.ok(C.computeStats(s).heat.disCap>C.computeStats(mk()).heat.disCap,'the converter converts heat');
+});
