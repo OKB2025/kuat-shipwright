@@ -125,16 +125,35 @@ test('the picture keeps the hollow a part takes out of a zone',()=>{
 // hull (no hull of its own: structures only), and a working ship without the table of the bodies' boxes.
 test('the picture on structures: buried faces are left out, an assembled hull works, and nothing is left on the design',()=>{
  const skinOk=(s,fit)=>{const inside=q=>C.insideOriginalEnvelope(s,q);let n=0;for(const z of fit)for(let i=0;i<z.tris.length;i+=9){const T=[0,3,6].map(o=>[z.tris[i+o],z.tris[i+o+1],z.tris[i+o+2]]),c=C.cross(C.sub(T[1],T[0]),C.sub(T[2],T[0])),l=C.len(c);if(!(l>1e-9))continue;const u=C.mul(c,1/l),g=C.mul(C.add(C.add(T[0],T[1]),T[2]),1/3);
-   if(T.every(q=>Math.abs(q[0]-120)<1e-4)){assert.ok(inside(g));continue;}/* the wall between the zones */assert.ok(inside(C.sub(g,C.mul(u,.2)))&&!inside(C.add(g,C.mul(u,.2))),'a skin triangle with the ship on both sides or on neither: '+g.map(v=>v.toFixed(1)));n++;}return n;};
+   if(T.every(q=>Math.abs(q[0]-120)<1e-4)){assert.ok(inside(g));continue;}/* the wall between the zones *//* expectation changed 2026-12-06 (user「何故三角形が増えるのか、外板をそのまま使うなら変わらないのでは」「構造物は元々内部に構造物と同じ形で区画を作る」): a plate is no longer cut smaller, so a plate that is
+   part skin and part buried in another body is drawn whole (the buried part lies inside that body). Before: every triangle's centre had the ship on exactly one side. Now: its centre or a point near one of its corners has. */
+   const one=q=>inside(C.sub(q,C.mul(u,.08)))!==inside(C.add(q,C.mul(u,.08)));assert.ok(one(g)||T.some(q=>one(C.add(q,C.mul(C.sub(g,q),.25)))),'a plate with the ship on both sides or on neither everywhere: '+g.map(v=>v.toFixed(1)));if(one(g))assert.ok(inside(C.sub(g,C.mul(u,.08))),'wound outward');n++;}return n;};
  // an assembled hull: two boxes that overlap by 20 m, cut into two zones at x=120
  const mk=()=>{const s=C.newShip({L:240,W:160,H:160,assembly:true},'Zone skin on structures');s.parts=[];s.fits=[];C.placePart(s,'struct',[90,70,0],[100,60,60],{form:'box'},false);C.placePart(s,'struct',[160,70,0],[80,40,40],{form:'box'},false);C.zoneSplit(s,1,0,120);return s;};
  const s=mk(),marks=s.parts.map(p=>p._solidCutShip),fit=C.zoneSolidsFitted(s);assert.equal(fit.length,2);assert.ok(skinOk(s,fit)>20);
  s.parts.forEach((p,i)=>assert.equal(p._solidCutShip,marks[i],'the parts keep the ship they were solved for'));
  // the two boxes' whole surface is 2(100*60*2+60*60)+2(80*40*2+40*40)=47,200 m²; each buries a 40×40 end and the larger loses... the union's skin: less than the sum, more than the larger box alone
  const area=fit.reduce((n,z)=>{for(let i=0;i<z.tris.length;i+=9){const T=[0,3,6].map(o=>[z.tris[i+o],z.tris[i+o+1],z.tris[i+o+2]]);if(T.every(q=>Math.abs(q[0]-120)<1e-4))continue;n+=C.len(C.cross(C.sub(T[1],T[0]),C.sub(T[2],T[0])))/2;}return n;},0);
- /* union of [40..140]×60×60 and [120..200]×40×40: big box 2*(100*60*2)+2*3600=31,200 less the 40×40 the small one covers on its end = 29,600; small box outside the big one: 60 long × 160 girth = 9,600 + its far end 1,600 → 40,800 */assert.ok(Math.abs(area-40800)<40800*.02,'the union\'s skin is 40,800 m²: '+area);
+ /* union of [40..140]×60×60 and [120..200]×40×40: big box 2*(100*60*2)+2*3600=31,200 less the 40×40 the small one covers on its end = 29,600; small box outside the big one: 60 long × 160 girth = 9,600 + its far end 1,600 → 40,800 *//* expectation changed 2026-12-06 (same reason): plates are whole, so the area is at least the union's skin (40,800) and at most the two boxes' own surfaces (47,200) less the small box's wholly buried end (1,600) = 45,600. Before: 40,800 ±2%. */assert.ok(area>=40800*.98&&area<=45600*1.001,'between the union\'s skin 40,800 and 45,600 m²: '+area);
+ /* the plates are not multiplied: no more triangles than the two boxes have, each cut once by the partition and the zone boxes */{const src=s.parts.reduce((n,p)=>n+C.structTriangles(p).length/9,0),got=fit.reduce((n,z)=>{for(let i=0;i<z.tris.length;i+=9)if(![0,3,6].every(o=>Math.abs(z.tris[i+o]-120)<1e-4))n++;return n;},0);assert.ok(got<=src*3,`skin triangles ${got} from ${src} plates`);console.log(`# plates ${src} skin triangles ${got} area ${Math.round(area)}`);}
  // without the table of the bodies' boxes the result is the same, and the design is not written on
  const t=mk();delete t._clipEnvelope;const keys=Object.keys(t).sort().join(),again=C.zoneSolidsFitted(t);again.forEach((z,i)=>assert.deepEqual(Array.from(z.tris),Array.from(fit[i].tris)));assert.equal(Object.keys(t).filter(k=>k!=='_clipEnvelope').sort().join(),keys.split(',').filter(k=>k!=='_clipEnvelope').join(),'no new field on the design');
  // a hull with a structure standing through its skin: the part of the structure inside the hull is not drawn, nor the hull under it
  const h=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone skin, hull and structure');h.parts=[];h.nextId=1;const hb=C.habitationSpace(h).b;C.placePart(h,'struct',[150,hb[4],0],[40,30,30],{form:'box'},false);C.zoneSplit(h,1,0,120);assert.ok(skinOk(h,C.zoneSolidsFitted(h))>50);
+});
+
+/* extra review 2026-12-06: in the editor the hull's plates are the Worker's adopted copy, which the zone cache's key does not hold. */
+test('the editor\'s picture follows the hull copy it was made from: cells until one arrives, made again when another is adopted',()=>{
+ const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone skin, client');s.parts=[];s.fits=[];C.zoneSplit(s,1,0,120);return s;};
+ const plain=mk(),geo=C.hullGeo(plain),want=C.zoneSolidsFitted(plain);assert.ok(want[0].fitted&&geo.tris.length>0);
+ const s=mk();s._client=true;const early=C.zoneSolidsFitted(s);assert.ok(early.length===2&&!early[0].fitted&&early[0].quads,'no hull has arrived: the cells');
+ s._geoProxy={hull:geo};const first=C.zoneSolidsFitted(s);assert.ok(first[0].fitted);assert.equal(first.reduce((n,z)=>n+z.tris.length,0),want.reduce((n,z)=>n+z.tris.length,0),'the same picture as the ship solved here');assert.equal(C.zoneSolidsFitted(s),first,'kept while the copy is the same');
+ /* another copy is adopted while a job runs: the job starts again from it, and the kept picture is not shown */
+ const other={...geo,tris:geo.tris.slice(0,Math.floor(geo.tris.length/18)*9)};s._geoProxy={hull:other};const again=C.zoneSolidsFitted(s);assert.notEqual(again,first);assert.ok(again.reduce((n,z)=>n+z.tris.length,0)<first.reduce((n,z)=>n+z.tris.length,0),'made from the new copy');
+ s._geoProxy={hull:geo};assert.equal(C.zoneSolidsFitted(s,1e-6),null,'a job for the copy now adopted');s._geoProxy={hull:other};let r,k=0;while(!(r=C.zoneSolidsFitted(s,1e-6))&&k++<1e6);assert.deepEqual(r.map(z=>z.tris.length),again.map(z=>z.tris.length),'a job begun on one copy does not finish on another');
+});
+
+test('slices give the same picture as one go on a ship of several structures',()=>{
+ const mk=()=>{const s=C.newShip({L:240,W:160,H:160,assembly:true},'Zone skin, slices');s.parts=[];s.fits=[];C.placePart(s,'struct',[90,70,0],[100,60,60],{form:'box'},false);C.placePart(s,'struct',[160,70,0],[80,40,40],{form:'box'},false);C.placePart(s,'struct',[100,110,0],[40,30,30],{form:'box'},false);C.zoneSplit(s,1,0,120);return s;};
+ const whole=C.zoneSolidsFitted(mk()),t=mk();let r,n=0;while(!(r=C.zoneSolidsFitted(t,1e-6))&&n++<1e6);/* a ship this small is done within one clock tick, so whether it stopped between slices depends on the machine (n is printed, not asserted) */console.log('# slices '+n);r.forEach((z,i)=>assert.deepEqual(Array.from(z.tris),Array.from(whole[i].tris)));
 });

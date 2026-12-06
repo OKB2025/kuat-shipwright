@@ -19932,28 +19932,36 @@ function zoneYields(p,kind){return !!p&&p.id>0&&!p.turretRoom&&!p.distributedWir
 // budgetMs: the work may be done a slice at a time (on a large assembled hull it takes seconds): a call that runs out of time returns
 // null and keeps what it has done; the next goes on. The editor draws the cells meanwhile.
 function zoneSolidsFitted(ship,budgetMs=0){
- const src=ship?._surfaceSource||ship,m=zoneMeasure(ship);if(m.fitted)return m.fitted;const solids=zoneSolids(ship),hs=habitationSpace(ship),cell=hs.cell,B=hs.b;
+ const src=ship?._surfaceSource||ship,m=zoneMeasure(ship),solids=zoneSolids(ship),hs=habitationSpace(ship),cell=hs.cell,B=hs.b;
  if(!solids.length||!hs.mask.length)return solids;
  const ws=ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION?surfaceWorkingShip(ship):ship;
+ /* extra review 2026-12-06: in the editor the hull's plates come from the Worker (hullGeo gives the adopted copy, empty until the first arrives). That copy is not in the cache's key, so a
+    picture made from an earlier copy would stay: the picture and the job remember the copy they were made from. Until a hull has arrived the cells are the picture. */
+ const tok=ws._client&&!ws.hull.assembly?hullGeo(ws):null;if(tok?.pending)return solids;
+ if(m.fitted&&m.fitTok===tok)return m.fitted;
  let job=m.fitJob;
- if(!job||job.solids!==solids){
+ if(!job||job.solids!==solids||job.tok!==tok){
   const rowOf=new Map(m.rows.map(r=>[r.id,r])),BIG=1e9,zones=solids.map(z=>{const g=rowOf.get(z.id).region;return {z,box:g.map((v,i)=>i<3?(v<=B[i]+1e-9?-BIG:v):(v>=B[i]-1e-9?BIG:v))/* a side no partition bounds is open: the skin is not cut at the grid's edge */,out:[]};});
   const members=[];if(!ws.hull.assembly)members.push(()=>{/* hullGeo marks every shape part with the ship it was asked for; the parts are shared with the design, so the marks are put back (regression review 2026-12-06) */const was=ws.parts.map(p=>p._solidCutShip);try{return hullGeo(ws).tris;}finally{ws.parts.forEach((p,i)=>{if(was[i]===undefined)delete p._solidCutShip;else p._solidCutShip=was[i];});}});for(const p of ws.parts)if(isShapePart(p)&&!p.exterior)members.push(()=>structTriangles(p));
   /* the envelope test goes through each body's box first (as the interior's own solve does); a working copy without that table gets one here */const env=ws._clipEnvelope?.structs?ws:Object.assign(Object.create(ws),{_clipEnvelope:{structs:ws.parts.filter(p=>isShapePart(p)&&!p.exterior).map(p=>({p,b:partAABB({...p,_apertures:null})}))}});
-  job=m.fitJob={solids,zones,members,env,mi:0,T:null,ti:0,ci:0,hi:0,maxEdge:Math.max(cell[0],cell[1],cell[2]),eps:Math.min(.08,Math.min(cell[0],cell[1],cell[2])/20)};
+  job=m.fitJob={solids,tok,zones,members,env,mi:0,T:null,ti:0,ci:0,hi:0,maxEdge:Math.max(cell[0],cell[1],cell[2]),eps:Math.min(.08,Math.min(cell[0],cell[1],cell[2])/20)};
  }
  const t0=budgetMs>0?Date.now():0,late=()=>budgetMs>0&&Date.now()-t0>budgetMs,{zones,eps,env}=job,inside=q=>insideOriginalEnvelope(env,q);
  const clipBox=(poly,box)=>{for(let a=0;a<3&&poly.length;a++)for(const sg of [-1,1]){const lim=box[a+(sg>0?3:0)];if(Math.abs(lim)>=1e9)continue;const out=[];for(let i=0;i<poly.length;i++){const P=poly[i],Q=poly[(i+1)%poly.length],dp=sg*(lim-P[a]),dq=sg*(lim-Q[a]),ip=dp>=0,iq=dq>=0;if(ip)out.push(P);if(ip!==iq){const t=dp/(dp-dq);out.push([P[0]+(Q[0]-P[0])*t,P[1]+(Q[1]-P[1])*t,P[2]+(Q[2]-P[2])*t]);}}poly=out;if(!poly.length)break;}return poly;};
  // a piece of a body's surface is skin when one side of it is in the ship and the other is not (both in: buried in another body; neither: cut away)
- const skin=(out,a,b,c,depth)=>{const e=Math.max(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),Math.hypot(c[0]-b[0],c[1]-b[1],c[2]-b[2]),Math.hypot(a[0]-c[0],a[1]-c[1],a[2]-c[2]));
-  if(e>job.maxEdge&&depth<3){const ab=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],bc=[(b[0]+c[0])/2,(b[1]+c[1])/2,(b[2]+c[2])/2],ca=[(c[0]+a[0])/2,(c[1]+a[1])/2,(c[2]+a[2])/2];skin(out,a,ab,ca,depth+1);skin(out,ab,b,bc,depth+1);skin(out,ca,bc,c,depth+1);skin(out,ab,bc,ca,depth+1);return;}
-  const n=cross(sub(b,a),sub(c,a)),l=len(n);if(!(l>1e-9))return;const u=[n[0]/l,n[1]/l,n[2]/l],g=[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,(a[2]+b[2]+c[2])/3],front=inside([g[0]+u[0]*eps,g[1]+u[1]*eps,g[2]+u[2]*eps]),back=inside([g[0]-u[0]*eps,g[1]-u[1]*eps,g[2]-u[2]*eps]);
-  if(front===back)return;if(front)out.push(a[0],a[1],a[2],c[0],c[1],c[2],b[0],b[1],b[2]);else out.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);};
+ /* 2026-12-06 (user「何故三角形が増えるのか、外板をそのまま使うなら変わらないのでは」「構造物は元々内部に構造物と同じ形で区画を作る。その区画を分けるという話」): a zone has the shape of
+    the structure it is in, so a structure's plate is drawn as it is — cut only where a partition crosses it, never cut smaller. (Before, every plate longer than a cell was cut up to 64
+    times: 132,589 of the 160,401 triangles of the user's design.) A plate is left out only when it is wholly buried in another body: its centre and the points near its corners all are. */
+ const state=(q,u)=>{const front=inside([q[0]+u[0]*eps,q[1]+u[1]*eps,q[2]+u[2]*eps]),back=inside([q[0]-u[0]*eps,q[1]-u[1]*eps,q[2]-u[2]*eps]);return front===back?0:front?1:2;},near=(p,g)=>[p[0]+(g[0]-p[0])*.25,p[1]+(g[1]-p[1])*.25,p[2]+(g[2]-p[2])*.25];
+ const skin=(out,a,b,c)=>{const n=cross(sub(b,a),sub(c,a)),l=len(n);if(!(l>1e-9))return;const u=[n[0]/l,n[1]/l,n[2]/l],g=[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,(a[2]+b[2]+c[2])/3],s0=state(g,u)||state(near(a,g),u)||state(near(b,g),u)||state(near(c,g),u);
+  if(!s0)return;if(s0===1)out.push(a[0],a[1],a[2],c[0],c[1],c[2],b[0],b[1],b[2]);else out.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);};
+ /* extra review 2026-12-06: a failure part-way leaves triangles already written; the job is dropped, so the next call starts clean and none is written twice */
+ try{
  // 1. the skin: every body's triangles, cut to each zone's box
  for(;job.mi<job.members.length;job.mi++,job.T=null,job.ti=0){const T=job.T||(job.T=job.members[job.mi]());
   for(;job.ti<T.length;job.ti+=9){if((job.ti%72)===0&&late())return null;const i=job.ti,lo=[Math.min(T[i],T[i+3],T[i+6]),Math.min(T[i+1],T[i+4],T[i+7]),Math.min(T[i+2],T[i+5],T[i+8])],hi=[Math.max(T[i],T[i+3],T[i+6]),Math.max(T[i+1],T[i+4],T[i+7]),Math.max(T[i+2],T[i+5],T[i+8])];
    for(const Z of zones){const x=Z.box;if(hi[0]<x[0]||lo[0]>x[3]||hi[1]<x[1]||lo[1]>x[4]||hi[2]<x[2]||lo[2]>x[5])continue;const whole=lo[0]>=x[0]&&hi[0]<=x[3]&&lo[1]>=x[1]&&hi[1]<=x[4]&&lo[2]>=x[2]&&hi[2]<=x[5];
-    const poly=[[T[i],T[i+1],T[i+2]],[T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]],cut=whole?poly:clipBox(poly,x);for(let k=1;k+1<cut.length;k++)skin(Z.out,cut[0],cut[k],cut[k+1],0);}}}
+    const poly=[[T[i],T[i+1],T[i+2]],[T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]],cut=whole?poly:clipBox(poly,x);for(let k=1;k+1<cut.length;k++)skin(Z.out,cut[0],cut[k],cut[k+1]);}}}
  // 2. the walls toward other zones: the ship's section on each side of the zone's box that a partition makes
  for(;job.ci<zones.length*6;job.ci++){if(late())return null;const Z=zones[Math.floor(job.ci/6)],side=job.ci%6,a=side>>1,sg=side&1?1:-1,at=Z.box[a+(sg>0?3:0)];if(Math.abs(at)>=1e9)continue;
   const u=(a+1)%3,v=(a+2)%3,r=Z.z,row=m.rows.find(q=>q.id===r.id).region,u0=row[u],u1=row[u+3],v0=row[v],v1=row[v+3];if(!(u1>u0&&v1>v0))continue;
@@ -19966,8 +19974,9 @@ function zoneSolidsFitted(ship,budgetMs=0){
  // 3. the hollows parts take out of the zone: the cell faces toward a part, where they lie inside the ship
  for(;job.hi<zones.length;job.hi++){if(late())return null;const Z=zones[job.hi],Q=Z.z.quads,S=Z.z.sides;
   for(let f=0;f<S.length;f++){if(S[f]!==2)continue;const o=f*12,P=[0,1,2,3].map(k=>[Q[o+k*3],Q[o+k*3+1],Q[o+k*3+2]]);if(!P.every(inside))continue;Z.out.push(...P[0],...P[1],...P[2],...P[0],...P[2],...P[3]);}}
+ }catch(e){delete m.fitJob;throw e;}
  const fitted=zones.map(Z=>({id:Z.z.id,kind:Z.z.kind,volume:Z.z.volume,tris:Float32Array.from(Z.out),fitted:true}));delete m.fitJob;
- if(src&&zoneCache.get(src)===m)m.fitted=fitted;return fitted;
+ if(src&&zoneCache.get(src)===m){m.fitted=fitted;m.fitTok=tok;}return fitted;
 }
 // The placed parts that stand in a zone that is not a crew zone: part id → that zone's id. The zone has the space, so
 // such a part is out of use (computeStats treats it as it treats a part overlapping another).
