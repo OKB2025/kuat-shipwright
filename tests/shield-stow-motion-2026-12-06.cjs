@@ -69,10 +69,44 @@ test('a ship out of action is not stowed; a deployed ship above 30 km/s keeps k(
  // (localFieldMeet is not exported: the rule is read in the source)
  assert.match(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),/function localFieldMeet\(u,i,beamTT,ctx\)\{[^\n]*if\(!\(J>0\)\|\|u\.stowed===true/);
 });
-test('on the strategic map a stowed ship moves faster than a deployed one over the same order',()=>{
- const go=stow=>{const p=design().profile,w=R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
-  const u=[...w.units.values()].find(x=>x.side===0),p0=[...u.pos];assert.equal(R.orderUnit(w,u.id,{type:'move',point:[u.pos[0]+5e7,u.pos[1],u.pos[2]],stow}),true);let top=0;for(let i=0;i<480;i++){R.tick(w,.25);top=Math.max(top,C.len(u.velocity||[0,0,0]));}return {top,far:C.len(C.sub(u.pos,p0)),stowed:C.shieldStowed(u),max:u.p.maxSpeed};};
- const a=go('auto'),d=go('deploy');assert.equal(a.stowed,true);assert.equal(d.stowed,false);assert.ok(d.top<=d.max*1.02,'deployed keeps to its top speed: '+d.top);assert.ok(a.top>d.top*1.5,`stowed is faster: ${a.top} vs ${d.top}`);assert.ok(a.far>d.far*1.2,`and further: ${a.far} vs ${d.far}`);
+/* 2026-12-06 (physics review of the first version): this test measured the distance from the start, whichever way —
+   the ship started with its bow 159 degrees off the goal and, stowed, ran 22 km AWAY from it while it turned (the "at
+   least 8% of full speed" was 8% of what the wake allows). The goal is now set by the angle off the bow, and what is
+   measured is the way made toward the goal and the drift across it. */
+const mapRun=(stow,off,{enemyAt}={})=>{const p=design().profile,w=R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
+ const u=[...w.units.values()].find(x=>x.side===0),p0=[...u.pos],a=u.yaw+off,dir=[Math.cos(a),0,Math.sin(a)];assert.equal(R.orderUnit(w,u.id,{type:'move',point:[u.pos[0]+dir[0]*5e7,u.pos[1],u.pos[2]+dir[2]*5e7],stow}),true);
+ let top=0,back=0,cross=0;for(let i=0;i<480;i++){R.tick(w,.25);const d=C.sub(u.pos,p0),f=d[0]*dir[0]+d[2]*dir[2];top=Math.max(top,C.len(u.velocity||[0,0,0]));back=Math.min(back,f);cross=Math.max(cross,Math.abs(d[0]*dir[2]-d[2]*dir[0]));}
+ const d=C.sub(u.pos,p0);return {w,u,top,forward:d[0]*dir[0]+d[2]*dir[2],back,cross,stowed:C.shieldStowed(u),max:u.p.maxSpeed};};
+test('on the strategic map a stowed ship makes more way toward its goal than a deployed one (goal ahead)',()=>{
+ const a=mapRun('auto',0),d=mapRun('deploy',0);assert.equal(a.stowed,true);assert.equal(d.stowed,false);assert.ok(d.top<=d.max*1.02,'deployed keeps to its top speed: '+d.top);assert.ok(a.top>d.top*1.5,`stowed is faster: ${a.top} vs ${d.top}`);assert.ok(a.forward>d.forward*1.2,`and further toward the goal: ${a.forward} vs ${d.forward}`);assert.ok(a.cross<1&&a.back>-1,'straight: '+a.cross);
+});
+test('a stowed ship coming round to a goal astern or abeam does not run away along its bow',()=>{
+ for(const off of [Math.PI,Math.PI/2]){const a=mapRun('auto',off),d=mapRun('deploy',off);assert.equal(a.stowed,true);
+  assert.ok(a.back>=d.back-50,`off ${off}: no further back than deployed (${a.back} vs ${d.back})`);assert.ok(a.cross<=Math.max(d.cross*3,d.cross+2000),`off ${off}: drift ${a.cross} vs ${d.cross}`);assert.ok(a.forward>=d.forward-50,`off ${off}: way made ${a.forward} vs ${d.forward}`);}
+ /* the rule itself: deployed speed until the bow is within 45 degrees, then what the wake allows comes in */
+ const u={p:{maxSpeed:200},stowed:true},k=e=>Math.max(.08,Math.cos(e)),sp=e=>C.stowedTurnSpeed(u,3e4*k(e),k(e),Math.cos(e));
+ assert.ok(Math.abs(sp(Math.PI)-16)<1e-9);assert.ok(Math.abs(sp(1)-200*Math.cos(1))<1e-9);assert.ok(Math.abs(sp(0)-3e4)<1e-6);assert.ok(sp(.3)>sp(.6)&&sp(.6)>sp(.8));
+ assert.equal(C.stowedTurnSpeed({p:{maxSpeed:200}},500,.5,.5),500,'a deployed ship: unchanged');assert.equal(C.stowedTurnSpeed(u,500,.5,.5,true),500,'a blow or a run: unchanged');
+});
+test('a ship whose engines or reactor get no power is not stowed; a contact not yet detected does not deploy',()=>{
+ const {u,w}=mapRun('auto',0);assert.equal(C.shieldStowed(u),true);
+ const pf=C.powerFactor(u,'engine');assert.ok(pf>0);
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(core,/u\.out\|\|powerFactor\(u,'engine'\)<=0\|\|powerFactor\(u,'reactor'\)<=0/);
+ /* detection: an entry at stage 0 (in the system, not detected) leaves the ship stowed; a bearing (stage 1) deploys it */
+ const tc=w.sides[u.side].tc||(w.sides[u.side].tc=new Map());tc.set('ghost',{id:'ghost',sys:u.sys,st:0});R.tick(w,.25);assert.equal(C.shieldStowed(u),true,'stage 0: still stowed');
+ tc.get('ghost').st=1;R.tick(w,.25);assert.equal(C.shieldStowed(u),false,'stage 1: deployed');
+});
+test('a stowed task group keeps its formation at wake speeds, and its frame comes down with the ships when they deploy',()=>{
+ /* physics review 2026-12-06: the frame only changes by the ships' thrust; deployed, the ships lose their way in seconds.
+    Without the correction the three ships were 66 km behind their frame 100 s after the order (measured). */
+ const p=design().profile,own={design:'own',air:[],ground:[],troops:0},w=R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[own,own,own],[{design:'enemy',air:[],ground:[],troops:0}]]});
+ const us=[...w.units.values()].filter(x=>x.side===0),u=us[0],g=w.groups.get(u.group),dir=[Math.cos(u.yaw),0,Math.sin(u.yaw)];assert.equal(us.length,3);assert.equal(new Set(us.map(x=>x.group)).size,1);
+ assert.equal(R.orderGroup(w,g.id,{type:'move',point:[u.pos[0]+dir[0]*5e7,u.pos[1],u.pos[2]+dir[2]*5e7]}),true);
+ const lag=()=>Math.max(...us.map(x=>C.len(C.sub(x.pos,g.tf.ref)))),sp=x=>C.len(x.velocity||[0,0,0]);
+ for(let i=0;i<400;i++)R.tick(w,.25);const f=C.len(g.tf.vel);assert.ok(us.every(C.shieldStowed));assert.ok(f>u.p.maxSpeed*3,'the frame runs past the deployed top speed: '+f);for(const x of us)assert.ok(Math.abs(sp(x)-f)<f*.05,`a ship keeps the frame's speed: ${sp(x)} vs ${f}`);assert.ok(lag()<2000,'in formation: '+lag());
+ assert.ok(R.groupInfo?R.groupInfo(w,g.id).vSus<=u.p.maxSpeed*1.001:g.tf.vSus<=u.p.maxSpeed*1.001,'the sustained speed shown is the deployed one, not the speed of light');
+ assert.equal(R.orderGroup(w,g.id,{stow:'deploy'}),true);let worst=0;for(let i=0;i<240;i++){R.tick(w,.25);worst=Math.max(worst,lag());}
+ assert.ok(us.every(x=>!C.shieldStowed(x)));assert.ok(worst<2000,'the frame does not run on without its ships: '+worst);assert.ok(C.len(g.tf.vel)<Math.max(u.p.maxSpeed,sp(u))*1.1+1);
 });
 test('the map card: the stow choice for ships, the order marked, none for craft alone; the click sends the order',()=>{
  const vm=require('node:vm'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),i0=app.indexOf('const VOY_STOW='),i1=app.indexOf('function voyPowerAimHTML(list) {');assert.ok(i0>0&&i1>i0);
