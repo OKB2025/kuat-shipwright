@@ -175,3 +175,13 @@ test('a part in the first zone and in an undivided design: the hollow closes, an
   const t=mk();let r=null,n=0;while(!(r=C.zoneSolidsFitted(t,-1))&&n<1e6)n++;assert.ok(n>2,'it took several steps: '+n);r.forEach((z,i)=>assert.deepEqual(Array.from(z.tris),Array.from(fit[i].tris),'step by step equals one go'));
  }
 });
+
+// Opus review 2026-12-06: the back end of a cylinder part faced inward (its reference point lay outside the part). Each body kind's hollow must close: the picture
+// loses the part's own volume, for a cylinder (hyperdrive), a sphere (generator) and a room (cargo).
+test('the hollow of a cylinder, a sphere and a room part each takes the part\'s own volume out of the picture',()=>{
+ const vol=T=>{let V=0;for(let i=0;i<T.length;i+=9)V+=C.dot([T[i],T[i+1],T[i+2]],C.cross([T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]));return V/6;};
+ const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone body fixture');s.parts=[];s.nextId=1;return s;},empty=vol(C.zoneSolidsFitted(mk())[0].tris);
+ for(const part of [{k:'hyper',d:14},{k:'gen',d:16},{k:'cargo',d:20,room:[30,16,20],corner:0,autoFit:false}]){
+  const s=mk(),hs=C.habitationSpace(s);s.parts.push({id:s.nextId++,c:[100,(hs.b[1]+hs.b[4])/2,0],...part});const p=s.parts[0],want=C.partVolume(p);
+  const got=empty-vol(C.zoneSolidsFitted(s)[0].tris);assert.ok(Math.abs(got-want)<want*.08,`${part.k}: the picture loses ${got} m³ for the part's ${want}`);}
+});
