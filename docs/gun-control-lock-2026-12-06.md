@@ -87,6 +87,7 @@
   - `tests/gun-control-lock-2026-12-06.cjs` と `tests/trench-armament-combat.cjs` の試験用の艦は追跡用センサーを持たず（0 枠）、ロックできなくなった。
   - 両方の試験の艦の性能表に、ISD-72x と同じ大きさのドーム（6 枠）を 1 つ足した。`tests/fleet-missiles-arrive.cjs` と同じやり方。
   - 変更しないと、gun-control-lock の 4 件と trench-armament-combat の 2 件（7・8 件目）が失敗する。
+  - 全体テスト（b958f357、`/tmp/ks-verify/20261206-chan/full/`）で、基準より 1 本多く失敗した：`tests/parts-consolidation-2026-12-05.cjs` の「艦隊戦はレーザーガスの分しか撃たない」。試験の艦（3 km・4 km 先を撃つ）が 0 枠でロックできず、タンクを撃ち切らなかったため。同じくドームを足して直した（21/21）。
 - 試験を 3 件追加（計 10 件）：
   - 枠と順番。
   - 戦略マップでの識別の上限：1 枠なら 4 隻中 2 隻、2 枠なら 4 隻。

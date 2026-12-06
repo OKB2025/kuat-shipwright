@@ -92,14 +92,18 @@ test('a bridge holds a command post that fills its outline and adds air control 
 test('the fleet battle fires no more energy than the laser gas holds, on the plain and the surface-mount path (physics re-review F2)',()=>{
  const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10},{id:3,k:'laserGas',c:[100,30,0],d:2,room:[2,2,2]}]);
  const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
- const p=C.fleetProfile(C.computeStats(s),s.name,s),a=C.fleetUnit('a','a',p,0),b=C.fleetUnit('b','b',plain(p),1);a.pos=[0,0,0];b.pos=[3000,0,0];b.yaw=Math.PI;assert.ok(!p.surface,'the plain path');
+ /* 2026-12-06 fixture changed (user「ロック可能なのはチャンネル枠数」, docs/gun-control-lock-2026-12-06.md): a gun lock takes a tracking slot and these ships
+    have no tracking sensor, so at 3–4 km their directed guns could not lock and the tank was not emptied. Each profile gets one ISD-72x-sized dome, as
+    tests/fleet-missiles-arrive.cjs does. */
+ const dome={k:'sensor',name:'ISD-72x-sized dome (test fixture)',size:31527,trackVol:30340,share:1,at:.5,domain:'main'};
+ const p=C.fleetProfile(C.computeStats(s),s.name,s);p.modules=[...p.modules,dome];const a=C.fleetUnit('a','a',p,0),b=C.fleetUnit('b','b',plain(p),1);a.pos=[0,0,0];b.pos=[3000,0,0];b.yaw=Math.PI;assert.ok(!p.surface,'the plain path');
  const B=C.fleetBattle([a,b]);B.phase='run';let fired=0;for(let i=0;i<80;i++){C.fleetTick(B,.25);fired+=a.gunFiredTT||0;}
  const tank=p.systems.laserGasSeconds*p.systems.gasTTs;assert.equal(a.laserGas,0);near(fired,tank,1e-9,'it fires the tank and no more');
  assert.ok(B.events.some(e=>e.id==='a'&&/レーザーガス切れ/.test(e.text)));
  const ship=C.newShip({L:8000,W:2000,H:1000,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},'Trench gas');ship.autoHabitation=false;ship.detail=0;
  ship.parts=[{id:1,k:'gen',c:[4000,500,0],d:1000},{id:2,k:'fuel',c:[6000,500,0],d:500},{id:4,k:'laserGas',c:[2000,500,0],d:10,room:[10,10,10]}];ship.fits=[];ship.hatches=[];ship.nextId=5;
  assert.equal(C.configureTrenchArmament(ship,{hostId:'hull',newTrench:{side:'both',from:.1,to:.9,level:.5,height:80,depth:100,mode:'split'},counts:[{kind:'monCal34',count:100}]}).ok,true);
- const q=C.fleetProfile(C.computeStats(ship),ship.name,ship);for(const m of q.surface.mounts)m.controlled=true;delete q.fireControlSlots;delete q.fireControlOrder;
+ const q=C.fleetProfile(C.computeStats(ship),ship.name,ship);for(const m of q.surface.mounts)m.controlled=true;delete q.fireControlSlots;delete q.fireControlOrder;q.modules=[...q.modules,dome];
  const u=C.fleetUnit('u','u',q,0),t=C.fleetUnit('t','t',plain(q),1);u.pos=[0,0,0];u.crew=q.crewNeed;u.order={...u.order,type:'hold',power:'weapons',fire:true};t.pos=[0,0,4000];t.crew=q.crewNeed;t.order={...t.order,type:'hold',fire:false};
  const T=C.fleetBattle([u,t]);T.phase='run';let shot=0;for(let i=0;i<40;i++){C.fleetTick(T,.25);shot+=u.gunFiredTT||0;}
  const held=q.systems.laserGasSeconds*q.systems.gasTTs,volley=q.surface.mounts.reduce((n,m)=>n+(m.volleyTT||0),0);
