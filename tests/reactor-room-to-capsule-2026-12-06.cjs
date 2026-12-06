@@ -46,3 +46,10 @@ test('forward × up is the structure frame right side under yaw, pitch and roll'
   for(const [yaw,pitch,roll] of [[0,0,0],[90,0,0],[37,12,5],[-120,40,-75]]){const f=C.structFrame({k:'struct',form:'box',c:[0,0,0],s:[1,1,1],yaw,pitch,roll}),r=C.cross(f.fw,f.up);
     r.forEach((v,i)=>assert.ok(Math.abs(v-f.rt[i])<1e-9,`${yaw},${pitch},${roll}`));}
 });
+// extra review 2026-12-06 (items 1 and 3): the same conversion is open to the paste and the Worker (Core.migrateReactorRooms); the two halves of a mirrored pair get one size.
+test('the conversion is exported for a clipboard, and a mirrored pair of cut-corner rooms gives equal capsules', ()=>{
+  const clip={parts:[{id:1,k:'gen',c:[0,0,0],d:50,room:[120,60,64],corner:0}],fits:[],links:[]},m=C.migrateReactorRooms(clip);
+  assert.equal(m.parts[0].room,undefined);assert.equal(m.parts[0].length,120);assert.equal(m._consolidated.reactorRoom,1);assert.equal(m.fits,clip.fits);
+  for(const [yaw,corner] of [[0,.45],[23,.45],[-61,.3],[37,.2]]){const a={id:1,k:'gen',c:[50,20,30],d:50,room:[120,64,64],corner,yaw},b=C.mirrorPart(a,null),qa=C.reactorRoomCapsule(a),qb=C.reactorRoomCapsule(b);
+    assert.equal(qa.d,qb.d,`d ${yaw} ${corner}`);assert.equal(qa.length,qb.length,`length ${yaw} ${corner}`);}
+});

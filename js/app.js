@@ -7679,7 +7679,7 @@ function multiPaste(){
  let c=clipRead();if(!c||!(c.parts.length||c.fits.length)){toast('クリップボードは空です');return;}
  // 2026-12-05 save-format review: a clipboard copied before the parts consolidation (it stays in localStorage) is converted as a load is:
  // retired kinds become the merged part, pods and the scanning array go with their links, and the same notice says so.
- const migrated0=C.migrateConsolidatedParts?.({parts:c.parts,fits:c.fits,links:c.netLinks||[]}),migrated=migrated0&&C.migrateUnknownParts?C.migrateUnknownParts(migrated0):migrated0/* 2026-12-06 a kind this version does not know is pasted as a stand-in, as it loads and as the Worker reads it */,converted=migrated?._consolidated||null;
+ const migrated0=C.migrateConsolidatedParts?.({parts:c.parts,fits:c.fits,links:c.netLinks||[]}),migrated1=migrated0&&C.migrateReactorRooms?C.migrateReactorRooms(migrated0)/* extra review 2026-12-06: a box reactor in an old clipboard becomes the capsule here too, not later on an undo */:migrated0,migrated=migrated1&&C.migrateUnknownParts?C.migrateUnknownParts(migrated1):migrated1/* 2026-12-06 a kind this version does not know is pasted as a stand-in, as it loads and as the Worker reads it */,converted=migrated?._consolidated||null;
  if(converted){c={...c,parts:migrated.parts,fits:migrated.fits,netLinks:migrated.links};if(!(c.parts.length||c.fits.length)){toast(consolidationNotice(converted));return;}}
  if(typeof designClipboardEditable==='function'&&!designClipboardEditable(c)){designSpaceNotice();return;}
  if((ship.surfaces?.patches?.length||0)+(c.surfaces?.patches?.length||0)>(C.SURFACE_MAX||512)){toast('貼り付けると表面パッチの上限を超えます。選択する構造物を減らしてください。');return;}

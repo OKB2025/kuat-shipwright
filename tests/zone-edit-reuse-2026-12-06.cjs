@@ -66,3 +66,15 @@ test('a surface hatch: a structure moved in or out of its bay is not served from
  s.parts.find(p=>p.id===6).c=[60,60,8];same(s,fresh(s));
  s.parts.find(p=>p.id===6).c=[60,40,40];same(s,fresh(s));
 });
+// extra review 2026-12-06 (items 2 and 4): the editor changes a dragged part in place between its edit counts, so a job that goes on (sameDesign) must not
+// finish from two states; and two structures under one id keep nothing for a later picture.
+test('a structure changed in place while a picture goes on, even when put back, gives the fresh picture',()=>{
+ for(const back of [false,true]){const s=mk();s.parts.push({id:6,k:'struct',form:'box',c:[250,30,-30],s:[40,20,20]});s.nextId=7;fit(s);
+  s.parts.find(p=>p.id===6).c=[245,32,-28];let r=null;for(let i=0;i<3;i++)r=C.zoneSolidsFitted(s,-1,i?{sameDesign:true}:null);assert.equal(r,null);
+  const p3=s.parts.find(p=>p.id===3),was=p3.c.slice();p3.c=[150,90,12];for(let i=0;i<3&&!r;i++)r=C.zoneSolidsFitted(s,-1,{sameDesign:true});if(back)p3.c=was;
+  let n=0;while(!r&&n++<100000)r=C.zoneSolidsFitted(s,-1,{sameDesign:true});same(s,fresh(s));
+  p3.c=[150,90,6];same(s,fresh(s));}
+});
+test('two structures under one id: deleting one gives the fresh picture',()=>{
+ const s=mk();s.parts.push({id:3,k:'struct',form:'box',c:[60,40,0],s:[30,20,20]});fit(s);s.parts=s.parts.filter((p,i)=>!(p.id===3&&p.c[0]===150));same(s,fresh(s));
+});
