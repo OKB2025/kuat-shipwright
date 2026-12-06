@@ -129,3 +129,16 @@ test('the contact of a deck turned inside a hangar zone is that of its own faces
  const at=yaw=>{const s=C.newShip({L:3000,W:1500,H:900},'Turned');s.parts=[];s.fits=[];s.hatches=[];C.placePart(s,'hangar',[1500,0,0],30,{room:[240,120,40]},false);const p=s.parts[0];p.yaw=yaw;assert.ok(C.zoneSetKind(s,1,'hangar').ok);return C.deckContact(s,p);};
  const a=at(0),b=at(45),c=at(90);assert.ok(Math.abs(a-57600)<1e-6,'0°: '+a);assert.ok(Math.abs(b-a)<1e-6,'45°: '+b);assert.ok(Math.abs(c-a)<1e-6,'90°: '+c);
 });
+test('a deck laid over a hangar zone stays in use and takes its own room from the zone, no more and no less',()=>{
+ /* 2026-12-06 (user「格納区画に運用甲板を重ねられるように(重なった分の格納区画は無効)」). Before, the zone lost the interior cells whose centre stood in the deck: a 100×60×12 m deck
+    (72,000 m³) in 13 m cells took 41,320 m³. Now the deck's own room is sampled and what stands in the zone's cells is taken off. */
+ const zone=(room,yaw=0)=>{const s=C.newShip({L:600,W:200,H:120},'Over a zone');s.parts=[];s.fits=[];s.hatches=[];if(room){C.placePart(s,'hangar',[300,30,0],30,{room},false);s.parts[0].yaw=yaw;}assert.ok(C.zoneSetKind(s,1,'hangar').ok);
+  const m=C.zoneMeasure(s),r=m.rooms.find(q=>q.k==='hangar'),S=C.computeStats(s);return {s,m,r,S,v:r._zone.volume};};
+ const bare=zone(null),one=zone([100,60,12]),turned=zone([100,60,12],30),big=zone([200,60,24]);
+ assert.ok(Math.abs(bare.v-one.v-72000)<72000*.01,'the zone gives up the deck\'s 72,000 m³: '+(bare.v-one.v));assert.ok(Math.abs(bare.v-turned.v-72000)<72000*.02,'turned 30°: '+(bare.v-turned.v));
+ assert.ok(Math.abs(bare.v-big.v-288000)<288000*.01,'a deck of 288,000 m³: '+(bare.v-big.v));assert.ok(one.S.aviation.capacity<bare.S.aviation.capacity,'the zone stores less');
+ const p=one.s.parts[0];assert.equal(one.S.info[p.id].overlap,false,'the deck is not refused');assert.equal(one.m.held.size,0,'and is not out of use');assert.equal(one.S.deckCount,1);
+ assert.equal(one.r._zone.contains(p.c),false,'the deck\'s room is not the zone\'s');assert.ok(one.S.decks[p.id].contact>0,'the zone lies against the deck');
+ /* in a zone of another kind the deck gives way, as any part does */
+ const other=C.newShip({L:600,W:200,H:120},'Storage');other.parts=[];other.fits=[];other.hatches=[];C.placePart(other,'hangar',[300,30,0],30,{room:[100,60,12]},false);assert.ok(C.zoneSetKind(other,1,'storage').ok);assert.equal(C.zoneMeasure(other).held.size,1);
+});

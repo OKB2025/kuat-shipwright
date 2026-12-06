@@ -19951,16 +19951,25 @@ function zoneMeasure(ship){
  // itself (turret base rooms and the like) and a part of the zone's own kind do take theirs, as before.
  const kept=new Set(),held=new Map();if(root&&st.leaves.some(l=>l.kind!=='crew')&&hs.mask.length){const bodies=allOccupied(ship).filter(p=>p.k!=='habitat').map(p=>({p,b:partAABB(p)})),ns=hs.ns;
   for(let i=0;i<ns[0];i++){const x=hs.b[0]+(i+.5)*hs.cell[0];let row=null;for(let j=0;j<ns[1];j++)for(let k=0;k<ns[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(hs.mask[id]!==2)continue;const q=[x,hs.b[1]+(j+.5)*hs.cell[1],hs.b[2]+(k+.5)*hs.cell[2]],n=leafOf(q);if(n.kind==='crew'||inQuarters(q)/* quarters stay living space (as for the free cells above) */)continue;
-   row=row||bodies.filter(r=>x>=r.b[0]&&x<=r.b[3]);const here=row.filter(r=>q[1]>=r.b[1]&&q[1]<=r.b[4]&&q[2]>=r.b[2]&&q[2]<=r.b[5]&&inPart(r.p,q));if(here.some(r=>!zoneYields(r.p,n.kind)))continue;
-   /* physics review 2026-12-06: the parts whose cell the zone takes back are the parts out of use — one judgment, so no space is counted both for a working part and for the zone */for(const r of here)if(!held.has(r.p.id))held.set(r.p.id,n.id);
-   const a=acc.get(n.id);a.n++;for(let t=0;t<3;t++){a.c[t]+=q[t];if(q[t]<a.b[t])a.b[t]=q[t];if(q[t]>a.b[t+3])a.b[t+3]=q[t];}a.pts.push(q);kept.add(id);}}}
- const half=hs.cell.map(v=>v/2),rows=st.leaves.map(l=>{const a=acc.get(l.id),volume=a.n*dv,b=a.n?a.b.map((v,i)=>i<3?v-half[i]:v+half[i-3]):zoneClip(l.box,hs.b).map((v,i,r)=>i>=3&&v<r[i-3]?r[i-3]:v);return {id:l.id,kind:l.kind,volume,cells:a.n,b,c:a.n?a.c.map(v=>v/a.n):[0,1,2].map(i=>(b[i]+b[i+3])/2),region:zoneClip(l.box,hs.b),pts:a.pts};});
+   row=row||bodies.filter(r=>x>=r.b[0]&&x<=r.b[3]);const here=row.filter(r=>q[1]>=r.b[1]&&q[1]<=r.b[4]&&q[2]>=r.b[2]&&q[2]<=r.b[5]&&inPart(r.p,q)),stay=here.filter(r=>!zoneYields(r.p,n.kind));
+   /* 2026-12-06 (user「格納区画に運用甲板を重ねられるように(重なった分の格納区画は無効)」): an operations deck laid over a hangar zone stays in use, and the cell stays the zone's —
+      what the deck really takes of the zone is taken off the zone's volume below (the cell alone was all or nothing: a 12 m deck in 13 m cells took 41,000 m³ for its 72,000) */
+   const decked=stay.length>0&&n.kind==='hangar'&&stay.every(r=>zoneDeck(r.p));if(stay.length&&!decked)continue;
+   /* physics review 2026-12-06: the parts whose cell the zone takes back are the parts out of use — one judgment, so no space is counted both for a working part and for the zone */for(const r of here)if(!decked&&!held.has(r.p.id))held.set(r.p.id,n.id);
+   const a=acc.get(n.id);a.n++;kept.add(id);if(decked)continue;/* a cell under a deck is not one of the zone's own points (its samples, centre and bounds) */for(let t=0;t<3;t++){a.c[t]+=q[t];if(q[t]<a.b[t])a.b[t]=q[t];if(q[t]>a.b[t+3])a.b[t+3]=q[t];}a.pts.push(q);}}}
+ // What the operations decks take of each hangar zone: each deck is sampled through its own room (its own frame), and a sample counts where it stands in a cell that is the zone's.
+ const over=new Map(),decks=root&&st.leaves.some(l=>l.kind==='hangar')?(ship.parts||[]).filter(zoneDeck).map(p=>({p,b:partAABB(p)})):[];
+ const zoneCell=q=>{const ijk=[0,1,2].map(i=>Math.floor((q[i]-hs.b[i])/hs.cell[i]));if(ijk.some((v,i)=>v<0||v>=hs.ns[i]))return false;const id=(ijk[0]*hs.ns[1]+ijk[1])*hs.ns[2]+ijk[2];return hs.mask[id]===1||kept.has(id);};
+ for(const {p} of decks){const fr=structFrame(roomShape(p)),r=p.room,size=[r[0],r[2],r[1]],A=[fr.fw,fr.up,fr.rt],ns=size.map((v,i)=>Math.max(2,Math.min(24,Math.ceil(v/(Math.abs(A[i][0])*hs.cell[0]+Math.abs(A[i][1])*hs.cell[1]+Math.abs(A[i][2])*hs.cell[2])*4)))),dvs=size[0]*size[1]*size[2]/(ns[0]*ns[1]*ns[2]);
+  for(let i=0;i<ns[0];i++)for(let j=0;j<ns[1];j++)for(let k=0;k<ns[2];k++){const l=[(i+.5)/ns[0]-.5,(j+.5)/ns[1]-.5,(k+.5)/ns[2]-.5].map((v,t)=>v*size[t]),q=[0,1,2].map(t=>p.c[t]+A[0][t]*l[0]+A[1][t]*l[1]+A[2][t]*l[2]);if(!unclippedInPart(p,q)||!zoneCell(q))continue;const n=only?st.leaves[0]:leafOf(q);if(n.kind!=='hangar'||inQuarters(q))continue;over.set(n.id,(over.get(n.id)||0)+dvs);}}
+ const inDeck=q=>decks.some(r=>q[0]>=r.b[0]&&q[0]<=r.b[3]&&q[1]>=r.b[1]&&q[1]<=r.b[4]&&q[2]>=r.b[2]&&q[2]<=r.b[5]&&unclippedInPart(r.p,q));
+ const half=hs.cell.map(v=>v/2),rows=st.leaves.map(l=>{const a=acc.get(l.id),volume=Math.max(0,a.n*dv-(over.get(l.id)||0)),b=a.n?a.b.map((v,i)=>i<3?v-half[i]:v+half[i-3]):zoneClip(l.box,hs.b).map((v,i,r)=>i>=3&&v<r[i-3]?r[i-3]:v);return {id:l.id,kind:l.kind,volume,cells:a.n,b,c:a.n?a.c.map(v=>v/a.n):[0,1,2].map(i=>(b[i]+b[i+3])/2),region:zoneClip(l.box,hs.b),pts:a.pts};});
  // A point is in a zone's room when it is a free cell of the interior grid and the partitions put it in that zone (not
  // merely inside the zone's bounding box, which also holds other parts and, in a tapering hull, space outside the ship).
  const free=q=>{const ijk=[0,1,2].map(i=>Math.floor((q[i]-hs.b[i])/hs.cell[i]));if(ijk.some((v,i)=>v<0||v>=hs.ns[i]))return false;const id=(ijk[0]*hs.ns[1]+ijk[1])*hs.ns[2]+ijk[2];return hs.mask[id]===1||kept.has(id);};
  const rooms=[];for(const r of rows){const part=ZONE_KINDS[r.kind].part;if(!part||!(r.volume>0))continue;const room=[0,1,2].map(i=>r.b[i+3]-r.b[i]),count=Math.min(160,r.pts.length),samples=[];
   /* an even spread over the zone's points, not every n-th one (which follows one row of the grid) */for(let i=0,seen=new Set();i<count;i++){let j=Math.floor((i*.6180339887498949%1)*r.pts.length);while(seen.has(j))j=(j+1)%r.pts.length;seen.add(j);samples.push(r.pts[j]);}
-  const id=r.id,contains=q=>q[0]>=r.b[0]&&q[0]<=r.b[3]&&q[1]>=r.b[1]&&q[1]<=r.b[4]&&q[2]>=r.b[2]&&q[2]<=r.b[5]&&free(q)&&leafOf(q).id===id&&!inQuarters(q);
+  const id=r.id,contains=q=>q[0]>=r.b[0]&&q[0]<=r.b[3]&&q[1]>=r.b[1]&&q[1]<=r.b[4]&&q[2]>=r.b[2]&&q[2]<=r.b[5]&&free(q)&&leafOf(q).id===id&&!inQuarters(q)&&!inDeck(q)/* the room a deck takes is not the zone's */;
   rooms.push({id:ZONE_ID_BASE+r.id,k:part,c:[0,1,2].map(i=>(r.b[i]+r.b[i+3])/2),room,label:ZONE_KINDS[r.kind].name+' '+r.id,zone:r.id,zoneKind:r.kind,...(part==='hangar'?{airRole:'mixed'}:{}),_zone:{volume:r.volume,area:2*(room[0]*room[1]+room[1]*room[2]+room[0]*room[2]),samples,b:r.b.slice(),xs:Float64Array.from(r.pts,q=>q[0]),centre:r.c.slice(),contains}});}
  const total={};for(const k of Object.keys(ZONE_KINDS))total[k]=0;for(const r of rows)total[r.kind]+=r.volume;total.crew+=quartersCells*dv;
  // The zone a point of the interior belongs to (null outside the ship, in an opening, or with no partitions).
@@ -19972,6 +19981,8 @@ function zoneMeasure(ship){
 // paths — the user named the gun bases; the others cannot be moved apart from their equipment either), living quarters
 // (they stay living space in any zone, physics review 2026-12-05), a part of the zone's own kind (it is that zone's
 // room and takes its own volume out of it), shapes and exterior equipment.
+// An operations deck with a room of its own (not a hangar zone's room), placed.
+function zoneDeck(p){return !!p&&p.k==='hangar'&&!p._zone&&p.id>0&&!p.surfaceUnplaced&&Array.isArray(p.room)&&p.room.length>=3&&Array.isArray(p.c);}
 function zoneYields(p,kind){return !!p&&p.id>0&&!p.turretRoom&&!p.distributedWiring&&p.k!=='habitat'&&kind!=='crew'&&p.k!==ZONE_KINDS[kind]?.part&&!isShapePart(p)&&p.surfacePatch==null&&!p._surfaceAdapter/* physics review 2026-12-06: surface equipment lies on the skin, it is not placed in the interior */&&placementCapability(p).space!=='exterior';}
 // 2026-12-06 (user, of the picture:「何故区画がこんな段差になってるのか。普通に船体に合わせて」, then「角を『いちばん近い外板』へ寄せる方法ではなく、
 // 外板をそのまま区画の外壁に使えばいい」): the solids above are the cells of the interior grid — exact for the volume, but against the skin
@@ -20043,10 +20054,14 @@ function zoneIntruders(ship){
 function zoneSolids(ship){
  const src=ship?._surfaceSource||ship,m=zoneMeasure(ship);if(m.solids)return m.solids;const hs=habitationSpace(ship),ns=hs.ns,cell=hs.cell,b=hs.b,total=ns[0]*ns[1]*ns[2],owner=new Int32Array(total);
  const index=q=>{const i=Math.min(ns[0]-1,Math.max(0,Math.floor((q[0]-b[0])/cell[0]))),j=Math.min(ns[1]-1,Math.max(0,Math.floor((q[1]-b[1])/cell[1]))),k=Math.min(ns[2]-1,Math.max(0,Math.floor((q[2]-b[2])/cell[2])));return (i*ns[1]+j)*ns[2]+k;};
- if(total)for(const r of m.rows)for(const q of r.pts)owner[index(q)]=r.id;
+ /* 2026-12-06 (user「外見的に切り抜かれ」「格納区画に運用甲板を重ねられるように」): in the picture a hangar zone is cut out where an operations deck lies over it — every cell the deck
+    reaches into is left out of the solid, so the deck stands in a hollow of the zone and is seen. The picture only: the zone's volume loses what the deck really takes (zoneMeasure). */
+ const decks=m.rows.some(r=>r.kind==='hangar')?(src.parts||ship.parts||[]).filter(zoneDeck).map(p=>{const fr=structFrame(roomShape(p)),A=[fr.fw,fr.up,fr.rt];return {p,A,h:[p.room[0]/2,p.room[2]/2,p.room[1]/2].map((v,i)=>v+(Math.abs(A[i][0])*cell[0]+Math.abs(A[i][1])*cell[1]+Math.abs(A[i][2])*cell[2])/2)};}):[];
+ const veiled=q=>decks.some(d=>{const l=sub(q,d.p.c);return Math.abs(dot(l,d.A[0]))<d.h[0]&&Math.abs(dot(l,d.A[1]))<d.h[1]&&Math.abs(dot(l,d.A[2]))<d.h[2];}),shown=r=>r.kind==='hangar'&&decks.length?r.pts.filter(q=>!veiled(q)):r.pts;
+ if(total)for(const r of m.rows)for(const q of shown(r))owner[index(q)]=r.id;
  const step=[ns[1]*ns[2],ns[2],1],out=[];
- for(const r of m.rows){if(!r.pts.length)continue;const quads=[],dirs=[],sides=[];
-  for(const q of r.pts){const at=index(q),ijk=[Math.floor(at/step[0]),Math.floor(at/step[1])%ns[1],at%ns[2]],lo=[0,1,2].map(a=>b[a]+ijk[a]*cell[a]),hi=lo.map((v,a)=>v+cell[a]);
+ for(const r of m.rows){const pts=shown(r);if(!pts.length)continue;const quads=[],dirs=[],sides=[];
+  for(const q of pts){const at=index(q),ijk=[Math.floor(at/step[0]),Math.floor(at/step[1])%ns[1],at%ns[2]],lo=[0,1,2].map(a=>b[a]+ijk[a]*cell[a]),hi=lo.map((v,a)=>v+cell[a]);
    for(let a=0;a<3;a++)for(const sg of [-1,1]){const n=ijk[a]+sg,inGrid=n>=0&&n<ns[a];if(inGrid&&owner[at+sg*step[a]]===r.id)continue;sides.push(!inGrid||hs.mask[at+sg*step[a]]===0?0:owner[at+sg*step[a]]?1:2);
     const u=(a+1)%3,v=(a+2)%3,P=(su,sv)=>{const p=[0,0,0];p[a]=sg>0?hi[a]:lo[a];p[u]=su?hi[u]:lo[u];p[v]=sv?hi[v]:lo[v];return p;},c=sg>0?[P(0,0),P(1,0),P(1,1),P(0,1)]:[P(0,0),P(0,1),P(1,1),P(1,0)];
     for(const p of c)quads.push(p[0],p[1],p[2]);dirs.push(a*2+(sg>0?1:0));}}

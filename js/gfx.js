@@ -1810,7 +1810,7 @@ class Renderer {
     gl.disable(gl.DEPTH_TEST);this.drawLines('cutter',m,.38);
     gl.enable(gl.DEPTH_TEST);this.drawLines('cutter',m,1);this.clip=cutterClip;
     // 2026-12-05 phase C: the interior zones and their partitions lie inside the hull, so they are drawn over it.
-    gl.disable(gl.DEPTH_TEST);this.drawLines('zones',m,.95);gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.DEPTH_TEST);this.drawLines('zones',m,.95);/* 2026-12-06 the operations decks laid over a zone: their outlines show through the zone's solid */this.drawLines('zoneDecks',m,.9);gl.enable(gl.DEPTH_TEST);
     // 1c symmetry planes: faint lines, brighter where not hidden by the ship.
     gl.disable(gl.DEPTH_TEST); this.drawLines('symmetry', m, 0.45);
     gl.enable(gl.DEPTH_TEST); this.drawLines('symmetry', m, 1);
@@ -2400,7 +2400,32 @@ function roomMesh(ship,p,g,col){
   }
   triangleMesh(g,front,col,36);
   // Interior surfaces remain visible through a mouth, with a deck beneath the opening.
-  const rev=Float32Array.from(back);for(let i=0;i<rev.length;i+=9)for(let j=0;j<3;j++){const a=rev[i+3+j];rev[i+3+j]=rev[i+6+j];rev[i+6+j]=a;}triangleMesh(g,rev,col.map(v=>Math.round(v*.52)),36);
+  const rev=Float32Array.from(back);for(let i=0;i<rev.length;i+=9)for(let j=0;j<3;j++){const a=rev[i+3+j];rev[i+3+j]=rev[i+6+j];rev[i+6+j]=a;}
+  const run=deckRunway(ship,p);
+  if(!run){triangleMesh(g,rev,col.map(v=>Math.round(v*.52)),36);return;}
+  // 2026-12-06 (user「下面は滑走路のスキンになり」「滑走路は発艦方向に線が引かれるように」): the operations deck's floor is its runway —
+  // the inward faces that lie on the deck's own lower face take the runway's colour, and lines run along the way craft go out.
+  const wall=[],floor=[],{fr,c,h}=run;for(let i=0;i<rev.length;i+=9){const at=[0,1,2].map(k=>(rev[i+k]+rev[i+3+k]+rev[i+6+k])/3),e=[rev[i+3]-rev[i],rev[i+4]-rev[i+1],rev[i+5]-rev[i+2]],f=[rev[i+6]-rev[i],rev[i+7]-rev[i+1],rev[i+8]-rev[i+2]],n=C.norm(C.cross(e,f)),low=C.dot(C.sub(at,c),fr.up)<-h[1]+Math.max(.05,h[1]*.02)&&C.dot(n,fr.up)>.9;const to=low?floor:wall;for(let j=0;j<9;j++)to.push(rev[i+j]);}
+  triangleMesh(g,Float32Array.from(wall),col.map(v=>Math.round(v*.52)),36);triangleMesh(g,Float32Array.from(floor),RUNWAY_FLOOR,36);
+  for(const q of run.lines){g.room(4);const b=g.n;for(const v of q.p)g.v(v[0],v[1],v[2],fr.up[0],fr.up[1],fr.up[2],RUNWAY_UV[0],RUNWAY_UV[1],q.col,255);g.tri(b,b+1,b+2);g.tri(b,b+2,b+3);}
+}
+// The runway of an operations deck (not of a hangar zone's room): its own frame, centre and half sizes, and the lines on its floor.
+// The lines run along the way out — toward the deck's first mouth on a side or an end; with only a mouth overhead (or none), along the
+// deck's longer side. Lane edges are solid, lane centres dashed. A piece is drawn only where the deck is really there (a deck the hull
+// or a cut takes part of keeps its figures — the floor is counted whole — but is shown cut: user「外見的に切り抜かれ」).
+const RUNWAY_FLOOR=[62,66,72],RUNWAY_EDGE=[226,230,234],RUNWAY_CENTRE=[224,186,92],RUNWAY_UV=[.5,31.5/256]/* on a lit bar of the hangar texture */;
+function deckRunway(ship,p){
+ if(p.k!=='hangar'||p._zone||!Array.isArray(p.room)||p.room.length<3||!Array.isArray(p.c))return null;
+ const fr=C.structFrame(C.roomShape(p)),r=p.room,h=[r[0]/2,r[2]/2,r[1]/2],c=p.c;let along=null;
+ for(const m of ship.hatches||[]){if(m.bay!==p.id||!m.n)continue;const a=Math.abs(C.dot(m.n,fr.fw)),b=Math.abs(C.dot(m.n,fr.rt));if(Math.max(a,b)>.5){along=a>=b?0:1;break;}}
+ if(along==null)along=r[0]>=r[1]?0:1;
+ const A=along?fr.rt:fr.fw,B=along?fr.fw:fr.rt,ha=along?h[2]:h[0],hb=along?h[0]:h[2],lanes=Math.max(1,Math.min(16,Math.round(2*hb/12))),w=Math.max(.3,Math.min(1.4,hb/40)),seg=Math.max(2,Math.min(12,ha/20)),ns=Math.max(1,Math.ceil(2*ha/seg)),lift=Math.max(.04,h[1]*.006),lines=[];
+ const at=(a,b,y)=>[0,1,2].map(k=>c[k]+A[k]*a+B[k]*b+fr.up[k]*(-h[1]+y));
+ const row=(b,col,dash)=>{for(let i=0;i<ns;i++){if(dash&&i%2)continue;const a0=-ha+2*ha*i/ns,a1=-ha+2*ha*(i+1)/ns;if(!C.inPart(p,at((a0+a1)/2,b,lift+Math.min(.5,h[1]*.2))))continue;lines.push({col,p:[at(a0,b+w/2,lift),at(a1,b+w/2,lift),at(a1,b-w/2,lift),at(a0,b-w/2,lift)]/* wound to face up, into the deck */});}};
+ /* the floor itself, in the same pieces: under a mouth the hull draws the bottom of the opening in its own plating, and the runway lies over it */
+ {const nb=lanes*2;for(let i=0;i<ns;i++)for(let j=0;j<nb;j++){const a0=-ha+2*ha*i/ns,a1=-ha+2*ha*(i+1)/ns,b0=-hb+2*hb*j/nb,b1=-hb+2*hb*(j+1)/nb;if(!C.inPart(p,at((a0+a1)/2,(b0+b1)/2,lift+Math.min(.5,h[1]*.2))))continue;lines.push({col:RUNWAY_FLOOR,p:[at(a0,b1,lift*.5),at(a1,b1,lift*.5),at(a1,b0,lift*.5),at(a0,b0,lift*.5)]});}}
+ for(let i=0;i<=lanes;i++){const b=-hb+2*hb*i/lanes;row(Math.max(-hb+w,Math.min(hb-w,b)),RUNWAY_EDGE,false);if(i<lanes)row(b+hb/lanes,RUNWAY_CENTRE,true);}
+ return {fr,c,h,along,lines};
 }
 // Surface visuals read the installed design. Detail quality changes only the
 // decorative pass; armour and equipment ports are always derived from the same
@@ -4110,7 +4135,7 @@ class CompatRenderer {
    this.rasterMesh(this.meshes['placement-ghost']?.geo,'placement-ghost',.24,null);
   }
   ctx.putImageData(image,0,0);
-  for(const name of opt.fleet?['fleetGrid','fleetOrders','fleetShots',...(opt.planet||opt.hyper||opt.sky?['trialBeams']:[])]:['grid',...(opt.mode==='cut'?['section']:[]),'symmetry','ghost','placement-repeat','placement-diagnostics','cutter','zones','verts','surfaces'])this.paintLines(name,name==='grid'||name==='fleetGrid'||name==='surfaces'||name==='trialBeams');
+  for(const name of opt.fleet?['fleetGrid','fleetOrders','fleetShots',...(opt.planet||opt.hyper||opt.sky?['trialBeams']:[])]:['grid',...(opt.mode==='cut'?['section']:[]),'symmetry','ghost','placement-repeat','placement-diagnostics','cutter','zones','zoneDecks','verts','surfaces'])this.paintLines(name,name==='grid'||name==='fleetGrid'||name==='surfaces'||name==='trialBeams');
   delete this._frame;this.frames++;this._lastDrawOptions=opt;return true;
  }
  rasterMesh(g,name,alpha,clip,transform){
