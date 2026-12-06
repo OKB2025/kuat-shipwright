@@ -14513,7 +14513,7 @@ function ionPulseInteractionJ(pulseJ,incidentJ,shieldJ){
 }
 function shieldDebitK(capacityTT){const M=SHIELD_MODEL,low=M.debit??1,S=capacityTT;return low;/* 2026-11-29 shield redesign (user「小型艦のシールド減少率も「攻撃で出力を100%使用できる」方針ならば必要なくなるはず」): every field loses SHIELD_MODEL.debit; the curve below is kept only as a record */if(!(M.debitSmall>low)||!(S>0)||!Number.isFinite(S)||S>=M.debitLargeTT)return low;if(S<=M.debitSmallTT)return M.debitSmall;const t=Math.log(S/M.debitSmallTT)/Math.log(M.debitLargeTT/M.debitSmallTT);return Math.exp(Math.log(M.debitSmall)*(1-t)+Math.log(low)*t);}
 function shieldReceive(u,packet={},ctx){
- const energyJ=packet.energyJ??Math.max(0,packet.energy??packet.sf??0)*TT,ionJ=packet.ionJ??Math.max(0,packet.ion||0)*TT,capacityJ=Math.max(0,u.shieldMax||0)*TT,stateJ=Math.max(0,u.shieldTransient||0)*TT,roomJ=Math.max(0,capacityJ*SHIELD_MODEL.transientShare-stateJ),l=shieldEnergyLedger(u),/* 2026-11-20 physics review: the capacity curve (shieldDebitK) is for craft (user instruction「小型機のシールドをさらに弱くなるような曲線にする」). Read from every unit's present field it also reached the small ships, whose fields are scaled down by their length (CR90 0.058 TT: .38; Gozanti 2.3e-4 TT: .88) and fall further as they wear. A ship's field loses SHIELD_MODEL.debit whatever its size. */split=shieldPacketEnergyJ(energyJ,ionJ,Math.max(0,u.shield||0)*TT,roomJ,capacityJ,Infinity/* 2026-12-05 parts consolidation phase B (P-10: one rule for ships and craft): no class branch; every field loses SHIELD_MODEL.debit (2026-11-29) */,Number.isFinite(packet.faceK)?packet.faceK:null);
+ const energyJ=packet.energyJ??Math.max(0,packet.energy??packet.sf??0)*TT,ionJ=packet.ionJ??Math.max(0,packet.ion||0)*TT,capacityJ=Math.max(0,u.shieldMax||0)*TT,stateJ=Math.max(0,u.shieldTransient||0)*TT,roomJ=Math.max(0,capacityJ*SHIELD_MODEL.transientShare-stateJ),l=shieldEnergyLedger(u),/* 2026-11-20 physics review: the capacity curve (shieldDebitK) is for craft (user instruction「小型機のシールドをさらに弱くなるような曲線にする」). Read from every unit's present field it also reached the small ships, whose fields are scaled down by their length (CR90 0.058 TT: .38; Gozanti 2.3e-4 TT: .88) and fall further as they wear. A ship's field loses SHIELD_MODEL.debit whatever its size. */split=shieldPacketEnergyJ(energyJ,ionJ,Math.max(0,u.shield||0)*TT,roomJ,capacityJ,Infinity/* 2026-12-05 parts consolidation phase B (P-10: one rule for ships and craft): no class branch; every field loses SHIELD_MODEL.debit (2026-11-29) */,u.stowed===true?0/* stage 2 (my reading, not the user's words): a stowed field takes nothing and keeps what it holds — as a packet from where the field does not face */:Number.isFinite(packet.faceK)?packet.faceK:null);
  u.shield=split.shieldAfterJ/TT;u.shieldTransient=(stateJ+split.storedDeltaJ)/TT;if(SHIELD_MODEL.wear>0)u.shieldWear=(u.shieldWear||0)+SHIELD_MODEL.wear*Math.max(0,split.incomingJ-split.leakedJ)/TT;
  const rec={...split,incoming:split.incomingJ/TT,external:split.externalJ/TT,storedDelta:split.storedDeltaJ/TT,onboardHeat:split.onboardHeatJ/TT,leaked:split.leakedJ/TT,blocked:split.blockedJ/TT,ionLeak:split.ionLeakJ/TT,beamLeak:split.beamLeakJ/TT,shieldWork:split.shieldWorkJ/TT,shieldDebit:split.shieldDebitJ/TT,unit:'J',legacyUnit:'TT'};
  l.incomingJ+=split.incomingJ;l.externalJ+=split.externalJ;l.shieldWorkJ+=split.shieldWorkJ;l.shieldDebitJ+=split.shieldDebitJ;l.shieldProcessingHeatJ+=split.shieldProcessingHeatJ;l.hullIonHeatJ+=split.ionLeakJ;l.ionLeakJ+=split.ionLeakJ;l.beamLeakJ+=split.beamLeakJ;l.transientJ=u.shieldTransient*TT;shieldLedgerAliases(l);u.lastShieldHit=rec;
@@ -16908,13 +16908,27 @@ function calibrateMotionResistance(profile){return profile&&typeof profile==='ob
 // the same engines with the larger mass (as a craft's ordnance load does).
 function loadedShipProfile(p,loadTonnes){if(!p||!(loadTonnes>0))return p;const base=motionMassKg(p);if(!(base>0))return p;const massKg=base+loadTonnes*1000,q={...p,loadTonnes,...(Number.isFinite(p.mass)?{mass:p.mass+loadTonnes}:{})};if(p.propulsion){q.propulsion={...p.propulsion,massKg};/* the structure allows the same force as for the empty ship, so the structural acceleration limit falls with the mass too (physics review 2026-11-14: a ship limited by its structure did not slow down under load) */const lim=p.propulsion.structuralAccelerationLimitMps2;if(Number.isFinite(lim)&&lim>0){const scaled=lim*base/massKg;q.propulsion.structuralAccelerationLimitMps2=scaled;if(Number.isFinite(p.propulsion.accelerationLimitMps2))q.propulsion.accelerationLimitMps2=Math.min(p.propulsion.accelerationLimitMps2,scaled);}}return q.propulsion&&q.grid?reactorSupplyProfile(q,true):q;}
 function motionResistanceRate(massKg){return Number.isFinite(massKg)&&massKg>0?Math.exp(Math.log(MOTION_RESISTANCE.referenceRatePerS)+MOTION_RESISTANCE.massExponent*(Math.log(massKg)-Math.log(MOTION_RESISTANCE.referenceMassKg))):0;}
-function massDragRate(unit){const p=unit?.p||unit||{};return motionResistanceRate(motionMassKg(p));}
+// 2026-12-06 normal-space motion stage 2 (user spec 2026-12-05): a ship's shield is stowed or deployed. Deployed, the
+// resistance is k(M) v as before; stowed, the wake's a_inf v / (v + v*), with no speed limit (relativistic). The switch is
+// instant. order.stow: 'auto' (deployed when an enemy is detected, stowed otherwise), 'stow', 'deploy' — one rule for the
+// player and the AI. A craft does not stow (it is carried; the spec is the fleet's cruise).
+const SHIELD_STOW=Object.freeze({version:1,modes:Object.freeze(['auto','stow','deploy']),relativisticFromMps:3e4/* below this the correction is under 1e-8 of the speed: left out, so the battles' figures stay as they were */});
+function shieldStowed(u){return !!u&&u.stowed===true;}
+function shieldStowMode(u){const m=u?.order?.stow;return m==='stow'||m==='deploy'?m:'auto';}
+function shieldStowUpdate(u,enemyDetected){if(!u?.p||craftUnit(u)||u.dead){if(u)delete u.stowed;return false;}const m=shieldStowMode(u),stow=m==='stow'||m==='auto'&&!enemyDetected;if(stow)u.stowed=true;else delete u.stowed;return stow;}
+// The resistance as a rate (1/s) at the unit's speed now: k(M) deployed; stowed, a_wake / v = a_inf / (v + v*), so one step's
+// closed form (decay by the rate) gives the wake's resistance at the speed the step starts with.
+function massDragRate(unit,velocity){const p=unit?.p||unit||{},m=motionMassKg(p);if(unit?.p&&unit.stowed===true){const h=wakeHalfSpeed(m),v=Array.isArray(velocity)?velocity:unit.velocity;/* the velocity the step starts with, when the caller has it (the trial flies its ship by its own) */return h>0?wakeLimitAccel(m)/(len(v||[0,0,0])+h):0;}return motionResistanceRate(m);}
+// The speed a unit plans with: its design top speed deployed; stowed, what its rated thrust settles at against the wake
+// (no finite speed above the wake's limit: then just under c), never less than the deployed figure.
+function unitSpeedLimit(u){const top=Math.max(0,u?.p?.maxSpeed||0);if(!shieldStowed(u))return top;const eq=wakeEquilibriumSpeed(motionMassKg(u.p),propulsionMotion(u).acc0);return Math.max(top,Math.min(eq,HYPERMATTER.c*(1-1e-9)));}
 function propulsionTerminalSpeed(unit,acceleration){
  const p=unit?.p||unit||{},rate=massDragRate(p),a=acceleration===undefined?healthyMotionAcceleration(p):acceleration;
+ if(unit?.p&&unit.stowed===true)return Number.isFinite(a)&&a>0?Math.min(wakeEquilibriumSpeed(motionMassKg(p),a),HYPERMATTER.c*(1-1e-9)):0;/* stowed: against the wake, not k(M) */
  return Number.isFinite(a)&&a>0&&rate>0?a/rate:0;
 }
-function propulsionDragFactors(unit,dt){
- const time=Number.isFinite(dt)&&dt>0?dt:0,rate=massDragRate(unit),x=rate*time;
+function propulsionDragFactors(unit,dt,velocity){
+ const time=Number.isFinite(dt)&&dt>0?dt:0,rate=massDragRate(unit,velocity),x=rate*time;
  if(!(rate>0))return {time,rate,decay:1,gain:time,distanceGain:time*time*.5};
  const decay=Math.exp(-x),gain=-Math.expm1(-x)/rate;
  // Avoid cancellation for the tiny, but nonzero, resistance of small craft.
@@ -16922,7 +16936,7 @@ function propulsionDragFactors(unit,dt){
  return {time,rate,decay,gain,distanceGain};
 }
 function propulsionTargetAcceleration(unit,velocity,targetVelocity,dt){
- const f=propulsionDragFactors(unit,dt);if(!(f.gain>0))return [0,0,0];
+ const f=propulsionDragFactors(unit,dt,velocity);if(!(f.gain>0))return [0,0,0];
  return [0,1,2].map(i=>(targetVelocity[i]-velocity[i]*f.decay)/f.gain);
 }
 // Directional inertia is a handling response, separate from paid thrust and
@@ -16959,7 +16973,13 @@ function inertiaTurnVelocity(velocity,forward,rate,time){
 }
 const INERTIA_GAUSS_NODES=[-.8611363115940526,-.3399810435848563,.3399810435848563,.8611363115940526],INERTIA_GAUSS_WEIGHTS=[.34785484513745385,.6521451548625461,.6521451548625461,.34785484513745385];
 function integratePropulsionMotion(unit,velocity,acceleration,dt,options={}){
- const f=propulsionDragFactors(unit,dt),a=Array.isArray(acceleration)&&acceleration.length===3&&acceleration.every(Number.isFinite)?acceleration:[0,0,0],baseVelocity=add(mul(velocity,f.decay),mul(a,f.gain)),baseDisplacement=add(mul(velocity,f.gain),mul(a,f.distanceGain)),forward=inertiaForward(unit,options),result={velocity:baseVelocity,displacement:baseDisplacement,dragRate:f.rate,appliedAcceleration:a,thrustFraction:1,alignmentRate:0};
+ const r=integratePropulsionMotionPlain(unit,velocity,acceleration,dt,options),from=SHIELD_STOW.relativisticFromMps;
+ // No speed limit, but the mass grows toward c (user 2026-12-05): the step's change of velocity is taken as a change of momentum.
+ if(dt>0&&Array.isArray(velocity)&&(len(velocity)>from||len(r.velocity)>from)){const plain=r.velocity,v=relativisticVelocityStep(velocity,mul(sub(plain,velocity),1/dt),dt);r.velocity=v;r.displacement=add(r.displacement,mul(sub(v,plain),dt/2));r.relativistic=true;}
+ return r;
+}
+function integratePropulsionMotionPlain(unit,velocity,acceleration,dt,options={}){
+ const f=propulsionDragFactors(unit,dt,velocity),a=Array.isArray(acceleration)&&acceleration.length===3&&acceleration.every(Number.isFinite)?acceleration:[0,0,0],baseVelocity=add(mul(velocity,f.decay),mul(a,f.gain)),baseDisplacement=add(mul(velocity,f.gain),mul(a,f.distanceGain)),forward=inertiaForward(unit,options),result={velocity:baseVelocity,displacement:baseDisplacement,dragRate:f.rate,appliedAcceleration:a,thrustFraction:1,alignmentRate:0};
  if(!forward||!(f.time>0))return result;
  const force=len(a),parallel=v=>len(cross(v,forward))<=Math.max(1,len(v))*1e-12;
  // Straight flight keeps the exact original force/drag solution and does not
@@ -16972,7 +16992,7 @@ function integratePropulsionMotion(unit,velocity,acceleration,dt,options={}){
   // then use the exact straight tail once the residual angle is negligible.
   const curvedTime=Math.min(f.time,32/rate),count=Math.max(1,Math.ceil(curvedTime*rate/.25)),h=curvedTime/count;
   for(let n=0;n<count;n++)for(let j=0;j<4;j++){const t=(n+.5)*h+INERTIA_GAUSS_NODES[j]*h/2,v=inertiaTurnVelocity(mul(velocity,Math.exp(-f.rate*t)),forward,rate,t);position=add(position,mul(v,INERTIA_GAUSS_WEIGHTS[j]*h/2));}
-  if(curvedTime<f.time){const tail=propulsionDragFactors(unit,f.time-curvedTime);position=add(position,mul(inertiaTurnVelocity(mul(velocity,Math.exp(-f.rate*curvedTime)),forward,rate,curvedTime),tail.gain));}
+  if(curvedTime<f.time){const tail=propulsionDragFactors(unit,f.time-curvedTime,velocity);position=add(position,mul(inertiaTurnVelocity(mul(velocity,Math.exp(-f.rate*curvedTime)),forward,rate,curvedTime),tail.gain));}
   result.velocity=inertiaTurnVelocity(baseVelocity,forward,rate,f.time);result.displacement=position;return result;
  }
  // Symmetric direction/force/direction steps preserve the existing paid
@@ -16980,7 +17000,7 @@ function integratePropulsionMotion(unit,velocity,acceleration,dt,options={}){
  // rather than moving along the final heading for the entire frame.
  const count=Math.max(1,Math.min(256,Math.ceil(rate*f.time/.08))),h=f.time/count;let current=velocity.slice();
  for(let n=0;n<count;n++){
-  const start=current,at=t=>{const q=propulsionDragFactors(unit,t),half=inertiaTurnVelocity(start,forward,rate,t/2),v=add(mul(half,q.decay),mul(a,q.gain));return inertiaTurnVelocity(v,forward,rate,t/2);};
+  const start=current,at=t=>{const q=propulsionDragFactors(unit,t,velocity),half=inertiaTurnVelocity(start,forward,rate,t/2),v=add(mul(half,q.decay),mul(a,q.gain));return inertiaTurnVelocity(v,forward,rate,t/2);};
   for(let j=0;j<4;j++)position=add(position,mul(at((1+INERTIA_GAUSS_NODES[j])*h/2),INERTIA_GAUSS_WEIGHTS[j]*h/2));
   current=at(h);
  }
@@ -17092,7 +17112,7 @@ function shieldShellSemi(p){const c=p&&typeof p==='object'?SHIELD_SHELLS.get(p):
 function shieldShellInside(t,point){if(!t?.p||!Array.isArray(point))return false;const s=shieldShellSemi(t.p),l=dockWorldToLocal(t,point);return Math.hypot(l[0]/s[0],l[1]/s[1],l[2]/s[2])<1;}
 // Whether a raised main field stands towards `from` (a point in the battle's frame): its strength there is above 0, or the bearing is unknown
 // (no face yet, or from at the centre), when it meets the fire as before.
-function shieldFieldMeets(t,from){if(!(t?.shield>0))return false;const k=shieldFaceK(t,from);return k==null||k>0;}
+function shieldFieldMeets(t,from){if(!(t?.shield>0)||t.stowed===true/* stage 2: a stowed field stands nowhere */)return false;const k=shieldFaceK(t,from);return k==null||k>0;}
 // A craft's fixed guns bear on what is before its bow: within CRAFT_FIRE.dogfightCone of its heading in the horizontal plane and of
 // level. (The fleet model turns hulls in yaw only.)
 function craftGunsBear(u,t){if(!craftUnit(u)||!t?.pos)return true;const d=sub(t.pos,u.pos),r=len(d);if(!(r>1))return true;const f=u.att?.f||[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)];return Math.acos(clamp(dot(f,d)/r,-1,1))<=CRAFT_DOGFIGHT.cone*Math.PI/180;}
@@ -17918,6 +17938,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
  for(const u of alive){if(u.turnUse===undefined)u.turnUse=0;if(u.maneuver===undefined)u.maneuver=u.order?.type==='hold'&&!(len(u.velocity||[0,0,0])>0)?0:1;}
  const moveFleet=()=>{
  for(const u of alive){const flee=transportUnit(u)&&u.order.type!=='move'&&u.order.type!=='dock'?fleetFleeDir(u,before.filter(x=>x.team!==u.team&&!x.dead&&!x.absent&&!x.out&&!craftUnit(x))):null,o=flee?{type:'move',point:add(u.pos,mul(flee,30000))}/* 2026-12-03 a transport runs from the enemy ships at full speed (transportUnit) */:u.order,t=byId.get(o.target),old=byId.get(u.id),s=sys.get(u.id);if(u.att)u.att=null;/* v30 set again below by the branches that fly in three dimensions; elsewhere the craft flies level by its heading */
+  shieldStowUpdate(u,before.some(x=>x.team!==u.team&&!x.dead))/* stage 2: in a fleet battle an enemy still in it is detected */;
   if(u.manual||u.docked)continue;/* v26 a docked ship rides with its host (after the moves) */
   if(opts.planet&&!u.out){liftStep(u,dt);if(u.fall&&u.lift>=1)u.fall=null;}
   if(u.out&&opts.planet){u.velocity=[...old.velocity];u.pos=[...old.pos];const down=planetFall(u,dt,opts.planet,()=>fleetRandom(b));if(!down&&!u.fall){const motion=integratePropulsionMotion(u,old.velocity,[0,0,0],dt);u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);}/* held by its lift: it drifts on and slows, as without a planet (reviews 2026-11-19: it stood still with its speed) */if(!u.dead&&(down||u.lift<=0)){u.dead=true;u.fate='fall';u.fire=(u.fire||[]).map(()=>0);b.events.push({time:b.time+dt,text:down?crashText(u):`${u.name}：リパルサーリフトを失い撃墜（惑星へ落下）`,id:u.id,sunk:true});}u.maneuver=0;u.turnUse=0;continue;}
@@ -17978,7 +17999,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
    /* 2026-11-25 a ship that judges it should ram runs at its target (or out for another run) at full speed, bow on */const ram=o.type==='attack'&&t&&!t.dead&&swYaw==null?fleetRamStep(u,t):null;if(ram){dest=ram.dest;ramming=ram.phase==='in'?t.id:null;}else if(u.ram)delete u.ram;
    const delta=sub(dest,old.pos),d=len(delta),attack=o.type==='attack'&&!ram,floor=attack?(u.p.len+(t?.p.len||0))*.7:0,stop=attack?Math.min(fleetFightRange(u,t),Math.max(floor,d)):0,head=swYaw??(attack&&!(fleetPressing(u)&&d>stop*1.25)/* pressing: bow on until it is there */?fleetHeading(old,t,d,stop):null),yaw=head??Math.atan2(delta[2],delta[0]),err=fleetAngle(yaw-u.yaw);turnToward(yaw);
    if(attack&&t)crossFloors={[t.id]:stop};/* Q-15 the ship it attacks: the distance it stops at */
-   const signed=attack?d-stop:d,remaining=ram||flee?Number.MAX_VALUE/* no slowing for the blow, nor for a transport running (not Infinity: with no acceleration figure 0 x Infinity is NaN) */:attack?Math.max(0,Math.abs(signed)-(head!=null?600:2500)):Math.max(0,signed),direction=attack&&signed<0&&head==null?-1:1,speed=Math.min((craftUnit(u)?craftWantSpeed(old,t):u.p.maxSpeed)*(head!=null?.4:1),Math.sqrt((attack?1:2)*acc0*remaining))*Math.max(flee?0/* a transport coming round to run does not creep toward the enemy meanwhile (as in Rts moveShips) */:.08,Math.cos(err));
+   const signed=attack?d-stop:d,remaining=ram||flee?Number.MAX_VALUE/* no slowing for the blow, nor for a transport running (not Infinity: with no acceleration figure 0 x Infinity is NaN) */:attack?Math.max(0,Math.abs(signed)-(head!=null?600:2500)):Math.max(0,signed),direction=attack&&signed<0&&head==null?-1:1,speed=Math.min((craftUnit(u)?craftWantSpeed(old,t):unitSpeedLimit(u))*(head!=null?.4:1),Math.sqrt((attack?1:2)*acc0*remaining))*Math.max(flee?0/* a transport coming round to run does not creep toward the enemy meanwhile (as in Rts moveShips) */:.08,Math.cos(err));
    if(d>1){want=mul(norm(delta),speed*direction);const hor=Math.hypot(want[0],want[2])*direction;want[0]=Math.cos(u.yaw)*hor;want[2]=Math.sin(u.yaw)*hor;}}
   // v30 Turning costs way (user decision 2026-11-19「慣性エネルギーは旋回により失われる形に」): each radian turned takes TURN_BLEED.energy of
   // the hull's kinetic energy; its engines have to win the speed back.
@@ -23482,7 +23503,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
-  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, wakeCruiseFuel, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
+  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, unitSpeedLimit, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, wakeCruiseFuel, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
@@ -24928,6 +24949,9 @@ function unitHyper(u) {
  mods.forEach((m, i) => { if (m.k !== 'hyper') return; has += m.share; left += m.share * Math.max(0, u.mods[i]); });
  if (!has) return hc;if (left <= 1e-6) return null;return hc / clamp(left / has, .25, 1);
 }
+// Stage 2 (2026-12-06): what "an enemy is detected" is on the strategic map — a battle in the ship's system, or a contact its
+// side holds there (the sensors' own list, sd.tc).
+function stowDetected(w,u){if(u.sys==null)return false;if(w.battles.has(u.sys))return true;const tc=w.sides[u.side]?.tc;if(tc)for(const c of tc.values())if(c.sys===u.sys)return true;return false;}
 const inBattleGroup = (w, g) => g.units.some(id => { const u = w.units.get(id); return alive(u) && w.battles.has(u.sys); });
 // A jump is plotted along the lanes. Preparation keeps normal combat and power allocation active; departure requires a
 // full hyperdrive charge and the bow on the jump vector (v27, 2026-11-17): the drive itself takes the ship to 0.5c.
@@ -25906,6 +25930,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    u.hyperBurst.held=!!advance.blocked;if(!advance.blocked){u.velocity=advance.velocity;u.pos=add(u.pos,advance.displacement);if(advance.complete){const remaining=Math.max(0,dt-(u.hyperBurst.t-before));u.pos=add(u.pos,scale(u.velocity,remaining));}}
    u.maneuver=0;u.turnUse=0;u.turnK=0;continue;/* v27 the hyperdrive moves the ship; the engines idle */
   }
+  C.shieldStowUpdate(u,stowDetected(w,u));/* stage 2: stowed or deployed, by its order or by what its side has detected */
   // Disabled: the planet pulls it down until it burns up (C.hullFall), unless a beam holds it.
   if (u.out) { u.engF=0;u.maneuver=0;u.turnUse=0;u._fallTime=w.time;if(u.towedBy||u.boarding){u.lift=Math.max(u.lift??1,1e-3);continue;}/* v30 held by a beam or with a ship fast alongside: it does not fall, and is not counted shot down while held (regression review 2026-11-19) */if(sysNoBody(w,sys)){{const motion=C.integratePropulsionMotion(u,u.velocity||[0,0,0],[0,0,0],dt);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);}continue;}/* 2026-12-02 no body to fall to: it drifts on, slowed as a ship with its engines out is (physics review: it stood still, its speed kept) */if(C.planetFall(u,dt,sysPlanet(w,sys),w.rand)||u.lift<=0)lostToGravity(w,sys,u);continue; }
   C.liftStep(u,dt);if(u.fall&&u.lift>=1)u.fall=null;
@@ -26003,6 +26028,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    // The bow can lead a turn; changing the velocity still spends the actual thrust budget below.
    const remaining = Math.max(0, d - (attack ? 400 : Math.max(10, Math.min(150, (u.p.len || 100) * .06))));
    // Closing on a ship that may be closing too, plan to stop with half the deceleration.
+   if(C.shieldStowed(u)&&speedCap>=(u.p.maxSpeed||0))speedCap=C.unitSpeedLimit(u);/* stage 2: stowed, "full speed" is what the wake allows */
    const speed = (charge || passing ? speedCap/* 2026-12-03 no slowing for the blow, nor at the end of a pass */ : Math.min(speedCap * (u.broadside && d < near ? .4 : 1), Math.sqrt((attack ? 1 : 2) * acc0 * remaining))) * Math.max(fleeDir ? 0/* a transport coming round to run does not creep toward the enemy meanwhile */ : passing ? C.CRAFT_PASS.slow : .08, Math.cos(err));
    if (d > 1) {
     // Near its station a ship only closes on it when the station lies ahead (it does not wander off chasing a point abeam).
@@ -27682,7 +27708,7 @@ function checkResult(w) {
 function orderUnit(w, id, o) {
  const u = w.units.get(id);if (!u || !alive(u) || w.sides[u.side].ai) return false;
  if (o.type && !['group', 'auto', 'hold', 'move', 'attack', 'escort', 'dock'].includes(o.type)) return false;
- if(Object.hasOwn(o,'autoPointDefense')&&typeof o.autoPointDefense!=='boolean')return false;if(['ion','heavy'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;if(Object.hasOwn(o,'shield')&&!C.SHIELD_FIELD.modes.includes(o.shield))return false;
+ if(Object.hasOwn(o,'autoPointDefense')&&typeof o.autoPointDefense!=='boolean')return false;if(['ion','heavy'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;if(Object.hasOwn(o,'shield')&&!C.SHIELD_FIELD.modes.includes(o.shield))return false;if(Object.hasOwn(o,'stow')&&!C.SHIELD_STOW.modes.includes(o.stow))return false;
  // v25 emission mode (SENS-005) and S-foils (WING-003)
  if (o.emit != null && !EMIT_MODES.includes(o.emit)) return false;if (o.foil != null && !FOIL_MODES.includes(o.foil)) return false;
  if (o.type === 'attack' && !w.units.has(o.target)) return false;
@@ -27698,7 +27724,7 @@ function orderUnit(w, id, o) {
 function orderGroup(w, gid, o) {
  const g = w.groups.get(gid);if (!g || w.sides[g.side].ai) return false;
  if(Object.hasOwn(o,'autoPointDefense')&&typeof o.autoPointDefense!=='boolean')return false;
- if(['ion','heavy'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;if(Object.hasOwn(o,'shield')&&!C.SHIELD_FIELD.modes.includes(o.shield))return false;
+ if(['ion','heavy'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;if(Object.hasOwn(o,'shield')&&!C.SHIELD_FIELD.modes.includes(o.shield))return false;if(Object.hasOwn(o,'stow')&&!C.SHIELD_STOW.modes.includes(o.stow))return false;
  // v24 a template sent with the order is added to the battle's own (FORM-008)
  if (o.template) { const n = normalizeFormation(o.template); if (!n) return false; w.formTpls = w.formTpls || {}; w.formTpls[n.id] = n; if (!o.formation) o = {...o, formation: 'tpl:' + n.id}; }
  if (o.formation) { if (!formationKnown(w, o.formation)) return false; if (g.formation !== o.formation) { g.formation = o.formation; if (o.turn === 'form' && g.tf) g.tf.reform = true; } }
@@ -27718,7 +27744,7 @@ function orderGroup(w, gid, o) {
   for (const id of g.units) { const u = w.units.get(id);if(!u||!alive(u)||o.ctg&&u.order.type!=='group')continue;u.order = {...u.order, type: 'group'};delete u.order.target;delete u.order.point; }
  }
  if (o.emit != null && !EMIT_MODES.includes(o.emit) || o.foil != null && !FOIL_MODES.includes(o.foil)) return false;
- for (const k of ['power', 'aim', 'fire', 'volley', 'emit', 'foil', 'autoPointDefense', 'ion', 'heavy', 'shield'/* 2026-11-29 the shield refill order */]/* 2026-11-29 gun stage 2: the ion guns and the switched guns (regression review: a group's order did not reach them) */) if (o[k] != null) for (const id of g.units) { const u = w.units.get(id); if (u && alive(u)) {if(k==='autoPointDefense')C.setAutomaticPointDefense(u,o[k]);else u.order[k] = o[k];} }
+ for (const k of ['power', 'aim', 'fire', 'volley', 'emit', 'foil', 'autoPointDefense', 'ion', 'heavy', 'shield'/* 2026-11-29 the shield refill order */, 'stow'/* 2026-12-06 stowed / deployed */]/* 2026-11-29 gun stage 2: the ion guns and the switched guns (regression review: a group's order did not reach them) */) if (o[k] != null) for (const id of g.units) { const u = w.units.get(id); if (u && alive(u)) {if(k==='autoPointDefense')C.setAutomaticPointDefense(u,o[k]);else u.order[k] = o[k];} }
  stir(w, g.sys);return true;
 }
 // Joint formation changes arrange task-group centres; internal ship formations remain independent.

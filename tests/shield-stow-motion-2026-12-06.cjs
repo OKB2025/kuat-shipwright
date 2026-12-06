@@ -1,0 +1,63 @@
+// 2026-12-06 normal-space motion stage 2 (user spec 2026-12-05 and answers): a ship's shield is stowed or deployed.
+// Stowed: the wake's resistance, no speed limit (relativistic). Deployed: k(M) v, as before. Automatic (deployed when an
+// enemy is detected, stowed otherwise) and by order per ship ('stow' / 'deploy' / 'auto'), one rule for the player and the
+// AI, the switch instant. My reading, not the user's words: a stowed field takes nothing and keeps what it holds.
+const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
+const near=(a,b,rel=1e-9,msg='')=>assert.ok(Math.abs(a-b)<=rel*Math.max(Math.abs(a),Math.abs(b),1e-30),`${msg} ${a} vs ${b}`),c=299792458;
+const M=1.18e10,bare=()=>({p:{propulsion:{massKg:M},maxSpeed:340},velocity:[0,0,0]});
+test('the resistance follows the state: k(M) v deployed, the wake stowed, at the speed the step starts with',()=>{
+ const u=bare();u.velocity=[300,0,0];assert.equal(C.massDragRate(u),C.motionResistanceRate(M),'deployed: as before, to the bit');assert.equal(C.massDragRate(u.p),C.motionResistanceRate(M),'a profile has no state');
+ u.stowed=true;near(C.massDragRate(u)*300,C.wakeResistanceAccel(M,300),1e-12);near(C.massDragRate(u,[0,4e4,3e4])*5e4,C.wakeResistanceAccel(M,5e4),1e-12,'the velocity the caller steps with');
+ assert.equal(C.massDragRate({...u,stowed:false}),C.motionResistanceRate(M));
+});
+test('stowed, a ship coasts as the spec\'s formula says, and deployed as before',()=>{
+ const u=bare();u.stowed=true;u.velocity=[1e5,0,0];let t=0;while(u.velocity[0]>5e4){u.velocity=C.integratePropulsionMotion(u,u.velocity,[0,0,0],.25).velocity;t+=.25;}near(t,C.motionCoastSeconds(M,1e5,5e4,true),1e-5,'100 → 50 km/s');
+ const d=bare();d.velocity=[300,0,0];const m=C.integratePropulsionMotion(d,d.velocity,[0,0,0],2),k=C.motionResistanceRate(M);near(m.velocity[0],300*Math.exp(-2*k),1e-12);assert.equal(m.relativistic,undefined,'battle speeds are not touched by the relativistic step');
+ for(let i=0;i<2400;i++)d.velocity=C.integratePropulsionMotion(d,d.velocity,[20,0,0],.25).velocity;near(d.velocity[0],20/k,1e-6,'deployed: settles at a / k');
+});
+test('stowed there is no speed limit, and no thrust reaches the speed of light',()=>{
+ const u=bare();u.stowed=true;let x=0;for(let i=0;i<2400;i++){const m=C.integratePropulsionMotion(u,u.velocity,[40,0,0],.25);u.velocity=m.velocity;x+=m.displacement[0];}
+ assert.ok(u.velocity[0]>23000&&u.velocity[0]<24000,'600 s at 40 m/s2 against the wake: '+u.velocity[0]);assert.ok(u.velocity[0]>60*340,'far above the deployed top speed');near(x,7.19e6,1e-2);
+ const r=bare();r.stowed=true;r.velocity=[.99*c,0,0];for(let i=0;i<1000;i++){const m=C.integratePropulsionMotion(r,r.velocity,[1e5,0,0],10);assert.equal(m.relativistic,true);r.velocity=m.velocity;}assert.ok(r.velocity[0]<c&&r.velocity[0]>.99*c,String(r.velocity[0]/c));
+ // far below c the relativistic step is the plain one
+ const a=bare();a.stowed=true;a.velocity=[4e4,0,0];const m=C.integratePropulsionMotion(a,a.velocity,[40,0,0],.25);near(m.velocity[0],4e4+(40-C.wakeResistanceAccel(M,4e4))*.25,1e-7);
+});
+test('the rule: by order, or automatic — deployed when an enemy is detected, stowed otherwise; a craft never stows',()=>{
+ const u=bare();assert.equal(C.shieldStowMode(u),'auto');assert.equal(C.shieldStowUpdate(u,false),true);assert.equal(C.shieldStowed(u),true);assert.equal(C.shieldStowUpdate(u,true),false);assert.equal(C.shieldStowed(u),false);assert.equal(Object.hasOwn(u,'stowed'),false,'deployed leaves no mark');
+ u.order={stow:'stow'};assert.equal(C.shieldStowUpdate(u,true),true,'ordered stowed, an enemy or not');u.order={stow:'deploy'};assert.equal(C.shieldStowUpdate(u,false),false);u.order={stow:'nonsense'};assert.equal(C.shieldStowMode(u),'auto');
+ const craft={p:{cls:{craft:true},propulsion:{massKg:1e4}},velocity:[0,0,0],order:{stow:'stow'}};assert.equal(C.craftUnit(craft),true);assert.equal(C.shieldStowUpdate(craft,false),false);assert.equal(C.shieldStowed(craft),false);
+ const dead={...bare(),dead:true,stowed:true};assert.equal(C.shieldStowUpdate(dead,false),false);assert.equal(dead.stowed,undefined);assert.deepEqual([...C.SHIELD_STOW.modes],['auto','stow','deploy']);
+});
+// A real design (an old saved one; the game has no example ships since 2026-12-05).
+let made=null;const design=()=>{if(made)return made;const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/nebulonb.json.gz')))),ship=C.deserialize(raw.design||raw),S=C.computeStats(ship);return made={S,profile:C.fleetProfile(S,'nebulonb',ship)};};
+const unit=(id,team=0)=>C.fleetUnit(id,'nebulonb',design().profile,team);
+test('a stowed field takes nothing and keeps what it holds; deployed it takes the hit as before',()=>{
+ const a=unit('a'),b=unit('b');assert.ok(a.shieldMax>0&&a.shield>0,'the design has a field');b.stowed=true;const before=b.shield,E=a.shieldMax*.01;
+ const ra=C.shieldReceive(a,{energy:E},{time:0}),rb=C.shieldReceive(b,{energy:E},{time:0});
+ assert.ok(a.shield<before,'deployed: the field is drawn down');assert.ok(ra.leaked<E*.5,'deployed: most is held: '+ra.leaked/E);assert.equal(b.shield,before,'stowed: the field keeps what it holds');near(rb.leaked,E,1e-9,'stowed: all of it comes through');
+ assert.equal(C.shieldFieldMeets(a,[1e4,0,0]),true);assert.equal(C.shieldFieldMeets(b,[1e4,0,0]),false);
+});
+test('in a fleet battle: alone a ship stows and runs past its deployed top speed; ordered deployed it keeps to it; with an enemy it deploys',()=>{
+ const run=(order,foe)=>{const u=unit('a');u.pos=[0,0,0];u.yaw=0;u.velocity=[0,0,0];u.order={...u.order,type:'move',point:[5e7,0,0],fire:false,...order};const list=[u];if(foe){const f=unit('f',1);f.pos=[0,0,4e6];f.order={...f.order,type:'hold',fire:false};list.push(f);}const B=C.fleetBattle(list,false);B.seed=3;let top=0,stowed=0,n=0;for(let i=0;i<240;i++){C.fleetTick(B,.5);top=Math.max(top,C.len(u.velocity));stowed+=u.stowed?1:0;n++;}return {u,top,stowed,n};};
+ const max=design().profile.maxSpeed;assert.ok(max>0);
+ const alone=run({}),held=run({stow:'deploy'}),met=run({},true),forced=run({stow:'stow'},true);
+ assert.equal(alone.stowed,alone.n,'no enemy: stowed every step');assert.ok(alone.top>max*1.5,`past the deployed top speed: ${alone.top} vs ${max}`);assert.ok(C.unitSpeedLimit(alone.u)>max);
+ assert.equal(held.stowed,0);assert.ok(held.top<=max*1.02,`deployed keeps to it: ${held.top} vs ${max}`);
+ assert.equal(met.stowed,0,'an enemy in the battle: deployed');assert.ok(met.top<=max*1.02);
+ assert.equal(forced.stowed,forced.n,'ordered stowed with an enemy there');assert.ok(forced.top>max*1.5);
+});
+test('on the strategic map: the order is taken per ship and per group, and a ship with no enemy detected stows',()=>{
+ const p=design().profile,w=R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
+ const u=[...w.units.values()].find(x=>x.side===0),f=[...w.units.values()].find(x=>x.side===1);assert.ok(u&&f);
+ assert.equal(R.orderUnit(w,u.id,{stow:'bogus'}),false);assert.equal(R.orderUnit(w,u.id,{stow:'deploy'}),true);assert.equal(u.order.stow,'deploy');assert.equal(R.orderGroup(w,u.group,{stow:'bogus'}),false);
+ assert.equal(u.sys!==f.sys,true,'the fleets start in different systems');for(let i=0;i<4;i++)R.tick(w,.25);assert.equal(C.shieldStowed(u),false,'ordered deployed');
+ assert.equal(R.orderUnit(w,u.id,{stow:'auto'}),true);for(let i=0;i<4;i++)R.tick(w,.25);assert.equal(C.shieldStowed(u),true,'no enemy in its system: stowed');
+ // the enemy arrives in its system: a battle there is a detection
+ Object.assign(f,{sys:u.sys,pos:[u.pos[0]+20000,u.pos[1],u.pos[2]],warp:null,jump:null});const g=w.groups.get(f.group);if(g){g.sys=u.sys;g.inbound=null;}for(let i=0;i<8;i++)R.tick(w,.25);assert.equal(C.shieldStowed(u),false,'an enemy in its system: deployed');
+});
+test('the stow controls read in English',()=>{
+ const vm=require('node:vm'),storage=new Map(),c=vm.createContext({navigator:{language:'en-US'},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},CustomEvent:function(type,init){this.type=type;this.detail=init?.detail;},dispatchEvent(){},console});c.window=c;c.globalThis=c;
+ for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c,{filename:f});const i=c.KSI18n;
+ for(const s of ["シールドの収納","今：収納中","今：展開中","今：収納中 2 隻／展開中 3 隻","自動：敵を探知したら展開し、いなければ収納します。収納中は抵抗が弱く速度の上限がありませんが、シールドは攻撃を受け止めません。","シールド収納：自動（収納中）","シールド収納：自動（展開中）","シールド収納：収納（収納中）","シールド収納：展開（展開中）","シールド収納：収納（展開中）","シールド収納：展開（収納中）","自動","収納","展開"]){const e=i.t(s);assert.ok(!/[\u3040-\u30ff\u4e00-\u9fff]/.test(e),s+' → '+e);}
+});

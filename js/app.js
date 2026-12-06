@@ -8630,7 +8630,7 @@ function trialStep(dt){
  // RCS can use the same paid propulsion budget without lighting the main drive.
  const planned=trialPropulsionMotion(),command=blocked?0:trialThrottleCommand(),main=Math.abs(command),steering=C.clamp(Math.max(...want.map((v,i)=>Math.abs(v-trial.w[i])/Math.max(.001,max[i]))),0,1),total=Math.max(main,steering);
  trial.steeringWant=steering;trial.turnUse=blocked?0:C.clamp(Math.max(steering,...trial.w.map((v,i)=>Math.abs(v)/Math.max(.001,max[i]))),0,1);/* 2026-12-05 the manoeuvring thrusters draw while the ship turns or is asked to */trial.mainThrustShare=planned.acc0>0&&total>0?main/total:0;trial.thrustWant=planned.acc0>0?total:0;
- const unit=trialSystemsUnit();if(unit)unit.mainThrustShare=trial.mainThrustShare;
+ const unit=trialSystemsUnit();if(unit)unit.mainThrustShare=trial.mainThrustShare;trialStowUpdate(unit);
  trialGunnery(dt);
  const disabled=!!(unit?.out||unit?.dead);if(disabled){trial.w=[0,0,0];trial.turnUse=0;trial.mainThrustShare=0;trial.thrustWant=0;}
  const motion=trialPropulsionMotion(),control=C.clamp(motion.turn||0,0,1),k=(1-Math.exp(-dt/trialRateBase(p,cr).tau))*control;for(let i=0;i<3;i++)trial.w[i]+=(want[i]-trial.w[i])*k;
@@ -9292,7 +9292,12 @@ function hitcamStep(now){
 }
 // ---- HUD ----
 function storedHeatText(h){return h&&Number.isFinite(h.qJ)&&h.capacityJ>0?`蓄熱 ${h.qJ.toExponential(3)} / ${h.capacityJ.toExponential(3)} J（${(h.qJ/h.capacityJ*100).toFixed(1)}%）`:'蓄熱 —';}
-function trialGunSwitchButtons(){const ts=trial.turrets||[],me=trialSystemsUnit(),o=me?.order||{};let h='';if(me?.shieldMax>0)h+=`<button type="button" class="th-gmode" data-trial-cmd="shield-refill" aria-label="シールド再充填"${me.shieldRefill?' aria-pressed="true"':''}>${me.shieldRefill?'シールド再充填中':'シールド再充填'}</button>`;/* 2026-11-29 shield redesign: drop the field and fill it again with what the engines leave */if(ts.some(t=>t.ionOnly))h+=`<button type="button" class="th-gmode" data-trial-cmd="ion-toggle" aria-pressed="${o.ion!=='off'}" aria-label="イオン砲">${o.ion!=='off'?'イオン砲 ON':'イオン砲 OFF'}</button>`;if(ts.some(t=>t.manualFire))h+=`<button type="button" class="th-gmode" data-trial-cmd="heavy-toggle" aria-pressed="${o.heavy==='on'}" aria-label="艦首砲（管制砲）">${o.heavy==='on'?'艦首砲 ON':'艦首砲 OFF'}</button>`;return h;}
+function trialGunSwitchButtons(){const ts=trial.turrets||[],me=trialSystemsUnit(),o=me?.order||{};let h='';if(me?.shieldMax>0)h+=`<button type="button" class="th-gmode" data-trial-cmd="shield-refill" aria-label="シールド再充填"${me.shieldRefill?' aria-pressed="true"':''}>${me.shieldRefill?'シールド再充填中':'シールド再充填'}</button>`;/* 2026-11-29 shield redesign: drop the field and fill it again with what the engines leave */if(me&&!trial.craft)h+=`<button type="button" class="th-gmode" data-trial-cmd="stow-cycle" aria-pressed="${C.shieldStowMode(me)!=='auto'}" aria-label="シールドの収納">${trialStowLabel(me)}</button>`;if(ts.some(t=>t.ionOnly))h+=`<button type="button" class="th-gmode" data-trial-cmd="ion-toggle" aria-pressed="${o.ion!=='off'}" aria-label="イオン砲">${o.ion!=='off'?'イオン砲 ON':'イオン砲 OFF'}</button>`;if(ts.some(t=>t.manualFire))h+=`<button type="button" class="th-gmode" data-trial-cmd="heavy-toggle" aria-pressed="${o.heavy==='on'}" aria-label="艦首砲（管制砲）">${o.heavy==='on'?'艦首砲 ON':'艦首砲 OFF'}</button>`;return h;}
+const TRIAL_STOW={auto:'シールド収納：自動',stow:'シールド収納：収納',deploy:'シールド収納：展開'};
+function trialStowLabel(u){return TRIAL_STOW[C.shieldStowMode(u)]+(C.shieldStowed(u)?'（収納中）':'（展開中）');}
+// 2026-12-06 stage 2: the flown ship's shield is stowed or deployed by the same rule as every ship's. In the trial an enemy still there is detected.
+function trialStowUpdate(u=trialSystemsUnit()){if(!u||trial.craft)return false;const before=!!u.stowed,now=C.shieldStowUpdate(u,(trial.targets||[]).some(t=>t.alive!==false&&!t.ally&&!t.dead));if(before!==now&&typeof document!=='undefined'){const b=document.querySelector('[data-trial-cmd="stow-cycle"]');if(b)b.textContent=trialStowLabel(u);}return now;}
+function trialCycleStow(){const u=trialSystemsUnit();if(!u||trial.craft)return;const m=C.SHIELD_STOW.modes,next=m[(m.indexOf(C.shieldStowMode(u))+1)%m.length];u.order={...u.order,stow:next};trialStowUpdate(u);const b=document.querySelector('[data-trial-cmd="stow-cycle"]');if(b){b.textContent=trialStowLabel(u);b.setAttribute('aria-pressed',String(next!=='auto'));}toast(trialStowLabel(u));}
 function trialToggleGunSwitch(kind){const u=trialSystemsUnit();if(!u)return;const on=kind==='ion'?u.order?.ion!=='off':u.order?.heavy==='on';u.order={...u.order,[kind]:on?'off':'on'};const b=document.querySelector(`[data-trial-cmd="${kind}-toggle"]`);if(b){const now=!on;b.setAttribute('aria-pressed',String(now));b.textContent=(kind==='ion'?'イオン砲 ':'艦首砲 ')+(now?'ON':'OFF');}toast((kind==='ion'?'イオン砲 ':'艦首砲 ')+(on?'OFF':'ON'));}
 function trialDefenseEnabled(){const u=trialSystemsUnit();return C.automaticPointDefenseEnabled?.(u)??u?.order?.autoPointDefense!==false;}
 function trialSetDefense(enabled){const u=trialSystemsUnit();if(!u)return;C.setAutomaticPointDefense(u,enabled);if(!enabled)for(const t of trial.turrets||[]){t.pdTarget=null;t.pd=false;t.firing=false;}}
@@ -9479,6 +9484,7 @@ function trialCommand(cmd){
  else if(cmd==='idle')trialSetThrottle(0);
  else if(cmd==='pd-auto')trialSetDefense(!trialDefenseEnabled());
  else if(cmd==='shield-refill'){const u=trialSystemsUnit();if(u&&!u.shieldRefill&&u.shieldMax>0){u.order={...u.order,shield:'refill'};toast('シールド再充填：シールドを一度消して張り直します');}}
+ else if(cmd==='stow-cycle')trialCycleStow();
  else if(cmd==='ion-toggle')trialToggleGunSwitch('ion');else if(cmd==='heavy-toggle')trialToggleGunSwitch('heavy');
  else if(cmd==='rudder+'||cmd==='rudder-')trial.rudder=C.clamp(trial.rudder+(cmd.endsWith('+')?1:-1),-2,2);
  else if(cmd==='level')trial.level=true;
@@ -14651,6 +14657,8 @@ function voyGunSwitchHTML(list){const has=(u,f)=>!!u.p?.surface?.mounts?.some(f)
  // a refill drops it and fills it with what the engines leave. 自動: when quiet (ships 30 s, under 90 %; craft under 50 % with nobody locking them).
  if(list.some(u=>u.shieldMax>0)){const v=voyCommon(list,u=>u.order.shield||'auto'),busy=list.filter(u=>u.shieldRefill),pct=busy.length===1&&busy[0].shieldMax>0?Math.round(100*clamp((busy[0].shieldRefill.J||0)/(busy[0].shieldMax*C.TT),0,1)):null;
   h+=`<p class="vs-sub">シールド</p><div class="vs-acts">${[['auto','自動'],['hold','張り直さない']].map(([k,n])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vshield="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}<button type="button" class="btn sm" data-vshield="refill"${busy.length===list.length?' disabled':''}>今すぐ再充填</button></div><p class="note">${busy.length?`<span>${pct!=null?`再充填中（${pct}%）：シールドは止まっています。`:`再充填中（${busy.length} 隻）：シールドは止まっています。`}</span>`:''}<span>戦闘中はほとんど回復しません。再充填はシールドを一度消し、エンジンの残りの電力で満たします（止まっていれば 10 秒）。発生器が小さいと熱で失われることがあります。</span></p>`;}
+ {/* 2026-12-06 normal-space motion stage 2: stowed / deployed (user: automatic and manual, per ship, instant) */const ships=list.filter(u=>!C.craftUnit?.(u));if(ships.length){const v=voyCommon(ships,u=>u.order.stow||'auto'),n=ships.filter(u=>u.stowed).length;
+  h+=`<p class="vs-sub">シールドの収納</p><div class="vs-acts">${VOY_STOW.map(([k,t])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vstow="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div><p class="note"><span data-vstow-state>${n===ships.length?'今：収納中':n?`今：収納中 ${n} 隻／展開中 ${ships.length-n} 隻`:'今：展開中'}</span><span>自動：敵を探知したら展開し、いなければ収納します。収納中は抵抗が弱く速度の上限がありませんが、シールドは攻撃を受け止めません。</span></p>`;}}
  return h;}
 function voyPowerAimHTML(list) { const autoPD = voyCommon(list, u => C.automaticPointDefenseEnabled(u)), aim = voyCommon(list, u => u.order.aim || 'auto'), vol = voyCommon(list, u => C.volleyMode(u)); return `<p class="vs-sub">射撃</p><div class="vs-acts">${VOY_VOLLEY.map(([k, n]) => `<button type="button" class="btn sm${vol === k ? ' on' : ''}" data-vvol="${k}">${n}</button>`).join('')}</div><p class="note">${vol === 'salvo' ? '斉射：同じ種類の砲がそろって撃ちます。一度に当たるので装甲を破りやすく（大口径の砲ほど効きます）、最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません。' : vol === 'stream' ? '連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。' : '艦によって射撃の型が違います。'}</p><p class="vs-sub">給電優先順</p><p class="note">シールド・艦内設備 → 兵装 → 航行</p><p class="vs-sub">点防御の自動迎撃</p><div class="vs-acts">${[[true,'自動迎撃 ON'],[false,'自動迎撃 OFF']].map(([enabled,label])=>`<button type="button" class="btn sm${autoPD===enabled?' on':''}" data-vpd="${enabled?1:0}" aria-pressed="${autoPD===enabled}">${label}</button>`).join('')}</div>${voyGunSwitchHTML(list)}<p class="vs-sub">照準部位</p><div class="vs-acts">${VOY_AIM.map(([k, n]) => `<button type="button" class="btn sm${aim === k ? ' on' : ''}" data-vaim="${k}">${n}</button>`).join('')}</div><p class="note">${aim === 'auto' ? '自動：ふだんは艦全体を撃ちます。自艦の2.5倍以上の大きさの艦はシールドが弱まると艦橋を狙います。' : aim === 'bridge' || aim === 'weapon' ? '艦橋・砲塔は装甲の外にあります。シールドが弱まると、狙いを保てた分（近いほど・的が大きいほど多い）が装甲を通さず直撃します。' : '狙った部位のある区画に被弾が集まります。'}</p>`; }
 // v25 Emission management and S-foils of the ships chosen (SENS-005, WING-003/004), and what they radiate now.
@@ -14832,6 +14840,7 @@ function voyConfirmQuit() {
  if (voy.msn) msBattleSheet(el, false);
 }
 // Orders to whatever is selected on the tactical map: ships, a task group or a combined task group.
+const VOY_STOW=[['auto','自動'],['stow','収納'],['deploy','展開']];
 function voyApply(o) {
  const w = voy.w, s = voyTacSel();
  if (s.kind === 'ship') for (const u of s.units) R.orderUnit(w, u.id, o);
@@ -14932,6 +14941,7 @@ function voySidebarClick(e) {
  if (d.vion) { voyApply({ion: d.vion}); voyRenderSide(); return; }
  if (d.vheavy) { voyApply({heavy: d.vheavy}); voyRenderSide(); return; }
  if (d.vshield) { voyApply({shield: d.vshield}); voyRenderSide(); return; }
+ if (d.vstow) { voyApply({stow: d.vstow}); voyRenderSide(); return; }
  if (d.vpow) { toast('給電優先順：シールド・艦内設備 → 兵装 → 航行'); return; }
  if (d.vemit) { voyApply({emit: d.vemit}); voyRenderSide(); return; }
  if (d.vfoil) { voyApply({foil: d.vfoil}); voyRenderSide(); return; }
