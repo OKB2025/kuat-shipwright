@@ -5662,6 +5662,7 @@ root.KS_EN={
   "{0}：{1}を牽引ビームで捕捉": "{0}: tractor beam locked on {1}",
   "目標が復旧": "Target Recovered",
   "{0}：味方の{1}の流れ弾を受けた": "{0}: hit by friendly fire from {1}",
+  "{0}：ロックされた（ロック元を探知）": "{0}: locked on (the source is marked)",
   "艦内": "Aboard",
   "発艦・集合": "Launching / Assembling",
   "進撃": "Advancing",

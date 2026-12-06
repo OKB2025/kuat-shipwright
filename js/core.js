@@ -8482,7 +8482,7 @@ function gunLockStep(u,t,time,ok=true){
  if(!u||craftUnit(u)||u.manual){if(u?.gunLock)delete u.gunLock;return false;}
  if(!t||!ok||!Number.isFinite(time)){if(u.gunLock)delete u.gunLock;return false;}
  if(!u.gunLock||u.gunLock.target!==t.id)u.gunLock={target:t.id,since:time};
- u.gunLock.at=time;t.gunWarn={from:u.id,at:time};/* physics review 2026-12-06: its own field, so it never overwrites a missile's radar lock (u.lockWarn: passive guidance, lockLog) */
+ u.gunLock={...u.gunLock,at:time}/* a new object: fleetCommit's working copy shares the plan's (Opus review 2026-12-06) */;t.gunWarn={from:u.id,at:time};/* physics review 2026-12-06: its own field, so it never overwrites a missile's radar lock (u.lockWarn: passive guidance, lockLog) */
  return time-u.gunLock.since>=GUN_LOCK.acquireS-1e-9;
 }
 function gunLockHeld(u,t){const L=u?.gunLock;return !!(L&&t&&L.target===t.id&&Number.isFinite(L.at)&&L.at-L.since>=GUN_LOCK.acquireS-1e-9);}
@@ -8493,7 +8493,7 @@ function laserSwitchOn(u){return (u?.order?.laser||'auto')!=='off';}
 // target at 概略位置 beyond 2 km was chosen though no lock could come, and the ship held fire on it).
 let gunProspect=null;
 function withGunProspect(pred,fn){const was=gunProspect;gunProspect=pred;try{return fn();}finally{gunProspect=was;}}
-function mountFireGate(u,t,m,d,prospect=false){if(prospect&&gunProspect&&!gunProspect(t))prospect=false;if(!m||!t)return 1;if(m.ion>0&&!(m.gun>0)&&!gunSwitchOn(u,'ion',t))return 0;if(m.gun>0&&!(m.ion>0)&&!m.manualFire&&!laserSwitchOn(u))return 0;if(m.manualFire&&!gunSwitchOn(u,'heavy',t))return 0;const dir=mountDirected(u,m);if(dir===false&&d>FIRE_CONTROL.visualM)return 0;if(dir===true&&d>FIRE_CONTROL.visualM&&!u.manual&&!prospect&&!gunLockHeld(u,t))return 0;return 1;}
+function mountFireGate(u,t,m,d,prospect=false){if(!m||!t)return 1;if(m.ion>0&&!(m.gun>0)&&!gunSwitchOn(u,'ion',t))return 0;if(m.gun>0&&!(m.ion>0)&&!m.manualFire&&!laserSwitchOn(u))return 0;if(m.manualFire&&!gunSwitchOn(u,'heavy',t))return 0;const dir=mountDirected(u,m);if(dir===false&&d>FIRE_CONTROL.visualM)return 0;if(dir===true&&d>FIRE_CONTROL.visualM&&!u.manual&&!(prospect&&(!gunProspect||gunProspect(t)))&&!gunLockHeld(u,t))return 0;return 1;}
 function turretHeatLoss(w0,f){return w0+(GUN_HEAT.wMax-w0)*f*f;}
 function turretRatedPower(V,w0){const a=Math.max(1e-9,GUN_HEAT.wMax-w0),w=Math.max(1e-9,w0);return {powerW:GUN_HEAT.rTurret*V/(2*Math.sqrt(w*a)),fill:Math.sqrt(w/a),loss:2*w};}
 function applyGunRules(){
@@ -25213,7 +25213,7 @@ function unitHyper(u) {
    side holds a contact of stage 1 (a bearing) or better in the system it is in — and its ships then make ready: those on automatic
    deploy, and the guns charge (both show: unitSig). The judgment is dropped when no such contact is left. With the sensor rules off
    every ship is known, so an enemy in the system is a contact. */
-function sideSeenSystems(w,side){let m=w._stowSeen;if(!m||m.time!==w.time){m=w._stowSeen={time:w.time,by:new Map()};}let set=m.by.get(side);if(!set){set=new Set();if(!sensorsOn(w)){for(const x of w.units.values())if(x.side!==side&&x.sys!=null&&alive(x)&&!x.warp)set.add(x.sys);}else{const tc=w.sides[side]?.tc;if(tc)for(const c of tc.values())if(c.st>=1/* an entry at stage 0 is a ship not detected yet */)set.add(c.sys);}m.by.set(side,set);}return set;}
+function sideSeenSystems(w,side){let m=w._stowSeen;if(!m||m.time!==w.time){m=w._stowSeen={time:w.time,by:new Map()};}let set=m.by.get(side);if(!set){set=new Set();if(!sensorsOn(w)){for(const x of w.units.values())if(x.side!==side&&x.sys!=null&&alive(x)&&!x.warp)set.add(x.sys);}else{const tc=w.sides[side]?.tc;if(tc)for(const c of tc.values())if(markedSt(w,c)>=1/* an entry at stage 0 is a ship not detected yet (a lock's mark counts: Opus review 2026-12-06) */)set.add(c.sys);}m.by.set(side,set);}return set;}
 function groupCombat(w,g){if(!g)return false;if(g._combatT===w.time)return !!g.combat;g._combatT=w.time;const on=g.sys!=null&&sideSeenSystems(w,g.side).has(g.sys)/* not w.battles: that record opens as soon as both sides are in one system, detected or not — the division the user removed (2026-12-06). Tried for the regression review, it deployed ships 3,000 km from an enemy nobody had found. */;if(on&&!g.combat)event(w,`${g.name||'任務群'}：交戦状態に入ります（シールド展開・武装充電）`,{side:g.side,sys:g.sys,readiness:true});if(on){g.combat=true;g.combatAt=w.time;}else if(g.combat&&!(w.time-(g.combatAt??-Infinity)<C.SHIELD_STOW.standDownS)){delete g.combat;delete g.combatAt;}/* ★ it stands down standDownS after its last contact: a contact that flickers does not switch the fields on and off */return !!g.combat;}
 function stowDetected(w,u){if(u.sys==null)return false;const g=w.groups.get(u.group);return g&&g.sys===u.sys?groupCombat(w,g):sideSeenSystems(w,u.side).has(u.sys);}
 const inBattleGroup = (w, g) => g.units.some(id => { const u = w.units.get(id); return alive(u) && w.battles.has(u.sys); });
@@ -25562,6 +25562,9 @@ function contactStage(w, side, u) { if (!u) return 0; if (u.side === side || !se
 // locks its guns on t is marked by t's side — a contact on it where it is, at least C.GUN_LOCK.markStage (概略位置), whether or not that
 // side had seen it — while the lock lasts and C.GUN_LOCK.markS after. Whether to flee or fire back is the side's own judgment.
 function lockMarked(w, c) { return Number.isFinite(c?.lockMark) && w.time - c.lockMark <= C.GUN_LOCK.markS; }
+// A contact's stage with a lock's mark counted (Opus review 2026-12-06: readers of c.st passed over a mark on a ship never seen, so the locked
+// side's AI held still on it and its shield stayed stowed).
+function markedSt(w, c) { return lockMarked(w, c) ? Math.max(c.st || 0, C.GUN_LOCK.markStage) : (c?.st || 0); }
 function gunLockMark(w, u, t) {
  if (!sensorsOn(w) || !u.gunLock || !t || t.side === u.side) return;const sd = w.sides[t.side];if (!sd) return;const tc = sd.tc || (sd.tc = new Map());
  let c = tc.get(u.id);if (!c || c.sys !== u.sys) { c = {id: u.id, sys: u.sys, st: 0, since: w.time, next: 0, snr: {nu: 0, ir: 0, em: 0, rad: 0}, est: null, err: Infinity, low: 0, at: w.time}; tc.set(u.id, c); }
@@ -25571,14 +25574,14 @@ function gunLockMark(w, u, t) {
 const known = (w, side, u, st) => contactStage(w, side, u) >= st;
 // With nothing found yet, an AI group searches: toward its strongest faint contact, else toward the middle of the system.
 function searchOrder(w, side, from) {
- let best = null, bs = 0;for (const c of w.sides[side]?.tc?.values() || []) { if (c.sys !== from.sys || !c.est || c.st < 1) continue; const v = c.snr.nu + c.snr.ir + c.snr.em + c.snr.rad; if (v > bs) { bs = v; best = c; } }
+ let best = null, bs = 0;for (const c of w.sides[side]?.tc?.values() || []) { if (c.sys !== from.sys || !c.est || markedSt(w, c) < 1) continue; const v = c.snr.nu + c.snr.ir + c.snr.em + c.snr.rad; if (v > bs) { bs = v; best = c; } }
  const pt = best ? best.est : [0, from.pos[1], 0];if (!best && Math.hypot(from.pos[0], from.pos[2]) < 8000) return {type: 'hold'};
  return {type: 'move', point: pt, dir: norm([pt[0] - from.pos[0], 0, pt[2] - from.pos[2]]), search: true};
 }
 // S-foils (WING-003/004): ordered open or closed, or on 'auto' open while the side is fighting someone it has found
 // (or the ship's heat stores are filling, or it is running hot), closed otherwise.
 function foilTick(w, sys, us, dt) {
- const fighting = new Map();for (const sd of w.sides) { let on = false; if (!sensorsOn(w)) on = us.some(u => u.side !== sd.id && !u.warp); else for (const c of sd.tc?.values() || []) if (c.sys === sys && c.st >= 2) { on = true; break; } fighting.set(sd.id, on); }
+ const fighting = new Map();for (const sd of w.sides) { let on = false; if (!sensorsOn(w)) on = us.some(u => u.side !== sd.id && !u.warp); else for (const c of sd.tc?.values() || []) if (c.sys === sys && markedSt(w, c) >= 2) { on = true; break; } fighting.set(sd.id, on); }
  for (const u of us) { if (!u.p.foils?.length || u.warp) continue; const m = u.order.foil || 'auto', hot = (u.ht?.peak || 0) > .3 || ['high', 'emerg'].includes(C.emconOf(u));
   C.foilStep(u, dt, () => m === 'open' ? 1 : m === 'close' ? 0 : (!u.out && (fighting.get(u.side) || hot)) ? 1 : 0, text => blog(w, sys, `${u.name}：${text}`, u)); }
 }
@@ -25652,10 +25655,10 @@ function doctrineTarget(w, us, from, side, worth, keep) {
 function perceivedOrder(w,side,sys,o){
  if(!w||o?.type!=='attack'||!sensorsOn(w))return o;const t=w.units.get(o.target);
  if(t?.side===side||t?.sys===sys&&contactStage(w,side,t)>=4)return o;
- const c=contactOf(w,side,o.target),point=c?.sys===sys&&c.st>0&&Array.isArray(c.est)&&c.est.length===3&&c.est.every(Number.isFinite)?c.est:null,q={...o,type:point?'move':'hold',search:true};
+ const c=contactOf(w,side,o.target),point=c?.sys===sys&&markedSt(w,c)>0&&Array.isArray(c.est)&&c.est.length===3&&c.est.every(Number.isFinite)?c.est:null,q={...o,type:point?'move':'hold',search:true};
  delete q.target;delete q.dir;if(point)q.point=point.slice();else delete q.point;return q;
 }
-function rememberedAttack(w,side,sys,o){const t=o?.type==='attack'?w.units.get(o.target):null,c=t?contactOf(w,side,t.id):null;return t&&alive(t)&&t.side!==side&&t.sys===sys&&c?.sys===sys&&c.st>0?o:null;}
+function rememberedAttack(w,side,sys,o){const t=o?.type==='attack'?w.units.get(o.target):null,c=t?contactOf(w,side,t.id):null;return t&&alive(t)&&t.side!==side&&t.sys===sys&&c?.sys===sys&&markedSt(w,c)>0?o:null;}
 function tacticalOrders(w, sys, us) {
  const worth = new Map(us.map(a => [a.id, Math.pow(1 / Math.max(1e-12, targetValue(a)), .35)]));
  const groups = new Map();for (const u of us) { const g = w.groups.get(u.group); if (g) groups.set(g.id, g); }
@@ -28734,7 +28737,7 @@ function normalizeCampaign(raw) {
 // The one transition so far: a stage finished moves the campaign to the next (the events that finish them come with PLAN-019..025).
 function campaignAdvance(st) { const i = CAMPAIGN_STAGES.indexOf(st.stage);if (i < 0 || i >= CAMPAIGN_STAGES.length - 1) return st;if (!st.done.includes(st.stage)) st.done.push(st.stage);st.stage = CAMPAIGN_STAGES[i + 1];st.step = 0;return st; }
 
-return {SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, squadLaserK, squadArmed, squadSlots, craftDown,

@@ -71,6 +71,10 @@ test('on the strategic map: a lock from a ship never seen is marked where it is 
  const at=u.pos.slice(),t0=w.time;u.gunLock={target:f.id,since:t0,at:t0};
  for(let i=0;i<4;i++){R.gunLockMark(w,u,f);w.time+=1;R.sensorTick(w,u.sys,us);const c=R.contactOf(w,1,u.id);assert.ok(c,'the mark stays while the lock lasts ('+i+')');assert.ok(R.contactStage(w,1,u)>=C.GUN_LOCK.markStage);assert.deepEqual(c.est,at,'where the lock showed it');}
  assert.equal(w.events.filter(e=>/ロックされた/.test(e.text)).length,1,'told once');
+ // Opus review 2026-12-06: the readers of a contact's stage count the mark: an attack on it moves to where it is (not a search that holds still),
+ // and the locked side counts the system as one it has seen (the shield deploys, sideSeenSystems).
+ {const q=R.perceivedOrder(w,1,u.sys,{type:'attack',target:u.id});assert.equal(q.type,'move','an attack on the mark goes where it is');assert.deepEqual(q.point,at);
+  w._stowSeen=null;assert.ok(R.sideSeenSystems(w,1).has(u.sys),'the locked side has seen the system');}
  delete u.gunLock;const last=w.time-1;
  while(w.time<last+C.GUN_LOCK.markS-.5){w.time+=1;R.sensorTick(w,u.sys,us);assert.ok(R.contactStage(w,1,u)>=C.GUN_LOCK.markStage,'kept GUN_LOCK.markS after the lock at '+(w.time-last));}
  w.time=last+C.GUN_LOCK.markS+1;R.sensorTick(w,u.sys,us);assert.ok(R.contactStage(w,1,u)<C.GUN_LOCK.markStage,'then let go');
