@@ -27,8 +27,9 @@ test('the design\'s figures carry the decks\' floor area',()=>{const {s}=mk([100
 const carrier=(deckX=300)=>{const s=C.newShip({L:600,W:200,H:120},'Deck and hangar zone');s.parts=[];s.fits=[];s.hatches=[];const yb=C.sectionBase(s.hull,deckX).ybot;C.placePart(s,'hangar',[deckX,yb+6,0],30,{room:[100,60,12]},false);
  /* the mouth: the belly is cut out ahead of the deck and the deck's fore face opens into the cut (no opening is made on the lower face) */
  const p=s.parts.find(q=>q.k==='hangar');s.solidCuts.push(C.normalizeSolidCut({id:s.nextId++,shape:'box',c:[deckX+50+30-.5,yb+2,0],s:[60,70,30],rotation:[0,0,0],mirror:false,structures:false}));assert.ok(C.setAviationSurfaceMode(s,p,'fore','ray'),'the fore face opens into the cut');assert.ok(C.zoneSplit(s,1,0,330).ok);assert.ok(C.zoneSetKind(s,2,'hangar').ok);
- /* 2026-12-06 new zone model: the undivided side is an empty zone now, with no living space, so the crew would be 0 and the deck would
-    not launch. The rest of the interior is made a crew zone, which is what it was before (the launch rule is what is tested). */
+ /* 2026-12-06 new zone model: the undivided side is an empty zone now, with no living space. The rest of the interior is made a crew
+    zone so the carrier keeps the living space it had before (the launch rule is what is tested). The first reason given here, that the
+    crew would be 0 and the deck would not launch, no longer holds since the battle crew is the needed crew (physics review). */
  assert.ok(C.zoneSetKind(s,1,'crew').ok);return {s,p};};
 test('craft are stored in the hangar zones only: the deck itself has no capacity',()=>{
  const {s,p}=carrier();assert.equal(C.hangarCapacity(p),0,'the operations deck stores nothing');const rooms=C.zoneRooms(s).filter(r=>r.k==='hangar');assert.equal(rooms.length,1);assert.ok(C.hangarCapacity(rooms[0])>10);

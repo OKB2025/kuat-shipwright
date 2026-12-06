@@ -60,3 +60,25 @@ test('in battle the needed crew is aboard with or without a crew zone; only a cr
  assert.equal(c.P.crewMax,c.S.crew);assert.ok(!c.u.out);
  assert.equal(a.S.warnings.find(w=>w.code==='habitation')?.lv,'warn','the living-space warning no longer says the ship cannot fight');
 });
+/* 2026-12-06 physics review of the battle-crew rule (finding 1): the craft profile follows the same rule as fleetProfile (it was still crewAboard). */
+test('the craft profile carries the needed crew too, with the housed crew kept apart',()=>{
+ const s=mk(),S=C.computeStats(s),p=C.craftPowerProfile(s,S);assert.ok(S.crew>0);assert.equal(p.crewMax,S.crew);assert.equal(p.crewCapacity,S.crew);
+ assert.equal(p.crewHoused,Math.max(0,S.crewAboard??S.crew));assert.ok(p.crewHoused<p.crewMax,'no living space, fewer housed than needed');
+});
+/* finding 2: a hit on the quarters kills off-duty crew who live there; the loss is bounded by the housed crew (crewHoused), not the whole
+   needed crew, so a small crew zone does not lose more people than it houses. */
+test('losing the quarters kills at most the crew they house',()=>{
+ const s=mk();s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const S=C.computeStats(s),P=JSON.parse(JSON.stringify(C.fleetProfile(S,'z',s)));delete P.grid;delete P.energyModel;
+ const q=P.modules.map((m,i)=>[m,i]).filter(([m])=>m.k==='quarters');assert.ok(q.length>0);
+ const run=housed=>{const p={...P,crewHoused:housed};const u=C.fleetUnit('z','z',p,0);const b=C.fleetBattle([u],true);const ctx={ev(){},out(){},rand:()=>1/* no fire, no detonation */};const c0=u.crew;
+  for(const [m,i] of q){const crewIn=u.crewIn||(u.crewIn=p.modules.map(()=>1));crewIn[i]=0;/* only the off-duty loss, not the station crew */C.combatModuleDamage(ctx,u,i,1e30,{},'blast');}
+  return c0-u.crew;};
+ const full=run(S.crew),small=run(S.crew*.05);
+ assert.ok(full>0,'losing the quarters kills crew');assert.ok(Math.abs(small/full-.05)<1e-6,`the loss scales with the housed crew: ${small} vs ${full}`);
+});
+/* finding 5: crewShortOut still fires for a unit whose crew is already short (strategic map after losses). */
+test('a unit already short of crew is out of action at the start of the battle',()=>{
+ const s=mk(),S=C.computeStats(s),P=JSON.parse(JSON.stringify(C.fleetProfile(S,'z',s)));delete P.grid;delete P.energyModel;
+ const u=C.fleetUnit('z','z',P,0);u.crew=S.crew*.2;u.order={...u.order,type:'hold',fire:false};const b=C.fleetBattle([u],true);C.fleetTick(b,.25,{collide:false});
+ assert.equal(u.out,'乗員不足');
+});
