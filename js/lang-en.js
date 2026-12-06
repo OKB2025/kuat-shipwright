@@ -6727,6 +6727,7 @@ root.KS_EN={
   "円形": "Circular",
   "台形": "Trapezoidal",
   "{0} を同じ設定で設置できます": "Place another {0} with the same settings",
+  "廃止部品は新しく設置できません": "A retired-part stand-in cannot be placed anew",
   "参照モデルの部品は上下対称に配置できません": "Reference-model parts cannot use top/bottom symmetry",
   "上下対称の位置で他の区画と干渉します。上下対称を切るか、位置を変えてください": "The mirrored position overlaps another compartment. Disable top/bottom symmetry or choose another position.",
   "格納庫の大きさ": "Hangar Dimensions",

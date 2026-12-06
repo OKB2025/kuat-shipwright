@@ -98,3 +98,25 @@ test('a design with a working engine accelerates by its thrust alone, in the des
  near(P.inertialFactor,1,'factor');assert.equal(P.structuralAccelerationLimitMps2,1e9);near(P.accelerationLimitMps2,P.ratedAccelMps2,'limit');assert.ok(P.ratedAccelMps2>100);
  // (the profile's rated thrust is the engines' rating; the design figure is what the plant can feed: 4,555 against 1,657 m/s² here, the same on main before this change)
 });
+
+// Save-format review 2026-12-06.
+test('a part of an unknown kind never stops the load, whatever else it holds',()=>{
+ const bad=[{id:7,k:'struct2',c:[150,40,0],s:[20,20,10],form:'box',placement:{modelVersion:1,space:'exterior',mode:'surface',hostId:'hull',requestedGeometry:{id:7,k:'struct2',c:[150,40,0],s:[20,20,10],form:'box'}}},
+  {id:8,k:'futureA',c:[100,40,0],d:10,placement:'x'},{id:9,k:'futureB',c:[90,40,0],d:10,placement:{modelVersion:2,mode:'direct'}},{id:10,k:'futureC',c:[80,40,0],d:10,loft:'bad',outline:[[0,0]],length:-5,dir:[2,0,0]},
+  {id:'11',k:'futureD',c:[70,40,0],d:10},{k:'futureE',c:[60,40,0],d:10},{id:12,k:'futureF',c:[50,40,0],d:10},{id:12,k:'futureG',c:[40,40,0],d:10}];
+ const s=C.deserialize(saved(bad)),ids=s.parts.filter(p=>p.k==='obsolete').map(p=>p.id).sort((a,b)=>a-b);
+ assert.equal(ids.join(),'7,8,9,10','the four with a usable id stay as stand-ins; a text id, no id and a shared id are dropped as before');
+ assert.equal(s.consolidatedParts.unknown,4);assert.equal(s.consolidatedParts.unknownDropped,4);
+ for(const p of s.parts.filter(p=>p.k==='obsolete'))for(const key of ['s','form','loft','outline','length','dir'])assert.equal(p[key],undefined,`#${p.id} ${key}`);
+ const S=C.computeStats(s);assert.ok(Number.isFinite(S.mass));const again=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));assert.equal(again.parts.filter(p=>p.k==='obsolete').length,4);assert.equal(again.consolidatedParts,undefined);
+});
+
+test('kinds named like built-in properties are stand-ins too, also beside a converted kind, and the load note takes nothing from the file',()=>{
+ const o=saved([{id:7,k:'constructor',c:[150,40,0],d:10},{id:8,k:'toString',c:[130,40,0],d:10},{id:9,k:'inertial',c:[100,40,0],d:10,length:20,dir:[1,0,0]}]);o._consolidated={'<img src=x onerror=alert(1)>':1};
+ const s=C.deserialize(o);assert.equal(s.parts.filter(p=>p.k==='obsolete').length,3);
+ assert.deepEqual(Object.keys(s.consolidatedParts).sort(),['inertial','unknown']);assert.equal(s.consolidatedParts.inertial,1);assert.equal(s.consolidatedParts.unknown,2);
+ assert.match(app,/Object\.entries\(c\|\|\{\}\)\.filter\(\(\[k, n\]\) => Object\.hasOwn\(names, k\) && Number\.isFinite\(n\)\)/,'the note names only the kinds it knows');
+ assert.match(app,/toast\(`\$\{esc\(list === 'parts' \? C\.partLabel\(it\) : C\.FITS\[it\.k\]\.name\)\} を同じ設定で設置できます`\)/,'a part name is escaped in the note');
+ assert.match(app,/it\.k === C\.OBSOLETE_PART\) \{ toast\('廃止部品は新しく設置できません'\); return; \}/);assert.equal(C.OBSOLETE_PART,'obsolete');assert.ok(en.includes('"廃止部品は新しく設置できません"'));
+ assert.match(app,/C\.migrateUnknownParts\?C\.migrateUnknownParts\(migrated0\):migrated0/,'a pasted unknown kind is a stand-in as well');
+});

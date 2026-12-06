@@ -2525,7 +2525,7 @@ const OBSOLETE_PART='obsolete';
 // the shape it replaces and cannot start a new interference. Fields that only meant something to the old kind are dropped.
 function obsoleteStandIn(p,oldName){const q={...p,k:OBSOLETE_PART},d=Number.isFinite(p?.d)&&p.d>0?p.d:PARTS.obsolete.def,old=PARTS[p?.k];
  q.d=d;if(!(Array.isArray(p?.room)&&p.room.length===3)&&old?.shape!=='cube'){
-  const len=Number.isFinite(p?.length)&&p.length>0?p.length:old?.shape==='cyl'?d*(old.ratio||1.5):0,a=Array.isArray(p?.dir)?p.dir.map(v=>Math.abs(+v||0)):[1,0,0],ax=a.findIndex(v=>v>.999),side=d/Math.SQRT2;
+  const len=Number.isFinite(p?.length)&&p.length>0?p.length:old?.shape==='cyl'?d*(old.ratio||1.5):0,a0=Array.isArray(p?.dir)?p.dir.slice(0,3).map(v=>Math.abs(+v||0)):[1,0,0],al=Math.hypot(...a0)||1,a=a0.map(v=>v/al)/* a direction saved without unit length is still that direction */,ax=a.findIndex(v=>v>.999),side=d/Math.SQRT2;
   if(len>0&&ax>=0){q.room=[side,side,side];q.room[[0,2,1][ax]]=len;/* room is [fore-aft x, width z, height y] */}else{const c=(len>0?Math.min(len,d):d)/Math.sqrt(3);q.room=[c,c,c];}
   q.autoFit=false;/* it stays where the old shape was */for(const key of ['yaw','pitch','roll','surfaceNormal'])delete q[key];/* a cylinder's shape ignored these; a box would turn by them */}
  for(const key of ['length','dir','form','s','taper','angles','reactor','seats','suit','airRole','equipmentId','skinAsset','skinSize','hullData','hullClipped'])delete q[key];
@@ -2636,18 +2636,18 @@ const CONSOLIDATED_REMOVED_FITS=new Set(['podBridge','podAir','podHangar','podCo
 const RETIRED_DEFAULT_NAMES=Object.freeze({gen:['主反応炉','ジェネレーター','補助反応炉'],fuel:['反応物サイロ','反応物供給設備'],shield:['広域シールド発生器','局所シールド発生器'],command:['無窓式指揮室'],firecontrol:['照準コンピューター'],hangar:['航空区画','航空整備・補給区画']});
 function migrateConsolidatedParts(o){
  if(!o||!Array.isArray(o.parts)||!o.parts.some(p=>Object.hasOwn(CONSOLIDATED_PARTS,p?.k)||CONSOLIDATED_REMOVED.has(p?.k))&&!(Array.isArray(o.fits)&&o.fits.some(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k))))return o/* additional save-format review 2026-12-05 (FAIL-b): only a design that still has a retired kind or pod is converted, and only then are the old default names dropped; a converted design keeps every name, so a name the user gives later (even an old default one) is not cleared on load or by the Worker */;
- const counts={},removed=new Set(o.parts.filter(p=>CONSOLIDATED_REMOVED.has(p?.k)).map(p=>p.id)),removedFits=new Set((Array.isArray(o.fits)?o.fits:[]).filter(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k)).map(f=>f.id)),
+ const counts=Object.create(null)/* no inherited names: a kind called 'constructor' is not a count (save-format review 2026-12-06) */,removed=new Set(o.parts.filter(p=>CONSOLIDATED_REMOVED.has(p?.k)).map(p=>p.id)),removedFits=new Set((Array.isArray(o.fits)?o.fits:[]).filter(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k)).map(f=>f.id)),
   port=x=>typeof x==='string'&&(/^p\d+$/.test(x)&&removed.has(+x.slice(1))||/^f\d+$/.test(x)&&removedFits.has(+x.slice(1)))/* a link to a removed part ('p<id>') or a removed pod ('f<id>') goes with it (regression review 2026-12-05) */;
  if(Array.isArray(o.fits)&&o.fits.some(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k))){const pods=o.fits.filter(f=>CONSOLIDATED_REMOVED_FITS.has(f?.k)).length;counts.pods=pods;o={...o,fits:o.fits.filter(f=>!CONSOLIDATED_REMOVED_FITS.has(f?.k))};}
- const convert=(p,count)=>{const to=CONSOLIDATED_PARTS[p?.k];if(to===OBSOLETE_PART){if(count)counts[p.k]=(counts[p.k]||0)+1;return obsoleteStandIn(p,PARTS[p.k]?.name);}const q={...p};if(to){if(count)counts[p.k]=(counts[p.k]||0)+1;q.k=to;
+ const convert=(p,count)=>{const to=typeof p?.k==='string'&&Object.hasOwn(CONSOLIDATED_PARTS,p.k)?CONSOLIDATED_PARTS[p.k]:undefined/* own kinds only: 'constructor' or '__proto__' is not a kind to convert */;if(to===OBSOLETE_PART){if(count)counts[p.k]=(counts[p.k]||0)+1;return obsoleteStandIn(p,PARTS[p.k]?.name);}const q={...p};if(to){if(count)counts[p.k]=(counts[p.k]||0)+1;q.k=to;
    if(p.k==='pump'&&!(Array.isArray(p.room)&&p.room.length===3)){const d=Number.isFinite(p.d)&&p.d>0?p.d:PARTS.pump.def;q.room=[d,d,d];}
    if(p.k==='aux')q.hullClipped=true/* an auxiliary reactor was clipped to the hull (INTERNAL_PARTS); the reactor it becomes keeps that (isInternal), so its saved volume and the ship's bounds stay */;}
-  if(RETIRED_DEFAULT_NAMES[q.k]?.includes(q.label))delete q.label;return q;};
+  if(typeof q.k==='string'&&Object.hasOwn(RETIRED_DEFAULT_NAMES,q.k)&&RETIRED_DEFAULT_NAMES[q.k].includes(q.label))delete q.label;return q;};
  // A placed part's record keeps the shape it was asked for (placement.requestedGeometry, the part as placementShape saw it, its
  // kind included; normalizePlacementMetadata refuses a record of another kind). The record is converted the same way as the part.
  const parts=o.parts.filter(p=>{if(!CONSOLIDATED_REMOVED.has(p?.k))return true;counts[p.k]=(counts[p.k]||0)+1;return false;}).map(p=>{
   const q=convert(p,true),g=p?.placement?.requestedGeometry;if(g&&typeof g==='object'&&g.k===p.k&&(q.k!==p.k||q.label!==p.label))q.placement={...p.placement,requestedGeometry:convert(g,false)};return q;});
- const out={...o,parts};if((removed.size||removedFits.size)&&Array.isArray(o.links))out.links=o.links.filter(l=>!port(l?.from)&&!port(l?.to));if(Object.keys(counts).length)out._consolidated=counts;return out;
+ const out={...o,parts};if((removed.size||removedFits.size)&&Array.isArray(o.links))out.links=o.links.filter(l=>!port(l?.from)&&!port(l?.to));if(Object.keys(counts).length)out._consolidated={...counts};return out;
 }
 // 2026-12-06 a part of a kind this version does not know becomes the stand-in 「廃止部品」 instead of vanishing: its id stays for the
 // links, groups and placements that name it. Kinds with their own load rule (the v19 rooms, vehicle bays, power cells) are left to it.
@@ -2655,10 +2655,22 @@ function migrateConsolidatedParts(o){
 // (migrateExternalDissipators, which now never sees one); the user decided 2026-12-06「外付け放射箱は変わっていいからそのままで」, so it
 // becomes a stand-in like any other kind this version does not know (regression review).
 const LOAD_RULE_KINDS=new Set(['vehicle','battery','habitat','repulsor','landingGear','scanner']);
+// Save-format review 2026-12-06: a part of an unknown kind used to be dropped without being looked at, so whatever else it held
+// could not stop the load. As a stand-in it is checked like any part; it therefore keeps only what a stand-in means (id, place,
+// box, name) and its placement record only if that record is valid for a stand-in. One whose id is not a usable id (not a positive
+// integer, or shared with another part) is dropped as before, and counted.
+const STAND_IN_KEYS=Object.freeze(['id','k','c','d','room','label','autoFit']),STAND_IN_TURN_KEYS=Object.freeze(['yaw','pitch','roll','surfaceNormal']);
 function migrateUnknownParts(o){
  const hit=p=>p&&typeof p==='object'&&typeof p.k==='string'&&!Object.hasOwn(PARTS,p.k)&&!RETIRED_PARTS.has(p.k)&&!LOAD_RULE_KINDS.has(p.k);
  if(!o||!Array.isArray(o.parts)||!o.parts.some(hit))return o;
- const n=o.parts.filter(hit).length;return {...o,parts:o.parts.map(p=>{if(!hit(p))return p;const q=obsoleteStandIn(p,''),g=p.placement?.requestedGeometry;if(g&&typeof g==='object'&&g.k===p.k)q.placement={...p.placement,requestedGeometry:obsoleteStandIn(g,'')};return q;}),_consolidated:{...(o._consolidated||{}),unknown:n}};
+ const seen=new Map();for(const p of o.parts)if(p&&typeof p==='object')seen.set(p.id,(seen.get(p.id)||0)+1);
+ let kept=0,dropped=0;const parts=[];
+ for(const p of o.parts){if(!hit(p)){parts.push(p);continue;}
+  if(!Number.isInteger(p.id)||p.id<=0||seen.get(p.id)>1){dropped++;continue;}
+  const boxed=Array.isArray(p.room)&&p.room.length===3,full=obsoleteStandIn(p,''),q={};for(const key of STAND_IN_KEYS.concat(boxed?STAND_IN_TURN_KEYS:[]))if(full[key]!==undefined)q[key]=full[key];
+  if(p.placement!=null){const g=p.placement?.requestedGeometry,record=g&&typeof g==='object'&&g.k===p.k?{...p.placement,requestedGeometry:obsoleteStandIn(g,'')}:p.placement;try{normalizePlacementMetadata(record,q);q.placement=record;}catch(e){/* a record a stand-in cannot carry is left behind; the part stays where it is */}}
+  parts.push(q);kept++;}
+ const counts={...(o._consolidated||{})};if(kept)counts.unknown=kept;if(dropped)counts.unknownDropped=dropped;return {...o,parts,_consolidated:counts};
 }
 function migrateRetiredRepulsorlift(o){
  if(!o||!Array.isArray(o.parts)||!o.parts.some(p=>p?.k==='repulsor'||p?.k==='landingGear'))return o;
@@ -5061,13 +5073,13 @@ function migratePropulsionDistribution(o){
 function deserialize(o,internalOptions=null){
   // 2026-12-06 (user「読み込み時のエラーをなくす」): an entry of the parts list that is not an object (null, a number) stopped the whole load
   // (「Cannot read properties of null」); such an entry is dropped before anything reads it.
-  if(Array.isArray(o?.parts)&&o.parts.some(p=>!p||typeof p!=='object'))o={...o,parts:o.parts.filter(p=>p&&typeof p==='object')};
+  if(o&&typeof o==='object'&&Object.hasOwn(o,'_consolidated')){o={...o};delete o._consolidated;}/* the load note is made here, never read from the file (save-format review 2026-12-06: it reached the page as text) */if(Array.isArray(o?.parts)&&o.parts.some(p=>!p||typeof p!=='object'))o={...o,parts:o.parts.filter(p=>p&&typeof p==='object')};
   // v24 Saved power cells become thermal energy converters with the same ID, size and links.
   const cells=Array.isArray(o?.parts)?o.parts.filter(p=>p?.k==='battery').length:0;if(cells)o={...o,parts:o.parts.map(p=>p?.k==='battery'?{...p,k:'hdis',label:'熱エネルギー変換装置'}:p)};
   // v24 Retired command equipment (the Executor-only bridge and domes, the hammerhead ISD-I bridge, domes and
   // antenna) becomes the one Imperial-class set in place: 大型統合艦橋, ISD-72x複合センサドーム, 外装式指向性通信装置.
   {const RETIRED={exe_bridge:['isd_bridge','isdBridge'],isdh_bridge:['isd_bridge','isdBridge'],exe_sensor_port:['isd_sensor_port','isdSensor'],exe_sensor_stbd:['isd_sensor_stbd','isdSensor'],isdh_sensor_port:['isd_sensor_port','isdSensor'],isdh_sensor_stbd:['isd_sensor_stbd','isdSensor'],isdh_mast:['isd_tractor_i','isdTractorI'],isd_mast:['isd_tractor_i','isdTractorI']};
-   if(Array.isArray(o?.parts)&&o.parts.some(p=>Object.hasOwn(RETIRED,p?.skinAsset||'')))o={...o,parts:o.parts.map(p=>{const r=RETIRED[p?.skinAsset];if(!r)return p;const [k,id]=r,e=equipmentOptions(id);
+   if(Array.isArray(o?.parts)&&o.parts.some(p=>Object.hasOwn(RETIRED,p?.skinAsset||'')))o={...o,parts:o.parts.map(p=>{const r=typeof p?.skinAsset==='string'&&Object.hasOwn(RETIRED,p.skinAsset)?RETIRED[p.skinAsset]:null;if(!r)return p;const [k,id]=r,e=equipmentOptions(id);
     if(e.k==='struct')return {...p,skinAsset:k,equipmentId:id,s:e.s.slice(),label:e.label};const a=REFERENCE_ASSETS[k];return {...p,skinAsset:k,equipmentId:id,skinSize:a.size.slice(),d:Math.max(...a.size),label:e.label};})};}
   // 2026-12-05 (user「ヴェネターの艦橋パーツも使ってないので破棄して」): a saved Venator bridge body (分散式艦橋航空・航行) keeps its place,
   // size and name as a plain box structure, with no model and no command of its own. A design whose only bridge it was shows no

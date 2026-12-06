@@ -2136,6 +2136,7 @@ function uploadStored() {
   for (const [k, g] of Object.entries(meshStore.geos)) if (g) view.upload(k, g);
   if (meshStore.glow) view.setGlow(meshStore.glow, C.engineGlowRGB(ship?.engineGlow));
   if (meshStore.grid) view.setLines('grid', meshStore.grid);
+  if (typeof refreshZoneFill === 'function') refreshZoneFill(true);/* the zone solids are not in the mesh store */
 }
 function applyGeometry(msg, guard) {
   const source=ship,entries=Object.entries(msg.geos||{}).filter(([,g])=>g),clock=()=>typeof performance!=='undefined'?performance.now():Date.now();
@@ -2657,7 +2658,7 @@ function selectInitialHull(){const p=C.primaryHullPart?.(ship);if(!p)return fals
 // ---------- ship lifecycle & history ----------
 // 2026-12-05 the notice of the parts consolidation's conversion (decision table of docs/parts-consolidation-2026-12-05.md), on load and on a
 // paste of an older clipboard (save-format review 2026-12-05).
-function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→射撃指揮装置', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）', inertial: '慣性制御装置→廃止部品', integrity: '構造維持装置→廃止部品', unknown: 'この版にない部品→廃止部品'}; const list = Object.entries(c).map(([k, n]) => `${names[k] || k} ${n}`).join('、'); return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・射撃指揮装置・姿勢制御が足りない場合は警告を確認してください`; }
+function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→射撃指揮装置', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）', inertial: '慣性制御装置→廃止部品', integrity: '構造維持装置→廃止部品', unknown: 'この版にない部品→廃止部品', unknownDropped: 'この版にない部品（ID が不正のため削除）'}; const list = Object.entries(c||{}).filter(([k, n]) => Object.hasOwn(names, k) && Number.isFinite(n))/* only the notes made on load, and only as numbers: this text goes to the page (save-format review 2026-12-06) */.map(([k, n]) => `${names[k]} ${Math.round(n)}`).join('、'); return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・射撃指揮装置・姿勢制御が足りない場合は警告を確認してください`; }
 function setShip(s, opts) {
   if(typeof designUIEditApply==='function')designUIEditApply({close:true});
   C.ensurePrimaryHull?.(s,{newDesign:opts?.newDesign===true});
@@ -4692,6 +4693,7 @@ function activeTemplate(list, k) { const t = st.template; if (!t || t.list !== l
 function carryToPlace() {
   const it = selItem(); if (!it || !st.sel) return; const list = st.sel.list;
   if (list === 'parts' && !ship.parts.includes(it)) return;
+  if (list === 'parts' && it.k === C.OBSOLETE_PART) { toast('廃止部品は新しく設置できません'); return; }/* a stand-in only replaces what a saved design held */
   st.template = templateFor(it, list);
   if (list === 'parts') {
     const spec = C.equipmentSpec(it);
@@ -4709,7 +4711,7 @@ function carryToPlace() {
     if(C.FITS[it.k].cat==='w')st.weaponMount=it.mountMode||((it.localMount&&!it.tilt)?'trench':it.tilt?'auto':it.a===3?'bottom':it.a===2?'top':'auto');
     st.ped = fitPedestalAllowed(it) ? it.ped || 0 : 0; st.pedShape = fitPedestalAllowed(it) ? it.pedShape || 'round' : 'round'; st.pedSize = fitPedestalAllowed(it) ? it.pedSize || 1 : 1;st.gunYaw=C.fitCanRotate(it)?it.assetYaw||0:0;st.gunPitch=ballTurretCanPitch(it)?C.ballTurretPitch(it):0;st.launchPitch=launcherCanPitch(it)?C.launcherPitch(it):0;if(C.isShipLauncher?.(it)){const q=C.shipLauncherConfig(it);st.launcherCols=q.cols;st.launcherRows=q.rows;st.launchYaw=q.yaw;st.launcherEmbedded=q.embedded;st.launchRoll=q.roll||0;st.launcherHeavy=q.heavy;st.launcherColSpacing=q.colSpacing??C.HEAVY_LAUNCHER.cell;st.launcherRowSpacing=q.rowSpacing??C.HEAVY_LAUNCHER.cell;st.round=it.round==='msl'?'msl':'torp';}
   }
-  st.sel = null; toast(`${list === 'parts' ? C.partLabel(it) : C.FITS[it.k].name} を同じ設定で設置できます`);
+  st.sel = null; toast(`${esc(list === 'parts' ? C.partLabel(it) : C.FITS[it.k].name)} を同じ設定で設置できます`);
 }
 // 2026-11-24 Aircraft lasers are cylinders whose bore, length and rate of fire the player sets (user「航空レーザーは円柱部品でユーザーが
 // 口径と長さと連射速度を決める形に」): the next one placed takes the drawer's settings; a selected one is edited in place.
@@ -7648,7 +7650,7 @@ function multiPaste(){
  let c=clipRead();if(!c||!(c.parts.length||c.fits.length)){toast('クリップボードは空です');return;}
  // 2026-12-05 save-format review: a clipboard copied before the parts consolidation (it stays in localStorage) is converted as a load is:
  // retired kinds become the merged part, pods and the scanning array go with their links, and the same notice says so.
- const migrated=C.migrateConsolidatedParts?.({parts:c.parts,fits:c.fits,links:c.netLinks||[]}),converted=migrated?._consolidated||null;
+ const migrated0=C.migrateConsolidatedParts?.({parts:c.parts,fits:c.fits,links:c.netLinks||[]}),migrated=migrated0&&C.migrateUnknownParts?C.migrateUnknownParts(migrated0):migrated0/* 2026-12-06 a kind this version does not know is pasted as a stand-in, as it loads and as the Worker reads it */,converted=migrated?._consolidated||null;
  if(converted){c={...c,parts:migrated.parts,fits:migrated.fits,netLinks:migrated.links};if(!(c.parts.length||c.fits.length)){toast(consolidationNotice(converted));return;}}
  if(typeof designClipboardEditable==='function'&&!designClipboardEditable(c)){designSpaceNotice();return;}
  if((ship.surfaces?.patches?.length||0)+(c.surfaces?.patches?.length||0)>(C.SURFACE_MAX||512)){toast('貼り付けると表面パッチの上限を超えます。選択する構造物を減らしてください。');return;}
@@ -11487,7 +11489,7 @@ function zoneOverlayLines(){
 let zoneFillKey='';
 function zoneFillActive(){return !!ship&&st.view==='xray'&&fleet.mode==='design'&&!trial.on&&!voy.open;}
 function refreshZoneFill(force){
- if(!view)return;const on=zoneFillActive(),key=on?JSON.stringify([ship.zones||null,st.zone.leaf,eng.adoptedGen,ship.parts.length]):'off';if(!force&&key===zoneFillKey)return;zoneFillKey=key;
+ if(!view)return;const on=zoneFillActive(),key=on?JSON.stringify([ship.saveId??null,ship.zones||null,st.zone.leaf,eng.adoptedGen,ship.parts.length]):'off';if(!force&&key===zoneFillKey)return;zoneFillKey=key;
  let geo=null;if(on)try{geo=Gfx.meshZones(C.zoneSolids(ship),C.ZONE_KINDS,zoneActive()?st.zone.leaf:null);}catch(e){geo=null;}
  view.upload('zoneCrew',geo?.crew||new Gfx.Geo(4));view.upload('zoneFill',geo?.other||new Gfx.Geo(4));requestDraw();
 }

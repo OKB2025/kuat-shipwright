@@ -16,7 +16,7 @@ function setup({deferredFrames=false}={}){
  const flushFrames=()=>{for(let i=0;frames.size&&i<10;i++){const batch=[...frames.values()];frames.clear();for(const cb of batch)cb();}if(frames.size)throw Error('Preview frame queue did not settle');};
  let selected=null;const selItem=()=>selected,requestedPart=p=>p,tool=()=>st.tab==='edit'?'edit':'fit',curFit=()=>st.fit,fitPlacementPed=()=>st.ped;
  const fitPedestalAllowed=k=>C.fitHasPedestal(k),shipLauncherPlacementOptions=()=>({});
- const activeEquipment=()=>null,ballTurretCanPitch=()=>false,launcherCanPitch=()=>false,toast=()=>{};
+ const activeEquipment=()=>null,ballTurretCanPitch=()=>false,launcherCanPitch=()=>false,toast=()=>{},esc=s=>String(s)/* 2026-12-06: carryToPlace escapes the part name in its note (save-format review); the note is not what this test checks */;
  const FIT_TEMPLATE_KEYS=${app.match(/const FIT_TEMPLATE_KEYS = (\[[^;]+\]);/)[1]};
  const TEMPLATE_SKIP=${app.match(/const TEMPLATE_SKIP = (\[[^;]+\]);/)[1]};
  const userPartFind=()=>null,importResult=()=>null;
