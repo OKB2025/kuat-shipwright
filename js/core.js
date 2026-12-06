@@ -26579,7 +26579,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   // (shuttles, landing craft) stay aboard in a fleet battle, as the order of battle says.
   const ready = list.filter(s => s.state === 'docked' && !(s.t > 0) && s.n > 0 && !s.followParent && !s.followSplit && !CRAFT[s.craft]?.stay);
   if (ready.length && !all.length && wing.phase !== 'form') { wing.phase = 'form'; wing.formT = w.time; }
-  for (const s of ready) { if (airCtlRoom(w, home) < 1) { s.wait = 'ctl'; continue; } s.wait = null; if (!launchSquad(w, home, s, hk)) break; }
+  for (const s of ready) { if (airCtlRoom(w, home) < 1) { s.wait = 'ctl'; continue; } s.wait = null; if (!launchSquad(w, home, s, hk)) { if (s.wait === 'deck') continue;/* its deck holds it; another squadron may still go */ break; } }
   const out = list.filter(s => s.state === 'out' && s.n > 0 && !s.ops);
   if (!out.length) continue;
   // Form up off the carrier's beam until the wing is out (or a minute and a half has passed); squadrons with no
@@ -27011,14 +27011,33 @@ const fitsMouth = (c, m) => { const d = (c.dims || [10, 8, 3]).slice().sort((a, 
 // A squadron goes out through the mouth it clears soonest (one its craft pass; sliding doors must be open), craft
 // after craft at the mouth's share of the launch rate (k: the hangars' state), and forms on the far side; false while
 // that mouth is busy. Launches and landings share each mouth's traffic.
+// 2026-12-06 (user「下面のサイズで発艦待機の機体数」「運用甲板は待機だけ」「格納区画と甲板がどれだけ接してるかで格納から待機の速度が変わる」): the craft standing ready on a
+// carrier's operations decks, in the same measure as the fleet battle's u.ready (the design's deckReady, in craft of the carrier's slots). The decks
+// start full (as far as craft are aboard) and are filled again from the hangar zones at the design's deckFeed (k: the hangars' state), never beyond
+// what is aboard. Kept on the unit (u.deck) and brought up to the moment it is asked. null for a design without the figures (it launches as before).
+function deckStand(w, u, k = 1) {
+ const p = u.p;if (!Number.isFinite(p.deckReady)) return null;
+ let aboard = 0;for (const id of u.squads || []) { const q = w.squads.get(id); if (q && q.state === 'docked' && q.n > 0) aboard += q.n * (CRAFT[q.craft]?.size || 1); }
+ const cap = Math.max(0, Math.min(p.deckReady, aboard)), d = u.deck || (u.deck = {n: cap, t: w.time});
+ if (w.time > d.t) { d.n += Math.max(0, p.deckFeed || 0) * k * (w.time - d.t); d.t = w.time; }/* d.t is ahead while a squadron going out is taking what comes up */
+ d.n = Math.min(d.n, cap);return d;
+}
 function launchSquad(w, u, s, k = 1) {
  if(s.followParent||s.followSplit)return false;
  s.indM=null;s.indB=null;s.relB=null;/* what its craft let go one by one on an earlier sortie's run */
+ {/* a deck too small for one of its craft, or one nothing comes up to, sends none: the squadron waits aboard (甲板待ち) and no door is asked to open for it */const c0 = CRAFT[s.craft], d0 = deckStand(w, u, k);if (d0 && Math.floor(d0.n / c0.size + 1e-9) < s.n && (!(u.p.deckFeed * k > 0) || u.p.deckReady < c0.size - 1e-9)) { s.wait = 'deck'; return false; }}
  const ms = mouthsOf(u), c = CRAFT[s.craft], q = u.mq || (u.mq = []), fit = ms.some(m => fitsMouth(c, m));let best = -1, bt = Infinity;
  for (let i = 0; i < ms.length; i++) { const m = ms[i];if (fit && !fitsMouth(c, m)) continue;const door = m.sl ? (1 - mouthOpen(u,m,i)) * (u.p.hatchOpenSeconds || 4) : 0, t = Math.max(w.time + door, q[i] || 0) + s.n * c.size / Math.max(.02, m.r * k);if (t < bt) { bt = t; best = i; } }
  if (best < 0) return false;const m = ms[best];requestHatch(w,u,m,best);
  if ((q[best] || 0) > w.time || m.sl && mouthOpen(u,m,best) < .999) return false;
- const per = c.size / Math.max(.02, m.r * k);q[best] = w.time + s.n * per;
+ let per = c.size / Math.max(.02, m.r * k);
+ // The craft standing on the decks go at the mouth's rate; the rest of the squadron goes as its craft come up from the hangar zones (never faster than
+ // the mouth lets them).
+ const deck = deckStand(w, u, k);
+ if (deck) { const need = s.n * c.size, feed = Math.max(0, u.p.deckFeed || 0) * k, stand = Math.min(s.n, Math.floor(deck.n / c.size + 1e-9)), rest = s.n - stand;
+  if (rest > 0) { const slow = c.size / Math.max(.02, Math.min(m.r * k, feed)), total = stand * per + rest * slow; per = total / s.n; deck.n = 0; deck.t = Math.max(deck.t, w.time) + rest * slow;/* what comes up meanwhile is this squadron's */ }
+  else deck.n = Math.max(0, deck.n - need); }
+ q[best] = w.time + s.n * per;
  s.state = 'out';s.nOut = s.n;/* the craft it went out with (sqNeed) */const rail = launchRail(u, m);s.ops = {k: 'launch', u: u.id, m: best, t0: w.time, per, n: s.n, exit: rail.exit, off: rail.off, t1: w.time + (s.n - 1) * per + Math.hypot(rail.exit, rail.off) / RULES.hatchV};
  s.runs = 0;s.ran = false;s.fired = false;s.launched = w.time;s.wait = null;s.landM = null;s.runOn = null;if (!s.ldg) squadStores(s);rearmSquad(s);opsPlace(w, s, u);return true;
 }
@@ -28288,7 +28307,7 @@ function raidTick(w, dt = TICK) {
    // v23 The raid's squadrons launch through the hatches as the carrier's air control has room (launchSquad), form up
    // off its beam, and jump together once the last is out and with them (or after a minute more).
    HULLS = hullsFor(w, r.from);
-   for (const s of sq) if (s.state === 'docked' && !(s.t > 0)) { if (airCtlRoom(w, home) < 1) { s.wait = 'ctl'; continue; } s.wait = null; if (!launchSquad(w, home, s)) break; s.raid = wing.id; r.last = w.time; }
+   for (const s of sq) if (s.state === 'docked' && !(s.t > 0)) { if (airCtlRoom(w, home) < 1) { s.wait = 'ctl'; continue; } s.wait = null; if (!launchSquad(w, home, s)) { if (s.wait === 'deck') continue; break; } s.raid = wing.id; r.last = w.time; }
    const rally = add(home.pos, shipToWorld(home, [0, 1200, (home.p.width || home.p.len * .4) + 3500])), free = [];
    for (const s of sq) { if (s.state !== 'out') continue; s.raid = wing.id; if (s.ops) launchStep(w, s, home); if (!s.ops) free.push(s); }
    if (free.length&&!r.readyToJump) steerWing(free, rally, norm([free[0].h[0], 0, free[0].h[2]]), dt, 1);
@@ -28684,7 +28703,7 @@ return {SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarnin
  orderScuttle, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, AIR_FIGHT, squadPlaces, launchRail, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, battleTick, sectorGal, sideBearing, sideStarts,
- squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, CRAFT_HYPER, wingOrder, airCtlOf, airCtlCap, airCtlUsed, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event};
+ squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, CRAFT_HYPER, wingOrder, airCtlOf, airCtlCap, airCtlUsed, deckStand, launchSquad, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event};
 })();
 
 /* ============================================================
