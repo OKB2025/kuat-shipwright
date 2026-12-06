@@ -38,11 +38,13 @@ test('a stowed field takes nothing and keeps what it holds; deployed it takes th
  assert.ok(a.shield<before,'deployed: the field is drawn down');assert.ok(ra.leaked<E*.5,'deployed: most is held: '+ra.leaked/E);assert.equal(b.shield,before,'stowed: the field keeps what it holds');near(rb.leaked,E,1e-9,'stowed: all of it comes through');
  assert.equal(C.shieldFieldMeets(a,[1e4,0,0]),true);assert.equal(C.shieldFieldMeets(b,[1e4,0,0]),false);
 });
-test('in a fleet battle: alone a ship stows and runs past its deployed top speed; ordered deployed it keeps to it; with an enemy it deploys',()=>{
+// Reviews 2026-12-06: a fleet battle is a battle — automatic means deployed there, with an enemy left or not (the scenes
+// and tests of one fleet alone move as they did). Stowed only by order.
+test('in a fleet battle: automatic is deployed, with an enemy or alone; ordered stowed a ship runs past its deployed top speed',()=>{
  const run=(order,foe)=>{const u=unit('a');u.pos=[0,0,0];u.yaw=0;u.velocity=[0,0,0];u.order={...u.order,type:'move',point:[5e7,0,0],fire:false,...order};const list=[u];if(foe){const f=unit('f',1);f.pos=[0,0,4e6];f.order={...f.order,type:'hold',fire:false};list.push(f);}const B=C.fleetBattle(list,false);B.seed=3;let top=0,stowed=0,n=0;for(let i=0;i<240;i++){C.fleetTick(B,.5);top=Math.max(top,C.len(u.velocity));stowed+=u.stowed?1:0;n++;}return {u,top,stowed,n};};
  const max=design().profile.maxSpeed;assert.ok(max>0);
  const alone=run({}),held=run({stow:'deploy'}),met=run({},true),forced=run({stow:'stow'},true);
- assert.equal(alone.stowed,alone.n,'no enemy: stowed every step');assert.ok(alone.top>max*1.5,`past the deployed top speed: ${alone.top} vs ${max}`);assert.ok(C.unitSpeedLimit(alone.u)>max);
+ assert.equal(alone.stowed,0,'alone, automatic: deployed');assert.ok(alone.top<=max*1.02);const only=run({stow:'stow'});assert.equal(only.stowed,only.n);assert.ok(only.top>max*1.5,`past the deployed top speed: ${only.top} vs ${max}`);assert.ok(C.unitSpeedLimit(only.u)>max);
  assert.equal(held.stowed,0);assert.ok(held.top<=max*1.02,`deployed keeps to it: ${held.top} vs ${max}`);
  assert.equal(met.stowed,0,'an enemy in the battle: deployed');assert.ok(met.top<=max*1.02);
  assert.equal(forced.stowed,forced.n,'ordered stowed with an enemy there');assert.ok(forced.top>max*1.5);
@@ -60,4 +62,24 @@ test('the stow controls read in English',()=>{
  const vm=require('node:vm'),storage=new Map(),c=vm.createContext({navigator:{language:'en-US'},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},CustomEvent:function(type,init){this.type=type;this.detail=init?.detail;},dispatchEvent(){},console});c.window=c;c.globalThis=c;
  for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c,{filename:f});const i=c.KSI18n;
  for(const s of ["シールドの収納","今：収納中","今：展開中","今：収納中 2 隻／展開中 3 隻","自動：敵を探知したら展開し、いなければ収納します。収納中は抵抗が弱く速度の上限がありませんが、シールドは攻撃を受け止めません。","シールド収納：自動（収納中）","シールド収納：自動（展開中）","シールド収納：収納（収納中）","シールド収納：展開（展開中）","シールド収納：収納（展開中）","シールド収納：展開（収納中）","自動","収納","展開"]){const e=i.t(s);assert.ok(!/[\u3040-\u30ff\u4e00-\u9fff]/.test(e),s+' → '+e);}
+});
+test('a ship out of action is not stowed; a deployed ship above 30 km/s keeps k(M) v with the relativistic step; local fields stand down with the main one',()=>{
+ const u=bare();u.out=true;u.stowed=true;assert.equal(C.shieldStowUpdate(u,false),false);assert.equal(u.stowed,undefined);
+ const d=bare();d.velocity=[5e4,0,0];const m=C.integratePropulsionMotion(d,d.velocity,[0,0,0],.25),k=C.motionResistanceRate(M);assert.equal(m.relativistic,true);near(m.velocity[0],5e4*Math.exp(-.25*k),1e-6,'the deployed resistance, to the relativistic correction (about 4e-8)');
+ // (localFieldMeet is not exported: the rule is read in the source)
+ assert.match(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),/function localFieldMeet\(u,i,beamTT,ctx\)\{[^\n]*if\(!\(J>0\)\|\|u\.stowed===true/);
+});
+test('on the strategic map a stowed ship moves faster than a deployed one over the same order',()=>{
+ const go=stow=>{const p=design().profile,w=R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
+  const u=[...w.units.values()].find(x=>x.side===0),p0=[...u.pos];assert.equal(R.orderUnit(w,u.id,{type:'move',point:[u.pos[0]+5e7,u.pos[1],u.pos[2]],stow}),true);let top=0;for(let i=0;i<480;i++){R.tick(w,.25);top=Math.max(top,C.len(u.velocity||[0,0,0]));}return {top,far:C.len(C.sub(u.pos,p0)),stowed:C.shieldStowed(u),max:u.p.maxSpeed};};
+ const a=go('auto'),d=go('deploy');assert.equal(a.stowed,true);assert.equal(d.stowed,false);assert.ok(d.top<=d.max*1.02,'deployed keeps to its top speed: '+d.top);assert.ok(a.top>d.top*1.5,`stowed is faster: ${a.top} vs ${d.top}`);assert.ok(a.far>d.far*1.2,`and further: ${a.far} vs ${d.far}`);
+});
+test('the map card: the stow choice for ships, the order marked, none for craft alone; the click sends the order',()=>{
+ const vm=require('node:vm'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),i0=app.indexOf('const VOY_STOW='),i1=app.indexOf('function voyPowerAimHTML(list) {');assert.ok(i0>0&&i1>i0);
+ const cx=vm.createContext({C:{craftUnit:u=>!!u.craft},voyCommon:(list,f)=>{const v=f(list[0]);return list.every(u=>f(u)===v)?v:null;}});vm.runInContext(app.slice(i0,i1),cx);const html=l=>vm.runInContext('voyStowHTML',cx)(l);
+ const ship=o=>({order:o||{}});assert.equal(html([{craft:true,order:{}}]),'');
+ const h=html([ship()]);assert.match(h,/シールドの収納/);assert.match(h,/data-vstow="auto" aria-pressed="true"/);assert.match(h,/data-vstow="stow" aria-pressed="false"/);assert.match(h,/今：展開中/);
+ assert.match(html([{...ship({stow:'stow'}),stowed:true}]),/data-vstow="stow" aria-pressed="true"[\s\S]*今：収納中/);
+ const mixed=html([ship({stow:'stow'}),ship({stow:'deploy'})]);assert.doesNotMatch(mixed,/aria-pressed="true"/);
+ assert.match(app,/if \(d\.vstow\) \{ voyApply\(\{stow: d\.vstow\}\); voyRenderSide\(\); return; \}/);assert.match(app,/\$\{voyGunSwitchHTML\(list\)\}\$\{voyStowHTML\(list\)\}/);
 });

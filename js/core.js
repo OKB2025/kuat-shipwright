@@ -16090,7 +16090,7 @@ function combatShieldReceive(ctx,u,o){
 function localFieldState(u){const F=u?.p?.localFields;if(!Array.isArray(F)||!F.length)return null;if(!Array.isArray(u.localFieldTT)||u.localFieldTT.length!==F.length)u.localFieldTT=F.map(f=>f.capacityTT);
  const mods=u.p.modules||[],at=part=>part==null?-1:mods.findIndex(m=>m.part===part);for(let i=0;i<F.length;i++){const f=F[i],gi=at(f.part),si=at(f.sensorPart),gen=gi>=0?(u.mods?.[gi]??1):1,dome=si>=0?(u.mods?.[si]??1):f.sensorPart!=null?0/* the dome it is tied to is not on the ship */:1;if(!(gen>0)||!(dome>0)){if(!u.localFieldGone?.[i])u.localFieldLost=(u.localFieldLost||0)+1;(u.localFieldGone||(u.localFieldGone=[]))[i]=true;u.localFieldTT[i]=0;}}return F;}
 // Field i meets beamTT: what it lets by (S-18 shares this with the hits that carry a point).
-function localFieldMeet(u,i,beamTT,ctx){const f=u.p.localFields[i],J=u.localFieldTT[i];if(!(beamTT>0))return 0;if(!(J>0))return beamTT;
+function localFieldMeet(u,i,beamTT,ctx){const f=u.p.localFields[i],J=u.localFieldTT[i];if(!(beamTT>0))return 0;if(!(J>0)||u.stowed===true/* stage 2: stowed, the local fields stand no more than the main one */)return beamTT;
  const split=shieldPacketEnergyJ(beamTT*TT,0,J*TT,Number.MAX_VALUE/* no transient store limit (an unlimited room reads as none) */,f.capacityTT*TT,Infinity);u.localFieldTT[i]=split.shieldAfterJ/TT;
  if(!(u.localFieldTT[i]>0))ctx?.ev?.(u,'局点シールド消失');return Math.max(0,split.beamLeakJ)/TT;}
 function localFieldReceive(u,point,beamTT,ctx){
@@ -16915,7 +16915,7 @@ function motionResistanceRate(massKg){return Number.isFinite(massKg)&&massKg>0?M
 const SHIELD_STOW=Object.freeze({version:1,modes:Object.freeze(['auto','stow','deploy']),relativisticFromMps:3e4/* below this the correction is under 1e-8 of the speed: left out, so the battles' figures stay as they were */});
 function shieldStowed(u){return !!u&&u.stowed===true;}
 function shieldStowMode(u){const m=u?.order?.stow;return m==='stow'||m==='deploy'?m:'auto';}
-function shieldStowUpdate(u,enemyDetected){if(!u?.p||craftUnit(u)||u.dead){if(u)delete u.stowed;return false;}const m=shieldStowMode(u),stow=m==='stow'||m==='auto'&&!enemyDetected;if(stow)u.stowed=true;else delete u.stowed;return stow;}
+function shieldStowUpdate(u,enemyDetected){if(!u?.p||craftUnit(u)||u.dead||u.out/* reviews 2026-12-06: a ship out of action keeps the resistance it had before this change (k(M) v) — whether a hull without power leaves a wake is not decided */){if(u)delete u.stowed;return false;}const m=shieldStowMode(u),stow=m==='stow'||m==='auto'&&!enemyDetected;if(stow)u.stowed=true;else delete u.stowed;return stow;}
 // The resistance as a rate (1/s) at the unit's speed now: k(M) deployed; stowed, a_wake / v = a_inf / (v + v*), so one step's
 // closed form (decay by the rate) gives the wake's resistance at the speed the step starts with.
 function massDragRate(unit,velocity){const p=unit?.p||unit||{},m=motionMassKg(p);if(unit?.p&&unit.stowed===true){const h=wakeHalfSpeed(m),v=Array.isArray(velocity)?velocity:unit.velocity;/* the velocity the step starts with, when the caller has it (the trial flies its ship by its own) */return h>0?wakeLimitAccel(m)/(len(v||[0,0,0])+h):0;}return motionResistanceRate(m);}
@@ -17938,7 +17938,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
  for(const u of alive){if(u.turnUse===undefined)u.turnUse=0;if(u.maneuver===undefined)u.maneuver=u.order?.type==='hold'&&!(len(u.velocity||[0,0,0])>0)?0:1;}
  const moveFleet=()=>{
  for(const u of alive){const flee=transportUnit(u)&&u.order.type!=='move'&&u.order.type!=='dock'?fleetFleeDir(u,before.filter(x=>x.team!==u.team&&!x.dead&&!x.absent&&!x.out&&!craftUnit(x))):null,o=flee?{type:'move',point:add(u.pos,mul(flee,30000))}/* 2026-12-03 a transport runs from the enemy ships at full speed (transportUnit) */:u.order,t=byId.get(o.target),old=byId.get(u.id),s=sys.get(u.id);if(u.att)u.att=null;/* v30 set again below by the branches that fly in three dimensions; elsewhere the craft flies level by its heading */
-  shieldStowUpdate(u,before.some(x=>x.team!==u.team&&!x.dead))/* stage 2: in a fleet battle an enemy still in it is detected */;
+  if(!u.manual)shieldStowUpdate(u,true)/* stage 2 (reviews 2026-12-06): a fleet battle is a battle — automatic means deployed there, with an enemy left or not, so its motion is as it was; stowed only by order. The flown ship (manual) is decided by the trial */;
   if(u.manual||u.docked)continue;/* v26 a docked ship rides with its host (after the moves) */
   if(opts.planet&&!u.out){liftStep(u,dt);if(u.fall&&u.lift>=1)u.fall=null;}
   if(u.out&&opts.planet){u.velocity=[...old.velocity];u.pos=[...old.pos];const down=planetFall(u,dt,opts.planet,()=>fleetRandom(b));if(!down&&!u.fall){const motion=integratePropulsionMotion(u,old.velocity,[0,0,0],dt);u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);}/* held by its lift: it drifts on and slows, as without a planet (reviews 2026-11-19: it stood still with its speed) */if(!u.dead&&(down||u.lift<=0)){u.dead=true;u.fate='fall';u.fire=(u.fire||[]).map(()=>0);b.events.push({time:b.time+dt,text:down?crashText(u):`${u.name}：リパルサーリフトを失い撃墜（惑星へ落下）`,id:u.id,sunk:true});}u.maneuver=0;u.turnUse=0;continue;}
@@ -17999,7 +17999,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
    /* 2026-11-25 a ship that judges it should ram runs at its target (or out for another run) at full speed, bow on */const ram=o.type==='attack'&&t&&!t.dead&&swYaw==null?fleetRamStep(u,t):null;if(ram){dest=ram.dest;ramming=ram.phase==='in'?t.id:null;}else if(u.ram)delete u.ram;
    const delta=sub(dest,old.pos),d=len(delta),attack=o.type==='attack'&&!ram,floor=attack?(u.p.len+(t?.p.len||0))*.7:0,stop=attack?Math.min(fleetFightRange(u,t),Math.max(floor,d)):0,head=swYaw??(attack&&!(fleetPressing(u)&&d>stop*1.25)/* pressing: bow on until it is there */?fleetHeading(old,t,d,stop):null),yaw=head??Math.atan2(delta[2],delta[0]),err=fleetAngle(yaw-u.yaw);turnToward(yaw);
    if(attack&&t)crossFloors={[t.id]:stop};/* Q-15 the ship it attacks: the distance it stops at */
-   const signed=attack?d-stop:d,remaining=ram||flee?Number.MAX_VALUE/* no slowing for the blow, nor for a transport running (not Infinity: with no acceleration figure 0 x Infinity is NaN) */:attack?Math.max(0,Math.abs(signed)-(head!=null?600:2500)):Math.max(0,signed),direction=attack&&signed<0&&head==null?-1:1,speed=Math.min((craftUnit(u)?craftWantSpeed(old,t):unitSpeedLimit(u))*(head!=null?.4:1),Math.sqrt((attack?1:2)*acc0*remaining))*Math.max(flee?0/* a transport coming round to run does not creep toward the enemy meanwhile (as in Rts moveShips) */:.08,Math.cos(err));
+   const signed=attack?d-stop:d,remaining=ram||flee?Number.MAX_VALUE/* no slowing for the blow, nor for a transport running (not Infinity: with no acceleration figure 0 x Infinity is NaN) */:attack?Math.max(0,Math.abs(signed)-(head!=null?600:2500)):Math.max(0,signed),direction=attack&&signed<0&&head==null?-1:1,speed=Math.min((craftUnit(u)?craftWantSpeed(old,t):ram||flee?u.p.maxSpeed/* no slowing is planned for these: the deployed figure, not "just under c" */:unitSpeedLimit(u))*(head!=null?.4:1),Math.sqrt((attack?1:2)*acc0*remaining))*Math.max(flee?0/* a transport coming round to run does not creep toward the enemy meanwhile (as in Rts moveShips) */:.08,Math.cos(err));
    if(d>1){want=mul(norm(delta),speed*direction);const hor=Math.hypot(want[0],want[2])*direction;want[0]=Math.cos(u.yaw)*hor;want[2]=Math.sin(u.yaw)*hor;}}
   // v30 Turning costs way (user decision 2026-11-19「慣性エネルギーは旋回により失われる形に」): each radian turned takes TURN_BLEED.energy of
   // the hull's kinetic energy; its engines have to win the speed back.
@@ -24951,7 +24951,9 @@ function unitHyper(u) {
 }
 // Stage 2 (2026-12-06): what "an enemy is detected" is on the strategic map — a battle in the ship's system, or a contact its
 // side holds there (the sensors' own list, sd.tc).
-function stowDetected(w,u){if(u.sys==null)return false;if(w.battles.has(u.sys))return true;const tc=w.sides[u.side]?.tc;if(tc)for(const c of tc.values())if(c.sys===u.sys)return true;return false;}
+// Any contact counts, a bare bearing too (a side that knows something is there raises its fields). Kept for the tick: the
+// systems each side holds a contact in.
+function stowDetected(w,u){if(u.sys==null)return false;if(w.battles.has(u.sys))return true;let m=w._stowSeen;if(!m||m.time!==w.time){m=w._stowSeen={time:w.time,by:new Map()};}let set=m.by.get(u.side);if(!set){set=new Set();const tc=w.sides[u.side]?.tc;if(tc)for(const c of tc.values())set.add(c.sys);m.by.set(u.side,set);}return set.has(u.sys);}
 const inBattleGroup = (w, g) => g.units.some(id => { const u = w.units.get(id); return alive(u) && w.battles.has(u.sys); });
 // A jump is plotted along the lanes. Preparation keeps normal combat and power allocation active; departure requires a
 // full hyperdrive charge and the bow on the jump vector (v27, 2026-11-17): the drive itself takes the ship to 0.5c.
@@ -25454,7 +25456,7 @@ const TURN_MODES = {auto: '自動', hold: '陣形維持旋回', seq: '順次回�
 const SPEEDS = {full: 1, cruise: .7, slow: .4};
 const turnModeOf = g => { const k = TURN_MODES[g.turnMode] ? g.turnMode : 'auto'; return k !== 'auto' ? k : g.formation === 'column' ? 'seq' : 'hold'; };
 // Formation planning uses the observed output; the speed limit remains a separate game rule.
-function sustainSpeed(u, s) { const m=C.propulsionMotion(u);return (u.p.maxSpeed || 0)*clamp(u.engS??(u.propulsion?m.turn:m.acc0>0?1:0),0,1); }
+function sustainSpeed(u, s) { const m=C.propulsionMotion(u);return (C.shieldStowed(u)?C.unitSpeedLimit(u)/* stage 2: stowed, the group's frame and its ships plan with what the wake allows (the frame gathers and sheds way by their acceleration) */:u.p.maxSpeed || 0)*clamp(u.engS??(u.propulsion?m.turn:m.acc0>0?1:0),0,1); }
 const hdgVec = h => [Math.cos(h), 0, Math.sin(h)];
 // a world vector in a frame of heading h (the inverse of frameVec)
 const toLocal = (h, d) => { const c = Math.cos(h), s = Math.sin(h); return [d[0] * c + d[2] * s, d[1], -d[0] * s + d[2] * c]; };
@@ -25916,9 +25918,10 @@ function aiBoarding(w, sys, us) {
 function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
  // v24 (PERF-001) keeping clear looks only at ships sharing a grid cell (C.hullGrid), not at every ship in the system;
  // the pad covers what two ships can move toward each other while this loop runs
- const clearOf = us.length >= C.HULL_GRID.min ? C.hullGrid(us, 1.12, us.reduce((m, u) => Math.max(m, u.p.maxSpeed || 0), 0) * dt * 1.1 + 50) : us;
+ const clearOf = us.length >= C.HULL_GRID.min ? C.hullGrid(us, 1.12, us.reduce((m, u) => Math.max(m, u.p.maxSpeed || 0, len(u.velocity || [0, 0, 0])/* stage 2: a stowed ship runs past its deployed top speed */), 0) * dt * 1.1 + 50) : us;
  for (const u of us) {
   if (u.manual) continue;const s = sysOf.get(u.id);
+  C.shieldStowUpdate(u,stowDetected(w,u));/* stage 2: stowed or deployed, by its order or by what its side has detected — before anything ends this ship's tick early, so no old state outlives a tick */
   // 2026-12-03 (physics review 3) what a ship is doing this tick is said this tick: the flag does not outlive a tick that ends early below (in
   // hyperspace, towed, out of action, without power), and a ship out of action is on no pass and no ram.
   if (u.fleeing) delete u.fleeing;if (u.out) { if (u.pass) delete u.pass; if (u.ram) delete u.ram; }
@@ -25930,7 +25933,6 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    u.hyperBurst.held=!!advance.blocked;if(!advance.blocked){u.velocity=advance.velocity;u.pos=add(u.pos,advance.displacement);if(advance.complete){const remaining=Math.max(0,dt-(u.hyperBurst.t-before));u.pos=add(u.pos,scale(u.velocity,remaining));}}
    u.maneuver=0;u.turnUse=0;u.turnK=0;continue;/* v27 the hyperdrive moves the ship; the engines idle */
   }
-  C.shieldStowUpdate(u,stowDetected(w,u));/* stage 2: stowed or deployed, by its order or by what its side has detected */
   // Disabled: the planet pulls it down until it burns up (C.hullFall), unless a beam holds it.
   if (u.out) { u.engF=0;u.maneuver=0;u.turnUse=0;u._fallTime=w.time;if(u.towedBy||u.boarding){u.lift=Math.max(u.lift??1,1e-3);continue;}/* v30 held by a beam or with a ship fast alongside: it does not fall, and is not counted shot down while held (regression review 2026-11-19) */if(sysNoBody(w,sys)){{const motion=C.integratePropulsionMotion(u,u.velocity||[0,0,0],[0,0,0],dt);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);}continue;}/* 2026-12-02 no body to fall to: it drifts on, slowed as a ship with its engines out is (physics review: it stood still, its speed kept) */if(C.planetFall(u,dt,sysPlanet(w,sys),w.rand)||u.lift<=0)lostToGravity(w,sys,u);continue; }
   C.liftStep(u,dt);if(u.fall&&u.lift>=1)u.fall=null;
@@ -26028,7 +26030,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    // The bow can lead a turn; changing the velocity still spends the actual thrust budget below.
    const remaining = Math.max(0, d - (attack ? 400 : Math.max(10, Math.min(150, (u.p.len || 100) * .06))));
    // Closing on a ship that may be closing too, plan to stop with half the deceleration.
-   if(C.shieldStowed(u)&&speedCap>=(u.p.maxSpeed||0))speedCap=C.unitSpeedLimit(u);/* stage 2: stowed, "full speed" is what the wake allows */
+   if(C.shieldStowed(u)&&!charge&&!passing&&speedCap>=(u.p.maxSpeed||0))speedCap=Math.max(speedCap,C.unitSpeedLimit(u));/* stage 2: stowed, "full speed" is what the wake allows — where the arrival is planned (not a blow or a pass, which plan no slowing) */
    const speed = (charge || passing ? speedCap/* 2026-12-03 no slowing for the blow, nor at the end of a pass */ : Math.min(speedCap * (u.broadside && d < near ? .4 : 1), Math.sqrt((attack ? 1 : 2) * acc0 * remaining))) * Math.max(fleeDir ? 0/* a transport coming round to run does not creep toward the enemy meanwhile */ : passing ? C.CRAFT_PASS.slow : .08, Math.cos(err));
    if (d > 1) {
     // Near its station a ship only closes on it when the station lies ahead (it does not wander off chasing a point abeam).
