@@ -6958,7 +6958,8 @@ function vmirrorPart(p,ship){
  // X-axis rotation changes sense across the horizontal symmetry plane.
  // Y rotates about the reflected axis; Z's sense already follows its vertical side.
  if(q.wing?.foil&&(q.wing.axis||'x')==='x'){q.wing.stow=-(q.wing.stow??0);q.wing.open=-(q.wing.open??15);}
- if(q.aviationSurfaces){const a=q.aviationSurfaces;[a.top,a.bottom]=[a.bottom||'none',a.top||'none'];}
+ /* extra review 2026-12-06 (user「腹面の発艦口を今後選べなくする」): the copy below the plane would take the top mouth of an operations deck as a belly mouth — a deck's copy gets none there (the mouth an older design had on its belly comes to the copy's top) */
+ if(q.aviationSurfaces){const a=q.aviationSurfaces;[a.top,a.bottom]=[a.bottom||'none',q.k==='hangar'&&!q._zone?'none':a.top||'none'];}
  if(isStructuralPart(p)||p.k==='cockpit'&&p.canopy){
   // A vertical reflection equals a 180° roll of the left-right reflected shape.
   if(q.angles)[q.angles[2],q.angles[3]]=[q.angles[3],q.angles[2]];if(q.offsetZ)q.offsetZ=-q.offsetZ;
@@ -7588,7 +7589,7 @@ const AVIATION_EPSILON=1e-6;
 function deckFloor(p){if(p?.k!=='hangar'||p._zone)return null;
  /* physics review 2026-12-06: the floor is the room's own length and width (a turned deck's bounding box is larger than its floor: 240×120 m at 45° gave 2.25 times
     the area). What the hull or a cut takes off the room does not change the figure (the share of the volume left is not the share of the floor left: a room standing half out of the belly keeps its whole floor plan) — ★ a floor cut into is counted whole. A part with no room is read from its bounds. */
- const tipped=Math.abs(p.pitch||0)>1e-6||Math.abs(p.roll||0)>1e-6||!!p.surfaceNormal/* a room tipped off the level is read from its bounds, as a part with no room */,r=!tipped&&Array.isArray(p.room)&&p.room.length>=3?p.room:null,b=r?null:aviationPartBounds(p),length=Math.max(0,r?r[0]:b[3]-b[0]),width=Math.max(0,r?r[1]:b[5]-b[2]),height=Math.max(0,r?r[2]:b[4]-b[1]),taper=p.room&&!p.outline?clamp(((p.aftWidth??1)+(p.foreWidth??1))/2,0,1):1;return {length,width,height,area:length*width*taper};}
+ /* physics review 3 (2026-12-06): a tipped deck is read in its own frame too — its floor is its own lower face and its height the way to its own ceiling (its bounds, an axis-aligned box, gave a deck tipped 10° twice its height and one tipped 1° and turned 45° 2.25 times its floor; the editor's turning stores surfaceNormal, so any tipped deck went that way) */const r=Array.isArray(p.room)&&p.room.length>=3?p.room:null,b=r?null:aviationPartBounds(p),length=Math.max(0,r?r[0]:b[3]-b[0]),width=Math.max(0,r?r[1]:b[5]-b[2]),height=Math.max(0,r?r[2]:b[4]-b[1]),taper=p.room&&!p.outline?clamp(((p.aftWidth??1)+(p.foreWidth??1))/2,0,1):1;return {length,width,height,area:length*width*taper};}
 // How many craft of these dimensions [length, width, height] stand ready on the floor: side by side in rows, either way round, each with the stowing gap
 // around it, and not more than the floor's area holds (a tapered floor); none when the craft is taller than the deck.
 function deckWaiting(p,dims){const f=deckFloor(p);if(!f||!Array.isArray(dims)||dims.length<3)return 0;const d=dims.map(v=>Math.max(.1,+v||0)),g=STOW_GAP;if(d[2]+g>f.height+1e-9)return 0;const grid=(l,w)=>Math.floor((f.length+g)/(l+g)+1e-9)*Math.floor((f.width+g)/(w+g)+1e-9);/* the area bounds the rows only on a floor smaller than its length by its width (tapered): on a whole rectangle the rows are the count (physics review 2026-12-06: 10×10 m craft on 22×22 m stand 4, the area's bound gave 3) */const rows=Math.max(grid(d[0],d[1]),grid(d[1],d[0]));return Math.max(0,f.area<f.length*f.width*(1-1e-9)?Math.min(rows,Math.floor(f.area/((d[0]+g)*(d[1]+g))+1e-9)):rows);}
@@ -7610,7 +7611,8 @@ function deckParts(ship,S){return ship.parts.filter(p=>p.k==='hangar'&&!p.surfac
 function deckReady(ship,S){
  const decks=deckParts(ship,S).filter(p=>ship.hatches.some(h=>h.bay===p.id&&aviationHatchActive(ship,h)));let area=decks.reduce((n,p)=>n+(deckFloor(p)?.area||0),0),ready=0;
  const kinds=(S.aviation?.wings||[]).filter(w=>w.kind!=='ship'&&Array.isArray(w.dims)&&w.deployable>0);
- for(const w of kinds){const foot=(Math.max(.1,w.dims[0])+STOW_GAP)*(Math.max(.1,w.dims[1])+STOW_GAP),n=Math.max(0,Math.min(w.deployable,w.waiting??Infinity,/* one kind of craft stands in whole rows (deckWaiting); several kinds share the floors by area */kinds.length>1?Math.floor(area/foot+1e-9):Infinity));ready+=n;area-=n*foot;}
+ /* physics review 3: two rows of the same craft are one kind (judged by the craft's dimensions, not by the rows) */const several=new Set(kinds.map(w=>w.dims.slice(0,3).join())).size>1;
+ for(const w of kinds){const foot=(Math.max(.1,w.dims[0])+STOW_GAP)*(Math.max(.1,w.dims[1])+STOW_GAP),n=Math.max(0,Math.min(w.deployable,w.waiting??Infinity,/* one kind of craft stands in whole rows (deckWaiting); several kinds share the floors by area */several?Math.floor(area/foot+1e-9):Infinity));ready+=n;area-=n*foot;}
  /* ★ a design carries no wings (they are chosen in the fleet's 編成): its figure is for the reference craft the designer's room display uses first (TIE/LN) */
  const wings=(S.aviation?.wings||[]).some(w=>w.kind!=='ship'&&w.count>0);if(!wings){const d=airWingDims({type:'tie_ln'});ready=Array.isArray(d)?decks.reduce((n,p)=>n+deckWaiting(p,d),0):0;}
  const contact=decks.reduce((n,p)=>n+(S.decks?.[p.id]?.contact??deckContact(ship,p)),0);return {ready,feed:contact*K.launchOpen,contact,reference:!wings};
@@ -18117,7 +18119,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
      Physics re-review 2026-12-06: the decks are filled before the doors are judged, and the doors open only while a craft stands ready or can still come up (a target set after the
      doors had moved was set back to open on the next step). */
   const decked=Number.isFinite(p.deckReady);if(decked&&b.combat&&!u.out){if(!Number.isFinite(u.ready))u.ready=Math.min(p.deckReady,p.slots);u.ready=Math.min(u.ready,p.deckReady);const stored=Math.max(0,p.slots-u.launched-u.ready);u.ready+=Math.min(stored,Math.max(0,p.deckReady-u.ready),(p.deckFeed||0)*s.hangar*crewEff*dt);}
-  const comes=!decked||u.ready>1e-9||(p.deckFeed||0)>0&&p.slots-u.launched>1e-9,requested=!!b.combat&&!u.out&&o.launch===true&&u.launched<p.slots&&p.launch>0&&comes,sliding=(p.slidingHatches||0)>0,oldOpen=clamp(u.hatchOpen||0,0,1);u.hatchTarget=sliding&&requested?1:0;
+  const comes=!decked||u.ready>1e-9||/* physics review 3: a deck no craft can stand on (deckReady 0) brings none up, so its doors stay shut */p.deckReady>1e-9&&(p.deckFeed||0)>0&&p.slots-u.launched>1e-9,requested=!!b.combat&&!u.out&&o.launch===true&&u.launched<p.slots&&p.launch>0&&comes,sliding=(p.slidingHatches||0)>0,oldOpen=clamp(u.hatchOpen||0,0,1);u.hatchTarget=sliding&&requested?1:0;
   const hatchSeconds=u.hatchTarget?(p.hatchOpenSeconds||4):(p.hatchCloseSeconds||4);u.hatchOpen=sliding?clamp(oldOpen+(u.hatchTarget?1:-1)*dt/hatchSeconds,0,1):0;
   if(!b.combat||u.out)continue;
   const launchDt=requested?(sliding?Math.max(0,dt-(1-oldOpen)*(p.hatchOpenSeconds||4)):dt):0;

@@ -2323,6 +2323,8 @@ function onEngineStats(msg) {
   if(st.tab==='hull'&&S?.dims){const dimensions=$('#panel [data-actual-dimensions] dd');if(dimensions)dimensions.textContent=S.dims.map(fLen).join(' × ');}
   {const node=$('#enginePerformance');if(node){const p=selItem()?.k==='engine'?selItem():engineSelectionDrivers()[0]?.it;if(p)node.innerHTML=enginePerformance(p);}}
   renderStrip(); renderSpecTargets();if(designUI.drawer&&designUI.layout==='performance')renderPanel(); if (st.tab === 'systems' || (armMode() || st.tab === 'edit' && selSingle()) && st.sel?.list === 'fits' && !dragSnap) renderPanel();
+  /* extra review 2026-12-06: the operations deck's card waits for these figures (contact with the hangar zones) */
+  else if (st.tab === 'edit' && st.sel?.list === 'parts' && selItem()?.k === 'hangar' && !dragSnap && document.querySelector('.aviation-part')) renderPanel();
   if (st.tab !== 'spec' && st.tab !== 'sim') renderPanelInfo();
   updateAviationUI();
   if (JSON.stringify(S?.ungrounded || null) !== JSON.stringify(prevS?.ungrounded || null)) refreshOverlay();
@@ -7281,7 +7283,7 @@ function chooseWeaponMount(face){
 
 function aviationNumbers(){const a=C.aviationStatus(ship,S?.info);
  /* extra review 2026-12-06: the craft standing ready were set only on the worker's figures, which this status (worked out here) does not carry */
- try{const open=ship.parts.filter(p=>p.k==='hangar'&&!p.surfaceUnplaced&&(S?.decks?S.decks[p.id]?.open:ship.hatches.some(h=>h.bay===p.id&&C.aviationHatchActive(ship,h))));for(const w of a.wings||[])if(w.kind!=='ship'&&Array.isArray(w.dims))w.waiting=open.reduce((n,p)=>n+C.deckWaiting(p,w.dims),0);}catch(e){}
+ try{const open=ship.parts.filter(p=>p.k==='hangar'&&!p.surfaceUnplaced&&(S?.decks&&eng.statsGen>=eng.gen?S.decks[p.id]?.open:ship.hatches.some(h=>h.bay===p.id&&C.aviationHatchActive(ship,h))));for(const w of a.wings||[])if(w.kind!=='ship'&&Array.isArray(w.dims))w.waiting=open.reduce((n,p)=>n+C.deckWaiting(p,w.dims),0);}catch(e){}
  return a;}
 function aviationSize(v){return num(Number.isFinite(v)?v:0,2);}
 // v21.2 The designer shows only room: what the ship's hangars and troop space can take. What it carries — craft,
@@ -7331,7 +7333,7 @@ function aviationPartHTML(p){
  if(!p||p.k!=='hangar')return '';
  /* extra review 2026-12-06: the figures are the worker's (S.decks) while they are of this design's latest state; until they arrive the floor is read here (it needs no hull) and the contact is shown as being worked out */
  const fresh=eng.statsGen>=eng.gen,d=fresh?S?.decks?.[p.id]:null;let f=d||null;if(!f)try{f=C.deckFloor(p);}catch(e){f=null;}const a=d?d.contact:null;
- return `<div class="pgroup blueprint-card aviation-part" data-fold-value="${f?'下面 '+num(f.area)+' m² · ':''}発艦口 ${ship.hatches.filter(h=>h.bay===p.id).length}"><h4>運用甲板</h4>${f?`<p>下面（滑走路） <b>${num(f.length,1)} × ${num(f.width,1)} m</b> · ${num(f.area)} m² · 高さ ${num(f.height,1)} m</p><p class="note">下面の広さで、発艦口のある甲板に発艦待機できる機体数が決まります（機体の間隔 ${C.STOW_GAP} m）。発艦できる機種は発艦口の大きさで決まります。</p>`:''}${a==null?'<p>格納区画との接触 <b>計算中…</b></p>':`<p>格納区画との接触 <b>${num(a)} m²</b>${a>0?` · 甲板へ上げる速さ 毎秒 ${num(a*C.K.launchOpen,2)} 機`:''}</p>`}<p class="note">機体をしまうのは格納区画（区画割）だけで、運用甲板は発艦待機の場所です。待機している機体を出し切ったあとは、格納区画がこの甲板に接している広さに応じた速さで次の機体が上がります。${a===0?'<b>いまは格納区画に接していません。</b>':''}</p>${ship.hatches.filter(h=>h.bay===p.id&&C.isSlidingHatch(ship,h)).map(aviationDoorHTML).join('')}${aviationSurfacesHTML(p)}</div>`;
+ return `<div class="pgroup blueprint-card aviation-part" data-fold-value="${f?'下面 '+num(f.area)+' m² · ':''}発艦口 ${ship.hatches.filter(h=>h.bay===p.id).length}"><h4>運用甲板</h4>${f?`<p>下面（滑走路） <b>${num(f.length,1)} × ${num(f.width,1)} m</b> · ${num(f.area)} m² · 高さ ${num(f.height,1)} m</p><p class="note">下面の広さで、発艦口のある甲板に発艦待機できる機体数が決まります（機体の間隔 ${C.STOW_GAP} m）。発艦できる機種は発艦口の大きさで決まります。</p>`:''}${a==null?(fresh&&S?.decks?'<p>格納区画との接触 <b>数に入っていません</b>（未配置か、ほかの部品と重なっています）</p>':'<p>格納区画との接触 <b>計算中…</b></p>'):`<p>格納区画との接触 <b>${num(a)} m²</b>${a>0?` · 甲板へ上げる速さ 毎秒 ${num(a*C.K.launchOpen,2)} 機`:''}</p>`}<p class="note">機体をしまうのは格納区画（区画割）だけで、運用甲板は発艦待機の場所です。待機している機体を出し切ったあとは、格納区画がこの甲板に接している広さに応じた速さで次の機体が上がります。${a===0?'<b>いまは格納区画に接していません。</b>':''}</p>${ship.hatches.filter(h=>h.bay===p.id&&C.isSlidingHatch(ship,h)).map(aviationDoorHTML).join('')}${aviationSurfacesHTML(p)}</div>`;
 }
 function aviationDoorHTML(h){
  const p=ship.parts.find(p=>p.id===h.bay);if(!p)return '';const active=!!C.openingBounds(ship,h),face=C.aviationSurfaceContacts(ship,p).find(q=>q.face===h.face)?.label||h.face;

@@ -54,6 +54,9 @@ test('in battle the craft go out from those standing ready, and the deck is fill
  /* physics re-review 2026-12-06: sliding doors close once nothing stands ready and nothing can come up, and stay closed */
  {const u=C.fleetUnit('doors','deck',{...prof(),...base,slidingHatches:1,hatchOpenSeconds:4,hatchCloseSeconds:4,deckReady:8,deckFeed:0},0);u.order={...u.order,type:'hold',fire:false,launch:true};const b=C.fleetBattle([u],true);let peak=0;for(let t=0;t<40;t+=.25){C.fleetTick(b,.25,{collide:false});peak=Math.max(peak,u.hatchOpen);}
   assert.ok(peak>.99,'the doors opened: '+peak);assert.ok(Math.abs(u.launched-8)<1e-6,'the 8 went out: '+u.launched);assert.equal(u.hatchTarget,0);assert.ok(u.hatchOpen<1e-6,'and the doors are shut again: '+u.hatchOpen);}
+ /* physics review 3: a deck too low for any craft to stand on (deckReady 0) with a feed never opens its doors */
+ {const u=C.fleetUnit('low','deck',{...prof(),...base,slidingHatches:1,hatchOpenSeconds:4,hatchCloseSeconds:4,deckReady:0,deckFeed:.5},0);u.order={...u.order,type:'hold',fire:false,launch:true};const b=C.fleetBattle([u],true);let peak=0;for(let t=0;t<40;t+=.25){C.fleetTick(b,.25,{collide:false});peak=Math.max(peak,u.hatchOpen);}
+  assert.equal(peak,0,'the doors stayed shut: '+peak);assert.equal(u.launched,0);}
  const old=C.fleetUnit('old','deck',{...prof(),...base,deckReady:undefined,deckFeed:undefined},0);old.order={...old.order,type:'hold',fire:false,launch:true};const b=C.fleetBattle([old],true);for(let t=0;t<20;t+=.25)C.fleetTick(b,.25,{collide:false});assert.ok(Math.abs(old.launched-40)<1e-6,'a profile without the figures launches as before');
 });
 
@@ -73,7 +76,10 @@ test('the warnings are judged by the design itself (a design carries no wings)',
  const none=C.newShip({L:600,W:200,H:120},'No deck');none.parts=[];none.fits=[];none.hatches=[];assert.equal(codes(none),'','no deck, no warning');
 });
 test('a turned deck\'s floor is its own length by width; whole rows are not cut down by the area',()=>{
- const {p}=mk([240,120,40]);const flat=C.deckFloor(p).area;p.yaw=Math.PI/4;assert.equal(C.deckFloor(p).area,flat);assert.equal(flat,28800);
+ const {p}=mk([240,120,40]);const flat=C.deckFloor(p).area;p.yaw=45/* degrees (physics review 3: the test turned it Math.PI/4 degrees) */;assert.equal(C.deckFloor(p).area,flat);assert.equal(flat,28800);
+ /* physics review 3: a tipped deck keeps its own floor and height (its bounds gave 81 m of height at 10° and about 256×256 m at 1° turned 45°) */
+ const ten=mk([240,120,40]).p;ten.surfaceNormal=[Math.sin(10*Math.PI/180),Math.cos(10*Math.PI/180),0];assert.ok(Math.abs(C.deckFloor(ten).height-40)<1e-6,'10°: '+C.deckFloor(ten).height);
+ const one=mk([240,120,40]).p;one.surfaceNormal=[Math.sin(Math.PI/180),Math.cos(Math.PI/180),0];one.yaw=45;assert.equal(C.deckFloor(one).area,28800);assert.equal(C.deckWaiting(one,[7.24,6.4,8.82]),364);
  assert.equal(C.deckWaiting(mk([22,22,20]).p,[10,10,3]),4,'10×10 m craft with the 2 m gap on 22×22 m: two rows of two');
 });
 test('crew quarters laid against the deck inside the hangar zone are not contact with the zone',()=>{
@@ -97,4 +103,20 @@ test('a hangar zone that lies against a deck with a mouth is connected through i
  for(const [x,on] of [[300,true],[380,true],[120,false]]){const {s,p}=carrier(x),S=C.computeStats(s),bay=S.aviation.bays.find(b=>b.id>=9e8);assert.ok(bay&&bay.capacity>10);assert.equal(!!bay.connected,on,'deck at '+x);assert.equal(S.deckContactArea>0,on);
   const d=S.decks[p.id];assert.ok(d&&d.open&&d.area===6000&&Math.abs(d.contact-S.deckContactArea)<1e-9);}
  assert.equal(C.FLEET_PROFILE_VERSION,57,'the profile carries new figures: its version is raised');
+});
+test('a copy mirrored below the plane gets no belly mouth; an old belly port with a sliding door keeps its door',()=>{
+ /* extra review 2026-12-06: vmirrorPart swapped top and bottom, so a deck with a top mouth gave its copy a new belly mouth */
+ const {s,p}=mk([100,60,12]);p.aviationSurfaces={top:'ray',bottom:'none'};assert.equal(C.vmirrorPart(p,s).aviationSurfaces.bottom,'none');
+ p.aviationSurfaces={top:'none',bottom:'ray'};assert.equal(C.vmirrorPart(p,s).aviationSurfaces.top,'ray','an older belly mouth comes to the copy\'s top');
+ const o=C.newShip({L:600,W:200,H:120},'Old door');o.parts=[];o.fits=[];o.hatches=[];const yb=C.sectionBase(o.hull,300).ybot;C.placePart(o,'hangar',[300,yb+6,0],30,{room:[100,60,12]},false);
+ const raw=JSON.parse(JSON.stringify(C.serialize(o))),q=raw.parts.find(x=>x.k==='hangar');delete q.aviationSurfaces;q.airPorts={bottom:{mode:'ray',door:true}};
+ const back=C.deserialize(raw),h=back.hatches.find(x=>x.face==='bottom');assert.ok(h&&C.isSlidingHatch(back,h),'the door is kept');
+ const again=C.deserialize(JSON.parse(JSON.stringify(C.serialize(back))));assert.ok(C.isSlidingHatch(again,again.hatches.find(x=>x.face==='bottom')));
+});
+test('two rows of the same craft stand in whole rows; different craft share the floor by area',()=>{
+ /* physics review 3: the split was judged by the number of rows, so the same craft in two rows lost places. 100×60 m floor, 32×29 m craft with the 2 m gap:
+    rows floor(102/34)×floor(62/31)=6; by area floor(6000/(34×31))=5 */
+ const {s,p}=carrier(300),w=(n,dims)=>({kind:'craft',dims,deployable:n,count:n,waiting:C.deckWaiting(p,dims)}),ready=wings=>C.deckReady(s,{aviation:{wings},decks:{[p.id]:{contact:0}}}).ready;
+ assert.equal(C.deckWaiting(p,[32,29,3]),6);assert.equal(ready([w(6,[32,29,3])]),6,'one row');assert.equal(ready([w(3,[32,29,3]),w(3,[32,29,3])]),6,'the same craft in two rows');
+ assert.equal(ready([w(3,[32,29,3]),w(3,[32,28,3])]),5,'two kinds share by area: 3, then floor((6000-3×34×31)/(34×30))=2');
 });

@@ -24,6 +24,8 @@ root.KS_EN={
  "機体をしまうのは格納区画（区画割）だけで、運用甲板は発艦待機の場所です。待機している機体を出し切ったあとは、格納区画がこの甲板に接している広さに応じた速さで次の機体が上がります。": "Craft are stored in hangar zones (Zones) only; the operations deck is where they stand ready. Once those standing ready have gone out, the next come up at a rate set by the area over which hangar zones lie against this deck.",
  "いまは格納区画に接していません。": "No hangar zone lies against it now.",
  "運用甲板を船体・外装の表面まで広げ、接触した面（上面・左右・前後）の方式を選びます。下面は滑走路なので開口にできません。腹側から出入りさせるには、船体の腹面を切り抜き、その凹みの壁に接した面を開口にします。開口は区画の位置と大きさに追従します。": "Extend the operations deck to the hull or outer surface and choose how each touching face (top, sides, fore, aft) opens. The lower face is the runway and cannot be opened. For craft to come and go from below, cut the hull's belly out and open the face that touches the wall of that recess. Openings follow the deck's position and size.",
+ "数に入っていません": "not counted",
+ "（未配置か、ほかの部品と重なっています）": " (not placed, or it overlaps another part)",
  "運用甲板を編集": "Edit operations deck",
  "運用甲板を設ける": "Add an operations deck",
  "腹面を切り抜いて発着口を開ける": "Cut the belly out and open a launch mouth",
