@@ -130,5 +130,6 @@ test('a locked AI task group fights or leaves by its odds (the ship, the fleet) 
   assert.ok(away,'no hyperdrive: it moves off');{delete s.f.gunWarn;s.w.time+=C.GUN_LOCK.markS*3;s.g.auto={type:'attack',target:s.L.id};assert.equal(s.act(),'leave','held past the lock');assert.equal(s.g.auto,away,'still on the way off');}
   assert.equal(s.w.sides[1].brain.fled.get(s.g.id).length,1,'counted as a break-off');
   s.w.time+=R.LOCK_ANSWER.holdS+1;delete s.f.gunWarn;assert.equal(s.act(),null,'then let go');
-  s.w.sides[1].brain.fled.set(s.g.id,[s.w.time,s.w.time]);s.f.gunWarn={from:s.L.id,at:s.w.time};assert.equal(s.act(),'fight','after enough break-offs this hour it stands');}
+  s.w.sides[1].brain.fled.set(s.g.id,[s.w.time,s.w.time]);s.f.gunWarn={from:s.L.id,at:s.w.time};assert.equal(s.act(),'fight','after enough break-offs this hour it stands');
+  const t=mk(1);t.g.lockAnswer={from:t.L.id,sys:'elsewhere',at:t.w.time,act:'leave',away:{type:'move'}};delete t.f.gunWarn;assert.equal(t.act(),null,'an answer made in another system is dropped');}
 });

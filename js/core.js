@@ -25715,12 +25715,13 @@ const LOCK_ANSWER = {need: {convoy: Infinity/* ★ a convoy never takes a fight 
 function lockMission(w, g) { const A = w.sides[g.side]?.brain; if (g.convoy) return 'convoy'; if (g.role === 'recon' || A?.scouts?.includes(g.id)) return 'recon'; if (g.role === 'raid' || A?.raiders?.includes(g.id)) return 'raid'; return 'battle'; }
 function lockResponse(w, sys, us, g, members) {
  let u = null, L = null;for (const m of members) { const x = m.gunWarn, y = x && w.time - x.at <= C.GUN_LOCK.markS ? w.units.get(x.from) : null; if (y && fighting(y) && y.side !== g.side && y.sys === sys) { u = m; L = y; break; } }
+ if (g.lockAnswer && g.lockAnswer.sys !== sys) g.lockAnswer = null/* physics review: an answer (and its way off) belongs to the system it was made in */;
  const prev = g.lockAnswer;if (!L) { if (prev && w.time - prev.at > (prev.act === 'leave' ? LOCK_ANSWER.holdS : C.GUN_LOCK.markS)) g.lockAnswer = null; if (g.lockAnswer?.away) g.auto = g.lockAnswer.away; return g.lockAnswer ? g.lockAnswer.act : null; }
  if (prev && (prev.from === L.id || prev.act === 'leave') && w.time - prev.at <= (prev.act === 'leave' ? LOCK_ANSWER.holdS : C.GUN_LOCK.markS)) { prev.at = w.time; if (prev.act === 'fight' && g.order.type === 'auto') g.auto = {type: 'attack', target: L.id}; else if (prev.away) g.auto = prev.away/* the way off is held while the lock lasts (the target pick above would turn it back) */; return prev.act; }
  const ours = us.filter(x => x.side === g.side && fighting(x)).reduce((n, x) => n + unitStrength(x), 0), theirs = Math.max(sensorsOn(w) ? seenStrength(w, g.side, us) : us.filter(x => x.side !== g.side && fighting(x)).reduce((n, x) => n + unitStrength(x), 0), unitStrength(L)/* the locking ship is known at least */);
  const P = aiPlan(w, g.side);let odds = theirs > 0 ? ours * aiQuality(w, g.side, P) / theirs : Infinity;if (members.length === 1) odds = Math.min(odds, unitStrength(u) / Math.max(1e-12, unitStrength(L)));
  const mission = lockMission(w, g), need = LOCK_ANSWER.need[mission] ?? (mission === 'raid' ? P.raidOdds : P.inferior);let act = odds >= need ? 'fight' : 'leave', away = null;
- const A = w.sides[g.side]?.brain, fled = A?.fled ? (A.fled.get(g.id) || []).filter(t => w.time - t < 3600) : [];if (act === 'leave' && fled.length >= P.stand && mission !== 'convoy') act = 'fight'/* it has broken off enough this hour: it stands */;
+ const A = w.sides[g.side]?.brain, fled = A?.fled ? (A.fled.get(g.id) || []).filter(t => w.time - t < 3600) : [];if (act === 'leave' && fled.length >= P.stand && mission !== 'convoy' && !(odds < P.overwhelm)) act = 'fight'/* it has broken off enough this hour: it stands, unless overwhelmed (as the battle break-off) */;
  if (act === 'leave') {
   if (!w.sides[g.side]?.ai) act = 'fight'/* a player's group left to itself does not run on its own: it answers the lock */;
   else { const safe = members.every(m => unitHyper(m) != null) ? safeSystem(w, g.side, sys) : null;
@@ -25728,7 +25729,7 @@ function lockResponse(w, sys, us, g, members) {
    if (safe != null && !g.spool && !g.transit && orderJump(w, g.id, safe).ok) event(w, `${g.name}：ロックされ離脱（${L.name}、戦力比 ${odds.toFixed(2)}）`, {side: g.side, ai: true});
    else { const c = members.reduce((a, m) => add(a, m.pos), [0, 0, 0]).map(v => v / members.length), d = norm([c[0] - L.pos[0], 0, c[2] - L.pos[2]]);g.auto = {type: 'move', point: [c[0] + d[0] * 40000, c[1], c[2] + d[2] * 40000], dir: d, evade: true}; away = g.auto; event(w, `${g.name}：ロックされ退避（${L.name}、戦力比 ${odds.toFixed(2)}）`, {side: g.side, ai: true}); } } }
  if (act === 'fight' && g.order.type === 'auto') g.auto = {type: 'attack', target: L.id};
- g.lockAnswer = {from: L.id, at: w.time, act, odds, mission, away};return act;
+ g.lockAnswer = {from: L.id, sys, at: w.time, act, odds, mission, away};return act;
 }
 function groupOrder(w, g) {
  if (!g) return {type: 'hold'};const o = g.order.type === 'auto' ? (g.auto || {type: 'hold'}) : g.order;
