@@ -169,6 +169,14 @@ test('physics review 2026-12-06 (stage 2b): a wrecked gun does not charge; a ful
  assert.equal(C.shieldFieldSignatureW({...open,p:{...u.p,shieldDissipationW:184034}}),f,'a dissipation rating on the profile does not change it');
  const halfF=C.shieldFieldSignatureW({...open,mods:M.map((m,i)=>m.k==='shield'?.5:1)});assert.ok(Math.abs(halfF-f/2)<=f*1e-9,'generators half damaged: half');
  assert.equal(C.shieldFieldSignatureW({...open,mods:M.map((m,i)=>m.k==='shield'?0:1)}),0,'generators wrecked: no field shows');
+ /* third physics review 2026-12-06: the even damage above gives half whatever the shares are, so it does not test the split. One generator alone wrecked, and one alone
+    cut from its power, each take away exactly that generator's share of the rated input; a share that is not a number counts as nothing and leaves the result finite. */
+ {const wt=i=>Math.max(0,M[i].share??M[i].size??1),tot=sh.reduce((n,i)=>n+wt(i),0),k=sh[0],want=f*(1-wt(k)/tot);
+  const one=C.shieldFieldSignatureW({...open,mods:M.map((m,i)=>i===k?0:1)});assert.ok(Math.abs(one-want)<=f*1e-9,`one generator wrecked: ${one} against ${want}`);
+  const cut=C.shieldFieldSignatureW({...open,p:{...u.p,modules:M.map((m,i)=>i===k?{...m,powerConnected:false}:m)}});assert.ok(Math.abs(cut-want)<=f*1e-9,`one generator without power: ${cut} against ${want}`);
+  const nan=C.shieldFieldSignatureW({...open,p:{...u.p,modules:M.map((m,i)=>i===k?{...m,share:NaN}:m)}});assert.ok(Number.isFinite(nan)&&nan>=0&&nan<=f*(1+1e-9),`a share that is not a number: ${nan}`);
+  const nanD=C.shieldFieldSignatureW({...open,mods:M.map((m,i)=>i===k?NaN:1)});assert.ok(Math.abs(nanD-want)<=f*1e-9,`a damage figure that is not a number counts as wrecked: ${nanD}`);
+  console.log(`# field: whole ${f} one-wrecked ${one} generators ${sh.length}`);}
  /* a flown ship carries no old judgment */
  u.readied=true;u.manual=true;R.tick(w,.25);assert.ok(!u.readied,'manual: the flag is cleared');
 });

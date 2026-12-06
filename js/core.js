@@ -16918,7 +16918,7 @@ function shieldStowMode(u){const m=u?.order?.stow;return m==='stow'||m==='deploy
 /* physics review 2026-12-06: while a stowed ship is still coming round, it plans the speed it would deployed (the old "at least 8% of full speed" would be 8% of what the wake allows — kilometres a second along the bow, away from where it is going); what the wake adds comes in as the bow nears the course (from 45 degrees off). speed = planned x k, k = max(floor, cos err). */
 function stowedTurnSpeed(u,speed,k,cosErr,fixed){if(fixed||!shieldStowed(u)||!(k>0))return speed;const base=speed/k,dep=Math.min(base,u.p.maxSpeed||0);return dep*k+(base-dep)*k*clamp((cosErr-Math.SQRT1_2)/(1-Math.SQRT1_2),0,1);}
 /* 2026-12-06 (user「シールド展開や武装のチャージ開始は巨大なシグネクチャとなる」): what a ship at combat readiness radiates, W of EM.
-   A deployed field: the shield plant's rated processing power (★ all of it, SHIELD_STOW.fieldEm). Guns charging (its fleet has
+   A deployed field: the shield plant's rated input, grid.Ds (★ all of it, SHIELD_STOW.fieldEm). Guns charging (its fleet has
    judged it is entering combat, and the ship is not holding its fire): the guns' feed power (★ all of it, SHIELD_STOW.gunEm).
    Craft, ships out of action and stowed fields add nothing. */
 function shieldFieldSignatureW(u){
@@ -16927,7 +16927,7 @@ function shieldFieldSignatureW(u){
     reaches it. Not what it draws this second (a full field at rest draws nothing and would not show), and not shieldDissipationW (how fast the transient store empties:
     another quantity, some twenty orders smaller on the Mandator II reference). A profile without generator modules shows Ds × whether the shield bus has power. */
  const Ds=Math.max(0,u.p.grid?.Ds||0),M=u.p.modules||[],rows=M.map((m,i)=>({m,i})).filter(({m})=>m.k==='shield');let W=0;
- if(rows.length){const weights=rows.reduce((n,{m})=>n+Math.max(0,m.share??m.size??1),0);for(const {m,i} of rows)W+=Ds*Math.max(0,m.share??m.size??1)/Math.max(1e-30,weights)*clamp(u.mods?.[i]??1,0,1)*powerFactor(u,'shield',i);W=Math.min(Ds,W);}
+ if(rows.length){/* third physics review 2026-12-06: a share or a damage figure that is not a number counts as nothing (a NaN here would zero the ship's whole EM band in unitSig) */const wt=m=>{const x=m.share??m.size??1;return Number.isFinite(x)?Math.max(0,x):0;},dmg=i=>{const x=u.mods?.[i]??1;return Number.isFinite(x)?clamp(x,0,1):0;},weights=rows.reduce((n,{m})=>n+wt(m),0);for(const {m,i} of rows)W+=Ds*wt(m)/Math.max(1e-30,weights)*dmg(i)*powerFactor(u,'shield',i);W=Math.min(Ds,W);}
  else W=Ds*powerFactor(u,'shield');
  return W*SHIELD_STOW.fieldEm;
 }
