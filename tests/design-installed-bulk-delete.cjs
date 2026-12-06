@@ -12,6 +12,7 @@ function fixture(){
  ship.links=[{kind:'power',from:'p2',to:'p4'},{kind:'power',from:'p1',to:'p4'}];
  st.sel={list:'parts',id:2};st.multi={parts:new Set([2,4]),fits:new Set()};st.mirror=false;st.vmirror=false;
  function editListHTML(){return '<button data-edpick="parts:4">Keep existing rows</button>';}
+ function zoneListHTML(){return '';}/* 2026-12-06: the placed list also shows the zones (user「区画が内装に出てこないのは何故？」); this test is about the part rows */
  `);
  for(const name of ['designEntityEditable','designUIRemoveTypes','designUIBulkRemoveHTML','designUIRemoveType','designUIReadPanel','editorRemovalIds','editorRemovedIds','editorRemoveParts','edPrune','selN','selFind','multiLinked','selExpand','selSync','xfReset'])r.run(fn(name));
  return r;

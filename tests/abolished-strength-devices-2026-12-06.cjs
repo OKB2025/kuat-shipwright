@@ -90,3 +90,11 @@ test('a stand-in is not a module of the battle: nothing to hit, no mass taken fr
  const s=C.deserialize(saved([{id:7,k:'inertial',c:[150,0,0],d:20,length:40,dir:[1,0,0]},{id:8,k:'integrity',c:[100,0,0],d:20,room:[30,20,16]}])),S=C.computeStats(s),M=C.fleetModules(s,S);
  assert.ok(M.length>0);assert.ok(!M.some(m=>/廃止部品/.test(m.name||'')),JSON.stringify(M.map(m=>m.name)));
 });
+
+// Physics review 2026-12-06: the check must be made on a design that really thrusts (0 === 0 proves nothing).
+test('a design with a working engine accelerates by its thrust alone, in the design figures and in the propulsion profile',()=>{
+ const {soloTrialDesign}=require('./helpers/solo-trial-design.cjs'),s=C.deserialize(JSON.parse(JSON.stringify(C.serialize(soloTrialDesign(C)))));C.syncCompartments(s);
+ const S=C.computeStats(s),P=C.propulsionProfile(s,S);assert.ok(S.aThrust>100,'thrusting: '+S.aThrust);near(S.aEff,S.aThrust,'aEff');assert.equal(S.structLimited,false);
+ near(P.inertialFactor,1,'factor');assert.equal(P.structuralAccelerationLimitMps2,1e9);near(P.accelerationLimitMps2,P.ratedAccelMps2,'limit');assert.ok(P.ratedAccelMps2>100);
+ // (the profile's rated thrust is the engines' rating; the design figure is what the plant can feed: 4,555 against 1,657 m/s² here, the same on main before this change)
+});
