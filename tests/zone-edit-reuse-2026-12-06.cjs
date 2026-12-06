@@ -15,12 +15,19 @@ function same(a,b){const ha=C.habitationSpace(a),hb=C.habitationSpace(b);assert.
  const fa=fit(a),fb=fit(b);assert.equal(fa.length,fb.length);fa.forEach((z,i)=>{assert.equal(z.id,fb[i].id);assert.equal(z.volume,fb[i].volume);assert.deepEqual([...z.tris],[...fb[i].tris]);});
  assert.equal(JSON.stringify(C.zoneReport(a).total),JSON.stringify(C.zoneReport(b).total));}
 test('moving or deleting equipment keeps the inside grid and the skin, and equals a fresh computation',()=>{
- const s=mk();fit(s);const inside=s._habitationInside,skin=s._zoneSkin;assert.ok(inside&&skin,'both are kept after the first picture');
- s.parts.find(p=>p.id===1).c=[60,40,0];same(s,fresh(s));assert.equal(s._habitationInside,inside,'the inside grid is reused');assert.equal(s._zoneSkin,skin,'the skin is reused');
- s.parts=s.parts.filter(p=>p.id!==2);same(s,fresh(s));assert.equal(s._habitationInside,inside);assert.equal(s._zoneSkin,skin);
+ const s=mk();fit(s);const inside=C.zoneReuseState(s).inside,skin=C.zoneReuseState(s).skin;assert.ok(inside&&skin,'both are kept after the first picture');
+ s.parts.find(p=>p.id===1).c=[60,40,0];same(s,fresh(s));assert.equal(C.zoneReuseState(s).inside,inside,'the inside grid is reused');assert.equal(C.zoneReuseState(s).skin,skin,'the skin is reused');
+ s.parts=s.parts.filter(p=>p.id!==2);same(s,fresh(s));assert.equal(C.zoneReuseState(s).inside,inside);assert.equal(C.zoneReuseState(s).skin,skin);
 });
 test('a structure edit or a partition move is not served from the kept results',()=>{
- const s=mk();fit(s);const inside=s._habitationInside,skin=s._zoneSkin;
- s.parts.find(p=>p.id===3).c=[150,90,10];same(s,fresh(s));assert.notEqual(s._habitationInside,inside);assert.notEqual(s._zoneSkin,skin);
- const skin2=s._zoneSkin,cut=s.zones.root.id;assert.ok(C.zoneMove(s,cut,140).ok);same(s,fresh(s));assert.notEqual(s._zoneSkin,skin2);
+ const s=mk();fit(s);const inside=C.zoneReuseState(s).inside,skin=C.zoneReuseState(s).skin;
+ s.parts.find(p=>p.id===3).c=[150,90,10];same(s,fresh(s));assert.notEqual(C.zoneReuseState(s).inside,inside);assert.notEqual(C.zoneReuseState(s).skin,skin);
+ const skin2=C.zoneReuseState(s).skin,cut=s.zones.root.id;assert.ok(C.zoneMove(s,cut,140).ok);same(s,fresh(s));assert.notEqual(C.zoneReuseState(s).skin,skin2);
+});
+test('a picture made in slices that go on without re-measuring (sameDesign) equals one made at once',()=>{
+ const a=mk(),b=mk();let r=C.zoneSolidsFitted(a,-1),n=1;while(!r){r=C.zoneSolidsFitted(a,-1,{sameDesign:true});n++;}assert.ok(n>3,'it took several slices');
+ const w=C.zoneSolidsFitted(b);assert.equal(r.length,w.length);r.forEach((z,i)=>assert.deepEqual([...z.tris],[...w[i].tris]));
+ // an edit between slices is seen by a call without sameDesign (the editor passes sameDesign only while its edit counter is unchanged)
+ const c=mk();assert.equal(C.zoneSolidsFitted(c,-1),null);c.parts.find(p=>p.id===3).c=[150,90,10];let q=C.zoneSolidsFitted(c,-1);while(!q)q=C.zoneSolidsFitted(c,-1,{sameDesign:true});
+ const d=fresh(c);same(c,d);
 });
