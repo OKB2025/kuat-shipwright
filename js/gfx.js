@@ -1779,17 +1779,20 @@ class Renderer {
          storage zones were opaque. */
       this.drawGlow(m);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+      /* 2026-12-06 browser check: nothing writes depth, so what is drawn last lies on top. The hull, then the zones, then the parts, so a
+         part keeps its kind's colour; before, the crew zones (drawn last over the whole interior) washed every part blue. */
+      this.drawMesh('hull', m, 0.13, 0.25); this.drawMesh('struct', m, 0.16, 0.25); this.drawMesh('plate', m, 0.16, 0.25);this.drawMesh('refHull',m,.13,0);this.drawMesh('refStruct',m,.16,0);this.drawMesh('refHatches',m,.3,0);
+      for(const name of ['surfaceArmor','surfaceDevices','surfaceDetail'])this.drawMesh(name,m,.22,0);
+      /* the crew zone fills the rest of the interior, fainter than the other zones */this.drawMesh('zoneCrew', m, XRAY_CREW_ALPHA, 0.55);
       this.drawMesh('zoneFill', m, XRAY_ZONE_ALPHA, 0.25);
       for (const n of solids) this.drawMesh(n, m, XRAY_PART_ALPHA);
       this.drawMesh('plant',m,XRAY_PART_ALPHA);this.drawMesh('refPlant',m,XRAY_PART_ALPHA);this.drawMesh('interior',m,XRAY_PART_ALPHA);this.drawMesh('preview',m,XRAY_PART_ALPHA);this.drawMesh('previewRef',m,XRAY_PART_ALPHA,0);
       gl.disable(gl.CULL_FACE); this.drawMesh('fits', m, XRAY_PART_ALPHA);this.drawMesh('refFits', m, XRAY_PART_ALPHA);this.drawMesh('previewFits',m,XRAY_PART_ALPHA);this.drawMesh('previewRefFits',m,XRAY_PART_ALPHA,0);
       gl.enable(gl.CULL_FACE);
-      this.drawMesh('hull', m, 0.13, 0.25); this.drawMesh('struct', m, 0.16, 0.25); this.drawMesh('plate', m, 0.16, 0.25);this.drawMesh('refHull',m,.13,0);this.drawMesh('refStruct',m,.16,0);this.drawMesh('refHatches',m,.3,0);
-      for(const name of ['surfaceArmor','surfaceDevices','surfaceDetail'])this.drawMesh(name,m,.22,0);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2);
       this.drawMesh('hatchOpen', m, 0.45);
       gl.disable(gl.POLYGON_OFFSET_FILL);
-      /* the crew zone fills the rest of the interior, fainter than the other zones */this.drawMesh('zoneCrew', m, 0.16, 0.55);this.drawMesh('zonePick', m, 0.42, 0.55);
+      this.drawMesh('zonePick', m, 0.42, 0.55);
       this.drawRays(m, ['hatchRay'], 0.8);
     } else {
       const cut = opt.mode === 'cut';
@@ -4044,7 +4047,7 @@ Renderer.prototype.drawFleet=function(m,opt){
 // 2026-12-06 the interior zones as the solids they are (C.zoneSolids): each zone in its kind's colour, the picked one
 // lighter. Drawn translucent inside the see-through hull, so the parts standing in a zone show through it.
 // 2026-12-06 how see-through the parts and the hangar/storage zones are in the see-through view (the crew zone is fainter, 0.16).
-const XRAY_PART_ALPHA=.55,XRAY_ZONE_ALPHA=.32;
+const XRAY_PART_ALPHA=.62,XRAY_ZONE_ALPHA=.32,XRAY_CREW_ALPHA=.08/* 2026-12-06 browser check: was .16 drawn on top; many crew zones overlap on screen */;
 function meshZones(solids,kinds,picked=null){
  // The crew zone is everything not given another use: it goes in its own, fainter mesh, so the others and the parts stand out.
  // 2026-12-06 (user「乗員区画以外を透明ではない普通の区画として描く形」): `other` holds the zones that are not crew zones; it was drawn
@@ -4141,9 +4144,11 @@ class CompatRenderer {
   else {
    const clip=opt.mode==='cut'?opt.clip:null,translucent=new Set(['hull','struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refHull','refStruct','refHatches','hatchOpen','hatchRay']);
    if(opt.mode==='xray'){
-    /* 2026-12-06 the parts and zones are see-through here too (alpha below .99 writes no depth) */this.rasterMesh(this.meshes.zoneFill?.geo,'zoneFill',XRAY_ZONE_ALPHA,null);
-    for(const name of [...external.filter(n=>!translucent.has(n)),...inside])this.rasterMesh(this.meshes[name]?.geo,name,XRAY_PART_ALPHA,clip);
+    /* 2026-12-06 the parts and zones are see-through here too (alpha below .99 writes no depth); as in the WebGL path the hull goes first and
+       the parts last, so the parts keep their kind's colour on top */
     for(const name of external.filter(n=>translucent.has(n)))this.rasterMesh(this.meshes[name]?.geo,name,.20,clip);
+    this.rasterMesh(this.meshes.zoneFill?.geo,'zoneFill',XRAY_ZONE_ALPHA,null);
+    for(const name of [...external.filter(n=>!translucent.has(n)),...inside])this.rasterMesh(this.meshes[name]?.geo,name,XRAY_PART_ALPHA,clip);
    }else for(const name of [...external,...(opt.mode==='cut'?inside:[])])this.rasterMesh(this.meshes[name]?.geo,name,name==='hatchRay'?.5:1,clip);
    if(opt.mode==='xray'){this.rasterMesh(this.meshes.zoneCrew?.geo,'zoneCrew',.16,null);this.rasterMesh(this.meshes.zonePick?.geo,'zonePick',.42,null);}
    this.rasterMesh(this.meshes.cutter?.geo,'cutter',.28,null);
