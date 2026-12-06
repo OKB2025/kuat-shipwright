@@ -1,5 +1,6 @@
-/* 2026-12-06 new zone model (user: an undivided design is one empty zone, 「空き区画のまま」): with no crew zone a ship carries no crew
-   and cannot fight, so the fixture ships below get a crew zone over the whole interior (crewZone), which is what an undivided design was before. */
+/* 2026-12-06 new zone model (user: an undivided design is one empty zone, 「空き区画のまま」): with no crew zone a design has no living
+   space and no life support from it, so the fixture ships below get a crew zone over the whole interior (crewZone), which is what an undivided design
+   was before. (Later the same day the needed crew was made to be aboard in battle anyway; these fixtures still need the living space.) */
 // A shot that gets through surface armour is recorded for the battle X-ray
 // replay (u.hitLog, read by hitcamDraw / voyHitText in js/app.js) and handed
 // to ctx.hit, the same as a penetration of the box armour zones. Before this,

@@ -1,5 +1,6 @@
-/* 2026-12-06 new zone model (user: an undivided design is one empty zone, 「空き区画のまま」): with no crew zone a ship carries no crew
-   and cannot fight, so the fixture ships below get a crew zone over the whole interior (crewZone), which is what an undivided design was before. */
+/* 2026-12-06 new zone model (user: an undivided design is one empty zone, 「空き区画のまま」): with no crew zone a design has no living
+   space and no life support from it, so the fixture ships below get a crew zone over the whole interior (crewZone), which is what an undivided design
+   was before. (Later the same day the needed crew was made to be aboard in battle anyway; these fixtures still need the living space.) */
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console});
 for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js']){let source=fs.readFileSync(path.join(root,file),'utf8');if(file==='js/core.js'){const hook=/^return \{(?=[^\n]*\bCAMPAIGN_FORMAT\b)/gm;assert.equal([...source.matchAll(hook)].length,1,'the private Rts test-export hook must match exactly one return object');source=source.replace(hook,'return {shipRole,');}vm.runInContext(source,context,{filename:file});}

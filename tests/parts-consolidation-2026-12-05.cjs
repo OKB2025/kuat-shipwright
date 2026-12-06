@@ -6,7 +6,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),{test}=requ
 const {C,R}=require('../scripts/update-ship-examples.cjs').loadRuntime(process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'));
 const plain=x=>JSON.parse(JSON.stringify(x))/* the runtime's objects come from another realm */,near=(a,b,rel=1e-9,msg)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*rel,msg||`${a} != ${b}`);
 /* 2026-12-06 new zone model (user「空き区画のまま」: an undivided design is one empty zone, no crew): plainShip's interior is one crew zone, as an
-   undivided design was before, so these ships keep their crew and life support (the gas and gun rules are what is tested). */
+   undivided design was before, so these ships keep their living space and life support (the gas and gun rules are what is tested). */
 const plainShip=(parts,fits=[])=>{const s=C.newShip({L:400,W:120,H:60},'Consolidation');s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};s.parts=parts;s.fits=fits;s.nextId=100;return s;};
 
 test('hypermatter and laser gas carry the Sheet energy density, and the three reactor densities are the ones given',()=>{

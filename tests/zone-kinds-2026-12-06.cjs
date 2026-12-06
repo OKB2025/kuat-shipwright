@@ -47,10 +47,16 @@ test('an undivided design, two empty zones and one crew zone weigh the same',()=
  const a=mk(),b=mk();C.zoneSplit(b,1,0,150);const c=mk();c.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const d=mk();const r=C.zoneSplit(d,1,0,150);C.zoneSetKind(d,r.ids[1],'crew');
  const m=C.computeStats(a).mass;for(const [s,name] of [[b,'two empty'],[c,'crew'],[d,'empty and crew']])near(C.computeStats(s).mass,m,1e-9,name);
 });
-// Physics re-review (2026-12-06): with no crew zone a ship has no crew; it is out of action from the first step of a battle, not only once it is hit.
-test('a ship with no crew zone is out of action from the first step of a fleet battle; with a crew zone it is not',()=>{
- const unit=crew=>{const s=mk();if(crew)s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const P=JSON.parse(JSON.stringify(C.fleetProfile(C.computeStats(s),'z',s)));delete P.grid;delete P.energyModel;
-  const u=C.fleetUnit('z','z',P,0);u.order={...u.order,type:'hold',fire:false};const b=C.fleetBattle([u],true);C.fleetTick(b,.25,{collide:false});return {u,b};};
- const a=unit(false);assert.equal(a.u.out,'乗員不足');assert.ok(a.b.events.some(e=>/戦闘不能（乗員不足）/.test(e.text)));
- const c=unit(true);assert.ok(!c.u.out,'a crew zone gives the crew: '+c.u.out);
+// 2026-12-06 (user「ダメージモデル上は各区画に必要乗員数が乗る形」, then「乗員区画にも乗員を置く」): in battle every part carries the crew it needs,
+// whatever the living space; a crew zone is a compartment of its own (quarters) where a hit kills crew off duty. A ship with no crew zone fights
+// with its full crew and has no quarters to lose; with one it has quarters modules.
+test('in battle the needed crew is aboard with or without a crew zone; only a crew zone gives quarters compartments',()=>{
+ const unit=crew=>{const s=mk();if(crew)s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const S=C.computeStats(s),P=JSON.parse(JSON.stringify(C.fleetProfile(S,'z',s)));delete P.grid;delete P.energyModel;
+  const u=C.fleetUnit('z','z',P,0);u.order={...u.order,type:'hold',fire:false};const b=C.fleetBattle([u],true);C.fleetTick(b,.25,{collide:false});return {u,S,P};};
+ const a=unit(false),c=unit(true);
+ assert.ok(a.S.crew>0&&a.S.crewCapacity===0,'no living space, crew needed '+a.S.crew);
+ assert.equal(a.P.crewMax,a.S.crew,'the needed crew is aboard');assert.ok(!a.u.out,'it fights: '+a.u.out);assert.ok(Math.abs(a.u.crew-a.S.crew)<1e-9);
+ assert.equal(a.P.modules.filter(m=>m.k==='quarters').length,0,'no crew zone, no quarters');assert.ok(c.P.modules.some(m=>m.k==='quarters'),'a crew zone is a quarters compartment');
+ assert.equal(c.P.crewMax,c.S.crew);assert.ok(!c.u.out);
+ assert.equal(a.S.warnings.find(w=>w.code==='habitation')?.lv,'warn','the living-space warning no longer says the ship cannot fight');
 });
