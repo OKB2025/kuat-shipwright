@@ -37,8 +37,10 @@ test('the feed from storage to the deck follows the area over which the hangar z
     with the 70 m wide cut really ahead of the deck, the area read before the pass (1,800 m²) and after it (1,791 m²) differ by the half metre the cut takes off the deck's fore end,
     and the design's figure is the one after the pass. */
  const {s,p}=carrier(),S=C.computeStats(s),a=C.deckContact(s,p);
- /* the deck is x 250..350; the zone is x > 330: the deck's last 20 m lies in it — top 20×60, two sides 20×12, the fore face 60×12 (the floor is the ship's skin): 2,400 m², sampled on the interior grid's cells */
- assert.ok(a>2400*.6&&a<2400*1.15,'about 2,400 m²: '+a);assert.ok(Math.abs(S.deckContactArea-a)<1e-6);assert.ok(Math.abs(S.deckFeed-a*C.K.launchOpen)<1e-9,'as through an open mouth of that area');
+ /* the deck is x 250..350; the zone is x > 330: the deck's last 20 m lies in it — top 20×60 and two sides 20×12 = 1,680 m² (the floor is the ship's skin; the fore face looks into the cut,
+    its mouth, and is not counted). Sampled on the interior grid's cells (three 7.1 m bands of the deck's fourteen): 1,791 m².
+    2026-12-06 expectation changed (physics review): the range was 1,440–2,760 around a 2,400 m² that counted the fore face, and passed whether that face was counted or not. */
+ assert.ok(a>1680*.98&&a<1800,'about 1,680 m², not more than the grid\'s 1,791: '+a);assert.ok(Math.abs(S.deckContactArea-a)<1e-6);assert.ok(Math.abs(S.deckFeed-a*C.K.launchOpen)<1e-9,'as through an open mouth of that area');
  const far=carrier(120),b=C.deckContact(far.s,far.p);assert.equal(b,0,'a deck that does not touch the zone gets nothing from it');assert.ok(C.computeStats(far.s).deckFeed===0);
  const deep=carrier(380),c=C.deckContact(deep.s,deep.p);assert.ok(c>a*1.5,'a deck wholly inside the zone touches it over more area: '+c+' against '+a);
  console.log(`# contact straddling ${a.toFixed(0)} m², inside ${c.toFixed(0)} m², feed ${S.deckFeed.toFixed(3)} craft/s`);
@@ -58,4 +60,22 @@ test('no new opening on the deck\'s lower face; one an older design has stays an
  const old=C.openBay(s,p,'bottom','ray');assert.ok(old&&s.hatches.length===1&&C.aviationHatchActive(s,old),'an older design\'s belly mouth still works');
  const back=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));assert.equal(back.hatches.filter(h=>h.face==='bottom').length,1,'and survives saving');
  C.setAviationSurfaceMode(s,p,'bottom','none');assert.equal(s.hatches.length,0,'it can be taken away');
+});
+
+/* physics and regression reviews 2026-12-06 */
+test('the warnings are judged by the design itself (a design carries no wings)',()=>{
+ const codes=s=>C.computeStats(s).warnings.map(w=>w.code).filter(c=>/^deck-/.test(c||'')).join();
+ assert.equal(codes(mk([100,60,12]).s),'deck-storage','a deck and no hangar zone');
+ assert.equal(codes(carrier(120).s),'deck-feed','a mouth, a hangar zone, and no contact');assert.equal(codes(carrier(300).s),'','a deck fed by its zone');
+ const none=C.newShip({L:600,W:200,H:120},'No deck');none.parts=[];none.fits=[];none.hatches=[];assert.equal(codes(none),'','no deck, no warning');
+});
+test('a turned deck\'s floor is its own length by width; whole rows are not cut down by the area',()=>{
+ const {p}=mk([240,120,40]);const flat=C.deckFloor(p).area;p.yaw=Math.PI/4;assert.equal(C.deckFloor(p).area,flat);assert.equal(flat,28800);
+ assert.equal(C.deckWaiting(mk([22,22,20]).p,[10,10,3]),4,'10×10 m craft with the 2 m gap on 22×22 m: two rows of two');
+});
+/* A part laid in a hangar zone gives its place to the zone (zoneHeld: reactor and cargo block tried, deck6.cjs), so a cell filled by another part does not arise there by placing parts;
+   the rule that only the zone's own free cells count (not the crew's quarters, not filled cells) has no test of its own. */
+test('a design without an operations deck carries no deck figures in its profile and launches as before',()=>{
+ const s=C.newShip({L:600,W:200,H:120},'No deck');s.parts=[];s.fits=[];s.hatches=[];const S=C.computeStats(s),P=C.fleetProfile(S,'none',s);assert.equal(S.deckCount,0);assert.ok(!('deckReady' in P));
+ const D=C.fleetProfile(C.computeStats(carrier().s),'deck',carrier().s);assert.ok(Number.isFinite(D.deckReady)&&Array.isArray(D.deckFloors)&&D.deckFloors.length===1);
 });

@@ -7337,7 +7337,7 @@ function aviationDoorHTML(h){
 // Saved designs need their outer dimensions once: hull and structures, from the save.
 // v21.2 Ships and aircraft are embarked in one list: every row's type list (and the add control) offers the craft
 // types, the craft of the player's design and the ships that fit a storage bay whole.
-function bayText(p,a){const b=a.bays.find(x=>x.id===p.id),info=S?.info?.[p.id],doors=info?.doors||[];return `${C.AVIATION_ROLES[p.airRole||'mixed']||''} · 内寸 ${dimsText(C.roomShape(p).s)} · ${b?`容量 ${aviationSize(b.capacity)}・空き ${aviationSize(Math.max(0,b.sizeLeft))} サイズ`:'格納容量なし'} · ${info?.acc?`出入口 ${doors.length?doors.map(o=>dimsText(o)).join('・'):'—'}`:'ハッチにつながっていません'}`;}
+function bayText(p,a){const b=a.bays.find(x=>x.id===p.id),info=S?.info?.[p.id],doors=info?.doors||[];/* 2026-12-06 the operations deck stores nothing: its line does not speak of a use or a capacity */if(p.k==='hangar'&&!p._zone)return `運用甲板 · 内寸 ${dimsText(C.roomShape(p).s)} · 格納なし（発艦待機の場所） · ${info?.acc?`出入口 ${doors.length?doors.map(o=>dimsText(o)).join('・'):'—'}`:'ハッチにつながっていません'}`;return `${C.AVIATION_ROLES[p.airRole||'mixed']||''} · 内寸 ${dimsText(C.roomShape(p).s)} · ${b?`容量 ${aviationSize(b.capacity)}・空き ${aviationSize(Math.max(0,b.sizeLeft))} サイズ`:'格納容量なし'} · ${info?.acc?`出入口 ${doors.length?doors.map(o=>dimsText(o)).join('・'):'—'}`:'ハッチにつながっていません'}`;}
 // ---------- ground forces ----------
 function groundNumbers(){return S?.ground||C.groundStatus(ship,S);}
 // The troop space is shared: soldiers take a person's volume, stored droids DROID_STORE_M3.
