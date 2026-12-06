@@ -28,6 +28,10 @@ function design(counts = [{kind: 'monCal34', count: 100}]) {
      This hull has no bridge or fire-control room, so its 50-gun rows fell outside the count and stopped firing at 4 km. The record is taken off so the
      marks decide again, as for a profile made before G-5; the recount itself is tested in tests/fire-control-battle.cjs. */
   delete profile.fireControlSlots; delete profile.fireControlOrder;
+  /* 2026-12-06 fixture changed (user「ロック可能なのはチャンネル枠数」, docs/gun-control-lock-2026-12-06.md): a gun lock now takes a tracking slot. This hull has
+     no tracking sensor (0 slots), so its directed rows could not lock and fell silent at 4 km. One ISD-72x-sized dome is added to the profile, as
+     tests/fleet-missiles-arrive.cjs does. */
+  profile.modules = [...profile.modules, {k: 'sensor', name: 'ISD-72x-sized dome (test fixture)', size: 31527, trackVol: 30340, share: 1, at: .5, domain: 'main'}];
   return {ship, stats, profile};
 }
 let small, large, mixed;

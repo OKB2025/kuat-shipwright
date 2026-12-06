@@ -6,7 +6,10 @@
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
 // A real design (an old saved one; the game has no example ships since 2026-12-05).
-let made=null;const design=()=>{if(made)return made;const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/nebulonb.json.gz')))),ship=C.deserialize(raw.design||raw),S=C.computeStats(ship);return made={S,profile:C.fleetProfile(S,'nebulonb',ship)};};
+let made=null;const design=()=>{if(made)return made;const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/nebulonb.json.gz')))),ship=C.deserialize(raw.design||raw),S=C.computeStats(ship),profile=C.fleetProfile(S,'nebulonb',ship);
+ /* 2026-12-06 fixture changed (user「ロック可能なのはチャンネル枠数」, docs/gun-control-lock-2026-12-06.md): a gun lock now takes a tracking slot, and this old
+    design has no tracking sensor (0 slots), so it could not lock at all. One ISD-72x-sized dome is added to its profile, as tests/fleet-missiles-arrive.cjs does (6 slots). */
+ profile.modules=[...profile.modules,{k:'sensor',name:'ISD-72x-sized dome (test fixture)',size:31527,trackVol:30340,share:1,at:.5,domain:'main'}];return made={S,profile};};
 const unit=(id,team=0)=>C.fleetUnit(id,'nebulonb',design().profile,team);
 const mounts=u=>u.p.surface.mounts;
 test('a directed gun fires past eye range only with its lock held; within eye range, and an undirected gun within it, without one',()=>{
@@ -87,4 +90,39 @@ test('the prospect counts a directed gun only at a target the ship may lock, whi
  assert.equal(C.withGunProspect(()=>false,()=>C.mountFireGate(u,t,dir,far,true)),0,'a target it may not lock: not counted');
  assert.equal(C.withGunProspect(x=>x===t,()=>C.mountFireGate(u,t,dir,far,true)),1,'one it may lock: counted');
  assert.equal(C.mountFireGate(u,t,dir,far,true),1,'the rule ends with the call');
+});
+
+// 2026-12-06 user「ロック可能なのはチャンネル枠数、敵として識別可能なのは枠数の2倍」「（ロックされた側は）艦、艦隊の戦力と規模、任務による」.
+const dome=v=>({k:'sensor',name:'dome (test fixture)',size:v*1.04,trackVol:v,share:1,at:.5,domain:'main'});
+const bare=()=>{const p=JSON.parse(JSON.stringify(design().profile));p.modules=p.modules.filter(m=>!(m.trackVol>0));return p;};
+test('a gun lock takes a tracking slot: none without one, none while anti-air work holds them all; it comes before the radar missiles',()=>{
+ const t=unit('b',1),u0=C.fleetUnit('z','nebulonb',bare(),0);assert.equal(C.shipTrackSlots(u0),0);assert.equal(C.gunLockStep(u0,t,0),false);assert.equal(u0.gunLock,undefined,'no slot: no lock');
+ const u=unit('a'),n=C.shipTrackSlots(u);assert.ok(n>=1);u.aaUsed=n;assert.equal(C.gunLockSlotFree(u),false);assert.equal(C.gunLockStep(u,t,0),false,'every slot on anti-air work');
+ u.aaUsed=n-1;assert.equal(C.gunLockStep(u,t,0),false);assert.equal(C.gunLockStep(u,t,C.GUN_LOCK.acquireS),true,'one slot left: the lock holds');
+ const b={time:C.GUN_LOCK.acquireS,missiles:[{from:'a',shipGuide:'radar',n:1,target:'c'}]};assert.deepEqual([...C.shipTrackKeep(b,u)],['b'],'the lock keeps the last slot; the missile on c loses its guidance');
+ assert.deepEqual([...C.shipTracked(b,u)].sort(),['b','c'],'the slots in use count the lock');
+ assert.equal(C.identifyCapacity(u),2*C.shipTrackSlots(u),'it can identify twice its slots');assert.equal(C.identifyCapacity(u0),0);
+});
+test('on the strategic map a side identifies at most twice its ships\' slots; the rest stay at 追跡',()=>{
+ const run=v=>{const p1={...bare(),modules:[...bare().modules,dome(v)]};
+  const w=R.createWorld({region:'kuat',seed:13,designs:[{key:'own',name:'Own',p:p1,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:bare(),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[1,2,3,4].map(()=>({design:'enemy',air:[],ground:[],troops:0}))]});
+  const u=[...w.units.values()].find(x=>x.side===0),F=[...w.units.values()].filter(x=>x.side===1);
+  F.forEach((f,i)=>{Object.assign(f,{sys:u.sys,pos:[u.pos[0]+8000+i*1500,u.pos[1],u.pos[2]+i*2000],warp:null,jump:null});const g=w.groups.get(f.group);if(g){g.sys=u.sys;g.inbound=null;}R.orderUnit(w,f.id,{fire:false});});
+  R.orderUnit(w,u.id,{fire:false});for(let i=0;i<240;i++)R.tick(w,.25);
+  return {cap:C.identifyCapacity(u),st:F.map(f=>R.contactOf(w,0,f.id)?.st||0)};};
+ const one=run(5000);assert.equal(one.cap,2);assert.equal(one.st.filter(s=>s>=5).length,2,'1 slot: two identified '+one.st);assert.ok(one.st.every(s=>s>=4),'the others held at 追跡 '+one.st);
+ const two=run(10000);assert.equal(two.cap,4);assert.equal(two.st.filter(s=>s>=5).length,4,'2 slots: all four '+two.st);
+});
+test('a locked AI task group fights or leaves by its odds (the ship, the fleet) and its mission',()=>{
+ const mk=(n,ai=true)=>{const p=design().profile,w=R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai}],fleets:[Array.from({length:n},()=>({design:'own',air:[],ground:[],troops:0})),[{design:'enemy',air:[],ground:[],troops:0}]]});
+  const A=[...w.units.values()].filter(x=>x.side===0),f=[...w.units.values()].find(x=>x.side===1),g=w.groups.get(f.group);
+  A.forEach((a,i)=>Object.assign(a,{sys:A[0].sys,pos:[A[0].pos[0]+i*600,A[0].pos[1],A[0].pos[2]],warp:null,jump:null}));Object.assign(f,{sys:A[0].sys,pos:[A[0].pos[0]+15000,A[0].pos[1],A[0].pos[2]],warp:null,jump:null});g.sys=f.sys;g.inbound=null;g.order={type:'auto'};
+  f.gunWarn={from:A[0].id,at:w.time};const us=[...w.units.values()].filter(x=>x.sys===f.sys);return {w,g,f,L:A[0],us,act:()=>R.lockResponse(w,f.sys,us,g,[f])};};
+ {const s=mk(1);assert.equal(s.act(),'fight','one against one (odds 1, a battle group needs 0.8): it turns on the ship that locks it');assert.deepEqual({...s.g.auto},{type:'attack',target:s.L.id});
+  assert.equal(s.act(),'fight','answered once per locking ship');}
+ {const s=mk(3);assert.equal(s.act(),'leave','one against three: it leaves');assert.ok(s.w.events.some(e=>/ロックされ(離脱|退避)/.test(e.text)),'and says so');assert.ok(s.g.lockAnswer.odds<.8);}
+ {const s=mk(1);s.g.convoy=true;assert.equal(R.lockMission(s.w,s.g),'convoy');assert.equal(s.act(),'leave','a convoy does not take the fight');}
+ {const s=mk(1);s.g.role='recon';assert.equal(s.act(),'leave','scouts slip away unless overwhelming (3)');}
+ {const s=mk(3,false);assert.equal(s.act(),'fight','a player\'s group left to itself answers the lock, it does not run on its own');}
+ {const s=mk(1);s.f.gunWarn={from:s.L.id,at:s.w.time-C.GUN_LOCK.markS-1};assert.equal(s.act(),null,'an old lock: no answer');}
 });
