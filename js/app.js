@@ -7331,7 +7331,7 @@ function aviationPartHTML(p){
  if(!p||p.k!=='hangar')return '';
  /* extra review 2026-12-06: the figures are the worker's (S.decks) while they are of this design's latest state; until they arrive the floor is read here (it needs no hull) and the contact is shown as being worked out */
  const fresh=eng.statsGen>=eng.gen,d=fresh?S?.decks?.[p.id]:null;let f=d||null;if(!f)try{f=C.deckFloor(p);}catch(e){f=null;}const a=d?d.contact:null;
- return `<div class="pgroup blueprint-card aviation-part"><h4>運用甲板</h4>${f?`<p>下面（滑走路） <b>${num(f.length,1)} × ${num(f.width,1)} m</b> · ${num(f.area)} m² · 高さ ${num(f.height,1)} m</p><p class="note">下面の広さで、発艦口のある甲板に発艦待機できる機体数が決まります（機体の間隔 ${C.STOW_GAP} m）。発艦できる機種は発艦口の大きさで決まります。</p>`:''}${a==null?'<p>格納区画との接触 <b>計算中…</b></p>':`<p>格納区画との接触 <b>${num(a)} m²</b>${a>0?` · 甲板へ上げる速さ 毎秒 ${num(a*C.K.launchOpen,2)} 機`:''}</p>`}<p class="note">機体をしまうのは格納区画（区画割）だけで、運用甲板は発艦待機の場所です。待機している機体を出し切ったあとは、格納区画がこの甲板に接している広さに応じた速さで次の機体が上がります。${a===0?'<b>いまは格納区画に接していません。</b>':''}</p>${ship.hatches.filter(h=>h.bay===p.id&&C.isSlidingHatch(ship,h)).map(aviationDoorHTML).join('')}${aviationSurfacesHTML(p)}</div>`;
+ return `<div class="pgroup blueprint-card aviation-part" data-fold-value="${f?'下面 '+num(f.area)+' m² · ':''}発艦口 ${ship.hatches.filter(h=>h.bay===p.id).length}"><h4>運用甲板</h4>${f?`<p>下面（滑走路） <b>${num(f.length,1)} × ${num(f.width,1)} m</b> · ${num(f.area)} m² · 高さ ${num(f.height,1)} m</p><p class="note">下面の広さで、発艦口のある甲板に発艦待機できる機体数が決まります（機体の間隔 ${C.STOW_GAP} m）。発艦できる機種は発艦口の大きさで決まります。</p>`:''}${a==null?'<p>格納区画との接触 <b>計算中…</b></p>':`<p>格納区画との接触 <b>${num(a)} m²</b>${a>0?` · 甲板へ上げる速さ 毎秒 ${num(a*C.K.launchOpen,2)} 機`:''}</p>`}<p class="note">機体をしまうのは格納区画（区画割）だけで、運用甲板は発艦待機の場所です。待機している機体を出し切ったあとは、格納区画がこの甲板に接している広さに応じた速さで次の機体が上がります。${a===0?'<b>いまは格納区画に接していません。</b>':''}</p>${ship.hatches.filter(h=>h.bay===p.id&&C.isSlidingHatch(ship,h)).map(aviationDoorHTML).join('')}${aviationSurfacesHTML(p)}</div>`;
 }
 function aviationDoorHTML(h){
  const p=ship.parts.find(p=>p.id===h.bay);if(!p)return '';const active=!!C.openingBounds(ship,h),face=C.aviationSurfaceContacts(ship,p).find(q=>q.face===h.face)?.label||h.face;
@@ -7442,6 +7442,7 @@ function foldSection(el){
 }
 function foldValue(d,title){
  const one=s=>s?`<small>${esc(s.replace(/\s+/g,' ').trim())}</small>`:'';
+ if(d.dataset?.foldValue)return one(d.dataset.foldValue);/* 2026-12-06 a card may name its own summary (the operations deck's first select is its top face, which said「ハッチ化しない」for a deck with a mouth elsewhere) */
  const n=d.querySelectorAll(':scope > .plist > button').length;if(n&&!/（\d+）$/.test(title))return one(String(n));
  const sel=d.querySelector('select');if(sel&&sel.selectedOptions[0])return one(sourceText(sel.selectedOptions[0]).split(' · ')[0]);
  const outs=[...d.querySelectorAll('.sliders output')].slice(0,3).map(o=>sourceText(o).split(' · ')[0].trim()).filter(t=>/[^\d.,\s−-]/.test(t));if(outs.length)return one(outs.join(' · '));

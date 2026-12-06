@@ -20,16 +20,10 @@ root.KS_EN={
  "格納庫を外す": "Remove hangars",
  "格納庫を編集": "Edit hangar",
  "下面（滑走路）": "Lower face (runway)",
- "· {0} m² · 高さ {1} m": "· {0} m² · height {1} m",
- "下面の広さで、発艦口のある甲板に発艦待機できる機体数が決まります（機体の間隔 {0} m）。発艦できる機種は発艦口の大きさで決まります。": "The floor's area gives how many craft stand ready on a deck that has a launch opening (craft are spaced {0} m apart). The opening's size gives which craft can go out.",
  "格納区画との接触": "Contact with hangar zones",
- "· 甲板へ上げる速さ 毎秒 {0} 機": "· brought up to the deck at {0} craft per second",
  "機体をしまうのは格納区画（区画割）だけで、運用甲板は発艦待機の場所です。待機している機体を出し切ったあとは、格納区画がこの甲板に接している広さに応じた速さで次の機体が上がります。": "Craft are stored in hangar zones (Zones) only; the operations deck is where they stand ready. Once those standing ready have gone out, the next come up at a rate set by the area over which hangar zones lie against this deck.",
  "いまは格納区画に接していません。": "No hangar zone lies against it now.",
  "運用甲板を船体・外装の表面まで広げ、接触した面（上面・左右・前後）の方式を選びます。下面は滑走路なので開口にできません。腹側から出入りさせるには、船体の腹面を切り抜き、その凹みの壁に接した面を開口にします。開口は区画の位置と大きさに追従します。": "Extend the operations deck to the hull or outer surface and choose how each touching face (top, sides, fore, aft) opens. The lower face is the runway and cannot be opened. For craft to come and go from below, cut the hull's belly out and open the face that touches the wall of that recess. Openings follow the deck's position and size.",
- "{0}（以前の設計の開口。腹面には新しく開けられません）": "{0} (an older design's opening; no new opening can be made on the belly)",
- "発艦待機 {0} 機": "{0} standing ready",
- "運用甲板 · 内寸 {0} · 格納なし（発艦待機の場所） · {1}": "Operations deck · inside {0} · no storage (craft stand ready here) · {1}",
  "運用甲板を編集": "Edit operations deck",
  "運用甲板を設ける": "Add an operations deck",
  "腹面を切り抜いて発着口を開ける": "Cut the belly out and open a launch mouth",
@@ -11385,4 +11379,14 @@ Object.assign(root.KS_EN.terms,{
  "区画を割る向きが不正です": "Invalid split direction",
  "区画の種類が不正です": "Invalid zone kind"
 });/* 2026-12-05 parts consolidation phase C: interior zones */
+Object.assign(root.KS_EN.messages,{
+ "· {0} m² · 高さ {1} m": "· {0} m² · height {1} m",
+ "下面の広さで、発艦口のある甲板に発艦待機できる機体数が決まります（機体の間隔 {0} m）。発艦できる機種は発艦口の大きさで決まります。": "The floor's area gives how many craft stand ready on a deck that has a launch opening (craft are spaced {0} m apart). The opening's size gives which craft can go out.",
+ "· 甲板へ上げる速さ 毎秒 {0} 機": "· brought up to the deck at {0} craft per second",
+ "{0}（以前の設計の開口。腹面には新しく開けられません）": "{0} (an older design's opening; no new opening can be made on the belly)",
+ "発艦待機 {0} 機": "{0} standing ready",
+ "運用甲板 · 内寸 {0} · 格納なし（発艦待機の場所） · {1}": "Operations deck · inside {0} · no storage (craft stand ready here) · {1}",
+ "下面 {0} m² · 発艦口 {1}": "Floor {0} m² · openings {1}",
+ "発艦口 {0}": "Openings {0}"
+});/* 2026-12-06 operations deck: templates with numbers */
 })(typeof window==="undefined"?globalThis:window);
