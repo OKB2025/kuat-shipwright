@@ -154,5 +154,26 @@ test('decks over each other take their room from the zone once, and a zone wholl
  assert.ok(C.zoneSetKind(s,id,'hangar').ok);const m=C.zoneMeasure(s),row=m.rows.find(r=>r.id===id);
  assert.ok(row.cells>0,'the zone has cells');assert.equal(row.pts.length,0,'all of them under the deck');assert.ok(row.b.every(Number.isFinite),'bounds: '+row.b);assert.ok(row.c.every(Number.isFinite),'centre: '+row.c);assert.ok(row.volume<1,'nothing of it is left: '+row.volume);
  for(const q of m.rooms){assert.ok(q.c.every(Number.isFinite)&&q.room.every(v=>Number.isFinite(v)&&v>=0),'room '+q.id);assert.ok(Number.isFinite(q._zone.area));}
- const S=C.computeStats(s);for(const k of ['mass','exposedArea'])if(k in S)assert.ok(Number.isFinite(S[k]),k+': '+S[k]);assert.ok(S.com===undefined||[].concat(S.com).every(Number.isFinite));
+ assert.equal(row.volume,0);const S=C.computeStats(s);assert.ok(Number.isFinite(S.mass),'mass: '+S.mass);assert.ok(Number.isFinite(S.aviation.capacity),'capacity: '+S.aviation.capacity);
+});
+test('a deck across a partition is taken off the zones that counted its cells, and only a hangar zone gives its room up to a deck',()=>{
+ /* Physics re-review 2026-12-06 (fixes 3 and 4). The partition at x=301.7 runs through the middle of a cell and of the deck. */
+ const mk=(kinds,deck=true)=>{const s=C.newShip({L:600,W:200,H:120},'Across');s.parts=[];s.fits=[];s.hatches=[];if(deck)C.placePart(s,'hangar',[300,30,0],30,{room:[100,60,12]},false);const r=C.zoneSplit(s,1,0,301.7);assert.ok(r.ok,r.error);r.ids.forEach((id,i)=>assert.ok(C.zoneSetKind(s,id,kinds[i]).ok));return {s,ids:r.ids,m:C.zoneMeasure(s)};},
+  vol=(x,id)=>x.m.rows.find(r=>r.id===id).volume;
+ const bare=mk(['hangar','hangar'],false),both=mk(['hangar','hangar']),took=bare.ids.map((id,i)=>vol(bare,id)-vol(both,both.ids[i]));
+ assert.ok(Math.abs(took[0]+took[1]-72000)<1e-3,'the two zones give up the deck\'s 72,000 m³ between them: '+took);assert.ok(took[0]>20000&&took[1]>20000,'each its part: '+took);
+ /* storage on one side, hangar on the other: the storage zone keeps its cells and its room (the deck gives way there); the hangar zone gives up what the deck takes of its cells */
+ const bare2=mk(['storage','hangar'],false),mixed=mk(['storage','hangar']),p=mixed.s.parts[0];
+ assert.ok(Math.abs(vol(bare2,bare2.ids[0])-vol(mixed,mixed.ids[0]))<1e-6,'the storage zone loses nothing');assert.ok(Math.abs(vol(bare2,bare2.ids[1])-vol(mixed,mixed.ids[1])-took[1])<1e-3,'the hangar zone loses what it lost beside a hangar zone');
+ assert.equal(mixed.m.held.get(p.id),mixed.ids[0],'the deck is out of use: it stands in the storage zone');
+ const rows=mixed.m.rows,st=rows.find(r=>r.id===mixed.ids[0]),inSt=[st.c[0]<301.7?270:330,30,0],inHg=[st.c[0]<301.7?330:270,30,0],room=id=>mixed.m.rooms.find(q=>q.zone===id);
+ assert.equal(room(mixed.ids[0])._zone.contains(inSt),true,'the storage zone\'s room goes on through the deck');assert.equal(room(mixed.ids[1])._zone.contains(inHg),false,'the hangar zone\'s does not');
+});
+test('a long deck is sampled no wider than the cells: a narrow hangar zone under it gives its room up',()=>{
+ /* Physics re-review 2026-12-06 (3): with 24 samples a side at most, a 500 m deck's samples stood 21 m apart and could miss a zone two cells wide. */
+ const mk=deck=>{const s=C.newShip({L:600,W:200,H:120},'Long');s.parts=[];s.fits=[];s.hatches=[];if(deck)C.placePart(s,'hangar',[300,30,0],30,{room:[500,60,12]},false);
+  let id=1;for(const at of [292,308]){const r=C.zoneSplit(s,id,0,at);assert.ok(r.ok,r.error);const m=C.zoneMeasure(s);id=r.ids.find(i=>{const b=m.rows.find(q=>q.id===i).region;return b[0]<300&&b[3]>300;});assert.ok(id,'the leaf about x=300');}
+  assert.ok(C.zoneSetKind(s,id,'hangar').ok);return C.zoneMeasure(s).rows.find(r=>r.id===id);};
+ const a=mk(false),b=mk(true),took=a.volume-b.volume,slab=(a.b[3]-a.b[0])*60*12;
+ assert.ok(a.cells>0&&a.b[3]-a.b[0]<40,'a zone two or three cells long: '+(a.b[3]-a.b[0]));assert.ok(took>slab*.5,'the zone is not missed: '+took);/* the samples stand a quarter of a cell apart: here they fall evenly in the zone's cells */assert.ok(Math.abs(took-slab)<slab*.02,'the deck\'s slab over the zone\'s cells ('+slab+' m³): '+took);
 });
