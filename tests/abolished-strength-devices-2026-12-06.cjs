@@ -72,3 +72,21 @@ test('the old external radiator box loads as a stand-in (user: it may change)',(
  const s=C.deserialize(saved([{id:7,k:'hdisx',c:[150,0,0],d:1,room:[2,3,.064],label:'saved panel'}])),p=s.parts.find(p=>p.id===7);
  assert.equal(p.k,'obsolete');assert.deepEqual([...p.room],[2,3,.064]);assert.equal(p.label,'saved panel');
 });
+
+// Physics review 2026-12-06: a room is [fore-aft x, width z, height y]; a cylinder standing up or lying across must keep
+// its length on its own axis, and the turn values a cylinder ignored must not turn the box out of the old shape.
+test('a cylinder standing up or lying across keeps its length on that axis and stays inside the old shape',()=>{
+ const o=saved([{id:7,k:'inertial',c:[150,0,0],d:20,length:30,dir:[0,1,0],yaw:.7,roll:.3},{id:8,k:'inertial',c:[110,0,0],d:20,length:30,dir:[0,0,1]},{id:9,k:'inertial',c:[70,0,0],d:20}]);
+ const s=C.deserialize(o),by=id=>s.parts.find(p=>p.id===id),side=20/Math.SQRT2;
+ assert.deepEqual(Array.from(by(7).room,v=>+v.toFixed(6)),[+side.toFixed(6),+side.toFixed(6),30],'up: length is the height');
+ assert.deepEqual(Array.from(by(8).room,v=>+v.toFixed(6)),[+side.toFixed(6),30,+side.toFixed(6)],'across: length is the width');
+ near(by(9).room[0],30,'default length is 1.5 diameters, as the cylinder had');
+ for(const key of ['yaw','roll','pitch','surfaceNormal'])assert.equal(by(7)[key],undefined,key);
+ for(const [id,ax] of [[7,1],[8,2]]){const T=C.structTriangles(C.roomShape(by(id))),c=o.parts.find(p=>p.id===id).c;
+  for(let i=0;i<T.length;i+=3){const q=[T[i]-c[0],T[i+1]-c[1],T[i+2]-c[2]],along=Math.abs(q[ax]),radial=Math.hypot(...q.filter((_,a)=>a!==ax));assert.ok(along<=15+1e-3&&radial<=10+1e-3,`#${id} corner ${q.map(v=>v.toFixed(2))}`);}}
+});
+
+test('a stand-in is not a module of the battle: nothing to hit, no mass taken from the structure',()=>{
+ const s=C.deserialize(saved([{id:7,k:'inertial',c:[150,0,0],d:20,length:40,dir:[1,0,0]},{id:8,k:'integrity',c:[100,0,0],d:20,room:[30,20,16]}])),S=C.computeStats(s),M=C.fleetModules(s,S);
+ assert.ok(M.length>0);assert.ok(!M.some(m=>/廃止部品/.test(m.name||'')),JSON.stringify(M.map(m=>m.name)));
+});
