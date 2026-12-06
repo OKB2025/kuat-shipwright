@@ -51,6 +51,9 @@ test('in battle the craft go out from those standing ready, and the deck is fill
  const burst=run(8,0,20);assert.ok(Math.abs(burst.launched-8)<1e-6,'no feed: only the 8 standing ready go out: '+burst.launched);
  const fed=run(8,.5,20);assert.ok(fed.launched>8+.5*20*.5&&fed.launched<=8+.5*20+1e-6,'with a feed of 0.5 craft/s more follow: '+fed.launched);
  const wide=run(40,0,20);assert.ok(Math.abs(wide.launched-40)<1e-6,'a floor that holds them all: all 40 at the mouth\'s rate');
+ /* physics re-review 2026-12-06: sliding doors close once nothing stands ready and nothing can come up, and stay closed */
+ {const u=C.fleetUnit('doors','deck',{...prof(),...base,slidingHatches:1,hatchOpenSeconds:4,hatchCloseSeconds:4,deckReady:8,deckFeed:0},0);u.order={...u.order,type:'hold',fire:false,launch:true};const b=C.fleetBattle([u],true);let peak=0;for(let t=0;t<40;t+=.25){C.fleetTick(b,.25,{collide:false});peak=Math.max(peak,u.hatchOpen);}
+  assert.ok(peak>.99,'the doors opened: '+peak);assert.ok(Math.abs(u.launched-8)<1e-6,'the 8 went out: '+u.launched);assert.equal(u.hatchTarget,0);assert.ok(u.hatchOpen<1e-6,'and the doors are shut again: '+u.hatchOpen);}
  const old=C.fleetUnit('old','deck',{...prof(),...base,deckReady:undefined,deckFeed:undefined},0);old.order={...old.order,type:'hold',fire:false,launch:true};const b=C.fleetBattle([old],true);for(let t=0;t<20;t+=.25)C.fleetTick(b,.25,{collide:false});assert.ok(Math.abs(old.launched-40)<1e-6,'a profile without the figures launches as before');
 });
 
@@ -73,9 +76,12 @@ test('a turned deck\'s floor is its own length by width; whole rows are not cut 
  const {p}=mk([240,120,40]);const flat=C.deckFloor(p).area;p.yaw=Math.PI/4;assert.equal(C.deckFloor(p).area,flat);assert.equal(flat,28800);
  assert.equal(C.deckWaiting(mk([22,22,20]).p,[10,10,3]),4,'10×10 m craft with the 2 m gap on 22×22 m: two rows of two');
 });
-/* A part laid in a hangar zone gives its place to the zone (zoneHeld: reactor and cargo block tried, deck6.cjs), so a cell filled by another part does not arise there by placing parts;
-   the rule that only the zone's own free cells count (not the crew's quarters, not filled cells) has no test of its own. */
+test('crew quarters laid against the deck inside the hangar zone are not contact with the zone',()=>{
+ /* most parts laid in a zone give their place to it (zoneHeld); a habitat does not (zoneYields), so its cells are filled. Physics review 2026-12-06: zoneAt answered for filled cells too. */
+ const free=carrier(380),a=(C.computeStats(free.s),C.deckContact(free.s,free.p)),full=carrier(380);C.placePart(full.s,'habitat',[380,full.p.c[1]+6+16,0],30,{room:[90,50,28]},false);assert.ok(full.s.parts.some(q=>q.k==='habitat'));
+ const S=C.computeStats(full.s),b=C.deckContact(full.s,full.p);assert.ok(b<a-3000&&b>0,'the top under the quarters no longer counts: '+b+' against '+a);assert.ok(Math.abs(S.deckContactArea-b)<1e-6);
+});
 test('a design without an operations deck carries no deck figures in its profile and launches as before',()=>{
  const s=C.newShip({L:600,W:200,H:120},'No deck');s.parts=[];s.fits=[];s.hatches=[];const S=C.computeStats(s),P=C.fleetProfile(S,'none',s);assert.equal(S.deckCount,0);assert.ok(!('deckReady' in P));
- const D=C.fleetProfile(C.computeStats(carrier().s),'deck',carrier().s);assert.ok(Number.isFinite(D.deckReady)&&Array.isArray(D.deckFloors)&&D.deckFloors.length===1);
+ const D=C.fleetProfile(C.computeStats(carrier().s),'deck',carrier().s);assert.ok(Number.isFinite(D.deckReady)&&Number.isFinite(D.deckFeed));
 });
