@@ -22,3 +22,28 @@ test('the waiting craft: rows on the floor with the stowing gap, either way roun
  const big=mk([200,60,12]).p;assert.equal(C.deckWaiting(big,[12.5,11.4,2.4]),Math.max(Math.floor(202/14.5)*Math.floor(62/13.4),Math.floor(202/13.4)*Math.floor(62/14.5)),'a floor twice as long holds about twice as many');assert.equal(C.deckWaiting(big,[12.5,11.4,2.4]),60);
 });
 test('the design\'s figures carry the decks\' floor area',()=>{const {s}=mk([100,60,12]),S=C.computeStats(s);assert.equal(S.deckCount,1);assert.ok(Math.abs(S.deckFloorArea-6000)<1);});
+
+/* 2026-12-06 (user「しまうのは格納区画だけ、運用甲板は待機だけ」「格納区画と甲板がどれだけ接してるかで格納から待機の速度が変わる」) */
+const carrier=(deckX=300)=>{const s=C.newShip({L:600,W:200,H:120},'Deck and hangar zone');s.parts=[];s.fits=[];s.hatches=[];const yb=C.sectionBase(s.hull,deckX).ybot;C.placePart(s,'hangar',[deckX,yb+6,0],30,{room:[100,60,12]},false);
+ const p=s.parts.find(q=>q.k==='hangar');assert.ok(C.setAviationSurfaceMode(s,p,'bottom','ray'));assert.ok(C.zoneSplit(s,1,0,330).ok);assert.ok(C.zoneSetKind(s,2,'hangar').ok);return {s,p};};
+test('craft are stored in the hangar zones only: the deck itself has no capacity',()=>{
+ const {s,p}=carrier();assert.equal(C.hangarCapacity(p),0,'the operations deck stores nothing');const rooms=C.zoneRooms(s).filter(r=>r.k==='hangar');assert.equal(rooms.length,1);assert.ok(C.hangarCapacity(rooms[0])>10);
+ const S=C.computeStats(s);assert.ok(Math.abs(S.aviation.rawCapacity-C.hangarCapacity(rooms[0]))<1e-6,'the ship\'s capacity is the zone\'s');
+ const bare=C.newShip({L:600,W:200,H:120},'Deck only');bare.parts=[];bare.fits=[];bare.hatches=[];C.placePart(bare,'hangar',[300,C.sectionBase(bare.hull,300).ybot+6,0],30,{room:[100,60,12]},false);assert.equal(C.computeStats(bare).aviation.rawCapacity,0,'a ship with decks and no hangar zone carries nothing');
+});
+test('the feed from storage to the deck follows the area over which the hangar zone lies against the deck',()=>{
+ const {s,p}=carrier(),a=C.deckContact(s,p),S=C.computeStats(s);
+ /* the deck is x 250..350; the zone is x > 330: the deck's last 20 m lies in it — top 20×60, two sides 20×12, the fore face 60×12 (the floor is the ship's skin): 2,400 m², sampled on the interior grid's cells */
+ assert.ok(a>2400*.6&&a<2400*1.15,'about 2,400 m²: '+a);assert.ok(Math.abs(S.deckContactArea-a)<1e-6);assert.ok(Math.abs(S.deckFeed-a*C.K.launchOpen)<1e-9,'as through an open mouth of that area');
+ const far=carrier(120),b=C.deckContact(far.s,far.p);assert.equal(b,0,'a deck that does not touch the zone gets nothing from it');assert.ok(C.computeStats(far.s).deckFeed===0);
+ const deep=carrier(380),c=C.deckContact(deep.s,deep.p);assert.ok(c>a*1.5,'a deck wholly inside the zone touches it over more area: '+c+' against '+a);
+ console.log(`# contact straddling ${a.toFixed(0)} m², inside ${c.toFixed(0)} m², feed ${S.deckFeed.toFixed(3)} craft/s`);
+});
+test('in battle the craft go out from those standing ready, and the deck is filled again at the feed rate',()=>{
+ /* the fixture has no reactor: its profile is given no grid, so the hull is not out of action for want of power (the launch rule is what is tested) */const prof=()=>{const P=JSON.parse(JSON.stringify(C.fleetProfile(C.computeStats(carrier().s),'deck',carrier().s)));delete P.grid;delete P.energyModel;return P;};
+ const base={slots:40,launch:5,slidingHatches:0},run=(deckReady,deckFeed,T)=>{const u=C.fleetUnit('carrier','deck',{...prof(),...base,deckReady,deckFeed},0);u.order={...u.order,type:'hold',fire:false,launch:true};const b=C.fleetBattle([u],true);for(let t=0;t<T;t+=.25)C.fleetTick(b,.25,{collide:false});return u;};
+ const burst=run(8,0,20);assert.ok(Math.abs(burst.launched-8)<1e-6,'no feed: only the 8 standing ready go out: '+burst.launched);
+ const fed=run(8,.5,20);assert.ok(fed.launched>8+.5*20*.5&&fed.launched<=8+.5*20+1e-6,'with a feed of 0.5 craft/s more follow: '+fed.launched);
+ const wide=run(40,0,20);assert.ok(Math.abs(wide.launched-40)<1e-6,'a floor that holds them all: all 40 at the mouth\'s rate');
+ const old=C.fleetUnit('old','deck',{...prof(),...base,deckReady:undefined,deckFeed:undefined},0);old.order={...old.order,type:'hold',fire:false,launch:true};const b=C.fleetBattle([old],true);for(let t=0;t<20;t+=.25)C.fleetTick(b,.25,{collide:false});assert.ok(Math.abs(old.launched-40)<1e-6,'a profile without the figures launches as before');
+});
