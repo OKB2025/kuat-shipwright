@@ -5208,7 +5208,20 @@ function shellTriangles(p){
 function inShell(p,q){const v=localStruct(p,q),t=v[0]/p.s[0]+.5;if(t<0||t>1)return false;const poly=shellRing(shellSection(p,loftProfile(p,t)));let yes=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>v[1])!==(b[1]>v[1])&&v[2]<(b[0]-a[0])*(v[1]-a[1])/(b[1]-a[1])+a[0])yes=!yes;}return yes;}
 // A point on the plate's outer face: u along the length (0 aft … 1 fore), v across it from the inner edge.
 function shellPoint(p,u,v,lift=0){const sec=shellSection(p,loftProfile(p,clamp(u,0,1))),o=sec.outer,f=clamp(v,0,1)*(o.length-1),i=Math.min(o.length-2,Math.floor(f)),w=f-i,a=o[i],b=o[i+1],z=a[0]+(b[0]-a[0])*w,y=a[1]+(b[1]-a[1])*w,inn=sec.inner,ia=inn[i],ib=inn[i+1],iz=ia[0]+(ib[0]-ia[0])*w,iy=ia[1]+(ib[1]-ia[1])*w,l=Math.hypot(z-iz,y-iy)||1;return worldStruct(p,[sec.x,y+(y-iy)/l*lift,z+(z-iz)/l*lift]);}
-function openingSurfacePoint(ship,h,x,v){const {axis:ax,longAxis:l,widthAxis:u}=hatchAxes(h);if(h.surface){const original=ship.parts.find(p=>p.id===h.bay),bay=original&&aviationHatchSource(original);let hit=bay&&aviationSurfaceHit(ship,bay,h,x,v);if(!hit&&bay&&(h._surfaceMode!==undefined?h._surfaceMode:aviationContact(ship,original,h.face).mode)==='face')hit=aviationFaceHit(ship,bay,h,x,v);return hit?add(hit.p,mul(h.n,.9)):null;}const p=[0,0,0],skin=originalSurface(ship,x,ax,v,h.n[ax]);if(skin==null)return null;p[l]=x;p[u]=v;p[ax]=skin+h.n[ax]*.9;return p;}
+function openingSurfacePoint(ship,h,x,v){const {axis:ax,longAxis:l,widthAxis:u}=hatchAxes(h);if(h.surface){const original=ship.parts.find(p=>p.id===h.bay),bay=original&&aviationHatchSource(original);let hit=bay&&aviationSurfaceHit(ship,bay,h,x,v);if(!hit&&bay&&(h._surfaceMode!==undefined?h._surfaceMode:aviationContact(ship,original,h.face).mode)==='face')hit=aviationFaceHit(ship,bay,h,x,v);return hit?add(hit.p,mul(h.n,.9)):null;}const p=[0,0,0],skin=Array.isArray(h.cut)&&!h.bay?mouthSurface(ship,h,x,v):originalSurface(ship,x,ax,v,h.n[ax]);if(skin==null)return null;p[l]=x;p[u]=v;p[ax]=skin+h.n[ax]*.9;return p;}
+// 2026-12-06 (user「シールドハッチの位置がズレる」): a mouth kept as its own cut box (a hull structure's hatch whose bay is
+// gone) lies where the box meets the plating, which need not be the ship's outermost skin on that side: an aft-facing
+// mouth on a step amidships was drawn on the stern. The plating is looked for from just outside the mouth and taken
+// only within MOUTH_SKIN_TOLERANCE_M of the box's outer face; with none there the face itself is the mouth.
+const MOUTH_SKIN_REACH_M=8,MOUTH_SKIN_TOLERANCE_M=2;
+function mouthSurface(ship,h,x,v){
+ const {axis:ax,longAxis:l,widthAxis:u}=hatchAxes(h),sign=h.n[ax]>0?1:-1,mouth=h.cut[ax+(sign>0?3:0)];if(!Number.isFinite(mouth))return null;
+ if(!ship.hull.assembly){if(ax===0)return mouth;const skin=originalSurface(ship,x,ax,v,sign);return skin!=null&&Math.abs(skin-mouth)<=MOUTH_SKIN_TOLERANCE_M?skin:mouth;}
+ const o=[0,0,0],d=[0,0,0];o[l]=x;o[u]=v;o[ax]=mouth+sign*MOUTH_SKIN_REACH_M;d[ax]=-sign;let best=null;
+ for(const p of ship.parts){if(!isShapePart(p))continue;const b=partAABB(p);if(o[l]<b[l]-1e-6||o[l]>b[l+3]+1e-6||o[u]<b[u]-1e-6||o[u]>b[u+3]+1e-6||mouth<b[ax]-MOUTH_SKIN_TOLERANCE_M||mouth>b[ax+3]+MOUTH_SKIN_TOLERANCE_M)continue;
+  const hit=rayTris(unpiercedStructTriangles(p),o,d);if(hit&&Math.abs(hit.p[ax]-mouth)<=MOUTH_SKIN_TOLERANCE_M&&(best==null||Math.abs(hit.p[ax]-mouth)<Math.abs(best-mouth)))best=hit.p[ax];}
+ return best??mouth;
+}
 
 // Plating just outside an opening (the ray-shield halo). Unlike
 // openingSurfacePoint it does not require the point to belong to the bay.
