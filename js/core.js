@@ -19858,6 +19858,10 @@ function commandStatus(ship,invalid=new Set()){
 // avoids adding overlapping structures twice or counting equipment outside it.
 // Residual decks were already included in hull mass/hotel load; assigning their
 // purpose does not create extra material or change installed engine ratings.
+// What the inside of the ship depends on: the hull, its cuts, trenches and solid cuts, and the shape parts (structures, hull
+// structures, exterior shapes) — not the equipment placed in it. Fields starting with '_' are caches (apertures included: the
+// envelope test is the unpierced one).
+function habitationShapeKey(ship,b,ns){return JSON.stringify([b,ns,ship.hull,ship.cuts,ship.subs,ship.trenches,ship.solidCuts,ship.hullStructureVersion??null,ship.parts.filter(p=>isShapePart(p))],(k,v)=>k.startsWith('_')?undefined:v);}
 function habitationSpace(ship){
  if(ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION)return habitationSpace(surfaceWorkingShip(ship));
  const key=JSON.stringify([ship.hull,ship.cuts,ship.subs,ship.trenches,ship.solidCuts,ship.parts,ship.fits,ship.hatches],(k,v)=>k.startsWith('_')?undefined:v);
@@ -19868,6 +19872,10 @@ function habitationSpace(ship){
  const b=[0,1,2].map(i=>Math.min(...boxes.map(b=>b[i]))).concat([3,4,5].map(i=>Math.max(...boxes.map(b=>b[i])))),span=[0,1,2].map(i=>Math.max(.01,b[i+3]-b[i]));
  const step=Math.cbrt(span.reduce((a,b)=>a*b,1)/36000),ns=span.map((v,i)=>clamp(Math.ceil(v/step),8,[140,70,100][i])),cell=span.map((v,i)=>v/ns[i]),dv=cell.reduce((a,b)=>a*b,1);
  const habitats=ship.parts.filter(p=>p.k==='habitat'&&!p.surfaceUnplaced),bodies=allOccupied(ship).filter(p=>p.k!=='habitat').map(p=>({p,b:partAABB(p)})),mouths=ship.hatches.map(h=>openingBounds(ship,h)).filter(Boolean),points=[];let n=0,envelope=0;
+ // 2026-12-06 (user「一つ一つ内装を動かす、消すたびに区画内装を再計算してない？」): which cells are inside the ship depends on the hull and the
+ // structures alone, and it is the slow part (about 4 s on the user's 280-part design). It is kept apart, keyed by those alone, so moving or
+ // deleting equipment redoes only which cells the parts take (the grid's bounds, too, come from the hull and the structures alone).
+ const shapeKey=habitationShapeKey(ship,b,ns),inner=ship._habitationInside?.key===shapeKey?ship._habitationInside.inside:null,inside=inner||new Uint8Array(ns[0]*ns[1]*ns[2]);
  // mask per cell (index (i·ny+j)·nz+k): 0 outside the ship, 1 free, 2 taken by a
  // compartment, 3 an opening to space. The weapon conduits are routed on it.
  const mask=new Uint8Array(ns[0]*ns[1]*ns[2]);
@@ -19875,7 +19883,7 @@ function habitationSpace(ship){
   const x=b[0]+(i+.5)*cell[0],row=bodies.filter(q=>x>=q.b[0]&&x<=q.b[3]),holes=mouths.filter(q=>x>=q[0]&&x<=q[3]);
   for(let j=0;j<ns[1];j++)for(let k=0;k<ns[2];k++){
    const q=[x,b[1]+(j+.5)*cell[1],b[2]+(k+.5)*cell[2]],id=(i*ns[1]+j)*ns[2]+k;
-   if(!insideOriginalEnvelope(ship,q))continue;envelope++;
+   if(!inner)inside[id]=insideOriginalEnvelope(ship,q)?1:0;if(!inside[id])continue;envelope++;
    if(holes.some(h=>inBox(q,h))){mask[id]=3;continue;}
    if(row.some(r=>q[1]>=r.b[1]&&q[1]<=r.b[4]&&q[2]>=r.b[2]&&q[2]<=r.b[5]&&inPart(r.p,q))){mask[id]=2;continue;}
    mask[id]=1;n++;points.push(q);
@@ -19884,6 +19892,7 @@ function habitationSpace(ship){
  // Reserve rooms from the one existing living-volume budget. Exact room
  // volumes avoid losing thin rooms between voxel samples on kilometre ships;
  // subtracting the same credit from generic quarters prevents double capacity.
+ if(!inner)ship._habitationInside={key:shapeKey,inside};
  const volume=n*dv,physical=habitats.reduce((a,p)=>a+partVolume(p),0),explicitVolume=Math.min(volume,physical),explicitByPart=Object.fromEntries(habitats.map(p=>[p.id,physical>0?partVolume(p)*explicitVolume/physical:0]));
  return ship._habitation={key,volume,freeVolume:Math.max(0,volume-explicitVolume),explicitVolume,explicitByPart,envelopeVolume:envelope*dv,step,cell,points,b,ns,mask};
 }
@@ -20026,6 +20035,10 @@ function zoneSolidsFitted(ship,budgetMs=0){
   const members=[];if(!ws.hull.assembly)members.push(()=>{/* hullGeo marks every shape part with the ship it was asked for; the parts are shared with the design, so the marks are put back (regression review 2026-12-06) */const was=ws.parts.map(p=>p._solidCutShip);try{return hullGeo(ws).tris;}finally{ws.parts.forEach((p,i)=>{if(was[i]===undefined)delete p._solidCutShip;else p._solidCutShip=was[i];});}});for(const p of ws.parts)if(isShapePart(p)&&!p.exterior)members.push(()=>structTriangles(p));
   /* the envelope test goes through each body's box first (as the interior's own solve does); a working copy without that table gets one here */const env=ws._clipEnvelope?.structs?ws:Object.assign(Object.create(ws),{_clipEnvelope:{structs:ws.parts.filter(p=>isShapePart(p)&&!p.exterior).map(p=>({p,b:partAABB({...p,_apertures:null})}))}});
   job=m.fitJob={solids,tok,zones,members,env,mi:0,T:null,ti:0,ci:0,hi:0,maxEdge:Math.max(cell[0],cell[1],cell[2]),eps:Math.min(.08,Math.min(cell[0],cell[1],cell[2])/20)};
+  /* 2026-12-06 (user「一つ一つ内装を動かす、消すたびに区画内装を再計算してない？」): the skin (1) and the walls on the partitions (2) depend on the hull, the structures and
+     the partitions alone, not on the equipment: kept from the last picture with the same of those, so moving or deleting a part redoes only the hollows (3). */
+  job.skinKey=habitationShapeKey(ws,B,hs.ns)+'|'+JSON.stringify(src?.zones||null);const kept=src?._zoneSkin;
+  if(kept&&kept.key===job.skinKey&&kept.tok===tok&&zones.every(Z=>kept.byId.has(Z.z.id))){for(const Z of zones)Z.out=Array.from(kept.byId.get(Z.z.id));job.mi=members.length;job.ci=zones.length*6;job.skinKept=true;}
  }
  let checks=0;const t0=budgetMs>0?Date.now():0,late=()=>budgetMs<0?checks++>0/* a negative budget stops at the second time check of a call, whatever the clock says: every call does one step (for the tests of stopping and going on; regression review 2026-12-06) */:budgetMs>0&&Date.now()-t0>budgetMs,{zones,eps,env}=job,inside=q=>insideOriginalEnvelope(env,q);
  const clipBox=(poly,box)=>{for(let a=0;a<3&&poly.length;a++)for(const sg of [-1,1]){const lim=box[a+(sg>0?3:0)];if(Math.abs(lim)>=1e9)continue;const out=[];for(let i=0;i<poly.length;i++){const P=poly[i],Q=poly[(i+1)%poly.length],dp=sg*(lim-P[a]),dq=sg*(lim-Q[a]),ip=dp>=0,iq=dq>=0;if(ip)out.push(P);if(ip!==iq){const t=dp/(dp-dq);out.push([P[0]+(Q[0]-P[0])*t,P[1]+(Q[1]-P[1])*t,P[2]+(Q[2]-P[2])*t]);}}poly=out;if(!poly.length)break;}return poly;};
@@ -20052,6 +20065,7 @@ function zoneSolidsFitted(ship,budgetMs=0){
   for(let iu=0;iu<nu;iu++)for(let iv=0;iv<nv;iv++){const C=[[iu,iv],[iu+1,iv],[iu+1,iv+1],[iu,iv+1]],F=C.map(([x,y])=>flag[x*(nv+1)+y]),n=F[0]+F[1]+F[2]+F[3];if(!n)continue;const X=C.map(([x,y])=>[u0+x*du,v0+y*dv]),poly=[];
    for(let k=0;k<4;k++){const k2=(k+1)%4;if(F[k])poly.push(X[k]);if(F[k]!==F[k2])poly.push(F[k]?edge(X[k],X[k2]):edge(X[k2],X[k]));}
    /* (u,v,a) is right-handed: the fan is anticlockwise seen from +a */for(let k=1;k+1<poly.length;k++){const A=pt(...poly[0]),P=pt(...poly[k]),Q=pt(...poly[k+1]);if(sg>0)Z.out.push(...A,...P,...Q);else Z.out.push(...A,...Q,...P);}}}
+ if(src&&!job.skinKept){/* the zones drawn now; a zone with no cells now (all taken by parts) is not kept, and when it has cells again the whole picture is redone */const byId=new Map(zones.map(Z=>[Z.z.id,Float32Array.from(Z.out)]));src._zoneSkin={key:job.skinKey,tok,byId};job.skinKept=true;}
  // 3. the hollows parts take out of the zone: the cell faces toward a part, where they lie inside the ship
  for(;job.hi<zones.length;job.hi++){if(late())return null;const Z=zones[job.hi],Q=Z.z.quads,S=Z.z.sides;
   for(let f=0;f<S.length;f++){if(S[f]!==2)continue;const o=f*12,P=[0,1,2,3].map(k=>[Q[o+k*3],Q[o+k*3+1],Q[o+k*3+2]]);if(!P.every(inside))continue;Z.out.push(...P[0],...P[1],...P[2],...P[0],...P[2],...P[3]);}}
