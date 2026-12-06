@@ -5662,6 +5662,7 @@ root.KS_EN={
   "{0}：{1}を牽引ビームで捕捉": "{0}: tractor beam locked on {1}",
   "目標が復旧": "Target Recovered",
   "{0}：味方の{1}の流れ弾を受けた": "{0}: hit by friendly fire from {1}",
+  "{0}：ロックされた（ロック元を探知）": "{0}: locked on (the source is marked)",
   "艦内": "Aboard",
   "発艦・集合": "Launching / Assembling",
   "進撃": "Advancing",
@@ -11392,4 +11393,13 @@ Object.assign(root.KS_EN.messages,{
  "下面 {0} m² · 発艦口 {1}": "Floor {0} m² · openings {1}",
  "発艦口 {0}": "Openings {0}"
 });/* 2026-12-06 operations deck: templates with numbers */
+// <gun-control-2026-12-06> The turbolasers' switch and the gun lock (C.GUN_LOCK).
+Object.assign(root.KS_EN.terms,{
+ "撃つ": "Fire",
+ "撃たない": "Hold",
+ "ターボレーザー ON": "Turbolaser ON",
+ "ターボレーザー OFF": "Turbolaser OFF",
+ "撃たない：イオン砲だけで撃つときなど。管制砲は、2 km より遠い相手にはロックしてから撃ちます（ロックした相手にはこちらの位置が知られます）。": "Hold: to fire the ion cannons alone, for example. Directed guns fire at a target beyond 2 km only once they lock it (the locked ship learns where you are)."
+});
+// </gun-control-2026-12-06>
 })(typeof window==="undefined"?globalThis:window);

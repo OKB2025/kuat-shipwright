@@ -62,5 +62,5 @@ test('Q-11: a trench row is never directed, however few its guns; the guns after
  assert.equal(mounts[1].controlled,false,'the row of 2 (it fitted in the 5 before Q-11) is not directed');assert.equal(mounts[0].controlled,true);assert.equal(mounts[2].controlled,true);
  assert.deepEqual(copy(p.fireControlOrder),[[0,1],[2,1]],'the order holds the guns only');assert.equal(p.fireControlDirected,2);
  const u={id:'u',p,pos:[0,0,0]},t={id:'t',pos:[3000,0,0]};assert.equal(C.mountDirected(u,mounts[1]),false);
- assert.equal(C.mountFireGate(u,t,mounts[1],3000),0,'past eye range: silent');assert.equal(C.mountFireGate(u,t,mounts[1],1500),1,'within 2 km: fires');assert.equal(C.mountFireGate(u,t,mounts[0],3000),1,'a directed gun fires at range');
+ assert.equal(C.mountFireGate(u,t,mounts[1],3000),0,'past eye range: silent');assert.equal(C.mountFireGate(u,t,mounts[1],1500),1,'within 2 km: fires');assert.equal(C.mountFireGate({...u,gunLock:{target:'t',since:0,at:C.GUN_LOCK.acquireS}},t,mounts[0],3000),1,'a directed gun fires at range (with its lock held: 2026-12-06 gun control, docs/gun-control-lock-2026-12-06.md; this test first had no lock, an expectation change reviewed with the gun-control PR)');assert.equal(C.mountFireGate({...u,gunLock:{target:'t',since:0,at:C.GUN_LOCK.acquireS}},t,mounts[1],3000),0,'a lock does not lift eye range for the row');
 });
