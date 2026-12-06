@@ -48,3 +48,11 @@ test('a clipboard of retired parts alone pastes nothing and says why',()=>{
  const run=setup({v:1,from:{L:400,H:60,W:120},parts:[{id:1,k:'scanner',c:[300,30,0],d:4}],fits:[{id:2,k:'podBridge',p:[200,60,0],n:[0,1,0],a:1}]});run('multiPaste()');
  assert.equal(run('ship.parts.length'),2);assert.equal(run('ship.fits.length'),0);const messages=JSON.parse(run('JSON.stringify(messages)'));assert.equal(messages.length,1);assert.match(messages[0],/指向性通信・走査アレイ（廃止） 1/);
 });
+// extra review 2026-12-06: a box reactor in an older clipboard is pasted as the capsule it loads as (Core.migrateReactorRooms), with the notice,
+// so a later undo or redo (which reloads) does not change it again.
+test('an older clipboard box reactor pastes as the capsule and says so',()=>{
+ const run=setup({v:1,from:{L:400,H:60,W:120},parts:[{id:1,k:'gen',c:[100,30,0],d:30,room:[60,30,30],corner:0}],fits:[]});run('multiPaste()');
+ const g=JSON.parse(run('JSON.stringify(ship.parts[2])'));assert.equal(g.k,'gen');assert.equal(g.room,undefined);assert.equal(g.length,60);assert.equal(g.d,30);
+ const again=JSON.parse(run('JSON.stringify(C.deserialize(JSON.parse(JSON.stringify(C.serialize(ship)))).parts.find(p=>p.id==='+g.id+'))'));assert.equal(again.length,60);assert.equal(again.d,30);
+ const messages=JSON.parse(run('JSON.stringify(messages)'));assert.equal(messages.length,2);assert.match(messages[1],/箱型の反応炉→箱に内接するカプセル型/);
+});
