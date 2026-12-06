@@ -63,9 +63,10 @@ test('what may stand in a zone that is not a crew zone: gun base rooms and the o
 // is counted both for a working part and for the zone, however little of the part crosses the partition.
 test('a part reaching a little across a partition: the zone takes cells back only from parts that are out of use',()=>{
  let crossing=0;
- for(let x=106;x<=116.01;x+=.5){const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[1],'storage');s.parts=[{id:3,k:'gen',c:[x,40,0],d:24}];
+ for(let x=106;x<=118.01;x+=.5){const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[1],'storage');s.parts=[x<110?{id:3,k:'gen',c:[x,40,0],d:24}:{id:3,k:'fuel',c:[x-50,40,0],d:10,room:[120,40,40]}/* a long tank: its sample points stay 8.6 m inside its end, the grid's cells are 2.1 m (before the fix it worked while the zone counted 6,960–13,921 m3 of it: /tmp/ks-verify/20261206-hatch/n7.cjs) */];
   const m=C.zoneMeasure(s),held=C.zoneIntruders(s);if(m.keptVolume>0){crossing++;assert.equal(held.get(3),a.ids[1],`x=${x.toFixed(1)}: the zone took ${m.keptVolume} m3 back, so the part is out of use`);}
-  const S=C.computeStats(s);assert.equal(S.zoneHeld,held.size);near(S.zones.total.crew+S.zones.total.storage,S.interiorVolume+m.keptVolume,1e-9,'the zones are the free interior and what the zone took back');}
+  const S=C.computeStats(s);assert.equal(S.zoneHeld,held.size);near(S.zones.total.crew+S.zones.total.storage,S.interiorVolume+m.keptVolume,1e-9,'the zones are the free interior and what the zone took back');
+  if(!held.size)near(S.zones.total.crew+S.zones.total.storage,S.interiorVolume,1e-9,`x=${x.toFixed(1)}: a working part gives the zone none of its space`);}
  assert.ok(crossing>0,'the scan crosses the partition');
 });
 

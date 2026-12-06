@@ -19826,7 +19826,7 @@ function zoneMeasure(ship){
  // (zoneYields; the part is out of use instead, zoneIntruders); the rooms a mounted weapon or other equipment makes for
  // itself (turret base rooms and the like) and a part of the zone's own kind do take theirs, as before.
  const kept=new Set(),held=new Map();if(root&&st.leaves.some(l=>l.kind!=='crew')&&hs.mask.length){const bodies=allOccupied(ship).filter(p=>p.k!=='habitat').map(p=>({p,b:partAABB(p)})),ns=hs.ns;
-  for(let i=0;i<ns[0];i++){const x=hs.b[0]+(i+.5)*hs.cell[0];let row=null;for(let j=0;j<ns[1];j++)for(let k=0;k<ns[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(hs.mask[id]!==2)continue;const q=[x,hs.b[1]+(j+.5)*hs.cell[1],hs.b[2]+(k+.5)*hs.cell[2]],n=leafOf(q);if(n.kind==='crew')continue;
+  for(let i=0;i<ns[0];i++){const x=hs.b[0]+(i+.5)*hs.cell[0];let row=null;for(let j=0;j<ns[1];j++)for(let k=0;k<ns[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(hs.mask[id]!==2)continue;const q=[x,hs.b[1]+(j+.5)*hs.cell[1],hs.b[2]+(k+.5)*hs.cell[2]],n=leafOf(q);if(n.kind==='crew'||inQuarters(q)/* quarters stay living space (as for the free cells above) */)continue;
    row=row||bodies.filter(r=>x>=r.b[0]&&x<=r.b[3]);const here=row.filter(r=>q[1]>=r.b[1]&&q[1]<=r.b[4]&&q[2]>=r.b[2]&&q[2]<=r.b[5]&&inPart(r.p,q));if(here.some(r=>!zoneYields(r.p,n.kind)))continue;
    /* physics review 2026-12-06: the parts whose cell the zone takes back are the parts out of use — one judgment, so no space is counted both for a working part and for the zone */for(const r of here)if(!held.has(r.p.id))held.set(r.p.id,n.id);
    const a=acc.get(n.id);a.n++;for(let t=0;t<3;t++){a.c[t]+=q[t];if(q[t]<a.b[t])a.b[t]=q[t];if(q[t]>a.b[t+3])a.b[t+3]=q[t];}a.pts.push(q);kept.add(id);}}}
