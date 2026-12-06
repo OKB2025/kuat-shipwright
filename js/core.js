@@ -285,7 +285,7 @@ function costModelSignature(){return costSignature({model:COST_MODEL,reactorGrad
 // BEGIN GENERATED CRAFT PRICES — scripts/update-craft-costs.cjs
 const CRAFT_PRICE_CATALOG={
  "modelVersion": 25,
- "modelSignature": "1nuz46a",
+ "modelSignature": "noypwq",
  "entries": {}
 };
 // END GENERATED CRAFT PRICES
