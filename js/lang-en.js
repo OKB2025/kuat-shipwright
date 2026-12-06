@@ -10786,7 +10786,7 @@ Object.assign(root.KS_EN.terms,{
  "発熱": "Heat Generated",
  "通常航行の航続": "Cruise Endurance",
  "巡航の維持推力（シールド収納・{0} km/s）": "Cruise Holding Thrust (shield stowed, {0} km/s)",
- "{0} N（主機の {1}%）": "{0} N ({1}% of main engines)",
+ "{0} N（主機の入力の {1}%）": "{0} N ({1}% of main engine input)",
  "維持できません（釣り合う速度 {0}）": "Cannot be held (settles at {0})",
  "7日間の巡航に必要なハイパーマター": "Hypermatter for a 7-day Cruise",
  "今の貯蔵での巡航日数": "Cruise Days on the Present Store",

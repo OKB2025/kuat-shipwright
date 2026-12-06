@@ -3033,7 +3033,7 @@ function capsuleLengthMax(len) { return Math.max(len, Math.min(C.DESIGN_LIMITS.p
 function wakeCruiseRows(S) {
   const w = S?.wakeCruise; if (!w || S.craft) return []; // ships only: a craft is carried, it does not cruise for a week
   const days = v => !Number.isFinite(v) ? '—' : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2), kms = Math.round(w.speedMps / 1000);
-  return [[`巡航の維持推力（シールド収納・${kms} km/s）`, w.holds ? `${sci(w.forceN)} N（主機の ${(w.throttle * 100).toFixed(w.throttle < .1 ? 1 : 0)}%）` : `維持できません（釣り合う速度 ${Number.isFinite(w.equilibriumSpeedMps) ? (w.equilibriumSpeedMps / 1000).toFixed(1) + ' km/s' : '—'}）`],
+  return [[`巡航の維持推力（シールド収納・${kms} km/s）`, w.holds ? `${sci(w.forceN)} N（主機の入力の ${+(w.throttle * 100).toPrecision(2)}%）` : `維持できません（釣り合う速度 ${Number.isFinite(w.equilibriumSpeedMps) ? (w.equilibriumSpeedMps / 1000).toFixed(1) + ' km/s' : '—'}）`],
     ['7日間の巡航に必要なハイパーマター', w.needFuelM3 == null ? '—' : `${ja(w.needFuelM3)} m³（${fMass(w.needFuelKg / 1000)}）`],
     ['今の貯蔵での巡航日数', w.enduranceDays == null ? '—' : `${days(w.enduranceDays)} 日${w.enough ? '' : '（7日に不足）'}`]];
 }
@@ -3521,6 +3521,7 @@ function specHTML(S, opt = {}) {
     ${superweaponCatalogHTML(S)}
     ${engagementCapacityHTML(S)}
     <div><dt>最大加速</dt><dd>${fG(S.accelG)}<small>推力の上限</small></dd></div>
+    ${/* 2026-12-06 the 7-day cruise where the design screen shows figures (the systems list that held these rows is not reachable in the design screen) */wakeCruiseRows(operating).map(([k, v]) => `<div data-wake-cruise><dt>${k}</dt><dd>${v}</dd></div>`).join('')}
     <div><dt>ハイパードライブ</dt><dd>${S.hyperClass ? 'クラス ' + S.hyperClass.toFixed(1) : 'なし'}<small>${S.hyperClass ? (S.jumpOK ? (S.jumpChargeS!=null ? `余剰電力で充電 ${S.jumpChargeS<100?`${num(S.jumpChargeS,1)} 秒`:trialDurText(S.jumpChargeS)}（光速の50%までの加速分を含む）` : '跳躍電力 可') : '充電用の余剰電力なし') : ''}</small></dd></div>
     <div><dt>シールド強度（最大）</dt><dd>${fPct(S.shieldPct)}<small>${fW(S.shieldP)} · 蓄積 ${sci(S.shieldCapacity)} J</small></dd></div>
     <div><dt>装甲</dt><dd>外殻 ${S.armorHull.toFixed(2)} m<small>集中防御 ${S.armorCit.toFixed(1)} m${S.plateArea>0?` · 装甲外板 ${S.armorPlate.toFixed(1)} m（表面の ${fPct(S.plateShare||0)}）`:''}</small></dd></div>

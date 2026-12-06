@@ -16857,19 +16857,19 @@ const WAKE_RESISTANCE=Object.freeze({version:1,referenceMassKg:1e10,tauS:10,refe
 function wakeScale(massKg){return Number.isFinite(massKg)&&massKg>0?Math.cbrt(massKg/WAKE_RESISTANCE.referenceMassKg):0;}
 function wakeLimitAccel(massKg){return WAKE_RESISTANCE.referenceLimitMps2*wakeScale(massKg);}
 function wakeHalfSpeed(massKg){return WAKE_RESISTANCE.referenceReachM*wakeScale(massKg)/WAKE_RESISTANCE.tauS;}
-function wakeResistanceAccel(massKg,speedMps){const v=Math.abs(speedMps),h=wakeHalfSpeed(massKg);return Number.isFinite(v)&&v>0&&h>0?wakeLimitAccel(massKg)*v/(v+h):0;}
+function wakeResistanceAccel(massKg,speedMps){const v=Math.abs(speedMps),h=wakeHalfSpeed(massKg);return v===Infinity&&h>0?wakeLimitAccel(massKg)/* the limit */:Number.isFinite(v)&&v>0&&h>0?wakeLimitAccel(massKg)*v/(v+h):0;}
 // The resistance (m/s2) on a ship of that mass at that speed, by the state of its shield.
 function motionResistanceAccel(massKg,speedMps,stowed){const v=Math.abs(speedMps);return stowed?wakeResistanceAccel(massKg,v):Number.isFinite(v)?motionResistanceRate(massKg)*v:0;}
 // The speed a constant thrust acceleration settles at. Stowed, a thrust at or above the wake's limit has none (Infinity).
 function wakeEquilibriumSpeed(massKg,thrustAccelMps2){const a=thrustAccelMps2,lim=wakeLimitAccel(massKg);if(!(a>0)||!(lim>0))return 0;return a>=lim?Infinity:wakeHalfSpeed(massKg)*a/(lim-a);}
 function motionEquilibriumSpeed(massKg,thrustAccelMps2,stowed){if(stowed)return wakeEquilibriumSpeed(massKg,thrustAccelMps2);const k=motionResistanceRate(massKg);return thrustAccelMps2>0&&k>0?thrustAccelMps2/k:0;}
 // Seconds to fall from v0 to v1 (0 < v1 < v0) with the engines off, by the resistance alone.
-function motionCoastSeconds(massKg,v0,v1,stowed){if(!(v1>0)||!(v0>v1))return 0;if(stowed){const lim=wakeLimitAccel(massKg);return lim>0?(v0-v1+wakeHalfSpeed(massKg)*Math.log(v0/v1))/lim:Infinity;}const k=motionResistanceRate(massKg);return k>0?Math.log(v0/v1)/k:Infinity;}
+function motionCoastSeconds(massKg,v0,v1,stowed){if(!(v0>0)||!(v1>=0)||!(v0>v1))return 0;if(v1===0)return Infinity;/* the resistance fades with the speed: a stop is never reached */if(stowed){const lim=wakeLimitAccel(massKg);return lim>0?(v0-v1+wakeHalfSpeed(massKg)*Math.log(v0/v1))/lim:Infinity;}const k=motionResistanceRate(massKg);return k>0?Math.log(v0/v1)/k:Infinity;}
 // No speed limit, but the mass grows toward the speed of light (user 2026-12-05): a force changes the momentum, and the
 // velocity follows from it. With w = gamma v (the momentum a unit of rest mass), a step adds a dt to w and v = w / sqrt(1 + w2/c2).
 // Far below c this is v + a dt; no step takes the speed to c.
 function relativisticVelocityStep(velocity,acceleration,dt){
- const c=HYPERMATTER.c,v=velocity||[0,0,0],a=acceleration||[0,0,0],t=Number.isFinite(dt)&&dt>0?dt:0,v2=v[0]*v[0]+v[1]*v[1]+v[2]*v[2];
+ const c=HYPERMATTER.c,fin=u=>[0,1,2].map(i=>Number.isFinite(u?.[i])?u[i]:0)/* a number that is not one moves nothing */,v=fin(velocity),a=fin(acceleration),t=Number.isFinite(dt)&&dt>0?dt:0,v2=v[0]*v[0]+v[1]*v[1]+v[2]*v[2];
  if(!(v2<c*c))return v.map(x=>x*(1-1e-12)*c/Math.sqrt(v2));
  const gamma=1/Math.sqrt(1-v2/(c*c)),w=[0,1,2].map(i=>gamma*v[i]+(a[i]||0)*t),w2=w[0]*w[0]+w[1]*w[1]+w[2]*w[2],k=1/Math.sqrt(1+w2/(c*c));
  return w.map(x=>x*k);
@@ -22401,17 +22401,16 @@ function heatNetwork(ship,S){
  // the shield stowed. The thrust that holds that speed against the wake resistance is found on the same plant (services and
  // cooling on, shield and guns drawing nothing); what the reactors then generate, with their conversion loss, is the fuel use.
  let wakeCruise=null;
- {const key='\u0000wakeCruise',X={mode:'cruise',eng:1,sh:0,wpn:0,sw:0},massKg=profile?.massKg,scale=FLEET_RULES.accelScale,v=WAKE_RESISTANCE.cruiseSpeedMps,need=wakeResistanceAccel(massKg,v);
-  if(Number.isFinite(massKg)&&massKg>0&&rs.length&&(profile.engines?.length||profile.cores?.length)){
+ {const key='\u0000wakeCruise',X={mode:'cruise',eng:1,sh:0,wpn:0,sw:0},massKg=profile?.massKg,v=WAKE_RESISTANCE.cruiseSpeedMps,need=wakeResistanceAccel(massKg,v);
+  if(Number.isFinite(massKg)&&massKg>0&&rs.length&&(profile.engines?.length||profile.cores?.length))try{
    W[key]=heatWaste(heatLoads(g,X,swIn));for(const x of src)x.rated[key]=0;
-   const at=eng=>{X.eng=eng;return Math.max(0,solvePreset(key,X).actualAccelMps2||0)*scale;},full=at(1);let eng=1,got=full;
+   let thrustN=null;const at=eng=>{X.eng=eng;const r=solvePreset(key,X);thrustN=Number.isFinite(r.actualThrustN)?r.actualThrustN:null;return Math.max(0,r.actualAccelMps2||0);/* physics review 2026-12-06: the spec's own words — the holding thrust M·a(wake) goes through the propulsion model as it is, not through the fleet battle's acceleration scale (which made the engines' power 500 times this) */},full=at(1);let eng=1,got=full;
    if(full>need){eng=need/full;got=at(eng);for(let i=0;i<2&&Math.abs(got-need)>need*1e-4&&got>0;i++){eng=clamp(eng*need/got,0,1);got=at(eng);}
     // the converters' input at this load, then the same thrust once more with it
     const used=heatSolve(src.map(x=>x.rated[key]||0),dis.map(d=>d.cap),heatLinks).used;coolingLoad[key]=dis.map((d,j)=>d.power>0?converterPowerW(d.k,used[j],wingK):0);got=at(eng);if(got>0&&Math.abs(got-need)>need*1e-4){eng=clamp(eng*need/got,0,1);got=at(eng);}}
    const fuel=fuelPresets[key],holds=full>need&&got>=need*(1-1e-3),P=presetPower[key];
-   wakeCruise={speedMps:v,hours:WAKE_RESISTANCE.cruiseHours,massKg,resistanceMps2:need,forceN:massKg*need,throttle:eng,accelerationMps2:got,holds,equilibriumSpeedMps:holds?v:wakeEquilibriumSpeed(massKg,full),generatedElectricalW:fuel.generatedElectricalW,fuelPowerW:fuel.fuelPowerW,enginesW:P.enginesW,fixedW:P.fixedW,coolingW:P.coolingW};
-   delete W[key];delete fuelPresets[key];delete presetPower[key];delete coolingLoad[key];for(const x of src)delete x.rated[key];
-  }}
+   wakeCruise={speedMps:v,hours:WAKE_RESISTANCE.cruiseHours,massKg,resistanceMps2:need,forceN:massKg*need,thrustN/* what the engines push with in this solve */,throttle:eng,accelerationMps2:got,holds,equilibriumSpeedMps:holds?v:wakeEquilibriumSpeed(massKg,Math.min(full,got))/* what the plant reaches with its cooling on */,generatedElectricalW:fuel.generatedElectricalW,fuelPowerW:fuel.fuelPowerW,enginesW:P.enginesW,fixedW:P.fixedW,coolingW:P.coolingW};
+  }catch(e){wakeCruise=null;/* the cruise figure never takes the heat figures with it */}finally{delete W[key];delete fuelPresets[key];delete presetPower[key];delete coolingLoad[key];for(const x of src)delete x.rated[key];}}
  for(const s of src){s.size=Math.max(...HEAT_SIZING.map(pr=>s.rated[pr]||0));s.store=0;}
  return {src,dis,links,waste:W,g,massKg:heatMassT(S)*1000,capacityJ:heatMassT(S)*1000*HEAT.qAllowJPerKg,fuelPresets,presetPower,wingPowerK:wingK,wakeCruise};
 }

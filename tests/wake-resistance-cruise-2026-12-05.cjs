@@ -41,6 +41,8 @@ test('the design figures carry the 7-day cruise: the thrust that holds 100 km/s 
  const {S}=design(),w=S.wakeCruise;assert.ok(w,'the figure');assert.equal(w.speedMps,1e5);assert.equal(w.hours,168);
  near(w.resistanceMps2,C.wakeResistanceAccel(w.massKg,1e5),1e-12);near(w.forceN,w.massKg*w.resistanceMps2,1e-12);
  assert.ok(w.holds&&w.throttle>0&&w.throttle<1,'held with part of the thrust: '+w.throttle);near(w.accelerationMps2,w.resistanceMps2,2e-3,'the thrust found equals the resistance');
+ // physics review 2026-12-06: the engines push with the holding thrust itself (M·a), as the spec says — not with 500 times it (the fleet battle's acceleration scale)
+ if(w.thrustN!=null)near(w.thrustN,w.forceN,5e-3,'the engines\' thrust is the holding thrust');
  near(w.fuelPowerW,w.generatedElectricalW*(1+C.HEAT.waste.reactor),1e-9,'generation and the reactors\' conversion loss');
  assert.ok(w.generatedElectricalW>=(w.enginesW+w.fixedW+w.coolingW)*(1-1e-6),'propulsion, services and cooling are generated');
  near(w.needFuelJ,w.fuelPowerW*604800,1e-12);near(w.needFuelKg,w.needFuelJ/S.fuel.specificEnergyJPerKg,1e-12);near(w.needFuelM3,w.needFuelKg/22590,1e-12);
@@ -58,4 +60,11 @@ test('the 7-day figure follows the tank and the plant',()=>{
  const a=C.wakeCruiseFuel(fuel,base);near(a.enduranceDays,14);assert.equal(a.enough,true);near(a.needFuelM3,2e20*604800/8e16/22590);
  const b=C.wakeCruiseFuel({...fuel,capacityJ:fuel.capacityJ/4},base);near(b.enduranceDays,3.5);assert.equal(b.enough,false);
  const u=C.wakeCruiseFuel({capacityKnown:false,specificEnergyJPerKg:8e16},base);assert.equal(u.enduranceDays,null);assert.equal(u.enough,null);assert.equal(C.wakeCruiseFuel(fuel,null),null);
+});
+
+// Physics review 2026-12-06: the ends of the formulas, before the motion uses them (stage 2).
+test('the ends: no stop is reached by coasting, the wake has a limit, a broken number moves nothing',()=>{
+ assert.equal(C.motionCoastSeconds(1e10,1e5,0,true),Infinity);assert.equal(C.motionCoastSeconds(1e10,1e5,0,false),Infinity);assert.equal(C.motionCoastSeconds(1e10,0,0,true),0);assert.equal(C.motionCoastSeconds(1e10,1e3,1e4,true),0);
+ near(C.wakeResistanceAccel(1e10,Infinity),C.wakeLimitAccel(1e10),1e-12);assert.equal(C.wakeResistanceAccel(1e10,NaN),0);assert.equal(C.wakeResistanceAccel(0,1e5),0);
+ const v=C.relativisticVelocityStep([1e5,NaN,0],[NaN,1,Infinity],1);assert.ok(v.every(Number.isFinite));near(v[0],1e5,1e-6);near(v[1],1,1e-6);assert.equal(v[2],0);
 });
