@@ -4011,11 +4011,13 @@ function meshZones(solids,kinds,picked=null){
  // 2026-12-06 (user「乗員区画以外を透明ではない普通の区画として描く形」): `other` holds the zones that are not crew zones and is drawn
  // opaque, as the compartments they are; `pick` is a crew zone being edited (see-through, but stronger than the rest).
  const N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]],shade=[.78,.9,.62,1,.7,.84],uv=[[0,0],[1,0],[1,1],[0,1]],slot=z=>z.kind!=='crew'?'other':picked===z.id?'pick':'crew';
- const size=f=>Math.max(64,solids.filter(z=>slot(z)===f).reduce((n,z)=>n+z.dirs.length,0)*4),out={crew:new Geo(size('crew')),other:new Geo(size('other')),pick:new Geo(size('pick'))},{crew,other}=out;
- for(const z of solids){const base=kinds[z.kind]?.color||[150,150,150],on=picked===z.id,Q=z.quads,g=out[slot(z)];
-  for(let i=0;i<z.dirs.length;i++){const d=z.dirs[i],o=i*12,P=[[Q[o],Q[o+1],Q[o+2]],[Q[o+3],Q[o+4],Q[o+5]],[Q[o+6],Q[o+7],Q[o+8]],[Q[o+9],Q[o+10],Q[o+11]]];let n=N[d],k=shade[d];
-   if(z.fitted){/* 2026-12-06 a face brought onto the hull: its own normal, and the shade the six sides would give it (the same figures for a face still square to the axes) */const e=[P[2][0]-P[0][0],P[2][1]-P[0][1],P[2][2]-P[0][2]],f=[P[3][0]-P[1][0],P[3][1]-P[1][1],P[3][2]-P[1][2]],c=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]],l=Math.hypot(c[0],c[1],c[2]);if(!(l>1e-9))continue;/* a riser closed up against the skin */const u=[c[0]/l,c[1]/l,c[2]/l];if(u[0]*N[d][0]+u[1]*N[d][1]+u[2]*N[d][2]<0){u[0]=-u[0];u[1]=-u[1];u[2]=-u[2];}n=u;k=0;for(let a=0;a<3;a++)k+=u[a]*u[a]*shade[a*2+(u[a]>0?1:0)];}
-   const col=base.map(v=>Math.round(Math.min(255,(on?v+(255-v)*.45:v)*k)));quad(g,P,n,uv,col,255);}}
+ const size=f=>Math.max(64,solids.filter(z=>slot(z)===f).reduce((n,z)=>n+(z.tris?z.tris.length/9*3:z.dirs.length*4),0)),out={crew:new Geo(size('crew')),other:new Geo(size('other')),pick:new Geo(size('pick'))};
+ for(const z of solids){const base=kinds[z.kind]?.color||[150,150,150],on=picked===z.id,g=out[slot(z)],tone=k=>base.map(v=>Math.round(Math.min(255,(on?v+(255-v)*.45:v)*k)));
+  if(z.tris){/* 2026-12-06 the zone drawn with the ship's own skin as its outer wall (Core.zoneSolidsFitted): each triangle takes its own normal, and the shade the six sides would give it */
+   const T=z.tris;for(let i=0;i<T.length;i+=9){const A=[T[i],T[i+1],T[i+2]],Bv=[T[i+3],T[i+4],T[i+5]],Cv=[T[i+6],T[i+7],T[i+8]],e=[Bv[0]-A[0],Bv[1]-A[1],Bv[2]-A[2]],f=[Cv[0]-A[0],Cv[1]-A[1],Cv[2]-A[2]],c=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]],l=Math.hypot(c[0],c[1],c[2]);if(!(l>1e-9))continue;const u=[c[0]/l,c[1]/l,c[2]/l];let k=0;for(let a=0;a<3;a++)k+=u[a]*u[a]*shade[a*2+(u[a]>0?1:0)];
+    const col=tone(k);g.room(3);const b0=g.n;g.v(A[0],A[1],A[2],u[0],u[1],u[2],0,0,col,255);g.v(Bv[0],Bv[1],Bv[2],u[0],u[1],u[2],1,0,col,255);g.v(Cv[0],Cv[1],Cv[2],u[0],u[1],u[2],1,1,col,255);g.tri(b0,b0+1,b0+2);}
+   continue;}
+  const Q=z.quads;for(let i=0;i<z.dirs.length;i++){const d=z.dirs[i],o=i*12,P=[[Q[o],Q[o+1],Q[o+2]],[Q[o+3],Q[o+4],Q[o+5]],[Q[o+6],Q[o+7],Q[o+8]],[Q[o+9],Q[o+10],Q[o+11]]];quad(g,P,N[d],uv,tone(shade[d]),255);}}
  return out;
 }
 function meshSolidCutter(c,pieces=null){

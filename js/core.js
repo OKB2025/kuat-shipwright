@@ -19908,38 +19908,50 @@ function zoneMeasure(ship){
 // (they stay living space in any zone, physics review 2026-12-05), a part of the zone's own kind (it is that zone's
 // room and takes its own volume out of it), shapes and exterior equipment.
 function zoneYields(p,kind){return !!p&&p.id>0&&!p.turretRoom&&!p.distributedWiring&&p.k!=='habitat'&&kind!=='crew'&&p.k!==ZONE_KINDS[kind]?.part&&!isShapePart(p)&&p.surfacePatch==null&&!p._surfaceAdapter/* physics review 2026-12-06: surface equipment lies on the skin, it is not placed in the interior */&&placementCapability(p).space!=='exterior';}
-// 2026-12-06 (user, of the picture:「何故区画がこんな段差になってるのか。普通に船体に合わせて」): the solids above are the cells of the
-// interior grid — exact for the volume, but against the skin they stand as steps, and a cell whose centre is inside reaches
-// half a cell out of the hull. For the picture only, the corners of the grid that lie on a face toward space are brought onto
-// the hull itself: each such corner moves along the line from the middle of the ship's cells about it, to where that line
-// leaves the ship (insideOriginalEnvelope, the same test the grid was filled with). A corner is moved the same way for every
-// face that uses it, so zones still meet without gaps; faces between zones, and around parts inside, are not moved unless
-// they end on the skin. The volumes are counted from zoneSolids, never from these.
+// 2026-12-06 (user, of the picture:「何故区画がこんな段差になってるのか。普通に船体に合わせて」, then「角を『いちばん近い外板』へ寄せる方法ではなく、
+// 外板をそのまま区画の外壁に使えばいい」): the solids above are the cells of the interior grid — exact for the volume, but against the skin
+// they stand as steps. For the picture only, a zone is drawn as what it is: its outer wall is the ship's own skin (the triangles of the
+// hull and of the structures, cut to the zone's box, less the ones buried inside another body), its walls toward other zones are the
+// ship's section on the partition planes, and the hollows parts take out of it are the cell faces about those parts, as before.
+// `tris` holds the triangles (nine numbers each, anticlockwise seen from outside the zone). The volumes are counted from zoneSolids.
+// budgetMs: the work may be done a slice at a time (on a large assembled hull it takes seconds): a call that runs out of time returns
+// null and keeps what it has done; the next goes on. The editor draws the cells meanwhile.
 function zoneSolidsFitted(ship,budgetMs=0){
- const src=ship?._surfaceSource||ship,m=zoneMeasure(ship);if(m.fitted)return m.fitted;const solids=zoneSolids(ship),hs=habitationSpace(ship),ns=hs.ns,cell=hs.cell,b=hs.b;
+ const src=ship?._surfaceSource||ship,m=zoneMeasure(ship);if(m.fitted)return m.fitted;const solids=zoneSolids(ship),hs=habitationSpace(ship),cell=hs.cell,B=hs.b;
  if(!solids.length||!hs.mask.length)return solids;
  const ws=ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION?surfaceWorkingShip(ship):ship;
- const inShip=(i,j,k)=>i>=0&&j>=0&&k>=0&&i<ns[0]&&j<ns[1]&&k<ns[2]&&hs.mask[(i*ns[1]+j)*ns[2]+k]!==0,vn=[ns[0]+1,ns[1]+1,ns[2]+1],vid=(i,j,k)=>(i*vn[1]+j)*vn[2]+k,moved=new Map();
- const lattice=p=>[0,1,2].map(a=>Math.round((p[a]-b[a])/cell[a]));
- // a corner of the grid is on the skin when the eight cells about it are not all of the ship (so also where a part's own cell, or an opening's, is the one against the skin)
- const onSkin=(i,j,k)=>{let n=0;for(let di=-1;di<=0;di++)for(let dj=-1;dj<=0;dj++)for(let dk=-1;dk<=0;dk++)if(inShip(i+di,j+dj,k+dk))n++;return n>0&&n<8;};
- const nearSkin=(i,j,k)=>{for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++)for(let dk=-1;dk<=1;dk++)if((di||dj||dk)&&i+di>=0&&j+dj>=0&&k+dk>=0&&i+di<vn[0]&&j+dj<vn[1]&&k+dk<vn[2]&&onSkin(i+di,j+dj,k+dk))return true;return false;};
- // Each corner goes the shortest way to the skin: a corner outside the ship toward the centre of one of the ship's cells about it,
- // a corner inside toward the centre of one of the cells about it that are not of the ship — whichever of those lines meets the skin
- // nearest (a cell of the ship has its centre in the ship, the others have theirs outside it). Taking the nearest keeps neighbouring
- // corners moving alike; one fixed direction (from the middle of the cells) crumpled the faces where the hull is thin.
- const fit=(i,j,k)=>{const id=vid(i,j,k);if(moved.has(id))return moved.get(id);const v=[b[0]+i*cell[0],b[1]+j*cell[1],b[2]+k*cell[2]],skinCorner=onSkin(i,j,k);
-  if(!skinCorner&&!nearSkin(i,j,k)){moved.set(id,null);return null;}const vin=insideOriginalEnvelope(ws,v);if(!skinCorner&&vin){moved.set(id,null);return null;}/* deep corners stay; one outside the ship although every cell about it is of the ship (a hollow narrower than a cell) is brought in */
-  const targets=[];for(let di=-1;di<=0;di++)for(let dj=-1;dj<=0;dj++)for(let dk=-1;dk<=0;dk++){const I=i+di,J=j+dj,K=k+dk;if(inShip(I,J,K)!==vin)targets.push([b[0]+(I+.5)*cell[0],b[1]+(J+.5)*cell[1],b[2]+(K+.5)*cell[2]]);}
-  let best=null,bd=Infinity;for(const q of targets){/* v on one side of the skin, q on the other */let lo=0,hi=1;for(let r=0;r<4;r++){const mid=(lo+hi)/2;if(insideOriginalEnvelope(ws,[0,1,2].map(t=>v[t]+(q[t]-v[t])*mid))===vin)lo=mid;else hi=mid;}const d=Math.hypot(q[0]-v[0],q[1]-v[1],q[2]-v[2])*hi;if(d<bd){bd=d;best={q,lo,hi};}}
-  let out=null;if(best){let {q,lo,hi}=best;for(let r=0;r<3;r++){const mid=(lo+hi)/2;if(insideOriginalEnvelope(ws,[0,1,2].map(t=>v[t]+(q[t]-v[t])*mid))===vin)lo=mid;else hi=mid;}const t=vin?lo:hi;/* the last point found in the ship */out=[0,1,2].map(a=>v[a]+(q[a]-v[a])*t);}
-  moved.set(id,out);return out;};
- // budgetMs: the work may be done a slice at a time (the editor draws the cells at once and the fitted solids when they are ready — on a
- // large assembled hull the fitting takes seconds). A call that runs out of time returns null and keeps what it has done; the next goes on.
- const job=m.fitJob&&m.fitJob.solids===solids?m.fitJob:(m.fitJob={solids,moved,z:0,o:0,out:solids.map(z=>Float32Array.from(z.quads))});if(job.moved!==moved){for(const [k,v] of job.moved)moved.set(k,v);job.moved=moved;}
- const t0=budgetMs>0?Date.now():0;
- for(;job.z<solids.length;job.z++,job.o=0){const Q=job.out[job.z],R=solids[job.z].quads;for(;job.o<Q.length;job.o+=3){if(budgetMs>0&&(job.o%96)===0&&Date.now()-t0>budgetMs)return null;const l=lattice([R[job.o],R[job.o+1],R[job.o+2]]),p=fit(l[0],l[1],l[2]);if(p){Q[job.o]=p[0];Q[job.o+1]=p[1];Q[job.o+2]=p[2];}}}
- const fitted=solids.map((z,i)=>({...z,quads:job.out[i],fitted:true}));delete m.fitJob;
+ let job=m.fitJob;
+ if(!job||job.solids!==solids){
+  const rowOf=new Map(m.rows.map(r=>[r.id,r])),BIG=1e9,zones=solids.map(z=>{const g=rowOf.get(z.id).region;return {z,box:g.map((v,i)=>i<3?(v<=B[i]+1e-9?-BIG:v):(v>=B[i]-1e-9?BIG:v))/* a side no partition bounds is open: the skin is not cut at the grid's edge */,out:[]};});
+  const members=[];if(!ws.hull.assembly)members.push(()=>hullGeo(ws).tris);for(const p of ws.parts)if(isShapePart(p)&&!p.exterior)members.push(()=>structTriangles(p));
+  /* the envelope test goes through each body's box first (as the interior's own solve does); a working copy without that table gets one here */const env=ws._clipEnvelope?.structs?ws:Object.assign(Object.create(ws),{_clipEnvelope:{structs:ws.parts.filter(p=>isShapePart(p)&&!p.exterior).map(p=>({p,b:partAABB({...p,_apertures:null})}))}});
+  job=m.fitJob={solids,zones,members,env,mi:0,T:null,ti:0,ci:0,hi:0,maxEdge:Math.max(cell[0],cell[1],cell[2]),eps:Math.min(.08,Math.min(cell[0],cell[1],cell[2])/20)};
+ }
+ const t0=budgetMs>0?Date.now():0,late=()=>budgetMs>0&&Date.now()-t0>budgetMs,{zones,eps,env}=job,inside=q=>insideOriginalEnvelope(env,q);
+ const clipBox=(poly,box)=>{for(let a=0;a<3&&poly.length;a++)for(const sg of [-1,1]){const lim=box[a+(sg>0?3:0)];if(Math.abs(lim)>=1e9)continue;const out=[];for(let i=0;i<poly.length;i++){const P=poly[i],Q=poly[(i+1)%poly.length],dp=sg*(lim-P[a]),dq=sg*(lim-Q[a]),ip=dp>=0,iq=dq>=0;if(ip)out.push(P);if(ip!==iq){const t=dp/(dp-dq);out.push([P[0]+(Q[0]-P[0])*t,P[1]+(Q[1]-P[1])*t,P[2]+(Q[2]-P[2])*t]);}}poly=out;if(!poly.length)break;}return poly;};
+ // a piece of a body's surface is skin when one side of it is in the ship and the other is not (both in: buried in another body; neither: cut away)
+ const skin=(out,a,b,c,depth)=>{const e=Math.max(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),Math.hypot(c[0]-b[0],c[1]-b[1],c[2]-b[2]),Math.hypot(a[0]-c[0],a[1]-c[1],a[2]-c[2]));
+  if(e>job.maxEdge&&depth<3){const ab=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],bc=[(b[0]+c[0])/2,(b[1]+c[1])/2,(b[2]+c[2])/2],ca=[(c[0]+a[0])/2,(c[1]+a[1])/2,(c[2]+a[2])/2];skin(out,a,ab,ca,depth+1);skin(out,ab,b,bc,depth+1);skin(out,ca,bc,c,depth+1);skin(out,ab,bc,ca,depth+1);return;}
+  const n=cross(sub(b,a),sub(c,a)),l=len(n);if(!(l>1e-9))return;const u=[n[0]/l,n[1]/l,n[2]/l],g=[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,(a[2]+b[2]+c[2])/3],front=inside([g[0]+u[0]*eps,g[1]+u[1]*eps,g[2]+u[2]*eps]),back=inside([g[0]-u[0]*eps,g[1]-u[1]*eps,g[2]-u[2]*eps]);
+  if(front===back)return;if(front)out.push(a[0],a[1],a[2],c[0],c[1],c[2],b[0],b[1],b[2]);else out.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);};
+ // 1. the skin: every body's triangles, cut to each zone's box
+ for(;job.mi<job.members.length;job.mi++,job.T=null,job.ti=0){const T=job.T||(job.T=job.members[job.mi]());
+  for(;job.ti<T.length;job.ti+=9){if((job.ti%288)===0&&late())return null;const i=job.ti,lo=[Math.min(T[i],T[i+3],T[i+6]),Math.min(T[i+1],T[i+4],T[i+7]),Math.min(T[i+2],T[i+5],T[i+8])],hi=[Math.max(T[i],T[i+3],T[i+6]),Math.max(T[i+1],T[i+4],T[i+7]),Math.max(T[i+2],T[i+5],T[i+8])];
+   for(const Z of zones){const x=Z.box;if(hi[0]<x[0]||lo[0]>x[3]||hi[1]<x[1]||lo[1]>x[4]||hi[2]<x[2]||lo[2]>x[5])continue;const whole=lo[0]>=x[0]&&hi[0]<=x[3]&&lo[1]>=x[1]&&hi[1]<=x[4]&&lo[2]>=x[2]&&hi[2]<=x[5];
+    const poly=[[T[i],T[i+1],T[i+2]],[T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]],cut=whole?poly:clipBox(poly,x);for(let k=1;k+1<cut.length;k++)skin(Z.out,cut[0],cut[k],cut[k+1],0);}}}
+ // 2. the walls toward other zones: the ship's section on each side of the zone's box that a partition makes
+ for(;job.ci<zones.length*6;job.ci++){if(late())return null;const Z=zones[Math.floor(job.ci/6)],side=job.ci%6,a=side>>1,sg=side&1?1:-1,at=Z.box[a+(sg>0?3:0)];if(Math.abs(at)>=1e9)continue;
+  const u=(a+1)%3,v=(a+2)%3,r=Z.z,row=m.rows.find(q=>q.id===r.id).region,u0=row[u],u1=row[u+3],v0=row[v],v1=row[v+3];if(!(u1>u0&&v1>v0))continue;
+  const nu=Math.max(1,Math.ceil((u1-u0)/cell[u])),nv=Math.max(1,Math.ceil((v1-v0)/cell[v])),du=(u1-u0)/nu,dv=(v1-v0)/nv,pt=(x,y)=>{const q=[0,0,0];q[a]=at;q[u]=x;q[v]=y;return q;},flag=new Uint8Array((nu+1)*(nv+1));
+  for(let iu=0;iu<=nu;iu++)for(let iv=0;iv<=nv;iv++)flag[iu*(nv+1)+iv]=inside(pt(u0+iu*du,v0+iv*dv))?1:0;
+  const edge=(P,Q)=>{/* P in the ship, Q not: where the section's outline crosses between them */let lo=0,hi=1;for(let k=0;k<6;k++){const mid=(lo+hi)/2;if(inside(pt(P[0]+(Q[0]-P[0])*mid,P[1]+(Q[1]-P[1])*mid)))lo=mid;else hi=mid;}return [P[0]+(Q[0]-P[0])*lo,P[1]+(Q[1]-P[1])*lo];};
+  for(let iu=0;iu<nu;iu++)for(let iv=0;iv<nv;iv++){const C=[[iu,iv],[iu+1,iv],[iu+1,iv+1],[iu,iv+1]],F=C.map(([x,y])=>flag[x*(nv+1)+y]),n=F[0]+F[1]+F[2]+F[3];if(!n)continue;const X=C.map(([x,y])=>[u0+x*du,v0+y*dv]),poly=[];
+   for(let k=0;k<4;k++){const k2=(k+1)%4;if(F[k])poly.push(X[k]);if(F[k]!==F[k2])poly.push(F[k]?edge(X[k],X[k2]):edge(X[k2],X[k]));}
+   /* (u,v,a) is right-handed: the fan is anticlockwise seen from +a */for(let k=1;k+1<poly.length;k++){const A=pt(...poly[0]),P=pt(...poly[k]),Q=pt(...poly[k+1]);if(sg>0)Z.out.push(...A,...P,...Q);else Z.out.push(...A,...Q,...P);}}}
+ // 3. the hollows parts take out of the zone: the cell faces toward a part, where they lie inside the ship
+ for(;job.hi<zones.length;job.hi++){if(late())return null;const Z=zones[job.hi],Q=Z.z.quads,S=Z.z.sides;
+  for(let f=0;f<S.length;f++){if(S[f]!==2)continue;const o=f*12,P=[0,1,2,3].map(k=>[Q[o+k*3],Q[o+k*3+1],Q[o+k*3+2]]);if(!P.every(inside))continue;Z.out.push(...P[0],...P[1],...P[2],...P[0],...P[2],...P[3]);}}
+ const fitted=zones.map(Z=>({id:Z.z.id,kind:Z.z.kind,volume:Z.z.volume,tris:Float32Array.from(Z.out),fitted:true}));delete m.fitJob;
  if(src&&zoneCache.get(src)===m)m.fitted=fitted;return fitted;
 }
 // The placed parts that stand in a zone that is not a crew zone: part id → that zone's id. The zone has the space, so
@@ -19959,12 +19971,12 @@ function zoneSolids(ship){
  const index=q=>{const i=Math.min(ns[0]-1,Math.max(0,Math.floor((q[0]-b[0])/cell[0]))),j=Math.min(ns[1]-1,Math.max(0,Math.floor((q[1]-b[1])/cell[1]))),k=Math.min(ns[2]-1,Math.max(0,Math.floor((q[2]-b[2])/cell[2])));return (i*ns[1]+j)*ns[2]+k;};
  if(total)for(const r of m.rows)for(const q of r.pts)owner[index(q)]=r.id;
  const step=[ns[1]*ns[2],ns[2],1],out=[];
- for(const r of m.rows){if(!r.pts.length)continue;const quads=[],dirs=[];
+ for(const r of m.rows){if(!r.pts.length)continue;const quads=[],dirs=[],sides=[];
   for(const q of r.pts){const at=index(q),ijk=[Math.floor(at/step[0]),Math.floor(at/step[1])%ns[1],at%ns[2]],lo=[0,1,2].map(a=>b[a]+ijk[a]*cell[a]),hi=lo.map((v,a)=>v+cell[a]);
-   for(let a=0;a<3;a++)for(const sg of [-1,1]){const n=ijk[a]+sg;if(n>=0&&n<ns[a]&&owner[at+sg*step[a]]===r.id)continue;
+   for(let a=0;a<3;a++)for(const sg of [-1,1]){const n=ijk[a]+sg,inGrid=n>=0&&n<ns[a];if(inGrid&&owner[at+sg*step[a]]===r.id)continue;sides.push(!inGrid||hs.mask[at+sg*step[a]]===0?0:owner[at+sg*step[a]]?1:2);
     const u=(a+1)%3,v=(a+2)%3,P=(su,sv)=>{const p=[0,0,0];p[a]=sg>0?hi[a]:lo[a];p[u]=su?hi[u]:lo[u];p[v]=sv?hi[v]:lo[v];return p;},c=sg>0?[P(0,0),P(1,0),P(1,1),P(0,1)]:[P(0,0),P(0,1),P(1,1),P(1,0)];
     for(const p of c)quads.push(p[0],p[1],p[2]);dirs.push(a*2+(sg>0?1:0));}}
-  out.push({id:r.id,kind:r.kind,volume:r.volume,quads:Float32Array.from(quads),dirs:Uint8Array.from(dirs)});}
+  out.push({id:r.id,kind:r.kind,volume:r.volume,quads:Float32Array.from(quads),dirs:Uint8Array.from(dirs),sides:Uint8Array.from(sides)/* what each face borders: 0 space, 1 another zone, 2 a part or an opening */});}
  if(src&&zoneCache.get(src)===m)m.solids=out;return out;
 }
 function zoneRooms(ship){const src=ship?._surfaceSource||ship;return src?.zones?zoneMeasure(ship).rooms:[];}
