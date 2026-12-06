@@ -85,3 +85,16 @@ test('a design without an operations deck carries no deck figures in its profile
  const s=C.newShip({L:600,W:200,H:120},'No deck');s.parts=[];s.fits=[];s.hatches=[];const S=C.computeStats(s),P=C.fleetProfile(S,'none',s);assert.equal(S.deckCount,0);assert.ok(!('deckReady' in P));
  const D=C.fleetProfile(C.computeStats(carrier().s),'deck',carrier().s);assert.ok(Number.isFinite(D.deckReady)&&Number.isFinite(D.deckFeed));
 });
+
+/* extra review 2026-12-06 (save compatibility, launch path) */
+test('an old-form belly port (parts[].airPorts.bottom) is carried over when the design is read, and survives the next save',()=>{
+ const s=C.newShip({L:600,W:200,H:120},'Old form');s.parts=[];s.fits=[];s.hatches=[];const yb=C.sectionBase(s.hull,300).ybot;C.placePart(s,'hangar',[300,yb+6,0],30,{room:[100,60,12]},false);
+ const raw=JSON.parse(JSON.stringify(C.serialize(s))),q=raw.parts.find(p=>p.k==='hangar');delete q.aviationSurfaces;q.airPorts={bottom:{mode:'ray',door:false}};
+ const back=C.deserialize(raw);assert.equal(back.hatches.filter(h=>h.face==='bottom'&&h.k==='ray').length,1);assert.equal(back.parts.find(p=>p.k==='hangar').aviationSurfaces.bottom,'ray');
+ const again=C.deserialize(JSON.parse(JSON.stringify(C.serialize(back))));assert.equal(again.hatches.filter(h=>h.face==='bottom').length,1);
+});
+test('a hangar zone that lies against a deck with a mouth is connected through it; one that does not is not; each deck\'s own figures are in the design\'s figures',()=>{
+ for(const [x,on] of [[300,true],[380,true],[120,false]]){const {s,p}=carrier(x),S=C.computeStats(s),bay=S.aviation.bays.find(b=>b.id>=9e8);assert.ok(bay&&bay.capacity>10);assert.equal(!!bay.connected,on,'deck at '+x);assert.equal(S.deckContactArea>0,on);
+  const d=S.decks[p.id];assert.ok(d&&d.open&&d.area===6000&&Math.abs(d.contact-S.deckContactArea)<1e-9);}
+ assert.equal(C.FLEET_PROFILE_VERSION,57,'the profile carries new figures: its version is raised');
+});

@@ -7252,7 +7252,7 @@ function turretHeadingLines(ls,f,col){
 function weaponTiltMode(k,mode=st.weaponMount){if(C.isShipLauncher?.(k)&&st.launcherEmbedded)return true;const d=C.FITS[k];return d?.cat==='w'&&!d.casemate&&mode==='auto';}
 // 2026-12-06 A face a solid cut made (the wall of a cut-out bay) holds what is tapped on it: the ordinary mounting looks for the
 // outer skin along the axis and would carry the fitting through the wall to the far side of the hull.
-function weaponLocalMount(hit){return C.isShipLauncher?.(curFit())&&st.launcherEmbedded||st.weaponMount==='trench'||hit?.part?.sponson===true||/* a wall a solid cut made */(!!hit?.p&&!!hit?.n&&!!ship?.solidCuts?.length&&ship.solidCuts.some(c=>C.solidCutContains(c,C.add(hit.p,C.mul(hit.n,.05)))));}
+function weaponLocalMount(hit){return C.isShipLauncher?.(curFit())&&st.launcherEmbedded||st.weaponMount==='trench'||hit?.part?.sponson===true||/* a wall a solid cut made (a cut that leaves structures alone makes no wall on one) */(!!hit?.p&&!!hit?.n&&!!ship?.solidCuts?.length&&ship.solidCuts.some(c=>(hit.kind==='hull'||ship.hull.assembly||c.structures)&&C.solidCutContains(c,C.add(hit.p,C.mul(hit.n,.05)))));}
 function weaponPlacementNormal(k,n,mode=st.weaponMount){if(C.isShipLauncher?.(k)&&st.launcherEmbedded)return n;return C.FITS[k]?.cat==='w'&&!C.weaponWallOnly?.(k)&&!['auto','trench'].includes(mode)?(mode==='bottom'?[0,-1,0]:[0,1,0]):n;}
 function weaponMountIssue(k,n){return C.weaponMountAllowed?.(k,n)===false?'この砲は垂直に近い壁面に配置してください':'';}
 // Retired UI hooks stay inert for older integrations; imported batteries are
@@ -7279,7 +7279,10 @@ function chooseWeaponMount(face){
  renderPanel();
 }
 
-function aviationNumbers(){return C.aviationStatus(ship,S?.info);}
+function aviationNumbers(){const a=C.aviationStatus(ship,S?.info);
+ /* extra review 2026-12-06: the craft standing ready were set only on the worker's figures, which this status (worked out here) does not carry */
+ try{const open=ship.parts.filter(p=>p.k==='hangar'&&!p.surfaceUnplaced&&(S?.decks?S.decks[p.id]?.open:ship.hatches.some(h=>h.bay===p.id&&C.aviationHatchActive(ship,h))));for(const w of a.wings||[])if(w.kind!=='ship'&&Array.isArray(w.dims))w.waiting=open.reduce((n,p)=>n+C.deckWaiting(p,w.dims),0);}catch(e){}
+ return a;}
 function aviationSize(v){return num(Number.isFinite(v)?v:0,2);}
 // v21.2 The designer shows only room: what the ship's hangars and troop space can take. What it carries — craft,
 // small ships, troops and vehicles — is chosen in the fleet's 編成 screen (お任せ gives the class's canon complement).
@@ -7326,7 +7329,9 @@ function aviationSurfacesHTML(p){
 }
 function aviationPartHTML(p){
  if(!p||p.k!=='hangar')return '';
- return `<div class="pgroup blueprint-card aviation-part"><h4>運用甲板</h4>${(f=>f?`<p>下面（滑走路） <b>${num(f.length,1)} × ${num(f.width,1)} m</b> · ${num(f.area)} m² · 高さ ${num(f.height,1)} m</p><p class="note">下面の広さで、発艦口のある甲板に発艦待機できる機体数が決まります（機体の間隔 ${C.STOW_GAP} m）。発艦できる機種は発艦口の大きさで決まります。</p>`:'')(C.deckFloor(p))}${(a=>`<p>格納区画との接触 <b>${num(a)} m²</b>${a>0?` · 甲板へ上げる速さ 毎秒 ${num(a*C.K.launchOpen,2)} 機`:''}</p><p class="note">機体をしまうのは格納区画（区画割）だけで、運用甲板は発艦待機の場所です。待機している機体を出し切ったあとは、格納区画がこの甲板に接している広さに応じた速さで次の機体が上がります。${a>0?'':'<b>いまは格納区画に接していません。</b>'}</p>`)(C.deckContact(ship,p))}${ship.hatches.filter(h=>h.bay===p.id&&C.isSlidingHatch(ship,h)).map(aviationDoorHTML).join('')}${aviationSurfacesHTML(p)}</div>`;
+ /* extra review 2026-12-06: the figures are the worker's (S.decks) while they are of this design's latest state; until they arrive the floor is read here (it needs no hull) and the contact is shown as being worked out */
+ const fresh=eng.statsGen>=eng.gen,d=fresh?S?.decks?.[p.id]:null;let f=d||null;if(!f)try{f=C.deckFloor(p);}catch(e){f=null;}const a=d?d.contact:null;
+ return `<div class="pgroup blueprint-card aviation-part"><h4>運用甲板</h4>${f?`<p>下面（滑走路） <b>${num(f.length,1)} × ${num(f.width,1)} m</b> · ${num(f.area)} m² · 高さ ${num(f.height,1)} m</p><p class="note">下面の広さで、発艦口のある甲板に発艦待機できる機体数が決まります（機体の間隔 ${C.STOW_GAP} m）。発艦できる機種は発艦口の大きさで決まります。</p>`:''}${a==null?'<p>格納区画との接触 <b>計算中…</b></p>':`<p>格納区画との接触 <b>${num(a)} m²</b>${a>0?` · 甲板へ上げる速さ 毎秒 ${num(a*C.K.launchOpen,2)} 機`:''}</p>`}<p class="note">機体をしまうのは格納区画（区画割）だけで、運用甲板は発艦待機の場所です。待機している機体を出し切ったあとは、格納区画がこの甲板に接している広さに応じた速さで次の機体が上がります。${a===0?'<b>いまは格納区画に接していません。</b>':''}</p>${ship.hatches.filter(h=>h.bay===p.id&&C.isSlidingHatch(ship,h)).map(aviationDoorHTML).join('')}${aviationSurfacesHTML(p)}</div>`;
 }
 function aviationDoorHTML(h){
  const p=ship.parts.find(p=>p.id===h.bay);if(!p)return '';const active=!!C.openingBounds(ship,h),face=C.aviationSurfaceContacts(ship,p).find(q=>q.face===h.face)?.label||h.face;

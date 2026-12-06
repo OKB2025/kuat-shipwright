@@ -7490,7 +7490,7 @@ function outfittingStats(ship,S){
  S.aviationVolume=ship.parts.concat(zoneRooms(ship)).filter(p=>p.k==='hangar'||p.k==='service').reduce((n,p)=>n+partVolume(p),0);
  S.flightVolume=ship.parts.filter(p=>p.k==='hangar'&&['flight','dock'].includes(p.airRole)).reduce((n,p)=>n+partVolume(p),0);
  /* 2026-12-06 the operations decks' floors, and for each wing how many of its craft stand ready on the decks that have a mouth */
- {const decks=deckParts(ship,S),open=decks.filter(p=>ship.hatches.some(h=>h.bay===p.id&&aviationHatchActive(ship,h)));S.deckFloorArea=decks.reduce((n,p)=>n+(deckFloor(p)?.area||0),0);S.deckCount=decks.length;for(const w of S.aviation.wings||[])if(w.kind!=='ship'&&Array.isArray(w.dims))w.waiting=open.reduce((n,p)=>n+deckWaiting(p,w.dims),0);const r=deckReady(ship,S);S.deckReady=r.ready;S.deckFeed=r.feed;S.deckContactArea=r.contact;S.deckReadyReference=r.reference;
+ {const decks=deckParts(ship,S),open=decks.filter(p=>ship.hatches.some(h=>h.bay===p.id&&aviationHatchActive(ship,h)));S.deckFloorArea=decks.reduce((n,p)=>n+(deckFloor(p)?.area||0),0);S.deckCount=decks.length;for(const w of S.aviation.wings||[])if(w.kind!=='ship'&&Array.isArray(w.dims))w.waiting=open.reduce((n,p)=>n+deckWaiting(p,w.dims),0);/* extra review 2026-12-06: each deck's own figures, for the part's panel (which otherwise measures the main thread's ship, whose clipped shapes can be a generation behind) */S.decks={};for(const p of decks){const f=deckFloor(p);S.decks[p.id]={length:f.length,width:f.width,height:f.height,area:f.area,contact:deckContact(ship,p),open:open.includes(p)};}const r=deckReady(ship,S);S.deckReady=r.ready;S.deckFeed=r.feed;S.deckContactArea=r.contact;S.deckReadyReference=r.reference;
   /* physics review 2026-12-06: judged by the design itself — a design carries no wings (computeStats clears them), so a condition on the wings never held */
   const stores=zoneRooms(ship).some(p=>p.k==='hangar');
   if(decks.length&&!stores)S.warnings.push({lv:'warn',code:'deck-storage',text:'運用甲板は発艦待機だけで、機体はしまえません。「区画割」で格納区画を作り、運用甲板に接するようにしてください。'});
@@ -7613,7 +7613,7 @@ function deckReady(ship,S){
  for(const w of kinds){const foot=(Math.max(.1,w.dims[0])+STOW_GAP)*(Math.max(.1,w.dims[1])+STOW_GAP),n=Math.max(0,Math.min(w.deployable,w.waiting??Infinity,/* one kind of craft stands in whole rows (deckWaiting); several kinds share the floors by area */kinds.length>1?Math.floor(area/foot+1e-9):Infinity));ready+=n;area-=n*foot;}
  /* ★ a design carries no wings (they are chosen in the fleet's 編成): its figure is for the reference craft the designer's room display uses first (TIE/LN) */
  const wings=(S.aviation?.wings||[]).some(w=>w.kind!=='ship'&&w.count>0);if(!wings){const d=airWingDims({type:'tie_ln'});ready=Array.isArray(d)?decks.reduce((n,p)=>n+deckWaiting(p,d),0):0;}
- const contact=decks.reduce((n,p)=>n+deckContact(ship,p),0);return {ready,feed:contact*K.launchOpen,contact,reference:!wings};
+ const contact=decks.reduce((n,p)=>n+(S.decks?.[p.id]?.contact??deckContact(ship,p)),0);return {ready,feed:contact*K.launchOpen,contact,reference:!wings};
 }
 function hangarCapacity(p){
  if(p.k!=='hangar'||!p._zone)return 0;
@@ -15254,7 +15254,7 @@ function referenceSpeedProfile(profile,key){
 // v12: assembled dimensions and separate face-editable structures change physical profiles.
 // Physical nozzle foundations now contribute their real material and thermal
 // mass. Saved combat figures need rebuilding without changing engine ratings.
-const FLEET_PROFILE_VERSION=56;/* 56 (2026-12-06): the longitudinal strength and the inertial factor no longer limit the acceleration (abolished). 55 (2026-12-05): the manoeuvring thrusters' electricity is carried apart (grid.attitude) and drawn only while the ship turns. */
+const FLEET_PROFILE_VERSION=57;/* 57 (2026-12-06): a design with an operations deck carries the craft standing ready and the feed from its hangar zones (deckReady, deckFeed), and the deck part stores nothing. 56 (2026-12-06): the longitudinal strength and the inertial factor no longer limit the acceleration (abolished). 55 (2026-12-05): the manoeuvring thrusters' electricity is carried apart (grid.attitude) and drawn only while the ship turns. */
 /* 54 (2026-12-05, parts consolidation phase C, P-14/P-16): the interior is divided into zones (ship.zones); a crew zone gives the life support of the people it houses on every design. *//* 53 (2026-12-05, parts consolidation phase B, P-10): one rule for ships and craft — seats count as crew on every design, lasers take the small-craft yield formula and 4 shots a second, no 6.5x cap on shield return, one turning energy loss, craft below 60 m. (The two aiming formulas stay: docs/parts-consolidation-2026-12-05.md.) *//* 52 (2026-12-05, user「1入れない」「3球体砲は区画を作らない」): the heat capacity leaves out what the tanks hold; a ball turret has no room inside. */
 ///* 51 (2026-12-05, user「そこまで大きくない砲には内部区画は必要ないのでは？」): a single turbolaser or ion cannon under 2.5 TT a volley has no room inside (its mass and occupied volume go). */
 /* 50 (2026-12-05, user「貯蔵庫は搭載ガス分の重量が発生するようにして」「充電区画は箱は廃止…円筒状の区画」): tanks weigh their contents (22.59 t/m³), the room under a gun is a cylinder, and the strategic map's guns spend gas; saved profiles are recomputed. */
@@ -21507,11 +21507,12 @@ function aviationContactScan(ship,p,h,b,hitAt){
 function aviationSurfaceContacts(ship,p){if(p?.k!=='hangar')return [];const env=aviationEnvelope(ship);return Object.keys(AVIATION_SURFACE_FACES).map(face=>{const c=aviationContact(ship,p,face,env);return {face,label:c.label,contact:c.contact,area:c.area,kind:p.aviationSurfaces?.[face]||ship.hatches.find(h=>h.bay===p.id&&h.face===face)?.k||'none'};});}
 function aviationOpeningBounds(ship,h){const p=ship.parts.find(p=>p.id===h.bay&&p.k==='hangar');if(!p)return null;if(ship._aviationSyncing||ship._lockedCache)return h._surfaceBounds||null;return aviationContact(ship,p,h.face).bounds?.slice()||null;}
 function aviationHatchActive(ship,h){return h.surface?!!openingBounds(ship,h):!h.portal||!!openingBounds(ship,h);}
-function setAviationSurfaceMode(ship,p,face,kind){
+function setAviationSurfaceMode(ship,p,face,kind,legacy=false){
  if(p?.k!=='hangar'||!Object.hasOwn(AVIATION_SURFACE_FACES,face)||!['none','open','ray'].includes(kind))return null;
  /* 2026-12-06 (user「腹面の発艦口を今後選べなくする」「下面は滑走路のスキンになり…上面、左右前後面に…発艦口を作ることができる」): the deck's lower face is its runway; no new opening is made on it.
     One a design already has stays and works (the examples' builders use openBay), and can be taken away here. */
- if(face==='bottom'&&kind!=='none')return null;
+ /* extra review 2026-12-06: a saved design's old-form belly port (parts[].airPorts.bottom) is carried over when it is read (legacy), not refused and lost on the next save */
+ if(face==='bottom'&&kind!=='none'&&!legacy)return null;
  p.aviationSurfaces={...p.aviationSurfaces,[face]:kind};let h=ship.hatches.find(q=>q.bay===p.id&&q.face===face);
  if(kind==='none'){for(const old of ship.hatches.filter(q=>q.bay===p.id&&q.face===face))removeItem(ship,'hatches',old.id,false);return null;}
  if(!h){const n=aviationFaceNormal(face);h={id:ship.nextId++,k:kind,a:p.c.slice(),b:p.c.slice(),n,w:4,bay:p.id,portal:true,surface:true,face,open:1,aperture:.85};if(ship.reference==='venator'){h.motion='slide';h.open=0;}ship.hatches.push(h);}
@@ -21528,7 +21529,7 @@ function migrateAviationSurfaces(ship,source=ship){
   if(best&&!ship.hatches.some(q=>q!==h&&q.bay===best.p.id&&q.face===best.face)){h.bay=best.p.id;h.face=best.face;h.portal=true;h.surface=true;h.open??=1;h.aperture??=.85;delete h.cut;}else ship.hatches=ship.hatches.filter(q=>q!==h);
  }
  for(const p of ship.parts.filter(p=>p.k==='hangar')){const ports=source.parts?.find(q=>q.id===p.id)?.airPorts;if(!ports||typeof ports!=='object')continue;
-  for(const [face,port] of Object.entries(ports)){if(!Object.hasOwn(AVIATION_SURFACE_FACES,face)||!port||!['none','open','ray'].includes(port.mode))continue;if(p.aviationSurfaces?.[face]!=null)continue;setAviationSurfaceMode(ship,p,face,port.mode);const h=ship.hatches.find(q=>q.bay===p.id&&q.face===face);if(h){h.motion=port.door?'slide':'fixed';h.open=port.door&&Number.isFinite(port.open)?clamp(port.open,0,1):1;}}
+  for(const [face,port] of Object.entries(ports)){if(!Object.hasOwn(AVIATION_SURFACE_FACES,face)||!port||!['none','open','ray'].includes(port.mode))continue;if(p.aviationSurfaces?.[face]!=null)continue;setAviationSurfaceMode(ship,p,face,port.mode,true);const h=ship.hatches.find(q=>q.bay===p.id&&q.face===face);if(h){h.motion=port.door?'slide':'fixed';h.open=port.door&&Number.isFinite(port.open)?clamp(port.open,0,1):1;}}
  }
  syncAviationSurfaces(ship);
 }
