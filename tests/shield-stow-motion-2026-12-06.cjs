@@ -142,3 +142,27 @@ test('the map card: the stow choice for ships, the order marked, none for craft 
  const mixed=html([ship({stow:'stow'}),ship({stow:'deploy'})]);assert.doesNotMatch(mixed,/aria-pressed="true"/);
  assert.match(app,/if \(d\.vstow\) \{ voyApply\(\{stow: d\.vstow\}\); voyRenderSide\(\); return; \}/);assert.match(app,/\$\{voyGunSwitchHTML\(list\)\}\$\{voyStowHTML\(list\)\}/);
 });
+test('regression review 2026-12-06 (stage 2b): a detachment keeps the judgment, the fleet stands down 30 s after the last contact, the ship carries the flag the signature reads',()=>{
+ const p=design().profile,w=R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0},{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
+ const own=[...w.units.values()].filter(x=>x.side===0),e=[...w.units.values()].find(x=>x.side===1),g=w.groups.get(own[0].group);assert.equal(own.length,2);assert.equal(own[1].group,g.id);
+ for(let i=0;i<8;i++)R.tick(w,.25);assert.ok(!g.combat,'the enemy is in another system: no judgment');assert.ok(own.every(u=>C.shieldStowed(u)&&!u.readied));
+ e.sys=g.sys;w.groups.get(e.group).sys=g.sys;e.pos=[own[0].pos[0]+3e6,own[0].pos[1],own[0].pos[2]];for(let i=0;i<8;i++)R.tick(w,.25);
+ assert.equal(g.combat,true);assert.ok(own.every(u=>!C.shieldStowed(u)&&u.readied===true),'deployed, and the flag is on each ship');const said=()=>w.events.filter(x=>x.readiness&&x.side===0).length;assert.equal(said(),1);
+ /* the signature reads the ship's own flag: no world is needed (the display, a Worker's copy) */const sig=R.unitSig(own[0]).em,{readied,...quiet}=own[0];assert.ok(sig>R.unitSig(quiet).em,'the guns show only on a ship whose fleet has judged combat');
+ const h=R.splitGroup(w,g.id,[own[1].id]);assert.ok(h);assert.equal(h.combat,true);assert.equal(h.combatAt,g.combatAt);for(let i=0;i<8;i++)R.tick(w,.25);assert.equal(said(),1,'the detachment does not announce again');
+ assert.equal(R.mergeGroups(w,g.id,h.id),true);assert.equal(g.combat,true);
+ /* the enemy leaves the system: the judgment holds for SHIELD_STOW.standDownS, then the ships stow */
+ const other=[...w.groups.values()].map(x=>x.sys).concat(w.systems?.map?.((_,i)=>i)||[]).find(s=>s!=null&&s!==g.sys);e.sys=other??null;w.groups.get(e.group).sys=e.sys;const t0=w.time;
+ while(w.time-t0<C.SHIELD_STOW.standDownS-5)R.tick(w,.25);assert.equal(g.combat,true,'still in combat '+(w.time-t0)+' s after the last contact');assert.ok(!C.shieldStowed(own[0]));
+ while(w.time-t0<C.SHIELD_STOW.standDownS+5)R.tick(w,.25);assert.ok(!g.combat,'stood down');assert.ok(own.every(u=>C.shieldStowed(u)&&!u.readied));
+});
+test('physics review 2026-12-06 (stage 2b): a wrecked gun does not charge; a full field at rest still shows its rating',()=>{
+ const p=design().profile,w=R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[]]});
+ const u=[...w.units.values()][0],M=u.p.modules,guns=C.gunChargeSignatureW(u);assert.ok(guns>0);
+ const wrecked={...u,mods:M.map((m,i)=>m.k==='weapon'?0:(u.mods?.[i]??1))};assert.equal(C.gunChargeSignatureW(wrecked),0,'every gun wrecked: nothing charges');
+ const half={...u,mods:M.map((m,i)=>m.k==='weapon'?.5:(u.mods?.[i]??1))};assert.ok(Math.abs(C.gunChargeSignatureW(half)-guns/2)<=guns*1e-9,'half-damaged guns show half');
+ /* a profile with the shield plant's rating, nothing granted to the shield this second (a full field at rest draws nothing): the field shows the rating, not 0 */
+ const open={...u,stowed:undefined,stowMode:'deploy'},rated=7e20,q={...open,p:{...u.p,shieldDissipationW:rated},propulsion:{...(u.propulsion||{}),power:{granted:{}}}};
+ assert.ok(M.some(m=>m.k==='shield'),'the fixture has a shield generator');assert.ok(!C.shieldStowed(q));const f=C.shieldFieldSignatureW(q);assert.ok(f>0&&f<=rated*(1+1e-12),'shows '+f);
+ const dead={...q,mods:M.map((m,i)=>m.k==='shield'?0:1)};assert.equal(C.shieldFieldSignatureW(dead),0,'generators wrecked: no field shows');
+});

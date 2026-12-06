@@ -16921,8 +16921,16 @@ function stowedTurnSpeed(u,speed,k,cosErr,fixed){if(fixed||!shieldStowed(u)||!(k
    A deployed field: the shield plant's rated processing power (★ all of it, SHIELD_STOW.fieldEm). Guns charging (its fleet has
    judged it is entering combat, and the ship is not holding its fire): the guns' feed power (★ all of it, SHIELD_STOW.gunEm).
    Craft, ships out of action and stowed fields add nothing. */
-function shieldFieldSignatureW(u){if(!u?.p||craftUnit(u)||u.dead||u.out||shieldStowed(u)||!(u.shieldMax>0||u.p.shield>0))return 0;const r=shieldDissipationRate(u);return Math.max(0,Number.isFinite(r)?r:(u.p.grid?.Ds||0)*powerFactor(u,'shield'))*SHIELD_STOW.fieldEm;}
-function gunChargeSignatureW(u){if(!u?.p||craftUnit(u)||u.dead||u.out||u.order?.fire===false)return 0;let W=0;for(const m of u.p.modules||[])if(m.k==='weapon'&&!m.dead&&m.weaponPowerW>0)W+=m.weaponPowerW;return W*powerFactor(u,'weapon')*SHIELD_STOW.gunEm;}
+function shieldFieldSignatureW(u){
+ if(!u?.p||craftUnit(u)||u.dead||u.out||shieldStowed(u)||!(u.shieldMax>0||u.p.shield>0))return 0;
+ /* physics review 2026-12-06: the rating that is able to work — each generator's rated processing power × its damage × whether power reaches it. Not what it is drawing this
+    second (shieldDissipationRate): a full field at rest draws nothing, and would not show at all. A profile without the rating shows its shield plant's rated input (grid.Ds). */
+ const rated=u.p.shieldDissipationW,M=u.p.modules||[],rows=M.map((m,i)=>({m,i})).filter(({m})=>m.k==='shield');let W=0;
+ if(Number.isFinite(rated)&&rows.length){const weights=rows.reduce((n,{m})=>n+Math.max(0,m.share??m.size??1),0);for(const {m,i} of rows){const share=Math.max(0,m.share??m.size??1)/Math.max(1e-30,weights),limit=Number.isFinite(m.shieldDissipationW)?Math.max(0,m.shieldDissipationW):Math.max(0,rated)*share;W+=limit*clamp(u.mods?.[i]??1,0,1)*powerFactor(u,'shield',i);}W=Math.min(Math.max(0,rated),W);}
+ else W=Math.max(0,Number.isFinite(rated)?rated:(u.p.grid?.Ds||0))*powerFactor(u,'shield');
+ return W*SHIELD_STOW.fieldEm;
+}
+function gunChargeSignatureW(u){if(!u?.p||craftUnit(u)||u.dead||u.out||u.order?.fire===false)return 0;const M=u.p.modules||[];let W=0;for(let i=0;i<M.length;i++){const m=M[i];if(m.k==='weapon'&&m.weaponPowerW>0)W+=m.weaponPowerW*clamp(u.mods?.[i]??1,0,1)*powerFactor(u,'weapon',i);/* physics review 2026-12-06: a gun's damage is u.mods[i] (a module has no "dead"); a wrecked gun does not charge */}return W*SHIELD_STOW.gunEm;}
 function shieldStowUpdate(u,enemyDetected){if(!u?.p||craftUnit(u)||u.dead||u.out||powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0/* physics review 2026-12-06: nor a ship whose engines or reactor get no power — it would drift almost for ever on the wake's small resistance *//* reviews 2026-12-06: a ship out of action keeps the resistance it had before this change (k(M) v) — whether a hull without power leaves a wake is not decided */){if(u)delete u.stowed;return false;}const m=shieldStowMode(u),stow=m==='stow'||m==='auto'&&!enemyDetected;if(stow)u.stowed=true;else delete u.stowed;return stow;}
 // The resistance as a rate (1/s) at the unit's speed now: k(M) deployed; stowed, a_wake / v = a_inf / (v + v*), so one step's
 // closed form (decay by the rate) gives the wake's resistance at the speed the step starts with.
@@ -25013,7 +25021,7 @@ function unitHyper(u) {
    deploy, and the guns charge (both show: unitSig). The judgment is dropped when no such contact is left. With the sensor rules off
    every ship is known, so an enemy in the system is a contact. */
 function sideSeenSystems(w,side){let m=w._stowSeen;if(!m||m.time!==w.time){m=w._stowSeen={time:w.time,by:new Map()};}let set=m.by.get(side);if(!set){set=new Set();if(!sensorsOn(w)){for(const x of w.units.values())if(x.side!==side&&x.sys!=null&&alive(x)&&!x.warp)set.add(x.sys);}else{const tc=w.sides[side]?.tc;if(tc)for(const c of tc.values())if(c.st>=1/* an entry at stage 0 is a ship not detected yet */)set.add(c.sys);}m.by.set(side,set);}return set;}
-function groupCombat(w,g){if(!g)return false;if(g._combatT===w.time)return !!g.combat;g._combatT=w.time;const on=g.sys!=null&&sideSeenSystems(w,g.side).has(g.sys);if(on&&!g.combat)event(w,`${g.name||'任務群'}：交戦状態に入ります（シールド展開・武装充電）`,{side:g.side,sys:g.sys,readiness:true});if(on){g.combat=true;g.combatAt=w.time;}else if(g.combat&&!(w.time-(g.combatAt??-Infinity)<C.SHIELD_STOW.standDownS)){delete g.combat;delete g.combatAt;}/* ★ it stands down standDownS after its last contact: a contact that flickers does not switch the fields on and off */return !!g.combat;}
+function groupCombat(w,g){if(!g)return false;if(g._combatT===w.time)return !!g.combat;g._combatT=w.time;const on=g.sys!=null&&sideSeenSystems(w,g.side).has(g.sys)/* not w.battles: that record opens as soon as both sides are in one system, detected or not — the division the user removed (2026-12-06). Tried for the regression review, it deployed ships 3,000 km from an enemy nobody had found. */;if(on&&!g.combat)event(w,`${g.name||'任務群'}：交戦状態に入ります（シールド展開・武装充電）`,{side:g.side,sys:g.sys,readiness:true});if(on){g.combat=true;g.combatAt=w.time;}else if(g.combat&&!(w.time-(g.combatAt??-Infinity)<C.SHIELD_STOW.standDownS)){delete g.combat;delete g.combatAt;}/* ★ it stands down standDownS after its last contact: a contact that flickers does not switch the fields on and off */return !!g.combat;}
 function stowDetected(w,u){if(u.sys==null)return false;const g=w.groups.get(u.group);return g&&g.sys===u.sys?groupCombat(w,g):sideSeenSystems(w,u.side).has(u.sys);}
 const inBattleGroup = (w, g) => g.units.some(id => { const u = w.units.get(id); return alive(u) && w.battles.has(u.sys); });
 // A jump is plotted along the lanes. Preparation keeps normal combat and power allocation active; departure requires a
@@ -25295,7 +25303,6 @@ function unitSigma(u) { if (u.p.sigma > 0) return u.p.sigma; if (!(u._sigma > 0)
 function radarPower(u) { if (u.out || u.warp || u.dead) return 0; return C.EMIT.radarW * (C.EMCON[C.emconOf(u)]?.radar ?? 1)*(C.fleetSystems(u).sensor??1); }
 // The signature this second, W per band: what the heat network sheds (by dissipator type), the drive's exhaust
 // glow and the active sensors' own transmissions (EM). A ship without power figures gets a size estimate.
-let sigWorld=null;const unitCombat=u=>{const g=sigWorld?.groups.get(u.group);return !!g?.combat;};
 function unitSig(u) {
  const b = u.ht?.band, o = {nu: 0, ir: 0, em: 0};
  // Strict profiles wait for the common heat solver's actual flow. Rated plant
@@ -25303,14 +25310,14 @@ function unitSig(u) {
  // Old profiles retain the size/power fallback until their first heat solve.
  if (b) { o.nu = b.nu; o.ir = b.ir; o.em = b.em; } else if(u.p.energyModel?.version!==1) { const P = u.p.grid?.P, E = P > 0 ? .05 * P : C.EMIT.noGrid * (u.p.len || 100) ** 2; o.nu = E * .6; o.ir = E * .33; o.em = E * .07; }
  const pe = C.powerFactor(u,'engine')>0?Math.max(0,u.propulsion?.usefulPropulsionW??u.propulsion?.cores?.reduce((n,c)=>n+Math.max(0,c.shaftOutputW||c.shaftPowerW||0),0)??0):0;o.ir += pe * C.EMIT.engine[1];o.em += pe * C.EMIT.engine[2];o.em += radarPower(u) * (unitSens(u).rad || 0);
- o.em += C.shieldFieldSignatureW(u) + (unitCombat(u) ? C.gunChargeSignatureW(u) : 0);/* ★ the ratings themselves, not capped by the plant's output (capped, the Nebulon-B showed at 128 km — nearer than its own radar finds a ship; uncapped at about 470 km, measured) *//* 2026-12-06 a deployed field and charging guns are a huge signature */
+ o.em += C.shieldFieldSignatureW(u) + (u.readied ? C.gunChargeSignatureW(u) : 0)/* u.readied: its fleet has judged it is entering combat — kept on the ship (set each tick with its stow state), so the display and a Worker's copy read the same as the detection does (regression review 2026-12-06: a module-level world could be another world's, or none) */;/* ★ the ratings themselves, not capped by the plant's output (capped, the Nebulon-B showed at 128 km — nearer than its own radar finds a ship; uncapped at about 470 km, measured) *//* 2026-12-06 a deployed field and charging guns are a huge signature */
  for(const k of C.BANDS)if(!Number.isFinite(o[k])||o[k]<0)o[k]=0;
  return o;
 }
 // A small deterministic jitter (no draw from the battle's random stream, so sensors never change the outcome of a fixed seed by themselves).
 function hashJit(id, t, k) { const s = String(id) + ':' + Math.floor(t) + ':' + k; let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 20001) / 10000 - 1; }
 function sensorTick(w, sys, us) {
- if (!sensorsOn(w)) return;sigWorld=w;
+ if (!sensorsOn(w)) return;
  const present = us.filter(u => alive(u)&&u.sys===sys&&!u.warp), bySide = new Map();
  for (const u of present) { let a = bySide.get(u.side); if (!a) bySide.set(u.side, a = []); a.push(u); }
  for (const sd of w.sides) {
@@ -25989,7 +25996,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
  const clearOf = us.length >= C.HULL_GRID.min ? C.hullGrid(us, 1.12, us.reduce((m, u) => Math.max(m, u.p.maxSpeed || 0, len(u.velocity || [0, 0, 0])/* stage 2: a stowed ship runs past its deployed top speed */), 0) * dt * 1.1 + 50) : us;
  for (const u of us) {
   if (u.manual) continue;const s = sysOf.get(u.id);
-  C.shieldStowUpdate(u,stowDetected(w,u));/* stage 2: stowed or deployed, by its order or by what its side has detected — before anything ends this ship's tick early, so no old state outlives a tick */
+  {const det=stowDetected(w,u);C.shieldStowUpdate(u,det);if(det)u.readied=true;else delete u.readied;}/* stage 2: stowed or deployed, by its order or by what its side has detected — before anything ends this ship's tick early, so no old state outlives a tick */
   // 2026-12-03 (physics review 3) what a ship is doing this tick is said this tick: the flag does not outlive a tick that ends early below (in
   // hyperspace, towed, out of action, without power), and a ship out of action is on no pass and no ram.
   if (u.fleeing) delete u.fleeing;if (u.out) { if (u.pass) delete u.pass; if (u.ram) delete u.ram; }
@@ -27714,7 +27721,7 @@ function step(w, dt, maxN = 4000) {
 function tick(w, dt) {
  if(w.result){resultBeamTail(w,dt);return;}
  const navigationTime=w.time;w.time += dt;
- for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));u.hyperTowKg=hyperTowMassKg(w,u);if(!u.manual&&u.sys!=null)C.shieldStowUpdate(u,stowDetected(w,u));/* 2026-12-06 every ship, every tick — a ship lying still in a quiet system is stowed too (its field would show: unitSig) */}/* v27 a tower's charge covers the hull it tows */
+ for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));u.hyperTowKg=hyperTowMassKg(w,u);if(!u.manual&&u.sys!=null){const det=stowDetected(w,u);C.shieldStowUpdate(u,det);if(det)u.readied=true;else delete u.readied;}else if(u.sys==null)delete u.readied;/* 2026-12-06 every ship, every tick — a ship lying still in a quiet system is stowed too (its field would show: unitSig) */}/* v27 a tower's charge covers the hull it tows */
  for (const g of w.groups.values()) {
   const towed=towedIn(w,g),powerLost=g.units.some(id=>{const u=w.units.get(id);return alive(u)&&u.powerLossDisabled&&!towed.has(id);});
   if(powerLost){abortGroupHyperspaceBurst(w,g);if(cancelJump(w,g.id)){g.waitJump=null;g.craftWait=null;g.sidestep=null;}}
@@ -28147,12 +28154,12 @@ function raidMapPos(w, wing) {
 }
 function splitGroup(w, gid, ids, name) {
  const g = w.groups.get(gid);if (!g || g.transit || g.spool) return null;const take = ids.filter(id => g.units.includes(id));if (!take.length || take.length === g.units.length) return null;
- const h = makeGroup(w, g.side, name || g.name + '分遣隊', g.sys);h.units = take;h.ctg = g.ctg;h.formation = g.formation;h.turnMode = g.turnMode;h.speed = g.speed;h.autoForm = g.autoForm;g.units = g.units.filter(id => !take.includes(id));for (const id of take) w.units.get(id).group = h.id;h.flag = take[0];if (!take.includes(g.flag)) {} else g.flag = g.units[0];
+ const h = makeGroup(w, g.side, name || g.name + '分遣隊', g.sys);h.units = take;h.ctg = g.ctg;h.formation = g.formation;h.turnMode = g.turnMode;h.speed = g.speed;h.autoForm = g.autoForm;if(g.combat){h.combat=true;h.combatAt=g.combatAt;}/* 2026-12-06 a detachment keeps its fleet's judgment: no second announcement, and the stand-down time runs on */g.units = g.units.filter(id => !take.includes(id));for (const id of take) w.units.get(id).group = h.id;h.flag = take[0];if (!take.includes(g.flag)) {} else g.flag = g.units[0];
  const c = ctgOf(w, g);if (c) c.tgs.push(h.id);stir(w, g.sys);return h;
 }
 function mergeGroups(w, a, b) {
  const g = w.groups.get(a), h = w.groups.get(b);if (!g || !h || g === h || g.side !== h.side || g.sys == null || g.sys !== h.sys || g.transit || h.transit || g.spool || h.spool) return false;
- for (const id of h.units) { g.units.push(id); w.units.get(id).group = g.id; } w.groups.delete(h.id);for (const c of w.ctgs.values()) c.tgs = c.tgs.filter(x => x !== h.id);stir(w, g.sys);return true;
+ for (const id of h.units) { g.units.push(id); w.units.get(id).group = g.id; } if(h.combat){g.combatAt=Math.max(g.combat?g.combatAt??-Infinity:-Infinity,h.combatAt??-Infinity);g.combat=true;}/* 2026-12-06 joined, the later judgment stands */w.groups.delete(h.id);for (const c of w.ctgs.values()) c.tgs = c.tgs.filter(x => x !== h.id);stir(w, g.sys);return true;
 }
 
 // ---------- carried ships (v19) ----------
