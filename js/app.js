@@ -5155,7 +5155,7 @@ function designUISymmetryHTML(editing=false){
 function designUIHatchesHTML(hatches){
  return `<section data-design-hatch-controls><h4>${esc(T('航空ハッチ'))}</h4>${hatches.map(h=>{
   const bay=ship.parts.find(p=>p.id===h.bay),sliding=C.isSlidingHatch(ship,h),face=C.AVIATION_SURFACE_FACES[h.face]||h.face||'';
-  return `<div class="bay-control"><b>${esc(bay?C.partLabel(bay):'#'+h.id)} · ${esc(T(face))}</b><p class="note">${esc(T('スライド扉の開き'))} ${Math.round((h.open??0)*100)}%</p><div class="design-info-actions">${sliding?`<button type="button" class="btn sm" data-design-hatch-id="${h.id}" data-design-hatch-action="open" ${h.open>=1?'disabled':''}>${esc(T('開く'))}</button><button type="button" class="btn sm ghost" data-design-hatch-id="${h.id}" data-design-hatch-action="close" ${h.open<=0?'disabled':''}>${esc(T('閉じる'))}</button>`:''}${bay?`<button type="button" class="btn sm ghost" data-design-hatch-id="${h.id}" data-design-hatch-action="edit">${esc(T('格納庫を編集'))}</button>`:''}</div></div>`;
+  return `<div class="bay-control"><b>${esc(bay?C.partLabel(bay):'#'+h.id)} · ${esc(T(face))}</b><p class="note">${esc(T('スライド扉の開き'))} ${Math.round((h.open??0)*100)}%</p><div class="design-info-actions">${sliding?`<button type="button" class="btn sm" data-design-hatch-id="${h.id}" data-design-hatch-action="open" ${h.open>=1?'disabled':''}>${esc(T('開く'))}</button><button type="button" class="btn sm ghost" data-design-hatch-id="${h.id}" data-design-hatch-action="close" ${h.open<=0?'disabled':''}>${esc(T('閉じる'))}</button>`:''}${bay?`<button type="button" class="btn sm ghost" data-design-hatch-id="${h.id}" data-design-hatch-action="edit">${esc(T('運用甲板を編集'))}</button>`:''}</div></div>`;
  }).join('')}</section>`;
 }
 function designUIHatchAction(id,action){
@@ -7301,7 +7301,7 @@ function aviationWingStatusHTML(w){
  if(!w)return '';
  if(w.kind==='ship'){let h=`<p>外形 ${dimsText(w.dims)} · サイズ ${aviationSize(w.size)} · 搭載 ${num(w.embarked)} / 指定 ${num(w.count)} 隻</p>`;if(w.count>0&&w.tooLarge)h+=`<p class="note neg">この艦が入る格納区画がありません。全長・全幅・全高とも ${C.SHIP_STOW_CLEAR} m の余裕が要ります。</p>`;else if(w.unembarked>0)h+=`<p class="note neg">格納庫の空きか配置が足りず ${num(w.unembarked)} 隻が未搭載。</p>`;if(w.undeployable>0)h+=`<p class="note neg">${num(w.undeployable)} 隻は、通れる大きさのハッチ（開口 ${dimsText(exitNeed(w.dims))} 以上）につながる区画に入らないため発進できません。</p>`;return h+placedHTML(w);}
  const t=C.CRAFT_TYPES[w.type],L=t?.carry?C.craftLift(w.type):null;
- let h=`<p>外形 ${dimsText(w.dims)}${t?.approx?'（推定）':''} · 1機 サイズ ${aviationSize(w.size)} · 搭載 ${num(w.embarked)} / ${num(w.count)} 機${w.deployable<w.embarked?` · 発艦可能 ${num(w.deployable)} 機`:''}</p>`;
+ let h=`<p>外形 ${dimsText(w.dims)}${t?.approx?'（推定）':''} · 1機 サイズ ${aviationSize(w.size)} · 搭載 ${num(w.embarked)} / ${num(w.count)} 機${w.deployable<w.embarked?` · 発艦可能 ${num(w.deployable)} 機`:''}${Number.isFinite(w.waiting)&&w.embarked>0?` · 発艦待機 ${num(Math.min(w.waiting,w.deployable??w.embarked))} 機`:''}</p>`;
  if(L)h+=`<p class="note">輸送機：1機で兵員 ${num(L.troops)} 名${L.size>0?`、車両 ${aviationSize(L.size)} サイズ（${dimsText(L.box.slice().reverse())} まで）`:''}を降ろします。</p>`;
  if(w.count>0&&w.tooLarge)h+=`<p class="note neg">この機体が入る格納区画がありません。全長・全幅・全高とも ${C.STOW_GAP} m の余裕をもって入る内寸の区画が要ります（機首はどちらの水平方向にも向けられます）。</p>`;
  else if(w.unembarked>0)h+=`<p class="note neg">格納庫の空きか配置が足りず ${num(w.unembarked)} 機が未搭載。上の航空隊から順に収容します。</p>`;
@@ -7324,7 +7324,7 @@ function aviationSurfacesHTML(p){
 }
 function aviationPartHTML(p){
  if(!p||p.k!=='hangar')return '';
- return `<div class="pgroup blueprint-card aviation-part"><h4>格納庫の用途と容量</h4><label class="field-label">用途<select data-airrole>${Object.entries(C.AVIATION_ROLES).map(([k,n])=>`<option value="${k}" ${(p.airRole||'mixed')===k?'selected':''}>${n}</option>`).join('')}</select></label><p>この区画の容量 <b data-aviation-capacity="${p.id}">${aviationSize(C.hangarCapacity(p))} サイズ</b></p><p class="note">外殻内で使える実容積から計算します。格納・兼用区画を大きくすると容量が増え、飛行・移送甲板とドッキング区画は格納容量に含みません。機体・車両が入るかは区画の内寸（全長・全幅・高さ）で、発艦できるかは出入口の開口で決まります。</p>${ship.hatches.filter(h=>h.bay===p.id&&C.isSlidingHatch(ship,h)).map(aviationDoorHTML).join('')}${aviationSurfacesHTML(p)}</div>`;
+ return `<div class="pgroup blueprint-card aviation-part"><h4>運用甲板の用途と容量</h4>${(f=>f?`<p>下面（滑走路） <b>${num(f.length,1)} × ${num(f.width,1)} m</b> · ${num(f.area)} m² · 高さ ${num(f.height,1)} m</p><p class="note">下面の広さで、発艦口のある甲板に発艦待機できる機体数が決まります（機体の間隔 ${C.STOW_GAP} m）。発艦できる機種は発艦口の大きさで決まります。</p>`:'')(C.deckFloor(p))}<label class="field-label">用途<select data-airrole>${Object.entries(C.AVIATION_ROLES).map(([k,n])=>`<option value="${k}" ${(p.airRole||'mixed')===k?'selected':''}>${n}</option>`).join('')}</select></label><p>この区画の容量 <b data-aviation-capacity="${p.id}">${aviationSize(C.hangarCapacity(p))} サイズ</b></p><p class="note">外殻内で使える実容積から計算します。格納・兼用区画を大きくすると容量が増え、飛行・移送甲板とドッキング区画は格納容量に含みません。機体・車両が入るかは区画の内寸（全長・全幅・高さ）で、発艦できるかは出入口の開口で決まります。</p>${ship.hatches.filter(h=>h.bay===p.id&&C.isSlidingHatch(ship,h)).map(aviationDoorHTML).join('')}${aviationSurfacesHTML(p)}</div>`;
 }
 function aviationDoorHTML(h){
  const p=ship.parts.find(p=>p.id===h.bay);if(!p)return '';const active=!!C.openingBounds(ship,h),face=C.aviationSurfaceContacts(ship,p).find(q=>q.face===h.face)?.label||h.face;
