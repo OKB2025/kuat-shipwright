@@ -70,12 +70,14 @@ test('the directed guns are the largest; the point defence is outside the count;
  assert.ok(C.weaponRoles(C.FITS.pd).pointDefense);
 });
 test('the gate: a gun not directed fires by eye only; ion guns and switched guns follow the order',()=>{
- const u={order:{}},ship={p:{len:300},shield:10,shieldMax:100},craft={p:{len:12,craft:true},craft:true,shield:1,shieldMax:1};
+ // 2026-12-06 gun control (docs/gun-control-lock-2026-12-06.md, user「主砲管制砲撃にはロックが必要」): a directed gun fires past eye range only with
+ // its lock held, so the ships here hold one (lock); this test first had none (expectation change, reviewed with the gun-control PR).
+ const lock=(o,id='t')=>({...o,gunLock:{target:id,since:0,at:C.GUN_LOCK.acquireS}}),u=lock({order:{}}),ship={id:'t',p:{len:300},shield:10,shieldMax:100},craft={p:{len:12,craft:true},craft:true,shield:1,shieldMax:1};
  const directed={gun:1,ion:0,controlled:true},eye={gun:1,ion:0,controlled:false},ion={gun:0,ion:1,controlled:true},heavy={gun:1,ion:0,controlled:true,manualFire:true};
- assert.equal(C.mountFireGate(u,ship,directed,9000),1);assert.equal(C.mountFireGate(u,ship,eye,9000),0);assert.equal(C.mountFireGate(u,ship,eye,C.FIRE_CONTROL.visualM),1);
+ assert.equal(C.mountFireGate(u,ship,directed,9000),1);assert.equal(C.mountFireGate({order:{}},ship,directed,9000),0,'no lock: a directed gun holds past eye range');assert.equal(C.mountFireGate(u,ship,eye,9000),0);assert.equal(C.mountFireGate(u,ship,eye,C.FIRE_CONTROL.visualM),1);
  assert.equal(C.mountFireGate(u,{...ship,shield:50},ion,9000),0,'auto: no ion at a standing field');assert.equal(C.mountFireGate(u,{...ship,shield:5},ion,9000),1,'auto: ion at a broken field');
  assert.equal(C.mountFireGate(u,{...ship,shield:50,jump:{phase:'spool'}},ion,9000),1,'auto: ion at a ship about to jump away');
- assert.equal(C.mountFireGate({tractor:{mode:'capture',target:'x'},order:{}},{...ship,id:'x',shield:50},ion,9000),1,'auto: ion when trying to capture');
- assert.equal(C.mountFireGate({order:{ion:'on'}},{...ship,shield:50},ion,9000),1);assert.equal(C.mountFireGate({order:{ion:'off'}},{...ship,shield:0},ion,9000),0);
+ assert.equal(C.mountFireGate(lock({tractor:{mode:'capture',target:'x'},order:{}},'x'),{...ship,id:'x',shield:50},ion,9000),1,'auto: ion when trying to capture');
+ assert.equal(C.mountFireGate(lock({order:{ion:'on'}}),{...ship,shield:50},ion,9000),1);assert.equal(C.mountFireGate({order:{ion:'off'}},{...ship,shield:0},ion,9000),0);
  assert.equal(C.mountFireGate(u,ship,heavy,9000),1,'auto: the bow gun at a ship');assert.equal(C.mountFireGate({order:{heavy:'off'}},ship,heavy,9000),0);
 });

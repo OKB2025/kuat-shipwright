@@ -40,6 +40,10 @@ function unit(profile, id = 'attacker', team = 0) {
   const u = C.fleetUnit(id, id, profile, team);
   u.pos = [0, 0, 0]; u.yaw = 0; u.crew = profile.crewNeed;
   u.order = {...u.order, type: 'hold', power: 'weapons', fire: true};
+  // 2026-12-06 gun control (docs/gun-control-lock-2026-12-06.md, user「主砲管制砲撃にはロックが必要」): a directed gun fires past 2 km only with its lock
+  // held. These rows are directed and their targets stand 4 km off, so a firing unit holds its lock on 'target' (the steps below call the power
+  // step directly, which never locks); this helper first set none (expectation change, reviewed with the gun-control PR).
+  if (id !== 'target') u.gunLock = {target: 'target', since: -C.GUN_LOCK.acquireS, at: 0};
   return u;
 }
 // 2026-11-24 gun rules: each gun reaches its own range. The 34 TT ball gun of these rows holds its bolt to 4.4 km and is gone at
@@ -192,7 +196,7 @@ test('RTS battle uses the same compact firing and profile-local muzzle packets a
   t.sys = u.sys; w.groups.get(t.group).sys = u.sys; u.pos = [0, 0, 0]; t.pos = [0, 0, RANGE]; u.yaw = 0;
   u.crew = x.profile.crewNeed; t.crew = x.profile.crewNeed;
   u.order = {...u.order, type: 'attack', target: t.id, power: 'weapons'}; t.order = {...t.order, type: 'hold', fire: false};
-  /* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): a gun now charges at the rated power of its turret, so a big shot takes seconds to fill from empty and a single 0.25 s step may fire nothing; the step is repeated until a shot is made (at most two minutes) and the same ledger is then checked on that step */for (let i = 0; i < 480 && !(u.lastShot?.packets?.length > 0); i++) R.battleTick(w, u.sys, .25);
+  /* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): a gun now charges at the rated power of its turret, so a big shot takes seconds to fill from empty and a single 0.25 s step may fire nothing; the step is repeated until a shot is made (at most two minutes) and the same ledger is then checked on that step */for (let i = 0; i < 480 && !(u.lastShot?.packets?.length > 0); i++) {w.time += .25; R.battleTick(w, u.sys, .25);}/* 2026-12-06 gun control: the clock moves as R.tick moves it, so the ship's lock is held after GUN_LOCK.acquireS (battleTick alone never moved it; expectation change reviewed with the gun-control PR) */
   assert.ok(u.lastShot?.packets?.length > 0); assert.ok(u.lastShot.packets.length <= x.profile.surface.mounts.length + 1);
   assert.ok(u.lastShot.packets.filter(p => p.trenchAggregate).every(p => p.sourceMuzzle[2] > 0));
   near(u.lastShot.packets.reduce((n, p) => n + p.gun, 0), u.lastShot.gun);
