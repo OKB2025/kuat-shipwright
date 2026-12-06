@@ -19938,7 +19938,7 @@ function zoneSolidsFitted(ship,budgetMs=0){
  let job=m.fitJob;
  if(!job||job.solids!==solids){
   const rowOf=new Map(m.rows.map(r=>[r.id,r])),BIG=1e9,zones=solids.map(z=>{const g=rowOf.get(z.id).region;return {z,box:g.map((v,i)=>i<3?(v<=B[i]+1e-9?-BIG:v):(v>=B[i]-1e-9?BIG:v))/* a side no partition bounds is open: the skin is not cut at the grid's edge */,out:[]};});
-  const members=[];if(!ws.hull.assembly)members.push(()=>hullGeo(ws).tris);for(const p of ws.parts)if(isShapePart(p)&&!p.exterior)members.push(()=>structTriangles(p));
+  const members=[];if(!ws.hull.assembly)members.push(()=>{/* hullGeo marks every shape part with the ship it was asked for; the parts are shared with the design, so the marks are put back (regression review 2026-12-06) */const was=ws.parts.map(p=>p._solidCutShip);try{return hullGeo(ws).tris;}finally{ws.parts.forEach((p,i)=>{if(was[i]===undefined)delete p._solidCutShip;else p._solidCutShip=was[i];});}});for(const p of ws.parts)if(isShapePart(p)&&!p.exterior)members.push(()=>structTriangles(p));
   /* the envelope test goes through each body's box first (as the interior's own solve does); a working copy without that table gets one here */const env=ws._clipEnvelope?.structs?ws:Object.assign(Object.create(ws),{_clipEnvelope:{structs:ws.parts.filter(p=>isShapePart(p)&&!p.exterior).map(p=>({p,b:partAABB({...p,_apertures:null})}))}});
   job=m.fitJob={solids,zones,members,env,mi:0,T:null,ti:0,ci:0,hi:0,maxEdge:Math.max(cell[0],cell[1],cell[2]),eps:Math.min(.08,Math.min(cell[0],cell[1],cell[2])/20)};
  }
@@ -19951,7 +19951,7 @@ function zoneSolidsFitted(ship,budgetMs=0){
   if(front===back)return;if(front)out.push(a[0],a[1],a[2],c[0],c[1],c[2],b[0],b[1],b[2]);else out.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);};
  // 1. the skin: every body's triangles, cut to each zone's box
  for(;job.mi<job.members.length;job.mi++,job.T=null,job.ti=0){const T=job.T||(job.T=job.members[job.mi]());
-  for(;job.ti<T.length;job.ti+=9){if((job.ti%288)===0&&late())return null;const i=job.ti,lo=[Math.min(T[i],T[i+3],T[i+6]),Math.min(T[i+1],T[i+4],T[i+7]),Math.min(T[i+2],T[i+5],T[i+8])],hi=[Math.max(T[i],T[i+3],T[i+6]),Math.max(T[i+1],T[i+4],T[i+7]),Math.max(T[i+2],T[i+5],T[i+8])];
+  for(;job.ti<T.length;job.ti+=9){if((job.ti%72)===0&&late())return null;const i=job.ti,lo=[Math.min(T[i],T[i+3],T[i+6]),Math.min(T[i+1],T[i+4],T[i+7]),Math.min(T[i+2],T[i+5],T[i+8])],hi=[Math.max(T[i],T[i+3],T[i+6]),Math.max(T[i+1],T[i+4],T[i+7]),Math.max(T[i+2],T[i+5],T[i+8])];
    for(const Z of zones){const x=Z.box;if(hi[0]<x[0]||lo[0]>x[3]||hi[1]<x[1]||lo[1]>x[4]||hi[2]<x[2]||lo[2]>x[5])continue;const whole=lo[0]>=x[0]&&hi[0]<=x[3]&&lo[1]>=x[1]&&hi[1]<=x[4]&&lo[2]>=x[2]&&hi[2]<=x[5];
     const poly=[[T[i],T[i+1],T[i+2]],[T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]],cut=whole?poly:clipBox(poly,x);for(let k=1;k+1<cut.length;k++)skin(Z.out,cut[0],cut[k],cut[k+1],0);}}}
  // 2. the walls toward other zones: the ship's section on each side of the zone's box that a partition makes

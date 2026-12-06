@@ -120,3 +120,21 @@ test('the picture keeps the hollow a part takes out of a zone',()=>{
  const cells=C.zoneSolids(s),toPart=cells.reduce((n,z)=>n+z.sides.filter(v=>v===2).length,0);assert.ok(toPart>0,'cells border the part');
  const fit=C.zoneSolidsFitted(s),near=fit.reduce((n,z)=>{for(let i=0;i<z.tris.length;i+=9){const g=[0,1,2].map(a=>(z.tris[i+a]+z.tris[i+3+a]+z.tris[i+6+a])/3);if(Math.abs(g[0]-c[0])<30&&Math.abs(g[1]-c[1])<22&&Math.abs(g[2]-c[2])<25)n++;}return n;},0);assert.ok(near>=12,'faces about the part: '+near);assert.ok(fit.reduce((n,z)=>n+z.tris.length,0)>base);
 });
+
+// regression review 2026-12-06: the paths the plain hull above does not take — structures (overlapping ones bury part of each other's surface), an assembled
+// hull (no hull of its own: structures only), and a working ship without the table of the bodies' boxes.
+test('the picture on structures: buried faces are left out, an assembled hull works, and nothing is left on the design',()=>{
+ const skinOk=(s,fit)=>{const inside=q=>C.insideOriginalEnvelope(s,q);let n=0;for(const z of fit)for(let i=0;i<z.tris.length;i+=9){const T=[0,3,6].map(o=>[z.tris[i+o],z.tris[i+o+1],z.tris[i+o+2]]),c=C.cross(C.sub(T[1],T[0]),C.sub(T[2],T[0])),l=C.len(c);if(!(l>1e-9))continue;const u=C.mul(c,1/l),g=C.mul(C.add(C.add(T[0],T[1]),T[2]),1/3);
+   if(T.every(q=>Math.abs(q[0]-120)<1e-4)){assert.ok(inside(g));continue;}/* the wall between the zones */assert.ok(inside(C.sub(g,C.mul(u,.2)))&&!inside(C.add(g,C.mul(u,.2))),'a skin triangle with the ship on both sides or on neither: '+g.map(v=>v.toFixed(1)));n++;}return n;};
+ // an assembled hull: two boxes that overlap by 20 m, cut into two zones at x=120
+ const mk=()=>{const s=C.newShip({L:240,W:160,H:160,assembly:true},'Zone skin on structures');s.parts=[];s.fits=[];C.placePart(s,'struct',[90,70,0],[100,60,60],{form:'box'},false);C.placePart(s,'struct',[160,70,0],[80,40,40],{form:'box'},false);C.zoneSplit(s,1,0,120);return s;};
+ const s=mk(),marks=s.parts.map(p=>p._solidCutShip),fit=C.zoneSolidsFitted(s);assert.equal(fit.length,2);assert.ok(skinOk(s,fit)>20);
+ s.parts.forEach((p,i)=>assert.equal(p._solidCutShip,marks[i],'the parts keep the ship they were solved for'));
+ // the two boxes' whole surface is 2(100*60*2+60*60)+2(80*40*2+40*40)=47,200 m²; each buries a 40×40 end and the larger loses... the union's skin: less than the sum, more than the larger box alone
+ const area=fit.reduce((n,z)=>{for(let i=0;i<z.tris.length;i+=9){const T=[0,3,6].map(o=>[z.tris[i+o],z.tris[i+o+1],z.tris[i+o+2]]);if(T.every(q=>Math.abs(q[0]-120)<1e-4))continue;n+=C.len(C.cross(C.sub(T[1],T[0]),C.sub(T[2],T[0])))/2;}return n;},0);
+ /* union of [40..140]×60×60 and [120..200]×40×40: big box 2*(100*60*2)+2*3600=31,200 less the 40×40 the small one covers on its end = 29,600; small box outside the big one: 60 long × 160 girth = 9,600 + its far end 1,600 → 40,800 */assert.ok(Math.abs(area-40800)<40800*.02,'the union\'s skin is 40,800 m²: '+area);
+ // without the table of the bodies' boxes the result is the same, and the design is not written on
+ const t=mk();delete t._clipEnvelope;const keys=Object.keys(t).sort().join(),again=C.zoneSolidsFitted(t);again.forEach((z,i)=>assert.deepEqual(Array.from(z.tris),Array.from(fit[i].tris)));assert.equal(Object.keys(t).filter(k=>k!=='_clipEnvelope').sort().join(),keys.split(',').filter(k=>k!=='_clipEnvelope').join(),'no new field on the design');
+ // a hull with a structure standing through its skin: the part of the structure inside the hull is not drawn, nor the hull under it
+ const h=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone skin, hull and structure');h.parts=[];h.nextId=1;const hb=C.habitationSpace(h).b;C.placePart(h,'struct',[150,hb[4],0],[40,30,30],{form:'box'},false);C.zoneSplit(h,1,0,120);assert.ok(skinOk(h,C.zoneSolidsFitted(h))>50);
+});
