@@ -16912,11 +16912,17 @@ function motionResistanceRate(massKg){return Number.isFinite(massKg)&&massKg>0?M
 // resistance is k(M) v as before; stowed, the wake's a_inf v / (v + v*), with no speed limit (relativistic). The switch is
 // instant. order.stow: 'auto' (deployed when an enemy is detected, stowed otherwise), 'stow', 'deploy' — one rule for the
 // player and the AI. A craft does not stow (it is carried; the spec is the fleet's cruise).
-const SHIELD_STOW=Object.freeze({version:1,modes:Object.freeze(['auto','stow','deploy']),relativisticFromMps:3e4/* below this the correction is under 1e-8 of the speed: left out, so the battles' figures stay as they were */});
+const SHIELD_STOW=Object.freeze({version:1,modes:Object.freeze(['auto','stow','deploy']),standDownS:30,fieldEm:1,gunEm:1/* ★ 2026-12-06 the share of the shield plant's rated power, and of the guns' feed power, seen as EM when the field is up / the guns charge */,relativisticFromMps:3e4/* below this the correction is under 1e-8 of the speed: left out, so the battles' figures stay as they were */});
 function shieldStowed(u){return !!u&&u.stowed===true;}
 function shieldStowMode(u){const m=u?.order?.stow;return m==='stow'||m==='deploy'?m:'auto';}
 /* physics review 2026-12-06: while a stowed ship is still coming round, it plans the speed it would deployed (the old "at least 8% of full speed" would be 8% of what the wake allows — kilometres a second along the bow, away from where it is going); what the wake adds comes in as the bow nears the course (from 45 degrees off). speed = planned x k, k = max(floor, cos err). */
-function stowedTurnSpeed(u,speed,k,cosErr,fixed){if(fixed||!shieldStowed(u)||!(k>0))return speed;const base=speed/k,dep=Math.min(base,u.p.maxSpeed||0);return dep*k+(base-dep)*clamp((cosErr-Math.SQRT1_2)/(1-Math.SQRT1_2),0,1);}
+function stowedTurnSpeed(u,speed,k,cosErr,fixed){if(fixed||!shieldStowed(u)||!(k>0))return speed;const base=speed/k,dep=Math.min(base,u.p.maxSpeed||0);return dep*k+(base-dep)*k*clamp((cosErr-Math.SQRT1_2)/(1-Math.SQRT1_2),0,1);}
+/* 2026-12-06 (user「シールド展開や武装のチャージ開始は巨大なシグネクチャとなる」): what a ship at combat readiness radiates, W of EM.
+   A deployed field: the shield plant's rated processing power (★ all of it, SHIELD_STOW.fieldEm). Guns charging (its fleet has
+   judged it is entering combat, and the ship is not holding its fire): the guns' feed power (★ all of it, SHIELD_STOW.gunEm).
+   Craft, ships out of action and stowed fields add nothing. */
+function shieldFieldSignatureW(u){if(!u?.p||craftUnit(u)||u.dead||u.out||shieldStowed(u)||!(u.shieldMax>0||u.p.shield>0))return 0;const r=shieldDissipationRate(u);return Math.max(0,Number.isFinite(r)?r:(u.p.grid?.Ds||0)*powerFactor(u,'shield'))*SHIELD_STOW.fieldEm;}
+function gunChargeSignatureW(u){if(!u?.p||craftUnit(u)||u.dead||u.out||u.order?.fire===false)return 0;let W=0;for(const m of u.p.modules||[])if(m.k==='weapon'&&!m.dead&&m.weaponPowerW>0)W+=m.weaponPowerW;return W*powerFactor(u,'weapon')*SHIELD_STOW.gunEm;}
 function shieldStowUpdate(u,enemyDetected){if(!u?.p||craftUnit(u)||u.dead||u.out||powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0/* physics review 2026-12-06: nor a ship whose engines or reactor get no power — it would drift almost for ever on the wake's small resistance *//* reviews 2026-12-06: a ship out of action keeps the resistance it had before this change (k(M) v) — whether a hull without power leaves a wake is not decided */){if(u)delete u.stowed;return false;}const m=shieldStowMode(u),stow=m==='stow'||m==='auto'&&!enemyDetected;if(stow)u.stowed=true;else delete u.stowed;return stow;}
 // The resistance as a rate (1/s) at the unit's speed now: k(M) deployed; stowed, a_wake / v = a_inf / (v + v*), so one step's
 // closed form (decay by the rate) gives the wake's resistance at the speed the step starts with.
@@ -23551,7 +23557,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
-  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, stowedTurnSpeed, unitSpeedLimit, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, wakeCruiseFuel, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
+  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, unitSpeedLimit, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, wakeCruiseFuel, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
@@ -25001,7 +25007,14 @@ function unitHyper(u) {
 // side holds there (the sensors' own list, sd.tc).
 // Any contact counts, a bare bearing too (a side that knows something is there raises its fields). Kept for the tick: the
 // systems each side holds a contact in.
-function stowDetected(w,u){if(u.sys==null)return false;if(w.battles.has(u.sys))return true;let m=w._stowSeen;if(!m||m.time!==w.time){m=w._stowSeen={time:w.time,by:new Map()};}let set=m.by.get(u.side);if(!set){set=new Set();const tc=w.sides[u.side]?.tc;if(tc)for(const c of tc.values())if(c.st>=1/* physics review 2026-12-06: an entry at stage 0 is a ship not detected yet */)set.add(c.sys);m.by.set(u.side,set);}return set.has(u.sys);}
+/* 2026-12-06 (user「交戦と通常に明確な区分を設けない」「各艦隊が『いまから交戦状態に入る』と判断して各艦が戦闘準備を開始」): there is no
+   "battle in this system" switch for the shields. Each fleet (task group) judges for itself that it is entering combat — ★ when its
+   side holds a contact of stage 1 (a bearing) or better in the system it is in — and its ships then make ready: those on automatic
+   deploy, and the guns charge (both show: unitSig). The judgment is dropped when no such contact is left. With the sensor rules off
+   every ship is known, so an enemy in the system is a contact. */
+function sideSeenSystems(w,side){let m=w._stowSeen;if(!m||m.time!==w.time){m=w._stowSeen={time:w.time,by:new Map()};}let set=m.by.get(side);if(!set){set=new Set();if(!sensorsOn(w)){for(const x of w.units.values())if(x.side!==side&&x.sys!=null&&alive(x)&&!x.warp)set.add(x.sys);}else{const tc=w.sides[side]?.tc;if(tc)for(const c of tc.values())if(c.st>=1/* an entry at stage 0 is a ship not detected yet */)set.add(c.sys);}m.by.set(side,set);}return set;}
+function groupCombat(w,g){if(!g)return false;if(g._combatT===w.time)return !!g.combat;g._combatT=w.time;const on=g.sys!=null&&sideSeenSystems(w,g.side).has(g.sys);if(on&&!g.combat)event(w,`${g.name||'任務群'}：交戦状態に入ります（シールド展開・武装充電）`,{side:g.side,sys:g.sys,readiness:true});if(on){g.combat=true;g.combatAt=w.time;}else if(g.combat&&!(w.time-(g.combatAt??-Infinity)<C.SHIELD_STOW.standDownS)){delete g.combat;delete g.combatAt;}/* ★ it stands down standDownS after its last contact: a contact that flickers does not switch the fields on and off */return !!g.combat;}
+function stowDetected(w,u){if(u.sys==null)return false;const g=w.groups.get(u.group);return g&&g.sys===u.sys?groupCombat(w,g):sideSeenSystems(w,u.side).has(u.sys);}
 const inBattleGroup = (w, g) => g.units.some(id => { const u = w.units.get(id); return alive(u) && w.battles.has(u.sys); });
 // A jump is plotted along the lanes. Preparation keeps normal combat and power allocation active; departure requires a
 // full hyperdrive charge and the bow on the jump vector (v27, 2026-11-17): the drive itself takes the ship to 0.5c.
@@ -25282,6 +25295,7 @@ function unitSigma(u) { if (u.p.sigma > 0) return u.p.sigma; if (!(u._sigma > 0)
 function radarPower(u) { if (u.out || u.warp || u.dead) return 0; return C.EMIT.radarW * (C.EMCON[C.emconOf(u)]?.radar ?? 1)*(C.fleetSystems(u).sensor??1); }
 // The signature this second, W per band: what the heat network sheds (by dissipator type), the drive's exhaust
 // glow and the active sensors' own transmissions (EM). A ship without power figures gets a size estimate.
+let sigWorld=null;const unitCombat=u=>{const g=sigWorld?.groups.get(u.group);return !!g?.combat;};
 function unitSig(u) {
  const b = u.ht?.band, o = {nu: 0, ir: 0, em: 0};
  // Strict profiles wait for the common heat solver's actual flow. Rated plant
@@ -25289,13 +25303,14 @@ function unitSig(u) {
  // Old profiles retain the size/power fallback until their first heat solve.
  if (b) { o.nu = b.nu; o.ir = b.ir; o.em = b.em; } else if(u.p.energyModel?.version!==1) { const P = u.p.grid?.P, E = P > 0 ? .05 * P : C.EMIT.noGrid * (u.p.len || 100) ** 2; o.nu = E * .6; o.ir = E * .33; o.em = E * .07; }
  const pe = C.powerFactor(u,'engine')>0?Math.max(0,u.propulsion?.usefulPropulsionW??u.propulsion?.cores?.reduce((n,c)=>n+Math.max(0,c.shaftOutputW||c.shaftPowerW||0),0)??0):0;o.ir += pe * C.EMIT.engine[1];o.em += pe * C.EMIT.engine[2];o.em += radarPower(u) * (unitSens(u).rad || 0);
+ o.em += C.shieldFieldSignatureW(u) + (unitCombat(u) ? C.gunChargeSignatureW(u) : 0);/* ★ the ratings themselves, not capped by the plant's output (capped, the Nebulon-B showed at 128 km — nearer than its own radar finds a ship; uncapped at about 470 km, measured) *//* 2026-12-06 a deployed field and charging guns are a huge signature */
  for(const k of C.BANDS)if(!Number.isFinite(o[k])||o[k]<0)o[k]=0;
  return o;
 }
 // A small deterministic jitter (no draw from the battle's random stream, so sensors never change the outcome of a fixed seed by themselves).
 function hashJit(id, t, k) { const s = String(id) + ':' + Math.floor(t) + ':' + k; let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 20001) / 10000 - 1; }
 function sensorTick(w, sys, us) {
- if (!sensorsOn(w)) return;
+ if (!sensorsOn(w)) return;sigWorld=w;
  const present = us.filter(u => alive(u)&&u.sys===sys&&!u.warp), bySide = new Map();
  for (const u of present) { let a = bySide.get(u.side); if (!a) bySide.set(u.side, a = []); a.push(u); }
  for (const sd of w.sides) {
@@ -25577,8 +25592,11 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   m.forEach((u, i) => { if (battle && unitStruct(u) < TF.breakOff || vs[i] < vMed * TF.cripple) { broken.add(u.id); return; } const gone = battle && (u.fleeing || u.pass || u.ram);if (gone) away.add(u.id);/* 2026-12-03 (physics review) a ship that has left the formation to run, to fly passes or to ram: the formation neither paces itself on it nor waits for it (its speed and its distance off station are left out); what the frame can do is still bounded by its engines and its turn, so with every ship away the frame can still brake */ const motion=C.propulsionMotion(u),v = vw[i]; if (!gone && v < vSus) { vSus = v; slow = u.id; } if (!gone) { vDep = Math.min(vDep, vs[i]);vTop = Math.max(vTop, u.p.maxSpeed || 0);vNow += len(u.velocity || [0, 0, 0]);nNow++;if (!C.shieldStowed(u)) deployed = true; } acc = Math.min(acc,motion.acc0);if (motion.acc > 0) accNow = Math.min(accNow, motion.acc);/* a ship with no thrust just now does not stop the frame turning (it is not moving by the frame) */ wmin = Math.min(wmin,u.p.turnRate||0); });
   if (!(vSus < Infinity)) { vSus=0;if (!(acc < Infinity)) { acc=0;wmin=0; } }
   tf.vSus = Math.min(vSus, vDep < Infinity ? vDep : vSus);tf.slow = slow;
-  /* physics review 2026-12-06: when a ship of the group deploys (an enemy came in), the ships lose their way to k(M) v in seconds; the frame, which only changes by their thrust, would run on for thousands of km. It comes down with them: to the ships' mean speed, not below the fastest deployed top speed. Before stage 2 the frame never passed a top speed, so nothing else changes. */
-  if (deployed) { const fl = len(tf.vel), lim = Math.max(vTop, nNow ? vNow / nNow : 0);if (fl > lim && fl > 0) tf.vel = scale(tf.vel, lim / fl); }
+  /* physics review 2026-12-06: when the ships of a group deploy (an enemy came in), they lose their way to k(M) v in seconds; the frame,
+     which only changes by their thrust, would run on for tens of km (66 km behind after 100 s, measured). After a stowed run (tf.fast:
+     the frame went past every deployed top speed with all its ships stowed) it comes down with them: to the ships' mean speed, not
+     below the deployed sustained speed. A group that never ran stowed is not touched. */
+  { const fl = len(tf.vel);if (!deployed) { if (fl > vTop * 1.05) tf.fast = true; } else if (tf.fast) { const lim = Math.max(vDep < Infinity ? vDep : 0, nNow ? vNow / nNow : 0);if (fl > lim && fl > 0) tf.vel = scale(tf.vel, lim / fl);if (Math.min(fl, lim) <= vTop) delete tf.fast;/* back among the deployed speeds: the frame is on its own again */ } }
   // the formation's centre and extent in its frame
   let cx = 0, cy = 0, cz = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, rmax = 0;
   for (const u of m) { const q = tfLocal(tf, u.id); cx += q[0]; cy += q[1]; cz += q[2]; x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]); rmax = Math.max(rmax, hyp(q[0], q[2])); }
@@ -26074,7 +26092,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   if (dest && !passing && !charge/* 2026-12-03 (physics review) not on a pass or a run in to ram: the fleet battle has no such step, and it would aim 900 m over the hull */ && u.dodge && w.time < u.dodge.until) dest = [dest[0], clamp(dest[1] + u.dodge.dy, -15000, 15000), dest[2]];
   if (dest && steer && !(u.dodge && w.time < u.dodge.until)) {
    const err = angle(head - u.yaw), dy = clamp(err, -turnRate * dt, turnRate * dt);turnNeed=Math.abs(err)/Math.max(1e-9,(u.p.turnRate||0)*C.craftTurnSupport(u)*dt);u.yaw += dy;turned = dy;u.broadside = false;
-   const hs = C.stowedTurnSpeed(u, hyp(steer[0], steer[2]) * Math.max(.08, Math.cos(err)), Math.max(.08, Math.cos(err)), Math.cos(err));want = [Math.cos(u.yaw) * hs, steer[1], Math.sin(u.yaw) * hs];
+   const hs = C.stowedTurnSpeed(u, hyp(steer[0], steer[2]) * Math.max(.08, Math.cos(err)), Math.max(.08, Math.cos(err)), Math.cos(err), charge || passing || !!u.jump/* reviews 2026-12-06: as in the other branches; a ship running up to its jump keeps its way (v27) */);want = [Math.cos(u.yaw) * hs, steer[1], Math.sin(u.yaw) * hs];
   } else if (dest) {
    const delta = sub(dest, u.pos), d = len(delta), yaw = head ?? Math.atan2(delta[2], delta[0]), err = angle(yaw - u.yaw), dy = clamp(err, -turnRate * dt, turnRate * dt);turnNeed=Math.abs(err)/Math.max(1e-9,(u.p.turnRate||0)*C.craftTurnSupport(u)*dt);u.yaw += dy;turned = dy;u.broadside = head != null && attack;
    // The bow can lead a turn; changing the velocity still spends the actual thrust budget below.
@@ -27696,7 +27714,7 @@ function step(w, dt, maxN = 4000) {
 function tick(w, dt) {
  if(w.result){resultBeamTail(w,dt);return;}
  const navigationTime=w.time;w.time += dt;
- for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));u.hyperTowKg=hyperTowMassKg(w,u);}/* v27 a tower's charge covers the hull it tows */
+ for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));u.hyperTowKg=hyperTowMassKg(w,u);if(!u.manual&&u.sys!=null)C.shieldStowUpdate(u,stowDetected(w,u));/* 2026-12-06 every ship, every tick — a ship lying still in a quiet system is stowed too (its field would show: unitSig) */}/* v27 a tower's charge covers the hull it tows */
  for (const g of w.groups.values()) {
   const towed=towedIn(w,g),powerLost=g.units.some(id=>{const u=w.units.get(id);return alive(u)&&u.powerLossDisabled&&!towed.has(id);});
   if(powerLost){abortGroupHyperspaceBurst(w,g);if(cancelJump(w,g.id)){g.waitJump=null;g.craftWait=null;g.sidestep=null;}}

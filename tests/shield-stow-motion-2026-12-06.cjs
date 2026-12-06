@@ -73,7 +73,7 @@ test('a ship out of action is not stowed; a deployed ship above 30 km/s keeps k(
    the ship started with its bow 159 degrees off the goal and, stowed, ran 22 km AWAY from it while it turned (the "at
    least 8% of full speed" was 8% of what the wake allows). The goal is now set by the angle off the bow, and what is
    measured is the way made toward the goal and the drift across it. */
-const mapRun=(stow,off,{enemyAt}={})=>{const p=design().profile,w=R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
+const mapRun=(stow,off,{sensors=false}={})=>{const p=design().profile,w=R.createWorld({region:'kuat',seed:13,sensors,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
  const u=[...w.units.values()].find(x=>x.side===0),p0=[...u.pos],a=u.yaw+off,dir=[Math.cos(a),0,Math.sin(a)];assert.equal(R.orderUnit(w,u.id,{type:'move',point:[u.pos[0]+dir[0]*5e7,u.pos[1],u.pos[2]+dir[2]*5e7],stow}),true);
  let top=0,back=0,cross=0;for(let i=0;i<480;i++){R.tick(w,.25);const d=C.sub(u.pos,p0),f=d[0]*dir[0]+d[2]*dir[2];top=Math.max(top,C.len(u.velocity||[0,0,0]));back=Math.min(back,f);cross=Math.max(cross,Math.abs(d[0]*dir[2]-d[2]*dir[0]));}
  const d=C.sub(u.pos,p0);return {w,u,top,forward:d[0]*dir[0]+d[2]*dir[2],back,cross,stowed:C.shieldStowed(u),max:u.p.maxSpeed};};
@@ -89,7 +89,7 @@ test('a stowed ship coming round to a goal astern or abeam does not run away alo
  assert.equal(C.stowedTurnSpeed({p:{maxSpeed:200}},500,.5,.5),500,'a deployed ship: unchanged');assert.equal(C.stowedTurnSpeed(u,500,.5,.5,true),500,'a blow or a run: unchanged');
 });
 test('a ship whose engines or reactor get no power is not stowed; a contact not yet detected does not deploy',()=>{
- const {u,w}=mapRun('auto',0);assert.equal(C.shieldStowed(u),true);
+ const {u,w}=mapRun('auto',0,{sensors:true});assert.equal(C.shieldStowed(u),true);
  const pf=C.powerFactor(u,'engine');assert.ok(pf>0);
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(core,/u\.out\|\|powerFactor\(u,'engine'\)<=0\|\|powerFactor\(u,'reactor'\)<=0/);
  /* detection: an entry at stage 0 (in the system, not detected) leaves the ship stowed; a bearing (stage 1) deploys it */
@@ -107,6 +107,31 @@ test('a stowed task group keeps its formation at wake speeds, and its frame come
  assert.ok(R.groupInfo?R.groupInfo(w,g.id).vSus<=u.p.maxSpeed*1.001:g.tf.vSus<=u.p.maxSpeed*1.001,'the sustained speed shown is the deployed one, not the speed of light');
  assert.equal(R.orderGroup(w,g.id,{stow:'deploy'}),true);let worst=0;for(let i=0;i<240;i++){R.tick(w,.25);worst=Math.max(worst,lag());}
  assert.ok(us.every(x=>!C.shieldStowed(x)));assert.ok(worst<2000,'the frame does not run on without its ships: '+worst);assert.ok(C.len(g.tf.vel)<Math.max(u.p.maxSpeed,sp(u))*1.1+1);
+});
+test('each fleet judges that it enters combat when its side detects an enemy; its ships then deploy, and the field and the charging guns show',()=>{
+ /* user 2026-12-06「交戦と通常に明確な区分を設けない」「各艦隊が『いまから交戦状態に入る』と判断して各艦が戦闘準備を開始」「シールド展開や武装のチャージ開始は巨大なシグネクチャ」 */
+ const mk=(D,stow,hold)=>{const p=design().profile,w=R.createWorld({region:'kuat',seed:13,sensors:true,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
+  const u=[...w.units.values()].find(x=>x.side===0),e=[...w.units.values()].find(x=>x.side===1);e.sys=u.sys;w.groups.get(e.group).sys=u.sys;e.pos=[u.pos[0]+D,u.pos[1],u.pos[2]];if(stow)R.orderUnit(w,u.id,{stow});if(hold)u.order={...u.order,fire:false};
+  let em=0;for(let i=0;i<80;i++){R.tick(w,.25);em=Math.max(em,w.sides[1].tc?.get(u.id)?.snr?.em||0);}return {w,u,e,g:w.groups.get(u.group),em};};
+ /* far apart in the same system, nothing detected: no battle switch deploys them — both stay stowed, no fleet is in combat */
+ const far=mk(3e6);assert.equal(C.shieldStowed(far.u),true);assert.equal(C.shieldStowed(far.e),true);assert.ok(!far.g.combat);assert.equal(far.w.events.some(x=>x.readiness),false);
+ /* close: detected, the fleet judges it is entering combat (one event), its ships deploy */
+ const near=mk(1e5);assert.equal(near.g.combat,true);assert.equal(C.shieldStowed(near.u),false);assert.equal(near.w.events.filter(x=>x.readiness&&x.side===0).length,1);
+ /* the signatures: nothing stowed and not in combat; the shield plant's rating deployed; the guns' feed when the fleet is in combat and fire is not held */
+ const u=far.u,field=C.shieldFieldSignatureW({...u,stowed:undefined}),guns=C.gunChargeSignatureW(u);assert.equal(C.shieldFieldSignatureW(u),0,'stowed: no field shows');assert.ok(field>0&&guns>0);
+ assert.equal(C.gunChargeSignatureW({...u,order:{...u.order,fire:false}}),0);assert.equal(C.shieldFieldSignatureW({...u,stowed:undefined,out:'x'}),0);assert.equal(C.shieldFieldSignatureW({...u,stowed:undefined,p:{...u.p,cls:{...u.p.cls,craft:true}}}),0,'a craft (by its class, as Core.craftUnit reads it) shows no field of this kind');
+ /* seen from the other side at 200 km (measured 2026-12-06: with the field and the guns the passive reach is about 470 km by estimate, a contact is held at 200 km and none at 400 km): a ship ordered to deploy shows (EM), a stowed one does not */
+ /* stowed alone is not quiet: its fleet has judged combat (the enemy is detected), so its guns charge and show (3.45 against 4.20 measured); quiet is stowed with fire held */const quiet=mk(2e5,"stow",true),gunsOnly=mk(2e5,"stow"),loud=mk(2e5,"deploy");assert.ok(gunsOnly.em>quiet.em&&loud.em>gunsOnly.em,`deployed ${loud.em} > stowed with guns ${gunsOnly.em} > stowed, fire held ${quiet.em}`);assert.ok(loud.em>quiet.em*10&&loud.em>0,`deployed ${loud.em} vs stowed ${quiet.em}`);
+});
+test('review 2026-12-06: power cut ends the stow; a combined group passes the order on; a stowed group turning does not run off',()=>{
+ const {u,w}=mapRun('stow',0);assert.equal(C.shieldStowed(u),true);u.ht={...(u.ht||{}),online:false};assert.equal(C.powerFactor(u,'engine'),0);assert.equal(C.shieldStowUpdate(u,false),false);assert.equal(C.shieldStowed(u),false,'no power: not stowed');
+ const c=[...w.ctgs.values()].find(x=>x.side===0);if(c){const v=[...w.units.values()].filter(x=>x.side===0);assert.equal(R.orderCtg(w,c.id,{stow:'deploy'}),true);assert.ok(v.every(x=>x.order.stow==='deploy'));assert.equal(R.orderCtg(w,c.id,{stow:'bogus'}),false);}else assert.fail('no combined group in the test world');
+ /* a group of three, ordered to a point abeam and astern: no ship further back or further off than the same group deployed (with a margin) */
+ const run=(off,stow)=>{const p=design().profile,own={design:'own',air:[],ground:[],troops:0},w=R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[own,own,own],[{design:'enemy',air:[],ground:[],troops:0}]]});
+  const us=[...w.units.values()].filter(x=>x.side===0),f=us[0],a=f.yaw+off,dir=[Math.cos(a),0,Math.sin(a)],p0=us.map(x=>[...x.pos]);R.orderGroup(w,f.group,{type:'move',point:[f.pos[0]+dir[0]*5e7,f.pos[1],f.pos[2]+dir[2]*5e7],stow});
+  let back=0;for(let i=0;i<480;i++){R.tick(w,.25);us.forEach((x,k)=>{const d=C.sub(x.pos,p0[k]);back=Math.min(back,d[0]*dir[0]+d[2]*dir[2]);});}
+  return {back,forward:Math.min(...us.map((x,k)=>{const d=C.sub(x.pos,p0[k]);return d[0]*dir[0]+d[2]*dir[2];})),stowed:us.every(C.shieldStowed)};};
+ for(const off of [Math.PI/2,Math.PI]){const a=run(off,'auto'),d=run(off,'deploy');assert.equal(a.stowed,true);assert.ok(a.back>=d.back*1.5-500,`off ${off}: back ${a.back} vs ${d.back}`);assert.ok(a.forward>=d.forward-500,`off ${off}: way made ${a.forward} vs ${d.forward}`);}
 });
 test('the map card: the stow choice for ships, the order marked, none for craft alone; the click sends the order',()=>{
  const vm=require('node:vm'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),i0=app.indexOf('const VOY_STOW='),i1=app.indexOf('function voyPowerAimHTML(list) {');assert.ok(i0>0&&i1>i0);
