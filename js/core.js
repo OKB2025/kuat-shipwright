@@ -19979,7 +19979,7 @@ function normalizeZones(v){
   const id=Number.isInteger(n.id)&&n.id>0&&n.id<1e6&&!seen.has(n.id)?n.id:0,take=o=>{if(id)seen.add(id);else fresh.push(o);return o;};
   if(n.a&&n.b&&[0,1,2].includes(n.axis)&&Number.isFinite(n.at)&&depth<24&&cuts<ZONE_MAX_LEAVES-1&&++cuts/* each cut adds one zone: no more than ZONE_MAX_LEAVES zones however the tree is shaped (review 2026-12-05) */){const o=take({id,axis:n.axis,at:n.at}),a=walk(n.a,depth+1),b=walk(n.b,depth+1);if(a&&b){o.a=a;o.b=b;return o;}return a||b||null;}
   if(n.a||n.b){/* too deep, too many or a broken cut: its first zone stands for it */let q=n;while(q&&q.a)q=q.a;n=q||{};}
-  leaves++;return take({id:Number.isInteger(n.id)&&n.id>0&&n.id<1e6&&!seen.has(n.id)?n.id:id,kind:Object.hasOwn(ZONE_KINDS,n.kind)?n.kind:ZONE_RETIRED_KINDS[n.kind]||ZONE_ROOT_KIND});
+  leaves++;return take({id:Number.isInteger(n.id)&&n.id>0&&n.id<1e6&&!seen.has(n.id)?n.id:id,kind:Object.hasOwn(ZONE_KINDS,n.kind)?n.kind:(Object.hasOwn(ZONE_RETIRED_KINDS,n.kind)?ZONE_RETIRED_KINDS[n.kind]:ZONE_ROOT_KIND)/* 2026-12-06 save-format review: own keys only, so "constructor" and the like load as an empty zone */});
  };
  const root=walk(v.root,0);if(!root)return null;
  let next=Math.max(1,...seen)+1;for(const o of fresh)if(!o.id||seen.has(o.id)&&false)o.id=next++;

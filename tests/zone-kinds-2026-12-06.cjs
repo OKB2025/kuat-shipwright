@@ -100,3 +100,12 @@ test('the housed crew is the crew aboard less the seated crew',()=>{
  const s=mk();s.parts.push({id:3,k:'cockpit',d:.97,room:[1.1,.7,1.2],c:[60,40,0],seats:1},{id:4,k:'cockpit',d:.97,room:[1.1,.7,1.2],c:[60,40,5],seats:1});s.nextId=5;s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};
  const S=C.computeStats(s),P=C.fleetProfile(S,'z',s);assert.equal(S.seats,2);assert.equal(S.crewInLiving,S.crewAboard-S.seats);assert.equal(P.crewHoused,S.crewInLiving);
 });
+/* 2026-12-06 save-format review (Opus/high): a kind named after an Object.prototype member loaded a function as the kind; the zone ids
+   and kinds survive a save and a second save unchanged, the retired heat kind included. */
+test('zone kinds load from own keys only, and a save round trip keeps ids and kinds stable',()=>{
+ const s=mk();s.zones={version:1,nextId:9,root:{id:1,axis:0,at:150,a:{id:2,axis:0,at:80,a:{id:3,kind:'heat'},b:{id:4,kind:'constructor'}},b:{id:5,axis:0,at:220,a:{id:6,kind:'toString'},b:{id:7,kind:'storage'}}}};
+ const once=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s)))),twice=C.deserialize(JSON.parse(JSON.stringify(C.serialize(once))));
+ const leaves=sh=>JSON.parse(JSON.stringify(C.zoneReport(sh).zones.map(z=>[z.id,z.kind])))/* plain arrays: Core runs in its own context */;
+ assert.deepEqual(leaves(once),[[3,'empty'],[4,'empty'],[6,'empty'],[7,'storage']]);assert.deepEqual(leaves(twice),leaves(once));
+ for(const [,k] of leaves(once))assert.equal(typeof k,'string');assert.ok(Number.isFinite(C.computeStats(once).zones.total.empty));
+});
