@@ -2304,6 +2304,10 @@ function meshOnePart(out,p,ship,opt,glow){
     if(k==='cockpit'&&!p.room){const canopy=C.canopyTriangles?.(p);if(canopy)triangleMesh(out.struct,canopy,opt.coded?color:CANOPY_GLASS,36);else sphere(C.isInternal(p)?out.interior:out.struct,p.c,p.d/2,opt.coded?color:CANOPY_GLASS,10,4);return;}
     if(k==='astromech'){const r=p.d/2,u=C.norm(p.dir||[0,1,0]),h=p.d*1.05,base=C.sub(p.c,C.mul(u,h/2)),top=C.add(p.c,C.mul(u,h*.18));axisFrustum(C.isInternal(p)?out.interior:out.struct,base,top,r*.82,r*.82,opt.coded?color:[188,196,204],false);if(!C.isInternal(p))sphere(out.struct,top,r*.8,opt.coded?color:ASTRO_DOME,8,3);return;}
     if(C.capsulePart(p)){triangleMesh(C.isInternal(p)?out.interior:out.gen,C.capsuleTriangles(p),color);return;}/* 2026-12-05 the capsule reactor */
+    // 2026-12-06 A part given a room (width x height x depth) is judged as that box (Core.roomShape) whatever its kind's usual shape, so it is drawn as that box.
+    // A tank or a reactor with a room used to fall to the cylinder or sphere below: the tank drew nothing (it has no length) and the reactor a sphere, while both were
+    // judged as boxes, so a part could overlap a box nobody could see (user「艦橋が干渉扱いされる」).
+    if(Array.isArray(p.room)&&d.shape!=='cube'&&!(k==='bombBay'&&p.bayRing===true)){roomMesh(ship,p,C.isInternal(p)?out.interior:d.shape==='sphere'?(k==='gen'?out.gen:out.shield):out.hyper,color);return;}
     if(d.shape==='sphere'){sphere(C.isInternal(p)?out.interior:k==='gen'?out.gen:out.shield,p.c,p.d/2,color,8,3);return;}
     // 2026-11-26 A ring bomb bay is drawn as what it is (user「爆弾倉が円筒型になってなくない？」): a cylinder along its length, as wide as its room, with the
     // hollow inside the 0.3 m ring of bombs shown at both ends.
