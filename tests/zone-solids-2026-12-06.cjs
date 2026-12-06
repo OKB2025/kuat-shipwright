@@ -86,7 +86,7 @@ test('the see-through view draws the zones that are not crew zones opaque and th
  assert.match(gfx,/this\.drawMesh\('zoneCrew', m, 0\.16, 0\.55\);this\.drawMesh\('zonePick', m, 0\.42, 0\.55\);\n\s*this\.drawRays\(m, \['hatchRay'\], 0\.8\);/,'the crew zone while blending is on, before the ray shields');
  assert.equal((gfx.match(/drawMesh\('zoneFill'/g)||[]).length,1);assert.match(gfx,/rasterMesh\(this\.meshes\.zoneFill\?\.geo,'zoneFill',1,null\)/);
  assert.match(app,/function zoneFillActive\(\)\{return !!ship&&st\.view==='xray'&&fleet\.mode==='design'&&!trial\.on&&!voy\.open;\}/);
- /* 2026-12-06 expectation changed: the picture now takes the solids brought onto the hull (zoneSolidsFitted; user「普通に船体に合わせて」). The cells themselves (zoneSolids) and every volume test above are unchanged. */assert.match(app,/fitted=C\.zoneSolidsFitted\(ship,12\);/);/* and later the same day: wrapped in its own try so a failed fitting still shows the cells (review) */assert.match(app,/Gfx\.meshZones\(fitted\|\|C\.zoneSolids\(ship\),C\.ZONE_KINDS,zoneActive\(\)\?st\.zone\.leaf:null\)/);assert.match(app,/view\.upload\('zonePick',geo\?\.pick\|\|new Gfx\.Geo\(4\)\)/);
+ /* 2026-12-06 expectation changed: the picture now takes the solids brought onto the hull (zoneSolidsFitted; user「普通に船体に合わせて」). The cells themselves (zoneSolids) and every volume test above are unchanged. */assert.match(app,/fitted=C\.zoneSolidsFitted\(ship,12\);/);/* and later the same day: wrapped in its own try so a failed fitting still shows the cells (review) *//* 2026-12-06 expectation changed again (user「内装区画動かす時の再計算で区画が一度段差になってる」): while a new picture is worked out the last finished one of the design stays (zoneLastFitted); the cells only before the first one or after a failure */assert.match(app,/Gfx\.meshZones\(fitted\|\|\(!broke&&zoneLastFitted\)\|\|C\.zoneSolids\(ship\),C\.ZONE_KINDS,zoneActive\(\)\?st\.zone\.leaf:null\)/);assert.match(app,/if\(fitted\)\{zoneLastFitted=fitted;zoneLastShip=ship;\}else if\(zoneLastShip!==ship\)zoneLastFitted=null;/);assert.match(app,/view\.upload\('zonePick',geo\?\.pick\|\|new Gfx\.Geo\(4\)\)/);
 });
 
 // 2026-12-06 user (of the picture)「何故区画がこんな段差になってるのか。普通に船体に合わせて」, then「角を『いちばん近い外板』へ寄せる方法ではなく、外板をそのまま区画の外壁に使えばいい」.
@@ -116,9 +116,14 @@ test('for the picture a zone takes the ship\'s own skin as its outer wall and th
 // a part inside a zone still shows as the hollow it takes out of it
 test('the picture keeps the hollow a part takes out of a zone',()=>{
  const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone hollow fixture');s.parts=[];s.nextId=1;C.zoneSplit(s,1,0,150);const hs0=C.habitationSpace(s),c=[220,(hs0.b[1]+hs0.b[4])/2,0];
- const base=C.zoneSolidsFitted(s).reduce((n,z)=>n+z.tris.length,0);s.parts.push({id:s.nextId++,k:'cargo',c,d:30,room:[40,24,30],corner:0,autoFit:false});
+ const base=C.zoneSolidsFitted(s).reduce((n,z)=>n+z.tris.length,0),before=C.zoneSolidsFitted(s).find(z=>z.tris.length&&C.zoneSolids(s).find(q=>q.id===z.id)&&220>=C.zoneMeasure(s).rows.find(r=>r.id===z.id).region[0]&&220<=C.zoneMeasure(s).rows.find(r=>r.id===z.id).region[3]);assert.ok(base>0&&before);s.parts.push({id:s.nextId++,k:'cargo',c,d:30,room:[40,24,30],corner:0,autoFit:false});
  const cells=C.zoneSolids(s),toPart=cells.reduce((n,z)=>n+z.sides.filter(v=>v===2).length,0);assert.ok(toPart>0,'cells border the part');
- const fit=C.zoneSolidsFitted(s),near=fit.reduce((n,z)=>{for(let i=0;i<z.tris.length;i+=9){const g=[0,1,2].map(a=>(z.tris[i+a]+z.tris[i+3+a]+z.tris[i+6+a])/3);if(Math.abs(g[0]-c[0])<30&&Math.abs(g[1]-c[1])<22&&Math.abs(g[2]-c[2])<25)n++;}return n;},0);assert.ok(near>=12,'faces about the part: '+near);assert.ok(fit.reduce((n,z)=>n+z.tris.length,0)>base);
+ const fit=C.zoneSolidsFitted(s),near=fit.reduce((n,z)=>{for(let i=0;i<z.tris.length;i+=9){const g=[0,1,2].map(a=>(z.tris[i+a]+z.tris[i+3+a]+z.tris[i+6+a])/3);if(Math.abs(g[0]-c[0])<30&&Math.abs(g[1]-c[1])<22&&Math.abs(g[2]-c[2])<25)n++;}return n;},0);assert.ok(near>=12,'faces about the part: '+near);
+ /* 2026-12-06 expectation changed (user「区画処理でまだ段差にする」「単に重なってる部分を引くだけでいいのでは」): the hollow is the part's own surface and the skin inside the part is left out,
+    so the triangle count is no longer bound to grow (it was `> base`, the grid's cell faces being added). What is asked now: the picture closes around the zone less the part —
+    the volume its triangles enclose falls with the part, and stays within 6% of the counted volume (the counted one is the grid's, which is coarse at the skin). */
+ const vol=T=>{let V=0;for(let i=0;i<T.length;i+=9)V+=C.dot([T[i],T[i+1],T[i+2]],C.cross([T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]));return V/6;},z1=fit.find(z=>z.id===before.id);
+ assert.ok(vol(z1.tris)<vol(before.tris)-.5*(before.volume-z1.volume),`the enclosed volume falls with the part: ${vol(before.tris)} → ${vol(z1.tris)}`);assert.ok(Math.abs(vol(z1.tris)-z1.volume)<=z1.volume*.06,`closed around the zone less the part: ${vol(z1.tris)} vs ${z1.volume}`);
 });
 
 // regression review 2026-12-06: the paths the plain hull above does not take — structures (overlapping ones bury part of each other's surface), an assembled

@@ -20146,12 +20146,53 @@ function zoneSolidsFitted(ship,budgetMs=0,opts=null){
  if(src&&!job.skinKept&&job.partKeys){const now=ws.parts.filter(p=>isShapePart(p));if(now.length!==job.partKeys.size||now.some(p=>job.partKeys.get(p.id)!==JSON.stringify(p,(k,v)=>k.startsWith('_')?undefined:v))){delete m.fitJob;ZONE_FIT_RESUME.delete(src);return null;}}
  if(src&&!job.skinKept){/* the zones drawn now; a zone with no cells now (all taken by parts) is not kept, and when it has cells again the whole picture is redone */const byId=new Map(zones.map(Z=>[Z.z.id,Float32Array.from(Z.out)]));
   ZONE_SKIN.set(src,{key:job.skinKey,tok,byId,baseKey:job.baseKey,partKeys:job.partKeys,boxes:new Map([...job.shapeParts].map(([id,p])=>[id,partAABB({...p,_apertures:null})])),members:job.partKeys?job.rec:null,walls:job.partKeys?job.walls:new Map(),copied:job.copied||0});job.skinKept=true;}
- // 3. the hollows parts take out of the zone: the cell faces toward a part, where they lie inside the ship
- for(;job.hi<zones.length;job.hi++){if(late())return null;const Z=zones[job.hi],Q=Z.z.quads,S=Z.z.sides;
-  for(let f=0;f<S.length;f++){if(S[f]!==2)continue;const o=f*12,P=[0,1,2,3].map(k=>[Q[o+k*3],Q[o+k*3+1],Q[o+k*3+2]]);if(!P.every(inside))continue;Z.out.push(...P[0],...P[1],...P[2],...P[0],...P[2],...P[3]);}}
+ // 3. the parts take their own space out of the zone (user 2026-12-06「区画処理でまだ段差にする」「単に重なってる部分を引くだけでいいのでは」): the zone less what
+ //    overlaps it — the skin and walls lose what lies inside such a part, and the part's own surface, inside the ship and the zone's box, is the hollow's wall
+ //    (turned to face out of the zone). It was the faces of the interior grid's cells about the part, which stood as steps.
+if(!job.subs)job.subs=zoneSubtractors(ws,src,m,zones.map(Z=>Z.z),hs);
+ for(;job.hi<zones.length;job.hi++,job.hp=0){const Z=zones[job.hi],list=job.subs[job.hi];if(!list.length)continue;
+  if(job.hf!==job.hi){if(late())return null;/* the skin and the walls: a triangle whose middle is in a part that takes its space is left out */const keep=[],o=Z.out;for(let i=0;i<o.length;i+=9){const g=[(o[i]+o[i+3]+o[i+6])/3,(o[i+1]+o[i+4]+o[i+7])/3,(o[i+2]+o[i+5]+o[i+8])/3];if(list.some(S=>S.has(g)))continue;for(let k=0;k<9;k++)keep.push(o[i+k]);}Z.out=keep;job.hf=job.hi;}
+  for(;job.hp<list.length;job.hp++){if(late())return null;const S=list[job.hp],T=S.tris,x=Z.box,lim=job.maxEdge;
+   const put=(a,b,c,depth)=>{/* a long side is halved so the ship's skin and the other parts cut the hollow's wall closely */const ab=len(sub(a,b)),bc=len(sub(b,c)),ca=len(sub(c,a)),L=Math.max(ab,bc,ca);
+    if(L>lim&&depth<6){const m=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2];if(L===ab){const d=m(a,b);put(a,d,c,depth+1);put(d,b,c,depth+1);}else if(L===bc){const d=m(b,c);put(a,b,d,depth+1);put(a,d,c,depth+1);}else{const d=m(c,a);put(a,b,d,depth+1);put(d,b,c,depth+1);}return;}
+    const g=[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,(a[2]+b[2]+c[2])/3];if(!inside(g)||list.some(R=>R!==S&&R.has(g)))return;Z.out.push(a[0],a[1],a[2],c[0],c[1],c[2],b[0],b[1],b[2]);};
+   if(!T){/* a body with no surface of its own here (partSurfaceTriangles): the grid's cell faces toward it, as before */const Q=Z.z.quads,SD=Z.z.sides,D=Z.z.dirs;for(let f=0;f<SD.length;f++){if(SD[f]!==2)continue;const o=f*12,P=[0,1,2,3].map(k=>[Q[o+k*3],Q[o+k*3+1],Q[o+k*3+2]]),a=D[f]>>1,c=[0,1,2].map(t=>(P[0][t]+P[2][t])/2);c[a]+=(D[f]&1?.5:-.5)*hs.cell[a];if(!S.has(c)||!P.every(inside))continue;Z.out.push(...P[0],...P[1],...P[2],...P[0],...P[2],...P[3]);}continue;}
+   for(let i=0;i<T.length;i+=9){const poly=[[T[i],T[i+1],T[i+2]],[T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]],cut=clipBox(poly,x);for(let k=1;k+1<cut.length;k++)put(cut[0],cut[k],cut[k+1],0);}}}
  }catch(e){delete m.fitJob;if(src)ZONE_FIT_RESUME.delete(src);throw e;}
  const fitted=zones.map(Z=>({id:Z.z.id,kind:Z.z.kind,volume:Z.z.volume,tris:Float32Array.from(Z.out),fitted:true}));delete m.fitJob;if(src)ZONE_FIT_RESUME.delete(src);
  if(src&&zoneCache.get(src)===m){m.fitted=fitted;m.fitTok=tok;}return fitted;
+}
+// A part's own surface as triangles (nine numbers each, facing out of the part), for the zone picture's hollows: the same body the part's inside
+// test (inPart) asks about — a clipped or packed part's own mesh, a room or a structure's triangles, or the box, cylinder, sphere or capsule its kind is.
+// null for a body with no such surface here (a turret base room, a machinery route): the zone picture keeps the grid's faces about that part.
+function partSurfaceTriangles(p){
+ if(p._zone||p._surfaceAdapter||p.turretRoom||p.segments||p.k==='machinery')return null;
+ if(p._packing?.tris?.length)return p._packing.tris;if(p._clip?.tris?.length)return p._clip.tris;
+ const canopy=canopyBody(p);if(canopy)return structTriangles(canopy);if(superweaponShape(p))return superweaponBodyTriangles(p);
+ if(p.k==='sensor'&&p.skinSize)return structTriangles(sensorShape(p));if(p.room)return structTriangles(roomShape(p));if(isShapePart(p))return structTriangles(p);
+ if(capsulePart(p))return capsuleTriangles(p);
+ const T=[],put=(a,b,c,o)=>{const n=cross(sub(b,a),sub(c,a));if(len(n)<1e-12)return;if(dot(n,sub([(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,(a[2]+b[2]+c[2])/3],o))<0)[b,c]=[c,b];T.push(...a,...b,...c);};
+ const at=(o,f,x,y,z)=>[o[0]+f.u[0]*x+f.v[0]*y+f.w[0]*z,o[1]+f.u[1]*x+f.v[1]*y+f.w[1]*z,o[2]+f.u[2]*x+f.v[2]*y+f.w[2]*z];
+ const box=(o,f,h)=>{const P=(i,j,k)=>at(o,f,i*h[0],j*h[1],k*h[2]);for(let a=0;a<3;a++)for(const sg of [-1,1]){const q=(x,y)=>{const v=[0,0,0];v[a]=sg;v[(a+1)%3]=x;v[(a+2)%3]=y;return P(v[0],v[1],v[2]);};put(q(-1,-1),q(1,-1),q(1,1),o);put(q(-1,-1),q(1,1),q(-1,1),o);}};
+ const cyl=(o,f,hl,r)=>{const N=48,ring=(x,j)=>{const a=j/N*Math.PI*2;return at(o,f,x,Math.cos(a)*r,Math.sin(a)*r);};for(let j=0;j<N;j++){const a0=ring(-hl,j),a1=ring(-hl,j+1),b0=ring(hl,j),b1=ring(hl,j+1);put(a0,b0,b1,o);put(a0,b1,a1,o);put(at(o,f,-hl,0,0),a1,a0,at(o,f,-hl-1,0,0));put(at(o,f,hl,0,0),b0,b1,at(o,f,hl-1,0,0));}};
+ const I={u:[1,0,0],v:[0,1,0],w:[0,0,1]};
+ if(p.boxSize){const F=p.boxFrame;box(p.c,{u:F.fw,v:F.up,w:F.rt},[p.boxSize[0]/2,p.boxSize[1]/2,p.boxSize[2]/2]);return Float64Array.from(T);}
+ const sh=PARTS[p.k]?.shape;
+ if(sh==='cyl'||sh==='engine'){const m=partDims(p);cyl(p.c,frameAxis(p.dir||[1,0,0]),m.l/2,m.rad);return Float64Array.from(T);}
+ if(sh==='sphere'){const r=p.d/2,N=32,M=16,pt=(i,j)=>{const t=i/M*Math.PI,a=j/N*Math.PI*2;return [p.c[0]+r*Math.sin(t)*Math.cos(a),p.c[1]+r*Math.cos(t),p.c[2]+r*Math.sin(t)*Math.sin(a)];};for(let i=0;i<M;i++)for(let j=0;j<N;j++){const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),e=pt(i,j+1);put(a,b,c,p.c);put(a,c,e,p.c);}return Float64Array.from(T);}
+ if(sh==='cube'){box(p.c,I,[p.d/2,p.d/2,p.d/2]);return Float64Array.from(T);}
+ if(!(p.d>0))return null;const m=partDims(p);cyl(p.c,I,m.l/2,m.rad)/* baseInPart: a cylinder along x */;return Float64Array.from(T);
+}
+// The parts that take their space out of each zone's picture (zoneSolidsFitted, step 3), with their surface and a test for a point inside them: in the crew zone every
+// occupied part but living quarters (habitationSpace); in the other zones only those that keep their space there (not zoneYields: equipment's own rooms, the zone's own
+// kind), and over a hangar zone the operations decks laid on it (zoneSolids leaves them out of the zone). Parts placed into such a zone do not hollow it (zoneMeasure).
+function zoneSubtractors(ws,src,m,solids,hs){
+ const rowOf=new Map(m.rows.map(r=>[r.id,r])),parts=allOccupied(ws).filter(p=>p.k!=='habitat'&&!p.surfaceUnplaced).map(p=>{let b=null;try{b=partAABB(p);}catch(e){}return b&&b.every(Number.isFinite)?{p,b}:null;}).filter(Boolean),decks=(src?.parts||ws.parts||[]).filter(zoneDeck);
+ const tris=new Map(),of=p=>{if(!tris.has(p)){let T=null;try{T=partSurfaceTriangles(p);}catch(e){T=null;}tris.set(p,T&&T.length?T:null);}return tris.get(p);};
+ return solids.map(z=>{const R=rowOf.get(z.id),box=R.region,kind=R.kind,out=[];
+  for(const {p,b} of parts){if(b[3]<box[0]||b[0]>box[3]||b[4]<box[1]||b[1]>box[4]||b[5]<box[2]||b[2]>box[5])continue;const deck=kind==='hangar'&&decks.includes(p);if(kind!=='crew'&&!deck&&zoneYields(p,kind))continue;
+   const T=of(p);out.push({p,tris:T,has:q=>q[0]>=b[0]&&q[0]<=b[3]&&q[1]>=b[1]&&q[1]<=b[4]&&q[2]>=b[2]&&q[2]<=b[5]&&(deck?unclippedInPart(p,q):inPart(p,q))});}
+  return out;});
 }
 // The placed parts that stand in a zone that is not a crew zone: part id → that zone's id. The zone has the space, so
 // such a part is out of use (computeStats treats it as it treats a part overlapping another).
