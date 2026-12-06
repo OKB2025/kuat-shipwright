@@ -57,3 +57,10 @@ test('the conversion is exported for a clipboard, and a mirrored pair of cut-cor
 test('a box reactor that names its machinery is converted too', ()=>{
   for(const extra of [{machineryId:7},{reactor:9}]){const q=C.reactorRoomCapsule({id:1,k:'gen',c:[0,0,0],d:50,room:[120,60,64],...extra});assert.ok(q&&q.room===undefined,JSON.stringify(extra));assert.equal(q.length,120);}
 });
+// final regression review 2026-12-06: the Worker's state intake (js/engine.js retiredOut) converts a box reactor as the load does and keeps no notice record
+test('the Worker state intake converts a box reactor as the load does', ()=>{
+  const src=fs.readFileSync(path.join(root,'js/engine.js'),'utf8'),line=src.split('\n').find(l=>l.startsWith('const retiredOut ='));assert.ok(line,'retiredOut is found');
+  const retiredOut=vm.runInContext(`(()=>{const C=Core;${line};return retiredOut;})()`,cx);
+  const {o,id}=withReactor({}),out=retiredOut(JSON.parse(JSON.stringify(o))),g=out.parts.find(p=>p.id===id),h=C.deserialize(o).parts.find(p=>p.id===id);
+  assert.equal(g.room,undefined);assert.equal(g.d,h.d);assert.equal(g.length,h.length);assert.deepEqual([...g.dir],[...h.dir]);assert.equal(out._consolidated,undefined,'the Worker keeps no notice record');
+});
