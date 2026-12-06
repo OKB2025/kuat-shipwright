@@ -157,16 +157,20 @@ test('decks over each other take their room from the zone once, and a zone wholl
  assert.equal(row.volume,0);const S=C.computeStats(s);assert.ok(Number.isFinite(S.mass),'mass: '+S.mass);assert.ok(Number.isFinite(S.aviation.capacity),'capacity: '+S.aviation.capacity);
 });
 test('a deck across a partition is taken off the zones that counted its cells, and only a hangar zone gives its room up to a deck',()=>{
- /* Physics re-review 2026-12-06 (fixes 3 and 4). The partition at x=301.7 runs through the middle of a cell and of the deck. */
- const mk=(kinds,deck=true)=>{const s=C.newShip({L:600,W:200,H:120},'Across');s.parts=[];s.fits=[];s.hatches=[];if(deck)C.placePart(s,'hangar',[300,30,0],30,{room:[100,60,12]},false);const r=C.zoneSplit(s,1,0,301.7);assert.ok(r.ok,r.error);r.ids.forEach((id,i)=>assert.ok(C.zoneSetKind(s,id,kinds[i]).ok));return {s,ids:r.ids,m:C.zoneMeasure(s)};},
+ /* Physics re-review 2026-12-06 (fixes 3 and 4). The partition at x=303 runs through the middle of a cell and of the deck. */
+ const mk=(kinds,deck=true)=>{const s=C.newShip({L:600,W:200,H:120},'Across');s.parts=[];s.fits=[];s.hatches=[];if(deck)C.placePart(s,'hangar',[300,30,0],30,{room:[100,60,12]},false);const r=C.zoneSplit(s,1,0,303);assert.ok(r.ok,r.error);r.ids.forEach((id,i)=>assert.ok(C.zoneSetKind(s,id,kinds[i]).ok));return {s,ids:r.ids,m:C.zoneMeasure(s)};},
   vol=(x,id)=>x.m.rows.find(r=>r.id===id).volume;
  const bare=mk(['hangar','hangar'],false),both=mk(['hangar','hangar']),took=bare.ids.map((id,i)=>vol(bare,id)-vol(both,both.ids[i]));
  assert.ok(Math.abs(took[0]+took[1]-72000)<1e-3,'the two zones give up the deck\'s 72,000 m³ between them: '+took);assert.ok(took[0]>20000&&took[1]>20000,'each its part: '+took);
+ /* physics review 2026-12-06: each zone gives up what the deck takes of the cells counted for it — the cell the partition runs through goes whole to the zone its centre is in, so the
+    deck is divided at that cell's edge (not at the partition, 3 m in). The deck runs from x=250 to 350. */
+ {const hs=C.habitationSpace(both.s),i=Math.floor((303-hs.b[0])/hs.cell[0]),lo=hs.b[0]+i*hs.cell[0],edge=lo+hs.cell[0]/2<303?lo+hs.cell[0]:lo,layer=hs.cell[0]/4*60*12,rows=both.m.rows,fore=rows.find(r=>r.id===both.ids[0]).c[0]>303?0:1;
+  assert.ok(Math.abs(303-edge)>hs.cell[0]/4,'the partition is not at a cell\'s edge: '+edge);assert.ok(Math.abs(took[fore]-(350-edge)*60*12)<=layer+1e-6,'the forward zone gives up the deck from the cell\'s edge ('+edge+') on: '+took[fore]);assert.ok(Math.abs(took[fore]-(350-303)*60*12)>layer,'and not from the partition on');}
  /* storage on one side, hangar on the other: the storage zone keeps its cells and its room (the deck gives way there); the hangar zone gives up what the deck takes of its cells */
  const bare2=mk(['storage','hangar'],false),mixed=mk(['storage','hangar']),p=mixed.s.parts[0];
  assert.ok(Math.abs(vol(bare2,bare2.ids[0])-vol(mixed,mixed.ids[0]))<1e-6,'the storage zone loses nothing');assert.ok(Math.abs(vol(bare2,bare2.ids[1])-vol(mixed,mixed.ids[1])-took[1])<1e-3,'the hangar zone loses what it lost beside a hangar zone');
  assert.equal(mixed.m.held.get(p.id),mixed.ids[0],'the deck is out of use: it stands in the storage zone');
- const rows=mixed.m.rows,st=rows.find(r=>r.id===mixed.ids[0]),inSt=[st.c[0]<301.7?270:330,30,0],inHg=[st.c[0]<301.7?330:270,30,0],room=id=>mixed.m.rooms.find(q=>q.zone===id);
+ const rows=mixed.m.rows,st=rows.find(r=>r.id===mixed.ids[0]),inSt=[st.c[0]<303?270:330,30,0],inHg=[st.c[0]<303?330:270,30,0],room=id=>mixed.m.rooms.find(q=>q.zone===id);
  assert.equal(room(mixed.ids[0])._zone.contains(inSt),true,'the storage zone\'s room goes on through the deck');assert.equal(room(mixed.ids[1])._zone.contains(inHg),false,'the hangar zone\'s does not');
 });
 test('a long deck is sampled no wider than the cells: a narrow hangar zone under it gives its room up',()=>{
@@ -176,4 +180,10 @@ test('a long deck is sampled no wider than the cells: a narrow hangar zone under
   assert.ok(C.zoneSetKind(s,id,'hangar').ok);return C.zoneMeasure(s).rows.find(r=>r.id===id);};
  const a=mk(false),b=mk(true),took=a.volume-b.volume,slab=(a.b[3]-a.b[0])*60*12;
  assert.ok(a.cells>0&&a.b[3]-a.b[0]<40,'a zone two or three cells long: '+(a.b[3]-a.b[0]));assert.ok(took>slab*.5,'the zone is not missed: '+took);/* the samples stand a quarter of a cell apart: here they fall evenly in the zone's cells */assert.ok(Math.abs(took-slab)<slab*.02,'the deck\'s slab over the zone\'s cells ('+slab+' m³): '+took);
+});
+test('an older deck without a room (a cube of its side) is under the same rule, and a deck far larger than the ship does not hold the figures up',()=>{
+ /* Extra review 2026-12-06 (E1), physics review (2, 3). */
+ const mk=fn=>{const s=C.newShip({L:600,W:200,H:120},'Old');s.parts=[];s.fits=[];s.hatches=[];fn(s);assert.ok(C.zoneSetKind(s,1,'hangar').ok);return {s,v:C.zoneMeasure(s).rows[0].volume};};
+ const bare=mk(()=>{}),old=mk(s=>{s.parts.push({id:s.nextId++,k:'hangar',c:[300,30,0],d:30});});assert.equal(old.s.parts[0].room,undefined);assert.ok(Math.abs(bare.v-old.v-27000)<1e-3,'a 30 m cube: '+(bare.v-old.v));
+ const t0=Date.now(),huge=mk(s=>{C.placePart(s,'hangar',[300,30,0],30,{room:[3000,1000,600]},false);}),ms=Date.now()-t0;assert.ok(huge.v>=0&&Number.isFinite(huge.v));assert.ok(ms<8000,'measured in '+ms+' ms');
 });
