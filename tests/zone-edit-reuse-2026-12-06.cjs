@@ -31,3 +31,8 @@ test('a picture made in slices that go on without re-measuring (sameDesign) equa
  const c=mk();assert.equal(C.zoneSolidsFitted(c,-1),null);c.parts.find(p=>p.id===3).c=[150,90,10];let q=C.zoneSolidsFitted(c,-1);while(!q)q=C.zoneSolidsFitted(c,-1,{sameDesign:true});
  const d=fresh(c);same(c,d);
 });
+test('opening or shutting a hatch (its mouth is cut in the plates) is not served from the kept skin',()=>{
+ // physics review 2026-12-06: the plates carry the openings, so the hatches, the bays they open into and embedded launchers are in the skin's key
+ const s=mk();s.parts.push({id:5,k:'hangar',c:[60,40,0],room:[40,30,20],airRole:'mixed'});s.hatches=[{id:7,bay:5,face:'top',portal:true,open:0}];s.nextId=8;fit(s);const skin=C.zoneReuseState(s).skin;
+ s.hatches[0].open=1;same(s,fresh(s));assert.notEqual(C.zoneReuseState(s).skin,skin);
+});

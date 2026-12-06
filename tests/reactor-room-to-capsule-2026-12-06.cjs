@@ -16,9 +16,27 @@ test('a box reactor room loads as the inscribed capsule, once, with a load note'
   assert.ok(C.partVolume(g)<120*60*64,'the capsule fits inside the old box');
 });
 test('the axis follows the box pose; a taper narrows the diameter; a hull-clipped reactor stays', ()=>{
-  {const {o,id}=withReactor({room:[40,100,30],yaw:90});const g=C.deserialize(o).parts.find(p=>p.id===id);assert.deepEqual([...g.dir].map(v=>+v.toFixed(9)),[0,1,0]);assert.equal(g.d,30);assert.equal(g.length,100);}
+  // a room is [length, width, height] (roomShape): the width lies across (z), the height up (y). Regression review 2026-12-06 (FAIL): the first
+  // version took the width as up and these two cases expected that ([0,1,0] here, d 30 for the tapered box below); corrected with the code.
+  {const {o,id}=withReactor({room:[40,100,30],yaw:90});const g=C.deserialize(o).parts.find(p=>p.id===id);assert.deepEqual([...g.dir].map(v=>+v.toFixed(9)+0),[-1,0,0]);assert.equal(g.d,30);assert.equal(g.length,100);}
+  {const {o,id}=withReactor({room:[40,30,100]});const g=C.deserialize(o).parts.find(p=>p.id===id);assert.deepEqual([...g.dir].map(v=>+v.toFixed(9)+0),[0,1,0]);assert.equal(g.d,30);assert.equal(g.length,100);}
   {const {o,id}=withReactor({room:[100,40,60],yaw:90});const g=C.deserialize(o).parts.find(p=>p.id===id);assert.deepEqual([...g.dir].map(v=>+v.toFixed(9)+0),[0,0,1]);assert.equal(g.yaw,undefined);}
-  {const {o,id}=withReactor({room:[100,40,60],aftWidth:.5});const g=C.deserialize(o).parts.find(p=>p.id===id);assert.equal(g.d,30);}
+  {const {o,id}=withReactor({room:[100,40,60],aftWidth:.5});const g=C.deserialize(o).parts.find(p=>p.id===id);assert.equal(g.d,20,'the taper narrows the width');}
   {const {o,id}=withReactor({room:[50,50,50]});const g=C.deserialize(o).parts.find(p=>p.id===id);assert.equal(g.d,50);assert.equal(g.length,undefined);assert.equal(g.room,undefined);}
   {const {o,id}=withReactor({hullClipped:true});const g=C.deserialize(o).parts.find(p=>p.id===id);assert.deepEqual([...g.room],[120,60,64]);}
+});
+test('the capsule lies inside the box it replaces, whatever the box pose and longest side', ()=>{
+  const cases=[{room:[120,60,64]},{room:[40,100,30],yaw:90},{room:[40,30,100],yaw:30,pitch:20},{room:[30,90,40],roll:35,yaw:-50},{room:[100,40,60],aftWidth:.5},{room:[60,40,110],surfaceNormal:[0,0.6,0.8]},
+   /* physics review 2026-12-06: cut corners and an outline make the room smaller than its sizes; the capsule is shrunk to fit */{room:[120,64,64],corner:.45},{room:[90,60,50],outline:[[-.5,-.3],[-.3,-.5],[.3,-.5],[.5,-.3],[.5,.3],[.3,.5],[-.3,.5],[-.5,.3]]}];
+  for(const extra of cases){const {o,id}=withReactor(extra);const box=JSON.parse(JSON.stringify(o.parts.find(p=>p.id===id)));const g=C.deserialize(o).parts.find(p=>p.id===id);assert.ok(C.capsulePart(g),JSON.stringify(extra));
+   const pts=[...C.surfSamples(g),...C.volSamples(g)];assert.ok(pts.length>100);for(const q of pts){const r=C.add(g.c,C.mul(C.sub(q,g.c),.999));assert.ok(C.inPart(box,r),'outside the old box: '+JSON.stringify(extra)+' at '+r.map(v=>v.toFixed(2)));}}
+});
+test('a room whose middle no capsule can fill (an L-shaped outline with its centre in the notch) stays the box it was', ()=>{
+  const {o,id}=withReactor({room:[120,64,64],outline:[[-.5,-.5],[.5,-.5],[.5,0],[0,0],[0,.5],[-.5,.5]]});const g=C.deserialize(o).parts.find(p=>p.id===id);assert.deepEqual([...g.room],[120,64,64]);assert.equal(C.capsulePart(g),false);
+});
+test('a reactor placed on a structure keeps the capsule axis in the structure frame, so it turns with the structure', ()=>{
+  const p={id:1,k:'gen',c:[0,0,0],d:50,room:[40,100,30],placement:{rigidPose:{offset:[0,0,0],forward:[0,0,1],up:[0,1,0]}}},q=C.reactorRoomCapsule(p);
+  // the longest side is the width: across the box, which is forward × up in the structure frame
+  assert.deepEqual([...q.placement.rigidPose.direction].map(v=>+v.toFixed(9)+0),[-1,0,0]);assert.equal(q.length,100);
+  const r=C.reactorRoomCapsule({...p,room:[100,40,30]});assert.deepEqual([...r.placement.rigidPose.direction].map(v=>+v.toFixed(9)+0),[0,0,1]);
 });
