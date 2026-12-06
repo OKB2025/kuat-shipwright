@@ -15957,7 +15957,7 @@ function combatModuleDamage(ctx,u,i,dmg,Q,why,entering=0,shots=1){
  // taken from those left, and a penetrating shot kills on top of it by the power it enters with (COMBAT.penCrewTT).
  const crewIn=u.crewIn||(u.crewIn=p.modules.map(()=>1)),alive=crewIn[i]??1,wreck=Math.min(1,lost*.7);let dead=m.crew*alive*wreck,left=alive*(1-wreck),killed=0;
  if(why==='shot'&&entering>0&&left>0){const k=1-penCrewSurvive(entering,shots);killed=m.crew*left*k;left*=1-k;}
- crewIn[i]=left;u.crew-=dead+killed;if(m.k==='quarters')u.crew-=Math.min(need,p.crewHoused??need)*.5*m.share*lost*.6/* 2026-12-06 (physics review, after user「乗員区画にも乗員を置く」): the crew off duty in the quarters are those who live there, so the loss is taken from the housed crew, not the whole needed crew */;
+ crewIn[i]=left;u.crew-=dead+killed;if(m.k==='quarters')u.crew-=Math.max(0,Math.min(need,p.crewHoused??need))*.5*m.share*lost*.6/* 2026-12-06 (physics review, after user「乗員区画にも乗員を置く」): the crew off duty in the quarters are those who live there, so the loss is taken from the housed crew, not the whole needed crew */;
  const si=u.secOf[i],ev=text=>ctx.ev(u,text);
  const blast=(k,text,fate)=>{const sec=u.sec[si];sec.s-=sec.max*k;for(const j of [si-1,si+1])if(u.sec[j])u.sec[j].s-=u.sec[j].max*k*.45;u.crew-=need*Math.min(.5,k*.3);ev(text);u.fateHint=fate;u.fire[si]=Math.max(u.fire[si]||0,.85);for(const j of [si-1,si,si+1])if(u.sec[j]&&u.sec[j].s<=0&&!u.secLost.includes(j))combatSectionLost(ctx,u,j);};
  let boom=null;

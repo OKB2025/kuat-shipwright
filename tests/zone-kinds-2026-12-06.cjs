@@ -75,8 +75,8 @@ test('losing the quarters kills at most the crew they house',()=>{
   return c0-u.crew;};
  /* physics re-review: fleetProfile gives the crew living in the living space (no seats here, so crewAboard) */
  assert.equal(P.crewHoused,Math.max(0,S.crewInLiving));assert.equal(S.crewInLiving,S.crewAboard);
- const full=run(S.crew),small=run(S.crew*.05);
- near(full,.3*Math.min(S.crew,P.crewHoused),1e-9,'losing every quarters module kills 0.3 of the housed crew');
+ const full=run(S.crew),small=run(S.crew*.05),own=run(P.crewHoused);
+ near(own,.3*P.crewHoused,1e-9,'losing every quarters module kills 0.3 of the housed crew (third physics review: the profile\'s own crewHoused)');
  assert.ok(full>0,'losing the quarters kills crew');assert.ok(Math.abs(small/full-.05)<1e-6,`the loss scales with the housed crew: ${small} vs ${full}`);
 });
 /* finding 5: crewShortOut still fires for a unit whose crew is already short (strategic map after losses). */
@@ -90,4 +90,13 @@ test('a saved craft profile keeps the crew fields, with or without the blueprint
  const s=mk();s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const S=C.computeStats(s),p=JSON.parse(JSON.stringify(C.craftPowerProfile(s,S)));
  for(const q of [C.cleanCraftPowerProfile(JSON.parse(JSON.stringify(p))),C.cleanCraftPowerProfile(JSON.parse(JSON.stringify(p)),C.serialize(s))]){
   assert.ok(q,'cleaned');assert.equal(q.crewHoused,p.crewHoused);assert.equal(q.crewMax,S.crew);assert.equal(q.crewNeed,S.crew);}
+ /* third physics review: with the blueprint the crew fields are rebuilt from it; without it the saved values stay */
+ const forged={...JSON.parse(JSON.stringify(p)),crewHoused:1,crewMax:1};
+ const withBp=C.cleanCraftPowerProfile(JSON.parse(JSON.stringify(forged)),C.serialize(s)),without=C.cleanCraftPowerProfile(JSON.parse(JSON.stringify(forged)));
+ assert.equal(withBp.crewHoused,S.crewInLiving);assert.equal(withBp.crewMax,S.crew);assert.equal(without.crewHoused,1);assert.equal(without.crewMax,1);
+});
+/* third physics review: the housed crew leaves out the crew in cockpit seats (they are not off duty in the living space) */
+test('the housed crew is the crew aboard less the seated crew',()=>{
+ const s=mk();s.parts.push({id:3,k:'cockpit',d:.97,room:[1.1,.7,1.2],c:[60,40,0],seats:1},{id:4,k:'cockpit',d:.97,room:[1.1,.7,1.2],c:[60,40,5],seats:1});s.nextId=5;s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};
+ const S=C.computeStats(s),P=C.fleetProfile(S,'z',s);assert.equal(S.seats,2);assert.equal(S.crewInLiving,S.crewAboard-S.seats);assert.equal(P.crewHoused,S.crewInLiving);
 });
