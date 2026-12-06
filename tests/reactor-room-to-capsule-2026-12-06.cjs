@@ -40,3 +40,9 @@ test('a reactor placed on a structure keeps the capsule axis in the structure fr
   assert.deepEqual([...q.placement.rigidPose.direction].map(v=>+v.toFixed(9)+0),[-1,0,0]);assert.equal(q.length,100);
   const r=C.reactorRoomCapsule({...p,room:[100,40,30]});assert.deepEqual([...r.placement.rigidPose.direction].map(v=>+v.toFixed(9)+0),[0,0,1]);
 });
+// regression review 2026-12-06 (item 5): the third axis written for a structure-mounted reactor, forward × up, is the structure frame's own right side
+// for any yaw, pitch and roll (so a width-long capsule lies across the box in the structure's frame, not mirrored).
+test('forward × up is the structure frame right side under yaw, pitch and roll', ()=>{
+  for(const [yaw,pitch,roll] of [[0,0,0],[90,0,0],[37,12,5],[-120,40,-75]]){const f=C.structFrame({k:'struct',form:'box',c:[0,0,0],s:[1,1,1],yaw,pitch,roll}),r=C.cross(f.fw,f.up);
+    r.forEach((v,i)=>assert.ok(Math.abs(v-f.rt[i])<1e-9,`${yaw},${pitch},${roll}`));}
+});

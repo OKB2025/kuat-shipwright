@@ -36,3 +36,17 @@ test('opening or shutting a hatch (its mouth is cut in the plates) is not served
  const s=mk();s.parts.push({id:5,k:'hangar',c:[60,40,0],room:[40,30,20],airRole:'mixed'});s.hatches=[{id:7,bay:5,face:'top',portal:true,open:0}];s.nextId=8;fit(s);const skin=C.zoneReuseState(s).skin;
  s.hatches[0].open=1;same(s,fresh(s));assert.notEqual(C.zoneReuseState(s).skin,skin);
 });
+// regression review 2026-12-06 (items 3 and 4): structures that cut (exterior), a structure turned, several structures, and pictures stopped at
+// different places — each equals a fresh computation.
+test('an exterior structure, a turned structure and a second structure edited are served right',()=>{
+ const s=mk();s.parts.push({id:4,k:'struct',form:'box',c:[60,40,0],s:[30,20,20],exterior:true},{id:6,k:'struct',form:'box',c:[250,30,-30],s:[40,20,20]});s.nextId=7;fit(s);
+ s.parts.find(p=>p.id===4).c=[70,40,5];same(s,fresh(s));
+ s.parts.find(p=>p.id===6).yaw=30;same(s,fresh(s));
+ s.parts.find(p=>p.id===3).s=[60,30,50];s.parts.find(p=>p.id===6).c=[240,30,-30];same(s,fresh(s));
+ s.parts=s.parts.filter(p=>p.id!==6);same(s,fresh(s));
+});
+test('a picture stopped at different places after a structure edit equals one made at once',()=>{
+ for(const budget of [-1,1,3]){const s=mk();s.parts.push({id:6,k:'struct',form:'box',c:[250,30,-30],s:[40,20,20]});s.nextId=7;fit(s);
+  s.parts.find(p=>p.id===6).c=[245,32,-28];let r=C.zoneSolidsFitted(s,budget),n=0;while(!r&&n++<100000)r=C.zoneSolidsFitted(s,budget,{sameDesign:true});
+  const w=fit(fresh(s));assert.equal(r.length,w.length);r.forEach((z,i)=>assert.deepEqual([...z.tris],[...w[i].tris],'budget '+budget));}
+});
