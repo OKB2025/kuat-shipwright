@@ -2136,6 +2136,7 @@ function uploadStored() {
   for (const [k, g] of Object.entries(meshStore.geos)) if (g) view.upload(k, g);
   if (meshStore.glow) view.setGlow(meshStore.glow, C.engineGlowRGB(ship?.engineGlow));
   if (meshStore.grid) view.setLines('grid', meshStore.grid);
+  if (typeof refreshZoneFill === 'function') refreshZoneFill(true);/* the zone solids are not in the mesh store */
 }
 function applyGeometry(msg, guard) {
   const source=ship,entries=Object.entries(msg.geos||{}).filter(([,g])=>g),clock=()=>typeof performance!=='undefined'?performance.now():Date.now();
@@ -2657,7 +2658,7 @@ function selectInitialHull(){const p=C.primaryHullPart?.(ship);if(!p)return fals
 // ---------- ship lifecycle & history ----------
 // 2026-12-05 the notice of the parts consolidation's conversion (decision table of docs/parts-consolidation-2026-12-05.md), on load and on a
 // paste of an older clipboard (save-format review 2026-12-05).
-function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→射撃指揮装置', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）'}; const list = Object.entries(c).map(([k, n]) => `${names[k] || k} ${n}`).join('、'); return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・射撃指揮装置・姿勢制御が足りない場合は警告を確認してください`; }
+function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→射撃指揮装置', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）', inertial: '慣性制御装置→廃止部品', integrity: '構造維持装置→廃止部品', unknown: 'この版にない部品→廃止部品', unknownDropped: 'この版にない部品（ID が不正のため削除）'}; const list = Object.entries(c||{}).filter(([k, n]) => Object.hasOwn(names, k) && Number.isFinite(n))/* only the notes made on load, and only as numbers: this text goes to the page (save-format review 2026-12-06) */.map(([k, n]) => `${names[k]} ${Math.round(n)}`).join('、'); return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・射撃指揮装置・姿勢制御が足りない場合は警告を確認してください`; }
 function setShip(s, opts) {
   if(typeof designUIEditApply==='function')designUIEditApply({close:true});
   C.ensurePrimaryHull?.(s,{newDesign:opts?.newDesign===true});
@@ -3455,7 +3456,7 @@ function scores(S) {
     {k: '速力', v: cl(100 * Math.min(1, S.accelG / 4000))},
     {k: '航空', v: cl(100 * Math.min(1, (S.cls.hangarFrac || 0) / 0.3))},
     {k: '超空間', v: S.hyperClass ? cl(100 * (6 - S.hyperClass) / 5.5) : 0},
-    {k: '耐久', v: cl(60 * Math.min(1, S.aStruct / Math.max(1e-9, S.aThrust || 1) / 1.5) + 40 * (1 - S.vuln))},
+    {k: '耐久', v: cl(60 + 40 * (1 - S.vuln))/* 2026-12-05 the longitudinal strength is abolished; its term is the full 60 it gave a hull that was not held back */},
   ];
 }
 function designAccelerationG(S){const rated=S?.propulsion?.ratedAccelMps2??S?.ratedAccelMps2,limit=S?.propulsion?.accelerationLimitMps2??S?.maximumAccelMps2,a=Number.isFinite(rated)&&Number.isFinite(limit)?Math.min(rated,limit):Number.isFinite(limit)?limit:rated;return Number.isFinite(a)?Math.max(0,a)/C.G0:Math.max(0,S?.accelG||0);}
@@ -3510,7 +3511,7 @@ function specHTML(S, opt = {}) {
     <div><dt>${launcherVolleyTT(S)>0?(S.superweapons?.length?'一斉射（通常砲・ミサイル・魚雷・公称）':'一斉射（全砲・ミサイル・魚雷・公称）'):(S.superweapons?.length?'一斉射（通常砲・公称）':'一斉射（全砲・公称）')}</dt><dd>${fTT(totalVolleyTT(S))}<small>${launcherVolleyTT(S)>0?`砲 ${fTT(gunVolleyTT(S))}・ミサイル／魚雷 ${fTT(launcherVolleyTT(S))}・`:''}通常砲の主射界 ${fTT(S.alphaBest)}</small></dd></div>
     ${superweaponCatalogHTML(S)}
     ${engagementCapacityHTML(S)}
-    <div><dt>最大加速</dt><dd>${fG(S.accelG)}<small>推力・構造強度・慣性制御の上限</small></dd></div>
+    <div><dt>最大加速</dt><dd>${fG(S.accelG)}<small>推力の上限</small></dd></div>
     <div><dt>ハイパードライブ</dt><dd>${S.hyperClass ? 'クラス ' + S.hyperClass.toFixed(1) : 'なし'}<small>${S.hyperClass ? (S.jumpOK ? (S.jumpChargeS!=null ? `余剰電力で充電 ${S.jumpChargeS<100?`${num(S.jumpChargeS,1)} 秒`:trialDurText(S.jumpChargeS)}（光速の50%までの加速分を含む）` : '跳躍電力 可') : '充電用の余剰電力なし') : ''}</small></dd></div>
     <div><dt>シールド強度（最大）</dt><dd>${fPct(S.shieldPct)}<small>${fW(S.shieldP)} · 蓄積 ${sci(S.shieldCapacity)} J</small></dd></div>
     <div><dt>装甲</dt><dd>外殻 ${S.armorHull.toFixed(2)} m<small>集中防御 ${S.armorCit.toFixed(1)} m${S.plateArea>0?` · 装甲外板 ${S.armorPlate.toFixed(1)} m（表面の ${fPct(S.plateShare||0)}）`:''}</small></dd></div>
@@ -3529,9 +3530,7 @@ function specHTML(S, opt = {}) {
   ${combatPowerBarHTML(operating)}<span class="${operating.rc === 0 ? 'neg' : ''}">兵装充電 ${fPct(operating.rc)}</span></div>
   <p class="note keep power-basis">機関は戦闘時の想定負荷（定格の35%）で表示します。冷却設備は排熱設備の定格消費電力です。</p>
   <h4>加速の上限</h4>
-  <div class="lim"><span>推力</span>${bar(S.thrustG / Math.max(S.thrustG, S.structG, 1), 'b-e')}<b>${fG(S.thrustG)}</b></div>
-  <div class="lim"><span>縦強度</span>${bar(S.structG / Math.max(S.thrustG, S.structG, 1), 'b-s')}<b>${fG(S.structG)}</b></div>
-  ${S.weakAt != null ? `<p class="note">最弱断面：艦尾から ${fLen(S.weakAt)}。質量を削るか、構造物を太くすると上がります。</p>` : ''}
+  <div class="lim"><span>推力</span>${bar(1, 'b-e')}<b>${fG(S.thrustG)}</b></div>
   <h4>射界別の一斉射</h4>
   <div class="sect">${C.SECTORS.map((s, k) => `<div class="lim"><span>${s.name}</span>${bar(S.alpha[k] / maxSec, 'b-w')}<b>${fTT(S.alpha[k])}</b></div>`).join('')}</div>
   <p class="note">主射界効率 ${fPct(S.arcEff)}・点防御 ${S.aa.toFixed(0)}・ミサイル ${fTT(S.mslSalvo)}${S.imslSalvo?`・イオン魚雷 ${fTT(S.imslSalvo)}`:''}／20秒・命中補正 ${fPct(S.accuracy)}</p>
@@ -3924,7 +3923,7 @@ function renderPanelInfo() {
     case 'arm': h = `<div class="mini"><span>一斉射 ${fTT(totalVolleyTT(M))}</span><span>主射界 ${fTT(M.alphaBest)}（${fPct(M.arcEff)}）</span><span>兵装電力 ${Math.round(S.draw.weapons / Math.max(1, M.power) * 100)}%</span><span>配電路 ${fPct(S.feedShare || 0)}</span><span>運転時の兵装充電 ${fPct(S.rc)}</span></div>`; break;
     case 'bridge': h = `<div class="mini"><span>艦橋 ${S.bridges} 基</span><span>平均視界 ${fPct(S.view)}</span><span>命中補正 ${fPct(S.accuracy)}</span></div>`; break;
     case 'armor': h = `<div class="mini"><span>装甲質量 ${fMass(S.armorMass)}</span><span>表面積 ${ja(S.area)} m²</span><span>重要区画の防護 ${fPct(S.protectedFrac)}</span><span>脆弱性 ${fPct(S.vuln)}</span><span>最大加速 ${fG(M.accelG)}</span></div>`; break;
-    case 'carve': h = `<div class="mini"><span>質量 ${fMass(S.mass)}</span><span>表面積 ${ja(S.area)} m²</span><span>体積／表面積 ${S.VS.toFixed(1)} m</span><span>最大加速 ${fG(M.accelG)}</span><span>縦強度 ${fG(S.structG)}</span></div>`; break;
+    case 'carve': h = `<div class="mini"><span>質量 ${fMass(S.mass)}</span><span>表面積 ${ja(S.area)} m²</span><span>体積／表面積 ${S.VS.toFixed(1)} m</span><span>最大加速 ${fG(M.accelG)}</span></div>`; break;
   }
   box.innerHTML = h;
   const ei = $('#edinfo'), it = selItem();
@@ -4694,6 +4693,7 @@ function activeTemplate(list, k) { const t = st.template; if (!t || t.list !== l
 function carryToPlace() {
   const it = selItem(); if (!it || !st.sel) return; const list = st.sel.list;
   if (list === 'parts' && !ship.parts.includes(it)) return;
+  if (list === 'parts' && it.k === C.OBSOLETE_PART) { toast('廃止部品は新しく設置できません'); return; }/* a stand-in only replaces what a saved design held */
   st.template = templateFor(it, list);
   if (list === 'parts') {
     const spec = C.equipmentSpec(it);
@@ -4711,7 +4711,7 @@ function carryToPlace() {
     if(C.FITS[it.k].cat==='w')st.weaponMount=it.mountMode||((it.localMount&&!it.tilt)?'trench':it.tilt?'auto':it.a===3?'bottom':it.a===2?'top':'auto');
     st.ped = fitPedestalAllowed(it) ? it.ped || 0 : 0; st.pedShape = fitPedestalAllowed(it) ? it.pedShape || 'round' : 'round'; st.pedSize = fitPedestalAllowed(it) ? it.pedSize || 1 : 1;st.gunYaw=C.fitCanRotate(it)?it.assetYaw||0:0;st.gunPitch=ballTurretCanPitch(it)?C.ballTurretPitch(it):0;st.launchPitch=launcherCanPitch(it)?C.launcherPitch(it):0;if(C.isShipLauncher?.(it)){const q=C.shipLauncherConfig(it);st.launcherCols=q.cols;st.launcherRows=q.rows;st.launchYaw=q.yaw;st.launcherEmbedded=q.embedded;st.launchRoll=q.roll||0;st.launcherHeavy=q.heavy;st.launcherColSpacing=q.colSpacing??C.HEAVY_LAUNCHER.cell;st.launcherRowSpacing=q.rowSpacing??C.HEAVY_LAUNCHER.cell;st.round=it.round==='msl'?'msl':'torp';}
   }
-  st.sel = null; toast(`${list === 'parts' ? C.partLabel(it) : C.FITS[it.k].name} を同じ設定で設置できます`);
+  st.sel = null; toast(`${esc(list === 'parts' ? C.partLabel(it) : C.FITS[it.k].name)} を同じ設定で設置できます`);
 }
 // 2026-11-24 Aircraft lasers are cylinders whose bore, length and rate of fire the player sets (user「航空レーザーは円柱部品でユーザーが
 // 口径と長さと連射速度を決める形に」): the next one placed takes the drawer's settings; a selected one is edited in place.
@@ -5015,6 +5015,7 @@ function bind() {
   if (mq.addEventListener) mq.addEventListener('change', onMq); else mq.addListener(onMq);
 }
 function syncHud() {
+  if(typeof refreshZoneFill==='function')refreshZoneFill();/* 2026-12-06 the zone solids follow the view */
   // 1c The symmetry buttons say ON/OFF in words, not only by colour.
   for (const [id, on, name] of [['#chipMirror', !!st.mirror, '左右対称'], ['#chipVMirror', !!st.vmirror, '上下対称']]) { const b = $(id); if (!b) continue; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', `${name}: ${on ? 'ON' : 'OFF'}`); const s = b.querySelector?.('[data-symmetry-state]'); if (s) s.textContent = on ? 'ON' : 'OFF'; }
   $$('#viewSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === st.view)));
@@ -5298,8 +5299,8 @@ function designCanopyControls(part,selected){
  const shape=selected?C.canopyShape(part):st.canopyGeometry||C.canopyShape(part);return '<div class="pgroup" data-canopy-editor><h4>キャノピーの形状</h4><label>形状<select data-design-canopy-form data-design-canopy-new="'+(selected?'0':'1')+'">'+[['ellipsoid','楕円体'],['box','直方体'],['trap','台形']].map(([key,label])=>'<option value="'+key+'" '+(shape.form===key?'selected':'')+'>'+T(label)+'</option>').join('')+'</select></label>'+shape.size.map((value,axis)=>'<label>'+T(['長さ','幅','高さ'][axis])+'（m）<input type="number" min="0.02" max="'+C.DESIGN_LIMITS.partSize+'" step="any" data-design-canopy-size="'+axis+'" data-design-canopy-new="'+(selected?'0':'1')+'" value="'+value+'"></label>').join('')+'</div>';
 }
 function designUICatalogHTML(){
- const cat=designUI.space==='exterior'?[['structure','構造物'],['propulsion','推進装置'],['weapon','兵装'],['command','指揮・通信設備'],['appearance','外観'],['equipment','その他設備'],['user','ユーザー部品']]:[['support',C.GROUPS.support||'機能区画'],['all','すべての内装'],...Object.entries(C.GROUPS).filter(([k])=>!['shape','weapons','support','appearance'].includes(k)),['user','ユーザー部品']];
- const visibleCategories=cat.filter(([key])=>key==='user'||designUICatalog(key).length);
+ const cat=designUI.space==='exterior'?[['structure','構造物'],['propulsion','推進装置'],['weapon','兵装'],['command','指揮・通信設備'],['appearance','外観'],['equipment','その他設備'],['user','ユーザー部品']]:[['zones','区画割']/* 2026-12-05 (user「区画が内装に出てこないのは何故？」): the zone editor is reached from the interior's own list too */,['support',C.GROUPS.support||'機能区画'],['all','すべての内装'],...Object.entries(C.GROUPS).filter(([k])=>!['shape','weapons','support','appearance'].includes(k)),['user','ユーザー部品']];
+ const visibleCategories=cat.filter(([key])=>key==='user'||key==='zones'||designUICatalog(key).length);
  const rows=designUICatalog().filter(it=>designUI.category!=='weapon'||designWeaponMatches(it)),current=tool()==='userpart'?st.userPart:activeEquipment()?.id||(['fit','adjust'].includes(tool())?curFit():st.part),q=String(st.palQuery||'').trim().toLowerCase(),hits=rows.filter(it=>!q||(it.name+' '+it.sub+' '+it.key+' '+T(it.name)).toLowerCase().includes(q));
  return `<div class="design-categories" role="group" aria-label="部品の分類">${visibleCategories.map(([k,n])=>`<button type="button" class="chip" data-design-category="${k}" aria-pressed="${designUI.category===k}">${esc(n)}</button>`).join('')}</div><label class="pal-search"><input type="search" data-design-search value="${esc(st.palQuery||'')}" placeholder="部品を検索" aria-label="部品を検索"></label>${designUI.category==='weapon'?designWeaponFiltersHTML():''}<div class="parts design-palette">${hits.map(it=>`<button type="button" class="part" data-palpick="${it.type}:${esc(it.key)}" aria-pressed="${current===it.key}">${palIcon(it)}<span class="pn">${esc(it.name)}</span><span class="pd">${esc(it.sub)}</span></button>`).join('')||'<p class="note">対応する部品がありません。</p>'}</div>`;
 }
@@ -5404,7 +5405,7 @@ function designUIRemoveType(key,token){
 }
 function designUIReadPanel(){
  const panel=$('#panel');if(!panel||!ship)return;
- if(designUI.layout==='list'){selSync();panel.innerHTML=designUIBulkRemoveHTML()+editListHTML().replace(/data-edpick=/g,'data-design-list-pick=');}
+ if(designUI.layout==='list'){selSync();panel.innerHTML=designUIBulkRemoveHTML()+editListHTML().replace(/data-edpick=/g,'data-design-list-pick=')+(designUI.space==='interior'?zoneListHTML():'');}
  else if(designUI.layout==='performance')panel.innerHTML=specHTML(S,{warnings:false})+propulsionFiguresHTML()+heatHTML()+specExtrasHTML();
  else if(designUI.layout==='zones')panel.innerHTML=zonesHTML()+habitationHTML();
 }
@@ -5724,7 +5725,8 @@ function bindDesignUI(){
  dock.insertAdjacentHTML('afterbegin','<div class="design-drawer-head"><strong id="designDrawerTitle">新規配置</strong><button type="button" class="btn sm ghost" data-design-action="close" aria-label="取消">取消</button><div class="design-modal-actions" data-design-modal-actions hidden><button type="button" class="btn primary" data-design-action="arm">設置</button></div></div>');
  document.addEventListener('click',e=>{
   const b=e.target.closest?.('[data-design-open],[data-design-space],[data-design-action],[data-design-category],[data-design-mode],[data-design-here],[data-design-pick-parent],[data-design-weapon-type],[data-design-weapon-output],[data-design-context],[data-design-list-pick],[data-design-remove-type],[data-design-info-close],[data-design-info-edit],[data-design-info-duplicate],[data-design-info-delete],[data-design-hatch-action],[data-design-carousel-step],[data-design-trench-edit],[data-design-selection-multi],[data-design-symmetry]');if(!b)return;
-  const d=b.dataset;if(d.designRemoveType){designUIRemoveType(d.designRemoveType,d.designRemoveToken);return;}if(d.designHatchAction){designUIHatchAction(d.designHatchId,d.designHatchAction);return;}if('designCarouselStep'in d){designUICarouselStep(b);return;}if('designInfoDuplicate'in d){designUIInfoDuplicate();return;}if('designInfoDelete'in d){designUIInfoDelete();return;}if(d.designWeaponType!=null||d.designWeaponOutput!=null){if(d.designWeaponType!=null){designUI.weaponType=d.designWeaponType;designUI.weaponOutput='all';}else designUI.weaponOutput=d.designWeaponOutput;const next=designUICatalog().find(designWeaponMatches);if(next)palettePick(next.type,next.key);else renderPanel();return;}if(d.designListPick){const [list,id]=d.designListPick.split(':');if(list==='g'){const group=edGroup(+id);if(group){selGroup(group,false);const item=selItem();if(item)designUIInspectTap(st.sel.list==='parts'?{part:item}:{fit:item});}}else{const item=ship[list]?.find(q=>q.id===+id);if(item){st.editTool='select';designUIInspectTap(list==='parts'?{part:item}:{fit:item});}}return;}if(d.designContext){designUIContextOpen(d.designContext);return;}if('designInfoClose'in d){designUI.info=null;designUIInfoPanel();return;}if('designInfoEdit'in d){designUIInfoEdit();return;}if('designTrenchEdit'in d){const part=designUI.info?.part;designUISpace('exterior');if(part)trenchArmamentOpen(part);return;}if('designSelectionMulti'in d){st.tab='edit';st.editTool=st.editTool==='multi'?'select':'multi';if(designUI.drawer)renderPanel();else designUIInfoPanel();syncHud();requestDraw();return;}if(d.designSymmetry){const key=d.designSymmetry;if(!['mirror','vmirror'].includes(key))return;st[key]=!st[key];if(st[key]&&st.repeatPlacement){st.repeatPlacement.mode='none';st.repeatPlacement.pick=null;}syncHud();renderPanel();updateHint();return;}if(d.designOpen){designUIOpen(d.designOpen);return;}if(d.designSpace){designUISpace(d.designSpace);return;}
+  const d=b.dataset;if(d.designRemoveType){designUIRemoveType(d.designRemoveType,d.designRemoveToken);return;}if(d.designHatchAction){designUIHatchAction(d.designHatchId,d.designHatchAction);return;}if('designCarouselStep'in d){designUICarouselStep(b);return;}if('designInfoDuplicate'in d){designUIInfoDuplicate();return;}if('designInfoDelete'in d){designUIInfoDelete();return;}if(d.designWeaponType!=null||d.designWeaponOutput!=null){if(d.designWeaponType!=null){designUI.weaponType=d.designWeaponType;designUI.weaponOutput='all';}else designUI.weaponOutput=d.designWeaponOutput;const next=designUICatalog().find(designWeaponMatches);if(next)palettePick(next.type,next.key);else renderPanel();return;}if(d.designListPick){const [list,id]=d.designListPick.split(':');if(list==='g'){const group=edGroup(+id);if(group){selGroup(group,false);const item=selItem();if(item)designUIInspectTap(st.sel.list==='parts'?{part:item}:{fit:item});}}else{const item=ship[list]?.find(q=>q.id===+id);if(item){st.editTool='select';designUIInspectTap(list==='parts'?{part:item}:{fit:item});}}return;}if(d.designContext){designUIContextOpen(d.designContext);return;}if('designInfoClose'in d){designUI.info=null;designUIInfoPanel();return;}if('designInfoEdit'in d){designUIInfoEdit();return;}if('designTrenchEdit'in d){const part=designUI.info?.part;designUISpace('exterior');if(part)trenchArmamentOpen(part);return;}if('designSelectionMulti'in d){st.tab='edit';st.editTool=st.editTool==='multi'?'select':'multi';if(designUI.drawer)renderPanel();else designUIInfoPanel();syncHud();requestDraw();return;}if(d.designSymmetry){const key=d.designSymmetry;if(!['mirror','vmirror'].includes(key))return;st[key]=!st[key];if(st[key]&&st.repeatPlacement){st.repeatPlacement.mode='none';st.repeatPlacement.pick=null;}syncHud();renderPanel();updateHint();return;}if(d.designOpen){if(d.zoneLeaf&&Number.isFinite(+d.zoneLeaf)){st.zone.leaf=+d.zoneLeaf;st.zone.cut=null;}designUIOpen(d.designOpen);return;}if(d.designSpace){designUISpace(d.designSpace);return;}
+  if(d.designCategory==='zones'){designUIOpen('zones');return;}
   if(d.designCategory){designUI.keepCategoryScroll=$('#panel .design-categories')?.scrollLeft??0;designUI.resetScroll=true;designUI.category=d.designCategory;designUI.mode=null;const first=designUICatalog()[0];if(first)palettePick(first.type,first.key);else renderPanel();return;}
   if(d.designMode){designUI.mode=d.designMode;renderPanel();return;}
   if('designHere'in d){designUI.parentId=selItem()?.id;designUISpace('exterior');designUI.category='structure';designUIOpen('new');return;}
@@ -6622,7 +6624,7 @@ function wingControls(p){
    if(W.foil)h+=x.hits.length?`<ul class="ilist">${x.hits.map(c=>`<li><span><b>${esc(c.name)}</b></span><span>${deg(c.angle)}で干渉</span></li>`).join('')}</ul>`:`<p class="note">可動範囲の干渉：なし</p>`;}
   if(W.foil)h+=foilDiagramSVG(p)+`<div class="vs-acts"><button type="button" class="btn sm${st.foilView==='stow'?' on':''}" data-foilview="stow">収納状態を3Dで表示</button><button type="button" class="btn sm${st.foilView!=='stow'?' on':''}" data-foilview="open">展開状態（設計形状）</button></div><p class="note">O キーでも展開・収納表示を切り替えられます。</p><p class="note">形は展開状態で作ります。収納すると主翼の散熱面がふさがれて最大散熱能力が下がり、赤外・電磁の放射の一部が隠れます。負荷が収納時の能力以下なら実際の散熱量（と放射）は変わりません。</p>`;
   if(p.form!=='mesh')h+=`<button type="button" class="btn sm" data-meshconvert>翼の形を頂点編集できる形に変換</button>`;
-  return h+`<p class="note">翼の形は「編集」タブの頂点編集で変えられます。蓄電池や構造維持装置などは翼内に配置できます。</p></div>`;
+  return h+`<p class="note">翼の形は「編集」タブの頂点編集で変えられます。内装の部品は翼内に配置できます。</p></div>`;
 }
 // E-11 (2026-12-05) what the part does is set here, not by its name: communications gear (no sensing, no tracking channel) and a
 // droid control computer (it directs squadrons by its volume) are marks on the part.
@@ -6768,7 +6770,7 @@ function systemsHTML(){
   <h4>動力の接続</h4>${rs.map(r=>`<div class="system-card"><button class="system-title" data-goto="${r.id}"><i style="background:${rgb(C.PARTS[r.k].col)}"></i>${esc(C.partLabel(r))} #${r.id}<span>${fW(C.reactorPower(r))}</span></button>${owners.filter(e=>C.reactorFor(ship,e)?.id===r.id).map(ownerRow).join('')||'<p class="note">接続された機関はありません。</p>'}</div>`).join('')||'<p class="note">先に反応炉を配置してください。</p>'}
   ${owners.filter(e=>!C.reactorFor(ship,e)).map(ownerRow).join('')}${nozzles.filter(n=>!engineConnectionOwner(n)).map(n=>`<button class="engine-row neg" data-goto="${n.id}">機関未接続のノズル #${n.id}</button>`).join('')}
   ${engineTransmissionSystemsHTML()}${engineDriveSystemsHTML()}${propulsionFiguresHTML()}${heatHTML()}
-  ${S0?`<h4>区画の能力</h4><dl class="engineering-stats">${[['機関・推進経路の占有',ja(S0.engineVolume)+' m³'],['ハイパーマター貯蔵',ja(S0.fuelVolume)+' m³'],['通常航行の航続',Number.isFinite(S0.fuelHours)?S0.fuelHours.toFixed(S0.fuelHours<1?2:1)+' 時間':'—'],['慣性制御 対応質量',fMass(S0.inertialSupport)],['構造維持 対応質量',fMass(S0.integritySupport)],['リパルサーリフト 支持質量（自動）',fMass(S0.repulsorSupport)],['格納庫の整備・補給',num(S0.serviceCapacity)+' 機分'],['貨物容量',fMass(S0.cargoCapacity)]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p class="note">航続は通常航行で実際に発電する電力と炉の変換損失から算出します。戦闘中の燃料消費も実発電量に従います。</p>`:''}`;
+  ${S0?`<h4>区画の能力</h4><dl class="engineering-stats">${[['機関・推進経路の占有',ja(S0.engineVolume)+' m³'],['ハイパーマター貯蔵',ja(S0.fuelVolume)+' m³'],['通常航行の航続',Number.isFinite(S0.fuelHours)?S0.fuelHours.toFixed(S0.fuelHours<1?2:1)+' 時間':'—'],['リパルサーリフト 支持質量（自動）',fMass(S0.repulsorSupport)],['格納庫の整備・補給',num(S0.serviceCapacity)+' 機分'],['貨物容量',fMass(S0.cargoCapacity)]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p class="note">航続は通常航行で実際に発電する電力と炉の変換損失から算出します。戦闘中の燃料消費も実発電量に従います。</p>`:''}`;
 }
 function bindEngineering(){
   $('#panel').addEventListener('change',e=>{const t=e.target;if(t.dataset.nozzleAppearance){changeNozzleAppearance(t.value,t.dataset.nozzleAppearance==='selected');return;}if(trenchArmamentInput(t))return;if('engineMachinery'in t.dataset){if(t.dataset.engineMachineryNew==='1'){if(t.value==='auto')delete st.newEngineCoreId;else st.newEngineCoreId=Number(t.value)||0;updateHint();renderPanel();}else engineMachineryAction(t.value);return;}if(t.dataset.engineField)engineSpecAction(t.dataset.engineField,t.value,t.dataset.engineNew==='1');});
@@ -7648,7 +7650,7 @@ function multiPaste(){
  let c=clipRead();if(!c||!(c.parts.length||c.fits.length)){toast('クリップボードは空です');return;}
  // 2026-12-05 save-format review: a clipboard copied before the parts consolidation (it stays in localStorage) is converted as a load is:
  // retired kinds become the merged part, pods and the scanning array go with their links, and the same notice says so.
- const migrated=C.migrateConsolidatedParts?.({parts:c.parts,fits:c.fits,links:c.netLinks||[]}),converted=migrated?._consolidated||null;
+ const migrated0=C.migrateConsolidatedParts?.({parts:c.parts,fits:c.fits,links:c.netLinks||[]}),migrated=migrated0&&C.migrateUnknownParts?C.migrateUnknownParts(migrated0):migrated0/* 2026-12-06 a kind this version does not know is pasted as a stand-in, as it loads and as the Worker reads it */,converted=migrated?._consolidated||null;
  if(converted){c={...c,parts:migrated.parts,fits:migrated.fits,netLinks:migrated.links};if(!(c.parts.length||c.fits.length)){toast(consolidationNotice(converted));return;}}
  if(typeof designClipboardEditable==='function'&&!designClipboardEditable(c)){designSpaceNotice();return;}
  if((ship.surfaces?.patches?.length||0)+(c.surfaces?.patches?.length||0)>(C.SURFACE_MAX||512)){toast('貼り付けると表面パッチの上限を超えます。選択する構造物を減らしてください。');return;}
@@ -11460,6 +11462,11 @@ const ZONE_AXES=['前後','上下','左右'];
 function zoneActive(){return !!ship&&st.tab==='systems'&&st.zone.show&&fleet.mode==='design'&&!trial.on&&!voy.open&&(!document.body.classList.contains('designer-ui')||designUI.drawer&&designUI.layout==='zones');}
 function zoneReportNow(){try{return C.zoneReport(ship);}catch(e){return null;}}
 function zonePos(v){return (Math.round(v*100)/100).toLocaleString('ja-JP')+' m';}
+// 2026-12-05 the interior's placed list also shows the zones the free interior is cut into; a row opens the zone editor on it.
+function zoneListHTML(){
+ const R=zoneReportNow();if(!R||!R.zones.length)return '';const css=k=>`rgb(${C.ZONE_KINDS[k].color.join(',')})`;
+ return `<div class="pgroup" id="zone-list"><h4>区画</h4>${R.zones.map(z=>`<button type="button" class="ed-row ed-item" style="--lv:0" data-design-open="zones" data-zone-leaf="${z.id}"><i class="sw" style="background:${css(z.kind)}"></i><span class="ed-n">${esc(T(z.name))} ${z.id}</span><small>${ja(z.volume)} m³</small></button>`).join('')}<p class="note">区画は部品ではなく、船内の空きを割ったものです。押すと区画割が開きます。</p><p class="note">部品は乗員区画に置きます。ほかの区画は区画が優先で、そこに置いた部品は働きません（砲の基部は入り込めます）。</p></div>`;
+}
 function zonesHTML(){
  const R=zoneReportNow();if(!R)return '';
  const css=k=>`rgb(${C.ZONE_KINDS[k].color.join(',')})`,kinds=Object.entries(C.ZONE_KINDS);
@@ -11476,8 +11483,18 @@ function zoneOverlayLines(){
   if(on){const u=(q.axis+1)%3,v=(q.axis+2)%3,P=(a,c)=>{const o=[0,0,0];o[q.axis]=q.at;o[u]=a;o[v]=c;return o;};ls.seg(P(b[u],b[v]),P(b[u+3],b[v+3]),col);ls.seg(P(b[u+3],b[v]),P(b[u],b[v+3]),col);}}
  return ls.out();
 }
+// 2026-12-06 (user「区画は内装構造物として確認でき、実際に詰められてるようにして」): in the see-through view,
+// every zone is drawn as the solid it is. The key is the design as last adopted, so a part placed or moved in a zone
+// shows as the hollow it takes once its figures are in.
+let zoneFillKey='';
+function zoneFillActive(){return !!ship&&st.view==='xray'&&fleet.mode==='design'&&!trial.on&&!voy.open;}
+function refreshZoneFill(force){
+ if(!view)return;const on=zoneFillActive(),key=on?JSON.stringify([ship.saveId??null,ship.zones||null,st.zone.leaf,eng.adoptedGen,ship.parts.length]):'off';if(!force&&key===zoneFillKey)return;zoneFillKey=key;
+ let geo=null;if(on)try{geo=Gfx.meshZones(C.zoneSolids(ship),C.ZONE_KINDS,zoneActive()?st.zone.leaf:null);}catch(e){geo=null;}
+ view.upload('zoneCrew',geo?.crew||new Gfx.Geo(4));view.upload('zoneFill',geo?.other||new Gfx.Geo(4));view.upload('zonePick',geo?.pick||new Gfx.Geo(4));requestDraw();
+}
 function refreshZoneOverlay(force){
- if(!view)return;const key=zoneActive()?JSON.stringify([ship.zones||null,st.zone.leaf,st.zone.cut,eng.adoptedGen]):'off';if(!force&&key===zoneOverlayKey)return;zoneOverlayKey=key;view.setLines('zones',zoneOverlayLines());requestDraw();
+ if(!view)return;refreshZoneFill(force);const key=zoneActive()?JSON.stringify([ship.zones||null,st.zone.leaf,st.zone.cut,eng.adoptedGen]):'off';if(!force&&key===zoneOverlayKey)return;zoneOverlayKey=key;view.setLines('zones',zoneOverlayLines());requestDraw();
 }
 function zoneMoveLive(id,at){
  beginDrag('仕切りを動かす');const r=C.zoneMove(ship,id,at);if(!r.ok)return null;
@@ -12329,8 +12346,6 @@ const TUT_STEPS=[
   done:()=>tutCount(p=>p.k==='engine')>=2,auto:()=>{tutTap(...tutStern(TUT_HULL.H*.5,150));tutTap(...tutStern(TUT_HULL.H*.5,0));}},
  tutPartStep({title:'ハイパードライブを積む',group:'power',text:'<b>ハイパードライブ</b>がないと超空間へ跳べません。ハイパーマター貯蔵庫より前の<b>甲板の中心線</b>をタップして船内に収めます。',
   items:[{k:'hyper',size:60,mirror:false,at:()=>tutDeck(TUT_HULL.L*.48,0)}]}),
- tutPartStep({title:'慣性制御と構造維持',group:'support',text:'<b>慣性制御装置</b>がないと乗員が加速に耐えられず、艦は動けません。<b>構造維持装置</b>は推力に船体が耐えられるよう補強します。<b>甲板の中心から少し外</b>を順にタップすると左右一対で置かれます。',
-  items:[{k:'inertial',size:60,at:()=>tutDeck(TUT_HULL.L*.56,90)},{k:'integrity',room:[110,50,30],at:()=>tutDeck(TUT_HULL.L*.33,150)}]}),
  tutPartStep({title:'シールド発生器を据える',group:'support',view:'normal',text:'<b>シールド発生器</b>を選んであります。<b>艦橋本体の上</b>を中心から少しずらしてタップすると、左右一対の球形ドームが据わります。インペリアル級の艦橋の上にある、あの2つの球です。',
   items:[{k:'shield',size:34,at:()=>{const b=tutBridge();return tutDeck(b?b.c[0]-b.s[0]*.25:TUT_HULL.L*.2,b?b.s[1]*.28:80);}}]}),
  {title:'主砲を並べる',text:'「配置 → 武装」で<b>2連装重ターボレーザー</b>を選んであります。<b>甲板の左右の縁</b>を艦尾から艦首へ2〜3か所タップしてください。左右対称なので1回で両舷に付きます。',

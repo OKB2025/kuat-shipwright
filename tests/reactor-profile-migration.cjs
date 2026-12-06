@@ -32,7 +32,10 @@ test('shared machinery outlets retain the owner source identity, physical volume
  const p=C.cleanCraftPowerProfile(snapshot({core:true}));assert.ok(p);const owner=p.propulsion.cores[0],outlet=p.propulsion.engines[0];assert.equal(owner.valid,true);assert.equal(outlet.valid,true);for(const key of ['inputModelVersion','inputLimitModel','availableInputW','sourceInputLimitW','allocationWeight'])assert.equal(outlet[key],owner[key],key);assert.deepEqual(plain(outlet.sourceIds),plain(owner.sourceIds));near(outlet.effectiveMachineryVolumeM3,owner.effectiveMachineryVolumeM3);assert.deepEqual(plain(outlet.shaftModuleIndices),[3]);near(outlet.shaftCapacityW,1e23);near(input(p).W,1e20);
 });
 test('a real saved blueprint replaces obsolete cached electrical and shaft caps with its physical source graph',()=>{
- const s=soloTrialDesign(C);C.syncCompartments(s);const stats=C.computeStats(s),fresh=C.craftPowerProfile(s,stats),raw=plain(fresh);delete raw.propulsion.inputModelVersion;delete raw.motionResistance;
+ // 2026-12-06 (user「縦強度、構造維持装置、慣性制御装置は廃止で」): the fixture holds an inertial and an integrity device. A saved
+ // blueprint loads them as stand-ins without mass, so the profile rebuilt from the blueprint is compared with the
+ // profile of the same design as it loads (before this the design in memory and its saved form weighed the same).
+ const s=C.deserialize(JSON.parse(JSON.stringify(C.serialize(soloTrialDesign(C)))));C.syncCompartments(s);const stats=C.computeStats(s),fresh=C.craftPowerProfile(s,stats),raw=plain(fresh);delete raw.propulsion.inputModelVersion;delete raw.motionResistance;
  for(const e of [...raw.propulsion.cores||[],...raw.propulsion.engines]){delete e.inputModelVersion;delete e.inputLimitModel;e.ratedInputW=1e6;e.ratedThrustN=1e-3;e.pathCapacityW=1e6;e.shaftCapacityW=1e6;e.ratedShaftCapacityW=1e6;}
  const clean=C.cleanCraftPowerProfile(raw,C.serialize(s));assert.ok(clean);assert.equal(clean.propulsion.inputModelVersion,C.ENGINE_INPUT_MODEL_VERSION);assert.ok(input(fresh).W>1e6);near(input(clean).W,input(fresh).W,'blueprint-derived supply and shaft geometry');const round=C.cleanCraftPowerProfile(plain(clean));assert.ok(round);near(input(round).W,input(clean).W,'saved clean profile');
 });

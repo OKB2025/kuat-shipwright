@@ -1777,6 +1777,7 @@ class Renderer {
       for (const n of solids) this.drawMesh(n, m, 1);
       this.drawMesh('plant',m,1);this.drawMesh('refPlant',m,1);this.drawMesh('interior',m,1);this.drawMesh('preview',m,1);this.drawMesh('previewRef',m,1,0);
       gl.disable(gl.CULL_FACE); this.drawMesh('fits', m, 1);this.drawMesh('refFits', m, 1);this.drawMesh('previewFits',m,1);this.drawMesh('previewRefFits',m,1,0);
+      /* 2026-12-06 the zones that are not crew zones are ordinary, opaque compartments (depth is written: they hide what is behind and inside them) */gl.enable(gl.CULL_FACE);this.drawMesh('zoneFill', m, 1, 0.25);gl.disable(gl.CULL_FACE);
       this.drawGlow(m);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.CULL_FACE);
       this.drawMesh('hull', m, 0.13, 0.25); this.drawMesh('struct', m, 0.16, 0.25); this.drawMesh('plate', m, 0.16, 0.25);this.drawMesh('refHull',m,.13,0);this.drawMesh('refStruct',m,.16,0);this.drawMesh('refHatches',m,.3,0);
@@ -1784,6 +1785,7 @@ class Renderer {
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2);
       this.drawMesh('hatchOpen', m, 0.45);
       gl.disable(gl.POLYGON_OFFSET_FILL);
+      /* 2026-12-06 the crew zone fills the rest of the interior; the parts placed in it show through (blending is still on, depth is not written) */this.drawMesh('zoneCrew', m, 0.16, 0.55);this.drawMesh('zonePick', m, 0.42, 0.55);
       this.drawRays(m, ['hatchRay'], 0.8);
     } else {
       const cut = opt.mode === 'cut';
@@ -3998,6 +4000,18 @@ Renderer.prototype.drawFleet=function(m,opt){
 };
 
 // pieces: the world pieces the cut removes (Core.solidCutWorldPieces), when its mirror half is not at -z.
+// 2026-12-06 the interior zones as the solids they are (C.zoneSolids): each zone in its kind's colour, the picked one
+// lighter. Drawn translucent inside the see-through hull, so the parts standing in a zone show through it.
+function meshZones(solids,kinds,picked=null){
+ // The crew zone is everything not given another use: it goes in its own, fainter mesh, so the others and the parts stand out.
+ // 2026-12-06 (user「乗員区画以外を透明ではない普通の区画として描く形」): `other` holds the zones that are not crew zones and is drawn
+ // opaque, as the compartments they are; `pick` is a crew zone being edited (see-through, but stronger than the rest).
+ const N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]],shade=[.78,.9,.62,1,.7,.84],uv=[[0,0],[1,0],[1,1],[0,1]],slot=z=>z.kind!=='crew'?'other':picked===z.id?'pick':'crew';
+ const size=f=>Math.max(64,solids.filter(z=>slot(z)===f).reduce((n,z)=>n+z.dirs.length,0)*4),out={crew:new Geo(size('crew')),other:new Geo(size('other')),pick:new Geo(size('pick'))},{crew,other}=out;
+ for(const z of solids){const base=kinds[z.kind]?.color||[150,150,150],on=picked===z.id,Q=z.quads,g=out[slot(z)];
+  for(let i=0;i<z.dirs.length;i++){const d=z.dirs[i],k=shade[d],col=base.map(v=>Math.round(Math.min(255,(on?v+(255-v)*.45:v)*k))),o=i*12;quad(g,[[Q[o],Q[o+1],Q[o+2]],[Q[o+3],Q[o+4],Q[o+5]],[Q[o+6],Q[o+7],Q[o+8]],[Q[o+9],Q[o+10],Q[o+11]]],N[d],uv,col,255);}}
+ return out;
+}
 function meshSolidCutter(c,pieces=null){
   const mesh=new Geo(64),ls=lineSet();
   if(!c)return {mesh,lines:ls.out()};
@@ -4083,6 +4097,7 @@ class CompatRenderer {
     for(const name of [...external.filter(n=>!translucent.has(n)),...inside])this.rasterMesh(this.meshes[name]?.geo,name,1,clip);
     for(const name of external.filter(n=>translucent.has(n)))this.rasterMesh(this.meshes[name]?.geo,name,.20,clip);
    }else for(const name of [...external,...(opt.mode==='cut'?inside:[])])this.rasterMesh(this.meshes[name]?.geo,name,name==='hatchRay'?.5:1,clip);
+   if(opt.mode==='xray'){this.rasterMesh(this.meshes.zoneFill?.geo,'zoneFill',1,null);this.rasterMesh(this.meshes.zoneCrew?.geo,'zoneCrew',.16,null);this.rasterMesh(this.meshes.zonePick?.geo,'zonePick',.42,null);}
    this.rasterMesh(this.meshes.cutter?.geo,'cutter',.28,null);
    this.rasterMesh(this.meshes['placement-ghost']?.geo,'placement-ghost',.24,null);
   }
@@ -4133,6 +4148,6 @@ class CompatRenderer {
  }
 }
 
-return {meshFoilFitPreview, meshPreview, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
+return {meshFoilFitPreview, meshPreview, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
 })();
 

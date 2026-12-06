@@ -8,6 +8,10 @@ for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js',
 const C=vm.runInContext('Core',cx),near=(a,b,e=1e-9,m='')=>assert.ok(Math.abs(a-b)<=Math.max(1,Math.abs(b))*e,`${m} ${a} != ${b}`);
 const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Phase C fixture');s.parts=[{id:1,k:'gen',c:[200,40,0],d:20},{id:2,k:'fuel',c:[200,40,30],d:5}];s.nextId=3;return s;};
 const plain=o=>JSON.parse(JSON.stringify(o));
+// 2026-12-06 expectation fixtures changed (user「乗員区画にパーツ類を入れ込む、ほかの区画は区画優先」): a part placed in a zone that is
+// not a crew zone is now out of use and the zone keeps its space, so the tests that measure what a zone itself does keep
+// the fixture's reactor and tank in the part of the interior that stays a crew zone (`at`: where to put them).
+const mkAt=at=>{const s=mk();s.parts[0].c=[at[0],at[1],at[2]];s.parts[1].c=[at[0],at[1],at[2]+(at[2]>0?-18:18)];return s;};
 
 test('a design with no cut is one crew zone, saves no zones and keeps its figures',()=>{
  const s=mk(),S=C.computeStats(s),R=C.zoneReport(s);
@@ -34,7 +38,7 @@ test('splitting, moving and removing partitions keeps every part of the interior
  assert.equal(s.zones,undefined);near(C.zoneReport(s).zones[0].volume,whole,1e-9);
 });
 test('a storage zone carries cargo, a hangar zone is hangar volume, a heat zone converts heat; crew zones are the living space',()=>{
- const s=mk(),base=C.computeStats(s);assert.equal(base.cargoCapacity||0,0);assert.equal(base.aviationVolume||0,0);
+ const s=mkAt([75,20,32])/* x<150, y<40, z>0 stays crew below */,base=C.computeStats(s);assert.equal(base.cargoCapacity||0,0);assert.equal(base.aviationVolume||0,0);
  const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[1],'storage');
  const S1=C.computeStats(s),z1=C.zoneReport(s);near(S1.zones.total.storage,z1.zones.find(z=>z.kind==='storage').volume);
  assert.ok(S1.cargoCapacity>0,'the storage zone carries cargo');near(S1.autoHabitationVolume,S1.zones.total.crew,1e-9,'living space is the crew zones');
@@ -78,8 +82,7 @@ test('after the hull is made smaller the zones still add up to the interior',()=
 // 2026-12-05 physics review. The free interior is hull material (0.20 t/m3); a zone replaces it with its part's density, all
 // of it, in a tapering half as in a box-shaped one. Before the fix 40 % of the replaced material stayed (ratio 0.45–0.48).
 test('a zone changes the mass by the difference between its density and the hull material, wherever it lies',()=>{
- const base=C.computeStats(mk()).mass;
- for(const kind of ['storage','hangar','heat'])for(const side of [0,1]){const s=mk(),r=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,r.ids[side],kind);const S=C.computeStats(s),V=S.zones.total[kind],dens=C.PARTS[C.ZONE_KINDS[kind].part].dens;
+ for(const kind of ['storage','hangar','heat'])for(const side of [0,1]){const at=[side?75:200,40,0],base=C.computeStats(mkAt(at)).mass,s=mkAt(at),r=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,r.ids[side],kind);const S=C.computeStats(s),V=S.zones.total[kind],dens=C.PARTS[C.ZONE_KINDS[kind].part].dens;
   const ratio=(S.mass-base)/((dens-.2)*V);assert.ok(ratio>.999&&ratio<1.004,`${kind} ${side}: ${ratio}`);}
 });
 // A living-quarters part stays living space in a storage zone: its volume is not counted as storage too.
