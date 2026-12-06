@@ -4009,7 +4009,9 @@ function meshZones(solids,kinds,picked=null){
  const N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]],shade=[.78,.9,.62,1,.7,.84],uv=[[0,0],[1,0],[1,1],[0,1]],slot=z=>z.kind!=='crew'?'other':picked===z.id?'pick':'crew';
  const size=f=>Math.max(64,solids.filter(z=>slot(z)===f).reduce((n,z)=>n+z.dirs.length,0)*4),out={crew:new Geo(size('crew')),other:new Geo(size('other')),pick:new Geo(size('pick'))},{crew,other}=out;
  for(const z of solids){const base=kinds[z.kind]?.color||[150,150,150],on=picked===z.id,Q=z.quads,g=out[slot(z)];
-  for(let i=0;i<z.dirs.length;i++){const d=z.dirs[i],k=shade[d],col=base.map(v=>Math.round(Math.min(255,(on?v+(255-v)*.45:v)*k))),o=i*12;quad(g,[[Q[o],Q[o+1],Q[o+2]],[Q[o+3],Q[o+4],Q[o+5]],[Q[o+6],Q[o+7],Q[o+8]],[Q[o+9],Q[o+10],Q[o+11]]],N[d],uv,col,255);}}
+  for(let i=0;i<z.dirs.length;i++){const d=z.dirs[i],o=i*12,P=[[Q[o],Q[o+1],Q[o+2]],[Q[o+3],Q[o+4],Q[o+5]],[Q[o+6],Q[o+7],Q[o+8]],[Q[o+9],Q[o+10],Q[o+11]]];let n=N[d],k=shade[d];
+   if(z.fitted){/* 2026-12-06 a face brought onto the hull: its own normal, and the shade the six sides would give it (the same figures for a face still square to the axes) */const e=[P[2][0]-P[0][0],P[2][1]-P[0][1],P[2][2]-P[0][2]],f=[P[3][0]-P[1][0],P[3][1]-P[1][1],P[3][2]-P[1][2]],c=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]],l=Math.hypot(c[0],c[1],c[2]);if(!(l>1e-9))continue;/* a riser closed up against the skin */const u=[c[0]/l,c[1]/l,c[2]/l];if(u[0]*N[d][0]+u[1]*N[d][1]+u[2]*N[d][2]<0){u[0]=-u[0];u[1]=-u[1];u[2]=-u[2];}n=u;k=0;for(let a=0;a<3;a++)k+=u[a]*u[a]*shade[a*2+(u[a]>0?1:0)];}
+   const col=base.map(v=>Math.round(Math.min(255,(on?v+(255-v)*.45:v)*k)));quad(g,P,n,uv,col,255);}}
  return out;
 }
 function meshSolidCutter(c,pieces=null){

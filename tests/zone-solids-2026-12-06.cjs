@@ -86,5 +86,24 @@ test('the see-through view draws the zones that are not crew zones opaque and th
  assert.match(gfx,/this\.drawMesh\('zoneCrew', m, 0\.16, 0\.55\);this\.drawMesh\('zonePick', m, 0\.42, 0\.55\);\n\s*this\.drawRays\(m, \['hatchRay'\], 0\.8\);/,'the crew zone while blending is on, before the ray shields');
  assert.equal((gfx.match(/drawMesh\('zoneFill'/g)||[]).length,1);assert.match(gfx,/rasterMesh\(this\.meshes\.zoneFill\?\.geo,'zoneFill',1,null\)/);
  assert.match(app,/function zoneFillActive\(\)\{return !!ship&&st\.view==='xray'&&fleet\.mode==='design'&&!trial\.on&&!voy\.open;\}/);
- assert.match(app,/Gfx\.meshZones\(C\.zoneSolids\(ship\),C\.ZONE_KINDS,zoneActive\(\)\?st\.zone\.leaf:null\)/);assert.match(app,/view\.upload\('zonePick',geo\?\.pick\|\|new Gfx\.Geo\(4\)\)/);
+ /* 2026-12-06 expectation changed: the picture now takes the solids brought onto the hull (zoneSolidsFitted; user「普通に船体に合わせて」). The cells themselves (zoneSolids) and every volume test above are unchanged. */assert.match(app,/const fitted=C\.zoneSolidsFitted\(ship,12\);/);assert.match(app,/Gfx\.meshZones\(fitted\|\|C\.zoneSolids\(ship\),C\.ZONE_KINDS,zoneActive\(\)\?st\.zone\.leaf:null\)/);assert.match(app,/view\.upload\('zonePick',geo\?\.pick\|\|new Gfx\.Geo\(4\)\)/);
+});
+
+// 2026-12-06 user (of the picture)「何故区画がこんな段差になってるのか。普通に船体に合わせて」.
+test('for the picture the zones are brought onto the hull: no corner stands out of the ship, zones still share their corners, the counted solids are untouched',()=>{
+ const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone fit fixture');s.parts=[];s.nextId=1;const a=C.zoneSplit(s,1,0,150);assert.ok(a.ok!==false);C.zoneSetKind(s,a.ids[0],'storage');
+ const raw=C.zoneSolids(s),before=raw.map(z=>Array.from(z.quads)),fit=C.zoneSolidsFitted(s),hs=C.habitationSpace(s),ws=s;assert.equal(fit.length,raw.length);
+ raw.forEach((z,i)=>assert.deepEqual(Array.from(z.quads),before[i],'zoneSolids is not changed by the fitting'));
+ const inside=q=>C.insideOriginalEnvelope(ws,q),corners=z=>{const o=[];for(let i=0;i<z.quads.length;i+=3)o.push([z.quads[i],z.quads[i+1],z.quads[i+2]]);return o;};
+ // how far a corner stands out of the ship: pulled toward the hull's axis until it is inside
+ const mid=[150,(hs.b[1]+hs.b[4])/2,0],out=q=>{if(inside(q))return 0;let lo=0,hi=1;for(let r=0;r<14;r++){const t=(lo+hi)/2,p=q.map((v,i)=>v+(mid[i]-v)*t);if(inside(p))hi=t;else lo=t;}return hi*Math.hypot(...q.map((v,i)=>v-mid[i]));};
+ const worst=zs=>Math.max(...zs.flatMap(z=>corners(z).map(out))),w0=worst(raw),w1=worst(fit),cell=Math.max(...hs.cell);
+ assert.ok(w0>cell*.2,'the cells do stand out of this hull: '+w0);assert.ok(w1<Math.max(.05,cell*.02),`fitted, nothing stands out: ${w1} (cells ${w0}, cell ${cell})`);
+ // every corner of the grid has one place, whichever zone or face uses it
+ const place=new Map();fit.forEach((z,zi)=>{const R=corners(raw[zi]),F=corners(z);R.forEach((r,i)=>{const k=r.map(v=>v.toFixed(3)).join();const f=F[i].map(v=>v.toFixed(4)).join();if(place.has(k))assert.equal(place.get(k),f);else place.set(k,f);});});
+ // the partition itself stays where it is, except where it ends on the skin
+ const st=fit.find(z=>z.kind==='storage'),flat=corners(st).filter(q=>Math.abs(q[0]-150)<hs.cell[0]*.6);assert.ok(flat.length>0);assert.ok(flat.filter(q=>Math.abs(q[0]-150)<1e-3).length>flat.length*.3);
+ assert.match(gfx,/if\(z\.fitted\)\{/);
+ // done a slice at a time it gives the same solids
+ const t=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone fit fixture');t.parts=[];t.nextId=1;C.zoneSplit(t,1,0,150);let r=null,n=0;while(!(r=C.zoneSolidsFitted(t,.001))&&n<1e6)n++;assert.ok(r&&n>0,'it took more than one slice: '+n);const whole=C.zoneSolidsFitted(s);r.forEach((z,i)=>assert.deepEqual(Array.from(z.quads),Array.from(whole[i].quads)));
 });
