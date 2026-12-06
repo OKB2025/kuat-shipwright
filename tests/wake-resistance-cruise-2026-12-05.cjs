@@ -68,3 +68,11 @@ test('the ends: no stop is reached by coasting, the wake has a limit, a broken n
  near(C.wakeResistanceAccel(1e10,Infinity),C.wakeLimitAccel(1e10),1e-12);assert.equal(C.wakeResistanceAccel(1e10,NaN),0);assert.equal(C.wakeResistanceAccel(0,1e5),0);
  const v=C.relativisticVelocityStep([1e5,NaN,0],[NaN,1,Infinity],1);assert.ok(v.every(Number.isFinite));near(v[0],1e5,1e-6);near(v[1],1,1e-6);assert.equal(v[2],0);
 });
+// 2026-12-06 browser check: the rows with figures stayed Japanese in the English screen (the entries were in the word
+// list, not in the list of templates).
+test('the cruise rows and warnings read in English with their figures',()=>{
+ const vm=require('node:vm'),storage=new Map(),c=vm.createContext({navigator:{language:'en-US'},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},CustomEvent:function(type,init){this.type=type;this.detail=init?.detail;},dispatchEvent(){},console});c.window=c;c.globalThis=c;
+ for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c,{filename:f});const i=c.KSI18n;assert.ok(i&&typeof i.t==='function','the translator');
+ for(const s of ['巡航の維持推力（シールド収納・100 km/s）','6.8×10⁹ N（主機の入力の 0.01%）','維持できません（釣り合う速度 42.0 km/s）','7日間の巡航に必要なハイパーマター','今の貯蔵での巡航日数','5.2 日（7日に不足）','12 日分','シールド収納での艦隊巡航速度（100 km/s）を主機で維持できません。','ハイパーマターが7日間の巡航（シールド収納・100 km/s）に足りません：必要 376,983 m³、今の貯蔵で 5.2 日。']){const e=i.t(s);assert.ok(!/[぀-ヿ一-鿿]/.test(e),`${s} → ${e}`);}
+ assert.match(i.t('5.2 日（7日に不足）'),/5\.2/);
+});

@@ -3035,7 +3035,7 @@ function wakeCruiseRows(S) {
   const days = v => !Number.isFinite(v) ? '—' : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2), kms = Math.round(w.speedMps / 1000);
   return [[`巡航の維持推力（シールド収納・${kms} km/s）`, w.holds ? `${sci(w.forceN)} N（主機の入力の ${+(w.throttle * 100).toPrecision(2)}%）` : `維持できません（釣り合う速度 ${Number.isFinite(w.equilibriumSpeedMps) ? (w.equilibriumSpeedMps / 1000).toFixed(1) + ' km/s' : '—'}）`],
     ['7日間の巡航に必要なハイパーマター', w.needFuelM3 == null ? '—' : `${ja(w.needFuelM3)} m³（${fMass(w.needFuelKg / 1000)}）`],
-    ['今の貯蔵での巡航日数', w.enduranceDays == null ? '—' : `${days(w.enduranceDays)} 日${w.enough ? '' : '（7日に不足）'}`]];
+    ['今の貯蔵での巡航日数', w.enduranceDays == null ? '—' : `${days(w.enduranceDays)} 日${w.enough ? '分' : '（7日に不足）'}`]];
 }
 function capsulePreviewShape(k, size) {
   const t = activeTemplate('parts', k)?.data, ok = t && Number.isFinite(t.length) && t.d > 0 && t.length > t.d;
