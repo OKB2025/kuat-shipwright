@@ -1,6 +1,7 @@
 // 2026-12-06 user「区画は内装構造物として確認でき、実際に詰められてるようにして。乗員区画部分に他の部品を入れ込める形」.
 // A zone is drawn as the solid it is: the free interior cells its volume is counted from. A part placed inside a zone
 // takes its own space out of that solid (and out of the zone's volume), so parts stand inside zones.
+// Later the same day: only the crew zone takes parts in; the other zones are ordinary compartments with priority (see below).
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console,performance:{now:()=>0}});
 for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
@@ -22,20 +23,49 @@ test('each divided zone is its own closed solid; together they fill the same int
  const st=Z.find(z=>z.kind==='storage');let hi=-Infinity;for(let i=0;i<st.quads.length;i+=3)hi=Math.max(hi,st.quads[i]);assert.ok(hi<=120+C.habitationSpace(s).cell[0],'the storage solid ends at its partition (within one cell)');
 });
 
-test('a part placed inside a zone hollows that zone: the solid and the volume lose the part\'s space',()=>{
- const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');
- const before=C.zoneSolids(s).find(z=>z.kind==='storage'),v0=before.volume,crew0=C.zoneSolids(s).find(z=>z.kind==='crew').volume;
- s.parts.push({id:3,k:'gen',c:[60,40,0],d:24});s.nextId=4;
- const after=C.zoneSolids(s),st=after.find(z=>z.kind==='storage'),part=C.partVolume(s.parts.at(-1));
- assert.ok(st.volume<v0,'the zone gave room');near(v0-st.volume,part,.5,'about the part\'s volume (grid cells)');near(enclosed(st),st.volume,1e-4,'still a closed solid');
- near(after.find(z=>z.kind==='crew').volume,crew0,1e-9,'the other zone is untouched');
- // and the same holds in a crew zone: the part stands inside it
- const t=mk(),c0=C.zoneSolids(t)[0].volume;t.parts.push({id:3,k:'gen',c:[60,40,0],d:24});const c1=C.zoneSolids(t)[0];assert.ok(c1.volume<c0);near(enclosed(c1),c1.volume,1e-4,'crew solid');
- const S=C.computeStats(t);assert.ok(!S.warnings.some(w=>/区画/.test(w.text)&&/重な|干渉/.test(w.text)),'no interference between the part and the zone');
+// 2026-12-06 expectation changed (user「乗員区画以外を透明ではない普通の区画として描く形。乗員区画にパーツ類を入れ込む、ほかの区画は区画優先(砲基部は
+// 入り込める)」): this test used to expect a reactor placed in a storage zone to hollow that zone. Now only the crew zone
+// takes parts in; a zone of another kind keeps its space and the part placed in it is out of use.
+test('parts go into the crew zone: the solid and the volume lose the part\'s space, with no interference',()=>{
+ const t=mk(),c0=C.zoneSolids(t)[0].volume;t.parts.push({id:3,k:'gen',c:[60,40,0],d:24});const c1=C.zoneSolids(t)[0],part=C.partVolume(t.parts.at(-1));assert.ok(c1.volume<c0);near(c0-c1.volume,part,.5,'about the part\'s volume (grid cells)');near(enclosed(c1),c1.volume,1e-4,'crew solid');
+ const S=C.computeStats(t);assert.equal(S.zoneHeld,0);assert.ok(!S.info[3].overlap);assert.ok(!S.warnings.some(w=>w.code==='zone-held'),'no interference between the part and the crew zone');
+ // the same in a divided design, on the crew side of the partition
+ const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');const S2=C.computeStats(s);assert.equal(S2.zoneHeld,0,'the fixture\'s own parts stand in the crew zone');assert.equal(C.zoneIntruders(s).size,0);
 });
 
-test('the see-through view draws the solids: crew fainter, the others stronger, from the same data',()=>{
- assert.match(gfx,/function meshZones\(solids,kinds,picked=null\)/);assert.match(gfx,/this\.drawMesh\('zoneCrew', m, 0\.16, 0\.55\);this\.drawMesh\('zoneFill', m, 0\.42, 0\.55\);\n\s*this\.drawRays\(m, \['hatchRay'\], 0\.8\);/,'drawn while blending is on, before the ray shields');
+test('a zone that is not a crew zone has priority: it keeps its space and the part placed in it is out of use',()=>{
+ const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');
+ const st0=C.zoneSolids(s).find(z=>z.kind==='storage'),v0=st0.volume,crew0=C.zoneSolids(s).find(z=>z.kind==='crew').volume,cargo0=C.computeStats(s).info[C.ZONE_ID_BASE+a.ids[0]];assert.ok(cargo0,'the zone is counted as its room');
+ s.parts.push({id:3,k:'gen',c:[60,40,0],d:24});s.nextId=4;
+ const after=C.zoneSolids(s),st=after.find(z=>z.kind==='storage');near(st.volume,v0,1e-9,'the zone keeps its volume');assert.equal(st.dirs.length,st0.dirs.length,'and its solid (no hollow)');near(enclosed(st),st.volume,1e-4,'still a closed solid');near(after.find(z=>z.kind==='crew').volume,crew0,1e-9,'the crew zone is untouched');
+ assert.equal(JSON.stringify(Array.from(C.zoneIntruders(s))),JSON.stringify([[3,a.ids[0]]]));
+ const S=C.computeStats(s);assert.equal(S.zoneHeld,1);assert.equal(S.info[3].overlap,true,'out of use, as an overlapping part is');assert.equal(S.info[3].zoneHeld,a.ids[0]);assert.equal(S.overlap,0,'not reported as two compartments overlapping');
+ const w=S.warnings.filter(x=>x.code==='zone-held');assert.equal(w.length,1);assert.match(w[0].text,/1 個/);assert.equal(S.info[1].overlap,false,'the reactor in the crew zone still works');
+ // a part that only reaches across the partition is held too (the zone's side of it is the zone's)
+ const e=mk();const b=C.zoneSplit(e,1,0,120);C.zoneSetKind(e,b.ids[0],'heat');e.parts.push({id:3,k:'gen',c:[122,40,0],d:24});assert.equal(C.zoneIntruders(e).get(3),b.ids[0]);
+ // moved wholly into the crew zone it works again
+ e.parts.at(-1).c=[150,40,-30];assert.equal(C.zoneIntruders(e).size,0);assert.equal(C.computeStats(e).zoneHeld,0);
+});
+
+test('what may stand in a zone that is not a crew zone: gun base rooms and the other rooms equipment makes, quarters, the zone\'s own kind',()=>{
+ const gen={id:3,k:'gen',c:[60,40,0],d:24};
+ assert.equal(C.zoneYields(gen,'storage'),true);assert.equal(C.zoneYields(gen,'hangar'),true);assert.equal(C.zoneYields(gen,'heat'),true);assert.equal(C.zoneYields(gen,'crew'),false,'the crew zone takes parts in');
+ assert.equal(C.zoneYields({id:-400007,k:'capacitor',turretRoom:true,c:[60,40,0],d:6},'storage'),false,'a gun base room may reach into a zone');
+ assert.equal(C.zoneYields({id:-200007,k:'gun',c:[60,40,0],d:6},'heat'),false,'a room generated for mounted equipment');
+ assert.equal(C.zoneYields({id:4,k:'habitat',c:[60,40,0],d:6},'storage'),false,'quarters stay living space');
+ assert.equal(C.zoneYields({id:5,k:'cargo',c:[60,40,0],d:6},'storage'),false,'a part of the zone\'s own kind is that zone\'s room');assert.equal(C.zoneYields({id:5,k:'cargo',c:[60,40,0],d:6},'heat'),true);
+ // such a part takes its cells out of the zone, as before
+ const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');const v0=C.zoneSolids(s).find(z=>z.kind==='storage').volume;
+ s.parts.push({id:5,k:'cargo',c:[60,40,0],d:20});const st=C.zoneSolids(s).find(z=>z.kind==='storage');assert.ok(st.volume<v0);near(enclosed(st),st.volume,1e-4,'closed around the hollow');assert.equal(C.zoneIntruders(s).size,0);assert.equal(C.computeStats(s).zoneHeld,0);
+});
+
+// 2026-12-06 expectation changed (same request): the zones that are not crew zones were drawn see-through at 0.42 with
+// the crew zone; they are now drawn opaque in the opaque pass, and a crew zone being edited takes the 0.42 pass.
+test('the see-through view draws the zones that are not crew zones opaque and the crew zone see-through, from the same data',()=>{
+ assert.match(gfx,/function meshZones\(solids,kinds,picked=null\)/);
+ assert.match(gfx,/gl\.enable\(gl\.CULL_FACE\);this\.drawMesh\('zoneFill', m, 1, 0\.25\);gl\.disable\(gl\.CULL_FACE\);\n\s*this\.drawGlow\(m\);\n\s*gl\.enable\(gl\.BLEND\)/,'opaque, before blending is turned on (depth is written)');
+ assert.match(gfx,/this\.drawMesh\('zoneCrew', m, 0\.16, 0\.55\);this\.drawMesh\('zonePick', m, 0\.42, 0\.55\);\n\s*this\.drawRays\(m, \['hatchRay'\], 0\.8\);/,'the crew zone while blending is on, before the ray shields');
+ assert.equal((gfx.match(/drawMesh\('zoneFill'/g)||[]).length,1);assert.match(gfx,/rasterMesh\(this\.meshes\.zoneFill\?\.geo,'zoneFill',1,null\)/);
  assert.match(app,/function zoneFillActive\(\)\{return !!ship&&st\.view==='xray'&&fleet\.mode==='design'&&!trial\.on&&!voy\.open;\}/);
- assert.match(app,/Gfx\.meshZones\(C\.zoneSolids\(ship\),C\.ZONE_KINDS,zoneActive\(\)\?st\.zone\.leaf:null\)/);
+ assert.match(app,/Gfx\.meshZones\(C\.zoneSolids\(ship\),C\.ZONE_KINDS,zoneActive\(\)\?st\.zone\.leaf:null\)/);assert.match(app,/view\.upload\('zonePick',geo\?\.pick\|\|new Gfx\.Geo\(4\)\)/);
 });
