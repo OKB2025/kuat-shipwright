@@ -59,6 +59,24 @@ test('what may stand in a zone that is not a crew zone: gun base rooms and the o
  s.parts.push({id:5,k:'cargo',c:[60,40,0],d:20});const st=C.zoneSolids(s).find(z=>z.kind==='storage');assert.ok(st.volume<v0);near(enclosed(st),st.volume,1e-4,'closed around the hollow');assert.equal(C.zoneIntruders(s).size,0);assert.equal(C.computeStats(s).zoneHeld,0);
 });
 
+// Physics review 2026-12-06: the cells a zone takes back and the parts out of use come from one judgment, so no space
+// is counted both for a working part and for the zone, however little of the part crosses the partition.
+test('a part reaching a little across a partition: the zone takes cells back only from parts that are out of use',()=>{
+ let crossing=0;
+ for(let x=106;x<=116.01;x+=.5){const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[1],'storage');s.parts=[{id:3,k:'gen',c:[x,40,0],d:24}];
+  const m=C.zoneMeasure(s),held=C.zoneIntruders(s);if(m.keptVolume>0){crossing++;assert.equal(held.get(3),a.ids[1],`x=${x.toFixed(1)}: the zone took ${m.keptVolume} m3 back, so the part is out of use`);}
+  const S=C.computeStats(s);assert.equal(S.zoneHeld,held.size);near(S.zones.total.crew+S.zones.total.storage,S.interiorVolume+m.keptVolume,1e-9,'the zones are the free interior and what the zone took back');}
+ assert.ok(crossing>0,'the scan crosses the partition');
+});
+
+test('the warnings point at the held parts; a part that also overlaps another is counted as an overlap too; surface equipment is not held',()=>{
+ const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');s.parts.push({id:3,k:'gen',c:[60,40,0],d:24},{id:4,k:'fuel',c:[60,40,30],d:8});
+ const S=C.computeStats(s),w=S.warnings.find(x=>x.code==='zone-held');assert.equal(S.zoneHeld,2);assert.equal(S.overlap,0);assert.equal(JSON.stringify(w.targets.map(t=>t.id).sort()),'[3,4]');assert.ok(w.targets.every(t=>t.list==='parts'));assert.equal(S.info[3].zoneOnly,true);
+ s.parts.push({id:5,k:'fuel',c:[62,40,2],d:8});const S2=C.computeStats(s);assert.equal(S2.zoneHeld,3);assert.equal(S2.overlap,2,'the reactor and the tank standing in it');assert.equal(S2.info[3].zoneOnly,undefined);assert.equal(S2.info[4].zoneOnly,true);
+ const o=S2.warnings.find(x=>/重なり合っている/.test(x.text));assert.equal(JSON.stringify(o.targets.map(t=>t.id).sort()),'[3,5]','the overlap warning points at the overlapping parts only');
+ assert.equal(C.zoneYields({id:9,k:'hdis',c:[60,40,0],d:6,surfacePatch:{}},'storage'),false,'surface equipment lies on the skin');
+});
+
 // 2026-12-06 expectation changed (same request): the zones that are not crew zones were drawn see-through at 0.42 with
 // the crew zone; they are now drawn opaque in the opaque pass, and a crew zone being edited takes the 0.42 pass.
 test('the see-through view draws the zones that are not crew zones opaque and the crew zone see-through, from the same data',()=>{
