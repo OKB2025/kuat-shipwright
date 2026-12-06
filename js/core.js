@@ -21498,6 +21498,9 @@ function aviationOpeningBounds(ship,h){const p=ship.parts.find(p=>p.id===h.bay&&
 function aviationHatchActive(ship,h){return h.surface?!!openingBounds(ship,h):!h.portal||!!openingBounds(ship,h);}
 function setAviationSurfaceMode(ship,p,face,kind){
  if(p?.k!=='hangar'||!Object.hasOwn(AVIATION_SURFACE_FACES,face)||!['none','open','ray'].includes(kind))return null;
+ /* 2026-12-06 (user「腹面の発艦口を今後選べなくする」「下面は滑走路のスキンになり…上面、左右前後面に…発艦口を作ることができる」): the deck's lower face is its runway; no new opening is made on it.
+    One a design already has stays and works (the examples' builders use openBay), and can be taken away here. */
+ if(face==='bottom'&&kind!=='none')return null;
  p.aviationSurfaces={...p.aviationSurfaces,[face]:kind};let h=ship.hatches.find(q=>q.bay===p.id&&q.face===face);
  if(kind==='none'){for(const old of ship.hatches.filter(q=>q.bay===p.id&&q.face===face))removeItem(ship,'hatches',old.id,false);return null;}
  if(!h){const n=aviationFaceNormal(face);h={id:ship.nextId++,k:kind,a:p.c.slice(),b:p.c.slice(),n,w:4,bay:p.id,portal:true,surface:true,face,open:1,aperture:.85};if(ship.reference==='venator'){h.motion='slide';h.open=0;}ship.hatches.push(h);}

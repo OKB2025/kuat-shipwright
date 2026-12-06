@@ -3280,7 +3280,7 @@ function tapHit(t, hit, add) {
       if (hit.fit) { toast('その場所には装備があります'); break; }
       const k = curFit();
       const issue=weaponMountIssue(k,weaponPlacementNormal(k,hit.n));if(issue){toast(issue);break;}let err = null, made = null;
-      const placed=mutate(C.FITS[k].short + 'を設置', () => { const opts = {localMount:weaponLocalMount(hit),tilt:weaponTiltMode(k)?C.fitTilt(n):null,...(C.FITS[k].cat==='w'?{mountMode:st.weaponMount}:{}),...(C.fitCanRotate(k)?{assetYaw:st.gunYaw||0}:{}),...(C.isBallTurret?.(k)?{assetPitch:st.gunPitch||0}:{}),...(C.isConcussionLauncher?.(k)?{launchPitch:st.launchPitch||0}:{}),...(C.CRAFT_SLIM?.[k]?{oneRound:true}:{}),...(C.craftFixedGun?.(k)&&st.fitSink>0?{sink:st.fitSink}:{}),...shipLauncherPlacementOptions(k)}, r = placeEditorFit(k, alignFitPoint(hit.p, hit.n), weaponPlacementNormal(k,hit.n), fitPlacementPed(k), st.mirror, opts); err = r.err; made = r.fit; if (made) { placeVerticalFits(made, k, fitPlacementPed(k), opts); applyPedDefaults(made); applyCraftLaserOptions(made); applyFitTemplate(made); } }, 'fits', {silent: true});
+      const placed=mutate(C.FITS[k].short + 'を設置', () => { const opts = {localMount:weaponLocalMount(hit),tilt:weaponTiltMode(k)?C.fitTilt(hit.n):null,...(C.FITS[k].cat==='w'?{mountMode:st.weaponMount}:{}),...(C.fitCanRotate(k)?{assetYaw:st.gunYaw||0}:{}),...(C.isBallTurret?.(k)?{assetPitch:st.gunPitch||0}:{}),...(C.isConcussionLauncher?.(k)?{launchPitch:st.launchPitch||0}:{}),...(C.CRAFT_SLIM?.[k]?{oneRound:true}:{}),...(C.craftFixedGun?.(k)&&st.fitSink>0?{sink:st.fitSink}:{}),...shipLauncherPlacementOptions(k)}, r = placeEditorFit(k, alignFitPoint(hit.p, hit.n), weaponPlacementNormal(k,hit.n), fitPlacementPed(k), st.mirror, opts); err = r.err; made = r.fit; if (made) { placeVerticalFits(made, k, fitPlacementPed(k), opts); applyPedDefaults(made); applyCraftLaserOptions(made); applyFitTemplate(made); } }, 'fits', {silent: true});
       if (err) toast(err); else if (placed&&made) { queuePreview('fits', linkedItems('fits', made)); st.sel = {list: 'fits', id: made.id}; renderPanel(); }
       break;
     }
@@ -7250,7 +7250,10 @@ function turretHeadingLines(ls,f,col){
 }
 // 「面に合わせる」 stands a weapon on the face's own normal, slopes included.
 function weaponTiltMode(k,mode=st.weaponMount){if(C.isShipLauncher?.(k)&&st.launcherEmbedded)return true;const d=C.FITS[k];return d?.cat==='w'&&!d.casemate&&mode==='auto';}
-function weaponLocalMount(hit){return C.isShipLauncher?.(curFit())&&st.launcherEmbedded||st.weaponMount==='trench'||hit?.part?.sponson===true;}
+// 2026-12-06 A face a solid cut made (the wall of a cut-out bay) holds what is tapped on it: the ordinary mounting looks for the
+// outer skin along the axis and would carry the fitting through the wall to the far side of the hull.
+function hitOnSolidCutWall(hit){return !!hit?.p&&!!hit?.n&&!!ship?.solidCuts?.length&&ship.solidCuts.some(c=>C.solidCutContains(c,C.add(hit.p,C.mul(hit.n,.05))));}
+function weaponLocalMount(hit){return C.isShipLauncher?.(curFit())&&st.launcherEmbedded||st.weaponMount==='trench'||hit?.part?.sponson===true||hitOnSolidCutWall(hit);}
 function weaponPlacementNormal(k,n,mode=st.weaponMount){if(C.isShipLauncher?.(k)&&st.launcherEmbedded)return n;return C.FITS[k]?.cat==='w'&&!C.weaponWallOnly?.(k)&&!['auto','trench'].includes(mode)?(mode==='bottom'?[0,-1,0]:[0,1,0]):n;}
 function weaponMountIssue(k,n){return C.weaponMountAllowed?.(k,n)===false?'この砲は垂直に近い壁面に配置してください':'';}
 // Retired UI hooks stay inert for older integrations; imported batteries are
@@ -7320,7 +7323,7 @@ function aviationSurfacesHTML(p){
  const names={none:'ハッチ化しない',open:'開放型',ray:'シールド'},contacts=C.aviationSurfaceContacts(ship,p),kept=p._packing?.retained??p._clip?.retained??1;
  // A bay left entirely in a cut-away space has no volume to open from.
  const outside=!contacts.some(q=>q.contact)&&kept<.05?'<p class="note neg keep">この区画はほぼ全体が船体の外（切り取った空間など）にあり、使える容積がありません。区画の一部が切り取った面の奥（船体の内側）に入るよう、位置か寸法を調整してください。</p>':'';
- return `<div class="aviation-surfaces"><h4>表面に接触した面の開口</h4><p class="note">格納庫を船体・外装の表面まで広げ、接触した面の方式を選びます。切り取った凹みの天井や壁に接した面も開口できます。開口は区画の位置と大きさに追従します。</p>${outside}${contacts.map(q=>`<div class="aviation-surface ${q.contact?'':'inactive'}"><label>${esc(q.label)}<select data-aviation-surface="${q.face}" data-aviation-bay="${p.id}" ${q.contact?'':'disabled'} aria-label="${esc(C.partLabel(p))} ${esc(q.label)}の開口方式"><option value="none" ${q.kind==='none'?'selected':''}>ハッチ化しない</option><option value="open" ${q.kind==='open'?'selected':''}>開放型</option><option value="ray" ${q.kind==='ray'?'selected':''}>シールド</option></select></label>${q.contact&&q.kind!=='none'?`<label class="note"><input type="checkbox" data-aviation-door="${q.face}" data-aviation-bay="${p.id}" ${ship.hatches.some(h=>h.bay===p.id&&h.face===q.face&&C.isSlidingHatch(ship,h))?'checked':''}> 装甲スライド扉を併設</label>`:''}<p class="note">${q.contact?'接触面積 '+num(q.area,1)+' m²':q.kind!=='none'?'未接触 · '+names[q.kind]+'の設定を保持。表面に再び接触すると開口が戻ります。':'船体・外装の表面に接触していません。区画の位置・寸法を調整すると選択できます。'}</p></div>`).join('')}</div>`;
+ return `<div class="aviation-surfaces"><h4>表面に接触した面の開口</h4><p class="note">運用甲板を船体・外装の表面まで広げ、接触した面（上面・左右・前後）の方式を選びます。下面は滑走路なので開口にできません。腹側から出入りさせるには、船体の腹面を切り抜き、その凹みの壁に接した面を開口にします。開口は区画の位置と大きさに追従します。</p>${outside}${contacts.filter(q=>q.face!=='bottom'||q.kind!=='none'/* 2026-12-06 the lower face is the runway: it is listed only while an older design's opening is still on it, to take that away */).map(q=>`<div class="aviation-surface ${q.contact?'':'inactive'}"><label>${esc(q.label)}<select data-aviation-surface="${q.face}" data-aviation-bay="${p.id}" ${q.contact?'':'disabled'} aria-label="${esc(C.partLabel(p))} ${esc(q.label)}の開口方式"><option value="none" ${q.kind==='none'?'selected':''}>ハッチ化しない</option>${q.face==='bottom'?`<option value="${q.kind}" selected>${names[q.kind]}（以前の設計の開口。腹面には新しく開けられません）</option>`:`<option value="open" ${q.kind==='open'?'selected':''}>開放型</option><option value="ray" ${q.kind==='ray'?'selected':''}>シールド</option>`}</select></label>${q.contact&&q.kind!=='none'?`<label class="note"><input type="checkbox" data-aviation-door="${q.face}" data-aviation-bay="${p.id}" ${ship.hatches.some(h=>h.bay===p.id&&h.face===q.face&&C.isSlidingHatch(ship,h))?'checked':''}> 装甲スライド扉を併設</label>`:''}<p class="note">${q.contact?'接触面積 '+num(q.area,1)+' m²':q.kind!=='none'?'未接触 · '+names[q.kind]+'の設定を保持。表面に再び接触すると開口が戻ります。':'船体・外装の表面に接触していません。区画の位置・寸法を調整すると選択できます。'}</p></div>`).join('')}</div>`;
 }
 function aviationPartHTML(p){
  if(!p||p.k!=='hangar')return '';
@@ -12334,11 +12337,22 @@ function tutCam(name){
  if(w>700&&!tut.min){view.cam.r*=1.12;const V=view.matrices().V,k=view.cam.r*Math.tan(view.cam.fov/2)*(w/h)*.3;view.cam.target=[0,1,2].map(a=>-V[a*4]*k);}
  requestDraw();
 }
-const tutClosedHangar=()=>ship?.parts.find(p=>p.k==='hangar'&&!ship.hatches.some(h=>h.bay===p.id));
+const tutClosedHangar=()=>ship?.parts.find(p=>p.k==='hangar'&&!ship.hatches.some(h=>h.bay===p.id)&&p.aviationSurfaces?.fore!=='ray');
+// 2026-12-06 (user「腹面の発艦口を今後選べなくする。チュートリアルは腹面を切り抜き切り抜いた後面にシールド式パッチを設置して、着艦補助のトラクタービームを切り抜いた側面に配置する」):
+// the belly is cut out ahead of the operations deck, and the deck's fore face — the cut's rear wall — is opened with a shielded mouth.
+// The cut's walls stand upright: they are looked at from below and from one side, close by (the view straight up from below shows no wall).
+function tutCamBay(){const p=ship?.parts.find(p=>p.k==='hangar'&&p.aviationSurfaces?.fore==='ray');if(!view||!p)return;const r=p.room||[p.d,p.d,p.d],c=view.cam;c.ortho=false;c.th=-1.15;c.ph=2.2;c.r=Math.max(260,r[1]*3.2);c.target=C.add([p.c[0]+r[0]/2+50,p.c[1],p.c[2]],view.off||[0,0,0]);/* the view's origin is the ship's middle */requestDraw();}
+const tutBellyCut=()=>ship?.solidCuts?.find(c=>c.tutorialBay);
 function tutOpenHangar(){
  const p=tutClosedHangar();if(!p)return false;let ok=false;
- mutate('格納庫の発着口を開ける',()=>{const b=C.sectionBase(ship.hull,C.clamp(p.c[0],0,ship.hull.L)),h=p.room?.[2]||40;if(p.c[1]-h/2-b.ybot<8)p.c[1]=b.ybot+h/2;if(C.aviationSurfaceContacts(ship,p).find(c=>c.face==='bottom')?.contact){C.setAviationSurfaceMode(ship,p,'bottom','ray');ok=true;}},'all');
- if(!ok)toast('格納庫が船底に接していません。「航空隊」タブで発着口の面を選べます');renderPanel();return ok;
+ mutate('腹面を切り抜いて発着口を開ける',()=>{const r=p.room||[p.d,p.d,p.d],h=r[2]||40,len=Math.min(200,Math.max(80,r[0]*.7)),x0=p.c[0]-r[0]/2,x1=p.c[0]+r[0]/2,x2=x1+len,zw=r[1]/2;
+  // The belly is found by rays from below (an assembled hull has no section table to read it from); the deck itself is skipped.
+  const belly=(xa,xb)=>{const ys=[];for(const x of [xa,(xa+xb)/2,xb])for(const z of [p.c[2]-zw,p.c[2],p.c[2]+zw]){const hit=C.rayEnv(ship,[x,-6000,z],[0,1,0],{skip:p});if(hit)ys.push(hit.p[1]);}return ys;};
+  const under=belly(x0,x1),ahead=belly(x1,x2);if(!under.length||!ahead.length)return;
+  p.c[1]=Math.max(...under)+h/2+4;/* the deck sits just over the belly's skin */
+  const bot=Math.min(...under,...ahead)-10,top=p.c[1]+h/2+2,cut=C.normalizeSolidCut({id:ship.nextId++,shape:'box',c:[x1+len/2-.5,(bot+top)/2,p.c[2]],s:[len,r[1]+10,top-bot],rotation:[0,0,0],mirror:false,structures:false});cut.tutorialBay=true;
+  if(!tutBellyCut())(ship.solidCuts||(ship.solidCuts=[])).push(cut);C.setAviationSurfaceMode(ship,p,'fore','ray');ok=p.aviationSurfaces?.fore==='ray';},'all');
+ if(!ok)toast('発着口を開けられませんでした。「航空隊」タブで運用甲板の面を選べます');renderPanel();return ok;
 }
 function tutTap(o,d){const t=tool(),hit=pickRay(o,d,tapWant(t));if(!hit){toast('置く面が見つかりませんでした');return false;}tapHit(t,hit);return true;}
 // One step can ask for several compartments; it selects the first one still missing.
@@ -12373,8 +12387,12 @@ const TUT_STEPS=[
   focus:['[data-group="weapons"]','[data-fit="stl"]'],
   setup(){st.tab='mod';st.group='weapons';st.fit='stl';st.fitTool='place';st.weaponMount='auto';st.mirror=true;st.sel=null;st.view='normal';syncHud();tutCam('iso');},
   done:()=>ship&&ship.fits.filter(f=>C.FITS[f.k].cat==='w').length>=4,auto:()=>{for(const [x,z] of [[.22,300],[.36,230],[.5,160]])tutTap(...tutDeck(TUT_HULL.L*x,z));}},
- tutPartStep({title:'格納庫を設ける',group:'air',cam:'bottom',text:'<b>格納庫</b>を選び、下から見る視点にしました。<b>船底の中央</b>をタップすると船内に収まります。続けて「腹面に発着口を開ける」を押すと、格納庫を船底まで下げてシールド式の発着口を開けます。航空隊の編成は「航空隊」タブで決めます。',
-  items:[{k:'hangar',room:[240,120,40],mirror:false,at:()=>tutBelly(TUT_HULL.L*.42,0)}],extra:{label:'腹面に発着口を開ける',show:()=>!!tutClosedHangar(),run:()=>tutOpenHangar()},after:()=>tutOpenHangar()}),
+ tutPartStep({title:'運用甲板を設ける',group:'air',cam:'bottom',text:'<b>運用甲板</b>を選び、下から見る視点にしました。<b>船底の中央</b>をタップすると船内に収まります。運用甲板の下面は滑走路で、発着口は上面か前後左右の面に開けます。続けて「腹面を切り抜いて発着口を開ける」を押すと、甲板の前の腹面を切り抜き、切り抜いた後ろの壁にシールド式の発着口を開けます。機体をしまう場所は「区画割」の格納区画、航空隊の編成は艦隊の画面で決めます。',
+  items:[{k:'hangar',room:[240,120,40],mirror:false,at:()=>tutBelly(TUT_HULL.L*.42,0)}],extra:{label:'腹面を切り抜いて発着口を開ける',show:()=>!!tutClosedHangar(),run:()=>tutOpenHangar()},after:()=>tutOpenHangar()}),
+ {title:'着艦補助のトラクター・ビーム',text:'「配置 → 武装」で<b>トラクター・ビーム投射機</b>を選んであります。<b>切り抜いた凹みの側面の壁</b>をタップしてください。左右対称なので 1 回で両側に付きます。戻ってくる機体を捉えて発着口へ導く、着艦補助の装備です。',
+  focus:['[data-group="weapons"]','[data-fit="trc"]'],
+  setup(){st.tab='mod';st.group='weapons';st.fit='trc';st.fitTool='place';st.weaponMount='auto';st.mirror=true;st.sel=null;st.view='normal';syncHud();tutCam('bottom');tutCamBay();},
+  done:()=>!!ship&&ship.fits.some(f=>f.k==='trc'),auto:()=>{/* from inside the cut, toward its starboard wall (found from the deck: the cut's own mark does not survive a reload) */const p=ship.parts.find(p=>p.k==='hangar'&&p.aviationSurfaces?.fore==='ray');if(p){const r=p.room||[p.d,p.d,p.d];tutTap([p.c[0]+r[0]/2+40,p.c[1],p.c[2]],[0,0,1]);}}},
  {title:'性能を確かめて完成',text:'ごく簡素なインペリアル級の完成です。「性能」タブと右の性能諸元で出力・加速・火力を確かめ、注意点は画面下の「点検」で確かめます。「公試に出る」でコルサント上空を操艦し、標的ブイへの射撃で砲塔の射界も確かめられます。艦名を付けて「設計図」から保存しましょう。次は装甲・トレンチ・航空隊や地上部隊の編成に挑戦できます。',
   focus:['#tabs [data-tab="spec"]','#btnMenu'],setup(){st.tab='spec';st.view='normal';st.sel=null;tutCam('iso');},done:()=>true,summary:true}
 ];

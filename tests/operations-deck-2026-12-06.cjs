@@ -25,14 +25,18 @@ test('the design\'s figures carry the decks\' floor area',()=>{const {s}=mk([100
 
 /* 2026-12-06 (user「しまうのは格納区画だけ、運用甲板は待機だけ」「格納区画と甲板がどれだけ接してるかで格納から待機の速度が変わる」) */
 const carrier=(deckX=300)=>{const s=C.newShip({L:600,W:200,H:120},'Deck and hangar zone');s.parts=[];s.fits=[];s.hatches=[];const yb=C.sectionBase(s.hull,deckX).ybot;C.placePart(s,'hangar',[deckX,yb+6,0],30,{room:[100,60,12]},false);
- const p=s.parts.find(q=>q.k==='hangar');assert.ok(C.setAviationSurfaceMode(s,p,'bottom','ray'));assert.ok(C.zoneSplit(s,1,0,330).ok);assert.ok(C.zoneSetKind(s,2,'hangar').ok);return {s,p};};
+ /* the mouth: the belly is cut out ahead of the deck and the deck's fore face opens into the cut (no opening is made on the lower face) */
+ const p=s.parts.find(q=>q.k==='hangar');s.solidCuts.push(C.normalizeSolidCut({id:s.nextId++,shape:'box',c:[deckX+50+30-.5,yb+2,0],s:[60,70,30],rotation:[0,0,0],mirror:false,structures:false}));assert.ok(C.setAviationSurfaceMode(s,p,'fore','ray'),'the fore face opens into the cut');assert.ok(C.zoneSplit(s,1,0,330).ok);assert.ok(C.zoneSetKind(s,2,'hangar').ok);return {s,p};};
 test('craft are stored in the hangar zones only: the deck itself has no capacity',()=>{
  const {s,p}=carrier();assert.equal(C.hangarCapacity(p),0,'the operations deck stores nothing');const rooms=C.zoneRooms(s).filter(r=>r.k==='hangar');assert.equal(rooms.length,1);assert.ok(C.hangarCapacity(rooms[0])>10);
  const S=C.computeStats(s);assert.ok(Math.abs(S.aviation.rawCapacity-C.hangarCapacity(rooms[0]))<1e-6,'the ship\'s capacity is the zone\'s');
  const bare=C.newShip({L:600,W:200,H:120},'Deck only');bare.parts=[];bare.fits=[];bare.hatches=[];C.placePart(bare,'hangar',[300,C.sectionBase(bare.hull,300).ybot+6,0],30,{room:[100,60,12]},false);assert.equal(C.computeStats(bare).aviation.rawCapacity,0,'a ship with decks and no hangar zone carries nothing');
 });
 test('the feed from storage to the deck follows the area over which the hangar zone lies against the deck',()=>{
- const {s,p}=carrier(),a=C.deckContact(s,p),S=C.computeStats(s);
+ /* 2026-12-06 expectation changed: the area is read after the figures' pass. The fixture's cut was 30 m wide by mistake (a cut's sizes are length, width, height);
+    with the 70 m wide cut really ahead of the deck, the area read before the pass (1,800 m²) and after it (1,791 m²) differ by the half metre the cut takes off the deck's fore end,
+    and the design's figure is the one after the pass. */
+ const {s,p}=carrier(),S=C.computeStats(s),a=C.deckContact(s,p);
  /* the deck is x 250..350; the zone is x > 330: the deck's last 20 m lies in it — top 20×60, two sides 20×12, the fore face 60×12 (the floor is the ship's skin): 2,400 m², sampled on the interior grid's cells */
  assert.ok(a>2400*.6&&a<2400*1.15,'about 2,400 m²: '+a);assert.ok(Math.abs(S.deckContactArea-a)<1e-6);assert.ok(Math.abs(S.deckFeed-a*C.K.launchOpen)<1e-9,'as through an open mouth of that area');
  const far=carrier(120),b=C.deckContact(far.s,far.p);assert.equal(b,0,'a deck that does not touch the zone gets nothing from it');assert.ok(C.computeStats(far.s).deckFeed===0);
@@ -46,4 +50,12 @@ test('in battle the craft go out from those standing ready, and the deck is fill
  const fed=run(8,.5,20);assert.ok(fed.launched>8+.5*20*.5&&fed.launched<=8+.5*20+1e-6,'with a feed of 0.5 craft/s more follow: '+fed.launched);
  const wide=run(40,0,20);assert.ok(Math.abs(wide.launched-40)<1e-6,'a floor that holds them all: all 40 at the mouth\'s rate');
  const old=C.fleetUnit('old','deck',{...prof(),...base,deckReady:undefined,deckFeed:undefined},0);old.order={...old.order,type:'hold',fire:false,launch:true};const b=C.fleetBattle([old],true);for(let t=0;t<20;t+=.25)C.fleetTick(b,.25,{collide:false});assert.ok(Math.abs(old.launched-40)<1e-6,'a profile without the figures launches as before');
+});
+
+test('no new opening on the deck\'s lower face; one an older design has stays and can be taken away',()=>{
+ const s=C.newShip({L:600,W:200,H:120},'Belly');s.parts=[];s.fits=[];s.hatches=[];const yb=C.sectionBase(s.hull,300).ybot;C.placePart(s,'hangar',[300,yb+6,0],30,{room:[100,60,12]},false);const p=s.parts.find(q=>q.k==='hangar');
+ assert.ok(C.aviationSurfaceContacts(s,p).find(q=>q.face==='bottom').contact,'the fixture\'s deck lies on the belly');assert.equal(C.setAviationSurfaceMode(s,p,'bottom','ray'),null);assert.equal(C.setAviationSurfaceMode(s,p,'bottom','open'),null);assert.equal(s.hatches.length,0);assert.notEqual(p.aviationSurfaces?.bottom,'ray');
+ const old=C.openBay(s,p,'bottom','ray');assert.ok(old&&s.hatches.length===1&&C.aviationHatchActive(s,old),'an older design\'s belly mouth still works');
+ const back=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));assert.equal(back.hatches.filter(h=>h.face==='bottom').length,1,'and survives saving');
+ C.setAviationSurfaceMode(s,p,'bottom','none');assert.equal(s.hatches.length,0,'it can be taken away');
 });
