@@ -53,3 +53,7 @@ test('the conversion is exported for a clipboard, and a mirrored pair of cut-cor
   for(const [yaw,corner] of [[0,.45],[23,.45],[-61,.3],[37,.2]]){const a={id:1,k:'gen',c:[50,20,30],d:50,room:[120,64,64],corner,yaw},b=C.mirrorPart(a,null),qa=C.reactorRoomCapsule(a),qb=C.reactorRoomCapsule(b);
     assert.equal(qa.d,qb.d,`d ${yaw} ${corner}`);assert.equal(qa.length,qb.length,`length ${yaw} ${corner}`);}
 });
+// re-check 2026-12-06: a reactor that names its machinery (reactor / machineryId) is converted as any other (the mirror test asks no ship)
+test('a box reactor that names its machinery is converted too', ()=>{
+  for(const extra of [{machineryId:7},{reactor:9}]){const q=C.reactorRoomCapsule({id:1,k:'gen',c:[0,0,0],d:50,room:[120,60,64],...extra});assert.ok(q&&q.room===undefined,JSON.stringify(extra));assert.equal(q.length,120);}
+});
