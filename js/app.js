@@ -5013,6 +5013,7 @@ function bind() {
   if (mq.addEventListener) mq.addEventListener('change', onMq); else mq.addListener(onMq);
 }
 function syncHud() {
+  if(typeof refreshZoneFill==='function')refreshZoneFill();/* 2026-12-06 the zone solids follow the view */
   // 1c The symmetry buttons say ON/OFF in words, not only by colour.
   for (const [id, on, name] of [['#chipMirror', !!st.mirror, '左右対称'], ['#chipVMirror', !!st.vmirror, '上下対称']]) { const b = $(id); if (!b) continue; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', `${name}: ${on ? 'ON' : 'OFF'}`); const s = b.querySelector?.('[data-symmetry-state]'); if (s) s.textContent = on ? 'ON' : 'OFF'; }
   $$('#viewSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === st.view)));
@@ -11480,8 +11481,18 @@ function zoneOverlayLines(){
   if(on){const u=(q.axis+1)%3,v=(q.axis+2)%3,P=(a,c)=>{const o=[0,0,0];o[q.axis]=q.at;o[u]=a;o[v]=c;return o;};ls.seg(P(b[u],b[v]),P(b[u+3],b[v+3]),col);ls.seg(P(b[u+3],b[v]),P(b[u],b[v+3]),col);}}
  return ls.out();
 }
+// 2026-12-06 (user「区画は内装構造物として確認でき、実際に詰められてるようにして」): in the see-through view,
+// every zone is drawn as the solid it is. The key is the design as last adopted, so a part placed or moved in a zone
+// shows as the hollow it takes once its figures are in.
+let zoneFillKey='';
+function zoneFillActive(){return !!ship&&st.view==='xray'&&fleet.mode==='design'&&!trial.on&&!voy.open;}
+function refreshZoneFill(force){
+ if(!view)return;const on=zoneFillActive(),key=on?JSON.stringify([ship.zones||null,st.zone.leaf,eng.adoptedGen,ship.parts.length]):'off';if(!force&&key===zoneFillKey)return;zoneFillKey=key;
+ let geo=null;if(on)try{geo=Gfx.meshZones(C.zoneSolids(ship),C.ZONE_KINDS,zoneActive()?st.zone.leaf:null);}catch(e){geo=null;}
+ view.upload('zoneCrew',geo?.crew||new Gfx.Geo(4));view.upload('zoneFill',geo?.other||new Gfx.Geo(4));requestDraw();
+}
 function refreshZoneOverlay(force){
- if(!view)return;const key=zoneActive()?JSON.stringify([ship.zones||null,st.zone.leaf,st.zone.cut,eng.adoptedGen]):'off';if(!force&&key===zoneOverlayKey)return;zoneOverlayKey=key;view.setLines('zones',zoneOverlayLines());requestDraw();
+ if(!view)return;refreshZoneFill(force);const key=zoneActive()?JSON.stringify([ship.zones||null,st.zone.leaf,st.zone.cut,eng.adoptedGen]):'off';if(!force&&key===zoneOverlayKey)return;zoneOverlayKey=key;view.setLines('zones',zoneOverlayLines());requestDraw();
 }
 function zoneMoveLive(id,at){
  beginDrag('仕切りを動かす');const r=C.zoneMove(ship,id,at);if(!r.ok)return null;
