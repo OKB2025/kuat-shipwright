@@ -4275,6 +4275,7 @@ root.KS_EN={
   "維持できません（釣り合う速度 {0}）": "Cannot be held (settles at {0})",
   "{0} 日（7日に不足）": "{0} days (short of 7)",
   "シールド収納での艦隊巡航速度（{0} km/s）を主機で維持できません。": "The main engines cannot hold the fleet cruise speed ({0} km/s) with the shield stowed.",
+  "ハイパーマターが7日間の巡航（シールド収納・{0} km/s）に足りません：今の貯蔵で {1} 日。": "Not enough hypermatter for a 7-day cruise (shield stowed, {0} km/s): the present store lasts {1} days.",
   "ハイパーマターが7日間の巡航（シールド収納・{0} km/s）に足りません：必要 {1} m³、今の貯蔵で {2} 日。": "Not enough hypermatter for a 7-day cruise (shield stowed, {0} km/s): {1} m³ needed, the present store lasts {2} days.",
   "熱源：{0}": "Heat sources: {0}",
   "残熱 {0}": "Residual heat {0}",

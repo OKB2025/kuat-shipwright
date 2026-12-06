@@ -16859,7 +16859,7 @@ function wakeLimitAccel(massKg){return WAKE_RESISTANCE.referenceLimitMps2*wakeSc
 function wakeHalfSpeed(massKg){return WAKE_RESISTANCE.referenceReachM*wakeScale(massKg)/WAKE_RESISTANCE.tauS;}
 function wakeResistanceAccel(massKg,speedMps){const v=Math.abs(speedMps),h=wakeHalfSpeed(massKg);return v===Infinity&&h>0?wakeLimitAccel(massKg)/* the limit */:Number.isFinite(v)&&v>0&&h>0?wakeLimitAccel(massKg)*v/(v+h):0;}
 // The resistance (m/s2) on a ship of that mass at that speed, by the state of its shield.
-function motionResistanceAccel(massKg,speedMps,stowed){const v=Math.abs(speedMps);return stowed?wakeResistanceAccel(massKg,v):Number.isFinite(v)?motionResistanceRate(massKg)*v:0;}
+function motionResistanceAccel(massKg,speedMps,stowed){const v=Math.abs(speedMps);if(stowed)return wakeResistanceAccel(massKg,v);const k=motionResistanceRate(massKg);return v>0&&k>0?k*v:0;/* an endless speed is its limit in both states (stowed: the wake's limit; deployed: endless), a number that is not one is 0 */}
 // The speed a constant thrust acceleration settles at. Stowed, a thrust at or above the wake's limit has none (Infinity).
 function wakeEquilibriumSpeed(massKg,thrustAccelMps2){const a=thrustAccelMps2,lim=wakeLimitAccel(massKg);if(!(a>0)||!(lim>0))return 0;return a>=lim?Infinity:wakeHalfSpeed(massKg)*a/(lim-a);}
 function motionEquilibriumSpeed(massKg,thrustAccelMps2,stowed){if(stowed)return wakeEquilibriumSpeed(massKg,thrustAccelMps2);const k=motionResistanceRate(massKg);return thrustAccelMps2>0&&k>0?thrustAccelMps2/k:0;}
@@ -16872,6 +16872,7 @@ function relativisticVelocityStep(velocity,acceleration,dt){
  const c=HYPERMATTER.c,fin=u=>[0,1,2].map(i=>Number.isFinite(u?.[i])?u[i]:0)/* a number that is not one moves nothing */,v=fin(velocity),a=fin(acceleration),t=Number.isFinite(dt)&&dt>0?dt:0,v2=v[0]*v[0]+v[1]*v[1]+v[2]*v[2];
  if(!(v2<c*c))return v.map(x=>x*(1-1e-12)*c/Math.sqrt(v2));
  const gamma=1/Math.sqrt(1-v2/(c*c)),w=[0,1,2].map(i=>gamma*v[i]+(a[i]||0)*t),w2=w[0]*w[0]+w[1]*w[1]+w[2]*w[2],k=1/Math.sqrt(1+w2/(c*c));
+ if(!Number.isFinite(w2)){/* a push too large for the numbers: just under c along it, not a stop (physics re-review 2026-12-06) */const m=Math.max(...w.map(Math.abs)),u=m===Infinity?w.map(x=>Math.abs(x)===Infinity?Math.sign(x):0):w.map(x=>x/m),l=Math.hypot(...u);return u.map(x=>x*(1-1e-12)*c/l);}
  return w.map(x=>x*k);
 }
 // What the 7-day cruise asks of the tank: the fuel energy of 168 h at the cruise load, the volume and mass that holds at
@@ -22400,19 +22401,21 @@ function heatNetwork(ship,S){
  // 2026-12-05 (user spec「通常空間航行・交戦・燃料の式」§4): the design condition is 168 hours at the fleet cruise speed with
  // the shield stowed. The thrust that holds that speed against the wake resistance is found on the same plant (services and
  // cooling on, shield and guns drawing nothing); what the reactors then generate, with their conversion loss, is the fuel use.
- let wakeCruise=null;
+ let wakeCruise=null,wakeCruiseError=null;
  {const key='\u0000wakeCruise',X={mode:'cruise',eng:1,sh:0,wpn:0,sw:0},massKg=profile?.massKg,v=WAKE_RESISTANCE.cruiseSpeedMps,need=wakeResistanceAccel(massKg,v);
-  if(Number.isFinite(massKg)&&massKg>0&&rs.length&&(profile.engines?.length||profile.cores?.length))try{
+  if(Number.isFinite(massKg)&&massKg>0&&rs.length&&(profile.engines?.length||profile.cores?.length)&&!isCraft(ship)/* ships only: a craft is carried, it does not cruise for a week (the figures carry no craft mark of their own; regression review 2026-12-06) */)try{
    W[key]=heatWaste(heatLoads(g,X,swIn));for(const x of src)x.rated[key]=0;
    let thrustN=null;const at=eng=>{X.eng=eng;const r=solvePreset(key,X);thrustN=Number.isFinite(r.actualThrustN)?r.actualThrustN:null;return Math.max(0,r.actualAccelMps2||0);/* physics review 2026-12-06: the spec's own words — the holding thrust M·a(wake) goes through the propulsion model as it is, not through the fleet battle's acceleration scale (which made the engines' power 500 times this) */},full=at(1);let eng=1,got=full;
-   if(full>need){eng=need/full;got=at(eng);for(let i=0;i<2&&Math.abs(got-need)>need*1e-4&&got>0;i++){eng=clamp(eng*need/got,0,1);got=at(eng);}
-    // the converters' input at this load, then the same thrust once more with it
-    const used=heatSolve(src.map(x=>x.rated[key]||0),dis.map(d=>d.cap),heatLinks).used;coolingLoad[key]=dis.map((d,j)=>d.power>0?converterPowerW(d.k,used[j],wingK):0);got=at(eng);if(got>0&&Math.abs(got-need)>need*1e-4){eng=clamp(eng*need/got,0,1);got=at(eng);}}
-   const fuel=fuelPresets[key],holds=full>need&&got>=need*(1-1e-3),P=presetPower[key];
-   wakeCruise={speedMps:v,hours:WAKE_RESISTANCE.cruiseHours,massKg,resistanceMps2:need,forceN:massKg*need,thrustN/* what the engines push with in this solve */,throttle:eng,accelerationMps2:got,holds,equilibriumSpeedMps:holds?v:wakeEquilibriumSpeed(massKg,Math.min(full,got))/* what the plant reaches with its cooling on */,generatedElectricalW:fuel.generatedElectricalW,fuelPowerW:fuel.fuelPowerW,enginesW:P.enginesW,fixedW:P.fixedW,coolingW:P.coolingW};
-  }catch(e){wakeCruise=null;/* the cruise figure never takes the heat figures with it */}finally{delete W[key];delete fuelPresets[key];delete presetPower[key];delete coolingLoad[key];for(const x of src)delete x.rated[key];}}
+   // the throttle that gives the holding thrust; an engine that cannot give it stays at full (physics re-review 2026-12-06: until it has settled, with a limit)
+   const tune=()=>{for(let i=0;i<4&&got>0&&Math.abs(got-need)>need*1e-4;i++){const next=clamp(eng*need/got,0,1);if(next===eng)break;eng=next;got=at(eng);}};
+   // the converters' input at this load, then the same thrust once more with it — also for a plant that cannot hold the speed, so what it reaches is with its cooling on
+   const cool=()=>{const used=heatSolve(src.map(x=>x.rated[key]||0),dis.map(d=>d.cap),heatLinks).used;coolingLoad[key]=dis.map((d,j)=>d.power>0?converterPowerW(d.k,used[j],wingK):0);got=at(eng);if(full>need)tune();};
+   if(full>need){eng=need/full;got=at(eng);tune();}cool();cool();
+   const fuel=fuelPresets[key],holds=got>=need*(1-1e-3),P=presetPower[key];
+   wakeCruise={speedMps:v,hours:WAKE_RESISTANCE.cruiseHours,massKg,resistanceMps2:need,forceN:massKg*need,thrustN/* what the engines push with in this solve */,throttle:eng,accelerationMps2:got,holds,equilibriumSpeedMps:holds?v:wakeEquilibriumSpeed(massKg,got)/* what the plant reaches at full, with its cooling on */,generatedElectricalW:fuel.generatedElectricalW,fuelPowerW:fuel.fuelPowerW,enginesW:P.enginesW,fixedW:P.fixedW,coolingW:P.coolingW};
+  }catch(e){wakeCruise=null;wakeCruiseError=String(e?.message||e);/* the cruise figure never takes the heat figures with it; why it is missing stays readable */}finally{delete W[key];delete fuelPresets[key];delete presetPower[key];delete coolingLoad[key];for(const x of src)delete x.rated[key];}}
  for(const s of src){s.size=Math.max(...HEAT_SIZING.map(pr=>s.rated[pr]||0));s.store=0;}
- return {src,dis,links,waste:W,g,massKg:heatMassT(S)*1000,capacityJ:heatMassT(S)*1000*HEAT.qAllowJPerKg,fuelPresets,presetPower,wingPowerK:wingK,wakeCruise};
+ return {src,dis,links,waste:W,g,massKg:heatMassT(S)*1000,capacityJ:heatMassT(S)*1000*HEAT.qAllowJPerKg,fuelPresets,presetPower,wingPowerK:wingK,wakeCruise,wakeCruiseError};
 }
 // The network at a load preset, in steady state: what each source makes, what its paths and dissipators take,
 // what it stores (and how soon its output is limited), the margin and the low-emission endurance (how long
@@ -22451,7 +22454,7 @@ function heatStats(ship,S){
  // Converter input is charged from the heat actually converted (combat preset), not from the rating.
  S.draw=S.draw||{};const baseHotel=Math.max(0,(S.draw.hotel||0)-(S.dissipatorPower||0));S.draw.hotel=baseHotel;S.dissipatorPower=0;S.dissipatorRatedPower=rated;
  let net;try{net=heatNetwork(ship,S);}catch(e){S.draw.dissipators=0;S.heat=null;return S;}
- const converterW=net.presetPower?.combat?.coolingW||0;S.draw.hotel=baseHotel+converterW;S.draw.dissipators=converterW;S.dissipatorPower=converterW;S.fuel=fuelProfileFromStats(S);S.fuelPresets=net.fuelPresets;S.wakeCruise=wakeCruiseFuel(S.fuel,net.wakeCruise);if(S.wakeCruise&&S.warnings&&!S.craft){const w=S.wakeCruise,kms=Math.round(w.speedMps/1000);/* 2026-12-05 shown and warned, not required: the design can still be saved and used (user) */if(!w.holds)S.warnings.push({lv:'warn',code:'cruise-thrust',text:`シールド収納での艦隊巡航速度（${kms} km/s）を主機で維持できません。`});else if(w.enough===false)S.warnings.push({lv:'warn',code:'cruise-fuel',text:`ハイパーマターが7日間の巡航（シールド収納・${kms} km/s）に足りません：必要 ${Math.ceil(w.needFuelM3).toLocaleString('ja-JP')} m³、今の貯蔵で ${w.enduranceDays>=1?w.enduranceDays.toFixed(1):w.enduranceDays.toFixed(2)} 日。`});}S.fuelHours=(net.fuelPresets?.cruise?.enduranceSeconds??0)/3600;S.fuelHoursBasis='actual-reactor-generation-and-conversion-loss';
+ const converterW=net.presetPower?.combat?.coolingW||0;S.draw.hotel=baseHotel+converterW;S.draw.dissipators=converterW;S.dissipatorPower=converterW;S.fuel=fuelProfileFromStats(S);S.fuelPresets=net.fuelPresets;S.wakeCruise=wakeCruiseFuel(S.fuel,net.wakeCruise);if(net.wakeCruiseError)S.wakeCruiseError=net.wakeCruiseError;if(S.wakeCruise&&S.warnings){const w=S.wakeCruise,kms=Math.round(w.speedMps/1000);/* 2026-12-05 shown and warned, not required: the design can still be saved and used (user) */if(!w.holds)S.warnings.push({lv:'warn',code:'cruise-thrust',text:`シールド収納での艦隊巡航速度（${kms} km/s）を主機で維持できません。`});else if(w.enough===false)S.warnings.push({lv:'warn',code:'cruise-fuel',text:`ハイパーマターが7日間の巡航（シールド収納・${kms} km/s）に足りません：${Number.isFinite(w.needFuelM3)?`必要 ${Math.ceil(w.needFuelM3).toLocaleString('ja-JP')} m³、`:''}今の貯蔵で ${w.enduranceDays>=1?w.enduranceDays.toFixed(1):w.enduranceDays.toFixed(2)} 日。`,targets:[{tab:'mod',group:PARTS.fuel.group,part:'fuel'}]/* as the missing-tank warning: the list opens the tank */});}S.fuelHours=(net.fuelPresets?.cruise?.enduranceSeconds??0)/3600;S.fuelHoursBasis='actual-reactor-generation-and-conversion-loss';
  // v25 each preset with the S-foils deployed (as modelled) and stowed, and the band signatures of what is actually shed (SENS-001)
  const hasFoil=net.dis.some(d=>d.fo>=0),capS=net.dis.map(d=>d.cap*(d.fo>=0?d.cs:1)),sig=(e,stow)=>{const b=emitBands(net.dis,e.flow.used,stow?net.dis.map(()=>0):null);return {nu:b.nu,ir:b.ir,em:b.em};};
  const presets={};for(const pr in HEAT_PRESETS){if(HEAT_PRESETS[pr].hidden)continue;const e=heatEvaluate(net,pr),pw=net.presetPower?.[pr]||{},stored=e.stored>e.gen*1e-6?e.stored:0,need=converterShortfall(stored,pw);presets[pr]={name:HEAT_PRESETS[pr].name,gen:e.gen,out:e.out,cap:e.cap,used:e.used,margin:e.margin,stored:e.stored,capacityJ:e.capacityJ,limitSeconds:e.limitSeconds,endurance:e.endurance,

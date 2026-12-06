@@ -3031,9 +3031,9 @@ function capsuleLengthMax(len) { return Math.max(len, Math.min(C.DESIGN_LIMITS.p
 // 2026-12-05 (user spec「通常空間航行・交戦・燃料の式」§4): the design condition, 7 days at the fleet cruise speed with the
 // shield stowed — the thrust that holds the speed, the fuel 7 days take and the days the present tank gives.
 function wakeCruiseRows(S) {
-  const w = S?.wakeCruise; if (!w || S.craft) return []; // ships only: a craft is carried, it does not cruise for a week
+  const w = S?.wakeCruise; if (!w) return []; // ships only: Core gives a craft no cruise figure
   const days = v => !Number.isFinite(v) ? '—' : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2), kms = Math.round(w.speedMps / 1000);
-  return [[`巡航の維持推力（シールド収納・${kms} km/s）`, w.holds ? `${sci(w.forceN)} N（主機の入力の ${+(w.throttle * 100).toPrecision(2)}%）` : `維持できません（釣り合う速度 ${Number.isFinite(w.equilibriumSpeedMps) ? (w.equilibriumSpeedMps / 1000).toFixed(1) + ' km/s' : '—'}）`],
+  return [[`巡航の維持推力（シールド収納・${kms} km/s）`, w.holds ? `${sci(w.forceN)} N（主機の入力の ${w.throttle * 100 < 1e-4 ? '<0.0001' : +(w.throttle * 100).toPrecision(2)}%）` : `維持できません（釣り合う速度 ${Number.isFinite(w.equilibriumSpeedMps) ? (w.equilibriumSpeedMps / 1000).toFixed(1) + ' km/s' : '—'}）`],
     ['7日間の巡航に必要なハイパーマター', w.needFuelM3 == null ? '—' : `${ja(w.needFuelM3)} m³（${fMass(w.needFuelKg / 1000)}）`],
     ['今の貯蔵での巡航日数', w.enduranceDays == null ? '—' : `${days(w.enduranceDays)} 日${w.enough ? '分' : '（7日に不足）'}`]];
 }
