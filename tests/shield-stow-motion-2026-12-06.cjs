@@ -161,8 +161,14 @@ test('physics review 2026-12-06 (stage 2b): a wrecked gun does not charge; a ful
  const u=[...w.units.values()][0],M=u.p.modules,guns=C.gunChargeSignatureW(u);assert.ok(guns>0);
  const wrecked={...u,mods:M.map((m,i)=>m.k==='weapon'?0:(u.mods?.[i]??1))};assert.equal(C.gunChargeSignatureW(wrecked),0,'every gun wrecked: nothing charges');
  const half={...u,mods:M.map((m,i)=>m.k==='weapon'?.5:(u.mods?.[i]??1))};assert.ok(Math.abs(C.gunChargeSignatureW(half)-guns/2)<=guns*1e-9,'half-damaged guns show half');
- /* a profile with the shield plant's rating, nothing granted to the shield this second (a full field at rest draws nothing): the field shows the rating, not 0 */
- const open={...u,stowed:undefined,stowMode:'deploy'},rated=7e20,q={...open,p:{...u.p,shieldDissipationW:rated},propulsion:{...(u.propulsion||{}),power:{granted:{}}}};
- assert.ok(M.some(m=>m.k==='shield'),'the fixture has a shield generator');assert.ok(!C.shieldStowed(q));const f=C.shieldFieldSignatureW(q);assert.ok(f>0&&f<=rated*(1+1e-12),'shows '+f);
- const dead={...q,mods:M.map((m,i)=>m.k==='shield'?0:1)};assert.equal(C.shieldFieldSignatureW(dead),0,'generators wrecked: no field shows');
+ /* the field: the shield plant's rated input (grid.Ds), by generator — whole when undamaged, in proportion when damaged, nothing when the generators are wrecked.
+    Nothing granted to the shield this second (a full field at rest) changes nothing, and neither does a shieldDissipationW on the profile (second physics review: one definition). */
+ const sh=M.map((m,i)=>i).filter(i=>M[i].k==='shield'),Ds=u.p.grid.Ds,open={...u,stowed:undefined,order:{...u.order,stow:'deploy'}};assert.ok(sh.length>0&&Ds>0,'the fixture has shield generators and a rated input');assert.ok(!C.shieldStowed(open));
+ const f=C.shieldFieldSignatureW(open);assert.ok(Math.abs(f-Ds*C.SHIELD_STOW.fieldEm)<=Ds*1e-9,`undamaged and powered it shows the rated input: ${f} against ${Ds}`);
+ assert.equal(C.shieldFieldSignatureW({...open,propulsion:{...(u.propulsion||{}),power:{granted:{}}}}),f,'at rest, drawing nothing: the same');
+ assert.equal(C.shieldFieldSignatureW({...open,p:{...u.p,shieldDissipationW:184034}}),f,'a dissipation rating on the profile does not change it');
+ const halfF=C.shieldFieldSignatureW({...open,mods:M.map((m,i)=>m.k==='shield'?.5:1)});assert.ok(Math.abs(halfF-f/2)<=f*1e-9,'generators half damaged: half');
+ assert.equal(C.shieldFieldSignatureW({...open,mods:M.map((m,i)=>m.k==='shield'?0:1)}),0,'generators wrecked: no field shows');
+ /* a flown ship carries no old judgment */
+ u.readied=true;u.manual=true;R.tick(w,.25);assert.ok(!u.readied,'manual: the flag is cleared');
 });

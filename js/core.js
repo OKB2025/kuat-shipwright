@@ -16923,11 +16923,12 @@ function stowedTurnSpeed(u,speed,k,cosErr,fixed){if(fixed||!shieldStowed(u)||!(k
    Craft, ships out of action and stowed fields add nothing. */
 function shieldFieldSignatureW(u){
  if(!u?.p||craftUnit(u)||u.dead||u.out||shieldStowed(u)||!(u.shieldMax>0||u.p.shield>0))return 0;
- /* physics review 2026-12-06: the rating that is able to work — each generator's rated processing power × its damage × whether power reaches it. Not what it is drawing this
-    second (shieldDissipationRate): a full field at rest draws nothing, and would not show at all. A profile without the rating shows its shield plant's rated input (grid.Ds). */
- const rated=u.p.shieldDissipationW,M=u.p.modules||[],rows=M.map((m,i)=>({m,i})).filter(({m})=>m.k==='shield');let W=0;
- if(Number.isFinite(rated)&&rows.length){const weights=rows.reduce((n,{m})=>n+Math.max(0,m.share??m.size??1),0);for(const {m,i} of rows){const share=Math.max(0,m.share??m.size??1)/Math.max(1e-30,weights),limit=Number.isFinite(m.shieldDissipationW)?Math.max(0,m.shieldDissipationW):Math.max(0,rated)*share;W+=limit*clamp(u.mods?.[i]??1,0,1)*powerFactor(u,'shield',i);}W=Math.min(Math.max(0,rated),W);}
- else W=Math.max(0,Number.isFinite(rated)?rated:(u.p.grid?.Ds||0))*powerFactor(u,'shield');
+ /* physics reviews 2026-12-06: one definition for every design — the shield plant's rated input (grid.Ds, W), each generator's share of it × its damage × whether power
+    reaches it. Not what it draws this second (a full field at rest draws nothing and would not show), and not shieldDissipationW (how fast the transient store empties:
+    another quantity, some twenty orders smaller on the Mandator II reference). A profile without generator modules shows Ds × whether the shield bus has power. */
+ const Ds=Math.max(0,u.p.grid?.Ds||0),M=u.p.modules||[],rows=M.map((m,i)=>({m,i})).filter(({m})=>m.k==='shield');let W=0;
+ if(rows.length){const weights=rows.reduce((n,{m})=>n+Math.max(0,m.share??m.size??1),0);for(const {m,i} of rows)W+=Ds*Math.max(0,m.share??m.size??1)/Math.max(1e-30,weights)*clamp(u.mods?.[i]??1,0,1)*powerFactor(u,'shield',i);W=Math.min(Ds,W);}
+ else W=Ds*powerFactor(u,'shield');
  return W*SHIELD_STOW.fieldEm;
 }
 function gunChargeSignatureW(u){if(!u?.p||craftUnit(u)||u.dead||u.out||u.order?.fire===false)return 0;const M=u.p.modules||[];let W=0;for(let i=0;i<M.length;i++){const m=M[i];if(m.k==='weapon'&&m.weaponPowerW>0)W+=m.weaponPowerW*clamp(u.mods?.[i]??1,0,1)*powerFactor(u,'weapon',i);/* physics review 2026-12-06: a gun's damage is u.mods[i] (a module has no "dead"); a wrecked gun does not charge */}return W*SHIELD_STOW.gunEm;}
@@ -27721,7 +27722,7 @@ function step(w, dt, maxN = 4000) {
 function tick(w, dt) {
  if(w.result){resultBeamTail(w,dt);return;}
  const navigationTime=w.time;w.time += dt;
- for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));u.hyperTowKg=hyperTowMassKg(w,u);if(!u.manual&&u.sys!=null){const det=stowDetected(w,u);C.shieldStowUpdate(u,det);if(det)u.readied=true;else delete u.readied;}else if(u.sys==null)delete u.readied;/* 2026-12-06 every ship, every tick — a ship lying still in a quiet system is stowed too (its field would show: unitSig) */}/* v27 a tower's charge covers the hull it tows */
+ for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));u.hyperTowKg=hyperTowMassKg(w,u);if(!u.manual&&u.sys!=null){const det=stowDetected(w,u);C.shieldStowUpdate(u,det);if(det)u.readied=true;else delete u.readied;}else delete u.readied;/* a flown ship (the trial decides its state) or one between systems carries no old judgment (reviews 2026-12-06) *//* 2026-12-06 every ship, every tick — a ship lying still in a quiet system is stowed too (its field would show: unitSig) */}/* v27 a tower's charge covers the hull it tows */
  for (const g of w.groups.values()) {
   const towed=towedIn(w,g),powerLost=g.units.some(id=>{const u=w.units.get(id);return alive(u)&&u.powerLossDisabled&&!towed.has(id);});
   if(powerLost){abortGroupHyperspaceBurst(w,g);if(cancelJump(w,g.id)){g.waitJump=null;g.craftWait=null;g.sidestep=null;}}
