@@ -86,7 +86,7 @@ test('the see-through view draws the zones that are not crew zones opaque and th
  assert.match(gfx,/this\.drawMesh\('zoneCrew', m, 0\.16, 0\.55\);this\.drawMesh\('zonePick', m, 0\.42, 0\.55\);\n\s*this\.drawRays\(m, \['hatchRay'\], 0\.8\);/,'the crew zone while blending is on, before the ray shields');
  assert.equal((gfx.match(/drawMesh\('zoneFill'/g)||[]).length,1);assert.match(gfx,/rasterMesh\(this\.meshes\.zoneFill\?\.geo,'zoneFill',1,null\)/);
  assert.match(app,/function zoneFillActive\(\)\{return !!ship&&st\.view==='xray'&&fleet\.mode==='design'&&!trial\.on&&!voy\.open;\}/);
- /* 2026-12-06 expectation changed: the picture now takes the solids brought onto the hull (zoneSolidsFitted; user「普通に船体に合わせて」). The cells themselves (zoneSolids) and every volume test above are unchanged. */assert.match(app,/fitted=C\.zoneSolidsFitted\(ship,12\);/);/* and later the same day: wrapped in its own try so a failed fitting still shows the cells (review) *//* 2026-12-06 expectation changed again (user「内装区画動かす時の再計算で区画が一度段差になってる」): while a new picture is worked out the last finished one of the design stays (zoneLastFitted); the cells only before the first one or after a failure */assert.match(app,/Gfx\.meshZones\(fitted\|\|\(!broke&&zoneLastFitted\)\|\|C\.zoneSolids\(ship\),C\.ZONE_KINDS,zoneActive\(\)\?st\.zone\.leaf:null\)/);assert.match(app,/if\(fitted\)\{zoneLastFitted=fitted;zoneLastShip=ship;\}else if\(zoneLastShip!==ship\)zoneLastFitted=null;/);assert.match(app,/view\.upload\('zonePick',geo\?\.pick\|\|new Gfx\.Geo\(4\)\)/);
+ /* 2026-12-06 expectation changed: the picture now takes the solids brought onto the hull (zoneSolidsFitted; user「普通に船体に合わせて」). The cells themselves (zoneSolids) and every volume test above are unchanged. */assert.match(app,/fitted=C\.zoneSolidsFitted\(ship,12\);/);/* and later the same day: wrapped in its own try so a failed fitting still shows the cells (review) *//* 2026-12-06 expectation changed again (user「内装区画動かす時の再計算で区画が一度段差になってる」): while a new picture is worked out the last finished one of the design stays (zoneLastFitted); the cells only before the first one or after a failure */assert.match(app,/Gfx\.meshZones\(fitted\|\|\(!broke&&zoneLastFitted\)\|\|C\.zoneSolids\(ship\),C\.ZONE_KINDS,zoneActive\(\)\?st\.zone\.leaf:null\)/);assert.match(app,/if\(fitted&&fitted\[0\]\?\.fitted\)\{zoneLastFitted=fitted;zoneLastShip=ship;zoneLastShape=zoneShape;\}else if\(zoneLastShip!==ship\|\|zoneLastShape!==zoneShape\)zoneLastFitted=null;/,'kept only for the same design with the same zones and kinds (a split, merge or new kind shows the cells until its picture is done)');assert.match(app,/view\.upload\('zonePick',geo\?\.pick\|\|new Gfx\.Geo\(4\)\)/);
 });
 
 // 2026-12-06 user (of the picture)「何故区画がこんな段差になってるのか。普通に船体に合わせて」, then「角を『いちばん近い外板』へ寄せる方法ではなく、外板をそのまま区画の外壁に使えばいい」.
@@ -161,4 +161,17 @@ test('the editor\'s picture follows the hull copy it was made from: cells until 
 test('slices give the same picture as one go on a ship of several structures',()=>{
  const mk=()=>{const s=C.newShip({L:240,W:160,H:160,assembly:true},'Zone skin, slices');s.parts=[];s.fits=[];C.placePart(s,'struct',[90,70,0],[100,60,60],{form:'box'},false);C.placePart(s,'struct',[160,70,0],[80,40,40],{form:'box'},false);C.placePart(s,'struct',[100,110,0],[40,30,30],{form:'box'},false);C.zoneSplit(s,1,0,120);return s;};
  const whole=C.zoneSolidsFitted(mk()),t=mk();let r,n=0;while(!(r=C.zoneSolidsFitted(t,-1))&&n++<1e6);/* a negative budget stops at every second time check, so the going-on is passed on any machine */assert.ok(n>3,'it stopped between slices: '+n);r.forEach((z,i)=>assert.deepEqual(Array.from(z.tris),Array.from(whole[i].tris)));
+});
+
+// regression review 2026-12-06 (of the subtraction): the first zone's parts were skipped (the job's part counter started unset), and the tests only had a part in the
+// second zone. A part in the first zone and in an undivided design must close its hollow, and a picture made one step at a time must equal one made at once.
+test('a part in the first zone and in an undivided design: the hollow closes, and step by step equals one go',()=>{
+ const vol=T=>{let V=0;for(let i=0;i<T.length;i+=9)V+=C.dot([T[i],T[i+1],T[i+2]],C.cross([T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]));return V/6;};
+ for(const split of [false,true]){
+  const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone first fixture');s.parts=[];s.nextId=1;if(split)C.zoneSplit(s,1,0,150);const hs=C.habitationSpace(s);s.parts.push({id:s.nextId++,k:'cargo',c:[80,(hs.b[1]+hs.b[4])/2,0],d:20,room:[30,16,20],corner:0,autoFit:false});return s;};
+  const s=mk(),fit=C.zoneSolidsFitted(s),first=fit[0],empty=(()=>{const t=mk();t.parts=[];return C.zoneSolidsFitted(t)[0];})();
+  assert.ok(C.zoneMeasure(s).rows[0].region[3]>=80,'the part stands in the first zone');
+  const dropped=vol(empty.tris)-vol(first.tris);assert.ok(Math.abs(dropped-9600)<9600*.1,`${split?'split':'undivided'}: the first zone's picture loses the part's 9,600 m³: ${dropped}`);
+  const t=mk();let r=null,n=0;while(!(r=C.zoneSolidsFitted(t,-1))&&n<1e6)n++;assert.ok(n>2,'it took several steps: '+n);r.forEach((z,i)=>assert.deepEqual(Array.from(z.tris),Array.from(fit[i].tris),'step by step equals one go'));
+ }
 });
