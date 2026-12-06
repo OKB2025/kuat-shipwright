@@ -50,3 +50,19 @@ test('a picture stopped at different places after a structure edit equals one ma
   s.parts.find(p=>p.id===6).c=[245,32,-28];let r=C.zoneSolidsFitted(s,budget),n=0;while(!r&&n++<100000)r=C.zoneSolidsFitted(s,budget,{sameDesign:true});
   const w=fit(fresh(s));assert.equal(r.length,w.length);r.forEach((z,i)=>assert.deepEqual([...z.tris],[...w[i].tris],'budget '+budget));}
 });
+// physics review 2026-12-06 (items 2 and 3): several structures (two overlapping, one apart) moved, added, deleted and switched to exterior, with the
+// kept plates really copied; and a surface hatch whose opening width depends on the plates it meets, with a structure moved into its bay.
+test('several structures: moves copy kept plates; adds, deletes and an exterior switch equal a fresh computation',()=>{
+ const s=mk();s.parts.push({id:4,k:'struct',form:'box',c:[170,95,0],s:[40,20,30]},{id:6,k:'struct',form:'box',c:[40,30,-30],s:[40,20,20]});s.nextId=7;fit(s);
+ s.parts.find(p=>p.id===6).c=[45,30,-28];same(s,fresh(s));assert.ok(C.zoneReuseState(s).skin.copied>0,'kept plates were copied');
+ s.parts.find(p=>p.id===4).c=[172,95,2];same(s,fresh(s));assert.ok(C.zoneReuseState(s).skin.copied>0);
+ s.parts=[...s.parts,{id:7,k:'struct',form:'box',c:[260,40,30],s:[20,20,20]}];s.nextId=8;same(s,fresh(s));
+ s.parts=s.parts.filter(p=>p.id!==4);same(s,fresh(s));
+ s.parts=s.parts.map(p=>p.id===6?{...p,exterior:true}:p);same(s,fresh(s));
+});
+test('a surface hatch: a structure moved in or out of its bay is not served from the kept skin',()=>{
+ const s=mk();s.parts.push({id:5,k:'hangar',c:[60,60,0],room:[40,20,20],airRole:'mixed'},{id:6,k:'struct',form:'box',c:[60,40,40],s:[16,16,16]});
+ s.hatches=[{id:8,k:'open',bay:5,portal:true,surface:true,face:'top',n:[0,1,0],a:[48,80,0],b:[72,80,0],w:12,open:1,aperture:.85}];s.nextId=9;fit(s);
+ s.parts.find(p=>p.id===6).c=[60,60,8];same(s,fresh(s));
+ s.parts.find(p=>p.id===6).c=[60,40,40];same(s,fresh(s));
+});
