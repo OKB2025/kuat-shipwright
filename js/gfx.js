@@ -2391,7 +2391,7 @@ function meshHull(ship){
 }
 function roomMesh(ship,p,g,col){
   if(p.placement?.pendingGeometry||p.placement?.validationFailed){triangleMesh(g,C.structTriangles(C.roomShape(p)),col,36);return;}
-  let T=p._clip?.tris||C.structTriangles(C.roomShape(p));for(const h of ship.hatches.filter(h=>h.bay===p.id)){const b=C.openingBounds(ship,h);if(b)T=C.subtractBoxMesh(T,b);}
+  let T=p._clip?.tris||C.structTriangles(C.roomShape(p));const T0=T;for(const h of ship.hatches.filter(h=>h.bay===p.id)){const b=C.openingBounds(ship,h);if(b)T=C.subtractBoxMesh(T,b);}
   let front=T,back=T;
   if(ship.hatches.some(h=>h.bay===p.id&&h.hullOwner)){
     // The clipped room and its owning hull share aperture walls. Retain the
@@ -2407,25 +2407,33 @@ function roomMesh(ship,p,g,col){
   // the inward faces that lie on the deck's own lower face take the runway's colour, and lines run along the way craft go out.
   const wall=[],floor=[],{fr,c,h}=run;for(let i=0;i<rev.length;i+=9){const at=[0,1,2].map(k=>(rev[i+k]+rev[i+3+k]+rev[i+6+k])/3),e=[rev[i+3]-rev[i],rev[i+4]-rev[i+1],rev[i+5]-rev[i+2]],f=[rev[i+6]-rev[i],rev[i+7]-rev[i+1],rev[i+8]-rev[i+2]],n=C.norm(C.cross(e,f)),low=C.dot(C.sub(at,c),fr.up)<-h[1]+Math.max(.05,h[1]*.02)&&C.dot(n,fr.up)>.9;const to=low?floor:wall;for(let j=0;j<9;j++)to.push(rev[i+j]);}
   triangleMesh(g,Float32Array.from(wall),col.map(v=>Math.round(v*.52)),36);triangleMesh(g,Float32Array.from(floor),RUNWAY_FLOOR,36);
-  for(const q of run.lines){g.room(4);const b=g.n;for(const v of q.p)g.v(v[0],v[1],v[2],fr.up[0],fr.up[1],fr.up[2],RUNWAY_UV[0],RUNWAY_UV[1],q.col,255);g.tri(b,b+1,b+2);g.tri(b,b+2,b+3);}
+  // The paint lies just over the floor, cut to the floor that is really there (the room as the hull and the cuts leave it): each floor triangle is
+  // drawn again in the runway's colour (under a mouth the hull draws the bottom of the opening in its own plating at the floor's height), and each
+  // line is the part of its strip that lies on a floor triangle. (Review 2026-12-06: pieces tested by their centre stood out past a clipped room.)
+  const {A,B,lift,rects}=run,up=fr.up,put=(poly,y,colr)=>{if(poly.length<3)return;g.room(poly.length);const b0=g.n;for(const q of poly){const v=[0,1,2].map(k=>c[k]+A[k]*q[0]+B[k]*q[1]+up[k]*(q[2]+y));g.v(v[0],v[1],v[2],up[0],up[1],up[2],RUNWAY_UV[0],RUNWAY_UV[1],colr,255);}for(let k=1;k+1<poly.length;k++)g.tri(b0,b0+k,b0+k+1);};
+  const cut=(poly,ax,lim,sg)=>{const out=[];for(let i=0;i<poly.length;i++){const P=poly[i],Q=poly[(i+1)%poly.length],dp=sg*(lim-P[ax]),dq=sg*(lim-Q[ax]);if(dp>=0)out.push(P);if((dp>=0)!==(dq>=0)){const t=dp/(dp-dq);out.push([P[0]+(Q[0]-P[0])*t,P[1]+(Q[1]-P[1])*t,P[2]+(Q[2]-P[2])*t]);}}return out;};
+  /* the paint goes on the whole floor of the room as it is (T0, before the mouths are taken out of the mesh: under a mouth overhead the room's own floor face is cut away and the hull draws the opening's bottom there) */
+  const paint=[];for(let i=0;i<T0.length;i+=9){const at=[0,1,2].map(k=>(T0[i+k]+T0[i+3+k]+T0[i+6+k])/3),e=[T0[i+3]-T0[i],T0[i+4]-T0[i+1],T0[i+5]-T0[i+2]],f=[T0[i+6]-T0[i],T0[i+7]-T0[i+1],T0[i+8]-T0[i+2]],n=C.norm(C.cross(e,f));if(C.dot(C.sub(at,c),fr.up)<-h[1]+Math.max(.05,h[1]*.02)&&C.dot(n,fr.up)<-.9)paint.push(T0[i],T0[i+1],T0[i+2],T0[i+6],T0[i+7],T0[i+8],T0[i+3],T0[i+4],T0[i+5]);}
+  for(let i=0;i<paint.length;i+=9){const tri=[0,3,6].map(o=>{const d=[paint[i+o]-c[0],paint[i+o+1]-c[1],paint[i+o+2]-c[2]];return [C.dot(d,A),C.dot(d,B),C.dot(d,up)];}),lo=[Math.min(tri[0][0],tri[1][0],tri[2][0]),Math.min(tri[0][1],tri[1][1],tri[2][1])],hi=[Math.max(tri[0][0],tri[1][0],tri[2][0]),Math.max(tri[0][1],tri[1][1],tri[2][1])];
+   put(tri,lift*.5,RUNWAY_FLOOR);
+   for(const r of rects){if(r.a1<=lo[0]||r.a0>=hi[0]||r.b1<=lo[1]||r.b0>=hi[1])continue;let poly=cut(tri,0,r.a0,-1);if(poly.length)poly=cut(poly,0,r.a1,1);if(poly.length)poly=cut(poly,1,r.b0,-1);if(poly.length)poly=cut(poly,1,r.b1,1);put(poly,lift,r.col);}}
 }
-// The runway of an operations deck (not of a hangar zone's room): its own frame, centre and half sizes, and the lines on its floor.
-// The lines run along the way out — toward the deck's first mouth on a side or an end; with only a mouth overhead (or none), along the
-// deck's longer side. Lane edges are solid, lane centres dashed. A piece is drawn only where the deck is really there (a deck the hull
-// or a cut takes part of keeps its figures — the floor is counted whole — but is shown cut: user「外見的に切り抜かれ」).
+// The runway of an operations deck (not of a hangar zone's room): its own frame, centre and half sizes, and the strips of paint on its floor
+// (in the deck's own frame: a along the way out, b across it). The lines run along the way out — toward the deck's first mouth on a side or
+// an end; with only a mouth overhead (or none), along the deck's longer side. Lane edges are solid, lane centres dashed. roomMesh draws the
+// strips only on the floor that is really there (a deck the hull or a cut takes part of keeps its figures — the floor is counted whole — but
+// is shown cut: user「外見的に切り抜かれ」).
 const RUNWAY_FLOOR=[62,66,72],RUNWAY_EDGE=[226,230,234],RUNWAY_CENTRE=[224,186,92],RUNWAY_UV=[.5,31.5/256]/* on a lit bar of the hangar texture */;
 function deckRunway(ship,p){
- if(p.k!=='hangar'||p._zone||!Array.isArray(p.room)||p.room.length<3||!Array.isArray(p.c))return null;
- const fr=C.structFrame(C.roomShape(p)),r=p.room,h=[r[0]/2,r[2]/2,r[1]/2],c=p.c;let along=null;
+ if(p.k!=='hangar'||p._zone||!Array.isArray(p.c))return null;
+ const r=Array.isArray(p.room)&&p.room.length>=3?p.room:p.d>0?[p.d,p.d,p.d]/* an older deck is a cube of its side (roomShape) */:null;if(!r||!r.every(v=>v>0))return null;
+ const fr=C.structFrame(C.roomShape(p)),h=[r[0]/2,r[2]/2,r[1]/2],c=p.c;let along=null;
  for(const m of ship.hatches||[]){if(m.bay!==p.id||!m.n)continue;const a=Math.abs(C.dot(m.n,fr.fw)),b=Math.abs(C.dot(m.n,fr.rt));if(Math.max(a,b)>.5){along=a>=b?0:1;break;}}
  if(along==null)along=r[0]>=r[1]?0:1;
- const A=along?fr.rt:fr.fw,B=along?fr.fw:fr.rt,ha=along?h[2]:h[0],hb=along?h[0]:h[2],lanes=Math.max(1,Math.min(16,Math.round(2*hb/12))),w=Math.max(.3,Math.min(1.4,hb/40)),seg=Math.max(2,Math.min(12,ha/20)),ns=Math.max(1,Math.ceil(2*ha/seg)),lift=Math.max(.04,h[1]*.006),lines=[];
- const at=(a,b,y)=>[0,1,2].map(k=>c[k]+A[k]*a+B[k]*b+fr.up[k]*(-h[1]+y));
- const row=(b,col,dash)=>{for(let i=0;i<ns;i++){if(dash&&i%2)continue;const a0=-ha+2*ha*i/ns,a1=-ha+2*ha*(i+1)/ns;if(!C.inPart(p,at((a0+a1)/2,b,lift+Math.min(.5,h[1]*.2))))continue;lines.push({col,p:[at(a0,b+w/2,lift),at(a1,b+w/2,lift),at(a1,b-w/2,lift),at(a0,b-w/2,lift)]/* wound to face up, into the deck */});}};
- /* the floor itself, in the same pieces: under a mouth the hull draws the bottom of the opening in its own plating, and the runway lies over it */
- {const nb=lanes*2;for(let i=0;i<ns;i++)for(let j=0;j<nb;j++){const a0=-ha+2*ha*i/ns,a1=-ha+2*ha*(i+1)/ns,b0=-hb+2*hb*j/nb,b1=-hb+2*hb*(j+1)/nb;if(!C.inPart(p,at((a0+a1)/2,(b0+b1)/2,lift+Math.min(.5,h[1]*.2))))continue;lines.push({col:RUNWAY_FLOOR,p:[at(a0,b1,lift*.5),at(a1,b1,lift*.5),at(a1,b0,lift*.5),at(a0,b0,lift*.5)]});}}
- for(let i=0;i<=lanes;i++){const b=-hb+2*hb*i/lanes;row(Math.max(-hb+w,Math.min(hb-w,b)),RUNWAY_EDGE,false);if(i<lanes)row(b+hb/lanes,RUNWAY_CENTRE,true);}
- return {fr,c,h,along,lines};
+ const A=along?fr.rt:fr.fw,B=along?fr.fw:fr.rt,ha=along?h[2]:h[0],hb=along?h[0]:h[2],lanes=Math.max(1,Math.min(16,Math.round(2*hb/12))),w=Math.max(.3,Math.min(1.4,hb/40)),seg=Math.max(2,Math.min(12,ha/20)),ns=Math.max(1,Math.ceil(2*ha/seg)),lift=Math.max(.04,h[1]*.006),rects=[];
+ for(let i=0;i<=lanes;i++){const b=-hb+2*hb*i/lanes,e=Math.max(-hb+w,Math.min(hb-w,b));rects.push({a0:-ha,a1:ha,b0:e-w/2,b1:e+w/2,col:RUNWAY_EDGE});
+  if(i<lanes){const m=b+hb/lanes;for(let k=0;k<ns;k+=2)rects.push({a0:-ha+2*ha*k/ns,a1:-ha+2*ha*(k+1)/ns,b0:m-w/2,b1:m+w/2,col:RUNWAY_CENTRE});}}
+ return {fr,c,h,along,A,B,lift,rects};
 }
 // Surface visuals read the installed design. Detail quality changes only the
 // decorative pass; armour and equipment ports are always derived from the same

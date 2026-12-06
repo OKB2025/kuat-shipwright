@@ -104,7 +104,7 @@ test('an old-form belly port (parts[].airPorts.bottom) is carried over when the 
 test('a hangar zone that lies against a deck with a mouth is connected through it; one that does not is not; each deck\'s own figures are in the design\'s figures',()=>{
  for(const [x,on] of [[300,true],[380,true],[120,false]]){const {s,p}=carrier(x),S=C.computeStats(s),bay=S.aviation.bays.find(b=>b.id>=9e8);assert.ok(bay&&bay.capacity>10);assert.equal(!!bay.connected,on,'deck at '+x);assert.equal(S.deckContactArea>0,on);
   const d=S.decks[p.id];assert.ok(d&&d.open&&d.area===6000&&Math.abs(d.contact-S.deckContactArea)<1e-9);}
- assert.equal(C.FLEET_PROFILE_VERSION,57,'the profile carries new figures: its version is raised');
+ /* 58: a hangar zone's volume under a deck changed (see the last tests) */assert.equal(C.FLEET_PROFILE_VERSION,58,'the profile carries new figures: its version is raised');
 });
 test('a copy mirrored below the plane gets no belly mouth; an old belly port with a sliding door keeps its door',()=>{
  /* extra review 2026-12-06: vmirrorPart swapped top and bottom, so a deck with a top mouth gave its copy a new belly mouth */
@@ -135,10 +135,24 @@ test('a deck laid over a hangar zone stays in use and takes its own room from th
  const zone=(room,yaw=0)=>{const s=C.newShip({L:600,W:200,H:120},'Over a zone');s.parts=[];s.fits=[];s.hatches=[];if(room){C.placePart(s,'hangar',[300,30,0],30,{room},false);s.parts[0].yaw=yaw;}assert.ok(C.zoneSetKind(s,1,'hangar').ok);
   const m=C.zoneMeasure(s),r=m.rooms.find(q=>q.k==='hangar'),S=C.computeStats(s);return {s,m,r,S,v:r._zone.volume};};
  const bare=zone(null),one=zone([100,60,12]),turned=zone([100,60,12],30),big=zone([200,60,24]);
- assert.ok(Math.abs(bare.v-one.v-72000)<72000*.01,'the zone gives up the deck\'s 72,000 m³: '+(bare.v-one.v));assert.ok(Math.abs(bare.v-turned.v-72000)<72000*.02,'turned 30°: '+(bare.v-turned.v));
+ /* physics review 2026-12-06: a deck wholly inside the zone is taken off exactly (every sample stands in a zone's cell), so the tolerance is rounding only — it was 1% */assert.ok(Math.abs(bare.v-one.v-72000)<1e-3,'the zone gives up the deck\'s 72,000 m³: '+(bare.v-one.v));assert.ok(Math.abs(bare.v-turned.v-72000)<72000*.02,'turned 30°: '+(bare.v-turned.v));
  assert.ok(Math.abs(bare.v-big.v-288000)<288000*.01,'a deck of 288,000 m³: '+(bare.v-big.v));assert.ok(one.S.aviation.capacity<bare.S.aviation.capacity,'the zone stores less');
  const p=one.s.parts[0];assert.equal(one.S.info[p.id].overlap,false,'the deck is not refused');assert.equal(one.m.held.size,0,'and is not out of use');assert.equal(one.S.deckCount,1);
  assert.equal(one.r._zone.contains(p.c),false,'the deck\'s room is not the zone\'s');assert.ok(one.S.decks[p.id].contact>0,'the zone lies against the deck');
  /* in a zone of another kind the deck gives way, as any part does */
  const other=C.newShip({L:600,W:200,H:120},'Storage');other.parts=[];other.fits=[];other.hatches=[];C.placePart(other,'hangar',[300,30,0],30,{room:[100,60,12]},false);assert.ok(C.zoneSetKind(other,1,'storage').ok);assert.equal(C.zoneMeasure(other).held.size,1);
+});
+test('decks over each other take their room from the zone once, and a zone wholly under a deck has finite figures',()=>{
+ /* Reviews 2026-12-06 (physics 1, 2; regression 1). */
+ const mk=()=>{const s=C.newShip({L:600,W:200,H:120},'Over a zone 2');s.parts=[];s.fits=[];s.hatches=[];return s;},vol=s=>C.zoneMeasure(s).rooms.filter(q=>q.k==='hangar').reduce((n,q)=>n+q._zone.volume,0);
+ const bare=mk();assert.ok(C.zoneSetKind(bare,1,'hangar').ok);
+ const two=mk();C.placePart(two,'hangar',[300,30,0],30,{room:[100,60,12]},false);C.placePart(two,'hangar',[350,30,0],30,{room:[100,60,12]},false);assert.equal(two.parts.length,2);assert.ok(C.zoneSetKind(two,1,'hangar').ok);
+ const took=vol(bare)-vol(two);assert.ok(Math.abs(took-108000)<108000*.03,'two 72,000 m³ decks, half over each other, take their union (108,000 m³): '+took);
+ /* a small hangar zone cut out around the middle of a deck: every cell of it is under the deck */
+ const s=mk();C.placePart(s,'hangar',[300,30,0],30,{room:[200,120,40]},false);let id=1;
+ for(const [axis,at,keep] of [[0,270,1],[0,330,0],[1,20,1],[1,40,0],[2,-30,1],[2,30,0]]){const r=C.zoneSplit(s,id,axis,at);assert.ok(r.ok,'split '+axis+' '+at+': '+r.error);id=r.ids[keep];}
+ assert.ok(C.zoneSetKind(s,id,'hangar').ok);const m=C.zoneMeasure(s),row=m.rows.find(r=>r.id===id);
+ assert.ok(row.cells>0,'the zone has cells');assert.equal(row.pts.length,0,'all of them under the deck');assert.ok(row.b.every(Number.isFinite),'bounds: '+row.b);assert.ok(row.c.every(Number.isFinite),'centre: '+row.c);assert.ok(row.volume<1,'nothing of it is left: '+row.volume);
+ for(const q of m.rooms){assert.ok(q.c.every(Number.isFinite)&&q.room.every(v=>Number.isFinite(v)&&v>=0),'room '+q.id);assert.ok(Number.isFinite(q._zone.area));}
+ const S=C.computeStats(s);for(const k of ['mass','exposedArea'])if(k in S)assert.ok(Number.isFinite(S[k]),k+': '+S[k]);assert.ok(S.com===undefined||[].concat(S.com).every(Number.isFinite));
 });
