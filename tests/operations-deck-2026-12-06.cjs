@@ -34,11 +34,11 @@ test('craft are stored in the hangar zones only: the deck itself has no capacity
 });
 test('the feed from storage to the deck follows the area over which the hangar zone lies against the deck',()=>{
  /* 2026-12-06 expectation changed: the area is read after the figures' pass. The fixture's cut was 30 m wide by mistake (a cut's sizes are length, width, height);
-    with the 70 m wide cut really ahead of the deck, the area read before the pass (1,800 m²) and after it (1,791 m²) differ by the half metre the cut takes off the deck's fore end,
-    and the design's figure is the one after the pass. */
+    with the 70 m wide cut really ahead of the deck, the area read on the clipped bounds before the pass (1,800 m²) and after it (1,791 m²) differed by the half metre the cut takes off
+    the deck's fore end. Since physics review 4 the faces are the room's own and both are 1,800 m² (see below). */
  const {s,p}=carrier(),S=C.computeStats(s),a=C.deckContact(s,p);
  /* the deck is x 250..350; the zone is x > 330: the deck's last 20 m lies in it — top 20×60 and two sides 20×12 = 1,680 m² (the floor is the ship's skin; the fore face looks into the cut,
-    its mouth, and is not counted). Sampled on the interior grid's cells (three 7.1 m bands of the deck's fourteen): 1,791 m².
+    its mouth, and is not counted). Sampled on the interior grid's cells (three 7.1 m bands of the deck's fourteen): 1,800 m² (1,791 on the clipped bounds, before physics review 4).
     2026-12-06 expectation changed (physics review): the range was 1,440–2,760 around a 2,400 m² that counted the fore face, and passed whether that face was counted or not. */
  /* 2026-12-06 expectation changed (physics review 4): the faces are the room's own, not those of its bounds after the hull and the cut have taken their part, so the figure is the
     same before and after the pass: three 7.14 m bands × (60 + 2×12) m = 1,800 m² (it was 1,791 with the half metre the cut takes off the fore end). The bound is now ≤ 1,800. */
@@ -121,4 +121,11 @@ test('two rows of the same craft stand in whole rows; different craft share the 
  const {s,p}=carrier(300),w=(n,dims)=>({kind:'craft',dims,deployable:n,count:n,waiting:C.deckWaiting(p,dims)}),ready=wings=>C.deckReady(s,{aviation:{wings},decks:{[p.id]:{contact:0}}}).ready;
  assert.equal(C.deckWaiting(p,[32,29,3]),6);assert.equal(ready([w(6,[32,29,3])]),6,'one row');assert.equal(ready([w(3,[32,29,3]),w(3,[32,29,3])]),6,'the same craft in two rows');assert.equal(ready([w(6,[32,29,3]),w(6,[32,29,3])]),6,'physics review 4: two rows of 6 do not stand 12 on a floor for 6');
  assert.equal(ready([w(3,[32,29,3]),w(3,[32,28,3])]),5,'two kinds share by area: 3, then floor((6000-3×34×31)/(34×30))=2');
+});
+test('the contact of a deck turned inside a hangar zone is that of its own faces, whichever way it is turned',()=>{
+ /* physics review 5 (2026-12-06): a 240×120×40 m deck in the middle of a 3,000×1,500×900 m hull whose one zone is a hangar zone. The top, the two sides and the two ends lie against the
+    zone: 28,800 + 2×9,600 + 2×4,800 = 57,600 m² at 0°, 45° and 90° (the sample half a cell under the floor is not in the zone's free room here, so the floor is not counted).
+    Measured on the axis-aligned bounds, the turned deck's figure followed the box around it. */
+ const at=yaw=>{const s=C.newShip({L:3000,W:1500,H:900},'Turned');s.parts=[];s.fits=[];s.hatches=[];C.placePart(s,'hangar',[1500,0,0],30,{room:[240,120,40]},false);const p=s.parts[0];p.yaw=yaw;assert.ok(C.zoneSetKind(s,1,'hangar').ok);return C.deckContact(s,p);};
+ const a=at(0),b=at(45),c=at(90);assert.ok(Math.abs(a-57600)<1e-6,'0°: '+a);assert.ok(Math.abs(b-a)<1e-6,'45°: '+b);assert.ok(Math.abs(c-a)<1e-6,'90°: '+c);
 });
