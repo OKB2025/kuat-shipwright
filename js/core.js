@@ -2653,6 +2653,25 @@ function migrateConsolidatedParts(o){
   const q=convert(p,true),g=p?.placement?.requestedGeometry;if(g&&typeof g==='object'&&g.k===p.k&&(q.k!==p.k||q.label!==p.label))q.placement={...p.placement,requestedGeometry:convert(g,false)};return q;});
  const out={...o,parts};if((removed.size||removedFits.size)&&Array.isArray(o.links))out.links=o.links.filter(l=>!port(l?.from)&&!port(l?.to));if(Object.keys(counts).length)out._consolidated={...counts};return out;
 }
+// 2026-12-06 (user「なんで反応炉が四角になってる？」→「カプセルに置き換えて」): a reactor saved as a box room (gen with room, from the
+// time before capsule reactors, 2026-12-05) becomes the capsule inscribed in that box: its axis along the box's longest side (in the
+// box's own yaw/pitch/roll), its diameter the smaller of the other two sides (narrowed by a taper), its length the longest side.
+// It fits inside the old box, so nothing it did not touch before is touched now; its volume, and so its output, is smaller (a
+// 120.6×63.5×64.2 m box keeps about 64 %). A reactor converted from an auxiliary one (hullClipped) stays clipped to the hull.
+function reactorRoomCapsule(p){
+ if(!p||typeof p!=='object'||p.k!=='gen'||p.hullClipped===true||!Array.isArray(p.room)||p.room.length!==3||!p.room.every(v=>Number.isFinite(v)&&v>0))return null;
+ const taper=Math.min(1,...['aftWidth','foreWidth'].map(k=>Number.isFinite(p[k])&&p[k]>0?p[k]:1)),sides=[p.room[0]*taper,p.room[1],p.room[2]*taper],i=[0,1,2].reduce((a,b)=>p.room[b]>p.room[a]?b:a,0);
+ const d=Math.min(...sides.filter((_,j)=>j!==i)),length=Math.max(p.room[i],d),ok=v=>Number.isFinite(v)||v==null;
+ const pose={surfaceNormal:Array.isArray(p.surfaceNormal)&&p.surfaceNormal.length===3&&p.surfaceNormal.every(Number.isFinite)&&len(p.surfaceNormal)>1e-9?p.surfaceNormal:undefined,yaw:ok(p.yaw)?p.yaw:0,pitch:ok(p.pitch)?p.pitch:0,roll:ok(p.roll)?p.roll:0,c:[0,0,0]};
+ const q={...p,d};for(const k of ['room','corner','aftWidth','foreWidth','outline','deckSlope','ridge','yaw','pitch','roll','surfaceNormal','autoFit','taper','form','s'])delete q[k];
+ if(length>d*(1+1e-9)){q.length=length;q.dir=norm(worldStruct(pose,[0,1,2].map(j=>j===i?1:0))).map(v=>Math.abs(v)<1e-12?0:v);}else{delete q.length;delete q.dir;}
+ return q;
+}
+function migrateReactorRooms(o){
+ if(!o||!Array.isArray(o.parts)||!o.parts.some(reactorRoomCapsule))return o;let n=0;
+ const parts=o.parts.map(p=>{const q=reactorRoomCapsule(p);if(!q)return p;n++;const g=p.placement?.requestedGeometry;if(g&&typeof g==='object'&&g.k==='gen'){const h=reactorRoomCapsule({...g,hullClipped:undefined});if(h)q.placement={...p.placement,requestedGeometry:h};}return q;});
+ return {...o,parts,_consolidated:{...(o._consolidated||{}),reactorRoom:n}};
+}
 // 2026-12-06 a part of a kind this version does not know becomes the stand-in 「廃止部品」 instead of vanishing: its id stays for the
 // links, groups and placements that name it. Kinds with their own load rule (the v19 rooms, vehicle bays, power cells) are left to it.
 // The old external radiator box ('hdisx') has no rule here on purpose: it used to become a thermal wing on load
@@ -5090,7 +5109,7 @@ function deserialize(o,internalOptions=null){
   // command post until the designer places another (it is not turned into the Imperial bridge, which is several times its size).
   {const RETIRED_VEN=new Set(['ven_bridge_port','ven_bridge_stbd','venAirBridge','venNavBridge']),hit=p=>RETIRED_VEN.has(p?.skinAsset)||RETIRED_VEN.has(p?.equipmentId);
    if(Array.isArray(o?.parts)&&o.parts.some(hit))o={...o,parts:o.parts.map(p=>{if(!hit(p))return p;const q={...p,form:'box'};delete q.skinAsset;delete q.equipmentId;return q;})};}
-  o=migrateConsolidatedParts(o);o=migrateUnknownParts(o);o=migrateRetiredRepulsorlift(o);o=migrateRetiredHabitatRefs(migrateRetiredRadiators(migratePropulsionDistribution(migrateWeaponDesign(migrateAeroParts(migrateExternalDissipators(o))))));
+  o=migrateConsolidatedParts(o);o=migrateReactorRooms(o);o=migrateUnknownParts(o);o=migrateRetiredRepulsorlift(o);o=migrateRetiredHabitatRefs(migrateRetiredRadiators(migratePropulsionDistribution(migrateWeaponDesign(migrateAeroParts(migrateExternalDissipators(o))))));
   const s=v3Deserialize(o),finite=(v,lo,hi,d)=>Number.isFinite(v)?clamp(v,lo,hi):d;
   // 2026-11-24 an angle outside ±180 is the same pose turned once more, so it wraps rather than clamps (the user's BTL-A4 remodel
   // stores ring braces at roll 225 and 315, which the clamp turned to 180).

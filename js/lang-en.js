@@ -42,6 +42,7 @@ root.KS_EN={
  "艦橋ポッド（廃止）": "Bridge pod (retired)",
  "指向性通信・走査アレイ（廃止）": "Directional comms and scan array (retired)",
  "補助反応炉→反応炉": "Auxiliary reactor → Reactor",
+ "箱型の反応炉→箱に内接するカプセル型（体積が減るぶん出力も減ります）": "Box reactor → capsule inscribed in the box (smaller volume, so less output)",
  "反応物供給設備→ハイパーマター貯蔵庫": "Reactant feed → Hypermatter Tank",
  "局所シールド発生器→シールド発生器": "Local shield generator → Shield Generator",
  "照準コンピューター→射撃指揮装置": "Targeting computer → Fire-control Director",
