@@ -58,7 +58,8 @@ test('loading legacy functional structures yields dedicated parts without changi
 
 test('the retired external-box migration composes with the dedicated-wing migration',()=>{
  const s=base(),o=C.serialize(s);o.parts=[{id:1,k:'hdisx',d:1,room:[2,3,.064],c:[4,1,4],yaw:12,roll:3}];o.nextId=2;
- const q=C.deserialize(o).parts[0];assert.equal(q.k,'wing');assert.deepEqual(plain(q.s),[2,3,.064]);assert.equal(q.yaw,12);assert.equal(q.roll,3);
+ /* 2026-12-06 (user「『廃止部品』という名前の置き換え用部品を作って」「外付け放射箱は変わっていいからそのままで」): was k 'wing' with s [2,3,.064], yaw 12, roll 3 (the box became a wing, then the dedicated-wing migration ran). The box is now a stand-in and no wing migration applies. */
+ const q=C.deserialize(o).parts[0];assert.equal(q.k,'obsolete');assert.deepEqual(plain(q.room),[2,3,.064]);assert.deepEqual(plain(q.c),[4,1,4]);
 });
 
 test('cooling and collection follow useful area while thickness and decorative frame widths do not',()=>{

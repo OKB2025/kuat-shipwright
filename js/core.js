@@ -2651,6 +2651,9 @@ function migrateConsolidatedParts(o){
 }
 // 2026-12-06 a part of a kind this version does not know becomes the stand-in 「廃止部品」 instead of vanishing: its id stays for the
 // links, groups and placements that name it. Kinds with their own load rule (the v19 rooms, vehicle bays, power cells) are left to it.
+// The old external radiator box ('hdisx') has no rule here on purpose: it used to become a thermal wing on load
+// (migrateExternalDissipators, which now never sees one); the user decided 2026-12-06「外付け放射箱は変わっていいからそのままで」, so it
+// becomes a stand-in like any other kind this version does not know (regression review).
 const LOAD_RULE_KINDS=new Set(['vehicle','battery','habitat','repulsor','landingGear','scanner']);
 function migrateUnknownParts(o){
  const hit=p=>p&&typeof p==='object'&&typeof p.k==='string'&&!Object.hasOwn(PARTS,p.k)&&!RETIRED_PARTS.has(p.k)&&!LOAD_RULE_KINDS.has(p.k);
@@ -5056,6 +5059,9 @@ function migratePropulsionDistribution(o){
  return copy;
 }
 function deserialize(o,internalOptions=null){
+  // 2026-12-06 (user「読み込み時のエラーをなくす」): an entry of the parts list that is not an object (null, a number) stopped the whole load
+  // (「Cannot read properties of null」); such an entry is dropped before anything reads it.
+  if(Array.isArray(o?.parts)&&o.parts.some(p=>!p||typeof p!=='object'))o={...o,parts:o.parts.filter(p=>p&&typeof p==='object')};
   // v24 Saved power cells become thermal energy converters with the same ID, size and links.
   const cells=Array.isArray(o?.parts)?o.parts.filter(p=>p?.k==='battery').length:0;if(cells)o={...o,parts:o.parts.map(p=>p?.k==='battery'?{...p,k:'hdis',label:'熱エネルギー変換装置'}:p)};
   // v24 Retired command equipment (the Executor-only bridge and domes, the hammerhead ISD-I bridge, domes and
@@ -23348,7 +23354,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
-  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, MOTION_RESISTANCE_VERSION, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
+  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,

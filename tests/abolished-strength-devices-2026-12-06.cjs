@@ -33,7 +33,8 @@ test('saved devices load as stand-ins that keep id, place and box, and do nothin
  const A=C.computeStats(C.deserialize(saved([]))),B=C.computeStats(s);
  assert.ok(B.mass<=A.mass,'the stand-ins add no mass');assert.ok(B.cost<=A.cost,'and no price');near(B.aThrust*B.mass,A.aThrust*A.mass,'thrust unchanged');near(B.power,A.power,'power unchanged');
  assert.ok(!B.warnings.some(w=>/廃止部品/.test(w.text)),'no warning names a stand-in: '+JSON.stringify(B.warnings.filter(w=>/廃止部品/.test(w.text)).map(w=>w.text)));
- const again=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));assert.deepEqual(again.parts.map(p=>p.id+p.k),s.parts.map(p=>p.id+p.k),'a second load changes nothing');assert.equal(again.consolidatedParts,undefined,'and reports nothing');
+ const out=JSON.parse(JSON.stringify(C.serialize(s)));assert.deepEqual(out.parts.filter(p=>[7,8,9,10].includes(p.id)).map(p=>p.k),['obsolete','obsolete','obsolete','obsolete'],'the saved file names the stand-in');assert.equal('_consolidated' in out||'consolidatedParts' in out,false,'the load record is not saved');
+ const again=C.deserialize(out);assert.deepEqual(again.parts.map(p=>p.id+p.k),s.parts.map(p=>p.id+p.k),'a second load changes nothing');assert.equal(again.consolidatedParts,undefined,'and reports nothing');
 });
 
 test('a part of a kind this version does not know loads as a stand-in instead of vanishing',()=>{
@@ -57,4 +58,17 @@ test('the screens no longer show the strength row, the two support rows or the t
  for(const t of ['<span>縦強度</span>','慣性制御 対応質量','構造維持 対応質量',"title:'慣性制御と構造維持'","k:'inertial'","k:'integrity'"])assert.equal(app.includes(t),false,t);
  assert.match(app,/inertial: '慣性制御装置→廃止部品', integrity: '構造維持装置→廃止部品', unknown: 'この版にない部品→廃止部品'/);
  for(const k of ['廃止部品','慣性制御装置→廃止部品','構造維持装置→廃止部品','この版にない部品→廃止部品','推力の上限'])assert.ok(en.includes(JSON.stringify(k)+': '),k);
+});
+
+test('the Worker converts a state the same way as the editor\'s load; a part with no kind is left to the loader',()=>{
+ const engine=fs.readFileSync(path.join(root,'js/engine.js'),'utf8');assert.match(engine,/C\.migrateUnknownParts \? C\.migrateUnknownParts\(mid\) : mid/);
+ const o=saved([{id:7,k:'futureDevice',c:[150,0,0],d:10},{id:8,k:'inertial',c:[100,0,0],d:10,length:20,dir:[1,0,0]}]);
+ const w=C.migrateUnknownParts(C.migrateConsolidatedParts(C.migrateRetiredRepulsorlift(o))),e=C.deserialize(o);
+ assert.deepEqual(w.parts.map(p=>p.id+':'+p.k),e.parts.map(p=>p.id+':'+p.k),'same ids and kinds');
+ const broken=saved([{id:7,k:5,c:[0,0,0],d:1},null,3]);/* a null entry stopped the load on main (「Cannot read properties of null」); it is dropped now */let s;assert.doesNotThrow(()=>{s=C.deserialize(broken);});assert.equal(s.parts.some(p=>p.id===7),false,'a part whose kind is not a string is dropped as before');
+});
+
+test('the old external radiator box loads as a stand-in (user: it may change)',()=>{
+ const s=C.deserialize(saved([{id:7,k:'hdisx',c:[150,0,0],d:1,room:[2,3,.064],label:'saved panel'}])),p=s.parts.find(p=>p.id===7);
+ assert.equal(p.k,'obsolete');assert.deepEqual([...p.room],[2,3,.064]);assert.equal(p.label,'saved panel');
 });
