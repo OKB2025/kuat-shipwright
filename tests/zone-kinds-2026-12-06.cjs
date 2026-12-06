@@ -42,3 +42,8 @@ test('the heat converter is a part in the list again; only the cargo hold repeat
  const s=mk();s.parts.push({id:3,k:'hdis',c:[60,40,0],d:30,room:[30,30,30],autoFit:false});s.nextId=4;
  assert.ok(C.computeStats(s).heat.disCap>C.computeStats(mk()).heat.disCap,'the converter converts heat');
 });
+// Physics review (2026-12-06): empty and crew zones add no density beyond the hull material, so how the interior is split into them does not change the mass.
+test('an undivided design, two empty zones and one crew zone weigh the same',()=>{
+ const a=mk(),b=mk();C.zoneSplit(b,1,0,150);const c=mk();c.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const d=mk();const r=C.zoneSplit(d,1,0,150);C.zoneSetKind(d,r.ids[1],'crew');
+ const m=C.computeStats(a).mass;for(const [s,name] of [[b,'two empty'],[c,'crew'],[d,'empty and crew']])near(C.computeStats(s).mass,m,1e-9,name);
+});

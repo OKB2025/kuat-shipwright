@@ -1,3 +1,5 @@
+/* 2026-12-06 new zone model (user: an undivided design is one empty zone, 「空き区画のまま」): with no crew zone a ship carries no crew
+   and cannot fight, so the fixture ships below get a crew zone over the whole interior (crewZone), which is what an undivided design was before. */
 // User request 2026-11-27「ミサイルは基本1発ずつ発射されるように」: every launcher releases its missiles one at a time. A cell launcher
 // fires one round from its fullest cell every cycle/(loaded cells) seconds, and any other launcher one round every cycle/salvo seconds,
 // so the rounds per second stay those of the former salvo (all cells, or `salvo` rounds, every cycle).
@@ -44,7 +46,7 @@ test('with one loaded cell of four the launcher fires once a cycle, not four tim
 // strategic battle each round is its own target; within ANTI_AIR.close of the hull point defence takes it on its own, without a channel;
 // farther out a round needs a channel; the defender's output for the tick is shared over what it engages.
 const {R}=vm.runInContext('({R:Rts})',cx),copy=v=>JSON.parse(JSON.stringify(v));
-const pdShip=(()=>{const ship=C.newShip({L:500,W:300,H:160,plan:'rect',sec:'rect'},'PD');ship.parts=[{id:1,k:'gen',d:100,c:[250,80,0]},{id:3,k:'fuel',d:40,c:[100,80,0]},{id:4,k:'pump',d:21,c:[250,80,-75]},{id:5,k:'laserGas',d:40,c:[420,80,0],room:[40,40,40]}/* 2026-12-05 parts consolidation decision 11: point defence is a gun and runs on laser gas (docs/parts-consolidation-2026-12-05.md) */];
+const pdShip=(()=>{const ship=C.newShip({L:500,W:300,H:160,plan:'rect',sec:'rect'},'PD');ship.zones={version:1,nextId:2,root:{id:1,kind:'crew'}}/* crewZone */;ship.parts=[{id:1,k:'gen',d:100,c:[250,80,0]},{id:3,k:'fuel',d:40,c:[100,80,0]},{id:4,k:'pump',d:21,c:[250,80,-75]},{id:5,k:'laserGas',d:40,c:[420,80,0],room:[40,40,40]}/* 2026-12-05 parts consolidation decision 11: point defence is a gun and runs on laser gas (docs/parts-consolidation-2026-12-05.md) */];
  ship.fits=[{id:2,k:'pd',p:[250,160,0],a:2,ped:0,base:0,low:0,float:false}];ship.nextId=6;return C.fleetProfile(C.computeStats(ship),ship.name,ship);})();
 function pdTick(rounds,{channels=4,seeds=12}={}){const per=[];for(let seed=1;seed<=seeds;seed++){
  const w=R.createWorld({region:'kuat',seed,sensors:false,designs:[{key:'own',name:'Own',p:copy(pdShip),info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:copy(pdShip),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});

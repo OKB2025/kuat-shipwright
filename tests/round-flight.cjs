@@ -1,3 +1,5 @@
+/* 2026-12-06 new zone model (user: an undivided design is one empty zone, 「空き区画のまま」): with no crew zone a ship carries no crew
+   and cannot fight, so the fixture ships below get a crew zone over the whole interior (crewZone), which is what an undivided design was before. */
 // 2026-11-27 Designed rounds in flight (docs/missile-design-spec-2026-11-27.md, stage 2): a round leaves at its launcher's velocity plus
 // 200 m/s along the launcher; its main propellant speeds it up ('accel') or holds its speed ('sustain'); it turns at its lateral
 // acceleration while its control propellant lasts, and flies straight from the moment it is spent. The fleet battle and the strategic
@@ -39,7 +41,7 @@ test('the lateral acceleration is the design\'s: 90 m/s² for the torpedo preset
 });
 // The strategic battle (Rts) flies designed rounds by the same rules (user「戦略画面は…同じ弾の性質と迎撃・被弾の決まりを使う」).
 const {R}=vm.runInContext('({R:Rts})',cx);
-const pdShip=(()=>{const ship=C.newShip({L:500,W:300,H:160,plan:'rect',sec:'rect'},'PD');ship.parts=[{id:1,k:'gen',d:100,c:[250,80,0]},{id:3,k:'fuel',d:40,c:[100,80,0]},{id:4,k:'pump',d:21,c:[250,80,-75]}];
+const pdShip=(()=>{const ship=C.newShip({L:500,W:300,H:160,plan:'rect',sec:'rect'},'PD');ship.zones={version:1,nextId:2,root:{id:1,kind:'crew'}}/* crewZone */;ship.parts=[{id:1,k:'gen',d:100,c:[250,80,0]},{id:3,k:'fuel',d:40,c:[100,80,0]},{id:4,k:'pump',d:21,c:[250,80,-75]}];
  ship.fits=[{id:2,k:'pd',p:[250,160,0],a:2,ped:0,base:0,low:0,float:false}];ship.nextId=5;return C.fleetProfile(C.computeStats(ship),ship.name,ship);})();
 function rtsRound(q){const w=R.createWorld({region:'kuat',seed:3,sensors:false,designs:[{key:'own',name:'Own',p:copy(pdShip),info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:copy(pdShip),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
  const [u,e]=[...w.units.values()],sys=u.sys;for(const g of w.groups.values()){g.sys=sys;g.inbound=null;g.order={type:'hold'};}for(const x of [u,e])Object.assign(x,{sys,pos:x===u?[0,0,0]:[200000,0,0],yaw:0,velocity:[0,0,0],warp:null,jump:null,order:{type:'hold',fire:false,power:'balanced',aim:'auto',volley:'stream'}});e.manual=true;C.setAutomaticPointDefense(u,false);

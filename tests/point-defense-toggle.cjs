@@ -1,3 +1,5 @@
+/* 2026-12-06 new zone model (user: an undivided design is one empty zone, 「空き区画のまま」): with no crew zone a ship carries no crew
+   and cannot fight, so the fixture ships below get a crew zone over the whole interior (crewZone), which is what an undivided design was before. */
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console});
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
@@ -5,7 +7,7 @@ const {C,R}=vm.runInContext('({C:Core,R:Rts})',context),copy=x=>JSON.parse(JSON.
 const near=(a,b,label)=>assert.ok(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=Math.max(1,Math.abs(b))*1e-9,`${label}: ${a} != ${b}`);
 function profile(kind){
  if(!profiles.has(kind)){
-  const ship=C.newShip({L:500,W:300,H:160,plan:'rect',sec:'rect'},'Automatic defence control');
+  const ship=C.newShip({L:500,W:300,H:160,plan:'rect',sec:'rect'},'Automatic defence control');ship.zones={version:1,nextId:2,root:{id:1,kind:'crew'}}/* crewZone */;
   ship.parts=[{id:1,k:'gen',d:100,c:[250,80,0]},{id:3,k:'fuel',d:40,c:[100,80,0]},{id:4,k:'pump',d:21,c:[250,80,-75]},{id:5,k:'laserGas',d:40,c:[420,80,0],room:[40,40,40]}/* 2026-12-05 parts consolidation decision 11: point defence is a gun and runs on laser gas (docs/parts-consolidation-2026-12-05.md) */];ship.fits=[{id:2,k:kind,p:[250,160,0],a:2,ped:0,base:0,low:0,float:false}];ship.nextId=6;
   profiles.set(kind,C.fleetProfile(C.computeStats(ship),ship.name,ship));
  }

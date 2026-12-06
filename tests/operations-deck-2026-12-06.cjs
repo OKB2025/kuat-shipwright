@@ -107,7 +107,7 @@ test('an old-form belly port (parts[].airPorts.bottom) is carried over when the 
 test('a hangar zone that lies against a deck with a mouth is connected through it; one that does not is not; each deck\'s own figures are in the design\'s figures',()=>{
  for(const [x,on] of [[300,true],[380,true],[120,false]]){const {s,p}=carrier(x),S=C.computeStats(s),bay=S.aviation.bays.find(b=>b.id>=9e8);assert.ok(bay&&bay.capacity>10);assert.equal(!!bay.connected,on,'deck at '+x);assert.equal(S.deckContactArea>0,on);
   const d=S.decks[p.id];assert.ok(d&&d.open&&d.area===6000&&Math.abs(d.contact-S.deckContactArea)<1e-9);}
- /* 58: a hangar zone's volume under a deck changed (see the last tests) */assert.equal(C.FLEET_PROFILE_VERSION,58,'the profile carries new figures: its version is raised');
+ /* 58: a hangar zone's volume under a deck changed (see the last tests); 59 (2026-12-06): an undivided design is an empty zone, so crew and life support of unchanged designs change */assert.equal(C.FLEET_PROFILE_VERSION,59,'the profile carries new figures: its version is raised');
 });
 test('a copy mirrored below the plane gets no belly mouth; an old belly port with a sliding door keeps its door',()=>{
  /* extra review 2026-12-06: vmirrorPart swapped top and bottom, so a deck with a top mouth gave its copy a new belly mouth */

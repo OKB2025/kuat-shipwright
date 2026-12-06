@@ -120,7 +120,9 @@ test('equipment spanning the hull and two overlapping structures is valid; protr
 // interior equipment is accepted and keeps that equipment valid, with no warning. Equipment ends up outside
 // only when the interior shrinks (a structure deleted, moved or shrunk, or a cut placed over it); it then
 // carries the ordinary fixed-outside warning, the same as after a deletion.
-function boxHull(name){const s=C.newShip({L:300,W:100,H:60,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},name);s.fits=[];C.ensurePrimaryHull(s,{newDesign:true});return {s,hull:s.parts.find(p=>C.isShapePart(p))};}
+/* 2026-12-06 new zone model (user「空き区画のまま」: an undivided design is one empty zone with no crew): the box hull gets a crew zone over the
+   whole interior, as an undivided design was before, so the crew-space warning (which mentions 配置) does not stand in for a reactor warning. */
+function boxHull(name){const s=C.newShip({L:300,W:100,H:60,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},name);s.fits=[];s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};C.ensurePrimaryHull(s,{newDesign:true});return {s,hull:s.parts.find(p=>C.isShapePart(p))};}
 function putGen(s,hull,id,c,d=8){const r=C.preparePlacementDraft(s,{id,k:'gen',c,d},{mode:'direct',hostId:hull.id,placementModelVersion:C.PLACEMENT_MODEL_VERSION});assert.equal(r.ok,true,r.error);s.parts.push(r.part);s.nextId=Math.max(s.nextId,id+1);}
 // 2026-12-05 parts consolidation: the fixtures carry no hypermatter tank; the new 'reactant-supply' warning (no tank, so no fuel) names the
 // reactor too, but this file judges placement only, so that warning is left out here.

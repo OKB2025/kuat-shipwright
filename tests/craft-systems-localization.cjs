@@ -1,3 +1,5 @@
+/* 2026-12-06 new zone model (user: an undivided design is one empty zone, 「空き区画のまま」): with no crew zone a ship carries no crew
+   and cannot fight, so the fixture ships below get a crew zone over the whole interior (crewZone), which is what an undivided design was before. */
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -30,7 +32,7 @@ run(`const C=Core,R=Rts,esc=s=>String(s),num=s=>String(s),fCr=s=>s+' cr',fW=s=>s
   const trial={},notices=[],toast=s=>notices.push(s);
   let ship;
   function fixture(suit=false){
-    ship=C.newShip({L:20,W:10,H:5});
+    ship=C.newShip({L:20,W:10,H:5});ship.zones={version:1,nextId:2,root:{id:1,kind:'crew'}}/* crewZone */;
     // v24 One fixed seat per crew member.
     ship.parts.push(...[8.9,7.8,6.7].map((x,i)=>({id:i?10+i:1,k:'cockpit',d:.97,room:[1.1,.7,1.2],c:[x,2,0],seats:1,suit})),{id:2,k:'hyper',d:.1,c:[4,2,0]});ship.nextId=20;
     ship.fits.push({id:3,k:'claser',scale:1,p:[18,4,0],a:2,base:0,ped:0});
