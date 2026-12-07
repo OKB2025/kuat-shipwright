@@ -105,7 +105,10 @@ test('the fleet battle fires no more energy than the laser gas holds, on the pla
  const ship=C.newShip({L:8000,W:2000,H:1000,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},'Trench gas');ship.autoHabitation=false;ship.detail=0;
  ship.parts=[{id:1,k:'gen',c:[4000,500,0],d:1000},{id:2,k:'fuel',c:[6000,500,0],d:500},{id:4,k:'laserGas',c:[2000,500,0],d:10,room:[10,10,10]}];ship.fits=[];ship.hatches=[];ship.nextId=5;
  assert.equal(C.configureTrenchArmament(ship,{hostId:'hull',newTrench:{side:'both',from:.1,to:.9,level:.5,height:80,depth:100,mode:'split'},counts:[{kind:'monCal34',count:100}]}).ok,true);
- const q=C.fleetProfile(C.computeStats(ship),ship.name,ship);for(const m of q.surface.mounts)m.controlled=true;delete q.fireControlSlots;delete q.fireControlOrder;q.modules=[...q.modules,dome];
+ /* 2026-12-07 fixture changed (Q-9, docs/judgment-audit-2026-12-04.md): the fleet table (gun bands and rule rows, a row fired by eye carrying the 2 km eye
+    range) is built from the mounts when the profile is made; the marks below are set after that, so the table is built again from them (Core fleetFireTable),
+    or the rows kept the eye range and the target at 4 km drew no fire. */
+ const qs=C.computeStats(ship),q=C.fleetProfile(qs,ship.name,ship);for(const m of q.surface.mounts)m.controlled=true;delete q.fireControlSlots;delete q.fireControlOrder;q.modules=[...q.modules,dome];C.fleetFireTable(q,qs);
  const u=C.fleetUnit('u','u',q,0),t=C.fleetUnit('t','t',plain(q),1);u.pos=[0,0,0];u.crew=q.crewNeed;u.order={...u.order,type:'hold',power:'weapons',fire:true};t.pos=[0,0,4000];t.crew=q.crewNeed;t.order={...t.order,type:'hold',fire:false};
  const T=C.fleetBattle([u,t]);T.phase='run';let shot=0;for(let i=0;i<40;i++){C.fleetTick(T,.25);shot+=u.gunFiredTT||0;}
  const held=q.systems.laserGasSeconds*q.systems.gasTTs,volley=q.surface.mounts.reduce((n,m)=>n+(m.volleyTT||0),0);
