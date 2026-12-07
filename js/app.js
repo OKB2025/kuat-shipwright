@@ -8813,7 +8813,7 @@ function trialPowerStep(dt,want){
  if(me.ionDrained){en.E=Math.max(0,en.E-me.ionDrained);me.ionDrained=0;}
  me.energy=en.E;me.maneuver=C.clamp(trial.thrustWant||0,0,1);me.turnUse=C.clamp(trial.turnUse||0,0,1);me.order={...me.order,power:mode};
  const gov=C.heatGovernor(me);me.heatGov=gov;
- const demand={throttle:me.maneuver*gov.engine,deferHeat:true,shields:Math.max(0,g.Ds*s.shield*lim('shield')),shieldGovernor:gov.shield,weaponFireW:Math.max(0,want||0)*input*gov.weapon,weapons:Math.max(0,Math.min((want>0&&me.p?.surface?.mounts?.some(m=>m.heat)?Math.max(g.Dw,g.P||0):g.Dw)*s.weapon/* 2026-11-29 stage 1b: the guns firing may take the whole plant */,(Math.max(0,want||0)+Math.max(0,en.cap-en.E)*TT_J/Math.max(dt,1e-3))*input)*lim('weapon')*gov.weapon)};
+ const stowedX=typeof C.stowedEngineThrottle==='function'?C.stowedEngineThrottle(me,me.maneuver):null,demand={throttle:(stowedX??me.maneuver)*gov.engine,motionScale:stowedX==null?C.FLEET_RULES.accelScale:1/* 2026-12-07 stowed: the acceleration used, as Core's fleet step */,deferHeat:true,shields:Math.max(0,g.Ds*s.shield*lim('shield')),shieldGovernor:gov.shield,weaponFireW:Math.max(0,want||0)*input*gov.weapon,weapons:Math.max(0,Math.min((want>0&&me.p?.surface?.mounts?.some(m=>m.heat)?Math.max(g.Dw,g.P||0):g.Dw)*s.weapon/* 2026-11-29 stage 1b: the guns firing may take the whole plant */,(Math.max(0,want||0)+Math.max(0,en.cap-en.E)*TT_J/Math.max(dt,1e-3))*input)*lim('weapon')*gov.weapon)};
  const solved=C.allocateShipPower(me,s,demand,dt,mode),got=solved.got,P=solved.P||0;/* regression review 2026-11-19: the ship being flown does not go through C.fleetPowerStep, so an ion round's cut and its heat never reached it */
  if(me.p?.surface?.mounts&&typeof C.surfaceManualCharge==='function'){
   const offered=got.weapons,charged=C.surfaceManualCharge(me,offered,dt);got.weapons=dt>0?Math.min(offered,charged*TT_J*input/dt):0;got.draw=Math.max(0,got.draw-offered+got.weapons);en.E=me.energy;
@@ -9653,13 +9653,18 @@ function escortSystemsUnit(e){
 function escortPowerStep(e,dt,throttle){
  const u=escortSystemsUnit(e),s=C.fleetSystems(u);u.maneuver=C.clamp(throttle||0,0,1);
  {const raw=e.f||(e.R?trialCol(e.R,0):null),f=raw?tv.norm(raw):null,f0=u._turnF,rate=(e.p?.turnRate||0)*C.craftTurnSupport(u);u.turnUse=f&&f0&&dt>0&&rate>0?C.clamp(Math.acos(C.clamp(tv.dot(f,f0),-1,1))/(rate*dt),0,1):0;if(f&&dt>0)u._turnF=[f[0],f[1],f[2]];}/* 2026-12-05 the manoeuvring thrusters draw only while it turns */
- const solved=C.allocateShipPower(u,s,{throttle:u.maneuver,shields:Math.max(0,e.p.grid?.Ds||0)*s.shield,weapons:0},dt,'balanced');
+ const stowedX=typeof C.stowedEngineThrottle==='function'?C.stowedEngineThrottle(u,u.maneuver):null,solved=C.allocateShipPower(u,s,{throttle:stowedX??u.maneuver,motionScale:stowedX==null?C.FLEET_RULES.accelScale:1/* 2026-12-07 stowed with its flagship: the acceleration used, as the flagship (reviews) */,shields:Math.max(0,e.p.grid?.Ds||0)*s.shield,weapons:0},dt,'balanced');
  // v24 An escort's hyperdrive charges from its spare power like the flagship's (C.hyperChargeStep).
  if(typeof C.hyperChargeStep==='function')C.hyperChargeStep(u,solved?.P||0,(solved?.got?.draw||0)+(solved?.cooling?.sourceDraw??solved?.cooling?.draw??0),dt);
  const ctx={time:trial.t||0,rand:Math.random,ev:()=>{},out:()=>{},sunk:()=>{},hit:()=>{}};C.swDecay(u,dt,ctx);C.heatTick(ctx,u,dt);
+ if(dt>0)C.shieldRechargeStep(u,s,dt,{ctx})/* 2026-12-07 (physics review): deploying with the flagship refills its field, which only this step fills and ends */;
  return C.propulsionMotion(u);
 }
+// 2026-12-07 (physics reviews): an escort whose deploy refill overheats is lost (user: the design screen warns). It leaves the
+// formation in the same frame it dies (after its power step), so it neither stops the flagship's jump nor goes into a battle.
+function escortsDropLost(){const lost=(trial.escorts||[]).filter(e=>e.powerUnit?.dead);if(!lost.length)return false;if(trial.msnPatrol){msPatrolNames()/* their ids first, by their places in the list (regression review) */;for(const e of lost)if(e.oid&&!trial.msnPatrol.fates?.[e.oid])(trial.msnPatrol.fates||(trial.msnPatrol.fates={}))[e.oid]='sunk'/* the mission books it as a ship lost in battle */;}trial.escorts=trial.escorts.filter(e=>!lost.includes(e));const names=lost.map(e=>shipShort(e.name||e.key)).join('・');toast(lost.every(e=>e.powerUnit?.fate==='shield')?`随伴艦 ${names} はシールド発生器の過熱で失われました`:`随伴艦 ${names} は失われました`);return true;}
 function escortsStep(dt){
+ escortsDropLost();
  const es=trial.escorts;if(!es?.length||!(dt>0))return;const j=trial.jump;
  if(!j)for(const e of es){e.gone=false;e.stretch=1;e.burstV0=null;e.burst=null;}
  if(j){const order=escOrder(es),n=es.length,gap=ESC_JUMP.gap(n);
@@ -9667,9 +9672,9 @@ function escortsStep(dt){
   // Coming out: hidden until their turn after the flagship's own reversion begins, then in their places.
   if(j.phase==='exit'||j.phase==='brake'||j.phase==='arrive'){escortsPlace();const t=j.age-(j.exit0??j.age);for(const e of es){e.stretch=1;if(e.gone&&t>=order.indexOf(e)*gap+.15){e.gone=false;escortHyperFx(e,false);}}return;}
   if(j.phase==='enter'&&!j.follow){for(const e of es){
-   const unit=escortSystemsUnit(e);escortPowerStep(e,dt,0);/* v27 the hyperdrive moves it; the engines idle */const next=C.hyperspaceBurstStep(unit,e.burst,dt,{forwardDirection:e.f||trialCol(e.R,0),hyperClass:e.p?.hyperClass??e.p?.hyper});
-   if(next.blocked){trialCancelJump(true);return;}e.V=next.velocity;e.pos=tv.add(e.pos,next.displacement);e.f=j.dir.slice();e.R=trialFrame(e.f,trialCol(trial.R,1));e.lvl=C.engineLevel(unit);e.stretch=1+Math.min(12,tv.len(e.V)/SUBLIGHT*12);
-  }return;}
+   const unit=escortSystemsUnit(e);escortPowerStep(e,dt,0);/* v27 the hyperdrive moves it; the engines idle */if(unit.dead)continue;/* lost in this step: dropped below, not a block on the jump */const next=C.hyperspaceBurstStep(unit,e.burst,dt,{forwardDirection:e.f||trialCol(e.R,0),hyperClass:e.p?.hyperClass??e.p?.hyper});
+   if(next.blocked){escortsDropLost()/* one lost earlier in this loop goes now, not into a battle started before the next frame (physics review) */;trialCancelJump(true);return;}e.V=next.velocity;e.pos=tv.add(e.pos,next.displacement);e.f=j.dir.slice();e.R=trialFrame(e.f,trialCol(trial.R,1));e.lvl=C.engineLevel(unit);e.stretch=1+Math.min(12,tv.len(e.V)/SUBLIGHT*12);
+  }escortsDropLost();return;}
  }
  const up0=tv.norm(trial.P),preparing=j&&!trialJumpCommitted();
  for(const e of es){
@@ -9679,12 +9684,13 @@ function escortsStep(dt){
   let goal=tv.add(trial.V,err,Math.min(.35,1/(1+d/4000)));const gl=tv.len(goal);if(gl>vmax)goal=tv.scale(goal,vmax/gl);
   // Clear of the flagship and of each other.
   for(const o of [{pos:trial.P,L:trial.p.len},...es.filter(x=>x!==e).map(x=>({pos:x.pos,L:x.p.len}))]){const r=tv.sub(e.pos,o.pos),l=tv.len(r),min=(e.p.len+o.L)*.62;if(l<min&&l>1)goal=tv.add(goal,r,(min-l)/l*.6);}
-  const unit=escortSystemsUnit(e);{const me=trialSystemsUnit();if(unit&&!C.craftUnit(unit)){if(me?.stowed&&!unit.out&&!unit.dead)unit.stowed=true;else delete unit.stowed;}}/* stage 2: an escort outside a battle keeps the flagship's state, so it is not left behind */const planned=C.propulsionMotion(unit),required=C.propulsionTargetAcceleration(unit,e.V,goal,dt),need=tv.len(required),motion=escortPowerStep(e,dt,planned.acc0>0?C.clamp(need/planned.acc0,0,1):0),acceleration=unit.out?tv.scale(tv.norm(e.pos),-C.HULL_FALL.g):need>0?tv.scale(required,Math.min(1,Math.max(0,motion.acc)/need)):[0,0,0],next=C.integratePropulsionMotion(unit,e.V,acceleration,dt,{forward:e.f||trialCol(e.R,0)});
+  const unit=escortSystemsUnit(e);{const me=trialSystemsUnit();if(unit&&!C.craftUnit(unit))C.shieldStowSet(unit,!!(me?.stowed&&!unit.out&&!unit.dead))/* 2026-12-07 through Core: stowing switches the field off, deploying refills it */;}/* stage 2: an escort outside a battle keeps the flagship's state, so it is not left behind */const planned=C.propulsionMotion(unit),required=C.propulsionTargetAcceleration(unit,e.V,goal,dt),need=tv.len(required),motion=escortPowerStep(e,dt,planned.acc0>0?C.clamp(need/planned.acc0,0,1):0),acceleration=unit.out?tv.scale(tv.norm(e.pos),-C.HULL_FALL.g):need>0?tv.scale(required,Math.min(1,Math.max(0,motion.acc)/need)):[0,0,0],next=C.integratePropulsionMotion(unit,e.V,acceleration,dt,{forward:e.f||trialCol(e.R,0)});
   e.V=next.velocity;e.pos=tv.add(e.pos,next.displacement);
   // The bow follows the way it moves (the flagship's heading when it is nearly still), turning at its own rate.
   const sp=tv.len(e.V);e.lvl=motion.acc>0?C.engineLevel(unit):0;const tf=sp>25?tv.norm(e.V):trialCol(trial.R,0),k=(1-Math.exp(-dt*Math.max(0,(e.p.turnRate||0)*6)))*motion.turn;e.f=tv.norm(tv.add(e.f,tv.sub(tf,e.f),k));
   if(motion.turn>0)e.R=trialFrame(e.f,tv.add(tv.scale(up0,.85),trialCol(trial.R,1),.15));
  }
+ escortsDropLost();/* the same frame, before the jump step reads them */
 }
 // v21.2 In the tunnel the escorts are strung out ahead in the order they went in (the smallest first, the flagship
 // last, a fraction of a second apart): at hyperspace pace that puts them far beyond sight.

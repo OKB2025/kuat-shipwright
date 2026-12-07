@@ -1,0 +1,97 @@
+// 2026-12-07 user answers on the normal-space motion leftovers:
+//  「シールドを収納している間、シールド発生器は電力を使わない」 — a stowed field asks for no power (no recharge, no refill);
+//  「巡航の計算にそろえる」 — a stowed ship asks its engines for the acceleration it uses, so holding the fleet cruise speed
+//  burns the fuel the design screen's 7-day cruise figure (S.wakeCruise) gives, not 500 times its engine power.
+const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
+const rel=(a,b)=>Math.abs(a-b)/Math.max(Math.abs(a),Math.abs(b),1e-30);
+// A real design (an old saved one; the game has no example ships since 2026-12-05).
+let made=null;const design=()=>{if(made)return made;const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/nebulonb.json.gz')))),ship=C.deserialize(raw.design||raw),S=C.computeStats(ship);return made={S,profile:C.fleetProfile(S,'nebulonb',ship)};};
+const unit=(stowed)=>{const u=C.fleetUnit('a','nebulonb',design().profile,0);if(stowed)u.stowed=true;u.maneuver=0;u.turnUse=0;u.hyperE=1e40/* charged: the spare power does not go to the hyperdrive */;return u;};
+// Hold the fleet cruise speed for 20 s and read the fuel the ledger books over the last 10 s.
+const cruise=(u,steps=80,dt=.25)=>{const s=C.fleetSystems(u),ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}},v=C.WAKE_RESISTANCE.cruiseSpeedMps;let E0=0,t=0;
+ for(let i=0;i<steps;i++){u.velocity=[v,0,0];u.turnUse=0;C.fleetPowerStep(u,s,null,0,dt);C.heatTick(ctx,u,dt);if(i===steps/2-1)E0=C.shipFuelState(u).fuelEnergyJ;if(i>=steps/2)t+=dt;}
+ return {fuelW:(C.shipFuelState(u).fuelEnergyJ-E0)/t,inputW:u.propulsion.actualInputW,acc:C.propulsionMotion(u).acc,need:C.massDragRate(u)*v};};
+
+test('a stowed field asks for no power, a refill included; deployed a refill asks as before',()=>{
+ const d=unit(false),st=unit(true);for(const u of [d,st]){u.shield=u.shieldMax*.5;u.shieldRefill={J:0};}assert.ok(d.shieldMax>0);
+ const wd=C.shipCombatPowerDemand(d,{shields:1e30},.25),ws=C.shipCombatPowerDemand(st,{shields:1e30},.25);
+ assert.ok(wd.shields>0,'deployed: a refill asks for what it lacks (shield redesign 2026-11-29)');assert.equal(ws.shields,0,'stowed: nothing');assert.equal(ws.requestedShieldRechargeW,0);assert.equal(ws.shieldHeadroomFraction,1,'no headroom is lost to a field that asks nothing');
+ delete st.shieldRefill;assert.equal(C.shipCombatPowerDemand(st,{shields:1e30},.25).shields,0,'nor the battle recharge');
+ const keep=st.shield;C.fleetPowerStep(st,C.fleetSystems(st),null,0,.25);assert.equal(st.shield,keep,'it keeps what it holds');assert.equal(st.pw.sh||0,0);
+});
+test('the throttle: deployed (and a craft) the tactical share as before; stowed the acceleration used',()=>{
+ const d=unit(false),st=unit(true),craft={p:{cls:{craft:true},propulsion:{massKg:1e4,ratedAccelMps2:100}},stowed:true};
+ assert.equal(C.stowedEngineThrottle(d,.5),null);assert.equal(C.stowedEngineThrottle(craft,.5),null);assert.equal(C.stowedEngineThrottle(st,0),0);
+ const m=design().profile.propulsion,full=Math.min(m.ratedAccelMps2,m.accelerationLimitMps2),x=C.stowedEngineThrottle(st,.5);
+ assert.ok(rel(x,.5*C.FLEET_RULES.accelScale)<1e-9,'before any solve: the rated slope, the tactical share x '+C.FLEET_RULES.accelScale+': '+x);assert.ok(rel(.5*C.propulsionMotion(st).acc0/full,x)<1e-9);
+ assert.ok(C.stowedEngineThrottle(st,1e9)<=1,'never past full');
+});
+test('holding the fleet cruise speed stowed burns what the design screen\'s 7-day figure says',()=>{
+ const W=design().S.wakeCruise;assert.ok(W&&W.holds,'the design holds 100 km/s');
+ const st=cruise(unit(true)),dep=cruise(unit(false));
+ assert.ok(rel(st.acc,st.need)<1e-3,`the engines give the wake's resistance: ${st.acc} vs ${st.need}`);
+ assert.ok(rel(st.inputW,W.enginesW)<1e-3,`engine input as the cruise solve: ${st.inputW} vs ${W.enginesW}`);
+ assert.ok(rel(st.fuelW,W.fuelPowerW)<5e-3,`fuel as the cruise figure: ${st.fuelW} vs ${W.fuelPowerW}`);
+ assert.ok(dep.fuelW>5*st.fuelW,`deployed at that speed the engines run far harder: ${dep.fuelW} vs ${st.fuelW}`);
+});
+test('the motion reads each solve on the scale it was asked on, also across a change of state',()=>{
+ const u=unit(true),s=C.fleetSystems(u);u.velocity=[1e5,0,0];for(let i=0;i<4;i++)C.fleetPowerStep(u,s,null,0,.25);
+ assert.equal(u.propulsion.motionScale,1,'stowed: the physical acceleration');const need=C.massDragRate(u)*1e5,a=C.propulsionMotion(u).acc;assert.ok(rel(a,need)<.05,`${a} vs ${need}`);
+ delete u.stowed;const before=C.propulsionMotion(u).acc;assert.equal(before,a,'deployed now, its last solve still reads as stowed (not 1/500 of it)');
+ u.maneuver=.5;C.fleetPowerStep(u,s,null,0,.25);assert.equal(u.propulsion.motionScale,C.FLEET_RULES.accelScale);const m=C.propulsionMotion(u);assert.ok(m.acc>.2*m.acc0&&m.acc<=m.acc0*1.5,`deployed: the tactical share again: ${m.acc} of ${m.acc0}`);
+ u.stowed=true;assert.equal(C.propulsionMotion(u).acc,m.acc,'stowed now, its last solve still reads as deployed (not 500 times it)');
+});
+test('the sources: the fleet step, the trial and the boarding pull use the solve\'s own scale',()=>{
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
+ assert.match(core,/stowedX=stowedEngineThrottle\(u,man\)/);assert.match(core,/motionScale:stowedX==null\?FLEET_RULES\.accelScale:1/);assert.match(core,/t\.propulsion\?\.motionScale/);
+ assert.match(app,/C\.stowedEngineThrottle\(me,me\.maneuver\)/);assert.match(app,/motionScale:stowedX==null\?C\.FLEET_RULES\.accelScale:1/);
+});
+// 2026-12-07 user「シールドの回復再展開＝シールドのオンオフ。なのでシールド展開までは最大出力を使って10秒かかる」: stowing switches the field
+// off; deploying switches it on, a refill from 0 on the plant's output (10 s at the whole output, longer when the engines take some).
+test('stowing switches the field off; deploying refills it from 0 in about 10 s at full output; a refill order stowed is nothing to do',()=>{
+ const u=unit(false),s=C.fleetSystems(u),ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}};u.shield=u.shieldMax*.6;u.shieldRefill={J:1,t:0,heatJ:0};
+ assert.equal(C.shieldStowSet(u,true),true);assert.equal(u.shield,0,'off: it holds nothing');assert.equal(u.shieldRefill,null,'a refill under way is dropped');
+ C.fleetPowerStep(u,s,null,0,.25);C.shieldRechargeStep(u,s,.25,{ctx});assert.equal(u.shield,0,'stowed it does not come back by itself');
+ u.shieldQuietS=1e9;u.order={...u.order,shield:'refill'};assert.equal(C.shieldRefillWanted(u,0),false,'stowed: nothing to refill');
+ assert.equal(C.shieldStowSet(u,true),true);assert.equal(u.shield,0,'stowing again changes nothing');
+ assert.equal(C.shieldStowSet(u,false),false);assert.ok(u.shieldRefill&&u.shield===0,'deploying starts the refill from 0');assert.equal(C.shieldStowSet(u,false),false);assert.equal(u.shieldRefill.J,0,'deploying again does not restart it');
+ u.order={...u.order,shield:'auto'};u.velocity=[0,0,0];u.maneuver=0;let t=0;while(u.shieldRefill&&t<120){C.fleetPowerStep(u,s,null,0,.25);C.shieldRechargeStep(u,s,.25,{ctx});C.heatTick(ctx,u,.25);t+=.25;}
+ assert.equal(u.shieldRefill,null,'the refill ends');assert.ok(Math.abs(u.shield-u.shieldMax)<=u.shieldMax*1e-9,'full');assert.ok(t>=10-1e-9&&t<=30,`about 10 s at full output (the engines idle): ${t} s`);
+ const d=unit(true);assert.equal(C.shieldStowUpdate(d,true),false,'automatic: an enemy detected deploys');assert.ok(d.shieldRefill,'and that deploy is a refill');
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(core,/return shieldStowSet\(u,stow\);\}/);assert.match(app,/C\.shieldStowSet\(unit,/,'the trial escorts too');
+});
+test('the trial escorts stowed with their flagship take the same path; the acceleration read back stowed is held to acc0',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/stowedX=typeof C\.stowedEngineThrottle==='function'\?C\.stowedEngineThrottle\(u,u\.maneuver\):null,solved=C\.allocateShipPower\(u,s,\{throttle:stowedX\?\?u\.maneuver,motionScale:/);
+ const u=unit(true),acc0=C.propulsionMotion(u).acc0;u.propulsion={...(u.propulsion||{}),actualAccelMps2:acc0*3,motionScale:1};assert.equal(C.propulsionMotion(u).acc,acc0);
+});
+// 2026-12-07 user answers to the physics review's open points: 「展開の充填は保持の対象外」「主シールドと一緒に切る」(the ★ local
+// fields)「主機の残り（今のまま）」「設計時に警告を出す」(a design whose refill overheats is lost by deploying: the design warning says so).
+test('a hold order does not stop the deploy\'s fill, as it still stops a refill ordered in battle',()=>{
+ const ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}},u=unit(true),s=C.fleetSystems(u);u.order={...u.order,shield:'hold'};
+ C.shieldStowSet(u,false);assert.equal(u.shieldRefill?.deploy,true);C.fleetPowerStep(u,s,null,0,.25);C.shieldRechargeStep(u,s,.25,{ctx});assert.ok(u.shieldRefill&&u.shieldRefill.J>0,'the deploy fill goes on under hold');
+ const b=unit(false);b.order={...b.order,shield:'hold'};C.shieldRefillStart(b,null);C.shieldRechargeStep(b,C.fleetSystems(b),.25,{ctx});assert.equal(b.shieldRefill,null,'a battle refill still stops under hold');
+});
+test('the local fields go off with the main field when stowed, hold nothing while the deploy fills, and are full when it ends',()=>{
+ const ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}},prof={...design().profile,localFields:[{capacityTT:5,center:[0,0,0],radiusM:50,part:null,sensorPart:null},{capacityTT:2,center:[10,0,0],radiusM:20,part:null,sensorPart:null}]};
+ const u=C.fleetUnit('a','nebulonb',prof,0);u.maneuver=0;u.turnUse=0;u.hyperE=1e40;const s=C.fleetSystems(u);C.localFieldState(u);assert.deepEqual(u.localFieldTT,[5,2]);
+ C.shieldStowSet(u,true);assert.deepEqual(u.localFieldTT,[0,0],'stowed: off');C.shieldRechargeStep(u,s,5,{ctx});assert.deepEqual(u.localFieldTT,[0,0],'and they do not come back by themselves');
+ C.shieldStowSet(u,false);let t=0,half=null;while(u.shieldRefill&&t<120){C.fleetPowerStep(u,s,null,0,.25);C.shieldRechargeStep(u,s,.25,{ctx});C.heatTick(ctx,u,.25);t+=.25;if(half==null&&u.shieldRefill&&u.shieldRefill.J>=.5*u.shieldMax*C.TT)half=u.localFieldTT.slice();}
+ assert.deepEqual(half,[0,0],'half way they hold nothing, as the main field (physics review: no share given back each step)');assert.deepEqual(u.localFieldTT,[5,2],'full with the main field');
+});
+test('the design warning says a refill that overheats is lost on deploying too',()=>{
+ assert.match(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),/収納から展開すると（敵の探知での自動の展開を含む）0 から再充填するため、展開しただけで艦を失います/);
+});
+test('a hit on a local field while the deploy fills is not given back; a stop part-way leaves the main field\'s share',()=>{
+ const ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}},prof={...design().profile,localFields:[{capacityTT:5,center:[0,0,0],radiusM:50,part:null,sensorPart:null}]};
+ const u=C.fleetUnit('a','nebulonb',prof,0);u.maneuver=0;u.turnUse=0;u.hyperE=1e40;const s=C.fleetSystems(u);C.localFieldState(u);C.shieldStowSet(u,true);C.shieldStowSet(u,false);
+ let caught=0;for(let i=0;i<20;i++){C.fleetPowerStep(u,s,null,0,.25);C.shieldRechargeStep(u,s,.25,{ctx});C.heatTick(ctx,u,.25);caught+=C.localFieldReceive(u,[0,0,0],1,ctx).blocked||0;}
+ assert.ok(u.shieldRefill,'still filling');assert.equal(caught,0,'nothing caught while it fills');
+ const frac=u.shieldRefill.J/(u.shieldMax*C.TT);u.out=true;C.shieldRechargeStep(u,s,.25,{ctx});assert.equal(u.shieldRefill,null);assert.ok(Math.abs(u.localFieldTT[0]-5*u.shield/u.shieldMax)<1e-9&&u.shield>0,`stopped: the main field's share ${u.localFieldTT[0]} (fill ${frac})`);
+});
+test('an escort\'s power step (allocate, heat, recharge) ends the deploy fill; an escort lost to it leaves the formation with a notice',()=>{
+ const ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}},u=unit(true),s=C.fleetSystems(u);u.manual=true;u.order={power:'balanced'};C.shieldStowSet(u,false);let t=0;
+ while(u.shieldRefill&&t<120){const x=C.stowedEngineThrottle(u,0);C.allocateShipPower(u,s,{throttle:x??0,motionScale:x==null?C.FLEET_RULES.accelScale:1,shields:Math.max(0,u.p.grid?.Ds||0)*s.shield,weapons:0},.25,'balanced');C.swDecay(u,.25,ctx);C.heatTick(ctx,u,.25);C.shieldRechargeStep(u,s,.25,{ctx});t+=.25;}
+ assert.equal(u.shieldRefill,null,`the fill ends (${t} s)`);assert.ok(Math.abs(u.shield-u.shieldMax)<=u.shieldMax*1e-9);
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/filter\(e=>e\.powerUnit\?\.dead\)/);assert.match(app,/C\.swDecay\(u,dt,ctx\);C\.heatTick\(ctx,u,dt\);\s*if\(dt>0\)C\.shieldRechargeStep\(u,s,dt,\{ctx\}\)/,'the escort\'s order as above');assert.match(app,/escortPowerStep\(e,dt,0\);[^\n]*?if\(unit\.dead\)continue;/,'lost while entering the jump: no block on it');assert.match(app,/ escortsDropLost\(\);\/\* the same frame, before the jump step reads them \*\/\n\}/,'dropped in the frame it dies');assert.match(app,/はシールド発生器の過熱で失われました/);
+});

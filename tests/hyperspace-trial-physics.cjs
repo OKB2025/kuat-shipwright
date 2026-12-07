@@ -15,7 +15,7 @@ function trialGunnery(dt){trialPowerStep(dt,0);}
 `);
 for(const n of['JUMP','trialCoasting','trialTunnelLeft'])run(decl(n));
 const begin=app.indexOf('function trialSystemsUnit(){'),end=app.indexOf('// ---- gunnery ----',begin);assert.ok(begin>=0&&end>begin);run(app.slice(begin,end));
-for(const n of['trialHyperReady','trialPowerStep','escortSystemsUnit','escortPowerStep','escortsStep','escortsFire','trialJumpCommitted','trialCancelJump','trialDepartureFoe','trialDepartureBlock','trialEmergencyDeparture'/* 2026-12-04 X-3: the departure's emergency stop, which trialJumpStep and trialHyperspaceReadiness call (no foe in these fixtures) */,'trialHyperspaceReadiness','trialJump','trialSublight','trialJumpStep','trialJumpReadiness','trialJumpReadinessText','trialHyperText'])run(fn(n));
+for(const n of['trialHyperReady','trialPowerStep','escortSystemsUnit','escortPowerStep','escortsStep','escortsDropLost'/* 2026-12-07 fixture changed (no expectation changed): escortsStep drops an escort lost to its shield refill (js/app.js escortsDropLost) */,'escortsFire','trialJumpCommitted','trialCancelJump','trialDepartureFoe','trialDepartureBlock','trialEmergencyDeparture'/* 2026-12-04 X-3: the departure's emergency stop, which trialJumpStep and trialHyperspaceReadiness call (no foe in these fixtures) */,'trialHyperspaceReadiness','trialJump','trialSublight','trialJumpStep','trialJumpReadiness','trialJumpReadinessText','trialHyperText'])run(fn(n));
 const plain=x=>JSON.parse(JSON.stringify(x)),near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.abs(b))*1e-9,`${a} != ${b}`);
 // Independent of Core: the speed of light, the 0.5c entry target of the user decision (2026-11-17), and the exact relativistic
 // kinetic energy (gamma-1)mc^2 written without cancellation at low speed.
@@ -97,3 +97,20 @@ test('cancelling mid-burst restores both velocities and refunds the drawn kineti
 });
 
 test('following a Core ship that already reached near-light speed starts the tunnel without replaying a fake burst',()=>{setup();run(`const voy={w:{groups:new Map([['g',{spool:{dest:1}}]])}},spaceWorld=u=>u.pos,spaceRot=(E,yaw)=>E.slice();trial.battle={E:[1,0,0,0,1,0,0,0,1]};trial.flash=0;`);run(fn('voyFollowDepart'));cx.departing={id:'leader',group:'g',pos:[1e8,10000,0],yaw:0,hyperEntryVelocity:[C.HYPERSPACE_BURST_SPEED_MPS,0,0]};run('voyFollowDepart(departing,[],[])');assert.equal(run('trial.jump.phase'),'tunnel');assert.equal(run('trial.jump.follow'),true);near(run('trial.V[0]'),C.HYPERSPACE_BURST_SPEED_MPS);assert.equal(run('trial.jump.end'),null);});
+// 2026-12-07 (physics reviews of the shield stow): an escort lost to its deploy refill leaves the formation in the frame it dies and
+// does not cancel the flagship's jump, in the spool or in the burst. It dies inside its own power step (Core.shieldRechargeStep), as
+// a real overheat does; here that step is wrapped to kill it on the frame chosen.
+test('an escort lost in its shield step during the spool or the burst leaves the formation in that frame; the jump goes on',()=>{
+ for(const when of ['spool','enter']){
+  const u=setup();const e=escortFixture('escort-lost',{slot:[0,0,2000],pos:[10000,10000,2000],V:[0,0,0],f:[1,0,0]});run("globalThis.shipShort=n=>String(n||'');")/* the fixture's toast is a no-op; the notice's text is checked in tests/stowed-power-2026-12-07.cjs */;
+  start();charge(u);charge(e);if(when==='enter'){run('trial.jump.t=JUMP.spool;trialJumpStep(.05)');assert.equal(run('trial.jump.phase'),'enter');}
+  const orig=C.shieldRechargeStep;let killed=false;C.shieldRechargeStep=function(v,...a){if(v===e&&!killed){killed=true;v.dead=true;v.fate='shield';return {generatedTT:0};}return orig.call(this,v,...a);};
+  try{tick();}finally{C.shieldRechargeStep=orig;}
+  assert.ok(killed,when+': it died in this frame');assert.equal(run('trial.escorts.length'),0,when+': gone in the same frame');assert.ok(run('trial.jump')!=null,when+': the jump is not cancelled');
+  run('trialCancelJump(true)');
+ }
+});
+test('an escort of a mission lost this way is booked as sunk',()=>{
+ setup();const e=escortFixture('escort-mission',{slot:[0,0,2000],pos:[10000,10000,2000],V:[0,0,0],f:[1,0,0],oid:'ship-7'});run("globalThis.shipShort=n=>String(n||'');globalThis.msPatrolNames=()=>{};trial.msnPatrol={fates:{}};");
+ e.dead=true;e.fate='shield';tick();assert.equal(run('trial.escorts.length'),0);assert.equal(run("trial.msnPatrol.fates['ship-7']"),'sunk');run('delete trial.msnPatrol');
+});
