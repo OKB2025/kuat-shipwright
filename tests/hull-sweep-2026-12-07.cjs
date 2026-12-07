@@ -51,11 +51,28 @@ test('review 6: a ship running in to ram turns out after the blow, even edge on 
 test('regression review 1: the step after a push-back, from where the flown ship was put back, crosses nothing again',()=>{
  const {a,z,prev,dt}=pair(4000,3000,.25*4);a.manual=true;C.hullCollide([a,z],{prev:u=>prev.get(u.id),dt});
  // the trial applies the bump to its own place and speed, then marks the place (spaceSweepMark); the flown ship flies on from there
- const P=a.pos.map((x,i)=>x+a.bump.dp[i]),V=a.velocity.map((x,i)=>x+a.bump.dv[i]);a.bump=null;a.sweepFrom={pos:P,velocity:V};a.pos=P.map((x,i)=>x+V[i]*dt);a.velocity=V;
+ const P=a.pos.slice()/* hullCollide already moved the flown ship where the trial's bump puts it */,V=a.velocity.map((x,i)=>x+a.bump.dv[i]);a.bump=null;a.sweepFrom={pos:P,velocity:V};a.pos=P.map((x,i)=>x+V[i]*dt);a.velocity=V;
  const zPrev={pos:z.pos.slice(),velocity:z.velocity.slice()};z.pos=z.pos.map((x,i)=>x+z.velocity[i]*dt);
  const out=C.hullCollide([a,z],{prev:u=>u.manual&&u.sweepFrom||(u===z?zPrev:null),dt});
  assert.equal(out.filter(c=>c.swept).length,0,'no second swept contact');assert.ok((a.bump?a.pos[0]+a.bump.dp[0]:a.pos[0])<z.pos[0],'still on its own side');
  // the place from before the push-back (what the first version kept) would cross the hull again
- const {a:a2,z:z2,prev:p2}=pair(4000,3000,1);a2.manual=true;C.hullCollide([a2,z2],{prev:u=>p2.get(u.id),dt:1});const stale={pos:a2.pos.slice(),velocity:a2.velocity.slice()},P2=a2.pos.map((x,i)=>x+a2.bump.dp[i]);a2.bump=null;a2.pos=P2;
+ const {a:a2,z:z2,prev:p2}=pair(4000,3000,1);a2.manual=true;const stale={pos:a2.pos.slice(),velocity:a2.velocity.slice()}/* the place before the push-back */;C.hullCollide([a2,z2],{prev:u=>p2.get(u.id),dt:1});a2.bump=null;
  assert.ok(C.hullCollide([a2,z2],{prev:u=>u===a2?stale:{pos:u.pos,velocity:u.velocity},dt:1}).some(c=>c.swept),'the stale place gives a false crossing (why the mark is after the bump)');
+});
+// Reviews 2026-12-07 (physics re-review, Opus/high regression review): a held (towed) ship stays and the other meets it where it is; the
+// flown ship is moved at once so the overlap test after sees it where it stopped; a small ship ramming on a pass turns out after the
+// blow; the trial's mark is stamped with its step's time, used only by the next step, and not made in a hyperspace burst.
+test('a held ship stays where it is, and the other is put where it meets it there',()=>{
+ const {a,z,prev,dt}=pair(4000,3000,1);const zEnd=z.pos.slice(),out=C.hullCollide([a,z],{prev:u=>prev.get(u.id),dt,fixed:u=>u===z});
+ assert.equal(out.length,1);assert.deepEqual([...z.pos],zEnd,'the held ship did not move');assert.ok(Math.abs(z.pos[0]-a.pos[0]-300)<1e-6,'they touch: '+(z.pos[0]-a.pos[0]));
+});
+test('the flown ship stopped by a swept contact is not found overlapping a third ship at the step\'s end',()=>{
+ const {a,z,prev,dt}=pair(4000,3000,1);a.manual=true;const y={id:'y',pos:a.pos.slice(),yaw:0,velocity:[0,0,0],p:{len:300,height:60,width:100},info:{mass:1e8}};prev.set('y',{pos:y.pos.slice(),velocity:[0,0,0]});
+ const out=C.hullCollide([a,z,y],{prev:u=>prev.get(u.id),dt,skip:(p,q)=>p===z&&q===y||p===y&&q===z/* z would meet y on its own way first */});assert.equal(out.filter(c=>c.a===y||c.z===y).length,0,'no contact with the ship past the one it met');assert.deepEqual([...y.velocity],[0,0,0]);
+});
+test('sources: rams on a pass turn out on the blow; the trial stamps its mark and skips it in a burst',()=>{
+ const fs=require('node:fs'),root=process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
+ assert.match(core,/pass\.phase==='in'&&\(ramHit\|\|run</,'fleet battle pass');assert.match(core,/pass\.phase === 'in' && \(ramHit \|\| run </,'strategic map pass');
+ assert.match(core,/u\.sweepFrom\.t-\(b\.time\|\|0\)/,'fleetTick takes only the mark of the step before');assert.match(core,/u\.sweepFrom\.t >= w\.time - dt/,'moveShips likewise');
+ assert.match(app,/!me\.hyperBurst&&Number\.isFinite\(t\)/,'no mark in a burst');assert.match(app,/spaceBump\(B\.me\);spaceSweepMark\(b\.time\)/);assert.match(app,/spaceSweepMark\(w\.time\)/);
 });

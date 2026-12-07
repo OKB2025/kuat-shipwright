@@ -16810,7 +16810,8 @@ function hullRefine(a,z,c){
 // beyond its first such contact. Pairs are gathered by their swept boxes (sorted along x), not all against all (review: PERF-001).
 // Physics review 2026-12-07 (FAIL of the sampled first version): a pair still overlapping at the step's end was left to the overlap test,
 // which pushed it out by the shallowest axis (through, or up and down); the sample cap could give an up normal; the flown ship's own move
-// was not followed. The exact entry replaces the samples; the trial passes the flown ship's place at the end of its last step, after the pushes (u.sweepFrom, app.js spaceSweepMark).
+// was not followed. The exact entry replaces the samples; the trial passes the flown ship's place at the end of its last step, after the pushes (u.sweepFrom, app.js spaceSweepMark), stamped
+// with that step's time and used only by the step right after it (none while it is in a hyperspace burst).
 const HULL_SWEEP=Object.freeze({piece:.5,maxPieces:64,teleport:1.5});
 function hullSweepEntry(a,z,PA,PZ){
  const ha=hullHalf(a.p),hz=hullHalf(z.p),s0=sub(PZ.p0,PA.p0),r=sub(PZ.d,PA.d),ca=Math.cos(a.yaw||0),sa=Math.sin(a.yaw||0),cz=Math.cos(z.yaw||0),sz=Math.sin(z.yaw||0);
@@ -16853,7 +16854,10 @@ function hullCollide(list,opts={}){
  for(const h of hullSweepHits(list,opts)){const a=list[h.i],z=list[h.j];if(moved.has(a)||moved.has(z))continue;moved.add(a);moved.add(z);swept.add(h.i*n+h.j);
   // put both back where they met (a ship the trial flies: through its bump, as the pushes are; a held ship stays), then answer it there
   const c=h.c,ma=hullMass(a),mz=hullMass(z),ia=opts.fixed?.(a)?0:1/ma,iz=opts.fixed?.(z)?0:1/mz,sum=ia+iz;if(!(sum>0))continue;
-  if(ia>0)give(a,sub(h.pa,a.pos),[0,0,0]);if(iz>0)give(z,sub(h.pz,z.pos),[0,0,0]);
+  // A held ship (towed) stays where it is: the other is put where it meets it there (reviews 2026-12-07). A ship the trial flies is also
+  // moved here, so the overlap test below sees it where it stopped (the trial takes its place from its bump and syncs again).
+  const ta=iz>0?h.pa:add(h.pa,sub(z.pos,h.pz)),tz=ia>0?h.pz:add(h.pz,sub(a.pos,h.pa));
+  if(ia>0){const dp=sub(ta,a.pos);give(a,dp,[0,0,0]);if(a.manual)a.pos=ta.slice();}if(iz>0){const dp=sub(tz,z.pos);give(z,dp,[0,0,0]);if(z.manual)z.pos=tz.slice();}
   const va=a.velocity||[0,0,0],vz=z.velocity||[0,0,0],vn=(vz[0]-va[0])*c.n[0]+(vz[1]-va[1])*c.n[1]+(vz[2]-va[2])*c.n[2];
   give(a,mul(c.n,-c.depth*ia/sum),[0,0,0]);give(z,mul(c.n,c.depth*iz/sum),[0,0,0]);
   if(vn<0){const J=-(1+HULL_HIT.restitution)*vn/sum;give(a,[0,0,0],mul(c.n,-J*ia));give(z,[0,0,0],mul(c.n,J*iz));}
@@ -18150,8 +18154,8 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   else if(o.type==='attack'&&t&&!t.dead&&passFighter(u,t)){const hu=hullHalf(u.p),ht=hullHalf(t.p),big=Math.max(ht[0],ht[2]),R=craftWantSpeed({...old,pos:t.pos},t)/Math.max(1e-6,nominalTurn||1)/* the turn at the speed it fights at */,d=len(sub(t.pos,old.pos)),ramP=!craftUnit(u)&&fleetRamJudge(u,t)/* 2026-11-25 a small ship that judges it should ram runs in at the hull itself, not over it, and does not steer clear of it */;let run=0;
    pass=u.pass&&u.pass.target===t.id?u.pass:(u.pass={target:t.id,phase:'in',side:old.pos[1]-t.pos[1]>1?1:old.pos[1]-t.pos[1]<-1?-1:String(u.id)<String(t.id)?1:-1/* level with each other, one goes over and the other under */});
    run=len(sub(add(t.pos,[0,ramP?0:(ht[1]+hu[1]+passClear(u))*pass.side,0]),old.pos));/* to the point over the hull it runs in on: a tall target's centre is never that near */
-   if(ramP)u.ram={target:t.id,phase:pass.phase};else if(u.ram)delete u.ram;if(ramP&&pass.phase==='in')ramming=t.id;
-   if(pass.phase==='in'&&run<(ramP?(u.p.len+(t.p.len||0))*.5*RAM.near:big*CRAFT_PASS.break+CRAFT_PASS.near)){pass.phase='out';pass.dir=[Math.cos(u.yaw),0,Math.sin(u.yaw)];}else if(pass.phase==='out'&&d>big+CRAFT_PASS.extend+R*CRAFT_PASS.turns)pass.phase='in';
+   const ramHit=ramP&&u.ram?.target===t.id&&u.ram.hit/* 2026-12-07 #64 a blow with the target (hullRamHit) turns the pass out, as fleetRamStep does */;if(ramP)u.ram={target:t.id,phase:pass.phase};else if(u.ram)delete u.ram;if(ramP&&pass.phase==='in')ramming=t.id;
+   if(pass.phase==='in'&&(ramHit||run<(ramP?(u.p.len+(t.p.len||0))*.5*RAM.near:big*CRAFT_PASS.break+CRAFT_PASS.near))){pass.phase='out';pass.dir=[Math.cos(u.yaw),0,Math.sin(u.yaw)];}else if(pass.phase==='out'&&d>big+CRAFT_PASS.extend+R*CRAFT_PASS.turns)pass.phase='in';
    const over=ramP?0:(ht[1]+hu[1]+passClear(u))*pass.side,lead=ramP?mul(t.velocity||[0,0,0],Math.min(RAM.leadS,d/Math.max(50,len(old.velocity||[0,0,0]))))/* where the target will be when it gets there: two ships that steer at each other's present place only circle */:[0,0,0];dest=pass.phase==='in'?add(add(t.pos,lead),[0,over,0]):[old.pos[0]+pass.dir[0]*4000,t.pos[1]+over,old.pos[2]+pass.dir[2]*4000];
    // v30 Evasion on an attack run (user 2026-11-19「回避軌道を対艦攻撃にも取り入れたりして」; Shaw's guns defence, notes table 2-A A4):
    // inside the reach of the ship's point defence the craft jinks, each .jinkS seconds into a plane at least a quarter turn from
@@ -18320,7 +18324,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
  fleetCraftCasualties(b,alive,incoming,dt,DMG,pdStep,sys);
  // Outer-surface maps only where the caller asks (the trial, whose ships each have their map before they appear): a fleet
  // battle or a voyage started before its maps arrive keeps the hull box throughout (Opus/high review 2026-11-16).
- const contacts=opts.collide===false?[]:hullCollide(alive.filter(u=>!u.dead&&!u.hyperBurst&&!u.docked&&u.order?.type!=='dock'&&!u.dockCorridor/* v26 docked and docking ships pass through their host's hangar mouth (the player's ship: dockCorridor, set by the trial) */),{radial:!!opts.radial,prev:u=>u.manual&&u.sweepFrom||byId.get(u.id),dt/* 2026-12-07 #64 hulls that crossed during the step; the flown ship from where the trial last placed it (u.sweepFrom) */});
+ const contacts=opts.collide===false?[]:hullCollide(alive.filter(u=>!u.dead&&!u.hyperBurst&&!u.docked&&u.order?.type!=='dock'&&!u.dockCorridor/* v26 docked and docking ships pass through their host's hangar mouth (the player's ship: dockCorridor, set by the trial) */),{radial:!!opts.radial,prev:u=>u.manual&&u.sweepFrom&&Math.abs(u.sweepFrom.t-(b.time||0))<1e-6?u.sweepFrom:byId.get(u.id),dt/* 2026-12-07 #64 hulls that crossed during the step; the flown ship from where the trial last placed it (u.sweepFrom) */});
  // X-3 (physics review 2026-12-04): a ship the trial stopped on a hyperspace line that runs through another (u.hyperImpact {by, vn}) runs into
  // it here, in the battle's own step: one blow for the pair at the larger of vn and the push's closing speed, as Rts moveShips does (a {by}
  // without vn is the fleet game's and is left to Rts).
@@ -26455,9 +26459,9 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
     const hu = C.hullHalf(u.p), ht = C.hullHalf(t.p), big = Math.max(ht[0], ht[2]), R = C.craftWantSpeed({...ua, pos: t.pos}, t)/* the turn at the speed it fights at */ / Math.max(1e-6, (u.p.turnRate || 0) * C.craftTurnSupport(u) || 1), d = len(sub(t.pos, u.pos)), ramP = C.fleetRamJudge(u, t);
     const pass = u.pass && u.pass.target === t.id ? u.pass : (u.pass = {target: t.id, phase: 'in', side: u.pos[1] - t.pos[1] > 1 ? 1 : u.pos[1] - t.pos[1] < -1 ? -1 : String(u.id) < String(t.id) ? 1 : -1});
     const over = ramP ? 0 : (ht[1] + hu[1] + C.CRAFT_PASS.clear) * pass.side, run = len(sub(add(t.pos, [0, over, 0]), u.pos));
-    if (ramP) u.ram = {target: t.id, phase: pass.phase};else if (u.ram) delete u.ram;
+    const ramHit = ramP && u.ram?.target === t.id && u.ram.hit;/* 2026-12-07 #64 as in the fleet battle */if (ramP) u.ram = {target: t.id, phase: pass.phase};else if (u.ram) delete u.ram;
     if (ramP && pass.phase === 'in') ramming = t.id;/* decided before the phase turns, as in moveFleet */
-    if (pass.phase === 'in' && run < (ramP ? (u.p.len + (t.p.len || 0)) * .5 * C.RAM.near : big * C.CRAFT_PASS.break + C.CRAFT_PASS.near)) { pass.phase = 'out'; pass.dir = [Math.cos(u.yaw), 0, Math.sin(u.yaw)]; } else if (pass.phase === 'out' && d > big + C.CRAFT_PASS.extend + R * C.CRAFT_PASS.turns) pass.phase = 'in';
+    if (pass.phase === 'in' && (ramHit || run < (ramP ? (u.p.len + (t.p.len || 0)) * .5 * C.RAM.near : big * C.CRAFT_PASS.break + C.CRAFT_PASS.near))) { pass.phase = 'out'; pass.dir = [Math.cos(u.yaw), 0, Math.sin(u.yaw)]; } else if (pass.phase === 'out' && d > big + C.CRAFT_PASS.extend + R * C.CRAFT_PASS.turns) pass.phase = 'in';
     const lead = ramP ? scale(t.velocity || [0, 0, 0], Math.min(C.RAM.leadS, d / Math.max(50, len(u.velocity || [0, 0, 0])))) : [0, 0, 0];
     dest = pass.phase === 'in' ? add(add(t.pos, lead), [0, over, 0]) : [u.pos[0] + pass.dir[0] * 4000, t.pos[1] + over, u.pos[2] + pass.dir[2] * 4000];
     head = null;steer = null;attack = false;near = 0;passing = true;charge = !!ramming;crossFloors = null;/* Q-15 a pass runs over the hull: no stand-off */speedCap = ramming ? Math.max(passV, u.p.maxSpeed || 0) : passV;
@@ -26497,7 +26501,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
  {const scene = systemScene(w, sys);for (const u of us) { if (!alive(u) || u.warp || u.hyperBurst || u.towedBy) continue; if (!spaceHold(scene, u)) u.atEdge = false; }}/* 2026-12-01 the edge of the system's space */
  // Hulls that meet are pushed apart, and the impact damages both (C.hullCollide).
 
- const contacts = C.hullCollide(us.filter(u => !u.warp&&!u.hyperBurst), {skip: (a, z) => a.towedBy === z.id || z.towedBy === a.id || dockingAt(w, a, z) || dockingAt(w, z, a)/* v28 a ship entering a hangar passes its host's hull at the mouth */, fixed: u => !!u.towedBy, prev: u => u.manual && u.sweepFrom || start.get(u.id)/* the flown ship from where the trial last marked it (app.js spaceSweepMark) */, dt});
+ const contacts = C.hullCollide(us.filter(u => !u.warp&&!u.hyperBurst), {skip: (a, z) => a.towedBy === z.id || z.towedBy === a.id || dockingAt(w, a, z) || dockingAt(w, z, a)/* v28 a ship entering a hangar passes its host's hull at the mouth */, fixed: u => !!u.towedBy, prev: u => u.manual && u.sweepFrom && u.sweepFrom.t >= w.time - dt - 1e-6 && u.sweepFrom.t <= w.time + 1e-6 ? u.sweepFrom : start.get(u.id)/* the flown ship from where the trial last marked it (app.js spaceSweepMark) */, dt});
  for (const u of us) { if (!u.hyperImpact || u.warp) continue;/* (kept until its own drop-out is over) */const f = byId.get(u.hyperImpact.by);delete u.hyperImpact;if (!f || !alive(f) || !alive(u) || f.warp) continue;/* 2026-12-04 out of hyperspace into a ship (deployGroup): the blow at HYPER_SPACE.impact, on both */const n = norm(sub(f.pos, u.pos)), c = {a: u, z: f, point: scale(add(u.pos, f.pos), .5), n: len(n) > 0 ? n : [Math.cos(u.yaw), 0, Math.sin(u.yaw)], vn: HYPER_SPACE.impact, ma: C.hullMass(u), mz: C.hullMass(f), hyper: true}, same = contacts.find(q => q.a === u && q.z === f || q.a === f && q.z === u);if (same) { same.vn = Math.max(same.vn, c.vn);same.hyper = true; } else contacts.push(c);/* one blow for the pair, not the push's and this one both */blog(w, sys, `${u.name}がハイパースペースから出たところで${f.name}と衝突`, u); }
  for (const c of contacts) { C.hullImpact(inc.get(c.a.id), c.a, c.z, c); C.hullImpact(inc.get(c.z.id), c.z, c.a, c); if (c.vn > C.HULL_HIT.min) { c.a.lastBump = c.z.lastBump = {t: w.time, point: c.point, vn: c.vn, a: c.a.id, z: c.z.id}; if (c.vn > 5 && !c.hyper && w.time - (c.a.bumpLog || -99) > 6) { c.a.bumpLog = w.time; blog(w, sys, `${c.a.name}と${c.z.name}が衝突（相対速度 ${Math.round(c.vn)} m/s）`, c.a); } } }
  return contacts;
