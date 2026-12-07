@@ -20,7 +20,11 @@ function tick(rounds,{p=pdShip}={}){
  C.pointDefenseRoundHits=(m,x,rand)=>{given.set(m,(given.get(m)||0)+x);return draw(m,x,rand);};C.fundAutomaticPointDefense=(x,pt,dt,step,share)=>{if(x===u)asked.push(share);return x===u?1:fund(x,pt,dt,step,share);};
  try{R.tick(w,.25);}finally{C.pointDefenseRoundHits=draw;C.fundAutomaticPointDefense=fund;}return {w,u,ms,given,asked};}
 const L=C.POINT_DEFENSE.roundLen*C.POINT_DEFENSE.barrage;
-const fleetRule=(u,m,dt=.25)=>{const G=C.pointDefenseGuns(u),bolts=G.rate*C.POINT_DEFENSE.output/G.shot;return bolts*C.gunHitChance(u,{pos:m.pos,velocity:m.vel,p:{len:L,width:L,height:L}},C.pdMountDistance(u,m.pos),C.MISSILE_FLIGHT.pdRange,C.fleetSystems(u).fire)*C.POINT_DEFENSE.hit*C.fleetCrewEff(u)*dt;};
+// 2026-12-07 expectation changed (user「点防御は自己完結したCIWS」, asked: 「艦の照準から切り離す」, docs/point-defense-targeting-2026-12-07.md):
+// the fleet battle's point defence hits at its own standard accuracy (Core.pointDefenseHitChance), not the ship's gun chance
+// (C.gunHitChance(u,…,fleetSystems(u).fire): the ship's accuracy, fire-control state and aim). The map still gives what the fleet battle gives;
+// for this ship (no bridge, no fire control) that is about 95 times the former chance.
+const fleetRule=(u,m,dt=.25)=>{const G=C.pointDefenseGuns(u),bolts=G.rate*C.POINT_DEFENSE.output/G.shot;return bolts*C.pointDefenseHitChance(u,{pos:m.pos,velocity:m.vel,p:{len:L,width:L,height:L}},C.pdMountDistance(u,m.pos),C.MISSILE_FLIGHT.pdRange)*C.POINT_DEFENSE.hit*C.fleetCrewEff(u)*dt;};
 
 test('a single round within reach is given the fleet battle\'s expected hits: bolts, the hit chance on a round-size body, POINT_DEFENSE.hit',()=>{
  const {u,ms,given,asked}=tick([{n:1,pos:[1000,0,0]}]),m=ms[0],G=C.pointDefenseGuns(u);assert.ok(G.rate>0&&G.shot>0,'the ship has point-defence guns');
