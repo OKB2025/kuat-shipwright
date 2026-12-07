@@ -6,7 +6,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console});
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
-const C=vm.runInContext('Core',cx),copy=x=>JSON.parse(JSON.stringify(x)),cache=new Map();
+const C=vm.runInContext('Core',cx),copy=x=>JSON.parse(JSON.stringify(x)),cache=new Map(),statsOf=new Map();
 // A 500 m box with a reactor, fuel, a pump and laser gas (the pattern of tests/point-defense-toggle.cjs). The point-defence
 // gun stands on the top face, so its arcs cover forward, aft, both sides and up, and not down.
 function profile(key){
@@ -16,10 +16,11 @@ function profile(key){
   const fits=[{id:2,k:'pd',p:[250,160,0],a:2,ped:0,base:0,low:0,float:false}];let id=10;
   if(key==='armed'){for(const x of [60,130,200,300,370,440])fits.push({id:id++,k:'triple40',p:[x,160,60],a:2,ped:0,base:0,low:0,float:false});fits.push({id:id++,k:'ion',p:[300,160,-60],a:2,ped:0,base:0,low:0,float:false});}
   ship.fits=fits;ship.nextId=id;if(key!=='aggregate')assert.equal(C.enableSurfaceMode(ship,true).ok,true);
-  cache.set(key,C.fleetProfile(C.computeStats(ship),ship.name,ship));
+  const S=C.computeStats(ship);statsOf.set(key,S);cache.set(key,C.fleetProfile(S,ship.name,ship));
  }
  return copy(cache.get(key));
 }
+const near=(a,b,tol,msg)=>assert.ok(Math.abs(a-b)<=tol*Math.max(1,Math.abs(b)),`${msg||''} ${a} vs ${b}`);
 const target=d=>({pos:[d,0,0],p:{len:100,width:50,height:20},yaw:0,shield:0,shieldMax:0});
 
 test('Q-3: a point-defence gun adds nothing to fire on a ship, automatic interception ON or OFF, surface or aggregate',()=>{
@@ -58,4 +59,61 @@ test('M-4 facing: point defence on the top face does not engage what comes from 
   for(let i=0;i<40&&m.n>0&&until(m);i++)C.fleetTick(b,.25,{collide:false});return m;};
  const below=fly([0,-1500,0],[0,100,0],m=>m.pos[1]<-300)/* stop before the step that carries it past the hull (collision off) */;assert.ok(below.pos[1]>=-300&&below.pos[1]<-80,'it came up under the hull: '+below.pos[1]);assert.equal(below.pdShotAt||0,0,'not engaged while below');
  const side=fly([1500,0,0],[-100,0,0],m=>m.pos[0]>300);assert.ok((side.pdShotAt||0)>0,'engaged from the side');
+});
+
+// Physics review of J12-a (FAIL 4): point defence pays for the share of its guns that face a point (the arcs, as the request is made), and now fires
+// that share too: fundAutomaticPointDefense tells the share (.facing), and the fleet battle scales its bolts by it, so a salvo from a side the
+// top-mounted gun covers only in part takes that part of the fire (it took the whole battery's).
+test('M-4 facing share: point defence fires at a salvo the share of its guns that face it, the share it pays for',()=>{
+ const p=profile('aggregate'),unit=()=>{const u=C.fleetUnit('own','own',copy(p),0);u.pos=[0,0,0];u.yaw=0;u.dualDefense=true;u.dualWeights=p.dualPurpose?.tiers?.map(()=>1);return u;};
+ const facing=pos=>{const o={};C.fundAutomaticPointDefense(unit(),pos,.25,{},1,o);return o.facing;};
+ const up=facing([0,1500,0]),side=facing([1500,0,0]),down=facing([0,-1500,0]);
+ assert.ok(up>0&&side>0&&side<up,`up ${up}, side ${side}`);assert.equal(down??0,0);
+ const fly=(from,vel)=>{const own=C.fleetUnit('own','own',copy(p),0),foe=C.fleetUnit('foe','enemy',copy(p),1);own.pos=[0,0,0];foe.pos=[0,0,20000];own.yaw=foe.yaw=0;own.order.fire=foe.order.fire=false;foe.manual=true;
+  const b=C.fleetBattle([own,foe],true),m={id:'m1',salvo:'m1',team:foe.team,side:foe.side,from:foe.id,target:own.id,n:1,tt:25,kind:'shipMsl',pos:from.slice(),vel,s:100,top:100,life:60,range:60000,traveled:0};(b.missiles||(b.missiles=[])).push(m);
+  C.fleetTick(b,.25,{collide:false});return m.pdShotAt||0;};
+ // the side salvo starts as far from the mount (on the top face) as the one above, so the hit chance is the same and only the facing differs
+ const n=C.pdMountNearest(unit(),[0,1500,0]),hitUp=fly([0,1500,0],[0,-100,0]),hitSide=fly([Math.sqrt(n.d*n.d-n.at[1]*n.at[1]),0,0],[-100,0,0]);
+ assert.ok(hitUp>0&&hitSide>0);near(hitSide/hitUp,side/up,.02,'the fire follows the facing share');
+});
+
+// Physics review of J12-a (FAIL 2): the eye range ends where a row fires, not how its bolts scatter: inside 2 km the fire is the same as with no
+// eye range at all (the spread is set by the guns' own reach, fleetReach {spread:true}).
+test('Q-9: the spread is the guns\' own, the eye range only ends where a row fires',()=>{
+ const p=profile('armed'),open=copy(p);for(const rows of Object.values(open.gunBandRules))for(const r of rows)delete r.eyeM;
+ near(C.bandFireAt(p,1500),C.bandFireAt(open,1500),1e-12,'inside the eye range');assert.equal(C.bandFireAt(p,2500),0);assert.ok(C.bandFireAt(open,2500)>0);
+ assert.equal(C.fleetReach(p),Math.max(2000,...p.ionRules.map(r=>r.rangeM)));assert.ok(C.fleetReach(p,{spread:true})>=C.fleetReach(open));
+ const eyeOnly=copy(p);eyeOnly.ionArcs=[0,0,0,0,0,0];assert.equal(C.fleetReach(eyeOnly),2000);assert.ok(C.fleetReach(eyeOnly,{spread:true})>2000);
+});
+
+// Physics review of J12-a (FAIL 3, note 11): the distances weighed end at a row's sight, and a ship whose guns fire only by eye closes to the floor the two
+// hulls keep when that is beyond its sight (two 2 km hulls: 2.8 km), rather than standing off at 14 km where nothing it carries fires.
+test('Q-9 standoff: an eye-only ship weighs no distance beyond its sight and closes to the hulls\' floor',()=>{
+ const p=profile('armed');p.ionArcs=[0,0,0,0,0,0];p.ionRules=[];p.modules=p.modules.filter(m=>m.k!=='launcher');
+ const d=C.fleetStandoffDistances(p,p,10);assert.ok(d.every(x=>x<=2000*1.03+1),'every candidate within sight (or just outside theirs): '+d);assert.ok(d.some(x=>x<2000));
+ const r=C.fleetStandoffJudge(p,p,10);assert.ok(r.distance>0&&r.distance<=2000,'a small pair fights inside its sight: '+r.distance);
+ const big={...copy(p),len:2000};assert.equal(C.fleetStandoffJudge(big,big,(2000+2000)*.7).distance,2800,'the floor, not 14 km');
+});
+
+// Physics review of J12-a (notes 5, 6): an aggregate profile's estimates leave out the dual-purpose battery, as fleetFire does; a fire table holds no point
+// defence, so nothing is taken from it twice.
+test('Q-3 estimates: the aggregate profile leaves the dual-purpose battery out of bandFireAt and arcFireAt; the fire table is not reduced again',()=>{
+ const arcs=[3,3,3,3,3,3],zero=[0,0,0,0,0,0],base={gunBands:{long:zero,mid:arcs,close:zero},gunBandRules:{},gunArcs:arcs};
+ const dual={...copy(base),dualPurpose:{gunBands:{long:zero,mid:arcs,close:zero},gunArcs:arcs}};
+ assert.ok(C.bandFireAt(base,1000)>0);assert.equal(C.bandFireAt(dual,1000),0);assert.ok(C.arcFireAt(base,0,1000)>0);assert.equal(C.arcFireAt(dual,0,1000),0);
+ const table={...copy(dual),fireTable:1};assert.equal(C.bandFireAt(table,1000),C.bandFireAt(base,1000));assert.equal(C.arcFireAt(table,0,1000),C.arcFireAt(base,0,1000));
+});
+
+// Regression review of J12-a: a gun with no rule of its own still gets its row, at its band's range, so a gun fired by eye ends at sight.
+test('Q-9: a mount with no gun rule keeps a row at its band\'s range, with the eye range when it fires by eye',()=>{
+ const p=profile('armed');for(const m of p.surface.mounts)if(!(m.ion>0))delete m.rule;C.fleetFireTable(p,statsOf.get('armed'));
+ const rows=Object.values(p.gunBandRules).flat();assert.ok(rows.length>0);for(const r of rows){assert.equal(r.kind,'band');assert.equal(r.eyeM,2000);}
+ assert.ok(C.bandFireAt(p,1500)>0);assert.equal(C.bandFireAt(p,2500),0);
+});
+
+// Physics review of J12-a (FAIL 1): the escorts weigh a fire-table ship by the guns that fire on a ship (eye guns too), not the old gunBest with its
+// point defence when its directed rate is 0.
+test('escortThreat weighs a fire-table ship by its ship-fire guns',()=>{
+ const g=5,A={pos:[1000,0,0],p:{fireTable:1,gunRateBest:0,gunArcs:[g,g,g,g,g,g],gunBest:1e6}},B={pos:[-1000,0,0],p:{gunRateBest:g}};
+ const c=C.escortThreat({pos:[0,0,0]},[A,B]);assert.ok(Math.abs(c[0])<1e-9,'equal weights: '+c);
 });
