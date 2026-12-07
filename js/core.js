@@ -15336,7 +15336,7 @@ function referenceSpeedProfile(profile,key){
 // v12: assembled dimensions and separate face-editable structures change physical profiles.
 // Physical nozzle foundations now contribute their real material and thermal
 // mass. Saved combat figures need rebuilding without changing engine ratings.
-const POINT_DEFENSE_ROLES_VERSION=31;/* the earliest profile version whose dual-purpose battery and pd/dualPurpose flags are shown to come from weaponRoles (point defence only); the repository history starts at v31 (93b4963e). Read by automaticDefenseProfile. */
+const POINT_DEFENSE_ROLES_VERSION=33;/* the earliest profile version whose dual-purpose battery is known to be a part of its gun figures, scaled alike: from v31 (93b4963e, where this repository's history starts) the battery and the pd/dualPurpose flags come from weaponRoles (point defence only); v32 began at e0bc1014 with the gun figures scaled by the plant (gunPlantK) and the battery not, and the battery took the same per-arc scale (gunPlantArcs) only at 4cd26aed, still v32; v33 (ebdeaf84) and later scale both alike. Read by automaticDefenseProfile. */
 const FLEET_PROFILE_VERSION=60;/* 60 (2026-12-07, J12-a Q-9): the gun figures the judgements read come from the mounts under the default orders (fleetFireTable): no point defence, guns outside the fire-control count end at sight, ion guns counted only on a field that is down. *//* 59 (2026-12-06): an undivided design is one empty zone (no living space but living-quarters parts), saved heat zones load as empty zones, the crew modules take only crew-zone cells, and the crew aboard in battle is the needed crew (crewMax; crewHoused, the housed crew, bounds the loss of a hit on the quarters), so crew, life support, heat conversion and mass of unchanged designs change. 58 (2026-12-06): a hangar zone loses the volume of the operations decks laid over it (it lost whole grid cells), so the craft a design with such decks stores change. 57 (2026-12-06): a design with an operations deck carries the craft standing ready and the feed from its hangar zones (deckReady, deckFeed), and the deck part stores nothing. 56 (2026-12-06): the longitudinal strength and the inertial factor no longer limit the acceleration (abolished). 55 (2026-12-05): the manoeuvring thrusters' electricity is carried apart (grid.attitude) and drawn only while the ship turns. */
 /* 54 (2026-12-05, parts consolidation phase C, P-14/P-16): the interior is divided into zones (ship.zones); a crew zone gives the life support of the people it houses on every design. *//* 53 (2026-12-05, parts consolidation phase B, P-10): one rule for ships and craft — seats count as crew on every design, lasers take the small-craft yield formula and 4 shots a second, no 6.5x cap on shield return, one turning energy loss, craft below 60 m. (The two aiming formulas stay: docs/parts-consolidation-2026-12-05.md.) *//* 52 (2026-12-05, user「1入れない」「3球体砲は区画を作らない」): the heat capacity leaves out what the tanks hold; a ball turret has no room inside. */
 ///* 51 (2026-12-05, user「そこまで大きくない砲には内部区画は必要ないのでは？」): a single turbolaser or ion cannon under 2.5 TT a volley has no room inside (its mass and occupied volume go). */
@@ -15788,12 +15788,15 @@ function automaticDefenseProfile(p){
  // ship. The aggregate figures of an earlier profile include its dual-purpose battery, which fleetFire took out through
  // p.dualPurpose; that battery's share leaves the ship fire here before the flag goes (it fired at 1 km before, ON or OFF),
  // and a point-defence mount keeps no ship fire. The fire table (p.fireTable) holds no point defence.
- // This holds only where the flags are known to mean point defence: from v31 (POINT_DEFENSE_ROLES_VERSION) the battery and
- // the pd/dualPurpose flags come from weaponRoles, which needs pointDefense. An older or unversioned profile may mark an
- // ordinary turret dual-purpose (its AA share), so it keeps its gun fire as before and only loses the flags
- // (tests/combat-point-defense-targeting.cjs 8).
- const roles=p.profileVersion>=POINT_DEFENSE_ROLES_VERSION,dp=roles&&!p.fireTable?p.dualPurpose:null,less=(a,b)=>Array.isArray(a)&&Array.isArray(b)?a.map((v,i)=>Math.max(0,v-(b[i]||0))):a;
- if(dp){if(Array.isArray(p.gunArcs))out.gunArcs=less(p.gunArcs,dp.gunArcs);if(p.gunBands)out.gunBands=Object.fromEntries(Object.entries(p.gunBands).map(([k,a])=>[k,less(a,dp.gunBands?.[k])]));}
+ // This holds only where the battery is known to be point defence and a part of the gun figures, scaled alike: from v33
+ // (POINT_DEFENSE_ROLES_VERSION). An older or unversioned profile may mark an ordinary turret dual-purpose (its AA share;
+ // tests/combat-point-defense-targeting.cjs 8) or hold a battery scaled unlike its figures (part of v32), so it keeps its
+ // gun fire as before and only loses the flags. What is left of a subtraction below 1e-12 of the figure is rounding and
+ // counts as none (a point-defence ship's bands would otherwise keep a reach); the best and mean rates follow the arcs
+ // (gunArcs is the array they were taken from in those versions). The volley figures (gunBest, gunMean) are not reduced.
+ const roles=p.profileVersion>=POINT_DEFENSE_ROLES_VERSION,dp=roles&&!p.fireTable?p.dualPurpose:null,less=(a,b)=>Array.isArray(a)&&Array.isArray(b)?a.map((v,i)=>{const r=v-(b[i]||0);return r>Math.abs(v)*1e-12?r:0;}):a;
+ if(dp){if(Array.isArray(p.gunArcs)&&Array.isArray(dp.gunArcs)){out.gunArcs=less(p.gunArcs,dp.gunArcs);if(Number.isFinite(p.gunRateBest))out.gunRateBest=Math.max(...out.gunArcs);if(Number.isFinite(p.gunRateMean))out.gunRateMean=out.gunArcs.reduce((x,y)=>x+y,0)/out.gunArcs.length;}
+  if(p.gunBands)out.gunBands=Object.fromEntries(Object.entries(p.gunBands).map(([k,a])=>[k,less(a,dp.gunBands?.[k])]));}
  if(mods.length)out.modules=mods.map(m=>m.pd||m.dualPurpose?{...m,pd:false,dualPurpose:false}:m);
  if(mounts.length)out.surface={...p.surface,mounts:mounts.map(m=>m.pd||m.dualPurpose||roles&&mods[m.module]?.pd===true?{...m,pd:false,dualPurpose:false,...(roles?{gun:0}:{})}:m)};
  return out;
