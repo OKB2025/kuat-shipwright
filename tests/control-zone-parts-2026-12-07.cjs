@@ -86,3 +86,14 @@ test('the share is measured to about one per cent (20³ samples)',()=>{
  const s=placed({k:'shield',c:[105,50,0],d:10,autoFit:false}),r=C.solveInteriorPlacement(s,box('command'),{mode:'direct'}),p={...r.part,id:s.nextId++};s.parts.push(p);C.computeStats(s);
  near(C.partVolume(p)/1000,1-(4/3*Math.PI*125/2)/1000,.012,'sphere of radius 5 centred on the box face');
 });
+
+// Physics re-review 2026-12-07: the share a zone part gives away is no lack of room (no command-room warning); a control-systems zone that
+// gave all its room away directs nothing (fireControl false); the mass added is the kept share's, the deck and the zone keep their volume.
+test('giving way raises no command-room warning, and a part that gave everything away directs nothing',()=>{
+ const deck={k:'hangar',c:[110,50,0],room:[20,10,10],autoFit:false};
+ for(const k of ['command','firecontrol']){const bare=placed(deck),B=C.computeStats(bare),s=placed(deck),r=C.solveInteriorPlacement(s,box(k),{mode:'direct'}),p={...r.part,id:s.nextId++};s.parts.push(p);const S=C.computeStats(s);
+  assert.equal(S.warnings.filter(w=>w.code==='command-room').length,0,k+': no command-room warning');
+  near(S.mass-B.mass,.5*1000*C.PARTS[k].dens,.01*1000*C.PARTS[k].dens,k+': the mass of the kept half');near(C.partVolume(s.parts[1]),C.partVolume(bare.parts[1]),1e-9,k+': the deck keeps its room');}
+ const bare=legacy([],'crew'),B=C.computeStats(bare),whole=legacy([{k:'firecontrol',c:[220,40,-30],d:10}],'crew'),W=C.computeStats(whole);
+ assert.equal(W.zonePartShares[1],0);assert.equal(W.fireControl,false,'directs nothing');assert.equal(W.fireControlVolume,0);near(W.mass,B.mass,1e-6,'adds no mass');
+});
