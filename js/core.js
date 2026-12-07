@@ -14164,7 +14164,7 @@ function fundAutomaticPointDefense(u,point,dt,step,share=1,out=null){
  syncPowerLossDisabled(u);if(u.out||!(powerFactor(u,'weapon')>0)||!(heatLim(u,'weapon')>0))return 0;
  const gasOn=laserGasStart(u);if(gasOn&&!(u.laserGas>0))return 0/* 2026-12-05 decision 11: point defence is a gun and runs on laser gas too */;
  const gasRate=gasOn?laserGasRateTTs(u.p):0,gasLeft=gasRate>0?u.laserGas*gasRate:Infinity/* physics re-review 2026-12-05 (F2): the TT the gas left can fire */;
- let budget=automaticPointDefenseBudgets.get(u);if(!budget||budget.step!==step){budget={step,mounts:new Map(),legacyRemaining:null};automaticPointDefenseBudgets.set(u,budget);u.pointDefenseLastFire={spentTT:0,outputJ:0,inputEquivalentJ:0,cells:[]};}
+ let budget=automaticPointDefenseBudgets.get(u);if(!budget||budget.step!==step){budget={step,mounts:new Map(),legacyRemaining:null};automaticPointDefenseBudgets.set(u,budget);u.pointDefenseLastFire=budget.ledger={spentTT:0,outputJ:0,inputEquivalentJ:0,cells:[]};}
  const mounts=u.p?.surface?.mounts||[],target={pos:point,p:{}},distance=len(sub(point,u.pos)),factor=weaponInputFactor(u.p);let wanted=0,spent=0,full=0;const cells=[];
  if(mounts.length){
   for(const m of mounts){
@@ -14196,7 +14196,7 @@ function fundAutomaticPointDefense(u,point,dt,step,share=1,out=null){
  }
  if(spent>0){
   if(spendLaserGas(u,spent,dt))u.gasOutPending=true/* physics re-review 2026-12-05: the fleet battle reports it (fleetTick) */;
-  const outputJ=spent*TT,inputJ=outputJ*factor,previous=u.pointDefenseLastFire||{spentTT:0,outputJ:0,inputEquivalentJ:0,cells:[]};u.pointDefenseLastFire={spentTT:previous.spentTT+spent,outputJ:previous.outputJ+outputJ,inputEquivalentJ:previous.inputEquivalentJ+inputJ,cells:[...previous.cells,...cells]};
+  const outputJ=spent*TT,inputJ=outputJ*factor,previous=u.pointDefenseLastFire||{spentTT:0,outputJ:0,inputEquivalentJ:0,cells:[]};if(previous===budget.ledger){previous.spentTT+=spent;previous.outputJ+=outputJ;previous.inputEquivalentJ+=inputJ;for(const c of cells)previous.cells.push(c);}/* 2026-12-07 (high-effort review of J12-a): the step's own ledger is added to in place; a step that pays once per craft copied the whole list each time */else u.pointDefenseLastFire={spentTT:previous.spentTT+spent,outputJ:previous.outputJ+outputJ,inputEquivalentJ:previous.inputEquivalentJ+inputJ,cells:[...previous.cells,...cells]};
   const power=u.pw||{};u.pw={...power,activeWeaponFire:true,activeCombatPower:true,requestedWeaponFireW:Math.max(0,power.requestedWeaponFireW||0)+inputJ/dt,weaponFireOutputJ:Math.max(0,power.weaponFireOutputJ||0)+outputJ};
  }
  if(out)out.facing=full>0?clamp(wanted/full,0,1):0;
@@ -18337,7 +18337,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   // quality included) as bolts, and only the bolts whose line meets its shield or hull deliver their share (the trial adds them
   // to opts.extra for the next step). Missiles, bombs and craft keep the common model.
   const boltOnly=boltTarget;let bolt=null;
-  if(boltOnly){const fg=(F.runtime?u.surfaceLastFire?.gun||0:F.gun*s.weapon*fire*vk)*quality,fi=(F.runtime?u.surfaceLastFire?.ion||0:F.ion*s.weapon*fire*vk)*quality;if(fg+fi>0)bolt={gun:fg*dt*DMG,ion:fi*dt*DMG,shot:fleetShotTT(u),src:u.id,from:u.pos.slice(),reach:fleetReach(p),aim:aimBefore/* the convergence the hit chance was taken at */};gun=0;ion=0;}
+  if(boltOnly){const fg=(F.runtime?u.surfaceLastFire?.gun||0:F.gun*s.weapon*fire*vk)*quality,fi=(F.runtime?u.surfaceLastFire?.ion||0:F.ion*s.weapon*fire*vk)*quality;if(fg+fi>0)bolt={gun:fg*dt*DMG,ion:fi*dt*DMG,shot:fleetShotTT(u),src:u.id,from:u.pos.slice(),reach:fleetReach(p,{spread:true})/* the spread and flight of the trial's bolts by the guns' own reach, as fleetFire spreads them (physics re-review of J12-a, 2026-12-07) */,aim:aimBefore/* the convergence the hit chance was taken at */};gun=0;ion=0;}
   // Missiles draw on each intact launcher's magazine.
   // v22 Ion torpedo launchers draw on their magazines the same way; their share goes to the ion channel.
   // v28 Missiles and torpedoes fly and strike when they arrive (user decision 2026-11-17「ミサイル、魚雷は実際に届いた時にして。
