@@ -16046,10 +16046,10 @@ function shieldRechargeStep(u,s={},dt=0,options={}){
  u.shieldQuietS=incoming>0?0:(u.shieldQuietS??Infinity)+step;
  u.shieldMax=Math.max(0,(p.shieldBuffer??p.D*K.bufferS)*shieldFactor);u.shieldWear=0;if(u.shield>u.shieldMax)u.shield=u.shieldMax;
  u.bankMax=Math.max(0,(p.reserve||0)*(s.battery??1))*fieldScale(p);u.bank=clamp(u.bank??u.bankMax,0,u.bankMax);u.bankUse=0;u.bleed=u.shieldMax>0?Math.pow(1-clamp(u.shield/u.shieldMax,0,1),COMBAT.bleedK):1;
- const had=u.shield>0;let gen=0,deployDone=false;
+ const had=u.shield>0;let gen=0,deployDone=false,deployStopped=null;
  if(u.shieldRefill&&!(u.shieldMax>0))u.shieldRefill=null;
  if(shieldStowed(u)){/* 2026-12-07 stowed = switched off: nothing held, nothing refilled (deploying refills it: shieldStowSet) */u.shield=0;u.shieldRefill=null;const F=localFieldState(u);if(F)u.localFieldTT=F.map(()=>0);}
- if(u.shieldRefill&&(u.order?.shield==='hold'&&!u.shieldRefill.deploy/* 2026-12-07 user「展開の充填は保持の対象外」 */||u.out&&heatOf(u)?.online!==false/* a ship put out by the refill's own heat is lost below, not stopped */)){u.shield=Math.min(u.shieldMax,Math.max(0,u.shieldRefill.J||0)/TT);u.shieldRefill=null;ctx?.ev?.(u,'シールド再充填中止');}/* stopped part-way, the field comes back with what it has (spec) */
+ if(u.shieldRefill&&(u.order?.shield==='hold'&&!u.shieldRefill.deploy/* 2026-12-07 user「展開の充填は保持の対象外」 */||u.out&&heatOf(u)?.online!==false/* a ship put out by the refill's own heat is lost below, not stopped */)){u.shield=Math.min(u.shieldMax,Math.max(0,u.shieldRefill.J||0)/TT);if(u.shieldRefill.deploy)deployStopped=clamp(u.shield/Math.max(1e-30,u.shieldMax),0,1);u.shieldRefill=null;ctx?.ev?.(u,'シールド再充填中止');}/* stopped part-way, the field comes back with what it has (spec) */
  if(u.shieldRefill){
   const R=u.shieldRefill,needJ=u.shieldMax*TT,J=Math.min(Math.max(0,needJ-R.J),Math.max(0,u.pw?.sh||0)*step)/* the power paid goes in whole (the damage factor scales fire, not the plant: physics review) */;u.shield=0;R.J+=J;R.t=(R.t||0)+step;
   const heatJ=J*shieldRefillHeatShare(p);R.heatJ=(R.heatJ||0)+heatJ/* booked by the heat step through the shield's heat source (heatAccrueInner); kept here as a record */;
@@ -16057,7 +16057,7 @@ function shieldRechargeStep(u,s={},dt=0,options={}){
   if(R.J>=needJ*(1-1e-9)){u.shield=u.shieldMax;u.shieldRefill=null;if(R.deploy)deployDone=true;ctx?.ev?.(u,'シールド再充填完了');}
  }else if(u.shieldMax>0&&u.shield<u.shieldMax&&!shieldStowed(u)){gen=Math.min(u.shieldMax-u.shield,u.shieldMax*SHIELD_FIELD.dissipationPerJ*step*damage);u.shield+=gen;}
  u.shRate=gen/Math.max(1e-6,step);
- {const F=shieldStowed(u)?null:localFieldState(u),fill=deployDone?1:u.shieldRefill?.deploy?clamp((u.shieldRefill.J||0)/Math.max(1e-30,u.shieldMax*TT),0,1):null/* 2026-12-07 user: deployed, the local fields come back with the main field's fill */;if(F)for(let i=0;i<F.length;i++)if(!u.localFieldGone?.[i])u.localFieldTT[i]=fill!=null?Math.max(u.localFieldTT[i],F[i].capacityTT*fill):Math.min(F[i].capacityTT,u.localFieldTT[i]+F[i].capacityTT*SHIELD_FIELD.dissipationPerJ*step*damage)/* the same dissipation as the main field (user 2026-11-29) */;}
+ {const F=shieldStowed(u)?null:localFieldState(u),fill=deployDone?1:u.shieldRefill?.deploy?0:deployStopped/* 2026-12-07 user「主シールドと一緒に切る」: while the deploy fills, the local fields hold nothing, as the main field (physics review: a share given back each step paid for hits it took); full when the fill ends, the main field's share when it stops part-way */;if(F)for(let i=0;i<F.length;i++)if(!u.localFieldGone?.[i])u.localFieldTT[i]=fill!=null?F[i].capacityTT*fill:Math.min(F[i].capacityTT,u.localFieldTT[i]+F[i].capacityTT*SHIELD_FIELD.dissipationPerJ*step*damage)/* the same dissipation as the main field (user 2026-11-29) */;}
  return {generatedTT:gen,reserveSpentTT:0,decayedTT:0,deltaTT:gen,had};
 }
 // Whether a refill may start now (the order, or the automatic rule), and the heat it would bring against the room the ship has.

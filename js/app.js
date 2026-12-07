@@ -9661,6 +9661,7 @@ function escortPowerStep(e,dt,throttle){
  return C.propulsionMotion(u);
 }
 function escortsStep(dt){
+ {const lost=(trial.escorts||[]).filter(e=>e.powerUnit?.dead);if(lost.length){trial.escorts=trial.escorts.filter(e=>!lost.includes(e));toast(`随伴艦 ${lost.map(e=>shipShort(e.name||e.key)).join('・')} はシールド発生器の過熱で失われました`);}}/* 2026-12-07 (physics review): an escort whose deploy refill overheats is lost (user: the design screen warns), not left dead in the formation where it stopped the jump */
  const es=trial.escorts;if(!es?.length||!(dt>0))return;const j=trial.jump;
  if(!j)for(const e of es){e.gone=false;e.stretch=1;e.burstV0=null;e.burst=null;}
  if(j){const order=escOrder(es),n=es.length,gap=ESC_JUMP.gap(n);

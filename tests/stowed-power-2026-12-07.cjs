@@ -72,13 +72,26 @@ test('a hold order does not stop the deploy\'s fill, as it still stops a refill 
  C.shieldStowSet(u,false);assert.equal(u.shieldRefill?.deploy,true);C.fleetPowerStep(u,s,null,0,.25);C.shieldRechargeStep(u,s,.25,{ctx});assert.ok(u.shieldRefill&&u.shieldRefill.J>0,'the deploy fill goes on under hold');
  const b=unit(false);b.order={...b.order,shield:'hold'};C.shieldRefillStart(b,null);C.shieldRechargeStep(b,C.fleetSystems(b),.25,{ctx});assert.equal(b.shieldRefill,null,'a battle refill still stops under hold');
 });
-test('the local fields go off with the main field when stowed and come back with its fill on deploying',()=>{
+test('the local fields go off with the main field when stowed, hold nothing while the deploy fills, and are full when it ends',()=>{
  const ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}},prof={...design().profile,localFields:[{capacityTT:5,center:[0,0,0],radiusM:50,part:null,sensorPart:null},{capacityTT:2,center:[10,0,0],radiusM:20,part:null,sensorPart:null}]};
  const u=C.fleetUnit('a','nebulonb',prof,0);u.maneuver=0;u.turnUse=0;u.hyperE=1e40;const s=C.fleetSystems(u);C.localFieldState(u);assert.deepEqual(u.localFieldTT,[5,2]);
  C.shieldStowSet(u,true);assert.deepEqual(u.localFieldTT,[0,0],'stowed: off');C.shieldRechargeStep(u,s,5,{ctx});assert.deepEqual(u.localFieldTT,[0,0],'and they do not come back by themselves');
  C.shieldStowSet(u,false);let t=0,half=null;while(u.shieldRefill&&t<120){C.fleetPowerStep(u,s,null,0,.25);C.shieldRechargeStep(u,s,.25,{ctx});C.heatTick(ctx,u,.25);t+=.25;if(half==null&&u.shieldRefill&&u.shieldRefill.J>=.5*u.shieldMax*C.TT)half=u.localFieldTT.slice();}
- assert.ok(half&&half[0]>=2.5-1e-9&&half[0]<5,`half way the local fields are half full: ${half}`);assert.deepEqual(u.localFieldTT,[5,2],'full with the main field');
+ assert.deepEqual(half,[0,0],'half way they hold nothing, as the main field (physics review: no share given back each step)');assert.deepEqual(u.localFieldTT,[5,2],'full with the main field');
 });
 test('the design warning says a refill that overheats is lost on deploying too',()=>{
  assert.match(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),/収納から展開すると（敵の探知での自動の展開を含む）0 から再充填するため、展開しただけで艦を失います/);
+});
+test('a hit on a local field while the deploy fills is not given back; a stop part-way leaves the main field\'s share',()=>{
+ const ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}},prof={...design().profile,localFields:[{capacityTT:5,center:[0,0,0],radiusM:50,part:null,sensorPart:null}]};
+ const u=C.fleetUnit('a','nebulonb',prof,0);u.maneuver=0;u.turnUse=0;u.hyperE=1e40;const s=C.fleetSystems(u);C.localFieldState(u);C.shieldStowSet(u,true);C.shieldStowSet(u,false);
+ let caught=0;for(let i=0;i<20;i++){C.fleetPowerStep(u,s,null,0,.25);C.shieldRechargeStep(u,s,.25,{ctx});C.heatTick(ctx,u,.25);caught+=C.localFieldReceive(u,[0,0,0],1,ctx).blocked||0;}
+ assert.ok(u.shieldRefill,'still filling');assert.equal(caught,0,'nothing caught while it fills');
+ const frac=u.shieldRefill.J/(u.shieldMax*C.TT);u.out=true;C.shieldRechargeStep(u,s,.25,{ctx});assert.equal(u.shieldRefill,null);assert.ok(Math.abs(u.localFieldTT[0]-5*u.shield/u.shieldMax)<1e-9&&u.shield>0,`stopped: the main field's share ${u.localFieldTT[0]} (fill ${frac})`);
+});
+test('an escort\'s power step (allocate, heat, recharge) ends the deploy fill; an escort lost to it leaves the formation with a notice',()=>{
+ const ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}},u=unit(true),s=C.fleetSystems(u);u.manual=true;u.order={power:'balanced'};C.shieldStowSet(u,false);let t=0;
+ while(u.shieldRefill&&t<120){const x=C.stowedEngineThrottle(u,0);C.allocateShipPower(u,s,{throttle:x??0,motionScale:x==null?C.FLEET_RULES.accelScale:1,shields:Math.max(0,u.p.grid?.Ds||0)*s.shield,weapons:0},.25,'balanced');C.swDecay(u,.25,ctx);C.heatTick(ctx,u,.25);C.shieldRechargeStep(u,s,.25,{ctx});t+=.25;}
+ assert.equal(u.shieldRefill,null,`the fill ends (${t} s)`);assert.ok(Math.abs(u.shield-u.shieldMax)<=u.shieldMax*1e-9);
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/filter\(e=>e\.powerUnit\?\.dead\)/);assert.match(app,/はシールド発生器の過熱で失われました/);
 });
