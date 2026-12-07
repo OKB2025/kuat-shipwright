@@ -9673,7 +9673,7 @@ function escortsStep(dt){
   if(j.phase==='exit'||j.phase==='brake'||j.phase==='arrive'){escortsPlace();const t=j.age-(j.exit0??j.age);for(const e of es){e.stretch=1;if(e.gone&&t>=order.indexOf(e)*gap+.15){e.gone=false;escortHyperFx(e,false);}}return;}
   if(j.phase==='enter'&&!j.follow){for(const e of es){
    const unit=escortSystemsUnit(e);escortPowerStep(e,dt,0);/* v27 the hyperdrive moves it; the engines idle */if(unit.dead)continue;/* lost in this step: dropped below, not a block on the jump */const next=C.hyperspaceBurstStep(unit,e.burst,dt,{forwardDirection:e.f||trialCol(e.R,0),hyperClass:e.p?.hyperClass??e.p?.hyper});
-   if(next.blocked){trialCancelJump(true);return;}e.V=next.velocity;e.pos=tv.add(e.pos,next.displacement);e.f=j.dir.slice();e.R=trialFrame(e.f,trialCol(trial.R,1));e.lvl=C.engineLevel(unit);e.stretch=1+Math.min(12,tv.len(e.V)/SUBLIGHT*12);
+   if(next.blocked){escortsDropLost()/* one lost earlier in this loop goes now, not into a battle started before the next frame (physics review) */;trialCancelJump(true);return;}e.V=next.velocity;e.pos=tv.add(e.pos,next.displacement);e.f=j.dir.slice();e.R=trialFrame(e.f,trialCol(trial.R,1));e.lvl=C.engineLevel(unit);e.stretch=1+Math.min(12,tv.len(e.V)/SUBLIGHT*12);
   }escortsDropLost();return;}
  }
  const up0=tv.norm(trial.P),preparing=j&&!trialJumpCommitted();
