@@ -15091,8 +15091,8 @@ function shipCombatPowerDemand(u,want={},dt=0){
  const positive=v=>Number.isFinite(v)&&v>0?v:0,p=u.p||{},g=p.grid||{},step=positive(dt),enabled=!u.dead&&!u.out;
  // Shields recharge at SHIELD_RECHARGE_K of their design rate and draw that share of their power (user decision 2026-11-16
  // 「もう少しシールドの回復速度を落としていい」, answered ×0.5): the recharge is D × the share of Ds received (shF).
- // 2026-12-07 user「シールドを収納している間、シールド発生器は電力を使わない」: a stowed field asks for nothing (no recharge, no refill); it keeps
- // what it holds (stage 2 ★6) and asks again from the moment it is deployed.
+ // 2026-12-07 user「シールドを収納している間、シールド発生器は電力を使わない」: a stowed field asks for nothing (it is off: shieldStowSet);
+ // deployed, it is refilled from 0 and asks again from that moment.
  const stowed=shieldStowed(u);
  let shields=enabled&&!stowed&&u.shieldRefill&&step>0?Math.max(0,(u.shieldMax||0)*TT-(u.shieldRefill.J||0))/step/* 2026-11-29 shield redesign: a field asks for power only while it is refilled, all it still lacks this step (the allocator gives it what the engines leave); in battle it regains only its dissipation, which takes none */:0,weapons=enabled?positive(want.weapons):0,fireW=enabled?Math.min(weapons,positive(want.weaponFireW)):0,weaponLoads;
  const shieldIntentW=shields;
@@ -16048,13 +16048,14 @@ function shieldRechargeStep(u,s={},dt=0,options={}){
  u.bankMax=Math.max(0,(p.reserve||0)*(s.battery??1))*fieldScale(p);u.bank=clamp(u.bank??u.bankMax,0,u.bankMax);u.bankUse=0;u.bleed=u.shieldMax>0?Math.pow(1-clamp(u.shield/u.shieldMax,0,1),COMBAT.bleedK):1;
  const had=u.shield>0;let gen=0;
  if(u.shieldRefill&&!(u.shieldMax>0))u.shieldRefill=null;
- if(u.shieldRefill&&(u.order?.shield==='hold'||shieldStowed(u)/* 2026-12-07 stowed part-way: stopped as by order, the field keeps what was put in */||u.out&&heatOf(u)?.online!==false/* a ship put out by the refill's own heat is lost below, not stopped */)){u.shield=Math.min(u.shieldMax,Math.max(0,u.shieldRefill.J||0)/TT);u.shieldRefill=null;ctx?.ev?.(u,'シールド再充填中止');}/* stopped part-way, the field comes back with what it has (spec) */
+ if(shieldStowed(u)){/* 2026-12-07 stowed = switched off: nothing held, nothing refilled (deploying refills it: shieldStowSet) */u.shield=0;u.shieldRefill=null;}
+ if(u.shieldRefill&&(u.order?.shield==='hold'||u.out&&heatOf(u)?.online!==false/* a ship put out by the refill's own heat is lost below, not stopped */)){u.shield=Math.min(u.shieldMax,Math.max(0,u.shieldRefill.J||0)/TT);u.shieldRefill=null;ctx?.ev?.(u,'シールド再充填中止');}/* stopped part-way, the field comes back with what it has (spec) */
  if(u.shieldRefill){
   const R=u.shieldRefill,needJ=u.shieldMax*TT,J=Math.min(Math.max(0,needJ-R.J),Math.max(0,u.pw?.sh||0)*step)/* the power paid goes in whole (the damage factor scales fire, not the plant: physics review) */;u.shield=0;R.J+=J;R.t=(R.t||0)+step;
   const heatJ=J*shieldRefillHeatShare(p);R.heatJ=(R.heatJ||0)+heatJ/* booked by the heat step through the shield's heat source (heatAccrueInner); kept here as a record */;
   const h=heatOf(u);if((R.J>0||heatJ>0)&&h&&(h.qJ>=h.capacityJ||h.online===false)&&!u.dead){u.dead=true;u.velocity=[0,0,0];u.fate='shield';u.fire=(u.fire||[]).map(()=>0);u.shieldRefill=null;ctx?.sunk?.(u,'シールド発生器過熱爆発');return {generatedTT:0,reserveSpentTT:0,decayedTT:0,deltaTT:0,had};}
   if(R.J>=needJ*(1-1e-9)){u.shield=u.shieldMax;u.shieldRefill=null;ctx?.ev?.(u,'シールド再充填完了');}
- }else if(u.shieldMax>0&&u.shield<u.shieldMax){gen=Math.min(u.shieldMax-u.shield,u.shieldMax*SHIELD_FIELD.dissipationPerJ*step*damage);u.shield+=gen;}
+ }else if(u.shieldMax>0&&u.shield<u.shieldMax&&!shieldStowed(u)){gen=Math.min(u.shieldMax-u.shield,u.shieldMax*SHIELD_FIELD.dissipationPerJ*step*damage);u.shield+=gen;}
  u.shRate=gen/Math.max(1e-6,step);
  {const F=localFieldState(u);if(F)for(let i=0;i<F.length;i++)if(!u.localFieldGone?.[i])u.localFieldTT[i]=Math.min(F[i].capacityTT,u.localFieldTT[i]+F[i].capacityTT*SHIELD_FIELD.dissipationPerJ*step*damage)/* the same dissipation as the main field (user 2026-11-29) */;}
  return {generatedTT:gen,reserveSpentTT:0,decayedTT:0,deltaTT:gen,had};
@@ -16120,7 +16121,7 @@ function shieldRefillThreat(u,scene,time){
  return false;
 }
 function shieldRefillWanted(u,time,scene=null){
- const mode=u.order?.shield||'auto';if(mode==='hold'||u.dead||u.out||u.shieldRefill||!(u.shieldMax>0)||shieldStowed(u)/* 2026-12-07 a stowed generator takes no power, so a refill would hold the field at 0: none starts, an order waits until it is deployed (physics review) */)return false;if(mode==='refill')return true;
+ const mode=u.order?.shield||'auto';if(mode==='hold'||u.dead||u.out||u.shieldRefill||!(u.shieldMax>0)||shieldStowed(u)/* 2026-12-07 stowed the field is off; deploying it is the refill (shieldStowSet) */)return false;if(mode==='refill')return true;
  const f=clamp((u.shield||0)/u.shieldMax,0,1);
  if(craftUnit(u)||u.p?.craftShield===true){const locked=[u.lockWarn,u.gunWarn].some(L=>L&&Number.isFinite(time)&&Number.isFinite(L.at)&&time-L.at<=SHIELD_FIELD.lockWarnS);return f<SHIELD_FIELD.refillCraftBelow&&!locked&&(u.shieldQuietS??Infinity)>=SHIELD_MODEL.fireQuietS&&shieldRefillSafe(u)&&!shieldRefillThreat(u,scene,time);}
  return f<SHIELD_FIELD.refillShipBelow&&(u.shieldQuietS??Infinity)>=SHIELD_FIELD.refillQuietS&&!u.firingAt&&shieldRefillSafe(u)&&!shieldRefillThreat(u,scene,time);
@@ -16235,7 +16236,7 @@ function localFieldMeetSpread(u,E,fw,ctx){if(!(E>0)||!localFieldState(u))return 
 function combatResolve(ctx,u,o,dt,s){
  const p=u.p,DMG=ctx.damage??1,N=u.sec.length,Z=combatZones(p,N),Q=hullBreakTT(p)*COMBAT.quantum;
  heatTick(ctx,u,dt);
- if((u.order?.shield==='refill'||!(o.sf>0||o.ion>0||o.direct>0||o.ionDirect>0||o.blasts?.length||o.proxBlasts?.length))/* never automatically into the step's fire (regression review 2026-11-29) */&&shieldRefillWanted(u,ctx?.time,typeof ctx?.scene==='function'?ctx.scene:null/* called only when the rest holds */))shieldRefillStart(u,ctx);if(u.order?.shield==='refill'&&!shieldStowed(u))u.order={...u.order,shield:'auto'}/* a refill ordered starts once; stowed, it waits until the shield is deployed (2026-12-07) */;
+ if((u.order?.shield==='refill'||!(o.sf>0||o.ion>0||o.direct>0||o.ionDirect>0||o.blasts?.length||o.proxBlasts?.length))/* never automatically into the step's fire (regression review 2026-11-29) */&&shieldRefillWanted(u,ctx?.time,typeof ctx?.scene==='function'?ctx.scene:null/* called only when the rest holds */))shieldRefillStart(u,ctx);if(u.order?.shield==='refill')u.order={...u.order,shield:'auto'}/* a refill ordered starts once (stowed there is nothing to refill: deploying is the refill, 2026-12-07) */;
  const {had}=shieldRechargeStep(u,s,dt,{damage:DMG,incomingShieldTT:o.sf,ctx});if(u.dead)return;
  // Defence credit, own operating power and received enemy energy have separate
  // books. A blocked ion packet mostly leaves the ship rather than becoming heat.
@@ -17110,7 +17111,12 @@ function shieldFieldSignatureW(u){
  return W*SHIELD_STOW.fieldEm;
 }
 function gunChargeSignatureW(u){if(!u?.p||craftUnit(u)||u.dead||u.out||u.order?.fire===false)return 0;const M=u.p.modules||[];let W=0;for(let i=0;i<M.length;i++){const m=M[i];if(m.k==='weapon'&&m.weaponPowerW>0)W+=m.weaponPowerW*clamp(u.mods?.[i]??1,0,1)*powerFactor(u,'weapon',i);/* physics review 2026-12-06: a gun's damage is u.mods[i] (a module has no "dead"); a wrecked gun does not charge */}return W*SHIELD_STOW.gunEm;}
-function shieldStowUpdate(u,enemyDetected){if(!u?.p||craftUnit(u)||u.dead||u.out||powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0/* physics review 2026-12-06: nor a ship whose engines or reactor get no power — it would drift almost for ever on the wake's small resistance *//* reviews 2026-12-06: a ship out of action keeps the resistance it had before this change (k(M) v) — whether a hull without power leaves a wake is not decided */){if(u)delete u.stowed;return false;}const m=shieldStowMode(u),stow=m==='stow'||m==='auto'&&!enemyDetected;if(stow)u.stowed=true;else delete u.stowed;return stow;}
+function shieldStowUpdate(u,enemyDetected){if(!u?.p||craftUnit(u)||u.dead||u.out||powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0/* physics review 2026-12-06: nor a ship whose engines or reactor get no power — it would drift almost for ever on the wake's small resistance *//* reviews 2026-12-06: a ship out of action keeps the resistance it had before this change (k(M) v) — whether a hull without power leaves a wake is not decided */){if(u)shieldStowSet(u,false);return false;}const m=shieldStowMode(u),stow=m==='stow'||m==='auto'&&!enemyDetected;return shieldStowSet(u,stow);}
+// 2026-12-07 user「シールドの回復再展開＝シールドのオンオフ。なのでシールド展開までは最大出力を使って10秒かかる」 (with 2026-11-28「一度シールドを
+// 消してから10秒かけて再充填する」): stowing switches the field off (it holds nothing; a refill under way is dropped); deploying switches
+// it on, which is a refill — from 0, taking the plant's output (what the engines leave, as any refill: 10 s at the whole output).
+// Every change of state goes through here.
+function shieldStowSet(u,stow){if(!u)return false;const was=u.stowed===true;if(stow){u.stowed=true;if(!was){u.shield=0;u.shieldRefill=null;}}else{delete u.stowed;if(was&&!u.dead&&!u.out)shieldRefillStart(u,null);}return !!stow;}
 // The resistance as a rate (1/s) at the unit's speed now: k(M) deployed; stowed, a_wake / v = a_inf / (v + v*), so one step's
 // closed form (decay by the rate) gives the wake's resistance at the speed the step starts with.
 function massDragRate(unit,velocity){const p=unit?.p||unit||{},m=motionMassKg(p);if(unit?.p&&unit.stowed===true){const h=wakeHalfSpeed(m),v=Array.isArray(velocity)?velocity:unit.velocity;/* the velocity the step starts with, when the caller has it (the trial flies its ship by its own) */return h>0?wakeLimitAccel(m)/(len(v||[0,0,0])+h):0;}return motionResistanceRate(m);}
@@ -23905,7 +23911,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
-  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, stowedEngineThrottle, unitSpeedLimit, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, wakeCruiseFuel, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
+  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, stowedEngineThrottle, shieldStowSet, unitSpeedLimit, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, wakeCruiseFuel, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,

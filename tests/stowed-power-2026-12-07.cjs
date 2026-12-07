@@ -47,14 +47,19 @@ test('the sources: the fleet step, the trial and the boarding pull use the solve
  assert.match(core,/stowedX=stowedEngineThrottle\(u,man\)/);assert.match(core,/motionScale:stowedX==null\?FLEET_RULES\.accelScale:1/);assert.match(core,/t\.propulsion\?\.motionScale/);
  assert.match(app,/C\.stowedEngineThrottle\(me,me\.maneuver\)/);assert.match(app,/motionScale:stowedX==null\?C\.FLEET_RULES\.accelScale:1/);
 });
-// Physics review 2026-12-07 (FAIL 1): a refill takes its power from the generator, so stowed it would hold the field at 0.
-test('stowed, no refill starts (an order waits until deployed) and a refill under way stops with what was put in',()=>{
- const u=unit(true);u.shield=u.shieldMax*.3;u.shieldQuietS=1e9;assert.equal(C.shieldRefillWanted(u,0),false,'automatic: not while stowed');
- u.order={...u.order,shield:'refill'};assert.equal(C.shieldRefillWanted(u,0),false,'ordered: waits');delete u.stowed;assert.equal(C.shieldRefillWanted(u,0),true,'deployed: the order starts it');
- const r=unit(false);r.shield=r.shieldMax*.4;assert.equal(C.shieldRefillStart(r,null),true);assert.equal(r.shield,0);r.shieldRefill.J=r.shieldMax*.25*C.TT;r.stowed=true;
- const ev=[];C.shieldRechargeStep(r,C.fleetSystems(r),.25,{ctx:{ev:(_u,t)=>ev.push(t)}});assert.equal(r.shieldRefill,null,'stopped');assert.ok(Math.abs(r.shield-r.shieldMax*.25)<=r.shieldMax*1e-6,`the field keeps what was put in: ${r.shield/r.shieldMax}`);assert.ok(ev.some(t=>/中止/.test(t)));
- const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
- assert.match(core,/if\(u\.order\?\.shield==='refill'&&!shieldStowed\(u\)\)u\.order=/,'Core keeps the order while stowed');assert.match(app,/if\(me\.order\?\.shield==='refill'&&!C\.shieldStowed\(me\)\)me\.order=/,'the trial too');
+// 2026-12-07 user「シールドの回復再展開＝シールドのオンオフ。なのでシールド展開までは最大出力を使って10秒かかる」: stowing switches the field
+// off; deploying switches it on, a refill from 0 on the plant's output (10 s at the whole output, longer when the engines take some).
+test('stowing switches the field off; deploying refills it from 0 in about 10 s at full output; a refill order stowed is nothing to do',()=>{
+ const u=unit(false),s=C.fleetSystems(u),ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}};u.shield=u.shieldMax*.6;u.shieldRefill={J:1,t:0,heatJ:0};
+ assert.equal(C.shieldStowSet(u,true),true);assert.equal(u.shield,0,'off: it holds nothing');assert.equal(u.shieldRefill,null,'a refill under way is dropped');
+ C.fleetPowerStep(u,s,null,0,.25);C.shieldRechargeStep(u,s,.25,{ctx});assert.equal(u.shield,0,'stowed it does not come back by itself');
+ u.shieldQuietS=1e9;u.order={...u.order,shield:'refill'};assert.equal(C.shieldRefillWanted(u,0),false,'stowed: nothing to refill');
+ assert.equal(C.shieldStowSet(u,true),true);assert.equal(u.shield,0,'stowing again changes nothing');
+ assert.equal(C.shieldStowSet(u,false),false);assert.ok(u.shieldRefill&&u.shield===0,'deploying starts the refill from 0');assert.equal(C.shieldStowSet(u,false),false);assert.equal(u.shieldRefill.J,0,'deploying again does not restart it');
+ u.order={...u.order,shield:'auto'};u.velocity=[0,0,0];u.maneuver=0;let t=0;while(u.shieldRefill&&t<120){C.fleetPowerStep(u,s,null,0,.25);C.shieldRechargeStep(u,s,.25,{ctx});C.heatTick(ctx,u,.25);t+=.25;}
+ assert.equal(u.shieldRefill,null,'the refill ends');assert.ok(Math.abs(u.shield-u.shieldMax)<=u.shieldMax*1e-9,'full');assert.ok(t>=10-1e-9&&t<=30,`about 10 s at full output (the engines idle): ${t} s`);
+ const d=unit(true);assert.equal(C.shieldStowUpdate(d,true),false,'automatic: an enemy detected deploys');assert.ok(d.shieldRefill,'and that deploy is a refill');
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(core,/return shieldStowSet\(u,stow\);\}/);assert.match(app,/C\.shieldStowSet\(unit,/,'the trial escorts too');
 });
 test('the trial escorts stowed with their flagship take the same path; the acceleration read back stowed is held to acc0',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/stowedX=typeof C\.stowedEngineThrottle==='function'\?C\.stowedEngineThrottle\(u,u\.maneuver\):null,solved=C\.allocateShipPower\(u,s,\{throttle:stowedX\?\?u\.maneuver,motionScale:/);
