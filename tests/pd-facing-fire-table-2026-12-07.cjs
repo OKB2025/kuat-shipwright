@@ -122,9 +122,12 @@ test('escortThreat weighs a fire-table ship by its ship-fire guns',()=>{
 // read through automaticDefenseProfile, which drops its point-defence flags. Its aggregate gun figures include the dual-purpose
 // battery, so that battery fired at a ship at 1 km (9.4e-7 TT, ON or OFF) once its flag was gone. Q-3 holds for it too, and its
 // ordinary fire is kept (the fixtures here are this version's profiles with the version lowered: no fire table, as before 60).
+// The flags are read as point defence from v31 (C.POINT_DEFENSE_ROLES_VERSION, the first version known to build them from
+// weaponRoles), so both 59 and 31 are checked; older ones are the next test.
 test('Q-3: a profile of an earlier version gives its point defence no fire on a ship either, and keeps its ordinary fire',()=>{
- for(const key of ['pd','aggregate','armed']){
-  const fresh=profile(key),stale={...copy(fresh),profileVersion:C.FLEET_PROFILE_VERSION-1};delete stale.fireTable;
+ assert.equal(C.POINT_DEFENSE_ROLES_VERSION,31);
+ for(const version of [C.FLEET_PROFILE_VERSION-1,C.POINT_DEFENSE_ROLES_VERSION])for(const key of ['pd','aggregate','armed']){
+  const fresh=profile(key),stale={...copy(fresh),profileVersion:version};delete stale.fireTable;
   for(const enabled of [true,false]){
    const unit=p=>{const u=C.fleetUnit('own','own',copy(p),0);u.pos=[0,0,0];u.yaw=0;C.setAutomaticPointDefense(u,enabled);return u;},u=unit(stale);
    assert.equal(u.p.aa,0,key+': the earlier profile keeps no automatic interception');assert.equal(u.p.dualPurpose,undefined);
@@ -132,5 +135,19 @@ test('Q-3: a profile of an earlier version gives its point defence no fire on a 
    else{const v=unit(fresh);near(C.fleetFire(u,target(1000),1000).gun,C.fleetFire(v,target(1000),1000).gun,1e-9,'ordinary fire kept');assert.ok(C.fleetFire(u,target(1000),1000).gun>0);}
    (u.p.surface?.mounts||[]).forEach((m,i)=>{if(C.pdMount({p:fresh},fresh.surface.mounts[i]))assert.equal(m.gun,0,'a point-defence mount keeps no ship fire');else assert.equal(m.gun,fresh.surface.mounts[i].gun);});
   }
+ }
+});
+
+// Before v31 (or with no version) the dual-purpose battery and the flags may hold an ordinary turret's AA share (FITS marks
+// ordinary turrets dualPurpose without pointDefense), so such a profile keeps all its gun fire and only loses the flags
+// and its AA, as tests/combat-point-defense-targeting.cjs 8 asks. Recorded in docs/judgment-audit-2026-12-04.md (J12-a,
+// fourth review): a point-defence gun in such a record still fires at a ship; the usual flow rebuilds the profile first.
+test('Q-3 boundary: a profile older than v31 or without a version keeps its gun fire and loses only the flags',()=>{
+ for(const version of [C.POINT_DEFENSE_ROLES_VERSION-1,undefined])for(const key of ['pd','armed']){
+  const fresh=profile(key),stale={...copy(fresh),profileVersion:version};delete stale.fireTable;if(version===undefined)delete stale.profileVersion;
+  const u=C.fleetUnit('own','own',copy(stale),0);u.pos=[0,0,0];u.yaw=0;
+  assert.equal(u.p.aa,0);assert.equal(u.p.dualPurpose,undefined);assert.deepEqual(copy(u.p.gunArcs),copy(fresh.gunArcs),key+' '+version+': gun arcs kept');
+  assert.ok((u.p.modules||[]).every(m=>!m.pd&&!m.dualPurpose));
+  (u.p.surface?.mounts||[]).forEach((m,i)=>{assert.ok(!m.pd&&!m.dualPurpose);assert.equal(m.gun,fresh.surface.mounts[i].gun,'mount fire kept');});
  }
 });
