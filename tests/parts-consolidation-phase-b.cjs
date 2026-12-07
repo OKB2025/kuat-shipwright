@@ -7,7 +7,11 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console,performance:{now:()=>0}});
 for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx),near=(a,b,e=1e-9,m='')=>assert.ok(Math.abs(a-b)<=Math.max(1,Math.abs(b))*e,`${m} ${a} != ${b}`);
-const mk=(L,W,H,size,extra)=>{const s=C.newShip({L,W,H,assembly:true},'Phase B fixture');C.placePart(s,'struct',[L/2,H/2,0],size,{form:'box'});if(extra)extra(s);return s;};
+/* 2026-12-07 fixture change: the zone model of 2026-12-06 (user「空き区画のまま」: an undivided design is one empty zone, no crew room) left
+   these designs with no living space, so tests 1, 3 and 10 failed (living space 4, crew room 2: only the seats). The fixture gets a crew zone
+   over the whole interior (crewZone), which is what an undivided design was when these tests were written, as a4b2dd25 did for the other
+   fixtures. This file was not in the full-suite list then, so the failure went unseen. */
+const mk=(L,W,H,size,extra)=>{const s=C.newShip({L,W,H,assembly:true},'Phase B fixture');s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}}/* crewZone */;C.placePart(s,'struct',[L/2,H/2,0],size,{form:'box'});if(extra)extra(s);return s;};
 const seat=(s,c)=>C.placePart(s,'cockpit',c,3);
 
 test('a seat adds one to the crew and to the room for them on a ship as on a craft',()=>{

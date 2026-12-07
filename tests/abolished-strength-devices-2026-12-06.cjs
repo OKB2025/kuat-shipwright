@@ -118,5 +118,7 @@ test('kinds named like built-in properties are stand-ins too, also beside a conv
  assert.match(app,/Object\.entries\(c\|\|\{\}\)\.filter\(\(\[k, n\]\) => Object\.hasOwn\(names, k\) && Number\.isFinite\(n\)\)/,'the note names only the kinds it knows');
  assert.match(app,/toast\(`\$\{esc\(list === 'parts' \? C\.partLabel\(it\) : C\.FITS\[it\.k\]\.name\)\} を同じ設定で設置できます`\)/,'a part name is escaped in the note');
  assert.match(app,/it\.k === C\.OBSOLETE_PART\) \{ toast\('廃止部品は新しく設置できません'\); return; \}/);assert.equal(C.OBSOLETE_PART,'obsolete');assert.ok(en.includes('"廃止部品は新しく設置できません"'));
- assert.match(app,/C\.migrateUnknownParts\?C\.migrateUnknownParts\(migrated0\):migrated0/,'a pasted unknown kind is a stand-in as well');
+ /* 2026-12-07 expectation changed: a5c9a12d put the reactor conversion of a pasted clipboard (migrateReactorRooms, migrated1) before this
+    step, so it now reads migrated1; the step itself is unchanged. This file was not in the full-suite list then, so the failure went unseen. */
+ assert.match(app,/C\.migrateUnknownParts\?C\.migrateUnknownParts\(migrated1\):migrated1/,'a pasted unknown kind is a stand-in as well');
 });
