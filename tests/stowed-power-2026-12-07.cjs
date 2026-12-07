@@ -65,3 +65,20 @@ test('the trial escorts stowed with their flagship take the same path; the accel
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/stowedX=typeof C\.stowedEngineThrottle==='function'\?C\.stowedEngineThrottle\(u,u\.maneuver\):null,solved=C\.allocateShipPower\(u,s,\{throttle:stowedX\?\?u\.maneuver,motionScale:/);
  const u=unit(true),acc0=C.propulsionMotion(u).acc0;u.propulsion={...(u.propulsion||{}),actualAccelMps2:acc0*3,motionScale:1};assert.equal(C.propulsionMotion(u).acc,acc0);
 });
+// 2026-12-07 user answers to the physics review's open points: 「展開の充填は保持の対象外」「主シールドと一緒に切る」(the ★ local
+// fields)「主機の残り（今のまま）」「設計時に警告を出す」(a design whose refill overheats is lost by deploying: the design warning says so).
+test('a hold order does not stop the deploy\'s fill, as it still stops a refill ordered in battle',()=>{
+ const ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}},u=unit(true),s=C.fleetSystems(u);u.order={...u.order,shield:'hold'};
+ C.shieldStowSet(u,false);assert.equal(u.shieldRefill?.deploy,true);C.fleetPowerStep(u,s,null,0,.25);C.shieldRechargeStep(u,s,.25,{ctx});assert.ok(u.shieldRefill&&u.shieldRefill.J>0,'the deploy fill goes on under hold');
+ const b=unit(false);b.order={...b.order,shield:'hold'};C.shieldRefillStart(b,null);C.shieldRechargeStep(b,C.fleetSystems(b),.25,{ctx});assert.equal(b.shieldRefill,null,'a battle refill still stops under hold');
+});
+test('the local fields go off with the main field when stowed and come back with its fill on deploying',()=>{
+ const ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}},prof={...design().profile,localFields:[{capacityTT:5,center:[0,0,0],radiusM:50,part:null,sensorPart:null},{capacityTT:2,center:[10,0,0],radiusM:20,part:null,sensorPart:null}]};
+ const u=C.fleetUnit('a','nebulonb',prof,0);u.maneuver=0;u.turnUse=0;u.hyperE=1e40;const s=C.fleetSystems(u);C.localFieldState(u);assert.deepEqual(u.localFieldTT,[5,2]);
+ C.shieldStowSet(u,true);assert.deepEqual(u.localFieldTT,[0,0],'stowed: off');C.shieldRechargeStep(u,s,5,{ctx});assert.deepEqual(u.localFieldTT,[0,0],'and they do not come back by themselves');
+ C.shieldStowSet(u,false);let t=0,half=null;while(u.shieldRefill&&t<120){C.fleetPowerStep(u,s,null,0,.25);C.shieldRechargeStep(u,s,.25,{ctx});C.heatTick(ctx,u,.25);t+=.25;if(half==null&&u.shieldRefill&&u.shieldRefill.J>=.5*u.shieldMax*C.TT)half=u.localFieldTT.slice();}
+ assert.ok(half&&half[0]>=2.5-1e-9&&half[0]<5,`half way the local fields are half full: ${half}`);assert.deepEqual(u.localFieldTT,[5,2],'full with the main field');
+});
+test('the design warning says a refill that overheats is lost on deploying too',()=>{
+ assert.match(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),/収納から展開すると（敵の探知での自動の展開を含む）0 から再充填するため、展開しただけで艦を失います/);
+});
