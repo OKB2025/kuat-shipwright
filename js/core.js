@@ -16048,7 +16048,7 @@ function shieldRechargeStep(u,s={},dt=0,options={}){
  u.bankMax=Math.max(0,(p.reserve||0)*(s.battery??1))*fieldScale(p);u.bank=clamp(u.bank??u.bankMax,0,u.bankMax);u.bankUse=0;u.bleed=u.shieldMax>0?Math.pow(1-clamp(u.shield/u.shieldMax,0,1),COMBAT.bleedK):1;
  const had=u.shield>0;let gen=0;
  if(u.shieldRefill&&!(u.shieldMax>0))u.shieldRefill=null;
- if(u.shieldRefill&&(u.order?.shield==='hold'||u.out&&heatOf(u)?.online!==false/* a ship put out by the refill's own heat is lost below, not stopped */)){u.shield=Math.min(u.shieldMax,Math.max(0,u.shieldRefill.J||0)/TT);u.shieldRefill=null;ctx?.ev?.(u,'シールド再充填中止');}/* stopped part-way, the field comes back with what it has (spec) */
+ if(u.shieldRefill&&(u.order?.shield==='hold'||shieldStowed(u)/* 2026-12-07 stowed part-way: stopped as by order, the field keeps what was put in */||u.out&&heatOf(u)?.online!==false/* a ship put out by the refill's own heat is lost below, not stopped */)){u.shield=Math.min(u.shieldMax,Math.max(0,u.shieldRefill.J||0)/TT);u.shieldRefill=null;ctx?.ev?.(u,'シールド再充填中止');}/* stopped part-way, the field comes back with what it has (spec) */
  if(u.shieldRefill){
   const R=u.shieldRefill,needJ=u.shieldMax*TT,J=Math.min(Math.max(0,needJ-R.J),Math.max(0,u.pw?.sh||0)*step)/* the power paid goes in whole (the damage factor scales fire, not the plant: physics review) */;u.shield=0;R.J+=J;R.t=(R.t||0)+step;
   const heatJ=J*shieldRefillHeatShare(p);R.heatJ=(R.heatJ||0)+heatJ/* booked by the heat step through the shield's heat source (heatAccrueInner); kept here as a record */;
@@ -16120,7 +16120,7 @@ function shieldRefillThreat(u,scene,time){
  return false;
 }
 function shieldRefillWanted(u,time,scene=null){
- const mode=u.order?.shield||'auto';if(mode==='hold'||u.dead||u.out||u.shieldRefill||!(u.shieldMax>0))return false;if(mode==='refill')return true;
+ const mode=u.order?.shield||'auto';if(mode==='hold'||u.dead||u.out||u.shieldRefill||!(u.shieldMax>0)||shieldStowed(u)/* 2026-12-07 a stowed generator takes no power, so a refill would hold the field at 0: none starts, an order waits until it is deployed (physics review) */)return false;if(mode==='refill')return true;
  const f=clamp((u.shield||0)/u.shieldMax,0,1);
  if(craftUnit(u)||u.p?.craftShield===true){const locked=[u.lockWarn,u.gunWarn].some(L=>L&&Number.isFinite(time)&&Number.isFinite(L.at)&&time-L.at<=SHIELD_FIELD.lockWarnS);return f<SHIELD_FIELD.refillCraftBelow&&!locked&&(u.shieldQuietS??Infinity)>=SHIELD_MODEL.fireQuietS&&shieldRefillSafe(u)&&!shieldRefillThreat(u,scene,time);}
  return f<SHIELD_FIELD.refillShipBelow&&(u.shieldQuietS??Infinity)>=SHIELD_FIELD.refillQuietS&&!u.firingAt&&shieldRefillSafe(u)&&!shieldRefillThreat(u,scene,time);
@@ -16235,7 +16235,7 @@ function localFieldMeetSpread(u,E,fw,ctx){if(!(E>0)||!localFieldState(u))return 
 function combatResolve(ctx,u,o,dt,s){
  const p=u.p,DMG=ctx.damage??1,N=u.sec.length,Z=combatZones(p,N),Q=hullBreakTT(p)*COMBAT.quantum;
  heatTick(ctx,u,dt);
- if((u.order?.shield==='refill'||!(o.sf>0||o.ion>0||o.direct>0||o.ionDirect>0||o.blasts?.length||o.proxBlasts?.length))/* never automatically into the step's fire (regression review 2026-11-29) */&&shieldRefillWanted(u,ctx?.time,typeof ctx?.scene==='function'?ctx.scene:null/* called only when the rest holds */))shieldRefillStart(u,ctx);if(u.order?.shield==='refill')u.order={...u.order,shield:'auto'}/* a refill ordered starts once */;
+ if((u.order?.shield==='refill'||!(o.sf>0||o.ion>0||o.direct>0||o.ionDirect>0||o.blasts?.length||o.proxBlasts?.length))/* never automatically into the step's fire (regression review 2026-11-29) */&&shieldRefillWanted(u,ctx?.time,typeof ctx?.scene==='function'?ctx.scene:null/* called only when the rest holds */))shieldRefillStart(u,ctx);if(u.order?.shield==='refill'&&!shieldStowed(u))u.order={...u.order,shield:'auto'}/* a refill ordered starts once; stowed, it waits until the shield is deployed (2026-12-07) */;
  const {had}=shieldRechargeStep(u,s,dt,{damage:DMG,incomingShieldTT:o.sf,ctx});if(u.dead)return;
  // Defence credit, own operating power and received enemy energy have separate
  // books. A blocked ion packet mostly leaves the ship rather than becoming heat.
@@ -17206,20 +17206,21 @@ function integratePropulsionMotionPlain(unit,velocity,acceleration,dt,options={}
 // 2026-12-07 user「巡航の計算にそろえる」: a ship with its shield stowed asks its engines for the acceleration it actually uses
 // (man x acc0, m/s2 as the motion applies it), as the design screen's 7-day cruise solves M a_wake, not for the share of its
 // tactical rating (which is that x 1/FLEET_RULES.accelScale, 500 times the engine power and fuel). The throttle that gives it is
-// read off the last solve (the engines' curve is not straight at low input: rated alone gave 0.73-1.30 of the need), within
-// half to twice the rated slope. The solve records the scale it was asked on (motionScale: 1 here, the tactical scale
+// read off the last solve (the engines' curve is not straight at low input: rated alone gave 0.73-1.30 of the need), at most
+// twice the rated slope; no floor (physics review: a ship that lost a group of engines would be held to twice that share), the
+// throttle's own limit 1 and the heat cap bound it. The acceleration read back stowed is held to acc0, as deployed. The solve records the scale it was asked on (motionScale: 1 here, the tactical scale
 // otherwise) and the motion reads the acceleration back on that scale, so a step that changes state reads its own solve.
 // null for a ship with its shield deployed (or a craft): the tactical share, as before.
 function stowedEngineThrottle(u,man){
  if(!shieldStowed(u)||craftUnit(u))return null;const m=u.p?.propulsion,full=Math.min(Math.max(0,m?.ratedAccelMps2||0),Number.isFinite(m?.accelerationLimitMps2)?Math.max(0,m.accelerationLimitMps2):Infinity),aim=Math.max(0,man||0)*propulsionMotion(u).acc0;
- if(!(full>0)||!(aim>0))return 0;const r=u.propulsion,x=r?.throttleAsked,a=r?.actualAccelMps2,slope=x>0&&a>0?clamp(a/x,full*.5,full*2):full;return clamp(aim/slope,0,1);
+ if(!(full>0)||!(aim>0))return 0;const r=u.propulsion,x=r?.throttleAsked,a=r?.actualAccelMps2,slope=x>0&&a>0?Math.min(a/x,full*2):full;return clamp(aim/slope,0,1);
 }
 function propulsionMotion(u,load=1){
  const model=u?.p?.propulsion,result=u?.propulsion,scale=FLEET_RULES.accelScale;
  const valid=model?.version===PROPULSION_MODEL_VERSION&&Number.isFinite(model.massKg)&&model.massKg>0&&Number.isFinite(model.ratedAccelMps2)&&model.ratedAccelMps2>0,rated=valid?model.ratedAccelMps2:0,limit=Number.isFinite(model?.accelerationLimitMps2)?Math.max(0,model.accelerationLimitMps2):0,loadK=Number.isFinite(load)?Math.max(0,load):0;
  const acc0=Math.min(rated,limit)*scale*loadK,actual=valid&&Number.isFinite(result?.actualAccelMps2)?Math.max(0,result.actualAccelMps2):0;
  const live=!u?.out&&!u?.dead&&powerFactor(u,'engine')>0&&powerFactor(u,'reactor')>0&&heatLim(u,'engine')>0;
- const solved=Number.isFinite(result?.motionScale)&&result.motionScale>0?result.motionScale:scale,acc=live?actual*solved*loadK:0;return {acc0,acc,turn:acc0>0?clamp(acc/acc0,0,1):0};
+ const solved=Number.isFinite(result?.motionScale)&&result.motionScale>0?result.motionScale:scale,acc=live?(solved===scale?actual*solved*loadK:Math.min(actual*solved*loadK,acc0)):0;return {acc0,acc,turn:acc0>0?clamp(acc/acc0,0,1):0};
 }
 // No sublight speed gate (user decision 2026-11-17「最高速度70%ルールは無くして自動的に光速の50%まで加速してから突入」).
 // Once powered and fully charged, the hyperdrive itself takes the ship from whatever velocity it has to

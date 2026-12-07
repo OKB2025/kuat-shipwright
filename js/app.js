@@ -8825,7 +8825,7 @@ function trialPowerStep(dt,want){
  C.heatAccrue(me,got,solved.cooling?.fixed||0,dt);
  // The world updates a battle unit's thermal state. Solo practice owns one
  // thermal and stored-shield update here; both use the previous update's acceptance limit.
- if(!trial.battle?.me&&me===trial.systemsUnit&&dt>0){const ctx={time:trial.t||0,rand:Math.random,ev:(_u,text)=>toast(text),out:(_u,text)=>toast(text),sunk:(_u,text)=>toast(text),hit:()=>{}};C.swDecay(me,dt,ctx);C.heatTick(ctx,me,dt);if(C.shieldRefillWanted(me,ctx.time))C.shieldRefillStart(me,ctx);if(me.order?.shield==='refill')me.order={...me.order,shield:'auto'};C.shieldRechargeStep(me,s,dt,{ctx});/* 2026-11-29 the refill, as in battle (C.combatResolve) */}
+ if(!trial.battle?.me&&me===trial.systemsUnit&&dt>0){const ctx={time:trial.t||0,rand:Math.random,ev:(_u,text)=>toast(text),out:(_u,text)=>toast(text),sunk:(_u,text)=>toast(text),hit:()=>{}};C.swDecay(me,dt,ctx);C.heatTick(ctx,me,dt);if(C.shieldRefillWanted(me,ctx.time))C.shieldRefillStart(me,ctx);if(me.order?.shield==='refill'&&!C.shieldStowed(me))me.order={...me.order,shield:'auto'}/* 2026-12-07 stowed: the order waits until it is deployed, as in Core */;C.shieldRechargeStep(me,s,dt,{ctx});/* 2026-11-29 the refill, as in battle (C.combatResolve) */}
  if(typeof document!=='undefined'&&me){const b=document.querySelector('[data-trial-cmd="shield-refill"]'),label=me.shieldRefill?'シールド再充填中':'シールド再充填';if(b&&b.textContent!==label){b.textContent=label;b.setAttribute('aria-pressed',String(!!me.shieldRefill));}}/* 2026-11-30 the button follows the refill (browser check: it kept its first label) */
  trial.propulsion=me.propulsion;trial.engF=trialMainOutput(me);trial.power={load:me.load||0,engF:trial.engF,got,demand,P,propulsion:me.propulsion,mainInputW:(me.propulsion?.actualInputW||0)*C.clamp(trial.mainThrustShare??1,0,1),mode};
 }
@@ -9653,7 +9653,7 @@ function escortSystemsUnit(e){
 function escortPowerStep(e,dt,throttle){
  const u=escortSystemsUnit(e),s=C.fleetSystems(u);u.maneuver=C.clamp(throttle||0,0,1);
  {const raw=e.f||(e.R?trialCol(e.R,0):null),f=raw?tv.norm(raw):null,f0=u._turnF,rate=(e.p?.turnRate||0)*C.craftTurnSupport(u);u.turnUse=f&&f0&&dt>0&&rate>0?C.clamp(Math.acos(C.clamp(tv.dot(f,f0),-1,1))/(rate*dt),0,1):0;if(f&&dt>0)u._turnF=[f[0],f[1],f[2]];}/* 2026-12-05 the manoeuvring thrusters draw only while it turns */
- const solved=C.allocateShipPower(u,s,{throttle:u.maneuver,shields:Math.max(0,e.p.grid?.Ds||0)*s.shield,weapons:0},dt,'balanced');
+ const stowedX=typeof C.stowedEngineThrottle==='function'?C.stowedEngineThrottle(u,u.maneuver):null,solved=C.allocateShipPower(u,s,{throttle:stowedX??u.maneuver,motionScale:stowedX==null?C.FLEET_RULES.accelScale:1/* 2026-12-07 stowed with its flagship: the acceleration used, as the flagship (reviews) */,shields:Math.max(0,e.p.grid?.Ds||0)*s.shield,weapons:0},dt,'balanced');
  // v24 An escort's hyperdrive charges from its spare power like the flagship's (C.hyperChargeStep).
  if(typeof C.hyperChargeStep==='function')C.hyperChargeStep(u,solved?.P||0,(solved?.got?.draw||0)+(solved?.cooling?.sourceDraw??solved?.cooling?.draw??0),dt);
  const ctx={time:trial.t||0,rand:Math.random,ev:()=>{},out:()=>{},sunk:()=>{},hit:()=>{}};C.swDecay(u,dt,ctx);C.heatTick(ctx,u,dt);

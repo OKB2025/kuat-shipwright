@@ -47,3 +47,16 @@ test('the sources: the fleet step, the trial and the boarding pull use the solve
  assert.match(core,/stowedX=stowedEngineThrottle\(u,man\)/);assert.match(core,/motionScale:stowedX==null\?FLEET_RULES\.accelScale:1/);assert.match(core,/t\.propulsion\?\.motionScale/);
  assert.match(app,/C\.stowedEngineThrottle\(me,me\.maneuver\)/);assert.match(app,/motionScale:stowedX==null\?C\.FLEET_RULES\.accelScale:1/);
 });
+// Physics review 2026-12-07 (FAIL 1): a refill takes its power from the generator, so stowed it would hold the field at 0.
+test('stowed, no refill starts (an order waits until deployed) and a refill under way stops with what was put in',()=>{
+ const u=unit(true);u.shield=u.shieldMax*.3;u.shieldQuietS=1e9;assert.equal(C.shieldRefillWanted(u,0),false,'automatic: not while stowed');
+ u.order={...u.order,shield:'refill'};assert.equal(C.shieldRefillWanted(u,0),false,'ordered: waits');delete u.stowed;assert.equal(C.shieldRefillWanted(u,0),true,'deployed: the order starts it');
+ const r=unit(false);r.shield=r.shieldMax*.4;assert.equal(C.shieldRefillStart(r,null),true);assert.equal(r.shield,0);r.shieldRefill.J=r.shieldMax*.25*C.TT;r.stowed=true;
+ const ev=[];C.shieldRechargeStep(r,C.fleetSystems(r),.25,{ctx:{ev:(_u,t)=>ev.push(t)}});assert.equal(r.shieldRefill,null,'stopped');assert.ok(Math.abs(r.shield-r.shieldMax*.25)<=r.shieldMax*1e-6,`the field keeps what was put in: ${r.shield/r.shieldMax}`);assert.ok(ev.some(t=>/中止/.test(t)));
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
+ assert.match(core,/if\(u\.order\?\.shield==='refill'&&!shieldStowed\(u\)\)u\.order=/,'Core keeps the order while stowed');assert.match(app,/if\(me\.order\?\.shield==='refill'&&!C\.shieldStowed\(me\)\)me\.order=/,'the trial too');
+});
+test('the trial escorts stowed with their flagship take the same path; the acceleration read back stowed is held to acc0',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/stowedX=typeof C\.stowedEngineThrottle==='function'\?C\.stowedEngineThrottle\(u,u\.maneuver\):null,solved=C\.allocateShipPower\(u,s,\{throttle:stowedX\?\?u\.maneuver,motionScale:/);
+ const u=unit(true),acc0=C.propulsionMotion(u).acc0;u.propulsion={...(u.propulsion||{}),actualAccelMps2:acc0*3,motionScale:1};assert.equal(C.propulsionMotion(u).acc,acc0);
+});
