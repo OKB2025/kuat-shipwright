@@ -1,3 +1,6 @@
+/* 2026-12-06 new zone model (user: an undivided design is one empty zone, 「空き区画のまま」): with no crew zone a design has no living
+   space and no life support from it, so the fixture ships below get a crew zone over the whole interior (crewZone), which is what an undivided design
+   was before. (Later the same day the needed crew was made to be aboard in battle anyway; these fixtures still need the living space.) */
 // A shot that gets through surface armour is recorded for the battle X-ray
 // replay (u.hitLog, read by hitcamDraw / voyHitText in js/app.js) and handed
 // to ctx.hit, the same as a penetration of the box armour zones. Before this,
@@ -5,7 +8,7 @@
 // with surface armour (every current example) never produced a replay.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});const C=vm.runInContext('Core',cx);
-function fixture(thickness){const s=C.newShip({L:240,W:120,H:60,plan:'rect',sec:'rect'},'Penetration record');s.parts=[{id:1,k:'gen',c:[100,20,0],d:10}];s.fits=[];s.nextId=2;C.enableSurfaceMode(s,true);for(const p of C.surfacePatches(s))C.setSurfaceConfig(s,p.id,{armor:{thickness}});return s;}
+function fixture(thickness){const s=C.newShip({L:240,W:120,H:60,plan:'rect',sec:'rect'},'Penetration record');s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}}/* crewZone */;s.parts=[{id:1,k:'gen',c:[100,20,0],d:10}];s.fits=[];s.nextId=2;C.enableSurfaceMode(s,true);for(const p of C.surfacePatches(s))C.setSurfaceConfig(s,p.id,{armor:{thickness}});return s;}
 function unit(s){const S=C.computeStats(s),p=C.fleetProfile(S,s.name,s),u=C.fleetUnit('target','target',p,0);u.pos=[0,0,0];u.yaw=0;return u;}
 // 2026-11-19 fixture changed: the shot quantum is the one combatResolve itself uses, C.hullBreakTT(p)*C.COMBAT.quantum
 // (js/core.js combatResolve), instead of max(1, p.hp*quantum). With the v30 damage model the ship-wide hp is retired and what
@@ -41,7 +44,7 @@ test('at most three penetrations are recorded per resolve and the log keeps the 
 });
 
 // Box-armour path (no surface patches): the same record, thick from the zone (Z.T).
-function boxUnit(){const s=C.newShip({L:240,W:120,H:60,plan:'rect',sec:'rect'},'Box armour');s.parts=[{id:1,k:'gen',c:[100,20,0],d:10},{id:2,k:'gen',c:[120,20,0],d:10},{id:3,k:'gen',c:[140,20,0],d:10}];s.fits=[];s.nextId=4;return unit(s);}
+function boxUnit(){const s=C.newShip({L:240,W:120,H:60,plan:'rect',sec:'rect'},'Box armour');s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}}/* crewZone */;s.parts=[{id:1,k:'gen',c:[100,20,0],d:10},{id:2,k:'gen',c:[120,20,0],d:10},{id:3,k:'gen',c:[140,20,0],d:10}];s.fits=[];s.nextId=4;return unit(s);}
 test('a box-armour penetration records thick from the zone, at most three per resolve, one ctx.hit each',()=>{
  const u=boxUnit();assert.ok(!(u.p.surface?.patches?.length),'fixture has no surface patches');
  // 2026-11-19 fixture changed: the target's sections are made a million times sturdier, as in tests/dual-purpose-weapons.cjs.

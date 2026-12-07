@@ -2069,7 +2069,7 @@ const st = {
   sel: null, hatchA: null,
   fit: 'refVen', fitTool: 'place', batteryCaliber: '40TT', batteryGuns: 2, bridge: 'brT', bridgeTool: 'place', ped: 0, pedShape: 'round', pedSize: 1,
   carveTool: 'solid', hullShapeTool: null, razee: {side: 'both', edge: 'top', inset: 60, slope: 50, from: 0.1, to: 1, prop: true}, notch: {l: 120, w: 80, d: 40}, notchStructures: false,
-  mirror: true, view: 'normal', coded: false, cut: {x: 1, y: 1, z: 1},
+  mirror: true, view: 'normal', coded: true/* 2026-12-06 (user「各パーツも分かりやすいように編集画面で色分けして」) the editor shows each part in its kind's colour by default; 部品色 turns it off */, cut: {x: 1, y: 1, z: 1},
   simOpp: 'destroyer', dockCollapsed: false,
 };
 st.group='power';st.structPlate=false;st.structLight=false;st.structPlateT=1;st.structForm='trap';st.structAngles=[10,10,15,15];st.structYaw=0;st.structOffsetX=0;st.structOffsetZ=0;st.reactor=null;st.engineDir=[-1,0,0];st.trench={side:'both',depth:20,height:16,level:.5,from:0,to:1};
@@ -4030,7 +4030,7 @@ async function openExample(key) {
   try {
     const r = await YardEngineClient.request('build', {key});
     const s = JSON.parse(r.state);
-    st.coded = false; st.view = 'normal'; st.tab = 'edit'; syncHud();
+    st.coded = true; st.view = 'normal'; st.tab = 'edit'; syncHud();
     setShip(s, {busyText: '配置見本を展開中…'}); autosave();
     toast('配置見本を開きました。全区画を編集できます。');
     return s;
@@ -11510,7 +11510,7 @@ function zonesHTML(){
  const zrow=z=>`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>区画 ${z.id}</span><b>${ja(z.volume)} m³</b></button><select data-zone-kind="${z.id}" aria-label="区画 ${z.id} の種類">${kinds.map(([k,v])=>`<option value="${k}"${k===z.kind?' selected':''}>${v.name}</option>`).join('')}</select><span class="zone-split">${ZONE_AXES.map((n,a)=>`<button type="button" class="btn" data-zone-split="${z.id}:${a}">${n}に割る</button>`).join('')}</span></div>`;
  const crow=c=>{const [lo,hi]=c.range;return `<div class="zone-cut${st.zone.cut===c.id?' on':''}"><button type="button" class="zone-pick" data-zone-cut-pick="${c.id}"><span>仕切り ${c.id}（${ZONE_AXES[c.axis]}）</span><b data-zone-cut-label="${c.id}">${zonePos(c.at)}</b></button><input type="range" data-zone-cut="${c.id}" min="${lo}" max="${hi}" step="any" value="${c.at}" aria-label="仕切り ${c.id} の位置"${hi>lo?'':' disabled'}><button type="button" class="btn" data-zone-merge="${c.id}">仕切りを外す</button></div>`;};
  const totals=kinds.map(([k,v])=>`<div><dt><i class="zone-dot" style="background:${css(k)}"></i>${v.name}</dt><dd>${ja(R.total[k]||0)} m³</dd></div>`).join('');
- return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4><p class="note">部品を除いた船内の空きを仕切りで割り、割った区画ごとに種類を決めます。割らなければ全部が乗員区画です。</p><dl class="engineering-stats">${totals}</dl><button class="btn" data-zone-view>${st.zone.show?'区画割の表示を隠す':'区画割を透視'}</button><h4>区画</h4><div class="zone-list">${R.zones.map(zrow).join('')}</div>${R.cuts.length?`<h4>仕切り</h4><div class="zone-list">${R.cuts.map(crow).join('')}</div><p class="note">バーを動かすか、仕切りを選んで 3D 画面でドラッグすると位置が変わります。</p>`:''}<p class="note">格納区画は、出入口のある格納庫に接していると艦載機が出入りできます。排熱区画は熱を電力に変え、貯蔵区画は貨物を積みます。レーザーガスとハイパーマターはタンクの部品に積みます。</p></div>`;
+ return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4><p class="note">部品を除いた船内の空きを仕切りで割り、割った区画ごとに種類を決めます。割らなければ全部が空き区画です。部品は空き区画と乗員区画に置きます。空き区画の残りは何にも使いません。乗員は乗員区画と居住設備に住みます。乗員区画に置いた部品は、その分だけ乗員区画を減らします。貯蔵区画と格納区画は部品より優先で、そこへ置いた部品は働きません。</p><dl class="engineering-stats">${totals}</dl><button class="btn" data-zone-view>${st.zone.show?'区画割の表示を隠す':'区画割を透視'}</button><h4>区画</h4><div class="zone-list">${R.zones.map(zrow).join('')}</div>${R.cuts.length?`<h4>仕切り</h4><div class="zone-list">${R.cuts.map(crow).join('')}</div><p class="note">バーを動かすか、仕切りを選んで 3D 画面でドラッグすると位置が変わります。</p>`:''}<p class="note">格納区画は、出入口のある格納庫に接していると艦載機が出入りできます。貯蔵区画は貨物を積みます。熱を電力に変えるのは熱エネルギー変換装置の部品です。レーザーガスとハイパーマターはタンクの部品に積みます。</p></div>`;
 }
 function zoneOverlayLines(){
  const ls=Gfx.lineSet();if(!zoneActive())return ls.out();const R=zoneReportNow();if(!R)return ls.out();
@@ -11524,6 +11524,9 @@ function zoneOverlayLines(){
 // shows as the hollow it takes once its figures are in.
 let zoneFillKey='';
 let zoneFitTimer=0,zoneFillHull=null,zoneFitGen=-1,zoneFitAdopted=-1,zoneFitShip=null;
+/* 2026-12-06 (user「内装区画動かす時の再計算で区画が一度段差になってる」): while a new picture is worked out, the last finished one of the same design stays on screen
+   (it showed the grid's cells, which stand as steps, until the new one was done). The cells are shown only before the design's first picture. */
+let zoneLastFitted=null,zoneLastShip=null,zoneLastShape='';
 // One slice of the fitting; the picture is built again only when it is done (not once a slice: building it costs more than the slice).
 function zoneFitStep(){zoneFitTimer=0;if(!view||!zoneFillActive())return;let done=null;try{/* 2026-12-06 the job goes on without measuring the design again while nothing was edited (eng.gen: every edit's touch) */done=C.zoneSolidsFitted(ship,25,{sameDesign:zoneFitGen===eng.gen&&zoneFitAdopted===eng.adoptedGen&&zoneFitShip===ship/* regression review 2026-12-06: a hull copy adopted from the Worker does not raise eng.gen */});}catch(e){return;}if(done)refreshZoneFill(true);else zoneFitTimer=setTimeout(zoneFitStep,0);}
 function zoneFillActive(){return !!ship&&st.view==='xray'&&fleet.mode==='design'&&!trial.on&&!voy.open;}
@@ -11531,8 +11534,10 @@ function refreshZoneFill(force){
  if(!view)return;const on=zoneFillActive(),key=on?JSON.stringify([ship.saveId??null,ship.zones||null,st.zone.leaf,eng.adoptedGen,ship.parts.length]):'off';/* regression review 2026-12-06: the hull copy the picture is made from is part of what it shows (one path replaces the copy without a new adopted generation) */const hullCopy=on?ship._geoProxy?.hull||null:null;if(!force&&key===zoneFillKey&&hullCopy===zoneFillHull)return;zoneFillKey=key;zoneFillHull=hullCopy;
  let geo=null;if(on)try{/* 2026-12-06 the zones are drawn brought onto the hull where they meet the skin (the cells stood as steps). The fitting can take seconds on a large hull: it is done in slices, the cells shown meanwhile. */
   let fitted=null,broke=false;try{fitted=C.zoneSolidsFitted(ship,12);zoneFitGen=eng.gen;zoneFitAdopted=eng.adoptedGen;zoneFitShip=ship;}catch(e){broke=true;/* the fitting failed: the cells are still a true picture (review 2026-12-06) */}clearTimeout(zoneFitTimer);zoneFitTimer=fitted||broke?0:setTimeout(zoneFitStep,0);
-  geo=Gfx.meshZones(fitted||C.zoneSolids(ship),C.ZONE_KINDS,zoneActive()?st.zone.leaf:null);}catch(e){geo=null;}else{clearTimeout(zoneFitTimer);zoneFitTimer=0;}
- /* 2026-12-06 (user「格納区画に運用甲板を重ねられるように」): a zone that is not a crew zone is drawn as an opaque solid, so a deck laid over it would not be seen — its outline is drawn over the solids */
+  const zoneShape=JSON.stringify([ship.saveId??null,(function leaves(n){return !n?[]:n.a?[...leaves(n.a),...leaves(n.b)]:[[n.id,n.kind]];})(ship.zones?.root)])/* the design's id too: undo back to another design keeps the editor's ship object (Opus review 2026-12-06) *//* the zones and their kinds, not where the partitions stand: a moved partition keeps the last picture, a split, merge or new kind does not (regression review 2026-12-06) */;
+  if(fitted&&fitted[0]?.fitted){zoneLastFitted=fitted;zoneLastShip=ship;zoneLastShape=zoneShape;}else if(zoneLastShip!==ship||zoneLastShape!==zoneShape)zoneLastFitted=null;
+  geo=Gfx.meshZones(fitted||(!broke&&zoneLastFitted)||C.zoneSolids(ship),C.ZONE_KINDS,zoneActive()?st.zone.leaf:null);}catch(e){geo=null;}else{clearTimeout(zoneFitTimer);zoneFitTimer=0;}
+ /* 2026-12-06 (user「格納区画に運用甲板を重ねられるように」): a zone that is not a crew zone was drawn as an opaque solid (see-through since the user asked the same day), so a deck laid over it would not be seen — its outline is drawn over the solids */
  {const ls=Gfx.lineSet();if(on&&ship.zones?.root)for(const p of ship.parts){if(!C.zoneDeck(p))continue;let fr=null;try{fr=C.structFrame(C.roomShape(p));}catch(e){continue;}const R=C.deckRoom(p),h=[R[0]/2,R[2]/2,R[1]/2],A=[fr.fw,fr.up,fr.rt],P=(i,j,k)=>[0,1,2].map(t=>p.c[t]+A[0][t]*h[0]*i+A[1][t]*h[1]*j+A[2][t]*h[2]*k),col=[236,240,246,235],floor=[224,186,92,235];
    for(const a of [-1,1])for(const b of [-1,1]){ls.seg(P(-1,a,b),P(1,a,b),a<0?floor:col);ls.seg(P(a,-1,b),P(a,1,b),col);ls.seg(P(a,b,-1),P(a,b,1),b<0?floor:col);}}view.setLines('zoneDecks',ls.out());}
  view.upload('zoneCrew',geo?.crew||new Gfx.Geo(4));view.upload('zoneFill',geo?.other||new Gfx.Geo(4));view.upload('zonePick',geo?.pick||new Gfx.Geo(4));requestDraw();

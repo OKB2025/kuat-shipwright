@@ -8,8 +8,10 @@ for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js',
 const C=vm.runInContext('Core',cx),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');
 const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone list fixture');s.parts=[{id:1,k:'gen',c:[200,40,0],d:20},{id:2,k:'fuel',c:[200,40,30],d:5}];s.nextId=3;return s;};
 
-test('the parts that repeat a zone are hidden from the list; the hangar part stays',()=>{
- assert.deepEqual([...C.ZONE_ONLY_PARTS],['cargo','hdis']);
+// 2026-12-06 the heat zone is gone and the heat converter (hdis) is back in the list (user「熱エネルギー変換装置は復活させて」):
+// only the cargo hold repeats a zone now.
+test('the parts that repeat a zone are hidden from the list; the hangar part and the heat converter stay',()=>{
+ assert.deepEqual([...C.ZONE_ONLY_PARTS],['cargo']);assert.notEqual(C.PARTS.hdis.catalogHidden,true,'the converter is offered again');
  const zoneParts=Object.values(C.ZONE_KINDS).map(z=>z.part).filter(Boolean).sort();
  assert.deepEqual([...C.ZONE_ONLY_PARTS,'hangar'].sort(),zoneParts,'every zone kind with a part is either hidden or the hangar');
  for(const k of C.ZONE_ONLY_PARTS){assert.equal(C.PARTS[k].catalogHidden,true,k);assert.notEqual(C.PARTS[k].retired,true,k+' stays a working kind');}

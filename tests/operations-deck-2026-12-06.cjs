@@ -26,7 +26,11 @@ test('the design\'s figures carry the decks\' floor area',()=>{const {s}=mk([100
 /* 2026-12-06 (user「しまうのは格納区画だけ、運用甲板は待機だけ」「格納区画と甲板がどれだけ接してるかで格納から待機の速度が変わる」) */
 const carrier=(deckX=300)=>{const s=C.newShip({L:600,W:200,H:120},'Deck and hangar zone');s.parts=[];s.fits=[];s.hatches=[];const yb=C.sectionBase(s.hull,deckX).ybot;C.placePart(s,'hangar',[deckX,yb+6,0],30,{room:[100,60,12]},false);
  /* the mouth: the belly is cut out ahead of the deck and the deck's fore face opens into the cut (no opening is made on the lower face) */
- const p=s.parts.find(q=>q.k==='hangar');s.solidCuts.push(C.normalizeSolidCut({id:s.nextId++,shape:'box',c:[deckX+50+30-.5,yb+2,0],s:[60,70,30],rotation:[0,0,0],mirror:false,structures:false}));assert.ok(C.setAviationSurfaceMode(s,p,'fore','ray'),'the fore face opens into the cut');assert.ok(C.zoneSplit(s,1,0,330).ok);assert.ok(C.zoneSetKind(s,2,'hangar').ok);return {s,p};};
+ const p=s.parts.find(q=>q.k==='hangar');s.solidCuts.push(C.normalizeSolidCut({id:s.nextId++,shape:'box',c:[deckX+50+30-.5,yb+2,0],s:[60,70,30],rotation:[0,0,0],mirror:false,structures:false}));assert.ok(C.setAviationSurfaceMode(s,p,'fore','ray'),'the fore face opens into the cut');assert.ok(C.zoneSplit(s,1,0,330).ok);assert.ok(C.zoneSetKind(s,2,'hangar').ok);
+ /* 2026-12-06 new zone model: the undivided side is an empty zone now, with no living space. The rest of the interior is made a crew
+    zone so the carrier keeps the living space it had before (the launch rule is what is tested). The first reason given here, that the
+    crew would be 0 and the deck would not launch, no longer holds since the battle crew is the needed crew (physics review). */
+ assert.ok(C.zoneSetKind(s,1,'crew').ok);return {s,p};};
 test('craft are stored in the hangar zones only: the deck itself has no capacity',()=>{
  const {s,p}=carrier();assert.equal(C.hangarCapacity(p),0,'the operations deck stores nothing');const rooms=C.zoneRooms(s).filter(r=>r.k==='hangar');assert.equal(rooms.length,1);assert.ok(C.hangarCapacity(rooms[0])>10);
  const S=C.computeStats(s);assert.ok(Math.abs(S.aviation.rawCapacity-C.hangarCapacity(rooms[0]))<1e-6,'the ship\'s capacity is the zone\'s');
@@ -104,7 +108,7 @@ test('an old-form belly port (parts[].airPorts.bottom) is carried over when the 
 test('a hangar zone that lies against a deck with a mouth is connected through it; one that does not is not; each deck\'s own figures are in the design\'s figures',()=>{
  for(const [x,on] of [[300,true],[380,true],[120,false]]){const {s,p}=carrier(x),S=C.computeStats(s),bay=S.aviation.bays.find(b=>b.id>=9e8);assert.ok(bay&&bay.capacity>10);assert.equal(!!bay.connected,on,'deck at '+x);assert.equal(S.deckContactArea>0,on);
   const d=S.decks[p.id];assert.ok(d&&d.open&&d.area===6000&&Math.abs(d.contact-S.deckContactArea)<1e-9);}
- /* 58: a hangar zone's volume under a deck changed (see the last tests) */assert.equal(C.FLEET_PROFILE_VERSION,58,'the profile carries new figures: its version is raised');
+ /* 58: a hangar zone's volume under a deck changed (see the last tests); 59 (2026-12-06): an undivided design is an empty zone, so crew and life support of unchanged designs change */assert.equal(C.FLEET_PROFILE_VERSION,59,'the profile carries new figures: its version is raised');
 });
 test('a copy mirrored below the plane gets no belly mouth; an old belly port with a sliding door keeps its door',()=>{
  /* extra review 2026-12-06: vmirrorPart swapped top and bottom, so a deck with a top mouth gave its copy a new belly mouth */

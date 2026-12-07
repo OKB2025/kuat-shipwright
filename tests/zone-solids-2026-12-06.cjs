@@ -6,7 +6,10 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console,performance:{now:()=>0}});
 for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),gfx=fs.readFileSync(path.join(root,'js/gfx.js'),'utf8');
-const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone solid fixture');s.parts=[{id:1,k:'gen',c:[200,40,0],d:20},{id:2,k:'fuel',c:[200,40,30],d:5}];s.nextId=3;return s;};
+// 2026-12-06 fixture changed (user「…空き区画を作れるようにしてそこに他のパーツを設置する」; an undivided design is now one empty zone): these tests are of
+// the crew zone (it takes parts in) and of the zones with priority, so the fixture's interior is one crew zone (a saved tree with a crew root),
+// as an undivided design was until now. The empty zone has its own tests at the end.
+const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone solid fixture');s.parts=[{id:1,k:'gen',c:[200,40,0],d:20},{id:2,k:'fuel',c:[200,40,30],d:5}];s.nextId=3;s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};return s;};
 // The volume enclosed by a zone's faces (divergence theorem over its quads): equal to the zone's counted volume only if the faces close around exactly its cells.
 const enclosed=z=>{let V=0;for(let i=0;i<z.dirs.length;i++){const o=i*12,d=z.dirs[i],a=d>>1,sg=d&1?1:-1,u=(a+1)%3,v=(a+2)%3,Q=z.quads,us=[0,1,2,3].map(k=>Q[o+k*3+u]),vs=[0,1,2,3].map(k=>Q[o+k*3+v]);V+=sg*Q[o+a]*(Math.max(...us)-Math.min(...us))*(Math.max(...vs)-Math.min(...vs));}return V/3;/* each of the three axes gives the volume once */};
 const near=(a,b,rel,m)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*rel+1e-6,`${m}: ${a} vs ${b}`);
@@ -42,18 +45,18 @@ test('a zone that is not a crew zone has priority: it keeps its space and the pa
  const S=C.computeStats(s);assert.equal(S.zoneHeld,1);assert.equal(S.info[3].overlap,true,'out of use, as an overlapping part is');assert.equal(S.info[3].zoneHeld,a.ids[0]);assert.equal(S.overlap,0,'not reported as two compartments overlapping');
  const w=S.warnings.filter(x=>x.code==='zone-held');assert.equal(w.length,1);assert.match(w[0].text,/1 個/);assert.equal(S.info[1].overlap,false,'the reactor in the crew zone still works');
  // a part that only reaches across the partition is held too (the zone's side of it is the zone's)
- const e=mk();const b=C.zoneSplit(e,1,0,120);C.zoneSetKind(e,b.ids[0],'heat');e.parts.push({id:3,k:'gen',c:[122,40,0],d:24});assert.equal(C.zoneIntruders(e).get(3),b.ids[0]);
+ const e=mk();const b=C.zoneSplit(e,1,0,120);C.zoneSetKind(e,b.ids[0],'hangar')/* 2026-12-06 the heat zone is gone; a hangar zone has the same priority */;e.parts.push({id:3,k:'gen',c:[122,40,0],d:24});assert.equal(C.zoneIntruders(e).get(3),b.ids[0]);
  // moved wholly into the crew zone it works again
  e.parts.at(-1).c=[150,40,-30];assert.equal(C.zoneIntruders(e).size,0);assert.equal(C.computeStats(e).zoneHeld,0);
 });
 
 test('what may stand in a zone that is not a crew zone: gun base rooms and the other rooms equipment makes, quarters, the zone\'s own kind',()=>{
  const gen={id:3,k:'gen',c:[60,40,0],d:24};
- assert.equal(C.zoneYields(gen,'storage'),true);assert.equal(C.zoneYields(gen,'hangar'),true);assert.equal(C.zoneYields(gen,'heat'),true);assert.equal(C.zoneYields(gen,'crew'),false,'the crew zone takes parts in');
+ assert.equal(C.zoneYields(gen,'storage'),true);assert.equal(C.zoneYields(gen,'hangar'),true);assert.equal(C.zoneYields(gen,'crew'),false,'the crew zone takes parts in');assert.equal(C.zoneYields(gen,'empty'),false,'2026-12-06 the empty zone takes parts in');assert.equal(C.zoneYields(gen,'heat'),false,'2026-12-06 there is no heat zone');
  assert.equal(C.zoneYields({id:-400007,k:'capacitor',turretRoom:true,c:[60,40,0],d:6},'storage'),false,'a gun base room may reach into a zone');
- assert.equal(C.zoneYields({id:-200007,k:'gun',c:[60,40,0],d:6},'heat'),false,'a room generated for mounted equipment');
+ assert.equal(C.zoneYields({id:-200007,k:'gun',c:[60,40,0],d:6},'hangar'),false,'a room generated for mounted equipment');
  assert.equal(C.zoneYields({id:4,k:'habitat',c:[60,40,0],d:6},'storage'),false,'quarters stay living space');
- assert.equal(C.zoneYields({id:5,k:'cargo',c:[60,40,0],d:6},'storage'),false,'a part of the zone\'s own kind is that zone\'s room');assert.equal(C.zoneYields({id:5,k:'cargo',c:[60,40,0],d:6},'heat'),true);
+ assert.equal(C.zoneYields({id:5,k:'cargo',c:[60,40,0],d:6},'storage'),false,'a part of the zone\'s own kind is that zone\'s room');assert.equal(C.zoneYields({id:5,k:'cargo',c:[60,40,0],d:6},'hangar'),true);
  // such a part takes its cells out of the zone, as before
  const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');const v0=C.zoneSolids(s).find(z=>z.kind==='storage').volume;
  s.parts.push({id:5,k:'cargo',c:[60,40,0],d:20});const st=C.zoneSolids(s).find(z=>z.kind==='storage');assert.ok(st.volume<v0);near(enclosed(st),st.volume,1e-4,'closed around the hollow');assert.equal(C.zoneIntruders(s).size,0);assert.equal(C.computeStats(s).zoneHeld,0);
@@ -80,13 +83,19 @@ test('the warnings point at the held parts; a part that also overlaps another is
 
 // 2026-12-06 expectation changed (same request): the zones that are not crew zones were drawn see-through at 0.42 with
 // the crew zone; they are now drawn opaque in the opaque pass, and a crew zone being edited takes the 0.42 pass.
-test('the see-through view draws the zones that are not crew zones opaque and the crew zone see-through, from the same data',()=>{
+// 2026-12-06 expectations changed (user「各パーツ、区画はわかりやすいように半透明に」): the hangar and storage zones were opaque (depth written);
+// now every part and zone is see-through in this view and nothing writes depth. The crew zone stays the faintest.
+// 2026-12-06 expectations changed again (browser check, same request): nothing writes depth, so the last drawn lies on top. The crew zones
+// were drawn last over the whole interior at 0.16 and washed every part blue; now the hull, then the crew zones (0.08), then the other
+// zones, then the parts (0.62) are drawn, and the zone being edited last.
+test('the see-through view draws every zone and every part see-through, the crew zone faintest, from the same data',()=>{
  assert.match(gfx,/function meshZones\(solids,kinds,picked=null\)/);
- assert.match(gfx,/gl\.enable\(gl\.CULL_FACE\);this\.drawMesh\('zoneFill', m, 1, 0\.25\);gl\.disable\(gl\.CULL_FACE\);\n\s*this\.drawGlow\(m\);\n\s*gl\.enable\(gl\.BLEND\)/,'opaque, before blending is turned on (depth is written)');
- assert.match(gfx,/this\.drawMesh\('zoneCrew', m, 0\.16, 0\.55\);this\.drawMesh\('zonePick', m, 0\.42, 0\.55\);\n\s*this\.drawRays\(m, \['hatchRay'\], 0\.8\);/,'the crew zone while blending is on, before the ray shields');
- assert.equal((gfx.match(/drawMesh\('zoneFill'/g)||[]).length,1);assert.match(gfx,/rasterMesh\(this\.meshes\.zoneFill\?\.geo,'zoneFill',1,null\)/);
+ assert.match(gfx,/gl\.enable\(gl\.BLEND\); gl\.blendFunc\(gl\.SRC_ALPHA, gl\.ONE_MINUS_SRC_ALPHA\); gl\.depthMask\(false\); gl\.enable\(gl\.CULL_FACE\); gl\.cullFace\(gl\.BACK\);[\s\S]*?this\.drawMesh\('hull', m, 0\.13, 0\.25\);[\s\S]*?this\.drawMesh\('zoneCrew', m, XRAY_CREW_ALPHA, 0\.55\);\n\s*this\.drawMesh\('zoneFill', m, XRAY_ZONE_ALPHA, 0\.25\);\n\s*for \(const n of solids\) this\.drawMesh\(n, m, XRAY_PART_ALPHA\);/,'hull, crew zones, other zones, then the parts on top');
+ assert.match(gfx,/const XRAY_PART_ALPHA=\.62,XRAY_ZONE_ALPHA=\.32,XRAY_CREW_ALPHA=\.08/);assert.doesNotMatch(gfx.slice(gfx.indexOf("if (opt.mode === 'xray') {"),gfx.indexOf("this.drawRays(m, ['hatchRay'], 0.8);")),/drawMesh\('(?:gen|interior|fits|preview|plant)', m, 1\b/,'no part is drawn opaque in the see-through view');
+ assert.match(gfx,/this\.drawMesh\('zonePick', m, 0\.42, 0\.55\);\n\s*this\.drawRays\(m, \['hatchRay'\], 0\.8\);/,'the zone being edited last, before the ray shields');
+ assert.equal((gfx.match(/drawMesh\('zoneFill'/g)||[]).length,1);assert.match(gfx,/rasterMesh\(this\.meshes\.zoneFill\?\.geo,'zoneFill',XRAY_ZONE_ALPHA,null\)/);
  assert.match(app,/function zoneFillActive\(\)\{return !!ship&&st\.view==='xray'&&fleet\.mode==='design'&&!trial\.on&&!voy\.open;\}/);
- /* 2026-12-06 expectation changed: the picture now takes the solids brought onto the hull (zoneSolidsFitted; user「普通に船体に合わせて」). The cells themselves (zoneSolids) and every volume test above are unchanged. */assert.match(app,/fitted=C\.zoneSolidsFitted\(ship,12\);/);/* and later the same day: wrapped in its own try so a failed fitting still shows the cells (review) */assert.match(app,/Gfx\.meshZones\(fitted\|\|C\.zoneSolids\(ship\),C\.ZONE_KINDS,zoneActive\(\)\?st\.zone\.leaf:null\)/);assert.match(app,/view\.upload\('zonePick',geo\?\.pick\|\|new Gfx\.Geo\(4\)\)/);
+ /* 2026-12-06 expectation changed: the picture now takes the solids brought onto the hull (zoneSolidsFitted; user「普通に船体に合わせて」). The cells themselves (zoneSolids) and every volume test above are unchanged. */assert.match(app,/fitted=C\.zoneSolidsFitted\(ship,12\);/);/* and later the same day: wrapped in its own try so a failed fitting still shows the cells (review) *//* 2026-12-06 expectation changed again (user「内装区画動かす時の再計算で区画が一度段差になってる」): while a new picture is worked out the last finished one of the design stays (zoneLastFitted); the cells only before the first one or after a failure */assert.match(app,/Gfx\.meshZones\(fitted\|\|\(!broke&&zoneLastFitted\)\|\|C\.zoneSolids\(ship\),C\.ZONE_KINDS,zoneActive\(\)\?st\.zone\.leaf:null\)/);assert.match(app,/if\(fitted&&fitted\[0\]\?\.fitted\)\{zoneLastFitted=fitted;zoneLastShip=ship;zoneLastShape=zoneShape;\}else if\(zoneLastShip!==ship\|\|zoneLastShape!==zoneShape\)zoneLastFitted=null;/,'kept only for the same design with the same zones and kinds (a split, merge or new kind shows the cells until its picture is done)');assert.match(app,/view\.upload\('zonePick',geo\?\.pick\|\|new Gfx\.Geo\(4\)\)/);
 });
 
 // 2026-12-06 user (of the picture)「何故区画がこんな段差になってるのか。普通に船体に合わせて」, then「角を『いちばん近い外板』へ寄せる方法ではなく、外板をそのまま区画の外壁に使えばいい」.
@@ -116,9 +125,14 @@ test('for the picture a zone takes the ship\'s own skin as its outer wall and th
 // a part inside a zone still shows as the hollow it takes out of it
 test('the picture keeps the hollow a part takes out of a zone',()=>{
  const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone hollow fixture');s.parts=[];s.nextId=1;C.zoneSplit(s,1,0,150);const hs0=C.habitationSpace(s),c=[220,(hs0.b[1]+hs0.b[4])/2,0];
- const base=C.zoneSolidsFitted(s).reduce((n,z)=>n+z.tris.length,0);s.parts.push({id:s.nextId++,k:'cargo',c,d:30,room:[40,24,30],corner:0,autoFit:false});
+ const base=C.zoneSolidsFitted(s).reduce((n,z)=>n+z.tris.length,0),before=C.zoneSolidsFitted(s).find(z=>z.tris.length&&C.zoneSolids(s).find(q=>q.id===z.id)&&220>=C.zoneMeasure(s).rows.find(r=>r.id===z.id).region[0]&&220<=C.zoneMeasure(s).rows.find(r=>r.id===z.id).region[3]);assert.ok(base>0&&before);s.parts.push({id:s.nextId++,k:'cargo',c,d:30,room:[40,24,30],corner:0,autoFit:false});
  const cells=C.zoneSolids(s),toPart=cells.reduce((n,z)=>n+z.sides.filter(v=>v===2).length,0);assert.ok(toPart>0,'cells border the part');
- const fit=C.zoneSolidsFitted(s),near=fit.reduce((n,z)=>{for(let i=0;i<z.tris.length;i+=9){const g=[0,1,2].map(a=>(z.tris[i+a]+z.tris[i+3+a]+z.tris[i+6+a])/3);if(Math.abs(g[0]-c[0])<30&&Math.abs(g[1]-c[1])<22&&Math.abs(g[2]-c[2])<25)n++;}return n;},0);assert.ok(near>=12,'faces about the part: '+near);assert.ok(fit.reduce((n,z)=>n+z.tris.length,0)>base);
+ const fit=C.zoneSolidsFitted(s),near=fit.reduce((n,z)=>{for(let i=0;i<z.tris.length;i+=9){const g=[0,1,2].map(a=>(z.tris[i+a]+z.tris[i+3+a]+z.tris[i+6+a])/3);if(Math.abs(g[0]-c[0])<30&&Math.abs(g[1]-c[1])<22&&Math.abs(g[2]-c[2])<25)n++;}return n;},0);assert.ok(near>=12,'faces about the part: '+near);
+ /* 2026-12-06 expectation changed (user「区画処理でまだ段差にする」「単に重なってる部分を引くだけでいいのでは」): the hollow is the part's own surface and the skin inside the part is left out,
+    so the triangle count is no longer bound to grow (it was `> base`, the grid's cell faces being added). What is asked now: the picture closes around the zone less the part —
+    the volume its triangles enclose falls with the part, and stays within 6% of the counted volume (the counted one is the grid's, which is coarse at the skin). */
+ const vol=T=>{let V=0;for(let i=0;i<T.length;i+=9)V+=C.dot([T[i],T[i+1],T[i+2]],C.cross([T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]));return V/6;},z1=fit.find(z=>z.id===before.id);
+ assert.ok(vol(z1.tris)<vol(before.tris)-.5*(before.volume-z1.volume),`the enclosed volume falls with the part: ${vol(before.tris)} → ${vol(z1.tris)}`);assert.ok(Math.abs(vol(z1.tris)-z1.volume)<=z1.volume*.06,`closed around the zone less the part: ${vol(z1.tris)} vs ${z1.volume}`);
 });
 
 // regression review 2026-12-06: the paths the plain hull above does not take — structures (overlapping ones bury part of each other's surface), an assembled
@@ -156,4 +170,38 @@ test('the editor\'s picture follows the hull copy it was made from: cells until 
 test('slices give the same picture as one go on a ship of several structures',()=>{
  const mk=()=>{const s=C.newShip({L:240,W:160,H:160,assembly:true},'Zone skin, slices');s.parts=[];s.fits=[];C.placePart(s,'struct',[90,70,0],[100,60,60],{form:'box'},false);C.placePart(s,'struct',[160,70,0],[80,40,40],{form:'box'},false);C.placePart(s,'struct',[100,110,0],[40,30,30],{form:'box'},false);C.zoneSplit(s,1,0,120);return s;};
  const whole=C.zoneSolidsFitted(mk()),t=mk();let r,n=0;while(!(r=C.zoneSolidsFitted(t,-1))&&n++<1e6);/* a negative budget stops at every second time check, so the going-on is passed on any machine */assert.ok(n>3,'it stopped between slices: '+n);r.forEach((z,i)=>assert.deepEqual(Array.from(z.tris),Array.from(whole[i].tris)));
+});
+
+// regression review 2026-12-06 (of the subtraction): the first zone's parts were skipped (the job's part counter started unset), and the tests only had a part in the
+// second zone. A part in the first zone and in an undivided design must close its hollow, and a picture made one step at a time must equal one made at once.
+test('a part in the first zone and in an undivided design: the hollow closes, and step by step equals one go',()=>{
+ const vol=T=>{let V=0;for(let i=0;i<T.length;i+=9)V+=C.dot([T[i],T[i+1],T[i+2]],C.cross([T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]));return V/6;};
+ for(const split of [false,true]){
+  const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone first fixture');s.parts=[];s.nextId=1;if(split)C.zoneSplit(s,1,0,150);const hs=C.habitationSpace(s);s.parts.push({id:s.nextId++,k:'cargo',c:[80,(hs.b[1]+hs.b[4])/2,0],d:20,room:[30,16,20],corner:0,autoFit:false});return s;};
+  const s=mk(),fit=C.zoneSolidsFitted(s),first=fit[0],empty=(()=>{const t=mk();t.parts=[];return C.zoneSolidsFitted(t)[0];})();
+  assert.ok(C.zoneMeasure(s).rows[0].region[3]>=80,'the part stands in the first zone');
+  const dropped=vol(empty.tris)-vol(first.tris);assert.ok(Math.abs(dropped-9600)<9600*.1,`${split?'split':'undivided'}: the first zone's picture loses the part's 9,600 m³: ${dropped}`);
+  const t=mk();let r=null,n=0;while(!(r=C.zoneSolidsFitted(t,-1))&&n<1e6)n++;assert.ok(n>2,'it took several steps: '+n);r.forEach((z,i)=>assert.deepEqual(Array.from(z.tris),Array.from(fit[i].tris),'step by step equals one go'));
+ }
+});
+
+// Opus review 2026-12-06: the back end of a cylinder part faced inward (its reference point lay outside the part). Each body kind's hollow must close: the picture
+// loses the part's own volume, for a cylinder (hyperdrive), a sphere (generator) and a room (cargo).
+test('the hollow of a cylinder, a sphere and a room part each takes the part\'s own volume out of the picture',()=>{
+ const vol=T=>{let V=0;for(let i=0;i<T.length;i+=9)V+=C.dot([T[i],T[i+1],T[i+2]],C.cross([T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]));return V/6;};
+ const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone body fixture');s.parts=[];s.nextId=1;return s;},empty=vol(C.zoneSolidsFitted(mk())[0].tris);
+ for(const part of [{k:'hyper',d:14},{k:'gen',d:16},{k:'cargo',d:20,room:[30,16,20],corner:0,autoFit:false}]){
+  const s=mk(),hs=C.habitationSpace(s);s.parts.push({id:s.nextId++,c:[100,(hs.b[1]+hs.b[4])/2,0],...part});const p=s.parts[0],want=C.partVolume(p);
+  const got=empty-vol(C.zoneSolidsFitted(s)[0].tris);assert.ok(Math.abs(got-want)<want*.08,`${part.k}: the picture loses ${got} m³ for the part's ${want}`);}
+});
+
+// Opus/high review 2026-12-06: quarters in a zone that is not a crew zone are crew space there (zoneMeasure, quartersCells), so the picture
+// takes their hollow out of that zone; in a crew zone they are the zone's own space and leave no hollow.
+test('living quarters leave a hollow in a zone that is not a crew zone, and none in a crew zone',()=>{
+ const vol=T=>{let V=0;for(let i=0;i<T.length;i+=9)V+=C.dot([T[i],T[i+1],T[i+2]],C.cross([T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]));return V/6;};
+ for(const kind of ['storage','crew']){
+  const mk2=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone body fixture');s.parts=[];s.nextId=1;s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}}/* 2026-12-06 a crew interior (undivided is now empty) */;const a=C.zoneSplit(s,1,0,120);if(kind!=='crew')C.zoneSetKind(s,a.ids[0],kind);return s;};
+  const s0=mk2(),hs=C.habitationSpace(s0),v0=vol(C.zoneSolidsFitted(s0)[0].tris),s=mk2();s.parts.push({id:s.nextId++,k:'habitat',c:[60,(hs.b[1]+hs.b[4])/2,0],d:16});
+  const got=v0-vol(C.zoneSolidsFitted(s)[0].tris),want=kind==='crew'?0:C.partVolume(s.parts[0]);
+  assert.ok(Math.abs(got-want)<=C.partVolume(s.parts[0])*.08,`${kind}: the picture loses ${got} m³, expected ${want}`);}
 });
