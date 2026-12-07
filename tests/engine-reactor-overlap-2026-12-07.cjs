@@ -24,7 +24,7 @@ test('a nozzle\'s box takes in its mount foundation, which is not part of its bo
 });
 
 test('a reactor sunk into a nozzle on a foundation overlaps it (it was missed: the points lay along the foundation)',()=>{
- const {e,ship}=withFoundation(),g0=ship.parts.find(p=>p.id===47);
+ const {e,ship}=withFoundation(),g0=ship.parts.find(p=>p.id===47);assert.equal(g0.k,'gen','#47 is a reactor (a capsule along dir when given a length)');
  // A reactor of 8 m reaching 4 m into the nozzle's 3.6 m body from the front, its centre over the foundation.
  const g={...g0,c:[18,4.5,-4.4],d:8};const v=overlapM3(e,g);assert.ok(v>3,`the bodies overlap: ${v.toFixed(2)} m³`);
  assert.equal(C.overlapParts(e,g),true);assert.equal(C.overlapParts(g,e),true,'either way round');
