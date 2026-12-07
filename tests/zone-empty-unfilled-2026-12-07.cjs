@@ -1,0 +1,33 @@
+// 2026-12-07 (user「空き区画に白色の区画が満たされるのはおかしい。」): in the see-through view every zone was drawn as a solid; the empty
+// zone (空き区画, whitish grey) went into the faint crew mesh, so an undivided design showed its whole interior filled white. An empty
+// zone is no zone in use: Gfx.meshZones leaves it out. Only the one being edited in the zone editor is drawn (the 'pick' mesh), as before.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console});
+for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+const {C,G}=vm.runInContext('({C:Core,G:Gfx})',cx);
+const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone picture fixture');s.parts=[];s.nextId=1;return s;};
+const tris=g=>g.ni/3;
+
+test('an undivided design (one empty zone) draws no zone solid',()=>{
+ const s=mk(),solids=C.zoneSolids(s);assert.equal(solids.length,1);assert.equal(solids[0].kind,'empty');
+ const g=G.meshZones(solids,C.ZONE_KINDS,null);assert.equal(tris(g.crew),0,'not in the faint mesh');assert.equal(tris(g.other),0);assert.equal(tris(g.pick),0);
+});
+
+test('of a divided design, the crew and storage zones are drawn and the empty one is not',()=>{
+ const s=mk(),a=C.zoneSplit(s,1,0,100);assert.ok(a.ok);const b=C.zoneSplit(s,a.ids[1],0,200);assert.ok(b.ok);
+ assert.ok(C.zoneSetKind(s,a.ids[0],'crew').ok);assert.ok(C.zoneSetKind(s,b.ids[0],'storage').ok);
+ const solids=C.zoneSolids(s),kinds=Object.fromEntries(solids.map(z=>[z.id,z.kind]));assert.deepEqual(Object.values(kinds).sort(),['crew','empty','storage']);
+ const only=kind=>G.meshZones(solids.filter(z=>z.kind===kind),C.ZONE_KINDS,null),all=G.meshZones(solids,C.ZONE_KINDS,null);
+ assert.ok(tris(only('crew').crew)>0,'the crew zone in the faint mesh');assert.ok(tris(only('storage').other)>0,'the storage zone in the stronger one');
+ assert.equal(tris(only('empty').crew)+tris(only('empty').other)+tris(only('empty').pick),0,'the empty zone nowhere');
+ assert.equal(tris(all.crew),tris(only('crew').crew),'the faint mesh holds the crew zone alone');assert.equal(tris(all.other),tris(only('storage').other));
+ // The empty zone being edited is drawn, in the edited zone's mesh.
+ const empty=solids.find(z=>z.kind==='empty'),picked=G.meshZones(solids,C.ZONE_KINDS,empty.id);assert.ok(tris(picked.pick)>0,'the empty zone being edited');assert.equal(tris(picked.crew),tris(only('crew').crew));
+ // A crew zone being edited moves to that mesh, as before.
+ const crew=solids.find(z=>z.kind==='crew'),pc=G.meshZones(solids,C.ZONE_KINDS,crew.id);assert.ok(tris(pc.pick)>0);assert.equal(tris(pc.crew),0);
+});
+
+test('the same holds for the zones brought onto the hull (the picture the editor shows)',()=>{
+ const s=mk(),a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[0],'crew');const fitted=C.zoneSolidsFitted(s);assert.ok(fitted?.length===2&&fitted.every(z=>z.tris),'fitted');
+ const g=G.meshZones(fitted,C.ZONE_KINDS,null),crewOnly=G.meshZones(fitted.filter(z=>z.kind==='crew'),C.ZONE_KINDS,null);assert.ok(tris(g.crew)>0);assert.equal(tris(g.crew),tris(crewOnly.crew),'the empty half is not drawn');
+});
