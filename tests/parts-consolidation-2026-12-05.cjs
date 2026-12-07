@@ -7,7 +7,9 @@ const {C,R}=require('../scripts/update-ship-examples.cjs').loadRuntime(process.e
 const plain=x=>JSON.parse(JSON.stringify(x))/* the runtime's objects come from another realm */,near=(a,b,rel=1e-9,msg)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*rel,msg||`${a} != ${b}`);
 /* 2026-12-06 new zone model (user「空き区画のまま」: an undivided design is one empty zone, no crew): plainShip's interior is one crew zone, as an
    undivided design was before, so these ships keep their living space and life support (the gas and gun rules are what is tested). */
-const plainShip=(parts,fits=[])=>{const s=C.newShip({L:400,W:120,H:60},'Consolidation');s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};s.parts=parts;s.fits=fits;s.nextId=100;return s;};
+/* 2026-12-07 fixture changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): a crew zone over the whole
+   interior now holds every part placed in it out of use, so the crew zone is the interior at x ≥ 300 m and the parts (all at x 100-240 m) stand in an empty zone. No expectation changed. */
+const plainShip=(parts,fits=[])=>{const s=C.newShip({L:400,W:120,H:60},'Consolidation');const z=C.zoneSplit(s,1,0,300);C.zoneSetKind(s,z.ids[1],'crew');s.parts=parts;s.fits=fits;s.nextId=100;return s;};
 
 test('hypermatter and laser gas carry the Sheet energy density, and the three reactor densities are the ones given',()=>{
  near(C.FUEL_MODEL.energyDensityJPerM3,22590*299792458**2,1e-12,'osmium density at E = mc²');near(C.FUEL_MODEL.energyDensityJPerM3,2.03e21,2e-3);

@@ -2249,7 +2249,7 @@ function warnings(S) {
   if (S.floatFits - (S.plateFits || 0) - (S.clashFits || 0) > 0) add2('bad', `取り付け面を失った装備が ${S.floatFits - (S.plateFits || 0) - (S.clashFits || 0)} 基あります。`);
   if (S.plateFits) add2('bad', `装甲外板の上に置かれた装備が ${S.plateFits} 基あります。装甲外板には武装・装備を取り付けられません。`);
   if (S.overlap) add2('warn', `重なり合っている区画があります（${S.overlap} 区画）。`);
-  if (S.zoneHeld) w.push({lv: 'warn', code: 'zone-held', text: `貯蔵区画・格納区画に入り込んでいる部品が ${S.zoneHeld} 個あります。区画が優先され、その部品は働きません。空き区画か乗員区画へ移してください。`});
+  if (S.zoneHeld) w.push({lv: 'warn', code: 'zone-held', text: `乗員区画・貯蔵区画・格納区画に入り込んでいる部品が ${S.zoneHeld} 個あります。区画が優先され、その部品は働きません。空き区画へ移してください。`});
   if (S.Vgen > 0 && S.coreRate < 0.999) add2('warn', `生命維持・シールド・機関への給電が不足しています（稼働率 ${Math.round(S.coreRate * 100)}%）。`);
   // 2026-11-29 shield redesign (user「小さいとどれだけ排熱装置を搭載しても間に合わなく自爆する」): the heat of one refill. 2026-12-04 E-13 it is
   // judged by the battle's rule once the heat figures are known (shieldRefillHeatStats, a stage of computeStats).
@@ -20093,7 +20093,7 @@ function habitationSpace(ship){
  if(!boxes.length)return {volume:0,envelopeVolume:0,step:0,points:[],cell:[1,1,1],b:[0,0,0,0,0,0],ns:[0,0,0],mask:new Uint8Array(0)};
  const b=[0,1,2].map(i=>Math.min(...boxes.map(b=>b[i]))).concat([3,4,5].map(i=>Math.max(...boxes.map(b=>b[i])))),span=[0,1,2].map(i=>Math.max(.01,b[i+3]-b[i]));
  const step=Math.cbrt(span.reduce((a,b)=>a*b,1)/36000),ns=span.map((v,i)=>clamp(Math.ceil(v/step),8,[140,70,100][i])),cell=span.map((v,i)=>v/ns[i]),dv=cell.reduce((a,b)=>a*b,1);
- const habitats=ship.parts.filter(p=>p.k==='habitat'&&!p.surfaceUnplaced),bodies=allOccupied(ship).filter(p=>p.k!=='habitat').map(p=>({p,b:partAABB(p)})),mouths=ship.hatches.map(h=>openingBounds(ship,h)).filter(Boolean),points=[];let n=0,envelope=0;
+ const habitats=ship.parts.filter(p=>p.k==='habitat'&&!p.surfaceUnplaced),bodies=allOccupied(ship).map(p=>({p,b:partAABB(p)}))/* 2026-12-07 a living-quarters part houses nobody (crew live in the crew zones and seats only): it fills its own room as any part does */,mouths=ship.hatches.map(h=>openingBounds(ship,h)).filter(Boolean),points=[];let n=0,envelope=0;
  // 2026-12-06 (user「一つ一つ内装を動かす、消すたびに区画内装を再計算してない？」): which cells are inside the ship depends on the hull and the
  // structures alone, and it is the slow part (about 4 s on the user's 280-part design). It is kept apart, keyed by those alone, so moving or
  // deleting equipment redoes only which cells the parts take (the grid's bounds, too, come from the hull and the structures alone).
@@ -20145,7 +20145,9 @@ const ZONE_VERSION=1,ZONE_MAX_LEAVES=48,ZONE_ID_BASE=900000000,ZONE_MIN_M=.25;
 // loads as an empty zone (ZONE_RETIRED_KINDS); 「乗員区画はパーツよりも優先度を低くして」. So: the empty zone (empty) takes the parts and serves
 // nothing; the crew zone is living space and a part placed in it takes its own room out of it; the storage and hangar zones (priority) keep
 // their space and a part placed in them is out of use (zoneYields, zoneIntruders). The heat zone is gone: the converter is a part again.
-const ZONE_KINDS=Object.freeze({empty:Object.freeze({name:'空き区画',part:null,color:[165,170,178]}),crew:Object.freeze({name:'乗員区画',part:null,color:[120,170,230]}),hangar:Object.freeze({name:'格納区画',part:'hangar',priority:true,color:[240,190,90]}),storage:Object.freeze({name:'貯蔵区画',part:'cargo',priority:true,color:[150,200,130]})});
+// 2026-12-07 (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone takes priority
+// too, as storage and hangar do — a part placed in it is out of use and the zone keeps its room. Parts go in the empty zones.
+const ZONE_KINDS=Object.freeze({empty:Object.freeze({name:'空き区画',part:null,color:[165,170,178]}),crew:Object.freeze({name:'乗員区画',part:null,priority:true,color:[120,170,230]}),hangar:Object.freeze({name:'格納区画',part:'hangar',priority:true,color:[240,190,90]}),storage:Object.freeze({name:'貯蔵区画',part:'cargo',priority:true,color:[150,200,130]})});
 const ZONE_ROOT_KIND='empty',ZONE_RETIRED_KINDS=Object.freeze({heat:'empty'});
 function zoneDefault(){return {version:ZONE_VERSION,nextId:2,root:{id:1,kind:ZONE_ROOT_KIND}};}
 function normalizeZones(v){
@@ -20213,10 +20215,10 @@ function zoneMeasure(ship){
  const tree=JSON.parse(JSON.stringify(rootNode))/* the measure keeps its own copy: a partition moved later does not change what an already measured room contains (physics re-review 2026-12-05) */,leafOf=q=>{let n=tree;while(n.a)n=q[n.axis]<n.at?n.a:n.b;return n;};const inQuarters=q=>quarters.some(h=>q[0]>=h.b[0]&&q[0]<=h.b[3]&&q[1]>=h.b[1]&&q[1]<=h.b[4]&&q[2]>=h.b[2]&&q[2]<=h.b[5]&&inPart(h.p,q));
  for(const q of hs.points||[]){let a=only;if(!a){const n=leafOf(q);if(n.kind!=='crew'&&inQuarters(q)){quartersCells++;continue;}a=acc.get(n.id);}else if(rootNode.kind!=='crew'&&inQuarters(q)){quartersCells++;continue;}a.n++;for(let i=0;i<3;i++){a.c[i]+=q[i];if(q[i]<a.b[i])a.b[i]=q[i];if(q[i]>a.b[i+3])a.b[i+3]=q[i];}a.pts.push(q);}
  // 2026-12-06 (user「乗員区画以外を透明ではない普通の区画として描く形。乗員区画にパーツ類を入れ込む、ほかの区画は区画優先(砲基部は入り込める)」):
- // a zone that is not a crew zone keeps its space. A part the builder placed inside it does not take its cells out of it
+ // a zone that is not a crew zone keeps its space (2026-12-07: the crew zone too, ZONE_KINDS). A part the builder placed inside it does not take its cells out of it
  // (zoneYields; the part is out of use instead, zoneIntruders); the rooms a mounted weapon or other equipment makes for
  // itself (turret base rooms and the like) and a part of the zone's own kind do take theirs, as before.
- const kept=new Set(),held=new Map();if(st.leaves.some(l=>ZONE_KINDS[l.kind]?.priority)&&hs.mask.length){const bodies=allOccupied(ship).filter(p=>p.k!=='habitat').map(p=>({p,b:partAABB(p)})),ns=hs.ns;
+ const kept=new Set(),held=new Map();if(st.leaves.some(l=>ZONE_KINDS[l.kind]?.priority)&&hs.mask.length){const bodies=allOccupied(ship).map(p=>({p,b:partAABB(p)})),ns=hs.ns;
   for(let i=0;i<ns[0];i++){const x=hs.b[0]+(i+.5)*hs.cell[0];let row=null;for(let j=0;j<ns[1];j++)for(let k=0;k<ns[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(hs.mask[id]!==2)continue;const q=[x,hs.b[1]+(j+.5)*hs.cell[1],hs.b[2]+(k+.5)*hs.cell[2]],n=leafOf(q);if(!ZONE_KINDS[n.kind]?.priority||inQuarters(q)/* quarters stay living space (as for the free cells above) */)continue;
    row=row||bodies.filter(r=>x>=r.b[0]&&x<=r.b[3]);const here=row.filter(r=>q[1]>=r.b[1]&&q[1]<=r.b[4]&&q[2]>=r.b[2]&&q[2]<=r.b[5]&&inPart(r.p,q)),stay=here.filter(r=>!zoneYields(r.p,n.kind));
    /* 2026-12-06 (user「格納区画に運用甲板を重ねられるように(重なった分の格納区画は無効)」): an operations deck laid over a hangar zone stays in use, and the cell stays the zone's —
@@ -20243,15 +20245,16 @@ function zoneMeasure(ship){
  const zoneAt=q=>{if(!tree)return null;const ijk=[0,1,2].map(i=>Math.floor((q[i]-hs.b[i])/hs.cell[i]));if(ijk.some((v,i)=>v<0||v>=hs.ns[i]))return null;const v=hs.mask[(ijk[0]*hs.ns[1]+ijk[1])*hs.ns[2]+ijk[2]];if(v!==1&&v!==2)return null;const n=leafOf(q);return {id:n.id,kind:n.kind};};
  const out={key,rows,rooms,total,volume:hs.volume,keptVolume:kept.size*dv,held,bounds:hs.b.slice(),zoneAt};if(src)zoneCache.set(src,out);return out;
 }
-// A part the builder placed in the interior gives way to a zone that is not a crew zone. Not: the rooms equipment makes
+// A part the builder placed in the interior gives way to a zone that takes priority (crew, hangar, storage; the empty
+// zone takes parts in). Not: the rooms equipment makes
 // for itself (generated, ids below zero: turret base rooms, weapon capacitors, missile cells, command rooms, engine
-// paths — the user named the gun bases; the others cannot be moved apart from their equipment either), living quarters
-// (they stay living space in any zone, physics review 2026-12-05), a part of the zone's own kind (it is that zone's
-// room and takes its own volume out of it), shapes and exterior equipment.
+// paths — the user named the gun bases; the others cannot be moved apart from their equipment either), a part of the zone's own kind (it is that zone's
+// room and takes its own volume out of it), shapes, surface and exterior equipment. Living quarters stayed living space in any zone until
+// 2026-12-07 (physics review 2026-12-05); since they house nobody they give way as any other part.
 // An operations deck with a room of its own (not a hangar zone's room), placed.
 /* a deck's room [length, width, height]: an older deck without one is a cube of its side (roomShape). Extra review 2026-12-06: such a deck is under the same rule */function deckRoom(p){return Array.isArray(p?.room)&&p.room.length>=3?p.room:p?.d>0?[p.d,p.d,p.d]:null;}
 function zoneDeck(p){return !!p&&p.k==='hangar'&&!p._zone&&p.id>0&&!p.surfaceUnplaced&&!!deckRoom(p)&&deckRoom(p).every(v=>v>0)&&Array.isArray(p.c);}
-function zoneYields(p,kind){return !!p&&p.id>0&&!p.turretRoom&&!p.distributedWiring&&p.k!=='habitat'&&!!ZONE_KINDS[kind]?.priority&&p.k!==ZONE_KINDS[kind]?.part&&!isShapePart(p)&&p.surfacePatch==null&&!p._surfaceAdapter/* physics review 2026-12-06: surface equipment lies on the skin, it is not placed in the interior */&&placementCapability(p).space!=='exterior';}
+function zoneYields(p,kind){return !!p&&p.id>0&&!p.turretRoom&&!p.distributedWiring/* 2026-12-07 living quarters no longer stay living space (they house nobody): they give way as any part */&&!!ZONE_KINDS[kind]?.priority&&p.k!==ZONE_KINDS[kind]?.part&&!isShapePart(p)&&p.surfacePatch==null&&!p._surfaceAdapter/* physics review 2026-12-06: surface equipment lies on the skin, it is not placed in the interior */&&placementCapability(p).space!=='exterior';}
 // 2026-12-06 (user, of the picture:「何故区画がこんな段差になってるのか。普通に船体に合わせて」, then「角を『いちばん近い外板』へ寄せる方法ではなく、
 // 外板をそのまま区画の外壁に使えばいい」): the solids above are the cells of the interior grid — exact for the volume, but against the skin
 // they stand as steps. For the picture only, a zone is drawn as what it is: its outer wall is the ship's own skin (the triangles of the
@@ -20381,18 +20384,19 @@ function partSurfaceTriangles(p){
  if(sh==='cube'){box(p.c,I,[p.d/2,p.d/2,p.d/2]);return Float64Array.from(T);}
  if(!(p.d>0))return null;const m=partDims(p);cyl(p.c,I,m.l/2,m.rad)/* baseInPart: a cylinder along x */;return Float64Array.from(T);
 }
-// The parts that take their space out of each zone's picture (zoneSolidsFitted, step 3), with their surface and a test for a point inside them: in the crew zone every
-// occupied part but living quarters (habitationSpace); in the other zones the placed living quarters too (zoneMeasure counts their cells as crew space, quartersCells); in the other zones only those that keep their space there (not zoneYields: equipment's own rooms, the zone's own
-// kind), and over a hangar zone the operations decks laid on it (zoneSolids leaves them out of the zone). Parts placed into such a zone do not hollow it (zoneMeasure).
+// The parts that take their space out of each zone's picture (zoneSolidsFitted, step 3), with their surface and a test for a point inside them: in the empty zone every
+// occupied part; in the zones that take priority (crew, hangar, storage) only those that keep their space there (not zoneYields: equipment's own rooms, the zone's own
+// kind, surface equipment), and over a hangar zone the operations decks laid on it (zoneSolids leaves them out of the zone). Parts placed into such a zone do not hollow it (zoneMeasure).
+// 2026-12-07 the crew zone takes priority too, and living quarters are a part like any other (they house nobody): they have no case of their own here.
 function zoneSubtractors(ws,src,m,solids,hs){
- const rowOf=new Map(m.rows.map(r=>[r.id,r])),parts=allOccupied(ws).filter(p=>p.k!=='habitat').concat((ws.parts||[]).filter(p=>p.k==='habitat'&&!p.surfaceUnplaced)).map(p=>{let b=null;try{b=partAABB(p);}catch(e){}return b&&b.every(Number.isFinite)?{p,b}:null;}).filter(Boolean),decks=(src?.parts||ws.parts||[]).filter(zoneDeck);
+ const rowOf=new Map(m.rows.map(r=>[r.id,r])),parts=allOccupied(ws).map(p=>{let b=null;try{b=partAABB(p);}catch(e){}return b&&b.every(Number.isFinite)?{p,b}:null;}).filter(Boolean),decks=(src?.parts||ws.parts||[]).filter(zoneDeck);
  const tris=new Map(),of=p=>{if(!tris.has(p)){let T=null;try{T=partSurfaceTriangles(p);}catch(e){T=null;}tris.set(p,T&&T.length?T:null);}return tris.get(p);};
  return solids.map(z=>{const R=rowOf.get(z.id),box=R.region,kind=R.kind,out=[];
-  for(const {p,b} of parts){if(b[3]<box[0]||b[0]>box[3]||b[4]<box[1]||b[1]>box[4]||b[5]<box[2]||b[2]>box[5])continue;if(p.k==='habitat'&&kind==='crew')continue;const deck=kind==='hangar'&&decks.includes(p);if(kind!=='crew'&&!deck&&zoneYields(p,kind))continue;
+  for(const {p,b} of parts){if(b[3]<box[0]||b[0]>box[3]||b[4]<box[1]||b[1]>box[4]||b[5]<box[2]||b[2]>box[5])continue;const deck=kind==='hangar'&&decks.includes(p);if(!deck&&zoneYields(p,kind))continue;
    const T=of(p);out.push({p,tris:T,has:q=>q[0]>=b[0]&&q[0]<=b[3]&&q[1]>=b[1]&&q[1]<=b[4]&&q[2]>=b[2]&&q[2]<=b[5]&&(deck?unclippedInPart(p,q):inPart(p,q))});}
   return out;});
 }
-// The placed parts that stand in a zone that is not a crew zone: part id → that zone's id. The zone has the space, so
+// The placed parts that stand in a zone that takes priority (crew, hangar, storage — 2026-12-07 the crew zone too): part id → that zone's id. The zone has the space, so
 // such a part is out of use (computeStats treats it as it treats a part overlapping another).
 function zoneIntruders(ship){
  const src=ship?._surfaceSource||ship;if(!src?.zones)return new Map();const m=zoneMeasure(ship);if(m.intruders)return m.intruders;const out=new Map(m.held)/* the parts whose cells the zone took back; the sample points below add the parts too small or too oblique to hold a cell centre */;

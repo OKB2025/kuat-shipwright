@@ -8,7 +8,7 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),con
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
 const C=vm.runInContext('Core',context),plain=v=>JSON.parse(JSON.stringify(v)),near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.abs(b))*1e-9,`${a} != ${b}`);
 function fixture(){
- const ship=C.newShip({L:300,W:160,H:120,sec:'rect',plan:'rect',bowW:1,bowH:1,stern:1},'Finite weapon wiring');ship.zones={version:1,nextId:2,root:{id:1,kind:'crew'}}/* crewZone */;ship.armor={hull:.01,cit:0};ship.surfaces=C.normalizeSurfaces({mode:'strict',compatAllowed:false,legacyArmor:.01});ship.parts=[];ship.fits=[];
+ const ship=C.newShip({L:300,W:160,H:120,sec:'rect',plan:'rect',bowW:1,bowH:1,stern:1},'Finite weapon wiring');/* 2026-12-07 fixture changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): a crew zone over the whole interior now holds the reactor, battery and tank out of use, so the crew zone is the interior at x ≥ 220 m and the parts (x 60-100 m) stand in an empty zone. No expectation changed. */{const z=C.zoneSplit(ship,1,0,220);C.zoneSetKind(ship,z.ids[1],'crew')/* crewZone */;}ship.armor={hull:.01,cit:0};ship.surfaces=C.normalizeSurfaces({mode:'strict',compatAllowed:false,legacyArmor:.01});ship.parts=[];ship.fits=[];
  const source=C.placePart(ship,'gen',[60,60,0],20),hub=C.placePart(ship,'battery',[100,60,0],6);C.placePart(ship,'fuel',[60,60,14],4.2,{autoFit:false});
  for(const z of [-35,35]){const f={id:ship.nextId++,k:'single40',p:[180,120,z],a:2,mountMode:'top',ped:0,base:0,low:0,float:false};C.mountFit(ship,f);ship.fits.push(f);}
  C.syncCompartments(ship);

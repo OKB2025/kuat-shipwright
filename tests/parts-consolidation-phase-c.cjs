@@ -25,7 +25,9 @@ test('a design with no cut is one empty zone, saves no zones and has no living s
  near(R.zones[0].volume,S.interiorVolume,1e-9);assert.equal(S.autoHabitationVolume,0,'2026-12-06 an empty zone is not living space');
  assert.deepEqual(Object.keys(S.zones.total).sort(),['crew','empty','hangar','storage']);near(S.zones.total.empty,S.interiorVolume);
  // A whole-crew interior is what an undivided design was before: all of the free interior is living space.
- const w=mkCrew(),W=C.computeStats(w);near(W.autoHabitationVolume,W.interiorVolume,1e-9);near(W.zones.total.crew,W.interiorVolume);assert.ok('zones' in C.serialize(w));
+ /* 2026-12-07 fixture changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone holds the parts placed in it out of use and keeps
+    their room, so it would count the reactor's and tank's room too; the whole-crew design is taken without parts. No expectation changed. */
+ const w=mkCrew();w.parts=[];const W=C.computeStats(w);near(W.autoHabitationVolume,W.interiorVolume,1e-9);near(W.zones.total.crew,W.interiorVolume);assert.ok('zones' in C.serialize(w));
  // Setting the only zone to empty, or a failed split, leaves the design without zones.
  assert.equal(C.zoneSetKind(s,1,'empty').ok,true);assert.equal(s.zones,undefined);assert.equal(C.zoneSplit(s,99,0).ok,false);assert.equal(s.zones,undefined);
  assert.equal(C.zoneSetKind(w,1,'empty').ok,true);assert.equal(w.zones,undefined);
@@ -46,7 +48,7 @@ test('splitting, moving and removing partitions keeps every part of the interior
  assert.equal(s.zones,undefined);near(C.zoneReport(s).zones[0].volume,whole,1e-9);
 });
 test('a storage zone carries cargo, a hangar zone is hangar volume, an empty zone is nothing; crew zones are the living space',()=>{
- const s=mkAt([75,20,32])/* x<150, y<40, z>0 stays crew below */;s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const base=C.computeStats(s);assert.equal(base.cargoCapacity||0,0);assert.equal(base.aviationVolume||0,0);
+ const s=mkAt([75,20,-32])/* x<150, y<40, z<0: the zone that is made empty below. 2026-12-07 fixture changed (was z>0, the side that stays crew): the crew zone now holds parts out of use and keeps their room, so the parts stand where the interior ends up empty. No expectation changed. */;s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const base=C.computeStats(s);assert.equal(base.cargoCapacity||0,0);assert.equal(base.aviationVolume||0,0);
  const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[1],'storage');
  const S1=C.computeStats(s),z1=C.zoneReport(s);near(S1.zones.total.storage,z1.zones.find(z=>z.kind==='storage').volume);
  assert.ok(S1.cargoCapacity>0,'the storage zone carries cargo');near(S1.autoHabitationVolume,S1.zones.total.crew,1e-9,'living space is the crew zones');
@@ -93,14 +95,16 @@ test('a zone changes the mass by the difference between its density and the hull
  for(const kind of ['storage','hangar']/* 2026-12-06 no heat zone */)for(const side of [0,1]){const at=[side?75:200,40,0],base=C.computeStats(mkAt(at)).mass,s=mkAt(at),r=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,r.ids[side],kind);const S=C.computeStats(s),V=S.zones.total[kind],dens=C.PARTS[C.ZONE_KINDS[kind].part].dens;
   const ratio=(S.mass-base)/((dens-.2)*V);assert.ok(ratio>.999&&ratio<1.004,`${kind} ${side}: ${ratio}`);}
 });
-// A living-quarters part stays living space in a storage zone: its volume is not counted as storage too.
-test('a living-quarters part inside a storage zone is not counted into the zone',()=>{
+// A living-quarters part stayed living space in a storage zone: its volume was not counted as storage too.
+// 2026-12-07 expectation changed (user「定数は操作要員、乗員数は乗員区画＋座席でそれ以外の場所で乗員はカウントしない」, then「乗員区画は貯蔵区画らと同様、
+// 重ねは拒否する形にして」): it houses nobody and is a part like any other, so in a storage zone it is out of use and the zone keeps its room.
+test('a living-quarters part inside a storage zone is out of use and the zone keeps its room',()=>{
  const a=mk(),ra=C.zoneSplit(a,1,0,150);C.zoneSetKind(a,ra.ids[0],'storage');const A=C.computeStats(a);
  const b=mk();b.parts.push({id:3,k:'habitat',c:[60,40,0],d:30,room:[30,30,30]});b.nextId=4;const rb=C.zoneSplit(b,1,0,150);C.zoneSetKind(b,rb.ids[0],'storage');const B=C.computeStats(b);
- const less=A.zones.total.storage-B.zones.total.storage;assert.ok(less>27000*.9&&less<27000*1.1,'the storage zone is smaller by the part: '+less);
- near(Object.values(B.zones.total).reduce((x,y)=>x+y,0),B.interiorVolume,1e-6,'the kinds still add up to the interior');
- // a point of the zone's room is a free cell of that zone, not any point of its bounding box
- const room=C.zoneRooms(b)[0];assert.equal(C.inPart(room,[60,40,0]),false,'inside the living quarters');assert.equal(C.inPart(room,[20,40,0]),true);assert.equal(C.inPart(room,[200,40,0]),false,'the other zone');
+ near(B.zones.total.storage,A.zones.total.storage,1e-9,'the storage zone keeps its room');assert.equal(C.zoneIntruders(b).get(3),rb.ids[0]);assert.equal(B.info[3].overlap,true,'out of use');
+ near(Object.values(B.zones.total).reduce((x,y)=>x+y,0),B.interiorVolume+C.zoneMeasure(b).keptVolume,1e-6,'the kinds are the free interior and what the zone took back');
+ // a point of the zone's room is a cell of that zone, not any point of its bounding box
+ const room=C.zoneRooms(b)[0];assert.equal(C.inPart(room,[60,40,0]),true,'inside the held quarters: the zone\'s');assert.equal(C.inPart(room,[20,40,0]),true);assert.equal(C.inPart(room,[200,40,0]),false,'the other zone');
 });
 // 2026-12-05 review: read from a file, a deep one-sided tree could keep more zones than a design may have.
 test('a saved tree of any shape is read as no more than ZONE_MAX_LEAVES zones',()=>{

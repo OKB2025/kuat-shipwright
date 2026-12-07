@@ -9,6 +9,11 @@ const C=vm.runInContext('Core',cx),app=fs.readFileSync(path.join(root,'js/app.js
 // 2026-12-06 fixture changed (user「…空き区画を作れるようにしてそこに他のパーツを設置する」; an undivided design is now one empty zone): these tests are of
 // the crew zone (it takes parts in) and of the zones with priority, so the fixture's interior is one crew zone (a saved tree with a crew root),
 // as an undivided design was until now. The empty zone has its own tests at the end.
+// 2026-12-07 (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone takes priority as the
+// storage and hangar zones do, and the empty zone is the one that takes parts in. Tests 3-7 and the quarters test (expectations changed) now
+// use mkE, the same ship with no zones (one empty interior that the partitions divide), where they used the crew zone as the zone that takes
+// parts in; `crew` there reads `empty`. Tests 1-2 keep mk (a crew interior) for the solids alone.
+const mkE=()=>{const s=mk();delete s.zones;return s;};
 const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone solid fixture');s.parts=[{id:1,k:'gen',c:[200,40,0],d:20},{id:2,k:'fuel',c:[200,40,30],d:5}];s.nextId=3;s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};return s;};
 // The volume enclosed by a zone's faces (divergence theorem over its quads): equal to the zone's counted volume only if the faces close around exactly its cells.
 const enclosed=z=>{let V=0;for(let i=0;i<z.dirs.length;i++){const o=i*12,d=z.dirs[i],a=d>>1,sg=d&1?1:-1,u=(a+1)%3,v=(a+2)%3,Q=z.quads,us=[0,1,2,3].map(k=>Q[o+k*3+u]),vs=[0,1,2,3].map(k=>Q[o+k*3+v]);V+=sg*Q[o+a]*(Math.max(...us)-Math.min(...us))*(Math.max(...vs)-Math.min(...vs));}return V/3;/* each of the three axes gives the volume once */};
@@ -29,36 +34,36 @@ test('each divided zone is its own closed solid; together they fill the same int
 // 2026-12-06 expectation changed (user「乗員区画以外を透明ではない普通の区画として描く形。乗員区画にパーツ類を入れ込む、ほかの区画は区画優先(砲基部は
 // 入り込める)」): this test used to expect a reactor placed in a storage zone to hollow that zone. Now only the crew zone
 // takes parts in; a zone of another kind keeps its space and the part placed in it is out of use.
-test('parts go into the crew zone: the solid and the volume lose the part\'s space, with no interference',()=>{
- const t=mk(),c0=C.zoneSolids(t)[0].volume;t.parts.push({id:3,k:'gen',c:[60,40,0],d:24});const c1=C.zoneSolids(t)[0],part=C.partVolume(t.parts.at(-1));assert.ok(c1.volume<c0);near(c0-c1.volume,part,.5,'about the part\'s volume (grid cells)');near(enclosed(c1),c1.volume,1e-4,'crew solid');
- const S=C.computeStats(t);assert.equal(S.zoneHeld,0);assert.ok(!S.info[3].overlap);assert.ok(!S.warnings.some(w=>w.code==='zone-held'),'no interference between the part and the crew zone');
- // the same in a divided design, on the crew side of the partition
- const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');const S2=C.computeStats(s);assert.equal(S2.zoneHeld,0,'the fixture\'s own parts stand in the crew zone');assert.equal(C.zoneIntruders(s).size,0);
+test('parts go into the empty zone: the solid and the volume lose the part\'s space, with no interference',()=>{
+ const t=mkE(),c0=C.zoneSolids(t)[0].volume;t.parts.push({id:3,k:'gen',c:[60,40,0],d:24});const c1=C.zoneSolids(t)[0],part=C.partVolume(t.parts.at(-1));assert.ok(c1.volume<c0);near(c0-c1.volume,part,.5,'about the part\'s volume (grid cells)');near(enclosed(c1),c1.volume,1e-4,'empty solid');
+ const S=C.computeStats(t);assert.equal(S.zoneHeld,0);assert.ok(!S.info[3].overlap);assert.ok(!S.warnings.some(w=>w.code==='zone-held'),'no interference between the part and the empty zone');
+ // the same in a divided design, on the empty side of the partition
+ const s=mkE();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');const S2=C.computeStats(s);assert.equal(S2.zoneHeld,0,'the fixture\'s own parts stand in the empty zone');assert.equal(C.zoneIntruders(s).size,0);
 });
 
-test('a zone that is not a crew zone has priority: it keeps its space and the part placed in it is out of use',()=>{
- const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');
- const st0=C.zoneSolids(s).find(z=>z.kind==='storage'),v0=st0.volume,crew0=C.zoneSolids(s).find(z=>z.kind==='crew').volume,cargo0=C.computeStats(s).info[C.ZONE_ID_BASE+a.ids[0]];assert.ok(cargo0,'the zone is counted as its room');
+test('a zone that is not an empty zone has priority: it keeps its space and the part placed in it is out of use',()=>{
+ const s=mkE();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');
+ const st0=C.zoneSolids(s).find(z=>z.kind==='storage'),v0=st0.volume,empty0=C.zoneSolids(s).find(z=>z.kind==='empty').volume,cargo0=C.computeStats(s).info[C.ZONE_ID_BASE+a.ids[0]];assert.ok(cargo0,'the zone is counted as its room');
  s.parts.push({id:3,k:'gen',c:[60,40,0],d:24});s.nextId=4;
- const after=C.zoneSolids(s),st=after.find(z=>z.kind==='storage');near(st.volume,v0,1e-9,'the zone keeps its volume');assert.equal(st.dirs.length,st0.dirs.length,'and its solid (no hollow)');near(enclosed(st),st.volume,1e-4,'still a closed solid');near(after.find(z=>z.kind==='crew').volume,crew0,1e-9,'the crew zone is untouched');
+ const after=C.zoneSolids(s),st=after.find(z=>z.kind==='storage');near(st.volume,v0,1e-9,'the zone keeps its volume');assert.equal(st.dirs.length,st0.dirs.length,'and its solid (no hollow)');near(enclosed(st),st.volume,1e-4,'still a closed solid');near(after.find(z=>z.kind==='empty').volume,empty0,1e-9,'the empty zone is untouched');
  assert.equal(JSON.stringify(Array.from(C.zoneIntruders(s))),JSON.stringify([[3,a.ids[0]]]));
  const S=C.computeStats(s);assert.equal(S.zoneHeld,1);assert.equal(S.info[3].overlap,true,'out of use, as an overlapping part is');assert.equal(S.info[3].zoneHeld,a.ids[0]);assert.equal(S.overlap,0,'not reported as two compartments overlapping');
- const w=S.warnings.filter(x=>x.code==='zone-held');assert.equal(w.length,1);assert.match(w[0].text,/1 個/);assert.equal(S.info[1].overlap,false,'the reactor in the crew zone still works');
+ const w=S.warnings.filter(x=>x.code==='zone-held');assert.equal(w.length,1);assert.match(w[0].text,/1 個/);assert.equal(S.info[1].overlap,false,'the reactor in the empty zone still works');
  // a part that only reaches across the partition is held too (the zone's side of it is the zone's)
- const e=mk();const b=C.zoneSplit(e,1,0,120);C.zoneSetKind(e,b.ids[0],'hangar')/* 2026-12-06 the heat zone is gone; a hangar zone has the same priority */;e.parts.push({id:3,k:'gen',c:[122,40,0],d:24});assert.equal(C.zoneIntruders(e).get(3),b.ids[0]);
- // moved wholly into the crew zone it works again
+ const e=mkE();const b=C.zoneSplit(e,1,0,120);C.zoneSetKind(e,b.ids[0],'hangar')/* 2026-12-06 the heat zone is gone; a hangar zone has the same priority */;e.parts.push({id:3,k:'gen',c:[122,40,0],d:24});assert.equal(C.zoneIntruders(e).get(3),b.ids[0]);
+ // moved wholly into the empty zone it works again
  e.parts.at(-1).c=[150,40,-30];assert.equal(C.zoneIntruders(e).size,0);assert.equal(C.computeStats(e).zoneHeld,0);
 });
 
-test('what may stand in a zone that is not a crew zone: gun base rooms and the other rooms equipment makes, quarters, the zone\'s own kind',()=>{
+test('what may stand in a zone that is not an empty zone: gun base rooms and the other rooms equipment makes, the zone\'s own kind (not living quarters since 2026-12-07)',()=>{
  const gen={id:3,k:'gen',c:[60,40,0],d:24};
- assert.equal(C.zoneYields(gen,'storage'),true);assert.equal(C.zoneYields(gen,'hangar'),true);assert.equal(C.zoneYields(gen,'crew'),false,'the crew zone takes parts in');assert.equal(C.zoneYields(gen,'empty'),false,'2026-12-06 the empty zone takes parts in');assert.equal(C.zoneYields(gen,'heat'),false,'2026-12-06 there is no heat zone');
+ assert.equal(C.zoneYields(gen,'storage'),true);assert.equal(C.zoneYields(gen,'hangar'),true);assert.equal(C.zoneYields(gen,'crew'),true,'2026-12-07 the crew zone has priority (expectation changed: it took parts in)');assert.equal(C.zoneYields(gen,'empty'),false,'2026-12-06 the empty zone takes parts in');assert.equal(C.zoneYields(gen,'heat'),false,'2026-12-06 there is no heat zone');
  assert.equal(C.zoneYields({id:-400007,k:'capacitor',turretRoom:true,c:[60,40,0],d:6},'storage'),false,'a gun base room may reach into a zone');
  assert.equal(C.zoneYields({id:-200007,k:'gun',c:[60,40,0],d:6},'hangar'),false,'a room generated for mounted equipment');
- assert.equal(C.zoneYields({id:4,k:'habitat',c:[60,40,0],d:6},'storage'),false,'quarters stay living space');
+ assert.equal(C.zoneYields({id:4,k:'habitat',c:[60,40,0],d:6},'storage'),true,'2026-12-07 living quarters house nobody and give way as any part (expectation changed: they stayed living space)');
  assert.equal(C.zoneYields({id:5,k:'cargo',c:[60,40,0],d:6},'storage'),false,'a part of the zone\'s own kind is that zone\'s room');assert.equal(C.zoneYields({id:5,k:'cargo',c:[60,40,0],d:6},'hangar'),true);
  // such a part takes its cells out of the zone, as before
- const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');const v0=C.zoneSolids(s).find(z=>z.kind==='storage').volume;
+ const s=mkE();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');const v0=C.zoneSolids(s).find(z=>z.kind==='storage').volume;
  s.parts.push({id:5,k:'cargo',c:[60,40,0],d:20});const st=C.zoneSolids(s).find(z=>z.kind==='storage');assert.ok(st.volume<v0);near(enclosed(st),st.volume,1e-4,'closed around the hollow');assert.equal(C.zoneIntruders(s).size,0);assert.equal(C.computeStats(s).zoneHeld,0);
 });
 
@@ -66,15 +71,15 @@ test('what may stand in a zone that is not a crew zone: gun base rooms and the o
 // is counted both for a working part and for the zone, however little of the part crosses the partition.
 test('a part reaching a little across a partition: the zone takes cells back only from parts that are out of use',()=>{
  let crossing=0;
- for(let x=106;x<=118.01;x+=.5){const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[1],'storage');s.parts=[x<110?{id:3,k:'gen',c:[x,40,0],d:24}:{id:3,k:'fuel',c:[x-50,40,0],d:10,room:[120,40,40]}/* a long tank: its sample points stay 8.6 m inside its end, the grid's cells are 2.1 m (before the fix it worked while the zone counted 6,960–13,921 m3 of it: /tmp/ks-verify/20261206-hatch/n7.cjs) */];
+ for(let x=106;x<=118.01;x+=.5){const s=mkE();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[1],'storage');s.parts=[x<110?{id:3,k:'gen',c:[x,40,0],d:24}:{id:3,k:'fuel',c:[x-50,40,0],d:10,room:[120,40,40]}/* a long tank: its sample points stay 8.6 m inside its end, the grid's cells are 2.1 m (before the fix it worked while the zone counted 6,960–13,921 m3 of it: /tmp/ks-verify/20261206-hatch/n7.cjs) */];
   const m=C.zoneMeasure(s),held=C.zoneIntruders(s);if(m.keptVolume>0){crossing++;assert.equal(held.get(3),a.ids[1],`x=${x.toFixed(1)}: the zone took ${m.keptVolume} m3 back, so the part is out of use`);}
-  const S=C.computeStats(s);assert.equal(S.zoneHeld,held.size);near(S.zones.total.crew+S.zones.total.storage,S.interiorVolume+m.keptVolume,1e-9,'the zones are the free interior and what the zone took back');
-  if(!held.size)near(S.zones.total.crew+S.zones.total.storage,S.interiorVolume,1e-9,`x=${x.toFixed(1)}: a working part gives the zone none of its space`);}
+  const S=C.computeStats(s);assert.equal(S.zoneHeld,held.size);near(S.zones.total.empty+S.zones.total.storage,S.interiorVolume+m.keptVolume,1e-9,'the zones are the free interior and what the zone took back');
+  if(!held.size)near(S.zones.total.empty+S.zones.total.storage,S.interiorVolume,1e-9,`x=${x.toFixed(1)}: a working part gives the zone none of its space`);}
  assert.ok(crossing>0,'the scan crosses the partition');
 });
 
 test('the warnings point at the held parts; a part that also overlaps another is counted as an overlap too; surface equipment is not held',()=>{
- const s=mk();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');s.parts.push({id:3,k:'gen',c:[60,40,0],d:24},{id:4,k:'fuel',c:[60,40,30],d:8});
+ const s=mkE();const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');s.parts.push({id:3,k:'gen',c:[60,40,0],d:24},{id:4,k:'fuel',c:[60,40,30],d:8});
  const S=C.computeStats(s),w=S.warnings.find(x=>x.code==='zone-held');assert.equal(S.zoneHeld,2);assert.equal(S.overlap,0);assert.equal(JSON.stringify(w.targets.map(t=>t.id).sort()),'[3,4]');assert.ok(w.targets.every(t=>t.list==='parts'));assert.equal(S.info[3].zoneOnly,true);
  s.parts.push({id:5,k:'fuel',c:[62,40,2],d:8});const S2=C.computeStats(s);assert.equal(S2.zoneHeld,3);assert.equal(S2.overlap,2,'the reactor and the tank standing in it');assert.equal(S2.info[3].zoneOnly,undefined);assert.equal(S2.info[4].zoneOnly,true);
  const o=S2.warnings.find(x=>/重なり合っている/.test(x.text));assert.equal(JSON.stringify(o.targets.map(t=>t.id).sort()),'[3,5]','the overlap warning points at the overlapping parts only');
@@ -195,13 +200,15 @@ test('the hollow of a cylinder, a sphere and a room part each takes the part\'s 
   const got=empty-vol(C.zoneSolidsFitted(s)[0].tris);assert.ok(Math.abs(got-want)<want*.08,`${part.k}: the picture loses ${got} m³ for the part's ${want}`);}
 });
 
-// Opus/high review 2026-12-06: quarters in a zone that is not a crew zone are crew space there (zoneMeasure, quartersCells), so the picture
-// takes their hollow out of that zone; in a crew zone they are the zone's own space and leave no hollow.
-test('living quarters leave a hollow in a zone that is not a crew zone, and none in a crew zone',()=>{
+// Opus/high review 2026-12-06: quarters in a zone that is not a crew zone were crew space there, so the picture took their hollow out of that zone and
+// none out of a crew zone. 2026-12-07 expectation changed: living quarters house nobody (crew live only in crew zones and seats) and are a part like
+// any other — in an empty zone they take their room (a hollow), in a crew or storage zone they are out of use and the zone keeps its room (no hollow).
+test('living quarters are a part like any other: a hollow in an empty zone, none in a crew or storage zone (they are out of use there)',()=>{
  const vol=T=>{let V=0;for(let i=0;i<T.length;i+=9)V+=C.dot([T[i],T[i+1],T[i+2]],C.cross([T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]));return V/6;};
- for(const kind of ['storage','crew']){
-  const mk2=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone body fixture');s.parts=[];s.nextId=1;s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}}/* 2026-12-06 a crew interior (undivided is now empty) */;const a=C.zoneSplit(s,1,0,120);if(kind!=='crew')C.zoneSetKind(s,a.ids[0],kind);return s;};
-  const s0=mk2(),hs=C.habitationSpace(s0),v0=vol(C.zoneSolidsFitted(s0)[0].tris),s=mk2();s.parts.push({id:s.nextId++,k:'habitat',c:[60,(hs.b[1]+hs.b[4])/2,0],d:16});
-  const got=v0-vol(C.zoneSolidsFitted(s)[0].tris),want=kind==='crew'?0:C.partVolume(s.parts[0]);
-  assert.ok(Math.abs(got-want)<=C.partVolume(s.parts[0])*.08,`${kind}: the picture loses ${got} m³, expected ${want}`);}
+ for(const kind of ['empty','storage','crew']){
+  const mk2=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone body fixture');s.parts=[];s.nextId=1;const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],kind);C.zoneSetKind(s,a.ids[1],kind==='crew'?'storage':'crew')/* the other half is drawn too */;return s;};
+  const pick=s=>C.zoneSolidsFitted(s).find(z=>z.kind===kind),s0=mk2(),hs=C.habitationSpace(s0),v0=vol(pick(s0).tris),s=mk2();s.parts.push({id:s.nextId++,k:'habitat',c:[60,(hs.b[1]+hs.b[4])/2,0],d:16});
+  const got=v0-vol(pick(s).tris),want=kind==='empty'?C.partVolume(s.parts[0]):0;
+  assert.ok(Math.abs(got-want)<=C.partVolume(s.parts[0])*.08,`${kind}: the picture loses ${got} m³, expected ${want}`);
+  assert.equal(C.zoneIntruders(s).has(s.parts[0].id),kind!=='empty',kind+': held');}
 });

@@ -44,7 +44,9 @@ test('the card reads in English',()=>{
  const t=s=>run('KSI18n').t(s);
  assert.equal(t('乗員区画と乗員'),'Crew Zones and Crew');assert.equal(t('乗員区画の容積（給電路を除く）'),'Crew Zone Volume (less Power Conduits)');assert.equal(t('乗員の数（乗員区画＋座席）'),'Crew Aboard (Crew Zones + Seats)');
  assert.match(t('乗員区画も座席もありません。区画割で区画を乗員区画にするか、座席を置いてください。'),/^There is no crew zone and no seat/);
+ // 2026-12-07 the note's Japanese text changed with the crew-zone priority (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。…」):
+ // a part in a crew zone no longer takes its room out, it is out of use. The English pattern is unchanged.
  // The note's wording follows the room rule and the crew-zones-and-seats rule of tests/crew-room-rule-2026-12-07.cjs, in the same change.
- assert.match(t('乗員は、乗員区画と座席（要員区画）にだけ乗ります。ほかの区画や部品では乗員を数えません。乗員区画に置いた部品の分と、給電路が通る分は除きます。乗員区画は、5×5×3 m の部屋（1 部屋 2 名）と、部屋どうしをつなぐ廊下として数えます。'),/^The crew ride only in crew zones and seats.* rooms of 5 × 5 × 3 m \(2 people each\)/);
+ assert.match(t('乗員は、乗員区画と座席（要員区画）にだけ乗ります。ほかの区画や部品では乗員を数えません。給電路が通る分は除きます。乗員区画に置いた部品は働きません（砲の基部などが入り込んだ分は除きます）。乗員区画は、5×5×3 m の部屋（1 部屋 2 名）と、部屋どうしをつなぐ廊下として数えます。'),/^The crew ride only in crew zones and seats.* rooms of 5 × 5 × 3 m \(2 people each\)/);
  assert.match(t('定員は、部品を動かす操作要員の数です。戦闘では、操作要員は各区画に散らばっています。兵員は、乗員区画の残りと兵員室に乗ります。'),/^The required crew are the operators/);
 });

@@ -42,7 +42,7 @@ test('the fire-control room describes it, and saved profiles are recomputed',()=
 });
 
 test('the systems installed on a design size the fire-control room for its guns, not its point defence',()=>{
- const fixture=fits=>{const s=C.newShip({L:20,W:10,H:5},'Installed systems');s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};
+ const fixture=fits=>{const s=C.newShip({L:20,W:10,H:5},'Installed systems');/* 2026-12-07 fixture changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone over the whole interior would now hold the parts placed in it out of use; this test does not use living space (a ship without a crew zone fights with its full crew, 97d5ad03), so the fixture keeps no zones. No expectation changed. */
   s.parts.push({id:1,k:'cockpit',d:.97,room:[1.1,.7,1.2],c:[8.9,2,0],seats:1});s.nextId=20;s.fits.push(...fits.map((k,i)=>({id:3+i,k,scale:1,p:[18-i*3,4,0],a:2,base:0,ped:0})));C.computeStats(s);
   C.installCraftSystems(s,{mass:20,anchors:[[10,2,0]]});return s.parts.filter(p=>p.k==='firecontrol');};
  assert.equal(fixture(['pd','pd']).length,0,'point defence alone: no fire-control room');
