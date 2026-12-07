@@ -10180,7 +10180,7 @@ async function trialWingLaunch(){
  const W=trial.wing||(trial.wing={busy:false,n:0,recall:false});if(W.busy||!trial.on||!trialWingCan())return;
  if(trialSpawnJumping()){toast('ハイパースペースへのジャンプ中は発艦できません');return;}
  if(trial.battle?.result){toast('結果が出たあとは発艦できません。再開始してください');return;}
- {const wait=trialDeckTake(false);if(wait!=null){toast(Number.isFinite(wait)?`運用甲板に発艦待機の機体がいません（あと約 ${Math.ceil(wait)} 秒で上がってきます）`:'運用甲板に発艦待機の機体を並べられません（甲板が小さいか、格納区画と接していません）');return;}}
+ {const wait=trialDeckTake(false);if(wait!=null){toast(Number.isFinite(wait)?`運用甲板に発艦待機の機体がいません（あと約 ${Math.ceil(wait)} 秒で上がってきます）`:(trial.p.deckReady>=1?'運用甲板に機体が上がってきません（格納区画の損傷か乗員不足で、甲板へ運べません）':'運用甲板に発艦待機の機体を並べられません（甲板が小さいか、格納区画と接していません）'));return;}}
  // A craft already aboard goes out again before another one is brought up.
  const aboard=trialWingUnits().find(u=>u.wing.aboard!=null);
  if(aboard){const B=trial.battle;C.dockResupplyStep(aboard,Math.max(0,B.b.time-aboard.wing.aboard));aboard.wing.aboard=null;aboard.wing.recall=false;W.recall=false;if(!trialWingPlace(aboard,W.n++)){aboard.wing.aboard=B.b.time;return;}trialDeckTake(true);spaceOrders(B.b);spaceRefresh();spaceLog('発艦',aboard);toast(`${esc(aboard.name)} が発艦しました`);return;}

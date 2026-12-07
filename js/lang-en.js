@@ -5514,6 +5514,7 @@ root.KS_EN={
   "運用甲板に発艦待機の機体がいません（あと約 {0} 秒で上がってきます）": "No craft is standing ready on the operations decks (the next comes up in about {0} s)",
   "運用甲板に発艦待機の機体を並べられません（甲板が小さいか、格納区画と接していません）": "No craft can stand ready on the operations decks (the deck is too small or touches no hangar zone)",
   "運用甲板に発艦待機の機体がいません": "No craft is standing ready on the operations decks",
+  "運用甲板に機体が上がってきません（格納区画の損傷か乗員不足で、甲板へ運べません）": "No craft is coming up to the operations decks (hangar damage or crew shortage keeps them from being moved up)",
   "小型機はすべて収容済みです": "Every craft is aboard",
   "発艦している小型機がありません": "No craft is out",
   "小型機 {0} 機に帰還を命じました（格納庫へ着艦します）": "Ordered {0} craft to return; they will land in the hangar",
