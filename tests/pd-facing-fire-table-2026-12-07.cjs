@@ -117,3 +117,20 @@ test('escortThreat weighs a fire-table ship by its ship-fire guns',()=>{
  const g=5,A={pos:[1000,0,0],p:{fireTable:1,gunRateBest:0,gunArcs:[g,g,g,g,g,g],gunBest:1e6}},B={pos:[-1000,0,0],p:{gunRateBest:g}};
  const c=C.escortThreat({pos:[0,0,0]},[A,B]);assert.ok(Math.abs(c[0])<1e-9,'equal weights: '+c);
 });
+
+// Regression review of J12-a (2026-12-07): a profile of an earlier version (a saved battle or a record without its blueprint) is
+// read through automaticDefenseProfile, which drops its point-defence flags. Its aggregate gun figures include the dual-purpose
+// battery, so that battery fired at a ship at 1 km (9.4e-7 TT, ON or OFF) once its flag was gone. Q-3 holds for it too, and its
+// ordinary fire is kept (the fixtures here are this version's profiles with the version lowered: no fire table, as before 60).
+test('Q-3: a profile of an earlier version gives its point defence no fire on a ship either, and keeps its ordinary fire',()=>{
+ for(const key of ['pd','aggregate','armed']){
+  const fresh=profile(key),stale={...copy(fresh),profileVersion:C.FLEET_PROFILE_VERSION-1};delete stale.fireTable;
+  for(const enabled of [true,false]){
+   const unit=p=>{const u=C.fleetUnit('own','own',copy(p),0);u.pos=[0,0,0];u.yaw=0;C.setAutomaticPointDefense(u,enabled);return u;},u=unit(stale);
+   assert.equal(u.p.aa,0,key+': the earlier profile keeps no automatic interception');assert.equal(u.p.dualPurpose,undefined);
+   if(key!=='armed'){assert.equal(C.fleetFire(u,target(1000),1000).gun,0,`${key} ${enabled?'ON':'OFF'}: no fire at a ship`);if(u.p.surface)assert.equal(C.surfaceFleetFire(u,target(1000),1000).gun,0);}
+   else{const v=unit(fresh);near(C.fleetFire(u,target(1000),1000).gun,C.fleetFire(v,target(1000),1000).gun,1e-9,'ordinary fire kept');assert.ok(C.fleetFire(u,target(1000),1000).gun>0);}
+   (u.p.surface?.mounts||[]).forEach((m,i)=>{if(C.pdMount({p:fresh},fresh.surface.mounts[i]))assert.equal(m.gun,0,'a point-defence mount keeps no ship fire');else assert.equal(m.gun,fresh.surface.mounts[i].gun);});
+  }
+ }
+});

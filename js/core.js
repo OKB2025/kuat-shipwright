@@ -15783,8 +15783,14 @@ function automaticDefenseProfile(p){
  const mods=p.modules||[],mounts=p.surface?.mounts||[];
  if(!(p.aa>0)&&!p.aaArcs?.some(v=>v>0)&&!p.dualPurpose&&!mods.some(m=>m.pd||m.dualPurpose)&&!mounts.some(m=>m.pd||m.dualPurpose))return p;
  const out={...p,aa:0,aaArcs:[0,0,0,0,0,0]};delete out.dualPurpose;
+ // Q-3 (user 2026-12-05「A」; regression review of J12-a, 2026-12-07): a point-defence or dual-purpose gun never fires at a
+ // ship. The aggregate figures of an earlier profile include its dual-purpose battery, which fleetFire took out through
+ // p.dualPurpose; that battery's share leaves the ship fire here before the flag goes (it fired at 1 km before, ON or OFF),
+ // and a point-defence mount keeps no ship fire. The fire table (p.fireTable) holds no point defence.
+ const dp=p.fireTable?null:p.dualPurpose,less=(a,b)=>Array.isArray(a)&&Array.isArray(b)?a.map((v,i)=>Math.max(0,v-(b[i]||0))):a;
+ if(dp){if(Array.isArray(p.gunArcs))out.gunArcs=less(p.gunArcs,dp.gunArcs);if(p.gunBands)out.gunBands=Object.fromEntries(Object.entries(p.gunBands).map(([k,a])=>[k,less(a,dp.gunBands?.[k])]));}
  if(mods.length)out.modules=mods.map(m=>m.pd||m.dualPurpose?{...m,pd:false,dualPurpose:false}:m);
- if(mounts.length)out.surface={...p.surface,mounts:mounts.map(m=>m.pd||m.dualPurpose?{...m,pd:false,dualPurpose:false}:m)};
+ if(mounts.length)out.surface={...p.surface,mounts:mounts.map(m=>m.pd||m.dualPurpose?{...m,pd:false,dualPurpose:false,gun:0}:m)};
  return out;
 }
 function combatInit(u){
