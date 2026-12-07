@@ -54,3 +54,14 @@ test('a combat preview clone pays from its own bank without mutating the live fi
  const live=unit();fire(live);const before=copy({energy:live.energy,banks:live.surfaceBanks,heat:live.ht,ledger:live.pointDefenseLastFire,power:live.pw}),preview={...live,...C.combatClone(live),order:{...live.order}};
  near(fire(preview),1);near(preview.energy,80);assert.deepEqual(copy({energy:live.energy,banks:live.surfaceBanks,heat:live.ht,ledger:live.pointDefenseLastFire,power:live.pw}),before);
 });
+// 2026-12-07 physics re-review of J12-a: within one step the ledger is the step's own and is added to in place, so a step that pays at two
+// points holds both payments (the totals and the cells in the order paid), and a copy made between them keeps its own ledger (combatClone).
+test('one step that pays at two points sums both into its ledger, and a copy made between them keeps its own',()=>{
+ const live=unit(),step={},first=C.fundAutomaticPointDefense(live,[1000,0,0],1,step,.5);near(first,1);near(live.pointDefenseLastFire.spentTT,5);
+ const preview={...live,...C.combatClone(live),order:{...live.order}},copied=copy(preview.pointDefenseLastFire);
+ const second=C.fundAutomaticPointDefense(live,[0,0,1000],1,step,.5);near(second,1);
+ const L=live.pointDefenseLastFire;near(L.spentTT,10,'the two payments');near(L.outputJ,10*TT);near(L.inputEquivalentJ,20*TT,'at the actual efficiency');
+ assert.deepEqual(copy(L.cells.map(c=>[c.fit,c.spentTT])),[[3,5],[3,5]],'both cells, in the order paid');near(live.energy,90);near(live.surfaceBanks[3],90);
+ assert.deepEqual(copy(preview.pointDefenseLastFire),copied,'the copy made after the first payment is not moved by the second');assert.notEqual(preview.pointDefenseLastFire,L);
+ near(C.fundAutomaticPointDefense(live,[0,1000,0],1,step,.5),0,'the battery\'s rate for the step is spent');near(live.pointDefenseLastFire.spentTT,10);
+});
