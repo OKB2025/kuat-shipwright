@@ -2257,8 +2257,7 @@ function v3MeshPartsSettled(ship,opt){
   for(const p of [...ship.parts,...C.enginePaths(ship),...C.weaponCapacitors(ship),...C.missileCells(ship),...C.commandCompartments(ship)]){
     const before=geoMarks(out),start=glow.length;meshOnePart(out,p,ship,opt,glow);markRanges(ranges,p.id,before,out);if(glow.length>start)glowRanges[p.id]=[start,glow.length-start];
   }
-  if(opt.habitation&&ship.autoHabitation!==false){const h=C.habitationSpace(ship),d=h.cell.map(v=>v*.2);for(const p of h.points)boxSolid(out.interior,C.sub(p,d),C.add(p,d),[104,159,124],24);
-  }
+  /* 2026-12-07 (user「乗員は乗員区画に入るのでこの表示、計算機能はおかしいのでは」): the green points of every free cell (opt.habitation, 「空き容積を透視」) are gone: people live in the crew zones, which the see-through view draws */
   return {g:out,glow,ranges,glowRanges};
 }
 // One part into the group meshes (shared by the full build and the live preview).
