@@ -48,3 +48,14 @@ test('review 6: a ship running in to ram turns out after the blow, even edge on 
  const {a,z,prev,dt}=pair(4000,3000,1,{len:300,height:60,width:100},80);a.ram={target:'z',phase:'in'};C.hullCollide([a,z],{prev:u=>prev.get(u.id),dt});assert.equal(a.ram.hit,true,'the blow is marked');
  const src=require('node:fs').readFileSync(path.join(process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),'js/core.js'),'utf8');assert.match(src,/r\.phase==='in'&&\(d<touch\|\|r\.hit\)/,'fleetRamStep turns out on it');
 });
+test('regression review 1: the step after a push-back, from where the flown ship was put back, crosses nothing again',()=>{
+ const {a,z,prev,dt}=pair(4000,3000,.25*4);a.manual=true;C.hullCollide([a,z],{prev:u=>prev.get(u.id),dt});
+ // the trial applies the bump to its own place and speed, then marks the place (spaceSweepMark); the flown ship flies on from there
+ const P=a.pos.map((x,i)=>x+a.bump.dp[i]),V=a.velocity.map((x,i)=>x+a.bump.dv[i]);a.bump=null;a.sweepFrom={pos:P,velocity:V};a.pos=P.map((x,i)=>x+V[i]*dt);a.velocity=V;
+ const zPrev={pos:z.pos.slice(),velocity:z.velocity.slice()};z.pos=z.pos.map((x,i)=>x+z.velocity[i]*dt);
+ const out=C.hullCollide([a,z],{prev:u=>u.manual&&u.sweepFrom||(u===z?zPrev:null),dt});
+ assert.equal(out.filter(c=>c.swept).length,0,'no second swept contact');assert.ok((a.bump?a.pos[0]+a.bump.dp[0]:a.pos[0])<z.pos[0],'still on its own side');
+ // the place from before the push-back (what the first version kept) would cross the hull again
+ const {a:a2,z:z2,prev:p2}=pair(4000,3000,1);a2.manual=true;C.hullCollide([a2,z2],{prev:u=>p2.get(u.id),dt:1});const stale={pos:a2.pos.slice(),velocity:a2.velocity.slice()},P2=a2.pos.map((x,i)=>x+a2.bump.dp[i]);a2.bump=null;a2.pos=P2;
+ assert.ok(C.hullCollide([a2,z2],{prev:u=>u===a2?stale:{pos:u.pos,velocity:u.velocity},dt:1}).some(c=>c.swept),'the stale place gives a false crossing (why the mark is after the bump)');
+});

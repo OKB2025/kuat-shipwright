@@ -16810,7 +16810,7 @@ function hullRefine(a,z,c){
 // beyond its first such contact. Pairs are gathered by their swept boxes (sorted along x), not all against all (review: PERF-001).
 // Physics review 2026-12-07 (FAIL of the sampled first version): a pair still overlapping at the step's end was left to the overlap test,
 // which pushed it out by the shallowest axis (through, or up and down); the sample cap could give an up normal; the flown ship's own move
-// was not followed. The exact entry replaces the samples; the trial passes the flown ship's last synchronised place (u.sweepFrom).
+// was not followed. The exact entry replaces the samples; the trial passes the flown ship's place at the end of its last step, after the pushes (u.sweepFrom, app.js spaceSweepMark).
 const HULL_SWEEP=Object.freeze({piece:.5,maxPieces:64,teleport:1.5});
 function hullSweepEntry(a,z,PA,PZ){
  const ha=hullHalf(a.p),hz=hullHalf(z.p),s0=sub(PZ.p0,PA.p0),r=sub(PZ.d,PA.d),ca=Math.cos(a.yaw||0),sa=Math.sin(a.yaw||0),cz=Math.cos(z.yaw||0),sz=Math.sin(z.yaw||0);
@@ -26497,7 +26497,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
  {const scene = systemScene(w, sys);for (const u of us) { if (!alive(u) || u.warp || u.hyperBurst || u.towedBy) continue; if (!spaceHold(scene, u)) u.atEdge = false; }}/* 2026-12-01 the edge of the system's space */
  // Hulls that meet are pushed apart, and the impact damages both (C.hullCollide).
 
- const contacts = C.hullCollide(us.filter(u => !u.warp&&!u.hyperBurst), {skip: (a, z) => a.towedBy === z.id || z.towedBy === a.id || dockingAt(w, a, z) || dockingAt(w, z, a)/* v28 a ship entering a hangar passes its host's hull at the mouth */, fixed: u => !!u.towedBy, prev: u => start.get(u.id), dt});
+ const contacts = C.hullCollide(us.filter(u => !u.warp&&!u.hyperBurst), {skip: (a, z) => a.towedBy === z.id || z.towedBy === a.id || dockingAt(w, a, z) || dockingAt(w, z, a)/* v28 a ship entering a hangar passes its host's hull at the mouth */, fixed: u => !!u.towedBy, prev: u => u.manual && u.sweepFrom || start.get(u.id)/* the flown ship from where the trial last marked it (app.js spaceSweepMark) */, dt});
  for (const u of us) { if (!u.hyperImpact || u.warp) continue;/* (kept until its own drop-out is over) */const f = byId.get(u.hyperImpact.by);delete u.hyperImpact;if (!f || !alive(f) || !alive(u) || f.warp) continue;/* 2026-12-04 out of hyperspace into a ship (deployGroup): the blow at HYPER_SPACE.impact, on both */const n = norm(sub(f.pos, u.pos)), c = {a: u, z: f, point: scale(add(u.pos, f.pos), .5), n: len(n) > 0 ? n : [Math.cos(u.yaw), 0, Math.sin(u.yaw)], vn: HYPER_SPACE.impact, ma: C.hullMass(u), mz: C.hullMass(f), hyper: true}, same = contacts.find(q => q.a === u && q.z === f || q.a === f && q.z === u);if (same) { same.vn = Math.max(same.vn, c.vn);same.hyper = true; } else contacts.push(c);/* one blow for the pair, not the push's and this one both */blog(w, sys, `${u.name}がハイパースペースから出たところで${f.name}と衝突`, u); }
  for (const c of contacts) { C.hullImpact(inc.get(c.a.id), c.a, c.z, c); C.hullImpact(inc.get(c.z.id), c.z, c.a, c); if (c.vn > C.HULL_HIT.min) { c.a.lastBump = c.z.lastBump = {t: w.time, point: c.point, vn: c.vn, a: c.a.id, z: c.z.id}; if (c.vn > 5 && !c.hyper && w.time - (c.a.bumpLog || -99) > 6) { c.a.bumpLog = w.time; blog(w, sys, `${c.a.name}と${c.z.name}が衝突（相対速度 ${Math.round(c.vn)} m/s）`, c.a); } } }
  return contacts;
