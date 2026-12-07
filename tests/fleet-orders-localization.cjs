@@ -25,9 +25,11 @@ test('the actual design statistics show the same simultaneous engagement capacit
  assert.match(translated('航空機4機の小隊、またはミサイル8発の斉射で1枠'),/4 craft.*8 missiles/);
 });
 
-test('basic catalogue performance shows its maximum separately from selected operating acceleration',()=>{
+// 2026-12-07 Q-20 (user「艦隊戦の健全時の加速」): the operating row is the fleet battle's healthy acceleration (「加速」 under 「艦隊戦（健全時）」), not
+// the 実加速 of a selected load preset; the check reads that row. Nothing else in this test changed.
+test('basic catalogue performance shows its maximum separately from the fleet battle\'s healthy acceleration',()=>{
  run('const planningStats={...after,propulsion:{ratedAccelMps2:4000*C.G0,accelerationLimitMps2:3700*C.G0},accelG:1295};');
- const html=run('specHTML(planningStats)'),row=html.match(/<div><dt>最大加速<\/dt>[\s\S]*?<\/div>/),operating=html.match(/data-operating-specs>[\s\S]*?<\/dl>/);assert.ok(row);assert.match(row[0],/3700 G/);assert.doesNotMatch(row[0],/実加速|1295 G|MGLT/);assert.match(operating[0],/実加速<\/dt><dd>1295 G/);translatedHTML(row[0]);translatedHTML(operating[0]);
+ const html=run('specHTML(planningStats)'),row=html.match(/<div><dt>最大加速<\/dt>[\s\S]*?<\/div>/),operating=html.match(/data-operating-specs>[\s\S]*?<\/dl>/);assert.ok(row);assert.match(row[0],/3700 G/);assert.doesNotMatch(row[0],/実加速|1295 G|MGLT/);assert.match(operating[0],/<dt>加速<\/dt><dd>1295 G/);translatedHTML(row[0]);translatedHTML(operating[0]);
  assert.equal(run('designAccelerationG({...after,propulsion:{accelerationLimitMps2:0},accelG:1295})'),0);
 });
 

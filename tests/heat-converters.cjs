@@ -4,6 +4,8 @@
 // heat they actually convert, and that input is heat aboard counted once.
 // 2026-12-05 parts consolidation (decision 1, P-1): the reactant feed ('pump') is merged into the hypermatter tank ('fuel'), and a reactor runs
 // while a tank holds fuel, with no feed cap. The fixtures' feed is now a tank of the same size and place; nothing else in them changed.
+// 2026-12-07 Q-20 (user「設計画面の給電見積り自体をなくして」「反応炉の最大出力分」): the designer's 戦闘 load estimate is a hidden sizing case now; the
+// heat figures these cases read are the reactor's full output (S.heat.presets.reactor), the warning's basis. Nothing else in them changed.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),context,{filename:f});
@@ -25,7 +27,7 @@ function boxShip(hdisD){
 test('the hull skin removes no heat and is not a sink in any network',()=>{
  assert.equal(C.HEAT.skinW,0);
  const S=C.computeStats(boxShip(0));assert.equal(S.heat.skin,0);assert.equal(S.heat.net.dis.length,0);
- const e=S.heat.presets.combat;assert.ok(e.gen>0);near(e.shortfallW,e.gen,1e-9,'all the heat is short');
+ const e=S.heat.presets.reactor;assert.ok(e.gen>0);near(e.shortfallW,e.gen,1e-9,'all the heat is short');
 });
 
 test('hotel (low-grade) heat reaches an hdis converter, and every converter accepts every grade',()=>{
@@ -33,11 +35,11 @@ test('hotel (low-grade) heat reaches an hdis converter, and every converter acce
  assert.equal(N.dis[j].grade,'all');
  const hotel=N.src.map((s,i)=>[s,i]).filter(([s])=>s.k==='hotel').map(([,i])=>i);assert.ok(hotel.length);
  assert.ok(N.links.some(l=>hotel.includes(l.s)&&l.d===j),'a hotel source has a path to the converter');
- assert.equal(S.heat.presets.combat.shortfallW,0);
+ assert.equal(S.heat.presets.reactor.shortfallW,0);
 });
 
 test('a heat shortfall names the converter volume and its electrical input',()=>{
- const S=C.computeStats(boxShip(.2)),e=S.heat.presets.combat,K=C.HEAT.disPowerK.hdis,density=C.REACTOR_POWER_DENSITY*C.HEAT.disK.hdis;
+ const S=C.computeStats(boxShip(.2)),e=S.heat.presets.reactor,K=C.HEAT.disPowerK.hdis,density=C.REACTOR_POWER_DENSITY*C.HEAT.disK.hdis;
  assert.ok(e.shortfallW>0);const capW=e.shortfallW/(1-K*(1+C.HEAT.waste.reactor));
  near(e.addConverterCapW,capW);near(e.addConverterM3,capW/density);near(e.addConverterW,capW*K);
  const w=S.warnings.find(w=>w.code==='heat'&&/不足/.test(w.text));assert.ok(w,'the inspection reports the shortfall');assert.match(w.text,/熱エネルギー変換装置を約 .* m³ 追加/);assert.match(w.text,/消費電力/);
@@ -57,11 +59,14 @@ test('a wing converter capacity scales with its discharge area, not its volume',
 test('an S-foil converts less with its foils closed than open',()=>{
  const {s,w}=wingShip(),S=C.computeStats(s),N=S.heat.net,d=N.dis.find(d=>d.part===w.id);
  assert.ok(d&&d.fo>=0&&d.cs<1);const row=S.wings.find(x=>x.id===w.id);assert.ok(row.capStow<row.capOpen);near(row.capStow,row.capOpen*C.WING.stowK.wing);
- for(const pr of ['cruise','combat','max'])if(S.heat.presets[pr].stow)assert.ok(S.heat.presets[pr].stow.cap<S.heat.presets[pr].cap);
+ for(const pr of ['cruise','reactor'])if(S.heat.presets[pr].stow)/* Q-20: the presets the designer shows */assert.ok(S.heat.presets[pr].stow.cap<S.heat.presets[pr].cap);
 });
 
 test('converter input follows the heat actually converted and is itself heat aboard',()=>{
- const S=C.computeStats(boxShip(LIGHT_HDIS_D)),e=S.heat.presets.combat,K=C.HEAT.disPowerK.hdis,rated=S.dissipatorRatedPower;
+ // 2026-12-07 Q-20 (physics review): S.dissipatorPower is still the converter input of the hidden 戦闘 sizing case (presetPower.combat,
+ // recorded in the audit's Q-20 record); this box has no guns, shield or engines, so the 戦闘 and 反応炉の最大出力 loads are the same
+ // fixed loads and the two inputs agree. The comparison below holds for this fixture only, not as a rule of the two cases.
+ const S=C.computeStats(boxShip(LIGHT_HDIS_D)),e=S.heat.presets.reactor,K=C.HEAT.disPowerK.hdis,rated=S.dissipatorRatedPower;
  assert.ok(e.converterW>0&&e.converterW<rated*.99,'the input is below the rating when the converter is lightly loaded');
  assert.ok(Math.abs(e.converterW-K*e.out)<=K*K*e.out*1.5,'input = K × converted heat, within the one-pass error K² of the heat');near(S.dissipatorPower,e.converterW);
  assert.ok(['hdis','wing','radiator','solar'].every(k=>C.HEAT.disPowerK[k]===K),'one coefficient for every converter');

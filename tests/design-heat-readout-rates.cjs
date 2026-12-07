@@ -1,4 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+// 2026-12-07 Q-20 (user「設計画面の給電見積り自体をなくして」「反応炉の最大出力分」): the designer's 戦闘 load estimate is a hidden sizing case now; the
+// heat figures these cases read are the reactor's full output (S.heat.presets.reactor), the warning's basis. Nothing else in them changed.
 // 2026-12-05 parts consolidation (decision 1, P-1): the reactant feed ('pump') is merged into the hypermatter tank ('fuel'), and a reactor runs
 // while a tank holds fuel, with no feed cap. The fixtures' feed is now a tank of the same size and place; nothing else in them changed.
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console});
@@ -19,7 +21,7 @@ test('thermal specifications retain real sink ratings rather than the much small
  assert.equal(H.mode,'strict');assert.ok(rates.equipmentMaxHeatW>0);near(rates.rejectionCapacityW,H.disCap+H.skin);
  // 2026-11-12 user decision: the hull skin removes no heat; only the installed converter is represented.
  assert.ok(H.disCap>0);assert.equal(H.skin,0);assert.ok(!H.net.dis.some(d=>d.k==='skin'));
- assert.ok(rates.rejectionCapacityW>H.presets.combat.out,'a lightly loaded sink retains spare rated capacity '); // 2026-11-12: the fixture's 0.2 m hdis (8.4e16 W) cannot take its 1.6e18 W hotel heat once the hull skin (×100 of it) is gone; 0.6 m (2.3e18 W) restores a lightly loaded sink, so the margin is >1× instead of the skin's >100×);
+ assert.ok(rates.rejectionCapacityW>H.presets.reactor.out,'a lightly loaded sink retains spare rated capacity '); // 2026-11-12: the fixture's 0.2 m hdis (8.4e16 W) cannot take its 1.6e18 W hotel heat once the hull skin (×100 of it) is gone; 0.6 m (2.3e18 W) restores a lightly loaded sink, so the margin is >1× instead of the skin's >100×);
  assert.equal(C.publicJSON(stats),before,'reading a specification does not change operating loads, warnings or heat paths');
 });
 
@@ -31,8 +33,8 @@ test('rated total does not turn a missing converter into usable cooling; a narro
   // 2026-11-14 (user decision 2026-11-12: the capacity of a heat path is not a constraint): the case with a converter and
   // a 1e6 W path used to expect accumulation and the "add heat paths" warning. A path that exists now carries what its
   // converter can take, so that ship sheds its heat; the ship with no converter still accumulates.
-  if(options.cooler){assert.equal(H.presets.combat.stored||0,0,'a narrow path no longer limits the converter');assert.ok(!stats.warnings.some(w=>w.code==='heat'&&/熱輸送路を足してください/.test(w.text)));continue;}
-  assert.ok(H.presets.combat.stored>0,'waste still accumulates without a converter');
+  if(options.cooler){assert.equal(H.presets.reactor.stored||0,0,'a narrow path no longer limits the converter');assert.ok(!stats.warnings.some(w=>w.code==='heat'&&/熱輸送路を足してください/.test(w.text)));continue;}
+  assert.ok(H.presets.reactor.stored>0,'waste still accumulates without a converter');
   assert.ok(stats.warnings.some(w=>w.code==='heat'&&/熱エネルギー変換装置を約 .+ m³ 追加すると解消します。/.test(w.text)),JSON.stringify(stats.warnings.filter(w=>w.code==='heat').map(w=>w.text)));
   assert.equal(C.publicJSON(stats),before);
  }

@@ -672,12 +672,6 @@ async function derivedTrim(db) {
   } finally { derivedTrimming = false; }
 }
 
-function handlePropulsionPreview(job){
- const valid=ship&&lastStats&&job.gen===shipGen&&job.gen===lastStats.gen&&['cruise','combat','max'].includes(job.preset);
- const preview=valid?(lastStats.S.propulsion?.preset===job.preset?lastStats.S.propulsion:C.propulsionPreview(ship,lastStats.S,job.preset)):null;
- post({type:'propulsionPreview',id:job.id,gen:job.gen,preset:job.preset,preview});
-}
-
 // Solve against a copy of the authored design. In particular, a preview must
 // not call applyState: doing so could resurrect a deleted parent or overwrite
 // the worker's newer statistics and geometry while a ghost is being moved.
@@ -1076,7 +1070,6 @@ async function pump() {
         else if (job.type === 'build') await handleBuild(job);
         else if (job.type === 'fleet') await handleFleet(job);
         else if (job.type === 'craftPrice') handleCraftPrice(job);
-        else if (job.type === 'propulsionPreview') handlePropulsionPreview(job);
         else if (job.type === 'placement') await handlePlacement(job);
         else if (job.type === 'trenchArmament') await handleTrenchArmament(job);
         else if (job.type === 'trialRays') handleTrialRays(job);

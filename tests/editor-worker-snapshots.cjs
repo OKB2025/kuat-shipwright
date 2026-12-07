@@ -132,39 +132,24 @@ test('repeated strip, panel and spec catalogue reads use worker values without a
  assert.equal(run('surfaceCalls.length'),0);assert.equal(run('out.accelG'),0);assert.equal(run('catalogStats(null,ship)'),null);
 });
 
-test('combat preview and repeated alternate-preset reads never solve propulsion on the interface',async()=>{
- const {run}=uiSetup();run('onEngineGeometry(packet());panelRenders=specRenders=0;');assert.equal(run('propulsionPreviewForUI()===S.propulsion'),true);assert.equal(run('requests.length'),0);
- run("st.heatPreset='max';const waiting=propulsionPreviewForUI();propulsionPreviewForUI();propulsionPreviewForUI();");assert.equal(run('waiting'),null);assert.deepEqual(plain(run('requests')),[{type:'propulsionPreview',payload:{gen:1,preset:'max'}}]);
- run("replies[0].resolve({gen:1,preset:'max',preview:{preset:'max',actualInputW:97}})");await flush();
- assert.equal(run('propulsionPreviewForUI().actualInputW'),97);assert.equal(run('requests.length'),1);assert.equal(run('panelRenders'),1);assert.equal(run('specRenders'),1);assert.deepEqual(plain(run('physicsCalls')),[]);
+// 2026-12-07 Q-20 (user「設計画面の給電見積り自体をなくして」): the propulsion preview has no load presets any more. It is the battle's healthy drive
+// solution Core puts in S.propulsion with the statistics, so the interface asks the Worker for nothing and no reply can arrive late. The
+// tests of preset requests (late replies rejected, the newer request winning, the Worker's preset handler) are replaced by the first and the
+// last test below; the middle one is the former stale-statistics test, renamed (its checks are unchanged).
+test('the propulsion preview is S.propulsion whatever the heat panel shows, with no Worker request and no solve on the interface',()=>{
+ const {run}=uiSetup();run('onEngineGeometry(packet());panelRenders=specRenders=0;');
+ for(const preset of ['reactor','cruise','combat','max',undefined]){run(`st.heatPreset=${JSON.stringify(preset)};`);assert.equal(run('propulsionPreviewForUI()===S.propulsion'),true,String(preset));}
+ assert.equal(run('requests.length'),0);assert.deepEqual(plain(run('physicsCalls')),[]);assert.equal(run('panelRenders'),0);assert.equal(run('specRenders'),0);
 });
 
-test('late alternate-preset results are rejected after edits, new stats, ship changes or another preset',async()=>{
- for(const change of ['eng.gen=2','S={propulsion:{preset:"combat"}}','ship={...ship,name:"Replacement"}','st.heatPreset="cruise"']){
-  const {run}=uiSetup();run('onEngineGeometry(packet());panelRenders=specRenders=0;st.heatPreset="max";propulsionPreviewForUI();');run(change);run('replies[0].resolve({gen:1,preview:{preset:"max",stale:true}})');await flush();
-  assert.equal(run('propulsionUICache'),null,change);assert.equal(run('panelRenders'),0,change);assert.equal(run('specRenders'),0,change);assert.deepEqual(plain(run('physicsCalls')),[],change);
- }
- const {run}=uiSetup();run('onEngineGeometry(packet());panelRenders=specRenders=0;st.heatPreset="max";propulsionPreviewForUI();replies[0].resolve({gen:0,preview:{preset:"max",stale:true}})');await flush();assert.equal(run('propulsionUICache'),null);assert.equal(run('panelRenders'),0);
-});
-
-test('a newer preset request wins even when an older request completes last',async()=>{
- const {run}=uiSetup();run('onEngineGeometry(packet());panelRenders=specRenders=0;st.heatPreset="max";propulsionPreviewForUI();st.heatPreset="cruise";propulsionPreviewForUI();replies[1].resolve({gen:1,preview:{preset:"cruise",actualInputW:20}})');await flush();
- run('replies[0].resolve({gen:1,preview:{preset:"max",actualInputW:97}})');await flush();assert.equal(run('propulsionPreviewForUI().preset'),'cruise');assert.equal(run('propulsionPreviewForUI().actualInputW'),20);assert.equal(run('panelRenders'),1);assert.equal(run('requests.length'),2);
-});
-
-test('pending geometry or stale statistics cannot launch even a worker preview request',()=>{
+test('pending geometry or stale statistics show no preview and launch no worker request',()=>{
  for(const change of ['eng.gen=2','eng.statsGen=0','S=null']){
   const {run}=uiSetup();run('onEngineGeometry(packet());st.heatPreset="max";');run(change);assert.equal(run('propulsionPreviewForUI()'),null);assert.equal(run('requests.length'),0);assert.deepEqual(plain(run('physicsCalls')),[]);
  }
 });
 
-test('the worker preview handler uses only matching ship/stat generations and valid presets',()=>{
- const cx=vm.createContext({console}),run=code=>vm.runInContext(code,cx);
- run('const messages=[],solves=[],post=m=>messages.push(m);let ship={name:"worker"},shipGen=3,lastStats={gen:3,S:{propulsion:{preset:"combat",actualInputW:42}}};const C={propulsionPreview:(s,stats,preset)=>{solves.push({s,stats,preset});return{preset,actualInputW:preset==="max"?97:20};}};');run(fn(engine,'handlePropulsionPreview'));
- run('handlePropulsionPreview({id:1,gen:3,preset:"combat"});handlePropulsionPreview({id:2,gen:3,preset:"max"});handlePropulsionPreview({id:3,gen:3,preset:"cruise"});');
- assert.equal(run('messages[0].preview===lastStats.S.propulsion'),true);assert.deepEqual(plain(run('solves.map(x=>x.preset)')),['max','cruise']);assert.equal(run('solves.every(x=>x.s===ship&&x.stats===lastStats.S)'),true);
- run('handlePropulsionPreview({id:4,gen:2,preset:"max"});handlePropulsionPreview({id:5,gen:4,preset:"max"});handlePropulsionPreview({id:6,gen:3,preset:"unknown"});lastStats.gen=2;handlePropulsionPreview({id:7,gen:3,preset:"max"});lastStats=null;handlePropulsionPreview({id:8,gen:3,preset:"max"});');
- assert.equal(run('messages.slice(3).every(m=>m.preview===null)'),true);assert.equal(run('solves.length'),2);assert.equal(run('messages.every(m=>m.type==="propulsionPreview")'),true);assert.deepEqual(plain(run('messages.map(m=>m.id)')),[1,2,3,4,5,6,7,8]);
+test('the Worker has no propulsion preview job (Q-20)',()=>{
+ assert.doesNotMatch(engine,/handlePropulsionPreview|'propulsionPreview'/);
 });
 
 test('ordinary hull picks reuse the worker BVH while embedded ship launchers retain their recess geometry',()=>{

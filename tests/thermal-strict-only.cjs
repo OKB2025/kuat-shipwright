@@ -1,6 +1,8 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 // 2026-12-05 parts consolidation (decision 1, P-1): the reactant feed ('pump') is merged into the hypermatter tank ('fuel'), and a reactor runs
 // while a tank holds fuel, with no feed cap. The fixtures' feed is now a tank of the same size and place; nothing else in them changed.
+// 2026-12-07 Q-20 (user: 「設計画面の給電見積り自体をなくして」「反応炉の最大出力分」): the design screen's 戦闘 preset is internal
+// (hidden) and no longer in S.heat.presets; the uncooled-reactor check reads the new 反応炉の最大出力 preset (reactor 100%) instead.
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console});
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
 const C=vm.runInContext('Core',context),plain=v=>JSON.parse(JSON.stringify(v)),near=(a,b,label)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.abs(b))*1e-9,`${label}: ${a} / ${b}`);
@@ -22,7 +24,7 @@ test('compatibility thermal policy is disabled, including explicit opt-in and ol
 test('a design without a surface ledger still has strict heat and no hidden high-grade sink',()=>{
  const s=bareShip();delete s.surfaces;const S=C.computeStats(s);
  assert.equal(S.heat.mode,'strict');assert.equal(S.heat.builtin,0);assert.equal(S.heat.legacy,0);
- assert.equal(S.heat.net.dis.length,0,'2026-11-12: no hull-skin sink');assert.equal(S.heat.skin,0);assert.ok(S.heat.presets.combat.stored>0,'an uncooled active reactor retains its real waste');
+ assert.equal(S.heat.net.dis.length,0,'2026-11-12: no hull-skin sink');assert.equal(S.heat.skin,0);assert.ok(S.heat.presets.reactor.stored>0,'an uncooled active reactor retains its real waste');
  assert.ok(!S.warnings.some(w=>/互換運転|自動割当の散逸/.test(w.text||'')));
 });
 test('version-one cached networks retain real sinks and finite links while removing integral and automatic sinks',()=>{
