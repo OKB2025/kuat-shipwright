@@ -3172,7 +3172,10 @@ function ringBayHollowHoldsBox(bay,B){if(bay?.k!=='bombBay'||bay.bayRing!==true|
 function overlapParts(a,b){
  if(a._surfaceAdapter&&b._surfaceAdapter)return false;
  if(a.k==='bombBay'&&a.bayRing===true&&ringBayHollowHoldsBox(a,partAABB(b))||b.k==='bombBay'&&b.bayRing===true&&ringBayHollowHoldsBox(b,partAABB(a)))return false;
-  const A=partAABB(a),B=partAABB(b);if(!boxesOverlap(A,B,.1))return false;
+  // 2026-12-07 (user「エンジンが反応炉に減り込んでも警告を出さなくなったので修正して」): the boxes of the bodies, not partAABB. A nozzle's box
+  // took in its mount foundation (engineMountSupportGeometry), which inPart does not hold: the 5×5×5 points were spread over the foundation's
+  // length and missed a nozzle sunk into a reactor (dn2: the foundation runs 89 m through the reactor; no point fell in both bodies).
+  const A=partBodyAABB(a),B=partBodyAABB(b);if(!boxesOverlap(A,B,.1))return false;
   // Packed rooms are unions of real axis-aligned cells. Their shared
   // bulkheads have no occupied volume; sampling an inclusive boundary in
   // both rooms must not disable either piece of machinery.
