@@ -23,11 +23,11 @@ test('the living space is the crew zones\' (an undivided design houses nobody)',
 });
 
 test('the card speaks of the crew zones, and says so when there is none',()=>{
- const none=mk(),h0=card(none,C.computeStats(none));
- assert.match(h0,/<h4>乗員区画と乗員<\/h4>/);assert.match(h0,/<dt>乗員が住める容積（乗員区画・居住設備）<\/dt><dd>0 m³<\/dd>/);
- assert.match(h0,/data-no-crew-zone>乗員区画も居住設備もありません。/);assert.match(h0,/乗員と兵員は、乗員区画と居住設備に住みます。/);
+ const none=mk(),S0=C.computeStats(none),h0=card(none,S0);
+ assert.match(h0,/<h4>乗員区画と乗員<\/h4>/);assert.match(h0,/<dt>乗員区画の容積（給電路を除く）<\/dt><dd>0 m³<\/dd>/);assert.match(h0,/<dt>乗員の数（乗員区画＋座席）<\/dt><dd>0 名<small>乗員区画 0 名・座席 0 席<\/small><\/dd>/);
+ assert.match(h0,/data-no-crew-zone>乗員区画も座席もありません。/);assert.match(h0,/乗員は、乗員区画と座席（要員区画）にだけ乗ります。ほかの区画や部品では乗員を数えません。/);assert.ok(S0.crew>0,'the hull\'s own stations need operators');assert.match(h0,new RegExp(`定員（操作要員） ${S0.crew} 名`));assert.match(h0,/定員は、部品を動かす操作要員の数です。戦闘では、操作要員は各区画に散らばっています。/);
  const s=mk(),a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[0],'crew');const S=C.computeStats(s),h=card(s,S);
- assert.match(h,new RegExp(`<dt>乗員が住める容積（乗員区画・居住設備）</dt><dd>${Math.round(S.habitableVolume)} m³</dd>`));assert.doesNotMatch(h,/data-no-crew-zone/);
+ assert.match(h,new RegExp(`<dt>乗員区画の容積（給電路を除く）</dt><dd>${Math.round(S.habitableVolume)} m³</dd>`));assert.match(h,new RegExp(`<dt>乗員の数（乗員区画＋座席）</dt><dd>${S.crewCapacity} 名<small>乗員区画 ${Math.floor(S.habitableVolume/S.personVolume)} 名・座席 0 席</small></dd>`));assert.doesNotMatch(h,/data-no-crew-zone/);
  for(const html of [h0,h]){assert.doesNotMatch(html,/空き容積/,'no free-volume wording');assert.doesNotMatch(html,/data-habitation-view/,'no free-volume X-ray button');assert.doesNotMatch(html,/緑の点/);}
 });
 
@@ -42,7 +42,9 @@ test('the free-volume X-ray is gone from the page, the worker and the renderer',
 
 test('the card reads in English',()=>{
  const t=s=>run('KSI18n').t(s);
- assert.equal(t('乗員区画と乗員'),'Crew Zones and Crew');assert.equal(t('乗員が住める容積（乗員区画・居住設備）'),'Living Space (Crew Zones and Quarters)');
- assert.match(t('乗員区画も居住設備もありません。区画割で区画を乗員区画にするか、居住設備を置いてください。'),/^There is no crew zone/);
- assert.match(t('乗員と兵員は、乗員区画と居住設備に住みます。乗員区画に置いた部品の分と、給電路が通る分は除きます。空き区画・貯蔵区画・格納区画には住みません。'),/^Crew and troops live in the crew zones/);
+ assert.equal(t('乗員区画と乗員'),'Crew Zones and Crew');assert.equal(t('乗員区画の容積（給電路を除く）'),'Crew Zone Volume (less Power Conduits)');assert.equal(t('乗員の数（乗員区画＋座席）'),'Crew Aboard (Crew Zones + Seats)');
+ assert.match(t('乗員区画も座席もありません。区画割で区画を乗員区画にするか、座席を置いてください。'),/^There is no crew zone and no seat/);
+ // The note's wording follows the room rule and the crew-zones-and-seats rule of tests/crew-room-rule-2026-12-07.cjs, in the same change.
+ assert.match(t('乗員は、乗員区画と座席（要員区画）にだけ乗ります。ほかの区画や部品では乗員を数えません。乗員区画に置いた部品の分と、給電路が通る分は除きます。乗員区画は、5×5×3 m の部屋（1 部屋 2 名）と、部屋どうしをつなぐ廊下として数えます。'),/^The crew ride only in crew zones and seats.* rooms of 5 × 5 × 3 m \(2 people each\)/);
+ assert.match(t('定員は、部品を動かす操作要員の数です。戦闘では、操作要員は各区画に散らばっています。兵員は、乗員区画の残りと兵員室に乗ります。'),/^The required crew are the operators/);
 });
