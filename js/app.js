@@ -9657,6 +9657,7 @@ function escortPowerStep(e,dt,throttle){
  // v24 An escort's hyperdrive charges from its spare power like the flagship's (C.hyperChargeStep).
  if(typeof C.hyperChargeStep==='function')C.hyperChargeStep(u,solved?.P||0,(solved?.got?.draw||0)+(solved?.cooling?.sourceDraw??solved?.cooling?.draw??0),dt);
  const ctx={time:trial.t||0,rand:Math.random,ev:()=>{},out:()=>{},sunk:()=>{},hit:()=>{}};C.swDecay(u,dt,ctx);C.heatTick(ctx,u,dt);
+ if(dt>0)C.shieldRechargeStep(u,s,dt,{ctx})/* 2026-12-07 (physics review): deploying with the flagship refills its field, which only this step fills and ends */;
  return C.propulsionMotion(u);
 }
 function escortsStep(dt){
