@@ -49,3 +49,9 @@ test('the systems installed on a design size the fire-control room for its guns,
  const gun=fixture(['claser']),mixed=fixture(['claser','pd','pd']);assert.equal(gun.length,1);assert.equal(mixed.length,1);
  assert.equal(C.partVolume(mixed[0]),C.partVolume(gun[0]),'the same room as for the gun alone');
 });
+
+// Physics review (2026-12-07): the fire-control rooms' guns (aimGuns) are judged by the fit's migrated kind, as the targeting demand is
+// (fitSpec): a legacy light turbolaser fit ('ltl', now the point-defence laser) counts in neither.
+test('a legacy point-defence fit counts in neither the demand nor the fire-control rooms\' guns',()=>{
+ const {S,R}=stats(ship(['ltl','ltl']));assert.equal(R.targetDemand,0);assert.equal(S.aimGuns,0);
+});
