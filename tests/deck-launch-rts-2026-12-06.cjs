@@ -34,3 +34,10 @@ test('a deck with room for less than one craft, or one nothing comes up to, keep
  {const {w,u,s}=world({deckReady:1,deckFeed:1});assert.equal(R.launchSquad(w,u,s),true,'one craft standing, the rest coming up: it goes (the review: a B-wing squadron with deckReady 1 never left)');}
  const {w,u,s}=world({deckReady:6,deckFeed:0});assert.equal(R.launchSquad(w,u,s),true,'a full deck sends the whole squadron even with nothing coming up');assert.ok(Math.abs(R.deckStand(w,u).n-0)<1e-9);
 });
+// 2026-12-07 #68: raids now launch with the hangar condition (raidTick passes C.fleetSystems(home).hangar as k, as the RTS launch already did); a
+// hangar knocked out (k 0) brings nothing up, so a squadron the deck alone cannot hold waits aboard, and a half-working hangar halves the feed.
+test('the hangar condition k scales what comes up to the deck; a hangar knocked out keeps a squadron the deck cannot hold aboard',()=>{
+ {const {w,u,s}=world({deckReady:3,deckFeed:1});assert.equal(R.launchSquad(w,u,s,0),false);assert.equal(s.wait,'deck');assert.deepEqual([...u.mq],[]);}
+ {const {w,u}=world({deckReady:4,deckFeed:.5});const d=R.deckStand(w,u,.5);d.n=1;w.time+=2;assert.equal(R.deckStand(w,u,.5).n,1.5,'a quarter craft a second at half the hangar');}
+ const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(src,/launchSquad\(w, home, s, C\.fleetSystems\(home\)\.hangar \?\? 1/,'raidTick passes the hangar condition');
+});
