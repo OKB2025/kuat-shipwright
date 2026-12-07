@@ -110,3 +110,7 @@ test('an escort lost in its shield step during the spool or the burst leaves the
   run('trialCancelJump(true)');
  }
 });
+test('an escort of a mission lost this way is booked as sunk',()=>{
+ setup();const e=escortFixture('escort-mission',{slot:[0,0,2000],pos:[10000,10000,2000],V:[0,0,0],f:[1,0,0],oid:'ship-7'});run("globalThis.shipShort=n=>String(n||'');globalThis.msPatrolNames=()=>{};trial.msnPatrol={fates:{}};");
+ e.dead=true;e.fate='shield';tick();assert.equal(run('trial.escorts.length'),0);assert.equal(run("trial.msnPatrol.fates['ship-7']"),'sunk');run('delete trial.msnPatrol');
+});
