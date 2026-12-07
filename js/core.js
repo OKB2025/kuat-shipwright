@@ -14261,7 +14261,8 @@ function gunAimOffset(t,d){const k=t?._track;if(!k?.length||!(d>0))return null;c
 // point-defence mount aims itself. It hits the craft and rounds it intercepts at the standard accuracy (GUN_ACCURACY.reference.acc, its own
 // fire control working, the aim settled), not the ship's accuracy (sensors, bridges, the targeting share fireK), the state of the ship's
 // fire-control rooms or the main guns' aim convergence (u.aim). Its damage (fleetSystems weapon), the crew short (fleetCrewEff) and the
-// share of its mounts facing the target are applied by the callers as before; the target's own motion (gunAimOffset) still counts.
+// share of its mounts facing the target are applied by the callers as before; a craft's own motion (gunAimOffset, its _track) still counts
+// (the rounds are passed as bare {pos,velocity,p} and never carried one, before or after).
 const POINT_DEFENSE_AIM=Object.freeze({p:Object.freeze({acc:GUN_ACCURACY.reference.acc,fireControl:true}),aim:1});
 function pointDefenseHitChance(x,t,d,range){return gunHitChance({pos:x?.pos||[0,0,0],p:POINT_DEFENSE_AIM.p,aim:POINT_DEFENSE_AIM.aim},t,d,range,1);}
 function gunHitChance(u,t,d,range=GUN_BANDS.long.range,fireState,spreadRange/* 2026-11-24 the range the spread is set by, when it is not the gun's own reach (an aircraft's short laser) */){
