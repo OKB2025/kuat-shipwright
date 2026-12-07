@@ -121,12 +121,15 @@ test('equipment spanning the hull and two overlapping structures is valid; protr
 // only when the interior shrinks (a structure deleted, moved or shrunk, or a cut placed over it); it then
 // carries the ordinary fixed-outside warning, the same as after a deletion.
 /* 2026-12-06 new zone model (user「空き区画のまま」: an undivided design is one empty zone with no crew): the box hull gets a crew zone over the
-   whole interior, as an undivided design was before, so the crew-space warning (its advice mentions 反応炉, which reactorWarnings matches) does not stand in for a reactor warning. */
-function boxHull(name){const s=C.newShip({L:300,W:100,H:60,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},name);s.fits=[];s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};C.ensurePrimaryHull(s,{newDesign:true});return {s,hull:s.parts.find(p=>C.isShapePart(p))};}
+   whole interior, as an undivided design was before, so the crew-space warning (its advice mentions 反応炉, which reactorWarnings matches) does not stand in for a reactor warning.
+   2026-12-07 fixture changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): a crew zone over the whole
+   interior now holds every reactor placed in it out of use, so the box hull keeps no zones (one empty zone) and reactorWarnings leaves the crew-space
+   warning out by its code ('habitation') instead. No expectation changed. */
+function boxHull(name){const s=C.newShip({L:300,W:100,H:60,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},name);s.fits=[];C.ensurePrimaryHull(s,{newDesign:true});return {s,hull:s.parts.find(p=>C.isShapePart(p))};}
 function putGen(s,hull,id,c,d=8){const r=C.preparePlacementDraft(s,{id,k:'gen',c,d},{mode:'direct',hostId:hull.id,placementModelVersion:C.PLACEMENT_MODEL_VERSION});assert.equal(r.ok,true,r.error);s.parts.push(r.part);s.nextId=Math.max(s.nextId,id+1);}
 // 2026-12-05 parts consolidation: the fixtures carry no hypermatter tank; the new 'reactant-supply' warning (no tank, so no fuel) names the
 // reactor too, but this file judges placement only, so that warning is left out here.
-const reactorWarnings=S=>Array.from(S.warnings.filter(w=>w.code!=='reactant-supply'&&/反応炉|配置先|配置の計算/.test(w.text)),w=>w.text);
+const reactorWarnings=S=>Array.from(S.warnings.filter(w=>w.code!=='reactant-supply'&&w.code!=='habitation'&&/反応炉|配置先|配置の計算/.test(w.text)),w=>w.text);
 
 test('a new structure placed over existing valid interior equipment is accepted and the equipment stays valid without a warning',()=>{
  const {s,hull}=boxHull('Structure over equipment');putGen(s,hull,10,[60,55,0],6);C.refreshPlacementGeometry(s);C.syncCompartments(s);

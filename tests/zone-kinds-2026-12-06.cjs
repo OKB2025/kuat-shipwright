@@ -2,33 +2,48 @@
 /* 2026-12-06 new zone model (user「ストレージ、ハンガー、乗員区画の3つを部品として区画分け、空き区画を作れるようにしてそこに他のパーツを設置する。
    熱エネルギー変換装置は復活させて」; answers: 空き区画の残りは「何にも使わない」, 未分割は「空き区画」, 排熱区画は「空き区画に変える。また乗員区画は
    パーツよりも優先度を低くして」). The kinds are empty, crew, hangar and storage. Hangar and storage zones keep their space (a part in them is out of
-   use); crew and empty zones take parts in, and the parts take their volume out of the zone. */
+   use); crew and empty zones take parts in, and the parts take their volume out of the zone.
+   2026-12-07 (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone takes priority as the
+   hangar and storage zones do; only the empty zone takes parts in. Tests 1, 3 and 4 were changed to that (expectations), and the battle-crew tests
+   below put their crew zone aft of x = 250 m (crewAft), clear of the fixture's reactor and tank (x 190-210 m) and seats (x 60 m), which a crew zone
+   over the whole interior would now hold out of use (fixtures; their expectations are unchanged). Test 4: living quarters house nobody since
+   2026-12-07 (crew live only in crew zones and seats). */
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('path');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
 const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone kinds');s.parts=[{id:1,k:'gen',c:[200,40,0],d:20},{id:2,k:'fuel',c:[200,40,30],d:5}];s.nextId=3;return s;};
+const crewAft=s=>{const z=C.zoneSplit(s,1,0,250);C.zoneSetKind(s,z.ids[1],'crew');return s;};
 const near=(a,b,e=1e-6,m='')=>assert.ok(Math.abs(a-b)<=Math.max(1,Math.abs(b))*e,`${m} ${a} != ${b}`);
-test('the kinds are empty, crew, hangar and storage; only hangar and storage take priority over parts',()=>{
+test('the kinds are empty, crew, hangar and storage; crew, hangar and storage take priority over parts',()=>{
  assert.deepEqual(Object.keys(C.ZONE_KINDS).sort(),['crew','empty','hangar','storage']);
  assert.equal(C.ZONE_KINDS.empty.name,'空き区画');assert.equal(C.ZONE_KINDS.empty.part,null);
- for(const k of ['hangar','storage'])assert.equal(C.ZONE_KINDS[k].priority,true,k);for(const k of ['crew','empty'])assert.notEqual(C.ZONE_KINDS[k].priority,true,k);
+ for(const k of ['crew','hangar','storage'])assert.equal(C.ZONE_KINDS[k].priority,true,k);assert.notEqual(C.ZONE_KINDS.empty.priority,true,'empty');/* 2026-12-07 expectation changed: crew was without priority */
 });
 test('an undivided design is one empty zone: no living space from the interior, and nothing else either',()=>{
  const s=mk(),S=C.computeStats(s),R=C.zoneReport(s);assert.equal(R.zones.length,1);assert.equal(R.zones[0].kind,'empty');
  assert.equal(S.autoHabitationVolume,0);near(S.zones.total.empty,S.interiorVolume);assert.equal(S.zones.total.crew,0);
  assert.equal(S.cargoCapacity||0,0);assert.equal(S.aviationVolume||0,0);
 });
-test('a part in an empty or crew zone works and takes its volume out of the zone; in a storage zone it is out of use',()=>{
- for(const kind of ['empty','crew']){const s=mk();const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[1],kind);const S=C.computeStats(s);
-  assert.equal(S.zoneHeld||0,0,kind+': no part is held');}
- const s=mk();const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[1],'storage');const S=C.computeStats(s);assert.ok(S.zoneHeld>=1,'the reactor in the storage zone is held: '+S.zoneHeld);
- // the crew zone gives way: the same reactor makes the crew zone smaller than the zone's whole room
- const c=mk();const b=C.zoneSplit(c,1,0,150);C.zoneSetKind(c,b.ids[1],'crew');const e=mk();const d=C.zoneSplit(e,1,0,150);C.zoneSetKind(e,d.ids[1],'crew');e.parts=[];
- const SC=C.computeStats(c),SE=C.computeStats(e);assert.ok(SC.zones.total.crew<SE.zones.total.crew,'the parts take space from the crew zone: '+SC.zones.total.crew+' < '+SE.zones.total.crew);
+test('a part in an empty zone works and takes its volume out of the zone; in a crew or storage zone it is out of use and the zone keeps its room',()=>{
+ /* 2026-12-07 expectation changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone took
+    the parts in and gave them its room, as the empty zone does; now it holds them out of use as the storage zone does. */
+ {const s=mk();const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[0],'crew')/* the parts stand in the other, empty, half */;const S=C.computeStats(s);assert.equal(S.zoneHeld||0,0,'empty: no part is held');assert.equal(S.info[1].overlap,false);}
+ for(const kind of ['crew','storage']){const s=mk();const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[1],kind);const S=C.computeStats(s);
+  assert.ok(S.zoneHeld>=1,`the reactor in the ${kind} zone is held: `+S.zoneHeld);assert.equal(S.info[1].overlap,true,kind+': out of use, as a part overlapping another');
+  assert.ok(S.warnings.some(w=>w.code==='zone-held'&&/乗員区画・貯蔵区画・格納区画/.test(w.text)&&/空き区画へ移して/.test(w.text)),kind+': the warning');}
+ // the crew zone keeps its room: the same reactor leaves it as large as with no parts; in an empty zone the reactor takes its room
+ const room=(kind,parts)=>{const s=mk();if(!parts)s.parts=[];const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[1],kind);return C.zoneReport(s).zones.find(z=>z.id===a.ids[1]).volume;};
+ near(room('crew',true),room('crew',false),1e-9,'the crew zone keeps its room');
+ assert.ok(room('empty',true)<room('empty',false)-1000/* the reactor and tank: about 4,500 m³ */,'the parts take space from the empty zone: '+room('empty',true)+' < '+room('empty',false));
 });
-test('living quarters in an empty zone are living space',()=>{
+test('living quarters house nobody: in an empty zone they are no living space, in a crew zone they are out of use like any part',()=>{
+ /* 2026-12-07 expectation changed: the test was 'living quarters in an empty zone are living space' (about 27,000 m³ of crew space). Since the user's
+    「定数は操作要員、乗員数は乗員区画＋座席でそれ以外の場所で乗員はカウントしない」 a living-quarters part houses nobody and fills its own room as any part does. */
  const a=mk(),b=mk();b.parts.push({id:3,k:'habitat',c:[60,40,0],d:30,room:[30,30,30]});b.nextId=4;
- const A=C.computeStats(a),B=C.computeStats(b);assert.equal(A.autoHabitationVolume,0);assert.ok(B.zones.total.crew>27000*.9&&B.zones.total.crew<27000*1.1,'the quarters: '+B.zones.total.crew);
+ const A=C.computeStats(a),B=C.computeStats(b);assert.equal(A.autoHabitationVolume,0);assert.equal(B.autoHabitationVolume,0);assert.equal(B.zones.total.crew,0,'no crew space');assert.equal(B.zoneHeld||0,0,'in the empty zone it works');
+ const took=A.interiorVolume-B.interiorVolume;assert.ok(took>27000*.9&&took<27000*1.1,'the part fills its own room: '+took);
  near(Object.values(B.zones.total).reduce((x,y)=>x+y,0),B.interiorVolume,1e-6,'the kinds add up to the interior');
+ const c=mk();c.parts.push({id:3,k:'habitat',c:[60,40,0],d:30,room:[30,30,30]});c.nextId=4;const z=C.zoneSplit(c,1,0,150);C.zoneSetKind(c,z.ids[0],'crew');const S=C.computeStats(c);
+ assert.equal(C.zoneIntruders(c).get(3),z.ids[0],'in the crew zone it is held');assert.equal(S.info[3].overlap,true);
 });
 test('a saved heat zone loads as an empty zone; a saved undivided crew design stays crew',()=>{
  const s=mk();s.zones={version:1,nextId:4,root:{id:1,axis:0,at:150,a:{id:2,kind:'heat'},b:{id:3,kind:'storage'}}};
@@ -51,7 +66,7 @@ test('an undivided design, two empty zones and one crew zone weigh the same',()=
 // whatever the living space; a crew zone is a compartment of its own (quarters) where a hit kills crew off duty. A ship with no crew zone fights
 // with its full crew and has no quarters to lose; with one it has quarters modules.
 test('in battle the needed crew is aboard with or without a crew zone; only a crew zone gives quarters compartments',()=>{
- const unit=crew=>{const s=mk();if(crew)s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const S=C.computeStats(s),P=JSON.parse(JSON.stringify(C.fleetProfile(S,'z',s)));delete P.grid;delete P.energyModel;
+ const unit=crew=>{const s=mk();if(crew)crewAft(s);const S=C.computeStats(s),P=JSON.parse(JSON.stringify(C.fleetProfile(S,'z',s)));delete P.grid;delete P.energyModel;
   const u=C.fleetUnit('z','z',P,0);u.order={...u.order,type:'hold',fire:false};const b=C.fleetBattle([u],true);C.fleetTick(b,.25,{collide:false});return {u,S,P};};
  const a=unit(false),c=unit(true);
  assert.ok(a.S.crew>0&&a.S.crewCapacity===0,'no living space, crew needed '+a.S.crew);
@@ -68,7 +83,7 @@ test('the craft profile carries the needed crew too, with the housed crew kept a
 /* finding 2: a hit on the quarters kills off-duty crew who live there; the loss is bounded by the housed crew (crewHoused), not the whole
    needed crew, so a small crew zone does not lose more people than it houses. */
 test('losing the quarters kills at most the crew they house',()=>{
- const s=mk();s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const S=C.computeStats(s),P=JSON.parse(JSON.stringify(C.fleetProfile(S,'z',s)));delete P.grid;delete P.energyModel;
+ const s=mk();crewAft(s);const S=C.computeStats(s),P=JSON.parse(JSON.stringify(C.fleetProfile(S,'z',s)));delete P.grid;delete P.energyModel;
  const q=P.modules.map((m,i)=>[m,i]).filter(([m])=>m.k==='quarters');assert.ok(q.length>0);
  const run=housed=>{const p={...P,crewHoused:housed};const u=C.fleetUnit('z','z',p,0);const b=C.fleetBattle([u],true);const ctx={ev(){},out(){},rand:()=>1/* no fire, no detonation */};const c0=u.crew;
   for(const [m,i] of q){const crewIn=u.crewIn||(u.crewIn=p.modules.map(()=>1));crewIn[i]=0;/* only the off-duty loss, not the station crew */C.combatModuleDamage(ctx,u,i,1e30,{},'blast');}
@@ -87,7 +102,7 @@ test('a unit already short of crew is out of action at the start of the battle',
 });
 /* physics re-review finding 1: the saved craft profile keeps the housed crew (cleanCraftPowerProfile kept a fixed list of fields) */
 test('a saved craft profile keeps the crew fields, with or without the blueprint',()=>{
- const s=mk();s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const S=C.computeStats(s),p=JSON.parse(JSON.stringify(C.craftPowerProfile(s,S)));
+ const s=mk();crewAft(s);const S=C.computeStats(s),p=JSON.parse(JSON.stringify(C.craftPowerProfile(s,S)));
  for(const q of [C.cleanCraftPowerProfile(JSON.parse(JSON.stringify(p))),C.cleanCraftPowerProfile(JSON.parse(JSON.stringify(p)),C.serialize(s))]){
   assert.ok(q,'cleaned');assert.equal(q.crewHoused,p.crewHoused);assert.equal(q.crewMax,S.crew);assert.equal(q.crewNeed,S.crew);}
  /* third physics review: with the blueprint the crew fields are rebuilt from it; without it the saved values stay */
@@ -97,7 +112,7 @@ test('a saved craft profile keeps the crew fields, with or without the blueprint
 });
 /* third physics review: the housed crew leaves out the crew in cockpit seats (they are not off duty in the living space) */
 test('the housed crew is the crew aboard less the seated crew',()=>{
- const s=mk();s.parts.push({id:3,k:'cockpit',d:.97,room:[1.1,.7,1.2],c:[60,40,0],seats:1},{id:4,k:'cockpit',d:.97,room:[1.1,.7,1.2],c:[60,40,5],seats:1});s.nextId=5;s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};
+ const s=mk();s.parts.push({id:3,k:'cockpit',d:.97,room:[1.1,.7,1.2],c:[60,40,0],seats:1},{id:4,k:'cockpit',d:.97,room:[1.1,.7,1.2],c:[60,40,5],seats:1});s.nextId=5;crewAft(s);
  const S=C.computeStats(s),P=C.fleetProfile(S,'z',s);assert.equal(S.seats,2);assert.equal(S.crewInLiving,S.crewAboard-S.seats);assert.equal(P.crewHoused,S.crewInLiving);
 });
 /* 2026-12-06 save-format review (Opus/high): a kind named after an Object.prototype member loaded a function as the kind; the zone ids

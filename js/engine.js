@@ -14,7 +14,7 @@ const now = () => (typeof performance !== 'undefined' ? performance.now() : Date
 
 let post = () => {};
 let shipGen = 0, lastStats = null; // v13 LOAD the editor's latest figures, for a trial flight of the same design
-let ship = null, hullKey = '', lastInfo = null, lastOverlap = '', view = {coded: false, habitation: false};
+let ship = null, hullKey = '', lastInfo = null, lastOverlap = '', view = {coded: false};
 const queue = [];
 let running = false;
 let inlineHost = false;
@@ -303,7 +303,7 @@ function geometryPass(job, flags) {
     out.dims = [ship.hull.L, ship.hull.W, ship.hull.H];
   }
   if (flags.parts) {
-    const m = meshPartsRanged(ship, {coded: !!view.coded, info: lastInfo, habitation: !!view.habitation});
+    const m = meshPartsRanged(ship, {coded: !!view.coded, info: lastInfo});
     for (const k of Object.keys(m.g)) geos[k] = geoOut(m.g[k], transfer);
     out.glow = m.glow; out.ranges = m.ranges || null;
     out.bounds = G.shipBounds(ship); out.grid = linesOut(G.gridLines(ship, out.bounds), transfer);
@@ -393,7 +393,7 @@ let lastStructureHullKey = null;
 // 'all') sends the full geometry only (independent check 2026-11-12).
 function structureHullKey(s) { return JSON.stringify([s.hull, s.cuts, s.subs, s.trenches, s.solidCuts, s.hullSkin, s.hullBands, (s.parts || []).filter(p => C.isHullStructure(p)).map(p => [p.id, p.hullProfile, p.hullData])], (k, v) => k[0] === '_' ? undefined : v); }
 function structurePass(job) {
-  const t0 = now(), transfer = [], m = G.meshStructures(ship, {coded: !!view.coded, info: lastInfo, habitation: !!view.habitation}), geos = {};
+  const t0 = now(), transfer = [], m = G.meshStructures(ship, {coded: !!view.coded, info: lastInfo}), geos = {};
   for (const k of Object.keys(m.g)) geos[k] = geoOut(m.g[k], transfer);
   post({type: 'structureGeometry', gen: job.gen, designId: job.designId, geos, ranges: m.ranges, groups: m.groups, meshMs: now() - t0}, transfer);
 }
@@ -498,7 +498,7 @@ async function handleUpdate(job) {
   const msg = {type: 'stats', gen: job.gen, stats: statsOut(S,ship), armoredRecord: C.cleanArmoredRecord((ship._surfaceSource||ship)._armoredRecord)/* 2026-11-28 the closed-door armoured area, kept with the design by the editor (beside the figures, not in them) */, profile, provisional: !placementDraftStatus.ok, placementDraftStatus, statsMs};
   const transfer = [];
   if (overlapSig(S.info) !== lastOverlap) {
-    const m = meshPartsRanged(ship, {coded: !!view.coded, info: lastInfo, habitation: !!view.habitation});
+    const m = meshPartsRanged(ship, {coded: !!view.coded, info: lastInfo});
     msg.geos = {}; for (const k of Object.keys(m.g)) msg.geos[k] = geoOut(m.g[k], transfer);
     msg.glow = m.glow; msg.ranges = m.ranges || null; lastOverlap = overlapSig(lastInfo);
   }

@@ -2121,7 +2121,7 @@ function sendEngineUpdate() {
   eng.scheduled = false;
   if (!eng.ready || dragSnap || !ship || ship._deferredPreparation || eng.sentGen === eng.gen) return;
   eng.waiting = true; eng.sentGen = eng.gen;
-  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, habitation: !!st.showHabitation, deferSurfaces: true, structureFirst: true}};
+  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true}};
   eng.what.clear(); eng.reset = false;
   YardEngineClient.post(msg);
 }
@@ -3048,6 +3048,18 @@ function wakeCruiseRows(S) {
     ['7日間の巡航に必要なハイパーマター', w.needFuelM3 == null ? '—' : `${ja(w.needFuelM3)} m³（${fMass(w.needFuelKg / 1000)}）`],
     ['今の貯蔵での巡航日数', w.enduranceDays == null ? '—' : `${days(w.enduranceDays)} 日${w.enough ? '分' : '（7日に不足）'}`]];
 }
+// 2026-12-07 (user「全力運転時に何時間持つかも表示して、操作画面で燃料残量も入れて」): how long the hypermatter aboard lasts at full
+// power, every reactor at its rated output (C.fuelFullPowerSeconds: the rated generation and the reactors' conversion loss), in hours.
+// The rating is the reactors' alone (C.designReactorRatedW: solar panels burn no fuel); a design with no reactor shows no row.
+function fuelHoursText(sec) {
+  if (sec == null || !Number.isFinite(sec)) return '—'; // no known load, or no reactor to burn it
+  const h = sec / 3600;
+  return h >= 1 ? `${h >= 10 ? h.toFixed(0) : h.toFixed(1)} 時間` : `${h.toFixed(2)} 時間（${trialDurText(sec)}）`;
+}
+function fullPowerFuelRows(S) {
+  const f = S?.fuel, W = C.designReactorRatedW(S); if (!f?.capacityKnown || !(W > 0)) return [];
+  return [['全力運転の持続（反応炉の定格出力）', fuelHoursText(C.fuelFullPowerSeconds(f.capacityJ, W))]];
+}
 function capsulePreviewShape(k, size) {
   const t = activeTemplate('parts', k)?.data, ok = t && Number.isFinite(t.length) && t.d > 0 && t.length > t.d;
   // 2026-12-05 re-review: "place again" of a spherical reactor (an old design's, or one whose length was set back to its
@@ -3516,6 +3528,7 @@ function specHTML(S, opt = {}) {
     ${engagementCapacityHTML(S)}
     <div><dt>最大加速</dt><dd>${fG(S.accelG)}<small>推力の上限</small></dd></div>
     ${/* 2026-12-06 the 7-day cruise where the design screen shows figures (the systems list that held these rows is not reachable in the design screen) */wakeCruiseRows(operating).map(([k, v]) => `<div data-wake-cruise><dt>${k}</dt><dd>${v}</dd></div>`).join('')}
+    ${/* 2026-12-07 (user「全力運転時に何時間持つかも表示して」) */fullPowerFuelRows(operating).map(([k, v]) => `<div data-full-power-fuel><dt>${k}</dt><dd>${v}</dd></div>`).join('')}
     <div><dt>ハイパードライブ</dt><dd>${S.hyperClass ? 'クラス ' + S.hyperClass.toFixed(1) : 'なし'}<small>${S.hyperClass ? (S.jumpOK ? (S.jumpChargeS!=null ? `余剰電力で充電 ${S.jumpChargeS<100?`${num(S.jumpChargeS,1)} 秒`:trialDurText(S.jumpChargeS)}（光速の50%までの加速分を含む）` : '跳躍電力 可') : '充電用の余剰電力なし') : ''}</small></dd></div>
     <div><dt>シールド強度（最大）</dt><dd>${fPct(S.shieldPct)}<small>${fW(S.shieldP)} · 蓄積 ${sci(S.shieldCapacity)} J</small></dd></div>
     <div><dt>装甲</dt><dd>外殻 ${S.armorHull.toFixed(2)} m<small>集中防御 ${S.armorCit.toFixed(1)} m${S.plateArea>0?` · 装甲外板 ${S.armorPlate.toFixed(1)} m（表面の ${fPct(S.plateShare||0)}）`:''}</small></dd></div>
@@ -6768,7 +6781,7 @@ function systemsHTML(){
   <h4>動力の接続</h4>${rs.map(r=>`<div class="system-card"><button class="system-title" data-goto="${r.id}"><i style="background:${rgb(C.PARTS[r.k].col)}"></i>${esc(C.partLabel(r))} #${r.id}<span>${fW(C.reactorPower(r))}</span></button>${owners.filter(e=>C.reactorFor(ship,e)?.id===r.id).map(ownerRow).join('')||'<p class="note">接続された機関はありません。</p>'}</div>`).join('')||'<p class="note">先に反応炉を配置してください。</p>'}
   ${owners.filter(e=>!C.reactorFor(ship,e)).map(ownerRow).join('')}${nozzles.filter(n=>!engineConnectionOwner(n)).map(n=>`<button class="engine-row neg" data-goto="${n.id}">機関未接続のノズル #${n.id}</button>`).join('')}
   ${engineTransmissionSystemsHTML()}${engineDriveSystemsHTML()}${propulsionFiguresHTML()}${heatHTML()}
-  ${S0?`<h4>区画の能力</h4><dl class="engineering-stats">${[['機関・推進経路の占有',ja(S0.engineVolume)+' m³'],['ハイパーマター貯蔵',ja(S0.fuelVolume)+' m³'],['通常航行の航続',Number.isFinite(S0.fuelHours)?S0.fuelHours.toFixed(S0.fuelHours<1?2:1)+' 時間':'—'],...wakeCruiseRows(S0),['リパルサーリフト 支持質量（自動）',fMass(S0.repulsorSupport)],['格納庫の整備・補給',num(S0.serviceCapacity)+' 機分'],['貨物容量',fMass(S0.cargoCapacity)]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p class="note">航続は通常航行で実際に発電する電力と炉の変換損失から算出します。戦闘中の燃料消費も実発電量に従います。</p>`:''}`;
+  ${S0?`<h4>区画の能力</h4><dl class="engineering-stats">${[['機関・推進経路の占有',ja(S0.engineVolume)+' m³'],['ハイパーマター貯蔵',ja(S0.fuelVolume)+' m³'],['通常航行の航続',Number.isFinite(S0.fuelHours)?S0.fuelHours.toFixed(S0.fuelHours<1?2:1)+' 時間':'—'],...fullPowerFuelRows(S0),...wakeCruiseRows(S0),['リパルサーリフト 支持質量（自動）',fMass(S0.repulsorSupport)],['格納庫の整備・補給',num(S0.serviceCapacity)+' 機分'],['貨物容量',fMass(S0.cargoCapacity)]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p class="note">航続は通常航行で実際に発電する電力と炉の変換損失から算出します。戦闘中の燃料消費も実発電量に従います。</p>`:''}`;
 }
 function bindEngineering(){
   $('#panel').addEventListener('change',e=>{const t=e.target;if(t.dataset.nozzleAppearance){changeNozzleAppearance(t.value,t.dataset.nozzleAppearance==='selected');return;}if(trenchArmamentInput(t))return;if('engineMachinery'in t.dataset){if(t.dataset.engineMachineryNew==='1'){if(t.value==='auto')delete st.newEngineCoreId;else st.newEngineCoreId=Number(t.value)||0;updateHint();renderPanel();}else engineMachineryAction(t.value);return;}if(t.dataset.engineField)engineSpecAction(t.dataset.engineField,t.value,t.dataset.engineNew==='1');});
@@ -8434,6 +8447,15 @@ function trialCraftSystemsHTML(){
  if((s.crew||0)>0){const suit=(s.suitSeats||0)>=(s.crew||0),name=suit?'宇宙服の酸素':'生命維持';html+=row(name,'生命',r.lifeSeconds==null?'制限なし':trialDurText(Math.ceil(r.lifeSeconds)),r.lifeSeconds===0);}
  return html;
 }
+// 2026-12-07 (user「全力運転時に何時間持つかも表示して、操作画面で燃料残量も入れて」): the hypermatter the flown ship has left (the
+// share of its load: C.shipFuelGauge, the ledger the power step burns from) and how long that lasts at full power. A ship or craft with no
+// reactor (solar panels only) burns none: no row.
+function trialFuelHTML(){
+ if(trial.spectate)return '';const u=trialSystemsUnit(),g=u&&typeof C.shipFuelGauge==='function'?C.shipFuelGauge(u):null;if(!g||!(g.reactorW>0))return '';
+ const pct=g.share*100,shown=pct>=99.95?'100':pct>=10?pct.toFixed(0):pct.toFixed(1),cls=g.leftJ<=0?'ng':g.share<.2?'wait':'ok';
+ const value=g.leftJ<=0?'燃料切れ':Number.isFinite(g.fullPowerSeconds)?`残 ${shown}%・全力で ${trialDurText(g.fullPowerSeconds)}`:`残 ${shown}%`;
+ return `<span class="${cls}" data-trial-fuel><em class="l">ハイパーマター（燃料）</em><em class="s">燃料</em> ${value}</span>`;
+}
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
  trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
@@ -8614,7 +8636,7 @@ function trialSetThrottle(value){if(!Number.isFinite(value))return;trial.throttl
 function trialThrottleKeys(dt){if(!(dt>0)||!trial.keys)return;const up=trial.keys.has('KeyW')||trial.keys.has('ArrowUp'),down=trial.keys.has('KeyS')||trial.keys.has('ArrowDown');if(up!==down)trialSetThrottle(trialThrottleCommand()+(up?1:-1)*.35*dt);}
 function trialMainOutput(unit=trialSystemsUnit()){
  const p=unit?.propulsion;if(!(p?.actualInputW>0)||!(trialPropulsionMotion(unit).acc>0))return 0;
- return C.clamp(p.outputRatio||0,0,1)*C.clamp(trial.mainThrustShare??1,0,1);
+ return C.propulsionOutputShare(unit)*C.clamp(trial.mainThrustShare??1,0,1);/* 2026-12-07 a stowed ship's share of its full acceleration (user「加速してるが推力ゼロ扱い」) */
 }
 function trialPropulsionWarning(){
  const unit=trialSystemsUnit();if(unit?.ht?.online===false)return '熱停止中：冷却・復旧を待っています';
@@ -9402,7 +9424,7 @@ function trialHudUpdate(full){
  const gn=q('guns'),gs=q('gunstat');if(gn&&gs){
   // Each figure carries a full and a short label; the layout picks which shows.
   const it=(cls,l,sh,v)=>`<span class="${cls}"><em class="l">${l}</em><em class="s">${sh}</em> ${v}</span>`,eCls=ef<.25?'ng':ef<.6?'wait':'ok',lCls=load>=1.15?'ng':load>=.95?'wait':'ok';
-  const html=(ts.length?it('ok','● 射撃可','射撃可',fireable)+it('wait','● 装填・旋回','装填',Math.max(0,ready-loaded+turning-nochg))+(starved?it('wait','● 充電待ち','充電',starved):'')+it('ng','● 遮蔽・射界外','射界外',blocked+out)+(nochg?it('ng','● 充電装置なし','充電なし',nochg):''):'<span class="ng">主砲なし</span>')+(pdl.length?(C.automaticPointDefenseEnabled(trialSystemsUnit())===false?it('wait','● 点防御（自動迎撃 OFF・待機）','点防御','OFF')/* 2026-12-07 Q-3: OFF, the point defence stands idle (high-effort review of J12-a: it showed ready) */:it(pdOn?'wait':'ok','● 点防御','点防御',pdOn?`射撃 ${pdFire}/${pdl.length}`:pdl.length)):'')+it(eCls,'⚡ 兵装エネルギー','⚡',Math.round(ef*100)+'%')+trialCraftSystemsHTML();
+  const html=(ts.length?it('ok','● 射撃可','射撃可',fireable)+it('wait','● 装填・旋回','装填',Math.max(0,ready-loaded+turning-nochg))+(starved?it('wait','● 充電待ち','充電',starved):'')+it('ng','● 遮蔽・射界外','射界外',blocked+out)+(nochg?it('ng','● 充電装置なし','充電なし',nochg):''):'<span class="ng">主砲なし</span>')+(pdl.length?(C.automaticPointDefenseEnabled(trialSystemsUnit())===false?it('wait','● 点防御（自動迎撃 OFF・待機）','点防御','OFF')/* 2026-12-07 Q-3: OFF, the point defence stands idle (high-effort review of J12-a: it showed ready) */:it(pdOn?'wait':'ok','● 点防御','点防御',pdOn?`射撃 ${pdFire}/${pdl.length}`:pdl.length)):'')+it(eCls,'⚡ 兵装エネルギー','⚡',Math.round(ef*100)+'%')+trialCraftSystemsHTML()+trialFuelHTML();
   const grew=gs._sourceHTML?.length!==html.length;setHTML(gs,html);const gm=q('gunmode'),M=GUN_MODES[trial.gunMode||'free'],gl=`<em class="l">主砲 ${M.name}</em><em class="s">${M.short}</em>`;if(gm)setHTML(gm,gl);gm?.classList.toggle('on',(trial.gunMode||'free')!=='free');const vb=q('volley'),vs=trial.volley==='salvo',vl=`<em class="l">${vs?'斉射':'連続射撃'}</em><em class="s">${vs?'斉射':'連続'}</em>`;if(vb)setHTML(vb,vl);vb?.classList.toggle('on',vs);
   // v21.1 Escorts' behaviour (shown in a battle with escorts of ours).
   const eb=q('escort'),B=trial.battle,hasEsc=!!(B&&!trial.rts&&B.me&&B.b.units.some(u=>!u.manual&&u.team===B.me.team&&!u.dead&&!u.absent));if(eb){if(eb.hidden===hasEsc)eb.hidden=!hasEsc;const ef=!!trial.escortFree,el=`<em class="l">随伴艦 ${ef?'自由攻撃':'護衛'}</em><em class="s">${ef?'攻撃':'護衛'}</em>`;setHTML(eb,el);eb.classList.toggle('on',!ef);}
@@ -11446,16 +11468,22 @@ function bindPlanCuts(){
  $('#panel').addEventListener('change',e=>{const t=e.target,id=t.dataset.plancut,k=t.dataset.cutprop;if(!id||!['from','to','innerFrom','innerTo','remainingWidth'].includes(k)||t.value===''||!Number.isFinite(+t.value))return;const v=+t.value/100;if(id==='new'){st.planCut[k]=v;C.normalizePlanCut(st.planCut);}else{const c=hullEditorShip().cuts.find(c=>c.id===+id&&c.type==='planTrapezoid');if(c)mutate('台形切削の形を変更',()=>{c[k]=v;C.normalizePlanCut(c);},'hull');}renderPanel();});
 }
 
-st.alignment='none';st.showHabitation=false;
+st.alignment='none';
 function alignmentControls(selected=false){return `<div class="pgroup"><h4>${selected?'中心線・中心面へ整列':'配置位置を揃える'}</h4>${seg(selected?'alignselected':'placementalign',Object.entries(C.ALIGNMENTS).filter(([k])=>!selected||k!=='none'),selected?'':st.alignment)}<p class="note">基準は基本船体の寸法。中心線は上下中心面と左右中心面の交線です。${selected?'左右対を中心線へ移すと1個にまとめます。':'選択した座標だけ固定し、残りはタップした位置に合わせます。'}</p></div>`;}
 function replacementControls(p){const keys=C.replacementOptions(p);return keys.length?`<div class="pgroup"><h4>同じ形状の設備へ交換</h4><label>交換先<select data-replacement>${keys.map(k=>`<option value="${k}" ${k===p.k?'selected':''}>${esc(C.PARTS[k].name)}</option>`).join('')}</select></label><p class="note">位置・寸法・輪郭を維持して用途を交換します。${C.isReactor(p)?'反応炉の発電出力は、実体積と出力密度で決まります。':'性能は交換先の設備と寸法に従います。'}格納庫を別用途にすると、付随する開口も撤去します。元に戻す操作に対応。</p></div>`:'';}
 function commandControls(f){const p=editorCommandCompartments().find(p=>p.windowId===f.id),inf=S?.commandInfo?.[f.id];return `<div class="pgroup blueprint-card" id="command-editor"><h4>${esc(C.COMMAND_ROLES[C.FITS[f.k].role])}区画</h4><label><input type="checkbox" data-command-enabled ${f.commandEnabled!==false?'checked':''}> ポッドの背後に指揮区画を確保</label><div class="sliders">${slider('commandDepth','壁から船内への奥行き',f.commandDepth??12,2,200,1,fmtM(f.commandDepth??12))}${slider('commandHeight','指揮室の高さ',f.commandHeight??Math.max(8,(f.height||4)+3),2,80,1,fmtM(f.commandHeight??Math.max(8,(f.height||4)+3)))}</div><p>占有 ${ja(p?C.partVolume(p):0)} m³ · 稼働 ${fPct(inf?.ratio||0)}</p><p class="note">幅はポッドの直径に連動。外殻内に切取り、機関・主砲充電装置との干渉も点検します。指揮能力はこの区画の有効容積に応じます。</p><button class="btn" data-command-view="${f.id}">指揮区画を透視</button>${f.host?`<button class="btn" data-layout-part="${f.host}">艦橋の構造を編集</button>`:''}</div>`;}
 function derivedRoomsHTML(host){const commands=editorCommandCompartments().filter(p=>host==null||p.host===host);return `<div class="pgroup"><h4>艦橋に付随する指揮区画</h4>${commands.map(p=>`<button class="engine-row" data-command-view="${p.windowId}"><span>${esc(p.label)} #${p.windowId}</span><b>${ja(C.partVolume(p))} m³</b></button>`).join('')||'<p class="note">指揮所は「艦橋」の部品一覧から艦内に置けます。艦橋本体には、外形の中に指揮所が入っています。</p>'}</div>`;}
 function feedSrc(fd,short=false){const c=fd?.[2]||0;return c>.999?(short?'セル':'パワーセルから'):c<.001?(short?'炉':'炉から'):(short?'セル+炉':`セル ${Math.round(c*100)}%・炉 ${Math.round((1-c)*100)}% · 平均`);}
 function feedTop(n=5){const info=S?.feedInfo||{};return Object.entries(info).map(([id,fd])=>({f:ship.fits.find(f=>f.id===+id),fd,l:fd[1]})).filter(r=>r.f&&r.l>0).sort((a,b)=>b.l-a.l).slice(0,n);}
-function habitationHTML(){const K=S?.personVolume||0,F=S?.autoHabitationVolume||0,H=S?.habitableVolume??F,top=feedTop(5),short=(S?.habit??1)<1;
- const rows=[['居住に使える空き容積',ja(H)+' m³'],['1名あたり',`${ja(K)} m³（居住 ${num(C.CREW_LIVING_M3)}＋共用部 ${ja(Math.max(0,K-C.CREW_LIVING_M3))}）`],['乗艦可能',num(S?.personCapacity||0)+' 名']];
- return `<div class="pgroup blueprint-card" id="habitation-editor"><h4>空き容積と乗員</h4><dl class="engineering-stats">${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p>定員 ${num(S?.crew||0)} 名 · 乗艦 ${num(S?.crewAboard??S?.crew??0)} 名${short?` <span class="neg">（${num((S?.crew||0)-(S?.crewAboard||0))} 名不足）</span>`:''} · 兵員枠 ${num(S?.troopCapacity||0)} 名</p><h4>武装への給電</h4><p>武装 ${num(S?.feedCount||0)} 基 · 要求電力 ${fW(S?.feedDemand||0)} · 平均給電距離 ${fLen(S?.feedLength||0)}</p><p class="note">反応炉から武装までの距離で送電損失と発熱を計算します。</p>${top.length?`<div class="feed-top">${top.map(r=>`<button class="engine-row" data-layout-fit="${r.f.id}"><span>${esc(C.FITS[r.f.k].name)} #${r.f.id}</span><b>${feedSrc(r.fd,true)} · ${fLen(r.l)}</b></button>`).join('')}</div>`:''}<p class="note">機器や格納庫などの区画を除いた空き容積を、乗員・兵員の居住と共用部に使います。</p><button class="btn" data-habitation-view>${st.showHabitation?'空き容積の表示を隠す':'空き容積を透視'}</button><p class="note">緑の点は、居住に使える空き容積の近似範囲です。</p></div>`;
+// 2026-12-07 (user「乗員は乗員区画に入るのでこの表示、計算機能はおかしいのでは」): people live in the crew zones (Core layoutStats:
+// S.habitableVolume is the crew zones' free space less the conduits' share), not in the free volume left by the parts. This card said so and
+// showed every free cell as living space (the green points, 「空き容積を透視」); it now speaks of the crew zones, and the free-volume points are
+// gone (the zones themselves are drawn in the see-through view). Then (user「乗員区画、要員区画以外では乗員数をカウントしないように」, asked:
+// 「定数は操作要員、乗員数は乗員区画＋座席でそれ以外の場所で乗員はカウントしない。戦闘は各区画に必要乗員が散らばる」) the crew aboard are the
+// crew zones' and the seats' (要員区画（座席）) only; the old living-quarters part houses nobody.
+function habitationHTML(){const K=S?.personVolume||0,F=S?.autoHabitationVolume||0,H=S?.habitableVolume??F,top=feedTop(5),short=(S?.habit??1)<1,seats=S?.seats||0,living=K>0?Math.floor(H/K):0,noRoom=S&&!((S.zones?.total?.crew||0)>0)&&!seats;
+ const rows=[['乗員区画の容積（給電路を除く）',ja(H)+' m³'],['1名あたり',`${ja(K)} m³（部屋 ${num(C.CREW_LIVING_M3,1)}＋廊下 ${num(Math.max(0,K-C.CREW_LIVING_M3),1)}）`],['乗員の数（乗員区画＋座席）',`${num(S?.crewCapacity??(living+seats))} 名<small>乗員区画 ${num(living)} 名・座席 ${num(seats)} 席</small>`]];
+ return `<div class="pgroup blueprint-card" id="habitation-editor"><h4>乗員区画と乗員</h4><dl class="engineering-stats">${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p>定員（操作要員） ${num(S?.crew||0)} 名 · 乗艦 ${num(S?.crewAboard??S?.crew??0)} 名${short?` <span class="neg">（${num((S?.crew||0)-(S?.crewAboard||0))} 名不足）</span>`:''} · 兵員枠 ${num(S?.troopCapacity||0)} 名</p><h4>武装への給電</h4><p>武装 ${num(S?.feedCount||0)} 基 · 要求電力 ${fW(S?.feedDemand||0)} · 平均給電距離 ${fLen(S?.feedLength||0)}</p><p class="note">反応炉から武装までの距離で送電損失と発熱を計算します。</p>${top.length?`<div class="feed-top">${top.map(r=>`<button class="engine-row" data-layout-fit="${r.f.id}"><span>${esc(C.FITS[r.f.k].name)} #${r.f.id}</span><b>${feedSrc(r.fd,true)} · ${fLen(r.l)}</b></button>`).join('')}</div>`:''}${noRoom?'<p class="neg" data-no-crew-zone>乗員区画も座席もありません。区画割で区画を乗員区画にするか、座席を置いてください。</p>':''}<p class="note">乗員は、乗員区画と座席（要員区画）にだけ乗ります。ほかの区画や部品では乗員を数えません。給電路が通る分は除きます。乗員区画に置いた部品は働きません（砲の基部などが入り込んだ分は除きます）。乗員区画は、5×5×3 m の部屋（1 部屋 2 名）と、部屋どうしをつなぐ廊下として数えます。</p><p class="note">定員は、部品を動かす操作要員の数です。戦闘では、操作要員は各区画に散らばっています。兵員は、乗員区画の残りと兵員室に乗ります。</p></div>`;
 }
 function compartmentWeaponsPanel(){
  const tab=st.tab;st.tab='arm';baseRenderPanel();referencePanel($('#panel'));st.tab=tab;
@@ -11470,11 +11498,11 @@ function layoutPanel(panel){
  if(p&&st.sel.list==='parts'&&['mod','bridge'].includes(st.tab))panel.insertAdjacentHTML('beforeend',alignmentControls(true)+replacementControls(p)+(C.isStructuralPart(p)?derivedRoomsHTML(p.id):''));
  if(p&&st.sel.list==='fits'&&C.FITS[p.k].window&&st.tab==='bridge')panel.insertAdjacentHTML('beforeend',alignmentControls(true)+commandControls(p));
  if(st.tab==='systems')panel.insertAdjacentHTML('afterbegin',habitationHTML()+zonesHTML()+derivedRoomsHTML());
- if(st.tab==='mod'&&st.group==='command')panel.insertAdjacentHTML('beforeend',derivedRoomsHTML()+`<button class="btn" data-habitation-menu>空き容積と乗員</button>`);
+ if(st.tab==='mod'&&st.group==='command')panel.insertAdjacentHTML('beforeend',derivedRoomsHTML()+`<button class="btn" data-habitation-menu>乗員区画と乗員</button>`);
 }
 function inspectionHTML(w){
  const links=(w.targets||[]).map(t=>{if(t.list==='parts'&&t.id<0&&!ship.parts.some(p=>p.id===t.id)){const p=enginePickParts().find(p=>p.id===t.id&&(p.transmission||p.drivetrain));if(p)return{routeId:p.routeId,drivetrain:!!p.drivetrain};}return t;}).filter(t=>t.routeId||t.list||t.part||t.patch||t.tab&&t.tab!=='systems');
- const button=t=>{const obj=t.list&&ship[t.list]?.find(p=>p.id===t.id),name=t.routeId?t.drivetrain?'機関動力伝達路':'推進配電路':obj?t.list==='parts'?C.partLabel(obj):t.list==='fits'?C.FITS[obj.k].name:'ハッチ':t.part?C.PARTS[t.part]?.name:t.patch?'外面':(t.tab==='arm'?'武装':TAB_NAMES[t.tab])||'編集',verb=t.routeId?'を表示 →':t.part&&!obj?'を配置 →':'を編集 →';return `<button class="btn sm ghost" data-inspect-target="${esc(JSON.stringify(t))}">${esc(name)}${obj?' #'+obj.id:''}${verb}</button>`;};
+ const button=t=>{const obj=t.list&&ship[t.list]?.find(p=>p.id===t.id),name=t.routeId?t.drivetrain?'機関動力伝達路':'推進配電路':obj?t.list==='parts'?C.partLabel(obj):t.list==='fits'?C.FITS[obj.k].name:'ハッチ':t.part?C.PARTS[t.part]?.name:t.patch?'外面':(t.tab==='arm'?'武装':t.tab==='zones'?'区画割':TAB_NAMES[t.tab])||'編集',verb=t.routeId?'を表示 →':t.part&&!obj?'を配置 →':'を編集 →';return `<button class="btn sm ghost" data-inspect-target="${esc(JSON.stringify(t))}">${esc(name)}${obj?' #'+obj.id:''}${verb}</button>`;};
  return `<li class="w-${w.lv}"><span>${esc(w.text)}</span><div class="inspection-links">${links.slice(0,3).map(button).join('')}</div>${links.length>3?`<details><summary>ほか ${links.length-3} 件の対象</summary><div class="inspection-links">${links.slice(3).map(button).join('')}</div></details>`:''}</li>`;
 }
 
@@ -11484,7 +11512,7 @@ function openLayoutTarget(t){
  if(t.patch){const patch=C.surfacePatches(ship).find(p=>p.id===t.patch),host=patch&&ship.parts.find(p=>'p'+p.id===patch.host);if(host)openLayoutTarget({list:'parts',id:host.id});return;}
  if(t.routeId){const route=enginePickParts().find(p=>p.routeId===t.routeId&&!!p.drivetrain===!!t.drivetrain);if(route){designUIClose();selClear();st.view='xray';designUI.info={source:ship,part:route};designUIPanel();syncHud();if(view){view.cam.target=C.add(route.c,view.off);view.cam.r=Math.max(30,C.partDims(route).r*6);}refreshOverlay();requestDraw();}return;}
  if(t.part&&!t.list){if(!designEntityEditable('parts',{k:t.part})){designSpaceNotice();return;}designUIOpen('new');palettePick('part',t.part);return;}
- if(!t.list){if(t.tab==='systems'||t.tab==='spec'){designUIOpen('performance');return;}if(['hull','armor','carve'].includes(t.tab)){const selected=selItem();if(st.sel?.list==='parts'&&designEntityEditable('parts',selected)){designUIOpen('edit');if(t.tab!=='hull')designUIContextOpen(t.tab);}else toast('修正する構造物を選択してください。');return;}if(t.tab==='arm'){designUIOpen('new');designUI.category='weapon';const first=designUICatalog()[0];if(first)palettePick(first.type,first.key);return;}}
+ if(!t.list){if(t.tab==='zones'){designUIOpen('zones');return;}/* 2026-12-07 the habitation warning opens the zone editor (the crew live in the crew zones and the seats) */if(t.tab==='systems'||t.tab==='spec'){designUIOpen('performance');return;}if(['hull','armor','carve'].includes(t.tab)){const selected=selItem();if(st.sel?.list==='parts'&&designEntityEditable('parts',selected)){designUIOpen('edit');if(t.tab!=='hull')designUIContextOpen(t.tab);}else toast('修正する構造物を選択してください。');return;}if(t.tab==='arm'){designUIOpen('new');designUI.category='weapon';const first=designUICatalog()[0];if(first)palettePick(first.type,first.key);return;}}
  const target=t.list&&ship[t.list]?.find(p=>p.id===t.id);if(target&&['parts','fits'].includes(t.list)&&!designEntityEditable(t.list,target)){designSpaceNotice();return;}
  const aggregate=t.list==='fits'&&ship.fits.find(f=>f.id===t.id&&C.isTrenchBatteryGroup?.(f));if(aggregate){trenchArmamentOpen(aggregate);return;}
  st.dockCollapsed=false;$('#dock').classList.remove('collapsed');st.sel=null;st.equipmentId=null;st.hatchA=null;
@@ -11530,7 +11558,7 @@ function zonePos(v){return (Math.round(v*100)/100).toLocaleString('ja-JP')+' m';
 // 2026-12-05 the interior's placed list also shows the zones the free interior is cut into; a row opens the zone editor on it.
 function zoneListHTML(){
  const R=zoneReportNow();if(!R||!R.zones.length)return '';const css=k=>`rgb(${C.ZONE_KINDS[k].color.join(',')})`;
- return `<div class="pgroup" id="zone-list"><h4>区画</h4>${R.zones.map(z=>`<button type="button" class="ed-row ed-item" style="--lv:0" data-design-open="zones" data-zone-leaf="${z.id}"><i class="sw" style="background:${css(z.kind)}"></i><span class="ed-n">${esc(T(z.name))} ${z.id}</span><small>${ja(z.volume)} m³</small></button>`).join('')}<p class="note">区画は部品ではなく、船内の空きを割ったものです。押すと区画割が開きます。</p><p class="note">部品は乗員区画に置きます。ほかの区画は区画が優先で、そこに置いた部品は働きません（砲の基部は入り込めます）。</p></div>`;
+ return `<div class="pgroup" id="zone-list"><h4>区画</h4>${R.zones.map(z=>`<button type="button" class="ed-row ed-item" style="--lv:0" data-design-open="zones" data-zone-leaf="${z.id}"><i class="sw" style="background:${css(z.kind)}"></i><span class="ed-n">${esc(T(z.name))} ${z.id}</span><small>${ja(z.volume)} m³</small></button>`).join('')}<p class="note">区画は部品ではなく、船内の空きを割ったものです。押すと区画割が開きます。</p><p class="note">部品は空き区画に置きます。乗員区画・格納区画・貯蔵区画は区画が優先で、そこに置いた部品は働きません（砲の基部は入り込めます）。</p></div>`;
 }
 function zonesHTML(){
  const R=zoneReportNow();if(!R)return '';
@@ -11539,7 +11567,7 @@ function zonesHTML(){
  const zrow=z=>`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>区画 ${z.id}</span><b>${ja(z.volume)} m³</b></button><select data-zone-kind="${z.id}" aria-label="区画 ${z.id} の種類">${kinds.map(([k,v])=>`<option value="${k}"${k===z.kind?' selected':''}>${v.name}</option>`).join('')}</select><span class="zone-split">${ZONE_AXES.map((n,a)=>`<button type="button" class="btn" data-zone-split="${z.id}:${a}">${n}に割る</button>`).join('')}</span></div>`;
  const crow=c=>{const [lo,hi]=c.range;return `<div class="zone-cut${st.zone.cut===c.id?' on':''}"><button type="button" class="zone-pick" data-zone-cut-pick="${c.id}"><span>仕切り ${c.id}（${ZONE_AXES[c.axis]}）</span><b data-zone-cut-label="${c.id}">${zonePos(c.at)}</b></button><input type="range" data-zone-cut="${c.id}" min="${lo}" max="${hi}" step="any" value="${c.at}" aria-label="仕切り ${c.id} の位置"${hi>lo?'':' disabled'}><button type="button" class="btn" data-zone-merge="${c.id}">仕切りを外す</button></div>`;};
  const totals=kinds.map(([k,v])=>`<div><dt><i class="zone-dot" style="background:${css(k)}"></i>${v.name}</dt><dd>${ja(R.total[k]||0)} m³</dd></div>`).join('');
- return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4><p class="note">部品を除いた船内の空きを仕切りで割り、割った区画ごとに種類を決めます。割らなければ全部が空き区画です。部品は空き区画と乗員区画に置きます。空き区画の残りは何にも使いません。乗員は乗員区画と居住設備に住みます。乗員区画に置いた部品は、その分だけ乗員区画を減らします。貯蔵区画と格納区画は部品より優先で、そこへ置いた部品は働きません。</p><dl class="engineering-stats">${totals}</dl><button class="btn" data-zone-view>${st.zone.show?'区画割の表示を隠す':'区画割を透視'}</button><h4>区画</h4><div class="zone-list">${R.zones.map(zrow).join('')}</div>${R.cuts.length?`<h4>仕切り</h4><div class="zone-list">${R.cuts.map(crow).join('')}</div><p class="note">バーを動かすか、仕切りを選んで 3D 画面でドラッグすると位置が変わります。</p>`:''}<p class="note">格納区画は、出入口のある格納庫に接していると艦載機が出入りできます。貯蔵区画は貨物を積みます。熱を電力に変えるのは熱エネルギー変換装置の部品です。レーザーガスとハイパーマターはタンクの部品に積みます。</p></div>`;
+ return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4><p class="note">部品を除いた船内の空きを仕切りで割り、割った区画ごとに種類を決めます。割らなければ全部が空き区画です。部品は空き区画に置きます。空き区画の残りは何にも使いません。乗員は乗員区画と座席に乗ります。乗員区画・格納区画・貯蔵区画は部品より優先で、そこへ置いた部品は働きません（砲の基部は入り込めます）。</p><dl class="engineering-stats">${totals}</dl><button class="btn" data-zone-view>${st.zone.show?'区画割の表示を隠す':'区画割を透視'}</button><h4>区画</h4><div class="zone-list">${R.zones.map(zrow).join('')}</div>${R.cuts.length?`<h4>仕切り</h4><div class="zone-list">${R.cuts.map(crow).join('')}</div><p class="note">バーを動かすか、仕切りを選んで 3D 画面でドラッグすると位置が変わります。</p>`:''}<p class="note">格納区画は、出入口のある格納庫に接していると艦載機が出入りできます。貯蔵区画は貨物を積みます。熱を電力に変えるのは熱エネルギー変換装置の部品です。レーザーガスとハイパーマターはタンクの部品に積みます。</p></div>`;
 }
 function zoneOverlayLines(){
  const ls=Gfx.lineSet();if(!zoneActive())return ls.out();const R=zoneReportNow();if(!R)return ls.out();
@@ -11621,7 +11649,6 @@ function bindLayout(){
   if(d.placementalign){st.alignment=d.placementalign;renderPanel();return;}
   if(d.alignselected&&st.sel?.list==='fits'){const f=selItem();if(f){mutate('中心線・中心面へ整列',()=>{const q=C.alignedPosition(ship,f.p,d.alignselected),n=f.n||C.AXES[f.a];for(let a=0;a<3;a++)if(Math.abs(n[a])>.7)q[a]=f.p[a];moveFitTo(f,q,n);const tw=f.tw!=null?ship.fits.find(g=>g.id===f.tw):null;if(tw&&Math.abs(f.p[2])<=C.FITS[f.k].r){C.removeItem(ship,'fits',tw.id,false);delete f.tw;}},'fits');}renderPanel();return;}
   if(d.alignselected){const p=selItem();if(p&&st.sel.list==='parts')mutate('中心線・中心面へ整列',()=>C.alignPart(ship,p,d.alignselected,st.mirror),'all');renderPanel();return;}
-  if('habitationView'in d){st.showHabitation=!st.showHabitation;st.view='xray';touch('view');syncHud();renderPanel();requestDraw();}
  };
  $('#panel').addEventListener('click',click);$('#specSide').addEventListener('click',click);
  $('#panel').addEventListener('change',e=>{const t=e.target;

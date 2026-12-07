@@ -32,7 +32,7 @@ run(`const C=Core,R=Rts,esc=s=>String(s),num=s=>String(s),fCr=s=>s+' cr',fW=s=>s
   const trial={},notices=[],toast=s=>notices.push(s);
   let ship;
   function fixture(suit=false){
-    ship=C.newShip({L:20,W:10,H:5});ship.zones={version:1,nextId:2,root:{id:1,kind:'crew'}}/* crewZone */;
+    ship=C.newShip({L:20,W:10,H:5});/* 2026-12-07 fixture changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the whole interior was one crew zone, which now holds the seats and the hyperdrive out of use; the crew zones are now the space above the seats and the rear below them (about 146 m³, 3 crew), and the parts stand in an empty zone. No expectation changed. */const z=C.zoneSplit(ship,1,1,2.65),r=C.zoneSplit(ship,z.ids[0],0,9.6);C.zoneSetKind(ship,z.ids[1],'crew');C.zoneSetKind(ship,r.ids[1],'crew');
     // v24 One fixed seat per crew member.
     ship.parts.push(...[8.9,7.8,6.7].map((x,i)=>({id:i?10+i:1,k:'cockpit',d:.97,room:[1.1,.7,1.2],c:[x,2,0],seats:1,suit})),{id:2,k:'hyper',d:.1,c:[4,2,0]});ship.nextId=20;
     ship.fits.push({id:3,k:'claser',scale:1,p:[18,4,0],a:2,base:0,ped:0});

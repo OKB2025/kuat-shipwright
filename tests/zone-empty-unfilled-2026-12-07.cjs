@@ -1,6 +1,9 @@
 // 2026-12-07 (user「空き区画に白色の区画が満たされるのはおかしい。」): in the see-through view every zone was drawn as a solid; the empty
 // zone (空き区画, whitish grey) went into the faint crew mesh, so an undivided design showed its whole interior filled white. An empty
 // zone is no zone in use: Gfx.meshZones leaves it out. Only the one being edited in the zone editor is drawn (the 'pick' mesh), as before.
+// 2026-12-07 (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone now takes priority over
+// parts as storage and hangar do, and is drawn with them in the `other` mesh; the faint `crew` mesh holds nothing for the four kinds. The
+// expectations below changed from `crew` to `other` for the crew zone for that reason; that the empty zone is not drawn is unchanged.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
@@ -18,16 +21,16 @@ test('of a divided design, the crew and storage zones are drawn and the empty on
  assert.ok(C.zoneSetKind(s,a.ids[0],'crew').ok);assert.ok(C.zoneSetKind(s,b.ids[0],'storage').ok);
  const solids=C.zoneSolids(s),kinds=Object.fromEntries(solids.map(z=>[z.id,z.kind]));assert.deepEqual(Object.values(kinds).sort(),['crew','empty','storage']);
  const only=kind=>G.meshZones(solids.filter(z=>z.kind===kind),C.ZONE_KINDS,null),all=G.meshZones(solids,C.ZONE_KINDS,null);
- assert.ok(tris(only('crew').crew)>0,'the crew zone in the faint mesh');assert.ok(tris(only('storage').other)>0,'the storage zone in the stronger one');
+ assert.ok(tris(only('crew').other)>0,'the crew zone in the stronger mesh, with storage');assert.equal(tris(only('crew').crew),0);assert.ok(tris(only('storage').other)>0,'the storage zone in the stronger one');
  assert.equal(tris(only('empty').crew)+tris(only('empty').other)+tris(only('empty').pick),0,'the empty zone nowhere');
- assert.equal(tris(all.crew),tris(only('crew').crew),'the faint mesh holds the crew zone alone');assert.equal(tris(all.other),tris(only('storage').other));
+ assert.equal(tris(all.crew),0,'the faint mesh holds nothing');assert.equal(tris(all.other),tris(only('crew').other)+tris(only('storage').other));
  // The empty zone being edited is drawn, in the edited zone's mesh.
- const empty=solids.find(z=>z.kind==='empty'),picked=G.meshZones(solids,C.ZONE_KINDS,empty.id);assert.ok(tris(picked.pick)>0,'the empty zone being edited');assert.equal(tris(picked.crew),tris(only('crew').crew));
- // A crew zone being edited moves to that mesh, as before.
- const crew=solids.find(z=>z.kind==='crew'),pc=G.meshZones(solids,C.ZONE_KINDS,crew.id);assert.ok(tris(pc.pick)>0);assert.equal(tris(pc.crew),0);
+ const empty=solids.find(z=>z.kind==='empty'),picked=G.meshZones(solids,C.ZONE_KINDS,empty.id);assert.ok(tris(picked.pick)>0,'the empty zone being edited');assert.equal(tris(picked.other),tris(all.other));
+ // A crew zone being edited stays in the stronger mesh, as storage and hangar do.
+ const crew=solids.find(z=>z.kind==='crew'),pc=G.meshZones(solids,C.ZONE_KINDS,crew.id);assert.equal(tris(pc.other),tris(all.other));
 });
 
 test('the same holds for the zones brought onto the hull (the picture the editor shows)',()=>{
  const s=mk(),a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[0],'crew');const fitted=C.zoneSolidsFitted(s);assert.ok(fitted?.length===2&&fitted.every(z=>z.tris),'fitted');
- const g=G.meshZones(fitted,C.ZONE_KINDS,null),crewOnly=G.meshZones(fitted.filter(z=>z.kind==='crew'),C.ZONE_KINDS,null);assert.ok(tris(g.crew)>0);assert.equal(tris(g.crew),tris(crewOnly.crew),'the empty half is not drawn');
+ const g=G.meshZones(fitted,C.ZONE_KINDS,null),crewOnly=G.meshZones(fitted.filter(z=>z.kind==='crew'),C.ZONE_KINDS,null);assert.ok(tris(g.other)>0);assert.equal(tris(g.other),tris(crewOnly.other),'the empty half is not drawn');assert.equal(tris(g.crew),0);
 });

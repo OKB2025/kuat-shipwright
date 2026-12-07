@@ -1,0 +1,52 @@
+// 2026-12-07 (user「乗員は乗員区画に入るのでこの表示、計算機能はおかしいのでは」, the zone editor's lower card): since the zone model of
+// 2026-12-06 people live in the crew zones and the living quarters (Core layoutStats: S.habitableVolume is the crew zones' free space and the
+// quarters, less the conduits' share; an undivided design is one empty zone and houses nobody). The card under the zone editor still said
+// 「機器や格納庫などの区画を除いた空き容積を、乗員・兵員の居住と共用部に使います」, headed its figure 「居住に使える空き容積」 and offered
+// 「空き容積を透視」, green points over every free cell. The card now speaks of the crew zones, says so when there is none, and the free-volume
+// points are gone (the see-through view draws the zones themselves).
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error(){}},performance,navigator:{language:'en-US'}});
+for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js','js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+const run=code=>vm.runInContext(code,cx),C=run('Core'),G=run('Gfx'),read=f=>fs.readFileSync(path.join(root,f),'utf8'),app=read('js/app.js');
+const section=(start,end)=>{const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);return app.slice(a,b);};
+// The card, with the page's number formatting stubbed.
+run(`const C=Core,st={};let S=null,ship=null;const ja=v=>String(Math.round(v)),num=v=>String(v),fW=v=>v+' W',fLen=v=>v+' m',esc=s=>String(s);`+section('function feedSrc(','function habitationHTML(')+section('function habitationHTML(','function compartmentWeaponsPanel('));
+const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Crew zone fixture');s.parts=[];s.fits=[];s.nextId=1;return s;};
+const card=(s,S)=>{run('(a,b)=>{ship=a;S=b;}')(s,S);return run('habitationHTML()');};
+
+test('the living space is the crew zones\' (an undivided design houses nobody)',()=>{
+ const none=mk(),S0=C.computeStats(none);assert.equal(S0.zones.total.crew,0);assert.equal(S0.habitableVolume,0,'one empty zone: no living space');assert.equal(S0.personCapacity,0);
+ const s=mk(),a=C.zoneSplit(s,1,0,150);assert.ok(a.ok);assert.ok(C.zoneSetKind(s,a.ids[0],'crew').ok);const S=C.computeStats(s);
+ assert.ok(S.zones.total.crew>0&&S.zones.total.empty>0);assert.equal(S.feedVolume,0,'no conduits on this hull');
+ assert.ok(Math.abs(S.habitableVolume-S.zones.total.crew)<=S.zones.total.crew*1e-9,`the crew zone is the living space: ${S.habitableVolume} vs ${S.zones.total.crew}`);
+ assert.ok(S.habitableVolume<S.interiorVolume,'not the whole free interior');assert.equal(S.personCapacity,Math.floor(S.habitableVolume/S.personVolume));
+});
+
+test('the card speaks of the crew zones, and says so when there is none',()=>{
+ const none=mk(),S0=C.computeStats(none),h0=card(none,S0);
+ assert.match(h0,/<h4>乗員区画と乗員<\/h4>/);assert.match(h0,/<dt>乗員区画の容積（給電路を除く）<\/dt><dd>0 m³<\/dd>/);assert.match(h0,/<dt>乗員の数（乗員区画＋座席）<\/dt><dd>0 名<small>乗員区画 0 名・座席 0 席<\/small><\/dd>/);
+ assert.match(h0,/data-no-crew-zone>乗員区画も座席もありません。/);assert.match(h0,/乗員は、乗員区画と座席（要員区画）にだけ乗ります。ほかの区画や部品では乗員を数えません。/);assert.ok(S0.crew>0,'the hull\'s own stations need operators');assert.match(h0,new RegExp(`定員（操作要員） ${S0.crew} 名`));assert.match(h0,/定員は、部品を動かす操作要員の数です。戦闘では、操作要員は各区画に散らばっています。/);
+ const s=mk(),a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[0],'crew');const S=C.computeStats(s),h=card(s,S);
+ assert.match(h,new RegExp(`<dt>乗員区画の容積（給電路を除く）</dt><dd>${Math.round(S.habitableVolume)} m³</dd>`));assert.match(h,new RegExp(`<dt>乗員の数（乗員区画＋座席）</dt><dd>${S.crewCapacity} 名<small>乗員区画 ${Math.floor(S.habitableVolume/S.personVolume)} 名・座席 0 席</small></dd>`));assert.doesNotMatch(h,/data-no-crew-zone/);
+ for(const html of [h0,h]){assert.doesNotMatch(html,/空き容積/,'no free-volume wording');assert.doesNotMatch(html,/data-habitation-view/,'no free-volume X-ray button');assert.doesNotMatch(html,/緑の点/);}
+});
+
+test('the free-volume X-ray is gone from the page, the worker and the renderer',()=>{
+ assert.doesNotMatch(app,/showHabitation|habitationView|data-habitation-view|'空き容積を透視'|'空き容積の表示を隠す'/);assert.match(app,/data-habitation-menu>乗員区画と乗員</);
+ assert.match(app,/view: \{coded: st\.coded, deferSurfaces: true, structureFirst: true\}/);
+ const engine=read('js/engine.js');assert.doesNotMatch(engine,/view\.habitation|habitation: false/);assert.doesNotMatch(read('js/gfx.js'),/opt\.habitation&&/);
+ // Asked for anyway, the renderer adds nothing to the interior.
+ const s=mk(),a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[0],'crew');s.parts=[{id:1,k:'gen',c:[150,0,0],d:10}];s.nextId=2;C.computeStats(s);
+ const plain=G.meshParts(s,{coded:false}),asked=G.meshParts(s,{coded:false,habitation:true});assert.equal(asked.g.interior.ni,plain.g.interior.ni);
+});
+
+test('the card reads in English',()=>{
+ const t=s=>run('KSI18n').t(s);
+ assert.equal(t('乗員区画と乗員'),'Crew Zones and Crew');assert.equal(t('乗員区画の容積（給電路を除く）'),'Crew Zone Volume (less Power Conduits)');assert.equal(t('乗員の数（乗員区画＋座席）'),'Crew Aboard (Crew Zones + Seats)');
+ assert.match(t('乗員区画も座席もありません。区画割で区画を乗員区画にするか、座席を置いてください。'),/^There is no crew zone and no seat/);
+ // 2026-12-07 the note's Japanese text changed with the crew-zone priority (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。…」):
+ // a part in a crew zone no longer takes its room out, it is out of use. The English pattern is unchanged.
+ // The note's wording follows the room rule and the crew-zones-and-seats rule of tests/crew-room-rule-2026-12-07.cjs, in the same change.
+ assert.match(t('乗員は、乗員区画と座席（要員区画）にだけ乗ります。ほかの区画や部品では乗員を数えません。給電路が通る分は除きます。乗員区画に置いた部品は働きません（砲の基部などが入り込んだ分は除きます）。乗員区画は、5×5×3 m の部屋（1 部屋 2 名）と、部屋どうしをつなぐ廊下として数えます。'),/^The crew ride only in crew zones and seats.* rooms of 5 × 5 × 3 m \(2 people each\)/);
+ assert.match(t('定員は、部品を動かす操作要員の数です。戦闘では、操作要員は各区画に散らばっています。兵員は、乗員区画の残りと兵員室に乗ります。'),/^The required crew are the operators/);
+});

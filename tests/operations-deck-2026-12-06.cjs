@@ -30,7 +30,11 @@ const carrier=(deckX=300)=>{const s=C.newShip({L:600,W:200,H:120},'Deck and hang
  /* 2026-12-06 new zone model: the undivided side is an empty zone now, with no living space. The rest of the interior is made a crew
     zone so the carrier keeps the living space it had before (the launch rule is what is tested). The first reason given here, that the
     crew would be 0 and the deck would not launch, no longer holds since the battle crew is the needed crew (physics review). */
- assert.ok(C.zoneSetKind(s,1,'crew').ok);return {s,p};};
+ assert.ok(C.zoneSetKind(s,1,'crew').ok);
+ /* 2026-12-07 fixture changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone now holds the
+    parts placed in it out of use, the deck too, so it ends 55 m short of the deck's centre and the deck stands in an empty zone (or the hangar zone). No expectation changed. */
+ {const r=C.zoneSplit(s,1,0,deckX-55);assert.ok(r.ok,r.error);assert.ok(C.zoneSetKind(s,r.ids[1],'empty').ok);}
+ return {s,p};};
 test('craft are stored in the hangar zones only: the deck itself has no capacity',()=>{
  const {s,p}=carrier();assert.equal(C.hangarCapacity(p),0,'the operations deck stores nothing');const rooms=C.zoneRooms(s).filter(r=>r.k==='hangar');assert.equal(rooms.length,1);assert.ok(C.hangarCapacity(rooms[0])>10);
  const S=C.computeStats(s);assert.ok(Math.abs(S.aviation.rawCapacity-C.hangarCapacity(rooms[0]))<1e-6,'the ship\'s capacity is the zone\'s');
@@ -88,10 +92,14 @@ test('a turned deck\'s floor is its own length by width; whole rows are not cut 
  const one=mk([240,120,40]).p;one.surfaceNormal=[Math.sin(Math.PI/180),Math.cos(Math.PI/180),0];one.yaw=45;assert.equal(C.deckFloor(one).area,28800);assert.equal(C.deckWaiting(one,[7.24,6.4,8.82]),364);
  assert.equal(C.deckWaiting(mk([22,22,20]).p,[10,10,3]),4,'10×10 m craft with the 2 m gap on 22×22 m: two rows of two');
 });
-test('crew quarters laid against the deck inside the hangar zone are not contact with the zone',()=>{
- /* most parts laid in a zone give their place to it (zoneHeld); a habitat does not (zoneYields), so its cells are filled. Physics review 2026-12-06: zoneAt answered for filled cells too. */
- const free=carrier(380),a=(C.computeStats(free.s),C.deckContact(free.s,free.p)),full=carrier(380);C.placePart(full.s,'habitat',[380,full.p.c[1]+6+16,0],30,{room:[90,50,28]},false);assert.ok(full.s.parts.some(q=>q.k==='habitat'));
- const S=C.computeStats(full.s),b=C.deckContact(full.s,full.p);assert.ok(b<a-3000&&b>0,'the top under the quarters no longer counts: '+b+' against '+a);assert.ok(Math.abs(S.deckContactArea-b)<1e-6);
+test('living quarters laid against the deck inside the hangar zone are out of use and leave the contact as it was',()=>{
+ /* 2026-12-07 expectation changed. It was: quarters laid against the deck inside the hangar zone are not contact with the zone (they stayed
+    living space, so their cells were not the zone's; physics review 2026-12-06: zoneAt answered for filled cells too). Since the user's
+    「定数は操作要員、乗員数は乗員区画＋座席でそれ以外の場所で乗員はカウントしない」 a living-quarters part houses nobody and gives way to the
+    zone as any part does, so the zone keeps its cells and the deck's top under them still counts. */
+ const free=carrier(380),a=(C.computeStats(free.s),C.deckContact(free.s,free.p)),full=carrier(380);C.placePart(full.s,'habitat',[380,full.p.c[1]+6+16,0],30,{room:[90,50,28]},false);const q=full.s.parts.find(x=>x.k==='habitat');assert.ok(q);
+ const S=C.computeStats(full.s),b=C.deckContact(full.s,full.p);assert.ok(Math.abs(b-a)<1e-6*a,'the top under the quarters still counts: '+b+' against '+a);assert.ok(Math.abs(S.deckContactArea-b)<1e-6);
+ assert.ok(C.zoneIntruders(full.s).has(q.id),'the quarters are held by the hangar zone');assert.equal(S.info[q.id].overlap,true);
 });
 test('a design without an operations deck carries no deck figures in its profile and launches as before',()=>{
  const s=C.newShip({L:600,W:200,H:120},'No deck');s.parts=[];s.fits=[];s.hatches=[];const S=C.computeStats(s),P=C.fleetProfile(S,'none',s);assert.equal(S.deckCount,0);assert.ok(!('deckReady' in P));
