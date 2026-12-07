@@ -11412,4 +11412,16 @@ Object.assign(root.KS_EN.terms,{
  "撃たない：イオン砲だけで撃つときなど。管制砲は、2 km より遠い相手にはロックしてから撃ちます（ロックした相手にはこちらの位置が知られます）。": "Hold: to fire the ion cannons alone, for example. Directed guns fire at a target beyond 2 km only once they lock it (the locked ship learns where you are)."
 });
 // </gun-control-2026-12-06>
+// <q20-2026-12-07> Q-20: the designer's power estimates removed; the heat warning at the reactor's full output; the battle's healthy acceleration
+Object.assign(root.KS_EN.terms,{
+ "反応炉の最大出力": "Reactor Full Output",
+ "艦隊戦（健全時）": "Fleet Battle (Undamaged)"
+});
+Object.assign(root.KS_EN.messages,{
+ "反応炉の最大出力":"At the reactor's full output",
+ "反応炉の最大出力で熱エネルギー変換装置への給電が {0} 不足し、その分の熱を変換できません。":"At the reactor's full output the thermal energy converters are short of {0} of power and cannot convert that heat.",
+ "艦内設備・冷却へ給電した残りで機関を全開にしたとき":"With the engines at full throttle on what is left after onboard systems and cooling are fed",
+ "艦隊戦の健全時（冷間）の瞬間プレビューです。反応炉 100% から艦内設備・冷却へ給電した残りで機関を全開にします。持続能力は給電と熱輸送・散逸の熱平衡が必要です。戦闘用の加速度倍率は物理値と別です。":"An instantaneous preview of the undamaged (cold) ship in a fleet battle: the reactor at 100% feeds onboard systems and cooling first, and the engines run at full throttle on the rest. Sustained performance needs thermal balance between power, heat transport and dissipation. The combat acceleration multiplier is separate from the physical value."
+});
+// </q20-2026-12-07>
 })(typeof window==="undefined"?globalThis:window);

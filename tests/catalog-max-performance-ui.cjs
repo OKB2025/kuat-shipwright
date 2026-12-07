@@ -1,3 +1,6 @@
+// 2026-12-07 Q-20 (user: 「設計画面の給電見積り自体をなくして」「艦隊戦の健全時の加速」): the operating section's 実加速 row (the selected
+// power preset) is now the single 加速 row of 艦隊戦（健全時）. Test 3 still fails before this line on the older harness gap (renderStrip
+// calls designUIMetrics, which setup() does not extract; failing on main 42e46e1c too).
 // 2026-12-05 fixture changed (parts consolidation, decision 1 and P-1): the feed pump (k 'pump') is retired and only a hypermatter tank
 // feeds a reactor, so the underpowered ship carries a small tank (k 'fuel') where it had the pump; with none its reactor gives no power.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
@@ -18,7 +21,7 @@ test('maximum shield capacity and every valid mounted barrel volley are independ
  run('S.coreRate=0;S.rc=0;S.shieldP=0;S.shieldCapacity=0;S.alphaTot=0;S.ionTot=0;S.chargeInfo={};');assert.equal(run('catalogStats(S).allGunVolleyTT'),volley);assert.equal(run('catalogStats(S).shieldCapacity'),max.shieldCapacity);
 });
 test('header, basic specifications, editor facts and reference card consistently show MAX while the operating section remains actual',()=>{
- const run=setup(),maxG=run('fG(catalogStats(S).accelG)'),before=run('C.publicJSON(S)');run('renderStrip();renderPanelInfo()');assert.match(run('elements.statstrip.innerHTML'),new RegExp('最大加速</i><b>'+maxG));assert.ok(run('elements.pinfo.innerHTML').includes('最大加速 '+maxG));const html=run('specHTML(S)'),catalogue=html.match(/data-catalog-specs>([\s\S]*?)<\/dl>/)[1],operating=html.match(/data-operating-specs>([\s\S]*?)<\/dl>/)[1];assert.ok(catalogue.includes(maxG));assert.doesNotMatch(catalogue,/実加速/);assert.match(operating,/実加速<\/dt><dd>0 G/);assert.ok(run('referenceStatsHTML()').includes(maxG));assert.equal(run('C.publicJSON(S)'),before);
+ const run=setup(),maxG=run('fG(catalogStats(S).accelG)'),before=run('C.publicJSON(S)');run('renderStrip();renderPanelInfo()');assert.match(run('elements.statstrip.innerHTML'),new RegExp('最大加速</i><b>'+maxG));assert.ok(run('elements.pinfo.innerHTML').includes('最大加速 '+maxG));const html=run('specHTML(S)'),catalogue=html.match(/data-catalog-specs>([\s\S]*?)<\/dl>/)[1],operating=html.match(/data-operating-specs>([\s\S]*?)<\/dl>/)[1];assert.ok(catalogue.includes(maxG));assert.doesNotMatch(catalogue,/実加速/);assert.match(operating,/<dt>加速<\/dt><dd>0 G/);assert.ok(run('referenceStatsHTML()').includes(maxG));assert.equal(run('C.publicJSON(S)'),before);
 });
 test('catalogue acceleration respects both rated and structural limits and the explanatory labels translate',()=>{
  const run=setup();assert.equal(run('designAccelerationG({propulsion:{ratedAccelMps2:100,accelerationLimitMps2:200}})'),run('100/C.G0'));assert.equal(run('designAccelerationG({propulsion:{ratedAccelMps2:200,accelerationLimitMps2:100}})'),run('100/C.G0'));

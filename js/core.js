@@ -4795,9 +4795,9 @@ function computeStats(ship){if(!ship._surfaceWorking){surfaceSync(ship);const wo
  try{
   const s=v3ComputeStats(ship);s.sensorVolume=ship.parts.filter(p=>(p.k==='sensor'&&!isTractorControl(p)||p.k==='scanner')&&!p.surfaceUnplaced&&!s.info?.[p.id]?.overlap).reduce((n,p)=>n+partVolume(p),0);
   for(const stage of [outfittingStats,superweaponStats,groundingStats,layoutStats,hatchMotionStats,solarStats,craftSystemsStats,heatStats,wingStats,shieldRefillHeatStats,sensorSuite,shapeStats,surfaceStats])stage(ship,s);s.repulsorSupport=repulsorliftOf(s.mass).support/* the stages above add mass (wings): the support shown is for the whole of it. Physics review 2026-11-26: the lift's own mass, price and power (S.repulsorlift) and the craft systems' landingSupport were worked out before those stages and do not include the lift for that added mass (the added mass x 0.128%); not corrected here */;
-  s.propulsion=propulsionPreview(ship,s,'combat');s.actualThrustN=s.propulsion.actualThrustN;s.actualInputW=s.propulsion.actualInputW;s.actualAccelMps2=s.propulsion.actualAccelMps2;s.freeAccelerationMps2=s.propulsion.freeAccelerationMps2;
+  s.propulsion=propulsionPreview(ship,s);s.actualThrustN=s.propulsion.actualThrustN;s.actualInputW=s.propulsion.actualInputW;s.actualAccelMps2=s.propulsion.actualAccelMps2;s.freeAccelerationMps2=s.propulsion.freeAccelerationMps2;
   const draftStatus=placementDraftStatus(ship);if(!draftStatus.ok){s.placementDraftStatus=draftStatus;s.provisional=true;}
-  s.thrust=s.actualThrustN;s.aThrust=s.freeAccelerationMps2;s.aEff=s.actualAccelMps2;s.accelG=s.aEff/G0;s.thrustG=s.aThrust/G0;s.structLimited=s.aThrust>s.aStruct;if(!s.structLimited&&Array.isArray(s.warnings))s.warnings=s.warnings.filter(w=>!/^縦強度が推力に耐えられず/.test(w.text||''))/* v26 the base estimate's warning is dropped when the physical drives are not held back by the structure (the Death Star's estimate said 9%) */;s.MGLT=(s.propulsion.maximumSpeedMps||0)/MGLT.ms;
+  s.thrust=s.actualThrustN;s.aThrust=s.freeAccelerationMps2;s.aEff=s.propulsion.fundedAccelerationMps2/* 2026-12-07 Q-20: the battle's healthy acceleration */;s.accelG=s.aEff/G0;s.thrustG=s.aThrust/G0;s.structLimited=s.aThrust>s.aStruct;if(!s.structLimited&&Array.isArray(s.warnings))s.warnings=s.warnings.filter(w=>!/^縦強度が推力に耐えられず/.test(w.text||''))/* v26 the base estimate's warning is dropped when the physical drives are not held back by the structure (the Death Star's estimate said 9%) */;s.MGLT=(s.propulsion.maximumSpeedMps||0)/MGLT.ms;
   return s;
  }finally{delete ship._boundsPass;delete ship._lockedCache;}
 });}
@@ -15090,10 +15090,14 @@ function shipPowerPaths(u){
  const g=u.p.grid||{},paths=g.powerPaths||[],trunks=g.trunks||[];if(!trunks.length)return paths;const H=heatProfile(u.p),factors=trunks.map(t=>clamp(u.mods?.[t.moduleIndex]??1,0,1)*powerFactor(u,u.p.modules?.[t.moduleIndex]?.k,t.moduleIndex)*propulsionModuleHeat(u,'feed',t.moduleIndex)),previous=shipRuntimePowerPaths.get(u);
  if(previous&&previous.paths===paths&&previous.heat===H&&factors.every((f,i)=>f===previous.factors[i]))return previous.links;const byPort=new Map(trunks.map((t,i)=>[t.port,factors[i]])),feeds=new Set((H?.src||[]).filter(s=>s.k==='feed').map(s=>s.id)),links=paths.map(l=>{let factor=byPort.get(l.from)??1;if(l.efficiency<1&&feeds.has(l.to))factor=Math.min(factor,byPort.get(l.to)??1);return {...l,cap:(l.cap??Infinity)*factor};});shipRuntimePowerPaths.set(u,{paths,factors,heat:H,links});return links;
 }
-function propulsionPreview(ship,S,preset='combat'){
- const X=HEAT_PRESETS[preset]||HEAT_PRESETS.combat,M=POWER_MODES[X.mode],p={modules:fleetModules(ship,S),energyModel:{version:ship.surfaces?.mode==='strict'?1:0}};attachShipPowerProfile(p,ship,S);const u={p,mods:p.modules.map(()=>1),order:{emit:'normal'}};
- const result=solveShipPropulsion(p.propulsion,{throttle:X.eng,sources:shipPowerSources(u,{reactor:1}),links:p.grid.powerPaths,mode:X.mode,otherLoads:shipPowerLoads(u,{shields:p.grid.Ds*X.sh,weapons:p.grid.Dw*M.weapons*X.wpn})});result.preset=preset;
+// 2026-12-07 Q-20 (user「設計画面の給電見積り自体をなくして」「艦隊戦の健全時の加速」): the designer's propulsion preview is the battle's own
+// healthy drive solution (healthyMotionSolution: full throttle, reactor 100%, fixed loads and cooling first), not a load preset of the old
+// power rules. S.aEff/S.accelG take its acceleration (the 「高速」/「迎撃機」 roles and the mobility read them), which equals
+// fundedAccelerationMps2 (healthyMotionPlan gives 0 where the drive model or the mass is not usable; S.aEff takes that).
+function propulsionPreview(ship,S){
+ const p={modules:fleetModules(ship,S),energyModel:{version:ship.surfaces?.mode==='strict'?1:0}};attachShipPowerProfile(p,ship,S);
  p.fuel=fuelProfileFromStats(S);const H=heatProfileOf(p,S);if(H)p.heat=H;
+ const result=healthyMotionSolution(reactorSupplyProfile(p));result.basis='healthy-battle';
  result.maximumSpeedMps=propulsionTerminalSpeed(p);result.fundedAccelerationMps2=healthyMotionPlan(p)?.accelerationMps2||0;
  if(S.craft){
   const stations=craftStations(ship,S),Lo=craftLoadout(ship),load=Lo.stations.length===stations.length?Lo.load:stations.map(st=>({k:storeDefault(st.fit,stationStore(st))[0],n:storeDefault(st.fit,stationStore(st))[1]})),ordMass=craftOrdnance({stations,load},load).reduce((n,x)=>n+x.n*x.mass,0),loaded=ordMass>0?reactorSupplyProfile({...p,propulsion:{...p.propulsion,massKg:p.propulsion.massKg+ordMass*1000}}):p;
@@ -17112,19 +17116,23 @@ function wakeCruiseFuel(fuel,cruise){
 }
 function motionMassKg(profile){return [profile?.propulsion?.massKg,Number.isFinite(profile?.heat?.massKg)?profile.heat.massKg+(profile.tankContentKg>0?profile.tankContentKg:0)/* physics review 2026-12-05: the heat mass leaves out what the tanks hold; what moves does not */:null,Number.isFinite(profile?.mass)?profile.mass*1000:null].find(m=>Number.isFinite(m)&&m>0)||0;}
 const HEALTHY_MOTION_PLANS=new WeakMap();
+// The battle's healthy drive solution of a profile already run through reactorSupplyProfile: engines at full throttle, the reactor at
+// 100% (fuel-limited), the fixed loads and cooling fed first (FLEET 'propulsion'). healthyMotionPlan keeps its acceleration; the designer's
+// propulsion preview shows the whole solution (2026-12-07 Q-20, user「艦隊戦の健全時の加速」).
+function healthyMotionSolution(physical){
+ const g=physical.grid,u={p:physical,mods:(physical.modules||[]).map(()=>1),order:{emit:'normal'}},sources=nominalProfileSources(physical).map(s=>({...s,reactor:s.moduleIndex>=0?physical.modules?.[s.moduleIndex]?.k==='reactor':true})),loads=shipPowerLoads(u,{});
+ // A geometry-free legacy profile may still carry a finite known cooling
+ // reserve; use that same reserve when its thermal devices are unavailable.
+ if(!physical.heat&&!loads.some(l=>l.kind==='cooling')&&g.cooling>0)loads.push({id:'cooling',kind:'cooling',domain:'main',requestedInputW:g.cooling});
+ return solveShipPropulsion(physical.propulsion,{sources:shipFuelLimitSources(u,sources,.05,'propulsion'),links:physical.grid.powerPaths,throttle:1,mode:'propulsion',otherLoads:loads});
+}
 function healthyMotionPlan(profile){
  if(!profile||typeof profile!=='object')return null;
  const cached=HEALTHY_MOTION_PLANS.get(profile),model=profile.propulsion,g=profile.grid,sourceKey=g?nominalSourceBudgetKey(profile):'',constraintKey=JSON.stringify([model?.accelerationLimitMps2,model?.structuralAccelerationLimitMps2,model?.inertialFactor,model?.authoredAccelerationLimitMps2]);
  if(cached&&cached.model===model&&cached.grid===g&&cached.heat===profile.heat&&cached.mass===model?.massKg&&cached.sourceKey===sourceKey&&cached.constraintKey===constraintKey)return cached.value;
  const physical=g?reactorSupplyProfile(profile):profile,p=physical.propulsion;let value;
  if(p?.version!==PROPULSION_MODEL_VERSION||!(Number.isFinite(p.massKg)&&p.massKg>0))value={accelerationMps2:0,engineInputW:0,sourceDrawW:0};
- else if(g){
-  const u={p:physical,mods:(physical.modules||[]).map(()=>1),order:{emit:'normal'}},sources=nominalProfileSources(physical).map(s=>({...s,reactor:s.moduleIndex>=0?physical.modules?.[s.moduleIndex]?.k==='reactor':true})),loads=shipPowerLoads(u,{});
-  // A geometry-free legacy profile may still carry a finite known cooling
-  // reserve; use that same reserve when its thermal devices are unavailable.
-  if(!physical.heat&&!loads.some(l=>l.kind==='cooling')&&g.cooling>0)loads.push({id:'cooling',kind:'cooling',domain:'main',requestedInputW:g.cooling});
-  const result=solveShipPropulsion(p,{sources:shipFuelLimitSources(u,sources,.05,'propulsion'),links:physical.grid.powerPaths,throttle:1,mode:'propulsion',otherLoads:loads});value={accelerationMps2:result.actualAccelMps2||0,engineInputW:result.actualInputW||0,sourceDrawW:result.power.draw||0};
- }else{
+ else if(g){const result=healthyMotionSolution(physical);value={accelerationMps2:result.actualAccelMps2||0,engineInputW:result.actualInputW||0,sourceDrawW:result.power.draw||0};}else{
   const rated=p.ratedAccelMps2,limit=p.accelerationLimitMps2;value={accelerationMps2:Number.isFinite(rated)&&rated>0&&Number.isFinite(limit)&&limit>0?Math.min(rated,limit):0,engineInputW:null,sourceDrawW:null};
  }
  Object.freeze(value);HEALTHY_MOTION_PLANS.set(profile,{model,grid:g,heat:profile.heat,mass:model?.massKg,sourceKey,constraintKey,value});return value;
@@ -22687,9 +22695,13 @@ const HEAT={
  blastK:.5,          // a generator explosion takes this share of its section's frames (plus half its share of the plant)
  swInterlock:true    // AI ships hold a superweapon shot that would push its generator past critical (a pilot may not)
 };
-// Load presets for the designer (cruise, combat, max) and hidden sizing cases:
+// Load presets for the designer (cruise, the reactor's full output) and hidden sizing cases:
 // the heaviest loads the automatic power distribution runs (weapons first at a standstill, shields first, full evasion).
-const HEAT_PRESETS={cruise:{name:'通常航行',mode:'cruise',eng:.6,sh:1,wpn:0,sw:0},combat:{name:'戦闘',mode:'weapons',eng:.35,sh:1,wpn:1,sw:1},max:{name:'最大出力',mode:'overload',eng:.35,sh:1.5,wpn:1,sw:1},
+// 2026-12-07 Q-20 (user「設計画面の給電見積り自体をなくして」「反応炉の最大出力分」): the designer no longer shows the old 戦闘 (reactor 120%,
+// weapons ×1.25 first) and 最大出力 (reactor 140%) estimates, which no battle runs any more; they stay as hidden sizing cases (the heat
+// network's sizes, link capacities and converter input are unchanged). The heat warning is judged at the reactor's full output under the
+// battle's own power policy (FLIGHT_POWER_POLICY: reactor 100%, fixed → cooling → shields → weapons → engines, every consumer at full demand).
+const HEAT_PRESETS={cruise:{name:'通常航行',mode:'cruise',eng:.6,sh:1,wpn:0,sw:0},reactor:{name:'反応炉の最大出力',mode:'systems-first',eng:1,sh:1,wpn:1,sw:1},combat:{hidden:true,name:'戦闘',mode:'weapons',eng:.35,sh:1,wpn:1,sw:1},max:{hidden:true,name:'最大出力',mode:'overload',eng:.35,sh:1.5,wpn:1,sw:1},
  hold:{hidden:true,mode:'weapons',eng:.06,sh:1,wpn:1,sw:1},defend:{hidden:true,mode:'shields',eng:.35,sh:1.5,wpn:1,sw:1},evade:{hidden:true,mode:'balanced',eng:1,sh:1,wpn:1,sw:1},
  // v24 Full thrust with shields held and guns idle: the load a small craft's cooling is sized for.
  drive:{hidden:true,mode:'balanced',eng:1,sh:1,wpn:0,sw:0}};
@@ -22961,7 +22973,7 @@ function heatStats(ship,S){
  for(let i=0;i<net.dis.length;i++)if(net.dis[i].power>0)S.heat.net.dis[i].power=net.dis[i].power;
  /* physics review 2026-11-15: the rated converter input follows the network (a wing's rating carries the ship's coefficient), so the statistic and the network agree */{const netRated=net.dis.reduce((n,d)=>n+(d.part!=null?Math.max(0,d.power||0):0),0);S.dissipatorRatedPower=netRated;S.heat.mode='strict';S.heat.dissipatorPower=S.dissipatorPower;S.heat.dissipatorRatedPower=netRated;}S.heat.feedLossW=net.src.filter(s=>s.k==='feed').reduce((n,s)=>n+(s.rated.combat||0),0);
  const warn=(lv,text)=>S.warnings.push({lv,code:'heat',text,targets:inspectionTargets(ship,S,{code:'heat',text})});
- const c=presets.combat,m=presets.max,f=t=>t<120?Math.round(t)+' 秒':Math.round(t/60)+' 分';
+ const r=presets.reactor,f=t=>t<120?Math.round(t)+' 秒':Math.round(t/60)+' 分';
  // Without a generator (「ジェネレーターがありません」, S.Vgen <= 0) the ship's own living/electronics load (hotel) has no
  // source by definition: that alone is not a second, broken-line warning. Unpowered equipment still is.
  // User report 2026-11-15: with reactors aboard whose output is 0 (reactant supply 0%), every consumer has "no source";
@@ -22975,9 +22987,9 @@ function heatStats(ship,S){
   if(e.pathLimited)return warn(lv,base+'変換能力は足りています。熱輸送路を足してください。');
   const power=e.addConverterW>Math.max(0,e.supplyW-e.drawW)*(1+1e-9)?`その消費電力 ${heatPowerText(e.addConverterW)} は反応炉の余力 ${heatPowerText(Math.max(0,e.supplyW-e.drawW))} を超え、推進・武装の出力が削られます。`:`その消費電力は ${heatPowerText(e.addConverterW)} です。`;
   warn(lv,base+`熱エネルギー変換装置を約 ${e.addConverterM3<10?e.addConverterM3.toPrecision(2):Math.ceil(e.addConverterM3).toLocaleString('ja-JP')} m³ 追加すると解消します。`+power+tail);};
- if(c.shortfallW>0)short(c,'戦闘負荷','warn','');
- else if(m.shortfallW>0)short(m,'最大出力','info','追加しない場合は熱の危険を受け入れた運用になります。');
- if(c.converterRequestedW>0&&c.converterW<c.converterRequestedW*.99)warn('warn',`戦闘負荷で熱エネルギー変換装置への給電が ${heatPowerText(c.converterRequestedW-c.converterW)} 不足し、その分の熱を変換できません。`);
+ // 2026-12-07 Q-20 (user「反応炉の最大出力分」): one warning, at the reactor's full output; it replaces the 戦闘負荷 warning and the 最大出力 note.
+ if(r.shortfallW>0)short(r,'反応炉の最大出力','warn','');
+ if(r.converterRequestedW>0&&r.converterW<r.converterRequestedW*.99)warn('warn',`反応炉の最大出力で熱エネルギー変換装置への給電が ${heatPowerText(r.converterRequestedW-r.converterW)} 不足し、その分の熱を変換できません。`);
  return S;
 }
 function heatDrawLinks(ship,net){const out=[];const at=id=>{if(id==null)return null;const p=id[0]==='p'?ship.parts.find(q=>'p'+q.id===id):id[0]==='f'?ship.fits.find(q=>'f'+q.id===id):null;return p?(p.c||p.p):null;};

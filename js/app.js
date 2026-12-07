@@ -3484,25 +3484,8 @@ function superweaponCatalogHTML(S){
  const beams=(S.superweapons||[]).filter(w=>w.k==='sbeam');if(!beams.length)return '';const fmt=E=>E>=1000?`${ja(E/1000)} PT`:`${ja(E)} TT`,groups=new Map();for(const w of beams){const E=C.swEnergyTT(w);groups.set(E,(groups.get(E)||0)+1);}const each=[...groups].map(([E,n])=>`${fmt(E)} × ${n}`).join('・'),total=beams.reduce((n,w)=>n+C.swEnergyTT(w),0);return `<div data-superweapon-specs><dt>超兵器（照射全体）</dt><dd>${each}<small>合計 ${fmt(total)} / ${C.SW_COMBAT.sbeam.beamT} 秒間照射 · 砲軸固定</small></dd></div>`;
 }
 function engagementCapacityHTML(S){return `<div data-aa-capacity><dt>同時交戦数（対空・迎撃）</dt><dd>${num(Number.isFinite(S?.trackSlots)?S.trackSlots/* 2026-11-24 a ship: its tracking slots (sensor volume outside the structure); close-in interception needs none */:Math.max(1,Math.round(S?.aaChannels||1)))} 枠<small>航空機4機の小隊、またはミサイル8発の斉射で1枠</small></dd></div>`;}
-// 3a The combat power shares of the 性能 bar and the compact bar in the metrics. Display only, no physics:
-// 機関 keeps the long-standing display factor 0.35 × d.engines (the propulsion load assumed in combat), and
-// 冷却設備 — the rated draw of the heat dissipators, S.draw.dissipators, which Core counts inside S.draw.hotel —
-// is split out of その他. The total (and the over-demand mark) is unchanged.
-// The combat preset's engine share from Core (HEAT_PRESETS.combat.eng), not a second copy of the number.
-const COMBAT_ENGINE_SHARE=C.HEAT_PRESETS?.combat?.eng??0.35;
-function combatPowerSegments(S){
- const d=S?.draw||{},hotel=Math.max(0,d.hotel||0),cool=Math.min(hotel,Math.max(0,d.dissipators||0));
- const segs=[['兵装',Math.max(0,d.weapons||0),'w'],['シールド',Math.max(0,d.shields||0),'s'],['機関',COMBAT_ENGINE_SHARE*Math.max(0,d.engines||0),'e'],['冷却設備',cool,'c'],['その他',hotel-cool+Math.max(0,d.ray||0),'o']];
- // The total is summed in the old order (weapons + shields + share × engines + hotel + ray), so it, the scale
- // and the over-demand mark are bit-identical to the four-segment bar; summing the five shares can differ by 1 ulp.
- const P=S?.power||1,total=Math.max(0,d.weapons||0)+Math.max(0,d.shields||0)+COMBAT_ENGINE_SHARE*Math.max(0,d.engines||0)+hotel+Math.max(0,d.ray||0);
- return {segs,P,total,scale:Math.max(P,total,1e-9),over:total>P};
-}
-function combatPowerBarHTML(S,{compact=false}={}){
- const {segs,P,scale,over}=combatPowerSegments(S),pct=v=>S?.power>0?Math.round(v/P*100)+'%':'—';
- const label=segs.map(([n,v])=>`${n} ${pct(v)}`).join('・');
- return `<div class="pbar${compact?' pbar-sm':''}" role="img" aria-label="戦闘時の電力配分：${esc(label)}" data-power-segments="${segs.map(s=>s[2]).join('')}">${segs.map(([n,v,c])=>`<em class="p-${c}" data-power-segment="${c}" style="width:${(v/scale*100).toFixed(2)}%" title="${n} ${pct(v)}"></em>`).join('')}${over?`<i class="pmark" style="left:${(P/scale*100).toFixed(2)}%"></i>`:''}</div><div class="plegend${compact?' plegend-sm':''}">${segs.map(([n,v,c])=>`<span><i class="p-${c}"></i>${n} ${pct(v)}</span>`).join('')}`;
-}
+// 2026-12-07 Q-20 (user「設計画面の給電見積り自体をなくして」): the 戦闘時 power bar (combatPowerSegments / combatPowerBarHTML, the old combat
+// preset's split at 0.35 × the engines) is gone with the estimate it showed.
 function specHTML(S, opt = {}) {
   if (!S) return '<p class="muted">計算中…</p>';
   const operating=S;S=catalogStats(S);
@@ -3537,11 +3520,8 @@ function specHTML(S, opt = {}) {
     <div><dt>体積／表面積</dt><dd>${S.VS.toFixed(1)} m<small>${ja(S.volume)} m³ ／ ${ja(S.area)} m²</small></dd></div>
   </dl>
   ${craftCombatHTML(S)}${craftSystemsHTML(S)}
-  <h4>運転状態（選択中の条件）</h4>
-  <dl class="kv" data-operating-specs><div><dt>実加速</dt><dd>${fG(operating.accelG)}</dd></div><div><dt>シールド実出力</dt><dd>${fW(operating.shieldP)}</dd></div></dl>
-  <h4>電力配分（戦闘時）</h4>
-  ${combatPowerBarHTML(operating)}<span class="${operating.rc === 0 ? 'neg' : ''}">兵装充電 ${fPct(operating.rc)}</span></div>
-  <p class="note keep power-basis">機関は戦闘時の想定負荷（定格の35%）で表示します。冷却設備は排熱設備の定格消費電力です。</p>
+  <h4>艦隊戦（健全時）</h4>
+  <dl class="kv" data-operating-specs><div><dt>加速</dt><dd>${fG(operating.accelG)}<small>艦内設備・冷却へ給電した残りで機関を全開にしたとき</small></dd></div></dl>
   <h4>加速の上限</h4>
   <div class="lim"><span>推力</span>${bar(1, 'b-e')}<b>${fG(S.thrustG)}</b></div>
   <h4>射界別の一斉射</h4>
@@ -3933,7 +3913,7 @@ function renderPanelInfo() {
   let h = '';
   switch (armMode() ? 'arm' : st.tab) {
     case 'edit': case 'mod': h = `<div class="mini"><span>出力 ${fW(M.power)}（ISD比 ×${M.xISD.toFixed(2)}）</span><span>最大加速 ${fG(M.accelG)}</span><span>シールド ${fPct(M.shieldPct)}</span><span>ハイパー ${S.hyperClass ? 'クラス' + S.hyperClass.toFixed(1) : 'なし'}</span><span>搭載機 ${num(Math.floor(S.slots))}</span><span>反応炉の露出 ${fPct(S.genExpFrac)}</span></div>`; break;
-    case 'arm': h = `<div class="mini"><span>一斉射 ${fTT(totalVolleyTT(M))}</span><span>主射界 ${fTT(M.alphaBest)}（${fPct(M.arcEff)}）</span><span>兵装電力 ${Math.round(S.draw.weapons / Math.max(1, M.power) * 100)}%</span><span>配電路 ${fPct(S.feedShare || 0)}</span><span>運転時の兵装充電 ${fPct(S.rc)}</span></div>`; break;
+    case 'arm': h = `<div class="mini"><span>一斉射 ${fTT(totalVolleyTT(M))}</span><span>主射界 ${fTT(M.alphaBest)}（${fPct(M.arcEff)}）</span><span>兵装電力 ${Math.round(S.draw.weapons / Math.max(1, M.power) * 100)}%</span><span>配電路 ${fPct(S.feedShare || 0)}</span></div>`/* 2026-12-07 Q-20: the operating weapon-charge figure (S.rc, the old combat estimate's weapon share) is gone with the estimate */; break;
     case 'bridge': h = `<div class="mini"><span>艦橋 ${S.bridges} 基</span><span>平均視界 ${fPct(S.view)}</span><span>命中補正 ${fPct(S.accuracy)}</span></div>`; break;
     case 'armor': h = `<div class="mini"><span>装甲質量 ${fMass(S.armorMass)}</span><span>表面積 ${ja(S.area)} m²</span><span>重要区画の防護 ${fPct(S.protectedFrac)}</span><span>脆弱性 ${fPct(S.vuln)}</span><span>最大加速 ${fG(M.accelG)}</span></div>`; break;
     case 'carve': h = `<div class="mini"><span>質量 ${fMass(S.mass)}</span><span>表面積 ${ja(S.area)} m²</span><span>体積／表面積 ${S.VS.toFixed(1)} m</span><span>最大加速 ${fG(M.accelG)}</span></div>`; break;
@@ -5460,7 +5440,7 @@ function designUIMetrics(){
  const open=designMetricsOpen();el.dataset.open=open?'1':'0';
  const head=`<p role="status" class="dm-head"><button type="button" data-dmtoggle aria-expanded="${open}" aria-controls="designMetrics" title="${esc(T(open?'性能表を畳む':'性能表を開く'))}"><b>${T('性能表')}</b><span>${failed?T('計算失敗'):pending?T('計算中'):T('最新確定')}</span><i class="dm-car" aria-hidden="true">${open?'▾':'▸'}</i></button></p>`;
  if(!open){el.innerHTML=head;return;}
- el.innerHTML=`${head}<div><dt>${T('全長')}</dt><dd>${S?.dims?fLen(S.dims[0]):'—'}</dd></div><div><dt>${T('質量')}</dt><dd>${S?fMass(S.mass):'—'}</dd></div><div><dt>${T('出力')}</dt><dd>${M?fW(M.power):'—'}</dd></div><div><dt>${T('最大加速')}</dt><dd>${M?fG(M.accelG):'—'}</dd></div><div data-design-metric="equipment-heat"><dt title="${esc(heatTitle)}" aria-label="${esc(T('設備最大発熱量（1秒あたり）'))}">${T('設備最大発熱 /秒')}</dt><dd>${thermal?.equipmentMaxHeatW!=null?fW(thermal.equipmentMaxHeatW):'—'}</dd></div><div data-design-metric="rejection-capacity"><dt title="${esc(rejectionTitle)}" aria-label="${esc(T('排熱能力（1秒あたり）'))}">${T('排熱能力 /秒')}</dt><dd>${thermal?.rejectionCapacityW!=null?fW(thermal.rejectionCapacityW):'—'}</dd></div><div class="design-power" data-design-metric="power-bar"><dt>${T('戦闘時の電力配分')}</dt><dd>${S?.draw?combatPowerBarHTML(S,{compact:true})+'</div>':'—'}</dd></div>`;
+ el.innerHTML=`${head}<div><dt>${T('全長')}</dt><dd>${S?.dims?fLen(S.dims[0]):'—'}</dd></div><div><dt>${T('質量')}</dt><dd>${S?fMass(S.mass):'—'}</dd></div><div><dt>${T('出力')}</dt><dd>${M?fW(M.power):'—'}</dd></div><div><dt>${T('最大加速')}</dt><dd>${M?fG(M.accelG):'—'}</dd></div><div data-design-metric="equipment-heat"><dt title="${esc(heatTitle)}" aria-label="${esc(T('設備最大発熱量（1秒あたり）'))}">${T('設備最大発熱 /秒')}</dt><dd>${thermal?.equipmentMaxHeatW!=null?fW(thermal.equipmentMaxHeatW):'—'}</dd></div><div data-design-metric="rejection-capacity"><dt title="${esc(rejectionTitle)}" aria-label="${esc(T('排熱能力（1秒あたり）'))}">${T('排熱能力 /秒')}</dt><dd>${thermal?.rejectionCapacityW!=null?fW(thermal.rejectionCapacityW):'—'}</dd></div>`/* 2026-12-07 Q-20: the compact combat power-split bar is gone with the estimate */;
 }
 function designUISchedulePreview(){
  cancelAnimationFrame(designUI.previewFrame);designUI.previewFrame=requestAnimationFrame(()=>{
@@ -6261,20 +6241,11 @@ function engineSpecAction(field,value,fresh=false){
  else mutate('機関の仕様を変更',()=>{for(const p of targets){apply(p);C.enforceEquipment(p);}queuePreview('parts',targets);},'parts');
  renderPanel();return true;
 }
-let propulsionUICache=null,propulsionUIPending=null;
+// 2026-12-07 Q-20: one propulsion preview, the battle's healthy drive solution Core puts in S.propulsion with the statistics (no load
+// presets, no second request to the Worker).
 function propulsionPreviewForUI(){
  if(!S||enginePending()||eng.statsGen!==eng.gen)return null;
- const preset=['cruise','combat','max'].includes(st.heatPreset)?st.heatPreset:'combat';
- if(S.propulsion?.preset===preset)return S.propulsion;
- if(propulsionUICache?.ship===ship&&propulsionUICache.stats===S&&propulsionUICache.preset===preset)return propulsionUICache.value;
- if(propulsionUIPending?.ship!==ship||propulsionUIPending.stats!==S||propulsionUIPending.preset!==preset){
-  const request=propulsionUIPending={ship,stats:S,preset,gen:eng.gen};
-  YardEngineClient.request('propulsionPreview',{gen:request.gen,preset}).then(msg=>{
-   if(propulsionUIPending!==request||ship!==request.ship||S!==request.stats||eng.gen!==request.gen||eng.statsGen!==request.gen||(st.heatPreset||'combat')!==preset||msg.gen!==request.gen)return;
-   if(msg.preview){propulsionUICache={ship,stats:S,preset,value:msg.preview};refreshDerivedPanel();renderSpecTargets();}
-  }).catch(e=>console.warn('propulsion preview unavailable',e.message)).finally(()=>{if(propulsionUIPending===request)propulsionUIPending=null;});
- }
- return null;
+ return S.propulsion||null;
 }
 // Use the latest confirmed Core mass; previewing an engine must not recompute
 // vessel physics on the UI thread. setShip() clears S before changing designs.
@@ -6299,9 +6270,9 @@ function propulsionFiguresHTML(side=false){
  const p=propulsionPreviewForUI();if(!p)return '';
  const row=(name,value)=>`<div><dt>${name}</dt><dd>${value}</dd></div>`,finite=(v,format)=>Number.isFinite(v)?format(v):'未判定';
  const diagnostics=(p.engines||[]).map(e=>({e,reasons:[...new Set((e.reasons||[]).map(engineReasonText).filter(Boolean))]})).filter(q=>q.reasons.length).map(({e,reasons})=>`<${side?'div':'button type="button"'} class="engine-row neg" ${side?'':`data-goto="${e.id}"`}><span>機関 #${e.id}</span><b>${esc(reasons.join(' · '))}</b></${side?'div':'button'}>`).join('');
- return `<div class="pgroup blueprint-card" id="propulsion-preview${side?'-side':''}"><h4>実給電による推進能力</h4>${side?'':`<div class="seg">${['cruise','combat','max'].map(k=>`<button type="button" data-heat-preset="${k}" aria-pressed="${(st.heatPreset||'combat')===k}">${C.HEAT_PRESETS[k].name}</button>`).join('')}</div>`}
+ return `<div class="pgroup blueprint-card" id="propulsion-preview${side?'-side':''}"><h4>実給電による推進能力</h4>
  <dl class="engineering-stats">${row('推進への最大入力',fW(engineSourceInput(p)))}${row('最大推力',sci(p.ratedThrustN)+' N')}${row('接続炉による最大加速度（無制限）',finite(p.ratedAccelMps2,v=>num(v,3)+' m/s²'))}${row('推進への実入力',fW(p.actualInputW))}${row('実推力',sci(p.actualThrustN)+' N')}${row('推進廃熱',fW(p.wasteHeatW))}${row('配電路の損失熱',fW(p.power?.feedLossW||0))}${row('無制限時の実加速度',finite(p.freeAccelerationMps2,v=>num(v,3)+' m/s²'))}${row('構造・慣性制限後の実加速度',finite(p.actualAccelMps2??p.cappedAccelerationMps2,v=>num(v,3)+' m/s²'))}${row('持続運転能力','未判定（熱平衡未解決）')}</dl>${diagnostics}
- <p class="note">冷間・健全時の瞬間プレビューです。選択した運転条件の給電を共通配分で計算します。持続能力は給電と熱輸送・散逸の熱平衡が必要です。戦闘用の加速度倍率は物理値と別です。</p></div>`;
+ <p class="note">艦隊戦の健全時（冷間）の瞬間プレビューです。反応炉 100% から艦内設備・冷却へ給電した残りで機関を全開にします。持続能力は給電と熱輸送・散逸の熱平衡が必要です。戦闘用の加速度倍率は物理値と別です。</p></div>`;
 }
 function transmissionPortLabel(port){
  const match=/^p(\d+)$/.exec(String(port||'')),p=match&&ship.parts.find(p=>p.id===Number(match[1]));
@@ -6765,15 +6736,18 @@ function bindWing(){
     if(t.dataset.foilpivotcoord!=null){endDrag();const p=selItem(),a=Number(t.dataset.foilpivotcoord);if(C.isFoil(p)&&[0,1,2].includes(a))t.value=+C.foilFrame(ship,p).pv[a].toFixed(6);}
   });
 }
+// 2026-12-07 Q-20 (user「反応炉の最大出力分」): the heat panel shows the cruise and the reactor's full output (the warning's basis); an old
+// choice of 戦闘 or 最大出力 opens on the reactor's full output.
+const HEAT_PANEL_PRESETS=['cruise','reactor'];
 function heatHTML(){
-  const H=S?.heat;if(!H)return '';const pr=['cruise','combat','max'].includes(st.heatPreset)?st.heatPreset:'combat',e=H.presets[pr];if(!e)return '';
+  const H=S?.heat;if(!H)return '';const pr=HEAT_PANEL_PRESETS.includes(st.heatPreset)?st.heatPreset:'reactor',e=H.presets[pr];if(!e)return '';
   const dur=t=>!Number.isFinite(t)?'—':t<120?`${Math.round(t)} 秒`:t<7200?`${Math.round(t/60)} 分`:`${(t/3600).toFixed(1)} 時間`;
   const rows=[['運転方式','厳格運転'],['熱源',`${num(H.sources)} 系統`],['全艦の蓄熱容量',`${Number(H.capacityJ||0).toExponential(3)} J`],['安全弁まで',dur(e.limitSeconds)],['廃熱',fW(e.gen)],['散逸量',fW(e.out)],['余裕率',Number.isFinite(e.margin)?`${e.margin.toFixed(2)}×`:'—'],
    ['給電経路',H.power.broken?`<span class="neg">${num(H.power.links)} 本（断線 ${num(H.power.broken)}）</span>`:`${num(H.power.links)} 本（断線なし）`],['熱輸送経路',`${num(H.heat.links)} 本（専用 ${num(H.heat.dedicated)}・共用 ${num(H.heat.shared)}）`+(H.heat.broken?` <span class="neg">（不通 ${num(H.heat.broken)}）</span>`:'')],
    ['熱エネルギー変換装置',`${num(H.dis.length)} 基 · ${fW(H.disCap)}`],['変換装置の消費電力',fW(e.converterW||0)],['反応炉の余力',fW(Math.max(0,(e.supplyW||0)-(e.drawW||0)))],['蓄熱速度（不足）',fW(Math.max(0,e.shortfallW??e.stored??0))],
    ...((e.shortfallW||0)>0&&!e.pathLimited?[['不足を補う変換装置',`<span class="neg">約 ${num(e.addConverterM3,e.addConverterM3<10?2:0)} m³ · 消費電力 ${fW(e.addConverterW)}</span>`]]:[]),['低放射持続',dur(e.endurance)]];
   const kinds=Object.entries(H.kinds).filter(([,n])=>n>0).map(([k,n])=>`${C.HEAT_KINDS[k]} ${num(n)}`).join(' · ');
-  return `<div class="pgroup blueprint-card" id="heat-editor"><h4>電力・熱ネットワーク</h4><div class="seg">${['cruise','combat','max'].map(k=>`<button type="button" data-heat-preset="${k}" aria-pressed="${k===pr}">${C.HEAT_PRESETS[k].name}</button>`).join('')}</div>
+  return `<div class="pgroup blueprint-card" id="heat-editor"><h4>電力・熱ネットワーク</h4><div class="seg">${HEAT_PANEL_PRESETS.map(k=>`<button type="button" data-heat-preset="${k}" aria-pressed="${k===pr}">${C.HEAT_PRESETS[k].name}</button>`).join('')}</div>
   <dl class="engineering-stats">${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${signatureHTML(e)}<p class="note">熱源：${kinds}</p>
   ${e.over.length?`<h4>熱源別の収支（全艦蓄熱へ合算）</h4><ul class="ilist">${e.over.map(x=>`<li><span><b>${esc(x.name)}</b>残熱 ${fW(x.stored)}</span><span>${fW(x.gen)} 発熱</span></li>`).join('')}</ul>`:''}
   ${H.dis.length?`<h4>熱エネルギー変換装置</h4>${H.dis.map(d=>`<button class="engine-row" data-goto="${d.id}"><span>${esc(d.name)}</span><b>${fW(d.cap)}${d.ext?` · 露出 ${fPct(d.exposed)}`:''}</b></button>`).join('')}`:''}
