@@ -57,7 +57,7 @@ test('new system parts and actual installed equipment labels translate in Englis
     fixture();C.installCraftSystems(ship,{mass:20,anchors:[[10,2,0]],landing:3});
     return ship.parts.filter(p=>CRAFT_SYSTEM_KEYS.includes(p.k)).map(p=>p.label);
   })()`);
-  assert.ok(labels.length >= 12);
+  assert.ok(labels.length >= 11);/* 2026-12-07 #89 (user「制御システム区画（航法＋射撃管制を 1 つの箱に統合）」): the navigation computer and the fire-control device are now one control-systems zone, so the installer fits one part fewer; was >= 12 */
   for (const label of labels) translated(label);
   assert.equal(translated('姿勢制御スラスター 4'), 'Maneuvering Thruster 4');
   for (const label of ['歩行脚支持機構 4', '翼端着陸支持機構 2']) translated(label);

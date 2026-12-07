@@ -64,3 +64,25 @@ test('the craft systems installer fits one control-systems zone for the navigati
  const src=require('node:fs').readFileSync(path.join(root,'js/core.js'),'utf8'),body=src.slice(src.indexOf('function installCraftSystems('),src.indexOf('function installCraftSystems(')+3000);
  assert.ok(!/offer\('navComputer'/.test(body),'no navigation computer is offered');assert.match(body,/offer\('firecontrol','制御システム区画',Math\.max\(\.01,/);
 });
+
+// Physics review 2026-12-07: the rooms a bridge or a window makes for itself do not give way (their overlaps stay errors); the shares
+// travel in the statistics so the editor's own copy (and the fleet's) uses them; the hull material a zone part displaces is only its kept room.
+test('derived bridge and window rooms do not give way; a part being placed (id -1) does',()=>{
+ assert.equal(C.zonePairYields({id:-110004,k:'firecontrol',bridgeRoom:true},{id:2,k:'shield'}),false,'bridge room');
+ assert.equal(C.zonePairYields({id:-5,k:'command',commandRole:'bridge'},{id:2,k:'hangar'}),false,'window bay');
+ assert.equal(C.zonePairYields({id:-1,k:'command'},{id:2,k:'hangar'}),true,'a part being placed');
+});
+
+test('the statistics carry each zone part\'s share by id, and a copy adopts them',()=>{
+ const s=placed({k:'shield',c:[105,50,0],d:10,autoFit:false}),r=C.solveInteriorPlacement(s,box('firecontrol'),{mode:'direct'}),p={...r.part,id:s.nextId++};s.parts.push(p);
+ const S=C.computeStats(s),share=S.zonePartShares[p.id];assert.ok(share>0&&share<1,'share '+share);near(C.partVolume(p),1000*share,1e-6,'the part uses it');
+ const copy={parts:s.parts.map(x=>({...x}))}/* as the Worker's copy: other objects, the same ids */,q=copy.parts.find(x=>x.id===p.id);near(C.partVolume(q),1000,1e-6,'before adoption: whole');
+ C.adoptZonePartShares(copy,S.zonePartShares);near(C.partVolume(q),1000*share,1e-6,'adopted');
+ C.adoptZonePartShares(copy,{});near(C.partVolume(q),1000,1e-6,'a later measurement with no share clears it');
+ assert.ok(!JSON.stringify(JSON.parse(C.publicJSON(s))).includes('zonePartShare'),'not saved');
+});
+
+test('the share is measured to about one per cent (20³ samples)',()=>{
+ const s=placed({k:'shield',c:[105,50,0],d:10,autoFit:false}),r=C.solveInteriorPlacement(s,box('command'),{mode:'direct'}),p={...r.part,id:s.nextId++};s.parts.push(p);C.computeStats(s);
+ near(C.partVolume(p)/1000,1-(4/3*Math.PI*125/2)/1000,.012,'sphere of radius 5 centred on the box face');
+});
