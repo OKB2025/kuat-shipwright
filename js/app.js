@@ -8496,7 +8496,7 @@ function trialTargetsTake(){const B=trial.battle;if(!B?.jumpCarry||B.jumpCarry.t
 // Refused or cancelled before the ship left: nothing was taken. Arrived: the battle's frame is set at the arrival point (its axes
 // follow the new place: high-effort review 2026-11-24), the escorts come out about the ship and the targets anew.
 function trialTargetsRestore(arrived){const B=trial.battle;if(!B?.jumpCarry)return;const c=B.jumpCarry;B.jumpCarry=null;if(!arrived||!c.taken){for(const u of B.b.units)if(c.offsets.has(u.id)&&!u.dead){u.absent=false;u.hidden=false;delete u.depart;}/* a jump refused or cancelled: the escorts that had begun to leave are back (high-effort review 2026-11-24) */return;}
- B.O=[...trial.P];B.E=trialFrame(trialCol(trial.R,0),tv.norm(trial.P));B.b.missiles=[];spaceSync();const me=B.me;
+ B.O=[...trial.P];B.E=trialFrame(trialCol(trial.R,0),tv.norm(trial.P));B.b.missiles=[];if(B.me)B.me.sweepFrom=null/* 2026-12-07 #64 a new frame: the last mark is in the old one (physics re-review) */;spaceSync();const me=B.me;
  for(const u of B.b.units){const off=c.offsets.get(u.id);if(!off||u.dead)continue;u.pos=tv.add(me.pos,trialApplyT(B.E,trialApply(trial.R,trialApplyT(c.R,trialApply(c.E,off)))))/* its place about the ship, in the ship's own frame (high-effort review 2026-11-24: the arrival heading turned the formation) */;u.velocity=(me.velocity||[0,0,0]).slice();u.yaw=me.yaw;u.absent=false;u.hidden=false;delete u.depart;}
  for(const u of B.b.units)if(u.trialTarget!=null&&!u.trialGone){u.dead=true;u.hidden=true;u.trialGone=true;}B.b.units=B.b.units.filter(u=>!u.trialGone);for(let i=0;i<TRIAL_TARGET.n;i++)trialTargetPut(i,true);spaceRefresh();}
 function trialTargetsRespawn(dt){const B=trial.battle;if(!B?.plan?.targets||B.result)return;for(const u of B.b.units){if(u.trialTarget==null||u.trialGone)continue;if(u.dead||C.outOfAction(u)){if(u.trialBack==null)trial.gun.kills=(trial.gun.kills||0)+1;u.trialBack=(u.trialBack??TRIAL_TARGET.respawn)-dt;if(u.trialBack<=0){u.trialGone=true;u.dead=true;u.hidden=true;trialTargetPut(u.trialTarget,false);}}}B.b.units=B.b.units.filter(u=>!u.trialGone)/* retired targets leave the battle (high-effort review 2026-11-24: the list grew without end) */;}
@@ -10312,6 +10312,14 @@ function spaceDockStep(dt){
   trial.V=trialApply(B.E,at.h.velocity||[0,0,0]);
  }else if(me.trialDocked){const name=me.trialDocked.hostName||'母艦';delete me.trialDocked;spaceLog(`${name}のドックを出る`,me);}
 }
+// 2026-12-07 #64 where the flown ship stands at the end of a battle step, after the step's pushes (spaceBump) are applied: the next step
+// follows its own move from there for hulls it crosses (Core.hullCollide, u.sweepFrom). Marked only after a step, never by the other
+// synchronisations (regression review 2026-12-07: marking in spaceSync kept the place from before a push-back, so the next step crossed
+// the same hull again, and syncs between steps hid the move).
+// The mark carries the step's time t and is used only by the step right after it (a stale mark: after a change of the flown ship, after
+// the result, or across a placement by anything but flight, is not); none is made in a hyperspace burst, whose stop or cancel puts the
+// ship back by placement (Opus/high review 2026-12-07 F-1, F-3, F-4).
+function spaceSweepMark(t){const me=trial.battle?.me;if(!me)return;spaceSync();me.sweepFrom=Array.isArray(me.pos)&&!me.hyperBurst&&Number.isFinite(t)?{pos:me.pos.slice(),velocity:(me.velocity||[0,0,0]).slice(),t}:null;}
 function spaceSync(){const B=trial.battle,me=B.me,loc=w=>trialApplyT(B.E,w);me.pos=loc(tv.sub(trial.P,B.O));me.velocity=loc(trial.V);const f=loc(trialCol(trial.R,0));me.yaw=Math.atan2(f[2],f[0]);me.swFrame={origin:me.pos.slice(),axes:[0,1,2].map(i=>loc(trialCol(trial.R,i)))};me.order={...me.order,power:trial.powerMode};}
 // v21.1 The flagship's escorts guard it (order 'escort': between it and the threat, firing first on whoever fires
 // on it, screening its bridge) unless the player frees them to attack (T / 随伴艦 button: trial.escortFree).
@@ -11097,7 +11105,7 @@ function spaceStep(dt){
  while(B.acc>=SPACE_RULES.step){B.acc-=SPACE_RULES.step;if(B.orderT<=0){spaceOrders(b);B.orderT=2;}spaceSync();
   const before=new Map(b.units.map(u=>[u.id,{dead:u.dead,out:u.out}]));
   const shots=C.fleetTick(b,SPACE_RULES.step,{rules:SPACE_RULES,extra:B.extra,boltGuns:B.me?new Set([B.me.id]):null/* v27 enemy gun fire at the flown ship lands only by the bolts that reach it */,gravity:!trialSys().noBody,planet:trialSys().noBody?null:{center:trialApplyT(B.E,tv.scale(B.O,-1)),radius:trialSys().planet.radius}/* v30 the planet in the battle's frame: gravity, lift and the fall of wrecks */,radial:true,onHit:(u,rec)=>{if(u.manual)hitcamOffer(u,rec,'taken');else if(B.me&&String(rec.src)===String(B.me.id))hitcamOffer(u,rec,'dealt');}});B.extra=new Map();spaceShots(shots);
-  spaceBumps(b.bumps);spaceBump(B.me);spaceDockStep(SPACE_RULES.step);trialWingStep(SPACE_RULES.step);trialTargetsRespawn(SPACE_RULES.step);trialSpaceHoldBattle()/* X-6 */;
+  spaceBumps(b.bumps);spaceBump(B.me);spaceSweepMark(b.time);spaceDockStep(SPACE_RULES.step);trialWingStep(SPACE_RULES.step);trialTargetsRespawn(SPACE_RULES.step);trialSpaceHoldBattle()/* X-6 */;
   // A stationary target put out in the trial stays where and as it was put (hits, bumps and station-keeping do not move it).
   if(B.sandbox)for(const u of b.units)if(u.trialStatic&&u.trialAt&&!u.dead){u.pos=u.trialAt.pos.slice();u.yaw=u.trialAt.yaw;u.velocity=[0,0,0];}
   for(const u of b.units){const was=before.get(u.id);if(u.dead&&!was.dead){if(u.team===1)B.kills++;}else if(C.outOfAction(u)&&!C.outOfAction(was)&&u.team===1)B.disabled++;}
@@ -15788,7 +15796,7 @@ function voyPilotStep(dt) {
  // Bolts from the other ships, one burst per battle step in which they fired.
  if (w.time > t0) { const shots = []; for (const u of R.systemUnits(w, sys)) if (!u.manual) { const x = voyShotOf(u, t0); if (x) shots.push(x); } for (const x of w.swShots || []) if (x.sys === sys && x.t > t0) shots.push({...x, sw: true}); spaceShots(shots); }
  for (const [id, was] of before) { const u = w.units.get(id); if (!u) continue; if (u.dead && !was.dead) { if (u.side !== me.side) B.kills++; } else if (C.outOfAction(u) && !C.outOfAction(was) && u.side !== me.side) B.disabled++; }
- spaceBumps(R.systemUnits(w, sys).map(u => u.lastBump));spaceBump(me);voyBoardFx(w, sys, dt);
+ spaceBumps(R.systemUnits(w, sys).map(u => u.lastBump));spaceBump(me);if (w.time > t0) spaceSweepMark(w.time);/* 2026-12-07 #64 only after a strategic step ran */voyBoardFx(w, sys, dt);
  for (const t of trial.turrets) { const i = B.modIndex.get(t.id); t.dead = i != null && me.mods[i] <= 0; }
  for (const l of trial.launchers) { const i = B.modIndex.get(l.id); l.dead = i != null && me.mods[i] <= 0; }
  const log = w.battles.get(sys)?.log || [];let li = log.length;while (li > 0 && log[li - 1].n > B.seen) li--;for (; li < log.length; li++) { const e = log[li];B.seen = e.n;const u = w.units.get(e.id), text = e.text.replace(/^[^：]*：/, ''); spaceLog(text, u ? {...u, team: u.side === me.side ? 0 : 1, manual: u === me} : null); if (u === me && /破壊|停止|誘爆|消失|喪失|戦闘不能|撃沈|崩壊/.test(text)) toast('自艦：' + esc(text)); }
