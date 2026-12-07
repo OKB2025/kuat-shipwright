@@ -6361,7 +6361,7 @@ function engineCoreControls(p,selected,multiple=false){
 }
 function v3PartEditor(){
   let h=basePartEditor(),p=selItem();if(!p||st.sel.list!=='parts')return h;
-  let extra=isAeroKind(p.k)?aeroShapeControls(p,true)+wingControls(p):C.isStructuralPart(p)?structureControls(p,true)+structureFaceArmorControls(p):['engine','engineCore'].includes(p.k)?engineControls(p,true):sensorBandControls(p);
+  let extra=isAeroKind(p.k)?aeroShapeControls(p,true)+wingControls(p):C.isStructuralPart(p)?structureControls(p,true)+structureZoneFillHTML(p)+structureFaceArmorControls(p):['engine','engineCore'].includes(p.k)?engineControls(p,true):sensorBandControls(p);
   if(C.isSuperweapon(p))extra+=superweaponControls(p);
   else if(C.CAPSULE_KINDS.has(p.k)&&!p.room)extra+=`<div class="pgroup"><h4>カプセルの向き</h4>${seg('partaxis',[['x','前後'],['y','上下'],['z','左右']],Math.abs(p.dir?.[1]||0)>.9?'y':Math.abs(p.dir?.[2]||0)>.9?'z':'x')}</div>`;
   else if(C.PARTS[p.k].shape==='cyl')extra+=`<div class="pgroup"><h4>円筒の向き</h4>${seg('partaxis',[['x','前後'],['y','上下'],['z','左右']],Math.abs(p.dir?.[1]||0)>.9?'y':Math.abs(p.dir?.[2]||0)>.9?'z':'x')}</div>`;
@@ -7164,6 +7164,15 @@ function bindPlacementRepeat(){
 }
 function coordinateControls(){return `<details class="trench-editor"><summary>座標を指定して配置</summary><p class="note">X：艦尾から前方、Y：船底から上方、Z：中心線から左右。単位 m。</p><div class="coordinate-inputs">${['X','Y','Z'].map((a,i)=>`<label>${a}<input type="number" id="newP${a}" value="${st.newPos?.[i]??[ship.hull.L*.5,ship.hull.H*.5,0][i]}" step="any" inputmode="decimal" min="${-C.DESIGN_LIMITS.coordinate}" max="${C.DESIGN_LIMITS.coordinate}"></label>`).join('')}</div><button class="btn" id="btnAtCoordinates">この座標へ配置</button></details>`;}
 const BODY_ROLES=[['bridge','航行・艦隊指揮'],['combat','戦闘指揮'],['air','航空指揮'],['hangar','格納庫管制']];
+// 2026-12-07 #89b (user「各構造物で区画を編集（一つ選べて全て満たされる）」): one zone kind fills the structure's whole interior; it wins over the
+// whole-ship partition inside the structure and changes nothing outside it. 'default' follows the structure's own default (the ISD bridge: command).
+function structureZoneFillHTML(p){
+ if(!C.isStructuralPart(p)||p.exterior||!C.STRUCTURE_ZONE_FILLS)return '';
+ const fallback=C.structureZoneFill({...p,zoneFill:undefined}),value=C.STRUCTURE_ZONE_FILLS.includes(p.zoneFill)?p.zoneFill:'default',name=k=>C.ZONE_KINDS[k]?.name||k;
+ const opts=[['default',fallback?`既定（${name(fallback)}）`:'全体の区画割に従う'],...(fallback?[['none','全体の区画割に従う']]:[]),...Object.keys(C.ZONE_KINDS).map(k=>[k,name(k)])];
+ const row=S?.structureZones?.[p.id],now=C.structureZoneFill(p);
+ return `<div class="pgroup" data-struct-zone><h4>構造物の区画</h4><label>この構造物の内部 <select data-structzone>${opts.map(([v,l])=>`<option value="${v}"${v===value?' selected':''}>${esc(l)}</option>`).join('')}</select></label><p class="note">${now?`内部全体が${esc(name(now))}になります（全体の区画割より優先）。${row?` 容積 ${ja(Math.round(row.volume))} m³`:''}`:'全体の区画割に従います。'}構造物が重なる所は、上に載せた構造物の設定が使われます。</p></div>`;
+}
 function bodyRoleHTML(p){const role=C.bridgeBodyRole(p);if(!role||st.sel?.list!=='parts')return '';const inf=S?.commandInfo?.[-300000-p.id];return `<div class="pgroup blueprint-card"><h4>艦橋本体の役割</h4>${seg('bodyrole',BODY_ROLES,role)}<label><input type="checkbox" data-bodycommand ${p.commandEnabled!==false?'checked':''}> この本体を指揮所として使う</label><p class="note">モデル由来の艦橋本体は、それ自体が${esc(C.COMMAND_ROLES[role])}の指揮所です。ポッドや窓を足す必要はありません。${inf?` 稼働 ${fPct(inf.ratio)}`:''}</p></div>`;}
 function bridgePanel(){
  const body=st.bridgeMode==='body',selected=selItem(),bodies=ship.parts.filter(p=>C.equipmentSpec(p)?.group==='bridge'||C.REFERENCE_ASSETS[p.skinAsset]?.kind==='bridge');
@@ -11558,15 +11567,15 @@ function zonePos(v){return (Math.round(v*100)/100).toLocaleString('ja-JP')+' m';
 // 2026-12-05 the interior's placed list also shows the zones the free interior is cut into; a row opens the zone editor on it.
 function zoneListHTML(){
  const R=zoneReportNow();if(!R||!R.zones.length)return '';const css=k=>`rgb(${C.ZONE_KINDS[k].color.join(',')})`;
- return `<div class="pgroup" id="zone-list"><h4>区画</h4>${R.zones.map(z=>`<button type="button" class="ed-row ed-item" style="--lv:0" data-design-open="zones" data-zone-leaf="${z.id}"><i class="sw" style="background:${css(z.kind)}"></i><span class="ed-n">${esc(T(z.name))} ${z.id}</span><small>${ja(z.volume)} m³</small></button>`).join('')}<p class="note">区画は部品ではなく、船内の空きを割ったものです。押すと区画割が開きます。</p><p class="note">部品は空き区画に置きます。乗員区画・格納区画・貯蔵区画は区画が優先で、そこに置いた部品は働きません（砲の基部は入り込めます）。</p></div>`;
+ return `<div class="pgroup" id="zone-list"><h4>区画</h4>${R.zones.map(z=>`<button type="button" class="ed-row ed-item" style="--lv:0" data-design-open="zones" data-zone-leaf="${z.id}"><i class="sw" style="background:${css(z.kind)}"></i><span class="ed-n">${esc(T(z.name))} ${z.structure!=null?`（構造物 ${z.structure}）`:z.id}</span><small>${ja(z.volume)} m³</small></button>`).join('')}<p class="note">区画は部品ではなく、船内の空きを割ったものです。押すと区画割が開きます。</p><p class="note">部品は空き区画に置きます。乗員区画・格納区画・貯蔵区画は区画が優先で、そこに置いた部品は働きません（砲の基部は入り込めます）。</p></div>`;
 }
 function zonesHTML(){
  const R=zoneReportNow();if(!R)return '';
- const css=k=>`rgb(${C.ZONE_KINDS[k].color.join(',')})`,kinds=Object.entries(C.ZONE_KINDS);
+ const css=k=>`rgb(${C.ZONE_KINDS[k].color.join(',')})`,kinds=Object.entries(C.ZONE_KINDS).filter(([,v])=>!v.structureOnly)/* 2026-12-07 #89b: the control-systems and command zones fill structures only */;
  if(st.zone.leaf!=null&&!R.zones.some(z=>z.id===st.zone.leaf))st.zone.leaf=null;if(st.zone.cut!=null&&!R.cuts.some(c=>c.id===st.zone.cut))st.zone.cut=null;
- const zrow=z=>`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>区画 ${z.id}</span><b>${ja(z.volume)} m³</b></button><select data-zone-kind="${z.id}" aria-label="区画 ${z.id} の種類">${kinds.map(([k,v])=>`<option value="${k}"${k===z.kind?' selected':''}>${v.name}</option>`).join('')}</select><span class="zone-split">${ZONE_AXES.map((n,a)=>`<button type="button" class="btn" data-zone-split="${z.id}:${a}">${n}に割る</button>`).join('')}</span></div>`;
+ const zrow=z=>z.structure!=null?`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>構造物 ${z.structure}（${esc(C.ZONE_KINDS[z.kind].name)}）</span><b>${ja(z.volume)} m³</b></button><span class="note">構造物の設定で決まります</span></div>`:`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>区画 ${z.id}</span><b>${ja(z.volume)} m³</b></button><select data-zone-kind="${z.id}" aria-label="区画 ${z.id} の種類">${kinds.map(([k,v])=>`<option value="${k}"${k===z.kind?' selected':''}>${v.name}</option>`).join('')}</select><span class="zone-split">${ZONE_AXES.map((n,a)=>`<button type="button" class="btn" data-zone-split="${z.id}:${a}">${n}に割る</button>`).join('')}</span></div>`;
  const crow=c=>{const [lo,hi]=c.range;return `<div class="zone-cut${st.zone.cut===c.id?' on':''}"><button type="button" class="zone-pick" data-zone-cut-pick="${c.id}"><span>仕切り ${c.id}（${ZONE_AXES[c.axis]}）</span><b data-zone-cut-label="${c.id}">${zonePos(c.at)}</b></button><input type="range" data-zone-cut="${c.id}" min="${lo}" max="${hi}" step="any" value="${c.at}" aria-label="仕切り ${c.id} の位置"${hi>lo?'':' disabled'}><button type="button" class="btn" data-zone-merge="${c.id}">仕切りを外す</button></div>`;};
- const totals=kinds.map(([k,v])=>`<div><dt><i class="zone-dot" style="background:${css(k)}"></i>${v.name}</dt><dd>${ja(R.total[k]||0)} m³</dd></div>`).join('');
+ const totals=Object.entries(C.ZONE_KINDS).filter(([k,v])=>!v.structureOnly||R.total[k]>0).map(([k,v])=>`<div><dt><i class="zone-dot" style="background:${css(k)}"></i>${v.name}</dt><dd>${ja(R.total[k]||0)} m³</dd></div>`).join('');
  return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4><p class="note">部品を除いた船内の空きを仕切りで割り、割った区画ごとに種類を決めます。割らなければ全部が空き区画です。部品は空き区画に置きます。空き区画の残りは何にも使いません。乗員は乗員区画と座席に乗ります。乗員区画・格納区画・貯蔵区画は部品より優先で、そこへ置いた部品は働きません（砲の基部は入り込めます）。</p><dl class="engineering-stats">${totals}</dl><button class="btn" data-zone-view>${st.zone.show?'区画割の表示を隠す':'区画割を透視'}</button><h4>区画</h4><div class="zone-list">${R.zones.map(zrow).join('')}</div>${R.cuts.length?`<h4>仕切り</h4><div class="zone-list">${R.cuts.map(crow).join('')}</div><p class="note">バーを動かすか、仕切りを選んで 3D 画面でドラッグすると位置が変わります。</p>`:''}<p class="note">格納区画は、出入口のある格納庫に接していると艦載機が出入りできます。貯蔵区画は貨物を積みます。熱を電力に変えるのは熱エネルギー変換装置の部品です。レーザーガスとハイパーマターはタンクの部品に積みます。</p></div>`;
 }
 function zoneOverlayLines(){
@@ -11654,6 +11663,7 @@ function bindLayout(){
  $('#panel').addEventListener('change',e=>{const t=e.target;
   if('replacement'in t.dataset){const p=selItem();if(p&&st.sel.list==='parts'){mutate('同形状の区画に交換',()=>C.replacePart(ship,p,t.value,st.mirror),'all');st.group=C.PARTS[p.k].group;}renderPanel();}
   if('commandEnabled'in t.dataset){mutate('指揮システムを切り替え',()=>editSel(f=>f.commandEnabled=t.checked),'fits');renderPanel();}
+  if('structzone'in t.dataset){const v=t.value;mutate('構造物の区画を変更',()=>editSel(p=>{if(!C.isStructuralPart(p))return;if(v==='default'||!C.STRUCTURE_ZONE_FILLS.includes(v))delete p.zoneFill;else p.zoneFill=v;}),'parts');renderPanel();}
   if('bodycommand'in t.dataset){mutate('艦橋本体の指揮所を切り替え',()=>editSel(p=>{if(C.bridgeBodyRole(p)){if(t.checked)delete p.commandEnabled;else p.commandEnabled=false;}}),'parts');renderPanel();}
   if(['commandDepth','commandHeight'].includes(t.dataset.sl)){endDrag();renderPanel();}
   if(['fitX','fitZ','fitY','fitAlong'].includes(t.dataset.sl)){endDrag();const f=selItem(),moved=fitSliderMove;fitSliderMove=null;if(moved&&f&&!f.float)fitInteriorNotice({interior:[f,...fitLinks(f).map(l=>l.fit)].filter(fitInteriorShort).map(q=>q.id)});if(f?.float)toast(weaponMountIssue(f,C.fitUp(f))||(C.FITS[f.k].window?'この部品が壁から外れています。位置を戻してください':'この位置には据え付けられません'));renderPanel();}
