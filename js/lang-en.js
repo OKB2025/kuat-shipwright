@@ -11443,8 +11443,7 @@ Object.assign(root.KS_EN.messages,{
 // <structure-zones-2026-12-07> #89b
 Object.assign(root.KS_EN.messages,{
  "既定（{0}）": "Default ({0})",
- "内部全体が{0}になります（全体の区画割より優先）。": "The whole interior is {0} (over the ship's zone partition).",
- "容積 {0} m³": "Volume {0} m³",
+ "内部全体が{0}になります（全体の区画割より優先）。容積は区画割に出ます。": "The whole interior is {0} (over the ship's zone partition). Its volume is shown in Interior Zones.",
  "構造物 {0}（{1}）": "Structure {0} ({1})",
  "（構造物 {0}）": "(structure {0})",
 });

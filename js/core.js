@@ -20591,7 +20591,7 @@ function craftSystemRequirements(ship,S={}){
   if(P>0&&!d.store&&!d.msl){const tts=P/(d.cycle||K.cycle);gasTTs+=tts;laserUnits+=tts*TT/CRAFT_LASER_UNIT_W;laserPower+=P;laserAa+=A;}}
  return {crew,seats,suitSeats,cabinCrew:Math.max(0,crew-suitSeats),targetDemand,laserUnits,gasTTs,laserGunShare:gunPower>0?clamp(laserPower/gunPower,0,1):0,laserAaShare:aa>0?clamp(laserAa/aa,0,1):0};
 }
-function craftSystemsPower(ship,info={},only=null){let P=0;for(const p of ship?.parts||[]){if(only&&p.k!==only)continue;const w=CRAFT_SYSTEMS.power[p.k]||PARTS[p.k]?.power||0;if(w&&!p.surfaceUnplaced&&!info[p.id]?.overlap)P+=Math.max(0,partVolume(p))*w;}return P;}
+function craftSystemsPower(ship,info={},only=null){let P=0;for(const p of (ship?.parts||[]).concat(ship?.parts&&(!only||only==='firecontrol'||only==='command')?serviceZoneRooms(ship,only):[])/* 2026-12-07 #89b: a structure filled with control-systems or command zone draws the power of that part (main-agent check: it was free) */){if(only&&p.k!==only)continue;const w=CRAFT_SYSTEMS.power[p.k]||PARTS[p.k]?.power||0;if(w&&!p.surfaceUnplaced&&!info[p.id]?.overlap)P+=Math.max(0,partVolume(p))*w;}return P;}
 // Flat, bounded JSON is the common designer/embarked/trial contract. null durations mean no consumable limit.
 function cleanCraftSystems(raw){
  if(!raw||typeof raw!=='object'||raw.v!==1)return null;const number=(v,lo,hi,def=0)=>Number.isFinite(v)?clamp(v,lo,hi):def,ratio=v=>number(v,0,1);

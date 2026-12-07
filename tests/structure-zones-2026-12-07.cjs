@@ -55,5 +55,16 @@ test('the ISD bridge body is filled with command zone and has no built-in fire-c
 
 test('the new structure-zone wording has English',()=>{
  const g={};require('node:vm').runInNewContext(require('node:fs').readFileSync(path.join(root,'js/lang-en.js'),'utf8'),{window:g,globalThis:g});const E=g.KS_EN,has=k=>Object.hasOwn(E.messages,k)||Object.hasOwn(E.terms,k);
- for(const k of ['構造物の区画','この構造物の内部','全体の区画割に従う','全体の区画割に従います。','構造物が重なる所は、上に載せた構造物の設定が使われます。','構造物の区画を変更','構造物の設定で決まります','空き区画','既定（{0}）','内部全体が{0}になります（全体の区画割より優先）。','容積 {0} m³','構造物 {0}（{1}）','（構造物 {0}）','制御システム区画','指揮区画'])assert.ok(has(k),k);
+ for(const k of ['構造物の区画','この構造物の内部','全体の区画割に従う','全体の区画割に従います。','構造物が重なる所は、上に載せた構造物の設定が使われます。','構造物の区画を変更','構造物の設定で決まります','空き区画','既定（{0}）','内部全体が{0}になります（全体の区画割より優先）。容積は区画割に出ます。','構造物 {0}（{1}）','（構造物 {0}）','制御システム区画','指揮区画'])assert.ok(has(k),k);
+});
+
+// Main-agent check 2026-12-07: a structure filled with control-systems or command zone weighs, costs and draws power as the part of that kind
+// does (the power had been left out: craftSystemsPower counted the placed parts only).
+test('a control-systems fill weighs as the part and draws its power',()=>{
+ const gen={id:3,k:'gen',c:[60,50,0],d:20},fuel={id:4,k:'fuel',c:[140,50,0],d:10};
+ const plain=design([box(1,[100,50,0],[200,100,60]),box(2,[300,50,0],[40,30,20]),gen,fuel]),fc=design([box(1,[100,50,0],[200,100,60]),box(2,[300,50,0],[40,30,20],{zoneFill:'firecontrol'}),gen,fuel]);
+ const P=C.computeStats(plain),S=C.computeStats(fc),v=C.partVolume(C.serviceZoneRooms(fc,'firecontrol')[0]);
+ near(C.craftSystemsPower(fc,S.info,'firecontrol'),v*C.CRAFT_SYSTEMS.power.firecontrol,1e-6*v*C.CRAFT_SYSTEMS.power.firecontrol,'power');
+ near(C.craftSystemsPower(fc,S.info)-C.craftSystemsPower(plain,P.info),v*C.CRAFT_SYSTEMS.power.firecontrol,1e-6*v*C.CRAFT_SYSTEMS.power.firecontrol,'in the total');
+ near(S.mass-P.mass,v*C.PARTS.firecontrol.dens,.01*v*C.PARTS.firecontrol.dens,'mass');
 });

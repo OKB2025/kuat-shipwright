@@ -23,7 +23,7 @@ test('a design with no cut is one empty zone, saves no zones and has no living s
  assert.equal(s.zones,undefined);assert.equal('zones' in C.serialize(s),false);
  assert.equal(R.zones.length,1);assert.equal(R.zones[0].kind,'empty');assert.equal(R.cuts.length,0);
  near(R.zones[0].volume,S.interiorVolume,1e-9);assert.equal(S.autoHabitationVolume,0,'2026-12-06 an empty zone is not living space');
- assert.deepEqual(Object.keys(S.zones.total).sort(),['crew','empty','hangar','storage']);near(S.zones.total.empty,S.interiorVolume);
+ assert.deepEqual(Object.keys(S.zones.total).sort(),['command','crew','empty','firecontrol','hangar','storage'])/* 2026-12-07 expectation changed (#89b, user「各構造物で区画を編集」→ kinds plus 制御システム区画・指揮区画): the totals carry the two kinds a structure may be filled with (0 here) */;near(S.zones.total.empty,S.interiorVolume);
  // A whole-crew interior is what an undivided design was before: all of the free interior is living space.
  /* 2026-12-07 expectation changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone holds the parts placed in it out of use and keeps
     their room, so the whole-crew design's crew zone is the free interior and the room it took back from the reactor and tank (keptVolume), and all of it is living space.
