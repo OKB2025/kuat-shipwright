@@ -1,0 +1,49 @@
+// 2026-12-07 user answers on the normal-space motion leftovers:
+//  「シールドを収納している間、シールド発生器は電力を使わない」 — a stowed field asks for no power (no recharge, no refill);
+//  「巡航の計算にそろえる」 — a stowed ship asks its engines for the acceleration it uses, so holding the fleet cruise speed
+//  burns the fuel the design screen's 7-day cruise figure (S.wakeCruise) gives, not 500 times its engine power.
+const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
+const rel=(a,b)=>Math.abs(a-b)/Math.max(Math.abs(a),Math.abs(b),1e-30);
+// A real design (an old saved one; the game has no example ships since 2026-12-05).
+let made=null;const design=()=>{if(made)return made;const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/nebulonb.json.gz')))),ship=C.deserialize(raw.design||raw),S=C.computeStats(ship);return made={S,profile:C.fleetProfile(S,'nebulonb',ship)};};
+const unit=(stowed)=>{const u=C.fleetUnit('a','nebulonb',design().profile,0);if(stowed)u.stowed=true;u.maneuver=0;u.turnUse=0;u.hyperE=1e40/* charged: the spare power does not go to the hyperdrive */;return u;};
+// Hold the fleet cruise speed for 20 s and read the fuel the ledger books over the last 10 s.
+const cruise=(u,steps=80,dt=.25)=>{const s=C.fleetSystems(u),ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}},v=C.WAKE_RESISTANCE.cruiseSpeedMps;let E0=0,t=0;
+ for(let i=0;i<steps;i++){u.velocity=[v,0,0];u.turnUse=0;C.fleetPowerStep(u,s,null,0,dt);C.heatTick(ctx,u,dt);if(i===steps/2-1)E0=C.shipFuelState(u).fuelEnergyJ;if(i>=steps/2)t+=dt;}
+ return {fuelW:(C.shipFuelState(u).fuelEnergyJ-E0)/t,inputW:u.propulsion.actualInputW,acc:C.propulsionMotion(u).acc,need:C.massDragRate(u)*v};};
+
+test('a stowed field asks for no power, a refill included; deployed a refill asks as before',()=>{
+ const d=unit(false),st=unit(true);for(const u of [d,st]){u.shield=u.shieldMax*.5;u.shieldRefill={J:0};}assert.ok(d.shieldMax>0);
+ const wd=C.shipCombatPowerDemand(d,{shields:1e30},.25),ws=C.shipCombatPowerDemand(st,{shields:1e30},.25);
+ assert.ok(wd.shields>0,'deployed: a refill asks for what it lacks (shield redesign 2026-11-29)');assert.equal(ws.shields,0,'stowed: nothing');assert.equal(ws.requestedShieldRechargeW,0);assert.equal(ws.shieldHeadroomFraction,1,'no headroom is lost to a field that asks nothing');
+ delete st.shieldRefill;assert.equal(C.shipCombatPowerDemand(st,{shields:1e30},.25).shields,0,'nor the battle recharge');
+ const keep=st.shield;C.fleetPowerStep(st,C.fleetSystems(st),null,0,.25);assert.equal(st.shield,keep,'it keeps what it holds');assert.equal(st.pw.sh||0,0);
+});
+test('the throttle: deployed (and a craft) the tactical share as before; stowed the acceleration used',()=>{
+ const d=unit(false),st=unit(true),craft={p:{cls:{craft:true},propulsion:{massKg:1e4,ratedAccelMps2:100}},stowed:true};
+ assert.equal(C.stowedEngineThrottle(d,.5),null);assert.equal(C.stowedEngineThrottle(craft,.5),null);assert.equal(C.stowedEngineThrottle(st,0),0);
+ const m=design().profile.propulsion,full=Math.min(m.ratedAccelMps2,m.accelerationLimitMps2),x=C.stowedEngineThrottle(st,.5);
+ assert.ok(rel(x,.5*C.FLEET_RULES.accelScale)<1e-9,'before any solve: the rated slope, the tactical share x '+C.FLEET_RULES.accelScale+': '+x);assert.ok(rel(.5*C.propulsionMotion(st).acc0/full,x)<1e-9);
+ assert.ok(C.stowedEngineThrottle(st,1e9)<=1,'never past full');
+});
+test('holding the fleet cruise speed stowed burns what the design screen\'s 7-day figure says',()=>{
+ const W=design().S.wakeCruise;assert.ok(W&&W.holds,'the design holds 100 km/s');
+ const st=cruise(unit(true)),dep=cruise(unit(false));
+ assert.ok(rel(st.acc,st.need)<1e-3,`the engines give the wake's resistance: ${st.acc} vs ${st.need}`);
+ assert.ok(rel(st.inputW,W.enginesW)<1e-3,`engine input as the cruise solve: ${st.inputW} vs ${W.enginesW}`);
+ assert.ok(rel(st.fuelW,W.fuelPowerW)<5e-3,`fuel as the cruise figure: ${st.fuelW} vs ${W.fuelPowerW}`);
+ assert.ok(dep.fuelW>5*st.fuelW,`deployed at that speed the engines run far harder: ${dep.fuelW} vs ${st.fuelW}`);
+});
+test('the motion reads each solve on the scale it was asked on, also across a change of state',()=>{
+ const u=unit(true),s=C.fleetSystems(u);u.velocity=[1e5,0,0];for(let i=0;i<4;i++)C.fleetPowerStep(u,s,null,0,.25);
+ assert.equal(u.propulsion.motionScale,1,'stowed: the physical acceleration');const need=C.massDragRate(u)*1e5,a=C.propulsionMotion(u).acc;assert.ok(rel(a,need)<.05,`${a} vs ${need}`);
+ delete u.stowed;const before=C.propulsionMotion(u).acc;assert.equal(before,a,'deployed now, its last solve still reads as stowed (not 1/500 of it)');
+ u.maneuver=.5;C.fleetPowerStep(u,s,null,0,.25);assert.equal(u.propulsion.motionScale,C.FLEET_RULES.accelScale);const m=C.propulsionMotion(u);assert.ok(m.acc>.2*m.acc0&&m.acc<=m.acc0*1.5,`deployed: the tactical share again: ${m.acc} of ${m.acc0}`);
+ u.stowed=true;assert.equal(C.propulsionMotion(u).acc,m.acc,'stowed now, its last solve still reads as deployed (not 500 times it)');
+});
+test('the sources: the fleet step, the trial and the boarding pull use the solve\'s own scale',()=>{
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
+ assert.match(core,/stowedX=stowedEngineThrottle\(u,man\)/);assert.match(core,/motionScale:stowedX==null\?FLEET_RULES\.accelScale:1/);assert.match(core,/t\.propulsion\?\.motionScale/);
+ assert.match(app,/C\.stowedEngineThrottle\(me,me\.maneuver\)/);assert.match(app,/motionScale:stowedX==null\?C\.FLEET_RULES\.accelScale:1/);
+});
