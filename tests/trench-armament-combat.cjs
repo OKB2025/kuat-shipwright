@@ -28,6 +28,10 @@ function design(counts = [{kind: 'monCal34', count: 100}]) {
      This hull has no bridge or fire-control room, so its 50-gun rows fell outside the count and stopped firing at 4 km. The record is taken off so the
      marks decide again, as for a profile made before G-5; the recount itself is tested in tests/fire-control-battle.cjs. */
   delete profile.fireControlSlots; delete profile.fireControlOrder;
+  /* 2026-12-07 fixture changed (Q-9, docs/judgment-audit-2026-12-04.md): the fleet table (gun bands and rule rows, a row fired by eye carrying the 2 km
+     eye range) is now built from the mounts when the profile is made. The marks above are set after that, so the table is built again from them
+     (Core fleetFireTable), or the rows kept the eye range and the decision paths saw no fire at 4 km. */
+  C.fleetFireTable(profile, stats);
   /* 2026-12-06 fixture changed (user「ロック可能なのはチャンネル枠数」, docs/gun-control-lock-2026-12-06.md): a gun lock now takes a tracking slot. This hull has
      no tracking sensor (0 slots), so its directed rows could not lock and fell silent at 4 km. One ISD-72x-sized dome is added to the profile, as
      tests/fleet-missiles-arrive.cjs does. */

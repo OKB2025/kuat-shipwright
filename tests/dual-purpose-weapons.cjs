@@ -43,17 +43,20 @@ test('only explicitly designated point defence automatically intercepts, indepen
  assert.equal(C.weaponRoles(C.FITS.quad200).dualPurpose,false);assert.ok(C.FITS.quad200.aa>C.FITS.stl.aa,'a normal gun retains its real tracking capability without becoming automatic point defence');
 });
 
-test('disabling automatic interception preserves deliberate fire for pure and dual-purpose PD mounts',()=>{
+// 2026-12-07 expectation changed (Q-3, user 2026-12-05「A」after「点防御は自動迎撃のみで」2026-11-30; docs/judgment-audit-2026-12-04.md): a point-defence or dual-purpose gun never fires at a ship; with automatic interception OFF it is idle. Was: OFF, the gun fired
+// at the ship target when the player fired (trial.fire), and this case checked that deliberate fire.
+test('disabling automatic interception leaves pure and dual-purpose PD mounts idle, also when the player fires (Q-3)',()=>{
  for(const key of['pd','testPurePd']){cx.key=key;run("reset(key);trial.fire=false;threat('missile');C.setAutomaticPointDefense(trial.systemsUnit,false);var before=trial.energy.E;trialGunnery(.01)");assert.equal(run('trial.gun.pd||0'),0);assert.equal(run('trial.gun.shots'),0);assert.equal(run('trial.turrets[0].pdTarget'),null);assert.equal(run('trial.energy.E'),run('before'));assert.equal(run('trial.turrets[0].pdCapable'),true);
- run('trial.fire=true;trialGunnery(.01)');assert.ok(run('trial.gun.shots')>0);assert.equal(run('trial.gun.pd||0'),0);assert.ok(run('trial.bolts.every(b=>!b.pd)'));assert.ok(run('trial.energy.E<before'));
+ run('trial.fire=true;trialGunnery(.01)');assert.equal(run('trial.gun.shots'),0,'Q-3: no fire at the ship');assert.equal(run('trial.gun.pd||0'),0);assert.equal(run('trial.bolts.length'),0);assert.equal(run('trial.energy.E'),run('before'),'nothing spent');
  }
 });
 
-test('the real small dual-purpose gun intercepts missiles and craft while automatic interception is ON, and fires at ships only while it is OFF',()=>{
+// 2026-12-07 expectation changed (Q-3, user 2026-12-05「A」after「点防御は自動迎撃のみで」2026-11-30; docs/judgment-audit-2026-12-04.md): a point-defence or dual-purpose gun never fires at a ship; with automatic interception OFF it is idle. Was: OFF, it fired on ships.
+test('the real small dual-purpose gun intercepts missiles and craft while automatic interception is ON, and is idle while it is OFF (Q-3)',()=>{
  assert.equal(C.FITS.pd.dualPurpose,true,'the installed PD fitting must declare its new role');
  for(const kind of ['missile','craft']){
   run('reset();trialGunnery(.01)');assert.equal(run('trial.gun.shots'),0,'ON, no threat: no fire on ships');assert.equal(run('trial.turrets[0].pd'),true);
-  run('reset();C.setAutomaticPointDefense(trial.systemsUnit,false);trialGunnery(.01)');assert.ok(run('trial.gun.shots')>0,'OFF: fires on ships');assert.equal(run('trial.turrets[0].pd'),false);assert.ok(run('trial.bolts.every(b=>!b.pd&&b.tt>0)'));
+  run('reset();C.setAutomaticPointDefense(trial.systemsUnit,false);trialGunnery(.01)');assert.equal(run('trial.gun.shots'),0,'OFF: idle, no fire on ships (Q-3)');assert.equal(run('trial.turrets[0].pd'),true,'still a point-defence mount');assert.equal(run('trial.bolts.length'),0);
   cx.kind=kind;run('reset();trial.fire=false;threat(kind);trialGunnery(.01)');assert.equal(run('trial.gun.shots'),0);assert.equal(run('trial.turrets[0].pd'),true);assert.ok(run('trial.gun.pd')>0);assert.ok(run('trial.bolts.every(b=>b.pd&&b.target.kind===kind)'));
   run('for(let i=0;i<30;i++)trialGunnery(.01)');assert.equal(run('downs'),1,'the actual interception bolt must destroy its target');
  }
@@ -64,23 +67,30 @@ test('a newly arrived missile takes priority over a farther craft without resett
  assert.equal(run('trial.turrets[0].pdTarget===missile'),true);assert.ok(run('trial.turrets[0].reload<cycleBefore'));assert.equal(run('trial.gun.pd'),1,'rapid fire: one barrel a shot');
 });
 
-test('switching automatic interception ON shares one reload and one energy debit; switching it OFF returns the gun to ship fire',()=>{
+// 2026-12-07 expectation changed (Q-3, user 2026-12-05「A」after「点防御は自動迎撃のみで」2026-11-30; docs/judgment-audit-2026-12-04.md): a point-defence or dual-purpose gun never fires at a ship; with automatic interception OFF it is idle. Was: the case began OFF with ship fire,
+// and switching OFF at the end gave the gun back to ship fire. Now OFF is idle: the gun fires nothing there and keeps its reload and energy.
+test('switching automatic interception ON and OFF shares one reload and one energy debit; OFF the gun is idle (Q-3)',()=>{
  // 2026-11-24 expectation changed (gun rules; docs/benchmarks/gun-rules-2026-11-24/expectation-changes.md): the pd's cycle is 1 s
  // (one 800 kt shot a second a barrel; was 0.2 s), so the 22 steps of 0.01 s (one old cycle and two steps) are now one cycle and two steps.
  run('var STEPS=Math.ceil(C.FITS.pd.cycle/.01)+2');
- run('reset();C.setAutomaticPointDefense(trial.systemsUnit,false);trialGunnery(.01);var firstEnergy=trial.energy.E,firstShots=trial.gun.shots;C.setAutomaticPointDefense(trial.systemsUnit,true);threat();trialGunnery(.01)');
- assert.equal(run('trial.turrets[0].pd'),true);assert.equal(run('trial.gun.pd||0'),0,'switching modes cannot reset the barrel reload');near(run('trial.energy.E'),run('firstEnergy'));
+ // Q-3: OFF no longer spends the reload on a ship, so the reload carried across the switch is now the one spent on an interception shot
+ // (ON, shot; OFF a step; ON again with the missile kept alive: no second shot before the cycle ends).
+ run('reset();C.setAutomaticPointDefense(trial.systemsUnit,false);trialGunnery(.01);var firstShots=trial.gun.shots,offEnergy0=trial.energy.E;C.setAutomaticPointDefense(trial.systemsUnit,true);var held=threat();trialGunnery(.01);var firstPd=trial.gun.pd||0,firstEnergy=trial.energy.E;C.setAutomaticPointDefense(trial.systemsUnit,false);trialGunnery(.01);C.setAutomaticPointDefense(trial.systemsUnit,true);held.alive=true;trialGunnery(.01)');
+ assert.equal(run('firstShots'),0,'OFF: no fire on ships (Q-3)');near(run('offEnergy0'),1000);assert.ok(run('firstPd')>0,'ON: intercepts at once');
+ assert.equal(run('trial.turrets[0].pd'),true);assert.equal(run('trial.gun.pd||0'),run('firstPd'),'switching modes cannot reset the barrel reload');near(run('trial.energy.E'),run('firstEnergy'));
  run('for(let i=0;i<STEPS;i++)trialGunnery(.01);var pdShots=trial.gun.pd||0,pdEnergy=trial.energy.E;trial.foeMissiles=[];trialGunnery(.01)');
  assert.ok(run('pdShots')>0);assert.equal(run('trial.turrets[0].pd'),true,'still ON: kept for interception with no threat');assert.equal(run('trial.gun.shots'),run('firstShots'));near(run('trial.energy.E'),run('pdEnergy'));
- run('C.setAutomaticPointDefense(trial.systemsUnit,false);for(let i=0;i<STEPS;i++)trialGunnery(.01)');assert.equal(run('trial.turrets[0].pd'),false);assert.ok(run('trial.gun.shots>firstShots'));
+ run('var offEnergy=trial.energy.E;C.setAutomaticPointDefense(trial.systemsUnit,false);for(let i=0;i<STEPS;i++)trialGunnery(.01)');assert.equal(run('trial.turrets[0].pd'),true);assert.equal(run('trial.gun.shots'),run('firstShots'),'OFF: idle (Q-3)');near(run('trial.energy.E'),run('offEnergy'));
  const volleys=run('(trial.gun.shots+(trial.gun.pd||0))/trial.turrets[0].barrels'),cost=run('trial.turrets[0].power*trial.turrets[0].cycle*trial.turrets[0].costK/TT_J');near(1000-run('trial.energy.E'),volleys*cost);
 });
 
-test('pure point defence stays automatic-only; a dual-purpose gun is kept for interception while ON even with no reachable threat, and fires on ships while OFF',()=>{
+// 2026-12-07 expectation changed (Q-3, user 2026-12-05「A」after「点防御は自動迎撃のみで」2026-11-30; docs/judgment-audit-2026-12-04.md): a point-defence or dual-purpose gun never fires at a ship; with automatic interception OFF it is idle. Was: OFF, the dual-purpose gun
+// fired on ships with a threat out of reach.
+test('pure point defence stays automatic-only; a dual-purpose gun is kept for interception while ON even with no reachable threat, and is idle while OFF (Q-3)',()=>{
  run('reset("testPurePd");trialGunnery(.01)');assert.equal(run('trial.gun.shots'),0);assert.equal(run('trial.bolts.length'),0);assert.equal(run('trial.turrets[0].pd'),true);
  run('threat();trialGunnery(.01)');assert.ok(run('trial.gun.pd')>0);
  for(const pos of [[7000,0,0],[0,-1000,0]]){cx.pos=pos;run('reset();threat("missile",pos);trialGunnery(.01)');assert.equal(run('trial.turrets[0].pd'),true);assert.equal(run('trial.gun.shots'),0);
-  run('reset();C.setAutomaticPointDefense(trial.systemsUnit,false);threat("missile",pos);trialGunnery(.01)');assert.equal(run('trial.turrets[0].pd'),false);assert.ok(run('trial.gun.shots')>0);}
+  run('reset();C.setAutomaticPointDefense(trial.systemsUnit,false);threat("missile",pos);trialGunnery(.01)');assert.equal(run('trial.turrets[0].pd'),true);assert.equal(run('trial.gun.shots'),0,'OFF: idle (Q-3)');}
 });
 
 test('generated fleet profiles retain the dual-purpose rating and current revision through empty-complement sanitizing',()=>{
@@ -97,6 +107,10 @@ function fleetProfile(){const p=plain(D.cr90.p);Object.assign(p,{profileVersion:
  assert.ok(C.gunRulesReach(p.gunBandRules.mid,C.GUN_BANDS.mid.range)<3000,'the CR90\'s own mid guns do not reach the 3 km target of these cases');
  for(const k of ['gunBandRules','ionRules'])delete p[k];return p;}
 
+// 2026-12-07 note (Q-3, user 2026-12-05「A」; docs/judgment-audit-2026-12-04.md): cases 8-14 read the example designs, which are empty
+// since 2026-12-05 (docs/examples-reset-2026-12-05.md), so they fail before reaching their checks, as at the baseline. Their OFF halves
+// still state the old rule (OFF, the shared battery returns to ship fire). Under Q-3 a point-defence or dual-purpose gun never fires at
+// a ship and is idle while OFF; rewrite those halves when examples return. They are left unchanged here because they cannot run.
 test('fleet role reservation removes only the shared battery while preserving other ship guns',()=>{
  const p=fleetProfile(),u=C.fleetUnit('own','own',p,0),target={pos:[3000,0,0]},missile={side:1,n:8,pos:[1000,0,0]};u.pos=[0,0,0];u.yaw=0;u.side=0;
  near(C.fleetFire(u,target,3000).gun,30);near(R.pdToward(u,missile.pos,true),0);near(R.pdToward(u,missile.pos),6);assert.equal(C.fleetDefense(u,[missile]),true);near(C.fleetFire(u,target,3000).gun,5);near(R.pdToward(u,missile.pos,true),6);
@@ -185,17 +199,19 @@ test('the shared battery is reserved while ON whatever the threat (independent A
 });
 // Physics review 2026-11-15: rapid fire one barrel at a time keeps its rate whatever the frame time (the owed time is
 // carried across frames) and kicks the aim by one barrel's share of a volley.
+// 2026-12-07 fixture changed (Q-3: with automatic interception OFF the point-defence gun is idle, so it no longer fires at the ship target this case measured): the rate is measured on its interception fire (ON, a missile kept alive every frame, shots counted in trial.gun.pd). What it guards is unchanged.
 test('a twin gun in rapid fire keeps barrels ÷ cycle shots a second at 1/60, 1/30 and 1/20 s frames',()=>{
- for(const dt of [1/60,1/30,.05]){cx.dt=dt;run('reset();C.setAutomaticPointDefense(trial.systemsUnit,false);trial.energy.E=trial.energy.cap=1e12;for(let i=0;i<Math.round(10/dt);i++)trialGunnery(dt)');
+ for(const dt of [1/60,1/30,.05]){cx.dt=dt;run('reset();trial.fire=false;var held=threat("missile",[1000,0,0]);trial.energy.E=trial.energy.cap=1e12;for(let i=0;i<Math.round(10/dt);i++){held.alive=true;trialGunnery(dt);}');
   // 2026-11-25 expectation changed (user「点防御は1門0.1で約15秒間持続射撃でき、その後リチャージに30秒で」, docs/benchmarks/gun-rules-2026-11-24/followup-2026-11-25/README.md):
   // the point-defence gun fires every gunRule.fireS (0.1 s) a barrel while its 15 s cartridge lasts, so the first 10 s hold barrels ÷ fireS
   // shots a second (2 ÷ 0.1 × 10 = 200, less the jitter); FITS.pd.cycle (0.3 s) is now its mean period over fire and cartridge change. Was
   // barrels ÷ cycle × 10 (about 66).
-  const d=run('C.FITS.pd');assert.equal(d.gunRule.fireS,.1);assert.ok(d.gunRule.burstS>10,'the 10 s lie inside one cartridge');const want=d.barrels/d.gunRule.fireS*10/1.008/* the harness fixes Math.random at 0.1: jitter 1+0.1×0.08 */,got=run('trial.gun.shots');assert.ok(Math.abs(got-want)<=want*.025,`dt ${dt}: ${got} shots in 10 s, about ${want.toFixed(0)} expected`);}
+  const d=run('C.FITS.pd');assert.equal(d.gunRule.fireS,.1);assert.ok(d.gunRule.burstS>10,'the 10 s lie inside one cartridge');const want=d.barrels/d.gunRule.fireS*10/1.008/* the harness fixes Math.random at 0.1: jitter 1+0.1×0.08 */,got=run('trial.gun.pd||0')/* Q-3: interception shots */;assert.ok(Math.abs(got-want)<=want*.025,`dt ${dt}: ${got} shots in 10 s, about ${want.toFixed(0)} expected`);}
 });
 // High review 2026-11-15: time the gun could not fire (no energy) is not paid back as every barrel at once.
+// 2026-12-07 fixture changed (Q-3: with automatic interception OFF the point-defence gun is idle, so it no longer fires at the ship target this case measured): the rate is measured on its interception fire (ON, a missile kept alive every frame, shots counted in trial.gun.pd). What it guards is unchanged.
 test('after a second without energy a rapid-fire gun resumes one barrel at a time',()=>{
- run('reset();C.setAutomaticPointDefense(trial.systemsUnit,false);trial.turrets[0].barrels=4;trial.energy.E=trial.energy.cap=1e12;for(let i=0;i<90;i++)trialGunnery(1/30);trial.energy.E=0;trial.energy.cap=0;for(let i=0;i<30;i++)trialGunnery(1/30);trial.energy.E=trial.energy.cap=1e12;var perFrame=[];for(let i=0;i<10;i++){const before=trial.gun.shots;trialGunnery(1/30);perFrame.push(trial.gun.shots-before);}');
+ run('reset();trial.fire=false;var held=threat("missile",[1000,0,0]);var g=dt=>{held.alive=true;trialGunnery(dt);},n=()=>trial.gun.pd||0;trial.turrets[0].barrels=4;trial.energy.E=trial.energy.cap=1e12;for(let i=0;i<90;i++)g(1/30);trial.energy.E=0;trial.energy.cap=0;for(let i=0;i<30;i++)g(1/30);trial.energy.E=trial.energy.cap=1e12;var perFrame=[];for(let i=0;i<10;i++){const before=n();g(1/30);perFrame.push(n()-before);}');
  // 2026-11-25 expectation changed (user「点防御は1門0.1で約15秒間持続射撃でき、その後リチャージに30秒で」): four barrels at 0.1 s a barrel are a shot every
  // 0.025 s, which is 1.33 shots a 1/30 s frame in steady fire, so a frame holds one or two shots (was at most one: 0.3 s ÷ 4 = 0.075 s a
  // shot). What this case guards is unchanged: the second without energy is not paid back as all four barrels at once.
