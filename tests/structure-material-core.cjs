@@ -47,7 +47,7 @@ test('a hangar or cargo hold inside a structure takes its volume off the structu
  for(const k of ['hangar','cargo']){const S=mk([k]);near(S.info[1].materialVolume,1e6-729000,k+': the bay volume is not structure');near(S.mass-S.repulsorlift.mass,(1e6-729000)*C.K.structDens+729000*C.PARTS[k].dens,k+': structure around the bay plus the empty bay',1);}
  assert.equal(C.PARTS.cargo.dens,C.PARTS.hangar.dens,'an empty cargo hold weighs like an empty hangar');
  const other=mk(['habitat']);near(other.info[1].materialVolume,1e6,'a habitat does not displace structure');
- assert.deepEqual([C.PARTS.gen.dens,C.PARTS.aux.dens,C.PARTS.engine.dens,C.PARTS.engineCore.dens,C.PARTS.machinery.dens,C.PARTS.hdis.dens,C.PARTS.automation.dens,C.PARTS.firecontrol.dens,C.PARTS.navComputer.dens,C.PARTS.targetComputer.dens,C.PARTS.sensor.dens,C.PARTS.scanner.dens],[1.8,1.8,1.1,1.1,1.1,1,.6,.76,.6,.6,.36,.3],'machinery carries twice its earlier density');
+ assert.deepEqual([C.PARTS.gen.dens,C.PARTS.aux.dens,C.PARTS.engine.dens,C.PARTS.engineCore.dens,C.PARTS.machinery.dens,C.PARTS.hdis.dens,C.PARTS.automation.dens,C.PARTS.firecontrol.dens,C.PARTS.navComputer.dens,C.PARTS.targetComputer.dens,C.PARTS.sensor.dens,C.PARTS.scanner.dens],[1.8,1.8,1.1,1.1,1.1,1,.6,.76+.6,.6,.6,.36,.3],'machinery carries twice its earlier density');/* 2026-12-07 #89 (user「両方全量・費用は合計」): the control-systems zone (firecontrol) weighs the fire-control device and the navigation computer together, .76 + .60 t/m³ (was .76) */
 });
 
 test('face armor follows the merged outer skin while hidden assignments survive and restore when separated',()=>{
