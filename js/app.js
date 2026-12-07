@@ -9660,8 +9660,11 @@ function escortPowerStep(e,dt,throttle){
  if(dt>0)C.shieldRechargeStep(u,s,dt,{ctx})/* 2026-12-07 (physics review): deploying with the flagship refills its field, which only this step fills and ends */;
  return C.propulsionMotion(u);
 }
+// 2026-12-07 (physics reviews): an escort whose deploy refill overheats is lost (user: the design screen warns). It leaves the
+// formation in the same frame it dies (after its power step), so it neither stops the flagship's jump nor goes into a battle.
+function escortsDropLost(){const lost=(trial.escorts||[]).filter(e=>e.powerUnit?.dead);if(!lost.length)return false;if(trial.msnPatrol){msPatrolNames()/* their ids first, by their places in the list (regression review) */;for(const e of lost)if(e.oid&&!trial.msnPatrol.fates?.[e.oid])(trial.msnPatrol.fates||(trial.msnPatrol.fates={}))[e.oid]='sunk'/* the mission books it as a ship lost in battle */;}trial.escorts=trial.escorts.filter(e=>!lost.includes(e));const names=lost.map(e=>shipShort(e.name||e.key)).join('・');toast(lost.every(e=>e.powerUnit?.fate==='shield')?`随伴艦 ${names} はシールド発生器の過熱で失われました`:`随伴艦 ${names} は失われました`);return true;}
 function escortsStep(dt){
- {const lost=(trial.escorts||[]).filter(e=>e.powerUnit?.dead);if(lost.length){if(trial.msnPatrol){msPatrolNames()/* their ids first, by their places in the list (regression review) */;for(const e of lost)if(e.oid&&!trial.msnPatrol.fates?.[e.oid])(trial.msnPatrol.fates||(trial.msnPatrol.fates={}))[e.oid]='sunk'/* the mission books it as a ship lost in battle */;}trial.escorts=trial.escorts.filter(e=>!lost.includes(e));toast(`随伴艦 ${lost.map(e=>shipShort(e.name||e.key)).join('・')} はシールド発生器の過熱で失われました`);}}/* 2026-12-07 (physics review): an escort whose deploy refill overheats is lost (user: the design screen warns), not left dead in the formation where it stopped the jump */
+ escortsDropLost();
  const es=trial.escorts;if(!es?.length||!(dt>0))return;const j=trial.jump;
  if(!j)for(const e of es){e.gone=false;e.stretch=1;e.burstV0=null;e.burst=null;}
  if(j){const order=escOrder(es),n=es.length,gap=ESC_JUMP.gap(n);
@@ -9669,9 +9672,9 @@ function escortsStep(dt){
   // Coming out: hidden until their turn after the flagship's own reversion begins, then in their places.
   if(j.phase==='exit'||j.phase==='brake'||j.phase==='arrive'){escortsPlace();const t=j.age-(j.exit0??j.age);for(const e of es){e.stretch=1;if(e.gone&&t>=order.indexOf(e)*gap+.15){e.gone=false;escortHyperFx(e,false);}}return;}
   if(j.phase==='enter'&&!j.follow){for(const e of es){
-   const unit=escortSystemsUnit(e);escortPowerStep(e,dt,0);/* v27 the hyperdrive moves it; the engines idle */const next=C.hyperspaceBurstStep(unit,e.burst,dt,{forwardDirection:e.f||trialCol(e.R,0),hyperClass:e.p?.hyperClass??e.p?.hyper});
+   const unit=escortSystemsUnit(e);escortPowerStep(e,dt,0);/* v27 the hyperdrive moves it; the engines idle */if(unit.dead)continue;/* lost in this step: dropped below, not a block on the jump */const next=C.hyperspaceBurstStep(unit,e.burst,dt,{forwardDirection:e.f||trialCol(e.R,0),hyperClass:e.p?.hyperClass??e.p?.hyper});
    if(next.blocked){trialCancelJump(true);return;}e.V=next.velocity;e.pos=tv.add(e.pos,next.displacement);e.f=j.dir.slice();e.R=trialFrame(e.f,trialCol(trial.R,1));e.lvl=C.engineLevel(unit);e.stretch=1+Math.min(12,tv.len(e.V)/SUBLIGHT*12);
-  }return;}
+  }escortsDropLost();return;}
  }
  const up0=tv.norm(trial.P),preparing=j&&!trialJumpCommitted();
  for(const e of es){
@@ -9687,6 +9690,7 @@ function escortsStep(dt){
   const sp=tv.len(e.V);e.lvl=motion.acc>0?C.engineLevel(unit):0;const tf=sp>25?tv.norm(e.V):trialCol(trial.R,0),k=(1-Math.exp(-dt*Math.max(0,(e.p.turnRate||0)*6)))*motion.turn;e.f=tv.norm(tv.add(e.f,tv.sub(tf,e.f),k));
   if(motion.turn>0)e.R=trialFrame(e.f,tv.add(tv.scale(up0,.85),trialCol(trial.R,1),.15));
  }
+ escortsDropLost();/* the same frame, before the jump step reads them */
 }
 // v21.2 In the tunnel the escorts are strung out ahead in the order they went in (the smallest first, the flagship
 // last, a fraction of a second apart): at hyperspace pace that puts them far beyond sight.
