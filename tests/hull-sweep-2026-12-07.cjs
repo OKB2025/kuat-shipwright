@@ -73,6 +73,13 @@ test('the flown ship stopped by a swept contact is not found overlapping a third
 test('sources: rams on a pass turn out on the blow; the trial stamps its mark and skips it in a burst',()=>{
  const fs=require('node:fs'),root=process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
  assert.match(core,/pass\.phase==='in'&&\(ramHit\|\|run</,'fleet battle pass');assert.match(core,/pass\.phase === 'in' && \(ramHit \|\| run </,'strategic map pass');
- assert.match(core,/u\.sweepFrom\.t-\(b\.time\|\|0\)/,'fleetTick takes only the mark of the step before');assert.match(core,/u\.sweepFrom\.t >= w\.time - dt/,'moveShips likewise');
+ assert.match(core,/hullSweepMark\(u,b\.time\|\|0,b\.time\|\|0\)/,'fleetTick takes only the mark of the step before');assert.match(core,/C\.hullSweepMark\(u, w\.time - dt, w\.time\)/,'moveShips likewise');assert.match(app,/B\.me\.sweepFrom=null/,'a new frame drops the mark');
  assert.match(app,/!me\.hyperBurst&&Number\.isFinite\(t\)/,'no mark in a burst');assert.match(app,/spaceBump\(B\.me\);spaceSweepMark\(b\.time\)/);assert.match(app,/spaceSweepMark\(w\.time\)/);
+});
+test('the flown ship\'s mark is used only inside its step\'s window, and only for the flown ship',()=>{
+ const mk=t=>({manual:true,sweepFrom:{pos:[0,0,0],velocity:[0,0,0],t}});
+ assert.ok(C.hullSweepMark(mk(5),5,5),'fleet battle: the mark of the step just before (b.time 5)');
+ assert.equal(C.hullSweepMark(mk(4.75),5,5),null,'a mark one step older is not used');assert.equal(C.hullSweepMark(mk(5.25),5,5),null);
+ assert.ok(C.hullSweepMark(mk(4.75),4.75,5),'strategic map: the mark made after the last tick (w.time − dt)');assert.equal(C.hullSweepMark(mk(4.5),4.75,5),null);
+ assert.equal(C.hullSweepMark({sweepFrom:{pos:[0,0,0],t:5}},5,5),null,'not a flown ship');assert.equal(C.hullSweepMark({manual:true,sweepFrom:null},5,5),null,'no mark (a burst, a new frame)');
 });
