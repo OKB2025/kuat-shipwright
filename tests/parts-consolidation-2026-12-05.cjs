@@ -67,7 +67,7 @@ test('a placed part keeps its placement record through the conversion (the recor
  assert.equal(by(252).hullClipped,true);assert.equal(by(252).placement.requestedGeometry.hullClipped,true);
  assert.deepEqual(plain(by(265).room),[.35,.35,.35]);assert.deepEqual(plain(by(265).placement.requestedGeometry.room),[.35,.35,.35]);
  assert.equal(by(267).label,undefined,'the retired default name goes');assert.equal(by(267).placement.requestedGeometry.label,undefined);assert.equal(by(252).label,'I-a3a 太陽イオン化反応炉','a given name stays');
- assert.deepEqual(plain(s.consolidatedParts),{aux:1,pump:1,targetComputer:1,inertial:1,integrity:1})/* 2026-12-06 the inertial and integrity devices are abolished (user「縦強度、構造維持装置、慣性制御装置は廃止で」「『廃止部品』という名前の置き換え用部品を作って」): this design's two become stand-ins and are counted; was {aux:1,pump:1,targetComputer:1} */;
+ assert.deepEqual(plain(s.consolidatedParts),{aux:1,pump:1,targetComputer:1,inertial:1,integrity:1,navComputer:1})/* 2026-12-07 #89 (user「制御システム区画（航法＋射撃管制を 1 つの箱に統合）」): this design's navigation computer now becomes the control-systems zone and is counted; was without navComputer *//* 2026-12-06 the inertial and integrity devices are abolished (user「縦強度、構造維持装置、慣性制御装置は廃止で」「『廃止部品』という名前の置き換え用部品を作って」): this design's two become stand-ins and are counted; was {aux:1,pump:1,targetComputer:1} */;
 });
 
 test('every gun needs laser gas and every crewed ship life support (decisions 10, 11)',()=>{
