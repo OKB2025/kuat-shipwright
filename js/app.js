@@ -2090,10 +2090,17 @@ function requestDraw() { dirty.draw = true; }
 const eng = {ready: false, gen: 0, sentGen: 0, geoGen: 0, adoptedGen: 0, statsGen: 0, profile: null, profileGen: -1, waiting: false, scheduled: false, what: new Set(), reset: true, fitOnGeometry: true, quiet: false, label: '', labelGen: 0, mode: 'none', ms: null};
 const meshStore = {geos: {}, glow: null, grid: null, ranges: null};
 let editorPartsRevision = 0;
-function touch(what) {   // geometry or design changed
+function touch(what, poseOnly) {   // geometry or design changed
   if (!ship) return;
   if(what==='hull')syncHullEditor(true);else if(what==='parts'||what==='all')syncHullEditor(false);
-  if (what !== 'fits') editorPartsRevision++;
+  if (what !== 'fits') {
+    const was = editorPartsRevision++;
+    // 2026-12-07 (user「パーツの動かしでの再計算ですごいカクカクするのでバックグラウンドで計算されるようにして」): after its first
+    // move a drag changes only where the moved items stand (with their twins and the dome generators that follow them). The revisions
+    // those moves raise are recorded, so requestedPart keeps the authored copies of the parts that stayed on their pose check instead
+    // of comparing every part's whole data again on every move while the Worker is behind (292 parts: about 2.4 ms a move here).
+    if (typeof requestedParts !== 'undefined') { const P = requestedParts.poseOnly; requestedParts.poseOnly = poseOnly ? {from: P && P.to === was ? P.from : was, to: editorPartsRevision} : null; }
+  }
   if(typeof designUIEditSession==='function'&&designUIEditSession()){designUIEditSession().waitingApply=false;designUIEditSession().validationError=null;}
   eng.gen++;if(typeof designUIInvalidatePending==='function')designUIInvalidatePending('設計が変更されました。位置を指定し直してください。');
   if(typeof trenchArmamentInvalidate==='function')trenchArmamentInvalidate('設計が変更されました。武装数を確認して再適用してください。');
@@ -2787,7 +2794,7 @@ let enginePickCache=null;
 // Keep locally computed authoring geometry across pointer events and worker
 // replies. Transported hull caches have lost their getters; cloning those
 // caches for every ray used to rebuild a large hull on every mouse move.
-const requestedParts = {ship: null, records: new Map()};
+const requestedParts = {ship: null, records: new Map(), poseOnly: null/* the revisions raised by a drag's moves alone (touch) */};
 const placementDraftPartCache=new WeakMap();
 let editorMountCache = null;
 function editorPublicKey(v){return JSON.stringify(v,(k,x)=>k.startsWith('_')?undefined:x&&typeof x==='object'&&!Array.isArray(x)&&!ArrayBuffer.isView(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);}
@@ -2814,7 +2821,8 @@ function requestedPart(p) {
   const pose = JSON.stringify([p.c,p.s,p.room,p.surfaceNormal,p.yaw,p.pitch,p.roll,p.d,p.length,p.nozzleLength,p.bodyLength,p.weaponBody?.s]);
   let old = requestedParts.records.get(p.id);
   if(old?.part===p)return p;
-  if (old && old.source === p && old.revision === editorPartsRevision && old.pose === pose && old.mesh === p.mesh && old.hullProfile === p.hullProfile && old.hullData === p.hullData && old.weaponBody === p.weaponBody && old.apertures===p._apertures && old.clip===p._clip && old.packing===p._packing && old.placementGeometry===p._placementGeometry && old.solidGeometry===p._solidGeometry && old.pierced===p._pierced) return old.part;
+  const moves = requestedParts.poseOnly, checked = !!old && (old.revision === editorPartsRevision || !!moves && moves.to === editorPartsRevision && old.revision >= moves.from)/* checked since the last edit that was more than a drag's moves: its pose decides */;
+  if (old && old.source === p && checked && old.pose === pose && old.mesh === p.mesh && old.hullProfile === p.hullProfile && old.hullData === p.hullData && old.weaponBody === p.weaponBody && old.apertures===p._apertures && old.clip===p._clip && old.packing===p._packing && old.placementGeometry===p._placementGeometry && old.solidGeometry===p._solidGeometry && old.pierced===p._pierced) return old.part;
   const key = editorPublicKey(p),geometryKey=editorPartGeometryKey(p),sameGeometry=!old||old.geometryKey===geometryKey,placementCurrent=!p._placementGeometry||C.placementCachedGeometryInputCurrent?.(p)!==false,placementChanged=old?.placementGeometry!==p._placementGeometry;
   if (!old || old.key !== key) {
     const authored = JSON.parse(JSON.stringify(p,(k,v)=>k.startsWith('_')?undefined:v)), part = old?.part || {...p,...authored};
@@ -4332,7 +4340,7 @@ function dragSupportY(c, skip) {
 function dragItemMove(px, py) {
   const D = itemDrag; if (!D || !ship) return;
   const r = view.ray(px, py); if (!r) return;
-  if (D.multi) { dragSelMove(D, r); if(typeof syncOwnedParts==='function')syncOwnedParts(); const now = performance.now(); if (now - itemDragTouch > 90) { itemDragTouch = now; touch('all'); scheduleStats(400); } requestDraw(); return; }
+  if (D.multi) { dragSelMove(D, r); if(typeof syncOwnedParts==='function')syncOwnedParts(); const now = performance.now(); if (now - itemDragTouch > 90) { itemDragTouch = now; touch('all', !!D.touched); D.touched = true; scheduleStats(400); } requestDraw(); return; }
   if (!D.moving) { D.moving = true; beginDrag(D.list === 'parts' ? 'ドラッグで移動' : '装備をドラッグで移動'); st.sel = {list: D.list, id: D.id}; }
   if (D.list === 'parts') {
     const den = C.dot(r.d, D.normal); if (Math.abs(den) < 1e-6) return;
@@ -4348,7 +4356,7 @@ function dragItemMove(px, py) {
     D.pendingHit = h;
     if (!D.seatFrame) { const go = () => { D.seatFrame = 0; dragSeatPending(D); requestDraw(); }; D.seatFrame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(go) || 1 : (go(), 0); }
   }
-  const now = performance.now(); if (now - itemDragTouch > 90) { itemDragTouch = now; touch(D.list); scheduleStats(400); }
+  const now = performance.now(); if (now - itemDragTouch > 90) { itemDragTouch = now; touch(D.list, !!D.touched)/* the first touch of a drag is an ordinary one (a twin may be brought in line); the later ones only move */; D.touched = true; scheduleStats(400); }
   requestDraw();
 }
 // Seat a fitting at a point with a face normal: the mounting axis, tilt and surface follow the new place.
@@ -7259,7 +7267,11 @@ function chooseWeaponMount(face){
  renderPanel();
 }
 
-function aviationNumbers(){const a=C.aviationStatus(ship,S?.info);
+// 2026-12-07 (user「パーツの動かしでの再計算ですごいカクカクするのでバックグラウンドで計算されるようにして」): the status is the Worker's
+// (S.aviation, worked out with the figures, the craft standing ready included). Worked out here it measured the ship's inside for the
+// zones on the interface thread after every edit (2.5 s after a move of a 292-part design with zones). While the figures of the latest
+// edit are being worked out it is the last one, as the other figures are (marked stale meanwhile). Before any figures it is worked out here.
+function aviationNumbers(){if(S?.aviation)return S.aviation;const a=C.aviationStatus(ship,S?.info);
  /* extra review 2026-12-06: the craft standing ready were set only on the worker's figures, which this status (worked out here) does not carry */
  try{const open=ship.parts.filter(p=>p.k==='hangar'&&!p.surfaceUnplaced&&(S?.decks&&eng.statsGen>=eng.gen?S.decks[p.id]?.open:ship.hatches.some(h=>h.bay===p.id&&C.aviationHatchActive(ship,h))));for(const w of a.wings||[])if(w.kind!=='ship'&&Array.isArray(w.dims))w.waiting=open.reduce((n,p)=>n+C.deckWaiting(p,w.dims),0);}catch(e){}
  return a;}
