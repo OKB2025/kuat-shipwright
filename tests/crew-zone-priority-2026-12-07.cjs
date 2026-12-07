@@ -20,6 +20,15 @@ test('the crew zone keeps its room: the crew it houses does not shrink by a part
  const A=C.computeStats(bare.s),B=C.computeStats(full.s);assert.ok(A.crewCapacity>0);assert.equal(B.crewCapacity,A.crewCapacity,'the same crew room');
  assert.ok(Math.abs(B.zones.total.crew-A.zones.total.crew)<=1e-9*A.zones.total.crew);
 });
+test('a crew zone over the whole interior: the parts in it do not lower the crew it houses (physics review 2026-12-07)',()=>{
+ /* The first version counted the living space as the free interior times the crew zone's share of it, clamped to 1: with the crew zone over
+    everything, the room it took back from the parts was lost and the crew fell by the parts (51,337 → 51,237 here; the user's dn 88,815 → 68,698). */
+ const whole=parts=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Whole crew');s.parts=parts.map((p,i)=>({id:i+1,...p}));s.nextId=parts.length+1;s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};return s;};
+ const a=whole([]),b=whole([gen,tank]),A=C.computeStats(a),B=C.computeStats(b),bm=C.zoneMeasure(b);
+ assert.ok(B.zoneHeld>=1&&bm.keptVolume>0);assert.ok(Math.abs(bm.keptByKind.crew-bm.keptVolume)<1e-6,'the crew zone took the room back');
+ assert.ok(Math.abs(B.zones.total.crew-A.zones.total.crew)<=1e-9*A.zones.total.crew);assert.ok(Math.abs(B.autoHabitationVolume-B.zones.total.crew)<=1e-9*B.zones.total.crew,'living space = the crew zone');
+ assert.equal(B.crewCapacity,A.crewCapacity);assert.ok(B.autoHabitationVolume>B.interiorVolume,'more than the free interior: the parts\' room is the crew zone\'s');
+});
 test('what may stand in a crew zone: gun base rooms; living quarters are held as any part',()=>{
  assert.equal(C.zoneYields({id:-400007,k:'capacitor',turretRoom:true,c:[200,40,0],d:6},'crew'),false,'a gun base room may reach in');
  assert.equal(C.zoneYields({id:5,k:'gen',c:[200,40,0],d:20},'crew'),true);assert.equal(C.zoneYields({id:6,k:'habitat',c:[200,40,0],d:20},'crew'),true,'living quarters too');

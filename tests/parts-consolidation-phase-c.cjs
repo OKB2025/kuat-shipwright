@@ -25,9 +25,10 @@ test('a design with no cut is one empty zone, saves no zones and has no living s
  near(R.zones[0].volume,S.interiorVolume,1e-9);assert.equal(S.autoHabitationVolume,0,'2026-12-06 an empty zone is not living space');
  assert.deepEqual(Object.keys(S.zones.total).sort(),['crew','empty','hangar','storage']);near(S.zones.total.empty,S.interiorVolume);
  // A whole-crew interior is what an undivided design was before: all of the free interior is living space.
- /* 2026-12-07 fixture changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone holds the parts placed in it out of use and keeps
-    their room, so it would count the reactor's and tank's room too; the whole-crew design is taken without parts. No expectation changed. */
- const w=mkCrew();w.parts=[];const W=C.computeStats(w);near(W.autoHabitationVolume,W.interiorVolume,1e-9);near(W.zones.total.crew,W.interiorVolume);assert.ok('zones' in C.serialize(w));
+ /* 2026-12-07 expectation changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone holds the parts placed in it out of use and keeps
+    their room, so the whole-crew design's crew zone is the free interior and the room it took back from the reactor and tank (keptVolume), and all of it is living space.
+    (A first version of this change took the parts out of the fixture instead; the physics review of 2026-12-07 found that this hid the living space topping out at the free interior.) */
+ const w=mkCrew(),W=C.computeStats(w),wm=C.zoneMeasure(w);assert.ok(wm.keptVolume>0,'the parts stand in the crew zone');near(W.zones.total.crew,W.interiorVolume+wm.keptVolume,1e-9);near(W.autoHabitationVolume,W.zones.total.crew,1e-9,'all of the crew zone is living space');assert.ok('zones' in C.serialize(w));
  // Setting the only zone to empty, or a failed split, leaves the design without zones.
  assert.equal(C.zoneSetKind(s,1,'empty').ok,true);assert.equal(s.zones,undefined);assert.equal(C.zoneSplit(s,99,0).ok,false);assert.equal(s.zones,undefined);
  assert.equal(C.zoneSetKind(w,1,'empty').ok,true);assert.equal(w.zones,undefined);
