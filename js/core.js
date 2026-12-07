@@ -17207,13 +17207,13 @@ function integratePropulsionMotionPlain(unit,velocity,acceleration,dt,options={}
 // (man x acc0, m/s2 as the motion applies it), as the design screen's 7-day cruise solves M a_wake, not for the share of its
 // tactical rating (which is that x 1/FLEET_RULES.accelScale, 500 times the engine power and fuel). The throttle that gives it is
 // read off the last solve (the engines' curve is not straight at low input: rated alone gave 0.73-1.30 of the need), at most
-// twice the rated slope; no floor (physics review: a ship that lost a group of engines would be held to twice that share), the
+// the rated slope / (1 - ENGINE_HEAT_CURVE.max) (2.5: the most a light load can gain over the rated point, Opus/high review); no floor (physics review: a ship that lost a group of engines would be held to twice that share), the
 // throttle's own limit 1 and the heat cap bound it. The acceleration read back stowed is held to acc0, as deployed. The solve records the scale it was asked on (motionScale: 1 here, the tactical scale
 // otherwise) and the motion reads the acceleration back on that scale, so a step that changes state reads its own solve.
 // null for a ship with its shield deployed (or a craft): the tactical share, as before.
 function stowedEngineThrottle(u,man){
  if(!shieldStowed(u)||craftUnit(u))return null;const m=u.p?.propulsion,full=Math.min(Math.max(0,m?.ratedAccelMps2||0),Number.isFinite(m?.accelerationLimitMps2)?Math.max(0,m.accelerationLimitMps2):Infinity),aim=Math.max(0,man||0)*propulsionMotion(u).acc0;
- if(!(full>0)||!(aim>0))return 0;const r=u.propulsion,x=r?.throttleAsked,a=r?.actualAccelMps2,slope=x>0&&a>0?Math.min(a/x,full*2):full;return clamp(aim/slope,0,1);
+ if(!(full>0)||!(aim>0))return 0;const r=u.propulsion,x=r?.throttleAsked,a=r?.actualAccelMps2,slope=x>0&&a>0?Math.min(a/x,full/(1-ENGINE_HEAT_CURVE.max)):full;return clamp(aim/slope,0,1);
 }
 function propulsionMotion(u,load=1){
  const model=u?.p?.propulsion,result=u?.propulsion,scale=FLEET_RULES.accelScale;
