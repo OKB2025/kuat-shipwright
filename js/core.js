@@ -15795,7 +15795,7 @@ function automaticDefenseProfile(p){
  // counts as none (a point-defence ship's bands would otherwise keep a reach); the best and mean rates follow the arcs
  // (gunArcs is the array they were taken from in those versions). The volley figures (gunBest, gunMean) are not reduced.
  const roles=p.profileVersion>=POINT_DEFENSE_ROLES_VERSION,dp=roles&&!p.fireTable?p.dualPurpose:null,less=(a,b)=>Array.isArray(a)&&Array.isArray(b)?a.map((v,i)=>{const r=v-(b[i]||0);return r>Math.abs(v)*1e-12?r:0;}):a;
- if(dp){if(Array.isArray(p.gunArcs)&&Array.isArray(dp.gunArcs)){out.gunArcs=less(p.gunArcs,dp.gunArcs);if(Number.isFinite(p.gunRateBest))out.gunRateBest=Math.max(...out.gunArcs);if(Number.isFinite(p.gunRateMean))out.gunRateMean=out.gunArcs.reduce((x,y)=>x+y,0)/out.gunArcs.length;}
+ if(dp){if(Array.isArray(p.gunArcs)&&Array.isArray(dp.gunArcs)){out.gunArcs=less(p.gunArcs,dp.gunArcs);if(out.gunArcs.length&&Number.isFinite(p.gunRateBest))out.gunRateBest=Math.max(...out.gunArcs);if(out.gunArcs.length&&Number.isFinite(p.gunRateMean))out.gunRateMean=out.gunArcs.reduce((x,y)=>x+y,0)/out.gunArcs.length;}
   if(p.gunBands)out.gunBands=Object.fromEntries(Object.entries(p.gunBands).map(([k,a])=>[k,less(a,dp.gunBands?.[k])]));}
  if(mods.length)out.modules=mods.map(m=>m.pd||m.dualPurpose?{...m,pd:false,dualPurpose:false}:m);
  if(mounts.length)out.surface={...p.surface,mounts:mounts.map(m=>m.pd||m.dualPurpose||roles&&mods[m.module]?.pd===true?{...m,pd:false,dualPurpose:false,...(roles?{gun:0}:{})}:m)};

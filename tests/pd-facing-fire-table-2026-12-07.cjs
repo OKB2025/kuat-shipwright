@@ -167,3 +167,9 @@ test('Q-3 boundary: a profile older than v33 or without a version keeps its gun 
   (u.p.surface?.mounts||[]).forEach((m,i)=>{assert.ok(!m.pd&&!m.dualPurpose);assert.equal(m.gun,fresh.surface.mounts[i].gun,'mount fire kept');});
  }
 });
+
+// Physics review of f66c5731: a hand-made earlier profile with empty arc arrays keeps finite rates (no -Infinity or NaN).
+test('Q-3: an earlier profile with empty gun arcs keeps its rates finite',()=>{
+ const p=earlier(profile('pd'),V);p.gunArcs=[];p.dualPurpose.gunArcs=[];p.gunRateBest=5;p.gunRateMean=3;
+ const u=C.fleetUnit('own','own',p,0),q=u.p;assert.deepEqual(copy(q.gunArcs),[]);assert.equal(q.gunRateBest,5);assert.equal(q.gunRateMean,3);assert.equal(q.aa,0);assert.equal(q.dualPurpose,undefined);
+});
