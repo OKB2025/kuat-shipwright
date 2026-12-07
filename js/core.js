@@ -4175,7 +4175,7 @@ function surfaceArmorOnly(ship){
 }
 function structureArmorFaces(ship,part){
  surfaceArmorOnly(ship);const id=typeof part==='object'?part?.id:part,p=ship?.parts?.find(p=>p.id===id);if(!isStructuralPart(p))return [];
- return surfacePatches(ship,false,true).filter(q=>q.host==='p'+p.id).map(q=>({...q,thickness:surfaceArmor(q.config).thickness}));
+ return surfacePatches(ship,false,true,new Set(['p'+p.id])/* 2026-12-07 this part's faces only: the whole ship's were worked out for one part's controls (about 150 ms on the interface thread each time the panel was drawn after a move); a face's patches depend only on its own part */).filter(q=>q.host==='p'+p.id).map(q=>({...q,thickness:surfaceArmor(q.config).thickness}));
 }
 function setStructureFaceArmor(ship,part,face,thickness,only=null/* 2026-11-25 a test on the face's patches: only those it passes are set */){
  if(!Object.hasOwn(SURFACE_FACE,face)||!Number.isFinite(thickness)||thickness<0||thickness>SURFACE_LIMITS.armorThickness)return {ok:false,why:'装甲厚は0〜100 mで指定してください'};
