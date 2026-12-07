@@ -4061,7 +4061,7 @@ root.KS_EN={
   "砲に供給するレーザーガスがありません。ターボレーザー・イオン砲を含むすべての砲がガスを使います。レーザーガス供給装置を追加してください。": "There is no laser gas for the guns. Every gun, turbolasers and ion guns included, uses gas. Add a laser gas supply.",
   "レーザーガスは全砲の連続射撃 {0} 秒分です（1 m³ で {1} TT）。": "The laser gas lasts {0} s of all guns firing (1 m³ holds {1} TT).",
   "指揮区画 #{0} は外殻内の容積が不足しています（有効 {1}%）。": "Command compartment #{0} lacks volume inside the hull (effective {1}%).",
-  "部品の整理（2026-12-05）に合わせて置き換えました：{0}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・射撃指揮装置・姿勢制御が足りない場合は警告を確認してください": "Replaced for the parts consolidation (2026-12-05): {0}. Reactor output now uses the new power density (standard 1.22e18 W per m³). If life support, laser gas, fire control or attitude control fall short, check the warnings",
+  "部品の整理（2026-12-05）に合わせて置き換えました：{0}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・制御システム区画・姿勢制御が足りない場合は警告を確認してください": "Replaced for the parts consolidation (2026-12-05): {0}. Reactor output now uses the new power density (standard 1.22e18 W per m³). If life support, laser gas, the control systems compartment or attitude control fall short, check the warnings",
   "ハイパーマターを燃やす動力源。何基でも置け、どの炉にもノズルをつなげます。出力密度は3段階から選べ、低いほど安く、同じ出力に大きな炉が要ります。": "The power source that burns hypermatter. Place any number, and connect nozzles to any reactor. Choose one of three power densities: lower is cheaper and needs a larger reactor for the same output.",
   "ハイパーマターを貯蔵し、反応炉へ送る円筒形の貯蔵庫。1 m³ あたり 2.03×10²¹ J。送り出す量に上限はなく、残っている限り炉を動かせます。搭載量と出力から航続時間を算出します。": "A cylindrical tank that stores hypermatter and feeds the reactors: 2.03×10²¹ J per m³. Its feed has no limit; the reactors run while any remains. Endurance follows from the load and the output.",
   "航法と射撃管制を一体で受け持つ区画（箱）。艦でも小型機でも、容積 1 m³ あたり武装 250 基分の照準と、航法 125 単位分の計算を両方とも処理します。照準が足りないと命中率が下がり、航法が足りないと跳躍できません。点防御は自己完結しているので数えません。運用甲板・シールド発生器、乗員・格納・貯蔵区画と重なった部分は容積から除かれます（警告なし）。": "One box for navigation and fire control. On ships and craft alike, each m³ aims 250 weapons and also computes 125 units of navigation, both in full. Too little aiming lowers accuracy; too little navigation stops jumps. Point defence aims itself and is not counted. Where it overlaps an operations deck, a shield generator or a crew, hangar or storage zone, that part is taken off its volume (no warning).",
@@ -11397,6 +11397,14 @@ Object.assign(root.KS_EN.terms,{
  "仕切りを横から見られる視点に変えてください": "Turn the view so the partition is seen from the side",
  "区画が見つかりません": "Zone not found",
  "仕切りが見つかりません": "Partition not found",
+ "構造物の区画": "Structure Zone",
+ "この構造物の内部": "This structure's interior",
+ "全体の区画割に従う": "Follow the ship's zones",
+ "全体の区画割に従います。": "Follows the ship's zone partition.",
+ "構造物が重なる所は、上に載せた構造物の設定が使われます。": "Where structures overlap, the structure placed on top decides.",
+ "構造物の区画を変更": "Change structure zone",
+ "構造物の設定で決まります": "Set by the structure",
+ "空き区画": "Empty Zone",
  "この区画はこの向きにはこれ以上割れません": "This zone cannot be split further in this direction",
  "区画を割る向きが不正です": "Invalid split direction",
  "区画の種類が不正です": "Invalid zone kind"
@@ -11432,4 +11440,13 @@ Object.assign(root.KS_EN.messages,{
  "艦隊戦の健全時（冷間）の瞬間プレビューです。反応炉 100% から艦内設備・冷却へ給電した残りで機関を全開にします。持続能力は給電と熱輸送・散逸の熱平衡が必要です。戦闘用の加速度倍率は物理値と別です。":"An instantaneous preview of the undamaged (cold) ship in a fleet battle: the reactor at 100% feeds onboard systems and cooling first, and the engines run at full throttle on the rest. Sustained performance needs thermal balance between power, heat transport and dissipation. The combat acceleration multiplier is separate from the physical value."
 });
 // </q20-2026-12-07>
+// <structure-zones-2026-12-07> #89b
+Object.assign(root.KS_EN.messages,{
+ "既定（{0}）": "Default ({0})",
+ "内部全体が{0}になります（全体の区画割より優先）。": "The whole interior is {0} (over the ship's zone partition).",
+ "容積 {0} m³": "Volume {0} m³",
+ "構造物 {0}（{1}）": "Structure {0} ({1})",
+ "（構造物 {0}）": "(structure {0})",
+});
+// </structure-zones-2026-12-07>
 })(typeof window==="undefined"?globalThis:window);

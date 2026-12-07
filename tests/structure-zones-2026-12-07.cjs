@@ -52,3 +52,8 @@ test('the ISD bridge body is filled with command zone and has no built-in fire-c
  assert.equal(C.structureZoneFill({...p,zoneFill:'none'}),null,'set to follow the partition');assert.equal(C.structureZoneFill({...p,zoneFill:'crew'}),'crew');
  assert.equal(C.structureZoneFill({...p,exterior:true}),null,'an exterior structure has no interior zone');
 });
+
+test('the new structure-zone wording has English',()=>{
+ const g={};require('node:vm').runInNewContext(require('node:fs').readFileSync(path.join(root,'js/lang-en.js'),'utf8'),{window:g,globalThis:g});const E=g.KS_EN,has=k=>Object.hasOwn(E.messages,k)||Object.hasOwn(E.terms,k);
+ for(const k of ['構造物の区画','この構造物の内部','全体の区画割に従う','全体の区画割に従います。','構造物が重なる所は、上に載せた構造物の設定が使われます。','構造物の区画を変更','構造物の設定で決まります','空き区画','既定（{0}）','内部全体が{0}になります（全体の区画割より優先）。','容積 {0} m³','構造物 {0}（{1}）','（構造物 {0}）','制御システム区画','指揮区画'])assert.ok(has(k),k);
+});
