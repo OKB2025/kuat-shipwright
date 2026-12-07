@@ -42,3 +42,13 @@ test('UI: the propulsion preview is S.propulsion without a Worker request; no pr
  assert.doesNotMatch(extract('propulsionFiguresHTML'),/data-heat-preset/);
  const heat=extract('heatHTML');assert.match(app,/const HEAT_PANEL_PRESETS=\['cruise','reactor'\];/);assert.match(heat,/HEAT_PANEL_PRESETS\.includes\(st\.heatPreset\)\?st\.heatPreset:'reactor'/,'an old 戦闘 / 最大出力 choice opens on the reactor\'s full output');
 });
+// 2026-12-07 physics review of Q-20 (a39d6990): at the reactor's full output the draw is the supply, so supply − draw left a rounding
+// remainder (2.01e8 W of a 3.84e23 W plant) in the heat panel's 反応炉の余力 and the warning; the turret room still showed a 再充電の目安
+// from S.rc (the old combat estimate's weapon share); English entries of the removed labels were left (regression review).
+test('the reactor\'s spare output has no rounding remainder; no 再充電の目安; no English entries for the removed labels',()=>{
+ assert.equal(C.heatSpareW({supplyW:3.84e23,drawW:3.84e23-2.01e8}),0,'a remainder within 1e-9 of the supply is 0');assert.equal(C.heatSpareW({supplyW:1e10,drawW:4e9}),6e9);assert.equal(C.heatSpareW({supplyW:1e10,drawW:2e10}),0);assert.equal(C.heatSpareW(null),0);
+ assert.equal(C.heatSpareW(S.heat.presets.reactor),0,'this fixture uses its whole reactor at full output');
+ const panel=app.slice(app.indexOf("['反応炉の余力'"),app.indexOf("['反応炉の余力'")+80);assert.match(panel,/\['反応炉の余力',fW\(C\.heatSpareW\(e\)\)/);
+ const room=extract('turretCompartmentHTML');assert.ok(!room.includes('再充電の目安')&&!/\bS\.rc\b/.test(room),'no recharge estimate from S.rc');
+ const en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');for(const gone of ['"電力配分（戦闘時）"','"戦闘時の電力配分"','"戦闘時の電力配分：{0}"','"兵装充電 {51}"','"兵装充電 {5}"',"'運転状態（選択中の条件）'","'実加速'","'シールド実出力'","'運転時の兵装充電'",'機関は戦闘時の想定負荷','再充電の目安 {1}'])assert.ok(!en.includes(gone),gone);
+});

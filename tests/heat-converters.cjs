@@ -63,6 +63,9 @@ test('an S-foil converts less with its foils closed than open',()=>{
 });
 
 test('converter input follows the heat actually converted and is itself heat aboard',()=>{
+ // 2026-12-07 Q-20 (physics review): S.dissipatorPower is still the converter input of the hidden 戦闘 sizing case (presetPower.combat,
+ // recorded in the audit's Q-20 record); this box has no guns, shield or engines, so the 戦闘 and 反応炉の最大出力 loads are the same
+ // fixed loads and the two inputs agree. The comparison below holds for this fixture only, not as a rule of the two cases.
  const S=C.computeStats(boxShip(LIGHT_HDIS_D)),e=S.heat.presets.reactor,K=C.HEAT.disPowerK.hdis,rated=S.dissipatorRatedPower;
  assert.ok(e.converterW>0&&e.converterW<rated*.99,'the input is below the rating when the converter is lightly loaded');
  assert.ok(Math.abs(e.converterW-K*e.out)<=K*K*e.out*1.5,'input = K × converted heat, within the one-pass error K² of the heat');near(S.dissipatorPower,e.converterW);

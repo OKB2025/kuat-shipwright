@@ -4708,9 +4708,6 @@ root.KS_EN={
   "残り内容積": "Remaining Internal Volume",
   "内容積 {37} m³ の {38} · うち武装の配電路 {39} m³（{40}）{41}": "{38} of {37} m³ · Weapon Power Conduits {39} m³ ({40}){41}",
   "体積／表面積": "Volume / Surface Area",
-  "電力配分（戦闘時）": "Combat Power Allocation",
-  "戦闘時の電力配分": "Combat Power Allocation",
-  "兵装充電 {51}": "Weapon Recharge {51}",
   "加速の上限": "Acceleration Limits",
   "縦強度": "Longitudinal Strength",
   "射界別の一斉射": "Salvo by Firing Arc",
@@ -4840,7 +4837,6 @@ root.KS_EN={
   "主射界 {1}（{2}）": "Main Firing Arc {1} ({2})",
   "兵装電力 {3}%": "Weapon Power {3}%",
   "配電路 {4}": "Power Conduits {4}",
-  "兵装充電 {5}": "Weapon Recharge {5}",
   "艦橋 {0} 基": "Bridges {0}",
   "平均視界 {1}": "Average Visibility {1}",
   "命中補正 {2}": "Accuracy Modifier {2}",
@@ -10411,7 +10407,7 @@ Object.assign(root.KS_EN.terms,{
 });
 // </photo-reference-weapon-family>
 Object.assign(root.KS_EN.messages,{
- "砲室全体を武装区画として使い、不足分だけ船内に装置を追加します。船体・構造物に埋まる砲室も船内の占有容積に含め、他の区画と重複利用しません。容量密度 {0} TT/m³。再充電の目安 {1}。": "Use the gunhouse as a weapon compartment and add interior banks only for the shortfall. Embedded gunhouse volume occupies interior space and cannot be shared with other compartments. Capacity density: {0} TT/m³. Recharge estimate: {1}.",
+ "砲室全体を武装区画として使い、不足分だけ船内に装置を追加します。船体・構造物に埋まる砲室も船内の占有容積に含め、他の区画と重複利用しません。容量密度 {0} TT/m³。": "Use the gunhouse as a weapon compartment and add interior banks only for the shortfall. Embedded gunhouse volume occupies interior space and cannot be shared with other compartments. Capacity density: {0} TT/m³.",
  "砲室を武装区画として使い、不足分だけ船内に装置を追加します。船体に埋まる砲室も武装が占有し、他の区画と重複利用しません。兵装用電力 {0}。": "Use the gunhouse as a weapon compartment and add interior banks only for the shortfall. Embedded gunhouse space is reserved for this weapon. Weapon power: {0}.",
  "{0}門×{1} TT。参考画像に合わせた砲塔本体を直接配置し、外殻内を武装区画として使う。支持台は付けない。": "{0} barrels × {1} TT. Mount the photo-reference turret directly on the surface. Its gunhouse provides weapon compartment volume, with no support pedestal.",
 });
@@ -10759,16 +10755,12 @@ Object.assign(root.KS_EN.messages,{
  'カタログ最大性能。各装置を個別に最大出力で使用した値です。同時運転時は給電・伝達・冷却の制限を受けます。':'Maximum catalog specifications for each device operated independently. Simultaneous operation is subject to power, transmission and cooling limits.',
  '定格推力・構造強度・慣性制御の上限':'Limited by rated thrust, structural strength and inertial control',
  'シールド強度（最大）':'Maximum Shield Strength',
- '運転状態（選択中の条件）':'Operating State (Selected Conditions)',
- '実加速':'Actual Acceleration',
- 'シールド実出力':'Actual Shield Output',
  '艦のカタログ最大性能':'Maximum Ship Specifications',
- '運転時の兵装充電':'Operating Weapon Charge',
  '口径・門数はユーザー指定。形状は既存のヴェネター舷側砲モデル':'Caliber and barrel count specified by the user; geometry from the existing Venator side mount.',
  '連射間隔・旋回限界・対空値・質量・乗員・費用はゲーム用仮定':'Firing cycle, traverse limits, anti-air capability, mass, crew and cost are gameplay assumptions.',
  '旧ヴェネター舷側砲の完全な砲室・円形砲基部・砲身2門を使用する。1発・1砲身70 TT、一斉射140 TT。舷側の固定砲室を残して砲身が左右±65度・上下±20度に動く。左右の舷側面に配置できる。':'Uses the complete original Venator side gun housing, circular base and two barrels. Each barrel fires 70 TT per shot, for a 140 TT volley. The housing stays fixed while the barrels traverse ±65° and elevate ±20°. Mounts on either side of a ship.'
 });
-Object.assign(root.KS_EN.terms,{'運転時の兵装充電':'Operating Weapon Charge','蓄積':'Capacity'});
+Object.assign(root.KS_EN.terms,{'蓄積':'Capacity'});
 Object.assign(root.KS_EN.messages,{
  '船体構造物':'Hull Structure',
  '最初の船体も配置済みの構造物です。位置・大きさ・回転はほかの構造物と同じ操作で変更できます。内部区画はそれぞれの位置を保ちます。':'The initial hull is a placed structure. Move, resize and rotate it with the same controls as other structures. Internal equipment keeps its own position.',
@@ -11062,8 +11054,7 @@ Object.assign(root.KS_EN.terms,{
 });
 // UI phase 1 (2026-11-12): placement pill, touch two-tap placement
 Object.assign(root.KS_EN.messages,{
- "［配置中：{0}］": "[Placing: {0}]",
- "戦闘時の電力配分：{0}": "Combat power allocation: {0}"
+ "［配置中：{0}］": "[Placing: {0}]"
 });
 Object.assign(root.KS_EN.terms,{
  "キャンセル（Esc）": "Cancel (Esc)",
@@ -11088,7 +11079,6 @@ Object.assign(root.KS_EN.terms,{
  "蓄熱": "Stored heat",
  "水平に戻し、舵を中央に戻す（Z・X）": "Level the ship and center the rudder (Z, X)",
  "炉心負荷（使用中の電力÷現在の発電可能出力・全反応炉）": "Reactor load (power in use ÷ currently available generation, all reactors)",
- "機関は戦闘時の想定負荷（定格の35%）で表示します。冷却設備は排熱設備の定格消費電力です。": "Engines are shown at the load assumed in combat (35% of their rating). Cooling is the rated power draw of the heat dissipators."
 });
 // 2026-11-12 heat converters (docs/heat-converters.md)
 Object.assign(root.KS_EN.messages,{

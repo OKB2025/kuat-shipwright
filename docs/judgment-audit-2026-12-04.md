@@ -145,6 +145,20 @@
 - テストの期待値の変更：`tests/design-heat-readout-rates.cjs`（`presets.combat` → `reactor` 3 か所）、`tests/heat-converters.cjs`（`presets.combat` → `reactor` 4 か所、収納の確認は通常航行と反応炉の最大出力）、`tests/thermal-strict-only.cjs`（`presets.combat` → `reactor`）、`tests/fleet-orders-localization.cjs`（実加速の行 → 艦隊戦（健全時）の加速 1295 G）、`tests/editor-worker-snapshots.cjs`（見積もりの切り替えの Worker の依頼 4 件 → 推進の表示は `S.propulsion`、統計が古い間は出さない、Worker に推進の見積もりの仕事が無い）、`tests/catalog-max-performance-ui.cjs` 3（実加速の行 → 加速の行。この 3 は前から setup が `designUIMetrics` などを取り出さないため落ちる。main 42e46e1c でも同じ）。作例が無いため走らないもの：`tests/fighter-interiors.cjs`（推進の見積もりは定格入力以下、熱の確認は反応炉の最大出力）、`tests/heat-wing-power-curve.cjs`（航空機の熱 2e18 W 未満を反応炉の最大出力で。この上限が新しい見積もりで成り立つかは確かめていない）。作例を受け取ったら確かめる（#50）。
 - 消したテスト：`tests/ui-phase1-power-bar-ui.cjs`（電力配分の棒そのもののテスト）。代わりに `tests/design-power-estimate-removed-2026-12-07.cjs`（見積もりの一覧、警告の文、加速 = 艦隊戦の健全時、表示が消えたこと、Worker の仕事が無いこと）。
 - ブラウザの検証スクリプト：`scripts/browser-propulsion.cjs`・`browser-slope-fighter.cjs`・`browser-ship-examples.cjs` は `propulsionPreview` に「戦闘」を渡さず、艦隊戦の 1 刻みを機関全開（maneuver 1）で比べる。
+- 物理レビュー（a39d6990、UNVERIFIED：全テストの比較が未了）と回帰レビューの指摘で直したもの（2026-12-07）：
+  - 反応炉の余力：反応炉の最大出力では使う電力が出力そのものになるので、出力 − 使用に丸めの端数が残っていた（dn.json で炉 3.84e23 W に「反応炉の余力 2.01e8 W」）。出力の 1e-9 以内の残りは 0 とする（`heatSpareW`、熱の画面の行と警告の文の両方）。
+  - 砲室の「再充電の目安」（砲の周期 ÷ `S.rc`、旧来の見積もりの兵装の取り分）を消した。給電の見積もりから出す数字なので、ユーザーの「設計画面の給電見積り自体をなくして」に入る。英語の訳も文から外した。
+  - 見積もりと一緒に表示から消えた語の英語の訳を消した（`js/lang-en.js`）：電力配分（戦闘時）、戦闘時の電力配分、戦闘時の電力配分：{0}、兵装充電 {51}・{5}、運転状態（選択中の条件）、実加速、シールド実出力、運転時の兵装充電（2 か所）、機関は戦闘時の想定負荷（定格の35%）…。どれも `js/app.js`・`js/core.js`・`js/engine.js`・`js/gfx.js`・`js/worker.js`・`index.html` に無いことを確かめた。Q-20 より前から使われていない訳（「実加速 {0} · 選択中の運転条件」など）は触っていない。
+  - `scripts/audit-ship-examples.cjs` の要約が `presets.combat.overCount` を読んでいた（作例を受け取ると `S.heat.presets` に combat が無く例外になる）。反応炉の最大出力を読み、名前も `reactorFullOutputHeatAccumulation` にした（`assets/source/` の古い写しは触っていない）。
+  - `js/core.js` のコメントの誤り：「高速」「迎撃機」の役割は `computeStats` の早い段階で推力だけから決まり、`S.aEff` を読まない（Q-20 で役割は変わらない。dn.json は「砲戦」のまま）。`S.aEff`・`S.accelG` を読むのは性能の欄の加速の行など。
+  - テストの期待値の変更：`tests/catalog-max-performance-ui.cjs` 4（訳を確かめる語の一覧から、表示しなくなった「運転時の兵装充電 25%」「運転状態（選択中の条件）」「シールド実出力」を外し、代わりの「艦隊戦（健全時）」「加速」とその注記を入れた）。`tests/heat-converters.cjs` 5 は期待値を変えず、コメントを足した：`S.dissipatorPower` は今も隠した「戦闘」の変換装置の電力で、この備品は兵装・シールド・機関を持たないので「戦闘」と「反応炉の最大出力」が同じ負荷になり一致する（この備品だけの一致）。
+  - `tests/design-power-estimate-removed-2026-12-07.cjs` に 6 を足した（余力の端数、再充電の目安が無いこと、消した訳）。a39d6990 では 6 が落ちる。
+  - 備品（反応炉 d 4）の数値の記録：7eb24f04 で `S.aEff` 0・健全時の計画 75.598 m/s²、a39d6990 で `S.aEff` 75.598 = 計画。d 1 はどちらも 0（`/tmp/ks-verify/20261207-q20/fx-evidence/fx2-out.txt`）。
+- 直していないもの・作例を受け取ったら確かめるもの（#50 に足す）：
+  - `tests/example-prepared-figures.cjs` 3 が `displayStats.heat.presets.combat.limitSeconds` を読む（Infinity がファイルを通ること）。作例の準備済みの数字にも combat は入らなくなるので、受け取った作例で反応炉の最大出力か通常航行の値を読むように直す。
+  - `tests/heat-wing-power-curve.cjs`：前提の確認を反応炉の最大出力の熱で行うが、翼の係数 `wingPowerK` は今も「戦闘」の定格の合計から決まる。ずれれば不要な失敗になる（偽の合格にはならない）。
+  - `scripts/audit-ship-examples.cjs` の `defaultCombatActualG` は名前のまま、今は艦隊戦の健全時の加速（`S.accelG`）を入れる。
+  - 性能の欄の「加速」は物理の加速度で、艦隊戦の動きはこれに `FLEET_RULES.accelScale`（0.002）を掛ける。推進の欄の注記には書いてあるが、加速の行には書いていない（前の「実加速」も同じ。Q-20 より前から）。
 
 ## 作業中・未着手（ユーザーの決定は要らない。直したものは上の表へ移した）
 
