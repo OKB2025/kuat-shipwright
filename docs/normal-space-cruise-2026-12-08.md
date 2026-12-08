@@ -278,5 +278,5 @@
 ### 回帰レビュー 2 回目のあとに足した画面の証拠
 
 - 点検欄を開いた画像：`browser/final7/check-warning.jpg`。警告「ハイパーマターが全力運転 1 時間に足りません：今の貯蔵で 4.9 分。貯蔵庫を増やすか、圧縮を上げてください。」が画面に出ている（`final7/report.json` の `shown`）。
-- 艦隊戦で収納した艦を動かす：`browser/final6/`（候補）と `final6-main/`（main）。友軍の艦に収納と 600 km 先への移動を命じて 3 ターン進めた。候補は 2 ターン後 147.5 m/s・3 ターン後 284.3 m/s、main は 150.0・287.0 m/s で、位置の差は 60 m 以内（向きを変えながらの出だしで、差は「作られた分までしか使わない」規則の分）。ページのエラーは 0。収納艦の艦隊戦での移動は `tests/normal-space-cruise-2026-12-08.cjs`、`tests/stowed-power-2026-12-07.cjs`、`tests/wake-resistance-cruise.cjs` で確かめている。
+- 艦隊戦で収納した艦を動かす：`browser/final6/`（候補）と `final6-main/`（main）。友軍の艦に収納と 600 km 先への移動を命じて 3 ターン進めた。候補は 2 ターン後 147.5 m/s・3 ターン後 284.3 m/s、main は 150.0・287.0 m/s で、位置の差は 60 m 以内（向きを変えながらの出だしで、差は「作られた分までしか使わない」規則の分）。ページのエラーは 0。収納艦の艦隊戦での移動は `tests/normal-space-cruise-2026-12-08.cjs`、`tests/stowed-power-2026-12-07.cjs`、`tests/wake-resistance-cruise-2026-12-05.cjs` で確かめている。
 - 戦略マップは画面では未確認のまま（理由は上に記載）。
