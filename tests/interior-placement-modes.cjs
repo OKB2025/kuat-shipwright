@@ -95,8 +95,11 @@ test('a small internal obstacle cannot hide between the aircraft clearance corne
  const s=fixture([12,10,5]),p=room('hangar');p.room=[12,10,5];p.d=Math.cbrt(600);s.parts.push({...room('battery',[0,0,0],.1),id:3});const r=solve(s,p,'clip');assert.equal(r.ok,false);assert.equal(r.code,'minimum-dimensions');
 });
 
+// 2026-12-08 #90 (user「切り取りは無し」): a hypermatter tank is a capsule placed as given; it is refused for clipping and keeps its exact
+// volume when placed directly. Was: an unchanged cylindrical tank placed with 'clip' kept its exact cylinder volume π·25·20.
 test('an unchanged cylindrical fuel tank keeps its exact volume rather than its tessellated approximation',()=>{
- const r=solve(fixture([30,30,30]),{...room('fuel'),dir:[1,0,0]},'clip');assert.equal(r.ok,true,r.error);near(r.effectiveVolume,Math.PI*25*20);near(C.partVolume(r.part),r.requestedVolume);assert.equal(r.part._clip,undefined);
+ assert.equal(solve(fixture([30,30,30]),{...room('fuel'),length:20,dir:[1,0,0]},'clip').ok,false,'no clipping for a tank');
+ const r=solve(fixture([30,30,30]),{...room('fuel'),length:20,dir:[1,0,0]},'direct');assert.equal(r.ok,true,r.error);near(r.effectiveVolume,Math.PI*25*10+4/3*Math.PI*125);near(C.partVolume(r.part),r.requestedVolume);assert.equal(r.part._clip,undefined);
 });
 
 test('clip reserves the real dimensions of a long equipment box instead of its equal-volume cube',()=>{

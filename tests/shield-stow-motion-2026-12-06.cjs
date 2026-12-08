@@ -30,7 +30,7 @@ test('the rule: by order, or automatic — deployed when an enemy is detected, s
  const dead={...bare(),dead:true,stowed:true};assert.equal(C.shieldStowUpdate(dead,false),false);assert.equal(dead.stowed,undefined);assert.deepEqual([...C.SHIELD_STOW.modes],['auto','stow','deploy']);
 });
 // A real design (an old saved one; the game has no example ships since 2026-12-05).
-let made=null;const design=()=>{if(made)return made;const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/nebulonb.json.gz')))),ship=C.deserialize(raw.design||raw),S=C.computeStats(ship);return made={S,profile:C.fleetProfile(S,'nebulonb',ship)};};
+/* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old Nebulon-B example (user「旧作例を使った試験はやめて」) */const design=()=>require('./helpers/user-dreadnought.cjs').design(C,'nebulonb');
 const unit=(id,team=0)=>C.fleetUnit(id,'nebulonb',design().profile,team);
 test('a stowed field takes nothing and keeps what it holds; deployed it takes the hit as before',()=>{
  const a=unit('a'),b=unit('b');assert.ok(a.shieldMax>0&&a.shield>0,'the design has a field');b.stowed=true;const before=b.shield,E=a.shieldMax*.01;

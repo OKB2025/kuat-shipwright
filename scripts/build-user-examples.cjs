@@ -7,8 +7,8 @@
 // example is built). That file is for the tools and the tests only: the game never builds an example (it opens
 // data/examples/<key>/design.json.gz), so the page and the Workers do not load it and it is not in the asset manifest
 // (2026-12-02, user: 外す. In data/imperial2.js the block cost every page load and every Worker 12 MB that nothing read).
-// The designs the user handed over on 2026-12-02 stay in assets/source/user-examples-2026-12-02/ as a record; they are no
-// longer examples.
+// The designs the user handed over on 2026-12-02 are no longer examples, and their files (assets/source/user-examples-2026-12-02/)
+// were removed on 2026-12-08 (user「旧作例は残さないで」).
 //   node scripts/build-user-examples.cjs          rewrite data/user-examples.js (and take the old block out of data/imperial2.js)
 //   node scripts/build-user-examples.cjs --check  exit 1 if the block, the manifest, the sources or Core's key list disagree
 //   node scripts/build-user-examples.cjs --add <key> <design.json>

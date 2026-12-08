@@ -43,7 +43,8 @@ function design(){
  const legacyNear=add({k:'cargo',c:[250,70,0],d:8}),legacyFar=add({k:'cargo',c:[120,70,-6],d:6});
  // The explicit room stays valid throughout (partly inside the hull): a refused re-solve keeps its last
  // valid clipped body by rule (tests/clipped-hangar-hatch.cjs), which a fresh load cannot reproduce.
- const explicit=add({k:'fuel',c:[238,62,10],d:6});explicit.placement={modelVersion:C.PLACEMENT_MODEL_VERSION,mode:'clip',geometryRevision:1,hostId:1,requestedGeometry:JSON.parse(C.publicJSON(explicit))};
+ // 2026-12-08 #90 (user「切り取りは無し」): a hypermatter tank can no longer be clipped, so the explicit clipped probe is a cargo room of the same place and size; was k:'fuel'.
+ const explicit=add({k:'cargo',c:[238,62,10],d:6});explicit.placement={modelVersion:C.PLACEMENT_MODEL_VERSION,mode:'clip',geometryRevision:1,hostId:1,requestedGeometry:JSON.parse(C.publicJSON(explicit))};
  for(const [y,z] of [[74,30],[80,-30]])add({k:'engine',c:[260,y,z],d:6,dir:[-1,0,0]});
  return {s:derive(s),mover:mover.id,legacyNear:legacyNear.id,legacyFar:legacyFar.id,explicit:explicit.id};
 }

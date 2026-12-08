@@ -29,18 +29,10 @@ test('a catalogue ship with no thrust does not acquire motion from a published m
  const {run}=setup();run('const missing=YardFleetData.designs.imperial.p;missing.accel=0;missing.propulsion={...missing.propulsion,cores:[],engines:[],ratedAccelMps2:0,ratedThrustN:0};const original=JSON.stringify(YardFleetData.designs.imperial),row=voyExampleDesigns().find(d=>d.key==="imperial");');assert.equal(run('row.p.maxSpeed'),0);assert.equal(run('row.p.mglt'),0);assert.equal(run('row.p.speedReference.mglt'),60);assert.equal(run('row.p.grid.P'),run('missing.grid.P'));assert.ok(run('C.massDragRate(row.p)>0'),'a powerless vessel retains the common resistance');assert.equal(run('JSON.stringify(YardFleetData.designs.imperial)'),run('original'));
 });
 
-test('craft performance shows funded physical speed and keeps published speeds as calibration references',()=>{
- const {run}=setup(),published=plain(run('C.sublightReference("xwing")')),assumed=plain(run('C.sublightReference("custom")'));
- const cx=vm.createContext({navigator:{language:'en'},ref:published}),ui=code=>vm.runInContext(code,cx);
- for(const file of ['js/lang-en.js','js/i18n.js'])ui(fs.readFileSync(path.join(root,file),'utf8'));
- ui(`const ship={},C={MGLT:{ms:20},craftCombat:()=>craft};let craft={speed:1734,speedReference:ref,accelG:3700,aa:1.25,strike:160,gun:1,armor:1.2,role:'fighter',size:12};const num=n=>String(n),fG=n=>n+' G',fMass=n=>n+' t',esc=s=>String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c])),craftStoresHTML=()=>'';`);
- const a=app.indexOf('function craftCombatHTML('),b=app.indexOf('const CRAFT_SYSTEM_KEYS=',a);assert.ok(a>=0&&b>a);ui(app.slice(a,b));
- let html=ui('craftCombatHTML({mass:12,cls:{role:"fighter"}})');
- assert.match(html,/1734 m\/s/);assert.match(html,/約 87 MGLT・実給電の推力と共通抵抗から計算/);assert.match(html,/公表されたMGLTは校正資料です/);assert.match(html,/<dt>加速<\/dt><dd>3700 G<small>速度とは別に計算/);assert.ok(html.includes('href="'+published.source+'"'));assert.doesNotMatch(html,/加速 .* から|公式の亜光速性能/);
- const publishedTexts=[...html.matchAll(/>([^<>]+)</g)].map(m=>m[1]);
- cx.ref=assumed;ui('craft={...craft,speed:1234,speedReference:ref}');html=ui('craftCombatHTML({mass:12,cls:{role:"fighter"}})');assert.match(html,/1234 m\/s/);assert.match(html,/実給電の推力と共通抵抗から計算/);assert.doesNotMatch(html,/<a /);assert.doesNotMatch(html,/公表された最高速度/);
- const assumedTexts=[...html.matchAll(/>([^<>]+)</g)].map(m=>m[1]);
- for(const text of [...publishedTexts,...assumedTexts])assert.doesNotMatch(ui('KSI18n.t('+JSON.stringify(text)+')'),/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u,text);
+/* 2026-12-08 expectation changed: the table 艦載機としての性能（航行） is gone (user「「艦載機としての性能」の表は無くして」); this test read its rows (speed, MGLT, acceleration, the calibration note) and now checks that the page no longer builds it. */
+test('the design screen no longer builds the embarked-craft performance table',()=>{
+ assert.doesNotMatch(app,/craftCombatHTML/);assert.doesNotMatch(app,/艦載機としての性能/);
+ assert.doesNotMatch(fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8'),/艦載機としての性能/);
 });
 
 test('current example notes translate nozzle ownership and published speed without restoring obsolete performance claims',()=>{

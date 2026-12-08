@@ -5,7 +5,7 @@
 // squadron aboard (wait 'deck') without opening a door. A design without the figures launches as before.
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
-let made=null;const profile=()=>{if(made)return made;const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/nebulonb.json.gz')))),ship=C.deserialize(raw.design||raw);return made=C.fleetProfile(C.computeStats(ship),'nebulonb',ship);};
+let made=null;const profile=()=>{if(made)return made;/* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const ship=require('./helpers/user-dreadnought.cjs').ship(C);return made=C.fleetProfile(C.computeStats(ship),'nebulonb',ship);};
 // A carrier with one open mouth (no door) of 2 craft/s, so only the deck limits the launch.
 function world(deck){
  const p=JSON.parse(JSON.stringify(profile())),w=R.createWorld({region:'kuat',seed:13,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[{craft:'xwing',n:6,wingNo:1}],ground:[],troops:0}],[]]});

@@ -9,7 +9,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),source=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),core=vm.createContext({console,performance});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),core,{filename:f});
 const C=vm.runInContext('Core',core),plain=x=>JSON.parse(JSON.stringify(x));
-const design=key=>{const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,`assets/source/user-examples-2026-12-02/${key}.json.gz`))));return C.deserialize(raw.design||raw);};
+/* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const design=key=>require('./helpers/user-dreadnought.cjs').ship(C);
 function cut(a,b){const i=source.indexOf(a),j=source.indexOf(b,i+1);assert.ok(i>=0&&j>i,a);return source.slice(i,j);}
 function fixture(){
  const ship=design('nebulonb');ship._client=true;

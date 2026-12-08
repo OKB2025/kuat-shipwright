@@ -12,7 +12,7 @@ const section=(start,end)=>{const a=app.indexOf(start),b=app.indexOf(end,a+start
 run(`const C=Core,trial={spectate:false};let flown=null;const trialSystemsUnit=()=>flown;`+section('function trialDurText(','function trialHyperUpdate(')+section('function fuelHoursText(','function capsulePreviewShape(')+section('function trialFuelHTML(','function trialReset('));
 // The GR-75 (a design the user sent on 2026-12-02).
 let made=null;
-function gr75(){if(made)return made;const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/gr75.json.gz')))),ship=C.deserialize(raw.design||raw),S=C.computeStats(ship);return made={ship,S,profile:C.fleetProfile(S,'gr75',ship)};}
+function gr75(){if(made)return made;/* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const ship=require('./helpers/user-dreadnought.cjs').ship(C),S=C.computeStats(ship);return made={ship,S,profile:C.fleetProfile(S,'gr75',ship)};}
 const unit=()=>{const u=C.fleetUnit('a','gr75',gr75().profile,0);u.hyperE=1e40;return u;};
 const close=(a,b,msg)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*1e-9,`${msg}: ${a} vs ${b}`);
 
@@ -48,7 +48,7 @@ test('the gauge: a full load, then what the power step has burnt, then empty',()
 });
 
 // A small hull with a reactor, a hypermatter tank and a solar panel; and the same without the reactor.
-function solarDesign(withReactor){const s=C.newShip({L:200,W:60,H:40,plan:'rect',sec:'rect'},'Solar fixture');s.parts=[...(withReactor?[{id:1,k:'gen',d:20,c:[100,0,0]}]:[]),{id:3,k:'fuel',d:10,c:[60,0,0]}];s.fits=[];s.nextId=10;
+function solarDesign(withReactor){const s=C.newShip({L:200,W:60,H:40,plan:'rect',sec:'rect'},'Solar fixture');s.parts=[...(withReactor?[{id:1,k:'gen',d:20,c:[100,0,0]}]:[]),{id:3,k:'fuel',d:10,c:[60,10,0]}/* 2026-12-08 #90 (user「切り取りは無し」): the tank sits wholly inside the hull (at y 0 it stuck out of the 40 m hull and was clipped; it is now an error) */];s.fits=[];s.nextId=10;
  assert.ok(C.placePart(s,'solarPanel',[100,21,0],[20,40,.1]));const S=C.computeStats(s);return {s,S,profile:C.fleetProfile(S,s.name,s)};}
 test('solar panels burn no fuel: full power counts the reactors alone',()=>{
  const {S,profile}=solarDesign(true);assert.ok(S.solarPower>0&&S.power>S.solarPower&&S.fuel.capacityKnown,'a reactor, a tank and a panel');

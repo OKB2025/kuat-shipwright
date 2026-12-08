@@ -326,7 +326,7 @@ let settledState = null;
 // 2026-12-05 the parts consolidation's retired kinds (aux, pump, scanner, the pods, ...) go the same way (C.migrateConsolidatedParts; the same test
 // found the Worker's mass 73 t off a cold load's while the feed equipment stayed as it was saved). The editor's own state has none, so this
 // is a no-op for it.
-const retiredOut = state => { const s = C.migrateRetiredRepulsorlift ? C.migrateRetiredRepulsorlift(state) : state, mid0 = C.migrateConsolidatedParts ? C.migrateConsolidatedParts(s) : s, mid = C.migrateReactorRooms ? C.migrateReactorRooms(mid0) : mid0/* extra review 2026-12-06: box reactors as the load converts them */, out = C.migrateUnknownParts ? C.migrateUnknownParts(mid) : mid/* 2026-12-06 the same stand-ins as the editor's load */; if (out !== s) delete out._consolidated; return out; };
+const retiredOut = state => { const s = C.migrateRetiredRepulsorlift ? C.migrateRetiredRepulsorlift(state) : state, mid0 = C.migrateConsolidatedParts ? C.migrateConsolidatedParts(s) : s, mid1 = C.migrateReactorRooms ? C.migrateReactorRooms(mid0) : mid0/* extra review 2026-12-06: box reactors as the load converts them */, mid = C.migrateHypermatterTanks ? C.migrateHypermatterTanks(mid1) : mid1/* 2026-12-08 #90 tanks saved as cylinders or boxes (the editor's own state is marked capsule: a no-op) */, out = C.migrateUnknownParts ? C.migrateUnknownParts(mid) : mid/* 2026-12-06 the same stand-ins as the editor's load */; if (out !== s) delete out._consolidated; return out; };
 function applyState(job) {
   shipGen++;
   if (job.reset || !ship) {

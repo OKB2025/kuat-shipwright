@@ -22,7 +22,7 @@
 ## 残したもの
 
 - `SHIP_EXAMPLES`・`DREADNOUGHT_EXAMPLES`・`referenceDesign` などの組み立て関数のコード。作例はもう作らないが、その中に設計画面の部品の定義（模型付きの砲塔・センサーなどの `FITS`・`REFERENCE_ASSETS`）が書かれているため、切り分けるまで残す。切り分けたあとで削除する。
-- `assets/source/user-examples-2026-12-02/`（2026-12-02 に受け取った設計）。記録として残す。もう作例ではない。`tests/user-examples-2026-12-02.cjs` が読む。
+- `assets/source/user-examples-2026-12-02/`（2026-12-02 に受け取った設計）。記録として残す。もう作例ではない。`tests/user-examples-2026-12-02.cjs` が読む。（2026-12-08 追記：ユーザー指示「旧作例は残さないで」で、この一式とその試験を削除した。[user-dreadnought-tests-2026-12-08.md](user-dreadnought-tests-2026-12-08.md)）
 - `assets/source/` の STL などの原本。
 
 ### 追記：ヴェネター級の艦橋部品も廃止（同日）
