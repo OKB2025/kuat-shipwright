@@ -3045,7 +3045,7 @@ function capsuleLengthMax(len) { return Math.max(len, Math.min(C.DESIGN_LIMITS.p
 // 2026-12-08 (user「巡航は艦隊で1番燃料を使わず遠くへ行ける速度になる」): the cruise of this ship alone on a full tank, shield stowed
 // (C.designCruise) — the speed that takes it farthest, the thrust that holds it, the full-throttle time to reach it and to stop
 // again, and how long and how far the rest of the tank holds it. (It was the 7-day cruise at a fixed 100 km/s.)
-function cruiseSpeedText(v) { const kms = v / 1000, c = v / C.HYPERMATTER.c; return `${kms >= 100 ? ja(Math.round(kms)) : +kms.toPrecision(3)} km/s` + (c >= .001 ? `（光速の ${+(c * 100).toPrecision(2)}%）` : ''); }
+function cruiseSpeedText(v) { const kms = v / 1000, c = v / C.HYPERMATTER.c; return `${kms >= 100 ? num(Math.round(kms))/* not ja(): in English that abbreviates to "1.08 K" (browser check 2026-12-08) */ : +kms.toPrecision(3)} km/s` + (c >= .001 ? `（光速の ${+(c * 100).toPrecision(2)}%）` : ''); }
 function wakeCruiseRows(S) {
   const w = S?.wakeCruise; if (!w || !(w.speedMps > 0)) return []; // ships only: Core gives a craft no cruise figure
   const share = w.throttle * 100, rows = [['巡航速度（シールド収納・最も遠くへ行ける速度）', cruiseSpeedText(w.speedMps)],
