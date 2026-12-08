@@ -14910,7 +14910,7 @@ function fleetPowerStep(u,s,t,raw,dt,volley=1){
  // step; without the spare rejection a ship with ample converters was held to its store's room, propulsion-surface-power).
  const hb=gov.mode==='balance'&&Number.isFinite(gov.roomJ)&&dt>0?engineHeatThrottleCap(u,gov,dt):null,throttle=hb?Math.min(man*gov.engine,hb.cap()):man*gov.engine,
   weaponHeatW=hb?Math.max(0,hb.budget-hb.heatAt(throttle)):Infinity;
- u._thrGov=clamp(gov.engine,0,1);u._thrCap=clamp(hb?hb.cap():1,0,1);/* 2026-12-08 (physics review, twice) what the heat lets through of the throttle ordered: the governor's share of whatever is asked (_thrGov) and the step's heat cap on the throttle itself (_thrCap). A stowed ship's mover uses no more than the next solve is asked to pay: stowedAccelNow (the cap) and stowedPaidShare (the share). The first form, one ratio throttle / man on the full figure, let a ship asking for less than the governor's share use all of what it asked and pay the governor's share of it. */
+ u._thrGov=clamp(gov.engine,0,1);u._thrCap=clamp(hb?hb.cap():1,0,1);u._solveSig=stowedDriveState(u).sig/* fourth round: the drive this solve was made for — stowedAccelNow reads a solve only if the drive is still that one */;/* 2026-12-08 (physics review, twice) what the heat lets through of the throttle ordered: the governor's share of whatever is asked (_thrGov) and the step's heat cap on the throttle itself (_thrCap). A stowed ship's mover uses no more than the next solve is asked to pay: stowedAccelNow (the cap) and stowedPaidShare (the share). The first form, one ratio throttle / man on the full figure, let a ship asking for less than the governor's share use all of what it asked and pay the governor's share of it. */
  // 2026-11-29 stage 1b (user「電力は抑えずに全部使う」): a ship firing turbolasers or ion cannons offers them the whole plant, not their rated sum;
  // the order of supply (hotel, cooling, shields, guns, engines), the spare rejection and the thermal governor still bound it.
  const fedFire=raw>0&&!!t&&!!p.surface?.mounts?.some(m=>m.heat);
@@ -17403,22 +17403,33 @@ function groupCruise(units,holder){
 // plant gives at full throttle (the healthy solution, not the rating alone), on the curve v2 + a T v = a d with T = 2 dt: far out it is
 // sqrt(a d), close in d / T (half the way left a step), and nowhere does it ask more than a / 2 — the square root alone asks without
 // bound as d goes to 0, and the ship ran some hundreds of metres through its station.
-function arrivalSpeed(u,acc0,remaining,k,dt){if(!shieldStowed(u)||craftUnit(u))return Math.sqrt(k*acc0*remaining);const a=Math.min(k,1)*(u._accFull??Math.min(acc0,cruiseBasis(u.p)?.accelMps2||acc0))*clamp(u._thrGov??1,0,1)*clamp(u._thrCap??1,0,1)/* physics review 2026-12-08 (third round): what the ship can use now — engines lost, or held back by the heat governor, it brakes sooner (measured: with the governor at 0.37 it ran 300 km past a mark 3,000 km off) */,h=a*Math.max(0,dt||0);return Math.sqrt(Math.max(0,a*remaining)+h*h)-h;}
+function arrivalSpeed(u,acc0,remaining,k,dt){if(!shieldStowed(u)||craftUnit(u))return Math.sqrt(k*acc0*remaining);const healthy=Math.min(acc0,cruiseBasis(u.p)?.accelMps2||acc0),a=Math.min(k,1)*Math.min(healthy,u._accFull??healthy*stowedDriveState(u).share)*Math.min(clamp(u._thrGov??1,0,1),clamp(u._thrCap??1,0,1))/* physics review 2026-12-08 (third and fourth rounds): what the ship can use now — engines lost, or held back by the heat (the throttle let through is the lesser of the governor's share and the step's cap), it brakes sooner (measured: with the governor at 0.37 it ran 300 km past a mark 3,000 km off). With no reading: the healthy figure by the share of its engines that stand. */,h=a*Math.max(0,dt||0);return Math.sqrt(Math.max(0,a*remaining)+h*h)-h;}
+// The state of what drives a ship, for the readings below: its engine and reactor modules (u.mods) and their supply. `sig` changes when
+// any of them does; `share` is the part of its engines that stands (1 whole, 0 with no supply).
+const DRIVE_MODULES=new WeakMap();
+function stowedDriveState(u){
+ const p=u?.p;let ix=p&&DRIVE_MODULES.get(p);if(p&&!ix){ix={engine:[],reactor:[]};(p.modules||[]).forEach((m,i)=>{if(m.k==='engine')ix.engine.push(i);else if(m.k==='reactor')ix.reactor.push(i);});DRIVE_MODULES.set(p,ix);}
+ const pe=powerFactor(u,'engine'),pr=powerFactor(u,'reactor'),M=Array.isArray(u?.mods)?u.mods:null,sum=list=>M?list.reduce((n,i)=>n+clamp(M[i]??1,0,1)*(i+1),0):-1,eng=M&&ix?.engine.length?ix.engine.reduce((n,i)=>n+clamp(M[i]??1,0,1),0)/ix.engine.length:1;
+ return {pe,pr,sig:(ix?sum(ix.engine):-1)+'|'+(ix?sum(ix.reactor):-1)+'|'+pe+'|'+pr,share:pe>0&&pr>0?eng:0,hurt:!!M&&M.some(m=>m<1)||pe<1||pr<1};
+}
 // The acceleration a stowed ship's mover may use this step. Deployed (and a craft): what the last solve gave (the engines answer the
 // throttle a step late), as it was. Stowed, on the physical scale, a step's lag is a (dt)^2 of some hundreds of metres: a ship that had
 // been coasting began to brake a step after its formation's frame, stopped past its station and stood there at full throttle. So stowed,
 // the mover may use what the engines give at full throttle — read off the last solve that asked for some (its acceleration over its
 // throttle, at most the rated figure), or the healthy solution before any — and the power step of the same tick is asked for what was used
 // (maneuver = need / stowedBillAccel), so the thrust is paid by the next solve. A ship whose engines are not live gets none (propulsionMotion).
-// Physics review 2026-12-08 (third round): the readings (_accFull, _accSlope) are of the ship as it was when they were taken. They are
-// dropped when its modules or its engines' and reactors' supply have changed since (_accSig: damage at rest, in a fight while deployed)
-// and when the last solve was not on the physical scale (it has just stowed); the solve in hand may be from before the change, so it is
-// not read that step. A ship with no reading starts on the healthy figure if it is whole, and waits one step for a solve if it is not.
+// Physics review 2026-12-08 (third and fourth rounds): the readings (_accFull, _accSlope) are of the ship as it was when they were taken.
+// They are dropped when its engine or reactor modules or their supply have changed since (stowedDriveState: damage at rest, in a fight
+// while deployed) and when the last solve was not on the physical scale (it has just stowed). The solve in hand is this tick's, made
+// after any damage of the tick before, so a solve on the physical scale that asked for some throttle is read all the same — a ship
+// whose engine room burns loses a little every step and is read every step (the third round dropped the readings on any module's
+// change and did not read: a burning ship had none while the fire lasted). A ship with no reading starts on the healthy figure if it
+// is whole, and waits one step for a solve if it is not.
 function stowedAccelNow(u,acc,acc0){
  if(!shieldStowed(u)||craftUnit(u)||!(acc0>0))return acc;const r=u.propulsion,x=r?.throttleAsked,a=r?.actualAccelMps2;
- const pe=powerFactor(u,'engine'),pr=powerFactor(u,'reactor'),sig=(Array.isArray(u.mods)?u.mods.reduce((n,m,i)=>n+m*(i+1),0):-1)+'|'+pe+'|'+pr,changed=u._accSig!==undefined&&u._accSig!==sig||!!r&&r.motionScale!==1;u._accSig=sig;if(changed){delete u._accFull;delete u._accSlope;}
- if(!changed&&r?.motionScale===1&&x>0&&a>=0)u._accSlope=x>=.02?a/x:Math.min(u._accSlope??Infinity,a/x)/* the same reading without the rated ceiling: what the engines gave per unit of throttle where they last ran (more than the rated figure at part throttle), for stowedPaidShare */,u._accFull=x>=.02?Math.min(acc0,a/x):Math.min(u._accFull??Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0),a/x)/* reviews 2026-12-08 (second round): a smaller throttle reads high (the engines give more per unit there, 1.19 at the Dreadnought's cruise), so it only ever lowers the figure — engines lost while the ship held its speed give 0 for the throttle asked, and the ship has none to use */;
- const hurt=Array.isArray(u.mods)&&u.mods.some(m=>m<1)||pe<1||pr<1,full=(u._accFull??(hurt?0/* a damaged ship with no solve to read yet waits one step for it: the healthy figure gave it a step of thrust its engines might not have (7.5 km/s for the Dreadnought with half its engines gone) */:Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0)))*clamp(u._thrCap??1,0,1)/* the step's heat cap on the throttle */;
+ const D=stowedDriveState(u),pe=D.pe,pr=D.pr,stowedNow=!!r&&r.motionScale!==1,changed=u._accSig!==undefined&&u._accSig!==D.sig||stowedNow;u._accSig=D.sig;if(changed){delete u._accFull;delete u._accSlope;}
+ if(r?.motionScale===1&&x>0&&a>=0&&u._solveSig===D.sig/* fourth round: a solve made for the drive as it is now is read, also on the step a reading was dropped (a ship wearing under fire dropped it every step and never read one); a solve made before the drive changed is not */)u._accSlope=x>=.02?a/x:Math.min(u._accSlope??Infinity,a/x)/* the same reading without the rated ceiling: what the engines gave per unit of throttle where they last ran (more than the rated figure at part throttle), for stowedPaidShare */,u._accFull=x>=.02?Math.min(acc0,a/x):Math.min(u._accFull??Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0),a/x)/* reviews 2026-12-08 (second round): a smaller throttle reads high (the engines give more per unit there, 1.19 at the Dreadnought's cruise), so it only ever lowers the figure — engines lost while the ship held its speed give 0 for the throttle asked, and the ship has none to use */;
+ const hurt=D.hurt,full=(u._accFull??(hurt?0/* a damaged ship with no solve to read yet waits one step for it: the healthy figure gave it a step of thrust its engines might not have (7.5 km/s for the Dreadnought with half its engines gone) */:Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0)))*clamp(u._thrCap??1,0,1)/* the step's heat cap on the throttle */;
  const live=!u.out&&!u.dead&&pe>0&&pr>0&&heatLim(u,'engine')>0;return live?Math.max(acc,full):acc;
 }
 // Reviews 2026-12-08 (second round). What a stowed ship's mover asks its plant for, and what of it it may use:
@@ -17426,10 +17437,16 @@ function stowedAccelNow(u,acc,acc0){
 //    than the rated figure at part throttle; the rated figure before any solve and deployed). The mover orders maneuver = need / this,
 //    so a ship with half its engines asks for twice the throttle and pays for all it uses (need / acc0 paid half of it). Where the
 //    throttle changes much from one step to the next the slope is a step old, and the thrust paid is off by the curve's bend for that step.
-//  - stowedPaidShare: the governor's share of the throttle ordered (_thrGov) is what the next solve lets through, so the mover uses that
-//    share of what it ordered (the need, at most a throttle of 1). Deployed and a craft: 1, as it was (the engines answer a step late there).
+//  - stowedPaidShare: the governor's share of the throttle ordered (_thrGov) is what the next solve lets through, so the mover uses
+//    what its order (stowedOrderThrottle, at most a throttle of 1) gets made: the need, up to the governor's share of the full slope. Deployed and a craft: 1, as it was (the engines answer a step late there).
 function stowedBillAccel(u,acc0){if(!shieldStowed(u)||craftUnit(u))return acc0;return u._accSlope>0&&Number.isFinite(u._accSlope)?u._accSlope:u._accFull>0?u._accFull:acc0;}
-function stowedPaidShare(u,need,acc0){if(!shieldStowed(u)||craftUnit(u)||!(need>0))return 1;return clamp(clamp(u._thrGov??1,0,1)*Math.min(need,stowedBillAccel(u,acc0))/need,0,1);/* of the acceleration asked (need, which a far goal puts at many times what the engines give): the throttle ordered is at most 1, and the governor's share of it is paid */}
+function stowedPaidShare(u,need,acc0){if(!shieldStowed(u)||craftUnit(u)||!(need>0))return 1;return clamp(Math.min(need,clamp(u._thrGov??1,0,1)*stowedBillAccel(u,acc0))/need,0,1);/* of the acceleration asked (need, which a far goal puts at many times what the engines give): all of it up to what a throttle of 1 gives through the governor */}
+// The throttle a stowed ship's mover orders for an acceleration (fourth round): need over what a unit of throttle gives, and over the
+// governor's share, at most 1 — the governor lets its share of the order through, so the order that gets `need` made is that much
+// greater, and what is let through is never more than the governor's share of full throttle. Ordering need / the slope alone, a ship
+// held back by the heat got the governor's share of every correction: it followed its braking plan a constant a dt / share late
+// (measured 3.8 km/s at a share of 0.37) and ran 5.4 km past its mark. Deployed and a craft: need / acc0, as it was.
+function stowedOrderThrottle(u,need,acc0){if(!shieldStowed(u)||craftUnit(u))return need/acc0;const g=clamp(u._thrGov??1,0,1);return g>0?need/(stowedBillAccel(u,acc0)*g):1;}
 
 function unitSpeedLimit(u){const top=Math.max(0,u?.p?.maxSpeed||0);if(!shieldStowed(u))return top;const cr=groupCruise([u],u),v0=len(u.velocity||[0,0,0]);return Math.max(top,Math.min(Math.max(cr?.speedMps||0,v0),cr?.topSpeedMps??WAKE_TOP_SPEED));}
 function propulsionTerminalSpeed(unit,acceleration){
@@ -18544,7 +18561,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   // way (TURN_BLEED). The engines give what holds the speed asked for along the nose, never thrust astern.
   const vectored=craftVectorTurn(u)&&u.att;
   const required=vectored?mul(u.att.f,clamp((len(want)-dot(v0,u.att.f))/Math.max(1e-6,dt),0,accLeft)/* what the turn leaves of the thrust (accLeft), as in the plain model */):propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=vectored?required:mul(required,Math.min(stowedPaidShare(u,need,acc0),accLeft/Math.max(1e-12,need))),motion=integratePropulsionMotion(u,v0,applied,dt);if(vectored){u.aoa=Math.acos(clamp(dot(norm(len(v0)>1?v0:u.att.f),u.att.f),-1,1));}u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);
-  u.maneuver=acc0>0?clamp(Math.max(need/stowedBillAccel(u,acc0),turnNeed),0,1):0;u.turnUse=clamp(turnNeed,0,1);
+  u.maneuver=acc0>0?clamp(Math.max(stowedOrderThrottle(u,need,acc0),turnNeed),0,1):0;u.turnUse=clamp(turnNeed,0,1);
  }
  };
  const incoming=new Map(alive.map(u=>[u.id,combatIncoming()])),shots=[];b.bumps=[];
@@ -24274,7 +24291,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, POINT_DEFENSE_ROLES_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
-  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, stowedPaidShare, stowedBillAccel, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, arrivalSpeed, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
+  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, stowedDriveState, stowedOrderThrottle, stowedPaidShare, stowedBillAccel, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, arrivalSpeed, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
@@ -26894,7 +26911,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   u.turnK = clamp(turned / Math.max(1e-6, (u.p.turnRate||0) * C.craftTurnSupport(u) * dt), -1, 1);
   const accM=C.stowedAccelNow(u,acc,acc0);let accLeft=accM,v0=u.velocity||[0,0,0];{const dyA=Math.abs(angle(u.yaw-yaw0));if(dyA>0){const side=len(v0)*dyA/dt;accLeft=Math.sqrt(Math.max(0,accM*accM-side*side));v0=scale(v0,Math.exp(-.5*(C.TURN_BLEED.energy)*dyA));}}
   const required=C.propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=scale(required,Math.min(C.stowedPaidShare(u,need,acc0),accLeft/Math.max(1e-12,need))),motion=C.integratePropulsionMotion(u,v0,applied,dt);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);
-  u.maneuver = acc0 > 0 ? clamp(Math.max(need/C.stowedBillAccel(u,acc0),turnNeed), 0, 1) : 0;u.turnUse=clamp(turnNeed,0,1);
+  u.maneuver = acc0 > 0 ? clamp(Math.max(C.stowedOrderThrottle(u,need,acc0),turnNeed), 0, 1) : 0;u.turnUse=clamp(turnNeed,0,1);
  }
  {const scene = systemScene(w, sys);for (const u of us) { if (!alive(u) || u.warp || u.hyperBurst || u.towedBy) continue; if (!spaceHold(scene, u)) u.atEdge = false; }}/* 2026-12-01 the edge of the system's space */
  // Hulls that meet are pushed apart, and the impact damages both (C.hullCollide).
