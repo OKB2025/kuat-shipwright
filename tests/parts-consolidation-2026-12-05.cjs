@@ -54,7 +54,7 @@ test('a saved design converts the retired parts on load and says what it convert
  assert.equal(m.parts.find(p=>p.id===1).label,undefined,'a retired default name is dropped');assert.equal(m.parts.find(p=>p.id===4).label,undefined);assert.equal(m.parts.find(p=>p.id===9).label,undefined);assert.equal(m.parts.find(p=>p.id===2).label,'左舷の炉','a name the user gave is kept');
  assert.deepEqual(plain(m.fits),[]);assert.deepEqual(plain(m.links.map(l=>l.to)),['p5'],'links to a removed scanner or pod go with them');
  assert.deepEqual(plain(m._consolidated),{pods:1,aux:1,pump:1,localShield:1,targetComputer:1,service:1,scanner:1});
- const loaded=C.deserialize(raw);assert.deepEqual(plain(loaded.consolidatedParts),plain(m._consolidated));assert.ok(loaded.parts.every(p=>!['aux','pump','localShield','targetComputer','service','scanner'].includes(p.k)));
+ const loaded=C.deserialize(raw);assert.deepEqual(plain(loaded.consolidatedParts),{...plain(m._consolidated),hypermatterTank:1})/* 2026-12-08 #90 (user「カプセル型」「体積を保つ」): the load then turns the feed pump's tank box into a capsule tank of the same volume and counts it; was plain(m._consolidated) */;assert.equal(loaded.parts.find(p=>p.id===3).room,undefined);assert.ok(Math.abs(C.partVolume(loaded.parts.find(p=>p.id===3))-64)<1e-6,'the same 64 m³');assert.ok(loaded.parts.every(p=>!['aux','pump','localShield','targetComputer','service','scanner'].includes(p.k)));
  const again=C.deserialize(C.serialize(loaded));assert.equal(again.consolidatedParts,undefined,'a converted design loads without a second conversion');assert.equal(again.parts.find(p=>p.id===2).hullClipped,true);
 });
 
@@ -65,9 +65,9 @@ test('a placed part keeps its placement record through the conversion (the recor
  const s=C.deserialize(raw),by=id=>s.parts.find(p=>p.id===id);
  for(const [id,k] of [[252,'gen'],[265,'fuel'],[267,'firecontrol']]){const p=by(id);assert.equal(p.k,k,'#'+id);assert.ok(p.placement,'#'+id+' keeps its record');assert.equal(p.placement.requestedGeometry.k,k,'#'+id+' record kind');}
  assert.equal(by(252).hullClipped,true);assert.equal(by(252).placement.requestedGeometry.hullClipped,true);
- assert.deepEqual(plain(by(265).room),[.35,.35,.35]);assert.deepEqual(plain(by(265).placement.requestedGeometry.room),[.35,.35,.35]);
+ /* 2026-12-08 #90 (user「カプセル型」「体積を保つ」): the tank box becomes a capsule of the same volume, its record too; was room [.35,.35,.35] on both */assert.equal(by(265).room,undefined);assert.equal(by(265).capsule,true);assert.ok(Math.abs(C.partVolume(by(265))-.35**3)<1e-6*.35**3,'the same volume');assert.equal(by(265).placement.requestedGeometry.room,undefined);assert.equal(by(265).placement.requestedGeometry.capsule,true);
  assert.equal(by(267).label,undefined,'the retired default name goes');assert.equal(by(267).placement.requestedGeometry.label,undefined);assert.equal(by(252).label,'I-a3a 太陽イオン化反応炉','a given name stays');
- assert.deepEqual(plain(s.consolidatedParts),{aux:1,pump:1,targetComputer:1,inertial:1,integrity:1,navComputer:1})/* 2026-12-07 #89 (user「制御システム区画（航法＋射撃管制を 1 つの箱に統合）」): this design's navigation computer now becomes the control-systems zone and is counted; was without navComputer *//* 2026-12-06 the inertial and integrity devices are abolished (user「縦強度、構造維持装置、慣性制御装置は廃止で」「『廃止部品』という名前の置き換え用部品を作って」): this design's two become stand-ins and are counted; was {aux:1,pump:1,targetComputer:1} */;
+ assert.deepEqual(plain(s.consolidatedParts),{aux:1,pump:1,targetComputer:1,inertial:1,integrity:1,navComputer:1,hypermatterTank:2})/* 2026-12-08 #90: its cylinder tank and the tank box from the feed pump are counted as converted to capsules *//* 2026-12-07 #89 (user「制御システム区画（航法＋射撃管制を 1 つの箱に統合）」): this design's navigation computer now becomes the control-systems zone and is counted; was without navComputer *//* 2026-12-06 the inertial and integrity devices are abolished (user「縦強度、構造維持装置、慣性制御装置は廃止で」「『廃止部品』という名前の置き換え用部品を作って」): this design's two become stand-ins and are counted; was {aux:1,pump:1,targetComputer:1} */;
 });
 
 test('every gun needs laser gas and every crewed ship life support (decisions 10, 11)',()=>{

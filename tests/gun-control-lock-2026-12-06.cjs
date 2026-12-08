@@ -6,14 +6,19 @@
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
 // A real design (an old saved one; the game has no example ships since 2026-12-05).
-let made=null;const design=()=>{if(made)return made;const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/nebulonb.json.gz')))),ship=C.deserialize(raw.design||raw),S=C.computeStats(ship),profile=C.fleetProfile(S,'nebulonb',ship);
+let made=null;const design=()=>{if(made)return made;/* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const ship=require('./helpers/user-dreadnought.cjs').ship(C),S=C.computeStats(ship),profile=C.fleetProfile(S,'nebulonb',ship);
  /* 2026-12-06 fixture changed (user「ロック可能なのはチャンネル枠数」, docs/gun-control-lock-2026-12-06.md): a gun lock now takes a tracking slot, and this old
     design has no tracking sensor (0 slots), so it could not lock at all. One ISD-72x-sized dome is added to its profile, as tests/fleet-missiles-arrive.cjs does (6 slots). */
  profile.modules=[...profile.modules,{k:'sensor',name:'ISD-72x-sized dome (test fixture)',size:31527,trackVol:30340,share:1,at:.5,domain:'main'}];return made={S,profile};};
 const unit=(id,team=0)=>C.fleetUnit(id,'nebulonb',design().profile,team);
+/* 2026-12-08 fixture changed (user「旧作例を使った試験はやめて」「旧作例は残さないで」): the old Nebulon-B carried its guns as surface mounts, which Core.mountFireGate reads.
+   The Dreadnought-class the user rebuilt carries none (and has too many faces to take the surface mode), so the three tests of the gate itself
+   (the lock, the turbolasers' switch, the prospect) are given two mounts by hand on a copy of its profile: one gun directed, one not, the count
+   left to the mounts' own marks (no fireControlOrder). The gate reads only these fields of a mount (gun, ion, manualFire, controlled). */
+const gunUnit=(id,team=0)=>{const p=JSON.parse(JSON.stringify(design().profile));delete p.fireControlOrder;p.surface={...(p.surface||{}),mounts:[{id:'gate-directed',gun:1,controlled:true},{id:'gate-eye',gun:1,controlled:false}]};return C.fleetUnit(id,'nebulonb',p,team);};
 const mounts=u=>u.p.surface.mounts;
 test('a directed gun fires past eye range only with its lock held; within eye range, and an undirected gun within it, without one',()=>{
- const u=unit('a'),t=unit('b',1),dir=mounts(u).find(m=>C.mountDirected(u,m)===true),eye=mounts(u).find(m=>C.mountDirected(u,m)===false);
+ const u=gunUnit('a'),t=unit('b',1),dir=mounts(u).find(m=>C.mountDirected(u,m)===true),eye=mounts(u).find(m=>C.mountDirected(u,m)===false);
  assert.ok(dir&&eye,'the design has a directed and an undirected gun');const far=C.FIRE_CONTROL.visualM*5,near=C.FIRE_CONTROL.visualM*.5;
  assert.equal(C.mountFireGate(u,t,dir,far),0,'no lock: the directed gun holds');assert.equal(C.mountFireGate(u,t,dir,near),1,'within eye range it fires without one');
  assert.equal(C.mountFireGate(u,t,eye,far),0,'an undirected gun never fires past eye range');assert.equal(C.mountFireGate(u,t,eye,near),1);
@@ -33,7 +38,7 @@ test('the locked target is warned from the lock\'s first moment, by the ship tha
  const craft={...unit('k'),p:{...design().profile,cls:{craft:true}}};assert.equal(C.gunLockStep(craft,t,0),false,'a craft locks by its own rule (craftLockStep)');
 });
 test('the turbolasers\' switch: off holds them and only them; on and auto fire',()=>{
- const u=unit('a'),t=unit('b',1),gun=mounts(u).find(m=>m.gun>0&&!(m.ion>0)&&!m.manualFire),d=C.FIRE_CONTROL.visualM*.5;assert.ok(gun);
+ const u=gunUnit('a'),t=unit('b',1),gun=mounts(u).find(m=>m.gun>0&&!(m.ion>0)&&!m.manualFire),d=C.FIRE_CONTROL.visualM*.5;assert.ok(gun);
  assert.equal(C.laserSwitchOn(u),true);assert.equal(C.mountFireGate(u,t,gun,d),1);
  u.order={...u.order,laser:'off'};assert.equal(C.laserSwitchOn(u),false);assert.equal(C.mountFireGate(u,t,gun,d),0);
  const ion={...gun,gun:0,ion:1};u.order={...u.order,ion:'on'};assert.equal(C.mountFireGate(u,t,ion,d),1,'an ion gun keeps its own switch');
@@ -85,7 +90,7 @@ test('on the strategic map: a lock from a ship never seen is marked where it is 
 // Physics review 2026-12-06: on the strategic map a target the side knows only at 概略位置 was chosen for the directed guns' prospect though no
 // lock could come (the lock needs 追跡), and the ship held fire on it. While Core.withGunProspect is set, the prospect counts only what it allows.
 test('the prospect counts a directed gun only at a target the ship may lock, while a prospect rule is set',()=>{
- const u=unit('a'),t=unit('b',1),dir=mounts(u).find(m=>C.mountDirected(u,m)===true),far=C.FIRE_CONTROL.visualM*5;
+ const u=gunUnit('a'),t=unit('b',1),dir=mounts(u).find(m=>C.mountDirected(u,m)===true),far=C.FIRE_CONTROL.visualM*5;
  assert.equal(C.mountFireGate(u,t,dir,far,true),1,'no rule: the prospect counts it (the fleet battle)');
  assert.equal(C.withGunProspect(()=>false,()=>C.mountFireGate(u,t,dir,far,true)),0,'a target it may not lock: not counted');
  assert.equal(C.withGunProspect(x=>x===t,()=>C.mountFireGate(u,t,dir,far,true)),1,'one it may lock: counted');

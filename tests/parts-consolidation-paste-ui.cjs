@@ -16,7 +16,7 @@ function setup(clip){
  const C=Core;
  let ship=C.newShip({L:400,W:120,H:60},'Paste target');ship.parts=[{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10}];ship.fits=[];ship.nextId=10;
  const st={pasteMode:'same',multi:{parts:new Set(),fits:new Set()}},messages=[];
- const clipRead=()=>JSON.parse(JSON.stringify(clipSource)),toast=message=>messages.push(message),mutate=(label,action)=>action(),designEntityEditable=()=>true;
+ const clipRead=()=>JSON.parse(JSON.stringify(clipSource)),toast=message=>messages.push(message),mutate=(label,action)=>action(),designEntityEditable=()=>true,T=s=>String(s)/* 2026-12-08 the notice translates each name itself; Japanese passes through */;
  `);
  const extract=(start,end)=>{const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);run(app.slice(a,b));};
  extract('function consolidationNotice(', '\n');
@@ -34,9 +34,9 @@ test('an older clipboard pastes the merged parts, drops the retired ones with th
  assert.deepEqual(kinds,['gen','fuel','gen','fuel','firecontrol'],'the auxiliary reactor, the feed equipment and the targeting computer come in as the merged parts; the array does not');
  assert.equal(run('ship.fits.length'),0,'the pod does not come in');
  const aux=JSON.parse(run('JSON.stringify(ship.parts[2])'));assert.equal(aux.hullClipped,true);assert.equal(aux.label,undefined,'the retired default name goes');
- assert.deepEqual(JSON.parse(run('JSON.stringify(ship.parts[3].room)')),[3,3,3],'the feed box becomes a tank of the same box');
+ /* 2026-12-08 #90 (user「カプセル型」「体積を保つ」): the feed box becomes a capsule tank of the same 27 m³ (here a sphere); was room [3,3,3] */const tank=JSON.parse(run('JSON.stringify(ship.parts[3])'));assert.equal(tank.room,undefined);assert.equal(tank.capsule,true);assert.ok(Math.abs(Math.PI/6*tank.d**3-27)<1e-6*27,'the same 27 m³: d '+tank.d);
  const messages=JSON.parse(run('JSON.stringify(messages)'));assert.equal(messages.length,2);assert.match(messages[0],/貼り付けました：区画・構造物 3・装備 0/);
- assert.match(messages[1],/部品の整理（2026-12-05）に合わせて置き換えました/);assert.match(messages[1],/補助反応炉→反応炉 1/);assert.match(messages[1],/艦橋ポッド（廃止） 1/);
+ assert.match(messages[1],/部品の整理（2026-12-05）に合わせて置き換えました/);assert.match(messages[1],/補助反応炉→反応炉 1/);assert.match(messages[1],/艦橋ポッド（廃止） 1/);assert.match(messages[1],/円筒・箱型のハイパーマター貯蔵庫→同じ容積のカプセル型（[^）]*） 1/)/* 2026-12-08 #90 */;
 });
 
 test('a current clipboard pastes as before, with no notice',()=>{

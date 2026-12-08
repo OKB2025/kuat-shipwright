@@ -36,7 +36,7 @@ test('no speed limit, but a thrust never takes a ship to the speed of light',()=
  v=C.relativisticVelocityStep([.9*c,0,0],[-1e5,0,0],10);assert.ok(v[0]<.9*c);assert.ok(Math.hypot(...C.relativisticVelocityStep([c,0,0],[1,0,0],1))<c);
 });
 // An old saved design (the game has no example ships since 2026-12-05).
-let made=null;const design=()=>{if(made)return made;const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/nebulonb.json.gz')))),ship=C.deserialize(raw.design||raw);return made={ship,S:C.computeStats(ship)};};
+let made=null;const design=()=>{if(made)return made;/* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const ship=require('./helpers/user-dreadnought.cjs').ship(C);return made={ship,S:C.computeStats(ship)};};
 test('the design figures carry the 7-day cruise: the thrust that holds 100 km/s stowed, the fuel it takes, the days the tank gives',()=>{
  const {S}=design(),w=S.wakeCruise;assert.ok(w,'the figure');assert.equal(w.speedMps,1e5);assert.equal(w.hours,168);
  near(w.resistanceMps2,C.wakeResistanceAccel(w.massKg,1e5),1e-12);near(w.forceN,w.massKg*w.resistanceMps2,1e-12);
@@ -68,10 +68,11 @@ test('the 7-day figure follows the tank and the plant',()=>{
 // measured /tmp/ks-verify/20261206-wake2/hold5: thrust 0 below a size — so the case between, a thrust above 0 and below the
 // need, is checked by the formula in the test of the settled speed above, not by a design.)
 test('a plant that cannot hold the cruise speed is told so, with the speed it reaches',()=>{
- const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/nebulonb.json.gz')))),ship=C.deserialize(raw.design||raw);let n=0;const drop=new Set();
- for(const p of ship.parts)if(p.k==='engine'&&n++>=1){drop.add(p.id);drop.add(p.machineryId);}ship.parts=ship.parts.filter(p=>!drop.has(p.id));
- for(const p of ship.parts){if(p.k==='engine'){p.d*=.006;delete p.ratedInputW;delete p.nozzleShare;}if(p.k==='engineCore'){p.d*=.006;p.length*=.006;delete p.ratedInputW;delete p.feedCapacityW;}}
- const S=C.computeStats(ship),w=S.wakeCruise;assert.ok(w,'the figure');assert.equal(w.holds,false);assert.equal(w.throttle,1,'at full');assert.ok(w.accelerationMps2<w.resistanceMps2);assert.ok(w.equilibriumSpeedMps<1e5);near(w.equilibriumSpeedMps,C.wakeEquilibriumSpeed(w.massKg,w.accelerationMps2),1e-12);
+ /* 2026-12-08 fixture changed (user「旧作例を使った試験はやめて」): the Dreadnought-class the user rebuilt, in place of the old Nebulon-B. One nozzle is left and
+    shrunk with its machinery to 0.0004 of its size in the saved design (the old test shrank the Nebulon-B's to 0.006; this ship's plant is far
+    stronger, and at 0.006 one nozzle still holds the cruise speed at 0.8 % of its output). */
+ const ship=require('./helpers/user-dreadnought.cjs').ship(C,o=>{let n=0;o.parts=o.parts.filter(p=>!(p.k==='engine'&&n++>=1));for(const p of o.parts)if(p.k==='engine'){const k=.0004;p.d*=k;p.nozzleLength*=k;p.machineryLengthM*=k;p.machineryRadiusM*=k;p.machineryOffsetM*=k;delete p.ratedInputW;delete p.nozzleShare;delete p.engineMountSupport;}});
+ const S=C.computeStats(ship),w=S.wakeCruise;assert.ok(w,'the figure');assert.equal(w.holds,false);assert.equal(w.throttle,1,'at full');assert.ok(w.accelerationMps2>0&&w.equilibriumSpeedMps>0,'the engine still pushes: a speed is reached, not a ship with no thrust (physics review 2026-12-08)');assert.ok(w.accelerationMps2<w.resistanceMps2);assert.ok(w.equilibriumSpeedMps<1e5);near(w.equilibriumSpeedMps,C.wakeEquilibriumSpeed(w.massKg,w.accelerationMps2),1e-12);
  assert.ok(w.coolingW>0,'solved with the cooling on');assert.ok(w.needFuelM3>0);assert.ok(S.warnings.some(x=>x.code==='cruise-thrust'));assert.ok(!S.warnings.some(x=>x.code==='cruise-fuel'),'one warning, the thrust');
 });
 // Regression review 2026-12-06: the figures carry no craft mark, so the rule (ships only) is Core's, by the design itself.
@@ -79,7 +80,7 @@ test('a plant that cannot hold the cruise speed is told so, with the speed it re
 // here has none, so it shows the result, not which of the two rules gave it.)
 test('a craft and a ship without engines get no cruise figure and no cruise warning',()=>{
  const craft=C.newShip({L:12,W:6,H:4},'craft','starfighter');assert.equal(C.isCraft(craft),true);const a=C.computeStats(craft);assert.equal(a.wakeCruise,null);assert.ok(!a.warnings.some(x=>/^cruise-/.test(x.code||'')));
- const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/nebulonb.json.gz')))),ship=C.deserialize(raw.design||raw);ship.parts=ship.parts.filter(p=>p.k!=='engine'&&p.k!=='engineCore');
+ /* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const ship=require('./helpers/user-dreadnought.cjs').ship(C);ship.parts=ship.parts.filter(p=>p.k!=='engine'&&p.k!=='engineCore');
  const b=C.computeStats(ship);assert.equal(b.wakeCruise,null);assert.ok(!b.warnings.some(x=>/^cruise-/.test(x.code||'')));assert.equal(b.wakeCruiseError,undefined);
  assert.match(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),/profile\.cores\?\.length\)&&!isCraft\(ship\)/,'the cruise solve is skipped for a craft');
 });

@@ -5,7 +5,7 @@
 // C.propulsionOutputShare: deployed (and a craft) the output share as before; stowed the share of the ship's full acceleration it is making.
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
-let made=null;const design=()=>{if(made)return made;const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/nebulonb.json.gz')))),ship=C.deserialize(raw.design||raw),S=C.computeStats(ship);return made={S,profile:C.fleetProfile(S,'nebulonb',ship)};};
+let made=null;const design=()=>{if(made)return made;/* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const ship=require('./helpers/user-dreadnought.cjs').ship(C),S=C.computeStats(ship);return made={S,profile:C.fleetProfile(S,'nebulonb',ship)};};
 const unit=stowed=>{const u=C.fleetUnit('a','nebulonb',design().profile,0);if(stowed)u.stowed=true;u.maneuver=0;u.turnUse=0;u.hyperE=1e40;return u;};
 // Full ahead (or the share asked) from rest for a few steps, as the fleet battle and the trial step the engines.
 function run(stowed,man,steps=8,dt=.25){const u=unit(stowed),s=C.fleetSystems(u);u.velocity=[0,0,0];for(let i=0;i<steps;i++){u.maneuver=man;C.fleetPowerStep(u,s,null,0,dt);}return u;}

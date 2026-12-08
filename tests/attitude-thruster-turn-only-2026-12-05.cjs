@@ -6,7 +6,7 @@ const near=(a,b,rel=1e-6,msg='')=>assert.ok(Math.abs(a-b)<=rel*Math.max(Math.abs
 // An old saved design with spare power (a Nebulon-B) is given one 200 m³ thruster part in a free place.
 let made=null;
 function design(){
- if(made)return made;const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/user-examples-2026-12-02/nebulonb.json.gz')))),ship=C.deserialize(raw.design||raw);
+ if(made)return made;/* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const ship=require('./helpers/user-dreadnought.cjs').ship(C);
  const S0=C.computeStats(ship),V=200,d=Math.cbrt(V),id=Math.max(...ship.parts.map(p=>p.id),...ship.fits.map(f=>f.id))+1,B=C.partAABB(ship.parts.find(p=>p.k==='struct'));let S=null;
  out:for(let ix=1;ix<20;ix++)for(const fy of [.5,.35,.65])for(const z of [0,d,-d]){ship.parts.push({id,k:'maneuver',c:[B[0]+(B[3]-B[0])*ix/20,B[1]+(B[4]-B[1])*fy,z],d,room:[d,d,d]});S=C.computeStats(ship);if(S.draw.attitude>0&&!S.info[id]?.overlap)break out;ship.parts.pop();S=null;}
  assert.ok(S,'a free place for the thruster part');return made={ship,S,S0,V,profile:C.fleetProfile(S,'nebulonb',ship)};
