@@ -4,6 +4,8 @@
 root.KS_EN={
  "terms": {
  // 2026-12-08 #81 face thrusters
+ "スラスターの大きさ": "Thruster size",
+ "高さ {0} の板を、タップした面に沿わせて置きます。外に出ている面 1 m² あたり {1} t の機体を旋回させます。": "A panel {0} high is laid along the face you tap. Each square metre of open face turns {1} t of ship.",
  "スラスター": "Thruster",
  "構造物の面に置く、高さ 0.5 m の薄い姿勢制御スラスター。左右と上下の大きさを選びます。外に出ている面の面積 1 m² あたり 500 t の機体を旋回させます。船体やほかの構造物に覆われた面は数えません。電力を使うのは旋回しているあいだだけです。": "A thin attitude thruster, 0.5 m high, laid on a face of a structure. Choose its two sides. Each square metre of its face open to space turns 500 t of ship. A face covered by the hull or another structure counts nothing. It draws power only while the ship turns.",
  "上下（前後）": "Height on the face (fore-aft)",

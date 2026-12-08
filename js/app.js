@@ -3817,10 +3817,10 @@ function baseRenderPanel() {
         h += `<div class="parts">${paletteParts(st.group).map(t => partCard(t, k === t&&!activeEquipment())).join('')}${Object.values(C.EQUIPMENT).filter(d=>d.group===st.group&&!d.catalogHidden).map(d=>equipmentCard(d.id)).join('')}</div>`;
         if (C.isShapeKind(k)) {
           if(k==='struct')h+=sponsonPlacementControls();
-          if(k==='struct'&&isSponsonPlacement())h+=sponsonControls();else h += `<div class="pgroup sliders"><h4>${isAeroKind(k)?C.PARTS[k].name+'の大きさ':'構造物の大きさ'}</h4>
+          if(k==='struct'&&isSponsonPlacement())h+=sponsonControls();else h += `<div class="pgroup sliders"><h4>${isAeroKind(k)||k==='thruster'?C.PARTS[k].name+'の大きさ':'構造物の大きさ'}</h4>
             ${(k==='thruster'?[['sl','上下（前後）',0],['sw','左右',1]]:[['sl',isAeroKind(k)?'翼弦・前後長':'長さ',0],['sw',isAeroKind(k)?'翼幅・パネル幅':'幅',1],['sh',isAeroKind(k)?'厚さ':'高さ',2]]).map(([id,label,a])=>shapeDimensionSlider(id,label,newShapeSize()[a],a)).join('')}
-            ${['loft', 'roundloft', 'shell', 'arc', 'ellipsoid', 'outline', 'airfoil', 'reference'].includes(st.structForm) ? '' : slider('st', '上すぼまり', Math.round(st.structTaper * 100), 0, 80, 1, Math.round(st.structTaper * 100) + '%')}</div>
-            ${isAeroKind(k)?'<p class="note">専用パーツを面に据えます。座標指定で翼の付け根やパネルの位置を正確に合わせられます。</p>':'<p class="note">構造物は面の上に3割ほど沈めて据えます。船台構造物で反応炉の張り出しを覆うと露出が減り、縦強度も上がります。</p>'}`;
+            ${k==='thruster'||['loft', 'roundloft', 'shell', 'arc', 'ellipsoid', 'outline', 'airfoil', 'reference'].includes(st.structForm) ? '' : slider('st', '上すぼまり', Math.round(st.structTaper * 100), 0, 80, 1, Math.round(st.structTaper * 100) + '%')}</div>
+            ${k==='thruster'?`<p class="note">高さ ${fmtM(C.THRUSTER.height)} の板を、タップした面に沿わせて置きます。外に出ている面 1 m² あたり ${num(C.THRUSTER.supportTPerM2)} t の機体を旋回させます。</p>`:isAeroKind(k)?'<p class="note">専用パーツを面に据えます。座標指定で翼の付け根やパネルの位置を正確に合わせられます。</p>':'<p class="note">構造物は面の上に3割ほど沈めて据えます。船台構造物で反応炉の張り出しを覆うと露出が減り、縦強度も上がります。</p>'}`;
         } else {
           if (k === 'hangar') h += `<div class="pgroup"><h4>自動充填のセルサイズ</h4><div class="chips">${C.PARTS.hangar.sizes.map(s => `<button type="button" class="chip" data-psize="${s}" aria-pressed="${st.size.hangar === s}">${s} m</button>`).join('')}</div></div>`;
           else if(C.PARTS[k].fixed) h += `<div class="pgroup"><h4>固定寸法</h4><p class="note">直径 ${fmtM(C.PARTS[k].def)}・長さ ${fmtM(C.PARTS[k].def * C.PARTS[k].ratio)}。${C.SUPERWEAPONS[k]?.aim === 'bow' ? '艦首方向に固定して置きます。' : '置いた側の舷側方向に固定して置きます（左右対称で一対）。'}給電する炉は最寄りの炉に自動で接続し、選択して変えられます。</p></div>`;

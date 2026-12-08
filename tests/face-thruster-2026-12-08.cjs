@@ -10,7 +10,7 @@ const mk=()=>{const s=C.newShip({L:400,W:120,H:60},'Thrusters');s.parts=[{id:1,k
 const lay=(s,x,y,z,L,W,opt={})=>C.placePart(s,'thruster',[x,y+H/2,z],[L,W,H],{surfaceNormal:[0,1,0],allowOverlap:true,...opt});
 
 test('the thruster is a shape part laid on a face, of one fixed height, and the attitude thruster part is retired',()=>{
- assert.equal(C.isShapeKind('thruster'),true);assert.ok(C.placementCapability('thruster').allowedModes.includes('surface'));assert.equal(C.PARTS.thruster.group,'support');assert.ok(!C.PARTS.thruster.catalogHidden);
+ assert.equal(C.isShapeKind('thruster'),true);assert.deepEqual(plain(C.placementCapability('thruster').allowedModes),['surface'],'always laid on a face');assert.equal(C.PARTS.thruster.group,'support');assert.ok(!C.PARTS.thruster.catalogHidden);
  assert.equal(H,.5);assert.equal(C.THRUSTER.supportTPerM2,500);assert.equal(C.THRUSTER.powerWPerM2,2.5e17);near(C.CRAFT_SYSTEMS.power.thruster*H,C.THRUSTER.powerWPerM2);
  assert.equal(C.PARTS.maneuver.retired,true);assert.equal(C.PARTS.maneuver.catalogHidden,true);assert.equal(C.CONSOLIDATED_PARTS.maneuver,'obsolete');
  const {s,topY}=mk(),t=lay(s,200,topY,0,30,20);assert.deepEqual(plain(t.s),[30,20,H]);assert.equal(t.form,'box');
