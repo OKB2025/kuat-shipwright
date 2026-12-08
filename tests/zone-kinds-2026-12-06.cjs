@@ -14,7 +14,8 @@ const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone 
 const crewAft=s=>{const z=C.zoneSplit(s,1,0,250);C.zoneSetKind(s,z.ids[1],'crew');return s;};
 const near=(a,b,e=1e-6,m='')=>assert.ok(Math.abs(a-b)<=Math.max(1,Math.abs(b))*e,`${m} ${a} != ${b}`);
 test('the kinds are empty, crew, hangar and storage; crew, hangar and storage take priority over parts',()=>{
- assert.deepEqual(Object.keys(C.ZONE_KINDS).sort(),['crew','empty','hangar','storage']);
+ /* 2026-12-07 #89b expectation changed: the control-systems and command zones joined ZONE_KINDS for a structure's fill only (user「各構造物で区画を編集」, kinds = the zone kinds plus 制御システム区画・指揮区画); the whole-ship partition still offers these four */
+ assert.deepEqual(Object.keys(C.ZONE_KINDS).filter(k=>!C.ZONE_KINDS[k].structureOnly).sort(),['crew','empty','hangar','storage']);assert.deepEqual(Object.keys(C.ZONE_KINDS).filter(k=>C.ZONE_KINDS[k].structureOnly).sort(),['command','firecontrol']);
  assert.equal(C.ZONE_KINDS.empty.name,'空き区画');assert.equal(C.ZONE_KINDS.empty.part,null);
  for(const k of ['crew','hangar','storage'])assert.equal(C.ZONE_KINDS[k].priority,true,k);assert.notEqual(C.ZONE_KINDS.empty.priority,true,'empty');/* 2026-12-07 expectation changed: crew was without priority */
 });
