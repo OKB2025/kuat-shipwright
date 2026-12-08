@@ -78,7 +78,7 @@ test('the arrival speed: deployed the square-root plan; stowed a plan that leave
  const d=unit(false),s=unit(true),a=C.cruiseBasis(design().profile).accelMps2,dt=.25;
  assert.equal(C.arrivalSpeed(d,3,1000,.5,dt),Math.sqrt(.5*3*1000));
  assert.equal(C.arrivalSpeed(s,a,0,1,dt),0);
- for(const rem of [10,1e3,1e5,1e7,1e9]){const v=C.arrivalSpeed(s,a,rem,1,dt);assert.ok(v>0&&v*2*dt<rem,`at ${rem} m it covers less than the way left in two steps: ${v}`);assert.ok(v<=Math.sqrt(a*rem));if(rem>=1e7)near(v,Math.sqrt(a*rem),.01,'far off, the square-root plan');}
+ for(const rem of [10,1e3,1e5,1e7,1e9]){const v=C.arrivalSpeed(s,a,rem,1,dt);assert.ok(v>0&&v*2*dt<rem,`at ${rem} m it covers less than the way left in two steps: ${v}`);assert.ok(v<=Math.sqrt(a*rem));if(rem>=1e7)near(v,Math.sqrt(a*rem),.02/* was .01; fifth review: the plan leaves half a step more room (h = 1.5 a dt), 1.4 % under the square root at 10,000 km */,'far off, the square-root plan');}
 });
 
 const world=n=>{const p=design().profile,own={design:'own',air:[],ground:[],troops:0};return R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[Array.from({length:n},()=>own),[{design:'enemy',air:[],ground:[],troops:0}]]});};
@@ -97,13 +97,15 @@ test('the strategic map, one ship 50,000 km: full ahead, brakes, stops at the ma
 
 test('the strategic map, three ships in formation: they keep their stations at full acceleration, stop together and idle',()=>{
  const w=world(3),us=[...w.units.values()].filter(x=>x.side===0),u=us[0],g=w.groups.get(u.group),dir=[Math.cos(u.yaw),0,Math.sin(u.yaw)],dist=5e7,goal=[u.pos[0]+dir[0]*dist,u.pos[1],u.pos[2]+dir[2]*dist];for(const x of us)x.hyperE=1e40;
- R.orderGroup(w,g.id,{type:'move',point:goal});let worst=0,at=0,top=0,start=0,off=0,n=0;
+ R.orderGroup(w,g.id,{type:'move',point:goal});let worst=0,at=0,top=0,start=0,off=0,n=0,space=0;const pairs=[[0,1],[0,2],[1,2]],sep=()=>pairs.map(([a,b])=>C.len(C.sub(us[a].pos,us[b].pos))),sep0=sep();
  /* the first seconds from rest are read apart (the engines come up over a step) */
- for(let i=0;i<680;i++){R.tick(w,.25);if(g.tf){if(i<32)start=Math.max(start,g.tf.err||0);else{n++;if((g.tf.err||0)>g.tf.gap)off++;if((g.tf.err||0)>worst){worst=g.tf.err;at=i;}}top=Math.max(top,C.len(g.tf.vel));}}
+ for(let i=0;i<680;i++){R.tick(w,.25);if(g.tf){if(i<32)start=Math.max(start,g.tf.err||0);else{n++;if((g.tf.err||0)>g.tf.gap)off++;if((g.tf.err||0)>worst){worst=g.tf.err;at=i;}}top=Math.max(top,C.len(g.tf.vel));sep().forEach((d,k)=>{space=Math.max(space,Math.abs(d-sep0[k]));});}}
  assert.ok(start<2*g.tf.gap,`the start: ${start}`);
  assert.ok(us.every(x=>x.stowed));assert.ok(top>3e5,`the formation uses its ships' real acceleration: ${top}`);
- /* measured: 0 m under steady acceleration, 250 m where the frame goes from speeding up to braking */
- assert.equal(off,0,`steps with the mean station error over one interval (${g.tf.gap} m): ${off} of ${n}`);assert.ok(worst<g.tf.gap,`the worst: ${worst} at step ${at}`);
+ /* measured: 0 m under steady acceleration; where the frame goes from speeding up to braking the ships answer a step late, all three
+    alike: 1,095 m for 5 steps of 648 (it was 250 m, and the bounds 0 steps and one interval, while a stowed ship used its full figure
+    at once — fifth review: that thrust was used before any solve had made it). The ships keep their spacing through it (below). */
+ assert.ok(off<=8,`steps with the mean station error over one interval (${g.tf.gap} m): ${off} of ${n}`);assert.ok(worst<1.5*g.tf.gap,`the worst: ${worst} at step ${at}`);assert.ok(space<.05*g.tf.gap,`the ships' spacing moves by ${space} m at most`);
  assert.ok(C.len(C.sub(g.tf.ref,goal))<2000,`the formation is at the mark: ${C.len(C.sub(g.tf.ref,goal))}`);
  for(const x of us){assert.ok(C.len(x.velocity)<1,`stopped: ${C.len(x.velocity)}`);assert.ok(Math.abs(x.maneuver)<.01,`engines idle: ${x.maneuver}`);}
 });
@@ -119,12 +121,12 @@ test('a fleet battle, a ship ordered stowed 50,000 km: it stops at the mark, kee
 
 // Physics review 2026-12-08 (FAIL, fixed): what moves a stowed ship is what its plant is asked to pay.
 test('physics review: the thrust a stowed ship uses is held to what the heat lets its engines run at, and is the thrust paid',()=>{
- const g=unit(true);g._accFull=10000;g._thrCap=.3;assert.equal(C.stowedAccelNow(g,0,14000),3000,'the step\'s heat cap on the throttle at 0.3: three tenths of the full figure');g._thrCap=1;assert.equal(C.stowedAccelNow(g,0,14000),10000);
+ const g=unit(true);g._accFull=10000;g._thrCap=.3;/* fifth review: a stowed ship uses no more than its plant made this tick (stowedAccelNow gives back what it is handed); these read 3000 and 10000, the full figure by the step's heat cap */assert.equal(C.stowedAccelNow(g,0,14000),0,'nothing made, nothing to use');assert.equal(C.stowedAccelNow(g,2500,14000),2500,'what the solve made');near(C.arrivalSpeed(g,14000,1e6,1,0),Math.sqrt(3000*1e6),1e-9,'the plan: the full figure by the step\'s heat cap');
  const st=run(unit(true),.6,4);assert.ok(Math.abs(st.propulsion.throttleAsked-Math.min(.6*st._thrGov,st._thrCap))<1e-9,`the step records what it let through: the governor's share ${st._thrGov}, the cap ${st._thrCap}`);
  const u=unit(true);u.pos=[0,0,0];u.yaw=0;u.order={...u.order,type:'move',point:[5e9,0,0],fire:false,stow:'stow'};const B=C.fleetBattle([u],false);B.seed=3;let dv=0,paid=0,v0=0;
  for(let i=0;i<40;i++){C.fleetTick(B,.5);const v=C.len(u.velocity);dv+=v-v0;v0=v;paid+=(u.propulsion?.actualAccelMps2||0)*.5;}
- /* the battle steps the power before the motion, so a step's thrust is paid by the next step's solve: one more step is read for the 40th */
- C.fleetTick(B,.5);paid+=(u.propulsion?.actualAccelMps2||0)*.5;assert.ok(Math.abs(dv/paid-1)<.01,`20 s at full ahead: the speed gained over the acceleration the solves gave: ${dv/paid}`);
+ /* the battle steps the power before the motion, and the motion uses what that solve made (fifth review; one more solve was read for the 40th step while a step's thrust was made by the next) */
+ assert.ok(Math.abs(dv/paid-1)<.01,`20 s at full ahead: the speed gained over the acceleration the solves gave: ${dv/paid}`);
 });
 test('physics review: a stowed ship\'s terminal speed is on the physical scale (the cruise\'s top speed), not the battle\'s',()=>{
  const u=unit(true),b=C.cruiseBasis(u.p);assert.equal(C.propulsionTerminalSpeed(u),C.wakeEquilibriumSpeed(b.massKg,b.accelMps2));assert.equal(C.propulsionTerminalSpeed(u),C.groupCruise([u]).topSpeedMps);
@@ -153,21 +155,21 @@ test('browser check: the cruise figure counts the speed a ship has, so it holds 
 // what it used; and the full figure, read only at 0.02 of the throttle or more, stayed after the engines were lost while holding a speed.
 const engines=()=>design().profile.modules.map((m,i)=>m.k==='engine'?i:-1).filter(i=>i>=0);
 function paidRun({prep,each,point=5e9,steps=40}={}){
- const u=unit(true);u.pos=[0,0,0];u.yaw=0;u.order={...u.order,type:'move',point:[point,0,0],fire:false,stow:'stow'};if(prep)prep(u);const B=C.fleetBattle([u],false);B.seed=3;let dv=0,paid=0,v0=0,gmin=1;
- for(let i=0;i<steps;i++){if(each)each(u,i);C.fleetTick(B,.5);const v=u.velocity[0];dv+=Math.abs(v-v0);v0=v;paid+=(u.propulsion?.actualAccelMps2||0)*.5;gmin=Math.min(gmin,u.heatGov?.engine??1);}
- if(each)each(u,steps);C.fleetTick(B,.5);paid+=(u.propulsion?.actualAccelMps2||0)*.5;return {u,dv,paid,gmin};
+ const u=unit(true);u.pos=[0,0,0];u.yaw=0;u.order={...u.order,type:'move',point:[point,0,0],fire:false,stow:'stow'};if(prep)prep(u);const B=C.fleetBattle([u],false);B.seed=3;let dv=0,paid=0,v0=0,gmin=1,unpaid=0;
+ /* fifth review: a tick is solve, then motion, and the motion uses what that solve made — `unpaid` is the most any step used over it (m/s²) */
+ for(let i=0;i<steps;i++){if(each)each(u,i);C.fleetTick(B,.5);const v=u.velocity[0];dv+=Math.abs(v-v0);v0=v;paid+=(u.propulsion?.actualAccelMps2||0)*.5;if(u.stowed&&u.propulsion?.motionScale===1)unpaid=Math.max(unpaid,(u._accUsed||0)-(u.propulsion.actualAccelMps2||0));gmin=Math.min(gmin,u.heatGov?.engine??1);}
+ return {u,dv,paid,gmin,unpaid};
 }
 test('second review: with the heat governor holding the engines back, a stowed ship uses what its plant pays — at full ahead and braking to a mark',()=>{
  const hot=u=>{C.heatOf(u).runK=.3;};
- const a=paidRun({each:hot});assert.ok(a.gmin<.5,`the governor is at work: ${a.gmin}`);assert.ok(Math.abs(a.dv/a.paid-1)<.01,`full ahead: ${a.dv/a.paid}`);
- const b=paidRun({each:hot,point:3e6,steps:60});assert.ok(b.gmin<.5);assert.ok(Math.abs(b.dv/b.paid-1)<.01,`out and braking, part throttle (measured 1.024 before): ${b.dv/b.paid}`);
- const g=unit(true);g._accFull=10000;g._accSlope=12000;g._thrGov=.3;assert.equal(C.stowedPaidShare(g,5000,14000),.72/* was .3 (the governor's share of the need). Fourth review: the order now goes through the governor's share (stowedOrderThrottle), so what is made is the need up to the governor's share of the slope, 0.3 × 12,000 = 3,600 of 5,000 */,'what a throttle of 1 gets through the governor, of what is asked');assert.equal(C.stowedBillAccel(g,14000),12000,'ordered on the slope the engines last gave');
- assert.ok(Math.abs(C.stowedPaidShare(g,1e6,14000)*1e6-.3*12000)<1e-6,'a far goal asks many times the engines: a throttle of 1 at most');assert.equal(C.stowedPaidShare(unit(false),5000,14000),1,'deployed: as it was');
+ const a=paidRun({each:hot});assert.ok(a.gmin<.5,`the governor is at work: ${a.gmin}`);assert.ok(Math.abs(a.dv/a.paid-1)<.01,`full ahead: ${a.dv/a.paid}`);assert.ok(a.unpaid<1e-6,`no step uses more than was made: ${a.unpaid}`);
+ const b=paidRun({each:hot,point:3e6,steps:60});assert.ok(b.gmin<.5);assert.ok(b.dv/b.paid>.95&&b.dv/b.paid<=1+1e-9,`out and braking, part throttle (measured 1.024 at first; within .01 of 1 while thrust was used a step before it was made; now never over 1, and what is ordered and not needed a step later is made and not used): ${b.dv/b.paid}`);assert.ok(b.unpaid<1e-6,`${b.unpaid}`);
+ const g=unit(true);g._accFull=10000;g._accSlope=12000;g._thrGov=.3;assert.equal(C.stowedBillAccel(g,14000),12000,'ordered on the slope the engines last gave');/* fifth review: stowedPaidShare is gone (it gave the share of an order the next solve would make; the motion now uses what was made) */
 });
 test('second review: a stowed ship with engines lost orders throttle on what it has left and pays for what it uses',()=>{
  const e=engines(),half=u=>{u.mods=design().profile.modules.map(()=>1);e.filter((_,i)=>i%2).forEach(i=>{u.mods[i]=0;});};
- const r=paidRun({prep:half});assert.ok(r.dv>1e5,`it still makes way: ${r.dv}`);assert.ok(r.dv/r.paid<=1.005,`no thrust unpaid (it waits its first step for a solve to read: ${r.u._accFull}): ${r.dv/r.paid}`);assert.ok(r.dv/r.paid>.95,`${r.dv/r.paid}`);
- const d=unit(true);half(d);assert.equal(C.stowedAccelNow(d,0,14000),0,'damaged and no solve read yet: none this step');const h=unit(true);assert.ok(C.stowedAccelNow(h,0,14000)>0,'a whole ship starts on the healthy figure');
+ const r=paidRun({prep:half});assert.ok(r.dv>1e5,`it still makes way: ${r.dv}`);assert.ok(r.dv/r.paid<=1+1e-9&&r.unpaid<1e-6,`no thrust unpaid: ${r.dv/r.paid}, ${r.unpaid}`);assert.ok(r.dv/r.paid>.95,`${r.dv/r.paid}`);
+ const d=unit(true);half(d);assert.equal(C.stowedAccelNow(d,0,14000),0,'damaged and no solve read yet: none this step');const h=unit(true);assert.equal(C.stowedAccelNow(h,0,14000),0/* was > 0 (a whole ship started on the healthy figure); fifth review: that first step was 7.5 km/s no solve had made — it waits a step like any other */,'a whole ship from rest: nothing made yet');
  const b=unit(true);b._accFull=7000;assert.equal(C.stowedBillAccel(b,14000),7000);b._accSlope=7400;assert.equal(C.stowedBillAccel(b,14000),7400);assert.equal(C.stowedBillAccel(unit(false),14000),14000);
 });
 test('second review: engines lost while holding a speed leave nothing to use, however small the throttle was',()=>{
@@ -200,8 +202,8 @@ test('third review: a reading taken before the ship changed is not used — stow
  assert.ok(a.dv[3]>3000,`stowed and whole it makes way: ${a.dv[3]}`);assert.ok(a.u.stowed);assert.ok(Math.abs(a.dv[6])<100,`the step it stows again, damaged: ${a.dv[6]} m/s (6,743 before)`);assert.ok(a.dv[8]>3000,`then on what its engines give: ${a.dv[8]}`);
  const b=go((u,i)=>{if(i<6)u.order={...u.order,type:'hold'};if(i===5)half(u);if(i===6)u.order={...u.order,type:'move',point:[5e9,0,0]};});
  assert.ok(Math.abs(b.dv[6])<100,`damaged at rest, the first step under way: ${b.dv[6]} m/s (7,470 before)`);assert.ok(b.dv[7]>3000,`${b.dv[7]}`);
- const g=unit(true);g._accFull=10000;g._accSlope=11000;assert.equal(C.stowedAccelNow(g,0,14000),10000);g.mods=design().profile.modules.map(()=>1);assert.equal(C.stowedAccelNow(g,0,14000),10000,'the same ship');
- g.mods[e[0]]=.5;assert.equal(C.stowedAccelNow(g,0,14000),0,'a module changed: the reading is dropped and the ship waits a step');assert.equal(g._accFull,undefined);assert.equal(g._accSlope,undefined);
+ const g=unit(true);g._accFull=10000;g._accSlope=11000;/* fifth review: stowedAccelNow gives back what the solve made; the reading is looked at itself */C.stowedAccelNow(g,0,14000);assert.equal(g._accFull,10000);g.mods=design().profile.modules.map(()=>1);C.stowedAccelNow(g,0,14000);assert.equal(g._accFull,10000,'the same ship');
+ g.mods[e[0]]=.5;assert.equal(C.stowedAccelNow(g,0,14000),0);assert.equal(g._accFull,undefined);assert.equal(g._accSlope,undefined);
 });
 test('third review: a ship held back by the heat governor plans its stop on what it can use',()=>{
  const stop=each=>{const u=unit(true);u.pos=[0,0,0];u.yaw=0;u.order={...u.order,type:'move',point:[3e6,0,0],fire:false,stow:'stow'};const B=C.fleetBattle([u],false);B.seed=3;let far=0;for(let i=0;i<120;i++){if(each)each(u);C.fleetTick(B,.5);far=Math.max(far,u.pos[0]);}return far-3e6;};
@@ -213,31 +215,34 @@ test('third review: a ship held back by the heat governor plans its stop on what
 });
 
 // Fourth physics review (2026-12-08).
-function stopRun({prep,each,steps=240}={}){const u=unit(true);u.pos=[0,0,0];u.yaw=0;u.order={...u.order,type:'move',point:[3e6,0,0],fire:false,stow:'stow'};if(prep)prep(u);const B=C.fleetBattle([u],false);B.seed=3;let far=0,dv=0,paid=0,v0=0,standing=0;
- for(let i=0;i<steps;i++){if(each)each(u,i);C.fleetTick(B,.5);far=Math.max(far,u.pos[0]);const v=u.velocity[0];dv+=Math.abs(v-v0);v0=v;paid+=(u.propulsion?.actualAccelMps2||0)*.5;if(C.len(u.velocity)<1&&u.maneuver>.9)standing++;}
- return {u,past:far-3e6,off:Math.abs(u.pos[0]-3e6),v:C.len(u.velocity),ratio:dv/paid,standing};}
+function stopRun({prep,each,steps=240}={}){const u=unit(true);u.pos=[0,0,0];u.yaw=0;u.order={...u.order,type:'move',point:[3e6,0,0],fire:false,stow:'stow'};if(prep)prep(u);const B=C.fleetBattle([u],false);B.seed=3;let far=0,dv=0,paid=0,v0=0,standing=0,unpaid=0;
+ for(let i=0;i<steps;i++){if(each)each(u,i);C.fleetTick(B,.5);far=Math.max(far,u.pos[0]);const v=u.velocity[0];dv+=Math.abs(v-v0);v0=v;paid+=(u.propulsion?.actualAccelMps2||0)*.5;if(C.len(u.velocity)<1&&u.maneuver>.9)standing++;if(u.stowed&&u.propulsion?.motionScale===1)unpaid=Math.max(unpaid,(u._accUsed||0)-(u.propulsion.actualAccelMps2||0));}
+ return {u,unpaid,past:far-3e6,off:Math.abs(u.pos[0]-3e6),v:C.len(u.velocity),ratio:dv/paid,standing};}
 test('fourth review: a ship wearing under fire keeps its reading — a module that is not the drive changes nothing, the drive is read again each step',()=>{
  const p=design().profile,e=engines(),q=p.modules.findIndex(m=>m.k==='quarters');assert.ok(q>=0);
- const g=unit(true);g.mods=p.modules.map(()=>1);g._accFull=10000;g._accSlope=11000;assert.equal(C.stowedAccelNow(g,0,14000),10000);
- g.mods[q]=.5;assert.equal(C.stowedAccelNow(g,0,14000),10000,'quarters hit: the drive is the same, the reading stands');assert.equal(g._accSlope,11000);
+ const g=unit(true);g.mods=p.modules.map(()=>1);g._accFull=10000;g._accSlope=11000;/* fifth review: stowedAccelNow gives back what the solve made; the reading is looked at itself */C.stowedAccelNow(g,0,14000);assert.equal(g._accFull,10000);
+ g.mods[q]=.5;C.stowedAccelNow(g,0,14000);assert.equal(g._accFull,10000,'quarters hit: the drive is the same, the reading stands');assert.equal(g._accSlope,11000);
  const sig=C.stowedDriveState(g).sig;g.mods[e[0]]=.9;assert.notEqual(C.stowedDriveState(g).sig,sig,'an engine hit is a change of the drive');
  const wear=(idx,rate)=>(u,i)=>{u.mods=u.mods||p.modules.map(()=>1);if(i>=4)for(const j of idx)u.mods[j]=Math.max(.05,u.mods[j]-rate);};
  const whole=stopRun(),quarters=stopRun({each:wear([q],.004)}),eng=stopRun({each:wear(e,.004)}),
   half=stopRun({prep:u=>{u.mods=p.modules.map(()=>1);e.filter((_,i)=>i%2).forEach(i=>{u.mods[i]=0;});},each:wear(e.filter((_,i)=>!(i%2)),.002)});
- /* measured: whole 130 m past, used/paid 0.9993; quarters wearing the same to the metre; engines wearing every step 130 m, 0.9993;
-    6 of 12 engines gone and the rest wearing 122 m, 0.9852 (each step's wear is paid for one step late) */
+ /* measured at the fourth review: whole 130 m past, used/paid 0.9993; quarters wearing the same to the metre; engines wearing every
+    step 130 m, 0.9993; 6 of 12 engines gone and the rest wearing 122 m, 0.9852.
+    Fifth review (a stowed ship uses no more than its plant made that tick): each stops 1 m short of the mark; used/made 0.9756,
+    0.9756, 0.9595, 0.8656 — never over 1, and no step uses more than was made. What is made and not used is what the ship ordered
+    and did not need a step later; with half the engines gone the heat governor swings between 0.1 and 1 from step to step and more
+    of it is lost. The lower bounds were .995, .995, .97; the upper 1.005; the first step from rest stands waiting for its solve. */
  near(quarters.past,whole.past,1e-9,'quarters wearing: as whole');near(quarters.ratio,whole.ratio,1e-9);
- for(const [k,r,lo] of [['whole',whole,.995],['engines wearing',eng,.995],['half the engines gone, the rest wearing',half,.97]]){
-  assert.ok(r.past<C.SHIELD_STOW.arriveM&&r.off<C.SHIELD_STOW.arriveM&&r.v<1,`${k}: ${r.past} m past, ends ${r.off} m off at ${r.v} m/s`);assert.ok(r.ratio>lo&&r.ratio<1.005,`${k}: used/paid ${r.ratio}`);assert.ok(r.standing<=1,`${k}: ${r.standing} steps standing at full throttle`);}
+ for(const [k,r,lo] of [['whole',whole,.96],['engines wearing',eng,.94],['half the engines gone, the rest wearing',half,.82]]){
+  assert.ok(r.past<C.SHIELD_STOW.arriveM&&r.off<C.SHIELD_STOW.arriveM&&r.v<1,`${k}: ${r.past} m past, ends ${r.off} m off at ${r.v} m/s`);assert.ok(r.ratio>lo&&r.ratio<=1+1e-9,`${k}: used/paid ${r.ratio}`);assert.ok(r.unpaid<1e-6,`${k}: a step used ${r.unpaid} m/s² more than was made`);assert.ok(r.standing<=1,`${k}: ${r.standing} steps standing at full throttle`);}
 });
 test('fourth review: the order goes through the governor\'s share, and the share of it used is what a throttle of 1 gives at most',()=>{
  const u=unit(true);u._accSlope=11000;u._accFull=10000;u._thrGov=.5;
- near(C.stowedOrderThrottle(u,2000,14000),2000/5500,1e-12,'need / (the slope × the governor\'s share)');assert.equal(C.stowedPaidShare(u,2000,14000),1,'made in full');
- near(C.stowedPaidShare(u,8000,14000),5500/8000,1e-12,'more than a throttle of 1 gives: the governor\'s share of the slope');
- u._thrGov=0;assert.equal(C.stowedOrderThrottle(u,2000,14000),1);assert.equal(C.stowedPaidShare(u,2000,14000),0,'the governor shut: nothing is made');
- const d=unit(false);d._thrGov=.5;d._accSlope=11000;near(C.stowedOrderThrottle(d,2000,14000),2000/14000,1e-12,'deployed: as it was');assert.equal(C.stowedPaidShare(d,2000,14000),1);
+ near(C.stowedOrderThrottle(u,2000,14000),2000/5500,1e-12,'need / (the slope × the governor\'s share)');
+ u._thrGov=0;assert.equal(C.stowedOrderThrottle(u,2000,14000),1);assert.equal(C.stowedOrderThrottle(u,0,14000),0,'nothing asked, nothing ordered');
+ const d=unit(false);d._thrGov=.5;d._accSlope=11000;near(C.stowedOrderThrottle(d,2000,14000),2000/14000,1e-12,'deployed: as it was');
  /* the plan: the lesser of the governor's share and the step's heat ceiling, on a reading never above the healthy figure */
  const a=unit(true);a._accFull=10000;a._thrGov=.5;a._thrCap=.25;near(C.arrivalSpeed(a,14000,1e6,1,0),Math.sqrt(2500*1e6),1e-9,'min(governor, ceiling)');
  const h=C.cruiseBasis(a.p).accelMps2,b=unit(true);b._accFull=h*3;near(C.arrivalSpeed(b,h*4,1e6,1,0),Math.sqrt(h*1e6),1e-9,'the reading is capped at the healthy figure');
- const hot=stopRun({each:u=>{C.heatOf(u).runK=.3;},steps:160});assert.ok(hot.past<C.SHIELD_STOW.arriveM&&hot.v<1&&hot.standing===0,`the governor at 0.37: ${hot.past} m past, ${hot.v} m/s, ${hot.standing} steps standing (5.4 km and 114 steps before)`);assert.ok(hot.ratio>.995&&hot.ratio<1.005,`used/paid ${hot.ratio}`);
+ const hot=stopRun({each:u=>{C.heatOf(u).runK=.3;},steps:160});assert.ok(hot.past<C.SHIELD_STOW.arriveM&&hot.v<1&&hot.standing<=1/* was 0; fifth review: the first step from rest waits for its solve */,`the governor at 0.37: ${hot.past} m past, ${hot.v} m/s, ${hot.standing} steps standing (5.4 km and 114 steps before)`);assert.ok(hot.ratio>.96/* was .995–1.005 (measured 0.9988, with thrust used a step before it was made); fifth review: 0.9796, never over 1 */&&hot.ratio<=1+1e-9,`used/paid ${hot.ratio}`);assert.ok(hot.unpaid<1e-6,`${hot.unpaid}`);
 });
