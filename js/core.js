@@ -858,8 +858,8 @@ const CAPSULE_KINDS = new Set(['gen', 'fuel'/* 2026-12-08 #90 (user「ハイパ�
 // of tank, all of it heat at the tank. The Lawson triple product n·T·τ goes as k·k^(2/3) (τ, the tank's confinement, is fixed): at the
 // standard density it is lawsonBase of the criterion, so the fuel would ignite at k = lawsonBase^(−3/5) (3.98). The setting stops at
 // margin of that compression (kMax 3.90, 97 % of the criterion). ★ Ours: lawsonBase 0.1, margin 0.98; the price of a tank does not change
-// with its compression; holdWPerM3 is set so that at the ceiling, holding for the cruise of holdHours (the design screen's 7-day cruise,
-// WAKE_RESISTANCE.cruiseHours) spends holdShare (a tenth) of the energy the tank holds — compression always stores more than it costs.
+// with its compression; holdWPerM3 is set so that at the ceiling, holding for holdHours (168 h, a week under way: the design screen's 7-day cruise when this was
+// set; that figure went 2026-12-08, the hours stay) spends holdShare (a tenth) of the energy the tank holds — compression always stores more than it costs.
 // Physics review 2026-12-08: 1e17 W/m³ before, which emptied a tank by its own holding in 2.5 h at the ceiling (5 h at k = 2).
 const HYPERMATTER_TANK = (() => { const gamma = 5 / 3, lawsonBase = .1, margin = .98, holdShare = .1, holdHours = 168, kMax = Math.floor(Math.pow(lawsonBase, -1 / gamma) * margin * 100) / 100;
  return Object.freeze({version: 1, gamma, lawsonBase, margin, holdShare, holdHours, kMin: 1, kMax, step: .01, holdWPerM3: holdShare * kMax * HYPERMATTER_J_M3 / (holdHours * 3600) / (Math.pow(kMax, gamma) - 1)}); })();
@@ -4876,6 +4876,10 @@ function computeStats(ship){if(!ship._surfaceWorking){surfaceSync(ship);const wo
   const s=v3ComputeStats(ship);s.sensorVolume=ship.parts.filter(p=>(p.k==='sensor'&&!isTractorControl(p)||p.k==='scanner')&&!p.surfaceUnplaced&&!s.info?.[p.id]?.overlap).reduce((n,p)=>n+partVolume(p),0);
   for(const stage of [outfittingStats,superweaponStats,groundingStats,layoutStats,hatchMotionStats,solarStats,craftSystemsStats,heatStats,wingStats,shieldRefillHeatStats,sensorSuite,shapeStats,surfaceStats])stage(ship,s);s.repulsorSupport=repulsorliftOf(s.mass).support/* the stages above add mass (wings): the support shown is for the whole of it. Physics review 2026-11-26: the lift's own mass, price and power (S.repulsorlift) and the craft systems' landingSupport were worked out before those stages and do not include the lift for that added mass (the added mass x 0.128%); not corrected here */;
   s.propulsion=propulsionPreview(ship,s);s.actualThrustN=s.propulsion.actualThrustN;s.actualInputW=s.propulsion.actualInputW;s.actualAccelMps2=s.propulsion.actualAccelMps2;s.freeAccelerationMps2=s.propulsion.freeAccelerationMps2;
+  // 2026-12-08 (user「警告を出すのは7日間の順行ではなく1時間の全力稼働が可能かどうかで」「つまり、燃料を圧縮する必要がある」): the cruise is shown, and the
+  // design is warned (not refused) when its hypermatter does not last WAKE_RESISTANCE.fullPowerHours with every reactor at its rating.
+  s.wakeCruise=s.propulsion.cruise||null;if(!isCraft(ship)){const f=s.fuel,W=designReactorRatedW(s),sec=f?.capacityKnown&&f.capacityJ>0&&W>0?fuelFullPowerSeconds(f.capacityJ,W):null,need=WAKE_RESISTANCE.fullPowerHours*3600;s.fullPowerSeconds=sec;
+   if(sec!=null&&sec<need*(1-1e-9)&&Array.isArray(s.warnings))s.warnings.push({lv:'warn',code:'full-power-fuel',text:`ハイパーマターが全力運転 ${WAKE_RESISTANCE.fullPowerHours} 時間に足りません：今の貯蔵で ${(sec/60).toFixed(sec<600?1:0)} 分。貯蔵庫を増やすか、圧縮を上げてください。`,targets:[{tab:'mod',group:PARTS.fuel.group,part:'fuel'}]});}
   const draftStatus=placementDraftStatus(ship);if(!draftStatus.ok){s.placementDraftStatus=draftStatus;s.provisional=true;}
   s.thrust=s.actualThrustN;s.aThrust=s.freeAccelerationMps2;s.aEff=s.propulsion.fundedAccelerationMps2/* 2026-12-07 Q-20: the battle's healthy acceleration */;s.accelG=s.aEff/G0;s.thrustG=s.aThrust/G0;s.structLimited=s.aThrust>s.aStruct;if(!s.structLimited&&Array.isArray(s.warnings))s.warnings=s.warnings.filter(w=>!/^縦強度が推力に耐えられず/.test(w.text||''))/* v26 the base estimate's warning is dropped when the physical drives are not held back by the structure (the Death Star's estimate said 9%) */;s.MGLT=(s.propulsion.maximumSpeedMps||0)/MGLT.ms;
   return s;
@@ -14882,11 +14886,19 @@ function engineHeatThrottleCap(u,gov,dt){
  return {spareW:Math.max(0,rej-otherW),budget,heatAt,cap};
 }
 function fleetPowerStep(u,s,t,raw,dt,volley=1){
- const p=u.p,g=p.grid,mode=FLIGHT_POWER_POLICY.id;u.mode=mode;
+ const p=u.p,g=p.grid,mode=FLIGHT_POWER_POLICY.id;u.mode=mode;u._accUsed=0;/* the mover of this tick writes what it used; a ship whose mover does not run used none */
  const weapons=(p.modules||[]).map((m,i)=>({m,i})).filter(x=>x.m.k==='weapon'),physical=weapons.length?weapons.reduce((a,{m,i})=>a+(m.share||0)*Math.max(0,u.mods?.[i]??1),0):1,cap=(p.wCap||0)*physical,nominalShield=g?g.Ds*s.shield:0;
  u.gunFiredTT=0/* TT the guns fired this step (laser gas, P-9 B) */;if(!g){u.load=0;u.engF=0;u.shF=0;u.pw=null;u.propulsion=solveShipPropulsion(p.propulsion||{engines:[],massKg:0},{throttle:0});return 0;}
- const rated=propulsionMotion(u).acc0,hold=rated>0?massDragRate(u)*len(u.velocity||[0,0,0])/rated:0;
- const man=u.out?0:clamp(Math.max(u.maneuver||0,u._tractorResistance||0,hold),0,1);
+ // 2026-12-08 stowed (the physical scale): the share that holds the wake's resistance is read off the last solve, as the rule this
+ // replaced did (the engines' curve is not straight at low input: the rated slope gave 1.19 of the need at the Dreadnought's cruise),
+ // at most the rated slope / (1 - ENGINE_HEAT_CURVE.max). Deployed: the rated slope, as before.
+ const rated=propulsionMotion(u).acc0,last=u.propulsion,slope=motionScaleOf(u)===1&&last?.motionScale===1&&last.throttleAsked>0&&last.actualAccelMps2>0?Math.min(last.actualAccelMps2/last.throttleAsked,rated/(1-ENGINE_HEAT_CURVE.max)):rated,hold=slope>0?massDragRate(u)*len(u.velocity||[0,0,0])/slope:0;
+ // Reviews 2026-12-08 (second round): a stowed ship's mover writes maneuver = need / the full acceleration its engines now give
+ // (stowedBillAccel), the slope of the last solve at 0.02 of the throttle or more (a smaller throttle only lowers it); at a smaller throttle (holding a speed against the wake) the engines
+ // give more per unit of throttle, and the greater of that figure and `hold` over-delivered what `hold` had been corrected for. Under
+ // 0.02 on the physical scale the mover's figure is read on the last solve's slope as well.
+ const mv=u.maneuver||0,ref=u._accSlope>0&&Number.isFinite(u._accSlope)?u._accSlope:rated,mvS=motionScaleOf(u)===1&&mv<.02&&slope>ref?mv*ref/slope:mv;
+ const man=u.out?0:clamp(Math.max(mvS,u._tractorResistance||0,hold),0,1);
  // A disabled ship's shield generators fail with it: its shields fade.
  // v23 The heat network limits what an overheating system may draw (heatLim is 1 until its stores fill).
  const gov=heatGovernor(u);u.heatGov=gov;
@@ -14896,12 +14908,13 @@ function fleetPowerStep(u,s,t,raw,dt,volley=1){
  // (engineHeatThrottleCap); the spare rejection at HEAT.balanceTarget leaves the margin for the estimate.
  // Weapon charging gets what the spare rejection and the store's room leave after the engines' heat (physics of the same
  // step; without the spare rejection a ship with ample converters was held to its store's room, propulsion-surface-power).
- const hb=gov.mode==='balance'&&Number.isFinite(gov.roomJ)&&dt>0?engineHeatThrottleCap(u,gov,dt):null,stowedX=stowedEngineThrottle(u,man),ask=stowedX??man,throttle=hb?Math.min(ask*gov.engine,hb.cap()):ask*gov.engine,
+ const hb=gov.mode==='balance'&&Number.isFinite(gov.roomJ)&&dt>0?engineHeatThrottleCap(u,gov,dt):null,throttle=hb?Math.min(man*gov.engine,hb.cap()):man*gov.engine,
   weaponHeatW=hb?Math.max(0,hb.budget-hb.heatAt(throttle)):Infinity;
+ u._thrGov=clamp(gov.engine,0,1);u._thrCap=clamp(hb?hb.cap():1,0,1);u._solveSig=stowedDriveState(u).sig/* fourth round: the drive this solve was made for — stowedAccelNow reads a solve only if the drive is still that one */;/* 2026-12-08 (physics review, twice) what the heat lets through of the throttle ordered: the governor's share of whatever is asked (_thrGov) and the step's heat cap on the throttle itself (_thrCap). A stowed ship's mover uses no more than the next solve is asked to pay: stowedAccelNow (the cap) and stowedPaidShare (the share). The first form, one ratio throttle / man on the full figure, let a ship asking for less than the governor's share use all of what it asked and pay the governor's share of it. */
  // 2026-11-29 stage 1b (user「電力は抑えずに全部使う」): a ship firing turbolasers or ion cannons offers them the whole plant, not their rated sum;
  // the order of supply (hotel, cooling, shields, guns, engines), the spare rejection and the thermal governor still bound it.
  const fedFire=raw>0&&!!t&&!!p.surface?.mounts?.some(m=>m.heat);
- const want={throttle,motionScale:stowedX==null?FLEET_RULES.accelScale:1,shields:u.out?0:nominalShield*heatLim(u,'shield'),shieldGovernor:gov.shield,weapons:u.out?0:Math.min(fedFire?Math.max(g.Dw,g.P||0)*s.weapon:g.Dw*s.weapon,fedFire?Infinity:TT*(raw+Math.max(0,cap-(u.energy||0))*weaponInputFactor(p)/* physics review 2026-11-25: the bank's room in input terms, the plant's efficiency included *//Math.max(1e-9,dt)),weaponHeatW/(Math.max(u.p.weaponWaste??HEAT.waste.weapon,u.surfaceWeaponHeatShare||0)+HEAT.waste.reactor))*heatLim(u,'weapon')*gov.weapon,weaponFireW:u.out?0:Math.max(0,raw)*TT*gov.weapon,weaponTarget:t,weaponVolley:volley,deferHeat:true};
+ const want={throttle,motionScale:motionScaleOf(u),shields:u.out?0:nominalShield*heatLim(u,'shield'),shieldGovernor:gov.shield,weapons:u.out?0:Math.min(fedFire?Math.max(g.Dw,g.P||0)*s.weapon:g.Dw*s.weapon,fedFire?Infinity:TT*(raw+Math.max(0,cap-(u.energy||0))*weaponInputFactor(p)/* physics review 2026-11-25: the bank's room in input terms, the plant's efficiency included *//Math.max(1e-9,dt)),weaponHeatW/(Math.max(u.p.weaponWaste??HEAT.waste.weapon,u.surfaceWeaponHeatShare||0)+HEAT.waste.reactor))*heatLim(u,'weapon')*gov.weapon,weaponFireW:u.out?0:Math.max(0,raw)*TT*gov.weapon,weaponTarget:t,weaponVolley:volley,deferHeat:true};
  const {got,P,cooling}=allocateShipPower(u,s,want,dt,mode);if(u.propulsion)u._engineHeatLast={x:want.throttle,wasteW:Math.max(0,u.propulsion.wasteHeatW||0),inputW:Math.max(0,u.propulsion.actualInputW||0)};let surfaceFire=null;
  if(p.surface?.mounts&&typeof surfacePowerStep==='function'){surfaceFire=surfacePowerStep(u,s,t,raw,dt,got.weapons,volley);const accepted=dt>0?(u.surfaceLastFire?.charged||0)*weaponInputFactor(p)*TT/dt:0;got.draw-=Math.max(0,got.weapons-accepted);got.weapons=Math.min(got.weapons,accepted);got.load=P>0?got.draw/P:0;}
  heatAccrue(u,got,cooling.fixed,dt);u.load=P>0?(got.draw+(cooling.sourceDraw??cooling.draw))/P:0;u.shF=nominalShield>0?got.shields/nominalShield:0;u.pw.drawNonCooling=got.draw;u.pw.draw=got.draw+(cooling.sourceDraw??cooling.draw);u.pw.wpn=got.weapons;
@@ -15222,7 +15235,7 @@ function shipPowerPaths(u){
 function propulsionPreview(ship,S){
  const p={modules:fleetModules(ship,S),energyModel:{version:ship.surfaces?.mode==='strict'?1:0}};attachShipPowerProfile(p,ship,S);
  p.fuel=fuelProfileFromStats(S);const H=heatProfileOf(p,S);if(H)p.heat=H;
- const result=healthyMotionSolution(reactorSupplyProfile(p));result.basis='healthy-battle';
+ const result=healthyMotionSolution(reactorSupplyProfile(p));result.basis='healthy-battle';if(!isCraft(ship))result.cruise=designCruise(p,p.fuel);/* ships only: a craft is carried */
  result.maximumSpeedMps=propulsionTerminalSpeed(p);result.fundedAccelerationMps2=healthyMotionPlan(p)?.accelerationMps2||0;
  if(S.craft){
   const stations=craftStations(ship,S),Lo=craftLoadout(ship),load=Lo.stations.length===stations.length?Lo.load:stations.map(st=>({k:storeDefault(st.fit,stationStore(st))[0],n:storeDefault(st.fit,stationStore(st))[1]})),ordMass=craftOrdnance({stations,load},load).reduce((n,x)=>n+x.n*x.mass,0),loaded=ordMass>0?reactorSupplyProfile({...p,propulsion:{...p.propulsion,massKg:p.propulsion.massKg+ordMass*1000}}):p;
@@ -15493,7 +15506,7 @@ let profileModelKeyMemo=null;
 // here: the engine adds the page's own hash of that file (KS_SOURCE_SHA256) to its cache key. null: no caching.
 function profileModelKey(){
  if(profileModelKeyMemo)return profileModelKeyMemo;
- const versions=[MOTION_RESISTANCE_VERSION,WEAPON_PROFILE_VERSION,SUBLIGHT_REFERENCE_VERSION,ENGINE_TRANSMISSION_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,PROPULSION_MODEL_VERSION,PLACEMENT_MODEL_VERSION,TRENCH_ARMAMENT_VERSION,SURFACE_VERSION,TURRET_SUPPORT_VERSION/* derived figures made with another support version are not reused */].join('.');
+ const versions=[MOTION_RESISTANCE_VERSION,'w'+WAKE_RESISTANCE.version/* 2026-12-08 the cruise figures of the design screen (stats.wakeCruise) changed shape with it: derived figures stored before are not reused */,WEAPON_PROFILE_VERSION,SUBLIGHT_REFERENCE_VERSION,ENGINE_TRANSMISSION_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,PROPULSION_MODEL_VERSION,PLACEMENT_MODEL_VERSION,TRENCH_ARMAMENT_VERSION,SURFACE_VERSION,TURRET_SUPPORT_VERSION/* derived figures made with another support version are not reused */].join('.');
  let tables=null;try{const R=typeof Rts!=='undefined'?Rts:null,craftRates=R?.CRAFT?Object.keys(R.CRAFT).sort().map(t=>[t,craftLaserRate(t)]):[];tables=placementKeyHash(JSON.stringify([PARTS,FITS]))+':'+placementKeyHash(JSON.stringify(CRAFT_PRICE_CATALOG))+':'+placementKeyHash(JSON.stringify(craftRates));}catch(error){console.error('profileModelKey: the part tables cannot be hashed; derived figures are not cached',error);return null;}
  return profileModelKeyMemo='f'+FLEET_PROFILE_VERSION+'.c'+COST_MODEL.version+'.'+costModelSignature()+'.e'+EXAMPLE_PROFILE_VERSION+'.v'+versions+'.t'+tables;
 }
@@ -17193,10 +17206,10 @@ function hullBoxGap(u,h,x,hx){
 // v18 How hard a ship's drives burn, for the engine glow (0–1): the share of
 // full acceleration it is using, over a cruise floor that rises with speed.
 // 2026-12-07 (user「加速してるが推力ゼロ扱いでバーニア光も出ない」): the share of its full thrust a ship is making, for the plume, the trial's
-// thrust readout and its sound. Deployed it is the engines' output over their rating, as before. A ship with its shield stowed asks its
-// engines only the acceleration it uses (stowedEngineThrottle: about FLEET_RULES.accelScale, 0.2%, of their rating at full ahead), so
-// that share read 0 while it sped up; stowed, it is the share of its full acceleration it is making (propulsionMotion: acc / acc0).
-function propulsionOutputShare(u){if(!u||u.out||u.dead||u.ht?.online===false)return 0;return shieldStowed(u)&&!craftUnit(u)?propulsionMotion(u).turn:clamp(u.propulsion?.outputRatio??0,0,1);}
+// thrust readout and its sound. Deployed it is the engines' output over their rating, as before. (From 2026-12-07 to 2026-12-08 a stowed ship
+// asked its engines only the tactical acceleration, 0.2% of their rating at full ahead, and this read acc / acc0 for it; since
+// 2026-12-08 the throttle is the engines' own stowed as well, so the one figure serves both.)
+function propulsionOutputShare(u){if(!u||u.out||u.dead||u.ht?.online===false)return 0;return clamp(u.propulsion?.outputRatio??0,0,1);/* 2026-12-08 stowed too: the throttle is the engines' own again */}
 function engineLevel(u){const main=u?.manual&&Number.isFinite(u.mainThrustShare)?clamp(u.mainThrustShare,0,1):1;return propulsionOutputShare(u)*main;}
 // 2026-11-24 This resistance is the gravity control's (docs/calibrated-propulsion-and-power-loss.md): the 1 G a ship synthesises
 // aboard leaves its source in space for a while, and the moving ship is pulled back by it. The law is unchanged.
@@ -17215,20 +17228,43 @@ const MASS_DRAG=MOTION_RESISTANCE;
 // pull against its motion is the resistance. With q = (M / M0)^(1/3): the reach l = l0 q, the limit a_inf = a0 q,
 //   a_wake(M, v) = a_inf v / (v + v*),  v* = l / tau   (m/s2; M kg, v m/s)
 // Deployed: the resistance the game had, k(M) v (motionResistanceRate), whatever is left of the shield.
-// The figures are the spec's trial basis: M0 10 million tonnes, tau 10 s, l0 1,000 km, a0 0.10 G, fleet cruise 100 km/s
-// (made the official figure by the user 2026-12-07), the design condition 168 hours of that cruise with the shield stowed.
-const WAKE_RESISTANCE=Object.freeze({version:1,referenceMassKg:1e10,tauS:10,referenceReachM:1e6,referenceLimitMps2:.10*G0,cruiseSpeedMps:1e5,cruiseHours:168});
+// The figures are the spec's trial basis: M0 10 million tonnes, tau 10 s, l0 1,000 km, a0 0.10 G.
+// 2026-12-08 (user「質量に対しての相対性理論的な値があるはずだ」): the mass that leaves the wake is the moving mass gamma M, so
+// with g = gamma(v) the force on a unit of rest mass (what the motion step takes as the change of gamma v) is
+//   a_wake(M, v) = g a_inf(g M) v / (v + v*(g M)) = a0 q g^(4/3) v / (v + v* g^(1/3))   (m/s2)
+// It has no limit: it grows without bound toward c, so every thrust settles at a speed below c and the fuel a metre costs
+// has a least (cruiseSpeed below). Under SHIELD_STOW.relativisticFromMps g is taken as 1 (under 1e-8 of the figure), as the motion step does.
+// version 2: the fixed fleet cruise (100 km/s) and the 168-hour design condition of version 1 are gone (user 2026-12-08:
+// the cruise is the speed that goes farthest on the fuel, and the design is warned when full power does not last fullPowerHours).
+const WAKE_RESISTANCE=Object.freeze({version:2,referenceMassKg:1e10,tauS:10,referenceReachM:1e6,referenceLimitMps2:.10*G0,fullPowerHours:1});
 function wakeScale(massKg){return Number.isFinite(massKg)&&massKg>0?Math.cbrt(massKg/WAKE_RESISTANCE.referenceMassKg):0;}
 function wakeLimitAccel(massKg){return WAKE_RESISTANCE.referenceLimitMps2*wakeScale(massKg);}
 function wakeHalfSpeed(massKg){return WAKE_RESISTANCE.referenceReachM*wakeScale(massKg)/WAKE_RESISTANCE.tauS;}
-function wakeResistanceAccel(massKg,speedMps){const v=Math.abs(speedMps),h=wakeHalfSpeed(massKg);return v===Infinity&&h>0?wakeLimitAccel(massKg)/* the limit */:Number.isFinite(v)&&v>0&&h>0?wakeLimitAccel(massKg)*v/(v+h):0;}
+function lorentzGamma(speedMps){const v=Math.abs(speedMps),c=HYPERMATTER.c;return v<c?1/Math.sqrt(1-v*v/(c*c)):Infinity;}
+// The same resistance from the momentum of a unit of rest mass, w = gamma v (m/s): near c the speed no longer tells gamma apart.
+function wakeResistanceByMomentum(massKg,w){const c=HYPERMATTER.c;if(!(w>0)||!(massKg>0))return 0;if(w===Infinity)return Infinity;const g=Math.sqrt(1+w*w/(c*c)),v=w/g,m=massKg*g,h=wakeHalfSpeed(m);return h>0?g*wakeLimitAccel(m)*v/(v+h):0;}
+function wakeResistanceAccel(massKg,speedMps){const v=Math.abs(speedMps),h=wakeHalfSpeed(massKg);if(!(v>0)||!(h>0))return 0;/* a number that is not one is 0 */if(!(v>SHIELD_STOW.relativisticFromMps))return wakeLimitAccel(massKg)*v/(v+h);const g=lorentzGamma(v);return g===Infinity?Infinity/* c is not reached */:wakeResistanceByMomentum(massKg,g*v);}
 // The resistance (m/s2) on a ship of that mass at that speed, by the state of its shield.
-function motionResistanceAccel(massKg,speedMps,stowed){const v=Math.abs(speedMps);if(stowed)return wakeResistanceAccel(massKg,v);const k=motionResistanceRate(massKg);return v>0&&k>0?k*v:0;/* an endless speed is its limit in both states (stowed: the wake's limit; deployed: endless), a number that is not one is 0 */}
-// The speed a constant thrust acceleration settles at. Stowed, a thrust at or above the wake's limit has none (Infinity).
-function wakeEquilibriumSpeed(massKg,thrustAccelMps2){const a=thrustAccelMps2,lim=wakeLimitAccel(massKg);if(!(a>0)||!(lim>0))return 0;return a>=lim?Infinity:wakeHalfSpeed(massKg)*a/(lim-a);}
+function motionResistanceAccel(massKg,speedMps,stowed){const v=Math.abs(speedMps);if(stowed)return wakeResistanceAccel(massKg,v);const k=motionResistanceRate(massKg);return v>0&&k>0?k*v:0;/* deployed, an endless speed is endless; a number that is not one is 0 */}
+// The speed a constant thrust acceleration (the force on a unit of rest mass) settles at against the wake: always below c.
+const WAKE_TOP_SPEED=HYPERMATTER.c*(1-1e-9);
+function wakeEquilibriumSpeed(massKg,thrustAccelMps2){
+ const a=thrustAccelMps2,lim=wakeLimitAccel(massKg),h=wakeHalfSpeed(massKg),from=SHIELD_STOW.relativisticFromMps,c=HYPERMATTER.c;if(!(a>0)||!(lim>0))return 0;
+ if(a<lim){const v=h*a/(lim-a);if(v<=from)return v;}
+ if(!(wakeResistanceAccel(massKg,WAKE_TOP_SPEED)>a))return WAKE_TOP_SPEED;
+ let lo=Math.log(from),hi=Math.log(lorentzGamma(WAKE_TOP_SPEED)*WAKE_TOP_SPEED);for(let i=0;i<80;i++){const m=(lo+hi)/2;if(wakeResistanceByMomentum(massKg,Math.exp(m))<a)lo=m;else hi=m;}
+ const w=Math.exp((lo+hi)/2);return Math.min(WAKE_TOP_SPEED,w/Math.sqrt(1+w*w/(c*c)));
+}
 function motionEquilibriumSpeed(massKg,thrustAccelMps2,stowed){if(stowed)return wakeEquilibriumSpeed(massKg,thrustAccelMps2);const k=motionResistanceRate(massKg);return thrustAccelMps2>0&&k>0?thrustAccelMps2/k:0;}
-// Seconds to fall from v0 to v1 (0 < v1 < v0) with the engines off, by the resistance alone.
-function motionCoastSeconds(massKg,v0,v1,stowed){if(!(v0>0)||!(v1>=0)||!(v0>v1))return 0;if(v1===0)return Infinity;/* the resistance fades with the speed: a stop is never reached */if(stowed){const lim=wakeLimitAccel(massKg);return lim>0?(v0-v1+wakeHalfSpeed(massKg)*Math.log(v0/v1))/lim:Infinity;}const k=motionResistanceRate(massKg);return k>0?Math.log(v0/v1)/k:Infinity;}
+// Seconds to fall from v0 to v1 (0 < v1 < v0) with the engines off, by the resistance alone. Stowed: dw/dt = -a_wake, so below
+// relativisticFromMps the closed form (v0 - v1 + v* ln(v0/v1)) / a_inf, above it the integral of dw / a_wake (Simpson in ln w).
+function motionCoastSeconds(massKg,v0,v1,stowed){
+ if(!(v0>0)||!(v1>=0)||!(v0>v1))return 0;if(v1===0)return Infinity;/* the resistance fades with the speed: a stop is never reached */
+ if(stowed){const lim=wakeLimitAccel(massKg),h=wakeHalfSpeed(massKg),from=SHIELD_STOW.relativisticFromMps,c=HYPERMATTER.c;if(!(lim>0))return Infinity;if(!(v0<c))return Infinity;
+  const slow=(a,b)=>a>b?(a-b+h*Math.log(a/b))/lim:0;if(v0<=from)return slow(v0,v1);
+  const lower=Math.max(v1,from),x0=Math.log(lorentzGamma(lower)*lower),x1=Math.log(lorentzGamma(v0)*v0),n=256,dx=(x1-x0)/n,f=x=>{const w=Math.exp(x);return w/wakeResistanceByMomentum(massKg,w);};let sum=f(x0)+f(x1);for(let i=1;i<n;i++)sum+=f(x0+i*dx)*(i%2?4:2);
+  return sum*dx/3+slow(from,v1);}
+ const k=motionResistanceRate(massKg);return k>0?Math.log(v0/v1)/k:Infinity;}
 // No speed limit, but the mass grows toward the speed of light (user 2026-12-05): a force changes the momentum, and the
 // velocity follows from it. With w = gamma v (the momentum a unit of rest mass), a step adds a dt to w and v = w / sqrt(1 + w2/c2).
 // Far below c this is v + a dt; no step takes the speed to c.
@@ -17239,24 +17275,51 @@ function relativisticVelocityStep(velocity,acceleration,dt){
  if(!Number.isFinite(w2)){/* a push too large for the numbers: just under c along it, not a stop (physics re-review 2026-12-06) */const m=Math.max(...w.map(Math.abs)),u=m===Infinity?w.map(x=>Math.abs(x)===Infinity?Math.sign(x):0):w.map(x=>x/m),l=Math.hypot(...u);return u.map(x=>x*(1-1e-12)*c/l);}
  return w.map(x=>x*k);
 }
-// What the 7-day cruise asks of the tank: the fuel energy of 168 h at the cruise load, the volume and mass that holds at
-// the plant's burn efficiency, and the days the present tank gives.
-function wakeCruiseFuel(fuel,cruise){
- if(!cruise)return null;const seconds=cruise.hours*3600,e=Math.max(0,fuel?.specificEnergyJPerKg||0),dens=Math.max(0,PARTS.fuel?.dens||0)*1000,needJ=cruise.fuelPowerW*seconds,needKg=e>0?needJ/e:null,known=fuel?.capacityKnown===true;
- const endurance=known?(cruise.fuelPowerW>0?fuel.capacityJ/cruise.fuelPowerW:Infinity):null;
- return {...cruise,needFuelJ:needJ,needFuelKg:needKg,needFuelM3:needKg!=null&&dens>0?needKg/dens:null,capacityKnown:known,enduranceSeconds:endurance,enduranceDays:endurance==null?null:endurance/86400,enough:endurance==null?null:endurance>=seconds*(1-1e-9)};
+// 2026-12-08 the cruise (user「巡航は艦隊で1番燃料を使わず遠くへ行ける速度になる」「別モードではなくスロットル操作で行う」).
+// A ship's basis b: massKg, accelMps2 (full throttle, shield stowed: the battle's healthy drive solution, on the physical scale),
+// fullFuelW (the hypermatter power that solution burns) and idleFuelW (the same plant with the engines at 0: services and cooling).
+// Holding a speed v takes the thrust that equals the wake's resistance r(v); its fuel power is taken straight between the two
+// solutions:  hold(v) = idle + (full - idle) r(v) / a.
+// With fuelJ aboard and the ship now at v0 (w = gamma v), going to v, holding it and stopping again covers
+//   R(v) = (c2/a) (|g - g0| + g - 1)  +  v (fuelJ - full (t_to + t_stop)) / hold(v),
+//   t_to = |w - w0| / (a - r(v)) speeding up (the wake against it, at most r(v)), |w - w0| / a slowing; t_stop = w / a (the wake's help left out).
+// (c2/a)(g - 1) is the way a constant change of momentum covers. 0 where the fuel does not last the two burns or the engines cannot hold v.
+// With no known amount of fuel (fuelJ not finite) the figure is the metres a joule gives at a steady v, v / hold(v).
+function cruiseRange(b,fuelJ,speedMps,fromSpeedMps=0){
+ const c=HYPERMATTER.c,v=speedMps,a=b?.accelMps2;if(!(v>0)||!(v<c)||!(a>0))return 0;const r=wakeResistanceAccel(b.massKg,v);if(!(r<a))return 0;
+ const full=Math.max(0,b.fullFuelW||0),idle=clamp(b.idleFuelW||0,0,full),hold=idle+(full-idle)*r/a;if(!Number.isFinite(fuelJ))return hold>0?v/hold:Infinity;
+ const g=lorentzGamma(v),v0=clamp(Number.isFinite(fromSpeedMps)?fromSpeedMps:0,0,WAKE_TOP_SPEED),g0=lorentzGamma(v0),w=g*v,w0=g0*v0,left=fuelJ-full*((w>w0?(w-w0)/(a-r):(w0-w)/a)+w/a);if(!(left>=0))return 0;
+ return c*c/a*(Math.abs(g-g0)+g-1)+(hold>0?v*left/hold:Infinity);
+}
+// The speed that takes a group of ships (rows: {basis, fuelJ, speedMps}) farthest: the ships go together, so the group gets as far as
+// the ship that gets least far, and the cruise is the speed where that is most. Ships with no engines are left out; with no row that
+// knows its fuel, the speed where a joule goes farthest; with no row that burns any, what the weakest thrust settles at.
+// Returns {speedMps, rangeM (null without a known amount), limitedBy (the row's index), topSpeedMps}.
+function cruiseSpeed(rows){
+ const all=(rows||[]).map((x,index)=>({...x,index})).filter(x=>x.basis?.accelMps2>0&&x.basis.massKg>0);if(!all.length)return null;
+ const top=Math.min(...all.map(x=>wakeEquilibriumSpeed(x.basis.massKg,x.basis.accelMps2))),burning=all.filter(x=>x.basis.fullFuelW>0),known=burning.filter(x=>Number.isFinite(x.fuelJ)),use=known.length?known:burning;
+ if(!use.length||!(top>0))return {speedMps:top,rangeM:null,limitedBy:null,topSpeedMps:top};
+ const c=HYPERMATTER.c,at=x=>{const w=Math.exp(x),v=Math.min(top,w/Math.sqrt(1+w*w/(c*c)));let least=Infinity,by=null;for(const q of use){const R=cruiseRange(q.basis,known.length?q.fuelJ:Infinity,v,q.speedMps||0);if(R<least){least=R;by=q.index;}}return {x,v,R:least,by};};
+ const x0=0/* 1 m/s */,x1=Math.log(lorentzGamma(top)*top),n=240;let best=null,bi=0;if(!(x1>x0)){const one=at(x1);return {speedMps:one.R>0?one.v:0,rangeM:known.length?one.R:null,limitedBy:one.by,topSpeedMps:top};}
+ for(let i=0;i<=n;i++){const p=at(x0+(x1-x0)*i/n);if(!best||p.R>best.R){best=p;bi=i;}}
+ if(!(best.R>0))return {speedMps:0,rangeM:known.length?0:null,limitedBy:best.by,topSpeedMps:top};/* no fuel for any burn */
+ let lo=x0+(x1-x0)*Math.max(0,bi-1)/n,hi=x0+(x1-x0)*Math.min(n,bi+1)/n;const k=(Math.sqrt(5)-1)/2;let p=at(hi-k*(hi-lo)),q=at(lo+k*(hi-lo));
+ for(let i=0;i<48;i++){if(p.R<q.R){lo=p.x;p=q;q=at(lo+k*(hi-lo));}else{hi=q.x;q=p;p=at(hi-k*(hi-lo));}}
+ for(const z of [p,q])if(z.R>best.R)best=z;
+ return {speedMps:best.v,rangeM:known.length?best.R:null,limitedBy:best.by,topSpeedMps:top};
 }
 function motionMassKg(profile){return [profile?.propulsion?.massKg,Number.isFinite(profile?.heat?.massKg)?profile.heat.massKg+(profile.tankContentKg>0?profile.tankContentKg:0)/* physics review 2026-12-05: the heat mass leaves out what the tanks hold; what moves does not */:null,Number.isFinite(profile?.mass)?profile.mass*1000:null].find(m=>Number.isFinite(m)&&m>0)||0;}
 const HEALTHY_MOTION_PLANS=new WeakMap();
 // The battle's healthy drive solution of a profile already run through reactorSupplyProfile: engines at full throttle, the reactor at
 // 100% (fuel-limited), the fixed loads and cooling fed first (FLEET 'propulsion'). healthyMotionPlan keeps its acceleration; the designer's
 // propulsion preview shows the whole solution (2026-12-07 Q-20, user「艦隊戦の健全時の加速」).
-function healthyMotionSolution(physical){
+function healthyMotionSolution(physical,throttle=1){
  const g=physical.grid,u={p:physical,mods:(physical.modules||[]).map(()=>1),order:{emit:'normal'}},sources=nominalProfileSources(physical).map(s=>({...s,reactor:s.moduleIndex>=0?physical.modules?.[s.moduleIndex]?.k==='reactor':true})),loads=shipPowerLoads(u,{});
  // A geometry-free legacy profile may still carry a finite known cooling
  // reserve; use that same reserve when its thermal devices are unavailable.
  if(!physical.heat&&!loads.some(l=>l.kind==='cooling')&&g.cooling>0)loads.push({id:'cooling',kind:'cooling',domain:'main',requestedInputW:g.cooling});
- return solveShipPropulsion(physical.propulsion,{sources:shipFuelLimitSources(u,sources,.05,'propulsion'),links:physical.grid.powerPaths,throttle:1,mode:'propulsion',otherLoads:loads});
+ const result=solveShipPropulsion(physical.propulsion,{sources:shipFuelLimitSources(u,sources,.05,'propulsion'),links:physical.grid.powerPaths,throttle,mode:'propulsion',otherLoads:loads});
+ const reactors=new Set(sources.filter(x=>x.reactor).map(x=>x.id));let burn=0;for(const row of Object.values(result.power?.sourceFunding||{}))for(const [id,w] of Object.entries(row||{}))if(reactors.has(id)&&w>0)burn+=w;result.reactorDrawW=burn;/* what the reactors generate in this solution: the hypermatter it burns is fuelFullPowerW of it */return result;
 }
 function healthyMotionPlan(profile){
  if(!profile||typeof profile!=='object')return null;
@@ -17264,10 +17327,26 @@ function healthyMotionPlan(profile){
  if(cached&&cached.model===model&&cached.grid===g&&cached.heat===profile.heat&&cached.mass===model?.massKg&&cached.sourceKey===sourceKey&&cached.constraintKey===constraintKey)return cached.value;
  const physical=g?reactorSupplyProfile(profile):profile,p=physical.propulsion;let value;
  if(p?.version!==PROPULSION_MODEL_VERSION||!(Number.isFinite(p.massKg)&&p.massKg>0))value={accelerationMps2:0,engineInputW:0,sourceDrawW:0};
- else if(g){const result=healthyMotionSolution(physical);value={accelerationMps2:result.actualAccelMps2||0,engineInputW:result.actualInputW||0,sourceDrawW:result.power.draw||0};}else{
+ else if(g){const result=healthyMotionSolution(physical);value={accelerationMps2:result.actualAccelMps2||0,engineInputW:result.actualInputW||0,sourceDrawW:result.power.draw||0,reactorDrawW:result.reactorDrawW||0};}else{
   const rated=p.ratedAccelMps2,limit=p.accelerationLimitMps2;value={accelerationMps2:Number.isFinite(rated)&&rated>0&&Number.isFinite(limit)&&limit>0?Math.min(rated,limit):0,engineInputW:null,sourceDrawW:null};
  }
  Object.freeze(value);HEALTHY_MOTION_PLANS.set(profile,{model,grid:g,heat:profile.heat,mass:model?.massKg,sourceKey,constraintKey,value});return value;
+}
+// The cruise basis of a profile (cruiseRange): the healthy solution at full throttle and at 0, on the physical scale.
+const CRUISE_BASES=new WeakMap();
+function cruiseBasis(profile){
+ if(!profile||typeof profile!=='object')return null;const plan=healthyMotionPlan(profile),hit=CRUISE_BASES.get(profile);if(hit&&hit.plan===plan)return hit.value;
+ const massKg=motionMassKg(profile),a=plan?.accelerationMps2||0;let value={massKg,accelMps2:a>0&&massKg>0?a:0,fullFuelW:0,idleFuelW:0,holdsFuel:false};
+ if(value.accelMps2>0&&profile.grid){const idle=healthyMotionSolution(reactorSupplyProfile(profile),0),full=fuelFullPowerW(plan.reactorDrawW);value={...value,fullFuelW:full,idleFuelW:Math.min(full,fuelFullPowerW(idle.reactorDrawW)),holdsFuel:full>0};}
+ Object.freeze(value);CRUISE_BASES.set(profile,{plan,value});return value;
+}
+// What the design screen shows of the cruise (2026-12-08): the speed that takes this ship alone farthest on a full tank, what holding it
+// asks (the wake's resistance there, its share of the full thrust, the fuel power), the seconds of full throttle to reach it and to stop
+// again, the seconds the rest of the tank holds it, and the way covered. Null for a ship with no thrust.
+function designCruise(profile,fuel){
+ const b=cruiseBasis(profile);if(!b||!(b.accelMps2>0))return null;const known=fuel?.capacityKnown===true&&Number.isFinite(fuel.capacityJ),fuelJ=known?fuel.capacityJ:Infinity,r=cruiseSpeed([{basis:b,fuelJ,speedMps:0}]);if(!r)return null;
+ const v=r.speedMps,g=lorentzGamma(v),need=wakeResistanceAccel(b.massKg,v),share=need/b.accelMps2,hold=b.idleFuelW+(b.fullFuelW-b.idleFuelW)*share,burn=v>0?g*v*(1/(b.accelMps2-need)+1/b.accelMps2):0;
+ return {speedMps:v,gamma:g,massKg:b.massKg,accelerationMps2:b.accelMps2,resistanceMps2:need,forceN:b.massKg*need,throttle:share,holdFuelW:hold,fullFuelW:b.fullFuelW,idleFuelW:b.idleFuelW,burnSeconds:burn,holdSeconds:known&&hold>0?Math.max(0,fuelJ-b.fullFuelW*burn)/hold:null,rangeM:r.rangeM,topSpeedMps:r.topSpeedMps,capacityKnown:known};
 }
 function healthyMotionAcceleration(profile){return (healthyMotionPlan(profile)?.accelerationMps2||0)*FLEET_RULES.accelScale;}
 function calibrateMotionResistance(profile){return profile&&typeof profile==='object'&&motionMassKg(profile)>0?MOTION_RESISTANCE:null;}
@@ -17280,11 +17359,11 @@ function motionResistanceRate(massKg){return Number.isFinite(massKg)&&massKg>0?M
 // resistance is k(M) v as before; stowed, the wake's a_inf v / (v + v*), with no speed limit (relativistic). The switch is
 // instant. order.stow: 'auto' (deployed when an enemy is detected, stowed otherwise), 'stow', 'deploy' — one rule for the
 // player and the AI. A craft does not stow (it is carried; the spec is the fleet's cruise).
-const SHIELD_STOW=Object.freeze({version:1,modes:Object.freeze(['auto','stow','deploy']),standDownS:30,fieldEm:1,gunEm:1/* ★ 2026-12-06 the share of the shield plant's rated power, and of the guns' feed power, seen as EM when the field is up / the guns charge */,relativisticFromMps:3e4/* below this the correction is under 1e-8 of the speed: left out, so the battles' figures stay as they were */});
+const SHIELD_STOW=Object.freeze({version:1,modes:Object.freeze(['auto','stow','deploy']),standDownS:30,fieldEm:1,gunEm:1/* ★ 2026-12-06 the share of the shield plant's rated power, and of the guns' feed power, seen as EM when the field is up / the guns charge */,wakeWithinRad:5*Math.PI/180,arriveM:500,relativisticFromMps:3e4/* below this the correction is under 1e-8 of the speed: left out, so the battles' figures stay as they were */});
 function shieldStowed(u){return !!u&&u.stowed===true;}
 function shieldStowMode(u){const m=u?.order?.stow;return m==='stow'||m==='deploy'?m:'auto';}
 /* physics review 2026-12-06: while a stowed ship is still coming round, it plans the speed it would deployed (the old "at least 8% of full speed" would be 8% of what the wake allows — kilometres a second along the bow, away from where it is going); what the wake adds comes in as the bow nears the course (from 45 degrees off). speed = planned x k, k = max(floor, cos err). */
-function stowedTurnSpeed(u,speed,k,cosErr,fixed){if(fixed||!shieldStowed(u)||!(k>0))return speed;const base=speed/k,dep=Math.min(base,u.p.maxSpeed||0);return dep*k+(base-dep)*k*clamp((cosErr-Math.SQRT1_2)/(1-Math.SQRT1_2),0,1);}
+function stowedTurnSpeed(u,speed,k,cosErr,fixed){if(fixed||!shieldStowed(u)||!(k>0))return speed;const base=speed/k,dep=Math.min(base,u.p.maxSpeed||0);const from=Math.cos(SHIELD_STOW.wakeWithinRad);return dep*k*(cosErr>0?1:0)/* 2026-12-08 with its bow turned away it stands and turns: on the physical scale it is at the creeping speed at once, and made more way off than a deployed ship */+(base-dep)*k*clamp((cosErr-from)/(1-from),0,1);}
 /* 2026-12-06 (user「シールド展開や武装のチャージ開始は巨大なシグネクチャとなる」): what a ship at combat readiness radiates, W of EM.
    A deployed field: the shield plant's rated input, grid.Ds (★ all of it, SHIELD_STOW.fieldEm). Guns charging (its fleet has
    judged it is entering combat, and the ship is not holding its fire): the guns' feed power (★ all of it, SHIELD_STOW.gunEm).
@@ -17308,13 +17387,82 @@ function shieldStowUpdate(u,enemyDetected){if(!u?.p||craftUnit(u)||u.dead||u.out
 function shieldStowSet(u,stow){if(!u)return false;const was=u.stowed===true;if(stow){u.stowed=true;if(!was){u.shield=0;u.shieldRefill=null;const F=localFieldState(u);if(F)u.localFieldTT=F.map(()=>0)/* 2026-12-07 user「主シールドと一緒に切る」: the local fields go off with the main one */;}}else{delete u.stowed;if(was&&!u.dead&&!u.out&&shieldRefillStart(u,null))u.shieldRefill.deploy=true/* 2026-12-07 user: the deploy's fill is not stopped by a 'hold' order */;}return !!stow;}
 // The resistance as a rate (1/s) at the unit's speed now: k(M) deployed; stowed, a_wake / v = a_inf / (v + v*), so one step's
 // closed form (decay by the rate) gives the wake's resistance at the speed the step starts with.
-function massDragRate(unit,velocity){const p=unit?.p||unit||{},m=motionMassKg(p);if(unit?.p&&unit.stowed===true){const h=wakeHalfSpeed(m),v=Array.isArray(velocity)?velocity:unit.velocity;/* the velocity the step starts with, when the caller has it (the trial flies its ship by its own) */return h>0?wakeLimitAccel(m)/(len(v||[0,0,0])+h):0;}return motionResistanceRate(m);}
-// The speed a unit plans with: its design top speed deployed; stowed, what its rated thrust settles at against the wake
-// (no finite speed above the wake's limit: then just under c), never less than the deployed figure.
-function unitSpeedLimit(u){const top=Math.max(0,u?.p?.maxSpeed||0);if(!shieldStowed(u))return top;const eq=wakeEquilibriumSpeed(motionMassKg(u.p),propulsionMotion(u).acc0);return Math.max(top,Math.min(eq,HYPERMATTER.c*(1-1e-9)));}
+function massDragRate(unit,velocity){const p=unit?.p||unit||{},m=motionMassKg(p);if(unit?.p&&unit.stowed===true){const h=wakeHalfSpeed(m),v=Array.isArray(velocity)?velocity:unit.velocity;/* the velocity the step starts with, when the caller has it (the trial flies its ship by its own) */const sp=len(v||[0,0,0]);return sp>SHIELD_STOW.relativisticFromMps?wakeResistanceAccel(m,sp)/sp/* 2026-12-08 with the moving mass */:h>0?wakeLimitAccel(m)/(sp+h):0;}return motionResistanceRate(m);}
+// The speed a unit plans with: its design top speed deployed; stowed, the cruise (2026-12-08: the speed that takes it farthest on
+// the fuel it has, cruiseSpeed; it was what its thrust settles at against the wake), never less than the deployed figure nor
+// than the speed it already has (slowing down saves no fuel: the way already made is paid for), never more than its thrust holds.
+// The fuel a ship has is counted with what its present speed cost (full w / a): the figure then stays where it is while the ship
+// speeds up at full throttle, and the search is kept until the fuel has changed by about 2%.
+function cruiseRowOf(u){const b=cruiseBasis(u.p),g=shipFuelGauge(u),v0=Math.min(len(u.velocity||[0,0,0]),WAKE_TOP_SPEED);return {basis:b,fuelJ:g&&b?.accelMps2>0?g.leftJ+b.fullFuelW*lorentzGamma(v0)*v0/b.accelMps2:g?g.leftJ:Infinity,speedMps:0};}
+function groupCruise(units,holder){
+ const live=(units||[]).filter(u=>u?.p&&!craftUnit(u)&&!u.dead&&!u.out),rows=live.map(cruiseRowOf),key=rows.map((r,i)=>live[i].id+':'+(Number.isFinite(r.fuelJ)?r.fuelJ>0?Math.round(Math.log2(r.fuelJ)*32):'0':'x')).join('|'),hit=holder?._cruiseMemo;
+ if(hit&&hit.key===key&&hit.bases.every((b,i)=>b===rows[i].basis))return hit.value;const value=cruiseSpeed(rows);if(holder)Object.defineProperty(holder,'_cruiseMemo',{value:{key,bases:rows.map(r=>r.basis),value},writable:true,configurable:true,enumerable:false});return value;
+}
+// The speed a ship may still have at a distance from where it is to stop. Deployed: sqrt(k acc0 d), as it was. Stowed (2026-12-08,
+// the physical scale: 500 times the acceleration, kilometres a step): planned with half the deceleration (k at most 1) of what its
+// plant gives at full throttle (the healthy solution, not the rating alone), on the curve v2 + a T v = a d with T = 2 dt: far out it is
+// sqrt(a d), close in d / T (half the way left a step), and nowhere does it ask more than a / 2 — the square root alone asks without
+// bound as d goes to 0, and the ship ran some hundreds of metres through its station.
+function arrivalSpeed(u,acc0,remaining,k,dt){if(!shieldStowed(u)||craftUnit(u))return Math.sqrt(k*acc0*remaining);const healthy=Math.min(acc0,cruiseBasis(u.p)?.accelMps2||acc0),D=stowedDriveState(u),read=u._accSig===undefined||u._accSig===D.sig?u._accFull:undefined/* fifth round: the plan is made before the step's reading (stowedAccelNow), so a reading taken for a drive that has changed since is not used */,a=Math.min(k,1)*Math.min(healthy,read??healthy*D.share)*Math.min(clamp(u._thrGov??1,0,1),clamp(u._thrCap??1,0,1))/* physics review 2026-12-08 (third and fourth rounds): what the ship can use now — engines lost, or held back by the heat (the throttle let through is the lesser of the governor's share and the step's cap), it brakes sooner (measured: with the governor at 0.37 it ran 300 km past a mark 3,000 km off). With no reading: the healthy figure by the share of its engines that stand. */,h=a*Math.max(0,dt||0)*1.5/* fifth round: half a step more room — the thrust ordered is there a step later (measured: 532 m past the mark with one step's room, 1 m short of it with this) */;return Math.sqrt(Math.max(0,a*remaining)+h*h)-h;}
+// The state of what drives a ship, for the readings below: its engine and reactor modules (u.mods) and their supply. `sig` changes when
+// any of them does; `share` is the part of its engines that stands (1 whole, 0 with no supply).
+const DRIVE_MODULES=new WeakMap();
+function stowedDriveState(u){
+ const p=u?.p;let ix=p&&DRIVE_MODULES.get(p);if(p&&!ix){ix={engine:[],reactor:[]};(p.modules||[]).forEach((m,i)=>{if(m.k==='engine')ix.engine.push(i);else if(m.k==='reactor')ix.reactor.push(i);});DRIVE_MODULES.set(p,ix);}
+ const pe=powerFactor(u,'engine'),pr=powerFactor(u,'reactor'),M=Array.isArray(u?.mods)?u.mods:null,sum=list=>M?list.reduce((n,i)=>n+clamp(M[i]??1,0,1)*(i+1),0):-1,eng=M&&ix?.engine.length?ix.engine.reduce((n,i)=>n+clamp(M[i]??1,0,1),0)/ix.engine.length:1;
+ return {pe,pr,sig:(ix?sum(ix.engine):-1)+'|'+(ix?sum(ix.reactor):-1)+'|'+pe+'|'+pr,share:pe>0&&pr>0?eng:0};
+}
+// The acceleration a ship's mover may use this step: what this tick's solve made (a tick is solve, then mover) — the engines answer the
+// throttle a step late. Deployed and a craft it was always so. Physics review 2026-12-08, fifth round: stowed too. Stowed ships were
+// let use their full figure at once, with the order sent so that the next solve would make it; step by step the thrust used and the
+// thrust made then differed whenever the heat governor moved between the two (measured, half the engines gone and the governor
+// swinging 0.1–1.0: 9.3 % of the thrust used in steps where none of it had been made, 11.7 % made and not used; a whole ship's first
+// step from rest was 7.5 km/s no solve had made). Now a stowed ship uses no more than was made, so none is unpaid by construction;
+// what it orders and does not need a step later is made and not used (measured 2.4 % on a run out and back to rest). The step's lag
+// is allowed for in the plan it stops by (arrivalSpeed: half a step more room), so it stops short of its mark, not past it.
+// What this function still does for a stowed ship is keep the readings the plan and the order use: _accFull, what its engines give at
+// full throttle (the last solve's acceleration over its throttle, at most the rated figure), and _accSlope, the same per unit of
+// throttle where they last ran. The readings are of the ship as it was when they were taken: they are dropped when its engine or
+// reactor modules or their supply have changed since (stowedDriveState) and when the last solve was not on the physical scale (it has
+// just stowed); a solve is read only if it was made for the drive as it is now (_solveSig).
+// The full-throttle figure (_accFull) after a solve that asked for throttle x and made a (reviews 2026-12-08, sixth to eighth rounds).
+// At part throttle the engines give more per unit (a ship with half its engines read 13,728 m/s² at full throttle and 14,963 at half),
+// so a figure any solve might set went up and down 4 % from step to step, the speed its stop is planned at with it, and the ship sped
+// up and braked by turns (13 % of its thrust made and not used; 8 % since). So:
+//  - a solve at 0.9 of throttle or more sets the figure (at most the rated one), and is kept as the ceiling for what follows (_accFullHi);
+//  - a lesser solve can lower it (short supply, engines lost under way);
+//  - a lesser solve at no less throttle than the one that last set it (_accFullX) may bring it back up — a ship the heat holds under 0.9
+//    gets back a figure read low while its supply was short — but only to the ceiling: the last figure read near full throttle, or
+//    with none the healthy figure by the share of its engines that stands. A part-throttle reading never goes in above that.
+//  - with no figure yet, a lesser solve sets one only if it is under that ceiling; else there is none, and the plan uses the ceiling itself.
+function stowedFullReading(u,x,a,acc0,D){
+ const read=a/x;if(x>=.9){u._accFullX=x;return u._accFullHi=Math.min(acc0,read);}
+ const cap=u._accFullHi??Math.min(acc0,cruiseBasis(u.p)?.accelMps2||acc0)*D.share,now=u._accFull;
+ if(now===undefined?read<=cap:read<now){u._accFullX=x;return read;}
+ if(now!==undefined&&x>=(u._accFullX??.9)){u._accFullX=x;return Math.min(read,cap);}
+ return now;
+}
+function stowedAccelNow(u,acc,acc0){
+ if(!shieldStowed(u)||craftUnit(u)||!(acc0>0))return acc;const r=u.propulsion,x=r?.throttleAsked,a=r?.actualAccelMps2;
+ const D=stowedDriveState(u),stowedNow=!!r&&r.motionScale!==1,changed=u._accSig!==undefined&&u._accSig!==D.sig||stowedNow;u._accSig=D.sig;if(changed){delete u._accFull;delete u._accSlope;delete u._accFullX;delete u._accFullHi;}
+ if(r?.motionScale===1&&x>0&&a>=0&&u._solveSig===D.sig/* fourth round: a solve made for the drive as it is now is read, also on the step a reading was dropped (a ship wearing under fire dropped it every step and never read one); a solve made before the drive changed is not */)u._accSlope=Math.min(acc0/(1-ENGINE_HEAT_CURVE.max)/* fifth round: the ceiling fleetPowerStep puts on the same slope (a reading at a hair of throttle gave 1.14 of the rated figure) */,x>=.02?a/x:Math.min(u._accSlope??Infinity,a/x))/* the same reading without the rated ceiling: what the engines gave per unit of throttle where they last ran (more than the rated figure at part throttle), for stowedBillAccel */,u._accFull=stowedFullReading(u,x,a,acc0,D)/* reviews 2026-12-08 (second round): a smaller throttle reads high (the engines give more per unit there, 1.19 at the Dreadnought's cruise), so it only ever lowers the figure — engines lost while the ship held its speed give 0 for the throttle asked, and the ship has none to use */;
+ return acc;
+}
+// What a stowed ship's mover orders by (reviews 2026-12-08, second round): the acceleration its engines give per unit of throttle
+// where they last ran (_accSlope, read off the solves: more than the rated figure at part throttle; the rated figure before any solve
+// and deployed), so a ship with half its engines asks for twice the throttle.
+function stowedBillAccel(u,acc0){if(!shieldStowed(u)||craftUnit(u))return acc0;return u._accSlope>0&&Number.isFinite(u._accSlope)?u._accSlope:u._accFull>0?u._accFull:acc0;}
+// The throttle a stowed ship's mover orders for an acceleration (fourth round): need over what a unit of throttle gives, and over the
+// governor's share, at most 1 — the governor lets its share of the order through, so the order that gets `need` made is that much
+// greater, and what is let through is never more than the governor's share of full throttle. Ordering need / the slope alone, a ship
+// held back by the heat got the governor's share of every correction: it followed its braking plan a constant a dt / share late
+// (measured 3.8 km/s at a share of 0.37) and ran 5.4 km past its mark. Deployed and a craft: need / acc0, as it was.
+function stowedOrderThrottle(u,need,acc0){if(!shieldStowed(u)||craftUnit(u))return need/acc0;const g=clamp(u._thrGov??1,0,1);return g>0?need/(stowedBillAccel(u,acc0)*g):need>0?1:0;}
+
+function unitSpeedLimit(u){const top=Math.max(0,u?.p?.maxSpeed||0);if(!shieldStowed(u))return top;const cr=groupCruise([u],u),v0=len(u.velocity||[0,0,0]);return Math.max(top,Math.min(Math.max(cr?.speedMps||0,v0),cr?.topSpeedMps??WAKE_TOP_SPEED));}
 function propulsionTerminalSpeed(unit,acceleration){
- const p=unit?.p||unit||{},rate=massDragRate(p),a=acceleration===undefined?healthyMotionAcceleration(p):acceleration;
- if(unit?.p&&unit.stowed===true)return Number.isFinite(a)&&a>0?Math.min(wakeEquilibriumSpeed(motionMassKg(p),a),HYPERMATTER.c*(1-1e-9)):0;/* stowed: against the wake, not k(M) */
+ const p=unit?.p||unit||{},rate=massDragRate(p),stowedShip=!!unit?.p&&unit.stowed===true&&!craftUnit(unit),a=acceleration===undefined?(stowedShip?healthyMotionPlan(p)?.accelerationMps2||0/* 2026-12-08 (physics review) a stowed ship is on the physical scale: the default was left on the battle's (1/500), so a weak ship preparing a jump was braked to the speed that share settles at */:healthyMotionAcceleration(p)):acceleration;
+ if(unit?.p&&unit.stowed===true)return Number.isFinite(a)&&a>0?wakeEquilibriumSpeed(motionMassKg(p),a):0;/* stowed: against the wake, not k(M) */
  return Number.isFinite(a)&&a>0&&rate>0?a/rate:0;
 }
 function propulsionDragFactors(unit,dt,velocity){
@@ -17398,24 +17546,19 @@ function integratePropulsionMotionPlain(unit,velocity,acceleration,dt,options={}
 }
 // Physical acceleration arrives from the shared power solver. The tactical scale is applied only here.
 // A missing result never grants an unpowered unit its design acceleration.
-// 2026-12-07 user「巡航の計算にそろえる」: a ship with its shield stowed asks its engines for the acceleration it actually uses
-// (man x acc0, m/s2 as the motion applies it), as the design screen's 7-day cruise solves M a_wake, not for the share of its
-// tactical rating (which is that x 1/FLEET_RULES.accelScale, 500 times the engine power and fuel). The throttle that gives it is
-// read off the last solve (the engines' curve is not straight at low input: rated alone gave 0.73-1.30 of the need), at most
-// the rated slope / (1 - ENGINE_HEAT_CURVE.max) (2.5: the most a light load can gain over the rated point, Opus/high review); no floor (physics review: a ship that lost a group of engines would be held to twice that share), the
-// throttle's own limit 1 and the heat cap bound it. The acceleration read back stowed is held to acc0, as deployed. The solve records the scale it was asked on (motionScale: 1 here, the tactical scale
-// otherwise) and the motion reads the acceleration back on that scale, so a step that changes state reads its own solve.
-// null for a ship with its shield deployed (or a craft): the tactical share, as before.
-function stowedEngineThrottle(u,man){
- if(!shieldStowed(u)||craftUnit(u))return null;const m=u.p?.propulsion,full=Math.min(Math.max(0,m?.ratedAccelMps2||0),Number.isFinite(m?.accelerationLimitMps2)?Math.max(0,m.accelerationLimitMps2):Infinity),aim=Math.max(0,man||0)*propulsionMotion(u).acc0;
- if(!(full>0)||!(aim>0))return 0;const r=u.propulsion,x=r?.throttleAsked,a=r?.actualAccelMps2,slope=x>0&&a>0?Math.min(a/x,full/(1-ENGINE_HEAT_CURVE.max)):full;return clamp(aim/slope,0,1);
-}
+// 2026-12-08 (user「全力航行してるのに反応炉が100%で動いてない」「航行時は普通にスロットルに合わせて出して」, and asked:「本来の加速（定格）」):
+// a ship with its shield stowed moves on the physical scale. Its throttle is the engines' throttle as it is (full ahead is the
+// reactor at 100%), and what the engines give is what moves it: FLEET_RULES.accelScale (the tactical scale, 1/500) applies only
+// with the shield deployed, and to craft. (2026-12-07 it asked the engines for the tactical acceleration alone: about 0.2% of
+// their rating at full ahead.) A solve records the scale it was asked on (motionScale) and the motion reads the acceleration back on
+// that scale, held to the present state's full figure when the state changed since, so a step that changes state reads its own solve.
+function motionScaleOf(u){return shieldStowed(u)&&!craftUnit(u)?1:FLEET_RULES.accelScale;}
 function propulsionMotion(u,load=1){
- const model=u?.p?.propulsion,result=u?.propulsion,scale=FLEET_RULES.accelScale;
+ const model=u?.p?.propulsion,result=u?.propulsion,scale=motionScaleOf(u);
  const valid=model?.version===PROPULSION_MODEL_VERSION&&Number.isFinite(model.massKg)&&model.massKg>0&&Number.isFinite(model.ratedAccelMps2)&&model.ratedAccelMps2>0,rated=valid?model.ratedAccelMps2:0,limit=Number.isFinite(model?.accelerationLimitMps2)?Math.max(0,model.accelerationLimitMps2):0,loadK=Number.isFinite(load)?Math.max(0,load):0;
  const acc0=Math.min(rated,limit)*scale*loadK,actual=valid&&Number.isFinite(result?.actualAccelMps2)?Math.max(0,result.actualAccelMps2):0;
  const live=!u?.out&&!u?.dead&&powerFactor(u,'engine')>0&&powerFactor(u,'reactor')>0&&heatLim(u,'engine')>0;
- const solved=Number.isFinite(result?.motionScale)&&result.motionScale>0?result.motionScale:scale,acc=live?(solved===scale?actual*solved*loadK:Math.min(actual*solved*loadK,acc0)):0;return {acc0,acc,turn:acc0>0?clamp(acc/acc0,0,1):0};
+ const solved=Number.isFinite(result?.motionScale)&&result.motionScale>0?result.motionScale:FLEET_RULES.accelScale,acc=live?(solved===scale?actual*solved*loadK:Math.min(actual*solved*loadK,acc0)):0;return {acc0,acc,turn:acc0>0?clamp(acc/acc0,0,1):0};
 }
 // No sublight speed gate (user decision 2026-11-17「最高速度70%ルールは無くして自動的に光速の50%まで加速してから突入」).
 // Once powered and fully charged, the hyperdrive itself takes the ship from whatever velocity it has to
@@ -18412,13 +18555,13 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
    // Attacking ships close to the distance their guns favour; broadside ships turn their beam to the target there.
    // A ship never backs away to open the range (it could not fire while running): closer in, it holds where it is.
    /* 2026-11-25 a ship that judges it should ram runs at its target (or out for another run) at full speed, bow on */const ram=o.type==='attack'&&t&&!t.dead&&swYaw==null?fleetRamStep(u,t):null;if(ram){dest=ram.dest;ramming=ram.phase==='in'?t.id:null;}else if(u.ram)delete u.ram;
-   const delta=sub(dest,old.pos),d=len(delta),attack=o.type==='attack'&&!ram,floor=attack?(u.p.len+(t?.p.len||0))*.7:0,stop=attack?Math.min(fleetFightRange(u,t),Math.max(floor,d)):0,head=swYaw??(attack&&!(fleetPressing(u)&&d>stop*1.25)/* pressing: bow on until it is there */?fleetHeading(old,t,d,stop):null),yaw=head??Math.atan2(delta[2],delta[0]),err=fleetAngle(yaw-u.yaw);turnToward(yaw);
+   const delta=sub(dest,old.pos),d=len(delta),attack=o.type==='attack'&&!ram,floor=attack?(u.p.len+(t?.p.len||0))*.7:0,stop=attack?Math.min(fleetFightRange(u,t),Math.max(floor,d)):0,head=swYaw??(attack&&!(fleetPressing(u)&&d>stop*1.25)/* pressing: bow on until it is there */?fleetHeading(old,t,d,stop):null),bearing=Math.atan2(delta[2],delta[0]),settle=head==null&&!attack&&!ram&&!flee&&d<SHIELD_STOW.arriveM&&shieldStowed(u)&&!craftUnit(u)/* 2026-12-08 a stowed ship (the physical scale) at its mark: it does not come about for the last metres — it stopped 120 m past, turned in place at full throttle to go back, and burned its tank standing still. It keeps its heading and closes only on a mark ahead of its bow. */,yaw=head??(settle?u.yaw:bearing),err=settle?fleetAngle(bearing-u.yaw):fleetAngle(yaw-u.yaw);turnToward(yaw);
    if(attack&&t)crossFloors={[t.id]:stop};/* Q-15 the ship it attacks: the distance it stops at */
-   const signed=attack?d-stop:d,remaining=ram||flee?Number.MAX_VALUE/* no slowing for the blow, nor for a transport running (not Infinity: with no acceleration figure 0 x Infinity is NaN) */:attack?Math.max(0,Math.abs(signed)-(head!=null?600:2500)):Math.max(0,signed),direction=attack&&signed<0&&head==null?-1:1;let speed=Math.min((craftUnit(u)?craftWantSpeed(old,t):ram||flee?u.p.maxSpeed/* no slowing is planned for these: the deployed figure, not "just under c" */:unitSpeedLimit(u))*(head!=null?.4:1),Math.sqrt((attack?1:2)*acc0*remaining))*Math.max(flee?0/* a transport coming round to run does not creep toward the enemy meanwhile (as in Rts moveShips) */:.08,Math.cos(err));speed=stowedTurnSpeed(u,speed,Math.max(flee?0:.08,Math.cos(err)),Math.cos(err),ram||flee);
+   const signed=attack?d-stop:d,remaining=ram||flee?Number.MAX_VALUE/* no slowing for the blow, nor for a transport running (not Infinity: with no acceleration figure 0 x Infinity is NaN) */:attack?Math.max(0,Math.abs(signed)-(head!=null?600:2500)):Math.max(0,signed),direction=attack&&signed<0&&head==null?-1:1;let speed=Math.min((craftUnit(u)?craftWantSpeed(old,t):ram||flee?u.p.maxSpeed/* no slowing is planned for these: the deployed figure, not "just under c" */:unitSpeedLimit(u))*(head!=null?.4:1),arrivalSpeed(u,acc0,remaining,attack?1:2,dt))*Math.max(flee?0/* a transport coming round to run does not creep toward the enemy meanwhile (as in Rts moveShips) */:.08,Math.cos(err));speed=stowedTurnSpeed(u,speed,Math.max(flee?0:.08,Math.cos(err)),Math.cos(err),ram||flee);
    if(d>1){want=mul(norm(delta),speed*direction);const hor=Math.hypot(want[0],want[2])*direction;want[0]=Math.cos(u.yaw)*hor;want[2]=Math.sin(u.yaw)*hor;}}
   // v30 Turning costs way (user decision 2026-11-19「慣性エネルギーは旋回により失われる形に」): each radian turned takes TURN_BLEED.energy of
   // the hull's kinetic energy; its engines have to win the speed back.
-  let accLeft=acc;{const dy=u.turned3??Math.abs(fleetAngle(u.yaw-old.yaw));if(dy>0){const side=len(v0)*dy/dt;accLeft=Math.sqrt(Math.max(0,acc*acc-side*side));/* the thrust that holds the turn is not there to win speed back */const k=Math.exp(-.5*(TURN_BLEED.energy)*dy);v0[0]*=k;v0[1]*=k;v0[2]*=k;}}
+  const accM=stowedAccelNow(u,acc,acc0);let accLeft=accM;{const dy=u.turned3??Math.abs(fleetAngle(u.yaw-old.yaw));if(dy>0){const side=len(v0)*dy/dt;accLeft=Math.sqrt(Math.max(0,accM*accM-side*side));/* the thrust that holds the turn is not there to win speed back */const k=Math.exp(-.5*(TURN_BLEED.energy)*dy);v0[0]*=k;v0[1]*=k;v0[2]*=k;}}
   if(!ramming&&o.type!=='dock'&&!u.tractor)want=shieldCrossCap(old,want,before.filter(x=>x.team!==u.team&&!x.out)/* as on the strategic map: a ship out of the fight is not held for (physics review 2026-12-04) */,acc0,crossFloors,2*dt/* (physics re-review 2026-12-05) planned with the rated acceleration, less two steps' way: the engines answer the throttle a step late (acc, what they give now, made the cap follow its own throttle: 102↔108 m/s a step at 1 km) */);/* 2026-12-04 Q-15 cross slowly (a craft is left as it was inside) */
   want=hullAvoid(old,before,want,x=>x.id===ramming||fleetDockingPair(old,x)/* v29 a docking ship and its host do not steer clear of each other (as on the strategic map) */);
   if(craftUnit(u)&&!u.att&&len(want)>1){const f=norm(want),r=cross(f,[0,1,0]);u.att={f,up:len(r)>1e-6?norm(cross(norm(r),f)):[0,1,0]};}/* v30 physics review 2026-11-19: outside the fight and the dash too (an attack run over a ship, a climb to a station) a craft's way follows the pitch it steers at, not the level heading */
@@ -18428,8 +18571,8 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   // (INERTIA_MOVEMENT, by mass) and the thrust, pointed off the way (angle of attack), bends it further. Turning still costs
   // way (TURN_BLEED). The engines give what holds the speed asked for along the nose, never thrust astern.
   const vectored=craftVectorTurn(u)&&u.att;
-  const required=vectored?mul(u.att.f,clamp((len(want)-dot(v0,u.att.f))/Math.max(1e-6,dt),0,accLeft)/* what the turn leaves of the thrust (accLeft), as in the plain model */):propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=vectored?required:mul(required,Math.min(1,accLeft/Math.max(1e-12,need))),motion=integratePropulsionMotion(u,v0,applied,dt);if(vectored){u.aoa=Math.acos(clamp(dot(norm(len(v0)>1?v0:u.att.f),u.att.f),-1,1));}u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);
-  u.maneuver=acc0>0?clamp(Math.max(need/acc0,turnNeed),0,1):0;u.turnUse=clamp(turnNeed,0,1);
+  const required=vectored?mul(u.att.f,clamp((len(want)-dot(v0,u.att.f))/Math.max(1e-6,dt),0,accLeft)/* what the turn leaves of the thrust (accLeft), as in the plain model */):propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=vectored?required:mul(required,Math.min(1,accLeft/Math.max(1e-12,need))),motion=integratePropulsionMotion(u,v0,applied,dt);u._accUsed=len(applied)/* the acceleration this step used (m/s², the mover's own scale), for measuring it against what the step's solve made; read by nothing */;if(vectored){u.aoa=Math.acos(clamp(dot(norm(len(v0)>1?v0:u.att.f),u.att.f),-1,1));}u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);
+  u.maneuver=acc0>0?clamp(Math.max(stowedOrderThrottle(u,need,acc0),turnNeed),0,1):0;u.turnUse=clamp(turnNeed,0,1);
  }
  };
  const incoming=new Map(alive.map(u=>[u.id,combatIncoming()])),shots=[];b.bumps=[];
@@ -23071,24 +23214,8 @@ function heatNetwork(ship,S){
   wingK=wingPowerK(src.reduce((n,s)=>n+(s.rated.combat||0),0));for(const d of dis)if(isWingConverter(d.k)&&d.power>0){d.power=d.cap*wingK;const l=links.find(l=>l.kind==='power'&&l.auto&&l.to===d.id);if(l)l.cap=d.power;}
   for(const pr in HEAT_PRESETS){const used=heatSolve(src.map(s=>s.rated[pr]||0),dis.map(d=>d.cap),heatLinks).used;coolingLoad[pr]=dis.map((d,j)=>d.power>0?converterPowerW(d.k,used[j],wingK):0);}}
  }
- // 2026-12-05 (user spec「通常空間航行・交戦・燃料の式」§4): the design condition is 168 hours at the fleet cruise speed with
- // the shield stowed. The thrust that holds that speed against the wake resistance is found on the same plant (services and
- // cooling on, shield and guns drawing nothing); what the reactors then generate, with their conversion loss, is the fuel use.
- let wakeCruise=null,wakeCruiseError=null;
- {const key='\u0000wakeCruise',X={mode:'cruise',eng:1,sh:0,wpn:0,sw:0},massKg=profile?.massKg,v=WAKE_RESISTANCE.cruiseSpeedMps,need=wakeResistanceAccel(massKg,v);
-  if(Number.isFinite(massKg)&&massKg>0&&rs.length&&(profile.engines?.length||profile.cores?.length)&&!isCraft(ship)/* ships only: a craft is carried, it does not cruise for a week (the figures carry no craft mark of their own; regression review 2026-12-06) */)try{
-   W[key]=heatWaste(heatLoads(g,X,swIn));for(const x of src)x.rated[key]=0;
-   let thrustN=null;const at=eng=>{X.eng=eng;const r=solvePreset(key,X);thrustN=Number.isFinite(r.actualThrustN)?r.actualThrustN:null;return Math.max(0,r.actualAccelMps2||0);/* physics review 2026-12-06: the spec's own words — the holding thrust M·a(wake) goes through the propulsion model as it is, not through the fleet battle's acceleration scale (which made the engines' power 500 times this) */},full=at(1);let eng=1,got=full;
-   // the throttle that gives the holding thrust; an engine that cannot give it stays at full (physics re-review 2026-12-06: until it has settled, with a limit)
-   const tune=()=>{for(let i=0;i<4&&got>0&&Math.abs(got-need)>need*1e-4;i++){const next=clamp(eng*need/got,0,1);if(next===eng)break;eng=next;got=at(eng);}};
-   // the converters' input at this load, then the same thrust once more with it — also for a plant that cannot hold the speed, so what it reaches is with its cooling on
-   const cool=()=>{const used=heatSolve(src.map(x=>x.rated[key]||0),dis.map(d=>d.cap),heatLinks).used;coolingLoad[key]=dis.map((d,j)=>d.power>0?converterPowerW(d.k,used[j],wingK):0);got=at(eng);if(full>need)tune();};
-   if(full>need){eng=need/full;got=at(eng);tune();}cool();cool();
-   const fuel=fuelPresets[key],holds=got>=need*(1-1e-3),P=presetPower[key];
-   wakeCruise={speedMps:v,hours:WAKE_RESISTANCE.cruiseHours,massKg,resistanceMps2:need,forceN:massKg*need,thrustN/* what the engines push with in this solve */,throttle:eng,accelerationMps2:got,holds,equilibriumSpeedMps:holds?v:wakeEquilibriumSpeed(massKg,got)/* what the plant reaches at full, with its cooling on */,generatedElectricalW:fuel.generatedElectricalW,fuelPowerW:fuel.fuelPowerW,enginesW:P.enginesW,fixedW:P.fixedW,coolingW:P.coolingW};
-  }catch(e){wakeCruise=null;wakeCruiseError=String(e?.message||e);/* the cruise figure never takes the heat figures with it; why it is missing stays readable */}finally{delete W[key];delete fuelPresets[key];delete presetPower[key];delete coolingLoad[key];for(const x of src)delete x.rated[key];}}
  for(const s of src){s.size=Math.max(...HEAT_SIZING.map(pr=>s.rated[pr]||0));s.store=0;}
- return {src,dis,links,waste:W,g,massKg:heatMassT(S)*1000,capacityJ:heatMassT(S)*1000*HEAT.qAllowJPerKg,fuelPresets,presetPower,wingPowerK:wingK,wakeCruise,wakeCruiseError};
+ return {src,dis,links,waste:W,g,massKg:heatMassT(S)*1000,capacityJ:heatMassT(S)*1000*HEAT.qAllowJPerKg,fuelPresets,presetPower,wingPowerK:wingK};
 }
 // The network at a load preset, in steady state: what each source makes, what its paths and dissipators take,
 // what it stores (and how soon its output is limited), the margin and the low-emission endurance (how long
@@ -23130,7 +23257,7 @@ function heatStats(ship,S){
  // Converter input is charged from the heat actually converted (combat preset), not from the rating.
  S.draw=S.draw||{};const baseHotel=Math.max(0,(S.draw.hotel||0)-(S.dissipatorPower||0));S.draw.hotel=baseHotel;S.dissipatorPower=0;S.dissipatorRatedPower=rated;
  let net;try{net=heatNetwork(ship,S);}catch(e){S.draw.dissipators=0;S.heat=null;return S;}
- const converterW=net.presetPower?.combat?.coolingW||0;S.draw.hotel=baseHotel+converterW;S.draw.dissipators=converterW;S.dissipatorPower=converterW;S.fuel=fuelProfileFromStats(S);S.fuelPresets=net.fuelPresets;S.wakeCruise=wakeCruiseFuel(S.fuel,net.wakeCruise);if(net.wakeCruiseError)S.wakeCruiseError=net.wakeCruiseError;if(S.wakeCruise&&S.warnings){const w=S.wakeCruise,kms=Math.round(w.speedMps/1000);/* 2026-12-05 shown and warned, not required: the design can still be saved and used (user) */if(!w.holds)S.warnings.push({lv:'warn',code:'cruise-thrust',text:`シールド収納での艦隊巡航速度（${kms} km/s）を主機で維持できません。`});else if(w.enough===false)S.warnings.push({lv:'warn',code:'cruise-fuel',text:`ハイパーマターが7日間の巡航（シールド収納・${kms} km/s）に足りません：${Number.isFinite(w.needFuelM3)?`必要 ${Math.ceil(w.needFuelM3).toLocaleString('ja-JP')} m³、`:''}今の貯蔵で ${w.enduranceDays>=1?w.enduranceDays.toFixed(1):w.enduranceDays.toFixed(2)} 日。`,targets:[{tab:'mod',group:PARTS.fuel.group,part:'fuel'}]/* as the missing-tank warning: the list opens the tank */});}S.fuelHours=(net.fuelPresets?.cruise?.enduranceSeconds??0)/3600;S.fuelHoursBasis='actual-reactor-generation-and-conversion-loss';
+ const converterW=net.presetPower?.combat?.coolingW||0;S.draw.hotel=baseHotel+converterW;S.draw.dissipators=converterW;S.dissipatorPower=converterW;S.fuel=fuelProfileFromStats(S);S.fuelPresets=net.fuelPresets;S.fuelHours=(net.fuelPresets?.cruise?.enduranceSeconds??0)/3600;S.fuelHoursBasis='actual-reactor-generation-and-conversion-loss';
  // v25 each preset with the S-foils deployed (as modelled) and stowed, and the band signatures of what is actually shed (SENS-001)
  const hasFoil=net.dis.some(d=>d.fo>=0),capS=net.dis.map(d=>d.cap*(d.fo>=0?d.cs:1)),sig=(e,stow)=>{const b=emitBands(net.dis,e.flow.used,stow?net.dis.map(()=>0):null);return {nu:b.nu,ir:b.ir,em:b.em};};
  const presets={};for(const pr in HEAT_PRESETS){if(HEAT_PRESETS[pr].hidden)continue;const e=heatEvaluate(net,pr),pw=net.presetPower?.[pr]||{},stored=e.stored>e.gen*1e-6?e.stored:0,need=converterShortfall(stored,pw);presets[pr]={name:HEAT_PRESETS[pr].name,gen:e.gen,out:e.out,cap:e.cap,used:e.used,margin:e.margin,stored:e.stored,capacityJ:e.capacityJ,limitSeconds:e.limitSeconds,endurance:e.endurance,
@@ -24175,7 +24302,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, POINT_DEFENSE_ROLES_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
-  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, stowedEngineThrottle, shieldStowSet, unitSpeedLimit, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, wakeCruiseFuel, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
+  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, stowedDriveState, stowedOrderThrottle, stowedBillAccel, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, arrivalSpeed, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
@@ -26173,7 +26300,7 @@ const TF = {
  safeTurn: .4, safeSpread: 1.4, // safe turn: slower still, with the intervals opened by this factor while it turns
  reform: .55,         // re-forming (a formation change): the reference slows to this share until the ships are near their slots
  reformDone: .6,      //   ... median slot error under this many intervals
- lagStart: 1.2, lagSpan: 3, lagMin: .25, // ships falling behind (mean slot error, intervals) slow the reference down to lagMin
+ tauStowed: 2/* 2026-12-08 a stowed ship closes on its station over this many seconds (the 25 s of the deployed scale left kilometres standing at kilometres a second) */, lagStowedS: .5, lagStart: 1.2, lagSpan: 3, lagMin: .25, // ships falling behind (mean slot error, intervals) slow the reference down to lagMin
  minOmega: .003,      // rad/s: a hold turn is never slower than this (the outer ships then cut the corner)
  band: 1.1,           // in battle a task force closes on its target only while farther than this × its fighting distance
  reverse: 1.75,       // rad: with turn mode 自動, a hold turn larger than this (≈100°) is made as a simultaneous turn instead
@@ -26192,7 +26319,7 @@ const TURN_MODES = {auto: '自動', hold: '陣形維持旋回', seq: '順次回�
 const SPEEDS = {full: 1, cruise: .7, slow: .4};
 const turnModeOf = g => { const k = TURN_MODES[g.turnMode] ? g.turnMode : 'auto'; return k !== 'auto' ? k : g.formation === 'column' ? 'seq' : 'hold'; };
 // Formation planning uses the observed output; the speed limit remains a separate game rule.
-function sustainSpeed(u, s, asDeployed) { const m=C.propulsionMotion(u);return (C.shieldStowed(u)&&!asDeployed?C.unitSpeedLimit(u)/* stage 2: stowed, the group's frame and its ships plan with what the wake allows (the frame gathers and sheds way by their acceleration) */:u.p.maxSpeed || 0)*clamp(u.engS??(u.propulsion?m.turn:m.acc0>0?1:0),0,1); }
+function sustainSpeed(u, s, asDeployed) { const m=C.propulsionMotion(u);if(C.shieldStowed(u)&&!asDeployed&&!C.craftUnit(u))return C.unitSpeedLimit(u)*(m.acc0>0?clamp(C.stowedAccelNow(u,m.acc,m.acc0)/m.acc0,0,1):0);/* 2026-12-08 stowed, on the physical scale, a ship coasts at its cruise with its engines near 0: the engines' present share (engS) is no measure of what it can keep up, what they give at full throttle is */return (C.shieldStowed(u)&&!asDeployed?C.unitSpeedLimit(u)/* stage 2: stowed, the group's frame and its ships plan with what the wake allows (the frame gathers and sheds way by their acceleration) */:u.p.maxSpeed || 0)*clamp(u.engS??(u.propulsion?m.turn:m.acc0>0?1:0),0,1); }
 const hdgVec = h => [Math.cos(h), 0, Math.sin(h)];
 // a world vector in a frame of heading h (the inverse of frameVec)
 const toLocal = (h, d) => { const c = Math.cos(h), s = Math.sin(h); return [d[0] * c + d[2] * s, d[1], -d[0] * s + d[2] * c]; };
@@ -26258,18 +26385,23 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   if (w.time - (tf.t ?? w.time) > 1) tf.vel = [0, 0, 0];tf.t = w.time;
   if (tf.form !== g.formation || tf.open !== battle || tf.sig !== sig) { const change = tf.form != null && tf.form !== g.formation; tfSlots(w, g, tf, m, battle, tf.form != null); if (change) { tf.reform = true; tf.formT = w.time; } }
   // FORM-002 the sustained speed: that of the slowest ship still in line (damage and power included); ships fallen out of line do not hold it back
-  let vSus = Infinity, slow = null, acc = Infinity, accNow = Infinity, wmin = Infinity, vDep = Infinity, vTop = 0, vNow = 0, nNow = 0, deployed = false;const broken = new Set(), away = new Set();
+  let vSus = Infinity, slow = null, acc = Infinity, accNow = Infinity, wmin = Infinity, vDep = Infinity, vTop = 0, vNow = 0, vNext = 0, nNow = 0, deployed = false;const broken = new Set(), away = new Set();
   // (a ship whose drives can no longer make TF.cripple of the others' median speed falls out of line too: it is not
   // allowed to stop the whole task force)
   const vw = m.map(u => sustainSpeed(u, sysOf.get(u.id) || C.fleetSystems(u))), vs = m.map((u,i) => C.shieldStowed(u) ? sustainSpeed(u, null, true) : vw[i])/* physics review 2026-12-06: who has fallen out, the figure shown and the cost of a new formation go by the deployed speeds; only the frame's own speed takes what the wake allows */, vMed = vs.slice().sort((a, b) => a - b)[vs.length >> 1];
-  m.forEach((u, i) => { if (battle && unitStruct(u) < TF.breakOff || vs[i] < vMed * TF.cripple) { broken.add(u.id); return; } const gone = battle && (u.fleeing || u.pass || u.ram);if (gone) away.add(u.id);/* 2026-12-03 (physics review) a ship that has left the formation to run, to fly passes or to ram: the formation neither paces itself on it nor waits for it (its speed and its distance off station are left out); what the frame can do is still bounded by its engines and its turn, so with every ship away the frame can still brake */ const motion=C.propulsionMotion(u),v = vw[i]; if (!gone && v < vSus) { vSus = v; slow = u.id; } if (!gone) { vDep = Math.min(vDep, vs[i]);vTop = Math.max(vTop, u.p.maxSpeed || 0);vNow += len(u.velocity || [0, 0, 0]);nNow++;if (!C.shieldStowed(u)) deployed = true; } acc = Math.min(acc,motion.acc0);if (motion.acc > 0) accNow = Math.min(accNow, motion.acc);/* a ship with no thrust just now does not stop the frame turning (it is not moving by the frame) */ wmin = Math.min(wmin,u.p.turnRate||0); });
+  m.forEach((u, i) => { if (battle && unitStruct(u) < TF.breakOff || vs[i] < vMed * TF.cripple) { broken.add(u.id); return; } const gone = battle && (u.fleeing || u.pass || u.ram);if (gone) away.add(u.id);/* 2026-12-03 (physics review) a ship that has left the formation to run, to fly passes or to ram: the formation neither paces itself on it nor waits for it (its speed and its distance off station are left out); what the frame can do is still bounded by its engines and its turn, so with every ship away the frame can still brake */ const motion=C.propulsionMotion(u),v = vw[i]; if (!gone && v < vSus) { vSus = v; slow = u.id; } if (!gone) { vDep = Math.min(vDep, vs[i]);vTop = Math.max(vTop, u.p.maxSpeed || 0);{ const sp0 = len(u.velocity || [0, 0, 0]); vNow += sp0;vNext += sp0 * Math.max(0, 1 - C.massDragRate(u) * dt); } nNow++;if (!C.shieldStowed(u)) deployed = true; } acc = Math.min(acc,motion.acc0);if (motion.acc > 0) accNow = Math.min(accNow, motion.acc);/* a ship with no thrust just now does not stop the frame turning (it is not moving by the frame) */ wmin = Math.min(wmin,u.p.turnRate||0); });
+  /* 2026-12-08 (user「巡航は艦隊で1番燃料を使わず遠くへ行ける速度になる」): with every ship of the group stowed, the frame's speed is the group's cruise
+     (C.groupCruise: the speed at which the ship that gets least far gets farthest), not the least of each ship's own; as each ship's own limit,
+     not under the way the group already has, and scaled by the worst engine state as before. */
+  if (!deployed && nNow > 1 && vSus < Infinity) { const ships = m.filter(u => !broken.has(u.id) && !away.has(u.id) && C.shieldStowed(u)), cr = ships.length > 1 ? C.groupCruise(ships, tf) : null;
+   if (cr?.speedMps > 0) { let k = 1;for (const u of ships) { const lim = C.unitSpeedLimit(u);if (lim > 0) k = Math.min(k, vw[m.indexOf(u)] / lim); } vSus = Math.max(vDep < Infinity ? vDep : 0, Math.min(Math.max(cr.speedMps, vNow / nNow), cr.topSpeedMps) * k); } }
   if (!(vSus < Infinity)) { vSus=0;if (!(acc < Infinity)) { acc=0;wmin=0; } }
   tf.vSus = Math.min(vSus, vDep < Infinity ? vDep : vSus);tf.slow = slow;
   /* physics review 2026-12-06: when the ships of a group deploy (an enemy came in), they lose their way to k(M) v in seconds; the frame,
      which only changes by their thrust, would run on for tens of km (66 km behind after 100 s, measured). After a stowed run (tf.fast:
      the frame went past every deployed top speed with all its ships stowed) it comes down with them: to the ships' mean speed, not
      below the deployed sustained speed. A group that never ran stowed is not touched. */
-  { const fl = len(tf.vel);if (!deployed) { if (fl > vTop * 1.05) tf.fast = true; } else if (tf.fast) { const lim = Math.max(vDep < Infinity ? vDep : 0, nNow ? vNow / nNow : 0);if (fl > lim && fl > 0) tf.vel = scale(tf.vel, lim / fl);if (Math.min(fl, lim) <= vTop) delete tf.fast;/* back among the deployed speeds: the frame is on its own again */ } }
+  { const fl = len(tf.vel);if (!deployed) { if (fl > vTop * 1.05) tf.fast = true; } else if (tf.fast) { const lim = Math.max(vDep < Infinity ? vDep : 0, nNow ? (vNow + vNext) / 2 / nNow : 0)/* 2026-12-08 the ships' mean speed over this step (what they have now and what this step's resistance leaves them): held to the speed they had, the frame ran ahead of them all the way down (measured 42 km in a minute from 350 km/s) */;if (fl > lim && fl > 0) tf.vel = scale(tf.vel, lim / fl);if (Math.min(fl, lim) <= vTop) delete tf.fast;/* back among the deployed speeds: the frame is on its own again */ } }
   // the formation's centre and extent in its frame
   let cx = 0, cy = 0, cz = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, rmax = 0;
   for (const u of m) { const q = tfLocal(tf, u.id); cx += q[0]; cy += q[1]; cz += q[2]; x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]); rmax = Math.max(rmax, hyp(q[0], q[2])); }
@@ -26323,17 +26455,17 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   tf.spread += clamp((tf.turning === 'safe' ? TF.safeSpread : 1) - tf.spread, -.02 * dt, .02 * dt);
   // the reference's speed: sustained speed × the speed ordered, less while turning or re-forming, less again while ships lag behind
   let vCap = vSus * TF.margin * (SPEEDS[g.speed] ?? 1) * vk;if(joint?.lead===g.id)vCap=Math.min(vCap,joint.cap);
-  if (mode !== 'fast') { if (tf.reform) vCap *= TF.reform; vCap *= clamp(1 - (tf.err / Math.max(1, tf.gap) - TF.lagStart) / TF.lagSpan, TF.lagMin, 1); }
+  if (mode !== 'fast') { if (tf.reform) vCap *= TF.reform; vCap *= clamp(1 - (tf.err / Math.max(1, tf.gap, deployed ? 0 : hyp(tf.vel[0], tf.vel[2]) * TF.lagStowedS/* 2026-12-08 stowed, on the physical scale: where the frame's acceleration changes the ships are together some kilometres off it for a second or two (measured 12 km at 750 km/s); a ship is behind when it is off by more than the way made in TF.lagStowedS */) - TF.lagStart) / TF.lagSpan, TF.lagMin, 1); }
   let tv = [0, 0, 0];
   if (course != null) tv = scale(hdgVec(tf.hdg), vCap);
   else if (goal) {
-   const d = sub(goal, tf.ref), l = len(d), sp = Math.min(vCap, Math.sqrt(2 * acc * .7 * Math.max(0, l - 30)));
+   const d = sub(goal, tf.ref), l = len(d), brakeA = 2 * acc * .7, brakeH = deployed ? 0 : brakeA * dt/* 2026-12-08 stowed, on the physical scale: one step changes the speed by kilometres a second, so the plain square-root plan overran the mark every step and the frame swung about it for good; the plan leaves two steps of room (as C.arrivalSpeed) */, sp = Math.min(vCap, Math.sqrt(brakeA * Math.max(0, l - 30) + brakeH * brakeH) - brakeH);
    // far off, the formation goes the way it faces (it turns to its course first); close in, straight to the mark
    if (far) { const hv = hdgVec(tf.hdg); tv = scale(hv, sp * clamp(Math.cos(angle(hWant - tf.hdg)), .2, 1)); tv[1] = clamp(d[1] / Math.max(1, l) * sp, -sp, sp); }
    else if (l > 30) tv = scale(d, sp / l);
   }
-  const dv = sub(tv, tf.vel), dl = len(dv), da = acc * .8 * dt;tf.vel = dl > da ? add(tf.vel, dv, da / dl) : tv;
-  const stp = scale(tf.vel, dt);tf.ref = add(tf.ref, stp);tf.ref[1] = clamp(tf.ref[1], -15000, 15000);tf.s += hyp(stp[0], stp[2]);
+  const dv = sub(tv, tf.vel), dl = len(dv), da = acc * .8 * dt, vel0 = tf.vel;tf.vel = dl > da ? add(tf.vel, dv, da / dl) : tv;tf.lead = deployed ? null : scale(sub(tf.vel, vel0), .5)/* 2026-12-08 stowed, on the physical scale: a ship ends its step at the velocity the frame has through it, so over the step it makes half the frame's change less way; at kilometres a second a step that lag, closed over TF.tau, stood as 60 km astern of station — the frame then slowed for its laggards and the group surged. The ships are told half the change as well. */;
+  const stp = scale(tf.vel, dt), physFrame = !deployed || !!tf.fast;tf.ref = add(tf.ref, stp);tf.ref[1] = clamp(tf.ref[1], -15000, 15000);tf.s += hyp(stp[0], stp[2]);
   { const T = tf.track, last = T[T.length - 1]; if (!last || hyp(tf.ref[0] - last.p[0], tf.ref[2] - last.p[2]) >= TF.track || Math.abs(angle(tf.hdg - last.h)) > .12) T.push({p: [...tf.ref], h: tf.hdg, s: tf.s});
    const keep = tf.s + Math.min(0, x0) * 1.3 - 2 * TF.track;let k = 0;while (k < T.length - 2 && T[k + 1].s < keep) k++;if (k) T.splice(0, k); }
   // the stations
@@ -26345,8 +26477,12 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
    // badly hurt: out of the line, on the side away from the enemy (it keeps firing as it can)
    const brk = broken.has(u.id);if (brk) { const fc = foeCentre(g.side); if (fc) { const a = norm([dest[0] - fc[0], 0, dest[2] - fc[2]]); dest = add(dest, a, 2 * tf.gap); } }
    dest[1] = clamp(dest[1], -15000, 15000);
+   // 2026-12-08 A frame on the physical scale (its ships stowed, or coming down from such a speed): the station a ship is held to and
+   // measured against is where the station is NOW, before this step's way. The reference has already been moved on by the step, and
+   // against that a ship in its place read one step of way off (87 km at 350 km/s; metres at the deployed speeds, which keep the old reading).
+   if (physFrame) { dest = sub(dest, stp); dest[1] = clamp(dest[1], -15000, 15000); }
    if (!brk && !away.has(u.id)) errs.push(len(sub(dest, u.pos)));tf.dest[u.id] = dest;
-   plan.set(u.id, {dest, ff, fw: hdgVec(fh + (tf.sh[u.id] || 0)), target: t, sd, guide: u === m[0], cap: vw[ui], attack: !!t, broken: brk, near: Math.max(400, Math.min(2000, tf.gap * TF.nearK))});
+   plan.set(u.id, {dest, ff, fw: hdgVec(fh + (tf.sh[u.id] || 0)), target: t, sd, guide: u === m[0], lead: tf.lead, cap: vw[ui], attack: !!t, broken: brk, near: Math.max(400, Math.min(2000, tf.gap * TF.nearK))});
   });
   errs.sort((a, b) => a - b);tf.err = errs.length ? errs.reduce((n, x) => n + x, 0) / errs.length : 0;tf.errMed = errs.length ? errs[errs.length >> 1] : 0;
   if (tf.reform && tf.errMed < TF.reformDone * tf.gap) tf.reform = false;
@@ -26717,7 +26853,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
     const t = pl.target, dd = len(sub(dest, u.pos)), fs = hyp(pl.ff[0], pl.ff[2]);
     // v24 With its task force under way a ship steers for its moving station: the station's own velocity plus a
     // correction that closes the gap over about TF.tau seconds (no faster than it could stop), within its own top speed.
-    if (fs > 15 && !pl.broken) { const c = Math.min(dd / TF.tau, Math.sqrt(2 * acc0 * dd)), v = add(pl.ff, scale(norm(sub(dest, u.pos)), c)), l = len(v); steer = l > speedCap ? scale(v, speedCap / l) : v; head = hyp(steer[0], steer[2]) > 5 ? Math.atan2(steer[2], steer[0]) : Math.atan2(pl.fw[2], pl.fw[0]); }
+    if (fs > 15 && !pl.broken) { const c = Math.min(dd / (C.shieldStowed(u) ? TF.tauStowed : TF.tau), Math.sqrt(2 * acc0 * dd)), v = add(pl.lead && C.shieldStowed(u) ? add(pl.ff, pl.lead) : pl.ff, scale(norm(sub(dest, u.pos)), c)), l = len(v); steer = l > speedCap ? scale(v, speedCap / l) : v; head = hyp(steer[0], steer[2]) > 5 ? Math.atan2(steer[2], steer[0]) : Math.atan2(pl.fw[2], pl.fw[0]); }
     else if (dd > near) head = null;
     else if (t) { const d = len(sub(t.pos, u.pos)); head = pl.guide ? C.fleetHeading(u, t, d, pl.sd) : (C.fleetBroadside(u.p, pl.sd) && d < pl.sd * 1.6 ? Math.atan2(t.pos[2] - u.pos[2], t.pos[0] - u.pos[0]) - C.fleetBroadside(u.p, pl.sd) * Math.PI / 2 : Math.atan2(t.pos[2] - u.pos[2], t.pos[0] - u.pos[0])); }
     else head = Math.atan2(pl.fw[2], pl.fw[0]);
@@ -26773,7 +26909,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    const remaining = Math.max(0, d - (attack ? 400 : Math.max(10, Math.min(150, (u.p.len || 100) * .06))));
    // Closing on a ship that may be closing too, plan to stop with half the deceleration.
    if(C.shieldStowed(u)&&!charge&&!passing&&speedCap>=(u.p.maxSpeed||0))speedCap=Math.max(speedCap,C.unitSpeedLimit(u));/* stage 2: stowed, "full speed" is what the wake allows — where the arrival is planned (not a blow or a pass, which plan no slowing) */
-   let speed = (charge || passing ? speedCap/* 2026-12-03 no slowing for the blow, nor at the end of a pass */ : Math.min(speedCap * (u.broadside && d < near ? .4 : 1), Math.sqrt((attack ? 1 : 2) * acc0 * remaining))) * Math.max(fleeDir ? 0/* a transport coming round to run does not creep toward the enemy meanwhile */ : passing ? C.CRAFT_PASS.slow : .08, Math.cos(err));speed=C.stowedTurnSpeed(u,speed,Math.max(fleeDir?0:passing?C.CRAFT_PASS.slow:.08,Math.cos(err)),Math.cos(err),charge||passing);
+   let speed = (charge || passing ? speedCap/* 2026-12-03 no slowing for the blow, nor at the end of a pass */ : Math.min(speedCap * (u.broadside && d < near ? .4 : 1), C.arrivalSpeed(u, acc0, remaining, attack ? 1 : 2, dt))) * Math.max(fleeDir ? 0/* a transport coming round to run does not creep toward the enemy meanwhile */ : passing ? C.CRAFT_PASS.slow : .08, Math.cos(err));speed=C.stowedTurnSpeed(u,speed,Math.max(fleeDir?0:passing?C.CRAFT_PASS.slow:.08,Math.cos(err)),Math.cos(err),charge||passing);
    if (d > 1) {
     // Near its station a ship only closes on it when the station lies ahead (it does not wander off chasing a point abeam).
     const hd = hyp(delta[0], delta[2]), ahead = hd > 1 ? (delta[0] * Math.cos(u.yaw) + delta[2] * Math.sin(u.yaw)) / hd : 1;
@@ -26784,9 +26920,9 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   if (!charge && !u.jump && !u.tractor) want = C.shieldCrossCap(u, want, us.filter(x => x !== u && x.side !== u.side && alive(x) && !x.warp && !x.out), acc0, crossFloors, 2 * dt/* as in the fleet battle */);
   want = C.hullAvoid(u, clearOf, want, x => x.id === ramming || dockingAt(w, u, x) || dockingAt(w, x, u) || u.tractor?.mode === 'capture' && u.tractor.target === x.id || x.tractor?.mode === 'capture' && x.tractor.target === u.id/* v30 a boarding ship comes right beside its target */);
   u.turnK = clamp(turned / Math.max(1e-6, (u.p.turnRate||0) * C.craftTurnSupport(u) * dt), -1, 1);
-  let accLeft=acc,v0=u.velocity||[0,0,0];{const dyA=Math.abs(angle(u.yaw-yaw0));if(dyA>0){const side=len(v0)*dyA/dt;accLeft=Math.sqrt(Math.max(0,acc*acc-side*side));v0=scale(v0,Math.exp(-.5*(C.TURN_BLEED.energy)*dyA));}}
-  const required=C.propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=scale(required,Math.min(1,accLeft/Math.max(1e-12,need))),motion=C.integratePropulsionMotion(u,v0,applied,dt);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);
-  u.maneuver = acc0 > 0 ? clamp(Math.max(need/acc0,turnNeed), 0, 1) : 0;u.turnUse=clamp(turnNeed,0,1);
+  const accM=C.stowedAccelNow(u,acc,acc0);let accLeft=accM,v0=u.velocity||[0,0,0];{const dyA=Math.abs(angle(u.yaw-yaw0));if(dyA>0){const side=len(v0)*dyA/dt;accLeft=Math.sqrt(Math.max(0,accM*accM-side*side));v0=scale(v0,Math.exp(-.5*(C.TURN_BLEED.energy)*dyA));}}
+  const required=C.propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=scale(required,Math.min(1,accLeft/Math.max(1e-12,need))),motion=C.integratePropulsionMotion(u,v0,applied,dt);u._accUsed=len(applied);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);
+  u.maneuver = acc0 > 0 ? clamp(Math.max(C.stowedOrderThrottle(u,need,acc0),turnNeed), 0, 1) : 0;u.turnUse=clamp(turnNeed,0,1);
  }
  {const scene = systemScene(w, sys);for (const u of us) { if (!alive(u) || u.warp || u.hyperBurst || u.towedBy) continue; if (!spaceHold(scene, u)) u.atEdge = false; }}/* 2026-12-01 the edge of the system's space */
  // Hulls that meet are pushed apart, and the impact damages both (C.hullCollide).
@@ -26808,16 +26944,20 @@ function peaceTick(w, sys, dt) {
  if (contacts.length) { const ctx = combatCtx(w, sys), hit = new Set(); for (const c of contacts) { hit.add(c.a); hit.add(c.z); } for (const u of hit) applyDamage(w, sys, u, inc.get(u.id), dt, sysOf.get(u.id), ctx); }
  // Still unsettled: a ship under way (moving), or one short of its station or of the point ordered (far).
  let moving = false, far = false;
- for (const u of us) { if (!alive(u) || u.manual || u.towedBy) continue; if (u.warp || u.jump || u.hyperBurst || len(u.velocity || [0, 0, 0]) > 1e-9) { moving = true; break; } if(u.out)continue;const pl = plan.get(u.id), o = effectiveOrder(u, w), d = pl ? pl.dest : o.type === 'move' ? o.point : null; if(o.type==='dock'){moving=true;break;}/* v28 a ship turning toward a hangar or waiting its turn there is not at rest: 'far' alone lets the system settle after 5 s without motion, and a ship that had to turn first never set out */if(o.type==='course')far=true;if (d && len(sub(d, u.pos)) > Math.max(40, Math.min(220, (u.p.len || 100) * .1))) far = true; }
+ for (const u of us) { if (!alive(u) || u.manual || u.towedBy) continue; if (u.warp || u.jump || u.hyperBurst || len(u.velocity || [0, 0, 0]) > 1e-9 || Math.abs(u.turnK || 0) > 1e-6/* 2026-12-08 a ship coming round where it stands is under way too: a stowed ship with its bow turned from its goal stands while it turns (stowedTurnSpeed), and the system went to rest under it after 5 s */) { moving = true; break; } if(u.out)continue;const pl = plan.get(u.id), o = effectiveOrder(u, w), d = pl ? pl.dest : o.type === 'move' ? o.point : null; if(o.type==='dock'){moving=true;break;}/* v28 a ship turning toward a hangar or waiting its turn there is not at rest: 'far' alone lets the system settle after 5 s without motion, and a ship that had to turn first never set out */if(o.type==='course')far=true;if (d && len(sub(d, u.pos)) > Math.max(40, Math.min(220, (u.p.len || 100) * .1))) far = true; }
  return {moving, far};
 }
+// 2026-12-08 A system that comes to rest leaves its ships with their engines idle: the mover no longer runs there, and the throttle it
+// last asked stayed (a ship that could not close on its mark kept asking full ahead, and burnt its hypermatter standing still — on the
+// stowed, physical scale a tank in minutes).
+function peaceRest(w, sys) { for (const u of systemUnits(w, sys)) if (alive(u) && !u.manual) { u.maneuver = 0; u.turnUse = 0; u.turnK = 0; } }
 function peaceMoves(w, dt) {
  // A pilot release or restored world may contain moving units without a
  // pending navigation command. Their passive resistance still owns a clock.
  for(const u of w.units.values())if(alive(u)&&!u.manual&&!u.out&&!u.warp&&!u.towedBy&&u.sys!=null&&!w.battles.has(u.sys)&&(len(u.velocity||[0,0,0])>1e-9||u.jump||u.hyperBurst)&&!w.stir?.has(u.sys))stir(w,u.sys);
  if (!w.stir?.size) return;
  // A system is settled when no ship moves: at once if all are on their marks, after a few seconds at rest if some cannot close on theirs.
- for (const [sys, r] of [...w.stir]) { if (w.battles.has(sys)) { w.stir.delete(sys); continue; } const st = peaceTick(w, sys, dt); if (!st || !st.moving && !st.far) { w.stir.delete(sys); continue; } r.still = st.moving ? 0 : r.still + dt; if (r.still > 5) w.stir.delete(sys); }
+ for (const [sys, r] of [...w.stir]) { if (w.battles.has(sys)) { w.stir.delete(sys); continue; } const st = peaceTick(w, sys, dt); if (!st || !st.moving && !st.far) { w.stir.delete(sys); peaceRest(w, sys); continue; } r.still = st.moving ? 0 : r.still + dt; if (r.still > 5) { w.stir.delete(sys); peaceRest(w, sys); } }
 }
 // 2026-12-05 M-2: what the fleet battle's guidance rules read (shipTracked, shipTrackKeep): the system's rounds and the clock.
 function missileGuideView(w, sys) { return {get missiles() { return w.missiles.filter(m => m.sys === sys); }, time: w.time}; }

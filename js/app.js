@@ -3042,14 +3042,17 @@ function updateHint() { const h = $('#hint'); if (h) h.textContent = hintText();
 // regression review) or a new one of the default ratio along the ship.
 function capsuleChoice() { const r = st.capsuleRatio, a = st.capsuleAxis; return {ratio: Number.isFinite(r) && r >= 1 ? r : C.CAPSULE_DEFAULT_RATIO, axis: a === 'y' || a === 'z' ? a : 'x', dir: a === 'y' ? [0, 1, 0] : a === 'z' ? [0, 0, 1] : [1, 0, 0]}; }
 function capsuleLengthMax(len) { return Math.max(len, Math.min(C.DESIGN_LIMITS.partSize, C.designEnvelope(ship).L)); }
-// 2026-12-05 (user spec「通常空間航行・交戦・燃料の式」§4): the design condition, 7 days at the fleet cruise speed with the
-// shield stowed — the thrust that holds the speed, the fuel 7 days take and the days the present tank gives.
+// 2026-12-08 (user「巡航は艦隊で1番燃料を使わず遠くへ行ける速度になる」): the cruise of this ship alone on a full tank, shield stowed
+// (C.designCruise) — the speed that takes it farthest, the thrust that holds it, the full-throttle time to reach it and to stop
+// again, and how long and how far the rest of the tank holds it. (It was the 7-day cruise at a fixed 100 km/s.)
+function cruiseSpeedText(v) { const kms = v / 1000, c = v / C.HYPERMATTER.c; return `${kms >= 100 ? num(Math.round(kms))/* not ja(): in English that abbreviates to "1.08 K" (browser check 2026-12-08) */ : +kms.toPrecision(3)} km/s` + (c >= .001 ? `（光速の ${+(c * 100).toPrecision(2)}%）` : ''); }
 function wakeCruiseRows(S) {
-  const w = S?.wakeCruise; if (!w) return []; // ships only: Core gives a craft no cruise figure
-  const days = v => !Number.isFinite(v) ? '—' : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2), kms = Math.round(w.speedMps / 1000);
-  return [[`巡航の維持推力（シールド収納・${kms} km/s）`, w.holds ? `${sci(w.forceN)} N（主機の入力の ${w.throttle * 100 < 1e-4 ? '<0.0001' : +(w.throttle * 100).toPrecision(2)}%）` : `維持できません（釣り合う速度 ${Number.isFinite(w.equilibriumSpeedMps) ? (w.equilibriumSpeedMps / 1000).toFixed(1) + ' km/s' : '—'}）`],
-    ['7日間の巡航に必要なハイパーマター', w.needFuelM3 == null ? '—' : `${ja(w.needFuelM3)} m³（${fMass(w.needFuelKg / 1000)}）`],
-    ['今の貯蔵での巡航日数', w.enduranceDays == null ? '—' : `${days(w.enduranceDays)} 日${w.enough ? '分' : '（7日に不足）'}`]];
+  const w = S?.wakeCruise; if (!w || !(w.speedMps > 0)) return []; // ships only: Core gives a craft no cruise figure
+  const share = w.throttle * 100, rows = [['巡航速度（シールド収納・最も遠くへ行ける速度）', cruiseSpeedText(w.speedMps)],
+    ['巡航の維持推力', `${sci(w.forceN)} N（主機の全力の ${share < 1e-4 ? '<0.0001' : +share.toPrecision(2)}%）`],
+    ['巡航速度までの加速と停止（全力）', fuelHoursText(w.burnSeconds)]];
+  if (w.capacityKnown && w.holdSeconds != null) rows.push(['今の貯蔵での巡航', `${fuelHoursText(w.holdSeconds)}・${sci(w.rangeM / 1000)} km`]);
+  return rows;
 }
 // 2026-12-07 (user「全力運転時に何時間持つかも表示して、操作画面で燃料残量も入れて」): how long the hypermatter aboard lasts at full
 // power, every reactor at its rated output (C.fuelFullPowerSeconds: the rated generation and the reactors' conversion loss), in hours.
@@ -8465,7 +8468,14 @@ function trialFuelHTML(){
  if(trial.spectate)return '';const u=trialSystemsUnit(),g=u&&typeof C.shipFuelGauge==='function'?C.shipFuelGauge(u):null;if(!g||!(g.reactorW>0))return '';
  const pct=g.share*100,shown=pct>=99.95?'100':pct>=10?pct.toFixed(0):pct.toFixed(1),cls=g.leftJ<=0?'ng':g.share<.2?'wait':'ok';
  const value=g.leftJ<=0?'燃料切れ':Number.isFinite(g.fullPowerSeconds)?`残 ${shown}%・全力で ${trialDurText(g.fullPowerSeconds)}`:`残 ${shown}%`;
- return `<span class="${cls}" data-trial-fuel><em class="l">ハイパーマター（燃料）</em><em class="s">燃料</em> ${value}</span>`;
+ return `<span class="${cls}" data-trial-fuel><em class="l">ハイパーマター（燃料）</em><em class="s">燃料</em> ${value}</span>`+trialCruiseHTML(u);
+}
+// 2026-12-08 (user「巡航は操作により行う」「別モードではなくスロットル操作で行う」): with the shield stowed, the speed that takes the flown ship
+// and its escorts farthest on the fuel they have (C.groupCruise). The lever is worked to it; there is no cruise mode.
+function trialCruiseHTML(u){
+ if(!u||!C.shieldStowed(u)||typeof C.groupCruise!=='function')return '';const escorts=(trial.escorts||[]).map(e=>{const x=escortSystemsUnit(e);return x&&!x.out&&!x.dead?Object.assign(Object.create(x),{velocity:(e.V||[0,0,0]).slice()})/* an escort's speed is in e.V, as the flown ship's is in trial.V (physics review 2026-12-08) */:null;}).filter(Boolean),me=Object.assign(Object.create(u),{velocity:(trial.V||[0,0,0]).slice()})/* the flown ship's own speed: outside a fleet battle nothing writes it to the unit, and the cruise figure counts the fuel already spent on the speed it has (browser check 2026-12-08: the figure fell as the ship gathered way) */,r=C.groupCruise([me,...escorts],trial);if(!r||!(r.speedMps>0))return '';
+ const v=tv.len(trial.V||[0,0,0]),cls=v>r.speedMps*1.02?'wait':v>=r.speedMps*.98?'ok':'';
+ return `<span class="${cls}" data-trial-cruise><em class="l">巡航速度（最も遠くへ行ける速度）</em><em class="s">巡航</em> ${cruiseSpeedText(r.speedMps)}</span>`;
 }
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
@@ -8832,7 +8842,7 @@ function trialPowerStep(dt,want){
  if(me.ionDrained){en.E=Math.max(0,en.E-me.ionDrained);me.ionDrained=0;}
  me.energy=en.E;me.maneuver=C.clamp(trial.thrustWant||0,0,1);me.turnUse=C.clamp(trial.turnUse||0,0,1);me.order={...me.order,power:mode};
  const gov=C.heatGovernor(me);me.heatGov=gov;
- const stowedX=typeof C.stowedEngineThrottle==='function'?C.stowedEngineThrottle(me,me.maneuver):null,demand={throttle:(stowedX??me.maneuver)*gov.engine,motionScale:stowedX==null?C.FLEET_RULES.accelScale:1/* 2026-12-07 stowed: the acceleration used, as Core's fleet step */,deferHeat:true,shields:Math.max(0,g.Ds*s.shield*lim('shield')),shieldGovernor:gov.shield,weaponFireW:Math.max(0,want||0)*input*gov.weapon,weapons:Math.max(0,Math.min((want>0&&me.p?.surface?.mounts?.some(m=>m.heat)?Math.max(g.Dw,g.P||0):g.Dw)*s.weapon/* 2026-11-29 stage 1b: the guns firing may take the whole plant */,(Math.max(0,want||0)+Math.max(0,en.cap-en.E)*TT_J/Math.max(dt,1e-3))*input)*lim('weapon')*gov.weapon)};
+ const demand={throttle:me.maneuver*gov.engine,motionScale:C.motionScaleOf(me)/* 2026-12-08 stowed: the physical scale, the throttle as it is (Core's fleet step) */,deferHeat:true,shields:Math.max(0,g.Ds*s.shield*lim('shield')),shieldGovernor:gov.shield,weaponFireW:Math.max(0,want||0)*input*gov.weapon,weapons:Math.max(0,Math.min((want>0&&me.p?.surface?.mounts?.some(m=>m.heat)?Math.max(g.Dw,g.P||0):g.Dw)*s.weapon/* 2026-11-29 stage 1b: the guns firing may take the whole plant */,(Math.max(0,want||0)+Math.max(0,en.cap-en.E)*TT_J/Math.max(dt,1e-3))*input)*lim('weapon')*gov.weapon)};
  const solved=C.allocateShipPower(me,s,demand,dt,mode),got=solved.got,P=solved.P||0;/* regression review 2026-11-19: the ship being flown does not go through C.fleetPowerStep, so an ion round's cut and its heat never reached it */
  if(me.p?.surface?.mounts&&typeof C.surfaceManualCharge==='function'){
   const offered=got.weapons,charged=C.surfaceManualCharge(me,offered,dt);got.weapons=dt>0?Math.min(offered,charged*TT_J*input/dt):0;got.draw=Math.max(0,got.draw-offered+got.weapons);en.E=me.energy;
@@ -9672,7 +9682,7 @@ function escortSystemsUnit(e){
 function escortPowerStep(e,dt,throttle){
  const u=escortSystemsUnit(e),s=C.fleetSystems(u);u.maneuver=C.clamp(throttle||0,0,1);
  {const raw=e.f||(e.R?trialCol(e.R,0):null),f=raw?tv.norm(raw):null,f0=u._turnF,rate=(e.p?.turnRate||0)*C.craftTurnSupport(u);u.turnUse=f&&f0&&dt>0&&rate>0?C.clamp(Math.acos(C.clamp(tv.dot(f,f0),-1,1))/(rate*dt),0,1):0;if(f&&dt>0)u._turnF=[f[0],f[1],f[2]];}/* 2026-12-05 the manoeuvring thrusters draw only while it turns */
- const stowedX=typeof C.stowedEngineThrottle==='function'?C.stowedEngineThrottle(u,u.maneuver):null,solved=C.allocateShipPower(u,s,{throttle:stowedX??u.maneuver,motionScale:stowedX==null?C.FLEET_RULES.accelScale:1/* 2026-12-07 stowed with its flagship: the acceleration used, as the flagship (reviews) */,shields:Math.max(0,e.p.grid?.Ds||0)*s.shield,weapons:0},dt,'balanced');
+ const solved=C.allocateShipPower(u,s,{throttle:u.maneuver,motionScale:C.motionScaleOf(u)/* 2026-12-08 stowed with its flagship: the physical scale, as the flagship */,shields:Math.max(0,e.p.grid?.Ds||0)*s.shield,weapons:0},dt,'balanced');
  // v24 An escort's hyperdrive charges from its spare power like the flagship's (C.hyperChargeStep).
  if(typeof C.hyperChargeStep==='function')C.hyperChargeStep(u,solved?.P||0,(solved?.got?.draw||0)+(solved?.cooling?.sourceDraw??solved?.cooling?.draw??0),dt);
  const ctx={time:trial.t||0,rand:Math.random,ev:()=>{},out:()=>{},sunk:()=>{},hit:()=>{}};C.swDecay(u,dt,ctx);C.heatTick(ctx,u,dt);
