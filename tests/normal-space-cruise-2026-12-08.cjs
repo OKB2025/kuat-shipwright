@@ -175,7 +175,8 @@ test('second review: engines lost while holding a speed leave nothing to use, ho
  for(let i=0;i<4;i++){u.maneuver=0;C.fleetPowerStep(u,s,null,0,.25);C.heatTick(null,u,.25);C.stowedAccelNow(u,0,C.propulsionMotion(u).acc0);}
  const held=u._accFull;assert.ok(u.propulsion.throttleAsked>0&&u.propulsion.throttleAsked<.02,`holding: throttle ${u.propulsion.throttleAsked}`);assert.ok(held>1e4,`a small throttle does not raise or lose the figure: ${held}`);
  u.mods=design().profile.modules.map(()=>1);e.forEach(i=>{u.mods[i]=0;});const s2=C.fleetSystems(u);u.maneuver=0;C.fleetPowerStep(u,s2,null,0,.25);
- assert.equal(u.propulsion.actualAccelMps2,0);assert.equal(C.stowedAccelNow(u,0,C.propulsionMotion(u).acc0),0,'none to use');assert.equal(u._accFull,0);
+ assert.equal(u.propulsion.actualAccelMps2,0);assert.equal(C.stowedAccelNow(u,0,C.propulsionMotion(u).acc0),0,'none to use');assert.equal(u._accFull,undefined,'third review: the ship changed, the reading is dropped');
+ u.maneuver=0;C.fleetPowerStep(u,s2,null,0,.25);assert.equal(C.stowedAccelNow(u,0,C.propulsionMotion(u).acc0),0,'and the next solve reads none');assert.equal(u._accFull,0);
 });
 test('second review: holding a speed through the mover (maneuver = the wake over the full figure) burns the design\'s holding figure',()=>{
  const u=unit(true),b=C.cruiseBasis(u.p),cr={...C.groupCruise([u]),holdFuelW:design().S.wakeCruise.holdFuelW},s=C.fleetSystems(u),acc0=C.propulsionMotion(u).acc0;u.velocity=[cr.speedMps,0,0];
@@ -186,4 +187,25 @@ test('second review: holding a speed through the mover (maneuver = the wake over
 test('second review: the trial hands its escorts\' speeds to the cruise figure too, and stored derived figures are keyed by the wake model',()=>{
  const fs=require('node:fs'),app=fs.readFileSync(path.join(root,'js','app.js'),'utf8'),fn=app.slice(app.indexOf('function trialCruiseHTML('),app.indexOf('function trialReset('));
  assert.match(fn,/Object\.create\(x\),\{velocity:\(e\.V\|\|\[0,0,0\]\)\.slice\(\)\}/);assert.ok(C.profileModelKey().includes('w'+C.WAKE_RESISTANCE.version+'.'),C.profileModelKey().slice(0,80));
+});
+
+// Physics review 2026-12-08 (third round, FAIL, fixed): the readings were kept across a change of the ship — one that stowed again after
+// losing engines while deployed, or lost them at rest, moved a step on what it had before (measured 6.7 and 7.5 km/s in half a second).
+test('third review: a reading taken before the ship changed is not used — stowed again after damage, or damaged at rest',()=>{
+ const e=engines(),half=u=>{u.mods=design().profile.modules.map(()=>1);e.filter((_,i)=>i%2).forEach(i=>{u.mods[i]=0;});};
+ const go=script=>{const u=unit(true);u.pos=[0,0,0];u.yaw=0;u.order={...u.order,type:'move',point:[5e9,0,0],fire:false,stow:'stow'};const B=C.fleetBattle([u],false);B.seed=3;const dv=[];let v0=0;
+  for(let i=0;i<12;i++){script(u,i);C.fleetTick(B,.5);const v=C.len(u.velocity);dv.push(v-v0);v0=v;}return {u,dv};};
+ const a=go((u,i)=>{if(i===4)u.order={...u.order,stow:'deploy'};if(i===6){half(u);u.order={...u.order,stow:'stow'};}});
+ assert.ok(a.dv[3]>3000,`stowed and whole it makes way: ${a.dv[3]}`);assert.ok(a.u.stowed);assert.ok(Math.abs(a.dv[6])<100,`the step it stows again, damaged: ${a.dv[6]} m/s (6,743 before)`);assert.ok(a.dv[8]>3000,`then on what its engines give: ${a.dv[8]}`);
+ const b=go((u,i)=>{if(i<6)u.order={...u.order,type:'hold'};if(i===5)half(u);if(i===6)u.order={...u.order,type:'move',point:[5e9,0,0]};});
+ assert.ok(Math.abs(b.dv[6])<100,`damaged at rest, the first step under way: ${b.dv[6]} m/s (7,470 before)`);assert.ok(b.dv[7]>3000,`${b.dv[7]}`);
+ const g=unit(true);g._accFull=10000;g._accSlope=11000;assert.equal(C.stowedAccelNow(g,0,14000),10000);g.mods=design().profile.modules.map(()=>1);assert.equal(C.stowedAccelNow(g,0,14000),10000,'the same ship');
+ g.mods[e[0]]=.5;assert.equal(C.stowedAccelNow(g,0,14000),0,'a module changed: the reading is dropped and the ship waits a step');assert.equal(g._accFull,undefined);assert.equal(g._accSlope,undefined);
+});
+test('third review: a ship held back by the heat governor plans its stop on what it can use',()=>{
+ const stop=each=>{const u=unit(true);u.pos=[0,0,0];u.yaw=0;u.order={...u.order,type:'move',point:[3e6,0,0],fire:false,stow:'stow'};const B=C.fleetBattle([u],false);B.seed=3;let far=0;for(let i=0;i<120;i++){if(each)each(u);C.fleetTick(B,.5);far=Math.max(far,u.pos[0]);}return far-3e6;};
+ const whole=stop(),hot=stop(u=>{C.heatOf(u).runK=.3;});assert.ok(whole<C.SHIELD_STOW.arriveM,`whole: ${whole} m past`);
+ /* measured 315 km past before (the plan took the healthy figure); 5.4 km now — the governor's share moves from step to step */
+ assert.ok(hot<2e4,`the governor at 0.37: ${hot} m past a mark 3,000 km off`);
+ const u=unit(true);u._accFull=10000;u._thrGov=.5;assert.ok(Math.abs(C.arrivalSpeed(u,14000,1e6,1,0)-Math.sqrt(5000*1e6))<1e-6,'the plan: the full figure by the governor\'s share');
 });

@@ -14894,7 +14894,7 @@ function fleetPowerStep(u,s,t,raw,dt,volley=1){
  // at most the rated slope / (1 - ENGINE_HEAT_CURVE.max). Deployed: the rated slope, as before.
  const rated=propulsionMotion(u).acc0,last=u.propulsion,slope=motionScaleOf(u)===1&&last?.motionScale===1&&last.throttleAsked>0&&last.actualAccelMps2>0?Math.min(last.actualAccelMps2/last.throttleAsked,rated/(1-ENGINE_HEAT_CURVE.max)):rated,hold=slope>0?massDragRate(u)*len(u.velocity||[0,0,0])/slope:0;
  // Reviews 2026-12-08 (second round): a stowed ship's mover writes maneuver = need / the full acceleration its engines now give
- // (stowedBillAccel), a slope read at 0.02 of the throttle or more; at a smaller throttle (holding a speed against the wake) the engines
+ // (stowedBillAccel), the slope of the last solve at 0.02 of the throttle or more (a smaller throttle only lowers it); at a smaller throttle (holding a speed against the wake) the engines
  // give more per unit of throttle, and the greater of that figure and `hold` over-delivered what `hold` had been corrected for. Under
  // 0.02 on the physical scale the mover's figure is read on the last solve's slope as well.
  const mv=u.maneuver||0,ref=u._accSlope>0&&Number.isFinite(u._accSlope)?u._accSlope:rated,mvS=motionScaleOf(u)===1&&mv<.02&&slope>ref?mv*ref/slope:mv;
@@ -17403,18 +17403,23 @@ function groupCruise(units,holder){
 // plant gives at full throttle (the healthy solution, not the rating alone), on the curve v2 + a T v = a d with T = 2 dt: far out it is
 // sqrt(a d), close in d / T (half the way left a step), and nowhere does it ask more than a / 2 — the square root alone asks without
 // bound as d goes to 0, and the ship ran some hundreds of metres through its station.
-function arrivalSpeed(u,acc0,remaining,k,dt){if(!shieldStowed(u)||craftUnit(u))return Math.sqrt(k*acc0*remaining);const a=Math.min(k,1)*Math.min(acc0,cruiseBasis(u.p)?.accelMps2||acc0),h=a*Math.max(0,dt||0);return Math.sqrt(Math.max(0,a*remaining)+h*h)-h;}
+function arrivalSpeed(u,acc0,remaining,k,dt){if(!shieldStowed(u)||craftUnit(u))return Math.sqrt(k*acc0*remaining);const a=Math.min(k,1)*(u._accFull??Math.min(acc0,cruiseBasis(u.p)?.accelMps2||acc0))*clamp(u._thrGov??1,0,1)*clamp(u._thrCap??1,0,1)/* physics review 2026-12-08 (third round): what the ship can use now — engines lost, or held back by the heat governor, it brakes sooner (measured: with the governor at 0.37 it ran 300 km past a mark 3,000 km off) */,h=a*Math.max(0,dt||0);return Math.sqrt(Math.max(0,a*remaining)+h*h)-h;}
 // The acceleration a stowed ship's mover may use this step. Deployed (and a craft): what the last solve gave (the engines answer the
 // throttle a step late), as it was. Stowed, on the physical scale, a step's lag is a (dt)^2 of some hundreds of metres: a ship that had
 // been coasting began to brake a step after its formation's frame, stopped past its station and stood there at full throttle. So stowed,
 // the mover may use what the engines give at full throttle — read off the last solve that asked for some (its acceleration over its
 // throttle, at most the rated figure), or the healthy solution before any — and the power step of the same tick is asked for what was used
-// (maneuver = need / acc0), so the thrust is paid in the step it is made. A ship whose engines are not live gets none (propulsionMotion).
+// (maneuver = need / stowedBillAccel), so the thrust is paid by the next solve. A ship whose engines are not live gets none (propulsionMotion).
+// Physics review 2026-12-08 (third round): the readings (_accFull, _accSlope) are of the ship as it was when they were taken. They are
+// dropped when its modules or its engines' and reactors' supply have changed since (_accSig: damage at rest, in a fight while deployed)
+// and when the last solve was not on the physical scale (it has just stowed); the solve in hand may be from before the change, so it is
+// not read that step. A ship with no reading starts on the healthy figure if it is whole, and waits one step for a solve if it is not.
 function stowedAccelNow(u,acc,acc0){
  if(!shieldStowed(u)||craftUnit(u)||!(acc0>0))return acc;const r=u.propulsion,x=r?.throttleAsked,a=r?.actualAccelMps2;
- if(r?.motionScale===1&&x>0&&a>=0)u._accSlope=x>=.02?a/x:Math.min(u._accSlope??Infinity,a/x)/* the same reading without the rated ceiling: what the engines gave per unit of throttle where they last ran (more than the rated figure at part throttle), for stowedPaidShare */,u._accFull=x>=.02?Math.min(acc0,a/x):Math.min(u._accFull??Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0),a/x)/* reviews 2026-12-08 (second round): a smaller throttle reads high (the engines give more per unit there, 1.19 at the Dreadnought's cruise), so it only ever lowers the figure — engines lost while the ship held its speed give 0 for the throttle asked, and the ship has none to use */;
- const hurt=Array.isArray(u.mods)&&u.mods.some(m=>m<1),full=(u._accFull??(hurt?0/* a damaged ship with no solve to read yet waits one step for it: the healthy figure gave it a step of thrust its engines might not have (7.5 km/s for the Dreadnought with half its engines gone) */:Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0)))*clamp(u._thrCap??1,0,1)/* the step's heat cap on the throttle */;
- const live=!u.out&&!u.dead&&powerFactor(u,'engine')>0&&powerFactor(u,'reactor')>0&&heatLim(u,'engine')>0;return live?Math.max(acc,full):acc;
+ const pe=powerFactor(u,'engine'),pr=powerFactor(u,'reactor'),sig=(Array.isArray(u.mods)?u.mods.reduce((n,m,i)=>n+m*(i+1),0):-1)+'|'+pe+'|'+pr,changed=u._accSig!==undefined&&u._accSig!==sig||!!r&&r.motionScale!==1;u._accSig=sig;if(changed){delete u._accFull;delete u._accSlope;}
+ if(!changed&&r?.motionScale===1&&x>0&&a>=0)u._accSlope=x>=.02?a/x:Math.min(u._accSlope??Infinity,a/x)/* the same reading without the rated ceiling: what the engines gave per unit of throttle where they last ran (more than the rated figure at part throttle), for stowedPaidShare */,u._accFull=x>=.02?Math.min(acc0,a/x):Math.min(u._accFull??Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0),a/x)/* reviews 2026-12-08 (second round): a smaller throttle reads high (the engines give more per unit there, 1.19 at the Dreadnought's cruise), so it only ever lowers the figure — engines lost while the ship held its speed give 0 for the throttle asked, and the ship has none to use */;
+ const hurt=Array.isArray(u.mods)&&u.mods.some(m=>m<1)||pe<1||pr<1,full=(u._accFull??(hurt?0/* a damaged ship with no solve to read yet waits one step for it: the healthy figure gave it a step of thrust its engines might not have (7.5 km/s for the Dreadnought with half its engines gone) */:Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0)))*clamp(u._thrCap??1,0,1)/* the step's heat cap on the throttle */;
+ const live=!u.out&&!u.dead&&pe>0&&pr>0&&heatLim(u,'engine')>0;return live?Math.max(acc,full):acc;
 }
 // Reviews 2026-12-08 (second round). What a stowed ship's mover asks its plant for, and what of it it may use:
 //  - stowedBillAccel: the acceleration the engines give per unit of throttle where they last ran (_accSlope, read off the solves: more
