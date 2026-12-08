@@ -14893,7 +14893,12 @@ function fleetPowerStep(u,s,t,raw,dt,volley=1){
  // replaced did (the engines' curve is not straight at low input: the rated slope gave 1.19 of the need at the Dreadnought's cruise),
  // at most the rated slope / (1 - ENGINE_HEAT_CURVE.max). Deployed: the rated slope, as before.
  const rated=propulsionMotion(u).acc0,last=u.propulsion,slope=motionScaleOf(u)===1&&last?.motionScale===1&&last.throttleAsked>0&&last.actualAccelMps2>0?Math.min(last.actualAccelMps2/last.throttleAsked,rated/(1-ENGINE_HEAT_CURVE.max)):rated,hold=slope>0?massDragRate(u)*len(u.velocity||[0,0,0])/slope:0;
- const man=u.out?0:clamp(Math.max(u.maneuver||0,u._tractorResistance||0,hold),0,1);
+ // Reviews 2026-12-08 (second round): a stowed ship's mover writes maneuver = need / the full acceleration its engines now give
+ // (stowedBillAccel), a slope read at 0.02 of the throttle or more; at a smaller throttle (holding a speed against the wake) the engines
+ // give more per unit of throttle, and the greater of that figure and `hold` over-delivered what `hold` had been corrected for. Under
+ // 0.02 on the physical scale the mover's figure is read on the last solve's slope as well.
+ const mv=u.maneuver||0,ref=u._accSlope>0&&Number.isFinite(u._accSlope)?u._accSlope:rated,mvS=motionScaleOf(u)===1&&mv<.02&&slope>ref?mv*ref/slope:mv;
+ const man=u.out?0:clamp(Math.max(mvS,u._tractorResistance||0,hold),0,1);
  // A disabled ship's shield generators fail with it: its shields fade.
  // v23 The heat network limits what an overheating system may draw (heatLim is 1 until its stores fill).
  const gov=heatGovernor(u);u.heatGov=gov;
@@ -14905,7 +14910,7 @@ function fleetPowerStep(u,s,t,raw,dt,volley=1){
  // step; without the spare rejection a ship with ample converters was held to its store's room, propulsion-surface-power).
  const hb=gov.mode==='balance'&&Number.isFinite(gov.roomJ)&&dt>0?engineHeatThrottleCap(u,gov,dt):null,throttle=hb?Math.min(man*gov.engine,hb.cap()):man*gov.engine,
   weaponHeatW=hb?Math.max(0,hb.budget-hb.heatAt(throttle)):Infinity;
- u._thrCap=man>0?clamp(throttle/man,0,1):clamp(hb?Math.min(gov.engine,hb.cap()):gov.engine,0,1);/* 2026-12-08 (physics review) the share of the throttle ordered that the heat governor and the step's heat cap let through: what a stowed ship may use this step is held to it (stowedAccelNow), so no thrust is used that the plant is not asked to pay */
+ u._thrGov=clamp(gov.engine,0,1);u._thrCap=clamp(hb?hb.cap():1,0,1);/* 2026-12-08 (physics review, twice) what the heat lets through of the throttle ordered: the governor's share of whatever is asked (_thrGov) and the step's heat cap on the throttle itself (_thrCap). A stowed ship's mover uses no more than the next solve is asked to pay: stowedAccelNow (the cap) and stowedPaidShare (the share). The first form, one ratio throttle / man on the full figure, let a ship asking for less than the governor's share use all of what it asked and pay the governor's share of it. */
  // 2026-11-29 stage 1b (user「電力は抑えずに全部使う」): a ship firing turbolasers or ion cannons offers them the whole plant, not their rated sum;
  // the order of supply (hotel, cooling, shields, guns, engines), the spare rejection and the thermal governor still bound it.
  const fedFire=raw>0&&!!t&&!!p.surface?.mounts?.some(m=>m.heat);
@@ -15501,7 +15506,7 @@ let profileModelKeyMemo=null;
 // here: the engine adds the page's own hash of that file (KS_SOURCE_SHA256) to its cache key. null: no caching.
 function profileModelKey(){
  if(profileModelKeyMemo)return profileModelKeyMemo;
- const versions=[MOTION_RESISTANCE_VERSION,WEAPON_PROFILE_VERSION,SUBLIGHT_REFERENCE_VERSION,ENGINE_TRANSMISSION_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,PROPULSION_MODEL_VERSION,PLACEMENT_MODEL_VERSION,TRENCH_ARMAMENT_VERSION,SURFACE_VERSION,TURRET_SUPPORT_VERSION/* derived figures made with another support version are not reused */].join('.');
+ const versions=[MOTION_RESISTANCE_VERSION,'w'+WAKE_RESISTANCE.version/* 2026-12-08 the cruise figures of the design screen (stats.wakeCruise) changed shape with it: derived figures stored before are not reused */,WEAPON_PROFILE_VERSION,SUBLIGHT_REFERENCE_VERSION,ENGINE_TRANSMISSION_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,PROPULSION_MODEL_VERSION,PLACEMENT_MODEL_VERSION,TRENCH_ARMAMENT_VERSION,SURFACE_VERSION,TURRET_SUPPORT_VERSION/* derived figures made with another support version are not reused */].join('.');
  let tables=null;try{const R=typeof Rts!=='undefined'?Rts:null,craftRates=R?.CRAFT?Object.keys(R.CRAFT).sort().map(t=>[t,craftLaserRate(t)]):[];tables=placementKeyHash(JSON.stringify([PARTS,FITS]))+':'+placementKeyHash(JSON.stringify(CRAFT_PRICE_CATALOG))+':'+placementKeyHash(JSON.stringify(craftRates));}catch(error){console.error('profileModelKey: the part tables cannot be hashed; derived figures are not cached',error);return null;}
  return profileModelKeyMemo='f'+FLEET_PROFILE_VERSION+'.c'+COST_MODEL.version+'.'+costModelSignature()+'.e'+EXAMPLE_PROFILE_VERSION+'.v'+versions+'.t'+tables;
 }
@@ -17407,9 +17412,20 @@ function arrivalSpeed(u,acc0,remaining,k,dt){if(!shieldStowed(u)||craftUnit(u))r
 // (maneuver = need / acc0), so the thrust is paid in the step it is made. A ship whose engines are not live gets none (propulsionMotion).
 function stowedAccelNow(u,acc,acc0){
  if(!shieldStowed(u)||craftUnit(u)||!(acc0>0))return acc;const r=u.propulsion,x=r?.throttleAsked,a=r?.actualAccelMps2;
- if(x>=.02&&a>=0&&r.motionScale===1)u._accFull=Math.min(acc0,a/x);const full=(u._accFull??Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0))*clamp(u._thrCap??1,0,1)/* what the heat lets the engines run at */;
+ if(r?.motionScale===1&&x>0&&a>=0)u._accSlope=x>=.02?a/x:Math.min(u._accSlope??Infinity,a/x)/* the same reading without the rated ceiling: what the engines gave per unit of throttle where they last ran (more than the rated figure at part throttle), for stowedPaidShare */,u._accFull=x>=.02?Math.min(acc0,a/x):Math.min(u._accFull??Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0),a/x)/* reviews 2026-12-08 (second round): a smaller throttle reads high (the engines give more per unit there, 1.19 at the Dreadnought's cruise), so it only ever lowers the figure — engines lost while the ship held its speed give 0 for the throttle asked, and the ship has none to use */;
+ const hurt=Array.isArray(u.mods)&&u.mods.some(m=>m<1),full=(u._accFull??(hurt?0/* a damaged ship with no solve to read yet waits one step for it: the healthy figure gave it a step of thrust its engines might not have (7.5 km/s for the Dreadnought with half its engines gone) */:Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0)))*clamp(u._thrCap??1,0,1)/* the step's heat cap on the throttle */;
  const live=!u.out&&!u.dead&&powerFactor(u,'engine')>0&&powerFactor(u,'reactor')>0&&heatLim(u,'engine')>0;return live?Math.max(acc,full):acc;
 }
+// Reviews 2026-12-08 (second round). What a stowed ship's mover asks its plant for, and what of it it may use:
+//  - stowedBillAccel: the acceleration the engines give per unit of throttle where they last ran (_accSlope, read off the solves: more
+//    than the rated figure at part throttle; the rated figure before any solve and deployed). The mover orders maneuver = need / this,
+//    so a ship with half its engines asks for twice the throttle and pays for all it uses (need / acc0 paid half of it). Where the
+//    throttle changes much from one step to the next the slope is a step old, and the thrust paid is off by the curve's bend for that step.
+//  - stowedPaidShare: the governor's share of the throttle ordered (_thrGov) is what the next solve lets through, so the mover uses that
+//    share of what it ordered (the need, at most a throttle of 1). Deployed and a craft: 1, as it was (the engines answer a step late there).
+function stowedBillAccel(u,acc0){if(!shieldStowed(u)||craftUnit(u))return acc0;return u._accSlope>0&&Number.isFinite(u._accSlope)?u._accSlope:u._accFull>0?u._accFull:acc0;}
+function stowedPaidShare(u,need,acc0){if(!shieldStowed(u)||craftUnit(u)||!(need>0))return 1;return clamp(clamp(u._thrGov??1,0,1)*Math.min(need,stowedBillAccel(u,acc0))/need,0,1);/* of the acceleration asked (need, which a far goal puts at many times what the engines give): the throttle ordered is at most 1, and the governor's share of it is paid */}
+
 function unitSpeedLimit(u){const top=Math.max(0,u?.p?.maxSpeed||0);if(!shieldStowed(u))return top;const cr=groupCruise([u],u),v0=len(u.velocity||[0,0,0]);return Math.max(top,Math.min(Math.max(cr?.speedMps||0,v0),cr?.topSpeedMps??WAKE_TOP_SPEED));}
 function propulsionTerminalSpeed(unit,acceleration){
  const p=unit?.p||unit||{},rate=massDragRate(p),stowedShip=!!unit?.p&&unit.stowed===true&&!craftUnit(unit),a=acceleration===undefined?(stowedShip?healthyMotionPlan(p)?.accelerationMps2||0/* 2026-12-08 (physics review) a stowed ship is on the physical scale: the default was left on the battle's (1/500), so a weak ship preparing a jump was braked to the speed that share settles at */:healthyMotionAcceleration(p)):acceleration;
@@ -18522,8 +18538,8 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   // (INERTIA_MOVEMENT, by mass) and the thrust, pointed off the way (angle of attack), bends it further. Turning still costs
   // way (TURN_BLEED). The engines give what holds the speed asked for along the nose, never thrust astern.
   const vectored=craftVectorTurn(u)&&u.att;
-  const required=vectored?mul(u.att.f,clamp((len(want)-dot(v0,u.att.f))/Math.max(1e-6,dt),0,accLeft)/* what the turn leaves of the thrust (accLeft), as in the plain model */):propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=vectored?required:mul(required,Math.min(1,accLeft/Math.max(1e-12,need))),motion=integratePropulsionMotion(u,v0,applied,dt);if(vectored){u.aoa=Math.acos(clamp(dot(norm(len(v0)>1?v0:u.att.f),u.att.f),-1,1));}u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);
-  u.maneuver=acc0>0?clamp(Math.max(need/acc0,turnNeed),0,1):0;u.turnUse=clamp(turnNeed,0,1);
+  const required=vectored?mul(u.att.f,clamp((len(want)-dot(v0,u.att.f))/Math.max(1e-6,dt),0,accLeft)/* what the turn leaves of the thrust (accLeft), as in the plain model */):propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=vectored?required:mul(required,Math.min(stowedPaidShare(u,need,acc0),accLeft/Math.max(1e-12,need))),motion=integratePropulsionMotion(u,v0,applied,dt);if(vectored){u.aoa=Math.acos(clamp(dot(norm(len(v0)>1?v0:u.att.f),u.att.f),-1,1));}u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);
+  u.maneuver=acc0>0?clamp(Math.max(need/stowedBillAccel(u,acc0),turnNeed),0,1):0;u.turnUse=clamp(turnNeed,0,1);
  }
  };
  const incoming=new Map(alive.map(u=>[u.id,combatIncoming()])),shots=[];b.bumps=[];
@@ -24253,7 +24269,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, POINT_DEFENSE_ROLES_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
-  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, arrivalSpeed, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
+  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, stowedPaidShare, stowedBillAccel, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, arrivalSpeed, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
@@ -26872,8 +26888,8 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   want = C.hullAvoid(u, clearOf, want, x => x.id === ramming || dockingAt(w, u, x) || dockingAt(w, x, u) || u.tractor?.mode === 'capture' && u.tractor.target === x.id || x.tractor?.mode === 'capture' && x.tractor.target === u.id/* v30 a boarding ship comes right beside its target */);
   u.turnK = clamp(turned / Math.max(1e-6, (u.p.turnRate||0) * C.craftTurnSupport(u) * dt), -1, 1);
   const accM=C.stowedAccelNow(u,acc,acc0);let accLeft=accM,v0=u.velocity||[0,0,0];{const dyA=Math.abs(angle(u.yaw-yaw0));if(dyA>0){const side=len(v0)*dyA/dt;accLeft=Math.sqrt(Math.max(0,accM*accM-side*side));v0=scale(v0,Math.exp(-.5*(C.TURN_BLEED.energy)*dyA));}}
-  const required=C.propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=scale(required,Math.min(1,accLeft/Math.max(1e-12,need))),motion=C.integratePropulsionMotion(u,v0,applied,dt);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);
-  u.maneuver = acc0 > 0 ? clamp(Math.max(need/acc0,turnNeed), 0, 1) : 0;u.turnUse=clamp(turnNeed,0,1);
+  const required=C.propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=scale(required,Math.min(C.stowedPaidShare(u,need,acc0),accLeft/Math.max(1e-12,need))),motion=C.integratePropulsionMotion(u,v0,applied,dt);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);
+  u.maneuver = acc0 > 0 ? clamp(Math.max(need/C.stowedBillAccel(u,acc0),turnNeed), 0, 1) : 0;u.turnUse=clamp(turnNeed,0,1);
  }
  {const scene = systemScene(w, sys);for (const u of us) { if (!alive(u) || u.warp || u.hyperBurst || u.towedBy) continue; if (!spaceHold(scene, u)) u.atEdge = false; }}/* 2026-12-01 the edge of the system's space */
  // Hulls that meet are pushed apart, and the impact damages both (C.hullCollide).

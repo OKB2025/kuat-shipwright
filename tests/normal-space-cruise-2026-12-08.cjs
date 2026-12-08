@@ -119,8 +119,8 @@ test('a fleet battle, a ship ordered stowed 50,000 km: it stops at the mark, kee
 
 // Physics review 2026-12-08 (FAIL, fixed): what moves a stowed ship is what its plant is asked to pay.
 test('physics review: the thrust a stowed ship uses is held to what the heat lets its engines run at, and is the thrust paid',()=>{
- const g=unit(true);g._accFull=10000;g._thrCap=.3;assert.equal(C.stowedAccelNow(g,0,14000),3000,'the governor at 0.3: three tenths of the full figure');g._thrCap=1;assert.equal(C.stowedAccelNow(g,0,14000),10000);
- const st=run(unit(true),.6,4);assert.ok(Math.abs(st._thrCap-st.propulsion.throttleAsked/.6)<1e-9,`the step records the share let through: ${st._thrCap}`);
+ const g=unit(true);g._accFull=10000;g._thrCap=.3;assert.equal(C.stowedAccelNow(g,0,14000),3000,'the step\'s heat cap on the throttle at 0.3: three tenths of the full figure');g._thrCap=1;assert.equal(C.stowedAccelNow(g,0,14000),10000);
+ const st=run(unit(true),.6,4);assert.ok(Math.abs(st.propulsion.throttleAsked-Math.min(.6*st._thrGov,st._thrCap))<1e-9,`the step records what it let through: the governor's share ${st._thrGov}, the cap ${st._thrCap}`);
  const u=unit(true);u.pos=[0,0,0];u.yaw=0;u.order={...u.order,type:'move',point:[5e9,0,0],fire:false,stow:'stow'};const B=C.fleetBattle([u],false);B.seed=3;let dv=0,paid=0,v0=0;
  for(let i=0;i<40;i++){C.fleetTick(B,.5);const v=C.len(u.velocity);dv+=v-v0;v0=v;paid+=(u.propulsion?.actualAccelMps2||0)*.5;}
  /* the battle steps the power before the motion, so a step's thrust is paid by the next step's solve: one more step is read for the 40th */
@@ -145,4 +145,45 @@ test('browser check: the cruise figure counts the speed a ship has, so it holds 
  assert.ok(still<at0*.9,`the fuel of 40 s at full ahead gone and the ship still at rest: ${still} of ${at0}`);assert.ok(Math.abs(under/at0-1)<.01,`the same fuel gone into ${v} m/s: ${under} of ${at0}`);
  const app=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','js','app.js'),'utf8'),fn=app.slice(app.indexOf('function trialCruiseHTML('),app.indexOf('function trialReset('));
  assert.match(fn,/velocity:\(trial\.V\|\|\[0,0,0\]\)\.slice\(\)/,'the trial hands the flown ship\'s own speed to the cruise figure');
+});
+
+// Physics review and the extra state review 2026-12-08 (second round, both FAIL, fixed): the first fix held the thrust used to one ratio
+// (throttle let through / throttle ordered) of the full figure, so a ship ordering less than the governor's share used all it ordered
+// and paid the governor's share of it; the mover ordered need / the RATED acceleration, so a ship with engines lost paid for part of
+// what it used; and the full figure, read only at 0.02 of the throttle or more, stayed after the engines were lost while holding a speed.
+const engines=()=>design().profile.modules.map((m,i)=>m.k==='engine'?i:-1).filter(i=>i>=0);
+function paidRun({prep,each,point=5e9,steps=40}={}){
+ const u=unit(true);u.pos=[0,0,0];u.yaw=0;u.order={...u.order,type:'move',point:[point,0,0],fire:false,stow:'stow'};if(prep)prep(u);const B=C.fleetBattle([u],false);B.seed=3;let dv=0,paid=0,v0=0,gmin=1;
+ for(let i=0;i<steps;i++){if(each)each(u,i);C.fleetTick(B,.5);const v=u.velocity[0];dv+=Math.abs(v-v0);v0=v;paid+=(u.propulsion?.actualAccelMps2||0)*.5;gmin=Math.min(gmin,u.heatGov?.engine??1);}
+ if(each)each(u,steps);C.fleetTick(B,.5);paid+=(u.propulsion?.actualAccelMps2||0)*.5;return {u,dv,paid,gmin};
+}
+test('second review: with the heat governor holding the engines back, a stowed ship uses what its plant pays — at full ahead and braking to a mark',()=>{
+ const hot=u=>{C.heatOf(u).runK=.3;};
+ const a=paidRun({each:hot});assert.ok(a.gmin<.5,`the governor is at work: ${a.gmin}`);assert.ok(Math.abs(a.dv/a.paid-1)<.01,`full ahead: ${a.dv/a.paid}`);
+ const b=paidRun({each:hot,point:3e6,steps:60});assert.ok(b.gmin<.5);assert.ok(Math.abs(b.dv/b.paid-1)<.01,`out and braking, part throttle (measured 1.024 before): ${b.dv/b.paid}`);
+ const g=unit(true);g._accFull=10000;g._accSlope=12000;g._thrGov=.3;assert.equal(C.stowedPaidShare(g,5000,14000),.3,'the governor\'s share of what is ordered');assert.equal(C.stowedBillAccel(g,14000),12000,'ordered on the slope the engines last gave');
+ assert.ok(Math.abs(C.stowedPaidShare(g,1e6,14000)*1e6-.3*12000)<1e-6,'a far goal asks many times the engines: a throttle of 1 at most');assert.equal(C.stowedPaidShare(unit(false),5000,14000),1,'deployed: as it was');
+});
+test('second review: a stowed ship with engines lost orders throttle on what it has left and pays for what it uses',()=>{
+ const e=engines(),half=u=>{u.mods=design().profile.modules.map(()=>1);e.filter((_,i)=>i%2).forEach(i=>{u.mods[i]=0;});};
+ const r=paidRun({prep:half});assert.ok(r.dv>1e5,`it still makes way: ${r.dv}`);assert.ok(r.dv/r.paid<=1.005,`no thrust unpaid (it waits its first step for a solve to read: ${r.u._accFull}): ${r.dv/r.paid}`);assert.ok(r.dv/r.paid>.95,`${r.dv/r.paid}`);
+ const d=unit(true);half(d);assert.equal(C.stowedAccelNow(d,0,14000),0,'damaged and no solve read yet: none this step');const h=unit(true);assert.ok(C.stowedAccelNow(h,0,14000)>0,'a whole ship starts on the healthy figure');
+ const b=unit(true);b._accFull=7000;assert.equal(C.stowedBillAccel(b,14000),7000);b._accSlope=7400;assert.equal(C.stowedBillAccel(b,14000),7400);assert.equal(C.stowedBillAccel(unit(false),14000),14000);
+});
+test('second review: engines lost while holding a speed leave nothing to use, however small the throttle was',()=>{
+ const u=unit(true),e=engines(),s=C.fleetSystems(u);u.velocity=[5e5,0,0];run(u,1,4);C.stowedAccelNow(u,0,C.propulsionMotion(u).acc0);assert.ok(u._accFull>1e4);
+ for(let i=0;i<4;i++){u.maneuver=0;C.fleetPowerStep(u,s,null,0,.25);C.heatTick(null,u,.25);C.stowedAccelNow(u,0,C.propulsionMotion(u).acc0);}
+ const held=u._accFull;assert.ok(u.propulsion.throttleAsked>0&&u.propulsion.throttleAsked<.02,`holding: throttle ${u.propulsion.throttleAsked}`);assert.ok(held>1e4,`a small throttle does not raise or lose the figure: ${held}`);
+ u.mods=design().profile.modules.map(()=>1);e.forEach(i=>{u.mods[i]=0;});const s2=C.fleetSystems(u);u.maneuver=0;C.fleetPowerStep(u,s2,null,0,.25);
+ assert.equal(u.propulsion.actualAccelMps2,0);assert.equal(C.stowedAccelNow(u,0,C.propulsionMotion(u).acc0),0,'none to use');assert.equal(u._accFull,0);
+});
+test('second review: holding a speed through the mover (maneuver = the wake over the full figure) burns the design\'s holding figure',()=>{
+ const u=unit(true),b=C.cruiseBasis(u.p),cr={...C.groupCruise([u]),holdFuelW:design().S.wakeCruise.holdFuelW},s=C.fleetSystems(u),acc0=C.propulsionMotion(u).acc0;u.velocity=[cr.speedMps,0,0];
+ const need=C.wakeResistanceAccel(b.massKg,cr.speedMps);let J0=null,J1=null;
+ for(let i=0;i<40;i++){u.maneuver=need/C.stowedBillAccel(u,acc0);C.fleetPowerStep(u,s,null,0,.25);C.heatTick(null,u,.25);C.stowedAccelNow(u,0,acc0);if(i===19)J0=C.shipFuelGauge(u).leftJ;}J1=C.shipFuelGauge(u).leftJ;
+ near((J0-J1)/5,cr.holdFuelW,.02,'the fuel a second');near(u.propulsion.actualAccelMps2,need,.02,'and the thrust is the wake\'s, not 1.19 of it');
+});
+test('second review: the trial hands its escorts\' speeds to the cruise figure too, and stored derived figures are keyed by the wake model',()=>{
+ const fs=require('node:fs'),app=fs.readFileSync(path.join(root,'js','app.js'),'utf8'),fn=app.slice(app.indexOf('function trialCruiseHTML('),app.indexOf('function trialReset('));
+ assert.match(fn,/Object\.create\(x\),\{velocity:\(e\.V\|\|\[0,0,0\]\)\.slice\(\)\}/);assert.ok(C.profileModelKey().includes('w'+C.WAKE_RESISTANCE.version+'.'),C.profileModelKey().slice(0,80));
 });
