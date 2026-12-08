@@ -17425,10 +17425,21 @@ function stowedDriveState(u){
 // throttle where they last ran. The readings are of the ship as it was when they were taken: they are dropped when its engine or
 // reactor modules or their supply have changed since (stowedDriveState) and when the last solve was not on the physical scale (it has
 // just stowed); a solve is read only if it was made for the drive as it is now (_solveSig).
+// The full-throttle figure (_accFull) after a solve that asked for throttle x and made a (reviews 2026-12-08, sixth and seventh rounds).
+// At part throttle the engines give more per unit (a ship with half its engines read 13,728 m/s² at full throttle and 14,963 at half),
+// so a figure any solve might set went up and down 4 % from step to step, the speed its stop is planned at with it, and the ship sped
+// up and braked by turns (13 % of its thrust made and not used; 8 % since). So: a solve at 0.9 of throttle or more, or at no less
+// than the solve the figure was last set by (_accFullX), sets the figure (at most the rated one); a lesser one can only lower it. A ship
+// the heat holds under 0.9 thus sets it at the throttle it runs at, and a figure read low while its supply was short comes back up.
+function stowedFullReading(u,x,a,acc0){
+ const prev=u._accFull??Math.min(acc0,cruiseBasis(u.p)?.accelMps2||acc0),read=a/x;
+ if(x>=Math.min(.9,u._accFullX??.9)){u._accFullX=x;return Math.min(acc0,read);}
+ if(read<prev){u._accFullX=x;return read;}return prev;
+}
 function stowedAccelNow(u,acc,acc0){
  if(!shieldStowed(u)||craftUnit(u)||!(acc0>0))return acc;const r=u.propulsion,x=r?.throttleAsked,a=r?.actualAccelMps2;
- const D=stowedDriveState(u),stowedNow=!!r&&r.motionScale!==1,changed=u._accSig!==undefined&&u._accSig!==D.sig||stowedNow;u._accSig=D.sig;if(changed){delete u._accFull;delete u._accSlope;}
- if(r?.motionScale===1&&x>0&&a>=0&&u._solveSig===D.sig/* fourth round: a solve made for the drive as it is now is read, also on the step a reading was dropped (a ship wearing under fire dropped it every step and never read one); a solve made before the drive changed is not */)u._accSlope=Math.min(acc0/(1-ENGINE_HEAT_CURVE.max)/* fifth round: the ceiling fleetPowerStep puts on the same slope (a reading at a hair of throttle gave 1.14 of the rated figure) */,x>=.02?a/x:Math.min(u._accSlope??Infinity,a/x))/* the same reading without the rated ceiling: what the engines gave per unit of throttle where they last ran (more than the rated figure at part throttle), for stowedBillAccel */,u._accFull=x>=.9/* sixth round: only a solve near full throttle sets the figure; a lesser one can only lower it. At part throttle the engines give more per unit (a ship with half its engines read 13,728 m/s² at full and 14,963 at half), so the figure, and with it the speed its stop is planned at, went up and down 4 % from step to step and the ship sped up and braked by turns (13 % of its thrust made and not used; 8 % with this) */?Math.min(acc0,a/x):Math.min(u._accFull??Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0),a/x)/* reviews 2026-12-08 (second round): a smaller throttle reads high (the engines give more per unit there, 1.19 at the Dreadnought's cruise), so it only ever lowers the figure — engines lost while the ship held its speed give 0 for the throttle asked, and the ship has none to use */;
+ const D=stowedDriveState(u),stowedNow=!!r&&r.motionScale!==1,changed=u._accSig!==undefined&&u._accSig!==D.sig||stowedNow;u._accSig=D.sig;if(changed){delete u._accFull;delete u._accSlope;delete u._accFullX;}
+ if(r?.motionScale===1&&x>0&&a>=0&&u._solveSig===D.sig/* fourth round: a solve made for the drive as it is now is read, also on the step a reading was dropped (a ship wearing under fire dropped it every step and never read one); a solve made before the drive changed is not */)u._accSlope=Math.min(acc0/(1-ENGINE_HEAT_CURVE.max)/* fifth round: the ceiling fleetPowerStep puts on the same slope (a reading at a hair of throttle gave 1.14 of the rated figure) */,x>=.02?a/x:Math.min(u._accSlope??Infinity,a/x))/* the same reading without the rated ceiling: what the engines gave per unit of throttle where they last ran (more than the rated figure at part throttle), for stowedBillAccel */,u._accFull=stowedFullReading(u,x,a,acc0)/* reviews 2026-12-08 (second round): a smaller throttle reads high (the engines give more per unit there, 1.19 at the Dreadnought's cruise), so it only ever lowers the figure — engines lost while the ship held its speed give 0 for the throttle asked, and the ship has none to use */;
  return acc;
 }
 // What a stowed ship's mover orders by (reviews 2026-12-08, second round): the acceleration its engines give per unit of throttle

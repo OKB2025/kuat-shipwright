@@ -246,3 +246,19 @@ test('fourth review: the order goes through the governor\'s share, and the share
  const h=C.cruiseBasis(a.p).accelMps2,b=unit(true);b._accFull=h*3;near(C.arrivalSpeed(b,h*4,1e6,1,0),Math.sqrt(h*1e6),1e-9,'the reading is capped at the healthy figure');
  const hot=stopRun({each:u=>{C.heatOf(u).runK=.3;},steps:160});assert.ok(hot.past<C.SHIELD_STOW.arriveM&&hot.v<1&&hot.standing<=1/* was 0; fifth review: the first step from rest waits for its solve */,`the governor at 0.37: ${hot.past} m past, ${hot.v} m/s, ${hot.standing} steps standing (5.4 km and 114 steps before)`);assert.ok(hot.ratio>.96/* was .995–1.005 (measured 0.9988, with thrust used a step before it was made); fifth review: 0.9796, never over 1 */&&hot.ratio<=1+1e-9,`used/paid ${hot.ratio}`);assert.ok(hot.unpaid<1e-6,`${hot.unpaid}`);
 });
+
+// Sixth and seventh physics reviews (2026-12-08).
+test('sixth and seventh reviews: the full-throttle figure is set near full throttle, or at the throttle it was last set at; a lesser solve only lowers it',()=>{
+ const read=(u,x,per)=>{u.propulsion={...(u.propulsion||{}),motionScale:1,throttleAsked:x,actualAccelMps2:x*per};u._solveSig=C.stowedDriveState(u).sig;C.stowedAccelNow(u,0,14000);return u._accFull;};
+ const u=unit(true);assert.equal(read(u,1,13000),13000);assert.equal(u._accFullX,1);
+ assert.equal(read(u,.5,14800),13000,'half throttle reads high (more per unit there): the figure stands');assert.equal(u._accFullX,1);
+ assert.equal(read(u,.95,13800),13800,'near full throttle: it sets the figure, up as well');assert.equal(read(u,1,20000),14000,'at most the rated figure');
+ assert.equal(read(u,.5,9000),9000,'a lesser solve lowers it');assert.equal(u._accFullX,.5);
+ assert.equal(read(u,.3,12000),9000,'and one at less throttle than that does not raise it');assert.equal(read(u,.5,12000),12000,'one at the throttle it was set at does: a ship the heat holds under 0.9 gets its figure back');
+ assert.equal(read(u,.01,1e6/.01*0+8000),8000,'a hair of throttle can still lower it');
+ /* a ship with half its engines stopping at a mark: the plan no longer swings with the throttle (measured 13.17 % of the thrust made
+    and not used before, 8.21 % now; the bound is a watch on that, not a figure from the spec) */
+ const e=engines(),r=stopRun({prep:x=>{x.mods=design().profile.modules.map(()=>1);e.filter((_,i)=>i%2).forEach(i=>{x.mods[i]=0;});}});
+ assert.ok(r.ratio>.90&&r.ratio<=1+1e-9,`half the engines gone: used/made ${r.ratio}`);assert.ok(r.unpaid<1e-6);assert.ok(r.past<C.SHIELD_STOW.arriveM&&r.v<1);
+ const h=C.heatOf(r.u);assert.equal(h.damageLimit,1,'the heat store is not hurt by it');assert.ok(h.peakJ<.5*h.capacityJ,`the most heat stored: ${h.peakJ/h.capacityJ} of the capacity (measured 0.28)`);
+});
