@@ -2015,7 +2015,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
       { const k0 = binOf(b.x0), k1 = binOf(b.x1), nk = k1 - k0 + 1; for (let k = k0; k <= k1; k++) { strA[k] += b.w * b.h * (1 - b.tp * 0.5) * .12 * materialRatio; bins[k] += m / nk; } }
       continue;
     }
-    const shellT0 = TANK_SHELL_DENS[pt.k] != null ? V * TANK_SHELL_DENS[pt.k] : null, m = shellT0 != null && pt.k === 'fuel' ? shellT0 + (V * d.dens - shellT0) * tankCompression(pt)/* 2026-12-08 #90 a tank compressed k times holds k times the hypermatter */ : V * d.dens, shellT = shellT0 != null ? shellT0 : m; tankContentT += m - shellT; hpSum += shellT * d.hp/* physics review 2026-12-05: what a tank holds weighs but does not make the ship tougher */; const price=partBuildCost(pt,V);cost += price; costBy[costCategory(pt.k)] += price; crew += V * d.crew / 1000; Vint += V * newHull/Math.max(1,vs.length);
+    const shellT0 = TANK_SHELL_DENS[pt.k] != null ? V * TANK_SHELL_DENS[pt.k] : null, m0 = shellT0 != null && pt.k === 'fuel' ? shellT0 + (V * d.dens - shellT0) * tankCompression(pt)/* 2026-12-08 #90 a tank compressed k times holds k times the hypermatter */ : V * d.dens, shellT = shellT0 != null ? shellT0 : m0, storeT = zoneStoreMassT(ship, pt, V)/* 2026-12-08 #82 what a storage zone holds weighs as loaded (gas, spare rounds, crew supplies) */, m = m0 + storeT; tankContentT += m - shellT; hpSum += shellT * d.hp/* physics review 2026-12-05: what a tank holds weighs but does not make the ship tougher */; const price=partBuildCost(pt,V);cost += price; costBy[costCategory(pt.k)] += price; crew += V * d.crew / 1000; Vint += V * newHull/Math.max(1,vs.length);
     const ab = partAABB(pt), k0 = binOf(ab[0]), k1 = binOf(ab[3]), span = k1 - k0 + 1;
     if(pt._zone?.xs?.length){
       // physics review 2026-12-05: a zone's weight lies where its free space is (a tapering bow has little of it), not evenly
@@ -2667,7 +2667,7 @@ function repulsorliftOf(totalMass){const total=Math.max(0,+totalMass||0),volume=
 // A feed room (a box) becomes a hypermatter tank of its own box, so the stored volume is the silos' and feed rooms' together.
 // A label that is only a retired default name is dropped so the new name shows (only in a design that still needs converting). The counts go to s.consolidatedParts (the
 // editor's load note). Kinds with no successor (scanner, the bridge pods) are removed by the same pass (removed).
-const CONSOLIDATED_PARTS=Object.freeze({aux:'gen',pump:'fuel',localShield:'shield',targetComputer:'firecontrol',navComputer:'firecontrol'/* 2026-12-07 #89 */,service:'hangar',inertial:'obsolete',integrity:'obsolete'});
+const CONSOLIDATED_PARTS=Object.freeze({aux:'gen',pump:'fuel',localShield:'shield',targetComputer:'firecontrol',navComputer:'firecontrol'/* 2026-12-07 #89 */,service:'hangar',inertial:'obsolete',integrity:'obsolete',lifeSupport:'obsolete',laserGas:'obsolete'/* 2026-12-08 #82: life support is part of the crew's rooms and seats; the laser gas is held in storage zones (zoneContents) */});
 const ABOLISHED_ACCEL_PARTS=new Set(['inertial','integrity']);/* 2026-12-05 (user「縦強度、構造維持装置、慣性制御装置は廃止で」) */
 const CONSOLIDATED_REMOVED=new Set(['scanner']);
 const CONSOLIDATED_REMOVED_FITS=new Set(['podBridge','podAir','podHangar','podCombat','winBridge','winAir','winHangar','winCombat']);
@@ -2798,6 +2798,7 @@ for(const [k,name,dens,col,def,cost,desc] of [
 // 2026-12-05 parts consolidation (decisions 10-12): life support, laser gas and the manoeuvring thrusters serve ships too, at a ship's
 // sizes (an aircraft keeps CRAFT_PART_SIZE). They leave the aircraft-only group for the support group.
 for(const k of ['lifeSupport','laserGas','maneuver'])Object.assign(PARTS[k],{group:'support',max:240});
+for(const k of ['lifeSupport','laserGas'])PARTS[k].catalogHidden=PARTS[k].retired=true;/* 2026-12-08 #82 (user「生命維持装置は要員区画や乗員区画に含まれるとして廃止」「レーザーガスを貯蔵区画に統合」): no longer placed; a saved one becomes the stand-in 廃止部品 on load (migrateConsolidatedParts) */
 Object.assign(PARTS.navComputer,{group:'command'});PARTS.navComputer.catalogHidden=PARTS.navComputer.retired=true;/* 2026-12-07 #89 merged into the control-systems zone (migrateConsolidatedParts) */
 // Retain old stable kinds for saved drawings; new installation has one entry
 // for each combined function. Launcher magazines remain generated equipment.
@@ -3311,7 +3312,7 @@ function engineeringStats(ship,S){
   // 2026-12-05 no feed limit (P-1): 1 with a hypermatter tank, 0 without; the ratio already sets the reactor output (reactorPower).
   S.supplyRatio=reactantSupplyRatio(ship,id=>!!info[id]?.overlap)/* physics review F10: the tanks S.fuelVolume counts */;
   S.fieldGain=craftFieldGain(Math.max(.001,S.dims?.[0]||0));/* 2026-12-05 the inertial and integrity devices are abolished: no support figure, no factor on the acceleration */S.repulsorlift=repulsorliftOf(S.mass);S.repulsorSupport=S.repulsorlift.support/* 2026-11-26 no part: carried for the design's mass (REPULSORLIFT) */;
-  S.crewCapacity=0;S.troopCapacity=0;S.vehicleCapacity=(S.aviation?.vehicles||[]).reduce((n,r)=>n+r.embarked,0);S.vehicleSizeCapacity=(S.aviation?.vehicleSize||0)+(S.aviation?.freeSize||0);S.cargoCapacity=v('cargo')*.4;S.serviceCapacity=Math.floor((v('hangar')+v('service'))/1500)/* 2026-12-05 P-7 A: the hangar's volume serves too */;
+  S.crewCapacity=0;S.troopCapacity=0;S.vehicleCapacity=(S.aviation?.vehicles||[]).reduce((n,r)=>n+r.embarked,0);S.vehicleSizeCapacity=(S.aviation?.vehicleSize||0)+(S.aviation?.freeSize||0);{const st=storeTotals(ship,id=>!!info[id]?.overlap);S.cargoCapacity=Math.max(0,v('cargo')*STORE_USABLE-(st.usableM3-st.freeM3));}/* 2026-12-08 #82 the hold left free by what the storage zones are given to hold */S.serviceCapacity=Math.floor((v('hangar')+v('service'))/1500)/* 2026-12-05 P-7 A: the hangar's volume serves too */;
   S.airControl=Object.values(S.commandInfo).filter(c=>c.role==='air'&&c.ratio>=.5).length;S.hangarControl=Object.values(S.commandInfo).filter(c=>c.role==='hangar'&&c.ratio>=.5).length;
   // Field-strength gain is a common game coefficient, not a class-name override.
   S.bareStructAccel=S.aStruct;S.structLimited=S.aStruct<S.aThrust;S.aEff=S.aThrust;S.accelG=S.aEff/G0;S.structG=S.aStruct/G0;S.MGLT=Math.round(S.accelG/30);
@@ -5130,7 +5131,7 @@ function bakeAllCuts(ship){
  for(const p of ship.parts)if(isShapePart(p))for(const k of Object.keys(p))if(k[0]==='_'&&k!=='_solidCutShip')delete p[k];delete ship._cache;delete ship._trenchArmamentKey;
  return report;
 }
-function serialize(ship){for(const scope of trenchArmamentScopes(ship))for(const t of scope.trenches)if(t.armament)normalizeTrenchArmament(t.armament);ship=migrateWeaponDesign(ship);if(ship._surfaceSource)return serialize(ship._surfaceSource);migrateLegacyPropulsion(ship);surfaceSync(ship);const o=v3Serialize(ship);for(const p of o.parts)if(p.k==='fuel'&&!Array.isArray(p.room))p.capsule=true;/* 2026-12-08 #90 a tank written by this version is a capsule (migrateHypermatterTanks) */for(const key of ['parts','fits'])for(const p of o[key]){const source=ship[key].find(q=>q.id===p.id);if(source?.placement)p.placement=normalizePlacementMetadata(source.placement,source);if(source?.engineMountSupport)p.engineMountSupport=normalizeEngineMountSupport(source.engineMountSupport);}stripPlacementBodies(o,ship);o.groundForces=[];if(ship.surfaces)o.surfaces=normalizeSurfaces(ship.surfaces);{const z=normalizeZones(ship.zones);if(z)o.zones=z;}/* 2026-12-05 phase C: the interior zones; absent when the whole interior is one empty zone (2026-12-06; one crew zone before) */if(Array.isArray(ship.groups)&&ship.groups.length){const g=normalizeGroups(ship.groups,ship).groups;if(g.length){o.groups=g;o.nextId=Math.max(o.nextId||1,...g.map(x=>x.id+1));}}for(const k of ['paint','lights','engineGlow','hullBands','detail','reference','hullSkin','autoHabitation','hullLocked','shipClass','faction'])if(ship[k]!=null)o[k]=JSON.parse(JSON.stringify(ship[k]));{const r=cleanStructuralRecord((ship._surfaceSource||ship)._structuralRecord);if(r)o.structuralMaterial=r;}{const r=cleanArmoredRecord((ship._surfaceSource||ship)._armoredRecord);if(r)o.armoredMaterial=r;}/* 2026-11-28 the closed-door armoured area *//* 2026-11-27 the structures' material kept with the design */o.tankModel=HYPERMATTER_TANK.version/* 2026-12-08 #90 */;o.turretSupportRule=TURRET_SUPPORT_RULE;o.craftLaserRule=CRAFT_LASER_RULE_VERSION/* 2026-11-26 this save's aircraft lasers carry bores under the yield rule of 2026-11-25 (50 kt at 0.05 m, 800 kt at 0.30 m) and are seated as tubes */;if(ship.batteries?.length)o.batteries=normalizeBatteries(ship.batteries);if(ship.decals?.length){const z=normalizeDecals(ship.decals,ship.decalImages);o.decals=z.decals;if(Object.keys(z.images).length)o.decalImages=z.images;}const links=normalizeLinks(ship.links);if(links)o.links=persistentEngineFeedLinks(generatedEngineFeedLinks(ship,links));return clearDesignLoadouts(o);}
+function serialize(ship){for(const scope of trenchArmamentScopes(ship))for(const t of scope.trenches)if(t.armament)normalizeTrenchArmament(t.armament);ship=migrateWeaponDesign(ship);if(ship._surfaceSource)return serialize(ship._surfaceSource);migrateLegacyPropulsion(ship);surfaceSync(ship);const o=v3Serialize(ship);for(const p of o.parts)if(p.k==='fuel'&&!Array.isArray(p.room))p.capsule=true;/* 2026-12-08 #90 a tank written by this version is a capsule (migrateHypermatterTanks) */for(const key of ['parts','fits'])for(const p of o[key]){const source=ship[key].find(q=>q.id===p.id);if(source?.placement)p.placement=normalizePlacementMetadata(source.placement,source);if(source?.engineMountSupport)p.engineMountSupport=normalizeEngineMountSupport(source.engineMountSupport);}stripPlacementBodies(o,ship);o.groundForces=[];if(ship.surfaces)o.surfaces=normalizeSurfaces(ship.surfaces);{const z=normalizeZones(ship.zones);if(z)o.zones=z;}{const ids=storageZoneIds(ship),zc=normalizeZoneContents(ship.zoneContents,id=>ids.has(id));if(zc)o.zoneContents=zc;}/* 2026-12-08 #82 what the storage zones hold; only zones that are storage now *//* 2026-12-05 phase C: the interior zones; absent when the whole interior is one empty zone (2026-12-06; one crew zone before) */if(Array.isArray(ship.groups)&&ship.groups.length){const g=normalizeGroups(ship.groups,ship).groups;if(g.length){o.groups=g;o.nextId=Math.max(o.nextId||1,...g.map(x=>x.id+1));}}for(const k of ['paint','lights','engineGlow','hullBands','detail','reference','hullSkin','autoHabitation','hullLocked','shipClass','faction'])if(ship[k]!=null)o[k]=JSON.parse(JSON.stringify(ship[k]));{const r=cleanStructuralRecord((ship._surfaceSource||ship)._structuralRecord);if(r)o.structuralMaterial=r;}{const r=cleanArmoredRecord((ship._surfaceSource||ship)._armoredRecord);if(r)o.armoredMaterial=r;}/* 2026-11-28 the closed-door armoured area *//* 2026-11-27 the structures' material kept with the design */o.tankModel=HYPERMATTER_TANK.version/* 2026-12-08 #90 */;o.turretSupportRule=TURRET_SUPPORT_RULE;o.craftLaserRule=CRAFT_LASER_RULE_VERSION/* 2026-11-26 this save's aircraft lasers carry bores under the yield rule of 2026-11-25 (50 kt at 0.05 m, 800 kt at 0.30 m) and are seated as tubes */;if(ship.batteries?.length)o.batteries=normalizeBatteries(ship.batteries);if(ship.decals?.length){const z=normalizeDecals(ship.decals,ship.decalImages);o.decals=z.decals;if(Object.keys(z.images).length)o.decalImages=z.images;}const links=normalizeLinks(ship.links);if(links)o.links=persistentEngineFeedLinks(generatedEngineFeedLinks(ship,links));return clearDesignLoadouts(o);}
 // Owned profiles are authored geometry. Validate known fields without widening
 // narrow stations or adding optional defaults from the legacy editor loader.
 function normalizeOwnedHullProfile(raw){
@@ -5208,7 +5209,7 @@ function deserialize(o,internalOptions=null){
   // stores ring braces at roll 225 and 315, which the clamp turned to 180).
   const wrapAngle=v=>{if(!Number.isFinite(v))return 0;if(v>=-180&&v<=180)return v;/* in range: unchanged (no float drift; -180 stays as the vertical mirror writes it; high-effort review) */const a=((v+180)%360+360)%360-180;return a===-180?180:a;};
   if(cells)s.retiredCells=cells;
-  {const z=normalizeZones(o.zones);if(z)s.zones=z;}
+  {const z=normalizeZones(o.zones);if(z)s.zones=z;}{const zc=normalizeZoneContents(o.zoneContents);if(zc)s.zoneContents=zc;}
   if(o._consolidated)s.consolidatedParts={...o._consolidated};/* 2026-12-05 parts consolidation: the editor's load note */
   if(internalOptions?.hullLocal){s._hullLocalBlueprint=true;s._aviationMigrated=true;}
   for(const h of s.hatches){const q=o.hatches?.find(q=>q.id===h.id),owner=o.parts.find(p=>p.id===q?.hullOwner&&p.k==='struct'&&p.form==='hull');if(owner&&Number.isInteger(q.hullHatch)&&owner.hullData?.hatches?.some(a=>a.id===q.hullHatch)){h.hullOwner=owner.id;h.hullHatch=q.hullHatch;}}
@@ -10720,18 +10721,16 @@ function craftThermalBank(ship,key,volume,index,thin=false){
 // saved design never invokes it, so removed or modified systems stay exactly as the user saved them.
 function installCraftSystems(ship,recipe){
  if(!ship||!recipe||!Array.isArray(recipe.anchors)||!recipe.anchors.length)return ship;
- const keys=['lifeSupport','ejectSeat','firecontrol','maneuver','laserGas'];
+ const keys=['ejectSeat','firecontrol','maneuver'];/* 2026-12-08 #82: no life-support device and no laser-gas tank is placed (both retired); recipe.lifeHours, recipe.suit and recipe.gasSeconds are no longer read. The gas is loaded in a storage zone. */
  if(keys.some(k=>!PARTS[k]))throw new Error('機体システムの部品定義がありません');
  const cockpits=ship.parts.filter(p=>p.k==='cockpit'),seats=cockpits.reduce((n,p)=>n+Math.max(1,p.seats||1),0),mass=Math.max(0,+recipe.mass||0)*1.25;
  const weapons=ship.fits.map(f=>({f,d:fitSpec(f)})).filter(({f,d})=>d?.cat==='w'&&!f.float),target=weapons.filter(({d})=>!weaponRoles(d).pointDefense/* 2026-12-07: point defence asks no targeting capacity (craftSystemRequirements) */).reduce((n,{f})=>n+Math.max(.25,(f.scale||1)**2),0);
  const laser=weapons.filter(({f,d})=>FITS[f.k]?.craft&&d.tt>0&&!d.store).reduce((n,{d})=>n+(d.power||0)/CRAFT_LASER_UNIT_W,0);
  const plans=[],cube=v=>Math.max(.1,Math.ceil(Math.cbrt(Math.max(0,v))*100+1e-8)/100),offer=(k,label,volume,preferred)=>plans.push({k,label,d:cube(volume),preferred});
- if(seats&&!recipe.suit)offer('lifeSupport','生命維持装置',Math.max(seats*.035,seats*(recipe.lifeHours||12)/240));
  let seat=0;for(const p of cockpits)for(let i=0;i<Math.max(1,p.seats||1);i++)offer('ejectSeat','射出座席機構 '+(++seat),.022,[p.c[0],p.c[1]-p.d*.7,p.c[2]+(i-(Math.max(1,p.seats||1)-1)/2)*.32]);
  // 2026-12-05 parts consolidation (P-1): no feed equipment; the hypermatter tank feeds the reactors (recipe.pumpMargin is not read).
  offer('firecontrol','制御システム区画',Math.max(.01,target*.004*1.15));/* 2026-12-05 decision 8; 2026-12-07 #89: one control-systems zone serves the navigation (.01 m³, as the navigation computer was) and the targeting in full, so the larger of the two */
  for(let i=0;i<4;i++)offer('maneuver','姿勢制御スラスター '+(i+1),Math.max(.005,mass/1000/4));
- if(laser>0)for(let i=0;i<2;i++)offer('laserGas','レーザーガス供給槽 '+(i+1),laser*(recipe.gasSeconds||600)/30000/2*1.05);
  /* 2026-11-26 no landing equipment is placed: the repulsorlift is carried for the mass without a part (REPULSORLIFT). recipe.landing, recipe.liftLoad and the walking / wing-stand names are no longer read here. */
  const offsets=[];for(let x=-4;x<=4;x++)for(let y=-4;y<=4;y++)for(let z=-4;z<=4;z++)offsets.push([x,y,z]);offsets.sort((a,b)=>dot(a,a)-dot(b,b)||a[0]-b[0]||a[1]-b[1]||a[2]-b[2]);
  const before=ship.parts.slice(),nextId=ship.nextId,suits=cockpits.map(p=>p.suit),oldVersion=ship.systemsVersion;
@@ -15480,7 +15479,7 @@ function referenceSpeedProfile(profile,key){
 // Physical nozzle foundations now contribute their real material and thermal
 // mass. Saved combat figures need rebuilding without changing engine ratings.
 const POINT_DEFENSE_ROLES_VERSION=33;/* the earliest profile version whose dual-purpose battery is known to be a part of its gun figures, scaled alike: from v31 (93b4963e, where this repository's history starts) the battery and the pd/dualPurpose flags come from weaponRoles (point defence only); v32 began at e0bc1014 with the gun figures scaled by the plant (gunPlantK) and the battery not, and the battery took the same per-arc scale (gunPlantArcs) only at 4cd26aed, still v32; v33 (ebdeaf84) and later scale both alike. Read by automaticDefenseProfile. */
-const FLEET_PROFILE_VERSION=64;/* 64 (2026-12-08 #90): a hypermatter tank is a capsule (a saved cylinder or box converted to the capsule of its volume), the hull no longer clips it (one standing out holds nothing), and it may be compressed (its stored hypermatter, mass and holding power and heat): a saved profile's fuel, mass and hotel load are rebuilt. *//* 63 (2026-12-07 #89b, user「大型統合艦橋の中身は指揮区画を詰め込んで」「全部を指揮区画に」; Opus/high review 2026-12-08): the ISD bridge body's interior is command zone by default and its own fire-control and navigation rooms are gone, so a saved ISD design's fire control, navigation, command volume, crew and mass change; a structure's zone fill (zoneFill) serves as the part of its kind. 62 (2026-12-07, user「これの緑色の箱と箱同士を繋ぐ廊下みたいな感じに乗員区画を解釈する。箱は5×5×3で一部屋2人換算。」): a head takes 45 m³ of a crew zone on every design (personVolume, CREW_ROOM), so the crew the quarters house (crewHoused) changes. 61 (2026-12-07, user「照準処理能力の対象に点防御は数えないで。点防御は自己完結したCIWS」): point defence takes no share of the targeting capacity (fireK, acc) nor of the fire-control rooms (aimGuns, aimRatio). *//* 60 (2026-12-07, J12-a Q-9): the gun figures the judgements read come from the mounts under the default orders (fleetFireTable): no point defence, guns outside the fire-control count end at sight, ion guns counted only on a field that is down. *//* 59 (2026-12-06): an undivided design is one empty zone (no living space but living-quarters parts), saved heat zones load as empty zones, the crew modules take only crew-zone cells, and the crew aboard in battle is the needed crew (crewMax; crewHoused, the housed crew, bounds the loss of a hit on the quarters), so crew, life support, heat conversion and mass of unchanged designs change. 58 (2026-12-06): a hangar zone loses the volume of the operations decks laid over it (it lost whole grid cells), so the craft a design with such decks stores change. 57 (2026-12-06): a design with an operations deck carries the craft standing ready and the feed from its hangar zones (deckReady, deckFeed), and the deck part stores nothing. 56 (2026-12-06): the longitudinal strength and the inertial factor no longer limit the acceleration (abolished). 55 (2026-12-05): the manoeuvring thrusters' electricity is carried apart (grid.attitude) and drawn only while the ship turns. */
+const FLEET_PROFILE_VERSION=65;/* 65 (2026-12-08 #82): the laser gas and the crew's supplies are what the storage zones hold (systems.laserGasSeconds, systems.lifeSupportHours), a profile carries its spare rounds (spareRounds), the life-support and laser-gas parts are retired, and what the zones hold counts in the mass.  64 (2026-12-08 #90): a hypermatter tank is a capsule (a saved cylinder or box converted to the capsule of its volume), the hull no longer clips it (one standing out holds nothing), and it may be compressed (its stored hypermatter, mass and holding power and heat): a saved profile's fuel, mass and hotel load are rebuilt. *//* 63 (2026-12-07 #89b, user「大型統合艦橋の中身は指揮区画を詰め込んで」「全部を指揮区画に」; Opus/high review 2026-12-08): the ISD bridge body's interior is command zone by default and its own fire-control and navigation rooms are gone, so a saved ISD design's fire control, navigation, command volume, crew and mass change; a structure's zone fill (zoneFill) serves as the part of its kind. 62 (2026-12-07, user「これの緑色の箱と箱同士を繋ぐ廊下みたいな感じに乗員区画を解釈する。箱は5×5×3で一部屋2人換算。」): a head takes 45 m³ of a crew zone on every design (personVolume, CREW_ROOM), so the crew the quarters house (crewHoused) changes. 61 (2026-12-07, user「照準処理能力の対象に点防御は数えないで。点防御は自己完結したCIWS」): point defence takes no share of the targeting capacity (fireK, acc) nor of the fire-control rooms (aimGuns, aimRatio). *//* 60 (2026-12-07, J12-a Q-9): the gun figures the judgements read come from the mounts under the default orders (fleetFireTable): no point defence, guns outside the fire-control count end at sight, ion guns counted only on a field that is down. *//* 59 (2026-12-06): an undivided design is one empty zone (no living space but living-quarters parts), saved heat zones load as empty zones, the crew modules take only crew-zone cells, and the crew aboard in battle is the needed crew (crewMax; crewHoused, the housed crew, bounds the loss of a hit on the quarters), so crew, life support, heat conversion and mass of unchanged designs change. 58 (2026-12-06): a hangar zone loses the volume of the operations decks laid over it (it lost whole grid cells), so the craft a design with such decks stores change. 57 (2026-12-06): a design with an operations deck carries the craft standing ready and the feed from its hangar zones (deckReady, deckFeed), and the deck part stores nothing. 56 (2026-12-06): the longitudinal strength and the inertial factor no longer limit the acceleration (abolished). 55 (2026-12-05): the manoeuvring thrusters' electricity is carried apart (grid.attitude) and drawn only while the ship turns. */
 /* 54 (2026-12-05, parts consolidation phase C, P-14/P-16): the interior is divided into zones (ship.zones); a crew zone gives the life support of the people it houses on every design. *//* 53 (2026-12-05, parts consolidation phase B, P-10): one rule for ships and craft — seats count as crew on every design, lasers take the small-craft yield formula and 4 shots a second, no 6.5x cap on shield return, one turning energy loss, craft below 60 m. (The two aiming formulas stay: docs/parts-consolidation-2026-12-05.md.) *//* 52 (2026-12-05, user「1入れない」「3球体砲は区画を作らない」): the heat capacity leaves out what the tanks hold; a ball turret has no room inside. */
 ///* 51 (2026-12-05, user「そこまで大きくない砲には内部区画は必要ないのでは？」): a single turbolaser or ion cannon under 2.5 TT a volley has no room inside (its mass and occupied volume go). */
 /* 50 (2026-12-05, user「貯蔵庫は搭載ガス分の重量が発生するようにして」「充電区画は箱は廃止…円筒状の区画」): tanks weigh their contents (22.59 t/m³), the room under a gun is a cylinder, and the strategic map's guns spend gas; saved profiles are recomputed. */
@@ -15551,7 +15550,7 @@ function fleetProfile(S,name,ship){
  if(ship&&S?.zonePartShares)adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89 */;
  const model=ship?propulsionProfile(ship,S):S.propulsion,planningAcceleration=Math.max(0,Math.min(model?.ratedAccelMps2??S.ratedAccelMps2??0,model?.accelerationLimitMps2??S.maximumAccelMps2??0)),planningG=planningAcceleration/G0;
  const p=profile({...S,accelG:planningG},name),accel=planningAcceleration*FLEET_RULES.accelScale,dr=S.draw||{},mglt=S.craft?craftSpeed(planningG)/MGLT.ms:sublightMGLT(planningG,engineDepthRatio(ship));   // assumed fallback; published reference speeds are applied below
- const out={...p,profileVersion:FLEET_PROFILE_VERSION,tankContentKg:Math.max(0,S.tankContentT||0)*1000,embarkedSlots:Math.floor(S.slots||0),aviationSize:S.aviation?.usedSize||0,launch:S.launchPotential??p.launch,/* regression review 2026-12-06: only a design that has an operations deck carries the figures; one without (an older design whose hatches open from the hull) launches as before */...(S.deckCount>0&&Number.isFinite(S.deckReady)?{deckReady:S.deckReady,deckFeed:S.deckFeed||0}:{}),slidingHatches:S.slidingHatches||0,hatchOpenSeconds:S.slidingHatches?S.hatchOpenSeconds||4:0,hatchCloseSeconds:S.slidingHatches?S.hatchCloseSeconds||4:0,gunArcs:gunPlantArcs(S,S.alphaRate),ionArcs:gunPlantArcs(S,S.ionRate),aaArcs:[...(S.aaArc||[0,0,0,0,0,0])],accel,mglt:Math.round(mglt*10)/10,maxSpeed:accel>0?mglt*MGLT.ms:0,turnRate:accel>0?designTurnRate(S,p.len,planningG):0,width:S.dims[1],height:S.dims[2],power:S.xISD};
+ const out={...p,profileVersion:FLEET_PROFILE_VERSION,tankContentKg:Math.max(0,S.tankContentT||0)*1000,spareRounds:Math.max(0,S.stores?.spareRounds||0)/* 2026-12-08 #82 the spare missiles and torpedoes its storage zones hold: they refill the launchers between battles (shipStoresTick) */,embarkedSlots:Math.floor(S.slots||0),aviationSize:S.aviation?.usedSize||0,launch:S.launchPotential??p.launch,/* regression review 2026-12-06: only a design that has an operations deck carries the figures; one without (an older design whose hatches open from the hull) launches as before */...(S.deckCount>0&&Number.isFinite(S.deckReady)?{deckReady:S.deckReady,deckFeed:S.deckFeed||0}:{}),slidingHatches:S.slidingHatches||0,hatchOpenSeconds:S.slidingHatches?S.hatchOpenSeconds||4:0,hatchCloseSeconds:S.slidingHatches?S.hatchCloseSeconds||4:0,gunArcs:gunPlantArcs(S,S.alphaRate),ionArcs:gunPlantArcs(S,S.ionRate),aaArcs:[...(S.aaArc||[0,0,0,0,0,0])],accel,mglt:Math.round(mglt*10)/10,maxSpeed:accel>0?mglt*MGLT.ms:0,turnRate:accel>0?designTurnRate(S,p.len,planningG):0,width:S.dims[1],height:S.dims[2],power:S.xISD};
  if(ship?._referencePhysicalRevision)out.referencePhysicalRevision={...ship._referencePhysicalRevision};
  {const fields=ship?localFieldsOf(ship,S,out.modules||[]):[];if(fields.length)out.localFields=fields;}
  if(S.craftSystems)out.systems=cleanCraftSystems(S.craftSystems);
@@ -20410,6 +20409,32 @@ const ZONE_KINDS=Object.freeze({empty:Object.freeze({name:'空き区画',part:nu
     rank as those parts do: below the parts placed in them (not a priority zone). The whole-ship partition does not offer them. */
  firecontrol:Object.freeze({name:'制御システム区画',part:'firecontrol',structureOnly:true,color:[192,118,113]}),command:Object.freeze({name:'指揮区画',part:'command',structureOnly:true,color:[180,178,213]})});
 const ZONE_ROOT_KIND='empty',ZONE_RETIRED_KINDS=Object.freeze({heat:'empty'});
+// ---------- what a storage zone holds (2026-12-08 #82) ----------
+// User 2026-12-07「貯蔵庫の内容編集が欲しい。ミサイルやガス、乗員物資等」「設計で区画ごと」「レーザーガスの予備ではなくレーザーガスを貯蔵区画に統合」
+// 「乗員物資には酸素(1人あたり一日1kg必要)水分(1人あたり一日2.5kg必要)食事(1人あたり一日0.7kg(乾燥ベース))を含みこれで行動日数を計算する」
+// 「体積については液体酸素、液体の水、食事は乾燥食料を圧縮したものと捉えて」; 2026-12-08「質量に関しては燃料も弾も物資も使っても変わらない形にして」.
+// Each storage zone (a leaf of the partition, or a structure filled with storage) has shares of its usable room given to laser gas, spare
+// rounds and crew supplies: ship.zoneContents = {<zone id>: {gas, rounds, supply}}, each 0..1, together at most 1; what is left is free
+// hold (cargo for the supply line, as before). The record stands beside ship.zones (the partition's own text keys the geometry caches).
+// A zone's usable room is STORE_USABLE of its free volume (the share a hold had as cargo: racks, tanks, gangways take the rest).
+// What is loaded counts in the design's mass as loaded and stays in it: using it does not make the ship lighter.
+// My choices, not the user's: liquid oxygen 1,141 kg/m³, water 1,000 kg/m³, compressed dried food 800 kg/m³; a spare round 1.5 t (the
+// supply line's SUPPLY.missile) stowed in 3 m³; the usable share 0.4.
+const STORE_USABLE=.4,CREW_SUPPLY=Object.freeze({version:1,oxygenKg:1,waterKg:2.5,foodKg:.7,oxygenKgM3:1141,waterKgM3:1000,foodKgM3:800}),
+ CREW_SUPPLY_KG_DAY=CREW_SUPPLY.oxygenKg+CREW_SUPPLY.waterKg+CREW_SUPPLY.foodKg,CREW_SUPPLY_M3_DAY=CREW_SUPPLY.oxygenKg/CREW_SUPPLY.oxygenKgM3+CREW_SUPPLY.waterKg/CREW_SUPPLY.waterKgM3+CREW_SUPPLY.foodKg/CREW_SUPPLY.foodKgM3,
+ SPARE_ROUND=Object.freeze({massT:1.5,volumeM3:3});
+const STORE_KINDS=Object.freeze({gas:Object.freeze({name:'レーザーガス',tM3:PARTS.laserGas.dens-TANK_SHELL_DENS.laserGas/* what a tank held, less its shell */}),rounds:Object.freeze({name:'予備弾（ミサイル・魚雷）',tM3:SPARE_ROUND.massT/SPARE_ROUND.volumeM3}),supply:Object.freeze({name:'乗員物資',tM3:CREW_SUPPLY_KG_DAY/CREW_SUPPLY_M3_DAY/1000})}),STORE_KEYS=Object.freeze(Object.keys(STORE_KINDS));
+function normalizeStoreShares(c){const out={};let sum=0;for(const k of STORE_KEYS){const v=Number.isFinite(c?.[k])?clamp(c[k],0,1):0;if(v>1e-9){out[k]=v;sum+=v;}}if(sum>1)for(const k of Object.keys(out))out[k]/=sum;return Object.keys(out).length?out:null;}
+// keep(id): whether the zone id still names a storage zone (serialize prunes what a changed partition left behind); absent, every id stays.
+function normalizeZoneContents(v,keep){if(!v||typeof v!=='object'||Array.isArray(v))return null;const out={};let n=0;for(const key of Object.keys(v)){const id=Number(key);if(!Number.isInteger(id)||id<=0||id>=ZONE_ID_BASE||keep&&!keep(id)||n>=4*ZONE_MAX_LEAVES+4096)continue;const c=normalizeStoreShares(v[key]);if(c){out[id]=c;n++;}}return n?out:null;}
+function storageZoneIds(ship){const src=ship?._surfaceSource||ship,ids=new Set();for(const l of zoneState(src).leaves)if(l.kind==='storage')ids.add(l.id);for(const p of src?.parts||[])if(structureZoneFill(p)==='storage')ids.add(ZONE_STRUCT_BASE+p.id);return ids;}
+function zoneContents(ship,id){const src=ship?._surfaceSource||ship,c=normalizeStoreShares(src?.zoneContents?.[id])||{},out={};let sum=0;for(const k of STORE_KEYS){out[k]=c[k]||0;sum+=out[k];}out.free=Math.max(0,1-sum);return out;}
+function zoneSetContents(ship,id,contents){if(!storageZoneIds(ship).has(id))return {ok:false,error:'貯蔵区画が見つかりません'};const c=normalizeStoreShares(contents);if(c){ship.zoneContents={...(ship.zoneContents||{}),[id]:c};}else if(ship.zoneContents){const o={...ship.zoneContents};delete o[id];if(Object.keys(o).length)ship.zoneContents=o;else delete ship.zoneContents;}return {ok:true};}
+function zoneStoreMassT(ship,room,V){if(!room||room.k!=='cargo'||room.zone==null)return 0;const c=zoneContents(ship,room.zone),u=Math.max(0,V)*STORE_USABLE;return STORE_KEYS.reduce((n,k)=>n+u*c[k]*STORE_KINDS[k].tM3,0);}
+// The whole ship's stores: cubic metres of each kind, the free hold, the tonnes loaded, and the rows by zone. bad(id): a room out of use.
+function storeTotals(ship,bad){const out={usableM3:0,freeM3:0,massT:0,zones:[]};for(const k of STORE_KEYS)out[k+'M3']=0;
+ for(const r of zoneRooms(ship)){if(r.k!=='cargo'||r.zone==null||bad&&bad(r.id))continue;const V=Math.max(0,partVolume(r)),u=V*STORE_USABLE,c=zoneContents(ship,r.zone),row={id:r.zone,usableM3:u,freeM3:u*c.free,massT:0};for(const k of STORE_KEYS){row[k+'M3']=u*c[k];out[k+'M3']+=row[k+'M3'];row.massT+=row[k+'M3']*STORE_KINDS[k].tM3;}out.usableM3+=u;out.freeM3+=row.freeM3;out.massT+=row.massT;out.zones.push(row);}
+ out.spareRounds=Math.floor(out.roundsM3/SPARE_ROUND.volumeM3+1e-9);out.gasTT=out.gasM3*LASER_GAS_TT_M3;out.supplyPersonDays=out.supplyM3/CREW_SUPPLY_M3_DAY;return out;}
 function zoneDefault(){return {version:ZONE_VERSION,nextId:2,root:{id:1,kind:ZONE_ROOT_KIND}};}
 function normalizeZones(v){
  if(!v||typeof v!=='object'||!v.root||typeof v.root!=='object')return null;
@@ -20837,8 +20862,14 @@ function craftSystemsStats(ship,S){
  const managed=true||explicit||compact&&ship.systemsVersion===1,powered=clamp((S.power||0)/Math.max(1,(S.draw?.hotel||0)+(S.draw?.ray||0)),0,1);
  // 2026-12-05 phase C, P-16 A「生命維持装置は乗員区画の一部」: a crew zone carries the life support of those it houses (1 m³ for
  // CRAFT_SYSTEMS.lifePeople people, inside each one's living volume); life-support parts add to it and serve the seated.
- const zoneLifeV=Math.min(Math.max(0,S.livingCapacity||0),Math.max(0,R.cabinCrew||0))/CRAFT_SYSTEMS.lifePeople,lifeV=vol('lifeSupport')+zoneLifeV,lifeCapacity=lifeV*CRAFT_SYSTEMS.lifePeople,cabinHours=R.cabinCrew>0?lifeV*CRAFT_SYSTEMS.lifeHours/R.cabinCrew:null;
- const lifeHours=R.crew===0?null:Math.min(R.suitSeats>0?CRAFT_SYSTEMS.suitHours:Infinity,cabinHours??Infinity);
+ // 2026-12-08 #82 (user「生命維持装置は要員区画や乗員区画に含まれるとして廃止」「座席に含まれ制限がないが、貯蔵区画の物資による制限はあるという形。なので
+ // 「生命維持」の概念は乗員物資と燃料による制限に切り替わるはず」): no life-support device and no suit hours. The crew's rooms and seats keep them
+ // alive; how long the ship can stay out is what its storage zones hold of crew supplies (CREW_SUPPLY: oxygen, water, dried food a
+ // person a day). lifeSupportHours is now that time: supplies' person-days over the crew. A craft whose crew all sit in seats and that
+ // carries no supplies has no limit of its own (null: its fuel limits it) — my reading of 「座席に含まれ制限がない」.
+ const store=storeTotals(ship,id=>!!S.info?.[id]?.overlap);S.stores=store;
+ const lifeCapacity=R.crew,supplyDays=R.crew>0?store.supplyPersonDays/R.crew:null;S.supplyDays=supplyDays;
+ const lifeHours=R.crew===0||R.crew<=R.seats&&!(store.supplyM3>0)?null:supplyDays*24;/* seated: no more crew than cockpit seats */
  const ejectionSeats=Math.floor(vol('ejectSeat')*CRAFT_SYSTEMS.ejectSeats+1e-8),coverage=R.crew>0?Math.min(1,ejectionSeats/R.crew):0;
  const command=has('command')||ship.fits.some(f=>FITS[f.k]?.cat==='b'&&!f.float&&(S.commandInfo?.[f.id]?.ratio??1)>.5)||parts.some(p=>bridgeBodyRole(p)&&p.commandEnabled!==false);
  // v24 A bridge carries navigation computers: 1% of its volume counts as navigation computer volume.
@@ -20853,7 +20884,7 @@ function craftSystemsStats(ship,S){
  const landingSupport=repulsorliftOf(S.mass).support,landingRatio=1/* 2026-11-26 the repulsorlift is carried for the mass (REPULSORLIFT), no part to be short of */;
  const systems=cleanCraftSystems({v:1,managed,power:craftSystemsPower(ship,S.info)+repulsorliftOf(S.mass).power,crew:R.crew,suitSeats:R.suitSeats,lifeSupportCapacity:Math.floor(lifeCapacity+1e-8),lifeSupportHours:lifeHours,
   ejectionSeats,ejectionCoverage:coverage,ejectionSurvival:R.crew>0?.1+.8*coverage:0,navCapacity,navDemand,navReady:navDemand>0?navCapacity>=navDemand-1e-8:navCapacity>=1-1e-8,targetDemand:R.targetDemand,targetCapacity,targetRatio,fireK:.65+.35*targetRatio,
-  maneuverSupport,maneuverRatio,turnK:.2+.8*Math.sqrt(maneuverRatio),laserUnits:R.laserUnits,gasTTs:R.gasTTs,laserGunShare:R.laserGunShare,laserAaShare:R.laserAaShare,laserGasSeconds:R.gasTTs>0?vol('laserGas')*LASER_GAS_TT_M3/R.gasTTs:null,
+  maneuverSupport,maneuverRatio,turnK:.2+.8*Math.sqrt(maneuverRatio),laserUnits:R.laserUnits,gasTTs:R.gasTTs,laserGunShare:R.laserGunShare,laserAaShare:R.laserAaShare,laserGasSeconds:R.gasTTs>0?store.gasTT/R.gasTTs:null/* 2026-12-08 #82 the gas the storage zones hold (was the laser-gas parts' volume) */,
   landingSupport,landingRatio,landingReady:S.mass>0&&landingRatio>=1-1e-8});
  S.craftSystems=systems;
  S.navDemand=navDemand;S.navCapacity=navCapacity;
@@ -20866,13 +20897,14 @@ function craftSystemsStats(ship,S){
  if(S._systemsAccuracy==null)S._systemsAccuracy=S.accuracy;S.accuracy=S._systemsAccuracy*systems.fireK;
  const warn=(kind,text,keys)=>{const ids=parts.filter(p=>!p._zone&&keys.includes(p.k)).map(p=>p.id);S.warnings.push({lv:kind,code:'craft-systems',text,targets:ids.length?ids.map(id=>({list:'parts',id})):keys.filter(k=>PARTS[k]).map(k=>({tab:'mod',group:PARTS[k].group,part:k}))});};
  S.warnings=S.warnings.filter(w=>w.code!=='craft-systems');
- if(R.cabinCrew>lifeCapacity+1e-8)warn(lifeCapacity<1?'bad':'warn',`生命維持の対応人数が不足しています（${Math.floor(lifeCapacity)} 名分／必要 ${R.cabinCrew} 名）。生命維持装置は1 m³ で ${Math.round(CRAFT_SYSTEMS.lifePeople*10)/10} 名を ${CRAFT_SYSTEMS.lifeHours} 時間支えます。`,['lifeSupport','cockpit']);
- if(R.suitSeats>0)warn('info',`宇宙服で生命を維持する乗員が ${R.suitSeats} 名います（無補給 ${CRAFT_SYSTEMS.suitHours} 時間）。`,['cockpit']);
+ const storeTarget=[{tab:'zones'}];
+ if(lifeHours!==null&&!(store.supplyM3>0))S.warnings.push({lv:'warn',code:'craft-systems',text:`乗員物資を積んでいません（乗員 ${R.crew} 名）。区画割で貯蔵区画に乗員物資を割り当ててください。1 名 1 日に酸素 ${CREW_SUPPLY.oxygenKg} kg・水 ${CREW_SUPPLY.waterKg} kg・食料 ${CREW_SUPPLY.foodKg} kg を使います。`,targets:storeTarget});
+ else if(lifeHours!==null&&supplyDays<1)S.warnings.push({lv:'info',code:'craft-systems',text:`乗員物資は ${+(supplyDays*24).toFixed(1)} 時間分です（乗員 ${R.crew} 名）。`,targets:storeTarget});
  if(R.crew>0&&coverage<1)warn('info',`射出・脱出装置は ${ejectionSeats} 名分／乗員 ${R.crew} 名です。撃墜時の生還率に影響します。`,['ejectSeat']);
  if(targetRatio<1-1e-8)warn('warn',`照準処理能力が不足しています（武装 ${+targetCapacity.toFixed(1)} 基分／必要 ${+R.targetDemand.toFixed(1)} 基分）。命中率が下がります。`,['targetComputer','firecontrol']);
  if(maneuverRatio<1-1e-8)warn('warn',`姿勢制御の対応質量が不足しています（${+maneuverSupport.toFixed(1)} t／機体 ${+(S.mass||0).toFixed(1)} t）。旋回能力が下がります。`,['maneuver']);
- if(R.gasTTs>0&&!(systems.laserGasSeconds>0))warn('bad','砲に供給するレーザーガスがありません。ターボレーザー・イオン砲を含むすべての砲がガスを使います。レーザーガス供給装置を追加してください。',['laserGas']);
- else if(R.gasTTs>0&&systems.laserGasSeconds<60)warn('warn',`レーザーガスは全砲の連続射撃 ${+systems.laserGasSeconds.toFixed(1)} 秒分です（1 m³ で ${+LASER_GAS_TT_M3.toFixed(3)} TT）。`,['laserGas']);
+ if(R.gasTTs>0&&!(systems.laserGasSeconds>0))S.warnings.push({lv:'bad',code:'craft-systems',text:'砲に供給するレーザーガスがありません。ターボレーザー・イオン砲を含むすべての砲がガスを使います。区画割で貯蔵区画にレーザーガスを割り当ててください。',targets:storeTarget});
+ else if(R.gasTTs>0&&systems.laserGasSeconds<60)warn('warn',`レーザーガスは全砲の連続射撃 ${+systems.laserGasSeconds.toFixed(1)} 秒分です（1 m³ で ${+LASER_GAS_TT_M3.toFixed(3)} TT）。`,[]);
  return S;
 }
 // ---------- v22 ordnance as stores ----------
@@ -24302,6 +24334,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, POINT_DEFENSE_ROLES_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
+  STORE_USABLE, CREW_SUPPLY, CREW_SUPPLY_KG_DAY, CREW_SUPPLY_M3_DAY, SPARE_ROUND, STORE_KINDS, STORE_KEYS, normalizeZoneContents, storageZoneIds, zoneContents, zoneSetContents, storeTotals,
   ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, stowedDriveState, stowedOrderThrottle, stowedBillAccel, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, arrivalSpeed, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
@@ -25013,7 +25046,9 @@ function squadSystemsTick(w,dt) {
 const squadArmed = s => !s.disabled&&!s.drive?.out&&(s.ammo || []).some(n => n > 1e-9);
 // Retain legacy table handling metadata; real flight below uses current whole
 // vessel mass, its finite power profile and the shared resistance law.
-function squadMassK(s) { const c = CRAFT[s.craft], M = c?.mass;if (!(M > 0)) { s.spK = 1; return; } const left = (s.ldg || []).reduce((n, x, i) => n + (s.ammo?.[i] || 0) * x.mass, 0);s.spK = Math.pow((M + (c.ordMass || 0)) / (M + left), .34); }
+// 2026-12-08 (user「質量に関しては燃料も弾も物資も使っても変わらない形にして」): the mass is the craft with its loadout as loaded (x.n rounds a
+// station), whatever has been dropped or fired since; before, it was the rounds left (s.ammo), so a squadron grew lighter and faster as it released.
+function squadMassK(s) { const c = CRAFT[s.craft], M = c?.mass;if (!(M > 0)) { s.spK = 1; return; } const left = (s.ldg || []).reduce((n, x) => n + (x.n || 0) * x.mass, 0);s.spK = Math.pow((M + (c.ordMass || 0)) / (M + left), .34); }
 // 2026-12-03 (strategic movement, stage 3) A squadron flies as its craft do in a fleet battle (Core.craftBaseSpeed): at cruise (CRUISE_SPEED_TARGET.target
 // of its top speed), at top speed only after a fast enemy far off (steerWing's fast) and going home with losses (sqHomeSpeed).
 const sqCruise=s=>sqSpeed(s)*C.CRUISE_SPEED_TARGET.target,sqNeed=s=>{const out=s.nOut>0?s.nOut:s.n,left=(s.ammo||[]).reduce((n,x)=>n+(x>0?x:0),0),full=(s.ldg||[]).reduce((n,x)=>n+(x.n||0),0);/* s.ammo is each craft's rounds by station (rearmSquad) */return Math.max(out>0?1-s.n/out:0,full>0?1-Math.min(1,left/full):0);}/* what it wants of its carrier: the craft lost since it went out (s.nOut) and the rounds spent, as Core.dockNeed counts hull and launcher rounds */,sqHomeSpeed=s=>sqNeed(s)>=C.DOCK.want?sqSpeed(s):sqCruise(s),sqTurnRate=s=>{const p=s.drive?.p||craftPowerOf(CRAFT[s.craft]),r=p?.turnRate;return r>0?Math.min(1,r)*(s.drive?C.craftTurnSupport(s.drive):1):1.3*(CRAFT[s.craft]?.systems?.turnK??1);/* a profile from before the rate was stored turns as it did */};
@@ -25070,7 +25105,7 @@ const SQUAD_POWER_TICKS=new WeakMap();
 function squadPropulsion(s,throttle,dt,prepare=false){
  const craft=CRAFT[s.craft],profile=craftPowerOf(craft);if(!profile){s.propulsion=null;s.weaponPowerK=0;return {acc:0,acc0:0,turn:0};}
  let u=s.drive;if(!u||u._profile!==profile){u=s.drive=C.fleetUnit(s.id+':drive',s.craft,{...profile,craftShield:true/* 2026-11-24 the generator-size shield rule (fieldScale) for a strategic-map squad's craft; its catalogue profile carries no class (high-effort review) */},s.side);u._profile=profile;}u.hyperClass=Number(craft?.hyper)||0;/* v27 a drive known by class charges too */
- const reference=C.calibrateMotionResistance(profile),left=(s.ldg||[]).reduce((n,x,i)=>n+(s.ammo?.[i]||0)*(x.mass||0),0),massKg=profile.propulsion.massKg+left*1000;
+ const reference=C.calibrateMotionResistance(profile),left=(s.ldg||[]).reduce((n,x)=>n+(x.n||0)*(x.mass||0),0)/* 2026-12-08 the loadout as loaded: the mass does not change as rounds are used */,massKg=profile.propulsion.massKg+left*1000;
  if(u.p===profile||u.p.propulsion.massKg!==massKg){const descriptor={...profile.propulsion,massKg,ratedAccelMps2:massKg>0?profile.propulsion.ratedThrustN/massKg:0};u.p={...profile,craftShield:true,...(reference?{motionResistance:reference}:{}),propulsion:descriptor};}
  // v27 The squad keeps its hyperdrive charge (s.hyperE) across drive rebuilds; craft leave the hangar charged.
  if(!Number.isFinite(u.hyperE))u.hyperE=Number.isFinite(s.hyperE)?s.hyperE:C.hyperUnitNeedJ(u);s.hyperE=u.hyperE;
@@ -27912,7 +27947,7 @@ function rearTick(w, dt = 0) {
   if (u.status === 'rear' && !u.dead && dt > 0) { const dp = w.sides[u.side]?.supply?.depot || 0; if (dp > 0) u.rear.back += dt * SUPPLY.rearSlow * dp; }
   if (u.status !== 'rear' || u.dead || w.time < u.rear.back) continue;
   const p = u.p, sd = w.sides[u.side], home = sd.start;C.combatInit(u);
-  u.mods = u.mods.map(() => 1);u.ammo = (p.modules || []).map(m => m.stock || 0);u.crew = p.crewMax ?? p.crewNeed ?? 0;delete u.crewIn;u.out = null;delete u.powerLossDisabled;u.fate = null;u.fateHint = null;u.fall = null;u.load = 0;u.energy = p.wCap || 0;delete u.laserGas;delete u.gasOutPending/* 2026-12-05 parts consolidation: the yard fills the laser gas too (laserGasStart refills it at the next shot), and a point defence gas-out mark left from before goes (physics re-review round 3) */;
+  u.mods = u.mods.map(() => 1);u.ammo = (p.modules || []).map(m => m.stock || 0);u.crew = p.crewMax ?? p.crewNeed ?? 0;delete u.crewIn;u.out = null;delete u.powerLossDisabled;u.fate = null;u.fateHint = null;u.fall = null;u.load = 0;u.energy = p.wCap || 0;delete u.supplyS;delete u.spare;delete u.supplyOut;/* 2026-12-08 #82 the yard fills the stores */delete u.laserGas;delete u.gasOutPending/* 2026-12-05 parts consolidation: the yard fills the laser gas too (laserGasStart refills it at the next shot), and a point defence gas-out mark left from before goes (physics re-review round 3) */;
   u.shield = u.shieldMax = Math.max(0, p.shieldBuffer ?? p.D * C.K.bufferS);u.bank = u.bankMax = Math.max(0, p.reserve || 0);u.status = 'ready';C.shipHeatRepairComplete(u);
   const g = makeGroup(w, u.side, `${u.name}（修理完了）`, home);g.units = [u.id];g.flag = u.id;u.group = g.id;u.sys = home;u.order = {type: 'group', fire: true, power: 'auto', aim: 'auto', autoPointDefense:C.automaticPointDefenseEnabled(u)};deployGroup(w, g, null);
   for (const sid of u.squads) { const q = w.squads.get(sid); if (q && q.state === 'docked') { q.sys = home; q.pos = [...u.pos]; } }
@@ -27971,7 +28006,7 @@ function supplyLines(w) {
 const supplyAt = (w, side, sys) => w.sides[side]?.supply?.lines.get(sys)?.eff || 0;
 // What a ship lacks, in tonnes of materiel, by kind.
 function supplyNeeds(w, u, ln) {
- const p = u.p, mods = p.modules || [], base = unitSupplyOf(u), yard = !!ln?.home, out = {total: 0, ammo: 0, gas: C.laserGasNeedT(u)/* 2026-12-05 the line carries laser gas */, craft: 0, hull: 0, mods: 0, plate: 0, crew: 0, parts: 0};
+ const p = u.p, mods = p.modules || [], base = unitSupplyOf(u), yard = !!ln?.home, out = {total: 0, ammo: 0, gas: C.laserGasNeedT(u)/* 2026-12-05 the line carries laser gas */, stores: shipStoresNeed(u).total/* 2026-12-08 #82 crew supplies and spare rounds */, craft: 0, hull: 0, mods: 0, plate: 0, crew: 0, parts: 0};
  for (let i = 0; i < mods.length; i++) if (mods[i].k === 'launcher' && u.mods[i] > 0 && (mods[i].stock || 0) > u.ammo[i]) out.ammo += (mods[i].stock - u.ammo[i]) * SUPPLY.missile;
  // A split hatch cohort reserves the other flight's formation slots until it
  // rejoins. Replenish the whole squadron after that merge, never either half.
@@ -27983,7 +28018,7 @@ function supplyNeeds(w, u, ln) {
  out.mods = dm / W * base * SUPPLY.repair * .5;out.parts = dd / W * base * SUPPLY.repair;
  const Z = C.combatZones(p, u.sec.length);let pl = 0;for (let z = 0; z < Z.n; z++) if (u.zi[z] < 1) pl += (1 - u.zi[z]) * Z.A[z];out.plate = pl / Math.max(1, Z.area) * base * SUPPLY.repair * .3;
  if (yard) out.crew = Math.max(0, (p.crewMax ?? p.crewNeed ?? 0) - u.crew) * SUPPLY.crew;
- out.total = out.ammo + out.gas + out.craft + out.hull + out.mods + out.parts + out.plate + out.crew + out.thermal;if (out.total < .5 && !(out.gas > 0)/* gas is asked for however little: without it no gun fires */) out.total = 0;
+ out.total = out.ammo + out.gas + out.stores + out.craft + out.hull + out.mods + out.parts + out.plate + out.crew + out.thermal;if (out.total < .5 && !(out.gas > 0)/* gas is asked for however little: without it no gun fires */) out.total = 0;
  return out;
 }
 // t tonnes handed to a ship: crew, missiles, craft, then repairs; laser gas (2026-12-05) takes its share by weight beside them.
@@ -27995,6 +28030,7 @@ function supplyGive(w, u, nd, t) {
  // list as before, and what the list leaves over goes to the gas too.
  let gasGot = 0;if (nd.gas > 0 && nd.total > 0) { gasGot = Math.min(nd.gas, t * nd.gas / nd.total); t -= gasGot; }
  use(nd.crew, k => { const cm = p.crewMax ?? p.crewNeed ?? 0; u.crew = Math.min(cm, u.crew + Math.max(0, cm - u.crew) * k); if (u.crewIn) u.crewIn = u.crewIn.map(v => v + (1 - v) * k); /* replacements man the emptied compartments again */ });
+ use(nd.stores, k => shipStoresRefill(u, k));
  use(nd.ammo, k => { for (let i = 0; i < mods.length; i++) if (mods[i].k === 'launcher' && u.mods[i] > 0) u.ammo[i] = Math.min(mods[i].stock || 0, u.ammo[i] + Math.max(0, (mods[i].stock || 0) - u.ammo[i]) * k); });
  use(nd.craft, k => { for (const sid of u.squads) { const q = w.squads.get(sid); if (!q || q.followSplit || q.followParent || !(q.n0 > 0) || (q.state !== 'docked' && q.state !== 'lost')) continue; squadSlots(q); q.rep = (q.rep || 0) + Math.max(0, q.n0 - q.n - (q.rep || 0)) * k; const add = Math.min(q.n0 - q.n, Math.floor(q.rep + .002)); if (add > 0) { q.n += add; q.rep = Math.max(0, q.rep - add); squadSlots(q); } if (q.n >= q.n0) q.rep = 0; if (q.state === 'lost' && q.n >= 1) { q.state = 'docked'; q.sys = u.sys; q.pos = [...u.pos]; q.t = RULES.craftRearm; } } });
  use(nd.mods, k => { for (let i = 0; i < mods.length; i++) { const v = u.mods[i]; if (v > 0 && v < 1 && !u.secLost.includes(u.secOf[i])) u.mods[i] = Math.min(1, v + (1 - v) * k); } });
@@ -28036,6 +28072,26 @@ function supplyReach(sp, sys, memo) {
  while (x != null && x >= 0 && n++ < 64) { const v = sp.harass.get(x); if (v) f *= 1 - SUPPLY.cut * v; const ln = sp.lines.get(x); if (!ln || ln.prev < 0) break; x = ln.prev; }
  memo.set(sys, f);return f;
 }
+// 2026-12-08 #82 What a ship's storage zones hold, on the strategic map.
+// Crew supplies (user「乗員物資…これで行動日数を計算する」, when they run out「乗員が減っていく」): u.supplyS, the seconds its supplies last its full
+// crew (systems.lifeSupportHours), runs down with time by the share of the crew still aboard; at 0 the crew is lost, all of it over
+// STORE_STARVE_S (three days: my choice — people last about that long without water). null hours: no limit of its own (no crew, or a
+// seated craft without supplies).
+// Spare rounds (user「戦闘の合間だけ」): u.spare, the spare missiles and torpedoes (profile.spareRounds), refill the working launchers
+// while no battle is fought in the ship's system; never during one. The supply line brings both back (supplyNeeds, supplyGive: stores).
+const STORE_STARVE_S=3*86400;
+function shipStoresStart(u){const p=u.p,h=p?.systems?.lifeSupportHours;if(u.supplyS===undefined)u.supplyS=Number.isFinite(h)?Math.max(0,h)*3600:null;if(u.spare===undefined)u.spare=Math.max(0,p?.spareRounds||0);return u;}
+function shipStoresTick(w,dt){
+ if(!(dt>0)||!Number.isFinite(dt))return;
+ for(const u of w.units.values()){
+  if(!alive(u)||!u.p)continue;shipStoresStart(u);const p=u.p,cm=p.crewMax??p.crewNeed??0;
+  if(Number.isFinite(u.supplyS)&&cm>0&&u.crew>0){u.supplyS=Math.max(0,u.supplyS-dt*Math.min(1,u.crew/cm));if(u.supplyS===0){const was=u.crew;u.crew=Math.max(0,u.crew-cm*dt/STORE_STARVE_S);if(!u.supplyOut){u.supplyOut=true;event(w,`${u.name}：乗員物資が尽きた。乗員が失われていく`,{side:u.side,sys:u.sys});}if(was>0&&u.crew===0)C.syncPowerLossDisabled?.(u);}else delete u.supplyOut;}
+  if(u.spare>0&&u.sys!=null&&!u.jump&&!w.battles.has(u.sys)){const mods=p.modules||[];for(let i=0;i<mods.length&&u.spare>0;i++){if(mods[i].k!=='launcher'||!(u.mods[i]>0))continue;const want=Math.max(0,(mods[i].stock||0)-(u.ammo[i]||0)),k=Math.floor(Math.min(want,u.spare)+1e-9)/* whole rounds */;if(k>0){u.ammo[i]=(u.ammo[i]||0)+k;u.spare-=k;}}}
+ }
+}
+// The tonnes of stores a ship lacks: crew supplies (CREW_SUPPLY_KG_DAY a person a day) and spare rounds (SUPPLY.missile each).
+function shipStoresNeed(u){shipStoresStart(u);const p=u.p,h=p?.systems?.lifeSupportHours,cm=p.crewMax??p.crewNeed??0,full=Number.isFinite(h)?Math.max(0,h)*3600:0,supplyT=Number.isFinite(u.supplyS)&&full>u.supplyS?(full-u.supplyS)/86400*cm*C.CREW_SUPPLY_KG_DAY/1000:0,roundsT=Math.max(0,(p.spareRounds||0)-(u.spare||0))*SUPPLY.missile;return {supplyT,roundsT,total:supplyT+roundsT};}
+function shipStoresRefill(u,k){shipStoresStart(u);k=clamp(k,0,1);const p=u.p,h=p?.systems?.lifeSupportHours;if(Number.isFinite(u.supplyS)&&Number.isFinite(h)){u.supplyS+=Math.max(0,h*3600-u.supplyS)*k;if(u.supplyS>0)delete u.supplyOut;}u.spare+=Math.max(0,(p.spareRounds||0)-u.spare)*k;}
 function supplyTick(w, dt) {
  if ((w.timers.sup = (w.timers.sup ?? 0) - dt) <= 0) { w.timers.sup = SUPPLY.lines; supplyLines(w); }
  for (const sd of w.sides) {
@@ -28581,7 +28637,7 @@ function tick(w, dt) {
  // normal heat/shield clocks resolve together once, with power already paid.
  for(const u of quiet)if(alive(u)&&u.sys!=null){const s=C.fleetSystems(u);if(!u.manual&&u._peacePowerTime!==w.time){u.turnUse=0;C.fleetPowerStep(u,s,null,0,dt);}C.combatResolve(combatCtx(w,u.sys),u,quietIncoming.get(u.id)||C.combatIncoming(),dt,s);if(u.warp){u.warp.t+=dt;if(u.warp.t>1)delete u.warp;}}
  for (const s of w.squads.values()) if (s.state === 'docked' && s.t > 0 && !w.battles.has(s.sys)) s.t -= dt;
- squadSystemsTick(w, dt);craftIdle(w, dt);driftTick(w, dt);supplyTick(w, dt);convoyTick(w, dt);rearTick(w, dt);followTick(w,dt);raidTick(w,dt);jumpDepartures(w);
+ squadSystemsTick(w, dt);shipStoresTick(w, dt);craftIdle(w, dt);driftTick(w, dt);supplyTick(w, dt);convoyTick(w, dt);rearTick(w, dt);followTick(w,dt);raidTick(w,dt);jumpDepartures(w);
  hatchTick(w, dt);
  // v26 PLAN-007 landings in progress are fought out on the fleet battle's clock (Ground.landingTick).
  if (w.landings?.length && groundHooks.landing) groundHooks.landing(w, dt);
@@ -29188,16 +29244,16 @@ function airTotals(list) { let n = 0, size = 0, crew = 0, fight = 0; for (const 
 // performs a synchronous geometry or engineering build on the main thread.
 const CRAFT_COST={modelVersion:C.COST_MODEL.version};
 function estimatedCraftBOM(c){
- const dims=c.dims||[10,8,3],volume=Math.max(.1,dims[0]*dims[1]*dims[2]*.18),area=2*(dims[0]*dims[1]+dims[0]*dims[2]+dims[1]*dims[2]),crew=Math.max(0,c.crew||0),parts=[],fits=[],part=(k,v,count=1)=>{if(C.PARTS[k])parts.push({k,volume:v,count});};
+ const dims=c.dims||[10,8,3],volume=Math.max(.1,dims[0]*dims[1]*dims[2]*.18),area=2*(dims[0]*dims[1]+dims[0]*dims[2]+dims[1]*dims[2]),crew=Math.max(0,c.crew||0),parts=[],fits=[],bom={},part=(k,v,count=1)=>{if(C.PARTS[k])parts.push({k,volume:v,count});};
  // An explicitly approximate equipment list for table-only legacy types. It
  // uses the same part/mount prices as a designed vessel, with no price multiplier.
  part('gen',Math.max(.03,volume*.012));part('engine',Math.max(.03,volume*.01),2);part('fuel',Math.max(.03,volume*.02));part('inertial',Math.max(.02,volume*.003));part('sensor',Math.max(.01,volume*.001));part('maneuver',Math.max(.02,volume*.002));
- if(crew>0){part('cockpit',C.COCKPIT_SEAT.room.reduce((a,b)=>a*b,1),crew);part('lifeSupport',Math.max(.035,crew*.035));part('ejectSeat',.15,Math.min(3,crew));}else part('droidbrain',.34**3);
+ if(crew>0){part('cockpit',C.COCKPIT_SEAT.room.reduce((a,b)=>a*b,1),crew);/* 2026-12-08 #82: no life-support device (retired; the seat keeps its crew alive) */part('ejectSeat',.15,Math.min(3,crew));}else part('droidbrain',.34**3);
  if(c.hyper)part('hyper',Math.max(.03,volume*.008));if(c.armor>=.9)part('shield',Math.max(.02,volume*.004));
- const armed=(c.aa||0)>0||(c.gun??c.strike??0)>0,guns=armed?Math.max(1,Math.round((c.aa||0)*2)):0;if(guns){fits.push({k:'claser',count:guns});part('laserGas',Math.max(.01,guns*.01));}
+ const armed=(c.aa||0)>0||(c.gun??c.strike??0)>0,guns=armed?Math.max(1,Math.round((c.aa||0)*2)):0;if(guns){fits.push({k:'claser',count:guns});bom.gasM3=Math.max(.01,guns*.01);part('cargo',bom.gasM3/C.STORE_USABLE);/* 2026-12-08 #82: the gas rides in a storage room (was a laser-gas device of the gas's volume); the same cubic metres of gas */}
  if(c.hyper||guns)part('firecontrol',.02)/* 2026-12-05 decision 8: the merged fire-control device; 2026-12-07 #89: one control-systems zone serves the navigation and the targeting (was a .02 m³ navigation computer and a .02 m³ fire-control device) */;
  for(const station of c.stations||[])if(C.FITS[station.fit])fits.push({k:station.fit,count:station.count});
- return {hullVolume:volume,armorVolume:area*.0015,parts,fits,crew};
+ return {hullVolume:volume,armorVolume:area*.0015,parts,fits,crew,gasM3:bom.gasM3||0};
 }
 function estimatedCraftSystems(c){
  if(typeof C.craftSystemsStats!=='function')return null;const bom=estimatedCraftBOM(c),parts=[],fits=[];let id=1;
@@ -29206,7 +29262,9 @@ function estimatedCraftSystems(c){
  // A BOM quote assumes the listed devices receive power. It performs no hull,
  // placement, heat or geometry computation and remains explicitly an estimate.
  const power=parts.reduce((n,p)=>n+C.partVolume(p)*(C.CRAFT_SYSTEMS?.power[p.k]||0),0),ship={hull:{L:c.dims?.[0]||10},parts,fits,systemsVersion:1},stats={crew:c.crew||0,mass:c.mass>0?c.mass:bom.hullVolume*.2,power:Math.max(1,power),draw:{hotel:power},accuracy:1,warnings:[],info:{},Vhyp:c.hyper?1:0};
- C.craftSystemsStats(ship,stats);return C.cleanCraftSystems(stats.craftSystems);
+ C.craftSystemsStats(ship,stats);const sys=stats.craftSystems;
+ // 2026-12-08 #82: a table-only type has no storage zone to read; its estimate holds bom.gasM3 of laser gas (the volume its gas device had).
+ return C.cleanCraftSystems({...sys,laserGasSeconds:sys.gasTTs>0?bom.gasM3*C.LASER_GAS_TT_M3/sys.gasTTs:sys.laserGasSeconds});
 }
 function craftPrice(type){
  const c=CRAFT[type];if(!c)return {build:0,crew:0,total:0,by:{},detailed:false,source:'missing',estimated:false,modelVersion:C.COST_MODEL.version};
@@ -29342,7 +29400,7 @@ function campaignAdvance(st) { const i = CAMPAIGN_STAGES.indexOf(st.stage);if (i
 return {LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
- orderScuttle, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, squadLaserK, squadArmed, squadSlots, craftDown,
+ orderScuttle, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, AIR_FIGHT, squadPlaces, launchRail, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, battleTick, sectorGal, sideBearing, sideStarts,
  squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, CRAFT_HYPER, wingOrder, airCtlOf, airCtlCap, airCtlUsed, deckStand, launchSquad, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event};

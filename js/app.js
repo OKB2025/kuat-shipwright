@@ -2671,7 +2671,7 @@ function selectInitialHull(){const p=C.primaryHullPart?.(ship);if(!p)return fals
 // ---------- ship lifecycle & history ----------
 // 2026-12-05 the notice of the parts consolidation's conversion (decision table of docs/parts-consolidation-2026-12-05.md), on load and on a
 // paste of an older clipboard (save-format review 2026-12-05).
-function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→制御システム区画', navComputer: '航法コンピューター→制御システム区画', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）', inertial: '慣性制御装置→廃止部品', integrity: '構造維持装置→廃止部品', unknown: 'この版にない部品→廃止部品', unknownDropped: 'この版にない部品（ID が不正のため削除）', reactorRoom: '箱型の反応炉→箱に内接するカプセル型（体積が減るぶん出力も減ります）', hypermatterTank: '円筒・箱型のハイパーマター貯蔵庫→同じ容積のカプセル型（形が変わるためはみ出しと干渉を確認）', tankCompression: 'ローソン条件を超える圧縮率→上限の圧縮率'/* 2026-12-08 #90 */}; const list = Object.entries(c||{}).filter(([k, n]) => Object.hasOwn(names, k) && Number.isFinite(n))/* only the notes made on load, and only as numbers: this text goes to the page (save-format review 2026-12-06) */.map(([k, n]) => `${T(names[k])} ${Math.round(n)}`).join('、')/* 2026-12-08 each name is translated here: the notice's translation takes the list as one piece and does not read into it */; return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・制御システム区画・姿勢制御が足りない場合は警告を確認してください`; }
+function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→制御システム区画', navComputer: '航法コンピューター→制御システム区画', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）', inertial: '慣性制御装置→廃止部品', integrity: '構造維持装置→廃止部品', lifeSupport: '生命維持装置→廃止部品（乗員区画と座席に含まれます。行動日数は貯蔵区画の乗員物資で決まります）', laserGas: 'レーザーガス供給装置→廃止部品（レーザーガスは区画割で貯蔵区画に積みます）'/* 2026-12-08 #82 */, unknown: 'この版にない部品→廃止部品', unknownDropped: 'この版にない部品（ID が不正のため削除）', reactorRoom: '箱型の反応炉→箱に内接するカプセル型（体積が減るぶん出力も減ります）', hypermatterTank: '円筒・箱型のハイパーマター貯蔵庫→同じ容積のカプセル型（形が変わるためはみ出しと干渉を確認）', tankCompression: 'ローソン条件を超える圧縮率→上限の圧縮率'/* 2026-12-08 #90 */}; const list = Object.entries(c||{}).filter(([k, n]) => Object.hasOwn(names, k) && Number.isFinite(n))/* only the notes made on load, and only as numbers: this text goes to the page (save-format review 2026-12-06) */.map(([k, n]) => `${T(names[k])} ${Math.round(n)}`).join('、')/* 2026-12-08 each name is translated here: the notice's translation takes the list as one piece and does not read into it */; return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・制御システム区画・姿勢制御が足りない場合は警告を確認してください`; }
 function setShip(s, opts) {
   if(typeof designUIEditApply==='function')designUIEditApply({close:true});
   C.ensurePrimaryHull?.(s,{newDesign:opts?.newDesign===true});
@@ -3573,11 +3573,11 @@ function craftStoresHTML(c){
  return `<h4>兵装の搭載容量</h4><table class="station-table"><thead><tr><th>装備</th><th>数</th><th>容量（1基）</th></tr></thead><tbody>${c.stations.map(st=>`<tr><td>${esc(C.FITS[st.fit].short)}（${esc(C.STORE_MOUNTS[st.mount].name)}）</td><td>${st.count}</td><td>${esc(storeCapText(stationStoreOf(st)))}</td></tr>`).join('')}</tbody></table><p class="note">積む弾は編成画面の中隊ごとに選びます。お任せ${c.canonLoad?'（正史の搭載）':'（標準の搭載）'}：${esc(C.ordnanceSummary(L))}・計 ${num(Math.round((c.ordMass||0)*1000))} kg（満載時の加速 ${fG(c.accelLoaded)}・速度 ${num(c.speedLoaded)} m/s）。撃てば弾が減り、母艦の格納庫で再装填します。${esc(C.ORDNANCE_EVIDENCE)}</p>`;
 }
 /* 2026-12-08 the embarked-craft performance table (its heading and the function that built it) is gone, by the user's request of that day */
-const CRAFT_SYSTEM_KEYS=['lifeSupport','ejectSeat','firecontrol','maneuver','laserGas'];/* 2026-12-05 decision 8: the targeting computer is the fire-control device; 2026-12-07 #89: so is the navigation computer (the control-systems zone) */
+const CRAFT_SYSTEM_KEYS=['ejectSeat','firecontrol','maneuver'];/* 2026-12-08 #82: life support and laser gas are no longer parts *//* 2026-12-05 decision 8: the targeting computer is the fire-control device; 2026-12-07 #89: so is the navigation computer (the control-systems zone) */
 function craftSystemsHTML(stats){
  const c=stats?.craftSystems;if(!c||!c.managed&&!C.isCraft(ship)&&!ship.parts.some(p=>CRAFT_SYSTEM_KEYS.includes(p.k)))return '';
  const row=(name,value)=>`<div><dt>${name}</dt><dd>${value}</dd></div>`,duration=(value,unit)=>value==null?'不要':num(value,1)+' '+unit;
- const rows=[row('生命維持',`${num(c.lifeSupportCapacity||0)} 名分 · ${duration(c.lifeSupportHours,'時間')}`),row('宇宙服で運用',`${num(c.suitSeats||0)} / ${num(c.crew||0)} 名`),row('射出対応',`${num(c.ejectionSeats||0)} / ${num(c.crew||0)} 名`),row('撃墜時の生還率',fPct(c.ejectionSurvival||0)),row('ハイパー航法',stats.hyperClass?`${c.navReady?'準備完了':'未充足'}（${num(+(c.navCapacity||0).toFixed(2))}／必要 ${num(+(c.navDemand||0).toFixed(2))}）`:'ハイパードライブなし'),row('照準機器',fPct(c.targetRatio||0)),row('姿勢制御',fPct(c.maneuverRatio||0)),row('レーザーガス',duration(c.laserGasSeconds,'秒の連続射撃')),row('リパルサーリフト（自動）',num(+(c.landingSupport||0).toFixed(1))+' t'),row('機器の消費電力',fW(c.power||0))].join('');
+ const rows=[row('乗員物資',c.lifeSupportHours==null?'制限なし':c.lifeSupportHours>=48?`${num(+(c.lifeSupportHours/24).toFixed(1))} 日`:duration(c.lifeSupportHours,'時間')),row('射出対応',`${num(c.ejectionSeats||0)} / ${num(c.crew||0)} 名`),row('撃墜時の生還率',fPct(c.ejectionSurvival||0)),row('ハイパー航法',stats.hyperClass?`${c.navReady?'準備完了':'未充足'}（${num(+(c.navCapacity||0).toFixed(2))}／必要 ${num(+(c.navDemand||0).toFixed(2))}）`:'ハイパードライブなし'),row('照準機器',fPct(c.targetRatio||0)),row('姿勢制御',fPct(c.maneuverRatio||0)),row('レーザーガス',duration(c.laserGasSeconds,'秒の連続射撃')),row('リパルサーリフト（自動）',num(+(c.landingSupport||0).toFixed(1))+' t'),row('機器の消費電力',fW(c.power||0))].join('');
  const equipment=CRAFT_SYSTEM_KEYS.filter(k=>C.PARTS[k]).map(k=>{const n=ship.parts.filter(p=>p.k===k&&!stats.info?.[p.id]?.overlap).length;return `<li><span>${esc(C.PARTS[k].name)}</span><b>${num(n)}</b></li>`;}).join('');
  return `<section class="pgroup blueprint-card craft-systems"><h4>機体の装備・継戦能力</h4>${!c.managed?'<p class="note">この設計は内蔵機器を含めた互換計算です。独立した機器を配置すると、搭載量に応じた計算に切り替わります。</p>':''}<dl class="kv">${rows}</dl><details><summary>独立した機器の搭載数</summary><ul class="ilist">${equipment}</ul></details><p class="note">機器は「配置」→「操縦・搭乗（小型艇）」から追加できます。太陽電池翼・冷却・蓄電池・燃料・配電路・Sフォイル駆動は既存の系統と共用します。容量・単価・生還率はゲーム用の仮定値です。</p></section>`;
 }
@@ -3585,7 +3585,7 @@ function cockpitEquipmentHTML(p){
  if(p.k!=='cockpit')return '';
  // v24 One seat per crew compartment; it must lie wholly inside the structures.
  const fits=typeof S!=='undefined'&&S?C.cockpitSeatFits?.(p):null;
- return `<div class="pgroup cockpit-equipment"><h4>乗員区画の搭乗条件</h4><p class="note">1区画に1名が座ります（幅0.7 m・高さ1.2 m・奥行1.1 m）。乗員を増やすときは区画を増やしてください。${fits===false?'<b>構造物に収まっていないため、この席には座れません。</b>':''}</p><label><input type="checkbox" data-cockpit-suit ${p.suit?'checked':''}> 宇宙服で運用する</label></div>`;
+ return `<div class="pgroup cockpit-equipment"><h4>乗員区画の搭乗条件</h4><p class="note">1区画に1名が座ります（幅0.7 m・高さ1.2 m・奥行1.1 m）。乗員を増やすときは区画を増やしてください。${fits===false?'<b>構造物に収まっていないため、この席には座れません。</b>':''}</p></div>`;/* 2026-12-08 #82: the suit switch is gone (no life-support device to do without; a saved suit flag is kept and reads nothing) */
 }
 function editCockpitEquipment(t){
  if(!t?.dataset||!('cockpitSeats'in t.dataset||'cockpitSuit'in t.dataset))return false;
@@ -8413,8 +8413,8 @@ function trialCraftSystemsStep(dt){
  const r=trial.systemsRuntime;if(!r||trial.spectate||!(dt>0)||!Number.isFinite(dt))return;
  if(r.lifeSeconds!=null){
   r.lifeSeconds=Math.max(0,r.lifeSeconds-dt);
-  if(r.lifeSeconds===0&&!r.lifeEmptyWarned){r.lifeEmptyWarned=true;toast('生命維持の残時間がなくなりました。帰還してください。');}
-  else if(r.lifeSeconds>0&&r.lifeSeconds<=Math.min(300,r.lifeCap*.1)&&!r.lifeWarned){r.lifeWarned=true;toast('生命維持の残時間が少なくなっています。帰還してください。');}
+  if(r.lifeSeconds===0&&!r.lifeEmptyWarned){r.lifeEmptyWarned=true;toast('乗員物資がなくなりました。帰還してください。');}
+  else if(r.lifeSeconds>0&&r.lifeSeconds<=Math.min(300,r.lifeCap*.1)&&!r.lifeWarned){r.lifeWarned=true;toast('乗員物資が少なくなっています。帰還してください。');}
  }
 }
 function trialCraftLaserUnits(t){
@@ -8449,8 +8449,8 @@ function trialCraftGasTake(t,dt,seqN=1){
 }
 function trialCraftSystemsWarning(){
  const r=trial.systemsRuntime;if(!r||trial.spectate)return '';
- if(r.lifeSeconds===0)return '生命維持の残時間なし。帰還してください。';
- if(r.lifeSeconds!=null&&r.lifeSeconds<=Math.min(300,r.lifeCap*.1))return '生命維持の残時間が少なくなっています。';
+ if(r.lifeSeconds===0)return '乗員物資なし。帰還してください。';
+ if(r.lifeSeconds!=null&&r.lifeSeconds<=Math.min(300,r.lifeCap*.1))return '乗員物資が少なくなっています。';
  return '';
 }
 function trialCraftSystemsHTML(){
@@ -8458,7 +8458,7 @@ function trialCraftSystemsHTML(){
  const row=(name,short,value,bad)=>`<span class="${bad?'ng':'ok'}"><em class="l">${name}</em><em class="s">${short}</em> ${value}</span>`,s=r.spec;
  let html='';
  if((s.laserUnits||0)>0)html+=row('レーザーガス（連射換算）','ガス',r.gasSeconds==null?'制限なし':trialDurText(Math.ceil(r.gasSeconds)),r.gasSeconds===0);
- if((s.crew||0)>0){const suit=(s.suitSeats||0)>=(s.crew||0),name=suit?'宇宙服の酸素':'生命維持';html+=row(name,'生命',r.lifeSeconds==null?'制限なし':trialDurText(Math.ceil(r.lifeSeconds)),r.lifeSeconds===0);}
+ if((s.crew||0)>0){html+=row('乗員物資','物資',r.lifeSeconds==null?'制限なし':trialDurText(Math.ceil(r.lifeSeconds)),r.lifeSeconds===0);}
  return html;
 }
 // 2026-12-07 (user「全力運転時に何時間持つかも表示して、操作画面で燃料残量も入れて」): the hypermatter the flown ship has left (the
@@ -11529,6 +11529,7 @@ function inspectionHTML(w){
 
 function openLayoutTarget(t){
  if(fleet.mode!=='design')fleetSetMode('design');
+ if(t.tab==='zones'){designUIOpen('zones');return;}/* 2026-12-08 #82 a warning about what the storage zones hold opens the zones screen */
  if(t.list==='hatches'){const hatch=ship.hatches.find(h=>h.id===t.id),bay=hatch&&ship.parts.find(p=>p.id===hatch.bay);if(bay){openLayoutTarget({list:'parts',id:bay.id});if(designEntityEditable('parts',bay)){const control=$('#panel [data-door="'+hatch.id+'"]'),fold=control?.closest('details');if(fold)fold.open=true;control?.scrollIntoView?.({block:'nearest'});}}return;}
  if(t.patch){const patch=C.surfacePatches(ship).find(p=>p.id===t.patch),host=patch&&ship.parts.find(p=>'p'+p.id===patch.host);if(host)openLayoutTarget({list:'parts',id:host.id});return;}
  if(t.routeId){const route=enginePickParts().find(p=>p.routeId===t.routeId&&!!p.drivetrain===!!t.drivetrain);if(route){designUIClose();selClear();st.view='xray';designUI.info={source:ship,part:route};designUIPanel();syncHud();if(view){view.cam.target=C.add(route.c,view.off);view.cam.r=Math.max(30,C.partDims(route).r*6);}refreshOverlay();requestDraw();}return;}
@@ -11581,14 +11582,20 @@ function zoneListHTML(){
  const R=zoneReportNow();if(!R||!R.zones.length)return '';const css=k=>`rgb(${C.ZONE_KINDS[k].color.join(',')})`;
  return `<div class="pgroup" id="zone-list"><h4>区画</h4>${R.zones.map(z=>`<button type="button" class="ed-row ed-item" style="--lv:0" data-design-open="zones" data-zone-leaf="${z.id}"><i class="sw" style="background:${css(z.kind)}"></i><span class="ed-n">${esc(T(z.name))} ${z.structure!=null?`（構造物 ${z.structure}）`:z.id}</span><small>${ja(z.volume)} m³</small></button>`).join('')}<p class="note">区画は部品ではなく、船内の空きを割ったものです。押すと区画割が開きます。</p><p class="note">部品は空き区画に置きます。乗員区画・格納区画・貯蔵区画は区画が優先で、そこに置いた部品は働きません（砲の基部は入り込めます）。</p></div>`;
 }
+function fmtStoreTime(sec){return !(sec>0)?'0 秒':sec<120?`${ja(sec)} 秒`:sec<7200?`${ja(sec/60)} 分`:`${ja(sec/3600)} 時間`;}
 function zonesHTML(){
  const R=zoneReportNow();if(!R)return '';
  const css=k=>`rgb(${C.ZONE_KINDS[k].color.join(',')})`,kinds=Object.entries(C.ZONE_KINDS).filter(([,v])=>!v.structureOnly)/* 2026-12-07 #89b: the control-systems and command zones fill structures only */;
  if(st.zone.leaf!=null&&!R.zones.some(z=>z.id===st.zone.leaf))st.zone.leaf=null;if(st.zone.cut!=null&&!R.cuts.some(c=>c.id===st.zone.cut))st.zone.cut=null;
- const zrow=z=>z.structure!=null?`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>構造物 ${z.structure}（${esc(C.ZONE_KINDS[z.kind].name)}）</span><b>${ja(z.volume)} m³</b></button><span class="note">構造物の設定で決まります</span></div>`:`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>区画 ${z.id}</span><b>${ja(z.volume)} m³</b></button><select data-zone-kind="${z.id}" aria-label="区画 ${z.id} の種類">${kinds.map(([k,v])=>`<option value="${k}"${k===z.kind?' selected':''}>${v.name}</option>`).join('')}</select><span class="zone-split">${ZONE_AXES.map((n,a)=>`<button type="button" class="btn" data-zone-split="${z.id}:${a}">${n}に割る</button>`).join('')}</span></div>`;
+ // 2026-12-08 #82 (user「貯蔵庫の内容編集が欲しい。ミサイルやガス、乗員物資等」「設計で区画ごと」): each storage zone's usable room is shared out between
+ // laser gas, spare rounds and crew supplies; what is left is free hold (cargo). Saved with the design (ship.zoneContents).
+ const sys=S?.craftSystems,storeFig={gas:m3=>{const tt=m3*C.LASER_GAS_TT_M3;return sys?.gasTTs>0?`全砲の連続射撃 ${fmtStoreTime(tt/sys.gasTTs)}`:`${ja(tt)} TT`;},rounds:m3=>`${ja(Math.floor(m3/C.SPARE_ROUND.volumeM3+1e-9))} 発`,supply:m3=>{const pd=m3/C.CREW_SUPPLY_M3_DAY;return sys?.crew>0?`乗員 ${ja(sys.crew)} 名で ${ja(pd/sys.crew)} 日`:`${ja(pd)} 人日`;}};
+ const store=z=>{if(z.kind!=='storage')return '';const c=C.zoneContents(ship,z.id),u=z.volume*C.STORE_USABLE;return `<div class="zone-store" data-zone-store="${z.id}"><p class="note">積めるのは区画の ${Math.round(C.STORE_USABLE*100)}%（${ja(u)} m³）です。</p>${C.STORE_KEYS.map(k=>`<label><span>${C.STORE_KINDS[k].name}</span><input type="range" min="0" max="100" step="1" value="${Math.round(c[k]*100)}" data-zone-store-kind="${k}" data-zone-store-id="${z.id}" aria-label="${z.structure!=null?'構造物 '+z.structure:'区画 '+z.id} の${C.STORE_KINDS[k].name}の割合"><b>${Math.round(c[k]*100)}%</b><small>${ja(u*c[k])} m³・${ja(u*c[k]*C.STORE_KINDS[k].tM3)} t・${storeFig[k](u*c[k])}</small></label>`).join('')}<p class="note">空き ${Math.round(c.free*100)}%（貨物 ${ja(u*c.free)} m³）。積んだ分は質量に入り、使っても質量は変わりません。予備弾は戦闘の合間に発射機へ補充します。</p></div>`;};
+ const zrow=z=>zrow0(z)+store(z);
+ const zrow0=z=>z.structure!=null?`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>構造物 ${z.structure}（${esc(C.ZONE_KINDS[z.kind].name)}）</span><b>${ja(z.volume)} m³</b></button><span class="note">構造物の設定で決まります</span></div>`:`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>区画 ${z.id}</span><b>${ja(z.volume)} m³</b></button><select data-zone-kind="${z.id}" aria-label="区画 ${z.id} の種類">${kinds.map(([k,v])=>`<option value="${k}"${k===z.kind?' selected':''}>${v.name}</option>`).join('')}</select><span class="zone-split">${ZONE_AXES.map((n,a)=>`<button type="button" class="btn" data-zone-split="${z.id}:${a}">${n}に割る</button>`).join('')}</span></div>`;
  const crow=c=>{const [lo,hi]=c.range;return `<div class="zone-cut${st.zone.cut===c.id?' on':''}"><button type="button" class="zone-pick" data-zone-cut-pick="${c.id}"><span>仕切り ${c.id}（${ZONE_AXES[c.axis]}）</span><b data-zone-cut-label="${c.id}">${zonePos(c.at)}</b></button><input type="range" data-zone-cut="${c.id}" min="${lo}" max="${hi}" step="any" value="${c.at}" aria-label="仕切り ${c.id} の位置"${hi>lo?'':' disabled'}><button type="button" class="btn" data-zone-merge="${c.id}">仕切りを外す</button></div>`;};
  const totals=Object.entries(C.ZONE_KINDS).filter(([k,v])=>!v.structureOnly||R.total[k]>0).map(([k,v])=>`<div><dt><i class="zone-dot" style="background:${css(k)}"></i>${v.name}</dt><dd>${ja(R.total[k]||0)} m³</dd></div>`).join('');
- return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4><p class="note">部品を除いた船内の空きを仕切りで割り、割った区画ごとに種類を決めます。割らなければ全部が空き区画です。部品は空き区画に置きます。空き区画の残りは何にも使いません。乗員は乗員区画と座席に乗ります。乗員区画・格納区画・貯蔵区画は部品より優先で、そこへ置いた部品は働きません（砲の基部は入り込めます）。</p><dl class="engineering-stats">${totals}</dl><button class="btn" data-zone-view>${st.zone.show?'区画割の表示を隠す':'区画割を透視'}</button><h4>区画</h4><div class="zone-list">${R.zones.map(zrow).join('')}</div>${R.cuts.length?`<h4>仕切り</h4><div class="zone-list">${R.cuts.map(crow).join('')}</div><p class="note">バーを動かすか、仕切りを選んで 3D 画面でドラッグすると位置が変わります。</p>`:''}<p class="note">格納区画は、出入口のある格納庫に接していると艦載機が出入りできます。貯蔵区画は貨物を積みます。熱を電力に変えるのは熱エネルギー変換装置の部品です。レーザーガスとハイパーマターはタンクの部品に積みます。</p></div>`;
+ return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4><p class="note">部品を除いた船内の空きを仕切りで割り、割った区画ごとに種類を決めます。割らなければ全部が空き区画です。部品は空き区画に置きます。空き区画の残りは何にも使いません。乗員は乗員区画と座席に乗ります。乗員区画・格納区画・貯蔵区画は部品より優先で、そこへ置いた部品は働きません（砲の基部は入り込めます）。</p><dl class="engineering-stats">${totals}</dl><button class="btn" data-zone-view>${st.zone.show?'区画割の表示を隠す':'区画割を透視'}</button><h4>区画</h4><div class="zone-list">${R.zones.map(zrow).join('')}</div>${R.cuts.length?`<h4>仕切り</h4><div class="zone-list">${R.cuts.map(crow).join('')}</div><p class="note">バーを動かすか、仕切りを選んで 3D 画面でドラッグすると位置が変わります。</p>`:''}<p class="note">格納区画は、出入口のある格納庫に接していると艦載機が出入りできます。貯蔵区画には、レーザーガス・予備弾・乗員物資を割り当てて積みます。残りは貨物の空きです。熱を電力に変えるのは熱エネルギー変換装置の部品です。ハイパーマターはハイパーマター貯蔵庫に積みます。</p></div>`;
 }
 function zoneOverlayLines(){
  const ls=Gfx.lineSet();if(!zoneActive())return ls.out();const R=zoneReportNow();if(!R)return ls.out();
@@ -11652,9 +11659,10 @@ function bindZones(){
   if(d.zoneSplit){const [id,axis]=d.zoneSplit.split(':').map(Number);let made=null;mutate('区画を割る',()=>{const r=C.zoneSplit(ship,id,axis);if(!r.ok)return r.error;made=r;},'none');if(made){st.zone.cut=made.cut;st.zone.leaf=null;if(!st.zone.show){st.zone.show=true;st.view='xray';touch('view');syncHud();}}renderPanel();refreshZoneOverlay(true);return;}
   if(d.zoneMerge){const id=+d.zoneMerge;mutate('仕切りを外す',()=>{const r=C.zoneMerge(ship,id);if(!r.ok)return r.error;},'none');st.zone.cut=null;renderPanel();refreshZoneOverlay(true);return;}
  });
- $('#panel').addEventListener('input',e=>{const t=e.target;if(!t.dataset||!('zoneCut'in t.dataset)||!ship)return;const id=+t.dataset.zoneCut;if(st.zone.cut!==id){st.zone.cut=id;st.zone.leaf=null;}zoneMoveLive(id,+t.value);});
+ $('#panel').addEventListener('input',e=>{const t=e.target;if(t.dataset&&'zoneStoreKind'in t.dataset){const b=t.parentElement?.querySelector('b');if(b)b.textContent=t.value+'%';return;}if(!t.dataset||!('zoneCut'in t.dataset)||!ship)return;const id=+t.dataset.zoneCut;if(st.zone.cut!==id){st.zone.cut=id;st.zone.leaf=null;}zoneMoveLive(id,+t.value);});
  $('#panel').addEventListener('change',e=>{const t=e.target;if(!t.dataset||!ship)return;
   if('zoneCut'in t.dataset){zoneMoveDone();return;}
+  if('zoneStoreKind'in t.dataset){const id=+t.dataset.zoneStoreId,k=t.dataset.zoneStoreKind,c=C.zoneContents(ship,id),others=C.STORE_KEYS.filter(x=>x!==k).reduce((n,x)=>n+c[x],0),next={...c,[k]:Math.min(Math.max(0,+t.value/100),Math.max(0,1-others))/* a share cannot take what the other two hold */};delete next.free;mutate('貯蔵区画の中身を変える',()=>{const r=C.zoneSetContents(ship,id,next);if(!r.ok)return r.error;},'none');renderPanel();return;}
   if('zoneKind'in t.dataset){const id=+t.dataset.zoneKind,kind=t.value;mutate('区画の種類を変える',()=>{const r=C.zoneSetKind(ship,id,kind);if(!r.ok)return r.error;},'none');st.zone.leaf=id;st.zone.cut=null;renderPanel();refreshZoneOverlay(true);}
  });
 }
@@ -14493,9 +14501,11 @@ function voySupplyLine(sys) { const ln = voy.w.sides[0].supply?.lines.get(sys); 
 function voyNeedText(u) {
  const nd = u.supplyNeed;if (!nd?.total) return '補給・修理は不要';const parts = [];
  if (nd.hull + nd.mods + nd.plate > .5) parts.push(`修理 ${num(Math.round(nd.hull + nd.mods + nd.plate))} t`);if (nd.parts > .5) parts.push(`機器交換 ${num(Math.round(nd.parts))} t`);
- if (nd.ammo > .5) parts.push(`ミサイル ${num(Math.round(nd.ammo / R.SUPPLY.missile))} 発`);if (nd.gas > 0) parts.push(`レーザーガス ${nd.gas >= 10 ? num(Math.round(nd.gas)) : nd.gas.toPrecision(2)} t`);if (nd.craft > .5) parts.push(`艦載機の補充`);if (nd.crew > .5) parts.push(`乗員 ${num(Math.round(nd.crew / R.SUPPLY.crew))} 名`);
+ if (nd.ammo > .5) parts.push(`ミサイル ${num(Math.round(nd.ammo / R.SUPPLY.missile))} 発`);if (nd.gas > 0) parts.push(`レーザーガス ${nd.gas >= 10 ? num(Math.round(nd.gas)) : nd.gas.toPrecision(2)} t`);if (nd.stores > .5) parts.push(`貯蔵物資 ${num(Math.round(nd.stores))} t`);if (nd.craft > .5) parts.push(`艦載機の補充`);if (nd.crew > .5) parts.push(`乗員 ${num(Math.round(nd.crew / R.SUPPLY.crew))} 名`);
  return '補給待ち：' + parts.join('・');
 }
+// 2026-12-08 #82: what the ship's storage zones still hold (crew supplies in days, spare rounds), when it has any record of them.
+function voyStoresText(u) { const out = [];if (Number.isFinite(u.supplyS)) out.push(u.supplyS > 0 ? `乗員物資 ${u.supplyS >= 172800 ? num(Math.round(u.supplyS / 86400)) + ' 日分' : num(Math.round(u.supplyS / 3600)) + ' 時間分'}` : '乗員物資なし');if ((u.p?.spareRounds || 0) > 0) out.push(`予備弾 ${num(Math.floor(u.spare ?? u.p.spareRounds))} / ${num(u.p.spareRounds)} 発`);return out.length ? out.join(' · ') + ' · ' : ''; }
 function voyCrumbs(c, g) { return `<div class="vs-crumbs">${c ? `<button type="button" data-vctg="${c.id}">${esc(c.name)}</button>` : '<span>分遣隊</span>'}${g ? ` › <button type="button" data-vgroup="${g.id}">${esc(g.name)}</button>` : ''}</div>`; }
 // A route along the lanes: its length on the trunk and on branch lines, and the systems passed.
 function voyRouteHTML(from, dest) {
@@ -14867,7 +14877,7 @@ function voyCtgTacCard(c) {
 function voyShipCard(sel) {
  const w = voy.w, u = sel[0], one = sel.length === 1, g = w.groups.get(u.group), c = g && R.ctgOf(w, g), sx = C.fleetSystems(u), lost = (u.p.modules || []).map((m, i) => u.mods[i] <= 0 && m.k !== 'hull' ? m.name : null).filter(Boolean), trac = sel.filter(x => x.p.trac > 0 && !x.out);
  return `<div class="vs-card">${voyCrumbs(c, g)}<div class="vs-head"><h3>${one ? esc(u.name) : `${sel.length} 隻を選択`}</h3><span>${voyUnitState(u,true)}</span></div>
-  ${one ? `<p class="vs-sub">${voyCrewHTML(u)}${crewShare(u) != null ? `（${num(Math.round(u.crew || 0))} / ${num(Math.round(u.p.crewMax ?? u.p.crewNeed))} 名）` : ''} · シールド ${Math.round(u.shield / Math.max(1, u.shieldMax) * 100)}%${u.bankMax > 0 ? ` · 蓄電 ${Math.round(u.bank / u.bankMax * 100)}%` : ''} · 装甲 ${Math.round(u.armor * 100)}% · 炉 ${Math.round(sx.reactor * 100)}% · 推進 ${Math.round(sx.engine * 100)}% · 兵装 ${Math.round(sx.weapon * 100)}%</p><div class="vs-status">${armourFacesHTML(u)}${powerSplitHTML(u)}${statusFlagsHTML(u)}${surfaceRuntimeHTML(u)}</div>${lost.length ? `<p class="vs-sub bad">損傷：${esc([...new Set(lost)].slice(0, 6).join('・'))}${lost.length > 6 ? ' ほか' : ''}</p>` : ''}<p class="vs-sub">${esc(voyNeedText(u))} · 補給線 ${voySupplyLine(u.sys)}${w.battles.has(u.sys) && u.supplyNeed?.total ? '（戦闘中は補給できません）' : ''}</p>${voyHitLogHTML(u)}` : ''}
+  ${one ? `<p class="vs-sub">${voyCrewHTML(u)}${crewShare(u) != null ? `（${num(Math.round(u.crew || 0))} / ${num(Math.round(u.p.crewMax ?? u.p.crewNeed))} 名）` : ''} · シールド ${Math.round(u.shield / Math.max(1, u.shieldMax) * 100)}%${u.bankMax > 0 ? ` · 蓄電 ${Math.round(u.bank / u.bankMax * 100)}%` : ''} · 装甲 ${Math.round(u.armor * 100)}% · 炉 ${Math.round(sx.reactor * 100)}% · 推進 ${Math.round(sx.engine * 100)}% · 兵装 ${Math.round(sx.weapon * 100)}%</p><div class="vs-status">${armourFacesHTML(u)}${powerSplitHTML(u)}${statusFlagsHTML(u)}${surfaceRuntimeHTML(u)}</div>${lost.length ? `<p class="vs-sub bad">損傷：${esc([...new Set(lost)].slice(0, 6).join('・'))}${lost.length > 6 ? ' ほか' : ''}</p>` : ''}<p class="vs-sub">${esc(voyStoresText(u))}${esc(voyNeedText(u))} · 補給線 ${voySupplyLine(u.sys)}${w.battles.has(u.sys) && u.supplyNeed?.total ? '（戦闘中は補給できません）' : ''}</p>${voyHitLogHTML(u)}` : ''}
   <p class="vs-sub">${one ? 'この艦' : '選んだ艦'}への命令</p>${voyOrderButtons('ship', voyCommon(sel, x => x.order.type))}${voyPowerAimHTML(sel)}${voySwHTML(sel)}${voySensHTML(sel)}
   ${trac.length ? voyTractorHTML(trac) : ''}${one && u.out ? voyDisabledHTML([u], false) : ''}${one ? voyCarriedTacHTML(u) : ''}
   ${one && !u.out ? `<button type="button" class="btn primary vs-pilot" data-vpilot="${u.id}">この艦を3Dで操艦</button>` : ''}${one ? `<button type="button" class="btn sm ghost vs-pilot" data-vspectate="${voy.tac.sys}" data-vfollow="${u.id}">${voy3D() ? '3D視点でこの艦を追う' : 'この艦を追って観戦'}</button>` : ''}</div>`;

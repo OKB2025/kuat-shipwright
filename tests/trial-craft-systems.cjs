@@ -74,17 +74,19 @@ test('zero-time frames cannot fire, consume life support, or spend gas',()=>{
  assert.equal(run('trialCraftGasTake(trial.turrets[0],0)'),false);assert.deepEqual(plain('trial.systemsRuntime'),runtime);
 });
 
+// 2026-12-08 #82 (user「「生命維持」の概念は乗員物資と燃料による制限に切り替わる」): the trial's life row is the crew supplies; the wording the two tests
+// below look for changed from 生命維持の残時間 / 宇宙服の酸素 to 乗員物資 (the suit has no row of its own any more). The run-down itself is unchanged.
 test('life-support exhaustion stays exhausted and warns once until a fresh sortie refills it',()=>{
  run('reset({lifeSupportHours:1/3600});trialCraftSystemsStep(.4);');near(run('trial.systemsRuntime.lifeSeconds'),.6);
- run('trialCraftSystemsStep(.6);');assert.equal(run('trial.systemsRuntime.lifeSeconds'),0);assert.match(run('trialCraftSystemsWarning()'),/残時間なし/);
+ run('trialCraftSystemsStep(.6);');assert.equal(run('trial.systemsRuntime.lifeSeconds'),0);assert.match(run('trialCraftSystemsWarning()'),/乗員物資なし/);
  run('trialCraftSystemsStep(100);trialCraftSystemsStep(100);');assert.equal(run('trial.systemsRuntime.lifeSeconds'),0);assert.equal(run('notices.filter(s=>s.includes("なくなりました")).length'),1);
  run('trialCraftSystemsReset();');assert.equal(run('trial.systemsRuntime.lifeSeconds'),1);assert.equal(run('trial.systemsRuntime.gasSeconds'),1);assert.equal(run('trialCraftSystemsWarning()'),'');
 });
 
 test('legacy, suit-supported, unmanned, and capital designs keep distinct endurance semantics',()=>{
  run('reset({managed:false,lifeSupportHours:0,laserGasSeconds:0});');assert.equal(run('trial.systemsRuntime'),null);run('fire();trialCraftSystemsStep(10000);');assert.equal(run('trial.gun.shots'),1);assert.equal(run('notices.length'),0);
- run('reset({crew:1,suitSeats:1,lifeSupportHours:4});trialCraftSystemsStep(1);');assert.equal(run('trial.systemsRuntime.lifeSeconds'),14399);assert.match(run('trialCraftSystemsHTML()'),/宇宙服の酸素/);
- run('reset({crew:0,suitSeats:0,lifeSupportHours:null});trialCraftSystemsStep(10000);');assert.equal(run('trial.systemsRuntime.lifeSeconds'),null);assert.doesNotMatch(run('trialCraftSystemsHTML()'),/生命維持|宇宙服/);
+ run('reset({crew:1,suitSeats:1,lifeSupportHours:4});trialCraftSystemsStep(1);');assert.equal(run('trial.systemsRuntime.lifeSeconds'),14399);assert.match(run('trialCraftSystemsHTML()'),/乗員物資/);assert.doesNotMatch(run('trialCraftSystemsHTML()'),/宇宙服/);
+ run('reset({crew:0,suitSeats:0,lifeSupportHours:null});trialCraftSystemsStep(10000);');assert.equal(run('trial.systemsRuntime.lifeSeconds'),null);assert.doesNotMatch(run('trialCraftSystemsHTML()'),/生命維持|乗員物資|宇宙服/);
  run('reset({crew:1,suitSeats:0,lifeSupportHours:0});trialCraftSystemsStep(1);');assert.equal(run('trial.systemsRuntime.lifeSeconds'),0);assert.match(run('trialCraftSystemsWarning()'),/帰還/);
  // 2026-12-05 expectation changed (parts consolidation, decision 12): a ship carries its gas and life support in the trial as an aircraft does (was null).
  run('reset();trial.craft=false;trialCraftSystemsReset();');assert.ok(run('trial.systemsRuntime'));assert.match(run('trialCraftSystemsHTML()'),/レーザーガス/);
