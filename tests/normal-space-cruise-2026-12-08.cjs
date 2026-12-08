@@ -252,10 +252,17 @@ test('sixth and seventh reviews: the full-throttle figure is set near full throt
  const read=(u,x,per)=>{u.propulsion={...(u.propulsion||{}),motionScale:1,throttleAsked:x,actualAccelMps2:x*per};u._solveSig=C.stowedDriveState(u).sig;C.stowedAccelNow(u,0,14000);return u._accFull;};
  const u=unit(true);assert.equal(read(u,1,13000),13000);assert.equal(u._accFullX,1);
  assert.equal(read(u,.5,14800),13000,'half throttle reads high (more per unit there): the figure stands');assert.equal(u._accFullX,1);
- assert.equal(read(u,.95,13800),13800,'near full throttle: it sets the figure, up as well');assert.equal(read(u,1,20000),14000,'at most the rated figure');
+ assert.equal(read(u,.95,13800),13800,'near full throttle: it sets the figure, up as well');assert.equal(u._accFullHi,13800);
  assert.equal(read(u,.5,9000),9000,'a lesser solve lowers it');assert.equal(u._accFullX,.5);
  assert.equal(read(u,.3,12000),9000,'and one at less throttle than that does not raise it');assert.equal(read(u,.5,12000),12000,'one at the throttle it was set at does: a ship the heat holds under 0.9 gets its figure back');
- assert.equal(read(u,.01,1e6/.01*0+8000),8000,'a hair of throttle can still lower it');
+ assert.equal(read(u,.01,8000),8000,'a hair of throttle can still lower it');
+ /* eighth review: what comes back up never passes the last figure read near full throttle — a part-throttle reading is high */
+ assert.equal(read(u,.02,16000),13800,'back up at a hair of throttle: to the figure last read near full throttle, no further');assert.equal(read(u,.6,15000),13800);
+ assert.equal(read(u,1,20000),14000,'at most the rated figure');
+ /* with no figure and no solve near full throttle yet: the ceiling is the healthy figure by the share of the engines that stand */
+ const e0=engines(),d=unit(true);d.mods=design().profile.modules.map(()=>1);e0.filter((_,i)=>i%2).forEach(i=>{d.mods[i]=0;});const healthy=Math.min(14000,C.cruiseBasis(d.p).accelMps2),share=C.stowedDriveState(d).share;near(share,.5,1e-9);
+ assert.equal(read(d,.5,healthy),undefined,'half the engines gone, a part-throttle reading over the ceiling: no figure is set (it read the healthy figure before, twice what the plan had)');near(C.arrivalSpeed(d,14000,1e6,1,0),Math.sqrt(healthy*share*1e6),1e-9,'the plan stays on the ceiling');
+ assert.equal(read(d,.5,healthy*.4),healthy*.4,'one under the ceiling is set');assert.equal(read(d,.6,healthy),healthy*share,'and comes back up to the ceiling only');
  /* a ship with half its engines stopping at a mark: the plan no longer swings with the throttle (measured 13.17 % of the thrust made
     and not used before, 8.21 % now; the bound is a watch on that, not a figure from the spec) */
  const e=engines(),r=stopRun({prep:x=>{x.mods=design().profile.modules.map(()=>1);e.filter((_,i)=>i%2).forEach(i=>{x.mods[i]=0;});}});
