@@ -7171,7 +7171,7 @@ function structureZoneFillHTML(p){
  const fallback=C.structureZoneFill({...p,zoneFill:undefined}),value=C.STRUCTURE_ZONE_FILLS.includes(p.zoneFill)?p.zoneFill:'default',name=k=>C.ZONE_KINDS[k]?.name||k;
  const opts=[['default',fallback?`既定（${name(fallback)}）`:'全体の区画割に従う'],...(fallback?[['none','全体の区画割に従う']]:[]),...Object.keys(C.ZONE_KINDS).map(k=>[k,name(k)])];
  const now=C.structureZoneFill(p);
- return `<div class="pgroup" data-struct-zone><h4>構造物の区画</h4><label><span>この構造物の内部</span> <select data-structzone>${opts.map(([v,l])=>`<option value="${v}"${v===value?' selected':''}>${esc(l)}</option>`).join('')}</select></label><p class="note">${now?`<span>内部全体が${esc(name(now))}になります（全体の区画割より優先）。容積は区画割に出ます。</span>`:'<span>全体の区画割に従います。</span>'}</p><p class="note">構造物が重なる所は、上に載せた構造物の設定が使われます。</p></div>`;
+ return `<div class="pgroup" data-struct-zone><h4>構造物の区画</h4><label><span>この構造物の内部</span> <select data-structzone>${opts.map(([v,l])=>`<option value="${v}"${v===value?' selected':''}>${esc(l)}</option>`).join('')}</select></label><p class="note">${now?`<span>内部全体が${esc(name(now))}になります（全体の区画割より優先）。容積は区画割に出ます。</span>`:'<span>全体の区画割に従います。</span>'}</p><p class="note">構造物が重なる所は、上に載せた構造物の設定が使われます（設定のない構造物の中は、下の構造物の設定のままです）。</p></div>`;
 }
 function bodyRoleHTML(p){const role=C.bridgeBodyRole(p);if(!role||st.sel?.list!=='parts')return '';const inf=S?.commandInfo?.[-300000-p.id];return `<div class="pgroup blueprint-card"><h4>艦橋本体の役割</h4>${seg('bodyrole',BODY_ROLES,role)}<label><input type="checkbox" data-bodycommand ${p.commandEnabled!==false?'checked':''}> この本体を指揮所として使う</label><p class="note">モデル由来の艦橋本体は、それ自体が${esc(C.COMMAND_ROLES[role])}の指揮所です。ポッドや窓を足す必要はありません。${inf?` 稼働 ${fPct(inf.ratio)}`:''}</p></div>`;}
 function bridgePanel(){

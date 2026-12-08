@@ -14,7 +14,7 @@ const zoneOf=(d,host)=>C.zoneReport(d).zones.find(z=>z.structure===host);
 test('a structure filled with one kind is one zone of that kind over its interior, and the setting is saved',()=>{
  const d=design([box(1,[100,50,0],[200,100,60]),box(2,[300,50,0],[100,60,40],{zoneFill:'storage'})]);
  assert.equal(d.parts[1].zoneFill,'storage','loaded');
- const z=zoneOf(d,2);assert.ok(z,'zone for structure 2');assert.equal(z.kind,'storage');near(z.volume,100*60*40,.06*100*60*40,'its interior');
+ const z=zoneOf(d,2);assert.ok(z,'zone for structure 2');assert.equal(z.kind,'storage');near(z.volume,100*60*40,1e-6*100*60*40,'its interior (exact: physics review 2026-12-07; was within 6%)');
  const again=C.deserialize({...JSON.parse(C.publicJSON(d)),format:'starship-yard',v:3});assert.equal(again.parts[1].zoneFill,'storage','saved and loaded again');
  const bad=design([box(1,[100,50,0],[200,100,60],{zoneFill:'reactor'})]);assert.equal(bad.parts[0].zoneFill,undefined,'an unknown kind is dropped');
 });
@@ -23,8 +23,10 @@ test('the structure wins over the whole-ship partition inside it and changes not
  const whole={version:1,nextId:2,root:{id:1,kind:'crew'}},plain=design([box(1,[100,50,0],[200,100,60]),box(2,[300,50,0],[100,60,40])],whole);
  const filled=design([box(1,[100,50,0],[200,100,60]),box(2,[300,50,0],[100,60,40],{zoneFill:'empty'})],whole);
  const crew=d=>C.zoneReport(d).total.crew,z=zoneOf(filled,2);
- near(crew(plain)-crew(filled),z.volume,1e-6*crew(plain),'the crew zone loses exactly the structure');
- const one=C.zoneReport(filled).zones.find(r=>r.structure==null);near(one.volume,crew(plain)-z.volume,1e-6*crew(plain),'outside is unchanged');
+ /* physics review 2026-12-07 (expectation changed): the structure's zone holds the structure's exact volume (its counted cells scaled by its shape); the
+    whole-ship zones lose the grid cells it took (gridVolume) */
+ near(crew(plain)-crew(filled),z.gridVolume,1e-6*crew(plain),'the crew zone loses exactly the cells of the structure');near(z.volume,100*60*40,1e-6*100*60*40,'the structure\'s zone is its exact volume');
+ const one=C.zoneReport(filled).zones.find(r=>r.structure==null);near(one.volume,crew(plain)-z.gridVolume,1e-6*crew(plain),'outside is unchanged');
 });
 
 test('where structures overlap, the child (placed on the other) decides',()=>{
@@ -55,7 +57,7 @@ test('the ISD bridge body is filled with command zone and has no built-in fire-c
 
 test('the new structure-zone wording has English',()=>{
  const g={};require('node:vm').runInNewContext(require('node:fs').readFileSync(path.join(root,'js/lang-en.js'),'utf8'),{window:g,globalThis:g});const E=g.KS_EN,has=k=>Object.hasOwn(E.messages,k)||Object.hasOwn(E.terms,k);
- for(const k of ['構造物の区画','この構造物の内部','全体の区画割に従う','全体の区画割に従います。','構造物が重なる所は、上に載せた構造物の設定が使われます。','構造物の区画を変更','構造物の設定で決まります','空き区画','既定（{0}）','内部全体が{0}になります（全体の区画割より優先）。容積は区画割に出ます。','構造物 {0}（{1}）','（構造物 {0}）','制御システム区画','指揮区画'])assert.ok(has(k),k);
+ for(const k of ['構造物の区画','この構造物の内部','全体の区画割に従う','全体の区画割に従います。','構造物が重なる所は、上に載せた構造物の設定が使われます（設定のない構造物の中は、下の構造物の設定のままです）。','構造物の区画を変更','構造物の設定で決まります','空き区画','既定（{0}）','内部全体が{0}になります（全体の区画割より優先）。容積は区画割に出ます。','構造物 {0}（{1}）','（構造物 {0}）','制御システム区画','指揮区画'])assert.ok(has(k),k);
 });
 
 // Main-agent check 2026-12-07: a structure filled with control-systems or command zone weighs, costs and draws power as the part of that kind
@@ -67,4 +69,34 @@ test('a control-systems fill weighs as the part and draws its power',()=>{
  near(C.craftSystemsPower(fc,S.info,'firecontrol'),v*C.CRAFT_SYSTEMS.power.firecontrol,1e-6*v*C.CRAFT_SYSTEMS.power.firecontrol,'power');
  near(C.craftSystemsPower(fc,S.info)-C.craftSystemsPower(plain,P.info),v*C.CRAFT_SYSTEMS.power.firecontrol,1e-6*v*C.CRAFT_SYSTEMS.power.firecontrol,'in the total');
  near(S.mass-P.mass,v*C.PARTS.firecontrol.dens,.01*v*C.PARTS.firecontrol.dens,'mass');
+});
+
+// Physics review 2026-12-07 (#89b FAIL 1–4): a filled structure takes its cells back with no whole-ship partition; a command fill navigates and aims as a
+// command part of its volume (not again inside a bridge body); the zone of a structure is its exact volume at any size; a bridge body set not to
+// command has no default command zone; zoneAt reuses the measure's own leaf of each grid point.
+test('with no whole-ship partition a part inside a priority-filled structure is out of use, as with one',()=>{
+ const gen={id:3,k:'gen',c:[300,50,0],d:10},fuel={id:4,k:'fuel',c:[140,50,0],d:10},mk=z=>design([box(1,[100,50,0],[200,100,60]),box(2,[300,50,0],[100,60,40],{zoneFill:'storage'}),gen,fuel],z);
+ const a=mk(null),b=mk({version:1,nextId:2,root:{id:1,kind:'empty'}}),A=C.computeStats(a),B=C.computeStats(b);
+ assert.equal(A.info[3].overlap,true,'held with no partition');assert.equal(B.info[3].overlap,true,'held with one');
+ near(C.zoneReport(a).total.storage,C.zoneReport(b).total.storage,1e-9*C.zoneReport(b).total.storage,'the same storage');
+});
+test('a command fill counts as a command part of its volume for navigation and aiming, but not again inside a bridge body',()=>{
+ const gen={id:3,k:'gen',c:[60,50,0],d:20},fuel={id:4,k:'fuel',c:[140,50,0],d:10};
+ const fill=design([box(1,[100,50,0],[200,100,60]),box(2,[300,50,0],[40,30,20],{zoneFill:'command'}),gen,fuel]),F=C.computeStats(fill),V=C.partVolume(C.serviceZoneRooms(fill,'command')[0]);
+ near(V,24000,1e-6*24000,'the zone');near(F.bridgeVolume,V,1e-6*V,'in the bridge volume');
+ const plain=design([box(1,[100,50,0],[200,100,60]),box(2,[300,50,0],[40,30,20]),gen,fuel]),P=C.computeStats(plain);
+ assert.ok(F.navCapacity>P.navCapacity+V*.01*C.CRAFT_SYSTEMS.navCapacity*.01,'navigation from 1% of it: '+F.navCapacity+' vs '+P.navCapacity);
+ const isd=design([box(1,[1000,0,0],[1600,400,200]),{id:2,k:'struct',form:'reference',skinAsset:'isd_bridge',equipmentId:'isdBridge',yaw:0,pitch:0,roll:0,c:[1500,140,0],s:C.REFERENCE_ASSETS.isd_bridge.size.slice()},{id:3,k:'gen',c:[600,0,0],d:60},{id:4,k:'fuel',c:[800,0,0],d:40}]),I=C.computeStats(isd);
+ near(I.bridgeVolume,C.partVolume(isd.parts[1]),1e-6*I.bridgeVolume,'the ISD bridge body once, not its command zone again');assert.ok(I.commandVolume>0);
+ const zm=C.zoneMeasure(isd),hab=C.habitationSpace(isd);let n=0;for(const q of hab.points.slice(0,4000)){const a=zm.zoneAt(q),b=C.zoneAt(isd,q);if(a&&b){assert.equal(a.kind,b.kind);n++;}}assert.ok(n>0,'zoneAt agrees with the measure');
+});
+test('the zone of a filled structure is its exact volume at any size',()=>{
+ for(const e of [10,20,40,100]){const d=raw([box(1,[150,50,0],[300,150,140]),box(2,[150,50,0],[e,e,e],{zoneFill:'storage',placement:{parentStructureId:1}})]);near(zoneOf(d,2).volume,e**3,1e-6*e**3,e+' m cube');}
+});
+test('a bridge body set not to command has no default command zone',()=>{
+ const p={id:5,k:'struct',form:'reference',skinAsset:'isd_bridge',commandEnabled:false};assert.equal(C.structureZoneFill(p),null);assert.equal(C.structureZoneFill({...p,zoneFill:'command'}),'command','set by the builder');
+});
+test('a structure with no setting of its own inside a filled one keeps the filled one\'s kind',()=>{
+ const d=raw([box(1,[200,50,0],[200,100,60],{zoneFill:'storage'}),box(2,[200,50,0],[60,40,30],{placement:{parentStructureId:1}})]);
+ assert.equal(C.zoneAt(d,[200,50,0]).kind,'storage');assert.equal(C.zoneAt(d,[200,50,0]).structure,1);
 });

@@ -11401,7 +11401,7 @@ Object.assign(root.KS_EN.terms,{
  "この構造物の内部": "This structure's interior",
  "全体の区画割に従う": "Follow the ship's zones",
  "全体の区画割に従います。": "Follows the ship's zone partition.",
- "構造物が重なる所は、上に載せた構造物の設定が使われます。": "Where structures overlap, the structure placed on top decides.",
+ "構造物が重なる所は、上に載せた構造物の設定が使われます（設定のない構造物の中は、下の構造物の設定のままです）。": "Where structures overlap, the structure placed on top decides (inside a structure with no setting of its own, the structure below still decides).",
  "構造物の区画を変更": "Change structure zone",
  "構造物の設定で決まります": "Set by the structure",
  "空き区画": "Empty Zone",
