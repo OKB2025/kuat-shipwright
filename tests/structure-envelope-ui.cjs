@@ -28,7 +28,7 @@ function setup(){
   ['function seg(','function silhouette('],['const fmtM =','function baseFitEditor('],
   ['const HULL_FOLLOW =','// Length, beam and depth:'],['function hullDimsHTML(','// v22.3 The hull\'s sections:'],
   ['function partCard(','function isAeroKind('],['function unalignedPartPreview(','function notchBox('],
-  ['function structureControls(','// v21 A superweapon\'s controls:'],['function v3PartEditor(){','function fitPositionSliders('],
+  ['function structureControls(','// v21 A superweapon\'s controls:'],['function structureZoneFillHTML(','function bodyRoleHTML('],/* 2026-12-07 #89b: v3PartEditor calls it */['function v3PartEditor(){','function fitPositionSliders('],
   ['function fitPositionSliders(','function fitPairHTML('],['function partEditor(){','function bindRealism(){'],
   ['function titleNewHTML()','function titleLoadHTML()'],
   ['// ---------- structure face armor ----------','// ---------- multiple selection, copy and paste ----------']

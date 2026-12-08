@@ -14,7 +14,7 @@ function setup(){
  const snap=()=>JSON.stringify(C.serialize(ship)),restore=s=>{ship=C.deserialize(JSON.parse(s));},sndEdit=()=>{},sndUI=()=>{},toast=()=>{},touch=()=>{},kickEngine=()=>{engineKicks++;},scheduleStats=()=>{},updateUndo=()=>{},autosave=()=>{},rememberPick=()=>{},renderPanel=()=>{},updateHint=()=>{};
  const blockedHullControl=()=>false,editCockpitEquipment=()=>{},cockpitEquipmentHTML=()=>'';
  const veOpen=target=>{st.ve.target=target;};
- const surfaceControls=()=>'<div data-test-orientation></div>',foilPivotControls=()=>'<div data-test-pivot></div>',foilDiagramSVG=()=>'<svg></svg>',basePartEditor=()=>'',structureControls=()=>'<div data-test-structure-materials></div>',structureFaceArmorControls=()=>'',engineControls=()=>'',sensorBandControls=()=>'',superweaponControls=()=>'';
+ const surfaceControls=()=>'<div data-test-orientation></div>',foilPivotControls=()=>'<div data-test-pivot></div>',foilDiagramSVG=()=>'<svg></svg>',basePartEditor=()=>'',structureControls=()=>'<div data-test-structure-materials></div>',structureFaceArmorControls=()=>'',structureZoneFillHTML=()=>''/* 2026-12-07 #89b: the structure zone select, a new helper v3PartEditor calls (not under test here) */,engineControls=()=>'',sensorBandControls=()=>'',superweaponControls=()=>'';
  const FOIL_AXIS_ROWS=[['x','前後軸']];
  const wingFigures=()=>({parts:[],area:7.25,capOpen:100000,capStow:35000,mass:.3,feedMass:.01,reinfMass:0,act:.02,jamAt:.5,solarP:50000,hits:[]});
  function click(data){const button={dataset:data};for(const fn of listeners.click)fn({target:{closest:s=>s==='button'?button:null}});}

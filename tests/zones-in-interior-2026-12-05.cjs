@@ -12,7 +12,7 @@ const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone 
 // only the cargo hold repeats a zone now.
 test('the parts that repeat a zone are hidden from the list; the hangar part and the heat converter stay',()=>{
  assert.deepEqual([...C.ZONE_ONLY_PARTS],['cargo']);assert.notEqual(C.PARTS.hdis.catalogHidden,true,'the converter is offered again');
- const zoneParts=Object.values(C.ZONE_KINDS).map(z=>z.part).filter(Boolean).sort();
+ const zoneParts=Object.values(C.ZONE_KINDS).filter(z=>!z.structureOnly/* 2026-12-07 #89b expectation changed: a structure's control-systems or command fill serves as that part, which stays in the catalogue as a placeable part */).map(z=>z.part).filter(Boolean).sort();
  assert.deepEqual([...C.ZONE_ONLY_PARTS,'hangar'].sort(),zoneParts,'every zone kind with a part is either hidden or the hangar');
  for(const k of C.ZONE_ONLY_PARTS){assert.equal(C.PARTS[k].catalogHidden,true,k);assert.notEqual(C.PARTS[k].retired,true,k+' stays a working kind');}
  assert.notEqual(C.PARTS.hangar.catalogHidden,true);assert.notEqual(C.PARTS.hangar.retired,true);
