@@ -14905,6 +14905,7 @@ function fleetPowerStep(u,s,t,raw,dt,volley=1){
  // step; without the spare rejection a ship with ample converters was held to its store's room, propulsion-surface-power).
  const hb=gov.mode==='balance'&&Number.isFinite(gov.roomJ)&&dt>0?engineHeatThrottleCap(u,gov,dt):null,throttle=hb?Math.min(man*gov.engine,hb.cap()):man*gov.engine,
   weaponHeatW=hb?Math.max(0,hb.budget-hb.heatAt(throttle)):Infinity;
+ u._thrCap=man>0?clamp(throttle/man,0,1):clamp(hb?Math.min(gov.engine,hb.cap()):gov.engine,0,1);/* 2026-12-08 (physics review) the share of the throttle ordered that the heat governor and the step's heat cap let through: what a stowed ship may use this step is held to it (stowedAccelNow), so no thrust is used that the plant is not asked to pay */
  // 2026-11-29 stage 1b (user「電力は抑えずに全部使う」): a ship firing turbolasers or ion cannons offers them the whole plant, not their rated sum;
  // the order of supply (hotel, cooling, shields, guns, engines), the spare rejection and the thermal governor still bound it.
  const fedFire=raw>0&&!!t&&!!p.surface?.mounts?.some(m=>m.heat);
@@ -17406,12 +17407,12 @@ function arrivalSpeed(u,acc0,remaining,k,dt){if(!shieldStowed(u)||craftUnit(u))r
 // (maneuver = need / acc0), so the thrust is paid in the step it is made. A ship whose engines are not live gets none (propulsionMotion).
 function stowedAccelNow(u,acc,acc0){
  if(!shieldStowed(u)||craftUnit(u)||!(acc0>0))return acc;const r=u.propulsion,x=r?.throttleAsked,a=r?.actualAccelMps2;
- if(x>=.02&&a>=0&&r.motionScale===1)u._accFull=Math.min(acc0,a/x);const full=u._accFull??Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0);
+ if(x>=.02&&a>=0&&r.motionScale===1)u._accFull=Math.min(acc0,a/x);const full=(u._accFull??Math.min(acc0,cruiseBasis(u.p)?.accelMps2||0))*clamp(u._thrCap??1,0,1)/* what the heat lets the engines run at */;
  const live=!u.out&&!u.dead&&powerFactor(u,'engine')>0&&powerFactor(u,'reactor')>0&&heatLim(u,'engine')>0;return live?Math.max(acc,full):acc;
 }
 function unitSpeedLimit(u){const top=Math.max(0,u?.p?.maxSpeed||0);if(!shieldStowed(u))return top;const cr=groupCruise([u],u),v0=len(u.velocity||[0,0,0]);return Math.max(top,Math.min(Math.max(cr?.speedMps||0,v0),cr?.topSpeedMps??WAKE_TOP_SPEED));}
 function propulsionTerminalSpeed(unit,acceleration){
- const p=unit?.p||unit||{},rate=massDragRate(p),a=acceleration===undefined?healthyMotionAcceleration(p):acceleration;
+ const p=unit?.p||unit||{},rate=massDragRate(p),stowedShip=!!unit?.p&&unit.stowed===true&&!craftUnit(unit),a=acceleration===undefined?(stowedShip?healthyMotionPlan(p)?.accelerationMps2||0/* 2026-12-08 (physics review) a stowed ship is on the physical scale: the default was left on the battle's (1/500), so a weak ship preparing a jump was braked to the speed that share settles at */:healthyMotionAcceleration(p)):acceleration;
  if(unit?.p&&unit.stowed===true)return Number.isFinite(a)&&a>0?wakeEquilibriumSpeed(motionMassKg(p),a):0;/* stowed: against the wake, not k(M) */
  return Number.isFinite(a)&&a>0&&rate>0?a/rate:0;
 }

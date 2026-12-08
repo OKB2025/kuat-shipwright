@@ -18,7 +18,7 @@ const c=C.HYPERMATTER.c,near=(a,b,rel,msg)=>assert.ok(Math.abs(a-b)<=rel*Math.ma
 
 test('the Lorentz factor and the relativistic wake',()=>{
  assert.equal(C.lorentzGamma(0),1);near(C.lorentzGamma(.6*c),1.25,1e-12);assert.equal(C.lorentzGamma(c),Infinity);
- const M=1e10,from=C.SHIELD_STOW.relativisticFromMps,plain=v=>C.wakeResistanceAccel(M,from)*(v/from)*(from+C.wakeEquilibriumSpeed?1:1);void plain;
+ const M=1e10,from=C.SHIELD_STOW.relativisticFromMps;
  // below the threshold the plain figure; just above it the relativistic one, which differs there by parts in 1e8 (no step in the curve)
  const lo=C.wakeResistanceAccel(M,from),hi=C.wakeResistanceAccel(M,from*(1+1e-9));near(lo,hi,1e-6,'continuous at the threshold');
  // it grows with speed all the way and is finite below c
@@ -115,4 +115,25 @@ test('a fleet battle, a ship ordered stowed 50,000 km: it stops at the mark, kee
  assert.ok(u.stowed);assert.ok(full>60,`steps at full ahead: ${full}`);assert.ok(far<5e7+C.SHIELD_STOW.arriveM,`past the mark by ${far-5e7} m`);assert.ok(Math.abs(u.pos[0]-5e7)<C.SHIELD_STOW.arriveM&&C.len(u.velocity)<1,`at the mark: ${u.pos[0]-5e7} m, ${C.len(u.velocity)} m/s`);
  assert.ok(Math.abs(u.maneuver)<.01&&Math.abs(u.turnUse||0)<.01,`engines idle: ${u.maneuver}`);assert.ok(Math.abs(C.fleetAngle?C.fleetAngle(u.yaw):u.yaw)<.05,`its heading kept: ${u.yaw}`);
  const idleJ=C.cruiseBasis(u.p).idleFuelW*20,spent=fuel0-C.shipFuelGauge(u).leftJ;assert.ok(spent<=idleJ*1.5+1,`the last 20 s burn the idle rate: ${spent} of ${idleJ}`);
+});
+
+// Physics review 2026-12-08 (FAIL, fixed): what moves a stowed ship is what its plant is asked to pay.
+test('physics review: the thrust a stowed ship uses is held to what the heat lets its engines run at, and is the thrust paid',()=>{
+ const g=unit(true);g._accFull=10000;g._thrCap=.3;assert.equal(C.stowedAccelNow(g,0,14000),3000,'the governor at 0.3: three tenths of the full figure');g._thrCap=1;assert.equal(C.stowedAccelNow(g,0,14000),10000);
+ const st=run(unit(true),.6,4);assert.ok(Math.abs(st._thrCap-st.propulsion.throttleAsked/.6)<1e-9,`the step records the share let through: ${st._thrCap}`);
+ const u=unit(true);u.pos=[0,0,0];u.yaw=0;u.order={...u.order,type:'move',point:[5e9,0,0],fire:false,stow:'stow'};const B=C.fleetBattle([u],false);B.seed=3;let dv=0,paid=0,v0=0;
+ for(let i=0;i<40;i++){C.fleetTick(B,.5);const v=C.len(u.velocity);dv+=v-v0;v0=v;paid+=(u.propulsion?.actualAccelMps2||0)*.5;}
+ /* the battle steps the power before the motion, so a step's thrust is paid by the next step's solve: one more step is read for the 40th */
+ C.fleetTick(B,.5);paid+=(u.propulsion?.actualAccelMps2||0)*.5;assert.ok(Math.abs(dv/paid-1)<.01,`20 s at full ahead: the speed gained over the acceleration the solves gave: ${dv/paid}`);
+});
+test('physics review: a stowed ship\'s terminal speed is on the physical scale (the cruise\'s top speed), not the battle\'s',()=>{
+ const u=unit(true),b=C.cruiseBasis(u.p);assert.equal(C.propulsionTerminalSpeed(u),C.wakeEquilibriumSpeed(b.massKg,b.accelMps2));assert.equal(C.propulsionTerminalSpeed(u),C.groupCruise([u]).topSpeedMps);
+ const d=unit(false);assert.ok(C.propulsionTerminalSpeed(d)<1e4,'deployed: against k(M) v on the battle\'s scale, as before');
+});
+// Regression review 2026-12-08: a stowed ship whose tank runs dry at full ahead stops gaining speed.
+test('regression review: a stowed ship out of fuel at full ahead gains no more speed',()=>{
+ const u=unit(true),b=C.cruiseBasis(u.p),f=C.shipFuelState(u);u.pos=[0,0,0];u.yaw=0;u.order={...u.order,type:'move',point:[5e9,0,0],fire:false,stow:'stow'};
+ const left0=C.shipFuelGauge(u).leftJ,keep=b.fullFuelW*5;f.fuelEnergyJ=(f.fuelEnergyJ||0)+(left0-keep);assert.ok(Math.abs(C.shipFuelGauge(u).leftJ-keep)<keep*1e-6,'five seconds of full power aboard');
+ const B=C.fleetBattle([u],false);B.seed=3;let vAt=null;for(let i=0;i<60;i++){C.fleetTick(B,.5);if(i===19)vAt=C.len(u.velocity);}
+ const v=C.len(u.velocity);assert.ok(vAt>0&&vAt<b.accelMps2*(5+1.5),`what five seconds of fuel and a step's lag give at most: ${vAt}`);assert.ok(v<=vAt*1.001,`no speed gained after the tank is dry: ${v} vs ${vAt}`);
 });

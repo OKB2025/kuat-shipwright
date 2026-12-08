@@ -23,7 +23,7 @@ test('stowed at full ahead: the engines run at their rating, and the level reads
 });
 
 test('stowed at half ahead the level is about half; at rest it is 0',()=>{
- const half=run(true,.5),lv=C.propulsionOutputShare(half),m=C.propulsionMotion(half);assert.ok(Math.abs(m.acc/m.acc0-.5)<.1,`half ahead, the acceleration: ${m.acc/m.acc0}`);assert.ok(lv>.3&&lv<.7,`half ahead, the level: ${lv}`);
+ const half=run(true,.5),lv=C.propulsionOutputShare(half),m=C.propulsionMotion(half);assert.ok(Math.abs(m.acc/m.acc0-.5)<.06,`half ahead, the acceleration: ${m.acc/m.acc0}`);assert.ok(lv>.45&&lv<.6,`half ahead, the level (measured 0.528 with the heat stepped; the bound was 0.45–0.55 without it): ${lv}`);
  assert.equal(C.propulsionOutputShare(run(true,0)),0);
 });
 
