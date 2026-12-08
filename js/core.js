@@ -228,7 +228,7 @@ const AUTO_M3_PER_CREW=20,AUTO_W_PER_CREW=5e19,AUTO_MIN_HUMAN=.05;
 const CREW_ROOM=Object.freeze({w:5,d:5,h:3,people:2,corridor:2});
 const CREW_ROOM_M3=CREW_ROOM.w*CREW_ROOM.d*CREW_ROOM.h,CREW_CORRIDOR_M3=CREW_ROOM.w*CREW_ROOM.corridor*CREW_ROOM.h/2,CREW_LIVING_M3=CREW_ROOM_M3/CREW_ROOM.people;
 function personVolume(){return (CREW_ROOM_M3+CREW_CORRIDOR_M3)/CREW_ROOM.people;}
-function isShapeKind(k){return k==='struct'||k==='wing'||k==='solarPanel';}
+function isShapeKind(k){return k==='struct'||k==='wing'||k==='solarPanel'||k==='thruster'/* 2026-12-08 #81 */;}
 function isShapePart(p){return isShapeKind(p?.k);}
 function isStructuralPart(p){return p?.k==='struct';}
 function isFaceEditablePart(p){return isStructuralPart(p);}
@@ -286,7 +286,7 @@ function costModelSignature(){return costSignature({model:COST_MODEL,reactorGrad
 // BEGIN GENERATED CRAFT PRICES — scripts/update-craft-costs.cjs
 const CRAFT_PRICE_CATALOG={
  "modelVersion": 25,
- "modelSignature": "lys0ij",
+ "modelSignature": "yhsiiw",
  "entries": {}
 };
 // END GENERATED CRAFT PRICES
@@ -2177,7 +2177,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
   // power
   const P = reactorOutput, thrust = availableThrust;
   const De = engineDemand, Ds = Vsh>0 ? area*K.shieldStd*(ship.shieldTarget||1) : 0, Dw = wPower;
-  const tankHoldW=ship.parts.reduce((n,p)=>p.k==='fuel'&&!p.surfaceUnplaced?n+tankHoldPower(p):n,0)/* 2026-12-08 #90 holding the tanks' compression. Physics review 2026-12-08: a tank out of service (overlapping, standing out of the hull) is still full and compressed — it weighs what it holds and draws its holding power; only its fuel is out of reach */,systemsPower=craftSystemsPower(ship,info)+lift.power+tankHoldW,attitudePower=craftSystemsPower(ship,info,'maneuver');
+  const tankHoldW=ship.parts.reduce((n,p)=>p.k==='fuel'&&!p.surfaceUnplaced?n+tankHoldPower(p):n,0)/* 2026-12-08 #90 holding the tanks' compression. Physics review 2026-12-08: a tank out of service (overlapping, standing out of the hull) is still full and compressed — it weighs what it holds and draws its holding power; only its fuel is out of reach */,systemsPower=craftSystemsPower(ship,info)+lift.power+tankHoldW,attitudePower=craftSystemsPower(ship,info,'thruster')/* 2026-12-08 #81: the face thrusters (was the retired attitude thruster part) */;
   const Dh = (g.volume + Vstruct) * K.hotelW + bPower + autoW + systemsPower, Dr = rayAll * K.rayW, Dj = hyperEffectiveVolume * K.hyperW;
   const coreNeed=Ds+.35*De+Dh+Dr,coreRate=coreNeed>0?Math.min(1,P/coreNeed):1,weaponBudget=Math.max(0,P-coreNeed),rc=Dw>0?Math.min(1,weaponBudget/Dw):1;
   const needM = De + 0.5 * Ds + Dh + Dr, rm = needM > 0 ? Math.min(1, P / needM) : 1;
@@ -2528,6 +2528,29 @@ const addComp = (k,name,shape,dens,col,group,desc,extra={}) => PARTS[k]={name,sh
 addComp('wing','主翼','box',.4/* = K.structDens. 2026-11-14 user decision: a wing has the density of a structure (was .15) */,[192,199,208],'power','翼弦方向の断面を6頂点の翼型に簡略化した主翼。前縁寄りが最も厚く、後縁へ細くなります。寸法・平面の輪郭・厚さとSフォイル機構を編集でき、翼面積に応じて廃熱を放出します。',{min:.02,max:4000,def:4,crew:0,cost:1.4,hp:1});
 addComp('solarPanel','太陽光パネル','box',.4/* = K.structDens. 2026-11-14 user decision: a solar panel has the density of a structure too (was .12) */,[70,79,91],'power','集電面、縁と対角線の骨組みを持つ独立したパネル。輪郭や折れ角を編集でき、面積に応じて発電と散熱を行います。',{min:.02,max:4000,def:4,crew:0,cost:1.6,hp:.65});
 Object.assign(CRAFT_PART_SIZE,{wing:[.02,100,4],solarPanel:[.02,100,4]});
+// 2026-12-08 #81 (user「高さ固定の左右上下の大きさを選び構造物に面配置で透明な「スラスタ」を置く形で、面の面積でスラスタの能力を決める」「外に出ている
+// 面積だけ数える」「旧姿勢制御スラスターは廃止パーツに移行」): the thruster is a thin panel of one fixed height laid on a face of a structure
+// (a shape part placed in surface mode, its height along the face's normal). What it can turn is the area of its outer face that is
+// open to space: THRUSTER.supportTPerM2 tonnes a square metre; a face under the hull or another structure counts nothing.
+// My choices, not the user's: the height 0.5 m; 500 t a square metre and 2.5e17 W a square metre while turning — what the retired
+// attitude thruster gave and drew for the same volume (1,000 t and 5e17 W a cubic metre) at this height.
+const THRUSTER=Object.freeze({version:1,height:.5,supportTPerM2:500,powerWPerM2:2.5e17,samples:12,minSide:.1});
+addComp('thruster','スラスター','box',.4/* = K.structDens */,[96,196,236],'support','構造物の面に置く、高さ 0.5 m の薄い姿勢制御スラスター。左右と上下の大きさを選びます。外に出ている面の面積 1 m² あたり 500 t の機体を旋回させます。船体やほかの構造物に覆われた面は数えません。電力を使うのは旋回しているあいだだけです。',{min:.1,max:4000,def:4,crew:0,cost:1.2,hp:.65});
+function normalizeThruster(p){
+ if(p?.k!=='thruster')return p;const side=(v,d)=>Number.isFinite(v)&&v>0?clamp(v,THRUSTER.minSide,DESIGN_LIMITS.partSize):d,s=Array.isArray(p.s)?p.s:[];
+ p.s=[side(s[0],4),side(s[1],4),THRUSTER.height];p.form='box';p.taper=0;
+ for(const k of ['wing','outline','plate','light','zoneFill','angles','offsetX','offsetZ','shellCurve','shellThick','shellFlip','skinAsset','mesh','hullData','sponson'])delete p[k];return p;
+}
+// The area of a thruster's outer face (the face away from the structure it lies on) and the part of it open to space: grid points a
+// little above the face, each open when it is neither in the hull nor in another structure.
+function thrusterExposure(ship,p){
+ const src=ship?._surfaceSource||ship,f=structFrame(p),L=p.s[0],W=p.s[1],n=THRUSTER.samples,lift=p.s[2]/2+Math.max(.02,Math.min(L,W)*.01),area=L*W;let open=0;
+ // two thrusters laid over each other in one plane share the face: the one placed first (the lower id) counts it
+ const earlier=(src?.parts||[]).filter(o=>o.k==='thruster'&&o!==p&&o.id<p.id&&Array.isArray(o.s)&&Array.isArray(o.c));
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){const x=((i+.5)/n-.5)*L,y=((j+.5)/n-.5)*W,at=h=>[0,1,2].map(a=>p.c[a]+f.fw[a]*x+f.rt[a]*y+f.up[a]*h);if(inEnv(src,at(lift),p))continue;const mid=at(0);if(earlier.some(o=>inStruct(o,mid)))continue;open++;}
+ return {areaM2:area,exposedM2:area*open/(n*n),share:open/(n*n)};
+}
+function thrusterTotals(ship){const out={count:0,areaM2:0,exposedM2:0,parts:[]};for(const p of ship?.parts||[]){if(p.k!=='thruster'||!Array.isArray(p.s)||!Array.isArray(p.c))continue;const e=thrusterExposure(ship,p);out.count++;out.areaM2+=e.areaM2;out.exposedM2+=e.exposedM2;out.parts.push({id:p.id,...e});}return out;}
 addComp('aux','補助反応炉','sphere',1.8,[243,187,91],'power','主反応炉と同じ容積あたりの出力を持つ補助炉。独立したノズルの接続先にもできます。',{def:48,crit:true});
 // 2026-12-05 parts consolidation (decision 1, P-1「ハイパーマターの量分だけ反応炉を回すことができる」, P-15「円筒部品で」): the reactant silo
 // and the feed equipment are one cylindrical hypermatter tank that stores and feeds. There is no feed-rate limit: the reactors run
@@ -2651,7 +2674,7 @@ addComp('bombBay','爆弾倉','cube',0.1,[170,120,96],'craft','機内の爆弾�
 // Ratings are game assumptions; the solar collectors, batteries, fuel, cooling and foil actuators already
 // have their own shared models and are not counted a second time here.
 const CRAFT_SYSTEMS=Object.freeze({version:1,suitHours:4,lifePeople:1/.035,lifeHours:240,ejectSeats:50,navCapacity:125,targetCapacity:250,maneuverSupport:1000,laserSeconds:3000/* user decision 2026-11-23「レーザーガスの容量をもっとシビアにして。数十分もいらず、何分間下手したら1分以下とかでいい」: was 30000 (a tenth: an X-wing's gas lasts about a minute of fire) */,landingSupport:300,
- power:Object.freeze({lifeSupport:2e15,ejectSeat:1e14,navComputer:6e16,targetComputer:8e16,maneuver:5e17,laserGas:1e15,droidbrain:8e16,firecontrol:6e16/* 2026-12-07 #89: the navigation computer's power, now the control-systems zone's (the fire-control device drew none of its own) */})});
+ power:Object.freeze({lifeSupport:2e15,ejectSeat:1e14,navComputer:6e16,targetComputer:8e16,maneuver:5e17,thruster:5e17/* 2026-12-08 #81: THRUSTER.powerWPerM2 over its height, a cubic metre of panel */,laserGas:1e15,droidbrain:8e16,firecontrol:6e16/* 2026-12-07 #89: the navigation computer's power, now the control-systems zone's (the fire-control device drew none of its own) */})});
 // v24 Navigation demand: a hyperdrive of class c needs unitClass / c units (astromech, droid brain or command 1 each).
 const NAV_MODEL=Object.freeze({version:1,unitClass:1,bridgeShare:.01});
 const CRAFT_SYSTEM_KEYS=Object.freeze(Object.keys(CRAFT_SYSTEMS.power).filter(k=>k!=='firecontrol')/* 2026-12-07 #89: the control-systems zone draws power by this table, but a ship that carries one is not marked a managed craft by it (deserialize systemsVersion), as the fire-control device was not */);
@@ -2667,7 +2690,7 @@ function repulsorliftOf(totalMass){const total=Math.max(0,+totalMass||0),volume=
 // A feed room (a box) becomes a hypermatter tank of its own box, so the stored volume is the silos' and feed rooms' together.
 // A label that is only a retired default name is dropped so the new name shows (only in a design that still needs converting). The counts go to s.consolidatedParts (the
 // editor's load note). Kinds with no successor (scanner, the bridge pods) are removed by the same pass (removed).
-const CONSOLIDATED_PARTS=Object.freeze({aux:'gen',pump:'fuel',localShield:'shield',targetComputer:'firecontrol',navComputer:'firecontrol'/* 2026-12-07 #89 */,service:'hangar',inertial:'obsolete',integrity:'obsolete',lifeSupport:'obsolete',laserGas:'obsolete'/* 2026-12-08 #82: life support is part of the crew's rooms and seats; the laser gas is held in storage zones (zoneContents) */});
+const CONSOLIDATED_PARTS=Object.freeze({aux:'gen',pump:'fuel',localShield:'shield',targetComputer:'firecontrol',navComputer:'firecontrol'/* 2026-12-07 #89 */,service:'hangar',inertial:'obsolete',integrity:'obsolete',lifeSupport:'obsolete',laserGas:'obsolete',maneuver:'obsolete'/* 2026-12-08 #81 *//* 2026-12-08 #82: life support is part of the crew's rooms and seats; the laser gas is held in storage zones (zoneContents) */});
 const ABOLISHED_ACCEL_PARTS=new Set(['inertial','integrity']);/* 2026-12-05 (user「縦強度、構造維持装置、慣性制御装置は廃止で」) */
 const CONSOLIDATED_REMOVED=new Set(['scanner']);
 const CONSOLIDATED_REMOVED_FITS=new Set(['podBridge','podAir','podHangar','podCombat','winBridge','winAir','winHangar','winCombat']);
@@ -2798,7 +2821,7 @@ for(const [k,name,dens,col,def,cost,desc] of [
 // 2026-12-05 parts consolidation (decisions 10-12): life support, laser gas and the manoeuvring thrusters serve ships too, at a ship's
 // sizes (an aircraft keeps CRAFT_PART_SIZE). They leave the aircraft-only group for the support group.
 for(const k of ['lifeSupport','laserGas','maneuver'])Object.assign(PARTS[k],{group:'support',max:240});
-for(const k of ['lifeSupport','laserGas'])PARTS[k].catalogHidden=PARTS[k].retired=true;/* 2026-12-08 #82 (user「生命維持装置は要員区画や乗員区画に含まれるとして廃止」「レーザーガスを貯蔵区画に統合」): no longer placed; a saved one becomes the stand-in 廃止部品 on load (migrateConsolidatedParts) */
+for(const k of ['lifeSupport','laserGas','maneuver'])PARTS[k].catalogHidden=PARTS[k].retired=true;/* 2026-12-08 #82 (user「生命維持装置は要員区画や乗員区画に含まれるとして廃止」「レーザーガスを貯蔵区画に統合」): no longer placed; a saved one becomes the stand-in 廃止部品 on load (migrateConsolidatedParts) */
 Object.assign(PARTS.navComputer,{group:'command'});PARTS.navComputer.catalogHidden=PARTS.navComputer.retired=true;/* 2026-12-07 #89 merged into the control-systems zone (migrateConsolidatedParts) */
 // Retain old stable kinds for saved drawings; new installation has one entry
 // for each combined function. Launcher magazines remain generated equipment.
@@ -5247,7 +5270,8 @@ function deserialize(o,internalOptions=null){
     // Editable meshes: cleaned on load; an unusable mesh falls back to a box of the same size.
     if(p.form==='mesh'){const r=normalizeStructMesh(q.mesh);if(r.mesh){p.mesh=r.mesh;if(q.imported===true)p.imported=true;}else{p.form='box';s.meshRepairs=(s.meshRepairs||0)+1;}}
     /* 2026-11-22 a hull structure's baked shape (bakeStructure): checked as a free mesh; a broken one is refused */if(q.bakedMesh!=null){if(p.k!=='struct'||p.form!=='hull')throw new Error('焼き込んだ形は船体構造物だけが持てます');const r=normalizeStructMesh(q.bakedMesh,{primitive:true});if(!r.mesh)throw new Error('船体構造物の焼き込んだ形が不正です');p.bakedMesh=r.mesh;if(q.bakedSections!=null){if(!Array.isArray(q.bakedSections)||q.bakedSections.length>4096||!q.bakedSections.every(r=>Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)&&r[1]>=0&&r[0]>=-1&&r[0]<=2))throw new Error('船体構造物の焼き込んだ断面が不正です');p.bakedSections=q.bakedSections.map(r=>r.slice());}}else{delete p.bakedMesh;delete p.bakedSections;}
-    if(isShapePart(p)&&q.wing){const w=normalizeWing(q.wing);if(w)p.wing=w;}if(isAeroPart(p)){if(p.k==='wing'&&(q.wingTipSide===1||q.wingTipSide===-1))p.wingTipSide=q.wingTipSide;for(const k of ['panelFrame','panelRib','panelFold','panelKnee','panelSparX'])if(Number.isFinite(q[k]))p[k]=q[k];if(['radial','spar','none'].includes(q.panelBracing))p.panelBracing=q.panelBracing;normalizeAeroPart(p);}if((p.k==='sensor'||p.k==='scanner')&&Object.hasOwn(SENSOR_BANDS,q.band)&&q.band!=='multi')p.band=q.band;
+    if(p.k==='thruster')normalizeThruster(p);/* 2026-12-08 #81: one height, a plain box */
+    if(isShapePart(p)&&q.wing&&p.k!=='thruster'){const w=normalizeWing(q.wing);if(w)p.wing=w;}if(isAeroPart(p)){if(p.k==='wing'&&(q.wingTipSide===1||q.wingTipSide===-1))p.wingTipSide=q.wingTipSide;for(const k of ['panelFrame','panelRib','panelFold','panelKnee','panelSparX'])if(Number.isFinite(q[k]))p[k]=q[k];if(['radial','spar','none'].includes(q.panelBracing))p.panelBracing=q.panelBracing;normalizeAeroPart(p);}if((p.k==='sensor'||p.k==='scanner')&&Object.hasOwn(SENSOR_BANDS,q.band)&&q.band!=='multi')p.band=q.band;
     if(p.form==='shell'){p.shellCurve=finite(q.shellCurve,-1,1,1);p.shellThick=finite(q.shellThick,.02,60,3);if(q.shellFlip===true)p.shellFlip=true;}
     if(p.k==='repulsor'&&q.landingEquipment===true)p.landingEquipment=true;if(p.k==='cockpit'&&q.canopy!=null)setCanopyShape(p,q.canopy);
     if(isSuperweapon(p)&&q.initialCharge!=null)p.initialCharge=finite(q.initialCharge,0,1,0);/* the charge the weapon starts a flight or a battle with (the Death Star example arrives charged); it was dropped on load */
@@ -10721,7 +10745,7 @@ function craftThermalBank(ship,key,volume,index,thin=false){
 // saved design never invokes it, so removed or modified systems stay exactly as the user saved them.
 function installCraftSystems(ship,recipe){
  if(!ship||!recipe||!Array.isArray(recipe.anchors)||!recipe.anchors.length)return ship;
- const keys=['ejectSeat','firecontrol','maneuver'];/* 2026-12-08 #82: no life-support device and no laser-gas tank is placed (both retired); recipe.lifeHours, recipe.suit and recipe.gasSeconds are no longer read. The gas is loaded in a storage zone. */
+ const keys=['ejectSeat','firecontrol'];/* 2026-12-08 #81: no attitude thruster part is placed (retired; thrusters are laid on faces by hand) *//* 2026-12-08 #82: no life-support device and no laser-gas tank is placed (both retired); recipe.lifeHours, recipe.suit and recipe.gasSeconds are no longer read. The gas is loaded in a storage zone. */
  if(keys.some(k=>!PARTS[k]))throw new Error('機体システムの部品定義がありません');
  const cockpits=ship.parts.filter(p=>p.k==='cockpit'),seats=cockpits.reduce((n,p)=>n+Math.max(1,p.seats||1),0),mass=Math.max(0,+recipe.mass||0)*1.25;
  const weapons=ship.fits.map(f=>({f,d:fitSpec(f)})).filter(({f,d})=>d?.cat==='w'&&!f.float),target=weapons.filter(({d})=>!weaponRoles(d).pointDefense/* 2026-12-07: point defence asks no targeting capacity (craftSystemRequirements) */).reduce((n,{f})=>n+Math.max(.25,(f.scale||1)**2),0);
@@ -10730,7 +10754,6 @@ function installCraftSystems(ship,recipe){
  let seat=0;for(const p of cockpits)for(let i=0;i<Math.max(1,p.seats||1);i++)offer('ejectSeat','射出座席機構 '+(++seat),.022,[p.c[0],p.c[1]-p.d*.7,p.c[2]+(i-(Math.max(1,p.seats||1)-1)/2)*.32]);
  // 2026-12-05 parts consolidation (P-1): no feed equipment; the hypermatter tank feeds the reactors (recipe.pumpMargin is not read).
  offer('firecontrol','制御システム区画',Math.max(.01,target*.004*1.15));/* 2026-12-05 decision 8; 2026-12-07 #89: one control-systems zone serves the navigation (.01 m³, as the navigation computer was) and the targeting in full, so the larger of the two */
- for(let i=0;i<4;i++)offer('maneuver','姿勢制御スラスター '+(i+1),Math.max(.005,mass/1000/4));
  /* 2026-11-26 no landing equipment is placed: the repulsorlift is carried for the mass without a part (REPULSORLIFT). recipe.landing, recipe.liftLoad and the walking / wing-stand names are no longer read here. */
  const offsets=[];for(let x=-4;x<=4;x++)for(let y=-4;y<=4;y++)for(let z=-4;z<=4;z++)offsets.push([x,y,z]);offsets.sort((a,b)=>dot(a,a)-dot(b,b)||a[0]-b[0]||a[1]-b[1]||a[2]-b[2]);
  const before=ship.parts.slice(),nextId=ship.nextId,suits=cockpits.map(p=>p.suit),oldVersion=ship.systemsVersion;
@@ -20880,7 +20903,8 @@ function craftSystemsStats(ship,S){
  // A full fire-control room can serve the same demand. Explicit computers replace the implicit cockpit
  // targeting bonus through this bounded factor; more computers never stack a second accuracy bonus.
  const targetCapacity=(vol('targetComputer')+vol('firecontrol'))*CRAFT_SYSTEMS.targetCapacity*powered,targetRatio=R.targetDemand>0?Math.min(1,targetCapacity/R.targetDemand):1;
- const maneuverSupport=vol('maneuver')*CRAFT_SYSTEMS.maneuverSupport*powered,maneuverRatio=S.mass>0?Math.min(1,maneuverSupport/S.mass):1;
+ const thrusters=thrusterTotals(ship);S.thrusters=thrusters;
+ const maneuverSupport=thrusters.exposedM2*THRUSTER.supportTPerM2*powered/* 2026-12-08 #81: the open area of the face thrusters (was the attitude thruster parts' volume) */,maneuverRatio=S.mass>0?Math.min(1,maneuverSupport/S.mass):1;
  const landingSupport=repulsorliftOf(S.mass).support,landingRatio=1/* 2026-11-26 the repulsorlift is carried for the mass (REPULSORLIFT), no part to be short of */;
  const systems=cleanCraftSystems({v:1,managed,power:craftSystemsPower(ship,S.info)+repulsorliftOf(S.mass).power,crew:R.crew,suitSeats:R.suitSeats,lifeSupportCapacity:Math.floor(lifeCapacity+1e-8),lifeSupportHours:lifeHours,
   ejectionSeats,ejectionCoverage:coverage,ejectionSurvival:R.crew>0?.1+.8*coverage:0,navCapacity,navDemand,navReady:navDemand>0?navCapacity>=navDemand-1e-8:navCapacity>=1-1e-8,targetDemand:R.targetDemand,targetCapacity,targetRatio,fireK:.65+.35*targetRatio,
@@ -20902,7 +20926,7 @@ function craftSystemsStats(ship,S){
  else if(lifeHours!==null&&supplyDays<1)S.warnings.push({lv:'info',code:'craft-systems',text:`乗員物資は ${+(supplyDays*24).toFixed(1)} 時間分です（乗員 ${R.crew} 名）。`,targets:storeTarget});
  if(R.crew>0&&coverage<1)warn('info',`射出・脱出装置は ${ejectionSeats} 名分／乗員 ${R.crew} 名です。撃墜時の生還率に影響します。`,['ejectSeat']);
  if(targetRatio<1-1e-8)warn('warn',`照準処理能力が不足しています（武装 ${+targetCapacity.toFixed(1)} 基分／必要 ${+R.targetDemand.toFixed(1)} 基分）。命中率が下がります。`,['targetComputer','firecontrol']);
- if(maneuverRatio<1-1e-8)warn('warn',`姿勢制御の対応質量が不足しています（${+maneuverSupport.toFixed(1)} t／機体 ${+(S.mass||0).toFixed(1)} t）。旋回能力が下がります。`,['maneuver']);
+ if(maneuverRatio<1-1e-8)warn('warn',`姿勢制御の対応質量が不足しています（${+maneuverSupport.toFixed(1)} t／機体 ${+(S.mass||0).toFixed(1)} t）。旋回能力が下がります。構造物の面にスラスターを置いてください（外に出ている面 1 m² で ${THRUSTER.supportTPerM2} t）。`,['thruster']);
  if(R.gasTTs>0&&!(systems.laserGasSeconds>0))S.warnings.push({lv:'bad',code:'craft-systems',text:'砲に供給するレーザーガスがありません。ターボレーザー・イオン砲を含むすべての砲がガスを使います。区画割で貯蔵区画にレーザーガスを割り当ててください。',targets:storeTarget});
  else if(R.gasTTs>0&&systems.laserGasSeconds<60)warn('warn',`レーザーガスは全砲の連続射撃 ${+systems.laserGasSeconds.toFixed(1)} 秒分です（1 m³ で ${+LASER_GAS_TT_M3.toFixed(3)} TT）。`,[]);
  return S;
@@ -24025,7 +24049,7 @@ function aeroPanelRibs(p){
 // so a craft's sustained thrust sits close to its cooling limit.
 const SOLAR={W:6e14}; // W per m² of one collecting face; the panel's cooling is a wing discharge surface (wingCap)
 function normalizeAeroPart(p){
- if(!p)return p;
+ if(!p)return p;if(p.k==='thruster')return normalizeThruster(p);
  if(p.k==='struct'&&p.wing)p.k=p.wing.solar?'solarPanel':'wing';
  if(!isAeroPart(p))return p;
  const solar=p.k==='solarPanel',finite=(v,lo,hi,d)=>Number.isFinite(v)?clamp(v,lo,hi):d;
@@ -24334,7 +24358,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, POINT_DEFENSE_ROLES_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
-  STORE_USABLE, CREW_SUPPLY, CREW_SUPPLY_KG_DAY, CREW_SUPPLY_M3_DAY, SPARE_ROUND, STORE_KINDS, STORE_KEYS, normalizeZoneContents, storageZoneIds, zoneContents, zoneSetContents, storeTotals,
+  THRUSTER, normalizeThruster, thrusterExposure, thrusterTotals, STORE_USABLE, CREW_SUPPLY, CREW_SUPPLY_KG_DAY, CREW_SUPPLY_M3_DAY, SPARE_ROUND, STORE_KINDS, STORE_KEYS, normalizeZoneContents, storageZoneIds, zoneContents, zoneSetContents, storeTotals,
   ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, stowedDriveState, stowedOrderThrottle, stowedBillAccel, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, arrivalSpeed, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
@@ -25089,7 +25113,7 @@ function craftPowerOf(c){
  const {bom,massTonnes,massKg,R,thrust,wattsPerNewton,hotel,weapons,P,thermal,engineVolumeM3,coolingVolumeM3,coolingPowerW}=plan;
  const engine={id:2,machineryId:2,version:1,...thermal,conversionModelVersion:C.ENGINE_CONVERSION_MODEL_VERSION,conversionMassKg:massKg,ratedInputW:R,ratedThrustN:thrust,driveProfileId:'standard',machineryGradeId:'standard',effectiveMachineryVolumeM3:engineVolumeM3,machineryVolumeM3:engineVolumeM3,moduleIndex:1,powerNode:'p2',heatNode:'p2',domain:'main',direction:[1,0,0],valid:true,available:true,connected:true,outletAvailable:true,pathCapacityW:R,estimated:true,requiresBlueprint:true};
  const reactorVolumeM3=bom.parts.filter(p=>p.k==='gen'||p.k==='aux').reduce((n,p)=>n+p.volume*(p.count??1),0);
- const p={source:'estimated-table-runtime-v2',estimated:true,legacyReadOnly:true,requiresBlueprint:true,name:c.name,hp:1,D:0,shieldBuffer:0,wCap:0,len:c.dims?.[0]||10,width:c.dims?.[1]||8,height:c.dims?.[2]||3,crewNeed:c.crew||0,crewMax:c.crew||0,energyModel:{version:0},modules:[{k:'reactor',name:'推定反応炉',part:1,port:'p1',domain:'main',size:reactorVolumeM3,share:1},{k:'engine',name:'推定推進機関',part:2,port:'p2',domain:'main',size:engineVolumeM3,share:1},{k:'dissipator',name:'推定散逸装置',part:3,port:'p3',domain:'main',size:coolingVolumeM3,share:1}],grid:{P,fixed:hotel+coolingPowerW,attitude:Math.min(hotel,bom.parts.filter(q=>q.k==='maneuver').reduce((n,q)=>n+Math.max(0,q.volume||0)*(Number.isFinite(q.count)?Math.max(0,Math.floor(q.count)):1),0)*C.CRAFT_SYSTEMS.power.maneuver)/* 2026-12-05 the estimated craft's thrusters draw only while it turns too */,cooling:coolingPowerW,De:R,Ds:0,Dw:weapons,Pgen:P,Paux:0},propulsion:{version:1,engines:[engine],massKg,ratedThrustN:thrust,ratedAccelMps2:thrust/massKg,accelerationLimitMps2:thrust/massKg}};
+ const p={source:'estimated-table-runtime-v2',estimated:true,legacyReadOnly:true,requiresBlueprint:true,name:c.name,hp:1,D:0,shieldBuffer:0,wCap:0,len:c.dims?.[0]||10,width:c.dims?.[1]||8,height:c.dims?.[2]||3,crewNeed:c.crew||0,crewMax:c.crew||0,energyModel:{version:0},modules:[{k:'reactor',name:'推定反応炉',part:1,port:'p1',domain:'main',size:reactorVolumeM3,share:1},{k:'engine',name:'推定推進機関',part:2,port:'p2',domain:'main',size:engineVolumeM3,share:1},{k:'dissipator',name:'推定散逸装置',part:3,port:'p3',domain:'main',size:coolingVolumeM3,share:1}],grid:{P,fixed:hotel+coolingPowerW,attitude:Math.min(hotel,(bom.thrusterM3||0)*C.CRAFT_SYSTEMS.power.thruster)/* 2026-12-05 the estimated craft's thrusters draw only while it turns too */,cooling:coolingPowerW,De:R,Ds:0,Dw:weapons,Pgen:P,Paux:0},propulsion:{version:1,engines:[engine],massKg,ratedThrustN:thrust,ratedAccelMps2:thrust/massKg,accelerationLimitMps2:thrust/massKg}};
  // The estimate relies on its priced high-grade device, not an unpriced sink.
  // Reuse the canonical strict source stores and finite paths, retaining only
  // that physical dissipator; power for it is reserved from the existing plant.
@@ -29247,24 +29271,26 @@ function estimatedCraftBOM(c){
  const dims=c.dims||[10,8,3],volume=Math.max(.1,dims[0]*dims[1]*dims[2]*.18),area=2*(dims[0]*dims[1]+dims[0]*dims[2]+dims[1]*dims[2]),crew=Math.max(0,c.crew||0),parts=[],fits=[],bom={},part=(k,v,count=1)=>{if(C.PARTS[k])parts.push({k,volume:v,count});};
  // An explicitly approximate equipment list for table-only legacy types. It
  // uses the same part/mount prices as a designed vessel, with no price multiplier.
- part('gen',Math.max(.03,volume*.012));part('engine',Math.max(.03,volume*.01),2);part('fuel',Math.max(.03,volume*.02));part('inertial',Math.max(.02,volume*.003));part('sensor',Math.max(.01,volume*.001));part('maneuver',Math.max(.02,volume*.002));
+ part('gen',Math.max(.03,volume*.012));part('engine',Math.max(.03,volume*.01),2);part('fuel',Math.max(.03,volume*.02));part('inertial',Math.max(.02,volume*.003));part('sensor',Math.max(.01,volume*.001));bom.thrusterM3=Math.max(.02,volume*.002);part('thruster',bom.thrusterM3);/* 2026-12-08 #81: face thrusters of the volume the attitude thruster had */
  if(crew>0){part('cockpit',C.COCKPIT_SEAT.room.reduce((a,b)=>a*b,1),crew);/* 2026-12-08 #82: no life-support device (retired; the seat keeps its crew alive) */part('ejectSeat',.15,Math.min(3,crew));}else part('droidbrain',.34**3);
  if(c.hyper)part('hyper',Math.max(.03,volume*.008));if(c.armor>=.9)part('shield',Math.max(.02,volume*.004));
  const armed=(c.aa||0)>0||(c.gun??c.strike??0)>0,guns=armed?Math.max(1,Math.round((c.aa||0)*2)):0;if(guns){fits.push({k:'claser',count:guns});bom.gasM3=Math.max(.01,guns*.01);part('cargo',bom.gasM3/C.STORE_USABLE);/* 2026-12-08 #82: the gas rides in a storage room (was a laser-gas device of the gas's volume); the same cubic metres of gas */}
  if(c.hyper||guns)part('firecontrol',.02)/* 2026-12-05 decision 8: the merged fire-control device; 2026-12-07 #89: one control-systems zone serves the navigation and the targeting (was a .02 m³ navigation computer and a .02 m³ fire-control device) */;
  for(const station of c.stations||[])if(C.FITS[station.fit])fits.push({k:station.fit,count:station.count});
- return {hullVolume:volume,armorVolume:area*.0015,parts,fits,crew,gasM3:bom.gasM3||0};
+ return {hullVolume:volume,armorVolume:area*.0015,parts,fits,crew,gasM3:bom.gasM3||0,thrusterM3:bom.thrusterM3||0};
 }
 function estimatedCraftSystems(c){
  if(typeof C.craftSystemsStats!=='function')return null;const bom=estimatedCraftBOM(c),parts=[],fits=[];let id=1;
- for(const row of bom.parts)for(let i=0;i<(row.count??1);i++){const edge=Math.cbrt(row.volume);parts.push({id:id++,k:row.k,c:[0,0,0],room:[edge,edge,edge],d:edge});}
+ for(const row of bom.parts)for(let i=0;i<(row.count??1);i++){if(row.k==='thruster')continue;/* no face to lie on in an estimate: counted below */const edge=Math.cbrt(row.volume);parts.push({id:id++,k:row.k,c:[0,0,0],room:[edge,edge,edge],d:edge});}
  for(const row of bom.fits)for(let i=0;i<(row.count??1);i++)fits.push({id:id++,k:row.k});
  // A BOM quote assumes the listed devices receive power. It performs no hull,
  // placement, heat or geometry computation and remains explicitly an estimate.
  const power=parts.reduce((n,p)=>n+C.partVolume(p)*(C.CRAFT_SYSTEMS?.power[p.k]||0),0),ship={hull:{L:c.dims?.[0]||10},parts,fits,systemsVersion:1},stats={crew:c.crew||0,mass:c.mass>0?c.mass:bom.hullVolume*.2,power:Math.max(1,power),draw:{hotel:power},accuracy:1,warnings:[],info:{},Vhyp:c.hyper?1:0};
  C.craftSystemsStats(ship,stats);const sys=stats.craftSystems;
  // 2026-12-08 #82: a table-only type has no storage zone to read; its estimate holds bom.gasM3 of laser gas (the volume its gas device had).
- return C.cleanCraftSystems({...sys,laserGasSeconds:sys.gasTTs>0?bom.gasM3*C.LASER_GAS_TT_M3/sys.gasTTs:sys.laserGasSeconds});
+ // 2026-12-08 #81: and no face for its thrusters: they count as open, with the support their volume gave as the retired attitude thruster.
+ const support=bom.thrusterM3*C.CRAFT_SYSTEMS.maneuverSupport,ratio=stats.mass>0?Math.min(1,support/stats.mass):1;
+ return C.cleanCraftSystems({...sys,power:sys.power+bom.thrusterM3*C.CRAFT_SYSTEMS.power.thruster,maneuverSupport:support,maneuverRatio:ratio,turnK:.2+.8*Math.sqrt(ratio),laserGasSeconds:sys.gasTTs>0?bom.gasM3*C.LASER_GAS_TT_M3/sys.gasTTs:sys.laserGasSeconds});
 }
 function craftPrice(type){
  const c=CRAFT[type];if(!c)return {build:0,crew:0,total:0,by:{},detailed:false,source:'missing',estimated:false,modelVersion:C.COST_MODEL.version};

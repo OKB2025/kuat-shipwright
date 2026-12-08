@@ -3,6 +3,16 @@
 "use strict";
 root.KS_EN={
  "terms": {
+ // 2026-12-08 #81 face thrusters
+ "スラスター": "Thruster",
+ "構造物の面に置く、高さ 0.5 m の薄い姿勢制御スラスター。左右と上下の大きさを選びます。外に出ている面の面積 1 m² あたり 500 t の機体を旋回させます。船体やほかの構造物に覆われた面は数えません。電力を使うのは旋回しているあいだだけです。": "A thin attitude thruster, 0.5 m high, laid on a face of a structure. Choose its two sides. Each square metre of its face open to space turns 500 t of ship. A face covered by the hull or another structure counts nothing. It draws power only while the ship turns.",
+ "上下（前後）": "Height on the face (fore-aft)",
+ "左右": "Width",
+ "高さは {0} で固定です。外に出ている面 {1} / {2} m²（旋回させられる質量 {3} t）。": "The height is fixed at {0}. Open face {1} / {2} m² (turns {3} t).",
+ "高さは {0} で固定です。": "The height is fixed at {0}.",
+ "スラスターの外に出ている面": "Thruster face open to space",
+ "姿勢制御スラスター→廃止部品（構造物の面にスラスターを置いてください）": "Attitude Thruster → Retired Part (lay Thrusters on the faces of structures)",
+ "姿勢制御の対応質量が不足しています（{0} t／機体 {1} t）。旋回能力が下がります。構造物の面にスラスターを置いてください（外に出ている面 1 m² で {2} t）。": "Attitude control supports too little mass ({0} t of {1} t). Turning is reduced. Lay Thrusters on the faces of structures ({2} t per m² of open face).",
  // 2026-12-08 #82 storage zone contents
  "貯蔵区画の中身を変える": "Change storage zone contents",
  "貯蔵区画が見つかりません": "Storage zone not found",

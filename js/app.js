@@ -2671,7 +2671,7 @@ function selectInitialHull(){const p=C.primaryHullPart?.(ship);if(!p)return fals
 // ---------- ship lifecycle & history ----------
 // 2026-12-05 the notice of the parts consolidation's conversion (decision table of docs/parts-consolidation-2026-12-05.md), on load and on a
 // paste of an older clipboard (save-format review 2026-12-05).
-function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→制御システム区画', navComputer: '航法コンピューター→制御システム区画', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）', inertial: '慣性制御装置→廃止部品', integrity: '構造維持装置→廃止部品', lifeSupport: '生命維持装置→廃止部品（乗員区画と座席に含まれます。行動日数は貯蔵区画の乗員物資で決まります）', laserGas: 'レーザーガス供給装置→廃止部品（レーザーガスは区画割で貯蔵区画に積みます）'/* 2026-12-08 #82 */, unknown: 'この版にない部品→廃止部品', unknownDropped: 'この版にない部品（ID が不正のため削除）', reactorRoom: '箱型の反応炉→箱に内接するカプセル型（体積が減るぶん出力も減ります）', hypermatterTank: '円筒・箱型のハイパーマター貯蔵庫→同じ容積のカプセル型（形が変わるためはみ出しと干渉を確認）', tankCompression: 'ローソン条件を超える圧縮率→上限の圧縮率'/* 2026-12-08 #90 */}; const list = Object.entries(c||{}).filter(([k, n]) => Object.hasOwn(names, k) && Number.isFinite(n))/* only the notes made on load, and only as numbers: this text goes to the page (save-format review 2026-12-06) */.map(([k, n]) => `${T(names[k])} ${Math.round(n)}`).join('、')/* 2026-12-08 each name is translated here: the notice's translation takes the list as one piece and does not read into it */; return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・制御システム区画・姿勢制御が足りない場合は警告を確認してください`; }
+function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→制御システム区画', navComputer: '航法コンピューター→制御システム区画', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）', lifeSupport: '生命維持装置→廃止部品（乗員区画と座席に含まれます。行動日数は貯蔵区画の乗員物資で決まります）', laserGas: 'レーザーガス供給装置→廃止部品（レーザーガスは区画割で貯蔵区画に積みます）'/* 2026-12-08 #82 */, maneuver: '姿勢制御スラスター→廃止部品（構造物の面にスラスターを置いてください）'/* 2026-12-08 #81 */, inertial: '慣性制御装置→廃止部品', integrity: '構造維持装置→廃止部品', unknown: 'この版にない部品→廃止部品', unknownDropped: 'この版にない部品（ID が不正のため削除）', reactorRoom: '箱型の反応炉→箱に内接するカプセル型（体積が減るぶん出力も減ります）', hypermatterTank: '円筒・箱型のハイパーマター貯蔵庫→同じ容積のカプセル型（形が変わるためはみ出しと干渉を確認）', tankCompression: 'ローソン条件を超える圧縮率→上限の圧縮率'/* 2026-12-08 #90 */}; const list = Object.entries(c||{}).filter(([k, n]) => Object.hasOwn(names, k) && Number.isFinite(n))/* only the notes made on load, and only as numbers: this text goes to the page (save-format review 2026-12-06) */.map(([k, n]) => `${T(names[k])} ${Math.round(n)}`).join('、')/* 2026-12-08 each name is translated here: the notice's translation takes the list as one piece and does not read into it */; return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・制御システム区画・姿勢制御が足りない場合は警告を確認してください`; }
 function setShip(s, opts) {
   if(typeof designUIEditApply==='function')designUIEditApply({close:true});
   C.ensurePrimaryHull?.(s,{newDesign:opts?.newDesign===true});
@@ -3025,7 +3025,7 @@ function hintText() {
       const spec=activeEquipment();if(spec)return `面をタップして${spec.name}を配置${spec.k==='engine'?'（実給電で推力が変化）':''}`;
       if(st.part==='struct'&&isSponsonPlacement())return '壁をタップして水平な張出し砲座を作る';
       const k = st.part, nm = C.PARTS[k].name;
-      if (C.isShapeKind(k)) return `面をタップして${C.PARTS[k].name}（${st.structSize.map(v => num(v,3)).join('×')} m）を据える`;
+      if (C.isShapeKind(k)) return `面をタップして${C.PARTS[k].name}（${newShapeSize().map(v => num(v,3)).join('×')} m）を据える`;
       const size=C.PARTS[k].shape==='cube'?(st.roomSize||[120,60,24]).map(v=>num(v,2)).join('×')+' m':fmtM(pSize(k));return `面をタップして${nm}（${size}・${C.partPlacementMode(k)==='inside'?'内蔵':'露出'}）を置く`;
     }
     case 'select': return st.sel?.list === 'parts' ? '選択中の区画は枠ごとドラッグで移動・別の区画はタップで選択' : st.view === 'normal' ? '区画をタップで選択（内部は透視で）・選ぶとドラッグで移動' : '区画をタップで選択・選ぶとドラッグで移動';
@@ -3095,10 +3095,11 @@ function unalignedPartPreview(hit) {
   const spec=activeEquipment();if(spec)return equipmentPreview(hit,spec);
   const k = st.part;
   if (C.isShapeKind(k)) {
-    const [l, w, hh] = st.structSize, n = hit.n, ax = Math.abs(n[1]) >= Math.abs(n[2]) && Math.abs(n[1]) >= Math.abs(n[0]) ? 1 : Math.abs(n[2]) >= Math.abs(n[0]) ? 2 : 0;
+    const [l, w, hh] = newShapeSize(), n = hit.n, ax = Math.abs(n[1]) >= Math.abs(n[2]) && Math.abs(n[1]) >= Math.abs(n[0]) ? 1 : Math.abs(n[2]) >= Math.abs(n[0]) ? 2 : 0;
     const ext = [l / 2, hh / 2, w / 2][ax], c = hit.p.slice();
     if (hit.kind !== 'section') c[ax] += Math.sign(n[ax] || 1) * ext * 0.6;
     const part={id:-1,k,c,s:[l,w,hh],pitch:st.structPitch||0,roll:st.structRoll||0,taper:st.structTaper,form:st.structForm,skinAsset:st.structForm==='reference'?st.skinAsset:undefined,angles:st.structAngles.slice(),yaw:st.structYaw,offsetX:st.structOffsetX,offsetZ:st.structOffsetZ,...(isAeroKind(k)?{wing:C.normalizeWing({...st.structWing,...(k==='solarPanel'?{solar:true}:{})}),outline:(st.structOutline||aeroOutline(k)).map(q=>q.slice()),...(k==='solarPanel'?{panelFrame:st.panelFrame,panelRib:st.panelRib,panelFold:st.panelFold,panelKnee:st.panelKnee,panelBracing:st.panelBracing,panelSparX:st.panelSparX}:{wingTipSide:st.wingTipSide??1})}:{}),...(st.structForm==='shell'?{shellCurve:st.shellCurve??1,shellThick:st.shellThick??3,shellFlip:!!st.shellFlip}:{})};
+    if(k==='thruster'){Object.assign(part,{pitch:0,roll:0,taper:0,form:'box',offsetX:0,offsetZ:0});delete part.angles;delete part.skinAsset;return C.alignStructure(part,hit,'surface');/* 2026-12-08 #81: always laid on the face under it */}
     const cap=typeof designPlacementActive==='function'&&designPlacementActive()?designCapability(part):null,mode=cap?.kind==='structure'?(cap.allowedModes.includes(designUI.mode)?designUI.mode:cap.allowedModes[0]):st.surfaceMode;
     if(cap?.kind==='structure'&&['horizontal','vertical'].includes(mode)&&!hit.rootPlane)return designStructureCutPreview(part,hit,mode,designUI.contactSide);
     return C.alignStructure(part,hit,mode);
@@ -3573,11 +3574,11 @@ function craftStoresHTML(c){
  return `<h4>兵装の搭載容量</h4><table class="station-table"><thead><tr><th>装備</th><th>数</th><th>容量（1基）</th></tr></thead><tbody>${c.stations.map(st=>`<tr><td>${esc(C.FITS[st.fit].short)}（${esc(C.STORE_MOUNTS[st.mount].name)}）</td><td>${st.count}</td><td>${esc(storeCapText(stationStoreOf(st)))}</td></tr>`).join('')}</tbody></table><p class="note">積む弾は編成画面の中隊ごとに選びます。お任せ${c.canonLoad?'（正史の搭載）':'（標準の搭載）'}：${esc(C.ordnanceSummary(L))}・計 ${num(Math.round((c.ordMass||0)*1000))} kg（満載時の加速 ${fG(c.accelLoaded)}・速度 ${num(c.speedLoaded)} m/s）。撃てば弾が減り、母艦の格納庫で再装填します。${esc(C.ORDNANCE_EVIDENCE)}</p>`;
 }
 /* 2026-12-08 the embarked-craft performance table (its heading and the function that built it) is gone, by the user's request of that day */
-const CRAFT_SYSTEM_KEYS=['ejectSeat','firecontrol','maneuver'];/* 2026-12-08 #82: life support and laser gas are no longer parts *//* 2026-12-05 decision 8: the targeting computer is the fire-control device; 2026-12-07 #89: so is the navigation computer (the control-systems zone) */
+const CRAFT_SYSTEM_KEYS=['ejectSeat','firecontrol','thruster'];/* 2026-12-08 #82: life support and laser gas are no longer parts *//* 2026-12-05 decision 8: the targeting computer is the fire-control device; 2026-12-07 #89: so is the navigation computer (the control-systems zone) */
 function craftSystemsHTML(stats){
  const c=stats?.craftSystems;if(!c||!c.managed&&!C.isCraft(ship)&&!ship.parts.some(p=>CRAFT_SYSTEM_KEYS.includes(p.k)))return '';
  const row=(name,value)=>`<div><dt>${name}</dt><dd>${value}</dd></div>`,duration=(value,unit)=>value==null?'不要':num(value,1)+' '+unit;
- const rows=[row('乗員物資',c.lifeSupportHours==null?'制限なし':c.lifeSupportHours>=48?`${num(+(c.lifeSupportHours/24).toFixed(1))} 日`:duration(c.lifeSupportHours,'時間')),row('射出対応',`${num(c.ejectionSeats||0)} / ${num(c.crew||0)} 名`),row('撃墜時の生還率',fPct(c.ejectionSurvival||0)),row('ハイパー航法',stats.hyperClass?`${c.navReady?'準備完了':'未充足'}（${num(+(c.navCapacity||0).toFixed(2))}／必要 ${num(+(c.navDemand||0).toFixed(2))}）`:'ハイパードライブなし'),row('照準機器',fPct(c.targetRatio||0)),row('姿勢制御',fPct(c.maneuverRatio||0)),row('レーザーガス',duration(c.laserGasSeconds,'秒の連続射撃')),row('リパルサーリフト（自動）',num(+(c.landingSupport||0).toFixed(1))+' t'),row('機器の消費電力',fW(c.power||0))].join('');
+ const rows=[row('乗員物資',c.lifeSupportHours==null?'制限なし':c.lifeSupportHours>=48?`${num(+(c.lifeSupportHours/24).toFixed(1))} 日`:duration(c.lifeSupportHours,'時間')),row('射出対応',`${num(c.ejectionSeats||0)} / ${num(c.crew||0)} 名`),row('撃墜時の生還率',fPct(c.ejectionSurvival||0)),row('ハイパー航法',stats.hyperClass?`${c.navReady?'準備完了':'未充足'}（${num(+(c.navCapacity||0).toFixed(2))}／必要 ${num(+(c.navDemand||0).toFixed(2))}）`:'ハイパードライブなし'),row('照準機器',fPct(c.targetRatio||0)),row('姿勢制御',fPct(c.maneuverRatio||0)),row('スラスターの外に出ている面',stats.thrusters?`${num(+(stats.thrusters.exposedM2||0).toFixed(1))} / ${num(+(stats.thrusters.areaM2||0).toFixed(1))} m²`:'—'),row('レーザーガス',duration(c.laserGasSeconds,'秒の連続射撃')),row('リパルサーリフト（自動）',num(+(c.landingSupport||0).toFixed(1))+' t'),row('機器の消費電力',fW(c.power||0))].join('');
  const equipment=CRAFT_SYSTEM_KEYS.filter(k=>C.PARTS[k]).map(k=>{const n=ship.parts.filter(p=>p.k===k&&!stats.info?.[p.id]?.overlap).length;return `<li><span>${esc(C.PARTS[k].name)}</span><b>${num(n)}</b></li>`;}).join('');
  return `<section class="pgroup blueprint-card craft-systems"><h4>機体の装備・継戦能力</h4>${!c.managed?'<p class="note">この設計は内蔵機器を含めた互換計算です。独立した機器を配置すると、搭載量に応じた計算に切り替わります。</p>':''}<dl class="kv">${rows}</dl><details><summary>独立した機器の搭載数</summary><ul class="ilist">${equipment}</ul></details><p class="note">機器は「配置」→「操縦・搭乗（小型艇）」から追加できます。太陽電池翼・冷却・蓄電池・燃料・配電路・Sフォイル駆動は既存の系統と共用します。容量・単価・生還率はゲーム用の仮定値です。</p></section>`;
 }
@@ -3670,6 +3671,8 @@ function autosaveShipLength(){
  // response refreshes this hint with measured dimensions.
  return editorDimensionHint()[0];
 }
+// 2026-12-08 #81: the size a new shape part is placed with; the thruster keeps its own (two sides and the fixed height).
+function newShapeSize(){if(st.part==='thruster'){if(!Array.isArray(st.thrusterSize))st.thrusterSize=[4,4,C.THRUSTER.height];st.thrusterSize[2]=C.THRUSTER.height;return st.thrusterSize;}return st.structSize;}
 function shapeDimensionSlider(id,label,v,axis){const limit=C.DESIGN_LIMITS.partSize,plan=C.designEnvelope(ship),extent=[plan.L,plan.W*1.6,plan.H*1.5][axis],max=Math.min(limit,Math.max(v,extent,axis===2?2:40));return slider(id,label,Number(v.toFixed(6)),.02,max,.01,fmtM(v),'any',limit);}
 function silhouette(hp) {
   const pts = [], n = 28;
@@ -3740,7 +3743,7 @@ function basePartEditor() {
   if (C.isShapePart(it) && it.form === 'reference' && C.equipmentSpec(it)) {
     size = `<p class="note tight">${esc(C.equipmentSpec(it).name)}は実寸の機器で、大きさは変えられません（${fmtM(it.s[0])} × ${fmtM(it.s[1])} × ${fmtM(it.s[2])}）。</p>`;
   } else if (C.isShapePart(it)) {
-    size = '<div class="sliders">' + shapeDimensionSlider('el',isAeroKind(it.k)?'翼弦・前後長':'長さ',it.s[0],0)
+    size = it.k==='thruster' ? '<div class="sliders">' + shapeDimensionSlider('el','上下（前後）',it.s[0],0) + shapeDimensionSlider('ew','左右',it.s[1],1) + `</div><p class="note">高さは ${fmtM(C.THRUSTER.height)} で固定です。${(()=>{try{const e=C.thrusterExposure(ship,it);return `外に出ている面 ${num(+e.exposedM2.toFixed(1))} / ${num(+e.areaM2.toFixed(1))} m²（旋回させられる質量 ${num(Math.round(e.exposedM2*C.THRUSTER.supportTPerM2))} t）。`;}catch(e){return '';}})()}</p>` : '<div class="sliders">' + shapeDimensionSlider('el',isAeroKind(it.k)?'翼弦・前後長':'長さ',it.s[0],0)
       + shapeDimensionSlider('ew',isAeroKind(it.k)?'翼幅・パネル幅':'幅',it.s[1],1)
       + shapeDimensionSlider('eh',isAeroKind(it.k)?'厚さ':'高さ',it.s[2],2)
       + (['hull', 'loft', 'roundloft', 'shell', 'arc', 'ellipsoid', 'outline', 'airfoil', 'reference'].includes(it.form) ? '' : slider('et', '上すぼまり', Math.round((it.taper || 0) * 100), 0, 80, 1, Math.round((it.taper || 0) * 100) + '%')) + '</div>';
@@ -3815,7 +3818,7 @@ function baseRenderPanel() {
         if (C.isShapeKind(k)) {
           if(k==='struct')h+=sponsonPlacementControls();
           if(k==='struct'&&isSponsonPlacement())h+=sponsonControls();else h += `<div class="pgroup sliders"><h4>${isAeroKind(k)?C.PARTS[k].name+'の大きさ':'構造物の大きさ'}</h4>
-            ${[['sl',isAeroKind(k)?'翼弦・前後長':'長さ',0],['sw',isAeroKind(k)?'翼幅・パネル幅':'幅',1],['sh',isAeroKind(k)?'厚さ':'高さ',2]].map(([id,label,a])=>shapeDimensionSlider(id,label,st.structSize[a],a)).join('')}
+            ${(k==='thruster'?[['sl','上下（前後）',0],['sw','左右',1]]:[['sl',isAeroKind(k)?'翼弦・前後長':'長さ',0],['sw',isAeroKind(k)?'翼幅・パネル幅':'幅',1],['sh',isAeroKind(k)?'厚さ':'高さ',2]]).map(([id,label,a])=>shapeDimensionSlider(id,label,newShapeSize()[a],a)).join('')}
             ${['loft', 'roundloft', 'shell', 'arc', 'ellipsoid', 'outline', 'airfoil', 'reference'].includes(st.structForm) ? '' : slider('st', '上すぼまり', Math.round(st.structTaper * 100), 0, 80, 1, Math.round(st.structTaper * 100) + '%')}</div>
             ${isAeroKind(k)?'<p class="note">専用パーツを面に据えます。座標指定で翼の付け根やパネルの位置を正確に合わせられます。</p>':'<p class="note">構造物は面の上に3割ほど沈めて据えます。船台構造物で反応炉の張り出しを覆うと露出が減り、縦強度も上がります。</p>'}`;
         } else {
@@ -4924,8 +4927,8 @@ function bind() {
         if (C.CAPSULE_KINDS.has(st.part)) { const len = +(v * capsuleChoice().ratio).toFixed(4), o = $('#out-pcaplen'); for (const el of document.querySelectorAll('[data-sl="pcaplen"]')) { el.min = v; el.max = capsuleLengthMax(len); el.value = len; } if (o) o.textContent = fmtM(len); } // the chosen length keeps its ratio to the diameter
         updateHint(); break;
       case 'pcaplen': { const d = pSize(st.part); st.capsuleRatio = d > 0 ? Math.max(1, v / d) : C.CAPSULE_DEFAULT_RATIO; if (out) out.textContent = fmtM(Math.max(d, v)); updateHint(); break; }
-      case 'sl': st.structSize[0] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
-      case 'sw': st.structSize[1] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
+      case 'sl': newShapeSize()[0] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
+      case 'sw': newShapeSize()[1] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
       case 'sh': st.structSize[2] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
       case 'st': st.structTaper = v / 100; if (out) out.textContent = v + '%'; break;
       case 'ffrom': st.fill[0] = v / 100; if (out) out.textContent = v + '%'; break;
