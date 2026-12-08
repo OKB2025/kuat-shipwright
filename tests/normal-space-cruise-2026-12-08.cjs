@@ -137,3 +137,12 @@ test('regression review: a stowed ship out of fuel at full ahead gains no more s
  const B=C.fleetBattle([u],false);B.seed=3;let vAt=null;for(let i=0;i<60;i++){C.fleetTick(B,.5);if(i===19)vAt=C.len(u.velocity);}
  const v=C.len(u.velocity);assert.ok(vAt>0&&vAt<b.accelMps2*(5+1.5),`what five seconds of fuel and a step's lag give at most: ${vAt}`);assert.ok(v<=vAt*1.001,`no speed gained after the tank is dry: ${v} vs ${vAt}`);
 });
+// Browser check 2026-12-08: in the trial (outside a fleet battle) nothing writes the flown ship's speed to its unit, so the cruise readout
+// took the fuel spent on the speed already made as fuel lost and fell as the ship gathered way (1,088 → 925 km/s over 44 s at full ahead).
+test('browser check: the cruise figure counts the speed a ship has, so it holds while the ship works up to it',()=>{
+ const u=unit(true),b=C.cruiseBasis(u.p),f=C.shipFuelState(u),at0=C.groupCruise([u]).speedMps;
+ const v=b.accelMps2*40,burnt=b.fullFuelW*C.lorentzGamma(v)*40;f.fuelEnergyJ=(f.fuelEnergyJ||0)+burnt;const still=C.groupCruise([u]).speedMps;u.velocity=[v,0,0];const under=C.groupCruise([u]).speedMps;
+ assert.ok(still<at0*.9,`the fuel of 40 s at full ahead gone and the ship still at rest: ${still} of ${at0}`);assert.ok(Math.abs(under/at0-1)<.01,`the same fuel gone into ${v} m/s: ${under} of ${at0}`);
+ const app=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','js','app.js'),'utf8'),fn=app.slice(app.indexOf('function trialCruiseHTML('),app.indexOf('function trialReset('));
+ assert.match(fn,/velocity:\(trial\.V\|\|\[0,0,0\]\)\.slice\(\)/,'the trial hands the flown ship\'s own speed to the cruise figure');
+});

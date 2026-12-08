@@ -62,6 +62,11 @@ test('on the strategic map: an order may switch the turbolasers; the locked side
   assert.equal(JSON.parse(JSON.stringify(u.order)).laser,'auto');assert.equal(C.laserSwitchOn({order:{}}),true,'an old order without laser fires');}
  Object.assign(f,{sys:u.sys,pos:[u.pos[0]+15000,u.pos[1],u.pos[2]],warp:null,jump:null});const g=w.groups.get(f.group);if(g){g.sys=u.sys;g.inbound=null;}
  R.orderUnit(w,f.id,{fire:false});
+ /* 2026-12-08 (#92) the scene changed, not the rule under test: both groups start on the order 'auto' and under way to their own goal, and a
+    stowed ship now makes its rated acceleration (measured: 3.7 km/s after the first quarter second, 15 km/s when the enemy was seen and the
+    ship deployed, then 280 km off — out of gun range — where on the battle's scale it had moved 9 m/s and stayed 15 km off). The lock is
+    tested with both groups holding where they are. */
+ for(const G of w.groups.values()){G.inbound=null;G.order={type:'hold'};}
  let locked=false;for(let i=0;i<240&&!locked;i++){R.tick(w,.25);locked=!!u.gunLock;}
  assert.ok(locked,'u locks f once its side tracks it');assert.ok(R.contactStage(w,0,f)>=C.GUN_LOCK.stage,'a lock needs the track stage');
  const c=R.contactOf(w,1,u.id);assert.ok(c&&Number.isFinite(c.lockMark),'f\'s side marks the locking ship');assert.ok(R.contactStage(w,1,u)>=C.GUN_LOCK.markStage,'at least where it is (概略位置)');

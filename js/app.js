@@ -8473,7 +8473,7 @@ function trialFuelHTML(){
 // 2026-12-08 (user「巡航は操作により行う」「別モードではなくスロットル操作で行う」): with the shield stowed, the speed that takes the flown ship
 // and its escorts farthest on the fuel they have (C.groupCruise). The lever is worked to it; there is no cruise mode.
 function trialCruiseHTML(u){
- if(!u||!C.shieldStowed(u)||typeof C.groupCruise!=='function')return '';const escorts=(trial.escorts||[]).map(e=>escortSystemsUnit(e)).filter(x=>x&&!x.out&&!x.dead),r=C.groupCruise([u,...escorts],trial);if(!r||!(r.speedMps>0))return '';
+ if(!u||!C.shieldStowed(u)||typeof C.groupCruise!=='function')return '';const escorts=(trial.escorts||[]).map(e=>escortSystemsUnit(e)).filter(x=>x&&!x.out&&!x.dead),me=Object.assign(Object.create(u),{velocity:(trial.V||[0,0,0]).slice()})/* the flown ship's own speed: outside a fleet battle nothing writes it to the unit, and the cruise figure counts the fuel already spent on the speed it has (browser check 2026-12-08: the figure fell as the ship gathered way) */,r=C.groupCruise([me,...escorts],trial);if(!r||!(r.speedMps>0))return '';
  const v=tv.len(trial.V||[0,0,0]),cls=v>r.speedMps*1.02?'wait':v>=r.speedMps*.98?'ok':'';
  return `<span class="${cls}" data-trial-cruise><em class="l">巡航速度（最も遠くへ行ける速度）</em><em class="s">巡航</em> ${cruiseSpeedText(r.speedMps)}</span>`;
 }

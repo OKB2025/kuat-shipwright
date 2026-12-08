@@ -10849,6 +10849,8 @@ Object.assign(root.KS_EN.terms,{
 // 2026-12-07 full-power endurance and the trial's fuel row
 Object.assign(root.KS_EN.messages,{
  "{0} 時間（{1}）": "{0} h ({1})",
+ "{0} 時間・{1} km": "{0} h · {1} km",
+ "{0} 時間（{1}）・{2} km": "{0} h ({1}) · {2} km",
  "残 {0}%・全力で {1}": "{0}% left · {1} at full power",
  "残 {0}%": "{0}% left",
 });
