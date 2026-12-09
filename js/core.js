@@ -6033,7 +6033,15 @@ function interiorHatchConstraint(ship,p){
 function solveInteriorPlacement(ship,part,request={}){
  try{return solveInteriorPlacementRaw(ship,part,request);}catch{return {ok:false,code:'calculation-failed',error:'形状の検証に失敗しました。位置または寸法を変更してください'};}
 }
-function solveInteriorPlacementRaw(ship,part,request={}){
+function solveInteriorPlacementRaw(ship,part,request={}){return interiorCrossingNotice(ship,solveInteriorPlacementSearch(ship,part,request));}
+// Adds the place to a「配置先の外面をまたいでいます」refusal. Only wording and detail.at / detail.nearIds: the verdict is the search's, and a failure here leaves the notice as it was.
+function interiorCrossingNotice(ship,r){
+ if(!r||!r._crossing)return r;const {_crossing,...out}=r;let where=null;try{where=interiorBoundaryCrossingAt(ship,_crossing.p,_crossing.tris);}catch{}
+ if(!where)return out;
+ const text='、位置 x '+Math.round(where.at[0])+'・y '+Math.round(where.at[1])+'・z '+Math.round(where.at[2])+' 付近'+(where.names.length?'：'+where.names.join('／')+(where.more?' ほか'+where.more+'件':'')+(where.names.length>1?' の境目':' の外面'):'');
+ return {...out,error:String(out.error).replace(/）$/,text+'）'),detail:{...out.detail,at:where.at,nearIds:where.ids}};
+}
+function solveInteriorPlacementSearch(ship,part,request={}){
  const mode=request.mode||part.placement?.mode,capability=placementCapability(part),fail=(code,error)=>({ok:false,code,error});
  if(capability.space!=='interior'||!capability.allowedModes.includes(mode))return fail('invalid-mode','この部品には指定した内装配置方式を使用できません');
  // The recorded/tapped host is not used: validity is the union of the primary hull and its
@@ -6047,6 +6055,19 @@ function solveInteriorPlacementRaw(ship,part,request={}){
  for(const id of order){const r=interiorPlacementIn(ship,part,mode,capability,anchor,regions.get(id),id);if(r.ok&&(mode==='direct'||r.fullyInside)||regions.size===1)return r;first||=r;}
  const union=interiorPlacementIn(ship,part,mode,capability,anchor,interiorUnionRegion([...regions.values()]),'ship');
  return !union.ok&&first?.ok?first:union;
+}
+// 2026-12-09 #96 (user, a tank refused with no word of where: 「どこで干渉判定されてる？」). Where a curved body passes through the boundary it was tested against: the middle of the crossed faces (inside the body's own box),
+// and the structures whose own surface lies there (the three smallest; `more` counts the rest). Only called for the refusal that is returned.
+function interiorBoundaryCrossingAt(ship,p,tris){
+ const box=partAABB(p),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];let n=0;
+ for(let i=0;i<tris.length;i+=9){const one=tris.subarray?tris.subarray(i,i+9):tris.slice(i,i+9);if(!interiorAnalyticBoundaryCrosses(p,one))continue;n++;for(let j=0;j<3;j++){let a=Infinity,b=-Infinity;for(let k=0;k<9;k+=3){a=Math.min(a,one[k+j]);b=Math.max(b,one[k+j]);}lo[j]=Math.min(lo[j],Math.max(a,box[j]));hi[j]=Math.max(hi[j],Math.min(b,box[j+3]));}}
+ if(!n)return null;const at=[0,1,2].map(j=>(lo[j]+hi[j])/2),pad=.25,zone=[lo[0]-pad,lo[1]-pad,lo[2]-pad,hi[0]+pad,hi[1]+pad,hi[2]+pad],near=[];
+ // the structures whose own surface the body passes through in that place
+ for(const q of ship.parts||[]){if(!isShapePart(q)||q.id===p.id||!boxesOverlap(zone,partAABB(q),1e-7))continue;let own=null;try{own=interiorSelectedRegion(ship,q.id)?.tris;}catch{}if(!own)continue;let hits=0;
+  for(let i=0;i<own.length&&hits<1;i+=9){const one=own.subarray?own.subarray(i,i+9):own.slice(i,i+9);let inZone=true;for(let a=0;a<3&&inZone;a++){let mn=Infinity,mx=-Infinity;for(let b=0;b<9;b+=3){mn=Math.min(mn,one[b+a]);mx=Math.max(mx,one[b+a]);}if(mx<zone[a]||mn>zone[a+3])inZone=false;}if(inZone&&interiorAnalyticBoundaryCrosses(p,one))hits++;}
+  if(hits)near.push(q);}
+ const size=q=>{const b=partAABB(q);return (b[3]-b[0])*(b[4]-b[1])*(b[5]-b[2]);};near.sort((a,b)=>size(a)-size(b));const pick=near.slice(0,3);
+ return {at:at.map(v=>Math.round(v*100)/100),more:near.length-pick.length,ids:pick.map(q=>q.id),names:pick.map(q=>(q.label||PARTS[q.k]?.name||q.k)+' #'+q.id)};
 }
 function interiorPlacementIn(ship,part,mode,capability,anchor,region,regionId){
  const fail=(code,error)=>({ok:false,code,error});
@@ -6064,7 +6085,8 @@ function interiorPlacementIn(ship,part,mode,capability,anchor,region,regionId){
    // placement can be traced (outside the host, across its surface, or against other equipment).
    const retained=sourceVolume>0?available/sourceVolume:0,label=q=>(q.label||PARTS[q.k]?.name||q.k)+' #'+q.id,reason=!region.contains(p.c)?'center-outside':hostBoundaryCrossing?'host-boundary':clashes.length?'equipment-overlap':'host-outside';
    const text={'center-outside':'中心が配置先の外にあります','host-boundary':'配置先の外面をまたいでいます','equipment-overlap':'他の設備と干渉しています（'+clashes.slice(0,4).map(label).join('、')+(clashes.length>4?' ほか'+(clashes.length-4)+'件':'')+'）','host-outside':'実寸の'+(()=>{const v=Math.max(0,(1-retained)*100);return v>=.1?String(Math.round(v*10)/10):v>0?v.toPrecision(2):'0';})()+'%が配置先からはみ出しています'}[reason];
-   return {...fail('fixed-outside','固定機器の実寸が船内に収まらないか、他の設備と干渉しています：'+text+'（配置先 '+(regionId==='ship'?'船内':regionId==='hull'?'船体':'#'+regionId)+'）'),detail:{reason,hostId:regionId,partIds:clashes.map(q=>q.id),retained,centerInside:!!region.contains(p.c),hostBoundaryCrossing:!!hostBoundaryCrossing}};
+   // The place is worked out by the caller, once, for the answer it actually returns (interiorCrossingNotice); _crossing never leaves the solver.
+   return {...fail('fixed-outside','固定機器の実寸が船内に収まらないか、他の設備と干渉しています：'+text+'（配置先 '+(regionId==='ship'?'船内':regionId==='hull'?'船体':'#'+regionId)+'）'),detail:{reason,hostId:regionId,partIds:clashes.map(q=>q.id),retained,centerInside:!!region.contains(p.c),hostBoundaryCrossing:!!hostBoundaryCrossing},...(reason==='host-boundary'?{_crossing:{p,tris:region.tris}}:{})};
   }
   return finish(target);
  }
