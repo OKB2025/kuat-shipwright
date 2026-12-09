@@ -7,6 +7,7 @@
 const Gfx = (() => {
 'use strict';
 const C = Core;
+const THRUSTER_TINT=[96,196,236],THRUSTER_ALPHA=.38;
 const isStructuralPart = p => typeof C.isStructuralPart === 'function' ? C.isStructuralPart(p) : p?.k === 'struct';
 
 // ---------- matrices (column-major) ----------
@@ -1813,6 +1814,7 @@ class Renderer {
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE); gl.depthMask(false);
     if (opt.mode === 'cut') this.drawLines('section', m, 1);
     const cutterClip=this.clip;this.clip=null;
+    this.drawMesh('thruster',m,THRUSTER_ALPHA,.35);
     this.drawMesh('cutter',m,.24,.5);
     gl.disable(gl.DEPTH_TEST);this.drawLines('cutter',m,.38);
     gl.enable(gl.DEPTH_TEST);this.drawLines('cutter',m,1);this.clip=cutterClip;
@@ -2252,7 +2254,7 @@ function v3MeshParts(ship,opt){
   return C.withHullCacheScope?C.withHullCacheScope(()=>v3MeshPartsSettled(ship,opt)):v3MeshPartsSettled(ship,opt);
 }
 function v3MeshPartsSettled(ship,opt){
-  const out={struct:new Geo(2048),plate:new Geo(1024),gen:new Geo(4096),shield:new Geo(2048),hyper:new Geo(2048),interior:new Geo(2048),engine:new Geo(2048),plant:new Geo(2048),nozzle:new Geo(512),hangar:new Geo(2048)},glow=[];
+  const out={struct:new Geo(2048),plate:new Geo(1024),gen:new Geo(4096),shield:new Geo(2048),hyper:new Geo(2048),interior:new Geo(2048),engine:new Geo(2048),plant:new Geo(2048),nozzle:new Geo(512),hangar:new Geo(2048),thruster:new Geo(256)/* 2026-12-08 #81: the face thrusters, drawn see-through */},glow=[];
   const ranges={},glowRanges={};
   for(const p of [...ship.parts,...C.enginePaths(ship),...C.weaponCapacitors(ship),...C.missileCells(ship),...C.commandCompartments(ship)]){
     const before=geoMarks(out),start=glow.length;meshOnePart(out,p,ship,opt,glow);markRanges(ranges,p.id,before,out);if(glow.length>start)glowRanges[p.id]=[start,glow.length-start];
@@ -2264,6 +2266,9 @@ function v3MeshPartsSettled(ship,opt){
 function meshOnePart(out,p,ship,opt,glow){
     if(isHiddenEngineFeed(p))return;
     const k=p.k,d=C.PARTS[k],color=opt.info?.[p.id]?.overlap?[240,91,85]:(opt.coded?d.col:p.paint?hex(p.paint)/* 2026-11-22 equipment painted by the player */:PAINT);
+    // 2026-12-08 #81 (user「透明な「スラスタ」」): a thruster panel is drawn see-through, in its own group (a build without that group leaves it out;
+    // a drag preview and the placement ghost draw it with the structures).
+    if(k==='thruster'){const g=out.thruster||(opt.preview||out.struct===out.plate/* one mesh for every group: the ghost */?out.struct:null);if(g)hullTriangleMesh(g,C.structTriangles(p),opt.info?.[p.id]?.overlap?[240,91,85]:THRUSTER_TINT,36,255);return;}
     if(p.surfacePatch&&p.surfaceUnplaced)return;
     // The foundation is paid, closed Core geometry shared with physical
     // contact and picking. Keep it separate from the bell's skin, dimensions
@@ -4151,6 +4156,7 @@ class CompatRenderer {
     for(const name of [...external.filter(n=>!translucent.has(n)),...inside])this.rasterMesh(this.meshes[name]?.geo,name,XRAY_PART_ALPHA,clip);
    }else for(const name of [...external,...(opt.mode==='cut'?inside:[])])this.rasterMesh(this.meshes[name]?.geo,name,name==='hatchRay'?.5:1,clip);
    if(opt.mode==='xray'){this.rasterMesh(this.meshes.zoneCrew?.geo,'zoneCrew',.16,null);this.rasterMesh(this.meshes.zonePick?.geo,'zonePick',.42,null);}
+   this.rasterMesh(this.meshes.thruster?.geo,'thruster',THRUSTER_ALPHA,null);
    this.rasterMesh(this.meshes.cutter?.geo,'cutter',.28,null);
    this.rasterMesh(this.meshes['placement-ghost']?.geo,'placement-ghost',.24,null);
   }

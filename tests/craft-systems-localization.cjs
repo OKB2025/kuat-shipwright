@@ -57,7 +57,7 @@ test('new system parts and actual installed equipment labels translate in Englis
     fixture();C.installCraftSystems(ship,{mass:20,anchors:[[10,2,0]],landing:3});
     return ship.parts.filter(p=>CRAFT_SYSTEM_KEYS.includes(p.k)).map(p=>p.label);
   })()`);
-  assert.ok(labels.length >= 11);/* 2026-12-07 #89 (user「制御システム区画（航法＋射撃管制を 1 つの箱に統合）」): the navigation computer and the fire-control device are now one control-systems zone, so the installer fits one part fewer; was >= 12 */
+  assert.ok(labels.length >= 4);/* 2026-12-08 #82/#81 (user「生命維持装置は…廃止」「レーザーガスを貯蔵区画に統合」「旧姿勢制御スラスターは廃止パーツに移行」): was >= 11; the installer no longer fits the life-support device, the four attitude thrusters and the laser-gas tanks, leaving a seat mechanism per seat and the control-systems zone (4 here) */ /* 2026-12-07 #89 (user「制御システム区画（航法＋射撃管制を 1 つの箱に統合）」): the navigation computer and the fire-control device are now one control-systems zone, so the installer fits one part fewer; was >= 12 */
   for (const label of labels) translated(label);
   assert.equal(translated('姿勢制御スラスター 4'), 'Maneuvering Thruster 4');
   for (const label of ['歩行脚支持機構 4', '翼端着陸支持機構 2']) translated(label);
@@ -110,8 +110,11 @@ test('computed system warnings translate complete sentences and retain engineeri
   }
   const suitWarnings = run('fixture(true).warnings.filter(w=>w.code==="craft-systems").map(w=>w.text)');
   const suit = suitWarnings.find(source => source.startsWith('宇宙服'));
-  assert.ok(suit);
-  assert.equal(translated(suit), '3 crew rely on spacesuits for life support (4 h without resupply).');
+  // 2026-12-08 #82 expectation changed (user「生命維持装置は…廃止」「艦載機は座席に含まれ制限がない」): was a warning「宇宙服…」translated as
+  // '3 crew rely on spacesuits for life support (4 h without resupply).'. A seat carries its occupant's life support now, so a suit flag limits
+  // nothing and the warning no longer exists; every warning the suited fixture gives must still translate.
+  assert.equal(suit, undefined);
+  for (const source of suitWarnings) translated(source);
 });
 
 test('cost details translate blueprint, saved-design and estimated prices', () => {

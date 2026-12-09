@@ -12,8 +12,8 @@ const C=vm.runInContext('Core',cx),copy=x=>JSON.parse(JSON.stringify(x)),src=fs.
 let made=null;
 function profile(){
  if(!made){const ship=C.newShip({L:500,W:300,H:160,plan:'rect',sec:'rect'},'PD own aim');
-  ship.parts=[{id:1,k:'gen',d:100,c:[250,80,0]},{id:3,k:'fuel',d:40,c:[100,80,0]},{id:4,k:'pump',d:21,c:[250,80,-75]},{id:5,k:'laserGas',d:40,c:[420,80,0],room:[40,40,40]}];
-  ship.fits=[{id:2,k:'pd',p:[250,160,0],a:2,ped:0,base:0,low:0,float:false}];ship.nextId=10;made=C.fleetProfile(C.computeStats(ship),ship.name,ship);}
+  ship.parts=[{id:1,k:'gen',d:100,c:[250,80,0]},{id:3,k:'fuel',d:40,c:[100,80,0]},{id:4,k:'pump',d:21,c:[250,80,-75]}];
+  ship.fits=[{id:2,k:'pd',p:[250,160,0],a:2,ped:0,base:0,low:0,float:false}];ship.nextId=10;/* 2026-12-08 #82 (user「レーザーガスを貯蔵区画に統合」): the laser-gas device is retired; the same 64000 m³ of gas is held by a storage zone */require('./helpers/store-gas.cjs').loadGas(C,ship,64000);made=C.fleetProfile(C.computeStats(ship),ship.name,ship);}
  return copy(made);
 }
 const round=pos=>{const L=C.POINT_DEFENSE.roundLen*C.POINT_DEFENSE.barrage;return {pos,velocity:[0,-100,0],p:{len:L,width:L,height:L}};};

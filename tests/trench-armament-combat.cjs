@@ -13,10 +13,10 @@ const near = (a, b) => assert.ok(Number.isFinite(a) && Number.isFinite(b) && Mat
 function design(counts = [{kind: 'monCal34', count: 100}]) {
   const ship = C.newShip({L: 8000, W: 2000, H: 1000, plan: 'rect', sec: 'rect', bowW: 1, bowH: 1, stern: 1}, 'Compact trench combat');
   ship.autoHabitation = false; ship.detail = 0;
-  ship.parts = [{id: 1, k: 'gen', c: [4000, 500, 0], d: 1000}, {id: 2, k: 'fuel', c: [6000, 500, 0], d: 500}, {id: 3, k: 'pump', c: [4000, 500, 620], d: 205}, {id: 4, k: 'laserGas', c: [2000, 500, 0], d: 100, room: [100, 100, 100]}];
+  ship.parts = [{id: 1, k: 'gen', c: [4000, 500, 0], d: 1000}, {id: 2, k: 'fuel', c: [6000, 500, 0], d: 500}, {id: 3, k: 'pump', c: [4000, 500, 620], d: 205}];
   /* 2026-12-05 fixture changed (parts consolidation, decision 11; docs/parts-consolidation-2026-12-05.md): every gun now runs on laser gas, so the
      rows were silent with no tank (no outgoing packet in 480 steps). A 10^6 m³ tank (4.9e5 TT) holds far more than any test here fires. */
-  ship.fits = []; ship.hatches = []; ship.nextId = 5;
+  ship.fits = []; ship.hatches = []; ship.nextId = 5;/* 2026-12-08 #82 (user「レーザーガスを貯蔵区画に統合」): the laser-gas device is retired; the same 1000000 m³ of gas is held by a storage zone */require('./helpers/store-gas.cjs').loadGas(C,ship,1000000);
   const configured = C.configureTrenchArmament(ship, {hostId: 'hull', newTrench: {side: 'both', from: .1, to: .9, level: .5, height: 80, depth: 100, mode: 'split'}, counts});
   assert.equal(configured.ok, true, configured.error);
   const stats = C.computeStats(ship), profile = C.fleetProfile(stats, ship.name, ship);
@@ -63,7 +63,7 @@ function target(profile, z = RANGE) {const t = unit(profile, 'target', 1); t.pos
 test('100 to 10000 mounts retain bounded groups, physical rows and runtime modules while totals scale exactly once', () => {
   const {small: a, large: b} = fixtures();
   for (const x of [a, b]) {
-    assert.equal(x.ship.parts.length, 4/* 2026-12-05 was 3: the fixture's laser gas tank (decision 11) */); assert.equal(x.ship.fits.length, 2);
+    assert.equal(x.ship.parts.length, 3/* 2026-12-08 #82 was 4: the fixture's laser gas tank part is retired, its gas is held by a storage zone (no part) */); assert.equal(x.ship.fits.length, 2);
     assert.equal(C.weaponCapacitors(x.ship).filter(p => p.trenchChargeRow).length, 2);
     assert.equal(x.profile.surface.mounts.length, 2);
     assert.ok(x.profile.surface.mounts.every(m => m.muzzles.length <= 8 && m.trenchAggregate));

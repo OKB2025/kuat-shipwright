@@ -8,7 +8,7 @@ for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js',
 const {C,R}=vm.runInContext('({C:Core,R:Rts})',cx),copy=v=>JSON.parse(JSON.stringify(v));
 // the ship of tests/missile-single-release.cjs: one point-defence mount on a plain hull
 const pdShip=(()=>{const ship=C.newShip({L:500,W:300,H:160,plan:'rect',sec:'rect'},'PD');ship.parts=[{id:1,k:'gen',d:100,c:[250,80,0]},{id:3,k:'fuel',d:40,c:[100,80,0]},{id:4,k:'pump',d:21,c:[250,80,-75]}];
- ship.fits=[{id:2,k:'pd',p:[250,160,0],a:2,ped:0,base:0,low:0,float:false}];ship.nextId=5;return C.fleetProfile(C.computeStats(ship),ship.name,ship);})();
+ ship.fits=[{id:2,k:'pd',p:[250,160,0],a:2,ped:0,base:0,low:0,float:false}];ship.nextId=5;/* 2026-12-08 #82 (user「乗員物資…尽きたら乗員が減っていく」): the ship carries crew supplies; with none its crew would shrink within the tick, and the expected hits below are worked out with the crew after it */require('./helpers/store-gas.cjs').loadStore(C,ship,'supply',2000);return C.fleetProfile(C.computeStats(ship),ship.name,ship);})();
 // one tick of the map with the given rounds coming at the first ship; the funding is recorded and given in full, and each single round's
 // expected hits are recorded where the map draws them
 function tick(rounds,{p=pdShip}={}){

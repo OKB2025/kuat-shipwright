@@ -9,6 +9,10 @@ const plain=x=>JSON.parse(JSON.stringify(x))/* the runtime's objects come from a
    undivided design was before, so these ships keep their living space and life support (the gas and gun rules are what is tested). */
 /* 2026-12-07 fixture changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): a crew zone over the whole
    interior now holds every part placed in it out of use, so the crew zone is the interior at x ≥ 300 m and the parts (all at x 100-240 m) stand in an empty zone. No expectation changed. */
+// 2026-12-08 #82 (user「レーザーガスの予備ではなくレーザーガスを貯蔵区画に統合」「生命維持装置は要員区画や乗員区画に含まれるとして廃止」): the laser-gas device is
+// retired, so every fixture below that carried one ({k:'laserGas'} of 8, 64 or 1,000 m³) now loads the same cubic metres of gas into a storage zone
+// (tests/helpers/store-gas.cjs). The gas figures the tests assert are unchanged; the ships' masses differ by the tank shell and the zone.
+const {loadGas,loadStore}=require('./helpers/store-gas.cjs');
 const plainShip=(parts,fits=[])=>{const s=C.newShip({L:400,W:120,H:60},'Consolidation');const z=C.zoneSplit(s,1,0,300);C.zoneSetKind(s,z.ids[1],'crew');s.parts=parts;s.fits=fits;s.nextId=100;return s;};
 
 test('hypermatter and laser gas carry the Sheet energy density, and the three reactor densities are the ones given',()=>{
@@ -67,7 +71,7 @@ test('a placed part keeps its placement record through the conversion (the recor
  assert.equal(by(252).hullClipped,true);assert.equal(by(252).placement.requestedGeometry.hullClipped,true);
  /* 2026-12-08 #90 (user「カプセル型」「体積を保つ」): the tank box becomes a capsule of the same volume, its record too; was room [.35,.35,.35] on both */assert.equal(by(265).room,undefined);assert.equal(by(265).capsule,true);assert.ok(Math.abs(C.partVolume(by(265))-.35**3)<1e-6*.35**3,'the same volume');assert.equal(by(265).placement.requestedGeometry.room,undefined);assert.equal(by(265).placement.requestedGeometry.capsule,true);
  assert.equal(by(267).label,undefined,'the retired default name goes');assert.equal(by(267).placement.requestedGeometry.label,undefined);assert.equal(by(252).label,'I-a3a 太陽イオン化反応炉','a given name stays');
- assert.deepEqual(plain(s.consolidatedParts),{aux:1,pump:1,targetComputer:1,inertial:1,integrity:1,navComputer:1,hypermatterTank:2})/* 2026-12-08 #90: its cylinder tank and the tank box from the feed pump are counted as converted to capsules *//* 2026-12-07 #89 (user「制御システム区画（航法＋射撃管制を 1 つの箱に統合）」): this design's navigation computer now becomes the control-systems zone and is counted; was without navComputer *//* 2026-12-06 the inertial and integrity devices are abolished (user「縦強度、構造維持装置、慣性制御装置は廃止で」「『廃止部品』という名前の置き換え用部品を作って」): this design's two become stand-ins and are counted; was {aux:1,pump:1,targetComputer:1} */;
+ assert.deepEqual(plain(s.consolidatedParts),{aux:1,pump:1,targetComputer:1,inertial:1,integrity:1,navComputer:1,hypermatterTank:2,lifeSupport:1,laserGas:2,maneuver:8})/* 2026-12-08 #81 (user「旧姿勢制御スラスターは廃止パーツに移行」): its eight attitude thrusters become stand-ins too; was without maneuver *//* 2026-12-08 #82: its life-support device and two laser-gas tanks become stand-ins and are counted; was without them *//* 2026-12-08 #90: its cylinder tank and the tank box from the feed pump are counted as converted to capsules *//* 2026-12-07 #89 (user「制御システム区画（航法＋射撃管制を 1 つの箱に統合）」): this design's navigation computer now becomes the control-systems zone and is counted; was without navComputer *//* 2026-12-06 the inertial and integrity devices are abolished (user「縦強度、構造維持装置、慣性制御装置は廃止で」「『廃止部品』という名前の置き換え用部品を作って」): this design's two become stand-ins and are counted; was {aux:1,pump:1,targetComputer:1} */;
 });
 
 test('every gun needs laser gas and every crewed ship life support (decisions 10, 11)',()=>{
@@ -75,12 +79,14 @@ test('every gun needs laser gas and every crewed ship life support (decisions 10
  const dry=C.computeStats(s);assert.equal(dry.craftSystems.managed,true);assert.ok(dry.warnings.some(w=>w.lv==='bad'&&/レーザーガスがありません/.test(w.text)));
  // 2026-12-05 phase C (P-16 A, user: life support is part of the crew zone): was「a ship with no life-support part is short」. The free interior
  // is a crew zone and supports the crew living in it; the ship is short when it has no crew zone (here: the whole interior made storage).
- assert.equal(dry.warnings.some(w=>/生命維持の対応人数が不足/.test(w.text)),false);
- {const t=C.deserialize(plain(C.serialize(s)));assert.equal(C.zoneSetKind(t,1,'storage').ok,true);const none=C.computeStats(t);assert.ok(none.warnings.some(w=>/生命維持の対応人数が不足/.test(w.text)),'no crew zone, no life support');}
+ // 2026-12-08 #82: was「no life-support warning with a crew zone, the warning without one」. There is no life-support capacity any more; a crewed
+ // ship is asked for crew supplies in a storage zone instead, and the warning goes when some are loaded.
+ assert.equal(dry.warnings.some(w=>/生命維持/.test(w.text)),false);assert.ok(dry.warnings.some(w=>/乗員物資を積んでいません/.test(w.text)));
+ {const t=C.deserialize(plain(C.serialize(s)));loadStore(C,t,'supply',10);const fed=C.computeStats(t);assert.equal(fed.warnings.some(w=>/乗員物資を積んでいません/.test(w.text)),false);assert.ok(fed.supplyDays>0);}
  // Physics review F14 (2026-12-05): the full-rate need comes from the gun's own volley and cycle, not from the systems record it checks.
- s.parts.push({id:3,k:'laserGas',c:[100,30,0],d:4,room:[4,4,4]});const wet=C.computeStats(s),d=C.fitSpec(s.fits[0]),need=((d.tt||0)+(d.ion||0))/d.cycle;
+ loadGas(C,s,64);const wet=C.computeStats(s),d=C.fitSpec(s.fits[0]),need=((d.tt||0)+(d.ion||0))/d.cycle;
  assert.ok(need>0);near(wet.craftSystems.gasTTs,need,1e-9,'the guns\' full-rate fire a second, TT');
- near(wet.craftSystems.laserGasSeconds,C.partVolume(s.parts[2])*C.LASER_GAS_TT_M3/need,1e-6,'the gas lasts its energy over the guns\' fire a second');
+ near(C.storeTotals(s).gasM3,64,1e-9);near(wet.craftSystems.laserGasSeconds,64*C.LASER_GAS_TT_M3/need,1e-6,'the gas lasts its energy over the guns\' fire a second');
 });
 
 test('a bridge holds a command post that fills its outline and adds air control by that volume (P-5, P-6)',()=>{
@@ -94,8 +100,8 @@ test('a bridge holds a command post that fills its outline and adds air control 
 // Physics re-review 2026-12-05 (F2): a unit fired while any gas was left, so a step could fire past the tank (1.7 % in a probe, a whole volley per
 // battery on the surface-mount path). The fleet battle now fires no more than the gas left can (remaining seconds x gasTTs), on both paths.
 test('the fleet battle fires no more energy than the laser gas holds, on the plain and the surface-mount path (physics re-review F2)',()=>{
- const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10},{id:3,k:'laserGas',c:[100,30,0],d:2,room:[2,2,2]}]);
- const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10}]);
+ const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);loadGas(C,s,8);
  /* 2026-12-06 fixture changed (user「ロック可能なのはチャンネル枠数」, docs/gun-control-lock-2026-12-06.md): a gun lock takes a tracking slot and these ships
     have no tracking sensor, so at 3–4 km their directed guns could not lock and the tank was not emptied. Each profile gets one ISD-72x-sized dome, as
     tests/fleet-missiles-arrive.cjs does. */
@@ -105,7 +111,7 @@ test('the fleet battle fires no more energy than the laser gas holds, on the pla
  const tank=p.systems.laserGasSeconds*p.systems.gasTTs;assert.equal(a.laserGas,0);near(fired,tank,1e-9,'it fires the tank and no more');
  assert.ok(B.events.some(e=>e.id==='a'&&/レーザーガス切れ/.test(e.text)));
  const ship=C.newShip({L:8000,W:2000,H:1000,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},'Trench gas');ship.autoHabitation=false;ship.detail=0;
- ship.parts=[{id:1,k:'gen',c:[4000,500,0],d:1000},{id:2,k:'fuel',c:[6000,500,0],d:500},{id:4,k:'laserGas',c:[2000,500,0],d:10,room:[10,10,10]}];ship.fits=[];ship.hatches=[];ship.nextId=5;
+ ship.parts=[{id:1,k:'gen',c:[4000,500,0],d:1000},{id:2,k:'fuel',c:[6000,500,0],d:500}];ship.fits=[];ship.hatches=[];ship.nextId=5;loadGas(C,ship,1000);
  assert.equal(C.configureTrenchArmament(ship,{hostId:'hull',newTrench:{side:'both',from:.1,to:.9,level:.5,height:80,depth:100,mode:'split'},counts:[{kind:'monCal34',count:100}]}).ok,true);
  /* 2026-12-07 fixture changed (Q-9, docs/judgment-audit-2026-12-04.md): the fleet table (gun bands and rule rows, a row fired by eye carrying the 2 km eye
     range) is built from the mounts when the profile is made; the marks below are set after that, so the table is built again from them (Core fleetFireTable),
@@ -129,8 +135,8 @@ test('point defence fires no more than the gas left, and the battle says when it
 // Physics re-review round 3 (2026-12-05): on the strategic map the point defence's gas-out mark waits on the unit until its next battle step;
 // it is reported there only while the gas is still out, and the dock and the yard (rearTick) refill the gas and take the mark away.
 test('the strategic map reports the point defence\'s gas-out only while the gas is out, and the dock and the yard refill it (physics re-review round 3)',()=>{
- const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10},{id:3,k:'laserGas',c:[100,30,0],d:2,room:[2,2,2]}]);
- const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10}]);
+ const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);loadGas(C,s,8);
  const p=C.fleetProfile(C.computeStats(s),s.name,s);assert.ok(p.systems.laserGasSeconds>0);
  const world=()=>{const w=R.createWorld({region:'kuat',seed:3,sensors:false,designs:[{key:'own',name:'Own',p:plain(p),info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:plain(p),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
   const [u,e]=[...w.units.values()],sys=u.sys;for(const g of w.groups.values()){g.sys=sys;g.inbound=null;g.order={type:'hold'};}
@@ -156,8 +162,8 @@ test('a converted design keeps every name, and the Worker keeps no conversion re
 // laser gas as in the fleet battle, and a tank weighs the hypermatter or gas it holds (22.59 t/m3).
 test('the strategic map\'s main guns fire the laser gas and no more, and a tank weighs what it holds',()=>{
  assert.equal(C.PARTS.fuel.dens,22.59);assert.equal(C.PARTS.laserGas.dens,22.59);near(C.fuelProfileFromStats({fuelVolume:1,reactorVolumes:[1e9]}).specificEnergyJPerKg,299792458**2,1e-6,'the stored hypermatter is all energy');
- const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10},{id:3,k:'laserGas',c:[100,30,0],d:2,room:[2,2,2]}]);
- const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10}]);
+ const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);loadGas(C,s,8);
  const p=C.fleetProfile(C.computeStats(s),s.name,s),tank=p.systems.laserGasSeconds*p.systems.gasTTs;
  const w=R.createWorld({region:'kuat',seed:3,sensors:false,designs:[{key:'own',name:'Own',p:plain(p),info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:plain(p),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
  const [u,e]=[...w.units.values()],sys=u.sys;for(const g of w.groups.values()){g.sys=sys;g.inbound=null;g.order={type:'hold'};}
@@ -202,9 +208,9 @@ test('a gun under 2.5 TT a volley takes no room inside the ship',()=>{
 // Physics review 2026-12-05 (finding 4): what a tank holds adds weight, not hit points or hull structure. Measured on saved designs
 // (review5/probe-density.txt): without this the Gozanti's hp rose 56 % and its hull's break energy 94 % from the fuel alone.
 test('what the tanks hold weighs but does not make the ship tougher',()=>{
- const mk=d=>{const s=C.newShip({L:400,W:120,H:60},'Tank');s.parts=[{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[120,30,0],d,length:d},{id:3,k:'laserGas',c:[80,30,0],d:4,length:4}];s.fits=[];s.nextId=100;return s;};
- const s=mk(10),S=C.computeStats(s),p=C.fleetProfile(S,s.name,s),Vf=C.partVolume(s.parts[1]),Vg=C.partVolume(s.parts[2]),content=Vf*(22.59-.25)+Vg*(22.59-.30);
- near(S.tankContentT,content,content*1e-9,'the contents: the part density less the tank itself (0.25 and 0.30 t/m³)');near(p.tankContentKg,content*1000,content*1e-6);
+ const mk=d=>{const s=C.newShip({L:400,W:120,H:60},'Tank');s.parts=[{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[120,30,0],d,length:d}];s.fits=[];s.nextId=100;return s;};/* 2026-12-08 #82: without the retired laser-gas device; what a storage zone holds is weighed in tests/storage-contents-2026-12-08.cjs */
+ const s=mk(10),S=C.computeStats(s),p=C.fleetProfile(S,s.name,s),Vf=C.partVolume(s.parts[1]),content=Vf*(22.59-.25);
+ near(S.tankContentT,content,content*1e-9,'the contents: the part density less the tank itself (0.25 t/m³)');near(p.tankContentKg,content*1000,content*1e-6);
  near(C.hullBulk(p),(p.propulsion.massKg-p.tankContentKg)/1000*.004,1e-9,'the hull\'s bulk is counted without the contents');
  const big=mk(20),B=C.computeStats(big),dV=C.partVolume(big.parts[1])-Vf;assert.ok(dV>0);
  // a larger tank: the mass rises by the contents' density; hp rises only by the tank itself less the hull material it displaces (bounded by the old 0.25 t/m³ rule)
@@ -230,7 +236,7 @@ test('the cylinders are recomputed when the hull or the gun\'s mount fields chan
 });
 // 2026-12-05 (user's answers to the three open points: 「1入れない」「2運ぶ」「3球体砲は区画を作らない(減り込み前提のため)」).
 test('the heat capacity leaves out what the tanks hold',()=>{
- const mk=d=>{const s=C.newShip({L:400,W:120,H:60},'Tank');s.parts=[{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[120,30,0],d,length:d},{id:3,k:'laserGas',c:[80,30,0],d:4,length:4}];s.fits=[];s.nextId=100;return s;};
+ const mk=d=>{const s=C.newShip({L:400,W:120,H:60},'Tank');s.parts=[{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[120,30,0],d,length:d}];s.fits=[];s.nextId=100;return s;};/* 2026-12-08 #82: without the retired laser-gas device; what a storage zone holds is weighed in tests/storage-contents-2026-12-08.cjs */
  const s=mk(10),S=C.computeStats(s),p=C.fleetProfile(S,s.name,s);assert.ok(S.tankContentT>100);
  near(S.heat.massKg,(S.mass-S.tankContentT)*1000,1e-9,'the design screen');near(S.heat.capacityJ,(S.mass-S.tankContentT)*1000*C.HEAT.qAllowJPerKg,1e-9);
  near(C.shipHeatMassKg({p}),p.propulsion.massKg-p.tankContentKg,1e-9,'the battle');near(C.shipHeatCapacity({p}),(p.propulsion.massKg-p.tankContentKg)*C.HEAT.qAllowJPerKg,1e-9);
@@ -249,8 +255,8 @@ test('a ball turret takes no room inside the ship, whatever its volley',()=>{
  assert.equal(C.gunRoomless({k:'monCal80',trenchAggregate:true,aggregateCount:4}),false);
 });
 test('the supply line carries laser gas: a ship short of gas asks for its weight and is refilled',()=>{
- const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10},{id:3,k:'laserGas',c:[100,30,0],d:2,room:[2,2,2]}]);
- const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);
+ const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10}]);
+ const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);loadGas(C,s,8);
  const p=C.fleetProfile(C.computeStats(s),s.name,s),g=p.systems.laserGasSeconds,rate=C.laserGasRateTTs(p);assert.ok(g>0&&rate>0);
  const w=R.createWorld({region:'kuat',seed:3,sensors:false,designs:[{key:'own',name:'Own',p:plain(p),info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:plain(p),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
  const u=[...w.units.values()][0];

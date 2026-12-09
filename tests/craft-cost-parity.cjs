@@ -121,7 +121,9 @@ test('every table-only stock aircraft declares estimated systems instead of gain
   for (const [type, craft] of Object.entries(R.CRAFT)) {
     if (craft.design || R.craftPrice(type).source !== 'estimate') continue;
     assert.equal(craft.systemsSource, 'estimate', type);assert.ok(craft.systems?.managed, type);
-    if (craft.crew > 0) assert.ok(Number.isFinite(craft.systems.lifeSupportHours) && craft.systems.lifeSupportHours > 0, type+' life support');
+    // 2026-12-08 #82 expectation changed (user「艦載機は座席に含まれ制限がないが、貯蔵区画の物資による制限はある」「生命維持装置は…廃止」): a craft whose crew all sit
+    // in its seats and that carries no crew supplies has no life-support limit (null); was a finite time from its life-support device. The laser gas stays finite.
+    if (craft.crew > 0) assert.ok(craft.systems.lifeSupportHours === null || craft.systems.lifeSupportHours > 0, type+' life support');
     if ((craft.aa||0) > 0 || (craft.gun??craft.strike??0) > 0) assert.ok(Number.isFinite(craft.systems.laserGasSeconds) && craft.systems.laserGasSeconds > 0, type+' laser gas');
   }
 });

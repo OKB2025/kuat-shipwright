@@ -114,8 +114,10 @@ test('a saved tree of any shape is read as no more than ZONE_MAX_LEAVES zones',(
 });
 // 2026-12-05 physics re-review: a fighter with less than 100 m³ of free interior has no crew zone to live in, so it still
 // needs a life-support part (or suits), as before phase C.
-test('a small craft with less than 100 m³ free is still short of life support without the part',()=>{
+test('a small craft with less than 100 m³ free: its seat carries the life support (was: short without the part)',()=>{
  const s=C.newShip({L:9,W:3,H:2.4,sec:'rect',plan:'rect'},'Phase C fighter');s.parts=[{id:1,k:'cockpit',d:.97,room:[1.1,.7,1.2],c:[5,1.2,0],seats:1},{id:2,k:'gen',c:[2.5,1.2,0],d:1}];s.nextId=3;
- const S=C.computeStats(s);assert.ok(S.interiorVolume<100,'free interior '+S.interiorVolume);assert.equal(S.craftSystems.lifeSupportCapacity,0);
- assert.ok(S.warnings.some(w=>/生命維持の対応人数が不足/.test(w.text)));
+ // 2026-12-08 #82 expectation changed (user「生命維持装置は要員区画や乗員区画に含まれるとして廃止」「艦載機は座席に含まれ制限がない」): the seat carries its
+ // occupant's life support, so this fighter is no longer short (was: capacity 0 and the warning「生命維持の対応人数が不足」); its time is not limited (null).
+ const S=C.computeStats(s);assert.ok(S.interiorVolume<100,'free interior '+S.interiorVolume);assert.equal(S.craftSystems.lifeSupportCapacity,1);assert.equal(S.craftSystems.lifeSupportHours,null);
+ assert.equal(S.warnings.some(w=>/生命維持の対応人数|乗員物資/.test(w.text)),false);
 });

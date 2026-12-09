@@ -4,26 +4,29 @@ for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/c
 const C=vm.runInContext('Core',c),plain=x=>JSON.parse(JSON.stringify(x));
 function fixture(){const s=C.newShip({L:20,W:12,H:8},'Systems design');s.parts=[{id:1,k:'cockpit',c:[10,3,0],d:1,seats:1,room:[1.1,.7,1.2]},{id:2,k:'gen',c:[16,3,0],d:3}];s.nextId=3;return s;}
 function basicStats(s){return {mass:100,power:1e25,draw:{hotel:1e20,ray:0},crew:1,seats:1,accuracy:1,info:{},warnings:[],jumpOK:true,canLand:true};}
+// 2026-12-08 #81 (user「旧姿勢制御スラスターは廃止パーツに移行」「面の面積でスラスタの能力を決める」): attitude control comes from thrusters laid on a
+// face; the tests that fitted the attitude thruster part (0.2 m³ = 200 t) now lay a 1 m × 1 m thruster on the hull's top (1 m² open = 500 t).
+function thruster(s){const top=C.rayEnv(s,[s.hull.L/2,1e4,0],[0,-1,0],{});assert.ok(top,'the hull top');return C.placePart(s,'thruster',[top.p[0],top.p[1]+C.THRUSTER.height/2,top.p[2]],[1,1,C.THRUSTER.height],{surfaceNormal:[0,1,0],allowOverlap:true});}
 function add(s,k,v){const d=Math.cbrt(v);s.parts.push({id:s.nextId++,k,c:[3+s.parts.length*.6,3,1.8],d,room:[d,d,d]});}
 test('explicit equipment uses the shared capacity coefficients and cannot stack targeting bonuses',()=>{
- const s=fixture();for(const [k,v]of [['lifeSupport',.05],['ejectSeat',.021],['navComputer',.01],['targetComputer',.02],['maneuver',.2],['landingGear',.5],['laserGas',.02]])add(s,k,v);
+ const s=fixture();/* 2026-12-08 #82 (user「生命維持装置は…廃止」「座席に含まれ制限がない」「レーザーガスを貯蔵区画に統合」): the life-support device (.05 m³) and the laser-gas device (.02 m³) are no longer fitted; was lifeSupportHours 12 from the device, now null (a seated crew with no supplies has no limit of its own) */for(const [k,v]of [['ejectSeat',.021],['navComputer',.01],['targetComputer',.02],['landingGear',.5]])add(s,k,v);thruster(s);
  const st=basicStats(s);C.craftSystemsStats(s,st);const a=st.craftSystems;
- assert.ok(a.managed);assert.equal(a.lifeSupportCapacity,1);assert.ok(Math.abs(a.lifeSupportHours-12)<.001);assert.equal(a.ejectionSeats,1);assert.equal(a.navReady,true);assert.equal(a.maneuverRatio,1);assert.equal(a.landingReady,true);
+ assert.ok(a.managed);assert.equal(a.lifeSupportCapacity,1);assert.equal(a.lifeSupportHours,null);assert.equal(a.ejectionSeats,1);assert.equal(a.navReady,true);assert.equal(a.maneuverRatio,1);assert.equal(a.landingReady,true);
  add(s,'targetComputer',10);C.craftSystemsStats(s,st);assert.equal(st.craftSystems.fireK,1);assert.equal(st.accuracy,1);
 });
 // 2026-12-05 parts consolidation, decision 12 (「大型艦と小型機の区別をなくす。部品も計算規則も一本化する」, P-10 by the proposal): every design
 // takes the systems check, a legacy save and a capital ship too; they were exempt (managed false) before. The two tests below now say so.
 test('legacy saves take the systems check too (decision 12) and a managed design stays managed after equipment removal',()=>{
  const s=fixture(),old=C.serialize(s);delete old.systemsVersion;const legacy=C.deserialize(old),st=basicStats(legacy);C.craftSystemsStats(legacy,st);assert.equal(st.craftSystems.managed,true);assert.equal(st.craftSystems.laserGasSeconds,null,'no gun, so no gas figure');
- add(s,'lifeSupport',.05);s.parts=s.parts.filter(p=>p.k!=='lifeSupport');const loaded=C.deserialize(C.serialize(s)),next=basicStats(loaded);C.craftSystemsStats(loaded,next);assert.equal(next.craftSystems.managed,true);assert.equal(next.craftSystems.lifeSupportHours,0);
+ add(s,'ejectSeat',.05);s.parts=s.parts.filter(p=>p.k!=='ejectSeat');/* 2026-12-08 #82: the fitted-then-removed device was the retired life support; lifeSupportHours was 0, now null (seated, no supplies) */const loaded=C.deserialize(C.serialize(s)),next=basicStats(loaded);C.craftSystemsStats(loaded,next);assert.equal(next.craftSystems.managed,true);assert.equal(next.craftSystems.lifeSupportHours,null);
 });
 test('capital ships take the same systems check as craft (decision 12): no attitude control turns slowly until it is fitted',()=>{
  const s=C.newShip({L:1200,W:400,H:200},'Capital'),st=basicStats(s);C.craftSystemsStats(s,st);assert.equal(st.craftSystems.managed,true);assert.equal(st.craftSystems.turnK,.2);assert.equal(st.accuracy,1);assert.equal(st.jumpOK,true);
- assert.ok(st.warnings.some(w=>/生命維持の対応人数が不足/.test(w.text||w)),'life support is required on a ship too (decision 10)');
- add(s,'maneuver',.2);C.craftSystemsStats(s,st);assert.equal(st.craftSystems.managed,true);assert.equal(st.craftSystems.turnK,1,'0.2 m³ of attitude control carries 200 t, over the fixture mass of 100 t');
+ /* 2026-12-08 #82: was the life-support capacity warning (decision 10); a crew not in seats is now asked for crew supplies */assert.ok(st.warnings.some(w=>/乗員物資を積んでいません/.test(w.text||w)),'crew supplies are asked of a ship whose crew is not seated');assert.equal(st.craftSystems.lifeSupportHours,0);
+ thruster(s);C.craftSystemsStats(s,st);assert.equal(st.craftSystems.managed,true);assert.equal(st.craftSystems.maneuverSupport,C.THRUSTER.supportTPerM2,'1 m² open');assert.equal(st.craftSystems.turnK,1,'1 m² of open thruster face carries 500 t, over the fixture mass of 100 t');
 });
 test('TIE suit operation and unmanned craft stay distinct from cabin life support',()=>{
- const s=fixture();s.parts[0].suit=true;const copy=C.deserialize(C.serialize(s));assert.equal(copy.parts[0].suit,true);let st=basicStats(copy);C.craftSystemsStats(copy,st);assert.equal(st.craftSystems.suitSeats,1);assert.equal(st.craftSystems.lifeSupportHours,4);
+ const s=fixture();s.parts[0].suit=true;const copy=C.deserialize(C.serialize(s));assert.equal(copy.parts[0].suit,true);let st=basicStats(copy);C.craftSystemsStats(copy,st);assert.equal(st.craftSystems.suitSeats,1);assert.equal(st.craftSystems.lifeSupportHours,null)/* 2026-12-08 #82: was 4 (suit hours); the suit flag is kept in the save and limits nothing */;
  copy.parts=copy.parts.filter(p=>p.k!=='cockpit');copy.parts.push({id:8,k:'droidbrain',c:[12,3,0],d:.5});st={...basicStats(copy),crew:0,seats:0};C.craftSystemsStats(copy,st);assert.equal(st.craftSystems.crew,0);assert.equal(st.craftSystems.lifeSupportHours,null);
 });
 test('equipment warnings link to a real part or a valid catalogue item in the editor',()=>{
