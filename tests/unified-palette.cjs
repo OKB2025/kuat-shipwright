@@ -43,7 +43,7 @@ test('all hull classes offer the same weapons, placeable parts, command rooms an
   for(const k of ['refISD','refISDh','refIon','refIonH','casemate40'])assert.equal(weapons.includes(k),false,k+' is migration input only');
   assert.deepEqual(plain(run('layoutGroups().find(g=>g[0]==="command")')),['command','指揮・艦橋']);
   run('openCommandMenu("body");craftPaletteGuard();');assert.equal(run('st.tab'),'bridge');assert.equal(run('st.bridgeMode'),'body');
-  run('openCommandMenu("windows");craftPaletteGuard();');assert.equal(run('st.tab'),'bridge');assert.equal(run('st.bridgeMode'),'windows');
+  run('openCommandMenu("windows");craftPaletteGuard();');assert.equal(run('st.tab'),'bridge');assert.equal(run('st.bridgeMode'),'body');/* 2026-12-09 #88 (user「小型艦橋、塔型艦橋、大型司令部も廃止」): was 'windows' (the row of the three bridge fits); that row is gone, so asking for it opens the bridge bodies */
   run('openCommandMenu("rooms");craftPaletteGuard();');assert.equal(run('st.tab'),'mod');assert.equal(run('st.group'),'command');assert.equal(run('C.PARTS[st.part].group'),'command');
   if(small){context.smallOffered=offered;context.smallWeapons=weapons.slice().sort();}
   else{assert.deepEqual(offered,plain(context.smallOffered));/* 2026-11-23 expectation changed: craft launch tubes are back (user: 「発射管を復活」), so the concussion-missile tube is offered to craft as well (v24 had it a ship fitting only) */assert.deepEqual(weapons.slice().sort(),plain(context.smallWeapons));assert.equal(plain(context.smallWeapons).includes('cmsl'),true);}
