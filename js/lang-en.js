@@ -3,6 +3,11 @@
 "use strict";
 root.KS_EN={
  "terms": {
+  "フラップドア": "Flap Door",
+  "左右開き": "Parts Sideways",
+  "上下開き": "Parts Up and Down",
+  "扉の開き": "Door Opening",
+  "装甲扉": "Armored Door",
  // 2026-12-08 #81 face thrusters
  "スラスターの大きさ": "Thruster size",
  "外に出ている面を計算しています。": "Working out the open face.",
@@ -7240,6 +7245,14 @@ root.KS_EN={
   "航空区画を船体・外装の表面まで広げ、接触した面の方式を選びます。切り取った凹みの天井や壁に接した面も開口できます。開口は区画の位置と大きさに追従します。": "Extend the aviation compartment to the hull or outer surface and choose an opening type for each contacting face. Faces touching the ceiling or walls of a recess can also open. Openings follow the compartment's position and dimensions.",
   "{5} {6}の開口方式": "{5} {6} Opening Type",
   "装甲スライド扉を併設": "Add Armored Sliding Doors",
+  "装甲扉": "Armored Door",
+  "扉なし": "No Door",
+  "左右開き": "Parts Sideways",
+  "上下開き": "Parts Up and Down",
+  "フラップドア（直接降下用）": "Flap Door (for Direct Descent)",
+  "装甲扉の種類": "Armored Door Type",
+  "扉の開き": "Door Opening",
+  "この艦は自分で降下しますが、車両を降ろすフラップドアがありません。直接降下して車両を降ろす艦・舟艇は、運用甲板の発艦口にフラップドアが必要です。": "This vessel goes down itself but has no flap door to put vehicles down. A ship or craft that descends directly and unloads vehicles needs a flap door on an operations-deck opening.",
   "接触面積": "Contact Area",
   "未接触 ·": "No Contact ·",
   "の設定を保持。表面に再び接触すると開口が戻ります。": " setting retained. The opening returns when the compartment touches the surface again.",
