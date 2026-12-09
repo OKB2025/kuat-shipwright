@@ -9,7 +9,7 @@ function put(s,part){const r=C.preparePlacementDraft(s,part,{mode:'direct',hostI
 test('a reactor crossing its host surface is refused with a traced reason and is named in the output warning',()=>{
  const s=fixture(),q=put(s,{id:2,k:'gen',c:[150,30,0],d:40});
  assert.equal(q.placement.repairReason,'fixed-outside');const rec=C.placementFailureRecord(q);assert.ok(rec);
- assert.equal(rec.detail.reason,'host-boundary');assert.equal(rec.detail.hostId,1);assert.match(rec.error,/配置先の外面をまたいでいます（配置先 #1）/);
+ assert.equal(rec.detail.reason,'host-boundary');assert.equal(rec.detail.hostId,1);assert.match(rec.error,/配置先の外面をまたいでいます（配置先 #1、位置 x 150・y 30・z 0 付近：構造物 #1 の外面）//* 2026-12-09 #96: the notice now ends with the place and the structure (it ended at「配置先 #1）」); the reason and the host are as before */);
  assert.ok(!C.publicJSON(s).includes('_placementFailure'),'the record is not saved');
  const S=C.computeStats(s);assert.deepEqual(Array.from(S.invalidReactorIds),[2]);assert.ok(S.warnings.some(w=>/反応炉 #2 は配置が無効/.test(w.text)));
 });

@@ -4077,6 +4077,14 @@ root.KS_EN={
   "陣形エディターで編集": "Edit in Formation Editor"
  },
  "messages": {
+  "{0}：固定機器の実寸が船内に収まらないか、他の設備と干渉しています：配置先の外面をまたいでいます（配置先 {1}）": "{0}: the fixed equipment passes through the outer surface of its host (host: {1})",
+  "{0}：固定機器の実寸が船内に収まらないか、他の設備と干渉しています：配置先の外面をまたいでいます（配置先 {1}、位置 x {2}・y {3}・z {4} 付近：{5} の境目）": "{0}: the fixed equipment passes through the outer surface of its host (host: {1}; near x {2}, y {3}, z {4}, where these meet: {5})",
+  "{0}：固定機器の実寸が船内に収まらないか、他の設備と干渉しています：配置先の外面をまたいでいます（配置先 {1}、位置 x {2}・y {3}・z {4} 付近：{5} の外面）": "{0}: the fixed equipment passes through the outer surface of its host (host: {1}; near x {2}, y {3}, z {4}, at the outer surface of {5})",
+  "{0}：固定機器の実寸が船内に収まらないか、他の設備と干渉しています：配置先の外面をまたいでいます（配置先 {1}、位置 x {2}・y {3}・z {4} 付近）": "{0}: the fixed equipment passes through the outer surface of its host (host: {1}; near x {2}, y {3}, z {4})",
+  "固定機器の実寸が船内に収まらないか、他の設備と干渉しています：配置先の外面をまたいでいます（配置先 {0}）": "The fixed equipment passes through the outer surface of its host (host: {0})",
+  "固定機器の実寸が船内に収まらないか、他の設備と干渉しています：配置先の外面をまたいでいます（配置先 {0}、位置 x {1}・y {2}・z {3} 付近：{4} の境目）": "The fixed equipment passes through the outer surface of its host (host: {0}; near x {1}, y {2}, z {3}, where these meet: {4})",
+  "固定機器の実寸が船内に収まらないか、他の設備と干渉しています：配置先の外面をまたいでいます（配置先 {0}、位置 x {1}・y {2}・z {3} 付近：{4} の外面）": "The fixed equipment passes through the outer surface of its host (host: {0}; near x {1}, y {2}, z {3}, at the outer surface of {4})",
+  "固定機器の実寸が船内に収まらないか、他の設備と干渉しています：配置先の外面をまたいでいます（配置先 {0}、位置 x {1}・y {2}・z {3} 付近）": "The fixed equipment passes through the outer surface of its host (host: {0}; near x {1}, y {2}, z {3})",
  // 2026-12-08 #81 / #82: sentences with figures (patterns are read from "messages" only)
  "高さ {0} の板を、タップした面に沿わせて置きます。外に出ている面 1 m² あたり {1} t の機体を旋回させます。": "A panel {0} high is laid along the face you tap. Each square metre of open face turns {1} t of ship.",
  "高さは {0} で固定です。外に出ている面 {1} / {2} m²（旋回させられる質量 {3} t）。": "The height is fixed at {0}. Open face {1} / {2} m² (turns {3} t).",
