@@ -7,13 +7,15 @@ const near=(a,b,rel=1e-6,msg='')=>assert.ok(Math.abs(a-b)<=rel*Math.max(Math.abs
 let made=null;
 function design(){
  if(made)return made;/* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const ship=require('./helpers/user-dreadnought.cjs').ship(C);
- const S0=C.computeStats(ship),V=200,d=Math.cbrt(V),id=Math.max(...ship.parts.map(p=>p.id),...ship.fits.map(f=>f.id))+1,B=C.partAABB(ship.parts.find(p=>p.k==='struct'));let S=null;
- out:for(let ix=1;ix<20;ix++)for(const fy of [.5,.35,.65])for(const z of [0,d,-d]){ship.parts.push({id,k:'maneuver',c:[B[0]+(B[3]-B[0])*ix/20,B[1]+(B[4]-B[1])*fy,z],d,room:[d,d,d]});S=C.computeStats(ship);if(S.draw.attitude>0&&!S.info[id]?.overlap)break out;ship.parts.pop();S=null;}
+ // 2026-12-08 #81 (user「旧姿勢制御スラスターは廃止パーツに移行」): the retired attitude-thruster part draws nothing now, so the fixture lays a
+ // face thruster of the same 200 m³ (20 × 20 × 0.5 m) on the hull's back instead. What is tested (the draw only while turning) is unchanged.
+ const S0=C.computeStats(ship),H=C.THRUSTER.height,V=20*20*H,B=C.partAABB(ship.parts.find(p=>p.k==='struct'));let S=null,id=null;
+ out:for(let ix=1;ix<20;ix++){const x=B[0]+(B[3]-B[0])*ix/20,top=C.rayEnv(ship,[x,B[4]+1e4,0],[0,-1,0],{});if(!top?.p)continue;const t=C.placePart(ship,'thruster',[x,top.p[1]+H/2,0],[20,20,H],{surfaceNormal:[0,1,0],allowOverlap:true});if(!t)continue;id=t.id;S=C.computeStats(ship);if(S.draw.attitude>0&&!S.info[id]?.overlap)break out;ship.parts.splice(ship.parts.indexOf(t),1);S=null;}
  assert.ok(S,'a free place for the thruster part');return made={ship,S,S0,V,profile:C.fleetProfile(S,'nebulonb',ship)};
 }
 const unit=(id,team=0)=>C.fleetUnit(id,'nebulonb',design().profile,team);
 test('the design figure lists the thrusters\' draw inside the hotel load (the turning case)',()=>{
- const {S,S0,V}=design();near(S.draw.attitude,V*C.CRAFT_SYSTEMS.power.maneuver,1e-5,'attitude draw');assert.equal(S0.draw.attitude,0);
+ const {S,S0,V}=design();near(S.draw.attitude,V*C.CRAFT_SYSTEMS.power.thruster,1e-5,'attitude draw');assert.equal(S0.draw.attitude,0);
  assert.ok(S.draw.systems>=S.draw.attitude&&S.draw.hotel>=S.draw.systems,'attitude is part of systems, systems part of hotel');
  near(design().profile.grid.attitude,S.draw.attitude,1e-12,'the fleet profile carries it');
 });

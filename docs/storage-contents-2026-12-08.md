@@ -67,11 +67,18 @@
 
 - `FLEET_PROFILE_VERSION` 65。艦隊の性能表は作り直しになる。
 - 既存の設計は、貯蔵区画に中身を割り当てるまでレーザーガスが 0（砲が撃てない）で、乗員物資も 0。設計画面に警告が出る。
-- 表の機体の値段は、生命維持装置の分だけ下がる（例：TIE/ln 61,368 → 57,900、いずれも見積もり）。
+- 表の機体の値段は下がる（例：TIE/ln 61,368 → 55,588、いずれも見積もり）。3 つの変更が合わさった結果：生命維持装置が無くなった／姿勢制御が旧部品（費用の係数 4）からスラスター（1.2）になった／ガスの装置（4）が貯蔵室になった。
+- 乗員が座席に収まらない艦で乗員物資が 0 のとき、戦略マップでは物資切れとして始まり、3 日で乗員を失う（補給線・工廠で補給しても満載が 0 なので戻らない）。客室に乗員を乗せた艦載機は、物資が無いと出撃直後に帰還する。旧「生命維持装置」「レーザーガス供給装置」の容量は貯蔵区画へ自動では移さない（ユーザー 2026-12-08「旧作例は一切気にしないで」）。
+- 座席だけの機体は、物資 0 なら制限なし、物資を積むとその分が上限になる（積むと短くなる）。「座席に含まれ制限がないが、貯蔵区画の物資による制限はある」の読みで、主担当の判断。
+- 表の機体（設計図の無い機種）は、乗員と同じ数の座席を持つ扱いなので、輸送機を含む全機種が物資による時間制限なしになる（従来は 8.4 時間）。
+- 貯蔵区画でなくなった区画（種類を変えた・仕切りを外して消えた）の中身は、その場で消える。区画の番号は使い回されるため、残しておくと後からできた同じ番号の区画に付いてしまう（保存形式の追加確認 F-1 で見つかり修正）。構造物ごとの区画の中身は、その構造物が貯蔵指定のまま残っている限り残る（未配置・外装扱いの構造物には中身を設定できず、ファイル保存でも書き出さない。追加確認の指摘どおり、通常の操作でその状態に中身が付く経路は見つかっていない）。仕切りを入れて割った場合、中身の割合は元の番号を持つ側に残り、もう片方は空になる。
+- 予備弾は種類を分けず 1 発 1.5 t・3 m³。どの発射機にも 1 発ずつ戻す（補給線の扱いと同じ）。
 - 小型機の時間制限（生命維持の残り時間で帰還）は、物資を積んだ機体だけに掛かる。
 
 ## テスト
 
-- `tests/storage-contents-2026-12-08.cjs`（新規 8 件）
-- 期待値を変えたテスト（理由は各ファイルのコメント）：`tests/craft-systems-core.cjs`、`tests/parts-consolidation-2026-12-05.cjs`、`tests/trial-craft-systems.cjs`
+- `tests/storage-contents-2026-12-08.cjs`（新規 10 件）
+- 期待値を変えたテスト（理由は各ファイルのコメント）：`tests/craft-systems-core.cjs`、`tests/parts-consolidation-2026-12-05.cjs`、`tests/trial-craft-systems.cjs`、`tests/craft-cost-parity.cjs`、`tests/craft-systems-ui.cjs`、`tests/craft-systems-localization.cjs`、`tests/design-placement-catalog-ui.cjs`、`tests/parts-consolidation-phase-c.cjs`、`tests/trench-armament-combat.cjs`（部品数）
+- 「使っても質量は変わらない」に合わせて変えたテスト：`tests/mass-calibrated-propulsion.cjs`、`tests/terminal-speed-calibration.cjs`、`tests/reference-sublight-speeds.cjs`（弾を撃っても軽くならない。搭載数を変えると質量が変わる）
+- ガスの装置を貯蔵区画のガスに置き換えた試験用の艦（期待値は同じ）：`tests/combat-point-defense-targeting.cjs`、`tests/missile-single-release.cjs`、`tests/pd-facing-fire-table-2026-12-07.cjs`、`tests/point-defense-own-aim-2026-12-07.cjs`、`tests/point-defense-toggle.cjs`、`tests/point-defense-toggle-aircraft.cjs`、`tests/trench-armament-combat.cjs`。`tests/map-pd-rounds.cjs` は乗員物資を積んだ（無いと 1 刻みのあいだに乗員が減り、期待値とずれる）。
 - 試験用の補助：`tests/helpers/store-gas.cjs`（貯蔵区画を作ってガスなどを積む）

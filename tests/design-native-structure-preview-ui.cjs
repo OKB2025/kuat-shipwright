@@ -5,7 +5,7 @@ function draft(mode,hit,side){
  const ship=C.newShip({L:1600,W:1183.6,H:268,assembly:true},'Native structure preview'),context=vm.createContext({C,ship,hit,
   st:{part:'struct',structSize:[180,110,60],structForm:'trap',structTaper:.25,structAngles:[0,0,0,0],structYaw:0,structPitch:0,structRoll:0,alignment:'none',surfaceMode:'horizontal'},
   designUI:{mode,contactSide:side},designPlacementActive:()=>true,designCapability:p=>C.placementCapability(p),activeEquipment:()=>null,activeTemplate:()=>null,isSponsonPlacement:()=>false,isAeroKind:()=>false});
- for(const name of ['designStructureCutPreview','unalignedPartPreview','partPreview'])vm.runInContext(fn(name),context);
+ for(const name of ['newShapeSize'/* 2026-12-08 #81: partPreview reads the size through this helper (a thruster keeps its own size); harness only, no expectation changed */,'designStructureCutPreview','unalignedPartPreview','partPreview'])vm.runInContext(fn(name),context);
  return {ship,part:vm.runInContext('partPreview(hit)',context)};
 }
 const p=[699.6640014648436,217.79897259080803,-11.240281189640882],n=[.07002539854871913,.9793948653727103,-.1894258198864763];

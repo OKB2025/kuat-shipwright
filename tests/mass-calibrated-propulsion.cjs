@@ -40,10 +40,11 @@ test('common resistance survives payload rebinding and quarter throttle decelera
 });
 test('funded speed planning is cached until a squad payload really changes',()=>{
  const profile=C.referenceSpeedProfile(snapshot(),'custom-cached-plan'),key='mass_cache_test';R.CRAFT[key]={name:key,design:true,mass:M/1000,speed:profile.maxSpeed,powerProfile:profile};
- const squad={id:'cached-squad',craft:key,pos:[0,0,0],h:[1,0,0],vel:[0,0,0],n:1,ammo:[1],ldg:[{mass:1}]};
+ const squad={id:'cached-squad',craft:key,pos:[0,0,0],h:[1,0,0],vel:[0,0,0],n:1,ammo:[1],ldg:[{mass:1,n:1}]};
+ // 2026-12-08 expectation changed (user「質量に関しては燃料も弾も物資も使っても変わらない形にして」): a squadron's mass is its craft with the loadout as loaded (ldg[].n rounds a station); firing the rounds (s.ammo) no longer lightens it. The mass still follows the loadout, so the cases below change the loadout where they changed the rounds left.
  try{
   R.squadPropulsion(squad,1,.01);const loaded=squad.drive.p,first=C.healthyMotionPlan(loaded);assert.equal(C.healthyMotionPlan(loaded),first);R.squadPropulsion(squad,.25,.01);assert.equal(squad.drive.p,loaded);assert.equal(C.healthyMotionPlan(squad.drive.p),first,'throttle does not rebuild healthy planning');
-  squad.ammo[0]=0;R.squadPropulsion(squad,1,.01);const unloaded=squad.drive.p,next=C.healthyMotionPlan(unloaded);assert.notEqual(unloaded,loaded);assert.notEqual(next,first);assert.ok(next.accelerationMps2>first.accelerationMps2);R.squadPropulsion(squad,1,.01);assert.equal(squad.drive.p,unloaded);assert.equal(C.healthyMotionPlan(squad.drive.p),next);
+  squad.ammo[0]=0;R.squadPropulsion(squad,1,.01);assert.equal(squad.drive.p,loaded,'spent rounds change nothing');squad.ldg[0].n=0;R.squadPropulsion(squad,1,.01);const unloaded=squad.drive.p,next=C.healthyMotionPlan(unloaded);assert.notEqual(unloaded,loaded);assert.notEqual(next,first);assert.ok(next.accelerationMps2>first.accelerationMps2);R.squadPropulsion(squad,1,.01);assert.equal(squad.drive.p,unloaded);assert.equal(C.healthyMotionPlan(squad.drive.p),next);
  }finally{delete R.CRAFT[key];}
 });
 test('normalized source increases invalidate planning without converting a nominal limit into a cap',()=>{

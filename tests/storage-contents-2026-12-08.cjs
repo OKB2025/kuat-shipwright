@@ -79,3 +79,38 @@ test('the mass does not change as rounds are used: a squadron flies with its loa
  R.CRAFT.storeTestCraft={mass:10,ordMass:1};try{const s={craft:'storeTestCraft',ldg:[{n:4,mass:.5}],ammo:[4]};
   R.squadMassK(s);const k0=s.spK;near(k0,Math.pow(11/12,.34));s.ammo=[0];R.squadMassK(s);assert.equal(s.spK,k0,'the rounds used do not lighten it');}finally{delete R.CRAFT.storeTestCraft;}
 });
+
+// Save-format review 2026-12-08 (F-1): a zone's contents went on under its number after the zone was gone, and a later zone that got the same
+// number took them over. They go with the zone now.
+test('what a zone held does not pass to a later zone of the same number (merge, kind change, undo snapshot, reload)',()=>{
+ // B: split, fill, back to an empty zone, merge (the partition is gone), split again
+ {const s=C.newShip({L:400,W:120,H:60},'Reuse');const z=C.zoneSplit(s,1,0,200),id=z.ids[1];C.zoneSetKind(s,id,'storage');assert.equal(C.zoneSetContents(s,id,{gas:0,rounds:0,supply:.4}).ok,true);
+  C.zoneSetKind(s,id,'empty');assert.equal(s.zoneContents,undefined,'gone with the storage kind');C.zoneMerge(s,z.split??C.zoneState(s).splits?.[0]?.id??3);
+  const z2=C.zoneSplit(s,C.zoneState(s).leaves[0].id,0,200);C.zoneSetKind(s,z2.ids[1],'storage');assert.deepEqual(plain(C.zoneContents(s,z2.ids[1])),{gas:0,rounds:0,supply:0,free:1});}
+ // A: a storage zone with contents is merged away; an undo snapshot (the public fields as JSON) of a later state is restored; a new zone takes the number
+ {const s=C.newShip({L:400,W:120,H:60},'Reuse');const z=C.zoneSplit(s,1,0,200),y=C.zoneSplit(s,z.ids[1],0,300),id=y.ids[1];C.zoneSetKind(s,id,'storage');C.zoneSetContents(s,id,{gas:.5,rounds:0,supply:0});
+  const before=Object.keys(s.zoneContents);assert.deepEqual(before,[String(id)]);const split=C.zoneState(s).splits?.find(q=>q.ids?.includes(id))?.id;
+  // merging the split that made it: whichever leaf keeps the place, a leaf that is gone leaves nothing behind
+  const tree=plain(s.zones),find=(n,par)=>n.a?(n.b.id===id||n.a.id===id?n.id:find(n.a)||find(n.b)):null,sid=find(tree.root);assert.ok(sid,'the split above the zone');C.zoneMerge(s,sid);
+  const left=new Set(C.zoneState(s).leaves.filter(l=>l.kind==='storage').map(l=>l.id));for(const k of Object.keys(s.zoneContents||{}))assert.ok(left.has(+k),'contents only for storage zones that are there: '+k);
+  const o=C.deserialize(plain({...plain(C.serialize(s)),zoneContents:{[id]:{gas:.5,rounds:0,supply:0},999:{gas:.2,rounds:0,supply:0}}}));const live=new Set(C.zoneState(o).leaves.filter(l=>l.kind==='storage').map(l=>l.id));
+  for(const k of Object.keys(o.zoneContents||{}))assert.ok(live.has(+k),'a reload keeps no contents for a zone that is not a storage zone: '+k);}
+ // a structure's own zone keeps its contents while the structure is there
+ {const s=mk(),p=C.placePart(s,'struct',[200,70,0],[60,40,20],{form:'box',allowOverlap:true});p.zoneFill='storage';const key=50000000+p.id;assert.ok(C.storageZoneIds(s).has(key));assert.equal(C.zoneSetContents(s,key,{gas:.3,rounds:0,supply:0}).ok,true);
+  const z=C.zoneSplit(s,C.zoneState(s).leaves[0].id,0,100);C.zoneSetKind(s,z.ids[0],'storage');C.zoneSetKind(s,z.ids[0],'empty');near(C.zoneContents(s,key).gas,.3);const o=C.deserialize(plain(C.serialize(s)));near(C.zoneContents(o,key).gas,.3);}
+});
+// regression review 2026-12-09: the same for a structure's own zone — its number comes back when the structure with the highest id is deleted and the design is restored
+test('what a deleted structure held does not pass to a new structure of the same id; a structure set to another kind loses it',()=>{
+ const s=mk(),p=C.placePart(s,'struct',[200,70,0],[60,40,20],{form:'box',allowOverlap:true}),key=50000000+p.id;p.zoneFill='storage';C.zoneSetContents(s,key,{gas:.3,rounds:0,supply:0});
+ s.parts.splice(s.parts.indexOf(p),1);const raw=plain({...plain(C.serialize(s)),zoneContents:{[key]:{gas:.3,rounds:0,supply:0}}})/* an undo snapshot holds the fields as they are */,o=C.deserialize(raw);
+ assert.equal(o.zoneContents,undefined,'not read for a structure that is not there');const q=C.placePart(o,'struct',[200,70,0],[60,40,20],{form:'box',allowOverlap:true});q.zoneFill='storage';
+ assert.deepEqual(plain(C.zoneContents(o,50000000+q.id)),{gas:0,rounds:0,supply:0,free:1});
+ const t=mk(),r=C.placePart(t,'struct',[200,70,0],[60,40,20],{form:'box',allowOverlap:true}),k2=50000000+r.id;r.zoneFill='storage';C.zoneSetContents(t,k2,{gas:.3,rounds:0,supply:0});r.zoneFill='crew';C.pruneZoneContents(t);r.zoneFill='storage';
+ assert.deepEqual(plain(C.zoneContents(t,k2)),{gas:0,rounds:0,supply:0,free:1});
+});
+// physics review 2026-12-08: the figures of a saved and reloaded design (what the Worker works on) are those of the design itself
+test('a saved and reloaded design gives the same stores, mass, gas time and supply days',()=>{
+ const s=mk();gun(s);loadGas(C,s,2000);loadStore(C,s,'supply',500);loadStore(C,s,'rounds',300);const A=C.computeStats(s),B=C.computeStats(C.deserialize(plain(C.serialize(s))));
+ for(const k of ['gasM3','roundsM3','supplyM3','massT','spareRounds','supplyPersonDays'])near(B.stores[k],A.stores[k],1e-12,k);near(B.mass,A.mass,1e-12);near(B.cargoCapacity,A.cargoCapacity,1e-12);
+ assert.equal(B.craftSystems.lifeSupportHours,A.craftSystems.lifeSupportHours);assert.equal(B.craftSystems.laserGasSeconds,A.craftSystems.laserGasSeconds);assert.ok(A.stores.gasM3>0&&A.stores.supplyM3>0&&A.stores.spareRounds>0);
+});

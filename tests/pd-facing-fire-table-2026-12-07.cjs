@@ -12,10 +12,10 @@ const C=vm.runInContext('Core',cx),copy=x=>JSON.parse(JSON.stringify(x)),cache=n
 function profile(key){
  if(!cache.has(key)){
   const ship=C.newShip({L:500,W:300,H:160,plan:'rect',sec:'rect'},'J12-a '+key);
-  ship.parts=[{id:1,k:'gen',d:100,c:[250,80,0]},{id:3,k:'fuel',d:40,c:[100,80,0]},{id:4,k:'pump',d:21,c:[250,80,-75]},{id:5,k:'laserGas',d:40,c:[420,80,0],room:[40,40,40]}];
+  ship.parts=[{id:1,k:'gen',d:100,c:[250,80,0]},{id:3,k:'fuel',d:40,c:[100,80,0]},{id:4,k:'pump',d:21,c:[250,80,-75]}];
   const fits=[{id:2,k:'pd',p:[250,160,0],a:2,ped:0,base:0,low:0,float:false}];let id=10;
   if(key==='armed'){for(const x of [60,130,200,300,370,440])fits.push({id:id++,k:'triple40',p:[x,160,60],a:2,ped:0,base:0,low:0,float:false});fits.push({id:id++,k:'ion',p:[300,160,-60],a:2,ped:0,base:0,low:0,float:false});}
-  ship.fits=fits;ship.nextId=id;if(key!=='aggregate')assert.equal(C.enableSurfaceMode(ship,true).ok,true);
+  ship.fits=fits;ship.nextId=id;/* 2026-12-08 #82 (user「レーザーガスを貯蔵区画に統合」): the laser-gas device is retired; the same 64000 m³ of gas is held by a storage zone */require('./helpers/store-gas.cjs').loadGas(C,ship,64000);if(key!=='aggregate')assert.equal(C.enableSurfaceMode(ship,true).ok,true);
   const S=C.computeStats(ship);statsOf.set(key,S);cache.set(key,C.fleetProfile(S,ship.name,ship));
  }
  return copy(cache.get(key));

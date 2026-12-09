@@ -2335,6 +2335,7 @@ function onEngineStats(msg) {
   renderStrip(); renderSpecTargets();if(designUI.drawer&&designUI.layout==='performance')renderPanel(); if (st.tab === 'systems' || (armMode() || st.tab === 'edit' && selSingle()) && st.sel?.list === 'fits' && !dragSnap) renderPanel();
   /* extra review 2026-12-06: the operations deck's card waits for these figures (contact with the hangar zones) */
   /* regression review 4: only that line is written again — drawing the whole panel again would take the focus from a field being typed in */
+  { const line = document.querySelector('#panel [data-thruster-open]'), q = line && ship.parts.find(x => String(x.id) === line.dataset.thrusterOpen); if (q) line.textContent = typeof T==='function'?T(thrusterOpenText(q)):thrusterOpenText(q); }/* 2026-12-09 #81: the selected thruster's open face, as the deck line below */
   { const line = document.querySelector('.aviation-part [data-deck-contact]'), q = line && ship.parts.find(x => String(x.id) === line.dataset.deckContact); if (q) line.innerHTML = deckContactHTML(q); }
   if (st.tab !== 'spec' && st.tab !== 'sim') renderPanelInfo();
   updateAviationUI();
@@ -3673,7 +3674,10 @@ function autosaveShipLength(){
 }
 // 2026-12-08 #81: the size a new shape part is placed with; the thruster keeps its own (two sides and the fixed height).
 function newShapeSize(){if(st.part==='thruster'){if(!Array.isArray(st.thrusterSize))st.thrusterSize=[4,4,C.THRUSTER.height];st.thrusterSize[2]=C.THRUSTER.height;return st.thrusterSize;}return st.structSize;}
-function shapeDimensionSlider(id,label,v,axis){const limit=C.DESIGN_LIMITS.partSize,plan=C.designEnvelope(ship),extent=[plan.L,plan.W*1.6,plan.H*1.5][axis],max=Math.min(limit,Math.max(v,extent,axis===2?2:40));return slider(id,label,Number(v.toFixed(6)),.02,max,.01,fmtM(v),'any',limit);}
+// 2026-12-08 #81: the selected thruster's open face, from the design figures the Worker worked out (S.thrusters; regression review: not sampled
+// again on the interface thread, and only figures of the design as it is now). onEngineStats writes this line again when the figures come.
+function thrusterOpenText(it){const e=typeof S!=='undefined'&&eng.statsGen>=eng.gen&&S?.thrusters?.parts?.find?.(q=>q.id===it.id);if(!e)return '外に出ている面を計算しています。';return `外に出ている面 ${num(+e.exposedM2.toFixed(1))} / ${num(+e.areaM2.toFixed(1))} m²（旋回させられる質量 ${num(Math.round(e.exposedM2*C.THRUSTER.supportTPerM2))} t）。`;}
+function shapeDimensionSlider(id,label,v,axis,min=.02/* a thruster's sides stop at C.THRUSTER.minSide, the size a saved one is brought back to */){const limit=C.DESIGN_LIMITS.partSize,plan=C.designEnvelope(ship),extent=[plan.L,plan.W*1.6,plan.H*1.5][axis],max=Math.min(limit,Math.max(v,extent,axis===2?2:40));return slider(id,label,Number(v.toFixed(6)),min,max,.01,fmtM(v),'any',limit);}
 function silhouette(hp) {
   const pts = [], n = 28;
   for (let k = 0; k <= n; k++) { const t = k / n, w = C.profileAt(hp,t)[1]; pts.push([4 + t * 92, 20 - w * 15]); }
@@ -3743,7 +3747,7 @@ function basePartEditor() {
   if (C.isShapePart(it) && it.form === 'reference' && C.equipmentSpec(it)) {
     size = `<p class="note tight">${esc(C.equipmentSpec(it).name)}は実寸の機器で、大きさは変えられません（${fmtM(it.s[0])} × ${fmtM(it.s[1])} × ${fmtM(it.s[2])}）。</p>`;
   } else if (C.isShapePart(it)) {
-    size = it.k==='thruster' ? '<div class="sliders">' + shapeDimensionSlider('el','上下（前後）',it.s[0],0) + shapeDimensionSlider('ew','左右',it.s[1],1) + `</div><p class="note">高さは ${fmtM(C.THRUSTER.height)} で固定です。${(()=>{try{const e=C.thrusterExposure(ship,it);return `外に出ている面 ${num(+e.exposedM2.toFixed(1))} / ${num(+e.areaM2.toFixed(1))} m²（旋回させられる質量 ${num(Math.round(e.exposedM2*C.THRUSTER.supportTPerM2))} t）。`;}catch(e){return '';}})()}</p>` : '<div class="sliders">' + shapeDimensionSlider('el',isAeroKind(it.k)?'翼弦・前後長':'長さ',it.s[0],0)
+    size = it.k==='thruster' ? '<div class="sliders">' + shapeDimensionSlider('el','上下（前後）',it.s[0],0,C.THRUSTER.minSide) + shapeDimensionSlider('ew','左右',it.s[1],1,C.THRUSTER.minSide) + `</div><p class="note">高さは ${fmtM(C.THRUSTER.height)} で固定です。<span data-thruster-open="${it.id}">${thrusterOpenText(it)}</span></p>` : '<div class="sliders">' + shapeDimensionSlider('el',isAeroKind(it.k)?'翼弦・前後長':'長さ',it.s[0],0)
       + shapeDimensionSlider('ew',isAeroKind(it.k)?'翼幅・パネル幅':'幅',it.s[1],1)
       + shapeDimensionSlider('eh',isAeroKind(it.k)?'厚さ':'高さ',it.s[2],2)
       + (['hull', 'loft', 'roundloft', 'shell', 'arc', 'ellipsoid', 'outline', 'airfoil', 'reference'].includes(it.form) ? '' : slider('et', '上すぼまり', Math.round((it.taper || 0) * 100), 0, 80, 1, Math.round((it.taper || 0) * 100) + '%')) + '</div>';
@@ -3818,7 +3822,7 @@ function baseRenderPanel() {
         if (C.isShapeKind(k)) {
           if(k==='struct')h+=sponsonPlacementControls();
           if(k==='struct'&&isSponsonPlacement())h+=sponsonControls();else h += `<div class="pgroup sliders"><h4>${isAeroKind(k)||k==='thruster'?C.PARTS[k].name+'の大きさ':'構造物の大きさ'}</h4>
-            ${(k==='thruster'?[['sl','上下（前後）',0],['sw','左右',1]]:[['sl',isAeroKind(k)?'翼弦・前後長':'長さ',0],['sw',isAeroKind(k)?'翼幅・パネル幅':'幅',1],['sh',isAeroKind(k)?'厚さ':'高さ',2]]).map(([id,label,a])=>shapeDimensionSlider(id,label,newShapeSize()[a],a)).join('')}
+            ${(k==='thruster'?[['sl','上下（前後）',0],['sw','左右',1]]:[['sl',isAeroKind(k)?'翼弦・前後長':'長さ',0],['sw',isAeroKind(k)?'翼幅・パネル幅':'幅',1],['sh',isAeroKind(k)?'厚さ':'高さ',2]]).map(([id,label,a])=>shapeDimensionSlider(id,label,newShapeSize()[a],a,k==='thruster'?C.THRUSTER.minSide:.02)).join('')}
             ${k==='thruster'||['loft', 'roundloft', 'shell', 'arc', 'ellipsoid', 'outline', 'airfoil', 'reference'].includes(st.structForm) ? '' : slider('st', '上すぼまり', Math.round(st.structTaper * 100), 0, 80, 1, Math.round(st.structTaper * 100) + '%')}</div>
             ${k==='thruster'?`<p class="note">高さ ${fmtM(C.THRUSTER.height)} の板を、タップした面に沿わせて置きます。外に出ている面 1 m² あたり ${num(C.THRUSTER.supportTPerM2)} t の機体を旋回させます。</p>`:isAeroKind(k)?'<p class="note">専用パーツを面に据えます。座標指定で翼の付け根やパネルの位置を正確に合わせられます。</p>':'<p class="note">構造物は面の上に3割ほど沈めて据えます。船台構造物で反応炉の張り出しを覆うと露出が減り、縦強度も上がります。</p>'}`;
         } else {
@@ -6922,14 +6926,15 @@ function partEditor(){
   let html=v3PartEditor(),p=selItem();if(!p||st.sel.list!=='parts')return html;
   html+=cockpitEquipmentHTML(p);
   html+=`<div class="pgroup"><h4>区画名</h4><label class="field-label"><input type="text" data-partlabel aria-label="区画名" value="${esc(p.label||C.PARTS[p.k].name)}" maxlength="80"></label></div>`;
-  if((C.isStructuralPart(p)&&!['reference','outline','airfoil','loft','roundloft','arc','ellipsoid','dome','cylinder','cone','shell','mesh'].includes(p.form))||(p.room&&!p.outline)){html+=`<div class="pgroup"><h4>平面の輪郭</h4>${C.isShapePart(p)&&p.form!=='chamfer'?'<button class="btn sm" data-chamfer>切隅・平面台形にする</button>':''}<div class="sliders">${slider('aftWidth','艦尾側の幅',Math.round((p.aftWidth??1)*100),3,150,1,Math.round((p.aftWidth??1)*100)+'%')}${slider('foreWidth','艦首側の幅',Math.round((p.foreWidth??1)*100),3,150,1,Math.round((p.foreWidth??1)*100)+'%')}${slider('corner','隅を落とす',Math.round((p.corner??.12)*100),0,45,1,Math.round((p.corner??.12)*100)+'%')}</div><p class="note">甲板・艦橋の角や、船首へ細くなる区画を再現できます。</p></div>`;}
+  if(p.k==='thruster'){/* 2026-12-08 #81: a thruster is a plain panel of one height — no outline, corner or vertex editing (a saved one is brought back to a box) */}
+  else if((C.isStructuralPart(p)&&!['reference','outline','airfoil','loft','roundloft','arc','ellipsoid','dome','cylinder','cone','shell','mesh'].includes(p.form))||(p.room&&!p.outline)){html+=`<div class="pgroup"><h4>平面の輪郭</h4>${C.isShapePart(p)&&p.form!=='chamfer'?'<button class="btn sm" data-chamfer>切隅・平面台形にする</button>':''}<div class="sliders">${slider('aftWidth','艦尾側の幅',Math.round((p.aftWidth??1)*100),3,150,1,Math.round((p.aftWidth??1)*100)+'%')}${slider('foreWidth','艦首側の幅',Math.round((p.foreWidth??1)*100),3,150,1,Math.round((p.foreWidth??1)*100)+'%')}${slider('corner','隅を落とす',Math.round((p.corner??.12)*100),0,45,1,Math.round((p.corner??.12)*100)+'%')}</div><p class="note">甲板・艦橋の角や、船首へ細くなる区画を再現できます。</p></div>`;}
   if(C.PARTS[p.k].shape==='cube'&&!p.room)html+='<button class="btn" data-roomconvert>長さ・幅・高さを個別に編集</button>';
   if(p.room&&!p.outline)html+='<button class="btn" data-roomoutline>区画の輪郭を頂点で編集する</button>';
   if(p.room&&p.outline)html+='<p class="note">輪郭区画の発着には、矩形の飛行・ドッキング区画を隣接させて接続します。</p>';
   if(p.room)html+='<div class="pgroup"><button class="btn" data-fitroom>区画を外殻内に収める</button><p class="note">位置を保ち、前後・幅・高さを同じ比率で縮小します。実際の占有・容量にも反映されます。</p></div>';
   // PLAN-013: free-form structures are edited by their vertices; others can be converted.
   if(C.isShapePart(p)&&p.form==='mesh'&&p.mesh)html+=st.ve.target?.kind==='struct'&&st.ve.target.id===p.id?vertexPanelHTML():`<div class="pgroup"><h4>頂点編集</h4><button class="btn" data-veopen>頂点を編集する</button><p class="note">頂点 ${p.mesh.v.length}・面 ${p.mesh.f.length}。前後・上下・左右（X/Y/Z）に頂点を動かせます。${p.imported?'外部ファイルから取り込んだ構造形状です（機能は持ちません）。':''}</p></div>`;
-  else if(C.isShapePart(p)&&p.form!=='reference')html+=`<div class="pgroup"><h4>頂点編集</h4><button class="btn" data-meshconvert>頂点編集できる形に変換</button><p class="note">今の外形を頂点と面に置き換え、上下（Y）を含む3方向に頂点を動かせるようにします。元の形の寸法パラメータは使えなくなります（元に戻すで戻せます）。</p></div>`;
+  else if(C.isShapePart(p)&&p.form!=='reference'&&p.k!=='thruster')html+=`<div class="pgroup"><h4>頂点編集</h4><button class="btn" data-meshconvert>頂点編集できる形に変換</button><p class="note">今の外形を頂点と面に置き換え、上下（Y）を含む3方向に頂点を動かせるようにします。元の形の寸法パラメータは使えなくなります（元に戻すで戻せます）。</p></div>`;
   if(p.k==='struct')html+=`<div class="pgroup"><h4>構造物のスキン</h4>${seg('partskin',[['armor','装甲板'],['service','整備機器'],['plain','追加模様なし']],p.skin||'armor')}<p class="note">スキンは外板の模様です。指揮所が必要なら、艦内に指揮所を置くか、艦橋を設置します。</p><label>構造物の塗色 <input type="color" data-partpaint value="${p.paint||'#ced2d6'}"></label></div>`;
   if(p.k==='fuel'&&!p.room){const k=C.tankCompression(p);html+=`<div class="pgroup"><h4>圧縮率</h4><div class="sliders">${slider('tankCompress','圧縮率',k,1,C.HYPERMATTER_TANK.kMax,C.HYPERMATTER_TANK.step,tankCompressOut(k))}</div><p class="note" id="tank-compress-note">${tankCompressNote(p)}</p></div>`;}/* 2026-12-08 #90 the compression, fixed in the design */
   if(C.CAPSULE_KINDS.has(p.k)&&!p.room)html+=`<div class="sliders">${metreSlider('cylLength','カプセルの全長',Math.max(p.d,p.length||p.d),p.d,Math.max(p.length||p.d,Math.min(C.DESIGN_LIMITS.partSize,C.designEnvelope(ship).L)))}</div><p class="note">直径の両端が半球のカプセルです。全長を直径と同じにすると球になります。</p>`;/* 2026-12-05 the capsule reactor */
@@ -11686,7 +11691,7 @@ function bindLayout(){
  $('#panel').addEventListener('change',e=>{const t=e.target;
   if('replacement'in t.dataset){const p=selItem();if(p&&st.sel.list==='parts'){mutate('同形状の区画に交換',()=>C.replacePart(ship,p,t.value,st.mirror),'all');st.group=C.PARTS[p.k].group;}renderPanel();}
   if('commandEnabled'in t.dataset){mutate('指揮システムを切り替え',()=>editSel(f=>f.commandEnabled=t.checked),'fits');renderPanel();}
-  if('structzone'in t.dataset){const v=t.value;mutate('構造物の区画を変更',()=>editSel(p=>{if(!C.isStructuralPart(p))return;if(v==='default'||!C.STRUCTURE_ZONE_FILLS.includes(v))delete p.zoneFill;else p.zoneFill=v;}),'parts');renderPanel();}
+  if('structzone'in t.dataset){const v=t.value;mutate('構造物の区画を変更',()=>{editSel(p=>{if(!C.isStructuralPart(p))return;if(v==='default'||!C.STRUCTURE_ZONE_FILLS.includes(v))delete p.zoneFill;else p.zoneFill=v;});C.pruneZoneContents(ship);/* what the structure held goes when it is no storage zone any more */},'parts');renderPanel();}
   if('bodycommand'in t.dataset){mutate('艦橋本体の指揮所を切り替え',()=>editSel(p=>{if(C.bridgeBodyRole(p)){if(t.checked)delete p.commandEnabled;else p.commandEnabled=false;}}),'parts');renderPanel();}
   if(['commandDepth','commandHeight'].includes(t.dataset.sl)){endDrag();renderPanel();}
   if(['fitX','fitZ','fitY','fitAlong'].includes(t.dataset.sl)){endDrag();const f=selItem(),moved=fitSliderMove;fitSliderMove=null;if(moved&&f&&!f.float)fitInteriorNotice({interior:[f,...fitLinks(f).map(l=>l.fit)].filter(fitInteriorShort).map(q=>q.id)});if(f?.float)toast(weaponMountIssue(f,C.fitUp(f))||(C.FITS[f.k].window?'この部品が壁から外れています。位置を戻してください':'この位置には据え付けられません'));renderPanel();}
@@ -12218,7 +12223,7 @@ function bindVertexEdit(){
   if(d.ve){veButton(d.ve);return;}
   if(d.venudge!=null){const a=+d.venudge,step=+st.ve.step||1;st.ve.d[a]=Math.round(((+st.ve.d[a]||0)+(+d.sign)*step)*1000)/1000;const inp=panel.querySelector(`[data-ved="${a}"]`);if(inp)inp.value=st.ve.d[a];return;}
   if('veopen'in d){const p=selItem();if(p&&C.isShapePart(p)&&p.form==='mesh'){veOpen({kind:'struct',id:p.id});renderPanel();}return;}
-  if('meshconvert'in d){const p=selItem();if(!p||!C.isShapePart(p))return;const baked=C.isAeroPart(p)?C.aeroBake(p):null,m=baked?.mesh||C.structToMesh(p);if(!m){toast('この形は頂点編集に変換できません');return;}mutate('頂点編集できる形に変換',()=>editSel(q=>{if(!C.isShapePart(q))return;const bake=q===p?baked:C.isAeroPart(q)?C.aeroBake(q):null,mm=bake?.mesh||(q===p?m:C.structToMesh(q));if(!mm)return;if(bake)Object.assign(q,bake);else if(typeof C.convertStructToMesh==='function')C.convertStructToMesh(ship,q,mm);else{q.mesh=mm;q.form='mesh';}if(q.k==='solarPanel'){delete q.panelFold;delete q.panelKnee;}for(const k of ['taper','angles','outline','loft','deckSlope','ridge','corner','aftWidth','foreWidth','offsetX','offsetZ','arcInner','arcStart','arcSweep','shellCurve','shellThick','shellFlip','skinAsset'])delete q[k];}),'parts');veOpen({kind:'struct',id:p.id});renderPanel();return;}
+  if('meshconvert'in d){const p=selItem();if(!p||!C.isShapePart(p)||p.k==='thruster')return;const baked=C.isAeroPart(p)?C.aeroBake(p):null,m=baked?.mesh||C.structToMesh(p);if(!m){toast('この形は頂点編集に変換できません');return;}mutate('頂点編集できる形に変換',()=>editSel(q=>{if(!C.isShapePart(q))return;const bake=q===p?baked:C.isAeroPart(q)?C.aeroBake(q):null,mm=bake?.mesh||(q===p?m:C.structToMesh(q));if(!mm)return;if(bake)Object.assign(q,bake);else if(typeof C.convertStructToMesh==='function')C.convertStructToMesh(ship,q,mm);else{q.mesh=mm;q.form='mesh';}if(q.k==='solarPanel'){delete q.panelFold;delete q.panelKnee;}for(const k of ['taper','angles','outline','loft','deckSlope','ridge','corner','aftWidth','foreWidth','offsetX','offsetZ','arcInner','arcStart','arcSweep','shellCurve','shellThick','shellFlip','skinAsset'])delete q[k];}),'parts');veOpen({kind:'struct',id:p.id});renderPanel();return;}
   if('cutterpoly'in d){const q=ensureSolidCutter();Object.assign(st.solidCutter,C.solidCutToPoly(q));veOpen({kind:'cutter'});updateCutterDraft(true);return;}
   if('cutterveopen'in d){veOpen({kind:'cutter'});renderPanel();return;}
   if(d.cutpreset){cutPresetLoad(d.cutpreset);return;}
