@@ -59,7 +59,7 @@ test('a fleet jump waits for a full drive, then is ready at rest: there is no sp
 });
 test('fleet departures require the charge and the heading, and spend the charge',()=>{
  const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8');
- assert.match(src,/jumpVector\(w,u\),\{requireCharge:true,alignWithinRad:C\.HYPERSPACE_ALIGN_RAD\}\);units\.push/);
+ assert.match(src,/jumpVector\(w,u\),\{requireCharge:true,alignWithinRad:C\.HYPERSPACE_ALIGN_RAD,jumpExclusion:[^}]*\}\);units\.push/);/* 2026-12-09 #97 B: the call also says whether the ship is inside the jump-exclusion zone (the pattern followed the source) */
  assert.match(src,/alignWithinRad:C\.HYPERSPACE_ALIGN_RAD\}\)\.ready\)return;u\.hyperBurst=C\.hyperspaceBurstStart\(/);
  assert.match(src,/u\.hyperT = w\.time;u\.hyperE=0;/);assert.match(src,/ship\.hyperE=0;delete ship\.hyperBurst;/);
 });

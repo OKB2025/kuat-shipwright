@@ -17742,7 +17742,9 @@ function hyperspaceReadiness(u,velocity=u?.velocity,direction=null,options={}){
  const hyperModules=(u?.p?.modules||[]).map((m,i)=>({m,i})).filter(x=>x.m.k==='hyper'),knownHyper=options.hyperClass??u?.info?.hyper??u?.p?.hyperClass??u?.p?.hyper,hasHyperdrive=hyperModules.length>0||Number.isFinite(knownHyper)&&knownHyper>0,hyperReady=!!u&&hasHyperdrive&&powerFactor(u,'hyper')>0&&(!hyperModules.length||hyperModules.some(x=>(u.mods?.[x.i]??1)>0&&powerFactor(u,'hyper',x.i)>0)),powerReady=hyperReady&&!u?.dead&&!u?.out&&shipElectricalAvailableW(u)!==0;
  // v24 A fleet jump (options.requireCharge) also waits until the drive is charged from spare power (hyperChargeStep).
  const charge=u?hyperCharged(u):1,chargeReady=!options.requireCharge||charge>=1,alignment=dot(forward,dir),headingReady=!Number.isFinite(options.alignWithinRad)||alignment>=Math.cos(options.alignWithinRad)-1e-12;
- const reason=u?.dead||u?.out?'disabled':!hasHyperdrive?'hyper-unavailable':!powerReady?'hyper-unpowered':!chargeReady?'hyper-charging':!headingReady?'aligning':null;
+ // 2026-12-09 #97 B: options.jumpExclusion — the caller (which knows the scene) says the ship is inside the jump-exclusion zone; once charged it is
+ // on its way out of it ('jump-exclusion'), before the heading is asked.
+ const reason=u?.dead||u?.out?'disabled':!hasHyperdrive?'hyper-unavailable':!powerReady?'hyper-unpowered':!chargeReady?'hyper-charging':options.jumpExclusion?'jump-exclusion':!headingReady?'aligning':null;
  return {ready:reason===null,chargeReady,charge,chargeNeedJ:u?hyperUnitNeedJ(u):0,powerReady,hasHyperdrive,headingReady,alignment,shieldRechargeW,weaponChargeW,weaponFireW,activeWeaponFire,reason};
 }
 // v26 Docking (user decisions 2026-11-17: the Death Star's equatorial trench holds ship docks where ships really enter and are
@@ -25881,6 +25883,10 @@ function formationTemplate(kind, n = 6) {
 // to come in by (the start of the battle, ships back from the yards) they come from
 // the side of the system toward their own space (sideBearing), else toward the system
 // from the edge of the map.
+// 2026-12-09 #97 B: the speed a group comes out of hyperspace with at p — the controlled speed of the place, or the slowest ship's fuel-best
+// cruise where that is less (as C.unitSpeedLimit for a stowed ship); craft alone, their own top speed at most (set where the velocity is).
+const ARRIVE_RUN = Object.freeze({brake: .3/* ★ the share of the usable acceleration the way to brake is reckoned with (as TF.stowedBrake) */});
+function arriveSpeed(scene, p, us) { let v = C.controlledSpeedAt(scene, p); for (const u of us) { if (C.craftUnit(u)) continue; const cr = C.groupCruise([u], u); v = Math.min(v, Math.max(u.p.maxSpeed || 0, Math.min(cr?.speedMps || 0, cr?.topSpeedMps ?? C.WAKE_TOP_SPEED))); } return v; }
 function deployGroup(w, g, fromSys, slot = null) {
  const S = w.sector.systems, sys = S[g.sys];let dir;const dp = fromSys == null && !g.deployed ? g.deploy : null;g.deployed = true;
  // SBOX heading: degrees clockwise from the top of the map (north, sector -y); the group stands off the system on the far side and faces it.
@@ -25893,7 +25899,7 @@ function deployGroup(w, g, fromSys, slot = null) {
  const offs = us.length ? groupSlots(w, g, us).offs : [], span = us.length ? Math.max(...offs.map(o => Math.abs(o[2]))) * 2 + formationGaps(us).gz : 0, width = Math.max(4000, span), shift = (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * (width + 3000);
  // 2026-12-01 Out of hyperspace (fromSys): the line may be shifted and the stop chosen (g.arrive, setArrival); the stop is kept short of
  // what bars the way, and a convoy in the way that the group did not stop short of stops it there in an emergency (HYPER_SPACE).
- let base = add(scale(dir, dist), side, shift), emergency = null, lineOf = null;const foes = [];
+ let base = add(scale(dir, dist), side, shift), emergency = null, lineOf = null, arriveV = 0, arriveFoe = false, arriveDep = false, arriveBack = 0;const foes = [];
  if (fromSys != null) { const arr = g.arrive && (g.arrive.dest == null || g.arrive.dest === g.sys) ? g.arrive : {};/* 2026-12-02 (regression review) a choice made for another destination is not used here */if (arr.formation && formationKnown(w, arr.formation)) g.formation = arr.formation;
   let line = arrivalLine(w, g.side, g.sys, dir, shift + (arr.offset || 0), width / 2);
   // left to itself (no line or stop chosen) a group whose line a moon bars comes in beside the moon, not 35,000 km out behind it (physics review)
@@ -25902,18 +25908,40 @@ function deployGroup(w, g, fromSys, slot = null) {
   // 2026-12-02 judged ship by ship (handoff 2026-11-20 §4.6「急停止は艦ごとに判定する」): the convoys in the way that the group did not know of
   for (const e of w.units.values()) { if (!alive(e) || e.sys !== g.sys || e.side === g.side || pendingWarp(e) || e.group === g.id || knownIds.has(e.id)) continue; foes.push({t: e.pos[0] * dir[0] + e.pos[2] * dir[2], off: e.pos[0] * line.right[0] + e.pos[2] * line.right[2], id: e.id}); }
   lineOf = {dir, right: line.right, edge: line.edge};
+  // 2026-12-09 #97 B (user spec §3「復帰後の速度はその場所の管制速度以下にする」, user 2026-12-09「復帰後は管制速度に、復帰後にそのまま戦闘に入る場合は
+  // 管制速度出たあと、シールドの強力な抵抗で一気に速度が下がる」): the group comes out at the controlled speed of the place (arriveSpeed), heading in.
+  // ★ ours: it comes out short of its stop by the way it then runs on (ARRIVE_RUN), so that it comes to rest about where it was to stop: with
+  // no ship of another side in the system, the way it needs to brake stowed; with one there, the way the deployed shield's resistance takes to
+  // bring it down to its top speed, (v - top) / k — measured for the test ship from 100 km/s: 1,700 km and over a minute.
+  // Physics review 2026-12-09: (1) which way a ship loses its speed is judged ship by ship, by the state it will be in — ordered deployed:
+  // the resistance; ordered stowed: its engines; automatic: its engines, and where a ship of another side is in the system the longer of the
+  // two (it deploys when its side has found the enemy — at once or on its way in). The stowed acceleration is taken at the stowed scale
+  // whatever the ship's state is now. (2) Where that way does not fit inside the system space (a weak ship, a heavy one whose resistance
+  // is small), it comes out slower — as fast as it can lose in the room there is — not at a speed it would run past its stop with.
+  // (3) Craft alone: at the slowest craft's own speed.
+  { const sc = systemScene(w, g.sys), ships = us.filter(u => !C.craftUnit(u)), at = t => add(scale(dir, t), line.right, line.lat);
+   arriveFoe = [...w.units.values()].some(e => alive(e) && e.sys === g.sys && e.side !== g.side && !pendingWarp(e));arriveV = arriveSpeed(sc, at(stop), us);
+   const ways = ships.map(u => { const mode = C.shieldStowMode(u), k = C.motionResistanceRate(C.motionMassKg(u.p)), top = u.p.maxSpeed || 0, pm = C.propulsionMotion(u), a = pm.acc > 0/* a ship whose model gives no thrust comes out at rest, as before this change (the safe side: stowed, nothing else would stop it)*/ ? C.stowedUsableAccel(u, pm.acc0 / (C.shieldStowed(u) ? 1 : C.FLEET_RULES.accelScale)) * ARRIVE_RUN.brake : 0,
+     drag = v => k > 0 ? Math.max(0, v - top) / k : 0, brake = v => a > 0 && Number.isFinite(a) ? v * v / (2 * a) : Infinity, dragV = d => top + k * d, brakeV = d => a > 0 && Number.isFinite(a) ? Math.sqrt(2 * a * d) : 0;
+    return mode === 'deploy' ? {dep: true, way: drag, speed: dragV} : mode === 'stow' || !arriveFoe ? {dep: false, way: brake, speed: brakeV} : {dep: true, way: v => Math.max(drag(v), brake(v)), speed: d => Math.min(dragV(d), brakeV(d))}; });
+   arriveDep = ways.some(x => x.dep);
+   if (!ships.length) arriveV = Math.min(arriveV, ...us.map(u => u.p.maxSpeed || 0));
+   else if (arriveV > 0) { const stop0 = stop, room = Math.max(0, line.edge - stop0), run = v => ways.reduce((n, x) => Math.max(n, x.way(v)), 0);
+    for (let i = 0; i < 2; i++) { let need = run(arriveV); if (need > room) { arriveV = Math.min(arriveV, ...ways.map(x => x.speed(room))); need = arriveV > 0 ? Math.min(room, run(arriveV)) : 0/* physics review 2026-12-09: a ship with no thrust (the way to brake is infinite at any speed, 0 too) put the group at rest at the edge of the space, 49,000 km out — at rest it needs no way: at its stop, as before */; } const out = clamp(stop0 + need, line.min, line.edge); arriveV = Math.min(arriveV, arriveSpeed(sc, at(out), us)); stop = out; }
+    arriveBack = Math.max(0, stop - stop0); } }
   base = add(scale(dir, stop), line.right, line.lat);delete g.arrive; }
  const gy = formationGaps(us).gy;
  us.forEach((u, i) => { const o = frameVec(fw, offs[i]); u.pos = add(add(base, o), [(w.rand() - .5) * 60, (w.rand() - .5) * gy * .3, (w.rand() - .5) * 60]);
   // a ship whose own line meets a convoy before its place stops there, among those ships (its place across the line kept)
-  let hit = null;if (lineOf && foes.length) { const t = u.pos[0] * lineOf.dir[0] + u.pos[2] * lineOf.dir[2], lat = u.pos[0] * lineOf.right[0] + u.pos[2] * lineOf.right[2]; for (const f of foes) if (Math.abs(f.off - lat) <= HYPER_SPACE.corridor && f.t > t && f.t < lineOf.edge && (!hit || f.t > hit.t)) hit = f; if (hit) { u.pos = add(u.pos, scale(lineOf.dir, hit.t - t)); emergency = emergency || hit; } }
-  u.yaw = Math.atan2(fw[2], fw[0]); u.velocity = dp?.speed > 0 ? scale(fw, Math.min(dp.speed, u.p.maxSpeed || dp.speed)) : [0, 0, 0]; u.sys = g.sys; u.arrived = w.time;
+  let hit = null;if (lineOf && foes.length) { const t = u.pos[0] * lineOf.dir[0] + u.pos[2] * lineOf.dir[2], lat = u.pos[0] * lineOf.right[0] + u.pos[2] * lineOf.right[2]; for (const f of foes) if (Math.abs(f.off - lat) <= HYPER_SPACE.corridor && f.t > t - arriveBack/* physics review 2026-12-09 (#97 B): from where it was to stop — the way it now runs in from its emergence is way it has to cross too; left out, it ran into a convoy there at tens of km/s */ && f.t < lineOf.edge && (!hit || f.t > hit.t)) hit = f; if (hit) { u.pos = add(u.pos, scale(lineOf.dir, hit.t - t)); emergency = emergency || hit; } }
+  u.yaw = Math.atan2(fw[2], fw[0]); u.velocity = dp?.speed > 0 ? scale(fw, Math.min(dp.speed, u.p.maxSpeed || dp.speed)) : arriveV > 0 ? scale(fw, C.craftUnit(u) ? Math.min(arriveV, u.p.maxSpeed || 0) : arriveV) : [0, 0, 0]; u.sys = g.sys; u.arrived = w.time;
   if (lineOf) u.arriveRun = Math.max(0, lineOf.edge - (u.pos[0] * lineOf.dir[0] + u.pos[2] * lineOf.dir[2]));/* 2026-12-04 (handoff 2026-11-20 §4.4「出現する場所はほぼマップの端」) the way it runs in from the edge of the system space to its place (m), for the screen's drop-out; the run is drawn only */
   if (hit) { const h = C.heatOf(u); if (h && h.qJ < h.capacityJ * HYPER_SPACE.heat) C.shipHeatAdd(u, h.capacityJ * HYPER_SPACE.heat - h.qJ, null, 'hyper-emergency'); u.velocity = scale(fw, HYPER_SPACE.residual); u.emergencyStop = w.time;
    /* 2026-12-04 a ship whose own line runs through the ship it met (the hulls overlap across the line: within the two half widths) runs into it: both take the blow on the next step */const f = w.units.get(hit.id), lat = u.pos[0] * lineOf.right[0] + u.pos[2] * lineOf.right[2], half = q => (q.p.width || q.p.len * .4) / 2;if (f && Math.abs(hit.off - lat) <= half(f) + half(u)) u.hyperImpact = {by: f.id}; }
   for (const id of u.squads) { const s = w.squads.get(id); if (s && s.state === 'docked') { s.sys = g.sys; s.pos = [...u.pos]; } } });
+ if (emergency && arriveV > 0) for (const u of us) if (u.emergencyStop !== w.time) { u.velocity = [0, 0, 0]; if (lineOf && arriveBack > 0) { u.pos = add(u.pos, scale(lineOf.dir, -arriveBack)); u.arriveRun = Math.max(0, lineOf.edge - (u.pos[0] * lineOf.dir[0] + u.pos[2] * lineOf.dir[2])); for (const id of u.squads) { const s = w.squads.get(id); if (s && s.state === 'docked') s.pos = [...u.pos]; } }/* review 2026-12-09 (third round): at rest it needs no way to run in — back at its stop, as before stage B (the way between was judged clear of convoys above) */ }/* physics review 2026-12-09 (#97 B): one ship stopped in an emergency: the group has no arrival way (no frame set out with it) — the others come out at rest where they are, not running on at the controlled speed past a frame that stands */
  if (emergency) { g.emergencyStop = {t: w.time, by: emergency.id}; event(w, `${g.name}：進路上の船団に当たり、ハイパースペースから緊急停止（蓄熱 ${Math.round(HYPER_SPACE.heat * 100)}%）`, {side: g.side, sys: g.sys}); }
- g.holdPos = null;g.tf = null;
+ g.holdPos = null;g.tf = null;if (arriveV > 0 && !emergency) g.arriveVel = arriveDep ? {sys: g.sys, t: w.time, v: [0, 0, 0], ahead: scale(fw, arriveBack)} : {sys: g.sys, t: w.time, v: scale(fw, arriveV)};else delete g.arriveVel;/* #97 B: the formation's frame sets out with the way the ships come out with (tfInit) — from rest, the ships braked to wait for it. With an enemy there the ships are deployed and the resistance stops them: the frame stands where they come to rest (it could not slow as they do) */
 }
 // Events carry a running number, so readers keep their place while old ones are dropped.
 function event(w, text, o = {}) { w.events.push({n: w.evN = (w.evN || 0) + 1, t: w.time, text, ...o}); if (w.events.length > 400) w.events.splice(0, w.events.length - 400); }
@@ -25955,6 +25983,18 @@ function unitHyper(u) {
    every ship is known, so an enemy in the system is a contact. */
 function sideSeenSystems(w,side){let m=w._stowSeen;if(!m||m.time!==w.time){m=w._stowSeen={time:w.time,by:new Map()};}let set=m.by.get(side);if(!set){set=new Set();if(!sensorsOn(w)){for(const x of w.units.values())if(x.side!==side&&x.sys!=null&&alive(x)&&!x.warp)set.add(x.sys);}else{const tc=w.sides[side]?.tc;if(tc)for(const c of tc.values())if(markedSt(w,c)>=1/* an entry at stage 0 is a ship not detected yet (a lock's mark counts: Opus review 2026-12-06) */)set.add(c.sys);}m.by.set(side,set);}return set;}
 function groupCombat(w,g){if(!g)return false;if(g._combatT===w.time)return !!g.combat;g._combatT=w.time;const on=g.sys!=null&&sideSeenSystems(w,g.side).has(g.sys)/* not w.battles: that record opens as soon as both sides are in one system, detected or not — the division the user removed (2026-12-06). Tried for the regression review, it deployed ships 3,000 km from an enemy nobody had found. */;if(on&&!g.combat)event(w,`${g.name||'任務群'}：交戦状態に入ります（シールド展開・武装充電）`,{side:g.side,sys:g.sys,readiness:true});if(on){g.combat=true;g.combatAt=w.time;}else if(g.combat&&!(w.time-(g.combatAt??-Infinity)<C.SHIELD_STOW.standDownS)){delete g.combat;delete g.combatAt;}/* ★ it stands down standDownS after its last contact: a contact that flickers does not switch the fields on and off */return !!g.combat;}
+// 2026-12-09 #97 B ★ ours: a ship of a group whose control is lifted for its jump (spool.lifted) runs stowed on automatic even with an enemy
+// detected — the spec has it leave「主機を全開（収納中の定格）」; deployed, the way out of a zone 21,000 km across would take hours. An order to
+// keep the shield deployed (shieldStowMode 'deploy') is obeyed as given.
+// 2026-12-09 #97 B (Opus review): craft of the group still out (recalled as the jump was ordered: they get the preparation to land). While any
+// is out the ships do not make for the outside of the zone as they charge — at 100 km/s no craft came back aboard (they fly 1 to 2 km/s; taken
+// aboard within 5 km), and all were left behind or lost. Charged, the ships go, as before: craft still out are left.
+function spoolCraftOut(w,g){const sp=g?.spool;if(!sp)return false;if(sp._craftT===w.time)return sp._craftOut;sp._craftT=w.time;let out=false;for(const wing of w.wings.values()){if(!g.units.includes(wing.home)||wing.raid&&wing.raid.phase!=='launch')continue;for(const sid of wing.squads){const s=w.squads.get(sid);if(s&&(s.state==='out'||s.state==='return')&&!s.raid&&!s.follow&&s.n>0&&s.sys===g.sys){out=true;break;}/* review 2026-12-09 (third round): not a squadron that follows by its own jump, one lost, or one left in another system */}if(out)break;}return sp._craftOut=out;}
+// The way a ship runs along its departure line v while a ship of another side that its side knows of stands in that line (departureFoe,
+// HYPER_SPACE.corridor): bent to pass it AI_SIDESTEP.margin outside the corridor, on the side the ship already is. v itself when clear.
+function runClear(w,u,v){const f=departureFoe(w,u,v,u.side);if(!f)return v;const r=sub(f.at,u.pos),off=sub(scale(v,f.t),r)/* from that ship to the line */,o=[off[0],0,off[2]],away=len(o)>1?norm(o):[-v[2],0,v[0]],need=HYPER_SPACE.corridor+AI_SIDESTEP.margin-f.lat;
+ return need>0?norm(add(scale(v,Math.max(f.t,need)),scale(away,need*2))):v;}
+function jumpRun(w,u){return !!u?.jump&&!!w.groups.get(u.group)?.spool?.lifted;}
 function stowDetected(w,u){if(u.sys==null)return false;const g=w.groups.get(u.group);return g&&g.sys===u.sys?groupCombat(w,g):sideSeenSystems(w,u.side).has(u.sys);}
 const inBattleGroup = (w, g) => g.units.some(id => { const u = w.units.get(id); return alive(u) && w.battles.has(u.sys); });
 // A jump is plotted along the lanes. Preparation keeps normal combat and power allocation active; departure requires a
@@ -26000,7 +26040,7 @@ function orderJump(w, gid, dest) {
  return {ok: true, eta: prepare + g.spool.trip, prepare, hc,next:dest,final:plan.final,stops:plan.stops.slice()};
 }
 // Once a ship begins the drive's burst to 0.5c, the sequence is committed: ordinary orders cannot recover that speed for combat.
-function cancelJump(w, gid) { const g = w.groups.get(gid); if (!g)return true;if(!g.spool){g.navigation=null;return true;} if (g.spool.left||g.spool.burstStarted) return false; g.spool = null;g.navigation=null; for (const id of g.units) { const u = w.units.get(id); if (u) u.jump = null; } for (const wing of w.wings.values()) if (g.units.includes(wing.home)) wing.recall = false; return true; }
+function cancelJump(w, gid) { const g = w.groups.get(gid); if (!g)return true;if(!g.spool){g.navigation=null;return true;} if (g.spool.left||g.spool.burstStarted) return false; g.spool = null;g.navigation=null;g.tf = null;delete g.arriveVel;/* 2026-12-09 #97 B (Opus review): the ships have run on while they prepared (at the controlled speed, or at full once charged) and the formation's frame stayed where they set out from — with it kept they went back there. The frame is made anew where they are */ for (const id of g.units) { const u = w.units.get(id); if (u) u.jump = null; } for (const wing of w.wings.values()) if (g.units.includes(wing.home)) wing.recall = false; return true; }
 // Seconds until a group would arrive at dest if ordered now.
 function etaTo(w, gid, dest) {
  return jumpEstimate(w,gid,dest)?.first??null;
@@ -26065,13 +26105,13 @@ function emergencyDepartureStop(w,g){
   if(f&&hb){u.pos=add(f.from,scale(f.v,f.t));u.velocity=scale(f.v,HYPER_SPACE.residual);u.hyperE=0;delete u.hyperBurst;const h=C.heatOf(u);if(h&&h.qJ<h.capacityJ*HYPER_SPACE.heat)C.shipHeatAdd(u,h.capacityJ*HYPER_SPACE.heat-h.qJ,null,'hyper-emergency');u.emergencyStop=w.time;first=first||f;{const e=w.units.get(f.id),half=q=>(q.p.width||q.p.len*.4)/2;if(e&&alive(e)&&f.lat<=half(e)+half(u))u.hyperImpact={by:e.id};}/* 2026-12-04 its own line runs through that ship: they collide (as on arrival) */}
   else if(hb){C.hyperspaceBurstRefund(u,hb);u.velocity=hb.startVelocity.slice();if(hb.from)u.pos=hb.from.slice();delete u.hyperBurst;}
   u.jump=null;}
- g.spool=null;g.navigation=null;for(const wing of w.wings.values())if(g.units.includes(wing.home))wing.recall=false;
+ g.spool=null;g.navigation=null;g.tf=null;delete g.arriveVel;/* #97 B: as cancelJump */for(const wing of w.wings.values())if(g.units.includes(wing.home))wing.recall=false;
  g.emergencyStop={t:w.time,by:first?.id,leaving:true};event(w,first?`${g.name}：離脱の進路上の艦隊に当たり、突入を中止して緊急停止（蓄熱 ${Math.round(HYPER_SPACE.heat*100)}%）`:`${g.name}：離脱の進路上に艦隊があり、突入を取り消し`/* 2026-12-02 (physics review) no ship had begun its burst: none was carried or heated */,{side:g.side,sys:g.sys});stir(w,g.sys);
 }
 function abortGroupHyperspaceBurst(w,g){
  const sp=g.spool;if(!sp?.burstStarted)return;
  for(const id of g.units){const u=w.units.get(id);if(!u?.hyperBurst||u.sys==null)continue;C.hyperspaceBurstRefund(u,u.hyperBurst);u.velocity=u.hyperBurst.startVelocity.slice();delete u.hyperBurst;if(u.jump)u.jump.phase='spool';}
- sp.burstStarted=false;delete sp.entryStartedAt;delete sp.block;/* 2026-12-02 (regression review) the judgement of the departure line belongs to one burst: an interrupted burst takes it along */
+ sp.burstStarted=false;delete sp.entryStartedAt;delete sp.block;delete sp.lifted;/* (Opus review 2026-12-09) the lift is judged again on the next tick: it stayed for the one tick after the cut *//* 2026-12-02 (regression review) the judgement of the departure line belongs to one burst: an interrupted burst takes it along */
 }
 function spoolSequence(w,g){
  const sp=g.spool;if(!sp||sp.blocked||sp.t<sp.need||!sp.burstStarted&&!groupHyperspaceReadiness(w,g).ready)return;
@@ -26096,15 +26136,23 @@ function spoolSequence(w,g){
 // ★ ours: the heat (0.85 of the capacity; the handoff says 80–90%), the corridor's half width, the gap kept short of a known convoy,
 // the speed left after the stop, the margin round a moon, how near the edge a line may run.
 const HYPER_SPACE = Object.freeze({minAltitude: 8e4, heat: .85, corridor: 15000, shortOf: 3000, residual: 150, impact: 400/* ★ m/s: the closing speed of a ship whose own line runs through a ship in the way (handoff 2026-11-20 §4.5「完全にかち合う艦は衝突して損害を受ける」) */, moonMargin: 1, edgeInset: .98, cancelAfter: .5/* ★ s into the burst before it is cut short */});
-function jumpBarred(w, u) { if (!u || u.sys == null) return null; return sceneJumpBarred(systemScene(w, u.sys), u.pos); }
+function jumpBarred(w, u) { if (!u || u.sys == null) return null; const b = sceneJumpBarred(systemScene(w, u.sys), u.pos); return b === 'jump-exclusion' && C.craftUnit(u) ? null/* 2026-12-09 #97 B ★ ours: the zone holds ships only. Craft are under no traffic control and have no stowed run (spec §2); at their speed the way out of a zone 13,000 km and more across would take hours. Not decided by the user: reported */ : b; }
 // 2026-12-04 X-3 (docs/judgment-audit-2026-12-04.md): the bar on a scene and a point, so the trial (its own scene, the planet at the
 // origin: sceneForKey) judges a jump where the fleet game does.
 function sceneJumpBarred(scene, p) {
  if (!scene || !p) return null;
  if (!scene.noBody && spaceAltitude(scene, p) <= HYPER_SPACE.minAltitude) return 'low-altitude';
  if (scene.parentDir && (p[0] - scene.center[0]) * scene.parentDir[0] + (p[2] - scene.center[2]) * scene.parentDir[2] > 0) return 'primary-side';
+ // 2026-12-09 #97 B (user spec「通常空間の管制速度・跳躍禁止圏・突入・推力の改定」§3): no jump begins inside the jump-exclusion zone (summed gravity of
+ // TRAFFIC_CONTROL.jumpGravityMps2 or more). ★ ours: at the edge of the scene's space a jump may begin all the same — round a large body
+ // (radius over about 18,000 km) the whole space lies inside the zone, and a ship cannot go beyond the edge (spaceClamp).
+ if (C.inJumpExclusion(scene, p) && !sceneAtEdge(scene, p)) return 'jump-exclusion';
  return null;
 }
+function sceneAtEdge(scene, p) { return hyp(p[0] - scene.center[0], p[2] - scene.center[2]) >= scene.radius * HYPER_SPACE.edgeInset; }
+// Does the line from p along v (unit) run into the zone within `reach`? (a ship outside it, about to come round onto v)
+function jumpVectorIntoZone(scene, p, v, reach) { if (!v || !C.jumpExclusionSources(scene).length) return false; const n = 64; for (let i = 1; i <= n; i++) { const q = add(p, scale(v, reach * i / n)); if (C.inJumpExclusion(scene, q) && !sceneAtEdge(scene, q)) return true; } return false; }
+const JUMP_RUN = Object.freeze({fullRad: 30 * Math.PI / 180/* ★ */});
 // The line a group comes in on (dir: from the centre toward where it comes from; side: to its right seen from the centre), shifted
 // sideways by `lat`, and how far along it the group may stop: t is the distance from the centre along dir.
 function arrivalLine(w, side, sys, dir, lat = 0, halfWidth = 0) {
@@ -26131,12 +26179,17 @@ function setArrival(w, gid, o) {
 function jumpBarStatus(w,g,u,status){const barred=g.spool?.burstStarted?null:jumpBarred(w,u);return barred?{...status,ready:false,reason:status.reason||barred,barred}:status;}
 function groupHyperspaceReadiness(w,g){
  const towed=towedIn(w,g),units=[];
- for(const id of g.units){const u=w.units.get(id);if(!alive(u)||u.sys==null||towed.has(id))continue;u.hyperTowKg=hyperTowMassKg(w,u);const status=C.hyperspaceReadiness(u,u.velocity,jumpVector(w,u),{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD});units.push(jumpBarStatus(w,g,u,{id:u.id,...status}));}
+ for(const id of g.units){const u=w.units.get(id);if(!alive(u)||u.sys==null||towed.has(id))continue;u.hyperTowKg=hyperTowMassKg(w,u);const status=C.hyperspaceReadiness(u,u.velocity,jumpVector(w,u),{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD,jumpExclusion:!g.spool?.burstStarted&&jumpBarred(w,u)==='jump-exclusion'});units.push(jumpBarStatus(w,g,u,{id:u.id,...status}));}
  const completed=units.length===0&&g.spool?.left>0&&g.units.some(id=>alive(w.units.get(id)));return {ready:completed||units.length>0&&units.every(u=>u.ready),units,reason:units.find(u=>!u.ready)?.reason||null};
 }
 function jumpDepartures(w){
  for(const g of w.groups.values()){
   const sp=g.spool;if(!sp)continue;if(sp.block&&sp.burstStarted&&w.time>=sp.block.at){emergencyDepartureStop(w,g);continue;}const status=groupHyperspaceReadiness(w,g);sp.readiness=status;
+  // 2026-12-09 #97 B: every ship that jumps charged (and the preparation over): the traffic control is lifted for this group until it has gone —
+  // its ships stow and run at full engines out of the zone and onto their jump vector (the mover's u.jump branch, jumpRun).
+  // (regression review 2026-12-09: lifted is this tick's judgment, not a mark that stays — a burst cut for want of power, a drive whose charge
+  // has gone: the control is back, and the ships brake to it, until all are charged again. The burst itself keeps it.)
+  {const all=!sp.blocked&&sp.t>=sp.need&&status.units.length>0&&status.units.every(u=>u.chargeReady&&u.powerReady);if(all)sp.lifted=true;else if(!sp.burstStarted)delete sp.lifted;}
   if(sp.burstStarted&&(sp.blocked||status.units.some(u=>!u.powerReady)||g.units.some(id=>w.units.get(id)?.hyperBurst?.held))){abortGroupHyperspaceBurst(w,g);continue;}/* v27 a burst held for want of charge is aborted and refunded, not left waiting (regression review 2026-11-17) */
   if(sp.blocked||!sp.burstStarted&&!status.ready)continue;spoolSequence(w,g);
   if(g.spool&&sp.seq&&sp.left>=sp.seq.length&&Number.isFinite(sp.entryStartedAt)&&w.time-sp.entryStartedAt>=sp.seq.length*sp.gap)departGroup(w,g);
@@ -26524,7 +26577,7 @@ const hdgVec = h => [Math.cos(h), 0, Math.sin(h)];
 const toLocal = (h, d) => { const c = Math.cos(h), s = Math.sin(h); return [d[0] * c + d[2] * s, d[1], -d[0] * s + d[2] * c]; };
 // A ship's offset in the formation as it now stands: its slot turned by rot (after a simultaneous turn) and opened by spread.
 const tfLocal = (tf, id) => { const o = tf.slot[id] || [0, 0, 0], c = Math.cos(tf.rot), s = Math.sin(tf.rot), k = tf.spread; return [(o[0] * c - o[2] * s) * k, o[1] * k, (o[0] * s + o[2] * c) * k]; };
-function tfInit(m, sys, t) { const F = m[0], h = F.yaw || 0; return {sys, t, ref: [...F.pos], hdg: h, vel: [0, 0, 0], rot: 0, spread: 1, slot: {}, sh: {}, sig: '', form: null, open: null, gap: 1000, track: [{p: [...F.pos], h, s: 0}], s: 0, reform: false, turning: null, err: 0, errMed: 0, vSus: 0, slow: null, formT: -1e9}; }
+function tfInit(m, sys, t, arr = null/* 2026-12-09 #97 B: a group just out of hyperspace (deployGroup's g.arriveVel): the way it has, or how far ahead of its ships the frame stands; else the frame starts at rest where the lead ship is */) { const F = m[0], h = F.yaw || 0, ref = arr?.ahead ? add(F.pos, arr.ahead) : [...F.pos]; return {sys, t, ref, hdg: h, vel: arr?.v ? [...arr.v] : [0, 0, 0], rot: 0, spread: 1, slot: {}, sh: {}, sig: '', form: null, open: null, gap: 1000, track: [{p: [...F.pos], h, s: 0}], s: 0, reform: false, turning: null, err: 0, errMed: 0, vSus: 0, slow: null, formT: -1e9}; }
 // (Re)assign the slots. keep: by distance from where the ships now stand (no ship jumps to its new place).
 function tfSlots(w, g, tf, m, open, keep) {
  const cur = keep ? m.map(u => toLocal(tf.hdg, sub(u.pos, tf.ref))) : null, r = groupSlots(w, g, m, open, cur);
@@ -26579,7 +26632,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
  for (const {g, m} of [...groups.values()].sort((a,b)=>Number(jointPlan.get(b.g.id)?.lead===b.g.id)-Number(jointPlan.get(a.g.id)?.lead===a.g.id))) {
   m.sort((a, b) => g.units.indexOf(a.id) - g.units.indexOf(b.id));const gi = m.findIndex(u => u.id === g.flag);if (gi > 0) m.unshift(m.splice(gi, 1)[0]);
   const o = groupOrder(w, g), sig = m.map(u => u.id).join(',');
-  let tf = g.tf;if (!tf || tf.sys !== sys) tf = g.tf = tfInit(m, sys, w.time);
+  let tf = g.tf;if (!tf || tf.sys !== sys) { tf = g.tf = tfInit(m, sys, w.time, g.arriveVel?.sys === sys && w.time - g.arriveVel.t < 5 ? g.arriveVel : null); delete g.arriveVel; }
   // a controller not run for a while (out of battle the system rests) starts again from rest
   if (w.time - (tf.t ?? w.time) > 1) tf.vel = [0, 0, 0];tf.t = w.time;
   if (tf.form !== g.formation || tf.open !== battle || tf.sig !== sig) { const change = tf.form != null && tf.form !== g.formation; tfSlots(w, g, tf, m, battle, tf.form != null); if (change) { tf.reform = true; tf.formT = w.time; } }
@@ -26998,7 +27051,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
  const clearOf = us.length >= C.HULL_GRID.min ? C.hullGrid(us, 1.12, us.reduce((m, u) => Math.max(m, u.p.maxSpeed || 0, len(u.velocity || [0, 0, 0])/* stage 2: a stowed ship runs past its deployed top speed */), 0) * dt * 1.1 + 50) : us;
  for (const u of us) {
   if (u.manual) continue;const s = sysOf.get(u.id);
-  {const det=stowDetected(w,u);C.shieldStowUpdate(u,det);if(det)u.readied=true;else delete u.readied;}/* stage 2: stowed or deployed, by its order or by what its side has detected — before anything ends this ship's tick early, so no old state outlives a tick */
+  {const det=stowDetected(w,u);C.shieldStowUpdate(u,det&&!jumpRun(w,u));if(det)u.readied=true;else delete u.readied;}/* stage 2: stowed or deployed, by its order or by what its side has detected — before anything ends this ship's tick early, so no old state outlives a tick */
   // 2026-12-03 (physics review 3) what a ship is doing this tick is said this tick: the flag does not outlive a tick that ends early below (in
   // hyperspace, towed, out of action, without power), and a ship out of action is on no pass and no ram.
   if (u.fleeing) delete u.fleeing;if (u.out) { if (u.pass) delete u.pass; if (u.ram) delete u.ram; }
@@ -27032,9 +27085,32 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    // from under 80 km (physics review: a group at rest there, an AI's above all, never left).
    if (bar === 'primary-side') { const out = scale(systemScene(w, sys).parentDir, -1); dest = add(u.pos, scale(out, 30000)); head = Math.atan2(out[2], out[0]); }
    else if (bar === 'low-altitude') { const sc = systemScene(w, sys), up = norm(sub(u.pos, sc.center)); dest = add(u.pos, scale(up, 30000)); }
-   else if (v) { dest = add(u.pos, scale(v, 30000)); head = Math.atan2(v[2], v[0]); speedCap = Math.min(len(u.velocity||[0,0,0]),C.propulsionTerminalSpeed(u)*load);steer=scale(v,speedCap);
+   else if (v) {
+    // physics review 2026-12-09 (#97 B): inside the zone, in the half away from the primary, with its jump vector towards the primary: the stop
+    // below held it in the zone for ever (no burst begins there). It leaves the zone across the primary's direction (the vector less its
+    // part towards the primary; straight away from it if nothing is left), and stops and turns once outside.
+    const pdir = bar === 'jump-exclusion' ? systemScene(w, sys).parentDir : null, toward = pdir ? v[0] * pdir[0] + v[2] * pdir[2] : 0,
+     rv = toward > 0 ? (q => len(q) > 1e-3 ? norm(q) : scale(pdir, -1))([v[0] - pdir[0] * toward, 0, v[2] - pdir[2] * toward]) : v;
+    const way = bar === 'jump-exclusion' ? runClear(w, u, rv) : rv;/* outside the zone the line is the burst's: the rule of the departure line stands as it was *//* physics review 2026-12-09 (fourth round): the run to the edge of the zone is flown in normal space along the departure line — a ship of another side the group knows of on that line is passed to one side (it was run into at some 270 km/s; before stage B the burst from where the ship stood was cut short there) */
+    dest = add(u.pos, scale(way, 30000)); head = Math.atan2(way[2], way[0]); speedCap = Math.min(len(u.velocity||[0,0,0]),C.propulsionTerminalSpeed(u)*load);
+    // 2026-12-09 #97 B (user spec §3): inside the jump-exclusion zone (bar 'jump-exclusion') it makes for the outside along its jump vector — so it
+    // is on that vector as it leaves; measured, a ship that ran straight out and then came about took 116 s to turn at the 630 km/s it had —
+    // at the controlled speed while it charges. Once the group's control is lifted (spool.lifted: all charged) it runs stowed at full engines,
+    // inside the zone or outside it, with no slowing planned, and goes into the burst so. ★ ours: full engines only with the bow within
+    // JUMP_RUN.fullRad of the vector; coming about, it holds the way it has (as v27).
+    { const lifted = !!sp?.lifted && !sp.burstStarted, stowed = C.shieldStowed(u);
+     if (lifted && stowed && Math.abs(angle(head - u.yaw)) <= JUMP_RUN.fullRad) speedCap = C.propulsionTerminalSpeed(u) * load;
+     else if (bar === 'jump-exclusion' && !stowed) { if (lifted) speedCap = Math.max(0, u.p.maxSpeed || 0); }/* deployed (a battle, or by order): while it charges it holds the way it has, as v27 — measured 2026-12-09: made to run at its deployed top speed, its engines took the reactors' spare and the drive never charged (a group beside an enemy: 0% after 1,500 s; before this change it had gone in 244 s). Charged, one still deployed (by order) goes at its deployed top speed (regression review: it only held its way) */
+     else if (bar === 'jump-exclusion' && !lifted && !spoolCraftOut(w, w.groups.get(u.group))) speedCap = C.unitSpeedLimit(u, unitControl(w, u, dt));
+     // (Opus review 2026-12-09) not lifted (charging, or the lift taken back: a burst cut, a charge lost, the order given anew at speed): stowed it is
+     // under the control wherever it is — outside the zone too it held the hundreds of km/s it had and ran to the edge of the space.
+     if (!lifted && stowed && sp && !sp.burstStarted) speedCap = Math.min(speedCap, C.unitSpeedLimit(u, unitControl(w, u, dt))); }
+    steer = scale(way, speedCap);
+    // #97 B: outside the zone with its jump vector leading into it, it comes to rest there and turns (as for the barred half below): running on
+    // along v it would be barred.
+    if (!bar && sp && !sp.burstStarted) { const sc = systemScene(w, sys); if (jumpVectorIntoZone(sc, u.pos, v, sc.radius * 2)) { speedCap = 0; steer = [0, 0, 0]; } }
     // where the jump vector points into the barred half, the ship comes to rest outside it and turns there (it would drift back in while turning)
-    { const pd = sp && !sp.burstStarted ? systemScene(w, sys).parentDir : null; if (pd && v[0] * pd[0] + v[2] * pd[2] > 0) { speedCap = 0; steer = [0, 0, 0]; } } }
+    { const pd = sp && !sp.burstStarted && bar !== 'jump-exclusion' ? systemScene(w, sys).parentDir : null; if (pd && v[0] * pd[0] + v[2] * pd[2] > 0) { speedCap = 0; steer = [0, 0, 0]; } } }
    else { let cx = 0, cz = 0, n = 0;for (const x of us) if (x.side !== u.side && fighting(x)) { cx += x.pos[0]; cz += x.pos[2]; n++; }
     if (n) { const away = norm([u.pos[0] - cx / n, 0, u.pos[2] - cz / n]); dest = add(u.pos, scale(away, 30000)); head = Math.atan2(away[2], away[0]); } }
   } else if (u.tractor && !u.tractor.lock && byId.get(u.tractor.target)) {
@@ -28776,7 +28852,7 @@ function step(w, dt, maxN = 4000) {
 function tick(w, dt) {
  if(w.result){resultBeamTail(w,dt);return;}
  const navigationTime=w.time;w.time += dt;
- for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));C.crewShortOut(u,combatCtx(w,u.sys))/* 2026-12-06 a ship short of crew from the start is out of action at once */;u.hyperTowKg=hyperTowMassKg(w,u);if(!u.manual&&u.sys!=null){const det=stowDetected(w,u);C.shieldStowUpdate(u,det);if(det)u.readied=true;else delete u.readied;}else delete u.readied;/* a flown ship (the trial decides its state) or one between systems carries no old judgment (reviews 2026-12-06) *//* 2026-12-06 every ship, every tick — a ship lying still in a quiet system is stowed too (its field would show: unitSig) */}/* v27 a tower's charge covers the hull it tows */
+ for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));C.crewShortOut(u,combatCtx(w,u.sys))/* 2026-12-06 a ship short of crew from the start is out of action at once */;u.hyperTowKg=hyperTowMassKg(w,u);if(!u.manual&&u.sys!=null){const det=stowDetected(w,u);C.shieldStowUpdate(u,det&&!jumpRun(w,u));if(det)u.readied=true;else delete u.readied;}else delete u.readied;/* a flown ship (the trial decides its state) or one between systems carries no old judgment (reviews 2026-12-06) *//* 2026-12-06 every ship, every tick — a ship lying still in a quiet system is stowed too (its field would show: unitSig) */}/* v27 a tower's charge covers the hull it tows */
  for (const g of w.groups.values()) {
   const towed=towedIn(w,g),powerLost=g.units.some(id=>{const u=w.units.get(id);return alive(u)&&u.powerLossDisabled&&!towed.has(id);});
   if(powerLost){abortGroupHyperspaceBurst(w,g);if(cancelJump(w,g.id)){g.waitJump=null;g.craftWait=null;g.sidestep=null;}}
@@ -29058,7 +29134,7 @@ function raidCheck(w, id, to, hyperOnly = false) {
  if (home.sys == null || home.jump || home.out) return {ok: false, why: home.out ? '母艦が航行不能です' : '母艦が移動中です', hc};
  if (to == null || !S[to] || to === home.sys) return {ok: false, why: '目標の星系を選んでください', hc};
  // 2026-12-02 The wing jumps from where its carrier stands, under the same bars as a ship (docs/space-hyperspace-spec-2026-11-30.md §5: 80 km and below; the primary's side of a moon's scene).
- { const bar = jumpBarred(w, home); if (bar) return {ok: false, why: bar === 'low-altitude' ? '母艦が高度 80 km 以下にいます（ジャンプ不可）' : '母艦が主星の側の半分にいます（ジャンプ不可）', barred: bar, hc}; }
+ { const bar = jumpBarred(w, home); if (bar && bar !== 'jump-exclusion'/* #97 B ★: a wing's strike leaves from beside its carrier as before, inside the zone or not (craft: see jumpBarred) */) return {ok: false, why: bar === 'low-altitude' ? '母艦が高度 80 km 以下にいます（ジャンプ不可）' : '母艦が主星の側の半分にいます（ジャンプ不可）', barred: bar, hc}; }
  if (sq.some(s => s.state !== 'docked')) return {ok: false, why: '発艦中の中隊があります（いったん帰還させてください）', hc};
  // v23 The whole raid must be out and formed up together before it jumps: no more squadrons than the carrier (and its
  // flagship) can control at once.
