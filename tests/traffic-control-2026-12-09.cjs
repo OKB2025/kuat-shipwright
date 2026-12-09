@@ -48,7 +48,7 @@ test('the controlled speed of a place, and the plan that has a ship at 100 km/s 
  const plan=(x,v)=>C.controlledSpeedPlan(s,[x,0,0],v,acc,0);
  assert.equal(plan(ring*.5,[1e5,0,0]),100e3,'inside');assert.equal(plan(ring*1.5,[1e5,0,0]),140e3,'outside and going away');assert.equal(plan(ring*1.5,[0,0,0]),140e3,'at rest outside');
  assert.equal(plan(ring+5e6,[-1e5,0,0]),140e3,'far out, inbound: the lane\'s speed still');
- const room=1e5,p=plan(ring+room,[-1.2e5,0,0]);near(p,Math.sqrt(1e10+2*(acc*.5)*room),1e-3,'inbound near the boundary: what braking with half its thrust takes off by the boundary');assert.ok(p>100e3&&p<140e3);
+ const room=1e5,p=plan(ring+room,[-1.2e5,0,0]);near(p,Math.sqrt(1e10+2*(acc*.5/C.THRUST_SCALE)*room),1e-3,'inbound near the boundary: what braking with a quarter of its thrust takes off by the boundary')/* 2026-12-09 #97 D (expectation changed): the plan keeps the room it had before the thrust was doubled: half of the old figure is a quarter of the new */;assert.ok(p>100e3&&p<140e3);
  near(plan(ring+1,[-1.2e5,0,0]),100e3,1e-4,'at the boundary: the zone\'s speed');
  let last=Infinity;for(const d of [2e6,1e6,5e5,2e5,5e4,1e3]){const q=plan(ring+d,[-1.2e5,0,0]);assert.ok(q<=last+1e-6,'it falls as the boundary nears');last=q;}
  assert.ok(plan(ring+2e5,[-1.2e5,0,0])<C.controlledSpeedPlan(s,[ring+2e5,0,0],[-1.2e5,0,0],acc*4,0),'more thrust, a later slowing');
@@ -101,7 +101,7 @@ test('what a stowed ship can use at full throttle does not fall with its throttl
  const u=unit(true),acc0=C.propulsionMotion(u).acc0,healthy=Math.min(acc0,C.cruiseBasis(u.p).accelMps2);near(C.stowedUsableAccel(u,acc0),healthy,1e-12,'no reading yet: the healthy figure');
  u._accFull=12000;u._accSig=C.stowedDriveState(u).sig;assert.equal(C.stowedUsableAccel(u,acc0),12000);u.maneuver=.01;assert.equal(C.stowedUsableAccel(u,acc0),12000,'the throttle is no part of it');
  u._thrGov=.5;assert.equal(C.stowedUsableAccel(u,acc0),6000,'what the heat lets through is');u._thrCap=.25;assert.equal(C.stowedUsableAccel(u,acc0),3000);
- near(C.arrivalSpeed(u,acc0,1e6,1,0),Math.sqrt(3000*1e6),1e-9,'the figure the arrival is planned with');
+ near(C.arrivalSpeed(u,acc0,1e6,1,0),Math.sqrt(3000/C.THRUST_SCALE*1e6),1e-9,'the figure the arrival is planned with')/* 2026-12-09 #97 D (expectation changed): a stowed ship plans its stop with the room it had before the thrust was doubled (arrivalSpeed: 1/THRUST_SCALE of what it can use) */;
 });
 
 test('the trial: the flown ship, stowed, is cut off at the controlled speed, brakes when over it, and is left alone deployed, as a craft or running up a jump',()=>{
@@ -127,7 +127,7 @@ test('the trial\'s cruise row: under traffic control it shows the controlled spe
  const vm=require('node:vm'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),fn=app.slice(app.indexOf('function trialCruiseHTML('),app.indexOf('function trialReset('));
  const u=unit(true),ctx=vm.createContext({C,trial:{V:[1e5,0,0],escorts:[],controlSpeed:1e5},tv:{len:v=>Math.hypot(...v)},escortSystemsUnit:()=>null,cruiseSpeedText:v=>Math.round(v/1000)+' km/s'});vm.runInContext(fn+';globalThis.row=trialCruiseHTML;globalThis.T=trial;',ctx);
  const held=ctx.row(u);assert.match(held,/data-trial-control/);assert.match(held,/巡航速度（管制速度）/);assert.match(held,/> 100 km\/s</);assert.match(held,/class="ok"/,'at the controlled speed');
- ctx.T.controlSpeed=null;const free=ctx.row(u);assert.doesNotMatch(free,/data-trial-control/);assert.match(free,/最も遠くへ行ける速度/);assert.match(free,/> 1[01]\d\d km\/s</,free)/* the fuel-best speed with the way it has (1,088 km/s from rest) */;
+ ctx.T.controlSpeed=null;const free=ctx.row(u);assert.doesNotMatch(free,/data-trial-control/);assert.match(free,/最も遠くへ行ける速度/);assert.match(free,/> 2[12]\d\d km\/s</,free)/* the fuel-best speed with the way it has. 2026-12-09 #97 D (expectation changed): the thrust is doubled, and the fuel-best speed with it (1,088 km/s from rest before, 2,178 km/s now; 2,203 with this way on) */;
  const en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');for(const k of ['"巡航速度（管制速度）"','"管制"'])assert.ok(en.includes(k),k);
 });
 
@@ -410,4 +410,42 @@ test('C: a ship with next to no thrust does not wait stowed to brake: it deploys
   meet(5e6);low();R.tick(w,.25);assert.equal(C.shieldStowed(u),false,'governed to '+gov+': deployed');assert.equal(u.stowBrake,undefined);}
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(core,/if\(u\.arriveFast\|\|u\.underFire\|\|u\.towedBy\)return true;/,'a ship just out of hyperspace, one hit and one towed deploy at once');
  assert.match(core,/if \(ways\[i\]\.dep && arriveFoe\) u\.arriveFast = true; else delete u\.arriveFast;/);
+});
+
+// ---- stage D (§5): the thrust a watt gives is doubled (user 2026-12-09「推力は現状の2倍」) ----
+test('D: THRUST_SCALE is 2: the W/N of the engine conversion and of the standard engine are halved, the deployed resistance doubled, the top speeds kept',()=>{
+ assert.equal(C.THRUST_SCALE,2);const E=C.ENGINE_CONVERSION,M=C.MOTION_RESISTANCE,near=(a,b,m)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*1e-9,`${m}: ${a} against ${b}`);
+ near(C.engineConversionCoefficient(E.referenceSmallMassKg),2e9/2,'small W/N');near(C.engineConversionCoefficient(E.referenceLargeMassKg),7608555058.328145/2,'large W/N');assert.equal(E.legacyEstimateWattsPerNewton,2e9,'the input a catalogue craft is taken to need stays');
+ near(M.referenceAccelMps2,3999.1037971899486*2*C.G0*C.FLEET_RULES.accelScale,'TIE/ln calibration acceleration');near(M.referenceLargeAccelMps2,2972.473437207956*2*C.G0*C.FLEET_RULES.accelScale,'Venator calibration acceleration');
+ near(M.referenceAccelMps2/C.motionResistanceRate(E.referenceSmallMassKg),100*C.MGLT.ms,'100 MGLT');near(M.referenceLargeAccelMps2/C.motionResistanceRate(E.referenceLargeMassKg),50*C.MGLT.ms,'50 MGLT');
+ assert.equal(C.MOTION_RESISTANCE_VERSION,5);assert.equal(C.ENGINE_CONVERSION_MODEL_VERSION,2);
+});
+test('D: the test Dreadnought: twice the acceleration (3,047 G), the same deployed top speed, engine input, engine heat and charge time',()=>{
+ const {S,profile:p}=design(),pr=p.propulsion,near=(a,b,m,e=1e-6)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*e,`${m}: ${a} against ${b}`);
+ /* the figures before, measured on main 4231fe90 (probe cmp.cjs): 1,523.436 G, 518.045 m/s, 9.98954e23 W in, 1.59533e23 W of engine heat, 119.588 s */
+ near(S.accelG,2*1523.436485767379,'accelG');near(pr.ratedAccelMps2,2*14963.202312613585,'rated');near(p.maxSpeed,518.0450609304161,'deployed top speed');near(S.MGLT,518.0450609304161/C.MGLT.ms,'MGLT from the top speed');
+ near(p.grid.De,9.989537811985899e23,'De');near(S.jumpChargeS,119.58823142648683,'charge time');assert.equal(S.structLimited,false);
+});
+test('D: the base estimate takes its MGLT from the deployed top speed, not accelG/30, and a profile saved before reads at twice the thrust',()=>{
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.doesNotMatch(core,/S\.MGLT=Math\.round\(S\.accelG\/30\)/);assert.match(core,/S\.MGLT=\(\(\)=>\{const k=motionResistanceRate\(S\.mass\*1000\);return k>0\?Math\.round\(S\.aEff\*FLEET_RULES\.accelScale\/k\/MGLT\.ms\):0;\}\)\(\)/);
+ /* physics review 2026-12-09: the profile as main 269cebde saved it — conversion 1, the rated acceleration 14,963.2 m/s² (probe cmp.cjs on main), the engines' rated thrust half of today's */
+ const p=JSON.parse(JSON.stringify(design().profile)),saved=14963.202312613585;p.propulsion.conversionModelVersion=1;p.propulsion.ratedAccelMps2=saved;p.propulsion.accelerationLimitMps2=saved;for(const e of [...(p.propulsion.engines||[]),...(p.propulsion.cores||[])]){e.conversionModelVersion=1;for(const k of ['ratedThrustN','thrustN','ratedShaftN'])if(Number.isFinite(e[k]))e[k]/=2;}
+ const q=C.reactorSupplyProfile(p,true);assert.equal(q.propulsion.conversionModelVersion,2);assert.ok(Math.abs(q.propulsion.ratedAccelMps2-2*saved)<=saved*1e-9,'a profile saved before reads at twice the acceleration: '+q.propulsion.ratedAccelMps2);assert.ok(Math.abs(C.propulsionTerminalSpeed(q)-518.0450609304161)<1e-6,'and at the same deployed top speed');
+});
+test('D: the rules of thumb that read an acceleration in G keep their scale from before the doubling (turn rate, agility, roles, craft speed and air rating)',()=>{
+ /* physics and regression reviews 2026-12-09: these took the doubled G as it was — the turn rate rose by √2, agility went 0.51 -> 0.9, and a ship of 1,500 G or a single-seater of 2,000 G changed its role. Figures of main 269cebde (probes derived.cjs, limit.cjs) */
+ const {S,profile:p}=design(),TS=C.THRUST_SCALE,near=(a,b,m)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*1e-9,`${m}: ${a} against ${b}`);
+ near(p.agility,0.5086073332080301,'agility');assert.equal(p.turnRate,.015);assert.equal(S.cls.role,'砲戦');
+ near(C.designTurnRate({},400,3000*TS),.11*Math.sqrt(1600/400),'a 400 m ship at twice 3,000 G turns as 3,000 G did');near(C.sublightMGLT(3000*TS),2.57*Math.pow(3000,.42),'the assumed MGLT');
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
+ assert.match(core,/S\.accelG >= 3000\*THRUST_SCALE/);assert.match(core,/S\.accelG>=4000\*THRUST_SCALE/);assert.match(core,/2070\*Math\.pow\(G\/THRUST_SCALE/);assert.match(core,/Math\.max\(1,G\/THRUST_SCALE/);assert.match(app,/S\.accelG \/ C\.THRUST_SCALE/);assert.match(app,/Math\.max\(1,g\/C\.THRUST_SCALE/);
+});
+
+test('D: a craft record saved before the doubling keeps the speed its G gave, a record saved after is marked, and the corner speed stays on the G before',()=>{
+ /* physics and high-effort reviews 2026-12-09 (second round): craftSpeed reads today's G, and a record with no blueprint and no power profile holds the G it was saved with and no mark — it read 0.79 of its speed (3,700 G: 2,070 -> 1,635 m/s). Figures of main 269cebde (probe oldcraft.cjs): 2,070, 2,360 and 3,088 m/s */
+ const reg=(g,extra={})=>R.CRAFT[R.registerDesignCraft({name:'Old craft '+g+JSON.stringify(extra),dims:[12,9,3],craft:{role:'fighter',speed:2000,accelG:g,aa:1,strike:20,gun:20,armor:1,crew:1,...extra}})].speed;
+ assert.equal(reg(3700),2070);assert.equal(reg(5441),2360);assert.equal(reg(12000),3088);assert.equal(reg(3700*C.THRUST_SCALE,{thrustScale:C.THRUST_SCALE}),2070,'a marked record is read on its own scale');
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(core,/accelG:Math\.round\(G\),thrustScale:THRUST_SCALE/,'a new snapshot carries the mark');{const old=C.cleanDesignCraft({name:'Old',dims:[12,9,3],craft:{role:'fighter',speed:2000,accelG:3700,aa:1,strike:20,gun:20,armor:1,crew:1}}),now=C.cleanDesignCraft({name:'Now',dims:[12,9,3],craft:{role:'fighter',speed:2000,accelG:7400,thrustScale:C.THRUST_SCALE,aa:1,strike:20,gun:20,armor:1,crew:1}});assert.equal(old.craft.accelG,3700);assert.equal(old.craft.thrustScale,undefined,'an old record is kept as it was saved');assert.equal(now.craft.accelG,7400);assert.equal(now.craft.thrustScale,C.THRUST_SCALE);assert.equal(old.craft.speed,now.craft.speed);assert.deepEqual(JSON.parse(JSON.stringify(C.cleanDesignCraft(now))),JSON.parse(JSON.stringify(now)),'read again it is the same');}
+ near(C.cornerSpeed({p:{accel:16,turnRate:.24}}),16/C.THRUST_SCALE/.24,1e-12,'the corner speed');
+ {const only=C.cleanDesignCraft({name:'Loaded only',dims:[12,9,3],craft:{role:'fighter',speed:2000,speedLoaded:1800,accelLoaded:6000,thrustScale:C.THRUST_SCALE,aa:1,strike:20,gun:20,armor:1,crew:1}});assert.equal(only.craft.thrustScale,C.THRUST_SCALE,'a marked record with accelLoaded alone keeps its mark');assert.deepEqual(JSON.parse(JSON.stringify(C.cleanDesignCraft(only))),JSON.parse(JSON.stringify(only)));}
 });

@@ -10,7 +10,8 @@ for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.j
 }
 const {C,R,data}=vm.runInContext('({C:Core,R:Rts,data:YardFleetData})',cx),plain=v=>JSON.parse(JSON.stringify(v)),probe=cx.__sublightRuntimeProbe;
 const near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.abs(b))*1e-9,`${a} != ${b}`);
-const smallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,largeMass=C.ENGINE_CONVERSION.referenceLargeMassKg,smallRate=3999.1037971899486*C.G0*C.FLEET_RULES.accelScale/2000,largeRate=2972.473437207956*C.G0*C.FLEET_RULES.accelScale/1000,dragExponent=Math.log(largeRate/smallRate)/Math.log(largeMass/smallMass),dragRate=mass=>smallRate*Math.pow(mass/smallMass,dragExponent);
+// 2026-12-09 #97 D (expectation changed): the calibration accelerations take THRUST_SCALE (the thrust is doubled and the deployed resistance with it; the reference speeds stay)
+const smallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,largeMass=C.ENGINE_CONVERSION.referenceLargeMassKg,smallRate=C.THRUST_SCALE*3999.1037971899486*C.G0*C.FLEET_RULES.accelScale/2000,largeRate=C.THRUST_SCALE*2972.473437207956*C.G0*C.FLEET_RULES.accelScale/1000,dragExponent=Math.log(largeRate/smallRate)/Math.log(largeMass/smallMass),dragRate=mass=>smallRate*Math.pow(mass/smallMass,dragExponent);
 const physicalSpeed=p=>C.healthyMotionPlan(p).accelerationMps2*C.FLEET_RULES.accelScale/dragRate(p.propulsion.massKg);
 const expected={imperial:60,imperial2:60,venator:50,acclamator:45,cr90:81,hammerhead:85,mc80home:60,mc80liberty:60,mc75:70,munificent:70,providence:70,providenceDn:70,subjugator:70,lucrehulk:50,nebulonb:40,gr75:20,gozanti:70,executor:40,dreadnaught:40,tie_ln:100,tie_in:110,tie_sa:90,lambda:54,xwing:100,ywing:70,awing:120,bwing:91,vwing:130,arc170:100,btlb:100,v19:100,z95:100,vulture:120,tri:125,hyena:110,laat:50,sentinel:70,uwing:95};
 C.buildDesign=()=>{throw Error('Reference-speed tests must never run a stock constructor');};

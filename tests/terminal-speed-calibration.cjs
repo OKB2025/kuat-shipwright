@@ -4,7 +4,8 @@ for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core
 const {C,R}=vm.runInContext('({C:Core,R:Rts})',cx),plain=x=>JSON.parse(JSON.stringify(x));
 const near=(a,b,msg='')=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.abs(b))*1e-10,msg+': '+a+' != '+b);
 const smallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,largeMass=C.ENGINE_CONVERSION.referenceLargeMassKg;
-const smallRate=3999.1037971899486*C.G0*C.FLEET_RULES.accelScale/2000,largeRate=2972.473437207956*C.G0*C.FLEET_RULES.accelScale/1000;
+// 2026-12-09 #97 D (expectation changed): the calibration accelerations take THRUST_SCALE (the thrust is doubled and the deployed resistance with it; the reference speeds stay)
+const smallRate=C.THRUST_SCALE*3999.1037971899486*C.G0*C.FLEET_RULES.accelScale/2000,largeRate=C.THRUST_SCALE*2972.473437207956*C.G0*C.FLEET_RULES.accelScale/1000;
 const dragExponent=Math.log(largeRate/smallRate)/Math.log(largeMass/smallMass),expectedRate=mass=>smallRate*Math.pow(mass/smallMass,dragExponent);
 function profile(massKg=1e6,physicalAccel=500,legacySpeed=1200){
  const wattsPerNewton=C.engineConversionCoefficient(massKg),input=massKg*physicalAccel*wattsPerNewton,e={id:2,machineryId:2,moduleIndex:1,powerNode:'p2',heatNode:'p2',domain:'main',ratedInputW:input,ratedThrustN:massKg*physicalAccel,wattsPerNewton,effectiveMachineryVolumeM3:Math.PI*2,machineryLengthM:2,machineryRadiusM:1,machineryShape:'cylinder',driveProfileId:'standard',machineryGradeId:'standard',direction:[1,0,0],valid:true,available:true,connected:true,outletAvailable:true,pathCapacityW:1e30};
@@ -23,7 +24,7 @@ const paid=(u,fraction)=>{C.allocateShipPower(u,C.fleetSystems(u),{throttle:frac
 test('one common drag law meets both cold reference points after finite mandatory loads',()=>{
  // These controlled ledgers independently exercise the two measured cold
  // anchor accelerations. Actual stock blueprints are verified separately.
- for(const[key,mass,nominalG,coldG,speed]of[['tie_ln',smallMass,4100,3999.1037971899486,2000],['venator',largeMass,3000,2972.473437207956,1000]]){
+ for(const[key,mass,nominalG,coldG,speed]of[['tie_ln',smallMass,4100*C.THRUST_SCALE,3999.1037971899486*C.THRUST_SCALE,2000],['venator',largeMass,3000*C.THRUST_SCALE,2972.473437207956*C.THRUST_SCALE,1000]]/* 2026-12-09 #97 D (expectation changed): the anchors' accelerations take THRUST_SCALE; the reference speeds stay */){
  const p=profile(mass,nominalG*C.G0);p.grid.fixed=p.grid.P*(1-coldG/nominalG);
  const before=JSON.stringify(p),u=unit(key,p),alias=unit('unrelated-name',p),a=coldG*C.G0*C.FLEET_RULES.accelScale,plan=C.healthyMotionPlan(u.p);
  /* PR #112 curve-B: the anchor law (rate = cold acceleration / reference speed, and that acceleration holding the reference speed) is
