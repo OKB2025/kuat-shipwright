@@ -3496,7 +3496,7 @@ function scores(S) {
   return [
     {k: '火力', v: cl(100 * (1 - Math.exp(-fpd / 100)))},
     {k: '防御', v: cl(40 * Math.min(1, S.shieldPct / 1.5) + 35 * Math.min(1, S.armorHull / 1.5) + 25 * S.protectedFrac)},
-    {k: '速力', v: cl(100 * Math.min(1, S.accelG / 4000))},
+    {k: '速力', v: cl(100 * Math.min(1, S.accelG / C.THRUST_SCALE /* 2026-12-09 #97 D: the bar keeps its scale from before the thrust was doubled */ / 4000))},
     {k: '航空', v: cl(100 * Math.min(1, (S.cls.hangarFrac || 0) / 0.3))},
     {k: '超空間', v: S.hyperClass ? cl(100 * (6 - S.hyperClass) / 5.5) : 0},
     {k: '耐久', v: cl(60 + 40 * (1 - S.vuln))/* 2026-12-05 the longitudinal strength is abolished; its term is the full 60 it gave a hull that was not held back */},
@@ -8632,7 +8632,7 @@ function trialRateBase(p,craft){
  // the craft's handling floor, then apply support once after every axis's cap.
  const tr=turnK>0?(p?.turnRate||0)/turnK:0,tau=C.clamp(1.3*Math.sqrt((p?.len||1600)/1600),craft?.06:.5,5);
  if(!craft)return {roll:tr*2.2,yaw:tr,pitch:tr*.75,tau};
- const g=(p.accel||0)/(9.80665*C.FLEET_RULES.accelScale),q=C.clamp(.11*Math.sqrt(Math.max(1,g)/3000)*Math.sqrt(1600/Math.max(4,p.len||4)),Math.max(tr,.35),2.2);
+ const g=(p.accel||0)/(9.80665*C.FLEET_RULES.accelScale),q=C.clamp(.11*Math.sqrt(Math.max(1,g/C.THRUST_SCALE /* 2026-12-09 #97 D: as C.designTurnRate */)/3000)*Math.sqrt(1600/Math.max(4,p.len||4)),Math.max(tr,.35),2.2);
  return {roll:Math.min(4.6,q*2.6)*turnK,yaw:q*.7*turnK,pitch:q*turnK,tau};
 }
 function trialMaxRates(){const p=trial.p,b=trialRateBase(p,trial.craft),k=Math.min(1,Math.abs(trial.vf)/Math.max(1,p.maxSpeed)),sf=trial.craft?.75+.25*k:.45+.55*k;return [b.roll,b.yaw*sf,b.pitch*sf];}
