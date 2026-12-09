@@ -164,3 +164,199 @@ test('the strategic map: a ship with half its engines, or held by its heat gover
   assert.ok(b.top>=T.laneSpeedMps*.999,`${tag}: it ran at the lane's speed: ${b.top}`);assert.ok(b.cross!=null&&b.cross<=T.controlledSpeedMps+bound,`${tag}: at the crossing ${b.cross}`);assert.ok(b.inTop<=T.controlledSpeedMps+1/* measured 100,000.0003 m/s: the step after the crossing ends its braking */,`${tag}: inside ${b.inTop}`);assert.ok(C.len(C.sub(u.pos,p0))<2e5,tag+': back');
  }
 });
+
+// ---- stage B (2026-12-09): the hyperspace entry and the return (user spec §3; user 2026-12-09「復帰後は管制速度に、復帰後にそのまま戦闘に入る場合は
+// 管制速度出たあと、シールドの強力な抵抗で一気に速度が下がる」) ----
+const HALF_C=C.HYPERSPACE_BURST_SPEED_MPS;
+function jumpWorld(n=1){
+ const p=design().profile,own=()=>({design:'own',air:[],ground:[],troops:0}),info={capital:false,sensor:1,hyper:1},w=R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[...Array(n)].map(own),[own()].map(x=>({...x,design:'enemy'}))]});
+ const g=[...w.groups.values()].find(x=>x.side===0),eg=[...w.groups.values()].find(x=>x.side===1),us=g.units.map(id=>w.units.get(id)),sys=g.sys,S=w.sector.systems,dest=S[sys].links.map(ei=>w.sector.edges[ei]).map(e=>e.a===sys?e.b:e.a)[0];
+ return {w,g,eg,us,u:us[0],sys,dest,scene:R.systemScene(w,sys),foe:w.units.get(eg.units[0])};
+}
+const charge=us=>us.forEach(x=>{x.hyperE=C.hyperUnitNeedJ(x);});
+
+test('B: no jump begins inside the zone; at the edge of the space one may; the low bar and the primary\'s side keep their own names',()=>{
+ const s=planet(),ring=C.jumpExclusionRings(s,0)[0].radius;assert.equal(R.sceneJumpBarred(s,[0,0,0]),'jump-exclusion');assert.equal(R.sceneJumpBarred(s,[ring*.99,0,0]),'jump-exclusion');assert.equal(R.sceneJumpBarred(s,[ring*1.01,0,0]),null);
+ assert.equal(R.sceneJumpBarred(s,[0,-2e5+7e4,0]),'low-altitude','70 km over the body: the older bar is told first');assert.equal(R.sceneJumpBarred({...s,noBody:true},[0,0,0]),null);
+ assert.equal(R.sceneJumpBarred({...s,parentDir:[1,0,0]},[ring*2,0,0]),'primary-side');assert.equal(R.sceneJumpBarred({...s,parentDir:[1,0,0]},[-ring*.5,0,0]),'jump-exclusion');
+ /* a large body: the whole space is inside the zone, and a jump may begin at its edge (★ ours) */
+ const big=planet(6e7,{radius:1.1e8});assert.equal(C.inJumpExclusion(big,[1.09e8,0,0]),true,'the zone reaches beyond the space');assert.equal(R.sceneJumpBarred(big,[5e7,0,0]),'jump-exclusion');assert.equal(R.sceneJumpBarred(big,[1.1e8*R.HYPER_SPACE.edgeInset,0,0]),null,'at the edge');assert.equal(R.sceneJumpBarred(big,[1.1e8*.97,0,0]),'jump-exclusion');
+});
+
+test('B: the readiness tells the charge first, then the zone, then the heading',()=>{
+ const u=unit(true);u.yaw=Math.PI/2;const q=o=>C.hyperspaceReadiness(u,[0,0,0],[1,0,0],{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD,...o});
+ u.hyperE=0;assert.equal(q({jumpExclusion:true}).reason,'hyper-charging');u.hyperE=C.hyperUnitNeedJ(u);assert.equal(q({jumpExclusion:true}).reason,'jump-exclusion');assert.equal(q({jumpExclusion:true}).ready,false);assert.equal(q({}).reason,'aligning');
+ u.yaw=0;assert.equal(q({jumpExclusion:true}).reason,'jump-exclusion','aligned and charged, still inside');assert.equal(q({}).ready,true);
+});
+
+test('B: a charged ship inside the zone runs out of it along its jump vector at full engines, and bursts once outside',()=>{
+ const {w,g,u,dest,scene}=jumpWorld();charge([u]);assert.equal(C.inJumpExclusion(scene,u.pos),true,'it starts inside');assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;
+ let seen=false,topIn=0,burstIn=false,t=0,aimed=true,minC=1;const S=w.sector.systems,d=[S[dest].pos[0]-S[g.sys].pos[0],0,S[dest].pos[1]-S[g.sys].pos[1]],v=C.norm(d);
+ for(let i=0;i<4000&&g.sys!=null;i++){R.tick(w,.25);t+=.25;const inside=g.sys!=null&&C.inJumpExclusion(scene,u.pos);if(g.spool?.readiness?.reason==='jump-exclusion'){seen=true;assert.equal(g.spool.lifted,true,'the control is lifted');assert.equal(g.spool.readiness.units[0].barred,'jump-exclusion');}
+  if(inside&&!u.hyperBurst){const sp=C.len(u.velocity);topIn=Math.max(topIn,sp);if(sp>T.controlledSpeedMps*1.5){const c=C.dot(C.norm(u.velocity),v);if(c<minC)minC=c;aimed=aimed&&c>Math.cos(Math.PI/6)/* full engines begin with the bow within 30 degrees of the vector (JUMP_RUN.fullRad); measured least 0.905 */;}assert.equal(C.shieldStowed(u),true,'stowed on its run');}if(inside&&g.spool?.burstStarted&&u.hyperBurst?.t===0)burstIn=true;}
+ assert.ok(seen,'the reason was jump-exclusion');assert.equal(g.sys,null,'it went');assert.ok(topIn>T.controlledSpeedMps*3,'far over the controlled speed inside the zone: '+topIn);assert.ok(aimed,'its way was along the jump vector: '+minC);assert.equal(burstIn,false,'no burst began inside');
+ near(C.len(u.hyperEntryVelocity),HALF_C,1e-9,'0.5c at the entry');assert.ok(t<200,'measured 131 s from the order: '+t);
+});
+
+test('B: while it charges inside the zone it is held to the controlled speed; out of the zone it waits for the charge',()=>{
+ const {w,g,u,dest,scene}=jumpWorld();assert.equal(R.orderJump(w,g.id,dest).ok,true);let top=0,outAt=null;
+ for(let i=0;i<1200&&g.sys!=null&&!g.spool.lifted;i++){R.tick(w,.25);if(C.inJumpExclusion(scene,u.pos))top=Math.max(top,C.len(u.velocity));else if(outAt==null)outAt=i;assert.notEqual(g.spool.readiness.reason,'jump-exclusion','not told as leaving before it is charged');}
+ assert.ok(top>T.controlledSpeedMps*.9&&top<=T.controlledSpeedMps+1,'it made for the outside at the controlled speed: '+top);assert.ok(outAt!=null,'it left the zone while charging');
+});
+
+test('B: with an enemy in the system a ship on automatic stows for its run once the control is lifted; one ordered to keep its shield deployed does not',()=>{
+ for(const mode of ['auto','deploy']){const {w,g,eg,u,foe,dest,sys}=jumpWorld();foe.sys=sys;eg.sys=sys;foe.pos=[u.pos[0]+4e4,0,u.pos[2]];foe.velocity=[0,0,0];R.orderUnit(w,u.id,{type:'hold',stow:mode});
+  for(let i=0;i<8;i++)R.tick(w,.25);assert.equal(C.shieldStowed(u),false,mode+': an enemy beside it: deployed');charge([u]);assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;for(let i=0;i<8&&g.sys!=null;i++)R.tick(w,.25);
+  assert.equal(g.spool?.lifted,true,mode);assert.equal(C.shieldStowed(u),mode==='auto',mode);}
+});
+
+// Regression review 2026-12-09 (stage B): (1) spool.lifted stayed once set — a drive that lost its charge (a burst cut and held, the power gone)
+// left the ship running stowed at full engines with nothing to wait for; it is now each tick's judgment. (2) a ship ordered to keep its
+// shield deployed, once the control was lifted, only held the way it had (it did not make for the outside); it now goes at its deployed top speed.
+test('B: the control comes back when a drive is no longer charged, and is lifted again when it is',()=>{
+ const {w,g,u,dest,scene}=jumpWorld();charge([u]);assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;
+ for(let i=0;i<400&&C.len(u.velocity)<T.controlledSpeedMps*3;i++)R.tick(w,.25);/* it comes about first */assert.equal(g.spool.lifted,true);const fast=C.len(u.velocity);assert.ok(fast>T.controlledSpeedMps*1.5&&C.inJumpExclusion(scene,u.pos),'running at full inside the zone: '+fast);
+ let last=fast;for(let i=0;i<240&&C.inJumpExclusion(scene,u.pos);i++){u.hyperE=C.hyperUnitNeedJ(u)*.5;R.tick(w,.25);assert.equal(g.spool.lifted,undefined,'not lifted while the drive is short');assert.equal(g.spool.readiness.reason,'hyper-charging');last=C.len(u.velocity);}
+ assert.ok(last<fast*.8&&(last<=T.controlledSpeedMps*1.03||!C.inJumpExclusion(scene,u.pos)),'braked to the control (it then holds it within its governor\'s swing; measured 97.9 to 100 km/s): '+last+' from '+fast);charge([u]);R.tick(w,.25);assert.equal(g.spool.lifted,true,'charged again: lifted again');
+});
+test('B: a ship ordered to keep its shield deployed makes for the outside at its deployed top speed, lifted or not',()=>{
+ const {w,g,u,dest}=jumpWorld();R.orderUnit(w,u.id,{type:'hold',stow:'deploy'});for(let i=0;i<4;i++)R.tick(w,.25);charge([u]);assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;
+ const S=w.sector.systems,v=C.norm([S[dest].pos[0]-S[g.sys].pos[0],0,S[dest].pos[1]-S[g.sys].pos[1]]);for(let i=0;i<1000;i++)R.tick(w,.25);
+ assert.equal(g.spool.lifted,true);assert.equal(C.shieldStowed(u),false);const sp=C.len(u.velocity);assert.ok(sp>u.p.maxSpeed*.9&&sp<=u.p.maxSpeed*1.001,'at its deployed top speed after 250 s (measured 517 of 518 m/s): '+sp+' of '+u.p.maxSpeed);assert.ok(C.dot(C.norm(u.velocity),v)>.99,'along its jump vector');
+});
+
+test('B: craft are not held by the zone (★ ours)',()=>{
+ const {w,u}=jumpWorld();assert.equal(R.jumpBarred(w,u),'jump-exclusion');const craft={...u,p:{...u.p,cls:{...(u.p.cls||{}),craft:true}}};assert.equal(C.craftUnit(craft),true);assert.equal(R.jumpBarred(w,craft),null);
+});
+
+test('B: out of hyperspace it has the controlled speed of the place; with no enemy there it comes out short of its stop by its stowed braking way and comes to rest without running past',()=>{
+ const {w,g,us,u,dest}=jumpWorld(3);charge(us);assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;for(let i=0;i<4000&&g.sys!=null;i++)R.tick(w,.25);assert.equal(g.sys,null);let k=0;while(g.sys==null&&k++<1e5)R.tick(w,2);assert.equal(g.sys,dest);
+ const sc=R.systemScene(w,dest),fw=[Math.cos(u.yaw),0,Math.sin(u.yaw)],r0=Math.hypot(u.pos[0],u.pos[2]);
+ for(const x of us){near(C.len(x.velocity),T.controlledSpeedMps,1e-9,'100 km/s: inside the zone');assert.ok(C.dot(C.norm(x.velocity),fw)>1-1e-9,'heading in');assert.equal(C.inJumpExclusion(sc,x.pos),true);}
+ const a=Math.min(...us.map(x=>C.stowedUsableAccel(x,C.propulsionMotion(x).acc0))),back=T.controlledSpeedMps**2/(2*a*.3);assert.ok(Math.abs(r0-(R.RULES.arrive+back))<2e4,`it came out ${Math.round(r0/1e3)} km out: the usual stop (70 km) and the braking way ${Math.round(back/1e3)} km`);
+ let past=false,rest=null;for(let i=0;i<800;i++){R.tick(w,.25);for(const x of us)if(!x.warp&&C.dot(x.pos,fw)>2e4)past=true;if(i>40&&us.every(x=>!x.warp&&C.len(x.velocity)<1)){rest=(i+1)*.25;break;}}
+ assert.ok(rest!=null&&rest<60,'at rest (measured 24 s): '+rest);assert.equal(past,false,'no ship ran past the middle');for(const x of us)assert.ok(Math.hypot(x.pos[0],x.pos[2])<5e4,'near where the group was to stop: '+Math.hypot(x.pos[0],x.pos[2]));
+});
+
+test('B: with an enemy there it comes out at the controlled speed, deployed, and the shield\'s resistance alone takes its way off — short of its stop by (v - top) / k',()=>{
+ const {w,g,eg,u,foe,dest}=jumpWorld();charge([u]);assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;for(let i=0;i<4000&&g.sys!=null;i++)R.tick(w,.25);assert.equal(g.sys,null);
+ foe.sys=dest;eg.sys=dest;foe.pos=[0,0,0];foe.velocity=[0,0,0];let k=0;while(g.sys==null&&k++<1e5)R.tick(w,2);assert.equal(g.sys,dest);
+ const rate=C.motionResistanceRate(C.motionMassKg(u.p)),top=u.p.maxSpeed,back=(T.controlledSpeedMps-top)/rate,r0=Math.hypot(u.pos[0],u.pos[2]);near(C.len(u.velocity),T.controlledSpeedMps,1e-9);
+ assert.ok(Math.abs(r0-(R.RULES.arrive+back))<2e4,`it came out ${Math.round(r0/1e3)} km out: 70 km and ${Math.round(back/1e3)} km`);
+ let t=0,v10=null;while(u.warp&&t<5){R.tick(w,.25);t+=.25;}const t0=t;for(let i=0;i<40;i++){R.tick(w,.25);assert.equal(C.shieldStowed(u),false,'deployed');}v10=C.len(u.velocity);
+ const free=T.controlledSpeedMps*Math.exp(-rate*10);assert.ok(v10<=free*1.02&&v10>=free*.7,`after 10 s ${Math.round(v10)} m/s: the resistance's own decay gives ${Math.round(free)} (its engines brake as well)`);
+ for(let i=0;i<400&&C.len(u.velocity)>top*1.05;i++)R.tick(w,.25);assert.ok(C.len(u.velocity)<=top*1.05,'down to its top speed');assert.ok(Math.hypot(u.pos[0],u.pos[2])<R.RULES.arrive+1.5e5,'about where it was to stop: '+Math.round(Math.hypot(u.pos[0],u.pos[2])/1e3)+' km');
+});
+
+// Physics review 2026-12-09 (stage B): the emergence is moved out from the stop by the way the ship then runs in; the convoys in the way
+// were judged from the emergence, so an unknown convoy between the stop and the emergence was not met in hyperspace — the ship ran into
+// it in normal space (at 300 km beyond the stop, still some 30 km/s by the resistance alone). They are judged from the stop again.
+test('B: an unknown convoy between the stop and the new emergence still stops the ship there in an emergency (150 m/s, heat 85%)',()=>{
+ const p=design().profile,info={capital:false,sensor:1,hyper:1},own=k=>({design:k,air:[],ground:[],troops:0}),w=R.createWorld({region:'kuat',seed:13,sensors:true,designs:[{key:'own',name:'Own',p,info},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[own('own')],[own('enemy')]]});
+ const g=[...w.groups.values()].find(x=>x.side===0),h=[...w.groups.values()].find(x=>x.side===1),u=w.units.get(g.units[0]),e=w.units.get(h.units[0]),home=g.sys,S=w.sector.systems,other=S[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];
+ const a=S[other].pos,b=S[home].pos,dir=C.norm([a[0]-b[0],0,a[1]-b[1]]),at=R.RULES.arrive+3e5;
+ const put=(g,u,sys,pos)=>{g.sys=sys;g.transit=null;g.inbound=null;g.order={type:'hold'};Object.assign(u,{sys,pos,velocity:[0,0,0],warp:null,jump:null});};put(g,u,other,[0,0,0]);put(h,e,home,[dir[0]*at,0,dir[2]*at]);
+ g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);const t=u.pos[0]*dir[0]+u.pos[2]*dir[2],heat=C.heatOf(u);
+ assert.ok(Math.abs(t-at)<2000,'among the convoy, 300 km beyond its stop: '+t);assert.equal(u.emergencyStop,w.time);near(C.len(u.velocity),R.HYPER_SPACE.residual,1e-9,'150 m/s');assert.ok(Math.abs(heat.qJ/heat.capacityJ-R.HYPER_SPACE.heat)<1e-9);assert.equal(g.arriveVel,undefined,'no arrival way for the frame');
+});
+
+// Physics review 2026-12-09 (stage B): a moon's scene (the primary on one side: parentDir). Inside the zone, in the half away from the
+// primary, with the jump vector towards the primary, the stop for that half overrode the run and the ship lay in the zone for ever
+// (measured before the fix: at rest after 600 s). It now leaves the zone across the primary's direction, stops, turns and goes.
+test('B: in a moon\'s scene a ship inside the zone whose jump vector points towards the primary leaves the zone and jumps',()=>{
+ const p=design().profile,info={capital:false,sensor:1,hyper:1},own=k=>({design:k,air:[],ground:[],troops:0}),w=R.createWorld({region:'yavin',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[own('own')],[own('enemy')]]});
+ const g=[...w.groups.values()].find(x=>x.side===0),u=w.units.get(g.units[0]),S=w.sector.systems,sys=S.findIndex((q,i)=>R.systemScene(w,i).parentDir);assert.ok(sys>=0,'a scene with a primary');const sc=R.systemScene(w,sys),pd=sc.parentDir;
+ const L=S[sys].links.map(ei=>w.sector.edges[ei]).map(e=>e.a===sys?e.b:e.a).map(d=>{const v=C.norm([S[d].pos[0]-S[sys].pos[0],0,S[d].pos[1]-S[sys].pos[1]]);return {d,c:v[0]*pd[0]+v[2]*pd[2]};}).sort((a,b)=>b.c-a.c)[0];assert.ok(L.c>.3,'a way out towards the primary: '+L.c);
+ g.sys=sys;g.tf=null;g.holdPos=null;Object.assign(u,{sys,pos:[sc.center[0]-pd[0]*7e4,0,sc.center[2]-pd[2]*7e4],velocity:[0,0,0],yaw:Math.atan2(-pd[2],-pd[0])});assert.equal(C.inJumpExclusion(sc,u.pos),true);
+ charge([u]);assert.equal(R.orderJump(w,g.id,L.d).ok,true);g.spool.t=g.spool.need;let t=0,burstIn=false,primary=false;
+ for(let i=0;i<2400&&g.sys!=null;i++){R.tick(w,.25);t+=.25;if(g.sys!=null){const rel=(u.pos[0]-sc.center[0])*pd[0]+(u.pos[2]-sc.center[2])*pd[2];if(rel>0&&!u.hyperBurst)primary=true;if(u.hyperBurst?.t===0&&C.inJumpExclusion(sc,u.pos))burstIn=true;}}
+ assert.equal(g.sys,null,'it went (measured 189 s): '+t);assert.equal(burstIn,false,'no burst began inside the zone');assert.equal(primary,false,'it did not run into the primary\'s half');
+});
+// Physics review 2026-12-09 (stage B): the way a ship loses its arrival speed is judged by the state it will be in, ship by ship — one
+// ordered to keep its shield deployed comes out by the resistance's way even with no enemy there (stowed braking was reckoned for it at the
+// battle's scale of acceleration: an emergence at the edge of the space).
+test('B: a ship ordered deployed comes out by the resistance\'s way with no enemy there, and is down to its top speed about where it was to stop',()=>{
+ const {w,g,u,dest}=jumpWorld();u.pos=[3e7,0,0];/* outside the zone: deployed it would take hours to leave it */R.orderUnit(w,u.id,{type:'hold',stow:'deploy'});charge([u]);assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;
+ for(let i=0;i<4000&&g.sys!=null;i++)R.tick(w,.25);assert.equal(g.sys,null);let k=0;while(g.sys==null&&k++<1e5)R.tick(w,2);assert.equal(g.sys,dest);
+ const rate=C.motionResistanceRate(C.motionMassKg(u.p)),top=u.p.maxSpeed,back=(T.controlledSpeedMps-top)/rate,r0=Math.hypot(u.pos[0],u.pos[2]);assert.equal(C.shieldStowed(u),false);near(C.len(u.velocity),T.controlledSpeedMps,1e-9);
+ assert.ok(Math.abs(r0-(R.RULES.arrive+back))<2e4,`it came out ${Math.round(r0/1e3)} km out: 70 km and ${Math.round(back/1e3)} km`);
+ for(let i=0;i<600&&C.len(u.velocity)>top*1.05;i++)R.tick(w,.25);assert.ok(C.len(u.velocity)<=top*1.05);assert.ok(Math.hypot(u.pos[0],u.pos[2])<R.RULES.arrive+1.5e5,'about where it was to stop (measured 111 km): '+Math.round(Math.hypot(u.pos[0],u.pos[2])/1e3));
+});
+
+// Physics review 2026-12-09 (stage B, second round): a ship that cannot brake at all (its heat governor shut, no thrust): the way to brake
+// was reckoned infinite even at speed 0, and the group came out at rest at the edge of the space (49,000 km out). At rest, at its stop.
+test('B: a group with a ship that has no thrust to brake with comes out at rest at its stop, as before the change',()=>{
+ const {w,g,u,dest}=jumpWorld();charge([u]);assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;for(let i=0;i<4000&&g.sys!=null;i++)R.tick(w,.25);assert.equal(g.sys,null);
+ let k=0;while(g.sys==null&&k++<1e5){u._thrGov=0;R.tick(w,2);}assert.equal(g.sys,dest);const r0=Math.hypot(u.pos[0],u.pos[2]);
+ assert.ok(C.len(u.velocity)<1e-6,'at rest: '+C.len(u.velocity));assert.ok(Math.abs(r0-R.RULES.arrive)<2e4,'at its usual stop, 70 km: '+Math.round(r0/1e3)+' km');assert.equal(g.arriveVel,undefined);
+});
+// Regression found by the main session 2026-12-09 (probe withdraw.cjs): deployed ships inside the zone were made to run at their deployed top
+// speed while charging; their engines took the reactors' spare and the drive never charged — a group beside an enemy stood at 0% after
+// 1,500 s (on main it had gone in 244 s). While it charges a deployed ship holds the way it has (v27).
+test('B: beside an enemy (deployed) the drives still charge inside the zone, as before the change; charged, the ships stow and run',()=>{
+ const {w,g,eg,us,foe,dest,sys}=jumpWorld(2);foe.sys=sys;eg.sys=sys;foe.pos=[us[0].pos[0]+4e4,0,us[0].pos[2]];foe.velocity=[0,0,0];for(let i=0;i<40;i++)R.tick(w,.25);us.forEach(x=>assert.equal(C.shieldStowed(x),false,'deployed in the battle'));
+ assert.equal(R.orderJump(w,g.id,dest).ok,true);let t=0;for(let i=0;i<1400&&!g.spool?.lifted&&g.sys!=null;i++){R.tick(w,.25);t+=.25;us.forEach(x=>assert.ok(C.len(x.velocity)<=x.p.maxSpeed*1.01));}
+ assert.equal(g.spool?.lifted,true,'charged and lifted (measured 244.5 s, as on main): '+t+' s, charge '+us.map(x=>C.hyperCharged(x).toFixed(2)));assert.ok(t<300,String(t));for(let i=0;i<8;i++)R.tick(w,.25);us.forEach(x=>assert.equal(C.shieldStowed(x),true,'stowed for the run'));
+});
+
+// Opus review 2026-12-09 (stage B): (1) after a cancel the formation's frame stood where the ships had set out from and they went back
+// there; (2) outside the zone a ship not lifted kept the hundreds of km/s it had (the control came back inside the zone only).
+test('B: a jump cancelled after the ships have run on: they stop about where they are, not back where they set out',()=>{
+ const {w,g,u,dest}=jumpWorld();const p0=[...u.pos];assert.equal(R.orderJump(w,g.id,dest).ok,true);for(let i=0;i<400;i++)R.tick(w,.25);const run=C.len(C.sub(u.pos,p0));assert.ok(run>2e6,'it has run on at the controlled speed: '+Math.round(run/1e3)+' km');
+ assert.equal(R.cancelJump(w,g.id),true);const pc=[...u.pos];for(let i=0;i<240;i++)R.tick(w,.25);/* 60 s: the test ship has fuel for some 300 s of full reactor output, and a charging drive takes it all */assert.ok(C.len(u.velocity)<1,'at rest: '+C.len(u.velocity));
+ assert.ok(C.len(C.sub(u.pos,p0))>run*.9,'not back at the start: '+Math.round(C.len(C.sub(u.pos,p0))/1e3)+' km from it');assert.ok(C.len(C.sub(u.pos,pc))<2e6,'within its braking way of where it was cancelled: '+Math.round(C.len(C.sub(u.pos,pc))/1e3)+' km');
+});
+test('B: outside the zone a ship that is not lifted is under the control too: over it, it brakes',()=>{
+ const {w,g,u,dest,scene}=jumpWorld();const S=w.sector.systems,v=C.norm([S[dest].pos[0]-S[g.sys].pos[0],0,S[dest].pos[1]-S[g.sys].pos[1]]);u.pos=[v[0]*2e7,0,v[2]*2e7];u.yaw=Math.atan2(v[2],v[0]);g.tf=null;
+ R.orderUnit(w,u.id,{type:'hold',stow:'stow'});for(let i=0;i<4;i++)R.tick(w,.25);assert.equal(C.shieldStowed(u),true);assert.equal(C.inJumpExclusion(scene,u.pos),false);u.velocity=[v[0]*4e5,0,v[2]*4e5];u.hyperE=0;assert.equal(R.orderJump(w,g.id,dest).ok,true);
+ for(let i=0;i<240&&!g.spool?.lifted;i++)R.tick(w,.25);assert.notEqual(g.spool?.lifted,true,'still charging');const sp=C.len(u.velocity);assert.ok(sp<=T.laneSpeedMps*1.03,'down to the control outside the zone (140 km/s) from 400 km/s: '+sp);
+});
+
+test('B: the screens name the reason, and the trial\'s control is lifted only once the drive is charged',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');
+ assert.match(app,/'jump-exclusion':'跳躍禁止圏から離脱中'/);assert.match(app,/rd\?\.reason === 'jump-exclusion'\) return `発進準備 · 跳躍禁止圏から離脱中 → \$\{to\}`/);assert.match(app,/u\.barred && u\.barred !== 'jump-exclusion'/,'leaving the zone is not shown as a refusal');
+ assert.match(en,/"跳躍禁止圏から離脱中": "Leaving the jump-exclusion zone"/);assert.match(app,/sp\.readiness\?\.reason === 'jump-exclusion'\) return \{phase: 'spool', text: `跳躍禁止圏から離脱中 · /,'the follow view names it too (regression review: it said 充填中 · あと 0 秒)');assert.match(en,/"跳躍禁止圏から離脱中 · \{0\}へ"/);assert.match(en,/"発進準備 · 跳躍禁止圏から離脱中 → \{0\}"/);
+ assert.match(app,/trial\.jump&&\(trial\.jump\.phase!=='spool'\|\|C\.hyperCharged\(unit\)>=1\)/);
+});
+
+// Third review round 2026-12-09 (stage B). Three things that had no run: a group one ship of which is stopped in an emergency, a carrier
+// charging with a squadron out, and the frame's arrival way after a cancelled jump.
+const twoWorld=(air=[])=>{const p=design().profile,info={capital:false,sensor:1,hyper:1},own=(k,a=[])=>({design:k,air:a,ground:[],troops:0}),w=R.createWorld({region:'kuat',seed:13,sensors:true,designs:[{key:'own',name:'Own',p,info},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[air.length?[own('own',air)]:[own('own'),own('own')],[own('enemy')]]});
+ const g=[...w.groups.values()].find(x=>x.side===0),h=[...w.groups.values()].find(x=>x.side===1),us=g.units.map(id=>w.units.get(id)),e=w.units.get(h.units[0]),home=g.sys,S=w.sector.systems,dest=S[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0],far=S.findIndex((q,i)=>i!==home&&i!==dest);
+ h.sys=far;e.sys=far;e.pos=[0,0,0];return {w,g,h,us,e,home,dest,S};};
+test('B: of two ships coming out, the one an unknown convoy stops is among it at 150 m/s; the other is at rest at its stop, not out where it would have emerged',()=>{
+ const lat=[];for(const convoy of [false,true]){const {w,g,h,us,e,home,dest,S}=twoWorld();
+  w.formTpls={wide:{slots:[{x:0,y:0,z:0,role:'flag',size:'any',prio:0,hdg:0},{x:0,y:0,z:100,role:'any',size:'any',prio:-1,hdg:0}]}};g.formation='tpl:wide';/* 34 km apart: the corridor is ±15 km */
+  us.forEach(u=>{u.hyperE=C.hyperUnitNeedJ(u);});assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;for(let i=0;i<6000&&g.sys!=null;i++)R.tick(w,.25);assert.equal(g.sys,null,'it left');
+  const a=S[home].pos,b=S[dest].pos,dir=C.norm([a[0]-b[0],0,a[1]-b[1]]),right=[-dir[2],0,dir[0]],at=R.RULES.arrive+3e5,along=u=>u.pos[0]*dir[0]+u.pos[2]*dir[2],L=u=>u.pos[0]*right[0]+u.pos[2]*right[2];
+  if(convoy){const off=lat[1]+Math.sign(lat[1]-lat[0])*14000;h.sys=dest;Object.assign(e,{sys:dest,pos:[dir[0]*at+right[0]*off,0,dir[2]*at+right[2]*off],velocity:[0,0,0]});}
+  let k=0;while(g.sys==null&&k++<1e5)R.tick(w,2);const [u0,u1]=us;
+  if(!convoy){lat.push(L(u0),L(u1));assert.ok(Math.abs(lat[1]-lat[0])>2*R.HYPER_SPACE.corridor,'the fixture: the ships are further apart than the corridor is wide');assert.ok(along(u0)>R.RULES.arrive+5e5,'unhindered it emerges far out and runs in: '+along(u0));near(C.len(u0.velocity),T.controlledSpeedMps,1e-6,'at the controlled speed');assert.ok(g.arriveVel);continue;}
+  assert.equal(u1.emergencyStop,w.time);assert.ok(Math.abs(along(u1)-at)<2000,'the stopped ship is among the convoy: '+along(u1));near(C.len(u1.velocity),R.HYPER_SPACE.residual,1e-9);
+  assert.equal(u0.emergencyStop,undefined);assert.equal(C.len(u0.velocity),0,'the other is at rest');assert.ok(Math.abs(along(u0)-R.RULES.arrive)<2000,'at its stop (70 km), as before stage B: '+along(u0));assert.equal(g.arriveVel,undefined);assert.ok(g.emergencyStop);}
+});
+test('B: a carrier charging in the zone with a squadron out holds its way (at rest it stays); at full charge the control is lifted and it runs',()=>{
+ const {w,g,us:[u],dest}=twoWorld([{craft:'xwing',n:12}]),s=w.squads.get(u.squads[0]),wing=w.wings.get(s.wing);assert.ok(s&&wing);u.stowed=true;u.velocity=[0,0,0];u.hyperE=0;
+ s.state='out';s.pos=[u.pos[0]+3e6,u.pos[1],u.pos[2]];wing.phase='out';assert.equal(R.jumpBarred(w,u),'jump-exclusion');assert.equal(R.orderJump(w,g.id,dest).ok,true);
+ for(let i=0;i<4*60;i++)R.tick(w,.25);assert.ok(['out','return'].includes(s.state)&&s.n>0,'the fixture: the squadron is still out after a minute ('+s.state+')');assert.ok(!g.spool.lifted);assert.ok(C.len(u.velocity)<1,'charging, the carrier has not set out: '+C.len(u.velocity));
+ // the same carrier with nothing out makes for the edge of the zone at the controlled speed while it charges
+ {const {w:w2,g:g2,us:[v],dest:d2}=twoWorld([{craft:'xwing',n:12}]);v.stowed=true;v.velocity=[0,0,0];v.hyperE=0;assert.equal(R.orderJump(w2,g2.id,d2).ok,true);for(let i=0;i<4*60;i++)R.tick(w2,.25);assert.ok(C.len(v.velocity)>.5*T.controlledSpeedMps,'with its craft aboard it runs for the edge: '+C.len(v.velocity));}
+ u.hyperE=C.hyperUnitNeedJ(u);g.spool.t=g.spool.need;let top=0;for(let i=0;i<4*40&&g.sys!=null;i++){R.tick(w,.25);top=Math.max(top,C.len(u.velocity));}assert.ok(top>1.5*T.controlledSpeedMps,'lifted, it runs at full, above the control: '+top);
+});
+test('B: a cancelled jump leaves no arrival way for the frame (cancelJump, emergencyDepartureStop)',()=>{
+ const {w,g,us,dest}=twoWorld();us.forEach(u=>{u.stowed=true;});assert.equal(R.orderJump(w,g.id,dest).ok,true);g.arriveVel={sys:g.sys,t:w.time,v:[1e5,0,0]};assert.equal(R.cancelJump(w,g.id),true);assert.equal(g.arriveVel,undefined);assert.equal(g.tf,null);
+ const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),m=src.match(/function emergencyDepartureStop\(w,g\)\{[\s\S]*?\n\}/);assert.ok(m&&/g\.tf=null;delete g\.arriveVel;/.test(m[0]),'the emergency stop of a departure clears it too');
+});
+// Physics review, fourth round 2026-12-09: the run out of the zone is flown in normal space along the departure line. A ship of another
+// side on that line inside the zone was run into (272 km/s, measured); before stage B the burst from where the ship stood was cut
+// short among it. The run passes a ship the side knows of to one side, outside the corridor, and the burst behind it is free.
+test('B: a ship of another side on the departure line inside the zone is passed to one side on the run out, not run into; the group leaves',()=>{
+ for(const lat of [0,5000]){const p=design().profile,info={capital:false,sensor:1,hyper:1},own=()=>({design:'a',air:[],ground:[],troops:0}),w=R.createWorld({region:'kuat',seed:5,sensors:false,designs:[{key:'a',name:'A',p,info}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[own()],[own()]]});
+  const [u,e]=[...w.units.values()],g=[...w.groups.values()].find(q=>q.units.includes(u.id)),h=[...w.groups.values()].find(q=>q.units.includes(e.id)),home=g.sys,S=w.sector.systems,other=S[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];
+  const a=S[home].pos,b=S[other].pos,v=C.norm([b[0]-a[0],0,b[1]-a[1]]),side=[-v[2],0,v[0]],put=(g,u,pos)=>{g.sys=home;g.transit=null;g.inbound=null;g.order={type:'hold',fire:false};Object.assign(u,{sys:home,pos,velocity:[0,0,0],warp:null,jump:null});};
+  put(g,u,[0,0,0]);u.yaw=Math.atan2(v[2],v[0]);put(h,e,[v[0]*3e6+side[0]*lat,0,v[2]*3e6+side[2]*lat]);assert.ok(R.departureWarning(w,g.id,other),'the order warns of it');assert.equal(R.orderJump(w,g.id,other).ok,true);
+  let least=Infinity,hit=false,n0=w.events.length;for(let i=0;i<4*400&&g.transit==null;i++){const before=u.pos.slice();R.tick(w,.25);if(u.sys!==home)break;
+   /* the least distance along the step (300 km/s: 75 km a step) */const d=C.sub(u.pos,before),r=C.sub(e.pos,before),L=C.len(d),t=L>0?Math.max(0,Math.min(1,C.dot(r,d)/(L*L))):0;least=Math.min(least,C.len(C.sub(r,[d[0]*t,d[1]*t,d[2]*t])));}
+  hit=w.events.slice(n0).some(q=>/衝突/.test(q.text));assert.equal(hit,false,'no collision (lat '+lat+')');assert.ok(least>R.HYPER_SPACE.corridor,'it passes outside the corridor: '+least);assert.ok(least<1e5,'and no further off than it needs: '+least);
+  assert.ok(g.transit!=null||g.sys!==home,'it left');assert.equal(u.emergencyStop,undefined,'the burst, begun beyond that ship, is not cut short');}
+});

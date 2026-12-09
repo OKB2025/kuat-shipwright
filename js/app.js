@@ -9366,7 +9366,7 @@ function trialJumpReadinessText(r=trialJumpReadiness()){const j=trial.jump;if(j&
  // v27 No speed gate: the drive is ready once powered and charged; it then takes the ship to half light speed itself.
  const charges=r.escort?(r.escorts||[]).map(x=>x.charge??1):[r.charge??1],pct=Math.floor(Math.max(0,Math.min(1,Math.min(...charges)))*100);
  if(r.reason==='hyper-charging')return `${r.escort?'随伴艦のハイパードライブ充電中':'ハイパードライブ充電中'} · ${pct}%`;
- const reason={'disabled':'航行不能','hyper-unpowered':'ハイパードライブ給電停止','hyper-unavailable':'ハイパードライブなし','aligning':'針路合わせ中','low-altitude':'高度 80 km 以下ではジャンプ不可','primary-side':'主星の側の半分ではジャンプ不可'}[r.reason];return reason||(r.ready?(r.foeAhead?'ジャンプ準備完了 · 進路上に敵艦（緊急停止になります）':'ジャンプ準備完了'):'ジャンプ待機');}
+ const reason={'disabled':'航行不能','hyper-unpowered':'ハイパードライブ給電停止','hyper-unavailable':'ハイパードライブなし','aligning':'針路合わせ中','jump-exclusion':'跳躍禁止圏から離脱中'/* 2026-12-09 #97 B */,'low-altitude':'高度 80 km 以下ではジャンプ不可','primary-side':'主星の側の半分ではジャンプ不可'}[r.reason];return reason||(r.ready?(r.foeAhead?'ジャンプ準備完了 · 進路上に敵艦（緊急停止になります）':'ジャンプ準備完了'):'ジャンプ待機');}
 function trialFlightReadouts(hud){
  const unit=trialSystemsUnit(),heat=C.heatStatus(unit),el=hud.querySelector('[data-th="heat"]');if(el){const ok=heat&&Number.isFinite(heat.qJ)&&heat.capacityJ>0,frac=ok?C.clamp(heat.qJ/heat.capacityJ,0,1):0,text=ok?`蓄熱 ${Math.round(frac*100)}%`:'蓄熱 —',full=storedHeatText(heat);if(sourceText(el)!==text)el.textContent=text;el.dataset.heatJ=String(heat?.qJ??'');el.dataset.capacityJ=String(heat?.capacityJ??'');
   // The gauge beside the reactor-load meter: the bar is the stored heat's share of the ship's capacity, the full figures are its title.
@@ -9617,7 +9617,7 @@ const trialStartFree=()=>!trial.rts&&!trial.spectate&&trial.returnTo!=='title'&&
 // rating; at it, thrust that would add speed is cut. Not a craft, not deployed (k(M) v holds a deployed ship far under it), and not
 // while a jump is being run up (trial.jump).
 function trialControlAccel(unit,acc,motion,dt){
- trial.controlSpeed=null;const was=trial.controlBrake;trial.controlBrake=false;if(!unit||trial.craft||trial.rts||trial.jump||!C.shieldStowed(unit)||unit.out||unit.dead||!(dt>0))return acc;
+ trial.controlSpeed=null;const was=trial.controlBrake;trial.controlBrake=false;if(!unit||trial.craft||trial.rts||trial.jump&&(trial.jump.phase!=='spool'||C.hyperCharged(unit)>=1)/* 2026-12-09 #97 B: the control is lifted once the drive is charged for the jump (spec §3); while it charges the ship is still held to the controlled speed */||!C.shieldStowed(unit)||unit.out||unit.dead||!(dt>0))return acc;
  const lim=C.controlledSpeedPlan(trialScene(),trial.P,trial.V,motion.acc0,dt),v=tv.len(trial.V);trial.controlSpeed=lim;if(!(v>0))return acc;const dir=tv.scale(trial.V,1/v);
  if(v>lim*(was?1:1.001)){trial.controlBrake=true;return tv.scale(dir,-Math.min(Math.max(0,motion.acc),(v-lim)/dt));}
  const along=tv.dot(acc,dir),room=Math.max(0,(lim-v)/dt);return along>room?tv.add(acc,dir,-(along-room)):acc;
@@ -9773,7 +9773,8 @@ function trialCancelJump(force=false){
 // jumpBarStatus judges every ship of a group. A planet the superlaser took bars nothing.
 function trialJumpBar(){if(trial.rts){const w=trial.rts.w,u=w?.units?.get(trial.rts.uid);return u?R.jumpBarred(w,u):null;}
  const sc=trialScene(),s=trialSys(),scene=trial.planetGone===s.key?{...sc,noBody:true}:sc;
- for(const p of [trial.P,...(trial.escorts||[]).map(e=>e.pos),...trialAlliesAlong().map(u=>trialBattleWorld(u))]){const b=Array.isArray(p)?R.sceneJumpBarred(scene,p):null;if(b)return b;}return null;}
+ const own=[trial.P,...(trial.escorts||[]).map(e=>e.pos)],ally=trialAlliesAlong().map(u=>trialBattleWorld(u));
+ for(const [i,p] of [...own,...ally].entries()){const b=Array.isArray(p)?R.sceneJumpBarred(scene,p):null;if(b&&!(b==='jump-exclusion'&&(trial.craft||i>=own.length))/* 2026-12-09 #97 B ★: the jump-exclusion zone holds ships only (Rts.jumpBarred); and (Opus review) not the ships of our side in the trial's battle — they move by the battle's rules, deployed at about 0.5 km/s, and have no run out of the zone: with them judged, the flown ship outside the zone waited for hours. They are held by the low bar and the primary's side as before */)return b;}return null;}
 // 2026-12-04 X-3 (regression review): the ships of our side in the trial's battle that leave with the flown ship (spaceDepartEscorts) are
 // judged by the bar as well, as the fleet game judges every ship of a group; and they leave only once the burst has begun (trialJumpStep),
 // not while the jump is held or charging, and come back where they were when it is cancelled or cut short. Where a ship of the battle is,
@@ -14495,7 +14496,7 @@ function voyTgStatus(g) {
  const w = voy.w, S = w.sector;
  if (g.transit) return `ハイパースペース → ${S.systems[g.transit.to].name}（${voyClock(g.transit.t1 - w.time)}）`;
  if(g.spool&&g.units?.some(id=>w.units.get(id)?.hyperBurst))return `ハイパードライブ加速 → ${S.systems[g.spool.dest].name}`;
- if (g.spool) { const sp = g.spool, to = S.systems[sp.dest].name, rd = sp.readiness; if (sp.blocked) return `発進準備（給電待ち）→ ${to}`; if (rd?.units?.some(u => u.barred)) return `発進できません（${rd.units.some(u => u.barred === 'low-altitude') ? '高度 80 km 以下' : '主星の側の半分'}ではジャンプ不可）→ ${to}`;/* 2026-12-01 handoff 2026-11-20 §4.3 */ if (sp.t >= sp.need && rd?.reason === 'hyper-charging') return `発進準備 · ハイパードライブ充電 ${voyGroupChargePct(w, g)}% → ${to}`; if (sp.t >= sp.need && rd?.reason === 'aligning') return `発進準備 · 針路合わせ中 → ${to}`; return `発進準備 あと ${Math.ceil(sp.need - sp.t)} 秒 → ${to}`; }
+ if (g.spool) { const sp = g.spool, to = S.systems[sp.dest].name, rd = sp.readiness; if (sp.blocked) return `発進準備（給電待ち）→ ${to}`; if (rd?.units?.some(u => u.barred && u.barred !== 'jump-exclusion')) return `発進できません（${rd.units.some(u => u.barred === 'low-altitude') ? '高度 80 km 以下' : '主星の側の半分'}ではジャンプ不可）→ ${to}`;/* 2026-12-01 handoff 2026-11-20 §4.3 */ if (sp.t >= sp.need && rd?.reason === 'hyper-charging') return `発進準備 · ハイパードライブ充電 ${voyGroupChargePct(w, g)}% → ${to}`; if (sp.t >= sp.need && rd?.reason === 'jump-exclusion') return `発進準備 · 跳躍禁止圏から離脱中 → ${to}`;/* 2026-12-09 #97 B: charged, the group runs out of the zone (the ships leave by themselves: not a refusal) */ if (sp.t >= sp.need && rd?.reason === 'aligning') return `発進準備 · 針路合わせ中 → ${to}`; return `発進準備 あと ${Math.ceil(sp.need - sp.t)} 秒 → ${to}`; }
  if (g.waitJump) return `出発待ち ${voyClock(g.waitJump.at - w.time)} → ${S.systems[g.waitJump.dest].name}`;
  if(g.navigation?.waiting)return `${S.systems[g.sys]?.name||''} · 必須停止・次航程指示待ち`;
  const at = S.systems[g.sys]?.name || '', held = R.groupDisabled(w, g).length;return w.battles.has(g.sys) ? `${at} · 交戦中 · ${voyGroupOrderText(g)}${held ? ` · 航行不能 ${held}` : ''}` : held ? `${at} · 航行不能艦あり（回収か自沈を）` : `${at} · 待機中`;
@@ -16174,7 +16175,7 @@ function voySpectateHyperText(f) {
   return {phase: j.phase, text: trialHyperText(j, d, Infinity)};
  }
  if(f?.hyperBurst)return {phase:'enter',text:`ハイパードライブ加速 · 光速の ${(tv.len(f.velocity||[0,0,0])/LIGHT*100).toFixed(1)}% — ハイパースペースへ突入`};
- if (f && f.side === 0 && f.jump && g?.spool) { const sp = g.spool; const left = Math.max(0, sp.need - sp.t), charging = left <= 0 && sp.readiness?.reason === 'hyper-charging', chargeLeft = charging ? Math.max(0, ...g.units.map(id => w.units.get(id)).filter(u => R.alive(u) && u.sys != null).map(u => C.hyperChargeLeftS(u))) : 0; return {phase: 'spool', text: charging ? `ハイパードライブ充電 ${voyGroupChargePct(w, g)}% · ${S[sp.dest]?.name || ''}へ あと約 ${Number.isFinite(chargeLeft) ? trialDurText(chargeLeft) : '—'}` : `ハイパードライブ充填中 · ${S[sp.dest]?.name || ''}へ あと ${Math.ceil(left)} 秒${sp.blocked ? '（給電待ち）' : ''}`}; }
+ if (f && f.side === 0 && f.jump && g?.spool) { const sp = g.spool; const left = Math.max(0, sp.need - sp.t), charging = left <= 0 && sp.readiness?.reason === 'hyper-charging', chargeLeft = charging ? Math.max(0, ...g.units.map(id => w.units.get(id)).filter(u => R.alive(u) && u.sys != null).map(u => C.hyperChargeLeftS(u))) : 0; if (left <= 0 && sp.readiness?.reason === 'jump-exclusion') return {phase: 'spool', text: `跳躍禁止圏から離脱中 · ${S[sp.dest]?.name || ''}へ`};/* 2026-12-09 #97 B (regression review): it said 充填中 · あと 0 秒 */ return {phase: 'spool', text: charging ? `ハイパードライブ充電 ${voyGroupChargePct(w, g)}% · ${S[sp.dest]?.name || ''}へ あと約 ${Number.isFinite(chargeLeft) ? trialDurText(chargeLeft) : '—'}` : `ハイパードライブ充填中 · ${S[sp.dest]?.name || ''}へ あと ${Math.ceil(left)} 秒${sp.blocked ? '（給電待ち）' : ''}`}; }
  return null;
 }
 function voySpectateWhereHTML(f,w=voy.w){return `${esc(R.FACTIONS[w.sides[f.side].faction]?.short||'')} · ${voyUnitState(f,true)} · ${esc(`シールド ${Math.round(f.shield/Math.max(1,f.shieldMax)*100)}%${f.side===0&&crewShare(f)!=null?` · 乗員 ${crewPct(crewShare(f))}%`:''}${voySwBrief(f)}`)}`;}
