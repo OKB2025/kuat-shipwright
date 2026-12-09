@@ -61,7 +61,7 @@ test('on the strategic map: the order is taken per ship and per group, and a shi
 test('the stow controls read in English',()=>{
  const vm=require('node:vm'),storage=new Map(),c=vm.createContext({navigator:{language:'en-US'},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},CustomEvent:function(type,init){this.type=type;this.detail=init?.detail;},dispatchEvent(){},console});c.window=c;c.globalThis=c;
  for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c,{filename:f});const i=c.KSI18n;
- for(const s of ["シールドの収納","今：収納中","今：展開中","今：収納中 2 隻／展開中 3 隻","自動：敵を探知したら展開し、いなければ収納します。収納中は抵抗が弱く速度の上限がありませんが、シールドは攻撃を受け止めません。","シールド収納：自動（収納中）","シールド収納：自動（展開中）","シールド収納：収納（収納中）","シールド収納：展開（展開中）","シールド収納：収納（展開中）","シールド収納：展開（収納中）","自動","収納","展開"]){const e=i.t(s);assert.ok(!/[\u3040-\u30ff\u4e00-\u9fff]/.test(e),s+' → '+e);}
+ for(const s of ["シールドの収納","今：収納中","今：展開中","今：収納中 2 隻／展開中 3 隻","自動：敵を探知したら展開し、いなければ収納します。展開時の最高速度より速いときは、収納のまま減速してから展開します（被弾したとき、敵が 14 km 以内のときはすぐ展開）。収納中は抵抗が弱く速度の上限がありませんが、シールドは攻撃を受け止めません。"/* 2026-12-09 #97 C: the note now tells of braking before deploying (user spec §4) */,"今：減速中（減速してから展開）","今：減速中 1 隻／収納中 2 隻／展開中 3 隻","シールド収納：自動（収納中）","シールド収納：自動（展開中）","シールド収納：収納（収納中）","シールド収納：展開（展開中）","シールド収納：収納（展開中）","シールド収納：展開（収納中）","自動","収納","展開"]){const e=i.t(s);assert.ok(!/[\u3040-\u30ff\u4e00-\u9fff]/.test(e),s+' → '+e);}
 });
 test('a ship out of action is not stowed; a deployed ship above 30 km/s keeps k(M) v with the relativistic step; local fields stand down with the main one',()=>{
  const u=bare();u.out=true;u.stowed=true;assert.equal(C.shieldStowUpdate(u,false),false);assert.equal(u.stowed,undefined);
@@ -94,7 +94,8 @@ test('a ship whose engines or reactor get no power is not stowed; a contact not 
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(core,/u\.out\|\|powerFactor\(u,'engine'\)<=0\|\|powerFactor\(u,'reactor'\)<=0/);
  /* detection: an entry at stage 0 (in the system, not detected) leaves the ship stowed; a bearing (stage 1) deploys it */
  const tc=w.sides[u.side].tc||(w.sides[u.side].tc=new Map());tc.set('ghost',{id:'ghost',sys:u.sys,st:0});R.tick(w,.25);assert.equal(C.shieldStowed(u),true,'stage 0: still stowed');
- tc.get('ghost').st=1;R.tick(w,.25);assert.equal(C.shieldStowed(u),false,'stage 1: deployed');
+ /* 2026-12-09 #97 C (user spec §4) expectation changed: this ship is under way faster than its deployed top speed, so on detecting it first brakes stowed and then deploys (it used to deploy on the same tick) */
+ tc.get('ghost').st=1;R.tick(w,.25);if(C.len(u.velocity)>u.p.maxSpeed){assert.equal(C.shieldStowState(u),'braking','stage 1: braking to deploy');for(let i=0;i<4*120&&C.shieldStowed(u);i++)R.tick(w,.25);}assert.equal(C.shieldStowed(u),false,'stage 1: deployed');
 });
 test('a stowed task group keeps its formation at wake speeds, and its frame comes down with the ships when they deploy',()=>{
  /* physics review 2026-12-06: the frame only changes by the ships' thrust; deployed, the ships lose their way in seconds.

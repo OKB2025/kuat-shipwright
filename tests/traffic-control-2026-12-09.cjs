@@ -360,3 +360,54 @@ test('B: a ship of another side on the departure line inside the zone is passed 
   hit=w.events.slice(n0).some(q=>/衝突/.test(q.text));assert.equal(hit,false,'no collision (lat '+lat+')');assert.ok(least>R.HYPER_SPACE.corridor,'it passes outside the corridor: '+least);assert.ok(least<1e5,'and no further off than it needs: '+least);
   assert.ok(g.transit!=null||g.sys!==home,'it left');assert.equal(u.emergencyStop,undefined,'the burst, begun beyond that ship, is not cut short');}
 });
+
+// 2026-12-09 #97 stage C (user spec §4): a ship left to itself (auto), stowed and faster than it could go deployed, that detects an
+// enemy brakes stowed with its thrust first and deploys at its deployed top speed; hit, or with an enemy within
+// FLEET_RULES.engagementDistance, it deploys at once. An order (stow / deploy) and the fleet battle are as they were.
+test('C: shieldStowUpdate — braking before deploying, and the cases that deploy at once',()=>{
+ const top=design().profile.maxSpeed,mk=v=>{const u=unit(true);u.velocity=[v,0,0];return u;};
+ {const u=mk(top*10);assert.equal(C.shieldStowUpdate(u,true,false),true,'stays stowed');assert.equal(u.stowBrake,true);assert.equal(C.shieldStowState(u),'braking');assert.equal(C.unitSpeedLimit(u,1e5),top,'its limit is the deployed top speed');
+  u.velocity=[top,0,0];assert.equal(C.shieldStowUpdate(u,true,false),false,'at the deployed top speed it deploys');assert.equal(u.stowBrake,undefined);assert.equal(C.shieldStowState(u),'deployed');
+  u.velocity=[top*10,0,0];assert.equal(C.shieldStowUpdate(u,true,false),false,'deployed, it is not stowed again to brake');}
+ {const u=mk(top*10);assert.equal(C.shieldStowUpdate(u,true,true),false,'urgent (hit, or an enemy close): at once');assert.equal(u.stowBrake,undefined);}
+ {const u=mk(top*10);assert.equal(C.shieldStowUpdate(u,true),false,'a caller that does not say (the fleet battle, the trial): at once, as before');}
+ {const u=mk(top*10);u.order={stow:'deploy'};assert.equal(C.shieldStowUpdate(u,true,false),false,'ordered deployed: at once');}
+ {const u=mk(top*10);u.order={stow:'stow'};assert.equal(C.shieldStowUpdate(u,true,false),true);assert.equal(u.stowBrake,undefined,'ordered stowed: stowed, not braking');assert.equal(C.shieldStowState(u),'stowed');}
+ {const u=mk(top*10);assert.equal(C.shieldStowUpdate(u,false,false),true);assert.equal(u.stowBrake,undefined,'no enemy: stowed, at its speed');assert.ok(C.unitSpeedLimit(u,1e5)>top);}
+ {const u=mk(top*10);u.stowBrake=true;u.dead=true;C.shieldStowUpdate(u,true,false);assert.equal(u.stowBrake,undefined,'no mark left on a ship out of action');}
+});
+const brakeWorld=()=>{const p=design().profile,info={capital:false,sensor:1,hyper:1},own=k=>({design:k,air:[],ground:[],troops:0}),w=R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'a',name:'A',p,info},{key:'b',name:'B',p:JSON.parse(JSON.stringify(p)),info}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[own('a')],[own('b')]]});
+ const g=[...w.groups.values()].find(x=>x.side===0),h=[...w.groups.values()].find(x=>x.side===1),u=w.units.get(g.units[0]),e=w.units.get(h.units[0]),home=g.sys,far=w.sector.systems.findIndex((q,i)=>i!==home);h.sys=far;e.sys=far;e.pos=[0,0,0];
+ const dir=[Math.cos(u.yaw),0,Math.sin(u.yaw)];u.hyperE=1e40;R.orderUnit(w,u.id,{type:'move',point:[u.pos[0]+dir[0]*6e7,u.pos[1],u.pos[2]+dir[2]*6e7]});let n=0;while(n++<4*400&&C.len(u.velocity)<9e4)R.tick(w,.25);
+ assert.ok(C.len(u.velocity)>=9e4&&C.shieldStowed(u),'the fixture: stowed and under way at some 90 km/s');
+ return {w,u,e,h,home,meet:d=>{const f=C.norm(u.velocity);h.sys=home;e.sys=home;e.pos=[u.pos[0]+f[0]*d,u.pos[1],u.pos[2]+f[2]*d];e.velocity=[0,0,0];}};};
+test('C: on the map a stowed ship at 90 km/s that detects an enemy 5,000 km off brakes stowed at its rated thrust, then deploys at its deployed top speed',()=>{
+ const {w,u,meet}=brakeWorld(),top=u.p.maxSpeed,acc=C.propulsionMotion(u).acc0,v0=C.len(u.velocity),x0=u.pos.slice();meet(5e6);
+ let t=0,dep=null,seen=false;for(let i=0;i<4*60&&dep==null;i++){R.tick(w,.25);t+=.25;if(C.shieldStowState(u)==='braking')seen=true;else if(!C.shieldStowed(u))dep={t,v:C.len(u.velocity),way:C.len(C.sub(u.pos,x0))};}
+ assert.ok(seen,'it was braking');assert.ok(dep,'it deployed');assert.ok(dep.v<=top*1.001,'deployed at its deployed top speed or under: '+dep.v);
+ const ideal=(v0-top)/acc;assert.ok(dep.t>=ideal-.5&&dep.t<=ideal*1.25+.5,`the time of a stop at the rated thrust (${ideal.toFixed(2)} s): ${dep.t}`);assert.ok(dep.way<v0*v0/(2*acc)*1.3,'the way too: '+dep.way);
+ for(let i=0;i<40;i++)R.tick(w,.25);assert.equal(C.shieldStowed(u),false,'it stays deployed');assert.ok(C.len(u.velocity)<=top*1.001);
+});
+test('C: the mark of a ship just out of hyperspace ends when it has stopped, detected or not; later it brakes stowed like any other (review round 2)',()=>{
+ const {w,u,meet}=brakeWorld(),v=u.velocity.slice();u.arriveFast=true;u.velocity=[0,0,0];R.tick(w,.25);assert.equal(u.arriveFast,undefined,'stopped with no enemy detected: the mark is gone');
+ u.velocity=v;meet(5e6);R.tick(w,.25);assert.equal(C.shieldStowState(u),'braking','later, fast and detecting: it brakes stowed');
+ {const {w,u,meet}=brakeWorld();u.arriveFast=true;R.tick(w,.25);assert.equal(u.arriveFast,true,'still with the way it came out with: the mark stays');meet(5e6);R.tick(w,.25);assert.equal(C.shieldStowed(u),false,'and it deploys at once when it detects');assert.equal(u.arriveFast,undefined);}
+});
+test('C: with the enemy within the engagement distance, or hit, it deploys at once (the deployed field\'s resistance slows it, as before)',()=>{
+ {const {w,u,meet}=brakeWorld();meet(C.FLEET_RULES.engagementDistance*.9);R.tick(w,.25);assert.equal(C.shieldStowed(u),false,'an enemy 12.6 km off');assert.ok(C.len(u.velocity)>10*u.p.maxSpeed,'still fast: the resistance has to slow it');}
+ {const {w,u,meet}=brakeWorld();meet(5e6);u.underFire=true;R.tick(w,.25);assert.equal(C.shieldStowed(u),false,'hit');}
+});
+test('C: the screens show the state (voyage panel, English) and the fleet battle still deploys at once',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8'),core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');
+ assert.match(app,/shieldStowState\?\.\(u\)==='braking'/);assert.match(app,/今：減速中（減速してから展開）/);assert.match(en,/"今：減速中（減速してから展開）": "/);assert.match(en,/"今：減速中 \{0\} 隻／収納中 \{1\} 隻／展開中 \{2\} 隻": "/);
+ assert.match(core,/if\(!u\.manual\)shieldStowUpdate\(u,true\)/,'the fleet battle gives no third argument: urgent');assert.equal((core.match(/C\.shieldStowUpdate\(u,det&&!jumpRun\(w,u\),!det\|\|stowUrgent\(w,u\)/g)||[]).length,2,'the map: both places');
+});
+// Physics review 2026-12-09 (stage C): a ship that cannot brake to its deployed top speed within SHIELD_STOW.brakeMaxS (its thrust
+// governed down, or none) stayed stowed, with no shield, before the enemy — it deploys at once and the field's resistance slows it.
+test('C: a ship with next to no thrust does not wait stowed to brake: it deploys at once',()=>{
+ assert.equal(C.SHIELD_STOW.brakeMaxS,30);
+ for(const gov of [0,.02]){const {w,u,meet}=brakeWorld(),low=()=>{C.heatOf(u).runK=gov;u._thrGov=gov;};low();const a=C.stowedUsableAccel(u,C.propulsionMotion(u).acc0);assert.ok(!(a>0)||(C.len(u.velocity)-u.p.maxSpeed)/a>C.SHIELD_STOW.brakeMaxS,'the fixture: it could not brake within the limit ('+a+' m/s²)');
+  meet(5e6);low();R.tick(w,.25);assert.equal(C.shieldStowed(u),false,'governed to '+gov+': deployed');assert.equal(u.stowBrake,undefined);}
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(core,/if\(u\.arriveFast\|\|u\.underFire\|\|u\.towedBy\)return true;/,'a ship just out of hyperspace, one hit and one towed deploy at once');
+ assert.match(core,/if \(ways\[i\]\.dep && arriveFoe\) u\.arriveFast = true; else delete u\.arriveFast;/);
+});
