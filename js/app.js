@@ -8728,9 +8728,14 @@ function trialTurretDrawParts(t){
 const trialBarrel=(t,yaw,el)=>{if(t.authored)return authoredTurretPose(t.authored,yaw,el,t._foilTransform).fw;const c=Math.cos(el),h=tv.add(tv.scale(t.fw,Math.cos(yaw)),t.e2,Math.sin(yaw));return tv.norm(tv.add(tv.scale(h,c),t.axis,Math.sin(el)));};
 // Trench groups are flagged embedded and fixed (no turret model), but they traverse the trench arc: test them first.
 const trialLimits=t=>t.trenchAggregate&&!t.pilot?{yaw:(C.TRENCH_BATTERY_ARC?.yawDeg??65)*Math.PI/180,lo:-(C.TRENCH_BATTERY_ARC?.pitchDeg??20)*Math.PI/180,hi:(C.TRENCH_BATTERY_ARC?.pitchDeg??20)*Math.PI/180}:t.pilot||t.embedded&&t.fixed?{yaw:0,lo:0,hi:0}:t.authored?{yaw:null,...(t.authored.limits||C.AUTHORED_TURRET_LIMITS)}:t.casemate||t.embedded&&C.FITS[t.k]?.casemate?{yaw:65*Math.PI/180,lo:-20*Math.PI/180,hi:20*Math.PI/180}:t.embedded?{yaw:Math.PI/2,lo:-Math.PI/2,hi:Math.PI/2}:{yaw:null,lo:-10*Math.PI/180,hi:85*Math.PI/180};
+// 2026-12-07 Q-4 (docs/judgment-audit-2026-12-04.md; user: カーソルが出てきてなく単に目を凝らせば見えるという話ならそのままで): flying a
+// ship in a strategic-map battle, an enemy ship the side holds no fix on (voy3DSeen) is still drawn where it is, so the eye may find it,
+// but the view gives it no bracket of its own (only the side's estimate, as when watching), no lock, and it is not a target to choose.
+// The guns still fire where the player aims; bolts and missiles still strike it (trial.targets keeps it).
+function trialUnseenFoe(t){const B=trial.battle,u=t?.unit;return !!(B?.rts&&t.ship&&u&&!t.ally&&!voy3DSeen(u));}
 function trialAim(){
  if(!view)return null;const eye=view.eye(),dir=tv.norm(tv.sub(view.cam.target,eye));let dist=Math.max(TRIAL_GUN.aim,trial.p.len*1.5),lock=null,best=Infinity;
- for(const t of trial.targets){if(!t.alive||t.ally)continue;const v=tv.sub(tv.sub(t.pos,trial.P),eye),d=tv.len(v),ang=Math.acos(C.clamp(tv.dot(v,dir)/d,-1,1)),cone=Math.atan((t.radius||trial.asset.geometry.targetRadius*1.6)/d)+.006;if(ang<cone&&ang<best){best=ang;lock=t;dist=d;}}
+ for(const t of trial.targets){if(!t.alive||t.ally||trialUnseenFoe(t))continue;const v=tv.sub(tv.sub(t.pos,trial.P),eye),d=tv.len(v),ang=Math.acos(C.clamp(tv.dot(v,dir)/d,-1,1)),cone=Math.atan((t.radius||trial.asset.geometry.targetRadius*1.6)/d)+.006;if(ang<cone&&ang<best){best=ang;lock=t;dist=d;}}
  // A manually aimed ship can track hostile craft and missiles too. The guns
  // still require the trigger and their own range, traverse and energy budget.
  const reach=trial.craft?TRIAL_PILOT_HIT.range:Math.max(0,...(trial.turrets||[]).filter(t=>!t.dead).map(t=>t.reach||TRIAL_GUN.range),...(trial.launchers||[]).filter(t=>!t.dead).map(t=>C.missileRange(t)));
@@ -8756,8 +8761,8 @@ function trialIntercept(d,u,s){const a=tv.dot(u,u)-s*s,b=2*tv.dot(d,u),c=tv.dot(
 // The enemy a fixed battery stays on: the target under the reticle when there
 // is one, else the last one held while it lives, else the nearest enemy.
 function trialGunTarget(lk){
- if(lk)trial.gunTarget=lk;const g=trial.gunTarget;if(g?.alive&&!g.ally){if(trial.targets.includes(g))return g;for(const list of [trial.drones,trial.foeCraft,trial.foeMissiles]){const live=list?.find(t=>t===g||g.id!=null&&t.id===g.id&&t.kind===g.kind);if(live?.alive&&!live.ally){trial.gunTarget=live;return live;}}}
- let best=null,d=Infinity;for(const t of trial.targets){if(!t.alive||t.ally)continue;const x=tv.len(tv.sub(t.pos,trial.P));if(x<d){d=x;best=t;}}
+ if(lk)trial.gunTarget=lk;const g=trial.gunTarget;if(g?.alive&&!g.ally&&!trialUnseenFoe(g)/* Q-4: a held ship the side loses its fix on is let go */){if(trial.targets.includes(g))return g;for(const list of [trial.drones,trial.foeCraft,trial.foeMissiles]){const live=list?.find(t=>t===g||g.id!=null&&t.id===g.id&&t.kind===g.kind);if(live?.alive&&!live.ally){trial.gunTarget=live;return live;}}}
+ let best=null,d=Infinity;for(const t of trial.targets){if(!t.alive||t.ally||trialUnseenFoe(t))continue;const x=tv.len(tv.sub(t.pos,trial.P));if(x<d){d=x;best=t;}}
  trial.gunTarget=best;return best;
 }
 // ---- point defence ----
@@ -9206,7 +9211,7 @@ function trialMarkers(){
  const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=hud.getBoundingClientRect(),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
  if(trial.jump?.phase!=='tunnel'&&!trial.jump?.follow){
   for(const t of trial.targets)if(t.alive&&!t.ship)items.push({id:'d'+t.id,pos:t.pos,cls:'',t});
-  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null)continue;if(B.rts&&B.spectate&&!voy3DSeen(u)){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
+  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
   // v22 the squadrons in the air, a chevron each: tap one to ride with it (its wing is then drawn craft by craft)
   if(B?.spectate&&!B.left&&B.cf?.sqPos)for(const [id,x] of B.cf.sqPos){const s=x.s;if(!s||s.n<=0||B.followSq===id)continue;if(tv.len(tv.sub(x.pos,trial.P))>60000)continue;items.push({id:'q'+id,pos:x.pos,cls:'sq '+(x.team?'foe':'ally'),sq:true,lab:dist=>`${x.team?'敵':'友'} ${s.name} ${s.n}機 · ${dist} km`});}}
  if(trial.pat&&trial.jump?.phase!=='tunnel')patrolMarks(items);
@@ -10863,11 +10868,14 @@ function trialSwInfo(q,me){
  const el=q('swinfo');if(!el)return;const sw=me?.p?.sw;trial.swInArc=null;
  if(!sw?.length||me.dead||me.out||(typeof trialJumpCommitted==='function'?trialJumpCommitted():trial.jump)){if(!el.hidden)el.hidden=true;return;}
  const objs=trialSwObjects(),lk=trial.heldLock||trial.aim?.lock,lref=lk?(lk.unit||lk):null,inArc=new Set(),lines=[];
+ // Q-4 (Opus review of J12-b): an enemy ship the player's side holds no fix on is neither named nor counted nor bracketed here (the shot itself
+ // is judged on every ship as before: trialSwRayTrace, trialSwTargets).
+ const shown=objs.map(o=>!(trial.battle?.rts&&o.kind==='ship'&&!voy3DSeen(o.ref)));
  for(const k of ['sbeam','hion']){const ws=sw.filter(w=>w.k===k);if(!ws.length)continue;const K={...C.SW_COMBAT[k],range:Math.max(...ws.map(w=>C.swRange(me,w)))},scans=ws.map(w=>trialSwScan(w,objs)),lab=`<em>${SW_SHORT[k]}</em>`;
-  for(const s of scans)for(const x of s)if(x.ok)inArc.add(x.o.ref);
+  for(const s of scans)s.forEach((x,j)=>{if(x.ok&&shown[j])inArc.add(x.o.ref);});
   // Each object with the weapon of this kind that has it best (in reach first, then nearest its axis); the drones,
   // darting about, are named only when nothing steadier is there.
-  const best=objs.map((o,j)=>{let b=null;for(const s of scans){const x=s[j];if(!b||x.ok&&!b.ok||x.ok===b.ok&&x.off<b.off)b=x;}return b;});
+  const best=objs.map((o,j)=>{let b=null;for(const s of scans){const x=s[j];if(!b||x.ok&&!b.ok||x.ok===b.ok&&x.off<b.off)b=x;}return b;}).filter((x,j)=>shown[j]);
   if(k==='hion'){const hit=best.filter(x=>x.ok);if(hit.length){const sides=new Set(ws.map(w=>w.aim)).size>1?`（右舷 ${hit.filter(x=>x.w.aim==='stbd').length} · 左舷 ${hit.filter(x=>x.w.aim==='port').length}）`:'';lines.push(`${lab}<b class="ok">射界内 ${hit.length}</b>${sides} · 最寄り ${trialSwKm(Math.min(...hit.map(x=>x.r)))}`);continue;}}
   const dr=x=>x.o.kind==='drone'?1:0,ref=(lref&&best.find(x=>x.o.ref===lref))||best.filter(x=>x.r<=K.range*1.6).sort((a,b)=>b.ok-a.ok||dr(a)-dr(b)||a.off-b.off)[0]||best.slice().sort((a,b)=>dr(a)-dr(b)||a.r-b.r)[0];
   if(!ref){lines.push(`${lab}<b class="ng">目標なし</b>`);continue;}const what=`${esc(ref.o.name)} ${trialSwKm(ref.r)}`;
@@ -12790,7 +12798,7 @@ function padCycle(sel, dir, onSel) {
 // Piloting: the enemy targets in order of distance; L1/R1 step through them, X takes the nearest. The fixed-battery
 // gun mode (敵方固定) is what keeps the guns on a chosen target, so choosing one switches 自由照準 to it.
 function padTarget(step) {
-  const ts = (trial.targets || []).filter(t => t.alive && !t.ally).sort((a, b) => tv.len(tv.sub(a.pos, trial.P)) - tv.len(tv.sub(b.pos, trial.P)));
+  const ts = (trial.targets || []).filter(t => t.alive && !t.ally && !trialUnseenFoe(t)/* Q-4 2026-12-07 */).sort((a, b) => tv.len(tv.sub(a.pos, trial.P)) - tv.len(tv.sub(b.pos, trial.P)));
   if (!ts.length) { toast('目標がありません'); return; }
   const i = ts.indexOf(trial.gunTarget), t = step === 0 ? ts[0] : ts[i < 0 ? 0 : (i + step + ts.length) % ts.length];
   if (trial.gunMode !== 'enemy') trialCommand('gun:enemy');
@@ -15040,6 +15048,9 @@ function voySafe(from) {
  const c = S.systems.filter(s => s.id !== from && !danger.has(s.id) && !w.battles.has(s.id)).map(s => ({s, d: R.routeCost(S, from, s.id) - (sd.home.includes(s.id) ? 30 : 0)})).filter(x => x.d < Infinity).sort((a, b) => a.d - b.d);
  return c[0]?.s.id ?? null;
 }
+// 2026-12-07 Q-5 (Opus review of J12-b): an order that waits (orderJump's deferred: its carried ships docking, or, for the AI, its craft or a
+// side-step) has no next stop or preparation yet; the toast says what it waits for.
+function voyJumpWaitText(r) { return r.docking?.length ? `搭載艦 ${r.docking.length} 隻の着艦を待って出発` : '出発を待機'; }
 // Withdrawal: the selected ships (as a group of their own), the task group or each task group
 // of the combined task group spool their hyperdrives and leave for the nearest safe system.
 function voyWithdraw() {
@@ -15048,7 +15059,7 @@ function voyWithdraw() {
  else if (s.kind === 'tg') gs = [s.g];
  else gs = voyCtgGroups(s.c).filter(g => voyGroupIn(g, voy.tac.sys));
  const msg = [];
- for (const g of gs) { if (g.spool) continue; const dest = voySafe(g.sys); if (dest == null) { msg.push(`${g.name}：安全な星系がありません`); continue; } const r = R.orderJump(w, g.id, dest); msg.push(r.ok ? `${g.name}：${w.sector.systems[dest].name}へ離脱（準備 ${(r.prepare ?? 0) >= 1e8 ? '充電待ち' : trialDurText(r.prepare ?? g.spool?.need ?? 0)}）` : `${g.name}：${r.why}`); }
+ for (const g of gs) { if (g.spool) continue; const dest = voySafe(g.sys); if (dest == null) { msg.push(`${g.name}：安全な星系がありません`); continue; } const r = R.orderJump(w, g.id, dest); msg.push(r.ok ? `${g.name}：${w.sector.systems[dest].name}へ離脱（${r.deferred ? voyJumpWaitText(r) : `準備 ${(r.prepare ?? 0) >= 1e8 ? '充電待ち' : trialDurText(r.prepare ?? g.spool?.need ?? 0)}`}）` : `${g.name}：${r.why}`); }
  if (msg.length) toast(esc(msg.slice(0, 2).join(' / ')) + (msg.length > 2 ? ` ほか ${msg.length - 2}` : ''));voyRenderSide();
 }
 function voySidebarClick(e) {
@@ -15080,7 +15091,7 @@ function voySidebarClick(e) {
   if ((d.vact === 'land' || d.vact === 'landview') && g) { voyLandingAct(d.vact, g); return; }
   if (d.vact === 'pickdest') { voy.cmd = voy.cmd?.type === 'jump' ? null : {type: 'jump'}; voyRenderSide(); return; }
   if (d.vact === 'nodest') { if(g?.navigation?.waiting)g.navigation=null;voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
-  if (d.vact === 'jump' && g) { const dest = voy.sel.dest??g.navigation?.final, r = R.orderJump(w, g.id, dest); toast(r.ok ? `${esc(g.name)}：${esc(w.sector.systems[r.next].name)}へジャンプ（今回の停止まで ${voyClock(r.eta)}）` : esc(r.why)); voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
+  if (d.vact === 'jump' && g) { const dest = voy.sel.dest??g.navigation?.final, r = R.orderJump(w, g.id, dest); toast(r.ok ? r.deferred ? `${esc(g.name)}：${esc(w.sector.systems[dest].name)}へ（${voyJumpWaitText(r)}）` : `${esc(g.name)}：${esc(w.sector.systems[r.next].name)}へジャンプ（今回の停止まで ${voyClock(r.eta)}）` : esc(r.why)); voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
   if ((d.vact === 'ctgjump' || d.vact === 'ctgjump1') && c) { const dest = voy.sel.dest, r = R.orderCtgJump(w, c.id, dest, d.vact === 'ctgjump'); toast(r.ok ? `${esc(c.name)}：${esc(w.sector.systems[dest].name)}へ（全任務群の到着まで ${voyClock(r.eta)}）` : esc(r.why)); voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
   if (d.vact === 'cancel') { let late = false; for (const h of g ? [g] : voyCtgGroups(c)) { if (R.cancelJump(w, h.id) === false) late = true; else h.waitJump = null; } if (late) toast('艦が順にジャンプしている最中のため中止できません'); voyRenderSide(); return; }
   if (d.vact === 'split' && g) { if (!voy.split) { voy.split = true; voy.splitSel = new Set(); } else { const h = R.splitGroup(w, g.id, [...voy.splitSel], g.name + '分遣隊'); voy.split = false; if (h) { voySelect({group: h.id}); toast(`${esc(h.name)}を編成しました`); } else toast('分ける艦を選んでください（全艦は選べません）'); } voyRenderSide(); return; }
