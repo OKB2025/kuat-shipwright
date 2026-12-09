@@ -13,15 +13,22 @@ const legacy=parts=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'}
 const tank=(extra={})=>({k:'fuel',c:[150,40,0],d:10,length:30,dir:[1,0,0],capsule:true,...extra});
 const json=o=>JSON.parse(JSON.stringify(o)),blank=()=>json(C.serialize(C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Tank'))),load=raw=>C.deserialize(raw),saved=parts=>{const o={...blank(),parts,nextId:parts.length+1};delete o.tankModel/* a design saved before #90 */;return o;};
 
-test('the ceiling stops short of the Lawson criterion; holding power goes as k^(5/3) − 1',()=>{
- assert.equal(T.kMax,3.9);near(C.tankLawsonK(),Math.pow(10,.6),1e-12,'ignition');assert.ok(T.kMax<C.tankLawsonK());
- near(C.tankLawsonShare(1),.1,1e-12,'standard density');near(C.tankLawsonShare(C.tankLawsonK()),1,1e-12,'ignition');assert.ok(C.tankLawsonShare(T.kMax)<1);
+/* 2026-12-09 #98 expectations changed (user「対消滅と考えるとどこまで増やせるか」「艦の排熱コストが事実上の上限となるのでは」, docs/hypermatter-compression-2026-12-09.md):
+   the Lawson ceiling is gone (kMax === 3.9, tankLawsonK, tankLawsonShare and the ceiling's formula are no longer asserted, the functions no longer exist);
+   the ceiling now comes from the best reactor grade's output density, and the holding power at k = 2 and 3.9 is the same to the bit. */
+test('the ceiling is where a tank\'s holding heat equals a reactor of its volume; holding power goes as k^(5/3) − 1',()=>{
+ assert.equal(C.tankLawsonK,undefined);assert.equal(C.tankLawsonShare,undefined);assert.equal(T.lawsonBase,undefined);assert.equal(T.margin,undefined);
+ const best=Math.max(...Object.values(C.REACTOR_GRADES).map(g=>g.densityWm3));assert.equal(best,1.22e18);
+ assert.equal(T.kMax,Math.floor(Math.pow(best/T.holdWPerM3+1,3/5)*100)/100,'the ceiling from the reactor output density');assert.equal(T.kMax,220.92);
+ near(C.tankHoldWPerM3(T.kMax)/best,1,1e-4,'at the ceiling a cubic metre of tank gives off a cubic metre of reactor (cut to two decimals: just under)');assert.ok(C.tankHoldWPerM3(T.kMax)<=best);
+ /* the coefficient and the holding power, to the bit, as before the change (values read from main 190e371b by /tmp/ks-verify/20261209-hmcomp/chk.cjs) */
+ const bits=x=>{const b=Buffer.alloc(8);b.writeDoubleBE(x);return b.toString('hex');};
+ assert.equal(T.holdCalibrationK,3.9);assert.equal(bits(T.holdWPerM3),'42e12e6c8dfc42a3');assert.equal(bits(C.tankHoldWPerM3(2)),'42f2aed9d688540d');assert.equal(bits(C.tankHoldWPerM3(3.9)),'43129ae40ca44139');
  assert.equal(C.tankHoldWPerM3(1),0,'uncompressed: no holding power');near(C.tankHoldWPerM3(2),T.holdWPerM3*(Math.pow(2,5/3)-1),1e-9*T.holdWPerM3,'k = 2');
  /* physics review 2026-12-08: at the ceiling, holding for the 7-day cruise spends a tenth of what the tank holds (was 1e17 W/m³, which emptied a tank in 2.5 h) */
- assert.equal(T.holdHours,168,'a week under way')/* 2026-12-08 (#92) expectation changed: this read C.WAKE_RESISTANCE.cruiseHours, the design screen's 7-day cruise, which the user replaced by the one-hour full-power warning; the tank's holding rule keeps its 168 h (its figures do not change) */;near(C.tankHoldWPerM3(T.kMax)*T.holdHours*3600,.1*T.kMax*C.FUEL_MODEL.energyDensityJPerM3,1e-9*T.kMax*C.FUEL_MODEL.energyDensityJPerM3,'a tenth at the ceiling');
- for(const k of [1.01,1.5,2,3,T.kMax])assert.ok(C.tankHoldWPerM3(k)*T.holdHours*3600<(k-1)*C.FUEL_MODEL.energyDensityJPerM3,'compression stores more than a cruise of holding costs at k '+k);
- near(T.kMax,Math.floor(Math.pow(T.lawsonBase,-1/T.gamma)*T.margin*100)/100,0,'the ceiling from its fields');
- assert.equal(C.tankCompression({k:'fuel',compress:9}),T.kMax,'held to the ceiling');assert.equal(C.tankCompression({k:'fuel',compress:.5}),1);assert.equal(C.tankCompression({k:'gen',compress:2}),1,'only a tank');
+ assert.equal(T.holdHours,168,'a week under way')/* 2026-12-08 (#92) expectation changed: this read C.WAKE_RESISTANCE.cruiseHours, the design screen's 7-day cruise, which the user replaced by the one-hour full-power warning; the tank's holding rule keeps its 168 h (its figures do not change) */;near(C.tankHoldWPerM3(T.holdCalibrationK)*T.holdHours*3600,.1*T.holdCalibrationK*C.FUEL_MODEL.energyDensityJPerM3,1e-9*T.holdCalibrationK*C.FUEL_MODEL.energyDensityJPerM3,'a tenth at the calibration point (3.9, the ceiling until 2026-12-09)');
+ for(const k of [1.01,1.5,2,3,T.holdCalibrationK,100])assert.ok(C.tankHoldWPerM3(k)*T.holdHours*3600<(k-1)*C.FUEL_MODEL.energyDensityJPerM3,'compression stores more than a cruise of holding costs at k '+k)/* 2026-12-09 #98: this holds up to k ≈ 103.2 (104.7 by the approximation k^(2/3) = J / (h t)); it is no longer asserted at the ceiling, where a week of holding costs more than the tank holds */;assert.ok(C.tankHoldWPerM3(110)*T.holdHours*3600>109*C.FUEL_MODEL.energyDensityJPerM3,'and not at 110');
+ assert.equal(C.tankCompression({k:'fuel',compress:9}),9,'under the new ceiling: kept')/* 2026-12-09 #98: was held to 3.9 */;assert.equal(C.tankCompression({k:'fuel',compress:500}),T.kMax,'held to the ceiling');assert.equal(C.tankCompression({k:'fuel',compress:.5}),1);assert.equal(C.tankCompression({k:'gen',compress:2}),1,'only a tank');
  assert.equal(JSON.stringify(C.placementCapability({k:'fuel',c:[0,0,0],d:10}).allowedModes),'["direct"]','placed whole: no clip, no packing');
 });
 
@@ -59,7 +66,9 @@ test('compression multiplies what a tank holds and its mass, and draws holding p
 test('compression is saved, and a saved one beyond the ceiling loads at the ceiling with a note',()=>{
  const s=load(saved([{id:1,...tank({compress:2.25})}]));assert.equal(s.parts[0].compress,2.25);
  assert.equal(load(json(C.serialize(s))).parts[0].compress,2.25,'round trip');
- const over=load(saved([{id:1,...tank({compress:4.5})}]));assert.equal(over.parts[0].compress,T.kMax);assert.equal(over.consolidatedParts?.tankCompression,1);
+ /* 2026-12-09 #98 expectation changed: 4.5 was beyond the Lawson ceiling and loaded as 3.9; it is under the new ceiling and stays; 500 is beyond it */
+ const kept=load(saved([{id:1,...tank({compress:4.5})}]));assert.equal(kept.parts[0].compress,4.5);assert.equal(kept.consolidatedParts?.tankCompression,undefined);assert.equal(load(saved([{id:1,...tank({compress:3.9})}])).parts[0].compress,3.9,'a value saved at the old ceiling');
+ const over=load(saved([{id:1,...tank({compress:500})}]));assert.equal(over.parts[0].compress,T.kMax);assert.equal(over.consolidatedParts?.tankCompression,1);
  assert.equal(load(saved([{id:1,...tank({compress:1})}])).parts[0].compress,undefined,'1 is not written');
 });
 
@@ -89,7 +98,7 @@ test('a saved placement that clipped or packed a tank is kept as a direct placem
 
 test('the new wording has English',()=>{
  const g={};require('node:vm').runInNewContext(require('node:fs').readFileSync(path.join(root,'js/lang-en.js'),'utf8'),{window:g,globalThis:g});const E=g.KS_EN,has=k=>Object.hasOwn(E.messages||{},k)||Object.hasOwn(E.terms||{},k);
- for(const k of ['圧縮率','船体で切り取らない','貯蔵庫の圧縮保持電力','ローソン条件を超える圧縮率→上限の圧縮率',C.PARTS.fuel.desc,'船体・構造物からはみ出しています。ハイパーマター貯蔵庫は切り取られません。船内に収まる位置・大きさにしてください'])assert.ok(has(k),k);
+ for(const k of ['圧縮率','船体で切り取らない','貯蔵庫の圧縮保持電力','上限を超える圧縮率→上限の圧縮率'/* 2026-12-09 #98 reworded */,C.PARTS.fuel.desc,'船体・構造物からはみ出しています。ハイパーマター貯蔵庫は切り取られません。船内に収まる位置・大きさにしてください'])assert.ok(has(k),k);
 });
 
 // Regression review 2026-12-08: a tank placed in the editor has no capsule mark until it is serialized, and the editor's history (snap,
