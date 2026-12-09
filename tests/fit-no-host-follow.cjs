@@ -118,6 +118,7 @@ test('an embedded launcher set in a thin wall is supported when another structur
   s.fits.push({id:5,k:'shipMsl',p:[100,30,t/2],n:[0,0,1],tilt:[0,0,1],a:4,ped:0,launcherEmbedded:true});C.remount(s);
   const g=s.fits[0];assert.equal(g.float,false,'seated: supported ('+t+' m wall with a block behind)');C.remount(s,{keepFitPose:true});assert.equal(s.fits[0].float,false,'kept: still supported ('+t+' m wall)');}
 });
+const PED_BIG='ball720';/* a pedestal fitting with a footprint as large as the tower bridge's (r 22 m; regression review 2026-12-09) */const PED_KIND='trc';/* 2026-12-09 #88: a fitting that stands on a pedestal and is drawn without a model (the tractor projector), in place of the retired bridge fits */assert.ok(C.FITS[PED_KIND]&&!C.FITS[PED_KIND].retired&&C.fitHasPedestal(PED_KIND));
 test('H-B: a roof added above a kept bridge module changes neither its base nor its origin',()=>{
  for(const k of ['brS','brT']){if(!C.FITS[k])continue;const s=fixture();C.refreshPlacementGeometry(s);s.fits.push({id:9,k,p:[100,20,0],n:[0,1,0],a:2});C.remount(s);const f=s.fits[0],base=f.base,o=JSON.stringify(C.fitOrigin(f));
   s.parts.push({id:3,k:'struct',form:'box',c:[100,62,0],s:[60,60,4]});C.refreshPlacementGeometry(s);C.remount(s,{keepFitPose:true});const g=s.fits[0];near(g.base,base,1e-9);assert.equal(JSON.stringify(C.fitOrigin(g).map(v=>+v.toFixed(9))),JSON.stringify(JSON.parse(o).map(v=>+v.toFixed(9))),k+' origin');}/* base is derived: compared within 1e-9 (the kept window starts at a different height) */
@@ -128,8 +129,10 @@ test('M-A: a reference turret mounted with an offset drops with its offset onto 
 });
 // Stage C high review 4 (H-B'): a pedestal fitting on a slope keeps its base, origin and mass through save, load and
 // two keep remounts (the footprint window does not depend on values a load resets).
-test("H-B': a bridge module on a sloped structure is unchanged by save, load and repeated load remounts",()=>{
- for(const k of ['brS','brT'])for(const roll of [12,25]){if(!C.FITS[k])continue;const s=fixture();s.parts[0].roll=roll;C.refreshPlacementGeometry(s);const top=C.rayPart([100,500,0],[0,-1,0],s.parts[0]);s.fits.push({id:9,k,p:Array.from(top.p),n:[0,1,0],a:2});C.remount(s);
+test("H-B': a pedestal fitting on a sloped structure is unchanged by save, load and repeated load remounts",()=>{
+ /* 2026-12-09 #88 (user「小型艦橋、塔型艦橋、大型司令部も廃止」): the bridge fits no longer survive a load (they become structures), so the
+    pedestal fitting under test is now PED_KIND, a turret that stands on a pedestal; was brS and brT. The property checked is unchanged. */
+ for(const k of [PED_KIND,PED_BIG])for(const roll of [12,25]){const s=fixture();s.parts[0].roll=roll;C.refreshPlacementGeometry(s);const top=C.rayPart([100,500,0],[0,-1,0],s.parts[0]);s.fits.push({id:9,k,p:Array.from(top.p),n:[0,1,0],a:2});C.remount(s);
   const f=s.fits[0],want=JSON.stringify([+f.base.toFixed(6),C.fitOrigin(f).map(v=>+v.toFixed(6))]),mass=C.computeStats(s).mass;
   const L=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));for(let i=0;i<2;i++){C.remount(L,{keepFitPose:true});const g=L.fits[0];assert.equal(JSON.stringify([+g.base.toFixed(6),C.fitOrigin(g).map(v=>+v.toFixed(6))]),want,`${k} ${roll}° pass ${i+1}`);}
   near(C.computeStats(L).mass,mass,1e-6*mass);}
@@ -148,9 +151,9 @@ test('a triple70 dropped onto a 12° slope equals the same gun placed there dire
 test('H-C / M-D: a bridge module on a deck edge over a lower deck, on 50° / 40° slopes, under an overhang and beside a wall keeps its figures through save and load',()=>{
  const cases={edgeOverLower:{parts:[{id:1,k:'struct',form:'box',c:[100,100,0],s:[40,160,20]},{id:2,k:'struct',form:'box',c:[100,10,0],s:[200,160,20]}],x:118},roll50:{parts:[{id:1,k:'struct',form:'box',c:[100,10,0],s:[200,160,20],roll:50}],x:100},roll40:{parts:[{id:1,k:'struct',form:'box',c:[100,10,0],s:[200,160,20],roll:40}],x:100},/* high review 6 (M-D): a slab over open air above part of the footprint, present when placed */overhangAtSeat:{parts:[{id:1,k:'struct',form:'box',c:[100,10,0],s:[200,160,20]},{id:2,k:'struct',form:'box',c:[140,36,0],s:[60,60,2]}],x:100},/* physics review: a footprint partly inside a wall beside the seat */wallBeside:{parts:[{id:1,k:'struct',form:'box',c:[100,10,0],s:[200,160,20]},{id:2,k:'struct',form:'box',c:[125,40,0],s:[20,60,40]}],x:100}};
  const st=f=>JSON.stringify([+f.base.toFixed(6),+f.low.toFixed(6),+f.slope.toFixed(6),!!f.float,+C.fitOrigin(f)[1].toFixed(6)]);
- for(const [name,c] of Object.entries(cases)){const s=C.newShip({L:300,W:200,H:100,assembly:true},'p');s.parts=JSON.parse(JSON.stringify(c.parts));s.fits=[];s.links=[];s.armor={hull:0,cit:0};s.nextId=3;s.detail=0;C.refreshPlacementGeometry(s);
-  const top=C.rayEnv(s,[c.x,500,0],[0,-1,0],{structOnly:true});s.fits.push({id:9,k:'brS',p:Array.from(top.p),n:[0,1,0],a:2,ped:.3});C.remount(s);const want=st(s.fits[0]),m0=C.computeStats(s).mass;
-  const L=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));C.syncCompartments(L);C.remount(L,{keepFitPose:true});assert.equal(st(L.fits[0]),want,name);near(C.computeStats(L).mass,m0,1e-6*m0);}
+ for(const kind of [PED_KIND,PED_BIG])for(const [name,c] of Object.entries(cases)){const s=C.newShip({L:300,W:200,H:100,assembly:true},'p');s.parts=JSON.parse(JSON.stringify(c.parts));s.fits=[];s.links=[];s.armor={hull:0,cit:0};s.nextId=3;s.detail=0;C.refreshPlacementGeometry(s);
+  const top=C.rayEnv(s,[c.x,500,0],[0,-1,0],{structOnly:true});s.fits.push({id:9,k:kind/* 2026-12-09 #88: was 'brS' (retired; it no longer survives a load) */,p:Array.from(top.p),n:[0,1,0],a:2,ped:.3});C.remount(s);const want=st(s.fits[0]),m0=C.computeStats(s).mass;
+  const L=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));C.syncCompartments(L);C.remount(L,{keepFitPose:true});assert.equal(st(L.fits[0]),want,kind+' '+name);near(C.computeStats(L).mass,m0,1e-6*m0);}
 });
 
 // 2026-11-14 user decision: a weapon that cannot function gives no performance. A fitting whose seat is an ungrounded

@@ -57,7 +57,7 @@ test('new system parts and actual installed equipment labels translate in Englis
     fixture();C.installCraftSystems(ship,{mass:20,anchors:[[10,2,0]],landing:3});
     return ship.parts.filter(p=>CRAFT_SYSTEM_KEYS.includes(p.k)).map(p=>p.label);
   })()`);
-  assert.ok(labels.length >= 4);/* 2026-12-08 #82/#81 (user「生命維持装置は…廃止」「レーザーガスを貯蔵区画に統合」「旧姿勢制御スラスターは廃止パーツに移行」): was >= 11; the installer no longer fits the life-support device, the four attitude thrusters and the laser-gas tanks, leaving a seat mechanism per seat and the control-systems zone (4 here) */ /* 2026-12-07 #89 (user「制御システム区画（航法＋射撃管制を 1 つの箱に統合）」): the navigation computer and the fire-control device are now one control-systems zone, so the installer fits one part fewer; was >= 12 */
+  assert.equal(labels.length, 1, labels.join());assert.match(labels[0], /制御システム/);/* 2026-12-09 #88 (user「射出座席は座席に含まれてるとして廃止」): was >= 4; the installer no longer fits a seat mechanism per seat (3 here), leaving the control-systems zone *//* 2026-12-08 #82/#81 (user「生命維持装置は…廃止」「レーザーガスを貯蔵区画に統合」「旧姿勢制御スラスターは廃止パーツに移行」): was >= 11; the installer no longer fits the life-support device, the four attitude thrusters and the laser-gas tanks, leaving a seat mechanism per seat and the control-systems zone (4 here) */ /* 2026-12-07 #89 (user「制御システム区画（航法＋射撃管制を 1 つの箱に統合）」): the navigation computer and the fire-control device are now one control-systems zone, so the installer fits one part fewer; was >= 12 */
   for (const label of labels) translated(label);
   assert.equal(translated('姿勢制御スラスター 4'), 'Maneuvering Thruster 4');
   for (const label of ['歩行脚支持機構 4', '翼端着陸支持機構 2']) translated(label);
@@ -102,7 +102,9 @@ test('computed system warnings translate complete sentences and retain engineeri
   // (user decision 2026-11-26, C.REPULSORLIFT), so it cannot be short and the warning no longer exists.
   // 2026-12-05 phase C (P-16 A, user: life support is part of the crew zone): was 6. The sixth was「生命維持の対応人数が不足しています…」;
   // this 20 × 10 × 5 m fixture has more than 100 m³ of free interior, which is a crew zone and supports its 3 crew, so it is not short.
-  assert.equal(warnings.length, 5, 'exercise each shortage warning from the engineering model');
+  // 2026-12-09 #88 (user「射出座席は座席に含まれてるとして廃止」): was 5. The fifth was「射出・脱出装置は 0 名分／乗員 3 名です…」; each of the three
+  // seats now ejects its occupant, so the three crew are covered and the warning does not arise.
+  assert.equal(warnings.length, 4, 'exercise each shortage warning from the engineering model');assert.equal(warnings.some(w => /射出/.test(w)), false);
   assert.equal(warnings.some(w => w.startsWith('生命維持の対応人数')), false);
   for (const source of warnings) {
     const output = translated(source);
