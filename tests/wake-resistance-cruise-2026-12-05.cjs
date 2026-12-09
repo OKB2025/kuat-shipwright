@@ -52,7 +52,12 @@ test('the design figures carry the cruise: the farthest-going speed, the thrust 
  near(w.holdFuelW,w.idleFuelW+(w.fullFuelW-w.idleFuelW)*w.throttle,1e-12,'the fuel power of holding it: the idle plant and the share of the full thrust');assert.ok(w.idleFuelW>0&&w.idleFuelW<w.fullFuelW);
  near(w.burnSeconds,w.gamma*w.speedMps*(1/(w.accelerationMps2-w.resistanceMps2)+1/w.accelerationMps2),1e-12,'full throttle up to it and to a stop again');
  assert.equal(w.capacityKnown,true);near(w.holdSeconds,(S.fuel.capacityJ-w.fullFuelW*w.burnSeconds)/w.holdFuelW,1e-9,'what the two burns leave holds it this long');
- {const b={massKg:w.massKg,accelMps2:w.accelerationMps2,fullFuelW:w.fullFuelW,idleFuelW:w.idleFuelW};near(w.rangeM,C.cruiseRange(b,S.fuel.capacityJ,w.speedMps,0),1e-9);for(const k of [.8,1.25])assert.ok(C.cruiseRange(b,S.fuel.capacityJ,w.speedMps*k,0)<w.rangeM,'no speed goes farther');}
+ {const b={massKg:w.massKg,accelMps2:w.accelerationMps2,fullFuelW:w.fullFuelW,idleFuelW:w.idleFuelW};near(w.rangeM,C.cruiseRange(b,S.fuel.capacityJ,w.speedMps,0),1e-9);
+  /* 2026-12-09 #97 (traffic control): "no speed goes farther than the cruise shown" held while the figure was the fuel-best speed. The
+     figure shown is now held to the lane's controlled speed (140 km/s) when the fuel-best speed is over it, with every figure at that
+     speed; the fuel-best speed is kept as freeSpeedMps, and it is that speed no other goes farther than. */
+  const T=C.TRAFFIC_CONTROL,free=w.freeSpeedMps,far=C.cruiseRange(b,S.fuel.capacityJ,free,0);assert.equal(w.controlled,free>T.laneSpeedMps);assert.equal(w.speedMps,Math.min(free,T.laneSpeedMps));assert.ok(w.controlled,'this ship\'s fuel-best speed is over the control: '+free);
+  for(const k of [.8,1.25])assert.ok(C.cruiseRange(b,S.fuel.capacityJ,free*k,0)<far,'no speed goes farther');assert.ok(w.rangeM<far,'at the controlled speed it gets less far than at its fuel-best speed');}
  assert.equal(S.wakeCruiseError,undefined);assert.equal(w.hours,undefined);assert.equal(w.needFuelJ,undefined);assert.equal(w.enduranceDays,undefined);
  assert.deepEqual(Object.keys(S.fuelPresets).sort(),Object.keys(C.HEAT_PRESETS).sort(),'the cruise is no new preset');
 });
@@ -64,8 +69,10 @@ test('a tank short of one hour at full power is warned of, and the design is sti
 });
 test('the cruise follows the tank: more fuel, a faster cruise and a longer way; none known, the speed where a joule goes farthest',()=>{
  const {S,profile:p}=design(),a=C.designCruise(p,S.fuel),b=C.designCruise(p,{...S.fuel,capacityJ:S.fuel.capacityJ*100}),u=C.designCruise(p,{capacityKnown:false});
- near(a.speedMps,S.wakeCruise.speedMps,1e-6,'the fleet profile gives the design screen\'s figure');assert.ok(b.speedMps>a.speedMps&&b.rangeM>a.rangeM*10,`${b.speedMps} vs ${a.speedMps}`);
- assert.equal(u.capacityKnown,false);assert.equal(u.holdSeconds,null);assert.equal(u.rangeM,null);assert.ok(u.speedMps>b.speedMps,'with no tank to pay the two burns from, the steady optimum');assert.equal(C.designCruise(null,S.fuel),null);
+ near(a.speedMps,S.wakeCruise.speedMps,1e-6,'the fleet profile gives the design screen\'s figure');near(a.freeSpeedMps,S.wakeCruise.freeSpeedMps,1e-6);
+ /* 2026-12-09 #97: the speeds compared are the fuel-best ones (freeSpeedMps); the speed shown is 140 km/s for all three of these */
+ assert.ok(b.freeSpeedMps>a.freeSpeedMps&&b.rangeM>a.rangeM*10,`${b.freeSpeedMps} vs ${a.freeSpeedMps}`);for(const x of [a,b,u])assert.equal(x.speedMps,Math.min(x.freeSpeedMps,C.TRAFFIC_CONTROL.laneSpeedMps));
+ assert.equal(u.capacityKnown,false);assert.equal(u.holdSeconds,null);assert.equal(u.rangeM,null);assert.ok(u.freeSpeedMps>b.freeSpeedMps,'with no tank to pay the two burns from, the steady optimum');assert.equal(C.designCruise(null,S.fuel),null);
 });
 
 // 2026-12-08 (#92): a weak plant has a cruise too (the old figure said「維持できません」of 100 km/s): what its thrust settles at is its top
