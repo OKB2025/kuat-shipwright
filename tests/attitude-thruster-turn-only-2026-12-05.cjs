@@ -15,7 +15,7 @@ function design(){
 }
 const unit=(id,team=0)=>C.fleetUnit(id,'nebulonb',design().profile,team);
 test('the design figure lists the thrusters\' draw inside the hotel load (the turning case)',()=>{
- const {S,S0,V}=design();near(S.draw.attitude,V*C.CRAFT_SYSTEMS.power.thruster,1e-5,'attitude draw');assert.equal(S0.draw.attitude,0);
+ const {S,S0,V}=design();near(S.draw.attitude,V*C.CRAFT_SYSTEMS.power.thruster+C.builtInAttitudeW(S.mass),1e-5,'attitude draw');near(S0.draw.attitude,C.builtInAttitudeW(S0.mass),1e-9,'without thrusters')/* 2026-12-10 #103 (expectation changed): every ship carries the built-in control of its own mass (5e14 W a tonne while turning), so the draw is the thruster's plus that, and 0 without thrusters is now the built-in draw alone */;
  assert.ok(S.draw.systems>=S.draw.attitude&&S.draw.hotel>=S.draw.systems,'attitude is part of systems, systems part of hotel');
  near(design().profile.grid.attitude,S.draw.attitude,1e-12,'the fleet profile carries it');
 });
@@ -43,9 +43,11 @@ test('the heat of the fixed load falls with the thrusters\' draw, also on a ship
 });
 // 2026-12-05 physics review
 test('the idle thrusters are taken from the services\' common row, not from other equipment\'s rows',()=>{
- const p0=design().profile,p={...p0,grid:{...p0.grid,fixedLoads:[{id:'hotel',port:null,domain:'main',weight:8},{id:'x',port:null,domain:'main',weight:2}]}},A=p.grid.attitude,whole=p.grid.fixed-p.grid.cooling;
+ /* 2026-12-10 #103 (fixture changed): the built-in attitude control makes the attitude draw some 90% of this ship's fixed load, more than the 8-in-10 share the
+    common row had here, so the deduction ran over into the other row. The other row is now a fifth of the load without the attitude draw; what is tested is unchanged */
+ const p0=design().profile,A=p0.grid.attitude,whole=p0.grid.fixed-p0.grid.cooling,xW=(whole-A)*.2,p={...p0,grid:{...p0.grid,fixedLoads:[{id:'hotel',port:null,domain:'main',weight:whole-xW},{id:'x',port:null,domain:'main',weight:xW}]}};
  const rows=use=>{const u=C.fleetUnit('a','nebulonb',p,0);u.maneuver=0;u.turnUse=use;return Object.fromEntries(C.shipPowerLoads(u,{throttle:0,shields:0,weapons:0}).filter(l=>l.kind==='fixed').map(l=>[l.id,l.requestedInputW]));};
- const idle=rows(0),full=rows(1);near(idle['fixed:x'],whole*.2,1e-9,'the other row keeps its whole share');near(idle['fixed:x'],full['fixed:x'],1e-9,'turning or not');
+ const idle=rows(0),full=rows(1);near(idle['fixed:x'],xW,1e-9,'the other row keeps its whole share');near(idle['fixed:x'],full['fixed:x'],1e-9,'turning or not');
  near(full['fixed:hotel']-idle['fixed:hotel'],A,1e-9,'the common row carries the thrusters');
 });
 test('a ship out of the fight draws nothing for the thrusters, whatever turn it was in',()=>{

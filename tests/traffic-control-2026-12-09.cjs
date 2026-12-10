@@ -339,6 +339,16 @@ test('B: beside an enemy (deployed) the drives still charge inside the zone, as 
  assert.equal(g.spool?.lifted,true,'charged and lifted (measured 1,409.5 s with the 12-10 ship; 244.5 s with the old one): '+t+' s, charge '+us.map(x=>C.hyperCharged(x).toFixed(2)));assert.ok(t<1600,String(t))/* 2026-12-10 #102 (expectation changed): the 12-10 test Dreadnought charges its drive more slowly from its spare power than the old test ship (measured 1,409.5 s for the pair here, the lead ship full at about 1,000 s; 914 s with no enemy, the ships at rest); was < 300 s (244.5 s). What is tested is unchanged: it charges, it is not stood at 0% */;for(let i=0;i<8;i++)R.tick(w,.25);us.forEach(x=>assert.equal(C.shieldStowed(x),true,'stowed for the run'));
 });
 
+// 2026-12-10 (found with #103): two ships charging their drives side by side, deployed beside an enemy, turned in place to the jump
+// heading; hullAvoid parted them vertically and the charging steering put that speed back along the bow each tick, so one ran off at a
+// steady 7.7 m/s (14.6 with #103's turn), 388 m → 7.1 km from its lead over 900 s. Only the horizontal way is held now.
+test('B: ships charging side by side under a hold order stay together (the vertical parting is not turned into way)',()=>{
+ const {w,g,eg,us,foe,dest,sys}=jumpWorld(2);foe.sys=sys;eg.sys=sys;foe.pos=[us[0].pos[0]+2e5,0,us[0].pos[2]];foe.velocity=[0,0,0];for(let i=0;i<40;i++)R.tick(w,.25);
+ R.orderGroup(w,g.id,{type:'hold'});const d0=C.len(C.sub(us[1].pos,us[0].pos));assert.equal(R.orderJump(w,g.id,dest).ok,true);let top=0;
+ for(let i=0;i<2400&&!g.spool?.lifted;i++){R.tick(w,.25);if(i>400)for(const x of us)top=Math.max(top,Math.hypot(x.velocity[0],x.velocity[2]));}
+ const d=C.len(C.sub(us[1].pos,us[0].pos));assert.ok(d<d0+1500,`together: ${Math.round(d0)} m → ${Math.round(d)} m`);assert.ok(top<1,'no way held: '+top);
+});
+
 // Opus review 2026-12-09 (stage B): (1) after a cancel the formation's frame stood where the ships had set out from and they went back
 // there; (2) outside the zone a ship not lifted kept the hundreds of km/s it had (the control came back inside the zone only).
 test('B: a jump cancelled after the ships have run on: they stop about where they are, not back where they set out',()=>{
@@ -467,7 +477,7 @@ test('D: the test Dreadnought (12-10): 1,100 G, its deployed top speed a third o
  const {S,profile:p}=design(),pr=p.propulsion,near=(a,b,m,e=1e-6)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*e,`${m}: ${a} against ${b}`);
  /* 2026-12-10 #102 (expectation changed): the test ship is the user's 12-10 Dreadnought. Measured in this tree (probe, 2026-12-10): 1,100.0038 G (359.57 G at THRUST_SCALE 2), rated 10,821.08 m/s²,
     deployed top 19.298 m/s (57.89 with the resistance a third as strong), 9.98954e23 W in, a 832.6 s charge. Before: the 12-08 ship at THRUST_SCALE 2, 3,047 G, 518.0 m/s, 119.6 s */
- near(S.accelG,1100,'accelG',1e-5);near(pr.ratedAccelMps2,10821.076279352483,'rated');near(p.maxSpeed,19.297576369196346,'deployed top speed');near(S.MGLT,p.maxSpeed/C.MGLT.ms,'MGLT from the top speed');
+ /* 2026-12-10 #103 (expectation changed): the built-in attitude control (2.8287e22 W while turning) is in the hotel load, which the design's acceleration flies straight without (healthyMotionSolution turnUse 0): 1,100.0017 G (was 1,100.0038; the converters' cooling reserve counts its heat), deployed top 19.29754 m/s (was 19.29758); the charge is judged flying straight, 832.6 s as before (physics review) */near(S.accelG,1100,'accelG',1e-5);near(pr.ratedAccelMps2,10821.076279352483,'rated');near(p.maxSpeed,19.29753953042779,'deployed top speed');near(S.MGLT,p.maxSpeed/C.MGLT.ms,'MGLT from the top speed');
  near(p.grid.De,9.989537811985899e23,'De');near(S.jumpChargeS,832.6456788163185,'charge time');assert.equal(S.structLimited,false);
 });
 test('D: the base estimate takes its MGLT from the deployed top speed, not accelG/30, and a profile saved before reads at twice the thrust',()=>{
@@ -482,7 +492,7 @@ test('D/a: the rules of thumb for turning, agility, roles and the air rating fol
     the user's answer has the turn rate, agility, corner speed, the 高速 / 迎撃機 roles and the craft air rating read today's G. The speed
     estimates (sublightMGLT, craftSpeed, the design screen's speed bar) stay on the old scale: the top speeds were kept (the resistance doubled). */
  const {S,profile:p}=design(),TS=C.THRUST_SCALE,near=(a,b,m)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*1e-9,`${m}: ${a} against ${b}`);
- near(p.agility,0.36781423079755343,'agility at 1,100 G')/* 2026-12-10 #102 (expectation changed): was .9 (the cap) at the old test ship's 3,047 G; the 12-10 ship's 1,100 G gives .368 (measured) */;assert.equal(p.turnRate,.015);assert.equal(S.cls.role,'砲戦');
+ near(p.agility,0.36781423079755343,'agility at 1,100 G')/* 2026-12-10 #102 (expectation changed): was .9 (the cap) at the old test ship's 3,047 G; the 12-10 ship's 1,100 G gives .368 (measured) */;near(p.turnRate,0.03394112549695428,'turn rate')/* 2026-12-10 #103 (expectation changed): was .015; the built-in attitude control covers the ship's mass (turnK 1, was .2 with no thrusters) */;assert.equal(S.cls.role,'砲戦');
  near(C.designTurnRate({},400,1500),.11*Math.sqrt(1500/3000)*Math.sqrt(1600/400),'a 400 m ship at 1,500 G turns by today\'s 1,500 G, not 1,500 / THRUST_SCALE')/* 2026-12-10 #102 (expectation changed): was 1,500 × THRUST_SCALE (3,000 G at scale 2); at 6.1184 that is 9,178 G, over the turn rate's cap (.24) */;near(C.sublightMGLT(3000*TS),2.57*Math.pow(3000,.42)/C.MOTION_RESISTANCE.deployedK,'the assumed MGLT keeps its scale, a third for the deployed resistance (2026-12-10 #102, physics review)');
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
  assert.doesNotMatch(core,/S\.accelG >= 3000\*THRUST_SCALE/);assert.doesNotMatch(core,/S\.accelG>=4000\*THRUST_SCALE/);assert.doesNotMatch(core,/Math\.max\(1,G\/THRUST_SCALE/);assert.doesNotMatch(core,/agility: clamp\(S\.accelG \/ THRUST_SCALE/);assert.doesNotMatch(app,/Math\.max\(1,g\/C\.THRUST_SCALE/);
