@@ -8,7 +8,10 @@ for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/c
 const C=vm.runInContext('Core',context),plain=value=>JSON.parse(JSON.stringify(value)),near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.abs(b))*1e-10,`${a} differs from ${b}`);
 // 2026-11-16 PR #112: converter capacity per volume x0.25 (HEAT.disK.hdis 2 → .5). The lightly loaded 0.6 m converter keeps
 // its former 2.3e18 W rating with four times the volume (edge × ∛4).
-const LIGHT_HDIS_D=.6*Math.cbrt(4);
+// 2026-12-10 #103 (fixture changed): every ship now draws the built-in attitude control of its own mass while turning (5e14 W a tonne),
+// and the design's heat figures take the turning case: this 17,869 t fixture asks 8.9e18 W more, beyond its 5.1e18 W reactor, so the
+// 2.3e18 W converter was no longer lightly loaded. It is four times the volume again (9.0e18 W); what is tested is unchanged.
+const LIGHT_HDIS_D=.6*Math.cbrt(16);
 function fixture({cooler=false,power=true,pathCapacity=null}={}){
  const ship=C.newShip({L:40,W:24,H:20,plan:'rect',sec:'rect'},'Thermal readout fixture');
  ship.parts=[...(power?[{id:1,k:'gen',c:[30,10,0],d:2},{id:4,k:'fuel',c:[30,10,3],d:.5}]:[]),...(cooler?[{id:2,k:'hdis',c:[20,10,0],d:LIGHT_HDIS_D}]:[])];ship.fits=[];ship.nextId=5;

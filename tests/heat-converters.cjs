@@ -18,7 +18,10 @@ function wingShip(){
 }
 // 2026-11-16 PR #112: converter capacity per volume x0.25 (HEAT.disK.hdis 2 → .5). The lightly loaded 0.6 m converter of
 // these cases keeps its former rating with four times the volume (edge × ∛4); the 0.2 m shortfall case is unchanged.
-const LIGHT_HDIS_D=.6*Math.cbrt(4);
+// 2026-12-10 #103 (fixture changed): every ship now draws the built-in attitude control of its own mass while turning (5e14 W a tonne),
+// and the design's heat figures take the turning case: this 17,869 t fixture asks 8.9e18 W more, beyond its 5.1e18 W reactor, so the
+// 2.3e18 W converter was no longer lightly loaded. It is four times the volume again; what is tested is unchanged.
+const LIGHT_HDIS_D=.6*Math.cbrt(16);
 function boxShip(hdisD){
  const ship=C.newShip({L:40,W:24,H:20,plan:'rect',sec:'rect'},'Converter fixture');
  ship.parts=[{id:1,k:'gen',c:[30,10,0],d:2},{id:4,k:'fuel',c:[30,10,3],d:.5},...(hdisD?[{id:2,k:'hdis',c:[20,10,0],d:hdisD}]:[])];ship.fits=[];ship.nextId=5;return ship;
@@ -66,7 +69,11 @@ test('converter input follows the heat actually converted and is itself heat abo
  // 2026-12-07 Q-20 (physics review): S.dissipatorPower is still the converter input of the hidden 戦闘 sizing case (presetPower.combat,
  // recorded in the audit's Q-20 record); this box has no guns, shield or engines, so the 戦闘 and 反応炉の最大出力 loads are the same
  // fixed loads and the two inputs agree. The comparison below holds for this fixture only, not as a rule of the two cases.
- const S=C.computeStats(boxShip(LIGHT_HDIS_D)),e=S.heat.presets.reactor,K=C.HEAT.disPowerK.hdis,rated=S.dissipatorRatedPower;
+ // 2026-12-10 #103 (fixture changed): with the built-in attitude control (8.9e18 W while turning for this 17,869 t box) the fixed loads ask
+ // 1.05e19 W of its 5.1e18 W reactor, so nothing was left for the converter (its input 0). The box is given a 3 m reactor (1.7e19 W) and a
+ // converter of 64 times the 0.6 m one's volume (3.6e19 W), lightly loaded again; what is tested is unchanged.
+ const lit=boxShip(.6*Math.cbrt(64));lit.parts[0].d=3;
+ const S=C.computeStats(lit),e=S.heat.presets.reactor,K=C.HEAT.disPowerK.hdis,rated=S.dissipatorRatedPower;
  assert.ok(e.converterW>0&&e.converterW<rated*.99,'the input is below the rating when the converter is lightly loaded');
  assert.ok(Math.abs(e.converterW-K*e.out)<=K*K*e.out*1.5,'input = K × converted heat, within the one-pass error K² of the heat');near(S.dissipatorPower,e.converterW);
  assert.ok(['hdis','wing','radiator','solar'].every(k=>C.HEAT.disPowerK[k]===K),'one coefficient for every converter');

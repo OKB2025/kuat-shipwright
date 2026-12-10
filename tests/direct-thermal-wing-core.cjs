@@ -49,7 +49,10 @@ test('a sub-cubic-metre wing is a damageable dissipator in a fleet heat profile'
  const {s,w}=fixture(),S=C.computeStats(s),p=C.fleetProfile(S,s.name,s),mi=p.modules.findIndex(m=>m.part===w.id);
  assert.ok(C.partVolume(w)<1);assert.ok(mi>=0);assert.equal(p.modules[mi].k,'dissipator');
  const d=p.heat.dis.find(d=>d.m===mi);assert.ok(d);assert.equal(d.cap,C.wingCap(w,S));
- const u=C.fleetUnit('wing-test','test',p,0),mods=u.mods.slice();C.heatInit(u);C.allocateShipPower(u,C.fleetSystems(u),{throttle:0,weapons:0,shields:0},10,'balanced');C.heatTick({time:10},u,10);const intact=u.ht.cap;
+ /* 2026-12-10 #103 (fixture changed): the unit flies straight (turnUse 0). Every design now draws the built-in attitude control of its mass while turning (5e14 W a tonne:
+    2.7e16 W for this 57 t craft, beside its 2.3e14 W hotel load and its wing's 1.5e16 W), and a unit no movement step has touched counts as turning, so the wing
+    was overrun in both runs and showed no capacity to lose. What is tested (destroying the wing removes its capacity) is unchanged */
+ const u=C.fleetUnit('wing-test','test',p,0),mods=u.mods.slice();u.turnUse=0;C.heatInit(u);C.allocateShipPower(u,C.fleetSystems(u),{throttle:0,weapons:0,shields:0},10,'balanced');C.heatTick({time:10},u,10);const intact=u.ht.cap;
  u.mods=mods;u.mods[mi]=0;C.heatInit(u);C.allocateShipPower(u,C.fleetSystems(u),{throttle:0,weapons:0,shields:0},10,'balanced');C.heatTick({time:20},u,10);
  assert.ok(u.ht.cap<intact,'destroying the wing removes its heat-rejection capacity');
 });

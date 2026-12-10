@@ -59,7 +59,7 @@ test('compression multiplies what a tank holds and its mass, and draws holding p
  near(B.fuel.capacityJ/A.fuel.capacityJ,2.5,1e-9,'energy');
  const extra=V*(C.PARTS.fuel.dens-.25)*1.5;near(B.tankContentT-A.tankContentT,extra,1e-9*extra,'the extra hypermatter (the shell does not change)');
  near(B.mass-A.mass,extra,5e-3*extra,'in the ship\'s mass (with what the heavier ship carries for its mass, the repulsorlift)');
- const W=V*T.holdWPerM3*(Math.pow(2.5,5/3)-1);assert.equal(A.draw.tankHold,0);near(B.draw.tankHold,W,1e-9*W,'holding power');near(B.draw.hotel-A.draw.hotel-(B.repulsorlift.power-A.repulsorlift.power),W,1e-6*W,'in the fixed load (beside the repulsorlift, whose power follows the mass)');
+ const W=V*T.holdWPerM3*(Math.pow(2.5,5/3)-1);assert.equal(A.draw.tankHold,0);near(B.draw.tankHold,W,1e-9*W,'holding power');near(B.draw.hotel-A.draw.hotel-(B.repulsorlift.power-A.repulsorlift.power)-(B.draw.attitude-A.draw.attitude)/* 2026-12-10 #103 (expectation changed): the built-in attitude control follows the mass too (5e14 W a tonne) */,W,1e-6*W,'in the fixed load (beside the repulsorlift and the built-in attitude control, whose power follows the mass)');
  const net=C.heatNetwork(b,B),src=net.src.find(s=>s.id==='p'+b.parts[1].id);assert.ok(src&&src.k==='hotel','a heat source at the tank');near(src.w,W,1e-9*W,'its power');
 });
 

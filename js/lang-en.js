@@ -4093,6 +4093,7 @@ root.KS_EN={
  "面積×奥行き {0} m³、旋回させられる質量 {1} t。": "Area × depth {0} m³, turns {1} t.",
  "面積×奥行き {0} m³（外板に出ていて、ほかのスラスターと重ならない分 {1} m³）、旋回させられる質量 {2} t。": "Area × depth {0} m³ ({1} m³ open on the skin and not shared with other thrusters), turns {2} t.",
  "姿勢制御の対応質量が不足しています（{0} t／機体 {1} t）。旋回能力が下がります。構造物の面にスラスターを置いてください（面積×奥行き 1 m³ で {2} t）。": "Attitude control supports too little mass ({0} t of {1} t). Turning is reduced. Lay Thrusters on the faces of structures (1 m³ of area × depth carries {2} t).",
+ "電力が船内負荷に足りないため、姿勢制御は機体の質量の {0}% しか支えられません。旋回能力が下がります。": "Power falls short of the hotel load, so attitude control supports only {0}% of the ship's mass. Turning is reduced.",
  "積めるのは区画の {0}%（{1} m³）です。": "{0}% of the zone can be loaded ({1} m³).",
  "{0} m³・{1} t・全砲の連続射撃 {2} 秒": "{0} m³ · {1} t · {2} s of fire from every gun",
  "{0} m³・{1} t・全砲の連続射撃 {2} 分": "{0} m³ · {1} t · {2} min of fire from every gun",
