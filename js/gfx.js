@@ -2256,7 +2256,7 @@ function v3MeshParts(ship,opt){
 function v3MeshPartsSettled(ship,opt){
   const out={struct:new Geo(2048),plate:new Geo(1024),gen:new Geo(4096),shield:new Geo(2048),hyper:new Geo(2048),interior:new Geo(2048),engine:new Geo(2048),plant:new Geo(2048),nozzle:new Geo(512),hangar:new Geo(2048),thruster:new Geo(256)/* 2026-12-08 #81: the face thrusters, drawn see-through */},glow=[];
   const ranges={},glowRanges={};
-  for(const p of [...ship.parts,...C.enginePaths(ship),...C.weaponCapacitors(ship),...C.missileCells(ship),...C.commandCompartments(ship)]){
+  for(const p of [...ship.parts,...C.enginePaths(ship),...C.hypermatterFeedLines(ship).parts/* 2026-12-10 #104 the feed pipes */,...C.weaponCapacitors(ship),...C.missileCells(ship),...C.commandCompartments(ship)]){
     const before=geoMarks(out),start=glow.length;meshOnePart(out,p,ship,opt,glow);markRanges(ranges,p.id,before,out);if(glow.length>start)glowRanges[p.id]=[start,glow.length-start];
   }
   /* 2026-12-07 (user「乗員は乗員区画に入るのでこの表示、計算機能はおかしいのでは」): the green points of every free cell (opt.habitation, 「空き容積を透視」) are gone: people live in the crew zones, which the see-through view draws */
@@ -2344,6 +2344,8 @@ function driveHousingMesh(g,s,palette){
 // The body and its connectors use the occupied segments themselves. Keep ribs
 // inside that envelope so inspection, picking and dimension edits agree.
 function machineryMesh(out,p,ship,color,opt={}){
+ // 2026-12-10 #104 a hypermatter feed pipe (tank to reactor): a plain pipe, violet in the coded view.
+ if(p.feedLine){for(const s of p.segments||[])if(s?.l>0)axisFrustum(out.interior,s.a,s.b,s.r0,s.r1,opt.coded?[168,120,214]:[134,128,150],true,false,16);return;}
  if(p.transmission||p.drivetrain){for(const s of p.segments||[p.seg])if(s?.l>0){
   const external=s.exteriorEntry===true,target=external?out.engine:out.interior,diagnostic=p.ok===false?[240,91,85]:opt.coded?(p.drivetrain?[218,162,72]:[107,177,198]):null;
   if(p.drivetrain)driveHousingMesh(target,s,diagnostic?{shell:diagnostic,ring:diagnostic,shoulder:diagnostic}:{shell:[110,124,137],ring:[166,178,188],shoulder:[136,150,162]});

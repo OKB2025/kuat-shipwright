@@ -231,7 +231,7 @@ function packCaches(s, options) {
     out.geoProxy.surfacePartitions = JSON.stringify(s.surfaces?.partitions || null);
   }
   if(!options?.authoring){
-    out.editor=conv({engineParts:C.enginePaths(s),commands:C.commandCompartments(s),capacitors:C.weaponCapacitors(s),missileCells:C.missileCells(s),transmission:C.engineTransmission(s),drive:C.engineDriveRoutes(s)});
+    out.editor=conv({engineParts:[...C.enginePaths(s),...C.hypermatterFeedLines(s).parts/* 2026-12-10 #104 picked and inspected as the drive routes are */],commands:C.commandCompartments(s),capacitors:C.weaponCapacitors(s),missileCells:C.missileCells(s),transmission:C.engineTransmission(s),drive:C.engineDriveRoutes(s)});
   }
   return out;
 }
