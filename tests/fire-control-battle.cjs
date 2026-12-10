@@ -60,7 +60,8 @@ test('the trial\'s flown ship marks its guns again as its count changes: past 2 
  const run=()=>vm.runInContext('trialFireControlRefresh()',X),far=t=>t.reach>3000;assert.ok(guns.some(m=>m.controlled===true),'directed guns');
  run();for(const [i,t] of turrets.entries())assert.equal(far(t),guns[i].controlled===true,'boarded whole: '+t.id);
  const bridges=p.modules.flatMap((m,i)=>m.k==='bridge'?[i]:[]);for(const i of bridges)u.mods[i]=0;run();
- for(const t of turrets){assert.equal(t.reach,2000,'no bridge: every gun sees out to 2 km ('+t.id+')');assert.equal(t.eyeM,2000);assert.equal(t.controlled,false);}
+ /* 2026-12-10 #78 expectation changed 2,000 → 1,000 m (docs/bridge-eye-range-2026-12-10.md): a ship with no bridge left sees FIRE_CONTROL.visualMinM. This test reads the removed example 'imperial' and was failing before the change (one of the known failures), so the new figure has not been run here. */
+ for(const t of turrets){assert.equal(t.reach,C.FIRE_CONTROL.visualMinM,'no bridge: every gun sees out to 1 km ('+t.id+')');assert.equal(t.eyeM,C.FIRE_CONTROL.visualMinM);assert.equal(t.controlled,false);}
  for(const i of bridges)u.mods[i]=1;run();for(const [i,t] of turrets.entries()){assert.equal(far(t),guns[i].controlled===true,'restored: '+t.id);if(guns[i].controlled)assert.equal(t.eyeM,undefined);}
  assert.ok(/C\.syncPowerLossDisabled\(me\);trialFireControlRefresh\(\);/.test(app),'trialGunnery calls it each frame');
 });
