@@ -56,3 +56,12 @@ test('an older clipboard box reactor pastes as the capsule and says so',()=>{
  const again=JSON.parse(run('JSON.stringify(C.deserialize(JSON.parse(JSON.stringify(C.serialize(ship)))).parts.find(p=>p.id==='+g.id+'))'));assert.equal(again.length,60);assert.equal(again.d,30);
  const messages=JSON.parse(run('JSON.stringify(messages)'));assert.equal(messages.length,2);assert.match(messages[1],/箱型の反応炉→箱に内接するカプセル型/);
 });
+
+// 2026-12-10 the withdrawn empty-zone box (user「空き区画の箱はいらない」): an older clipboard pastes without it and says so; a zone box of
+// another kind comes in as it is (regression review: the paste went past the load's own drop).
+test('an older clipboard drops the empty-zone box and keeps the other zone boxes',()=>{
+ const clip={v:1,from:{L:400,H:60,W:120},parts:[{id:1,k:'zoneEmpty',c:[100,30,0],d:10,room:[10,10,10]},{id:2,k:'zoneCrew',c:[250,30,0],d:10,room:[10,10,10]}],fits:[],netLinks:[]};
+ const run=setup(clip);run('multiPaste()');
+ assert.deepEqual(JSON.parse(run('JSON.stringify(ship.parts.map(p=>p.k))')),['gen','fuel','zoneCrew']);
+ const messages=JSON.parse(run('JSON.stringify(messages)'));assert.ok(messages.some(m=>/空き区画（箱）→削除（区画割の空き区画と同じで働きがないため） 1/.test(m)),messages.join(' | '));
+});
