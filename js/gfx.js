@@ -2269,6 +2269,8 @@ function meshOnePart(out,p,ship,opt,glow){
     // 2026-12-08 #81 (user「透明な「スラスタ」」): a thruster panel is drawn see-through, in its own group (a build without that group leaves it out;
     // a drag preview and the placement ghost draw it with the structures).
     if(k==='thruster'){const g=out.thruster||(opt.preview||out.struct===out.plate/* one mesh for every group: the ghost */?out.struct:null);if(g)hullTriangleMesh(g,C.thrusterFaceTriangles(p,.02+.002*Math.max(p.s[0],p.s[1])),opt.info?.[p.id]?.overlap?[240,91,85]:THRUSTER_TINT,36,255);return;}
+    // 2026-12-10 #105 a zone box is drawn see-through in its zone's colour, with the thrusters (it is a zone, not equipment: parts stand in it)
+    if(C.zoneBoxKind?.(p)){const g=out.thruster||(opt.preview||out.struct===out.plate?out.struct:null);if(g)roomMesh(ship,p,g,opt.info?.[p.id]?.overlap?[240,91,85]:d.col);return;}
     if(p.surfacePatch&&p.surfaceUnplaced)return;
     // The foundation is paid, closed Core geometry shared with physical
     // contact and picking. Keep it separate from the bell's skin, dimensions
