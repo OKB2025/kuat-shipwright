@@ -17528,7 +17528,7 @@ function shieldFieldSignatureW(u){
  return W*SHIELD_STOW.fieldEm;
 }
 function gunChargeSignatureW(u){if(!u?.p||craftUnit(u)||u.dead||u.out||u.order?.fire===false)return 0;const M=u.p.modules||[];let W=0;for(let i=0;i<M.length;i++){const m=M[i];if(m.k==='weapon'&&m.weaponPowerW>0)W+=m.weaponPowerW*clamp(u.mods?.[i]??1,0,1)*powerFactor(u,'weapon',i);/* physics review 2026-12-06: a gun's damage is u.mods[i] (a module has no "dead"); a wrecked gun does not charge */}return W*SHIELD_STOW.gunEm;}
-function shieldStowUpdate(u,enemyDetected,urgent=true){if(!u?.p||craftUnit(u)||u.dead||u.out||powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0/* physics review 2026-12-06: nor a ship whose engines or reactor get no power — it would drift almost for ever on the wake's small resistance *//* reviews 2026-12-06: a ship out of action keeps the resistance it had before this change (k(M) v) — whether a hull without power leaves a wake is not decided */){if(u){delete u.stowBrake;shieldStowSet(u,false);}return false;}const m=shieldStowMode(u);let stow=m==='stow'||m==='auto'&&!enemyDetected;
+function shieldStowUpdate(u,enemyDetected,urgent=true){if(u?.hyperBurst){/* the burst, and the coast after it while still in the zone (hyperBurst stays until the entry; every abort deletes it) */shieldStowSet(u,true);return true;}/* 2026-12-10 #97 (user「ハイパードライブを起動した時にシールドを切る」): once the drive's burst begins the shield is off, whatever the order */if(!u?.p||craftUnit(u)||u.dead||u.out||powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0/* physics review 2026-12-06: nor a ship whose engines or reactor get no power — it would drift almost for ever on the wake's small resistance *//* reviews 2026-12-06: a ship out of action keeps the resistance it had before this change (k(M) v) — whether a hull without power leaves a wake is not decided */){if(u){delete u.stowBrake;shieldStowSet(u,false);}return false;}const m=shieldStowMode(u);let stow=m==='stow'||m==='auto'&&!enemyDetected;
  /* 2026-12-09 #97 C (user spec §4「収納中に敵を探知したとき、速度が展開時の最高速度を超えていれば、まず収納のまま定格の推力で減速し、それから展開する」): left to itself (auto), stowed, an enemy
     detected and faster than it could go deployed — it stays stowed and brakes (u.stowBrake: unitSpeedLimit gives its deployed top speed, and the ship slows to it with its thrust);
     at that speed it deploys. Hit, or an enemy within FLEET_RULES.engagementDistance (the caller's `urgent`): deployed at once. A caller that does not say (the fleet battle, the trial) is urgent: as before. */
@@ -17783,6 +17783,10 @@ function hyperspaceBurstStep(u,state,dt,options={}){
 }
 // An aborted burst gives back what it drew (docs/hyperdrive-charging.md: an aborted jump keeps its charge).
 function hyperspaceBurstRefund(u,state){if(!u||!state)return;u.hyperE=Math.min(Math.max(hyperUnitNeedJ(u),u.hyperE||0),Math.max(0,u.hyperE||0)+Math.max(0,state.spentJ||0));state.spentJ=0;}
+// 2026-12-10 #97 g (user「自沈か分離どちらかを選ぶ」): a ship whose engines can no longer turn it (no live engine thrust, or no turning left in
+// it) never comes about to its jump vector; its group used to stand 'aligning' for ever. It is reported 'cannot-come-about', and the
+// player chooses: scuttle it, or detach it into a group of its own (orderScuttle / orderDetach in the runtime).
+function cannotComeAbout(u){if(!u||u.dead||u.out)return false;/* (physics and regression reviews 2026-12-10) judged on what is lost, not on the last solve: a ship at zero throttle, held by its heat governor or short of power for a while is not one */const mods=u.p?.modules||[],eng=[];for(let i=0;i<mods.length;i++)if(mods[i].k==='engine')eng.push(i);const noEngine=eng.length>0&&eng.every(i=>(u.mods?.[i]??1)<=0);return noEngine||Number.isFinite(u.p?.turnRate)&&u.p.turnRate<=0||!(craftTurnSupport(u)>0);}
 function hyperspaceReadiness(u,velocity=u?.velocity,direction=null,options={}){
  if(u)syncPowerLossDisabled(u);
  const valid=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)&&len(v)>1e-12,forward=valid(options.forwardDirection)?norm(options.forwardDirection):[Math.cos(u?.yaw||0),0,Math.sin(u?.yaw||0)],dir=valid(direction)?norm(direction):forward,pw=u?.pw||{},positive=x=>Number.isFinite(x)?Math.max(0,x):0;
@@ -17792,7 +17796,7 @@ function hyperspaceReadiness(u,velocity=u?.velocity,direction=null,options={}){
  const charge=u?hyperCharged(u):1,chargeReady=!options.requireCharge||charge>=1,alignment=dot(forward,dir),headingReady=!Number.isFinite(options.alignWithinRad)||alignment>=Math.cos(options.alignWithinRad)-1e-12;
  // 2026-12-09 #97 B: options.jumpExclusion — the caller (which knows the scene) says the ship is inside the jump-exclusion zone; once charged it is
  // on its way out of it ('jump-exclusion'), before the heading is asked.
- const reason=u?.dead||u?.out?'disabled':!hasHyperdrive?'hyper-unavailable':!powerReady?'hyper-unpowered':!chargeReady?'hyper-charging':options.jumpExclusion?'jump-exclusion':!headingReady?'aligning':null;
+ const reason=u?.dead||u?.out?'disabled':!hasHyperdrive?'hyper-unavailable':!powerReady?'hyper-unpowered':!chargeReady?'hyper-charging':options.jumpExclusion?'jump-exclusion':!headingReady?(cannotComeAbout(u)?'cannot-come-about':'aligning'):null;
  return {ready:reason===null,chargeReady,charge,chargeNeedJ:u?hyperUnitNeedJ(u):0,powerReady,hasHyperdrive,headingReady,alignment,shieldRechargeW,weaponChargeW,weaponFireW,activeWeaponFire,reason};
 }
 // v26 Docking (user decisions 2026-11-17: the Death Star's equatorial trench holds ship docks where ships really enter and are
@@ -24583,7 +24587,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
    gridHotelW,attitudeIdleW,shipPowerLoads,coolingPowerReserveFixed,craftPowerProfile,cleanCraftPowerProfile,CRAFT_FIRE, cleanCraftFireArcs, craftGunMounts, CRAFT_LASER_OUTPUT, CRAFT_LASER_OUTPUT_KT, WEAPON_PROFILE_VERSION, craftShotTT, craftArcsGunRate, craftLaserRate, airWingGunRate, fleetAirGun, FLEET_AIR_GUN_DEFAULT, converterPowerW, wingPowerK, converterShortfall, coolingDemandW, towHeatRelief, wingConverterM3, wingDischargeArea, wingDischargeW,
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, surfaceRemapHosts,
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, POINT_DEFENSE_ROLES_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
-  SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
+  SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, cannotComeAbout, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
   THRUSTER, normalizeThruster, thrusterExposure, thrusterTotals, pruneZoneContents, STORE_USABLE, CREW_SUPPLY, CREW_SUPPLY_KG_DAY, CREW_SUPPLY_M3_DAY, SPARE_ROUND, STORE_KINDS, STORE_KEYS, normalizeZoneContents, storageZoneIds, zoneContents, zoneSetContents, storeTotals,
   ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, THRUST_SCALE, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, shieldStowState, stowedDriveState, stowedOrderThrottle, stowedBillAccel, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, TRAFFIC_CONTROL, jumpExclusionSources, jumpExclusionGravity, inJumpExclusion, jumpExclusionRadius, jumpExclusionRings, controlledSpeedAt, controlledSpeedPlan, arrivalSpeed, stowedUsableAccel, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX,
@@ -26087,7 +26091,6 @@ function spoolCraftOut(w,g){const sp=g?.spool;if(!sp)return false;if(sp._craftT=
 // HYPER_SPACE.corridor): bent to pass it AI_SIDESTEP.margin outside the corridor, on the side the ship already is. v itself when clear.
 function runClear(w,u,v){const f=departureFoe(w,u,v,u.side);if(!f)return v;const r=sub(f.at,u.pos),off=sub(scale(v,f.t),r)/* from that ship to the line */,o=[off[0],0,off[2]],away=len(o)>1?norm(o):[-v[2],0,v[0]],need=HYPER_SPACE.corridor+AI_SIDESTEP.margin-f.lat;
  return need>0?norm(add(scale(v,Math.max(f.t,need)),scale(away,need*2))):v;}
-function jumpRun(w,u){return !!u?.jump&&!!w.groups.get(u.group)?.spool?.lifted;}
 // #97 C: no time to brake before deploying — the ship is being hit, or a ship of another side that its side knows of is within FLEET_RULES.engagementDistance.
 function stowUrgent(w,u){if(!C.shieldStowed(u)){delete u.arriveFast;return true;}const top=Math.max(0,u.p.maxSpeed||0),v=len(u.velocity||[0,0,0]);if(!(v>top)){delete u.arriveFast;return true;/* nothing to brake */}
  if(u.arriveFast||u.underFire||u.towedBy)return true;
@@ -26236,10 +26239,10 @@ function spoolSequence(w,g){
   // 2026-12-02 A fleet in the way of the departure (handoff 2026-11-20 §4.5): judged ship by ship as the burst begins, out to the edge of the space.
   delete sp.block;if(!sp.left){const foes=new Map();for(const id of g.units){const u=w.units.get(id);if(!alive(u)||u.sys==null)continue;const v=jumpVector(w,u),f=v?departureFoe(w,u,v):null;if(f)foes.set(id,{...f,from:u.pos.slice(),v:v.slice()});}if(foes.size)sp.block={at:w.time+HYPER_SPACE.cancelAfter,foes};}
  }
- const start=(u,index)=>{if(!u||!alive(u)||u.sys==null||w.time-sp.entryStartedAt+1e-12<(index-(sp.burstBase||0))*sp.gap)return;if(!u.hyperBurst){const previous=index>0?w.units.get(sp.seq[index-1]):null;if(alive(previous)&&previous.sys!=null&&!previous.hyperBurst)return;u.hyperTowKg=hyperTowMassKg(w,u);if(!C.hyperspaceReadiness(u,u.velocity,jumpVector(w,u),{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD}).ready)return;u.hyperBurst=C.hyperspaceBurstStart(u.velocity,jumpVector(w,u),C.motionMassKg(u.p)+(u.hyperTowKg||0));u.hyperBurst.from=u.pos.slice();u.jump={...u.jump,phase:'enter',dest:sp.dest};}};
+ const start=(u,index)=>{if(!u||!alive(u)||u.sys==null||w.time-sp.entryStartedAt+1e-12<(index-(sp.burstBase||0))*sp.gap)return;if(!u.hyperBurst){const previous=index>0?w.units.get(sp.seq[index-1]):null;if(alive(previous)&&previous.sys!=null&&!previous.hyperBurst)return;u.hyperTowKg=hyperTowMassKg(w,u);if(!C.hyperspaceReadiness(u,u.velocity,jumpVector(w,u),{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD}).ready)return;u.hyperBurst=C.hyperspaceBurstStart(u.velocity,jumpVector(w,u),C.motionMassKg(u.p)+(u.hyperTowKg||0));u.hyperBurst.from=u.pos.slice();C.shieldStowSet(u,true);/* 2026-12-10 #97 (user「ハイパードライブを起動した時にシールドを切る」): the shield goes off as the drive's burst begins */u.jump={...u.jump,phase:'enter',dest:sp.dest};}};
  for(let i=sp.left;i<sp.seq.length;i++)start(w.units.get(sp.seq[i]),i);
  for(const u of pending)if(!sp.seq.includes(u.id))start(u,sp.seq.length);
- while(sp.left<sp.seq.length){const u=w.units.get(sp.seq[sp.left]);if(!alive(u)||u.sys==null){sp.left++;continue;}if(!u.hyperBurst||u.hyperBurst.t<C.HYPERSPACE_BURST_SECONDS-1e-12)break;jumpAhead(w,u);sp.left++;}
+ while(sp.left<sp.seq.length){const u=w.units.get(sp.seq[sp.left]);if(!alive(u)||u.sys==null){sp.left++;continue;}if(!u.hyperBurst||u.hyperBurst.t<C.HYPERSPACE_BURST_SECONDS-1e-12)break;if(inZoneProper(w,u))break;/* 2026-12-10 #97 (user「満充填されたハイパードライブによる加速なので燃料は使用せず一気に加速する」): a burst that began in the jump-exclusion zone enters only once out of it — the ship runs on at the burst's speed (moveShips) until then; a zone wider than the burst's run (a gas giant's) is crossed in a few seconds more */jumpAhead(w,u);sp.left++;}
 }
 // 2026-12-01 Hyperspace rules of the wider space (handoff 2026-11-20 §4.3–4.6; docs/space-hyperspace-spec-2026-11-30.md §5).
 // Leaving: no jump at or under 80 km over the body (user「ジャンプ不可になるのは低層の80km以下で」), nor, in a gas giant's system, on the half of
@@ -26264,10 +26267,13 @@ function sceneJumpBarred(scene, p) {
  if (C.inJumpExclusion(scene, p) && !sceneAtEdge(scene, p)) return 'jump-exclusion';
  return null;
 }
+// 2026-12-10 #97 (physics review): the zone itself, apart from the other bars ('low-altitude', 'primary-side' come first in sceneJumpBarred):
+// a ship coasting out after its burst enters only once out of it, and a coast through the body's low altitude does not let it enter there.
+function sceneInZone(scene, p) { return !!scene && !!p && C.inJumpExclusion(scene, p) && !sceneAtEdge(scene, p); }
+function inZoneProper(w, u) { if (!u || u.sys == null || C.craftUnit(u)) return false; return sceneInZone(systemScene(w, u.sys), u.pos); }
 function sceneAtEdge(scene, p) { return hyp(p[0] - scene.center[0], p[2] - scene.center[2]) >= scene.radius * HYPER_SPACE.edgeInset; }
 // Does the line from p along v (unit) run into the zone within `reach`? (a ship outside it, about to come round onto v)
 function jumpVectorIntoZone(scene, p, v, reach) { if (!v || !C.jumpExclusionSources(scene).length) return false; const n = 64; for (let i = 1; i <= n; i++) { const q = add(p, scale(v, reach * i / n)); if (C.inJumpExclusion(scene, q) && !sceneAtEdge(scene, q)) return true; } return false; }
-const JUMP_RUN = Object.freeze({fullRad: 30 * Math.PI / 180/* ★ */});
 // The line a group comes in on (dir: from the centre toward where it comes from; side: to its right seen from the centre), shifted
 // sideways by `lat`, and how far along it the group may stop: t is the distance from the centre along dir.
 function arrivalLine(w, side, sys, dir, lat = 0, halfWidth = 0) {
@@ -26291,17 +26297,18 @@ function setArrival(w, gid, o) {
  g.arrive = a;return true;
 }
 // A ship where no jump may begin is not ready (until the burst has begun), with the reason.
-function jumpBarStatus(w,g,u,status){const barred=g.spool?.burstStarted?null:jumpBarred(w,u);return barred?{...status,ready:false,reason:status.reason||barred,barred}:status;}
+function jumpBarStatus(w,g,u,status){const barred=g.spool?.burstStarted?null:(b=>b==='jump-exclusion'&&g.spool?.lifted?null/* 2026-12-10 #97: charged, the drive's burst takes it out of the zone */:b)(jumpBarred(w,u));return barred?{...status,ready:false,reason:status.reason||barred,barred}:status;}
 function groupHyperspaceReadiness(w,g){
  const towed=towedIn(w,g),units=[];
- for(const id of g.units){const u=w.units.get(id);if(!alive(u)||u.sys==null||towed.has(id))continue;u.hyperTowKg=hyperTowMassKg(w,u);const status=C.hyperspaceReadiness(u,u.velocity,jumpVector(w,u),{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD,jumpExclusion:!g.spool?.burstStarted&&jumpBarred(w,u)==='jump-exclusion'});units.push(jumpBarStatus(w,g,u,{id:u.id,...status}));}
+ for(const id of g.units){const u=w.units.get(id);if(!alive(u)||u.sys==null||towed.has(id))continue;u.hyperTowKg=hyperTowMassKg(w,u);const status=C.hyperspaceReadiness(u,u.velocity,jumpVector(w,u),{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD,jumpExclusion:!g.spool?.burstStarted&&!g.spool?.lifted/* 2026-12-10 #97 (user「満充填されたハイパードライブによる加速なので燃料は使用せず一気に加速する」): once all are charged the drive's own burst takes them out of the zone; no run on the engines */&&jumpBarred(w,u)==='jump-exclusion'});units.push(jumpBarStatus(w,g,u,{id:u.id,...status}));}
  const completed=units.length===0&&g.spool?.left>0&&g.units.some(id=>alive(w.units.get(id)));return {ready:completed||units.length>0&&units.every(u=>u.ready),units,reason:units.find(u=>!u.ready)?.reason||null};
 }
 function jumpDepartures(w){
  for(const g of w.groups.values()){
   const sp=g.spool;if(!sp)continue;if(sp.block&&sp.burstStarted&&w.time>=sp.block.at){emergencyDepartureStop(w,g);continue;}const status=groupHyperspaceReadiness(w,g);sp.readiness=status;
   // 2026-12-09 #97 B: every ship that jumps charged (and the preparation over): the traffic control is lifted for this group until it has gone —
-  // its ships stow and run at full engines out of the zone and onto their jump vector (the mover's u.jump branch, jumpRun).
+  // its ships may leave the controlled speed and steer onto their jump vector; a ship keeps its shield as its detection or order has it, and
+  // stows it when its burst starts (2026-12-10 #97 f). The burst takes it out of the zone without fuel (#97 e: no full-engine run, jumpRun removed).
   // (regression review 2026-12-09: lifted is this tick's judgment, not a mark that stays — a burst cut for want of power, a drive whose charge
   // has gone: the control is back, and the ships brake to it, until all are charged again. The burst itself keeps it.)
   {const all=!sp.blocked&&sp.t>=sp.need&&status.units.length>0&&status.units.every(u=>u.chargeReady&&u.powerReady);if(all)sp.lifted=true;else if(!sp.burstStarted)delete sp.lifted;}
@@ -27166,7 +27173,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
  const clearOf = us.length >= C.HULL_GRID.min ? C.hullGrid(us, 1.12, us.reduce((m, u) => Math.max(m, u.p.maxSpeed || 0, len(u.velocity || [0, 0, 0])/* stage 2: a stowed ship runs past its deployed top speed */), 0) * dt * 1.1 + 50) : us;
  for (const u of us) {
   if (u.manual) continue;const s = sysOf.get(u.id);
-  {const det=stowDetected(w,u);if(u.arriveFast&&(!C.shieldStowed(u)||!(len(u.velocity||[0,0,0])>Math.max(0,u.p.maxSpeed||0))))delete u.arriveFast/* 2026-12-09 #97 C (review round 2): the mark ends when the way it came out with is gone, detected or not */;C.shieldStowUpdate(u,det&&!jumpRun(w,u),!det||stowUrgent(w,u)/* judged only with an enemy detected: it looks through the system's ships */);if(det)u.readied=true;else delete u.readied;}/* stage 2: stowed or deployed, by its order or by what its side has detected — before anything ends this ship's tick early, so no old state outlives a tick */
+  {const det=stowDetected(w,u);if(u.arriveFast&&(!C.shieldStowed(u)||!(len(u.velocity||[0,0,0])>Math.max(0,u.p.maxSpeed||0))))delete u.arriveFast/* 2026-12-09 #97 C (review round 2): the mark ends when the way it came out with is gone, detected or not */;C.shieldStowUpdate(u,det/* 2026-12-10 #97 f (physics review): no longer stowed for a run once the control is lifted — there is no run (answer e); the shield goes off as the drive starts (shieldStowUpdate) */,!det||stowUrgent(w,u)/* judged only with an enemy detected: it looks through the system's ships */);if(det)u.readied=true;else delete u.readied;}/* stage 2: stowed or deployed, by its order or by what its side has detected — before anything ends this ship's tick early, so no old state outlives a tick */
   // 2026-12-03 (physics review 3) what a ship is doing this tick is said this tick: the flag does not outlive a tick that ends early below (in
   // hyperspace, towed, out of action, without power), and a ship out of action is on no pass and no ram.
   if (u.fleeing) delete u.fleeing;if (u.out) { if (u.pass) delete u.pass; if (u.ram) delete u.ram; }
@@ -27210,17 +27217,18 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
     dest = add(u.pos, scale(way, 30000)); head = Math.atan2(way[2], way[0]); speedCap = Math.min(len(u.velocity||[0,0,0]),C.propulsionTerminalSpeed(u)*load);
     // 2026-12-09 #97 B (user spec §3): inside the jump-exclusion zone (bar 'jump-exclusion') it makes for the outside along its jump vector — so it
     // is on that vector as it leaves; measured, a ship that ran straight out and then came about took 116 s to turn at the 630 km/s it had —
-    // at the controlled speed while it charges. Once the group's control is lifted (spool.lifted: all charged) it runs stowed at full engines,
-    // inside the zone or outside it, with no slowing planned, and goes into the burst so. ★ ours: full engines only with the bow within
-    // JUMP_RUN.fullRad of the vector; coming about, it holds the way it has (as v27).
+    // at the controlled speed while it charges. 2026-12-10 (user「満充填されたハイパードライブによる加速なので燃料は使用せず一気に加速する」):
+    // once the group's control is lifted (spool.lifted: all charged) it no longer runs out on its engines (it did, stowed at full): it holds the way
+    // it has and comes about to its jump vector (not the way across the primary's direction), and the drive's burst takes it out of the zone
+    // (spoolSequence), without fuel, inside the zone or outside it.
     { const lifted = !!sp?.lifted && !sp.burstStarted, stowed = C.shieldStowed(u);
-     if (lifted && stowed && Math.abs(angle(head - u.yaw)) <= JUMP_RUN.fullRad) speedCap = C.propulsionTerminalSpeed(u) * load;
-     else if (bar === 'jump-exclusion' && !stowed) { if (lifted) speedCap = Math.max(0, u.p.maxSpeed || 0); }/* deployed (a battle, or by order): while it charges it holds the way it has, as v27 — measured 2026-12-09: made to run at its deployed top speed, its engines took the reactors' spare and the drive never charged (a group beside an enemy: 0% after 1,500 s; before this change it had gone in 244 s). Charged, one still deployed (by order) goes at its deployed top speed (regression review: it only held its way) */
+     if (lifted) { head = Math.atan2(v[2], v[0]); dest = add(u.pos, scale(v, 30000)); }
+     else if (bar === 'jump-exclusion' && !stowed) { }/* deployed (a battle, or by order): while it charges it holds the way it has, as v27 — measured 2026-12-09: made to run at its deployed top speed, its engines took the reactors' spare and the drive never charged (a group beside an enemy: 0% after 1,500 s; before this change it had gone in 244 s). Charged, one still deployed (by order) goes at its deployed top speed (regression review: it only held its way) */
      else if (bar === 'jump-exclusion' && !lifted && !spoolCraftOut(w, w.groups.get(u.group))) speedCap = C.unitSpeedLimit(u, unitControl(w, u, dt));
      // (Opus review 2026-12-09) not lifted (charging, or the lift taken back: a burst cut, a charge lost, the order given anew at speed): stowed it is
      // under the control wherever it is — outside the zone too it held the hundreds of km/s it had and ran to the edge of the space.
-     if (!lifted && stowed && sp && !sp.burstStarted) speedCap = Math.min(speedCap, C.unitSpeedLimit(u, unitControl(w, u, dt))); }
-    steer = scale(way, speedCap);
+     if (!lifted && stowed && sp && !sp.burstStarted) speedCap = Math.min(speedCap, C.unitSpeedLimit(u, unitControl(w, u, dt)));
+     steer = lifted ? (u.velocity || [0, 0, 0]).slice()/* the way it has: the burst turns the velocity, the ship only its bow */ : scale(way, speedCap); }
     // #97 B: outside the zone with its jump vector leading into it, it comes to rest there and turns (as for the barred half below): running on
     // along v it would be barred.
     if (!bar && sp && !sp.burstStarted) { const sc = systemScene(w, sys); if (jumpVectorIntoZone(sc, u.pos, v, sc.radius * 2)) { speedCap = 0; steer = [0, 0, 0]; } }
@@ -28276,9 +28284,25 @@ function applyDamage(w, sys, u, o, dt, s, ctx) {
 // tow by a ship with a tractor beam, or, out of battle and with a supply line
 // to the system, sent back by the fleet train to the yards, from which it
 // returns repaired at the side's starting system.
+// 2026-12-10 #97 g (user「自沈か分離どちらかを選ぶ」): a ship whose group is held because it cannot come about to the jump vector (Core
+// cannotComeAbout: no engine thrust left to turn it). The player scuttles it (orderScuttle) or detaches it (orderDetach): it is left in
+// a group of its own, '<group>（分離）', and the rest jump. The AI detaches it (★ the ship is kept; own choice, not the user's).
+function comeAboutStuck(w, u) { const g = u && w.groups.get(u.group);return !!g?.spool?.readiness?.units?.some(x => x.id === u.id && x.reason === 'cannot-come-about'); }
+function orderDetach(w, id) {
+ const u = w.units.get(id);if (!u || !alive(u) || u.sys == null) return {ok: false, why: '分離できません'};
+ if (!comeAboutStuck(w, u)) return {ok: false, why: '分離できるのは針路を合わせられない艦だけです'};
+ const g = w.groups.get(u.group);if (!g.units.some(x => x !== id && alive(w.units.get(x)))) return {ok: false, why: 'この任務群にはこの艦しかいません（自沈させるか、ジャンプを取り消してください）'};
+ const h = makeGroup(w, g.side, g.name.replace(/（分離）$/, '') + '（分離）', g.sys);h.units = [id];h.ctg = null/* out of the joint group: its jump orders do not wait for a ship that cannot come about */;h.formation = g.formation;h.turnMode = g.turnMode;h.speed = g.speed;g.units = g.units.filter(x => x !== id);u.group = h.id;h.flag = id;
+ u.jump = null;/* (physics review 2026-12-10) it no longer takes part in the jump: back under orders */
+ const sp = g.spool;if (sp?.seq) { const k = sp.seq.indexOf(id);if (k >= 0) { sp.seq = sp.seq.filter(x => x !== id);if (k < sp.left) sp.left--; } }
+ if (g.flag === id) g.flag = g.units.find(x => fighting(w.units.get(x))) || g.units[0] || null;
+ g.spool.readiness = {...g.spool.readiness, units: (g.spool.readiness?.units || []).filter(x => x.id !== id)};
+ event(w, `${g.name}：針路を合わせられない ${u.name} を分離`, {side: g.side, sys: g.sys});
+ return {ok: true, group: h.id};
+}
 function orderScuttle(w, id) {
  const u = w.units.get(id);if (!u || !alive(u) || u.sys == null) return {ok: false, why: '自沈させられません'};
- if (!u.out) return {ok: false, why: '自沈させられるのは航行不能艦だけです'};
+ if (!u.out && !comeAboutStuck(w, u)) return {ok: false, why: '自沈させられるのは航行不能艦と、針路を合わせられない艦だけです'};
  const sys = u.sys;u.dead = true;u.fate = 'scuttle';u.fire = u.fire.map(() => 0);
  shipLost(w, sys, u, `${u.name}：乗員を退艦させて自沈`, `${u.name} 自沈`);
  return {ok: true};
@@ -28730,6 +28754,7 @@ function aiRaidTarget(w, side, A, P, g, ctx, avoid = null) {
 function aiStrategic(w, side) {
  const sd = w.sides[side];aiSetup(w, side);const A = sd.brain, S = w.sector;
  for (const g of [...w.groups.values()]) if (g.side === side && g.sys != null && !w.battles.has(g.sys)) for (const u of groupDisabled(w, g)) aiDisposeDisabled(w, u);
+ for (const g of [...w.groups.values()]) if (g.side === side && g.spool) for (const x of g.spool.readiness?.units || []) if (x.reason === 'cannot-come-about') orderDetach(w, x.id);/* 2026-12-10 #97 g ★ the AI detaches a ship that cannot come about (a lone one waits) */
  const live = id => { const g = w.groups.get(id); return g && g.units.some(u => alive(w.units.get(u))) ? g : null; }, body = ids => (Array.isArray(ids) ? ids : ids ? [ids] : []).map(live).filter(Boolean);
  const strength = g => groupStrength(w, g);
  const busy = gs => gs.some(g => g.transit || g.spool || g.waitJump || onTheWay(g)), here = gs => { const n = new Map(); for (const g of gs) if (g.sys != null) n.set(g.sys, (n.get(g.sys) || 0) + g.units.length); return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null; };
@@ -28967,7 +28992,7 @@ function step(w, dt, maxN = 4000) {
 function tick(w, dt) {
  if(w.result){resultBeamTail(w,dt);return;}
  const navigationTime=w.time;w.time += dt;
- for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));C.crewShortOut(u,combatCtx(w,u.sys))/* 2026-12-06 a ship short of crew from the start is out of action at once */;u.hyperTowKg=hyperTowMassKg(w,u);if(!u.manual&&u.sys!=null){const det=stowDetected(w,u);if(u.arriveFast&&(!C.shieldStowed(u)||!(len(u.velocity||[0,0,0])>Math.max(0,u.p.maxSpeed||0))))delete u.arriveFast/* 2026-12-09 #97 C (review round 2): the mark ends when the way it came out with is gone, detected or not */;C.shieldStowUpdate(u,det&&!jumpRun(w,u),!det||stowUrgent(w,u)/* judged only with an enemy detected: it looks through the system's ships */);if(det)u.readied=true;else delete u.readied;}else delete u.readied;/* a flown ship (the trial decides its state) or one between systems carries no old judgment (reviews 2026-12-06) *//* 2026-12-06 every ship, every tick — a ship lying still in a quiet system is stowed too (its field would show: unitSig) */}/* v27 a tower's charge covers the hull it tows */
+ for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));C.crewShortOut(u,combatCtx(w,u.sys))/* 2026-12-06 a ship short of crew from the start is out of action at once */;u.hyperTowKg=hyperTowMassKg(w,u);if(!u.manual&&u.sys!=null){const det=stowDetected(w,u);if(u.arriveFast&&(!C.shieldStowed(u)||!(len(u.velocity||[0,0,0])>Math.max(0,u.p.maxSpeed||0))))delete u.arriveFast/* 2026-12-09 #97 C (review round 2): the mark ends when the way it came out with is gone, detected or not */;C.shieldStowUpdate(u,det/* 2026-12-10 #97 f (physics review): no longer stowed for a run once the control is lifted — there is no run (answer e); the shield goes off as the drive starts (shieldStowUpdate) */,!det||stowUrgent(w,u)/* judged only with an enemy detected: it looks through the system's ships */);if(det)u.readied=true;else delete u.readied;}else delete u.readied;/* a flown ship (the trial decides its state) or one between systems carries no old judgment (reviews 2026-12-06) *//* 2026-12-06 every ship, every tick — a ship lying still in a quiet system is stowed too (its field would show: unitSig) */}/* v27 a tower's charge covers the hull it tows */
  for (const g of w.groups.values()) {
   const towed=towedIn(w,g),powerLost=g.units.some(id=>{const u=w.units.get(id);return alive(u)&&u.powerLossDisabled&&!towed.has(id);});
   if(powerLost){abortGroupHyperspaceBurst(w,g);if(cancelJump(w,g.id)){g.waitJump=null;g.craftWait=null;g.sidestep=null;}}
@@ -29761,10 +29786,10 @@ function normalizeCampaign(raw) {
 // The one transition so far: a stage finished moves the campaign to the next (the events that finish them come with PLAN-019..025).
 function campaignAdvance(st) { const i = CAMPAIGN_STAGES.indexOf(st.stage);if (i < 0 || i >= CAMPAIGN_STAGES.length - 1) return st;if (!st.done.includes(st.stage)) st.done.push(st.stage);st.stage = CAMPAIGN_STAGES[i + 1];st.step = 0;return st; }
 
-return {LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
- orderScuttle, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
+ orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, AIR_FIGHT, squadPlaces, launchRail, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, battleTick, sectorGal, sideBearing, sideStarts,
  squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, CRAFT_HYPER, wingOrder, airCtlOf, airCtlCap, airCtlUsed, deckStand, launchSquad, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event};
