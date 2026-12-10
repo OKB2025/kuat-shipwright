@@ -62,7 +62,8 @@ test('the readiness holds a barred jump (reason shown) until the burst has begun
  let s=run('trialHyperspaceReadiness()');assert.equal(s.ready,false);assert.equal(s.reason,'low-altitude');assert.equal(s.barred,'low-altitude');
  run(`Core.hyperspaceReadiness=()=>({ready:false,reason:'hyper-charging',charge:.4})`);s=run('trialHyperspaceReadiness()');assert.equal(s.reason,'hyper-charging','charging is told first');assert.equal(s.barred,'low-altitude');
  run(`Core.hyperspaceReadiness=()=>({ready:true,powerReady:true});trial.jump={burst:{t:.1}}`);s=run('trialHyperspaceReadiness()');assert.equal(s.ready,true,'the burst has begun: no bar (Rts jumpBarStatus)');
- run(`trial.jump=null;trial.P=[0,${r+2e5},0]`);s=run('trialHyperspaceReadiness()');assert.equal(s.ready,false);assert.equal(s.reason,'jump-exclusion','200 km up: inside the zone (2026-12-09 #97 B; was free)');run(`trial.P=[0,${r*4},0]`);s=run('trialHyperspaceReadiness()');assert.equal(s.ready,true);assert.equal(s.barred,undefined);
+ run(`trial.jump=null;trial.P=[0,${r+2e5},0]`);s=run('trialHyperspaceReadiness()');assert.equal(s.ready,true,'200 km up, inside the zone, charged: 2026-12-10 expectation changed (user「満充填されたハイパードライブによる加速なので燃料は使用せず一気に加速する」 — the drive\'s burst takes it out; it was held as jump-exclusion)');assert.equal(s.barred,undefined);
+ run(`Core.hyperspaceReadiness=()=>({ready:false,reason:'hyper-charging',charge:.4})`);s=run('trialHyperspaceReadiness()');assert.equal(s.ready,false);assert.equal(s.reason,'hyper-charging');assert.equal(s.barred,'jump-exclusion','charging inside the zone: the zone is told');run(`Core.hyperspaceReadiness=()=>({ready:true,powerReady:true})`);run(`trial.P=[0,${r*4},0]`);s=run('trialHyperspaceReadiness()');assert.equal(s.ready,true);assert.equal(s.barred,undefined);
 });
 
 // The departure's emergency stop (js/app.js trialDepartureFoe / trialDepartureBlock / trialEmergencyDeparture), as the fleet game's
