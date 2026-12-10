@@ -217,7 +217,7 @@ function packCaches(s, options) {
   // Pick geometry: the exact objects the editor's ray casts and section queries use.
   out.geoProxy = {hull: conv(C.hullGeo(s)), ref: conv(C.referenceHullGeometry(s))};
   if (!options?.runtime) {
-    out.geoProxy.placementBodies = s.parts.filter(p => C.isShapePart(p)).map(p => ({parentStructureId: p.id,
+    out.geoProxy.placementBodies = s.parts.filter(p => C.isShapePart(p) && p.k !== 'thruster'/* 2026-12-10 see-through: not a mounting body */).map(p => ({parentStructureId: p.id,
       sourceKey: C.publicJSON(p), triangles: conv(C.structTriangles(p))}));
     if (!s.hull.assembly) out.geoProxy.placementBodies.push({parentStructureId: 'hull',
       sourceKey: C.publicJSON([s.hull, s.cuts || [], s.subs || [], s.trenches || [], s.solidCuts || [], s.hatches || [], s.fits.filter(f => C.isShipLauncher(f) && C.shipLauncherConfig(f).embedded)]),

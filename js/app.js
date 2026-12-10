@@ -2983,8 +2983,10 @@ function pickRay(o, d, want) {
   // worker's BVH instead of flattening every structure into a triangle ray.
   const launcherCuts=ship.fits.some(f=>C.isShipLauncher?.(f)&&f.launcherEmbedded!==false);
   let h = null;
-  if (st.view === 'xray' && want.parts) h = partHit(o, d, null, (pt) => !C.isShapePart(pt)) || envHit(o, d, null, {structOnly: false,launcherCuts});
-  else h = envHit(o, d, null,{launcherCuts});
+  // Thrusters are transparent regions on the skin: a click selects them, but a placing tool goes through to the face below.
+  const thrusters=!['part','fit','userpart','importmesh','solid','decal','battery','notch'].includes(typeof tool==='function'?tool():'');
+  if (st.view === 'xray' && want.parts) h = partHit(o, d, null, (pt) => !C.isShapePart(pt)) || envHit(o, d, null, {structOnly: false,launcherCuts,thrusters});
+  else h = envHit(o, d, null,{launcherCuts,thrusters});
   if(st.view!=='xray'&&want.parts){const exterior=partHit(o,d,null,p=>{
     if((p.transmission||p.drivetrain)&&p.entrySegments?.length)return true;
     if(p.k!=='machinery'||p.transmission||p.drivetrain||p.nozzle==null)return false;
@@ -3103,7 +3105,7 @@ function unalignedPartPreview(hit) {
     const ext = [l / 2, hh / 2, w / 2][ax], c = hit.p.slice();
     if (hit.kind !== 'section') c[ax] += Math.sign(n[ax] || 1) * ext * 0.6;
     const part={id:-1,k,c,s:[l,w,hh],pitch:st.structPitch||0,roll:st.structRoll||0,taper:st.structTaper,form:st.structForm,skinAsset:st.structForm==='reference'?st.skinAsset:undefined,angles:st.structAngles.slice(),yaw:st.structYaw,offsetX:st.structOffsetX,offsetZ:st.structOffsetZ,...(isAeroKind(k)?{wing:C.normalizeWing({...st.structWing,...(k==='solarPanel'?{solar:true}:{})}),outline:(st.structOutline||aeroOutline(k)).map(q=>q.slice()),...(k==='solarPanel'?{panelFrame:st.panelFrame,panelRib:st.panelRib,panelFold:st.panelFold,panelKnee:st.panelKnee,panelBracing:st.panelBracing,panelSparX:st.panelSparX}:{wingTipSide:st.wingTipSide??1})}:{}),...(st.structForm==='shell'?{shellCurve:st.shellCurve??1,shellThick:st.shellThick??3,shellFlip:!!st.shellFlip}:{})};
-    if(k==='thruster'){Object.assign(part,{pitch:0,roll:0,taper:0,form:'box',offsetX:0,offsetZ:0});delete part.angles;delete part.skinAsset;return C.alignStructure(part,hit,'surface');/* 2026-12-08 #81: always laid on the face under it */}
+    if(k==='thruster'){Object.assign(part,{pitch:0,roll:0,taper:0,form:'box',offsetX:0,offsetZ:0});delete part.angles;delete part.skinAsset;return C.alignStructure(part,hit,'surface');/* 2026-12-10 (user「削らずに重ねる」「トレンチの砲列に近い立ち位置」): Core lays it into the face under it, its outer face flush with the skin, cutting nothing (2026-12-08 #81: set on top of the face) */}
     const cap=typeof designPlacementActive==='function'&&designPlacementActive()?designCapability(part):null,mode=cap?.kind==='structure'?(cap.allowedModes.includes(designUI.mode)?designUI.mode:cap.allowedModes[0]):st.surfaceMode;
     if(cap?.kind==='structure'&&['horizontal','vertical'].includes(mode)&&!hit.rootPlane)return designStructureCutPreview(part,hit,mode,designUI.contactSide);
     return C.alignStructure(part,hit,mode);
@@ -3582,7 +3584,7 @@ const CRAFT_SYSTEM_KEYS=['firecontrol','thruster'];/* 2026-12-09 #88: no ejectio
 function craftSystemsHTML(stats){
  const c=stats?.craftSystems;if(!c||!c.managed&&!C.isCraft(ship)&&!ship.parts.some(p=>CRAFT_SYSTEM_KEYS.includes(p.k)))return '';
  const row=(name,value)=>`<div><dt>${name}</dt><dd>${value}</dd></div>`,duration=(value,unit)=>value==null?'不要':num(value,1)+' '+unit;
- const rows=[row('乗員物資',c.lifeSupportHours==null?'制限なし':c.lifeSupportHours>=48?`${num(+(c.lifeSupportHours/24).toFixed(1))} 日`:duration(c.lifeSupportHours,'時間')),row('射出できる座席',`${num(c.ejectionSeats||0)} / ${num(c.crew||0)} 名`),row('撃墜時の生還率',fPct(c.ejectionSurvival||0)),row('ハイパー航法',stats.hyperClass?`${c.navReady?'準備完了':'未充足'}（${num(+(c.navCapacity||0).toFixed(2))}／必要 ${num(+(c.navDemand||0).toFixed(2))}）`:'ハイパードライブなし'),row('照準機器',fPct(c.targetRatio||0)),row('姿勢制御',fPct(c.maneuverRatio||0)),row('スラスターの外に出ている面',stats.thrusters?`${num(+(stats.thrusters.exposedM2||0).toFixed(1))} / ${num(+(stats.thrusters.areaM2||0).toFixed(1))} m²`:'—'),row('レーザーガス',duration(c.laserGasSeconds,'秒の連続射撃')),row('リパルサーリフト（自動）',num(+(c.landingSupport||0).toFixed(1))+' t'),row('機器の消費電力',fW(c.power||0))].join('');
+ const rows=[row('乗員物資',c.lifeSupportHours==null?'制限なし':c.lifeSupportHours>=48?`${num(+(c.lifeSupportHours/24).toFixed(1))} 日`:duration(c.lifeSupportHours,'時間')),row('射出できる座席',`${num(c.ejectionSeats||0)} / ${num(c.crew||0)} 名`),row('撃墜時の生還率',fPct(c.ejectionSurvival||0)),row('ハイパー航法',stats.hyperClass?`${c.navReady?'準備完了':'未充足'}（${num(+(c.navCapacity||0).toFixed(2))}／必要 ${num(+(c.navDemand||0).toFixed(2))}）`:'ハイパードライブなし'),row('照準機器',fPct(c.targetRatio||0)),row('姿勢制御',fPct(c.maneuverRatio||0)),row('スラスターの面積×奥行き',stats.thrusters?`${num(+(stats.thrusters.countedM3||0).toFixed(1))} m³`:'—')/* 2026-12-10 the counted volume (was the open face) */,row('レーザーガス',duration(c.laserGasSeconds,'秒の連続射撃')),row('リパルサーリフト（自動）',num(+(c.landingSupport||0).toFixed(1))+' t'),row('機器の消費電力',fW(c.power||0))].join('');
  const equipment=CRAFT_SYSTEM_KEYS.filter(k=>C.PARTS[k]).map(k=>{const n=ship.parts.filter(p=>p.k===k&&!stats.info?.[p.id]?.overlap).length;return `<li><span>${esc(C.PARTS[k].name)}</span><b>${num(n)}</b></li>`;}).join('');
  return `<section class="pgroup blueprint-card craft-systems"><h4>機体の装備・継戦能力</h4>${!c.managed?'<p class="note">この設計は内蔵機器を含めた互換計算です。独立した機器を配置すると、搭載量に応じた計算に切り替わります。</p>':''}<dl class="kv">${rows}</dl><details><summary>独立した機器の搭載数</summary><ul class="ilist">${equipment}</ul></details><p class="note">機器は「配置」→「操縦・搭乗（小型艇）」から追加できます。太陽電池翼・冷却・蓄電池・燃料・配電路・Sフォイル駆動は既存の系統と共用します。容量・単価・生還率はゲーム用の仮定値です。</p></section>`;
 }
@@ -3676,10 +3678,10 @@ function autosaveShipLength(){
  return editorDimensionHint()[0];
 }
 // 2026-12-08 #81: the size a new shape part is placed with; the thruster keeps its own (two sides and the fixed height).
-function newShapeSize(){if(st.part==='thruster'){if(!Array.isArray(st.thrusterSize))st.thrusterSize=[4,4,C.THRUSTER.height];st.thrusterSize[2]=C.THRUSTER.height;return st.thrusterSize;}return st.structSize;}
+function newShapeSize(){if(st.part==='thruster'){if(!Array.isArray(st.thrusterSize))st.thrusterSize=[...C.THRUSTER.defaultSize];return st.thrusterSize;}/* 2026-12-10 three free sides (2026-12-08 #81: the height was fixed) */return st.structSize;}
 // 2026-12-08 #81: the selected thruster's open face, from the design figures the Worker worked out (S.thrusters; regression review: not sampled
 // again on the interface thread, and only figures of the design as it is now). onEngineStats writes this line again when the figures come.
-function thrusterOpenText(it){const e=typeof S!=='undefined'&&eng.statsGen>=eng.gen&&S?.thrusters?.parts?.find?.(q=>q.id===it.id);if(!e)return '外に出ている面を計算しています。';return `外に出ている面 ${num(+e.exposedM2.toFixed(1))} / ${num(+e.areaM2.toFixed(1))} m²（旋回させられる質量 ${num(Math.round(e.exposedM2*C.THRUSTER.supportTPerM2))} t）。`;}
+function thrusterOpenText(it){const e=typeof S!=='undefined'&&eng.statsGen>=eng.gen&&S?.thrusters?.parts?.find?.(q=>q.id===it.id);if(!e||Math.abs((e.volumeM3||0)-it.s[0]*it.s[1]*it.s[2])>1e-6*Math.max(1,e.volumeM3||0))return '能力を計算しています。';/* figures for another size: not yet worked out (physics review: a stale 32 m³ under a 128 m³ box) */if(e.off)return '外板に出ている面がないため、能力はありません。';return `面積×奥行き ${num(+(e.volumeM3||0).toFixed(1))} m³${(e.share??1)<1-1e-9?`（外板に出ていて、ほかのスラスターと重ならない分 ${num(+(e.countedM3||0).toFixed(1))} m³）`:''}、旋回させられる質量 ${num(Math.round((e.countedM3||0)*C.THRUSTER.supportTPerM3))} t。`;}/* 2026-12-10 by volume (2026-12-08 #81: the open face) */
 function shapeDimensionSlider(id,label,v,axis,min=.02/* a thruster's sides stop at C.THRUSTER.minSide, the size a saved one is brought back to */){const limit=C.DESIGN_LIMITS.partSize,plan=C.designEnvelope(ship),extent=[plan.L,plan.W*1.6,plan.H*1.5][axis],max=Math.min(limit,Math.max(v,extent,axis===2?2:40));return slider(id,label,Number(v.toFixed(6)),min,max,.01,fmtM(v),'any',limit);}
 function silhouette(hp) {
   const pts = [], n = 28;
@@ -3750,7 +3752,7 @@ function basePartEditor() {
   if (C.isShapePart(it) && it.form === 'reference' && C.equipmentSpec(it)) {
     size = `<p class="note tight">${esc(C.equipmentSpec(it).name)}は実寸の機器で、大きさは変えられません（${fmtM(it.s[0])} × ${fmtM(it.s[1])} × ${fmtM(it.s[2])}）。</p>`;
   } else if (C.isShapePart(it)) {
-    size = it.k==='thruster' ? '<div class="sliders">' + shapeDimensionSlider('el','上下（前後）',it.s[0],0,C.THRUSTER.minSide) + shapeDimensionSlider('ew','左右',it.s[1],1,C.THRUSTER.minSide) + `</div><p class="note">高さは ${fmtM(C.THRUSTER.height)} で固定です。<span data-thruster-open="${it.id}">${thrusterOpenText(it)}</span></p>` : '<div class="sliders">' + shapeDimensionSlider('el',isAeroKind(it.k)?'翼弦・前後長':'長さ',it.s[0],0)
+    size = it.k==='thruster' ? '<div class="sliders">' + shapeDimensionSlider('el','縦',it.s[0],0,C.THRUSTER.minSide) + shapeDimensionSlider('ew','横',it.s[1],1,C.THRUSTER.minSide) + shapeDimensionSlider('eh','奥行き',it.s[2],2,C.THRUSTER.minSide) + `</div><p class="note"><span data-thruster-open="${it.id}">${thrusterOpenText(it)}</span></p>` : '<div class="sliders">' + shapeDimensionSlider('el',isAeroKind(it.k)?'翼弦・前後長':'長さ',it.s[0],0)
       + shapeDimensionSlider('ew',isAeroKind(it.k)?'翼幅・パネル幅':'幅',it.s[1],1)
       + shapeDimensionSlider('eh',isAeroKind(it.k)?'厚さ':'高さ',it.s[2],2)
       + (['hull', 'loft', 'roundloft', 'shell', 'arc', 'ellipsoid', 'outline', 'airfoil', 'reference'].includes(it.form) ? '' : slider('et', '上すぼまり', Math.round((it.taper || 0) * 100), 0, 80, 1, Math.round((it.taper || 0) * 100) + '%')) + '</div>';
@@ -3825,9 +3827,9 @@ function baseRenderPanel() {
         if (C.isShapeKind(k)) {
           if(k==='struct')h+=sponsonPlacementControls();
           if(k==='struct'&&isSponsonPlacement())h+=sponsonControls();else h += `<div class="pgroup sliders"><h4>${isAeroKind(k)||k==='thruster'?C.PARTS[k].name+'の大きさ':'構造物の大きさ'}</h4>
-            ${(k==='thruster'?[['sl','上下（前後）',0],['sw','左右',1]]:[['sl',isAeroKind(k)?'翼弦・前後長':'長さ',0],['sw',isAeroKind(k)?'翼幅・パネル幅':'幅',1],['sh',isAeroKind(k)?'厚さ':'高さ',2]]).map(([id,label,a])=>shapeDimensionSlider(id,label,newShapeSize()[a],a,k==='thruster'?C.THRUSTER.minSide:.02)).join('')}
+            ${(k==='thruster'?[['sl','縦',0],['sw','横',1],['sh','奥行き',2]]:[['sl',isAeroKind(k)?'翼弦・前後長':'長さ',0],['sw',isAeroKind(k)?'翼幅・パネル幅':'幅',1],['sh',isAeroKind(k)?'厚さ':'高さ',2]]).map(([id,label,a])=>shapeDimensionSlider(id,label,newShapeSize()[a],a,k==='thruster'?C.THRUSTER.minSide:.02)).join('')}
             ${k==='thruster'||['loft', 'roundloft', 'shell', 'arc', 'ellipsoid', 'outline', 'airfoil', 'reference'].includes(st.structForm) ? '' : slider('st', '上すぼまり', Math.round(st.structTaper * 100), 0, 80, 1, Math.round(st.structTaper * 100) + '%')}</div>
-            ${k==='thruster'?`<p class="note">高さ ${fmtM(C.THRUSTER.height)} の板を、タップした面に沿わせて置きます。外に出ている面 1 m² あたり ${num(C.THRUSTER.supportTPerM2)} t の機体を旋回させます。</p>`:isAeroKind(k)?'<p class="note">専用パーツを面に据えます。座標指定で翼の付け根やパネルの位置を正確に合わせられます。</p>':'<p class="note">構造物は面の上に3割ほど沈めて据えます。船台構造物で反応炉の張り出しを覆うと露出が減り、縦強度も上がります。</p>'}`;
+            ${k==='thruster'?`<p class="note">透明な箱を、タップした面から奥行きの分だけ構造物に重ねて置きます（構造物は削りません）。面積×奥行き 1 m³ あたり ${num(C.THRUSTER.supportTPerM3)} t の機体を旋回させます。</p>`:isAeroKind(k)?'<p class="note">専用パーツを面に据えます。座標指定で翼の付け根やパネルの位置を正確に合わせられます。</p>':'<p class="note">構造物は面の上に3割ほど沈めて据えます。船台構造物で反応炉の張り出しを覆うと露出が減り、縦強度も上がります。</p>'}`;
         } else {
           if (k === 'hangar') h += `<div class="pgroup"><h4>自動充填のセルサイズ</h4><div class="chips">${C.PARTS.hangar.sizes.map(s => `<button type="button" class="chip" data-psize="${s}" aria-pressed="${st.size.hangar === s}">${s} m</button>`).join('')}</div></div>`;
           else if(C.PARTS[k].fixed) h += `<div class="pgroup"><h4>固定寸法</h4><p class="note">直径 ${fmtM(C.PARTS[k].def)}・長さ ${fmtM(C.PARTS[k].def * C.PARTS[k].ratio)}。${C.SUPERWEAPONS[k]?.aim === 'bow' ? '艦首方向に固定して置きます。' : '置いた側の舷側方向に固定して置きます（左右対称で一対）。'}給電する炉は最寄りの炉に自動で接続し、選択して変えられます。</p></div>`;
@@ -4351,7 +4353,8 @@ function dragItemStart(px, py) {
   if (!best) return false;
   const q = best.q, level = Math.abs(r.d[1]) < .35, normal = level ? (Math.abs(r.d[0]) > Math.abs(r.d[2]) ? [1, 0, 0] : [0, 0, 1]) : [0, 1, 0];
   const D = {list, id: q.id, grab: best.p, normal, c0: list === 'parts' ? q.c.slice() : q.p.slice(), skip: new Set(linkedItems(list, q)), seat: null};
-  if (list === 'parts' && C.isShapePart(q) && !level) { const y = dragSupportY(q.c, D.skip); if (y != null && q.c[1] - y >= -1 && q.c[1] - y <= q.s[2] * 1.2 + 4) D.seat = q.c[1] - y; }
+  if (list === 'parts' && q.k === 'thruster') D.thruster = true;/* 2026-12-10 re-seated on the skin each move (seatThruster), not kept at a height */
+  else if (list === 'parts' && C.isShapePart(q) && !level) { const y = dragSupportY(q.c, D.skip); if (y != null && q.c[1] - y >= -1 && q.c[1] - y <= q.s[2] * 1.2 + 4) D.seat = q.c[1] - y; }
   itemDrag = D; return true;
 }
 function dragSupportY(c, skip) {
@@ -4372,6 +4375,7 @@ function dragItemMove(px, py) {
     const c = C.add(D.c0, C.sub(C.add(r.o, C.mul(r.d, t)), D.grab));
     if (D.seat != null) { const y = dragSupportY(c, D.skip); if (y != null) c[1] = y + D.seat; }
     editSel(it => { it.c = c; });
+    if (D.thruster) { const it = ship.parts.find(p => p.id === D.id); if (it) for (const q of linkedItems('parts', it)) seatThruster(q); }
   } else {
     const f = ship.fits.find(q => q.id === D.id); if (!f) return;
     const h = editorRayEnv(r.o, r.d, {structOnly: true}); if (!h) return;
@@ -4925,7 +4929,7 @@ function bind() {
       case 'ed': live('大きさ', 'parts', () => editSel(it => { if (C.PARTS[it.k]?.fixed || (C.equipmentSpec(it) && it.k !== 'engine')) return; if (C.CAPSULE_KINDS.has(it.k) && !it.room && Number.isFinite(it.length) && it.d > 0) it.length *= v / it.d;/* 2026-12-05 a capsule keeps its proportions; so does one set back to a sphere (length = diameter), which otherwise turned into a capsule when its diameter shrank */ it.d = v; }), precisePartSize(selItem() || {}) ? num(v, 2) + ' m' : fmtM(v)); break;
       case 'el': live('大きさ', 'parts', () => editSel(it => { if (it.form === 'reference' && C.equipmentSpec(it)) return; it.s[0] = v; }), fmtM(v)); break;
       case 'ew': live('大きさ', 'parts', () => editSel(it => { if (it.form === 'reference' && C.equipmentSpec(it)) return; it.s[1] = v; }), fmtM(v)); break;
-      case 'eh': live('大きさ', 'parts', () => editSel(it => { if (it.form === 'reference' && C.equipmentSpec(it)) return; if(!C.resizeStructureHeightAtContact||!C.resizeStructureHeightAtContact(it,v))it.s[2]=v; }), fmtM(v)); break;
+      case 'eh': live('大きさ', 'parts', () => editSel(it => { if (it.form === 'reference' && C.equipmentSpec(it)) return; if(it.k==='thruster'){const up=C.structFrame(it).up,d=v-it.s[2];it.c=it.c.map((x,i)=>x-up[i]*d/2);it.s[2]=v;return;}/* 2026-12-10 a thruster's depth grows into the structure: its outer face stays where it is */ if(!C.resizeStructureHeightAtContact||!C.resizeStructureHeightAtContact(it,v))it.s[2]=v; }), fmtM(v)); break;
       case 'et': live('すぼまり', 'parts', () => editSel(it => { it.taper = v / 100; }), v + '%'); break;
       case 'pedsel': if (st.sel?.list !== 'fits' || !fitPedestalAllowed(selItem())) break; live('支持台の高さ', 'fits', () => { editSel(it => { it.ped = v; }); }, `${v.toFixed(1)} m`); { const it = selItem(), pi = $('#pedinfo'); if (it && pi) pi.textContent = `傾斜に合わせた自動の高さ ${it.base.toFixed(1)} m ＋ 追加 ${it.ped.toFixed(1)} m。高くすると射界が開けますが、標的にもなりやすくなります。`; } break;
       case 'arh': live('外殻装甲', 'none', () => { ship.armor.hull = v; }, craftDesign() ? `${(v * 1000).toFixed(0)} mm` : `${v.toFixed(2)} m`); break;
@@ -4936,7 +4940,7 @@ function bind() {
       case 'pcaplen': { const d = pSize(st.part); st.capsuleRatio = d > 0 ? Math.max(1, v / d) : C.CAPSULE_DEFAULT_RATIO; if (out) out.textContent = fmtM(Math.max(d, v)); updateHint(); break; }
       case 'sl': newShapeSize()[0] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
       case 'sw': newShapeSize()[1] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
-      case 'sh': st.structSize[2] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
+      case 'sh': newShapeSize()[2] = v;/* 2026-12-10 a thruster's depth too */ if (out) out.textContent = fmtM(v); updateHint(); break;
       case 'st': st.structTaper = v / 100; if (out) out.textContent = v + '%'; break;
       case 'ffrom': st.fill[0] = v / 100; if (out) out.textContent = v + '%'; break;
       case 'fto': st.fill[1] = v / 100; if (out) out.textContent = v + '%'; break;
@@ -6929,7 +6933,7 @@ function partEditor(){
   let html=v3PartEditor(),p=selItem();if(!p||st.sel.list!=='parts')return html;
   html+=cockpitEquipmentHTML(p);
   html+=`<div class="pgroup"><h4>区画名</h4><label class="field-label"><input type="text" data-partlabel aria-label="区画名" value="${esc(p.label||C.PARTS[p.k].name)}" maxlength="80"></label></div>`;
-  if(p.k==='thruster'){/* 2026-12-08 #81: a thruster is a plain panel of one height — no outline, corner or vertex editing (a saved one is brought back to a box) */}
+  if(p.k==='thruster'){/* 2026-12-10 a thruster is a plain box (2026-12-08 #81: a panel of one height) — no outline, corner or vertex editing (a saved one is brought back to a box) */}
   else if((C.isStructuralPart(p)&&!['reference','outline','airfoil','loft','roundloft','arc','ellipsoid','dome','cylinder','cone','shell','mesh'].includes(p.form))||(p.room&&!p.outline)){html+=`<div class="pgroup"><h4>平面の輪郭</h4>${C.isShapePart(p)&&p.form!=='chamfer'?'<button class="btn sm" data-chamfer>切隅・平面台形にする</button>':''}<div class="sliders">${slider('aftWidth','艦尾側の幅',Math.round((p.aftWidth??1)*100),3,150,1,Math.round((p.aftWidth??1)*100)+'%')}${slider('foreWidth','艦首側の幅',Math.round((p.foreWidth??1)*100),3,150,1,Math.round((p.foreWidth??1)*100)+'%')}${slider('corner','隅を落とす',Math.round((p.corner??.12)*100),0,45,1,Math.round((p.corner??.12)*100)+'%')}</div><p class="note">甲板・艦橋の角や、船首へ細くなる区画を再現できます。</p></div>`;}
   if(C.PARTS[p.k].shape==='cube'&&!p.room)html+='<button class="btn" data-roomconvert>長さ・幅・高さを個別に編集</button>';
   if(p.room&&!p.outline)html+='<button class="btn" data-roomoutline>区画の輪郭を頂点で編集する</button>';
@@ -6945,7 +6949,7 @@ function partEditor(){
   if(C.isInternal(p)&&C.PARTS[p.k].shape==='cube'&&!ship.hatches.some(h=>h.bay===p.id)&&!['flight','dock'].includes(p.airRole))html+=`<div class="pgroup blueprint-card"><label><input type="checkbox" data-autofit ${p.autoFit!==false?'checked':''}> 干渉時に容積を保って自動統合</label><p class="note">近くの区画と用途・必要容積を分けたまま統合し、空き空間に形を組み替えます。指定した位置・寸法は基準形状として保持します。</p></div>`;
   if(p._packingGroup)html+=packingInfoHTML(p);
   if(p.k==='fuel')html+=`<div class="pgroup blueprint-card"><h4>船体で切り取らない</h4><p class="note">ハイパーマター貯蔵庫は船体・構造物で切り取られません。船外にはみ出すとエラーになり、貯蔵できません。</p></div>`;/* 2026-12-08 #90 (「切り取りは無し」) */
-  else if(C.isInternal(p))html+=`<div class="pgroup blueprint-card"><h4>外殻内に自動切取り</h4><p>使用できる体積 <b>${Math.round((p._packing?.retained??p._clip?.retained??1)*100)}%</b></p><p class="note">船体・構造物の内側だけを容量と質量に算入します。指定寸法は保持。外へ広げるには先に構造物を追加してください。</p></div>`;
+  else if(C.isInternal(p)&&p.k!=='thruster'/* physics review: a thruster's figures are its own box, not clipped */)html+=`<div class="pgroup blueprint-card"><h4>外殻内に自動切取り</h4><p>使用できる体積 <b>${Math.round((p._packing?.retained??p._clip?.retained??1)*100)}%</b></p><p class="note">船体・構造物の内側だけを容量と質量に算入します。指定寸法は保持。外へ広げるには先に構造物を追加してください。</p></div>`;
   if((C.isShapePart(p)&&(['outline','airfoil'].includes(p.form)||isAeroKind(p.k)&&p.form!=='mesh'&&p.outline))||(p.room&&p.outline)){const rows=C.outlinePoints(p);html+=`<div class="pgroup"><h4>${isAeroKind(p.k)?'翼形状の頂点':'輪郭の頂点と甲板の傾斜'}</h4><p class="note">中心を0%、艦尾−50%・艦首50%、左舷−50%・右舷50%として輪郭を編集します。凹形の段差も作れます。</p><table class="station-table"><thead><tr><th>前後 %</th><th>左右 %</th><th>辺</th></tr></thead><tbody>${rows.map((a,i)=>`<tr>${a.map((v,j)=>`<td><input type="number" aria-label="輪郭${i+1} ${j?'左右':'前後'}" data-outline="${i}" data-axis="${j}" value="${Math.round(v*10000)/100}" min="-200" max="200" step=".5"></td>`).join('')}<td><button class="btn sm" data-addvertex="${i}">＋</button>${rows.length>3?`<button class="btn sm" data-dropvertex="${i}">×</button>`:''}</td></tr>`).join('')}</tbody></table>${isAeroKind(p.k)?'':`<div class="sliders">${slider('deckSlope','艦首へ向かう甲板の傾斜',p.deckSlope||0,-45,45,.1,deg(p.deckSlope||0))}${slider('ridge','中心から舷側へ下げる量',p.ridge||0,-300,300,1,fmtM(p.ridge||0))}</div>`}<p class="note">${isAeroKind(p.k)?'輪郭の編集はパーツの外形と面積に反映します。太陽光パネルでは発電量も変わります。':'寸法・輪郭・傾斜は外観、船内容積、衝突判定すべてに反映します。'}</p></div>`;}
   if(C.isShapePart(p)&&['loft','roundloft','shell'].includes(p.form)){const sh=p.form==='shell',rows=C.structRows(p),lab=sh?['前後','板の幅','内縁の高さ','外縁の高さ','左右移動']:['前後','幅','天井','床','左右移動'];html+=`<div class="pgroup"><h4>${sh?'曲面板の前後断面':'構造物の前後断面'}</h4><p class="note">${sh?'断面ごとに、内縁から外縁までの板の幅、内縁（上端）と外縁（下端）の高さ、左右位置を変えられます。両端の幅を狭めると木の葉形の板になります。':'幅・天井・床を断面ごとに変え、傾斜甲板や長い艦橋外殻を作れます。舷側への下げ量を指定すると山形に、負の値で谷形に曲がります。'}</p><table class="station-table"><thead><tr>${lab.map(a=>`<th>${a.replace('左右移動','左右')} %</th>`).join('')}<th></th></tr></thead><tbody>${rows.map((a,i)=>`<tr>${[...a.slice(0,4),a[4]||0].map((v,j)=>`<td><input type="number" aria-label="構造断面${i+1} ${lab[j]}" data-loft="${i}" data-axis="${j}" value="${Math.round(v*1000)/10}" step=".1" ${(j===0&&(i===0||i===rows.length-1))||(j===2&&C.bowStation({...ship.hull,stations:rows},i))?'disabled':''}></td>`).join('')}<td>${i>0&&i<rows.length-1?`<button class="btn sm" data-droploft="${i}">×</button>`:''}</td></tr>`).join('')}</tbody></table><button class="btn sm" data-addloft>構造断面を追加</button>${sh?`<label class="check-row"><input type="checkbox" data-stripes ${p.stripes?.length?'checked':''}> 縦の識別帯（板に沿った青い帯）</label>`:`<div class="sliders">${slider('ridge','中心から舷側へ下げる量',p.ridge||0,-300,300,1,fmtM(p.ridge||0))}${slider('corner','隅を落とす',Math.round((p.corner??.07)*100),0,45,1,Math.round((p.corner??.07)*100)+'%')}${slider('wallInset','上端の左右絞り',Math.round((p.wallInset??0)*100),0,80,1,Math.round((p.wallInset??0)*100)+'%')}</div>`}</div>`;}
   if(p.k==='engine'&&!C.parametricEngine(p))html+=`<div class="pgroup"><h4>拡張ノズル</h4><div class="sliders">${slider('throatRatio','奥の噴出口の径',Math.round((p.throatRatio??.34)*100),18,80,1,Math.round((p.throatRatio??.34)*100)+'%')}</div></div>`;
@@ -7912,10 +7916,25 @@ function xfFitOut(f,p,n,fw=null){
  return o;
 }
 // The rows of one operation: each item with its new state. T(unit, driver) gives the point map and the turn.
+// 2026-12-10: a moved thruster stays on the skin (user 「トレンチ砲列のように表面に2次元的に配置する」). It drops or
+// rises (up to its own size) along its own normal until its outer face sits on the structure under it; off every surface it stays put.
+function seatThruster(p){
+ if(p?.k!=='thruster'||!Array.isArray(p.c)||!Array.isArray(p.s))return p;
+ const up=C.structFrame(p).up,half=p.s[2]/2,reach=Math.max(p.s[0],p.s[1],p.s[2])+4,top=C.add(p.c,C.mul(up,half));
+ const h=editorRayEnv(C.add(top,C.mul(up,reach)),C.mul(up,-1),{structOnly:true});/* any drop: off a block onto the deck far below */
+ if(!h||h.kind==='section'||h.n&&C.dot(h.n,up)<=0)return p;
+ // physics review 2026-12-10: turned to the face it lands on (a slanted side, a crowned deck off the centre line), so its face lies on the skin
+ // and not tilted into it; a thruster the user turned by pitch or roll keeps its turn
+ let n=up;if(h.n&&!p.pitch&&!p.roll){n=C.norm(h.n);p.surfaceNormal=n.slice();}
+ p.c=C.sub(h.p,C.mul(n,half));return p;
+}
 function xfRows(drivers,units,Tof){
  const rows=[],moved=new Set();for(const d of drivers)if(d.list==='parts'){moved.add(d.it.id);for(const f of d.fol)moved.add(f.it.id);}
+ // regression review: a thruster moved together with a structure keeps its place on it (moved as one body, not re-seated
+ // against the structure's old place); one moved with other thrusters only is re-seated on the skin under it.
+ const rigid=drivers.some(d=>d.list==='parts'&&[d.it,...d.fol.map(f=>f.it)].some(q=>q.k!=='thruster')),seat=q=>rigid?q:seatThruster(q);
  for(const u of units)for(const d of u.drivers){const T=Tof(u,d);if(!T)continue;
-  if(d.list==='parts'){const out=xfPartOut(d.it,T);rows.push({list:'parts',it:d.it,out});for(const f of d.fol)rows.push({list:'parts',it:f.it,out:xfMirrorOut(out,f)});continue;}
+  if(d.list==='parts'){const out=seat(xfPartOut(d.it,T));rows.push({list:'parts',it:d.it,out});for(const f of d.fol)rows.push({list:'parts',it:f.it,out:seat(xfMirrorOut(out,f))});continue;}
   // Audit 2026-11-14: a selected fitting is moved with the selection also when its body is selected too. It used to be
   // skipped ("rides its wall"), but a fitting no longer follows its body (stage C), so it was left behind, floating.
   const n=d.it.n||C.AXES[d.it.a],p=T.pt(d.it.p),m=T.R?T.R(n):n,fw=T.R&&C.fitCanRotate(d.it)?T.R(xfFitForward(d.it)):null,out=xfFitOut(d.it,p,m,fw);rows.push({list:'fits',it:d.it,out});

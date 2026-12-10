@@ -2268,7 +2268,7 @@ function meshOnePart(out,p,ship,opt,glow){
     const k=p.k,d=C.PARTS[k],color=opt.info?.[p.id]?.overlap?[240,91,85]:(opt.coded?d.col:p.paint?hex(p.paint)/* 2026-11-22 equipment painted by the player */:PAINT);
     // 2026-12-08 #81 (user「透明な「スラスタ」」): a thruster panel is drawn see-through, in its own group (a build without that group leaves it out;
     // a drag preview and the placement ghost draw it with the structures).
-    if(k==='thruster'){const g=out.thruster||(opt.preview||out.struct===out.plate/* one mesh for every group: the ghost */?out.struct:null);if(g)hullTriangleMesh(g,C.structTriangles(p),opt.info?.[p.id]?.overlap?[240,91,85]:THRUSTER_TINT,36,255);return;}
+    if(k==='thruster'){const g=out.thruster||(opt.preview||out.struct===out.plate/* one mesh for every group: the ghost */?out.struct:null);if(g)hullTriangleMesh(g,C.thrusterFaceTriangles(p,.02+.002*Math.max(p.s[0],p.s[1])),opt.info?.[p.id]?.overlap?[240,91,85]:THRUSTER_TINT,36,255);return;}
     if(p.surfacePatch&&p.surfaceUnplaced)return;
     // The foundation is paid, closed Core geometry shared with physical
     // contact and picking. Keep it separate from the bell's skin, dimensions
@@ -2694,7 +2694,7 @@ function structureSurfaceCandidates(ship,o,d,parentStructureId,options={}){
 function placementSurfaceCandidates(ship,o,d,options={}){
  if(!ship)return [];const source=ship._placementSource||ship,parents=new Map();
  if(!ship.hull.assembly&&options.excludePartId!=='hull')parents.set('hull',null);
- for(const part of source.parts)if(part.id!==options.excludePartId&&(C.isShapePart?.(part)||isStructuralPart(part)))parents.set('p'+part.id,part);
+ for(const part of source.parts)if(part.id!==options.excludePartId&&part.k!=='thruster'/* 2026-12-10 see-through: nothing is mounted on a thruster (extra review) */&&(C.isShapePart?.(part)||isStructuralPart(part)))parents.set('p'+part.id,part);
  const patches=placementParentPatches(ship);
  if(ship._client&&(Array.isArray(ship._geoProxy?.placementBodies)||!placementSurveyReady(ship)||[...parents.values()].some(part=>part?._placementGeometry||part?.placement?.pendingGeometry)))return placementAuthoringHits(ship,o,d,parents,patches,options);
  return placementSurfaceHits(ship,o,d,parents,patches,options);
