@@ -3382,7 +3382,7 @@ function selTarget() {
   if (it && st.sel && ['fits', 'parts'].includes(st.sel.list) && here(st.sel.list)) return {list: st.sel.list, it, sel: true};
   const q = st.inspect; if (!q) return null;
   if (q.list) { const x = ship[q.list]?.find(o => o.id === q.id); return x ? {list: q.list, it: x, sel: false} : null; }
-  if (q.part) {const p=q.part.transmission||q.part.drivetrain?enginePickParts().find(p=>p.routeId===q.part.routeId&&!!p.drivetrain===!!q.part.drivetrain):q.part;return p?{list:'parts',it:p,sel:false}:null;}
+  if (q.part) {const p=q.part.feedLine?enginePickParts().find(p=>p.feedLine&&p.routeId===q.part.routeId):q.part.transmission||q.part.drivetrain?enginePickParts().find(p=>p.routeId===q.part.routeId&&!!p.drivetrain===!!q.part.drivetrain):q.part;return p?{list:'parts',it:p,sel:false}:null;}
   if (q.p) return {list: 'hull', p: q.p, sel: false};
   return null;
 }
@@ -3398,6 +3398,7 @@ function stripFacts(t) {
     return {title: d.name, id: f.id, tw: f.tw != null || f.vt != null, line: bits.join(' · '), detail: () => fitDetailHTML(f)};
   }
   if (t.list === 'parts') {
+    if(t.it.feedLine){const p=t.it;return {title:'供給路',id:null,tw:false,line:`${fLen(p.lengthM||0)} · 直径 ${num(p.d,3)} m`,detail:()=>partInfoHTML(p).replace(/^<b>[^<]*<\/b>/,'')};}
     if(t.it.transmission||t.it.drivetrain){const p=t.it;return {title:p.drivetrain?'機関動力伝達路':'推進配電路',id:null,tw:false,line:`${fLen(p.lengthM||0)} · ${fW(p.capacityW||0)} · ${num(C.partVolume(p),3)} m³`,detail:()=>partInfoHTML(p).replace(/^<b>[^<]*<\/b>/,'')};}
     const p = t.it, V = C.isHullStructure?.(p)&&Number.isFinite(S?.info?.[p.id]?.materialVolume)?S.info[p.id].materialVolume:editorCanMeshPart(p)?C.partVolume(enginePending()?requestedPart(p):p):null, size = C.isShapePart(p) || p.room ? (p.room || p.s).map(v => num(v,3)).join('×') + ' m' : `${p.k === 'hangar' ? '一辺' : '⌀'} ${precisePartSize(p) ? num(p.d, 3) + ' m' : fLen(p.d)}`;
     const key = V===null?'計算中…':C.isReactor(p) ? reactorOutputText(p) : ['shield', 'localShield'].includes(p.k) ? `出力 ${fW(V * C.K.shieldW)}` : p.k === 'hyper' ? `有効容量 ${ja(C.hyperCapacity(p))} m³` : p.k === 'engine' ? p.machineryId!=null&&p.machineryId!==p.id ? `接続機関の最大入力 ${fW(engineSourceInput(engineSpecForUI(p)))}` : engineMassCurrentForUI()?`推力 ${sci(engineSpecForUI(p).ratedThrustN)} N`:'計算中…' : p.k === 'hangar' ? `容量 ${C.hangarCapacity(p).toFixed(2)} サイズ` : `体積 ${num(V,3)} m³`;
@@ -3424,6 +3425,7 @@ function partInfoHTML(pt) {
   if(!editorCanMeshPart(pt))return `<b>${esc(C.partLabel(pt))}</b><div class="ins-row">${(pt.s||pt.room||[pt.d||0]).map(v=>num(v,3)).join('×')} m · 計算中…</div>`;
   // A hull structure shows the material the stats count: its own cuts and the ship-level cuts that carve it.
   const d = C.PARTS[pt.k], inf = S && S.info[pt.id], V = C.isHullStructure?.(pt)&&Number.isFinite(inf?.materialVolume)?inf.materialVolume:C.partVolume(enginePending() ? requestedPart(pt) : pt);
+  if(pt.feedLine){const tank=ship?.parts.find(p=>p.id===pt.tankId),reactor=ship?.parts.find(p=>p.id===pt.reactorId);return `<b>供給路</b><div class="ins-row">${esc(tank?C.partLabel(tank):'ハイパーマター貯蔵庫')} → ${esc(reactor?C.partLabel(reactor):'反応炉')}（自動で引く）</div><div class="ins-row">経路長 ${fLen(pt.lengthM||0)} · 直径 ${num(pt.d,3)} m · 管内 ${num(pt.volumeM3||0,3)} m³（質量・占有なし）</div><div class="ins-row">戦闘で切れると、この反応炉は燃料が届かず止まります。</div>`;}
   if(pt.transmission||pt.drivetrain){const route=(pt.drivetrain?driveForUI():transmissionForUI())?.routes.find(r=>r.id===pt.routeId);return `<b>${pt.drivetrain?'機関動力伝達路':'推進配電路'}</b><div class="ins-row">${esc(transmissionPortLabel(pt.from))} → ${esc(transmissionPortLabel(pt.to))} · ${pt.ok===false?'<span class="neg">経路不通</span>':'伝達経路あり'}</div><div class="ins-row">伝達容量 ${fW(pt.capacityW||0)} · 経路長 ${fLen(pt.lengthM||0)} · 直径 ${num(pt.d,3)} m</div>${!pt.drivetrain&&Number.isFinite(route?.efficiency)?`<div class="ins-row">電送効率 ${num(route.efficiency*100,4)}%（損失は配電路の熱になります）</div>`:''}<div class="ins-row">占有 ${num(V,3)} m³ · 質量 ${fMass(V*(d.dens||0))}</div>${pt.entrySegments?.length?`<div class="ins-row">外装ケーシング ${fLen(pt.entrySegments.reduce((n,s)=>n+s.l,0))}（経路の占有に含む）</div>`:''}`;}
   let h = `<b>${esc(C.partLabel(pt))}</b><div class="ins-row">${C.isShapePart(pt)||pt.room ? `${(pt.room||pt.s).map(v => num(v,3)).join('×')} m` : `${pt.k === 'hangar' ? '一辺' : '直径'} ${precisePartSize(pt) ? num(pt.d, 3) + ' m' : fLen(pt.d)}`}・体積 ${num(V,3)} m³</div>`;
   if (C.isReactor(pt)) h += `<div class="ins-row" data-reactor-output>発電出力（体積換算） ${reactorOutputText(pt)}</div><label class="field-label">出力密度（低いほど安く、同じ出力により大きな炉が要ります）<select data-reactor-grade="${pt.id}">${Object.entries(C.REACTOR_GRADES).map(([k, g]) => `<option value="${k}" ${C.reactorGradeKey(pt) === k ? 'selected' : ''}>${esc(g.name)} · ${g.densityWm3.toExponential(2)} W/m³ · ${g.cost} cr/m³</option>`).join('')}</select></label>`;
