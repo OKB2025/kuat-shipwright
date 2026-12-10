@@ -9,8 +9,8 @@ function design(){
  if(made)return made;/* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const ship=require('./helpers/user-dreadnought.cjs').ship(C);
  // 2026-12-08 #81 (user「旧姿勢制御スラスターは廃止パーツに移行」): the retired attitude-thruster part draws nothing now, so the fixture lays a
  // face thruster of the same 200 m³ (20 × 20 × 0.5 m) on the hull's back instead. What is tested (the draw only while turning) is unchanged.
- const S0=C.computeStats(ship),H=C.THRUSTER.height,V=20*20*H,B=C.partAABB(ship.parts.find(p=>p.k==='struct'));let S=null,id=null;
- out:for(let ix=1;ix<20;ix++){const x=B[0]+(B[3]-B[0])*ix/20,top=C.rayEnv(ship,[x,B[4]+1e4,0],[0,-1,0],{});if(!top?.p)continue;const t=C.placePart(ship,'thruster',[x,top.p[1]+H/2,0],[20,20,H],{surfaceNormal:[0,1,0],allowOverlap:true});if(!t)continue;id=t.id;S=C.computeStats(ship);if(S.draw.attitude>0&&!S.info[id]?.overlap)break out;ship.parts.splice(ship.parts.indexOf(t),1);S=null;}
+ const S0=C.computeStats(ship),H=.5/* 2026-12-10 the thruster's depth is free (C.THRUSTER.height is gone); the fixture keeps the 0.5 m box it had, so the same 200 m³ */,V=20*20*H,B=C.partAABB(ship.parts.find(p=>p.k==='struct'));let S=null,id=null;
+ out:for(let ix=1;ix<20;ix++){const x=B[0]+(B[3]-B[0])*ix/20,top=C.rayEnv(ship,[x,B[4]+1e4,0],[0,-1,0],{});if(!top?.p)continue;const t=C.placePart(ship,'thruster',[x,top.p[1]+H/2,0],[20,20,H],{surfaceNormal:[0,1,0],allowOverlap:true});if(!t)continue;id=t.id;S=C.computeStats(ship);if(S.draw.attitude>0&&!S.info[id]?.overlap&&C.thrusterVolume(ship,t).openM2>=400-1e-6/* 2026-12-10 a place where the whole flat face lies on the skin: the open test looks 10 cm over it (THRUSTER.clear), so on the curved back a 20 m panel must sit where the skin is flat */)break out;ship.parts.splice(ship.parts.indexOf(t),1);S=null;}
  assert.ok(S,'a free place for the thruster part');return made={ship,S,S0,V,profile:C.fleetProfile(S,'nebulonb',ship)};
 }
 const unit=(id,team=0)=>C.fleetUnit(id,'nebulonb',design().profile,team);
