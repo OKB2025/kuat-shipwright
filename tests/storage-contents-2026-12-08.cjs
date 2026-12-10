@@ -12,7 +12,7 @@ const gun=s=>{const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k
 test('the rates and densities: 1 kg oxygen, 2.5 kg water, 0.7 kg dried food a person a day, stowed as liquids and compressed food',()=>{
  assert.equal(C.CREW_SUPPLY.oxygenKg,1);assert.equal(C.CREW_SUPPLY.waterKg,2.5);assert.equal(C.CREW_SUPPLY.foodKg,.7);near(C.CREW_SUPPLY_KG_DAY,4.2);
  near(C.CREW_SUPPLY_M3_DAY,1/1141+2.5/1000+.7/800);near(C.STORE_KINDS.supply.tM3,4.2/(1/1141+2.5/1000+.7/800)/1000);
- near(C.STORE_KINDS.gas.tM3,22.59-.30);near(C.STORE_KINDS.rounds.tM3,C.SPARE_ROUND.massT/C.SPARE_ROUND.volumeM3);assert.equal(C.STORE_USABLE,.4);
+ near(C.STORE_KINDS.gas.tM3,22.59-.30);near(C.STORE_KINDS.rounds.tM3,C.SPARE_ROUND.massT/C.SPARE_ROUND.volumeM3);assert.equal(C.STORE_USABLE,.8)/* 2026-12-10 user「80%にへんこう」: 0.4 → 0.8 */;
  assert.equal(C.PARTS.lifeSupport.retired,true);assert.equal(C.PARTS.laserGas.retired,true);assert.equal(C.CONSOLIDATED_PARTS.lifeSupport,'obsolete');assert.equal(C.CONSOLIDATED_PARTS.laserGas,'obsolete');
 });
 test('a zone\'s shares: only a storage zone takes contents, shares stay within the room, and the design saves them',()=>{
@@ -45,7 +45,7 @@ test('laser gas comes from the storage zones only; crew supplies give the days o
  loadGas(C,s,50);loadStore(C,s,'supply',20);const S=C.computeStats(s),sys=S.craftSystems;assert.ok(sys.gasTTs>0&&sys.crew>0);
  near(sys.laserGasSeconds,50*C.LASER_GAS_TT_M3/sys.gasTTs,1e-9);near(S.supplyDays,20/C.CREW_SUPPLY_M3_DAY/sys.crew,1e-9);near(sys.lifeSupportHours,S.supplyDays*24,1e-9);
  assert.equal(S.warnings.some(w=>/乗員物資を積んでいません|レーザーガスがありません/.test(w.text)),false);
- const p=C.fleetProfile(S,s.name,s);assert.equal(p.profileVersion,67)/* 2026-12-10 #97 a: 66 → 67, the turn rate, agility, corner speed, roles and craft air rating read today's G (no other value of this test changes) *//* 2026-12-10 #78: 65 → 66, the profile's bridge modules carry their distance from the outer wall and the rows fired by eye end at the ship's sight (expectation follows the version constant; no other figure of this test changed) */;near(p.systems.laserGasSeconds,sys.laserGasSeconds,1e-9);assert.equal(p.spareRounds,0);
+ const p=C.fleetProfile(S,s.name,s);assert.equal(p.profileVersion,68)/* 2026-12-10 STORE_USABLE 0.4 → 0.8 (user「80%にへんこう」): 67 → 68 *//* 2026-12-10 #97 a: 66 → 67, the turn rate, agility, corner speed, roles and craft air rating read today's G (no other value of this test changes) *//* 2026-12-10 #78: 65 → 66, the profile's bridge modules carry their distance from the outer wall and the rows fired by eye end at the ship's sight (expectation follows the version constant; no other figure of this test changed) */;near(p.systems.laserGasSeconds,sys.laserGasSeconds,1e-9);assert.equal(p.spareRounds,0);
 });
 test('a seated crew with no supplies has no limit of its own; with supplies aboard they limit it',()=>{
  const f=C.newShip({L:20,W:12,H:8},'Fighter');f.parts=[{id:1,k:'cockpit',c:[10,3,0],d:1,seats:1,room:[1.1,.7,1.2]},{id:2,k:'gen',c:[16,3,0],d:3}];f.nextId=3;
