@@ -25101,7 +25101,8 @@ const RULES = {
  hullM: 110, skim: 35, hullLook: 1.3,   // v23 the clearance craft keep from hulls they fly round, how close they skim the one they strafe, how far ahead they look (seconds at speed)
  maxSquadSize: 36,
  airFightMax: 480, runLineMinS: 60/* ★ a squadron lining up on a run from above or below has at least this many seconds to reach its entry (2026-12-04) */, runBreakK: 2/* ★ a squadron on its run breaks into craft at this many times its gun range from the target */,         // 2026-12-03 stage 3 b: no more than this many craft fly singly in a system at once (★ a safety valve; squadrons past it fight as formations)
- carryRange: 5000        // a carrier takes its small ships back aboard this close
+ carryRange: 5000,       // a carrier calls its small ships back aboard for a jump when they are this close (Q-5 2026-12-07: through the docking procedure)
+ dockWaitStep: 2         // ★ s: a jump waiting for carried ships to dock is tried again this often (Q-5)
 };
 const CAPITAL_LENGTH = 900;   // star destroyers and up count against the 24-ship limit
 
@@ -25991,9 +25992,12 @@ function deployGroup(w, g, fromSys, slot = null) {
   let line = arrivalLine(w, g.side, g.sys, dir, shift + (arr.offset || 0), width / 2);
   // left to itself (no line or stop chosen) a group whose line a moon bars comes in beside the moon, not 35,000 km out behind it (physics review)
   if (arr.offset == null && arr.stop == null) { const moon = line.blocks.find(b => b.kind === 'moon'); if (moon && moon.t > dist/* the moon bars the near side of the line (not one beyond the usual stop) */) { const sc = systemScene(w, g.sys), m = sc.moons.find(q => q.id === moon.id), keep = m.radius * (1 + HYPER_SPACE.moonMargin) + width / 2 + 1000, off = (m.pos[0] - sc.center[0]) * line.right[0] + (m.pos[2] - sc.center[2]) * line.right[2]; for (const sg of shift < 0 ? [-1, 1] : [1, -1]) { const tryLine = arrivalLine(w, g.side, g.sys, dir, off + sg * (keep + Math.abs(shift))/* groups arriving together keep their places side by side (physics review) */, width / 2); if (!tryLine.blocks.some(b => b.kind === 'moon')) { line = tryLine; break; } } } }
-  let stop = clamp(arr.stop ?? dist, line.min, line.edge);const knownIds = new Set(line.blocks.filter(b => b.kind === 'convoy').map(b => b.id));
-  // 2026-12-02 judged ship by ship (handoff 2026-11-20 §4.6「急停止は艦ごとに判定する」): the convoys in the way that the group did not know of
-  for (const e of w.units.values()) { if (!alive(e) || e.sys !== g.sys || e.side === g.side || pendingWarp(e) || e.group === g.id || knownIds.has(e.id)) continue; foes.push({t: e.pos[0] * dir[0] + e.pos[2] * dir[2], off: e.pos[0] * line.right[0] + e.pos[2] * line.right[2], id: e.id}); }
+  let stop = clamp(arr.stop ?? dist, line.min, line.edge);
+  // 2026-12-02 judged ship by ship (handoff 2026-11-20 §4.6「急停止は艦ごとに判定する」). 2026-12-07 Q-7 (user: the physical stop is judged by
+  // the true position): every convoy of the other side at its true place, the ones the side knows of included. A known convoy bounds the
+  // stop where the side holds it to be (arrivalLine); where that estimate is off and the convoy really lies in the way, the ship stops among
+  // it in an emergency (it used to pass through it). Where the estimate is right the stop is short of it and it is not in the way.
+  for (const e of w.units.values()) { if (!alive(e) || e.sys !== g.sys || e.side === g.side || pendingWarp(e) || e.group === g.id) continue; foes.push({t: e.pos[0] * dir[0] + e.pos[2] * dir[2], off: e.pos[0] * line.right[0] + e.pos[2] * line.right[2], id: e.id}); }
   lineOf = {dir, right: line.right, edge: line.edge};
   // 2026-12-09 #97 B (user spec §3「復帰後の速度はその場所の管制速度以下にする」, user 2026-12-09「復帰後は管制速度に、復帰後にそのまま戦闘に入る場合は
   // 管制速度出たあと、シールドの強力な抵抗で一気に速度が下がる」): the group comes out at the controlled speed of the place (arriveSpeed), heading in.
@@ -26111,17 +26115,30 @@ function orderJump(w, gid, dest) {
  const sideHit = w.sides[g.side].ai ? departureWarning(w, gid, dest) : null;if (!sideHit) g.sidestepTries = 0;
  if (sideHit && (g.sidestepTries || 0) < AI_SIDESTEP.tries) { const hit = sideHit;{ const u = w.units.get(hit.unit), S = w.sector.systems, nx = plan.segments[0]?.path?.[1] ?? plan.next, a = S[g.sys].pos, b = S[nx].pos, v = norm([b[0] - a[0], 0, b[1] - a[1]]), right = [-v[2], 0, v[0]], e = w.units.get(hit.id);
    if (u && e) { const my = dot(u.pos, right), theirs = dot(hit.at || e.pos, right)/* 2026-12-04 the place it judged the fleet to be, not the true one */, to = theirs + (my >= theirs ? 1 : -1) * (HYPER_SPACE.corridor + AI_SIDESTEP.margin);g.sidestepTries = (g.sidestepTries || 0) + 1;g.sidestep = {point: spaceClamp(systemScene(w, g.sys), add(u.pos, scale(right, to - my)))/* inside the space */, dir: v, sys: g.sys};g.waitJump = {dest, at: w.time + AI_SIDESTEP.retry};return {ok: true, eta: (etaTo(w, g.id, dest) ?? 0) + AI_SIDESTEP.retry, deferred: true, sidestep: true}; } } }
- g.sidestep = null;g.sidestepTries = 0;/* it jumps: the count starts again for the next system (physics review 2026-12-04) */
+ g.sidestep = null;/* it stands: the count of side-steps is kept while it waits for its docking ships (Opus review of J12-b: reset here, the
+   wait gave it its three side-steps again on every retry) and starts again only once it goes on (below) */
+ // 2026-12-07 Q-5 (docs/judgment-audit-2026-12-04.md; user: wait for the landing before the jump): carriers used to take their small
+ // ships within RULES.carryRange aboard at once (recoverCarried), without the docking procedure. Now such a ship is called back through
+ // it (recallCarried's dock order: a hangar mouth it fits, room in the hangar, one ship per mouth) and the jump waits, retried every
+ // RULES.dockWaitStep s, until none of them is still docking; at most DOCK_GIVE_UP_S (the docking procedure's own limit) from the
+ // first order. A ship that cannot dock (no mouth it fits, no room) is not waited for and is not taken aboard: it stays in the group
+ // and jumps on its own drive, or is left behind like any ship without one.
+ { const docking = [];for (const id of [...g.units]) { const c = w.units.get(id);if (!alive(c) || c.out || c.sys == null) continue;
+   for (const x of carriedOf(w, c, false)) { if (!alive(x) || x.out || x.sys !== c.sys || x.towedBy || x.jump || x.warp || x.manual/* on its own jump or warp, or flown by the player: not called back (physics review 2026-12-07) */) continue;const already = dockingAt(w, x, c);
+    if (!already) { if (len(sub(x.pos, c.pos)) > RULES.carryRange || !dockCheck(w, x.id, c.id).ok) continue; dockRelease(w, x); x.order = {...x.order, type: 'dock', target: c.id, recall: true, resume: x.order?.type === 'dock' ? x.order.resume : x.order?.type/* the order it goes back to if the docking is given up (review 2026-12-09) */}; delete x.order.point; delete x.order.dockSince; }
+    docking.push(x); } }
+  const wait = dockWaitLive(w, g) ? g.dockWait : null, t0 = wait ? wait.t0 : w.time/* a wait still going on keeps its start whatever the destination (physics review 2026-12-07: orders that change it must not stretch it past DOCK_GIVE_UP_S) */;
+  if (docking.length && w.time - t0 < DOCK_GIVE_UP_S) { if (!wait || wait.dest !== dest) event(w, `${g.name}：搭載艦 ${docking.length} 隻の着艦を待って出発`, {side: g.side, sys: g.sys}); g.dockWait = {dest, t0, at: w.time}; g.waitJump = {dest, at: w.time + RULES.dockWaitStep}; stir(w, g.sys); return {ok: true, eta: (etaTo(w, g.id, dest) ?? 0) + RULES.dockWaitStep, deferred: true, docking: docking.map(x => x.id)}; }
+  g.dockWait = null; }
+ g.sidestepTries = 0;/* it jumps: the count starts again for the next system (physics review 2026-12-04) */
  dest=plan.next;
- // Carriers take their small ships back aboard for the jump when they are near.
- for (const id of [...g.units]) { const c = w.units.get(id); if (alive(c) && !c.out) recoverCarried(w, c.id, true); }
  const held = groupDisabled(w, g);
  if (held.length) { if (!w.sides[g.side].ai) return {ok: false, why: `航行不能艦があります（${held.map(u => u.name).join('・')}）：回収するか自沈させてください`, held: held.map(u => u.id)}; for (const u of held) aiDisposeDisabled(w, u); }
  const towed = towedIn(w, g), stay = g.units.filter(id => { const u = w.units.get(id); return alive(u) && unitHyper(u) == null && !towed.has(id); });
  if (stay.length && stay.length === g.units.filter(id => alive(w.units.get(id))).length) return {ok: false, why: 'ハイパードライブが使えません'};
  if (stay.length) { const h = makeGroup(w, g.side, g.name + '（残置）', g.sys); h.units = stay; h.ctg = null; g.units = g.units.filter(id => !stay.includes(id)); for (const id of stay) w.units.get(id).group = h.id; h.flag = stay[0]; event(w, `${g.name}：ハイパードライブを失った艦を残置`, {side: g.side}); }
  const hc = groupHyper(w, g), inBattle = inBattleGroup(w, g), slow = towed.size ? 1.25 : 1;
- g.navigation=jumpNavigation(plan);g.spool = {t: 0, need: inBattle ? RULES.withdrawSpool : 8, dest, route, trip: pathSeconds(route, hc) * slow, hc, blocked: false};g.inbound = null;
+ g.waitJump = null;g.craftWait = null;/* 2026-12-09 (review of J12-b): the group goes now; a retry left pending by an earlier order (a direct order given while it waited) would send it to that order's destination after it arrived */g.navigation=jumpNavigation(plan);g.spool = {t: 0, need: inBattle ? RULES.withdrawSpool : 8, dest, route, trip: pathSeconds(route, hc) * slow, hc, blocked: false};g.inbound = null;
  // v21.2 The spool lasts at least as long as the slowest ship takes to come round onto the hyperspace vector.
  { const a = w.sector.systems[g.sys]?.pos, b = w.sector.systems[route.path?.[1] ?? dest]?.pos;
   if (a && b) { const hb = Math.atan2(b[1] - a[1], b[0] - a[0]);let tt = 0;for (const id of g.units) { const u = w.units.get(id); if (!alive(u) || u.out || u.sys !== g.sys || towed.has(id)) continue; tt = Math.max(tt, Math.abs(angle(hb - u.yaw)) / Math.max(.005, u.p.turnRate || .05)); }
@@ -26133,8 +26150,11 @@ function orderJump(w, gid, dest) {
  const prepare=Math.max(g.spool.need,groupChargeLeftS(w,g));
  return {ok: true, eta: prepare + g.spool.trip, prepare, hc,next:dest,final:plan.final,stops:plan.stops.slice()};
 }
+// Q-5: a group waits for its carried ships to dock before a jump while its retry is pending, or was tried within the last few steps.
+// A wait whose retry ended otherwise (an order that failed, a waiting jump dropped) is over: a later order waits its own full time.
+const dockWaitLive = (w, g) => !!g?.dockWait && (!!g.waitJump || w.time - (g.dockWait.at ?? -1e9) <= 3 * RULES.dockWaitStep);
 // Once a ship begins the drive's burst to 0.5c, the sequence is committed: ordinary orders cannot recover that speed for combat.
-function cancelJump(w, gid) { const g = w.groups.get(gid); if (!g)return true;if(!g.spool){g.navigation=null;return true;} if (g.spool.left||g.spool.burstStarted) return false; g.spool = null;g.navigation=null;g.tf = null;delete g.arriveVel;/* 2026-12-09 #97 B (Opus review): the ships have run on while they prepared (at the controlled speed, or at full once charged) and the formation's frame stayed where they set out from — with it kept they went back there. The frame is made anew where they are */ for (const id of g.units) { const u = w.units.get(id); if (u) u.jump = null; } for (const wing of w.wings.values()) if (g.units.includes(wing.home)) wing.recall = false; return true; }
+function cancelJump(w, gid) { const g = w.groups.get(gid); if (!g)return true;g.dockWait=null;/* Q-5: a later jump order waits its own full time */if(!g.spool){g.navigation=null;return true;} if (g.spool.left||g.spool.burstStarted) return false; g.spool = null;g.navigation=null;g.tf = null;delete g.arriveVel;/* 2026-12-09 #97 B (Opus review): the ships have run on while they prepared (at the controlled speed, or at full once charged) and the formation's frame stayed where they set out from — with it kept they went back there. The frame is made anew where they are */ for (const id of g.units) { const u = w.units.get(id); if (u) u.jump = null; } for (const wing of w.wings.values()) if (g.units.includes(wing.home)) wing.recall = false; return true; }
 // Seconds until a group would arrive at dest if ordered now.
 function etaTo(w, gid, dest) {
  return jumpEstimate(w,gid,dest)?.first??null;
@@ -26225,8 +26245,9 @@ function spoolSequence(w,g){
 // Leaving: no jump at or under 80 km over the body (user「ジャンプ不可になるのは低層の80km以下で」), nor, in a gas giant's system, on the half of
 // the space on the primary's side (「ジャンプ不可の範囲は作る。主星がある側の半分」; read as the side of the gas giant a moon orbits).
 // Arriving: on the line from the system the fleet came from; the line may be shifted sideways and the stop on it chosen; the fleet
-// cannot stop beyond the body, a moon in its way or a convoy it knows of; a convoy in its way that it did not choose to stop short of
-// (one it does not know of) brings it out of hyperspace there in an emergency stop, among those ships, its heat near the limit.
+// cannot stop beyond the body, a moon in its way or a convoy it knows of (where it holds it to be); a convoy really in its way (at its
+// true place: one it does not know of, or a known one whose estimate was off; Q-7 2026-12-07) brings it out of hyperspace there in an
+// emergency stop, among those ships, its heat near the limit.
 // ★ ours: the heat (0.85 of the capacity; the handoff says 80–90%), the corridor's half width, the gap kept short of a known convoy,
 // the speed left after the stop, the margin round a moon, how near the edge a line may run.
 const HYPER_SPACE = Object.freeze({minAltitude: 8e4, heat: .85, corridor: 15000, shortOf: 3000, residual: 150, impact: 400/* ★ m/s: the closing speed of a ship whose own line runs through a ship in the way (handoff 2026-11-20 §4.5「完全にかち合う艦は衝突して損害を受ける」) */, moonMargin: 1, edgeInset: .98, cancelAfter: .5/* ★ s into the burst before it is cut short */});
@@ -28738,7 +28759,7 @@ function aiStrategic(w, side) {
  // Break off a battle lost locally; otherwise join or reinforce battles where our ships fight.
  for (const [k, f] of A.fights || []) if (!w.battles.has(k)) A.fights.delete(k);
  for (const [sys] of w.battles) { if (!sidePresent(w, side, sys)) continue; const us = systemUnits(w, sys), ours = us.filter(u => u.side === side && fighting(u)).reduce((n, u) => n + unitStrength(u), 0), theirs = own ? seenStrength(w, side, us) : us.filter(u => u.side !== side && fighting(u)).reduce((n, u) => n + unitStrength(u), 0);
-  const there = mine.concat(raiders).filter(g => g.sys === sys && !g.spool && !g.transit);
+  const there = mine.concat(raiders).filter(g => g.sys === sys && !g.spool && !g.transit && !(g.waitJump && (g.dockWait || g.craftWait || g.sidestep))/* Q-5 (Opus review of J12-b): one whose jump order is put off (its craft, docking ships, a side-step) is already leaving: not ordered, announced or counted as a flight again. A group only held back to arrive together with others (bodyJump, orderCtgJump) can still be ordered to retreat, as before (review 2026-12-09) */);
   if (!own) { if (ours < theirs * strat.retreat && theirs > 0) { const safe = safeSystem(w, side, sys); if (safe != null) for (const g of there) { orderJump(w, g.id, safe); event(w, `${g.name} が撤退を開始`, {side}); } continue; } }
   else {
    let f = A.fights.get(sys);if (!f) A.fights.set(sys, f = {t0: w.time, s0: ours});
@@ -28952,7 +28973,7 @@ function tick(w, dt) {
   if(powerLost){abortGroupHyperspaceBurst(w,g);if(cancelJump(w,g.id)){g.waitJump=null;g.craftWait=null;g.sidestep=null;}}
   normalizeJumpNavigation(w,g,navigationTime);
   if (g.transit && w.time >= g.transit.t1) arriveGroup(w, g);
-  if (g.waitJump && w.time >= g.waitJump.at && !g.transit && !g.spool) { const d = g.waitJump.dest; g.waitJump = null; if (g.sys != null && g.sys !== d) orderJump(w, g.id, d); }
+  if (g.waitJump && w.time >= g.waitJump.at && !g.transit && !g.spool) { const d = g.waitJump.dest; if (g.dockWait) g.dockWait.at = w.time/* Q-5 (Opus review of J12-b): the retry of a wait still going on, after a side-step or a craft wait too, keeps its start (DOCK_GIVE_UP_S) */; g.waitJump = null; const r = g.sys != null && g.sys !== d ? orderJump(w, g.id, d) : null; if (!r?.deferred) { g.dockWait = null/* Q-5: jumped, or the order failed: the docking wait is over (physics review 2026-12-07) */; g.craftWait = null/* 2026-12-09 (review): the craft wait too; a stale one kept the group out of the AI's retreat */; } }
   // Real disabled or unpowered drives pause preparation. Incoming fire itself
   // does not pause it; its electrical and motion effects use the shared solver.
   if (g.spool) { const towed=towedIn(w,g),blocked = g.units.some(id => { const u = w.units.get(id); return alive(u)&&u.sys!=null&&!towed.has(id)&&(u.out||C.powerFactor(u,'hyper')<=0||C.powerFactor(u,'reactor')<=0); }); g.spool.blocked = blocked; if (!blocked) g.spool.t += dt; for (const id of g.units) { const u = w.units.get(id); if (u?.jump) { u.jump.t = g.spool.t; u.jump.blocked = blocked; } }  }
@@ -29019,7 +29040,7 @@ function orderUnit(w, id, o) {
  // v28 Dock: enter a hangar of a ship of our own side (dockCheck: a mouth it fits, room in the hangar, the same system).
  if (o.type === 'dock' && !dockCheck(w, id, o.target).ok) return false;
  if (o.type && o.type !== 'dock') dockRelease(w, u);
- u.order = {...u.order, ...o};if (o.type) { delete u.order.recall; delete u.order.dockSince; }if(Object.hasOwn(o,'autoPointDefense'))C.setAutomaticPointDefense(u,o.autoPointDefense);if (o.type && o.type !== 'attack' && o.type !== 'escort' && o.type !== 'dock') delete u.order.target;if (o.type && o.type !== 'move') delete u.order.point;stir(w, u.sys);return true;
+ u.order = {...u.order, ...o};if (o.type) { delete u.order.recall; delete u.order.resume; delete u.order.dockSince; }if(Object.hasOwn(o,'autoPointDefense'))C.setAutomaticPointDefense(u,o.autoPointDefense);if (o.type && o.type !== 'attack' && o.type !== 'escort' && o.type !== 'dock') delete u.order.target;if (o.type && o.type !== 'move') delete u.order.point;stir(w, u.sys);return true;
 }
 // Task groups: 自動交戦 (auto), hold, move (point), attack (target); the formation;
 // power and aim for every ship of the group. Ships on orders of their own rejoin.
@@ -29447,8 +29468,8 @@ function dockLane(w, h, u, ds) {
 function dockTick(w, dt) {
  for (const u of w.units.values()) {
   if (u.order?.type !== 'dock') { if (u.dockLane) dockRelease(w, u); continue; }
-  if (!alive(u)) { dockRelease(w, u); if (!u.dead && u.status !== 'carried') { u.order = {...u.order, type: 'hold'}; delete u.order.target; } continue; }/* withdrawn or sent to the rear: the order ends */
-  const h = w.units.get(u.order.target), stop = why => { dockRelease(w, u); u.order = {...u.order, type: 'hold'}; delete u.order.target; delete u.order.recall; delete u.order.dockSince; event(w, `${u.name}：入渠を中止（${why}）`, {side: u.side, sys: u.sys}); };
+  if (!alive(u)) { dockRelease(w, u); if (!u.dead && u.status !== 'carried') { u.order = {...u.order, type: 'hold'}; delete u.order.target; delete u.order.resume; } continue; }/* withdrawn or sent to the rear: the order ends */
+  const h = w.units.get(u.order.target), stop = why => { dockRelease(w, u); u.order = {...u.order, type: u.order.resume === 'group' ? 'group' : 'hold'/* 2026-12-09 (review of J12-b): a ship called back for its group's jump (orderJump) that was following the group follows it again; it stood still at the arrival otherwise */}; delete u.order.target; delete u.order.recall; delete u.order.resume; delete u.order.dockSince; event(w, `${u.name}：入渠を中止（${why}）`, {side: u.side, sys: u.sys}); };
   if (!h || !alive(h) || h.side !== u.side) { stop('入渠先が失われた'); continue; }
   if (h.sys !== u.sys || h.warp || h.jump) { stop('入渠先がいない'); continue; }
   // A ship that can no longer fly in (disabled, under tow) or is leaving (jumping) gives up the lane and the order.
@@ -29460,7 +29481,7 @@ function dockTick(w, dt) {
   if (!(u.order.dockSince <= w.time)) u.order = {...u.order, dockSince: w.time}; else if (w.time - u.order.dockSince > DOCK_GIVE_UP_S) { stop('時間内に入れない'); continue; }
   if (!ds.inside || u.dockLane?.host !== h.id/* only the ship that holds the lane goes aboard */ || len(sub(u.velocity || [0, 0, 0], h.velocity || [0, 0, 0])) > C.DOCK.speed) continue;
   if (C.shipStowSize(dockDims(u)) > stowRoom(w, h, u) + 1e-9) { stop('格納庫に空きがない'); continue; }
-  const recalled = u.order.recall === true && u.carrier === h.id;dockRelease(w, u);u.carrier = h.id;u.order = {...u.order, type: 'group'};delete u.order.target;delete u.order.recall;delete u.order.dockSince;dockCarried(w, u, h);
+  const recalled = u.order.recall === true && u.carrier === h.id;dockRelease(w, u);u.carrier = h.id;u.order = {...u.order, type: 'group'};delete u.order.target;delete u.order.recall;delete u.order.resume;delete u.order.dockSince;dockCarried(w, u, h);
   // It stays aboard through a battle (physics review 2026-11-18: carriers launch their ships when a battle starts, and a ship
   // that had just docked was put out again in the same step); it leaves by the carrier's launch order. A carrier's own ship
   // called back by the recall keeps its setting (the recall holds the ships aboard by holdCarried, as before v28).
@@ -29476,6 +29497,7 @@ function recallCarried(w, id) {
  if (n) { stir(w, c.sys); event(w, `${c.name} が搭載艦 ${n} 隻を呼び戻す`, {side: c.side, sys: c.sys}); }
  return n;
 }
+// 2026-12-07 Q-5: no longer used by orderJump (a jump now waits for the docking procedure); kept for the exported API.
 function recoverCarried(w, id, quiet = false) {
  const c = w.units.get(id);if (!c || !alive(c) || c.out) return 0;let n = 0;
  for (const x of carriedOf(w, c, false)) { if (!alive(x) || x.out || x.sys !== c.sys || x.towedBy) continue; const d = Math.hypot(x.pos[0] - c.pos[0], x.pos[1] - c.pos[1], x.pos[2] - c.pos[2]); if (d > RULES.carryRange) continue; dockCarried(w, x, c); n++; }
@@ -29492,7 +29514,7 @@ function carriedTick(w, dt = 0) {
   // v28 A ship aboard is resupplied and repaired as a docked ship is in a fleet battle (C.dockResupplyStep: rounds, crew, hull,
   // modules, armour, heat damage, fuel, stored energy), while its carrier can act.
   if (dt > 0 && alive(c) && !c.out) C.dockResupplyStep(x, dt);
-  if (x.autoLaunch !== false && c.sys != null && w.battles.has(c.sys) && !c.jump && !c.out && alive(c) && !c.holdCarried) launchCarried(w, c.id, true);
+  if (x.autoLaunch !== false && c.sys != null && w.battles.has(c.sys) && !c.jump && !c.out && alive(c) && !c.holdCarried && !dockWaitLive(w, w.groups.get(c.group))/* Q-5: not while its group waits for its carried ships to dock for a jump (they were launched again as soon as they docked: physics review 2026-12-07) */) launchCarried(w, c.id, true);
  }
 }
 function orderCarried(w, id, what) {
