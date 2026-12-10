@@ -126,7 +126,7 @@ test('an AI carrier group losing a battle is ordered to retreat once while it wa
  const {w,h,x,g}=losing();
  // 2026-12-09 (reviews): the fixture's Dreadnought-class would be aboard in under 3 s and the test passed without the fix; the carried ship is
  // held where it started, and the run covers the decision that orders the retreat (after P.minFight) and at least two more.
- const far=[...x.pos];run(w,155,()=>{if(x.status!=='carried')Object.assign(x,{pos:[...far],velocity:[0,0,0]});return false;})/* five decisions of the AI (every RULES.aiStrategic s) */;assert.ok(w.battles.has(h.sys)&&!w.result,'the battle goes on');
+ const off=x.pos.map((v,i)=>v-h.pos[i]);run(w,155,()=>{if(x.status!=='carried')Object.assign(x,{pos:h.pos.map((v,i)=>v+off[i]),velocity:[...(h.velocity||[0,0,0])]});return false;})/* 2026-12-10 #102 (expectation changed): the carried ship is held where it started from its carrier, not in space — the carrier closes on it (1.86 km in the 155 s with the 12-10 test ship) and it went aboard at 106.75 s, so the group no longer waited *//* five decisions of the AI (every RULES.aiStrategic s) */;assert.ok(w.battles.has(h.sys)&&!w.result,'the battle goes on');
  const fled=w.events.filter(e=>e.text===`${g.name} が撤退を開始`).length,first=w.events.find(e=>e.text===`${g.name} が撤退を開始`);assert.ok(g.dockWait&&!g.spool,'it still waits for the docking ship');assert.ok(first&&w.time-first.t>=2*R.RULES.aiStrategic,'at least two decisions after the retreat order: '+first?.t+' / '+w.time);
  assert.equal(fled,1,'one retreat order (was one at every decision while it waited)');assert.equal((w.sides[1].brain.fled.get(g.id)||[]).length,1,'counted once');
 });

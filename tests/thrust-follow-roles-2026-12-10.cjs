@@ -10,7 +10,7 @@ const classesDecl=/const CLASSES = \[[\s\S]*?\]\];/.exec(core);assert.ok(classes
 const classify=vm.runInContext('(function(){'+classesDecl[0]+fn('classify',core)+';return classify;})()',cx),craftCrew=vm.runInContext('(function(){const groundStatus=()=>null,shipClassFor=()=>({name:"x"});'+fn('craftCrew',core)+';return craftCrew;})()',cx);
 const shipRole=G=>classify({alphaTot:100,ionTot:0,hullVolume:1,Vacc:0,accelG:G,armorAvg:.5}).role;
 test('a ship is 高速 from 3,000 G of today (1,500 G before the doubling), and 砲戦 below it',()=>{
- assert.equal(C.THRUST_SCALE,2);
+ assert.equal(C.THRUST_SCALE,6.1184)/* 2026-12-10 #102 (expectation changed): was 2; the thresholds stay in today's G (3,000 G 高速, 4,000 G 迎撃機), which is what this file tests */;
  assert.equal(shipRole(2999),'砲戦');assert.equal(shipRole(3000),'高速');
  assert.equal(shipRole(1500*C.THRUST_SCALE),'高速','a ship of 1,500 G before the doubling is 高速 now');
 });

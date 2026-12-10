@@ -9,7 +9,8 @@ const wattsPerNewton=C.engineConversionCoefficient?C.engineConversionCoefficient
 // One common resistance curve follows the measured cold reference designs;
 // this fixture's own thrust and declared maximum speed do not redefine drag.
 // 2026-12-09 #97 D (expectation changed): the calibration accelerations take THRUST_SCALE (the thrust is doubled and the deployed resistance with it; the reference speeds stay)
-const smallRate=C.THRUST_SCALE*3999.1037971899486*9.80665*C.FLEET_RULES.accelScale/2000,largeRate=C.THRUST_SCALE*2972.473437207956*9.80665*C.FLEET_RULES.accelScale/1000,dragExponent=Math.log(largeRate/smallRate)/Math.log(11800135063.56654/8081.389573510918),dragRate=smallRate*Math.pow(1e6/8081.389573510918,dragExponent);
+// 2026-12-10 #102 (expectation changed; user「シールドを展開するともっと急激に速度が低下するように」, then「3 倍」): the deployed rate is MOTION_RESISTANCE.deployedK (3) times the one that kept the top speeds, so the reference speeds are a third.
+const smallRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*3999.1037971899486*9.80665*C.FLEET_RULES.accelScale/2000,largeRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*2972.473437207956*9.80665*C.FLEET_RULES.accelScale/1000,dragExponent=Math.log(largeRate/smallRate)/Math.log(11800135063.56654/8081.389573510918),dragRate=smallRate*Math.pow(1e6/8081.389573510918,dragExponent);
 const calibratedGain=dt=>-Math.expm1(-dragRate*dt)/dragRate;
 function fall(position,velocity,dt,steps=1){let p=position.slice(),v=velocity.slice();const h=dt/steps,decay=Math.exp(-dragRate*h),gain=-Math.expm1(-dragRate*h)/dragRate,distance=(h-gain)/dragRate;for(let j=0;j<steps;j++){const length=Math.hypot(...p),a=p.map(n=>-C.HULL_FALL.g*n/length),next=v.map((n,i)=>n*decay+a[i]*gain);p=p.map((n,i)=>n+v[i]*gain+a[i]*distance);v=next;}return {position:p,velocity:v};}
 vm.runInContext(`
