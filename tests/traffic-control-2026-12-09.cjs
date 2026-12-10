@@ -456,20 +456,23 @@ test('D: the base estimate takes its MGLT from the deployed top speed, not accel
  const p=JSON.parse(JSON.stringify(design().profile)),saved=14963.202312613585;p.propulsion.conversionModelVersion=1;p.propulsion.ratedAccelMps2=saved;p.propulsion.accelerationLimitMps2=saved;for(const e of [...(p.propulsion.engines||[]),...(p.propulsion.cores||[])]){e.conversionModelVersion=1;for(const k of ['ratedThrustN','thrustN','ratedShaftN'])if(Number.isFinite(e[k]))e[k]/=2;}
  const q=C.reactorSupplyProfile(p,true);assert.equal(q.propulsion.conversionModelVersion,2);assert.ok(Math.abs(q.propulsion.ratedAccelMps2-2*saved)<=saved*1e-9,'a profile saved before reads at twice the acceleration: '+q.propulsion.ratedAccelMps2);assert.ok(Math.abs(C.propulsionTerminalSpeed(q)-518.0450609304161)<1e-6,'and at the same deployed top speed');
 });
-test('D: the rules of thumb that read an acceleration in G keep their scale from before the doubling (turn rate, agility, roles, craft speed and air rating)',()=>{
- /* physics and regression reviews 2026-12-09: these took the doubled G as it was — the turn rate rose by √2, agility went 0.51 -> 0.9, and a ship of 1,500 G or a single-seater of 2,000 G changed its role. Figures of main 269cebde (probes derived.cjs, limit.cjs) */
+test('D/a: the rules of thumb for turning, agility, roles and the air rating follow the thrust; the speed estimates keep their scale from before the doubling',()=>{
+ /* 2026-12-10 #97 a (user「推力に合わせて変える」): stage D held these at the G before the doubling (physics and regression reviews 2026-12-09);
+    the user's answer has the turn rate, agility, corner speed, the 高速 / 迎撃機 roles and the craft air rating read today's G. The speed
+    estimates (sublightMGLT, craftSpeed, the design screen's speed bar) stay on the old scale: the top speeds were kept (the resistance doubled). */
  const {S,profile:p}=design(),TS=C.THRUST_SCALE,near=(a,b,m)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*1e-9,`${m}: ${a} against ${b}`);
- near(p.agility,0.5086073332080301,'agility');assert.equal(p.turnRate,.015);assert.equal(S.cls.role,'砲戦');
- near(C.designTurnRate({},400,3000*TS),.11*Math.sqrt(1600/400),'a 400 m ship at twice 3,000 G turns as 3,000 G did');near(C.sublightMGLT(3000*TS),2.57*Math.pow(3000,.42),'the assumed MGLT');
+ near(p.agility,.9,'agility at 3,047 G (the cap; 0.509 when read at the G before the doubling)');assert.equal(p.turnRate,.015);assert.equal(S.cls.role,'砲戦');
+ near(C.designTurnRate({},400,1500*TS),.11*Math.sqrt(1500*TS/3000)*Math.sqrt(1600/400),'a 400 m ship at twice 1,500 G turns as 3,000 G');near(C.sublightMGLT(3000*TS),2.57*Math.pow(3000,.42),'the assumed MGLT keeps its scale');
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
- assert.match(core,/S\.accelG >= 3000\*THRUST_SCALE/);assert.match(core,/S\.accelG>=4000\*THRUST_SCALE/);assert.match(core,/2070\*Math\.pow\(G\/THRUST_SCALE/);assert.match(core,/Math\.max\(1,G\/THRUST_SCALE/);assert.match(app,/S\.accelG \/ C\.THRUST_SCALE/);assert.match(app,/Math\.max\(1,g\/C\.THRUST_SCALE/);
+ assert.doesNotMatch(core,/S\.accelG >= 3000\*THRUST_SCALE/);assert.doesNotMatch(core,/S\.accelG>=4000\*THRUST_SCALE/);assert.doesNotMatch(core,/Math\.max\(1,G\/THRUST_SCALE/);assert.doesNotMatch(core,/agility: clamp\(S\.accelG \/ THRUST_SCALE/);assert.doesNotMatch(app,/Math\.max\(1,g\/C\.THRUST_SCALE/);
+ assert.match(core,/2070\*Math\.pow\(G\/THRUST_SCALE/);assert.match(app,/S\.accelG \/ C\.THRUST_SCALE/);
 });
 
-test('D: a craft record saved before the doubling keeps the speed its G gave, a record saved after is marked, and the corner speed stays on the G before',()=>{
+test('D: a craft record saved before the doubling keeps the speed its G gave, a record saved after is marked; the corner speed follows the thrust (#97 a)',()=>{
  /* physics and high-effort reviews 2026-12-09 (second round): craftSpeed reads today's G, and a record with no blueprint and no power profile holds the G it was saved with and no mark — it read 0.79 of its speed (3,700 G: 2,070 -> 1,635 m/s). Figures of main 269cebde (probe oldcraft.cjs): 2,070, 2,360 and 3,088 m/s */
  const reg=(g,extra={})=>R.CRAFT[R.registerDesignCraft({name:'Old craft '+g+JSON.stringify(extra),dims:[12,9,3],craft:{role:'fighter',speed:2000,accelG:g,aa:1,strike:20,gun:20,armor:1,crew:1,...extra}})].speed;
  assert.equal(reg(3700),2070);assert.equal(reg(5441),2360);assert.equal(reg(12000),3088);assert.equal(reg(3700*C.THRUST_SCALE,{thrustScale:C.THRUST_SCALE}),2070,'a marked record is read on its own scale');
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(core,/accelG:Math\.round\(G\),thrustScale:THRUST_SCALE/,'a new snapshot carries the mark');{const old=C.cleanDesignCraft({name:'Old',dims:[12,9,3],craft:{role:'fighter',speed:2000,accelG:3700,aa:1,strike:20,gun:20,armor:1,crew:1}}),now=C.cleanDesignCraft({name:'Now',dims:[12,9,3],craft:{role:'fighter',speed:2000,accelG:7400,thrustScale:C.THRUST_SCALE,aa:1,strike:20,gun:20,armor:1,crew:1}});assert.equal(old.craft.accelG,3700);assert.equal(old.craft.thrustScale,undefined,'an old record is kept as it was saved');assert.equal(now.craft.accelG,7400);assert.equal(now.craft.thrustScale,C.THRUST_SCALE);assert.equal(old.craft.speed,now.craft.speed);assert.deepEqual(JSON.parse(JSON.stringify(C.cleanDesignCraft(now))),JSON.parse(JSON.stringify(now)),'read again it is the same');}
- near(C.cornerSpeed({p:{accel:16,turnRate:.24}}),16/C.THRUST_SCALE/.24,1e-12,'the corner speed');
+ near(C.cornerSpeed({p:{accel:16,turnRate:.24}}),16/.24,1e-12,'the corner speed reads today\'s acceleration (2026-12-10 #97 a)');
  {const only=C.cleanDesignCraft({name:'Loaded only',dims:[12,9,3],craft:{role:'fighter',speed:2000,speedLoaded:1800,accelLoaded:6000,thrustScale:C.THRUST_SCALE,aa:1,strike:20,gun:20,armor:1,crew:1}});assert.equal(only.craft.thrustScale,C.THRUST_SCALE,'a marked record with accelLoaded alone keeps its mark');assert.deepEqual(JSON.parse(JSON.stringify(C.cleanDesignCraft(only))),JSON.parse(JSON.stringify(only)));}
 });
