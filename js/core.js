@@ -5274,7 +5274,7 @@ function migratePropulsionDistribution(o){
  if(Array.isArray(o.groups))copy.groups=o.groups.map(g=>({...g,parts:g.parts?.filter(id=>!retired.has('p'+id))}));
  return copy;
 }
-function deserialize(o,internalOptions=null){
+function deserialize(o,internalOptions=null){let meshRetoken=null;
   // 2026-12-06 (user「読み込み時のエラーをなくす」): an entry of the parts list that is not an object (null, a number) stopped the whole load
   // (「Cannot read properties of null」); such an entry is dropped before anything reads it.
   if(o&&typeof o==='object'&&Object.hasOwn(o,'_consolidated')){o={...o};delete o._consolidated;}/* the load note is made here, never read from the file (save-format review 2026-12-06: it reached the page as text) */if(Array.isArray(o?.parts)&&o.parts.some(p=>!p||typeof p!=='object'))o={...o,parts:o.parts.filter(p=>p&&typeof p==='object')};
@@ -5332,7 +5332,7 @@ function deserialize(o,internalOptions=null){
     if(Array.isArray(q.stripes)&&q.stripes.length<=8&&q.stripes.every(a=>Array.isArray(a)&&a.length===2&&a.every(Number.isFinite)&&a[0]>=0&&a[1]<=1&&a[0]<a[1]))p.stripes=q.stripes.map(a=>a.slice());
     if((p.bands||p.arcBands||p.stripes)&&/^#[0-9a-f]{6}$/i.test(q.bandPaint))p.bandPaint=q.bandPaint;
     // Editable meshes: cleaned on load; an unusable mesh falls back to a box of the same size.
-    if(p.form==='mesh'){const r=normalizeStructMesh(q.mesh);if(r.mesh){p.mesh=r.mesh;if(q.imported===true)p.imported=true;}else{p.form='box';s.meshRepairs=(s.meshRepairs||0)+1;}}
+    if(p.form==='mesh'){const r=normalizeStructMesh(q.mesh);if(r.mesh){p.mesh=r.mesh;if(q.imported===true)p.imported=true;/* 2026-12-10: the faces changed on reading (repeated faces dropped): its surface records are carried over below */if(s.surfaces&&q.mesh&&(r.mesh.v.length!==q.mesh.v?.length||JSON.stringify(r.mesh.f)!==JSON.stringify(q.mesh.f)))(meshRetoken||(meshRetoken=[])).push([p,q.mesh]);}else{p.form='box';s.meshRepairs=(s.meshRepairs||0)+1;}}
     /* 2026-11-22 a hull structure's baked shape (bakeStructure): checked as a free mesh; a broken one is refused */if(q.bakedMesh!=null){if(p.k!=='struct'||p.form!=='hull')throw new Error('焼き込んだ形は船体構造物だけが持てます');const r=normalizeStructMesh(q.bakedMesh,{primitive:true});if(!r.mesh)throw new Error('船体構造物の焼き込んだ形が不正です');p.bakedMesh=r.mesh;if(q.bakedSections!=null){if(!Array.isArray(q.bakedSections)||q.bakedSections.length>4096||!q.bakedSections.every(r=>Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)&&r[1]>=0&&r[0]>=-1&&r[0]<=2))throw new Error('船体構造物の焼き込んだ断面が不正です');p.bakedSections=q.bakedSections.map(r=>r.slice());}}else{delete p.bakedMesh;delete p.bakedSections;}
     if(p.k==='thruster')normalizeThruster(p);/* 2026-12-08 #81: one height, a plain box */
     if(isShapePart(p)&&q.wing&&p.k!=='thruster'){const w=normalizeWing(q.wing);if(w)p.wing=w;}if(isAeroPart(p)){if(p.k==='wing'&&(q.wingTipSide===1||q.wingTipSide===-1))p.wingTipSide=q.wingTipSide;for(const k of ['panelFrame','panelRib','panelFold','panelKnee','panelSparX'])if(Number.isFinite(q[k]))p[k]=q[k];if(['radial','spar','none'].includes(q.panelBracing))p.panelBracing=q.panelBracing;normalizeAeroPart(p);}if((p.k==='sensor'||p.k==='scanner')&&Object.hasOwn(SENSOR_BANDS,q.band)&&q.band!=='multi')p.band=q.band;
@@ -5363,6 +5363,14 @@ function deserialize(o,internalOptions=null){
   s.fits=s.fits.filter(f=>!dropped.has(f.id));for(const f of s.fits){delete f.legacyWindow;if(dropped.has(f.tw))delete f.tw;}
   if(o.groups!=null){const g=normalizeGroups(o.groups,s);if(g.groups.length){s.groups=g.groups;s.nextId=Math.max(s.nextId,g.nextId);}}
   surfaceArmorOnly(s);
+  /* 2026-12-10 (extra review of the repeated-faces fix): a surface record's id ends in a token made from its host's faces (surfaceTopology). A mesh whose faces changed
+     on reading has a new token, so the armour the user set on its faces would be read as lost (surface-orphan) though nothing was edited: the ids follow the host.
+     Done before the old armour plates are turned into structures (they write records under the new token). A host that already has a record under the new id is left alone. */
+  if(meshRetoken&&s.surfaces)for(const [p,saved] of meshRetoken){let was,now;try{was=surfaceTopology(s,{...p,mesh:saved});now=surfaceTopology(s,p);}catch{continue;}if(was===now)continue;
+   const head=new RegExp('^(p'+p.id+':[a-z]+:\\d+:)'+was+'(/.*)?$'),move=v=>{if(typeof v!=='string')return v;const m=head.exec(v);return m?m[1]+now+(m[2]||''):v;},ids=new Set((s.surfaces.patches||[]).map(x=>x.id));
+   if((s.surfaces.patches||[]).some(x=>move(x.id)!==x.id&&ids.has(move(x.id))))continue;
+   for(const x of s.surfaces.patches||[])x.id=move(x.id);for(const g of s.surfaces.partitions||[]){g.baseId=move(g.baseId);for(const l of g.leaves||[])l.id=move(l.id);}
+   for(const a of [...s.parts,...s.fits])if(a.surfacePatch)a.surfacePatch=move(a.surfacePatch);}
   if(Number.isSafeInteger(o.nextId)&&o.nextId>0)s.nextId=Math.max(s.nextId,o.nextId);
   for(const h of s.hatches){const q=o.hatches?.find(q=>q.id===h.id),owner=s.parts.find(p=>p.id===q?.hullOwner&&isHullStructure(p));if(owner&&Number.isInteger(q.hullHatch)&&owner.hullData.hatches.some(a=>a.id===q.hullHatch)){h.hullOwner=owner.id;h.hullHatch=q.hullHatch;}}
   for(const p of s.parts.filter(isHullStructure))syncHullStructure(s,p,false);
@@ -20277,6 +20285,7 @@ function normalizePlacementMetadata(value,part){
  if(out.rigidPose!=null){if(!out.rigidPose||typeof out.rigidPose!=='object'||Array.isArray(out.rigidPose))throw new Error('通常取付の姿勢が不正です');for(const key of ['offset','forward','up','direction'])if((key!=='direction'||out.rigidPose[key]!=null)&&(!Array.isArray(out.rigidPose[key])||out.rigidPose[key].length!==3||!out.rigidPose[key].every(Number.isFinite)||key!=='offset'&&len(out.rigidPose[key])<1e-8))throw new Error('通常取付の姿勢が不正です');}
  if(out.materializedGeometry){const checked=normalizeStructMesh(out.materializedGeometry);if(!checked.mesh)throw new Error('保持する実形状が不正です');out.materializedGeometry=checked.mesh;}
  // A fitted shape stored by an unreleased stage B build is ignored: structures are no longer fitted (2026-11-13).
+ /* 2026-12-10: the saved request holds its own copy of the mesh; it is read as the part's is (normalizeStructMesh: a face written twice is one face) on every load, marked or not (regression review), else a mesh made from a hull form kept its geometry-open mark for ever and an unmarked one kept the repeats in its request */if(out.requestedGeometry&&typeof out.requestedGeometry==='object'){const g=out.requestedGeometry;if(g.form==='mesh'&&g.mesh){const n=normalizeStructMesh(g.mesh).mesh;if(n)g.mesh=n;}/* a hull form's baked shape is read as the part's is (primitive) */else if(g.form==='hull'&&g.bakedMesh){const n=normalizeStructMesh(g.bakedMesh,{primitive:true}).mesh;if(n)g.bakedMesh=n;}}
  delete out.fittedGeometry;/* stage B (contact only): a structure's saved contact-type repair state is obsolete; its contact is judged on every load */if((out.repairRequired||out.validationFailed)&&part&&placementCapability(part).kind!=='structure'&&placementCapability(part).space==='exterior'&&!out.newPlacement&&(PLACEMENT_CONTACT_CODES.has(out.repairReason)||out.repairReason==='parent-required')){/* audit 2026-11-14: exterior equipment too; its contact (with any body) is judged on every load */for(const key of ['repairRequired','repairReason','validationFailed','validationSourceKey'])delete out[key];}if((out.repairRequired||out.validationFailed)&&part&&placementCapability(part).kind==='structure'&&!out.newPlacement&&(PLACEMENT_CONTACT_CODES.has(out.repairReason)||['contact-shape','contact-fit','parent-cycle','parent-self','parent-required','parent-stale'].includes(out.repairReason)||['minimum-thickness','geometry-open','geometry-invalid','geometry-complex','geometry-volume'].includes(out.repairReason)&&(()=>{try{/* both the part and its saved request must pass (regression review 2026-11-14: a mesh part reaches here once before its mesh is attached) */if(part.form==='mesh'&&!part.mesh)return false;const req=out.requestedGeometry;return placementValidateSolid(placementShape(part)).ok&&(!req||placementValidateSolid(req).ok);}catch(e){return false;}})())){/* failures of the old contact fit (no fitting any more) are obsolete too, including a fitted result that was not closed (user report 2026-11-14: a closed mesh stayed red as 'geometry-open'); a requested solid that itself fails validation keeps its repair state */for(const key of ['repairRequired','repairReason','validationFailed','validationSourceKey'])delete out[key];}
  if(out.fitRemovalHashes!=null&&(typeof out.fitRemovalHashes!=='object'||Array.isArray(out.fitRemovalHashes)||!Object.values(out.fitRemovalHashes).every(v=>typeof v==='string')))delete out.fitRemovalHashes;
  if(out.anchorDimensions&&out.anchorDimensions.some(v=>v<=0))throw new Error('親寸法の基準値が不正です');
@@ -22478,8 +22487,13 @@ function normalizeStructMesh(m,opt={}){
  const raw=m.v.map(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)?p.map(x=>{x=clamp(x,-1,1);const half=Math.round(x*2)/2;return opt.primitive&&Math.abs(x-half)<1e-7?half:x;}):null);
  // Keep legacy triangle precision, while polygon edits retain their affine planes.
  const precision=opt.primitive||m.f.some(f=>Array.isArray(f)&&f.length>3)?1e10:1e5,key=p=>p.map(x=>Math.round(x*precision)).join(','),index=new Map(),v=[],remap=raw.map(p=>{if(!p)return -1;const k=key(p);let i=index.get(k);if(i==null){i=v.length;index.set(k,i);v.push(p.map(x=>Math.round(x*precision)/precision));}return i;});
- let f=[],dropped=0;const sources=[];for(const [fi,t] of m.f.entries()){if(!Array.isArray(t)||t.length<3||t.length>STRUCT_MESH_LIMITS.verts||!t.every(i=>Number.isInteger(i)&&i>=0&&i<raw.length)){dropped++;continue;}const q=t.map(i=>remap[i]);if(q.some(i=>i<0)||new Set(q).size!==q.length){dropped++;continue;}if(len(meshFaceNormal(v,q))<1e-10||!meshFaceTriangles({v},q).length){dropped++;continue;}sources.push(fi);f.push(q);}
- if(dropped)issues.push(`不正・面積ゼロの面 ${dropped} 枚を除きました`);
+ let f=[],dropped=0,repeated=0;const sources=[],seenFaces=new Map(),cellSet=new Set(Array.isArray(m.cellFaces)?m.cellFaces:[]);for(const [fi,t] of m.f.entries()){if(!Array.isArray(t)||t.length<3||t.length>STRUCT_MESH_LIMITS.verts||!t.every(i=>Number.isInteger(i)&&i>=0&&i<raw.length)){dropped++;continue;}const q=t.map(i=>remap[i]);if(q.some(i=>i<0)||new Set(q).size!==q.length){dropped++;continue;}if(len(meshFaceNormal(v,q))<1e-10||!meshFaceTriangles({v},q).length){dropped++;continue;}
+  /* 2026-12-10 (user「構造物の接触判定のバグが再発」, the 金剛型 design): a face written twice — the same corners in the same order round — is one face. The saved baked shape of a hull-form
+     structure (1,379 faces, 90 of them repeats) and the meshes made from it for vertex editing (88 to 92 repeats on the flat deck) held such faces; which operation wrote
+     them is not identified (the plain hull's triangles have none). Every edge of a repeat was used twice the same way, so the solid was judged open (geometry-open) and
+     the structure was shown not grounded while it stood in the hull. Its volume counted those faces twice, too. */
+  {const at=q.indexOf(Math.min(...q)),cycle=q.slice(at).concat(q.slice(0,at)).join(',');if(seenFaces.has(cycle)){/* a solar-cell mark on the copy moves to the face that stays */const k=seenFaces.get(cycle);if(cellSet.has(fi)&&!cellSet.has(sources[k]))sources[k]=fi;repeated++;continue;}seenFaces.set(cycle,f.length);}sources.push(fi);f.push(q);}
+ if(dropped)issues.push(`不正・面積ゼロの面 ${dropped} 枚を除きました`);if(repeated)issues.push(`同じ面の重複 ${repeated} 枚を除きました`);
  if(f.length<4)return {mesh:null,issues:issues.concat('閉じた立体になる面がありません')};
  const used=new Set(f.flat());if(used.size<v.length){const map=new Map();const nv=[];v.forEach((p,i)=>{if(used.has(i)){map.set(i,nv.length);nv.push(p);}});f=f.map(t=>t.map(i=>map.get(i)));v.length=0;v.push(...nv);}
  if(meshLocalVolume(v,f)<0){f=f.map(t=>[t[0],...t.slice(1).reverse()]);issues.push('面の向きを外向きにそろえました');}
@@ -22681,8 +22695,13 @@ function meshExtrudeFace(p,fi,dist){
  const out={v,f,...meshCellSelection(m,sources)};const err=meshEditCheck(out,added);return err?{error:err}:{mesh:out};
 }
 // Inspection of mesh structures: open shells give approximate volume.
+// 2026-12-10 (the 金剛型 design): a mesh whose faces meet at a corner lying on another face's edge (the hull builder leaves such corners where a sliver of
+// no area was dropped) has edges without a partner by their numbers, yet it encloses its solid: the placement's own check (placementConformingSolid,
+// which splits those edges at the corners) passes it. The warning follows that check, so the two do not disagree. Kept per mesh object.
+const MESH_SOLID_CLOSED=new WeakMap();
+function meshClosedAsSolid(p){const m=p.mesh,key=JSON.stringify([p.s,p.taper||0]),hit=MESH_SOLID_CLOSED.get(m);/* the answer is kept per mesh and size: the tolerance of the check has an absolute floor */if(hit&&hit.key===key)return hit.ok;let ok=false;try{ok=!!placementConformingSolid(placementTriangles(placementShape(p))).ok;}catch(e){ok=false;}MESH_SOLID_CLOSED.set(m,{key,ok});return ok;}
 function meshStructIssues(ship){
- const out=[];for(const p of ship.parts){if(!isShapePart(p)||p.form!=='mesh'||!p.mesh)continue;const t=meshTopology(p.mesh.f);if(!t.closed)out.push({lv:'warn',code:'mesh-open',partId:p.id,text:`自由多面体 #${p.id} は閉じていません（開いた辺 ${t.open} 本）。容積・質量は近似値です。`});}
+ const out=[];for(const p of ship.parts){if(!isShapePart(p)||p.form!=='mesh'||!p.mesh)continue;const t=meshTopology(p.mesh.f);if(!t.closed&&!meshClosedAsSolid(p))out.push({lv:'warn',code:'mesh-open',partId:p.id,text:`自由多面体 #${p.id} は閉じていません（開いた辺 ${t.open} 本）。容積・質量は近似値です。`});}
  return out;
 }
 // ---------- PLAN-010: external 3D shapes as editable structural geometry ----------
