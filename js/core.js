@@ -298,7 +298,7 @@ function costModelSignature(){return costSignature({model:COST_MODEL,reactorGrad
 // BEGIN GENERATED CRAFT PRICES — scripts/update-craft-costs.cjs
 const CRAFT_PRICE_CATALOG={
  "modelVersion": 25,
- "modelSignature": "1di9pia",
+ "modelSignature": "i01yoa",
  "entries": {}
 };
 // END GENERATED CRAFT PRICES
@@ -2692,9 +2692,9 @@ addComp('firecontrol','制御システム区画','cube',0.76+0.60,[192,118,113],
 // equipment of its own: no mass, price, crew or room taken (it is not among allOccupied, so parts may stand in it) and no battle module. The
 // inside of the ship it covers is one zone of its kind, exactly as a structure filled with that zone (structureZoneFill, structureZoneLeaves):
 // it decides over the partition, and the parts placed in it rank as in a zone of that kind.
-const ZONE_BOX_PARTS=Object.freeze({zoneCrew:'crew',zoneHangar:'hangar',zoneStorage:'storage',zoneEmpty:'empty'});
+const ZONE_BOX_PARTS=Object.freeze({zoneCrew:'crew',zoneHangar:'hangar',zoneStorage:'storage'})/* 2026-12-10 the empty-zone box is withdrawn (user「空き区画の箱はいらない。機能的に必要ないはずだ」): a saved one is dropped on load (deserialize, retiredZoneBoxes) */;
 function zoneBoxKind(p){return p&&Object.hasOwn(ZONE_BOX_PARTS,p.k)?ZONE_BOX_PARTS[p.k]:null;}
-const ZONE_BOX_LOOK=Object.freeze({crew:['乗員区画',[120,170,230]],hangar:['格納区画',[240,190,90]],storage:['貯蔵区画',[150,200,130]],empty:['空き区画',[165,170,178]]})/* the names and colours of ZONE_KINDS (defined further down) */;
+const ZONE_BOX_LOOK=Object.freeze({crew:['乗員区画',[120,170,230]],hangar:['格納区画',[240,190,90]],storage:['貯蔵区画',[150,200,130]]})/* the names and colours of ZONE_KINDS (defined further down) */;
 for(const [k,z] of Object.entries(ZONE_BOX_PARTS)){const kind={name:ZONE_BOX_LOOK[z][0],color:ZONE_BOX_LOOK[z][1]};addComp(k,kind.name+'（箱）','cube',0,kind.color,'support',`区画割の${kind.name}と同じ働きをする箱。置いた範囲のうち船内の部分が、1 つの${kind.name}になります（区画割より優先）。中に置いた部品の扱いや中身の規則は、区画割の${kind.name}と同じです。箱そのものには質量・費用・乗員・占有がありません。`,{hp:0,crew:0,cost:0,min:2,max:3000,def:24});}
 addComp('automation','自動化装置','cube',0.6,[146,182,206],'command','艦の運用の一部を機械に任せる装置。容積 20 m³ ごとに乗員 1 名分を代わりに受け持ちますが、1 名分あたり 5×10¹⁹ W を常に使い、高価です（乗員の 95% まで）。戦闘で装置が壊れたり、炉の出力が落ちたり、イオン砲を受けたりすると受け持ち分が抜け、人と装置を合わせた乗員の充足率が 35% を割ると操艦不能になります。',{def:40,crew:.05,cost:20,hp:.5});
 // v21 Craft parts: the cockpit (its seats are the crew), an astromech socket, a droid brain and troop seats.
@@ -2902,7 +2902,7 @@ function migrateHypermatterTanks(o){
 // The old external radiator box ('hdisx') has no rule here on purpose: it used to become a thermal wing on load
 // (migrateExternalDissipators, which now never sees one); the user decided 2026-12-06「外付け放射箱は変わっていいからそのままで」, so it
 // becomes a stand-in like any other kind this version does not know (regression review).
-const LOAD_RULE_KINDS=new Set(['vehicle','battery','habitat','repulsor','landingGear','scanner']);
+const LOAD_RULE_KINDS=new Set(['vehicle','battery','habitat','repulsor','landingGear','scanner','zoneEmpty'/* 2026-12-10 dropped with a notice (deserialize, retiredZoneBoxes): it had no function */]);
 // Save-format review 2026-12-06: a part of an unknown kind used to be dropped without being looked at, so whatever else it held
 // could not stop the load. As a stand-in it is checked like any part; it therefore keeps only what a stand-in means (id, place,
 // box, name) and its placement record only if that record is valid for a stand-in. One whose id is not a usable id (not a positive
@@ -2919,6 +2919,12 @@ function migrateUnknownParts(o){
   if(p.placement!=null){const g=p.placement?.requestedGeometry,record=g&&typeof g==='object'&&g.k===p.k?{...p.placement,requestedGeometry:obsoleteStandIn(g,'')}:p.placement;try{normalizePlacementMetadata(record,q);q.placement=record;}catch(e){/* a record a stand-in cannot carry is left behind; the part stays where it is */}}
   parts.push(q);kept++;}
  const counts={...(o._consolidated||{})};if(kept)counts.unknown=kept;if(dropped)counts.unknownDropped=dropped;return {...o,parts,_consolidated:counts};
+}
+// 2026-12-10 the withdrawn empty-zone box in a pasted clipboard: dropped and counted for the paste's notice (a load drops it in
+// v3Deserialize and counts it as retiredZoneBoxes). It is a load-rule kind, so migrateUnknownParts leaves it to this.
+function migrateRetiredZoneBoxes(o){
+ if(!o||!Array.isArray(o.parts)||!o.parts.some(p=>p?.k==='zoneEmpty'))return o;
+ const n=o.parts.filter(p=>p?.k==='zoneEmpty').length;return {...o,parts:o.parts.filter(p=>p?.k!=='zoneEmpty'),_consolidated:{...(o._consolidated||{}),zoneEmpty:n}};
 }
 function migrateRetiredRepulsorlift(o){
  if(!o||!Array.isArray(o.parts)||!o.parts.some(p=>p?.k==='repulsor'||p?.k==='landingGear'))return o;
@@ -3673,6 +3679,7 @@ function v3Deserialize(o){
   const ident=x=>{if(!Number.isInteger(x)||x<=0||ids.has(x))throw new Error('部品IDが不正または重複しています');ids.add(x);mx=Math.max(mx,x);return x;};
   // v19 quarters and troop rooms are retired: the crew and troops live in the free volume.
   const retired=o.parts.filter(p=>RETIRED_PARTS.has(p?.k)).length;if(retired)s.retiredRooms=retired;
+  const emptyBoxes=o.parts.filter(p=>p?.k==='zoneEmpty').length;if(emptyBoxes){s.retiredZoneBoxes=emptyBoxes;o={...o,parts:o.parts.filter(p=>p?.k!=='zoneEmpty')};}/* 2026-12-10 the empty-zone box (#105) is withdrawn: it did nothing a partition's empty zone does not */
   const habitats=o.parts.filter(p=>p?.k==='habitat'&&!p.surfacePatch).length;if(habitats){s.retiredHabitats=habitats;o={...o,parts:o.parts.filter(p=>!(p?.k==='habitat'&&!p.surfacePatch))};}/* 2026-11-21: placed habitation compartments are retired (see PARTS.habitat) */
   // v20 vehicle bays become storage hangars: ground vehicles share the hangars with the aircraft.
   const vehicleBays=o.parts.filter(p=>p?.k==='vehicle').length;if(vehicleBays)s.vehicleBays=vehicleBays;
@@ -24707,7 +24714,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
   loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, POINT_DEFENSE_ROLES_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, migrateLegacyConcussionVLS,
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, cannotComeAbout, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
   THRUSTER, STOWED_STOP_SHARE, builtInAttitudeW, turnKOf, normalizeThruster, thrusterVolume, thrusterFaceTriangles, sinkRestingThrusters, thrusterTotals, pruneZoneContents, STORE_USABLE, CREW_SUPPLY, CREW_SUPPLY_KG_DAY, CREW_SUPPLY_M3_DAY, SPARE_ROUND, STORE_KINDS, STORE_KEYS, normalizeZoneContents, storageZoneIds, zoneContents, zoneSetContents, storeTotals,
-  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, MOTION_RESISTANCE_VERSION, THRUST_SCALE, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, shieldStowState, stowedDriveState, stowedOrderThrottle, stowedBillAccel, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, TRAFFIC_CONTROL, jumpExclusionSources, jumpExclusionGravity, inJumpExclusion, jumpExclusionRadius, jumpExclusionRings, controlledSpeedAt, controlledSpeedPlan, arrivalSpeed, stowedUsableAccel, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
+  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, migrateRetiredZoneBoxes, MOTION_RESISTANCE_VERSION, THRUST_SCALE, SHIELD_STOW, shieldStowed, shieldStowMode, shieldStowUpdate, shieldStowState, stowedDriveState, stowedOrderThrottle, stowedBillAccel, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, TRAFFIC_CONTROL, jumpExclusionSources, jumpExclusionGravity, inJumpExclusion, jumpExclusionRadius, jumpExclusionRings, controlledSpeedAt, controlledSpeedPlan, arrivalSpeed, stowedUsableAccel, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,

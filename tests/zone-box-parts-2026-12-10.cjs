@@ -13,7 +13,7 @@ const design=(parts,zones)=>{const s=C.newShip({L:400,W:200,H:200,assembly:true}
 const zoneOf=(d,host)=>C.zoneReport(d).zones.find(z=>z.structure===host);
 
 test('the four zone kinds are box parts in the list, with no mass, price or crew of their own',()=>{
- assert.deepEqual(Object.entries(C.ZONE_BOX_PARTS),[['zoneCrew','crew'],['zoneHangar','hangar'],['zoneStorage','storage'],['zoneEmpty','empty']]);
+ assert.deepEqual(Object.entries(C.ZONE_BOX_PARTS),[['zoneCrew','crew'],['zoneHangar','hangar'],['zoneStorage','storage']]/* 2026-12-10 (expectation changed) the empty-zone box is withdrawn, user「空き区画の箱はいらない。機能的に必要ないはずだ」 */);
  for(const [k,kind] of Object.entries(C.ZONE_BOX_PARTS)){const d=C.PARTS[k];
   assert.equal(d.name,C.ZONE_KINDS[kind].name+'（箱）');assert.equal(d.shape,'cube');assert.equal(d.group,'support','offered with the interior parts');assert.ok(!d.catalogHidden);
   assert.equal(d.dens,0);assert.equal(d.cost,0);assert.equal(d.crew,0);assert.deepEqual(d.col,C.ZONE_KINDS[kind].color,'drawn in its zone colour');
@@ -70,4 +70,18 @@ test('storage and hangar zone boxes count as a structure filled with that zone (
   for(const f of ['cargoCapacity','crewCapacity','crew'])assert.equal(A[f],B[f],`${k}: ${f}`);
   for(const z of ['storage','hangar','crew'])near(A.zones.total[z],B.zones.total[z],1e-6*24000,`${k}: the ${z} zone volume`);
  }
+});
+
+test('the empty-zone box is withdrawn: not in the list, and a saved one is dropped on load with a notice (user 2026-12-10)',()=>{
+ assert.equal(C.PARTS.zoneEmpty,undefined,'not in the list');assert.equal(C.zoneBoxKind({k:'zoneEmpty'}),null);
+ const d=design([hull()]),j=JSON.parse(JSON.stringify(C.serialize(d)));j.parts.push({id:2,k:'zoneEmpty',c:[60,50,0],d:40,room:[40,30,20]});
+ const again=C.deserialize(j);assert.equal(again.parts.some(p=>p.k==='zoneEmpty'),false,'dropped');assert.equal(again.retiredZoneBoxes,1,'counted for the notice');
+ near(C.zoneReport(again).total.empty,C.zoneReport(d).total.empty,1e-9,'the zones as without it');
+});
+
+test('a pasted clipboard drops the withdrawn empty-zone box and counts it for the paste notice (regression review 2026-12-10)',()=>{
+ const clip={parts:[{id:5,k:'zoneEmpty',c:[0,0,0],d:10,room:[10,10,10]},{id:6,k:'zoneCrew',c:[20,0,0],d:10,room:[10,10,10]}],fits:[],links:[]};
+ const m=C.migrateUnknownParts(C.migrateRetiredZoneBoxes(clip));
+ assert.equal(m.parts.length,1);assert.equal(m.parts[0].k,'zoneCrew','the crew box is kept as it is');assert.equal(m._consolidated.zoneEmpty,1);assert.equal(m._consolidated.unknown,undefined,'not turned into a stand-in');
+ assert.equal(C.migrateRetiredZoneBoxes({parts:[clip.parts[1]]}).parts.length,1,'a clipboard without one is left as it is');
 });
