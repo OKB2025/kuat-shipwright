@@ -21,15 +21,15 @@ test('the wake resistance of the reference ship is the spec\'s: half its 0.10 G 
  for(const bad of [0,-1,NaN,Infinity])assert.equal(C.wakeResistanceAccel(bad,1e5),0);
 });
 test('the resistance follows the shield: the wake when stowed, k(M) v when deployed',()=>{
- const M=1.18e10,k=C.motionResistanceRate(M);near(k,.0583*C.THRUST_SCALE/* 2026-12-09 #97 D (expectation changed): the deployed resistance takes THRUST_SCALE with the thrust */,2e-3,'the Venator basis');
+ const M=1.18e10,k=C.motionResistanceRate(M);near(k,.0583*C.THRUST_SCALE*C.MOTION_RESISTANCE.deployedK/* 2026-12-10 #102 (expectation changed): and deployedK (3) on top of it */ /* 2026-12-09 #97 D (expectation changed): the deployed resistance takes THRUST_SCALE with the thrust */,2e-3,'the Venator basis');
  near(C.motionResistanceAccel(M,300,false),k*300);near(C.motionResistanceAccel(M,300,true),C.wakeResistanceAccel(M,300));
  assert.ok(C.motionResistanceAccel(M,300,true)<C.motionResistanceAccel(M,300,false)/1000,'stowed is far weaker at battle speeds');
 });
 test('the speed a thrust settles at, and the time to coast down',()=>{
- const M=1.18e10,k=C.motionResistanceRate(M),a=2*G;near(C.motionEquilibriumSpeed(M,a,false),a/k);assert.ok(Math.abs(C.motionEquilibriumSpeed(M,a,false)-340/C.THRUST_SCALE)<10/C.THRUST_SCALE,'about 170 m/s')/* 2026-12-09 #97 D (expectation changed): the same 2 G against twice the resistance settles at half the speed (340 m/s before); a ship's own thrust is doubled too, so its top speed stays */;
+ const M=1.18e10,k=C.motionResistanceRate(M),a=2*G;near(C.motionEquilibriumSpeed(M,a,false),a/k);assert.ok(Math.abs(C.motionEquilibriumSpeed(M,a,false)-340/(C.THRUST_SCALE*C.MOTION_RESISTANCE.deployedK))<10/(C.THRUST_SCALE*C.MOTION_RESISTANCE.deployedK),'about 340 / (THRUST_SCALE × deployedK) m/s (2026-12-10 #102 (expectation changed): 18.5 m/s; was 340 / 2)')/* 2026-12-09 #97 D (expectation changed): the same 2 G against twice the resistance settles at half the speed (340 m/s before); a ship's own thrust is doubled too, so its top speed stays */;
  {const c=299792458;for(const a of [.10*G,2*G,1500*G]){const v=C.motionEquilibriumSpeed(M0,a,true);assert.ok(v>0&&v<c,`a thrust of ${a} settles below c: ${v}`);near(C.wakeResistanceAccel(M0,v),a,1e-6,'thrust equals resistance there');}assert.ok(C.motionEquilibriumSpeed(M0,2*G,true)>C.motionEquilibriumSpeed(M0,.10*G,true));}
  const v=C.motionEquilibriumSpeed(M0,.05*G,true);near(v,1e5,1e-6);near(C.wakeResistanceAccel(M0,v),.05*G,1e-9,'thrust equals resistance there');near(C.motionEquilibriumSpeed(M0,.001*G,true),1e5/99,1e-9,'below 30 km/s the closed form');
- near(C.motionCoastSeconds(M0,1e5,1e3,true)/86400,6.6036,1e-4,'about 6.6 days stowed');{const c=299792458,wv=w=>w/Math.sqrt(1+w*w/(c*c));let w=C.lorentzGamma(.5*c)*.5*c,t=0;while(wv(w)>.1*c){w-=C.wakeResistanceByMomentum(M0,w)*50;t+=50;}near(t,C.motionCoastSeconds(M0,.5*c,.1*c,true),1e-4,'from half the speed of light, against the momentum integrated');}near(C.motionCoastSeconds(M,1e5,1e3,false),Math.log(100)/k);assert.ok(Math.abs(C.motionCoastSeconds(M,1e5,1e3,false)-79/C.THRUST_SCALE)<1)/* 2026-12-09 #97 D (expectation changed): twice the deployed resistance, half the coast-down time (79 s before) */;
+ near(C.motionCoastSeconds(M0,1e5,1e3,true)/86400,6.6036,1e-4,'about 6.6 days stowed');{const c=299792458,wv=w=>w/Math.sqrt(1+w*w/(c*c));let w=C.lorentzGamma(.5*c)*.5*c,t=0;while(wv(w)>.1*c){w-=C.wakeResistanceByMomentum(M0,w)*50;t+=50;}near(t,C.motionCoastSeconds(M0,.5*c,.1*c,true),1e-4,'from half the speed of light, against the momentum integrated');}near(C.motionCoastSeconds(M,1e5,1e3,false),Math.log(100)/k);assert.ok(Math.abs(C.motionCoastSeconds(M,1e5,1e3,false)-79/(C.THRUST_SCALE*C.MOTION_RESISTANCE.deployedK))<1)/* 2026-12-10 #102 (expectation changed): and deployedK, 4.3 s *//* 2026-12-09 #97 D (expectation changed): twice the deployed resistance, half the coast-down time (79 s before) */;
  // the closed form against a numerical integration of dv/dt = -a_wake
  let u=1e5,t=0;const dt=5;while(u>5e4){u-=C.wakeResistanceAccel(M0,u)*dt;t+=dt;}near(t,C.motionCoastSeconds(M0,1e5,5e4,true),1e-3,'integrated');
  assert.equal(C.motionCoastSeconds(M0,1e3,1e5,true),0);
@@ -62,7 +62,11 @@ test('the design figures carry the cruise: the farthest-going speed, the thrust 
  assert.deepEqual(Object.keys(S.fuelPresets).sort(),Object.keys(C.HEAT_PRESETS).sort(),'the cruise is no new preset');
 });
 test('a tank short of one hour at full power is warned of, and the design is still a design',()=>{
- const {S}=design(),warn=S.warnings.find(x=>x.code==='full-power-fuel');assert.ok(S.fullPowerSeconds>0);assert.equal(!!warn,S.fullPowerSeconds<C.WAKE_RESISTANCE.fullPowerHours*3600);assert.ok(warn,'this ship\'s tanks hold minutes');
+ /* 2026-12-10 #102 (expectation changed): the 12-10 test ship's one tank lasts 4,083 s at full power, over the hour, so it has no warning; the warning is looked at on the same ship with
+    its tank at 0.75 of its diameter and length (0.42 of its volume, about half an hour) */
+ {const {S}=design();assert.ok(S.fullPowerSeconds>3600&&!S.warnings.some(x=>x.code==='full-power-fuel'),'the test ship as saved: over an hour, no warning: '+S.fullPowerSeconds);}
+ const small=require('./helpers/user-dreadnought.cjs').ship(C);for(const p of small.parts)if(p.k==='fuel'){p.d*=.75;p.length*=.75;}
+ const S=C.computeStats(small),warn=S.warnings.find(x=>x.code==='full-power-fuel');assert.ok(S.fullPowerSeconds>0);assert.equal(!!warn,S.fullPowerSeconds<C.WAKE_RESISTANCE.fullPowerHours*3600);assert.ok(warn,'the smaller tank holds minutes: '+S.fullPowerSeconds);
  assert.equal(warn.lv,'warn');assert.match(warn.text,/全力運転 1 時間/);assert.deepEqual(JSON.parse(JSON.stringify(warn.targets)),[{tab:'mod',group:C.PARTS.fuel.group,part:'fuel'}],'the list opens the tank (regression review 2026-12-06)');
  assert.ok(!S.warnings.some(x=>/^cruise-/.test(x.code||'')),'the 7-day cruise warnings are gone');assert.equal(C.wakeCruiseFuel,undefined);
  assert.ok(Number.isFinite(S.mass)&&S.mass>0&&S.cost>0);

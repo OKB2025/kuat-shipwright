@@ -23,9 +23,16 @@ function arrive(known){
  const o=R.arrivalOptions(w,g.id,home);R.setArrival(w,g.id,{stop:70000});g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);
  return {w,u,e,g,o,t:u.pos[0]*dir[0]+u.pos[2]*dir[2],heat:C.heatOf(u)};
 }
-test('a known convoy whose estimate is right bounds the stop and causes no emergency stop (unchanged)',()=>{
+test('a known convoy whose estimate is right bounds the stop and causes no emergency stop; the ship comes to rest at the stop, short of it',()=>{
  const r=arrive(2e6);assert.ok(Math.abs(r.o.min-(2e6+R.HYPER_SPACE.shortOf))<1,'the stop is bounded short of where the side holds it: '+r.o.min);
- assert.ok(Math.abs(r.t-(2e6+R.HYPER_SPACE.shortOf))<2000,'stops short of it: '+r.t);assert.equal(r.u.emergencyStop,undefined);assert.equal(r.g.emergencyStop,undefined);assert.ok(r.heat.qJ<r.heat.capacityJ*.5);
+ /* 2026-12-10 #102 (expectation changed): the ship comes out where the enemy is (and found) at the controlled speed, deployed, short of its
+    stop by the way the shield's resistance takes (physics review FAIL 3) — 89 km for the 12-10 ship — and the resistance brings it to rest at
+    the stop. Before, its way was the longer of that and its stowed braking way (1,550 km), which did not fit in the room and left it at rest
+    at the stop itself; the check was that it came out there. Now: it comes out by its way and comes to rest at the stop, short of the convoy. */
+ const stop=2e6+R.HYPER_SPACE.shortOf,back=r.g.arriveVel?C.len(r.g.arriveVel.ahead):0;assert.ok(back>1e4,'it comes out by the resistance\'s way: '+back);assert.ok(Math.abs(r.t-(stop+back))<2000,'out short of its stop by that way: '+r.t);assert.equal(C.shieldStowed(r.u),false,'deployed');
+ assert.equal(r.u.emergencyStop,undefined);assert.equal(r.g.emergencyStop,undefined);assert.ok(r.heat.qJ<r.heat.capacityJ*.5);
+ const dir=C.norm([r.u.velocity[0],0,r.u.velocity[2]]),along=()=>-(r.u.pos[0]*dir[0]+r.u.pos[2]*dir[2]);let rest=null;for(let i=0;i<800;i++){R.tick(r.w,.25);if(C.len(r.u.velocity)<=(r.u.p.maxSpeed||0)*1.05){rest=along();break;}}
+ assert.ok(rest!=null,'down to its top speed');assert.ok(Math.abs(rest-stop)<5000,'at its stop: '+Math.round(rest));assert.ok(rest>2e6,'short of the convoy');assert.equal(r.u.emergencyStop,undefined,'no emergency on the way in');
 });
 test('a known convoy held to be deeper in than it is: the ship meets it at its true place and stops there in an emergency (Q-7)',()=>{
  const r=arrive(1e6);assert.ok(Math.abs(r.o.min-(1e6+R.HYPER_SPACE.shortOf))<1,'the side holds it at 1,000 km, so the stop may be chosen down to there: '+r.o.min);

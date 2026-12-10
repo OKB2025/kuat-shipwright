@@ -140,8 +140,9 @@ test('a registered user part keeps a new tank\'s shape; an older one has its cyl
 test('a marked capsule tank that still names a cutting placement mode loads as a direct placement',()=>{
  const raw=json(C.serialize(load(require('./helpers/user-dreadnought.cjs').raw())));assert.equal(raw.tankModel,T.version);
  for(const mode of ['clip','preserve-volume']){
-  const o=json(raw),tanks=o.parts.filter(q=>q.k==='fuel');assert.equal(tanks.length,2);for(const p of tanks){assert.equal(p.capsule,true);assert.equal(p.placement.mode,'direct');p.placement.mode=mode;}
-  const s=load(o);for(const q of s.parts.filter(x=>x.k==='fuel')){assert.equal(q.placement.mode,'direct');near(q.d,50,1e-9);near(q.length,90+50/3,1e-9);}
+  /* 2026-12-10 #102 (expectation changed): the tests' Dreadnought-class is the 2026-12-10 file, with one capsule tank saved as such (50.39 m across, 114.25 m long); the 2026-12-08 file had two cylinders converted to capsules 50 m × 106.7 m. The tank keeps its saved size */
+  const o=json(raw),tanks=o.parts.filter(q=>q.k==='fuel');assert.ok(tanks.length>=1);const size=new Map(tanks.map(p=>[p.id,[p.d,p.length]]));for(const p of tanks){assert.equal(p.capsule,true);assert.equal(p.placement.mode,'direct');p.placement.mode=mode;}
+  const s=load(o);for(const q of s.parts.filter(x=>x.k==='fuel')){assert.equal(q.placement.mode,'direct');near(q.d,size.get(q.id)[0],1e-9);near(q.length,size.get(q.id)[1],1e-9);}
   assert.equal(s.consolidatedParts?.hypermatterTank,undefined,'not counted as a converted tank');
  }
 });

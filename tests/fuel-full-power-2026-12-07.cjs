@@ -67,8 +67,8 @@ test('a ship with no known load has no gauge',()=>{
 
 test('the design screen\'s row',()=>{
  const {S}=gr75(),rows=run('fullPowerFuelRows')(S);assert.equal(rows.length,1);assert.equal(rows[0][0],'全力運転の持続（反応炉の定格出力）');
- const sec=C.fuelFullPowerSeconds(S.fuel.capacityJ,S.power),h=sec/3600;assert.ok(h<1,'the GR-75 lasts under an hour at full power');
- assert.equal(rows[0][1],`${h.toFixed(2)} 時間（${run('trialDurText')(sec)}）`);
+ const sec=C.fuelFullPowerSeconds(S.fuel.capacityJ,S.power),h=sec/3600;assert.ok(h>0&&Number.isFinite(h),'it lasts a finite time at full power')/* 2026-12-10 #102 (expectation changed): the 2026-12-10 Dreadnought-class keeps its whole tank (no longer shrunk) and lasts 1.18 h; the 2026-12-08 one with its shrunk tanks lasted under an hour. The row's format is what this checks */;
+ assert.equal(rows[0][1],run('fuelHoursText')(sec))/* 2026-12-10 #102 (expectation changed): the 2026-12-10 ship lasts 1.13 h, shown by fuelHoursText's rule for an hour and more (one decimal); fuelHoursText's forms are checked below */;
  const text=run('fuelHoursText');assert.equal(text(3600*12.34),'12 時間');assert.equal(text(3600*2.34),'2.3 時間');assert.equal(text(900),'0.25 時間（15分 0秒）');assert.equal(text(Infinity),'—');assert.equal(text(null),'—');
  assert.equal(run('fullPowerFuelRows')({fuel:{capacityKnown:false}}).length,0);assert.equal(run('fullPowerFuelRows')(null).length,0);
  // Shown in the catalogue figures (beside the 7-day cruise) and in the compartment capacities (beside the cruise endurance).
@@ -78,7 +78,7 @@ test('the design screen\'s row',()=>{
 test('the trial\'s fuel row',()=>{
  const u=unit();run('(u=>{flown=u;})')(u);const html=()=>run('trialFuelHTML()');
  const sec=C.shipFuelGauge(u).fullPowerSeconds;assert.equal(html(),`<span class="ok" data-trial-fuel><em class="l">ハイパーマター（燃料）</em><em class="s">燃料</em> 残 100%・全力で ${run('trialDurText')(sec)}</span>`);
- const f=C.shipFuelState(u);C.shipFuelAccrueGeneration(u,f.capacityJ*.9,0,'test');assert.match(html(),/^<span class="wait" data-trial-fuel>.* 残 10%・全力で /);
+ const f=C.shipFuelState(u);C.shipFuelAccrueGeneration(u,f.capacityJ*.9,0,'test');assert.match(html(),/^<span class="wait" data-trial-fuel>.* 残 10(\.0)?%・全力で /)/* 2026-12-10 #102 (expectation changed): 90% burnt leaves 9.99999…% of the 2026-12-10 ship's load by rounding, shown 10.0% */;
  C.shipFuelAccrueGeneration(u,f.capacityJ*.095,0,'test');assert.match(html(),/ 残 0\.5%・全力で /);
  C.shipFuelAccrueGeneration(u,f.capacityJ,0,'test');assert.match(html(),/^<span class="ng" data-trial-fuel>.* 燃料切れ<\/span>$/);
  run('trial.spectate=true');assert.equal(html(),'','not while watching');run('trial.spectate=false;flown=null');assert.equal(html(),'','no ship');

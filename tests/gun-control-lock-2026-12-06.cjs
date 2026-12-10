@@ -67,6 +67,9 @@ test('on the strategic map: an order may switch the turbolasers; the locked side
     ship deployed, then 280 km off — out of gun range — where on the battle's scale it had moved 9 m/s and stayed 15 km off). The lock is
     tested with both groups holding where they are. */
  for(const G of w.groups.values()){G.inbound=null;G.order={type:'hold'};}
+ /* 2026-12-10 #102 (expectation changed): the 12-10 test Dreadnought sinks the other at 15 km with its first volley at 5.25 s, at the contact stage 3, before its side tracks it
+    (stage 4: no lock yet), which the old test ship's volley did not. u's fire is held until its side tracks f (stage 6 within the minute), then let go: the lock is what is tested */
+ R.orderUnit(w,u.id,{fire:false});for(let i=0;i<240&&R.contactStage(w,0,f)<C.GUN_LOCK.stage;i++)R.tick(w,.25);assert.ok(R.contactStage(w,0,f)>=C.GUN_LOCK.stage&&!f.dead,'tracked with u\'s fire held');R.orderUnit(w,u.id,{fire:true});
  let locked=false;for(let i=0;i<240&&!locked;i++){R.tick(w,.25);locked=!!u.gunLock;}
  assert.ok(locked,'u locks f once its side tracks it');assert.ok(R.contactStage(w,0,f)>=C.GUN_LOCK.stage,'a lock needs the track stage');
  const c=R.contactOf(w,1,u.id);assert.ok(c&&Number.isFinite(c.lockMark),'f\'s side marks the locking ship');assert.ok(R.contactStage(w,1,u)>=C.GUN_LOCK.markStage,'at least where it is (概略位置)');

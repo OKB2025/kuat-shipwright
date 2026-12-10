@@ -13,7 +13,8 @@ function profile(massKg=1e11){
 }
 const unit=mass=>C.fleetUnit('mass-motion','mass-motion',profile(mass));
 // 2026-12-09 #97 D (expectation changed): the calibration accelerations take THRUST_SCALE (the thrust is doubled and the deployed resistance with it; the reference speeds stay)
-const smallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,largeMass=C.ENGINE_CONVERSION.referenceLargeMassKg,smallRate=C.THRUST_SCALE*3999.1037971899486*C.G0*C.FLEET_RULES.accelScale/2000,largeRate=C.THRUST_SCALE*2972.473437207956*C.G0*C.FLEET_RULES.accelScale/1000,dragExponent=Math.log(largeRate/smallRate)/Math.log(largeMass/smallMass);
+// 2026-12-10 #102 (expectation changed; user「シールドを展開するともっと急激に速度が低下するように」, then「3 倍」): the deployed rate is MOTION_RESISTANCE.deployedK (3) times the one that kept the top speeds, so the reference speeds are a third.
+const smallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,largeMass=C.ENGINE_CONVERSION.referenceLargeMassKg,smallRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*3999.1037971899486*C.G0*C.FLEET_RULES.accelScale/2000,largeRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*2972.473437207956*C.G0*C.FLEET_RULES.accelScale/1000,dragExponent=Math.log(largeRate/smallRate)/Math.log(largeMass/smallMass);
 const expectedRate=mass=>smallRate*Math.pow(mass/smallMass,dragExponent);
 
 test('resistance uses one measured-mass law with nearly proportional drag force and no class checks',()=>{
@@ -63,7 +64,7 @@ test('thermal blackout and broken machinery remove thrust while the same passive
 });
 test('historical speed options cannot clip funded force or pin a ship at the old maximum',()=>{
  const u={propulsion:{massKg:0}},q=C.integratePropulsionMotion(u,[900,0,0],[100,0,0],2,{maxSpeed:1000});near(q.velocity[0],1100);near(q.thrustFraction,1);near(q.displacement[0],2000);
- const drift=C.integratePropulsionMotion(unit(1e11),[2000,0,0],[0,0,0],2,{maxSpeed:1000});assert.ok(drift.velocity[0]>1000);near(drift.velocity[0],2000*Math.exp(-expectedRate(1e11)*2));
+ const drift=C.integratePropulsionMotion(unit(1e11),[2000,0,0],[0,0,0],2,{maxSpeed:100});assert.ok(drift.velocity[0]>100)/* 2026-12-10 #102 (expectation changed): the deployed resistance is 3 times stronger and the drift leaves 2000 m/s below 1000 in 2 s; the option is set under it so the test still shows it does not pin */;near(drift.velocity[0],2000*Math.exp(-expectedRate(1e11)*2));
  const powered=C.integratePropulsionMotion(u,[2000,0,0],[100,0,0],2,{maxSpeed:1000});near(powered.velocity[0],2200);near(powered.displacement[0],4200);
 });
 // 2026-11-19 expectation changed (the strategic-map cases below: 'peace' here and the two world tests after it) with the user
