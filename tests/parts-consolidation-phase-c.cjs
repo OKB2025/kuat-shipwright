@@ -22,8 +22,8 @@ test('a design with no cut is one empty zone, saves no zones and has no living s
  const s=mk(),S=C.computeStats(s),R=C.zoneReport(s);
  assert.equal(s.zones,undefined);assert.equal('zones' in C.serialize(s),false);
  assert.equal(R.zones.length,1);assert.equal(R.zones[0].kind,'empty');assert.equal(R.cuts.length,0);
- near(R.zones[0].volume,S.interiorVolume,1e-9);assert.equal(S.autoHabitationVolume,0,'2026-12-06 an empty zone is not living space');
- assert.deepEqual(Object.keys(S.zones.total).sort(),['command','crew','empty','firecontrol','hangar','storage'])/* 2026-12-07 expectation changed (#89b, user「各構造物で区画を編集」→ kinds plus 制御システム区画・指揮区画): the totals carry the two kinds a structure may be filled with (0 here) */;near(S.zones.total.empty,S.interiorVolume);
+ near(R.zones[0].volume,C.zoneSpace(s).volume,1e-9)/* 2026-12-11 #110 expectation changed (user「空き区画は空いてる区画なので差し引く必要はないのでは？部品を配置できるのは空き区画のみ」): the empty zone loses no part's room and no part here keeps room in a zone of another kind, so the zones add up to the whole interior (zoneSpace), not to the free interior less the parts (interiorVolume) */;assert.equal(S.autoHabitationVolume,0,'2026-12-06 an empty zone is not living space');
+ assert.deepEqual(Object.keys(S.zones.total).sort(),['command','crew','empty','firecontrol','hangar','storage'])/* 2026-12-07 expectation changed (#89b, user「各構造物で区画を編集」→ kinds plus 制御システム区画・指揮区画): the totals carry the two kinds a structure may be filled with (0 here) */;near(S.zones.total.empty,C.zoneSpace(s).volume);
  // A whole-crew interior is what an undivided design was before: all of the free interior is living space.
  /* 2026-12-07 expectation changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone holds the parts placed in it out of use and keeps
     their room, so the whole-crew design's crew zone is the free interior and the room it took back from the reactor and tank (keptVolume), and all of it is living space.
@@ -58,7 +58,7 @@ test('a storage zone carries cargo, a hangar zone is hangar volume, an empty zon
  near(S2.aviationVolume,S2.zones.total.hangar,1e-9,'the hangar zone is the hangar volume');
  const c=C.zoneSplit(s,b.ids[0],2,0);assert.equal(C.zoneSetKind(s,c.ids[0],'heat').ok,false,'2026-12-06 there is no heat zone');C.zoneSetKind(s,c.ids[0],'empty');const S3=C.computeStats(s),N=C.heatNetwork(s,S3);
  assert.ok(!N.dis.some(d=>String(d.id).startsWith('p')&&Number(String(d.id).slice(1))>=C.ZONE_ID_BASE),'no zone converts heat');assert.ok(S3.autoHabitationVolume<S2.autoHabitationVolume,'the empty zone is not living space');
- near(S3.zones.total.crew+S3.zones.total.hangar+S3.zones.total.empty+S3.zones.total.storage,base.interiorVolume,1e-6,'the kinds add up to the interior');
+ near(S3.zones.total.crew+S3.zones.total.hangar+S3.zones.total.empty+S3.zones.total.storage,C.zoneSpace(s).volume,1e-6,'the kinds add up to the interior')/* 2026-12-11 #110 expectation changed (user「空き区画は空いてる区画なので差し引く必要はないのでは？部品を配置できるのは空き区画のみ」): the empty zone loses no part's room and no part here keeps room in a zone of another kind, so the zones add up to the whole interior (zoneSpace), not to the free interior less the parts (interiorVolume) */;
  // The zone rooms are never parts of the design.
  assert.deepEqual(plain(s.parts.map(p=>p.id)),[1,2]);assert.ok(C.zoneRooms(s).every(p=>p.id>=C.ZONE_ID_BASE));
 });
@@ -87,8 +87,8 @@ test('a craft snapshot of a design keeps its zones, and the blueprint computes t
 // The partitions are at ship coordinates. When the hull shrinks past one, the zones still cover the whole interior exactly once.
 test('after the hull is made smaller the zones still add up to the interior',()=>{
  const s=mk(),a=C.zoneSplit(s,1,0,250);C.zoneSetKind(s,a.ids[1],'storage');s.parts=[{id:1,k:'gen',c:[100,40,0],d:20},{id:2,k:'fuel',c:[100,40,30],d:5}];
- s.hull.L=200;const S=C.computeStats(s),R=C.zoneReport(s);near(R.zones.reduce((n,z)=>n+z.volume,0),S.interiorVolume,1e-6);
- assert.ok(R.zones.every(z=>z.volume>=0));near(S.zones.total.empty+S.zones.total.storage,S.interiorVolume,1e-6)/* 2026-12-06 the other side is an empty zone, was crew */;
+ s.hull.L=200;const S=C.computeStats(s),R=C.zoneReport(s);near(R.zones.reduce((n,z)=>n+z.volume,0),C.zoneSpace(s).volume,1e-6)/* 2026-12-11 #110 expectation changed (user「空き区画は空いてる区画なので差し引く必要はないのでは？部品を配置できるのは空き区画のみ」): the empty zone loses no part's room and no part here keeps room in a zone of another kind, so the zones add up to the whole interior (zoneSpace), not to the free interior less the parts (interiorVolume) */;
+ assert.ok(R.zones.every(z=>z.volume>=0));near(S.zones.total.empty+S.zones.total.storage,C.zoneSpace(s).volume,1e-6)/* 2026-12-06 the other side is an empty zone, was crew */;
 });
 // 2026-12-05 physics review. The free interior is hull material (0.20 t/m3); a zone replaces it with its part's density, all
 // of it, in a tapering half as in a box-shaped one. Before the fix 40 % of the replaced material stayed (ratio 0.45–0.48).
@@ -103,7 +103,7 @@ test('a living-quarters part inside a storage zone is out of use and the zone ke
  const a=mk(),ra=C.zoneSplit(a,1,0,150);C.zoneSetKind(a,ra.ids[0],'storage');const A=C.computeStats(a);
  const b=mk();b.parts.push({id:3,k:'habitat',c:[60,40,0],d:30,room:[30,30,30]});b.nextId=4;const rb=C.zoneSplit(b,1,0,150);C.zoneSetKind(b,rb.ids[0],'storage');const B=C.computeStats(b);
  near(B.zones.total.storage,A.zones.total.storage,1e-9,'the storage zone keeps its room');assert.equal(C.zoneIntruders(b).get(3),rb.ids[0]);assert.equal(B.info[3].overlap,true,'out of use');
- near(Object.values(B.zones.total).reduce((x,y)=>x+y,0),B.interiorVolume+C.zoneMeasure(b).keptVolume,1e-6,'the kinds are the free interior and what the zone took back');
+ near(Object.values(B.zones.total).reduce((x,y)=>x+y,0),C.zoneSpace(b).volume,1e-6,'the kinds are the whole interior')/* 2026-12-11 #110 expectation changed (user「空き区画は空いてる区画なので差し引く必要はないのでは？部品を配置できるのは空き区画のみ」): the empty zone loses no part's room and no part here keeps room in a zone of another kind, so the zones add up to the whole interior (zoneSpace), not to the free interior less the parts (interiorVolume) */;
  // a point of the zone's room is a cell of that zone, not any point of its bounding box
  const room=C.zoneRooms(b)[0];assert.equal(C.inPart(room,[60,40,0]),true,'inside the held quarters: the zone\'s');assert.equal(C.inPart(room,[20,40,0]),true);assert.equal(C.inPart(room,[200,40,0]),false,'the other zone');
 });

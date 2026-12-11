@@ -21,10 +21,10 @@ test('the kinds are empty, crew, hangar and storage; crew, hangar and storage ta
 });
 test('an undivided design is one empty zone: no living space from the interior, and nothing else either',()=>{
  const s=mk(),S=C.computeStats(s),R=C.zoneReport(s);assert.equal(R.zones.length,1);assert.equal(R.zones[0].kind,'empty');
- assert.equal(S.autoHabitationVolume,0);near(S.zones.total.empty,S.interiorVolume);assert.equal(S.zones.total.crew,0);
+ assert.equal(S.autoHabitationVolume,0);/* 2026-12-11 #110 expectation changed (user「空き区画は「空いてる区画」なので差し引く必要はないのでは？ 部品を配置できるのは空き区画のみ」): parts no longer take room out of any zone, so the zones add up to the room inside the hull and structures (zoneSpace), not to interiorVolume, which still leaves out the parts' room */near(S.zones.total.empty,C.zoneSpace(s).volume);assert.equal(S.zones.total.crew,0);
  assert.equal(S.cargoCapacity||0,0);assert.equal(S.aviationVolume||0,0);
 });
-test('a part in an empty zone works and takes its volume out of the zone; in a crew or storage zone it is out of use and the zone keeps its room',()=>{
+test('a part in an empty zone works and the zone keeps its room; in a crew or storage zone it is out of use and the zone keeps its room',()=>{
  /* 2026-12-07 expectation changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone took
     the parts in and gave them its room, as the empty zone does; now it holds them out of use as the storage zone does. */
  {const s=mk();const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[0],'crew')/* the parts stand in the other, empty, half */;const S=C.computeStats(s);assert.equal(S.zoneHeld||0,0,'empty: no part is held');assert.equal(S.info[1].overlap,false);}
@@ -34,7 +34,7 @@ test('a part in an empty zone works and takes its volume out of the zone; in a c
  // the crew zone keeps its room: the same reactor leaves it as large as with no parts; in an empty zone the reactor takes its room
  const room=(kind,parts)=>{const s=mk();if(!parts)s.parts=[];const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[1],kind);return C.zoneReport(s).zones.find(z=>z.id===a.ids[1]).volume;};
  near(room('crew',true),room('crew',false),1e-9,'the crew zone keeps its room');
- assert.ok(room('empty',true)<room('empty',false)-1000/* the reactor and tank: about 4,500 m³ */,'the parts take space from the empty zone: '+room('empty',true)+' < '+room('empty',false));
+ /* 2026-12-11 #110 expectation changed (user「空き区画は「空いてる区画」なので差し引く必要はないのでは？ 部品を配置できるのは空き区画のみ」): parts no longer take room out of any zone, so the zones add up to the room inside the hull and structures (zoneSpace), not to interiorVolume, which still leaves out the parts' room */near(room('empty',true),room('empty',false),1e-9,'the empty zone keeps its room too');
 });
 test('living quarters house nobody: in an empty zone they are no living space, in a crew zone they are out of use like any part',()=>{
  /* 2026-12-07 expectation changed: the test was 'living quarters in an empty zone are living space' (about 27,000 m³ of crew space). Since the user's
@@ -42,7 +42,7 @@ test('living quarters house nobody: in an empty zone they are no living space, i
  const a=mk(),b=mk();b.parts.push({id:3,k:'habitat',c:[60,40,0],d:30,room:[30,30,30]});b.nextId=4;
  const A=C.computeStats(a),B=C.computeStats(b);assert.equal(A.autoHabitationVolume,0);assert.equal(B.autoHabitationVolume,0);assert.equal(B.zones.total.crew,0,'no crew space');assert.equal(B.zoneHeld||0,0,'in the empty zone it works');
  const took=A.interiorVolume-B.interiorVolume;assert.ok(took>27000*.9&&took<27000*1.1,'the part fills its own room: '+took);
- near(Object.values(B.zones.total).reduce((x,y)=>x+y,0),B.interiorVolume,1e-6,'the kinds add up to the interior');
+ /* 2026-12-11 #110 expectation changed (user「空き区画は「空いてる区画」なので差し引く必要はないのでは？ 部品を配置できるのは空き区画のみ」): parts no longer take room out of any zone, so the zones add up to the room inside the hull and structures (zoneSpace), not to interiorVolume, which still leaves out the parts' room */near(Object.values(B.zones.total).reduce((x,y)=>x+y,0),C.zoneSpace(b).volume,1e-6,'the kinds add up to the room inside');
  const c=mk();c.parts.push({id:3,k:'habitat',c:[60,40,0],d:30,room:[30,30,30]});c.nextId=4;const z=C.zoneSplit(c,1,0,150);C.zoneSetKind(c,z.ids[0],'crew');const S=C.computeStats(c);
  assert.equal(C.zoneIntruders(c).get(3),z.ids[0],'in the crew zone it is held');assert.equal(S.info[3].overlap,true);
 });

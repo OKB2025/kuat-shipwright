@@ -61,17 +61,18 @@ test('parts in a thin structure: a priority zone takes their room and puts them 
  const mk=(wk,fill,part)=>design([HULL(),box(2,[553,60,2],THIN,fill?{zoneFill:fill}:{}),part,fuel()],W(wk));
  // The whole ship an empty zone (parts work in it), the thin structure a storage zone (priority): the reactor reaching into it gives way.
  {const d=mk('empty','storage',gen()),ref=mk('empty',null,gen()),z=zoneOf(d,2);near(z.volume,2400,1e-6*2400,'the storage zone holds all its room');assert.equal(C.zoneIntruders(d).get(3),50000000+2,'the reactor is out of use, held by that zone');assert.equal(C.zoneIntruders(ref).size,0,'without the fill it works');
-  near(rest(ref).volume-rest(d).volume,z.gridVolume,1e-6*rest(ref).volume);assert.ok(z.gridVolume<2400,'the reactor\'s cells were nobody\'s: only the rest is taken off the empty zone');}
+  near(rest(ref).volume-rest(d).volume,z.gridVolume,1e-6*rest(ref).volume);/* 2026-12-11 #110 expectation changed (user「空き区画は空いてる区画なので差し引く必要はないのでは？」): a part does not take room out of a zone, so the thin structure's zone holds its whole room whatever stands in it */near(z.gridVolume,2400,1e-6*2400,'the reactor\'s cells are the empty zone\'s too: all of it is taken off that zone');}
  // The whole ship a crew zone, the thin structure a command zone (no priority): the room in a command part stays out of the structure's zone, and
  // the total is the ship's interior exactly (nothing counted twice; on main the structure's zone was 0).
- {const part={id:3,k:'command',c:[553,60,2],room:[20,12,12]},d=mk('crew','command',part),ref=mk('crew',null,part),z=zoneOf(d,2);assert.ok(z.volume>0&&z.volume<2400,'less the part\'s room: '+z.volume);near(sum(d),sum(ref),1e-6*sum(ref),'the total is unchanged');
+ {const part={id:3,k:'command',c:[553,60,2],room:[20,12,12]},d=mk('crew','command',part),ref=mk('crew',null,part),z=zoneOf(d,2);/* 2026-12-11 #110: unchanged from before — the user chose (asked after the physics review) that the command and control-system zones keep giving up the room of the working parts in them */assert.ok(z.volume>0&&z.volume<2400,'less the part\'s room: '+z.volume);near(sum(d),sum(ref),1e-6*sum(ref),'the total is unchanged');
   assert.equal(C.serviceZoneRooms(d,'command').length,1);}
 });
 
-test('the picture: a thin structure\'s zone is one box, and the other zones\' pictures do not change',()=>{
- const {plain,filled}=pair([553,60,2],'storage'),a=C.zoneSolids(plain),b=C.zoneSolids(filled),t=b.find(o=>o.id===50000000+2),w=b.find(o=>o.id!==50000000+2);
- assert.ok(t&&t.thin);assert.equal(t.quads.length,6*12,'six faces');assert.equal(t.dirs.length,6);assert.equal(w.quads.length,a[0].quads.length,'the whole-ship zone is drawn as before');
- const xs=[...t.quads].filter((_,i)=>i%3===0),ys=[...t.quads].filter((_,i)=>i%3===1),zs=[...t.quads].filter((_,i)=>i%3===2);
+test('the picture: a thin structure\'s zone is drawn as its own box',()=>{
+ /* 2026-12-11 #110 rewritten (user「すでに中身のある箱を組み合わさせて船体を作り、その中に仕切りを作る形」): the picture is now the structures' own faces cut by the partitions (zoneSolidsShaped, triangles in tris), not the old cell picture (quads/dirs/thin), so the check reads the thin zone's triangles; the old "the whole-ship zone is drawn as before" check went with the cell picture */
+ const {filled}=pair([553,60,2],'storage'),b=C.zoneSolids(filled),t=b.find(o=>o.id===50000000+2);
+ assert.ok(t&&t.tris&&t.tris.length>=36,'the thin zone is drawn');assert.equal(t.kind,'storage');
+ const xs=[...t.tris].filter((_,i)=>i%3===0),ys=[...t.tris].filter((_,i)=>i%3===1),zs=[...t.tris].filter((_,i)=>i%3===2);
  near(Math.min(...xs),538,1e-3);near(Math.max(...xs),568,1e-3);near(Math.min(...ys),58,1e-3);near(Math.max(...ys),62,1e-3);near(Math.min(...zs),-8,1e-3);near(Math.max(...zs),12,1e-3);
 });
 
@@ -86,7 +87,21 @@ test('a deck over a thin structure: the hangar zone loses the deck\'s room once,
  const hangar={version:1,nextId:2,root:{id:1,kind:'hangar'}},deck=()=>({id:3,k:'hangar',c:[553,60,2],room:[60,40,12]}),at=[553,60,2];
  const make=fill=>design([HULL(),box(2,at,THIN,fill?{zoneFill:fill}:{}),deck()],hangar),sum=d=>C.zoneReport(d).zones.reduce((n,z)=>n+z.volume,0),base=make(null),V=rest(base).volume;
  near(V,22e6-28800,1,'the hangar zone less the deck\'s room');
- for(const fill of ['command','hangar','empty']){const d=make(fill),z=zoneOf(d,2);assert.equal(z.thin,true);assert.equal(z.volume,0,fill+': the deck does not give way, the thin zone counts nothing');near(rest(d).volume,V,1e-6*V,fill+': the deck\'s room is still off the hangar zone (was left in)');assert.ok(!C.zoneIntruders(d).has(3),fill+': the deck works');}
+ for(const fill of ['command','hangar','empty']){const d=make(fill),z=zoneOf(d,2);assert.equal(z.thin,true);/* 2026-12-11 #110 expectation changed for the empty zone only (user「空き区画は空いてる区画なので差し引く必要はないのでは？」): the empty zone is all its room, the deck working in it; the command zone gives the deck its room as before (user 2026-12-11「これまでどおり差し引く」), and a deck's room is no hangar zone's */if(fill==='empty')near(z.volume,2400,1e-6*2400,'empty: the deck works and the empty zone keeps its room');else assert.equal(z.volume,0,fill+': the deck does not give way, the thin zone counts nothing');near(rest(d).volume,V,fill==='empty'?.05*2400/* 2026-12-11 #110: the empty thin zone now counts its room under the working deck, so its fine samples and the hangar's grid cells both measure that room and differ by a few percent of it (82 m³ of 2,400) */:1e-6*V,fill+': the deck\'s room is still off the hangar zone (was left in)');assert.ok(!C.zoneIntruders(d).has(3),fill+': the deck works');}
  for(const fill of ['storage','crew']){const d=make(fill),z=zoneOf(d,2);near(z.volume,2400,1e-6*2400,fill);assert.equal(C.zoneIntruders(d).get(3),z.id,fill+': the deck gives way and is out of use');
   near(rest(d).volume,V,.05*2400,fill+': the hangar zone loses that room once (the two samplings differ by a few percent of the overlap)');assert.ok(sum(d)<=22e6,fill+': no more than the hull holds');}
+});
+
+// 2026-12-11 #110 (physics re-review): the room a working part keeps from its zone is counted by no zone, so a thin structure standing in it takes
+// nothing more off that zone (the first #110 build took it off again: the command structure's zone below lost 2,400 m³, 563,844 → 561,444).
+test('a thin structure inside a part that keeps its room takes nothing more off the zone around it',()=>{
+ const mk=fill=>design([HULL(),box(5,[553,60,2],[120,60,90],{zoneFill:'command'}),box(6,[553,60,2],THIN,fill?{zoneFill:fill}:{}),{id:3,k:'command',c:[553,60,2],room:[60,30,40]},{id:4,k:'fuel',c:[140,50,0],d:10}]),ref=mk(null);
+ const cmd=d=>zoneOf(d,5);assert.equal(cmd(ref).kind,'command');assert.ok(cmd(ref).volume<cmd(ref).gridVolume,'the command part keeps room in the command zone (the case of this test)');
+ for(const fill of ['empty','crew']){const d=mk(fill),z=zoneOf(d,6);assert.ok(z?.thin,fill);near(z.volume,2400,1e-6*2400,fill+': the thin zone holds its room');near(z.gridVolume,0,1e-6,fill+': none of it was counted by the command zone (the part keeps it)');
+  near(cmd(d).volume,cmd(ref).volume,1e-6*cmd(ref).volume,fill+': the command zone keeps what it had');
+  /* the thin zone counts its room where the part gives way to it (physics re-review 2026-12-11): a crew zone takes it from the command part (its share as on main, 0.965), an empty zone takes nothing from it */
+  const p=d.parts.find(p=>p.id===3),at=C.zoneMeasure(d).countedAt([553,60,2.5]);assert.equal(at?.id,50000000+6,fill+': the point is the thin zone\'s');
+  if(fill==='crew')assert.ok(C.zonePartShare(d,p)<1,'the command part gives up the crew zone\'s room: '+C.zonePartShare(d,p));else assert.equal(C.zonePartShare(d,p),1,'an empty zone takes nothing from the part');}
+ // a point of the command structure the part keeps (outside the thin box) is counted by no zone
+ assert.equal(C.zoneMeasure(ref).countedAt([553,60,15]),null);
 });
