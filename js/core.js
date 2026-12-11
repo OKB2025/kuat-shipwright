@@ -15046,7 +15046,7 @@ function gridHotelW(u,g){return Math.max(0,(g?.fixed||0)-(g?.cooling||0)-attitud
 function coolingDemandW(u,H,want){
  const dis=H?.dis||[],src=H?.src||[];if(!dis.some(d=>d.power>0&&d.cap>0))return u&&(u._coolingDemandW=dis.map(()=>0)),dis.map(()=>0);
  if(!want&&Array.isArray(u?._coolingDemandW)&&u._coolingDemandW.length===dis.length)return u._coolingDemandW.slice();
- const p=u?.p||{},g=p.grid||{},W=HEAT.waste,w=want||{},fixed=gridHotelW(u,g),shields=Math.max(0,w.shields||0),weapons=Array.isArray(w.weaponLoads)?w.weaponLoads.reduce((n,r)=>n+Math.max(0,r.requestedInputW||0),0):Math.max(0,w.weapons||0),engines=clamp(w.throttle??u?.maneuver??0,0,1)*Math.max(0,g.De||0);
+ const p=u?.p||{},g=p.grid||{},W=HEAT.waste,w=want||{},fixed=gridHotelW(u,g),shields=Math.max(0,w.shields||0),weapons=Array.isArray(w.weaponLoads)?w.weaponLoads.reduce((n,r)=>n+Math.max(0,r.requestedInputW||0),0):Math.max(0,w.weapons||0),engines=clamp(w.coolingThrottle??w.throttle??u?.maneuver??0,0,1)*Math.max(0,g.De||0)/* 2026-12-11 #100 b (user「直して」): the cooling is reserved for the throttle ordered (coolingThrottle), not the one the heat governor lets through; reserved for the governed throttle, the converters' powered capacity fell with the throttle and the governor, reading that capacity, held the ship down after a coast */;
  const kind={hotel:W.hotel*fixed,shield:(u?.shieldRefill?shieldRefillHeatShare(u.p)*Math.min(shields,Math.max(0,u.p?.grid?.P||0)):W.shield*shields)/* 2026-11-29 a refill's heat is its generator-size share of what it can really take, at most the plant (its request is all it lacks over one step: physics review) */,weapon:(p.weaponWaste??W.weapon)*weapons,engine:(p.propulsion&&(p.propulsion.cores||p.propulsion.engines)?.length&&engines>0?engineHeatForInput(p.propulsion.cores||p.propulsion.engines,engines).wasteHeatW:PROPULSION.wasteFraction*engines),reactor:W.reactor*(fixed+(u?.shieldRefill?Math.min(shields,Math.max(0,u.p?.grid?.P||0)):shields)/* the refill's request capped at the plant, as the shield's row (physics re-review) */+weapons+engines)},weights={};
  for(const s of src)weights[s.k]=(weights[s.k]||0)+Math.max(0,s.sh??1);
  // A charging superweapon heats the ship whether or not the guns fire (found 2026-11-15: an Onager with no target in
@@ -15062,13 +15062,13 @@ function coolingDemandW(u,H,want){
 // The fixed load a ship with no rated converter heats by (tests read it).
 function coolingPowerReserveFixed(u,g){return Math.max(0,(g?.fixed||0)-attitudeIdleW(u,g));}
 function coolingPowerReserve(u,got,g,dt,supplyW=g?.P||0){
- const rated=coolingDemandW(u,heatProfile(u?.p)).reduce((n,W)=>n+W,0);if(!u||!(rated>0))return {fixed:coolingPowerReserveFixed(u,g)/* 2026-12-05 regression review: a ship with no converter heats by the load it draws too */,reserved:0,draw:0,sourceDraw:0};
+ const rated=coolingDemandW(u,heatProfile(u?.p)).reduce((n,W)=>n+W,0);if(!u||!(rated>0)){if(u?.ht?.cooling){u.ht.cooling.stepW=0;u.ht.cooling.stepByNodeW=null;}/* nothing reserved this step (physics review 2026-12-11) */return {fixed:coolingPowerReserveFixed(u,g)/* 2026-12-05 regression review: a ship with no converter heats by the load it draws too */,reserved:0,draw:0,sourceDraw:0};}
  const fixed=got.fixedGranted??gridHotelW(u,g),reserved=got.coolingGranted??Math.min(rated,Math.max(0,Math.min(Math.max(0,(g.fixed||0)-attitudeIdleW(u,g)),got.draw||0)-fixed)),h=heatOf(u),c=h?(h.cooling||(h.cooling={reserveJ:0,reservedJ:0,inputJ:0,sourceInputJ:0,heatJ:0,feedLossJ:0,reactorWasteJ:0,handledJ:0,lastDraw:0,lastSourceDraw:0})):null;
  const seconds=Math.max(0,dt||0),sourceReserved=got.coolingInputs?.length?got.coolingInputs.reduce((n,q)=>n+(q.sourceInputs?Object.values(q.sourceInputs).reduce((sum,W)=>sum+Math.max(0,W),0):Math.max(0,q.W||0)),0):reserved;
  // The allocator reserves received electricity and the larger source draw.
  // Neither the source conversion loss nor the feed loss exists until used.
  got.draw=Math.max(0,(got.draw||0)-sourceReserved);got.load=supplyW>0?got.draw/supplyW:0;
- if(c){c.reserveJ+=reserved*seconds;c.reservedJ+=reserved*seconds;c.rated=rated;c.lastDraw=Math.min(c.lastDraw||0,reserved);c.lastSourceDraw=Math.min(c.lastSourceDraw??c.lastDraw,sourceReserved);
+ if(c){c.stepW=reserved;c.stepByNodeW=got.coolingInputs?.length?Object.fromEntries(got.coolingInputs.filter(q=>q.id).map(q=>[q.id,Math.max(0,q.W||0)])):null;/* 2026-12-11 #100 b: this step's reservation, for heatReservedRejectionW */c.reserveJ+=reserved*seconds;c.reservedJ+=reserved*seconds;c.rated=rated;c.lastDraw=Math.min(c.lastDraw||0,reserved);c.lastSourceDraw=Math.min(c.lastSourceDraw??c.lastDraw,sourceReserved);
   if(got.coolingInputs?.length){c.reserveByNodeJ=c.reserveByNodeJ||{};c.reserveByNodeSourceJ=c.reserveByNodeSourceJ||{};c.reserveByNodeFeedJ=c.reserveByNodeFeedJ||{};
    for(const q of got.coolingInputs)if(q.id){c.reserveByNodeJ[q.id]=(c.reserveByNodeJ[q.id]||0)+Math.max(0,q.W||0)*seconds;const target=c.reserveByNodeSourceJ[q.id]||(c.reserveByNodeSourceJ[q.id]={}),feeds=c.reserveByNodeFeedJ[q.id]||(c.reserveByNodeFeedJ[q.id]={});for(const [source,W]of Object.entries(q.sourceInputs||{}))target[source]=(target[source]||0)+Math.max(0,W)*seconds;for(const loss of q.feedLosses||[])feeds[loss.routeId]=(feeds[loss.routeId]||0)+Math.max(0,loss.heatW||0)*seconds;}
   }c.sources=Object.fromEntries((got.propulsion?.power?.sources||[]).map(source=>[source.id,source]));
@@ -15167,11 +15167,11 @@ function fleetPowerStep(u,s,t,raw,dt,volley=1){
  // step; without the spare rejection a ship with ample converters was held to its store's room, propulsion-surface-power).
  const hb=gov.mode==='balance'&&Number.isFinite(gov.roomJ)&&dt>0?engineHeatThrottleCap(u,gov,dt):null,throttle=hb?Math.min(man*gov.engine,hb.cap()):man*gov.engine,
   weaponHeatW=hb?Math.max(0,hb.budget-hb.heatAt(throttle)):Infinity;
- u._thrGov=clamp(gov.engine,0,1);u._thrCap=clamp(hb?hb.cap():1,0,1);u._solveSig=stowedDriveState(u).sig/* fourth round: the drive this solve was made for — stowedAccelNow reads a solve only if the drive is still that one */;/* 2026-12-08 (physics review, twice) what the heat lets through of the throttle ordered: the governor's share of whatever is asked (_thrGov) and the step's heat cap on the throttle itself (_thrCap). A stowed ship's mover uses no more than the next solve is asked to pay: stowedAccelNow (the cap) and stowedPaidShare (the share). The first form, one ratio throttle / man on the full figure, let a ship asking for less than the governor's share use all of what it asked and pay the governor's share of it. */
+ u._thrGov=clamp(gov.engine,0,1);u._runBinding=man>=clamp(gov.engine,0,1)-1e-3/* 2026-12-11 #100 b: the governor's factor held the engines this step (heatRunThrottle) */;u._thrCap=clamp(hb?hb.cap():1,0,1);u._solveSig=stowedDriveState(u).sig/* fourth round: the drive this solve was made for — stowedAccelNow reads a solve only if the drive is still that one */;/* 2026-12-08 (physics review, twice) what the heat lets through of the throttle ordered: the governor's share of whatever is asked (_thrGov) and the step's heat cap on the throttle itself (_thrCap). A stowed ship's mover uses no more than the next solve is asked to pay: stowedAccelNow (the cap) and stowedPaidShare (the share). The first form, one ratio throttle / man on the full figure, let a ship asking for less than the governor's share use all of what it asked and pay the governor's share of it. */
  // 2026-11-29 stage 1b (user「電力は抑えずに全部使う」): a ship firing turbolasers or ion cannons offers them the whole plant, not their rated sum;
  // the order of supply (hotel, cooling, shields, guns, engines), the spare rejection and the thermal governor still bound it.
  const fedFire=raw>0&&!!t&&!!p.surface?.mounts?.some(m=>m.heat);
- const want={throttle,motionScale:motionScaleOf(u),shields:u.out?0:nominalShield*heatLim(u,'shield'),shieldGovernor:gov.shield,weapons:u.out?0:Math.min(fedFire?Math.max(g.Dw,g.P||0)*s.weapon:g.Dw*s.weapon,fedFire?Infinity:TT*(raw+Math.max(0,cap-(u.energy||0))*weaponInputFactor(p)/* physics review 2026-11-25: the bank's room in input terms, the plant's efficiency included *//Math.max(1e-9,dt)),weaponHeatW/(Math.max(u.p.weaponWaste??HEAT.waste.weapon,u.surfaceWeaponHeatShare||0)+HEAT.waste.reactor))*heatLim(u,'weapon')*gov.weapon,weaponFireW:u.out?0:Math.max(0,raw)*TT*gov.weapon,weaponTarget:t,weaponVolley:volley,deferHeat:true};
+ const want={throttle,motionScale:motionScaleOf(u),coolingThrottle:man/* 2026-12-11 #100 b: cooling for the throttle ordered (coolingDemandW) */,shields:u.out?0:nominalShield*heatLim(u,'shield'),shieldGovernor:gov.shield,weapons:u.out?0:Math.min(fedFire?Math.max(g.Dw,g.P||0)*s.weapon:g.Dw*s.weapon,fedFire?Infinity:TT*(raw+Math.max(0,cap-(u.energy||0))*weaponInputFactor(p)/* physics review 2026-11-25: the bank's room in input terms, the plant's efficiency included *//Math.max(1e-9,dt)),weaponHeatW/(Math.max(u.p.weaponWaste??HEAT.waste.weapon,u.surfaceWeaponHeatShare||0)+HEAT.waste.reactor))*heatLim(u,'weapon')*gov.weapon,weaponFireW:u.out?0:Math.max(0,raw)*TT*gov.weapon,weaponTarget:t,weaponVolley:volley,deferHeat:true};
  const {got,P,cooling}=allocateShipPower(u,s,want,dt,mode);if(u.propulsion)u._engineHeatLast={x:want.throttle,wasteW:Math.max(0,u.propulsion.wasteHeatW||0),inputW:Math.max(0,u.propulsion.actualInputW||0)};let surfaceFire=null;
  if(p.surface?.mounts&&typeof surfacePowerStep==='function'){surfaceFire=surfacePowerStep(u,s,t,raw,dt,got.weapons,volley);const accepted=dt>0?(u.surfaceLastFire?.charged||0)*weaponInputFactor(p)*TT/dt:0;got.draw-=Math.max(0,got.weapons-accepted);got.weapons=Math.min(got.weapons,accepted);got.load=P>0?got.draw/P:0;}
  heatAccrue(u,got,cooling.fixed,dt);u.load=P>0?(got.draw+(cooling.sourceDraw??cooling.draw))/P:0;u.shF=nominalShield>0?got.shields/nominalShield:0;u.pw.drawNonCooling=got.draw;u.pw.draw=got.draw+(cooling.sourceDraw??cooling.draw);u.pw.wpn=got.weapons;
@@ -23926,7 +23926,7 @@ function heatInflowRow(h,key,n){
  const a=h[key];if(!Array.isArray(a)||a.length!==n){h[key]=Array.from({length:n},(_,i)=>Math.max(0,a?.[i]||0));return;}
  for(let i=0;i<n;i++){const v=a[i],w=Math.max(0,v||0);if(!Object.is(v,w))a[i]=w;}
 }
-function shipHeatClearCooling(h){const c=h?.cooling;if(!c)return;c.reserveJ=0;c.reserveByNodeJ={};c.reserveByNodeSourceJ={};c.reserveByNodeFeedJ={};c.lastDraw=0;c.lastSourceDraw=0;}
+function shipHeatClearCooling(h){const c=h?.cooling;if(!c)return;c.stepW=0;c.stepByNodeW=null;c.reserveJ=0;c.reserveByNodeJ={};c.reserveByNodeSourceJ={};c.reserveByNodeFeedJ={};c.lastDraw=0;c.lastSourceDraw=0;}
 function shipHeatBlackout(u,ctx,reason='熱限界'){
  const h=heatOf(u);if(!h)return false;const was=h.online;h.online=false;if(was)h.restartWork=0;shipHeatClearCooling(h);
  h.lm=new Array(h.n).fill(0);h.md=new Array(h.n).fill(3);h.swLim=(u.p?.sw||[]).map(()=>0);h.lim={reactor:0,weapon:0,shield:0,engine:0};u.engF=0;u.shF=0;
@@ -24020,7 +24020,7 @@ function heatGovernor(u){
  // store of about a second of combat heat filled within one 0.75 s heat interval before the governor saw it). It is the fill the
  // next heat solve will find if the heat keeps coming at its rate so far: net of what the converters reject, so ample cooling is
  // not read as a full store, and a surge is seen while it builds.
- const el=Math.max(0,h.elapsed||0),pend=pendingLedgerJ(h)/* a state with no ledger has nothing pending */,rej=Math.max(0,h.cap??swRatedRejectionW(u)),fill=(h.qJ+Math.max(0,pend-rej*el+(el>0?Math.max(0,pend/el-rej)*Math.max(0,HEAT.dt-el):0)))/h.capacityJ,band=clamp((HEAT.governEnd-fill)/(HEAT.governEnd-HEAT.governStart),0,1),mode=heatRunMode(u),g=mode==='full'?band:Math.min(band,clamp(h.runK??1,0,1));
+ const el=Math.max(0,h.elapsed||0),pend=pendingLedgerJ(h)/* a state with no ledger has nothing pending */,rej=Math.max(0,heatProfile(u?.p)?heatReservedRejectionW(u):h.cap??swRatedRejectionW(u))/* 2026-12-11 #100 b: what the next solve will reject (heatReservedRejectionW), not the last solve's h.cap */,fill=(h.qJ+Math.max(0,pend-rej*el+(el>0?Math.max(0,pend/el-rej)*Math.max(0,HEAT.dt-el):0)))/h.capacityJ,band=clamp((HEAT.governEnd-fill)/(HEAT.governEnd-HEAT.governStart),0,1),mode=heatRunMode(u),g=mode==='full'?band:Math.min(band,clamp(h.runK??1,0,1));
  // Room left in the store below governStart as it stands now (not projected): a single step's weapon charging, the
  // recharge after a volley, may not take the store past it in balanced running (physics review 2026-11-16: a store above
  // limitAt lowers damageLimit for good, and the recharge after the first volley put 43% of the store in one 0.25 s step).
@@ -24049,15 +24049,26 @@ function heatRunThrottle(u,h,H,madeJ,dt){
  const hitJ=Math.max(0,h.impactRunJ||0);h.impactRunJ=0;
  if(heatRunMode(u)==='full'){h.runK=1;h.runPrev=null;h.hitW=0;return;}
  const hitW=h.hitW=Math.max(0,(h.hitW||0)+(hitJ/dt-(h.hitW||0))*(1-Math.exp(-dt/HEAT.hitTau)));
- const cap=h.cap??H.dis.reduce((a,d)=>a+Math.max(0,d.cap||0),0),allow0=cap*HEAT.balanceTarget,allow=Math.max(0,allow0-hitW),rate=madeJ/dt+Math.max(0,h.coolingSelfW||0),k=clamp(h.runK??1,0,1);
- // Two steps at different factors tell the heat that does not follow the factor (services, shields) from the heat
- // that does, so the factor that meets the allowance is solved directly; otherwise it is cut in proportion.
- const prev=h.runPrev;let next;
- const rated=(H.dis||[]).reduce((a,d)=>a+Math.max(0,d.cap||0),0);
+ /* #100 b (2026-12-11, user「直して」): the allowance is what the next heat solve will reject (heatReservedRejectionW of this step's
+    reservation, made for the throttle ordered: the step's heat against the step's cooling), not h.cap, the last solve's: after a coast or a low throttle the first full
+    step read the coast's small reservation as the ship's rejection and cut the factor to its floor (3–8 s of 10–60 % thrust with the
+    store empty, and swings between 0.1 and 1 after each low-throttle spell). */
+ const cap=h.online===false?0:heatProfile(u?.p)?heatReservedRejectionW(u,dt,true):h.cap??H.dis.reduce((a,d)=>a+Math.max(0,d.cap||0),0)/* a heat state with no design behind it (tests' synthetic ships) keeps the old reading */,allow0=cap*HEAT.balanceTarget,allow=Math.max(0,allow0-hitW),rate=madeJ/dt+Math.max(0,h.coolingSelfW||0),k=clamp(h.runK??1,0,1);
+ // 2026-12-11 #100 b (user「直して」): the heat is read against the throttle the engines actually ran at this step (x, the solve's
+ // throttleAsked), not against the factor. Two steps at different throttles tell the heat that does not follow the engines (services,
+ // shields) from the heat that does (h.runSlope, W per unit of throttle, kept from the last pair far enough apart), and the factor is the
+ // one at which a full order meets the allowance. Read against the factor as before, an order under the factor said nothing of the
+ // heat at it: the factor rose to 1 while the ship coasted or held a low order, the next full order put the excess in the store, and
+ // the drop that followed swung the mover's order and the engines with it. With no slope yet the factor is cut in proportion and rises
+ // by balanceRise, as before; a heat state with no engines solved (tests' synthetic ships) reads the factor as its throttle.
+ const prev=h.runPrev,F=HEAT.governEngineFloor,solved=Number.isFinite(u?.propulsion?.throttleAsked),x=clamp(solved?u.propulsion.throttleAsked:k,0,1),gOf=t=>clamp(solved?(t-F)/(1-F):t,0,1)/* the engines run at floor + (1 − floor) × the factor; read as its own throttle, the factor is the throttle */;let next;
+ if(prev&&Number.isFinite(prev.x)&&Math.abs(x-prev.x)>.02){const sl=(rate-prev.rate)/(x-prev.x);if(sl>0&&Number.isFinite(sl))h.runSlope=sl;}
+ const full=heatProfile(u?.p)?Math.max(0,heatDeliverableRejectionW(u)*HEAT.balanceTarget-hitW):allow/* a full order's cooling: what the converters reject when powered (this step's reservation is for this step's order) */,sl=h.runSlope>0?h.runSlope:0,target=sl>0?gOf((full-(rate-sl*x))/sl):null/* the factor at which a full order's heat meets that */;
+ const rated=(H.dis||[]).reduce((a,d)=>a+Math.max(0,d.cap||0),0),inc=(1-Math.exp(-dt/.25*-Math.log(1-HEAT.balanceRise)))/* balanceRise is the rise of a 0.25 s step; the same rise per second at any step (physics review 2026-11-15) */;
  if(!(allow0>0))next=rated>0?0:1;else if(!(allow>0))next=0;/* no converters by design: nothing to balance against, the store's own governor limits the ship (full-suite comparison 2026-11-15); converters lost to damage or power: held down (physics review 2026-11-15) */
- else if(rate>allow){const slope=prev&&Math.abs(k-prev.k)>1e-3?(rate-prev.rate)/(k-prev.k):0;next=slope>0?clamp((allow-(rate-slope*k))/slope,0,k):clamp(k*allow/rate,0,1);}
- else next=Math.min(1,k+(1-Math.exp(-dt/.25*-Math.log(1-HEAT.balanceRise)))*(1-rate/allow));/* balanceRise is the rise of a 0.25 s step; the same rise per second at any step (physics review 2026-11-15) */
- h.runPrev={k,rate};h.runK=next;
+ else if(rate>allow)next=target!=null&&(target<k||u?._runBinding===false)?Math.min(k,target):Math.min(k,clamp(k*allow/rate,0,1))/* while the factor binds and the slope sees no cut needed yet the heat is over the step's allowance (a stale slope, or cooling the plant cannot power), the proportional cut still applies (physics review 2026-12-11); an order below the factor is not cut for heat its own change made */;
+ else{const rise=Math.min(1,k+inc*(1-rate/allow));next=u?._runBinding===false?(target!=null?Math.max(k,Math.min(rise,target)):k)/* an order under the factor: the factor rises to the target at most and is not lowered (the heat measured is not the heat at the factor) */:target!=null?Math.min(rise,target):rise;}
+ h.runPrev={k,rate,x};h.runK=next;
 }
 function heatSwCharge(u,i,dE){const h=heatOf(u);if(h&&dE>0)h.esw[i]=(h.esw[i]||0)+HEAT.waste.sw*dE;}
 function heatSwShot(u,w){if(u.p.energyModel?.version===1)return;shipHeatAdd(u,HEAT.swShot*(w.k==='hion'?(w.Emax||SW_COMBAT.hion.E):swShipShotTT(w))*TT,null,'superweapon-shot');}
@@ -24081,6 +24092,21 @@ function heatConverterCaps(u,H){
 // reservation of the last heat solve (that follows the heat made). Offline: 0.
 function heatDeliverableRejectionW(u){const H=heatProfile(u?.p),h=u?.ht;if(!H||h&&h.online===false)return 0;const {cap}=heatConverterCaps(u,H);
  return H.dis.reduce((n,d,i)=>n+cap[i]*(d.power>0?(d.m>=0?powerFactor(u,'cooling',d.m):powerFactor(u,'source-terminal')):1),0);}
+// 2026-12-11 #100 b (user「直して」): the rejection the next heat solve will give, read between solves. The solve powers each converter by
+// the cooling reserved over its interval (h.cooling.reserveByNodeJ / reserveJ over h.elapsed), so the governor and balanced running read
+// the same figure instead of h.cap, the last solve's: heat is solved every HEAT.dt, and after a coast h.cap still held the coast's small
+// reservation while the step's own reservation, made for the throttle ordered, already covered full thrust. Before any reservation in the
+// interval it is h.cap; with no design behind the heat state, h.cap or the converters' sum.
+function heatCoolingNode(u,d){const m=d.m>=0?u.p.modules[d.m]:null;return d.id||m?.port||(m?.part!=null?'p'+m.part:d.m>=0?'cooling:'+d.m:null);}
+function heatReservedRejectionW(u,stepS=0,stepOnly=false){
+ const H=heatProfile(u?.p),h=u?.ht;if(!h)return 0;if(h.online===false)return 0;if(!H)return h.cap??0;
+ const el=Math.max(0,h.elapsed||0)+Math.max(0,stepS||0)/* a step whose reservation is booked and not yet counted in h.elapsed (heatRunThrottle, inside the power step) */,c=h.cooling;
+ // stepOnly: the reservation of the step just made (c.stepW, c.stepByNodeW), for comparing that step's heat; the solve itself takes the interval's mean.
+ const step=stepOnly&&c&&Number.isFinite(c.stepW);if(!step&&(!(el>0)||!c||!(c.reserveJ>0)))return h.cap??swRatedRejectionW(u);
+ const {cap}=heatConverterCaps(u,H),rated=coolingDemandW(u,H).reduce((a,W)=>a+W,0),reservedW=step?Math.max(0,c.stepW):Math.max(0,c.reserveJ||0)/el,reserve=step?c.stepByNodeW:c.reserveByNodeJ,per=step?1:el;
+ return H.dis.reduce((n,d,i)=>{if(!(d.power>0))return n+cap[i];const node=heatCoolingNode(u,d),local=reserve&&node&&(Object.hasOwn(reserve,node)||!Object.hasOwn(reserve,'cooling'))?Math.max(0,reserve[node]||0)/per:null;
+  return n+cap[i]*(d.m>=0?powerFactor(u,'cooling',d.m):powerFactor(u,'source-terminal'))*clamp(local==null?reservedW/Math.max(1e-30,rated):local/d.power,0,1);},0);
+}
 function heatTick(ctx,u,dt,interval=null){
  const H=heatProfile(u?.p);if(!u||u.dead||!(dt>0)||!Number.isFinite(dt))return;const h=heatOf(u);if(!h||!H)return;let T=interval;
  if(T==null){h.t=(h.t||0)+dt;h.elapsed=(h.elapsed||0)+dt;if(h.t<HEAT.dt)return;T=h.elapsed;h.t=0;h.elapsed=0;h.last=ctx?.time??null;}
@@ -24095,7 +24121,7 @@ function heatTick(ctx,u,dt,interval=null){
  for(let i=0;i<n;i++){const s=H.src[i],local=s.k==='engine'?h.engineE:s.k==='reactor'?h.reactorE:s.k==='feed'?h.feedE:null;gen[i]=s.k==='sw'?Math.max(0,h.esw[s.sw]||0)/T:Math.max(0,local?.[i]||0)/T+Math.max(0,h.e[s.k]||0)/T*Math.max(0,s.sh??1)/Math.max(1e-30,weights[s.k]);}
  const allPending=Object.values(h.e).reduce((a,J)=>a+Math.max(0,J||0),0)+[h.engineE,h.reactorE,h.feedE,h.esw].reduce((a,row)=>a+row.reduce((b,J)=>b+Math.max(0,J||0),0),0),assigned=gen.reduce((a,W)=>a+W,0)*T,unassigned=Math.max(0,allPending-assigned);
  const {secOk,em,fd,cap}=heatConverterCaps(u,H);
- const cooling=h.cooling,coolingRated=coolingDemandW(u,H).reduce((a,W)=>a+W,0),reservedW=cooling?Math.max(0,cooling.reserveJ||0)/T:0,coolingNode=d=>{const m=d.m>=0?u.p.modules[d.m]:null;return d.id||m?.port||(m?.part!=null?'p'+m.part:d.m>=0?'cooling:'+d.m:null);};
+ const cooling=h.cooling,coolingRated=coolingDemandW(u,H).reduce((a,W)=>a+W,0),reservedW=cooling?Math.max(0,cooling.reserveJ||0)/T:0,coolingNode=d=>heatCoolingNode(u,d)/* one rule with heatReservedRejectionW */;
  for(let i=0;i<H.dis.length;i++){const d=H.dis[i];if(d.power>0){const node=coolingNode(d),reserve=cooling?.reserveByNodeJ,local=reserve&&node&&(Object.hasOwn(reserve,node)||!Object.hasOwn(reserve,'cooling'))?Math.max(0,reserve[node]||0)/T:null;cap[i]*=(h.online?1:0)*(d.m>=0?powerFactor(u,'cooling',d.m):powerFactor(u,'source-terminal'))*clamp(local==null?reservedW/Math.max(1e-30,coolingRated):local/d.power,0,1);}}
  // Heat moves inside the ship for free in this aggregate model, but only final
  // exterior rejection (r.used) reduces Q. What the sources make now goes through
