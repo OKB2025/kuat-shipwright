@@ -50,12 +50,13 @@ test('a living-quarters part houses nobody: only the crew zones and the seats co
 });
 
 test('the shortage warning sends the user to the crew zones and the seats, not to living quarters',()=>{
- // A 300 m hull whose crew zone is a 10 m slice of its tail: 3 crew aboard for 234 operators.
- const s=mk(300),a=C.zoneSplit(s,1,0,290);C.zoneSetKind(s,a.ids[1],'crew');const S=C.computeStats(s),w=S.warnings.find(w=>w.code==='habitation');
+ // A 300 m hull whose crew zone is a 10 m slice of its tail, with a reactor to run (2026-12-11 #111: the hull itself takes no crew,
+ // the parts do — docs/crew-model-2026-12-11.md; was a bare hull's 234 operators by its volume).
+ const s=mk(300),a=C.zoneSplit(s,1,0,290);C.zoneSetKind(s,a.ids[1],'crew');s.parts.push({id:s.nextId++,k:'gen',c:[100,0,0],d:20});const S=C.computeStats(s),w=S.warnings.find(w=>w.code==='habitation');
  assert.ok(S.crewCapacity<S.crew&&w,'short of crew');
- assert.match(w.text,/^乗員区画の容積から武装の配電路 .* m³ を除いた居住容積と座席に乗れるのは /);assert.match(w.text,/区画割で乗員区画を作るか広げるか、座席を置くと乗れる人数が増えます（ほかの区画や部品では乗員を数えません）。$/);
+ assert.match(w.text,/^乗員区画の容積から武装の配電路 .* m³ を除いた居住容積に、必要な乗員 .* 名.*のうち .* 名が住めません.*士官 .* 名（個室 .* 室、1 名 90 m³）のうち .* 名、下士官兵 .* 名（2 人部屋 .* 室、1 名 .* m³）のうち .* 名が不足。/)/* 2026-12-11 #111: a ship's shortfall is told by officers' single rooms and ratings' two-person rooms (was 「…居住容積と座席に乗れるのは」, now the text of a design with seats) */;assert.match(w.text,/区画割で乗員区画を作るか広げるか、座席を置くと乗れる人数が増えます（ほかの区画や部品では乗員を数えません）。$/);
  assert.doesNotMatch(w.text,/居住区/);
  assert.deepEqual(JSON.parse(JSON.stringify(w.targets)),[{tab:'zones'},{part:'automation'}],'the zone editor and the automation part, no living-quarters part');
- const en=run('KSI18n').t(w.text);assert.match(en,/^After deducting .* from the crew zones, the habitable space and the seats accommodate /);assert.match(en,/or placing seats, makes room for more crew \(no other zone or part houses crew\)\.$/);
+ const en=run('KSI18n').t(w.text);assert.match(en,/^The living space of the crew zones less the weapons' conduits \(.* m³\) cannot house .* of the .* crew needed .*: .* of .* officers \(.* single rooms, 90 m³ a head\) and .* of .* ratings \(.* double rooms, .* m³ a head\) are short\. /)/* 2026-12-11 #111 the officers'/ratings' text (was the seats' 「After deducting …」) */;assert.match(en,/or placing seats, makes room for more crew \(no other zone or part houses crew\)\.$/);
  assert.match(app,/if\(t\.tab==='zones'\)\{designUIOpen\('zones'\);return;\}/,'the link opens the zone editor');assert.match(app,/t\.tab==='zones'\?'区画割'/,'and is named for it');
 });

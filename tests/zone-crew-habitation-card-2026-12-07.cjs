@@ -25,7 +25,7 @@ test('the living space is the crew zones\' (an undivided design houses nobody)',
 test('the card speaks of the crew zones, and says so when there is none',()=>{
  const none=mk(),S0=C.computeStats(none),h0=card(none,S0);
  assert.match(h0,/<h4>乗員区画と乗員<\/h4>/);assert.match(h0,/<dt>乗員区画の容積（給電路を除く）<\/dt><dd>0 m³<\/dd>/);assert.match(h0,/<dt>乗員の数（乗員区画＋座席）<\/dt><dd>0 名<small>乗員区画 0 名・座席 0 席<\/small><\/dd>/);
- assert.match(h0,/data-no-crew-zone>乗員区画も座席もありません。/);assert.match(h0,/乗員は、乗員区画と座席（要員区画）にだけ乗ります。ほかの区画や部品では乗員を数えません。/);assert.ok(S0.crew>0,'the hull\'s own stations need operators');assert.match(h0,new RegExp(`定員（操作要員） ${S0.crew} 名`));assert.match(h0,/定員は、部品を動かす操作要員の数です。戦闘では、操作要員は各区画に散らばっています。/);
+ assert.match(h0,/data-no-crew-zone>乗員区画も座席もありません。/);assert.match(h0,/乗員は、乗員区画と座席（要員区画）にだけ乗ります。ほかの区画や部品では乗員を数えません。/);assert.equal(S0.crew,0,'a bare hull needs no operators (2026-12-11 #111: crew by parts and fits only, docs/crew-model-2026-12-11.md; was > 0 by the hull\'s volume)');assert.match(h0,new RegExp(`定員（操作要員） ${S0.crew} 名`));assert.match(h0,/定員は、部品を動かす操作要員の数です。戦闘では、操作要員は各区画に散らばっています。/);
  const s=mk(),a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[0],'crew');const S=C.computeStats(s),h=card(s,S);
  assert.match(h,new RegExp(`<dt>乗員区画の容積（給電路を除く）</dt><dd>${Math.round(S.habitableVolume)} m³</dd>`));assert.match(h,new RegExp(`<dt>乗員の数（乗員区画＋座席）</dt><dd>${S.crewCapacity} 名<small>乗員区画 ${Math.floor(S.habitableVolume/S.personVolume)} 名・座席 0 席</small></dd>`));assert.doesNotMatch(h,/data-no-crew-zone/);
  for(const html of [h0,h]){assert.doesNotMatch(html,/空き容積/,'no free-volume wording');assert.doesNotMatch(html,/data-habitation-view/,'no free-volume X-ray button');assert.doesNotMatch(html,/緑の点/);}

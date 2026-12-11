@@ -3358,6 +3358,13 @@ function showInspect(hit) {
   renderSelStrip();
 }
 function hideInspect() { const had = !!st.inspect; st.inspect = null; const b = $('#inspect'); if (b) b.hidden = true; if (had) renderSelStrip(); }
+// 2026-12-11 #111 a part's or fit's crew on a ship (Core partCrewBase / fitMountCrew) and its profile (CREW_PROFILES: 有人 / 自動化).
+function crewProfileHTML(list, x) {
+  if (!S?.crewRoles || !x || !(x.id > 0)) return '';
+  const n = list === 'fits' ? S.crewFits?.[x.id] : S.crewParts?.[x.id], key = C.crewProfileKey(x);
+  const btn = (k) => `<button type="button" class="chip${key === k ? ' on' : ''}" data-crew-profile="${k}" data-crew-list="${list}" data-crew-id="${x.id}" aria-pressed="${key === k}">${esc(C.CREW_PROFILES[k].name)}</button>`;
+  return `<div class="ins-row" data-crew-row>要員 ${num(Math.round(n || 0))} 名 · ${Object.keys(C.CREW_PROFILES).map(btn).join('')}</div>`;
+}
 function fitDetailHTML(f) {
   const d = C.FITS[f.k], sp = C.fitSpec(f) || d, ped = f.base + f.ped;
   let html = fitPedestalAllowed(f) ? `<div class="ins-row">支持台 ${ped.toFixed(1)} m（自動 ${f.base.toFixed(1)}＋追加 ${f.ped.toFixed(1)}）・${esc(C.AXNAME[f.a])}${f.tilt?` · 面に沿って ${Math.round(Math.acos(C.clamp(C.dot(f.tilt,C.AXES[f.a]),-1,1))*180/Math.PI)}° 傾斜`:''}</div>` : `<div class="ins-row">支持台なし・${esc(C.AXNAME[f.a])}</div>`;
@@ -3369,7 +3376,7 @@ function fitDetailHTML(f) {
     else html += '<div class="ins-note">射界を計算中…</div>';
   } else {
     const vw = S && S.fitInfo[f.id];
-    html += `<div class="ins-row">視界 ${vw != null ? fPct(vw) : '—'}・乗員 ${d.crew}名</div>`;
+    html += `<div class="ins-row">視界 ${vw != null ? fPct(vw) : '—'}${S?.crewRoles ? '' : `・乗員 ${d.crew}名`}</div>`;
   }
   return html;
 }
@@ -3395,15 +3402,15 @@ function stripFacts(t) {
       if (sp.store) bits.push(storeCapText(sp.store)); else if (sp.msl) bits.push(`${sp.msl}TT${sp.ionMsl ? '（イオン）' : ''}／20秒`); else if (sp.tt) bits.push(`一斉射 ${fTT(sp.tt)}`); else if (sp.ion) bits.push(`イオン斉射 ${fTT(sp.ion)}`);
       if (sp.power) bits.push(`電力 ${fW(sp.power)}`);
       if (Array.isArray(arc)) bits.push(`射界 最大 ${Math.round(Math.max(...arc) * 100)}%`);
-    } else { const vw = S?.fitInfo?.[f.id]; bits.push(`視界 ${vw != null ? fPct(vw) : '—'}`); if (d.crew) bits.push(`乗員 ${d.crew}名`); }
-    return {title: d.name, id: f.id, tw: f.tw != null || f.vt != null, line: bits.join(' · '), detail: () => fitDetailHTML(f)};
+    } else { const vw = S?.fitInfo?.[f.id]; bits.push(`視界 ${vw != null ? fPct(vw) : '—'}`); if (S?.crewRoles ? S.crewFits?.[f.id] > 0 : d.crew) bits.push(`要員 ${num(Math.round(S?.crewRoles ? S.crewFits[f.id] : d.crew))}名`); }
+    return {title: d.name, id: f.id, tw: f.tw != null || f.vt != null, line: bits.join(' · '), detail: () => fitDetailHTML(f) + crewProfileHTML('fits', f)};
   }
   if (t.list === 'parts') {
     if(t.it.feedLine){const p=t.it;return {title:'供給路',id:null,tw:false,line:`${fLen(p.lengthM||0)} · 直径 ${num(p.d,3)} m`,detail:()=>partInfoHTML(p).replace(/^<b>[^<]*<\/b>/,'')};}
     if(t.it.transmission||t.it.drivetrain){const p=t.it;return {title:p.drivetrain?'機関動力伝達路':'推進配電路',id:null,tw:false,line:`${fLen(p.lengthM||0)} · ${fW(p.capacityW||0)} · ${num(C.partVolume(p),3)} m³`,detail:()=>partInfoHTML(p).replace(/^<b>[^<]*<\/b>/,'')};}
     const p = t.it, V = C.isHullStructure?.(p)&&Number.isFinite(S?.info?.[p.id]?.materialVolume)?S.info[p.id].materialVolume:editorCanMeshPart(p)?C.partVolume(enginePending()?requestedPart(p):p):null, size = C.isShapePart(p) || p.room ? (p.room || p.s).map(v => num(v,3)).join('×') + ' m' : `${p.k === 'hangar' ? '一辺' : '⌀'} ${precisePartSize(p) ? num(p.d, 3) + ' m' : fLen(p.d)}`;
     const key = V===null?'計算中…':C.isReactor(p) ? reactorOutputText(p) : ['shield', 'localShield'].includes(p.k) ? `出力 ${fW(V * C.K.shieldW)}` : p.k === 'hyper' ? `有効容量 ${ja(C.hyperCapacity(p))} m³` : p.k === 'engine' ? p.machineryId!=null&&p.machineryId!==p.id ? `接続機関の最大入力 ${fW(engineSourceInput(engineSpecForUI(p)))}` : engineMassCurrentForUI()?`推力 ${sci(engineSpecForUI(p).ratedThrustN)} N`:'計算中…' : p.k === 'hangar' ? `容量 ${C.hangarCapacity(p).toFixed(2)} サイズ` : `体積 ${num(V,3)} m³`;
-    return {title: C.partLabel(p), id: p.id > 0 ? p.id : null, tw: p.tw != null || p.vt != null, line: size + ' · ' + key, detail: () => partInfoHTML(p).replace(/^<b>[^<]*<\/b>/, '')};
+    return {title: C.partLabel(p), id: p.id > 0 ? p.id : null, tw: p.tw != null || p.vt != null, line: size + ' · ' + key, detail: () => partInfoHTML(p).replace(/^<b>[^<]*<\/b>/, '') + crewProfileHTML('parts', p)};
   }
   const x = t.p[0], sb = C.sectionBase(ship.hull, Math.max(0, Math.min(ship.hull.L, x)));
   return {title: '船体', id: null, line: `艦尾から ${fLen(x)} · 断面 ${fLen(sb.hw * 2)} × ${fLen(sb.h)}`, detail: () => hullDetailHTML(t.p)};
@@ -11555,9 +11562,16 @@ function feedTop(n=5){const info=S?.feedInfo||{};return Object.entries(info).map
 // gone (the zones themselves are drawn in the see-through view). Then (user「乗員区画、要員区画以外では乗員数をカウントしないように」, asked:
 // 「定数は操作要員、乗員数は乗員区画＋座席でそれ以外の場所で乗員はカウントしない。戦闘は各区画に必要乗員が散らばる」) the crew aboard are the
 // crew zones' and the seats' (要員区画（座席）) only; the old living-quarters part houses nobody.
+// 2026-12-11 #111 the crew by role (Core S.crewRoles), the officers' rooms and the ratings' rooms (S.crewHousing), and one switch for every part's profile.
+const CREW_ROLE_NAMES={command:'指揮',control:'制御システム・センサー',guns:'砲・発射機',engineering:'機関（反応炉・推進・ハイパードライブ・シールド・変換装置）',tanks:'ハイパーマター貯蔵庫',deckCrew:'甲板要員（運用甲板）',hatches:'ハッチ管制員',damageControl:'応急（ダメージコントロール）',support:'生活支援（補給・医療・調理など）'};
+function crewRolesHTML(){if(!S?.crewRoles)return '';const R=S.crewRoles,h=S.crewHousing,all=[ship,...ship.parts,...ship.fits,...ship.hatches],auto=all.filter(x=>C.crewProfileKey(x)==='automated').length,cur=auto===0?'manual':auto===all.length?'automated':'';
+ const rows=C.CREW_ROLES.map(r=>`<tr><th>${CREW_ROLE_NAMES[r]||r}</th><td>${num(Math.round(R[r].n))}</td><td>${num(Math.round(R[r].officers))}</td></tr>`).join('');
+ const housing=h?`<p data-crew-housing>士官 ${num(h.officers)} 人（個室 ${num(h.officerRooms)} 室）${h.officerShort>0?` <span class="neg">不足 ${num(h.officerShort)} 人</span>`:''}／下士官兵 ${num(h.ratings)} 人（2 人部屋 ${num(h.ratingRooms)} 室）${h.ratingShort>0?` <span class="neg">不足 ${num(h.ratingShort)} 人</span>`:''}</p>`:'';
+
+ return `<h4>要員の内訳</h4>${housing}<h4>艦の乗員（役割ごと）</h4><table class="crew-roles" data-crew-roles><thead><tr><th>役割</th><th>人数</th><th>うち士官</th></tr></thead><tbody>${rows}</tbody></table>${S.autoCrew>0?`<p class="note">自動化装置が ${num(S.autoCrew)} 名分を受け持ちます（内訳は受け持ち前の人数）。</p>`:''}<p>全部品の要員：${Object.keys(C.CREW_PROFILES).map(k=>`<button type="button" class="chip${cur===k?' on':''}" data-crew-profile-all="${k}" aria-pressed="${cur===k}">${esc(C.CREW_PROFILES[k].name)}</button>`).join('')}${cur?'':' <small>（部品ごとに混在）</small>'}</p><p class="note">要員は部品・装備ごとの基準量で数えます：指揮区画・制御システム区画とセンサーは容積、砲は 1 基ごと、反応炉・推進器・ハイパードライブ・シールド発生器は 1 基ごとの基本人数、すべての部品は伝達エネルギー、ハイパーマター貯蔵庫は搭載トン数、運用甲板（甲板要員）は床面積、ハッチ（管制員）は 1 基ごと。その 5% が応急、さらに 20% が生活支援です。設計図には搭載機がないので、搭載航空隊（搭乗員と整備要員）は艦隊の編成で積んだ機体だけで決まり、艦の乗員とは別に数えます。船体や構造物の容積では要員は増えません。士官は個室（1 人 ${num(C.officerVolume?.()||90)} m³）、下士官兵は 2 人部屋（1 人 ${num(S.personVolume||45)} m³）に住みます。部品を選び「有人／自動化」を切り替えると、その部品の要員が変わります。</p>`;}
 function habitationHTML(){const K=S?.personVolume||0,F=S?.autoHabitationVolume||0,H=S?.habitableVolume??F,top=feedTop(5),short=(S?.habit??1)<1,seats=S?.seats||0,living=K>0?Math.floor(H/K):0,noRoom=S&&!((S.zones?.total?.crew||0)>0)&&!seats;
  const rows=[['乗員区画の容積（給電路を除く）',ja(H)+' m³'],['1名あたり',`${ja(K)} m³（部屋 ${num(C.CREW_LIVING_M3,1)}＋廊下 ${num(Math.max(0,K-C.CREW_LIVING_M3),1)}）`],['乗員の数（乗員区画＋座席）',`${num(S?.crewCapacity??(living+seats))} 名<small>乗員区画 ${num(living)} 名・座席 ${num(seats)} 席</small>`]];
- return `<div class="pgroup blueprint-card" id="habitation-editor"><h4>乗員区画と乗員</h4><dl class="engineering-stats">${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p>定員（操作要員） ${num(S?.crew||0)} 名 · 乗艦 ${num(S?.crewAboard??S?.crew??0)} 名${short?` <span class="neg">（${num((S?.crew||0)-(S?.crewAboard||0))} 名不足）</span>`:''} · 兵員枠 ${num(S?.troopCapacity||0)} 名</p><h4>武装への給電</h4><p>武装 ${num(S?.feedCount||0)} 基 · 要求電力 ${fW(S?.feedDemand||0)} · 平均給電距離 ${fLen(S?.feedLength||0)}</p><p class="note">反応炉から武装までの距離で送電損失と発熱を計算します。</p>${top.length?`<div class="feed-top">${top.map(r=>`<button class="engine-row" data-layout-fit="${r.f.id}"><span>${esc(C.FITS[r.f.k].name)} #${r.f.id}</span><b>${feedSrc(r.fd,true)} · ${fLen(r.l)}</b></button>`).join('')}</div>`:''}${noRoom?'<p class="neg" data-no-crew-zone>乗員区画も座席もありません。区画割で区画を乗員区画にするか、座席を置いてください。</p>':''}<p class="note">乗員は、乗員区画と座席（要員区画）にだけ乗ります。ほかの区画や部品では乗員を数えません。給電路が通る分は除きます。乗員区画に置いた部品は働きません（砲の基部などが入り込んだ分は除きます）。乗員区画は、5×5×3 m の部屋（1 部屋 2 名）と、部屋どうしをつなぐ廊下として数えます。</p><p class="note">定員は、部品を動かす操作要員の数です。戦闘では、操作要員は各区画に散らばっています。兵員は、乗員区画の残りと兵員室に乗ります。</p></div>`;
+ return `<div class="pgroup blueprint-card" id="habitation-editor"><h4>乗員区画と乗員</h4><dl class="engineering-stats">${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p>定員（操作要員） ${num(S?.crew||0)} 名 · 乗艦 ${num(S?.crewAboard??S?.crew??0)} 名${short?` <span class="neg">（${num((S?.crew||0)-(S?.crewAboard||0))} 名不足）</span>`:''} · 兵員枠 ${num(S?.troopCapacity||0)} 名</p>${crewRolesHTML()}<h4>武装への給電</h4><p>武装 ${num(S?.feedCount||0)} 基 · 要求電力 ${fW(S?.feedDemand||0)} · 平均給電距離 ${fLen(S?.feedLength||0)}</p><p class="note">反応炉から武装までの距離で送電損失と発熱を計算します。</p>${top.length?`<div class="feed-top">${top.map(r=>`<button class="engine-row" data-layout-fit="${r.f.id}"><span>${esc(C.FITS[r.f.k].name)} #${r.f.id}</span><b>${feedSrc(r.fd,true)} · ${fLen(r.l)}</b></button>`).join('')}</div>`:''}${noRoom?'<p class="neg" data-no-crew-zone>乗員区画も座席もありません。区画割で区画を乗員区画にするか、座席を置いてください。</p>':''}<p class="note">乗員は、乗員区画と座席（要員区画）にだけ乗ります。ほかの区画や部品では乗員を数えません。給電路が通る分は除きます。乗員区画に置いた部品は働きません（砲の基部などが入り込んだ分は除きます）。乗員区画は、5×5×3 m の部屋（1 部屋 2 名）と、部屋どうしをつなぐ廊下として数えます。</p><p class="note">定員は、部品を動かす操作要員の数です。戦闘では、操作要員は各区画に散らばっています。兵員は、乗員区画の残りと兵員室に乗ります。</p></div>`;
 }
 function compartmentWeaponsPanel(){
  const tab=st.tab;st.tab='arm';baseRenderPanel();referencePanel($('#panel'));st.tab=tab;
@@ -11723,6 +11737,8 @@ function bindLayout(){
   if(d.layoutTab){openLayoutTarget({tab:d.layoutTab});return;}
   if('layoutShape'in d){openLayoutTarget({part:'struct'});return;}
   if('habitationMenu'in d){openLayoutTarget({tab:'systems',section:'habitation'});return;}
+  if(d.crewProfile&&d.crewList){/* 2026-12-11 #111 one part's, fit's or hatch's crew profile */const list=d.crewList,id=+d.crewId,key=d.crewProfile;if(!['parts','fits','hatches'].includes(list)||!C.CREW_PROFILES[key])return;mutate('要員の種類を変える',()=>{const x=ship[list]?.find(o=>o.id===id);if(!x)return '対象が見つかりません';if(key==='manual')delete x.crewProfile;else x.crewProfile=key;},'none');renderPanel();return;}
+  if(d.crewProfileAll){/* every part, fit and hatch at once, and the zones' rooms (the ship's own profile) */const key=d.crewProfileAll;if(!C.CREW_PROFILES[key])return;mutate('全部品の要員の種類を変える',()=>{for(const x of [ship,...ship.parts,...ship.fits,...ship.hatches]){if(key==='manual')delete x.crewProfile;else x.crewProfile=key;}},'none');renderPanel();return;}
   if('lockHull'in d){mutate('基本船体を確定',()=>ship.hullLocked=true,'none');renderPanel();return;}
   if(d.placementalign){st.alignment=d.placementalign;renderPanel();return;}
   if(d.alignselected&&st.sel?.list==='fits'){const f=selItem();if(f){mutate('中心線・中心面へ整列',()=>{const q=C.alignedPosition(ship,f.p,d.alignselected),n=f.n||C.AXES[f.a];for(let a=0;a<3;a++)if(Math.abs(n[a])>.7)q[a]=f.p[a];moveFitTo(f,q,n);const tw=f.tw!=null?ship.fits.find(g=>g.id===f.tw):null;if(tw&&Math.abs(f.p[2])<=C.FITS[f.k].r){C.removeItem(ship,'fits',tw.id,false);delete f.tw;}},'fits');}renderPanel();return;}
