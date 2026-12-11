@@ -119,6 +119,8 @@ test('kinds named like built-in properties are stand-ins too, also beside a conv
  assert.match(app,/toast\(`\$\{esc\(list === 'parts' \? C\.partLabel\(it\) : C\.FITS\[it\.k\]\.name\)\} を同じ設定で設置できます`\)/,'a part name is escaped in the note');
  assert.match(app,/it\.k === C\.OBSOLETE_PART\) \{ toast\('廃止部品は新しく設置できません'\); return; \}/);assert.equal(C.OBSOLETE_PART,'obsolete');assert.ok(en.includes('"廃止部品は新しく設置できません"'));
  /* 2026-12-07 expectation changed: a5c9a12d put the reactor conversion of a pasted clipboard (migrateReactorRooms, migrated1) before this
-    step, so it now reads migrated1; the step itself is unchanged. This file was not in the full-suite list then, so the failure went unseen. */
- assert.match(app,/C\.migrateUnknownParts\?C\.migrateUnknownParts\(migrated1\):migrated1/,'a pasted unknown kind is a stand-in as well');
+    step, so it now reads migrated1; the step itself is unchanged. This file was not in the full-suite list then, so the failure went unseen.
+    2026-12-11 expectation changed again: #187 (empty-zone box removal) put migrateRetiredZoneBoxes (migrated1z) before this step, so it now
+    reads migrated1z; the step itself is unchanged. #187's full-run comparison did not catch it (found in #100 b's full run). */
+ assert.match(app,/C\.migrateUnknownParts\?C\.migrateUnknownParts\(migrated1z\):migrated1z/,'a pasted unknown kind is a stand-in as well');
 });
