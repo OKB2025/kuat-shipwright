@@ -2304,7 +2304,7 @@ function meshOnePart(out,p,ship,opt,glow){
     // v24 Solids measured from the user's STL models (the CIS examples, ids from 100000) form the hull itself:
     // they take the hull structure's own plating (texture, tone and scale), without the per-plate structure detail.
     if(isStructuralPart(p)&&measuredHullSolid(ship,p)){const T=equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p));hullTriangleMesh(out.struct,T,opt.coded?d.col:ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);return;}
-    if(isStructuralPart(p)){let T=equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p));if(C.isHullStructure?.(p))T=renderHullTriangles(ship,T,p);hullTriangleMesh(out.struct,T,p.paint?hex(p.paint):ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);if(p.bands)structureBands(p,out.struct,T);if(p.stripes&&p.form==='shell')shellStripes(p,out.struct);if(p.arcBands&&!ship.solidCuts?.some(c=>ship.hull.assembly||c.structures))arcPaintBands(p,out.struct);return;}
+    if(isStructuralPart(p)){let T=equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p));T=C.isHullStructure?.(p)?renderHullTriangles(ship,T,p):renderStructureTriangles(ship,T);hullTriangleMesh(out.struct,T,p.paint?hex(p.paint):ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);if(p.bands)structureBands(p,out.struct,T);if(p.stripes&&p.form==='shell')shellStripes(p,out.struct);if(p.arcBands&&!ship.solidCuts?.some(c=>ship.hull.assembly||c.structures))arcPaintBands(p,out.struct);return;}
     const weaponBody=C.superweaponBodyTriangles?.(p);if(weaponBody){triangleMesh(out.hyper,weaponBody,color,36);return;}
     if(p._packing){triangleMesh(out.interior,p._packing.tris,color,36);return;}
     if(p._clip&&k!=='hangar'){triangleMesh(out.interior,p._clip.tris,color,36);return;}
@@ -2380,6 +2380,19 @@ function hullBayCapFilter(ship,owner=null){
  return tri=>{const q=[point(Array.from(tri.slice(0,3))),point(Array.from(tri.slice(3,6))),point(Array.from(tri.slice(6,9)))],p=[0,1,2].map(a=>(q[0][a]+q[1][a]+q[2][a])/3);return caps.some(({h,b,bay})=>{const axis=C.hatchAxes(h).axis,plane=b[axis+(h.n[axis]>0?0:3)];return q.every(v=>Math.abs(v[axis]-plane)<.001)&&p.every((v,a)=>v>=b[a]-.001&&v<=b[a+3]+.001)&&C.inPart(bay,world(C.add(p,C.mul(h.n,.05))))&&C.inPart(bay,world(C.sub(p,C.mul(h.n,.05))));});};
 }
 function renderHullTriangles(ship,T,owner=null){const skip=hullBayCapFilter(ship,owner);if(!skip)return T;const out=[];for(let i=0;i<T.length;i+=9){const tri=T.subarray(i,i+9);if(!skip(tri))for(const v of tri)out.push(v);}return out.length===T.length?T:Float32Array.from(out);}
+// 2026-12-11 (user「運用甲板内に外壁が入り込んで甲板が見えない」, the Dreadnought's deck inside the mesh structure 111): Core
+// pierces a structure only by the hatch's opening box (mouth to sill) and closes the cut with walls on that box's faces, so
+// the structure stays a closed solid for its material. Drawn, those walls stand inside the deck: a tunnel the size of the
+// mouth whose end wall at the sill and floor hid the deck behind it. As hullBayCapFilter drops a hull's sill cap, a wall lying
+// on a face of a portal hatch's opening box, within that box, with the bay's room on both sides of it, is not drawn: the
+// room's own walls (roomMesh) close the deck. Only the drawing changes; the structure's material and the opening do not.
+function structureBayWallFilter(ship){
+ const walls=[];for(const h of ship.hatches||[]){if(!h.portal||h.hullOwner)continue;const bay=ship.parts.find(p=>p.id===h.bay&&p.k==='hangar'),b=bay&&C.openingBounds(ship,h);if(b)walls.push({b,bay});}
+ if(!walls.length)return null;
+ return tri=>{const q=[Array.from(tri.slice(0,3)),Array.from(tri.slice(3,6)),Array.from(tri.slice(6,9))],c=[0,1,2].map(a=>(q[0][a]+q[1][a]+q[2][a])/3);
+  return walls.some(({b,bay})=>c.every((v,a)=>v>=b[a]-.001&&v<=b[a+3]+.001)&&[0,1,2].some(a=>[b[a],b[a+3]].some(plane=>q.every(v=>Math.abs(v[a]-plane)<.001)&&C.inPart(bay,c.map((v,k)=>k===a?v+.05:v))&&C.inPart(bay,c.map((v,k)=>k===a?v-.05:v)))));};
+}
+function renderStructureTriangles(ship,T){const skip=structureBayWallFilter(ship);if(!skip)return T;const out=[];for(let i=0;i+8<T.length;i+=9){const tri=T.slice(i,i+9);if(!skip(tri))for(const v of tri)out.push(v);}return out.length===T.length?T:Float32Array.from(out);}
 function meshHull(ship){
   if(ship.hullSkin?.enabled||ship.hull.assembly)return new Geo(16);
   const equipment=equipmentSkinPatches(ship,'hull');if(!equipment.length&&!launcherRecessHost(ship,'hull')&&!ship.solidCuts?.length&&!ship.trenches?.some(t=>t.mode==='split')&&!ship.hull.stations?.length&&!ship.hatches.some(h=>h.portal)&&ship.hull.sec!=='warship')return v3MeshHull(ship);
@@ -3240,7 +3253,7 @@ function meshHatches(ship){
   for(const h of ship.hatches.filter(h=>h.portal&&!h.skinAsset)){
     const b=C.openingBounds(ship,h);if(!b)continue;
     const {axis,longAxis:l,widthAxis:u}=C.hatchAxes(h),step=Math.max(1,Math.ceil((b[l+3]-b[l])/16)),g=out.open,open=h.open??1;
-    const sample=(x,v)=>C.openingSurfacePoint(ship,h,x,v),edges=[b[u],b[u+3]],col=ship.paint==='republic'?[138,47,54]:[173,178,179];
+    const sample=(x,v)=>C.openingFieldPoint(ship,h,x,v),edges=[b[u],b[u+3]],col=ship.paint==='republic'?[138,47,54]:[173,178,179];
     for(let i=0;i<step;i++){
       const x0=C.lerp(b[l],b[l+3],i/step),x1=C.lerp(b[l],b[l+3],(i+1)/step);
       for(let side=0;side<2;side++){
@@ -3264,7 +3277,7 @@ const RAY_FIELD_COL=[150,205,255],RAY_HALO_COL=[110,180,255];
 function meshRayField(g,ship,h,b,open){
   const {longAxis:l,widthAxis:u}=C.hatchAxes(h),x0=b[l],x1=b[l+3],len=x1-x0;if(!(len>0))return;
   const mid=(b[u]+b[u+3])/2,slide=C.slidingHatchSpec(ship,h),full=x=>C.openingHalf(b,x,u),half=x=>slide&&!slide.swapped&&!slide.flap?Math.min(full(x),slide.travel*open):full(x)*open/* #87 a door that parts along the other axis, or a flap, narrows the field evenly while it moves */;
-  const R=C.clamp(Math.min(len,2*Math.max(full(x0),full(x1)))*.1,2.5,12),r=Math.min(R,len/2),sample=(x,v)=>C.openingSurfacePoint(ship,h,x,v),inset=h._rayInset||0;
+  const R=C.clamp(Math.min(len,2*Math.max(full(x0),full(x1)))*.1,2.5,12),r=Math.min(R,len/2),sample=(x,v)=>C.openingFieldPoint(ship,h,x,v),inset=h._rayInset||0;
   const xs=[x0,x0+r],inner=len-2*r,n=Math.ceil(inner/16);for(let i=1;i<n;i++)xs.push(x0+r+inner*i/n);if(inner>1e-6)xs.push(x1-r);xs.push(x1);
   const put=(ps,ts,col,a)=>{if(ps.every(Boolean))quad(g,ps,h.n,ts.map(t=>[C.clamp(t,0,1),0]),col,a);};
   // Field: four columns across (edge, one rim width in, mirrored) at every station.
