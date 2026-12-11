@@ -1,5 +1,16 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-05",
- "ships": {}
+ "built": "2026-12-11",
+ "ships": {
+  "dreadnaught": {
+   "combat": {
+    "sha256": "e1e5e297d57abc0cf58c8082b11d07caba053d3b539195fd9d0882557d7657c6"
+   },
+   "design": {
+    "sha256": "48af62232b8eba0cd83444234d8c8dcd400c6a05bcc3c03f4ee41b425b82de97",
+    "jsonSha256": "1211c227ad86c0ab4b75be3abfe2e80e3fa0e237550a6bf1906e5442cef5ee1d",
+    "blueprintSha256": "6ce3464f669614afbfe9bfb5cc911ae066755037ff658cfa5354732042ebecee"
+   }
+  }
+ }
 }

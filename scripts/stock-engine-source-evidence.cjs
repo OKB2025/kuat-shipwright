@@ -64,7 +64,10 @@ function expectedSourceLayout(source,key=source?.key){
  return {blueprint,transforms};
 }
 function normalizeStructure(part,normalizations){
- if(!part)return null;const out=publicValue(part);if(out.form==='shell'&&out.shellFlip===false){delete out.shellFlip;normalizations.push('false-shellFlip-default');}return out;
+ if(!part)return null;const out=publicValue(part);if(out.form==='shell'&&out.shellFlip===false){delete out.shellFlip;normalizations.push('false-shellFlip-default');}
+ /* 2026-12-11 the 「トレンチ内の設備密度」 setting (detail) is retired: a save no longer writes it, also not in a sub-hull's hullData, and a load shows
+    the standard detail. It never moved a structure, so a source's hullData.detail is dropped before the comparison. */
+ if(out.hullData&&Object.hasOwn(out.hullData,'detail')){delete out.hullData.detail;normalizations.push('retired-hullData-detail');}return out;
 }
 // v27 (2026-11-17) The automatic support under a turret is derived geometry. A source saved with an older support version (the
 // outline of the turret's base) is compared with the support the current rules make at the same anchor and height (the circle
@@ -108,7 +111,7 @@ function generatedPrimaryEvidence(C,ship,source,expected){
  const proof={required,accepted:false,sourceId:original?.id??null,actualId:actual?.id??null,descriptorEquivalent:false,worldTrianglesIdentical:false,ownedFits:[],ownedHatches:[]};
  if(!required)return {...proof,passed:true};
  if(!['mc80home','mc80liberty','mc75','mc30c'].includes(source.key)||rawPrimaries.length!==1||actualPrimaries.length!==1||!planned)return {...proof,passed:false};
- const withoutId=p=>{const v=publicValue(p);delete v.id;return v;};
+ const withoutId=p=>{const v=publicValue(p);delete v.id;if(v.hullData)delete v.hullData.detail/* 2026-12-11 retired setting, see normalizeStructure */;return v;};
  proof.descriptorEquivalent=equivalent(withoutId(planned),withoutId(actual));
  if(declaredFraming)proof.exactDeclaredFraming=sha(stable(actual.hullData?.framingSamples)??'<absent>')===MC75_FRAMING_EXPECTED_SHA;
  const actualFits=new Map(ship.fits.map(f=>[f.id,f]));

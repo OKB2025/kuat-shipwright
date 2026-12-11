@@ -1,4 +1,11 @@
 {
  "note": "作例の原本。ユーザーが設計画面で作り、JSON で渡した設計を、gzip にしてここに置く。作例はこのファイルをそのまま読み込んだもの（Core.buildDesign は組み立て直さない）。2026-12-05、ユーザー「作例自体を一度破棄する。全て作り直す」「作例は再生成しない。全て空にする。こっちからJSONで渡す」により、それまでの作例はすべて破棄し、ここは空から始める。",
- "designs": {}
+ "designs": {
+  "dreadnaught": {
+   "file": "assets/source/examples/dreadnaught.json.gz",
+   "gzip_sha256": "1be12ece1446f18d0ec7b7eed35598b9d8a6e1c3e734f6c4e599cd6ffa58a0d8",
+   "source_sha256": "6d5b75cb706dabfbdf03eaf07132cc9b24f0f185bfc5a5d5aa1de62a634aa08c",
+   "source_bytes": 358543
+  }
+ }
 }
