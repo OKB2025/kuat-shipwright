@@ -2816,7 +2816,7 @@ function hydrateEditorHull(p){
  if(editorPublicKey(local.hull)!==editorPublicKey(p.hullProfile)||editorPublicKey(local._hullData)!==editorPublicKey(p.hullData))return false;
  local.hull=local._hullProfile=p.hullProfile;local._hullData=p.hullData;
  for(const k of ['cuts','trenches','solidCuts','subs','hatches'])Object.defineProperty(local,k,{enumerable:true,configurable:true,get:()=>p.hullData[k]||(p.hullData[k]=[]),set:v=>{p.hullData[k]=v;}});
- for(const k of ['hullSkin','hullBands','paint','detail','reference'])Object.defineProperty(local,k,{enumerable:true,configurable:true,get:()=>p.hullData[k],set:v=>{if(v==null)delete p.hullData[k];else p.hullData[k]=v;}});
+ for(const k of ['hullSkin','hullBands','paint'/* 2026-12-11 'detail' retired: the sub-hull shows the standard detail */,'reference'])Object.defineProperty(local,k,{enumerable:true,configurable:true,get:()=>p.hullData[k],set:v=>{if(v==null)delete p.hullData[k];else p.hullData[k]=v;}});
  return !!local._cache?.geo;
 }
 function copyEditorHullCache(source,target){
@@ -3454,7 +3454,7 @@ function toastDiff(label, a, b) {
   add('表面積', pct(a.area, b.area), false);
   add('出力', pct(a.power, b.power), true);
   add('一斉射', pct(a.alphaTot, b.alphaTot), true);
-  add('シールド', pct(a.shieldPct, b.shieldPct), true);
+  add('シールド', pct(a.shieldCapacity, b.shieldCapacity), true);
   add('搭載機', pct(a.slots, b.slots), true);
   items.sort((x, y) => y[0] - x[0]);
   toast(`<b>${esc(label)}</b>${items.slice(0, 3).map(x => x[1]).join('')}`);
@@ -3500,7 +3500,7 @@ function scores(S) {
   const fpd = S.mass > 0 ? (S.alphaBest + launcherVolleyTT(S)) / (S.mass / 1e6) : 0;
   return [
     {k: '火力', v: cl(100 * (1 - Math.exp(-fpd / 100)))},
-    {k: '防御', v: cl(40 * Math.min(1, S.shieldPct / 1.5) + 35 * Math.min(1, S.armorHull / 1.5) + 25 * S.protectedFrac)},
+    {k: '防御', v: cl(40 * Math.min(1, (S.shieldCapacity || 0) / (C.SHIELD_FIELD.capacityS * C.ISD_W) / 1.5)/* 2026-12-11 (physics review): the shield's capacity against an ISD's (ten seconds of 1e25 W); was shieldPct, the retired area × target strength */ + 35 * Math.min(1, S.armorHull / 1.5) + 25 * S.protectedFrac)},
     {k: '速力', v: cl(100 * Math.min(1, S.accelG / C.THRUST_SCALE /* 2026-12-09 #97 D: the bar keeps its scale from before the thrust was doubled */ / 4000))},
     {k: '航空', v: cl(100 * Math.min(1, (S.cls.hangarFrac || 0) / 0.3))},
     {k: '超空間', v: S.hyperClass ? cl(100 * (6 - S.hyperClass) / 5.5) : 0},
@@ -3546,7 +3546,7 @@ function specHTML(S, opt = {}) {
     ${/* 2026-12-06 the 7-day cruise where the design screen shows figures (the systems list that held these rows is not reachable in the design screen) */wakeCruiseRows(operating).map(([k, v]) => `<div data-wake-cruise><dt>${k}</dt><dd>${v}</dd></div>`).join('')}
     ${/* 2026-12-07 (user「全力運転時に何時間持つかも表示して」) */fullPowerFuelRows(operating).map(([k, v]) => `<div data-full-power-fuel><dt>${k}</dt><dd>${v}</dd></div>`).join('')}
     <div><dt>ハイパードライブ</dt><dd>${S.hyperClass ? 'クラス ' + S.hyperClass.toFixed(1) : 'なし'}<small>${S.hyperClass ? (S.jumpOK ? (S.jumpChargeS!=null ? `余剰電力で充電 ${S.jumpChargeS<100?`${num(S.jumpChargeS,1)} 秒`:trialDurText(S.jumpChargeS)}（光速の50%までの加速分を含む）` : '跳躍電力 可') : '充電用の余剰電力なし') : ''}</small></dd></div>
-    <div><dt>シールド強度（最大）</dt><dd>${fPct(S.shieldPct)}<small>${fW(S.shieldP)} · 蓄積 ${sci(S.shieldCapacity)} J</small></dd></div>
+    <div><dt>シールド容量</dt><dd>${sci(S.shieldCapacity)} J<small>反応炉出力の 10 秒分（発生器の大きさによらない）</small></dd></div>${S.refillHeat?`<div><dt>再充填の熱</dt><dd>充填の ${Math.round((S.refillHeat.share+(C.HEAT?.waste?.reactor||0))*100)}%<small>発生器が小さいほど熱い · 余裕の ${(S.refillHeat.J/Math.max(1e-30,S.refillHeat.roomJ)).toFixed(2)} 倍</small></dd></div>`:''}
     <div><dt>装甲</dt><dd>外殻 ${S.armorHull.toFixed(2)} m<small>集中防御 ${S.armorCit.toFixed(1)} m${S.plateArea>0?` · 装甲外板 ${S.armorPlate.toFixed(1)} m（表面の ${fPct(S.plateShare||0)}）`:''}</small></dd></div>
     <div><dt>格納容量</dt><dd>${(S.aviation?.capacity||0).toFixed(2)} サイズ<small>TIE/LN 約 ${num(Math.floor((S.aviation?.capacity||0)/Math.max(.05,C.stowSize(C.craftDims('tie_ln')))))} 機分 · 搭載は編成画面で</small></dd></div>
     <div><dt>格納サイズ</dt><dd>${num(C.shipStowSize(S.dims), 1)}<small>この艦を他の艦の格納庫に積むときの大きさ（艦載機1機分 = 1）${S.aviation?.shipEmbarked ? ` · 搭載艦 ${num(S.aviation.shipEmbarked)} 隻` : ''}</small></dd></div>
@@ -3949,7 +3949,7 @@ function renderPanelInfo() {
   const M=catalogStats(S);
   let h = '';
   switch (armMode() ? 'arm' : st.tab) {
-    case 'edit': case 'mod': h = `<div class="mini"><span>出力 ${fW(M.power)}（ISD比 ×${M.xISD.toFixed(2)}）</span><span>最大加速 ${fG(M.accelG)}</span><span>シールド ${fPct(M.shieldPct)}</span><span>ハイパー ${S.hyperClass ? 'クラス' + S.hyperClass.toFixed(1) : 'なし'}</span><span>搭載機 ${num(Math.floor(S.slots))}</span><span>反応炉の露出 ${fPct(S.genExpFrac)}</span></div>`; break;
+    case 'edit': case 'mod': h = `<div class="mini"><span>出力 ${fW(M.power)}（ISD比 ×${M.xISD.toFixed(2)}）</span><span>最大加速 ${fG(M.accelG)}</span><span>シールド ${sci(S.shieldCapacity||0)} J</span><span>ハイパー ${S.hyperClass ? 'クラス' + S.hyperClass.toFixed(1) : 'なし'}</span><span>搭載機 ${num(Math.floor(S.slots))}</span><span>反応炉の露出 ${fPct(S.genExpFrac)}</span></div>`; break;
     case 'arm': h = `<div class="mini"><span>一斉射 ${fTT(totalVolleyTT(M))}</span><span>主射界 ${fTT(M.alphaBest)}（${fPct(M.arcEff)}）</span><span>兵装電力 ${Math.round(S.draw.weapons / Math.max(1, M.power) * 100)}%</span><span>配電路 ${fPct(S.feedShare || 0)}</span></div>`/* 2026-12-07 Q-20: the operating weapon-charge figure (S.rc, the old combat estimate's weapon share) is gone with the estimate */; break;
     case 'bridge': h = `<div class="mini"><span>艦橋 ${S.bridges} 基</span><span>平均視界 ${fPct(S.view)}</span><span>命中補正 ${fPct(S.accuracy)}</span></div>`; break;
     case 'armor': h = `<div class="mini"><span>装甲質量 ${fMass(S.armorMass)}</span><span>表面積 ${ja(S.area)} m²</span><span>重要区画の防護 ${fPct(S.protectedFrac)}</span><span>脆弱性 ${fPct(S.vuln)}</span><span>最大加速 ${fG(M.accelG)}</span></div>`; break;
@@ -6425,7 +6425,7 @@ function v3RenderPanel(){
   if(st.tab==='bridge'){
     panel.innerHTML=`<div class="pgroup panel-nav">${seg('group',layoutGroups(),'command')}</div>`+bridgeSubHTML()+bridgePanel();
   }
-  if(st.tab==='armor')panel.insertAdjacentHTML('beforeend',`<div class="pgroup sliders"><h4>シールドの目標強度</h4>${slider('shieldTarget','標準に対して',(ship.shieldTarget||1)*100,1,300,1,Math.round((ship.shieldTarget||1)*100)+'%')}<p class="note">目標強度 × 外表面積で必要電力が決まります。発生器の容量と給電が不足すると実効強度が下がります。</p></div>`);
+  if(st.tab==='armor')panel.insertAdjacentHTML('beforeend',`<div class="pgroup sliders"><h4>シールドの目標強度</h4>${slider('shieldTarget','標準に対して',(ship.shieldTarget||1)*100,1,300,1,Math.round((ship.shieldTarget||1)*100)+'%')}<p class="note">シールドの強さ（蓄えられる量）は反応炉の出力の 10 秒分で決まり、発生器の大きさや給電では変わりません。発生器の大きさで変わるのは再充填の熱です（小さいほど熱い）。この値は、シールドが給電から取る電力（艦隊戦での電力の配分と回復、目立ちやすさ）と、跳躍の充電に回せる電力（その 30% を差し引く）を決めます。</p></div>`);
 }
 function trenchPanelHTML(){
   const t=st.trench,q=trenchArmamentState(),pending=!!q.pending;
@@ -6913,7 +6913,7 @@ function renderPanelContent(){if(st.tab==='hull'&&!nativeRender)selectInitialHul
     // FACTION-001 the player's own factions are listed beside the four (Rts.registerFaction adds them); a made faction
     // this device no longer has shows as unknown and the design serves every faction until one is chosen.
     panel.insertAdjacentHTML('beforeend',`<div class="pgroup"><h4>所属陣営</h4>${seg('yardfaction',Object.entries(C.DESIGN_FACTIONS).map(([k,v])=>[k,R.isCustomFaction(k)?`<i class="swatch" style="background:${esc(R.FACTIONS[k].color)}"></i>${esc(v)}`:v]),ship.faction&&C.DESIGN_FACTIONS[ship.faction]?ship.faction:'any')}${ship.faction&&!C.DESIGN_FACTIONS[ship.faction]?'<p class="note bad">この設計の陣営はこの端末にありません（全陣営として扱います）。</p>':''}<p class="note">編成画面の艦の一覧・お任せ編成と、任務で使える陣営を決めます（全陣営ならどの艦隊にも加えられます）。</p><button type="button" class="btn sm ghost" data-facedit>陣営を作る・編集する</button></div>`);
-    panel.insertAdjacentHTML('beforeend',`<div class="pgroup"><h4>外板スキン</h4>${seg('yardpaint',[['neutral','無塗装'],['republic','共和国の赤帯'],['dark','暗色'],['cis','分離主義の青灰色'],['station','ステーションの外板']],ship.paint||'neutral')}<p class="field-label">窓明かり（トレンチ・構造物の壁）</p>${seg('yardlights',[['white','白'],['blue','青'],['warm','暖色'],['off','消灯']],ship.lights||'white')}<p class="field-label">バーニア光（エンジン噴射の色）</p>${seg('yardengine',Object.entries(C.ENGINE_GLOWS).map(([k,v])=>[k,`<i class="swatch" style="background:rgb(${v.rgb.join(',')})"></i>${v.name}`]),C.ENGINE_GLOWS[ship.engineGlow||'blue']?ship.engineGlow||'blue':'')}<label class="engine-pick"><input type="color" data-yardenginecolor value="${engineHex(ship.engineGlow)}"><span>任意の色${ship.engineGlow&&!C.ENGINE_GLOWS[ship.engineGlow]?`（${ship.engineGlow}）`:''}</span></label><div class="sliders">${slider('yardDetail','トレンチ内の設備密度',ship.detail??1,0,2,.5,String(ship.detail??1))}</div><p class="note">スキンは塗装・装甲継ぎ目のみで、指揮能力は追加されません。指揮所は「配置 → 指揮・艦橋」から艦橋本体やポッドを配置します。</p></div>`);
+    panel.insertAdjacentHTML('beforeend',`<div class="pgroup"><h4>外板スキン</h4>${seg('yardpaint',[['neutral','無塗装'],['republic','共和国の赤帯'],['dark','暗色'],['cis','分離主義の青灰色'],['station','ステーションの外板']],ship.paint||'neutral')}<p class="field-label">窓明かり（トレンチ・構造物の壁）</p>${seg('yardlights',[['white','白'],['blue','青'],['warm','暖色'],['off','消灯']],ship.lights||'white')}<p class="field-label">バーニア光（エンジン噴射の色）</p>${seg('yardengine',Object.entries(C.ENGINE_GLOWS).map(([k,v])=>[k,`<i class="swatch" style="background:rgb(${v.rgb.join(',')})"></i>${v.name}`]),C.ENGINE_GLOWS[ship.engineGlow||'blue']?ship.engineGlow||'blue':'')}<label class="engine-pick"><input type="color" data-yardenginecolor value="${engineHex(ship.engineGlow)}"><span>任意の色${ship.engineGlow&&!C.ENGINE_GLOWS[ship.engineGlow]?`（${ship.engineGlow}）`:''}</span></label><p class="note">スキンは塗装・装甲継ぎ目のみで、指揮能力は追加されません。指揮所は「配置 → 指揮・艦橋」から艦橋本体やポッドを配置します。</p></div>`);
   }
   if(st.tab==='mod'&&st.partTool==='place'&&C.PARTS[st.part].shape==='cube'){const plan=C.designEnvelope(ship);panel.insertAdjacentHTML('beforeend',`<div class="pgroup"><h4>区画の寸法</h4><div class="sliders">${st.roomSize.map((v,i)=>metreSlider('newRoom'+i,['長さ','幅','高さ'][i],v,.02,Math.max(v,[plan.L,plan.W,plan.H][i]))).join('')}</div><p class="note">立方体に限らず、飛行甲板・貨物甲板のような薄く長い区画を配置できます。</p></div>`);}
   if(st.tab==='mod')panel.insertAdjacentHTML('afterbegin','<div class="note compartment-rule">内部区画は外殻内に収容。箱形区画の干渉は必要容積を保って自動統合します。主炉・シールド・エンジンと外装機器は張出し可能。</div>');
@@ -7009,10 +7009,9 @@ function bindRealism(){
     if(k==='tankCompress'){if(+t.value>C.HYPERMATTER_TANK.kMax+1e-9){t.value=C.HYPERMATTER_TANK.kMax;toast(`圧縮率は ${C.HYPERMATTER_TANK.kMax} 倍までです。これを超えると、保持の熱が同じ容積の反応炉の出力を上回ります。`);}/* 2026-12-08 #90 (「上限として止める」): a setting beyond the ceiling is refused with a warning */
      live(()=>editSel(p=>{if(p.k!=='fuel')return;const k=Math.round(v*100)/100;if(k>1)p.compress=k;else delete p.compress;}));if(out)out.textContent=tankCompressOut(v);const lg=$('#sl-tankCompress');if(lg&&tankLogK(+lg.value)!==Math.round(v*100)/100)lg.value=tankLogPos(v);/* the slider follows a typed value; one it set itself stays where the hand put it */const n=$('#tank-compress-note'),q=selItem();if(n&&q?.k==='fuel')n.textContent=tankCompressNote(q);}
     if(['deckWidth','keelWidth','belt','chineHeight','hullStart'].includes(k))live(()=>{hullEditorProfile()[k==='hullStart'?'start':k]=v/100;if(k==='deckWidth')for(const row of hullEditorProfile().stations||[])if(row.length>4)row[4]=v/100;if(k==='keelWidth')for(const row of hullEditorProfile().stations||[])if(row.length>5)row[5]=v/100;if(k==='belt')for(const row of hullEditorProfile().stations||[])if(row.length>6)row[6]=v/100;if(k==='chineHeight')for(const row of hullEditorProfile().stations||[])if(row.length>7)row[7]=v/100;},'hull');
-    if(k==='yardDetail')live(()=>ship.detail=v,'parts');
     if(t.dataset.door){const h=ship.hatches.find(h=>h.id===+t.dataset.door);if(h&&C.isSlidingHatch(ship,h)&&C.openingBounds(ship,h)){live(()=>{h.open=v/100;},'hatches');if(t.nextElementSibling)t.nextElementSibling.textContent=v+'%';}}
     if(k==='deckSlope'&&out)out.textContent=deg(v);
-    if(out&&(/^(newRoom|room)/.test(k||'')||['aftWidth','foreWidth','corner','bodyLength','bodyRadius','cylLength','deckWidth','keelWidth','belt','yardDetail','chineHeight','hullStart','nozzleLength','throatRatio','wallInset','ridge'].includes(k)))out.textContent=['aftWidth','foreWidth','corner','bodyRadius','deckWidth','keelWidth','belt','chineHeight','hullStart','throatRatio','wallInset'].includes(k)?v+'%':k==='yardDetail'?String(v):k==='cylLength'&&selItem()?.k==='hyper'?num(v,2)+' m':fmtM(v);
+    if(out&&(/^(newRoom|room)/.test(k||'')||['aftWidth','foreWidth','corner','bodyLength','bodyRadius','cylLength','deckWidth','keelWidth','belt','chineHeight','hullStart','nozzleLength','throatRatio','wallInset','ridge'].includes(k)))out.textContent=['aftWidth','foreWidth','corner','bodyRadius','deckWidth','keelWidth','belt','chineHeight','hullStart','throatRatio','wallInset'].includes(k)?v+'%':k==='cylLength'&&selItem()?.k==='hyper'?num(v,2)+' m':fmtM(v);
   });
 }
 
@@ -13152,7 +13151,8 @@ const VOY_SCALES = {
  decisive: {name: '決戦（超大型艦を含む）', people: 9000000, supply: 9000000, dread: true}
 };
 const VOY_SHIP_CAP = 60;   // ships a side (user decision 2026-10-29: 60 at most; was 120)
-const VOY_SHARED = {dreadnaught: ['empire', 'rebel', 'republic'], arquitens: ['empire', 'republic'], lh3210: ['cis', 'rebel']};
+// 2026-12-11 the Dreadnought example: the Empire and the Republic (user「派閥は共和国と帝国で」; was Empire, Rebellion and Republic).
+const VOY_SHARED = {dreadnaught: ['empire', 'republic'], arquitens: ['empire', 'republic'], lh3210: ['cis', 'rebel']};
 const voyServes = (d, faction) => d.anyFaction || d.faction === faction || !!VOY_SHARED[(d.base || d.key)]?.includes(faction) || voyListed(faction, d);
 // FACTION-001 A made faction's fleet doctrine lists (line, escort, recon) make the designs in them its own, as VOY_SHARED
 // does for the classes the films' navies shared: examples by key, the player's saved designs as 'save:<id>'; so do the

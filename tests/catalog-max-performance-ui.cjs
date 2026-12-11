@@ -28,7 +28,9 @@ test('catalogue acceleration respects both rated and structural limits and the e
  // 2026-12-07 Q-20 expectation changed (physics and regression reviews of Q-20): '運転時の兵装充電 25%', '運転状態（選択中の条件）' and
  // 'シールド実出力' are no longer shown (the operating estimate is gone) and their English entries are removed; the section that
  // replaces them, 艦隊戦（健全時） with its 加速 row and note, is checked instead.
- for(const text of ['最大加速','4.8×10²¹ W · 蓄積 9.6×10²² J','定格推力・構造強度・慣性制御の上限','シールド強度（最大）','艦隊戦（健全時）','加速','艦内設備・冷却へ給電した残りで機関を全開にしたとき','艦のカタログ最大性能','カタログ最大性能。各装置を個別に最大出力で使用した値です。同時運転時は給電・伝達・冷却の制限を受けます。'])assert.doesNotMatch(run('KSI18n.t('+JSON.stringify(text)+')'),/[\u3040-\u30ff\u3400-\u9fff]/,text);
+ // 2026-12-11 expectation changed (user「シールドについては固定の強度なのでシールドジェネレーターの警告文が違う」): the row 'シールド強度（最大）' with
+ // '<shield power> · 蓄積 <J> J' (the retired area × target strength) is now 'シールド容量' (ten seconds of output) and 'シールドの再充填の熱'; their texts are checked instead.
+ for(const text of ['最大加速','シールド容量','反応炉出力の 10 秒分（発生器の大きさによらない）','再充填の熱','充填の 12%','発生器が小さいほど熱い · 余裕の 0.50 倍','定格推力・構造強度・慣性制御の上限','艦隊戦（健全時）','加速','艦内設備・冷却へ給電した残りで機関を全開にしたとき','艦のカタログ最大性能','カタログ最大性能。各装置を個別に最大出力で使用した値です。同時運転時は給電・伝達・冷却の制限を受けます。'])assert.doesNotMatch(run('KSI18n.t('+JSON.stringify(text)+')'),/[\u3040-\u30ff\u3400-\u9fff]/,text);
 });
 
 test('catalogue radar durability is independent of actual COMBAT thrust',()=>{
