@@ -20,7 +20,9 @@ test('the hull tab puts the control beside the hull\'s part editor, and the hand
  assert.match(app,/else if \('partpaintclear' in d\) \{ const id = d\.partpaintId; if \(id != null\)/);
 });
 test('the drawing takes the hull\'s paint: its own triangles (as before) and its reference skin',()=>{
- assert.match(gfx,/if\(C\.isHullStructure\?\.\(p\)\)T=renderHullTriangles\(ship,T,p\);hullTriangleMesh\(out\.struct,T,p\.paint\?hex\(p\.paint\)/);
+ /* 2026-12-11 pattern changed (user「運用甲板内に外壁が入り込んで甲板が見えない」): the line now also sends other structures through
+    renderStructureTriangles (the deck walls left undrawn); the hull structure's own triangles still go through renderHullTriangles and take p.paint. */
+ assert.match(gfx,/T=C\.isHullStructure\?\.\(p\)\?renderHullTriangles\(ship,T,p\):renderStructureTriangles\(ship,T\);hullTriangleMesh\(out\.struct,T,p\.paint\?hex\(p\.paint\)/);
  assert.match(gfx,/refTone\(data\.asset\|\|p\.hullData\.hullSkin\.asset,p\.paint\?hex\(p\.paint\):WHITE\)/);
 });
 test('the colour is kept in the saved design',()=>{
