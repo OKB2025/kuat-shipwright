@@ -47,5 +47,5 @@ test('the interior list of placed things shows the zones; a row opens the editor
 });
 
 test('the new texts have English entries',()=>{
- for(const k of ['区画は部品ではなく、船内の空きを割ったものです。押すと区画割が開きます。','区画割'])assert.ok(en.includes(JSON.stringify(k)+': '),k);
+ for(const k of ['区画は部品ではなく、船体と構造物の中を割ったものです。押すと区画割が開きます。'/* 2026-12-11 #110: the text now says the zones divide the inside of the hull and structures, not the room left by the parts (user「空き区画は差し引く必要はない」) */,'区画割'])assert.ok(en.includes(JSON.stringify(k)+': '),k);
 });

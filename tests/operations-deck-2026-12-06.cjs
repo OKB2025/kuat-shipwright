@@ -154,7 +154,7 @@ test('a deck laid over a hangar zone stays in use and takes its own room from th
  const p=one.s.parts[0];assert.equal(one.S.info[p.id].overlap,false,'the deck is not refused');assert.equal(one.m.held.size,0,'and is not out of use');assert.equal(one.S.deckCount,1);
  assert.equal(one.r._zone.contains(p.c),false,'the deck\'s room is not the zone\'s');assert.ok(one.S.decks[p.id].contact>0,'the zone lies against the deck');
  /* in a zone of another kind the deck gives way, as any part does */
- const other=C.newShip({L:600,W:200,H:120},'Storage');other.parts=[];other.fits=[];other.hatches=[];C.placePart(other,'hangar',[300,30,0],30,{room:[100,60,12]},false);assert.ok(C.zoneSetKind(other,1,'storage').ok);assert.equal(C.zoneMeasure(other).held.size,1);
+ const other=C.newShip({L:600,W:200,H:120},'Storage');other.parts=[];other.fits=[];other.hatches=[];C.placePart(other,'hangar',[300,30,0],30,{room:[100,60,12]},false);assert.ok(C.zoneSetKind(other,1,'storage').ok);/* 2026-12-11 #110: zoneMeasure.held is gone (always empty; nothing read it but tests); the deck in a storage zone is out of use by zoneIntruders */assert.equal(C.zoneIntruders(other).size,1);
 });
 test('decks over each other take their room from the zone once, and a zone wholly under a deck has finite figures',()=>{
  /* Reviews 2026-12-06 (physics 1, 2; regression 1). */
@@ -183,7 +183,7 @@ test('a deck across a partition is taken off the zones that counted its cells, a
  /* storage on one side, hangar on the other: the storage zone keeps its cells and its room (the deck gives way there); the hangar zone gives up what the deck takes of its cells */
  const bare2=mk(['storage','hangar'],false),mixed=mk(['storage','hangar']),p=mixed.s.parts[0];
  assert.ok(Math.abs(vol(bare2,bare2.ids[0])-vol(mixed,mixed.ids[0]))<1e-6,'the storage zone loses nothing');assert.ok(Math.abs(vol(bare2,bare2.ids[1])-vol(mixed,mixed.ids[1])-took[1])<1e-3,'the hangar zone loses what it lost beside a hangar zone');
- assert.equal(mixed.m.held.get(p.id),mixed.ids[0],'the deck is out of use: it stands in the storage zone');
+ /* 2026-12-11 #110: zoneMeasure.held is gone (always empty); a part in a priority zone is out of use by zoneIntruders */assert.equal(C.zoneIntruders(mixed.s).get(p.id),mixed.ids[0],'the deck is out of use: it stands in the storage zone');
  const rows=mixed.m.rows,st=rows.find(r=>r.id===mixed.ids[0]),inSt=[st.c[0]<303?270:330,30,0],inHg=[st.c[0]<303?330:270,30,0],room=id=>mixed.m.rooms.find(q=>q.zone===id);
  assert.equal(room(mixed.ids[0])._zone.contains(inSt),true,'the storage zone\'s room goes on through the deck');assert.equal(room(mixed.ids[1])._zone.contains(inHg),false,'the hangar zone\'s does not');
 });

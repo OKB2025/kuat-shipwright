@@ -4,7 +4,7 @@
  "ships": {
   "dreadnaught": {
    "combat": {
-    "sha256": "536e9f7564710528c48587614f23dce889020430c961c1e13789372f8d6d14d2"
+    "sha256": "69f82c59344cdaf2d4cb7a6ad4dd08112de4cef9f52875210210a4272d3921dd"
    },
    "design": {
     "sha256": "48af62232b8eba0cd83444234d8c8dcd400c6a05bcc3c03f4ee41b425b82de97",
