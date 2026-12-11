@@ -17,7 +17,8 @@ test('a part in the crew zone is out of use; the same part in the empty zone wor
 test('the crew zone keeps its room: the crew it houses does not shrink by a part placed in it',()=>{
  const bare=mk([]),full=mk([gen,tank]),vol=o=>C.zoneReport(o.s).zones.find(z=>z.id===o.crewId).volume;
  assert.ok(Math.abs(vol(full)-vol(bare))<=1e-9*vol(bare),`${vol(full)} vs ${vol(bare)}`);
- const A=C.computeStats(bare.s),B=C.computeStats(full.s);assert.ok(A.crewCapacity>0);assert.equal(B.crewCapacity,A.crewCapacity,'the same crew room');
+ const A=C.computeStats(bare.s),B=C.computeStats(full.s);assert.ok(A.crewCapacity>0);/* 2026-12-11 #111: the people a crew zone houses now depend on how many of them are officers (single rooms, 90 m³) — the
+  parts bring officers — so the room is compared by its living volume, not by the head count (was crewCapacity equal) */assert.ok(Math.abs(B.habitableVolume-A.habitableVolume)<=1e-9*A.habitableVolume,'the same crew room');
  assert.ok(Math.abs(B.zones.total.crew-A.zones.total.crew)<=1e-9*A.zones.total.crew);
 });
 test('a crew zone over the whole interior: the parts in it do not lower the crew it houses (physics review 2026-12-07)',()=>{
@@ -27,7 +28,7 @@ test('a crew zone over the whole interior: the parts in it do not lower the crew
  const a=whole([]),b=whole([gen,tank]),A=C.computeStats(a),B=C.computeStats(b),bm=C.zoneMeasure(b);
  assert.ok(B.zoneHeld>=1&&bm.keptVolume>0);assert.ok(Math.abs(bm.keptByKind.crew-bm.keptVolume)<1e-6,'the crew zone took the room back');
  assert.ok(Math.abs(B.zones.total.crew-A.zones.total.crew)<=1e-9*A.zones.total.crew);assert.ok(Math.abs(B.autoHabitationVolume-B.zones.total.crew)<=1e-9*B.zones.total.crew,'living space = the crew zone');
- assert.equal(B.crewCapacity,A.crewCapacity);assert.ok(B.autoHabitationVolume>B.interiorVolume,'more than the free interior: the parts\' room is the crew zone\'s');
+ assert.equal(B.habitableVolume,A.habitableVolume)/* 2026-12-11 #111: by living volume, the head count depends on the officers (was crewCapacity) */;assert.ok(B.autoHabitationVolume>B.interiorVolume,'more than the free interior: the parts\' room is the crew zone\'s');
 });
 test('what may stand in a crew zone: gun base rooms; living quarters are held as any part',()=>{
  assert.equal(C.zoneYields({id:-400007,k:'capacitor',turretRoom:true,c:[200,40,0],d:6},'crew'),false,'a gun base room may reach in');
