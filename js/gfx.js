@@ -3189,15 +3189,14 @@ function structureDetails(ship,result){
       if(p.form==='reference'||p.plate||measuredHullSolid(ship,p))return;
       if(p.form==='ellipsoid'){if(!ship.hullSkin?.enabled)bulbDetail(p,g);return;}
       if(p.form==='dome'||p.form==='cylinder'||p.form==='cone')return;
-      structuralDetail(p,g,Math.max(1,ship.hull.L/3200),managed.filter(q=>q.host==='p'+p.id));const T=C.structTriangles(p),col=p.paint?hex(p.paint):ship.paint==='dark'?[92,103,114]:ship.paint==='cis'?DETAIL_CIS:[156,163,166];
+      structuralDetail(p,g,Math.max(1,ship.hull.L/3200),managed.filter(q=>q.host==='p'+p.id));const col=p.paint?hex(p.paint):ship.paint==='dark'?[92,103,114]:ship.paint==='cis'?DETAIL_CIS:[156,163,166];
       if(p.ribSpacing){const spacing=Math.max(5,p.ribSpacing),[l,w,h]=p.s;
         for(let x=-l/2+spacing;x<l/2-spacing;x+=spacing)for(const sg of [-1,1]){
           const local=[x,-h*.1,sg*w*.5],c=C.worldStruct(p,local);if(p.form==='box'){const f=C.structFrame(p);box(g,[...f.fw,...f.up,...f.rt],c,0,0,0,1.3,h*.64,1.6,col);}
         }
       }
-      // Slim rim seated on the upper contour. Each segment follows the actual chamfered/sloped wall.
-      if(!['loft','roundloft','arc','outline','shell'].includes(p.form)&&p.s[2]>8&&p.s[0]>30){const pts=[];for(let i=0;i<T.length;i+=3){const q=Array.from(T.slice(i,i+3));if(C.localStruct(p,q)[1]>p.s[2]/2-.1&&!pts.some(a=>C.len(C.sub(a,q))<.1))pts.push(q);}if(pts.length>3){const hull=convexRim(pts.map(q=>C.localStruct(p,q))).map(q=>C.worldStruct(p,q));pts.length=0;pts.push(...hull);const center=pts.reduce((a,b)=>C.add(a,C.mul(b,1/pts.length)),[0,0,0]);pts.sort((a,b)=>Math.atan2(C.localStruct(p,a)[2],C.localStruct(p,a)[0])-Math.atan2(C.localStruct(p,b)[2],C.localStruct(p,b)[0]));for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];if(C.len(C.sub(a,b))>5)axisFrustum(g,C.add(a,C.mul(C.structFrame(p).up,.25)),C.add(b,C.mul(C.structFrame(p).up,.25)),.55,.55,[110,118,124],false);}}
-      }
+      // 2026-12-15 #114 (user「外観の縁を繋ごうとするグレーの管のような円柱」): the slim grey rim tubes once drawn round each
+      // structure's upper contour (a convex hull, so they bridged across recesses) are gone; the structure's own edges remain.
     }
     // Service equipment and transverse frames recessed inside the side trench.
     for(const tr of (ship.hullSkin?.enabled||ship.solidCuts?.length?[]:ship.trenches||[]))for(let t=tr.from+.012;t<tr.to-.012;t+=.019/detail){const x=t*ship.hull.L,s=C.sectionBase(ship.hull,x),depth=Math.min(s.hw*.8,tr.depth*(tr.taper?s.pw:1));const y=s.ybot+s.h*tr.level;
@@ -3295,7 +3294,6 @@ function meshRayField(g,ship,h,b,open){
   }
 }
 
-function convexRim(points){const a=points.slice().sort((p,q)=>p[0]-q[0]||p[2]-q[2]),cross=(o,a,b)=>(a[0]-o[0])*(b[2]-o[2])-(a[2]-o[2])*(b[0]-o[0]),lo=[],hi=[];for(const p of a){while(lo.length>1&&cross(lo.at(-2),lo.at(-1),p)<=.001)lo.pop();lo.push(p);}for(const p of a.slice().reverse()){while(hi.length>1&&cross(hi.at(-2),hi.at(-1),p)<=.001)hi.pop();hi.push(p);}return lo.slice(0,-1).concat(hi.slice(0,-1));}
 
 function engineBell(out,p,a,b,u,color,glow,ship){
  const hasSkin=!!C.REFERENCE_ASSETS[C.engineAppearance(p)?.skinAsset],r=p.d/2,on=!p.placement?.pendingGeometry&&!p.placement?.validationFailed&&C.engineVented(ship,p)&&!!C.reactorFor(ship,p),f=C.frameAxis(u),throat=C.clamp(p.throatRatio??.34,.18,.8),tip=C.add(a,C.mul(u,C.len(C.sub(b,a))*.16));

@@ -22,3 +22,12 @@
 
 - 描画と駆動路の試験（engine-core-render、exposed-engine-render、engine-mount-support-gfx、placement-gfx、render-view-culling、描画予算 2 本、compat-renderer、screenshot-renderer、electrical-transmission-loss、engine-audit-geometry、engine-electrical-seams、internal-facility-walls-renderer）は変更前と同じ結果。
 - ユーザーの設計では、外に出る区間（長さ 4.3 m）は機関の中に隠れていて、画面上の違いは見えない。外に出る区間が見える設計を画面で比べる確認はできていない（機関を動かすと駆動路そのものが切れるため）。外観の層から外れたことは試験 7 で、実際の描画コードを使って確かめている。
+
+## 追加：構造物の縁の灰色の管（2026-12-15）
+
+ユーザーから、対象は「外観の縁を繋ごうとするグレーの管のような円柱」だと説明があった。これは駆動路の外筒ではなく、構造物の上面の輪郭に沿って自動で描いていた細い灰色の管（色 `[110,118,124]`、半径 0.55 m）だった。
+
+- 出していた場所：`js/gfx.js` の `structureDetails` の中の `structDetailFor`。箱形など（`loft`・`roundloft`・`arc`・`outline`・`shell` 以外）で、高さ 8 m 超・長さ 30 m 超の構造物に、上面の頂点の凸包（`convexRim`）を結ぶ管を描いていた。凸包なので、くぼみやトレンチの上を横切って縁同士を「繋ごうとする」形になっていた。
+- 変えたこと：この管を描く処理と、そこでしか使っていない `convexRim` を消した。構造物そのものの形、甲板の縁取り、補強材の描画は変えていない。設計の値（質量・価格・接続など）には関係しない描画だけの飾りである。
+- 試験：`tests/structure-rim-tubes-2026-12-15.cjs`。80×40×16 m の箱形の構造物について、その部品の三角形に管の色が無いことを調べる。変更前の main（038abda2）では 288 枚あって失敗し、変更後は 0 枚で通る。
+- 画面：ユーザーの設計（ブリュンヒルド）を斜め・上から写し、変更前は艦尾の箱やトレンチの上面の周りに見えていた濃い灰色の線が、変更後は消えていることを確かめた（`/tmp/ks-verify/20261215-pipe/shots2/`、ページのエラー 0）。
