@@ -2349,7 +2349,7 @@ function machineryMesh(out,p,ship,color,opt={}){
  // 2026-12-10 #104 a hypermatter feed pipe (tank to reactor): a plain pipe, violet in the coded view.
  if(p.feedLine){for(const s of p.segments||[])if(s?.l>0)axisFrustum(out.interior,s.a,s.b,s.r0,s.r1,opt.coded?[168,120,214]:[134,128,150],true,false,16);return;}
  if(p.transmission||p.drivetrain){for(const s of p.segments||[p.seg])if(s?.l>0){
-  const external=s.exteriorEntry===true,target=external?out.engine:out.interior,diagnostic=p.ok===false?[240,91,85]:opt.coded?(p.drivetrain?[218,162,72]:[107,177,198]):null;
+  const external=s.exteriorEntry===true,target=out.interior/* 2026-12-15 #114 (user「艦に自動生成される外観の円柱を無くして」): a housing outside the hull is drawn with the interior, never on the exterior */,diagnostic=p.ok===false?[240,91,85]:opt.coded?(p.drivetrain?[218,162,72]:[107,177,198]):null;
   if(p.drivetrain)driveHousingMesh(target,s,diagnostic?{shell:diagnostic,ring:diagnostic,shoulder:diagnostic}:{shell:[110,124,137],ring:[166,178,188],shoulder:[136,150,162]});
   else axisFrustum(target,s.a,s.b,s.r0,s.r1,diagnostic||(external?[155,165,170]:[125,137,148]),true,false,16);
  }return;}

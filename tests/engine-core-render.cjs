@@ -73,8 +73,8 @@ test('real shared-engine drive housings follow their paid routes without changin
 test('bent tapered housings keep separate exterior segments and never invent an oversized elbow',()=>{
  const segment=(a,b,r0,r1,external=false)=>({a,b,r0,r1,l:C.len(C.sub(b,a)),...C.frameAxis(C.sub(b,a)),...(external?{exteriorEntry:true,housing:true,structuralGap:true}:{})}),segments=[segment([10,20,30],[90,20,30],4,6),segment([90,20,30],[90,75,30],6,3,true)],p={id:-8000000,k:'machinery',drivetrain:true,ok:true,c:[90,20,30],d:12,seg:segments[0],segments,sourcePartIds:[1,2],routeId:'p1>p2'},ship=C.newShip({assembly:true,L:140,W:100,H:100});ship.parts=[];ship.fits=[];ship.detail=0;
  const before=plain(p),paths=C.enginePaths;C.enginePaths=()=>[p];let mesh;try{mesh=G.meshParts(ship,{coded:false});}finally{C.enginePaths=paths;}
- assertPhysicalHousing(mesh,p);assert.deepEqual(plain(p),before);assert.deepEqual(new Set(mesh.ranges[p.id].map(([name])=>name)),new Set(['interior','engine']));
- for(const [name,start,count]of mesh.ranges[p.id]){const g=mesh.g[name],segment=segments[name==='engine'?1:0];for(let i=start;i<start+count;i++)assert.ok(segmentContains(Array.from(g.pos.subarray(g.idx[i]*3,g.idx[i]*3+3)),segment),'each exterior-entry classification retains its own exact segment');}
+ assertPhysicalHousing(mesh,p);assert.deepEqual(plain(p),before);assert.deepEqual(new Set(mesh.ranges[p.id].map(([name])=>name)),new Set(['interior']));/* 2026-12-15 #114 (user「艦に自動生成される外観の円柱を無くして」): the exterior-entry housing left the exterior (engine) layer; it was ['interior','engine'] */
+ for(const [name,start,count]of mesh.ranges[p.id]){const g=mesh.g[name],segment=segments[name==='engine'?1:0];for(let i=start;i<start+count;i++){const v=Array.from(g.pos.subarray(g.idx[i]*3,g.idx[i]*3+3));assert.ok(segmentContains(v,segment)||name==='interior'&&segmentContains(v,segments[1]),'each vertex stays on its own exact segment');}/* #114: both segments now share the interior layer */}
  assert.equal(C.rayPart([95,15,60],[0,0,-1],p),null,'the unoccupied outside quadrant of the bend stays empty for selection');
 });
 
