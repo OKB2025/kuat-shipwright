@@ -172,15 +172,18 @@ for(const withPoseKey of [false,true])test(`a refused structure re-solved after 
 // Whether legacy equipment (no placement record) counts as interior depends on the other structures: a structure
 // added around a legacy repulsor makes it interior equipment, and the structure refused over it recovers in the
 // same ship, as on a reload (independent check 2026-11-12).
-test('a structure refused over legacy equipment recovers in the same ship when a structure encloses that equipment',()=>{
+test('a structure over legacy interior equipment it encloses is not refused (2026-12-15 #113; was: refused until another structure enclosed it)',()=>{
  const ship=C.newShip({L:200,W:32,H:32,plan:'cigar',sec:'ellipse'},'enclosed legacy equipment');ship.fits=[];C.ensurePrimaryHull(ship);const hull=ship.parts[0];
  const ray=C.rayPart([95,500,0],[0,-1,0],hull),hit={p:ray.p,n:C.norm(ray.n)},deck=hit.p[1];
  ship.parts.push({...JSON.parse(JSON.stringify(saved().parts.find(p=>p.id===90))),id:ship.nextId++,c:[95,deck+3,0]});
  const c=[95,deck+2,0],d=C.preparePlacementDraft(ship,{id:ship.nextId,k:'struct',form:'box',c,s:[16,8,6],yaw:0,pitch:0,roll:0,offsetX:0,offsetZ:0},{mode:'horizontal',parentStructureId:hull.id,hostId:hull.id,hit,contactFit:'cut',position:c,placementModelVersion:C.PLACEMENT_MODEL_VERSION,geometryRevision:1});
  assert.equal(d.ok,true,d.error);ship.parts.push(d.part);const S=ship.nextId++;C.refreshPlacementGeometry(ship);
- const part=s=>s.parts.find(q=>q.id===S);assert.equal(part(ship)._placementError,'placement-interference','refused over the legacy repulsor outside the interior');
+ // 2026-12-15 #113 (user report: a structure built around its own machinery was refused and lost its connection): the structure
+ // encloses the legacy part itself, so it holds it as its interior (#110) and is not refused at all; it used to be refused
+ // until a second structure enclosed the part.
+ const part=s=>s.parts.find(q=>q.id===S);assert.equal(part(ship)._placementError,undefined,'its own body holds the legacy part');
  ship.parts.push({id:ship.nextId++,k:'struct',form:'box',c:[95,deck+3,0],s:[30,10,30],yaw:0,pitch:0,roll:0,offsetX:0,offsetZ:0});ship._cache=null;C.refreshPlacementGeometry(ship);
- assert.equal(part(ship)._placementError,undefined,'same ship: recovered');assert.equal(part(reload(ship))._placementError,undefined,'reload agrees');
+ assert.equal(part(ship)._placementError,undefined,'same ship: still placed');assert.equal(part(reload(ship))._placementError,undefined,'reload agrees');
 });
 
 // A draft refused on its first solve has never been placed: when it is solved again (its shape or its parent

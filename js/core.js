@@ -2086,7 +2086,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
   const invalid=new Set(occupied.filter(p=>p._interiorPlacementError).map(p=>p.id));
   // Placed exterior equipment that does not stand on a grounded body (refused, or carried by a red structure) gives no
   // function: a separate set, so it is not reported as an overlap (physics review 2026-11-14).
-  const detached=new Set(occupied.filter(p=>p._placementError&&p.placement&&!isShapePart(p)&&placementCapability(p).space==='exterior').map(p=>p.id));
+  const detached=new Set(occupied.filter(p=>placementDisconnects(p)&&p.placement&&!isShapePart(p)&&placementCapability(p).space==='exterior').map(p=>p.id));
   for(let i=0;i<occupied.length;i++)for(let j=i+1;j<occupied.length;j++){
     const a=occupied[i],b=occupied[j];
     if((a.k==='machinery'&&(b.id===a.reactor||b.id===a.nozzle||a.sourcePartIds?.includes(b.id)||b.k==='machinery'))||(b.k==='machinery'&&(a.id===b.reactor||a.id===b.nozzle||b.sourcePartIds?.includes(a.id))))continue;
@@ -5267,12 +5267,12 @@ function forgetPlacementBody(ship,part,meta){
  for(const k of PLACEMENT_BODY_KEYS)delete meta[k];return meta;
 }
 function placementBodyAtSeat(ship,part,p,n,reach=0){
- let best=null,bd=Infinity;for(const q of ship.parts){if(q.id===part?.id||!isShapePart(q)||q.plate||q._placementError&&!q._placementLoose)continue;let b;try{b=partAABB(q);}catch(e){continue;}if(![0,1,2].every(i=>p[i]>=b[i]-1&&p[i]<=b[i+3]+1))continue;
+ let best=null,bd=Infinity;for(const q of ship.parts){if(q.id===part?.id||!isShapePart(q)||q.plate||placementDisconnects(q)&&!q._placementLoose)continue;let b;try{b=partAABB(q);}catch(e){continue;}if(![0,1,2].every(i=>p[i]>=b[i]-1&&p[i]<=b[i+3]+1))continue;
   q._solidCutShip=ship;let s;try{s=placementEquipmentSurface(ship,q,{},p,n,false);}catch(e){continue;}if(!s.ok)continue;const d=len(sub(s.p,p));if(d<bd){bd=d;best=q;}}
  if(best||!(reach>0))return best;
  // The seat is no longer on a surface (the body was cut or filled there after the part was placed): the nearest surface
  // along the seat's normal, within the part's own size.
- for(const q of ship.parts){if(q.id===part?.id||!isShapePart(q)||q.plate||q._placementError&&!q._placementLoose)continue;let b;try{b=partAABB(q);}catch(e){continue;}if(![0,1,2].every(i=>p[i]>=b[i]-reach&&p[i]<=b[i+3]+reach))continue;
+ for(const q of ship.parts){if(q.id===part?.id||!isShapePart(q)||q.plate||placementDisconnects(q)&&!q._placementLoose)continue;let b;try{b=partAABB(q);}catch(e){continue;}if(![0,1,2].every(i=>p[i]>=b[i]-reach&&p[i]<=b[i+3]+reach))continue;
   q._solidCutShip=ship;let s;try{s=placementEquipmentSurface(ship,q,{},p,n,true);}catch(e){continue;}if(!s.ok)continue;const d=len(sub(s.p,p));if(d<=reach&&d<bd){bd=d;best=q;}}
  return best;
 }
@@ -5870,7 +5870,7 @@ function syncCompartmentsRaw(ship){
 // without a public change), so an equal key means equal inputs.
 function interiorLocalEnvelope(ship){
  const drop=(k,v)=>k.startsWith('_')?undefined:v,anchor=interiorAnchorHostId(ship),global=JSON.stringify([ship.hull,ship.cuts,ship.subs,ship.trenches,ship.solidCuts,anchor],drop);
- const rows=ship.parts.filter(p=>isShapePart(p)).map(p=>({always:isHullStructure(p)||p.id===anchor,b:partAABB({...p,_apertures:null}),json:JSON.stringify([p,!!p._placementError],drop)+':'+engineSupportGeometryId(p._placementGeometry)}));
+ const rows=ship.parts.filter(p=>isShapePart(p)).map(p=>({always:isHullStructure(p)||p.id===anchor,b:partAABB({...p,_apertures:null}),json:JSON.stringify([p,placementDisconnects(p)],drop)+':'+engineSupportGeometryId(p._placementGeometry)}));
  return {key(b,kind){if(!b||!b.every(Number.isFinite))return global+JSON.stringify(rows.map(r=>r.json));const pad=.1+1e-6*Math.max(...b.map(Math.abs));let out=global+'|'+kind;for(const r of rows)if(r.always||!r.b.every(Number.isFinite)||boxesOverlap(r.b,b,-pad))out+='|'+r.json;return out;}};
 }
 // The bounds an explicit interior solve can read: its requested body and any packing it retains.
@@ -6047,24 +6047,11 @@ function packFlexibleVolume(ship,p,volume,obstacles,clashes,contains=null){
 // Explicit interior placement uses the same effective solid for drawing,
 // picking, occupancy and capacity. Old drawings retain the legacy allocator.
 function explicitInteriorPlacement(p){return !!p?.placement&&['clip','preserve-volume','direct'].includes(p.placement.mode)&&placementCapability(p).space==='interior'&&(!['shield','localShield'].includes(p.k)||p.placement.hostId!=null);}
-// Equipment of the ship's interior (user rule 2026-11-12: the interior is the hull plus its attached
-// structures). An explicit interior placement (clip, preserve-volume or direct) is validated by the
-// interior solver and is always interior equipment. A legacy part saved before placement metadata
-// existed (e.g. repulsors or reactors with no placement record) has no such validation: it is interior
-// equipment only if its kind is interior and its centre lies inside the current interior (the hull plus
-// attached structures, interiorEnvelopeHostIds), not counting the structure being placed (`skipId`),
-// so a legacy part sitting outside the body that the new structure would swallow still clashes.
-// A structure overlapping interior equipment extends the interior around it and is not a clash;
-// exposure of the equipment is reported by the interior solver and the hull-exposure figures, never as
-// a refusal of the structure. Exterior equipment (engines, sensors, beam emitters) and shield
-// projectors without an interior host (old designs mounted them outside) still clash.
-function structureInteriorEquipment(ship,p,skipId=null,cache=null){
- if(explicitInteriorPlacement(p))return true;
- if(!p||p.placement||p._surfaceAdapter||['shield','localShield'].includes(p.k)||placementCapability(p).space!=='interior'||!Array.isArray(p.c))return false;
- let tests=cache?.get?.('regions');
- if(!tests){tests=interiorEnvelopeHostIds(ship).filter(id=>id!==skipId).map(id=>interiorRegionContains(ship,id)).filter(Boolean);cache?.set?.('regions',tests);}
- return tests.some(contains=>contains(p.c));
-}
+// 2026-12-15 #113: the 2026-11-12 rule here (structureInteriorEquipment: a legacy interior part counted as held only by the
+// interior *without* the structure being placed, so a structure built around old machinery clashed with it) is replaced by
+// structureEquipmentClashes / structureHeldEquipment: every structure holds what lies inside it, itself and refused ones
+// included (user 2026-12-15 「再び構造物の接続認識バグが発生したのでこのようなことが二度と起きないようにして」, after a design
+// whose structures refused one another over their own machinery; #110 made each structure the holder of its own interior).
 function interiorMeshContains(geometry,q){
  const b=geometry.bounds||(geometry.bounds=solidMeshBounds(geometry.tris));if(q.some((v,i)=>v<b[i]-1e-7||v>b[i+3]+1e-7))return false;
  geometry.bvh||=buildBVH(geometry.tris);let o=q.slice(),hits=0;const d=[.937426,.202719,.283022],epsilon=Math.max(1e-7,Math.max(...b.map(Math.abs))*1e-9);
@@ -6132,7 +6119,7 @@ function interiorAnchorHostId(ship){
 function interiorEnvelopeHostIds(ship,anchor=interiorAnchorHostId(ship)){
  const ids=anchor==='hull'?['hull']:[];
  // Unresolved or refused structures are not part of the ship until their placement is fixed.
- for(const q of ship.parts)if(isShapePart(q)&&(q.id===anchor||!q._placementError&&!q.placement?.validationFailed&&!q.placement?.pendingGeometry))ids.push(q.id);
+ for(const q of ship.parts)if(isShapePart(q)&&(q.id===anchor||!placementDisconnects(q)&&!q.placement?.validationFailed&&!q.placement?.pendingGeometry))ids.push(q.id);/* 2026-12-15 #113 a structure refused for an overlap still holds its interior */
  return ids;
 }
 function interiorUnionRegion(regions){
@@ -19395,7 +19382,7 @@ function placementCachedGeometryCurrent(ship,part,seen=new Set()){
  // geometry context of the solid with the ship's, js/gfx.js placementAuthoringHits.)
  if(placementCapability(part).kind==='structure')return true;
  seen.add(part.id);const id=part.placement.parentStructureId;if(id==null)return part.placement.root===true;
- const parent=placementParent(ship,id);if(!parent||parent._placementError||parent.placement?.repairRequired||part._placementParentKey!==placementDependencyKey(parent)||part.placement.parentGeometryRevision!==(parent.placement?.geometryRevision??0))return false;
+ const parent=placementParent(ship,id);if(!parent||placementDisconnects(parent)||parent.placement?.repairRequired||part._placementParentKey!==placementDependencyKey(parent)||part.placement.parentGeometryRevision!==(parent.placement?.geometryRevision??0))return false;
  return !parent._placementGeometry||placementCachedGeometryCurrent(ship,parent,seen);
 }
 function placementAnchor(parent,metadata){const local=metadata.surfaceAnchor||metadata.parentLocalAnchor;if(!local)return null;const previous=metadata.anchorDimensions,current=parent.s?[parent.s[0],parent.s[2],parent.s[1]]:null;return worldStruct(parent,previous&&current?local.map((v,i)=>v*current[i]/previous[i]):local);}
@@ -19689,9 +19676,9 @@ function placementEquipmentSurface(ship,parent,metadata,anchor,normal,reproject=
 function placementEquipmentWorldSeat(part,parent,metadata){/* 2026-11-21: the part's own seat (no body needed), the same in a session and after a load */if(Array.isArray(metadata?.seatOffset)&&Array.isArray(metadata.contactNormal)&&Array.isArray(part?.c))return {anchor:sub(part.c,metadata.seatOffset),normal:norm(metadata.contactNormal)};if(!Array.isArray(metadata?.contactNormal)||!Array.isArray(metadata.contactLocalNormal)||!metadata.rigidPose?.offset||!Array.isArray(part?.c))return null;const nW=norm(metadata.contactNormal),nL=norm(metadata.contactLocalNormal),off=metadata.rigidPose.offset,along=dot(off,nL),lateral=sub(off,mul(nL,along));return {anchor:sub(sub(part.c,mul(nW,along)),placementRigidVector(parent,lateral)),normal:nW};}
 // Contact-only equipment (stage B): the body it was tapped on first, then any structure at its own seat.
 const PLACEMENT_CONTACT_CODES=new Set(['contact-zero','ungrounded','severed','surface-missing','surface-required','parent-missing','parent-unresolved']);
-function placementEquipmentAnyContact(ship,p){const meta=p.placement||{},seat=placementParent(ship,meta.parentStructureId);if(seat&&!seat._placementError){seat._solidCutShip=ship;const c=placementEquipmentContact(ship,p,seat);if(c.connected)return {...c,bodyId:seat.id};}
+function placementEquipmentAnyContact(ship,p){const meta=p.placement||{},seat=placementParent(ship,meta.parentStructureId);if(seat&&!placementDisconnects(seat)){seat._solidCutShip=ship;const c=placementEquipmentContact(ship,p,seat);if(c.connected)return {...c,bodyId:seat.id};}
  let box=null;try{box=partAABB(p);}catch(e){box=null;}const pad=4,near=q=>{if(!box)return true;let b;try{b=partAABB(q);}catch(e){return false;}return [0,1,2].every(i=>b[i]<=box[i+3]+pad&&b[i+3]>=box[i]-pad);};
- for(const q of ship.parts){if(q===seat||q.id===p.id||!isShapePart(q)||q.plate||q._placementError||!near(q))continue;q._solidCutShip=ship;let c;try{c=placementEquipmentContact(ship,p,q);}catch(e){continue;}if(c.connected)return {...c,bodyId:q.id};}
+ for(const q of ship.parts){if(q===seat||q.id===p.id||!isShapePart(q)||q.plate||placementDisconnects(q)||!near(q))continue;q._solidCutShip=ship;let c;try{c=placementEquipmentContact(ship,p,q);}catch(e){continue;}if(c.connected)return {...c,bodyId:q.id};}
  return seat?{...placementEquipmentContact(ship,p,seat),connected:false}:{connected:false,area:0,regions:[],reason:'contact-zero'};}
 function placementEquipmentContact(ship,part,parent){
  if(!parent)return {connected:false,area:0,regions:[],reason:'parent-missing'};
@@ -19861,7 +19848,42 @@ function placementPendingSurface(ship,parent,point,normal,metadata){
 // nothing to sink to. A refusal stored for it ('parent-missing' and the other contact / parent reasons) is dropped on
 // load, with its draft flag, and the contact graph judges it where the user put it. Its own shape must be a valid
 // solid, and it must not run through fixed equipment: then the stored reason becomes 'placement-interference'.
-function structureEquipmentInterference(ship,part){const cache=new Map();return ship.parts.some(p=>p.id!==part.id&&!isShapePart(p)&&overlapParts(part,p)&&!structureInteriorEquipment(ship,p,part.id,cache));}
+// 2026-12-15 #113 (user: 「再び構造物の接続認識バグが発生したのでこのようなことが二度と起きないようにして」). Which equipment a structure
+// runs through. Interior equipment never: it belongs inside structures (#110, structures carry the interior), whichever structure
+// holds it, this one included. The old test asked whether some *other*, unrefused structure held it, so a structure built around
+// its own machinery was refused, a refused structure stopped holding anything, and the next one was refused in turn (a user
+// design lost six structures and, through them, nine engines). An exterior item mounted on this structure (an engine on its face)
+// is seated on it, not run through. Any other overlap is a clash (the refusal 'placement-interference', which never disconnects:
+// PLACEMENT_KEEPS_CONTACT).
+function structureEquipmentClashes(ship,part){
+ if(!isShapePart(part))return [];let pb;try{pb=partAABB(part);}catch(e){return [];}const out=[],cache=new Map([['self',part]]);
+ for(const q of ship.parts){if(q.id===part.id||isShapePart(q)||q.plate)continue;let b;try{b=partAABB(q);}catch(e){continue;}if(b[0]>pb[3]||b[3]<pb[0]||b[1]>pb[4]||b[4]<pb[1]||b[2]>pb[5]||b[5]<pb[2])continue;
+  let over=false;try{over=overlapParts(part,q);}catch(e){}if(!over)continue;
+  if(structureHeldEquipment(ship,q,cache))continue;
+  // its own host: the structure it records (an engine on this structure's face is seated, not run through); with no host recorded, contact decides
+  const host=q.placement?.hostId??q.placement?.parentStructureId;let mounted=host!=null&&host===part.id;
+  if(!mounted&&q.placement&&host==null){try{part._solidCutShip=ship;q._solidCutShip=ship;mounted=placementEquipmentContact(ship,q,part).connected;}catch(e){}}
+  // 2026-12-15 #113 physics review: seated is not swallowed. Equipment wholly inside this structure (every corner of its box) is run
+  // through, whatever it records; an engine sunk part-way into its seat (the usual mount) keeps its outside corners and stays seated.
+  if(mounted&&swallowed(q,b))mounted=false;
+  if(!mounted)out.push(q.id);}
+ return out;
+ function swallowed(q,b){part._solidCutShip=ship;try{for(let i=0;i<8;i++){const v=[b[i&1?3:0],b[i&2?4:1],b[i&4?5:2]];if(solidPartCutContains(part,v)||!unpiercedInStruct(part,v))return false;}return true;}catch(e){return false;}}}
+// Interior equipment inside the hull or any structure, this one and refused ones included (a refusal is about the structure's
+// pose, not about its body holding what it holds). Legacy exterior shields still clash (structureHeldEquipment leaves shields out).
+function structureHeldEquipment(ship,q,cache){
+ if(explicitInteriorPlacement(q))return true;
+ if(!q||q.placement||q._surfaceAdapter||['shield','localShield'].includes(q.k)||placementCapability(q).space!=='interior'||!Array.isArray(q.c))return false;
+ let tests=cache.get('held');if(!tests){tests=[...(ship.hull.assembly?[]:['hull']),...ship.parts.filter(isShapePart).map(p=>p.id)].map(id=>interiorRegionContains(ship,id)).filter(Boolean);
+  // a draft not yet in ship.parts holds what is inside it too (the preview judges as the placed part will: regression review 3)
+  const self=cache.get('self');if(self&&!ship.parts.includes(self)){self._solidCutShip=ship;tests.push(v=>!ship.subs.some(c=>(ship.hull.assembly||c.structures)&&inBox(v,c.b))&&!solidPartCutContains(self,v)&&unpiercedInStruct(self,v));}
+  cache.set('held',tests);}
+ return tests.some(contains=>{try{return contains(q.c);}catch(e){return false;}});}
+function structureEquipmentInterference(ship,part){return structureEquipmentClashes(ship,part).length>0;}
+// 2026-12-15 #113: refusals that say nothing about contact. A structure refused for one of these still touches what it touches:
+// it stays in the connection check and holds its interior. Only a missing or broken contact disconnects.
+const PLACEMENT_KEEPS_CONTACT=new Set(['placement-interference']);
+function placementDisconnects(p){return !!p?._placementError&&!(PLACEMENT_KEEPS_CONTACT.has(p._placementError)&&isShapePart(p)&&!p.placement?.validationFailed);}/* 2026-12-15 physics and high reviews: equipment refused for any reason does not work (2026-11-13 decision), and a structure whose own placement failed (validationFailed: a refused draft or edit) is not part of the ship; only a placed structure that runs through equipment keeps its contact */
 function dropBodylessStructureRefusals(ship){
  for(const p of ship.parts){const m=p.placement;if(!m||m.root||!(m.repairRequired||m.validationFailed)||placementCapability(p).kind!=='structure'||placementCapability(p).space!=='exterior')continue;
   if(m.parentStructureId!=null&&ship.parts.some(q=>q.id===m.parentStructureId&&q.id!==p.id&&isShapePart(q)))continue;
@@ -19990,13 +20012,13 @@ function solvePlacement(ship,input,request={}){
  // the structural graph then decides whether that neighbour is grounded.
  let contact=placementContact(ship,part,parent);
  if(!contact.connected){const box=partAABB(part),near=q=>{const b=partAABB(q);return b[0]<=box[3]&&b[3]>=box[0]&&b[1]<=box[4]&&b[4]>=box[1]&&b[2]<=box[5]&&b[5]>=box[2];};
-  for(const q of ship.parts){if(q===parent||q.id===part.id||!isShapePart(q)||q.plate||q._placementError||q.placement?.validationFailed||!near(q))continue;q._solidCutShip=ship;const c=placementContact(ship,part,q);if(c.connected){contact={...c,neighbourId:q.id};break;}}}
+  for(const q of ship.parts){if(q===parent||q.id===part.id||!isShapePart(q)||q.plate||placementDisconnects(q)||q.placement?.validationFailed||!near(q))continue;q._solidCutShip=ship;const c=placementContact(ship,part,q);if(c.connected){contact={...c,neighbourId:q.id};break;}}}
  if(!contact.connected)return placementFailure('contact-zero','取付先との有効な接触がありません。位置・寸法・接触側を修正してください',{contact,unattachedPart:part});
  // Interior equipment lies inside the hull and its structures (user decision 2026-11-11): a structure
  // around it extends that interior and is not a clash. Its own validity is checked by the interior solver.
  // This includes legacy interior parts without placement metadata (2026-11-12: sunk structures over
- // repulsors were refused); see structureInteriorEquipment.
- const interiorCache=new Map(),collisions=ship.parts.filter(p=>p.id!==part.id&&!isShapePart(p)&&overlapParts(part,p)&&!structureInteriorEquipment(ship,p,part.id,interiorCache));if(collisions.length)return placementFailure('placement-interference','固定機器と干渉します。位置か寸法を修正してください');
+ // repulsors were refused); see structureEquipmentClashes.
+ /* 2026-12-15 #113 the shared rule (structureEquipmentClashes) */if(structureEquipmentInterference(ship,part))return placementFailure('placement-interference','固定機器と干渉します。位置か寸法を修正してください');
  // Stage B (2026-11-13): a re-solve that is not the user's (reload, Worker, re-check, another part edited) and
  // keeps the stored pose and shape writes nothing authored. The placement record keeps the values of the
  // user's last placement or edit; the private keys below still track the body it now stands on.
@@ -20053,7 +20075,7 @@ function structuralConnectivity(ship,options={}){
  ship._structuralContactCache={pairs};
  // Root component: explicit roots, hull structures, and any extra ids the caller already grounded.
  // Parts in a failure or still being solved carry nothing (the same exclusions as groundingStats).
- const usable=new Map(structures.map(p=>[p.id,!p._placementError&&!p.placement?.pendingGeometry&&!p.placement?.validationFailed]));
+ const usable=new Map(structures.map(p=>[p.id,!placementDisconnects(p)&&!p.placement?.pendingGeometry&&!p.placement?.validationFailed]));
  const roots=new Set(options.roots||[]);for(const p of structures)if((isHullStructure(p)||p.placement?.root&&p.placement.parentStructureId==null)&&usable.get(p.id))roots.add(p.id);
  const connected=new Set(),queue=[...roots].filter(id=>adj.has(id));for(const id of queue)connected.add(id);
  while(queue.length){const id=queue.shift();for(const next of adj.get(id)||[])if(!connected.has(next)&&usable.get(next)){connected.add(next);queue.push(next);}}
@@ -20075,7 +20097,7 @@ function placementDiagnostics(ship,graph=null){let red=null,conn=null;/* one con
  return ship.parts.filter(p=>p.placement&&(placementCapability(p).space==='exterior'||legacyExteriorShieldAttachment(p))).map(p=>{
   if(p.placement.pendingGeometry)return {partId:p.id,connected:false,pending:true,code:'placement-pending'};
   if(p.placement.validationFailed)return {partId:p.id,connected:false,code:p.placement.repairReason||'placement-failed'};
-  if(p._placementError)return {partId:p.id,connected:false,code:p._placementError};
+  if(placementDisconnects(p))return {partId:p.id,connected:false,code:p._placementError};/* #113 an overlap refusal is judged by contact like any structure */
   if(p.placement.root&&p.placement.parentStructureId==null)return {partId:p.id,connected:true,root:true};/* the grounding root of a design without a hull */
   if(placementCapability(p).kind==='structure'){if(loose().has(p.id))return {partId:p.id,connected:false,code:'contact-zero'};const nb=[...((conn||(conn=structuralConnectivity(ship))).adj.get(p.id)||[])];return {partId:p.id,connected:true,code:null,via:'contact-graph',neighbours:nb};}
   const contact=placementEquipmentAnyContact(ship,p);return {partId:p.id,...contact,code:contact.connected?null:(contact.reason||'contact-zero')};});}
@@ -20166,7 +20188,7 @@ function refreshPlacementGeometry(ship,options={}){
   const interior=explicitInteriorPlacement(p);
   let keepPose=!!p._placementAdoptKeepPose;delete p._placementAdoptKeepPose;
   if(meta.validationFailed&&(placementShapeKey(p)!==placementShapeKey(meta.requestedGeometry)||interior&&meta.parentGeometryKey!==interiorEnvelopeKey(ship)||meta.newPlacement&&parent&&meta.parentGeometryKey!==placementDependencyKey(parent))){/* a refused new draft (the user's unfinished placement) is retried when the body it was tapped on changes *//* stage B: a refused exterior item is solved again when the user edits it, not when the body it was tapped on changes */meta.pendingGeometry=true;delete meta.validationFailed;delete meta.repairRequired;delete meta.repairReason;keepPose=!meta.root&&!meta.newPlacement&&Array.isArray(meta.parentLocalAnchor);}
-  if(meta.pendingGeometry){const result=parent?._placementError?placementFailure('parent-unresolved','取付先の配置を修正してください'):resolvePendingPlacementPart(ship,p,parent,{keepPose});graphCache.graph=null;if(result.ok)updated.push(p.id);else{placementPendingFailure(p,result);if(interior)meta.parentGeometryKey=interiorEnvelopeKey(ship);else if(parent)meta.parentGeometryKey=placementDependencyKey(parent);p._placementRefusalKeys=[placementRefusalKey(ship,p,parent)];failed.push({partId:p.id,code:result.code});}resolvedParts.push(p.id);p._placementSelfKey=placementShapeKey(p);p._placementRequestKey=placementRequestKey(p);if(parent)p._placementParentKey=placementDependencyKey(parent),p._placementParentPoseKey=placementPositionKey(parent);active.delete(p.id);done.add(p.id);return;}
+  if(meta.pendingGeometry){const result=placementDisconnects(parent)?placementFailure('parent-unresolved','取付先の配置を修正してください'):resolvePendingPlacementPart(ship,p,parent,{keepPose});graphCache.graph=null;if(result.ok)updated.push(p.id);else{placementPendingFailure(p,result);if(interior)meta.parentGeometryKey=interiorEnvelopeKey(ship);else if(parent)meta.parentGeometryKey=placementDependencyKey(parent);p._placementRefusalKeys=[placementRefusalKey(ship,p,parent)];failed.push({partId:p.id,code:result.code});}resolvedParts.push(p.id);p._placementSelfKey=placementShapeKey(p);p._placementRequestKey=placementRequestKey(p);if(parent)p._placementParentKey=placementDependencyKey(parent),p._placementParentPoseKey=placementPositionKey(parent);active.delete(p.id);done.add(p.id);return;}
   // A refused structure is re-checked whenever it has not been solved for its current public state
   // (placementRefusalKey): a fresh copy (load, import, new Worker ship), or a patch that brought back an
   // earlier refused state. It is solved from its stored request exactly as a cold load solves any placed
@@ -20175,7 +20197,7 @@ function refreshPlacementGeometry(ship,options={}){
   // over legacy interior equipment, must recover). Otherwise it is refused again (validationFailed) with
   // the current reason and message, at most once per new public state (placementRefusalKey); a refusal
   // already solved for this state (an in-session failure, Undo/Redo patches) is not solved again.
-  if(meta.validationFailed&&!meta.root&&parent&&!parent._placementError&&placementCapability(p).kind==='structure'&&!p._placementRefusalKeys?.includes(placementRefusalKey(ship,p,parent))){const r=placementRecheckRefusal(ship,p,parent);graphCache.graph=null;if(r.ok)updated.push(p.id);else failed.push({partId:p.id,code:r.code});resolvedParts.push(p.id);p._placementSelfKey=placementShapeKey(p);p._placementRequestKey=placementRequestKey(p);p._placementParentKey=placementDependencyKey(parent);p._placementParentPoseKey=placementPositionKey(parent);active.delete(p.id);done.add(p.id);return;}
+  if(meta.validationFailed&&!meta.root&&parent&&!placementDisconnects(parent)&&placementCapability(p).kind==='structure'&&!p._placementRefusalKeys?.includes(placementRefusalKey(ship,p,parent))){const r=placementRecheckRefusal(ship,p,parent);graphCache.graph=null;if(r.ok)updated.push(p.id);else failed.push({partId:p.id,code:r.code});resolvedParts.push(p.id);p._placementSelfKey=placementShapeKey(p);p._placementRequestKey=placementRequestKey(p);p._placementParentKey=placementDependencyKey(parent);p._placementParentPoseKey=placementPositionKey(parent);active.delete(p.id);done.add(p.id);return;}
   if(meta.validationFailed){failed.push({partId:p.id,code:meta.repairReason||'placement-failed'});active.delete(p.id);done.add(p.id);return;}
   // Stage B (2026-11-13 user decision: no parent relation, contact only). A placed item is solved only when the user
   // edited the item itself (its shape or its request: a drag, a tap, new dimensions). Any other pass (load, Worker,
@@ -20202,7 +20224,7 @@ function refreshPlacementGeometry(ship,options={}){
    else{p._placementError=r.code;delete p._placementGeometry;meta.requestedGeometry=placementShape(p);meta.repairRequired=true;meta.repairReason=r.code;failed.push({partId:p.id,code:r.code});}
   }
   else if(meta.repairRequired&&!structure&&!(PLACEMENT_CONTACT_CODES.has(meta.repairReason)||meta.repairReason==='parent-required')){p._placementError=meta.repairReason||'placement-repair';failed.push({partId:p.id,code:p._placementError});}
-  else if(!structure&&parent&&!parent._placementError&&p._placementParentKey!==placementDependencyKey(parent)&&!legacyExteriorShieldAttachment(p)){
+  else if(!structure&&parent&&!placementDisconnects(parent)&&p._placementParentKey!==placementDependencyKey(parent)&&!legacyExteriorShieldAttachment(p)){
    // The body it stands on changed (or a cold load): rebuild its derived support (the nozzle foundation) at the kept
    // world pose; the record is restored by the kept solve (nothing authored is written).
    const r=solvePlacement(ship,{...placementShape(p),placement:meta},{...meta,keepTransform:true,keptPass:true/* regression review 2026-11-21: only this pass (a load, the body changed) skips the interference question; the user's own edit of the part is checked as before */,geometryRevision:meta.geometryRevision||0,parentGeometryRevision:parent.placement?.geometryRevision||0});
@@ -20210,7 +20232,7 @@ function refreshPlacementGeometry(ship,options={}){
    else{const contact=placementEquipmentAnyContact(ship,p);if(contact.connected)delete p._placementError;else{p._placementError=contact.reason||r.code||'contact-zero';failed.push({partId:p.id,code:p._placementError});}}
    p._placementParentKey=placementDependencyKey(parent);}
   else if(!structure){const contact=placementEquipmentAnyContact(ship,p);if(contact.connected){if(!(options.ids!=null&&p._placementLoose))delete p._placementError;}/* a targeted refresh keeps the red mark of the last full grounding pass */else{p._placementError=contact.reason||'contact-zero';failed.push({partId:p.id,code:p._placementError});}}
-  else if(structure&&meta.repairRequired&&meta.repairReason==='placement-interference'&&!ship.parts.some(q=>q.id!==p.id&&!isShapePart(q)&&overlapParts(p,q)&&!structureInteriorEquipment(ship,q,p.id,new Map()))){
+  else if(structure&&meta.repairRequired&&meta.repairReason==='placement-interference'&&!structureEquipmentInterference(ship,p)){/* 2026-12-15 #113 the shared rule: a refusal stored by the old rule over its own machinery is dropped */
    // Audit 2026-11-14: a stored "interferes with fixed equipment" is re-judged where the structure stands. When the
    // equipment is gone or moved away, the refusal is dropped (it used to stay red until the user edited the structure).
    delete meta.repairRequired;delete meta.repairReason;delete p._placementError;if(!p._placementGeometry&&meta.mode!=='surface'&&!isHullStructure(p)&&!meta.root)try{placementStructureGeometry(ship,p);}catch(e){}}
@@ -20238,7 +20260,7 @@ function refreshPlacementGeometry(ship,options={}){
   {const placed=ship.parts.filter(p=>p.placement&&isShapePart(p)&&placementCapability(p).kind==='structure'&&(placementCapability(p).space==='exterior'||legacyExteriorShieldAttachment(p))&&done.has(p.id));if(options.ids==null)for(const p of placed)delete p._placementLoose;/* physics review 2026-11-14: only a full pass re-judges; a targeted one keeps the mark (and so the red) */
    if((placed.length||ship.parts.some(p=>p.placement&&!isShapePart(p)&&placementCapability(p).space==='exterior'&&done.has(p.id)))&&options.ids==null){const S={warnings:[]};groundingStats(ship,S);/* a targeted refresh (ids) rebuilds its branch only; the next full refresh judges contact */const red=new Set(S.ungrounded?.parts||[]);
     const equipment=ship.parts.filter(p=>p.placement&&!isShapePart(p)&&placementCapability(p).space==='exterior'&&done.has(p.id)&&!p._placementError&&red.has(p.id));for(const p of equipment){p._placementLoose='contact-zero';p._placementError='contact-zero';failed.push({partId:p.id,code:'contact-zero'});}/* equipment carried only by red structures is not grounded either: no function (2026-11-13 decision) */
-    for(const p of placed){if(!done.has(p.id)||p._placementError||p.placement.pendingGeometry||p.placement.validationFailed||!red.has(p.id))continue;/* a targeted refresh marks only what it visited */p._placementLoose='contact-zero';p._placementError='contact-zero';failed.push({partId:p.id,code:'contact-zero'});/* red like any refusal; a loose part grounds nothing, so leaving it out of the graph changes no other result */}}}
+    for(const p of placed){if(!done.has(p.id)||placementDisconnects(p)||p.placement.pendingGeometry||p.placement.validationFailed||!red.has(p.id))continue;/* a targeted refresh marks only what it visited */p._placementLoose='contact-zero';p._placementError='contact-zero';failed.push({partId:p.id,code:'contact-zero'});/* red like any refusal; a loose part grounds nothing, so leaving it out of the graph changes no other result */}}}
   if(options.includeFits!==false){const fits=refreshFitPlacementAttachments(ship);for(const q of fits.failed)failed.push(q);for(const q of fits.severed||[])severed.push(q);resolvedFits.push(...fits.resolvedFits);}}finally{delete ship._refreshingPlacement;}return {ok:!failed.length,updated,failed,severed,resolvedParts,resolvedFits};
 }
 // 2026-11-13 user decision (no parent relation): after a delete, the placed parts that lost their grounding and are
@@ -20255,7 +20277,7 @@ function placementDropPieces(ship,seeds,reachOf,axisOf,reparented,seats=new Map(
   const piece=[seed],queue=[seed];done.add(seedId);while(queue.length){const p=queue.shift();for(const q of ship.parts){if(done.has(q.id)||!red.has(q.id)||!placed(q)||!near(p,q)||!touches(p,q))continue;done.add(q.id);piece.push(q);queue.push(q);}}
   const reach=Math.max(...piece.map(p=>reachOf.get(p.id)||0));if(!(reach>0))continue;const inPiece=new Set(piece.map(p=>p.id));let best=null;
   for(const m of piece){if(!isShapePart(m))continue;const A=box(m);if(!A)continue;
-   for(const q of ship.parts){if(inPiece.has(q.id)||!isShapePart(q)||q.plate||red.has(q.id)||q._placementError)continue;const B=box(q);if(!B||!B.every(Number.isFinite))continue;
+   for(const q of ship.parts){if(inPiece.has(q.id)||!isShapePart(q)||q.plate||red.has(q.id)||placementDisconnects(q))continue;const B=box(q);if(!B||!B.every(Number.isFinite))continue;
     if(![0,1,2].every(i=>Math.min(A[i],A[i]-a[i]*reach)-1e-3<=B[i+3]&&Math.max(A[i+3],A[i+3]-a[i]*reach)+1e-3>=B[i]))continue;
     const probe={...m,c:m.c.slice()};delete probe._placementGeometry;try{placementSinkToSurface(ship,probe,q,a);}catch(e){continue;}const d=dot(sub(m.c,probe.c),a);if(d>1e-9&&d<=reach&&(!best||d<best.d))best={d,q,m};}}
   // Engines and sensors in the piece: from their own mounting point along their contact normal to a grounded body.
@@ -20596,7 +20618,7 @@ function refreshFitPlacementAttachments(ship){
  const updated=[],failed=[],severed=[],resolvedFits=[];for(const fit of ship.fits||[]){if(!isAnchoredFit(fit))continue;
   /* 2026-11-21: no body is saved; a weapon that names none (a loaded design) takes the structure under its seat */if(placementParent(ship,fit.host)==null&&!fit.trenchRef){const any=fitSeatAnyStructure(ship,fit);if(any)bindFitBody(ship,fit,any.part,any);}
   if(fit.placement.validationFailed){const parent=placementParent(ship,fit.host);if(fit.placement.validationSourceKey!==placementPendingSourceKey(fit)||parent&&fit.placement.parentGeometryKey!==placementDependencyKey(parent)){fit.placement.pendingGeometry=true;delete fit.placement.validationFailed;delete fit.placement.repairRequired;delete fit.placement.repairReason;}}
-  if(fit.placement.pendingGeometry){const parent=placementParent(ship,fit.host),keepWorld=fitPoseValid(fit),/* audit 2026-11-14: a retry keeps the fitting where it is in the world (it does not follow its body) */point=!keepWorld&&parent&&fit.local?fitAttachmentPoint(parent,fit):fit.p,normal=!keepWorld&&parent&&fit.localNormal?fitAttachmentWorldNormal(parent,fit):fit.n,surface=parent?.placement?.validationFailed||parent?._placementError&&!parent._placementLoose?placementFailure('parent-unresolved','取付先の配置を修正してください'):parent?placementPendingSurface(ship,parent,point,normal,fit.placement):placementFailure('parent-missing','装備の取付先が失われています'),result=surface.ok?solveFitPlacement(ship,fit,{mode:'direct',entityKind:'fit',hostId:fit.host,hit:surface.hit,hostSurfaceId:surface.hostSurfaceId||fit.placement.hostSurfaceId,geometryRevision:fit.placement.geometryRevision},{isolatedSource:true}):surface;
+  if(fit.placement.pendingGeometry){const parent=placementParent(ship,fit.host),keepWorld=fitPoseValid(fit),/* audit 2026-11-14: a retry keeps the fitting where it is in the world (it does not follow its body) */point=!keepWorld&&parent&&fit.local?fitAttachmentPoint(parent,fit):fit.p,normal=!keepWorld&&parent&&fit.localNormal?fitAttachmentWorldNormal(parent,fit):fit.n,surface=parent?.placement?.validationFailed||placementDisconnects(parent)&&!parent._placementLoose/* #113 an overlap refusal keeps its seat */?placementFailure('parent-unresolved','取付先の配置を修正してください'):parent?placementPendingSurface(ship,parent,point,normal,fit.placement):placementFailure('parent-missing','装備の取付先が失われています'),result=surface.ok?solveFitPlacement(ship,fit,{mode:'direct',entityKind:'fit',hostId:fit.host,hit:surface.hit,hostSurfaceId:surface.hostSurfaceId||fit.placement.hostSurfaceId,geometryRevision:fit.placement.geometryRevision},{isolatedSource:true}):surface;
    if(result.ok){Object.assign(fit,result.fit);delete fit._fitPlacementError;delete fit._placementFailure;updated.push(fit.id);}else{if(surface.hostSurfaceId)fit.placement.hostSurfaceId=surface.hostSurfaceId;placementPendingFailure(fit,result);if(parent)fit.placement.parentGeometryKey=placementDependencyKey(parent);failed.push({fitId:fit.id,code:result.code});}resolvedFits.push(fit.id);continue;
   }
   if(fit.placement.validationFailed){failed.push({fitId:fit.id,code:fit.placement.repairReason||'placement-failed'});continue;}
@@ -21999,7 +22021,7 @@ function groundingStats(ship,S){
  // contact graph), not only its own parent; placed equipment still mounts on its parent.
  let graph=null;const contactGraph=()=>graph||(graph=structuralConnectivity(ship));
  const structureExplicit=p=>explicit(p)&&placementCapability(p).kind==='structure';
- const touch=(a,b)=>{if(explicit(a)){if(a._placementError)return false;if(structureExplicit(a)&&isShapePart(b))return !b._placementError&&!!contactGraph().adj.get(a.id)?.has(b.id);if(!isShapePart(b)||b.plate||!near(a,b))return false;b._solidCutShip=ship;try{return placementEquipmentContact(ship,a,b).connected;}catch(e){return false;}}/* bounding-box check first (high review M2) *//* equipment touches any structure at its seat (no parent relation) */if(explicit(b)&&isShapePart(a)){if(b._placementError)return false;if(structureExplicit(b))return !!contactGraph().adj.get(b.id)?.has(a.id);if(a.plate)return false;a._solidCutShip=ship;try{return isShapePart(b)?placementContact(ship,b,a).connected:placementEquipmentContact(ship,b,a).connected;}catch(e){return false;}}/* equipment is judged by its mounting contact, never as a solid */if(!near(a,b))return false;if(a.k==='engine'||b.k==='engine'){const engine=a.k==='engine'?a:b,other=engine===a?b:a;return sm(engine).some(q=>nearSolid(other,q));}
+ const touch=(a,b)=>{if(explicit(a)){if(placementDisconnects(a))return false;if(structureExplicit(a)&&isShapePart(b))return !placementDisconnects(b)&&!!contactGraph().adj.get(a.id)?.has(b.id);if(!isShapePart(b)||b.plate||!near(a,b))return false;b._solidCutShip=ship;try{return placementEquipmentContact(ship,a,b).connected;}catch(e){return false;}}/* bounding-box check first (high review M2) *//* equipment touches any structure at its seat (no parent relation) */if(explicit(b)&&isShapePart(a)){if(placementDisconnects(b))return false;if(structureExplicit(b))return !!contactGraph().adj.get(b.id)?.has(a.id);if(a.plate)return false;a._solidCutShip=ship;try{return isShapePart(b)?placementContact(ship,b,a).connected:placementEquipmentContact(ship,b,a).connected;}catch(e){return false;}}/* equipment is judged by its mounting contact, never as a solid */if(!near(a,b))return false;if(a.k==='engine'||b.k==='engine'){const engine=a.k==='engine'?a:b,other=engine===a?b:a;return sm(engine).some(q=>nearSolid(other,q));}
  // v24 Two structures touch only where their shapes do, not where their bounding boxes overlap: a thin slab lying
  // inside another structure's box but clear of its shape (a measured layer floating over a tower) is loose.
  if(isShapePart(a)&&isShapePart(b))return shapeTouch(a,b);
@@ -22050,6 +22072,7 @@ function groundingStats(ship,S){
   S.warnings=S.warnings.filter(w=>!/浮いている区画/.test(w.text));
   if(placed.length){const seen=new Set(),targets=S.floatingPlacedWith.map(x=>x.owner).filter(t=>{const k=t.list+t.id;return !seen.has(k)&&seen.add(k);});S.warnings.unshift({lv:'bad',code:'floating-placed',text:`部品に付いて置かれる区画（機関の動力路・砲の充電区画・指揮区画）が ${placed.length} 個、船体から離れて浮いています。元の部品を船体か構造物の中へ動かしてください。`,targets});}
   if(n)S.warnings.unshift({lv:'bad',text:`船体から離れて浮いている区画が ${n} 個あります。`,targets:floatingParts.map(p=>({list:'parts',id:p.id}))});}
+ {const over=parts.filter(p=>isShapePart(p)&&p._placementError==='placement-interference').map(p=>({id:p.id,with:structureEquipmentClashes(ship,p)}));S.structureOverlaps=over;/* 2026-12-15 #113 a structure refused for running through equipment stays connected; the refusal is reported here */if(over.length)S.warnings.push({lv:'warn',code:'structure-equipment-overlap',text:`外側の装備に重なっている構造物が ${over.length} 個あります。接続には影響しませんが、装備が構造物に埋まっています。構造物か装備を動かしてください。`,targets:[...new Set(over.flatMap(o=>[o.id,...o.with]))].map(id=>({list:'parts',id}))});}
  if(loose.length)S.warnings.unshift({lv:'bad',code:'ungrounded',text:`接地していない部品が ${loose.length} 個あります。船体にも、船体につながる構造物・区画にも接していません。動かして接するようにしてください。`});
  if(looseFits.length)S.warnings.unshift({lv:'bad',code:'ungrounded',text:`接地していない構造物の上に取り付けた装備が ${looseFits.length} 基あります。`});
  if(floatingFits.length)S.warnings.unshift({lv:'bad',code:'ungrounded',text:`どこにも取り付いていない（浮いている）装備が ${floatingFits.length} 基あります。船体・構造物・区画の表面に取り付けてください。`});
@@ -24946,7 +24969,7 @@ return {BROADSIDE_BATTERY_CALIBERS,automaticPointDefenseEnabled,setAutomaticPoin
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
   newShip, designEnvelope, designPlacementBounds, shipBounds, shipDimensions, shipClassOf, sectionBase, sampleSection, planW, planH, hullGeo, heightfield, inHull, inEnv, inPart, partDims, partVolume, partArea, partAABB, structBox,
   solveFitPlacement,acceptFitPlacementResult,refreshFitPlacementAttachments,fitPlacementShapeKey,normalizeFitPlacementMetadata,placementFitContact,rehostFitPlacement,remapFitPlacementCopy,
-  combatModuleDamage, convertArmorPlates, PLACEMENT_MODEL_VERSION, PLACEMENT_TOLERANCES,placementCapability,interiorAnchorHostId,clipCompartmentByMesh,clipCompartmentMesh,interiorConnectedSolid,aviationEnvelope,aviationSkinOverlap,interiorEnvelopeHostIds,placementFailureRecord,convertStructToMesh,PLACEMENT_BODY_KEYS,placementDeriveBody,preparePlacementDraft,placementPendingInputKey,placementDraftStatus,authoredStateDrift,AUTHORED_DRIFT_NOISE,AUTHORED_SOLVE_KEYS,placementSinkToSurface,placementSameShape,placementEquipmentContact,placementEquipmentAnyContact,PLACEMENT_FIT_KEEP_CODES,hullMirrorIsWorldMirror,solidCutWorldPieces,sameSolidCut,mergeHullMirrorHalves,solidCutMirrorPartner,solidCutMirrorOf,structuralConnectivity,severingCuts,structuralJoinBoundary,structuralMeshVolume,structuralMaterial,structuralRecordKey,cleanStructuralRecord,STRUCTURAL_RECORD_VERSION,armoredRecordKey,cleanArmoredRecord,ARMORED_RECORD_VERSION,armoredMaterialArea,solidCutScope,setSolidCutScope,solidCutEquipmentHits,placementSeveredByCut,placementLocalParentHash,placementPositionKey,placementCachedGeometryInputCurrent,placementCachedGeometryCurrent,resizeStructureHeightAtContact,solvePlacement,commitPlacement,acceptPlacementResult,placementDiagnostics,placementContact,updatePlacementChildren,refreshPlacementGeometry,solveInteriorPlacement,normalizePlacementMetadata,remapPlacementCopy,placementCopyClosure,removeParts,syncEngineMountSupports,buildEngineMountSupport,engineMountSupportGeometry,engineMountSupportContact,normalizeEngineMountSupport,
+  combatModuleDamage, convertArmorPlates, PLACEMENT_MODEL_VERSION, PLACEMENT_TOLERANCES,placementCapability,interiorAnchorHostId,clipCompartmentByMesh,clipCompartmentMesh,interiorConnectedSolid,aviationEnvelope,aviationSkinOverlap,interiorEnvelopeHostIds,structureEquipmentClashes,placementDisconnects,placementFailureRecord,convertStructToMesh,PLACEMENT_BODY_KEYS,placementDeriveBody,preparePlacementDraft,placementPendingInputKey,placementDraftStatus,authoredStateDrift,AUTHORED_DRIFT_NOISE,AUTHORED_SOLVE_KEYS,placementSinkToSurface,placementSameShape,placementEquipmentContact,placementEquipmentAnyContact,PLACEMENT_FIT_KEEP_CODES,hullMirrorIsWorldMirror,solidCutWorldPieces,sameSolidCut,mergeHullMirrorHalves,solidCutMirrorPartner,solidCutMirrorOf,structuralConnectivity,severingCuts,structuralJoinBoundary,structuralMeshVolume,structuralMaterial,structuralRecordKey,cleanStructuralRecord,STRUCTURAL_RECORD_VERSION,armoredRecordKey,cleanArmoredRecord,ARMORED_RECORD_VERSION,armoredMaterialArea,solidCutScope,setSolidCutScope,solidCutEquipmentHits,placementSeveredByCut,placementLocalParentHash,placementPositionKey,placementCachedGeometryInputCurrent,placementCachedGeometryCurrent,resizeStructureHeightAtContact,solvePlacement,commitPlacement,acceptPlacementResult,placementDiagnostics,placementContact,updatePlacementChildren,refreshPlacementGeometry,solveInteriorPlacement,normalizePlacementMetadata,remapPlacementCopy,placementCopyClosure,removeParts,syncEngineMountSupports,buildEngineMountSupport,engineMountSupportGeometry,engineMountSupportContact,normalizeEngineMountSupport,
   rayEnv, rayPart, rayAABB, raySphere, mountFit, remount, fitFrame, fitOrigin, fitAABB, fitHasPedestal, normalizeFitMount, turretSupportFootprint, turretSupportMassRatio, turretSupportGeometry, fitClash, fireArcs, placePart, placeFit, removeItem, twinOf,
   hatchGrid, hatchFrame, fillHangars, computeStats, normalizeGroups, GROUP_DEPTH, serialize, deserialize, isTractorControl, PART_ROLE_VERSION, legacyCommsLabel, commsOnlyPart, droidControlPart, occupiedOwner, bodyToWorld, worldToBody, modelSensorPart, modelSensorHitsBox, modelSensorHitsSegment, arcReach, isFireDirector, fireDirectorTurrets, syncDomeFields, DOME_FIELD, sensorShape, normalizeBatteries, batteryRail, batteryLayout, bakeTrenchBatteries, configureBattery, bakeStructure, bakeAllCuts, bakeTargets, BATTERY_LIMITS, normalizeDecals, decalFrame, decalInstances, DECAL_LIMITS, DECAL_KINDS, buildDesign, profile, simulate,
   clamp, lerp, add, sub, mul, dot, cross, norm, len, mirrorP};
