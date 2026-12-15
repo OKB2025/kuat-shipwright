@@ -2684,6 +2684,7 @@ function setShip(s, opts) {
   if (s.consolidatedParts) { const c = s.consolidatedParts; delete s.consolidatedParts; setTimeout(() => toast(consolidationNotice(c)), 500); }
   if (s.retiredCells) { const n = s.retiredCells; delete s.retiredCells; setTimeout(() => toast(`パワーセル ${n} 区画を熱エネルギー変換装置に置き換えました（v24 から砲の蓄電は各砲塔の充電装置が担います）`), 450); }
   if (s.retiredHabitats) { const n = s.retiredHabitats; delete s.retiredHabitats; setTimeout(() => toast(`居住設備区画 ${n} 区画を外しました（乗員は船内の空き容積に乗ります。居住設備区画は廃止されました）`), 450); }
+  if (s._plannedMigrated) { delete s._plannedMigrated; setTimeout(() => toast('この設計の航空隊・地上部隊を「想定搭載」に移しました（設計の確認に使う想定で、実際に積むのは編成画面です）'), 420); }/* 2026-12-11 #112 §5 */
   if (s.retiredZoneBoxes) { const n = s.retiredZoneBoxes; delete s.retiredZoneBoxes; setTimeout(() => toast(`空き区画（箱）${n} 個を外しました（廃止：区画割の空き区画と同じで、働きがないため）`), 400); }
   if (s.retiredRooms) { const n = s.retiredRooms; delete s.retiredRooms; setTimeout(() => toast(`居住区・兵員室 ${n} 区画を外しました（v19 から乗員と兵員は船内の空き容積に乗ります）`), 400); }
   if (s.vehicleBays) { const n = s.vehicleBays; delete s.vehicleBays; setTimeout(() => toast(`車両格納区画 ${n} 区画を機体格納の格納区画に変えました（v20 から車両は航空機と同じ格納庫に寸法で入ります。ハッチか、ハッチにつながる格納区画に接するようにしてください）`), 700); }
@@ -3628,8 +3629,45 @@ function specCarryHTML(){
  const bayList=bays.length?`<ul class="ilist">${bays.map(p=>`<li><button type="button" class="btn sm ghost" data-layout-part="${p.id}">${esc(C.partLabel(p))}</button><span data-aviation-capacity="${p.id}">${esc(bayText(p,a))}</span></li>`).join('')}</ul>`:'<p class="note">格納庫はありません。「配置」から格納庫を置けます。</p>';
  return `<div class="spec-carry"><h4>搭載と地上部隊</h4><p class="note">設計で決めるのは格納区画の大きさと出入口、乗せられる量だけです。航空機・搭載艦・陸戦隊を積むのは「編成」画面です。格納区画を選ぶと、用途と接触面の出入口を「編集」で変えられます。</p>${aviationRoomHTML(a)}${bayList}<dl class="kv"><div><dt>兵員枠</dt><dd>${num(g.troops.capacity)} 名</dd></div><div><dt>停止保管ドロイド</dt><dd>${num(g.droids.capacity)} 体</dd></div><div><dt>車両（格納庫と共用）</dt><dd>${aviationSize(S.aviation?.capacity||0)} サイズ · ${num(S.vehicleCapacity||0)} 両</dd></div><div><dt>着陸</dt><dd>${S.canLand?'できる（車両を直接降ろせる）':'できない'}</dd></div></dl></div>`;
 }
+// 2026-12-11 #112 §1, §6 (user「想定搭載」): the planned load is entered here. It is not carried: it checks the hangars, the crew zones, the
+// troop space and the store zones, and gives the planned-full figures. A fleet's 編成 starts each ship from it.
+const PLANNED_PRESETS=[['imperial','インペリアル級（TIE 72 機ほか）'],['venator','ヴェネター級（V ウイング 192 機ほか）'],['executor','エグゼクター級']];
+function plannedLoadHTML(){
+ const air=C.normalizeAirWings(ship.plannedAir),ground=C.normalizeGroundForces(ship.plannedGround),L=S?.planned,W=S?.plannedAirWing,H=S?.plannedHousing;
+ const typeOpts=cur=>Object.entries(C.CRAFT_TYPES).map(([k,t])=>`<option value="${k}"${k===cur?' selected':''}>${esc(t.name)}</option>`).join('');
+ const vehOpts=cur=>Object.entries(C.VEHICLE_TYPES).map(([k,t])=>`<option value="${k}"${k===cur?' selected':''}>${esc(t.name)}</option>`).join('');
+ const airRows=air.map(r=>`<li>${C.CRAFT_TYPES[r.type]?`<select data-planned-air-type="${r.id}">${typeOpts(r.type)}</select>`:`<span>${esc(r.design?.name||r.name)}</span>`} <input type="number" min="0" step="1" value="${r.count}" data-planned-air-count="${r.id}" aria-label="機数"> 機 <button type="button" class="btn sm ghost" data-planned-del="air:${r.id}" aria-label="削除">×</button></li>`).join('');
+ const groundRows=ground.map(r=>`<li><select data-planned-ground-kind="${r.id}">${['troops','droids','vehicle'].map(k=>`<option value="${k}"${k===r.kind?' selected':''}>${esc(C.GROUND_KINDS[k].name)}</option>`).join('')}</select>${r.kind==='vehicle'?` <select data-planned-ground-type="${r.id}">${vehOpts(r.type)}</select>`:''} <input type="number" min="0" step="1" value="${r.count}" data-planned-ground-count="${r.id}" aria-label="数"> ${esc(C.GROUND_KINDS[r.kind].unit)} <button type="button" class="btn sm ghost" data-planned-del="ground:${r.id}" aria-label="削除">×</button></li>`).join('');
+ let h=`<div class="pgroup blueprint-card planned-load"><h4>想定搭載</h4><p class="note">設計の確認に使う想定の搭載です。機体や部隊を実際に積むわけではありません。格納区画・乗員区画・兵員の空き・貯蔵区画が足りるかを確かめ、満載時の質量・加速・航続を出します。実際に積むのは「編成」画面で、そこでの既定値がこの想定搭載です。</p>`;
+ h+=`<p><b>航空機</b></p><ul class="ilist">${airRows||'<li class="note">なし</li>'}</ul><p><button type="button" class="btn sm" data-planned-add="air">機体を追加</button> <select data-planned-preset aria-label="プリセット"><option value="">プリセットから…</option>${PLANNED_PRESETS.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('')}</select></p>`;
+ h+=`<p><b>地上部隊</b></p><ul class="ilist">${groundRows||'<li class="note">なし</li>'}</ul><p><button type="button" class="btn sm" data-planned-add="ground">部隊を追加</button></p>`;
+ if(W&&W.types?.length){h+=`<h4>搭載航空隊（搭乗員・整備要員）</h4><table class="crew-roles"><thead><tr><th>機種</th><th>機数</th><th>飛行隊数</th><th>搭乗員</th><th>整備要員</th></tr></thead><tbody>${W.types.map(t=>`<tr><td>${esc(t.name)}</td><td>${num(t.n)}</td><td>${num(t.squadrons)}（1 隊 ${num(t.perSquadron)} 名）</td><td>${num(t.aircrew)}</td><td>${num(t.maintenance)}</td></tr>`).join('')}</tbody><tfoot><tr><td>合計</td><td></td><td>${num(W.squadrons)}</td><td>${num(W.aircrew)}</td><td>${num(W.maintenance)}</td></tr></tfoot></table>`;
+  h+=`<p class="note">搭乗員は座席の数（操縦士は士官）、整備要員は機種ごとに ${num(C.AIR_MAINT.squadron)} 機で 1 飛行隊（端数は切り上げ）、1 飛行隊 ${num(C.AIR_MAINT.perSquadron)} 名、シールドのある機種は +${num(C.AIR_MAINT.shield)} 名、ハイパードライブのある機種は +${num(C.AIR_MAINT.hyper)} 名です（うち 5% が士官）。艦の乗員とは別に数え、自動化はかかりません。</p>`;}
+ if(W)h+=`<p><b>航空隊と地上部隊の生活支援 ${num(Math.round(W.support))} 名</b>${H?` · <span>乗員区画に住む人数（艦の乗員を含む） ${num(Math.round(H.people))} 名</span>${H.short>0?` · <span class="neg">${num(Math.ceil(H.short))} 名が住めません</span>`:''}`:''}</p>`;
+ if(L){const n=L.need,row=(k,label,detail)=>`<tr><td>${label}</td><td>${detail}</td><td>${num(Math.ceil(n[k].m3))} m³</td><td>${num(Math.floor(L.have[k]))} m³</td><td>${L.short[k]?`<span class="neg">${num(Math.ceil(L.short[k]))} m³ 不足</span>`:'足りる'}</td></tr>`;
+  h+=`<h4>貯蔵区画（想定搭載の分）</h4><table class="crew-roles"><thead><tr><th>品目</th><th>量</th><th>必要な容積</th><th>区画の容積</th><th></th></tr></thead><tbody>${row('rounds','予備弾',`魚雷 ${num(n.rounds.byKind.torpedo)}（2 回）・ミサイル ${num(n.rounds.byKind.missile)}・爆弾 ${num(n.rounds.byKind.bomb)}（10 回）発`)}${row('gas','レーザーガス',`10 回 · ${fMass(n.gas.t)}`)}${row('fuel','艦載機の燃料',`10 回 · ${fMass(n.fuel.t)}（空き容積に積む）`)}${row('supply','地上部隊の物資',`${num(n.supply.days)} 日 · ${num(n.supply.personDays)} 人日`)}</tbody></table>`;
+  const G0=9.80665,rg=m=>Number.isFinite(m)?ja(m/1000)+' km':'—';
+  h+=`<table class="crew-roles"><thead><tr><th></th><th>空虚</th><th>想定満載</th></tr></thead><tbody><tr><td>質量</td><td>${fMass(L.empty.massT)}</td><td>${fMass(L.full.massT)}</td></tr><tr><td>加速</td><td>${num(L.empty.accelMps2/G0,1)} G</td><td>${num(L.full.accelMps2/G0,1)} G</td></tr><tr><td>航続（巡航）</td><td>${rg(L.empty.rangeM)}</td><td>${rg(L.full.rangeM)}</td></tr></tbody></table><p class="note">想定満載には機体・人（兵員・航空隊・支援要員、1 名 ${num(C.PLANNED_STORES.personT*1000)} kg）・艦載機の燃料を足します。予備弾・ガス・物資は設計の質量にすでに入っています。値のない機種と、車両・ドロイドの質量は数えていません。</p>`;}
+ return h+'</div>';
+}
+function plannedEdit(label,fn){mutate(label,()=>{fn();ship.plannedAir=C.normalizeAirWings(ship.plannedAir);ship.plannedGround=C.normalizeGroundForces(ship.plannedGround);if(!ship.plannedAir.length)delete ship.plannedAir;if(!ship.plannedGround.length)delete ship.plannedGround;});renderPanel();renderSpecTargets();}
+function plannedHandle(e){
+ const t=e.target;if(!ship||!t?.dataset||!t.closest?.('.planned-load'))return;const d=t.dataset,air=()=>ship.plannedAir||(ship.plannedAir=[]),ground=()=>ship.plannedGround||(ship.plannedGround=[]),find=(list,id)=>list.find(r=>r.id===id);
+ if(e.type==='click'){
+  if(d.plannedAdd==='air')plannedEdit('想定搭載：機体を追加',()=>air().push({name:C.CRAFT_TYPES.xwing.name,type:'xwing',count:12}));
+  else if(d.plannedAdd==='ground')plannedEdit('想定搭載：部隊を追加',()=>ground().push({kind:'troops',count:100}));
+  else if(d.plannedDel){const [k,id]=d.plannedDel.split(':');plannedEdit('想定搭載：削除',()=>{if(k==='air')ship.plannedAir=air().filter(r=>r.id!==id);else ship.plannedGround=ground().filter(r=>r.id!==id);});}
+  return;}
+ if(d.plannedPreset!=null&&t.value){const c=C.builtinComplement(t.value);if(c)plannedEdit('想定搭載：プリセット',()=>{ship.plannedAir=c.air;ship.plannedGround=c.ground;});return;}
+ if(d.plannedAirType){const r=find(air(),d.plannedAirType);if(r)plannedEdit('想定搭載：機種',()=>{r.type=t.value;r.name=C.CRAFT_TYPES[t.value]?.name||r.name;delete r.size;});}
+ else if(d.plannedAirCount){const r=find(air(),d.plannedAirCount),v=Math.max(0,Math.floor(+t.value||0));if(r)plannedEdit('想定搭載：機数',()=>{r.count=v;});}
+ else if(d.plannedGroundKind){const r=find(ground(),d.plannedGroundKind);if(r)plannedEdit('想定搭載：部隊の種類',()=>{r.kind=t.value;delete r.name;if(t.value==='vehicle'&&!r.type)r.type=Object.keys(C.VEHICLE_TYPES)[0];});}
+ else if(d.plannedGroundType){const r=find(ground(),d.plannedGroundType);if(r)plannedEdit('想定搭載：車両',()=>{r.type=t.value;delete r.name;delete r.dims;});}
+ else if(d.plannedGroundCount){const r=find(ground(),d.plannedGroundCount),v=Math.max(0,Math.floor(+t.value||0));if(r)plannedEdit('想定搭載：数',()=>{r.count=v;});}
+}
+document.addEventListener('click',plannedHandle);document.addEventListener('change',plannedHandle);
 function hyperReferenceHTML(){return S&&Object.hasOwn(C.HYPERDRIVE_REFERENCE,ship.reference)?`<div class="pgroup blueprint-card"><h4>ハイパードライブの主機クラス</h4><p>作例の基準 <b>${C.HYPERDRIVE_REFERENCE[ship.reference].class.toFixed(1)}</b> · 現在 <b>${S.hyperClass==null?'なし':S.hyperClass.toFixed(1)}</b></p><p class="note">数字が小さいほど高速です。装置の有効体積と艦の質量から計算し、装置を大きくするか艦を軽くすると小さくなります。</p></div>`:'';}
-const specExtrasHTML = () => S && ship ? specCarryHTML() + hyperReferenceHTML() : '';
+const specExtrasHTML = () => S && ship ? plannedLoadHTML() + specCarryHTML() + hyperReferenceHTML() : '';
 
 // ---------- panels ----------
 // v18 The engine light colour: a named colour or the picker's #rrggbb (unset is blue-white).
@@ -7321,7 +7359,7 @@ function chooseWeaponMount(face){
 // (S.aviation, worked out with the figures, the craft standing ready included). Worked out here it measured the ship's inside for the
 // zones on the interface thread after every edit (2.5 s after a move of a 292-part design with zones). While the figures of the latest
 // edit are being worked out it is the last one, as the other figures are (marked stale meanwhile). Before any figures it is worked out here.
-function aviationNumbers(){if(S?.aviation)return S.aviation;const a=C.aviationStatus(ship,S?.info);
+function aviationNumbers(){/* 2026-12-11 #112 the hangar table shows the planned load (a design carries nothing; S.aviation is the empty hangars a fleet reads) */if(S?.plannedAviation||S?.aviation)return S.plannedAviation||S.aviation/* the Worker's figures; ones from before #112 carry no plannedAviation */;const a=C.aviationStatus(ship,S?.info,{planned:true});
  /* extra review 2026-12-06: the craft standing ready were set only on the worker's figures, which this status (worked out here) does not carry */
  try{const open=ship.parts.filter(p=>p.k==='hangar'&&!p.surfaceUnplaced&&(S?.decks&&eng.statsGen>=eng.gen?S.decks[p.id]?.open:ship.hatches.some(h=>h.bay===p.id&&C.aviationHatchActive(ship,h))));for(const w of a.wings||[])if(w.kind!=='ship'&&Array.isArray(w.dims))w.waiting=open.reduce((n,p)=>n+C.deckWaiting(p,w.dims),0);}catch(e){}
  return a;}
@@ -10245,7 +10283,7 @@ async function trialSpawnShip(){
 // type has an example design, otherwise the X-wing.
 const TRIAL_WING={fallback:'craft_xwing',exit:60,clear:3};
 function trialWingCan(){return trialCanSpawn()&&(trial.p?.mouths?.length||0)>0;}
-function trialWingKey(){const d=trial.asset?.design;let best=null,n=-1;for(const r of d?.airWings||[]){const c=Rts.CRAFT[r.type],k=VOY_CRAFT_MODEL[r.type];if(!c||!k||c.role==='transport'||c.stay)continue;if((r.count||0)>n){n=r.count||0;best=k;}}return best||TRIAL_WING.fallback;}
+function trialWingKey(){const d=trial.asset?.design;let best=null,n=-1;for(const r of d?.plannedAir||[]/* 2026-12-11 #112 the design's planned load: the trial's own ship carries it (an ORBAT row starts from it too) */){const c=Rts.CRAFT[r.type],k=VOY_CRAFT_MODEL[r.type];if(!c||!k||c.role==='transport'||c.stay)continue;if((r.count||0)>n){n=r.count||0;best=k;}}return best||TRIAL_WING.fallback;}
 function trialWingUnits(){const B=trial.battle,home=B?(trial.fly?.home??B.me?.id):null;return home!=null?B.b.units.filter(u=>u.wing&&u.wing.home===home&&!u.dead):[];}
 // Out of a mouth the craft fits (they are used in turn): just outside the opening, moving out along its axis with the ship's own way.
 function trialWingPlace(u,n){
@@ -11105,7 +11143,7 @@ function spaceBolts(dt){
 const spaceAirTypes=new Map();
 function spaceAirType(u){
  if(spaceAirTypes.has(u.key))return spaceAirTypes.get(u.key);const d=fleet.assets.get(u.key)?.design||(u.manual?trial.asset?.design:null);let best=null,n=-1;
- for(const r of d?.airWings||[]){const c=Rts.CRAFT[r.type];if(!c||c.role==='transport'||c.stay)continue;const k=(r.count||0)*(c.role==='bomber'?.8:1);if(k>n){n=k;best=r.type;}}
+ for(const r of d?.plannedAir||[]/* 2026-12-11 #112 */){const c=Rts.CRAFT[r.type];if(!c||c.role==='transport'||c.stay)continue;const k=(r.count||0)*(c.role==='bomber'?.8:1);if(k>n){n=k;best=r.type;}}
  const t=best||'tie_ln';spaceAirTypes.set(u.key,t);return t;
 }
 // The ship a carrier's squadron flies at in the trial's fleet battle. 2026-12-04 C-5 (docs/judgment-audit-2026-12-04.md, physics review):
@@ -12971,7 +13009,7 @@ async function voyPrepare(source) {
   }
   // (a design of a made faction this device does not know serves every faction, as 全陣営 does)
   const df = C.DESIGN_FACTIONS[a.design?.faction] && a.design.faction !== 'any' ? a.design.faction : null, sv = /^save:(.+)-\d+$/.exec(a.key);
-  const example=previous?.src==='example',d = {...(example?previous:{}),key: a.key, name: p.name || S.name || '設計艦', faction: example?previous.faction:df || voy.setup?.own || 'empire', anyFaction: example?false:!df, side: example?previous.side:'自作艦', cls: S.cls?.name || '', p, info: R.designInfo(S, p), model: {profileVersion:p.profileVersion,costVersion:C.COST_MODEL?.version,costSignature:VOY_COST_SIGNATURE,exampleProfileVersion:C.EXAMPLE_PROFILE_VERSION}, loadPreset: example?previous.loadPreset:source==='current'||source.startsWith('save:')?null:C.builtinComplement(source), src: source.startsWith('save:') ? 'save' : source === 'current' ? 'current' : 'example', ...(sv ? {saveId: sv[1], craft: !!(a.design && C.isCraft(a.design))} : {})};
+  const example=previous?.src==='example',d = {...(example?previous:{}),key: a.key, name: p.name || S.name || '設計艦', faction: example?previous.faction:df || voy.setup?.own || 'empire', anyFaction: example?false:!df, side: example?previous.side:'自作艦', cls: S.cls?.name || '', p, info: R.designInfo(S, p), model: {profileVersion:p.profileVersion,costVersion:C.COST_MODEL?.version,costSignature:VOY_COST_SIGNATURE,exampleProfileVersion:C.EXAMPLE_PROFILE_VERSION}, loadPreset: example?previous.loadPreset:source==='current'||source.startsWith('save:')?null:C.builtinComplement(source), planned: C.designPlannedLoad(a.design)/* 2026-12-11 #112 the design's planned load: the ORBAT row's default */, src: source.startsWith('save:') ? 'save' : source === 'current' ? 'current' : 'example', ...(sv ? {saveId: sv[1], craft: !!(a.design && C.isCraft(a.design))} : {})};
   voy.designs.set(source, d);voy.designs.set(a.key, d);return d;
  })();
  voy.pending.set(source, job);try { return await job; } finally { voy.pending.delete(source); }
@@ -13134,6 +13172,13 @@ function voyCarryRoom(sh, d) { if (!voyHasStow(d)) return Math.max(0, (d.info?.h
 // New manual fleet rows are empty; only the explicit autofill command uses these.
 function voyAutoGround(d, faction) { return R.canonGround(d.loadPreset?.ground, faction, R.troopRoom(d.info, faction)); }
 function voyAutoLoad(d, faction) { return {air: R.defaultAir(d.info, faction, d.loadPreset?.air), carried: voyDefaultCarried(d), ground: voyAutoGround(d, faction)}; }
+// 2026-12-11 #112 §4 (user「既定値は設計の想定搭載」): a ship added to the ORBAT starts with its design's planned load (its craft in squadrons,
+// the ships it carries, its troops and vehicles); a design with none starts empty. The rows may then be changed freely.
+function voyPlannedLoad(d, faction) {
+ const P = d?.planned;if (!P) return {air: [], carried: [], ground: []};
+ const typed = (P.air || []).some(r => r.kind !== 'ship' && (R.CRAFT[r.type] || r.design?.craft));
+ return {air: typed ? R.defaultAir(d.info, faction, P.air) : [], carried: voyDefaultCarried({...d, loadPreset: {air: P.air}}), ground: P.ground?.length ? R.canonGround(P.ground, faction, R.troopRoom(d.info, faction)) : []};
+}
 function voyDefaultCarried(d) { const out = []; for (const r of d.loadPreset?.air || []) { if (r.kind !== 'ship') continue; const d2 = voyDesign(r.ref); if (!d2 || !voyCarryFit(d, d2).ok) continue; for (let i = 0; i < Math.min(12, r.count || 0); i++) out.push({src: d2.key, key: d2.key, name: `${voyShort(d2.name)} ${out.length + 1}`}); } return out; }
 async function voyEnsureDesigns(ob) {
  voyRefreshFleetPrices(ob);
@@ -13715,7 +13760,7 @@ function voyObChanged(render = true) { voyOrbatSave(); voyDraftSave(); if (rende
 async function voyObAddShip(t, src) {
  const s = voy.setup, ob = voyEdOb(s), f = voyEdFac(s);if (t.ships.length >= TG_MAX) { toast(`任務群は${TG_MAX}隻までです`); return; }
  const d = voyFactionDesign(await voyPrepare(src), f), used = new Set(voyObShips(ob).map(x => x.name));
- t.ships.push({id: voyUid(ob), src: d.base ? d.key : src, key: d.key, name: voyNextName(f, used), air:[],carried:[],ground:[],troops:0});voyObChanged();
+ t.ships.push({id: voyUid(ob), src: d.base ? d.key : src, key: d.key, name: voyNextName(f, used), ...voyPlannedLoad(d, f),troops:0});voyObChanged();
 }
 function voyBindSetup() {
  const root = $('#voyage');
@@ -16801,7 +16846,7 @@ async function voyOpenWithCurrent() {
   if (voyObShips(ob).some(sh => sh.key === d.key)) return;
   let t = voyObTgs(ob).find(x => x.ships.length < TG_MAX);
   if (!t) { if (!ob.ctgs.length) ob.ctgs.push({id: voyUid(ob), name: '第1合同任務群', tgs: []}); const c = ob.ctgs[ob.ctgs.length - 1], n = ob.ctgs.indexOf(c) + 1; t = {id: voyUid(ob), name: `第${n}${c.tgs.length + 1}任務群`, formation: 'abreast', ships: []}; c.tgs.push(t); }
-  t.ships.push({id: voyUid(ob), src: 'current', key: d.key, name: voyNextName(s.own, new Set(voyObShips(ob).map(x => x.name))), air:[],carried:[],ground:[],troops:0});
+  t.ships.push({id: voyUid(ob), src: 'current', key: d.key, name: voyNextName(s.own, new Set(voyObShips(ob).map(x => x.name))), ...voyPlannedLoad({...d, planned: C.designPlannedLoad(ship)}, s.own),troops:0});
   voyObChanged();toast(`設計中の艦を${esc(t.name)}に加えました`);
  } catch (e) { console.error(e); toast('設計中の艦を準備できません：' + esc(e.message || e)); }
 }
