@@ -5254,7 +5254,7 @@ function designUIInfoPanel(){
  if(fit){if(def.power)add('電力',fW(def.power));if(def.tt||def.ion)add('一斉射',fTT(def.tt||def.ion));if(part.trenchAggregate)add('基数',num(part.aggregateCount));}
  if(info&&Number.isFinite(info.materialVolume))add('体積',num(info.materialVolume,3)+' m³');
  if(info&&Number.isFinite(info.materialMass))add('質量',fMass(info.materialMass));
- if(part.placement?.pendingGeometry)add('接続状態',T('計算中'));else if(part.placement?.validationFailed)add('接続状態',T('計算失敗'));else if(info)add('接続状態',T(info.floating||part._placementError||part.placement?.repairRequired?'未接続':'接続済み'));
+ if(part.placement?.pendingGeometry)add('接続状態',T('計算中'));else if(part.placement?.validationFailed)add('接続状態',T('計算失敗'));else if(info){const overlap=C.isShapePart(part)&&!part.placement?.validationFailed&&(part._placementError==='placement-interference'||part._placementError==null&&part.placement?.repairReason==='placement-interference');/* the main thread may hold only the saved record (high review 2026-12-15) *//* #113 an overlap refusal keeps the contact */add('接続状態',T(info.floating||!overlap&&(C.placementDisconnects(part)||part.placement?.repairRequired)?'未接続':overlap?'接続済み（装備と重なり）':'接続済み'));}
  {const placed=current?(S.floatingPlacedWith||[]).filter(x=>x.owner?.list===(fit?'fits':'parts')&&x.owner.id===part.id):[];if(placed.length)add('付属の区画',T('浮いている')+' '+placed.length+'（'+[...new Set(placed.map(x=>x.kind))].join('・')+'）');}/* E-9 2026-12-05 a nozzle selected from the floating warning shows its floating machinery path */
  const stage=part.placement?.validationFailed?'failed':part.placement?.pendingGeometry?'pending':current?'current':'pending';
  const editable=designEntityEditable(ref.list,part),struct=editable&&ref.list==='parts'&&C.isStructuralPart(part),hatches=struct&&C.isHullStructure?.(part)?ship.hatches.filter(h=>h.hullOwner===part.id&&h.portal):[];
@@ -6196,7 +6196,7 @@ function pendingGenericEngine(){
 // supply that machinery; spatial proximity alone cannot establish a connection.
 function engineCoreCandidates(){
  return (ship?.parts||[]).filter(p=>{
-  if(p.k!=='engineCore'||p.machineryId!=null&&p.machineryId!==p.id||p._placementError||p.placement?.validationFailed)return false;
+  if(p.k!=='engineCore'||p.machineryId!=null&&p.machineryId!==p.id||C.placementDisconnects(p)||p.placement?.validationFailed)return false;
   const declared={...p};if(p.placement?.pendingGeometry){delete declared._clip;delete declared._packing;}
   return C.resolveEngineSpec(declared).valid;
  });

@@ -326,9 +326,12 @@ test('a stored refusal that names a missing body is dropped on load when its sav
 });
 // High review 2026-11-15, F2: a structure with no body is still checked against fixed equipment, as one with a body is.
 for(const state of ['pending draft','stored refusal'])test(`a copy with no tapped body that runs through fixed equipment is refused as interference (${state})`,()=>{
- const {ship}=fixture(0),raw=structuredClone(C.serialize(ship)),rp=raw.parts.find(p=>p.id===2);raw.parts.push({id:9,k:'gen',c:rp.c.slice(),d:6});raw.nextId=Math.max(raw.nextId||0,10);
+ const {ship}=fixture(0),raw=structuredClone(C.serialize(ship)),rp=raw.parts.find(p=>p.id===2);raw.parts.push({id:9,k:'sensor',c:rp.c.slice(),d:6})/* 2026-12-15 #113 was a reactor ('gen'): interior equipment inside the structure that holds it is no longer a clash (structureEquipmentClashes; a user design lost its connection that way). Exterior equipment keeps this path checked. */;raw.nextId=Math.max(raw.nextId||0,10);
  delete rp.placement.parentStructureId;delete rp.placement.hostSurfaceId;rp.placement.unresolvedParentId=1;rp.placement.newPlacement=true;
  if(state==='stored refusal')Object.assign(rp.placement,{validationFailed:true,repairRequired:true,repairReason:'parent-missing',validationSourceKey:'x'});else rp.placement.pendingGeometry=true;
  const L=C.deserialize(raw),q=L.parts.find(p=>p.id===2),r=C.refreshPlacementGeometry(L);
  assert.ok(r.failed.some(f=>f.partId===2&&f.code==='placement-interference'),JSON.stringify(r.failed));assert.equal(q._placementError,'placement-interference');
+ // 2026-12-15 #113: a stored refusal of a placed copy keeps its contact (placementDisconnects); the refused pending draft
+ // (validationFailed: its own placement failed) is not part of the ship yet and is cut off, as before #113 (physics and high reviews 2026-12-15).
+ assert.equal(C.placementDisconnects(q),state==='pending draft');
 });
