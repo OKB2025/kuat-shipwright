@@ -26,7 +26,8 @@ test('fleet rows preserve their exact model and hierarchy while carrier blueprin
  const design=C.designCraftSnapshot(ship,stats,'save:corvette'),before=C.publicJSON(ship);
  const rows=C.normalizeAirWings([{id:'custom',name:'Custom',count:4,design,groupNo:2,wingNo:3}]);
  const carrier=C.newShip({L:500,W:200,H:100},'Carrier');carrier.airWings=rows;
- assert.deepEqual(plain(C.deserialize(JSON.parse(JSON.stringify(C.serialize(carrier)))).airWings),[]);
+ // 2026-12-11 #112 changed (user spec §5): rows set as airWings now come back as the carrier's planned load, a design check only; the design keeps no airWings (was: an empty airWings array).
+ {const back=C.deserialize(JSON.parse(JSON.stringify(C.serialize(carrier))));assert.equal(back.airWings,undefined);assert.equal(back.plannedAir[0].count,4);assert.ok(back.plannedAir[0].design.blueprint);}
  const restored=C.normalizeAirWings(JSON.parse(JSON.stringify(rows)))[0];
  assert.ok(restored.design.blueprint);assert.equal(restored.groupNo,2);assert.equal(restored.wingNo,3);assert.equal(restored.count,4);
  assert.deepEqual(plain(restored.dims),plain(design.dims));assert.equal(C.publicJSON(ship),before);
