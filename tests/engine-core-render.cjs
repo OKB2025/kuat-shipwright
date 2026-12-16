@@ -33,7 +33,7 @@ test('moving the independent core preserves the actual nozzle bell meshes',()=>{
 test('only machinery-to-nozzle housings are drawn; power feeds retain their physical circuits',()=>{
  const ship=fixture(),electrical=C.engineTransmission(ship),drive=C.engineDriveRoutes(ship),physical=()=>C.publicJSON({electrical,drive}),before=physical(),authored=C.publicJSON(ship.parts),mesh=G.meshParts(ship,{coded:false}),coded=G.meshParts(ship,{coded:true});
  assert.ok(electrical.parts.length>0&&drive.parts.length===2);for(const p of electrical.parts){assert.equal(G.isHiddenEngineFeed(p),true);for(const m of [mesh,coded]){assert.equal(trianglesForPart(m,p.id).length,0,'electrical feeds contribute no visible vertices or indices');assert.equal(m.ranges[p.id],undefined,'no selectable GPU range is allocated to an invisible feed');}}
- for(const p of drive.parts){assert.equal(G.isHiddenEngineFeed(p),false);assert.equal((mesh.ranges[p.id]||[]).length,0);assert.equal((coded.ranges[p.id]||[]).length,0);}/* 2026-12-15 #114 (user: remove the drawing of the grey drive-route housings): this used to require the steel shell [110,124,137], ribs [166,178,188] and coded [218,162,72]; drive routes are now not drawn */
+ for(const p of drive.parts){assert.equal(G.isHiddenEngineFeed(p),false);assert.ok(hasColor(mesh,p.id,[110,124,137]),'a continuous steel pressure shell follows the drive');assert.ok(hasColor(mesh,p.id,[166,178,188]),'physical ribs and terminal flanges have a separate metal finish');assert.ok(hasColor(coded,p.id,[218,162,72]),'coded view identifies mechanical transmission');assert.equal(hasColor(mesh,p.id,[218,162,72]),false);assert.ok((mesh.ranges[p.id]||[]).length>0);}
  assert.equal(physical(),before,'drawing preserves capacity, efficiency, losses, mass, cost and occupied route geometry');assert.equal(C.publicJSON(ship.parts),authored);
 });
 
@@ -64,16 +64,22 @@ function assertPhysicalHousing(mesh,p){
  const a=rows[0].p,b=rows[1].p,c=rows[2].p,normal=C.norm(C.cross(C.sub(b,a),C.sub(c,a))),center=C.mul(C.add(C.add(a,b),c),1/3),origin=C.add(center,C.mul(normal,10)),hit=C.rayPart(origin,C.mul(normal,-1),p);assert.ok(hit,'the existing route id still selects the visible housing');assert.ok(hit.t<=10.001);
 }
 
-// 2026-12-15 #114 (user「外観の縁を繋ごうとするグレーの管のような円柱」→ remove the drawing of the drive-route housings): tests 6-8 checked the drawn
-// housing (its segments, layer and ribs). The housing is no longer drawn at all, so they now check that drive routes draw nothing while the paid routes stay as they are.
-test('real shared-engine drive routes are not drawn and drawing leaves the paid routes unchanged',()=>{
- const ship=fixture(),authored=plain(ship.parts),network=C.engineDriveRoutes(ship),paths=plain(network.parts),mesh=G.meshParts(ship,{coded:false}),coded=G.meshParts(ship,{coded:true});assert.equal(network.parts.length,2);
- for(const p of network.parts)for(const m of [mesh,coded])assert.equal(trianglesForPart(m,p.id).length,0,'no drive-route housing triangles');
- assert.deepEqual(plain(network.parts),paths,'drawing does not move or widen the paid routes');assert.deepEqual(JSON.parse(C.publicJSON(ship.parts)),authored);
+test('real shared-engine drive housings follow their paid routes without changing the machine, outlets or route solids',()=>{
+ const ship=fixture(),authored=plain(ship.parts),network=C.engineDriveRoutes(ship),paths=plain(network.parts),mesh=G.meshParts(ship,{coded:false});assert.equal(network.parts.length,2);
+ for(const p of network.parts){assertPhysicalHousing(mesh,p);assert.ok(mesh.ranges[p.id].every(([name])=>name==='interior'||name==='engine'));}
+ assert.deepEqual(plain(network.parts),paths,'drawing does not move or widen the paid routes');assert.deepEqual(JSON.parse(C.publicJSON(ship.parts)),authored,'a long housing does not create another engine core or alter nozzle dimensions');
 });
 
-test('bent, exterior and diagnostic drive routes draw nothing on any layer',()=>{
- const segment=(a,b,r0,r1,external=false)=>({a,b,r0,r1,l:C.len(C.sub(b,a)),...C.frameAxis(C.sub(b,a)),...(external?{exteriorEntry:true,housing:true,structuralGap:true}:{})}),segments=[segment([10,20,30],[90,20,30],4,6),segment([90,20,30],[90,75,30],6,3,true)],ship=C.newShip({assembly:true,L:140,W:100,H:100});ship.parts=[];ship.fits=[];
- for(const ok of [true,false]){const p={id:-8000000,k:'machinery',drivetrain:true,ok,c:[90,20,30],d:12,seg:segments[0],segments,sourcePartIds:[1,2],routeId:'p1>p2'},before=plain(p),paths=C.enginePaths;C.enginePaths=()=>[p];let mesh;try{mesh=G.meshParts(ship,{coded:false});}finally{C.enginePaths=paths;}
-  assert.equal((mesh.ranges[p.id]||[]).length,0);assert.deepEqual(plain(p),before);}
+test('bent tapered housings keep separate exterior segments and never invent an oversized elbow',()=>{
+ const segment=(a,b,r0,r1,external=false)=>({a,b,r0,r1,l:C.len(C.sub(b,a)),...C.frameAxis(C.sub(b,a)),...(external?{exteriorEntry:true,housing:true,structuralGap:true}:{})}),segments=[segment([10,20,30],[90,20,30],4,6),segment([90,20,30],[90,75,30],6,3,true)],p={id:-8000000,k:'machinery',drivetrain:true,ok:true,c:[90,20,30],d:12,seg:segments[0],segments,sourcePartIds:[1,2],routeId:'p1>p2'},ship=C.newShip({assembly:true,L:140,W:100,H:100});ship.parts=[];ship.fits=[];ship.detail=0;
+ const before=plain(p),paths=C.enginePaths;C.enginePaths=()=>[p];let mesh;try{mesh=G.meshParts(ship,{coded:false});}finally{C.enginePaths=paths;}
+ assertPhysicalHousing(mesh,p);assert.deepEqual(plain(p),before);assert.deepEqual(new Set(mesh.ranges[p.id].map(([name])=>name)),new Set(['interior','engine']));
+ for(const [name,start,count]of mesh.ranges[p.id]){const g=mesh.g[name],segment=segments[name==='engine'?1:0];for(let i=start;i<start+count;i++)assert.ok(segmentContains(Array.from(g.pos.subarray(g.idx[i]*3,g.idx[i]*3+3)),segment),'each exterior-entry classification retains its own exact segment');}
+ assert.equal(C.rayPart([95,15,60],[0,0,-1],p),null,'the unoccupied outside quadrant of the bend stays empty for selection');
+});
+
+test('long pressure housings have closely spaced physical ribs while short joins keep only their terminal collars',()=>{
+ const render=(length,radius)=>{const a=[10,20,30],b=[10+length,20,30],segment={a,b,r0:radius,r1:radius,l:length,...C.frameAxis(C.sub(b,a))},p={id:-8000000,k:'machinery',drivetrain:true,ok:true,c:[10+length/2,20,30],d:radius*2,seg:segment,segments:[segment]},ship=C.newShip({assembly:true,L:length+20,W:100,H:100});ship.parts=[];ship.fits=[];ship.detail=0;const paths=C.enginePaths;C.enginePaths=()=>[p];let mesh;try{mesh=G.meshParts(ship,{coded:false});}finally{C.enginePaths=paths;}const points=trianglesForPart(mesh,p.id).map(row=>row.p),ringStations=[...new Set(points.filter(q=>Math.abs(Math.hypot(q[1]-20,q[2]-30)-radius)<.0002).map(q=>+(q[0]-10).toFixed(4)))].sort((a,b)=>a-b);assert.ok(points.every(q=>segmentContains(q,segment)));return {ringStations,vertices:mesh.g.interior.n};};
+ const long=render(220,16);assert.ok(long.ringStations.length>=26,'a long main-engine housing has many actual narrow circumferential ribs');assert.ok(long.ringStations.length<=52,'the geometry budget caps repeated ribs on arbitrarily long routes');const gaps=long.ringStations.slice(1).map((x,i)=>x-long.ringStations[i]);assert.ok(Math.max(...gaps)<16,'main-drive rib pitch is smaller than its physical radius');assert.ok(long.vertices<10000,'the denser profile remains a bounded indexed mesh');
+ const extreme=render(2000,1);assert.ok(extreme.ringStations.length<=52);assert.ok(extreme.vertices<10000);const short=render(8,6);assert.equal(short.ringStations.length,4,'a short joint retains two collars without a crowded set of extra ribs');
 });
