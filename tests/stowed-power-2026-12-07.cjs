@@ -27,7 +27,7 @@ test('a stowed field asks for no power, a refill included; deployed a refill ask
 });
 test('the throttle is the engines\' throttle on both scales; the scale: deployed (and a craft) the battle\'s, a stowed ship the physical',()=>{
  const d=unit(false),st=unit(true),craft={p:{cls:{craft:true},propulsion:{massKg:1e4,ratedAccelMps2:100}},stowed:true};
- assert.equal(C.motionScaleOf(d),C.FLEET_RULES.accelScale);assert.equal(C.motionScaleOf(craft),C.FLEET_RULES.accelScale);assert.equal(C.motionScaleOf(st),1);assert.equal(C.stowedEngineThrottle,undefined);
+ assert.equal(C.motionScaleOf(d),C.FLEET_RULES.accelScale);assert.equal(C.motionScaleOf(craft),1)/* 2026-12-16 J12-c-0 第4弾 (expectation changed, user「小型機の速度が過去の式で制限されてない？」): a craft stowed is on the physical scale as a ship */;assert.equal(C.motionScaleOf(st),1);assert.equal(C.stowedEngineThrottle,undefined);
  assert.ok(rel(C.propulsionMotion(st).acc0*C.FLEET_RULES.accelScale,C.propulsionMotion(d).acc0)<1e-9,'what a stowed ship can make is 1 / accelScale of the deployed figure');
  for(const u of [d,st]){const s=C.fleetSystems(u);u.velocity=[0,0,0];u.maneuver=.5;C.fleetPowerStep(u,s,null,0,.25);assert.ok(rel(u.propulsion.throttleAsked,.5*(u.heatGov?.engine??1))<1e-9,`half ahead asks the engines half: ${u.propulsion.throttleAsked}`);assert.equal(u.propulsion.motionScale,C.motionScaleOf(u));}
 });
