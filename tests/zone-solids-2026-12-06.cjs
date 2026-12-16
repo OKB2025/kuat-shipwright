@@ -60,7 +60,7 @@ test('a zone that is not an empty zone has priority: it keeps its space and the 
 
 test('what may stand in a zone that is not an empty zone: gun base rooms and the other rooms equipment makes, the zone\'s own kind (not living quarters since 2026-12-07)',()=>{
  const gen={id:3,k:'gen',c:[60,40,0],d:24};
- assert.equal(C.zoneYields(gen,'storage'),true);assert.equal(C.zoneYields(gen,'hangar'),true);assert.equal(C.zoneYields(gen,'crew'),true,'2026-12-07 the crew zone has priority (expectation changed: it took parts in)');assert.equal(C.zoneYields(gen,'empty'),false,'2026-12-06 the empty zone takes parts in');assert.equal(C.zoneYields(gen,'heat'),false,'2026-12-06 there is no heat zone');
+ assert.equal(C.zoneYields(gen,'storage'),true);assert.equal(C.zoneYields(gen,'hangar'),true);assert.equal(C.zoneYields(gen,'crew'),true,'2026-12-07 the crew zone has priority (expectation changed: it took parts in)');assert.equal(C.zoneYields(gen,'empty'),false,'2026-12-06 the empty zone takes parts in');assert.equal(C.zoneYields(gen,'heat'),true,'2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again and the converter part leaves the list): the heat zone takes priority as crew, hangar and storage do');
  assert.equal(C.zoneYields({id:-400007,k:'capacitor',turretRoom:true,c:[60,40,0],d:6},'storage'),false,'a gun base room may reach into a zone');
  assert.equal(C.zoneYields({id:-200007,k:'gun',c:[60,40,0],d:6},'hangar'),false,'a room generated for mounted equipment');
  assert.equal(C.zoneYields({id:4,k:'habitat',c:[60,40,0],d:6},'storage'),true,'2026-12-07 living quarters house nobody and give way as any part (expectation changed: they stayed living space)');

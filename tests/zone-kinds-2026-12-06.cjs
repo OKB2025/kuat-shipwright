@@ -15,7 +15,7 @@ const crewAft=s=>{const z=C.zoneSplit(s,1,0,250);C.zoneSetKind(s,z.ids[1],'crew'
 const near=(a,b,e=1e-6,m='')=>assert.ok(Math.abs(a-b)<=Math.max(1,Math.abs(b))*e,`${m} ${a} != ${b}`);
 test('the kinds are empty, crew, hangar and storage; crew, hangar and storage take priority over parts',()=>{
  /* 2026-12-07 #89b expectation changed: the control-systems and command zones joined ZONE_KINDS for a structure's fill only (user「各構造物で区画を編集」, kinds = the zone kinds plus 制御システム区画・指揮区画); the whole-ship partition still offers these four */
- assert.deepEqual(Object.keys(C.ZONE_KINDS).filter(k=>!C.ZONE_KINDS[k].structureOnly).sort(),['crew','empty','hangar','storage']);assert.deepEqual(Object.keys(C.ZONE_KINDS).filter(k=>C.ZONE_KINDS[k].structureOnly).sort(),['command','firecontrol']);
+ assert.deepEqual(Object.keys(C.ZONE_KINDS).filter(k=>!C.ZONE_KINDS[k].structureOnly).sort(),['crew','empty','hangar','heat','storage'])/* 2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again and the converter part leaves the list) */;assert.deepEqual(Object.keys(C.ZONE_KINDS).filter(k=>C.ZONE_KINDS[k].structureOnly).sort(),['command','firecontrol']);
  assert.equal(C.ZONE_KINDS.empty.name,'空き区画');assert.equal(C.ZONE_KINDS.empty.part,null);
  for(const k of ['crew','hangar','storage'])assert.equal(C.ZONE_KINDS[k].priority,true,k);assert.notEqual(C.ZONE_KINDS.empty.priority,true,'empty');/* 2026-12-07 expectation changed: crew was without priority */
 });
@@ -46,15 +46,15 @@ test('living quarters house nobody: in an empty zone they are no living space, i
  const c=mk();c.parts.push({id:3,k:'habitat',c:[60,40,0],d:30,room:[30,30,30]});c.nextId=4;const z=C.zoneSplit(c,1,0,150);C.zoneSetKind(c,z.ids[0],'crew');const S=C.computeStats(c);
  assert.equal(C.zoneIntruders(c).get(3),z.ids[0],'in the crew zone it is held');assert.equal(S.info[3].overlap,true);
 });
-test('a saved heat zone loads as an empty zone; a saved undivided crew design stays crew',()=>{
+test('a saved heat zone loads as a heat zone (2026-12-16 #117; was: as an empty zone); a saved undivided crew design stays crew',()=>{
  const s=mk();s.zones={version:1,nextId:4,root:{id:1,axis:0,at:150,a:{id:2,kind:'heat'},b:{id:3,kind:'storage'}}};
- const t=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));assert.equal(t.zones.root.a.kind,'empty');assert.equal(t.zones.root.b.kind,'storage');
- const u=mk();u.zones={version:1,nextId:2,root:{id:1,kind:'heat'}};const v=C.deserialize(JSON.parse(JSON.stringify(C.serialize(u))));assert.equal(v.zones,undefined,'one heat zone is the undivided empty design');
+ const t=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));assert.equal(t.zones.root.a.kind,'heat')/* 2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again and the converter part leaves the list): a saved heat zone loads as a heat zone (was empty) */;assert.equal(t.zones.root.b.kind,'storage');
+ const u=mk();u.zones={version:1,nextId:2,root:{id:1,kind:'heat'}};const v=C.deserialize(JSON.parse(JSON.stringify(C.serialize(u))));assert.equal(v.zones?.root?.kind,'heat','2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again and the converter part leaves the list): one saved heat zone stays a heat zone');
  const w=mk();w.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};const x=C.deserialize(JSON.parse(JSON.stringify(C.serialize(w))));assert.equal(x.zones.root.kind,'crew');
- assert.equal(C.zoneSetKind(mk(),1,'heat').ok,false,'no heat zone can be made');
+ assert.equal(C.zoneSetKind(mk(),1,'heat').ok,true,'2026-12-16 #117 expectation changed (user「区画の種類に戻す」): a heat zone can be made again (was: false)');
 });
 test('the heat converter is a part in the list again; only the cargo hold repeats a zone',()=>{
- assert.notEqual(C.PARTS.hdis.catalogHidden,true);assert.notEqual(C.PARTS.hdis.retired,true);assert.deepEqual([...C.ZONE_ONLY_PARTS],['cargo']);
+ assert.equal(C.PARTS.hdis.catalogHidden,true);assert.notEqual(C.PARTS.hdis.retired,true);assert.deepEqual([...C.ZONE_ONLY_PARTS],['cargo','hdis'])/* 2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again and the converter part leaves the list); a saved converter part still works (below) */;
  const s=mk();s.parts.push({id:3,k:'hdis',c:[60,40,0],d:30,room:[30,30,30],autoFit:false});s.nextId=4;
  assert.ok(C.computeStats(s).heat.disCap>C.computeStats(mk()).heat.disCap,'the converter converts heat');
 });
@@ -122,6 +122,6 @@ test('zone kinds load from own keys only, and a save round trip keeps ids and ki
  const s=mk();s.zones={version:1,nextId:9,root:{id:1,axis:0,at:150,a:{id:2,axis:0,at:80,a:{id:3,kind:'heat'},b:{id:4,kind:'constructor'}},b:{id:5,axis:0,at:220,a:{id:6,kind:'toString'},b:{id:7,kind:'storage'}}}};
  const once=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s)))),twice=C.deserialize(JSON.parse(JSON.stringify(C.serialize(once))));
  const leaves=sh=>JSON.parse(JSON.stringify(C.zoneReport(sh).zones.map(z=>[z.id,z.kind])))/* plain arrays: Core runs in its own context */;
- assert.deepEqual(leaves(once),[[3,'empty'],[4,'empty'],[6,'empty'],[7,'storage']]);assert.deepEqual(leaves(twice),leaves(once));
+ assert.deepEqual(leaves(once),[[3,'heat'],[4,'empty'],[6,'empty'],[7,'storage']]/* 2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again and the converter part leaves the list): the saved heat zone loads as heat (was empty) */);assert.deepEqual(leaves(twice),leaves(once));
  for(const [,k] of leaves(once))assert.equal(typeof k,'string');assert.ok(Number.isFinite(C.computeStats(once).zones.total.empty));
 });

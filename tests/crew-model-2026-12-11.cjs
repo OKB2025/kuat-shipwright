@@ -78,10 +78,10 @@ test('automation takes posts, never the last AUTO_MIN_HUMAN of them',()=>{
 });
 
 test('officers have single rooms first, ratings two to a room, each shortfall reported',()=>{
- assert.equal(C.officerVolume(),90);
- {const h=C.crewHousing(900,5,10);assert.equal(h.officersHoused,5);assert.equal(h.ratingsHoused,10);assert.equal(h.officerRooms,5);assert.equal(h.ratingRooms,5);assert.equal(h.officerShort,0);assert.equal(h.ratingShort,0);near(h.freeV,0,1e-9);}
+ assert.equal(C.officerVolume(),92.5)/* 2026-12-16 #117 expectation changed (user「1人あたりの容積に加算」: mess 1.5 m³ and recreation 1.0 m³ a head added); was 90. The fixtures below scale with it */;
+ {const h=C.crewHousing(92.5*5+47.5*10/* #117 was 900 = 90·5+45·10 */,5,10);assert.equal(h.officersHoused,5);assert.equal(h.ratingsHoused,10);assert.equal(h.officerRooms,5);assert.equal(h.ratingRooms,5);assert.equal(h.officerShort,0);assert.equal(h.ratingShort,0);near(h.freeV,0,1e-9);}
  {const h=C.crewHousing(300,5,10);assert.equal(h.officersHoused,3);assert.equal(h.officerShort,2);assert.equal(h.ratingsHoused,0);assert.equal(h.ratingShort,10);assert.equal(h.capacity,3);}
- {const h=C.crewHousing(1000,2,3);assert.equal(h.officersHoused,2);assert.equal(h.ratingsHoused,3);assert.equal(h.ratingRooms,2);near(h.freeV,1000-180-135,1e-9);}
+ {const h=C.crewHousing(1000,2,3);assert.equal(h.officersHoused,2);assert.equal(h.ratingsHoused,3);assert.equal(h.ratingRooms,2);near(h.freeV,1000-185-142.5/* #117 was 1000-180-135 */,1e-9);}
  const {S}=ref(),h=S.crewHousing;assert.ok(h);assert.equal(h.officers,S.crewOfficers);assert.equal(h.officers+h.ratings,S.crew);assert.equal(S.crewAboard,h.aboard);
  const w=S.warnings.find(w=>w.code==='habitation');assert.ok(w&&w.text.includes('士官')&&w.text.includes('下士官兵'),'the shortfall names officers and ratings');
 });
@@ -114,7 +114,7 @@ test('the air wing does not depend on the decks, the hatches or any part\'s prof
  assert.equal(C.airWingCrew,undefined,'the design has no air wing count');
 });
 test('crewHousing: officers single rooms first, ratings two to a room in what is left',()=>{
- const h=C.crewHousing(90*4+45*6,2+2,8+4);assert.equal(h.officersHoused,4);assert.equal(h.ratingsHoused,6);assert.equal(h.ratingShort,6);
+ const h=C.crewHousing(92.5*4+47.5*6/* 2026-12-16 #117 expectation changed (user「1人あたりの容積に加算」: mess 1.5 m³ and recreation 1.0 m³ a head added); was 90*4+45*6 */,2+2,8+4);assert.equal(h.officersHoused,4);assert.equal(h.ratingsHoused,6);assert.equal(h.ratingShort,6);
 });
 
 // Physics review 2026-12-11: the removed per-volume factor must not be called anywhere (the surface report kept one call), and a room the

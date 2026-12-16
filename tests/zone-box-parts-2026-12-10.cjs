@@ -13,7 +13,7 @@ const design=(parts,zones)=>{const s=C.newShip({L:400,W:200,H:200,assembly:true}
 const zoneOf=(d,host)=>C.zoneReport(d).zones.find(z=>z.structure===host);
 
 test('the four zone kinds are box parts in the list, with no mass, price or crew of their own',()=>{
- assert.deepEqual(Object.entries(C.ZONE_BOX_PARTS),[['zoneCrew','crew'],['zoneHangar','hangar'],['zoneStorage','storage']]/* 2026-12-10 (expectation changed) the empty-zone box is withdrawn, user「空き区画の箱はいらない。機能的に必要ないはずだ」 */);
+ assert.deepEqual(Object.entries(C.ZONE_BOX_PARTS),[['zoneCrew','crew'],['zoneHangar','hangar'],['zoneStorage','storage'],['zoneHeat','heat']]/* 2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again and the converter part leaves the list): the heat converter zone box; */ /* 2026-12-10 (expectation changed) the empty-zone box is withdrawn, user「空き区画の箱はいらない。機能的に必要ないはずだ」 */);
  for(const [k,kind] of Object.entries(C.ZONE_BOX_PARTS)){const d=C.PARTS[k];
   assert.equal(d.name,C.ZONE_KINDS[kind].name+'（箱）');assert.equal(d.shape,'cube');assert.equal(d.group,'support','offered with the interior parts');assert.ok(!d.catalogHidden);
   assert.equal(d.dens,0);assert.equal(d.cost,0);assert.equal(d.crew,0);assert.deepEqual(d.col,C.ZONE_KINDS[kind].color,'drawn in its zone colour');
