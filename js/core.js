@@ -22046,7 +22046,13 @@ function groundingStats(ship,S){
  // do: the padded boxes' overlap alone took a part beside a structure's box corner, clear of its shape, as mounted.
  return shapeTouch(a,b);};
  const grounded=new Set();for(const p of parts)if(touchesHull(p))grounded.add(p.id);
- if(!hullOK&&parts.length){const candidates=parts.filter(p=>!explicit(p)||p.placement.root&&p.placement.parentStructureId==null);if(candidates.length){const big=candidates.reduce((a,b)=>partVolume(b)>partVolume(a)?b:a);grounded.add(big.id);}}
+ // 2026-12-16 (user「接地バグがまだ続く」, the ターパン級 design): an assembled ship is rooted where the contact graph roots it
+ // (structuralConnectivity): its main hull structure (a hull-form structure with no placement record) and explicit root structures. Before, the root was the largest unplaced part, and a small
+ // hull structure (46 m at the bow of a 400 m ship) lost to a 25 m reactor sphere; no structure can stand on a reactor, so every part read
+ // as ungrounded and the placement refresh marked them contact-zero. The largest part stays the root only for a ship with no such structure.
+ if(!hullOK&&parts.length){const rooted=parts.filter(p=>isShapePart(p)&&(isHullStructure(p)&&!p.placement/* the main hull structure (no placement record); a placed hull-form structure stands on something like any other (placement-hull-section-faces 3) */||p.placement?.root&&p.placement.parentStructureId==null)&&!placementDisconnects(p)&&!p.placement?.pendingGeometry&&!p.placement?.validationFailed);
+  if(rooted.length)for(const p of rooted)grounded.add(p.id);
+  else{const candidates=parts.filter(p=>!explicit(p)||p.placement.root&&p.placement.parentStructureId==null);if(candidates.length){const big=candidates.reduce((a,b)=>partVolume(b)>partVolume(a)?b:a);grounded.add(big.id);}}}
  const engineEntries=engineDriveRoutes(ship).routes.filter(r=>r.ok).flatMap(r=>r.entrySegments||[]);
  let pending=parts.filter(p=>!grounded.has(p.id)),changed=true;
  // A placed part that a cut separated from its grounded parent (its last solve was valid: no
