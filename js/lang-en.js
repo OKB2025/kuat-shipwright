@@ -11603,6 +11603,34 @@ Object.assign(root.KS_EN.messages,{
  "（構造物 {0}）": "(structure {0})",
 });
 // </structure-zones-2026-12-07>
+// <planned-load-2026-12-16> #116 a planned row's own figures and the design's store settings
+Object.assign(root.KS_EN.messages,{
+ "満タン {0} 回 · {1}": "{0} full loads · {1}",
+ "魚雷 {0}（{1} 回）・ミサイル {2}（{3} 回）・爆弾 {4}（{5} 回）発": "Torpedoes {0} ({1} sorties), missiles {2} ({3} sorties), bombs {4} ({5} sorties)",
+ "満タン {0} 回 · {1}（空き容積に積む）": "{0} full loads · {1} (in the free store volume)",
+ "この機種の数値": "This type's figures",
+ "この機種の数値（変更あり）": "This type's figures (changed)",
+ "座席": "Seats",
+ "機体の質量": "Craft mass",
+ "燃料（満タン）": "Fuel (full tank)",
+ "レーザーガス（満タン）": "Laser gas (full)",
+ "ミサイル（1 回）": "Missiles (one sortie)",
+ "爆弾（1 回）": "Bombs (one sortie)",
+ "魚雷（1 回）": "Torpedoes (one sortie)",
+ "空欄は機種の値を使います。": "An empty box uses the type's figure.",
+ "補給の量": "Store amounts",
+ "補給の量（変更あり）": "Store amounts (changed)",
+ "艦載機の燃料": "Craft fuel",
+ "回分（満タン）": "full loads",
+ "回分": "sorties",
+ "日分": "days",
+ "予備弾 1 発の容積": "Volume of one spare round",
+ "予備弾 1 発の質量": "Mass of one spare round",
+ "出撃の回数は満タン何回分かです（機体が積んでいる 1 回分とは別に艦に積みます）。空欄は標準の値です。": "Sorties are counted as full loads (carried aboard the ship apart from the one load the craft holds). An empty box uses the standard value.",
+ "想定搭載：機種の数値": "Planned load: type figures",
+ "想定搭載：補給の量": "Planned load: store amounts",
+});
+// </planned-load-2026-12-16>
 // <planned-load-2026-12-11> #112 the design's planned load (想定搭載)
 Object.assign(root.KS_EN.messages,{
  "想定搭載": "Planned load",
@@ -11649,7 +11677,7 @@ Object.assign(root.KS_EN.messages,{
  "{0} G": "{0} G",
  "想定満載には機体・人（兵員・航空隊・支援要員、1 名 {0} kg）・艦載機の燃料を足します。予備弾・ガス・物資は設計の質量にすでに入っています。値のない機種と、車両・ドロイドの質量は数えていません。": "Planned full adds the craft, the people (troops, air wing and support crew, {0} kg each) and the craft fuel. Spare rounds, gas and supplies are already in the design's mass. Craft without a mass value, vehicles and droids are not counted.",
  "想定搭載の航空隊 {0} 名と支援要員 {1} 名を合わせると、乗員区画に {2} 名が住めません。乗員区画を広げるか、想定搭載を減らしてください。": "With the planned load's air wing ({0}) and support crew ({1}), {2} cannot be housed in the crew zones. Enlarge the crew zones or reduce the planned load.",
- "想定搭載に貯蔵区画が足りません：{0} {1} m³ 不足。艦載機の燃料・レーザーガス・爆弾・ミサイルは 10 回、魚雷は 2 回の出撃分、地上部隊の物資は 15 日分です。": "The store zones are too small for the planned load: {0} {1} m³ short. Craft fuel, laser gas, bombs and missiles are for 10 sorties, torpedoes for 2, ground force supplies for 15 days.",
+ "想定搭載に貯蔵区画が足りません：{0} {1} m³ 不足。艦載機の燃料は満タン {2} 回、レーザーガスは満タン {3} 回、爆弾は {4} 回、ミサイルは {5} 回、魚雷は {6} 回の出撃分、地上部隊の物資は {7} 日分です。": "The store zones are too small for the planned load: {0} {1} m³ short. Craft fuel is for {2} full loads, laser gas for {3}, bombs for {4} sorties, missiles for {5}, torpedoes for {6}, ground force supplies for {7} days.",
  "予備弾（ミサイル・魚雷・爆弾）": "Spare rounds (missiles, torpedoes, bombs)",
  "艦載機の燃料（空き容積）": "Craft fuel (free volume)",
  "想定搭載のうち、1 回の出撃の燃料とレーザーガスの値がない機体は、その分を貯蔵に数えていません：{0}。設計した機体を想定搭載にすると、その機体の値を使います。": "Craft in the planned load without a fuel and laser gas value for one sortie are not counted in the stores: {0}. A craft of your own design in the planned load uses its own values.",

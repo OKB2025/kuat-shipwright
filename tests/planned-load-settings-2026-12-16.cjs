@@ -1,0 +1,62 @@
+// 2026-12-16 #116 (user answers to the #112 open points): the planned load takes numbers a designer can change once the examples arrive
+// —「想定搭載は作例が来たあと弄れるように汎用的に数値を入れられるようにして」「補給量も同様」— and "10 sorties" means ten full loads
+// (「10回出撃は満タン10回分ということ」). A row's own figures (spec) and the design's store settings (plannedStores) are saved, cleaned and
+// read back; a key left out keeps the type's figure or the standard store value.
+const path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));
+const {loadRuntime}=require(path.join(root,'scripts/update-ship-examples.cjs'));const {C}=loadRuntime(root);
+const U=require(path.join(root,'tests/helpers/user-dreadnought.cjs'));
+const plain=v=>JSON.parse(JSON.stringify(v)),near=(a,b,m)=>assert.ok(Math.abs(a-b)<=1e-6*Math.max(1,Math.abs(b)),`${m||''} ${a} vs ${b}`);
+const AIR=[{id:'x',name:'X',type:'xwing',count:24}];
+function ship(extra={}){const s=U.ship(C);s.plannedAir=plain(AIR);Object.assign(s,plain(extra));return s;}
+const base=ship(),S0=C.computeStats(base);
+
+test('a row keeps its own figures, cleaned; unknown keys and bad values are dropped',()=>{
+ const [r]=C.normalizeAirWings([{...AIR[0],spec:{seats:3.4,massT:12.5,fuelM3:-1,gasM3:'x',bogus:5,torpedoes:6}}]);
+ assert.deepEqual(plain(r.spec),{seats:3,massT:12.5,fuelM3:0,torpedoes:6});
+ assert.equal(C.normalizeAirWings([{...AIR[0],spec:{bogus:1}}])[0].spec,undefined,'an empty spec is not kept');
+});
+
+test('seats, mass, fuel, gas and rounds of a row replace the type\'s figures in the planned figures',()=>{
+ const s=ship({plannedAir:[{...AIR[0],spec:{seats:2,massT:10,fuelM3:1,fuelT:.5,gasM3:.2,missiles:0,torpedoes:4}}]}),S=C.computeStats(s),L=S.planned;
+ const x=S.plannedAirWing.types.find(t=>t.key==='xwing');assert.equal(x.aircrew,48,'24 craft × 2 seats');
+ near(L.craftT,240,'24 × 10 t');near(L.need.fuel.m3,24*1*10,'fuel: 10 full tanks of 1 m³');near(L.need.fuel.t,24*.5*10);near(L.need.gas.m3,24*.2*10);
+ assert.equal(L.need.rounds.byKind.torpedo,24*4*2,'torpedoes: the row\'s 4 a sortie × 2 sorties');assert.equal(L.need.rounds.byKind.missile,0);
+ assert.equal(S0.plannedAirWing.types.find(t=>t.key==='xwing').aircrew,24,'without a spec the catalogue seat (1) stays');
+});
+
+test('the design\'s store settings change the sortie counts, the days and the size of a spare round',()=>{
+ const one=C.computeStats(ship({plannedAir:[{...AIR[0],spec:{torpedoes:4}}]})).planned;
+ const s=ship({plannedAir:[{...AIR[0],spec:{torpedoes:4}}],plannedStores:{torpedoSorties:5,roundM3:1,roundT:.2,fuelSorties:3}}),L=C.computeStats(s).planned;
+ assert.equal(L.need.rounds.byKind.torpedo,24*4*5);near(L.need.rounds.m3,L.need.rounds.count*1);near(L.need.rounds.t,L.need.rounds.count*.2);
+ if(one.need.fuel.m3>0)near(L.need.fuel.m3,one.need.fuel.m3*3/10,'fuel scales with the full loads');
+ assert.deepEqual(plain(C.plannedStoresOf(s).custom).sort(),['fuelSorties','roundM3','roundT','torpedoSorties']);
+ assert.equal(C.plannedStoresOf(base).fuelSorties,10,'standard: ten full loads');assert.equal(C.plannedStoresOf(base).roundM3,3);
+});
+
+test('row figures and store settings survive save and load; designs carried in a hangar do not take them',()=>{
+ const s=ship({plannedAir:[{...AIR[0],spec:{seats:2}}],plannedStores:{groundDays:30,bogus:1}}),saved=C.serialize(s);
+ assert.deepEqual(plain(saved.plannedStores),{groundDays:30});assert.deepEqual(plain(saved.plannedAir[0].spec),{seats:2});
+ const back=C.deserialize(plain(saved));assert.deepEqual(plain(back.plannedStores),{groundDays:30});assert.deepEqual(plain(back.plannedAir[0].spec),{seats:2});
+ assert.equal(C.serialize(ship()).plannedStores,undefined,'nothing written when nothing is set');
+ const bp=C.cleanDesignBlueprint?C.cleanDesignBlueprint(plain(saved)):null;if(bp){assert.equal(bp.plannedStores,undefined);assert.equal(bp.plannedAir,undefined);}
+});
+
+test('the planned load still changes no figure of the design itself',()=>{
+ const S=C.computeStats(ship({plannedAir:[{...AIR[0],spec:{seats:9,massT:99}}],plannedStores:{fuelSorties:50}}));
+ for(const k of ['mass','cost','crew','crewCapacity','aEff'])if(typeof S0[k]==='number')assert.equal(S[k],S0[k],k);
+});
+
+// physics review 2026-12-16 (FAIL and notes): the store warning reads the design's settings; fuel given in m³ or t alone takes the other from
+// the reactant density; rounds are whole loads; a carried ship keeps no planned figures of its own.
+test('the store warning names the design\'s own sortie counts and days',()=>{
+ const S=C.computeStats(ship({plannedAir:[{...AIR[0],spec:{torpedoes:400}}],plannedStores:{fuelSorties:4,torpedoSorties:7,groundDays:20}}));
+ const w=S.warnings.filter(x=>x.code==='planned-stores');assert.ok(w.length>0,'the rounds overflow the store zones');
+ for(const x of w){assert.match(x.text,/燃料は満タン 4 回/);assert.match(x.text,/魚雷は 7 回/);assert.match(x.text,/20 日分/);assert.doesNotMatch(x.text,/魚雷は 2 回|15 日分/);}
+});
+test('fuel in m³ or t alone gives the other by the reactant density; round sorties are whole; carried ships drop a spec',()=>{
+ const d=C.PARTS.fuel.dens,[a]=[C.computeStats(ship({plannedAir:[{...AIR[0],spec:{fuelM3:2}}]})).planned],[b]=[C.computeStats(ship({plannedAir:[{...AIR[0],spec:{fuelT:3}}]})).planned];
+ near(a.need.fuel.t,24*2*d*10);near(b.need.fuel.m3,24*(3/d)*10);
+ assert.deepEqual(plain(C.cleanPlannedStores({bombSorties:2.6,missileSorties:.4,torpedoSorties:1.5,fuelSorties:2.5})),{fuelSorties:2.5,bombSorties:3,missileSorties:0,torpedoSorties:2});
+ assert.equal(C.normalizeAirWings([{kind:'ship',name:'s',dims:[10,5,3],count:1,spec:{massT:5}}])[0].spec,undefined);
+});
