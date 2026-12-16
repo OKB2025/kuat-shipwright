@@ -2687,6 +2687,7 @@ function setShip(s, opts) {
   if (s._plannedMigrated) { delete s._plannedMigrated; setTimeout(() => toast('この設計の航空隊・地上部隊を「想定搭載」に移しました（設計の確認に使う想定で、実際に積むのは編成画面です）'), 420); }/* 2026-12-11 #112 §5 */
   if (s.retiredZoneBoxes) { const n = s.retiredZoneBoxes; delete s.retiredZoneBoxes; setTimeout(() => toast(`空き区画（箱）${n} 個を外しました（廃止：区画割の空き区画と同じで、働きがないため）`), 400); }
   if (s.retiredRooms) { const n = s.retiredRooms; delete s.retiredRooms; setTimeout(() => toast(`居住区・兵員室 ${n} 区画を外しました（v19 から乗員と兵員は船内の空き容積に乗ります）`), 400); }
+  if (s.troopBays) { const n = s.troopBays; delete s.troopBays; setTimeout(() => toast(`兵員室 ${n} 区画を「兵員を乗せる」運用甲板に変えました（兵員室は運用甲板に統合されました。兵員は船体内の容積 1.2 m³ に 1 名で、船体の外にはみ出していた分は数えません。フラップドアのハッチがある甲板から降ろせます）`), 700); }
   if (s.vehicleBays) { const n = s.vehicleBays; delete s.vehicleBays; setTimeout(() => toast(`車両格納区画 ${n} 区画を機体格納の格納区画に変えました（v20 から車両は航空機と同じ格納庫に寸法で入ります。ハッチか、ハッチにつながる格納区画に接するようにしてください）`), 700); }
   // Reserve identity before the first edit/save so all undo states of a new
   // design share a destination. Imported blueprints never supply this field.
@@ -2808,7 +2809,7 @@ const placementDraftPartCache=new WeakMap();
 let editorMountCache = null;
 function editorPublicKey(v){return JSON.stringify(v,(k,x)=>k.startsWith('_')?undefined:x&&typeof x==='object'&&!Array.isArray(x)&&!ArrayBuffer.isView(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);}
 // Hatch settings and bay roles do not change the compartment's requested solid.
-function editorPartGeometryKey(p){const {label,airRole,aviationSurfaces,...geometry}=p;return editorPublicKey(geometry);}
+function editorPartGeometryKey(p){const {label,airRole,aviationSurfaces,troopSeats/* 2026-12-16 #116 seats only, no shape */,...geometry}=p;return editorPublicKey(geometry);}
 function editorGeometryContext(s){const bays=new Set((s.hatches||[]).map(h=>h.bay));return editorPublicKey([s.hull,s.hullSkin,s.hullBands,s.reference,s.cuts,s.subs,s.trenches,s.solidCuts,s.hatches,(s.parts||[]).filter(p=>bays.has(p.id)),(s.fits||[]).filter(f=>C.isShipLauncher?.(f)&&f.launcherEmbedded!==false)]);}
 const editorContext={ship:null,gen:-1,revision:-1,key:''};
 function currentEditorGeometryContext(){if(editorContext.ship!==ship||editorContext.gen!==eng.gen||editorContext.revision!==editorPartsRevision){Object.assign(editorContext,{ship,gen:eng.gen,revision:editorPartsRevision,key:editorGeometryContext(ship)});}return editorContext.key;}
@@ -3444,6 +3445,7 @@ function partInfoHTML(pt) {
   if (pt.k === 'hyper') h += `<div class="ins-row" data-equipment-performance>有効容量 ${ja(C.hyperCapacity(pt))} m³・跳躍消費 ${fW(C.hyperCapacity(pt) * C.K.hyperW)}</div>${S ? `<div class="ins-row">艦全体の主機クラス ${S.hyperClass == null ? 'なし' : num(S.hyperClass, 1)}</div>` : ''}`;
   if (['engine','engineCore'].includes(pt.k)) h += `<div class="ins-row" data-equipment-performance>${enginePerformance(pt)}</div>`;
   if (pt.k === 'hangar') h += `<div class="ins-row">${esc(C.AVIATION_ROLES[pt.airRole]||'格納・発着兼用')} · 容量 ${C.hangarCapacity(pt).toFixed(2)} サイズ${inf ? (inf.acc ? '・発着路接続' : '・発着路未接続') : ''}</div>`;
+  if (pt.k === 'hangar' && !pt._zone) h += `<label class="field-label"><input type="checkbox" data-troop-seats="${pt.id}" ${pt.troopSeats ? 'checked' : ''}> 兵員を乗せる（船体内の ${C.TROOP_SEAT_M3} m³ に 1 名 · ${num(Math.floor(V / C.TROOP_SEAT_M3 + 1e-9))} 名）</label>${pt.troopSeats ? `<div class="ins-row">${S && S.troopRamp ? 'フラップドアのハッチから兵員と車両を降ろせます' : 'フラップドアのハッチが無いと、兵員と車両を自分で降ろせません'}</div>` : ''}`;
   if(['engine','engineCore'].includes(pt.k)){const r=C.reactorFor(ship,pt);h+=`<div class="ins-row">${r?'接続炉 #'+r.id:'炉に未接続'}</div>`;}
   if (pt.k === 'engine' && inf) h += `<div class="ins-row">${inf.vent ? '噴射口が開いています' : '噴射口が塞がり推力ゼロ'}</div>`;
   if (inf && !C.isShapePart(pt)) h += `<div class="ins-row">船体内 ${fPct(inf.inside)}・表面の露出 ${fPct(inf.exposed)}${inf.detached ? '・<span class="neg">接地した本体に接していないため機能しません</span>' : inf.overlap ? '・<span class="neg">他の区画と重なっています</span>' : ''}</div>`;
@@ -4356,7 +4358,7 @@ async function renderSaves() {
   const note = $('#exampleWhere'); if (note) note.textContent = `この端末に保存済み ${examples.length} / ${total}${LocalExamples.seeding ? '（取得中）' : ''}`;
   exBox.innerHTML = examples.length ? examples.map(r => `<li><div><b>${esc(r.name)}</b><span>${esc(r.cls || '')}・${fLen(r.len || 0)}・${esc(r.side || '')}</span></div><button type="button" class="btn sm" data-exopen="${esc(r.key)}">開く</button><button type="button" class="btn sm ghost" data-excopy="${esc(r.key)}">複製して保存</button></li>`).join('') : '<li class="muted">作例はまだこの端末にありません。取得が終わると並びます。</li>';
 }
-const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredRooms', 'vehicleBays'];
+const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredRooms', 'vehicleBays', 'troopBays'];
 async function loadSaved(id) {
   try {
     const rec = (await Store.list()).find(r => r.id === id); if (!rec) throw new Error('見つかりません');
@@ -5045,6 +5047,14 @@ function bind() {
       // paintPartById; regression review 2026-12-05).
       const vt = st.vmirror && p.vt != null ? ship.parts.find(q => q.id === p.vt) : null, peers = new Set([p, st.mirror ? twinOfItem('parts', p) : null, vt, vt && st.mirror ? twinOfItem('parts', vt) : null].filter(q => q && C.isReactor(q)));
       mutate(`反応炉の出力密度を${C.REACTOR_GRADES[g].name}に`, () => { for (const q of peers) { if (g === C.REACTOR_GRADE_DEFAULT) delete q.reactorGrade; else q.reactorGrade = g; } }, 'view');
+      renderPanelInfo(); return;
+    }
+    if ('troopSeats' in t.dataset) {
+      // 2026-12-16 #116 (user「兵員室は運用甲板に統合して」): an operations deck seats troops when the designer says so (the retired troop cabin's role). Mirrored decks follow, as the reactor's density does.
+      const p = ship.parts.find(q => q.id === +t.dataset.troopSeats), on = !!t.checked;
+      if (!p || p.k !== 'hangar' || p._zone) return;
+      const vt = st.vmirror && p.vt != null ? ship.parts.find(q => q.id === p.vt) : null, peers = new Set([p, st.mirror ? twinOfItem('parts', p) : null, vt, vt && st.mirror ? twinOfItem('parts', vt) : null].filter(q => q && q.k === 'hangar' && !q._zone));
+      mutate(on ? '運用甲板に兵員を乗せる' : '運用甲板の兵員をやめる', () => { for (const q of peers) { if (on) q.troopSeats = true; else delete q.troopSeats; } }, 'view');
       renderPanelInfo(); return;
     }
     if ('shipclass' in t.dataset) {
