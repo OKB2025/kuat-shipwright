@@ -102,7 +102,9 @@ test('continuous squad firing remains a real weapon demand with full compatibili
  try{
   // 2026-11-29 expectation changed (user「スロットルを戻さないと航空機のレーザーに電力が動かない」, CRAFT_FLIGHT_POWER_POLICY): a squad feeds its engines before its
   // lasers, so the lasers are paid at throttle 0 (was: at full throttle, the engines taking what the weapons left). At full throttle the engines take the 85.
-  R.squadPropulsion(s,1,.01);near(s.drive.energy,p.wCap,'compatibility bank starts full');near(s.drive.pw.wpn,0,'full throttle leaves the lasers nothing');near(s.drive.propulsion.actualInputW/TT,85);
+  // 2026-12-16 expectation changed back (J12-c-0 第2弾, user asked which order for every design:「全部「兵装が先」」): a squad draws in the ships'
+  // order, its lasers before its engines, at any throttle: at full throttle the lasers take their 40 and the engines the 45 left (was 0 and 85).
+  R.squadPropulsion(s,1,.01);near(s.drive.energy,p.wCap,'compatibility bank starts full');near(s.drive.pw.wpn/TT,40,'full throttle: the lasers are paid first');near(s.drive.propulsion.actualInputW/TT,45,'the engines take what the lasers leave');
   R.squadPropulsion(s,0,.01);near(s.drive.pw.wpn/TT,40,'continuous shots are paid directly');near(s.weaponPowerK,1);near(s.drive.propulsion.actualInputW,0);assert.equal(s.drive.pw.activeWeaponFire,true);
   s.weaponDemand=false;R.squadPropulsion(s,1,.01);near(s.drive.pw.wpn,0);near(s.drive.propulsion.actualInputW/TT,85);assert.equal(s.drive.pw.activeCombatPower,false);
   s.weaponDemand=true;s.drive.p.grid.P=30*TT;s.drive.p.grid.domains[0].P=30*TT;s.drive.p.grid.domains[0].sources[0].P=30*TT;R.squadPropulsion(s,0,.01)/* throttle 0, as above */;near(s.drive.pw.wpn/TT,15);near(s.weaponPowerK,15/40);near(s.drive.propulsion.actualInputW,0);

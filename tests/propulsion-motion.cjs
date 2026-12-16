@@ -313,15 +313,17 @@ test('aircraft shields and guns share the current finite plant with propulsion',
   // (2) user「スロットルを戻さないと航空機のレーザーに電力が動かない」(CRAFT_FLIGHT_POWER_POLICY): the squad feeds its half-throttle engines before its guns,
   // so the guns take what the engines leave (was: the guns first, navigation 0). The closed budget is unchanged.
   const shieldW=0;
-  near(s.drive.pw.sh,0);assert.ok(s.drive.pw.eng>0,'the engines are fed first');near(s.drive.pw.wpn,1e18-s.drive.pw.eng);near(s.weaponPowerK,(1e18-s.drive.pw.eng)/1e18);
+  // 2026-12-16 expectation changed back (J12-c-0 第2弾, user asked which order for every design:「全部「兵装が先」」): the squad draws in the
+  // ships' order, its guns before its engines: the guns take the whole 1e18 W plant and navigation 0 (as before 2026-11-30).
+  near(s.drive.pw.sh,0);near(s.drive.pw.wpn,1e18,'the guns are fed first');near(s.drive.pw.eng,0);near(s.weaponPowerK,1);
   near(s.drive.pw.eng+s.drive.pw.wpn+s.drive.pw.sh,1e18);
   // With genuinely more connected source power, the same higher-priority
   // demands leave their actual remainder for navigation at half throttle.
   s.drive.p.grid.P=s.drive.p.grid.Pgen=2e18;
   for(const domain of s.drive.p.grid.domains||[]){domain.P=2e18;for(const source of domain.sources||[])source.P=2e18;}
   R.squadPropulsion(s,.5,0);
-  near(s.drive.pw.sh,0);near(s.drive.pw.wpn,Math.min(1e18,2e18-s.drive.pw.eng));near(s.weaponPowerK,s.drive.pw.wpn/1e18)/* 2026-11-30 as above: the engines first, the guns the rest */;
-  near(s.drive.pw.eng+s.drive.pw.wpn+s.drive.pw.sh,2e18);assert.ok(s.drive.propulsion.power.draw<=s.drive.pw.P*(1+1e-12));
+  near(s.drive.pw.sh,0);near(s.drive.pw.wpn,1e18);near(s.weaponPowerK,1)/* 2026-12-16 as above: the guns first, navigation the rest */;assert.ok(s.drive.pw.eng>0&&s.drive.pw.eng<=1e18*(1+1e-12),'navigation takes what the guns leave, no more');
+  assert.ok(s.drive.pw.eng+s.drive.pw.wpn+s.drive.pw.sh<=2e18*(1+1e-12));assert.ok(s.drive.propulsion.power.draw<=s.drive.pw.P*(1+1e-12));
   const d=C.cleanDesignCraft({name:'Shielded',dims:[10,4,3],craft:{role:'fighter',speed:1000,aa:1,armor:1,crew:1,shield:true,powerProfile:profile()}});
   assert.equal(R.CRAFT[R.registerDesignCraft(d)].shield,true);
 });
@@ -386,4 +388,11 @@ test('the LH-3210 convoy freighter receives finite propulsion without an aircraf
   assert.ok(u.propulsion.actualInputW>0&&u.propulsion.actualInputW<=u.p.grid.P*(1+1e-12));
   const dv=Math.hypot(...u.velocity.map((v,i)=>v-before[i]));
   assert.ok(dv>0&&dv<=C.propulsionMotion(u).acc*.25+1e-8);
+});
+
+test('a unit saved with the old craft power mode takes the shared order at its first step',()=>{
+ // 2026-12-16 J12-c-0 第2弾 (regression review): the user chose one order for every design (「全部『兵装が先』」); an old save may carry
+ // u.mode 'craft-engines-first' (CRAFT_FLIGHT_POWER_POLICY, still registered), and allocateShipPower sets the shared flight order over it.
+ const u=unit();u.mode='craft-engines-first';C.allocateShipPower(u,C.fleetSystems(u),{throttle:1},.25);
+ assert.equal(u.mode,C.FLIGHT_POWER_POLICY.id);assert.equal(u.pw.policy,C.FLIGHT_POWER_POLICY.id);assert.ok(C.POWER_MODES['craft-engines-first']);
 });
