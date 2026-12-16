@@ -11687,4 +11687,16 @@ Object.assign(root.KS_EN.messages,{
  "機数": "Craft Count",
 });
 // </planned-load-2026-12-11>
+// <troop-deck-2026-12-16>
+Object.assign(root.KS_EN.messages,{
+ "兵員室 {0} 区画を「兵員を乗せる」運用甲板に変えました（兵員室は運用甲板に統合されました。兵員は船体内の容積 1.2 m³ に 1 名で、船体の外にはみ出していた分は数えません。フラップドアのハッチがある甲板から降ろせます）": "Converted {0} troop cabins into operations decks that seat troops (the troop cabin is now part of the operations deck: one soldier per 1.2 m³ inside the hull; any part that stood outside the hull no longer counts. Troops go down from a deck with a flap-door hatch).",
+ "兵員を乗せる（船体内の {0} m³ に 1 名 · {1} 名）": "Seat troops (one per {0} m³ inside the hull · {1})",
+ "フラップドアのハッチから兵員と車両を降ろせます": "Troops and vehicles go down by the flap-door hatch",
+ "フラップドアのハッチが無いと、兵員と車両を自分で降ろせません": "Without a flap-door hatch, troops and vehicles cannot be put down by this vessel",
+ "兵員 {0} 名を乗せる運用甲板に、ランプ（フラップドア）がありません。兵員や車両は、フラップドアのハッチを付けた運用甲板からだけ降ろせます。": "The operations deck seating {0} troops has no ramp (flap door). Troops and vehicles go down only from an operations deck with a flap-door hatch.",
+ "運用甲板に兵員を乗せる": "Seat troops on the operations deck",
+ "運用甲板の兵員をやめる": "Stop seating troops on the operations deck",
+ "運用甲板（旧兵員室）": "Operations Deck (former troop cabin)",
+});
+// </troop-deck-2026-12-16>
 })(typeof window==="undefined"?globalThis:window);
