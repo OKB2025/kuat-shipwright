@@ -26,7 +26,7 @@ function profile() {
     moduleIndex: 1, powerNode: 'p2', heatNode: 'p2', domain: 'main',
     direction: [1, 0, 0], valid: true, available: true, connected: true,
     outletAvailable: true, pathCapacityW: 1e18};
-  return {profileVersion:C.FLEET_PROFILE_VERSION,name: 'Motion fixture', hp: 100, D: 0, shieldBuffer: 0, reserve: 0,
+  return {profileVersion:C.FLEET_PROFILE_VERSION,name: 'Motion fixture', hp: 100, D: 0, shieldBuffer: C.DEPLOYED_SHIELD_REF_J/C.TT/* 2026-12-16 J12-c-0 第4弾 (fixture changed, user「容量に比例、上限1倍」): the deployed resistance now takes the shield's share of k(M); this fixture tests the drive and the power, so it carries the reference field (1e25 J, the whole k(M)) and its expectations stay those of k(M) */, reserve: 0,
     wCap: 0, crewNeed: 1, crewMax: 1, len: 10, width: 4, height: 3,
     maxSpeed: 1000, turnRate: .2, accel: 999999, acc: 1,
     gunArcs: [0, 0, 0, 0, 0, 0], ionArcs: [0, 0, 0, 0, 0, 0],
