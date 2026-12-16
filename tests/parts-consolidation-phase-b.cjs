@@ -81,8 +81,9 @@ test('a design of 60-100 m saved as a small craft loads as a ship and keeps its 
  assert.equal(loaded.parts.length,s.parts.length);assert.equal(C.isCraft(loaded),false);assert.equal(S.craft,undefined);assert.equal(S.cls.name,'コルベット');assert.equal(S.seats,1);
  assert.deepEqual(JSON.parse(JSON.stringify(C.serialize(loaded).parts)),saved.parts,'the round trip keeps the parts');
 });
-test('ships keep the fire-control aiming ratio (the aiming formulas are not unified yet)',()=>{
- const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.ok(src.includes('aimRatio:S.craft&&Number.isFinite(S.craftSystems?.targetRatio)?S.craftSystems.targetRatio'));
+test('craft and ships take one aiming rule (aimRatioOf)',()=>{
+ // 2026-12-16 J12-c-0 第3弾 (expectation changed; user「あればとりあえず1、そのあとは容積による」): the aiming formulas are unified; this asserted the craft-only branch.
+ const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.ok(src.includes('aimRatio:aimRatioOf(S)'));assert.ok(!src.includes('aimRatio:S.craft&&Number.isFinite(S.craftSystems?.targetRatio)'));
 });
 test('ground forces count a troop bay\'s seats and the living space the same way the capacities do',()=>{
  // Physics review 2026-12-05: groundStatus divided the bay's volume by the living space per person, so a design showed 50 troop places and embarked 28.

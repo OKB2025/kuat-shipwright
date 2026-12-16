@@ -81,7 +81,7 @@ test('the gas goes by the share of the strafe fired; the aim settles from the li
  const w={time:10};assert.equal(R.strafeGasShare(w,{strafeFire:.25}),.25);assert.equal(R.strafeGasShare(w,{}),1);
  assert.equal(R.strafeGasShare(w,{ind:[{shotT:12,fireK:.5},{shotT:12,fireK:.3},{shotT:9,fireK:1},{}]}),.2,'craft by craft: the mean over the squadron\'s craft of what each fires now');
  const s={craft:'xwing'},sys=R.CRAFT.xwing.systems;assert.equal(R.runAim(w,s,{}),C.AIM_MODEL.start);
- assert.equal(R.runAim(w,s,{lineAt:0}),C.aimAfter(C.AIM_MODEL.start,{aimRatio:sys.targetRatio},10,0,0));assert.ok(R.runAim(w,s,{lineAt:0})>.95);});
+ assert.equal(R.runAim(w,s,{lineAt:0}),C.aimAfter(C.AIM_MODEL.start,{aimRatio:C.aimRatioOfSystems(sys)},10,0,0))/* 2026-12-16 J12-c-0 第3弾 (expectation changed; user「あればとりあえず1、そのあとは容積による」): one aim rule, from the systems record (was its capped targetRatio) */;assert.ok(R.runAim(w,s,{lineAt:0})>.95);});
 
 test('the map\'s strafes ask for it, open when their first shot comes, and are funded by the rate of the guns that fire',()=>{
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');

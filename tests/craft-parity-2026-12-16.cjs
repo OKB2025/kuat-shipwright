@@ -3,9 +3,9 @@
 // its tracking slots, its warnings, its rated speed (sublightMGLT, not the craft table's 500-3,200 m/s), its fuel endurance,
 // its armour rating (one formula, the size factor included, within .3-20).
 // The user's answers of the same day: the power order 「全部『兵装が先』」 (weapons before engines for every design), the crew 「母艦搭載の場合操縦手だけ」 (a carried craft brings its pilots;
-// the design's own crew count is held until the user answers again, see the doc). Kept apart on purpose, for a reason in
-// docs/craft-design-parity-2026-12-16.md: the shield's standoff (a craft would hold its own fuse bursts), and the aim rule (the user's 「能力比にそろえる」 would put
-// every ship at the cap; asked again).
+// asked again with the figures: the design's crew by the ships' base quantities, the machinery by its size 「機関要員を炉の大きさに比例」),
+// and the aim 「あればとりあえず1、そのあとは容積による」. Kept apart on purpose, for a reason in docs/craft-design-parity-2026-12-16.md:
+// the shield's standoff (a craft would hold its own fuse bursts).
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));
 const {C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
@@ -48,10 +48,31 @@ test('aboard a carrier a craft brings only its pilots (the design\'s crew rule i
  assert.equal(C.craftCombat(s,S).crew,S.seats,'the carried record holds the pilots only');
  assert.equal(C.craftEmbarkedCrew({seats:0,crew:0}),0,'a droid-flown craft brings nobody');assert.equal(C.craftEmbarkedCrew({seats:0,crew:7,crewRoles:{command:{n:2.2}}}),3,'no seat: its command posts');
 });
-test('the aim rule is held apart until the user answers again',()=>{
- // The user answered 「能力比にそろえる」, but the question did not say every ship with a control-systems zone would sit at the cap;
- // held (physics review 2026-12-16): a craft keeps its capped targetRatio, a ship the fire-control ratio, as before.
- const s=armed(),S=C.computeStats(s),p=C.fleetProfile(S,s.name,s);assert.equal(p.aimRatio,S.craftSystems.targetRatio);
+test('one aim rule: any fire control gives 1, the volume above that; none, the bridge share alone',()=>{
+ // 2026-12-16 J12-c-0 第3弾 (user, asked again with the figures:「あればとりあえず1、そのあとは容積による」).
+ const A=C.AIM_MODEL;assert.equal(C.aimRatioOf({fireControlVolume:0,bridgeVolume:0,aimGuns:4}),0,'no fire control, no bridge');
+ assert.equal(C.aimRatioOf({fireControlVolume:.001,bridgeVolume:0,aimGuns:4}),1,'any fire control: 1');
+ assert.equal(C.aimRatioOf({fireControlVolume:8000,bridgeVolume:0,aimGuns:4}),2,'the volume above 1: 8,000 m³ for 4 guns');
+ assert.equal(C.aimRatioOf({fireControlVolume:0,bridgeVolume:1e9,aimGuns:4}),A.bridgeMax,'a bridge alone');
+ assert.equal(C.aimRatioOf({fireControlVolume:.001,bridgeVolume:0,aimGuns:0,craftSystems:{targetDemand:1}}),1,'a craft counts its own weapons');
+ assert.equal(C.aimRatioOfSystems({targetCapacity:0,targetDemand:2}),0);assert.equal(C.aimRatioOfSystems({targetCapacity:.5,targetDemand:2}),1);
+ assert.equal(C.aimRatioOfSystems({targetCapacity:C.CRAFT_SYSTEMS.targetCapacity*4000,targetDemand:2}),2,'the systems record, the same volume rule');
+ const s=armed(),S=C.computeStats(s),p=C.fleetProfile(S,s.name,s);assert.equal(p.aimRatio,C.aimRatioOf(S),'the fleet profile reads the rule');
+ const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.ok(src.includes('aimRatio: C.aimRatioOfSystems(sys)')&&src.includes('aimRatio:C.aimRatioOfSystems(sys)'),'runAim and strafeLand read the same rule');
+});
+test('a craft is crewed by the ships\' base quantities, its machinery by its size',()=>{
+ // 2026-12-16 J12-c-0 第3弾 (user: 「艦の式で数える」, then told a 9 m fighter would get 127:「機関要員を炉の大きさに比例」).
+ const s=craft(12);C.placePart(s,'cockpit',[9,2.2,0]);C.placePart(s,'gen',[5.4,2,0],1.6);const S=C.computeStats(s),V=C.partVolume(s.parts.find(p=>p.k==='gen'));
+ assert.ok(S.crewRoles,'a craft has the ships\' crew roles');assert.ok(S.crewRoles.engineering.n>0&&S.crewRoles.engineering.n<1,`engineering ${S.crewRoles.engineering.n}`);
+ const base=C.CREW_PROFILES.manual.machineryBase*V/1000/* 100 persons at 1,000 m³ and above */;assert.ok(S.crewRoles.engineering.n>=base-1e-9&&S.crewRoles.engineering.n<base+.05,`${S.crewRoles.engineering.n} vs ${base} plus the energy it passes`);
+ assert.ok(S.crew>=1&&S.crew<3,`crew ${S.crew}`);
+});
+test('a droid craft with no seat is run by its droid brain: its posts are counted, no person stands them',()=>{
+ // 2026-12-16 J12-c-0 第3弾 (regression/physics review): before this, a droid craft whose reactor passed about 4 m³ got a person and was no longer droid-crewed
+ const s=craft(14);C.placePart(s,'droidbrain',[9,2.2,0]);C.placePart(s,'gen',[5.4,2,0],3);const S=C.computeStats(s);
+ assert.ok(C.partVolume(s.parts.find(p=>p.k==='gen'))>10,'a reactor above 10 m³');assert.ok(S.crewRoles.engineering.n>1,`engineering posts ${S.crewRoles.engineering.n}`);
+ assert.equal(S.crew,0);assert.equal(S.droidCrewed,true);assert.equal(C.craftEmbarkedCrew(S),0);
+ const m=craft(14);C.placePart(m,'droidbrain',[9,2.2,0]);C.placePart(m,'cockpit',[11,2.2,0]);C.placePart(m,'gen',[5.4,2,0],3);const M=C.computeStats(m);assert.ok(M.crew>=2,`a seat makes it crewed: ${M.crew}`);
 });
 test('a craft draws power in the ships\' order (weapons before the drive)',()=>{
  assert.doesNotMatch(core,/craftUnit\(u\)\|\|u\.p\?\.craftShield===true[^?]*\?CRAFT_FLIGHT_POWER_POLICY\.id/,'no craft-only order');

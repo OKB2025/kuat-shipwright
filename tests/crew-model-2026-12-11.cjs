@@ -92,8 +92,10 @@ test('the officer ratios of the profiles',()=>{
  const R=ref().S.crewRoles;rel(R.command.officers,R.command.n*.5,1e-9);rel(R.guns.officers,R.guns.n*.08,1e-9);
 });
 
-test('a small craft keeps its seats (no role breakdown)',()=>{
- const s=C.newShip({L:12,W:8,H:4},'Craft');const S=C.computeStats(s);assert.equal(S.crewRoles,null);assert.equal(S.crewHousing,null);
+test('a small craft is crewed by the ships\' roles (2026-12-16 J12-c-0 第3弾)',()=>{
+ // 2026-12-16 J12-c-0 第3弾 (expectation changed; user「艦の式で数える」, then「機関要員を炉の大きさに比例」): a craft has the ships' role
+ // breakdown and housing now; was: no role breakdown (crewRoles and crewHousing null). An empty craft needs nobody.
+ const s=C.newShip({L:12,W:8,H:4},'Craft');const S=C.computeStats(s);assert.ok(S.crewRoles);assert.equal(Math.round(S.crew||0),0);
 });
 
 // The embarked air wing (user, second note of 2026-12-11): counted apart from the ship's crew, from the craft alone.
