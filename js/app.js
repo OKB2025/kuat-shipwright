@@ -3636,16 +3636,25 @@ function plannedLoadHTML(){
  const air=C.normalizeAirWings(ship.plannedAir),ground=C.normalizeGroundForces(ship.plannedGround),L=S?.planned,W=S?.plannedAirWing,H=S?.plannedHousing;
  const typeOpts=cur=>Object.entries(C.CRAFT_TYPES).map(([k,t])=>`<option value="${k}"${k===cur?' selected':''}>${esc(t.name)}</option>`).join('');
  const vehOpts=cur=>Object.entries(C.VEHICLE_TYPES).map(([k,t])=>`<option value="${k}"${k===cur?' selected':''}>${esc(t.name)}</option>`).join('');
- const airRows=air.map(r=>`<li>${C.CRAFT_TYPES[r.type]?`<select data-planned-air-type="${r.id}">${typeOpts(r.type)}</select>`:`<span>${esc(r.design?.name||r.name)}</span>`} <input type="number" min="0" step="1" value="${r.count}" data-planned-air-count="${r.id}" aria-label="機数"> 機 <button type="button" class="btn sm ghost" data-planned-del="air:${r.id}" aria-label="削除">×</button></li>`).join('');
+ // 2026-12-16 #116 (user「想定搭載は作例が来たあと弄れるように汎用的に数値を入れられるように」): each row's own figures; an empty box keeps the type's
+ // figure, shown as the placeholder ("不明" where the game has none).
+ const specFields=[['seats','座席',1,'名'],['massT','機体の質量',.1,'t'],['fuelM3','燃料（満タン）',.01,'m³'],['fuelT','燃料（満タン）',.01,'t'],['gasM3','レーザーガス（満タン）',.01,'m³'],['missiles','ミサイル（1 回）',1,'発'],['bombs','爆弾（1 回）',1,'発'],['torpedoes','魚雷（1 回）',1,'発']];
+ const specBase=r=>{const base={...r};delete base.spec;const one=C.plannedSortie(base),t=C.CRAFT_TYPES[r.type],by={missile:0,bomb:0,torpedo:0};for(const [k,n] of one.ord)by[/torp/.test(k)?'torpedo':/bomb/.test(k)?'bomb':'missile']+=n||0;return {seats:t?t.crew:r.design?.craft?.crew??1,massT:one.massT,fuelM3:one.fuel?.m3,fuelT:one.fuel?.t,gasM3:one.gasM3,missiles:by.missile,bombs:by.bomb,torpedoes:by.torpedo};};
+ const specHTML=r=>{if(r.kind==='ship')return '';const b=specBase(r),o=r.spec||{};return `<details class="planned-spec"${r.spec?' open':''}><summary>この機種の数値${r.spec?'（変更あり）':''}</summary>${specFields.map(([k,label,step,unit])=>`<label>${label} <input type="number" min="0" step="${step}" value="${o[k]??''}" placeholder="${b[k]==null?'不明':num(b[k],step<1?2:0)}" data-planned-spec="${r.id}:${k}" aria-label="${label}"> ${unit}</label>`).join(' ')}<p class="note">空欄は機種の値を使います。</p></details>`;};
+ const airRows=air.map(r=>`<li>${C.CRAFT_TYPES[r.type]?`<select data-planned-air-type="${r.id}">${typeOpts(r.type)}</select>`:`<span>${esc(r.design?.name||r.name)}</span>`} <input type="number" min="0" step="1" value="${r.count}" data-planned-air-count="${r.id}" aria-label="機数"> 機 <button type="button" class="btn sm ghost" data-planned-del="air:${r.id}" aria-label="削除">×</button>${specHTML(r)}</li>`).join('');
+ // 2026-12-16 #116 (user「補給量も同様」): the design's own store settings; an empty box keeps the standard value.
+ const PS=C.plannedStoresOf(ship),storeFields=[['fuelSorties','艦載機の燃料','回分（満タン）'],['gasSorties','レーザーガス','回分（満タン）'],['missileSorties','ミサイル','回分'],['bombSorties','爆弾','回分'],['torpedoSorties','魚雷','回分'],['groundDays','地上部隊の物資','日分'],['roundM3','予備弾 1 発の容積','m³'],['roundT','予備弾 1 発の質量','t']],std={...C.PLANNED_STORES,roundM3:C.SPARE_ROUND?.volumeM3??3,roundT:C.SPARE_ROUND?.massT??1.5},own=ship.plannedStores||{};
+ const storesHTML=`<details class="planned-stores"${PS.custom.length?' open':''}><summary>補給の量${PS.custom.length?'（変更あり）':''}</summary>${storeFields.map(([k,label,unit])=>`<label>${label} <input type="number" min="0" step="${/^round/.test(k)?.1:1}" value="${own[k]??''}" placeholder="${num(std[k],/^round/.test(k)?1:0)}" data-planned-store="${k}" aria-label="${label}"> ${unit}</label>`).join(' ')}<p class="note">出撃の回数は満タン何回分かです（機体が積んでいる 1 回分とは別に艦に積みます）。空欄は標準の値です。</p></details>`;
  const groundRows=ground.map(r=>`<li><select data-planned-ground-kind="${r.id}">${['troops','droids','vehicle'].map(k=>`<option value="${k}"${k===r.kind?' selected':''}>${esc(C.GROUND_KINDS[k].name)}</option>`).join('')}</select>${r.kind==='vehicle'?` <select data-planned-ground-type="${r.id}">${vehOpts(r.type)}</select>`:''} <input type="number" min="0" step="1" value="${r.count}" data-planned-ground-count="${r.id}" aria-label="数"> ${esc(C.GROUND_KINDS[r.kind].unit)} <button type="button" class="btn sm ghost" data-planned-del="ground:${r.id}" aria-label="削除">×</button></li>`).join('');
  let h=`<div class="pgroup blueprint-card planned-load"><h4>想定搭載</h4><p class="note">設計の確認に使う想定の搭載です。機体や部隊を実際に積むわけではありません。格納区画・乗員区画・兵員の空き・貯蔵区画が足りるかを確かめ、満載時の質量・加速・航続を出します。実際に積むのは「編成」画面で、そこでの既定値がこの想定搭載です。</p>`;
  h+=`<p><b>航空機</b></p><ul class="ilist">${airRows||'<li class="note">なし</li>'}</ul><p><button type="button" class="btn sm" data-planned-add="air">機体を追加</button> <select data-planned-preset aria-label="プリセット"><option value="">プリセットから…</option>${PLANNED_PRESETS.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('')}</select></p>`;
+ h+=storesHTML;
  h+=`<p><b>地上部隊</b></p><ul class="ilist">${groundRows||'<li class="note">なし</li>'}</ul><p><button type="button" class="btn sm" data-planned-add="ground">部隊を追加</button></p>`;
  if(W&&W.types?.length){h+=`<h4>搭載航空隊（搭乗員・整備要員）</h4><table class="crew-roles"><thead><tr><th>機種</th><th>機数</th><th>飛行隊数</th><th>搭乗員</th><th>整備要員</th></tr></thead><tbody>${W.types.map(t=>`<tr><td>${esc(t.name)}</td><td>${num(t.n)}</td><td>${num(t.squadrons)}（1 隊 ${num(t.perSquadron)} 名）</td><td>${num(t.aircrew)}</td><td>${num(t.maintenance)}</td></tr>`).join('')}</tbody><tfoot><tr><td>合計</td><td></td><td>${num(W.squadrons)}</td><td>${num(W.aircrew)}</td><td>${num(W.maintenance)}</td></tr></tfoot></table>`;
   h+=`<p class="note">搭乗員は座席の数（操縦士は士官）、整備要員は機種ごとに ${num(C.AIR_MAINT.squadron)} 機で 1 飛行隊（端数は切り上げ）、1 飛行隊 ${num(C.AIR_MAINT.perSquadron)} 名、シールドのある機種は +${num(C.AIR_MAINT.shield)} 名、ハイパードライブのある機種は +${num(C.AIR_MAINT.hyper)} 名です（うち 5% が士官）。艦の乗員とは別に数え、自動化はかかりません。</p>`;}
  if(W)h+=`<p><b>航空隊と地上部隊の生活支援 ${num(Math.round(W.support))} 名</b>${H?` · <span>乗員区画に住む人数（艦の乗員を含む） ${num(Math.round(H.people))} 名</span>${H.short>0?` · <span class="neg">${num(Math.ceil(H.short))} 名が住めません</span>`:''}`:''}</p>`;
  if(L){const n=L.need,row=(k,label,detail)=>`<tr><td>${label}</td><td>${detail}</td><td>${num(Math.ceil(n[k].m3))} m³</td><td>${num(Math.floor(L.have[k]))} m³</td><td>${L.short[k]?`<span class="neg">${num(Math.ceil(L.short[k]))} m³ 不足</span>`:'足りる'}</td></tr>`;
-  h+=`<h4>貯蔵区画（想定搭載の分）</h4><table class="crew-roles"><thead><tr><th>品目</th><th>量</th><th>必要な容積</th><th>区画の容積</th><th></th></tr></thead><tbody>${row('rounds','予備弾',`魚雷 ${num(n.rounds.byKind.torpedo)}（2 回）・ミサイル ${num(n.rounds.byKind.missile)}・爆弾 ${num(n.rounds.byKind.bomb)}（10 回）発`)}${row('gas','レーザーガス',`10 回 · ${fMass(n.gas.t)}`)}${row('fuel','艦載機の燃料',`10 回 · ${fMass(n.fuel.t)}（空き容積に積む）`)}${row('supply','地上部隊の物資',`${num(n.supply.days)} 日 · ${num(n.supply.personDays)} 人日`)}</tbody></table>`;
+  h+=`<h4>貯蔵区画（想定搭載の分）</h4><table class="crew-roles"><thead><tr><th>品目</th><th>量</th><th>必要な容積</th><th>区画の容積</th><th></th></tr></thead><tbody>${row('rounds','予備弾',`魚雷 ${num(n.rounds.byKind.torpedo)}（${num(PS.torpedoSorties)} 回）・ミサイル ${num(n.rounds.byKind.missile)}（${num(PS.missileSorties)} 回）・爆弾 ${num(n.rounds.byKind.bomb)}（${num(PS.bombSorties)} 回）発`)}${row('gas','レーザーガス',`満タン ${num(PS.gasSorties)} 回 · ${fMass(n.gas.t)}`)}${row('fuel','艦載機の燃料',`満タン ${num(PS.fuelSorties)} 回 · ${fMass(n.fuel.t)}（空き容積に積む）`)}${row('supply','地上部隊の物資',`${num(n.supply.days)} 日 · ${num(n.supply.personDays)} 人日`)}</tbody></table>`;
   const G0=9.80665,rg=m=>Number.isFinite(m)?ja(m/1000)+' km':'—';
   h+=`<table class="crew-roles"><thead><tr><th></th><th>空虚</th><th>想定満載</th></tr></thead><tbody><tr><td>質量</td><td>${fMass(L.empty.massT)}</td><td>${fMass(L.full.massT)}</td></tr><tr><td>加速</td><td>${num(L.empty.accelMps2/G0,1)} G</td><td>${num(L.full.accelMps2/G0,1)} G</td></tr><tr><td>航続（巡航）</td><td>${rg(L.empty.rangeM)}</td><td>${rg(L.full.rangeM)}</td></tr></tbody></table><p class="note">想定満載には機体・人（兵員・航空隊・支援要員、1 名 ${num(C.PLANNED_STORES.personT*1000)} kg）・艦載機の燃料を足します。予備弾・ガス・物資は設計の質量にすでに入っています。値のない機種と、車両・ドロイドの質量は数えていません。</p>`;}
  return h+'</div>';
@@ -3661,6 +3670,8 @@ function plannedHandle(e){
  if(d.plannedPreset!=null&&t.value){const c=C.builtinComplement(t.value);if(c)plannedEdit('想定搭載：プリセット',()=>{ship.plannedAir=c.air;ship.plannedGround=c.ground;});return;}
  if(d.plannedAirType){const r=find(air(),d.plannedAirType);if(r)plannedEdit('想定搭載：機種',()=>{r.type=t.value;r.name=C.CRAFT_TYPES[t.value]?.name||r.name;delete r.size;});}
  else if(d.plannedAirCount){const r=find(air(),d.plannedAirCount),v=Math.max(0,Math.floor(+t.value||0));if(r)plannedEdit('想定搭載：機数',()=>{r.count=v;});}
+ else if(d.plannedSpec){const [id,k]=d.plannedSpec.split(':'),r=find(air(),id),v=t.value===''?null:+t.value;if(r&&Object.hasOwn(C.PLANNED_SPEC_KEYS,k))plannedEdit('想定搭載：機種の数値',()=>{const o={...(r.spec||{})};if(v==null||!Number.isFinite(v))delete o[k];else o[k]=v;const c=C.cleanPlannedSpec(o);if(c)r.spec=c;else delete r.spec;});}
+ else if(d.plannedStore){const k=d.plannedStore,v=t.value===''?null:+t.value;if(Object.hasOwn(C.PLANNED_STORE_KEYS,k))plannedEdit('想定搭載：補給の量',()=>{const o={...(ship.plannedStores||{})};if(v==null||!Number.isFinite(v))delete o[k];else o[k]=v;const c=C.cleanPlannedStores(o);if(c)ship.plannedStores=c;else delete ship.plannedStores;});}
  else if(d.plannedGroundKind){const r=find(ground(),d.plannedGroundKind);if(r)plannedEdit('想定搭載：部隊の種類',()=>{r.kind=t.value;delete r.name;if(t.value==='vehicle'&&!r.type)r.type=Object.keys(C.VEHICLE_TYPES)[0];});}
  else if(d.plannedGroundType){const r=find(ground(),d.plannedGroundType);if(r)plannedEdit('想定搭載：車両',()=>{r.type=t.value;delete r.name;delete r.dims;});}
  else if(d.plannedGroundCount){const r=find(ground(),d.plannedGroundCount),v=Math.max(0,Math.floor(+t.value||0));if(r)plannedEdit('想定搭載：数',()=>{r.count=v;});}
@@ -4345,11 +4356,22 @@ async function renderSaves() {
   const note = $('#exampleWhere'); if (note) note.textContent = `この端末に保存済み ${examples.length} / ${total}${LocalExamples.seeding ? '（取得中）' : ''}`;
   exBox.innerHTML = examples.length ? examples.map(r => `<li><div><b>${esc(r.name)}</b><span>${esc(r.cls || '')}・${fLen(r.len || 0)}・${esc(r.side || '')}</span></div><button type="button" class="btn sm" data-exopen="${esc(r.key)}">開く</button><button type="button" class="btn sm ghost" data-excopy="${esc(r.key)}">複製して保存</button></li>`).join('') : '<li class="muted">作例はまだこの端末にありません。取得が終わると並びます。</li>';
 }
+const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredRooms', 'vehicleBays'];
 async function loadSaved(id) {
   try {
     const rec = (await Store.list()).find(r => r.id === id); if (!rec) throw new Error('見つかりません');
     const s = C.deserialize(await unpack(rec.data),{deferPlacementGeometry:true}); s.saveId = rec.id;
+    // 2026-12-16 #116 (user「変換したらそれで保存して次は出さない」): a save converted on load is written back to its own record at once, so
+    // the next load reads the converted design and shows no notice again. Only the record's design data is replaced: its class, length,
+    // time and state stay as they were (saveCurrent here would store a provisional 「計算中」 record before the figures arrive, and that
+    // record stays so if the player leaves the design first; regression review 2026-12-16), and no toast covers the conversion notice.
+    const converted = SAVE_CONVERSION_FLAGS.some(k => s[k] != null && s[k] !== false && s[k] !== 0);
     setShip(s); closeSheet(); toast(`「${esc(s.name)}」を開きました`);
+    if (converted) setTimeout(async () => {
+      if (ship !== s) return;
+      try { const data = await pack(C.serialize(s)); if (data.length <= 2000000) { await Store.save({...rec, data}); renderSaves(); } }
+      catch (e) { console.warn('converted save not written back', e?.message); }
+    }, 0);
   } catch (e) { toast('開けませんでした：' + esc(e.message || '')); if (!ship || ship._deferredPreparation) showTitle('load'); }
 }
 async function exportDesign() {

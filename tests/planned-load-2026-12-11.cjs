@@ -127,7 +127,7 @@ test('a carried ship is no part of the air wing or of its sorties; a row keeps i
 test('a design carried in another\'s hangar brings no planned load of its own; the planned load is not in the armour-area key',()=>{
  const raw=plain(C.serialize(loaded));assert.ok(raw.plannedAir.length);
  const bp=C.cleanDesignBlueprint(raw);assert.ok(bp);assert.equal(bp.plannedAir,undefined);assert.equal(bp.plannedGround,undefined);
- const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(core,/k==='airWings'\|\|k==='groundForces'[^|]*\|\|k==='plannedAir'\|\|k==='plannedGround'\|\|k==='structuralMaterial'/);/* 2026-12-15 independent check: groundForces left the key too, so an older save keeps its armour record */
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(core,/k==='airWings'\|\|k==='groundForces'[^|]*\|\|k==='plannedAir'\|\|k==='plannedGround'\|\|k==='plannedStores'\|\|k==='structuralMaterial'/);/* 2026-12-16 #116: the design's store settings (plannedStores) are planned-load figures too, so they left the armour key beside plannedAir/plannedGround; the pattern names them *//* 2026-12-15 independent check: groundForces left the key too, so an older save keeps its armour record */
 });
 test('the crew zones are shared by the crew who live there, not the seats; a fleet row keeps the planned pilots\' rank',()=>{
  // 2026-12-15 physics re-review: people = crew in the living space + air wing + support; R.defaultAir copies pilotOfficer.
