@@ -6,14 +6,13 @@ const box=()=>{const s=C.newShip({L:12,W:6,H:4,assembly:true},'Seat fixture');C.
 
 // 2026-12-05 expectation changed (parts consolidation, decision 1 and P-1「ハイパーマターの量分だけ反応炉を回すことができる」): the feed
 // equipment is retired; a hypermatter tank feeds the reactors with no feed cap, so half the old feed no longer gives half the output.
-test('reactor output follows its hypermatter tank; small reactors burn their reactant less completely',()=>{
+test('reactor output follows its hypermatter tank; every reactor burns its reactant completely (2026-12-16 J12-c-0; was: small reactors burn less completely)',()=>{
  const s=C.newShip({L:300,W:160,H:120,sec:'rect',plan:'rect'},'Feed');s.parts=[{id:1,k:'gen',c:[200,60,0],d:20}];s.fits=[];s.nextId=2;
  const rated=C.ratedReactorPower(s.parts[0]);
  assert.equal(C.reactantSupplyRatio(s),0);assert.equal(C.computeStats(s).power,0,'no tank, no output');
  s.parts.push({id:2,k:'fuel',c:[200,60,30],d:1});s.nextId=3;
  near(C.reactantSupplyRatio(s),1,1e-12);near(C.computeStats(s).power,rated,1e-6,'a small tank runs the reactor at its rated output');
- near(C.reactorBurnEfficiency(20),.5);near(C.reactorBurnEfficiency(600),600/620);assert.ok(C.reactorBurnEfficiency(.1)<.01);
- near(C.reactantBurnEfficiency([20,600]),(20*.5+600*600/620)/620);
+ /* 2026-12-16 J12-c-0 expectation changed (user「小型であるほどに燃料効率が下がる部分も直して」): was V/(V+20 m³) (.5 at 20 m³, under 1% at 0.1 m³); every reactor now burns at the full rate. */for(const v of [.1,20,600])near(C.reactorBurnEfficiency(v),1);near(C.reactantBurnEfficiency([.1,600]),1);
 });
 test('a hyperdrive needs navigation for its class; bridges and astromechs supply it',()=>{
  for(const key of ['craft_awing','craft_xwing','acclamator']){const s=C.buildDesign(key),S=C.computeStats(s);assert.ok(S.navDemand>0,key);near(S.navDemand,1/S.hyperClass);assert.ok(S.navCapacity>=S.navDemand,key);assert.equal(S.jumpOK,true,key);}

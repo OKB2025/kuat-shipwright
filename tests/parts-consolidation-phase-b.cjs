@@ -50,7 +50,7 @@ test('ship lasers take the small-craft yield formula; the point-defence laser ke
  const Y=C.CRAFT_LASER_YIELD,L=C.GUN_RULES.laser;
  for(const bore of [.178,.352,.364,.4,.5])near(C.laserShotKt(bore),C.craftLaserKt(bore/Y.outerK),1e-12,'bore '+bore);
  // A ship's barrel is measured, so the curve runs past the craft editor's widest bore (physics review 2026-12-05).
- const curve=b=>Y.kt0+(Y.kt1-Y.kt0)*(b*b-Y.bore0**2)/(Y.bore1**2-Y.bore0**2);near(C.laserShotKt(.554),curve(.554*.75),1e-12);assert.ok(C.laserShotKt(.554)>C.craftLaserKt(1));assert.ok(C.laserShotKt(.8)>C.laserShotKt(.554));
+ const curve=b=>Y.kt0+(Y.kt1-Y.kt0)*(b*b-Y.bore0**2)/(Y.bore1**2-Y.bore0**2);near(C.laserShotKt(.554),curve(.554*.75),1e-12);/* 2026-12-16 J12-c-0 expectation changed: was > craftLaserKt(1), which the 0.40 m craft cap held to 1,400 kt; the craft bore now runs to 3 m (user: no craft-only output limits), so a craft and a ship barrel of one bore give one yield. */near(C.laserShotKt(.554),C.craftLaserKt(.554*.75),1e-12);assert.ok(C.laserShotKt(.554)>C.craftLaserKt(.40));assert.ok(C.laserShotKt(.8)>C.laserShotKt(.554));
  near(C.laserShotKt(0),C.craftLaserKt(L.minBore/Y.outerK),1e-12,'below the smallest bore');
  const pd=C.FITS.pd.gunRule.perBarrel;assert.ok(pd.every(b=>Math.abs(b.kt-800)<1e-6),'user 2026-11-25: 800 kt a barrel');
  for(const k of ['monCalPD','single500MT','twin6MT'])for(const b of C.FITS[k].gunRule.perBarrel)near(b.kt,C.laserShotKt(b.bore),1e-9,k);
