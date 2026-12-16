@@ -80,7 +80,10 @@ test('a fleet row starts from the planned load, may differ, and the battle flies
  vm.runInContext(cut('function voyPlannedLoad(','function voyDefaultCarried(')+cut('function voyDefaultCarried(','async function voyEnsureDesigns('),cx);
  const rec=data.designs.dreadnaught,info=rec.info;
  const none=vm.runInContext('voyPlannedLoad',cx)({info,planned:null},'empire');assert.deepEqual(plain(none),{air:[],carried:[],ground:[]});
- const P=C.designPlannedLoad(C.serialize(loaded)),row=vm.runInContext('voyPlannedLoad',cx)({info,planned:P},'empire');
+ /* 2026-12-16 #117 expectation changed (user「1人あたりの容積に加算」: mess 1.5 + recreation 1.0 m³ a head): the Dreadnought example's crew
+    now fills its crew zones (210 short), so its stored troopCap is 0 (was 664) and the troop row would be empty for lack of room, not
+    because the planned load is ignored. The row is read with troop room given, so this still checks that the ground rows come from the planned load. */
+ const P=C.designPlannedLoad(C.serialize(loaded)),row=vm.runInContext('voyPlannedLoad',cx)({info:{...info,troopCap:Math.max(info.troopCap||0,664)},planned:P},'empire');
  assert.ok(row.air.length>0,'craft rows from the planned load');assert.ok(row.ground.length>0,'troops from the planned load');
  assert.match(cut('async function voyObAddShip(','function voyBindSetup('),/voyPlannedLoad\(d,/);assert.match(cut('async function voyOpenWithCurrent(','window.addEventListener('),/voyPlannedLoad\(\{\.\.\.d, planned: C\.designPlannedLoad\(ship\)\}/,'the board\'s design: its planned load as it is now');
  assert.match(cut('async function voyPrepare(','const voyShort ='),/planned:\s*C\.designPlannedLoad\(/);

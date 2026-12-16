@@ -23,7 +23,7 @@ test('a design with no cut is one empty zone, saves no zones and has no living s
  assert.equal(s.zones,undefined);assert.equal('zones' in C.serialize(s),false);
  assert.equal(R.zones.length,1);assert.equal(R.zones[0].kind,'empty');assert.equal(R.cuts.length,0);
  near(R.zones[0].volume,C.zoneSpace(s).volume,1e-9)/* 2026-12-11 #110 expectation changed (user「空き区画は空いてる区画なので差し引く必要はないのでは？部品を配置できるのは空き区画のみ」): the empty zone loses no part's room and no part here keeps room in a zone of another kind, so the zones add up to the whole interior (zoneSpace), not to the free interior less the parts (interiorVolume) */;assert.equal(S.autoHabitationVolume,0,'2026-12-06 an empty zone is not living space');
- assert.deepEqual(Object.keys(S.zones.total).sort(),['command','crew','empty','firecontrol','hangar','storage'])/* 2026-12-07 expectation changed (#89b, user「各構造物で区画を編集」→ kinds plus 制御システム区画・指揮区画): the totals carry the two kinds a structure may be filled with (0 here) */;near(S.zones.total.empty,C.zoneSpace(s).volume);
+ assert.deepEqual(Object.keys(S.zones.total).sort(),['command','crew','empty','firecontrol','hangar','heat','storage'])/* 2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again and the converter part leaves the list); */ /* 2026-12-07 expectation changed (#89b, user「各構造物で区画を編集」→ kinds plus 制御システム区画・指揮区画): the totals carry the two kinds a structure may be filled with (0 here) */;near(S.zones.total.empty,C.zoneSpace(s).volume);
  // A whole-crew interior is what an undivided design was before: all of the free interior is living space.
  /* 2026-12-07 expectation changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone holds the parts placed in it out of use and keeps
     their room, so the whole-crew design's crew zone is the free interior and the room it took back from the reactor and tank (keptVolume), and all of it is living space.
@@ -32,7 +32,7 @@ test('a design with no cut is one empty zone, saves no zones and has no living s
  // Setting the only zone to empty, or a failed split, leaves the design without zones.
  assert.equal(C.zoneSetKind(s,1,'empty').ok,true);assert.equal(s.zones,undefined);assert.equal(C.zoneSplit(s,99,0).ok,false);assert.equal(s.zones,undefined);
  assert.equal(C.zoneSetKind(w,1,'empty').ok,true);assert.equal(w.zones,undefined);
- assert.equal(C.normalizeZones({root:{id:1,kind:'empty'}}),null);assert.equal(C.normalizeZones({root:{id:1,kind:'heat'}}),null,'a saved heat zone becomes empty');assert.equal(C.normalizeZones(null),null);assert.equal(C.normalizeZones({root:7}),null);
+ assert.equal(C.normalizeZones({root:{id:1,kind:'empty'}}),null);assert.equal(C.normalizeZones({root:{id:1,kind:'heat'}})?.root?.kind,'heat','2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again): a saved heat zone stays heat (was: becomes empty)');assert.equal(C.normalizeZones(null),null);assert.equal(C.normalizeZones({root:7}),null);
 });
 test('splitting, moving and removing partitions keeps every part of the interior in exactly one zone',()=>{
  const s=mk(),whole=C.zoneReport(s).zones[0].volume;
@@ -56,7 +56,7 @@ test('a storage zone carries cargo, a hangar zone is hangar volume, an empty zon
  assert.ok(S1.crewCapacity<base.crewCapacity);
  const b=C.zoneSplit(s,a.ids[0],1,40);C.zoneSetKind(s,b.ids[1],'hangar');const S2=C.computeStats(s);
  near(S2.aviationVolume,S2.zones.total.hangar,1e-9,'the hangar zone is the hangar volume');
- const c=C.zoneSplit(s,b.ids[0],2,0);assert.equal(C.zoneSetKind(s,c.ids[0],'heat').ok,false,'2026-12-06 there is no heat zone');C.zoneSetKind(s,c.ids[0],'empty');const S3=C.computeStats(s),N=C.heatNetwork(s,S3);
+ const c=C.zoneSplit(s,b.ids[0],2,0);assert.equal(C.zoneSetKind(s,c.ids[0],'heat').ok,true,'2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again and the converter part leaves the list)');C.zoneSetKind(s,c.ids[0],'empty');const S3=C.computeStats(s),N=C.heatNetwork(s,S3);
  assert.ok(!N.dis.some(d=>String(d.id).startsWith('p')&&Number(String(d.id).slice(1))>=C.ZONE_ID_BASE),'no zone converts heat');assert.ok(S3.autoHabitationVolume<S2.autoHabitationVolume,'the empty zone is not living space');
  near(S3.zones.total.crew+S3.zones.total.hangar+S3.zones.total.empty+S3.zones.total.storage,C.zoneSpace(s).volume,1e-6,'the kinds add up to the interior')/* 2026-12-11 #110 expectation changed (user「空き区画は空いてる区画なので差し引く必要はないのでは？部品を配置できるのは空き区画のみ」): the empty zone loses no part's room and no part here keeps room in a zone of another kind, so the zones add up to the whole interior (zoneSpace), not to the free interior less the parts (interiorVolume) */;
  // The zone rooms are never parts of the design.
