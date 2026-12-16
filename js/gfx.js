@@ -2331,28 +2331,14 @@ function meshOnePart(out,p,ship,opt,glow){
     axisFrustum(C.isInternal(p)?out.interior:out.hyper,a,b,m.rad,m.rad,color,true);
 
 }
-// Pressure housings follow the paid route's exact flat-ended cylinders.
-// Recess the shell between ribs; flanges reach, but never exceed, its radius.
-// Segment-local collars also join bends without an oversized spherical elbow.
-function driveHousingMesh(g,s,palette){
- const length=C.len(C.sub(s.b,s.a)),radius=Math.max(s.r0,s.r1);if(!(length>1e-8)||!Number.isFinite(length)||!(radius>0)||!Number.isFinite(radius))return;
- const end=Math.min(.12,radius*.45/length),bands=length>radius*2.5?Math.max(1,Math.min(24,Math.floor(length/(radius*.85))-1)):0,stations=[[0,1],[end*.7,1],[end,.92]];
- for(let i=0;i<bands;i++){const center=end+(1-2*end)*(i+1)/(bands+1),half=Math.min((1-2*end)/(4*(bands+1)),radius*.18/length);stations.push([center-half,.92],[center-half*.55,1],[center+half*.55,1],[center+half,.92]);}
- stations.push([1-end,.92],[1-end*.7,1],[1,1]);const u=C.mul(C.sub(s.b,s.a),1/length);
- for(let i=1;i<stations.length;i++){const [lo,r0]=stations[i-1],[hi,r1]=stations[i];if(hi-lo<1e-10)continue;const a=C.add(s.a,C.mul(u,length*lo)),b=C.add(s.a,C.mul(u,length*hi)),color=r0===1&&r1===1?palette.ring:r0===.92&&r1===.92?palette.shell:palette.shoulder;
-  axisFrustum(g,a,b,C.lerp(s.r0,s.r1,lo)*r0,C.lerp(s.r0,s.r1,hi)*r1,color,[i===1,i===stations.length-1],false,Math.min(20,radialSegments(radius)));
- }
-}
 // The body and its connectors use the occupied segments themselves. Keep ribs
 // inside that envelope so inspection, picking and dimension edits agree.
 function machineryMesh(out,p,ship,color,opt={}){
  // 2026-12-10 #104 a hypermatter feed pipe (tank to reactor): a plain pipe, violet in the coded view.
  if(p.feedLine){for(const s of p.segments||[])if(s?.l>0)axisFrustum(out.interior,s.a,s.b,s.r0,s.r1,opt.coded?[168,120,214]:[134,128,150],true,false,16);return;}
- if(p.transmission||p.drivetrain){for(const s of p.segments||[p.seg])if(s?.l>0){
-  const external=s.exteriorEntry===true,target=out.interior/* 2026-12-15 #114 (user「艦に自動生成される外観の円柱を無くして」): a housing outside the hull is drawn with the interior, never on the exterior */,diagnostic=p.ok===false?[240,91,85]:opt.coded?(p.drivetrain?[218,162,72]:[107,177,198]):null;
-  if(p.drivetrain)driveHousingMesh(target,s,diagnostic?{shell:diagnostic,ring:diagnostic,shoulder:diagnostic}:{shell:[110,124,137],ring:[166,178,188],shoulder:[136,150,162]});
-  else axisFrustum(target,s.a,s.b,s.r0,s.r1,diagnostic||(external?[155,165,170]:[125,137,148]),true,false,16);
- }return;}
+ // 2026-12-15 #114 drive routes (machinery to nozzle) are not drawn at all (user: remove the grey housing cylinders); the route stays in the design's figures.
+ if(p.drivetrain)return;
+ if(p.transmission){for(const s of p.segments||[p.seg])if(s?.l>0)axisFrustum(out.interior,s.a,s.b,s.r0,s.r1,p.ok===false?[240,91,85]:opt.coded?[107,177,198]:s.exteriorEntry===true?[155,165,170]:[125,137,148],true,false,16);return;}
  // A stock refit can enlarge the paid external machine beyond its original
  // visual casing. Keep that explicit body visible beside the unchanged skin.
  const owner=ship.parts.find(e=>e.id===p.nozzle),external=owner?.exposedMachinery===true&&C.equipmentSpec(owner)?.engineStyle==='exposed',target=owner?.skinAsset&&!external?out.plant:out.engine,segments=p.segments||[p.seg],body=p.machinerySegment||segments.at(-1);
@@ -3195,8 +3181,6 @@ function structureDetails(ship,result){
           const local=[x,-h*.1,sg*w*.5],c=C.worldStruct(p,local);if(p.form==='box'){const f=C.structFrame(p);box(g,[...f.fw,...f.up,...f.rt],c,0,0,0,1.3,h*.64,1.6,col);}
         }
       }
-      // 2026-12-15 #114 (user「外観の縁を繋ごうとするグレーの管のような円柱」): the slim grey rim tubes once drawn round each
-      // structure's upper contour (a convex hull, so they bridged across recesses) are gone; the structure's own edges remain.
     }
     // Service equipment and transverse frames recessed inside the side trench.
     for(const tr of (ship.hullSkin?.enabled||ship.solidCuts?.length?[]:ship.trenches||[]))for(let t=tr.from+.012;t<tr.to-.012;t+=.019/detail){const x=t*ship.hull.L,s=C.sectionBase(ship.hull,x),depth=Math.min(s.hw*.8,tr.depth*(tr.taper?s.pw:1));const y=s.ybot+s.h*tr.level;
