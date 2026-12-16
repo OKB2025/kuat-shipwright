@@ -17822,7 +17822,7 @@ function msLandingHTML(st, sys) {
 function msLandingForces(st, L) {
  const forces = [], lift = {troops: 0, size: 0, boxes: []};let air = 0;
  for (const sh of L.ships) { const d = voyShipDesign(sh); forces.push(...GD.forcesFromRegiments(sh.ground, st.faction, sh.id));
-  const lf = d && voyHasStow(d) ? voyStow(sh, d).lift : null; if (lf) { lift.troops += lf.troops; lift.size += lf.vehicleSize; for (const bx of lf.boxes || []) if (!lift.boxes.some(x => x.every((v, i) => v === bx[i]))) lift.boxes.push(bx); } else { lift.troops += 200; lift.size += 2; }
+  const lf = d && voyHasStow(d) ? voyStow(sh, d).lift : null; if (lf) C.liftMerge(lift, lf)/* 2026-12-16 #95 with the designed landers' shared decks */; else { lift.troops += 200; lift.size += 2; }
   for (const q of sh.air || []) { const c = R.CRAFT[q.craft]; if (c && (c.role === 'bomber' || c.role === 'gunship' || c.role === 'transport' && c.strike >= 12)) air += q.n || 0; } }
  return {forces, lift, air: Math.min(12, Math.ceil(air / 4))};
 }
