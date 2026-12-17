@@ -271,7 +271,7 @@ function airWingHeadcount(rows){
 // A design's planned air wing (plannedAir) as headcount rows: a type's seats from its catalogue entry, a design's from its own figures.
 function plannedAirRows(ship){
  return normalizeAirWings(ship?.plannedAir).filter(r=>r.kind!=='ship'/* a carried ship keeps its own crew aboard it (fleet: sh.carried, unitDemand of its design) */).map(r=>{const t=CRAFT_TYPES[r.type],d=airWingDrives(r),seats=r.spec?.seats??(t?t.crew:Number.isFinite(r.design?.craft?.crew)?r.design.craft.crew:(r.kind==='ship'?0:1))/* #116 a row's own seats first */;
-  return {key:t?r.type:r.design?'design:'+(r.design.ref||r.design.name||r.id):'row:'+r.id,name:t?t.name:r.design?.name||r.name,n:r.count,seats,pilotOfficer:typeof r.pilotOfficer==='boolean'?r.pilotOfficer:t?.pilotOfficer,shield:d.shield,hyper:d.hyper};});
+  return {key:t?r.type:r.design?'design:'+(r.design.ref||r.design.name||r.id):r.group?r.group/* #144 rows converted from one type stay one group, as before */:'row:'+r.id,name:t?t.name:r.design?.name||r.name,n:r.count,seats,pilotOfficer:typeof r.pilotOfficer==='boolean'?r.pilotOfficer:t?.pilotOfficer,shield:d.shield,hyper:d.hyper};});
 }
 const CREW_MACHINERY_BASE=100/* persons per reactor, hyperdrive, nozzle and shield generator (manual): the user's range 100-200, the low end so the Dreadnought needs 16,000 ±3% */;
 // 2026-12-16 J12-c-0 第3弾 (user, told a 9 m fighter would get 127 under the ships' rule:「機関要員を炉の大きさに比例」): a machine's base persons
@@ -8260,12 +8260,12 @@ function cleanGroundHeavy(list){
  return list.slice(0,GROUND_HEAVY_LIMIT).filter(h=>h&&typeof h==='object'&&!Array.isArray(h)).map((h,k)=>{const design=h.design?cleanDesignCraft(h.design):null,dims=cleanDims(h.dims)||design?.dims||null;if(!dims)return null;
   const name=(typeof h.name==='string'?h.name:'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,GROUND_LIMITS.nameLength)||(design?.name||'車両 '+(k+1));
   const count=Number.isFinite(h.count)?Math.floor(clamp(h.count,0,GROUND_LIMITS.maxCount)):0,o={name,dims,count};
-  const m=Number.isFinite(h.massT)?h.massT:design?.craft?.mass;if(Number.isFinite(m)&&m>=0)o.massT=Math.round(clamp(m,0,1e7)*1e6)/1e6;if(design)o.design=design;return o;}).filter(Boolean);
+  const m=Number.isFinite(h.massT)?h.massT:design?.craft?.mass;if(Number.isFinite(m)&&m>=0)o.massT=Math.round(m*1e6)/1e6/* no cap: an air row's design mass has none (physics review 2026-12-17) */;if(Number.isFinite(h.troops)&&h.troops>0)o.troops=Math.floor(clamp(h.troops,0,GROUND_LIMITS.maxCount))/* troops the vehicle carries (a converted catalogue vehicle's) */;if(design)o.design=design;return o;}).filter(Boolean);
 }
 // The rows the loading rules read: a unit's heavy equipment becomes vehicle rows of their own (id "<unit>~h<k>", unit = the unit's id).
 function expandGroundForces(rows){
  const out=[];for(const r of normalizeGroundForces(rows)){if(!r.heavy){out.push(r);continue;}const {heavy,...u}=r;out.push(u);
-  heavy.forEach((h,k)=>out.push({id:r.id+'~h'+(k+1),name:h.name,kind:'vehicle',dims:h.dims.slice(),size:vehicleStowSize(h.dims),count:h.count,unit:r.id,...(Number.isFinite(h.massT)?{massT:h.massT}:{}),...(h.design?{design:h.design}:{})}));}
+  heavy.forEach((h,k)=>out.push({id:r.id+'~h'+(k+1),name:h.name,kind:'vehicle',dims:h.dims.slice(),size:vehicleStowSize(h.dims),count:h.count,unit:r.id,...(Number.isFinite(h.massT)?{massT:h.massT}:{}),...(h.troops?{troops:h.troops}:{}),...(h.design?{design:h.design}:{})}));}
  return out;
 }
 function groundStatus(ship,S){
@@ -8305,6 +8305,7 @@ function normalizeAirWings(rows){
   const grouping={};for(const key of ['wingNo','groupNo'])if(Number.isFinite(r[key]))grouping[key]=clamp(Math.round(r[key]),1,99);
   if(typeof r.pilotOfficer==='boolean')grouping.pilotOfficer=r.pilotOfficer/* 2026-12-11 #112 §3 a row's pilots officers or ratings */;
   for(const key of ['shield','hyper'])if(typeof r[key]==='boolean')grouping[key]=r[key]/* 2026-12-17 #144 a scale row's shield / hyperdrive, for its squadrons' maintenance */;
+  if(!r.type&&!r.design){const l=cleanScaleLift(r.lift);if(l)grouping.lift=l;if(typeof r.role==='string'&&/^[a-z]{1,20}$/.test(r.role))grouping.role=r.role;if(typeof r.group==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(r.group))grouping.group=r.group;}/* 2026-12-17 #144 (physics review): a converted catalogue row keeps the troops and vehicles it lifts, its combat role and its squadron grouping */
   {const spec=cleanPlannedSpec(r.spec);if(spec)grouping.spec=spec;}/* 2026-12-16 #116 (user「想定搭載は作例が来たあと弄れるように汎用的に数値を入れられるように」): a row's own figures over its type's */
   const name=(typeof r.name==='string'?r.name:'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,AIR_WING_LIMITS.nameLength)||'航空隊 '+(i+1);
   // v19 A carried ship: a whole small design in the hangar, sized from its overall dimensions.
@@ -8454,7 +8455,8 @@ function cleanCarry(c){if(!c||typeof c!=='object')return null;const n=(v,hi)=>Nu
 const DESIGN_LIFT=new Map();
 function registerDesignLift(key,carry){const c=cleanCarry(carry);if(typeof key!=='string'||carry===undefined&&DESIGN_LIFT.has(key))return/* a record with no carry field (no blueprint to compute it) shares its key with one that has it (the key leaves carry out): keep that one's lift */;LIFT_CACHE.delete(key);if(c)DESIGN_LIFT.set(key,{troops:c.troops,size:c.size,box:c.box,seatSize:c.seatSize}/* cleanCarry keeps only a carry with its upright deck */);else DESIGN_LIFT.delete(key);}
 // A wing row's lift: its catalogue type's, or the carry its own design records.
-function rowLift(r){if(r?.kind==='ship')return null/* a carried ship does not land (REPULSORLIFT.shipsLand) */;return craftLift(r?.type)||(r?.design?.craft?.carry&&cleanCarry(r.design.craft.carry)?(({troops,size,box,seatSize})=>({troops,size,box,seatSize}))(cleanCarry(r.design.craft.carry)):null);}
+function cleanScaleLift(l){if(!l||typeof l!=='object')return null;const troops=Number.isFinite(l.troops)?Math.max(0,Math.floor(l.troops)):0,size=Number.isFinite(l.size)?Math.max(0,l.size):0,box=Array.isArray(l.box)&&l.box.length===3&&l.box.every(v=>Number.isFinite(v)&&v>0)?l.box.slice():null;return troops||size?{troops,size,box}:null;}
+function rowLift(r){if(r?.kind==='ship')return null/* a carried ship does not land (REPULSORLIFT.shipsLand) */;return craftLift(r?.type)||(!r?.design&&cleanScaleLift(r?.lift))||(r?.design?.craft?.carry&&cleanCarry(r.design.craft.carry)?(({troops,size,box,seatSize})=>({troops,size,box,seatSize}))(cleanCarry(r.design.craft.carry)):null);}
 // Sums of landing lift (2026-12-16 #95): troops, vehicle size, the holds' shapes, and the part designed landers share between troops and vehicles
 // (sharedTroops/sharedSize, one seat = seatSize). lf is a craftLift (size, box) or a stowLoad lift (vehicleSize, boxes), taken n times.
 function liftMerge(out,lf,n=1){
@@ -8474,7 +8476,7 @@ function craftLift(type){
 // A catalogue hold's box is the envelope of the vehicles it was built for (any order); a designed deck's box [a,b,height,1] takes a vehicle upright: its height (dims[2]) under the deck's, its floor sides over the deck's floor (#95, physics review).
 const boxFits=(d,box)=>!!box&&(box.length===4&&box[3]===1?d[2]<=box[2]+1e-6&&sortDims([d[0],d[1]]).every((v,i)=>v<=box[i]+1e-6):sortDims(d).every((v,i)=>v<=box[i]+1e-6));
 const COMBAT_ROLES=new Set(['fighter','interceptor','bomber','gunship']);
-const isCombatRow=r=>r.kind!=='ship'&&(!r.type||COMBAT_ROLES.has(CRAFT_TYPES[r.type]?.role));
+const isCombatRow=r=>r.kind!=='ship'&&(r.type?COMBAT_ROLES.has(CRAFT_TYPES[r.type]?.role):!r.role||COMBAT_ROLES.has(r.role))/* #144 a converted row keeps its role */;
 // Vehicles ride in the transports first (smallest hold that takes them), the rest in the hangars.
 function loadTransports(wings,vehicles){
  const holds=wings.filter(r=>r.embarked>0&&rowLift(r)?.size>0).map(r=>{const L=rowLift(r);return {row:r,box:L.box,left:L.size*r.embarked,deployable:r.deployable/r.embarked,loads:[]};}).sort((a,b)=>a.box.reduce((n,v)=>n*v,1)-b.box.reduce((n,v)=>n*v,1));
@@ -8494,7 +8496,7 @@ function stowLoad(bays,air,veh){
  // One sortie of the launchable transports: their troops, holds, and the troops of the vehicles loaded in them.
  const lift={troops:0,troopsInVehicles:0,vehicleSize:0,loadedSize:0,boxes:[],transports:[]};
  for(const r of wings){const L=rowLift(r);if(!L||!r.deployable)continue;if(L.seatSize>0){lift.sharedTroops=(lift.sharedTroops||0)+r.deployable*L.troops;lift.sharedSize=(lift.sharedSize||0)+r.deployable*L.size;lift.seatSize=L.seatSize;}/* 2026-12-16 #95 a designed lander's seats and hold are one deck: each sortie shares it between troops and vehicles (landTick) */lift.troops+=r.deployable*L.troops;lift.vehicleSize+=r.deployable*L.size;if(L.box&&!lift.boxes.some(b=>b.length===L.box.length&&b.every((x,i)=>x===L.box[i])))lift.boxes.push(L.box);lift.transports.push({id:r.id,type:r.type,name:r.name,n:r.deployable,troops:L.troops,size:L.size});}
- for(const h of holds){const f=h.deployable,deck=rowLift(h.row)?.seatSize>0/* a designed lander's deck: its seats already count the troops it lands (physics review round 4) */;for(const [id,n] of h.loads){const v=veh.find(x=>x.id===id),t=VEHICLE_TYPES[v?.type];lift.loadedSize+=n*f*(v?.size||0);if(t?.troops&&!deck)lift.troopsInVehicles+=Math.floor(n*f)*t.troops;}}
+ for(const h of holds){const f=h.deployable,deck=rowLift(h.row)?.seatSize>0/* a designed lander's deck: its seats already count the troops it lands (physics review round 4) */;for(const [id,n] of h.loads){const v=veh.find(x=>x.id===id),tt=VEHICLE_TYPES[v?.type]?.troops||v?.troops||0;lift.loadedSize+=n*f*(v?.size||0);if(tt&&!deck)lift.troopsInVehicles+=Math.floor(n*f)*tt;}}
  lift.troops+=lift.troopsInVehicles;lift.vehicleSize=Math.round(lift.vehicleSize*100)/100;lift.loadedSize=Math.round(lift.loadedSize*100)/100;
  lift.vehicles=lift.vehicleSize;lift.vehicleBox=lift.boxes.filter(b=>b.length===3).reduce((m,b)=>m?m.map((x,i)=>Math.max(x,b[i])):b.slice(),null);
  for(const v of vehicles)v.landable=lift.boxes.some(b=>boxFits(v.dims,b));
@@ -8603,8 +8605,8 @@ function plannedScaleRows(air,ground){
  const A=air.map(r=>{const t=CRAFT_TYPES[r.type];if(!t||r.design||r.kind==='ship')return r;
   const one=plannedSortie({...r,spec:undefined}),by={missile:0,bomb:0,torpedo:0};for(const [k,n] of one.ord)by[ordnanceClass(String(k))]+=n||0;
   const base={seats:t.crew,missiles:by.missile,bombs:by.bomb,torpedoes:by.torpedo};if(one.massT!=null)base.massT=one.massT;if(one.gasM3!=null)base.gasM3=one.gasM3;if(one.fuel){base.fuelM3=one.fuel.m3;base.fuelT=one.fuel.t;}
-  const d=airWingDrives(r),{type,size,...rest}=r;return {...rest,name:!r.name||/^航空隊 \d+$/.test(r.name)?t.name:r.name,dims:craftDims(type),size:stowSize(craftDims(type)),spec:cleanPlannedSpec({...base,...(r.spec||{})}),shield:d.shield,hyper:d.hyper,...(typeof r.pilotOfficer==='boolean'?{}:typeof t.pilotOfficer==='boolean'?{pilotOfficer:t.pilotOfficer}:{})};});
- const G=[];for(const r of ground){if(r.kind!=='vehicle'){G.push(r);continue;}G.push({id:r.id,name:r.name,kind:'troops',size:1,count:0,heavy:[{name:VEHICLE_TYPES[r.type]?.name||r.name,dims:groundDims(r),count:r.count}]});}
+  const d=airWingDrives(r),{type,size,...rest}=r,lift=craftLift(type);return {...rest,...(lift?{lift}:{}),...(t.role?{role:t.role}:{}),group:type,name:!r.name||/^航空隊 \d+$/.test(r.name)?t.name:r.name,dims:craftDims(type),size:stowSize(craftDims(type)),spec:cleanPlannedSpec({...base,...(r.spec||{})}),shield:d.shield,hyper:d.hyper,...(typeof r.pilotOfficer==='boolean'?{}:typeof t.pilotOfficer==='boolean'?{pilotOfficer:t.pilotOfficer}:{})};});
+ const G=[];for(const r of ground){if(r.kind!=='vehicle'){G.push(r);continue;}G.push({id:r.id,name:r.name,kind:'troops',size:1,count:0,heavy:[{name:VEHICLE_TYPES[r.type]?.name||r.name,dims:groundDims(r),count:r.count,...(VEHICLE_TYPES[r.type]?.troops?{troops:VEHICLE_TYPES[r.type].troops}:{})}]});}
  return {air:A,ground:normalizeGroundForces(G)};
 }
 // 2026-12-11 #112 §4 a design's planned load, as an ORBAT row's default (null when it has none).

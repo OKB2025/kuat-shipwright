@@ -45,3 +45,17 @@ test('the windows: zones on the left, decks and the planned load each in a full-
  assert.doesNotMatch(ui,/CRAFT_TYPES|PLANNED_PRESETS|VEHICLE_TYPES/,'no catalogue craft, presets or vehicle types to choose');
  assert.match(app,/C\.designCraftSnapshot\(asset\.design,asset\.stats,source\)/,'a saved design of the player\'s own is loaded as a snapshot');
 });
+
+// 2026-12-17 physics review (FAIL 1, 3, 4): the conversion keeps the checks of an old save as they were.
+test('converted rows keep a transport\'s lift, the combat role, one group per type and the troops a vehicle carries',()=>{
+ const s=C.newShip({L:900,W:300,H:150},'T');
+ s.plannedAir=[{id:'a',name:'X1',type:'xwing',count:6},{id:'b',name:'X2',type:'xwing',count:6},{id:'c',name:'S',type:'sentinel',count:4},{id:'d',name:'B',type:'barge',count:2}];
+ s.plannedGround=[{id:'t',kind:'troops',count:300},{id:'v',kind:'vehicle',type:'atat',count:2},{id:'w',kind:'vehicle',type:'speeder',count:12}];
+ const before=C.computeStats(s),back=C.deserialize(plain(C.serialize(s))),after=C.computeStats(back);
+ assert.ok(back.plannedAir.every(r=>!r.type),'converted');assert.equal(back.plannedAir.find(r=>r.id==='c').role,'lander');
+ const pick=S=>plain({lift:S.plannedAviation?.lift&&{troops:S.plannedAviation.lift.troops,inVeh:S.plannedAviation.lift.troopsInVehicles,veh:S.plannedAviation.lift.vehicleSize,loaded:S.plannedAviation.lift.loadedSize},combat:S.plannedAviation?.combatDeployable,maint:S.plannedAirWing?.maintenance,sq:S.plannedAirWing?.squadrons,aircrew:S.plannedAirWing?.aircrew});
+ assert.deepEqual(pick(after),pick(before),'the same lift, combat craft and air-wing headcount after the conversion');
+ assert.ok(pick(before).sq===1+1+1,'two X-wing rows of 6 are one squadron, as before (lift is 0 here: this bare ship has no hangar zones)');
+ // no cap on a heavy entry's mass: the same as an air row's design mass
+ const g=C.normalizeGroundForces([{kind:'troops',count:1,heavy:[{dims:[100,50,40],massT:3e7,count:1}]}]);assert.equal(g[0].heavy[0].massT,3e7);
+});
