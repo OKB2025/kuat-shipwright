@@ -45,7 +45,7 @@ test('a heat shortfall names the converter volume and its electrical input',()=>
  const S=C.computeStats(boxShip(.2)),e=S.heat.presets.reactor,K=C.HEAT.disPowerK.hdis,density=C.REACTOR_POWER_DENSITY*C.HEAT.disK.hdis;
  assert.ok(e.shortfallW>0);const capW=e.shortfallW/(1-K*(1+C.HEAT.waste.reactor));
  near(e.addConverterCapW,capW);near(e.addConverterM3,capW/density);near(e.addConverterW,capW*K);
- const w=S.warnings.find(w=>w.code==='heat'&&/不足/.test(w.text));assert.ok(w,'the inspection reports the shortfall');assert.match(w.text,/熱変換区画を約 .* m³ 追加/);assert.match(w.text,/消費電力/);/* 2026-12-16 #117: the converter is a zone kind again (user「区画の種類に戻す」), so the warning names the heat converter zone (was 熱エネルギー変換装置) */
+ const w=S.warnings.find(w=>w.code==='heat'&&/不足/.test(w.text));assert.ok(w,'the inspection reports the shortfall');assert.match(w.text,/(甲板の熱変換室を約 .* m³ 足す|熱エネルギー変換装置を約 .* m³ 追加)/)/* 2026-12-16 #135 expectation changed: no heat-converter zone any more; a ship on decks is told of the deck converter rooms, a craft without decks of the converter part */;assert.match(w.text,/消費電力/);/* 2026-12-16 #117: the converter is a zone kind again (user「区画の種類に戻す」), so the warning names the heat converter zone (was 熱エネルギー変換装置) */
  const big=C.converterShortfall(1e20,{supplyW:1e18,drawW:1e18-1});assert.ok(big.powerShortW>0,'the added converters can exceed the plant spare output');
 });
 

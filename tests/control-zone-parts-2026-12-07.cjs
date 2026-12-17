@@ -51,7 +51,8 @@ test('an overlap with a reactor is still refused',()=>{
 });
 
 test('in a crew, hangar or storage zone the zone keeps its room and the zone part loses that share, with no zone-held warning',()=>{
- for(const zone of ['crew','hangar','storage']){
+/* 2026-12-16 #135 expectation changed (user「何故乗員区画などが残ってるのか。区画整理が格納と貯蔵だけになってないのか」): crew is no zone kind any more (crew quarters are given out on the decks), so the zone that keeps its room is checked as hangar and storage only */
+ for(const zone of ['hangar','storage']){
   const bare=legacy([],zone),half=legacy([{k:'firecontrol',c:[150,40,0],d:10}],zone),whole=legacy([{k:'command',c:[220,40,-30],d:10}],zone);
   const H=C.computeStats(half),W=C.computeStats(whole),zoneVol=o=>C.zoneReport(o).zones.find(z=>z.kind===zone).volume;
   near(C.partVolume(half.parts[0]),500,30,zone+': half in the zone');near(C.partVolume(whole.parts[0]),0,1e-9,zone+': wholly in the zone');
@@ -94,6 +95,6 @@ test('giving way raises no command-room warning, and a part that gave everything
  for(const k of ['command','firecontrol']){const bare=placed(deck),B=C.computeStats(bare),s=placed(deck),r=C.solveInteriorPlacement(s,box(k),{mode:'direct'}),p={...r.part,id:s.nextId++};s.parts.push(p);const S=C.computeStats(s);
   assert.equal(S.warnings.filter(w=>w.code==='command-room').length,0,k+': no command-room warning');
   near(S.mass-B.mass,.5*1000*C.PARTS[k].dens,.01*1000*C.PARTS[k].dens,k+': the mass of the kept half');near(C.partVolume(s.parts[1]),C.partVolume(bare.parts[1]),1e-9,k+': the deck keeps its room');}
- const bare=legacy([],'crew'),B=C.computeStats(bare),whole=legacy([{k:'firecontrol',c:[220,40,-30],d:10}],'crew'),W=C.computeStats(whole);
+ /* 2026-12-16 #135 expectation changed: the crew zone kind is gone, so the zone that takes the whole part is a storage zone */const bare=legacy([],'storage'),B=C.computeStats(bare),whole=legacy([{k:'firecontrol',c:[220,40,-30],d:10}],'storage'),W=C.computeStats(whole);
  assert.equal(W.zonePartShares[1],0);assert.equal(W.fireControl,false,'directs nothing');assert.equal(W.fireControlVolume,0);near(W.mass,B.mass,1e-6,'adds no mass');
 });

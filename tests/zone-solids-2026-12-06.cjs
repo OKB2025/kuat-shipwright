@@ -20,19 +20,19 @@ const C=vm.runInContext('Core',cx),app=fs.readFileSync(path.join(root,'js/app.js
 // the cell solids and their enclosed-volume checks, the hollows parts took out of a zone (and their checks), the room a zone took back from held parts (keptVolume), and
 // the picture made in slices. What stays: the kinds, priority and held parts, the warnings, the see-through drawing, the skin and walls of the picture, structures, and the
 // hull copy the editor's picture is made from. Volumes of the picture (closed surfaces) are compared with the counted ones within the grid's coarseness.
-const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone solid fixture');s.parts=[{id:1,k:'gen',c:[200,40,0],d:20},{id:2,k:'fuel',c:[200,40,30],d:5}];s.nextId=3;s.zones={version:1,nextId:2,root:{id:1,kind:'crew'}};return s;};
+const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone solid fixture');s.parts=[{id:1,k:'gen',c:[200,40,0],d:20},{id:2,k:'fuel',c:[200,40,30],d:5}];s.nextId=3;s.zones={version:1,nextId:2,root:{id:1,kind:'hangar'}};return s;};/* 2026-12-16 #135 expectation changed (user「何故乗員区画などが残ってるのか。区画整理が格納と貯蔵だけになってないのか」): the crew zone kind is gone (crew quarters are on the decks, a saved crew zone reads empty); the fixture that used it as the drawn zone uses the hangar zone, which is drawn and has priority as the crew zone had */
 const mkE=()=>{const s=mk();delete s.zones;return s;};
 const near=(a,b,rel,m)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*rel+1e-6,`${m}: ${a} vs ${b}`);
 const vol=T=>{let V=0;for(let i=0;i<T.length;i+=9)V+=C.dot([T[i],T[i+1],T[i+2]],C.cross([T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]));return V/6;};
 
-test('an undivided crew design is one closed crew solid around the counted living space',()=>{
- const s=mk(),Z=C.zoneSolids(s),R=C.zoneReport(s);assert.equal(Z.length,1);assert.equal(Z[0].kind,'crew');assert.ok(Z[0].tris.length>0&&Z[0].tris.length%9===0);
+test('an undivided design is one closed solid around the counted space (a hangar since 2026-12-16 #135; a crew zone before)',()=>{
+ const s=mk(),Z=C.zoneSolids(s),R=C.zoneReport(s);assert.equal(Z.length,1);assert.equal(Z[0].kind,'hangar');assert.ok(Z[0].tris.length>0&&Z[0].tris.length%9===0);
  near(Z[0].volume,R.zones[0].volume,1e-12,'reported volume');const hv=vol(C.hullGeo(s).tris);near(vol(Z[0].tris),hv,.02,'the enclosed volume is the hull\'s');near(R.zones[0].volume,hv,.02,'and so is the counted one, within the grid at the skin');
 });
 
 test('each divided zone is its own closed solid; together they fill the same interior',()=>{
  const s=mk();const a=C.zoneSplit(s,1,0,120);assert.ok(a.ok);assert.ok(C.zoneSetKind(s,a.ids[0],'storage').ok);
- const Z=C.zoneSolids(s),R=C.zoneReport(s);assert.equal(Z.length,2);assert.equal(Z.map(z=>z.kind).sort().join(),'crew,storage');
+ const Z=C.zoneSolids(s),R=C.zoneReport(s);assert.equal(Z.length,2);assert.equal(Z.map(z=>z.kind).sort().join(),'hangar,storage');
  for(const z of Z){const v=R.zones.find(r=>r.id===z.id).volume;near(vol(z.tris),v,.02+C.zoneSpace(s).cell[0]*120*80/v,'zone '+z.id+' (within the grid at the skin and one slab of cells at the partition)');}
  near(Z.reduce((n,z)=>n+vol(z.tris),0),vol(Z.length?C.hullGeo(s).tris:[]),.02,'together the whole hull (the picture judges each plate at its middle)');
  const st=Z.find(z=>z.kind==='storage');let hi=-Infinity;for(let i=0;i<st.tris.length;i+=3)hi=Math.max(hi,st.tris[i]);near(hi,120,1e-6,'the storage solid ends at its partition');
@@ -60,7 +60,7 @@ test('a zone that is not an empty zone has priority: it keeps its space and the 
 
 test('what may stand in a zone that is not an empty zone: gun base rooms and the other rooms equipment makes, the zone\'s own kind (not living quarters since 2026-12-07)',()=>{
  const gen={id:3,k:'gen',c:[60,40,0],d:24};
- assert.equal(C.zoneYields(gen,'storage'),true);assert.equal(C.zoneYields(gen,'hangar'),true);assert.equal(C.zoneYields(gen,'crew'),true,'2026-12-07 the crew zone has priority (expectation changed: it took parts in)');assert.equal(C.zoneYields(gen,'empty'),false,'2026-12-06 the empty zone takes parts in');assert.equal(C.zoneYields(gen,'heat'),true,'2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again and the converter part leaves the list): the heat zone takes priority as crew, hangar and storage do');
+ assert.equal(C.zoneYields(gen,'storage'),true);assert.equal(C.zoneYields(gen,'hangar'),true);assert.equal(C.zoneYields(gen,'crew'),false,'2026-12-16 #135 expectation changed: crew is no zone kind any more (it reads as the empty zone); 2026-12-07 it had priority');assert.equal(C.zoneYields(gen,'empty'),false,'2026-12-06 the empty zone takes parts in');/* 2026-12-16 #117 had the heat zone take priority as crew, hangar and storage did (user「区画の種類に戻す」) */assert.equal(C.zoneYields(gen,'heat'),false,'2026-12-16 #135 expectation changed (user「区画を「甲板」単位で管理する（熱変換・乗員は甲板への自動割り当て…）」): heat conversion is given out on the decks, so heat is no zone kind and reads as the empty zone');
  assert.equal(C.zoneYields({id:-400007,k:'capacitor',turretRoom:true,c:[60,40,0],d:6},'storage'),false,'a gun base room may reach into a zone');
  assert.equal(C.zoneYields({id:-200007,k:'gun',c:[60,40,0],d:6},'hangar'),false,'a room generated for mounted equipment');
  assert.equal(C.zoneYields({id:4,k:'habitat',c:[60,40,0],d:6},'storage'),true,'2026-12-07 living quarters house nobody and give way as any part (expectation changed: they stayed living space)');
@@ -104,7 +104,7 @@ test('the see-through view draws every zone and every part see-through, the crew
 // 2026-12-06 user (of the picture)「何故区画がこんな段差になってるのか。普通に船体に合わせて」, then「外板をそのまま区画の外壁に使えばいい」: a zone's outer wall is the ship's own skin, its walls
 // toward other zones the ship's section on the partition.
 test('a zone takes the ship\'s own skin as its outer wall and the ship\'s section as its walls toward other zones',()=>{
- const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone skin fixture');s.parts=[];s.nextId=1;const a=C.zoneSplit(s,1,0,150);assert.ok(a.ok!==false);C.zoneSetKind(s,a.ids[0],'storage');C.zoneSetKind(s,a.ids[1],'crew');return s;};
+ const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone skin fixture');s.parts=[];s.nextId=1;const a=C.zoneSplit(s,1,0,150);assert.ok(a.ok!==false);C.zoneSetKind(s,a.ids[0],'storage');C.zoneSetKind(s,a.ids[1],'hangar');return s;};
  const s=mk(),fit=C.zoneSolidsShaped(s),hs=C.zoneSpace(s),R=C.zoneReport(s);assert.equal(fit.length,2);
  const inside=q=>C.insideOriginalEnvelope(s,q),tri=(z,i)=>[0,3,6].map(o=>[z.tris[i+o],z.tris[i+o+1],z.tris[i+o+2]]),normal=([a,b,c])=>{const n=C.cross(C.sub(b,a),C.sub(c,a)),l=C.len(n);return l>1e-9?C.mul(n,1/l):null;};
  for(const z of fit){assert.ok(z.fitted&&z.tris.length>0&&z.tris.length%9===0);assert.equal(z.volume,R.zones.find(r=>r.id===z.id).volume,'the figure is the counted one');const lo=z.kind==='storage'?-Infinity:150,hi=z.kind==='storage'?150:Infinity;let wall=0,skin=0,wallArea=0;
@@ -124,7 +124,7 @@ test('a zone takes the ship\'s own skin as its outer wall and the ship\'s sectio
 test('parts of every kind leave the picture as it is (no hollows)',()=>{
  /* 2026-12-11 #110 expectation changed: the picture took a hollow out of an empty zone for a part (cylinder, sphere, room, living quarters) and none out of a priority zone;
     now no zone is hollowed, so a part changes nothing in the picture */
- const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone body fixture');s.parts=[];s.nextId=1;const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');C.zoneSetKind(s,a.ids[1],'crew');return s;};
+ const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'ellipse',plan:'taper'},'Zone body fixture');s.parts=[];s.nextId=1;const a=C.zoneSplit(s,1,0,120);C.zoneSetKind(s,a.ids[0],'storage');C.zoneSetKind(s,a.ids[1],'hangar');return s;};
  const base=C.zoneSolidsShaped(mk()),mid=(C.zoneSpace(mk()).b[1]+C.zoneSpace(mk()).b[4])/2;
  for(const part of [{k:'hyper',d:14},{k:'gen',d:16},{k:'cargo',d:20,room:[30,16,20],corner:0,autoFit:false},{k:'habitat',d:16}])for(const x of [60,200]){
   const s=mk();s.parts.push({id:s.nextId++,c:[x,mid,0],...part});const got=C.zoneSolidsShaped(s);assert.equal(got.length,base.length);got.forEach((z,i)=>{assert.equal(z.volume,base[i].volume);assert.deepEqual([...z.tris],[...base[i].tris],part.k+' at '+x);});
@@ -137,7 +137,7 @@ test('the picture on structures: buried faces are left out, an assembled hull wo
    part skin and part buried in another body is drawn whole (the buried part lies inside that body). Before: every triangle's centre had the ship on exactly one side. Now: its centre or a point near one of its corners has. */
    const one=q=>inside(C.sub(q,C.mul(u,.08)))!==inside(C.add(q,C.mul(u,.08)));assert.ok(one(g)||T.some(q=>one(C.add(q,C.mul(C.sub(g,q),.25)))),'a plate with the ship on both sides or on neither everywhere: '+g.map(v=>v.toFixed(1)));if(one(g))assert.ok(inside(C.sub(g,C.mul(u,.08))),'wound outward');n++;}return n;};
  // an assembled hull: two boxes that overlap by 20 m, cut into two zones at x=120
- const mk=()=>{const s=C.newShip({L:240,W:160,H:160,assembly:true},'Zone skin on structures');s.parts=[];s.fits=[];C.placePart(s,'struct',[90,70,0],[100,60,60],{form:'box'},false);C.placePart(s,'struct',[160,70,0],[80,40,40],{form:'box'},false);const z=C.zoneSplit(s,1,0,120);/* 2026-12-11 #110: an empty zone is not drawn, so both halves are given kinds */C.zoneSetKind(s,z.ids[0],'storage');C.zoneSetKind(s,z.ids[1],'crew');return s;};
+ const mk=()=>{const s=C.newShip({L:240,W:160,H:160,assembly:true},'Zone skin on structures');s.parts=[];s.fits=[];C.placePart(s,'struct',[90,70,0],[100,60,60],{form:'box'},false);C.placePart(s,'struct',[160,70,0],[80,40,40],{form:'box'},false);const z=C.zoneSplit(s,1,0,120);/* 2026-12-11 #110: an empty zone is not drawn, so both halves are given kinds */C.zoneSetKind(s,z.ids[0],'storage');C.zoneSetKind(s,z.ids[1],'hangar');return s;};
  const s=mk(),marks=s.parts.map(p=>p._solidCutShip),fit=C.zoneSolidsShaped(s);assert.equal(fit.length,2);assert.ok(skinOk(s,fit)>20);
  s.parts.forEach((p,i)=>assert.equal(p._solidCutShip,marks[i],'the parts keep the ship they were solved for'));
  // the two boxes' whole surface is 2(100*60*2+60*60)+2(80*40*2+40*40)=47,200 m²; each buries a 40×40 end and the larger loses... the union's skin: less than the sum, more than the larger box alone

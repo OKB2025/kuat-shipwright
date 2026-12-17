@@ -83,7 +83,9 @@ test('officers have single rooms first, ratings two to a room, each shortfall re
  {const h=C.crewHousing(300,5,10);assert.equal(h.officersHoused,3);assert.equal(h.officerShort,2);assert.equal(h.ratingsHoused,0);assert.equal(h.ratingShort,10);assert.equal(h.capacity,3);}
  {const h=C.crewHousing(1000,2,3);assert.equal(h.officersHoused,2);assert.equal(h.ratingsHoused,3);assert.equal(h.ratingRooms,2);near(h.freeV,1000-185-142.5/* #117 was 1000-180-135 */,1e-9);}
  const {S}=ref(),h=S.crewHousing;assert.ok(h);assert.equal(h.officers,S.crewOfficers);assert.equal(h.officers+h.ratings,S.crew);assert.equal(S.crewAboard,h.aboard);
- const w=S.warnings.find(w=>w.code==='habitation');assert.ok(w&&w.text.includes('士官')&&w.text.includes('下士官兵'),'the shortfall names officers and ratings');
+ // 2026-12-16 #135 expectation changed: the Dreadnought's quarters are given out on its decks for its whole crew, so it has no shortfall to name any more
+ // (was: the habitation warning names officers and ratings). The wording of a deck shortfall is checked in crew-room-rule-2026-12-07.cjs.
+ assert.equal(h.aboard,S.crew,'everyone is housed on the decks');assert.equal(h.officerShort,0);assert.equal(h.ratingShort,0);assert.ok(!S.warnings.some(w=>w.code==='habitation'));
 });
 
 test('the officer ratios of the profiles',()=>{

@@ -8,7 +8,7 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}
 const near=(a,b,tol,msg)=>assert.ok(Math.abs(a-b)<=tol,`${msg||''} ${a} vs ${b}`);
 const box=(id,c,s,extra={})=>({id,k:'struct',form:'box',yaw:0,pitch:0,roll:0,c,s,...extra});
 const design=(parts,zones)=>{const s=C.newShip({L:1100,W:200,H:100,assembly:true},'Thin structure zones');s.parts=parts;s.fits=[];s.hatches=[];s.links=[];s.groups=[];s.nextId=Math.max(...parts.map(p=>p.id))+1;if(zones)s.zones=zones;return C.deserialize({...JSON.parse(C.publicJSON(s)),format:'starship-yard',v:3});};
-const whole={version:1,nextId:2,root:{id:1,kind:'crew'}},HULL=()=>box(1,[550,50,0],[1100,100,200])/* 1,100 long, 100 wide (z), 200 high (y −50…150) */,THIN=[30,20,4]/* 30 long, 20 wide, 4 high: 2,400 m³ */;
+const whole={version:1,nextId:2,root:{id:1,kind:'empty'}}/* 2026-12-16 #135 expectation changed: the crew zone kind is retired (a saved one loads as an empty zone, crew go to the decks); it was kind 'crew' */,HULL=()=>box(1,[550,50,0],[1100,100,200])/* 1,100 long, 100 wide (z), 200 high (y −50…150) */,THIN=[30,20,4]/* 30 long, 20 wide, 4 high: 2,400 m³ */;
 const pair=(c,fill,s=THIN)=>({plain:design([HULL(),box(2,c,s)],whole),filled:design([HULL(),box(2,c,s,{zoneFill:fill})],whole)});
 const zoneOf=(d,host)=>C.zoneReport(d).zones.find(z=>z.structure===host),rest=d=>C.zoneReport(d).zones.find(z=>z.structure==null);
 // Places where no cell's centre stands in the box (the cells are 8.46 × 8.33 × 8.33 m; on main each of these gave volume 0 and no room).
@@ -38,7 +38,7 @@ test('a structure that holds a cell\'s centre is measured as before, and an unfi
 
 test('a point of a thin structure\'s zone is that zone\'s',()=>{
  for(const name of ['inside the hull','standing on the top']){const c=PLACES[name],{filled}=pair(c,'storage'),at=C.zoneAt(filled,c);assert.ok(at,name);assert.equal(at.kind,'storage',name);assert.equal(at.id,50000000+2);
-  const beside=C.zoneAt(filled,[c[0]+40,Math.min(c[1],140),c[2]]);assert.equal(beside?.kind,'crew',name+': beside it the whole-ship zone');}
+  const beside=C.zoneAt(filled,[c[0]+40,Math.min(c[1],140),c[2]]);assert.equal(beside?.kind,'empty',name+': beside it the whole-ship zone');}
 });
 
 test('a later structure crossing a thin one decides inside itself',()=>{
@@ -88,7 +88,7 @@ test('a deck over a thin structure: the hangar zone loses the deck\'s room once,
  const make=fill=>design([HULL(),box(2,at,THIN,fill?{zoneFill:fill}:{}),deck()],hangar),sum=d=>C.zoneReport(d).zones.reduce((n,z)=>n+z.volume,0),base=make(null),V=rest(base).volume;
  near(V,22e6-28800,1,'the hangar zone less the deck\'s room');
  for(const fill of ['command','hangar','empty']){const d=make(fill),z=zoneOf(d,2);assert.equal(z.thin,true);/* 2026-12-11 #110 expectation changed for the empty zone only (user「空き区画は空いてる区画なので差し引く必要はないのでは？」): the empty zone is all its room, the deck working in it; the command zone gives the deck its room as before (user 2026-12-11「これまでどおり差し引く」), and a deck's room is no hangar zone's */if(fill==='empty')near(z.volume,2400,1e-6*2400,'empty: the deck works and the empty zone keeps its room');else assert.equal(z.volume,0,fill+': the deck does not give way, the thin zone counts nothing');near(rest(d).volume,V,fill==='empty'?.05*2400/* 2026-12-11 #110: the empty thin zone now counts its room under the working deck, so its fine samples and the hangar's grid cells both measure that room and differ by a few percent of it (82 m³ of 2,400) */:1e-6*V,fill+': the deck\'s room is still off the hangar zone (was left in)');assert.ok(!C.zoneIntruders(d).has(3),fill+': the deck works');}
- for(const fill of ['storage','crew']){const d=make(fill),z=zoneOf(d,2);near(z.volume,2400,1e-6*2400,fill);assert.equal(C.zoneIntruders(d).get(3),z.id,fill+': the deck gives way and is out of use');
+ for(const fill of ['storage']/* 2026-12-16 #135: was ['storage','crew'], the crew zone kind is retired */){const d=make(fill),z=zoneOf(d,2);near(z.volume,2400,1e-6*2400,fill);assert.equal(C.zoneIntruders(d).get(3),z.id,fill+': the deck gives way and is out of use');
   near(rest(d).volume,V,.05*2400,fill+': the hangar zone loses that room once (the two samplings differ by a few percent of the overlap)');assert.ok(sum(d)<=22e6,fill+': no more than the hull holds');}
 });
 
@@ -97,11 +97,11 @@ test('a deck over a thin structure: the hangar zone loses the deck\'s room once,
 test('a thin structure inside a part that keeps its room takes nothing more off the zone around it',()=>{
  const mk=fill=>design([HULL(),box(5,[553,60,2],[120,60,90],{zoneFill:'command'}),box(6,[553,60,2],THIN,fill?{zoneFill:fill}:{}),{id:3,k:'command',c:[553,60,2],room:[60,30,40]},{id:4,k:'fuel',c:[140,50,0],d:10}]),ref=mk(null);
  const cmd=d=>zoneOf(d,5);assert.equal(cmd(ref).kind,'command');assert.ok(cmd(ref).volume<cmd(ref).gridVolume,'the command part keeps room in the command zone (the case of this test)');
- for(const fill of ['empty','crew']){const d=mk(fill),z=zoneOf(d,6);assert.ok(z?.thin,fill);near(z.volume,2400,1e-6*2400,fill+': the thin zone holds its room');near(z.gridVolume,0,1e-6,fill+': none of it was counted by the command zone (the part keeps it)');
+ for(const fill of ['empty','storage']/* 2026-12-16 #135: the priority zone was 'crew' (retired); storage is the priority zone that takes a part's room now */){const d=mk(fill),z=zoneOf(d,6);assert.ok(z?.thin,fill);near(z.volume,2400,1e-6*2400,fill+': the thin zone holds its room');near(z.gridVolume,0,1e-6,fill+': none of it was counted by the command zone (the part keeps it)');
   near(cmd(d).volume,cmd(ref).volume,1e-6*cmd(ref).volume,fill+': the command zone keeps what it had');
   /* the thin zone counts its room where the part gives way to it (physics re-review 2026-12-11): a crew zone takes it from the command part (its share as on main, 0.965), an empty zone takes nothing from it */
   const p=d.parts.find(p=>p.id===3),at=C.zoneMeasure(d).countedAt([553,60,2.5]);assert.equal(at?.id,50000000+6,fill+': the point is the thin zone\'s');
-  if(fill==='crew')assert.ok(C.zonePartShare(d,p)<1,'the command part gives up the crew zone\'s room: '+C.zonePartShare(d,p));else assert.equal(C.zonePartShare(d,p),1,'an empty zone takes nothing from the part');}
+  if(fill==='storage')assert.ok(C.zonePartShare(d,p)<1,'the command part gives up the storage zone\'s room: '+C.zonePartShare(d,p));else assert.equal(C.zonePartShare(d,p),1,'an empty zone takes nothing from the part');}
  // a point of the command structure the part keeps (outside the thin box) is counted by no zone
  assert.equal(C.zoneMeasure(ref).countedAt([553,60,15]),null);
 });

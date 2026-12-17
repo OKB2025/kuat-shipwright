@@ -4,12 +4,12 @@
  "ships": {
   "dreadnaught": {
    "combat": {
-    "sha256": "d94627b0da5a6261cdaa7af35d7277c5051f258c59bc1a60b3ad05641012eafd"
+    "sha256": "0c601ef442ec5bbe1636d7440524303e2552776c04acc040f7fef12c8f351899"
    },
    "design": {
-    "sha256": "4a149e820e3411ffff7ed02a7101e6450f5179f8aa34b25d2e818cee90fa0e12",
-    "jsonSha256": "7968a2e29430bfcf347279f465c275d52b0009bc6d9a8b1d91227dd6b6819124",
-    "blueprintSha256": "9c8c3af4b910e63b36e8e498ded22b027d77263444350714bb7adeedbd33a733"
+    "sha256": "44da4397a95e6c8b5b158dfbdcd9d457e26ea25bdf7a8afa1dd718525fedea9f",
+    "jsonSha256": "aba9ba09d799a78cada9add7b43c49ca52364af287b1d283139e053c0b65475d",
+    "blueprintSha256": "56b3e064c737b234274085797b16d0607c6276ce472e16bcf237bcce91b395f5"
    }
   }
  }
