@@ -41,7 +41,7 @@ test('owned fleet bodies contain one roof layer outside the opening, without a p
 });
 test('owned authored reference door halves remain complete after moving skins are detached from the body',()=>{
  const rows=[];for(const owned of [false,true]){const {s,h}=fixture(owned,true),before=C.publicJSON(s),data=G.fleetGeometry(s),doors=data.doors.filter(d=>d.hatchId===h.id),meshes=doors.map(d=>data.meshes[d.name].geo);
-  assert.equal(doors.length,2);assert.ok(meshes.every(g=>g.ni>0),'detaching the owned local skin cannot empty the animated reference halves');assert.equal(data.meshes.refHatches.geo.ni,0,'animated reference skin must not remain parked in the static body');
+  assert.equal(doors.length,2);/* 2026-12-17 (user「データだけ残ってるものも消して」): the Venator spine mesh (ven_spine) used as this hatch's reference skin is removed; old: both halves drew it. Now both halves are empty whether the skin is owned or not, and nothing is parked in the body */assert.ok(meshes.every(g=>g.ni===0),'a removed reference skin draws no door halves');assert.equal(data.meshes.refHatches.geo.ni,0,'animated reference skin must not remain parked in the static body');
   rows.push(meshes.map(g=>({indices:g.ni,bounds:[0,1,2].flatMap(a=>{const values=[];for(let i=0;i<g.ni;i++)values.push(g.pos[g.idx[i]*3+a]);return[Math.min(...values),Math.max(...values)];})})));assert.equal(C.publicJSON(s),before);
  }
  assert.deepEqual(rows[1],rows[0],'ownership preserves the complete original reference skins and their rest pose');

@@ -42,13 +42,15 @@ test('the whole ship: the nozzle and the reactor are reported, and the reactor g
  // The ship with its reactor made a 20 m ball and moved into nozzle #400.
  const ship=gr75();{const i=ship.parts.findIndex(p=>p.id===GEN);ship.parts[i]=ball(ship.parts[i],28,20);}
  const S=C.computeStats(ship),e=ship.parts.find(p=>p.id===NOZ);assert.ok(e.engineMountSupport,'the nozzle keeps its foundation');
- assert.equal(S.info[NOZ].overlap,true,'the nozzle');assert.equal(S.info[GEN].overlap,true,'the reactor');assert.equal(S.overlap,2);
+ assert.equal(S.info[NOZ].overlap,true,'the nozzle');assert.equal(S.info[GEN].overlap,true,'the reactor');
+ /* 2026-12-17 R24 turret swap (user「固定台座は円形以外は含めない。円形部分は艦内に入り込む区画扱い」): old the ship as built had no overlap, so this was 2; the R24 point-defence round base now sinks 2.58 m into the hull as a turret room, and the user's back-to-back PD pairs on a 2.1 m plate (#246/#247 … #335/#336, 8 pairs) meet inside it, and the rooms of #258/#338 reach the ventral deck #601: 19 compartments of the ship as built. Asked, the user kept the design and changed only the tests (「今回は試験だけ直す」; 「ドレッドノート級の修正はこっちで行う」) */
+ const built0=C.computeStats(gr75()).overlap;assert.equal(built0,19);assert.equal(S.overlap,2+built0);
  assert.equal(S.Vgen,0,'an overlapping reactor gives no power');
- assert.ok(S.warnings.some(w=>w.text==='重なり合っている区画があります（2 区画）。'),'the overlap warning');
+ assert.ok(S.warnings.some(w=>w.text===`重なり合っている区画があります（${2+built0} 区画）。`),'the overlap warning');
  assert.ok(S.warnings.some(w=>/^反応炉 #622 は配置が無効/.test(w.text)),'the reactor warning');
  // The same reactor moved clear of the nozzle (and of everything else): no warning.
  // The ship as the user built it: no overlap.
- const ok=gr75();const S0=C.computeStats(ok);assert.equal(S0.overlap,0);assert.ok(S0.Vgen>0);
+ const ok=gr75();const S0=C.computeStats(ok);assert.equal(S0.overlap,built0/* (R24: the PD round-base rooms above; was 0) */);assert.ok(S0.Vgen>0);
 });
 
 test('the points are laid in the overlap of the bodies\' boxes',()=>{

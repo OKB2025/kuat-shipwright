@@ -74,7 +74,10 @@ test('a single round: the first hit disables it, the second destroys it',()=>{
 });
 test('the output is shared: eight single rounds close in are given about as many hits in all as one packet of eight loses rounds',()=>{
  const packet=sum(pdTick([{n:8,...close(1000)}],{seeds:24})),single=sum(pdTick(Array.from({length:8},(_,k)=>({n:1,...close(1000+k*10)})),{seeds:24}));
- assert.ok(packet>0);assert.ok(Math.abs(single/packet-1)<.2,`single ${single} expected hits vs packet ${packet} rounds`);
+ assert.ok(packet>0);
+ /* 2026-12-17 R24 turret swap (user「1MTの軽ターボレーザーという扱いにして」「撃ち方は通常の砲の式の通り、それで持って自動戦闘を行う」): old the point defence (0.3 s cycle) downed about 1.8 of a packet of eight in a tick, so the packet's losses measured its output; now it fires by the ordinary gun rule every few µs (about 1.4e5 expected hits on one round in a 0.25 s tick), so the packet is destroyed outright (8 of 8 every seed) and no longer measures the output. The sharing is then checked against one round alone: eight singles share what one round alone is given (measured 133,054 vs 142,752) */
+ if(packet===8*24){const alone=sum(pdTick([{n:1,...close(1000)}],{seeds:24}));assert.ok(Math.abs(single/alone-1)<.2,`single ${single} expected hits in all vs one round alone ${alone}`);return;}
+ assert.ok(Math.abs(single/packet-1)<.2,`single ${single} expected hits vs packet ${packet} rounds`);
 });
 test('in the strategic battle a disabled round flies straight on: off its target\'s line it misses, on it it still strikes',()=>{
  const strike=(pos,vel)=>{const w=R.createWorld({region:'kuat',seed:3,sensors:false,designs:[{key:'own',name:'Own',p:copy(pdShip),info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:copy(pdShip),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});

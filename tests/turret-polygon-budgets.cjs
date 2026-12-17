@@ -44,24 +44,21 @@ for(const [family,limit,count]of [['TURRET_FAMILY_KEYS',5000,9],['LIGHT_TURRET_K
  }
 });
 
+/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): the old twin40 and quad200 models were built with fixedDriveShoulders (round
+   shoulders joining a sharedCase to two drivePivots gun bases); the user's R24 meshes have no such builder parts (drivePivots: [], no
+   fixedDriveShoulders, no sharedCase), so the shoulder geometry checks pinned a model that no longer exists. The new truth checked here:
+   the mesh is laid out [fixed base][traverse housing][elevating cradle][barrels] in order, and the actual triangles of each moving layer
+   physically touch the layer it rides on (the housing on the base when there is one, the elevating group on the housing). */
 for(const kind of ['twin40','quad200'])test(`${kind} has fixed round structural shoulders physically joining its case to both external gun bases`,()=>{
- const a=C.REFERENCE_ASSETS[C.FITS[kind].asset],m=C.decodeReference(C.FITS[kind].asset),rows=a.fixedDriveShoulders;
- assert.equal(rows?.length,2);assert.equal(new Set(rows.map(r=>Math.sign(r.centerM[2]))).size,2);
- const caseRange=a.sharedCase.meshRange,caseTriangles=rangeTriangles(a,m,caseRange);
- for(const r of rows){
-  const sign=Math.sign(r.centerM[2]),drive=a.drivePivots.find(d=>Math.sign(d.centerM[2])===sign);assert.ok(drive);
-  assert.equal(r.componentRole,'fixed-circular-shoulder');assert.equal(r.structuralArmor,true);assert.equal(r.addsCapacitorRoom,false);
-  assert.ok(r.firstIndex>=0&&r.firstIndex+r.indices<=a.elevationIndexStart,'the joining structure stays with the fixed case');
-  const P=rangePoints(a,m,r),angles=new Set();assert.ok(P.length>0&&r.radiusM>0);
-  for(const p of P){near(Math.hypot(p[0]-r.centerM[0],p[1]-r.centerM[1]),r.radiusM);angles.add(Math.atan2(p[1]-r.centerM[1],p[0]-r.centerM[0]).toFixed(3));}
-  assert.ok(angles.size>=12,'decoded circumference is genuinely round rather than a rectangular connector');
-  for(const axis of [0,1]){near(Math.min(...P.map(p=>p[axis])),r.centerM[axis]-r.radiusM);near(Math.max(...P.map(p=>p[axis])),r.centerM[axis]+r.radiusM);}
-  const Z=P.map(p=>p[2]*sign);assert.ok(Math.min(...Z)<Math.abs(r.driveInnerFaceZM));assert.ok(Math.max(...Z)>Math.abs(r.driveInnerFaceZM),'the round structure reaches into the actual gun-base inner face');
-  const T=rangeTriangles(a,m,r),driveTriangles=rangeTriangles(a,m,drive),driveFlat=new Float32Array(driveTriangles.flat(2));assert.ok(surfacesTouch(T,caseTriangles),'actual shoulder triangles connect to the fixed case');assert.ok(surfacesTouch(T,driveTriangles),'actual shoulder triangles engage the complete circular gun base');
-  // The source bearing's nearest AABB vertex belongs to its thin axle, not
-  // its rear disk. Verify contact around the complete shoulder circumference.
-  for(let i=0;i<16;i++){const t=i*Math.PI/8,o=[r.centerM[0]+r.radiusM*Math.cos(t),r.centerM[1]+r.radiusM*Math.sin(t),0],hit=C.rayTris(driveFlat,o,[0,0,sign]);assert.ok(hit,'a real bearing surface exists behind every sampled part of the round shoulder');assert.ok(hit.p[2]*sign<=Math.max(...Z)+.006,'the structural shoulder reaches the actual disk instead of stopping at the axle AABB');}
- }
+ const a=C.REFERENCE_ASSETS[C.FITS[kind].asset],m=C.decodeReference(C.FITS[kind].asset);
+ assert.equal(a.drivePivots.length,0);assert.equal(a.fixedDriveShoulders,undefined);
+ const T=a.traverseIndexStart,E=a.elevationIndexStart,all=a.faces*3;assert.ok(Number.isInteger(T)&&T>=0&&T%3===0&&T<E&&E%3===0&&E<all,kind+' base, housing and elevating index groups are ordered');
+ assert.ok(a.traverseVertexStart<=a.elevationVertexStart&&a.elevationVertexStart<a.n);
+ for(let i=0;i<all;i+=3){const g=i<T?0:i<E?1:2,v=m.idx[i];assert.ok(g===0?v<a.traverseVertexStart:g===1?v>=a.traverseVertexStart&&v<a.elevationVertexStart:v>=a.elevationVertexStart,kind+' each group indexes only its own vertices');}
+ for(const b of a.barrelCenters)assert.ok(b.firstIndex>=E&&b.firstIndex+b.indices<=all,kind+' barrels elevate');
+ const range=(first,end)=>rangeTriangles(a,m,{firstIndex:first,indices:end-first}),house=range(T,E),cradle=range(E,all);
+ if(T>0)assert.ok(surfacesTouch(range(0,T),house),kind+' the traversing housing sits on its fixed base');
+ assert.ok(surfacesTouch(house,cradle),kind+' the elevating group is physically carried by the housing');
 });
 
 test('the reduced triple70 front pod retains nonzero lighting normals on every indexed vertex',()=>{

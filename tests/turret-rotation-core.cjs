@@ -9,7 +9,7 @@ function fitting(k='ltl',extra={}){return {id:1,k,p:[100,30,25],a:2,ped:2,base:0
 test('all procedural and model turret families share heading eligibility without changing fixed weapons or casemates',()=>{
  const procedural=['pd','ltl','mtl','htl','stl','utl','ion','ionL','triple40','quad200','xx9','nk7','cturret'];
  for(const k of procedural)assert.equal(C.fitCanRotate(k),true,k);
- for(const k of Object.keys(C.FITS)){const d=C.FITS[k];if(d.asset&&!d.casemate&&!d.wallOnly&&!d.fixed)assert.equal(C.fitCanRotate({k}),true,k);if(d.casemate||d.wallOnly||d.fixed)assert.equal(C.fitCanRotate({k}),false,k);}
+ for(const k of Object.keys(C.FITS)){const d=C.FITS[k];if(d.asset&&!d.casemate&&!d.wallOnly&&!d.fixed)assert.equal(C.fitCanRotate({k}),true,k);if(d.casemate||d.wallOnly||d.fixed)assert.equal(C.fitCanRotate({k}),!!d.assetLauncher/* 2026-12-17 (user「JSONに入ってる装備は全て実装して」): old every fixed weapon refused a placement heading; the R24 launchers 57/58 are fixed (they do not aim) but are turned on their mount (assetYaw) so that 57 faces off the deck edge */,k);}
  for(const k of ['casemateMid','casemateLight','casemateIon','casemateIonL'])assert.equal(C.fitCanRotate(k),true,k+' now resolves to a spherical turret');
  assert.equal(C.fitCanRotate('quad70Side'),false,'placement heading must not turn the fixed side-only carrier; its authored gun traverse remains independent');
  for(const k of ['claser','claserH','cion','ctorp','cmsl','cbomb','cpylon','msl','itl','trc','brS','unknown'])assert.equal(C.fitCanRotate(k),false,k);

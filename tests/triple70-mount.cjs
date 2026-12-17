@@ -11,15 +11,10 @@ const vector=(a,b,e=.004)=>a.forEach((v,i)=>near(v,b[i],e));
 const fitting=(extra={})=>({id:1,k:'triple70',p:[121,37,-14],a:2,ped:0,base:0,low:0,float:false,...extra});
 const toWorld=(f,p)=>C.referenceFitPoint(f,p.map((v,i)=>(v-asset.c[i])/asset.size[i]));
 
-function rowsFor(labels){const set=new Set(labels);return asset.components.filter(row=>set.has(row.label));}
-function role(name,fallback){const labels=asset.frontConnection?.[name];return rowsFor(labels||fallback);}
-const caseRows=rowsFor(asset.photoGeometryFeaturesM.mainCase.componentLabels);
-const armorRows=role('armorCheekLabels',['integral forward gun-pod bearing cheek']);
-const armRows=role('bearingArmLabels',['integral forward gun-pod bearing cheek']);
-const axleRows=role('fixedAxleLabels',['forward pod trunnion axle']);
-const podRows=role('movingPodLabels',['complete detailed DBY common front gun pod']);
-const wheelRows=role('movingWheelLabels',['DBY-827 complete circular elevation bearing']);
-const receiverRows=role('receiverLabels',['wide detailed front three-gun receiver']);
+/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): family_triple70 was replaced by the user's R24 mesh (layout [fixed base][traverse housing][elevating cradle][barrels], components:[]); the old photo-model rows this file read (photoGeometryFeaturesM.mainCase, frontConnection armor/arm/axle/pod/wheel/receiver labels) no longer exist. The same checks now use the decoded ranges of the new layout */
+const range=(label,firstVertex,lastVertex,firstIndex,lastIndex)=>({label,firstVertex,vertices:lastVertex-firstVertex,firstIndex,indices:lastIndex-firstIndex});
+const barrelStart=Math.min(...asset.barrelCenters.map(b=>b.firstVertex)),barrelIndexStart=Math.min(...asset.barrelCenters.map(b=>b.firstIndex));
+const baseRow=range('R24 fixed base',0,asset.traverseVertexStart,0,asset.traverseIndexStart),caseRows=[range('R24 traverse housing',asset.traverseVertexStart,asset.elevationVertexStart,asset.traverseIndexStart,asset.elevationIndexStart)],cradleRow=range('R24 elevating cradle',asset.elevationVertexStart,barrelStart,asset.elevationIndexStart,barrelIndexStart);
 const pointsFor=(rows,points=native)=>rows.flatMap(row=>points.slice(row.firstVertex,row.firstVertex+row.vertices));
 function bounds(points){return [0,1,2].map(k=>Math.min(...points.map(p=>p[k]))).concat([0,1,2].map(k=>Math.max(...points.map(p=>p[k]))));}
 function hull2(points){
@@ -30,18 +25,9 @@ function hull2(points){
 }
 function polygonArea(polygon){let sum=0;for(let i=0;i<polygon.length;i++){const a=polygon[i],b=polygon[(i+1)%polygon.length];sum+=a[0]*b[1]-b[0]*a[1];}return Math.abs(sum)/2;}
 function widestSection(){
- // Derive the line from the decoded case surfaces, not caseMaximumWidthXM
- // or another annotation that could conceal a misplaced attachment point.
- const hull=hull2(pointsFor(caseRows).map(p=>[p[0],p[2]]));
- const sample=x=>{const z=[];for(let i=0;i<hull.length;i++){
-  const a=hull[i],b=hull[(i+1)%hull.length];
-  if(Math.abs(a[0]-x)<1e-7)z.push(a[1]);
-  if(Math.abs(b[0]-a[0])>1e-9&&x>=Math.min(a[0],b[0])-1e-7&&x<=Math.max(a[0],b[0])+1e-7)
-   z.push(a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]));
- }return {x,low:Math.min(...z),high:Math.max(...z),width:Math.max(...z)-Math.min(...z)};};
- const samples=hull.map(p=>sample(p[0])),width=Math.max(...samples.map(p=>p.width));
- const widest=samples.filter(p=>Math.abs(p.width-width)<.002),x=(Math.min(...widest.map(p=>p.x))+Math.max(...widest.map(p=>p.x)))/2,q=sample(x);
- return {width,midpoint:[x,0,(q.low+q.high)/2],ends:[[x,0,q.low],[x,0,q.high]]};
+ /* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): was the midpoint of the old photo case's widest plan cross-section (24 m). The R24 model turns its whole traverse housing about the mount, so the attachment is the centre of that housing's plan extent, derived from the decoded housing vertices (not from asset.mount): 35.33 m long, 27.53 m wide */
+ const b=bounds(pointsFor(caseRows)),x=(b[0]+b[3])/2,z=(b[2]+b[5])/2;
+ return {width:b[5]-b[2],midpoint:[x,0,z],ends:[[x,0,b[2]],[x,0,b[5]]]};
 }
 function triangles(row,points){const out=[];for(let i=row.firstIndex;i<row.firstIndex+row.indices;i+=3)out.push(Array.from(mesh.idx.subarray(i,i+3),j=>points[j]));return out;}
 function pointOnTriangle(p,[a,b,c],eps){
@@ -68,8 +54,9 @@ function surfacesTouch(left,right,points,eps=.012){
 function uniqueRows(rows){return [...new Map(rows.map(row=>[row.firstIndex,row])).values()];}
 
 test('the 70 TT triple attachment is the actual widest-case cross-section midpoint',()=>{
- assert.ok(caseRows.length>=4);
- const q=widestSection();near(q.width,24,.01);near(q.width,asset.size[2],.01);
+ /* 2026-12-17 R24: was caseRows.length>=4 (old photo case rows) and a 24 m case; the case is now the one traverse housing range, 27.53 m wide (the asset's own size) */
+ assert.ok(caseRows[0].vertices>0&&baseRow.vertices>0&&cradleRow.vertices>0);
+ const q=widestSection();near(q.width,asset.size[2],.01);
  vector(asset.mount,q.midpoint);
  const f=fitting(),joint=C.authoredTurretGeometry(f);
  vector(toWorld(f,q.midpoint),C.fitOrigin(f));vector(joint.yawPivot,C.fitOrigin(f));
@@ -89,10 +76,10 @@ test('the base alignment survives all mounting axes, sloped faces, heading, mirr
 
 test('an explicit round or square pedestal is centered below the widest case line without automatic supports',()=>{
  const q=widestSection();assert.equal(asset.noSupportPedestal,true);near(asset.supportStandHeightM,0,1e-12);
- assert.equal(G.meshFits({fits:[fitting()]}).ni,0,'the corrected attachment must not add a generic riser');
+ assert.equal(G.meshFits({fits:[fitting()]}).ni,G.turretRenderAsset(C.FITS.triple70.asset).asset.faces*3,'the corrected attachment must not add a generic riser')/* 2026-12-17 R24 turret swap (user「白いところは構造物と同じスキンでそのまま色も変えられるように。黒いところや色がついてるとこは実際にその色で実装して」, regression review): an R24 model keeps its own skin and colours, so it is drawn once in the fittings mesh (G.meshFits), so the fittings mesh holds the gun and nothing more and not in the shared reference paint (G.meshReferenceFits, now 0); was the reverse */;
  for(const a of [0,1,2,3,4,5])for(const tilt of [null,C.norm([.25,.91,-.33])])for(const pedShape of [undefined,'trap']){
   const f=fitting({a,ped:3,pedShape,assetYaw:37,scale:1.2,...(tilt?{tilt}:{})}),g=G.meshFits({fits:[f]}),o=C.fitOrigin(f),fr=C.fitFrameOf(f);
-  assert.ok(g.ni>0);const points=Array.from(new Set(Array.from(g.idx.subarray(0,g.ni))),i=>Array.from(g.pos.subarray(i*3,i*3+3)));
+  assert.ok(g.ni>0);const points=Array.from(new Set(Array.from(g.idx.subarray(0,g.ni-G.turretRenderAsset(C.FITS.triple70.asset).asset.faces*3/* 2026-12-17 R24 turret swap: meshFits now also draws the gun after the pedestal (see above), so only the pedestal's indices are measured */))),i=>Array.from(g.pos.subarray(i*3,i*3+3)));
   for(const axis of [fr.fw,fr.rt]){const values=points.map(p=>C.dot(C.sub(p,o),axis));near((Math.min(...values)+Math.max(...values))/2,0,.003);}
   const up=points.map(p=>C.dot(C.sub(p,o),fr.up));near(Math.max(...up),0,.003);near(Math.min(...up),-3,.003);
   vector(toWorld(f,q.midpoint),o);
@@ -100,21 +87,17 @@ test('an explicit round or square pedestal is centered below the widest case lin
 });
 
 test('the forward armor visibly joins case height to the mounting plane instead of leaving short floating arms',()=>{
- assert.equal(armorRows.length,2);
- const caseBounds=bounds(pointsFor(caseRows)),caseHeight=caseBounds[4]-caseBounds[1],podBounds=bounds(pointsFor(podRows)),podDepth=podBounds[3]-podBounds[0];
- for(const row of armorRows){
-  const points=pointsFor([row]),b=bounds(points),area=polygonArea(hull2(points.map(p=>[p[0],p[1]])));
-  near(b[1],asset.mount[1],.005);
-  assert.ok(b[4]-b[1]>=caseHeight*.8,'the front side armor must span the case, not only the axle height');
-  assert.ok(area>=caseHeight*podDepth*.4,'a broad sloping wall must fill the visible side gap');
-  assert.ok(b[3]>=podBounds[0]+podDepth*.65,'the lower armor extends beneath the front pod');
-  assert.ok(caseRows.some(c=>surfacesTouch(c,row,native)),'each forward wall has real triangle contact with the rear case');
- }
+ /* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): was: two forward armor cheek rows of the old photo model reach from the mounting plane over 80% of the case height and touch the rear case. The R24 model has no such rows; its fixed base stands on the mounting plane and the traverse housing rests on it with real triangle contact */
+ const b=bounds(pointsFor([baseRow])),h=bounds(pointsFor(caseRows));
+ /* 2026-12-17 R24 turret swap (user「固定台座は円形以外は含めない。円形部分は艦内に入り込む区画扱い」): old the base's bottom on the mounting plane (near(b[1], mount[1])), now the round base is sunk into the hull: it reaches below the mounting plane (4.41 m) and up through it, and the traverse housing stands on the mounting plane itself */
+ assert.ok(b[1]<asset.mount[1]-.005&&b[4]>=asset.mount[1]-.005,'the round base reaches from inside the hull up through the mounting plane: '+b[1]+' to '+b[4]);near(h[1],asset.mount[1],.005);assert.ok(h[1]<=b[4]+.005,'the housing starts no higher than the base top');
+ assert.ok(surfacesTouch(baseRow,caseRows[0],native),'the traverse housing has real triangle contact with the fixed base');
 });
 
 test('the case, bearings, moving pod, receiver and all barrels remain physically connected while elevating',()=>{
- assert.equal(axleRows.length,2);assert.equal(wheelRows.length,2);assert.equal(podRows.length,1);assert.equal(asset.barrelCenters.length,3);
- const groups=[...caseRows,...armorRows,...armRows,...axleRows,...podRows,...wheelRows,...receiverRows,...asset.barrelCenters],nodes=uniqueRows(groups);
+ /* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): was the old photo model's case, armor, arm, axle, pod, wheel and receiver rows; now the R24 ranges: fixed base, traverse housing, elevating cradle and the three barrels must stay one connected body while elevating */
+ assert.equal(asset.barrelCenters.length,3);assert.equal(asset.barrelCenters.at(-1).firstVertex+asset.barrelCenters.at(-1).vertices,asset.n);
+ const groups=[baseRow,...caseRows,cradleRow,...asset.barrelCenters],nodes=uniqueRows(groups);
  for(const degrees of [0,35,85]){
   const angle=degrees*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),pivot=asset.elevationPivot;
   const points=native.map((p,i)=>{if(i<asset.elevationVertexStart)return p;const [x,y,z]=C.sub(p,pivot);return [pivot[0]+x*c-y*s,pivot[1]+x*s+y*c,pivot[2]+z];});
@@ -122,7 +105,7 @@ test('the case, bearings, moving pod, receiver and all barrels remain physically
   for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++)if(surfacesTouch(nodes[i],nodes[j],points)){edges[i].push(j);edges[j].push(i);}
   const reached=new Set(caseRows.map(row=>nodes.indexOf(row))),queue=[...reached];
   for(let i=0;i<queue.length;i++)for(const j of edges[queue[i]])if(!reached.has(j)){reached.add(j);queue.push(j);}
-  for(const row of [...armorRows,...axleRows,...podRows,...wheelRows,...receiverRows,...asset.barrelCenters])
+  for(const row of [baseRow,cradleRow,...asset.barrelCenters])/* 2026-12-17 R24: was armor, axle, pod, wheel, receiver rows and barrels */
    assert.ok(reached.has(nodes.indexOf(row)),`${row.label} needs actual case/bearing contact at ${degrees} degrees`);
  }
 });

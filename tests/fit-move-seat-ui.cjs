@@ -90,7 +90,7 @@ test('an in-hull compartment that does not fit is a separate notice and the move
 test('a support farther than twice the fitting size is refused; a step within it is climbed',()=>{
  const run=setup();
  const f0=ship(run,"C.placePart(ship,'struct',[150,0,0],[200,200,40],{form:'box'},false);C.placePart(ship,'struct',[350,5,0],[200,200,50],{form:'box'},false);C.placePart(ship,'struct',[150,45,-110],[200,20,130],{form:'box'},false)",'top',{gun:'pd',at:[150,0]});
- const reach=run('fitSeatReach(selItem())');assert.ok(Math.abs(reach-18)<1e-9,'pd: 2 x 9 m footprint = '+reach);
+ const reach=run('fitSeatReach(selItem())');assert.ok(Math.abs(reach-19.82952818278784)<1e-9/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): old 18 (2 x 9 m, the fixed PD_TURRET_SIZE footprint); the point defence now stands on the R24 sheet 02 model, swept radius 4.957 m, so 2 x 2 x 4.957 = 19.83 m */,'pd: 2 x 9.91 m footprint = '+reach);
  run("slide('fitX',330)");let f=plain(run('selItem()'));assert.equal(f.float,false);assert.ok(Math.abs(f.p[1]-f0.p[1]-10)<1e-6,'10 m step climbed: '+(f.p[1]-f0.p[1]));
  run("slide('fitX',150)");f=plain(run('selItem()'));assert.ok(Math.abs(f.p[1]-f0.p[1])<1e-6,'back down');
  const tall=vertical(run,150,-110);assert.ok(tall&&tall.y-f.p[1]>80,'a block 90 m above the deck: '+(tall&&tall.y));

@@ -6,16 +6,18 @@ for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.j
 const C=vm.runInContext('Core',cx),near=(a,b,e=1e-9)=>assert.ok(Math.abs(a-b)<=e,`${a} != ${b}`);
 
 test('catalog outputs follow the user (2 PT prow gun, 360 TT twins, 2.5 PT x2 bow gun, 300 GT rapid ventral twins)',()=>{
- for(const [k,barrels,bolt,fixed] of [['recProw',1,2000,true],['recTwin',2,360,false],['recKeel',2,360,true],['munBow',2,2500,true],['munTwin',2,.3,false]]){
+ /* 2026-12-17 R24 conversion (user「記録ごと消して、古い保存はR24の部品に置き換えて」): old row ['recTwin',2,360,false] (the hanging twin, retired into recKeel with its record kept); recTwin and its rec_twin_pod record are deleted and an old save loads it as recKeel, which is checked in its own row, so the recTwin row becomes the conversion check below */
+ assert.equal(C.FITS.recTwin,undefined);assert.equal(C.canonicalWeaponKind('recTwin'),'recKeel');assert.equal(C.REFERENCE_ASSETS.rec_twin_pod,undefined,'rec_twin_pod removed with its record');
+ for(const [k,barrels,bolt,fixed] of [['recProw',1,2000,true],['recKeel',4/* 2026-12-17 R24 turret swap (user「4門の固定砲1種に統合」): old 2 barrels, now 4 because R24 43 is one fixed mount with two upper and two lower 360 TT barrels and recTwin was merged into it */,360,true],['munBow',2,2500,true],['munTwin',2,.2/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」, answer 2026-12-17): munTwin (42, mun_ventral_twin50) is now 200 GT a barrel (was 300 GT) */,false]]){
   const d=C.FITS[k],a=C.REFERENCE_ASSETS[d.asset];assert.ok(a,k+' asset registered');
   // 2026-11-24 expectation changed (gun rules; docs/benchmarks/gun-rules-2026-11-24/expectation-changes.md): a cycle charges every
   // barrel's shot with its confinement, gunRule.shotChargeTT = E × (1 + barrel ÷ 19 m), at the charging rate (power = chargeRateTT × TT;
   // was power × cycle = the salvo's energy). munTwin's cycle is its charging time (gunRule.cycle; was 0.2 s).
   assert.equal(d.barrels,barrels,k);near(d.boltTT,bolt);near(d.tt,barrels*bolt);const r=d.gunRule;assert.equal(r.kind,'turbolaser',k);
-  near(d.power*d.cycle/C.TT,barrels*r.shotChargeTT,barrels*r.shotChargeTT*1e-12);near(r.shotChargeTT,bolt*(1+r.barrelM/C.GUN_RULES.turbolaser.chargeLen)*(r.compression||1)/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md, user「射程分のプラスの圧縮電力」): a shot's charge also carries the compression for its range, gunRule.compression */,bolt*1e-12);assert.equal(d.cycle,r.cycle);near(d.power,r.chargeRateTT*C.TT,d.power*1e-12);
+  near(d.power*d.cycle/C.TT,barrels*r.shotChargeTT,barrels*r.shotChargeTT*1e-12);near(r.shotChargeTT,bolt*(1+C.GUN_RULES.r24.tlHeat)/* 2026-12-17 R24 turret swap (user「充電の圧縮率も無くして、発熱量の損失分のみの追加」): old bolt × (1 + barrel ÷ 19 m) × compression (2026-11-24/11-28), now bolt × (1 + 3 %) because a shot's charge adds only the PDF's charging heat loss (TL 3 %) */,bolt*1e-12);assert.equal(d.cycle,r.cycle);near(d.power,r.chargeRateTT*C.TT,d.power*1e-12);
   assert.equal(!!d.fixedMount,fixed,k);assert.equal(a.muzzlePoints.length,barrels,k+' a muzzle per barrel');
-  if(k==='munTwin'){near(d.cycle,r.cycle);near(d.tt,.6);assert.equal(d.name,'腹部300GT 2連装速射砲');near(a.boltTT,.3);near(a.volleyTT,.6);}
-  assert.ok(a.faces<=5000,k+' triangle budget');assert.equal(C.weaponModelScale({k}),1,k+' native model size');assert.equal(C.needsCapacitor({k}),true,k+' charges like any gun');}
+  if(k==='munTwin'){near(d.cycle,r.cycle);near(d.tt,.4);assert.equal(d.name,'腹部200GT 2連装速射砲');near(a.boltTT,.2);near(a.volleyTT,.4);}/* 2026-12-17 R24 turret swap (user answer 2026-12-17): 200 GT a barrel, 0.4 TT a volley, renamed 「腹部200GT 2連装速射砲」 (was 300 GT, 0.6 TT, 「腹部300GT 2連装速射砲」) */
+  /* 2026-12-17 R24 conversion (user「記録ごと消して、古い保存はR24の部品に置き換えて」): old — a meshRemoved record was allowed for recTwin only; there are no such records now, so every gun here is held to the triangle budget */assert.equal(a.meshRemoved,undefined,k);assert.ok(a.faces<=5000,k+' triangle budget')/* 2026-12-17 (user「データだけ残ってるものも消して」): recTwin, retired into recKeel, keeps its record but its rec_twin_pod mesh is removed, so it has no triangle count to hold to the budget */;assert.equal(C.weaponModelScale({k}),1,k+' native model size');assert.equal(C.needsCapacitor({k}),true,k+' charges like any gun');}
 });
 
 test('the Recusant carries the three bow guns at the model positions, the flank ball ports, and its crew fits',()=>{

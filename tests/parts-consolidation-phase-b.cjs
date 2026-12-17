@@ -53,15 +53,19 @@ test('ship lasers take the small-craft yield formula; the point-defence laser ke
  // A ship's barrel is measured, so the curve runs past the craft editor's widest bore (physics review 2026-12-05).
  const curve=b=>Y.kt0+(Y.kt1-Y.kt0)*(b*b-Y.bore0**2)/(Y.bore1**2-Y.bore0**2);near(C.laserShotKt(.554),curve(.554*.75),1e-12);/* 2026-12-16 J12-c-0 expectation changed: was > craftLaserKt(1), which the 0.40 m craft cap held to 1,400 kt; the craft bore now runs to 3 m (user: no craft-only output limits), so a craft and a ship barrel of one bore give one yield. */near(C.laserShotKt(.554),C.craftLaserKt(.554*.75),1e-12);assert.ok(C.laserShotKt(.554)>C.craftLaserKt(.40));assert.ok(C.laserShotKt(.8)>C.laserShotKt(.554));
  near(C.laserShotKt(0),C.craftLaserKt(L.minBore/Y.outerK),1e-12,'below the smallest bore');
- const pd=C.FITS.pd.gunRule.perBarrel;assert.ok(pd.every(b=>Math.abs(b.kt-800)<1e-6),'user 2026-11-25: 800 kt a barrel');
- for(const k of ['monCalPD','single500MT','twin6MT'])for(const b of C.FITS[k].gunRule.perBarrel)near(b.kt,C.laserShotKt(b.bore),1e-9,k);
- near(C.FITS.monCalPD.gunRule.perBarrel[0].kt,181.7,1e-3);near(C.FITS.single500MT.gunRule.perBarrel[0].kt,626.8,1e-3);
- near(C.FITS.twin6MT.gunRule.perBarrel[0].kt,667.9,1e-3);near(C.FITS.twin6MT.gunRule.perBarrel[1].kt,1510.4,1e-3);
+ /* 2026-12-17 R24 turret swap (user「威力を下げなくていい、1MTの軽ターボレーザーという扱いにして」「撃ち方は通常の砲の式の通り」): old pd = laser, 800 kt a barrel (perBarrel), and monCalPD = laser of laserShotKt(bore) = 181.7 kt; now both are light turbolasers (gunRule.kind 'turbolaser', no perBarrel): pd 1 MT a shot, monCalPD 182 kt (the R24 drawing) */
+ assert.equal(C.FITS.pd.gunRule.kind,'turbolaser');assert.equal(C.FITS.pd.gunRule.shotKt,1000,'1 MT a shot');
+ assert.equal(C.FITS.monCalPD.gunRule.kind,'turbolaser');assert.equal(C.FITS.monCalPD.gunRule.shotKt,182,'182 kt a shot (R24 55F)');
+ /* 2026-12-17 R24 conversion (user「記録ごと消して、古い保存はR24の部品に置き換えて」): old — the two ship lasers single500MT (626.8 kt) and twin6MT (667.9 kt / 1,510.4 kt) fired laserShotKt of their measured bores; they were the only ship lasers and are deleted (old saves load them as pd, a 1 MT light turbolaser). Now no ship gun is a laser: the lasers left are the four craft lasers, and the ship-laser yield curve above (C.laserShotKt) is kept as before */
+ const lasers=Object.entries(C.FITS).filter(([,d])=>d.gunRule?.kind==='laser');assert.deepEqual(lasers.map(([k])=>k).sort(),['claser','claserH','claserL','cturret']);for(const [k,d]of lasers)assert.equal(d.craft,true,k+' is a craft laser');
+ for(const k of ['single500MT','twin6MT']){assert.equal(C.FITS[k],undefined,k);assert.equal(C.canonicalWeaponKind(k),'pd',k);}
 });
 test('a ship laser fires four shots a second like a craft laser; point defence keeps its burst',()=>{
  assert.equal(C.GUN_RULES.laser.shotsPerBarrel,4);
- near(C.FITS.single500MT.cycle,.25);near(C.FITS.twin6MT.cycle,.25);
- near(C.FITS.pd.cycle,.3,1e-9,'two barrels in turn every 0.1 s plus the turret step');near(C.FITS.monCalPD.cycle,.3);
+ /* 2026-12-17 R24 conversion (user「記録ごと消して、古い保存はR24の部品に置き換えて」): old near(single500MT.cycle, .25) and near(twin6MT.cycle, .25), the two ship lasers at four shots a second; both are deleted and load as pd (whose cycle follows the normal gun rule, below), so no ship gun is left that this four-a-second rule fires; the rule's constant is kept above and the absence of ship lasers is asserted */
+ for(const k of ['single500MT','twin6MT']){assert.equal(C.FITS[k],undefined,k);assert.equal(C.canonicalWeaponKind(k),'pd',k);}assert.ok(Object.values(C.FITS).every(d=>d.gunRule?.kind!=='laser'||d.craft===true),'no ship laser remains');
+ /* 2026-12-17 R24 turret swap (user「撃ち方は通常の砲の式の通り、それで持って自動戦闘を行う」「充電の圧縮率も無くして、発熱量の損失分のみの追加」): old pd and monCalPD cycle 0.3 s (two barrels every 0.1 s plus the turret step), now the normal gun rule: one shot's charge TT × 1.03 at the gunhouse's rated charge rate, the barrels in turn (pd 2 × 1.91 µs = 5.39 µs, monCalPD 3 × 1.41 µs = 4.22 µs) */
+ for(const [k,tt,n] of [['pd',1e-6,2],['monCalPD',182e-9,3]]){const g=C.FITS[k].gunRule;near(g.shotChargeTT,tt*1.03,1e-9,k+' charge');near(g.intervalS,g.shotChargeTT/g.chargeRateTT,1e-9,k+' interval');near(C.FITS[k].cycle,n*g.intervalS,1e-9,k+' barrels in turn');}
  assert.equal(C.GUN_RULES.pointDefense.fireS,.1);assert.equal(C.GUN_RULES.pointDefense.burstS,15);assert.equal(C.GUN_RULES.pointDefense.rechargeS,30);
 });
 test('the shield return has no 6.5x cap and turning loses one share of energy for every design',()=>{

@@ -1,0 +1,901 @@
+{
+ "pd_twin_side_laser": {
+  "title": "100kt 2連装側面レーザー点防御砲",
+  "catalogKind": "pd",
+  "nativeCalibration": "point-defense-photo",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 1e-07,
+  "volleyTT": 2e-07,
+  "barrels": 2,
+  "size": [
+   9.0,
+   3.12,
+   5.1000000000000005
+  ],
+  "faces": 1904,
+  "turretCompartment": {
+   "volumeM3": 9.443
+  }
+ },
+ "light_single200": {
+  "title": "200GT 単装高射ターボレーザー",
+  "catalogKind": "single200",
+  "nativeCalibration": "light-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 0.2,
+  "volleyTT": 0.2,
+  "barrels": 1,
+  "size": [
+   20.549999999999997,
+   4.2684999999999995,
+   3.9
+  ],
+  "faces": 2232,
+  "turretCompartment": {
+   "volumeM3": 0.9052400000000002
+  }
+ },
+ "light_twin200_fast": {
+  "title": "200GT 上下2連装速射ターボレーザー",
+  "catalogKind": "twin200Fast",
+  "nativeCalibration": "light-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 0.2,
+  "volleyTT": 0.4,
+  "barrels": 2,
+  "size": [
+   25.8,
+   9.1,
+   7.6
+  ],
+  "faces": 2976,
+  "turretCompartment": {
+   "volumeM3": 4.0194
+  }
+ },
+ "light_single500": {
+  "title": "500GT 単装ターボレーザー",
+  "catalogKind": "single500",
+  "nativeCalibration": "light-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "gunhouseElevates": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 0.5,
+  "volleyTT": 0.5,
+  "barrels": 1,
+  "size": [
+   18.6,
+   7.2,
+   7.2
+  ],
+  "faces": 2204,
+  "turretCompartment": {
+   "volumeM3": 193.15107427632816
+  }
+ },
+ "light_twin200": {
+  "title": "200GT 左右2連装高角ターボレーザー",
+  "catalogKind": "twin200",
+  "nativeCalibration": "light-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 0.2,
+  "volleyTT": 0.4,
+  "barrels": 2,
+  "size": [
+   23.9,
+   7.0,
+   8.5
+  ],
+  "faces": 2760,
+  "turretCompartment": {
+   "volumeM3": 266.99807999999996
+  }
+ },
+ "arq_turret_quad500": {
+  "title": "500GT 4連装中型ターボレーザー",
+  "catalogKind": "quad500",
+  "nativeCalibration": "light-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 0.5,
+  "volleyTT": 2.0,
+  "barrels": 4,
+  "size": [
+   28.5,
+   9.2,
+   11.791093750000002
+  ],
+  "faces": 2966,
+  "turretCompartment": {
+   "volumeM3": 110.96137007821153
+  }
+ },
+ "light_quad200": {
+  "title": "200GT 4連装ターボレーザー",
+  "catalogKind": "quad200",
+  "nativeCalibration": "light-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 0.2,
+  "volleyTT": 0.8,
+  "barrels": 4,
+  "size": [
+   19.3375,
+   7.6049999999999995,
+   13.57175873712557
+  ],
+  "faces": 2850,
+  "turretCompartment": {
+   "volumeM3": 648.2248500000001
+  }
+ },
+ "family_quad40_ion": {
+  "title": "40TT 4連装イオン砲",
+  "catalogKind": "quad40Ion",
+  "nativeCalibration": "imperial-photo-family",
+  "gunhouseElevates": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 40,
+  "volleyTT": 160,
+  "barrels": 4,
+  "size": [
+   23.907414336388186,
+   17.35872205671472,
+   17.358722056714715
+  ],
+  "faces": 2480,
+  "turretCompartment": {
+   "volumeM3": 2706.779551238889
+  }
+ },
+ "family_single40": {
+  "title": "40TT 単装ターボレーザー",
+  "catalogKind": "single40",
+  "nativeCalibration": "imperial-photo-family",
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 40,
+  "volleyTT": 40,
+  "barrels": 1,
+  "size": [
+   34.6,
+   8.25,
+   13.258204572086406
+  ],
+  "faces": 1452,
+  "turretCompartment": {
+   "volumeM3": 757.386
+  }
+ },
+ "family_twin40_dome": {
+  "title": "40TT 半球型2連装ターボレーザー",
+  "catalogKind": "twin40Dome",
+  "nativeCalibration": "imperial-photo-family",
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 40,
+  "volleyTT": 80,
+  "barrels": 2,
+  "size": [
+   30.849999999999998,
+   16.35,
+   27.5
+  ],
+  "faces": 4558,
+  "turretCompartment": {
+   "volumeM3": 5430.0479362632495
+  }
+ },
+ "family_twin40_box": {
+  "title": "40TT 2連装重ターボレーザー",
+  "catalogKind": "twin40",
+  "nativeCalibration": "imperial-photo-family",
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 40,
+  "volleyTT": 80,
+  "barrels": 2,
+  "size": [
+   29.75,
+   13.75,
+   20.87962882634703
+  ],
+  "faces": 2074,
+  "turretCompartment": {
+   "volumeM3": 2360.4
+  }
+ },
+ "family_triple40": {
+  "title": "40TT 3連装ターボレーザー",
+  "catalogKind": "triple40",
+  "nativeCalibration": "imperial-photo-family",
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 40,
+  "volleyTT": 120,
+  "barrels": 3,
+  "size": [
+   27.75,
+   13.35,
+   17.87962882634703
+  ],
+  "faces": 1962,
+  "turretCompartment": {
+   "volumeM3": 884.7094914772728
+  }
+ },
+ "ven_turret70_native": {
+  "title": "DBY-827 70TT 2連装重ターボレーザー",
+  "catalogKind": "refVen",
+  "nativeCalibration": "imperial-photo-family",
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 70,
+  "volleyTT": 140,
+  "barrels": 2,
+  "size": [
+   28.861988482652723,
+   9.997709107492678,
+   16.25808446257435
+  ],
+  "faces": 4388,
+  "turretCompartment": {
+   "volumeM3": 954.4123492591439
+  }
+ },
+ "family_quad70_side": {
+  "title": "70TT 4連装舷側重ターボレーザー",
+  "catalogKind": "quad70Side",
+  "nativeCalibration": "imperial-photo-family",
+  "jointLimits": {
+   "yaw": 1.1344640137963142,
+   "lo": -0.3490658503988659,
+   "hi": 0.3490658503988659
+  },
+  "housingFixed": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 70,
+  "volleyTT": 280,
+  "barrels": 4,
+  "size": [
+   34.37965286330343,
+   14.700000000000001,
+   13.6
+  ],
+  "faces": 4479,
+  "turretCompartment": {
+   "volumeM3": 1602.8900499598844
+  }
+ },
+ "family_triple70": {
+  "title": "70TT 3連装重ターボレーザー",
+  "catalogKind": "triple70",
+  "nativeCalibration": "imperial-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 70,
+  "volleyTT": 210,
+  "barrels": 3,
+  "size": [
+   38.87965286330343,
+   9.997709107492678,
+   24.0
+  ],
+  "faces": 4995,
+  "turretCompartment": {
+   "volumeM3": 3465.581672202649
+  }
+ },
+ "ven_side70_native": {
+  "title": "70TT×2 舷側",
+  "catalogKind": "venSide70",
+  "nativeCalibration": "venator-source-side70",
+  "jointLimits": {
+   "yaw": 1.1344640137963142,
+   "lo": -0.3490658503988659,
+   "hi": 0.3490658503988659
+  },
+  "housingFixed": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 70,
+  "volleyTT": 140,
+  "barrels": 2,
+  "size": [
+   44.4070247822273,
+   14.974964,
+   37.913655505598214
+  ],
+  "faces": 928,
+  "turretCompartment": {
+   "volumeM3": 0
+  }
+ },
+ "capital_twin175_ion": {
+  "title": "175TT 2連装イオン砲",
+  "catalogKind": "ion",
+  "nativeCalibration": "capital-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 175,
+  "volleyTT": 350,
+  "barrels": 2,
+  "size": [
+   60.0,
+   16.424999999999997,
+   45.0
+  ],
+  "faces": 3552,
+  "turretCompartment": {
+   "volumeM3": 10757.16133674749
+  }
+ },
+ "capital_twin175": {
+  "title": "175TT 2連装重ターボレーザー",
+  "catalogKind": "stl",
+  "nativeCalibration": "capital-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 175,
+  "volleyTT": 350,
+  "barrels": 2,
+  "size": [
+   60.0,
+   16.424999999999997,
+   45.0
+  ],
+  "faces": 3696,
+  "turretCompartment": {
+   "volumeM3": 11403.751209679225
+  }
+ },
+ "capital_quad175": {
+  "title": "175TT 4連装重ターボレーザー",
+  "catalogKind": "quad175",
+  "nativeCalibration": "capital-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 175,
+  "volleyTT": 700,
+  "barrels": 4,
+  "size": [
+   60.0,
+   16.424999999999997,
+   45.0
+  ],
+  "faces": 5000,
+  "turretCompartment": {
+   "volumeM3": 11520.67214796858
+  }
+ },
+ "capital_triple175": {
+  "title": "175TT 3連装重ターボレーザー",
+  "catalogKind": "triple175",
+  "nativeCalibration": "capital-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 175,
+  "volleyTT": 525,
+  "barrels": 3,
+  "size": [
+   60.0,
+   16.424999999999997,
+   45.0
+  ],
+  "faces": 4296,
+  "turretCompartment": {
+   "volumeM3": 11403.751209679225
+  }
+ },
+ "capital_twin720": {
+  "title": "720TT 2連装超重ターボレーザー",
+  "catalogKind": "utl",
+  "nativeCalibration": "capital-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 720,
+  "volleyTT": 1440,
+  "barrels": 2,
+  "size": [
+   90.0,
+   24.75,
+   67.5
+  ],
+  "faces": 3696,
+  "turretCompartment": {
+   "volumeM3": 40928.53955179647
+  }
+ },
+ "capital_ball720_single": {
+  "title": "720TT 単装ボールターレット",
+  "catalogKind": "ball720",
+  "nativeCalibration": "capital-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "gunhouseElevates": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 720,
+  "volleyTT": 720,
+  "barrels": 1,
+  "size": [
+   44.5,
+   36.0,
+   36.0
+  ],
+  "faces": 2356,
+  "turretCompartment": {
+   "volumeM3": 16083.446234204026
+  }
+ },
+ "capital_ball175_quad": {
+  "title": "175TT 4連装ボールターレット",
+  "catalogKind": "ball175Quad",
+  "nativeCalibration": "capital-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "gunhouseElevates": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 175,
+  "volleyTT": 700,
+  "barrels": 4,
+  "size": [
+   44.5,
+   36.0,
+   36.0
+  ],
+  "faces": 4156,
+  "turretCompartment": {
+   "volumeM3": 16083.446234204026
+  }
+ },
+ "capital_ball175_quad_ion": {
+  "title": "175TT 4連装イオン・ボールターレット",
+  "catalogKind": "ball175QuadIon",
+  "nativeCalibration": "capital-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "gunhouseElevates": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 175,
+  "volleyTT": 700,
+  "barrels": 4,
+  "size": [
+   44.5,
+   36.0,
+   36.0
+  ],
+  "faces": 2888,
+  "turretCompartment": {
+   "volumeM3": 16083.446234204026
+  }
+ },
+ "capital_ball175_triple_ion": {
+  "title": "175TT 3連装イオン・ボールターレット",
+  "catalogKind": "ball175TripleIon",
+  "nativeCalibration": "capital-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "gunhouseElevates": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 175,
+  "volleyTT": 525,
+  "barrels": 3,
+  "size": [
+   44.5,
+   36.0,
+   36.0
+  ],
+  "faces": 2608,
+  "turretCompartment": {
+   "volumeM3": 16083.446234204026
+  }
+ },
+ "cis_rapid_quad1": {
+  "title": "1TT 4連装ラピッドファイア砲",
+  "catalogKind": "quad1Rapid",
+  "nativeCalibration": "cis-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.4835298641951802
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 1,
+  "volleyTT": 4,
+  "barrels": 4,
+  "size": [
+   35,
+   13.65,
+   18.8
+  ],
+  "faces": 4320,
+  "turretCompartment": {
+   "volumeM3": 78.204
+  }
+ },
+ "mun_bow_twin": {
+  "title": "ミュニフィセント艦首砲",
+  "catalogKind": "munBow",
+  "nativeCalibration": "munificent-source-model",
+  "jointLimits": {
+   "yaw": 0.03490658503988659,
+   "lo": -0.03490658503988659,
+   "hi": 0.03490658503988659
+  },
+  "housingFixed": true,
+  "fixedMount": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 2500,
+  "volleyTT": 5000,
+  "barrels": 2,
+  "size": [
+   86.29120905639405,
+   31.739636646548394,
+   31.27562197469405
+  ],
+  "faces": 4678,
+  "turretCompartment": {
+   "volumeM3": 0
+  }
+ },
+ "mun_ventral_twin50": {
+  "title": "ミュニフィセント腹部300GT連装速射砲",
+  "catalogKind": "munTwin",
+  "nativeCalibration": "munificent-source-model",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 0.5235987755982988
+  },
+  "housingFixed": false,
+  "fixedMount": false,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 0.3,
+  "volleyTT": 0.6,
+  "barrels": 2,
+  "size": [
+   20.47317144521331,
+   18.762059368616562,
+   14.31314443662421
+  ],
+  "faces": 1645,
+  "turretCompartment": {
+   "volumeM3": 0
+  }
+ },
+ "sphyrna_light_twin500mt": {
+  "title": "500MT 2連装軽ターボレーザー（スフィルナ型）",
+  "catalogKind": "sphyrnaTwin500MT",
+  "nativeCalibration": "corvette-user-stl",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -0.17453292519943295,
+   "hi": 1.2217304763960306
+  },
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 0.0005,
+  "volleyTT": 0.001,
+  "barrels": 2,
+  "size": [
+   9.782184461965947,
+   1.3214833383019928,
+   3.577667614796604
+  ],
+  "faces": 294,
+  "turretCompartment": {
+   "volumeM3": 0
+  }
+ },
+ "isd_heavy_octuple": {
+  "title": "ISD 40TT 8連装ターボレーザー",
+  "catalogKind": "oct40",
+  "nativeCalibration": "imperial-photo-family",
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 40,
+  "volleyTT": 320,
+  "barrels": 8,
+  "size": [
+   40.0,
+   10.568947548408056,
+   39.999823093067505
+  ],
+  "faces": 1104,
+  "turretCompartment": {
+   "volumeM3": 534.6428589997728
+  }
+ },
+ "moncal_single34": {
+  "title": "モン・カラマリ 34TT単装球形砲",
+  "catalogKind": "monCal34",
+  "nativeCalibration": "moncal-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -1.5707963267948966,
+   "hi": 1.5707963267948966
+  },
+  "gunhouseElevates": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 34,
+  "volleyTT": 34,
+  "barrels": 1,
+  "size": [
+   8.55,
+   6.0,
+   6.0
+  ],
+  "faces": 1964,
+  "turretCompartment": {
+   "volumeM3": 43.35112676519953
+  }
+ },
+ "moncal_single80": {
+  "title": "モン・カラマリ 80TT単装球形砲",
+  "catalogKind": "monCal80",
+  "nativeCalibration": "moncal-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -1.5707963267948966,
+   "hi": 1.5707963267948966
+  },
+  "gunhouseElevates": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 80,
+  "volleyTT": 80,
+  "barrels": 1,
+  "size": [
+   11.4,
+   8.0,
+   8.0
+  ],
+  "faces": 1964,
+  "turretCompartment": {
+   "volumeM3": 102.75822640605536
+  }
+ },
+ "moncal_single200": {
+  "title": "モン・カラマリ 200TT単装球形砲",
+  "catalogKind": "monCal200",
+  "nativeCalibration": "moncal-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -1.5707963267948966,
+   "hi": 1.5707963267948966
+  },
+  "gunhouseElevates": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 200,
+  "volleyTT": 200,
+  "barrels": 1,
+  "size": [
+   14.25,
+   10.0,
+   10.0
+  ],
+  "faces": 1964,
+  "turretCompartment": {
+   "volumeM3": 200.69966095449664
+  }
+ },
+ "moncal_triple200": {
+  "title": "モン・カラマリ 200TT三連装球形砲",
+  "catalogKind": "monCal200Triple",
+  "nativeCalibration": "moncal-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -1.5707963267948966,
+   "hi": 1.5707963267948966
+  },
+  "gunhouseElevates": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 200,
+  "volleyTT": 600,
+  "barrels": 3,
+  "size": [
+   22.8,
+   16.0,
+   16.0
+  ],
+  "faces": 2924,
+  "turretCompartment": {
+   "volumeM3": 822.0658112611658
+  }
+ },
+ "moncal_single150_ion": {
+  "title": "モン・カラマリ 150TT単装球形イオン砲",
+  "catalogKind": "monCal150Ion",
+  "nativeCalibration": "moncal-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -1.5707963267948966,
+   "hi": 1.5707963267948966
+  },
+  "gunhouseElevates": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 150,
+  "volleyTT": 150,
+  "barrels": 1,
+  "size": [
+   15.675,
+   11.0,
+   11.0
+  ],
+  "faces": 1708,
+  "turretCompartment": {
+   "volumeM3": 267.13124874111634
+  }
+ },
+ "moncal_pd_triple": {
+  "title": "モン・カラマリ 100kt三連装点防御",
+  "catalogKind": "monCalPD",
+  "nativeCalibration": "moncal-photo-family",
+  "jointLimits": {
+   "yaw": null,
+   "lo": -1.5707963267948966,
+   "hi": 1.5707963267948966
+  },
+  "gunhouseElevates": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 1e-07,
+  "volleyTT": 3e-07,
+  "barrels": 3,
+  "size": [
+   5.13,
+   3.6,
+   3.6
+  ],
+  "faces": 2924,
+  "turretCompartment": {
+   "volumeM3": 9.36384338189409
+  }
+ },
+ "rec_keel_twin": {
+  "title": "レキューザント艦首竜骨固定2連装ターボレーザー",
+  "catalogKind": "recKeel",
+  "nativeCalibration": "recusant-source-model",
+  "jointLimits": {
+   "yaw": 0.03490658503988659,
+   "lo": -0.03490658503988659,
+   "hi": 0.03490658503988659
+  },
+  "housingFixed": true,
+  "fixedMount": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 360,
+  "volleyTT": 720,
+  "barrels": 2,
+  "size": [
+   31.62256065177237,
+   1.983640007629053,
+   7.569725589785726
+  ],
+  "faces": 312,
+  "turretCompartment": {
+   "volumeM3": 0
+  }
+ },
+ "rec_prow_heavy": {
+  "title": "レキューザント艦首重ターボレーザー",
+  "catalogKind": "recProw",
+  "nativeCalibration": "recusant-source-model",
+  "jointLimits": {
+   "yaw": 0.03490658503988659,
+   "lo": -0.03490658503988659,
+   "hi": 0.03490658503988659
+  },
+  "housingFixed": true,
+  "fixedMount": true,
+  "noSupportPedestal": true,
+  "supportStandHeightM": 0,
+  "boltTT": 2000,
+  "volleyTT": 2000,
+  "barrels": 1,
+  "size": [
+   160.59593207186035,
+   14.29324656818593,
+   33.669111622368554
+  ],
+  "faces": 760,
+  "turretCompartment": {
+   "volumeM3": 0
+  }
+ }
+}

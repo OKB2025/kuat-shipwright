@@ -54,22 +54,18 @@ function bounds(asset, mesh, vertices) {
 }
 
 test('the retained 350 TT twin preserves its original housing, texture data and normalized mounting frame', () => {
-  const asset=C.REFERENCE_ASSETS.isd_heavy_twin,mesh=C.decodeReference('isd_heavy_twin');
-  assert.equal(asset.derivedFrom,'isd_turret');assert.equal(asset.barrels,2);assert.ok(asset.housingVertices>0&&asset.housingFaces>0);
-  assert.deepEqual(plain(asset.mount),[0,0,0]);assert.deepEqual(plain(asset.forward),[1,0,0]);assert.deepEqual(plain(asset.up),[0,1,0]);
-  assert.equal(mesh.pos.length,asset.n*3);assert.equal(mesh.idx.length,asset.faces*3);
-  assert.equal(components(mesh,0,asset.housingVertices,0,asset.housingFaces*3).length,asset.housingComponents);
-  const box=bounds(asset,mesh,Array.from({length:asset.n},(_,i)=>i));near(box[1],0);near((box[0]+box[3])/2,0);near((box[2]+box[5])/2,0);
+  /* 2026-12-17 (user「データだけ残ってるものも消して」): the LarsH twin's mesh (isd_heavy_twin) is removed; old: its housing, texture data and frame were checked here. Its record (barrels, mount frame, size) stays for old saves and it draws no model; the stl gun stands on its R24 model */
+  /* 2026-12-17 R24 conversion (user「記録ごと消して、古い保存はR24の部品に置き換えて」): old — the record stayed (meshRemoved true, derivedFrom isd_turret, 2 barrels, mount [0,0,0]); now the record goes with the mesh, so isd_heavy_twin is absent from Core and from the packed data, and a saved stl that wore it as its skin loads without that skin (on the stl's own R24 model) */
+  assert.equal(Object.hasOwn(C.REFERENCE_ASSETS,'isd_heavy_twin'),false);assert.equal(vm.runInContext('YardReferenceData.assets.isd_heavy_twin',context),undefined);assert.equal(C.decodeReference('isd_heavy_twin'),null);assert.notEqual(C.FITS.stl.asset,'isd_heavy_twin');assert.ok(C.decodeReference(C.FITS.stl.asset),'the stl gun draws its own model');
+  {const ship=C.newShip({L:200,W:100,H:50,plan:'rect',sec:'rect'},'Old skin');ship.parts=[];ship.fits=[];const saved=C.serialize(ship);saved.fits=[{id:2,k:'stl',p:[30,25,0],a:2,base:0,ped:0,low:0,float:false,skinAsset:'isd_heavy_twin'}];const loaded=C.deserialize(saved);assert.equal(loaded.fits.length,1);assert.equal(loaded.fits[0].k,'stl');assert.ok(!loaded.fits[0].skinAsset,'the removed skin is dropped on load');}
   assert.equal(C.FITS.stl.tt,350);assert.equal(C.FITS.stl.boltTT,175);
 });
 
 test('the retained thick twin and size-corrected original octuple contain their actual two and eight full barrels', () => {
-  const twin=C.REFERENCE_ASSETS.isd_heavy_twin,mesh=C.decodeReference('isd_heavy_twin');
-  const barrels=components(mesh,twin.housingVertices,twin.n,twin.housingFaces*3,mesh.idx.length);assert.equal(barrels.length,2);
-  const sizes=barrels.map(vertices=>{const box=bounds(twin,mesh,vertices),size=[0,1,2].map(k=>box[k+3]-box[k]);assert.ok(size[0]>7*size[1]);assert.ok(box[3]>Math.abs(box[0]));return size;});
-  sizes[0].forEach((n,k)=>near(n,sizes[1][k],.002));
-  const oct=C.REFERENCE_ASSETS.isd_heavy_octuple,om=C.decodeReference('isd_heavy_octuple');assert.equal(oct.barrels,8);assert.equal(C.FITS.oct40.tt,320);near(oct.size[0],40,.05);near(oct.size[2],40*29.679456059608558/29.679587322727336,.005);
-  assert.notDeepEqual(plain(oct.size),plain(twin.size),'the native40m octuple retains its explicit size anchor');
+  /* 2026-12-17 (user「データだけ残ってるものも消して」): the removed twin's barrel check is gone with its mesh (see the test above); the octuple is checked as before */
+  const oct=C.REFERENCE_ASSETS.isd_heavy_octuple,om=C.decodeReference('isd_heavy_octuple');assert.equal(oct.barrels,8);assert.equal(C.FITS.oct40.tt,320);/* 2026-12-17 R24 turret swap (user「モンカラマリの砲と40TTの８連装は何故変わってないのか」): old the 40 m photo-anchored octuple (40 × 40 m); it is now R24 group 15 (40TT×8) at its own size from the sheet, 34.30 m long, matching its catalog size */assert.equal(oct.sourceGroup,'15　40TT×8');near(oct.size[0],34.30,.01);[C.FITS.oct40.fm,C.FITS.oct40.hm,C.FITS.oct40.wm].forEach((v,i)=>near(v,oct.size[i],.001));
+  /* 2026-12-17 R24 conversion (user「記録ごと消して、古い保存はR24の部品に置き換えて」): old — the octuple's size was compared with the twin record's (notDeepEqual); the twin record is gone, so the octuple is held to its own size above and the twin is asserted absent */
+  assert.equal(C.REFERENCE_ASSETS.isd_heavy_twin,undefined,'the removed twin left no record');
   for(const row of oct.barrelCenters){const group=components(om,row.firstVertex,row.firstVertex+row.vertices,row.firstIndex,row.firstIndex+row.indices);assert.equal(group.length,1,'each advertised octuple tube is a full connected physical barrel');}
   for(const side of [-1,1]){const rows=oct.muzzlePoints.filter(p=>p[2]*side>0);assert.equal(rows.length,4);assert.equal(new Set(rows.map(p=>p[1].toFixed(3))).size,1);assert.equal(new Set(rows.map(p=>p[2].toFixed(3))).size,4);}
 });
@@ -91,7 +87,9 @@ test('heavy models use the standardized physical pivot in editor, preview and tr
     const fleet = G.fleetGeometry(ship, {trial: true}), turret = fleet.turrets.find(t => t.id === f.id);
     assert.ok(turret);
     assert.equal(turret.barrels, C.FITS[k].barrels);
-    assert.equal(fleet.meshes[turret.mesh].geo.ni+(turret.bodyMesh?fleet.meshes[turret.bodyMesh].geo.ni:0),drawAsset(k).faces*3);
+    /* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): the R24 stl model adds a fixed base mesh (baseMesh, [0,traverseIndexStart)), so the partition sum includes it */
+    assert.equal(fleet.meshes[turret.mesh].geo.ni+(turret.bodyMesh?fleet.meshes[turret.bodyMesh].geo.ni:0)+(turret.baseMesh?fleet.meshes[turret.baseMesh].geo.ni:0),drawAsset(k).faces*3);
+    if (turret.baseMesh) assert.equal(fleet.meshes[turret.baseMesh].geo.ni, drawAsset(k).traverseIndexStart);
     const joint=C.authoredTurretGeometry(f),expected=joint?.elevationPivot||C.fitOrigin(f);
     turret.pivot.forEach((value,axis)=>near(value,expected[axis],1e-6));
   }

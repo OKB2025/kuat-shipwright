@@ -40,7 +40,9 @@ test('one canonical catalog describes the heavy twin, octuple and generic ion gu
     // 2026-11-24 gun rules: power is the charging rate; a volley's charge is tt x (1 + barrel / 19 m) (was tt a cycle)
     assert.equal(d.cycle, d.gunRule.cycle, k);
     assert.equal(d.power, d.gunRule.chargeRateTT*C.TT, k);
-    assert.ok(Math.abs(d.gunRule.shotChargeTT-boltTT*(1+d.gunRule.barrelM/19)*(d.gunRule.compression||1)/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md, user「射程分のプラスの圧縮電力」): a shot's charge also carries the compression for its range, gunRule.compression */)<1e-9, k);
+    assert.ok(Math.abs(d.gunRule.shotChargeTT-boltTT*(1+C.GUN_RULES.r24.tlHeat))<1e-9, k)/* 2026-12-17 R24 turret swap (user「充電の圧縮率も無くして、発熱量の損失分のみの追加」「最低口径と最低コイル長もなくして、PDFの式のみで」): old boltTT x (1 + barrel / 19 m) x feedK x compression, now boltTT x (1 + 3 % TL charging heat) for both stl and oct40 */;
+    assert.equal(d.gunRule.feedK, undefined, k);
+    assert.equal(d.gunRule.compression, undefined, k);
     assert.ok(Math.abs(d.power*d.cycle/C.TT-barrels*d.gunRule.shotChargeTT)<1e-9*tt, k);
     assert.equal(!!d.casemate, false, k);
     assert.equal(C.fitCanRotate(k), true, k);

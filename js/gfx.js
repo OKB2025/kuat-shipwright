@@ -7,6 +7,8 @@
 const Gfx = (() => {
 'use strict';
 const C = Core;
+// 2026-12-17 (user「データだけ残ってるものも消して」「記録ごと消して」): a removed STL model has no record; a saved part that named one is drawn as if it had no model.
+const meshAsset=id=>C.REFERENCE_ASSETS[id];
 const THRUSTER_TINT=[96,196,236],THRUSTER_ALPHA=.38;
 const isStructuralPart = p => typeof C.isStructuralPart === 'function' ? C.isStructuralPart(p) : p?.k === 'struct';
 
@@ -594,7 +596,7 @@ function surfaceBatteryMesh(g,f,ship){
 function craftLaunchers(model){
  const craft=!!C.isCraft(model),L=craft&&C.craftLoadout?C.craftLoadout(model):null,ld=L?.stations?.length?C.normalizeLoad(L.stations,L.load,L.load):[],out=[];
  for(const f of surfaceRenderFits(model)){const d=C.FITS[f.k];if(!d||f.float)continue;
-  if(C.isConcussionLauncher(f)){
+  if(C.isConcussionLauncher(f)||d.assetLauncher/* 2026-12-17 the R24 launchers (one ship missile an opening) */){
    let launcher=C.missileLauncherSpec(f);if(!launcher)continue;
    const i=craft?(L?.stations||[]).findIndex(st=>C.isConcussionLauncher(st.fit)):-1;
    if(i>=0){const q=ld[i],o=C.ORDNANCE[q?.k];if(!o?.guided||!(q.n>0))continue;launcher={...launcher,tt:o.tt,ion:!!o.ion,kind:q.k,range:o.range,speed:o.speed,ammo:q.n,ammo0:q.n};}
@@ -732,7 +734,7 @@ function meshDecals(ship,sources){
 // light and dark detail as a fraction of its brightest vertex. The alpha byte (the material flag) is kept.
 function tintFitRange(g,start,f){
  if(!f?.paint||!/^#[0-9a-f]{6}$/i.test(f.paint)||g.ni<=start)return;const rgb=hex(f.paint),seen=new Set();let top=1;
- for(let i=start;i<g.ni;i++){const v=g.idx[i];if(seen.has(v))continue;seen.add(v);const c=g.col;top=Math.max(top,.3*c[v*4]+.59*c[v*4+1]+.11*c[v*4+2]);}
+ for(let i=start;i<g.ni;i++){const v=g.idx[i];if(seen.has(v)||g.col[v*4+3]===249)continue;seen.add(v);const c=g.col;top=Math.max(top,.3*c[v*4]+.59*c[v*4+1]+.11*c[v*4+2]);}
  for(const v of seen){const c=g.col,l=(.3*c[v*4]+.59*c[v*4+1]+.11*c[v*4+2])/top;for(let k=0;k<3;k++)c[v*4+k]=Math.max(0,Math.min(255,Math.round(rgb[k]*l)));}
 }
 function meshFits(ship, filter, ranges, only, paintSource=false) {
@@ -880,7 +882,7 @@ function meshFits(ship, filter, ranges, only, paintSource=false) {
 const FIT_RAY_CACHE=new Map(),FIT_RAY_BOUNDS=new WeakMap(),FIT_RAY_SOURCES=new WeakMap();
 function fitRayColdBounds(f){
  const b=C.fitAABB(f),s=C.fitSpec(f);
- if(C.FITS[f.k].asset&&C.REFERENCE_ASSETS[f.skinAsset||s.asset]){
+ if(C.FITS[f.k].asset&&meshAsset(f.skinAsset||s.asset)){
   // The reference box already contains the complete articulated asset and
   // automatic foundation. Only its separate manual pedestal needs a union.
   const ph=fitPedestalHeight(f);
@@ -894,7 +896,7 @@ function fitRayColdBounds(f){
  return b.map((v,i)=>v+(i<3?-pad:pad));
 }
 function fitRayAssetMeshes(f,model){
- const spec=C.FITS[f.k],id=f.skinAsset||spec.asset,a=C.REFERENCE_ASSETS[id];if(!spec.asset||!a||embeddedSurfaceFit(f))return null;
+ const spec=C.FITS[f.k],id=f.skinAsset||spec.asset,a=meshAsset(id);if(!spec.asset||!a||embeddedSurfaceFit(f))return null;
  // Picking needs indexed positions, never render normals, UVs or paint. Keep
  // the renderer's exact float positions and all separate support triangles.
  const body=FIT_SKIP_BODY,ped=FIT_SKIP_PED;let support;
@@ -1013,32 +1015,35 @@ bool equipmentPlain=vCol.a>248.5/255.0&&vCol.a<249.5/255.0;
 bool equipmentTexture=vCol.a>249.5/255.0&&vCol.a<250.5/255.0;
 bool armorSurface=vCol.a>250.5/255.0&&vCol.a<251.5/255.0;
 bool plainSurface=vCol.a>251.5/255.0&&vCol.a<252.5/255.0;
+// 247: equipment in the structures' skin (2026-12-17, user「白いところは構造物と同じスキンでそのまま色も変えられるように」).
+// Equipment (247, 249, 250) never shows ports or lit windows (user「武装やレーダー系には窓を書かないようにして」).
+bool equipmentSkin=vCol.a>246.5/255.0&&vCol.a<247.5/255.0;bool noWindow=equipmentPlain||equipmentTexture||equipmentSkin;
 // Deck/sloped panels retain ship X/Z alignment. A wall uses a truly
 // horizontal tangent and absolute height, consistently across triangles.
 vec2 armorP=vS.xz;if(abs(ns.y)<abs(ns.x)||abs(ns.y)<abs(ns.z))armorP=vec2(dot(vS.xz,normalize(vec2(ns.z,-ns.x))),vS.y);
 vec3 tx=texture2D(uTex,materialUV).rgb;float mask=max(max(texture2D(uEmiTex,materialUV).r,texture2D(uEmiTex,materialUV).g),texture2D(uEmiTex,materialUV).b);float lit=smoothstep(0.035,0.18,mask);if(uReference>0.5&&uReference<1.5)tx=mix(tx,vec3(0.48,0.50,0.51),lit);if(uReference>0.5){bool red=tx.r>tx.g*1.35&&tx.r>tx.b*1.25;if(uPaint<0.5&&red)tx=vec3(min(0.8,tx.r*1.3));if(uPaint>1.5)tx*=uReference>1.5?mix(0.62,1.0,lit):0.62;else if(uPaint>0.5&&uRefHull>0.5&&vS.x>uHullLength*.52&&abs(vS.z)<(uHullLength-vS.x)*.065&&n.y>.4)tx*=vec3(.7,.28,.31);}
-if(uSkinScale>0.0&&armorSurface)tx=filteredDeckPlate(tx,armorP);
+if((uSkinScale>0.0&&armorSurface)||equipmentSkin)tx=filteredDeckPlate(tx,armorP);
 // Vertex byte 254 marks non-habitable solar surfaces; their frame shares the same material flag.
 bool solarSurface=vCol.a>253.5/255.0&&vCol.a<254.5/255.0;
 bool surfacePort=vCol.a>252.5/255.0&&vCol.a<253.5/255.0;
 if(surfacePort&&uPortK<=0.0)discard;
 if(equipmentPlain||surfacePort)tx=vec3(1.0);
 bool decalSurface=vCol.a>247.5/255.0&&vCol.a<248.5/255.0;if(decalSurface){vec4 dt=texture2D(uTex,vUv);if(dt.a<0.5)discard;tx=dt.rgb;}
-vec3 vc=uReference>0.5?vCol.rgb*2.0:vCol.rgb;vec3 base=vc*vc*tx*tx;
+vec3 vc=uReference>0.5&&!equipmentPlain&&!equipmentSkin?vCol.rgb*2.0:vCol.rgb;vec3 base=vc*vc*tx*tx;
 // The station's outer skin (from 0.8% of the sphere's radius below it to 0.4% above it): the plating
 // pattern, and the sphere's own normal in place of the facets'.
 float stGlow=0.0;
 if(uStation.w>0.0&&gl_FrontFacing){vec3 sp=vS-uStation.xyz;float sr=length(sp)/uStation.w,skin=smoothstep(0.9905,0.9935,sr)*(1.0-smoothstep(1.004,1.0045,sr));/* the hemispheres are half-ellipsoids up to 0.23% outside the sphere */
  if(skin>0.0){float mppS=uPix.y>0.0?uPix.y:length(uEye-vW)*uPix.x;vec2 st=stationSkin(sp/max(length(sp),1.0),mppS);base*=mix(1.0,st.x*st.x,skin);stGlow=st.y*skin;n=normalize(mix(n,normalize(vSD),skin));}
  // Below the skin, a face that looks outward (the dish, the trench floor) is ringed: bands of equal depth.
- else if(sr>0.84&&sr<0.9905&&dot(normalize(vNS),sp)>0.5*length(sp)){float rg=fract((sr-0.84)*70.0);base*=0.78+0.22*step(0.12,rg)*(0.9+0.1*step(0.5,fract((sr-0.84)*17.5)));}}float ao=equipmentPlain||equipmentTexture||solarSurface||surfacePort||armorSurface||plainSurface?1.0:vCol.a;
+ else if(sr>0.84&&sr<0.9905&&dot(normalize(vNS),sp)>0.5*length(sp)){float rg=fract((sr-0.84)*70.0);base*=0.78+0.22*step(0.12,rg)*(0.9+0.1*step(0.5,fract((sr-0.84)*17.5)));}}float ao=equipmentPlain||equipmentTexture||equipmentSkin||solarSurface||surfacePort||armorSurface||plainSurface?1.0:vCol.a;
 float ef=1.0;
 if(!gl_FrontFacing){n=-n;ef=0.0;if(uBack<0.5){base=vec3(0.085,0.092,0.10);}else{base*=0.62;}}
 vec3 amb=mix(uGnd,uSky,n.y*0.5+0.5)*ao;float d1=max(dot(n,uL1),0.0);float d2=max(dot(n,uL2),0.0);
 float sh=1.0;if(uShK.x>0.5&&d1>0.0)sh=shadowK(normalize(vNS)*(gl_FrontFacing?1.0:-1.0),d1);d1*=sh;
 vec3 V=normalize(uEye-vW);vec3 H=normalize(uL1+V);float sp=pow(max(dot(n,H),0.0),40.0)*0.22*ao*ef*sh;
-vec3 c=base*(amb+uC1*d1*(0.6+0.4*ao)+uC2*d2*ao)+uC1*sp;vec3 e=texture2D(uEmiTex,materialUV).rgb;if(uEmiTint.w>0.5){float l=dot(e,vec3(0.3,0.5,0.2));e=mix(uEmiTint.rgb*min(1.0,l*1.3),vec3(l),smoothstep(0.86,1.0,l)*0.7);}c+=e*e*uEmi*ef;
-if(uLightK>0.0&&ef>0.5&&!solarSurface){vec2 pl=shipLights(normalize(vNS));c*=1.0-0.5*pl.y;float lk=uLightK*pl.x;c=mix(c,uLightCol,clamp(lk,0.0,1.0))+uLightCol*(max(0.0,lk-1.0)*0.25);}
+vec3 c=base*(amb+uC1*d1*(0.6+0.4*ao)+uC2*d2*ao)+uC1*sp;vec3 e=texture2D(uEmiTex,materialUV).rgb;if(uEmiTint.w>0.5){float l=dot(e,vec3(0.3,0.5,0.2));e=mix(uEmiTint.rgb*min(1.0,l*1.3),vec3(l),smoothstep(0.86,1.0,l)*0.7);}if(!noWindow)c+=e*e*uEmi*ef;
+if(uLightK>0.0&&ef>0.5&&!solarSurface&&!noWindow){vec2 pl=shipLights(normalize(vNS));c*=1.0-0.5*pl.y;float lk=uLightK*pl.x;c=mix(c,uLightCol,clamp(lk,0.0,1.0))+uLightCol*(max(0.0,lk-1.0)*0.25);}
 if(stGlow>0.0)c+=vec3(1.0,0.95,0.82)*stGlow*(1.0-min(1.0,d1*3.0))*0.9;
 // Installed ports and thin-armor light points share one emissive mesh batch.
 if(surfacePort&&ef>0.5)c+=vc*vc*uLightCol*uPortK*1.5;
@@ -1885,12 +1890,12 @@ class Renderer {
     const sht = this.shTile, SH = this.sh; if (sht && SH && sht.M && !this.unitScl) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, SH.t); gl.uniform1i(p.u.uShadow, 2); gl.uniformMatrix4fv(p.u.uShM, false, sht.M); gl.uniform4fv(p.u.uShTile, sht.uv); gl.uniform4f(p.u.uShK, 1, 1 / SH.size, sht.bias, sht.noff); } else gl.uniform4f(p.u.uShK, 0, 0, 0, 0);
     gl.uniform3fv(p.u.uEye, m.eye); gl.uniform1f(p.u.uAlpha, alpha);
     gl.uniform1f(p.u.uPaint,this.paint==='dark'?2:this.paint==='republic'?1:0);{const hl=this.hullLength||1600;if(this.paint==='station')gl.uniform4f(p.u.uStation,hl/2,hl/2,0,hl/2);else gl.uniform4f(p.u.uStation,0,0,0,0);}gl.uniform1f(p.u.uRefHull,name==='refHull'&&!this.sourceRed?1:0);gl.uniform1f(p.u.uHullLength,this.hullLength||1600);
-    gl.uniform1f(p.u.uReference, REFERENCE_SHADED.has(source)||source.startsWith('refTur_')||source.startsWith('refTurBody_')?1:source==='refEngine'?2:0);
+    gl.uniform1f(p.u.uReference, REFERENCE_SHADED.has(source)||source.startsWith('refTur_')||source.startsWith('refTurBody_')||source.startsWith('refTurBase_')?1:source==='refEngine'?2:0);
     gl.uniform1f(p.u.uSkinScale,source==='surfaceArmor'?30:source==='struct'||source==='hull'||source==='preview'||source==='plate'?48:0);
     // v18 Drive nozzles burn in the design's engine colour, brighter with thrust.
     const drive=source==='nozzle'||source==='refEngine',tint=drive?this.engineTint:null;gl.uniform4fv(p.u.uEmiTint,tint?[tint[0]/255,tint[1]/255,tint[2]/255,1]:[1,1,1,0]);
     gl.uniform1f(p.u.uEmi, (emi == null ? 1 : emi) * (MESH_EMI[name] == null ? 1 : MESH_EMI[name]) * (drive ? (this.engineK ?? 1) : 1));
-    gl.uniform3fv(p.u.uClip, this.clip || [1e9, 1e9, 1e9]); gl.uniform3fv(p.u.uClipLo, this.clipLo || [-1e9, -1e9, -1e9]); gl.uniform1f(p.u.uClipOn, this.clip || this.clipLo ? 1 : 0); gl.uniform1f(p.u.uBack, BACK_OWN.has(source)||source.startsWith('tur_') ? 1 : 0);
+    gl.uniform3fv(p.u.uClip, this.clip || [1e9, 1e9, 1e9]); gl.uniform3fv(p.u.uClipLo, this.clipLo || [-1e9, -1e9, -1e9]); gl.uniform1f(p.u.uClipOn, this.clip || this.clipLo ? 1 : 0); gl.uniform1f(p.u.uBack, BACK_OWN.has(source)||/^tur(Far)?(Base|Body)?_/.test(source)/* 2026-12-17 every turret group (fixed base, housing, elevating group) and their distant-view meshes light their back faces as the editor's fittings mesh does (regression review: turBase_/turBody_ were drawn with the dark back colour) */ ? 1 : 0);
     gl.uniform4fv(p.u.uSeam, this.seam || [0, 0, 1, 0]); gl.uniform1f(p.u.uChar, this.char || 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx.a); gl.uniform1i(p.u.uTex, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tx.e); gl.uniform1i(p.u.uEmiTex, 1);
@@ -2292,13 +2297,13 @@ function meshOnePart(out,p,ship,opt,glow){
       if(!equipmentSkinPatches(ship,'p'+p.id).length)triangleMesh(out.struct,C.aeroPanelRibs(p),[154,161,169],48,254);return;
     }
     if(k==='wing'){hullTriangleMesh(out.struct,equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),opt.coded?d.col:p.paint?hex(p.paint):STRUCT_PAINT,36);return;}
-    if(isStructuralPart(p)&&p.form==='reference'&&C.REFERENCE_ASSETS[p.skinAsset]?.plainMetal){
+    if(isStructuralPart(p)&&p.form==='reference'&&meshAsset(p.skinAsset)?.plainMetal){
       const tone=opt.coded?d.col:p.paint?hex(p.paint):STRUCT_PAINT;
-      if(!opt.preview&&ship.solidCuts?.some(c=>ship.hull.assembly||c.structures))hullTriangleMesh(out.struct,equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),tone);
+      if(!opt.preview&&!meshAsset(p.skinAsset).paletteCodes&&ship.solidCuts?.some(c=>ship.hull.assembly||c.structures))hullTriangleMesh(out.struct,equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),tone);
       else appendReference(out.struct,p.skinAsset,v=>C.referencePartPoint(p,v),null,tone,opt.preview?[]:ship.hatches.filter(h=>h.portal&&!h.referenceMouth).map(h=>C.openingBounds(ship,h)).filter(Boolean),opt.preview?[]:equipmentSkinPatches(ship,'p'+p.id));
       return;
     }
-    if(isStructuralPart(p)&&(p.form==='reference'&&C.REFERENCE_ASSETS[p.skinAsset]||(p.form==='ellipsoid'&&ship.hullSkin?.enabled)))return;
+    if(isStructuralPart(p)&&(p.form==='reference'&&meshAsset(p.skinAsset)||(p.form==='ellipsoid'&&ship.hullSkin?.enabled)))return;
     if(k==='sensor'&&p.skinAsset)return;
     if(isStructuralPart(p)&&p.plate){hullTriangleMesh(out.plate,equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),opt.coded?PLATE_CODED:p.paint?hex(p.paint):ship.paint==='dark'?PLATE_DARK:ship.paint==='cis'?PLATE_CIS:PLATE_PAINT,64);if(p.bands)structureBands(p,out.plate,equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)));if(p.stripes&&p.form==='shell')shellStripes(p,out.plate);return;}
     // v24 Solids measured from the user's STL models (the CIS examples, ids from 100000) form the hull itself:
@@ -2311,7 +2316,7 @@ function meshOnePart(out,p,ship,opt,glow){
     if(p.boxSize){const f=p.boxFrame;box(out.interior,[...f.fw,...f.up,...f.rt],p.c,0,0,0,...p.boxSize,color);return;}
     if(k==='machinery'){machineryMesh(out,p,ship,color,opt);return;}
     if(k==='engineCore'){engineCoreMesh(out.interior,p,color);return;}
-    if(k==='sensor'){sensorShell(out.struct,p,color);return;}
+    if(k==='sensor'){const v0=out.struct.n;sensorShell(out.struct,p,color);noWindowRange(out.struct,v0);return;}
     // v21 A cockpit shows as tinted canopy glass where it stands out of the hull; an astromech as its dome.
     // v24 A crew seat (a fixed room) draws as an interior compartment like any room.
     if(k==='cockpit'&&!p.room){const canopy=C.canopyTriangles?.(p);if(canopy)triangleMesh(out.struct,canopy,opt.coded?color:CANOPY_GLASS,36);else sphere(C.isInternal(p)?out.interior:out.struct,p.c,p.d/2,opt.coded?color:CANOPY_GLASS,10,4);return;}
@@ -2503,7 +2508,7 @@ function equipmentSkinTriangles(ship,host,T){
  if(patches.length){const cutters=equipmentSkinCutters(patches),out=[];for(let i=0;i+8<T.length;i+=9)for(const p of equipmentSkinFragments([Array.from(T.slice(i,i+3)),Array.from(T.slice(i+3,i+6)),Array.from(T.slice(i+6,i+9))],cutters))C.triangulateFan(p,out);result=out;}
  return C.launcherRecessTriangles?.(ship,host,result)||result;
 }
-function launcherRecessHost(ship,host){return !!ship?.fits?.some(f=>C.isShipLauncher?.(f)&&f.launcherEmbedded&&!f.float&&(String(f.host??'hull')===String(host)||'p'+f.host===String(host)));}
+function launcherRecessHost(ship,host){return !!ship?.fits?.some(f=>C.assetLauncherSunk?.(f)?C.launcherRecessHostKey(f)===String(host).replace(/^p/,''):C.isShipLauncher?.(f)&&f.launcherEmbedded&&!f.float&&(String(f.host??'hull')===String(host)||'p'+f.host===String(host)));}
 // The shared physical cutter clips world positions. Interpolate the source
 // triangle's UVs for every retained point so reference textures keep their atlas.
 function launcherReferenceSkin(ship,host,data){
@@ -2623,7 +2628,7 @@ function placementAuthoringOccluded(ship,o,d,limit,options){
   if(part.k==='engine'){
    // The skin may extend beyond the physical cylinder. Its authored corner
    // transform is cheap; decoding/building that skin on a pointer is not.
-   const appearance=C.engineAppearance?.(part)||part,asset=C.REFERENCE_ASSETS[appearance.skinAsset];
+   const appearance=C.engineAppearance?.(part)||part,asset=meshAsset(appearance.skinAsset);
    if(asset&&C.referenceEnginePoint)for(const x of [-.50004,.50004])for(const y of [-.50004,.50004])for(const z of [-.50004,.50004]){const p=C.referenceEnginePoint(appearance,[x,y,z],asset);for(let a=0;a<3;a++){bounds[a]=Math.min(bounds[a],p[a]);bounds[a+3]=Math.max(bounds[a+3],p[a]);}}
   }
   if(!placementRayBeforeBounds(o,d,bounds,limit))continue;
@@ -3294,7 +3299,7 @@ function meshRayField(g,ship,h,b,open){
 
 
 function engineBell(out,p,a,b,u,color,glow,ship){
- const hasSkin=!!C.REFERENCE_ASSETS[C.engineAppearance(p)?.skinAsset],r=p.d/2,on=!p.placement?.pendingGeometry&&!p.placement?.validationFailed&&C.engineVented(ship,p)&&!!C.reactorFor(ship,p),f=C.frameAxis(u),throat=C.clamp(p.throatRatio??.34,.18,.8),tip=C.add(a,C.mul(u,C.len(C.sub(b,a))*.16));
+ const hasSkin=!!meshAsset(C.engineAppearance(p)?.skinAsset),r=p.d/2,on=!p.placement?.pendingGeometry&&!p.placement?.validationFailed&&C.engineVented(ship,p)&&!!C.reactorFor(ship,p),f=C.frameAxis(u),throat=C.clamp(p.throatRatio??.34,.18,.8),tip=C.add(a,C.mul(u,C.len(C.sub(b,a))*.16));
  if(!hasSkin){
  axisFrustum(out.engine,a,b,r*.6,r,color,false);
  // The inside of the bell must face inward; reversing the axis alone is insufficient.
@@ -3392,8 +3397,8 @@ function arcPaintBands(p,g){
 // a model's tone correction may brighten as well as darken its texture.
 const REF_ONE=[128,128,128];
 function refTone(id,base=WHITE){const f=C.REFERENCE_TONE[id]||[1,1,1];return [0,1,2].map(i=>Math.max(0,Math.min(255,Math.round(base[i]/255*128*f[i]))));}
-function plainFitAsset(f){return C.REFERENCE_ASSETS[f.skinAsset||C.FITS[f.k]?.asset]?.plainMetal;}
-function familyReferenceAsset(f){const id=f.skinAsset||C.FITS[f.k]?.asset,a=C.REFERENCE_ASSETS[id];return id!=='isd_heavy_octuple'&&C.FITS[f.k]?.cat==='w'&&a&&['imperial-photo-family','light-photo-family','capital-photo-family','moncal-photo-family','point-defense-photo','cis-photo-family'].includes(a.nativeCalibration)?a:null;}
+function plainFitAsset(f){return meshAsset(f.skinAsset||C.FITS[f.k]?.asset)?.plainMetal;}
+function familyReferenceAsset(f){const id=f.skinAsset||C.FITS[f.k]?.asset,a=meshAsset(id);return C.FITS[f.k]?.cat==='w'/* 2026-12-17 R24: the octuple is an R24 model now and takes the shared paint like the others */&&a&&!a.paletteCodes/* regression review 2026-12-17: an R24 model keeps its own skin and colours (the family paint set every vertex to one tone, alpha 255) and its distant-view mesh, even under an old key */&&['imperial-photo-family','light-photo-family','capital-photo-family','moncal-photo-family','point-defense-photo','cis-photo-family'].includes(a.nativeCalibration)?a:null;}
 function sharedProceduralTurret(f){return ['pd','ionL','cturret'].includes(f.k)&&!C.FITS[f.k]?.asset;}
 // The supplied FBX has no texture atlas. Keep its indexed normals and geometry,
 // but render it with the ordinary fitting metal in the editor and fleet alike.
@@ -3405,12 +3410,21 @@ function fitReferenceTransform(f){
  return v=>[origin[0]+v[0]*x[0]+v[1]*y[0]+v[2]*z[0],origin[1]+v[0]*x[1]+v[1]*y[1]+v[2]*z[1],origin[2]+v[0]*x[2]+v[1]*y[2]+v[2]*z[2]];
 }
 const PLAIN_FIT_CACHE=new WeakMap();
+// 2026-12-17 the distant-view mesh of an R24 model (asset.lod), split at its own level indices.
+const PLAIN_FIT_FAR_CACHE=new WeakMap();
+function appendPlainFitFar(g,f){
+ const id=f.skinAsset||C.FITS[f.k].asset,a=meshAsset(id),l=a?.lod,d=l&&C.decodeReferenceLod?.(id);if(!d)return false;
+ const key=JSON.stringify([f,C.fitSpec(f)],(k,v)=>k.startsWith('_')?undefined:v);let item=PLAIN_FIT_FAR_CACHE.get(f);
+ if(!item||item.key!==key){const mesh=new Geo(l.n);appendReference(mesh,id,fitReferenceTransform(f),null,a.paletteCodes?STRUCT_PAINT:FC.body,[],[],null,null,{asset:{...a,n:l.n,faces:l.faces},mesh:d});
+  mesh.drawElevationIndexStart=l.elevationIndexStart;mesh.drawTraverseIndexStart=l.traverseIndexStart;item={key,mesh};PLAIN_FIT_FAR_CACHE.set(f,item);}
+ appendGeo(g,item.mesh);if(g.ni===item.mesh.ni){g.drawElevationIndexStart=item.mesh.drawElevationIndexStart;g.drawTraverseIndexStart=item.mesh.drawTraverseIndexStart;}return true;
+}
 function appendPlainFit(g,f){
  const key=JSON.stringify([f,C.fitSpec(f)],(k,v)=>k.startsWith('_')?undefined:v);let item=PLAIN_FIT_CACHE.get(f);
- if(!item||item.key!==key){const id=f.skinAsset||C.FITS[f.k].asset,mesh=new Geo(C.REFERENCE_ASSETS[id].n);appendReference(mesh,id,fitReferenceTransform(f),null,FC.body);
+ if(!item||item.key!==key){const id=f.skinAsset||C.FITS[f.k].asset,mesh=new Geo(meshAsset(id).n);appendReference(mesh,id,fitReferenceTransform(f),null,meshAsset(id).paletteCodes?STRUCT_PAINT:FC.body);
   // These models have no fitting atlas. Keep their UVs within its metal panel,
   // so triangle interiors cannot sample the separate dark window band.
-  for(let i=0;i<mesh.n;i++){mesh.uv[i*2]=UV_WHITE[0]+C.clamp(mesh.uv[i*2],0,1)*(UV_WHITE[2]-UV_WHITE[0]);mesh.uv[i*2+1]=UV_WHITE[1]+C.clamp(mesh.uv[i*2+1],0,1)*(UV_WHITE[3]-UV_WHITE[1]);}
+  if(!meshAsset(id).paletteCodes)for(let i=0;i<mesh.n;i++){mesh.uv[i*2]=UV_WHITE[0]+C.clamp(mesh.uv[i*2],0,1)*(UV_WHITE[2]-UV_WHITE[0]);mesh.uv[i*2+1]=UV_WHITE[1]+C.clamp(mesh.uv[i*2+1],0,1)*(UV_WHITE[3]-UV_WHITE[1]);}
   item={key,mesh};PLAIN_FIT_CACHE.set(f,item);}
  appendGeo(g,item.mesh);
 }
@@ -3500,6 +3514,23 @@ function turretMinimumPointDefense(a,raw,id){
   for(const [x,r]of rings)for(let i=0;i<N;i++){const t=i/N*Math.PI*2;P.push([x,b.root[1]+r*Math.cos(t),b.root[2]+r*Math.sin(t)]);}
   for(let ring=0;ring<3;ring++)for(let i=0;i<N;i++){const j=(i+1)%N,x=ring*N+i,y=ring*N+j,X=x+N,Y=y+N;F.push([x,y,Y],[x,Y,X]);}F.push([0,3,2],[0,2,1],[12,13,14],[12,14,15]);barrels.push(add(b,mesh(P,F)));return true;};
  let elevationIndexStart=0,elevationVertexStart=0,sphereMeshRange;
+ // 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」「砲塔モデルは読み込みの軽量化もかけて」): an R24 point
+ // defence has no component rows, only its layers (fixed base, traverse, elevation, barrels). Its cached draw copy
+ // keeps one box per layer and a four-sided solid tube per barrel, with the same layer boundaries.
+ if(!a.components?.length&&Number.isInteger(a.traverseVertexStart)&&Number.isInteger(a.elevationVertexStart)&&a.barrelCenters?.length){
+  const range=(v0,v1)=>({firstVertex:v0,vertices:v1-v0}),b0=a.barrelCenters.reduce((m,b)=>Math.min(m,b.firstVertex),a.n),solid=b=>{if(!b.root?.every(Number.isFinite)||!b.muzzle?.every(Number.isFinite)||Math.abs((b.axis||[])[0]-1)>1e-8||!(b.outerRadiusM>0))return false;
+   const P=[],F=[],N=4;for(const x of [b.root[0],b.muzzle[0]])for(let i=0;i<N;i++){const t=(i+.5)/N*Math.PI*2;P.push([x,b.root[1]+b.outerRadiusM*Math.cos(t),b.root[2]+b.outerRadiusM*Math.sin(t)]);}
+   for(let i=0;i<N;i++){const j=(i+1)%N;F.push([i,j,N+j],[i,N+j,N+i]);}F.push([0,2,1],[0,3,2],[4,5,6],[4,6,7]);barrels.push(add(b,mesh(P,F)));return true;};
+  if(!(a.traverseVertexStart<=a.elevationVertexStart&&a.elevationVertexStart<=b0))return null;
+  let traverseIndexStart=0,traverseVertexStart=0;
+  if(a.traverseVertexStart>0)box({label:'R24 fixed base'},bounds(range(0,a.traverseVertexStart)));traverseIndexStart=idx.length;traverseVertexStart=pos.length/3;
+  if(a.elevationVertexStart>a.traverseVertexStart)box({label:'R24 traverse'},bounds(range(a.traverseVertexStart,a.elevationVertexStart)));elevationIndexStart=idx.length;elevationVertexStart=pos.length/3;
+  if(b0>a.elevationVertexStart)box({label:'R24 elevation'},bounds(range(a.elevationVertexStart,b0)));
+  for(const b of a.barrelCenters)if(!solid(b))return null;
+  if(idx.length>=a.faces*3)return null;
+  const asset={...a,n:pos.length/3,faces:idx.length/3,components:[],barrelCenters:barrels,traverseIndexStart,traverseVertexStart,elevationIndexStart,elevationVertexStart,housingVertices:elevationVertexStart,housingFaces:elevationIndexStart/3,renderOnly:true,minimumPointDefense:true};delete asset.data;delete asset.dataFrom;
+  return {asset,mesh:{pos:Float32Array.from(pos),uv:Float32Array.from(uv),idx:Uint32Array.from(idx)},source:{vertices:a.n,faces:a.faces},reduced:true};
+ }
  if(id==='moncal_pd_triple'){
   const sphere=a.components.find(r=>r.normalMode==='sphere'),part=sphere&&turretDrawSphere(a,sphere,8,4);if(!part||a.barrelCenters?.length!==3)return null;sphereMeshRange=add(sphere,part);
  }else{
@@ -3515,11 +3546,13 @@ function turretMinimumPointDefense(a,raw,id){
  return {asset,mesh:{pos:Float32Array.from(pos),uv:Float32Array.from(uv),idx:Uint32Array.from(idx)},source:{vertices:a.n,faces:a.faces},reduced:true};
 }
 function turretRenderAsset(id){
- const source=C.REFERENCE_ASSETS[id];if(!source)return null;let result=TURRET_RENDER_ASSET_CACHE.get(source);if(result)return result;
+ const source=meshAsset(id);if(!source)return null;let result=TURRET_RENDER_ASSET_CACHE.get(source);if(result)return result;
  const raw=C.decodeReference(id);if(!raw)return null;
  const original=()=>({asset:source,mesh:raw,source:{vertices:source.n,faces:source.faces},reduced:false});
+ // 2026-12-17 R24 models (user「角は取らずに外見上構造物とほぼ同じに」, no lossy reduction): an R24 model is drawn whole in the fittings mesh with its own skin and colours, so its render asset is the model itself (the minimum point-defence proxy and the draw spheres and barrels belonged to the replaced models)
+ if(source.paletteCodes){result=original();TURRET_RENDER_ASSET_CACHE.set(source,result);return result;}
  const pointDefense=turretMinimumPointDefense(source,raw,id);if(pointDefense){TURRET_RENDER_ASSET_CACHE.set(source,pointDefense);return pointDefense;}
- if(id==='isd_heavy_octuple'||!['imperial-photo-family','light-photo-family','capital-photo-family','moncal-photo-family','point-defense-photo','cis-photo-family'].includes(source.nativeCalibration)||!source.components?.length){result=original();TURRET_RENDER_ASSET_CACHE.set(source,result);return result;}
+ if(!['imperial-photo-family','light-photo-family','capital-photo-family','moncal-photo-family','point-defense-photo','cis-photo-family'].includes(source.nativeCalibration)||!source.components?.length){result=original();TURRET_RENDER_ASSET_CACHE.set(source,result);return result;}
  const rows=source.components.slice().sort((x,y)=>x.firstIndex-y.firstIndex||y.indices-x.indices),partition=[];let end=0;
  // Some authored houses also record a parent component around several small
  // cells. Draw those triangles once while retaining every nested metadata row.
@@ -3568,12 +3601,26 @@ function appendFamilyReference(g,f){
     const gradient=c.map((v,k)=>(raw.pos[i*3+k]*a.size[k]+a.c[k]-v)/(part.normalRadiiM[k]**2)),tip=c.map((v,k)=>(v+gradient[k]-a.c[k])/a.size[k]),n=C.norm(C.sub(point(tip),worldCenter));
     for(let j=0;j<3;j++)mesh.nor[i*3+j]=n[j]*127;
    }}
-  mesh.drawElevationIndexStart=a.elevationIndexStart;item={key,mesh};FAMILY_REFERENCE_CACHE.set(f,item);}
- if(g.ni===0)g.drawElevationIndexStart=item.mesh.drawElevationIndexStart;
+  mesh.drawElevationIndexStart=a.elevationIndexStart;if(Number.isInteger(a.traverseIndexStart))mesh.drawTraverseIndexStart=a.traverseIndexStart;item={key,mesh};FAMILY_REFERENCE_CACHE.set(f,item);}
+ if(g.ni===0){g.drawElevationIndexStart=item.mesh.drawElevationIndexStart;if(Number.isInteger(item.mesh.drawTraverseIndexStart))g.drawTraverseIndexStart=item.mesh.drawTraverseIndexStart;}
  appendGeo(g,item.mesh);
 }
 function appendReference(g,id,point,filter,color=WHITE,cuts=[],skinPatches=[],ship=null,host=null,drawAsset=null){
- const a=drawAsset?.asset||C.REFERENCE_ASSETS[id],d=drawAsset?.mesh||C.decodeReference(id);if(!a||!d)return;if(!a.plainMetal)color=refTone(id,color);
+ const a=drawAsset?.asset||meshAsset(id);if(a?.paletteCodes){const start=g.n;appendReferenceMesh(g,id,point,filter,color,cuts,skinPatches,ship,host,drawAsset);applyPaletteCodes(g,start,a,color);return;}
+ appendReferenceMesh(g,id,point,filter,color,cuts,skinPatches,ship,host,drawAsset);
+}
+// 2026-12-17 R24 models (user「白いところは構造物と同じスキンでそのまま色も変えられるように。黒いところや色がついてるとこは実際にその色で実装して」,
+// 「武装やレーダー系には窓を書かないようにして」): each vertex's u holds its part's colour code (0: the skin in the given tone, which the
+// player's paint changes; k: the model's palette[k-1], fixed). Skin vertices take the structures' plating (247), fixed ones their colour
+// (249); neither shows windows or lit ports, and both sample a plain spot of any atlas.
+// Equipment drawn among the structures (sensors, radar, fire control): its own texture and colours, but never ports or lit windows.
+function noWindowRange(g,start){for(let i=start;i<g.n;i++){const k=i*4+3;if(g.col[k]!==247&&g.col[k]!==249)g.col[k]=250;}}
+function applyPaletteCodes(g,start,a,tone){
+ const pal=(a.palette||[]).map(hex);
+ for(let i=start;i<g.n;i++){const code=Math.round(g.uv[i*2]*65535),c=code>0?pal[code-1]:null,col=c||tone;g.uv[i*2]=TURRET_PAINT_UV[0];g.uv[i*2+1]=TURRET_PAINT_UV[1];g.col[i*4]=col[0];g.col[i*4+1]=col[1];g.col[i*4+2]=col[2];g.col[i*4+3]=c?249:247;}
+}
+function appendReferenceMesh(g,id,point,filter,color,cuts,skinPatches,ship,host,drawAsset){
+ const a=drawAsset?.asset||meshAsset(id),d=drawAsset?.mesh||C.decodeReference(id);if(!a||!d)return;if(!a.plainMetal)color=refTone(id,color);
  const pos=new Float32Array(d.pos.length),nor=new Float32Array(d.pos.length),indices=[];
  for(let i=0;i<d.pos.length;i+=3)pos.set(point([d.pos[i],d.pos[i+1],d.pos[i+2]],a),i);
  // The common uncut reference keeps every source index. Accumulate the
@@ -3627,11 +3674,12 @@ function meshReferenceParts(ship,ranges,only,opt={}){
  const one=(p,a)=>{
   if(p.k==='engine'){if(opt.preview){const d=C.engineSkinMesh(p);if(d)indexedReference(refEngine,d,refTone(d.skinAsset));}else appendEngineSplit(refEngine,refPlant,ship,p);return;}
   if(isStructuralPart(p)&&!opt.preview&&ship.solidCuts?.some(c=>ship.hull.assembly||c.structures)){p._solidCutShip=ship;hullTriangleMesh(refStruct,equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),(p.paint?hex(p.paint):[205,211,216]).map(v=>Math.round(v/2)),40);return;}
-  if(isStructuralPart(p)){appendReference(refStruct,p.skinAsset,v=>C.referencePartPoint(p,v),null,p.paint?hex(p.paint):WHITE,opt.preview?[]:ship.hatches.filter(h=>h.portal&&!h.referenceMouth).map(h=>C.openingBounds(ship,h)).filter(Boolean),opt.preview?[]:equipmentSkinPatches(ship,'p'+p.id),opt.preview?null:ship,'p'+p.id);return;}
-  const size=p.skinSize||a.size,scale=p.d/Math.max(...size),r=(p.yaw||0)*Math.PI/180,rigid=p.placement?.mode==='direct'&&p.placement.parentStructureId!=null;
+  if(isStructuralPart(p)){const v0=refStruct.n;appendReference(refStruct,p.skinAsset,v=>C.referencePartPoint(p,v),null,p.paint?hex(p.paint):WHITE,opt.preview?[]:ship.hatches.filter(h=>h.portal&&!h.referenceMouth).map(h=>C.openingBounds(ship,h)).filter(Boolean),opt.preview?[]:equipmentSkinPatches(ship,'p'+p.id),opt.preview?null:ship,'p'+p.id);if(p.fireControl)noWindowRange(refStruct,v0);return;}
+  const size=p.skinSize||a.size,scale=p.d/Math.max(...size),r=(p.yaw||0)*Math.PI/180,rigid=p.placement?.mode==='direct'&&p.placement.parentStructureId!=null,v0=refStruct.n;
   appendReference(refStruct,p.skinAsset,v=>{const x=v[0]*size[0]*scale,y=v[1]*size[1]*scale,z=v[2]*size[2]*scale;return rigid?C.worldStruct(p,[x,y,z]):C.add(p.c,[x*Math.cos(r)-z*Math.sin(r),y,x*Math.sin(r)+z*Math.cos(r)]);});
+  if(p.k==='sensor'||C.FITS[p.k]||p.fireControl)noWindowRange(refStruct,v0);
  };
- for(const p of only||ship.parts){if(p._placementGeometry&&C.isShapePart(p))continue;if(C.isHullStructure?.(p)){const data=p.hullData?.hullSkin?.enabled?C.hullStructureGeometry(ship,p).referenceSkin:null;if(data){const before=geoMarks(out);indexedReference(refStruct,data,refTone(data.asset||p.hullData.hullSkin.asset,p.paint?hex(p.paint):WHITE)/* 2026-11-27 the hull structure's paint colour, as a structure's */);if(ranges)markRanges(ranges,p.id,before,out);}continue;}const a=C.REFERENCE_ASSETS[(p.k==='engine'?C.engineAppearance(p):p)?.skinAsset];if(!a||isStructuralPart(p)&&a.plainMetal)continue;const before=geoMarks(out);one(p,a);if(p.paint&&!isStructuralPart(p))for(const k in out)tintFitRange(out[k],before[k]||0,p);/* 2026-11-22 equipment drawn from a reference model takes its own colour */if(ranges)markRanges(ranges,p.id,before,out);}
+ for(const p of only||ship.parts){if(p._placementGeometry&&C.isShapePart(p))continue;if(C.isHullStructure?.(p)){const data=p.hullData?.hullSkin?.enabled?C.hullStructureGeometry(ship,p).referenceSkin:null;if(data){const before=geoMarks(out);indexedReference(refStruct,data,refTone(data.asset||p.hullData.hullSkin.asset,p.paint?hex(p.paint):WHITE)/* 2026-11-27 the hull structure's paint colour, as a structure's */);if(ranges)markRanges(ranges,p.id,before,out);}continue;}const a=meshAsset((p.k==='engine'?C.engineAppearance(p):p)?.skinAsset);if(!a||isStructuralPart(p)&&a.plainMetal)continue;const before=geoMarks(out);one(p,a);if(p.paint&&!isStructuralPart(p))for(const k in out)tintFitRange(out[k],before[k]||0,p);/* 2026-11-22 equipment drawn from a reference model takes its own colour */if(ranges)markRanges(ranges,p.id,before,out);}
  return {refStruct,refEngine,refPlant};
 }
 function meshReferenceFits(ship,ranges,only){
@@ -3792,9 +3840,17 @@ function meshFoilFitPreview(ship, groups, fraction) {
   }
   return {previewFits, previewRefFits};
 }
+// 2026-12-17 (user「距離で切り替え」「砲のサイズにより距離を変えないと不自然なことになる」): a turret part's distant-view mesh
+// once that mesh's own departure from the full model (lod.errorM, in metres; larger for a larger gun) is under half a pixel at
+// this distance, so every gun switches where the change cannot be seen, whatever its size.
+const LOD_SWITCH_PX=.5;
+function turretFarMesh(asset,name,dist,focal){
+ if(!asset._farMap){const map={};for(const t of asset.turrets||[])if(t.lod){map[t.mesh]=[t.lod.mesh,t.lod.errorM];if(t.bodyMesh&&t.lod.bodyMesh)map[t.bodyMesh]=[t.lod.bodyMesh,t.lod.errorM];if(t.baseMesh&&t.lod.baseMesh)map[t.baseMesh]=[t.lod.baseMesh,t.lod.errorM];}asset._farMap=map;}
+ const f=asset._farMap[name];return f&&asset.meshes?.[f[0]]&&f[1]*focal/Math.max(1,dist)<LOD_SWITCH_PX?f[0]:name;
+}
 function fleetTurretList(asset,unit){
  if(unit.turrets)return unit.turrets;if(!asset.surfaceTurrets)return [];
- return (asset.turrets||[]).filter(t=>t.mesh).flatMap(t=>{const foil=asset.foils?.find(f=>f.id===t.foilId),X=foil?foilTransform(foil,unit.foils?.[foil.id]):null,part=(mesh,pivot)=>({mesh,pivot:X?X.point(pivot):pivot,restPivot:pivot,rot:X?X.rot:MAT3_I});return t.bodyMesh?[part(t.bodyMesh,t.bodyPivot),part(t.mesh,t.pivot)]:[part(t.mesh,t.pivot)];});
+ return (asset.turrets||[]).filter(t=>t.mesh).flatMap(t=>{const foil=asset.foils?.find(f=>f.id===t.foilId),X=foil?foilTransform(foil,unit.foils?.[foil.id]):null,part=(mesh,pivot)=>({mesh,pivot:X?X.point(pivot):pivot,restPivot:pivot,rot:X?X.rot:MAT3_I});return [...(t.baseMesh?[part(t.baseMesh,t.basePivot)]:[]),...(t.bodyMesh?[part(t.bodyMesh,t.bodyPivot)]:[]),part(t.mesh,t.pivot)];});
 }
 function mat3Point(R,v){return [R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]];}
 function fleetFoilPose(asset,unit,foil,center=asset.center){
@@ -3881,7 +3937,7 @@ function skinTurretPose(f){
  const d=C.FITS[f.k],ds=C.decodeReference(f.skinAsset),dc=C.decodeReference(d.asset);if(!ds||!dc||ds.pos.length!==dc.pos.length)return null;
  const fake={...f,skinAsset:undefined,p:[0,0,0],a:2,base:0,ped:0,low:0,assetYaw:0,mountAxis:undefined,localMount:undefined,mountOffset:0},A=[],B=[],stride=Math.max(1,Math.floor(ds.pos.length/3/600));
  for(let i=0;i<ds.pos.length/3;i+=stride){A.push(C.referenceFitPoint(fake,[dc.pos[i*3],dc.pos[i*3+1],dc.pos[i*3+2]]));B.push(C.referenceFitPoint(f,[ds.pos[i*3],ds.pos[i*3+1],ds.pos[i*3+2]]));}
- const size=Math.max(...C.REFERENCE_ASSETS[f.skinAsset].size),plain=hornFit(A,B),mir=hornFit(A.map(v=>[v[0],v[1],-v[2]]),B);
+ const size=Math.max(...meshAsset(f.skinAsset).size),plain=hornFit(A,B),mir=hornFit(A.map(v=>[v[0],v[1],-v[2]]),B);
  const best=[plain&&{...plain,m:1},mir&&{...mir,m:-1}].filter(Boolean).sort((a,b)=>a.rms-b.rms)[0];if(!best||best.rms>size*.08)return null;
  const ma=best.m<0?[best.ma[0],best.ma[1],-best.ma[2]]:best.ma,pivot=C.sub(best.mb,best.ap(ma));
  return {pivot,axis:C.norm(best.ap([0,1,0])),fw:C.norm(best.ap([1,0,0]))};
@@ -3889,8 +3945,8 @@ function skinTurretPose(f){
 // Mirrored source copies list their vertices in another order; they take the
 // pose of the copy they mirror across the centreline.
 function mirroredTurretPose(f,fits,poses){
- const a=C.REFERENCE_ASSETS[f.skinAsset];if(!a)return null;
- for(const g of fits){const b=C.REFERENCE_ASSETS[g.skinAsset],pg=poses.get(g.id);if(!b||!pg||g===f||g.k!==f.k)continue;
+ const a=meshAsset(f.skinAsset);if(!a)return null;
+ for(const g of fits){const b=meshAsset(g.skinAsset),pg=poses.get(g.id);if(!b||!pg||g===f||g.k!==f.k)continue;
   if(Math.abs(a.c[0]-b.c[0])>.5||Math.abs(a.c[1]-b.c[1])>.5||Math.abs(a.c[2]+b.c[2])>.5||a.size.some((v,i)=>Math.abs(v-b.size[i])>.05))continue;
   const og=C.fitOrigin(g),of=C.fitOrigin(f),m=v=>[v[0],v[1],-v[2]],rel=C.sub(pg.pivot,og);
   return {pivot:C.add(of,m(rel)),axis:m(pg.axis),fw:m(pg.fw)};}
@@ -3927,10 +3983,17 @@ function trialTurrets(model,put,ranges){
    out.push({id:f.id,k:f.k,name:spec.short||spec.name,trenchAggregate:true,noModel:true,aggregateCount:row.count??f.aggregateCount,aggregateBarrels:d.barrels||1,volleyTT,mesh:null,broadsideBattery:true,muzzles,rowSpan:row.rowSpan,pivot:muzzles[0].slice(),axis:across,fw:wall,origin:muzzles[0].slice(),mount:fr.up,r:d.r,hm:0,embedded:true,fixed:true,casemate:true,barrels:muzzles.length,cycle:d.cycle||2.5,tt:volleyTT,ion:!!d.ion&&!d.tt,rate:C.turretRate(f),power:d.power||0,cap:C.needsCapacitor(f)});continue;
   }
   const d=C.fitSpec(f),spec=C.FITS[f.k],pose=poses.get(f.id),axis=C.norm(pose.axis),fw=C.norm(C.sub(pose.fw,C.mul(axis,C.dot(pose.fw,axis)))),rot=turning.has(f.id);
-  let mesh=null,bodyMesh=null,authored=null;const g=C.authoredTurretGeometry?.(f);if(rot){if(sharedProceduralTurret(f)||spec.asset&&(!plainFitAsset(f)||g)){const plain=plainFitAsset(f)&&!familyReferenceAsset(f),geo=plain?new Geo(16):meshReferenceFits(model,null,[f]),tex=plain?'fits':'reference',emi=plain?.6:null;if(plain){appendPlainFit(geo,f);tintFitRange(geo,0,f);}mesh=(plain?'tur_':'refTur_')+f.id;const split=Number.isInteger(geo.drawElevationIndexStart)?geo.drawElevationIndexStart:g?.indexStart;
-   if(Number.isInteger(split)&&split>=0&&split<geo.ni&&split%3===0){authored=g;bodyMesh=(plain?'turBody_':'refTurBody_')+f.id;put(bodyMesh,geoIndices(geo,geo.idx.subarray(0,split)),tex,emi);put(mesh,geoIndices(geo,geo.idx.subarray(split,geo.ni)),tex,emi);}else put(mesh,geo,tex,emi);
+  let mesh=null,bodyMesh=null,baseMesh=null,authored=null,farMeshes=null;const g=C.authoredTurretGeometry?.(f);if(rot){if(sharedProceduralTurret(f)||spec.asset&&(!plainFitAsset(f)||g)){const plain=plainFitAsset(f)&&!familyReferenceAsset(f),geo=plain?new Geo(16):meshReferenceFits(model,null,[f]),tex=plain?'fits':'reference',emi=plain?.6:null;if(plain){appendPlainFit(geo,f);tintFitRange(geo,0,f);}mesh=(plain?'tur_':'refTur_')+f.id;const split=Number.isInteger(geo.drawElevationIndexStart)?geo.drawElevationIndexStart:g?.indexStart;
+   // 2026-12-17 R24 turrets: a fixed base (before traverseIndexStart) is a third mesh that never turns; a turret with no turning housing (a ball on its base) has no body mesh.
+   const baseSplit=Number.isInteger(geo.drawTraverseIndexStart)?geo.drawTraverseIndexStart:g?.baseIndexStart,b0=Number.isInteger(split)&&Number.isInteger(baseSplit)&&baseSplit>0&&baseSplit<=split&&baseSplit%3===0?baseSplit:0;
+   if(Number.isInteger(split)&&split>=0&&split<geo.ni&&split%3===0){authored=g;if(b0){baseMesh=(plain?'turBase_':'refTurBase_')+f.id;put(baseMesh,geoIndices(geo,geo.idx.subarray(0,b0)),tex,emi);}if(split>b0){bodyMesh=(plain?'turBody_':'refTurBody_')+f.id;put(bodyMesh,geoIndices(geo,geo.idx.subarray(b0,split)),tex,emi);}put(mesh,geoIndices(geo,geo.idx.subarray(split,geo.ni)),tex,emi);}else put(mesh,geo,tex,emi);
+   // 2026-12-17 (user「距離で切り替え」「砲のサイズにより距離を変えないと不自然なことになる」): the same three parts from the model's
+   // distant-view mesh; the fleet view draws them once the mesh's own departure (lod.errorM) is under half a pixel on screen.
+   if(plain&&authored){const fg=new Geo(16);if(appendPlainFitFar(fg,f)){tintFitRange(fg,0,f);const fs=fg.drawElevationIndexStart,ft=fg.drawTraverseIndexStart,fb=Number.isInteger(ft)&&ft>0&&ft<=fs&&ft%3===0?ft:0;
+    if(Number.isInteger(fs)&&fs>=0&&fs<fg.ni&&fs%3===0&&(!!b0)===(!!fb)&&(split>b0)===(fs>fb)){const fm={mesh:'turFar_'+f.id,errorM:meshAsset(f.skinAsset||spec.asset).lod.errorM};
+     if(fb){fm.baseMesh='turFarBase_'+f.id;put(fm.baseMesh,geoIndices(fg,fg.idx.subarray(0,fb)),tex,emi);}if(fs>fb){fm.bodyMesh='turFarBody_'+f.id;put(fm.bodyMesh,geoIndices(fg,fg.idx.subarray(fb,fs)),tex,emi);}put(fm.mesh,geoIndices(fg,fg.idx.subarray(fs,fg.ni)),tex,emi);farMeshes=fm;}}}
   }else{mesh='tur_'+f.id;FIT_SKIP_PED=all;try{put(mesh,meshFits(model,x=>x===f),'fits',.6);}finally{FIT_SKIP_PED=null;}}}
-  const embedded=C.surfaceBatteryGeometry?.(f),bay=C.broadsideBatteryGeometry?.(f);out.push({id:f.id,k:f.k,name:spec.short||spec.name,mesh,...(authored?{authored,bodyMesh,bodyPivot:authored.yawPivot}:{}),...(bay?{broadsideBattery:true,muzzles:bay.muzzles.map(p=>p.slice())}:{}),pivot:authored?.elevationPivot||pose.pivot,axis:authored?.axis||axis,fw:authored?.fw||fw,origin:authored?.elevationPivot||C.turretOrigin(f),mount:C.fitUp(f),r:d.r,hm:embedded?embedded.height:d.hm,embedded:!!embedded,fixed:!!spec.fixed,portWidth:bay?.width??embedded?.width,portHeight:bay?.height??embedded?.height,port:bay?{width:bay.width,height:bay.height,depth:bay.depth}:embedded?{width:embedded.width,height:embedded.height,depth:embedded.depth}:undefined,casemate:bay?true:embedded?false:!!(spec.casemate||spec.fixed),barrels:d.barrels||(spec.fixed?1:TRIAL_BARRELS[f.k]||2),cycle:d.cycle||2.5,tt:d.tt||0,ion:!!d.ion&&!d.tt,rate:C.turretRate(f),power:d.power||0,cap:C.needsCapacitor(f),rule:d.gunRule||null/* 2026-11-24 the placed gun's own rule (a craft laser's bore, barrel and rate) */});
+  const embedded=C.surfaceBatteryGeometry?.(f),bay=C.broadsideBatteryGeometry?.(f);out.push({id:f.id,k:f.k,name:spec.short||spec.name,mesh,...(authored?{authored,bodyMesh,bodyPivot:authored.yawPivot,...(baseMesh?{baseMesh,basePivot:authored.yawPivot}:{}),...(farMeshes?{lod:farMeshes}/* not 'far': app.js keeps its own t.far (out of reach) on the trial's turret copies */:{})}:{}),...(bay?{broadsideBattery:true,muzzles:bay.muzzles.map(p=>p.slice())}:{}),pivot:authored?.elevationPivot||pose.pivot,axis:authored?.axis||axis,fw:authored?.fw||fw,origin:authored?.elevationPivot||C.turretOrigin(f),mount:C.fitUp(f),r:d.r,hm:embedded?embedded.height:d.hm,embedded:!!embedded,fixed:!!spec.fixed,portWidth:bay?.width??embedded?.width,portHeight:bay?.height??embedded?.height,port:bay?{width:bay.width,height:bay.height,depth:bay.depth}:embedded?{width:embedded.width,height:embedded.height,depth:embedded.depth}:undefined,casemate:bay?true:embedded?false:!!(spec.casemate||spec.fixed),barrels:d.barrels||(spec.fixed?1:TRIAL_BARRELS[f.k]||2),cycle:d.cycle||2.5,tt:d.tt||0,ion:!!d.ion&&!d.tt,rate:C.turretRate(f),power:d.power||0,cap:C.needsCapacitor(f),rule:d.gunRule||null/* 2026-11-24 the placed gun's own rule (a craft laser's bore, barrel and rate) */});
  }
  return out;
 }
@@ -4031,7 +4094,7 @@ Renderer.prototype.drawFleet=function(m,opt){
   if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);}this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;gl.enable(gl.CULL_FACE);continue;}
   for(const door of a.doors||[]){const delta=[0,0,0],opening=fleetHatchOpening(u,door,opt.mode);if(door.from!=null&&(opening<door.from||opening>=door.to))continue;delta[door.axis]=door.side*door.travel*opening;const q=rv(delta);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.drawMesh(door.name,m,1,0);}this.off=u.pos;
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);this.drawMesh('hatchOpen',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);shields.push({u,a,names:['hatchRay',...(a.rays||[]).filter(r=>fleetHatchOpening(u,r,opt.mode)>0).map(r=>r.name)]});gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);
-  if(!lod&&sx<1.02){for(const t of fleetTurretList(a,u)){const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);this.drawMesh(t.mesh,m,1);}this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
+  if(!lod&&sx<1.02){const fe=this.eye(),ff=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2));for(const t of fleetTurretList(a,u)){const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-fe[0],this.off[1]-fe[1],this.off[2]-fe[2]),ff),m,1);}this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
   this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;
   this.shTile=null;for(const t of u.targets||[]){this.off=t.pos;this.modelCenter=[0,0,0];this.modelRot=t.rot||MAT3_I;this.drawMesh('trialTarget',m,1);}
   gl.enable(gl.CULL_FACE);

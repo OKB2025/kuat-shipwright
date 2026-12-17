@@ -25,5 +25,5 @@ test('batched reference transforms preserve every authored vertex, face and curv
 });
 
 test('a new720TT fitting resolves its static transform once instead of once per vertex',()=>{
- const f=fixture('utl'),point=C.referenceFitPoint;let calls=0;C.referenceFitPoint=(...args)=>{calls++;return point(...args);};try{const mesh=rendered(f);assert.ok(mesh.n>5000);assert.ok(calls<=8,'only the constant affine basis is resolved for thousands of vertices');}finally{C.referenceFitPoint=point;}
+ const f=fixture('utl'),point=C.referenceFitPoint;let calls=0;C.referenceFitPoint=(...args)=>{calls++;return point(...args);};try{const mesh=rendered(f);assert.ok(mesh.n>=C.REFERENCE_ASSETS[C.FITS.utl.asset].n&&mesh.n>1000)/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」「砲塔モデルは読み込みの軽量化もかけて」): old mesh.n > 5000, now every vertex of the asset and > 1000 because the replaced, lightened capital_twin720 R24 model has 1,845 vertices (was 5,584), all drawn: still well over a thousand for the call count below */;assert.ok(calls<=8,'only the constant affine basis is resolved for thousands of vertices');}finally{C.referenceFitPoint=point;}
 });

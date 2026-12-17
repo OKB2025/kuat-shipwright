@@ -13,6 +13,8 @@ function engineWeaponClearance(C,ship,options={}){
    let vertices=samples.get(assetId);if(!vertices){
     const m=C.decodeReference(assetId),ids=new Set();
     for(const row of a.components||[])for(const j of [0,.2,.4,.6,.8,1])ids.add(row.firstVertex+Math.floor((row.vertices-1)*j));
+    /* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): R24 assets have no component rows; sample their turning and elevating housing [traverseVertexStart, first barrel) the same way, or the replaced guns' housings would go unchecked */
+    if(!a.components?.length&&Number.isInteger(a.traverseVertexStart)){const end=(a.barrelCenters||[]).reduce((m,b)=>Math.min(m,b.firstVertex),a.n),step=Math.max(1,Math.ceil((end-a.traverseVertexStart)/64));for(let i=a.traverseVertexStart;i<end;i+=step)ids.add(i);if(end>a.traverseVertexStart)ids.add(end-1);}
     for(const b of a.barrelCenters||[])for(let j=0;j<b.vertices;j+=Math.max(1,Math.ceil(b.vertices/32)))ids.add(b.firstVertex+j);
     vertices=[...ids].map(i=>Array.from(m.pos.subarray(i*3,i*3+3)));samples.set(assetId,vertices);
    }

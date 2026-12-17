@@ -12,8 +12,8 @@ function duel(key,dist=1500){const a=C.fleetUnit('a',key,copy(built(key)),0),t=C
 
 test('the turret heat rule: w(f) = w0 + (W_MAX - w0) f^2, and V taken back from the rated power is the model volume of a plain turret',()=>{
  near(C.turretHeatLoss(.03,0),.03);near(C.turretHeatLoss(.03,1),C.GUN_HEAT.wMax);near(C.turretHeatLoss(.03,.5),.03+(C.GUN_HEAT.wMax-.03)*.25);
- const d=C.FITS.stl,h=C.turretHeatMount(d).heat;assert.ok(h,'a turbolaser carries its turret heat');near(h.w0,d.gunRule.coldLoss);near(h.v,d.gunRule.turretVolumeM3,1e-9);
- assert.deepEqual(copy(C.turretHeatMount(C.FITS.pd)),{},'a laser has no turret heat');
+ const d=C.FITS.stl,h=C.turretHeatMount(d).heat;assert.ok(h,'a turbolaser carries its turret heat');near(h.w0,d.gunRule.coldLoss/(1+d.gunRule.coldLoss))/* 2026-12-17 (user「充電の圧縮率も無くして、発熱量の損失分のみの追加」, physics review 2026-12-17): old w0 = coldLoss h (3 %), now h/(1+h): the cold loss as a share of the input (1+h)·bolt, so input = output + heat */;near(h.v,d.gunRule.turretVolumeM3,1e-9);
+ /* 2026-12-17 R24 turret swap (user「威力を下げなくていい、1MTの軽ターボレーザーという扱いにして」「撃ち方は通常の砲の式の通り、それで持って自動戦闘を行う」): old the pd was a laser with no turret heat ({}); it is now a 1 MT light turbolaser and carries its turret heat like any turbolaser (v = its gunhouse volume 56.3 m³, w0 = its 3 % cold loss as a share of the input, .03/1.03) */const pd=C.FITS.pd,hp=C.turretHeatMount(pd).heat;assert.equal(pd.gunRule.kind,'turbolaser');assert.ok(hp,'the 1 MT light turbolaser carries its turret heat');near(hp.w0,pd.gunRule.coldLoss/(1+pd.gunRule.coldLoss));near(hp.w0,C.GUN_RULES.r24.tlHeat/(1+C.GUN_RULES.r24.tlHeat));near(hp.v,pd.gunRule.turretVolumeM3,1e-9);
 });
 
 test('the example profiles: fed mounts carry their turret heat, fed modules the input of a volley, rates held by the plant',()=>{
@@ -41,7 +41,7 @@ test('a turbolaser\'s charging room only takes room: losing it does not stop the
 });
 
 test('every craft laser triggers at 4 Hz, its heat limit, and keeps its design rate as a record',()=>{
- for(const [k,extra] of [['claser',{boreM:.1,barrelM:.73,rateHz:4}],['claser',{rateHz:10}],['claser',{rateHz:1,nozzle:'track'}],['claserH',{boreM:.15,rateHz:2}],['cturret',{rateHz:1}]]){const r=C.fitSpec({k,...extra}).gunRule;assert.equal(r.rateHz,4,k);near(r.ratedHz,4);near(r.cycle,.25);near(r.heatFrac,r.coldLoss,1e-9)/* the plant's loss on the input (physics review 2026-11-29) */;assert.equal(r.designRateHz,Math.min(extra.rateHz,extra.nozzle?C.CRAFT_LASER_NOZZLE.trackHz:Infinity));}
+ for(const [k,extra] of [['claser',{boreM:.1,barrelM:.73,rateHz:4}],['claser',{rateHz:10}],['claser',{rateHz:1,nozzle:'track'}],['claserH',{boreM:.15,rateHz:2}],['cturret',{rateHz:1}]]){const r=C.fitSpec({k,...extra}).gunRule;assert.equal(r.rateHz,4,k);near(r.ratedHz,4);near(r.cycle,.25);near(r.heatFrac,(r.compression-1)/r.compression,1e-9)/* 2026-12-17 (user「充電の圧縮率も無くして、発熱量の損失分のみの追加」, physics review 2026-12-17): old heatFrac = coldLoss (the 5 % weapon waste on top of the 3 % charging loss, so heat + output exceeded the input); now only the charging loss, (c−1)/c of the input, is heat */;assert.equal(r.designRateHz,Math.min(extra.rateHz,extra.nozzle?C.CRAFT_LASER_NOZZLE.trackHz:Infinity));}
  const s=C.fitSpec({k:'claser',boreM:.1,barrelM:.73,rateHz:4});near(s.power,s.barrels*s.gunRule.shotChargeTT*C.TT*4,1e-9);const t2=C.fitSpec({k:'cturret'});assert.equal(t2.gunRule.rateHz,4,'a bare craft turret too');near(C.weaponChargeFactor(t2),t2.gunRule.compression,1e-12,'one barrel\'s shot');
  assert.deepEqual(copy(C.turretHeatMount(C.fitSpec({k:'claser',boreM:.1,barrelM:.73,rateHz:4}))),{},'no turret heat for a craft gun');
 });

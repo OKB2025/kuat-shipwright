@@ -10,14 +10,14 @@ const near = (a, b) => assert.ok(Number.isFinite(a) && Number.isFinite(b) && Mat
 
 // Actual saved-shape geometry, real reactor/fuel, real conduits and shared
 // charging volume. No profile power or weapon coefficient is invented here.
-function design(counts = [{kind: 'monCal34', count: 100}]) {
+function design(counts = [{kind: 'monCal34', count: 100}], height = 80) {
   const ship = C.newShip({L: 8000, W: 2000, H: 1000, plan: 'rect', sec: 'rect', bowW: 1, bowH: 1, stern: 1}, 'Compact trench combat');
   ship.autoHabitation = false; ship.detail = 0;
   ship.parts = [{id: 1, k: 'gen', c: [4000, 500, 0], d: 1000}, {id: 2, k: 'fuel', c: [6000, 500, 0], d: 500}, {id: 3, k: 'pump', c: [4000, 500, 620], d: 205}];
   /* 2026-12-05 fixture changed (parts consolidation, decision 11; docs/parts-consolidation-2026-12-05.md): every gun now runs on laser gas, so the
      rows were silent with no tank (no outgoing packet in 480 steps). A 10^6 m³ tank (4.9e5 TT) holds far more than any test here fires. */
   ship.fits = []; ship.hatches = []; ship.nextId = 5;/* 2026-12-08 #82 (user「レーザーガスを貯蔵区画に統合」): the laser-gas device is retired; the same 1000000 m³ of gas is held by a storage zone */require('./helpers/store-gas.cjs').loadGas(C,ship,1000000);
-  const configured = C.configureTrenchArmament(ship, {hostId: 'hull', newTrench: {side: 'both', from: .1, to: .9, level: .5, height: 80, depth: 100, mode: 'split'}, counts});
+  const configured = C.configureTrenchArmament(ship, {hostId: 'hull', newTrench: {side: 'both', from: .1, to: .9, level: .5, height, depth: 100, mode: 'split'}, counts});
   assert.equal(configured.ok, true, configured.error);
   const stats = C.computeStats(ship), profile = C.fleetProfile(stats, ship.name, ship);
   /* 2026-11-29 fixture changed (gun stage 2, docs/gun-power-heat-spec-2026-11-28.md): a ship directs one turret unless it has more fire control, and
@@ -40,7 +40,7 @@ function design(counts = [{kind: 'monCal34', count: 100}]) {
 }
 let small, large, mixed;
 function fixtures() {
-  small ||= design(); large ||= design([{kind: 'monCal34', count: 10000}]);
+  small ||= design(); large ||= design([{kind: 'monCal34', count: 10000}], 120/* 2026-12-17 R24 turret swap (user「モンカラマリの砲と40TTの８連装は何故変わってないのか」→ 55A replaced by the R24 model): old 80 m trench, now 120 m for this fixture only, because the R24 monCal34 seat is 14.76 × 8.08 m (was 8.55 × 6 m) and 10,000 of them no longer fit an 80 m opening (configureTrenchArmament: 砲座の幅と高さを保った列をトレンチ開口に収容できません); the small and mixed fixtures still fit and keep 80 m */);
   mixed ||= design([{kind: 'monCal34', count: 11}, {kind: 'pd', count: 1001}]);
   return {small, large, mixed};
 }
@@ -105,10 +105,12 @@ test('odd mixed totals share one actual capacitor per side without duplicating i
 test('port and starboard rows use the real opening, range and bounded per-muzzle obstruction rather than one center ray', () => {
   const {small: x} = fixtures(), u = unit(x.profile), mounts = x.profile.surface.mounts;
   const port = target(x.profile, -RANGE), stbd = target(x.profile, RANGE), fore = target(x.profile); fore.pos = [BOW_RANGE, 0, 0];
-  for (const kind of ['monCal34']) {const r = C.FITS[kind].gunRule; assert.ok(RANGE < r.holdM && BOW_RANGE < r.rangeM && r.rangeM < 8000, kind + ' reach');}
-  assert.ok(C.fleetFire(u, port, RANGE).gun > 0); assert.ok(C.fleetFire(u, stbd, RANGE).gun > 0); assert.equal(C.fleetFire(u, stbd, 8000).gun, 0, 'beyond the gun\'s own range nothing is fired');
+  /* 2026-12-17 R24 turret swap (user「最低口径と最低コイル長もなくして、PDFの式のみで」, answer「R まで（推奨）」): old 4 km < holdM and 7 km < rangeM < 8 km (beyond-range probes at 8 km and 100 km), now holdM is gone (0) and rangeM is the PDF's R = 5 s × v (monCal34 1,467 km), so the beyond-range probes stand just past R and at 2 R */
+  const R = C.FITS.monCal34.gunRule.rangeM;
+  for (const kind of ['monCal34']) {const r = C.FITS[kind].gunRule; assert.ok(r.holdM === 0 && BOW_RANGE < r.rangeM, kind + ' reach'); near(r.rangeM, C.GUN_RULES.r24.tlHalfS * r.boltMps);}
+  assert.ok(C.fleetFire(u, port, RANGE).gun > 0); assert.ok(C.fleetFire(u, stbd, RANGE).gun > 0); assert.equal(C.fleetFire(u, target(x.profile, R * 1.01), R * 1.01).gun, 0, 'beyond the gun\'s own range nothing is fired');
   assert.equal(C.fleetFire(u, fore, BOW_RANGE).gun, 0);
-  assert.equal(C.fleetFire(u, target(x.profile, 100000), 100000).gun, 0);
+  assert.equal(C.fleetFire(u, target(x.profile, 2 * R), 2 * R).gun, 0);
   const mount = mounts.find(m => m.normal[2] > 0), probe = {...u, p: {...x.profile, surface: {...x.profile.surface, mounts: [mount]}}}, open = C.fleetFire(probe, stbd, RANGE).gun;
   assert.ok(open > 0);
   // Four sample bins are moved inside the opposite wall. Their integer
@@ -141,7 +143,7 @@ test('actual reactor input charges empty shared banks and funds firing and weapo
   near(u.energy, energyBefore + u.surfaceLastFire.storedTT - u.surfaceLastFire.spent); assert.ok(u.surfaceLastFire.storedTT <= u.surfaceLastFire.charged * (1 + 1e-9));
   // 2026-11-24 (user「艦内に行く熱は圧縮分のエネルギーの5%で」): a turbolaser's firing heat is 5% of the confinement's share of its
   // input, 0.05 x c / (1 + c) with c = barrel / 19 m, carried by the profile as weaponWaste (was HEAT.waste.weapon, 5% of the input).
-  {const r = C.FITS.monCal34.gunRule, c = r.barrelM / C.GUN_RULES.turbolaser.chargeLen, o = (1 + c) * (r.feedK || 1) * (r.compression || 1) - 1; near(r.heatFrac, 2 * C.GUN_RULES.turbolaser.heat * o / (1 + o))/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): the shot carries the compression for its range (gunRule.compression) and the heat share is the loss at the rated power, twice the cold loss */; near(x.profile.weaponWaste, r.heatFrac); assert.ok(x.profile.weaponWaste < C.HEAT.waste.weapon);}
+  {const r = C.FITS.monCal34.gunRule; near(r.chargeHeat, C.GUN_RULES.r24.tlHeat); near(r.heatFrac, r.chargeHeat / (1 + r.chargeHeat))/* 2026-12-17 R24 turret swap (user「充電の圧縮率も無くして、発熱量の損失分のみの追加」): old heatFrac = 2 × 5 % × o / (1 + o) with o = (1 + barrel ÷ 19 m) × feedK × compression − 1, now the PDF's charging heat loss of a TL, 3 % of the stored shot: heatFrac = 0.03 ÷ 1.03 *//* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md): the shot carries the compression for its range (gunRule.compression) and the heat share is the loss at the rated power, twice the cold loss */; near(x.profile.weaponWaste, r.heatFrac); assert.ok(x.profile.weaponWaste < C.HEAT.waste.weapon);}
   /* 2026-11-29 expectation changed (gun stage 1b): the ship's weapon heat of the step is what the turrets shed (their stores take w(f) of the input) and the lasers' heat share; the stores keep the rest */
   near(u.ht.e.weapon, u.surfaceLastFire.turretHeatJ + u.surfaceLastFire.laserHeatJ); assert.ok(u.ht.e.weapon <= Math.max(x.profile.weaponWaste, C.GUN_HEAT.wMax) * u.pw.wpn * dt * (1 + 1e-9) + Object.values(u.surfaceTurretHeatJ || {}).reduce((n, J) => n + J, 0));
   assert.ok(C.shipFuelAvailableEnergyJ(u) < beforeFuel);

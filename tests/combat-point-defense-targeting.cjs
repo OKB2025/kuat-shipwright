@@ -23,16 +23,17 @@ function incoming(f,pos=[4500,0,0]){const missile={id:'incoming',sys:f.sys,side:
 
 test('only the actual twin and spherical point-defence definitions automatically intercept',()=>{
  for(const k of ['pd','monCalPD'])assert.equal(C.weaponRoles(C.FITS[k]).pointDefense,true,k);
- for(const k of ['single40','triple40','refVen','single500MT','single6MT','cturret']){
+ for(const k of ['single40','triple40','refVen','single500','single200','cturret']){/* 2026-12-17 R24 conversion (user「記録ごと消して、古い保存はR24の部品に置き換えて」): old single500MT / single6MT (the CR-90's small ordinary turbolasers), now single500 / single200 because those kinds were deleted and load as pd (「02番 点防御 1MT×2」), which is point defence; the still-existing 500 GT and 200 GT single turbolasers keep the "small ordinary gun" role */
   assert.ok(C.FITS[k].aa>0,k+' retains its original tracking rating');
   assert.equal(C.weaponRoles(C.FITS[k]).pointDefense,false,k);
   assert.equal(C.weaponRoles(C.FITS[k]).dualPurpose,false,k+' is not reserved for automatic defence');
  }
  assert.equal(C.weaponRoles({tt:1e-12,aa:90,dualPurpose:true}).pointDefense,false,'low yield and fast tracking do not infer a point-defence role');
+ /* 2026-12-17 R24 conversion (user「記録ごと消して、古い保存はR24の部品に置き換えて」): added — the retired small guns are gone from FITS and an old save loads them as the R24 twin point defence */for(const k of ['single500MT','single6MT']){assert.equal(C.FITS[k],undefined,k);assert.equal(C.canonicalWeaponKind(k),'pd',k);}
 });
 
 test('installed normal guns retain their output and tracking but contribute no automatic interception profile',()=>{
- for(const k of ['triple40','single500MT','single6MT']){
+ for(const k of ['triple40','single500','single200']){/* 2026-12-17 R24 conversion (user「記録ごと消して、古い保存はR24の部品に置き換えて」): old single500MT / single6MT (the CR-90's small ordinary turbolasers), now single500 / single200 because those kinds were deleted and load as pd (「02番 点防御 1MT×2」), which is point defence; the still-existing 500 GT and 200 GT single turbolasers keep the "small ordinary gun" role */
   const {S,p}=installedProfile(k);assert.equal(S.aa,0,k);assert.ok(S.aaArc.every(v=>v===0),k);assert.equal(p.aa,0,k);assert.equal(p.dualPurpose,undefined,k);
   assert.ok(p.gunArcs.some(v=>v>0),k+' remains a firing weapon');assert.ok(p.modules.some(m=>m.fit===2&&m.k==='weapon'&&!m.pd&&!m.dualPurpose),k);
   assert.equal(p.profileVersion,C.FLEET_PROFILE_VERSION);assert.ok(p.profileVersion>22,'old all-gun interception profiles require a refresh');
@@ -40,7 +41,7 @@ test('installed normal guns retain their output and tracking but contribute no a
 });
 
 test('the real RTS missile step leaves missiles alone when only ordinary guns are installed',()=>{
- for(const k of ['triple40','single500MT','single6MT']){
+ for(const k of ['triple40','single500','single200']){/* 2026-12-17 R24 conversion (user「記録ごと消して、古い保存はR24の部品に置き換えて」): old single500MT / single6MT (the CR-90's small ordinary turbolasers), now single500 / single200 because those kinds were deleted and load as pd (「02番 点防御 1MT×2」), which is point defence; the still-existing 500 GT and 200 GT single turbolasers keep the "small ordinary gun" role */
   // 2026-11-24 gun rules: each gun reaches its own range. The CR-90's single6MT (2026-11-25: a 100 MT light turbolaser on a barrel
   // shorter than its least coil, GUN_RULES.turbolaserShot) is gone at about 1.6 km, so the ship target stands inside the gun's range
   // (it stood at 5 km for every gun); the missile stays where it was. A gun this short-ranged is a laser or one of those turbolasers.
@@ -53,7 +54,7 @@ test('the real RTS missile step leaves missiles alone when only ordinary guns ar
 test('dedicated point defence still intercepts in the same real RTS missile step',()=>{
  for(const k of ['pd','monCalPD']){
   const {S,p}=installedProfile(k);assert.ok(S.aa>0&&p.dualPurpose?.aa>0);assert.ok(p.modules.some(m=>m.fit===2&&m.pd));
-  const f=battle(k),m=incoming(f,[1000,0,0])/* 2026-11-27 expectation changed (user「点防御は点防御で近い目標を勝手に処理する(枠に関係ない)ので撃ち漏らしはその担当になる」): the round comes in at 1 km, within close range: this ship has no tracking channel, and farther out a round needs one (was 4.5 km, taken with the close-in channel every ship kept) */;R.tick(f.w,.25);assert.equal(f.u.dualDefense,true,k);assert.ok(m.n<8&&m.n>0,k+' retains its normal interception effect');
+  const f=battle(k),m=incoming(f,[1000,0,0])/* 2026-11-27 expectation changed (user「点防御は点防御で近い目標を勝手に処理する(枠に関係ない)ので撃ち漏らしはその担当になる」): the round comes in at 1 km, within close range: this ship has no tracking channel, and farther out a round needs one (was 4.5 km, taken with the close-in channel every ship kept) */;R.tick(f.w,.25);assert.equal(f.u.dualDefense,true,k);/* 2026-12-17 R24 turret swap (user「威力を下げなくていい、1MTの軽ターボレーザーという扱いにして」「撃ち方は通常の砲の式の通り、それで持って自動戦闘を行う」): old partial interception in the 0.25 s step (base: 7.63 of 8 rounds left for pd, 7.51 for monCalPD); now the 1 MT (monCalPD 182 kt) light turbolaser fires at its normal-gun-rule interval (microseconds, from its gunhouse volume) and destroys the whole 8-round salvo in that step */assert.ok(m.n>=0&&m.n<1e-9,k+' destroys the whole salvo: '+m.n);
  }
 });
 

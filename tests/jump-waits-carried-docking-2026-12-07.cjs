@@ -13,6 +13,8 @@ const MOUTH={hatchId:99,p:[3000,0,0],n:[1,0,0],ax:[0,0,1],o:[1500,800],r:1,in:[1
 // One group: the carrier at the origin and one ship of its own (launched: carrier set, not aboard) `dist` metres ahead of its bow.
 // (Written for the archived Nebulon-B, which lost power after about 250 s; kept for the Dreadnought-class:) the fixture keeps
 // the run short: the carried ship starts 1.6 km out from the mouth.
+/* 2026-12-17 R24 turret swap (user「R まで」: guns engage out to the R24 half-energy distance R, e.g. 175TT 1,518 km): old the enemy 200 km off was out of reach of every gun; now 200 km is inside R (in losing() the guest was sunk in the first tick and the host at 117 s), so 'far off, out of reach' is placed beyond the largest R of the fixture's guns */
+const FAR=5e6;
 function world({dist=4600,slots=4000,battle=false,extra=false}={}){
  const hp=plain(profile());hp.mouths=[plain(MOUTH)];
  const host={key:'host',name:'Host',p:hp,info:{capital:true,sensor:1,hyper:1,hangarCap:slots}},small={key:'guest',name:'Guest',p:plain(profile()),info:{capital:false,sensor:1,hyper:1}};
@@ -23,7 +25,7 @@ function world({dist=4600,slots=4000,battle=false,extra=false}={}){
  for(const u of [h,x])R.orderUnit(w,u.id,{type:'hold'});
  const home=g.sys,foe=[...w.units.values()].find(u=>u.side===1),dest=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a).find(s=>s!==foe.sys);
  assert.notEqual(foe.sys,home,'the enemy is elsewhere');assert.ok(!w.result);assert.ok(dest!=null);
- if(battle){/* the enemy ship in the same system, far off (out of reach of every gun): a battle is open there (w.battles) */const fg=w.groups.get(foe.group);foe.sys=fg.sys=home;Object.assign(foe,{pos:[2e5,0,0],velocity:[0,0,0]});R.orderUnit(w,foe.id,{type:'hold'});R.tick(w,.25);assert.ok(w.battles.has(home),'a battle in the system');}
+ if(battle){/* the enemy ship in the same system, far off (out of reach of every gun): a battle is open there (w.battles) */const fg=w.groups.get(foe.group);foe.sys=fg.sys=home;Object.assign(foe,{pos:[FAR,0,0],velocity:[0,0,0]});R.orderUnit(w,foe.id,{type:'hold'});R.tick(w,.25);assert.ok(w.battles.has(home),'a battle in the system');}
  let y=null;if(extra){/* (regression review) one more ship of ours, nothing carried, in a task group of its own 5 km astern */y=us.find(u=>u.key==='guest'&&u!==x);if(y.group===g.id){const k=R.splitGroup(w,g.id,[y.id]);assert.ok(k);}Object.assign(y,{pos:[-5000,0,0],yaw:0,velocity:[0,0,0],sys:h.sys,carrier:null,status:'ready'});R.orderUnit(w,y.id,{type:'hold'});assert.notEqual(y.group,g.id);}
  return {w,h,x,g,dest,home,y};
 }
@@ -118,7 +120,7 @@ function losing(){
  const them=[...w.units.values()].filter(u=>u.side===1),h=them.find(u=>u.key==='host'),x=them.find(u=>u.key==='guest'),g=w.groups.get(h.group);
  if(x.group!==g.id){const o=w.groups.get(x.group);o.units=o.units.filter(i=>i!==x.id);g.units.push(x.id);x.group=g.id;}
  Object.assign(h,{pos:[0,0,0],yaw:0,velocity:[0,0,0]});Object.assign(x,{pos:[4600,0,0],yaw:Math.PI,velocity:[0,0,0],sys:h.sys,carrier:h.id,status:'ready'});
- for(const [i,u] of [...w.units.values()].filter(u=>u.side===0).entries()){const ug=w.groups.get(u.group);u.sys=ug.sys=h.sys;Object.assign(u,{pos:[2e5,0,i*3000],velocity:[0,0,0]});R.orderUnit(w,u.id,{type:'hold'});}
+ for(const [i,u] of [...w.units.values()].filter(u=>u.side===0).entries()){const ug=w.groups.get(u.group);u.sys=ug.sys=h.sys;Object.assign(u,{pos:[FAR,0,i*3000],velocity:[0,0,0]});R.orderUnit(w,u.id,{type:'hold'});}
  for(const u of [h,x])R.orderUnit(w,u.id,{type:'hold'});
  return {w,h,x,g};
 }

@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),core=vm.createContext({console});
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),core,{filename:file});
-const C=vm.runInContext('Core',core),balls=['quad40Ion','single500','ball175TripleIon','ball175Quad','ball175QuadIon','ball720'],plain=v=>JSON.parse(JSON.stringify(v));
+const C=vm.runInContext('Core',core),/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): single500 was an old ball model; its R24 replacement (group 06 500GT) is an ordinary turret without a sphere, so it moves from the ball list to the nonball list below */balls=['quad40Ion','ball175TripleIon','ball175Quad','ball175QuadIon','ball720'],plain=v=>JSON.parse(JSON.stringify(v));
 function near(a,b,eps=2e-6){if(Array.isArray(a)){assert.equal(a.length,b.length);a.forEach((v,i)=>near(v,b[i],eps));}else assert.ok(Math.abs(a-b)<eps,`${a} != ${b}`);}
 function section(start,end){const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);return app.slice(a,b);}
 function setup(){
@@ -40,7 +40,7 @@ test('native placement and selected controls expose horizontal and vertical ball
  const run=setup();for(const k of balls){run(`st.fit=${JSON.stringify(k)}`);const fresh=run('weaponYawControls()');assert.match(fresh,/data-ball-turret-pitch/);assert.match(fresh,/data-sl="newGunYaw"/);assert.match(fresh,/data-sl="newGunPitch" min="-90" max="90" step="0\.1"/);
   run(`ship.fits=[{id:1,k:${JSON.stringify(k)},p:[300,80,75],a:2,ped:0,base:0,assetYaw:32.125,assetPitch:-42.5}];st.sel={list:'fits',id:1}`);assert.match(run('baseFitEditor()'),/data-sl="gunPitch"[^>]*value="-42\.5"/);
  }
- for(const k of ['stl','ion','utl','triple70','twin40','oct40','quad200','cmsl']){run(`st.fit=${JSON.stringify(k)}`);assert.doesNotMatch(run('weaponYawControls()'),/GunPitch|gunPitch|data-ball-turret-pitch/);}
+ for(const k of ['stl','ion','utl','triple70','twin40','oct40','quad200','cmsl','single500']){run(`st.fit=${JSON.stringify(k)}`);assert.doesNotMatch(run('weaponYawControls()'),/GunPitch|gunPitch|data-ball-turret-pitch/);}
  assert.doesNotMatch(run("weaponYawControls({k:'ball720',surfacePatch:'patch-1'})"),/gunPitch|data-ball-turret-pitch/);
 });
 
