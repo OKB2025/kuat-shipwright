@@ -70,3 +70,30 @@ test('converted rows keep a transport\'s lift, the combat role, one group per ty
  // no cap on a heavy entry's mass: the same as an air row's design mass
  const g=C.normalizeGroundForces([{kind:'troops',count:1,heavy:[{dims:[100,50,40],massT:3e7,count:1}]}]);assert.equal(g[0].heavy[0].massT,3e7);assert.equal(C.cleanPlannedSpec({massT:3.2e7,fuelT:2e7}).massT,3.2e7,'a scale row keeps a ship-sized mass (no 1e7 cap)');assert.equal(C.cleanPlannedSpec({massT:3.2e7,fuelT:2e7}).fuelT,2e7);
 });
+
+// 2026-12-17 physics review FAIL (third pass): unloading a design must not change the need; a scale row of no rounds is unknown, not 0;
+// seats as large as a design's crew; a carried ship's row has no squadron or mass inputs; a loaded vehicle design drops the old riders.
+test('unloading a design keeps its rounds, gas, fuel, mass and seats, and leaves figures the user typed',()=>{
+ const f=C.newShip({L:20,W:12,H:6},'Planned fighter');f.shipClass='starfighter';f.fits=[{id:1,k:'claser',p:[5,3,0],a:0,ped:0,base:0,low:0,float:false},{id:2,k:'ctorp',p:[5,3,1],a:0,ped:0,base:0,low:0,float:false}];f.nextId=3;
+ const snap=C.designCraftSnapshot(f,C.computeStats(f),'save:planned-fighter'),c=snap.craft;
+ const ship=C.newShip({L:600,W:200,H:100},'T'),fig=air=>{ship.plannedAir=plain(air);return C.computeStats(ship).planned;};
+ const row=C.normalizeAirWings([{name:'D',count:12,design:snap}])[0],before=fig([row]);
+ assert.ok(before.need.rounds.byKind.torpedo>0,'the design carries torpedoes');
+ const sp=C.plannedUnloadSpec(row),{design,...rest}=row,after=fig([{...rest,spec:sp}]);
+ assert.deepEqual(plain(after.need.rounds),plain(before.need.rounds),'rounds unchanged');
+ for(const k of ['gas','fuel'])assert.ok(Math.abs(after.need[k].m3-before.need[k].m3)<=1e-6*Math.max(1,before.need[k].m3),k);
+ assert.ok(Math.abs(after.craftT-before.craftT)<=1e-6*before.craftT,'mass unchanged');assert.equal(sp.seats,c.crew);
+ assert.deepEqual(plain(after.missing),{mass:[],fuel:[],gas:[],rounds:[]});
+ const typed=C.plannedUnloadSpec({...row,spec:{massT:99,seats:3,missiles:5}});assert.equal(typed.massT,99);assert.equal(typed.seats,3);assert.equal(typed.missiles,5);
+ assert.equal(C.cleanPlannedSpec({seats:5000}).seats,5000,'seats above the old 1000 cap, as a design\'s crew may be');
+});
+test('a scale row with no round count is named as unknown; one with any count is not',()=>{
+ const ship=C.newShip({L:600,W:200,H:100},'T');ship.plannedAir=[{name:'空欄',dims:[12,10,4],count:12},{name:'弾あり',dims:[12,10,4],count:12,spec:{missiles:0}}];
+ const P=C.computeStats(ship);assert.deepEqual(plain(P.planned.missing.rounds),['空欄']);assert.ok(P.warnings.some(w=>w.code==='planned-missing'&&/弾/.test(w.text)&&/空欄/.test(w.text)));
+});
+test('the app: a carried ship row hides squadrons and mass; a vehicle design drops the old riders; unloading goes through plannedUnloadSpec',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
+ assert.match(app,/r\.kind==='ship'[^?]*\?` · <small>\$\{num\(r\.count\)\} 隻<\/small>`:/);
+ assert.match(app,/想定搭載：車両の設計を読み込む',\(\)=>\{h\.design=design;delete h\.troops;/);
+ assert.match(app,/想定搭載：設計を外す',\(\)=>\{[^}]*C\.plannedUnloadSpec\(r\)/);
+});

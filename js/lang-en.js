@@ -11774,6 +11774,7 @@ Object.assign(root.KS_EN.messages,{
  "艦載機の燃料（空き容積）": "Craft fuel (free volume)",
  "想定搭載のうち、1 回の出撃の燃料とレーザーガスの値がない機体は、その分を貯蔵に数えていません：{0}。設計した機体を想定搭載にすると、その機体の値を使います。": "Craft in the planned load without a fuel and laser gas value for one sortie are not counted in the stores: {0}. A craft of your own design in the planned load uses its own values.",
  "想定搭載のうち、質量の値がない機体・車両は想定満載の質量に数えていません：{0}。": "Craft and vehicles in the planned load without a mass value are not counted in the planned-full mass: {0}.",
+ "想定搭載のうち、弾（ミサイル・爆弾・魚雷）の数がない機体は、予備弾を数えていません：{0}。": "Craft in the planned load without a round count (missiles, bombs, torpedoes) are not counted in the spare rounds: {0}.",
  "この設計の航空隊・地上部隊を「想定搭載」に移しました（設計の確認に使う想定で、実際に積むのは編成画面です）": "This design's air wing and ground forces were moved to its planned load (an assumption for checking the design; what a ship carries is set on the ORBAT screen).",
  " ほか": " and more",
  "機数": "Craft Count",
