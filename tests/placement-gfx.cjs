@@ -105,7 +105,7 @@ test('a native hull placed as a child keeps its own hull and renders like the sa
  const p=result.part;assert.equal(p._placementGeometry,undefined);
  const outline=G.lineSet();outline.part(p,[105,195,220,255]);const legacy=JSON.parse(C.publicJSON(p));delete legacy.placement;const oldOutline=G.lineSet();oldOutline.part(legacy,[105,195,220,255]);
  assert.equal(outline.out().pos.length,oldOutline.out().pos.length,'the same section outline');
- assert.ok(G.meshReferenceParts(s,null,[p]).refStruct.ni>0,'its reference skin renders');assert.ok(G.meshReferenceParts(s,null,[legacy]).refStruct.ni>0,'an unchanged legacy reference skin still renders');
+ /* 2026-12-17 (user「データだけ残ってるものも消して」): the CR90 STL hull skin is removed (no hull skin is left in the reference data), so neither draws a skin; old: both rendered it. The placed hull still draws exactly as the same hull without placement */assert.equal(G.meshReferenceParts(s,null,[p]).refStruct.ni,G.meshReferenceParts(s,null,[legacy]).refStruct.ni,'the placed hull draws as the unplaced one');assert.equal(G.meshReferenceParts(s,null,[p]).refStruct.ni,0,'the removed skin draws nothing');
 });
 
 test('strict fitting ghosts and outlines reuse the mounted turret, pedestal and actual ray geometry',()=>{

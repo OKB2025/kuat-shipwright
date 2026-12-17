@@ -9,5 +9,5 @@ test('measured hull solids use the hull plating and skip structure detail',()=>{
  assert.match(gfx,/if\(p\.form==='reference'\|\|p\.plate\|\|measuredHullSolid\(ship,p\)\)return;/);
 });
 test('armour plate parts carry the hull\'s own armour skin',()=>{
- assert.match(gfx,/plate: 'hull'/);assert.match(gfx,/source==='preview'\|\|source==='plate'\?48:0\);/);assert.match(gfx,/if\(uSkinScale>0\.0&&armorSurface\)tx=filteredDeckPlate\(tx,armorP\);/);assert.doesNotMatch(gfx,/T\.plain = /);
+ assert.match(gfx,/plate: 'hull'/);assert.match(gfx,/source==='preview'\|\|source==='plate'\?48:0\);/);assert.match(gfx,/if\(\(uSkinScale>0\.0&&armorSurface\)\|\|equipmentSkin\)tx=filteredDeckPlate\(tx,armorP\);/)/* 2026-12-17 R24 (user「白いところは構造物と同じスキンでそのまま色も変えられるように」): the white parts of an R24 gun (equipmentSkin) take the same armour plate as the hull; was if(uSkinScale>0.0&&armorSurface) */;assert.doesNotMatch(gfx,/T\.plain = /);
 });

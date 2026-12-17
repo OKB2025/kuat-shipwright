@@ -46,7 +46,8 @@ function verify(key,expected){
 }
 test('the supplied stepped ridge keeps a real rendered gap despite overlapping aggregate boxes',()=>{
  const ship=C.deserialize(JSON.parse(fs.readFileSync(path.join(root,'assets/source/imperial-ii-user-layout/imperial-ii-upload.json'))));
- for(const [a,b]of [[128,129],[129,130]]){const f=ship.fits.find(f=>f.id===a),g=ship.fits.find(f=>f.id===b);assert.equal(boxesHaveGap(C.fitAABB(f),C.fitAABB(g)),false,'the narrow check is exercised');assert.equal(modelsHaveGap(f,g),true,'body, foundation and manual pedestal remain apart');}
+ /* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): was: both pairs' aggregate boxes overlap. The replaced family_triple40 is 26.38 m long (was 27.75 m), so 128/129 still overlap (by 0.06 m, inside the 0.25 m margin) and exercise the narrow check, while 129/130 now have a real 0.62 m box gap; both pairs must still be apart */
+ for(const [a,b,narrow]of [[128,129,true],[129,130,false]]){const f=ship.fits.find(f=>f.id===a),g=ship.fits.find(f=>f.id===b);assert.equal(boxesHaveGap(C.fitAABB(f),C.fitAABB(g)),!narrow,'the narrow check is exercised');assert.equal(modelsHaveGap(f,g),true,'body, foundation and manual pedestal remain apart');}
 });
 test('the rendered turret gap check rejects coincident and intersecting gun models',()=>{
  const f={id:1,k:'triple40',p:[100,30,0],a:2,ped:0,base:0,low:0,float:false};

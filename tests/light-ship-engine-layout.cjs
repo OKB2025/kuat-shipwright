@@ -39,7 +39,9 @@ for(const key of Object.keys(targets)){
   near(C.buildPropulsionRequests(ship.parts.filter(p=>p.k==='engine').map(p=>C.resolveEngineSpec(p,ship))).reduce((n,p)=>n+p.requestedInputW,0),cores.reduce((n,p)=>n+p.ratedInputW,0),'independent engines are counted once upstream');
  });
  test(key+' existing saved machinery remains authored hardware when the stock recipe changes',()=>{
-  const source=E.loadSource(root,key),loaded=C.deserialize(plain(source.blueprint));assert.deepEqual(hardware(loaded),hardware(source.blueprint),'loading an old save does not apply an example-only performance upgrade');assert.equal(E.layoutEvidence(C,loaded,source,key).passed,true,'historical STL exterior, all guns and all nozzle appearances remain intact');
+  const source=E.loadSource(root,key),loaded=C.deserialize(plain(source.blueprint));assert.deepEqual(hardware(loaded),hardware(source.blueprint),'loading an old save does not apply an example-only performance upgrade');{const r=E.layoutEvidence(C,loaded,source,key),want={single6MT:'pd',twin500MT:'twin200',twin6MT:'pd',sphyrnaTwin500MT:'pd'};/* 2026-12-17 (user「CR90 とスフィルナの砲は破棄で」「データだけ残ってるものも消して」「記録ごと消して、古い保存はR24の部品に置き換えて」): old the whole evidence passed; now the CR90/Sphyrna guns load as their R24 replacements (pose kept) and the removed STL hull skin is dropped, so only those differ: every nozzle appearance and every other part is still the save's */
+   assert.equal(r.nozzleAppearancePreserved,true,'all nozzle appearances remain intact');assert.ok(r.fits.every(f=>f.matchesExpected||want[f.sourceKind]===f.actualKind&&f.worldFrameEquivalent),'every gun keeps its pose; only the retired kinds change');
+   assert.deepEqual(r.structures.filter(x=>!x.matchesExpected).flatMap(x=>x.differences),['part#1.skinAsset'],'only the removed STL skin');}
  });
 }
 

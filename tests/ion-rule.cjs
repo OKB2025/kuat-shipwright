@@ -12,14 +12,15 @@ const gun=(name,at,W,dens)=>({k:'weapon',name,w:1,size:1,at,y:0,z:0,weaponPowerW
 
 test('the figures',()=>{const R=C.ION_RULE;assert.equal(R.allowKt,53);assert.equal(R.allowExp,.4);assert.equal(R.stopS,30);assert.equal(R.drainKtS,20);assert.equal(R.heatDens,.5);
  near(KT,C.TT*1e-9,1e-12,'a kiloton');near(C.ionRefW(),PD,1e-12,'the reference feed is the twin point-defence mount\'s');
- near(PD*.1*.1/KT,53,.01,'53 kt is a tenth of that mount\'s feed over 0.1 s');});
+ /* 2026-12-17 R24 turret swap (user「新しい点防御を基準に」): the reference is now the 1 MT light-turbolaser point defence (about 1e5 × the old feed), so 53 kt is no longer a tenth of its feed over 0.1 s (it is about 1e-5 of it). Was: near(PD*.1*.1/KT,53). The 53 kt allowance of the reference mount itself is checked in the next test */
+ assert.ok(PD*.1*.1/KT>53,'the reference mount\'s feed over 0.1 s is above the 53 kt allowance');});
 
 test('allowance: 53 kt x (feed / reference)^0.4; parts with no feed have none',()=>{
  near(C.ionAllowJ(gun('pd',.5,PD))/KT,53,1e-9,'the point-defence mount itself');
  near(C.ionAllowJ(gun('x',.5,PD*32))/KT,53*4,1e-9,'32 times the feed: 4 times the allowance');
  assert.equal(C.ionAllowJ({k:'reactor',name:'r',size:100}),Infinity);assert.equal(C.ionAllowJ({k:'hull',feedW:1e20}),Infinity);
  near(C.ionAllowJ({k:'sensor',feedW:PD})/KT,53,1e-9,'a part that is not a gun, by its feed');
- const htl=C.ionAllowJ(gun('htl',.5,C.FITS.htl.power))/KT;assert.ok(htl>20000&&htl<80000,'a 70 TT twin heavy turbolaser: tens of megatons ('+htl+' kt)');});
+ const htl=C.ionAllowJ(gun('htl',.5,C.FITS.htl.power))/KT;assert.ok(htl>200&&htl<500,'a 70 TT twin heavy turbolaser: a few hundred kilotons ('+htl+' kt)')/* 2026-12-17 R24 turret swap (user「新しい点防御を基準に」): the reference feed rose about 1e5 ×, so every allowance fell by (1e5)^0.4 ≈ 100 ×. Was 20,000–80,000 kt (21,217 kt) */;});
 
 test('stop time: 30 s x (1 + the share over); 10% over is 33 s',()=>{near(C.ionStopSeconds(110,100),33,1e-12,'10% over');near(C.ionStopSeconds(200,100),60,1e-12,'twice');assert.equal(C.ionStopSeconds(100,100),0);assert.equal(C.ionStopSeconds(50,100),0);});
 

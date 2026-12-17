@@ -11,7 +11,7 @@ test('machinery clearance rejects a real engine body placed in the neutral gun r
 test('a fitted replacement skin is surveyed using its own actual housing vertices',()=>{
  const s=C.newShip({assembly:true,L:500,W:300,H:100},'Replacement skin clearance');s.parts=[];s.fits=[];s.detail=0;
  C.placePart(s,'struct',[200,20,0],[260,140,40],{form:'box'},false);const r=C.placeFit(s,'utl',[200,40,0],[0,1,0],0,false,{mountMode:'top'});assert.ok(r.fit,r.err);
- const f=r.fit;f.skinAsset=C.FITS.ball720.asset;const a=C.REFERENCE_ASSETS[f.skinAsset],m=C.decodeReference(f.skinAsset),i=a.components[0].firstVertex,q=C.referenceFitPoint(f,Array.from(m.pos.subarray(i*3,i*3+3)));
+ const f=r.fit;f.skinAsset=C.FITS.ball720.asset;const a=C.REFERENCE_ASSETS[f.skinAsset],m=C.decodeReference(f.skinAsset),i=a.traverseVertexStart/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): was a.components[0].firstVertex; the replaced capital_ball720_single has components:[] and its housing starts at traverseVertexStart */,q=C.referenceFitPoint(f,Array.from(m.pos.subarray(i*3,i*3+3)));
  s.parts.push({id:999,k:'engineCore',c:q,d:.1,length:.1,dir:[1,0,0],autoFit:false});const proof=engineWeaponClearance(C,s);assert.equal(proof.passed,false);assert.ok(proof.failures.some(f=>f.kind==='gun-mesh-inside-engine'));
 });
 test('current layout audits distinguish an existing hull mask from a new machinery obstruction',()=>{

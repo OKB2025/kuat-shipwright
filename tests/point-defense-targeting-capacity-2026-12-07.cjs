@@ -15,7 +15,7 @@ const shortage=S=>S.warnings.filter(w=>/^照準処理能力が不足していま
 
 test('the point-defence kinds are the two point-defence lasers',()=>{
  const pd=Object.entries(C.FITS).filter(([,d])=>d.cat==='w'&&!d.retired&&C.weaponRoles(d).pointDefense).map(([k])=>k).sort();
- assert.deepEqual(pd,['monCalPD','pd']);assert.equal(C.weaponRoles(C.FITS.single40).pointDefense,false,'a turbolaser is not point defence');
+ assert.deepEqual(pd,['monCalPD','pd','pdQuad01','pdQuad40','pdTwin03']/* 2026-12-17 (user「JSONに入ってる装備は全て実装して」, answer「全部 1 MT」): old the two point-defence guns; the R24 sheets 01/03/40 add three 1 MT point-defence guns */);assert.equal(C.weaponRoles(C.FITS.single40).pointDefense,false,'a turbolaser is not point defence');
 });
 
 test('a ship armed with point defence alone asks no targeting capacity and has no shortage',()=>{

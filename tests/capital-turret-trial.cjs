@@ -50,7 +50,7 @@ test('real trial aim and projectile mouths use the inverse S-foil frame without 
  const q=run('q'),t=plain(q.t),bolts=plain(run('shots4'));near(t.el,3*Math.PI/180);near(t.yaw,.2);vector(t.bd,q.desired,1e-6);assert.equal(bolts.length,4);assert.equal(run('trial.gun.shots'),4);
  bolts.forEach((b,i)=>{const expected=run(`tv.add(${JSON.stringify(b.P)},trialApply(trial.R,tv.sub(${JSON.stringify(b.mouth)},q.geometry.center)))`);vector(b.prev,expected,1e-6);});
  const direction=plain(run('trialApply(trial.R,q.desired)'));for(const b of bolts)vector(run('tv.norm('+JSON.stringify(b.vel)+')'),direction,1e-6);
- near(bolts.reduce((n,b)=>n+b.tt,0),700,1e-6);
+ /* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): 36 (ball175Quad) is now 4 × 240 TT = 960 TT a volley (was 4 × 175 = 700) */near(bolts.reduce((n,b)=>n+b.tt,0),960,1e-6);
 });
 
 test('trial PD targeting shares authored inversion and keeps all placed-ball muzzles aligned through a foil',()=>{
@@ -76,7 +76,7 @@ test('actual capital trial fire samples independent shared dispersion at each ph
    trial.fire=true;for(let i=0;i<4;i++){trial.turrets[0].reload=0;trialGunnery(.001);}return {calls,bolts:trial.bolts,energy:trial.bolts.reduce((n,b)=>n+b.tt,0),shots:trial.gun.shots};
   }finally{C.gunScatter=original;}
  })();`);
- const proof=plain(run('scatterProof')),reach175=run('C.FITS.ball175Quad.gunRule.rangeM');assert.ok(reach175>0);assert.equal(run('trial.turrets[0].reach'),reach175);assert.equal(proof.calls.length,4);assert.equal(proof.bolts.length,4);assert.equal(proof.shots,4);near(proof.energy,700);
+ const proof=plain(run('scatterProof')),reach175=run('C.FITS.ball175Quad.gunRule.rangeM');assert.ok(reach175>0);assert.equal(run('trial.turrets[0].reach'),reach175);assert.equal(proof.calls.length,4);assert.equal(proof.bolts.length,4);assert.equal(proof.shots,4);/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): 36 (ball175Quad) is now 4 × 240 TT = 960 TT a volley (was 4 × 175 = 700) */near(proof.energy,960);
  for(let i=0;i<4;i++){/* 2026-11-24 gun rules: each gun scatters and carries over its own range (gunRule.rangeM), not the trial's common 40 km */assert.equal(proof.calls[i].range,reach175);assert.equal(proof.calls[i].control,1);assert.ok(proof.bolts[i].life<=reach175/4500,'a longer platform cannot extend the gun\'s nominal reach');vector(run('tv.norm('+JSON.stringify(proof.bolts[i].vel)+')'),proof.calls[i].result,1e-7);}
  assert.equal(new Set(proof.calls.map(c=>JSON.stringify(c.result))).size,4,'each barrel gets its own physical miss vector');
 });
@@ -88,5 +88,5 @@ test('a real RTS carrier spool keeps its manually piloted physical guns fireable
   setup('ball175Quad',{a:2},42);trial.fire=true;trial.battle={me:u,modIndex:new Map([[trial.turrets[0].id,u.p.modules.findIndex(m=>m.k==='weapon')]])};u.manual=true;
   const before=trial.energy.E;for(let i=0;i<4;i++){trial.turrets[0].reload=0;trialGunnery(.001);}/* rapid fire: four shots, one barrel each (2026-11-15) */return {phase:u.jump?.phase,localJump:trial.jump,shots:trial.gun.shots,packets:trial.bolts.length,outputTT:trial.bolts.reduce((n,b)=>n+b.tt,0),spentTT:before-trial.energy.E};
  })();`);
- const proof=plain(run('pilotSpoolProof'));assert.equal(proof.phase,'spool');assert.equal(proof.localJump,null);assert.equal(proof.shots,4);assert.equal(proof.packets,4);near(proof.outputTT,700);/* 2026-11-25 physics review: the bank holds delivered energy (the charge factor is paid when it fills, weaponInputFactor), so the shots take what they deliver from it, as on main */const charge=run('C.weaponChargeFactor(C.FITS.ball175Quad)');near(charge,(1+run('C.FITS.ball175Quad.gunRule.barrelM')/19)*run('C.FITS.ball175Quad.gunRule.compression'),1e-9)/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md, user「射程分のプラスの圧縮電力」): a shot's charge also carries the compression for its range, gunRule.compression */;assert.ok(charge>1);near(proof.spentTT,700);
+ const proof=plain(run('pilotSpoolProof'));assert.equal(proof.phase,'spool');assert.equal(proof.localJump,null);assert.equal(proof.shots,4);assert.equal(proof.packets,4);/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): 36 (ball175Quad) is now 4 × 240 TT = 960 TT a volley (was 4 × 175 = 700) */near(proof.outputTT,960);/* 2026-11-25 physics review: the bank holds delivered energy (the charge factor is paid when it fills, weaponInputFactor), so the shots take what they deliver from it, as on main */const charge=run('C.weaponChargeFactor(C.FITS.ball175Quad)');near(charge,(1+run('C.FITS.ball175Quad.gunRule.barrelM')/19)*run('C.FITS.ball175Quad.gunRule.compression'),1e-9)/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md, user「射程分のプラスの圧縮電力」): a shot's charge also carries the compression for its range, gunRule.compression */;assert.ok(charge>1);near(proof.spentTT,700);
 });

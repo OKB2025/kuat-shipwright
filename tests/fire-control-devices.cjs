@@ -35,8 +35,8 @@ test('the radar parts are exterior: the stock refit puts no machinery inside the
 });
 test('the radar units left the STL hull render; the payload is the one recorded',()=>{
  assert.equal(manifest.detached_radar_units.length,2);assert.equal(manifest.detached_radar_triangles,1300);
- const asset=vm.runInContext('YardReferenceData.assets.cr90_stl_hull',context);assert.equal(asset.faces,manifest.render_triangles);assert.equal(asset.faces,206939-1300);
- const payload=Buffer.from(asset.data,'base64');assert.equal(require('node:crypto').createHash('sha256').update(payload).digest('hex'),manifest.packed_sha256);
+ /* 2026-12-17 (user「データだけ残ってるものも消して」): the CR90 STL hull's packed mesh is removed from the reference data; old: its face count and payload hash were checked here. The radar detachment record above stays */
+ assert.equal(vm.runInContext('YardReferenceData.assets.cr90_stl_hull',context),undefined);
 });
 test('the count follows the value, not the name: a renamed device keeps it; a part without the value counts only by the old name rule',()=>{
  // 2026-12-04 (expectation changed): the ISD's device #670 is no longer a structure carrying fireControl 3 but the equipment 射撃管制装置（ISD 型）, whose kind

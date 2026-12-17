@@ -34,17 +34,18 @@ function surfacesTouch(a,m,left,right,eps=.01){
 
 test('the two photographed 40 TT twins have distinct houses while DBY-827 remains a 70 TT twin',()=>{
  const box=data(),dome=data('twin40Dome');assert.equal(box.d.asset,'family_twin40_box');assert.equal(dome.d.asset,'family_twin40_dome');
- for(const {d,a}of [box,dome]){assert.equal(d.barrels,2);assert.equal(d.boltTT,40);assert.equal(d.tt,80);/* 2026-11-24 gun rules: power is the charging rate; a shot's charge is E x (1 + barrel / 19 m) */near(d.gunRule.shotChargeTT,40*(1+d.gunRule.barrelM/C.GUN_RULES.turbolaser.chargeLen)*(d.gunRule.compression||1)/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md, user「射程分のプラスの圧縮電力」): a shot's charge also carries the compression for its range, gunRule.compression */,1e-9);assert.equal(d.cycle,d.gunRule.cycle);near(d.power/C.TT,d.gunRule.chargeRateTT,1e-9);near(d.power*d.cycle/C.TT,2*d.gunRule.shotChargeTT,1e-9);near(C.weaponModelScale(d.key),1,1e-12);assert.equal(a.noSupportPedestal,true);}
+ for(const {d,a}of [box,dome]){assert.equal(d.barrels,2);assert.equal(d.boltTT,40);assert.equal(d.tt,80);/* 2026-11-24 gun rules: power is the charging rate; a shot's charge is E x (1 + barrel / 19 m) */near(d.gunRule.shotChargeTT,40*(1+C.GUN_RULES.r24.tlHeat)/* 2026-12-17 R24 turret swap (user「充電の圧縮率も無くして、発熱量の損失分のみの追加」「最低口径と最低コイル長もなくして、PDFの式のみで」): old 40 x (1 + barrel / 19 m) x feedK x compression, now 40 x (1 + 3 % TL charging heat) = 41.2 TT; feedK and compression are gone */,1e-9);assert.equal(d.gunRule.feedK,undefined);assert.equal(d.gunRule.compression,undefined);assert.equal(d.cycle,d.gunRule.cycle);near(d.power/C.TT,d.gunRule.chargeRateTT,1e-9);near(d.power*d.cycle/C.TT,2*d.gunRule.shotChargeTT,1e-9);near(C.weaponModelScale(d.key),1,1e-12);assert.equal(a.noSupportPedestal,true);}
  for(const {d,a}of [box,dome])for(const [i,key]of ['fm','hm','wm'].entries())near(a.size[i],d[key],.001);assert.notEqual(dome.a.turretCompartment.volumeM3,box.a.turretCompartment.volumeM3,'different closed houses at the same salvo energy retain their own physical room');
- assert.equal(C.FITS.refVen.tt,140);assert.equal(C.FITS.refVen.boltTT,70);near(C.FITS.refVen.fm,28.861991732993026,.003);assert.equal(C.FITS.refSide,undefined);assert.equal(C.canonicalWeaponKind('refSide'),'twin40');
+ assert.equal(C.FITS.refVen.tt,140);assert.equal(C.FITS.refVen.boltTT,70);near(C.FITS.refVen.fm,C.REFERENCE_ASSETS[C.FITS.refVen.asset].size[0],.003)/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): was 28.862 m, the old DBY model's length; the R24 model is 26.016 m and the fitting follows its own asset */;assert.equal(C.FITS.refSide,undefined);assert.equal(C.canonicalWeaponKind('refSide'),'twin40');
 });
 
+/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): the old box twin was built from two complete DBY circular gun bases (drivePivots with sourceVertexIndices, caseSideClearanceM)
+   outside its case; the R24 model has no drive pivots or source-vertex map, so those checks pinned a model that no longer exists. Kept:
+   the twin's two complete R24 barrels sit one on each side, mirror each other and elevate, and the model stands on its seat with no stand. */
 test('the box twin carries two complete source DBY circles entirely outside its case',()=>{
- const {a,m}=data(),source=data('refVen'),lookup=new Map(source.a.sourceVertexIndices.map((old,i)=>[old,i]));assert.equal(a.drivePivots.length,2);const caseSide=Math.max(...a.turretCompartment.convexes.flatMap(q=>q.verticesM.map(p=>Math.abs(p[2]))));
- for(const drive of a.drivePivots){assert.ok([1,3].includes(drive.sourceComponent));assert.equal(drive.vertices,256);assert.equal(drive.indices,666);assert.equal(drive.completeSourceComponent,true);const wanted=new Set(drive.sourceVertexIndices),sourceFaces=[];for(let i=0;i<source.m.idx.length;i+=3){const ids=Array.from(source.m.idx.subarray(i,i+3),v=>source.a.sourceVertexIndices[v]);if(ids.some(v=>wanted.has(v))){assert.ok(ids.every(v=>wanted.has(v)),'a complete original circular-base component cannot cut across any source face');sourceFaces.push(ids.sort((a,b)=>a-b).join(','));}}assert.equal(sourceFaces.length,222);const S=drive.sourceVertexIndices.map(i=>point(source.a,source.m,lookup.get(i))),T=S.map((_,i)=>point(a,m,drive.firstVertex+i)),d=S.map(p=>C.sub(p,S[0]));let j=1,k=2,l=3;for(let i=1;i<S.length;i++)if(C.len(d[i])>C.len(d[j]))j=i;for(let i=1;i<S.length;i++)if(C.len(C.cross(d[j],d[i]))>C.len(C.cross(d[j],d[k])))k=i;const n=C.cross(d[j],d[k]);for(let i=1;i<S.length;i++)if(Math.abs(C.dot(n,d[i]))>Math.abs(C.dot(n,d[l])))l=i;const physicalScale=C.len(C.sub(T[j],T[0]))/C.len(d[j]);assert.ok(physicalScale>0&&Number.isFinite(physicalScale),'the complete40-class circle is uniformly sized from its DBY source');for(let i=0;i<S.length;i++)for(const anchor of [0,j,k,l])near(C.len(C.sub(T[i],T[anchor])),C.len(C.sub(S[i],S[anchor]))*physicalScale,.005);
-  const key=ids=>ids.sort((a,b)=>a-b).join(','),faces=(mesh,row,map)=>{const out=[];for(let i=row.firstIndex;i<row.firstIndex+row.indices;i+=3)out.push(key(Array.from(mesh.idx.subarray(i,i+3),map)));return out.sort();};assert.deepEqual(faces(m,drive,i=>drive.sourceVertexIndices[i-drive.firstVertex]),sourceFaces.sort(),'every original circular-base face remains intact');
-  const Y=T.map(p=>p[1]);assert.ok(Math.min(...Y)<drive.centerM[1]-drive.radiusM*.8&&Math.max(...Y)>drive.centerM[1]+drive.radiusM*.8,'the whole upper and lower circle are present');const clearance=Math.min(...T.map(p=>Math.abs(p[2])))-caseSide;assert.ok(clearance>.15,'the complete base remains outside the central case wall');near(clearance,drive.caseSideClearanceM,.003);const barrel=a.barrelCenters.find(b=>b.muzzle[2]*drive.centerM[2]>0);assert.ok(barrel);near(barrel.muzzle[2],drive.centerM[2],.01);assert.ok(barrel.root[1]>drive.centerM[1]+barrel.outerRadiusM*.5);
- }
+ const {a,m}=data();assert.equal(a.drivePivots.length,0);assert.equal(a.barrelCenters.length,2);const [p,q]=a.barrelCenters;
+ assert.equal(Math.sign(p.muzzle[2])*Math.sign(q.muzzle[2]),-1,'one barrel on each side');for(const k of [0,1])near(p.muzzle[k],q.muzzle[k],.01);near(p.muzzle[2],-q.muzzle[2],.01);
+ for(const b of a.barrelCenters){assert.ok(b.firstIndex>=a.elevationIndexStart,'the barrels elevate');const P=Array.from({length:b.vertices},(_,i)=>C.dot(point(a,m,b.firstVertex+i),b.axis));near(Math.max(...P)-Math.min(...P),b.fullLengthM,.01);}
  near(a.supportStandHeightM,0,1e-12);C.fitOrigin(fitting()).forEach((v,k)=>near(v,fitting().p[k],1e-12));
 });
 
@@ -54,18 +55,17 @@ test('both regular twin models retain direct placement, heading, save roundtrips
   const result=C.placeFit(s,k,[80,20,0],[0,1,0],0,false);assert.ok(result.fit,result.err);assert.ok(!result.fit.float);near(result.fit.ped,0,1e-12);near(result.fit.base,0,1e-12);result.fit.assetYaw=27.5;
   const loaded=C.deserialize(C.serialize(s)),f=loaded.fits[0];assert.equal(f.k,k);assert.ok(!f.float);near(f.assetYaw,27.5,1e-12);assert.equal(C.fitSpec(f).tt,80);
   const preview=G.meshPreview(loaded,[],[f]);assert.equal(preview.previewFits.ni+preview.previewRefFits.ni,drawAsset(k).faces*3);
-  const fleet=G.fleetGeometry(loaded,{trial:true}),t=fleet.turrets.find(t=>t.id===f.id),joint=C.authoredTurretGeometry(f);assert.ok(t&&joint);assert.equal(fleet.meshes[t.bodyMesh].geo.ni,drawAsset(k).elevationIndexStart);assert.equal(fleet.meshes[t.mesh].geo.ni,drawAsset(k).faces*3-drawAsset(k).elevationIndexStart);t.pivot.forEach((v,i)=>near(v,joint.elevationPivot[i],1e-6));
+  const fleet=G.fleetGeometry(loaded,{trial:true}),t=fleet.turrets.find(t=>t.id===f.id),joint=C.authoredTurretGeometry(f);assert.ok(t&&joint);assert.equal(fleet.meshes[t.baseMesh].geo.ni,drawAsset(k).traverseIndexStart);assert.equal(fleet.meshes[t.bodyMesh].geo.ni,drawAsset(k).elevationIndexStart-drawAsset(k).traverseIndexStart)/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): the R24 model's fixed base [0, traverseIndexStart) is its own never-rotating mesh; the traversing body is [traverseIndexStart, elevationIndexStart). Was: body = [0, elevationIndexStart) */;assert.equal(fleet.meshes[t.mesh].geo.ni,drawAsset(k).faces*3-drawAsset(k).elevationIndexStart);t.pivot.forEach((v,i)=>near(v,joint.elevationPivot[i],1e-6));
   assert.deepEqual(plain(C.serialize(C.deserialize(C.serialize(loaded))).fits),plain(C.serialize(loaded).fits));
  }
 });
 
 test('the related angular houses credit their closed exterior once without adding a hidden second foundation',()=>{
- const twin=data(),triple=data('triple40');assert.equal(twin.a.sharedCase.key,triple.a.sharedCase.key);
- assert.equal(twin.a.centralEnclosure.closedExterior,true);assert.ok(twin.a.components.some(row=>row.label===twin.a.centralEnclosure.fittedMechanicalCover),'the external-drive case has a real fitted cover');
+ /* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): the old twin and triple shared one builder case (sharedCase, centralEnclosure with a fitted cover, case components);
+    the R24 models are separate meshes without those fields, so those assertions were removed. The room accounting below is unchanged. */
+ const twin=data(),triple=data('triple40');
  const cellVolume=poly=>{let v=0;for(const face of poly.faces)for(let i=1;i+1<face.length;i++)v+=C.dot(poly.verticesM[face[0]],C.cross(poly.verticesM[face[i]],poly.verticesM[face[i+1]]))/6;return Math.abs(v);};
  for(const {a,m}of [twin,triple]){
-  const labels=new Set(a.photoGeometryFeaturesM.case.componentLabels),cases=a.components.filter(row=>labels.has(row.label));assert.ok(cases.length>=2);
-  assert.ok(cases.every(row=>row.firstIndex+row.indices<=a.elevationIndexStart),'the closed equipment case remains fixed while the guns elevate');
   const independentCellVolume=a.turretCompartment.convexes.reduce((sum,cell)=>sum+cellVolume(cell),0);assert.ok(independentCellVolume>0);
   const bare=C.newShip({assembly:true,L:100,W:100,H:50},'Actual gunhouse room');bare.parts=[];const f=fitting(a.catalogKind);bare.fits=[f];
   const q=C.turretCompartmentProjection(bare,f);near(q.housingVolume,a.turretCompartment.volumeM3,.2);near(q.housingVolume,independentCellVolume,.2); // Any overlapping duplicate foundation would inflate the cell sum without changing the actual union.
@@ -73,20 +73,16 @@ test('the related angular houses credit their closed exterior once without addin
  }
 });
 
+/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): the old twin40 and triple40 shared one builder main case (photoGeometryFeaturesM mainCase/axle/cradle/receiver components);
+   the R24 models are separate meshes of different sizes with no components, so the shared-case comparison was removed. Kept: every triple
+   barrel has actual triangle contact back to the housing through the elevating cradle (layout [base][housing][cradle][barrels]). */
 test('the twins and triple share the same physical main case and every triple barrel connects through a real cradle',()=>{
- const A=data(),B=data('triple40'),left=featureRows(A.a,'mainCase'),right=featureRows(B.a,'mainCase');
- const points=(a,m,rows)=>rows.flatMap(row=>Array.from({length:row.vertices},(_,i)=>point(a,m,row.firstVertex+i))),P=points(A.a,A.m,left),Q=points(B.a,B.m,right);
- assert.equal(P.length,Q.length,'the common case must share actual surface topology');for(let i=0;i<P.length;i++)for(let k=0;k<3;k++)near(P[i][k],Q[i][k],.003);
- const exteriorVolume=(a,m,rows)=>rows.reduce((sum,row)=>{let v=0;for(let i=row.firstIndex;i<row.firstIndex+row.indices;i+=3){const [p,q,r]=Array.from(m.idx.subarray(i,i+3),j=>point(a,m,j));v+=C.dot(p,C.cross(q,r))/6;}return sum+Math.abs(v);},0);
- near(exteriorVolume(A.a,A.m,left),exteriorVolume(B.a,B.m,right),.1);
- // The same outer case does not imply equal usable capacitor volume: the
- // internal three-gun cradle may occupy space that the external twin does not.
- const axle=featureRows(B.a,'axle'),cradle=featureRows(B.a,'cradle'),receiver=featureRows(B.a,'receiver');assert.ok(axle.every(row=>row.firstIndex+row.indices<=B.a.elevationIndexStart),'the bearing axle stays fixed in the main case');assert.ok(cradle.every(row=>row.firstIndex>=B.a.elevationIndexStart),'the complete cradle elevates with the guns');
- const cradlePoints=points(B.a,B.m,cradle),receiverPoints=points(B.a,B.m,receiver),span=(points,k)=>Math.max(...points.map(p=>p[k]))-Math.min(...points.map(p=>p[k]));
- assert.ok(span(cradlePoints,2)>=span(receiverPoints,2)*.75&&span(cradlePoints,0)>span(Q,0)*.3&&span(cradlePoints,1)>1,'the three-gun support is a broad mechanical cradle, not a thin post');
- const nodes=[...right,...axle,...cradle,...receiver,...B.a.barrelCenters],cradleStart=right.length+axle.length,edges=nodes.map(()=>[]);
- for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++)if(surfacesTouch(B.a,B.m,nodes[i],nodes[j])){edges[i].push(j);edges[j].push(i);}
- const reached=new Set(right.map((_,i)=>i)),queue=[...reached];for(let i=0;i<queue.length;i++)for(const j of edges[queue[i]])if(!reached.has(j)){reached.add(j);queue.push(j);}
- assert.ok(cradle.some((_,i)=>reached.has(cradleStart+i)),'the cradle must physically meet the shared case');
- for(let i=cradleStart+cradle.length;i<nodes.length;i++)assert.ok(reached.has(i),'each receiver and barrel must have actual triangle contact back to the common case');
+ const {a,m}=data('triple40'),firstBarrel=Math.min(...a.barrelCenters.map(b=>b.firstIndex)),firstBarrelVertex=Math.min(...a.barrelCenters.map(b=>b.firstVertex));
+ assert.equal(a.components.length,0);assert.ok(firstBarrel>a.elevationIndexStart,'the triple has an elevating cradle ahead of its barrels');
+ const house={firstVertex:a.traverseVertexStart,vertices:a.elevationVertexStart-a.traverseVertexStart,firstIndex:a.traverseIndexStart,indices:a.elevationIndexStart-a.traverseIndexStart},cradle={firstVertex:a.elevationVertexStart,vertices:firstBarrelVertex-a.elevationVertexStart,firstIndex:a.elevationIndexStart,indices:firstBarrel-a.elevationIndexStart};
+ const nodes=[house,cradle,...a.barrelCenters],edges=nodes.map(()=>[]);
+ for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++)if(surfacesTouch(a,m,nodes[i],nodes[j])){edges[i].push(j);edges[j].push(i);}
+ const reached=new Set([0]),queue=[0];for(let i=0;i<queue.length;i++)for(const j of edges[queue[i]])if(!reached.has(j)){reached.add(j);queue.push(j);}
+ assert.ok(reached.has(1),'the cradle must physically meet the housing');
+ for(let i=2;i<nodes.length;i++)assert.ok(reached.has(i),'each barrel must have actual triangle contact back to the housing');
 });

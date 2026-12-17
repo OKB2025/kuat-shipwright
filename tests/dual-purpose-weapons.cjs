@@ -40,7 +40,7 @@ test('only explicitly designated point defence automatically intercepts, indepen
  assert.deepEqual(plain(C.weaponRoles({tt:5,aa:6,dualPurpose:true,pointDefense:true})),{pointDefense:true,dualPurpose:true,purePointDefense:false});
  assert.deepEqual(plain(C.weaponRoles({tt:2e-6,aa:6,pointDefense:true})),{pointDefense:true,dualPurpose:false,purePointDefense:true});
  for(const spec of [C.FITS.ion,{tt:5,aa:6,dualPurpose:true,ion:1},{tt:5,aa:6,dualPurpose:true,msl:1}])assert.equal(C.weaponRoles(spec).pointDefense,false);
- assert.equal(C.weaponRoles(C.FITS.quad200).dualPurpose,false);assert.ok(C.FITS.quad200.aa>C.FITS.stl.aa,'a normal gun retains its real tracking capability without becoming automatic point defence');
+ assert.equal(C.weaponRoles(C.FITS.quad200).dualPurpose,false);/* 2026-12-17 R24 turret swap (user「航空機も艦船も同じ式なのに対空だけ別物はおかしいのでは？」): old aa was a tracking rating (quad200 > stl); now aa is the gun's own output rate TT/s (quad200 13.5, stl 207.4), so a normal gun keeps that real output without becoming automatic point defence */for(const k of ['quad200','stl'])near(C.FITS[k].aa,C.FITS[k].tt/C.FITS[k].cycle);assert.ok(C.FITS.quad200.aa>0&&C.FITS.stl.aa>C.FITS.quad200.aa,'a normal gun retains its real output without becoming automatic point defence');
 });
 
 // 2026-12-07 expectation changed (Q-3, user 2026-12-05「A」after「点防御は自動迎撃のみで」2026-11-30; docs/judgment-audit-2026-12-04.md): a point-defence or dual-purpose gun never fires at a ship; with automatic interception OFF it is idle. Was: OFF, the gun fired
@@ -63,7 +63,7 @@ test('the real small dual-purpose gun intercepts missiles and craft while automa
 });
 
 test('a newly arrived missile takes priority over a farther craft without resetting the battery',()=>{
- run('reset();var craft=threat(\"craft\",[2000,0,0]);trialGunnery(.01);var cycleBefore=trial.turrets[0].reload;var missile=threat(\"missile\",[2000,0,0]);trialGunnery(.01)');
+ /* 2026-12-17 R24 turret swap (user「撃ち方は通常の砲の式の通り、それで持って自動戦闘を行う」): the pd's cycle is now its normal-gun-rule interval from its gunhouse volume, 5.39 µs (was 1 s, then the CIWS 0.1 s a barrel), so a fixed 0.01 s step holds thousands of shots; the steps are taken as cycle ÷ 20, the old 0.01 s : 0.2 s ratio, so the reload is still observed across steps */run('var DT=C.FITS.pd.cycle/20');run('reset();var craft=threat(\"craft\",[2000,0,0]);trialGunnery(DT);var cycleBefore=trial.turrets[0].reload;var missile=threat(\"missile\",[2000,0,0]);trialGunnery(DT)');
  assert.equal(run('trial.turrets[0].pdTarget===missile'),true);assert.ok(run('trial.turrets[0].reload<cycleBefore'));assert.equal(run('trial.gun.pd'),1,'rapid fire: one barrel a shot');
 });
 
@@ -72,16 +72,16 @@ test('a newly arrived missile takes priority over a farther craft without resett
 test('switching automatic interception ON and OFF shares one reload and one energy debit; OFF the gun is idle (Q-3)',()=>{
  // 2026-11-24 expectation changed (gun rules; docs/benchmarks/gun-rules-2026-11-24/expectation-changes.md): the pd's cycle is 1 s
  // (one 800 kt shot a second a barrel; was 0.2 s), so the 22 steps of 0.01 s (one old cycle and two steps) are now one cycle and two steps.
- run('var STEPS=Math.ceil(C.FITS.pd.cycle/.01)+2');
+ /* 2026-12-17 R24 turret swap (user「撃ち方は通常の砲の式の通り、それで持って自動戦闘を行う」): the pd's cycle is now its normal-gun-rule interval from its gunhouse volume, 5.39 µs (was 1 s, then the CIWS 0.1 s a barrel), so a fixed 0.01 s step holds thousands of shots; the steps are taken as cycle ÷ 20, the old 0.01 s : 0.2 s ratio, so the reload is still observed across steps */run('var DT=C.FITS.pd.cycle/20,STEPS=Math.ceil(C.FITS.pd.cycle/DT)+2');
  // Q-3: OFF no longer spends the reload on a ship, so the reload carried across the switch is now the one spent on an interception shot
  // (ON, shot; OFF a step; ON again with the missile kept alive: no second shot before the cycle ends).
- run('reset();C.setAutomaticPointDefense(trial.systemsUnit,false);trialGunnery(.01);var firstShots=trial.gun.shots,offEnergy0=trial.energy.E;C.setAutomaticPointDefense(trial.systemsUnit,true);var held=threat();trialGunnery(.01);var firstPd=trial.gun.pd||0,firstEnergy=trial.energy.E;C.setAutomaticPointDefense(trial.systemsUnit,false);trialGunnery(.01);C.setAutomaticPointDefense(trial.systemsUnit,true);held.alive=true;trialGunnery(.01)');
+ run('reset();C.setAutomaticPointDefense(trial.systemsUnit,false);trialGunnery(DT);var firstShots=trial.gun.shots,offEnergy0=trial.energy.E;C.setAutomaticPointDefense(trial.systemsUnit,true);var held=threat();trialGunnery(DT);var firstPd=trial.gun.pd||0,firstEnergy=trial.energy.E;C.setAutomaticPointDefense(trial.systemsUnit,false);trialGunnery(DT);C.setAutomaticPointDefense(trial.systemsUnit,true);held.alive=true;trialGunnery(DT)');
  assert.equal(run('firstShots'),0,'OFF: no fire on ships (Q-3)');near(run('offEnergy0'),1000);assert.ok(run('firstPd')>0,'ON: intercepts at once');
  assert.equal(run('trial.turrets[0].pd'),true);assert.equal(run('trial.gun.pd||0'),run('firstPd'),'switching modes cannot reset the barrel reload');near(run('trial.energy.E'),run('firstEnergy'));
- run('for(let i=0;i<STEPS;i++)trialGunnery(.01);var pdShots=trial.gun.pd||0,pdEnergy=trial.energy.E;trial.foeMissiles=[];trialGunnery(.01)');
+ run('for(let i=0;i<STEPS;i++)trialGunnery(DT);var pdShots=trial.gun.pd||0,pdEnergy=trial.energy.E;trial.foeMissiles=[];trialGunnery(DT)');
  assert.ok(run('pdShots')>0);assert.equal(run('trial.turrets[0].pd'),true,'still ON: kept for interception with no threat');assert.equal(run('trial.gun.shots'),run('firstShots'));near(run('trial.energy.E'),run('pdEnergy'));
- run('var offEnergy=trial.energy.E;C.setAutomaticPointDefense(trial.systemsUnit,false);for(let i=0;i<STEPS;i++)trialGunnery(.01)');assert.equal(run('trial.turrets[0].pd'),true);assert.equal(run('trial.gun.shots'),run('firstShots'),'OFF: idle (Q-3)');near(run('trial.energy.E'),run('offEnergy'));
- const volleys=run('(trial.gun.shots+(trial.gun.pd||0))/trial.turrets[0].barrels'),cost=run('trial.turrets[0].power*trial.turrets[0].cycle*trial.turrets[0].costK/TT_J');near(1000-run('trial.energy.E'),volleys*cost);
+ run('var offEnergy=trial.energy.E;C.setAutomaticPointDefense(trial.systemsUnit,false);for(let i=0;i<STEPS;i++)trialGunnery(DT)');assert.equal(run('trial.turrets[0].pd'),true);assert.equal(run('trial.gun.shots'),run('firstShots'),'OFF: idle (Q-3)');near(run('trial.energy.E'),run('offEnergy'));
+ const volleys=run('(trial.gun.shots+(trial.gun.pd||0))/trial.turrets[0].barrels'),cost=run('trial.turrets[0].power*trial.turrets[0].cycle*trial.turrets[0].costK/TT_J/C.weaponChargeFactor(C.FITS.pd)')/* 2026-12-17 R24 turret swap (user「充電の圧縮率も無くして、発熱量の損失分のみの追加」): the pd now charges 1 MT x (1 + 3 % heat) a shot and the trial bank pays the delivered 1 MT (trialShotEnergyTT divides by weaponChargeFactor = 1.03); the old CIWS pd had a charge factor of 1 */;near(1000-run('trial.energy.E'),volleys*cost);
 });
 
 // 2026-12-07 expectation changed (Q-3, user 2026-12-05「A」after「点防御は自動迎撃のみで」2026-11-30; docs/judgment-audit-2026-12-04.md): a point-defence or dual-purpose gun never fires at a ship; with automatic interception OFF it is idle. Was: OFF, the dual-purpose gun
@@ -206,7 +206,7 @@ test('a twin gun in rapid fire keeps barrels ÷ cycle shots a second at 1/60, 1/
   // the point-defence gun fires every gunRule.fireS (0.1 s) a barrel while its 15 s cartridge lasts, so the first 10 s hold barrels ÷ fireS
   // shots a second (2 ÷ 0.1 × 10 = 200, less the jitter); FITS.pd.cycle (0.3 s) is now its mean period over fire and cartridge change. Was
   // barrels ÷ cycle × 10 (about 66).
-  const d=run('C.FITS.pd');assert.equal(d.gunRule.fireS,.1);assert.ok(d.gunRule.burstS>10,'the 10 s lie inside one cartridge');const want=d.barrels/d.gunRule.fireS*10/1.008/* the harness fixes Math.random at 0.1: jitter 1+0.1×0.08 */,got=run('trial.gun.pd||0')/* Q-3: interception shots */;assert.ok(Math.abs(got-want)<=want*.025,`dt ${dt}: ${got} shots in 10 s, about ${want.toFixed(0)} expected`);}
+  /* 2026-12-17 R24 turret swap (user「撃ち方は通常の砲の式の通り、それで持って自動戦闘を行う」「威力を下げなくていい、1MTの軽ターボレーザーという扱いにして」): old the CIWS rule (fireS 0.1 s a barrel, 15 s cartridge: 2 ÷ 0.1 × 10 ≈ 200 shots); now the pd has no cartridge rule and fires barrels ÷ cycle like any gun (cycle 5.39 µs: about 3.7 million shots in 10 s at every frame length) */const d=run('C.FITS.pd');assert.equal(d.gunRule.fireS,undefined);assert.equal(d.gunRule.burstS,undefined);assert.equal(d.cycle,d.gunRule.cycle);const want=d.barrels/d.cycle*10/1.008/* the harness fixes Math.random at 0.1: jitter 1+0.1×0.08 */,got=run('trial.gun.pd||0')/* Q-3: interception shots */;assert.ok(Math.abs(got-want)<=want*.025,`dt ${dt}: ${got} shots in 10 s, about ${want.toFixed(0)} expected`);}
 });
 // High review 2026-11-15: time the gun could not fire (no energy) is not paid back as every barrel at once.
 // 2026-12-07 fixture changed (Q-3: with automatic interception OFF the point-defence gun is idle, so it no longer fires at the ship target this case measured): the rate is measured on its interception fire (ON, a missile kept alive every frame, shots counted in trial.gun.pd). What it guards is unchanged.
@@ -215,5 +215,5 @@ test('after a second without energy a rapid-fire gun resumes one barrel at a tim
  // 2026-11-25 expectation changed (user「点防御は1門0.1で約15秒間持続射撃でき、その後リチャージに30秒で」): four barrels at 0.1 s a barrel are a shot every
  // 0.025 s, which is 1.33 shots a 1/30 s frame in steady fire, so a frame holds one or two shots (was at most one: 0.3 s ÷ 4 = 0.075 s a
  // shot). What this case guards is unchanged: the second without energy is not paid back as all four barrels at once.
- const perFrame=plain(run('perFrame')),steady=Math.ceil(1/30/(run('C.FITS.pd.gunRule.fireS')/4));assert.equal(steady,2);assert.ok(perFrame.every(n=>n<=steady&&n<4),`shots a frame after the energy returns: ${perFrame}`);assert.ok(perFrame.reduce((a,b)=>a+b,0)<=Math.ceil(10/30/(.1/4)*1.01),'no more than the steady rate over the ten frames: '+perFrame);assert.ok(perFrame.reduce((a,b)=>a+b,0)>=2);
+ /* 2026-12-17 R24 turret swap (user「撃ち方は通常の砲の式の通り、それで持って自動戦闘を行う」): old steady = 1/30 s ÷ (fireS 0.1 s ÷ 4) = 2 shots a frame; the pd now fires by its normal-gun-rule cycle (5.39 µs), so four barrels give about 24,717 shots a 1/30 s frame (the cycle follows the model's union volume, 5.39 µs); the guard is the same: after the second without energy no frame exceeds the steady rate (no pay-back of the lost second). At this cadence the 1% band over ten frames (about 2,470 shots) no longer resolves a four-barrel volley as the old 2-shot frames did; what it still catches is paying back the lost second (about 740,000 shots) (physics review 2026-12-17) */const perFrame=plain(run('perFrame')),cyc=run('C.FITS.pd.cycle'),steady=Math.ceil(1/30/(cyc/4));assert.ok(steady>2e4&&steady<3e4,'steady '+steady);assert.ok(perFrame.every(n=>n<=steady&&n>0),`shots a frame after the energy returns: ${perFrame}`);assert.ok(perFrame.reduce((a,b)=>a+b,0)<=Math.ceil(10/30/(cyc/4)*1.01),'no more than the steady rate over the ten frames: '+perFrame);assert.ok(perFrame.reduce((a,b)=>a+b,0)>=2);
 });

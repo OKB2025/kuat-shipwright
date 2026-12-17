@@ -5,8 +5,9 @@ const C=vm.runInContext('Core',cx),plain=x=>JSON.parse(JSON.stringify(x)),near=(
 const MODELS=[
  ['ion','capital_twin175_ion',2,175,true],['stl','capital_twin175',2,175,false],
  ['quad175','capital_quad175',4,175,false],['triple175','capital_triple175',3,175,false],
- ['ball175TripleIon','capital_ball175_triple_ion',3,175,true],['ball175Quad','capital_ball175_quad',4,175,false],
- ['ball175QuadIon','capital_ball175_quad_ion',4,175,true],['ball720','capital_ball720_single',1,720,false],['utl','capital_twin720',2,720,false]
+ /* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): 36/36B/37 are now 240 TT per barrel (was 175) */
+ ['ball175TripleIon','capital_ball175_triple_ion',3,240,true],['ball175Quad','capital_ball175_quad',4,240,false],
+ ['ball175QuadIon','capital_ball175_quad_ion',4,240,true],['ball720','capital_ball720_single',1,720,false],['utl','capital_twin720',2,720,false]
 ];
 const fit=(k,extra={})=>({id:17,k,p:[500,0,0],a:2,base:0,ped:0,low:0,float:false,...extra});
 function deck(k){const s=C.newShip({assembly:true,L:1200,W:900,H:200},'Capital weapon equipment');s.parts=[];s.fits=[];C.placePart(s,'struct',[600,-100,0],[1200,900,200],{form:'box'},false);const f=fit(k,{id:s.nextId++});s.fits=[f];return {s,f};}
@@ -29,29 +30,26 @@ test('nine capital entries use physical native models and exact per-barrel gun o
   // 2026-11-24 expectation changed (gun rules; docs/benchmarks/gun-rules-2026-11-24/expectation-changes.md): power is the charging
   // rate (gunRule.chargeRateTT × TT) and a cycle charges every barrel's shot with its confinement, E × (1 + barrel ÷ 19 m)
   // (was power = n × bolt × TT ÷ cycle).
-  assert.equal(d.cycle,d.gunRule.cycle);near(d.power,d.gunRule.chargeRateTT*C.TT,d.power*1e-12);near(d.power,n*d.gunRule.shotChargeTT*C.TT/d.cycle,d.power*1e-12);near(d.gunRule.shotChargeTT,bolt*(1+d.gunRule.barrelM/C.GUN_RULES.turbolaser.chargeLen)*(d.gunRule.compression||1)/* 2026-11-28 expectation changed (docs/gun-power-heat-spec-2026-11-28.md, user「射程分のプラスの圧縮電力」): a shot's charge also carries the compression for its range, gunRule.compression */,1e-9);
+  assert.equal(d.cycle,d.gunRule.cycle);near(d.power,d.gunRule.chargeRateTT*C.TT,d.power*1e-12);near(d.power,n*d.gunRule.shotChargeTT*C.TT/d.cycle,d.power*1e-12);near(d.gunRule.shotChargeTT,bolt*(1+(ion?C.GUN_RULES.r24.ionHeat:C.GUN_RULES.r24.tlHeat))/* 2026-12-17 R24 turret swap (user「充電の圧縮率も無くして、発熱量の損失分のみの追加」「最低口径と最低コイル長もなくして、PDFの式のみで」): old TT x (1 + barrel / 19 m) x feedK x compression (ion 175 TT: 350.55 TT), now TT x (1 + charging heat 3 % TL / 5 % ion) (ion 175 TT: 183.75 TT) */,1e-9);
   near(C.weaponModelScale(k),1);assert.equal(C.weaponSizing(k).calibration,'capital-photo-family');
   vector([d.fm,d.hm,d.wm],a.size);assert.equal(d.casemate,false);assert.equal(d.fixed,false);assert.equal(C.fitCanRotate(k),true);
  }
  assert.equal(C.FITS.ionL,undefined,'the small ion cannon is retired');assert.equal(C.canonicalWeaponKind('ionL'),'monCal150Ion');
- near(C.FITS.monCal150Ion.boltTT,150);near(C.FITS.pd.boltTT,.02);assert.ok(C.FLEET_PROFILE_VERSION>=11);
+ near(C.FITS.monCal150Ion.boltTT,150);near(C.FITS.pd.boltTT,1e3/C.KT_PER_TT,1e-15)/* 2026-12-17 R24 turret swap (user「威力を下げなくていい、1MTの軽ターボレーザーという扱いにして」): old 0.02 TT, now 1 MT = 1e-6 TT a shot */;assert.ok(C.FLEET_PROFILE_VERSION>=11);
 });
 
 test('barrel counts share the corrected photographic size anchors and the ion twin owns the cast bowl',()=>{
- for(const k of ['ion','stl','triple175','quad175'])vector([C.FITS[k].fm,C.FITS[k].hm,C.FITS[k].wm],[60,16.425,45],.01);
- vector([C.FITS.utl.fm,C.FITS.utl.hm,C.FITS.utl.wm],[90,24.75,67.5],.01);
- const model=k=>C.REFERENCE_ASSETS[C.FITS[k].asset];assert.equal(model('ion').caseStyle,'flattened-is-cast-bowl');
- for(const k of ['stl','triple175','quad175','utl'])assert.equal(model(k).caseStyle,'forward-wide-naval-hexagon');
+ /* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): the shared photographic anchors (60×16.425×45 m, 720TT 90×24.75×67.5 m) and the caseStyle tags belonged to the replaced models; each weapon's catalog size now equals its own R24 model's size */
+ const model=k=>C.REFERENCE_ASSETS[C.FITS[k].asset];for(const k of ['ion','stl','triple175','quad175','utl'])vector([C.FITS[k].fm,C.FITS[k].hm,C.FITS[k].wm],model(k).size,.01);
+ assert.ok(C.FITS.utl.fm>C.FITS.stl.fm&&C.FITS.utl.hm>C.FITS.stl.hm&&C.FITS.utl.wm>C.FITS.stl.wm,'the 720 TT twin stays larger than the 175 TT twin');
  assert.match(C.FITS.ion.desc,/お椀型/);assert.match(C.FITS.stl.desc,/角形/);
  assert.ok(C.FITS.stl.fm>C.FITS.oct40.fm&&C.FITS.stl.wm>C.FITS.oct40.wm,'the normal 175 TT twin is visibly larger than the existing ISD octuple');
  const balls=['ball175TripleIon','ball175Quad','ball175QuadIon','ball720'];
  const common=balls.map(k=>C.REFERENCE_ASSETS[C.FITS[k].asset]);
- for(const a of common){near(a.sphereRadiusM,18,.001);near(a.sphereCenterM[1],6,.001);assert.equal(a.gunhouseElevates,true);assert.equal(a.elevationIndexStart,0);
-  const mesh=C.decodeReference(C.FITS[a.catalogKind].asset),range=a.sphereMeshRange,heights=Array.from({length:range.vertices},(_,i)=>mesh.pos[(range.firstVertex+i)*3+1]*a.size[1]+a.c[1]),bottom=Math.min(...heights),top=Math.max(...heights);near(bottom,-12,.01);near(top,24,.01);near(-bottom/(top-bottom),1/3,.001);
-  near(a.grossSphereVolumeM3,24143.88428454102,.01);assert.ok(a.turretCompartment.volumeM3<a.grossSphereVolumeM3,'reserved moving machinery is excluded from available charging room');assert.ok(a.reservedMachineryAabbM.lowM.every((v,i)=>v<a.reservedMachineryAabbM.highM[i]));
- }
- for(const a of common.slice(1))near(a.turretCompartment.volumeM3,common[0].turretCompartment.volumeM3,.001);
- near(C.FITS.oct40.fm,40,.005);near(C.FITS.refVen.boltTT,70);near(C.FITS.quad200.boltTT,.2);
+ /* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): the old balls shared an 18 m sphere embedded one third below the mount, with sphereMeshRange, grossSphereVolumeM3, reservedMachineryAabbM and equal rooms; the R24 balls (35/36/36B/37) are spheres carried on a fixed base above the mount, so check the new layout: whole upper group elevates, its sphere centre is the elevation pivot above the mount, the three 240 TT balls share one sphere, and the room is smaller than the sphere */
+ for(const a of common){assert.ok(a.sphereRadiusM>0);assert.equal(a.gunhouseElevates,true);/* 2026-12-17 R24 turret swap (user「固定台座は円形以外は含めない。円形部分は艦内に入り込む区画扱い」): old every ball had a fixed base (traverseIndexStart>0); now the fixed parts of 36/36B/37 are horizontal tubes (横筒, not round in plan) and are dropped, so those three balls have no fixed layer (0), while the 720TT ball (35) keeps its three round 縦台 sunk below the mount */if(a===common[3]){assert.ok(a.traverseIndexStart>0);assert.ok(a.bounds[0][1]<a.mount[1]);}else{assert.equal(a.traverseIndexStart,0);near(a.bounds[0][1],a.mount[1],1e-6);}assert.equal(a.elevationIndexStart,a.traverseIndexStart);vector(a.sphereCenterM,a.elevationPivot,1e-9);assert.ok(a.sphereCenterM[1]>a.mount[1]);/* 2026-12-17 R24 turret swap (user「固定台座は円形以外は含めない。円形部分は艦内に入り込む区画扱い」): old the whole room < sphere; now the room also holds the round fixed base inside the hull (35: 'R24 round base (inside the hull)' 57,850 m³), so only the gunhouse hull is bounded by the sphere and the base is the rest of the room */const hull=a.turretCompartment.convexes.filter(c=>c.label!=='R24 round base (inside the hull)');assert.equal(hull.length,1);const own=cell=>{let v=0;for(const ids of cell.faces){const f=ids.map(i=>cell.verticesM[i]);for(let i=1;i<f.length-1;i++)v+=C.dot(f[0],C.cross(f[i],f[i+1]))/6;}return v;};assert.ok(own(hull[0])<4/3*Math.PI*a.sphereRadiusM**3,'the gunhouse room cannot exceed the actual sphere');near(a.turretCompartment.convexes.reduce((n,c)=>n+own(c),0),a.turretCompartment.volumeM3,a.turretCompartment.volumeM3*1e-6);assert.equal(a.turretCompartment.convexes.length,a.traverseIndexStart>0?2:1);}
+ for(const a of common.slice(1,3))near(a.sphereRadiusM,common[0].sphereRadiusM,.001);
+ /* 2026-12-17 R24 turret swap (user「モンカラマリの砲と40TTの８連装は何故変わってないのか」): old oct40 40 m long, now the R24 group 15 mesh's own length (34.30 m) */assert.equal(C.FITS.oct40.asset,'isd_heavy_octuple');near(C.FITS.oct40.fm,C.REFERENCE_ASSETS.isd_heavy_octuple.size[0],.005);near(C.FITS.oct40.fm,34.30,.01);near(C.FITS.refVen.boltTT,70);near(C.FITS.quad200.boltTT,.2);
 });
 
 test('all capital joints and exact muzzle positions follow six mounting axes and a sloped surface',()=>{
@@ -82,12 +80,12 @@ test('capital gunhouses reserve real closed volume and no more stored energy tha
  for(const k of ['ion','quad175','ball720']){
   const {s,f}=deck(k),a=C.REFERENCE_ASSETS[C.FITS[k].asset];C.syncCompartments(s);
   const q=C.chargingStatus(s)[f.id];assert.ok(q,k+' actual charging allocation');
-  near(q.required,(C.fitSpec(f).tt||C.fitSpec(f).ion)/C.CHARGE_TT_M3,1e-5);
+  /* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): the R24 175TT barrel (9.44 m) is shorter than the least coil, so the room grows by the gun rule's feedK (1 for the other guns) */near(q.required,(C.fitSpec(f).tt||C.fitSpec(f).ion)*(C.fitSpec(f).gunRule.feedK||1)/C.CHARGE_TT_M3,1e-5);
   near(q.housingVolume,a.turretCompartment.volumeM3,Math.max(1,a.turretCompartment.volumeM3*.002));
   assert.ok(q.housingVolume<a.size.reduce((n,v)=>n*v,1)*.9,k+' barrels and empty corners are not equipment rooms');
-  assert.ok(q.internalRequired>=0);assert.ok(q.volume<=q.plannedVolume+1e-5);near(q.storedTT,q.volume*C.CHARGE_TT_M3,1e-5);
+  assert.ok(q.internalRequired>=0);assert.ok(q.volume<=q.plannedVolume+1e-5);/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): with feedK > 1 a room stores its volley at volleyTT/targetVolume per m³ (weaponChargeSpec.ttPerM3), below CHARGE_TT_M3 */near(q.storedTT,q.volume*(C.fitSpec(f).tt||C.fitSpec(f).ion)/q.required,1e-5);
   near(q.ratio,1,1e-5);assert.equal(q.allocationPending,false);
-  if(k==='ball720'){const embedded=roomVolumeBelowMount(a);assert.ok(q.embeddedVolume>0&&q.externalVolume>0);near(q.embeddedVolume,embedded,Math.max(.1,a.turretCompartment.volumeM3*.0005));near(q.externalVolume,a.turretCompartment.volumeM3-embedded,Math.max(.1,a.turretCompartment.volumeM3*.0005));assert.ok(q.housingVolume<a.grossSphereVolumeM3,'the whole sphere cannot be credited as available room');}
+  if(k==='ball720'){const embedded=roomVolumeBelowMount(a);/* 2026-12-17 R24 turret swap (user「固定台座は円形以外は含めない。円形部分は艦内に入り込む区画扱い」): the R24 720TT ball keeps its three round 縦台 as the fixed base, which sinks 23.68 m below the mount into the hull, so part of its room is embedded again (an earlier draft of this swap expected 0); the old grossSphereVolumeM3 field is replaced by the sphere's own volume */assert.ok(q.externalVolume>0);assert.ok(embedded>0);near(q.embeddedVolume,embedded,Math.max(.1,a.turretCompartment.volumeM3*.0005));near(q.externalVolume,a.turretCompartment.volumeM3-embedded,Math.max(.1,a.turretCompartment.volumeM3*.0005));assert.ok(a.turretCompartment.convexes.find(c=>c.label==='R24 gunhouse hull').volumeM3<4/3*Math.PI*a.sphereRadiusM**3,'the whole sphere cannot be credited as available room')/* 2026-12-17 R24 turret swap (user「固定台座は円形以外は含めない。円形部分は艦内に入り込む区画扱い」): old the whole room was below the sphere's volume; the room now adds the round base inside the hull (42,469 m³ here), so the sphere's own share, the gunhouse hull (28,420 m³), is what stays below the sphere (34,473 m³) */;}
   const saved=C.deserialize(C.serialize(s)),copy=saved.fits.find(p=>p.id===f.id);assert.ok(copy);assert.equal(copy.k,k);vector(copy.p,f.p,1e-6);near(C.weaponChargeSpec(copy).volleyTT,C.weaponChargeSpec(f).volleyTT);
  }
 });
@@ -130,7 +128,7 @@ test('real profile10 saved designs rebuild the compact triple room, surface cach
  assert.deepEqual(plain(C.cleanDesignCraft(snapshot)),plain(snapshot),'current embarked snapshots stay stable');assert.deepEqual(old,before,'the genuine old fixture stays unchanged');
 });
 
-const BALLS=['quad40Ion','single500','ball175TripleIon','ball175Quad','ball175QuadIon','ball720'];
+/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): single500's R24 model (group 06) is an ordinary turret without a sphere, so it moves to the nonball list */const BALLS=['quad40Ion','ball175TripleIon','ball175Quad','ball175QuadIon','ball720'];
 test('ball placement pitch rotates the complete spherical body about its fixed center before yaw on every mount frame',()=>{
  for(const k of BALLS){assert.equal(C.isBallTurret(k),true);const a=C.REFERENCE_ASSETS[C.FITS[k].asset],nativeCenter=a.sphereCenterM,mesh=C.decodeReference(C.FITS[k].asset);
   for(const frame of [...Array.from({length:6},(_,a)=>({a})),{a:2,tilt:C.norm([.2,.93,.3])}])for(const degrees of [-90,-35,30,90]){
@@ -143,12 +141,12 @@ test('ball placement pitch rotates the complete spherical body about its fixed c
    const bounds=C.fitAABB(f);for(let i=0;i<mesh.pos.length;i+=3){const p=C.referenceFitPoint(f,Array.from(mesh.pos.subarray(i,i+3)));assert.ok(p.every((v,j)=>v>=bounds[j]-1e-5&&v<=bounds[j+3]+1e-5),k+' complete posed body remains selectable');}
   }
  }
- for(const k of ['stl','quad175','utl','refVen','pd']){assert.equal(C.isBallTurret(k),false);assert.equal(C.ballTurretPitch(fit(k,{assetPitch:35})),0);}
+ for(const k of ['stl','quad175','utl','refVen','pd','single500']){assert.equal(C.isBallTurret(k),false);assert.equal(C.ballTurretPitch(fit(k,{assetPitch:35})),0);}
 });
 
 test('placed ball pitch survives mirrored copies, save/load and reusable parent templates while unsupported pitch is cleared',()=>{
  const {s}=deck('ball720');s.fits=[];const placed=C.placeFit(s,'ball720',[500,0,150],[0,1,0],0,true,{assetYaw:29,assetPitch:37});assert.ok(placed.fit,placed.err);assert.equal(s.fits.length,2);const first=placed.fit,other=C.twinOf(s,first,s.fits);assert.ok(other);near(first.assetPitch,37);near(other.assetPitch,37);near(other.assetYaw,-29);
- const a=C.authoredTurretGeometry(first),b=C.authoredTurretGeometry(other);a.muzzles.forEach(p=>assert.ok(b.muzzles.some(q=>C.len(C.sub(q,[p[0],p[1],-p[2]]))<1e-6),'mirrored posed muzzles match the reflected physical gun'));
+ const a=C.authoredTurretGeometry(first),b=C.authoredTurretGeometry(other);/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): the R24 720TT muzzle lies 1.2e-5 m off the model's centre plane (conversion rounding), so the mirror pair matches to 1e-4 m instead of 1e-6 m */a.muzzles.forEach(p=>assert.ok(b.muzzles.some(q=>C.len(C.sub(q,[p[0],p[1],-p[2]]))<1e-4),'mirrored posed muzzles match the reflected physical gun'));
  const loaded=C.deserialize(C.serialize(s));assert.equal(loaded.fits.length,2);for(const f of loaded.fits){const old=s.fits.find(q=>q.id===f.id);near(f.assetPitch,37);near(f.assetYaw,old.assetYaw);vector(C.fitUp(f),[0,1,0],1e-8);vector(C.authoredTurretGeometry(f).muzzles[0],C.authoredTurretGeometry(old).muzzles[0],1e-7);}
  const captured=C.assemblyCapture(s,{parts:[],fits:[first.id]},{name:'Pitched ball parent',origin:'center'});assert.ok(captured.template);const template=C.normalizeAssemblyTemplate(plain(captured.template));near(template.fits[0].assetPitch,37);
  const dest=C.newShip({assembly:true,L:1200,W:900,H:200},'Template pitch');dest.parts=[];dest.fits=[];const made=C.assemblyPlace(dest,template,[600,100,160],{mirror:true});assert.ok(!made.error,made.error);assert.equal(made.fits.length,2);for(const f of made.fits)near(C.ballTurretPitch(f),37);

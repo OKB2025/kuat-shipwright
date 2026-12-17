@@ -59,7 +59,7 @@ test('DBY-827 and the canonical eight-barrel turret retain their authored size a
 });
 
 test('the photographed family and medium quad retain their own native size anchors', () => {
-  const cases=[['single500',1,.5],['single200',1,.2],['twin200',2,.4],['twin200Fast',2,.4],['quad200',4,.8],['quad500',4,2],['single40',1,40],['quad40Ion',4,160],['twin40Dome',2,80],['twin40',2,80],['triple40',3,120],['oct40',8,320],['refVen',2,140],['triple70',3,210],['quad70Side',4,280],['stl',2,350],['ion',2,350],['triple175',3,525],['quad175',4,700],['ball175TripleIon',3,525],['ball175Quad',4,700],['ball175QuadIon',4,700],['ball720',1,720],['utl',2,1440]];
+  const cases=[['single500',1,.5],['single200',1,.2],['twin200',2,.4],['twin200Fast',2,.4],['quad200',4,.8],['quad500',4,2],['single40',1,40],['quad40Ion',4,160],['twin40Dome',2,80],['twin40',2,80],['triple40',3,120],['oct40',8,320],['refVen',2,140],['triple70',3,210],['quad70Side',4,280],['stl',2,350],['ion',2,350],['triple175',3,525],['quad175',4,700],['ball175TripleIon',3,720],['ball175Quad',4,960],['ball175QuadIon',4,960]/* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」, answers 2026-12-17): the R24 balls 36/36B/37 fire 240 TT a barrel (were 175 TT: 525, 700, 700) */,['ball720',1,720],['utl',2,1440]];
   for(const [k,barrels,volleyTT]of cases){
     // Independent photograph-ratio tests cover the chosen proportions. Here
     // the packed rendered mesh must agree with its published native size.
@@ -158,7 +158,9 @@ test('native gun bodies retain uniform calibration while explicit pedestal heigh
       assert.equal(source.split(initialization).length, 2, 'the baseline disables exactly one sizing initialization');
       // PD's sizing pass also restores the source model's swept radius from
       // its length. Keep that unscaled source sweep in this authored baseline.
-      source = source.replace(initialization, '\n/* Test baseline: keep authored weapon dimensions. */\nFITS.pd.r=4.5;\n');
+      // 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): the source sweep was hard-coded as 4.5 m (half the old 9.0 m PD model);
+      // the R24 PD model is 9.91 × 5.57 m, so the baseline takes the sweep from the current asset's own size.
+      source = source.replace(initialization, '\n/* Test baseline: keep authored weapon dimensions. */\nFITS.pd.r=Math.max(REFERENCE_ASSETS[FITS.pd.asset].size[0],REFERENCE_ASSETS[FITS.pd.asset].size[2])/2;\n');
     }
     vm.runInContext(source, baseline, {filename: file});
   }

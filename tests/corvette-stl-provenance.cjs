@@ -36,29 +36,23 @@ function assertClosedCollider(asset){
  for(const [edge,count]of edges){assert.equal(count,2,'every collision edge has two incident faces');const [a,b]=edge.split('|');assert.equal(directed.get(a+'|'+b),directed.get(b+'|'+a),'collision faces have consistent orientation');}assert.ok(volume>0,'closed physical union has positive signed volume');
 }
 
-test('corvette weapon assets retain the supplied STL faces at their measured hull scales',()=>{
+/* 2026-12-17 (user「データだけ残ってるものも消して」, after 「CR90 とスフィルナの砲は破棄で」): the packed game meshes of the CR90 and Sphyrna
+   guns and of the two STL hulls are removed from data/reference.js. Old: these tests held each packed mesh to its supplied STL triangle for
+   triangle. The supplied sources and their manifests stay in assets/source as the record of where the old models came from, so they are
+   still checked here; the game meshes are checked to be gone (2026-12-17 R24 conversion: Core's records of them are gone too). */
+const core=vm.createContext({console,performance});for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),core);const C=vm.runInContext('Core',core);
+/* 2026-12-17 R24 conversion (user「記録ごと消して、古い保存はR24の部品に置き換えて」): old — Core kept each removed model's record with meshRemoved:true; now the record goes too, so the id is absent from both YardReferenceData.assets and C.REFERENCE_ASSETS (the supplied STL sources and manifests in assets/source are still verified above as the provenance record) */
+const gone=key=>{assert.equal(assets[key],undefined,key+' packed mesh removed');assert.equal(Object.hasOwn(C.REFERENCE_ASSETS,key),false,key+' record removed with its mesh');assert.equal(C.REFERENCE_ASSETS[key],undefined,key);assert.equal(C.decodeReference(key),null,key+' draws no model');};
+test('corvette weapon sources keep their records; their packed game meshes are removed',()=>{
  const manifest=json('assets/source/corvette-weapons/manifest.json');
  for(const calibration of Object.values(manifest.scaleCalibration)){near(calibration.lengthM/calibration.sourceLength,calibration.metresPerSourceUnit,1e-14);}
- for(const [key,entry]of Object.entries(manifest.assets)){
-  const asset=assets[key];assert.ok(asset,key);const source=stl('assets/source/corvette-weapons/'+entry.sourceFilename);assert.equal(sha(source.bytes),entry.sourceSha256);assert.equal(asset.sourceSha256,entry.sourceSha256);near(asset.sourceScaleMPerUnit,entry.sourceScaleMPerUnit,1e-14);assert.deepEqual(plain(asset.sourceFrame),entry.sourceFrame);
-  const {rotationRows:R,mountPointSource:origin}=entry.sourceFrame;for(let i=0;i<3;i++)for(let j=0;j<3;j++)near(R[i].reduce((sum,x,k)=>sum+x*R[j][k],0),i===j?1:0);
-  assertNativeTriangles(asset,source,point=>R.map(row=>row.reduce((sum,x,k)=>sum+x*(point[k]-origin[k]),0)*entry.sourceScaleMPerUnit),entry.faces);
- }
+ for(const [key,entry]of Object.entries(manifest.assets)){const source=stl('assets/source/corvette-weapons/'+entry.sourceFilename);assert.equal(sha(source.bytes),entry.sourceSha256);if(/KUAT_73_R24/.test(assets[key]?.source||'')){assert.equal(key,'sphyrna_light_twin500mt','only the twin replaced by R24 sheet 46 keeps a mesh, the user\'s own');continue;}gone(key);}
 });
 
-test('Sphyrna hull keeps native source detail and a closed, bounded physical union',()=>{
- const manifest=json('assets/source/sphyrna-hull-manifest.json'),source=stl(manifest.stored_source),asset=assets[manifest.asset_key];assert.ok(asset);assert.equal(sha(source.bytes),manifest.source_sha256);assert.equal(asset.sourceSha256,manifest.source_sha256);assert.equal(sha(Buffer.from(asset.data,'base64')),manifest.packed_sha256);near((source.hi[1]-source.lo[1])*manifest.uniform_scale,manifest.length_m,1e-9);near(asset.size[0],manifest.length_m,1e-9);
- const hull=omitDetachedComponents(source,manifest.detached_weapons);assertNativeTriangles(asset,hull,point=>[(source.hi[1]-point[1])*manifest.uniform_scale,(point[2]-source.lo[2])*manifest.uniform_scale,-point[0]*manifest.uniform_scale],source.triangles.length-manifest.detached_weapons.reduce((n,weapon)=>n+weapon.faces,0));assertClosedCollider(asset);
+test('Sphyrna hull source keeps its record; its packed game mesh is removed',()=>{
+ const manifest=json('assets/source/sphyrna-hull-manifest.json'),source=stl(manifest.stored_source);assert.equal(sha(source.bytes),manifest.source_sha256);gone(manifest.asset_key);
 });
 
-test('CR90 keeps native hull detail at 150 m after explicit gun and nozzle-cover detachment',()=>{
- const manifest=json('assets/source/cr90/hull-manifest.json'),source=stl(manifest.stored_source),asset=assets[manifest.asset_key];assert.ok(asset,manifest.asset_key);assert.equal(sha(source.stored),manifest.stored_source_sha256);assert.equal(sha(source.bytes),manifest.source_sha256);assert.equal(source.stored.readUInt32LE(4),0,'stored gzip is reproducible');assert.equal(source.triangles.length,manifest.source_triangles);assert.equal(asset.sourceSha256,manifest.source_sha256);assert.equal(sha(Buffer.from(asset.data,'base64')),manifest.packed_sha256);near((source.hi[1]-source.lo[1])*manifest.uniform_scale,150,1e-9);near(asset.size[0],150,1e-9);assert.equal(asset.indexBytes,4,'complete native detail uses 32-bit indices');
- const removed=new Set();for(const weapon of manifest.detached_weapons){assert.equal(weapon.matched_master_face_indices.length,weapon.removed_triangles);for(const index of weapon.matched_master_face_indices){assert.ok(Number.isInteger(index)&&index>=0&&index<source.triangles.length);assert.equal(removed.has(index),false,'detached native gun copies do not overlap');removed.add(index);}}
- const mid=(source.lo[0]+source.hi[0])/2,world=point=>[(source.hi[1]-point[1])*manifest.uniform_scale,(point[2]-source.lo[2])*manifest.uniform_scale,(mid-point[0])*manifest.uniform_scale];assert.equal(removed.size,manifest.detached_weapon_triangles);assert.equal(manifest.engine_mouths.length,11);assert.equal(new Set(manifest.engine_mouths.map(engine=>engine.mouth_m.join(','))).size,11);assert.equal(manifest.detached_nozzle_caps.length,11);
- for(const cap of manifest.detached_nozzle_caps){assert.equal(cap.master_face_indices.length,14);assert.equal(cap.triangles,14);assert.ok(manifest.engine_mouths.some(engine=>engine.mouth_m.every((x,i)=>Math.abs(x-cap.mouth_m[i])<1e-7)),'each removed printed cover belongs to a measured engine mouth');const points=[];for(const index of cap.master_face_indices){assert.ok(Number.isInteger(index)&&index>=0&&index<source.triangles.length);assert.equal(removed.has(index),false,'native nozzle covers and gun copies do not overlap');removed.add(index);points.push(...source.triangles[index].map(world));}const lo=[0,1,2].map(i=>Math.min(...points.map(point=>point[i]))),hi=[0,1,2].map(i=>Math.max(...points.map(point=>point[i])));assert.ok(hi[0]-lo[0]<.001,'only flat printed end covers are removed');assert.ok(lo[0]>=cap.mouth_m[0]&&hi[0]-cap.mouth_m[0]<1);for(const i of [1,2])near((lo[i]+hi[i])/2,cap.mouth_m[i],.001);}
- assert.equal(removed.size,manifest.detached_weapon_triangles+manifest.detached_nozzle_cap_triangles);
- // 2026-11-30 expectation changed (user: the CR-90's radar is the finned unit above and below the mid-body, drawn as ordinary parts;
- // scripts/cr90-detach-radar.py): the two radar units leave the render too. They do not overlap the guns or caps and lie in their own units.
- {let n=0;for(const unit of manifest.detached_radar_units||[]){assert.equal(unit.master_face_indices.length,unit.triangles);const [lo,hi]=unit.game_bounds_m;for(const index of unit.master_face_indices){assert.ok(Number.isInteger(index)&&index>=0&&index<source.triangles.length);assert.equal(removed.has(index),false,'radar triangles overlap a gun or a cap');removed.add(index);n++;for(const p of source.triangles[index].map(world))p.forEach((v,i)=>assert.ok(v>=lo[i]-1e-6&&v<=hi[i]+1e-6,'a radar triangle outside its unit'));}}assert.equal(n,manifest.detached_radar_triangles||0);}
- const hull={...source,triangles:source.triangles.filter((_,i)=>!removed.has(i))};assertNativeTriangles(asset,hull,world,source.triangles.length-removed.size);assertClosedCollider(asset);
+test('CR90 hull source keeps its record; its packed game mesh is removed',()=>{
+ const manifest=json('assets/source/cr90/hull-manifest.json'),source=stl(manifest.stored_source);assert.equal(sha(source.stored),manifest.stored_source_sha256);assert.equal(sha(source.bytes),manifest.source_sha256);gone(manifest.asset_key);
 });
