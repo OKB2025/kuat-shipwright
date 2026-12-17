@@ -3705,7 +3705,7 @@ function plannedHandle(e){
   else if(d.plannedDel){const [k,id]=d.plannedDel.split(':');plannedEdit('想定搭載：削除',()=>{if(k==='air')ship.plannedAir=air().filter(r=>r.id!==id);else ship.plannedGround=ground().filter(r=>r.id!==id);});}
   else if(d.plannedHeavyAdd){const r=find(ground(),d.plannedHeavyAdd);if(r&&(r.heavy?.length||0)<C.GROUND_HEAVY_LIMIT)plannedEdit('想定搭載：重装備を追加',()=>{(r.heavy||(r.heavy=[])).push({name:'車両 '+((r.heavy.length||0)+1),dims:[8,4,3],count:4});});}
   else if(d.plannedHeavyDel){const q=heavyOf(d.plannedHeavyDel);if(q)plannedEdit('想定搭載：重装備を削除',()=>{q.r.heavy.splice(q.k,1);if(!q.r.heavy.length)delete q.r.heavy;});}
-  else if(d.plannedUnload){const [k,id,i]=d.plannedUnload.split(':');if(k==='air'){const r=find(air(),id);if(r)plannedEdit('想定搭載：設計を外す',()=>{const m=r.design?.craft?.mass;if(Number.isFinite(m)&&m>0)r.spec={...(r.spec||{}),massT:m}/* the scale keeps the design's mass, as a heavy entry keeps its massT (physics review) */;delete r.design;});}else{const q=heavyOf(id+':'+i);if(q)plannedEdit('想定搭載：設計を外す',()=>{delete q.h.design;});}}
+  else if(d.plannedUnload){const [k,id,i]=d.plannedUnload.split(':');if(k==='air'){const r=find(air(),id);if(r)plannedEdit('想定搭載：設計を外す',()=>{const c=r.design?.craft,m=c?.mass,seats=c?.crew,d=C.airWingDrives(r),lift=C.cleanScaleLift(C.rowLift(r));const sp={...(r.spec||{})};if(Number.isFinite(m)&&m>0)sp.massT=m;if(Number.isFinite(seats)&&seats>=0)sp.seats=seats;const cs=C.cleanPlannedSpec(sp);if(cs)r.spec=cs;r.shield=!!d.shield;r.hyper=!!d.hyper;if(lift)r.lift=lift;delete r.design;}/* the scale keeps what the design gave: mass, seats, shield and hyperdrive, and its lift (physics re-review 2026-12-17); fuel, gas and rounds go back to unknown */);}else{const q=heavyOf(id+':'+i);if(q)plannedEdit('想定搭載：設計を外す',()=>{delete q.h.design;});}}
   return;}
  if(d.plannedLoad!=null&&t.value){plannedLoadDesign(d.plannedLoad,t.value);return;}
  const val=()=>t.value===''?null:+t.value;
@@ -3722,13 +3722,21 @@ function plannedHandle(e){
  else if(d.plannedHeavyCount){const q=heavyOf(d.plannedHeavyCount),v=Math.max(0,Math.floor(val()||0));if(q)plannedEdit('想定搭載：台数',()=>{q.h.count=v;});}
 }
 // A saved design of the player's own loaded into a scale row or a heavy-equipment entry: its snapshot (the same one the 編成 screen keeps).
+// 2026-12-17 #144 (extra review of the async path): the row or heavy entry is taken before the await and must still be in the ship
+// afterwards (an index or id could point at another entry by then); the last pick for an entry wins (as voyPickEmbarkedDesign);
+// a saved design is read afresh (the list and the cached asset are refreshed), so a design saved again is not loaded stale.
+const PLANNED_LOAD_PICKS=new WeakMap();
 async function plannedLoadDesign(target,source){
- const at=ship;toast('設計を読み込み中…');
- try{const asset=await fleetAsset(source),design=C.designCraftSnapshot(asset.design,asset.stats,source);if(!design)throw new Error('snapshot');if(ship!==at)return;
-  const [k,id,i]=target.split(':');
-  if(k==='air'){const r=(ship.plannedAir||[]).find(q=>q.id===id);if(!r)return;plannedEdit('想定搭載：設計を読み込む',()=>{r.design=design;r.dims=design.dims.slice();r.name=design.name||r.name;delete r.type;delete r.size;delete r.shield;delete r.hyper;delete r.spec/* the design's own figures replace the scale's */;delete r.lift;delete r.role;delete r.group;});}
-  else{const r=(ship.plannedGround||[]).find(q=>q.id===id),h=r?.heavy?.[+i];if(!h)return;plannedEdit('想定搭載：車両の設計を読み込む',()=>{h.design=design;h.dims=design.dims.slice();h.name=design.name||h.name;if(Number.isFinite(design.craft?.mass))h.massT=design.craft.mass;});}
- }catch(e){if(ship===at){toast('この設計は読み込めません');renderPanel();}}
+ const at=ship,[k,id,i]=target.split(':'),r=(k==='air'?ship.plannedAir:ship.plannedGround)?.find(q=>q.id===id),h=k==='air'?null:r?.heavy?.[+i],obj=k==='air'?r:h;if(!obj)return;
+ const token={};PLANNED_LOAD_PICKS.set(obj,token);toast('設計を読み込み中…');
+ const live=()=>ship===at&&PLANNED_LOAD_PICKS.get(obj)===token&&(k==='air'?(ship.plannedAir||[]).includes(r):(ship.plannedGround||[]).includes(r)&&(r.heavy||[]).includes(h));
+ try{
+  if(source.startsWith('save:')){const records=await Store.list();plannedSaves=Array.isArray(records)?records:[];fleet.saves=records;if(!plannedSaves.some(q=>'save:'+q.id===source))throw new Error('保存した設計が見つかりません');fleet.assets.delete(source);}
+  const asset=await fleetAsset(source),design=C.designCraftSnapshot(asset.design,asset.stats,source);if(!design)throw new Error('snapshot');
+  if(!live()){if(ship===at&&PLANNED_LOAD_PICKS.get(obj)===token)toast('読み込み先の行が無くなったので、読み込みをやめました');return;}
+  if(k==='air')plannedEdit('想定搭載：設計を読み込む',()=>{r.design=design;r.dims=design.dims.slice();r.name=design.name||r.name;delete r.type;delete r.size;delete r.shield;delete r.hyper;delete r.spec/* the design's own figures replace the scale's */;delete r.lift;delete r.role;delete r.group;});
+  else plannedEdit('想定搭載：車両の設計を読み込む',()=>{h.design=design;h.dims=design.dims.slice();h.name=design.name||h.name;if(Number.isFinite(design.craft?.mass))h.massT=design.craft.mass;});
+ }catch(e){if(ship===at&&PLANNED_LOAD_PICKS.get(obj)===token){toast('この設計は読み込めません');renderPanel();}}
 }
 document.addEventListener('click',plannedHandle);document.addEventListener('change',plannedHandle);
 function hyperReferenceHTML(){return S&&Object.hasOwn(C.HYPERDRIVE_REFERENCE,ship.reference)?`<div class="pgroup blueprint-card"><h4>ハイパードライブの主機クラス</h4><p>作例の基準 <b>${C.HYPERDRIVE_REFERENCE[ship.reference].class.toFixed(1)}</b> · 現在 <b>${S.hyperClass==null?'なし':S.hyperClass.toFixed(1)}</b></p><p class="note">数字が小さいほど高速です。装置の有効体積と艦の質量から計算し、装置を大きくするか艦を軽くすると小さくなります。</p></div>`:'';}

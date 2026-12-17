@@ -56,6 +56,17 @@ test('converted rows keep a transport\'s lift, the combat role, one group per ty
  const pick=S=>plain({lift:S.plannedAviation?.lift&&{troops:S.plannedAviation.lift.troops,inVeh:S.plannedAviation.lift.troopsInVehicles,veh:S.plannedAviation.lift.vehicleSize,loaded:S.plannedAviation.lift.loadedSize},combat:S.plannedAviation?.combatDeployable,maint:S.plannedAirWing?.maintenance,sq:S.plannedAirWing?.squadrons,aircrew:S.plannedAirWing?.aircrew});
  assert.deepEqual(pick(after),pick(before),'the same lift, combat craft and air-wing headcount after the conversion');
  assert.ok(pick(before).sq===1+1+1,'two X-wing rows of 6 are one squadron, as before (lift is 0 here: this bare ship has no hangar zones)');
+ // the same rows through the stowage the stats use (aviationStatus), with a 200×100×50 m bay with doors, so the lift is not zero
+ // (physics re-review: the ship above has no hangar, so its lift was 0 on both sides)
+ const bays=[{id:0,dims:[200,100,50],capacity:1000,connected:true,vol:1e6,doors:[[60,60]]}];
+ const stow=sh=>{const air=C.normalizeAirWings(sh.plannedAir).map(r=>({...r,kind:'craft',dims:r.dims||C.airWingDims(r)})),veh=C.expandGroundForces(sh.plannedGround).filter(r=>r.kind==='vehicle').map(r=>({...r,kind:'vehicle',dims:C.groundDims(r),size:r.size}));const st=C.stowLoad(bays,air,veh);return plain({troops:st.lift.troops,inVeh:st.lift.troopsInVehicles,loaded:st.lift.loadedSize,veh:st.lift.vehicleSize,combat:st.wings.filter(C.isCombatRow).reduce((n,w)=>n+w.deployable,0),dep:st.wings.reduce((n,w)=>n+w.deployable,0),vehLoaded:st.vehicles.map(v=>v.loaded)});};
+ const sb=stow(s),sa=stow(back);
+ assert.ok(sb.troops>0&&sb.inVeh>0&&sb.loaded>0&&sb.combat>0,'lift, troops in vehicles, loaded vehicles and combat craft are not zero: '+JSON.stringify(sb));
+ assert.deepEqual(sa,sb,'the same through the stowage after the conversion');if(process.env.KS_PRINT)console.log('stow',JSON.stringify(sb));
+ // a scale row's lift needs a hold box; a hand-made lift without one carries troops only (no TypeError in the stowage sort)
+ assert.deepEqual(plain(C.cleanScaleLift({troops:5,size:3})),{troops:5,size:0,box:null});assert.doesNotThrow(()=>C.stowLoad(bays,C.normalizeAirWings([{name:'a',dims:[10,5,3],count:2,lift:{troops:5,size:3}},{name:'b',dims:[10,5,3],count:2,lift:{troops:5,size:3}}]).map(r=>({...r,kind:'craft'})),[{id:'v',kind:'vehicle',dims:[3,2,2],size:.1,count:1}]));
+ // an absurd value that overflows the rounding is dropped, not kept as Infinity
+ assert.equal(C.cleanPlannedSpec({massT:1e305,seats:2}).massT,undefined);assert.equal(C.normalizeGroundForces([{kind:'troops',count:1,heavy:[{dims:[3,2,2],massT:1e305,count:1}]}])[0].heavy[0].massT,undefined);
  // no cap on a heavy entry's mass: the same as an air row's design mass
  const g=C.normalizeGroundForces([{kind:'troops',count:1,heavy:[{dims:[100,50,40],massT:3e7,count:1}]}]);assert.equal(g[0].heavy[0].massT,3e7);assert.equal(C.cleanPlannedSpec({massT:3.2e7,fuelT:2e7}).massT,3.2e7,'a scale row keeps a ship-sized mass (no 1e7 cap)');assert.equal(C.cleanPlannedSpec({massT:3.2e7,fuelT:2e7}).fuelT,2e7);
 });
