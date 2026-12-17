@@ -57,5 +57,5 @@ test('converted rows keep a transport\'s lift, the combat role, one group per ty
  assert.deepEqual(pick(after),pick(before),'the same lift, combat craft and air-wing headcount after the conversion');
  assert.ok(pick(before).sq===1+1+1,'two X-wing rows of 6 are one squadron, as before (lift is 0 here: this bare ship has no hangar zones)');
  // no cap on a heavy entry's mass: the same as an air row's design mass
- const g=C.normalizeGroundForces([{kind:'troops',count:1,heavy:[{dims:[100,50,40],massT:3e7,count:1}]}]);assert.equal(g[0].heavy[0].massT,3e7);
+ const g=C.normalizeGroundForces([{kind:'troops',count:1,heavy:[{dims:[100,50,40],massT:3e7,count:1}]}]);assert.equal(g[0].heavy[0].massT,3e7);assert.equal(C.cleanPlannedSpec({massT:3.2e7,fuelT:2e7}).massT,3.2e7,'a scale row keeps a ship-sized mass (no 1e7 cap)');assert.equal(C.cleanPlannedSpec({massT:3.2e7,fuelT:2e7}).fuelT,2e7);
 });

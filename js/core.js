@@ -8287,7 +8287,8 @@ function groundStatus(ship,S){
 const RETIRED_CRAFT_TYPES=new Set(['eta2']);
 // 2026-12-16 #116 a planned row's own figures (PLANNED_SPEC_KEYS: seats, craft mass t, one sortie's fuel m³ / t, laser gas m³ and rounds by class);
 // a key left out takes the type's (or the design's) figure.
-const PLANNED_SPEC_KEYS=Object.freeze({seats:[0,1000,1],massT:[0,1e7,0],fuelM3:[0,1e7,0],fuelT:[0,1e7,0],gasM3:[0,1e7,0],missiles:[0,1e5,1],bombs:[0,1e5,1],torpedoes:[0,1e5,1]});
+// 2026-12-17 #144 (physics review: no cap on mass) mass, fuel and gas have no upper bound, so a ship-sized scale keeps its own mass after its design is unloaded (was 1e7, which cut a 3.2e7 t design to 1e7 t).
+const PLANNED_SPEC_KEYS=Object.freeze({seats:[0,1000,1],massT:[0,Infinity,0],fuelM3:[0,Infinity,0],fuelT:[0,Infinity,0],gasM3:[0,Infinity,0],missiles:[0,1e5,1],bombs:[0,1e5,1],torpedoes:[0,1e5,1]});
 function cleanPlannedSpec(o){if(!o||typeof o!=='object'||Array.isArray(o))return null;const out={};for(const [k,[lo,hi,int]] of Object.entries(PLANNED_SPEC_KEYS)){const v=o[k];if(typeof v!=='number'||!Number.isFinite(v))continue;const c=clamp(v,lo,hi);out[k]=int?Math.round(c):Math.round(c*1e6)/1e6;}return Object.keys(out).length?out:null;}
 // 2026-12-16 #116 (user「補給量も同様」): the stores the planned load asks for, editable per design (ship.plannedStores); a key left out keeps
 // PLANNED_STORES / SPARE_ROUND. "10 sorties" are ten full loads (user 2026-12-16「満タン10回分」): ten times a craft's own tank and racks.
