@@ -30,10 +30,9 @@ const carrier=(deckX=300)=>{const s=C.newShip({L:600,W:200,H:120},'Deck and hang
  /* 2026-12-06 new zone model: the undivided side is an empty zone now, with no living space. The rest of the interior is made a crew
     zone so the carrier keeps the living space it had before (the launch rule is what is tested). The first reason given here, that the
     crew would be 0 and the deck would not launch, no longer holds since the battle crew is the needed crew (physics review). */
- assert.ok(C.zoneSetKind(s,1,'crew').ok);
- /* 2026-12-07 fixture changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): the crew zone now holds the
-    parts placed in it out of use, the deck too, so it ends 55 m short of the deck's centre and the deck stands in an empty zone (or the hangar zone). No expectation changed. */
- {const r=C.zoneSplit(s,1,0,deckX-55);assert.ok(r.ok,r.error);assert.ok(C.zoneSetKind(s,r.ids[1],'empty').ok);}
+ /* 2026-12-16 #135 fixture changed (review item; user spec「区画を「甲板」単位で管理する」): the crew zone is gone — the crew live on the decks' free floor,
+    given out automatically — so the rest of the interior stays an empty zone. It was there only for the living space (the launch rule is what is tested);
+    the 2026-12-07 split that kept it 55 m short of the deck is gone with it. No expectation changed. */
  return {s,p};};
 test('craft are stored in the hangar zones only: the deck itself has no capacity',()=>{
  const {s,p}=carrier();assert.equal(C.hangarCapacity(p),0,'the operations deck stores nothing');const rooms=C.zoneRooms(s).filter(r=>r.k==='hangar');assert.equal(rooms.length,1);assert.ok(C.hangarCapacity(rooms[0])>10);

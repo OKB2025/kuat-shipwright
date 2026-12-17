@@ -16,7 +16,7 @@ const C=vm.runInContext('Core',cx),near=(a,b,e=1e-9,m='')=>assert.ok(Math.abs(a-
 /* 2026-12-07 fixture changed (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして。空き区画に個別配置のパーツを置ける。」): a crew zone over the whole
    interior now holds the seats and troop bays placed in it out of use, so the crew zone is the interior at x < 0.35 L and the seats and bays
    (placed at 0.5-0.6 L) stand in an empty zone. No expectation changed. */
-const mk=(L,W,H,size,extra)=>{const s=C.newShip({L,W,H,assembly:true},'Phase B fixture');C.placePart(s,'struct',[L/2,H/2,0],size,{form:'box'});const z=C.zoneSplit(s,1,0,L*.35);assert.equal(z.ok,true);C.zoneSetKind(s,z.ids[0],'crew')/* crewZone */;if(extra)extra(s);return s;};
+const mk=(L,W,H,size,extra)=>{const s=C.newShip({L,W,H,assembly:true},'Phase B fixture');C.placePart(s,'struct',[L/2,H/2,0],size,{form:'box'});const z=C.zoneSplit(s,1,0,L*.35);assert.equal(z.ok,true);/* 2026-12-16 #135: the crew kind is gone (was C.zoneSetKind(s,z.ids[0],'crew'), crewZone); the split stays */if(extra)extra(s);return s;};
 const seat=(s,c)=>C.placePart(s,'cockpit',c,3);
 
 test('a seat adds one to the crew and to the room for them on a ship as on a craft',()=>{
@@ -40,9 +40,10 @@ test('a troop bay seats troops on any design; free interior carries more by the 
  assert.ok(ship.seatTroops>0);assert.equal(ship.troopCapacity,ship.seatTroops+Math.floor(ship.habitableVolume/ship.personVolume)-ship.crewAboard);
  assert.ok(ship.troopCapacity>plain.troopCapacity-1,'the bay seats more than the living space it takes');
  // A 40 m craft with free interior: before phase B its interior carried nobody unless it had ship-scale equipment.
+ /* 2026-12-16 #135 expectation changed (review item; user spec「区画を「甲板」単位で管理する（熱変換・乗員は甲板への自動割り当て…）」, docs/deck-management-2026-12-16.md): the living space is no longer the free interior of a crew zone but the quarters the decks give out to the people who need them (the crew not seated, the air wing, the support staff and the planned troops); free floor beyond that houses nobody, and a craft without decks carries people in its seats only. Was: living > 0 (the crew zone's free room), crewCapacity 1 + living, troopCapacity seatTroops + living. */
  const craft=C.computeStats(mk(40,20,10,[30,8,12],s=>{seat(s,[20,5,0]);bay(s);}));
- assert.equal(craft.craft,true);const living=Math.floor(craft.habitableVolume/craft.personVolume);assert.ok(living>0);
- assert.equal(craft.crewCapacity,1+living);assert.equal(craft.troopCapacity,craft.seatTroops+living);assert.equal(craft.personCapacity,1+living+craft.seatTroops);
+ assert.equal(craft.craft,true);const living=Math.floor(craft.habitableVolume/craft.personVolume);assert.equal(living,0,'its one crew member is seated: no quarters');
+ assert.equal(craft.crewCapacity,1);assert.equal(craft.troopCapacity,craft.seatTroops);assert.equal(craft.personCapacity,1+craft.seatTroops);
  assert.equal(craft.cls.role,'揚陸艇','the role still comes from the troop bay');
  const noBay=C.computeStats(mk(40,20,10,[30,8,12],s=>seat(s,[20,5,0])));assert.equal(noBay.cls.role,'非武装艇','free interior alone makes no shuttle');
 });
@@ -92,7 +93,7 @@ test('ground forces count a troop bay\'s seats and the living space the same way
  for(const make of [x=>{seat(x,[20,5,0]);bay(x);},null]){for(const dims of [[40,20,10,[30,8,12]],[120,40,30,[100,25,30]]]){
   if(!make&&dims[0]<60)continue;
   const S=C.computeStats(mk(...dims,x=>{if(make){if(dims[0]>60)seat(x,[60,15,0]);else seat(x,[20,5,0]);bay(x);}}));
-  assert.equal(S.ground.troops.capacity,S.troopCapacity,'troops '+dims[0]);assert.equal(S.ground.droids.capacity,S.droidCapacity,'droids '+dims[0]);assert.ok(S.troopCapacity>0);
+  assert.equal(S.ground.troops.capacity,S.troopCapacity,'troops '+dims[0]);assert.equal(S.ground.droids.capacity,S.droidCapacity,'droids '+dims[0]);assert.equal(S.troopCapacity>0,!!make,'troops '+dims[0])/* 2026-12-16 #135 expectation changed (review item; user spec「区画を「甲板」単位で管理する（熱変換・乗員は甲板への自動割り当て…）」, docs/deck-management-2026-12-16.md): the living space is no longer the free interior of a crew zone but the quarters the decks give out to the people who need them (the crew not seated, the air wing, the support staff and the planned troops); free floor beyond that houses nobody, and a craft without decks carries people in its seats only: a ship with no troop bay and no planned troops has no troop places (was > 0 from the crew zone's free room) */;
   // A design carries no forces (clearDesignLoadouts); the same count serves a manifest's rows.
   const emb=n=>C.groundStatus({hull:{L:dims[0]},groundForces:row(n)},S).troops.embarked;
   assert.equal(emb(S.troopCapacity),S.troopCapacity,'every place can be filled '+dims[0]);

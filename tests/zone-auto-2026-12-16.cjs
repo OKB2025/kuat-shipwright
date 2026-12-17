@@ -3,23 +3,29 @@
    熱エネルギー変換装置の区画が必要数配置される(足りない場合は警告が入る)」, answers「ボタンで実際に配置」「区画の種類に戻す」「1人あたりの容積に加算」「役割の近くに置く」):
    the heat converter zone is a zone kind again (its room works as the converter part), mess 1.5 m³ and recreation 1.0 m³ a head are added to the
    crew volume, and autoPlaceZones places the missing crew and heat converter zone boxes in the free room of the empty zones. */
+/* 2026-12-16 #135 (review item; docs/deck-management-2026-12-16.md, user spec「区画を「甲板」単位で管理する（熱変換・乗員は甲板への自動割り当て、
+   格納・貯蔵・運用は複数甲板を跨ぐ区画）」「何故乗員区画などが残ってるのか」): this file's #117 rules are superseded the same day. The heat converter
+   zone kind and box are gone again, and autoPlaceZones with them: the converter rooms and the crew's quarters are given out automatically over each
+   deck's free floor (tests/deck-management-2026-12-16.cjs). The mess and recreation share a head stays. The tests below that checked the #117 heat zone
+   and the auto-place button now check what replaced them; each says what it was. */
 const path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
 const mk=extra=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone auto fixture');s.parts=[{id:1,k:'gen',c:[60,40,0],d:14},{id:2,k:'command',c:[250,40,0],d:10},{id:3,k:'engine',c:[15,40,0],d:12,dir:[-1,0,0]},{id:4,k:'fuel',c:[100,40,30],d:8},...(extra||[])];s.nextId=10;return s;};
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 
-test('the heat converter zone is a zone kind again; the part leaves the list, a saved one keeps working',()=>{
- const z=C.ZONE_KINDS.heat;assert.ok(z&&z.part==='hdis'&&z.priority===true&&!z.structureOnly);
- assert.equal(C.normalizeZones({version:1,nextId:2,root:{id:1,kind:'heat'}}).root.kind,'heat','a saved heat zone is no longer turned into an empty zone');
- assert.equal(C.ZONE_BOX_PARTS.zoneHeat,'heat');assert.ok(C.PARTS.zoneHeat);assert.ok(C.ZONE_ONLY_PARTS.includes('hdis'));assert.equal(C.PARTS.hdis.catalogHidden,true);
+test('the heat converter zone is gone again; a saved converter part keeps working, and only a craft without decks lists it',()=>{
+ /* #135 expectation changed (was: the heat zone is a zone kind again, a saved heat zone stays heat, zoneHeat is a box part) */
+ assert.equal(C.ZONE_KINDS.heat,undefined);assert.equal(C.normalizeZones({version:1,nextId:2,root:{id:1,kind:'heat'}}),null,'a saved heat zone reads as empty');
+ assert.equal(C.ZONE_BOX_PARTS.zoneHeat,undefined);assert.ok(C.ZONE_ONLY_PARTS.includes('hdis'),'listed as a part for a craft without decks (js/app.js partOffered)');
  const s=mk([{id:5,k:'hdis',c:[150,40,0],d:10}]);assert.ok(C.dissipatorCap(s.parts[4])>0,'a saved converter part still converts');
 });
 
-test('a heat zone converts heat as the converter part does',()=>{
- const bare=mk(),A=C.computeStats(bare),z=mk(),sp=C.zoneSplit(z,1,0,150);C.zoneSetKind(z,sp.ids[1],'heat');const B=C.computeStats(z);
- assert.ok(C.zoneRooms(z).some(r=>r.k==='hdis'&&r._zone.volume>0));
- assert.ok(!(A.dissipatorRatedPower>0),'no converter without the zone');assert.ok(B.dissipatorRatedPower>0,'the heat zone is rated as a converter');
- assert.ok(B.heat.presets.reactor.out>A.heat.presets.reactor.out,'and converts heat');
+test('the decks\' converter rooms convert heat as the converter part does',()=>{
+ /* #135 expectation changed (was: a heat zone converts heat). The rooms come from the stored target the editor settles (ship.deckHeatM3). */
+ const bare=mk(),A=C.computeStats(bare),z=mk();C.settleDeckHeat(z);assert.ok(z.deckHeatM3>0,'a converter target');const B=C.computeStats(z);
+ assert.ok(C.zoneRooms(z).some(r=>r.k==='hdis'&&r.id>=C.DECK_ROOM_BASE),'converter rooms on the decks');
+ assert.ok(!(A.dissipatorRatedPower>0),'no converter before the target is settled');assert.ok(B.dissipatorRatedPower>0,'the rooms are rated as converters');
+ assert.ok(B.heat.presets.reactor.out>A.heat.presets.reactor.out,'and convert heat');
 });
 
 test('each head adds mess 1.5 m³ and recreation 1.0 m³',()=>{
@@ -28,29 +34,10 @@ test('each head adds mess 1.5 m³ and recreation 1.0 m³',()=>{
  const h=C.crewHousing(92.5*2+47.5*3,2,3);assert.equal(h.officersHoused,2);assert.equal(h.ratingsHoused,3);
 });
 
-test('auto-place: officers near the command, converters near the heat sources, ratings beside the officers; the need is met',()=>{
- const s=mk(),S=C.computeStats(s),need=C.zoneAutoNeeds(s,S);
- assert.ok(need.officersM3>0&&need.ratingsM3>0&&need.heatM3>0,JSON.stringify(need));
- const r=C.autoPlaceZones(s,{S});assert.equal(r.warnings.length,0,r.warnings.join(' / '));
- for(const k of ['officers','ratings','heat'])assert.ok(r.placedM3[k]>=r.need[k+'M3']-1e-6,k+' placed '+r.placedM3[k]+' of '+r.need[k+'M3']);
- const P=id=>s.parts.find(p=>p.id===id),cmd=s.parts.find(p=>p.k==='command').c,src=[s.parts.find(p=>p.k==='gen').c,s.parts.find(p=>p.k==='engine').c];
- for(const id of r.placed.officers)assert.equal(P(id).k,'zoneCrew');for(const id of r.placed.heat)assert.equal(P(id).k,'zoneHeat');
- const o=P(r.placed.officers[0]),h=P(r.placed.heat[0]);
- assert.ok(dist(o.c,cmd)<dist(h.c,cmd),'the officers sit nearer the command than the converters');
- assert.ok(Math.min(...src.map(q=>dist(h.c,q)))<Math.min(...src.map(q=>dist(o.c,q))),'the converters sit nearer the heat sources than the officers');
- // no box reaches into a working part (a priority zone over it would put it out of use)
- const boxes=[...r.placed.officers,...r.placed.ratings,...r.placed.heat].map(id=>C.partAABB(P(id)));
- for(const p of C.allOccupied(s)){const a=C.partAABB(p);for(const b of boxes)assert.ok([0,1,2].some(t=>b[t]>=a[t+3]-1e-6||b[t+3]<=a[t]+1e-6),`box ${b} overlaps part ${p.id}`);}
- assert.equal(C.zoneIntruders(s).size,0);
- const T=C.computeStats(s);assert.equal(T.crewHousing.officerShort,0);assert.equal(T.crewHousing.ratingShort,0);assert.ok(!(T.heat.presets.reactor.addConverterM3>0),'no converter room short');
- // a second press has nothing left to place
- const again=C.autoPlaceZones(s,{S:T});assert.equal(again.count,0);
- // the boxes are ordinary parts: they survive a save
- const back=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));assert.equal(back.parts.filter(p=>p.k==='zoneCrew'||p.k==='zoneHeat').length,r.count);
-});
-
-test('auto-place warns when the free room is short',()=>{
- const s=mk([{id:6,k:'cargo',c:[150,40,0],room:[400,200,200],autoFit:false}]),S=C.computeStats(s),r=C.autoPlaceZones(s,{S});
- assert.ok(r.warnings.some(w=>/空き区画に乗員区画を置ききれません/.test(w)),r.warnings.join(' / '));
- assert.ok(r.left.officersM3+r.left.ratingsM3>0);
+test('the auto-place button is gone: the decks give out the crew and the converters',()=>{
+ /* #135 expectation changed (was two tests: auto-place puts officers near the command, converters near the heat sources and ratings beside the officers;
+    auto-place warns when the free room is short). The placement rules live on in the decks' allocation (tests/deck-management-2026-12-16.cjs). */
+ assert.equal(C.autoPlaceZones,undefined);assert.equal(C.zoneAutoNeeds,undefined);
+ const s=mk();C.settleDeckHeat(s);const S=C.computeStats(s);assert.ok(S.crew>0&&S.crewCapacity>=S.crew,'the crew are housed');assert.ok(S.deckPlan.heatM3>0&&!(S.deckPlan.heatShortM3>0),'the converters fit');
+ assert.ok(!S.warnings.some(w=>w.code==='deck-heat'||w.code==='habitation'),'no shortage');
 });

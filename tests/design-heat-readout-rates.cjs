@@ -38,7 +38,7 @@ test('rated total does not turn a missing converter into usable cooling; a narro
   // converter can take, so that ship sheds its heat; the ship with no converter still accumulates.
   if(options.cooler){assert.equal(H.presets.reactor.stored||0,0,'a narrow path no longer limits the converter');assert.ok(!stats.warnings.some(w=>w.code==='heat'&&/熱輸送路を足してください/.test(w.text)));continue;}
   assert.ok(H.presets.reactor.stored>0,'waste still accumulates without a converter');
-  assert.ok(stats.warnings.some(w=>w.code==='heat'&&/熱変換区画を約 .+ m³ 追加すると解消します。/.test(w.text)),JSON.stringify(stats.warnings.filter(w=>w.code==='heat').map(w=>w.text)));/* 2026-12-16 #117: the converter is a zone kind again (user「区画の種類に戻す」), so the warning names the heat converter zone (was 熱エネルギー変換装置) */
+  assert.ok(stats.warnings.some(w=>w.code==='heat'&&/(甲板の熱変換室を約 .+ m³ 足すと解消します|熱エネルギー変換装置を約 .+ m³ 追加すると解消します)/.test(w.text)),JSON.stringify(stats.warnings.filter(w=>w.code==='heat').map(w=>w.text)));/* 2026-12-16 #117: the converter is a zone kind again (user「区画の種類に戻す」), so the warning names the heat converter zone (was 熱エネルギー変換装置) *//* 2026-12-16 #135: no heat-converter zone any more — a ship on decks is told of the deck converter rooms, a craft without decks of the converter part */
   assert.equal(C.publicJSON(stats),before);
  }
 });

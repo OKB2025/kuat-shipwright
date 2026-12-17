@@ -8,7 +8,8 @@ for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core
 const C=vm.runInContext('Core',cx),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
 test('the habitation compartment is not offered',()=>{
  assert.equal(C.PARTS.habitat.catalogHidden,true);
- assert.match(app,/const partOffered = k => !!C\.PARTS\[k\]&&!C\.PARTS\[k\]\.catalogHidden/,'the parts list leaves out hidden parts');
+ /* 2026-12-16 #135 changed (user「小型機は区画化か非区画化が選べる（非区画の場合全部パーツ配置）」): a craft without decks is offered the zone-only parts (ZONE_ONLY_PARTS, not retired) that its zones would hold; every other hidden part, the habitation compartment among them, stays out. Was: /&&!C.PARTS[k].catalogHidden/ alone. */
+ assert.match(app,/const partOffered = k => !!C\.PARTS\[k\]&&\(!C\.PARTS\[k\]\.catalogHidden\|\|C\.ZONE_ONLY_PARTS\.includes\(k\)&&!C\.PARTS\[k\]\.retired&&partsZoning\(\)\)/,'the parts list leaves out hidden parts');assert.ok(!C.ZONE_ONLY_PARTS.includes('habitat'),'the habitation compartment is not a zone-only part offered to a craft');
 });
 test('a placed habitation compartment is dropped on load with a count for the notice; a face compatibility room is kept',()=>{
  const s=C.newShip({L:300,W:100,H:60},'Habitat ship');C.placePart(s,'habitat',[150,30,0],10,{room:[10,10,10]},false);const before=s.parts.filter(p=>p.k==='habitat').length;assert.ok(before>=1);

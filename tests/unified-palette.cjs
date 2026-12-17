@@ -46,7 +46,11 @@ test('all hull classes offer the same weapons, placeable parts, command rooms an
   run('openCommandMenu("windows");craftPaletteGuard();');assert.equal(run('st.tab'),'bridge');assert.equal(run('st.bridgeMode'),'body');/* 2026-12-09 #88 (user「小型艦橋、塔型艦橋、大型司令部も廃止」): was 'windows' (the row of the three bridge fits); that row is gone, so asking for it opens the bridge bodies */
   run('openCommandMenu("rooms");craftPaletteGuard();');assert.equal(run('st.tab'),'mod');assert.equal(run('st.group'),'command');assert.equal(run('C.PARTS[st.part].group'),'command');
   if(small){context.smallOffered=offered;context.smallWeapons=weapons.slice().sort();}
-  else{assert.deepEqual(offered,plain(context.smallOffered));/* 2026-11-23 expectation changed: craft launch tubes are back (user: 「発射管を復活」), so the concussion-missile tube is offered to craft as well (v24 had it a ship fitting only) */assert.deepEqual(weapons.slice().sort(),plain(context.smallWeapons));assert.equal(plain(context.smallWeapons).includes('cmsl'),true);}
+  else{/* 2026-12-16 #135 expectation changed (user「小型機は区画化か非区画化かを選べる」): a craft that is not divided into decks places the zone-only parts (cargo hold, heat converter) and has no zone boxes, a ship the other way round; the rest of the list is the same. It was deepEqual(offered, smallOffered). */
+   const boxes=JSON.parse(run('JSON.stringify(Object.keys(C.ZONE_BOX_PARTS))')),only=plain(run('C.ZONE_ONLY_PARTS')),zoneDep=k=>only.includes(k)||boxes.includes(k);
+   assert.deepEqual(offered.filter(k=>!zoneDep(k)),plain(context.smallOffered).filter(k=>!zoneDep(k)));
+   assert.ok(plain(context.smallOffered).includes('cargo')&&!offered.includes('cargo'),'the craft places a cargo hold, the ship a storage zone');
+   assert.ok(offered.includes('zoneStorage')&&!plain(context.smallOffered).includes('zoneStorage'));/* 2026-11-23 expectation changed: craft launch tubes are back (user: 「発射管を復活」), so the concussion-missile tube is offered to craft as well (v24 had it a ship fitting only) */assert.deepEqual(weapons.slice().sort(),plain(context.smallWeapons));assert.equal(plain(context.smallWeapons).includes('cmsl'),true);}
  }
 });
 

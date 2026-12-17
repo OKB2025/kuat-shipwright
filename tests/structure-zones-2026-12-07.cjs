@@ -20,20 +20,21 @@ test('a structure filled with one kind is one zone of that kind over its interio
 });
 
 test('the structure wins over the whole-ship partition inside it and changes nothing outside it',()=>{
- const whole={version:1,nextId:2,root:{id:1,kind:'crew'}},plain=design([box(1,[100,50,0],[200,100,60]),box(2,[300,50,0],[100,60,40])],whole);
+ /* 2026-12-16 #135 fixture changed (review item; user spec「区画を「甲板」単位で管理する」「区画整理が格納と貯蔵だけになってないのか」): the crew kind is gone (the crew live in quarters given out over the decks); the whole-ship zone is a storage zone (was crew). No expectation changed. */
+ const whole={version:1,nextId:2,root:{id:1,kind:'storage'}},plain=design([box(1,[100,50,0],[200,100,60]),box(2,[300,50,0],[100,60,40])],whole);
  const filled=design([box(1,[100,50,0],[200,100,60]),box(2,[300,50,0],[100,60,40],{zoneFill:'empty'})],whole);
- const crew=d=>C.zoneReport(d).total.crew,z=zoneOf(filled,2);
+ const crew=d=>C.zoneReport(d).total.storage/* #135: the storage zone's (was crew) */,z=zoneOf(filled,2);
  /* physics review 2026-12-07 (expectation changed): the structure's zone holds the structure's exact volume (its counted cells scaled by its shape); the
     whole-ship zones lose the grid cells it took (gridVolume) */
- near(crew(plain)-crew(filled),z.gridVolume,1e-6*crew(plain),'the crew zone loses exactly the cells of the structure');near(z.volume,100*60*40,1e-6*100*60*40,'the structure\'s zone is its exact volume');
+ near(crew(plain)-crew(filled),z.gridVolume,1e-6*crew(plain),'the whole-ship zone loses exactly the cells of the structure');near(z.volume,100*60*40,1e-6*100*60*40,'the structure\'s zone is its exact volume');
  const one=C.zoneReport(filled).zones.find(r=>r.structure==null);near(one.volume,crew(plain)-z.gridVolume,1e-6*crew(plain),'outside is unchanged');
 });
 
 test('where structures overlap, the child (placed on the other) decides',()=>{
- const parent=box(1,[200,50,0],[200,100,60],{zoneFill:'storage'}),child=box(2,[200,50,0],[60,40,30],{zoneFill:'crew',placement:{parentStructureId:1}});
+ const parent=box(1,[200,50,0],[200,100,60],{zoneFill:'storage'}),child=box(2,[200,50,0],[60,40,30],{zoneFill:'hangar',placement:{parentStructureId:1}})/* 2026-12-16 #135 fixture changed (review item; user spec「区画を「甲板」単位で管理する」「区画整理が格納と貯蔵だけになってないのか」): the crew kind is gone (the crew live in quarters given out over the decks); the child is filled with hangar (was crew). No expectation changed. */;
  const d=raw([parent,child]);
- const fills=C.structureZoneLeaves(d).map(l=>[l.host,l.kind]);assert.equal(JSON.stringify(fills),JSON.stringify([[1,'storage'],[2,'crew']]),'the child decides last');
- const at=C.zoneAt(d,[200,50,0]);assert.equal(at.kind,'crew');assert.equal(at.structure,2);
+ const fills=C.structureZoneLeaves(d).map(l=>[l.host,l.kind]);assert.equal(JSON.stringify(fills),JSON.stringify([[1,'storage'],[2,'hangar']]),'the child decides last');
+ const at=C.zoneAt(d,[200,50,0]);assert.equal(at.kind,'hangar');assert.equal(at.structure,2);
  near(zoneOf(d,1).volume+zoneOf(d,2).volume,200*100*60,.06*200*100*60,'together the parent\'s interior, counted once');
 });
 
@@ -51,7 +52,7 @@ test('a control-systems or command fill serves as the part of its kind; the whol
 test('the ISD bridge body is filled with command zone and has no built-in fire-control or navigation rooms',()=>{
  const B=C.BRIDGE_BODY_COMMAND.isd_bridge;assert.equal(B.fill,'command');assert.equal(B.rooms,undefined);assert.equal(B.fireControl,undefined);assert.equal(B.navigation,undefined);
  const p={id:5,k:'struct',form:'reference',skinAsset:'isd_bridge'};assert.equal(C.structureZoneFill(p),'command');
- assert.equal(C.structureZoneFill({...p,zoneFill:'none'}),null,'set to follow the partition');assert.equal(C.structureZoneFill({...p,zoneFill:'crew'}),'crew');
+ assert.equal(C.structureZoneFill({...p,zoneFill:'none'}),null,'set to follow the partition');assert.equal(C.structureZoneFill({...p,zoneFill:'hangar'}),'hangar')/* #135 fixture changed: hangar (the crew kind is gone) */;assert.equal(C.structureZoneFill({...p,zoneFill:'crew'}),'command','#135: a retired crew setting is not a kind, so the bridge body keeps its default');
  assert.equal(C.structureZoneFill({...p,exterior:true}),null,'an exterior structure has no interior zone');
 });
 

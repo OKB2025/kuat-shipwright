@@ -13,10 +13,10 @@ const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone 
 test('the parts that repeat a zone are hidden from the list; the hangar part and the heat converter stay',()=>{
  assert.deepEqual([...C.ZONE_ONLY_PARTS],['cargo','hdis']);assert.equal(C.PARTS.hdis.catalogHidden,true,'2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again and the converter part leaves the list)');
  const zoneParts=Object.values(C.ZONE_KINDS).filter(z=>!z.structureOnly/* 2026-12-07 #89b expectation changed: a structure's control-systems or command fill serves as that part, which stays in the catalogue as a placeable part */).map(z=>z.part).filter(Boolean).sort();
- assert.deepEqual([...C.ZONE_ONLY_PARTS,'hangar'].sort(),zoneParts,'every zone kind with a part is either hidden or the hangar');
+ assert.deepEqual([...C.ZONE_ONLY_PARTS.filter(k=>k!=='hdis'),'hangar'].sort(),zoneParts,'every zone kind with a part is either hidden or the hangar');/* 2026-12-16 #135 expectation changed (user「熱変換・乗員は甲板へ自動割り当て」): the heat zone kind is gone again — a ship's converters are given out over its decks — so hdis is a hidden part with no zone kind of its own; it was [...ZONE_ONLY_PARTS,'hangar'] */
  for(const k of C.ZONE_ONLY_PARTS){assert.equal(C.PARTS[k].catalogHidden,true,k);assert.notEqual(C.PARTS[k].retired,true,k+' stays a working kind');}
  assert.notEqual(C.PARTS.hangar.catalogHidden,true);assert.notEqual(C.PARTS.hangar.retired,true);
- assert.match(app,/const partOffered = k => !!C\.PARTS\[k\]&&!C\.PARTS\[k\]\.catalogHidden/,'the list of parts to place leaves hidden kinds out');
+ assert.match(app,/const partOffered = k => !!C\.PARTS\[k\]&&\(!C\.PARTS\[k\]\.catalogHidden\|\|C\.ZONE_ONLY_PARTS\.includes\(k\)&&!C\.PARTS\[k\]\.retired&&partsZoning\(\)\)/,'the list of parts to place leaves hidden kinds out (2026-12-16 #135 expectation changed: but a craft without decks places the zone-only parts, user「区画化しない（全部パーツ配置）」)');
 });
 
 test('a design that already holds a cargo hold or a heat converter keeps them and their work',()=>{

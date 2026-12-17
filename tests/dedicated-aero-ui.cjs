@@ -30,6 +30,7 @@ function setup(){
   ['const TEMPLATE_SKIP =','function applyFitTemplate('],
   ['function wingControls(','function sensorBandControls('],
   ['function v3PartEditor(){','function fitPositionSliders('],
+  ['function deckFieldsHTML(','function partEditor(){']/* 2026-12-16 #135: partEditor adds the deck fields of hangar and storage boxes and operations decks */,
   ['function partEditor(){','function bindRealism(){'],
   ['function bindRealism(){','function referenceAircraftSettingHTML('],
   ['function bindWing(){','function heatHTML('],

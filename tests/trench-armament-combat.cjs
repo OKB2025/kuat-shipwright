@@ -68,7 +68,11 @@ test('100 to 10000 mounts retain bounded groups, physical rows and runtime modul
     assert.equal(x.profile.surface.mounts.length, 2);
     assert.ok(x.profile.surface.mounts.every(m => m.muzzles.length <= 8 && m.trenchAggregate));
   }
-  assert.equal(a.profile.modules.length, b.profile.modules.length);
+  // 2026-12-16 #135 expectation changed: the crew's quarters are deck rooms (one module a deck and quarter of the length that houses anyone), so the larger
+  // crew of 10,000 mounts lives on more of them. Those are bounded by the decks, not by the mounts: the other modules stay equal, the quarters at most 4 a deck.
+  const noQ = x => x.profile.modules.filter(m => m.k !== 'quarters');
+  assert.equal(noQ(a).length, noQ(b).length);
+  for (const x of [a, b]) assert.ok(x.profile.modules.filter(m => m.k === 'quarters').length <= 4 * C.deckFrame(x.ship).n);
   for (let i = 0; i < a.profile.surface.mounts.length; i++) {
     const m = a.profile.surface.mounts[i], n = b.profile.surface.mounts[i];
     for (const k of ['gun', 'power', 'capacity', 'barrels', 'aggregateCount']) near(n[k], m[k] * 100);

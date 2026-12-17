@@ -62,6 +62,6 @@ test('an older clipboard box reactor pastes as the capsule and says so',()=>{
 test('an older clipboard drops the empty-zone box and keeps the other zone boxes',()=>{
  const clip={v:1,from:{L:400,H:60,W:120},parts:[{id:1,k:'zoneEmpty',c:[100,30,0],d:10,room:[10,10,10]},{id:2,k:'zoneCrew',c:[250,30,0],d:10,room:[10,10,10]}],fits:[],netLinks:[]};
  const run=setup(clip);run('multiPaste()');
- assert.deepEqual(JSON.parse(run('JSON.stringify(ship.parts.map(p=>p.k))')),['gen','fuel','zoneCrew']);
- const messages=JSON.parse(run('JSON.stringify(messages)'));assert.ok(messages.some(m=>/空き区画（箱）→削除（区画割の空き区画と同じで働きがないため） 1/.test(m)),messages.join(' | '));
+ assert.deepEqual(JSON.parse(run('JSON.stringify(ship.parts.map(p=>p.k))')),['gen','fuel']);/* 2026-12-16 #135 expectation changed (user: zone kinds are only empty, hangar and storage, plus command and control systems; crew quarters are given out over the decks): the crew-zone box is retired too, so it leaves with the empty-zone box; it was ['gen','fuel','zoneCrew'] */
+ const messages=JSON.parse(run('JSON.stringify(messages)'));assert.ok(messages.some(m=>/乗員区画の箱→削除（乗員は甲板の空きへ自動で割り当てます） 1/.test(m)),messages.join(' | '))/* #135: and says so */;assert.ok(messages.some(m=>/空き区画（箱）→削除（区画割の空き区画と同じで働きがないため） 1/.test(m)),messages.join(' | '));
 });

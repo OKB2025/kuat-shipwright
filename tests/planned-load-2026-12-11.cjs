@@ -13,9 +13,17 @@ const loaded=U.ship(C);loaded.plannedAir=plain(AIR);loaded.plannedGround=plain(G
 
 test('the planned load changes no figure of the design itself or of the fleet',()=>{
  const diff=[];for(const k of Object.keys(S0)){const x=S0[k],y=S1[k];if(typeof x==='number'&&typeof y==='number'&&Math.abs(x-y)>1e-9*Math.max(1,Math.abs(x)))diff.push(k);}
- assert.deepEqual(diff,[],'mass, cost, crew, slots, hangar and deck figures stay');
+ // 2026-12-16 #135 expectation changed (user「想定搭載に乗客数を入れてその分の居住区画を格納庫付近に作り艦隊戦でも実際に搭載させる」): the planned
+ // troops' quarters are built on the decks, so the living room, the troop space a fleet loads to and the capacities read from it grow by them; the
+ // planned air wing stays a check only. Was: no figure changes.
+ const HOUSING=['habit','crewCapacity','troopCapacity','autoHabitationVolume','unassignedVolume','habitableVolume','personCapacity','livingCapacity','autoCrewCapacity','troopVolume','droidCapacity','deckTroopRoom'/* physics review round 5: the troop quarters' own room */];
+ assert.deepEqual(diff.filter(k=>!HOUSING.includes(k)),[],'mass, cost, crew, slots, hangar and deck figures stay');
+ assert.equal(S1.troopCapacity,S0.troopCapacity+500,'the 500 planned troops have their room');
  assert.equal(S1.aviation.embarkedCount,0,'S.aviation is the empty hangars a fleet reads');assert.ok(S1.plannedAviation.embarkedCount>0,'the planned hangars hold the planned craft');
- assert.deepEqual(plain(C.fleetProfile(S1,loaded.name,loaded)),plain(C.fleetProfile(S0,base.name,base)),'the fleet profile');
+ // #135: the fleet profile differs only by the troops' quarters (their modules, the hull's share of the hits around them, the grid's module list) and the troop room
+ const F0=plain(C.fleetProfile(S0,base.name,base)),F1=plain(C.fleetProfile(S1,loaded.name,loaded)),cut=F=>({...F,modules:F.modules.filter(m=>m.k!=='quarters'&&m.k!=='hull'),grid:null});
+ assert.deepEqual(cut(F1),cut(F0),'the fleet profile');assert.equal(R.designInfo(S1,F1).troopCap,R.designInfo(S0,F0).troopCap+500,'the strategic and fleet troop room (designInfo troopCap)');
+ const qs=F=>F.modules.filter(m=>m.k==='quarters'&&!m.name.startsWith('兵員')).map(m=>[m.name,m.deck,m.at,m.y,m.z]);assert.deepEqual(qs(F1),qs(F0),'the crew\'s quarters stay where they were (their size shares the living room with the troops\' by volume)');assert.ok(F1.modules.some(m=>m.k==='quarters'&&m.name.startsWith('兵員の居住区画')));
  assert.deepEqual(plain(S1.crewRoles),plain(S0.crewRoles),'the air wing is not in the ship\'s crew roles');
 });
 
@@ -45,7 +53,10 @@ test('the planned people are housed in the crew zones after the ship\'s crew; a 
  assert.ok(H.short>=0&&H.short<=W.total+W.support+1e-9,'only the planned people can be short');
  assert.equal(S0.plannedHousing?.short||0,0,'no planned load, nothing short');
  assert.equal(S1.warnings.some(w=>w.code==='planned-housing'),H.short>0);
- assert.ok(S1.plannedTroopVolume<=S1.troopVolume+1e-9,'the troops have what the air wing leaves');
+ // 2026-12-16 #135 expectation changed: the decks build quarters for the planned load as well (its people, the planned troops included), so the planned
+ // troops have their own room beyond the empty design's troop space (was: plannedTroopVolume <= troopVolume, the troops in what the air wing left).
+ assert.ok(S1.plannedTroopVolume>=500*C.personVolume()-1e-6,'the planned troops have their quarters on the decks: '+S1.plannedTroopVolume);
+ assert.ok(Math.abs(S1.troopVolume-(S0.troopVolume+500*C.personVolume()))<1,'#135 (user 2026-12-16): the planned troops\' quarters are the ship\'s troop space: '+S1.troopVolume)/* was: equal to S0.troopVolume (a check only) */;
 });
 
 test('the store zones: 10 sorties of fuel, laser gas, bombs and missiles, 2 of torpedoes, 15 days of ground supplies',()=>{
