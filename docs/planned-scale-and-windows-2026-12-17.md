@@ -50,9 +50,21 @@
 - 台数
 - 読み込んだ設計（任意）
 
-計算と編成では、`Core.expandGroundForces` がこの一覧を車両の行（`kind:'vehicle'`、`unit` が部隊の id）に展開する。展開した行を使うのは `groundStatus`、`aviationStatus` の想定、`plannedLoadFigures`、`designPlannedLoad`（編成の既定値）。
+計算と編成では、`Core.expandGroundForces` がこの一覧を車両の行（`kind:'vehicle'`、`unit` が部隊の id）に展開する。展開した行を使うのは `groundStatus`、`aviationStatus` の想定、`plannedLoadFigures`、`designPlannedLoad`（ただし編成では下の注意のとおり）。
 
 `plannedLoadFigures` では、車両の質量 × 台数を搭載質量に足す。質量の分からない車両は `missing.mass` に名前を出す。
+
+### 編成（ORBAT）の既定値への影響
+
+編成で実際に出撃・搭載できるのは、機体の形と性能を持つ行だけ。
+
+- 航空機
+  - 設計を読み込んだ規模の行は、その設計が既定値に入る（`voyPlannedLoad` の `r.design?.craft`）。
+  - 規模だけの行（寸法・質量・中隊数だけ）は、飛ばせる機体が無いので、編成の既定値に入らない。
+  - 旧保存のカタログ機種の行も、変換後は規模の行になるので、編成の既定値から外れる。
+  - これはユーザーの「今の無いはずの航空機を搭載する想定はやめて」に合わせた結果で、想定搭載の数値（格納・人員・質量）には規模の行がそのまま使われる。
+- 重装備
+  - 編成の地上部隊（`canonGround`）が数えるのは既成の車両型だけ。そのため、重装備の行は設計の確認の数値（格納・質量）にだけ使われ、編成の既定値には入らない。
 
 ## 古い保存の変換（通知なし、読み込み時）
 

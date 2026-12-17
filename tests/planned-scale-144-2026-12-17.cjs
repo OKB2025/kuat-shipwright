@@ -37,8 +37,8 @@ test('an old standalone vehicle row becomes a unit with that heavy equipment, th
 test('the windows: zones on the left, decks and the planned load each in a full-screen window of their own',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),css=fs.readFileSync(path.join(root,'js/design-ui.css'),'utf8');
  assert.match(app,/data-design-open="decks">甲板</);assert.match(app,/data-design-open="planned">想定搭載</);
- const z=app.slice(app.indexOf('function zonesHTML('),app.indexOf('\n}',app.indexOf('function zonesHTML(')));assert.doesNotMatch(z,/decksHTML\(\)/,'the decks are no longer under the zones');
- const sx=app.slice(app.indexOf('function specExtrasHTML('),app.indexOf('\n}',app.indexOf('function specExtrasHTML(')));assert.doesNotMatch(sx,/plannedLoadHTML\(\)/);
+ const z0=app.indexOf('function zonesHTML(');assert.ok(z0>0);const z=app.slice(z0,app.indexOf('\n}',z0));assert.doesNotMatch(z,/decksHTML\(\)/,'the decks are no longer under the zones');
+ const sx=(app.match(/const specExtrasHTML\s*=[^\n]*/)||[''])[0];assert.ok(sx.length>30,'specExtrasHTML found');assert.doesNotMatch(sx,/plannedLoadHTML\(\)/);
  assert.match(css,/#dock\[data-design-layout="zones"\]\{top:58px;[^}]*left:max\(8px,var\(--sa-left\)\);right:auto;width:clamp\(260px,30cqw,520px\)/);
  assert.match(css,/#dock:is\(\[data-design-layout="decks"\],\[data-design-layout="planned"\]\)\{position:fixed;z-index:58;inset:/);
  const ui=app.slice(app.indexOf('let plannedSaves=null;'),app.indexOf('function plannedEdit('));
