@@ -37,7 +37,9 @@ test('the design\'s store settings change the sortie counts, the days and the si
 test('row figures and store settings survive save and load; designs carried in a hangar do not take them',()=>{
  const s=ship({plannedAir:[{...AIR[0],spec:{seats:2}}],plannedStores:{groundDays:30,bogus:1}}),saved=C.serialize(s);
  assert.deepEqual(plain(saved.plannedStores),{groundDays:30});assert.deepEqual(plain(saved.plannedAir[0].spec),{seats:2});
- const back=C.deserialize(plain(saved));assert.deepEqual(plain(back.plannedStores),{groundDays:30});assert.deepEqual(plain(back.plannedAir[0].spec),{seats:2});
+ const back=C.deserialize(plain(saved));assert.deepEqual(plain(back.plannedStores),{groundDays:30});/* 2026-12-17 #144 (user「今の無いはずの航空機を搭載する想定はやめて」): was spec deep-equal {seats:2}; now a type row read back becomes a
+    scale row whose spec carries the type's other known figures too (rounds; a catalogue type has no mass), so the row's own seats must survive and win. */
+ const bs=plain(back.plannedAir[0].spec);assert.equal(bs.seats,2);assert.equal(back.plannedAir[0].type,undefined);assert.equal(bs.torpedoes,4,'the type\'s rounds kept as the scale\'s figure');
  assert.equal(C.serialize(ship()).plannedStores,undefined,'nothing written when nothing is set');
  const bp=C.cleanDesignBlueprint?C.cleanDesignBlueprint(plain(saved)):null;if(bp){assert.equal(bp.plannedStores,undefined);assert.equal(bp.plannedAir,undefined);}
 });

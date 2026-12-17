@@ -106,7 +106,7 @@ test('a fleet row starts from the planned load, may differ, and the battle flies
 test('the planned-load panel, its warnings and the migration notice read in English',()=>{
  const context=vm.createContext({navigator:{language:'en-US'}});
  for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
- const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),a=app.indexOf('const PLANNED_PRESETS'),b=app.indexOf('function plannedEdit(',a);assert.ok(a>0&&b>a);
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),a=app.indexOf('let plannedSaves=null;')/* 2026-12-17 #144 (user「今の無いはずの航空機を搭載する想定はやめて」): was 'const PLANNED_PRESETS', now the scale editor's first line because the catalogue presets are gone */,b=app.indexOf('function plannedEdit(',a);assert.ok(a>0&&b>a);
  const jp=/[぀-ヿ㐀-鿿]/,t=s=>{const o=context.KSI18n.t(s);assert.doesNotMatch(o,jp,s+' => '+o);};
  vm.runInContext(`const C=Core,esc=s=>String(s),num=(v,d)=>Number(v).toFixed(d||0),fMass=t=>Number(t).toFixed(1)+' t',ja=v=>String(Math.round(v));var ship,S;`+app.slice(a,b),context);
  const s=vm.runInContext('Core.deserialize',context)(JSON.parse(JSON.stringify(C.serialize(loaded))));
@@ -165,12 +165,14 @@ test('an old serial with airWings only moves to the planned load through deseria
  const old=plain(C.serialize(U.ship(C)));old.airWings=plain(AIR);old.groundForces=plain(GROUND);delete old.plannedAir;delete old.plannedGround;
  const s=C.deserialize(plain(old)),out=plain(C.serialize(s));
  assert.equal(out.airWings,undefined);assert.equal(out.groundForces,undefined);
- assert.deepEqual(out.plannedAir.map(r=>[r.type,r.count]),[['xwing',24],['tie_ln',48]]);assert.equal(out.plannedGround[0].count,500);
+ /* 2026-12-17 #144 (user「今の無いはずの航空機を搭載する想定はやめて」, answer「寸法と質量と中隊数」): was [type, count] = ['xwing',24],['tie_ln',48];
+    now the catalogue rows become scale rows (no type, the type's box as dims, the same count) because the planned load holds scales only. */
+ const scale=k=>plain(C.craftDims(k));assert.deepEqual(out.plannedAir.map(r=>[r.type,r.dims,r.count]),[[undefined,scale('xwing'),24],[undefined,scale('tie_ln'),48]]);assert.equal(out.plannedGround[0].count,500);
  assert.deepEqual(plain(C.designPlannedLoad(s)),plain(C.designPlannedLoad(C.deserialize(plain(out)))),'a second load gives the same planned load');
 
  // 2026-12-15 independent save check: a null new key or a file with only plannedGround reads the old air rows too, and says so.
  const mixed=plain(old);mixed.plannedAir=null;mixed.plannedGround=plain(GROUND);const m=C.deserialize(mixed);
- assert.equal(m._plannedMigrated,true);assert.deepEqual(plain(C.serialize(m)).plannedAir.map(r=>[r.type,r.count]),[['xwing',24],['tie_ln',48]]);
+ assert.equal(m._plannedMigrated,true);assert.deepEqual(plain(C.serialize(m)).plannedAir.map(r=>[r.type,r.dims,r.count]),[[undefined,scale('xwing'),24],[undefined,scale('tie_ln'),48]])/* 2026-12-17 #144: was [type,count], now scale rows as above */;
  assert.equal(plain(C.serialize(m)).plannedGround[0].count,500,'the new ground rows win; nothing is doubled');
 });
 test('designPlannedLoad hands out copies: editing the fleet row leaves the design alone',()=>{
