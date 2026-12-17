@@ -8579,6 +8579,7 @@ function plannedSortie(r){
 // 2026-12-17 #144 (physics review FAIL): the spec a row keeps when its design is taken off. Every figure the design gave (mass, seats,
 // rounds by class, laser gas, fuel) is written where the row has none, so unloading changes no need; a figure the user typed stays.
 function plannedUnloadSpec(r){
+ if(!r?.design)return cleanPlannedSpec(r?.spec)/* physics review 2026-12-17: a row of no design keeps its blanks unknown */;
  const c=r?.design?.craft,one=plannedSortie(r),sp={...(r?.spec||{})};
  if(sp.massT==null&&Number.isFinite(c?.mass)&&c.mass>0)sp.massT=c.mass;if(sp.seats==null&&Number.isFinite(c?.crew)&&c.crew>=0)sp.seats=c.crew;
  const by={missiles:0,bombs:0,torpedoes:0};for(const [k,n] of one.ord)if(Number.isFinite(n)&&n>0)by[{torpedo:'torpedoes',bomb:'bombs',missile:'missiles'}[ordnanceClass(String(k))]]+=n;

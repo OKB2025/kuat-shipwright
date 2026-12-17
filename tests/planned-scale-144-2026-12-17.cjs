@@ -85,6 +85,10 @@ test('unloading a design keeps its rounds, gas, fuel, mass and seats, and leaves
  assert.ok(Math.abs(after.craftT-before.craftT)<=1e-6*before.craftT,'mass unchanged');assert.equal(sp.seats,c.crew);
  assert.deepEqual(plain(after.missing),{mass:[],fuel:[],gas:[],rounds:[]});
  const typed=C.plannedUnloadSpec({...row,spec:{massT:99,seats:3,missiles:5}});assert.equal(typed.massT,99);assert.equal(typed.seats,3);assert.equal(typed.missiles,5);
+ // As the app's unload button does: the drives as flags, then the spec (physics review 2026-12-17, 4th pass): people and full mass unchanged.
+ const dr=C.airWingDrives(row),app={...rest,spec:sp,shield:!!dr.shield,hyper:!!dr.hyper},viaApp=fig([app]);
+ assert.ok(Math.abs(viaApp.peopleT-before.peopleT)<=1e-9*Math.max(1,before.peopleT),'peopleT');assert.ok(Math.abs(viaApp.full.massT-before.full.massT)<=1e-9*before.full.massT,'full mass');
+ assert.deepEqual(plain(C.plannedUnloadSpec({name:'x',dims:[1,1,1],count:1})),null,'no design: blanks stay unknown');
  assert.equal(C.cleanPlannedSpec({seats:5000}).seats,5000,'seats above the old 1000 cap, as a design\'s crew may be');
 });
 test('a scale row with no round count is named as unknown; one with any count is not',()=>{
