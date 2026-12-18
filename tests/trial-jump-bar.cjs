@@ -184,3 +184,9 @@ test('the battle\'s ships of our side are judged by the bar; not the flown ship\
  run(`Object.assign(trial.battle.b.units[0],{team:0,warp:null});trial.battle.result={kind:'win'}`);assert.equal(run('trialJumpBar()'),null,'after the battle no ship leaves with it');
  run(`trial.battle.result=null;trial.battle.O=[0,${3e5},0]`);assert.equal(run('trialJumpBar()'),null,'its place is B.O + E·pos: 350 km up, over the low bar; inside the zone, which does not hold the allies of the trial\'s battle')/* 2026-12-09 #97 B expectation changed twice: first to 'jump-exclusion' (the zone), then back to free — the allies move by the battle's rules (deployed, about 0.5 km/s) and have no run out of the zone, so judged by it they held the flown ship for hours (Opus review) */;run(`trial.battle.O=[0,${r*3},0]`);assert.equal(run('trialJumpBar()'),null,'B.O + E·pos: 4 radii out');
 });
+// 2026-12-18 #132 (user 2026-12-16「航空機も従う」): a flown craft is held by the jump-exclusion zone as a ship is (main exempted trial.craft in
+// trialJumpBar and trialInExclusion), so its burst begun in the zone enters only once out of it, as the fleet game's craft (Rts.jumpBarred).
+test('a flown craft is held by the jump-exclusion zone as a ship is',()=>{
+ const {run}=setup('coruscant'),r=run('trialSys()').planet.radius;run(fn('trialInExclusion'));
+ for(const craft of [false,true]){run(`trial.craft=${craft};trial.rts=null;`);assert.equal(at(run,[0,r+2e5,0]),'jump-exclusion',`200 km up (craft ${craft})`);assert.equal(run(`trialInExclusion([0,${r+2e5},0])`),true,`in the zone (craft ${craft})`);assert.equal(at(run,[0,r*4,0]),null,`4 radii out (craft ${craft})`);assert.equal(run(`trialInExclusion([0,${r*4},0])`),false);}
+});
