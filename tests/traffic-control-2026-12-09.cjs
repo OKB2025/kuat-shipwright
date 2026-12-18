@@ -253,10 +253,21 @@ test('B: a ship ordered to keep its shield deployed keeps it until its drive sta
  let before=null,during=null;for(let i=0;i<4000&&g.sys!=null;i++){R.tick(w,.25);if(g.sys==null)break;if(!u.hyperBurst&&g.spool?.lifted)before=C.shieldStowed(u);if(u.hyperBurst&&during==null)during=C.shieldStowed(u);}
  assert.equal(before,false,'deployed while it comes about');assert.equal(during,true,'off once the burst began');assert.equal(g.sys,null,'it went');
 });
-test('B: craft are not held by the zone (★ ours)',()=>{
- const {w,u}=jumpWorld();assert.equal(R.jumpBarred(w,u),'jump-exclusion');const craft={...u,p:{...u.p,cls:{...(u.p.cls||{}),craft:true}}};assert.equal(C.craftUnit(craft),true);assert.equal(R.jumpBarred(w,craft),null);
+/* 2026-12-18 #132 (user 2026-12-16「航空機も従う」): was 'craft are not held by the zone (★ ours)' — jumpBarred gave a craft null inside the zone;
+   now the zone holds a craft as it holds a ship. */
+test('B: craft are held by the zone as ships are',()=>{
+ const {w,u}=jumpWorld();assert.equal(R.jumpBarred(w,u),'jump-exclusion');const craft={...u,p:{...u.p,cls:{...(u.p.cls||{}),craft:true}}};assert.equal(C.craftUnit(craft),true);assert.equal(R.jumpBarred(w,craft),'jump-exclusion');
 });
 
+// 2026-12-18 #132 (physics review): a group of craft units (their own hyperdrive, J12-c-0) is held by the zone as ships are — its burst
+// ended inside the zone runs on at 0.5c and enters only once out of it. Main let a craft group enter where its burst ended.
+test('B: a group of craft units whose burst ends inside the zone enters only once out of it, as ships do',()=>{
+ const {w,g,u,dest,scene}=jumpWorld();u.p={...u.p,cls:{...(u.p.cls||{}),craft:true}};assert.equal(C.craftUnit(u),true);charge([u]);assert.equal(R.jumpBarred(w,u),'jump-exclusion');assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;
+ for(let i=0;i<4000&&!u.hyperBurst&&g.sys!=null;i++)R.tick(w,.25);assert.ok(u.hyperBurst,'the burst began');
+ u.hyperBurst.t=u.hyperBurst.duration;u.velocity=u.hyperBurst.direction.map(x=>x*HALF_C);u.pos=[scene.center[0]+u.hyperBurst.direction[0]*1e6,0,scene.center[2]+u.hyperBurst.direction[2]*1e6];assert.equal(R.sceneInZone(scene,u.pos),true);
+ const p0=u.pos.slice();R.tick(w,.01);assert.notEqual(g.sys,null,'not entered inside the zone');near(C.len(C.sub(u.pos,p0)),HALF_C*.01,1e-6,'it ran on at 0.5c');
+ let last=null;for(let i=0;i<200&&g.sys!=null;i++){last=u.pos.slice();R.tick(w,.01);}assert.equal(g.sys,null,'out of the zone it entered');assert.equal(R.sceneInZone(scene,last),false,'where it entered is out of the zone');
+});
 test('B: out of hyperspace it has the controlled speed of the place; with no enemy there it comes out short of its stop by its stowed braking way and comes to rest without running past',()=>{
  const {w,g,us,u,dest}=jumpWorld(3);charge(us);assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;for(let i=0;i<4000&&g.sys!=null;i++)R.tick(w,.25);assert.equal(g.sys,null);let k=0;while(g.sys==null&&k++<1e5)R.tick(w,2);assert.equal(g.sys,dest);
  const sc=R.systemScene(w,dest),fw=[Math.cos(u.yaw),0,Math.sin(u.yaw)],r0=Math.hypot(u.pos[0],u.pos[2]);
@@ -395,6 +406,15 @@ test('B: a carrier charging in the zone with a squadron out holds its way (at re
  // the same carrier with nothing out makes for the edge of the zone at the controlled speed while it charges
  {const {w:w2,g:g2,us:[v],dest:d2}=twoWorld([{craft:'xwing',n:12}]);v.stowed=true;v.velocity=[0,0,0];v.hyperE=0;assert.equal(R.orderJump(w2,g2.id,d2).ok,true);for(let i=0;i<4*60;i++)R.tick(w2,.25);assert.ok(C.len(v.velocity)>.5*T.controlledSpeedMps,'with its craft aboard it runs for the edge: '+C.len(v.velocity));}
  u.hyperE=C.hyperUnitNeedJ(u);g.spool.t=g.spool.need;let top=0,lifted=false;for(let i=0;i<4*40&&g.sys!=null;i++){R.tick(w,.25);lifted=lifted||!!g.spool?.lifted;if(!u.hyperBurst)top=Math.max(top,C.len(u.velocity));}assert.ok(lifted,'at full charge the control is lifted');assert.ok(top<=T.controlledSpeedMps+1,'2026-12-10: and it does not run on its engines (the drive takes it out): '+top);
+});
+// 2026-12-18 #132 (user 2026-12-16「航空機も従う」): a squadron on its own hyperdrive (a cross-system strike) whose burst ends inside the
+// jump-exclusion zone enters hyperspace only once out of it, running on at its speed, as a ship does (above). Main let it enter inside the zone.
+test('B: a squadron whose burst ends inside the zone enters only once out of it, running on at its speed',()=>{
+ const {w,us:[u],dest}=twoWorld([{craft:'xwing',n:12}]),s=w.squads.get(u.squads[0]),wing=w.wings.get(s.wing),sys=u.sys,scene=R.systemScene(w,sys);assert.equal(R.orderRaid(w,wing.id,dest).ok,true);
+ for(let i=0;i<4*1200&&!s.hyperBurst&&s.sys===sys;i++)R.tick(w,.25);assert.ok(s.hyperBurst,'the burst began');
+ s.hyperBurst.t=s.hyperBurst.duration;s.vel=s.hyperBurst.direction.map(x=>x*HALF_C);s.pos=[scene.center[0]+s.hyperBurst.direction[0]*1e6,0,scene.center[2]+s.hyperBurst.direction[2]*1e6];assert.equal(C.inJumpExclusion(scene,s.pos),true);
+ const p0=s.pos.slice();R.tick(w,.01);assert.equal(s.sys,sys,'not entered inside the zone');assert.ok(s.hyperBurst,'the burst stays while it runs on');near(C.len(C.sub(s.pos,p0)),HALF_C*.01,1e-6,'it ran on at 0.5c');
+ for(let i=0;i<200&&s.sys===sys;i++)R.tick(w,.01);assert.notEqual(s.sys,sys,'out of the zone it entered');assert.equal(R.sceneInZone(scene,s.pos),false,'where it entered is out of the zone');
 });
 test('B: a cancelled jump leaves no arrival way for the frame (cancelJump, emergencyDepartureStop)',()=>{
  const {w,g,us,dest}=twoWorld();us.forEach(u=>{u.stowed=true;});assert.equal(R.orderJump(w,g.id,dest).ok,true);g.arriveVel={sys:g.sys,t:w.time,v:[1e5,0,0]};assert.equal(R.cancelJump(w,g.id),true);assert.equal(g.arriveVel,undefined);assert.equal(g.tf,null);

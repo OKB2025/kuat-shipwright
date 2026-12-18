@@ -27297,7 +27297,7 @@ function spoolSequence(w,g){
 // ★ ours: the heat (0.85 of the capacity; the handoff says 80–90%), the corridor's half width, the gap kept short of a known convoy,
 // the speed left after the stop, the margin round a moon, how near the edge a line may run.
 const HYPER_SPACE = Object.freeze({minAltitude: 8e4, heat: .85, corridor: 15000, shortOf: 3000, residual: 150, impact: 400/* ★ m/s: the closing speed of a ship whose own line runs through a ship in the way (handoff 2026-11-20 §4.5「完全にかち合う艦は衝突して損害を受ける」) */, moonMargin: 1, edgeInset: .98, cancelAfter: .5/* ★ s into the burst before it is cut short */});
-function jumpBarred(w, u) { if (!u || u.sys == null) return null; const b = sceneJumpBarred(systemScene(w, u.sys), u.pos); return b === 'jump-exclusion' && C.craftUnit(u) ? null/* 2026-12-09 #97 B ★ ours: the zone holds ships only. Craft are under no traffic control and have no stowed run (spec §2); at their speed the way out of a zone 13,000 km and more across would take hours. Not decided by the user: reported */ : b; }
+function jumpBarred(w, u) { if (!u || u.sys == null) return null; const b = sceneJumpBarred(systemScene(w, u.sys), u.pos); return b; }/* 2026-12-18 #132 (user 2026-12-16「航空機も従う」): the jump-exclusion zone holds craft as it holds ships (the craft exemption of 2026-12-09 #97 B is gone). Like a ship, a craft charged in the zone bursts and runs on out of it before it enters (inZoneProper, squadInZone). */
 // 2026-12-04 X-3 (docs/judgment-audit-2026-12-04.md): the bar on a scene and a point, so the trial (its own scene, the planet at the
 // origin: sceneForKey) judges a jump where the fleet game does.
 function sceneJumpBarred(scene, p) {
@@ -27313,7 +27313,9 @@ function sceneJumpBarred(scene, p) {
 // 2026-12-10 #97 (physics review): the zone itself, apart from the other bars ('low-altitude', 'primary-side' come first in sceneJumpBarred):
 // a ship coasting out after its burst enters only once out of it, and a coast through the body's low altitude does not let it enter there.
 function sceneInZone(scene, p) { return !!scene && !!p && C.inJumpExclusion(scene, p) && !sceneAtEdge(scene, p); }
-function inZoneProper(w, u) { if (!u || u.sys == null || C.craftUnit(u)) return false; return sceneInZone(systemScene(w, u.sys), u.pos); }
+function inZoneProper(w, u) { if (!u || u.sys == null) return false; return sceneInZone(systemScene(w, u.sys), u.pos); }
+// 2026-12-18 #132 a squadron on its own hyperdrive: in the zone it does not enter hyperspace; its burst runs it on out first.
+function squadInZone(w, s) { return !!s && s.sys != null && Array.isArray(s.pos) && sceneInZone(systemScene(w, s.sys), s.pos); }
 function sceneAtEdge(scene, p) { return hyp(p[0] - scene.center[0], p[2] - scene.center[2]) >= scene.radius * HYPER_SPACE.edgeInset; }
 // Does the line from p along v (unit) run into the zone within `reach`? (a ship outside it, about to come round onto v)
 function jumpVectorIntoZone(scene, p, v, reach) { if (!v || !C.jumpExclusionSources(scene).length) return false; const n = 64; for (let i = 1; i <= n; i++) { const q = add(p, scale(v, reach * i / n)); if (C.inJumpExclusion(scene, q) && !sceneAtEdge(scene, q)) return true; } return false; }
@@ -30226,7 +30228,7 @@ function squadHyperspaceAdvance(w,s,route,dt,allowBurst=false){
    // v27 the hyperdrive takes the craft to 0.5c from its store; the engines idle.
    squadPropulsion(s,0,dt,true);const before=s.hyperBurst.t,advance=C.hyperspaceBurstStep(s.drive,s.hyperBurst,dt,{forwardDirection:s.h,hyperClass});
    if(advance.blocked)abortSquadBurst(s);
-   else{s.vel=advance.velocity;s.pos=add(s.pos,advance.displacement);if(advance.complete)s.pos=add(s.pos,scale(s.vel,Math.max(0,dt-(s.hyperBurst.t-before))));}
+   else{s.vel=advance.velocity;s.pos=add(s.pos,advance.displacement);if(advance.complete)s.pos=add(s.pos,scale(s.vel,Math.max(0,dt-(s.hyperBurst.t-before))));/* 2026-12-18 #132 a burst done in the jump-exclusion zone runs on at its speed until out of it (the ship's coast, moveShips) */}
    if(s.drive)s.hyperE=s.drive.hyperE;s._motionTime=w.time;
   }else{
    // v27 The craft comes about onto its jump vector and holds the speed it has (engines only to turn), so its spare
@@ -30235,8 +30237,8 @@ function squadHyperspaceAdvance(w,s,route,dt,allowBurst=false){
  }
  const status=C.hyperspaceReadiness(s.drive,s.vel,dir,{forwardDirection:s.h,hyperClass,dt,requireCharge:!s.hyperBurst,alignWithinRad:s.hyperBurst?undefined:C.HYPERSPACE_ALIGN_RAD});
  if(!s.hyperBurst&&allowBurst&&status.ready)s.hyperBurst=C.hyperspaceBurstStart(s.vel,dir,C.motionMassKg(s.drive?.p));
- const burstComplete=!!s.hyperBurst&&s.hyperBurst.t>=C.HYPERSPACE_BURST_SECONDS-1e-12;
- return {...status,ready:status.ready&&burstComplete,driveReady:status.ready,burstComplete,reason:status.ready&&!burstComplete?'hyper-burst':status.reason};
+ const burstComplete=!!s.hyperBurst&&s.hyperBurst.t>=C.HYPERSPACE_BURST_SECONDS-1e-12,inZone=burstComplete&&squadInZone(w,s)/* #132 out of the zone before it enters */;
+ return {...status,ready:status.ready&&burstComplete&&!inZone,driveReady:status.ready,burstComplete,inZone,reason:status.ready&&!burstComplete?'hyper-burst':status.ready&&inZone?'jump-exclusion':status.reason};
 }
 // beforeBurst (2026-12-04): asked once, as every craft is charged and the burst would begin this step (none has begun); when it
 // stops them (an emergency stop on a known fleet on their line) no burst begins and each status reads stopped.
@@ -30339,7 +30341,7 @@ function raidCheck(w, id, to, hyperOnly = false) {
  if (home.sys == null || home.jump || home.out) return {ok: false, why: home.out ? '母艦が航行不能です' : '母艦が移動中です', hc};
  if (to == null || !S[to] || to === home.sys) return {ok: false, why: '目標の星系を選んでください', hc};
  // 2026-12-02 The wing jumps from where its carrier stands, under the same bars as a ship (docs/space-hyperspace-spec-2026-11-30.md §5: 80 km and below; the primary's side of a moon's scene).
- { const bar = jumpBarred(w, home); if (bar && bar !== 'jump-exclusion'/* #97 B ★: a wing's strike leaves from beside its carrier as before, inside the zone or not (craft: see jumpBarred) */) return {ok: false, why: bar === 'low-altitude' ? '母艦が高度 80 km 以下にいます（ジャンプ不可）' : '母艦が主星の側の半分にいます（ジャンプ不可）', barred: bar, hc}; }
+ { const bar = jumpBarred(w, home); if (bar && bar !== 'jump-exclusion'/* #97 B ★: a wing's strike leaves from beside its carrier inside the zone or not; since #132 (2026-12-18) its squadrons, like ships, burst and run on out of the zone before they enter (squadHyperspaceAdvance) */) return {ok: false, why: bar === 'low-altitude' ? '母艦が高度 80 km 以下にいます（ジャンプ不可）' : '母艦が主星の側の半分にいます（ジャンプ不可）', barred: bar, hc}; }
  if (sq.some(s => s.state !== 'docked')) return {ok: false, why: '発艦中の中隊があります（いったん帰還させてください）', hc};
  // v23 The whole raid must be out and formed up together before it jumps: no more squadrons than the carrier (and its
  // flagship) can control at once.
