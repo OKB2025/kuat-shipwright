@@ -1636,7 +1636,10 @@ function assetLauncherRounds(f){
  const r=P.length>1?gap*.3:Math.min(a.size[0],a.size[2])*.22,inset=Math.min(.5,r*.2);
  const reach=p=>{let t=Infinity;for(let i=0;i<3;i++){const v=-ax[i];if(Math.abs(v)<1e-9)continue;const room=v>0?hi[i]-p[i]:p[i]-lo[i];t=Math.min(t,room/Math.abs(v));}return t;};
  const k=len(sub(W(add(P[0],[0,0,1])),W(P[0])));
- return P.map(p=>{const L=Math.max(0,reach(p)*.95-inset),rr=Math.min(r,L/5)/* a missile, not a cone: at most a fifth of its length across */;if(!(L>0))return null;const tip=sub(p,mul(ax,inset)),base=sub(p,mul(ax,inset+L));return {tip:W(tip),base:W(base),radius:rr*k};}).filter(Boolean);
+ /* 2026-12-18 #148 (reference-fidelity review): the missile ends before the first surface of the model behind the opening (the cell floor:
+    57 about 1.5 m, 58 about 3 m deep), not at the corner box, so it never passes through the launcher's own plates */
+ const tris=a._launcherTris||(a._launcherTris=(()=>{const m=decodeReference(d.asset);if(!m)return null;const T=new Float64Array(m.idx.length*3);for(let i=0;i<m.idx.length;i++)for(let j=0;j<3;j++)T[i*3+j]=m.pos[m.idx[i]*3+j]*a.size[j]+a.c[j];return T;})()),floor=p=>{const h=tris?rayTris(tris,sub(p,mul(ax,inset)),mul(ax,-1)):null;return h?h.t:Infinity;};
+ return P.map(p=>{const L=Math.max(0,Math.min(reach(p)*.95-inset,floor(p)*.95)),rr=Math.min(r,L/5)/* a missile, not a cone: at most a fifth of its length across */;if(!(L>0))return null;const tip=sub(p,mul(ax,inset)),base=sub(p,mul(ax,inset+L));return {tip:W(tip),base:W(base),radius:rr*k};}).filter(Boolean);
 }
 function missileLauncherSpec(f){
  const d=FITS[canonicalWeaponKind(f?.k)]&&fitSpec(f);if(!d)return null;

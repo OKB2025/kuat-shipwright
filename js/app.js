@@ -5832,7 +5832,7 @@ function designUIStampNext(){
 function designUIRequests(part,request){
  const cloneHit=hit=>({...hit,p:hit.p.slice(),n:hit.n.slice(),...(hit.u?{u:hit.u.slice()}:{}),...(hit.v?{v:hit.v.slice()}:{})});
  const initial={...request,hit:cloneHit(request.hit),...(request.position?{position:request.position.slice()}:{})};
- if(initial.list!=='fits'&&designCapability(part).kind!=='structure'){const draft=partPreview(initial.hit);if(draft)initial.position=draft.c.slice();}
+ if(initial.list!=='fits'&&designCapability(part).kind!=='structure'&&!(designUI.replaceId!=null&&C.surfaceSeatedPod?.(part))/* 2026-12-18 #148 (regression review): a moved pod keeps the pose designUIRequest laid on the face; the current tool's preview at the tapped point would put its centre on the face (surface-missing) */){const draft=partPreview(initial.hit);if(draft)initial.position=draft.c.slice();}
  const rows=[{part,request:initial,symmetry:''}];if(designUI.replaceId!=null)return rows;
  const faces={z:{port:'stbd',stbd:'port'},y:{top:'bottom',bottom:'top'}};
  const cardinal=new Set(['fore','aft','port','stbd','top','bottom']);

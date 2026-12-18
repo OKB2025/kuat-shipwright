@@ -89,5 +89,8 @@ test('each opening of an R24 launcher holds a missile laid along the hatch\'s la
   const toV=p=>p.map((n,i)=>(n-a.c[i])/a.size[i]),[lo,hi]=a.bounds,W=[0,1,2,3,4,5,6,7].map(i=>C.referenceFitPoint(f,toV([i&1?hi[0]:lo[0],i&2?hi[1]:lo[1],i&4?hi[2]:lo[2]])));
   const box=[0,1,2].map(i=>[Math.min(...W.map(p=>p[i]))-1e-6,Math.max(...W.map(p=>p[i]))+1e-6]);
   for(const q of R)for(const p of [q.tip,q.base])assert.ok(p.every((v,i)=>v>=box[i][0]&&v<=box[i][1]),k+': the missile stays inside the launcher');
+  // 2026-12-18 (reference-fidelity review): inside the box is not enough; the missile's axis must not pass through any of the launcher's own surfaces.
+  const m=C.decodeReference(C.FITS[k].asset),T=[];for(let i=0;i<m.idx.length;i++)T.push(...C.referenceFitPoint(f,[m.pos[m.idx[i]*3],m.pos[m.idx[i]*3+1],m.pos[m.idx[i]*3+2]]));
+  for(const q of R){const span=C.len(C.sub(q.tip,q.base)),h=C.rayTris(T,q.tip,C.norm(C.sub(q.base,q.tip)),span);assert.equal(h,null,k+': the missile ends before the cell floor');}
  }
 });
