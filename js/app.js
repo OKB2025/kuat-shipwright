@@ -8961,10 +8961,14 @@ function trialPdPick(t,oW,threats){
  let best=null,score=Infinity;for(const q of threats){const d=reach(q);if(d<0)continue;const s=d*(q.kind==='missile'?.5:1);if(s<score){score=s;best=q;}}
  return best;
 }
-function trialPdBoltHit(b){
- const q=b.target;if(!q||!q.alive||b.life<=0)return;const seg=tv.sub(b.pos,b.prev),l2=tv.dot(seg,seg)||1,k=C.clamp(tv.dot(tv.sub(q.pos,b.prev),seg)/l2,0,1),p=tv.add(b.prev,seg,k);
+// 2026-12-18 #128 (found in the browser check): a point-defence bolt crosses its 3 km in less than a frame (R24 speeds, about 200 km/s
+// and more: 15 ms or less), and the loop takes its life off before this test, so `b.life<=0` turned every bolt away untested and the
+// trial's point defence never struck anything (main too). The test now takes the part of the step the bolt was alive for (live, end).
+function trialPdBoltHit(b,end=b.pos,live=b.life){
+ const q=b.target;if(!q||!q.alive||!(live>0))return;const seg=tv.sub(end,b.prev),l2=tv.dot(seg,seg)||1,k=C.clamp(tv.dot(tv.sub(q.pos,b.prev),seg)/l2,0,1),p=tv.add(b.prev,seg,k);
  if(tv.len(tv.sub(p,q.pos))>(TRIAL_PD.radius[q.kind]||40))return;b.life=0;
  const multiplicity=Number.isFinite(b.shotMultiplicity)?Math.max(0,b.shotMultiplicity):1;if(q.round){trialRoundStruck(q,p,multiplicity,false);return;}
+ if(q.unit){const tt=b.tt||0;trialCraftUnitHit(q,p,tt*C.POINT_DEFENSE.hit,'bolt',multiplicity>0?tt/multiplicity:tt);return;}/* 2026-12-18 #128 one of the battle's craft: POINT_DEFENSE.hit of the energy this bolt carries strikes it (b.tt is already the energy of all the bolts it stands for: physics review 2026-12-18 — not ×shotMultiplicity again), each real bolt one shot of b.tt/shotMultiplicity for Core's craft rule; the energy goes to the unit and Core decides whether it goes down; not TRIAL_PD.pKill */
  const base=TRIAL_PD.pKill[q.kind]||.2,chance=1-Math.pow(1-base,multiplicity);
  if(Math.random()<chance)trialThreatDown(q,p);else trial.fx.push({pos:p,vel:q.vel,life:.15,max:.15,size:12,col:[255,220,160]});
 }
@@ -8972,9 +8976,10 @@ function trialPdBoltHit(b){
 // Pilots retain their normal reach; capital ships pass their actual weapon range.
 function trialPilotThreats(range=TRIAL_PILOT_HIT.range){const out=[],P=trial.P,R2=range**2;for(const l of [trial.drones,trial.foeCraft,trial.foeMissiles])for(const q of l||[]){if(!q.alive||q.ally)continue;const x=q.pos[0]-P[0],y=q.pos[1]-P[1],z=q.pos[2]-P[2];if(x*x+y*y+z*z<R2)out.push(q);}return out;}
 // A pilot's bolt (or missile, k scaling the reach) passing a small craft or missile: true when it struck.
-function trialPilotHit(a0,a1,qs,w,k=1,exposure=1){
+function trialPilotHit(a0,a1,qs,w,k=1,exposure=1,round=null){
  const seg=tv.sub(a1,a0),l2=tv.dot(seg,seg)||1;
- for(const q of qs){if(!q.alive)continue;const t=C.clamp(tv.dot(tv.sub(q.pos,a0),seg)/l2,0,1),p=tv.add(a0,seg,t);if(tv.len(tv.sub(p,q.pos))>(TRIAL_PILOT_HIT.radius[q.kind]||20)*k)continue;
+ for(const q of qs){if(!q.alive)continue;if(q.unit&&!(k>1))continue;/* 2026-12-18 #128 one of the battle's craft is a unit of the battle: a bolt strikes it on its hull, as any ship of the battle (trial.targets, segShip), not inside this radius */const t=C.clamp(tv.dot(tv.sub(q.pos,a0),seg)/l2,0,1),p=tv.add(a0,seg,t);if(tv.len(tv.sub(p,q.pos))>(TRIAL_PILOT_HIT.radius[q.kind]||20)*k)continue;
+  if(q.unit){trial.gun.hits+=w;trialCraftUnitHit(q,p,round?.tt??10,round?.kind||'missile');return true;}/* 2026-12-18 #128 a missile of the trial bursting on one of the battle's craft: its warhead to that unit by the fleet's rule (spaceDamage), as when it meets a ship's hull */
   if(q.round&&!(k>1)){trial.gun.hits+=w;trialRoundStruck(q,p,Number.isFinite(exposure)?exposure:1,true);return true;}/* C-4 a round: the fleet's rule */
   // regression review 2026-12-05: a missile of the trial (k > 1) bursting on a round of the battle takes that round off it (one of a packet,
   // the single round whole: ★ the fleet battle has no rule of missiles striking missiles). Before, the drawn threat went down and the round
@@ -9159,12 +9164,12 @@ function trialGunnery(dt){
  const boltTT=b=>(b.tt||0)*(b.rule&&b.age!=null?C.gunShotShare(b.rule,b.age*b.spd):1);
  const pq=trialPilotThreats(trial.craft?undefined:Math.max(0,...trial.turrets.map(t=>t.reach||TRIAL_GUN.range),...trial.missiles.map(m=>m.range||0)));
  for(const b of trial.bolts){const liveDt=Math.min(dt,Math.max(0,b.life));if(b.age!=null)b.age+=liveDt;b.prev=b.pos;b.pos=tv.add(b.pos,b.vel,dt);b.life-=dt;
-  if(b.pd){trialPdBoltHit(b);continue;}
+  if(b.pd){trialPdBoltHit(b,liveDt<dt?tv.add(b.prev,b.vel,liveDt):b.pos,liveDt);continue;}
   if(!b.esc&&liveDt>0&&pq.length&&trialPilotHit(b.prev,liveDt<dt?tv.add(b.prev,b.vel,liveDt):b.pos,pq,b.weight,1,b.hitScale)){b.life=0;continue;}
   if(!b.esc&&trial.escorts?.length){let hitE=null;for(const e of trial.escorts){const sd=tv.sub(b.pos,b.prev),l=tv.len(sd);if(l>0&&trialBoxOnLine({pos:e.pos,rot:e.R,radius:e.p.len*.5,semi:[e.p.len*.5,(e.p.height||e.p.len*.2)*.5,(e.p.width||e.p.len*.5)*.5]},b.prev,tv.scale(sd,1/l),l,1)){hitE=e;break;}}if(hitE){b.life=0;spaceImpact(b.pos,hitE.V,{shield:1},10);if(performance.now()-(trial.ffToast||0)>4000){trial.ffToast=performance.now();toast(`誤射：随伴艦 ${esc(hitE.name)} に命中`);}continue;}}
   for(const t of trial.targets){if(!t.alive||b.life<=0)continue;if(t.ship){const u=t.unit,qs=u?.shield>0&&!(trial.craft&&spaceInShell(u,trial.P))&&C.shieldFieldMeets(u,trial.battle?.me?.pos)/* the hemisphere faces the flown ship */;if(qs){const h=shellHitPoint(t.pos,t.rot,t.semi,C.shieldShellSemi(u.p),b.prev,b.pos);if(h){b.life=0;shipHit(t,h.hull,boltTT(b),b.ion?'ion':'bolt',b.weight,h.shell);continue;}}const q=segShip(t,b.prev,b.pos);if(q){b.life=0;shipHit(t,q,boltTT(b),b.ion?'ion':'bolt',b.weight);}continue;}const q=segHit(t,b.prev,b.pos);if(q){b.life=0;hitTarget(t,q,b.weight,b.esc);}}}
  // (a missile homing on a small craft bursts on it)
- for(const m of trial.missiles){const q=m.target;if(pq&&q?.kind&&q.alive&&m.life>0&&trialPilotHit(m.prev,m.pos,[q],1,1.5))m.life=0;}
+ for(const m of trial.missiles){const q=m.target;if(pq&&q?.kind&&q.alive&&m.life>0&&trialPilotHit(m.prev,m.pos,[q],1,1.5,1,{tt:m.tt??10,kind:m.ion?'iontorp':'missile'}))m.life=0;}
  for(const m of trial.missiles)for(const t of trial.targets){if(!t.alive||m.life<=0)continue;if(t.ship){const q=segShip(t,m.prev,m.pos);if(q){m.life=0;shipHit(t,q,m.tt??10,m.ion?'iontorp':'missile',m.weight,null,m.aimK);}continue;}const q=segHit(t,m.prev,m.pos);if(q){m.life=0;hitTarget(t,q,m.weight);for(let k=0;k<10;k++)trial.fx.push({pos:q,vel:tv.add(t.vel,tv.scale(tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),60+Math.random()*200)),life:.8,max:.8,size:Rt*.3,col:[255,150,70]});}}
  trial.bolts=trial.bolts.filter(b=>b.life>0);trial.missiles=trial.missiles.filter(m=>{if(m.life<=0&&!m.burst){m.burst=true;}return m.life>0;});
  for(const t of trial.targets){if(t.ship)continue;if(t.alive){t.pos=tv.add(t.pos,t.vel,dt);t.spin+=dt*(t.ionT>0?0:.3);const up=tv.norm(t.pos);t.rot=trialAxisMatrix(up,t.spin,t.rot);t.rot=trialFrame(trialApply(t.rot,[1,0,0]),up);}else if((t.respawn-=dt)<=0)Object.assign(t,trialSpawnTarget(t.id,false));}
@@ -10392,11 +10397,16 @@ async function trialSpawnShip(){
 // User decision 2026-11-16「艦載機の挙動は艦載機として設定されるのではなく実際に設計された小型艦船として発艦して航行して射撃して着艦する
 // 形に」, trial first: the flown ship launches craft from a hangar mouth as fleet units with the craft design's own profile. Core
 // flies them (attack passes, craft-scale casualties, the dock order for landing: docs/craft-as-ships.md). Aboard again, a craft is
-// resupplied as a docked ship is and can be launched again. The type is the one the ship's air wing carries most of when that
-// type has an example design, otherwise the X-wing.
-const TRIAL_WING={fallback:'craft_xwing',exit:60,clear:3};
+// resupplied as a docked ship is and can be launched again. The craft is the ship's own design's planned craft (trialWingRow, 2026-12-18 #128;
+// was a catalogue type, else the X-wing). The button is the trial's and the sandbox's (trialCanSpawn): in a fleet tab battle the flown ship's
+// planned craft go up as its air wing there (fleetAirSetup, launched by Core's air command), not by this button.
+const TRIAL_WING={exit:60,clear:3};
 function trialWingCan(){return trialCanSpawn()&&(trial.p?.mouths?.length||0)>0;}
-function trialWingKey(){const d=trial.asset?.design;let best=null,n=-1;for(const r of d?.plannedAir||[]/* 2026-12-11 #112 the design's planned load: the trial's own ship carries it (an ORBAT row starts from it too) */){const c=Rts.CRAFT[r.type],k=VOY_CRAFT_MODEL[r.type];if(!c||!k||c.role==='transport'||c.stay)continue;if((r.count||0)>n){n=r.count||0;best=k;}}return best||TRIAL_WING.fallback;}
+// 2026-12-18 #128 (user「自分の設計でつなぐ」): the craft the 発艦 button sends out are the flown ship's own design's planned craft — the row of
+// craft class with the most it can launch (plannedAirSorties: its hangar's deployable), registered as the fleet tab does (Rts.registerPlannedCraft).
+// Before, it looked for a catalogue type by name (VOY_CRAFT_MODEL) and fell back to the X-wing, an example since retired, so a design's own
+// craft never went out. Returns {key,count} or null.
+function trialWingRow(){const a=trial.asset;let best=null;for(const {row,count} of C.plannedAirSorties(a?.design,a?.stats)){let k=null;try{k=Rts.registerPlannedCraft(row);}catch(e){k=null;}if(k&&(!best||count>best.count))best={key:k,count};}return best;}
 function trialWingUnits(){const B=trial.battle,home=B?(trial.fly?.home??B.me?.id):null;return home!=null?B.b.units.filter(u=>u.wing&&u.wing.home===home&&!u.dead):[];}
 // Out of a mouth the craft fits (they are used in turn): just outside the opening, moving out along its axis with the ship's own way.
 function trialWingPlace(u,n){
@@ -10429,10 +10439,13 @@ async function trialWingLaunch(){
  if(aboard){const B=trial.battle;C.dockResupplyStep(aboard,Math.max(0,B.b.time-aboard.wing.aboard));aboard.wing.aboard=null;aboard.wing.recall=false;W.recall=false;if(!trialWingPlace(aboard,W.n++)){aboard.wing.aboard=B.b.time;return;}trialDeckTake(true);spaceOrders(B.b);spaceRefresh();spaceLog('発艦',aboard);toast(`${esc(aboard.name)} が発艦しました`);return;}
  const live=trial.battle?trial.battle.b.units.filter(u=>!u.dead&&!u.sortie/* 2026-12-18 #127 ships only */).length:1+(trial.escorts?.length||0);
  if(live>=C.FLEET_RULES.maxShips){toast(`同時に出せるのは自艦を含めて ${C.FLEET_RULES.maxShips} 隻（機）までです`);return;}
- const gen=trial.resetGen,started=trial.startedAt,key=trialWingKey();W.busy=true;let a=null;
+ const row=trialWingRow();if(!row){toast('この艦の想定搭載に、発艦できる自分の設計の小型機がありません');return;}
+ if((W.made||0)>=row.count){toast(`想定搭載の発艦できる ${row.count} 機をすべて出しました`);return;}/* 2026-12-18 #128 no more than its hangar can launch (plannedAirSorties) */
+ const gen=trial.resetGen,started=trial.startedAt,key=row.key;W.busy=true;let a=null;
  try{a=await fleetAsset(key);}catch(e){console.error(e);toast('発艦できません：'+esc(e.message||e));}finally{W.busy=false;}
  if(!a||!trial.on||!trialWingCan()||trial.battle?.result||trial.resetGen!==gen||trial.startedAt!==started||trialSpawnJumping())return;
  if(!a.p||a.p.catalogOnly){toast('この機体は性能表だけのため発艦できません');return;}
+ if(!a.p.cls?.craft){toast('この設計は小型機ではないため発艦できません');return;}/* 2026-12-18 #128 as the battle's wings (fleetAirSetup) */
  if(!trial.battle){
   const esc0=(trial.escorts||[]).map(e=>({key:e.key,p:e.p,name:e.name,order:{}}));
   trial.mode='battle';trial.battlePlan={flag:{order:{}},escorts:esc0,foes:[],sandbox:true,targets:true/* the trial's target ships still come (high-effort review 2026-11-24: a ship put out before they loaded left the trial without them) */};trial.escorts=[];spaceBattleInit(trial.battlePlan);trialHudRemount();
@@ -10441,7 +10454,7 @@ async function trialWingLaunch(){
  u.name=`${name} ${W.n}`;u.wing={home:B.me.id,recall:false,aboard:null,clear:0};W.recall=false;
  if(!trialWingPlace(u,W.n)){toast('この艦の格納庫の開口には、この機体は通れません');return;}
  {const wait=trialDeckTake(true);if(wait!=null){toast('運用甲板に発艦待機の機体がいません');return;}}
- b.units.push(u);C.fleetPrepareCollision?.([u]);spaceOrders(b);spaceRefresh();spaceLog('発艦',u);toast(`${esc(u.name)} が発艦しました`);trialHudUpdate(true);
+ W.made=(W.made||0)+1;b.units.push(u);C.fleetPrepareCollision?.([u]);spaceOrders(b);spaceRefresh();spaceLog('発艦',u);toast(`${esc(u.name)} が発艦しました`);trialHudUpdate(true);
 }
 // 帰還: every craft out makes for the ship's hangar (Core's dock order) and comes aboard. 攻撃: back to attacking.
 function trialWingOrder(recall){
@@ -10581,7 +10594,7 @@ function spaceOrders(b){const me=trial.battle?.me;for(const u of b.units){if(u.m
   u.order=foes.length?{...u.order,type:'attack',target:foes[0].id,fire:true,launch:false}:home?{...u.order,type:'escort',target:home.id,fire:true,launch:false}:{...u.order,type:'hold',target:null,fire:true,launch:false};continue;}
  if(u.out)continue;if(me&&!me.dead&&u.team===me.team&&!trial.escortFree&&!trial.rts){u.order={...u.order,type:'escort',target:me.id,fire:true,launch:true};continue;}const foes=b.units.filter(t=>t.team!==u.team&&!t.sortie/* 2026-12-18 #127 (regression review 3): a ship's order is a ship; the battle's craft are met by point defence and the fleet's own craft (Core fleetAirStep) */&&!t.dead&&!t.absent).sort((a,z)=>(!!a.out-!!z.out)||C.len(C.sub(a.pos,u.pos))-C.len(C.sub(z.pos,u.pos)));u.order={...u.order,type:foes.length?'attack':'hold',target:foes[0]?.id,fire:true,launch:true};}}
 // A bolt of the piloted ship lands on the zone (section and face) it struck.
-function spaceDamage(u,tt,kind,q,t,aimK){const B=trial.battle;if(!B||B.result)return;const shot=tt;tt*=SPACE_RULES.damage;const x=B.extra.get(u.id)||{sf:0,hull:0,direct:0,ion:0,ionDirect:0,aim:{},from:null,src:B.me?.id};/* v29 a bolt on a craft flying as a ship: Core's craft-scale rule decides whether it goes down */
+function spaceDamage(u,tt,kind,q,t,aimK,shotTT){const B=trial.battle;if(!B||B.result)return;const shot=shotTT>0?shotTT:tt;/* 2026-12-18 #128 shotTT: the size of one real shot when this call carries several (a point-defence bolt standing for a trench battery's bolts) */tt*=SPACE_RULES.damage;const x=B.extra.get(u.id)||{sf:0,hull:0,direct:0,ion:0,ionDirect:0,aim:{},from:null,src:B.me?.id};/* v29 a bolt on a craft flying as a ship: Core's craft-scale rule decides whether it goes down */
  // h: what this hit brings to the armour (hull share plus the part that bypasses shields).
  // v24 Missiles, and a craft's bolts fired from inside the target's shield shell (spaceInShell), strike the hull directly; ion torpedoes are physical
  // rounds that work on the ship itself without the field (docs/shield-deflection-v24.md).
@@ -11248,76 +11261,39 @@ function spaceBolts(dt){
   return b.life>0;
  });
 }
-// ---------- v21.2 small craft in the battle ----------
-// The fleet model keeps a carrier's craft as a number in the air (u.air: launched from its hangars, worn down by
-// its target's point defence and the enemy's craft). Here they fly as the carrier's squadron, in formation
-// (Rts.craftFormation), in the type its air wing carries most of: out to the ship it attacks, strafing it on
-// passes, fighting the enemy's craft they meet, and losing craft one at a time as the number falls — each shot down
-// by a bolt from the ship's point defence or an enemy craft. The flown ship's point defence can shoot them down too.
-const spaceAirTypes=new Map();
-function spaceAirType(u){
- if(spaceAirTypes.has(u.key))return spaceAirTypes.get(u.key);const d=fleet.assets.get(u.key)?.design||(u.manual?trial.asset?.design:null);let best=null,n=-1;
- for(const r of d?.plannedAir||[]/* 2026-12-11 #112 */){const c=Rts.CRAFT[r.type];if(!c||c.role==='transport'||c.stay)continue;const k=(r.count||0)*(c.role==='bomber'?.8:1);if(k>n){n=k;best=r.type;}}
- const t=best||'tie_ln';spaceAirTypes.set(u.key,t);return t;
-}
-// The ship a carrier's squadron flies at in the trial's fleet battle. 2026-12-04 C-5 (docs/judgment-audit-2026-12-04.md, physics review):
-// the ship its craft attack in Core (u.firingAt, the target fleetTick chose on its last step), not the standing order's target, which Core
-// may not be attacking (a masked line of fire, another of the candidates, or an order up to 2 s old). Core takes no craft from the flown
-// ship's abstract point defence (opts.boltGuns), as the trial's turrets shoot the craft drawn here: these must be the craft that attack it.
-// With no target in Core (holding fire, nothing in reach), or one sunk since Core's step (regression review 2026-12-04), the order's
-// target, as before.
-function spaceAirTarget(u,byId,live){for(const id of u.manual?[u.order?.target]/* a flown carrier: Core picks it no target (fleetTick passes it by), so a firingAt left from before it was flown is stale (physics review 2026-12-04) */:[u.firingAt,u.order?.target]){const t=id==null?null:byId.get(id);if(live(t)&&t.team!==u.team)return t;}return null;}
-function spaceAirStep(dt){
- const B=trial.battle;if(!B||B.rts||!B.b)return;const b=B.b,A=B.air||(B.air=new Map()),me=B.me,cf=voyCf(B,null);
- const F0=++cf.f,fdt=Math.max(0,Math.min(.1,dt)),cdt=trial.paused?0:fdt,ct=cf.ct+=cdt,up=[0,1,0],upW=trialApply(B.E,up),altW=trialApply(B.E,[1,0,0]),P=trial.P,eye=view?tv.add(P,view.eye()):P,focal=(view?.canvas?.height||800)/(2*Math.tan((view?.cam?.fov||.72)/2)),cand=[],own=[],foe=[],k1=1-Math.exp(-fdt*1.1),jobs={df:[],runs:[],pd:[]};
- const byId=new Map(b.units.map(u=>[u.id,u])),live=u=>u&&!u.dead&&!u.absent&&!u.warp,groups=[];
- for(const u of b.units){
-  // Whole craft, counted from the model's running totals: each one that reaches the air joins the formation
-  // (up to 36 shown; the rest wait behind and fill the places of those lost), each one lost leaves it.
-  let g=A.get(u.id);const arr=Math.floor((u.air||0)+(u.lost||0)+1e-6),lost=Math.floor((u.lost||0)+1e-6);if(!g&&arr<=lost)continue;
-  if(!g){const type=spaceAirType(u),c=Rts.CRAFT[type],f=[Math.cos(u.yaw),0,Math.sin(u.yaw)];A.set(u.id,g={id:'air-'+u.id,u,type,c,pos:tv.add(u.pos,[0,-(u.p.height||u.p.len*.2)*.6,0]),h:f,vel:[0,0,0],slots:[],next:0,arr:0,dead:lost,extra:0,qs:new Map(),list:[],ph:Math.random()*6.28});g.arr=g.dead;g.seed=g.ph;}
-  while(g.arr<arr){g.arr++;if(g.slots.length<36)g.slots.push(g.next++);else g.extra++;}
-  while(g.dead<lost){g.dead++;if(!g.slots.length){g.extra=Math.max(0,g.extra-1);continue;}const i=Math.floor(Math.random()*g.slots.length),id=g.slots.splice(i,1)[0],q=g.qs.get(id);g.qs.delete(id);if(q)(g.lost||(g.lost=[])).push(q);if(g.extra>0){g.extra--;g.slots.push(g.next++);}}
-  if(!g.slots.length&&!g.lost?.length){if(u.dead||arr<=lost)A.delete(u.id);continue;}
-  // Where the squadron goes. v22 Over its carrier's target it flies strafing passes, as the films show them: in low
-  // along the hull from one end to the other, then up and round over the beam for the next; with no target it
-  // circles its carrier.
-  const tgt=spaceAirTarget(u,byId,live),home=live(u)?u:null;let goal;
-  if(tgt){const L=tgt.p.len,H=tgt.p.height||L*.2,Wd=tgt.p.width||L*.5,Xr=L*.5+1500,yL=H*.5+40,Yh=900+H*.4,Zr=Wd*.5+1100,om=Math.min(g.c.speed*.5,1000)/(Xr*1.35),a=ct*om+g.ph,sn=Math.sin(a),cy=Math.cos(tgt.yaw),sy=Math.sin(tgt.yaw),lx=Xr*Math.cos(a),ly=yL+Yh*Math.max(0,sn),lz=Zr*sn*(sn>0?1:.15);
-   goal=[tgt.pos[0]+lx*cy-lz*sy,tgt.pos[1]+ly,tgt.pos[2]+lx*sy+lz*cy];}
-  else{const R0=1200+(home||u).p.len*.5,a=ct*.22+g.ph,ctr=(home||g).pos;goal=tv.add(ctr,[Math.cos(a)*R0,700+Math.sin(a*.7)*200,Math.sin(a)*R0]);}
-  const d=tv.sub(goal,g.pos),l=tv.len(d);
-  if(l>1){const want=tv.scale(d,1/l),c=C.clamp(tv.dot(g.h,want),-1,1),ang=Math.acos(c),k=Math.min(1,1.2*fdt/Math.max(1e-4,ang));g.h=tv.norm(tv.add(tv.scale(g.h,1-k),want,k));const sp=Math.min(g.c.speed*.5,Math.max(250,l*.8));g.vel=tv.scale(g.h,sp);g.pos=tv.add(g.pos,g.vel,fdt);}
-  // the attack run: from where it comes in low over the hull to where it leaves it (then it peels off)
-  if(tgt){const dx=tv.sub(g.pos,tgt.pos),cy=Math.cos(tgt.yaw),sy=Math.sin(tgt.yaw),lx=dx[0]*cy+dx[2]*sy,lz=-dx[0]*sy+dx[2]*cy,H=tgt.p.height||tgt.p.len*.2,over=Math.abs(lx)<tgt.p.len*.5+250&&Math.abs(lz)<(tgt.p.width||tgt.p.len*.5)*.5+350&&dx[1]<H*.5+600&&dx[1]>-H*.5-200;
-   if(over&&!g.over)g.run={first:true,left:1e9};else if(!over&&g.over){g.run=null;g.brk=ct;}g.over=over;}else{g.run=null;g.over=false;}
-  g.tgt=tgt;groups.push(g);
- }
- for(const g of groups){
-  const u=g.u,c=g.c,team=me&&u.team!==me.team?1:0,glow=team?[255,110,80,230]:[120,200,255,230],h=trialApply(B.E,g.h),v=trialApply(B.E,g.vel),c0=tv.add(B.O,trialApply(B.E,g.pos)),out=team?foe:own;
-  const L=c.dims?.[0]||10,mk=voyCraftModel(g.type),dS=tv.len(tv.sub(c0,eye)),enemy=groups.find(x=>x.u.team!==u.team&&x.list.length&&tv.len(tv.sub(x.pos,g.pos))<3000),fight=!!enemy,S=craftFly(g.type),dd=Math.max(16,2.4*Math.max(c.dims?.[1]||0,L,6));
-  g.col=VOY_BOLT[c.side]||VOY_BOLT[u.team?'cis':'republic']||VOY_BOLT.neutral;
-  if(dS>VOY_NEAR){
-   // far: the squadron is its lead (one model) and the point that marks it
-   let q=cf.leads.get(g.id);if(!q)cf.leads.set(g.id,q={id:g.id,kind:'craft',craft:g.type,far:true,pos:c0,alive:true});
-   Object.assign(q,{pos:c0,vel:v,h,up:upW,alive:true,team,glow,size:Math.min(46,12+Math.sqrt(g.slots.length)*3.2),model:null,f:F0,onDown:()=>{const id=g.slots[0];if(id!=null&&(u.air||0)>=1){cf.done.add(g.id+':'+id);g.slots.shift();g.qs.delete(id);u.air-=1;u.lost=(u.lost||0)+1;g.dead=Math.floor(u.lost+1e-6);}}});out.push(q);
-   if(mk){const px=L*focal/Math.max(1,dS);if(px>=2.2)cand.push({q,mk,d:dS,pri:1,px});voyCraftWant(mk,dS);}
-   for(const q of g.lost||[])q.alive=false;g.lost=null;g.list=[];continue;}
-  const pdNear=!!g.tgt&&tv.len(tv.sub(g.pos,g.tgt.pos))<2600+g.tgt.p.len*.6;if(!g.runO||g.runO.u!==g.tgt)g.runO=g.tgt?{u:g.tgt,side:1}:null;
-  craftSqMood(g,{fight,fire:fight||pdNear,run:!!g.run,hold:false},cdt);
-  const fr=craftSqFrame(g,c0,v,h,upW,S,dd,ct,cdt,altW),models=!!mk&&dS<L*focal/2.2+600;if(mk)voyCraftWant(mk,dS);
-  g.list=craftLayout(cf,g,{c,S,d:dd,fr,ct,cdt,slots:g.slots,mk,models,eye,focal,cand,out,team,glow,pri:1,wingLead:true,run:g.runO,vel:v,
-   make:id=>{const key=g.id+':'+id;return craftQ(cf,key,{craft:g.type,id:g.id},id,c,()=>{cf.done.add(key);const j=g.slots.indexOf(id);if(j>=0&&(u.air||0)>=1){g.slots.splice(j,1);g.qs.delete(id);u.air-=1;u.lost=(u.lost||0)+1;g.dead=Math.floor(u.lost+1e-6);}});}});
-  g.st=g;
-  // craft lost this step: hit by the target's point defence when over it, else by the enemy's craft
-  for(const q of g.lost||[]){q.alive=false;if(cf.done.delete(q.id))continue;const pdShip=g.tgt&&tv.len(tv.sub(g.pos,g.tgt.pos))<6000+g.tgt.p.len?g.tgt:null,e=!pdShip&&enemy?.list.length?enemy.list[Math.floor(Math.random()*enemy.list.length)]:null;craftKill(cf,q,pdShip?spaceHullPoint(pdShip,.35):e?tv.add(e.pos,e.h,6):null,pdShip?[255,200,140]:e?enemy.col:[255,200,140],!!pdShip);}
-  g.lost=null;
- }
- for(const [id,q] of cf.leads)if(q.f!==F0)cf.leads.delete(id);
- for(const g of groups){if(!g.list.length)continue;const gun=craftGun(null,{side:g.u.team,craft:g.type}),enemy=groups.find(x=>x.u.team!==g.u.team&&x.list.length&&tv.len(tv.sub(x.pos,g.pos))<3000);if(enemy)jobs.df.push({m:g.list,fm:enemy.list,c:g.c,col:g.col,gun});
-  const t=g.tgt;if(t&&g.run)jobs.runs.push({r:g.run,m:g.list,u:t,c:g.c,key:g.type,col:g.col,gun});if(t&&tv.len(tv.sub(g.pos,t.pos))<2600+t.p.len*.6&&!t.manual)jobs.pd.push({u:t,m:g.list,col:t.team?[255,120,90]:[130,255,150]});}
+// ---------- small craft in the battle ----------
+// 2026-12-18 #128 J12-c-2 (user「自分の設計でつなぐ」, docs/fleet-air-own-design-2026-12-18.md): the battle's craft are Core's own units — the ones
+// fleetAirSetup sends up from their carriers one by one (u.sortie) and the flown ship's own launches (u.wing) — and the trial shows and shoots
+// those, nothing else. Each is drawn where Core has it, as its own design's model (spaceDrawUnits); where the model is too small to see (below
+// SPACE_CRAFT_MARK px) a marker stands in. The flown ship's point defence and its pilot's aim take them from trial.foeCraft, and a bolt that
+// reaches one lands on it by the fleet's damage rule (trialCraftUnitHit → spaceDamage → Core), not by a fixed chance a bolt.
+// Before, a carrier's craft were a number in Core (u.air) and the trial drew a squadron of a catalogue type flying passes over its target
+// (spaceAirStep, spaceAirType, spaceAirTarget): the craft the turrets met were drawn ones, and a hit took one off the number. Since #112 the
+// designs carry no counted wing (p.slots 0) and #127 flies the craft as units, so that squadron no longer showed anything; it is retired.
+// A battle given no wings (an old hand-made profile with p.slots) still counts u.air in Core; its craft are not drawn (★ ours).
+const SPACE_CRAFT_MARK=2.2;
+function spaceCraftThreats(){
+ const B=trial.battle;if(!B||B.rts||!B.b)return;const me=B.me,mine=me?.team??0,Q=B.craftQ||(B.craftQ=new Map()),P=trial.P,eye=view?tv.add(P,view.eye()):P,focal=(view?.canvas?.height||800)/(2*Math.tan((view?.cam?.fov||.72)/2)),foe=[],own=[],seen=new Set();
+ for(const u of B.b.units){
+  if(u.manual||!C.craftUnit(u))continue;const up=!u.dead&&!u.docked&&!u.absent&&!u.hidden&&!(u.warp&&u.warp.t<0);let q=Q.get(u.id);if(!up){if(q){q.alive=false;Q.delete(u.id);}continue;}
+  if(!q)Q.set(u.id,q={id:'unit-'+u.id,kind:'craft',unit:u});seen.add(u.id);
+  const R=spaceRotU(B.E,u),pos=spaceWorld(u),vel=spaceVel(u),L=u.p.len||10,d=tv.len(tv.sub(pos,eye)),foeSide=u.team!==mine;
+  Object.assign(q,{pos,vel,h:trialCol(R,0),up:trialCol(R,1),alive:true,team:foeSide?1:0,ally:!foeSide,glow:foeSide?[255,110,80,230]:[120,200,255,230],size:C.clamp(L*.8,8,30),model:L*focal/Math.max(1,d)>=SPACE_CRAFT_MARK,far:d>VOY_NEAR});
+  (foeSide?foe:own).push(q);}
+ for(const [id,q] of Q)if(!seen.has(id)){q.alive=false;Q.delete(id);}
  trial.foeCraft=foe;trial.ownCraft=own;trial.foeMissiles=spaceRoundThreats(B,me)/* M-5 */;
- voyCraftDraw(B,cand);craftFx(B,cf,fdt,eye,jobs);
+}
+// A bolt or round of the flown ship that reaches one of the battle's craft (q.unit): its energy goes to that unit as a hit of the battle
+// (spaceDamage, so Core's craft-scale rule decides whether it goes down, as for a craft struck by the main guns). 2026-12-18 #128.
+function trialCraftUnitHit(q,p,tt,kind,shotTT){
+ const u=q?.unit,B=trial.battle;if(!u||u.dead||!(tt>0)||!B||B.result)return;
+ // 2026-12-18 #128 (physics review) a missile bursting by a craft whose fuse reaches past its body is a proximity burst, as Core's
+ // craftRoundProx/craftProxBlastAdd take it: the craft's shield meets it unless it burst inside the field (user 2026-11-24, 2026-12-04);
+ // ion warheads and torpedoes strike the craft itself, as in Core.
+ const m={n:1,tt,kind,from:B.me?.id,pos:p,ion:kind==='iontorp'};
+ if(kind==='missile'&&C.craftRoundProx(u,m)){const x=B.extra.get(u.id)||{sf:0,hull:0,direct:0,ion:0,ionDirect:0,aim:{},from:null,src:B.me?.id};C.craftProxBlastAdd(x,u,m,tv.add(u.pos,trialApplyT(B.E,tv.sub(p,spaceWorld(u)))))/* the burst point in the battle's own frame (Core's proxBurstPoint/shieldFaceK use u.pos): its offset from the craft, turned back by B.E (physics review 2026-12-18) */;if(B.me)x.from=[...B.me.pos];B.extra.set(u.id,x);}
+ else spaceDamage(u,tt,kind,null,null,null,shotTT);
+ trial.fx.push({pos:p,vel:q.vel||[0,0,0],life:.18,max:.18,size:Math.max(10,(u.p.len||10)*1.2),col:[255,220,160]});
 }
 // In a battle each tube draws its salvo from its own magazine.
 function spaceAmmo(l,spend=true,rounds=l.salvo||1){
@@ -11356,7 +11332,7 @@ function spaceEnd(kind,why){const B=trial.battle;if(B.result)return;if(B.patrol&
 function spaceLog(text,u){const B=trial.battle;if(!B)return;const who=!u?'':u.manual?'自艦：':(u.team?'敵 ':'友 ')+shipShort(u.name)+'：';B.ticker.push({t:B.b.time,text:who+text});if(B.ticker.length>40)B.ticker.shift();}
 function spaceStep(dt){
  const B=trial.battle;if(!B||B.left)return;const b=B.b;
- spaceAirStep(dt);
+ spaceCraftThreats()/* 2026-12-18 #128 the battle's own craft units (was spaceAirStep's drawn squadrons) */;
  if(!B.cined&&b.units.some(u=>u.warp&&u.warp.t+dt>=u.warp.at-.5)){B.cined=true;spaceCineStart();}
  for(const u of b.units){if(u.warp){const t0=u.warp.t-u.warp.at;u.warp.t+=dt;const tt=u.warp.t-u.warp.at;if(t0<0&&tt>=0)sndAt('hyperspace_in',spaceWorld(u),{gain:.5,far:90000});if(tt>=.9){u.absent=false;delete u.warp;spaceLog('ハイパースペースから出現',u);if(b.units.filter(x=>x.team===1).every(x=>!x.warp))toast('敵艦隊がハイパースペースから出現');}}
   if(u.depart){const t0=u.depart.t;u.depart.t+=dt;if(t0<=0&&u.depart.t>0)sndAt('hyperspace_out',spaceWorld(u),{gain:.45,far:90000});if(u.depart.t>=.8){u.absent=true;u.hidden=true;delete u.depart;}}}

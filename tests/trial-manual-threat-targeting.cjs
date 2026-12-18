@@ -74,7 +74,8 @@ test('ordinary ship hits retain their existing bolt versus ion damage route',()=
 // Execute the actual far-target builders. Rendering/model-loading helpers are idle;
 // live squadron slots, fleet aircraft counts and missile packets remain authoritative.
 run(`const R=Rts,VOY_NEAR=26000,VOY_BOLT={},ORD_FLY={};
-const voyCraftRate=()=>1,voySelSq=()=>null,voyCraftModel=()=>null,voyCraftWant=()=>{},voyCraftDraw=()=>{},voyCraftFire=()=>{},voySqCamera=()=>{},craftFx=()=>{},craftFly=()=>({}),spaceAirType=()=> 'tie_ln';
+const voyCraftRate=()=>1,voySelSq=()=>null,voyCraftModel=()=>null,voyCraftWant=()=>{},voyCraftDraw=()=>{},voyCraftFire=()=>{},voySqCamera=()=>{},craftFx=()=>{},craftFly=()=>({});/* 2026-12-18 #128: spaceAirType retired with the drawn squadron */
+const spaceRoundThreats=()=>[],SPACE_CRAFT_MARK=2.2;
 const voySqView=(_cf,s)=>({pos:s.pos,h:s.h,vel:s.vel}),craftShip=u=>({c:u.pos,R:[1,0,0,0,1,0,0,0,1]});
 function farRtsFixture(){
  reset();const me=chargedUnit('single40',120),enemy=chargedUnit('single40',120);Object.assign(me,{id:'own',sys:0,side:0,team:0,pos:[0,0,0],yaw:0});Object.assign(enemy,{id:'enemy',sys:0,side:1,team:1,pos:[30000,0,0],yaw:0});
@@ -82,12 +83,15 @@ function farRtsFixture(){
  const w={time:10,acc:0,seed:1,rand:()=>.25,events:[],sides:[{id:0},{id:1}],units:new Map([[me.id,me],[enemy.id,enemy]]),squads:new Map([[squad.id,squad]]),wings:new Map([[wing.id,wing]]),battles:new Map([[0,{log:[]}]]),missiles:[packet]};
  trial.battle={rts:true,me,O:[0,0,0],E:[1,0,0,0,1,0,0,0,1],modIndex:new Map([[2,1]])};trial.systemsUnit=null;trial.rts={w,sys:0};trial.energy={E:120,cap:120};trial.p=me.p;return {w,me,enemy,squad,packet};
 }
-function farLegacyFixture(){
- reset();const me=chargedUnit('single40',120),enemy=chargedUnit('single40',120);Object.assign(me,{id:'own',sys:0,side:0,team:0,pos:[0,0,0],yaw:0,air:0,lost:0,order:{type:'hold'}});Object.assign(enemy,{id:'enemy',sys:0,side:1,team:1,pos:[30000,0,0],yaw:0,air:2,lost:0,order:{type:'hold'}});
- trial.battle={me,O:[0,0,0],E:[1,0,0,0,1,0,0,0,1],modIndex:new Map([[2,1]]),b:C.fleetBattle([me,enemy],true)};trial.systemsUnit=null;trial.energy={E:120,cap:120};trial.p=me.p;return {me,enemy};
+/* 2026-12-18 #128 (user「自分の設計でつなぐ」): was farLegacyFixture, an enemy carrier with two counted craft (u.air) drawn by spaceAirStep; the trial now
+   shows the battle's own craft units (spaceCraftThreats), so the fixture is an enemy craft unit 30 km off. */
+function farUnitFixture(){
+ reset();const me=chargedUnit('single40',120),enemy=chargedUnit('single40',120);Object.assign(me,{id:'own',sys:0,side:0,team:0,pos:[0,0,0],yaw:0,order:{type:'hold'}});Object.assign(enemy,{id:'enemy',sys:0,side:1,team:1,pos:[30000,0,0],yaw:0,order:{type:'hold'}});enemy.p={...enemy.p,len:12,width:8,height:4,cls:{craft:true}};
+ trial.battle={me,O:[0,0,0],E:[1,0,0,0,1,0,0,0,1],acc:0,modIndex:new Map([[2,1]]),b:C.fleetBattle([me,enemy],true)};trial.systemsUnit=null;trial.energy={E:120,cap:120};trial.p=me.p;return {me,enemy};
 }
 `);
-for(const name of ['voyCf','voyPilotThreats','spaceAirStep'])run(fn(name));
+section('const spaceRot=','\n');section('const spaceAtt=','\n');
+for(const name of ['voyCf','voyPilotThreats','spaceCraftThreats','trialCraftUnitHit','spaceWorld','spaceVel','spaceRotU'])run(fn(name));/* 2026-12-18 #128 was spaceAirStep */
 
 test('a distant RTS squadron proxy takes one real craft casualty from a paid manual hit and retains only its remaining craft',()=>{
  run('var live=farRtsFixture();voyPilotThreats();var target=trial.foeCraft[0];view.cam.target=target.pos.slice();trial.foeMissiles=[];trial.fire=true;trialGunnery(.001)');assert.equal(run('target.far'),true);assert.ok(run('target.pos[0]')>26000);assert.equal(run('trial.aim.lock===target'),true);assert.equal(run('trial.gun.shots'),1);run('finishFlight(7)');assert.equal(run('live.squad.n'),1);assert.deepEqual(plain(run('live.squad.slots')),[8]);assert.equal(run('live.squad.lostN'),1);assert.equal(run('live.me.craftKills'),1);assert.equal(run('live.squad.downs[0].id'),7);
@@ -99,9 +103,12 @@ test('a distant RTS missile proxy removes one actual missile from the packet and
  run('voyPilotThreats()');assert.equal(run('live.packet.n'),2);assert.equal(run('trial.foeMissiles[0].alive'),true);assert.equal(run('live.packet.downed'),1);
 });
 
-test('the legacy fleet far aircraft proxy updates real aircraft and loss counts one craft at a time',()=>{
- run('var live=farLegacyFixture();spaceAirStep(0);var target=trial.foeCraft[0];view.cam.target=target.pos.slice();trial.fire=true;trialGunnery(.001)');assert.equal(run('target.far'),true);assert.equal(run('trial.aim.lock===target'),true);assert.equal(run('trial.gun.shots'),1);run('finishFlight(7)');assert.equal(run('live.enemy.air'),1);assert.equal(run('live.enemy.lost'),1);
- run('spaceAirStep(0)');assert.equal(run('live.enemy.air'),1);assert.equal(run('trial.foeCraft[0].alive'),true);assert.equal(run('trial.foeCraft[0].far'),true);assert.equal(run('live.enemy.lost'),1);
+// 2026-12-18 #128: was 'the legacy fleet far aircraft proxy updates real aircraft and loss counts one craft at a time' (spaceAirStep's lead took one
+// off u.air). The far craft is now the battle's own unit: a paid manual hit lands its energy on it (spaceDamage → Core), and the next frame keeps
+// the same threat while the unit lives.
+test('a distant craft unit of the battle is locked and struck by a paid manual hit, and stays the same threat while it lives',()=>{
+ run('var live=farUnitFixture();spaceCraftThreats();var target=trial.foeCraft[0];view.cam.target=target.pos.slice();trial.fire=true;trialGunnery(.001)');assert.equal(run('target.far'),true);assert.equal(run('trial.aim.lock===target'),true);assert.equal(run('trial.gun.shots'),1);
+ run('spaceCraftThreats()');assert.equal(run('trial.foeCraft[0]===target'),true);assert.equal(run('target.alive'),true);
 });
 
 test('a coarse frame cannot extend a short-range bolt to a manually locked target supported by another gun',()=>{
