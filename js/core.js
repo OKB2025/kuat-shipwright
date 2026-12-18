@@ -3423,7 +3423,7 @@ const STRUCTURAL_RECORD_VERSION=2;
 function structuralRecordKey(hull,entries){
  let a=0x811c9dc5,b=0x9e3779b9;const f64=new Float64Array(1),u32=new Uint32Array(f64.buffer),fmix=x=>{x^=x>>>16;x=Math.imul(x,0x85ebca6b);x^=x>>>13;x=Math.imul(x,0xc2b2ae35);x^=x>>>16;return x>>>0;};
  const mix=v=>{const k=fmix(v>>>0);a=fmix((a^k)+0x6b43a9b5>>>0);b=fmix(Math.imul(b^k,0x01000193)+(a>>>3)>>>0);},num=x=>{f64[0]=x;mix(u32[0]);mix(u32[1]);},list=T=>{num(T.length);for(let i=0;i<T.length;i++)num(T[i]);};
- num(STRUCTURAL_RECORD_VERSION);list(hull||[]);num(entries.length);for(const e of entries){num(+e.p.id||0);num(e.bulk?1:0);list(e.T||[]);}
+ num(STRUCTURAL_RECORD_VERSION);list(hull||[]);num(entries.length);for(const e of entries){num(+e.p.id||0);num(e.bulk?1:0);list(e.T||[]);const r=podUnionScale(e.p);if(r!==1)num(r)/* #149 a record made with the pod's mesh volume is not reused */;}
  return STRUCTURAL_RECORD_VERSION+':'+entries.length+':'+a.toString(36).padStart(7,'0')+b.toString(36).padStart(7,'0')/* fixed width (physics review 2026-11-27: '1'+'23' and '12'+'3' were one key) */;
 }
 function cleanStructuralRecord(r){if(!r||typeof r!=='object'||r.v!==STRUCTURAL_RECORD_VERSION||typeof r.key!=='string'||r.key.length>80||!Array.isArray(r.steps)||r.steps.length>DESIGN_LIMITS.parts||!r.steps.every(v=>Number.isFinite(v)&&v>=0))return null;return {v:r.v,key:r.key,steps:r.steps.slice()};}
@@ -3449,12 +3449,17 @@ function structuralMaterial(ship){
  // v24 Checkpoints, step 0 included, start from the prior hull boundary: reuse them only for the same hull
  // (a resized hull used to resume from the old hull's boundary and volume).
  let start=0,stride=prior?prior.stride:1;const stored=new Map();if(prior&&prior.hull===hull)for(const [j,cp] of prior.stored)if(j<=same){stored.set(j,cp);if(j>start)start=j;}
- const resume=stored.get(start);let boundary=resume?resume.boundary:hull,previous=resume?resume.previous:structuralMeshVolume(boundary),extension=0;if(!resume)stored.set(0,{boundary,previous});
+ const resume=stored.get(start);let boundary=resume?resume.boundary:hull,previous=resume?resume.previous:structuralMeshVolume(boundary),open=!!resume?.open,extension=0;if(!resume)stored.set(0,{boundary,previous,open});
  const volumes=new Map(),envelopeVolumes=new Map(),steps=[];
  for(let i=0;i<start;i++){const {p,bulk}=entries[i],volume=prior.steps[i];steps.push(volume);envelopeVolumes.set(p.id,volume);if(bulk)volumes.set(p.id,volume);extension+=volume;}
  let bytes=0;for(const cp of stored.values())bytes+=cp.boundary.length*8;
- for(let i=start;i<entries.length;i++){const {p,T,bulk}=entries[i],V=partVolume(p),joined=structuralJoinBoundary(boundary,T),next=structuralMeshVolume(joined),added=clamp(next-previous,0,V),volume=added<Math.max(1e-8,V*1e-10)?0:added;steps.push(volume);envelopeVolumes.set(p.id,volume);if(bulk)volumes.set(p.id,volume);extension+=volume;boundary=joined;previous=next;
-  if((i+1)%stride===0){stored.set(i+1,{boundary,previous});bytes+=boundary.length*8;while(bytes>STRUCTURAL_PREFIX_BYTES&&stored.size>1){stride*=2;bytes=0;for(const [j,cp] of stored){if(j%stride){stored.delete(j);continue;}bytes+=cp.boundary.length*8;}}}}
+ for(let i=start;i<entries.length;i++){const {p,T,bulk}=entries[i],V=partVolume(p),joined=structuralJoinBoundary(boundary,T),next=structuralMeshVolume(joined),r=podUnionScale(p);
+  /* 2026-12-18 #149 (physics review): a pod's mesh is open, and an open boundary's signed volume moves with the point it is taken about (55A: about
+     38 m3 a metre along its up axis), so the bounds centres of two different meshes gave a sunk pod back most of its overlap on a tall ship. Once a pod is in,
+     both meshes of a step are taken about one point: the pod's own centre for a pod (as podUnionScale's), else the joined bounds' centre. */
+  let grown=next-previous;if(r!==1||open){const o=r!==1?p.c:(b=>[0,1,2].map(k=>(b[k]+b[k+3])/2))(solidMeshBounds(joined));grown=meshVolumeAbout(joined,o)-meshVolumeAbout(boundary,o);if(r!==1)open=true;}
+  const added=clamp(grown*r/* #149 a pod adds the union's share of what its mesh adds */,0,V),volume=added<Math.max(1e-8,V*1e-10)?0:added;steps.push(volume);envelopeVolumes.set(p.id,volume);if(bulk)volumes.set(p.id,volume);extension+=volume;boundary=joined;previous=next;
+  if((i+1)%stride===0){stored.set(i+1,{boundary,previous,open});bytes+=boundary.length*8;while(bytes>STRUCTURAL_PREFIX_BYTES&&stored.size>1){stride*=2;bytes=0;for(const [j,cp] of stored){if(j%stride){stored.delete(j);continue;}bytes+=cp.boundary.length*8;}}}}
  Object.assign(STRUCTURAL_PREFIX,{owner,hull,entries,steps,stored,stride});
  const result={hull,entries,volumes,envelopeVolumes,extension,boundary,record:{v:STRUCTURAL_RECORD_VERSION,key,steps}};recordOwner._structuralRecord=result.record;STRUCTURAL_MATERIAL_CACHE.set(ship,result);return result;
 }
@@ -4181,7 +4186,19 @@ function engineMachineryPaths(ship){
 }
 function enginePaths(ship){if(!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION)return enginePaths(surfaceWorkingShip(ship));return [...engineMachineryPaths(ship),...engineDriveRoutes(ship).parts];}
 function partDims(p){const canopy=canopyBody(p);if(canopy)return {r:len(canopy.s)/2,l:canopy.s[0],rad:Math.max(canopy.s[1],canopy.s[2])/2};const body=superweaponShape(p);if(body){const b=partAABB(p),r=Math.hypot(...[0,1,2].map(a=>Math.max(Math.abs(b[a]-p.c[a]),Math.abs(b[a+3]-p.c[a]))));return {r,l:b[3]-b[0],rad:Math.max(b[4]-b[1],b[5]-b[2])/2};}if(p.room)return {r:len(p.room)/2,e:p.room[0]};if((p.k==='engine'&&p.nozzleLength)||(p.length&&PARTS[p.k].shape==='cyl')){const l=p.k==='engine'?p.nozzleLength:p.length;return {r:Math.hypot(p.d,l)/2,l,rad:p.d/2};}return v3PartDims(p);}
-function unclippedPartVolume(p){if(p._zone)return p._zone.volume;const canopy=canopyBody(p);if(canopy)return structVolume(canopy);const body=superweaponShape(p);if(body)return structVolume(body);if(p._surfaceAdapter)return p._surfaceAdapter.volume;if(p.k==='sensor'&&p.skinSize){const m=sensorShape(p),a=m.s,U=m.meshCollider?referenceUnionVolume(m.skinAsset):null;return U>0?U*a[0]*a[1]*a[2]/* 2026-12-04 E-7 (Q-13): a model sensor's volume is its model's (the union of its shells), not its bounds' ellipsoid */:Math.PI*a[0]*a[1]*a[2]/6;}if(isShapePart(p)&&(p._apertures?.length||p._solidCutShip?.solidCuts?.length))return solidStructVolume(p);if(p.room)return structVolume(roomShape(p));if(p.segments)return p.segments.reduce((v,s)=>v+Math.PI*s.l/3*(s.r0*s.r0+s.r0*s.r1+s.r1*s.r1),0);return v3PartVolume(p);}
+/* 2026-12-18 #149 (user「ポッドを別部品に」; physics review): a Mon Cal pod is ~24-36 overlapping pieces, and its mesh (hidden faces culled) has a signed
+   volume 4-8 % over the room the pieces fill. The converter measures the union of the closed pieces (asset unionVolume, a share of the unit box);
+   every volume read from the pod's mesh (its own, its cut share, its share of the joined structures, its zone room) is scaled by union / mesh.
+   The share is a property of the asset (any size scales both alike), memoized on it. 1 for every other part. */
+function podUnionScale(p){if(!surfaceSeatedPod(p)||!Array.isArray(p.s))return 1;const a=REFERENCE_ASSETS[p.skinAsset];if(!(a?.unionVolume>0))return 1;
+ if(a._podMeshUnit===undefined){const q=Object.fromEntries(Object.entries(p).filter(([k])=>!k.startsWith('_')));Object.assign(q,{c:[0,0,0],yaw:0,pitch:0,roll:0,s:a.size.slice()});/* no caches of the placed part */let m=0;try{m=meshVolume(uncutSolidStructTriangles(q))/(a.size[0]*a.size[1]*a.size[2]);}catch(e){m=0;}a._podMeshUnit=m;}
+ return a._podMeshUnit>0?a.unionVolume/a._podMeshUnit:1;}
+function unclippedPartVolume(p){if(p._zone)return p._zone.volume;const canopy=canopyBody(p);if(canopy)return structVolume(canopy);const body=superweaponShape(p);if(body)return structVolume(body);if(p._surfaceAdapter)return p._surfaceAdapter.volume;if(p.k==='sensor'&&p.skinSize){const m=sensorShape(p),a=m.s,U=m.meshCollider?referenceUnionVolume(m.skinAsset):null;return U>0?U*a[0]*a[1]*a[2]/* 2026-12-04 E-7 (Q-13): a model sensor's volume is its model's (the union of its shells), not its bounds' ellipsoid */:Math.PI*a[0]*a[1]*a[2]/6;}{const r=podUnionScale(p);if(r!==1){/* 2026-12-18 #149: a Mon Cal pod holds the union of its pieces; a hatch mouth or a solid cut (any on the ship sends every structure this way) keeps its share of the mesh */
+  const U=referenceUnionVolume(p.skinAsset)*p.s[0]*p.s[1]*p.s[2];if(!(p._apertures?.length||p._solidCutShip?.solidCuts?.length))return U;
+  /* a cut only takes room away. The pod's mesh is open (culled faces), so its signed volume depends on the point it is taken about: both are taken
+     about the pod's centre, as podUnionScale's (about the world origin a cut elsewhere on the ship gave 55A 14 % more, base too) */
+  const T=structTriangles(p),cut=p._solidGeometry?.material||(p._apertures?.length?p._pierced.material:T),whole=meshVolumeAbout(unpiercedStructTriangles(p),p.c);return whole>0?U*clamp(meshVolumeAbout(cut,p.c)/whole,0,1):U;}}
+ if(isShapePart(p)&&(p._apertures?.length||p._solidCutShip?.solidCuts?.length))return solidStructVolume(p);if(p.room)return structVolume(roomShape(p));if(p.segments)return p.segments.reduce((v,s)=>v+Math.PI*s.l/3*(s.r0*s.r0+s.r0*s.r1+s.r1*s.r1),0);return v3PartVolume(p);}
 function unclippedPartArea(p){const canopy=canopyTriangles(p);if(canopy)return solidMeshArea(canopy);const body=superweaponBodyTriangles(p);if(body)return solidMeshArea(body);if(p.boxSize){const [a,b,c]=p.boxSize;return 2*(a*b+b*c+c*a);}if(p.k==='sensor'&&p.skinSize)return unclippedPartArea(sensorBoundsShape(p));if(p.room||isShapePart(p)){const t=p.room?structTriangles(roomShape(p)):structTriangles(p);let a=0;for(let i=0;i<t.length;i+=9)a+=len(cross(sub(Array.from(t.slice(i+3,i+6)),Array.from(t.slice(i,i+3))),sub(Array.from(t.slice(i+6,i+9)),Array.from(t.slice(i,i+3)))))/2;return a;}if(p.segments)return p.segments.reduce((a,s)=>a+Math.PI*(s.r0+s.r1)*Math.hypot(s.l,s.r1-s.r0),0);return v3PartArea(p);}
 function unclippedInPart(p,q){const canopy=canopyBody(p);if(canopy)return inStruct(canopy,q);const body=superweaponShape(p);if(body)return inStruct(body,q);if(p.turretRoom)return turretRoomContains(p,q);if(p.k==='sensor'&&p.skinSize)return inStruct(sensorShape(p),q);if(p.room)return inStruct(roomShape(p),q);if(p.segments)return p.segments.some(s=>inRoute(s,q));return v3InPart(p,q);}
 function partAABB(p){const bounds=partBodyAABB(p),support=engineMountSupportGeometry(null,p);return support?[0,1,2].map(i=>Math.min(bounds[i],support.bounds[i])).concat([3,4,5].map(i=>Math.max(bounds[i],support.bounds[i]))):bounds;}
@@ -4437,6 +4454,9 @@ function openingInterior(ship,b){
   }
   return Float32Array.from(out);
 }
+/* 2026-12-18 #149 The volume of a mesh taken about the point o. An open mesh (a Mon Cal pod's, whose faces hidden inside its other pieces are culled)
+   has a signed volume that moves with the point it is taken about; a closed mesh's does not. */
+function meshVolumeAbout(T,o){const o0=o[0],o1=o[1],o2=o[2];let sum=0;for(let i=0;i<T.length;i+=9){const ax=T[i]-o0,ay=T[i+1]-o1,az=T[i+2]-o2,bx=T[i+3]-o0,by=T[i+4]-o1,bz=T[i+5]-o2,cx=T[i+6]-o0,cy=T[i+7]-o1,cz=T[i+8]-o2;sum+=ax*(by*cz-bz*cy)+ay*(bz*cx-bx*cz)+az*(bx*cy-by*cx);}return Math.abs(sum/6);}
 function meshVolume(T){let sum=0;for(let i=0;i<T.length;i+=9){const ax=T[i],ay=T[i+1],az=T[i+2],bx=T[i+3],by=T[i+4],bz=T[i+5],cx=T[i+6],cy=T[i+7],cz=T[i+8];sum+=ax*(by*cz-bz*cy)+ay*(bz*cx-bx*cz)+az*(bx*cy-by*cx);}return Math.abs(sum/6);}
 function uncutSolidHullGeo(ship,flat=false){
   syncAviationSurfaces(ship);
@@ -7301,7 +7321,7 @@ function referenceShellShapes(p){const T=referenceTriangles(p),s=p._refShape,she
 // x through a fixed 256 × 256 grid of lines in y and z, joined where shells overlap. Memoized on the asset; a part's volume is this times
 // the product of its three sizes (E-7, Q-13). (Measured 2026-12-04: 64 to 512 lines agree within 1.4 % for the tractor-beam projectors and 0.1 % for
 // the ISD-72x, and a Monte Carlo of the inside test agrees within two standard errors; docs/benchmarks/judgments-2026-12-04.)
-function referenceUnionVolume(id){const a=REFERENCE_ASSETS[id];if(!a)return null;if(a._unionVolume!==undefined)return a._unionVolume;const T=referenceMeshCollider(id),shells=referenceShells(id);if(!T||!shells){a._unionVolume=null;return null;}
+function referenceUnionVolume(id){const a=REFERENCE_ASSETS[id];if(!a)return null;if(a._unionVolume!==undefined)return a._unionVolume;if(Number.isFinite(a.unionVolume)&&a.unionVolume>0)return a._unionVolume=a.unionVolume/* 2026-12-18 #149 measured by the converter (scripts/build-r24-turrets.py): a Mon Cal pod's mesh is unwelded flat facets, so its shells cannot be found here */;const T=referenceMeshCollider(id),shells=referenceShells(id);if(!T||!shells){a._unionVolume=null;return null;}
  const N=256,b=[Infinity,Infinity,-Infinity,-Infinity];for(let i=0;i<T.length;i+=3){b[0]=Math.min(b[0],T[i+1]);b[1]=Math.min(b[1],T[i+2]);b[2]=Math.max(b[2],T[i+1]);b[3]=Math.max(b[3],T[i+2]);}
  const dy=(b[2]-b[0])/N,dz=(b[3]-b[1])/N;if(!(dy>0&&dz>0)){a._unionVolume=0;return 0;}
  // each triangle is listed in the grid cells its y-z bounds cover, with its shell
@@ -21435,7 +21455,7 @@ const ZONE_STRUCT_BASE=50000000,STRUCTURE_ZONE_FILLS=Object.freeze(['none',...Ob
 function structureZoneFill(p){{const z=zoneBoxKind(p);if(z)return p.surfaceUnplaced?null:z;/* #105 a zone box is its kind's zone */}if(!isStructuralPart(p)||p.exterior||p.surfaceUnplaced)return null;const v=STRUCTURE_ZONE_FILLS.includes(p.zoneFill)?p.zoneFill:(p.commandEnabled!==false&&BRIDGE_BODY_COMMAND[p.form==='reference'&&p.skinAsset]?.fill)/* physics review 2026-12-07: a bridge body set not to command has no default command zone (its old rooms were not made either) */||'none';return v==='none'?null:v;}
 // #105 what a zone leaf holds: a filled structure's inside (its plates' room), or a zone box's whole box (unclipped: only its cells in the ship count)
 function zoneHostIn(p,q){return zoneBoxKind(p)?unclippedInPart(p,q):unpiercedInStruct(p,q);}
-function zoneHostVolume(p){return zoneBoxKind(p)?unclippedPartVolume(p):structVolume(p);}
+function zoneHostVolume(p){return zoneBoxKind(p)?unclippedPartVolume(p):structVolume(p)*podUnionScale(p)/* #149 */;}
 // #105 the share of a zone box that lies within the ship's measuring grid (its cells there stand for that much of its volume; the cells of the grid
 // outside the hull are counted too and then left out where no grid point stands, as for a structure).
 function zoneBoxGridShare(p,hs){const r=roomShape(p),s=r.s,N=12,hi=[0,1,2].map(i=>hs.b[i]+hs.ns[i]*hs.cell[i]);let all=0,inn=0;
