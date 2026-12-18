@@ -70,3 +70,28 @@ test('#152 the point defence leads a dodging craft by its R24 bolt\'s flight, no
  const now=C.pointDefenseHitChance({pos:[0,0,0]},t,12000,C.MISSILE_FLIGHT.pdRange),slow=C.gunHitChance({pos:[0,0,0],p:{acc:C.GUN_ACCURACY.reference.acc,fireControl:true},aim:1},t,12000,C.MISSILE_FLIGHT.pdRange,1,3000,C.GUN_BOLT_MPS);
  assert.ok(now>slow,`a dodge 2.7 s before (seen by a 4.5 km/s bolt's time of flight) no longer counts at 12 km: ${now} > ${slow}`);
 });
+
+// Fleet battle, the craft path (fleetCraftCasualties; physics review of #152, round 2): one craft 1.5 km off the mount and K craft 15 km off it,
+// and a craft of the ship's own side 300 m off the line to the near one. With the output shared evenly (1/engaged) over the 20 km reach, nine
+// far craft cut the near one's share to a tenth; shared by the chance of hitting, it keeps most of it, and the strays on the wingman follow it.
+const zeros=()=>Array(6).fill(0),grid=(P,Dw,mods)=>({P,Pgen:P,fixed:0,cooling:0,De:0,Ds:0,Dw,domains:[{id:'main',P,sources:[{moduleIndex:0,P}],modules:mods}]}),
+ still=massKg=>({version:C.PROPULSION_MODEL_VERSION,inputModelVersion:C.ENGINE_INPUT_MODEL_VERSION,conversionModelVersion:C.ENGINE_CONVERSION_MODEL_VERSION,massKg,conversionMassKg:massKg,engines:[],ratedThrustN:0,ratedAccelMps2:0,accelerationLimitMps2:0,structuralAccelerationLimitMps2:0,inertialFactor:1});
+function pdShipProfile(){const P=C.TT*1000,modules=[{k:'reactor',part:1,port:'p1',domain:'main',size:1,share:1},{k:'weapon',fit:2,port:'f2',domain:'main',size:1,share:1,at:.5,pd:true,weaponPowerW:25*C.TT,powerConnected:true}];
+ return {profileVersion:C.FLEET_PROFILE_VERSION,name:'Point-defence fixture',len:2000,width:200,height:200,mass:1e9,hp:1e9,acc:1,D:0,shieldBuffer:0,reserve:0,crewNeed:0,crewMax:0,autoCrew:0,maxSpeed:0,turnRate:0,wCap:1000,aa:6,aaArcs:Array(6).fill(6),aaCh:4,gunArcs:zeros(),ionArcs:zeros(),gunBands:{long:zeros(),mid:zeros(),close:zeros()},msl:0,imsl:0,slots:0,launch:0,modules,
+  grid:{...grid(P,C.TT*100,[0,1]),powerPaths:[{from:'p1',to:'f2',cap:P,ok:true}]},propulsion:still(1e12)};}
+function craftProfile(){return {profileVersion:C.FLEET_PROFILE_VERSION,name:'Unarmed stationary craft',cls:{craft:true},hp:1e6,len:5,width:4,height:2,crewNeed:0,crewMax:0,crewCapacity:0,D:0,wCap:0,maxSpeed:0,turnRate:0,gunArcs:zeros(),ionArcs:zeros(),gunBands:{long:zeros(),mid:zeros(),close:zeros()},
+ modules:[{k:'reactor',part:1,port:'p1',domain:'main',share:1,size:1}],grid:grid(1e9,0,[0]),propulsion:still(1000)};}
+function craftStep(K){
+ const u=C.fleetUnit('defender','own',pdShipProfile(),0);u.pos=[0,0,0];u.yaw=0;u.order.fire=false;C.setAutomaticPointDefense(u,true);
+ const craft=[[1500,0,0],...Array.from({length:K},(_,i)=>[0,15000,(i-K/2)*300])].map((p,i)=>{const c=C.fleetUnit('c'+i,'enemy',craftProfile(),1);Object.assign(c,{pos:p,yaw:0});c.order.fire=false;return c;});
+ const wing=C.fleetUnit('wing','own',craftProfile(),0);Object.assign(wing,{pos:[750,300,0],yaw:0});wing.order.fire=false;
+ const b=C.fleetBattle([u,...craft,wing],true);b.seed=1;C.fleetTick(b,.25,{collide:false});const took=c=>c.shieldLedger?.incomingJ||0;
+ return {near:took(craft[0]),far:K?took(craft[1]):0,stray:u.pdStray||0};
+}
+test('#152 fleet battle: far craft in the wider reach take little of the output from a near one',()=>{
+ const alone=craftStep(0);assert.ok(alone.near>0&&alone.stray>0,'the near craft is fired on, and the wingman by its line takes strays');
+ for(const K of [1,4,9]){const r=craftStep(K);
+  assert.ok(r.near>=.75*alone.near,`K=${K}: the near craft keeps most of what it took alone (${(r.near/alone.near).toFixed(3)}; an even share would leave 1/${K+1})`);
+  assert.ok(r.far>0&&r.far<r.near/50,`K=${K}: each far craft is fired on, for little`);
+  assert.ok(Math.abs(r.stray/alone.stray-r.near/alone.near)<.02,`K=${K}: the strays follow the share fired down the near craft's line`);}
+});
