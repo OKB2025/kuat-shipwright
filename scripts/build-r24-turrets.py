@@ -62,13 +62,13 @@ MAPPING = {
 # guns: number -> (asset, barrels, shot TT a barrel, title). The point defences 01/03/40 shoot 1 MT a barrel (user「全部 1 MT」).
 # 47/47B/47C (fixed side singles) and 55/56 (the large Mon Calamari singles) carry no output and are left out (user「それらは実装無しで」).
 NEW_SHEETS = {
-    '01': ('r24_pd_quad01', 4, 1e-6, '1MT 4連装点防御軽ターボレーザー（01）'),
-    '03': ('r24_pd_twin03', 2, 1e-6, '1MT 2連装点防御軽ターボレーザー（03）'),
-    '40': ('r24_pd_quad40', 4, 1e-6, '1MT 4連装点防御軽ターボレーザー（40）'),
+    '01': ('r24_pd_quad01', 4, 1e-6, '1MT 4連装点防御軽ターボレーザー（左右2門）'),
+    '03': ('r24_pd_twin03', 2, 1e-6, '1MT 2連装点防御軽ターボレーザー'),
+    '40': ('r24_pd_quad40', 4, 1e-6, '1MT 4連装点防御軽ターボレーザー（上下2段）'),
     '18': ('r24_twin2880', 2, 2880, '2880TT 2連装超重ターボレーザー'),
     '19': ('r24_twin320', 2, 320, '320TT 2連装重ターボレーザー'),
     '20': ('r24_triple2880', 3, 2880, '2880TT 3連装超重ターボレーザー'),
-    '24': ('r24_single40', 1, 40, '40TT 単装ターボレーザー（24）'),
+    '24': ('r24_single40', 1, 40, '40TT 単装ターボレーザー（外装あり）'),
     '38': ('r24_twin5', 2, 5, '5TT 2連装ターボレーザー'),
     '45': ('r24_twin20', 2, 20, '20TT 2連装ターボレーザー'),
     '48': ('r24_single320', 1, 320, '320TT 単装重ターボレーザー'),
@@ -736,6 +736,42 @@ def reduce_level(pieces, budget):
     return out
 
 
+# The mount plane (where the hull surface meets the gun). By default the turning part's foot, the round fixed base sinking
+# below it. 2026-12-17 (user, on the Dreadnought): some guns sink further, as their sheets were drawn to sit:
+#  15 「40TTの8連装は皿の上面の少し下まではめり込ませて」: the plane a tenth of the dish's height below the dish's top;
+#  18/20 「2880TTも自然に下面を減り込ませて」: the lower fifth of the turning housing (its curved skirt) inside the hull;
+#  06/36/36B/37 「500GT、240GTの球形砲もめり込ませて」: the ball sunk to 35% of its height;
+#  02 「点防御の02は支柱を含んで」: the plane at the post's foot, so the round post stands on the hull.
+MOUNT_SINK_DISH = {'15': ('砲塔下部・回転盤', .1)}
+MOUNT_SINK_HOUSING = {'18': .2, '20': .2}
+MOUNT_SINK_BALL = {'06': .35, '36': .35, '36B': .35, '37': .35}
+MOUNT_AT_POST = {'02'}
+# 2026-12-17 (user「40TT舷側2連装が変に減り込んでるのと回転位置の円形が下面に置かれてる。そうではなく接地面になる背面に円形を置いて」,
+# answer「70TT×2 舷側（29番）」): the sheet draws this side gun lying on its wall, the wall as its floor and the barrels pointing up out of it.
+# The whole gun is turned rigidly (no resting-tilt levelling of the barrels alone): the sheet's up becomes the asset's +x (out of the
+# wall, the wall gun's forward), so the round base is on the back, the wall plane is x = 0 and the barrels keep their angle to the base.
+WALL_BACK = {'29'}
+
+
+def mount_plane(number, fixed, trav, elev):
+    foot = min(p[1] for V, T, _ in (trav+elev or fixed) for p in V)
+    if number in MOUNT_SINK_DISH:
+        label, k = MOUNT_SINK_DISH[number]
+        dish = max(([V for V, T, l in trav+fixed if l.endswith(label)]), key=lambda V: max(p[1] for p in V)-min(p[1] for p in V))
+        lo, hi = min(p[1] for p in dish), max(p[1] for p in dish)
+        return hi-k*(hi-lo)
+    if number in MOUNT_SINK_HOUSING:
+        top = max(p[1] for V, T, _ in trav for p in V)
+        return foot+MOUNT_SINK_HOUSING[number]*(top-foot)
+    if number in MOUNT_SINK_BALL:
+        shell = [p for V, T, l in elev if '球殻' in l or '主外板' in l for p in V]
+        lo, hi = min(p[1] for p in shell), max(p[1] for p in shell)
+        return lo+MOUNT_SINK_BALL[number]*(hi-lo)
+    if number in MOUNT_AT_POST and fixed:
+        return min(p[1] for V, T, _ in fixed for p in V)
+    return foot
+
+
 def build_one(d, number, old):
     top, fixed_ids, trav_ids, elev_ids = group_levels(d, number)
     parts = {p['id']: p for p in d['parts']}
@@ -770,8 +806,15 @@ def build_one(d, number, old):
             if dot(v, sub(m, pivot_w)) < 0: v = [-x for x in v]
             best = (v, el, ext)
     repose = 0.0
+    if number in WALL_BACK:
+        plane = mount_plane(number, fixed, trav, elev)
+        turn = lambda q: [q[1], -q[0], q[2]]  # a proper rotation about z: the sheet's +y to +x, its +x to -y
+        fixed, trav, elev = [[([turn(p) for p in V], T, label) for V, T, label in L] for L in (fixed, trav, elev)];pivot_w = turn(pivot_w)
+        yref = [p for V, T, _ in trav for p in V] or [p for V in ref for p in V];ylo, yhi = bounds([turn(p) for p in yref] if not trav else yref)
+        frame = Frame('+x', [plane, (ylo[1]+yhi[1])/2, (ylo[2]+yhi[2])/2]);forward = '+x'
     # 2026-12-17: level every resting tilt (R24 04 rests about 1° up); the game's rest pose is a level barrel.
-    if best and abs(best[0][1]) > math.sin(math.radians(.05)):
+    if number in WALL_BACK: pass
+    elif best and abs(best[0][1]) > math.sin(math.radians(.05)):
         d_ = best[0];h = [d_[0], 0, d_[2]];hl = math.hypot(h[0], h[2])
         if hl < math.sin(math.radians(10)):
             av = adir or [0, 0, 1]
@@ -790,9 +833,10 @@ def build_one(d, number, old):
     if number in FIXED_FORWARD: forward = FIXED_FORWARD[number]
     allpts = [p for V, T, _ in fixed+trav+elev for p in V]
     # Yaw axis: the traverse level's plan centre, else the pivot's.
-    yref = [p for V, T, _ in trav for p in V] or [p for V in ref for p in V]
-    ylo, yhi = bounds(yref);ymin = min(p[1] for V, T, _ in (trav+elev or fixed) for p in V)  # the mount plane is the turning part's foot; the round base sinks below it
-    frame = Frame(forward, [(ylo[0]+yhi[0])/2, ymin, (ylo[2]+yhi[2])/2])
+    if number not in WALL_BACK:
+        yref = [p for V, T, _ in trav for p in V] or [p for V in ref for p in V]
+        ylo, yhi = bounds(yref);ymin = mount_plane(number, fixed, trav, elev)
+        frame = Frame(forward, [(ylo[0]+yhi[0])/2, ymin, (ylo[2]+yhi[2])/2])
     tf = lambda L: [([frame(p) for p in V], T, label) for V, T, label in L]
     fixed, trav, elev = tf(fixed), tf(trav), tf(elev);pivot = frame(pivot_w)
     pod = None
@@ -866,9 +910,14 @@ def build_one(d, number, old):
     if fixed:
         bh = convex_hull([p for V, T, _ in fixed for p in V])
         if bh:
-            HV = bh['verticesM'];below = [v for v in HV if v[1] <= 0]
-            cut = [[a[k]+(b[k]-a[k])*(-a[1]/(b[1]-a[1])) for k in range(3)] for a in HV if a[1] < 0 for b in HV if b[1] > 0]
-            base_hull = convex_hull(below+[[c[0], 0.0, c[2]] for c in cut])
+            ax = 0 if number in WALL_BACK else 1  # the mount plane: x = 0 for a gun on its back (the wall), else y = 0
+            # Clipped at the moving part's foot, not at the mount plane: where the mount plane is raised (a sunk gun), the band between
+            # the foot and the plane is in the gunhouse hull already and is not counted twice (physics review 2026-12-18: the 2880 TT
+            # triple's base hull grew 26,814 -> 124,928 m³ when clipped at the raised plane).
+            foot = min([p[ax] for V, T, _ in trav+elev for p in V], default=0.0);clip = min(0.0, foot)
+            HV = bh['verticesM'];below = [v for v in HV if v[ax] <= clip]
+            cut = [[a[k]+(b[k]-a[k])*((clip-a[ax])/(b[ax]-a[ax])) if k != ax else clip for k in range(3)] for a in HV if a[ax] < clip for b in HV if b[ax] > clip]
+            base_hull = convex_hull(below+cut)
     convexes = ([{'label': 'R24 gunhouse hull', **hull}] if hull else [])+([{'label': 'R24 round base (inside the hull)', **base_hull}] if base_hull else [])
     asset = {k: old[k] for k in KEEP_KEYS if k in old}
     if number in R24_SHOT:
@@ -893,10 +942,14 @@ def build_one(d, number, old):
                   # union (physics and reference-fidelity reviews 2026-12-17, second round): pieces overlap (a barrel sleeve in its housing), and
                   # the sum of the pieces' volumes counted the overlap twice (09: 1,551 m³ summed, 861 m³ the union).
                   'meshVolumeM3': round(union_volume(fixed+trav+elev), 3)})
+    if number in WALL_BACK:
+        # The gun turns about the wall's up through its elevation axle, not about the wall plane (reference-fidelity review 2026-12-18):
+        # the turning cradle stays in its fixed housing.
+        asset['traversePivot'] = [pivot[0], 0.0, pivot[2]]
     if shell and not trav:
         slo, shi = bounds([frame(p) for V in shell for p in V])
         asset['sphereCenterM'] = [(slo[k]+shi[k])/2 for k in range(3)];asset['sphereRadiusM'] = max(shi[k]-slo[k] for k in range(3))/2
-    report = {'podFaces': pod and pod['faces'], 'podSize': pod and pod['size'], 'droppedFixedParts': dropped_fixed, 'baseBelowMountM': round(-min([p[1] for V, T, _ in fixed for p in V], default=0), 3), 'reposeDeg': round(math.degrees(repose), 2), 'number': number, 'asset': MAPPING.get(number, POD_SHEETS.get(number)), 'group': top['name'], 'forward': forward,
+    report = {'podFaces': pod and pod['faces'], 'podSize': pod and pod['size'], 'droppedFixedParts': dropped_fixed, 'baseBelowMountM': round(-min([p[0 if number in WALL_BACK else 1] for V, T, _ in fixed for p in V], default=0), 3), 'reposeDeg': round(math.degrees(repose), 2), 'number': number, 'asset': MAPPING.get(number, POD_SHEETS.get(number)), 'group': top['name'], 'forward': forward,
               'sourceTriangles': sum(len(T) for V, T, _ in fixed+trav+elev), 'faces': packed['faces'], 'vertices': packed['n'],
               'size': packed['size'], 'oldSize': old.get('size'), 'oldFaces': old.get('faces'),
               'levels': {'fixed': ti//3, 'traverse': (ei-ti)//3, 'elevation': packed['faces']-ei//3},
@@ -915,10 +968,10 @@ def build_one(d, number, old):
 # and guns are placed on them. Their cups (受け口) are recorded as gunSeatsM: x, z = the centre of the cup's 円台, y = the example assembly's turret foot relative to the cup bottom
 # (the example's turret sits 6.6 cm into the cup floor; a gun snapped to the seat comes to rest on the floor). Core.linkageGunSeat snaps to them.
 STATIC_SHEETS = {
-    '57': {'asset': 'r24_launcher57', 'kind': 'launcher', 'flip': False, 'title': '艦縁ミサイル発射装置（57）'},
-    '58': {'asset': 'r24_launcher58', 'kind': 'launcher', 'flip': True, 'title': '艦底ミサイル発射装置・7×2（58）'},
-    '26': {'asset': 'r24_linkage26', 'kind': 'linkage', 'flip': False, 'title': '武装用外装区画連接装置I（26）'},
-    '27': {'asset': 'r24_linkage27', 'kind': 'linkage', 'flip': False, 'title': '武装用外装区画連接装置II（27）'},
+    '57': {'asset': 'r24_launcher57', 'kind': 'launcher', 'flip': False, 'title': '艦縁ミサイル発射装置'},
+    '58': {'asset': 'r24_launcher58', 'kind': 'launcher', 'flip': True, 'title': '艦底ミサイル発射装置・7×2'},
+    '26': {'asset': 'r24_linkage26', 'kind': 'linkage', 'flip': False, 'title': '武装用外装区画連接装置I'},
+    '27': {'asset': 'r24_linkage27', 'kind': 'linkage', 'flip': False, 'title': '武装用外装区画連接装置II'},
 }
 STATIC_BUDGET = 2500  # triangles
 

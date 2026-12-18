@@ -615,6 +615,12 @@ function broadsideBatteryMesh(g,f){
  box(g,M,o,0,h+lip/2,0,L*.70,lip,W*.58,[12,16,20]);
  box(g,M,o,0,h*.66,up*W*.36,L*.86,h*.68,W*.16,FC.body);
 }
+// 2026-12-18 #148 (user「ミサイルの内装のミサイルも傾けて配置して」): one ship missile in each opening of an R24 launcher, laid
+// along the hatch's launch axis inside the model (C.assetLauncherRounds); seen through the see-through view and the open hatch.
+function assetLauncherRoundsMesh(g,f){
+ for(const q of C.assetLauncherRounds?.(f)||[]){const ax=C.norm(C.sub(q.tip,q.base)),nose=C.sub(q.tip,C.mul(ax,q.radius*2.2));
+  axisFrustum(g,q.base,nose,q.radius,q.radius,[168,174,180],true,false,16);axisFrustum(g,nose,q.tip,q.radius,q.radius*.12,[92,40,36],false,false,16);}
+}
 function concussionLauncherMesh(g,f){
  const p=C.launcherGeometry(f),[L,h,W]=p.bodySize,M=[...p.bodyFrame.fw,...p.bodyFrame.up,...p.bodyFrame.rt];
  if(p.shipLauncher){shipLauncherMesh(g,f,p);return;}
@@ -756,6 +762,9 @@ function meshFits(ship, filter, ranges, only, paintSource=false) {
       if(f.float)return;
       const d=C.fitSpec(f),ph=fitPedestalHeight(f);
       /* v27 a wall- or axis-mounted turret shows its manual support too (user report 2026-11-17) */if(!d.casemate&&ph>0.3&&C.fitHasPedestal(f)&&!FIT_SKIP_PED?.has(f.id))pedestal(g,frameM(f),C.fitOrigin(f),ph,d.r*.72*(f.pedSize||1),f.pedShape,FC.ped,d.r*.8);
+      /* 2026-12-18 #148 (editor-fit-picking-performance): the launcher's missiles are not its body: they are drawn before it and whatever
+         FIT_SKIP_BODY says, so picking (support mesh with the body skipped, then the body) sees the same triangles in the same order */
+      if(C.FITS[f.k].assetLauncher)assetLauncherRoundsMesh(g,f);
       if(plainFitAsset(f)&&!familyReferenceAsset(f)&&!FIT_SKIP_BODY?.has(f.id))appendPlainFit(g,f);
       return;
     }
