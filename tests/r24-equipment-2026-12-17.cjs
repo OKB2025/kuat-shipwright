@@ -16,13 +16,18 @@ test('every new R24 gun is its own sheet model, its shot from the sheet (point d
  assert.equal(C.FITS.pdQuad01.barrels,4);assert.equal(C.FITS.pdTwin03.barrels,2);assert.equal(C.FITS.pdQuad40.barrels,4);near(C.FITS.twin200MT.boltTT,2e-4);
 });
 
-test('the R24 launchers fire one ship missile from each opening of their model: 57 one, 58 fourteen',()=>{
+test('the R24 launchers fire one medium missile from each opening of their model: 57 two, 58 fourteen',()=>{
  assert.deepEqual(Array.from(C.R24_LAUNCHER_KEYS),['mslEdge57','mslBelly58']);
- for(const [k,holes] of [['mslEdge57',1],['mslBelly58',14]]){const d=C.FITS[k],a=C.REFERENCE_ASSETS[d.asset];assert.ok(d.assetLauncher&&d.fixed);assert.equal(a.launchPointsM.length,holes);assert.equal(d.missileSalvo,holes);
-  const cell=C.FITS.shipMsl,kk=a.bodyVolumeM3/(cell.fm*cell.wm*cell.hm);assert.equal(d.mass,Math.round(cell.mass*kk));assert.equal(d.crew,0);near(d.pw,cell.pw*holes);
+ /* 2026-12-18 #150 (user「2 つ（蓋ごとに 1 発）」「57は12発、58は1発ずつで14」→「口の弾を含めた合計」「5×40m」「大型と同じ 60 km」):
+    57 was one opening (both lids as one), now two (lid A, lid B); stock was one round a hole, now 12 for 57 (2 loaded + 10 in the hull magazine) and 14 for 58;
+    the launcher's own mass stays the cell's mass scaled by model volume (the carried rounds' mass is added in the ship statistics);
+    the round was the ship-missile cell's, now the medium missile; the mount was 'ext', now 'vls' (the reserves lie in a hull magazine) */
+ /* physics review 2026-12-18: the launcher's mass excludes its rounds; the statistics add only the rounds the hull carries */
+ for(const [k,holes,rounds] of [['mslEdge57',2,12],['mslBelly58',14,14]]){const d=C.FITS[k],a=C.REFERENCE_ASSETS[d.asset];assert.ok(d.assetLauncher&&d.fixed);assert.equal(a.launchPointsM.length,holes);assert.equal(d.missileSalvo,holes);
+  const cell=C.FITS.shipMsl,kk=a.bodyVolumeM3/(cell.fm*cell.wm*cell.hm);assert.equal(d.launcherRounds,rounds);assert.equal(d.mass,Math.round(cell.mass*kk));assert.equal(d.crew,0);near(d.pw,cell.pw*holes);
   const s=ship(),f=mount(s,k,k==='mslEdge57'?1:-1),sp=C.missileLauncherSpec(f);assert.ok(!f.float,k+' sits on the hull');
-  assert.equal(sp.kind,'shipMsl');assert.equal(sp.salvo,holes);assert.equal(sp.cells,holes);assert.equal(sp.ammoPerCell,1);assert.equal(sp.stock,holes);assert.equal(sp.muzzles.length,holes);assert.equal(sp.mount,'ext');
-  near(sp.tt,C.missileLauncherSpec({k:'shipMsl',id:1,p:[0,0,0],a:2}).tt);
+  assert.equal(sp.kind,'shipMsl');assert.equal(sp.salvo,holes);assert.equal(sp.cells,holes);assert.equal(sp.ammoPerCell,rounds/holes);assert.equal(sp.stock,rounds);assert.equal(sp.muzzles.length,holes);assert.equal(sp.mount,'vls');
+  near(sp.tt,C.SHIP_MEDIUM_MISSILE.tt);
   /* 2026-12-17 (user「ハッチ部分は丸めないでその角度のまま発射されるようにして」): old: straight up/down (axis y = ±1); now the hatch's own normal (57 y .9272, 58 y .9455) */
   const up=k==='mslEdge57'?1:-1;near(sp.axis[1],up*(k==='mslEdge57'?.9272:.9455),1e-3);
   const st=C.computeStats(s);assert.ok(st);}
@@ -83,8 +88,10 @@ test('the launchers fire along their hatch\'s own angle, one missile a hole; 57 
   const s=ship(),up=k==='mslBelly58'?-1:1,f=mount(s,k,up),S=C.computeStats(s),p0=C.fleetProfile(S,'t',s),m={...p0.modules.find(m=>m.k==='launcher'),powerConnected:true,port:'fX'};
   assert.equal(m.salvo,holes);assert.ok(m.launchPowerW>0);
   const p={name:'x',hp:100,D:0,profileVersion:5,modules:[m],grid:{P:100,fixedLoads:[{id:'fX',port:'fX',weight:1}]}},u=C.fleetUnit('a','a',p,0);u.pw={P:100};u.propulsion={power:{granted:{'fixed:fX':1}}};
-  assert.equal(C.missileLauncherPowered(u,0),true,k);const out=C.fleetMissileStep(u,30,true);assert.equal(out.length,holes,k);
-  for(const q of out){assert.equal(q.kind,'shipMsl');near(Math.abs(q.axis[1]),k==='mslEdge57'?.9272:.9455,1e-3);}}
+  /* 2026-12-18 #150 (user「57は12発、58は1発ずつで14」): was one round a hole (out.length = holes); now the magazine reloads the openings, so
+     a long step fires up to the whole stock, every round from one of the openings */
+  assert.equal(C.missileLauncherPowered(u,0),true,k);const out=C.fleetMissileStep(u,30,true);assert.ok(m.stock>=holes,k+' stock '+m.stock);assert.equal(out.length,m.stock,k+': the 30 s step at the 1.2 s cycle fires the whole carried stock');
+  for(const q of out){assert.equal(q.kind,'shipMsl');assert.ok(m.launchMuzzles.includes(q.muzzle),k);near(Math.abs(q.axis[1]),k==='mslEdge57'?.9272:.9455,1e-3);}}
 });
 test('every turret has a distant-view mesh in the same levels, and its departure in metres grows with the gun',()=>{
  let small=null,large=null;
