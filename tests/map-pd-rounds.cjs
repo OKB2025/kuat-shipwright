@@ -37,9 +37,9 @@ test('a packet of rounds loses the expected hits, no more than it has, and nothi
  assert.ok(Math.abs(m.downed-Math.min(8,want))<=want*1e-9,`${m.downed} = ${want}`);assert.equal(m.downed,b.ms[0].downed,'the same each time');assert.ok(Math.abs(m.n-(8-m.downed))<1e-9);});
 
 test('two rounds share the step\'s output; one beyond the reach is not engaged',()=>{
- const {u,ms,given,asked}=tick([{n:1,pos:[1000,0,0]},{n:1,pos:[1200,0,0]},{n:1,pos:[4500,0,0]}]);
+ const {u,ms,given,asked}=tick([{n:1,pos:[1000,0,0]},{n:1,pos:[1200,0,0]},{n:1,pos:[24500,0,0]}]);/* 2026-12-18 #152 expectation changed (user「航空機の速度がだいぶ上がってるので更に点防御の射程を伸ばして」→「20 km」: the far round was at 4.5 km, beyond 3 km; it is now beyond 20 km */
  for(const m of ms.slice(0,2)){const want=fleetRule(u,m)/2;assert.ok(Math.abs(given.get(m)-want)<=want*1e-9,`${m.id} ${given.get(m)} = ${want}`);}
- assert.equal(given.get(ms[2])||0,0,'beyond 3 km');assert.deepEqual(asked,[C.POINT_DEFENSE.output/2,C.POINT_DEFENSE.output/2]);});
+ assert.equal(given.get(ms[2])||0,0,'beyond 20 km');assert.deepEqual(asked,[C.POINT_DEFENSE.output/2,C.POINT_DEFENSE.output/2]);});
 
 // 2026-12-05 (physics review of the first version: FAIL): a ship whose profile gives no point-defence guns asked its mounts for all of their
 // fire (1 × its share) for the old rate; the fleet battle asks POINT_DEFENSE.output of them whichever rule shoots.
