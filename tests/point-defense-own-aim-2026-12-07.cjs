@@ -20,7 +20,8 @@ const round=pos=>{const L=C.POINT_DEFENSE.roundLen*C.POINT_DEFENSE.barrage;retur
 
 test('the point defence\'s own hit chance does not follow the ship\'s accuracy, fire control or aim',()=>{
  const d=1500,t=round([0,d,0]),at=(acc,fireControl,aim)=>{const p=profile();p.acc=acc;p.fireControl=fireControl;const u=C.fleetUnit('own','own',p,0);u.pos=[0,0,0];u.aim=aim;return u;};
- const ref=C.gunHitChance({pos:[0,0,0],p:{acc:C.GUN_ACCURACY.reference.acc,fireControl:true},aim:1},t,d,C.MISSILE_FLIGHT.pdRange,1);assert.ok(ref>0&&ref<1,'a chance between 0 and 1: '+ref);
+ // 2026-12-18 #152 expectation changed (user「航空機の速度がだいぶ上がってるので更に点防御の射程を伸ばして」→「20 km」: the reach went to 20 km and the aim was kept, so the reference chance is taken with the spread of the old 3 km reach)
+ const ref=C.gunHitChance({pos:[0,0,0],p:{acc:C.GUN_ACCURACY.reference.acc,fireControl:true},aim:1},t,d,C.MISSILE_FLIGHT.pdRange,1,3000);assert.ok(ref>0&&ref<1,'a chance between 0 and 1: '+ref);
  for(const [acc,fc,aim] of [[.3,false,0],[.3,true,.5],[.92,true,1],[.7041666666666667,false,.2]]){
   const u=at(acc,fc,aim);assert.equal(C.pointDefenseHitChance(u,t,d,C.MISSILE_FLIGHT.pdRange),ref,`acc ${acc}, fire control ${fc}, aim ${aim}`);
  }

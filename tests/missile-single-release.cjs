@@ -56,13 +56,15 @@ function pdTick(rounds,{channels=4,seeds=12}={}){const per=[];for(let seed=1;see
  per.push(ms.map(m=>m.n===1||given.has(m)?given.get(m)||0:m.downed||0));}
  return per[0].map((_,k)=>per.reduce((n,row)=>n+row[k],0));}
 const sum=a=>a.reduce((n,v)=>n+v,0),close=x=>({pos:[x,0,0]});
-test('close in, point defence takes rounds on its own: with no channel at all it still engages a round at 1 km, not one at 4 km',()=>{
- const [near]=pdTick([{n:1,...close(1000)}],{channels:0}),[far]=pdTick([{n:1,...close(4000)}],{channels:0});assert.ok(near>0,'close round engaged without a channel');assert.equal(far,0,'a far round needs a channel');
+test('close in, point defence takes rounds on its own: with no channel at all it still engages a round at 1 km, not one at 24 km',()=>{
+ // 2026-12-18 #152 expectation changed (user「航空機の速度がだいぶ上がってるので更に点防御の射程を伸ばして」→「20 km」: the far round was at 4 km, beyond 3 km; it is now beyond 20 km)
+ const [near]=pdTick([{n:1,...close(1000)}],{channels:0}),[far]=pdTick([{n:1,...close(24000)}],{channels:0});assert.ok(near>0,'close round engaged without a channel');assert.equal(far,0,'a far round needs a channel');
 });
 test('beyond the automatic range no round is engaged, whatever the channels (was: each round farther out took a channel)',()=>{
  // 2026-11-30 expectation changed (user「近接の自動迎撃の範囲を3kmにして。点防御は自動迎撃のみで」: point defence intercepts automatically within 3 km of its mounts, with no fire-control channel, and nowhere farther)
- const d=pdTick([3600,3800,4000,4200].map(x=>({n:1,...close(x)})),{channels:2});assert.deepEqual(d,[0,0,0,0],JSON.stringify(d));
- const inside=pdTick([1000,1500,2000,2500].map(x=>({n:1,...close(x)})),{channels:0});assert.ok(inside.every(v=>v>0),'within 3 km every round is engaged with no channel: '+JSON.stringify(inside));
+ // 2026-12-18 #152 expectation changed (user「航空機の速度がだいぶ上がってるので更に点防御の射程を伸ばして」→「20 km」: the far rounds were at 3.6–4.2 km and the near ones within 2.5 km; they are now beyond 20 km and spread out to 19 km)
+ const d=pdTick([20600,20800,21000,21200].map(x=>({n:1,...close(x)})),{channels:2});assert.deepEqual(d,[0,0,0,0],JSON.stringify(d));
+ const inside=pdTick([1000,5000,12000,19000].map(x=>({n:1,...close(x)})),{channels:0});assert.ok(inside.every(v=>v>0),'within 20 km every round is engaged with no channel: '+JSON.stringify(inside));
 });
 // 2026-11-27 user「被弾したらその場で爆発して誘導が切れた状態で慣性で突っ込んでくる。2発目が当たると消滅」: a single round takes whole hits; the first
 // disables it (no guidance, it flies straight on), the second destroys it. A packet of several rounds keeps the fraction model.
