@@ -7311,7 +7311,7 @@ function chooseEquipment(id){
 function equipmentPreview(hit,d){
  const p={id:-1,...(d.k==='engine'?pendingEngine(d):C.equipmentOptions(d.id))},normal=hit.n||[0,1,0];p.c=hit.p.slice();
  if(d.k==='engine'){p.dir=st.engineDir.slice();p.reactor=st.reactor;}
- if(d.k==='struct'){p.yaw=st.structYaw;p.pitch=st.structPitch||0;p.roll=st.structRoll||0;return C.alignStructure(p,hit,st.surfaceMode);}
+ if(d.k==='struct'){p.yaw=st.structYaw;p.pitch=st.structPitch||0;p.roll=st.structRoll||0;/* 2026-12-17 (user「ポッド系は下面基準で面配置はしっかり構造物に設置するようにして」): a pod lies on the face by its underside and is let down onto a curved skin */if(C.surfaceSeatedPod?.(p)){p.pitch=0;p.roll=0;const q=C.alignStructure(p,hit,'surface');return hit.kind==='section'?q:C.podSurfaceSeat(q,(o,dir)=>editorRayEnv(o,dir,{structOnly:true}));}return C.alignStructure(p,hit,st.surfaceMode);}
  if(hit.kind!=='section'){
   const dot=d.k==='engine'?Math.abs(C.dot(normal,p.dir)):0,ext=d.k==='struct'?(Math.abs(normal[0])*p.s[0]+Math.abs(normal[1])*p.s[2]+Math.abs(normal[2])*p.s[1])/2:d.k==='sensor'?Math.hypot(...normal.map((v,i)=>v*p.skinSize[i]/2)):dot*p.nozzleLength/2+Math.sqrt(Math.max(0,1-dot*dot))*p.d/2;
   const mode=C.partPlacementMode(p),offset=d.k==='struct'?ext*.6:mode==='inside'?-(ext+1):mode==='outside'?ext*.92:-ext*.4;
