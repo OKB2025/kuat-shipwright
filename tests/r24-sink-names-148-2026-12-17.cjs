@@ -74,3 +74,20 @@ test('a Mon Calamari pod placed on the Dreadnought passes placement with no fail
  assert.equal(st.failed.map(x=>x.code).join(','),'');
  assert.equal(st.pending.length,0);
 });
+
+test('each opening of an R24 launcher holds a missile laid along the hatch\'s launch axis, inside the model (user「ミサイルの内装のミサイルも傾けて配置して」)',()=>{
+ // 2026-12-18 #148: the sheet has no missile pieces, so the launchers showed none inside; the user chose 「R24 発射装置の中に描き足す」.
+ for(const k of ['mslEdge57','mslBelly58']){
+  const s=C.newShip({L:100,W:70,H:20,assembly:true},'t');s.parts=[];s.fits=[];s.nextId=1;C.placePart(s,'struct',[50,0,0],[100,70,10],{form:'box'},false);
+  const f=C.placeFit(s,k,[50,5,0],[0,1,0],0,false).fit,L=C.missileLauncherSpec(f),R=C.assetLauncherRounds(f),a=C.REFERENCE_ASSETS[C.FITS[k].asset];
+  assert.equal(R.length,a.launchPointsM.length,k+': one missile an opening');
+  for(const q of R){const d=C.sub(q.tip,q.base),n=C.len(d);
+   assert.ok(n>2*q.radius,k+': longer than it is wide');
+   assert.ok(C.dot(C.mul(d,1/n),L.axis)>.999,k+': along the launch axis, tilted with the hatch');
+   assert.ok(Math.abs(C.norm(L.axis)[1])<.999,k+': the axis itself is tilted');}
+  // Inside the model: both ends lie within the box of the model's corners (the launcher stands upright here).
+  const toV=p=>p.map((n,i)=>(n-a.c[i])/a.size[i]),[lo,hi]=a.bounds,W=[0,1,2,3,4,5,6,7].map(i=>C.referenceFitPoint(f,toV([i&1?hi[0]:lo[0],i&2?hi[1]:lo[1],i&4?hi[2]:lo[2]])));
+  const box=[0,1,2].map(i=>[Math.min(...W.map(p=>p[i]))-1e-6,Math.max(...W.map(p=>p[i]))+1e-6]);
+  for(const q of R)for(const p of [q.tip,q.base])assert.ok(p.every((v,i)=>v>=box[i][0]&&v<=box[i][1]),k+': the missile stays inside the launcher');
+ }
+});
