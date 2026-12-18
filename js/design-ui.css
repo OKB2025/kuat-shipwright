@@ -328,6 +328,24 @@ html #trialHud:not(.spectate) .th-hitcam{left:50%;right:auto;transform:translate
  #trialHud .th-left .th-rudderbar .th-rudder{min-width:72px}
 }
 /* 2026-12-05 parts consolidation phase C: the zone list leaves the 3D view in sight (the partitions are dragged there) */
-body.designer-ui #dock[data-design-layout="zones"]{max-height:min(42cqh,var(--design-sheet-height))}
-body.designer-ui #dock[data-design-layout="zones"] .panel{display:block}
-@container ks (min-width:900px){body.designer-ui #dock[data-design-layout="zones"]{right:auto;width:min(430px,40cqw);max-height:calc(100cqh - 170px)}}
+/* 2026-12-17 #144 (user「区画割のウィンドウは下ではなく左に」, answer「左に縦長・幅 30%」): a tall window on the left, about 30% of the width,
+   instead of the bottom sheet; the decks and the planned load have windows of their own, full screen (user「甲板メニューは完全に全面で」). */
+body.designer-ui #dock[data-design-layout="zones"]{top:58px;bottom:calc(80px + var(--sa-bottom));left:max(8px,var(--sa-left));right:auto;width:clamp(260px,30cqw,520px);max-width:calc(100% - 16px - var(--sa-left) - var(--sa-right));height:auto;max-height:none;border-radius:9px;box-shadow:0 6px 24px #0007}
+body.designer-ui #dock[data-design-layout="zones"] .panel{display:block;flex:1 1 auto;min-height:0;overflow:auto}
+@container ks (orientation:landscape) and (max-height:640px){body.designer-ui #dock[data-design-layout="zones"]{top:44px;bottom:calc(48px + var(--sa-bottom))}}
+@container ks (max-width:600px){body.designer-ui #dock[data-design-layout="zones"]{width:min(300px,calc(100cqw - 24px));top:54px}}
+body.designer-ui #dock:is([data-design-layout="decks"],[data-design-layout="planned"]){position:fixed;z-index:58;inset:max(6px,var(--sa-top)) max(6px,var(--sa-right)) max(6px,var(--sa-bottom)) max(6px,var(--sa-left));width:auto;height:auto;max-width:none;max-height:none;border-radius:10px}
+body.designer-ui #dock:is([data-design-layout="decks"],[data-design-layout="planned"]) .panel{display:block;flex:1 1 auto;min-height:0;overflow:auto;padding:10px 14px}
+body.designer-ui #dock[data-design-layout="planned"] .planned-row input[type="number"]{width:5.5em}
+body.designer-ui #dock[data-design-layout="planned"] .planned-row input[type="text"]{min-width:10em}
+.planned-load .ilist>li.planned-row{display:block}
+.planned-load .planned-row>p,.planned-load .planned-heavy>li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:4px 0}
+.planned-load .planned-row label,.planned-load .planned-spec label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.planned-load .planned-heavy>li{display:flex;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:6px 0}
+.planned-load .planned-heavy>li>br{display:none}
+.planned-load .planned-spec{flex-basis:100%}
+body.designer-ui #dock[data-design-layout="planned"] .planned-load{max-width:1100px}
+body.designer-ui #dock[data-design-layout="planned"] .planned-load>.note{max-width:none}
+/* 2026-12-17 #144 the deck drawings fit the decks window at any width */
+.deck-side,.deck-plan{display:block;width:100%;max-width:100%;height:auto}
+body.designer-ui #dock[data-design-layout="decks"] .pgroup{max-width:1100px}
