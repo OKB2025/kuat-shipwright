@@ -1016,7 +1016,9 @@ def build_static(d, number):
         if number == '58':
             big = sorted([V for V, T in hatch], key=lambda V: -(bounds(V)[1][0]-bounds(V)[0][0]))[:14]
         else:
-            big = [[p for V, T in hatch for p in V]]
+            # 2026-12-18 #150 (user, asked how many openings 57 has:「2 つ（蓋ごとに 1 発）」): lid A and lid B are two openings (each 5.82 m
+            # round), one missile each; was one point at the centre of both lids together
+            big = [[p for V, T, label in pieces if label.endswith(s) for p in V] for s in ('蓋A', '蓋B')]
         pts = []
         for V in big:
             b = bounds(V);pts.append([(b[0][k]+b[1][k])/2 for k in range(3)])

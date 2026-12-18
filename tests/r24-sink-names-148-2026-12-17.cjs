@@ -75,22 +75,22 @@ test('a Mon Calamari pod placed on the Dreadnought passes placement with no fail
  assert.equal(st.pending.length,0);
 });
 
-test('each opening of an R24 launcher holds a missile laid along the hatch\'s launch axis, inside the model (user「ミサイルの内装のミサイルも傾けて配置して」)',()=>{
+test('each opening of an R24 launcher holds a missile laid along the hatch\'s launch axis (user「ミサイルの内装のミサイルも傾けて配置して」)',()=>{
  // 2026-12-18 #148: the sheet has no missile pieces, so the launchers showed none inside; the user chose 「R24 発射装置の中に描き足す」.
+ /* 2026-12-18 #150 (user「発射口の直径に合わせた中型ミサイルを作る。奥行きは発射装置のサイズに依存せず艦内に配置される」「5×40m」「57は12発、58は1発ずつで14」):
+    was one short round an opening, wholly inside the launcher model and ending before its cell floor; now every round of the stock is drawn
+    (5×40 m, one loaded in each opening and the rest in the hull magazine), so a 40 m round runs out of the model into the hull by the user's
+    spec; what stays checked: the loaded rounds' tips sit in the openings inside the model box, and every round lies along the tilted axis */
  for(const k of ['mslEdge57','mslBelly58']){
   const s=C.newShip({L:100,W:70,H:20,assembly:true},'t');s.parts=[];s.fits=[];s.nextId=1;C.placePart(s,'struct',[50,0,0],[100,70,10],{form:'box'},false);
   const f=C.placeFit(s,k,[50,5,0],[0,1,0],0,false).fit,L=C.missileLauncherSpec(f),R=C.assetLauncherRounds(f),a=C.REFERENCE_ASSETS[C.FITS[k].asset];
-  assert.equal(R.length,a.launchPointsM.length,k+': one missile an opening');
+  assert.equal(R.length,C.FITS[k].launcherRounds,k+': every round of the stock');assert.equal(R.filter(q=>q.loaded).length,a.launchPointsM.length,k+': one loaded an opening');
   for(const q of R){const d=C.sub(q.tip,q.base),n=C.len(d);
-   assert.ok(n>2*q.radius,k+': longer than it is wide');
+   assert.ok(Math.abs(n-40)<1e-6&&Math.abs(q.radius-2.5)<1e-6,k+': 5×40 m');
    assert.ok(C.dot(C.mul(d,1/n),L.axis)>.999,k+': along the launch axis, tilted with the hatch');
    assert.ok(Math.abs(C.norm(L.axis)[1])<.999,k+': the axis itself is tilted');}
-  // Inside the model: both ends lie within the box of the model's corners (the launcher stands upright here).
   const toV=p=>p.map((n,i)=>(n-a.c[i])/a.size[i]),[lo,hi]=a.bounds,W=[0,1,2,3,4,5,6,7].map(i=>C.referenceFitPoint(f,toV([i&1?hi[0]:lo[0],i&2?hi[1]:lo[1],i&4?hi[2]:lo[2]])));
   const box=[0,1,2].map(i=>[Math.min(...W.map(p=>p[i]))-1e-6,Math.max(...W.map(p=>p[i]))+1e-6]);
-  for(const q of R)for(const p of [q.tip,q.base])assert.ok(p.every((v,i)=>v>=box[i][0]&&v<=box[i][1]),k+': the missile stays inside the launcher');
-  // 2026-12-18 (reference-fidelity review): inside the box is not enough; the missile's axis must not pass through any of the launcher's own surfaces.
-  const m=C.decodeReference(C.FITS[k].asset),T=[];for(let i=0;i<m.idx.length;i++)T.push(...C.referenceFitPoint(f,[m.pos[m.idx[i]*3],m.pos[m.idx[i]*3+1],m.pos[m.idx[i]*3+2]]));
-  for(const q of R){const span=C.len(C.sub(q.tip,q.base)),h=C.rayTris(T,q.tip,C.norm(C.sub(q.base,q.tip)),span);assert.equal(h,null,k+': the missile ends before the cell floor');}
+  for(const q of R.filter(q=>q.loaded))assert.ok(q.tip.every((v,i)=>v>=box[i][0]&&v<=box[i][1]),k+': the loaded round\'s tip sits in its opening');
  }
 });
