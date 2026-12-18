@@ -762,8 +762,10 @@ function meshFits(ship, filter, ranges, only, paintSource=false) {
       if(f.float)return;
       const d=C.fitSpec(f),ph=fitPedestalHeight(f);
       /* v27 a wall- or axis-mounted turret shows its manual support too (user report 2026-11-17) */if(!d.casemate&&ph>0.3&&C.fitHasPedestal(f)&&!FIT_SKIP_PED?.has(f.id))pedestal(g,frameM(f),C.fitOrigin(f),ph,d.r*.72*(f.pedSize||1),f.pedShape,FC.ped,d.r*.8);
+      /* 2026-12-18 #148 (editor-fit-picking-performance): the launcher's missiles are not its body: they are drawn before it and whatever
+         FIT_SKIP_BODY says, so picking (support mesh with the body skipped, then the body) sees the same triangles in the same order */
+      if(C.FITS[f.k].assetLauncher)assetLauncherRoundsMesh(g,f);
       if(plainFitAsset(f)&&!familyReferenceAsset(f)&&!FIT_SKIP_BODY?.has(f.id))appendPlainFit(g,f);
-      if(C.FITS[f.k].assetLauncher&&!FIT_SKIP_BODY?.has(f.id))assetLauncherRoundsMesh(g,f);
       return;
     }
     // Command pods are the bridge drum mesh, drawn with the model fittings.
