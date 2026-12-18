@@ -911,8 +911,12 @@ def build_one(d, number, old):
         bh = convex_hull([p for V, T, _ in fixed for p in V])
         if bh:
             ax = 0 if number in WALL_BACK else 1  # the mount plane: x = 0 for a gun on its back (the wall), else y = 0
-            HV = bh['verticesM'];below = [v for v in HV if v[ax] <= 0]
-            cut = [[a[k]+(b[k]-a[k])*(-a[ax]/(b[ax]-a[ax])) if k != ax else 0.0 for k in range(3)] for a in HV if a[ax] < 0 for b in HV if b[ax] > 0]
+            # Clipped at the moving part's foot, not at the mount plane: where the mount plane is raised (a sunk gun), the band between
+            # the foot and the plane is in the gunhouse hull already and is not counted twice (physics review 2026-12-18: the 2880 TT
+            # triple's base hull grew 26,814 -> 124,928 m³ when clipped at the raised plane).
+            foot = min([p[ax] for V, T, _ in trav+elev for p in V], default=0.0);clip = min(0.0, foot)
+            HV = bh['verticesM'];below = [v for v in HV if v[ax] <= clip]
+            cut = [[a[k]+(b[k]-a[k])*((clip-a[ax])/(b[ax]-a[ax])) if k != ax else clip for k in range(3)] for a in HV if a[ax] < clip for b in HV if b[ax] > clip]
             base_hull = convex_hull(below+cut)
     convexes = ([{'label': 'R24 gunhouse hull', **hull}] if hull else [])+([{'label': 'R24 round base (inside the hull)', **base_hull}] if base_hull else [])
     asset = {k: old[k] for k in KEEP_KEYS if k in old}
@@ -938,6 +942,10 @@ def build_one(d, number, old):
                   # union (physics and reference-fidelity reviews 2026-12-17, second round): pieces overlap (a barrel sleeve in its housing), and
                   # the sum of the pieces' volumes counted the overlap twice (09: 1,551 m³ summed, 861 m³ the union).
                   'meshVolumeM3': round(union_volume(fixed+trav+elev), 3)})
+    if number in WALL_BACK:
+        # The gun turns about the wall's up through its elevation axle, not about the wall plane (reference-fidelity review 2026-12-18):
+        # the turning cradle stays in its fixed housing.
+        asset['traversePivot'] = [pivot[0], 0.0, pivot[2]]
     if shell and not trav:
         slo, shi = bounds([frame(p) for V in shell for p in V])
         asset['sphereCenterM'] = [(slo[k]+shi[k])/2 for k in range(3)];asset['sphereRadiusM'] = max(shi[k]-slo[k] for k in range(3))/2

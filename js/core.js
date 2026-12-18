@@ -7532,7 +7532,7 @@ function surfaceSeatedPod(p){return isStructuralPart(p)&&p.form==='reference'&&/
 function podSurfaceSeat(q,ray){
  if(!surfaceSeatedPod(q)||!Array.isArray(q.c)||!Array.isArray(q.s)||typeof ray!=='function')return q;
  const fr=structFrame(q),[l,w,h]=q.s,down=mul(fr.up,-1);let gap=0;
- for(const x of [-1,0,1])for(const z of [-1,0,1]){const foot=add(q.c,add(mul(fr.up,-h/2),add(mul(fr.fw,x*l*.475),mul(fr.rt,z*w*.475)))),o=add(foot,mul(fr.up,h/2)),hit=ray(o,down);
+ for(const x of [-1,0,1])for(const z of [-1,0,1]){const foot=add(q.c,add(mul(fr.up,-h/2),add(mul(fr.fw,x*l*.475),mul(fr.rt,z*w*.475)))),o=add(foot,mul(fr.up,h/2)),hit=ray(o,down,h)/* bounded: no gap over half the height counts (regression review 2026-12-18: 9 unbounded rays cost ~190 ms a preview frame on the Dreadnought) */;
   if(!hit?.p)continue;const t=dot(sub(hit.p,o),down)-h/2;if(t>gap&&t<=h/2)gap=t;}
  return gap>1e-6?{...q,c:add(q.c,mul(down,gap))}:q;
 }
@@ -8985,7 +8985,7 @@ for(const [key,asset,name,short,barrels,boltTT,cycle,mass,crew,cost,aa,desc] of 
 const VENATOR_SIDE_WEAPON_KEYS=Object.freeze(['venSide70']);
 {
  const key='venSide70',a=REFERENCE_ASSETS.ven_side70_native;
- FITS[key]={...FITS.refVen,key,asset:'ven_side70_native',name:'70TT×2 舷側',short:'70TT×2 舷側',barrels:2,boltTT:70,tt:140,ion:0,cycle:1,power:140*TT,fm:a.size[0],hm:a.size[1],wm:a.size[2],r:Math.max(a.size[0],a.size[2])/2,mass:6000,crew:18,cost:500000,aa:.25,pointDefense:false,dualPurpose:false,wallOnly:true,broadsideOnly:true,housingFixed:true,casemate:false,fixed:false,fixedPerBarrelEnergy:true,energyBasis:'per-barrel-shot',nativeCalibration:'venator-source-side70',catalogHidden:false,exposedSurfaceTurret:true,source:null,evidence:'口径・門数はユーザー指定。形状は既存のヴェネター舷側砲モデル',rateEvidence:'連射間隔・旋回限界・対空値・質量・乗員・費用はゲーム用仮定',desc:'旧ヴェネター舷側砲の完全な砲室・円形砲基部・砲身2門を使用する。1発・1砲身70 TT、一斉射140 TT。舷側の固定砲室を残して砲身が左右±65度・上下±20度に動く。左右の舷側面に配置できる。'};
+ FITS[key]={...FITS.refVen,key,asset:'ven_side70_native',name:'70TT×2 舷側',short:'70TT×2 舷側',barrels:2,boltTT:70,tt:140,ion:0,cycle:1,power:140*TT,fm:a.size[0],hm:a.size[1],wm:a.size[2],r:Math.max(a.size[1],a.size[2])/2/* 2026-12-18 #148 (physics review): a wall gun's radius is across its wall face, not its depth out of the wall; the model now stands on its back (x is the depth), was max(size[0],size[2])/2 */,mass:6000,crew:18,cost:500000,aa:.25,pointDefense:false,dualPurpose:false,wallOnly:true,broadsideOnly:true,housingFixed:true,casemate:false,fixed:false,fixedPerBarrelEnergy:true,energyBasis:'per-barrel-shot',nativeCalibration:'venator-source-side70',catalogHidden:false,exposedSurfaceTurret:true,source:null,evidence:'口径・門数はユーザー指定。形状は既存のヴェネター舷側砲モデル',rateEvidence:'連射間隔・旋回限界・対空値・質量・乗員・費用はゲーム用仮定',desc:'旧ヴェネター舷側砲の完全な砲室・円形砲基部・砲身2門を使用する。1発・1砲身70 TT、一斉射140 TT。舷側の固定砲室を残して砲身が左右±65度・上下±20度に動く。左右の舷側面に配置できる。'};
 }
 
 // 2026-12-17 (user「装備の実装を先に行って、JSONに入ってる装備は全て実装して」): the R24 sheets that had no game gun are new guns of
@@ -9057,7 +9057,7 @@ function initializeWeaponSizing(){
   const sourceVolume=volume(sourceSize),anchorBlend=clamp((d.barrels-2)/6,0,1),calibration=d.nativeCalibration||(d.key==='quad500'?'user-supplied-arquitens-stl':null),targetVolume=calibration?sourceVolume:volleyTT*lerp(densityA,densityB,anchorBlend),factor=(calibration||['refVen','oct40'].includes(d.key))?1:Math.cbrt(targetVolume/sourceVolume);
   d.weaponSizing=Object.freeze({factor,sourceSize:Object.freeze(sourceSize.slice()),sourceVolume,targetVolume,barrels:d.barrels,volleyTT,anchorBlend,...(calibration?{calibration}:{})});
   d.fm=sourceSize[0]*factor;d.hm=sourceSize[1]*factor;d.wm=sourceSize[2]*factor;
-  d.r=(d.asset?Math.max(sourceSize[d.casemate?1:0],sourceSize[2])/2:sweep??d.r)*factor;
+  d.r=(d.asset?Math.max(sourceSize[d.casemate||d.asset==='ven_side70_native'?1:0],sourceSize[2])/2:sweep??d.r)*factor/* 2026-12-18 #148 (physics review; user「接地面になる背面に円形を置いて」): the sheet-29 model now stands on its back with x out of the wall, so its radius is across the wall face (y,z) as for a casemate; was max(size[0],size[2])/2 */;
  }
 }
 initializeWeaponSizing();
@@ -19698,6 +19698,10 @@ function placementValidateSolid(part){
  // structure, and the load of its saved state, failed with geometry-complex, and it was shown not grounded while it overlapped the hull.
  const conforming=placementConformingSolid(T);
  if(!conforming.ok&&conforming.code==='geometry-complex'&&part.k==='struct'&&part.form==='hull')return {ok:true,unverifiedFaces:true};
+ // 2026-12-18 #148 (user: the Dreadnought's 性能表 showed 「計算失敗」): a Mon Calamari pod is the R24 sheet's non-round fixed plates as they
+ // are drawn, separate pieces that touch and overlap, never one closed solid; every pod placed failed here with geometry-open and the
+ // design's figures were shown as failed. Its shape is the sheet's, not a user-shaped solid: it is taken unverified, as a hull section is.
+ if(!conforming.ok&&(conforming.code==='geometry-open'||conforming.code==='geometry-complex')&&surfaceSeatedPod(part))return {ok:true,unverifiedFaces:true};
  return conforming;
 }
 function placementLocalNormal(p,n){return localStruct({...p,c:[0,0,0]},n);}

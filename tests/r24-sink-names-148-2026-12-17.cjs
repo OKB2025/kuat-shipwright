@@ -36,7 +36,8 @@ test('a Mon Calamari pod is laid on any face by its underside and let down onto 
  const side=C.alignStructure({...pod,c:[0,0,100]},{p:[0,0,100],n:[0,0,1],kind:'part'},'surface');
  assert.deepEqual(side.surfaceNormal,[0,0,1]);assert.ok(Math.abs(side.c[2]-(100+h/2))<1e-6);
  // A skin that falls away from the tapped point (a sphere of radius R about [0,-R,0]): the pod goes down until its farthest
- // underside point reaches the skin, at most half its height.
+ // underside point reaches the skin. A corner whose gap is over half the pod's height (an edge it overhangs) is left out, not
+ // clamped, so the pod never sinks more than half its height.
  const R=400,ray=(o,d)=>{const q=[o[0],o[1]+R,o[2]],b=q[0]*d[0]+q[1]*d[1]+q[2]*d[2],c=q[0]**2+q[1]**2+q[2]**2-R*R,disc=b*b-c;if(disc<0)return null;const t=-b-Math.sqrt(disc);return t<0?null:{p:[o[0]+d[0]*t,o[1]+d[1]*t,o[2]+d[2]*t]};};
  const top=C.alignStructure({...pod,c:[0,0,0]},{p:[0,0,0],n:[0,1,0],kind:'part'},'surface'),seated=C.podSurfaceSeat(top,ray);
  const [l,w]=pod.s,x=l*.475,z=w*.475,drop=R-Math.sqrt(R*R-x*x-z*z);
@@ -57,4 +58,19 @@ test('the 70 TT side twin (sheet 29) has its round base on its back against the 
  assert.ok(span(house.verticesM,0)[0]>=-1e-6,'the gunhouse stands out of the wall, not in it');
  for(const m of a.muzzlePoints)assert.ok(m[0]>20&&Math.abs(m[1])<.5,'the muzzles straight out along +x');
  assert.deepEqual([...a.barrelAxis],[1,0,0]);assert.deepEqual([...a.elevationAxis],[0,0,1]);
+});
+
+test('a Mon Calamari pod placed on the Dreadnought passes placement with no failed stage (user: 性能表 showed 「計算失敗」)',()=>{
+ // 2026-12-18 #148: before, every pod failed placementValidateSolid with 'geometry-open' (the sheet's fixed plates are not one
+ // closed solid), so the 性能表 header read 「計算失敗」 as soon as a pod was placed. A pod is now taken unverified, as a hull section is.
+ const D=require('./helpers/user-dreadnought.cjs'),s=D.ship(C),ray=(o,d,maxT)=>C.rayEnv(s,o,d,{structOnly:true,maxT}),H=ray([s.hull.L*.55,5000,0],[0,-1,0]);
+ assert.ok(H&&H.part,'the probe ray meets the Dreadnought');
+ const hit={p:H.p,n:H.n,kind:'part',part:H.part,parentStructureId:H.part.id};
+ const pv={id:s.nextId,...C.equipmentOptions('monCalPod55A'),c:H.p.slice(),yaw:0,pitch:0,roll:0},q=C.podSurfaceSeat(C.alignStructure(pv,hit,'surface'),ray);q.id=s.nextId;
+ const r=C.preparePlacementDraft(s,q,{part:q,partId:q.id,placementModelVersion:C.PLACEMENT_MODEL_VERSION,mode:'direct',parentStructureId:H.part.id,hostId:H.part.id,hit});
+ assert.ok(r.ok,r.code);
+ s.parts.push(r.part);s.nextId++;s._cache=null;C.refreshPlacementGeometry(s);
+ const st=C.placementDraftStatus(s);
+ assert.equal(st.failed.map(x=>x.code).join(','),'');
+ assert.equal(st.pending.length,0);
 });

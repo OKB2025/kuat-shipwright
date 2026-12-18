@@ -3124,6 +3124,9 @@ function designStructureCutPreview(p,hit,mode,contactSide){
  else if(mode==='vertical'){const axis=C.norm([n[0],0,n[2]]),side=['fore','aft','port','stbd'].includes(contactSide)?contactSide:'port',local={fore:[1,0,0],aft:[-1,0,0],port:[0,0,-1],stbd:[0,0,1]}[side];p.yaw=(Math.atan2(-axis[2],-axis[0])-Math.atan2(local[2],local[0]))*180/Math.PI;const depth=p.s[side==='fore'||side==='aft'?0:1];for(let i=0;i<3;i++)c[i]+=axis[i]*depth*.3;}
  p.c=c;return p;
 }
+// 2026-12-18 #148 (regression review): a pod is let down onto the structure it was laid on. Its corner rays go to that structure only
+// (and the hull when it was tapped), bounded by the pod's height: every part of the ship took ~190 ms a preview frame on the Dreadnought.
+function podSeatRay(hit,self){const host=hit.part&&hit.part!==self&&C.isShapePart(hit.part)?hit.part:null;return (o,dir,maxT)=>{if(host){const h=C.rayPart(o,dir,host);return h&&(maxT==null||h.t<maxT)?h:null;}return editorRayEnv(o,dir,{structOnly:true,maxT,...(self?{skipSet:new Set([self])}:{})});};}
 function partPreview(hit){if(st.part==='struct'&&isSponsonPlacement())return C.sponsonPreview(hit,st.sponsonSize);let p=unalignedPartPreview(hit);const tpl=activeTemplate('parts',p.k);if(tpl){const own=Object.fromEntries(Object.entries(p).filter(([,v])=>v!==undefined));p=Object.assign(JSON.parse(JSON.stringify(tpl.data)),own,{id:-1});delete p.capsuleFromRoom;}if(!tpl&&p.k==='cockpit'&&C.setCanopyShape)C.setCanopyShape(p,st.canopyGeometry||C.canopyShape(p));if(p.canopy&&C.canopyMountPosition&&hit.kind!=='section'){p.surfaceNormal=hit.n.slice();p.c=C.canopyMountPosition(p,hit.p,hit.n);}if(p.k==='struct'&&p.form==='hull'&&!p.hullProfile){const h={...JSON.parse(C.publicJSON(ship.hull)),L:p.s[0],W:p.s[1],H:p.s[2],assembly:false,bowFree:true};h.stations=[C.profileAt(h,0),C.profileAt(h,1)];p.hullProfile=h;p.hullData={cuts:[],trenches:[],solidCuts:[],subs:[],hatches:[]};p.label='船体構造物';}p.c=C.alignedPosition(ship,p.c,st.alignment);if(typeof designPlacementActive==='function'&&designPlacementActive()&&designCapability(p).space==='interior'&&designUI.interiorDepth)p.c=C.sub(p.c,C.mul(hit.n,designUI.interiorDepth));if(p._autoEngineOwner)bindPendingEngineOwner(p,hit.p);return p;}
 function unalignedPartPreview(hit) {
   const spec=activeEquipment();if(spec)return equipmentPreview(hit,spec);
@@ -5711,6 +5714,7 @@ function designUIRequest(hit){
   if(hostId==null||(hostId==='hull'?ship.hull.assembly:!C.isShapePart(designParent(hostId))||list==='parts'&&hostId===designUI.replaceId)){designUIRejectTap('内装を収める船体・構造物の面をタップしてください');return;}
  }
  if(existing&&list==='parts'&&cap.kind==='structure'){const pose=partPreview(hit);if(pose?.c)pv.c=pose.c.slice();}
+ /* 2026-12-18 #148 (regression review; user「ポッド系は下面基準で面配置はしっかり構造物に設置するようにして」): a pod moved to another face is laid on it by its underside, as a new one is */if(existing&&list==='parts'&&C.surfaceSeatedPod?.(pv)&&!hit.rootPlane){const q=C.alignStructure({...pv,pitch:0,roll:0},hit,'surface'),r=hit.kind==='section'?q:C.podSurfaceSeat(q,podSeatRay(hit,existing));Object.assign(pv,{c:r.c.slice(),pitch:0,roll:0});if(r.surfaceNormal)pv.surfaceNormal=r.surfaceNormal.slice();else delete pv.surfaceNormal;}
  if(cap.space==='exterior'){
   const tapped=hit.parentStructureId??(hit.part&&C.isStructuralPart(hit.part)?hit.part.id:null),parent=tapped!=null?designParent(tapped):null;
   if(tapped!=null&&(!parent||list==='parts'&&tapped===designUI.replaceId)||tapped==null&&(!hit.rootPlane||!designUIRootEligible(pv))){designUIRejectTap('取付先にする構造物の面をタップしてください');return;}
@@ -7311,7 +7315,7 @@ function chooseEquipment(id){
 function equipmentPreview(hit,d){
  const p={id:-1,...(d.k==='engine'?pendingEngine(d):C.equipmentOptions(d.id))},normal=hit.n||[0,1,0];p.c=hit.p.slice();
  if(d.k==='engine'){p.dir=st.engineDir.slice();p.reactor=st.reactor;}
- if(d.k==='struct'){p.yaw=st.structYaw;p.pitch=st.structPitch||0;p.roll=st.structRoll||0;/* 2026-12-17 (user「ポッド系は下面基準で面配置はしっかり構造物に設置するようにして」): a pod lies on the face by its underside and is let down onto a curved skin */if(C.surfaceSeatedPod?.(p)){p.pitch=0;p.roll=0;const q=C.alignStructure(p,hit,'surface');return hit.kind==='section'?q:C.podSurfaceSeat(q,(o,dir)=>editorRayEnv(o,dir,{structOnly:true}));}return C.alignStructure(p,hit,st.surfaceMode);}
+ if(d.k==='struct'){p.yaw=st.structYaw;p.pitch=st.structPitch||0;p.roll=st.structRoll||0;/* 2026-12-17 (user「ポッド系は下面基準で面配置はしっかり構造物に設置するようにして」): a pod lies on the face by its underside and is let down onto a curved skin */if(C.surfaceSeatedPod?.(p)){p.pitch=0;p.roll=0;const q=C.alignStructure(p,hit,'surface');return hit.kind==='section'?q:C.podSurfaceSeat(q,podSeatRay(hit,null));}return C.alignStructure(p,hit,st.surfaceMode);}
  if(hit.kind!=='section'){
   const dot=d.k==='engine'?Math.abs(C.dot(normal,p.dir)):0,ext=d.k==='struct'?(Math.abs(normal[0])*p.s[0]+Math.abs(normal[1])*p.s[2]+Math.abs(normal[2])*p.s[1])/2:d.k==='sensor'?Math.hypot(...normal.map((v,i)=>v*p.skinSize[i]/2)):dot*p.nozzleLength/2+Math.sqrt(Math.max(0,1-dot*dot))*p.d/2;
   const mode=C.partPlacementMode(p),offset=d.k==='struct'?ext*.6:mode==='inside'?-(ext+1):mode==='outside'?ext*.92:-ext*.4;
