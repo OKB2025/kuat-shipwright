@@ -841,7 +841,7 @@ def build_one(d, number, old):
     fixed, trav, elev = tf(fixed), tf(trav), tf(elev);pivot = frame(pivot_w)
     pod = None
     if number in POD_SHEETS and pod_ids:
-        L = reduce_level(tf(pieces(pod_ids)), POD_BUDGET);pts, idx, codes, pal = [], [], [], Palette()
+        whole = tf(pieces(pod_ids));L = reduce_level(whole, POD_BUDGET);pts, idx, codes, pal = [], [], [], Palette()
         for V, T, label in L:
             fv = len(pts);pts.extend(V);codes.extend([pal.code(label)]*len(V))
             for t in T: idx.extend(fv+v for v in t)
@@ -850,7 +850,11 @@ def build_one(d, number, old):
                'source': 'User-supplied R24 turret sheet KUAT_73_R24.json (2026-12-17), group ' + top['name'] + ', the non-round fixed parts',
                'sourceSha256': SOURCE_SHA256, 'sourceGroup': top['name'], **pk,
                'gunMountM': [-pk['c'][k] for k in range(3)],  # where the gun's mount is, from the pod's centre
-               'collider': norm_collider(pk, pts, idx)}
+               'collider': norm_collider(pk, pts, idx),
+               # 2026-12-18 #149: the volume of the union of the pod's pieces (they overlap; the mesh's signed volume counts the overlaps twice),
+               # in the unit box of the asset's size, so Core gives a pod part this times its three sizes (referenceUnionVolume). Measured on the
+               # whole closed pieces, before cull_hidden opens the faces hidden inside other pieces (an opened piece drops out of the ray count).
+               'unionVolume': round(union_volume(whole)/(pk['size'][0]*pk['size'][1]*pk['size'][2]), 6)}
     count = R24_BARRELS.get(number, old['barrels']);pieces_e = [(V, T) for V, T, _ in elev]
     # A fixed sheet is one level whose long housings are also elongated: its barrels are the slender tubes (at most FIXED_BARREL_WMAX across).
     clusters = find_barrels(pieces_e, count, FIXED_BARREL_WMAX if number in FIXED_SHEETS else None)
