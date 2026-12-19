@@ -2350,7 +2350,7 @@ function onEngineStats(msg) {
   eng.error=null;prevS = S; S = msg.stats;if(ship&&typeof S?.isCraft==='boolean')ship._statsCraft=S.isCraft;/* 2026-12-17 #135: the saves read the Worker's class (Core v3Serialize) */zoningNotice(prevS,S);if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
   if(st.tab==='hull'&&S?.dims){const dimensions=$('#panel [data-actual-dimensions] dd');if(dimensions)dimensions.textContent=S.dims.map(fLen).join(' × ');}
   {const node=$('#enginePerformance');if(node){const p=selItem()?.k==='engine'?selItem():engineSelectionDrivers()[0]?.it;if(p)node.innerHTML=enginePerformance(p);}}
-  renderStrip(); renderSpecTargets();if(designUI.drawer&&['performance','decks','planned'].includes(designUI.layout))renderPanel(); if (st.tab === 'systems' || (armMode() || st.tab === 'edit' && selSingle()) && st.sel?.list === 'fits' && !dragSnap) renderPanel();
+  renderStrip(); renderSpecTargets();if(designUI.drawer&&['performance','decks','planned','gunsys'].includes(designUI.layout))renderPanel(); if (st.tab === 'systems' || (armMode() || st.tab === 'edit' && selSingle()) && st.sel?.list === 'fits' && !dragSnap) renderPanel();
   /* extra review 2026-12-06: the operations deck's card waits for these figures (contact with the hangar zones) */
   /* regression review 4: only that line is written again — drawing the whole panel again would take the focus from a field being typed in */
   { const line = document.querySelector('#panel [data-thruster-open]'), q = line && ship.parts.find(x => String(x.id) === line.dataset.thrusterOpen); if (q) line.textContent = typeof T==='function'?T(thrusterOpenText(q)):thrusterOpenText(q); }/* 2026-12-09 #81: the selected thruster's open face, as the deck line below */
@@ -5313,7 +5313,7 @@ function designUICancel(message){
  designUI.pending=null;designUI.lastStamp=null;designUI.sequence++;designUI.armed=false;designUI.pickParent=false;designUI.touchPreview=null;hoverLines=null;
  view?.setPlacementDiagnostics?.(ship,null);if(message)toast(message);designUIBar();requestDraw();
 }
-function designUIInspectMode(){return !!ship&&fleet.mode==='design'&&!trial.on&&!designUI.armed&&!designUI.pickParent&&(!designUI.drawer||['list','performance','zones','decks','planned'].includes(designUI.layout));}
+function designUIInspectMode(){return !!ship&&fleet.mode==='design'&&!trial.on&&!designUI.armed&&!designUI.pickParent&&(!designUI.drawer||['list','performance','zones','decks','planned','gunsys'].includes(designUI.layout));}
 function designUISymmetryHTML(editing=false){
  return `<div class="design-symmetry-controls" data-design-symmetry-controls role="group" aria-label="対称配置">${editing?`<button type="button" class="chip" data-design-selection-multi aria-pressed="${st.editTool==='multi'}">複数</button>`:''}<button type="button" class="chip" data-design-symmetry="mirror" aria-pressed="${!!st.mirror}">${st.mirror?'左右対称: ON':'左右対称: OFF'}</button><button type="button" class="chip" data-design-symmetry="vmirror" aria-pressed="${!!st.vmirror}">${st.vmirror?'上下対称: ON':'上下対称: OFF'}</button></div>`;
 }
@@ -5421,7 +5421,7 @@ function designUIOpen(which){
   if(copy){designUI.parentId=null;palettePick(copy.type,copy.key);designUI.category=designCategoryForPick(copy.type,copy.key);st.sel=selRef;carryToPlace();}
   // v24 Otherwise it reopens on what was placed last in this space, not on the default structure.
   else if(typeof designNewRestore==='function')designNewRestore();
- }else if(which==='edit'||which==='list'){st.tab='edit';st.editTool='select';}else if(which==='performance')st.tab='spec';else if(which==='zones'){/* 2026-12-05 phase C: the interior zones, with the 3D view beside the list */selClear();st.tab='systems';st.zone.show=true;st.view='xray';}else if(which==='decks'){selClear();st.tab='systems';}else if(which==='planned'){selClear();st.tab='spec';plannedSavesRefresh();}/* 2026-12-17 #144 (user「甲板メニューは別で分けて」「完全に全面で」「想定搭載も別で分けて」) */
+ }else if(which==='edit'||which==='list'){st.tab='edit';st.editTool='select';}else if(which==='performance')st.tab='spec';else if(which==='zones'){/* 2026-12-05 phase C: the interior zones, with the 3D view beside the list */selClear();st.tab='systems';st.zone.show=true;st.view='xray';}else if(which==='decks'){selClear();st.tab='systems';}else if(which==='planned'){selClear();st.tab='spec';plannedSavesRefresh();}else if(which==='gunsys'){selClear();st.tab='spec';}/* 2026-12-19 #156 システム設計 *//* 2026-12-17 #144 (user「甲板メニューは別で分けて」「完全に全面で」「想定搭載も別で分けて」) */
  renderPanel();syncHud();if(typeof refreshZoneOverlay==='function')refreshZoneOverlay();/* 2026-12-05 the zone lines follow the open menu */requestDraw();
 }
 function designUIClose(keepPlacement=false){
@@ -5437,7 +5437,7 @@ function designUISpace(space){
  designUI.space=space;designUI.mode=null;designUI.category=space==='exterior'?'structure':'support';designUI.info=null;designUI.drawer=false;designUI.details=false;designUI.layout=null;
  selClear();xfReset();itemDrag=null;st.inspect=null;st.selInfo=false;hideInspect();
  st.view=space==='interior'?'xray':'normal';st.tab='edit';syncHud();
- if(open)designUIOpen(['new','list','performance','zones','decks','planned'].includes(layout)?layout:'edit');else designUIPanel();refreshOverlay();requestDraw();
+ if(open)designUIOpen(['new','list','performance','zones','decks','planned','gunsys'].includes(layout)?layout:'edit');else designUIPanel();refreshOverlay();requestDraw();
 }
 function designUICatalog(category=designUI.category){
  return paletteItems().filter(it=>{
@@ -5504,11 +5504,11 @@ function designUIPanel(){
  const active=!!ship&&fleet.mode==='design'&&!trial.on&&!voy.open;
  if(designUI.source!==ship){delete st.newEngineCoreId;delete st.lastEngineCore;designUI.source=ship;designUICancel();designUI.parentId=null;designUI.hostId=null;designUI.mode=null;designUI.continuous=false;designUI.drawer=false;designUI.info=null;designUI.layout=null;}
  const layout=designUI.layout||'new';
- document.body.classList.toggle('designer-ui',active);document.body.classList.toggle('design-sheet-open',false);document.body.classList.toggle('design-new-open',active&&designUI.drawer&&layout==='new');document.body.classList.toggle('design-editor-open',active&&designUI.drawer&&['edit','list','performance','zones','decks','planned'].includes(layout));
+ document.body.classList.toggle('designer-ui',active);document.body.classList.toggle('design-sheet-open',false);document.body.classList.toggle('design-new-open',active&&designUI.drawer&&layout==='new');document.body.classList.toggle('design-editor-open',active&&designUI.drawer&&['edit','list','performance','zones','decks','planned','gunsys'].includes(layout));
  dock.dataset.designLayout=layout;dock.classList.toggle('design-open',active&&designUI.drawer);dock.classList.toggle('design-details',false);dock.classList.toggle('design-editing',active&&layout==='edit');
  const footer=$('[data-design-modal-actions]');if(footer)footer.hidden=!(active&&designUI.drawer&&layout==='new');
  if(!active){designUIEditFooter(false);designUIInfoPanel();return;}
- const title=$('#designDrawerTitle');if(title)title.textContent=layout==='list'?'設置一覧':layout==='zones'?'区画割':layout==='decks'?'甲板':layout==='planned'?'想定搭載':layout==='performance'?'性能':layout==='edit'?'配置済み部品の編集':'新規配置';
+ const title=$('#designDrawerTitle');if(title)title.textContent=layout==='list'?'設置一覧':layout==='zones'?'区画割':layout==='decks'?'甲板':layout==='planned'?'想定搭載':layout==='gunsys'?'システム設計':layout==='performance'?'性能':layout==='edit'?'配置済み部品の編集':'新規配置';
  const close=$('#dock .design-drawer-head [data-design-action="close"]');if(close){const editing=layout==='edit';/* 2c closing the edit window applies the edit; 取消（破棄） is in the footer */close.textContent=T(layout==='new'?'取消':editing?'閉じる（適用）':'閉じる');close.setAttribute('aria-label',T(layout==='new'?'取消':editing?'閉じる（変更を適用）':'パネルを閉じる'));}
  $$('#designMenu [data-design-space]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.designSpace===designUI.space)));
  $$('#designMenu [data-design-open]').forEach(b=>b.setAttribute('aria-pressed',String(designUI.drawer&&b.dataset.designOpen===layout)));
@@ -5578,6 +5578,19 @@ function designUIRemoveType(key,token){
  }
  renderPanel();refreshOverlay();
 }
+// 2026-12-19 #156 (user「システム設計のタブを作り、主砲や副砲を割り当てる(操作するのは主砲)」): which guns are main guns (fed from the charging
+// zones on command) and which are secondary (every other gun, as before). A gun is chosen by kind or one by one; f.gunRole is saved with the design.
+function gunSystemHTML(){
+ const guns=(ship?.fits||[]).filter(f=>C.mainGunEligible?.(f)),kinds=new Map();for(const f of guns){if(!kinds.has(f.k))kinds.set(f.k,[]);kinds.get(f.k).push(f);}
+ const mc=S?.mainCharge||{},W=Number(C.designMainGunInputW?C.designMainGunInputW(ship,S):S?.mainGunW)||0/* the reactor's input, as the battle draws it (physics review D) */,P=Number(S?.power)||0,n=guns.filter(f=>C.isMainGun(f)).length;
+ const wait=!S||!S.mainCharge/* the figures are not computed yet (a design just loaded): not 'none' (2026-12-19 #156) */;const sum=wait?`<dl class="kv"><dt>充電区画</dt><dd>計算待ち</dd><dt>主砲の数</dt><dd>${n} 門</dd></dl>`:`<dl class="kv"><dt>充電区画</dt><dd>${mc.m3>0?`${num(Math.round(mc.m3))} m³（${(mc.rooms||[]).length} 区画）`:'なし'}</dd><dt>蓄電量</dt><dd>${mc.tt>0?`${num(Math.round(mc.tt))} TT（${sci(mc.J)} J${P>0?`、反応炉の出力 ${fmtStoreTime(mc.J/P)} ぶん`:''}）`:'0 TT'}</dd><dt>主砲の数</dt><dd>${n} 門${W>0?`、定格入力 ${fW(W)}`:''}</dd><dt>給電できる時間</dt><dd>${mc.J>0&&W>0?`主砲の定格入力で ${fmtStoreTime(mc.J/W)}`:'—'}</dd></dl>`;
+ const note=`<p class="note">主砲は、戦闘中に「主砲給電」の命令（自動・給電・保留）で充電区画に蓄えた電力を反応炉からの給電に上乗せして撃ちます（上乗せは主砲の定格入力まで）。副砲は主砲にしていない全ての砲で、これまでどおり反応炉から給電します。充電区画は区画割・区画の箱・甲板で「充電区画」を選ぶと作れ、容積 1 m³ あたり ${C.MAIN_FEED?.ttM3??0.05} TT を蓄えます。戦闘中は余った電力で充電します。</p>`;
+ if(!kinds.size)return `<section class="gunsys">${sum}<p class="note">主砲にできる砲（ミサイル・点防御以外の砲）がありません。</p>${note}</section>`;
+ const name=k=>C.FITS[k]?.short||C.FITS[k]?.name||k;
+ const rows=[...kinds].map(([k,fs])=>{const m=fs.filter(f=>C.isMainGun(f)).length,all=m===fs.length,none=m===0;
+  return `<details class="gunsys-kind"${m&&!all?' open':''}><summary style="display:flex;flex-wrap:wrap;gap:.6em;align-items:center"><span>${esc(name(k))}</span><span>${fs.length} 門（主砲 ${m}）</span><span class="seg" role="group" aria-label="${esc(name(k))}"><button type="button" class="btn sm${all?' on':''}" data-gun-role="main" data-gun-kind="${esc(k)}" aria-pressed="${all}">主砲</button><button type="button" class="btn sm${none?' on':''}" data-gun-role="sub" data-gun-kind="${esc(k)}" aria-pressed="${none}">副砲</button></span></summary><ul class="gunsys-list">${fs.map(f=>{const on=C.isMainGun(f);return `<li style="display:flex;gap:.6em;align-items:center"><span>#${f.id}</span><span class="seg" role="group"><button type="button" class="btn sm${on?' on':''}" data-gun-role="main" data-gun-fit="${f.id}" aria-pressed="${on}">主砲</button><button type="button" class="btn sm${on?'':' on'}" data-gun-role="sub" data-gun-fit="${f.id}" aria-pressed="${!on}">副砲</button></span></li>`;}).join('')}</ul></details>`;}).join('');
+ return `<section class="gunsys"><h3>主砲・副砲</h3>${rows}<h3>充電区画と給電</h3>${sum}${note}</section>`;
+}
 function designUIReadPanel(){
  const panel=$('#panel');if(!panel||!ship)return;
  if(designUI.layout==='list'){selSync();panel.innerHTML=designUIBulkRemoveHTML()+editListHTML().replace(/data-edpick=/g,'data-design-list-pick=')+(designUI.space==='interior'?zoneListHTML():'');}
@@ -5585,6 +5598,7 @@ function designUIReadPanel(){
  else if(designUI.layout==='zones')panel.innerHTML=zonesHTML()+habitationHTML();
  else if(designUI.layout==='decks')panel.innerHTML=decksHTML()||'<p class="note">この設計は甲板で区画化していません（区画割で「甲板で区画化する」を選ぶと甲板ができます）。</p>';
  else if(designUI.layout==='planned')panel.innerHTML=plannedLoadHTML();
+ else if(designUI.layout==='gunsys')panel.innerHTML=gunSystemHTML();
 }
 function designUIContextOpen(context){
  if(context==='back'){designUI.resetScroll=true;designUI.context=null;st.tab='edit';renderPanel();return;}
@@ -5901,7 +5915,7 @@ function bindDesignUI(){
  viewport.insertAdjacentHTML('beforeend','<aside id="designInfoWindow" data-design-info class="design-info" hidden aria-label="部品情報"></aside><aside class="design-readouts" id="designReadouts" aria-label="艦艇の諸元と点検"><dl class="design-metrics" id="designMetrics" aria-label="艦艇の主要諸元"></dl><section id="designInspection" class="design-inspection"></section></aside><div class="design-placement-bar" id="designPlacementBar" hidden></div>');
  const inspection=$('#inspBar');if(inspection)$('#designInspection').append(inspection);
  $('#designMetrics')?.addEventListener('click',e=>{if(e.target.closest?.('[data-dmtoggle]'))toggleDesignMetrics();});
- document.querySelector('.main').insertAdjacentHTML('beforeend','<nav class="design-menu" id="designMenu" aria-label="艦艇設計"><div class="seg" role="group" aria-label="配置する空間"><button type="button" data-design-space="exterior" aria-pressed="true">外装</button><button type="button" data-design-space="interior" aria-pressed="false">内装</button></div><button type="button" class="btn" data-design-open="new">新規配置</button><button type="button" class="btn ghost" data-design-open="list">設置一覧</button><button type="button" class="btn ghost" data-design-open="zones">区画割</button><button type="button" class="btn ghost" data-design-open="decks">甲板</button><button type="button" class="btn ghost" data-design-open="planned">想定搭載</button><button type="button" class="btn ghost" data-design-open="performance">性能</button></nav>');
+ document.querySelector('.main').insertAdjacentHTML('beforeend','<nav class="design-menu" id="designMenu" aria-label="艦艇設計"><div class="seg" role="group" aria-label="配置する空間"><button type="button" data-design-space="exterior" aria-pressed="true">外装</button><button type="button" data-design-space="interior" aria-pressed="false">内装</button></div><button type="button" class="btn" data-design-open="new">新規配置</button><button type="button" class="btn ghost" data-design-open="list">設置一覧</button><button type="button" class="btn ghost" data-design-open="zones">区画割</button><button type="button" class="btn ghost" data-design-open="decks">甲板</button><button type="button" class="btn ghost" data-design-open="planned">想定搭載</button><button type="button" class="btn ghost" data-design-open="gunsys">システム設計</button><button type="button" class="btn ghost" data-design-open="performance">性能</button></nav>');
  dock.insertAdjacentHTML('beforeend','<div class="design-edit-footer" id="designEditFooter" data-design-edit-footer hidden></div>');
  dock.insertAdjacentHTML('afterbegin','<div class="design-drawer-head"><strong id="designDrawerTitle">新規配置</strong><button type="button" class="btn sm ghost" data-design-action="close" aria-label="取消">取消</button><div class="design-modal-actions" data-design-modal-actions hidden><button type="button" class="btn primary" data-design-action="arm">設置</button></div></div>');
  document.addEventListener('click',e=>{
@@ -7040,7 +7054,7 @@ function editRedirect(){
 }
 // v27 The 搭載 and 地上部隊 tabs are gone: their figures are in 性能 (a tab only on narrow screens).
 const legacyTab = t => t === 'surface' ? 'edit' : t === 'launch' || t === 'ground' ? (isWide() ? 'mod' : 'spec') : t;
-function renderPanel(){const scroll=!nativeRender?designUICaptureScroll():null;if(!nativeRender&&designUI.drawer&&['list','performance','zones','decks','planned'].includes(designUI.layout)){designUIReadPanel();designUIPanel();designUIRestoreScroll(scroll);return;}if(!nativeRender&&typeof designUIEditSync==='function')designUIEditSync();const r=renderPanelContent();if(!nativeRender){designUIPanel();designUIRestoreScroll(scroll);}return r;}
+function renderPanel(){const scroll=!nativeRender?designUICaptureScroll():null;if(!nativeRender&&designUI.drawer&&['list','performance','zones','decks','planned','gunsys'].includes(designUI.layout)){designUIReadPanel();designUIPanel();designUIRestoreScroll(scroll);return;}if(!nativeRender&&typeof designUIEditSync==='function')designUIEditSync();const r=renderPanelContent();if(!nativeRender){designUIPanel();designUIRestoreScroll(scroll);}return r;}
 function renderPanelContent(){if(st.tab==='hull'&&!nativeRender)selectInitialHull();st.tab=legacyTab(st.tab);if(!nativeRender&&fleet.mode==='design'&&ship){editRedirect();selSync();if(st.tab==='edit'){editRenderPanel();renderInspBar();return;}}craftPaletteGuard();if(st.tab==='bridge')st.cmdSub=st.bridgeMode==='windows'?'windows':'body';else if(st.tab==='mod'&&st.group==='command')st.cmdSub='rooms';
   if(fleet.mode!=='design'){fleetRender();return;}
   refreshSolidCutterOverlay();
@@ -9044,18 +9058,21 @@ function trialPowerStep(dt,want){
  const gov=C.heatGovernor(me);me.heatGov=gov;me._runBinding=me.maneuver>=C.clamp(gov.engine,0,1)-1e-3/* 2026-12-11 #100 b (physics review): as Core's fleet step */;
  const demand={throttle:me.maneuver*gov.engine,motionScale:C.motionScaleOf(me)/* 2026-12-08 stowed: the physical scale, the throttle as it is (Core's fleet step) */,coolingThrottle:me.maneuver/* 2026-12-11 #100 b: cooling for the throttle ordered, as Core's fleet step */,deferHeat:true,shields:Math.max(0,g.Ds*s.shield*lim('shield')),shieldGovernor:gov.shield,weaponFireW:Math.max(0,want||0)*input*gov.weapon,weapons:Math.max(0,Math.min((want>0&&me.p?.surface?.mounts?.some(m=>m.heat)?Math.max(g.Dw,g.P||0):g.Dw)*s.weapon/* 2026-11-29 stage 1b: the guns firing may take the whole plant */,(Math.max(0,want||0)+Math.max(0,en.cap-en.E)*TT_J/Math.max(dt,1e-3))*input)*lim('weapon')*gov.weapon)};
  const solved=C.allocateShipPower(me,s,demand,dt,mode),got=solved.got,P=solved.P||0;/* regression review 2026-11-19: the ship being flown does not go through C.fleetPowerStep, so an ion round's cut and its heat never reached it */
+ {const ids=me.p?.mainStore?.fits;me._mainFeedAuto=!!(ids?.length&&(trial.turrets||[]).some(t=>t.feedWant&&ids.includes(t.id)));}/* 2026-12-19 #156 automatic feed: a main gun is firing (the battle's rule: a main gun bears on an enemy ship) */
  if(me.p?.surface?.mounts&&typeof C.surfaceManualCharge==='function'){
   const offered=got.weapons,charged=C.surfaceManualCharge(me,offered,dt);got.weapons=dt>0?Math.min(offered,charged*TT_J*input/dt):0;got.draw=Math.max(0,got.draw-offered+got.weapons);en.E=me.energy;
- }else en.E=Math.min(en.cap,en.E+got.weapons*Math.max(0,dt)/TT_J/input);
+ }else{en.E=Math.min(en.cap,en.E+got.weapons*Math.max(0,dt)/TT_J/input);if(typeof C.mainFeedBankStep==='function'){me.energy=en.E;en.E=Math.min(en.cap,en.E+C.mainFeedBankStep(me,en.cap-en.E,!!me._mainFeedAuto,dt,got.weapons));}}/* 2026-12-19 #156 the charging zones' feed tops the gun bank (Core, as the battle's shared-bank feed) */
  me.energy=en.E;got.load=P>0?got.draw/P:0;me.load=P>0?(got.draw+(solved.cooling?.draw||0))/P:0;
  if(me.pw){me.pw.wpn=got.weapons;me.pw.drawNonCooling=got.draw;}
  // v24 Spare power left after this step's loads charges the hyperdrive.
  if(typeof C.hyperChargeStep==='function'){const jw=C.hyperChargeStep(me,P,got.draw+(solved.cooling?.sourceDraw??solved.cooling?.draw??0),dt);/* the source draw, as Core counts it (physics review 2026-11-17) */if(me.pw)me.pw.hyper=jw;if(P>0)me.load+=jw/P;}
+ if(typeof C.mainStoreChargeStep==='function'){const cw=C.mainStoreChargeStep(me,P,got.draw+(solved.cooling?.sourceDraw??solved.cooling?.draw??0)+(me.pw?.hyper||0),dt);if(me.pw)me.pw.mainStore=cw;if(P>0)me.load+=cw/P;}/* 2026-12-19 #156 spare power charges the charging zones, after the hyperdrive (as fleetPowerStep) */
  C.heatAccrue(me,got,solved.cooling?.fixed||0,dt);
  // The world updates a battle unit's thermal state. Solo practice owns one
  // thermal and stored-shield update here; both use the previous update's acceptance limit.
  if(!trial.battle?.me&&me===trial.systemsUnit&&dt>0){const ctx={time:trial.t||0,rand:Math.random,ev:(_u,text)=>toast(text),out:(_u,text)=>toast(text),sunk:(_u,text)=>toast(text),hit:()=>{}};C.swDecay(me,dt,ctx);C.heatTick(ctx,me,dt);if(C.shieldRefillWanted(me,ctx.time))C.shieldRefillStart(me,ctx);if(me.order?.shield==='refill')me.order={...me.order,shield:'auto'};C.shieldRechargeStep(me,s,dt,{ctx});/* 2026-11-29 the refill, as in battle (C.combatResolve) */}
  if(typeof document!=='undefined'&&me){const b=document.querySelector('[data-trial-cmd="shield-refill"]'),label=me.shieldRefill?'シールド再充填中':'シールド再充填';if(b&&b.textContent!==label){b.textContent=label;b.setAttribute('aria-pressed',String(!!me.shieldRefill));}}/* 2026-11-30 the button follows the refill (browser check: it kept its first label) */
+ if(typeof document!=='undefined'&&me?.p?.mainStore){const b=document.querySelector('[data-trial-cmd="feed-cycle"]'),label=trialFeedLabel(me);if(b&&b.textContent!==label)b.textContent=label;}/* 2026-12-19 #156 the feed button shows the store */
  trial.propulsion=me.propulsion;trial.engF=trialMainOutput(me);trial.power={load:me.load||0,engF:trial.engF,got,demand,P,propulsion:me.propulsion,mainInputW:(me.propulsion?.actualInputW||0)*C.clamp(trial.mainThrustShare??1,0,1),mode};
 }
 const TT_J=C.TT;
@@ -9087,7 +9104,7 @@ function trialGunnery(dt){
  if(!(dt>0))return;
  const me=trialSystemsUnit();if(me)C.syncPowerLossDisabled(me);trialFireControlRefresh();
  const committed=typeof trialJumpCommitted==='function'?trialJumpCommitted():!!trial.jump,autoPD=C.automaticPointDefenseEnabled?.(me)??me?.order?.autoPointDefense!==false;
- const a=trial.aim=trialAim();if(!a){trialPowerStep(dt,0);return;}trialDronesStep(dt);const R=trial.R,center=trial.asset.geometry.center,wantFire=(trial.fire||trial.fireKey||trial.fireTap>0)&&!committed&&!me?.dead&&!me?.out&&!C.hyperspaceCommitted(me?.jump);trial.fireTap=Math.max(0,trial.fireTap-dt);
+ const a=trial.aim=trialAim();if(!a){for(const t of trial.turrets||[])t.feedWant=false;trialPowerStep(dt,0);return;}trialDronesStep(dt);const R=trial.R,center=trial.asset.geometry.center,wantFire=(trial.fire||trial.fireKey||trial.fireTap>0)&&!committed&&!me?.dead&&!me?.out&&!C.hyperspaceCommitted(me?.jump);trial.fireTap=Math.max(0,trial.fireTap-dt);
  const color=trial.asset.geometry.reference==='venator'||trial.asset.geometry.paint==='republic'?[120,175,255]:[95,255,120],spd=TRIAL_GUN.boltSpeed;
  // Main batteries follow the gun mode; point defence alone chooses close threats.
  const mode=trial.gunMode||'free',home=mode==='home',lock=home?null:mode==='enemy'?trialGunTarget(a.lock):a.lock;trial.heldLock=mode==='enemy'?lock:null;
@@ -9114,7 +9131,7 @@ function trialGunnery(dt){
   // Point defence slews fast after small targets, so it accepts an older line-of-fire check.
   const bd=trialBarrel(t,t.yaw,t.el),ok=t.clear&&t.clearDir&&tv.dot(bd,t.clearDir)>(t.pd?.995:.9986),gasReady=trialCraftGasReady(t,!t.pilot&&!t.trenchAggregate&&t.barrels>1&&(t.pd||trial.volley!=='salvo')?t.barrels:1)/* rapid fire: one barrel's gas; a salvo: the whole volley's (high review 2026-11-15) */,unit=me||trial.systemsUnit||trial.swSolo,mi=trial.battle?.modIndex?.get(t.id)??unit?.p?.modules?.findIndex(m=>m.fit===t.id),online=!unit||!unit.dead&&!unit.out&&(typeof C.powerFactor!=='function'||C.powerFactor(unit,'weapon',mi)>0)&&(typeof C.heatLim!=='function'||C.heatLim(unit,'weapon')>0);t.gasStarved=!gasReady;t.ready=(t.pd?t.arc&&Math.max(Math.abs(trialWrap(ty-t.yaw)),Math.abs(te-t.el))<.03:t.aimed&&!t.far)&&ok&&t.charge>0&&!t.dead&&gasReady&&online&&!(t.rechargeT>0)/* 2026-11-25 a point-defence gun that emptied its store waits out its recharge */;if(t.rechargeT>0)t.rechargeT=Math.max(0,t.rechargeT-dt);
   // Point defence fires on its own at the threat it is tracking.
-  t.firing=(!t.pd&&!trialGunSwitchOn(t)?false:t.pd?!!t.pdTarget&&!committed&&!me?.dead&&!me?.out&&!(trial.battle?.result):wantFire)&&t.ready;if(t.firing)demand+=trialShotEnergyTT(t)*TT_J/Math.max(1e-9,t.cycle)*(t.costK??1);t.bd=bd;t.oW=oW;
+  t.feedWant=!t.pd&&!t.dead&&trialGunSwitchOn(t)&&!!wantFire&&!!ok/* 2026-12-19 #156 the automatic feed: the gun is ordered to fire and bears, ready or not (an empty bank is what the feed fills) */;t.firing=(!t.pd&&!trialGunSwitchOn(t)?false:t.pd?!!t.pdTarget&&!committed&&!me?.dead&&!me?.out&&!(trial.battle?.result):wantFire)&&t.ready;if(t.firing)demand+=trialShotEnergyTT(t)*TT_J/Math.max(1e-9,t.cycle)*(t.costK??1);t.bd=bd;t.oW=oW;
  }
  trialPowerStep(dt,demand);const en=trial.energy;let held=0,actualFireW=0;
  for(const t of trial.turrets){
@@ -9541,8 +9558,12 @@ function hitcamStep(now){
 }
 // ---- HUD ----
 function storedHeatText(h){return h&&Number.isFinite(h.qJ)&&h.capacityJ>0?`蓄熱 ${h.qJ.toExponential(3)} / ${h.capacityJ.toExponential(3)} J（${(h.qJ/h.capacityJ*100).toFixed(1)}%）`:'蓄熱 —';}
-function trialGunSwitchButtons(){const ts=trial.turrets||[],me=trialSystemsUnit(),o=me?.order||{};let h='';if(me?.shieldMax>0)h+=`<button type="button" class="th-gmode" data-trial-cmd="shield-refill" aria-label="シールド再充填"${me.shieldRefill?' aria-pressed="true"':''}>${me.shieldRefill?'シールド再充填中':'シールド再充填'}</button>`;/* 2026-11-29 shield redesign: drop the field and fill it again with what the engines leave */if(me/* 2026-12-16 J12-c-0 第4弾: a flown craft stows its shield as a ship does */)h+=`<button type="button" class="th-gmode" data-trial-cmd="stow-cycle" aria-pressed="${C.shieldStowMode(me)!=='auto'}" aria-label="シールドの収納">${trialStowLabel(me)}</button>`;if(me&&!trial.craft&&ts.some(t=>!t.ionAny&&!t.manualFire))h+=`<button type="button" class="th-gmode" data-trial-cmd="laser-toggle" aria-pressed="${o.laser!=='off'}" aria-label="ターボレーザー">${o.laser!=='off'?'ターボレーザー ON':'ターボレーザー OFF'}</button>`;/* 2026-12-06 gun control: the turbolasers' own switch */if(ts.some(t=>t.ionOnly))h+=`<button type="button" class="th-gmode" data-trial-cmd="ion-toggle" aria-pressed="${o.ion!=='off'}" aria-label="イオン砲">${o.ion!=='off'?'イオン砲 ON':'イオン砲 OFF'}</button>`;if(ts.some(t=>t.manualFire))h+=`<button type="button" class="th-gmode" data-trial-cmd="heavy-toggle" aria-pressed="${o.heavy==='on'}" aria-label="艦首砲（管制砲）">${o.heavy==='on'?'艦首砲 ON':'艦首砲 OFF'}</button>`;return h;}
+function trialGunSwitchButtons(){const ts=trial.turrets||[],me=trialSystemsUnit(),o=me?.order||{};let h='';if(me?.shieldMax>0)h+=`<button type="button" class="th-gmode" data-trial-cmd="shield-refill" aria-label="シールド再充填"${me.shieldRefill?' aria-pressed="true"':''}>${me.shieldRefill?'シールド再充填中':'シールド再充填'}</button>`;/* 2026-11-29 shield redesign: drop the field and fill it again with what the engines leave */if(me/* 2026-12-16 J12-c-0 第4弾: a flown craft stows its shield as a ship does */)h+=`<button type="button" class="th-gmode" data-trial-cmd="stow-cycle" aria-pressed="${C.shieldStowMode(me)!=='auto'}" aria-label="シールドの収納">${trialStowLabel(me)}</button>`;if(me?.p?.mainStore?.tt>0)h+=`<button type="button" class="th-gmode" data-trial-cmd="feed-cycle" aria-pressed="${C.mainFeedMode(me)!=='auto'}" aria-label="主砲給電">${trialFeedLabel(me)}</button>`;/* 2026-12-19 #156 the charging zones' feed to the main guns: 自動・給電・保留 */if(me&&!trial.craft&&ts.some(t=>!t.ionAny&&!t.manualFire))h+=`<button type="button" class="th-gmode" data-trial-cmd="laser-toggle" aria-pressed="${o.laser!=='off'}" aria-label="ターボレーザー">${o.laser!=='off'?'ターボレーザー ON':'ターボレーザー OFF'}</button>`;/* 2026-12-06 gun control: the turbolasers' own switch */if(ts.some(t=>t.ionOnly))h+=`<button type="button" class="th-gmode" data-trial-cmd="ion-toggle" aria-pressed="${o.ion!=='off'}" aria-label="イオン砲">${o.ion!=='off'?'イオン砲 ON':'イオン砲 OFF'}</button>`;if(ts.some(t=>t.manualFire))h+=`<button type="button" class="th-gmode" data-trial-cmd="heavy-toggle" aria-pressed="${o.heavy==='on'}" aria-label="艦首砲（管制砲）">${o.heavy==='on'?'艦首砲 ON':'艦首砲 OFF'}</button>`;return h;}
 const TRIAL_STOW={auto:'シールド収納：自動',stow:'シールド収納：収納',deploy:'シールド収納：展開'};
+const MAIN_FEED_NAMES={auto:'自動',on:'給電',hold:'保留'};
+function mainFeedStoreText(u){const cap=C.mainStoreCapTT?.(u)||0;return cap>0?`${Math.round(100*Math.min(1,Math.max(0,u.mainStore||0)/cap))}%`:'0%';}
+function trialFeedLabel(u){return `主砲給電：${MAIN_FEED_NAMES[C.mainFeedMode(u)]||'自動'}（${u.mainFeeding?'給電中':'蓄電'} ${mainFeedStoreText(u)}）`;}
+function trialCycleFeed(){const u=trialSystemsUnit();if(!u?.p?.mainStore)return;const m=C.MAIN_FEED.modes,next=m[(m.indexOf(C.mainFeedMode(u))+1)%m.length];C.setMainFeed(u,next);const b=document.querySelector('[data-trial-cmd="feed-cycle"]');if(b){b.textContent=trialFeedLabel(u);b.setAttribute('aria-pressed',String(next!=='auto'));}toast(trialFeedLabel(u));}
 function trialStowLabel(u){return TRIAL_STOW[C.shieldStowMode(u)]+(C.shieldStowed(u)?'（収納中）':'（展開中）');}
 // 2026-12-06 stage 2: the flown ship's shield is stowed or deployed by the same rule as every ship's. In the trial an enemy still there is detected.
 function trialStowUpdate(u=trialSystemsUnit()){if(!u/* 2026-12-16 J12-c-0 第4弾: a flown craft stows its shield as a ship does */)return false;const B=trial.battle,now=C.shieldStowUpdate(u,(trial.targets||[]).some(t=>!t.ally&&!t.dead/* a buoy shot away comes back: still a target */)||!!(B?.b&&!B.result&&C.stowFoeExpected(B.b.units,B.me?.team??0))/* 2026-12-18 #151 (user「防衛状態とか敵が出てくることがわかってるならシールドを張るべきでは」): an enemy on its way out of hyperspace counts, so the flown ship meets it deployed (it stowed at the start and the arrival's fire found it with nothing up) */);if(typeof document!=='undefined'){const b=document.querySelector('[data-trial-cmd="stow-cycle"]'),label=trialStowLabel(u);if(b&&b.textContent!==label)b.textContent=label;}return now;}
@@ -9735,6 +9756,7 @@ function trialCommand(cmd){
  else if(cmd==='pd-auto')trialSetDefense(!trialDefenseEnabled());
  else if(cmd==='shield-refill'){const u=trialSystemsUnit();if(u&&!u.shieldRefill&&u.shieldMax>0){u.order={...u.order,shield:'refill'};toast('シールド再充填：シールドを一度消して張り直します');}}
  else if(cmd==='stow-cycle')trialCycleStow();
+ else if(cmd==='feed-cycle')trialCycleFeed();
  else if(cmd==='ion-toggle')trialToggleGunSwitch('ion');else if(cmd==='laser-toggle')trialToggleGunSwitch('laser');else if(cmd==='heavy-toggle')trialToggleGunSwitch('heavy');
  else if(cmd==='rudder+'||cmd==='rudder-')trial.rudder=C.clamp(trial.rudder+(cmd.endsWith('+')?1:-1),-2,2);
  else if(cmd==='level')trial.level=true;
@@ -11801,8 +11823,8 @@ function fmtStoreTime(sec){return !(sec>0)?'0 秒':sec<120?`${ja(sec)} 秒`:sec<
 // The ship's interior stands on decks DECK_PITCH apart from the hull's lowest point (numbered from the top); the heat converters and the crew's
 // quarters are given out over each deck's free floor by Core (deckHeatAlloc / deckCrewAlloc), the panel shows them deck by deck.
 let deckRepCache={ship:null,S:null,gen:-1,rep:null};
-const DECK_COLORS=['transparent','#3a4250','#6c7684','#58a4d8','#d8b24a','#9a7cd8','#e06478','#5ad0a0','#9ad860','#d89a5a'];
-const DECK_CODE_NAMES=['','空き','部品','格納区画','貯蔵区画','指揮・制御システム区画','熱変換','士官の居住区画','下士官兵の居住区画（食堂・娯楽を含む）','兵員の居住区画'];
+const DECK_COLORS=['transparent','#3a4250','#6c7684','#58a4d8','#d8b24a','#9a7cd8','#e06478','#5ad0a0','#9ad860','#d89a5a','#6ec8eb'/* 2026-12-19 #156 charging zone */];
+const DECK_CODE_NAMES=['','空き','部品','格納区画','貯蔵区画','指揮・制御システム区画','熱変換','士官の居住区画','下士官兵の居住区画（食堂・娯楽を含む）','兵員の居住区画','充電区画'];
 function deckReportNow(){if(!ship||!S)return null;if(deckRepCache.ship===ship&&deckRepCache.S===S&&deckRepCache.gen===eng.gen)return deckRepCache.rep;let rep=null;try{rep=C.deckReport(ship,S);}catch(e){rep=null;}deckRepCache={ship,S,gen:eng.gen,rep};return rep;}
 function zoningHTML(){
  if(!ship||!C.isCraft(ship))return '';const z=C.shipZoning(ship);
@@ -11816,7 +11838,7 @@ function decksHTML(){
  const P=S?.deckPlan||{},crew=S?.deckCrew||{},warn=[];
  if(R.heatShortM3>0.5)warn.push(`熱変換が ${ja(R.heatShortM3)} m³ 足りません（甲板の空きが足りません）。`);
  if(crew.shortM3>0.5)warn.push(`居住区画が ${ja(crew.shortM3)} m³ 足りません（甲板の空きが足りません）。`);
- const legend=[9,8,7,6,1,2,3,4]/* 2026-12-19 #153 command and control-system zones are drawn as parts */.map(c=>`<span><i class="zone-dot" style="background:${DECK_COLORS[c]}"></i>${DECK_CODE_NAMES[c]}</span>`).join('');
+ const legend=[9,8,7,6,1,2,3,10,4]/* 2026-12-19 #153 command and control-system zones are drawn as parts */.map(c=>`<span><i class="zone-dot" style="background:${DECK_COLORS[c]}"></i>${DECK_CODE_NAMES[c]}</span>`).join('');
  requestAnimationFrame(drawDeckCanvases);
  return `<div class="pgroup blueprint-card" id="deck-editor"><h4>甲板</h4><dl class="engineering-stats"><div><dt>甲板の数</dt><dd>${num(R.n)} 層（間隔 ${num(R.pitch)} m・天井高 ${num(R.roomH)} m）</dd></div><div><dt>甲板の空き（使える容積）</dt><dd>${ja(P.usableM3||0)} m³</dd></div><div><dt>熱変換</dt><dd>${ja(R.heatPlacedM3)} m³${R.heatTargetM3>0?` / 必要 ${ja(R.heatTargetM3)} m³`:''}</dd></div><div><dt>居住区画（士官／下士官兵）</dt><dd>${ja(crew.officersM3||0)} ／ ${ja(crew.ratingsM3||0)} m³</dd></div>${crew.troopsM3>0||crew.passengers>0||crew.droids>0?`<div><dt>兵員の居住区画（想定搭載）</dt><dd>${ja(crew.troopsM3||0)} m³</dd></div>`:''}</dl>${warn.map(w=>`<p class="neg" data-deck-warning>${esc(w)}</p>`).join('')}
  <p class="note">甲板は船体の最下点から ${num(R.pitch)} m おき、番号は上から数えます。各甲板の空き（部品・指揮区画・制御システム区画・格納区画・貯蔵区画の残り）に、熱変換は熱源の近く、士官の居住区画は指揮区画の近く、下士官兵の居住区画はその周りへ、想定搭載の兵員・ドロイドの居住区画は格納庫の近くへ自動で割り当てます。容積は床の面積 × ${num(R.roomH)} m です。</p>
@@ -11920,6 +11942,7 @@ function bindZones(){
 }
 function bindLayout(){
  const click=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.gunRole&&(d.gunKind||d.gunFit)){const main=d.gunRole==='main',pick=f=>C.mainGunEligible?.(f)&&(d.gunFit?f.id===+d.gunFit:f.k===d.gunKind);mutate('主砲・副砲の割り当て',()=>{for(const f of ship.fits)if(pick(f)){if(main)f.gunRole='main';else delete f.gunRole;}},'none');renderPanel();return;}/* 2026-12-19 #156 システム設計 */
   if(d.inspectTarget){try{openLayoutTarget(JSON.parse(d.inspectTarget));}catch(err){toast('編集対象が見つかりません');}return;}
   if(d.layoutPart){openLayoutTarget({list:'parts',id:+d.layoutPart});return;}
   if(d.layoutFit||d.commandView){openLayoutTarget({list:'fits',id:+(d.layoutFit||d.commandView)});return;}
@@ -15070,11 +15093,16 @@ function voyGunSwitchHTML(list){const has=(u,f)=>!!u.p?.surface?.mounts?.some(f)
 // 2026-12-06 normal-space motion stage 2: stowed / deployed (user: automatic and manual, per ship, instant). Its own card part
 // (regression review: inside the gun switches it showed for ships with no switch at all, and broke the tests that cut those out).
 const VOY_STOW=[['auto','自動'],['stow','収納'],['deploy','展開']];
+// 2026-12-19 #156 (user「任意の種類の砲を「主砲」として任意のタイミングにあらかじめ充電された分の給電を開始できる」「プレイヤーの命令＋AI」):
+// the charging zones' feed to the main guns, for the ships chosen that have a charging zone.
+const VOY_FEED=[['auto','自動'],['on','給電'],['hold','保留']];
+function voyMainFeedHTML(list){const ships=list.filter(u=>!C.craftUnit?.(u)&&u.p?.mainStore?.tt>0);if(!ships.length)return '';const v=voyCommon(ships,u=>C.mainFeedMode(u)),feeding=ships.filter(u=>u.mainFeeding).length,cap=ships.reduce((a,u)=>a+(C.mainStoreCapTT?.(u)||0),0),have=ships.reduce((a,u)=>a+Math.max(0,u.mainStore||0),0);
+ return `<p class="vs-sub">主砲給電</p><div class="vs-acts">${VOY_FEED.map(([k,t])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vfeed="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div><p class="note"><span>${feeding?(feeding===ships.length?'今：給電中':`今：給電中 ${feeding} 隻／蓄電 ${ships.length-feeding} 隻`):'今：蓄電'}</span><br><span>充電区画の残り ${cap>0?Math.round(100*Math.min(1,have/cap)):0}%</span><br><span>自動：主砲が敵艦を射界に捉えたら充電区画から主砲へ上乗せして給電します。給電：今すぐ給電します。保留：蓄えたままにします。充電区画は余った電力で充電します。</span></p>`;}
 function voyStowHTML(list){let h='';
  {const ships=list.filter(u=>!C.craftUnit?.(u));if(ships.length){const v=voyCommon(ships,u=>u.order.stow||'auto'),n=ships.filter(u=>u.stowed).length,nb=ships.filter(u=>C.shieldStowState?.(u)==='braking').length/* 2026-12-09 #97 C: stowed, slowing to deploy */;
   h+=`<p class="vs-sub">シールドの収納</p><div class="vs-acts">${VOY_STOW.map(([k,t])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vstow="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div><p class="note"><span data-vstow-state>${nb?(nb===ships.length?'今：減速中（減速してから展開）':`今：減速中 ${nb} 隻／収納中 ${n-nb} 隻／展開中 ${ships.length-n} 隻`):n===ships.length?'今：収納中':n?`今：収納中 ${n} 隻／展開中 ${ships.length-n} 隻`:'今：展開中'}</span><span>自動：敵を探知したら展開し、いなければ収納します。展開時の最高速度より速いときは、収納のまま減速してから展開します（被弾したとき、敵が 14 km 以内のときはすぐ展開）。収納中は抵抗が弱く速度の上限がありませんが、シールドは攻撃を受け止めません。</span></p>`;}}
  return h;}
-function voyPowerAimHTML(list) { const autoPD = voyCommon(list, u => C.automaticPointDefenseEnabled(u)), aim = voyCommon(list, u => u.order.aim || 'auto'), vol = voyCommon(list, u => C.volleyMode(u)); return `<p class="vs-sub">射撃</p><div class="vs-acts">${VOY_VOLLEY.map(([k, n]) => `<button type="button" class="btn sm${vol === k ? ' on' : ''}" data-vvol="${k}">${n}</button>`).join('')}</div><p class="note">${vol === 'salvo' ? '斉射：同じ種類の砲がそろって撃ちます。一度に当たるので装甲を破りやすく（大口径の砲ほど効きます）、最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません。' : vol === 'stream' ? '連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。' : '艦によって射撃の型が違います。'}</p><p class="vs-sub">給電優先順</p><p class="note">シールド・艦内設備 → 兵装 → 航行</p><p class="vs-sub">点防御の自動迎撃</p><div class="vs-acts">${[[true,'自動迎撃 ON'],[false,'自動迎撃 OFF']].map(([enabled,label])=>`<button type="button" class="btn sm${autoPD===enabled?' on':''}" data-vpd="${enabled?1:0}" aria-pressed="${autoPD===enabled}">${label}</button>`).join('')}</div>${voyGunSwitchHTML(list)}${voyStowHTML(list)}<p class="vs-sub">照準部位</p><div class="vs-acts">${VOY_AIM.map(([k, n]) => `<button type="button" class="btn sm${aim === k ? ' on' : ''}" data-vaim="${k}">${n}</button>`).join('')}</div><p class="note">${aim === 'auto' ? '自動：ふだんは艦全体を撃ちます。自艦の2.5倍以上の大きさの艦はシールドが弱まると艦橋を狙います。' : aim === 'bridge' || aim === 'weapon' ? '艦橋・砲塔は装甲の外にあります。シールドが弱まると、狙いを保てた分（近いほど・的が大きいほど多い）が装甲を通さず直撃します。' : '狙った部位のある区画に被弾が集まります。'}</p>`; }
+function voyPowerAimHTML(list) { const autoPD = voyCommon(list, u => C.automaticPointDefenseEnabled(u)), aim = voyCommon(list, u => u.order.aim || 'auto'), vol = voyCommon(list, u => C.volleyMode(u)); return `<p class="vs-sub">射撃</p><div class="vs-acts">${VOY_VOLLEY.map(([k, n]) => `<button type="button" class="btn sm${vol === k ? ' on' : ''}" data-vvol="${k}">${n}</button>`).join('')}</div><p class="note">${vol === 'salvo' ? '斉射：同じ種類の砲がそろって撃ちます。一度に当たるので装甲を破りやすく（大口径の砲ほど効きます）、最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません。' : vol === 'stream' ? '連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。' : '艦によって射撃の型が違います。'}</p><p class="vs-sub">給電優先順</p><p class="note">シールド・艦内設備 → 兵装 → 航行</p><p class="vs-sub">点防御の自動迎撃</p><div class="vs-acts">${[[true,'自動迎撃 ON'],[false,'自動迎撃 OFF']].map(([enabled,label])=>`<button type="button" class="btn sm${autoPD===enabled?' on':''}" data-vpd="${enabled?1:0}" aria-pressed="${autoPD===enabled}">${label}</button>`).join('')}</div>${voyGunSwitchHTML(list)}${voyStowHTML(list)}${voyMainFeedHTML(list)}<p class="vs-sub">照準部位</p><div class="vs-acts">${VOY_AIM.map(([k, n]) => `<button type="button" class="btn sm${aim === k ? ' on' : ''}" data-vaim="${k}">${n}</button>`).join('')}</div><p class="note">${aim === 'auto' ? '自動：ふだんは艦全体を撃ちます。自艦の2.5倍以上の大きさの艦はシールドが弱まると艦橋を狙います。' : aim === 'bridge' || aim === 'weapon' ? '艦橋・砲塔は装甲の外にあります。シールドが弱まると、狙いを保てた分（近いほど・的が大きいほど多い）が装甲を通さず直撃します。' : '狙った部位のある区画に被弾が集まります。'}</p>`; }
 // v25 Emission management and S-foils of the ships chosen (SENS-005, WING-003/004), and what they radiate now.
 const VOY_EMIT = [['normal', '通常'], ['low', '低放射'], ['high', '高出力'], ['emerg', '緊急散逸']], VOY_FOIL = [['auto', '自動'], ['open', '展開'], ['close', '収納']];
 const VOY_EMIT_NOTE = {normal: '通常：散逸装置を通常に運転し、能動センサーを使います。', low: '低放射：散逸装置を絞って出力を抑え、能動センサーを止めます。廃熱は蓄熱され、蓄熱が限界に近づくと通常運転に戻ります。', high: '高出力：炉を過負荷気味に回し、能動センサーを強めます。廃熱と放射が増えます。', emerg: '緊急散逸：散逸装置を過駆動して蓄熱を一気に放出します。最も目立ちます。蓄熱が抜けると通常に戻ります。'};
@@ -15360,6 +15388,7 @@ function voySidebarClick(e) {
  if (d.vheavy) { voyApply({heavy: d.vheavy}); voyRenderSide(); return; }
  if (d.vshield) { voyApply({shield: d.vshield}); voyRenderSide(); return; }
  if (d.vstow) { voyApply({stow: d.vstow}); voyRenderSide(); return; }
+ if (d.vfeed) { voyApply({mainFeed: d.vfeed}); voyRenderSide(); return; }/* 2026-12-19 #156 */
  if (d.vpow) { toast('給電優先順：シールド・艦内設備 → 兵装 → 航行'); return; }
  if (d.vemit) { voyApply({emit: d.vemit}); voyRenderSide(); return; }
  if (d.vfoil) { voyApply({foil: d.vfoil}); voyRenderSide(); return; }
