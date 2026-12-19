@@ -2906,7 +2906,7 @@ const RETIRED_PARTS=new Set(['crew','troops','powerBus','radiator']);
 // squadrons a ship directs in the air come from its command posts' volume (AIR_CTL.room), the bridges' built-in posts included.
 // 2026-12-07 #89 (user「指揮所→指揮区画」): renamed the 指揮区画 (command zone), a box part. It ranks below the operations deck, the shield
 // generators and the crew, hangar and storage zones: what of it lies in them is taken off its volume, with no error (zonePartShare).
-addComp('command','指揮区画','cube',0.22,[180,178,213],'command','艦内へ置ける航行・戦闘の指揮区画（箱）。艦橋がなくても指揮できます。容積に応じて、同時に管制できる艦載機の中隊が増えます。運用甲板・シールド発生器、乗員・格納・貯蔵区画と重なった部分は容積から除かれます（警告なし）。',{def:24});
+addComp('command','指揮区画','cube',0.22,[150,96,230],'command','艦内へ置ける航行・戦闘の指揮区画（箱）。艦橋がなくても指揮できます。容積に応じて、同時に管制できる艦載機の中隊が増えます。運用甲板・シールド発生器、乗員・格納・貯蔵区画と重なった部分は容積から除かれます（警告なし）。',{def:24});
 // 2026-12-05 parts consolidation (decision 8): the aircraft's targeting computer is this part. Ships and aircraft check it by the one
 // rule (craftSystemsStats): a cubic metre serves CRAFT_SYSTEMS.targetCapacity weapons; short of that, accuracy falls (fireK).
 // 2026-12-07 #89 (user「制御システム区画（航法＋射撃管制を 1 つの箱に統合）」→「両方全量・費用は合計」): the fire-control device and the
@@ -21402,7 +21402,7 @@ const ZONE_VERSION=1,ZONE_MAX_LEAVES=48,ZONE_ID_BASE=900000000,ZONE_MIN_M=.25;
 const ZONE_KINDS=Object.freeze({empty:Object.freeze({name:'空き区画',part:null,color:[165,170,178]}),hangar:Object.freeze({name:'格納区画',part:'hangar',priority:true,color:[240,190,90]}),storage:Object.freeze({name:'貯蔵区画',part:'cargo',priority:true,color:[150,200,130]}),
  /* 2026-12-16 #135 (user「何故乗員区画などが残ってるのか。区画整理が格納と貯蔵だけになってないのか」): the crew zone (2026-12-06) and the heat-converter zone (#117) are gone. The crew and the
     converters are allotted to the decks automatically (deckCrewAlloc, deckHeatAlloc); a saved crew or heat zone loads as an empty zone (ZONE_RETIRED_KINDS) and the load says so. */
- firecontrol:Object.freeze({name:'制御システム区画',part:'firecontrol',structureOnly:true,color:[192,118,113]}),command:Object.freeze({name:'指揮区画',part:'command',structureOnly:true,color:[180,178,213]})});
+ firecontrol:Object.freeze({name:'制御システム区画',part:'firecontrol',structureOnly:true,color:[192,118,113]}),command:Object.freeze({name:'指揮区画',part:'command',structureOnly:true,color:[150,96,230]/* 2026-12-19 #153 (user「透視画面ではしっかり紫色の区画に映るようにして」): a clear purple, as the command zone part (was 180,178,213, a grey that read as the structure) */})});
 const ZONE_ROOT_KIND='empty',ZONE_RETIRED_KINDS=Object.freeze({crew:'empty',heat:'empty'})/* 2026-12-16 #135: the crew and heat zones are gone (decks); #117 had made heat a kind again (it was {heat:'empty'} from 2026-12-06) */;
 // ---------- what a storage zone holds (2026-12-08 #82) ----------
 // User 2026-12-07「貯蔵庫の内容編集が欲しい。ミサイルやガス、乗員物資等」「設計で区画ごと」「レーザーガスの予備ではなくレーザーガスを貯蔵区画に統合」
@@ -21822,7 +21822,12 @@ function deckTargetsRaw(ship,kind){
 // The interior grid's cells sorted into decks: each cell's deck and what it is (DECK_CELL), and which cells working parts take (occ). The grid is
 // zoneSpace's (no new sampling); the parts' cells are found again only on the decks a changed part covers, before or after the change.
 const DECK_CELLS=new WeakMap();
-function deckCells(ship){return deckScoped('cells',ship,()=>deckCellsRaw(ship));}
+function deckCells(ship){return deckScoped('cells',ship,()=>withHullCacheScope(()=>deckCellsRaw(ship))/* #153: the slots' point tests share one hull cache (each inPart would key the hull again) */);}
+// #153: a route segment (a cone of radius r0 to r1 from a to b, inRoute) meets a box where the distance from its axis less its radius drops below 0
+// (convex along the axis, so a ternary search finds the least); near the ends this counts the round cap, a little more than the flat end.
+function routeMeetsBox(sg,B){if(!sg?.a||!sg?.b)return false;const D=sub(sg.b,sg.a),f=t=>{let n=0;for(let i=0;i<3;i++){const q=sg.a[i]+D[i]*t,d=Math.max(B[i]-q,0,q-B[i+3]);n+=d*d;}return Math.sqrt(n)-((sg.r0??0)+((sg.r1??sg.r0??0)-(sg.r0??0))*t);};
+ let lo=0,hi=1;for(let i=0;i<48;i++){const a=lo+(hi-lo)/3,c=hi-(hi-lo)/3;if(f(a)<f(c))hi=c;else lo=a;}return Math.min(f(0),f(1),f((lo+hi)/2))<0;}
+const DECK_FIT_STEP=2,DECK_FIT_N=12;/* #153: the lattice a slot is tested on for a part reaching into it (m, points a side) */
 function deckCellsRaw(ship){
  /* review of the first cut (2026-12-16): sorting zoneSpace's own cells into decks by their centres left a deck with no cell where the grid's layers
     are taller than the pitch (4.21 m on a 80 m hull: deck 11 came out empty and its neighbours over-full). The decks are sampled as a grid of their own:
@@ -21836,7 +21841,15 @@ function deckCellsRaw(ship){
  let deck,kind,deckOfJ;const same=kept&&kept.gk===gk;
  if(same){deck=kept.deck;kind=kept.kind;deckOfJ=kept.deckOfJ;}else{deck=new Int16Array(N).fill(-1);kind=new Uint8Array(N);deckOfJ=Int16Array.from({length:ns[1]},(_,j)=>j);
   const code={empty:DECK_CELL.free,hangar:DECK_CELL.hangar,storage:DECK_CELL.storage,command:DECK_CELL.command,firecontrol:DECK_CELL.firecontrol};
-  for(let i=0;i<ns[0];i++)for(let j=0;j<ns[1];j++){const y=cy(j);for(let k=0;k<ns[2];k++){if(!inside(i,y,k))continue;const id=(i*ns[1]+j)*ns[2]+k;deck[id]=j;const z=zm.zoneAt([cx(i),y,cz(k)]);kind[id]=code[z?.kind]??DECK_CELL.free;}}}
+  /* 2026-12-19 #153 (user「一部が重なってるなら部屋化するのではなく、部屋が入りきらないところは部屋が作られず、確実に入り切るところのみで作って」「各マスの交差点で判断して」):
+     a slot is a deck's room only where the whole slot fits: its eight corners (the grid's crossing points, taken a hair inside the slot) all stand inside the ship and
+     outside an opening, as its centre does. Before, the centre alone decided, so a slot half out of a thin plate, a dome or an armour shell (the ISD's bridge roof,
+     its reactor casing, its antenna) became a room. A free slot that does not fit is no deck room at all (deck -1); the slots of the other zones are kept by their centre. */
+  const inShip=hs0.bodies?.inShip||null,ex=hs.cell.map(v=>v*1e-3),corners=(i,j,k)=>{const x0=hs.b[0]+i*hs.cell[0],y0=hs.b[1]+j*hs.cell[1],z0=hs.b[2]+k*hs.cell[2],o=[];for(const a of [0,1])for(const c of [0,1])for(const e of [0,1])o.push([x0+(a?hs.cell[0]-ex[0]:ex[0]),y0+(c?hs.cell[1]-ex[1]:ex[1]),z0+(e?hs.cell[2]-ex[2]:ex[2])]);return o;};
+  const inside0=q=>{const t=[0,1,2].map(a=>Math.floor((q[a]-hs0.b[a])/hs0.cell[a]));if(t.some((v,a)=>v<0||v>=n0[a]))return false;if(hs0.mask[(t[0]*n0[1]+t[1])*n0[2]+t[2]]===3)return false/* an opening's mouth */;return inShip?!!inShip(q):hs0.mask[(t[0]*n0[1]+t[1])*n0[2]+t[2]]===1;};
+  for(let i=0;i<ns[0];i++)for(let j=0;j<ns[1];j++){const y=cy(j);for(let k=0;k<ns[2];k++){if(!inside(i,y,k))continue;const id=(i*ns[1]+j)*ns[2]+k,cs=corners(i,j,k),z=zm.zoneAt([cx(i),y,cz(k)]);let c=code[z?.kind]??DECK_CELL.free;if(c===DECK_CELL.free&&!cs.every(inside0))continue/* physics review 2026-12-19: only a room's slot must fit; a command, control-system, hangar or storage slot keeps its place (judged by its centre, as before) */;deck[id]=j;
+   /* #153 a slot whose centre is in the empty zone but a corner in another zone (a structure filled with command, a hangar) is that zone's, not a room */
+   if(c===DECK_CELL.free)for(const q of cs){const w=code[zm.zoneAt(q)?.kind]??DECK_CELL.free;if(w!==DECK_CELL.free){c=w;break;}}kind[id]=c;}}}
  // the decks to find the parts' slots on again: all of them, or those a part added, removed or changed covers (its box before and after)
  const touched=new Uint8Array(Math.max(1,F.n));
  if(same){const before=new Map(kept.occParts.map(o=>[o.key,o])),now=new Set(occParts.map(o=>o.key)),mark=b=>{const lo=deckIndexAt(F,b[1]),hi=deckIndexAt(F,b[4]);for(let d=lo;d<=hi;d++)touched[d]=1;};
@@ -21844,9 +21857,31 @@ function deckCellsRaw(ship){
  else touched.fill(1);
  const occ=same?Uint8Array.from(kept.occ):new Uint8Array(N);
  if(same)for(let i=0;i<ns[0];i++)for(let j=0;j<ns[1];j++){if(!touched[j])continue;for(let k=0;k<ns[2];k++)occ[(i*ns[1]+j)*ns[2]+k]=0;}
- const ix=(v,a)=>Math.floor((v-hs.b[a])/hs.cell[a]-.5);
- if(N)for(const o of occParts){const b=o.b,lo=[0,1,2].map(a=>clamp(ix(b[a],a)+1,0,ns[a]-1)),hi=[0,1,2].map(a=>clamp(ix(b[a+3],a),0,ns[a]-1));if([0,1,2].some(a=>b[a+3]<hs.b[a]||b[a]>hs.b[a+3]))continue;
-  for(let j=lo[1];j<=hi[1];j++){if(!touched[j])continue;const y=cy(j);for(let i=lo[0];i<=hi[0];i++)for(let k=lo[2];k<=hi[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(deck[id]<0||occ[id]||kind[id]!==DECK_CELL.free)continue;let inPartNow=false;try{inPartNow=inPart(o.p,[cx(i),y,cz(k)]);}catch(e){inPartNow=false;}if(inPartNow)occ[id]=1;}}}
+ /* 2026-12-19 #153 (user「各マスの交差点で判断して」): a part takes every slot it reaches into: one whose centre or any corner (a hair inside the slot) is in the part,
+    the middle of the part's box within the slot, or that holds the part's whole box (a part smaller than a slot). Before, only a slot whose centre was in the part, so the slots around a reactor's sphere were rooms. */
+ const cellOfAxis=(v,a)=>Math.floor((v-hs.b[a])/hs.cell[a]),exo=hs.cell.map(v=>v*1e-3);
+ if(N)for(const o of occParts){const b=o.b,lo=[0,1,2].map(a=>clamp(cellOfAxis(b[a],a),0,ns[a]-1)),hi=[0,1,2].map(a=>clamp(cellOfAxis(b[a+3],a),0,ns[a]-1));if([0,1,2].some(a=>b[a+3]<hs.b[a]||b[a]>hs.b[a+3]))continue;
+  /* physics review 2026-12-19: a slot the part's box only touches (an overlap no thicker than the corners' inset: an operations deck snapped to a deck boundary) is not reached */
+  const over=(a,t)=>Math.min(b[a+3],hs.b[a]+(t+1)*hs.cell[a])-Math.max(b[a],hs.b[a]+t*hs.cell[a])>exo[a];for(let a=0;a<3;a++){while(lo[a]<hi[a]&&!over(a,lo[a]))lo[a]++;while(hi[a]>lo[a]&&!over(a,hi[a]))hi[a]--;}
+  const small=[0,1,2].every(a=>lo[a]===hi[a]);if(o.exact==null){const p=o.p;const plain=!p._packing&&!p._zone&&!p._surfaceAdapter&&!p._clip?.explicitPlacement;o.exact=plain&&p.k==='machinery'&&(p.segments?.length||p.seg)?'route':plain&&!!(modelSensorPart(p)||capsulePart(p)||PARTS[p.k]?.shape==='sphere'&&!p.room);
+   /* a structure or a room part: its faces (lockedRayTris, the clipped faces where it is clipped) against the slot's box */
+   if(!o.exact&&!p._zone&&!p._surfaceAdapter&&!p._clip?.explicitPlacement&&(isShapePart(p)||p.room)){let T=null;try{T=lockedRayTris(p);}catch(e){T=null;}if(T?.length>=9){const TB=new Float64Array(T.length/9*6);for(let n=0,m=0;n<T.length;n+=9,m+=6)for(let a=0;a<3;a++){TB[m+a]=Math.min(T[n+a],T[n+3+a],T[n+6+a]);TB[m+3+a]=Math.max(T[n+a],T[n+3+a],T[n+6+a]);}o.exact='tris';o.T=T;o.TB=TB;}}}
+  for(let j=lo[1];j<=hi[1];j++){if(!touched[j])continue;const y=cy(j);for(let i=lo[0];i<=hi[0];i++)for(let k=lo[2];k<=hi[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(deck[id]<0||occ[id]||kind[id]!==DECK_CELL.free)continue;
+   if(small){occ[id]=1;continue;}
+   const x0=hs.b[0]+i*hs.cell[0],y0=hs.b[1]+j*hs.cell[1],z0=hs.b[2]+k*hs.cell[2],pts=[[cx(i),y,cz(k)],[(Math.max(b[0],x0)+Math.min(b[3],x0+hs.cell[0]))/2,(Math.max(b[1],y0)+Math.min(b[4],y0+hs.cell[1]))/2,(Math.max(b[2],z0)+Math.min(b[5],z0+hs.cell[2]))/2]/* the middle of the part's box within the slot */];for(const a of [0,1])for(const c of [0,1])for(const e of [0,1])pts.push([x0+(a?hs.cell[0]-exo[0]:exo[0]),y0+(c?hs.cell[1]-exo[1]:exo[1]),z0+(e?hs.cell[2]-exo[2]:exo[2])]);
+   const at=q=>{if(q[0]<b[0]||q[0]>b[3]||q[1]<b[1]||q[1]>b[4]||q[2]<b[2]||q[2]>b[5])return false;try{return !!inPart(o.p,q);}catch(e){return false;}};
+   /* a drive route, a capsule, a sphere or a model sensor is measured against the slot's box exactly (packingObstacleHits); a thin route can pass between any points */
+   if(o.exact==='route'){const B=[x0+exo[0],y0+exo[1],z0+exo[2],x0+hs.cell[0]-exo[0],y0+hs.cell[1]-exo[1],z0+hs.cell[2]-exo[2]];if((o.p.segments?.length?o.p.segments:[o.p.seg]).some(sg=>routeMeetsBox(sg,B)))occ[id]=1;continue;}
+   if(o.exact==='tris'){const B=[x0+exo[0],y0+exo[1],z0+exo[2],x0+hs.cell[0]-exo[0],y0+hs.cell[1]-exo[1],z0+hs.cell[2]-exo[2]],c=[cx(i),y,cz(k)],h=[0,1,2].map(a=>hs.cell[a]/2-exo[a]),T=o.T,TB=o.TB;let hit=false;
+    for(let n=0,m=0;n<T.length&&!hit;n+=9,m+=6){if(TB[m]>B[3]||TB[m+3]<B[0]||TB[m+1]>B[4]||TB[m+4]<B[1]||TB[m+2]>B[5]||TB[m+5]<B[2])continue;if(triangleTouchesBox(c,h,T,n))hit=true;}
+    if(!hit)hit=at(c)/* no face crosses the slot: the part holds it whole or not at all */;if(hit)occ[id]=1;continue;}
+   if(o.exact){let hit=false;try{hit=packingObstacleHits(o.p,[x0+exo[0],y0+exo[1],z0+exo[2],x0+hs.cell[0]-exo[0],y0+hs.cell[1]-exo[1],z0+hs.cell[2]-exo[2]],b);}catch(e){hit=pts.some(at);}if(hit)occ[id]=1;continue;}
+   let hit=pts.some(at);
+   /* physics review 2026-12-19 (#153): a sphere, capsule or route can reach into a slot between those points; a lattice over the part's box within the slot
+      (about every DECK_FIT_STEP m, at most DECK_FIT_N a side) finds it, so a room is laid only where no part reaches */
+   if(!hit){const L=[Math.max(b[0],x0),Math.max(b[1],y0),Math.max(b[2],z0)],H=[Math.min(b[3],x0+hs.cell[0]),Math.min(b[4],y0+hs.cell[1]),Math.min(b[5],z0+hs.cell[2])],n=[0,1,2].map(a=>clamp(Math.ceil((H[a]-L[a])/DECK_FIT_STEP),1,DECK_FIT_N));
+    for(let u=0;u<n[0]&&!hit;u++)for(let v=0;v<n[1]&&!hit;v++)for(let w=0;w<n[2]&&!hit;w++)hit=at([L[0]+(H[0]-L[0])*(u+.5)/n[0],L[1]+(H[1]-L[1])*(v+.5)/n[1],L[2]+(H[2]-L[2])*(w+.5)/n[2]]);}
+   if(hit)occ[id]=1;}}}
  // each deck's slots by what they are
  const nD=F.n,rows=Array.from({length:nD},(_,d)=>({index:d,number:deckNumber(F,d),y:[F.y0+d*F.pitch,F.y0+(d+1)*F.pitch],cells:0,free:0,parts:0,hangar:0,storage:0,command:0,firecontrol:0})),ext=rows.map(()=>[Infinity,-Infinity,Infinity,-Infinity]),n12=ns[1]*ns[2];
  for(let id=0;id<N;id++){const d=deck[id];if(d<0)continue;const r=rows[d];r.cells++;{const e=ext[d],i=Math.floor(id/n12),k=id%ns[2];if(i<e[0])e[0]=i;if(i>e[1])e[1]=i;if(k<e[2])e[2]=k;if(k>e[3])e[3]=k;}const c=kind[id];if(c===DECK_CELL.free){if(occ[id])r.parts++;else r.free++;}else if(c===DECK_CELL.hangar)r.hangar++;else if(c===DECK_CELL.storage)r.storage++;else if(c===DECK_CELL.command)r.command++;else if(c===DECK_CELL.firecontrol)r.firecontrol++;}
@@ -21946,19 +21981,19 @@ function deckReport(ship,S){
  const count=(cells,key)=>{for(const id of cells){const d=D.deck[id];if(d>=0)rows[d][key]++;}};count(H.cells,'heat');if(P){count(P.officerCells,'officers');count(P.ratingCells,'ratings');count(P.troopCells,'troops');}
  const hs=H.cells.length?H.placed/(H.cells.length*cv):0,os=P&&P.officerCells.length?P.officersM3/(P.officerCells.length*cv):0,rs=P&&P.ratingCells.length?P.ratingsM3/(P.ratingCells.length*cv):0,ts=P&&P.troopCells.length?P.troopsM3/(P.troopCells.length*cv):0;
  return {pitch:DECK_PITCH,roomH:DECK_ROOM_H,y0:D.F.y0,n:D.F.n,heatTargetM3:H.T,heatPlacedM3:H.placed,heatShortM3:H.short,crewNeed:P?P.need:null,crewShortM3:P?P.short:0,recounted:D.recounted,
-  decks:rows.slice().reverse().map(r=>({number:r.number,index:r.index,y:r.y.slice(),box:r.box?r.box.slice():null,areaM2:r.cells*a,freeAreaM2:r.free*a,partsAreaM2:r.parts*a,hangarAreaM2:r.hangar*a,storageAreaM2:r.storage*a,commandAreaM2:(r.command+r.firecontrol)*a,usableM3:r.free*cv,heatM3:r.heat*cv*hs,officersM3:r.officers*cv*os,ratingsM3:r.ratings*cv*rs,troopsM3:r.troops*cv*ts,spareM3:Math.max(0,r.free-r.heat-r.officers-r.ratings-r.troops)*cv}))};}
+  decks:rows.slice().reverse().map(r=>({number:r.number,index:r.index,y:r.y.slice(),box:r.box?r.box.slice():null,areaM2:r.cells*a,freeAreaM2:r.free*a,partsAreaM2:(r.parts+r.command+r.firecontrol)*a/* #153 command and control-system zones count as parts (commandAreaM2 keeps their share) */,hangarAreaM2:r.hangar*a,storageAreaM2:r.storage*a,commandAreaM2:(r.command+r.firecontrol)*a,usableM3:r.free*cv,heatM3:r.heat*cv*hs,officersM3:r.officers*cv*os,ratingsM3:r.ratings*cv*rs,troopsM3:r.troops*cv*ts,spareM3:Math.max(0,r.free-r.heat-r.officers-r.ratings-r.troops)*cv}))};}
 // A deck's plan seen from above, for the deck list: [nx × nz] codes, x along the ship, z across. 0 outside, 1 free, 2 parts, 3 hangar, 4 storage,
-// 5 command or control systems, 6 heat converters, 7 officers, 8 ratings and the rest of the crew, 9 the planned passengers (#135). A column shows the most taken of its cells.
+// 5 (no longer drawn: command and control-system zones show as 2, parts, since #153), 6 heat converters, 7 officers, 8 ratings and the rest of the crew, 9 the planned passengers (#135). A column shows the most taken of its cells.
 function deckPlanGrid(ship,S,index){
  const D=deckCells(ship),H=deckHeatAlloc(ship),P=S?.deckNeed?deckCrewAlloc(ship,S.deckNeed):null,role=P?P.role:H.role,ns=D.ns,hs=D.hs,codes=new Uint8Array(ns[0]*ns[2]);
  const rank=[0,1,2,3,4,5,6,7,8,9];
- for(let j=0;j<ns[1];j++){if(D.deckOfJ[j]!==index)continue;for(let i=0;i<ns[0];i++)for(let k=0;k<ns[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(D.deck[id]<0)continue;const c=D.kind[id],v=c===DECK_CELL.free?(role[id]===DECK_ROLE.heat?6:role[id]===DECK_ROLE.officers?7:role[id]===DECK_ROLE.ratings?8:role[id]===DECK_ROLE.troops?9:D.occ[id]?2:1):c===DECK_CELL.hangar?3:c===DECK_CELL.storage?4:5,t=i*ns[2]+k;if(rank[v]>rank[codes[t]])codes[t]=v;}}
+ for(let j=0;j<ns[1];j++){if(D.deckOfJ[j]!==index)continue;for(let i=0;i<ns[0];i++)for(let k=0;k<ns[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(D.deck[id]<0)continue;const c=D.kind[id],v=c===DECK_CELL.free?(role[id]===DECK_ROLE.heat?6:role[id]===DECK_ROLE.officers?7:role[id]===DECK_ROLE.ratings?8:role[id]===DECK_ROLE.troops?9:D.occ[id]?2:1):c===DECK_CELL.hangar?3:c===DECK_CELL.storage?4:2/* 2026-12-19 #153 (user「甲板表示はその他の部品と同様でいいのでは」「反応炉などと同じく甲板には数えないでいいのでは」): command and control-system zones are shown as parts */,t=i*ns[2]+k;if(rank[v]>rank[codes[t]])codes[t]=v;}}
  return {nx:ns[0],nz:ns[2],x0:hs.b[0],z0:hs.b[2],dx:hs.cell[0],dz:hs.cell[2],codes};}
 // The ship seen from the side, for the deck panel's section: [nx × ny] codes, x along the ship, y up, with the deck lines at y0+i×pitch.
-// 0 outside, 1 free, 2 parts, 3 hangar, 4 storage, 5 command or control systems, 6 heat converters, 7 officers, 8 ratings, 9 passengers; a column across the ship shows the most taken of its cells.
+// 0 outside, 1 free, 2 parts, 3 hangar, 4 storage, 5 (no longer drawn: command and control-system zones show as 2, parts, since #153), 6 heat converters, 7 officers, 8 ratings, 9 passengers; a column across the ship shows the most taken of its cells.
 function deckSideGrid(ship,S){
  const D=deckCells(ship),H=deckHeatAlloc(ship),P=S?.deckNeed?deckCrewAlloc(ship,S.deckNeed):null,role=P?P.role:H.role,ns=D.ns,hs=D.hs,codes=new Uint8Array(ns[0]*ns[1]);
- for(let i=0;i<ns[0];i++)for(let j=0;j<ns[1];j++){let best=0;for(let k=0;k<ns[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(D.deck[id]<0)continue;const c=D.kind[id],v=c===DECK_CELL.free?(role[id]===DECK_ROLE.heat?6:role[id]===DECK_ROLE.officers?7:role[id]===DECK_ROLE.ratings?8:role[id]===DECK_ROLE.troops?9:D.occ[id]?2:1):c===DECK_CELL.hangar?3:c===DECK_CELL.storage?4:5;if(v>best)best=v;}codes[i*ns[1]+j]=best;}
+ for(let i=0;i<ns[0];i++)for(let j=0;j<ns[1];j++){let best=0;for(let k=0;k<ns[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(D.deck[id]<0)continue;const c=D.kind[id],v=c===DECK_CELL.free?(role[id]===DECK_ROLE.heat?6:role[id]===DECK_ROLE.officers?7:role[id]===DECK_ROLE.ratings?8:role[id]===DECK_ROLE.troops?9:D.occ[id]?2:1):c===DECK_CELL.hangar?3:c===DECK_CELL.storage?4:2/* #153 command and control as parts */;if(v>best)best=v;}codes[i*ns[1]+j]=best;}
  return {nx:ns[0],ny:ns[1],x0:hs.b[0],y0:hs.b[1],dx:hs.cell[0],dy:hs.cell[1],codes,deckY0:D.F.y0,pitch:D.F.pitch,n:D.F.n};}
 // ---------- weapon power conduits ----------
 // Weapon supply is a numerical association with source power points. No grid,

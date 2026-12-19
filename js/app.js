@@ -11816,7 +11816,7 @@ function decksHTML(){
  const P=S?.deckPlan||{},crew=S?.deckCrew||{},warn=[];
  if(R.heatShortM3>0.5)warn.push(`熱変換が ${ja(R.heatShortM3)} m³ 足りません（甲板の空きが足りません）。`);
  if(crew.shortM3>0.5)warn.push(`居住区画が ${ja(crew.shortM3)} m³ 足りません（甲板の空きが足りません）。`);
- const legend=[9,8,7,6,1,2,3,4,5].map(c=>`<span><i class="zone-dot" style="background:${DECK_COLORS[c]}"></i>${DECK_CODE_NAMES[c]}</span>`).join('');
+ const legend=[9,8,7,6,1,2,3,4]/* 2026-12-19 #153 command and control-system zones are drawn as parts */.map(c=>`<span><i class="zone-dot" style="background:${DECK_COLORS[c]}"></i>${DECK_CODE_NAMES[c]}</span>`).join('');
  requestAnimationFrame(drawDeckCanvases);
  return `<div class="pgroup blueprint-card" id="deck-editor"><h4>甲板</h4><dl class="engineering-stats"><div><dt>甲板の数</dt><dd>${num(R.n)} 層（間隔 ${num(R.pitch)} m・天井高 ${num(R.roomH)} m）</dd></div><div><dt>甲板の空き（使える容積）</dt><dd>${ja(P.usableM3||0)} m³</dd></div><div><dt>熱変換</dt><dd>${ja(R.heatPlacedM3)} m³${R.heatTargetM3>0?` / 必要 ${ja(R.heatTargetM3)} m³`:''}</dd></div><div><dt>居住区画（士官／下士官兵）</dt><dd>${ja(crew.officersM3||0)} ／ ${ja(crew.ratingsM3||0)} m³</dd></div>${crew.troopsM3>0||crew.passengers>0||crew.droids>0?`<div><dt>兵員の居住区画（想定搭載）</dt><dd>${ja(crew.troopsM3||0)} m³</dd></div>`:''}</dl>${warn.map(w=>`<p class="neg" data-deck-warning>${esc(w)}</p>`).join('')}
  <p class="note">甲板は船体の最下点から ${num(R.pitch)} m おき、番号は上から数えます。各甲板の空き（部品・指揮区画・制御システム区画・格納区画・貯蔵区画の残り）に、熱変換は熱源の近く、士官の居住区画は指揮区画の近く、下士官兵の居住区画はその周りへ、想定搭載の兵員・ドロイドの居住区画は格納庫の近くへ自動で割り当てます。容積は床の面積 × ${num(R.roomH)} m です。</p>
@@ -11875,7 +11875,7 @@ function refreshZoneFill(force){
    for(const a of [-1,1])for(const b of [-1,1]){ls.seg(P(-1,a,b),P(1,a,b),a<0?floor:col);ls.seg(P(a,-1,b),P(a,1,b),col);ls.seg(P(a,b,-1),P(a,b,1),b<0?floor:col);}}/* 2026-12-16 #135: with the zone view on, each deck's floor is outlined (the deck picked in the deck list brighter) */
    if(on&&zoneActive()&&C.shipZoning(ship)==='decks'){const R=deckReportNow();if(R)for(const d of R.decks){if(!d.box)continue;const b=d.box,sel=d.index===st.deck.sel,col=sel?[255,235,120,235]:[150,200,255,70],ring=y=>{ls.seg([b[0],y,b[2]],[b[3],y,b[2]],col);ls.seg([b[3],y,b[2]],[b[3],y,b[5]],col);ls.seg([b[3],y,b[5]],[b[0],y,b[5]],col);ls.seg([b[0],y,b[5]],[b[0],y,b[2]],col);};ring(b[1]);if(sel)ring(b[4]);}}
    view.setLines('zoneDecks',ls.out());}
- view.upload('zoneCrew',geo?.crew||new Gfx.Geo(4));view.upload('zoneFill',geo?.other||new Gfx.Geo(4));view.upload('zonePick',geo?.pick||new Gfx.Geo(4));requestDraw();
+ view.upload('zoneCrew',geo?.crew||new Gfx.Geo(4));view.upload('zoneFill',geo?.other||new Gfx.Geo(4));view.upload('zoneCmd',geo?.cmd||new Gfx.Geo(4))/* #153 */;view.upload('zonePick',geo?.pick||new Gfx.Geo(4));requestDraw();
 }
 function refreshZoneOverlay(force){
  if(!view)return;refreshZoneFill(force);const key=zoneActive()?JSON.stringify([ship.zones||null,st.zone.leaf,st.zone.cut,eng.adoptedGen]):'off';if(!force&&key===zoneOverlayKey)return;zoneOverlayKey=key;view.setLines('zones',zoneOverlayLines());requestDraw();
