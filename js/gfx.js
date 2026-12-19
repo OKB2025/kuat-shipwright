@@ -1804,6 +1804,7 @@ class Renderer {
       for(const name of ['surfaceArmor','surfaceDevices','surfaceDetail'])this.drawMesh(name,m,.22,0);
       /* the crew zone fills the rest of the interior, fainter than the other zones */this.drawMesh('zoneCrew', m, XRAY_CREW_ALPHA, 0.55);
       this.drawMesh('zoneFill', m, XRAY_ZONE_ALPHA, 0.25);
+      this.drawMesh('zoneCmd', m, XRAY_COMMAND_ALPHA, 0.25);
       for (const n of solids) this.drawMesh(n, m, XRAY_PART_ALPHA);
       this.drawMesh('plant',m,XRAY_PART_ALPHA);this.drawMesh('refPlant',m,XRAY_PART_ALPHA);this.drawMesh('interior',m,XRAY_PART_ALPHA);this.drawMesh('preview',m,XRAY_PART_ALPHA);this.drawMesh('previewRef',m,XRAY_PART_ALPHA,0);
       gl.disable(gl.CULL_FACE); this.drawMesh('fits', m, XRAY_PART_ALPHA);this.drawMesh('refFits', m, XRAY_PART_ALPHA);this.drawMesh('previewFits',m,XRAY_PART_ALPHA);this.drawMesh('previewRefFits',m,XRAY_PART_ALPHA,0);
@@ -4141,13 +4142,14 @@ Renderer.prototype.drawFleet=function(m,opt){
 // lighter. Drawn translucent inside the see-through hull, so the parts standing in a zone show through it.
 // 2026-12-06 how see-through the parts and the hangar/storage zones are in the see-through view (the crew zone is fainter, 0.16).
 const XRAY_PART_ALPHA=.62,XRAY_ZONE_ALPHA=.32,XRAY_CREW_ALPHA=.08/* 2026-12-06 browser check: was .16 drawn on top; many crew zones overlap on screen */;
+const XRAY_COMMAND_ALPHA=.58;/* #153 the command and control-system zones: a filled structure reads as its zone */
 function meshZones(solids,kinds,picked=null){
  // The crew zone is everything not given another use: it goes in its own, fainter mesh, so the others and the parts stand out.
  // (2026-12-07 the crew zone takes priority as storage and hangar do and is drawn in `other` with them; `crew` is left for a kind without priority that holds parts.)
  // 2026-12-06 (user「乗員区画以外を透明ではない普通の区画として描く形」): `other` holds the zones that are not crew zones; it was drawn
  // opaque until the user asked for see-through parts and zones the same day (now XRAY_ZONE_ALPHA, stronger than the crew zone); `pick` is a crew zone being edited (see-through, but stronger than the rest).
- const N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]],shade=[.78,.9,.62,1,.7,.84],uv=[[0,0],[1,0],[1,1],[0,1]],slot=z=>(kinds?.[z.kind]?kinds[z.kind].priority:z.kind!=='empty')?'other':picked===z.id?'pick':z.kind==='empty'?null:'crew'/* 2026-12-06 the zones that hold parts (crew, empty) are the faint mesh; storage and hangar (priority) the stronger one. 2026-12-07 (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして」) the crew zone takes priority too and is drawn as they are. 2026-12-07 (user「空き区画に白色の区画が満たされるのはおかしい。」): an empty zone is no zone in use, so it is not filled; only the one being edited is drawn (its outline stands in the zone editor) */;
- const size=f=>Math.max(64,solids.filter(z=>slot(z)===f).reduce((n,z)=>n+(z.tris?z.tris.length/9*3:z.dirs.length*4),0)),out={crew:new Geo(size('crew')),other:new Geo(size('other')),pick:new Geo(size('pick'))};
+ const N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]],shade=[.78,.9,.62,1,.7,.84],uv=[[0,0],[1,0],[1,1],[0,1]],slot=z=>kinds?.[z.kind]?.structureOnly?'cmd'/* 2026-12-19 #153 (user「透視画面ではしっかり紫色の区画に映るようにして」): the command and control-system zones (a filled structure) are drawn in a stronger mesh of their own */:(kinds?.[z.kind]?kinds[z.kind].priority:z.kind!=='empty')?'other':picked===z.id?'pick':z.kind==='empty'?null:'crew'/* 2026-12-06 the zones that hold parts (crew, empty) are the faint mesh; storage and hangar (priority) the stronger one. 2026-12-07 (user「乗員区画は貯蔵区画らと同様、重ねは拒否する形にして」) the crew zone takes priority too and is drawn as they are. 2026-12-07 (user「空き区画に白色の区画が満たされるのはおかしい。」): an empty zone is no zone in use, so it is not filled; only the one being edited is drawn (its outline stands in the zone editor) */;
+ const size=f=>Math.max(64,solids.filter(z=>slot(z)===f).reduce((n,z)=>n+(z.tris?z.tris.length/9*3:z.dirs.length*4),0)),out={crew:new Geo(size('crew')),other:new Geo(size('other')),pick:new Geo(size('pick')),cmd:new Geo(size('cmd'))};
  for(const z of solids){const base=kinds[z.kind]?.color||[150,150,150],on=picked===z.id,g=out[slot(z)];if(!g)continue;const tone=k=>base.map(v=>Math.round(Math.min(255,(on?v+(255-v)*.45:v)*k)));
   if(z.tris){/* 2026-12-06 the zone drawn with the ship's own skin as its outer wall (Core.zoneSolidsFitted): each triangle takes its own normal, and the shade the six sides would give it */
    const T=z.tris;for(let i=0;i<T.length;i+=9){const A=[T[i],T[i+1],T[i+2]],Bv=[T[i+3],T[i+4],T[i+5]],Cv=[T[i+6],T[i+7],T[i+8]],e=[Bv[0]-A[0],Bv[1]-A[1],Bv[2]-A[2]],f=[Cv[0]-A[0],Cv[1]-A[1],Cv[2]-A[2]],c=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]],l=Math.hypot(c[0],c[1],c[2]);if(!(l>1e-9))continue;const u=[c[0]/l,c[1]/l,c[2]/l];let k=0;for(let a=0;a<3;a++)k+=u[a]*u[a]*shade[a*2+(u[a]>0?1:0)];
@@ -4242,6 +4244,7 @@ class CompatRenderer {
        the parts last, so the parts keep their kind's colour on top */
     for(const name of external.filter(n=>translucent.has(n)))this.rasterMesh(this.meshes[name]?.geo,name,.20,clip);
     this.rasterMesh(this.meshes.zoneFill?.geo,'zoneFill',XRAY_ZONE_ALPHA,null);
+    this.rasterMesh(this.meshes.zoneCmd?.geo,'zoneCmd',XRAY_COMMAND_ALPHA,null);
     for(const name of [...external.filter(n=>!translucent.has(n)),...inside])this.rasterMesh(this.meshes[name]?.geo,name,XRAY_PART_ALPHA,clip);
    }else for(const name of [...external,...(opt.mode==='cut'?inside:[])])this.rasterMesh(this.meshes[name]?.geo,name,name==='hatchRay'?.5:1,clip);
    if(opt.mode==='xray'){this.rasterMesh(this.meshes.zoneCrew?.geo,'zoneCrew',.16,null);this.rasterMesh(this.meshes.zonePick?.geo,'zonePick',.42,null);}
