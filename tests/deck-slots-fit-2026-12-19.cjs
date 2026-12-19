@@ -55,7 +55,9 @@ test('no part reaches into a room slot anywhere, not only at its centre and corn
  const s=C.newShip({L:1600,W:600,H:200,sec:'rect',plan:'rect'},'Large deck slot fixture');
  s.parts=[{id:1,k:'gen',c:[400,100,0],d:30},{id:2,k:'command',c:[1500,100,0],d:20},{id:3,k:'engine',c:[40,100,0],d:40,dir:[-1,0,0]},{id:4,k:'gen',c:[800,37,113],d:18},{id:5,k:'gen',c:[1100,151,-171],d:16}];s.nextId=20;C.syncCompartments(s);
  const D=C.deckCells(s),hs=D.hs,ns=D.ns,parts=C.allOccupied(s).filter(p=>!p._zone&&!C.zoneBoxKind(p)).map(p=>({p,b:C.partAABB(p)}));let rooms=0,looked=0;
- assert.ok(hs.cell[0]>15,`the slots are large (${hs.cell[0].toFixed(1)} m)`);
+ /* expectation changed 2026-12-19 (#154; #153's accepted consequence, user「このまま進める（推奨）」 with finer ~9 m slots as the next task): deck slots are no
+    longer as wide as zoneSpace's columns. The check stays on a ship whose columns are large; its slots are those columns split to no more than DECK_SLOT_MAX. */
+ const Z=C.zoneSpace(s);assert.ok(Z.cell[0]>15,`the interior grid's columns are large (${Z.cell[0].toFixed(1)} m)`);assert.ok(hs.cell[0]<=10+1e-9&&hs.split[0]>1,`split into slots of ${hs.cell[0].toFixed(1)} m`);
  for(let id=0;id<D.N;id++){if(D.deck[id]<0||D.kind[id]!==1||D.occ[id])continue;rooms++;const k=id%ns[2],j=((id-k)/ns[2])%ns[1],i=(id-k-j*ns[2])/(ns[1]*ns[2]),lo=[hs.b[0]+i*hs.cell[0],hs.b[1]+j*hs.cell[1],hs.b[2]+k*hs.cell[2]];
   for(const {p,b} of parts){const L=[0,1,2].map(a=>Math.max(lo[a],b[a])),H=[0,1,2].map(a=>Math.min(lo[a]+hs.cell[a],b[a+3]));if(L.some((v,a)=>H[a]-v<=hs.cell[a]*1e-3))continue;looked++;
    for(let x=0;x<7;x++)for(let y=0;y<3;y++)for(let z=0;z<7;z++){const q=[L[0]+(H[0]-L[0])*(x+.5)/7,L[1]+(H[1]-L[1])*(y+.5)/3,L[2]+(H[2]-L[2])*(z+.5)/7];assert.ok(!C.inPart(p,q),`room slot ${id} has part ${p.id} (${p.k}) reaching into it at ${q.map(v=>v.toFixed(1))}`);}}}
