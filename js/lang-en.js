@@ -11980,3 +11980,40 @@ Object.assign(root.KS_EN.messages,{
  "想定搭載：車両の設計を読み込む": "Planned load: load vehicle design",
 });})(typeof window==="undefined"?globalThis:window);
 // </planned-scale-2026-12-17>
+
+// <charge-zone-2026-12-19> #156 the charging zone, the system design window (main and secondary guns) and the main gun feed order
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "計算待ち": "Awaiting calculation",
+ "充電区画": "Charging zone",
+ "システム設計": "System design",
+ "主砲・副砲": "Main and secondary guns",
+ "充電区画と給電": "Charging zone and feed",
+ "主砲": "Main",
+ "副砲": "Secondary",
+ "蓄電量": "Stored energy",
+ "主砲の数": "Main guns",
+ "給電できる時間": "Feed time",
+ "なし": "None",
+ "{0} m³（{1} 区画）": "{0} m³ ({1} zones)",
+ "{0} TT（{1} J、反応炉の出力 {2} ぶん）": "{0} TT ({1} J, {2} of reactor output)",
+ "{0} TT（{1} J）": "{0} TT ({1} J)",
+ "{0} 門、定格入力 {1}": "{0} guns, rated input {1}",
+ "{0} 門": "{0} guns",
+ "主砲の定格入力で {0}": "{0} at the main guns' rated input",
+ "{0} 門（主砲 {1}）": "{0} guns ({1} main)",
+ "主砲・副砲の割り当て": "Assign main and secondary guns",
+ "主砲にできる砲（ミサイル・点防御以外の砲）がありません。": "There are no guns that can be main guns (guns other than missiles and point defence).",
+ "主砲は、戦闘中に「主砲給電」の命令（自動・給電・保留）で充電区画に蓄えた電力を反応炉からの給電に上乗せして撃ちます（上乗せは主砲の定格入力まで）。副砲は主砲にしていない全ての砲で、これまでどおり反応炉から給電します。充電区画は区画割・区画の箱・甲板で「充電区画」を選ぶと作れ、容積 1 m³ あたり {0} TT を蓄えます。戦闘中は余った電力で充電します。": "In battle, on the Main gun feed order (Auto, Feed, Hold), main guns fire with the energy stored in the charging zones added to the reactor's feed (up to the main guns' rated input). Secondary guns are every gun not set as main and are fed by the reactor as before. Make a charging zone by choosing Charging zone in Zones, a zone box or the decks; it stores {0} TT per m³. In battle it charges from spare power.",
+ "主砲給電": "Main gun feed",
+ "給電": "Feed",
+ "保留": "Hold",
+ "今：給電中": "Now: feeding",
+ "今：蓄電": "Now: storing",
+ "今：給電中 {0} 隻／蓄電 {1} 隻": "Now: {0} feeding / {1} storing",
+ "充電区画の残り {0}%": "Charging zones {0}% full",
+ "自動：主砲が敵艦を射界に捉えたら充電区画から主砲へ上乗せして給電します。給電：今すぐ給電します。保留：蓄えたままにします。充電区画は余った電力で充電します。": "Auto: once a main gun bears on an enemy ship, the charging zones add their energy to the main guns' feed. Feed: feed now. Hold: keep the energy stored. The charging zones charge from spare power.",
+ "主砲給電：{0}（給電中 {1}）": "Main gun feed: {0} (feeding {1})",
+ "主砲給電：{0}（蓄電 {1}）": "Main gun feed: {0} (stored {1})",
+ "主砲給電のための蓄電区画。1 m³ に 0.05 TT を蓄え、余った電力で充電されます。区画割・箱・甲板で作ります。": "A storage zone that feeds the main guns. It stores 0.05 TT per m³ and charges from spare power. Make it in Zones, with a box or on the decks.",
+});})(typeof window==="undefined"?globalThis:window);
+// </charge-zone-2026-12-19>

@@ -16,9 +16,9 @@ const crewAft=s=>s;
 const near=(a,b,e=1e-6,m='')=>assert.ok(Math.abs(a-b)<=Math.max(1,Math.abs(b))*e,`${m} ${a} != ${b}`);
 test('the kinds are empty, crew, hangar and storage; crew, hangar and storage take priority over parts',()=>{
  /* 2026-12-07 #89b expectation changed: the control-systems and command zones joined ZONE_KINDS for a structure's fill only (user「各構造物で区画を編集」, kinds = the zone kinds plus 制御システム区画・指揮区画); the whole-ship partition still offers these four */
- assert.deepEqual(Object.keys(C.ZONE_KINDS).filter(k=>!C.ZONE_KINDS[k].structureOnly).sort(),['empty','hangar','storage'])/* 2026-12-16 #135 expectation changed (review item; user spec「区画を「甲板」単位で管理する」, 「区画整理が格納と貯蔵だけになってないのか」): only empty, hangar and storage are drawn (crew and heat were) */;assert.deepEqual(Object.keys(C.ZONE_KINDS).filter(k=>C.ZONE_KINDS[k].structureOnly).sort(),['command','firecontrol']);
+ assert.deepEqual(Object.keys(C.ZONE_KINDS).filter(k=>!C.ZONE_KINDS[k].structureOnly).sort(),['charge','empty','hangar','storage'])/* 2026-12-19 #156 expectation changed (review item; user「貯蔵庫や格納庫と同じような区画に充電区画を追加」): the charging zone joins the kinds drawn *//* 2026-12-16 #135 expectation changed (review item; user spec「区画を「甲板」単位で管理する」, 「区画整理が格納と貯蔵だけになってないのか」): only empty, hangar and storage are drawn (crew and heat were) */;assert.deepEqual(Object.keys(C.ZONE_KINDS).filter(k=>C.ZONE_KINDS[k].structureOnly).sort(),['command','firecontrol']);
  assert.equal(C.ZONE_KINDS.empty.name,'空き区画');assert.equal(C.ZONE_KINDS.empty.part,null);
- for(const k of ['hangar','storage'])assert.equal(C.ZONE_KINDS[k].priority,true,k);/* #135: crew left the list */assert.notEqual(C.ZONE_KINDS.empty.priority,true,'empty');/* 2026-12-07 expectation changed: crew was without priority */
+ for(const k of ['hangar','storage','charge'/* 2026-12-19 #156 (user「貯蔵庫や格納庫と同じような区画」) */])assert.equal(C.ZONE_KINDS[k].priority,true,k);/* #135: crew left the list */assert.notEqual(C.ZONE_KINDS.empty.priority,true,'empty');/* 2026-12-07 expectation changed: crew was without priority */
 });
 test('an undivided design is one empty zone: no living space from a zone (#135: the crew live on the decks), and nothing else either',()=>{
  const s=mk(),S=C.computeStats(s),R=C.zoneReport(s);assert.equal(R.zones.length,1);assert.equal(R.zones[0].kind,'empty');
@@ -58,7 +58,7 @@ test('a saved heat or crew zone loads as an empty zone (#135; #117 had brought t
  assert.equal(C.zoneSetKind(mk(),1,'heat').ok,false,'a heat zone cannot be made');assert.equal(C.zoneSetKind(mk(),1,'crew').ok,false,'nor a crew zone');
 });
 test('the heat converter is a part in the list again; only the cargo hold repeats a zone',()=>{
- assert.equal(C.PARTS.hdis.catalogHidden,true);assert.notEqual(C.PARTS.hdis.retired,true);assert.deepEqual([...C.ZONE_ONLY_PARTS],['cargo','hdis'])/* 2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again and the converter part leaves the list); a saved converter part still works (below) */;
+ assert.equal(C.PARTS.hdis.catalogHidden,true);assert.notEqual(C.PARTS.hdis.retired,true);assert.deepEqual([...C.ZONE_ONLY_PARTS],['cargo','hdis','chargeStore'])/* 2026-12-19 #156 expectation changed (review item; user「貯蔵庫や格納庫と同じような区画に充電区画を追加」): the charging zone's part is placed through its zone, as the cargo hold *//* 2026-12-16 #117 expectation changed (user「区画の種類に戻す」: the heat converter zone is a zone kind again and the converter part leaves the list); a saved converter part still works (below) */;
  const s=mk();s.parts.push({id:3,k:'hdis',c:[60,40,0],d:30,room:[30,30,30],autoFit:false});s.nextId=4;
  assert.ok(C.computeStats(s).heat.disCap>C.computeStats(mk()).heat.disCap,'the converter converts heat');
 });

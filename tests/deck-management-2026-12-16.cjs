@@ -11,7 +11,7 @@ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 
 test('only the empty, hangar and storage zones are left to draw (with the structure-only command and control-system zones); the automatic boxes are gone',()=>{
  const kinds=Object.entries(C.ZONE_KINDS).filter(([,v])=>!v.structureOnly).map(([k])=>k).sort();
- assert.deepEqual(kinds,['empty','hangar','storage']);
+ assert.deepEqual(kinds,['charge','empty','hangar','storage'])/* 2026-12-19 #156 expectation changed (review item; user「貯蔵庫や格納庫と同じような区画に充電区画を追加」): the charging zone joins the kinds drawn */;
  assert.ok(!C.ZONE_KINDS.crew&&!C.ZONE_KINDS.heat);assert.ok(!C.ZONE_BOX_PARTS.zoneCrew&&!C.ZONE_BOX_PARTS.zoneHeat);
  assert.equal(C.autoPlaceZones,undefined,'the automatic placement button and its Core function are gone');
  assert.ok(!C.STRUCTURE_ZONE_FILLS.includes('crew')&&!C.STRUCTURE_ZONE_FILLS.includes('heat'),'a structure cannot be filled with crew or heat any more');
