@@ -5,9 +5,9 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=
 for(const f of['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])run(fs.readFileSync(path.join(root,f),'utf8'));
 const C=run('Core'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');
 function fn(name,src=app){const m=new RegExp('function '+name+'\\s*\\(').exec(src);assert.ok(m,name);for(let i=src.indexOf('}',m.index);i>=0;i=src.indexOf('}',i+1)){const s=src.slice(m.index,i+1);try{new vm.Script(s);return s;}catch{}}assert.fail(name);}
-// classify and craftCrew live inside Core's closure: taken from core.js as written (CLASSES with classify; craftCrew with its two helpers stubbed — they set the ground status and the class name, not the role).
+// classify and craftCrew live inside Core's closure: taken from core.js as written (CLASSES with classify; craftCrew with its helpers stubbed — they set the ground status and the class name and read the loads, not the role of these unloaded craft).
 const classesDecl=/const CLASSES = \[[\s\S]*?\]\];/.exec(core);assert.ok(classesDecl,'CLASSES');
-const classify=vm.runInContext('(function(){'+classesDecl[0]+fn('classify',core)+';return classify;})()',cx),craftCrew=vm.runInContext('(function(){const groundStatus=()=>null,shipClassFor=()=>({name:"x"});'+fn('craftCrew',core)+';return craftCrew;})()',cx);
+const classify=vm.runInContext('(function(){'+classesDecl[0]+fn('classify',core)+';return classify;})()',cx),craftCrew=vm.runInContext('(function(){const groundStatus=()=>null,shipClassFor=()=>({name:"x"}),craftLoadout=()=>null/* 2026-12-20 #163: craftCrew reads the bombs a design loads (craftLoadout); these test craft load none */;'+fn('craftCrew',core)+';return craftCrew;})()',cx);
 const shipRole=G=>classify({alphaTot:100,ionTot:0,hullVolume:1,Vacc:0,accelG:G,armorAvg:.5}).role;
 test('a ship is 高速 from 3,000 G of today (1,500 G before the doubling), and 砲戦 below it',()=>{
  assert.equal(C.THRUST_SCALE,6.1184)/* 2026-12-10 #102 (expectation changed): was 2; the thresholds stay in today's G (3,000 G 高速, 4,000 G 迎撃機), which is what this file tests */;

@@ -14,6 +14,9 @@
     "len": 4.722,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "70f52b97dafa51a2928ce3860763e846d5faf4a8400e877a015ddf0707b1645a"
    }
   },
   "a_wing_remodel": {
@@ -28,6 +31,9 @@
     "len": 6.89,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "2f544d2f581e5990f68948d5439421f11d097160db4648eb4984d82caa48176d"
    }
   },
   "arc_170": {
@@ -42,6 +48,9 @@
     "len": 12.71,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "6355867fd9a39d498b2362876c7aefc3aa8173db44ffcf890a1a8f03b9d04264"
    }
   },
   "btl_a4": {
@@ -56,6 +65,9 @@
     "len": 22.673,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "f3850b025a9506b3b088b2e58a2df5e447673fb661123cad9c8d0a103e46eae2"
    }
   },
   "btl_b": {
@@ -70,6 +82,9 @@
     "len": 23.022,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "54874763ed39fe87c93298256458b9f2f85fd36694234379b2c0f4d7aa9cf52a"
    }
   },
   "clone_z_95_remodel": {
@@ -84,11 +99,14 @@
     "len": 16.755,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "19ae96821150080f6286c6344ba2faa4ed45bac6dc047d5eaeda3e40364ac1d9"
    }
   },
   "dreadnaught": {
    "combat": {
-    "sha256": "752331fad7dc7c50dc744e27b7040e6b6fc41010ba39bec714fcd104f2369d08"
+    "sha256": "e5c649ef000abf132a6b9e49678ea34e05fad3bb9c33e02be08b000d1e2f0bea"
    },
    "design": {
     "sha256": "9e61af3486c5be5126fd14a5d89dec10f023c2f269939baa9341a6c8c7b31c85",
@@ -115,6 +133,9 @@
     "len": 5.373,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "338b09c0ee9f1032ca96ed486911bf4b05746e851b58b062d444ca39819ed30e"
    }
   },
   "hyena_bomber_remodel": {
@@ -129,6 +150,9 @@
     "len": 12.42,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "35756cb8dd81494dbb57dfd193b92be2bd3b77e344eba884e5799f268c1d89b0"
    }
   },
   "tie_avenger_prototype": {
@@ -143,6 +167,9 @@
     "len": 13.385,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "8a9740762244480a66240039382632ff500049c036561bc86ac500822be0bc6b"
    }
   },
   "tie_d": {
@@ -157,6 +184,9 @@
     "len": 9.2,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "2149944368d87005abd45ce6b58bda978a099fce4735836e09d08e8d570d0972"
    }
   },
   "tie_in_remodel": {
@@ -171,6 +201,9 @@
     "len": 7.7,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "70f29cfe472b7b0b973b10b73b5d347e27d0487077bd6822e2a5b5a6049c3658"
    }
   },
   "tie_ln_remodel": {
@@ -185,6 +218,9 @@
     "len": 7.24,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "3cbf4b9f5e3077653714657900f4a5ac812df72fa1284eb32e214cc4cb62f1bb"
    }
   },
   "tie_sa": {
@@ -199,6 +235,9 @@
     "len": 7.9,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "3f89db7ca5036109a39d79f91aa5f087ebfa2c75e1d9df7c5b7527af3545f482"
    }
   },
   "u_wing": {
@@ -213,6 +252,9 @@
     "len": 20.143,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "a0bdab780ac7b803ec5bd0ad9e6579a862414d0418d8dba27bd46a372ecfe889"
    }
   },
   "v_19_torrent_remodel": {
@@ -227,6 +269,9 @@
     "len": 6,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "aee8bb1a73375c376dc1ce8f3f0412433a6e91e6b9d6ef6da43cb3e3476143fb"
    }
   },
   "v_wing_remodel": {
@@ -241,6 +286,9 @@
     "len": 7.938,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "708c3f3221b00d03079d9d58b4dd62255fd8366a5e9c848a1b10e8d761749c81"
    }
   },
   "vulture_droid_remodel": {
@@ -255,6 +303,9 @@
     "len": 6.96,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "2f873bcac9f8375a90b18a80aa3403cbe477c38f0560aa8f8b809158b8191c04"
    }
   },
   "x_wing_remodel": {
@@ -269,6 +320,9 @@
     "len": 13.381,
     "cls": "スターファイター",
     "craft": true
+   },
+   "craft": {
+    "sha256": "0e6ecee8b3eec7d715e9c9a58b5235b0c1c665c425cb6daa7a51b83fd59957f5"
    }
   }
  }

@@ -9851,6 +9851,7 @@ Object.assign(root.KS_EN.messages,{
 Object.assign(root.KS_EN.terms,{
 "設計した機体・小型艦": "Custom Aircraft & Small Ships",
 "標準機種": "Standard Craft",
+"同封の機体": "Bundled Craft",
 "機種・設計": "Craft Type / Design",
 "編成時の設計": "Assigned Design",
 "設計中": "Current Draft",
