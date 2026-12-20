@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // Calibrate the common mass-specific heat allowance with actual squad power, fuel, shields and cooling.
-const fs=require('fs'),vm=require('vm'),path=require('path'),crypto=require('crypto');
+const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const args=process.argv.slice(2),arg=name=>args.includes(name)?args[args.indexOf(name)+1]:null;
 const root=path.resolve(__dirname,'..'),{C,R}=require(root+'/scripts/update-ship-examples.cjs').loadRuntime(root);
-const cat=arg('--catalog')?vm.runInNewContext(fs.readFileSync(path.resolve(arg('--catalog')),'utf8')+';CRAFT_PRICE_CATALOG'):C.CRAFT_PRICE_CATALOG;
-for(const [key,row]of Object.entries(cat.entries)){C.CRAFT_PRICE_CATALOG.entries[key]=row;R.CRAFT[key].powerProfile=C.cleanCraftPowerProfile(row.powerProfile);}
+// 2026-12-20 the craft price catalogue and its --catalog option are gone; every Rts craft type takes its own power profile (Rts.craftPowerOf).
 const profiles={};for(const key of Object.keys(R.CRAFT)){const p=R.craftPowerOf(R.CRAFT[key]);if(p)profiles[key]=p;}
 function simulate(key,scenario,q){
  C.HEAT.qAllowJPerKg=q;const p=profiles[key],craft=R.CRAFT[key],s={id:key+scenario,craft:key,n:1,n0:1,side:0,pos:[0,0,0],h:[1,0,0],vel:[0,0,0],state:'out',wing:'calibration',ldg:[],ammo:[],foil:scenario==='cruise'?0:1,weaponDemand:scenario!=='cruise',strafeT:scenario==='cruise'?null:600};

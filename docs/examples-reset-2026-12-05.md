@@ -68,7 +68,7 @@
 
 - `js/core.js` の `USER_EXAMPLE_KEYS`・`USER_EXAMPLE_META`・`isUserExample`・`userExampleRow`・`userExampleDesign` と、作例を `SHIP_EXAMPLES`・`DESIGNS` に登録する処理を削除した。Core は作例の一覧も中身も持たない。`Core.exampleSourceKeys()` は、ツールと試験が読み込んだ `USER_EXAMPLES` のキーを返すだけ。
 - 以前の手順 3（Core にキーと表示内容を書く）と、航空機の `craft_<機種>` という名前の決まりは無くなった。
-- 航空機の値段表（`CRAFT_PRICE_CATALOG`、`scripts/update-craft-costs.cjs`）と、戦略マップの機種表は、まだ作例の名前から作る仕組みのまま。中身は空で、今回は触っていない（別の作業）。
+- 航空機の値段表（`CRAFT_PRICE_CATALOG`、`scripts/update-craft-costs.cjs`）と、戦略マップの機種表は、まだ作例の名前から作る仕組みのまま。中身は空で、今回は触っていない（別の作業）。→ 2026-12-20 #163 で値段表を廃止した（[craft-systems.md](craft-systems.md)）。
 - 同じ日に、ユーザーが渡した航空機 18 機（`KUAT_18_Aircraft_R5.zip`）をこの手順で受け取った。
 - 同じ日、ユーザー「設計ファイルの陣営も設定して進めて」：18 機の設計ファイルには陣営の項目が無かったため、設計画面が保存する位置（`"shipClass"` の直後）に `"faction"` だけを足したファイルを受け取り直した（他の内容は 1 バイトも変えていない。受け取ったファイル自体は手元にそのまま残す）。割り当ては次のとおり。
   - 銀河帝国：TIE/ln、TIE/in、TIE/sa、TIE/D、TIE Avenger Prototype

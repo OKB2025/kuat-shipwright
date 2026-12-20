@@ -42,7 +42,7 @@
 
 1. `Core.EXAMPLE_PROFILE_VERSION`（または `FLEET_PROFILE_VERSION`、`COST_MODEL.version`）を上げる。
 2. 行を作り直す（下の「更新」）。
-3. 艦載機の価格カタログを作り直し、検査する：`node scripts/update-craft-costs.cjs`、`--check`。カタログが古いと、その艦載機は戦闘で動かず撃たない（加速度 0、兵装の電力 0。実行時に組み直す逃げ道は無い）。
+3. （2026-12-20 #163 で廃止）艦載機の価格カタログと `scripts/update-craft-costs.cjs` は無くなった。艦載機の値段・性能は設計の写しか、組み込み機種の見積もりから出る（[craft-systems.md](craft-systems.md)）。
 
 上げ忘れは `tests/example-profile-version.cjs` が見つける。保存設計から行を計算し直し、版番号が同じなのに数値が違えば失敗する。
 
