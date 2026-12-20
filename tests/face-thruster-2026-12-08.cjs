@@ -98,11 +98,12 @@ test('a design in surface mode gives the same volumes, in the figures and after 
 });
 test('a table-only craft estimate keeps the support its attitude thrusters gave',()=>{
  const {R}=require('../scripts/update-ship-examples.cjs').loadRuntime(process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'));
- const keys=Object.keys(R.CRAFT).filter(k=>!R.CRAFT[k].design&&!R.CRAFT[k].snapshot&&R.CRAFT[k].systems);assert.ok(keys.length>=10,'table-only craft with estimated systems: '+keys.length);
+ const keys=Object.keys(R.CRAFT).filter(k=>!R.CRAFT[k].design&&!R.CRAFT[k].snapshot&&R.CRAFT[k].systems);/* 2026-12-20 #163 C expectation changed (user「機種表と航空機の価格表の後始末も進めて」): the fighters and bombers left the table; the six landing craft (lambda, sentinel, barge, laat, laatc, c9979) remain. Was: keys.length>=10. */assert.ok(keys.length>=6,'table-only craft with estimated systems: '+keys.length);
  // 2026-12-10 #103 (physics review): unchanged from before #103 — a table-only type's thrusters stand for its built-in control
  // (estimatedCraftSystems); counting them on top would have turned every table type 3.3 times as fast with no design behind it.
  for(const k of keys){const y=R.CRAFT[k].systems;assert.ok(y.maneuverSupport>0,k+' support');assert.equal(y.maneuverRatio,1,k+' ratio');assert.equal(y.turnK,1,k+' turnK');}
- near(R.CRAFT.tie_ln.systems.maneuverSupport,147.126,1e-5);near(R.CRAFT.xwing.systems.maneuverSupport,217.8,1e-5);
+ // 2026-12-20 #163 C expectation changed (user「機種表と航空機の価格表の後始末も進めて」): tie_ln (147.126) and xwing (217.8) left the table; the landing craft's values, unchanged from before (measured on the base), are pinned instead.
+ near(R.CRAFT.laat.systems.maneuverSupport,751.343832,1e-5);near(R.CRAFT.lambda.systems.maneuverSupport,1331.28,1e-5);
 });
 // 2026-12-10 (user「箱ではなくトレンチ砲列のように表面に2次元的に配置する」): the thruster is a region drawn on the skin.
 test('drawn as its outer face only; rays for seating and placement pass through it, picking still finds it; a face saved on an old panel is dropped',()=>{

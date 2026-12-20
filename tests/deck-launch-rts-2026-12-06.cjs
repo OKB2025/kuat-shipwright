@@ -5,15 +5,17 @@
 // squadron aboard (wait 'deck') without opening a door. A design without the figures launches as before.
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
+// 2026-12-20 #163 C: the built-in xwing type is retired; the squadron flies the bundled X-wing design (tests/helpers/bundled-craft.cjs).
+const B=require('./helpers/bundled-craft.cjs');
 let made=null;const profile=()=>{if(made)return made;/* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const ship=require('./helpers/user-dreadnought.cjs').ship(C);return made=C.fleetProfile(C.computeStats(ship),'nebulonb',ship);};
 // A carrier with one open mouth (no door) of 2 craft/s, so only the deck limits the launch.
 function world(deck){
- const p=JSON.parse(JSON.stringify(profile())),w=R.createWorld({region:'kuat',seed:13,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[{craft:'xwing',n:6,wingNo:1}],ground:[],troops:0}],[]]});
+ const p=JSON.parse(JSON.stringify(profile())),w=R.createWorld({region:'kuat',seed:13,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[{craft:B.xwing,n:6,wingNo:1}],ground:[],troops:0}],[]]});
  const u=[...w.units.values()][0],s=[...w.squads.values()][0];u.warp=null;u.velocity=[0,0,0];u.order={type:'hold',fire:false};
  u.p={...u.p,slidingHatches:0,mouths:[{p:[0,20,0],n:[0,1,0],ax:[1,0,0],o:[60,40],r:2,in:[0,0,0],d:10}],...deck};if(!deck)delete u.p.deckReady;
  s.state='docked';s.ops=null;s.t=0;u.mq=[];return {w,u,s};
 }
-const Z=()=>R.CRAFT.xwing.size;/* slots a craft takes at a mouth (the mouth's rate is in slots a second, as before) */
+const Z=()=>R.CRAFT[B.xwing].size;/* slots a craft takes at a mouth (the mouth's rate is in slots a second, as before) */
 // Physics review 2026-12-06: the decks are counted in craft, as the fleet battle's u.ready (deckReady counts craft by their footprints; deckFeed is
 // craft a second). This test first counted them in slots (craft × CRAFT.size), which divided by the craft's size twice.
 test('a design without deck figures launches at the mouth rate, as before',()=>{

@@ -34,7 +34,8 @@ test('an embarked design loads its own geometry after the source save is removed
  assert.equal(run('fleet.assets.get("dsnSaved").design.name'),'User geometry');
 });
 test('standard types and old performance-only snapshots retain their example models',()=>{
- const {run}=setup();assert.equal(run('voyCraftModel("xwing")'),'craft_xwing');
+ // 2026-12-20 #163 C expectation changed (user「機種表と航空機の価格表の後始末も進めて」): the retired table types' example models (VOY_CRAFT_MODEL, xwing → craft_xwing) are gone; an old snapshot still names its own model. Was: voyCraftModel("xwing") === 'craft_xwing'.
+ const {run}=setup();assert.equal(run('voyCraftModel("xwing")'),null);
  assert.equal(run('voyCraftModel("legacy")'),'craft_xwing');assert.equal(run('voyCraftModel(null)'),null);
 });
 test('an old saved-design reference is available under the key used by the craft renderer',async()=>{

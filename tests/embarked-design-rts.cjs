@@ -1,4 +1,7 @@
 const fs = require('node:fs');
+// 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the built-in fighter types are retired; craft that flew one fly the bundled
+// design of the same craft (tests/helpers/bundled-craft.cjs).
+const B=require('./helpers/bundled-craft.cjs');
 const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
@@ -58,7 +61,7 @@ test('default complements keep snapshots and explicit flight-group hierarchy', (
   const air = R.defaultAir({}, 'republic', [{id: 'custom', name: design.name, count: 24, dims: design.dims, design, groupNo: 4, wingNo: 2, groupName: 'Gunboat Group'}]);
   assert.equal(air.length, 2);assert.equal(air[0].design, air[1].design, 'one immutable snapshot is shared in memory');
   for (const q of air) {assert.equal(q.groupNo, 4);assert.equal(q.wingNo, 2);assert.equal(q.groupName, 'Gunboat Group');assert.ok(q.design.blueprint);}
-  const automatic = R.defaultAir({}, 'republic', [{type: 'xwing', count: 84}]);
+  const automatic = R.defaultAir({}, 'republic', [{type: B.xwing, count: 84}]);
   assert.deepEqual(plain(automatic.map(q => q.wingNo)), [1,1,1,1,1,1,2]);
 });
 

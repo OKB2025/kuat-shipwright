@@ -7,7 +7,11 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));
 const {loadRuntime}=require(path.join(root,'scripts/update-ship-examples.cjs'));const {C,R,data}=loadRuntime(root);
 const U=require(path.join(root,'tests/helpers/user-dreadnought.cjs'));
 const plain=v=>JSON.parse(JSON.stringify(v)),near=(a,b,t,m)=>assert.ok(Math.abs(a-b)<=t,`${m||''} ${a} vs ${b}`);
-const AIR=[{name:'X',type:'xwing',count:24},{name:'T',type:'tie_ln',count:48}],GROUND=[{name:'Troops',kind:'troops',count:500}];
+// 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the catalogue fighters are retired (rows naming one are dropped),
+// so the planned air wing is the bundled X-wing and TIE/ln designs (their snapshots, as a row of a loaded design). Both are one-seat craft; the
+// X-wing design has a shield and a hyperdrive, the TIE/ln neither, as the catalogue types had. Was: [{name:'X',type:'xwing',count:24},{name:'T',type:'tie_ln',count:48}].
+const B=require(path.join(root,'tests/helpers/bundled-craft.cjs')),XW=R.CRAFT[B.xwing].snapshot,TIE=R.CRAFT[B.tie_ln].snapshot,ARC=B.arc170;
+const AIR=[{name:'X',design:XW,count:24},{name:'T',design:TIE,count:48}],GROUND=[{name:'Troops',kind:'troops',count:500}];
 const base=U.ship(C),S0=C.computeStats(base);
 const loaded=U.ship(C);loaded.plannedAir=plain(AIR);loaded.plannedGround=plain(GROUND);const S1=C.computeStats(loaded);
 
@@ -29,9 +33,11 @@ test('the planned load changes no figure of the design itself or of the fleet',(
 
 test('the air wing is counted by squadrons: 12 craft of a type a squadron (rounded up), 100 each, +20 shield, +25 hyperdrive',()=>{
  const M=C.AIR_MAINT;assert.deepEqual(plain(M),{squadron:12,perSquadron:100,shield:20,hyper:25});
- const W=S1.plannedAirWing,x=W.types.find(t=>t.key==='xwing'),t=W.types.find(t=>t.key==='tie_ln');
- assert.equal(x.squadrons,2);assert.equal(x.perSquadron,145,'X-wing: shield and hyperdrive');assert.equal(x.maintenance,290);
- assert.equal(t.squadrons,4);assert.equal(t.perSquadron,100,'TIE/ln: neither');assert.equal(t.maintenance,400);
+ // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): a design row's key is 'design:'+its ref. Was: keys 'xwing' and 'tie_ln'.
+ assert.equal(XW.craft.crew,1);assert.equal(TIE.craft.crew,1);assert.deepEqual(plain(C.airWingDrives({design:XW})),{shield:true,hyper:true});assert.deepEqual(plain(C.airWingDrives({design:TIE})),{shield:false,hyper:false});
+ const W=S1.plannedAirWing,x=W.types.find(t=>t.key==='design:'+XW.ref),t=W.types.find(t=>t.key==='design:'+TIE.ref);
+ assert.equal(x.squadrons,2);assert.equal(x.perSquadron,145,'X-wing design: shield and hyperdrive');assert.equal(x.maintenance,290);
+ assert.equal(t.squadrons,4);assert.equal(t.perSquadron,100,'TIE/ln design: neither');assert.equal(t.maintenance,400);
  assert.equal(C.airWingHeadcount([{key:'a',n:13,seats:1}]).squadrons,2,'13 craft are two squadrons');
  assert.equal(C.airWingHeadcount([{key:'a',n:1,seats:1}]).maintenance,100,'one craft is a squadron');
  assert.equal(W.aircrew,24+48);near(W.maintenanceOfficers,W.maintenance*.05,1e-9);
@@ -44,7 +50,8 @@ test('the air wing is counted by squadrons: 12 craft of a type a squadron (round
 test('pilots are officers unless the row says otherwise; other seats are ratings',()=>{
  const a=C.airWingHeadcount([{key:'arc',n:2,seats:3,pilotOfficer:true}]),b=C.airWingHeadcount([{key:'arc',n:2,seats:3,pilotOfficer:false}]);
  assert.equal(a.aircrew,6);assert.equal(a.aircrewOfficers,2);assert.equal(b.aircrewOfficers,0);
- const W=R.airWingPeople([{craft:'arc170',n:2}]);assert.equal(W.aircrewOfficers,2);
+ // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the bundled ARC-170 design (3 seats, the pilot an officer) for the retired type. Was: {craft:'arc170',n:2}.
+ assert.equal(R.CRAFT[ARC].crew,3);const W=R.airWingPeople([{craft:ARC,n:2}]);assert.equal(W.aircrewOfficers,2);assert.equal(W.aircrew,6);
 });
 
 test('the planned people are housed in the crew zones after the ship\'s crew; a shortfall is reported',()=>{
@@ -61,11 +68,18 @@ test('the planned people are housed in the crew zones after the ship\'s crew; a 
 
 test('the store zones: 10 sorties of fuel, laser gas, bombs and missiles, 2 of torpedoes, 15 days of ground supplies',()=>{
  assert.deepEqual(plain(C.PLANNED_STORES),{fuelSorties:10,gasSorties:10,bombSorties:10,missileSorties:10,torpedoSorties:2,groundDays:15,personT:.12});
- const L=S1.planned,load=k=>C.CRAFT_LOADOUT[k]?.load||[];
- let want={torpedo:0,missile:0,bomb:0};for(const r of AIR)for(const o of C.craftOrdnance(r.type)){const kind=/torp/.test(o.kind)?'torpedo':/bomb/.test(o.kind)?'bomb':'missile';want[kind]+=r.count*o.n*(kind==='torpedo'?2:10);}
- assert.deepEqual(plain(L.need.rounds.byKind),want);assert.equal(want.torpedo,24*4*2,'an X-wing carries 4 torpedoes, 2 a launcher on 2 launchers, as craftOrdnance arms it in battle (physics review 2026-12-15: the catalogue load is per station)');
+ // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the rows are designs, so their rounds are their own stations × load
+ // (C.CRAFT_LOADOUT is gone). The bundled X-wing has 2 torpedo launchers of 3 rounds each: 6 a sortie. Was: craftOrdnance(r.type) and 24*4*2 (the catalogue's 4).
+ const L=S1.planned;
+ let want={torpedo:0,missile:0,bomb:0};for(const r of AIR){const c=r.design.craft;for(const o of C.craftOrdnance({stations:c.stations,load:c.load},c.load)){const kind=/torp/.test(o.kind)?'torpedo':/bomb/.test(o.kind)?'bomb':'missile';want[kind]+=r.count*o.n*(kind==='torpedo'?2:10);}}
+ assert.equal(XW.craft.stations.length,1);assert.equal(XW.craft.stations[0].count,2);assert.deepEqual(plain(XW.craft.load),[{k:'ptorp',n:3}]);
+ assert.deepEqual(plain(L.need.rounds.byKind),want);assert.equal(want.torpedo,24*2*3*2,'an X-wing design carries 6 torpedoes, 3 a launcher on 2 launchers, as craftOrdnance arms it in battle (physics review 2026-12-15: the load is per station)');
  assert.equal(L.need.supply.days,15);near(L.need.supply.m3,500*15*C.CREW_SUPPLY_M3_DAY,1e-6);
- assert.ok(L.missing.fuel.length>0,'catalogue craft have no fuel or gas value: listed');assert.ok(S1.warnings.some(w=>w.code==='planned-missing'));
+ // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the planned rows are designs, whose fuel and gas are known; the
+ // catalogue case is a lander row (lambda) on a ship of its own. Was: L.missing.fuel non-empty and a planned-missing warning on S1 (catalogue X-wing/TIE rows).
+ assert.deepEqual(plain(L.missing.fuel),[],'a design\'s fuel is known');assert.deepEqual(plain(L.missing.gas),[],'a design\'s gas is known');
+ {const lam=U.ship(C);lam.plannedAir=[{name:'L',type:'lambda',count:4}];const SL=C.computeStats(lam);
+  assert.ok(SL.planned.missing.fuel.length>0,'catalogue craft have no fuel or gas value: listed');assert.ok(SL.planned.missing.gas.length>0);assert.ok(SL.warnings.some(w=>w.code==='planned-missing'));}
  for(const k of Object.keys(L.short))assert.equal(L.short[k]>0,S1.warnings.some(w=>w.code==='planned-stores'&&w.kind===k)||S1.warnings.some(w=>w.code==='planned-stores'&&w.text.includes(String(Math.ceil(L.short[k])))),k);
 });
 
@@ -82,7 +96,8 @@ test('save and load: plannedAir/plannedGround round-trip; old airWings/groundFor
  const back=C.deserialize(plain(o));assert.deepEqual(plain(back.plannedAir).map(r=>r.count),[24,48]);assert.equal(back._plannedMigrated,undefined);
  const old=plain(C.serialize(base));old.airWings=plain(AIR);old.groundForces=plain(GROUND);const m=C.deserialize(old);
  assert.equal(m._plannedMigrated,true);assert.equal(m.airWings,undefined);assert.equal(m.plannedAir[1].count,48);assert.equal(m.plannedGround[0].count,500);
- assert.deepEqual(plain(C.designPlannedLoad(o).air.map(r=>r.type)),['xwing','tie_ln']);assert.equal(C.designPlannedLoad(C.serialize(base)),null);
+ // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the rows are the bundled designs, named by their ref. Was: r.type → ['xwing','tie_ln'].
+ {const air=C.designPlannedLoad(o).air;assert.deepEqual(plain(air.map(r=>r.design?.ref)),['x_wing_remodel','tie_ln_remodel']);assert.ok(air.every(r=>r.type===undefined));}assert.equal(C.designPlannedLoad(C.serialize(base)),null);
 });
 
 test('a fleet row starts from the planned load, may differ, and the battle flies the row\'s actual load',()=>{
@@ -100,7 +115,8 @@ test('a fleet row starts from the planned load, may differ, and the battle flies
  assert.match(cut('async function voyPrepare(','const voyShort ='),/planned:\s*C\.designPlannedLoad\(/);
  // The battle reads the row, not the design: an empty row flies nothing, a row of 12 X-wings flies them.
  const mk=air=>R.createWorld({mode:'test',region:'kuat',seed:3,sensors:false,designs:[{...rec,plannedAir:plain(AIR)}],sides:[{faction:'republic',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'dreadnaught',air}],[]]});
- assert.equal(mk([]).squads.size,0);const w=mk([{craft:'xwing',n:12}]);assert.equal([...w.squads.values()].reduce((n,q)=>n+q.n0,0),12);
+ // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the bundled X-wing design's key for the retired type. Was: {craft:'xwing',n:12}.
+ assert.equal(mk([]).squads.size,0);const w=mk([{craft:B.xwing,n:12}]);assert.equal([...w.squads.values()].reduce((n,q)=>n+q.n0,0),12);
 });
 
 test('the planned-load panel, its warnings and the migration notice read in English',()=>{
@@ -126,14 +142,16 @@ test('one sortie of a designed craft, through the saved snapshot: its rounds by 
  const cls=k=>/torp/.test(k)?'torpedo':/bomb/.test(k)?'bomb':'missile'/* as ordnanceClass in Core */,want={torpedo:0,missile:0,bomb:0};for(const x of C.craftOrdnance({stations:c.stations,load:c.load},c.load))want[cls(String(x.kind))]+=10*x.n*(cls(String(x.kind))==='torpedo'?C.PLANNED_STORES.torpedoSorties:cls(String(x.kind))==='bomb'?C.PLANNED_STORES.bombSorties:C.PLANNED_STORES.missileSorties);
  assert.ok(want.torpedo>0,'the craft carries torpedoes');assert.deepEqual(plain(L.need.rounds.byKind),want);
  near(L.need.gas.m3,c.systems.laserGasSeconds*c.systems.gasTTs/C.LASER_GAS_TT_M3*10,1e-9,'gas');assert.deepEqual(plain(L.missing.gas),[],'a designed craft\'s gas is known');
- assert.equal(C.plannedSortie({type:'xwing',count:1}).gasM3,null,'a catalogue craft: unknown');
+ // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): a lander for the catalogue case; xwing is no longer a type. Was: {type:'xwing',count:1}.
+ assert.equal(C.plannedSortie({type:'lambda',count:1}).gasM3,null,'a catalogue craft: unknown');
  // a snapshot's own drives decide maintenance
  assert.deepEqual(plain(C.airWingDrives({design:{craft:{shield:1,hyper:2}}})),{shield:true,hyper:true});
  // planned-full takes the craft fuel (it rides in the free stores, which weigh nothing in the design's mass)
  near(L.addT,L.craftT+L.peopleT+L.need.fuel.t,1e-9);
 });
 test('a carried ship is no part of the air wing or of its sorties; a row keeps its pilots\' rank',()=>{
- const s=U.ship(C);s.plannedAir=[{name:'X',type:'xwing',count:12,pilotOfficer:false}];const a=C.normalizeAirWings(s.plannedAir);assert.equal(a[0].pilotOfficer,false);
+ // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the bundled X-wing design row. Was: {name:'X',type:'xwing',count:12,pilotOfficer:false}.
+ const s=U.ship(C);s.plannedAir=[{name:'X',design:plain(XW),count:12,pilotOfficer:false}];const a=C.normalizeAirWings(s.plannedAir);assert.equal(a.length,1);assert.equal(a[0].pilotOfficer,false);
  const r=C.plannedAirRows(s);assert.equal(r[0].pilotOfficer,false);assert.equal(C.airWingHeadcount(r).aircrewOfficers,0);
  const back=C.deserialize(plain(C.serialize(s)));assert.equal(back.plannedAir[0].pilotOfficer,false,'saved and read back');
  assert.deepEqual(C.plannedAirRows({plannedAir:[{name:'S',kind:'ship',count:2,dims:[40,20,10],ref:'save:x'}]}),[],'a carried ship keeps its own crew');
@@ -145,10 +163,11 @@ test('a design carried in another\'s hangar brings no planned load of its own; t
 });
 test('the crew zones are shared by the crew who live there, not the seats; a fleet row keeps the planned pilots\' rank',()=>{
  // 2026-12-15 physics re-review: people = crew in the living space + air wing + support; R.defaultAir copies pilotOfficer.
- const s=U.ship(C);s.plannedAir=[{name:'X',type:'xwing',count:24}];const S=C.computeStats(s),H=S.plannedHousing,A=S.plannedAirWing;
+ // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the bundled X-wing design rows for the retired type. Was: type:'xwing' in all three rows here.
+ const s=U.ship(C);s.plannedAir=[{name:'X',design:plain(XW),count:24}];const S=C.computeStats(s),H=S.plannedHousing,A=S.plannedAirWing;assert.equal(A.aircrew,24);
  near(H.people,(S.crewInLiving??S.crew)+A.total+A.support,1e-9);
- const rows=R.defaultAir({},'rebel',[{name:'X',type:'xwing',count:12,pilotOfficer:false}]);assert.ok(rows.length&&rows.every(r=>r.pilotOfficer===false));
- assert.equal(R.airWingPeople(rows).officers<R.airWingPeople(R.defaultAir({},'rebel',[{name:'X',type:'xwing',count:12}])).officers,true,'ratings for pilots');
+ const rows=R.defaultAir({},'rebel',[{name:'X',design:plain(XW),count:12,pilotOfficer:false}]);assert.ok(rows.length&&rows.every(r=>r.pilotOfficer===false));
+ assert.equal(R.airWingPeople(rows).officers<R.airWingPeople(R.defaultAir({},'rebel',[{name:'X',design:plain(XW),count:12}])).officers,true,'ratings for pilots');
 });
 // 2026-12-15 regression re-review: the planned load through the Worker's patchShip, an old ORBAT serial, the carried blueprint.
 const withLoad=()=>{const s=C.deserialize(C.serialize(U.ship(C)));s.plannedAir=plain(AIR);s.plannedGround=plain(GROUND);return C.deserialize(C.serialize(s));};
@@ -162,17 +181,22 @@ test('patchShip drops an emptied planned load and keeps rows that only change in
  assert.equal(plain(C.serialize(ship2)).plannedAir[0].count,12);
 });
 test('an old serial with airWings only moves to the planned load through deserialize and serialize (ORBAT path)',()=>{
- const old=plain(C.serialize(U.ship(C)));old.airWings=plain(AIR);old.groundForces=plain(GROUND);delete old.plannedAir;delete old.plannedGround;
+ // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): an old serial's catalogue rows are now landers (lambda, sentinel),
+ // which still become scale rows; a row naming a retired type (xwing) is dropped and counted in retiredCraftRows. Was: old.airWings=AIR (xwing 24, tie_ln 48).
+ const OLD_AIR=[{name:'L',type:'lambda',count:24},{name:'S',type:'sentinel',count:48},{name:'X',type:'xwing',count:12}];
+ const old=plain(C.serialize(U.ship(C)));old.airWings=plain(OLD_AIR);old.groundForces=plain(GROUND);delete old.plannedAir;delete old.plannedGround;
  const s=C.deserialize(plain(old)),out=plain(C.serialize(s));
+ assert.equal(s.retiredCraftRows,1,'the X-wing row of the retired type is dropped and counted');assert.equal(s._plannedMigrated,true);
  assert.equal(out.airWings,undefined);assert.equal(out.groundForces,undefined);
  /* 2026-12-17 #144 (user「今の無いはずの航空機を搭載する想定はやめて」, answer「寸法と質量と中隊数」): was [type, count] = ['xwing',24],['tie_ln',48];
     now the catalogue rows become scale rows (no type, the type's box as dims, the same count) because the planned load holds scales only. */
- const scale=k=>plain(C.craftDims(k));assert.deepEqual(out.plannedAir.map(r=>[r.type,r.dims,r.count]),[[undefined,scale('xwing'),24],[undefined,scale('tie_ln'),48]]);assert.equal(out.plannedGround[0].count,500);
+ const scale=k=>plain(C.craftDims(k));assert.deepEqual(out.plannedAir.map(r=>[r.type,r.dims,r.count]),[[undefined,scale('lambda'),24],[undefined,scale('sentinel'),48]])/* 2026-12-20 #163 C: was scale('xwing') 24, scale('tie_ln') 48 */;assert.equal(out.plannedGround[0].count,500);
  assert.deepEqual(plain(C.designPlannedLoad(s)),plain(C.designPlannedLoad(C.deserialize(plain(out)))),'a second load gives the same planned load');
 
  // 2026-12-15 independent save check: a null new key or a file with only plannedGround reads the old air rows too, and says so.
  const mixed=plain(old);mixed.plannedAir=null;mixed.plannedGround=plain(GROUND);const m=C.deserialize(mixed);
- assert.equal(m._plannedMigrated,true);assert.deepEqual(plain(C.serialize(m)).plannedAir.map(r=>[r.type,r.dims,r.count]),[[undefined,scale('xwing'),24],[undefined,scale('tie_ln'),48]])/* 2026-12-17 #144: was [type,count], now scale rows as above */;
+ assert.equal(m._plannedMigrated,true);assert.deepEqual(plain(C.serialize(m)).plannedAir.map(r=>[r.type,r.dims,r.count]),[[undefined,scale('lambda'),24],[undefined,scale('sentinel'),48]])/* 2026-12-17 #144: was [type,count], now scale rows as above; 2026-12-20 #163 C: landers, was scale('xwing') 24, scale('tie_ln') 48 */;
+ assert.equal(m.retiredCraftRows,1,'2026-12-20 #163 C: the retired X-wing row is dropped here too');
  assert.equal(plain(C.serialize(m)).plannedGround[0].count,500,'the new ground rows win; nothing is doubled');
 });
 test('designPlannedLoad hands out copies: editing the fleet row leaves the design alone',()=>{

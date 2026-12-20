@@ -4,6 +4,9 @@
    manual / automated), then 5% damage control and 20% support; the hull's and the structures' volume take none. Officers have single rooms
    (90 m³ a head), ratings two to a room (45 m³ a head). Small craft are unchanged (their seats). */
 const path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test');
+// 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the built-in fighter types are retired; craft that flew one fly the bundled
+// design of the same craft (tests/helpers/bundled-craft.cjs).
+const B=require('./helpers/bundled-craft.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
 const U=require(path.join(root,'tests/helpers/user-dreadnought.cjs'));
 const near=(a,b,tol,msg)=>assert.ok(Math.abs(a-b)<=tol,`${msg||''} ${a} vs ${b}`);
@@ -103,18 +106,18 @@ test('a small craft is crewed by the ships\' roles (2026-12-16 J12-c-0 第3弾)'
 // The embarked air wing (user, second note of 2026-12-11): counted apart from the ship's crew, from the craft alone.
 // 2026-12-11 #112 changed (user spec §2: maintenance by squadrons, not by each craft): the per-craft maintCrew of #111 is gone. Was: maintenance = Σ n × maintCrew, and a TIE needing fewer than a Sentinel. Now each type takes ⌈n ÷ 12⌉ squadrons × (100, +20 with a shield, +25 with a hyperdrive) — C.AIR_MAINT; the rest of the test (seats, officers, support) is as before.
 test('the air wing: maintenance by squadrons of each type, aircrew by seats, apart from the ship\'s crew',()=>{
- const W=R.airWingPeople([{craft:'tie_ln',n:10},{craft:'arc170',n:2}]),tie=R.CRAFT.tie_ln,arc=R.CRAFT.arc170,M=C.AIR_MAINT;
+ const W=R.airWingPeople([{craft:B.tie_ln,n:10},{craft:B.arc170,n:2}]),tie=R.CRAFT[B.tie_ln],arc=R.CRAFT[B.arc170],M=C.AIR_MAINT;
  assert.equal(W.maintenance,1*M.perSquadron+1*(M.perSquadron+M.shield+M.hyper),'one TIE squadron (no shield, no hyperdrive) and one ARC-170 squadron (both)');assert.equal(W.aircrew,10*tie.crew+2*arc.crew);assert.equal(W.total,W.aircrew+W.maintenance);
  assert.equal(tie.maintCrew,undefined);assert.equal(R.CRAFT.sentinel.maintCrew,undefined);
  assert.equal(W.aircrewOfficers,12,'one pilot\'s seat a craft is an officer\'s, the ARC-170\'s gunners are ratings');near(W.maintenanceOfficers,W.maintenance*.05,1e-9);
- const ov=R.airWingPeople([{craft:'arc170',n:2,pilotOfficer:false}]);assert.equal(ov.aircrewOfficers,0,'a wing of rating pilots (clones)');
- const T=R.airTotals([{craft:'tie_ln',n:10}]);assert.equal(T.crew,10*tie.crew+M.perSquadron,'the air wing\'s people');
+ const ov=R.airWingPeople([{craft:B.arc170,n:2,pilotOfficer:false}]);assert.equal(ov.aircrewOfficers,0,'a wing of rating pilots (clones)');
+ const T=R.airTotals([{craft:B.tie_ln,n:10}]);assert.equal(T.crew,10*tie.crew+M.perSquadron,'the air wing\'s people');
  const info={crew:1000,mass:0},d0=R.unitDemand(info),d1=R.unitDemand(info,T.crew);
  near(d1.people-d0.people,T.crew*1.2,1e-9,'the air wing and 20% support for it, no damage control');
 });
 test('the air wing does not depend on the decks, the hatches or any part\'s profile',()=>{
- const W=R.airWingPeople([{craft:'xwing',n:12}]);const {s}=ref();for(const x of [s,...s.parts,...s.fits,...s.hatches])x.crewProfile='automated';
- assert.deepEqual(R.airWingPeople([{craft:'xwing',n:12}]),W);for(const x of [s,...s.parts,...s.fits,...s.hatches])delete x.crewProfile;
+ const W=R.airWingPeople([{craft:B.xwing,n:12}]);const {s}=ref();for(const x of [s,...s.parts,...s.fits,...s.hatches])x.crewProfile='automated';
+ assert.deepEqual(R.airWingPeople([{craft:B.xwing,n:12}]),W);for(const x of [s,...s.parts,...s.fits,...s.hatches])delete x.crewProfile;
  assert.equal(C.airWingCrew,undefined,'the design has no air wing count');
 });
 test('crewHousing: officers single rooms first, ratings two to a room in what is left',()=>{

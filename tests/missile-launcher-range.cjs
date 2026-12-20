@@ -2,6 +2,9 @@
 // (1 m by 4 m, half warhead, 0.03 TT a tonne: 0.0471 TT), no longer 25 TT. The cases below read it from the table; hand-made
 // units that state tt:25 themselves are unchanged.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+// 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the built-in fighter types are retired; craft that flew one fly the bundled
+// design of the same craft (tests/helpers/bundled-craft.cjs).
+const B=require('./helpers/bundled-craft.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console});
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
 const {C,R}=vm.runInContext('({C:Core,R:Rts})',context),plain=q=>JSON.parse(JSON.stringify(q)),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
@@ -59,7 +62,10 @@ test('missile-only AI chooses a standoff within the ranges of its actual launche
 });
 
 test('aircraft squadron release checks its own round range before spending stores',()=>{
- const s={id:'range-squad',craft:'awing',n:1,side:0,home:'carrier',pos:[0,0,0]},w={nextId:1,missiles:[]},t={id:'target',pos:[10000.01,0,0]};R.squadStores(s);const before=plain(s.ammo);
+ // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the catalogue A-wing (missiles in its tubes) is retired; the bundled
+ // Y-wing design carries its missiles on its wing pylons, so its torpedo tube is emptied and the missiles alone are released. Was: craft 'awing'.
+ const s={id:'range-squad',craft:B.ywing,n:1,side:0,home:'carrier',pos:[0,0,0]},w={nextId:1,missiles:[]},t={id:'target',pos:[10000.01,0,0]};R.squadStores(s);
+ assert.deepEqual(plain(s.ldg.map(x=>x.kind)),['ptorp','cmsl','cmsl']);s.ammo[0]=0;const before=plain(s.ammo);
  assert.equal(R.squadRelease(w,0,s,t,false,null).length,0);assert.deepEqual(plain(s.ammo),before);assert.equal(w.missiles.length,0);
  t.pos=[10000,0,0];assert.ok(R.squadRelease(w,0,s,t,false,null).length>0);assert.ok(w.missiles.length>0);assert.ok(w.missiles.every(m=>m.kind==='cmsl'&&m.range===10000&&m.traveled===0&&m.tt===C.ORDNANCE.cmsl.tt&&m.life<=m.range/m.s+1e-9));
 });
@@ -83,8 +89,8 @@ test('an already spent guided round cannot score an impact inside its final-step
 });
 
 test('aircraft store descriptors propagate the round range without changing their warhead',()=>{
- const missiles=C.craftOrdnance('awing').filter(q=>q.kind==='cmsl');assert.ok(missiles.length);assert.ok(missiles.every(q=>q.range===10000&&q.tt===C.ORDNANCE.cmsl.tt));assert.equal(missiles.reduce((n,q)=>n+q.n,0),6)/* 2026-11-24 expectation changed 12 → 6: the A-wing's two tubes hold 3 missiles each (user「ミサイルは発射機あたりに3発」) */;
- const torpedoes=C.craftOrdnance('xwing').filter(q=>q.kind==='ptorp');assert.ok(torpedoes.length);assert.ok(torpedoes.every(q=>q.tt===C.ORDNANCE.ptorp.tt&&q.tt!==C.ORDNANCE.cmsl.tt));
+ const missiles=C.craftOrdnance(R.CRAFT[B.ywing]).filter(q=>q.kind==='cmsl');assert.ok(missiles.length);assert.ok(missiles.every(q=>q.range===10000&&q.tt===C.ORDNANCE.cmsl.tt));assert.equal(missiles.reduce((n,q)=>n+q.n,0),4)/* 2026-12-20 #163 C: the catalogue A-wing is retired; the bundled Y-wing design's four wing pylons take one missile each (a pylon takes one missile, tests/craft-pylons-bomb-bay.cjs). Was: craftOrdnance('awing') 6 (2026-11-24: the A-wing's two tubes hold 3 missiles each, user「ミサイルは発射機あたりに3発」) */;
+ const torpedoes=C.craftOrdnance(R.CRAFT[B.xwing]).filter(q=>q.kind==='ptorp');assert.ok(torpedoes.length);assert.ok(torpedoes.every(q=>q.tt===C.ORDNANCE.ptorp.tt&&q.tt!==C.ORDNANCE.cmsl.tt));
 });
 
 const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
