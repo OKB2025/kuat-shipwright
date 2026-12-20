@@ -1,11 +1,119 @@
 {
  "note": "作例の原本。ユーザーが設計画面で作り、JSON で渡した設計を、gzip にしてここに置く。作例はこのファイルをそのまま読み込んだもの（Core.buildDesign は組み立て直さない）。2026-12-05、ユーザー「作例自体を一度破棄する。全て作り直す」「作例は再生成しない。全て空にする。こっちからJSONで渡す」により、それまでの作例はすべて破棄し、ここは空から始める。",
  "designs": {
+  "a_sf_01_b_wing": {
+   "file": "assets/source/examples/a_sf_01_b_wing.json.gz",
+   "gzip_sha256": "cd10d19fe90d19720a5e551fdb9ae1d2e213d589777b4b4579ff3efd1fc88ff2",
+   "source_sha256": "13d36061c9a09a6d76243ed5f990ca7622ad3d02b1da51dc2c8474d6480f29ed",
+   "source_bytes": 233284
+  },
+  "a_wing_remodel": {
+   "file": "assets/source/examples/a_wing_remodel.json.gz",
+   "gzip_sha256": "6e52be842a0c3e2d52921821194754aa318f43798812dd4b95f38039fd4a437e",
+   "source_sha256": "168420c03ae22a2a64441ea03441832c1a670b26f7b4c630d283f5f881e824c9",
+   "source_bytes": 256269
+  },
+  "arc_170": {
+   "file": "assets/source/examples/arc_170.json.gz",
+   "gzip_sha256": "d97e577757ffde80ddb684f4dea21023d2251f5a61f7d80625f350e06545c62f",
+   "source_sha256": "9463bfde6019ffc992b1e00c7bd546653ada2bba4ac315f90c95e82df76555e3",
+   "source_bytes": 455171
+  },
+  "btl_a4": {
+   "file": "assets/source/examples/btl_a4.json.gz",
+   "gzip_sha256": "ea03871e1fd95663a052d90e4467bb03697eaab9ddade3b148bc3467cb17fac3",
+   "source_sha256": "0a06c2097eb7f6e5a522f835ecb7593063a82d96890af53a59f572c82436ee98",
+   "source_bytes": 580849
+  },
+  "btl_b": {
+   "file": "assets/source/examples/btl_b.json.gz",
+   "gzip_sha256": "a2de7cc873cd76c24bd246d3d0263ec2bc80c4654b6a6d95ee14bf90ba1597b0",
+   "source_sha256": "b9f3786950c1d706fc8ef72cc9ae026dec195a9aaa309de8072a4a89f0465141",
+   "source_bytes": 531327
+  },
+  "clone_z_95_remodel": {
+   "file": "assets/source/examples/clone_z_95_remodel.json.gz",
+   "gzip_sha256": "3d4522fcb8cd787ac81b22332f741ac06e9276768897c56469e81a7e062bcd82",
+   "source_sha256": "9d5be4bacb30620cd5379398675486a48281baac1c8bb543795b76142b4b96ea",
+   "source_bytes": 38551
+  },
   "dreadnaught": {
    "file": "assets/source/examples/dreadnaught.json.gz",
    "gzip_sha256": "1be12ece1446f18d0ec7b7eed35598b9d8a6e1c3e734f6c4e599cd6ffa58a0d8",
    "source_sha256": "6d5b75cb706dabfbdf03eaf07132cc9b24f0f185bfc5a5d5aa1de62a634aa08c",
    "source_bytes": 358543
+  },
+  "droid_tri_fighter": {
+   "file": "assets/source/examples/droid_tri_fighter.json.gz",
+   "gzip_sha256": "0b935b8f49ddaff033b9bcb1ade42d3a6a43966f03e73da374840edabb778765",
+   "source_sha256": "bf6aceccd43d183bbf9616dd7526265c92761b041a9ddd656ed38e8a80adeba0",
+   "source_bytes": 250777
+  },
+  "hyena_bomber_remodel": {
+   "file": "assets/source/examples/hyena_bomber_remodel.json.gz",
+   "gzip_sha256": "79a7130915e6efef148fdc41ff4bfa50dce4e5ecbc6877567a44e50900738f6e",
+   "source_sha256": "2562d242b5aba44a527e568d6515a30a2ec9e10550c1aff010cafe127d171d99",
+   "source_bytes": 42782
+  },
+  "tie_avenger_prototype": {
+   "file": "assets/source/examples/tie_avenger_prototype.json.gz",
+   "gzip_sha256": "5bf61cea0b9ccd3094981a446740e549ce37fb71cfd29c3ea3ece6aa126c1a34",
+   "source_sha256": "777a6276c243119fc44ff0b9557aa7b63c7fb505943dc81c5ebdf443ef26b1b4",
+   "source_bytes": 322734
+  },
+  "tie_d": {
+   "file": "assets/source/examples/tie_d.json.gz",
+   "gzip_sha256": "32d76c9e15f564c843e48acb8949e65424c9f1f65f52d0a8d1601b2b69bb8ec7",
+   "source_sha256": "4a2c98922ab0814a331ff0c63f948383db51bb8a230073851bba538285e6ef6f",
+   "source_bytes": 326664
+  },
+  "tie_in_remodel": {
+   "file": "assets/source/examples/tie_in_remodel.json.gz",
+   "gzip_sha256": "d8870f26b01ade6a0b36a98b846ba2fe5489afaf6384c43525a8826652208b27",
+   "source_sha256": "5508f5096269d101139770869048fef074eebf3909b28d73a1628c7c09ca42fb",
+   "source_bytes": 357514
+  },
+  "tie_ln_remodel": {
+   "file": "assets/source/examples/tie_ln_remodel.json.gz",
+   "gzip_sha256": "e3bdc03fd68b33c3c92476e48cd76b8ec32189abb3522e5ad048a1f0dcaae23f",
+   "source_sha256": "aba374aa79e9554642f7dc36b4c5c41f92d1046d153ee4cdaf511131381499eb",
+   "source_bytes": 284822
+  },
+  "tie_sa": {
+   "file": "assets/source/examples/tie_sa.json.gz",
+   "gzip_sha256": "956255ff0bd9551ad4b1efcb106056701989e0425efcc6444792ecf042d78a56",
+   "source_sha256": "5e097ac6f3748c964f7c7765d29bc503aadf3ac70b055e4b38aea355ee05e330",
+   "source_bytes": 393802
+  },
+  "u_wing": {
+   "file": "assets/source/examples/u_wing.json.gz",
+   "gzip_sha256": "20d2478487c31657525de8ce40518c582bbece647765ba06dcd5c13fe0d16b34",
+   "source_sha256": "f4e5f1e81c4985fe9e25bf5f4dbde6d4201f7142bd32e608e8a3a43585e5ef7f",
+   "source_bytes": 834089
+  },
+  "v_19_torrent_remodel": {
+   "file": "assets/source/examples/v_19_torrent_remodel.json.gz",
+   "gzip_sha256": "26983a088a57811deb5972c12ca8aa30c4146b161df50a9685bea5f531b4b406",
+   "source_sha256": "4154e229c99d234b8a5e1942ef93c4faef184a90562a7669e9f2fb78aa1e77b9",
+   "source_bytes": 35481
+  },
+  "v_wing_remodel": {
+   "file": "assets/source/examples/v_wing_remodel.json.gz",
+   "gzip_sha256": "81c8e0a2ecac2001fff76413c435d7df74a827c9b1761df22ae027eb93460689",
+   "source_sha256": "c3ea8ad35972eb214c7eaf9cefa2a36ac0b47c8e1865e7b5e94940404bd67084",
+   "source_bytes": 36827
+  },
+  "vulture_droid_remodel": {
+   "file": "assets/source/examples/vulture_droid_remodel.json.gz",
+   "gzip_sha256": "c092f70eed9f8c0a193c13df668818a7e8b23aba0d0fc176d570752a4aa80f4e",
+   "source_sha256": "df9a1e519527b4166e33e0e9878d0a2200445ae6b60d195110e48696ff09d2ae",
+   "source_bytes": 36183
+  },
+  "x_wing_remodel": {
+   "file": "assets/source/examples/x_wing_remodel.json.gz",
+   "gzip_sha256": "a51c2dd9b1276039038d214ed0ed47d211e1714b84a8c320a1352d2c2f42efe7",
+   "source_sha256": "3c686d3cd780aa6314893be165cb15a6d14ae0c17c8fb96e6bfd446627d1cb92",
+   "source_bytes": 209199
   }
  }
 }

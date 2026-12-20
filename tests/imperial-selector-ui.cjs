@@ -5,7 +5,7 @@ function setup(){
  for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/lang-en.js','js/i18n.js'])run(fs.readFileSync(path.join(root,file),'utf8'));
  run(`const C=Core,CRAFT_OPEN=false,esc=s=>String(s??''),fLen=n=>n+' m';let fleet={source:'imperial2',saves:[]};`);
  function section(start,end){const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);run(app.slice(a,b));}
- section('const EXAMPLE_PURPOSE =','const titleState =');section('function titleLoadHTML()', '// Patrol:');section('function fleetOptions(', 'function fleetRoster()');/* 2026-11-18: fleetOptions(all=false) since the trial's spawn list also offers hidden examples (the Death Star) */
+ section('// The examples are listed by class, size and purpose only.','const titleState =');/* 2026-12-20 (user「何故ただの設計なのにコアに取り込む必要がある？」): the per-example EXAMPLE_PURPOSE table is gone; the list starts at this comment */section('function titleLoadHTML()', '// Patrol:');section('function fleetOptions(', 'function fleetRoster()');/* 2026-11-18: fleetOptions(all=false) since the trial's spawn list also offers hidden examples (the Death Star) */
  return {run,c,section};
 }
 test('Imperial I and II have exactly one distinct native editor example each',()=>{
@@ -28,7 +28,7 @@ test('native editor example requests preserve the selected variant through the w
  assert.deepEqual(plain(run('calls')),[{kind:'build',payload:{key:'imperial'}},{kind:'build',payload:{key:'imperial2'}}]);
 });
 test('Imperial variant selector and source metadata retain English coverage',()=>{
- const {run}=setup(),texts=plain(run(`['インペリアルI級','インペリアルII級','インペリアルI級｜重砲戦艦','インペリアルII級｜重砲戦艦',EXAMPLE_PURPOSE.imperial2,...Object.values(C.SHIP_EXAMPLES).filter(d=>d.key==='imperial'||d.key==='imperial2').flatMap(d=>[d.name,d.role,d.author,d.note])].filter(Boolean)`));
+ const {run}=setup(),texts=plain(run(`['インペリアルI級','インペリアルII級','インペリアルI級｜重砲戦艦','インペリアルII級｜重砲戦艦',/* 2026-12-20: EXAMPLE_PURPOSE.imperial2 ('艦隊主力・重砲撃戦') is gone with the per-example purpose table; kept as text */'艦隊主力・重砲撃戦',...Object.values(C.SHIP_EXAMPLES).filter(d=>d.key==='imperial'||d.key==='imperial2').flatMap(d=>[d.name,d.role,d.author,d.note])].filter(Boolean)`));
  for(const text of texts){const translated=run('KSI18n.t('+JSON.stringify(text)+')');assert.doesNotMatch(translated,/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u,text);}
  assert.match(run('KSI18n.t("インペリアルII級｜重砲戦艦")'),/Imperial II-class/);
 });

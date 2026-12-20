@@ -14,6 +14,7 @@
 - キー `dreadnaught`（以前の作例と同じキー。公試・パトロール・任務の編成がこのキーで艦を探すため）。
 - 受け取り：`node scripts/build-user-examples.cjs --add dreadnaught <ファイル>`。ファイルは中身を変えずに `assets/source/examples/dreadnaught.json.gz` に置いた。
 - `USER_EXAMPLE_META`：名前「ドレッドノート級」、陣営 `empire`（表示は銀河帝国）、`factions: ['empire','republic']`、役割「艦隊戦・護衛」、全長 600 m。
+  - 2026-12-20：`USER_EXAMPLE_META` は削除した（[examples-reset-2026-12-05.md](examples-reset-2026-12-05.md)）。一覧の名前・陣営・全長は設計ファイルから取る。性能表の行（陣営・艦種）は以前のまま `data/fleet.js` に残る。`USER_EXAMPLE_META` の `factions` はどこからも読まれていなかった（ゲームの共有艦の表は app.js の `VOY_SHARED`）。
 - 共和国でも使う：`js/app.js` の `VOY_SHARED.dreadnaught` を `['empire','republic']` にした（以前は反乱同盟も入っていた）。共和国の艦は `VOY_PAINT` で共和国の塗装になる。
 
 ## 操作要員 16,000 人

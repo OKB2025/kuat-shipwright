@@ -53,6 +53,16 @@ function worker(root,key,out){
   if(entry.model.surface){const d=C.deserialize(JSON.parse(JSON.stringify(blueprint)));C.remount(d,{keepFitPose:true});C.syncCompartments(d);const S=C.computeStats(d),p=C.fleetProfile(S,d.name,d);
    prepared={format:'ks-example-prepared',v:2,key,modelKey:C.profileModelKey(),displayKey:E.displayProjectionHash(),blueprintSha256:entry.model.blueprintSha256,profile:p,displayStats:E.statsOut(S,d)};}}
  else blueprint=G.generateBlueprint(C,key);
+ // 2026-12-20 (user「同封する設計というだけの話でそれ以上のものではないはずだけど」): what the game lists of the example (title screen, fleet
+ // choices) is read from the saved design itself, not from an entry in Core: its name, faction, overall length, class and whether it is a craft.
+ // The class is the same one the catalogue row and the design screen show (computeStats' class), so the list names a ship and a craft
+ // from one table; a design with no parts measures its length by its hull.
+ const listed=C.deserialize(JSON.parse(JSON.stringify(blueprint))),lb=C.shipBounds(listed,{simple:true}),span=lb[3]-lb[0],len=Number.isFinite(span)&&span>0?span:+listed.hull?.L||0;
+ const cls=entry?.cls||(()=>{const d=C.deserialize(JSON.parse(JSON.stringify(blueprint)));C.remount(d,{keepFitPose:true});C.syncCompartments(d);return C.computeStats(d).cls?.name||'';})();
+ // A ship's faction is its catalogue row's (G.rowSeed: a ship with none, or 全陣営, serves the Empire); a craft keeps its own, 全陣営 if none.
+ const craft=C.isCraft(listed),own=Object.hasOwn(C.DESIGN_FACTIONS,listed.faction)?listed.faction:'any',faction=craft?own:entry?.faction||(own!=='any'?own:'empire');
+ const listing={name:listed.name||key,faction,len:Math.round(len*1000)/1000,cls,craft};
+ fs.writeFileSync(path.join(out,key+'.listing.json'),JSON.stringify(listing));
  if(G.stable(sources)!==G.stable(G.sourceHashes(root)))throw Error('Model sources changed while building '+key);
  fs.writeFileSync(path.join(out,key+'.blueprint.json'),JSON.stringify(blueprint));
  fs.writeFileSync(path.join(out,key+'.row.json'),JSON.stringify({entry,sources}));
@@ -69,8 +79,8 @@ async function main(){
   if(r.code!==0){failed.push(key+': '+r.err);console.error(`${key} failed: ${r.err}`);continue;}
   const {entry}=JSON.parse(fs.readFileSync(path.join(out,key+'.row.json'),'utf8')),raw=fs.readFileSync(path.join(out,key+'.blueprint.json'));
   if(entry&&F.sha(F.stable(JSON.parse(raw.toString('utf8'))))!==entry.model.blueprintSha256){failed.push(key+': Blueprint does not match its catalogue row');console.error(`${key} failed: blueprint does not match its row`);continue;}
-  const pf=path.join(out,key+'.prepared.json'),preparedRaw=fs.existsSync(pf)?fs.readFileSync(pf):entry?null:undefined;
-  built.push({key,entry,raw,preparedRaw,ms:r.ms});console.log(`${key.padEnd(14)} built ${Math.round(r.ms/1000)} s`);}};
+  const pf=path.join(out,key+'.prepared.json'),preparedRaw=fs.existsSync(pf)?fs.readFileSync(pf):entry?null:undefined,listing=JSON.parse(fs.readFileSync(path.join(out,key+'.listing.json'),'utf8'));
+  built.push({key,entry,raw,preparedRaw,listing,ms:r.ms});console.log(`${key.padEnd(14)} built ${Math.round(r.ms/1000)} s`);}};
  // Audit 2026-11-16: nothing is written until every selected example has built and the model sources are unchanged.
  // Writing each example as it finished left data/examples rewritten without data/fleet.js and the manifest when a
  // later example failed (the stored files and their hashes then disagreed). On a failure the repository is untouched.
@@ -78,7 +88,7 @@ async function main(){
  try{await Promise.all(Array.from({length:Math.min(o.jobs,order.length)},lane));}finally{fs.rmSync(out,{recursive:true,force:true});}
  if(G.stable(sources)!==G.stable(G.sourceHashes(root)))throw Error('Model sources changed during the refresh; nothing was written. Run it again once they are stable');
  if(failed.length)throw Error('Failed (nothing was written): '+failed.join(' | '));
- for(const {key,entry,raw,preparedRaw,ms} of built.sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key))){const changed=F.storeShip(root,manifest,key,{row:entry,blueprintRaw:raw,preparedRaw});
+ for(const {key,entry,raw,preparedRaw,listing,ms} of built.sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key))){const changed=F.storeShip(root,manifest,key,{row:entry,blueprintRaw:raw,preparedRaw,listing});
   report.push({key,...changed,seconds:Math.round(ms/1000)});console.log(`${key.padEnd(14)} design ${changed.design.padEnd(9)} combat ${String(changed.combat||'-').padEnd(9)} prepared ${String(changed.prepared||'-')}`);}
  manifest.built=new Date().toISOString().slice(0,10);F.writeManifest(root,manifest);F.assemble(root);
  console.log(`Refreshed ${report.length} examples: ${report.filter(r=>r.design==='updated').length} design and ${report.filter(r=>r.combat==='updated').length} combat files rewritten, the rest unchanged`);
