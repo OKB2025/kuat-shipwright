@@ -18,12 +18,12 @@ test('every bundled craft design is registered under its design key, with its fa
 test('a built-in faction flies six squadrons of its own bundled craft: four fighters and two strike craft',()=>{
  for(const f of ['empire','rebel','republic','cis']){const mix=R.CRAFT_MIX[f];assert.equal(mix.length,6,f);
   for(const k of mix){assert.equal(R.CRAFT[k].faction,f,f+' '+k);assert.notEqual(R.CRAFT[k].role,'transport');}
-  const strike=mix.filter(k=>C.missionOrdnance({stations:R.CRAFT[k].stations,reference:R.CRAFT[k].ref},'strike',true).length>0);
-  assert.ok(strike.length>=2,f+' strike craft '+strike.length);
+  const strike=mix.filter(k=>R.CRAFT[k].role==='bomber');
+  assert.equal(strike.length,2,f+' strike craft (bombers) '+strike.length);assert.deepEqual([mix[2],mix[5]],[...strike],f+' a strike squadron after each two fighter squadrons');
   assert.deepEqual(R.factionCraftMix(f),mix,f+' the same answer each time');}
  // The U-wing (transport) is never in a wing; the TIE/ln (no strike ordnance) can only be a fighter.
  assert.ok(!R.CRAFT_MIX.rebel.includes(R.exampleCraftKeys.u_wing));
- assert.ok(R.CRAFT_MIX.empire.slice(0,4).includes(R.exampleCraftKeys.tie_ln_remodel));
+ assert.ok(R.CRAFT_MIX.empire.includes(R.exampleCraftKeys.tie_ln_remodel));assert.notEqual(R.CRAFT[R.exampleCraftKeys.tie_ln_remodel].role,'bomber');
 });
 
 test('the same files load to the same keys and mixes (a save names them by key)',()=>{
@@ -58,4 +58,13 @@ test('each bundled craft snapshot was made under the current profile, weapon and
   assert.equal(s.craft.powerProfile?.profileVersion,C.FLEET_PROFILE_VERSION,ex+' fleet profile (run scripts/refresh-examples.cjs)');
   assert.equal(s.craft.priceVersion,C.COST_MODEL.version,ex+' price model (run scripts/refresh-examples.cjs)');
   assert.notEqual(s.requiresBlueprint,true,ex);assert.notEqual(R.CRAFT[k].requiresBlueprint,true,ex);}
+});
+
+test('a craft that carries bombs, or heavy anti-ship ordnance for its faction, flies as a bomber',()=>{
+ // 2026-12-20 #163 (user「爆弾＋重い対艦装備」, physics review): the bundled bombers were all read as fighters (the classifier saw only the bomb bay).
+ const role=ex=>R.CRAFT[R.exampleCraftKeys[ex]].role,design=ex=>R.CRAFT[R.exampleCraftKeys[ex]].snapshot.craft.role;
+ assert.equal(design('tie_sa'),'bomber','TIE/sa: bombs in its drop chute');assert.equal(design('hyena_bomber_remodel'),'bomber','Hyena: bombs in its launchers');
+ for(const ex of ['tie_sa','hyena_bomber_remodel','btl_a4','btl_b'])assert.equal(role(ex),'bomber',ex);
+ for(const ex of ['tie_ln_remodel','tie_in_remodel','x_wing_remodel','a_wing_remodel','a_sf_01_b_wing','vulture_droid_remodel','v_wing_remodel','arc_170'])assert.equal(role(ex),'fighter',ex);
+ assert.equal(role('u_wing'),'transport');
 });

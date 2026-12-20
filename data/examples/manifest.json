@@ -16,7 +16,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "ac9b9f4bba23074f45c962196111f2d9d89a6c8853f605ce9a70579d48a516a6"
+    "sha256": "70f52b97dafa51a2928ce3860763e846d5faf4a8400e877a015ddf0707b1645a"
    }
   },
   "a_wing_remodel": {
@@ -33,7 +33,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "473310584828f7138e110a9a123d7df69a6892dfdd06589b153921f87c609349"
+    "sha256": "2f544d2f581e5990f68948d5439421f11d097160db4648eb4984d82caa48176d"
    }
   },
   "arc_170": {
@@ -50,7 +50,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "28479a09b3c0979eeba1048e40420bf0f9650296d4ae6c813ed2268badae8cd9"
+    "sha256": "6355867fd9a39d498b2362876c7aefc3aa8173db44ffcf890a1a8f03b9d04264"
    }
   },
   "btl_a4": {
@@ -67,7 +67,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "44ede1d25ab904a58e2ddd2b74b66c6ab5edbff9f1348603885c14389ebf305d"
+    "sha256": "f3850b025a9506b3b088b2e58a2df5e447673fb661123cad9c8d0a103e46eae2"
    }
   },
   "btl_b": {
@@ -84,7 +84,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "0c1823b388ec9f139707efdb54aad41b6ce615166596d603520c5f157fec1a79"
+    "sha256": "54874763ed39fe87c93298256458b9f2f85fd36694234379b2c0f4d7aa9cf52a"
    }
   },
   "clone_z_95_remodel": {
@@ -101,12 +101,12 @@
     "craft": true
    },
    "craft": {
-    "sha256": "70ad514d514799c4c06c32304ffd50fcad811e594cd6bf3beaa0b85578f4bd42"
+    "sha256": "19ae96821150080f6286c6344ba2faa4ed45bac6dc047d5eaeda3e40364ac1d9"
    }
   },
   "dreadnaught": {
    "combat": {
-    "sha256": "752331fad7dc7c50dc744e27b7040e6b6fc41010ba39bec714fcd104f2369d08"
+    "sha256": "e5c649ef000abf132a6b9e49678ea34e05fad3bb9c33e02be08b000d1e2f0bea"
    },
    "design": {
     "sha256": "9e61af3486c5be5126fd14a5d89dec10f023c2f269939baa9341a6c8c7b31c85",
@@ -135,7 +135,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "1e6c7a7b76bf6925c14283f477c4c18739851b251afcc44d5132b6cb9e60e4ae"
+    "sha256": "338b09c0ee9f1032ca96ed486911bf4b05746e851b58b062d444ca39819ed30e"
    }
   },
   "hyena_bomber_remodel": {
@@ -152,7 +152,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "87bd7eeb88a6ab786947527b57b4ab422d20e3957ba7819188df4b130024a243"
+    "sha256": "35756cb8dd81494dbb57dfd193b92be2bd3b77e344eba884e5799f268c1d89b0"
    }
   },
   "tie_avenger_prototype": {
@@ -169,7 +169,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "92b75151a2159216f2c7a3321e5580699854ca994d29274cf3c43c2d21b94dfc"
+    "sha256": "8a9740762244480a66240039382632ff500049c036561bc86ac500822be0bc6b"
    }
   },
   "tie_d": {
@@ -186,7 +186,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "67de27da5973ce1cbd58870d0ab4028cee35cb70cb4df0e9b6e8f588c12ccd43"
+    "sha256": "2149944368d87005abd45ce6b58bda978a099fce4735836e09d08e8d570d0972"
    }
   },
   "tie_in_remodel": {
@@ -203,7 +203,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "b942612b792a6eafbcae64bac10e6922fd19d533ddc3d64cd4d7f205e4c8e97c"
+    "sha256": "70f29cfe472b7b0b973b10b73b5d347e27d0487077bd6822e2a5b5a6049c3658"
    }
   },
   "tie_ln_remodel": {
@@ -220,7 +220,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "261930d1bdeffdefaccfaa3e580ca05ed2887c2910b485ac8bbc3d63c41f0509"
+    "sha256": "3cbf4b9f5e3077653714657900f4a5ac812df72fa1284eb32e214cc4cb62f1bb"
    }
   },
   "tie_sa": {
@@ -237,7 +237,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "9a7bf67780b14010b1af2ef8d45bf8d2ed683cf55d1fbad8116e0223f3a6ba49"
+    "sha256": "3f89db7ca5036109a39d79f91aa5f087ebfa2c75e1d9df7c5b7527af3545f482"
    }
   },
   "u_wing": {
@@ -254,7 +254,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "5866b3505bb4fc78d212db3bfb5dc9b4f91d4496e1f4f04c9796a747ed80b881"
+    "sha256": "a0bdab780ac7b803ec5bd0ad9e6579a862414d0418d8dba27bd46a372ecfe889"
    }
   },
   "v_19_torrent_remodel": {
@@ -271,7 +271,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "e51fa65828d11e5561a316ba6eb6547a160ac1e0bd48891774597d93a1e54115"
+    "sha256": "aee8bb1a73375c376dc1ce8f3f0412433a6e91e6b9d6ef6da43cb3e3476143fb"
    }
   },
   "v_wing_remodel": {
@@ -288,7 +288,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "30dde5f608276aecfcf5e028320feb99b26b6ce95df0f68e84536373fb26bc5c"
+    "sha256": "708c3f3221b00d03079d9d58b4dd62255fd8366a5e9c848a1b10e8d761749c81"
    }
   },
   "vulture_droid_remodel": {
@@ -305,7 +305,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "a021ac7192d7ce6084753bd70c4d0e96b47712aa237e6fd74207dcff8cafc9a8"
+    "sha256": "2f873bcac9f8375a90b18a80aa3403cbe477c38f0560aa8f8b809158b8191c04"
    }
   },
   "x_wing_remodel": {
@@ -322,7 +322,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "73d1c233f2a75cfced9b72a8f3a968597511a9f18a5b0f0153306d796e225757"
+    "sha256": "0e6ecee8b3eec7d715e9c9a58b5235b0c1c665c425cb6daa7a51b83fd59957f5"
    }
   }
  }

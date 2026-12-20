@@ -55,11 +55,14 @@ ARC-170、BTL-B、ハイエナ、V-19、ヴァルチャー、Vウイング、X�
 - `Rts` は読み込み時にそれを `registerDesignCraft` で登録する。キーはプレイヤーの設計と同じ `dsn…`（写しの内容から決まる）。`Rts.exampleCraftKeys[作例キー]` で引ける。陣営は作例の陣営、名前は設計の名前（「（設計機）」を付けない）。
 - 基本 4 陣営（Empire・Rebel Alliance・Republic・CIS）の標準航空団（`CRAFT_MIX`）は `Rts.factionCraftMix` が同封の小型機から決める。
   - 輸送機（U-wing）は入れない。
-  - 役割：対艦攻撃の弾（`missionOrdnance` の strike）を積み、攻撃力が陣営の平均に対して空戦力より高い機体は攻撃機、それ以外は戦闘機。
+  - 役割（ユーザー「爆弾＋重い対艦装備」、2026-12-20）：爆弾を積む設計（投下装置 `cdrop`・爆弾倉 `cbomb`・発射装置に積んだ爆弾）は設計の分類で爆撃機になる（`craftCrew`、`FLEET_PROFILE_VERSION` 82）。さらに、対艦攻撃の弾（`missionOrdnance` の strike）を積み、攻撃力÷陣営の平均が空戦力÷陣営の平均より大きい機体も攻撃機とする（`factionCraftRoles`）。攻撃機は登録時に `role:'bomber'` になり、戦略マップの爆撃機の扱い（揚陸支援の出撃、空戦に加わらない、編隊）と中隊名（爆撃中隊）にもそのまま効く。それ以外は戦闘機。
+  - 2026-12-20 の攻撃機：TIE/sa、Y-wing（BTL-A4）、BTL-B、Hyena。TIE Avenger と B-wing は 1% 未満の差で戦闘機なので、設計を少し変えると入れ替わることがある。
+  - 艦隊戦の `fleetAirRole` は別の定義（strike 弾を 1 発でも積めば攻撃に出る）で、今回は変えていない。
   - 両方あれば戦闘機 4・攻撃機 2 の 6 中隊、片方だけならその 6 中隊。
-  - 役割の中の値打ち＝性能（戦闘機は空戦力、攻撃機は攻撃力）÷（値段／陣営の平均値段＋格納の大きさ／陣営の平均）。最良の 40% 以上の機体で、値打ちに比例して中隊を分ける（最大剰余）。
-  - 2026-12-20 の結果：Empire＝TIE Avenger・TIE/in・TIE/ln・TIE/D 各 1、TIE/sa ×2。Rebel＝A-wing ×2、B-wing、X-wing、Y-wing ×2。Republic＝V-19・V-wing・ARC-170・Z-95 各 1、BTL-B ×2。CIS＝Vulture ×2、Tri-Fighter ×2、Hyena ×2。
-- 同封の小型機が無い陣営は、従来の組み込み機種の一覧のまま。独自陣営は自分で選んだ一覧を使う。
+  - 役割の中の値打ち＝性能（戦闘機は空戦力、攻撃機は攻撃力）÷（値段／陣営の平均値段＋格納の大きさ／陣営の平均）。最良の 40% 以上の機体で、値打ちに比例して中隊を分ける（最大剰余）。中隊の数が同じ機体は値打ちの高い順に並び、一覧は「戦闘機 2・攻撃機 1・戦闘機 2・攻撃機 1」の順になる（格納庫が小さい母艦は先頭から積むので、3 中隊以上入る母艦は攻撃機の中隊を持つ）。
+  - 2026-12-20 の結果：Empire＝TIE/in・TIE/ln・TIE Avenger・TIE/D 各 1、TIE/sa ×2。Rebel＝A-wing ×2、X-wing、B-wing、Y-wing（BTL-A4）×2。Republic＝V-wing・V-19・Z-95・ARC-170 各 1、BTL-B ×2。CIS＝Tri-Fighter ×2、Vulture ×2、Hyena ×2。
+- 同封の小型機が無い陣営は、従来の組み込み機種の一覧のまま。独自陣営は自分で選んだ一覧を使い、同封の小型機も選べる（元にした陣営の一覧を写して始まる）。
+- `craft.json` は設計図を持たないので、`FLEET_PROFILE_VERSION`・`WEAPON_PROFILE_VERSION`・`COST_MODEL.version` を上げたら `scripts/refresh-examples.cjs` で作り直す。`tests/faction-craft-mix.cjs` が版の一致を確かめる。
 - 艦隊編成の「中隊を追加」と空母の標準搭載の行には設計の写し（`design`）が付く。機種の選択肢には同封の小型機も出る。
 - 上陸・輸送用の 6 機種（sentinel・barge・laatc・c9979・lambda・laat）は、設計が届くまで組み込みのまま残す（ユーザー「設計が届くまで残す」）。
 - `profileModelKey` には組み込み機種だけを入れる。設計機の登録でキーが変わり、準備済みの作例が古いと見なされないようにするため。
