@@ -63,6 +63,9 @@ ARC-170、BTL-B、ハイエナ、V-19、ヴァルチャー、Vウイング、X�
   - 2026-12-20 の結果：Empire＝TIE/in・TIE/ln・TIE Avenger・TIE/D 各 1、TIE/sa ×2。Rebel＝A-wing ×2、X-wing、B-wing、Y-wing（BTL-A4）×2。Republic＝V-wing・V-19・Z-95・ARC-170 各 1、BTL-B ×2。CIS＝Tri-Fighter ×2、Vulture ×2、Hyena ×2。
 - 同封の小型機が無い陣営は、従来の組み込み機種の一覧のまま。独自陣営は自分で選んだ一覧を使い、同封の小型機も選べる（元にした陣営の一覧を写して始まる）。
 - `craft.json` は設計図を持たないので、`FLEET_PROFILE_VERSION`・`WEAPON_PROFILE_VERSION`・`COST_MODEL.version` を上げたら `scripts/refresh-examples.cjs` で作り直す。`tests/faction-craft-mix.cjs` が版の一致を確かめる。
+- 作り直しで写しの内容が変わると `dsn…` キーも変わる。保存した艦隊の行は写し（`design`）を持つので読めるが、独自陣営の艦載機の一覧はキーだけを持つので、消えたキーの枠は落ちる（全部落ちれば元の陣営の一覧に戻る）。
+- 攻撃機の `role:'bomber'` は登録時に `Rts.CRAFT` 側へ書く。写しの `craft.role` は設計の分類のまま（Y-wing・BTL-A4 は fighter）で、写しの役割を直接読む処理は無い（2026-12-20 確認）。
+- 設計の分類で爆弾と数えるのは、爆弾倉 `cbomb`・投下装置 `cdrop`・設計の積み荷（`craftLoadout` の load）の bomb。発射装置の既定の積み荷で爆弾になるのは爆弾倉だけなので、魚雷・ミサイルだけの機体は爆撃機にならない。
 - 艦隊編成の「中隊を追加」と空母の標準搭載の行には設計の写し（`design`）が付く。機種の選択肢には同封の小型機も出る。
 - 上陸・輸送用の 6 機種（sentinel・barge・laatc・c9979・lambda・laat）は、設計が届くまで組み込みのまま残す（ユーザー「設計が届くまで残す」）。
 - `profileModelKey` には組み込み機種だけを入れる。設計機の登録でキーが変わり、準備済みの作例が古いと見なされないようにするため。
