@@ -1,4 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+// 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the built-in fighter types are retired; craft that flew one fly the bundled
+// design of the same craft (tests/helpers/bundled-craft.cjs).
+const B=require('./helpers/bundled-craft.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console,performance:{now:()=>0}});
 for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx),plain=x=>JSON.parse(JSON.stringify(x));
@@ -9,7 +12,10 @@ test('a pylon takes one missile, one torpedo or three bombs and is the pylon alo
  const st=C.FITS.cpylon.store;assert.equal(C.storeCapacity(st,'cmsl'),1);assert.equal(C.storeCapacity(st,'ptorp'),1);assert.equal(C.storeCapacity(st,'bomb'),3);
  const s=craft(),r=C.placeFit(s,'cpylon',[6,.5,1],[0,-1,0],0,true);assert.ok(r.fit,r.err);
  const b=C.fitAABB(r.fit),d=C.FITS.cpylon;assert.ok(Math.abs((b[4]-b[1])-d.hm)<1e-6,'no stores hang from the design');
- const S=C.computeStats(s),stations=plain(C.craftStations(s,S));assert.deepEqual(stations,[{fit:'cpylon',mount:'wing',count:2}],'a mirrored pair is one station');
+ const S=C.computeStats(s),stations=plain(C.craftStations(s,S));// 2026-12-20 #163 C (user「設計に積み荷を持たせる」): a station names the fits it groups (ids, for the design screen's load editor) and
+ // carries the first one's stored load (none here). Was: {fit,mount,count} only.
+ assert.deepEqual(stations,[{fit:'cpylon',mount:'wing',count:2,ids:['f'+r.fit.id,'f'+(r.fit.id+1)]}],'a mirrored pair is one station');
+ assert.equal(s.fits.find(f=>f.id===r.fit.id+1)?.k,'cpylon','the mirror is the next fit');
 });
 // 2026-11-23 expectation changed: launch tubes are no longer turned into pylons (user: 「発射管を復活」); the bomb-bay fitting still becomes a compartment.
 test('launch tubes load as tubes and old bomb-bay fittings become bomb-bay compartments',()=>{
@@ -36,7 +42,7 @@ test('a bomb bay must lie wholly inside the structures with its floor on the low
 // 2026-11-23 expectation changed: the stock craft carry their tubes again.
 // 2026-11-27: the BTL-B's canon stations are its tubes and pylons (the refit has no bay; CRAFT_LOADOUT.btlb changed to match).
 test('stock craft carry their canon loads in tubes and bays',()=>{
- for(const [key,type] of [['craft_xwing','xwing'],['craft_btlb','btlb'],['craft_tie_sa','tie_sa']]){
+ for(const [key,type] of [['craft_xwing',B.xwing],['craft_btlb',B.btlb],['craft_tie_sa',B.tie_sa]]){
   const s=C.buildDesign(key),S=C.computeStats(s),L=C.craftLoadout(s);assert.equal(L.canon,true,key);assert.ok(!s.fits.some(f=>f.k==='cbomb'),key);assert.ok(s.fits.some(f=>f.k==='ctorp'),key);
   assert.equal(C.craftStations(s,S).length,C.CRAFT_LOADOUT[type].st.length,key);
  }

@@ -6,6 +6,9 @@
 // Run: node --test tests/traffic-control-2026-12-09.cjs
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test');
+// 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the built-in fighter types are retired; craft that flew one fly the bundled
+// design of the same craft (tests/helpers/bundled-craft.cjs).
+const B=require('./helpers/bundled-craft.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),rt=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),{C,R}=rt;
 const D=require('./helpers/user-dreadnought.cjs');let made=null;const design=()=>made||(made=D.design(C));
 const T=C.TRAFFIC_CONTROL,near=(a,b,rel,msg)=>assert.ok(Math.abs(a-b)<=rel*Math.max(Math.abs(a),Math.abs(b)),`${msg||''} ${a} vs ${b}`);
@@ -400,17 +403,17 @@ test('B: of two ships coming out, the one an unknown convoy stops is among it at
   assert.equal(u0.emergencyStop,undefined);assert.equal(C.len(u0.velocity),0,'the other is at rest');assert.ok(Math.abs(along(u0)-R.RULES.arrive)<2000,'at its stop (70 km), as before stage B: '+along(u0));assert.equal(g.arriveVel,undefined);assert.ok(g.emergencyStop);}
 });
 test('B: a carrier charging in the zone with a squadron out holds its way (at rest it stays); at full charge the control is lifted',()=>{
- const {w,g,us:[u],dest}=twoWorld([{craft:'xwing',n:12}]),s=w.squads.get(u.squads[0]),wing=w.wings.get(s.wing);assert.ok(s&&wing);u.stowed=true;u.velocity=[0,0,0];u.hyperE=0;
+ const {w,g,us:[u],dest}=twoWorld([{craft:B.xwing,n:12}]),s=w.squads.get(u.squads[0]),wing=w.wings.get(s.wing);assert.ok(s&&wing);u.stowed=true;u.velocity=[0,0,0];u.hyperE=0;
  s.state='out';s.pos=[u.pos[0]+3e6,u.pos[1],u.pos[2]];wing.phase='out';assert.equal(R.jumpBarred(w,u),'jump-exclusion');assert.equal(R.orderJump(w,g.id,dest).ok,true);
  for(let i=0;i<4*60;i++)R.tick(w,.25);assert.ok(['out','return'].includes(s.state)&&s.n>0,'the fixture: the squadron is still out after a minute ('+s.state+')');assert.ok(!g.spool.lifted);assert.ok(C.len(u.velocity)<1,'charging, the carrier has not set out: '+C.len(u.velocity));
  // the same carrier with nothing out makes for the edge of the zone at the controlled speed while it charges
- {const {w:w2,g:g2,us:[v],dest:d2}=twoWorld([{craft:'xwing',n:12}]);v.stowed=true;v.velocity=[0,0,0];v.hyperE=0;assert.equal(R.orderJump(w2,g2.id,d2).ok,true);for(let i=0;i<4*60;i++)R.tick(w2,.25);assert.ok(C.len(v.velocity)>.5*T.controlledSpeedMps,'with its craft aboard it runs for the edge: '+C.len(v.velocity));}
+ {const {w:w2,g:g2,us:[v],dest:d2}=twoWorld([{craft:B.xwing,n:12}]);v.stowed=true;v.velocity=[0,0,0];v.hyperE=0;assert.equal(R.orderJump(w2,g2.id,d2).ok,true);for(let i=0;i<4*60;i++)R.tick(w2,.25);assert.ok(C.len(v.velocity)>.5*T.controlledSpeedMps,'with its craft aboard it runs for the edge: '+C.len(v.velocity));}
  u.hyperE=C.hyperUnitNeedJ(u);g.spool.t=g.spool.need;let top=0,lifted=false;for(let i=0;i<4*40&&g.sys!=null;i++){R.tick(w,.25);lifted=lifted||!!g.spool?.lifted;if(!u.hyperBurst)top=Math.max(top,C.len(u.velocity));}assert.ok(lifted,'at full charge the control is lifted');assert.ok(top<=T.controlledSpeedMps+1,'2026-12-10: and it does not run on its engines (the drive takes it out): '+top);
 });
 // 2026-12-18 #132 (user 2026-12-16「航空機も従う」): a squadron on its own hyperdrive (a cross-system strike) whose burst ends inside the
 // jump-exclusion zone enters hyperspace only once out of it, running on at its speed, as a ship does (above). Main let it enter inside the zone.
 test('B: a squadron whose burst ends inside the zone enters only once out of it, running on at its speed',()=>{
- const {w,us:[u],dest}=twoWorld([{craft:'xwing',n:12}]),s=w.squads.get(u.squads[0]),wing=w.wings.get(s.wing),sys=u.sys,scene=R.systemScene(w,sys);assert.equal(R.orderRaid(w,wing.id,dest).ok,true);
+ const {w,us:[u],dest}=twoWorld([{craft:B.xwing,n:12}]),s=w.squads.get(u.squads[0]),wing=w.wings.get(s.wing),sys=u.sys,scene=R.systemScene(w,sys);assert.equal(R.orderRaid(w,wing.id,dest).ok,true);
  for(let i=0;i<4*1200&&!s.hyperBurst&&s.sys===sys;i++)R.tick(w,.25);assert.ok(s.hyperBurst,'the burst began');
  s.hyperBurst.t=s.hyperBurst.duration;s.vel=s.hyperBurst.direction.map(x=>x*HALF_C);s.pos=[scene.center[0]+s.hyperBurst.direction[0]*1e6,0,scene.center[2]+s.hyperBurst.direction[2]*1e6];assert.equal(C.inJumpExclusion(scene,s.pos),true);
  const p0=s.pos.slice();R.tick(w,.01);assert.equal(s.sys,sys,'not entered inside the zone');assert.ok(s.hyperBurst,'the burst stays while it runs on');near(C.len(C.sub(s.pos,p0)),HALF_C*.01,1e-6,'it ran on at 0.5c');

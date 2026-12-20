@@ -7,6 +7,9 @@
 // and the aim 「あればとりあえず1、そのあとは容積による」. Kept apart on purpose, for a reason in docs/craft-design-parity-2026-12-16.md:
 // the shield's standoff (a craft would hold its own fuse bursts).
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict'),{test}=require('node:test');
+// 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the built-in fighter types are retired; craft that flew one fly the bundled
+// design of the same craft (tests/helpers/bundled-craft.cjs).
+const B=require('./helpers/bundled-craft.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));
 const {C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
 const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');
@@ -113,7 +116,7 @@ test('a craft stows its shield as a ship does, and moves stowed on the physical 
 // 2026-12-16 (user「近づくと自動で減速するのではなく逆噴射で減速して艦に近づき、トラクタービームで捕捉されて回収」;「ハッチまで引いて入れる」,「相対速度を合わせて侵入」)
 function squadronWorld(enemy,trac){const vm=require('node:vm'),cx=vm.createContext({console:{log(){},warn(){},error(){}}});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
  const {R,D}=vm.runInContext('({R:Rts,D:YardFleetData.designs})',cx),plain=x=>JSON.parse(JSON.stringify(x));
- const w=R.createWorld({mode:'test',region:'kuat',sensors:false,seed:37,designs:[plain(D.dreadnaught)],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'dreadnaught',air:[{craft:'xwing',n:4}]}],enemy?[{design:'dreadnaught',air:[]}]:[]]});
+ const w=R.createWorld({mode:'test',region:'kuat',sensors:false,seed:37,designs:[plain(D.dreadnaught)],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'dreadnaught',air:[{craft:B.xwing,n:4}]}],enemy?[{design:'dreadnaught',air:[]}]:[]]});
  const home=[...w.units.values()].find(u=>u.side===0),wing=[...w.wings.values()][0],s=w.squads.get(wing.squads[0]);if(!home.p.mouths?.length)home.p={...home.p,mouths:[{hatchId:603,p:[5,-47.6,0],n:[-1,0,0],ax:[0,0,1],o:[41.8,11.2],r:0.1095,in:[24,-47.4,0],d:19,sl:1,bs:[38,13.5,44]}]}/* 2026-12-17 R24 turret swap (user「固定台座は円形以外は含めない。円形部分は艦内に入り込む区画扱い」; the Dreadnought is the user's to fix:「ドレッドノート級の修正はこっちで行う」): old the example's profile had this aft mouth of hatch #603; the R24 point-defence twins #258/#338 now sink their round base into the hull, where its room overlaps hangar #601, so the regenerated profile has no mouth. The squadron's return is tested against the mouth the profile had (recorded from data/fleet.js at 0bd1ee5b) */;if(trac)home.p={...home.p,trac:1};
  for(const u of w.units.values()){u.manual=false;u.velocity=[0,0,0];R.orderUnit(w,u.id,{type:'hold'});}
  if(enemy){const e=[...w.units.values()].find(u=>u.side===1);e.sys=home.sys;e.pos=[home.pos[0]+3e6,home.pos[1],home.pos[2]];}

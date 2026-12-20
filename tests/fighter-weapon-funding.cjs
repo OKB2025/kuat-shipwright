@@ -29,7 +29,8 @@ test('a fully funded canonical cadence retains its nominal shot energy and gas-e
 test('a cold stock type takes its estimated arcs without synchronously building a model',()=>{
  /* 2026-12-20 #163 expectation changed (user「機種表と航空機の価格表の後始末も進めて」): the craft price catalogue (C.CRAFT_PRICE_CATALOG, C.craftCatalogPrice) was retired; it was empty since #161, so this subtest passed on a stub or an empty loop. It now checks the retirement and the path that replaced it. */
  assert.equal(C.craftCatalogPrice,undefined);assert.equal(C.CRAFT_PRICE_CATALOG,undefined);
- const c=R.CRAFT.vulture,oldArcs=c.fireArcs,oldBuild=C.buildDesign;delete c.fireArcs;C.buildDesign=()=>{throw Error('combat must not build the stock fighter');};try{const s={craft:'vulture',pos:[0,0,0],h:[1,0,0],laserGas:100};assert.ok(R.squadLaserEnergy(s,[1000,0,0],.1)>0);assert.ok(Array.isArray(c.fireArcs)&&c.fireArcs.length>0);}finally{C.buildDesign=oldBuild;if(oldArcs===undefined)delete c.fireArcs;else c.fireArcs=oldArcs;}
+ // 2026-12-20 #163 C: the Vulture left the type table; the LAAT/i, a gunship still on it, stands in (was R.CRAFT.vulture).
+ const c=R.CRAFT.laat,oldArcs=c.fireArcs,oldBuild=C.buildDesign;delete c.fireArcs;C.buildDesign=()=>{throw Error('combat must not build the stock fighter');};try{const s={craft:'laat',pos:[0,0,0],h:[1,0,0],laserGas:100};assert.ok(R.squadLaserEnergy(s,[1000,0,0],.1)>0);assert.ok(Array.isArray(c.fireArcs)&&c.fireArcs.length>0);}finally{C.buildDesign=oldBuild;if(oldArcs===undefined)delete c.fireArcs;else c.fireArcs=oldArcs;}
 });
 test('a craft with neither arcs nor an estimate fails closed without entering the factory',()=>{
  /* 2026-12-20 #163 expectation changed (user「機種表と航空機の価格表の後始末も進めて」): this stubbed the retired C.craftCatalogPrice to null for the Vulture; with the catalogue gone a built-in type always has its estimate (the subtest above), so the closed case is a craft that is neither built in nor carries arcs. */

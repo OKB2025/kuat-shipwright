@@ -106,10 +106,8 @@ test('sortie options, examples, source notes and accessible controls retain Engl
     for (const key of ['name','role','author','source','license','credit','note']) if (typeof example[key]==='string') translated(example[key]);
   }
   translated(C.ORDNANCE_EVIDENCE);
-  for (const row of Object.values(C.CRAFT_LOADOUT)) {
-    translated(row.src);
-    for (const variant of row.alt || []) {translated(variant.name);translated(variant.src);}
-  }
+  // 2026-12-20 #163 expectation changed (user「機種表と航空機の価格表の後始末も進めて」): the canon loadouts by craft type (C.CRAFT_LOADOUT) were retired with the type table; a craft's load is now stored on its design (fit.load / part.load), so there are no catalogue source notes to translate.
+  assert.equal(C.CRAFT_LOADOUT, undefined);
   translated(C.POWER_AUTO_NOTE);
   for (const speed of [1,4,16,64]) translated(`時間 ${speed} 倍`);
   for (const m of (app+fs.readFileSync(path.join(root,'index.html'),'utf8')).matchAll(/<optgroup label="([^"]*)"/g)) translated(m[1]);

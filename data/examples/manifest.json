@@ -4,9 +4,9 @@
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
-    "sha256": "90a3b88e72f0bc2583df4e1521757d4dc3df4e022683e0b51a0f80a117d2c502",
-    "jsonSha256": "4f263e10ced95095ca85d3405c67ed2c496c98b62f6ede1128d21a543ef9a5d1",
-    "blueprintSha256": "b9b64afa0fd9e6ff7ee1ba7a4a71dde35271b25a5198bb2fdf0f3df740f28951"
+    "sha256": "ba3f5d7da7298f1c8bfe2ed6aa356b262f8ac0f1531eb8d7ad6a39382c858442",
+    "jsonSha256": "01116f55585b2f946cf0a602d58178250d933c8cd8a461529269adc80c03e3c1",
+    "blueprintSha256": "93c3a66a293674394fd22896b5484a4d3ddf97eb6c2455b2dbfd04c65551b1ab"
    },
    "listing": {
     "name": "A/SF-01 B-wing (Endor)",
@@ -16,7 +16,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "70f52b97dafa51a2928ce3860763e846d5faf4a8400e877a015ddf0707b1645a"
+    "sha256": "83fbb4fa1f56449ae3a21c0fd80978f4afb9ff4e4400ce89c13a4b439fd5ed2c"
    }
   },
   "a_wing_remodel": {
@@ -72,9 +72,9 @@
   },
   "btl_b": {
    "design": {
-    "sha256": "351f9cdabef8c288575b5eefe45621b5862a690440166d4612097616faa02973",
-    "jsonSha256": "0299d4d9a79a78c6495bc1ca05a79aecb5cebb6d4e60a911cbdbf6ef83eb4167",
-    "blueprintSha256": "6851d92c52f9fbb02237718db3deac2cb228478b2d250ae9bd4f4d3999590667"
+    "sha256": "796bb79965f3ed5f65ebabe22126a26e43c5a8265e903718160a4ca8567b8a45",
+    "jsonSha256": "0e772abedd8e79d36d2508f68ea98dbd40240173185aad58e0b4b9d4b5858750",
+    "blueprintSha256": "1d9e0df2f1610aae47f5a8ab13c34da65dea7c6ace21722da380d69b3c90b8fd"
    },
    "listing": {
     "name": "BTL-B Y-wing",
@@ -84,7 +84,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "54874763ed39fe87c93298256458b9f2f85fd36694234379b2c0f4d7aa9cf52a"
+    "sha256": "0a108511df1d0f304f89ae9c752de691183bfd93541fb9288032a52742b430b0"
    }
   },
   "clone_z_95_remodel": {
@@ -225,9 +225,9 @@
   },
   "tie_sa": {
    "design": {
-    "sha256": "423ad7b9e666b2ac1ad14bd6df27d93d4f922a26c81cfd0e920b9c5be0dbcd28",
-    "jsonSha256": "c296915629ab9bb4b27a03e429413dce68d6c527f88445099484c8724afd7c5d",
-    "blueprintSha256": "5c6d28ea770e3e0349a254ab2e6720d5c70799b09713bad0392ade44aed8df7f"
+    "sha256": "1517d86c86550a6dd7f8e3c767456a30e5f7aaea9e5c409ac06ed5c90e2ffeca",
+    "jsonSha256": "08140a8f9825a72830c8ca73f0d2b86ed9fa5ef0d057ad176cf41f2a5944cae5",
+    "blueprintSha256": "48e5d4b98f567ee64dccb15d2394fb414cf95afd7a5986bfd0c96aea3662d6ab"
    },
    "listing": {
     "name": "TIE/sa Bomber",
@@ -237,7 +237,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "3f89db7ca5036109a39d79f91aa5f087ebfa2c75e1d9df7c5b7527af3545f482"
+    "sha256": "bf4fde805b01d86cd195fa796c46bd71dd42a91b6e5cf5bea8d45082370df6b3"
    }
   },
   "u_wing": {
@@ -310,9 +310,9 @@
   },
   "x_wing_remodel": {
    "design": {
-    "sha256": "f652373c4b110f9fb5cef5fefce32a9c9bd310207fe4f5edc624ee4b293345ad",
-    "jsonSha256": "7cac53b42a7eeffe0c99e346dbcfee467677828e242f01f6edc7a3d827b38f7e",
-    "blueprintSha256": "fa04823a1d783acb2778c9ccf3a5cacc4a33dab374a00ad98083a9ed486b6326"
+    "sha256": "52ffa43f97c76d53562c7bd9ff311c1ecad28690fa5578649a73f4b6caf1392d",
+    "jsonSha256": "90d4556c4468ed90a303a4469841374573f2c49c2c8bff3af81d48ab9f5ab8c0",
+    "blueprintSha256": "29ee2d1fd0ba318107ae79f4301b5a31f20fbdfccec744c07ecc725e966faea7"
    },
    "listing": {
     "name": "T-65B X-wing",
@@ -322,7 +322,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "0e6ecee8b3eec7d715e9c9a58b5235b0c1c665c425cb6daa7a51b83fd59957f5"
+    "sha256": "381628097d083851d272f2d6bbb89e084e3ee83a062091fa9ca8427a6eceb1ac"
    }
   }
  }

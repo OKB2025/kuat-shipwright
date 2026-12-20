@@ -3,9 +3,9 @@
  "designs": {
   "a_sf_01_b_wing": {
    "file": "assets/source/examples/a_sf_01_b_wing.json.gz",
-   "gzip_sha256": "90a3b88e72f0bc2583df4e1521757d4dc3df4e022683e0b51a0f80a117d2c502",
-   "source_sha256": "4f263e10ced95095ca85d3405c67ed2c496c98b62f6ede1128d21a543ef9a5d1",
-   "source_bytes": 233279
+   "gzip_sha256": "77a6870b91df08f4a98fd95da58d08479057fc3231f15839f890bf4be62548b4",
+   "source_sha256": "dc25a4cdbbc39c40336748128a163c3f4ea2724fac952205c8942cb6bd3aff78",
+   "source_bytes": 233333
   },
   "a_wing_remodel": {
    "file": "assets/source/examples/a_wing_remodel.json.gz",
@@ -27,9 +27,9 @@
   },
   "btl_b": {
    "file": "assets/source/examples/btl_b.json.gz",
-   "gzip_sha256": "62d1272185e076ef2109824891f8e2d1a9c77cd8347dfe4a07e638441dacedc0",
-   "source_sha256": "b53eed48b05846081a20c14b47c57e1400039de2e99071a68c5b8c8bdaefac19",
-   "source_bytes": 531348
+   "gzip_sha256": "ce496595b5874368f186efb2e070edb6f039f0a5d391fcbeba41ac03dceb8db0",
+   "source_sha256": "f39577bda7292211c449fe4f9c13e5879fa9815465e37bd594747a879d3ed070",
+   "source_bytes": 531506
   },
   "clone_z_95_remodel": {
    "file": "assets/source/examples/clone_z_95_remodel.json.gz",
@@ -81,9 +81,9 @@
   },
   "tie_sa": {
    "file": "assets/source/examples/tie_sa.json.gz",
-   "gzip_sha256": "46583e6ba1cfa4b0ee612378864f2c64840e50e30e35e66722ce875afab3b32e",
-   "source_sha256": "7c17a993ba028fa45f0715488a07f171c77d4f3fb98cb532340ee9081dae65bb",
-   "source_bytes": 393821
+   "gzip_sha256": "15b9f23059afdcae8dea61e2efcdd4fc934ac9caf7b4c3c06668aabf530b7db2",
+   "source_sha256": "ff10521dae90a9601bbdb0822c484e6a106d231feeb105bfe662e13fce25ae52",
+   "source_bytes": 393874
   },
   "u_wing": {
    "file": "assets/source/examples/u_wing.json.gz",
@@ -111,9 +111,9 @@
   },
   "x_wing_remodel": {
    "file": "assets/source/examples/x_wing_remodel.json.gz",
-   "gzip_sha256": "f652373c4b110f9fb5cef5fefce32a9c9bd310207fe4f5edc624ee4b293345ad",
-   "source_sha256": "7cac53b42a7eeffe0c99e346dbcfee467677828e242f01f6edc7a3d827b38f7e",
-   "source_bytes": 209210
+   "gzip_sha256": "dc96caa9cb2178fa6e5fc9a8f5fdd88666d4e3b9017d64051c90fde043bcb89f",
+   "source_sha256": "96bd54fcf3959c701308554c626e6dfbed0fa904fdee9a1698bf8db482bd9293",
+   "source_bytes": 209264
   }
  }
 }

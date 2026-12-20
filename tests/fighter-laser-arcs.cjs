@@ -1,4 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+// 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the built-in fighter types are retired; craft that flew one fly the bundled
+// design of the same craft (tests/helpers/bundled-craft.cjs).
+const B=require('./helpers/bundled-craft.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console});
 for(const p of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,p),'utf8'),context,{filename:p});
 const {C,R}=vm.runInContext('({C:Core,R:Rts})',context),plain=v=>JSON.parse(JSON.stringify(v));
@@ -7,7 +10,7 @@ function custom(arcs){const snapshot={name:'Directional craft',dims:[12,9,3],cra
 const fixed=(dir,gun=1,aa=gun)=>({fixed:true,dir,up:[0,1,0],gun,aa,cycle:.12});
 
 test('stock and legacy fighter batteries only fire within the forward barrel cone',()=>{
- const s={craft:'tie_ln',pos:[0,0,0],h:[1,0,0]};
+ const s={craft:B.tie_ln,pos:[0,0,0],h:[1,0,0]};
  near(R.squadFireArc(s,[1000,0,0]),1);near(R.squadFireArc(s,[1000,80,0]),1);
  for(const point of [[-10,0,0],[0,0,50],[0,50,0],[1000,160,0]])near(R.squadFireArc(s,point),0);
  s.h=[0,0,-1];near(R.squadFireArc(s,[0,0,-1000],'aa'),1);near(R.squadFireArc(s,[1000,0,0],'aa'),0);
@@ -27,7 +30,7 @@ test('real turrets keep their mounting hemisphere while fixed guns cannot inheri
 });
 
 test('a strafing fighter can engage forward hull surfaces without shooting backwards after passing',()=>{
- const target={pos:[0,0,0],yaw:0,p:{len:1600,width:800,height:400}},s={craft:'tie_ln',pos:[900,235,0],h:[-1,0,0]};
+ const target={pos:[0,0,0],yaw:0,p:{len:1600,width:800,height:400}},s={craft:B.tie_ln,pos:[900,235,0],h:[-1,0,0]};
  near(R.squadFireArc(s,target.pos),0,'centre lies below the fixed-gun cone');near(R.squadFireArc(s,target),1);
  s.pos=[-950,235,0];near(R.squadFireArc(s,target),0);
  target.yaw=Math.PI/2;s.pos=[0,235,900];s.h=[0,0,-1];near(R.squadFireArc(s,target),1);s.pos=[0,235,-950];near(R.squadFireArc(s,target),0);

@@ -2703,6 +2703,7 @@ function setShip(s, opts) {
   if (s._plannedMigrated) { delete s._plannedMigrated; setTimeout(() => toast('この設計の航空隊・地上部隊を「想定搭載」に移しました（設計の確認に使う想定で、実際に積むのは編成画面です）'), 420); }/* 2026-12-11 #112 §5 */
   if (s.deckMigration && s.deckMigration.craftParts) { const c = s.deckMigration.craftParts, n = k => Number.isFinite(c[k]) ? Math.round(c[k]) : 0; const bits = [n('zones') ? `区画割の区画 ${n('zones')} 区画` : '', n('boxes') ? `区画の箱 ${n('boxes')} 個` : '', n('fills') ? `構造物の区画の設定 ${n('fills')} 件` : '', n('stores') ? `積荷の設定 ${n('stores')} 件` : ''].filter(Boolean).join('・'); if (bits) setTimeout(() => toast(`小型機を「区画化しない（全部パーツ配置）」にしました。${bits}は区画化しない間は働きません（区画割で「甲板で区画化する」を選ぶと戻ります）`), 700); }/* 2026-12-16 #135 physics review: a saved craft's partition is kept, not silently dropped */
   if (s.deckMigration) { const m = s.deckMigration; delete s.deckMigration; const bits = [m.crewZones ? `乗員区画 ${m.crewZones} 区画` : '', m.heatZones ? `熱変換区画 ${m.heatZones} 区画` : '', m.crewBoxes ? `乗員区画の箱 ${m.crewBoxes} 個` : '', m.heatBoxes ? `熱変換区画の箱 ${m.heatBoxes} 個` : '', m.fills ? `構造物の乗員・熱変換の設定 ${m.fills} 件` : ''].filter(Boolean).join('・'); if (bits) setTimeout(() => toast(`区画を甲板単位の管理に切り替えました。${bits}を外し、熱変換と乗員の居住区画は甲板の空きへ自動で割り当てます${C.isCraft(s) && C.shipZoning(s) === 'parts' ? '（この小型機は「区画化しない」になりました。区画割で甲板を選べます）' : ''}`), 500); }/* 2026-12-16 #135 */
+  if (s.retiredCraftRows) { const n = s.retiredCraftRows; delete s.retiredCraftRows; setTimeout(() => toast(`想定搭載から廃止した組み込みの機種（戦闘機・爆撃機）の行 ${n} 行を外しました。同封の機体か自分の設計を読み込んでください`), 440); }/* 2026-12-20 #163 C */
   if (s.retiredZoneBoxes) { const n = s.retiredZoneBoxes; delete s.retiredZoneBoxes; setTimeout(() => toast(`空き区画（箱）${n} 個を外しました（廃止：区画割の空き区画と同じで、働きがないため）`), 400); }
   if (s.retiredRooms) { const n = s.retiredRooms; delete s.retiredRooms; setTimeout(() => toast(`居住区・兵員室 ${n} 区画を外しました（v19 から乗員と兵員は船内の空き容積に乗ります）`), 400); }
   if (s.troopBays) { const n = s.troopBays; delete s.troopBays; setTimeout(() => toast(`兵員室 ${n} 区画を「兵員を乗せる」運用甲板に変えました（兵員室は運用甲板に統合されました。兵員は船体内の容積 1.2 m³ に 1 名で、船体の外にはみ出していた分は数えません。フラップドアのハッチがある甲板から降ろせます）`), 700); }
@@ -3586,7 +3587,7 @@ function specHTML(S, opt = {}) {
     <div><dt>ハイパードライブ</dt><dd>${S.hyperClass ? 'クラス ' + S.hyperClass.toFixed(1) : 'なし'}<small>${S.hyperClass ? (S.jumpOK ? (S.jumpChargeS!=null ? `余剰電力で充電 ${S.jumpChargeS<100?`${num(S.jumpChargeS,1)} 秒`:trialDurText(S.jumpChargeS)}（光速の50%までの加速分を含む）` : '跳躍電力 可') : '充電用の余剰電力なし') : ''}</small></dd></div>
     <div><dt>シールド容量</dt><dd>${sci(S.shieldCapacity)} J<small>反応炉出力の 10 秒分（発生器の大きさによらない）</small></dd></div>${S.refillHeat?`<div><dt>再充填の熱</dt><dd>充填の ${Math.round((S.refillHeat.share+(C.HEAT?.waste?.reactor||0))*100)}%<small>発生器が小さいほど熱い · 余裕の ${(S.refillHeat.J/Math.max(1e-30,S.refillHeat.roomJ)).toFixed(2)} 倍</small></dd></div>`:''}
     <div><dt>装甲</dt><dd>外殻 ${S.armorHull.toFixed(2)} m<small>集中防御 ${S.armorCit.toFixed(1)} m${S.plateArea>0?` · 装甲外板 ${S.armorPlate.toFixed(1)} m（表面の ${fPct(S.plateShare||0)}）`:''}</small></dd></div>
-    <div><dt>格納容量</dt><dd>${(S.aviation?.capacity||0).toFixed(2)} サイズ<small>TIE/LN 約 ${num(Math.floor((S.aviation?.capacity||0)/Math.max(.05,C.stowSize(C.craftDims('tie_ln')))))} 機分 · 搭載は編成画面で</small></dd></div>
+    <div><dt>格納容量</dt><dd>${(S.aviation?.capacity||0).toFixed(2)} サイズ<small>小型機（7.24×6.4×8.82 m）約 ${num(Math.floor((S.aviation?.capacity||0)/Math.max(.05,C.stowSize(C.DECK_REF_CRAFT_DIMS))))} 機分 · 搭載は編成画面で</small></dd></div>
     <div><dt>格納サイズ</dt><dd>${num(C.shipStowSize(S.dims), 1)}<small>この艦を他の艦の格納庫に積むときの大きさ（艦載機1機分 = 1）${S.aviation?.shipEmbarked ? ` · 搭載艦 ${num(S.aviation.shipEmbarked)} 隻` : ''}</small></dd></div>
     <div><dt>乗員</dt><dd${S.habit < 1 ? ' class="neg"' : ''}>${num(S.crewAboard ?? S.crew)} / ${num(S.crew)} 名<small>${S.habit >= 1 ? '全員乗艦' : '不足 ' + num(S.crew - (S.crewAboard ?? 0)) + ' 名'} · うち武装 ${num(S.weaponCrew || 0)} 名 · 乗艦可能 ${num(S.personCapacity ?? S.crewCapacity ?? 0)} 名${(S.autoCrew || 0) > 0 ? ` · 自動化 ${num(S.autoCrew)} 名分` : ''}</small></dd></div>
     <div><dt>兵員枠</dt><dd>${num(S.troopCapacity || 0)} 名<small>乗艦可能から定員を除いた人数${S.ground?.troops?.used || S.ground?.droids?.used ? ` · 搭載 ${[S.ground.troops.used ? num(S.ground.troops.embarked) + ' 名' : '', S.ground.droids.used ? '停止保管ドロイド ' + num(S.ground.droids.embarked) + ' 体' : ''].filter(Boolean).join('・')}` : ''}</small></dd></div>
@@ -3616,9 +3617,25 @@ function specHTML(S, opt = {}) {
 const stationStoreOf=st=>st?.store||C.FITS[st?.fit]?.store||null;
 function storeCapText(st){const ks=Object.keys(C.ORDNANCE).filter(k=>C.storeCapacity(st,k)>0);if(st.mount==='bay'){const rel=C.bayRelease?.(st);return st.ring?`円筒型・内寸 ${st.box.map(v=>num(v,2)).join('×')} m・投下装置 ${num(st.devices||0)} 基（毎秒 ${num(rel?.perS||0)} 個）`:`直列型・内寸 ${st.box.map(v=>num(v,2)).join('×')} m・1回の投下で1列 ${num(rel?.n||0)} 個`;}return st.mount==='wing'?`ミサイル ${st.thin??st.slots} 発・魚雷 ${st.heavy??1} 発${st.bombs!=null?'・爆弾 '+st.bombs+' 個':''}まで・${num(st.maxMass*1000)} kg まで`:st.craftTube?(Number.isFinite(st.rounds)?`発射器 1 発＋弾薬庫 ${Math.max(0,st.rounds-1)} 発`:'発射器 1 発＋弾薬庫'):`弾倉 ${st.slots} 発・口径 ${num(st.bore,2)} m`;}
 function storeCapHTML(st){const rows=Object.entries(C.ORDNANCE).map(([k,o])=>[o,C.storeCapacity(st,k)]);return `<table class="station-table"><thead><tr><th>弾</th><th>寸法</th><th>入る数</th></tr></thead><tbody>${rows.map(([o,n])=>`<tr><td>${esc(o.name)}</td><td>${num(o.dims[0],1)} × ${num(o.dims[1],2)} m・${num(o.mass*1000)} kg</td><td>${n?`<b>${n}</b> 発`:'入らない'}</td></tr>`).join('')}</tbody></table>`;}
+// 2026-12-20 #163 C (user「設計に積み荷を持たせる」): each store's load is the design's (fit.load / bombBay part.load, {k, n}); 標準 leaves it to
+// the store's default. The squadron's own choice in the order of battle still goes over it.
+function storeLoadCell(st){
+ const s=stationStoreOf(st),ids=(st.ids||[]).join(',');if(!ids)return '';const kinds=Object.keys(C.ORDNANCE).filter(k=>C.storeCapacity(s,k)>0),own=st.load&&C.ORDNANCE[st.load.k]?st.load:null,def=C.craftLoadout({stations:[{...st,load:undefined}]})?.load?.[0];
+ return `<select data-store-load="${esc(ids)}" aria-label="積み荷の種類"><option value="">標準${def?`（${esc(C.ORDNANCE[def.k]?.name||def.k)} ${num(def.n)}）`:''}</option>${kinds.map(k=>`<option value="${k}" ${own?.k===k?'selected':''}>${esc(C.ORDNANCE[k].name)}</option>`).join('')}</select>${own?` <input type="number" class="store-load-n" data-store-load-n="${esc(ids)}" min="0" max="${C.storeCapacity(s,own.k)}" step="1" value="${own.n}" aria-label="1基あたりの数"> 発`:''}`;
+}
+function storeLoadHandle(e){
+ const t=e.target;if(!ship||!t?.dataset||e.type!=='change')return;const ids=t.dataset.storeLoad??t.dataset.storeLoadN;if(ids==null)return;
+ const members=ids.split(',').map(id=>id[0]==='f'?ship.fits.find(f=>f.id===+id.slice(1)):id[0]==='p'?ship.parts.find(p=>p.id===+id.slice(1)):null).filter(Boolean);if(!members.length)return;
+ const st=C.craftStations(ship).find(x=>(x.ids||[]).join(',')===ids),store=st?stationStoreOf(st):null;if(!store)return;
+ const def=C.craftLoadout({stations:[{...st,load:undefined}]})?.load?.[0],k='storeLoad' in t.dataset?t.value:st.load?.k,cap=k?C.storeCapacity(store,k):0;
+ if(k&&!C.ORDNANCE[k])return;
+ const n=!k?0:'storeLoadN' in t.dataset?Math.max(0,Math.min(cap,Math.round(+t.value||0))):Math.min(cap,def?.k===k?def.n:cap);
+ mutate('積み荷',()=>{for(const x of members){if(k)x.load={k,n};else delete x.load;}},'parts');renderPanel();renderSpecTargets();
+}
+document.addEventListener('change',storeLoadHandle);
 function craftStoresHTML(c){
  if(!c?.stations?.length)return '';const L=c.ord||[];
- return `<h4>兵装の搭載容量</h4><table class="station-table"><thead><tr><th>装備</th><th>数</th><th>容量（1基）</th></tr></thead><tbody>${c.stations.map(st=>`<tr><td>${esc(C.FITS[st.fit].short)}（${esc(C.STORE_MOUNTS[st.mount].name)}）</td><td>${st.count}</td><td>${esc(storeCapText(stationStoreOf(st)))}</td></tr>`).join('')}</tbody></table><p class="note">積む弾は編成画面の中隊ごとに選びます。お任せ${c.canonLoad?'（正史の搭載）':'（標準の搭載）'}：${esc(C.ordnanceSummary(L))}・計 ${num(Math.round((c.ordMass||0)*1000))} kg（満載時の加速 ${fG(c.accelLoaded)}・速度 ${num(c.speedLoaded)} m/s）。撃てば弾が減り、母艦の格納庫で再装填します。${esc(C.ORDNANCE_EVIDENCE)}</p>`;
+ return `<h4>兵装の搭載容量と積み荷</h4><table class="station-table"><thead><tr><th>装備</th><th>数</th><th>容量（1基）</th><th>積み荷（1基）</th></tr></thead><tbody>${c.stations.map(st=>`<tr><td>${esc(C.FITS[st.fit].short)}（${esc(C.STORE_MOUNTS[st.mount].name)}）</td><td>${st.count}</td><td>${esc(storeCapText(stationStoreOf(st)))}</td><td>${storeLoadCell(st)}</td></tr>`).join('')}</tbody></table><p class="note">積み荷は設計の標準です（編成画面の中隊ごとに変えられます）。お任せ${c.canonLoad?'（設計の積み荷）':'（標準の積み荷）'}：${esc(C.ordnanceSummary(L))}・計 ${num(Math.round((c.ordMass||0)*1000))} kg（満載時の加速 ${fG(c.accelLoaded)}・速度 ${num(c.speedLoaded)} m/s）。撃てば弾が減り、母艦の格納庫で再装填します。${esc(C.ORDNANCE_EVIDENCE)}</p>`;
 }
 /* 2026-12-08 the embarked-craft performance table (its heading and the function that built it) is gone, by the user's request of that day */
 const CRAFT_SYSTEM_KEYS=['firecontrol','thruster'];/* 2026-12-09 #88: no ejection-seat part *//* 2026-12-08 #82: life support and laser gas are no longer parts *//* 2026-12-05 decision 8: the targeting computer is the fire-control device; 2026-12-07 #89: so is the navigation computer (the control-systems zone) */
@@ -4421,7 +4438,7 @@ async function renderSaves() {
   const note = $('#exampleWhere'); if (note) note.textContent = `この端末に保存済み ${examples.length} / ${total}${LocalExamples.seeding ? '（取得中）' : ''}`;
   exBox.innerHTML = examples.length ? examples.map(r => `<li><div><b>${esc(r.name)}</b><span>${esc(r.cls || '')}・${fLen(r.len || 0)}・${esc(r.side || '')}</span></div><button type="button" class="btn sm" data-exopen="${esc(r.key)}">開く</button><button type="button" class="btn sm ghost" data-excopy="${esc(r.key)}">複製して保存</button></li>`).join('') : '<li class="muted">作例はまだこの端末にありません。取得が終わると並びます。</li>';
 }
-const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'deckMigration', 'retiredRooms', 'vehicleBays', 'troopBays'];
+const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredCraftRows', 'deckMigration', 'retiredRooms', 'vehicleBays', 'troopBays'];
 async function loadSaved(id) {
   try {
     const rec = (await Store.list()).find(r => r.id === id); if (!rec) throw new Error('見つかりません');
@@ -7495,9 +7512,10 @@ function aviationNumbers(){/* 2026-12-11 #112 the hangar table shows the planned
 function aviationSize(v){return num(Number.isFinite(v)?v:0,2);}
 // v21.2 The designer shows only room: what the ship's hangars and troop space can take. What it carries — craft,
 // small ships, troops and vehicles — is chosen in the fleet's 編成 screen (お任せ gives the class's canon complement).
-const ROOM_REF_CRAFT=[['tie_ln','TIE/LN'],['xwing','Xウイング'],['vwing','Vウイング'],['laat','LAAT/i']];
+// 2026-12-20 #163 C the built-in fighters are gone: room is told in a reference craft's box (C.DECK_REF_CRAFT_DIMS, the size the TIE/LN row had) and the LAAT/i.
+const ROOM_REF_CRAFT=[[null,'小型機（7.24×6.4×8.82 m）'],['laat','LAAT/i']];
 function aviationRoomHTML(a){
- const bays=ship.parts.filter(p=>p.k==='hangar'),flight=bays.filter(p=>['flight','dock'].includes(p.airRole)).length,eq=ROOM_REF_CRAFT.filter(([k])=>C.CRAFT_TYPES[k]).map(([k,n])=>`${n} 約 ${num(Math.floor(a.capacity/Math.max(.05,C.stowSize(C.craftDims(k)))))} 機`).join('・');
+ const bays=ship.parts.filter(p=>p.k==='hangar'),flight=bays.filter(p=>['flight','dock'].includes(p.airRole)).length,eq=ROOM_REF_CRAFT.filter(([k])=>!k||C.CRAFT_TYPES[k]).map(([k,n])=>`${n} 約 ${num(Math.floor(a.capacity/Math.max(.05,C.stowSize(k?C.craftDims(k):C.DECK_REF_CRAFT_DIMS))))} 機`).join('・');
  return `<div class="aviation-budget"><span>格納容量（航空機・搭載艦・車両で共用）</span><strong>${aviationSize(a.capacity)} <small>サイズ</small></strong><p>格納・兼用区画 ${num(bays.length-flight)} · 発着・ドック区画 ${num(flight)}</p><p>航空管制 <b>${num(S?.airCtl||1)} 中隊</b>（同時に飛ばせる中隊の数。艦橋・指揮所・センサーと通信アレイで決まり、指揮所と艦橋の容積に応じて増えます）</p>${a.capacity>0?`<p class="note">目安：${eq}（機種ごとの格納サイズで割った数。実際の搭載は区画の内寸と出入口で決まります）</p>`:''}</div>`;
 }
 // v20 Sizes and shapes: a craft is its type's official box; it fits a bay with STOW_GAP clear on every side.
@@ -13276,9 +13294,17 @@ function voyRestoreEmbarked(data){
  delete data.embarkedDesigns;return data;
 }
 function voyOrbatLoad() {
- try { const d = JSON.parse(LS.get(ORBAT_KEY) || 'null'); if (d && d.version === 1 && d.factions) { voyRestoreEmbarked(d);if (voyRenameCis(d)) LS.set(ORBAT_KEY, voyOrbatJSON(d)); return d; } } catch (e) { /* a broken store starts afresh */ }
+ try { const d = JSON.parse(LS.get(ORBAT_KEY) || 'null'); if (d && d.version === 1 && d.factions) { voyRestoreEmbarked(d);const gone = voyDropRetiredAir(...Object.values(d.factions));if (voyRenameCis(d) || gone) LS.set(ORBAT_KEY, voyOrbatJSON(d));voyRetiredAirNotice(gone); return d; } } catch (e) { /* a broken store starts afresh */ }
  return {version: 1, factions: {}};
 }
+// 2026-12-20 #163 C (user「戦闘機・爆撃機の16種は外す」): a saved squadron of a built-in fighter or bomber type taken out of the table
+// (C.RETIRED_CRAFT_TYPES) has no craft to fly; it leaves the saved fleet and the player is told how many went (a squadron of a design stays).
+function voyDropRetiredAir(...obs) {
+ let n = 0;
+ for (const ob of obs) if (Array.isArray(ob?.ctgs)) for (const sh of voyObShips(ob)) { if (!Array.isArray(sh?.air)) continue; const keep = sh.air.filter(q => q?.design || !C.RETIRED_CRAFT_TYPES.has(q?.craft)); if (keep.length !== sh.air.length) { n += sh.air.length - keep.length; sh.air = keep; } }
+ return n;
+}
+function voyRetiredAirNotice(n) { if (n > 0) setTimeout(() => toast(`廃止した組み込みの機種（戦闘機・爆撃機）の中隊 ${n} 個を編成から外しました。機体は同封の機体か自分の設計から選んでください`), 450); }
 // Ships named from the old Japanese list take the English name that replaces it (keeping II, III…); names the player chose stay.
 function voyRenameCis(d) {
  let n = 0;
@@ -13556,7 +13582,7 @@ function voyApplyScenario(sc, s = voy.setup, keep = true) {
   ownOb: a.fleet, sel: {...a.sel}, foeOb: has(b.fleet) || !b.auto ? b.fleet : null, foeSel: {...b.sel}, foeMode: has(b.fleet) || !b.auto ? 'manual' : b.auto, ai: sc.sides.slice(0, 2).map(x => ({strategy: x.strategy, air: x.air})), start: [a.start, b.start], deploy: [{...a.deploy}, {...b.deploy}], side: 0, editing: null});
  // own formations the scenario uses join this device's (FORM-008 templates travel with it)
  const have = new Set(voyFormStore().map(t => t.id));for (const t of sc.formations || []) if (!have.has(t.id)) voyFormPut(t);
- voy.foeOb = null;voySetupFix(s);voyEnsureDesigns(s.ownOb);voyEnsureDesigns(s.foeOb);
+ voy.foeOb = null;voySetupFix(s);voyRetiredAirNotice(voyDropRetiredAir(s.ownOb, s.foeOb))/* 2026-12-20 #163 C */;voyEnsureDesigns(s.ownOb);voyEnsureDesigns(s.foeOb);
 }
 // Local saves (draft, scenario and fleet libraries) are kept deflated (pack → 'z1:'): a Separatist ship's embarked
 // droid armies alone run to tens of kB of JSON, a matched Separatist navy to megabytes. Read once into voy.store.
@@ -13841,7 +13867,7 @@ function voySetWingMission(id,type){
 }
 function voyCraftPriceHTML(q){
  if(typeof R.craftPrice!=='function')return '';const p=R.craftPrice(q.craft);if(!p)return '';
- const source=p.source==='blueprint'?'標準設計図から計算':p.source==='snapshot'?'保存時の設計から計算':'設備構成からの推定';
+ const source=p.source==='snapshot'?'保存時の設計から計算':'設備構成からの推定';/* 2026-12-20 #163 C the catalogue's 'blueprint' prices left with the catalogue (phase A) */
  const by=Object.entries(p.by||{}).filter(([,n])=>n>0).map(([k,n])=>`<div><dt>${esc(C.COST_CATS[k]||k)}</dt><dd>${fCr(n)}</dd></div>`).join('');
  return `<details class="vo-sq-price"><summary>1機の費用内訳</summary><p class="note">${source} · ${fCr(p.total)}</p><dl class="kv">${by||`<div><dt>建造費</dt><dd>${fCr(p.build||0)}</dd></div><div><dt>乗員</dt><dd>${fCr(p.crew||0)}</dd></div>`}</dl><p class="note">既製機と設計機は同じ機器・兵装の基本費と体積費で計算します。図面のない機種は設備構成を推定します。</p></details>`;
 }
@@ -13888,7 +13914,7 @@ function voyShipCostHTML(e) {
  if (c.air) parts.push(`<li><span>艦載機</span><b>${fCr(c.air)}</b></li>`);if (c.carried) parts.push(`<li><span>搭載艦</span><b>${fCr(c.carried)}</b></li>`);
  return `<details class="vo-costs"><summary>費用 ${voyCostText(c)}</summary><ul class="vo-costby">${parts.join('')}</ul><p class="note">費用は設計から計算した建造費（船体・装甲・動力・推進・武装などの部品ごとの単価の合計）に、乗員の育成費 1名 ${fCr(C.COST_K.crew)} と艦載機・搭載艦を加えたものです（仮の算式・調整可能）。</p></details>`;
 }
-// v22 A squadron's stores (搭載): お任せ is the craft's canon loadout (R.CRAFT[k].load, C.CRAFT_LOADOUT); the presets fill
+// v22 A squadron's stores (搭載): お任せ is the craft's design load (R.CRAFT[k].load; 2026-12-20 #163 C the stores' own loads, no table of types); the presets fill
 // every station that takes one kind, or carry another canon load (a Y-wing's ion torpedoes at Scarif); each station's
 // kind and count can be set by hand (held to what the station takes). Saved on the row as q.load ([{k, n}] per
 // station group); no q.load means お任せ.
@@ -15670,12 +15696,12 @@ function voyPilotInit() {
 // passes, droids swarm, bombers hold steady. All of it is drawing: where each squadron is, whom it fights, what it
 // hits and what it loses stay the battle's.
 const VOY_NEAR = 26000;
-const VOY_CRAFT_MODEL = {tie_ln: 'craft_tie_ln', tie_in: 'craft_tie_in', tie_sa: 'craft_tie_sa', xwing: 'craft_xwing', awing: 'craft_awing', ywing: 'craft_ywing'/* 2026-11-24 the BTL-A4 example (was craft_btlb) */, btlb: 'craft_btlb', z95: 'craft_z95', vulture: 'craft_vulture', hyena: 'craft_hyena', vwing: 'craft_vwing', arc170: 'craft_arc170', v19: 'craft_v19'};
+// 2026-12-20 #163 C the model of a type's discarded example (VOY_CRAFT_MODEL) is gone: a craft is drawn from its own design.
 // Bolt colours by faction: the Empire's green (its costlier blaster gas), the Rebellion's red, the clone-era
 // Republic's blue and the Separatists' red-orange, as on screen.
 const VOY_BOLT = {empire: [120, 255, 130], rebel: [255, 85, 65], republic: [120, 175, 255], cis: [255, 125, 70], neutral: [255, 200, 120]};
 const voyBoltCol = (w, side) => { const f = w.sides[side]?.faction; return VOY_BOLT[f] || (R.isCustomFaction(f) ? VOY_BOLT[R.factionBase(f)] : null) || VOY_BOLT.neutral; };
-const voyCraftModel = c => c ? R.CRAFT[c]?.blueprint ? c : VOY_CRAFT_MODEL[c] || (R.CRAFT[c]?.ref ? R.CRAFT[c].ref : null) : null;
+const voyCraftModel = c => c ? R.CRAFT[c]?.blueprint ? c : (R.CRAFT[c]?.ref ? R.CRAFT[c].ref : null) : null;
 // v22 How many craft are drawn with their models each frame: the selected wing's (all of them, up to sel), the lead
 // of every wing (lead), then the nearest other craft (near). A phone draws fewer (each model costs about as much as
 // a small ship: measured in software rendering, 36 more models ≈ +3 ms a frame, 72 ≈ +11 ms).
@@ -15693,24 +15719,20 @@ const CRAFT_FLY = {
  droidb: {weave: .4, wf: .6, jink: .4, bank: .3, roll: null, dog: 'steady', pass: 'pass_droid', gun: 'gun_droid', eng: 'fighter'},
  ship:   {weave: .2, wf: .4, jink: .2, bank: .5, roll: null, dog: 'steady', pass: null, gun: 'gun_rebel', eng: null}
 };
-const CRAFT_FLY_OF = {tie_ln: 'tie', tie_in: 'tie', tie_sa: 'tieb', xwing: 'xw', z95: 'xw', arc170: 'xw', awing: 'aw', vwing: 'aw', v19: 'aw', ywing: 'yw', btlb: 'yw', bwing: 'yw', hyena: 'droidb', vulture: 'droid', tri: 'droid'};
 function craftFly(key) {
- const c = R.CRAFT[key];let k = CRAFT_FLY_OF[key];
- if (!k) k = !c ? 'xw' : c.role === 'transport' ? 'ship' : c.role === 'bomber' ? (c.side === 'cis' ? 'droidb' : c.side === 'empire' ? 'tieb' : 'yw') : c.side === 'empire' ? 'tie' : c.side === 'cis' ? 'droid' : c.role === 'interceptor' ? 'aw' : 'xw';
+ // 2026-12-20 #163 C by the craft's role and its faction (a bundled craft's own; the table of built-in types, CRAFT_FLY_OF, is gone)
+ const c = R.CRAFT[key], side = c?.faction ? (R.factionBase?.(c.faction) || c.faction) : c?.side;
+ const k = !c ? 'xw' : c.role === 'transport' ? 'ship' : c.role === 'bomber' ? (side === 'cis' ? 'droidb' : side === 'empire' ? 'tieb' : 'yw') : side === 'empire' ? 'tie' : side === 'cis' ? 'droid' : c.role === 'interceptor' ? 'aw' : 'xw';
  return CRAFT_FLY[k];
 }
 // The gun voice of a squadron: by its faction (TIE cannons, droid guns, the Rebels' and the Republic's lasers).
 const craftGunPitch = k => { const f = craftFly(k); return f === CRAFT_FLY.aw ? 1.15 : f === CRAFT_FLY.yw || f === CRAFT_FLY.tieb ? .9 : 1; };
 const craftGun = (w, s) => { const f0 = w?.sides?.[s.side]?.faction, f = (f0 && R.factionBase(f0)) || R.CRAFT[s.craft]?.side; return f === 'empire' ? 'gun_tie' : f === 'cis' ? 'gun_droid' : craftFly(s.craft).gun; };
 // v22 What a craft releases on its attack run: the core's stores when it has them (Core.craftOrdnance → [{kind, n,
-// mount}]), else by type — proton torpedoes (ptorp), concussion missiles (cmsl), ion torpedoes (itorp), bombs.
-const CRAFT_ORD = {xwing: [{kind: 'ptorp', n: 6, mount: 'tube'}], ywing: [{kind: 'ptorp', n: 6, mount: 'tube'}, {kind: 'itorp', n: 2, mount: 'tube'}], btlb: [{kind: 'bomb', n: 12, mount: 'bay'}, {kind: 'ptorp', n: 4, mount: 'tube'}],
- bwing: [{kind: 'ptorp', n: 8, mount: 'tube'}], tie_sa: [{kind: 'bomb', n: 16, mount: 'bay'}, {kind: 'cmsl', n: 8, mount: 'tube'}], hyena: [{kind: 'bomb', n: 6, mount: 'bay'}, {kind: 'cmsl', n: 6, mount: 'wing'}],
- arc170: [{kind: 'ptorp', n: 6, mount: 'tube'}], z95: [{kind: 'cmsl', n: 4, mount: 'wing'}], awing: [{kind: 'cmsl', n: 12, mount: 'tube'}], v19: [{kind: 'cmsl', n: 2, mount: 'wing'}]};
+// mount}]), else by its role (2026-12-20 #163 C the table of built-in types, CRAFT_ORD, is gone).
 function craftOrd(key) {
- let a = null;try { a = C.craftOrdnance?.(key); } catch (e) { a = null; }
+ let a = null;try { a = R.CRAFT[key] ? C.craftOrdnance?.(R.CRAFT[key]) : null; } catch (e) { a = null; }/* 2026-12-20 (physics review) the craft's own stores (a design key names no built-in type) */
  if (Array.isArray(a)) return a.filter(x => x && ORD_FLY[x.kind] && x.n > 0);
- if (CRAFT_ORD[key]) return CRAFT_ORD[key];
  const c = R.CRAFT[key];return c && (c.role === 'bomber' || (c.strike || 0) > 60) && c.role !== 'transport' ? [{kind: c.role === 'bomber' ? 'bomb' : 'ptorp', n: 4, mount: c.role === 'bomber' ? 'bay' : 'tube'}] : [];
 }
 const smoothstep = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
@@ -17168,9 +17190,10 @@ function msLoad() { if (msLoaded) return MS; if (!msLoading) msLoading = msLoadA
 async function msLoadAsync() {
  let st = null;
  try { const raw = LS.get(MS_KEY); if (raw) st = /^[zj]1:/.test(raw) ? await unpack(raw) : JSON.parse(raw); } catch (e) { console.warn('mission: cannot read the saved mission', e); st = null; }
- if (!msLoaded) { if (msValid(st)){MS = st;msNavigationNormalize(MS);}
+ let gone = 0;
+ if (!msLoaded) { if (msValid(st)){MS = st;msNavigationNormalize(MS);gone=voyDropRetiredAir(MS.ob);voyRetiredAirNotice(gone);}/* 2026-12-20 #163 C */
   if (MS?.active) { msLog(MS, MS.active.kind === 'battle' ? '前回の艦隊戦は中断されました（出撃した艦は損傷なしで戦域に残っています）' : '前回のパトロールは中断されました（任務群は出発した星系にいます）'); MS.active = null; }
-  msLoaded = true; }
+  msLoaded = true; if (gone) msSave(); }
  if (titleVisible()) renderTitle();
  return MS;
 }
@@ -17219,7 +17242,7 @@ function msCloudPull() {
   if (!Store.db) return;
   try { const snap = await Store.col().doc(MS_CLOUD).get(); if (!snap?.exists) return; const d = snap.data();if (!d || d.kind !== 'mission' || typeof d.data !== 'string') return;
    msLoad();const cur = await msLoading || MS;if (cur && (cur.savedAt || 0) >= (d.savedAt || 0) || trial.msnPatrol || msUI.battle || !titleVisible()) return;
-   const st = await unpack(d.data);if (!msValid(st)) return;st.active = null;msNavigationNormalize(st);MS = st;LS.set(MS_KEY, d.data);if (titleVisible()) renderTitle();
+   const st = await unpack(d.data);if (!msValid(st)) return;st.active = null;msNavigationNormalize(st);MS = st;{const gone=voyDropRetiredAir(st.ob);voyRetiredAirNotice(gone);if(gone){msSave();}else LS.set(MS_KEY, d.data);}/* 2026-12-20 #163 C */if (titleVisible()) renderTitle();
   } catch (e) { console.warn('mission: cloud load', e); }
  });
 }

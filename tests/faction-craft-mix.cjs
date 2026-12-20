@@ -36,10 +36,12 @@ test('a carrier\'s default complement carries the bundled design on each row',()
  for(const q of air){assert.ok(R.CRAFT[q.craft].example,q.craft);assert.ok(q.design&&q.design.ref===R.CRAFT[q.craft].example);}
 });
 
-test('a faction with no bundled craft keeps the built-in list',()=>{
+// 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the built-in fighter types are gone, so a faction with no
+// bundled craft has an empty wing (was: the built-in list tie_ln ×4, tie_in, tie_sa).
+test('a faction with no bundled craft has no standard wing',()=>{
  const cx=vm.createContext({console});for(const f of ['data/reference.js','data/imperial2.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
  vm.runInContext('var YardFleetData={designs:[],blueprints:{}};',cx);vm.runInContext(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),cx,{filename:'js/core.js'});
- const R0=vm.runInContext('Rts',cx);assert.deepEqual([...R0.CRAFT_MIX.empire],['tie_ln','tie_ln','tie_ln','tie_ln','tie_in','tie_sa']);
+ const R0=vm.runInContext('Rts',cx);for(const f of ['empire','rebel','republic','cis'])assert.deepEqual([...R0.CRAFT_MIX[f]],[],f);
 });
 
 test('a made faction copied from a built-in one keeps the bundled craft of its wing through a save',()=>{

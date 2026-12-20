@@ -1,4 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+const B=require('./helpers/bundled-craft.cjs');// 2026-12-20 #163 C: the retired built-in craft types' bundled designs
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
 function section(start,end){const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);return app.slice(a,b);}
 function setup(){const c=vm.createContext({console});vm.runInContext(`
@@ -21,7 +22,7 @@ test('cockpit seats and suit edits persist through the normal undo transaction',
  assert.equal(run('JSON.parse(history[0]).parts[0].suit'),undefined);
 });
 test('price details distinguish measured blueprints, saved designs and equipment estimates',()=>{
- const run=setup();for(const [source,label]of [['blueprint','標準設計図から計算'],['snapshot','保存時の設計から計算'],['estimate','設備構成からの推定']]){
+ const run=setup();/* 2026-12-20 #163 C expectation changed (user「機種表と航空機の価格表の後始末も進めて」): the catalogue's measured-blueprint prices left with the price catalogue, so no price has source 'blueprint' and its label 標準設計図から計算 is gone. Was: [['blueprint','標準設計図から計算'],…]. */for(const [source,label]of [['snapshot','保存時の設計から計算'],['estimate','設備構成からの推定']]){
   run(`R.craftPrice=()=>({source:${JSON.stringify(source)},total:12000,build:11000,crew:1000,by:{power:11000,crew:1000}})`);
   const html=run('voyCraftPriceHTML({craft:"xwing"})');assert.match(html,new RegExp(label));assert.match(html,/12000 cr/);assert.match(html,/動力/);assert.match(html,/乗員/);
  }

@@ -8,14 +8,17 @@ function runtime(lang=false){const context=vm.createContext({console,navigator:{
  for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js',...(lang?['js/lang-en.js','js/i18n.js']:[])])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
  return {context,run:code=>vm.runInContext(code,context),...vm.runInContext('({C:Core,R:Rts,G:Galaxy,GD:Ground,P:YardFleetData.designs})',context)};}
 const plain=v=>JSON.parse(JSON.stringify(v)),jp=/[぀-ヿ㐀-鿿]/;
+// 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the built-in xwing/awing types are retired, so the guard faction
+// names the bundled X-wing and A-wing designs by their design keys (checked against Rts.exampleCraftKeys in the first test).
+const XW='dsn10g3g3e_smzdvn',AW='dsn1bhzexj_1i1r31i';
 const GUARD={id:'u_guard',name:'星域防衛隊',nameEn:'Sector Guard',short:'防衛隊',color:'#22CC99',emblem:'hex',paint:'dark',eras:['gcw','cw'],home:'corellia',base:'rebel',
- fleet:{caps:['mc75'],escorts:['cr90','nebulonb'],recon:['cr90'],perTg:3},craft:['xwing','awing','bogus'],ground:{name:'防衛連隊',companies:['infantry','armor','recon','infantry'],vehicles:{armor:{t2b:2},recon:{speeder:4,bogus:1}}},
+ fleet:{caps:['mc75'],escorts:['cr90','nebulonb'],recon:['cr90'],perTg:3},craft:[XW,AW,'bogus'],ground:{name:'防衛連隊',companies:['infantry','armor','recon','infantry'],vehicles:{armor:{t2b:2},recon:{speeder:4,bogus:1}}},
  air:'strip',strategy:'aggressive',enemies:['empire','u_nope'],allies:['rebel']};
 const ob=list=>({ctgs:[{tgs:[{ships:list.map((src,i)=>({src,name:src+i}))}]}]});
 
 test('a definition is checked field by field; built-in or malformed ids are refused',()=>{
  const {R}=runtime(),d=R.normalizeFactionDef(GUARD);
- assert.equal(d.color,'#22cc99');assert.deepEqual(plain(d.craft),['xwing','awing']);assert.ok(!('bogus' in d.ground.vehicles.recon));assert.equal(d.fleet.perTg,3);
+ assert.equal(d.color,'#22cc99');assert.equal(XW,R.exampleCraftKeys.x_wing_remodel);assert.equal(AW,R.exampleCraftKeys.a_wing_remodel);assert.deepEqual(plain(d.craft),[XW,AW]);assert.ok(!('bogus' in d.ground.vehicles.recon));assert.equal(d.fleet.perTg,3);
  assert.deepEqual(plain(d.enemies),['empire','u_nope']);assert.deepEqual(plain(d.allies),['rebel']);
  assert.equal(R.normalizeFactionDef({id:'empire',name:'x'}),null);assert.equal(R.normalizeFactionDef({id:'u_X!'}),null);
  const bare=R.normalizeFactionDef({id:'u_bare'});assert.equal(bare.base,'empire');assert.equal(bare.home,'coruscant');assert.deepEqual(plain(bare.craft),plain(R.CRAFT_MIX.empire));
@@ -53,7 +56,7 @@ test('old scenarios and designs are unchanged; unknown faction ids fall back',()
 
 test('an AI side of a made faction fights with its own craft, doctrine and posture',()=>{
  const {R,P}=runtime();R.registerFaction(GUARD);const designs=Object.values(P).map(d=>({key:d.key,name:d.name,p:d.p,info:d.info}));
- assert.ok(R.defaultAir(P.imperial.info,'u_guard',[]).every(q=>['xwing','awing'].includes(q.craft)));
+ assert.ok(R.defaultAir(P.imperial.info,'u_guard',[]).every(q=>[XW,AW].includes(q.craft)));
  const w0=R.createWorld({seed:3,designs,sides:[{faction:'u_guard',ai:true},{faction:'empire',ai:true}],fleets:[[{design:'cr90',name:'a',tg:1}],[{design:'cr90',name:'b',tg:1}]]});
  assert.equal(w0.sides[0].strategy,'aggressive');assert.ok(R.doctrineOf(w0,0));
  const w=R.scenarioWorld({region:'kuat',seed:77,sides:[{faction:'empire',control:'player',fleet:ob(['arquitens','arquitens','gozanti','gozanti'])},{faction:'u_guard',control:'ai',strategy:'aggressive',fleet:ob(['mc75','nebulonb','cr90','cr90'])}]},designs);

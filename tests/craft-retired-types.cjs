@@ -4,9 +4,15 @@ const path=require('node:path'),assert=require('node:assert/strict'),{test}=requ
 const {C,R}=require('../scripts/update-ship-examples.cjs').loadRuntime(process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'));
 test('no table or complement offers the Eta-2',()=>{
  assert.ok(!Object.hasOwn(C.CRAFT_TYPES,'eta2'));assert.ok(!R.CRAFT.eta2);assert.equal(C.sublightReference('eta2').status,'assumed');
- const v=C.builtinComplement('venator');assert.ok(!JSON.stringify(v).includes('eta2'));assert.ok(v.air.some(r=>r.type==='vwing'));
+ const v=C.builtinComplement('venator');assert.ok(!JSON.stringify(v).includes('eta2'));
+ // 2026-12-20 #163 C (user「何故設計にない機体の機種表が存在するのか」「機種表と航空機の価格表の後始末も進めて」): the built-in fighter and bomber
+ // types are retired like the Eta-2, so the Venator's complement keeps only its landers (was: it kept a V-wing row).
+ assert.ok(v.air.length>0&&v.air.every(r=>!C.RETIRED_CRAFT_TYPES.has(r.type)&&C.CRAFT_TYPES[r.type]),JSON.stringify(v.air));
+ for(const k of ['tie_ln','tie_in','tie_sa','xwing','ywing','awing','bwing','vwing','arc170','btlb','v19','z95','vulture','tri','hyena','uwing','tie_adv','hmp','generic']){
+  assert.ok(C.RETIRED_CRAFT_TYPES.has(k),k);assert.ok(!Object.hasOwn(C.CRAFT_TYPES,k),k);assert.ok(!R.CRAFT[k],k);}
 });
 test('a saved complement naming the Eta-2 loads without that row; other rows keep their place',()=>{
- const rows=C.normalizeAirWings([{id:'air-1',name:'Vウイング',type:'vwing',count:12},{id:'air-2',name:'イータ2 アクティス迎撃機隊',type:'eta2',count:192},{id:'air-3',name:'ARC-170',type:'arc170',count:4}]);
- assert.deepEqual(rows.map(r=>[r.id,r.type,r.count]),[['air-1','vwing',12],['air-3','arc170',4]]);
+ // 2026-12-20 #163 C: the V-wing and ARC-170 are retired too, so the kept rows are landers (was vwing 12 and arc170 4 kept).
+ const rows=C.normalizeAirWings([{id:'air-1',name:'LAAT/i',type:'laat',count:12},{id:'air-2',name:'イータ2 アクティス迎撃機隊',type:'eta2',count:192},{id:'air-4',name:'Vウイング',type:'vwing',count:12},{id:'air-3',name:'ラムダ',type:'lambda',count:4}]);
+ assert.deepEqual(rows.map(r=>[r.id,r.type,r.count]),[['air-1','laat',12],['air-3','lambda',4]]);
 });

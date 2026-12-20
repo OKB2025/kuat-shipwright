@@ -5,6 +5,9 @@
    The interior stands on decks DECK_PITCH apart from the hull's lowest point, numbered from the top. The heat converters and the crew's quarters are
    given out over each deck's free floor (no zone kind, no box, no button); hangar and storage zones (and their boxes) snap to deck boundaries. */
 const path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test');
+// 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the built-in fighter types are retired; craft that flew one fly the bundled
+// design of the same craft (tests/helpers/bundled-craft.cjs).
+const B=require('./helpers/bundled-craft.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
 const mk=extra=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Deck fixture');s.parts=[{id:1,k:'gen',c:[60,40,0],d:14},{id:2,k:'command',c:[250,40,0],d:10},{id:3,k:'engine',c:[15,40,0],d:12,dir:[-1,0,0]},{id:4,k:'fuel',c:[100,40,30],d:8},...(extra||[])];s.nextId=10;return s;};
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
@@ -146,14 +149,14 @@ test('the planned troops get quarters by the hangars that are the ship\'s troop 
  const rows=R.canonGround(C.designPlannedLoad(s).ground,'empire',R.troopRoom(info,'empire'));
  const men=rows.flatMap(r=>r.battalions).flatMap(b=>b.companies).reduce((n,c)=>n+c.troops,0);assert.equal(men,200,'the fleet loads all 200 by default (none while their room was a check only)');
  // the planned air wing is still a check only: it does not raise the ship's own living room
- s.plannedGround=[];s.plannedAir=[{id:'a',type:'tie_ln',count:24}];const S2=C.computeStats(s);assert.equal(S2.deckNeed.own.officersM3,S0.deckNeed.own.officersM3);assert.equal(S2.deckNeed.own.ratingsM3,S0.deckNeed.own.ratingsM3);
+ s.plannedGround=[];s.plannedAir=[{id:'a',type:B.tie_ln,count:24}];const S2=C.computeStats(s);assert.equal(S2.deckNeed.own.officersM3,S0.deckNeed.own.officersM3);assert.equal(S2.deckNeed.own.ratingsM3,S0.deckNeed.own.ratingsM3);
 });
 
 test('physics review round 4: troops a troop deck seats get no deck quarters; the check-only air wing takes no room from the troops; a hit on troop quarters kills troops, not crew',()=>{
  const seated=mk([{id:5,k:'hangar',c:[120,20,0],room:[10,6,6],troopSeats:true}]);C.syncCompartments(seated);seated.plannedGround=[{name:'T',kind:'troops',count:500}];const A=C.settleDeckHeat(seated,6);
  assert.equal(A.seatTroops,300);assert.ok(Math.abs(A.deckCrew.troopsM3-200*C.personVolume())<1,'quarters for the 200 the seats do not take: '+A.deckCrew.troopsM3);assert.equal(A.troopCapacity,500,'seats + quarters, not counted twice');
  const tight=()=>{const s=C.newShip({L:120,W:48,H:32,sec:'rect',plan:'rect'},'Tight');s.parts=[{id:1,k:'gen',c:[24,16,0],d:14},{id:2,k:'command',c:[100,16,0],d:10},{id:3,k:'engine',c:[6,16,0],d:12,dir:[-1,0,0]}];s.nextId=10;C.syncCompartments(s);s.plannedGround=[{name:'T',kind:'troops',count:3000}];return s;};
- const t0=tight(),T0=C.settleDeckHeat(t0,6),t1=tight();t1.plannedAir=[{id:'a',type:'tie_ln',count:400}];const T1=C.settleDeckHeat(t1,6);
+ const t0=tight(),T0=C.settleDeckHeat(t0,6),t1=tight();t1.plannedAir=[{id:'a',type:B.tie_ln,count:400}];const T1=C.settleDeckHeat(t1,6);
  assert.ok(T0.troopCapacity<3000,'the fixture is short of room');assert.equal(T1.troopCapacity,T0.troopCapacity,'a planned air wing (a check only) does not take the troops\' room');
  const s=mk([{id:5,k:'hangar',c:[120,20,0],room:[40,30,9]}]);C.syncCompartments(s);s.plannedGround=[{name:'T',kind:'troops',count:400}];const S=C.settleDeckHeat(s,6),p=C.fleetProfile(S,s.name,s);
  const tq=p.modules.filter(m=>m.k==='quarters'&&m.troops),cq=p.modules.filter(m=>m.k==='quarters'&&!m.troops);assert.ok(tq.length&&cq.length);
@@ -170,7 +173,7 @@ test('physics review round 5: a hit on troop quarters spares the troops in seats
  assert.ok(Math.abs((500-u.troops)-200*.3*p.modules[i].share)<1e-9,'only the 200 housed there are at risk: '+(500-u.troops));
  u.troops=250;C.combatModuleDamage({ev(){},rand:()=>.99},u,i,1e40,null,'blast');assert.equal(u.troops,250,'with no more aboard than the seats take, nobody is in the quarters');
  const tight=()=>{const s=C.newShip({L:120,W:48,H:32,sec:'rect',plan:'rect'},'Tight');s.parts=[{id:1,k:'gen',c:[24,16,0],d:14},{id:2,k:'command',c:[100,16,0],d:10},{id:3,k:'engine',c:[6,16,0],d:12,dir:[-1,0,0]}];s.nextId=10;C.syncCompartments(s);s.plannedGround=[{name:'T',kind:'troops',count:3000}];return s;};
- const t0=tight(),T0=C.settleDeckHeat(t0,6),t1=tight();t1.plannedAir=[{id:'a',type:'tie_ln',count:400}];const T1=C.settleDeckHeat(t1,6);
+ const t0=tight(),T0=C.settleDeckHeat(t0,6),t1=tight();t1.plannedAir=[{id:'a',type:B.tie_ln,count:400}];const T1=C.settleDeckHeat(t1,6);
  for(const T of [T0,T1])assert.equal(T.ground.troops.embarked,T.troopCapacity,'the check embarks what the fleet loads');
  assert.ok(T1.plannedHousing.short>T0.plannedHousing.short,'the air wing that finds no room is the check\'s shortfall');assert.ok(T1.warnings.some(w=>w.code==='planned-housing'));
 });
