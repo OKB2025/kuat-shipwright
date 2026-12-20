@@ -26638,7 +26638,8 @@ function craftStrikes(k){const c=CRAFT[k];try{return C.missionOrdnance({stations
 // and the strike craft fly as bombers everywhere (the strategic map's bomber rules, the squadron names, the standard air wing). A strike
 // craft is one whose design carries bombs (its role is bomber), or one with strike ordnance whose strike value over the faction's mean is
 // greater than its air-to-air value over the mean (the heavy anti-ship craft: the Y-wings). The comparison is close for some craft (the
-// TIE Avenger and the B-wing are fighters by less than 1%), so a small change to such a design can move it.
+// B-wing is a fighter by less than 1%), so a small change to such a design can move it. A craft made a bomber here keeps the air and strike
+// values of its design (worked out as a fighter's; the Y-wing BTL-A4), while one whose design carries bombs has them worked out as a bomber's.
 function factionCraftPool(faction){return Object.values(exampleCraftKeys).filter(k=>{const c=CRAFT[k];return c.faction===faction&&c.role!=='transport'&&!c.stay&&c.size>0&&craftPrice(k).total>0;}).sort();}
 function factionCraftRoles(pool){
  const mean=f=>pool.reduce((s,k)=>s+f(k),0)/pool.length,aaMean=mean(k=>CRAFT[k].aa||0)||1,strikeMean=mean(k=>CRAFT[k].strike||0)||1,roles={fighter:[],strike:[]};
