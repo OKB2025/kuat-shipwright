@@ -16403,7 +16403,7 @@ let profileModelKeyMemo=null;
 function profileModelKey(){
  if(profileModelKeyMemo)return profileModelKeyMemo;
  const versions=[MOTION_RESISTANCE_VERSION,'tc'+TRAFFIC_CONTROL.version/* 2026-12-09 #97 (physics review) the design screen's cruise figures (stats.wakeCruise) are capped by the controlled speed and carry controlled / freeSpeedMps: derived figures stored before it must not be read back */,'w'+WAKE_RESISTANCE.version/* 2026-12-08 the cruise figures of the design screen (stats.wakeCruise) changed shape with it: derived figures stored before are not reused */,WEAPON_PROFILE_VERSION,SUBLIGHT_REFERENCE_VERSION,ENGINE_TRANSMISSION_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,PROPULSION_MODEL_VERSION,PLACEMENT_MODEL_VERSION,TRENCH_ARMAMENT_VERSION,SURFACE_VERSION,TURRET_SUPPORT_VERSION/* derived figures made with another support version are not reused */].join('.');
- let tables=null;try{const R=typeof Rts!=='undefined'?Rts:null,craftRates=R?.CRAFT?Object.keys(R.CRAFT).sort().map(t=>[t,craftLaserRate(t)]):[];tables=placementKeyHash(JSON.stringify([PARTS,FITS]))+':'+placementKeyHash(JSON.stringify(craftRates));}catch(error){console.error('profileModelKey: the part tables cannot be hashed; derived figures are not cached',error);return null;}
+ let tables=null;try{const R=typeof Rts!=='undefined'?Rts:null,craftRates=R?.CRAFT?Object.keys(R.CRAFT).filter(t=>!R.CRAFT[t].design/* 2026-12-20 #163 the built-in types only: bundled and player craft are designs whose figures come with them, and registering them must not change this key */).sort().map(t=>[t,craftLaserRate(t)]):[];tables=placementKeyHash(JSON.stringify([PARTS,FITS]))+':'+placementKeyHash(JSON.stringify(craftRates));}catch(error){console.error('profileModelKey: the part tables cannot be hashed; derived figures are not cached',error);return null;}
  return profileModelKeyMemo='f'+FLEET_PROFILE_VERSION+'.c'+COST_MODEL.version+'.'+costModelSignature()+'.e'+EXAMPLE_PROFILE_VERSION+'.v'+versions+'.t'+tables;
 }
 // 2026-11-29 local fields (user「ISD-72xは艦橋の局点シールドの機能も持ち合わせてる」「30TTで」「ミサイルでセンサー破壊されればそのまま局点シールドも破壊される」):
@@ -26624,6 +26624,37 @@ function normalizeSquadRow(q,defaultCount=0){
  for(const name of ['name','wingName','groupName'])if(row[name]!=null)row[name]=typeof row[name]==='string'?row[name].slice(0,80):'';
  return row;
 }
+// 2026-12-20 #163 (user「航空機の役割から各陣営の機体をコストや使用リソースを見て自動で割り振る」): the craft designs bundled with the
+// game (data/fleet.js blueprints with a craft figures file, written by scripts/refresh-examples.cjs) fly under their own design keys,
+// and a built-in faction's standard air wing is drawn from its bundled craft by role, price and hangar room (factionCraftMix).
+const exampleCraftKeys={};
+{const blueprints=typeof YardFleetData!=='undefined'&&YardFleetData?.blueprints||{};
+ for(const ex of Object.keys(blueprints).sort()){const b=blueprints[ex];if(!b?.listing?.craft||!b.craft)continue;let key=null;
+  try{key=registerDesignCraft(b.craft);}catch(error){console.error('Bundled craft '+ex+' cannot be registered',error);}
+  if(!key)continue;CRAFT[key].faction=b.listing.faction;CRAFT[key].example=ex;CRAFT[key].name=b.craft.name||CRAFT[key].name/* a bundled design is not marked as the player's own（設計機） */;exampleCraftKeys[ex]=key;}}
+// A craft with strike ordnance can fly strike runs (the fleet battle's fleetAirRole draws the same line).
+function craftStrikes(k){const c=CRAFT[k];try{return C.missionOrdnance({stations:c.stations,reference:c.ref},'strike',true).length>0;}catch(e){return false;}}
+// Six squadrons: four fighters and two strike craft when the faction has both, else six of the one it has. A craft goes to the role
+// it is better at against the faction's other craft (air-to-air and strike, each over the pool's mean; strike needs strike ordnance).
+// Within a role a craft's worth is that performance over the resources it uses: its price and its hangar room, each over the pool's
+// mean. The craft worth at least 40% of the best share the role's squadrons in proportion to their worth (largest remainder), so
+// the cheap and small do not crowd out the rest. An empty list means the faction has no bundled craft.
+function factionCraftMix(faction){
+ const pool=Object.values(exampleCraftKeys).filter(k=>{const c=CRAFT[k];return c.faction===faction&&c.role!=='transport'&&!c.stay&&c.size>0&&craftPrice(k).total>0;}).sort();
+ if(!pool.length)return [];
+ const mean=f=>pool.reduce((s,k)=>s+f(k),0)/pool.length,aaMean=mean(k=>CRAFT[k].aa||0)||1,strikeMean=mean(k=>CRAFT[k].strike||0)||1,priceMean=mean(k=>craftPrice(k).total),sizeMean=mean(k=>CRAFT[k].size);
+ const roles={fighter:[],strike:[]};
+ for(const k of pool){const c=CRAFT[k],strikes=craftStrikes(k)&&c.strike>0;roles[strikes&&(c.strike||0)/strikeMean>(c.aa||0)/aaMean?'strike':'fighter'].push(k);}
+ const slots=roles.fighter.length&&roles.strike.length?{fighter:4,strike:2}:roles.fighter.length?{fighter:6,strike:0}:{fighter:0,strike:6};
+ const out=[];
+ for(const role of ['fighter','strike']){const n=slots[role];if(!n)continue;
+  const worth=roles[role].map(k=>{const c=CRAFT[k],perf=Math.max(0,role==='fighter'?c.aa||0:c.strike||0);return {k,w:perf/(craftPrice(k).total/priceMean+c.size/sizeMean)};});
+  const best=Math.max(...worth.map(x=>x.w)),pick=best>0?worth.filter(x=>x.w>=best*0.4):worth.map(x=>({...x,w:1})),sum=pick.reduce((s,x)=>s+x.w,0);
+  const share=pick.map(x=>({k:x.k,q:n*x.w/sum,n:Math.floor(n*x.w/sum)}));
+  let left=n-share.reduce((s,x)=>s+x.n,0);for(const x of share.slice().sort((a,b)=>(b.q-b.n)-(a.q-a.n)||(a.k<b.k?-1:1))){if(left<=0)break;x.n++;left--;}
+  share.sort((a,b)=>b.n-a.n||(a.k<b.k?-1:1));for(const x of share)for(let i=0;i<x.n;i++)out.push(x.k);}
+ return out;
+}
 // A carrier's default complement, by faction: one wing of six squadrons per 72 units.
 const CRAFT_MIX = {
  empire: ['tie_ln', 'tie_ln', 'tie_ln', 'tie_ln', 'tie_in', 'tie_sa'],
@@ -26631,6 +26662,8 @@ const CRAFT_MIX = {
  republic: ['vwing', 'vwing', 'v19', 'arc170', 'arc170', 'btlb'],
  cis: ['vulture', 'vulture', 'vulture', 'tri', 'hyena', 'hyena']
 };
+// 2026-12-20 #163 a built-in faction with bundled craft flies them (factionCraftMix); the lists above stay for a faction with none.
+for(const f of Object.keys(CRAFT_MIX)){const m=factionCraftMix(f);if(m.length)CRAFT_MIX[f]=m;}
 const FACTIONS = {
  empire: {name: '銀河帝国', short: '帝国', color: '#9fb6c6'},
  rebel: {name: '反乱同盟', short: '同盟', color: '#e48a6a'},
@@ -30810,7 +30843,7 @@ function defaultAir(info, faction, rows) {
  const mix = (CRAFT_MIX[faction] || CRAFT_MIX.empire).filter(k => !info.stow || shipStow(info, [{craft: k, n: 1}]).wings[0]?.deployable), cap = info.stow ? info.stow.bays.reduce((n, b) => n + b.cap, 0) : Math.floor(info.slotCap || 0), out = [];let used = 0, k = 0;
  if (!mix.length) return out;
  const sq = cap > 900 ? RULES.maxSquadSize : 12;
- while (k < 400) { const craft = mix[k % mix.length], c = CRAFT[craft], n = Math.min(sq, Math.floor((cap - used) / c.size)); if (n < 4) break; out.push({craft, n, name: `第${out.length + 1}${ROLE_NAME[c.role]}中隊`, wingNo: Math.floor(out.length / 6) + 1,groupNo:1}); used += n * c.size; k++; }
+ while (k < 400) { const craft = mix[k % mix.length], c = CRAFT[craft], n = Math.min(sq, Math.floor((cap - used) / c.size)); if (n < 4) break; out.push({craft, n, name: `第${out.length + 1}${ROLE_NAME[c.role]}中隊`, wingNo: Math.floor(out.length / 6) + 1,groupNo:1,...(c.snapshot?{design:c.snapshot}:{})/* 2026-12-20 #163 a bundled craft design's row carries its design */}); used += n * c.size; k++; }
  // Trim to what the bays actually take.
  if (info.stow) { const st = shipStow(info, out); out.forEach((q, i) => { q.n = Math.min(q.n, st.wings[i]?.embarked ?? q.n); }); return out.filter(q => q.n > 0); }
  return out;
@@ -31036,7 +31069,7 @@ function normalizeCampaign(raw) {
 // The one transition so far: a stage finished moves the campaign to the next (the events that finish them come with PLAN-019..025).
 function campaignAdvance(st) { const i = CAMPAIGN_STAGES.indexOf(st.stage);if (i < 0 || i >= CAMPAIGN_STAGES.length - 1) return st;if (!st.done.includes(st.stage)) st.done.push(st.stage);st.stage = CAMPAIGN_STAGES[i + 1];st.step = 0;return st; }
 
-return {LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {exampleCraftKeys, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,

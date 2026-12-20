@@ -13766,18 +13766,19 @@ async function voyRefreshEmbarkedSources(force=false){
 }
 function voyEmbarkedDesignOptions(q){
  const current=q&&R.CRAFT[q.craft],snapshot=q?.design;
- const selected=snapshot||current?.design?`<option value="${esc(q.craft)}" selected>${esc(snapshot?.name||current.name)}（編成時の設計）</option>`:'';
+ const selected=(snapshot||current?.design)&&!current?.example/* 2026-12-20 #163 a bundled craft is listed with the others */?`<option value="${esc(q.craft)}" selected>${esc(snapshot?.name||current.name)}（編成時の設計）</option>`:'';
  return `<optgroup label="設計した機体・小型艦">${selected}${voyEmbarkedSources().map(r=>`<option value="dsn:${esc(r.source)}">${esc(r.name)}${r.source==='current'?'（設計中）':'（保存）'}</option>`).join('')}</optgroup>`;
 }
 function voySquadTypeOptions(q){
- return `<optgroup label="標準機種">${Object.entries(R.CRAFT).filter(([,c])=>!c.design).map(([k,c])=>`<option value="${k}" ${k===q.craft?'selected':''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`).join('')}</optgroup>`+voyEmbarkedDesignOptions(q);
+ const opt=([k,c])=>`<option value="${k}" ${k===q.craft?'selected':''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`,bundled=Object.entries(R.CRAFT).filter(([,c])=>c.example)/* 2026-12-20 #163 the craft designs bundled with the game */;
+ return (bundled.length?`<optgroup label="同封の機体">${bundled.map(opt).join('')}</optgroup>`:'')+`<optgroup label="標準機種">${Object.entries(R.CRAFT).filter(([,c])=>!c.design).map(opt).join('')}</optgroup>`+voyEmbarkedDesignOptions(q);
 }
 function voyNextSquadNumbers(air){
  const last=air[air.length-1],groupNo=last?.groupNo||1,wingNo=last?.wingNo||1;
  return {groupNo,wingNo:Math.min(99,wingNo+(air.filter(q=>(q.groupNo||1)===groupNo&&(q.wingNo||1)===wingNo).length>=6?1:0))};
 }
 function voyAddStockSquad(sh,craft){
- const c=R.CRAFT[craft];if(!c)return;sh.air.push({craft,n:12,name:`${R.ROLE_NAME[c.role]}中隊`,...voyNextSquadNumbers(sh.air)});
+ const c=R.CRAFT[craft];if(!c)return;sh.air.push({craft,n:12,name:`${R.ROLE_NAME[c.role]}中隊`,...voyNextSquadNumbers(sh.air),...(c.snapshot?{design:c.snapshot}:{})/* 2026-12-20 #163 a bundled craft design's row carries its design, as a row of the player's own does */});
 }
 function voyCopyAirName(name,used){let n=1,out=name+'（コピー）';while(used.has(out))out=name+'（コピー '+(++n)+'）';used.add(out);return out;}
 function voyCopyAirRow(q,used){
@@ -13917,7 +13918,7 @@ function voyCarriedRowsHTML(e, d) {
 }
 function voyEmbarkAddHTML(e, d) {
  const mix = R.CRAFT_MIX[voyEdFac(voy.setup)] || R.CRAFT_MIX.empire, room = voyCarryRoom(e, d), used = voyCarriedSize(e), cand = voyCarryCands(e, d);
- const crafts = Object.entries(R.CRAFT).filter(([,c])=>!c.design).sort(([a], [b]) => (mix.includes(b) - mix.includes(a)));
+ const crafts = Object.entries(R.CRAFT).filter(([,c])=>!c.design||c.example/* 2026-12-20 #163 the craft designs bundled with the game are offered like the types */).sort(([a], [b]) => (mix.includes(b) - mix.includes(a)));
  return `<select id="voyEmbarkSel" aria-label="搭載する機種・艦種"><optgroup label="航空機（中隊を追加）">${crafts.map(([k, c]) => `<option value="craft:${k}" ${k === mix[e.air.length % mix.length] ? 'selected' : ''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`).join('')}</optgroup>${voyEmbarkedDesignOptions(null)}${cand.length ? `<optgroup label="艦艇">${cand.map(o => `<option value="ship:${esc(o.x.key)}" ${used + o.fit.size > room + 1e-6 ? 'disabled' : ''}>${esc(voyShort(o.x.name))}（サイズ ${num(o.fit.size, 1)}）</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn sm" data-vo="embadd">搭載を追加</button>`;
 }
 // The small ships this carrier takes into battle: any design whose hull fits one of its bays.
@@ -13976,7 +13977,7 @@ function voyBindSetup() {
   if (t.dataset.picktg) { s.sel[t.dataset.picktg] = t.checked; voyRenderSetup(); return; }
   if (t.dataset.sqload != null) { const f = voyFindShip(s.editing), q = f?.sh.air[+t.dataset.sqload], c = q && R.CRAFT[q.craft]; if (!c) return; const v = t.value; if (v === 'auto') delete q.load; else { const p = voyLoadPresets(c).find(x => x.id === v); if (p) q.load = p.load; } voyOrbatSheet(); voyObChanged(); return; }
   if (t.dataset.sql != null) { const f = voyFindShip(s.editing), [i, j] = t.dataset.sql.split('.').map(Number), q = f?.sh.air[i], c = q && R.CRAFT[q.craft]; if (!c?.stations?.[j]) return; const L = C.normalizeLoad(c.stations, Array.isArray(q.load) ? q.load : c.load, c.load); if (t.dataset.sqlk === 'k' && C.ORDNANCE[t.value]) { L[j] = {k: t.value, n: C.storeCapacity(stationStoreOf(c.stations[j]), t.value)/* 2026-11-26 the station's own store: a launcher's magazine, a bay's own size (was the catalogue entry's) */}; } else L[j] = {...L[j], n: +t.value || 0}; q.load = C.normalizeLoad(c.stations, L, c.load); voyOrbatSheet(); voyObChanged(); return; }
-  if (t.dataset.sq != null) { const f = voyFindShip(s.editing), q = f?.sh.air[+t.dataset.sq]; if (!q) return; const k = t.dataset.sqk; if (k === 'craft') { if(t.value.startsWith('dsn:')){await voyPickEmbarkedDesign(t.value.slice(4),q);return;}if(!R.CRAFT[t.value])return;if(t.value===q.craft&&q.design){VOY_EMBARK_PICKS.set(q,{});return;}VOY_EMBARK_PICKS.set(q,{});q.craft=t.value;delete q.load;delete q.design;q.name=`${R.ROLE_NAME[R.CRAFT[q.craft].role]}中隊`; } else if(['n','wingNo','groupNo'].includes(k))q[k]=C.clamp(Math.round(+t.value||1),1,k==='n'?R.RULES.maxSquadSize:99); voyOrbatSheet(); voyObChanged(); return; }
+  if (t.dataset.sq != null) { const f = voyFindShip(s.editing), q = f?.sh.air[+t.dataset.sq]; if (!q) return; const k = t.dataset.sqk; if (k === 'craft') { if(t.value.startsWith('dsn:')){await voyPickEmbarkedDesign(t.value.slice(4),q);return;}if(!R.CRAFT[t.value])return;if(t.value===q.craft&&q.design){VOY_EMBARK_PICKS.set(q,{});return;}VOY_EMBARK_PICKS.set(q,{});q.craft=t.value;delete q.load;delete q.design;if(R.CRAFT[q.craft].snapshot)q.design=R.CRAFT[q.craft].snapshot/* 2026-12-20 #163 a bundled craft design */;q.name=`${R.ROLE_NAME[R.CRAFT[q.craft].role]}中隊`; } else if(['n','wingNo','groupNo'].includes(k))q[k]=C.clamp(Math.round(+t.value||1),1,k==='n'?R.RULES.maxSquadSize:99); voyOrbatSheet(); voyObChanged(); return; }
   if (t.dataset.co) { const f = voyFindShip(s.editing), [ri, bi, ci] = t.dataset.co.split('.').map(Number), c = f?.sh.ground?.[ri]?.battalions?.[bi]?.companies?.[ci]; if (!c) return; if (t.dataset.cok) c.troops = C.clamp(Math.round(+t.value || 0), 0, 600); else { c.vehicles = c.vehicles || {}; const vk = t.dataset.cov; c.vehicles[vk] = C.clamp(Math.round(+t.value || 0), 0, 40); if (R.VEHICLES[vk]?.design) { c.vdesigns = c.vdesigns || {}; c.vdesigns[vk] = R.VEHICLES[vk].design; } } voyOrbatSheet(); voyObChanged(); return; }
  });
  root.addEventListener('click', async e => {
