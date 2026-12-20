@@ -4,13 +4,13 @@
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
-    "sha256": "cd10d19fe90d19720a5e551fdb9ae1d2e213d589777b4b4579ff3efd1fc88ff2",
-    "jsonSha256": "13d36061c9a09a6d76243ed5f990ca7622ad3d02b1da51dc2c8474d6480f29ed",
-    "blueprintSha256": "658a4f6d81386dc090c419f857cc09aa396addfb60983a2745fcd0485254d08d"
+    "sha256": "d947cb92b9dab20f4c393852162533314dc74455355f2fb7a4f8c78e46512457",
+    "jsonSha256": "e8fb81bc2a36eabe2da0b9b3198864f64b10ec66d15147374699b5faad9062ea",
+    "blueprintSha256": "24d91cf4024fc532c3d7baa38ac386925dc9c017d3f440eb4cd76d27ff263010"
    },
    "listing": {
     "name": "A/SF-01 Bウイング（エンドア仕様）",
-    "faction": "any",
+    "faction": "rebel",
     "len": 4.722,
     "cls": "スターファイター",
     "craft": true
@@ -18,13 +18,13 @@
   },
   "a_wing_remodel": {
    "design": {
-    "sha256": "6e52be842a0c3e2d52921821194754aa318f43798812dd4b95f38039fd4a437e",
-    "jsonSha256": "168420c03ae22a2a64441ea03441832c1a670b26f7b4c630d283f5f881e824c9",
-    "blueprintSha256": "09e282ed2786d1f36d29d838e9ef3981b691852d9a93db5eab08401abe4ee77f"
+    "sha256": "2d7746bf5325c128d0942ca15725b50ee893af36c873928c07c3cc59a524b22b",
+    "jsonSha256": "c078b5f50b8a1721783235f03b44e1baafb21bc8fde29802713098817e2f5c3d",
+    "blueprintSha256": "989f9c795358e9640fd9e2d0c57e69ca8cecf047fda529da81b19803d2b99abe"
    },
    "listing": {
     "name": "RZ-1 Aウィング",
-    "faction": "any",
+    "faction": "rebel",
     "len": 6.89,
     "cls": "スターファイター",
     "craft": true
@@ -32,13 +32,13 @@
   },
   "arc_170": {
    "design": {
-    "sha256": "2417cdb0bc7d2180118933656891fe098317c4a584e8a5445e9b361afc96a772",
-    "jsonSha256": "34c6c537d5c3f5fd1e3590f031caddc09fe323a36e82e776ae5a991478676eb5",
-    "blueprintSha256": "88395898e88dbc5b81ab68c2a92ec016fddeb9e2f91bd57a32fbcebee679cbdb"
+    "sha256": "213e06d93464700d47f2ee54b903d3592a89cb9296e05d0fa27acbb88efff0f8",
+    "jsonSha256": "a5c63aaa65210e7dfc37a61a4b6582b57f86ad117cb77989904c841ef9f8bc90",
+    "blueprintSha256": "1db7a93646f73a2ab8c84e150a8cd3cfbba4a35c97e43225dca054e5f0d1b12e"
    },
    "listing": {
     "name": "ARC-170 Starfighter",
-    "faction": "any",
+    "faction": "republic",
     "len": 12.71,
     "cls": "スターファイター",
     "craft": true
@@ -46,13 +46,13 @@
   },
   "btl_a4": {
    "design": {
-    "sha256": "9fa0a399976755d765abc96a38690a17034a31ebf459d5ef38538ff9d1a9e28a",
-    "jsonSha256": "5f513e890d823e8806c4ede12bd5b5887a8273c00baba1a482f83ec24a5a8caf",
-    "blueprintSha256": "28aba21c07ff67f406c491a3ff569d613edbe339281d8bbc8c1c2c847a572a1f"
+    "sha256": "c58622685fe26581049e8707c7077530b9de1b236f452fccec5b5880fcdcd97b",
+    "jsonSha256": "6d89c9baa41187531f28e7b00ef0118cf0beb7286e84b765f296cbe4536431ca",
+    "blueprintSha256": "f9478b4158de83059732500fe3290c729511e2215cde92c3e1e079d922bbcca6"
    },
    "listing": {
     "name": "BTL-A4 Y-wing (Rebel Alliance)",
-    "faction": "any",
+    "faction": "rebel",
     "len": 22.673,
     "cls": "スターファイター",
     "craft": true
@@ -60,13 +60,13 @@
   },
   "btl_b": {
    "design": {
-    "sha256": "b5b0ff8b117ce9a134a7206cbf9f4a3eb6166b277aeb4b86298687783d55e6d2",
-    "jsonSha256": "037f304eece6873007adf8fb4bf60e455b0173d4ca475a05c34762f5c8c45f36",
-    "blueprintSha256": "76aaf99eaf104abe0ce4acc4cd27e0c978ac9cd129b54ff6427032b297c1ff2c"
+    "sha256": "351f9cdabef8c288575b5eefe45621b5862a690440166d4612097616faa02973",
+    "jsonSha256": "0299d4d9a79a78c6495bc1ca05a79aecb5cebb6d4e60a911cbdbf6ef83eb4167",
+    "blueprintSha256": "6851d92c52f9fbb02237718db3deac2cb228478b2d250ae9bd4f4d3999590667"
    },
    "listing": {
     "name": "BTL-B Y-wing",
-    "faction": "any",
+    "faction": "republic",
     "len": 23.022,
     "cls": "スターファイター",
     "craft": true
@@ -74,13 +74,13 @@
   },
   "clone_z_95_remodel": {
    "design": {
-    "sha256": "24767bd7221d2285343dd3dfba4aed673c7cb66ea62206cf22eb56ad654cf198",
-    "jsonSha256": "fb8daf86ddea7030a31ada0a655806d00220b5aca6d7587973caa1eba3101190",
-    "blueprintSha256": "cb9f49db236eb0836f7caac05a4ceaf65cd9cd721b3f132c340363a2de1c5b9c"
+    "sha256": "562d15f07619fb9ab0f0d3523fd40a985ac06194142ed338ce2e2ce42640529c",
+    "jsonSha256": "85ca2ca60069dc2d0473c2da36e2dc74b61b6df18174fffaf7d2999e91ae5462",
+    "blueprintSha256": "471601debd43a8c9bb6846099e06a354e6053e9f588c1714561743a488c90708"
    },
    "listing": {
     "name": "クローン Z-95 ヘッドハンター",
-    "faction": "any",
+    "faction": "republic",
     "len": 16.755,
     "cls": "スターファイター",
     "craft": true
@@ -105,13 +105,13 @@
   },
   "droid_tri_fighter": {
    "design": {
-    "sha256": "0b935b8f49ddaff033b9bcb1ade42d3a6a43966f03e73da374840edabb778765",
-    "jsonSha256": "bf6aceccd43d183bbf9616dd7526265c92761b041a9ddd656ed38e8a80adeba0",
-    "blueprintSha256": "f5aaa1ed6b73d90fb06e6dbb92ff6d0b970ed1b466c42b97a52bda0cff82c6e1"
+    "sha256": "a095919da543d0d3ac487383011218cbb1e921c4eae50c175a7a42d4c8b3e29a",
+    "jsonSha256": "ee75be651eb70028c795c623b8409d1fd150f05b83ebefc1f2057d954e6e06f4",
+    "blueprintSha256": "9ac06b32d9be4ba0e06ca16b765b76b4dde4197e25ef6c3be13f2a48641a4934"
    },
    "listing": {
     "name": "ドロイド・トライファイター（独立星系連合）",
-    "faction": "any",
+    "faction": "cis",
     "len": 5.373,
     "cls": "スターファイター",
     "craft": true
@@ -119,13 +119,13 @@
   },
   "hyena_bomber_remodel": {
    "design": {
-    "sha256": "11c052765a03fa6f57277daefa2b15252129f400af868ed4a19d96e7e0fb2d8d",
-    "jsonSha256": "231cb42c265b575441f17699ccb7c954761a5164d5676037c00eba6f57d70a4c",
-    "blueprintSha256": "d1d60b71575d1cc1899b2a1321454b0860ecb04c2c07b7ef44d06ba0e05118d5"
+    "sha256": "fd1984822667604efd3db3775d0ea29cb4de834b82a76929c60dacab7c30c0c7",
+    "jsonSha256": "bf937466d949f5ca868368e6f0f1619db3bf13d1e1dccc4673022796ef20b50f",
+    "blueprintSha256": "dc4029bcbbb11c1ab8e575b45f3ea0baaa7d1d54feb73e14317375413d22398d"
    },
    "listing": {
     "name": "ハイエナ級ドロイド爆撃機",
-    "faction": "any",
+    "faction": "cis",
     "len": 12.42,
     "cls": "スターファイター",
     "craft": true
@@ -133,13 +133,13 @@
   },
   "tie_avenger_prototype": {
    "design": {
-    "sha256": "5bf61cea0b9ccd3094981a446740e549ce37fb71cfd29c3ea3ece6aa126c1a34",
-    "jsonSha256": "777a6276c243119fc44ff0b9557aa7b63c7fb505943dc81c5ebdf443ef26b1b4",
-    "blueprintSha256": "63e2c66a94fdb2669b616e20f62b4bcf81d2fa4e2158489bd297784538ad4ced"
+    "sha256": "e37f338d1cf16afe32c9e1dc48d57ffdb977744379c308be1ca36f0a2473cdc9",
+    "jsonSha256": "5cb63a07a1d50ebfa5afb61645ba81afc2d504561f821341d9cbcf4b36958842",
+    "blueprintSha256": "84b4e8a58d4c3f00a9e11889e22996993aecf885f52b2525f45040d158eab571"
    },
    "listing": {
     "name": "TIE Avenger Prototype",
-    "faction": "any",
+    "faction": "empire",
     "len": 13.385,
     "cls": "スターファイター",
     "craft": true
@@ -147,13 +147,13 @@
   },
   "tie_d": {
    "design": {
-    "sha256": "1daf7e892deec74d3a9740104a15a66c6e3d7525d1626e676eac2a845d10759f",
-    "jsonSha256": "9bb0b9dbefa8975254f888adc3fb2204115062c63d3d28d5fd6e4421b67a4949",
-    "blueprintSha256": "2b8e3c4280ed3bbfec086001b4820a184301268201c84a45fd0c470ff635ebec"
+    "sha256": "1692540c26a1f3185660478b866b834b98859b894ec4c3ec9949b84eda208c29",
+    "jsonSha256": "63e03b04c33a040969d3368fc200b63b1a02592d52e959aabb372887133299ca",
+    "blueprintSha256": "09f1a5de49f5f25b1605df66fcb771c14a9daad530ba27772e19ef0d12838a01"
    },
    "listing": {
     "name": "TIE/D",
-    "faction": "any",
+    "faction": "empire",
     "len": 9.2,
     "cls": "スターファイター",
     "craft": true
@@ -161,13 +161,13 @@
   },
   "tie_in_remodel": {
    "design": {
-    "sha256": "a8fd24b3df93ff63792855065a1f5399a41da016915c3e3bf4df2c676fb56b08",
-    "jsonSha256": "2305ee0486fa2f7341f7db671ecf90377ef6c3bb00f9a40d9309b9695a740e14",
-    "blueprintSha256": "5661e5f4cd908332ef533c7207fc0b65af4da0e13ed55cae7c89236c0ae947f3"
+    "sha256": "c6dd0dc47c8c843e5438d944141ce8585e484b85cd1a3171eb44ee90251b58ac",
+    "jsonSha256": "087f7c50404afbe35196c2fe3bcf51d4f17f41afe2b766b60777f456c012b19a",
+    "blueprintSha256": "659d971a5a8001f942dab942ccb9f31f3c0dc53f2f1210c231269600dbfdfc26"
    },
    "listing": {
     "name": "TIE/in インターセプター",
-    "faction": "any",
+    "faction": "empire",
     "len": 7.7,
     "cls": "スターファイター",
     "craft": true
@@ -175,13 +175,13 @@
   },
   "tie_ln_remodel": {
    "design": {
-    "sha256": "6cdd5021eb6be74d16f764841594fa1651d368092df652f04020341c5a3ebc2c",
-    "jsonSha256": "a130af0f6582250c57a259ab158ca4a67a905d86cdfe14dfc4fa94a71e7b54f5",
-    "blueprintSha256": "945cf27ff5d16c4ae37f5e09ac5c72b4e80c87dd1a2736c140e559e1e2529647"
+    "sha256": "fb44c89078928aec2993d6d4701d6ce755e072e3957cac162ca2f2b2c9629128",
+    "jsonSha256": "b805c3d38a8067b70f110c8cf7f1d6a6bf3020f02110eae9cf71cf88046fd701",
+    "blueprintSha256": "25e7ad1c0d51299d8f5d146157834e0de01cfc61df8a4238bec0fb507566ab7d"
    },
    "listing": {
     "name": "TIE/ln 制宙戦闘機",
-    "faction": "any",
+    "faction": "empire",
     "len": 7.24,
     "cls": "スターファイター",
     "craft": true
@@ -189,13 +189,13 @@
   },
   "tie_sa": {
    "design": {
-    "sha256": "ab47ba93df3d032879bf39b289e35f3da533a587b425651d661554d8259f38ce",
-    "jsonSha256": "dee580a1888c0c1c51e8bbb45c764dafb9354be869a7cd9306a23cccf9248c5c",
-    "blueprintSha256": "44db3fa30d9599af3c673d257e4420cc934e6933c19475c6631a74632398ca47"
+    "sha256": "423ad7b9e666b2ac1ad14bd6df27d93d4f922a26c81cfd0e920b9c5be0dbcd28",
+    "jsonSha256": "c296915629ab9bb4b27a03e429413dce68d6c527f88445099484c8724afd7c5d",
+    "blueprintSha256": "5c6d28ea770e3e0349a254ab2e6720d5c70799b09713bad0392ade44aed8df7f"
    },
    "listing": {
     "name": "TIE/sa Bomber",
-    "faction": "any",
+    "faction": "empire",
     "len": 7.9,
     "cls": "スターファイター",
     "craft": true
@@ -203,13 +203,13 @@
   },
   "u_wing": {
    "design": {
-    "sha256": "20d2478487c31657525de8ce40518c582bbece647765ba06dcd5c13fe0d16b34",
-    "jsonSha256": "f4e5f1e81c4985fe9e25bf5f4dbde6d4201f7142bd32e608e8a3a43585e5ef7f",
-    "blueprintSha256": "78ee8358a15370cff66b6941daf1b01142607f1b4b6c6c944b397e7b0989c2e1"
+    "sha256": "92ddb64185457edf66ddcbb6650a617e82029e7687ab4100565625bc08f3e9bf",
+    "jsonSha256": "4724578039951c6be97da3806529df5d2c4c7f47063b4f5f56545bc7c012db7d",
+    "blueprintSha256": "1a703aa86dad9ebe9c89ac2aa9b7b103f789823a30594a07be178c2c7db7378d"
    },
    "listing": {
     "name": "UT-60D Uウイング・スターファイター／支援艇",
-    "faction": "any",
+    "faction": "rebel",
     "len": 20.143,
     "cls": "スターファイター",
     "craft": true
@@ -217,13 +217,13 @@
   },
   "v_19_torrent_remodel": {
    "design": {
-    "sha256": "0ac078f31a8dbe78a940c037b142bb8c3f07e0c8769ed05d9f1b34e9e667b0fa",
-    "jsonSha256": "e0f6cf28e5ea20b4ab78bd6ed8203928f5536e4f3bf706bd3e4294c847569d27",
-    "blueprintSha256": "95533c91cbc0a0bf693712af49c85792249660ae4d1e80e0694746939e9f12e0"
+    "sha256": "9de7805de2a15eba3dcdc9980b82e4b006d767aa72dd54cb17efacad8897ea81",
+    "jsonSha256": "3b67fe1c08c5de5ec9e7940a0439a28700bc3a45f409366eaea99b18464a4cda",
+    "blueprintSha256": "26ae1ee4aa87ff585d79b79f757102f631ad9e75c0881318517fc5ed8c8e63fa"
    },
    "listing": {
     "name": "V-19 トレント迎撃戦闘機",
-    "faction": "any",
+    "faction": "republic",
     "len": 6,
     "cls": "スターファイター",
     "craft": true
@@ -231,13 +231,13 @@
   },
   "v_wing_remodel": {
    "design": {
-    "sha256": "36acdbed8d5a7334b1d448a08ddbd2df4225a1607c7291a4acce9a40ec299bf3",
-    "jsonSha256": "1c9afdcc1b025b4c57863638e4fcd23005448a02a72329b062f8e9de1aaba2ef",
-    "blueprintSha256": "fb6a56b63e4bc0988837e83eea32e24e23e967289eee39c97c377ce7d1f20fd2"
+    "sha256": "c821f17dbfa57dcca2a4b91a009a221167d6421ed9ac0f524c97781f09d3d92b",
+    "jsonSha256": "52da70a020049fda15fce68dd1e31af7b1583b0d7fd08e6b41252f6d7d14698a",
+    "blueprintSha256": "59fd625260e97a918f35e17c237fe0bdf28a4e30ac03f7e8bab9367de560503c"
    },
    "listing": {
     "name": "アルファ3 ニンバス級 Vウイング",
-    "faction": "any",
+    "faction": "republic",
     "len": 7.938,
     "cls": "スターファイター",
     "craft": true
@@ -245,13 +245,13 @@
   },
   "vulture_droid_remodel": {
    "design": {
-    "sha256": "13c1b6ae09c292e51fe40384d8255b4e83459aef322a42866d0d469daf9fa65c",
-    "jsonSha256": "1db755f826f0bc7a818539ca5ad9ea05624ddb2a9a8f345ed683e592a86f9327",
-    "blueprintSha256": "7be49906a167f6101b8e2ee1600a2926edaa2a9d2fc11dc4b4b32866c4b528ec"
+    "sha256": "275894d766990e51d6c329dc71fcb5a91cdba0e2b71487e4cab8b21043fb3289",
+    "jsonSha256": "db358ba5cada244ba64a181d2e2e4ba5218dff337820d79a75a5db0bfebe9d64",
+    "blueprintSha256": "039e70a54d145d3899ae1121aa70d5470eb4427a7e9493c4ec71cb25a728ad8a"
    },
    "listing": {
     "name": "ヴァルチャー級ドロイド・スターファイター",
-    "faction": "any",
+    "faction": "cis",
     "len": 6.96,
     "cls": "スターファイター",
     "craft": true
@@ -259,13 +259,13 @@
   },
   "x_wing_remodel": {
    "design": {
-    "sha256": "a51c2dd9b1276039038d214ed0ed47d211e1714b84a8c320a1352d2c2f42efe7",
-    "jsonSha256": "3c686d3cd780aa6314893be165cb15a6d14ae0c17c8fb96e6bfd446627d1cb92",
-    "blueprintSha256": "e69e0003f99852de624831e8ec90ad18d53aba341bbdb552e47e67f8ae4864f5"
+    "sha256": "6dfe161bbe21ce5dd8d16c866f0920b4f33eb5034ac35a25dfb4cb03fbc5d6e4",
+    "jsonSha256": "7c2a2d6d1c2552e85c4ed323cacdbfb245ece71cce8338b6ee24bcc0231c7b57",
+    "blueprintSha256": "ef10790364b790ccb8e980d0c7dbec4424a22b1cddebb440a49ac414d4002fd9"
    },
    "listing": {
     "name": "T-65B Xウイング",
-    "faction": "any",
+    "faction": "rebel",
     "len": 13.381,
     "cls": "スターファイター",
     "craft": true
