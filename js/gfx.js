@@ -2313,7 +2313,10 @@ function meshOnePart(out,p,ship,opt,glow){
     if(k==='wing'){hullTriangleMesh(out.struct,equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),opt.coded?d.col:p.paint?hex(p.paint):STRUCT_PAINT,36);return;}
     if(isStructuralPart(p)&&p.form==='reference'&&meshAsset(p.skinAsset)?.plainMetal){
       const tone=opt.coded?d.col:p.paint?hex(p.paint):STRUCT_PAINT;
-      if(!opt.preview&&!meshAsset(p.skinAsset).paletteCodes&&ship.solidCuts?.some(c=>ship.hull.assembly||c.structures))hullTriangleMesh(out.struct,equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),tone);
+      // 2026-12-20 (user「大型統合艦橋は配置した当初細かく出てくるけど計算が終わるとディティールが無くなる」): the cut solid stands in for the
+      // model only where a solid cut reaches this part; any cut elsewhere on the ship used to replace every plain-metal model with its coarse solid.
+      const solid=!opt.preview&&!meshAsset(p.skinAsset).paletteCodes&&ship.solidCuts?.length?C.structTriangles(p):null;
+      if(solid&&C.solidCutsReach(ship,solid,true))hullTriangleMesh(out.struct,equipmentSkinTriangles(ship,'p'+p.id,solid),tone);
       else appendReference(out.struct,p.skinAsset,v=>C.referencePartPoint(p,v),null,tone,opt.preview?[]:ship.hatches.filter(h=>h.portal&&!h.referenceMouth).map(h=>C.openingBounds(ship,h)).filter(Boolean),opt.preview?[]:equipmentSkinPatches(ship,'p'+p.id));
       return;
     }
@@ -3637,6 +3640,11 @@ function appendReferenceMesh(g,id,point,filter,color,cuts,skinPatches,ship,host,
  const a=drawAsset?.asset||meshAsset(id),d=drawAsset?.mesh||C.decodeReference(id);if(!a||!d)return;if(!a.plainMetal)color=refTone(id,color);
  const pos=new Float32Array(d.pos.length),nor=new Float32Array(d.pos.length),indices=[];
  for(let i=0;i<d.pos.length;i+=3)pos.set(point([d.pos[i],d.pos[i+1],d.pos[i+2]],a),i);
+ // 2026-12-20 (user「大型統合艦橋は配置した当初細かく出てくるけど計算が終わるとディティールが無くなる」):
+ // keep only the opening boxes that reach this model. A portal hatch anywhere on the ship used to send
+ // every reference model through the clipping path, which splits each triangle apart and loses the shared
+ // smooth normals, so engraved lines and soft relief drawn at placement vanished once the ship was computed.
+ if(cuts.length){let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;for(let i=0;i<pos.length;i+=3){const x=pos[i],y=pos[i+1],z=pos[i+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}cuts=cuts.filter(b=>b[0]<=x1&&b[3]>=x0&&b[1]<=y1&&b[4]>=y0&&b[2]<=z1&&b[5]>=z0);}
  // The common uncut reference keeps every source index. Accumulate the
  // same area-weighted normals directly in the packed arrays; allocating
  // three point arrays and two vector arrays per triangle dominates dense
