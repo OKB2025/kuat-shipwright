@@ -22,7 +22,7 @@ function raid(kind){
   R.tick(w,.25);if(offRails==null&&s.state==='out'&&!s.ops)offRails=w.time;
   if(s.hyperBurst){const a=S[s.hyperRoute.path[0]].pos,b=S[s.hyperRoute.path[1]].pos,dir=C.norm([b[0]-a[0],0,b[1]-a[1]]);let line=Infinity;
    for(let d=0;d<=20000;d+=20)line=Math.min(line,clear([s.pos[0]+dir[0]*d,s.pos[1]+dir[1]*d,s.pos[2]+dir[2]*d]));
-   burst={t:w.time,clear:clear(s.pos),line,fromCentre:C.len(C.sub(s.pos,u.pos))};}
+   const off=C.sub(s.pos,u.pos);burst={t:w.time,clear:clear(s.pos),line,fromCentre:C.len(off),along:off[0]*dir[0]+off[2]*dir[2]};}
  }
  return {order,offRails,burst,R:sh.R,n:s.n};
 }
