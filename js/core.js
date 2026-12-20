@@ -15329,17 +15329,18 @@ function gunRulesShare(rows,d){if(!rows?.length)return 1;let w=0,v=0;for(const x
 // 「航空機と艦船に明確な隔絶を設けない」, handoff 2026-11-25 「部隊の種類では分けない」). ★ The band's range as the floor is ours: before
 // the gun rules every gun of a band took its spread from the band's range.
 function gunSpreadRange(reach,band){return Math.max(reach||0,GUN_BANDS[band]?.range||0)||GUN_BANDS.long.range;}
-function fleetFire(u,t,d){
+// control: the shooter's fire control (fleetSystems(u).fire), when the caller already holds it (P0 2026-12-20: one look per shooter, not per target).
+function fleetFire(u,t,d,control,lite){
  if(u.p.surface?.mounts&&typeof surfaceFleetFire==='function')return surfaceFleetFire(u,t,d);
- const p=u.p,B=p.gunBands,control=fleetSystems(u).fire;let gun=0,ion=0,cost=0,gunLanded=0,ionLanded=0,rawGun=0,rawIon=0;
- if(B){for(const k in GUN_BANDS){const rows=p.gunBandRules?.[k],reach=gunRulesReach(rows,GUN_BANDS[k].range);if(d>reach||!B[k])continue;const g=Math.max(0,fleetArc(u,t,B[k])-(p.fireTable?0/* the fire table holds no point defence (physics review of J12-a: no second subtraction) */:fleetArc(u,t,p.dualPurpose?.gunBands?.[k]||[])))/* Q-3: the dual-purpose battery never joins the fire on ships */,share=gunRulesShare(rows,d);rawGun+=g;gun+=g*share;gunLanded+=g*share*gunHitChance(u,t,d,reach,control,gunSpreadRange(gunRulesReach(rows,GUN_BANDS[k].range,false),k),gunRulesBoltMps(rows));cost+=g*COMBAT.bandCost[k];}}
- else if(d<=GUN_BANDS.long.range){gun=Math.max(0,fleetArc(u,t,p.gunArcs)-(p.fireTable?0:fleetArc(u,t,p.dualPurpose?.gunArcs||[])))/* Q-3 */;cost=gun;rawGun=gun;gunLanded=gun*gunHitChance(u,t,d,GUN_BANDS.long.range,control);}
- const ionReach=gunRulesReach(p.ionRules,GUN_BANDS.long.range);if(d<=ionReach){const raw=fleetArc(u,t,p.ionArcs);ion=raw*gunRulesShare(p.ionRules,d);ionLanded=ion*gunHitChance(u,t,d,ionReach,control,gunSpreadRange(gunRulesReach(p.ionRules,GUN_BANDS.long.range,false),'long'),gunRulesBoltMps(p.ionRules));cost+=raw;rawIon=raw;}
+ const p=u.p,B=p.gunBands;if(control===undefined)control=fleetSystems(u).fire;const hc=lite?()=>0:gunHitChance/* lite: the fire and its cost without the hit chances (gunHit/ionHit/fall read 0), for sorting candidates */;let gun=0,ion=0,cost=0,gunLanded=0,ionLanded=0,rawGun=0,rawIon=0;
+ if(B){for(const k in GUN_BANDS){const rows=p.gunBandRules?.[k],reach=gunRulesReach(rows,GUN_BANDS[k].range);if(d>reach||!B[k])continue;const g=Math.max(0,fleetArc(u,t,B[k])-(p.fireTable?0/* the fire table holds no point defence (physics review of J12-a: no second subtraction) */:fleetArc(u,t,p.dualPurpose?.gunBands?.[k]||[])))/* Q-3: the dual-purpose battery never joins the fire on ships */,share=gunRulesShare(rows,d);rawGun+=g;gun+=g*share;gunLanded+=g*share*hc(u,t,d,reach,control,gunSpreadRange(gunRulesReach(rows,GUN_BANDS[k].range,false),k),gunRulesBoltMps(rows));cost+=g*COMBAT.bandCost[k];}}
+ else if(d<=GUN_BANDS.long.range){gun=Math.max(0,fleetArc(u,t,p.gunArcs)-(p.fireTable?0:fleetArc(u,t,p.dualPurpose?.gunArcs||[])))/* Q-3 */;cost=gun;rawGun=gun;gunLanded=gun*hc(u,t,d,GUN_BANDS.long.range,control);}
+ const ionReach=gunRulesReach(p.ionRules,GUN_BANDS.long.range);if(d<=ionReach){const raw=fleetArc(u,t,p.ionArcs);ion=raw*gunRulesShare(p.ionRules,d);ionLanded=ion*hc(u,t,d,ionReach,control,gunSpreadRange(gunRulesReach(p.ionRules,GUN_BANDS.long.range,false),'long'),gunRulesBoltMps(p.ionRules));cost+=raw;rawIon=raw;}
  if(p.energyModel?.version===1)cost=(rawGun+rawIon)*weaponInputFactor(p)/* the input is drawn whatever share of the bolt arrives */;
  // 2026-12-19 #156 what the main guns would add on the feed (mainFeedFire): their rated rates in arc, by the same reach, fade and spread.
  let main=null;if(p.mainBands||p.mainIonArcs){const kIn=p.energyModel?.version===1?weaponInputFactor(p):1;let mg=0,mi=0,ml=0,mil=0,mc=0;
-  if(p.mainBands)for(const k in GUN_BANDS){const rows=p.gunBandRules?.[k],reach=gunRulesReach(rows,GUN_BANDS[k].range);if(d>reach||!p.mainBands[k])continue;const g=Math.max(0,fleetArc(u,t,p.mainBands[k])),share=gunRulesShare(rows,d);if(!(g>0))continue;mg+=g*share;ml+=g*share*gunHitChance(u,t,d,reach,control,gunSpreadRange(gunRulesReach(rows,GUN_BANDS[k].range,false),k),gunRulesBoltMps(rows));mc+=g*(p.energyModel?.version===1?kIn:COMBAT.bandCost[k])/* as the cost above */;}
-  if(p.mainIonArcs&&d<=ionReach){const raw=fleetArc(u,t,p.mainIonArcs);if(raw>0){mi=raw*gunRulesShare(p.ionRules,d);mil=mi*gunHitChance(u,t,d,ionReach,control,gunSpreadRange(gunRulesReach(p.ionRules,GUN_BANDS.long.range,false),'long'),gunRulesBoltMps(p.ionRules));mc+=raw*kIn;}}
+  if(p.mainBands)for(const k in GUN_BANDS){const rows=p.gunBandRules?.[k],reach=gunRulesReach(rows,GUN_BANDS[k].range);if(d>reach||!p.mainBands[k])continue;const g=Math.max(0,fleetArc(u,t,p.mainBands[k])),share=gunRulesShare(rows,d);if(!(g>0))continue;mg+=g*share;ml+=g*share*hc(u,t,d,reach,control,gunSpreadRange(gunRulesReach(rows,GUN_BANDS[k].range,false),k),gunRulesBoltMps(rows));mc+=g*(p.energyModel?.version===1?kIn:COMBAT.bandCost[k])/* as the cost above */;}
+  if(p.mainIonArcs&&d<=ionReach){const raw=fleetArc(u,t,p.mainIonArcs);if(raw>0){mi=raw*gunRulesShare(p.ionRules,d);mil=mi*hc(u,t,d,ionReach,control,gunSpreadRange(gunRulesReach(p.ionRules,GUN_BANDS.long.range,false),'long'),gunRulesBoltMps(p.ionRules));mc+=raw*kIn;}}
   if(mc>0)main={gun:mg,ion:mi,gunLanded:ml,ionLanded:mil,cost:mc};}
  return {gun,ion,cost,gunHit:gun>0?gunLanded/gun:0,ionHit:ion>0?ionLanded/ion:0,fall:gun+ion>0?(gunLanded+ionLanded)/(gun+ion):0,...(main?{main}:{})};
 }
@@ -15351,11 +15352,14 @@ function fleetFire(u,t,d){
 // flew. Before, by the centre's distance: a craft over an Imperial I's plating was hundreds of metres from its centre, beyond a TIE/ln's
 // 860 m or left with 1 % of its bolt. ★ From the shooter's centre: a ship's guns stand all over its hull, and on the mean as far as its centre.
 function fleetFireDistance(u,t,d=len(sub(t.pos,u.pos))){if(!Number.isFinite(d))return Infinity/* physics review 2026-12-05: a NaN is out of reach, not point-blank */;if(!(d>0))return 0;const k=roundMeetsHull(t,u.pos,t.pos);return k==null?d:Math.max(0,Math.min(1,k)*d);}
+// P0 2026-12-20: each row's F is worked out when it is read (a getter), from the state at that time. A caller reads it before it changes any
+// unit (fleetTick and the strategic map read it right after fireBlocker); one that changed a unit in between would get another F.
 function fleetTargetCandidates(u,pool,reach,priority,requireGun=true){
- const cy=Math.cos(u.yaw||0),sy=Math.sin(u.yaw||0),nose=unitFrame(u)?.f||[cy,0,sy]/* 2026-12-04 G-4: a craft's nose, climbing or diving */,rows=[];
- for(const target of pool){const d=sub(target.pos,u.pos),distance=len(d);if(distance-len(hullHalf(target.p))*1.5>reach)continue;const fire=fleetFireDistance(u,target,distance)/* G-6 */;if(fire>reach)continue;const F=fleetFire(u,target,fire);if(requireGun&&!(F.cost>0))continue;
-  const f=distance>1e-6?dot(d,nose)/distance:1;rows.push({target,distance,fire,F,ahead:f>=0,score:distance*(1+4*(1-f))*(u.firingAt===target.id? .9:1)});}
- rows.sort((a,b)=>(b.target===priority)-(a.target===priority)||((b.F.cost>0)-(a.F.cost>0))||(b.ahead-a.ahead)||a.score-b.score);return rows;
+ const cy=Math.cos(u.yaw||0),sy=Math.sin(u.yaw||0),nose=unitFrame(u)?.f||[cy,0,sy]/* 2026-12-04 G-4: a craft's nose, climbing or diving */,rows=[],armed=new Map();let control;
+ for(const target of pool){const d=sub(target.pos,u.pos),distance=len(d);if(distance-len(hullHalf(target.p))*1.5>reach)continue;const fire=fleetFireDistance(u,target,distance)/* G-6 */;if(fire>reach)continue;if(control===undefined&&!u.p.surface?.mounts)control=fleetSystems(u).fire/* P0 2026-12-20: the shooter's fire control is the same for every target in this pass */;const surface=!!u.p.surface?.mounts,F0=fleetFire(u,target,fire,control,!surface);if(requireGun&&!(F0.cost>0))continue;
+  // P0 2026-12-20: the cost sorts the rows; the hit chances are worked out only for the row that is read (the target fired at), by the same call as before.
+  let full=surface?F0:null;const f=distance>1e-6?dot(d,nose)/distance:1;const row={target,distance,fire,get F(){return full||(full=fleetFire(u,target,fire,control));},ahead:f>=0,score:distance*(1+4*(1-f))*(u.firingAt===target.id? .9:1)};armed.set(row,F0.cost>0);rows.push(row);}
+ rows.sort((a,b)=>(b.target===priority)-(a.target===priority)||(armed.get(b)-armed.get(a))||(b.ahead-a.ahead)||a.score-b.score);return rows;
 }
 // The longest reach among the bands a ship actually carries.
 // o.spread: the guns' own reach, ignoring the eye range (Q-9), for the spread and how far a bolt flies (physics review of J12-a).
@@ -15515,13 +15519,17 @@ function powerDomainWatts(u,id,physicalOnly=false){
  if(!physicalOnly&&u.gridState?.domains?.[id]?.trip>0)return 0;if(!sources.length)return Math.max(0,d.P||0);
  return sources.reduce((a,s)=>a+s.P*(s.moduleIndex>=0?Math.max(0,u.mods?.[s.moduleIndex]??1)*reactorFeedK(u,mods[s.moduleIndex]):1)*(physicalOnly||!(u.gridState?.local?.[s.moduleIndex]>0)?1:0),0);
 }
+const POWER_CUT_KINDS=['weapon','shield','engine','superweapon'],POWER_FREE_KINDS=['reactor','hull','quarters','other'];
 function powerFactor(u,kind,moduleIndex){
  if(!u||u.dead||u.ht?.online===false)return 0;kind={weapons:'weapon',shields:'shield',engines:'engine'}[kind]||kind;
  const g=u.p?.grid;if(g&&!(g.P>0))return 0;const st=u.gridState,mods=u.p?.modules||[],ds=g?.domains||[];
- const available=(m,i)=>{const name=m?.domain||'main',d=st?.domains?.[name],rated=ds.find(d=>d.id===name);if(d?.trip>0||st?.local?.[i]>0||rated&&!(powerDomainWatts(u,name)>0))return 0;if(m?.powerConnected===false&&(['weapon','shield','engine','superweapon'].includes(m.k)||m.k==='quarters'&&m.part!=null||u.p.energyModel?.version===1&&!['reactor','hull','quarters','other'].includes(m.k)))return 0;return 1;};
+ // P0 2026-12-20: a domain's live watts are looked up once per call (the same for every module on it), and the modules are walked in place;
+ // the sums run in the same order as before, so the factor is the same to the last bit.
+ let up=null;const domainUp=name=>{if(!up)up=new Map();let v=up.get(name);if(v===undefined){v=powerDomainWatts(u,name)>0;up.set(name,v);}return v;};
+ const available=(m,i)=>{const name=m?.domain||'main',d=st?.domains?.[name],rated=ds.find(d=>d.id===name);if(d?.trip>0||st?.local?.[i]>0||rated&&!domainUp(name))return 0;if(m?.powerConnected===false&&(POWER_CUT_KINDS.includes(m.k)||m.k==='quarters'&&m.part!=null||u.p.energyModel?.version===1&&!POWER_FREE_KINDS.includes(m.k)))return 0;return 1;};
  if(Number.isInteger(moduleIndex)&&moduleIndex>=0)return available(mods[moduleIndex],moduleIndex);
  if(kind==='reactor'&&ds.length){const physical=ds.reduce((a,d)=>a+powerDomainWatts(u,d.id,true),0);return physical>0?ds.reduce((a,d)=>a+powerDomainWatts(u,d.id),0)/physical:0;}
- const list=mods.map((m,i)=>({m,i})).filter(x=>x.m.k===kind);if(list.length){let n=0,t=0;for(const {m,i} of list){const w=Math.max(1e-9,m.size||m.share||1);n+=w*available(m,i);t+=w;}return n/t;}
+ {let n=0,t=0,any=false;for(let i=0;i<mods.length;i++){const m=mods[i];if(!m||m.k!==kind)continue;any=true;const w=Math.max(1e-9,m.size||m.share||1);n+=w*available(m,i);t+=w;}if(any)return n/t;}
  if(st?.domains?.main?.trip>0)return 0;return 1;
 }
 function powerStatus(u){
@@ -19624,7 +19632,8 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
  // Choose the shared battery's role from the common pre-step snapshot, before
  // any gun fires or an arriving flight is added to its carrier's aircraft.
  const defenseThreats=before.filter(x=>{if(x.manual||x.out||x.order.fire===false)return false;if(x.air>0)return true;if(!((x.p.msl||0)+(x.p.imsl||0)>0))return false;const launchers=(x.p.modules||[]).map((m,i)=>m.k==='launcher'?i:-1).filter(i=>i>=0);return !launchers.length||launchers.some(i=>x.mods[i]>0&&x.ammo[i]>0);});
- for(const u of alive)fleetDefense(u,defenseThreats.filter(x=>x.air>0||len(sub(x.pos,u.pos))<=missileMaxRange(x)).map(x=>({team:x.team,pos:u.pos})).concat((b.missiles||[]).filter(m=>m.n>0&&m.team!==u.team&&(m.target===u.id||len(sub(m.pos,u.pos))<=MISSILE_FLIGHT.pdRange+u.p.len*.5)).map(m=>({team:m.team,pos:u.pos}))));
+ const threatReach=new Map(defenseThreats.map(x=>[x,x.air>0?0:missileMaxRange(x)]))/* P0 2026-12-20: a launcher's reach is the profile's, the same for every ship it is held against */;
+ for(const u of alive)fleetDefense(u,defenseThreats.filter(x=>x.air>0||len(sub(x.pos,u.pos))<=threatReach.get(x)).map(x=>({team:x.team,pos:u.pos})).concat((b.missiles||[]).filter(m=>m.n>0&&m.team!==u.team&&(m.target===u.id||len(sub(m.pos,u.pos))<=MISSILE_FLIGHT.pdRange+u.p.len*.5)).map(m=>({team:m.team,pos:u.pos}))));
  for(const u of alive){const o=u.order,p=u.p,s=sys.get(u.id),crewEff=fleetCrewEff(u);
   if(u.manual){if(fleetAirFlies(b,u))fleetAirDeck(b,u,s,crewEff,dt)/* 2026-12-18 #127 the flown ship's own craft come up its decks and out its doors by the same rules */;if((p.modules||[]).some(m=>m.k==='launcher'))fleetMissileStep(u,dt,false,{})/* physics review 2026-11-24: the flown ship's launchers reload with time as the fleet's do; it fires on the player's order (manualMissileFire) */;continue;}
   let t=null,raw=0,F=null,distance=0;const enemies=alive.filter(x=>x.team!==u.team),live=enemies.filter(fleetEffective),pool=live.length?live:enemies,reach=Math.max(fleetReach(p),missileMaxRange(u));
