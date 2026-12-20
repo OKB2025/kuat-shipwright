@@ -26719,7 +26719,7 @@ function normalizeFactionDef(o) {
  const eras = keyList(o.eras, 2, e => !!Galaxy.ERAS[e]).filter((e, i, l) => l.indexOf(e) === i);
  const g = o.ground && typeof o.ground === 'object' ? o.ground : {}, comps = keyList(g.companies, 4, k => !!COMPANY_TYPES[k]);
  const veh = {};for (const [type, m] of Object.entries(g.vehicles && typeof g.vehicles === 'object' ? g.vehicles : tpl.vehicles)) { if (!COMPANY_TYPES[type] || !m || typeof m !== 'object') continue; const row = {}; for (const [k, n] of Object.entries(m)) if (VEHICLES[k] && +n > 0) row[k] = clamp(Math.round(+n), 1, 12); if (Object.keys(row).length) veh[type] = row; }
- const craft = keyList(o.craft, 6, k => !!CRAFT[k] && !CRAFT[k].design), fl = o.fleet && typeof o.fleet === 'object' ? o.fleet : {};
+ const craft = keyList(o.craft, 6, k => !!CRAFT[k] && (!CRAFT[k].design || !!CRAFT[k].example))/* 2026-12-20 #163 regression review: a bundled craft (Rts.exampleCraftKeys) may stand in a made faction's wing, as it does in the built-in factions' CRAFT_MIX that a copy starts from */, fl = o.fleet && typeof o.fleet === 'object' ? o.fleet : {};
  const rel = k => keyList(o[k], 16, x => x !== id && (BUILTIN_FACTIONS.includes(x) || FACTION_ID.test(x))).filter((x, i, l) => l.indexOf(x) === i);
  const allies = rel('allies'), enemies = rel('enemies').filter(x => !allies.includes(x));
  return {id, v: FACTION_VERSION, name, nameEn: str(o.nameEn, 40).trim(), short: (str(o.short, 16).trim() || name.slice(0, 6)), shortEn: str(o.shortEn, 16).trim(),

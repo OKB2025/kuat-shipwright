@@ -41,3 +41,21 @@ test('a faction with no bundled craft keeps the built-in list',()=>{
  vm.runInContext('var YardFleetData={designs:[],blueprints:{}};',cx);vm.runInContext(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),cx,{filename:'js/core.js'});
  const R0=vm.runInContext('Rts',cx);assert.deepEqual([...R0.CRAFT_MIX.empire],['tie_ln','tie_ln','tie_ln','tie_ln','tie_in','tie_sa']);
 });
+
+test('a made faction copied from a built-in one keeps the bundled craft of its wing through a save',()=>{
+ // 2026-12-20 #163 regression review: the copy starts from CRAFT_MIX[base], which names bundled craft now; they were dropped as designs.
+ const d=R.factionDef('rebel'),raw=JSON.parse(JSON.stringify({...d,id:'u_test',name:'Test',base:'rebel'})),n=R.normalizeFactionDef(raw);
+ assert.ok(n,'normalized');assert.deepEqual(n.craft,[...R.CRAFT_MIX.rebel]);
+ const again=R.normalizeFactionDef(JSON.parse(JSON.stringify(n)));assert.deepEqual(again.craft,n.craft,'the same after a round trip');
+ const one=R.normalizeFactionDef({...JSON.parse(JSON.stringify(n)),craft:[R.exampleCraftKeys.x_wing_remodel,...n.craft.slice(1)]});assert.equal(one.craft.length,6);
+ assert.equal(R.normalizeFactionDef({...raw,craft:['dsn_not_a_craft']}).craft.length,6,'an unknown key falls back to the base wing');
+});
+
+test('each bundled craft snapshot was made under the current profile, weapon and price versions',()=>{
+ // 2026-12-20 #163 regression review: craft.json carries no blueprint, so a version raised without regenerating it would load a craft that cannot be rebuilt.
+ for(const [ex,k] of Object.entries(R.exampleCraftKeys)){const s=R.CRAFT[k].snapshot;
+  assert.equal(s.weaponProfileVersion,C.WEAPON_PROFILE_VERSION,ex+' weapon profile (run scripts/refresh-examples.cjs)');
+  assert.equal(s.craft.powerProfile?.profileVersion,C.FLEET_PROFILE_VERSION,ex+' fleet profile (run scripts/refresh-examples.cjs)');
+  assert.equal(s.craft.priceVersion,C.COST_MODEL.version,ex+' price model (run scripts/refresh-examples.cjs)');
+  assert.notEqual(s.requiresBlueprint,true,ex);assert.notEqual(R.CRAFT[k].requiresBlueprint,true,ex);}
+});
