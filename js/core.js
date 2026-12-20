@@ -30405,7 +30405,7 @@ function squadHyperspaceAdvance(w,s,route,dt,allowBurst=false){
   }else{
    // v27 The craft comes about onto its jump vector and holds the speed it has (engines only to turn), so its spare
    // power charges the drive.
-   const previous=HULLS;try{hullsFor(w,s.sys);const aligned=dot(norm(s.h||[1,0,0]),dir)>=Math.cos(C.HYPERSPACE_ALIGN_RAD);squadPropulsion(s,aligned?0:1,dt,true);const speed=Math.min(len(s.vel||[0,0,0]),C.propulsionTerminalSpeed(s.drive||CRAFT[s.craft]?.powerProfile));steer(s,add(s.pos,scale(dir,Math.max(5000,speed*Math.max(1,dt)*2))),speed,dt,true);}finally{HULLS=previous;}}
+   const previous=HULLS;try{hullsFor(w,s.sys);const aligned=dot(norm(s.h||[1,0,0]),dir)>=Math.cos(C.HYPERSPACE_ALIGN_RAD);squadPropulsion(s,aligned?0:1,dt,true);let speed=Math.min(len(s.vel||[0,0,0]),C.propulsionTerminalSpeed(s.drive||CRAFT[s.craft]?.powerProfile));const ahead=Math.max(5000,speed*Math.max(1,dt)*2);if(speed<sqSpeed(s)&&dot(hullSteer(s,dir,speed,add(s.pos,scale(dir,ahead)),ahead),dir)<1-1e-9)speed=sqSpeed(s)/* 2026-12-20 #167: a squadron at rest beside a hull (its carrier, after forming up) whose jump line runs into it is steered over or under the hull, and at rest it never moved, so it never came round onto the line (a cross-system strike waited beside its carrier). Until the hull is clear it flies at its squadron speed, as anywhere else in the system */;steer(s,add(s.pos,scale(dir,ahead)),speed,dt,true);}finally{HULLS=previous;}}
  }
  const status=C.hyperspaceReadiness(s.drive,s.vel,dir,{forwardDirection:s.h,hyperClass,dt,requireCharge:!s.hyperBurst,alignWithinRad:s.hyperBurst?undefined:C.HYPERSPACE_ALIGN_RAD});
  if(!s.hyperBurst&&allowBurst&&status.ready)s.hyperBurst=C.hyperspaceBurstStart(s.vel,dir,C.motionMassKg(s.drive?.p));
