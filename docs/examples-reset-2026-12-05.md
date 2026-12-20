@@ -76,6 +76,21 @@
   - 銀河共和国：ARC-170、BTL-B Y-wing、クローン Z-95、V-19 トレント、アルファ3 ニンバス級 Vウイング
   - 独立星系連合：ヴァルチャー級、ドロイド・トライファイター、ハイエナ級
   - 設計の陣営は 1 つだけなので、複数の勢力が使った機体（Vウイング・Yウイングなど）は、設計名と主な運用者で決めた。
+- 同じ日、ユーザー「英語名を標準にして、続けて」：作例の名前（設計ファイルの最上位の `"name"`）が日本語と英語で混ざっていたため、全部を英語名にそろえた。名前以外は 1 バイトも変えていない。名前が日本語だった 13 件は次のとおり（元の名前 → 新しい名前）。
+  - A/SF-01 Bウイング（エンドア仕様） → A/SF-01 B-wing (Endor)
+  - RZ-1 Aウィング → RZ-1 A-wing
+  - クローン Z-95 ヘッドハンター → Clone Z-95 Headhunter
+  - ドロイド・トライファイター（独立星系連合） → Droid Tri-Fighter (CIS)
+  - ハイエナ級ドロイド爆撃機 → Hyena-class Droid Bomber
+  - TIE/in インターセプター → TIE/in Interceptor
+  - TIE/ln 制宙戦闘機 → TIE/ln Space Superiority Fighter
+  - UT-60D Uウイング・スターファイター／支援艇 → UT-60D U-wing Starfighter/Support Craft
+  - V-19 トレント迎撃戦闘機 → V-19 Torrent Starfighter
+  - アルファ3 ニンバス級 Vウイング → Alpha-3 Nimbus-class V-wing
+  - ヴァルチャー級ドロイド・スターファイター → Vulture-class Droid Starfighter
+  - T-65B Xウイング → T-65B X-wing
+  - ドレッドノート級 → Dreadnought-class
+  - 部品の名前（構造物のまとまりなど）は日本語のまま。
 
 **試験（2026-12-05）**：2026-12-02 の設計の 1 つ（ゴザンティ級）を、受け取ったファイルの代わりにして、別のチェックアウト（`/tmp/ks-verify/20261205-intake-dryrun/tree`）で 1〜7 を通した。
 

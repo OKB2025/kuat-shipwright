@@ -4,12 +4,12 @@
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
-    "sha256": "d947cb92b9dab20f4c393852162533314dc74455355f2fb7a4f8c78e46512457",
-    "jsonSha256": "e8fb81bc2a36eabe2da0b9b3198864f64b10ec66d15147374699b5faad9062ea",
-    "blueprintSha256": "24d91cf4024fc532c3d7baa38ac386925dc9c017d3f440eb4cd76d27ff263010"
+    "sha256": "90a3b88e72f0bc2583df4e1521757d4dc3df4e022683e0b51a0f80a117d2c502",
+    "jsonSha256": "4f263e10ced95095ca85d3405c67ed2c496c98b62f6ede1128d21a543ef9a5d1",
+    "blueprintSha256": "b9b64afa0fd9e6ff7ee1ba7a4a71dde35271b25a5198bb2fdf0f3df740f28951"
    },
    "listing": {
-    "name": "A/SF-01 Bウイング（エンドア仕様）",
+    "name": "A/SF-01 B-wing (Endor)",
     "faction": "rebel",
     "len": 4.722,
     "cls": "スターファイター",
@@ -18,12 +18,12 @@
   },
   "a_wing_remodel": {
    "design": {
-    "sha256": "2d7746bf5325c128d0942ca15725b50ee893af36c873928c07c3cc59a524b22b",
-    "jsonSha256": "c078b5f50b8a1721783235f03b44e1baafb21bc8fde29802713098817e2f5c3d",
-    "blueprintSha256": "989f9c795358e9640fd9e2d0c57e69ca8cecf047fda529da81b19803d2b99abe"
+    "sha256": "44a92b46333afe5c0d2e99f948c51d2bfb646bc810bf76d0298a49796f241ca4",
+    "jsonSha256": "d2107c60542f112c84427246a31919a4eee46bb78a19a39e95d0ffa02f237e0b",
+    "blueprintSha256": "fb0226e4d6dbd8fdbfde0aa3bdefdbc7df2620ecee3a4f95255787163e60fd33"
    },
    "listing": {
-    "name": "RZ-1 Aウィング",
+    "name": "RZ-1 A-wing",
     "faction": "rebel",
     "len": 6.89,
     "cls": "スターファイター",
@@ -74,12 +74,12 @@
   },
   "clone_z_95_remodel": {
    "design": {
-    "sha256": "562d15f07619fb9ab0f0d3523fd40a985ac06194142ed338ce2e2ce42640529c",
-    "jsonSha256": "85ca2ca60069dc2d0473c2da36e2dc74b61b6df18174fffaf7d2999e91ae5462",
-    "blueprintSha256": "471601debd43a8c9bb6846099e06a354e6053e9f588c1714561743a488c90708"
+    "sha256": "bc367d7b6882c2055eaee4d137de52f57067ace5079f8cdd45e5d762f7b6141c",
+    "jsonSha256": "7ddd827b2e10b586ec4694668abacd69ccf3b8c784c8e060a16f5d3a5a5c0da5",
+    "blueprintSha256": "4f0327e5733c60acee8f90eb1e6fca93930c9ce6a06d713655eec3d35a8eea05"
    },
    "listing": {
-    "name": "クローン Z-95 ヘッドハンター",
+    "name": "Clone Z-95 Headhunter",
     "faction": "republic",
     "len": 16.755,
     "cls": "スターファイター",
@@ -88,15 +88,15 @@
   },
   "dreadnaught": {
    "combat": {
-    "sha256": "fdcf4b8ec25b1cfdf3f16368a58709eb11aa35ef885b415d5f1efd59b965ae9d"
+    "sha256": "fa42aed27b74bc27a3c57f5eb0985d6aba35c96ffbec1e2c5f78054a751455a8"
    },
    "design": {
-    "sha256": "44da4397a95e6c8b5b158dfbdcd9d457e26ea25bdf7a8afa1dd718525fedea9f",
-    "jsonSha256": "aba9ba09d799a78cada9add7b43c49ca52364af287b1d283139e053c0b65475d",
-    "blueprintSha256": "56b3e064c737b234274085797b16d0607c6276ce472e16bcf237bcce91b395f5"
+    "sha256": "9e61af3486c5be5126fd14a5d89dec10f023c2f269939baa9341a6c8c7b31c85",
+    "jsonSha256": "03b30f1fe823b905c80525a4eda7667026df8e97961e9e10988e63a0c7da41d3",
+    "blueprintSha256": "483960ff50210f5d7f51f2cdb8b24e5dedaaf95852964017c3ebc2f695d15b20"
    },
    "listing": {
-    "name": "ドレッドノート級",
+    "name": "Dreadnought-class",
     "faction": "empire",
     "len": 600,
     "cls": "スター・フリゲート",
@@ -105,12 +105,12 @@
   },
   "droid_tri_fighter": {
    "design": {
-    "sha256": "a095919da543d0d3ac487383011218cbb1e921c4eae50c175a7a42d4c8b3e29a",
-    "jsonSha256": "ee75be651eb70028c795c623b8409d1fd150f05b83ebefc1f2057d954e6e06f4",
-    "blueprintSha256": "9ac06b32d9be4ba0e06ca16b765b76b4dde4197e25ef6c3be13f2a48641a4934"
+    "sha256": "57694c228ec15a2429838317aad212b5cf30417cf1351c0183908de34b9dce28",
+    "jsonSha256": "5f7fb5e31384ed7e77492f10c23dbc9b3b707fb21b02f210e661e5e9f0932ff7",
+    "blueprintSha256": "8e750f8fb4325fc9a8d103179fa60fef0ac423adae5d840946a212b17c18d02a"
    },
    "listing": {
-    "name": "ドロイド・トライファイター（独立星系連合）",
+    "name": "Droid Tri-Fighter (CIS)",
     "faction": "cis",
     "len": 5.373,
     "cls": "スターファイター",
@@ -119,12 +119,12 @@
   },
   "hyena_bomber_remodel": {
    "design": {
-    "sha256": "fd1984822667604efd3db3775d0ea29cb4de834b82a76929c60dacab7c30c0c7",
-    "jsonSha256": "bf937466d949f5ca868368e6f0f1619db3bf13d1e1dccc4673022796ef20b50f",
-    "blueprintSha256": "dc4029bcbbb11c1ab8e575b45f3ea0baaa7d1d54feb73e14317375413d22398d"
+    "sha256": "27a7be38ce7485f85145f57e503fd9399cbd93daad28fa1817d819d47972617f",
+    "jsonSha256": "605bef61c527e04aa78ba75a9117897e195c0fcba4e201e619fac68a636d9357",
+    "blueprintSha256": "7e3bfec275ea83d502b9aa990e9e402408ff35cdb2fcd934bbde246c67212a77"
    },
    "listing": {
-    "name": "ハイエナ級ドロイド爆撃機",
+    "name": "Hyena-class Droid Bomber",
     "faction": "cis",
     "len": 12.42,
     "cls": "スターファイター",
@@ -161,12 +161,12 @@
   },
   "tie_in_remodel": {
    "design": {
-    "sha256": "c6dd0dc47c8c843e5438d944141ce8585e484b85cd1a3171eb44ee90251b58ac",
-    "jsonSha256": "087f7c50404afbe35196c2fe3bcf51d4f17f41afe2b766b60777f456c012b19a",
-    "blueprintSha256": "659d971a5a8001f942dab942ccb9f31f3c0dc53f2f1210c231269600dbfdfc26"
+    "sha256": "5caa35bb226f1516a4dc30d68f37579f6151a731917ebe42f9ea41533c8b4b24",
+    "jsonSha256": "eb47a910bf734264b5a33449e69446ae7ef32305dce69700b68bcba815553666",
+    "blueprintSha256": "0317e421df90f4d1063c1bdcaefe17ac4800dd6b82e636b9292fed1f84c71aae"
    },
    "listing": {
-    "name": "TIE/in インターセプター",
+    "name": "TIE/in Interceptor",
     "faction": "empire",
     "len": 7.7,
     "cls": "スターファイター",
@@ -175,12 +175,12 @@
   },
   "tie_ln_remodel": {
    "design": {
-    "sha256": "fb44c89078928aec2993d6d4701d6ce755e072e3957cac162ca2f2b2c9629128",
-    "jsonSha256": "b805c3d38a8067b70f110c8cf7f1d6a6bf3020f02110eae9cf71cf88046fd701",
-    "blueprintSha256": "25e7ad1c0d51299d8f5d146157834e0de01cfc61df8a4238bec0fb507566ab7d"
+    "sha256": "cf73201f8671d5eb350ee9ab60b0f2145d41b719f5d7e3176023c74d3270f255",
+    "jsonSha256": "2f937f5269aab6d3c138bf60466391eea089ef0a67639d295a75b21ffd838ef9",
+    "blueprintSha256": "cd04f41bac6039e07b5a4590455a0b56c08088bb76c1ab8965b016a008660653"
    },
    "listing": {
-    "name": "TIE/ln 制宙戦闘機",
+    "name": "TIE/ln Space Superiority Fighter",
     "faction": "empire",
     "len": 7.24,
     "cls": "スターファイター",
@@ -203,12 +203,12 @@
   },
   "u_wing": {
    "design": {
-    "sha256": "92ddb64185457edf66ddcbb6650a617e82029e7687ab4100565625bc08f3e9bf",
-    "jsonSha256": "4724578039951c6be97da3806529df5d2c4c7f47063b4f5f56545bc7c012db7d",
-    "blueprintSha256": "1a703aa86dad9ebe9c89ac2aa9b7b103f789823a30594a07be178c2c7db7378d"
+    "sha256": "97f80305d136aadb1a43bce76a4c520d482c0af6584d6a4324718ff7720cb565",
+    "jsonSha256": "5d12c913715a03c39aaccc15ef20c9fdbf1d90ec3a0503606a66425548d0c2c8",
+    "blueprintSha256": "ba9ae594ef9eeb6f30ca33bf522bda2dbeb1f787df248249a0f75d8238b7ff14"
    },
    "listing": {
-    "name": "UT-60D Uウイング・スターファイター／支援艇",
+    "name": "UT-60D U-wing Starfighter/Support Craft",
     "faction": "rebel",
     "len": 20.143,
     "cls": "スターファイター",
@@ -217,12 +217,12 @@
   },
   "v_19_torrent_remodel": {
    "design": {
-    "sha256": "9de7805de2a15eba3dcdc9980b82e4b006d767aa72dd54cb17efacad8897ea81",
-    "jsonSha256": "3b67fe1c08c5de5ec9e7940a0439a28700bc3a45f409366eaea99b18464a4cda",
-    "blueprintSha256": "26ae1ee4aa87ff585d79b79f757102f631ad9e75c0881318517fc5ed8c8e63fa"
+    "sha256": "052af733d7e62218628803ab4c063924a02d63d7e59487233b55485f058d7f56",
+    "jsonSha256": "4d3baf3570f068f68e853fc849b40f0dba2c7d01c3272fae6f7eea59e93cde4d",
+    "blueprintSha256": "ec7ba8a020d5c99287ae8d288ecd104b367efc012675b807361586c8edf223fd"
    },
    "listing": {
-    "name": "V-19 トレント迎撃戦闘機",
+    "name": "V-19 Torrent Starfighter",
     "faction": "republic",
     "len": 6,
     "cls": "スターファイター",
@@ -231,12 +231,12 @@
   },
   "v_wing_remodel": {
    "design": {
-    "sha256": "c821f17dbfa57dcca2a4b91a009a221167d6421ed9ac0f524c97781f09d3d92b",
-    "jsonSha256": "52da70a020049fda15fce68dd1e31af7b1583b0d7fd08e6b41252f6d7d14698a",
-    "blueprintSha256": "59fd625260e97a918f35e17c237fe0bdf28a4e30ac03f7e8bab9367de560503c"
+    "sha256": "4d7cb068c996744776a3fb3e7460c02b1a2ab43810833cb15d216b41ff3c6eb6",
+    "jsonSha256": "92954452d8aa18ceba00fd1886cee3a34257f006d20931be7d690f1ed8ebaf75",
+    "blueprintSha256": "16713c6adc792a02928bae7c38ae455c72c77dc4d77bef8e94290faa3f2633e9"
    },
    "listing": {
-    "name": "アルファ3 ニンバス級 Vウイング",
+    "name": "Alpha-3 Nimbus-class V-wing",
     "faction": "republic",
     "len": 7.938,
     "cls": "スターファイター",
@@ -245,12 +245,12 @@
   },
   "vulture_droid_remodel": {
    "design": {
-    "sha256": "275894d766990e51d6c329dc71fcb5a91cdba0e2b71487e4cab8b21043fb3289",
-    "jsonSha256": "db358ba5cada244ba64a181d2e2e4ba5218dff337820d79a75a5db0bfebe9d64",
-    "blueprintSha256": "039e70a54d145d3899ae1121aa70d5470eb4427a7e9493c4ec71cb25a728ad8a"
+    "sha256": "2a6f10a63e76c36d75931860bbf2b03e55460fd2d92349ebe00ceb96d55feedb",
+    "jsonSha256": "7f9625323dac2f417ac9ab7977930fdd236c37ebc7dbed9c5e4902253a902213",
+    "blueprintSha256": "9df28079475a53cd8b02d21e6b4f1ee5ceaf46ca358b384a722f7b969b77edb4"
    },
    "listing": {
-    "name": "ヴァルチャー級ドロイド・スターファイター",
+    "name": "Vulture-class Droid Starfighter",
     "faction": "cis",
     "len": 6.96,
     "cls": "スターファイター",
@@ -259,12 +259,12 @@
   },
   "x_wing_remodel": {
    "design": {
-    "sha256": "6dfe161bbe21ce5dd8d16c866f0920b4f33eb5034ac35a25dfb4cb03fbc5d6e4",
-    "jsonSha256": "7c2a2d6d1c2552e85c4ed323cacdbfb245ece71cce8338b6ee24bcc0231c7b57",
-    "blueprintSha256": "ef10790364b790ccb8e980d0c7dbec4424a22b1cddebb440a49ac414d4002fd9"
+    "sha256": "f652373c4b110f9fb5cef5fefce32a9c9bd310207fe4f5edc624ee4b293345ad",
+    "jsonSha256": "7cac53b42a7eeffe0c99e346dbcfee467677828e242f01f6edc7a3d827b38f7e",
+    "blueprintSha256": "fa04823a1d783acb2778c9ccf3a5cacc4a33dab374a00ad98083a9ed486b6326"
    },
    "listing": {
-    "name": "T-65B Xウイング",
+    "name": "T-65B X-wing",
     "faction": "rebel",
     "len": 13.381,
     "cls": "スターファイター",
