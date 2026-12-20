@@ -37,7 +37,7 @@ function writeManifest(root,manifest){const ships=Object.fromEntries(Object.keys
 function writeIfChanged(file,bytes){const old=fs.existsSync(file)?fs.readFileSync(file):null;if(old&&Buffer.compare(old,Buffer.from(bytes))===0)return false;fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);return true;}
 // Store one example's freshly generated results. Returns which sides changed; an unchanged side is
 // left exactly as it is (file and manifest entry).
-function storeShip(root,manifest,key,{row,blueprintRaw,preparedRaw}){
+function storeShip(root,manifest,key,{row,blueprintRaw,preparedRaw,listing}){
  const result={design:null,combat:null,prepared:null},entry=manifest.ships[key]||(manifest.ships[key]={});
  if(row){const bytes=combatBytes(row);result.combat=writeIfChanged(path.join(root,combatPath(key)),bytes)?'updated':'unchanged';entry.combat={sha256:sha(bytes)};}
  if(blueprintRaw){const raw=Buffer.isBuffer(blueprintRaw)?blueprintRaw:Buffer.from(blueprintRaw),jsonSha256=sha(raw),file=path.join(root,designPath(key));
@@ -52,6 +52,8 @@ function storeShip(root,manifest,key,{row,blueprintRaw,preparedRaw}){
   entry.prepared={sha256:sha(fs.readFileSync(file)),jsonSha256};}
  else if(row&&preparedRaw===null){const file=path.join(root,preparedPath(key));if(fs.existsSync(file)){fs.rmSync(file);result.prepared='removed';}delete entry.prepared;}
  if(result.prepared===null)delete result.prepared;
+ // 2026-12-20 what the game lists of the example, read from its design by scripts/refresh-examples.cjs (name, faction, length, class, craft).
+ if(listing)entry.listing=listing;
  return result;
 }
 function loadFleet(root){const cx=vm.createContext({});vm.runInContext(fs.readFileSync(path.join(root,FLEET),'utf8'),cx);return vm.runInContext('YardFleetData',cx);}
@@ -61,7 +63,7 @@ function assembled(root){
  for(const key of Object.keys(manifest.ships).sort()){
   const m=manifest.ships[key];let asset=null;
   if(m.design){const gz=fs.readFileSync(path.join(root,designPath(key)));if(sha(gz)!==m.design.sha256)throw Error('Design file does not match the manifest: '+key);
-   asset={url:designPath(key),sha256:m.design.sha256,jsonSha256:m.design.jsonSha256,blueprintSha256:m.design.blueprintSha256};blueprints[key]=asset;}
+   asset={url:designPath(key),sha256:m.design.sha256,jsonSha256:m.design.jsonSha256,blueprintSha256:m.design.blueprintSha256};blueprints[key]=m.listing?{...asset,listing:m.listing}:asset;}
   if(!m.combat)continue;
   const bytes=fs.readFileSync(path.join(root,combatPath(key))),row=JSON.parse(bytes);
   if(sha(bytes)!==m.combat.sha256)throw Error('Combat file does not match the manifest: '+key);

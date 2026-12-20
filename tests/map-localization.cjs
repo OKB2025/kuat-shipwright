@@ -51,8 +51,9 @@ test('mission cards and navigation translate composed labels', () => {
 const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
 vm.runInContext('const T = s => KSI18n.t(s); const esc = s => String(s);\n' + app.slice(app.indexOf('const VOY_CIS_RENAME ='), app.indexOf('// ---------- the order of battle')), c);
 test('all generated ship names and Roman-numeral suffixes translate without changing saved names', () => {
-  vm.runInContext(app.match(/const EXAMPLE_PURPOSE = .*?;/)[0], c);
-  const purposes = vm.runInContext('EXAMPLE_PURPOSE', c);
+  // 2026-12-20 (user「同封する設計というだけの話でそれ以上のものではないはずだけど」): app.js has no per-example purpose table
+  // (EXAMPLE_PURPOSE) any more; an example's purpose line is its class.
+  const purposes = {};
   for (const design of Object.values(vm.runInContext('YardFleetData.designs', c))) {
     const name = design.name.split('｜')[0];translated(name);
     translated(`${name}（1,000 m・${purposes[design.key] || design.cls}）`);

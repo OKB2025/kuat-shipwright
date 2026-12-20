@@ -6,7 +6,11 @@ function fixture(){
  const profile={profileVersion:15,name:'Physical ship',mass:30,propulsion:{massKg:30000,engines:[{id:1,ratedInputW:8e21,wattsPerNewton:2e9,valid:true,available:true}]},modules:[{k:'engine',part:1},{k:'weapon',fit:2,weaponPowerW:4e22}],grid:{P:2e22,powerPaths:[{from:'p3',to:'p1',cap:1e22,ok:true}]},heat:{v:1,src:[{id:'p1',k:'engine',st:1e23}],dis:[{id:'p4',k:'hdis',cap:3e21}],ln:[{s:0,d:0,cap:3e21}]},surface:{v:4,triangles:Array.from({length:4096},(_,i)=>i*.125),cells:[{id:'patch-1',volume:12}]}};
  const previous={key:'test',name:'Fleet display name',faction:'cis',side:'CIS',paint:'cis',p:{profileVersion:8},info:{mass:3,cost:10},air:[{type:'vulture',count:4}],ground:[{kind:'troops',count:2}]};
  const C={DESIGNS:{test:{name:'Test'}},SHIP_EXAMPLES:{test:{}},FLEET_PROFILE_VERSION:15,COST_MODEL:{version:15},costModelSignature:()=> 'cost-v15',
-  buildDesign:key=>{calls.push(['build',key]);return {name:'Physical ship',paint:'cis'};},syncCompartments:()=>calls.push(['sync']),remount:()=>calls.push(['remount']),
+  // 2026-12-20 (user「何故ただの設計なのにコアに取り込む必要がある？」): Core keeps no example list; the tools take the examples
+  // from the handed-over files (Core.exampleSourceKeys) and tell craft by the design itself (Core.isCraft). SHIP_EXAMPLES stands in
+  // for those files here.
+  exampleSourceKeys:()=>Object.keys(C.SHIP_EXAMPLES),isCraft:d=>!!d?.craft,
+  buildDesign:key=>{calls.push(['build',key]);return {name:'Physical ship',paint:'cis',craft:!!C.SHIP_EXAMPLES[key]?.craft};},syncCompartments:()=>calls.push(['sync']),remount:()=>calls.push(['remount']),
   computeStats:()=>({mass:30,cost:100,crew:2,cls:{name:'Current class'}}),fleetProfile:()=>profile,serialize:()=>blueprint,builtinComplement:()=>null};
  const R={designInfo:(stats,p)=>({mass:stats.mass,cost:stats.cost,len:100,crew:stats.crew,profileVersion:p.profileVersion})};
  return {sources,calls,blueprint,previous,profile,C,R};
@@ -48,8 +52,9 @@ test('patch merges refresh only named ships, with current version and exact sour
  const mismatch=JSON.parse(JSON.stringify(patch));mismatch.entries.test.info.cost=101;assert.throws(()=>mergePatches(data,[patch,mismatch],f.C,f.sources),/Conflicting fleet patch entries/);
 });
 test('generator rejects fighter, unregistered and stale physical profiles',()=>{
- const f=fixture();f.C.SHIP_EXAMPLES.test.craft=true;assert.throws(()=>generateEntry(f.C,f.R,'test',f.previous,f.sources),/Not a selectable ship/);delete f.C.SHIP_EXAMPLES.test.craft;
- assert.throws(()=>generateEntry(f.C,f.R,'unknown',f.previous,f.sources),/Not a selectable ship/);f.C.fleetProfile=()=>({profileVersion:8});assert.throws(()=>generateEntry(f.C,f.R,'test',f.previous,f.sources),/Stale generated fleet profile/);
+ const f=fixture();f.C.SHIP_EXAMPLES.test.craft=true;assert.throws(()=>generateEntry(f.C,f.R,'test',f.previous,f.sources),/Not a selectable ship/);
+ // 2026-12-20: a fresh fixture for the ship cases (the tools keep each example's design once read, so a design does not turn from craft to ship).
+ const g=fixture();assert.throws(()=>generateEntry(g.C,g.R,'unknown',g.previous,g.sources),/Not a selectable ship/);g.C.fleetProfile=()=>({profileVersion:8});assert.throws(()=>generateEntry(g.C,g.R,'test',g.previous,g.sources),/Stale generated fleet profile/);
 });
 test('catalogue coverage includes all selectable named capital examples and CIS families',()=>{
  const {C,data}=loadRuntime(root),keys=exampleKeys(C,data),physical=['venator','imperial','executor',...Object.entries(C.SHIP_EXAMPLES).filter(([,d])=>!d.craft).map(([key])=>key)];

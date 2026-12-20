@@ -10,12 +10,14 @@
 // The designs the user handed over on 2026-12-02 are no longer examples, and their files (assets/source/user-examples-2026-12-02/)
 // were removed on 2026-12-08 (user「旧作例は残さないで」).
 //   node scripts/build-user-examples.cjs          rewrite data/user-examples.js (and take the old block out of data/imperial2.js)
-//   node scripts/build-user-examples.cjs --check  exit 1 if the block, the manifest, the sources or Core's key list disagree
+//   node scripts/build-user-examples.cjs --check  exit 1 if the block, the manifest or the sources disagree
 //   node scripts/build-user-examples.cjs --add <key> <design.json>
 //        take in one design file the user handed over: stored gzipped, byte for byte, as assets/source/examples/<key>.json.gz and
-//        listed in the folder's manifest with its hashes. Then add <key> to USER_EXAMPLE_KEYS and its entry to USER_EXAMPLE_META in
-//        js/core.js, and run this script without arguments (docs/examples-reset-2026-12-05.md).
-const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), crypto = require('node:crypto'), vm = require('node:vm');
+//        listed in the folder's manifest with its hashes. Then run this script without arguments and
+//        node scripts/refresh-examples.cjs --keys <key,...> (docs/examples-reset-2026-12-05.md).
+// 2026-12-20 (user「何故ただの設計なのにコアに取り込む必要がある？」): Core keeps no list of the examples; a design is an example
+// because its file is here. Its name, faction and length are the file's own (the game's list reads them from data/fleet.js).
+const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), crypto = require('node:crypto');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), dir = path.join(root, 'assets/source/examples');
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const writeNew = (file, data) => { fs.writeFileSync(file + '.new', data); fs.renameSync(file + '.new', file); }/* a new file: a hard-linked copy elsewhere keeps its text */;
@@ -30,7 +32,7 @@ if (process.argv[2] === '--add') {
   list.designs[key] = {file: rel, gzip_sha256: sha(gz), source_sha256: sha(raw), source_bytes: raw.length};
   list.designs = Object.fromEntries(Object.entries(list.designs).sort(([a], [b]) => a < b ? -1 : 1));
   writeNew(listFile, JSON.stringify(list, null, 1) + '\n');
-  console.log('Took in ' + key + ' (' + raw.length + ' bytes, ' + d.parts.length + ' parts, name "' + (d.name || '') + '", hull length ' + (d.hull?.L ?? '?') + ' m). Next: USER_EXAMPLE_KEYS and USER_EXAMPLE_META in js/core.js, then run this script without arguments.');
+  console.log('Took in ' + key + ' (' + raw.length + ' bytes, ' + d.parts.length + ' parts, name "' + (d.name || '') + '", hull length ' + (d.hull?.L ?? '?') + ' m). Next: run this script without arguments, then node scripts/refresh-examples.cjs --keys ' + key + '.');
   process.exit(0);
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')), out = {};
@@ -51,8 +53,5 @@ if (process.argv.includes('--check')) {
   if (next !== text) { console.error('USER_EXAMPLES in data/user-examples.js is not the user\'s files'); process.exit(1); }
   if (i >= 0 || /USER_EXAMPLES/.test(old)) { console.error('data/imperial2.js still carries USER_EXAMPLES'); process.exit(1); }
   if (/user-examples\.js/.test(runtimeText)) { console.error('the game must not load data/user-examples.js'); process.exit(1); }
-  const core = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8'), m = /const USER_EXAMPLE_KEYS=Object\.freeze\((\[[^\]]*\])\)/.exec(core);
-  const listed = m ? vm.runInNewContext(m[1]).slice().sort() : null;
-  if (!listed || JSON.stringify(listed) !== JSON.stringify(keys)) { console.error('Core.USER_EXAMPLE_KEYS is not the manifest\'s keys'); process.exit(1); }
   console.log('USER_EXAMPLES matches the user\'s files (' + keys.length + ' designs)');
 } else { writeNew(file, next); if (i >= 0 && j > i) fs.writeFileSync(oldFile, old.slice(0, i) + old.slice(j + end.length)); console.log('Wrote USER_EXAMPLES: ' + keys.length + ' designs, ' + block.length + ' bytes'); }

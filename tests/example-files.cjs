@@ -11,21 +11,32 @@ test('every catalogue ship has its own design and combat file, matching the mani
   assert.equal(row.model.sourceSha256,undefined,'no source stamp in the combat file');assert.equal(row.model.blueprintSha256,e.design.blueprintSha256,key+' design and combat come from the same build');
   assert.equal(F.sha(F.stable(JSON.parse(raw))),e.design.blueprintSha256,key+' recorded content hash of the design');
   const asset=fleet.designs[key].model.preparedBlueprint;assert.deepEqual(JSON.parse(JSON.stringify(asset)),{url:F.designPath(key),sha256:e.design.sha256,jsonSha256:e.design.jsonSha256,blueprintSha256:e.design.blueprintSha256});
-  assert.deepEqual(JSON.parse(JSON.stringify(fleet.blueprints[key])),JSON.parse(JSON.stringify(asset)));
+  // 2026-12-20 (user「同封する設計というだけの話」): the blueprint entry also carries the listing read from the design file
+  // (name, faction, length, class, craft) for the game's example list; the design's location and hashes are the same.
+  const {listing,...where}=JSON.parse(JSON.stringify(fleet.blueprints[key]));assert.deepEqual(where,JSON.parse(JSON.stringify(asset)));assert.deepEqual(listing,e.listing,key);
  }
 });
 test('no example file, manifest entry or catalogue row carries source-file hashes',()=>{
  const text=fs.readFileSync(path.join(root,F.MANIFEST),'utf8')+fs.readFileSync(path.join(root,F.FLEET),'utf8');
  for(const word of ['sourceSha256','coreSha256','js/core.js'])assert.equal(text.includes(word),false,word);
 });
+// 2026-12-20 (user「何故ただの設計なのにコアに取り込む必要がある？」): Core no longer lists the examples (C.DESIGNS stays empty);
+// the game lists the blueprints that carry a listing, and every design handed over in assets/source/examples/ is one of them,
+// its listing taken from the design file itself.
 test('every design the game offers as an example is a saved design file listed in the catalogue',()=>{
  const vm=require('node:vm'),cx=vm.createContext({console});for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx);
- const C=vm.runInContext('Core',cx),fleet=F.loadFleet(root),m=F.readManifest(root);
- for(const key of Object.keys(C.DESIGNS)){const a=fleet.blueprints[key];assert.ok(a,key+' has a saved design');assert.equal(a.url,F.designPath(key));assert.equal(F.sha(fs.readFileSync(path.join(root,a.url))),a.sha256,key);assert.ok(m.ships[key]?.design,key);}
+ const C=vm.runInContext('Core',cx),fleet=F.loadFleet(root),m=F.readManifest(root),offered=Object.keys(fleet.blueprints).filter(k=>fleet.blueprints[k].listing);
+ assert.deepEqual(offered.sort(),[...C.exampleSourceKeys()].sort(),'the list is the handed-over designs');assert.equal(Object.keys(C.DESIGNS).length,0,'Core keeps no example list');
+ for(const key of offered){const d=C.buildDesign(key),l=fleet.blueprints[key].listing;assert.equal(l.name,d.name||key,key);assert.equal(l.craft,C.isCraft(d),key);const row=fleet.designs[key];
+  // a ship lists its catalogue row's faction and class; a craft (no row) its own faction (全陣営 if none) and its design's class
+  if(l.craft){assert.equal(row,undefined,key);assert.equal(l.faction,Object.hasOwn(C.DESIGN_FACTIONS,d.faction)?d.faction:'any',key);}else{assert.equal(l.faction,row.faction,key);assert.equal(l.cls,row.cls,key);}
+  assert.ok(l.len>0&&typeof l.cls==='string'&&l.cls,key);}
+ for(const key of offered){const a=fleet.blueprints[key];assert.ok(a,key+' has a saved design');assert.equal(a.url,F.designPath(key));assert.equal(F.sha(fs.readFileSync(path.join(root,a.url))),a.sha256,key);assert.ok(m.ships[key]?.design,key);}
 });
 test('storing an unchanged result rewrites no ship file and leaves its manifest entry as it was',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ks-examples-'));try{
-  const key=Object.keys(F.readManifest(root).ships)[0];fs.mkdirSync(path.join(tmp,'data/examples',key),{recursive:true});
+  // 2026-12-20: the first catalogue ship (one with a combat file); craft examples have a design file only.
+  const ships=F.readManifest(root).ships,key=Object.keys(ships).find(k=>ships[k].combat);fs.mkdirSync(path.join(tmp,'data/examples',key),{recursive:true});
   for(const f of [F.combatPath(key),F.designPath(key),F.MANIFEST])fs.copyFileSync(path.join(root,f),path.join(tmp,f));
   const m=F.readManifest(tmp),row=F.loadFleet(root).designs[key],raw=zlib.gunzipSync(fs.readFileSync(path.join(tmp,F.designPath(key)))),before=[F.combatPath(key),F.designPath(key)].map(f=>fs.statSync(path.join(tmp,f)).mtimeMs);
   const entry=JSON.stringify(m.ships[key]),r=F.storeShip(tmp,m,key,{row,blueprintRaw:raw});

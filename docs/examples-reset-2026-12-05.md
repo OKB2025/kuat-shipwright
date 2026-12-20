@@ -54,16 +54,22 @@
 ## 作例の受け取り手順
 
 1. ユーザーが設計画面で保存した設計ファイル（`"format":"starship-yard"`、`parts` の配列を持つ JSON）を受け取る。
-2. `node scripts/build-user-examples.cjs --add <key> <ファイル.json>`：中身を変えずに gzip にして `assets/source/examples/<key>.json.gz` に置き、`assets/source/examples/manifest.json` にハッシュ（`gzip_sha256`・`source_sha256`・`source_bytes`）を登録する。
-   - 艦は自由なキー（英小文字・数字・`_`）。航空機は `craft_<機種>` にする（機種は組み込みの `tie_ln tie_in tie_sa lambda xwing ywing awing bwing vwing arc170 btlb v19 z95 laat vulture tri hyena sentinel barge laatc uwing c9979` のどれか）。値段表（`update-craft-costs.cjs`）がこの名前で機種を決めるため。
-3. `js/core.js` の `USER_EXAMPLE_KEYS` に `<key>` を足し、`USER_EXAMPLE_META` に、ゲームが表示する内容を書く：`{name, side, faction, role, length, craft}`。
-   - `side` は表示名（銀河帝国・反乱同盟・銀河共和国・独立星系連合）。`faction` は艦隊の陣営（`empire`・`rebel`・`republic`・`cis`）。`length` は全長（m）。航空機は `craft: true`。
-   - 書き漏らすと Core の読み込みが止まる（名前・全長、艦なら陣営）。
-4. `node scripts/build-user-examples.cjs` で `data/user-examples.js` を書く。
-5. `node scripts/refresh-examples.cjs --keys <key,...>` で `data/examples/<key>/` と `data/fleet.js` を作る（まだ性能表に行の無い艦は、`USER_EXAMPLE_META` から最初の行を作る）。
-6. 航空機を受け取ったら `node scripts/update-craft-costs.cjs`。最後に `node scripts/update-asset-manifest.cjs`。
-7. 次の `--check` をすべて通す：`build-user-examples`・`update-craft-costs`・`example-files`・`update-asset-manifest`。
-8. 公試の標的・任務・パトロールなど、作例のキーを名前で持っている所を、新しいキーに合わせる。
+2. `node scripts/build-user-examples.cjs --add <key> <ファイル.json>`：中身を変えずに gzip にして `assets/source/examples/<key>.json.gz` に置き、`assets/source/examples/manifest.json` にハッシュ（`gzip_sha256`・`source_sha256`・`source_bytes`）を登録する。キーは英小文字・数字・`_`（ファイル名を小文字にしたもの）。
+3. `node scripts/build-user-examples.cjs` で `data/user-examples.js` を書く。
+4. `node scripts/refresh-examples.cjs --keys <key,...>` で `data/examples/<key>/` と `data/fleet.js` を作る。
+   - 一覧に出す内容（名前・陣営・全長・艦種・航空機かどうか）は、設計ファイルそのものから取り、`data/fleet.js` の `blueprints[key].listing` と `data/examples/manifest.json` に入る。タイトル画面の作例一覧はこれを読む。
+   - 艦（航空機でない設計）は性能表 `designs` にも行ができる。最初の行の名前と陣営は設計ファイルから取る（陣営が無い・「全陣営」の艦は銀河帝国）。
+   - 航空機は設計ファイルだけで、性能表の行は作らない。陣営の無い航空機は一覧で「全陣営」に並ぶ。
+5. 最後に `node scripts/update-asset-manifest.cjs`。
+6. 次の `--check` をすべて通す：`build-user-examples`・`example-files`・`update-asset-manifest`。
+7. 公試の標的・任務・パトロールなど、作例のキーを名前で持っている所を、新しいキーに合わせる。
+
+**2026-12-20 の変更**（ユーザー「何故ただの設計なのにコアに取り込む必要がある？」「同封する設計というだけの話でそれ以上のものではないはずだけど、開発時点の数値決めとして基準に使うことはあれど」）：作例は同封する設計で、それ以上のものではない。
+
+- `js/core.js` の `USER_EXAMPLE_KEYS`・`USER_EXAMPLE_META`・`isUserExample`・`userExampleRow`・`userExampleDesign` と、作例を `SHIP_EXAMPLES`・`DESIGNS` に登録する処理を削除した。Core は作例の一覧も中身も持たない。`Core.exampleSourceKeys()` は、ツールと試験が読み込んだ `USER_EXAMPLES` のキーを返すだけ。
+- 以前の手順 3（Core にキーと表示内容を書く）と、航空機の `craft_<機種>` という名前の決まりは無くなった。
+- 航空機の値段表（`CRAFT_PRICE_CATALOG`、`scripts/update-craft-costs.cjs`）と、戦略マップの機種表は、まだ作例の名前から作る仕組みのまま。中身は空で、今回は触っていない（別の作業）。
+- 同じ日に、ユーザーが渡した航空機 18 機（`KUAT_18_Aircraft_R5.zip`）をこの手順で受け取った。
 
 **試験（2026-12-05）**：2026-12-02 の設計の 1 つ（ゴザンティ級）を、受け取ったファイルの代わりにして、別のチェックアウト（`/tmp/ks-verify/20261205-intake-dryrun/tree`）で 1〜7 を通した。
 

@@ -17,21 +17,28 @@ function loadRuntime(root,{engine=false}={}){
  for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js'/* 2026-12-02 the user's designs the builds read: a file of the tools, not of the game */,'data/fleet.js','js/core.js',...(engine?['js/gfx.js','js/engine.js']:[])])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
  return vm.runInContext(engine?'({C:Core,R:Rts,data:YardFleetData,E:YardEngine})':'({C:Core,R:Rts,data:YardFleetData})',context);
 }
-// 2026-12-05 (regression review of the reset: the intake must work end to end): a user example that has no row yet (Core.userExampleRow) is a catalogue
-// ship too; its first row is that entry (rowSeed).
-function exampleKeys(C,data){return [...new Set([...Object.keys(data.designs),...(C.USER_EXAMPLE_KEYS||[]).filter(key=>C.userExampleRow?.(key))])].filter(key=>C.DESIGNS[key]&&!C.SHIP_EXAMPLES[key]?.craft&&!key.startsWith('craft_')).sort();}
-function rowSeed(C,data,key){return data.designs[key]||C.userExampleRow?.(key)||undefined;}
-// Every other design the game offers as an example (craft, the older sample designs): stored as a saved
-// design only, without a catalogue row.
-function designOnlyKeys(C,data){const ships=new Set(exampleKeys(C,data));return Object.keys(C.DESIGNS).filter(key=>!ships.has(key)).sort();}
+// 2026-12-20 (user「同封する設計というだけの話でそれ以上のものではないはずだけど」): the examples are the user's files (assets/source/examples/,
+// reaching the tools as USER_EXAMPLES: Core.exampleSourceKeys, Core.buildDesign) and nothing else. Whether one is a ship with a fleet catalogue row
+// or a craft stored as a saved design only, its name and its faction are read from the design itself; Core keeps no entry for it.
+const sourceShips=new WeakMap();
+function exampleDesign(C,key){let m=sourceShips.get(C);if(!m)sourceShips.set(C,m=new Map());if(!m.has(key))m.set(key,C.buildDesign(key));return m.get(key);}
+const isExample=(C,key)=>C.exampleSourceKeys().includes(key);
+const isCraftExample=(C,key)=>C.isCraft(exampleDesign(C,key));
+const isShipExample=(C,key)=>isExample(C,key)&&!isCraftExample(C,key);
+function exampleKeys(C,data){return C.exampleSourceKeys().filter(key=>!isCraftExample(C,key));}
+// The first catalogue row of a ship that has none yet: its name and faction as the design gives them.
+function rowSeed(C,data,key){if(data.designs[key])return data.designs[key];if(!isShipExample(C,key))return undefined;const d=exampleDesign(C,key),faction=Object.hasOwn(C.DESIGN_FACTIONS,d.faction)&&d.faction!=='any'?d.faction:'empire';return {key,name:d.name||key,side:C.DESIGN_FACTIONS[faction],faction};}
+// The craft: stored as a saved design only, without a catalogue row.
+function designOnlyKeys(C,data){return C.exampleSourceKeys().filter(key=>isCraftExample(C,key));}
 // The saved design of an example, prepared exactly as for a catalogue ship (generateMeasuredEntry):
 // built by the authoring tool, then the ordinary load steps, then serialized.
 // 2026-11-23 A user's remodel keeps its fittings where the designer put them, as the game does when it loads a design
 // (engine.js remounts with keepFitPose); the stock builders' fittings are seated afresh as before.
-// 2026-12-02 The same for the user's finished example designs (Core.isUserExample).
-const keepPose=(C,key)=>C.isCraftRemodel?.(key)||C.isUserExample?.(key)?{keepFitPose:true}:undefined;
+// 2026-12-02 The same for the user's finished example designs (then Core.isUserExample; 2026-12-20 Core keeps no such list).
+// 2026-12-20 every example is a user's file now: its fittings stay where the designer put them.
+const keepPose=()=>({keepFitPose:true});
 function generateBlueprint(C,key){
- if(!C.DESIGNS[key])throw new Error('Unknown example design: '+key);
+ if(!isExample(C,key))throw new Error('Unknown example design: '+key);
  // 2026-11-27 (save-format review) the figures are worked out once before saving, so the design carries the structures' material record
  // (structuralMaterial) as a catalogue ship's does and opens without working it out again (was: craft examples were saved without it).
  const build=()=>{const ship=C.buildDesign(key);C.syncCompartments(ship);C.remount(ship,keepPose(C,key));C.syncCompartments(ship);if(typeof C.computeStats==='function')C.computeStats(ship);return C.serialize(ship);};
@@ -47,7 +54,7 @@ function compactCatalogProfile(profile){
 function compactCatalogEntry(entry){return {...entry,p:compactCatalogProfile(entry.p)};}
 function compactPatch(patch){return {...patch,entries:Object.fromEntries(Object.entries(patch.entries||{}).map(([key,entry])=>[key,compactCatalogEntry(entry)]))};}
 function generateEntry(C,R,key,previous,sources,options={}){
- if(!C.DESIGNS[key]||C.SHIP_EXAMPLES[key]?.craft||key.startsWith('craft_'))throw new Error('Not a selectable ship example: '+key);
+ if(!isShipExample(C,key))throw new Error('Not a selectable ship example: '+key);
  if(!previous)throw new Error('Missing fleet metadata: '+key);
  return generateEntryFromShip(C,R,key,C.buildDesign(key),previous,sources,options);
 }
@@ -55,7 +62,7 @@ function generateEntry(C,R,key,previous,sources,options={}){
 // factory generation. Callers must identify saved-layout provenance in their
 // report; a replay does not claim that the current factory rebuilt the layout.
 function generateEntryFromBlueprint(C,R,key,blueprint,previous,sources,options={}){
- if(!C.DESIGNS[key]||C.SHIP_EXAMPLES[key]?.craft||key.startsWith('craft_'))throw new Error('Not a selectable ship example: '+key);
+ if(!isShipExample(C,key))throw new Error('Not a selectable ship example: '+key);
  if(!previous)throw new Error('Missing fleet metadata: '+key);
  // A saved design is measured the way the game's engine measures it: deserialize and the load steps without
  // the authoring freeze of structure triangulations (withFrozenStructures), which gave venator a different
@@ -70,7 +77,7 @@ function generateMeasuredEntry(C,R,key,ship,previous,sources,options={}){
  const stats=C.computeStats(ship),profile=C.fleetProfile(stats,ship.name,ship),info=R.designInfo(stats,profile),blueprint=C.serialize(ship),complement=C.builtinComplement(key);
  if(profile.profileVersion!==C.FLEET_PROFILE_VERSION)throw new Error('Stale generated fleet profile: '+key);
  if(!(info.mass>0)||!Number.isFinite(info.mass)||!Number.isFinite(info.cost))throw new Error('Invalid generated engineering figures: '+key);
- const entry=plain({...previous,key,name:previous.name||C.DESIGNS[key].name||ship.name,cls:stats.cls?.name||previous.cls,p:compactCatalogProfile(profile),info,
+ const entry=plain({...previous,key,name:previous.name||ship.name,cls:stats.cls?.name||previous.cls,p:compactCatalogProfile(profile),info,
   ...(ship.paint?{paint:ship.paint}:{}),...(complement?{air:complement.air||[],ground:complement.ground||[]}:Array.isArray(previous.air)?{air:previous.air.filter(r=>!C.RETIRED_CRAFT_TYPES?.has(r?.type))}:{}),/* a kept complement loses craft types taken out of the catalogue (Eta-2, user decision 2026-11-16) */
   model:{profileVersion:C.FLEET_PROFILE_VERSION,costVersion:C.COST_MODEL.version,costSignature:C.costModelSignature(),exampleProfileVersion:C.EXAMPLE_PROFILE_VERSION,/* 2026-11-23 the whole calculation-model key: the engine uses the row as the ship's profile only under this key */modelKey:C.profileModelKey(),surface:!!profile.surface,blueprintSha256:sha(stable(blueprint)),sourceSha256:sources}});
  if(options.onBuilt)options.onBuilt({key,ship,stats,profile,entry,blueprint});
@@ -79,12 +86,12 @@ function generateMeasuredEntry(C,R,key,ship,previous,sources,options={}){
 function createPatch(C,entries,sources,baselineSha){return {schemaVersion:1,baselineSha,sourceSha256:sources,profileVersion:C.FLEET_PROFILE_VERSION,costVersion:C.COST_MODEL.version,costSignature:C.costModelSignature(),entries:Object.fromEntries(Object.entries(entries).map(([key,entry])=>[key,compactCatalogEntry(entry)]))};}
 function mergePatches(data,patches,C,sources,options={}){
  const additions=options.allowNewKeys??[];
- if(!Array.isArray(additions)||new Set(additions).size!==additions.length||additions.some(key=>typeof key!=='string'||data.designs[key]||!C.DESIGNS[key]||!Array.from(C.SHIP_SYSTEM_REFIT_KEYS||[]).includes(key)||C.SHIP_EXAMPLES[key]?.craft||key.startsWith('craft_')))throw new Error('Invalid explicitly approved catalogue additions');
+ if(!Array.isArray(additions)||new Set(additions).size!==additions.length||additions.some(key=>typeof key!=='string'||data.designs[key]||!isShipExample(C,key)))throw new Error('Invalid explicitly approved catalogue additions');
  const allowed=new Set(additions),entries={};
  for(const patch of patches){
   if(patch.schemaVersion!==1||patch.profileVersion!==C.FLEET_PROFILE_VERSION||patch.costVersion!==C.COST_MODEL.version||patch.costSignature!==C.costModelSignature()||stable(patch.sourceSha256)!==stable(sources))throw new Error('Fleet patch was generated from different model sources');
   for(const [key,entry]of Object.entries(patch.entries||{})){
-   if((!data.designs[key]&&!allowed.has(key))||!C.DESIGNS[key]||key.startsWith('craft_'))throw new Error('Unknown fleet patch entry: '+key);
+   if((!data.designs[key]&&!allowed.has(key))||!isShipExample(C,key))throw new Error('Unknown fleet patch entry: '+key);
    if(entry.key!==key||entry.p?.profileVersion!==C.FLEET_PROFILE_VERSION||entry.model?.profileVersion!==C.FLEET_PROFILE_VERSION||entry.model?.costVersion!==C.COST_MODEL.version||entry.model?.costSignature!==C.costModelSignature()||stable(entry.model?.sourceSha256)!==stable(sources))throw new Error('Inconsistent fleet patch entry: '+key);
    const compact=compactCatalogEntry(entry);if(entries[key]&&stable(entries[key])!==stable(compact))throw new Error('Conflicting fleet patch entries: '+key);
    entries[key]=compact;
