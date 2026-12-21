@@ -39,9 +39,15 @@
   },
   "dreadnaught": {
    "file": "assets/source/examples/dreadnaught.json.gz",
-   "gzip_sha256": "19e70256df349516130087c979161213afdcfaa79bf21acea6c37cbd8424b369",
-   "source_sha256": "03e16b075acba7119b0af0e0768d52547afb7b6379985eb42bfa922db1f01d8e",
-   "source_bytes": 358536
+   "gzip_sha256": "8b86be9fe7e6a88942fad2c6cd4892eaf97aca2285ea7918d485b0f8ec1bad90",
+   "source_sha256": "a7f7bafd4cc09d84896715da1dedb7c3a61ca917e35d02d0d316f3395f7da043",
+   "source_bytes": 347095
+  },
+  "dreadnaught_vwing": {
+   "file": "assets/source/examples/dreadnaught_vwing.json.gz",
+   "gzip_sha256": "6bb4ce32a4725dae784f33131ec07c7e7574c7901992c3c075658ac8dbd0a28c",
+   "source_sha256": "9553772cb16986743a25628b2c37f3ec514f719f6eac6c59b28cc073c71a2439",
+   "source_bytes": 402577
   },
   "droid_tri_fighter": {
    "file": "assets/source/examples/droid_tri_fighter.json.gz",
@@ -54,6 +60,36 @@
    "gzip_sha256": "b601c14cd392b4953649b706ae37595d492ca1f7001b8c6df0139ca2441e47fb",
    "source_sha256": "431b6da75518d91808b0f144231ebd8f0e8e8d791c4b23f0abc869bb19cb16d6",
    "source_bytes": 42786
+  },
+  "imperial": {
+   "file": "assets/source/examples/imperial.json.gz",
+   "gzip_sha256": "47d89ffa7d703bac6086b4957b54d902fc68b419e0db312887fe5a37cc51bfaf",
+   "source_sha256": "ea928888d137e3154e726f879793081da8df0e3dcd2c9d10ac5f8d9a834dfd55",
+   "source_bytes": 433496
+  },
+  "imperial2": {
+   "file": "assets/source/examples/imperial2.json.gz",
+   "gzip_sha256": "6c709ee3cd91c14db11f6df611b1ae2db9618dc0f69407d53734544cf6567db8",
+   "source_sha256": "d046ecbe9e3e5c0415bf0d3fb9f84300fa71eccd98eaca54e06c38322bc0ce5d",
+   "source_bytes": 420267
+  },
+  "lucrehulk": {
+   "file": "assets/source/examples/lucrehulk.json.gz",
+   "gzip_sha256": "c0c326ef0f93995b8c23209fe698f1618849e0a7487746017d31a9f59afdcded",
+   "source_sha256": "c1cec4e4690fc84b50ecb11cc50ff8b7ec4447e0827228b883e5037143bdaee6",
+   "source_bytes": 981846
+  },
+  "munificent": {
+   "file": "assets/source/examples/munificent.json.gz",
+   "gzip_sha256": "9a26ddad0c0851f39e6d3b336dbf5a601c586599a9b9ee48f04c2847a7a3ffe7",
+   "source_sha256": "080f3f52d3457568ab66d60de476f0d3761d0c6de62052829ac87b48536b678a",
+   "source_bytes": 1163765
+  },
+  "recusant": {
+   "file": "assets/source/examples/recusant.json.gz",
+   "gzip_sha256": "65d554612fa1bb44e24ce2223b983b5ebce9af57f50bac8a998040937b7451cf",
+   "source_sha256": "fc59113fb340a4e6adbd521601d2fb252111e107544e446d05a1aadcdcf1959c",
+   "source_bytes": 1064028
   },
   "tie_avenger_prototype": {
    "file": "assets/source/examples/tie_avenger_prototype.json.gz",
@@ -102,6 +138,12 @@
    "gzip_sha256": "95643d75cc63d748886c0eca18bedb15cf69be833f50a2dfdb496c188096f046",
    "source_sha256": "59ed401c87210735847a2d9db8752f1efdcbaec6c1ab9f556cd54b6f797e6ed2",
    "source_bytes": 36832
+  },
+  "venator": {
+   "file": "assets/source/examples/venator.json.gz",
+   "gzip_sha256": "af9735efd5a6b0a3330668a2374bc1ae5d397ca138aa39efb00ffa9f2b10a096",
+   "source_sha256": "6ec64e7c38ea728558c63114a06aaf753a834e8b2ae3fa29bce5cf7b5c1fcaf7",
+   "source_bytes": 725657
   },
   "vulture_droid_remodel": {
    "file": "assets/source/examples/vulture_droid_remodel.json.gz",

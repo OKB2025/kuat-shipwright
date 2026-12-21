@@ -6,8 +6,11 @@ const near=(a,b,msg='')=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1
 const smallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,largeMass=C.ENGINE_CONVERSION.referenceLargeMassKg;
 // 2026-12-09 #97 D (expectation changed): the calibration accelerations take THRUST_SCALE (the thrust is doubled and the deployed resistance with it; the reference speeds stay)
 // 2026-12-10 #102 (expectation changed; user「シールドを展開するともっと急激に速度が低下するように」, then「3 倍」): the deployed rate is MOTION_RESISTANCE.deployedK (3) times the one that kept the top speeds, so the reference speeds are a third.
-const smallRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*3999.1037971899486*C.G0*C.FLEET_RULES.accelScale/2000,largeRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*2972.473437207956*C.G0*C.FLEET_RULES.accelScale/1000;
-const dragExponent=Math.log(largeRate/smallRate)/Math.log(largeMass/smallMass),expectedRate=mass=>smallRate*Math.pow(mass/smallMass,dragExponent);
+// 2026-12-21 #169 (expectation changed; user「抵抗はシールド出力で決まるのでは？」「係数を掛けるのはやめて」「インペリアル級に合わせて」, then「1 MGLT = 20 m/s」): the TIE/ln–Venator
+// mass power law (× deployedK) is gone; a 1e25 J field (a profile that does not say its field keeps it whole) resists with k(m) anchored on the Imperial I-class, (helpers/shield-output-drag.cjs works it out from its parts).
+// Top speeds are a / (share k(m)) (L.topSpeed).
+const L=require('./helpers/shield-output-drag.cjs').shieldOutputDrag(C);
+const dragExponent=-1,expectedRate=mass=>L.rate(mass);
 function profile(massKg=1e6,physicalAccel=500,legacySpeed=1200){
  const wattsPerNewton=C.engineConversionCoefficient(massKg),input=massKg*physicalAccel*wattsPerNewton,e={id:2,machineryId:2,moduleIndex:1,powerNode:'p2',heatNode:'p2',domain:'main',ratedInputW:input,ratedThrustN:massKg*physicalAccel,wattsPerNewton,effectiveMachineryVolumeM3:Math.PI*2,machineryLengthM:2,machineryRadiusM:1,machineryShape:'cylinder',driveProfileId:'standard',machineryGradeId:'standard',direction:[1,0,0],valid:true,available:true,connected:true,outletAvailable:true,pathCapacityW:1e30};
  return{profileVersion:C.FLEET_PROFILE_VERSION,name:'Finite source and common resistance',hp:100,len:100,width:40,height:20,crewNeed:1,crewMax:1,D:0,wCap:0,maxSpeed:legacySpeed,turnRate:.1,

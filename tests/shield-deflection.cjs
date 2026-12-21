@@ -11,14 +11,16 @@ test('a full field deflects most of a beam and absorbs the rest, letting nothing
 // 2026-11-19 expectation changed: a standing field lets nothing by (SHIELD_MODEL.holdWhileUp, docs/damage-penetration.md:64);
 // before, the hull share grew with the field's loss (a field at 50% let 10 to 20% through). It still takes everything once
 // the field is gone.
+// 2026-12-21 expectation changed (#170, user「勝手な指示で直さないで」, then chose「漏れを戻し装甲で受ける」): the standing field lets
+// (1−f)^leakK of what it does not deflect through again (SHIELD_MODEL.holdWhileUp false), and the armour takes it. The v30
+// expectation (2026-11-19, holdWhileUp: nothing passes while the field stands) was an earlier reading of mine, not the user's rule.
 test('the hull share grows slowly at first and takes everything once the field is gone',()=>{
- const leak=[1,.9,.7,.5,.3,.1,0].map(f=>split(f).beamLeakJ);
- // 2026-11-20 expectation changed with the user decision「小型機のシールドをさらに弱くなるような曲線にする」: this fixture's field (1,000 J) is a
- // small one and loses twice what it absorbs (C.shieldDebitK), so at 10% (100 J left) it can no longer take the whole 100 J packet
- // and the rest goes by (41.8 J). Down to 30% nothing goes by, as before. A ship-sized field (5 TT, debit .25) still lets nothing
- // by at 10%.
- leak.slice(0,6).forEach((x,i)=>near(x,0))/* 2026-11-29 expectation changed (shield redesign, user「小型艦のシールド減少率も「攻撃で出力を100%使用できる」方針ならば必要なくなるはず」): the small-field debit curve is gone, so this 1,000 J field loses SHIELD_MODEL.debit like any other and is no longer overrun at 10% (was: 41.8 J went by) */;near(leak[6],100);
- {const TT=4.184e21,cap=5*TT,big=C.shieldPacketEnergyJ(cap*.1,0,cap*.1,1e40,cap);near(big.beamLeakJ/cap,0);}
+ assert.equal(C.SHIELD_MODEL.holdWhileUp,false);assert.equal(C.SHIELD_MODEL.leakK,2);
+ const fs_=[1,.9,.7,.5,.3,.1,0],leak=fs_.map(f=>split(f).beamLeakJ),want=f=>100*(1-C.SHIELD_MODEL.deflectMax*f)*Math.pow(1-f,C.SHIELD_MODEL.leakK);
+ fs_.forEach((f,i)=>near(leak[i],want(f)));near(leak[0],0);near(leak[6],100);
+ for(let i=1;i<leak.length;i++)assert.ok(leak[i]>leak[i-1],'the leak grows as the field falls');
+ near(leak[3],100*(1-.41)*.25)/* a field at half strength: 82%×½ deflected, a quarter of the rest goes by (14.75 J of 100) */;
+ {const TT=4.184e21,cap=5*TT,big=C.shieldPacketEnergyJ(cap*.1,0,cap*.1,1e40,cap);near(big.beamLeakJ,cap*.1*want(.1)/100);}
 });
 test('only the absorbed share draws on the field',()=>{
  for(const f of [1,.8,.4]){const r=split(f);/* 2026-11-19 expectation changed with the user instruction「シールドの削り値を減らして」(「砲火がシールドを減らす量そのもの」): the field loses SHIELD_MODEL.debit of what it absorbs, no longer all of it *//* 2026-11-20 user decision「小型機のシールドをさらに弱くなるような曲線にする」: the share follows the field's capacity (C.shieldDebitK); this fixture's field is 1,000 J, far below the small end */{const K=C.shieldDebitK(1000/4.184e21);assert.equal(K,C.SHIELD_MODEL.debit)/* 2026-11-29 expectation changed (shield redesign): the debit curve is gone, every field loses SHIELD_MODEL.debit (was debitSmall for this small field) */;near(r.shieldDebitJ,r.absorbedJ*K);near(r.shieldAfterJ,1000*f-r.absorbedJ*K);}near(r.deflectedJ+r.absorbedJ+r.beamLeakJ,100);}

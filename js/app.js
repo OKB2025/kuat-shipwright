@@ -3769,6 +3769,11 @@ function setEngineGlow(v){if(!ship||!C.engineGlowOK(v))return;v=v.toLowerCase();
 function seg(name, opts, cur) {
   return `<div class="seg" role="group">${opts.map(([v, l]) => `<button type="button" data-${name}="${v}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join('')}</div>`;
 }
+// 2026-12-21 #170 ultra-high-pressure armour: the plating's density (t/m³) and the largest single shot it stops,
+// PEN.eps × (ρ·t)³ (a kilotonne destroys a tonne; the bore of a shot of e is (e/eps)^(2/3) m², so a plate of ρ·t t/m² holds it).
+const ARMOR_SLIDE_MAX = 200; /* #170 the slider's reach only; the number box takes any thickness (no cap) */
+function armorDens(kind) { return C.armorDensity(ship, kind); }
+function armorDensOut(kind, rho) { const t = kind === 'cit' ? ship.armor.cit : (ship.surfaces?.armorOnly === 1 ? ship.surfaces.legacyArmor ?? ship.armor.hull : ship.armor.hull), tt = C.armorStopTT(rho * t); return t > 0 ? `${rho.toFixed(1)} t/m³（${fTT(tt)} まで止める）` : `${rho.toFixed(1)} t/m³`; }
 function slider(id, label, v, min, max, step, out, numberStep=step,numberMax=max) {
   return `<label class="sl"><span class="sl-l">${label}</span><input type="range" id="sl-${id}" data-sl="${id}" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${label}"><input class="sl-num" type="number" inputmode="decimal" data-sl="${id}" min="${min}" max="${numberMax}" step="${numberStep}" value="${v}" aria-label="${label} 数値"><output id="out-${id}">${out}</output></label>`;
 }
@@ -4010,10 +4015,13 @@ function baseRenderPanel() {
       break;
     case 'armor':
       h = `<div class="pgroup sliders">
-        ${craftDesign() ? slider('arh', '外殻装甲の厚さ', ship.armor.hull, 0, C.ARMOR_MAX.hull, .001, `${(ship.armor.hull * 1000).toFixed(0)} mm`) : slider('arh', '外殻装甲の厚さ', ship.armor.hull, 0, C.ARMOR_MAX.hull, 0.05, `${ship.armor.hull.toFixed(2)} m`)}
-        ${slider('arc', '集中防御（重要区画の囲い）', ship.armor.cit, 0, C.ARMOR_MAX.cit, 0.1, `${ship.armor.cit.toFixed(1)} m`)}
+        ${craftDesign() ? slider('arh', '外殻装甲の厚さ', ship.armor.hull, 0, C.ARMOR_MAX.hull, .001, `${(ship.armor.hull * 1000).toFixed(0)} mm`) : slider('arh', '外殻装甲の厚さ', ship.armor.hull, 0, ARMOR_SLIDE_MAX, 0.05, `${ship.armor.hull.toFixed(2)} m`, 0.05, C.ARMOR_MAX.hull)}
+        ${slider('ard', '外殻装甲の密度（超高圧装甲）', armorDens('hull'), C.ARMOR_DENSITY.min, C.ARMOR_DENSITY.max, .1, armorDensOut('hull', armorDens('hull')))}
+        ${slider('arc', '集中防御（重要区画の囲い）', ship.armor.cit, 0, ARMOR_SLIDE_MAX, 0.05, `${ship.armor.cit.toFixed(2)} m`, 0.05, C.ARMOR_MAX.cit)}
+        ${slider('acd', '集中防御の密度（超高圧装甲）', armorDens('cit'), C.ARMOR_DENSITY.min, C.ARMOR_DENSITY.max, .1, armorDensOut('cit', armorDens('cit')))}
       </div>
-      <p class="note">外殻装甲の質量は表面積に比例します。削って凹凸を増やすほど同じ厚さでも重くなります。集中防御はジェネレーター・シールド発生器・ハイパードライブの表面だけを囲み、露出した反応炉の弱点を補います。</p>
+      <p class="note">外殻装甲の質量は表面積に比例します。削って凹凸を増やすほど同じ厚さでも重くなります。集中防御は機関系（ハイパードライブ）と反応炉系（反応炉・補助反応炉・ハイパーマター貯蔵庫）をまとめて囲う箱で、前面と左右の側面に装甲を張ります（上下と艦尾は船体に任せます）。重要区画が離れているほど箱が大きく重くなります。戦闘では砲火が箱の中の重要区画に届く前に受けます。反応炉そのものの装甲は反応炉の部品で設定します。</p>
+      <p class="note">装甲の厚さに上限はありません（つまみは 200 m まで、数値欄ではそれ以上も入れられます）。厚い装甲はその体積だけ艦内の容積を減らします。密度は鋼 7.8 t/m³ からハイパーマター貯蔵庫の最大圧縮と同じ約 4,990 t/m³ までで、重いほど重い一発を止められ、その分だけ艦が重くなります。止められる一発は（密度×厚さ÷入射角の cos）の 3 乗に比例し、区画の仕切りの装甲も含めて通り道の層の合計で決まります。</p>
       <div class="pinfo" id="pinfo"></div>`;
       break;
     case 'carve': {
@@ -5085,7 +5093,9 @@ function bind() {
       case 'et': live('すぼまり', 'parts', () => editSel(it => { it.taper = v / 100; }), v + '%'); break;
       case 'pedsel': if (st.sel?.list !== 'fits' || !fitPedestalAllowed(selItem())) break; live('支持台の高さ', 'fits', () => { editSel(it => { it.ped = v; }); }, `${v.toFixed(1)} m`); { const it = selItem(), pi = $('#pedinfo'); if (it && pi) pi.textContent = `傾斜に合わせた自動の高さ ${it.base.toFixed(1)} m ＋ 追加 ${it.ped.toFixed(1)} m。高くすると射界が開けますが、標的にもなりやすくなります。`; } break;
       case 'arh': live('外殻装甲', 'none', () => { ship.armor.hull = v; }, craftDesign() ? `${(v * 1000).toFixed(0)} mm` : `${v.toFixed(2)} m`); break;
-      case 'arc': live('集中防御', 'none', () => { ship.armor.cit = v; }, `${v.toFixed(1)} m`); break;
+      case 'arc': live('集中防御', 'none', () => { ship.armor.cit = v; }, `${v.toFixed(2)} m`); break;
+      case 'ard': live('外殻装甲の密度', 'none', () => { ship.armor.hullDens = v; }, armorDensOut('hull', v)); break;
+      case 'acd': live('集中防御の密度', 'none', () => { ship.armor.citDens = v; }, armorDensOut('cit', v)); break;
       case 'psize': setPSize(st.part, v); if (out) out.textContent = sizeOut(st.part, v);
         if (C.CAPSULE_KINDS.has(st.part)) { const len = +(v * capsuleChoice().ratio).toFixed(4), o = $('#out-pcaplen'); for (const el of document.querySelectorAll('[data-sl="pcaplen"]')) { el.min = v; el.max = capsuleLengthMax(len); el.value = len; } if (o) o.textContent = fmtM(len); } // the chosen length keeps its ratio to the diameter
         updateHint(); break;
@@ -7134,6 +7144,7 @@ function partEditor(){
   if(C.isShapePart(p)&&p.form==='mesh'&&p.mesh)html+=st.ve.target?.kind==='struct'&&st.ve.target.id===p.id?vertexPanelHTML():`<div class="pgroup"><h4>頂点編集</h4><button class="btn" data-veopen>頂点を編集する</button><p class="note">頂点 ${p.mesh.v.length}・面 ${p.mesh.f.length}。前後・上下・左右（X/Y/Z）に頂点を動かせます。${p.imported?'外部ファイルから取り込んだ構造形状です（機能は持ちません）。':''}</p></div>`;
   else if(C.isShapePart(p)&&p.form!=='reference'&&p.k!=='thruster')html+=`<div class="pgroup"><h4>頂点編集</h4><button class="btn" data-meshconvert>頂点編集できる形に変換</button><p class="note">今の外形を頂点と面に置き換え、上下（Y）を含む3方向に頂点を動かせるようにします。元の形の寸法パラメータは使えなくなります（元に戻すで戻せます）。</p></div>`;
   if(p.k==='struct')html+=`<div class="pgroup"><h4>構造物のスキン</h4>${seg('partskin',[['armor','装甲板'],['service','整備機器'],['plain','追加模様なし']],p.skin||'armor')}<p class="note">スキンは外板の模様です。指揮所が必要なら、艦内に指揮所を置くか、艦橋を設置します。</p><label>構造物の塗色 <input type="color" data-partpaint value="${p.paint||'#ced2d6'}"></label></div>`;
+  if(p.k==='gen'&&!p.room){const w={t:+p.wallT||0,dens:+p.wallDens||C.ARMOR_DENSITY.min},A=C.partArea?C.partArea(p):0,stop=w.t>0?C.armorStopTT(w.t*w.dens):0;html+=`<div class="pgroup reactor-wall"><h4>反応炉の装甲</h4><label>装甲の厚さ（m）<input type="number" inputmode="decimal" min="0" max="${C.ARMOR_MAX.cit}" step="0.05" value="${+w.t.toFixed(3)}" data-reactor-wall-t aria-label="反応炉の装甲の厚さ"></label><label>装甲の密度（t/m³）<input type="number" inputmode="decimal" min="${C.ARMOR_DENSITY.min}" max="${C.ARMOR_DENSITY.max.toFixed(1)}" step="0.1" value="${+w.dens.toFixed(1)}" data-reactor-wall-d aria-label="反応炉の装甲の密度"></label><output>${w.t>0?`<span>正面から ${fTT(stop)} まで止める</span> <span>質量 ${fMass(A*w.t*w.dens)}</span>`:'装甲なし'}</output><p class="note">反応炉の表面を覆う装甲です。砲火は反応炉に届く前にこれを受けます。厚くするほど艦内容積が減ります。</p></div>`;}/* 2026-12-21 #170 (user「反応炉の装甲は反応炉のパーツ側で設定する」) */
   if(p.k==='fuel'&&!p.room){const k=C.tankCompression(p);html+=`<div class="pgroup"><h4>圧縮率</h4><div class="sliders">${tankCompressSlider(k)}</div><p class="note" id="tank-compress-note">${tankCompressNote(p)}</p></div>`;}/* 2026-12-08 #90 the compression, fixed in the design */
   if(C.CAPSULE_KINDS.has(p.k)&&!p.room)html+=`<div class="sliders">${metreSlider('cylLength','カプセルの全長',Math.max(p.d,p.length||p.d),p.d,Math.max(p.length||p.d,Math.min(C.DESIGN_LIMITS.partSize,C.designEnvelope(ship).L)))}</div><p class="note">直径の両端が半球のカプセルです。全長を直径と同じにすると球になります。</p>`;/* 2026-12-05 the capsule reactor */
   if(C.PARTS[p.k].shape==='cyl'&&!C.PARTS[p.k].fixed)html+=`<div class="sliders">${metreSlider('cylLength','筒の長さ',p.length||C.partDims(p).l,.1,Math.max(p.length||C.partDims(p).l,p.k==='hyper'?C.DESIGN_LIMITS.partSize:Math.min(C.DESIGN_LIMITS.partSize,C.designEnvelope(ship).L)))}</div>`;
@@ -7182,6 +7193,7 @@ function bindRealism(){
     if('deckOn'in t.dataset||'deckBase'in t.dataset||'deckSpan'in t.dataset){/* 2026-12-16 #135 */mutate('甲板にそろえる',()=>editSel(p=>{if('deckOn'in t.dataset&&!t.checked){delete p.deckBase;delete p.deckSpan;return;}let F;try{F=C.deckFrame(ship);}catch(e){return;}if(!F.n)return;const fit=Number.isInteger(p.deckSpan)?{deckBase:p.deckBase,deckSpan:p.deckSpan}:C.deckFitOf(ship,p);if(!fit)return;if('deckBase'in t.dataset)fit.deckBase=Math.max(0,Math.min(F.n-1,Math.round(+t.value)||0));if('deckSpan'in t.dataset)fit.deckSpan=Math.max(1,Math.round(+t.value)||1);fit.deckSpan=Math.min(fit.deckSpan,F.n-fit.deckBase);Object.assign(p,fit);C.snapDeckParts(ship);}),'parts');renderPanel();}
     if('partlabel'in t.dataset){mutate('区画名',()=>editSel(p=>p.label=t.value.slice(0,80)),'none');renderPanel();}
     if('partpaint'in t.dataset){const id=t.dataset.partpaintId;if(id!=null){const q=ship.parts.find(x=>x.id===+id);if(q)mutate(C.isHullStructure?.(q)?'船体構造物の塗色':'構造物の色',()=>paintPartById(id,t.value),'parts');}else mutate(selItem()?.k==='struct'?'構造物の色':'部品の色',()=>editSel(p=>p.paint=t.value),'parts');renderPanel();}
+    if('reactorWallT'in t.dataset||'reactorWallD'in t.dataset){const g=t.closest('.reactor-wall'),tv=+g.querySelector('[data-reactor-wall-t]').value,dv=+g.querySelector('[data-reactor-wall-d]').value;mutate('反応炉の装甲を変える',()=>editSel(p=>{if(p.k==='gen')C.setReactorWall(ship,p.id,tv,dv);}),'parts');renderPanel();}/* 2026-12-21 #170 */
     if('fitpaint'in t.dataset){mutate('砲の色',()=>editSel(f=>f.paint=t.value.toLowerCase()),'fits');renderPanel();}
   });
   if(typeof bindDecalPanel==='function')bindDecalPanel($('#panel'));
@@ -11887,7 +11899,7 @@ function zonesHTML(){
  const store=zoneStoreHTML;
  const zrow=z=>zrow0(z)+store(z);
  const zrow0=z=>z.structure!=null?`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>構造物 ${z.structure}（${esc(C.ZONE_KINDS[z.kind].name)}）</span><b>${ja(z.volume)} m³</b></button><span class="note">構造物の設定で決まります</span></div>`:`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>区画 ${z.id}</span><b>${ja(z.volume)} m³</b></button><select data-zone-kind="${z.id}" aria-label="区画 ${z.id} の種類">${kinds.map(([k,v])=>`<option value="${k}"${k===z.kind?' selected':''}>${v.name}</option>`).join('')}</select><span class="zone-split">${ZONE_AXES.map((n,a)=>`<button type="button" class="btn" data-zone-split="${z.id}:${a}">${n}に割る</button>`).join('')}</span></div>`;
- const crow=c=>{const [lo,hi]=c.range;return `<div class="zone-cut${st.zone.cut===c.id?' on':''}"><button type="button" class="zone-pick" data-zone-cut-pick="${c.id}"><span>仕切り ${c.id}（${ZONE_AXES[c.axis]}）</span><b data-zone-cut-label="${c.id}">${zonePos(c.at)}</b></button><input type="range" data-zone-cut="${c.id}" min="${lo}" max="${hi}" step="any" value="${c.at}" aria-label="仕切り ${c.id} の位置"${hi>lo?'':' disabled'}><button type="button" class="btn" data-zone-merge="${c.id}">仕切りを外す</button></div>`;};
+ const crow=c=>{const [lo,hi]=c.range;return `<div class="zone-cut${st.zone.cut===c.id?' on':''}"><button type="button" class="zone-pick" data-zone-cut-pick="${c.id}"><span>仕切り ${c.id}（${ZONE_AXES[c.axis]}）</span><b data-zone-cut-label="${c.id}">${zonePos(c.at)}</b></button><input type="range" data-zone-cut="${c.id}" min="${lo}" max="${hi}" step="any" value="${c.at}" aria-label="仕切り ${c.id} の位置"${hi>lo?'':' disabled'}><button type="button" class="btn" data-zone-merge="${c.id}">仕切りを外す</button>${st.zone.cut===c.id?zoneCutArmorRow(c):''}</div>`;};
  const totals=Object.entries(C.ZONE_KINDS).filter(([k,v])=>!v.structureOnly||R.total[k]>0).map(([k,v])=>`<div><dt><i class="zone-dot" style="background:${css(k)}"></i>${v.name}</dt><dd>${ja(R.total[k]||0)} m³</dd></div>`).join('');
  return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4>${zoningHTML()}<p class="note">船体と構造物の中（はじめは全部が空き区画）を仕切りで割り、割った区画ごとに種類（空き・格納・貯蔵）を決めます。割らなければ全部が空き区画です。部品は空き区画に置きます。格納区画・貯蔵区画は部品より優先で、そこへ置いた部品は働きません（砲の基部は入り込めます）。高さの仕切りと、格納区画・貯蔵区画の箱は甲板の境目（${num(C.DECK_PITCH)} m おき）にそろいます。熱変換と乗員の居住区画は、甲板の空きに自動で割り当てます（「甲板」の窓で見られます）。</p><p><button type="button" class="btn sm ghost" data-design-open="decks">甲板を開く</button></p><dl class="engineering-stats">${totals}</dl><button class="btn" data-zone-view>${st.zone.show?'区画割の表示を隠す':'区画割を透視'}</button><h4>区画</h4><div class="zone-list">${R.zones.map(zrow).join('')}</div>${R.cuts.length?`<h4>仕切り</h4><div class="zone-list">${R.cuts.map(crow).join('')}</div><p class="note">バーを動かすか、仕切りを選んで 3D 画面でドラッグすると位置が変わります。</p>`:''}<p class="note">格納区画は、出入口のある格納庫に接していると艦載機が出入りできます。貯蔵区画には、レーザーガス・予備弾・乗員物資を割り当てて積みます。残りは貨物の空きです。ハイパーマターはハイパーマター貯蔵庫に積みます。</p></div>`/* 2026-12-17 #144 the decks have their own window */;
 }
@@ -11941,6 +11953,9 @@ function zoneDragStart(px,py){
  const at=zoneAxisAt(px,py,cut);if(at==null){toast('仕切りを横から見られる視点に変えてください');return false;}
  zoneDrag={id:cut.id,cut,from:cut.at,anchor:at};return true;
 }
+// #170 (user「区画分けの板に装甲化を加える」): the selected partition's plating — thickness (no cap) and density (steel to the fuel's maximum), and the
+// heaviest shot it stops square on (a slanted shot meets more of it; the layers on a shot's way add up).
+function zoneCutArmorRow(c){const a=c.armor||{t:0,dens:C.ARMOR_DENSITY.min},stop=a.t>0?C.armorStopTT(a.t*a.dens):0;return `<div class="zone-cut-armor"><label>装甲の厚さ（m）<input type="number" inputmode="decimal" min="0" max="${C.ARMOR_MAX.cit}" step="0.05" value="${+(a.t||0).toFixed(3)}" data-zone-cut-armor-t="${c.id}" aria-label="仕切り ${c.id} の装甲の厚さ"></label><label>装甲の密度（t/m³）<input type="number" inputmode="decimal" min="${C.ARMOR_DENSITY.min}" max="${C.ARMOR_DENSITY.max.toFixed(1)}" step="0.1" value="${+(a.dens).toFixed(1)}" data-zone-cut-armor-d="${c.id}" aria-label="仕切り ${c.id} の装甲の密度"></label><output>${a.t>0?`正面から ${fTT(stop)} まで止める`:'装甲なし'}</output></div>`;}
 function zoneDragMove(px,py){if(!zoneDrag)return;const at=zoneAxisAt(px,py,zoneDrag.cut);if(at==null)return;const now=zoneMoveLive(zoneDrag.id,zoneDrag.from+at-zoneDrag.anchor);if(now!=null){const input=$(`[data-zone-cut="${zoneDrag.id}"]`);if(input)input.value=now;}}
 function zoneDragEnd(cancel=false){if(!zoneDrag)return;if(cancel&&dragSnap){/* back exactly where it was (not clamped again), and the lines with it (review 2026-12-05) */const n=(function find(q){return !q?null:q.id===zoneDrag.id?q:q.a?find(q.a)||find(q.b):null;})(ship.zones?.root);if(n&&n.a)n.at=zoneDrag.from;}zoneDrag=null;zoneMoveDone();refreshZoneOverlay(true);}
 function bindZones(){
@@ -11955,6 +11970,7 @@ function bindZones(){
  $('#panel').addEventListener('input',e=>{const t=e.target;if(t.dataset&&'zoneStoreKind'in t.dataset){const b=t.parentElement?.querySelector('b');if(b)b.textContent=t.value+'%';return;}if(!t.dataset||!('zoneCut'in t.dataset)||!ship)return;const id=+t.dataset.zoneCut;if(st.zone.cut!==id){st.zone.cut=id;st.zone.leaf=null;}zoneMoveLive(id,+t.value);});
  $('#panel').addEventListener('change',e=>{const t=e.target;if(!t.dataset||!ship)return;
   if('zoneCut'in t.dataset){zoneMoveDone();return;}
+  if('zoneCutArmorT'in t.dataset||'zoneCutArmorD'in t.dataset){const id=+(t.dataset.zoneCutArmorT??t.dataset.zoneCutArmorD),row=t.closest('.zone-cut-armor'),tv=+row.querySelector('[data-zone-cut-armor-t]').value,dv=+row.querySelector('[data-zone-cut-armor-d]').value;mutate('仕切りの装甲を変える',()=>{const r=C.zoneSetCutArmor(ship,id,tv,dv);if(!r.ok)return r.error;},'none');st.zone.cut=id;renderPanel();refreshZoneOverlay(true);return;}/* #170 */
   if('zoneStoreKind'in t.dataset){const id=+t.dataset.zoneStoreId,k=t.dataset.zoneStoreKind,c=C.zoneContents(ship,id),others=C.STORE_KEYS.filter(x=>x!==k).reduce((n,x)=>n+c[x],0),next={...c,[k]:Math.min(Math.max(0,+t.value/100),Math.max(0,1-others))/* a share cannot take what the other two hold */};delete next.free;mutate('貯蔵区画の中身を変える',()=>{const r=C.zoneSetContents(ship,id,next);if(!r.ok)return r.error;},'none');renderPanel();return;}
   if('shipZoning'in t.dataset){const v=t.value;mutate('内部の扱いを変える',()=>{if(v==='decks')ship.zoning='decks';else delete ship.zoning;},'all');st.zone.leaf=null;st.zone.cut=null;renderPanel();refreshZoneOverlay(true);return;}/* 2026-12-16 #135 (user「小型機は区画化か非区画化が選べる」) */
   if('zoneKind'in t.dataset){const id=+t.dataset.zoneKind,kind=t.value;mutate('区画の種類を変える',()=>{const r=C.zoneSetKind(ship,id,kind);if(!r.ok)return r.error;},'none');st.zone.leaf=id;st.zone.cut=null;renderPanel();refreshZoneOverlay(true);}

@@ -15,8 +15,12 @@ const {C,R,data}=vm.runInContext('({C:Core,R:Rts,data:YardFleetData})',cx),plain
 const near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.abs(b))*1e-9,`${a} != ${b}`);
 // 2026-12-09 #97 D (expectation changed): the calibration accelerations take THRUST_SCALE (the thrust is doubled and the deployed resistance with it; the reference speeds stay)
 // 2026-12-10 #102 (expectation changed; user「シールドを展開するともっと急激に速度が低下するように」, then「3 倍」): the deployed rate is MOTION_RESISTANCE.deployedK (3) times the one that kept the top speeds, so the reference speeds are a third.
-const smallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,largeMass=C.ENGINE_CONVERSION.referenceLargeMassKg,smallRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*3999.1037971899486*C.G0*C.FLEET_RULES.accelScale/2000,largeRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*2972.473437207956*C.G0*C.FLEET_RULES.accelScale/1000,dragExponent=Math.log(largeRate/smallRate)/Math.log(largeMass/smallMass),dragRate=mass=>smallRate*Math.pow(mass/smallMass,dragExponent);
-const physicalSpeed=p=>C.healthyMotionPlan(p).accelerationMps2*C.FLEET_RULES.accelScale/dragRate(p.propulsion.massKg);
+// 2026-12-21 #169 (expectation changed; user「抵抗はシールド出力で決まるのでは？」「係数を掛けるのはやめて」「インペリアル級に合わせて」, then「1 MGLT = 20 m/s」): the TIE/ln–Venator
+// mass power law (× deployedK) is gone; a 1e25 J field (a profile that does not say its field keeps it whole) resists with k(m) anchored on the Imperial I-class, (helpers/shield-output-drag.cjs works it out from its parts).
+// Top speeds are a / (share k(m)) (L.topSpeed).
+const L=require('./helpers/shield-output-drag.cjs').shieldOutputDrag(C);
+const dragExponent=-1,dragRate=mass=>L.rate(mass);
+const physicalSpeed=p=>L.topSpeed(p.propulsion.massKg,C.healthyMotionPlan(p).accelerationMps2*C.FLEET_RULES.accelScale);
 const expected={imperial:60,imperial2:60,venator:50,acclamator:45,cr90:81,hammerhead:85,mc80home:60,mc80liberty:60,mc75:70,munificent:70,providence:70,providenceDn:70,subjugator:70,lucrehulk:50,nebulonb:40,gr75:20,gozanti:70,executor:40,dreadnaught:40,tie_ln:100,tie_in:110,tie_sa:90,lambda:54,xwing:100,ywing:70,awing:120,bwing:91,vwing:130,arc170:100,btlb:100,v19:100,z95:100,vulture:120,tri:125,hyena:110,laat:50,sentinel:70,uwing:95};
 C.buildDesign=()=>{throw Error('Reference-speed tests must never run a stock constructor');};
 test('published maxima and scoped source metadata are explicit, while unknown types retain assumptions',()=>{

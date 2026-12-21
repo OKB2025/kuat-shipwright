@@ -89,11 +89,12 @@ test('a craft with no hypermatter tank has no full-power endurance and no fuel w
 // asked how:「容量に比例、上限1倍」): a craft stows its shield as a ship does (fleet units, map squadrons, the trial), and the deployed
 // resistance takes the shield's share of k(M) (capacity / 1e25 J, at most 1); what it leaves is the wake every ship leaves.
 const near=(a,b,t=1e-9)=>assert.ok(Math.abs(a-b)<=t*Math.max(1,Math.abs(b)),a+' vs '+b);
-test('the deployed resistance follows the shield\'s capacity (1e25 J is the whole k(M), none above it)',()=>{
+// 2026-12-21 #169 (expectation changed; user「抵抗はシールド出力で決まるのでは？」「係数を掛けるのはやめて」): the share has no cap (3e25 J resists three times 1e25 J).
+test('the deployed resistance follows the shield\'s capacity (1e25 J is the whole k(M), and a larger field resists in proportion)',()=>{
  const M=1e4,k=C.motionResistanceRate(M),p=J=>({propulsion:{massKg:M},shieldBuffer:J/C.TT});
  assert.equal(C.DEPLOYED_SHIELD_REF_J,1e25);
  assert.ok(Math.abs(C.deployedShieldShare(p(1e18))-1e-7)<1e-12,'a craft field of 1e18 J: a ten-millionth');
- assert.equal(C.deployedShieldShare(p(3e25)),1,'at most once');
+ near(C.deployedShieldShare(p(3e25)),3,1e-12,'no cap: three times');
  assert.equal(C.deployedShieldShare({propulsion:{massKg:M}}),1,'a profile that does not say keeps the whole k(M)');
  assert.equal(C.deployedShieldShare({...p(0),estimated:true}),1,'the estimated catalogue records keep it');
  assert.equal(C.deployedShieldShare(p(0)),0,'no shield: no field resistance');
@@ -140,7 +141,7 @@ test('a small share: the stop counts the drive with the resistance, the controll
  const M=1e4,k=C.motionResistanceRate(M),p=J=>({propulsion:{massKg:M},shieldBuffer:J/C.TT});
  near(C.deployedStopWay(1000,0,10),1000*1000/20,1e-12);near(C.deployedStopWay(1000,k,0),1000/k,1e-12);
  for(const kk of [k,k*1e-3,k*1e-6]){const d=C.deployedStopWay(5e4,kk,20);assert.ok(d>0&&d<=5e4*5e4/40*(1+1e-9)&&d<=5e4/kk*(1+1e-9),'no longer than either alone');near(C.deployedStopSpeed(d,kk,20),5e4,1e-6);}
- assert.ok(C.deployedStopWay(5e4,k*1e-6,20)>1e7,'a small field does not stop it by itself in a short way');
+ assert.ok(C.deployedStopWay(5e4,k*1e-7,20)>1e7,'a small field (a craft\'s 1e18 J) does not stop it by itself in a short way');/* 2026-12-21 #169 (expectation changed): k(M) is now the 1e25 J field's rate anchored on the Imperial I-class, so the craft field's share (1e-7) is the small one; it was k*1e-6 of the old mass law */
  const dead={p:p(1e18),velocity:[300,0,0],dead:true};assert.equal(C.massDragRate(dead),k,'out of action: the whole k(M) (reviews 2026-12-06)');
  const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8');
  assert.match(src,/function unitSpeedLimit\(u,controlMps=TRAFFIC_CONTROL\.laneSpeedMps\)\{[^\n]*return Math\.min\(ctl,Math\.max\(top,/,'stowed: the controlled speed is the cap, whatever the deployed top');

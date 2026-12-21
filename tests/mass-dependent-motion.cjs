@@ -14,8 +14,11 @@ function profile(massKg=1e11){
 const unit=mass=>C.fleetUnit('mass-motion','mass-motion',profile(mass));
 // 2026-12-09 #97 D (expectation changed): the calibration accelerations take THRUST_SCALE (the thrust is doubled and the deployed resistance with it; the reference speeds stay)
 // 2026-12-10 #102 (expectation changed; user「シールドを展開するともっと急激に速度が低下するように」, then「3 倍」): the deployed rate is MOTION_RESISTANCE.deployedK (3) times the one that kept the top speeds, so the reference speeds are a third.
-const smallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,largeMass=C.ENGINE_CONVERSION.referenceLargeMassKg,smallRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*3999.1037971899486*C.G0*C.FLEET_RULES.accelScale/2000,largeRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*2972.473437207956*C.G0*C.FLEET_RULES.accelScale/1000,dragExponent=Math.log(largeRate/smallRate)/Math.log(largeMass/smallMass);
-const expectedRate=mass=>smallRate*Math.pow(mass/smallMass,dragExponent);
+// 2026-12-21 #169 (expectation changed; user「抵抗はシールド出力で決まるのでは？」「係数を掛けるのはやめて」「インペリアル級に合わせて」, then「1 MGLT = 20 m/s」):
+// the TIE/ln–Venator mass power law (× MOTION_RESISTANCE.deployedK) is gone. A 1e25 J field resists with k(m) = k_ref m_ref / m, anchored on the
+// Imperial I-class at 60 MGLT (helpers/shield-output-drag.cjs works it out from its parts). The drag force k(m) m is now the same for every mass.
+const L=require('./helpers/shield-output-drag.cjs').shieldOutputDrag(C),dragExponent=-1;
+const expectedRate=mass=>L.rate(mass);
 
 test('resistance uses one measured-mass law with nearly proportional drag force and no class checks',()=>{
  const a=unit(1e11),b=unit(1e11);b.p.propulsion={...b.p.propulsion,massKg:2e11};near(C.massDragRate(b),Math.pow(2,dragExponent)*C.massDragRate(a));near(2e11*C.massDragRate(b)/(1e11*C.massDragRate(a)),Math.pow(2,1+dragExponent));near(C.massDragRate(a),expectedRate(1e11));
