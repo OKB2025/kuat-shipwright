@@ -30519,7 +30519,7 @@ function squadHyperspaceAdvance(w,s,route,dt,allowBurst=false){
   }else{
    // v27 The craft comes about onto its jump vector and holds the speed it has (engines only to turn), so its spare
    // power charges the drive.
-   const previous=HULLS;try{hullsFor(w,s.sys);const aligned=dot(norm(s.h||[1,0,0]),dir)>=Math.cos(C.HYPERSPACE_ALIGN_RAD);squadPropulsion(s,aligned?0:1,dt,true);let speed=Math.min(len(s.vel||[0,0,0]),C.propulsionTerminalSpeed(s.drive||CRAFT[s.craft]?.powerProfile));const ahead=Math.max(5000,speed*Math.max(1,dt)*2);if(speed<sqSpeed(s)&&dot(hullSteer(s,dir,speed,add(s.pos,scale(dir,ahead)),ahead),dir)<1-1e-9)speed=sqSpeed(s)/* 2026-12-20 #167: a squadron at rest beside a hull (its carrier, after forming up) whose jump line runs into it is steered over or under the hull, and at rest it never moved, so it never came round onto the line (a cross-system strike waited beside its carrier). Until the hull is clear it flies at its squadron speed, as anywhere else in the system */;steer(s,add(s.pos,scale(dir,ahead)),speed,dt,true);}finally{HULLS=previous;}}
+   const previous=HULLS;try{hullsFor(w,s.sys);const aligned=dot(norm(s.h||[1,0,0]),dir)>=Math.cos(C.HYPERSPACE_ALIGN_RAD);squadPropulsion(s,aligned?0:1,dt,true);const speed=Math.min(len(s.vel||[0,0,0]),C.propulsionTerminalSpeed(s.drive||CRAFT[s.craft]?.powerProfile));steer(s,add(s.pos,scale(dir,Math.max(5000,speed*Math.max(1,dt)*2))),speed,dt,true);}finally{HULLS=previous;}}
  }
  const status=C.hyperspaceReadiness(s.drive,s.vel,dir,{forwardDirection:s.h,hyperClass,dt,requireCharge:!s.hyperBurst,alignWithinRad:s.hyperBurst?undefined:C.HYPERSPACE_ALIGN_RAD});
  if(!s.hyperBurst&&allowBurst&&status.ready)s.hyperBurst=C.hyperspaceBurstStart(s.vel,dir,C.motionMassKg(s.drive?.p));
@@ -30741,14 +30741,20 @@ function raidTick(w, dt = TICK) {
    const sq = r.squads.map(id => w.squads.get(id)).filter(s => s && s.n > 0 && s.sys === r.from && (s.state === 'docked' || s.state === 'out'));
    if (!sq.length) { raidAbort(w, wing, null); continue; }
    // v23 The raid's squadrons launch through the hatches as the carrier's air control has room (launchSquad), form up
-   // off its beam, and jump together once the last is out and with them (or after a minute more).
+   // out along their jump line beyond its hull (below), and jump together once the last is out and with them (or after a minute more).
    HULLS = hullsFor(w, r.from);
    for (const s of sq) if (s.state === 'docked' && !(s.t > 0)) { if (airCtlRoom(w, home) < 1) { s.wait = 'ctl'; continue; } s.wait = null; if (!launchSquad(w, home, s, C.fleetSystems(home).hangar ?? 1/* 2026-12-07 #68: a raid's deck refill follows the hangar's condition as the battle's does (was always full rate) */)) { if (s.wait === 'deck') continue; break; } s.raid = wing.id; r.last = w.time; }
-   const rally = add(home.pos, shipToWorld(home, [0, 1200, (home.p.width || home.p.len * .4) + 3500])), free = [];
+   // 2026-12-20 #167 (user: 「母艦の脇に集合する動作の方を直した方がいいのでは」): the wing forms up out along its jump line, beyond
+   // its carrier's hull (C.hullShape R, RULES.hullM spare) and 3,500 m more, so the line on from where it gathers is clear of
+   // the carrier. It formed off the carrier's beam, and its line from there could run back across the hull.
+   const ja = S[r.route?.path?.[0]]?.pos, jb = S[r.route?.path?.[1]]?.pos, jd = ja && jb ? norm([jb[0] - ja[0], 0, jb[1] - ja[1]]) : null;
+   const rally = jd ? add(home.pos, scale(jd, C.hullShape(home.p).R + RULES.hullM + 3500)) : add(home.pos, shipToWorld(home, [0, 1200, (home.p.width || home.p.len * .4) + 3500])), free = [];
    for (const s of sq) { if (s.state !== 'out') continue; s.raid = wing.id; if (s.ops) launchStep(w, s, home); if (!s.ops) free.push(s); }
-   if (free.length&&!r.readyToJump) steerWing(free, rally, norm([free[0].h[0], 0, free[0].h[2]]), dt, 1);
+   if (free.length&&!r.readyToJump) steerWing(free, rally, jd || norm([free[0].h[0], 0, free[0].h[2]]), dt, 1);
    HULLS = null;
-   if(!r.readyToJump){if(free.length<sq.length||!(free.every(s=>len(sub(s.pos,rally))<3000)||w.time-(r.last??r.t0)>RULES.raidForm*3))continue;r.readyToJump=true;}
+   // 2026-12-20 #167: the minute it may wait for stragglers runs from when the last squadron came off its rails (was from the
+   // last launch began: a wing that took longer than that on the rails was "formed" where it left them, beside its carrier).
+   if(!r.readyToJump){if(free.length<sq.length)continue;r.freeT??=w.time;if(!(free.every(s=>len(sub(s.pos,rally))<3000)||w.time-r.freeT>RULES.raidForm*3))continue;r.readyToJump=true;}
    r.readiness=squadHyperspaceCohort(w,free,r.route,dt,w.time>=r.go,()=>!!squadDepartureStop(w, wing.side, r.from, free, r.route?.path?.[1] ?? r.to)/* judged as the burst would begin, from where they stand, once all are charged (2026-12-04 physics review) */);
    if (r.readiness.some(x => x.stopped)) { raidAbort(w, wing, `${wing.name}：離脱の進路上の艦隊に当たり、星系間攻撃のジャンプを中止して緊急停止`); continue; }if(w.time<r.go||!r.readiness.length||!r.readiness.every(x=>x.ready))continue;
    for (const s of sq) {finishSquadHyperspacePreparation(s,true); s.t = 0; s.state = 'raid'; s.raid = wing.id; s.sys = null; s.hyperT = w.time; s.runs = 0; s.hurt = 0; s.vel = [0, 0, 0]; s.ops = null; s.wait = null; }
