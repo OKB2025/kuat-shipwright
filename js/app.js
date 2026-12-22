@@ -6027,7 +6027,7 @@ function start(hot) {
     // for it, the page came back, started the same ship and ended again. The mark is of this tab, stands only while a Worker is at it, and is taken
     // away when the page is left in the ordinary way; found at the start, it holds the preparation for this visit (a ship is then worked out when it is opened).
     const tab=(()=>{try{return window.sessionStorage;}catch(e){return null;}})(),mark=on=>{try{if(on)tab?.setItem('yard.preparing','1');else tab?.removeItem('yard.preparing');}catch(e){}};
-    let ended=false;try{ended=!!tab?.getItem('yard.preparing');}catch(e){}mark(false);/* read once: it holds this visit alone, however the visit ends */window.addEventListener('pagehide',()=>mark(false));
+    let ended=false;try{ended=!!tab?.getItem('yard.preparing');}catch(e){}mark(false);/* read once: it holds this visit alone, however the visit ends */addEventListener('pagehide',()=>mark(false));
     if(ended){preparation={phase:'held',total:0};preparationStatus();}
     if(mode==='worker'&&!ended&&boot?.createBackgroundWorker&&window.KSAssetCache){
       window.KSPreload?.stop();
