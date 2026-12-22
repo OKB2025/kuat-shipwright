@@ -262,6 +262,9 @@ test('a gun without a round base takes no room inside the ship; one with a round
  for(const k of ['munBow','recProw','recKeel','ion','oct40','quad70Side','utl']){const s=mk(k),f=s.fits[0],d=C.fitSpec(f);assert.ok(Math.max(d.tt||0,d.ion||0)>=2.5,k+' is over the 2.5 TT line');assert.equal(C.isBallTurret(f),false,k);
   assert.equal(C.gunBaseless(f),true,k);assert.equal(C.gunRoomless(f),true,k);const a=C.turretCompartment(s,f,false);assert.equal(a.internalRequired,0,k);assert.equal(a.internalOccupiedVolume,0,k);assert.equal(rooms(s).length,0,k+' has no compartment');
   assert.equal(a.ratio,1,k+' holds its volley');near(a.storedTT,Math.max(d.tt||0,d.ion||0),1e-9);}
+ // the card (chargeInfo) and the systems tab's total say the same; what is sunk stays a figure of the shape
+ for(const k of ['munBow','ion','oct40']){const S=C.computeStats(mk(k)),q=S.chargeInfo[30];assert.ok(q.embeddedVolume>0,k+' is sunk');assert.equal(q.internalOccupiedVolume,0,k);assert.equal(S.turretIntrusionVolume,0,k);assert.equal(S.chargingOccupiedVolume,0,k);}
+ {const S=C.computeStats(mk('twin55')),q=S.chargeInfo[30];assert.ok(q.embeddedVolume>0);near(S.turretIntrusionVolume,q.embeddedVolume,1e-9);near(S.chargingOccupiedVolume,q.embeddedVolume+q.internalVolume,1e-9);}
  for(const k of ['twin55','stl','refVen']){const s=mk(k);assert.equal(C.gunBaseless(s.fits[0]),false,k);assert.ok(rooms(s).some(p=>p.turretRoom),k+' keeps the room its base and house take');}
  for(const k of ['ball175Quad','ball720'])assert.equal(C.gunBaseless(mk(k).fits[0]),false,k+': a ball turret follows its own rule');
 });

@@ -10654,6 +10654,7 @@ Object.assign(root.KS_EN.terms,{
 });
 // </photo-reference-weapon-family>
 Object.assign(root.KS_EN.messages,{
+ "砲室全体を武装区画として使います。容量密度 {0} TT/m³。": "Use the whole gunhouse as a weapon compartment. Capacity density: {0} TT/m³.",
  "砲室全体を武装区画として使い、不足分だけ船内に装置を追加します。船体・構造物に埋まる砲室も船内の占有容積に含め、他の区画と重複利用しません。容量密度 {0} TT/m³。": "Use the gunhouse as a weapon compartment and add interior banks only for the shortfall. Embedded gunhouse volume occupies interior space and cannot be shared with other compartments. Capacity density: {0} TT/m³.",
  "砲室を武装区画として使い、不足分だけ船内に装置を追加します。船体に埋まる砲室も武装が占有し、他の区画と重複利用しません。兵装用電力 {0}。": "Use the gunhouse as a weapon compartment and add interior banks only for the shortfall. Embedded gunhouse space is reserved for this weapon. Weapon power: {0}.",
  "{0}門×{1} TT。参考画像に合わせた砲塔本体を直接配置し、外殻内を武装区画として使う。支持台は付けない。": "{0} barrels × {1} TT. Mount the photo-reference turret directly on the surface. Its gunhouse provides weapon compartment volume, with no support pedestal.",
