@@ -568,7 +568,15 @@ function shipClassFor(L, prefer) {
 }
 // v21 A design is a craft when its class (kept, or the one its length falls in) is a craft class.
 function shipClassOf(ship){const h=ship?.hull||{},geometric=Number.isFinite(h.W)&&Number.isFinite(h.H),b=geometric?shipBounds(ship,{simple:true}):null,L=(b&&b[3]-b[0])||h.L||0;return shipClassFor(L,ship?.shipClass);}
-function isCraft(ship){return !!ship?.hull&&!!shipClassOf(ship).craft;}
+// 2026-12-22 (user「あとタイトル画面から動かなくなったので確認」) the class goes by the whole hull's length, and measuring a large ship just opened took the
+// interface 8–10 s. The foremost and the aftmost structure are measured first, by the same shipBounds: more parts only lengthen a design, so when
+// these two alone are longer than the longest craft it is none. Any other design is measured whole, as before.
+const CRAFT_TOP=Math.max(...SHIP_CLASSES.filter(c=>c.craft).map(c=>c.max));
+function beyondCraft(ship){const h=ship.hull,locked=ship._boundsPass;if(locked&&typeof locked.beyondCraft==='boolean')return locked.beyondCraft;if(!Number.isFinite(h.W)||!Number.isFinite(h.H))return false;
+ let a=null,b=null;for(const p of ship.parts||[]){if(p?.k!=='struct'||p.form==='hull'||p.surfaceUnplaced||!Array.isArray(p.c)||!Number.isFinite(p.c[0]))continue;if(!a||p.c[0]<a.c[0])a=p;if(!b||p.c[0]>b.c[0])b=p;}
+ let out=false;if(a&&b.c[0]-a.c[0]>CRAFT_TOP/2){const q=shipBounds(ship,{simple:true,parts:[a,b],fits:[]});out=q[3]-q[0]>CRAFT_TOP;}
+ if(locked)locked.beyondCraft=out;return out;}
+function isCraft(ship){return !!ship?.hull&&!beyondCraft(ship)&&!!shipClassOf(ship).craft;}
 // 2026-12-11 #111 a small craft's part crew is its volume × PARTS[k].crew per 1,000 m³, as before (its crew is its seats otherwise);
 // a ship's parts are counted by partCrew below.
 const craftPartCrew=p=>partVolume(p)*(PARTS[p.k]?.crew||0)/1000;
@@ -21807,6 +21815,10 @@ function zoneBodies(ws){
 // takes room out of a zone (user「空き区画は空いてる区画なので差し引く必要はないのでは？部品を配置できるのは空き区画のみ」): mask 1 in the ship, 3 an opening to space (a hatch's
 // mouth), 0 outside. The grid of which cells are in the ship is the one habitationSpace keeps (HABITATION_INSIDE), so either fills it for the other.
 const ZONE_SPACE=new WeakMap();
+// 2026-12-22 (user「タイトル画面から動かなくなったので確認」): the test of a point asks for the hull's cache, and the cache wrote the hull, its cuts and hatches out as text at every
+// call to see whether they had changed: 80–90 % of the 22 s the zones of an Imperial or a Venator took. Nothing changes while the points of one picture are tested, so the
+// cache is held for that time (as deckCellsRaw does since #154). Only point tests run inside: the hatches' mouths are worked out before (they are judged differently under it).
+function withHullCacheHeld(ws,fn){const own=!!ws&&!ws._lockedCache;if(own)ws._lockedCache=cache(ws);try{return withHullCacheScope(fn)/* the same for each hull structure's own cache */;}finally{if(own)delete ws._lockedCache;}}
 function zoneSpace(ship){
  if(ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION)return zoneSpace(surfaceWorkingShip(ship));
  const boxes=ship.parts.filter(p=>isShapePart(p)&&p.k!=='thruster').map(partAABB);
@@ -21816,7 +21828,7 @@ function zoneSpace(ship){
  const step=Math.cbrt(span.reduce((a,b)=>a*b,1)/36000),ns=span.map((v,i)=>clamp(Math.ceil(v/step),8,[140,70,100][i])),cell=span.map((v,i)=>v/ns[i]),dv=cell.reduce((a,b)=>a*b,1);
  const shapeKey=habitationShapeKey(ship,b,ns),mouths=ship.hatches.map(h=>openingBounds(ship,h)).filter(Boolean),key=shapeKey+'|'+JSON.stringify(mouths),kept=ZONE_SPACE.get(ship);if(kept?.key===key)return kept;
  const bodies=zoneBodies(ship),innerKept=HABITATION_INSIDE.get(ship);let inside=innerKept?.key===shapeKey?innerKept.inside:null;
- if(!inside){inside=new Uint8Array(ns[0]*ns[1]*ns[2]);for(let i=0;i<ns[0];i++)for(let j=0;j<ns[1];j++)for(let k=0;k<ns[2];k++)inside[(i*ns[1]+j)*ns[2]+k]=bodies.inShip([b[0]+(i+.5)*cell[0],b[1]+(j+.5)*cell[1],b[2]+(k+.5)*cell[2]])?1:0;
+ if(!inside){inside=new Uint8Array(ns[0]*ns[1]*ns[2]);withHullCacheHeld(bodies.ws,()=>{for(let i=0;i<ns[0];i++)for(let j=0;j<ns[1];j++)for(let k=0;k<ns[2];k++)inside[(i*ns[1]+j)*ns[2]+k]=bodies.inShip([b[0]+(i+.5)*cell[0],b[1]+(j+.5)*cell[1],b[2]+(k+.5)*cell[2]])?1:0;});
   const shapeParts=ship.parts.filter(p=>isShapePart(p));HABITATION_INSIDE.set(ship,{key:shapeKey,inside,baseKey:JSON.stringify([b,ns,ship.hull,ship.cuts,ship.subs,ship.trenches,ship.solidCuts,ship.hullStructureVersion??null],(k,v)=>k.startsWith('_')?undefined:v),partKeys:new Map(shapeParts.map(p=>[p.id,JSON.stringify(p,(k,v)=>k.startsWith('_')?undefined:v)])),boxes:new Map(shapeParts.map(p=>[p.id,partAABB({...p,_apertures:null})]))});}
  const mask=new Uint8Array(inside.length);let n=0;
  for(let i=0;i<ns[0];i++){const x=b[0]+(i+.5)*cell[0],holes=mouths.filter(q=>x>=q[0]&&x<=q[3]);for(let j=0;j<ns[1];j++)for(let k=0;k<ns[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(!inside[id])continue;if(holes.length&&holes.some(h=>inBox([x,b[1]+(j+.5)*cell[1],b[2]+(k+.5)*cell[2]],h))){mask[id]=3;continue;}mask[id]=1;n++;}}
@@ -21950,6 +21962,7 @@ function zoneSolidsShaped(ship,pick=null){
   for(const o of others)if(o.i<cur.i&&inB(o.b,g,eps)&&o.test(pf)!==o.test(pb))return;
   if(shown(k))put(k,a,b,c)/* the zone behind the plate: the plate faces out of it */;if(shown(f))put(f,a,c,b);};
  const walk=(poly,n)=>{if(poly.length<3)return;if(!n.a){for(let k=1;k+1<poly.length;k++)plate(poly[0],poly[k],poly[k+1],n);return;}walk(cutPoly(poly,n.axis,n.at,true),n.a);walk(cutPoly(poly,n.axis,n.at,false),n.b);};
+ withHullCacheHeld(ws,()=>{/* 2026-12-22: sections 1 and 2 test points only */
  for(const M of members){const T=M.T;cur=M;const near0=members.filter(o=>o!==M&&o.i<M.i&&!(M.b[3]<o.b[0]-eps||M.b[0]>o.b[3]+eps||M.b[4]<o.b[1]-eps||M.b[1]>o.b[4]+eps||M.b[5]<o.b[2]-eps||M.b[2]>o.b[5]+eps));
   for(let i=0;i+8<T.length;i+=9){if(near0.length){const lo=[Math.min(T[i],T[i+3],T[i+6]),Math.min(T[i+1],T[i+4],T[i+7]),Math.min(T[i+2],T[i+5],T[i+8])],hi=[Math.max(T[i],T[i+3],T[i+6]),Math.max(T[i+1],T[i+4],T[i+7]),Math.max(T[i+2],T[i+5],T[i+8])];others=near0.filter(o=>!(hi[0]<o.b[0]-eps||lo[0]>o.b[3]+eps||hi[1]<o.b[1]-eps||lo[1]>o.b[4]+eps||hi[2]<o.b[2]-eps||lo[2]>o.b[5]+eps));}else others=near0;
    walk([[T[i],T[i+1],T[i+2]],[T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]],root);}}
@@ -21964,6 +21977,7 @@ function zoneSolidsShaped(ship,pick=null){
    for(let iu=0;iu<nu;iu++)for(let iv=0;iv<nv;iv++){const C4=[[iu,iv],[iu+1,iv],[iu+1,iv+1],[iu,iv+1]],F=C4.map(([x,y])=>flag[x*(nv+1)+y]);if(!(F[0]+F[1]+F[2]+F[3]))continue;const X=C4.map(([x,y])=>[u0+x*du,v0+y*dv]),poly=[];
     for(let k=0;k<4;k++){const k2=(k+1)%4;if(F[k])poly.push(X[k]);if(F[k]!==F[k2])poly.push(F[k]?edge(X[k],X[k2]):edge(X[k2],X[k]));}
     /* (u,v,a) is right-handed: the fan is anticlockwise seen from +a */for(let k=1;k+1<poly.length;k++){const A=W(...poly[0]),P=W(...poly[k]),Q=W(...poly[k+1]);if(sg>0)put(L,A,P,Q);else put(L,A,Q,P);}}}}
+ });
  /* the figure is the measured one (zoneMeasure counts the same room: the bodies' inside, the partitions and the filled structures) */
  const vol=new Map(m.rows.map(r=>[r.id,r.volume]));
  const res=[...out.values()].map(o=>({id:o.id,kind:o.kind,volume:vol.get(o.id)??0,tris:Float32Array.from(o.v),fitted:true}));
@@ -22007,7 +22021,7 @@ function zoneIntruders(ship){
  if(src&&zoneCache.get(src)===m){m.intruders=out;m.intrudersKey=pk;}return out;
 }
 function zoneRooms(ship){if(shipZoning(ship)==='parts')return [];const z=hasZoneDivision(ship)?zoneMeasure(ship).rooms:[],d=deckHeatRooms(ship);return d.length?z.concat(d):z/* 2026-12-16 #135 the heat converters' rooms on the decks */;}
-function zoneReport(ship){const m=zoneMeasure(ship),st=zoneState(ship),b=m.bounds.slice(),known={st,b};return {bounds:b,total:{...m.total},zones:m.rows.map(r=>({id:r.id,kind:r.kind,name:ZONE_KINDS[r.kind].name,...(r.structure!=null?{structure:r.structure,gridVolume:r.gridVolume,...(r.thin?{thin:true}/* #94 measured by finer samples (no cell's centre in it) */:{})}:{}),volume:r.volume,box:r.b.slice(),region:r.region.slice(),centre:r.c.slice()})),cuts:st.splits.map(q=>{const arm=zoneCutArmorClean(zoneNode(ship._surfaceSource||ship,q.id)?.node?.armor);return {id:q.id,axis:q.axis,at:q.at,box:zoneClip(q.box,b),range:zoneCutRange(ship._surfaceSource||ship,q.id,known),...(arm?{armor:arm}:{})/* #170 */};})};}
+function zoneReport(ship,geometryOnly=false/* 2026-12-22: the lines of the zones and partitions need no room taken by the parts (6-27 s for a large ship the first time) */){const m=zoneMeasure(ship,geometryOnly),st=zoneState(ship),b=m.bounds.slice(),known={st,b};return {bounds:b,total:{...m.total},zones:m.rows.map(r=>({id:r.id,kind:r.kind,name:ZONE_KINDS[r.kind].name,...(r.structure!=null?{structure:r.structure,gridVolume:r.gridVolume,...(r.thin?{thin:true}/* #94 measured by finer samples (no cell's centre in it) */:{})}:{}),volume:r.volume,box:r.b.slice(),region:r.region.slice(),centre:r.c.slice()})),cuts:st.splits.map(q=>{const arm=zoneCutArmorClean(zoneNode(ship._surfaceSource||ship,q.id)?.node?.armor);return {id:q.id,axis:q.axis,at:q.at,box:zoneClip(q.box,b),range:zoneCutRange(ship._surfaceSource||ship,q.id,known),...(arm?{armor:arm}:{})/* #170 */};})};}
 // The zone a point of the interior lies in.
 function zoneAt(ship,q){const src=ship?._surfaceSource||ship;{const l=structureZoneAt(structureZoneLeaves(ship),q);if(l)return {id:l.id,kind:l.kind,structure:l.host};}let n=zoneRootOf(src);if(!n)return {id:1,kind:ZONE_ROOT_KIND};while(n.a)n=q[n.axis]<n.at?n.a:n.b;return {id:n.id,kind:n.kind};}
 // ---------- decks (2026-12-16 #135 / #118) ----------

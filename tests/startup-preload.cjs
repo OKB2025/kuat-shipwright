@@ -25,3 +25,33 @@ test('a saved design whose result could not be kept is skipped and the examples 
  try{await wait(300);await wait(10);s.workers[0].reply({cacheSaved:false});assert.equal(s.pre.state.failed,1);assert.notEqual(s.pre.state.phase,'unavailable');await wait(300);const w=s.workers[1];assert.equal(w.jobs[0].key,'cr90');w.reply();w.reply();assert.equal(s.pre.state.ready,1);assert.equal(s.pre.state.phase,'complete');
   const t=setup([{key:'save:b-2',load:async()=>design},'cr90']);try{await wait(310);t.workers[0].reply({src:'unavailable'});assert.equal(t.pre.state.phase,'unavailable');}finally{t.pre.stop();}}finally{s.pre.stop();}
 });
+// 2026-12-22 (user「あとタイトル画面から動かなくなったので確認」): on a device whose Worker takes longer to start than the idle wait, one touch while it started let a second
+// start run beside the first; each made the other stale, and Workers were started one after another without end (20 in 40 s in a browser, nothing prepared).
+function slow(keys,bootMs,idleMs){const events=new Map(),workers=[],states=[];let booting=0,most=0;const scope={document:{hidden:false,addEventListener(){},removeEventListener(){}},addEventListener(k,f){events.set(k,f);},removeEventListener(){}},
+ createWorker=async()=>{most=Math.max(most,++booting);const w={jobs:[],terminated:false,postMessage(j){this.jobs.push(j);},terminate(){this.terminated=true;}};workers.push(w);await wait(bootMs);booting--;return w;};
+ return {events,workers,states,scope,most:()=>most,pre:createPreloader({keys,scope,createWorker,idleMs,onProgress:s=>states.push(s.phase)})};}
+test('a touch while the Worker starts does not start another: the one that comes up is used once the quiet time is over',async()=>{
+ const s=slow(['imperial','cr90'],700,100);try{await wait(300);assert.equal(s.workers.length,1,'starting');s.events.get('pointerdown')();await wait(1100);
+  assert.equal(s.workers.length,1,'the same Worker');assert.equal(s.most(),1);assert.equal(s.workers[0].terminated,false);assert.equal(s.workers[0].jobs[0].key,'imperial','and it is at work');assert.equal(s.pre.state.phase,'preparing');
+ }finally{s.pre.stop();}
+});
+test('touches that go on past the start: still one start at a time, and work begins when they end',async()=>{
+ const s=slow(['imperial'],200,300);try{await wait(300);for(let i=0;i<8;i++){s.events.get('pointerdown')();await wait(100);}assert.equal(s.workers.length,1);assert.equal(s.workers[0].jobs.length,0,'nothing is asked during the quiet time');await wait(600);
+  assert.equal(s.workers.length,1);assert.equal(s.workers[0].jobs.length,1);assert.equal(s.most(),1);}finally{s.pre.stop();}
+});
+test('hidden while the Worker starts: that Worker is let go, and a fresh one is started when the page is seen again',async()=>{
+ const s=slow(['imperial'],300,1);try{await wait(300);s.scope.document.hidden=true;await wait(700);assert.equal(s.workers.length,1);assert.equal(s.workers[0].terminated,true);assert.equal(s.workers[0].jobs.length,0);
+  s.scope.document.hidden=false;await wait(900);assert.equal(s.workers.length,2);assert.equal(s.workers[1].jobs[0].key,'imperial');assert.equal(s.most(),1);}finally{s.pre.stop();}
+});
+test('stopped while the Worker starts: it is terminated and nothing is reported after that',async()=>{
+ const s=slow(['imperial'],300,1);await wait(300);s.pre.stop();const n=s.states.length;await wait(500);assert.equal(s.workers[0].terminated,true);assert.equal(s.states.length,n);assert.equal(s.states.at(-1),'stopped');
+});
+test('a touch after everything is prepared, or after preparation was given up, does not put it back to waiting',async()=>{
+ const s=setup(['imperial']);try{await wait(300);s.workers[0].reply();s.workers[0].reply();assert.equal(s.pre.state.phase,'complete');s.events.get('pointerdown')();await wait(300);assert.equal(s.pre.state.phase,'complete');assert.equal(s.workers.length,1);}finally{s.pre.stop();}
+ const t=setup(['imperial']);try{await wait(300);t.workers[0].reply({src:'unavailable'});t.events.get('pointerdown')();await wait(300);assert.equal(t.pre.state.phase,'unavailable');}finally{t.pre.stop();}
+});
+test('a Worker that cannot be started twice in a row ends the preparation instead of being tried once for each design; one failure does not',async()=>{
+ const events=new Map(),scope={document:{hidden:false,addEventListener(){},removeEventListener(){}},addEventListener(k,f){events.set(k,f);},removeEventListener(){}};let tries=0;
+ const pre=createPreloader({keys:['a','b','c'],scope,idleMs:1,createWorker:async()=>{tries++;throw Error('source snapshot unavailable');}});try{await wait(1200);assert.equal(tries,2);assert.equal(pre.state.phase,'unavailable');assert.equal(pre.state.failed,0);}finally{pre.stop();}
+ const s=slow(['imperial'],1,1),start=s.workers;let first=true;const again=createPreloader({keys:['a'],scope,idleMs:1,createWorker:async()=>{if(first){first=false;throw Error('out of memory');}const w={postMessage(){},terminate(){this.terminated=true;}};start.push(w);return w;}});try{await wait(1200);assert.equal(again.state.phase,'preparing');assert.equal(first,false);}finally{again.stop();s.pre.stop();}
+});

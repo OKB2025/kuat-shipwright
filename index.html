@@ -1653,10 +1653,10 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 
 <style>.ks-language{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 0;color:#b7c9d2}.ks-language select{font:inherit;color:#eef4f7;background:#14232c;border:1px solid #34505e;border-radius:6px;padding:6px}.brand,.brand-txt{min-width:0}.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html[lang=en] #tabs button{font-size:11px}.title-foot{flex-wrap:wrap}</style>
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
-window.KS_EN_SRC="js/lang-en.js?v=0091b1670d";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
+window.KS_EN_SRC="js/lang-en.js?v=8bf393dda7";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
 <script src="js/i18n.js?v=4b3c56c2bb"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":6899,"data/reference.js":12217554,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":7965368,"data/fleet.js":8006090,"js/core.js":5982182,"js/gfx.js":444098,"js/engine.js":94032,"js/app.js":2282953},"hashes":{"js/asset-cache.js":"bac41ba18efc30f41b27b6190fe0420e7726950730c011b5e3424364b07e475c","data/reference.js":"24359906b21cbc3529dd6dc1f86fe4ea68031ccddf868f13a7f129281252e513","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"e3b4ce3e6575fdea7e41436e42084405fdabd1b019ddcd110753fdc042b847ba","data/fleet.js":"8ce5f5138159926f79648b1d3b7fbb48d3768e7034d9c76020bf9fc24c92a64b","js/core.js":"31005c8896fe3207ac42519666850291f3a7385e6e4b1e10d66c8eb6e23a0e4f","js/gfx.js":"c69bfb8930c07835525d8f539d9ced20d64efd98d51966b136bdae10fceb8782","js/engine.js":"8ca01198221e36c839a22fcdc5b255232385261d873ef2efb6573768a72e6401","js/app.js":"6665a13291baadeeddda12bde9f7b879668c869c23014cacd61006f0f22b5ec1"},"preload":"js/asset-cache.js"};</script>
-<script src="js/asset-cache.js?v=bac41ba18efc"></script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":12217554,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":7965368,"data/fleet.js":8006090,"js/core.js":5984380,"js/gfx.js":444538,"js/engine.js":95857,"js/app.js":2291115},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"24359906b21cbc3529dd6dc1f86fe4ea68031ccddf868f13a7f129281252e513","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"e3b4ce3e6575fdea7e41436e42084405fdabd1b019ddcd110753fdc042b847ba","data/fleet.js":"8ce5f5138159926f79648b1d3b7fbb48d3768e7034d9c76020bf9fc24c92a64b","js/core.js":"cba4fbb85160676a196ec98b5dfdb8b73eaf725038e7eed17a5bb8ee9a0854fc","js/gfx.js":"da455922ff9e240551d5c8d0a0673747b75086517c4c80b6501f3b5a6a7bc358","js/engine.js":"2ba8beb89add708db84a24d9ba51ada59e55d991073057803adaf889e7cf53d7","js/app.js":"04c8e0f369872c7ffe533828b0dbe7f9281a1c23b41b7356e104efb2b4a153d2"},"preload":"js/asset-cache.js"};</script>
+<script src="js/asset-cache.js?v=eff56e2979d1"></script>
 <script>
 /* ============================================================
    boot.js — title screen first, then the 3D assets, the engine
@@ -1744,9 +1744,10 @@ function startWorker(src, stamp = null) {
     url = URL.createObjectURL(new Blob(['self.__ksWorker=true;self.KS_SOURCE_STAMP=' + JSON.stringify(stamp) + ';self.KS_ASSET_BASE='+JSON.stringify(document.baseURI)+';self.KS_SOURCE_SHA256='+JSON.stringify(window.KS_FILES?.hashes||{})+';\n', ...src.flatMap(s => [s, '\n'])], {type: 'text/javascript'}));
     const w = new Worker(url);
     return new Promise((resolve, reject) => {
-      const t = setTimeout(() => { w.terminate(); reject(new Error('worker timeout')); }, 120000);
-      w.onmessage = (e) => { if (e.data && e.data.type === 'ready') { clearTimeout(t); resolve(w); } };
-      w.onerror = (e) => { clearTimeout(t); if (e.preventDefault) e.preventDefault(); w.terminate(); reject(new Error(e.message || 'worker error')); };
+      // 120 s of the page being shown: a phone stops the page and its Worker while another app is in front, and that time is no sign of a Worker that hangs.
+      let left = 120; const t = setInterval(() => { if (document.hidden || --left > 0) return; clearInterval(t); w.terminate(); reject(new Error('worker timeout')); }, 1000);
+      w.onmessage = (e) => { if (e.data && e.data.type === 'ready') { clearInterval(t); resolve(w); } };
+      w.onerror = (e) => { clearInterval(t); if (e.preventDefault) e.preventDefault(); w.terminate(); reject(new Error(e.message || 'worker error')); };
     }).finally(() => { if (url) URL.revokeObjectURL(url); });
   } catch (e) { if (url) URL.revokeObjectURL(url); return Promise.reject(e); }
 }
@@ -1779,13 +1780,48 @@ async function sourceStamp(blobs) {
 // then run, in order, from a blob of the fetched bytes. The worker shares those blobs.
 // Without fetch, from file://, or when blob scripts are refused, fresh plain scripts
 // run inline with persistent caching disabled because their source identity is unknown.
-async function fetchBlob(u, onBytes) {
-  if(window.KSAssetCache&&FILES?.hashes?.[u])return KSAssetCache.getBlob(u,FILES.hashes[u],onBytes);
-  const r = await fetch(u, {cache: 'no-cache'}); if (!r.ok) throw new Error(u + ' (' + r.status + ')');
+async function fetchBlob(u, onBytes, from = u) {
+  if(window.KSAssetCache&&FILES?.hashes?.[u])return KSAssetCache.getBlob(u,FILES.hashes[u],onBytes,from);
+  const r = await fetch(from, {cache: 'no-cache'}); if (!r.ok) throw new Error(u + ' (' + r.status + ')');
   if (!r.body || !r.body.getReader) { const b = await r.arrayBuffer(); onBytes(b.byteLength); return new Blob([b], {type: 'text/javascript'}); }
   const rd = r.body.getReader(), parts = [];
   for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); onBytes(value.byteLength); }
   return new Blob(parts, {type: 'text/javascript'});
+}
+// 2026-12-22 (user「タイトル画面から動かなくなったので確認」): one source that did not arrive whole, or arrived from another release than this
+// page (the public site lets a browser keep index.html for ten minutes, while the sources are asked for anew), put the whole engine on the
+// interface thread for the visit: a large ship then stopped the screen for minutes, and sources of two releases ran together. Now an older page
+// is replaced by the site's present one, once; otherwise the source is fetched once more past every kept copy, and checked in the same way.
+// The site's page is taken only when it lists the very bytes that arrived (got): a cut-off download, or a page older than this one, is no reason.
+const PAGE_MARK = '_kspage';
+let sitePage = null, leaving = false;
+async function replaceOlderPage(u, got) {
+  if (leaving) return true;
+  if (!got || !FILES?.hashes || !/^https?:/.test(location.protocol) || new URL(location.href).searchParams.has(PAGE_MARK)) return false;
+  const at = new URL(location.href); at.searchParams.set(PAGE_MARK, fallbackToken);
+  sitePage ||= (async () => {
+    const stop = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => stop?.abort(), 20000);
+    try {
+      const r = await fetch(at.href, {cache: 'reload', ...(stop ? {signal: stop.signal} : {})}); if (!r.ok) return null;
+      const m = (await r.text()).match(/window\.KS_FILES=(\{[^\n]*\});/); return m && JSON.parse(m[1]).hashes || null;
+    } catch (e) { return null; } finally { clearTimeout(t); }
+  })();
+  const now = await sitePage; if (leaving) return true; if (now?.[u] !== got) return false;
+  leaving = true; status('新しい版に切り替えています…'); splashSet(null, '新しい版に切り替えています…');
+  location.replace(at.href); return true;
+}
+// Once everything is in, the mark leaves the address: after a later release the page may be replaced again.
+function clearPageMark() {
+  try { const at = new URL(location.href); if (at.searchParams.has(PAGE_MARK)) { at.searchParams.delete(PAGE_MARK); history.replaceState(history.state, '', at.href); } } catch (e) {}
+}
+async function fetchSource(u, onBytes) {
+  try { return await fetchBlob(u, onBytes); }
+  catch (e) {
+    console.warn('source fetch', u, e && e.message);
+    if (await replaceOlderPage(u, e?.sha256)) return new Promise(() => {}); // nothing of this page runs further
+    try { return await fetchBlob(u, () => {}, fallbackURL(u)); }
+    catch (last) { if (await replaceOlderPage(u, last?.sha256)) return new Promise(() => {}); throw last; }
+  }
 }
 let blobScripts = true;
 function runBlob(blob, u, fallback) {
@@ -1808,7 +1844,7 @@ async function bootFiles(F) {
     // it no further. The download now fills FETCH_SHARE and each script run adds its size's share of RUN_SHARE, so the bar keeps moving.
     const FETCH_SHARE = .4, RUN_SHARE = .5;
     let got = 0, ran = 0; const counted = new Set(), show = () => { if (total) splashSet(FETCH_SHARE * Math.min(1, got / total) + RUN_SHARE * Math.min(1, ran / total)); }, add = (n) => { got += n; show(); };
-    const pre = window.fetch && !/^file:/.test(location.protocol) ? list.map((u) => fetchBlob(u, add).catch((e) => { console.warn('progress fetch', u, e && e.message); return null; })) : null;
+    const pre = window.fetch && !/^file:/.test(location.protocol) ? list.map((u) => fetchSource(u, add).catch((e) => { console.warn('progress fetch', u, e && e.message); return null; })) : null;
     let snapshotEnabled = !!pre;
     window.KS_SOURCE_STAMP = null;
     const inlineOnly = () => {
@@ -1822,7 +1858,7 @@ async function bootFiles(F) {
     // Planet textures and catalogues may change the data order. The worker
     // needs these design dependencies, matching worker.js, in every snapshot.
     const engineFiles = ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', F.core, F.gfx, F.preload, F.engine].filter(Boolean);
-    const snapshot = pre ? Promise.all(engineFiles.map(u => list.includes(u)?pre[list.indexOf(u)]:fetchBlob(u,()=>{}).catch(()=>null))).then(async blobs => {
+    const snapshot = pre ? Promise.all(engineFiles.map(u => list.includes(u)?pre[list.indexOf(u)]:fetchSource(u,()=>{}).catch(()=>null))).then(async blobs => {
       if (blobs.some(b => !b)) return null;
       const stamp = await sourceStamp(blobs);
       if (snapshotEnabled) window.KS_SOURCE_STAMP = stamp;
@@ -1850,7 +1886,7 @@ async function bootFiles(F) {
     await frame();
     status('設計画面を準備中…'); step('view', 'run'); splashSet(null, '設計画面を準備中…');
     await frame();
-    await load(F.app);
+    await load(F.app); clearPageMark();
     splashSet(.9, '設計エンジンを起動中…'); splashFallback();
   } catch (e) {
     console.error(e);

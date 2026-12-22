@@ -23,14 +23,40 @@ cache state. There is no service worker or active embedded renderer bundle.
   unchanged bytes keep warm-cache reuse. Saved ships are not deleted or reset.
 - If workers are unavailable or `?inline` is selected, run the verified page
   snapshot inline and keep the same persistent-cache identity.
-- Without fetch, after a fetch failure, or when page Blob scripts are refused,
-  use the existing plain-script compatibility path. HTTP script fallbacks get
+- A source that cannot be fetched, or whose bytes do not match the page's
+  checksum, is asked for once more at an address of its own (2026-12-22, see
+  below). Only what fails twice goes to the compatibility path.
+- Without fetch, after both fetches failed, or when page Blob scripts are
+  refused, use the existing plain-script compatibility path. HTTP script fallbacks get
   one fresh per-load query token. They run inline, any already-started snapshot
   worker is retired, and persistent caching is disabled for that session because
   the actual executed source identity is no longer verifiable. This uncommon
   path can download extra bytes. `file://` script paths are unchanged.
 - If SHA-256 is unavailable, rendering still works and persistent caching is
-  disabled. No forced page reload or user-data purge is used.
+  disabled. No user-data purge is used. The page is replaced at most once, only
+  when the server holds a newer page than the one that is running (below).
+
+## One bad file no longer puts the engine on the page (2026-12-22)
+
+User, 2026-12-22: 「あとタイトル画面から動かなくなったので確認」. Until then one
+source that failed or did not match its checksum sent the whole session to the
+compatibility path: every calculation of the design engine then ran on the
+page, and opening a large ship stopped it for minutes. Right after a release a
+browser may still hold the page of the version before, whose checksums the new
+files cannot match. Now:
+
+1. **The page is older than the files.** `replaceOlderPage()` asks the server for
+   the page once (20 s at most). When its list holds the checksum of the bytes
+   that arrived, the browser opens that page (`_kspage` in the address marks that
+   this was done, and is taken off the address after the start). A page that does
+   not list them (an older copy still handed out) is no replacement. A page that carries the
+   mark is never replaced again, so there is no loop. Nothing the player made is
+   touched: at this point the application has not started.
+2. **One download failed.** `fetchSource()` asks for that file once more at a
+   fresh address, and the bytes still have to match the checksum. The Worker is
+   used as usual.
+3. **The Worker did not start.** `js/engine.js` tries a second Worker before it
+   runs the engine on the page (not after two minutes without any answer).
 
 ## Static Pages and future merges
 
@@ -56,7 +82,8 @@ node --test tests/source-delivery.cjs tests/load-cache.cjs
 
 The delivery test executes the actual HTML bootstrap in a browser-like VM with
 an old cached renderer and current server responses. It verifies revalidation,
-ordered page execution, exact worker/page byte parity, stable/changed source
+ordered page execution, exact worker/page byte parity, replacement of an older
+page (once), the second fetch of a file that failed, stable/changed source
 identities, missing size metadata, worker rejection, inline mode, streaming and
 non-streaming fetches, script/fetch failure, an already-started worker being
 retired, `file://`, and missing cryptography. The cache suite executes the real

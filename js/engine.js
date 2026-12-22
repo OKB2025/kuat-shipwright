@@ -173,6 +173,18 @@ function catalogueValues(stats,design){
 }
 function statsOut(S,design){return {...S,...(S.surface?{surface:surfaceReportOut(S.surface)}:{}),catalogue:catalogueValues(S,design)};}
 
+// 2026-12-22 (user「タイトル画面から動かなくなったので確認」): what the zone window and the deck window show, sent beside the figures they are part of. The interface
+// thread worked the same tables out again when a window was opened: 6-27 s for the zones of a large ship.
+function interiorOut(ship,S,transfer){
+ if(typeof C.withFrozenStructures!=='function'||typeof C.zoneReport!=='function')return null;const out={zones:null,decks:null,plans:null,side:null};
+ C.withFrozenStructures(()=>{/* one division into decks for the whole table and every plan (1.4 s each on a large ship otherwise) */
+  try{out.zones=C.zoneReport(ship);}catch(e){out.zones=null;}
+  try{out.decks=C.deckReport(ship,S);}catch(e){out.decks=null;}
+  if(out.decks){out.plans={};for(const d of out.decks.decks)try{const G=C.deckPlanGrid(ship,S,d.index);out.plans[d.index]=G;transfer.push(G.codes.buffer);}catch(e){}/* that deck is drawn empty, as before */
+   try{out.side=C.deckSideGrid(ship,S);transfer.push(out.side.codes.buffer);}catch(e){out.side=null;}}
+ });
+ return out;
+}
 const overlapSig = (info) => info ? Object.keys(info).filter(k => info[k] && info[k].overlap).sort().join(',') : '';
 
 // Caches travel to the editor with references to ship objects replaced by
@@ -497,6 +509,7 @@ async function handleUpdate(job) {
   lastStats = {S, profile, gen: shipGen};
   const msg = {type: 'stats', gen: job.gen, stats: statsOut(S,ship), armoredRecord: C.cleanArmoredRecord((ship._surfaceSource||ship)._armoredRecord)/* 2026-11-28 the closed-door armoured area, kept with the design by the editor (beside the figures, not in them) */, profile, provisional: !placementDraftStatus.ok, placementDraftStatus, statsMs};
   const transfer = [];
+  msg.interior = interiorOut(ship,S,transfer);
   if (overlapSig(S.info) !== lastOverlap) {
     const m = meshPartsRanged(ship, {coded: !!view.coded, info: lastInfo});
     msg.geos = {}; for (const k of Object.keys(m.g)) msg.geos[k] = geoOut(m.g[k], transfer);
@@ -1171,7 +1184,10 @@ async function start(src, opts = {}) {
   sources = src;
   if (opts.inline || typeof Worker === 'undefined' || typeof Blob === 'undefined' || (!src && !opts.workerReady)) { inline(); readyResolve(mode); return mode; }
   try {
-    const w = await (opts.workerReady || bootWorker(src, opts.timeout));
+    // 2026-12-22 (user「タイトル画面から動かなくなったので確認」): a first worker that did not start (a phone short of memory while everything loads) gets one more
+    // try before the engine goes to the interface thread, where a large ship stops the screen. Without a source snapshot the factory refuses at once.
+    const again = globalThis.KSBoot?.createBackgroundWorker;
+    const w = await (opts.workerReady ? again ? Promise.resolve(opts.workerReady).catch(e => { if (e?.message === 'worker timeout') throw e;/* two minutes without an answer: another wait as long helps nobody */ console.warn('engine worker did not start, trying once more:', e?.message); return again.call(globalThis.KSBoot); }) : opts.workerReady : bootWorker(src, opts.timeout));
     w.onmessage = (e) => dispatch(e.data);
     w.onerror = (e) => { e.preventDefault?.(); console.error('engine worker failed', e.message); fail(); };
     worker = w; mode = 'worker'; send = (m, tr) => w.postMessage(m, tr || []);

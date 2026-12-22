@@ -54,12 +54,15 @@ test('the drag passes poseOnly from its second touch on (single and whole-select
  assert.ok(/touch\(D\.list, !!D\.touched\)\/\*[^*]*\*\/; D\.touched = true;/.test(move),'one item');
  assert.ok(/itemDrag = D; return true;/.test(cut('function dragItemStart(','function dragSupportY(')),'a drag starts with no touch recorded (D.touched undefined)');
 });
-test('the aviation status is the Worker\'s; it is worked out on the page only before any figures',()=>{
- const fn=source.match(/^function aviationNumbers\(\)\{[\s\S]*?\n return a;\}/m)[0];
+// 2026-12-22 (user「あとタイトル画面から動かなくなったので確認」): before the first figures it was worked out on the page (the last lines below expected that), and a
+// large ship opened from the title then stopped the screen for over 30 s (imperial, munificent). It is now never worked out there: null until the Worker's arrive.
+test('the aviation status is the Worker\'s; the page never works it out, also before any figures',()=>{
+ const fn=source.match(/^function aviationNumbers\(\)\{.*\}$/m)[0];
  const worker={capacity:23,wings:[],bays:[]},cx=vm.createContext({S:{aviation:worker,info:{}},ship:{parts:[],hatches:[]},eng:{gen:2,statsGen:1},C:{aviationStatus(){throw Error('worked out on the page');}}});
  vm.runInContext(fn,cx);assert.equal(vm.runInContext('aviationNumbers()',cx),worker,'the Worker\'s, also while the figures of the latest edit are coming (statsGen < gen)');
- let called=0;cx.S=null;cx.C={aviationStatus(){called++;return {capacity:0,wings:[],bays:[]};},deckWaiting:()=>0,aviationHatchActive:()=>false};
- assert.equal(vm.runInContext('aviationNumbers().capacity',cx),0);assert.equal(called,1,'before any figures');
+ cx.S=null;assert.equal(vm.runInContext('aviationNumbers()',cx),null,'before any figures: nothing yet, and nothing worked out');
+ for(const name of ['updateAviationUI','specCarryHTML','referenceAircraftSettingHTML']){
+  const body=source.slice(source.indexOf(`function ${name}(`)).split('\n}')[0];assert.match(body,/a=aviationNumbers\(\);if\(!a\)return/,name+' waits for them');}
 });
 test('a structure\'s armour faces are its own patches of the whole-ship survey, surveyed on it alone',()=>{
  for(const key of ['nebulonb','gr75']){
