@@ -7569,7 +7569,7 @@ root.KS_EN={
   "横列": "Line Abreast",
   "縦列": "Line Ahead",
   "整列": "Align",
-  "敵艦隊は約22 km前方に出現します。砲の射程は長射程 40 km・中射程 22 km・舷側砲 9 km。シールドは炉からの給電で再生します。砲は各砲塔の充電装置に蓄えた電力で撃ちます。シールドを抜けた砲火は装甲に負荷として溜まり、耐えきれなくなると貫通してモジュールを壊し、火災や誘爆を起こします。全力で機動すると推進が炉の出力を奪い、ほとんど撃てません。戦闘中にハイパードライブで別の星系へ離脱できます。": "The enemy fleet appears approximately 22 km ahead. Gun ranges are 40 km for long-range, 22 km for medium-range and 9 km for broadside weapons. Reactor power regenerates shields. Guns fire on the energy stored in each turret's own charging capacitors. Fire penetrating shields accumulates armor stress until penetration damages modules and causes fires or secondary explosions. Full maneuvering consumes reactor output, leaving little for weapons. You can escape to another system by hyperdrive during combat.",
+  "敵艦隊は約18 km前方に出現します。砲の射程は砲ごとに違い、重い砲ほど長く届きます（ターボレーザーで約 8〜18 km、イオン砲で約 6〜8 km）。シールドは炉からの給電で再生します。砲は各砲塔の充電装置に蓄えた電力で撃ちます。シールドを抜けた砲火は装甲に負荷として溜まり、耐えきれなくなると貫通してモジュールを壊し、火災や誘爆を起こします。全力で機動すると推進が炉の出力を奪い、ほとんど撃てません。戦闘中にハイパードライブで別の星系へ離脱できます。": "The enemy fleet appears approximately 18 km ahead. Each gun has its own range, and heavier guns reach farther (about 8–18 km for turbolasers, about 6–8 km for ion cannons). Reactor power regenerates shields. Guns fire on the energy stored in each turret's own charging capacitors. Fire penetrating shields accumulates armor stress until penetration damages modules and causes fires or secondary explosions. Full maneuvering consumes reactor output, leaving little for weapons. You can escape to another system by hyperdrive during combat.",
   "この艦を見る": "View This Ship",
   "編成から外す": "Remove from Formation",
   "画面上で配置する": "Position in View",
