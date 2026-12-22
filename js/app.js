@@ -2347,8 +2347,7 @@ function onEngineStats(msg) {
   if (msg.gen < eng.statsGen) return;
   eng.statsGen = msg.gen;
   eng.profile = msg.profile || null; eng.profileGen = msg.gen;
-  eng.interior=msg.interior?{...msg.interior,gen:msg.gen,ship,key:interiorKey()}:null;
-  eng.error=null;prevS = S; S = msg.stats;if(ship&&typeof S?.isCraft==='boolean')ship._statsCraft=S.isCraft;/* 2026-12-17 #135: the saves read the Worker's class (Core v3Serialize) */zoningNotice(prevS,S);if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
+  eng.error=null;prevS = S; S = msg.stats;eng.interior=msg.interior?{...msg.interior,S,key:msg.gen===eng.gen&&msg.interior.zones?.zones?.length?interiorKey():null}:null;if(ship&&typeof S?.isCraft==='boolean')ship._statsCraft=S.isCraft;/* 2026-12-17 #135: the saves read the Worker's class (Core v3Serialize) */zoningNotice(prevS,S);if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
   if(st.tab==='hull'&&S?.dims){const dimensions=$('#panel [data-actual-dimensions] dd');if(dimensions)dimensions.textContent=S.dims.map(fLen).join(' × ');}
   {const node=$('#enginePerformance');if(node){const p=selItem()?.k==='engine'?selItem():engineSelectionDrivers()[0]?.it;if(p)node.innerHTML=enginePerformance(p);}}
   renderStrip(); renderSpecTargets();if(designUI.drawer&&['performance','decks','planned','gunsys'].includes(designUI.layout))renderPanel(); if (st.tab === 'systems' || (armMode() || st.tab === 'edit' && selSingle()) && st.sel?.list === 'fits' && !dragSnap) renderPanel();
@@ -2357,7 +2356,7 @@ function onEngineStats(msg) {
   { const line = document.querySelector('#panel [data-thruster-open]'), q = line && ship.parts.find(x => String(x.id) === line.dataset.thrusterOpen); if (q) line.textContent = typeof T==='function'?T(thrusterOpenText(q)):thrusterOpenText(q); }/* 2026-12-09 #81: the selected thruster's open face, as the deck line below */
   { const line = document.querySelector('.aviation-part [data-deck-contact]'), q = line && ship.parts.find(x => String(x.id) === line.dataset.deckContact); if (q) line.innerHTML = deckContactHTML(q); }
   if (st.tab !== 'spec' && st.tab !== 'sim') renderPanelInfo();
-  updateAviationUI();if(!prevS&&typeof refreshZoneOverlay==='function')refreshZoneOverlay();
+  updateAviationUI();if(typeof refreshZoneOverlay==='function')refreshZoneOverlay();
   if (JSON.stringify(S?.ungrounded || null) !== JSON.stringify(prevS?.ungrounded || null)) refreshOverlay();
   if (msg.gen === eng.gen) {
     if (deckHeatFollow()) return;
@@ -11860,9 +11859,11 @@ const ZONE_AXES=['前後','上下','左右'];
 function zoneActive(){return !!ship&&st.tab==='systems'&&st.zone.show&&fleet.mode==='design'&&!trial.on&&!voy.open&&(!document.body.classList.contains('designer-ui')||designUI.drawer&&designUI.layout==='zones');}
 /* 2026-12-22 (user「タイトル画面から動かなくなったので確認」): what the zones hold is measured with every part of the ship in it: before the Worker's figures (and the shapes that come with them) that took 8-22 s here */
 function zoneFiguresWait(){return !S&&!eng.error;}
-/* The Worker's own tables of the zones and decks, while they are of the design as it stands (no edit since, none under way). */
-function interiorNow(){const q=eng.interior;return q&&q.ship===ship&&q.gen===eng.gen&&eng.statsGen===eng.gen&&!dragSnap&&q.key===interiorKey()?q:null;}
-function interiorKey(){return JSON.stringify([ship?.zones||null,ship?.deckHeatM3??null,ship?.zoning??null]);}
+/* The Worker's own tables of the zones and decks, sent with the figures S. The decks are shown as the figures are: the last ones, until the next arrive (the window is drawn again
+   then); worked out here they took 6-14 s for a large ship. The zones' own table is taken only while the design is as it was measured, since a partition is edited in that window. */
+function interiorOfFigures(){const q=eng.interior;return q&&S&&q.S===S?q:null;}
+function interiorNow(){const q=interiorOfFigures();return q&&q.key&&!dragSnap&&q.key===interiorKey()?q:null;}
+function interiorKey(){return JSON.stringify(ship,(k,v)=>k.startsWith('_')||k==='deckHeatM3'?undefined:v);}/* the converters' room is settled on the decks after the figures; the zones do not depend on it */
 function zoneReportNow(geometryOnly=false){if(zoneFiguresWait())return null;const q=interiorNow();if(q?.zones)return q.zones;try{return C.zoneReport(ship,geometryOnly);}catch(e){return null;}}
 function zonePos(v){return (Math.round(v*100)/100).toLocaleString('ja-JP')+' m';}
 // 2026-12-05 the interior's placed list also shows the zones the free interior is cut into; a row opens the zone editor on it.
@@ -11879,13 +11880,13 @@ function fmtStoreTime(sec){return !(sec>0)?'0 秒':sec<120?`${ja(sec)} 秒`:sec<
 let deckRepCache={ship:null,S:null,gen:-1,rep:null};
 const DECK_COLORS=['transparent','#3a4250','#6c7684','#58a4d8','#d8b24a','#9a7cd8','#e06478','#5ad0a0','#9ad860','#d89a5a','#6ec8eb'/* 2026-12-19 #156 charging zone */];
 const DECK_CODE_NAMES=['','空き','部品','格納区画','貯蔵区画','指揮・制御システム区画','熱変換','士官の居住区画','下士官兵の居住区画（食堂・娯楽を含む）','兵員の居住区画','充電区画'];
-function deckReportNow(){if(!ship||!S)return null;if(deckRepCache.ship===ship&&deckRepCache.S===S&&deckRepCache.gen===eng.gen)return deckRepCache.rep;let rep=null;const q=interiorNow();if(q)rep=q.decks;else try{rep=C.deckReport(ship,S);}catch(e){rep=null;}deckRepCache={ship,S,gen:eng.gen,rep};return rep;}
+function deckReportNow(){if(!ship||!S)return null;if(deckRepCache.ship===ship&&deckRepCache.S===S&&deckRepCache.gen===eng.gen)return deckRepCache.rep;let rep=null;const q=interiorOfFigures();if(q)rep=q.decks;else try{rep=C.deckReport(ship,S);}catch(e){rep=null;}deckRepCache={ship,S,gen:eng.gen,rep};return rep;}
 function zoningHTML(){
  if(!ship||!C.isCraft(ship))return '';const z=C.shipZoning(ship);
  return `<label class="zoning-pick">内部の扱い <select data-ship-zoning aria-label="小型機の内部の扱い"><option value="parts"${z==='parts'?' selected':''}>区画化しない（全部パーツ配置）</option><option value="decks"${z==='decks'?' selected':''}>甲板で区画化する</option></select></label>`;
 }
 function decksHTML(){
- if(!ship||C.shipZoning(ship)!=='decks')return '';const R=deckReportNow();if(!R||!R.n)return `<div class="pgroup blueprint-card" id="deck-editor"><h4>甲板</h4><p class="note">${S?'船体の中に甲板を置ける高さがありません。':'性能の計算を待っています。'}</p></div>`;
+ if(!ship||C.shipZoning(ship)!=='decks')return '';const R=deckReportNow();if(!R||!R.n)return `<div class="pgroup blueprint-card" id="deck-editor"><h4>甲板</h4><p class="note">${S&&eng.statsGen>=eng.gen?'船体の中に甲板を置ける高さがありません。':'性能の計算を待っています。'}</p></div>`;
  if(st.deck.sel==null||!R.decks.some(d=>d.index===st.deck.sel)){let best=R.decks[0];for(const d of R.decks)if(d.areaM2>best.areaM2)best=d;st.deck.sel=best.index;}
  const sel=R.decks.find(d=>d.index===st.deck.sel),m3=v=>v>0?ja(v):'—';
  const rows=R.decks.map(d=>`<tr class="${d.index===st.deck.sel?'on':''}"><th><button type="button" class="chip${d.index===st.deck.sel?' on':''}" data-deck-pick="${d.index}">第 ${d.number} 甲板</button></th><td>${ja(d.areaM2)}</td><td>${ja(d.freeAreaM2)}</td><td>${m3(d.heatM3)}</td><td>${m3(d.officersM3)}</td><td>${m3(d.ratingsM3)}</td><td>${m3(d.troopsM3)}</td><td>${m3(d.spareM3)}</td></tr>`).join('');
@@ -11908,8 +11909,8 @@ function drawDeckGrid(cv,nx,ny,code,deckLines){
 }
 function drawDeckCanvases(){
  const side=$('#panel [data-deck-side]'),plan=$('#panel [data-deck-plan]');if(!side&&!plan||!ship||!S)return;
- try{if(side){const G=C.deckSideGrid(ship,S),h=G.ny*G.dy,lines=[];for(let i=0;i<=G.n;i++){const y=G.deckY0+i*G.pitch-G.y0;lines.push({t:y/h,on:i===st.deck.sel||i===st.deck.sel+1});}drawDeckGrid(side,G.nx,G.ny,(i,j)=>G.codes[i*G.ny+j],lines);}
-  if(plan&&st.deck.sel!=null){const G=interiorNow()?.plans?.[st.deck.sel]||C.deckPlanGrid(ship,S,st.deck.sel);drawDeckGrid(plan,G.nx,G.nz,(i,k)=>G.codes[i*G.nz+k],null);}}catch(e){}
+ try{if(side){const G=interiorOfFigures()?.side||C.deckSideGrid(ship,S),h=G.ny*G.dy,lines=[];for(let i=0;i<=G.n;i++){const y=G.deckY0+i*G.pitch-G.y0;lines.push({t:y/h,on:i===st.deck.sel||i===st.deck.sel+1});}drawDeckGrid(side,G.nx,G.ny,(i,j)=>G.codes[i*G.ny+j],lines);}
+  if(plan&&st.deck.sel!=null){const G=interiorOfFigures()?.plans?.[st.deck.sel]||C.deckPlanGrid(ship,S,st.deck.sel);drawDeckGrid(plan,G.nx,G.nz,(i,k)=>G.codes[i*G.nz+k],null);}}catch(e){}
 }
 function zonesHTML(){
  if(ship&&C.shipZoning(ship)==='parts')return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4>${zoningHTML()}<p class="note">区画化しない小型機には、甲板も区画もありません。熱エネルギー変換装置・貨物庫などは部品として置きます。</p></div>`;

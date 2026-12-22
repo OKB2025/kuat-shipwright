@@ -28,3 +28,45 @@ test('the preparation of the title leaves a mark in the tab while it works, take
  const held=run(true,[]);assert.equal(held.ended,true);assert.equal(held.phase,'held');
  assert.match(app,/addEventListener\('pagehide',\(\)=>mark\(false\)\)/);assert.match(app,/mark\(s\.phase==='preparing'\)/);
 });
+// The zone and deck windows (区画割, 甲板) and the see-through view, on a large ship: the interface thread worked their tables out by itself, 6-24 s at a time.
+const fnText=(name,end='\n}')=>{const a=app.indexOf('function '+name+'(');assert.ok(a>=0,name);return app.slice(a,app.indexOf(end,a)+end.length);},lineText=name=>fnText(name,'\n');
+const ZONES={zones:[{id:1,kind:'empty',name:'空き',volume:10,box:[0,0,0,1,1,1],region:[0,0,0,1,1,1],centre:[0,0,0]}],cuts:[],total:{empty:10}},DECKS={n:1,decks:[{index:0,number:1}]};
+const windows=()=>{const c=vm.createContext({asked:[],console});vm.runInContext(`let ship={saveId:'a',parts:[],fits:[],hull:{},zones:null,deckHeatM3:5},S=null,dragSnap=null,deckRepCache={};const eng={gen:2,statsGen:0,error:null,interior:null};
+ const C={zoneReport:(s,g)=>{asked.push(g?'zone lines':'zones');return {zones:[],cuts:[]};},deckReport:()=>{asked.push('decks');return {n:9};}};
+ ${lineText('zoneFiguresWait')}${lineText('interiorOfFigures')}${lineText('interiorNow')}${lineText('interiorKey')}${lineText('zoneReportNow')}${lineText('deckReportNow')}
+ const arrive=(gen,interior)=>{S={};eng.statsGen=gen;eng.interior=interior?{...interior,S,key:gen===eng.gen?interiorKey():null}:null;};`,c);const run=x=>vm.runInContext(x,c);run('var ZONES='+JSON.stringify(ZONES)+',DECKS='+JSON.stringify(DECKS));return run;};
+test('before the figures of a new ship the page measures no zone and no deck; with them it shows the tables the Worker sent',()=>{
+ const run=windows();assert.equal(run('zoneReportNow()'),null);assert.equal(run('zoneReportNow(true)'),null);assert.equal(run('deckReportNow()'),null);assert.equal(run('asked.length'),0);
+ run('arrive(2,{zones:ZONES,decks:DECKS})');assert.equal(run('zoneReportNow()===ZONES'),true);assert.equal(run('zoneReportNow(true)===ZONES'),true);assert.equal(run('deckReportNow()===DECKS'),true);assert.equal(run('asked.length'),0);
+ run('ship.deckHeatM3=9;eng.gen=3');assert.equal(run('zoneReportNow()===ZONES'),true,'settling the converters on the decks changes no zone');assert.equal(run('deckReportNow()===DECKS'),true);assert.equal(run('asked.length'),0);
+});
+test('an edited design is not shown the zones measured before the edit; the decks stay those of the last figures until the next arrive',()=>{
+ const run=windows();run('arrive(2,{zones:ZONES,decks:DECKS});ship.zones={root:{id:1,kind:"hangar"}};eng.gen=3');
+ assert.notEqual(run('zoneReportNow()===ZONES'),true);assert.equal(run('asked.join()'),'zones');run('asked.length=0;zoneReportNow(true)');assert.equal(run('asked.join()'),'zone lines','the lines ask for the rooms alone');
+ run('asked.length=0');assert.equal(run('deckReportNow()===DECKS'),true);assert.equal(run('asked.length'),0);
+ run('ship.zones=null;dragSnap="x";zoneReportNow()');assert.equal(run('asked.join()'),'zones','while an edit is under way the page measures the design as it is held');
+ run('dragSnap=null;asked.length=0;arrive(2,{zones:ZONES,decks:DECKS});zoneReportNow()');assert.equal(run('asked.join()'),'zones','figures of an older generation are not taken for the design as it stands');
+ run('asked.length=0;arrive(3,null);zoneReportNow();deckReportNow()');assert.equal(run('asked.join()'),'zones,decks','an engine that sent no table: worked out here, as before');
+});
+test('the Worker\'s tables are the ones the page would work out, for a ship with decks, zones and partitions',()=>{
+ const {structuredClone:clone}=globalThis,engine=fs.readFileSync(path.join(root,'js/engine.js'),'utf8'),a=engine.indexOf('function interiorOut('),interiorOut=vm.runInContext('(C=>{'+engine.slice(a,engine.indexOf('\n}',a)+2)+';return interiorOut;})(Core)',cx);
+ const make=()=>{const s=C.newShip({L:200,W:60,H:40,assembly:true},'z');s.parts=[];s.fits=[];s.nextId=1;C.placePart(s,'struct',[100,0,0],[200,60,40],{form:'box'},false);const r=C.placePart(s,'hdis',[60,0,0],16,{},false);assert.ok(!r?.err,r?.err);
+  const q=C.zoneSplit(s,C.zoneReport(s).zones[0].id,0,100);const kinds=C.zoneReport(s).zones.map(z=>z.id);assert.equal(kinds.length,2,JSON.stringify(q));C.zoneSetKind(s,kinds[1],'storage');return s;};
+ const s=make(),S=C.computeStats(s),moved=[],sent=interiorOut(s,S,moved),page=make();
+ assert.equal(JSON.stringify(sent.zones),JSON.stringify(C.zoneReport(page)));assert.equal(sent.zones.zones.length,2);assert.equal(JSON.stringify(sent.decks),JSON.stringify(C.deckReport(page,S)));assert.ok(sent.decks.decks.length>1);
+ for(const d of sent.decks.decks)assert.equal(JSON.stringify(sent.plans[d.index]),JSON.stringify(C.deckPlanGrid(page,S,d.index)));assert.equal(JSON.stringify(sent.side),JSON.stringify(C.deckSideGrid(page,S)));
+ assert.equal(moved.length,sent.decks.decks.length+1,'every plan is handed over, not copied');clone(sent);
+ const lines=C.zoneReport(make(),true),full=C.zoneReport(make());assert.deepEqual(JSON.parse(JSON.stringify(lines.cuts)),JSON.parse(JSON.stringify(full.cuts)));assert.equal(JSON.stringify(lines.zones.map(z=>[z.id,z.kind,z.box])),JSON.stringify(full.zones.map(z=>[z.id,z.kind,z.box])));
+});
+test('opening another ship closes the windows of the one before, before its panel is drawn',()=>{
+ const fn=app.slice(app.indexOf('function setShip(s, opts)'),app.indexOf('function prepareDeferredDraft(')),run=(designUI,tab)=>{const seen=[],none=()=>{};
+  const c=vm.createContext({console,setTimeout:none,designUI,st:{tab,multi:{}},eng:{gen:1},meshStore:{},fleet:{mode:'design'},ship:null,S:{},prevS:null,view:null,dragSnap:null,undoStack:[],redoStack:[],newSaveId:()=>'n',C:{},toast:none,clearPreview:none,resetSolidCutter:none,showBusyOverlay:none,touch:none,previewDraft:none,requestDraw:none,hideInspect:none,updateName:none,scheduleStats:none,updateUndo:none,autosave:none,selectInitialHull:none,renderPanel(){seen.push([designUI.drawer,designUI.layout,c.st.tab]);}});
+  vm.runInContext(fn+";setShip({parts:[],fits:[]},{})",c);return seen;};
+ assert.deepEqual(run({drawer:true,layout:'zones',source:{}},'systems'),[[false,null,'edit']]);assert.deepEqual(run({drawer:true,layout:'performance',source:null},'spec'),[[false,null,'spec']]);
+});
+test('writing a converted save back does not measure the hull of a ship; a craft or a save without its figures is measured as before',()=>{
+ const a=app.indexOf('async function loadSaved(id)'),fn=app.slice(a,app.indexOf('async function exportDesign()',a)),run=rec=>{const s={name:'x',retiredCells:2};let shown=null;
+  const c=vm.createContext({console,setTimeout(){},SAVE_CONVERSION_FLAGS:['retiredCells'],Store:{list:async()=>[{id:1,data:'d',...rec}]},unpack:async()=>({}),C:{SHIP_CLASSES:C.SHIP_CLASSES,deserialize:()=>s},setShip(x){shown=x._statsCraft;},closeSheet(){},toast(){},esc:String,ship:null,showTitle(){}});
+  return vm.runInContext(fn+';loadSaved(1)',c).then(()=>shown);};
+ return Promise.all([run({len:1137}),run({len:12}),run({len:62}),run({len:1137,provisional:true}),run({})]).then(r=>assert.deepEqual(r,[false,undefined,undefined,undefined,undefined]));
+});
