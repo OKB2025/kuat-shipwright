@@ -173,6 +173,16 @@ function catalogueValues(stats,design){
 }
 function statsOut(S,design){return {...S,...(S.surface?{surface:surfaceReportOut(S.surface)}:{}),catalogue:catalogueValues(S,design)};}
 
+// 2026-12-22 (user「タイトル画面から動かなくなったので確認」): what the zone window and the deck window show, sent beside the figures they are part of. The interface
+// thread worked the same tables out again when a window was opened: 6-27 s for the zones of a large ship.
+function interiorOut(ship,S,transfer){
+ if(typeof C.withFrozenStructures!=='function'||typeof C.zoneReport!=='function')return null;const out={zones:null,decks:null,plans:null};
+ C.withFrozenStructures(()=>{/* one division into decks for the whole table and every plan (1.4 s each on a large ship otherwise) */
+  try{out.zones=C.zoneReport(ship);}catch(e){out.zones=null;}
+  try{out.decks=C.deckReport(ship,S);if(out.decks){out.plans={};for(const d of out.decks.decks){const G=C.deckPlanGrid(ship,S,d.index);out.plans[d.index]=G;transfer.push(G.codes.buffer);}}}catch(e){out.decks=out.plans=null;}
+ });
+ return out;
+}
 const overlapSig = (info) => info ? Object.keys(info).filter(k => info[k] && info[k].overlap).sort().join(',') : '';
 
 // Caches travel to the editor with references to ship objects replaced by
@@ -497,6 +507,7 @@ async function handleUpdate(job) {
   lastStats = {S, profile, gen: shipGen};
   const msg = {type: 'stats', gen: job.gen, stats: statsOut(S,ship), armoredRecord: C.cleanArmoredRecord((ship._surfaceSource||ship)._armoredRecord)/* 2026-11-28 the closed-door armoured area, kept with the design by the editor (beside the figures, not in them) */, profile, provisional: !placementDraftStatus.ok, placementDraftStatus, statsMs};
   const transfer = [];
+  msg.interior = interiorOut(ship,S,transfer);
   if (overlapSig(S.info) !== lastOverlap) {
     const m = meshPartsRanged(ship, {coded: !!view.coded, info: lastInfo});
     msg.geos = {}; for (const k of Object.keys(m.g)) msg.geos[k] = geoOut(m.g[k], transfer);
