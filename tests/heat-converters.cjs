@@ -72,7 +72,8 @@ test('converter input follows the heat actually converted and is itself heat abo
  // 2026-12-10 #103 (fixture changed): with the built-in attitude control (8.9e18 W while turning for this 17,869 t box) the fixed loads ask
  // 1.05e19 W of its 5.1e18 W reactor, so nothing was left for the converter (its input 0). The box is given a 3 m reactor (1.7e19 W) and a
  // converter of 64 times the 0.6 m one's volume (3.6e19 W), lightly loaded again; what is tested is unchanged.
- const lit=boxShip(.6*Math.cbrt(64));lit.parts[0].d=3;
+ /* 2026-12-21 #170 (fixture changed; user「8 倍」): the hull weighs eight times as much, so its built-in attitude control (5e14 W a tonne) alone asked more than the old reactor gave: the reactor is 6 m (was 3), the converter 512 times the 0.6 m one's volume (was 64), the tank clear of the reactor */
+ const lit=boxShip(.6*Math.cbrt(512));lit.parts[0].d=6;lit.parts.find(p=>p.k==='fuel').c=[30,10,5];
  const S=C.computeStats(lit),e=S.heat.presets.reactor,K=C.HEAT.disPowerK.hdis,rated=S.dissipatorRatedPower;
  assert.ok(e.converterW>0&&e.converterW<rated*.99,'the input is below the rating when the converter is lightly loaded');
  assert.ok(Math.abs(e.converterW-K*e.out)<=K*K*e.out*1.5,'input = K × converted heat, within the one-pass error K² of the heat');near(S.dissipatorPower,e.converterW);

@@ -31,7 +31,8 @@ test('engine editor keeps physical machinery and drive controls while source cap
  for(const field of ['machineryDiameterM','machineryLengthM','machineryOffsetM','d','nozzleLength'])assert.match(html,new RegExp('data-engine-field="'+field+'"'));
  // 2026-11-17 (user report「機関は一種類しかないんだしこの選択欄は要らなくない？」): the drive profile select appears only when there
  // is a choice. A standard engine has none; a migrated engine may still move to the standard profile.
- assert.doesNotMatch(html,/data-engine-field="driveProfileId"/);
+ // 2026-12-21 #170 (expectation changed; user「ドレッドノートの機関効率は旧式で少し悪いと考える」→「7 割」): there is a choice now, the old-type drive (0.7 of the thrust), so the select appears.
+ assert.match(html,/data-engine-field="driveProfileId"/);assert.match(html,/<option value="old"/);assert.match(html,/<option value="standard" selected/);
  const legacy=run('(()=>{const p=selItem();const old=p.driveProfileId;p.driveProfileId="legacy-internal";const h=engineSpecControls(p);p.driveProfileId=old;return h;})()');
  assert.match(legacy,/data-engine-field="driveProfileId"/);assert.match(legacy,/<option value="standard"/);
  for(const field of ['ratedInputW','machineryGradeId','wattsPerNewton'])assert.doesNotMatch(html,new RegExp('data-engine-field="'+field+'"'));

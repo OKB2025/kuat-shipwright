@@ -65,10 +65,14 @@ test('#152 strategic map: far rounds in the wider reach take little from a near 
  assert.ok(alone>0);assert.ok(crowd[0]>=alone*.9,`the near round keeps at least 90 %: ${crowd[0]} of ${alone}`);
  assert.ok(crowd.slice(1).every(v=>v>0&&v<crowd[0]/50),'each far round is engaged, with far less: '+crowd.slice(1,3).join(', '));
 });
-test('#152 the point defence leads a dodging craft by its R24 bolt\'s flight, not the old 4.5 km/s',()=>{
- const t={pos:[0,12000,0],velocity:[0,0,0],p:{len:12,width:10,height:4},_trackT:10,_track:[{t:0,pos:[0,12000,0],vel:[300,0,0]},{t:9.9,pos:[0,12000,0],vel:[0,0,0]}]};
- const now=C.pointDefenseHitChance({pos:[0,0,0]},t,12000,C.MISSILE_FLIGHT.pdRange),slow=C.gunHitChance({pos:[0,0,0],p:{acc:C.GUN_ACCURACY.reference.acc,fireControl:true},aim:1},t,12000,C.MISSILE_FLIGHT.pdRange,1,3000,C.GUN_BOLT_MPS);
- assert.ok(now>slow,`a dodge 2.7 s before (seen by a 4.5 km/s bolt's time of flight) no longer counts at 12 km: ${now} > ${slow}`);
+// 2026-12-22 #169 (expectation changed; user「速度と同じ比率で縮める（推奨）」, then「さらに 1/10（推奨）」; physics review): the point defence's bolts fly at the battle's own scale in the
+// hit chance too, as they do in the trial: the R24 sheet's 180 km/s × 20/299.8 × 1/10 = 1.2 km/s. Was: the sheet's 180 km/s, so that a dodge 2.7 s before no longer counted at 12 km.
+test('#152 the point defence leads a dodging craft by its own bolt\'s flight at the battle\'s scale',()=>{
+ const at=(d,ago)=>({pos:[0,d,0],velocity:[0,0,0],p:{len:12,width:10,height:4},_trackT:10,_track:[{t:0,pos:[0,d,0],vel:[300,0,0]},{t:10-ago,pos:[0,d,0],vel:[0,0,0]}]});
+ const mount={pos:[0,0,0],p:{acc:C.GUN_ACCURACY.reference.acc,fireControl:true},aim:1},mps=180000*20/299.792458*.1,by=(t,d,v)=>C.gunHitChance(mount,t,d,C.MISSILE_FLIGHT.pdRange,1,3000,v);
+ const t=at(3000,1),now=C.pointDefenseHitChance({pos:[0,0,0]},t,3000,C.MISSILE_FLIGHT.pdRange);assert.ok(now>0);assert.ok(Math.abs(now/by(t,3000,mps)-1)<1e-6,`the bolt flies at ${mps} m/s: ${now} vs ${by(t,3000,mps)}`);
+ assert.ok(now<by(t,3000,180000),'a dodge 1 s before counts at 3 km (2.5 s of flight); the sheet\'s 180 km/s bolt would not see it');
+ const old=at(3000,5);assert.ok(C.pointDefenseHitChance({pos:[0,0,0]},old,3000,C.MISSILE_FLIGHT.pdRange)>now,'a dodge 5 s before is over');
 });
 
 // Fleet battle, the craft path (fleetCraftCasualties; physics review of #152, round 2): one craft 1.5 km off the mount and K craft 15 km off it,

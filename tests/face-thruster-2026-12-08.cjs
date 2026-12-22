@@ -59,7 +59,7 @@ test('laid into a structure it cuts nothing and clashes with nothing: the block 
  const S=C.computeStats(s);assert.equal(S.info[r.id]?.overlap,false,'the reactor is not flagged');assert.equal(S.thrusters.parts.find(q=>q.id===into.id).countedM3,0,'the one inside the hull gives nothing (not on the skin), and is not flagged either');assert.equal(S.info[into.id]?.overlap||false,false);
  near(C.partVolume(blk),60*40*20,1e-9,'the block is whole');near(S.power,S0.power,1e-12,'the reactor gives what it gave');
  assert.equal(S.armorMass,S0.armorMass,'a see-through box has no skin: no armour, and it hides none of the block\'s');
- near(S.mass-S0.mass,(6000+216)*C.PARTS.thruster.dens/(1-C.REPULSORLIFT.massShare),1e-6,'the boxes weigh as structure (0.4 t/m³, with the repulsorlift carried for them), the block keeps its own mass');
+ /* 2026-12-21 #170 (expectation changed; user「大重量の燃料タンクを支えられるレベルには艦内構造や設備なども重くして」→「8 倍」): structure and equipment weigh C.STRUCTURE_MASS_FACTOR (8) times their tabled density */near(S.mass-S0.mass,(6000+216)*C.PARTS.thruster.dens*C.STRUCTURE_MASS_FACTOR/(1-C.REPULSORLIFT.massShare),1e-6,'the boxes weigh as structure (0.4 t/m³, with the repulsorlift carried for them), the block keeps its own mass');
 });
 // 2026-12-10 #103 (expectation changed; user「基本的にデフォルトで重量分の制御は保持する。(旋回時に電力は必要) プラスアルファの旋回力を
 // 得るためにスラスタを追加する」): a ship without thrusters controls its own mass (support = mass, turnK 1, 5e14 W a tonne while

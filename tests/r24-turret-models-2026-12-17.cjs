@@ -32,7 +32,7 @@ test('the fixed base never turns: geometry and pose give it its own layer with a
 });
 
 test('R24 bolts: v = 180 (ion 144) km/s × (1 + √(L/20)), R = 5 v (ion 4 v), the sheet\'s values',()=>{
- for(const [no,k,L,kind,v,R] of SHEET){const g=C.FITS[k].gunRule;assert.ok(g,k);near(g.r24BarrelM,L,1e-9);near(g.boltMps/1000,v,2e-4);near(g.halfM/1000,R,2e-4);near(g.rangeM,g.halfM);assert.equal(g.holdM,0,no);
+ for(const [no,k,L,kind,v,R] of SHEET){const g=C.FITS[k].gunRule;assert.ok(g,k);near(g.r24BarrelM,L,1e-9);const k1=C.MGLT.ms/299.792458/10/* 2026-12-21 #169 (expectation changed; user「1 MGLT = 20 m/s」, 「速度と同じ比率で縮める」, then「さらに 1/10」): the sheet's speeds and ranges are nominal; a battle takes them down by the ratio of the speeds and by ten */;near(g.boltMps/1000,v*k1,2e-4);near(g.halfM/1000,R*k1,2e-4);near(g.rangeM,g.halfM);assert.equal(g.holdM,0,no);
   assert.equal(g.kind==='ion',kind==='ion',no);}
 });
 

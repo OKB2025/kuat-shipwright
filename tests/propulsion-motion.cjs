@@ -13,11 +13,18 @@ const {addReactantFeed}=require('./helpers/reactant-feed.cjs');
 const plain = value => JSON.parse(JSON.stringify(value));
 // 2026-12-09 #97 D (expectation changed): the calibration accelerations take THRUST_SCALE (the thrust is doubled and the deployed resistance with it; the reference speeds stay)
 // 2026-12-10 #102 (expectation changed; user「シールドを展開するともっと急激に速度が低下するように」, then「3 倍」): the deployed rate is MOTION_RESISTANCE.deployedK (3) times the one that kept the top speeds, so the reference speeds are a third.
-const dragSmallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,dragLargeMass=C.ENGINE_CONVERSION.referenceLargeMassKg,dragSmallRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*3999.1037971899486*C.G0*C.FLEET_RULES.accelScale/2000,dragLargeRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*2972.473437207956*C.G0*C.FLEET_RULES.accelScale/1000,dragExponent=Math.log(dragLargeRate/dragSmallRate)/Math.log(dragLargeMass/dragSmallMass),expectedDragRate=mass=>dragSmallRate*Math.pow(mass/dragSmallMass,dragExponent);
+// 2026-12-21 #169 (expectation changed; user「抵抗はシールド出力で決まるのでは？」「係数を掛けるのはやめて」「インペリアル級に合わせて」, then「1 MGLT = 20 m/s」): the TIE/ln–Venator
+// mass power law (× deployedK) is gone; a 1e25 J field (a profile that does not say its field keeps it whole) resists with k(m) anchored on the Imperial I-class, (helpers/shield-output-drag.cjs works it out from its parts).
+// Top speeds are a / (share k(m)) (L.topSpeed).
+const L=require('./helpers/shield-output-drag.cjs').shieldOutputDrag(C);
+const dragSmallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,dragLargeMass=C.ENGINE_CONVERSION.referenceLargeMassKg,dragExponent=-1,expectedDragRate=(mass,share=1)=>share*L.rate(mass);
+// 2026-12-21 #169 (expectation changed; user「シールドがある機体と同様の抵抗率。そもそも反応炉の10倍として…」): every design has a field of 10 s of its reactor's output, so this 1e18 W ship takes 1e19 J / 1e25 J of k(M), in action or out of it. 2026-12-22 (review; user「抵抗はシールド出力で決まるのでは？」): a design whose plant gives nothing has no field and meets the wake alone (wakeRate); was the whole k(M).
+const fieldShare=u=>u.p.grid?.P>0?10*u.p.grid.P/1e25:1;
+const wakeRate=(u,v)=>{const m=u.p.propulsion.massKg,s=Math.hypot(...v);return C.wakeLimitAccel(m)/(s+C.wakeHalfSpeed(m));};
 const driveWattsPerNewton=C.engineConversionCoefficient(1e6),fullThrustN=1e18/driveWattsPerNewton,fullAcceleration=fullThrustN/1e6,fullGameAcceleration=fullAcceleration*C.FLEET_RULES.accelScale;
 const near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.abs(b))*1e-10,`${a} != ${b}`);
 const nearVector=(a,b)=>b.forEach((v,i)=>near(a[i],v));
-function analyticMotion(u,v,a,dt){const k=expectedDragRate(u.p.propulsion.massKg),x=k*dt,e=Math.exp(-x),g=-Math.expm1(-x)/k,h=x<1e-3?dt*dt*(.5-x/6+x*x/24-x*x*x/120):(dt-g)/k;return {v:v.map((n,i)=>n*e+a[i]*g),dp:v.map((n,i)=>n*g+a[i]*h),gain:g};}
+function analyticMotion(u,v,a,dt){const k=u.p.grid?.P===0?wakeRate(u,v):expectedDragRate(u.p.propulsion.massKg,fieldShare(u)),x=k*dt,e=Math.exp(-x),g=-Math.expm1(-x)/k,h=x<1e-3?dt*dt*(.5-x/6+x*x/24-x*x*x/120):(dt-g)/k;return {v:v.map((n,i)=>n*e+a[i]*g),dp:v.map((n,i)=>n*g+a[i]*h),gain:g};}
 function profile() {
   const engine = {id: 2, machineryId: 2, ratedInputW: 1e18,
     wattsPerNewton: driveWattsPerNewton, ratedThrustN: fullThrustN, driveProfileId: 'standard',
@@ -133,8 +140,8 @@ test('zero aircraft throttle follows the live nose without added speed while pai
     exponent=Math.log((maximumRate/largeRate-1)/(maximumRate/smallRate-1))/Math.log(dragLargeMass/dragSmallMass),
     pivot=dragSmallMass/Math.pow(maximumRate/smallRate-1,1/exponent),alignment=maximumRate/(1+Math.pow(mass/pivot,exponent)),
     initial=[40,2,3],speed=Math.hypot(...initial),side=Math.hypot(initial[1],initial[2]),theta0=Math.atan2(side,initial[0]),
-    expectedAt=t=>{const theta=theta0*Math.exp(-alignment*t),magnitude=speed*Math.exp(-expectedDragRate(mass)*t);return [magnitude*Math.cos(theta),magnitude*Math.sin(theta)*initial[1]/side,magnitude*Math.sin(theta)*initial[2]/side];};
-  nearVector(s.vel,expectedAt(.25));near(Math.hypot(...s.vel),speed*Math.exp(-expectedDragRate(mass)*.25));
+    expectedAt=t=>{const theta=theta0*Math.exp(-alignment*t),magnitude=speed*Math.exp(-expectedDragRate(mass,1e-6)*t);return [magnitude*Math.cos(theta),magnitude*Math.sin(theta)*initial[1]/side,magnitude*Math.sin(theta)*initial[2]/side];};
+  nearVector(s.vel,expectedAt(.25));near(Math.hypot(...s.vel),speed*Math.exp(-expectedDragRate(mass,1e-6)*.25));
   // Independently integrate the continuously curving coast, including its
   // displacement, rather than projecting the whole frame onto its final nose.
   const N=2048,h=.25/N,position=[0,0,0];for(let n=0;n<=N;n++){const v=expectedAt(n*h),weight=n===0||n===N?1:n%2?4:2;for(let i=0;i<3;i++)position[i]+=v[i]*weight*h/3;}nearVector(s.pos,position);

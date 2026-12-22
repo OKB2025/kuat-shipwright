@@ -8,12 +8,18 @@ C.HEAT.qAllowJPerKg=1e25;
 const fixtureEngine={valid:true,effectiveMachineryVolumeM3:2*Math.PI,machineryLengthM:2,machineryRadiusM:1,machineryShape:'cylinder',driveProfileId:'standard'};
 // 2026-12-09 #97 D (expectation changed): the calibration accelerations take THRUST_SCALE (the thrust is doubled and the deployed resistance with it; the reference speeds stay)
 // 2026-12-10 #102 (expectation changed; user「シールドを展開するともっと急激に速度が低下するように」, then「3 倍」): the deployed rate is MOTION_RESISTANCE.deployedK (3) times the one that kept the top speeds, so the reference speeds are a third.
-const smallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,largeMass=C.ENGINE_CONVERSION.referenceLargeMassKg,smallRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*3999.1037971899486*C.G0*C.FLEET_RULES.accelScale/2000,largeRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*2972.473437207956*C.G0*C.FLEET_RULES.accelScale/1000,dragExponent=Math.log(largeRate/smallRate)/Math.log(largeMass/smallMass),rate=mass=>smallRate*Math.pow(mass/smallMass,dragExponent),thrustN=(P,M=1e6)=>C.engineOperatingPoint(fixtureEngine,P).usefulPropulsionW/((1-C.PROPULSION.wasteFraction)*C.engineConversionCoefficient(M)),gameA=(P,M=1e6)=>thrustN(P,M)/M*C.FLEET_RULES.accelScale,steadyInput=(v,M=1e6)=>{const want=v*rate(M)*M*(1-C.PROPULSION.wasteFraction)*C.engineConversionCoefficient(M)/C.FLEET_RULES.accelScale;let lo=0,hi=1e24;for(let i=0;i<200;i++){const mid=(lo+hi)/2;if(C.engineOperatingPoint(fixtureEngine,mid).usefulPropulsionW<want)lo=mid;else hi=mid;}return hi;};
+// 2026-12-21 #169 (expectation changed; user「抵抗はシールド出力で決まるのでは？」「係数を掛けるのはやめて」「インペリアル級に合わせて」, then「1 MGLT = 20 m/s」): the TIE/ln–Venator
+// mass power law (× deployedK) is gone; a 1e25 J field (a profile that does not say its field keeps it whole) resists with k(m) anchored on the Imperial I-class, (helpers/shield-output-drag.cjs works it out from its parts).
+// Top speeds are a / (share k(m)) (L.topSpeed).
+const L=require('./helpers/shield-output-drag.cjs').shieldOutputDrag(C);
+const smallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,largeMass=C.ENGINE_CONVERSION.referenceLargeMassKg,dragExponent=-1,rate=mass=>L.rate(mass),thrustN=(P,M=1e6)=>C.engineOperatingPoint(fixtureEngine,P).usefulPropulsionW/((1-C.PROPULSION.wasteFraction)*C.engineConversionCoefficient(M)),gameA=(P,M=1e6)=>thrustN(P,M)/M*C.FLEET_RULES.accelScale;
 // 2026-11-16 PR #112 (curve-B engine waste): the fixture engine below (2*pi m3 cylinder, normal input 2.14e18 W) wastes
 // C.engineWasteFraction(load) of what it receives instead of the retired flat 5%, so thrust, heat and the main-engine output ratio
-// (thrust / rated thrust) are no longer linear in input. thrustN/gameA/steadyInput use C.engineOperatingPoint's useful power through
+// (thrust / rated thrust) are no longer linear in input. thrustN/gameA use C.engineOperatingPoint's useful power through
 // the mass-bound shaft coefficient (1-PROPULSION.wasteFraction) x engineConversionCoefficient (W/k at 95%); heatW is its waste heat,
 // and outputShare(P,rating) the thrust share that the plume and trialMainOutput report.
+// 2026-12-21 #169 (expectation changed; user「シールドがある機体と同様の抵抗率。そもそも反応炉の10倍として…」): a design's field is 10 s of its reactor's output, so this 1e18 W ship takes 1e19 J / 1e25 J of k(M) while it has power: drag(m,P), P the healthy reactor's output. 2026-12-22: without power it keeps this same share.
+const drag=(mass,P=1e18)=>10*P/1e25*rate(mass);
 const heatW=P=>C.engineOperatingPoint(fixtureEngine,P).wasteHeatW,outputShare=(P,rating=1e18)=>thrustN(P)/thrustN(rating);
 const engineHeatJ=u=>(u.ht?.e?.engine||0)+(u.ht?.engineE||[]).reduce((n,J)=>n+Math.max(0,J||0),0);
 const accountedHeatJ=u=>(u.ht?.operatingHeatJ||0)+Object.values(u.ht?.e||{}).reduce((n,J)=>n+Math.max(0,J||0),0)+['engineE','reactorE','feedE','esw'].reduce((n,key)=>n+(u.ht?.[key]||[]).reduce((a,J)=>a+Math.max(0,J||0),0),0);
@@ -56,15 +62,16 @@ function setup({rating=1e18,supply=rating,massKg=1e6,referenceMassKg=massKg,maxS
 }
 
 test('quarter throttle requests quarter engine input independently of current speed',()=>{
- for(const speed of [0,500]){const u=setup({tele:2,velocity:[speed,0,0]});run('trialStep(.1)');near(u.propulsion.actualInputW,2.5e17,'quarter power');near(u.propulsion.actualThrustN,thrustN(2.5e17),'quarter thrust');near(run('trialMainOutput()'),outputShare(2.5e17),'quarter plume');/* PR #112 curve-B: were 2.5e17/k and .25 */const equilibrium=gameA(2.5e17)/rate(1e6);near(run('trial.V[0]'),equilibrium+(speed-equilibrium)*Math.exp(-rate(1e6)*.1),'quarter output and fixed resistance');assert.equal(run('trial.V[0]')>speed,speed<equilibrium,'the same funded output accelerates below its equilibrium and slows above it');}
+ for(const speed of [0,500]){const u=setup({tele:2,velocity:[speed,0,0]});run('trialStep(.1)');near(u.propulsion.actualInputW,2.5e17,'quarter power');near(u.propulsion.actualThrustN,thrustN(2.5e17),'quarter thrust');near(run('trialMainOutput()'),outputShare(2.5e17),'quarter plume');/* PR #112 curve-B: were 2.5e17/k and .25 */const equilibrium=gameA(2.5e17)/drag(1e6);near(run('trial.V[0]'),equilibrium+(speed-equilibrium)*Math.exp(-drag(1e6)*.1),'quarter output and fixed resistance');assert.equal(run('trial.V[0]')>speed,speed<equilibrium,'the same funded output accelerates below its equilibrium and slows above it');}
 });
 
 test('full throttle keeps requesting real power at the old nominal maximum speed',()=>{
  const u=setup({velocity:[1000,0,0]});run('trialStep(.1)');near(u.propulsion.actualInputW,1e18);near(u.propulsion.actualThrustN,thrustN(1e18));near(run('trialMainOutput()'),1);/* PR #112 curve-B: was 1e18/k */near(engineHeatJ(u),u.propulsion.wasteHeatW*.1,'maintaining engine output accrues its source-attributed heat');
 });
 
-for(const nominal of[1000,2000])test(`a controlled ${nominal} m/s equilibrium falls toward quarter speed at quarter paid output`,()=>{
- const rating=steadyInput(nominal),u=setup({rating,maxSpeed:nominal,velocity:[nominal,0,0]}),calibration=JSON.stringify(u.p.motionResistance),k=rate(1e6);
+// 2026-12-21 #169 (fixture changed): the drag follows the reactor, so the equilibrium is no longer set by choosing the input; it is what each of the two reactors gives.
+for(const rating of[1e18,4e18])test(`the equilibrium of a ${rating} W ship falls toward quarter speed at quarter paid output`,()=>{
+ const k=drag(1e6,rating),nominal=gameA(rating)/k,u=setup({rating,maxSpeed:nominal,velocity:[nominal,0,0]}),calibration=JSON.stringify(u.p.motionResistance);
  run('trialStep(.5)');near(run('trial.V[0]'),nominal,'full output and drag balance without a velocity clamp');near(u.propulsion.actualInputW,rating);near(engineHeatJ(u),heatW(rating)*.5,'full output heat');
  /* PR #112 curve-B: quarter input gives the thrust share q (not .25), so the quarter equilibrium is nominal*q; heat is heatW(input) */
  const q=outputShare(rating*.25,rating);assert.ok(q>.25,'a lighter load converts more of its input');
@@ -74,16 +81,16 @@ for(const nominal of[1000,2000])test(`a controlled ${nominal} m/s equilibrium fa
 });
 
 test('actual power shortage lowers the force-balance speed even with a full throttle command',()=>{
- const nominal=2000,rating=steadyInput(nominal),u=setup({rating,supply:rating*.5,maxSpeed:nominal,velocity:[nominal,0,0]}),calibration=JSON.stringify(u.p.motionResistance);
- run('trialStep(80)');const h=outputShare(rating*.5,rating);/* PR #112 curve-B: half input gives the thrust share h (was .5) and heatW(input) heat */near(run('trial.V[0]'),nominal*h+nominal*(1-h)*Math.exp(-rate(1e6)*80),'half-funded terminal motion');near(u.propulsion.actualInputW,rating*.5);near(u.propulsion.actualThrustN,thrustN(rating*.5));near(run('trialMainOutput()'),h);near(engineHeatJ(u),heatW(rating*.5)*80,'half-funded source heat');assert.equal(JSON.stringify(u.p.motionResistance),calibration);
+ const rating=2e18,k=drag(1e6,rating),nominal=gameA(rating)/k,settle=10/k,u=setup({rating,supply:rating*.5,maxSpeed:nominal,velocity:[nominal,0,0]}),calibration=JSON.stringify(u.p.motionResistance);
+ run(`trialStep(${settle})`);const h=outputShare(rating*.5,rating);/* PR #112 curve-B: half input gives the thrust share h (was .5) and heatW(input) heat */near(run('trial.V[0]'),nominal*h+nominal*(1-h)*Math.exp(-k*settle),'half-funded terminal motion');near(u.propulsion.actualInputW,rating*.5);near(u.propulsion.actualThrustN,thrustN(rating*.5));near(run('trialMainOutput()'),h);near(engineHeatJ(u),heatW(rating*.5)*settle,'half-funded source heat');assert.equal(JSON.stringify(u.p.motionResistance),calibration);
 });
 
 test('a vessel above its nominal full-output equilibrium slows naturally instead of snapping to a ceiling',()=>{
- const nominal=2000,rating=steadyInput(nominal),u=setup({rating,maxSpeed:nominal,velocity:[2400,0,0]});run('trialStep(1)');near(run('trial.V[0]'),nominal+400*Math.exp(-rate(1e6)),'overspeed decay');assert.ok(run('trial.V[0]')>nominal);near(u.propulsion.actualInputW,rating);near(run('trialMainOutput()'),1);
+ const rating=2e18,nominal=gameA(rating)/drag(1e6,rating),u=setup({rating,maxSpeed:nominal,velocity:[nominal+400,0,0]});run('trialStep(1)');near(run('trial.V[0]'),nominal+400*Math.exp(-drag(1e6,rating)),'overspeed decay');assert.ok(run('trial.V[0]')>nominal);near(u.propulsion.actualInputW,rating);near(run('trialMainOutput()'),1);
 });
 
 test('idle does not command a powered brake or a main-engine plume',()=>{
- const u=setup({tele:1,velocity:[100,20,-5]});run('trialStep(.1)');near(u.propulsion.actualInputW,0);near(u.propulsion.actualThrustN,0);near(run('trialMainOutput()'),0);near(run('trial.thrust'),0);assert.ok(run('trial.V[0]')<100&&run('trial.V[0]')>0,'the small mass has only its passive resistance, not full reverse thrust');assert.ok(run('trial.P[0]')>10000);
+ const u=setup({tele:1,velocity:[100,20,-5]});run('trialStep(.1)');near(u.propulsion.actualInputW,0);near(u.propulsion.actualThrustN,0);near(run('trialMainOutput()'),0);near(run('trial.thrust'),0);assert.ok(run('tv.len(trial.V)')<Math.hypot(100,20,-5)&&run('trial.V[0]')>0/* 2026-12-21 #169 (expectation changed): the speed is read whole; with the field's small drag the turn of the way toward the nose adds more to V[0] than the drag takes */,'the small mass has only its passive resistance, not full reverse thrust');assert.ok(run('trial.P[0]')>10000);
 });
 
 // 2026-11-19 expectation changed with the user decision「他の艦に合わせる」(asked: the ship being flown kept its mass resistance
@@ -117,7 +124,7 @@ test('power mode commands cannot override the fixed systems, weapons, navigation
 test('thermal blackout suppresses engine output and steering; the lift holds for GRAVITY.liftHold, then the hull falls freely',()=>{
  const u=setup({massKg:1e11,velocity:[100,10,0],thermal:false});run('trial.stickX=1;trialStep(.5)');near(u.propulsion.actualInputW,0);near(run('trialMainOutput()'),0);assert.deepEqual(plain(run('trial.w')),[0,0,0]);
  assert.equal(C.GRAVITY.liftHold,300);assert.equal(u.lift,1,'the lift is held through the cut-out');near(u.liftHold,.5,'time in the cut-out');assert.equal(C.liftPowerless(u),false);
- {const e=Math.exp(-rate(1e11)*.5),want=[100*e,10*e,0];for(let i=0;i<3;i++)near(run(`trial.V[${i}]`),want[i],'2026-11-20: held by its lift, a blacked-out hull drifts on and slows with the mass resistance');}
+ {/* 2026-12-22 #169 (expectation changed; user「シールドがある機体と同様の抵抗率。そもそも反応炉の10倍としてシールド有り無しに関わらず掛ける」): without power the ship keeps the resistance of its own design's field, drag(m); was the whole k(m), rate(m) */const e=Math.exp(-drag(1e11)*.5),want=[100*e,10*e,0];for(let i=0;i<3;i++)near(run(`trial.V[${i}]`),want[i],'2026-11-20: held by its lift, a blacked-out hull drifts on and slows with the mass resistance');}
  u.liftHold=C.GRAVITY.liftHold;const v0=plain(run('trial.V')),p0=plain(run('trial.P'));run('trial.stickX=1;trialStep(.5)');assert.equal(C.liftPowerless(u),true);assert.ok(u.lift<1,'the hold has run out: the lift fades');near(u.propulsion.actualInputW,0);near(run('trialMainOutput()'),0);assert.deepEqual(plain(run('trial.w')),[0,0,0]);
  {const want=freeFall(v0,p0,.5);for(let i=0;i<3;i++)near(run(`trial.V[${i}]`),want[i],'2026-11-19: a blacked-out hull falls freely (it kept its mass resistance before the decision above)');}
 });
@@ -162,14 +169,14 @@ test('direct output drives actual automatically wired hardware and retains its f
 test('zero-throttle flight follows the actual three-dimensional nose with mass-dependent inertia and no invented thrust',()=>{
  const maximumRate=8,smallRate=Math.LN2/.3,largeRate=Math.LN2/90,smallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,largeMass=C.ENGINE_CONVERSION.referenceLargeMassKg,exponent=Math.log((maximumRate/largeRate-1)/(maximumRate/smallRate-1))/Math.log(largeMass/smallMass),pivot=smallMass/Math.pow(maximumRate/smallRate-1,1/exponent),duration=.4,angles=[];
  for(const massKg of[1e4,1e11]){
-  const u=setup({massKg,tele:1,velocity:[100,0,0]}),drag=rate(massKg),alignment=maximumRate/(1+Math.pow(massKg/pivot,exponent)),theta=t=>Math.PI/2*Math.exp(-alignment*t),velocity=t=>[Math.sin(theta(t)),Math.cos(theta(t)),0].map(x=>x*100*Math.exp(-drag*t));
+  const u=setup({massKg,tele:1,velocity:[100,0,0]}),dragK=drag(massKg),alignment=maximumRate/(1+Math.pow(massKg/pivot,exponent)),theta=t=>Math.PI/2*Math.exp(-alignment*t),velocity=t=>[Math.sin(theta(t)),Math.cos(theta(t)),0].map(x=>x*100*Math.exp(-dragK*t));
   // The ship points upward while its stale fleet yaw still points along X.
   // The actual trial frame, rather than the camera or old yaw, owns the nose.
   run('trial.R=[0,1,0,0,0,1,1,0,0];trialStep(.4)');
   const expected=velocity(duration);for(let i=0;i<3;i++)near(run(`trial.V[${i}]`),expected[i],'zero-throttle nose direction');
   const steps=2048,h=duration/steps,displacement=[0,0,0];for(let j=0;j<=steps;j++){const weight=j===0||j===steps?1:j%2?4:2,v=velocity(j*h);for(let i=0;i<3;i++)displacement[i]+=weight*v[i]*h/3;}
   for(let i=0;i<3;i++)near(run(`trial.P[${i}]`),[10000,10000,0][i]+displacement[i],'curved path follows the changing velocity');
-  near(run('tv.len(trial.V)'),100*Math.exp(-drag*duration),'alignment preserves speed apart from existing resistance');near(u.propulsion.actualInputW,0);near(run('trialMainOutput()'),0);angles.push(Math.atan2(expected[0],expected[1]));
+  near(run('tv.len(trial.V)'),100*Math.exp(-dragK*duration),'alignment preserves speed apart from existing resistance');near(u.propulsion.actualInputW,0);near(run('trialMainOutput()'),0);angles.push(Math.atan2(expected[0],expected[1]));
  }
  assert.ok(angles[0]<angles[1],'small vessels align faster while large vessels retain more of their old direction');
 });

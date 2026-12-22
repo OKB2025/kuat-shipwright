@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-20",
+ "built": "2026-12-22",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
@@ -16,7 +16,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "83fbb4fa1f56449ae3a21c0fd80978f4afb9ff4e4400ce89c13a4b439fd5ed2c"
+    "sha256": "7efe90faf6d21d3d5a3bacac477b36dbf30029dcb78383642a96ffe359ae2780"
    }
   },
   "a_wing_remodel": {
@@ -33,7 +33,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "2f544d2f581e5990f68948d5439421f11d097160db4648eb4984d82caa48176d"
+    "sha256": "e85afbfa6490ea23c6a314de39af023a0d6687c284c928a70453d8927c7a5a61"
    }
   },
   "arc_170": {
@@ -50,7 +50,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "6355867fd9a39d498b2362876c7aefc3aa8173db44ffcf890a1a8f03b9d04264"
+    "sha256": "b6e329ae84c3a7f1c07d46dc2ebd519538251f45646c3723e4aa12852cf50a7c"
    }
   },
   "btl_a4": {
@@ -67,7 +67,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "f3850b025a9506b3b088b2e58a2df5e447673fb661123cad9c8d0a103e46eae2"
+    "sha256": "94e62599604085dba2ff84163ca118caa7bf8f5879234b9bab8bfcac2e03d74a"
    }
   },
   "btl_b": {
@@ -84,7 +84,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "0a108511df1d0f304f89ae9c752de691183bfd93541fb9288032a52742b430b0"
+    "sha256": "33936b4856b5a29721f0727f7fb7fde3d52a8d336627ead1e0a4c0369e989841"
    }
   },
   "clone_z_95_remodel": {
@@ -101,24 +101,49 @@
     "craft": true
    },
    "craft": {
-    "sha256": "19ae96821150080f6286c6344ba2faa4ed45bac6dc047d5eaeda3e40364ac1d9"
+    "sha256": "1f02ea73ffaeda492469d02e107da63cb4e195a1996a7a717f32f2327dac82d4"
    }
   },
   "dreadnaught": {
    "combat": {
-    "sha256": "e5c649ef000abf132a6b9e49678ea34e05fad3bb9c33e02be08b000d1e2f0bea"
+    "sha256": "84ef1666e31612ca66caacc707f5b858cc2a9937f85000628630e61f770527cb"
    },
    "design": {
-    "sha256": "9e61af3486c5be5126fd14a5d89dec10f023c2f269939baa9341a6c8c7b31c85",
-    "jsonSha256": "03b30f1fe823b905c80525a4eda7667026df8e97961e9e10988e63a0c7da41d3",
-    "blueprintSha256": "483960ff50210f5d7f51f2cdb8b24e5dedaaf95852964017c3ebc2f695d15b20"
+    "sha256": "bdab0319aa22d835a9a32edb5df78f65a622ebf121e72a8df9cacf714b9dffd8",
+    "jsonSha256": "0c070fd756c8a27a09f20fe5f30a05745ca858b1971e3889a47ff6c8e7ad8632",
+    "blueprintSha256": "62c4472be9dfa1946119c25b85d72c66825452e2ce080ea82707ffd1d60dff2d"
    },
    "listing": {
-    "name": "Dreadnought-class",
+    "name": "Dreadnought-class Heavy Cruiser (TIE/ln)",
     "faction": "empire",
     "len": 600,
     "cls": "スター・フリゲート",
     "craft": false
+   },
+   "prepared": {
+    "sha256": "4c63da62471c938d0e5e59617622d2156ce95fa19477909aa7545150104ff251",
+    "jsonSha256": "a35717e95ba7f07645e721520f03cf267788119f0bb3de311c13c138d4863f66"
+   }
+  },
+  "dreadnaught_vwing": {
+   "combat": {
+    "sha256": "051d2c65b1df751ac50abdc20291aaa8a218aae714bad00350c31fa08005dd87"
+   },
+   "design": {
+    "sha256": "e1a02ff81e999d3465331288dbe28fcca232781e1d0ba1e44882b5dd91170c72",
+    "jsonSha256": "7ddd2c6ebd54934eed51ac9a2f70e61821510ae5a3b2a28b1b4cdfae93666e54",
+    "blueprintSha256": "92f8e6a1674e2c12515926de9735edecb2085ea36e72a1d4f94cf7f5064547ab"
+   },
+   "listing": {
+    "name": "Dreadnought-class Heavy Cruiser (V-wing)",
+    "faction": "republic",
+    "len": 600,
+    "cls": "スター・フリゲート",
+    "craft": false
+   },
+   "prepared": {
+    "sha256": "e1cdff786d22789ec872a0af0602389ddf9d5b1b18bbb52ee05f6259bdaabb7e",
+    "jsonSha256": "a16805f62ef62c77e75a3bb3853bf11c2a8f9919474f2c71fde6166355463788"
    }
   },
   "droid_tri_fighter": {
@@ -135,7 +160,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "338b09c0ee9f1032ca96ed486911bf4b05746e851b58b062d444ca39819ed30e"
+    "sha256": "79d4a9b5de9cf974a0cfb38ef6ba995f16897677fb3e118e6d7178fd7f680f08"
    }
   },
   "hyena_bomber_remodel": {
@@ -152,7 +177,112 @@
     "craft": true
    },
    "craft": {
-    "sha256": "35756cb8dd81494dbb57dfd193b92be2bd3b77e344eba884e5799f268c1d89b0"
+    "sha256": "a62a05ac3096befec1937e5dc359d74b86d15c7aedb6bfb4d8fd292a97594dd2"
+   }
+  },
+  "imperial": {
+   "combat": {
+    "sha256": "c613d847cf8c2a7e8d72324d5e3ccd0737e8fb094ab1196cff7f8217ebe9be5f"
+   },
+   "design": {
+    "sha256": "256dd66447e21756b7a18f90d9c82a6927113d0a9a20d11c600ab703d12dd859",
+    "jsonSha256": "eae530b5e696ad99c09e19a00d61913f01449d1d4acf0416b90ffee895668235",
+    "blueprintSha256": "b2a965ac62cd811b19c5d221a19d8c7cce084e9a0946468cdf543277f113eaaf"
+   },
+   "prepared": {
+    "sha256": "49dbecc0f8980462d7f7d171313377006d3f4e5dd1b9b66a2176716bd7275dcf",
+    "jsonSha256": "141ec58a7a4c777e42f690eb35977566a0c55cb35b2a0ecfc2d6f9c139b60b0f"
+   },
+   "listing": {
+    "name": "Imperial I-class Star Destroyer",
+    "faction": "empire",
+    "len": 1600,
+    "cls": "スター・デストロイヤー",
+    "craft": false
+   }
+  },
+  "imperial2": {
+   "combat": {
+    "sha256": "42afd33c4970fa9ccb33b144473f0e4e8208092c986a1eff1e62606ca2124dd7"
+   },
+   "design": {
+    "sha256": "c5365cc683d86584304054f3f8d2cbdd38ea5d35555624f8e0627ec815aefea2",
+    "jsonSha256": "c9d0424bf32fb17edbe1a79d06de814f18c4c76517c06566465d2db4dc8a5fe4",
+    "blueprintSha256": "177871c36e16861194d7dcc910e580c7a8db5cd9e8b9be846dfc82f45ab22193"
+   },
+   "prepared": {
+    "sha256": "cc29feb036e78ff2f90e931f821fd26dc4855e826a5a217782992cff53321860",
+    "jsonSha256": "b12d7b145021ca8dd58679d214a37bbace3e87913ea4b6e3da36e801743261a2"
+   },
+   "listing": {
+    "name": "Imperial II-class Star Destroyer",
+    "faction": "empire",
+    "len": 1600,
+    "cls": "スター・デストロイヤー",
+    "craft": false
+   }
+  },
+  "lucrehulk": {
+   "combat": {
+    "sha256": "8992e8c54903f5f04a24cccea7ea87a8f2115af10b98df9bbd13bfd9911912c5"
+   },
+   "design": {
+    "sha256": "fdc55ad0270b87ed0af91423b47d86432d6e397cfdb2413bca0d514f0a3a35b3",
+    "jsonSha256": "ec794d139e5bdf5bb3b3739da1413355832a066ab1129b73dc0033666366b041",
+    "blueprintSha256": "1cb085bf321937e8676ea7ba70480f313c71b50a626b075b109fa078a9d74270"
+   },
+   "listing": {
+    "name": "Lucrehulk-class Droid Control Ship",
+    "faction": "cis",
+    "len": 3170,
+    "cls": "スター・フリゲート",
+    "craft": false
+   },
+   "prepared": {
+    "sha256": "dfc0d5b616b4280e2264d6a9f6c4e14e80b17648fc0974d4f0b684eb2bf0f8de",
+    "jsonSha256": "0a91cedb188f2b8a4ad4575f1df336a908a8812585d340288eec52f40ef8231b"
+   }
+  },
+  "munificent": {
+   "combat": {
+    "sha256": "6d47cd18f22d95e3bda2ec1875380ce9a9f9244c7d439223f94b1a629621db76"
+   },
+   "design": {
+    "sha256": "39b73a3e69ebe6640959b2803c302f031a2d4207652e18c8a3ea34269d8018b5",
+    "jsonSha256": "69c697c3a794713e8edb530283129abdb9f487aa830f5b76c698ff772a5b6707",
+    "blueprintSha256": "33034a62ffcd69df750f110d17c318fd89453a1d5e238124a444abd5a42a2e9f"
+   },
+   "listing": {
+    "name": "Munificent-class Star Frigate",
+    "faction": "cis",
+    "len": 825,
+    "cls": "スター・デストロイヤー",
+    "craft": false
+   },
+   "prepared": {
+    "sha256": "d09415d77dcf6a97f3a90658397cbfcec0e4ce34da8da5df6199c1ed2d869765",
+    "jsonSha256": "44f57f60cc28801a4327c455ba318dac6dff31b92ed1d44e8f6617c29fd1f85d"
+   }
+  },
+  "recusant": {
+   "combat": {
+    "sha256": "d7f8f1eddc96de3bbed51e879d36efdde213ebd61f1320d81a8cd000325c74ec"
+   },
+   "design": {
+    "sha256": "7707fb1224bd2a6c18d8fe331a08525f7f07f30fee1ea50258b3d602db10c1b8",
+    "jsonSha256": "fb7de7be954698d8fb496bb5e48e0292a866c1b9da98c73a6580a1a14ee98dcf",
+    "blueprintSha256": "bcec0764d41718df0620bf2d9f6de545d8055e5e3db9dafdf1111470b7b4ed03"
+   },
+   "listing": {
+    "name": "Recusant-class Light Destroyer",
+    "faction": "cis",
+    "len": 1187,
+    "cls": "スター・デストロイヤー",
+    "craft": false
+   },
+   "prepared": {
+    "sha256": "39fdb90002f5cde05290f1a72c57c4991e4435fe4e7ae5a79427b9164b4b6281",
+    "jsonSha256": "b7242d1fd271d2b39c35d5fc5ec87db8ed693c42b9dc7aa19a1091f9aed120af"
    }
   },
   "tie_avenger_prototype": {
@@ -169,7 +299,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "8a9740762244480a66240039382632ff500049c036561bc86ac500822be0bc6b"
+    "sha256": "404116c3b77de206829fc3f01f7f1dba3dc898244fc732f609aade7a0c7adb5d"
    }
   },
   "tie_d": {
@@ -186,7 +316,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "2149944368d87005abd45ce6b58bda978a099fce4735836e09d08e8d570d0972"
+    "sha256": "ad7d476a68d9f8fc1c5ba5300018d02870c6a9d15f924fca8b58bbdab6d0babd"
    }
   },
   "tie_in_remodel": {
@@ -203,7 +333,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "70f29cfe472b7b0b973b10b73b5d347e27d0487077bd6822e2a5b5a6049c3658"
+    "sha256": "92bac9971186ab19c95517c9cc7f77563f89c2cf16eb0053295d3e441ee4915f"
    }
   },
   "tie_ln_remodel": {
@@ -220,7 +350,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "3cbf4b9f5e3077653714657900f4a5ac812df72fa1284eb32e214cc4cb62f1bb"
+    "sha256": "3f4a9ea75269c0ef7b771b84e0206e954581232f3419f47951927408d7391af8"
    }
   },
   "tie_sa": {
@@ -237,7 +367,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "bf4fde805b01d86cd195fa796c46bd71dd42a91b6e5cf5bea8d45082370df6b3"
+    "sha256": "5ea57bd325f95901e1c8447bad43e83e8b02dfd3cb21bcbd5cc4658e67d99f70"
    }
   },
   "u_wing": {
@@ -254,7 +384,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "a0bdab780ac7b803ec5bd0ad9e6579a862414d0418d8dba27bd46a372ecfe889"
+    "sha256": "67efcb1bac8fcce24a3c212e2f171c01189fb3660de9720eb9b32ce1a23a8a32"
    }
   },
   "v_19_torrent_remodel": {
@@ -271,7 +401,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "aee8bb1a73375c376dc1ce8f3f0412433a6e91e6b9d6ef6da43cb3e3476143fb"
+    "sha256": "6b121efd7bedd3cfc0827dd75b5320facef242c2cc906bbfc4584509cd0b0103"
    }
   },
   "v_wing_remodel": {
@@ -288,7 +418,28 @@
     "craft": true
    },
    "craft": {
-    "sha256": "708c3f3221b00d03079d9d58b4dd62255fd8366a5e9c848a1b10e8d761749c81"
+    "sha256": "f49b8c81dd99e6d22c16f51a80964b033dd25651722ae20d6a47ff2f5e7236f2"
+   }
+  },
+  "venator": {
+   "combat": {
+    "sha256": "41d1f9c9d3148751b2c7c229ac91f7ced75eca99eb05cd4c007685304332c247"
+   },
+   "design": {
+    "sha256": "ecd56d6a09b9a36654ff4fd71699f0730908c0a21394d4e38aeef265db527151",
+    "jsonSha256": "fdf674c69d7c21d030fc2a10c9810386f1cc48fcc26b8d6a6ca01279e88bcb5a",
+    "blueprintSha256": "e2e509c657a72b104c44f1f7aff7131b02ff884ebceec890f08586710755cd76"
+   },
+   "prepared": {
+    "sha256": "40c0db6294f886ae5f7c9cb23c096434e5c771cea0cff8ffef427edca1ad9575",
+    "jsonSha256": "4209f1f1c8a62403183e310c0126ba11c1f9a9347f12dd088da01c48b04cf827"
+   },
+   "listing": {
+    "name": "Venator-class Star Destroyer",
+    "faction": "republic",
+    "len": 1138.3,
+    "cls": "軽スター・デストロイヤー",
+    "craft": false
    }
   },
   "vulture_droid_remodel": {
@@ -305,7 +456,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "2f873bcac9f8375a90b18a80aa3403cbe477c38f0560aa8f8b809158b8191c04"
+    "sha256": "1843a38f30991689eaf2c9e14c531bc4254a8285ebac53acb7da55f7e03a9efd"
    }
   },
   "x_wing_remodel": {
@@ -322,7 +473,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "381628097d083851d272f2d6bbb89e084e3ee83a062091fa9ca8427a6eceb1ac"
+    "sha256": "37502170a14cfba5a7c18e0de437a01f4cd0c7e6986fb0041e32e9e3f5f29c61"
    }
   }
  }

@@ -26,8 +26,8 @@ section('function trialShotGeometry(','// Missiles leave');section('function tri
 const near=(a,b,eps=1e-8)=>assert.ok(Math.abs(a-b)<eps,`${a} != ${b}`);
 
 test('a capital reticle can explicitly lock hostile aircraft and missiles beyond the pilot range',()=>{
- for(const kind of ['craft','missile']){cx.kind=kind;run('reset();var q=threat(kind,15000);var aim=trialAim()');assert.equal(run('aim.lock===q'),true,kind);assert.equal(run('aim.dist'),15000);assert.ok(run('trial.turrets[0].reach')>15000);assert.equal(run('trial.gun.shots'),0);}
- run('reset();threat("craft",15000,{ally:true});threat("missile",15000,{ally:true})');assert.equal(run('trialAim().lock'),null,'allied small craft must not become a firing lock');
+ for(const kind of ['craft','missile']){cx.kind=kind;run('reset();var q=threat(kind,8000);var aim=trialAim()');assert.equal(run('aim.lock===q'),true,kind);assert.equal(run('aim.dist'),8000);assert.ok(run('trial.turrets[0].reach')>8000);/* 2026-12-21 #169 (fixture changed; user「速度と同じ比率で縮める」「さらに 1/10」): the capital guns reach about 10 km now, so the threats stand 8 km off (was 15 km) */assert.equal(run('trial.gun.shots'),0);}
+ run('reset();threat("craft",8000,{ally:true});threat("missile",8000,{ally:true})');assert.equal(run('trialAim().lock'),null,'allied small craft must not become a firing lock');
  run('reset();trial.craft=true;threat("craft",15000)');assert.equal(run('trialAim().lock'),null,'the existing pilot acquisition range remains distinct');
 });
 

@@ -95,7 +95,7 @@ test('ordinary structures retain their skin and shape controls and expose only s
  assert.equal(run('C.PARTS.surfaceStruct'),undefined);assert.doesNotMatch(app,/function surfaceEditorHTML|function surfaceOpenHost|function bindSurfaceEditor|case 'surface':|data-surface-action=/);
  run("changeArmor('top',.2)");assert.equal(run('history.length'),1);assert.equal(run('C.structureArmorFaces(ship,1).find(p=>p.face==="top").thickness'),.2);assert.deepEqual(plain(run('ship.parts[0]')),before);
  const loaded=plain(run('C.structureArmorFaces(C.deserialize(C.serialize(ship)),1).filter(p=>p.face==="top").map(p=>p.thickness)'));assert.ok(loaded.length);assert.ok(loaded.every(t=>t===.2));
- run("changeArmor('top',-1);changeArmor('top','');changeArmor('top','bad');changeArmor('top',101)");assert.equal(run('history.length'),1);assert.equal(run('messages.length'),4);
+ run("changeArmor('top',-1);changeArmor('top','');changeArmor('top','bad')");assert.equal(run('history.length'),1);assert.equal(run('messages.length'),3);run("changeArmor('top',101)");assert.equal(run('history.length'),2);assert.equal(run('messages.length'),3);/* 2026-12-21 #170 (expectation changed; user「いくらでも厚くできるがその分艦内容積が減る」): 101 m was refused (the 100 m cap); there is no cap now */
  run('ship=C.deserialize(JSON.parse(history[0].before))');assert.notEqual(run('C.structureArmorFaces(ship,1).find(p=>p.face==="top").thickness'),.2);
 });
 

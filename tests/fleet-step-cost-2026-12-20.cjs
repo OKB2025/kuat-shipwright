@@ -12,7 +12,7 @@ const {C,D}=vm.runInContext('({C:Core,D:YardFleetData.designs})',cx),plain=v=>JS
 const copy=v=>JSON.parse(JSON.stringify(v));
 function craft(strike){const L=12,s=C.newShip({L,W:6,H:4,assembly:true},strike?'Own strike craft':'Own fighter');C.placePart(s,'struct',[L/2,2,0],[L*.7,3,3],{form:'box'});if(strike)C.placeFit(s,'cpylon',[L/2,.5,1.5],[0,-1,0]);const S=C.computeStats(s);return C.fleetProfile(S,s.name,s);}
 const F=craft(false),S=craft(true);
-function battle(n=2){const us=[];for(let i=0;i<n;i++){const a=C.fleetUnit('a'+i,'dreadnaught',plain(D.dreadnaught.p),0),z=C.fleetUnit('z'+i,'dreadnaught',plain(D.dreadnaught.p),1);a.pos=[-12000,0,i*3000];z.pos=[12000,0,i*3000];z.yaw=Math.PI;us.push(a,z);}
+function battle(n=2){const us=[];for(let i=0;i<n;i++){const a=C.fleetUnit('a'+i,'dreadnaught',plain(D.dreadnaught.p),0),z=C.fleetUnit('z'+i,'dreadnaught',plain(D.dreadnaught.p),1);a.pos=[-4000,0,i*3000];z.pos=[4000,0,i*3000];/* 2026-12-21 #169 (fixture changed; user「もう少し交戦距離を近づけて」→「さらに 1/10」): the guns reach about 11 km now, so the sides start 8 km apart (was 24 km) */z.yaw=Math.PI;us.push(a,z);}
  const B=C.fleetBattle(us,true);B.seed=3;C.fleetAirSetup(B,us.flatMap((u,i)=>u.team===0?[{home:u.id,type:'dsnF',count:6},{home:u.id,type:'dsnS',count:3}]:[{home:u.id,type:'dsnF',count:6}]),{dsnF:{p:F},dsnS:{p:S}},{});return B;}
 
 // powerFactor as it stood before 2026-12-20 (js/core.js at 9ae28002), for comparison.
@@ -46,7 +46,7 @@ test('powerFactor gives what it gave before: every kind and every module, health
 });
 
 test('fleetFire with the fire control passed in, or in its light form, gives what the full call gives',()=>{
- const B=battle(1);for(let i=0;i<4*120;i++)C.fleetTick(B,.25);
+ const B=battle(4);for(let i=0;i<4*30;i++)C.fleetTick(B,.25);/* 2026-12-21 #169 (fixture changed): was one ship a side for 120 s; 8 km apart the engineless test craft are shot down at the hatch, so the pairs are eight ships' (30 s) */
  const units=B.units.filter(u=>!u.dead);let n=0,hit=0;
  for(const u of units)for(const t of units){if(t===u||t.team===u.team)continue;const d=C.fleetFireDistance(u,t);const full=C.fleetFire(u,t,d),control=C.fleetSystems(u).fire;
   assert.deepEqual({...C.fleetFire(u,t,d,control)},{...full},'fire control passed in');

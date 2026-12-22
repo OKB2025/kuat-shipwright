@@ -5,14 +5,19 @@ const cx=vm.createContext({console,Math});
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
 const C=vm.runInContext('Core',cx),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
 const near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.abs(b))*1e-9,`${a} != ${b}`);
-const wattsPerNewton=C.engineConversionCoefficient?C.engineConversionCoefficient(1e6):C.PROPULSION.standardWattsPerNewton,fullThrustN=1e18/wattsPerNewton,fullAcceleration=fullThrustN/1e6,fullGameAcceleration=fullAcceleration*C.FLEET_RULES.accelScale;
+const wattsPerNewton=C.engineConversionCoefficient?C.engineConversionCoefficient(1e6):C.PROPULSION.standardWattsPerNewton,fullThrustN=1e18*(1-C.engineWasteFraction(1))/((1-C.PROPULSION.wasteFraction)*wattsPerNewton)/* 2026-12-21 #170 (expectation changed; user「ヴェネターも原作艦なのでヴェネターのサイズで85%ほどになるように効率を見直して」): at its normal input an engine wastes C.engineWasteFraction(1) (1.46 %, was 5 %), so the thrust there is (1-w)/.95 of the 95 % coefficient's; was 1e18/wattsPerNewton */,fullAcceleration=fullThrustN/1e6,fullGameAcceleration=fullAcceleration*C.FLEET_RULES.accelScale;
 // One common resistance curve follows the measured cold reference designs;
 // this fixture's own thrust and declared maximum speed do not redefine drag.
 // 2026-12-09 #97 D (expectation changed): the calibration accelerations take THRUST_SCALE (the thrust is doubled and the deployed resistance with it; the reference speeds stay)
 // 2026-12-10 #102 (expectation changed; user「シールドを展開するともっと急激に速度が低下するように」, then「3 倍」): the deployed rate is MOTION_RESISTANCE.deployedK (3) times the one that kept the top speeds, so the reference speeds are a third.
-const smallRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*3999.1037971899486*9.80665*C.FLEET_RULES.accelScale/2000,largeRate=C.MOTION_RESISTANCE.deployedK*C.THRUST_SCALE*2972.473437207956*9.80665*C.FLEET_RULES.accelScale/1000,dragExponent=Math.log(largeRate/smallRate)/Math.log(11800135063.56654/8081.389573510918),dragRate=smallRate*Math.pow(1e6/8081.389573510918,dragExponent);
+// 2026-12-21 #169 (expectation changed; user「抵抗はシールド出力で決まるのでは？」「係数を掛けるのはやめて」「インペリアル級に合わせて」, then「1 MGLT = 20 m/s」): the TIE/ln–Venator
+// mass power law (× deployedK) is gone; a 1e25 J field (a profile that does not say its field keeps it whole) resists with k(m) anchored on the Imperial I-class, (helpers/shield-output-drag.cjs works it out from its parts).
+// Top speeds are a / (share k(m)) (L.topSpeed).
+const L=require('./helpers/shield-output-drag.cjs').shieldOutputDrag(C);
+const dragExponent=-1,dragRate=10*1e18/1e25*L.rate(1e6)/* 2026-12-21 #169 (expectation changed; user「シールドがある機体と同様の抵抗率。そもそも反応炉の10倍として…」): a design's field is 10 s of its reactor's output, so this 1e18 W ship takes 1e19 J / 1e25 J of k(M) while it has power */;
 const calibratedGain=dt=>-Math.expm1(-dragRate*dt)/dragRate;
-function fall(position,velocity,dt,steps=1){let p=position.slice(),v=velocity.slice();const h=dt/steps,decay=Math.exp(-dragRate*h),gain=-Math.expm1(-dragRate*h)/dragRate,distance=(h-gain)/dragRate;for(let j=0;j<steps;j++){const length=Math.hypot(...p),a=p.map(n=>-C.HULL_FALL.g*n/length),next=v.map((n,i)=>n*decay+a[i]*gain);p=p.map((n,i)=>n+v[i]*gain+a[i]*distance);v=next;}return {position:p,velocity:v};}
+const fallRate=dragRate/* 2026-12-22 #169 (expectation changed; user「シールドがある機体と同様の抵抗率。そもそも反応炉の10倍としてシールド有り無しに関わらず掛ける」): a ship that lost its power keeps the resistance of its own design's field; was the whole k(m), L.rate(1e6) */;
+function fall(position,velocity,dt,steps=1){let p=position.slice(),v=velocity.slice();const h=dt/steps,decay=Math.exp(-fallRate*h),gain=-Math.expm1(-fallRate*h)/fallRate,distance=(h-gain)/fallRate;for(let j=0;j<steps;j++){const length=Math.hypot(...p),a=p.map(n=>-C.HULL_FALL.g*n/length),next=v.map((n,i)=>n*decay+a[i]*gain);p=p.map((n,i)=>n+v[i]*gain+a[i]*distance);v=next;}return {position:p,velocity:v};}
 vm.runInContext(`
 const C=Core,TT_J=C.TT,trial={},tv={add:(a,b,k=1)=>a.map((n,i)=>n+b[i]*k),sub:C.sub,scale:C.mul,dot:C.dot,len:C.len,norm:C.norm,cross:C.cross};
 const TRIAL_TELEGRAPH=[[0,0],[0,0],[0,.25],[0,.5],[0,.75],[0,1]];

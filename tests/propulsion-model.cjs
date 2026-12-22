@@ -10,12 +10,12 @@ test('fixed input/thrust/waste/acceleration examples share one pure calculation'
  // input yields more than a linear share of thrust; those rows take thrust/heat/acceleration from C.engineOperatingPoint.
  const partial=P=>{const op=C.engineOperatingPoint(spec(),P);return [P,op.actualThrustN,op.wasteHeatW,op.actualThrustN/1e6];};
  assert.ok(partial(2.5e17)[1]>1.25e8&&partial(2.5e17)[2]<1.25e16,'a lightly loaded engine converts more of its input than the full-load 95%');
- for(const [state,P,F,Q,a]of [[{},1e18,5e8,5e16,500],[{h:.25},...partial(2.5e17)],[{h:0},0,0,0,0],[{u:0},0,0,0,0],[{power:5e17},...partial(5e17)]]){const r=solve(state);near(r.totalActualInputW,P);near(r.totalThrustN,F);near(r.wasteHeatW,Q);near(r.freeAccelerationMps2,a);}
+ for(const [state,P,F,Q,a]of [[{},1e18,5e8*(1-.014613198)/.95/* worked by hand: 518,624,632.6 N */,1.4613198e16,500*(1-.014613198)/.95]/* 2026-12-21 #170 (expectation changed; user「ヴェネターも原作艦なのでヴェネターのサイズで85%ほどになるように効率を見直して」): at its normal input an engine wastes C.engineWasteFraction(1) (1.46 %, was 5 %), so the force is the 95 % coefficient's times (1-w)/.95; was 5e8 N, 5e16 W, 500 m/s² */,[{h:.25},...partial(2.5e17)],[{h:0},0,0,0,0],[{u:0},0,0,0,0],[{power:5e17},...partial(5e17)]]){const r=solve(state);near(r.totalActualInputW,P);near(r.totalThrustN,F);near(r.wasteHeatW,Q);near(r.freeAccelerationMps2,a);}
  near(solve({h:.25}).outputRatio,partial(2.5e17)[1]/5e8);/* 2026-11-16 PR #112 (curve-B engine waste): outputRatio is thrust/rated thrust, no longer equal to the 25% input share */assert.equal(solve({connected:false}).totalThrustN,0);assert.equal(solve({damage:0}).totalThrustN,0);
 });
 test('a shared machinery input is divided across outlets and vectors use the opposite exhaust direction',()=>{
  const requests=C.buildPropulsionRequests([spec({id:2,direction:[1,0,0]}),spec({id:3,direction:[0,0,1]})]);
- near(requests.reduce((n,r)=>n+r.requestedInputW,0),1e18);const r=C.resolvePropulsion(requests,{2:1e18,3:1e18},1e6);near(r.totalActualInputW,1e18);near(r.totalThrustN,5e8);near(r.forceVector[0],2.5e8);near(r.forceVector[2],2.5e8);near(r.outputRatio,1);
+ near(requests.reduce((n,r)=>n+r.requestedInputW,0),1e18);const r=C.resolvePropulsion(requests,{2:1e18,3:1e18},1e6);near(r.totalActualInputW,1e18);/* 2026-12-21 #170 (expectation changed; user「ヴェネターも原作艦なのでヴェネターのサイズで85%ほどになるように効率を見直して」): at its normal input an engine wastes C.engineWasteFraction(1) (1.46 %, was 5 %) */const F=5e8*(1-.014613198)/.95/* worked by hand, not read from the code */;near(r.totalThrustN,F);near(r.forceVector[0],F/2);near(r.forceVector[2],F/2);near(r.outputRatio,F/5e8);
  const blocked=C.buildPropulsionRequests([spec({id:2}),spec({id:3})],{3:{outletAvailable:false}});assert.equal(blocked[1].requestedInputW,0);near(blocked[0].requestedInputW,1e18);
  const s=ship();C.migrateLegacyPropulsion(s);assert.deepEqual(plain(C.resolveEngineSpec(s.parts[1],s).direction),[1,0,0]);
 });

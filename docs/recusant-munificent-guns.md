@@ -68,3 +68,13 @@ node --test tests/recusant-munificent-guns.cjs
 ```
 
 The Munificent source model (19 MB) is not kept in the repository. The registered asset records its SHA-256.
+
+## Bow guns without a room, and the Munificent's bow bulkhead (2026-12-22)
+
+User: 「円柱のない艦首砲などは内部区画は無しにして、ミュニファスントの内部区画拡張用の白い構造物も無くして」.
+
+- `munBow`, `recProw` and `recKeel` have no round base, so they take no room inside the hull (see
+  [parts-consolidation-2026-12-05.md](parts-consolidation-2026-12-05.md)).
+- The bundled Munificent (the user's R37 design) no longer has its part 8232, 「艦首二連主砲・装甲隔壁」: an unpainted box
+  of 130 × 130 × 13.4 m around the bow gun, there to make room for the gun's compartment. It was removed at the user's
+  request; every other part is as in the user's file. No structure comes loose.

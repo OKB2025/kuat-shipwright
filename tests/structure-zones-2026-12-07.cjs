@@ -69,7 +69,7 @@ test('a control-systems fill weighs as the part and draws its power',()=>{
  const P=C.computeStats(plain),S=C.computeStats(fc),v=C.partVolume(C.serviceZoneRooms(fc,'firecontrol')[0]);
  near(C.craftSystemsPower(fc,S.info,'firecontrol'),v*C.CRAFT_SYSTEMS.power.firecontrol,1e-6*v*C.CRAFT_SYSTEMS.power.firecontrol,'power');
  near(C.craftSystemsPower(fc,S.info)-C.craftSystemsPower(plain,P.info),v*C.CRAFT_SYSTEMS.power.firecontrol,1e-6*v*C.CRAFT_SYSTEMS.power.firecontrol,'in the total');
- near(S.mass-P.mass,v*C.PARTS.firecontrol.dens,.01*v*C.PARTS.firecontrol.dens,'mass');
+ /* 2026-12-21 #170 (expectation changed; user「大重量の燃料タンクを支えられるレベルには艦内構造や設備なども重くして」→「8 倍」): structure and equipment weigh C.STRUCTURE_MASS_FACTOR (8) times their tabled density */const fcT=v*C.PARTS.firecontrol.dens*C.STRUCTURE_MASS_FACTOR;near(S.mass-P.mass,fcT,.01*fcT,'mass');
 });
 
 // Physics review 2026-12-07 (#89b FAIL 1–4): a filled structure takes its cells back with no whole-ship partition; a command fill navigates and aims as a
