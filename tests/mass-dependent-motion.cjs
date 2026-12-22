@@ -18,11 +18,13 @@ const unit=mass=>C.fleetUnit('mass-motion','mass-motion',profile(mass));
 // the TIE/ln–Venator mass power law (× MOTION_RESISTANCE.deployedK) is gone. A 1e25 J field resists with k(m) = k_ref m_ref / m, anchored on the
 // Imperial I-class at 60 MGLT (helpers/shield-output-drag.cjs works it out from its parts). The drag force k(m) m is now the same for every mass.
 const L=require('./helpers/shield-output-drag.cjs').shieldOutputDrag(C),dragExponent=-1;
-const expectedRate=mass=>L.rate(mass);
+// 2026-12-21 #169 (expectation changed; user「シールドがある機体と同様の抵抗率。そもそも反応炉の10倍としてシールド有り無しに関わらず掛ける」): a unit's field is ten
+// seconds of its reactor's output, so its rate is that field's share of the 1e25 J one. A bare mass that states no plant and no field takes the whole rate.
+const expectedRate=mass=>L.rate(mass),fieldRate=u=>L.rate(u.p.propulsion.massKg)*10*u.p.grid.P/1e25;
 
 test('resistance uses one measured-mass law with nearly proportional drag force and no class checks',()=>{
- const a=unit(1e11),b=unit(1e11);b.p.propulsion={...b.p.propulsion,massKg:2e11};near(C.massDragRate(b),Math.pow(2,dragExponent)*C.massDragRate(a));near(2e11*C.massDragRate(b)/(1e11*C.massDragRate(a)),Math.pow(2,1+dragExponent));near(C.massDragRate(a),expectedRate(1e11));
- a.p.len=1e8;a.p.shipClass='fighter';near(C.massDragRate(a),expectedRate(1e11));
+ const a=unit(1e11),b=unit(1e11);b.p.propulsion={...b.p.propulsion,massKg:2e11};near(C.massDragRate(b),Math.pow(2,dragExponent)*C.massDragRate(a));near(2e11*C.massDragRate(b)/(1e11*C.massDragRate(a)),Math.pow(2,1+dragExponent));near(C.massDragRate(a),fieldRate(a));
+ a.p.len=1e8;a.p.shipClass='fighter';near(C.massDragRate(a),fieldRate(a));
  near(C.massDragRate({propulsion:{massKg:0},heat:{massKg:1e11}}),expectedRate(1e11));
  near(C.massDragRate({propulsion:{massKg:NaN},heat:{massKg:1e11}}),expectedRate(1e11));
  near(C.massDragRate({mass:1e8}),expectedRate(1e11));assert.equal(C.massDragRate({len:1e8,width:1e8,height:1e8}),0,'unknown mass does not create an assumed force');
@@ -31,7 +33,7 @@ test('mass-only hulks use the same drag law without inventing a drive or histori
  const u={propulsion:{massKg:1e11}},v=[1200,120,-300],out=C.integratePropulsionMotion(u,v,[0,0,0],60),k=expectedRate(1e11);
  const decay=Math.exp(-k*60);for(let i=0;i<3;i++){near(out.velocity[i],v[i]*decay);near(out.displacement[i],v[i]*(1-decay)/k);}
  assert.deepEqual(v,[1200,120,-300],'integration does not mutate the caller');
- const tiny=C.integratePropulsionMotion({propulsion:{massKg:1e4}},v,[0,0,0],60);assert.ok(tiny.velocity[0]>out.velocity[0],'a smaller known mass experiences the lower common drag rate');near(tiny.velocity[0],v[0]*Math.exp(-expectedRate(1e4)*60));
+ const tiny=C.integratePropulsionMotion({propulsion:{massKg:1e4}},v,[0,0,0],60);assert.ok(tiny.velocity[0]<out.velocity[0],'the same field force stops a smaller mass sooner')/* 2026-12-21 #169 (expectation changed; user「抵抗はシールド出力で決まるのでは？」): the force follows the field and not the mass, so the rate is k m_ref / m; was a lower rate for a smaller mass (the TIE/ln-Venator power law) */;near(tiny.velocity[0],v[0]*Math.exp(-expectedRate(1e4)*60));
 });
 test('the unoriented thrust and drag model retains exact velocity and displacement under time subdivision',()=>{
  const u=unit(1e11),v=[1000,20,-15],a=[4,-.5,2],one=C.integratePropulsionMotion(u.p,v,a,12);let velocity=v.slice(),position=[0,0,0];
@@ -41,7 +43,7 @@ test('the unoriented thrust and drag model retains exact velocity and displaceme
  const slow=C.integratePropulsionMotion(u.p,[1,0,0],[0,0,0],1e7);assert.ok(slow.velocity.every(Number.isFinite));assert.ok(slow.velocity[0]>=0);assert.ok(slow.displacement.every(Number.isFinite));
 });
 test('funded acceleration has a finite mass-dependent equilibrium rather than a free constant-speed coast',()=>{
- const u=unit(1e11),k=expectedRate(1e11),full=C.integratePropulsionMotion(u,[0,0,0],[1,0,0],10/k),quarter=C.integratePropulsionMotion(u,[0,0,0],[.25,0,0],10/k);
+ const u=unit(1e11),k=fieldRate(u),full=C.integratePropulsionMotion(u,[0,0,0],[1,0,0],10/k),quarter=C.integratePropulsionMotion(u,[0,0,0],[.25,0,0],10/k);
  near(full.velocity[0],(1-Math.exp(-10))/k);near(quarter.velocity[0],full.velocity[0]/4);
  assert.ok(full.velocity[0]<1/k&&full.velocity[0]>.99/k);
 });
@@ -58,16 +60,16 @@ test('100 percent weapon priority preserves paid shots but cannot preserve a lar
  const u=unit(1e11),v=[1000,0,0],dt=.25,R=u.p.grid.P;u.order={...u.order,power:'weapons'};u.maneuver=1;u.velocity=v.slice();
  C.fleetPowerStep(u,C.fleetSystems(u),null,R/C.TT,dt);
  near(u.pw.wpn,R);near(u.propulsion.actualInputW,0);assert.equal(C.propulsionMotion(u).acc,0);assert.ok(!u.out,'weapon priority retains live electrical power even when propulsion receives none');
- const q=C.integratePropulsionMotion(u,v,[0,0,0],dt);assert.ok(q.velocity[0]<v[0]);near(q.velocity[0],v[0]*Math.exp(-expectedRate(1e11)*dt));
+ const q=C.integratePropulsionMotion(u,v,[0,0,0],dt);assert.ok(q.velocity[0]<v[0]);near(q.velocity[0],v[0]*Math.exp(-fieldRate(u)*dt));
 });
 test('thermal blackout and broken machinery remove thrust while the same passive mass resistance remains',()=>{
  for(const stop of ['thermal','engine','reactor']){const u=unit(1e11);C.allocateShipPower(u,C.fleetSystems(u),{throttle:1},.1,'balanced');if(stop==='thermal')u.ht.online=false;else{u.mods[stop==='engine'?1:0]=0;C.allocateShipPower(u,C.fleetSystems(u),{throttle:1},.1,'balanced');}
-  assert.equal(C.propulsionMotion(u).acc,0,stop);const q=C.integratePropulsionMotion(u,[1000,0,0],[0,0,0],10);near(q.velocity[0],1000*Math.exp(-expectedRate(1e11)*10));
+  assert.equal(C.propulsionMotion(u).acc,0,stop);const q=C.integratePropulsionMotion(u,[1000,0,0],[0,0,0],10);near(q.velocity[0],1000*Math.exp(-fieldRate(u)*10));
  }
 });
 test('historical speed options cannot clip funded force or pin a ship at the old maximum',()=>{
  const u={propulsion:{massKg:0}},q=C.integratePropulsionMotion(u,[900,0,0],[100,0,0],2,{maxSpeed:1000});near(q.velocity[0],1100);near(q.thrustFraction,1);near(q.displacement[0],2000);
- const drift=C.integratePropulsionMotion(unit(1e11),[2000,0,0],[0,0,0],2,{maxSpeed:100});assert.ok(drift.velocity[0]>100)/* 2026-12-10 #102 (expectation changed): the deployed resistance is 3 times stronger and the drift leaves 2000 m/s below 1000 in 2 s; the option is set under it so the test still shows it does not pin */;near(drift.velocity[0],2000*Math.exp(-expectedRate(1e11)*2));
+ const drift=C.integratePropulsionMotion(unit(1e11),[2000,0,0],[0,0,0],2,{maxSpeed:100});assert.ok(drift.velocity[0]>100)/* 2026-12-10 #102 (expectation changed): the deployed resistance is 3 times stronger and the drift leaves 2000 m/s below 1000 in 2 s; the option is set under it so the test still shows it does not pin */;near(drift.velocity[0],2000*Math.exp(-fieldRate(unit(1e11))*2));
  const powered=C.integratePropulsionMotion(u,[2000,0,0],[100,0,0],2,{maxSpeed:1000});near(powered.velocity[0],2200);near(powered.displacement[0],4200);
 });
 // 2026-11-19 expectation changed (the strategic-map cases below: 'peace' here and the two world tests after it) with the user

@@ -9,7 +9,7 @@ const path=require('node:path'),assert=require('node:assert/strict'),{test}=requ
 // design of the same craft (tests/helpers/bundled-craft.cjs).
 const B=require('./helpers/bundled-craft.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
-const mk=extra=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Deck fixture');s.parts=[{id:1,k:'gen',c:[60,40,0],d:14},{id:2,k:'command',c:[250,40,0],d:10},{id:3,k:'engine',c:[15,40,0],d:12,dir:[-1,0,0]},{id:4,k:'fuel',c:[100,40,30],d:8},...(extra||[])];s.nextId=10;return s;};
+const mk=extra=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Deck fixture');s.parts=[{id:1,k:'gen',c:[60,40,0],d:18/* 2026-12-21 #170 (fixture changed; user「8 倍」): was 14 m; the heavier hull's built-in attitude control left the converters short of power */},{id:2,k:'command',c:[250,40,0],d:10},{id:3,k:'engine',c:[15,40,0],d:12,dir:[-1,0,0]},{id:4,k:'fuel',c:[100,40,30],d:8},...(extra||[])];s.nextId=10;return s;};
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 
 test('only the empty, hangar and storage zones are left to draw (with the structure-only command and control-system zones); the automatic boxes are gone',()=>{
@@ -154,7 +154,7 @@ test('the planned troops get quarters by the hangars that are the ship\'s troop 
 
 test('physics review round 4: troops a troop deck seats get no deck quarters; the check-only air wing takes no room from the troops; a hit on troop quarters kills troops, not crew',()=>{
  const seated=mk([{id:5,k:'hangar',c:[120,20,0],room:[10,6,6],troopSeats:true}]);C.syncCompartments(seated);seated.plannedGround=[{name:'T',kind:'troops',count:500}];const A=C.settleDeckHeat(seated,6);
- assert.equal(A.seatTroops,300);assert.ok(Math.abs(A.deckCrew.troopsM3-200*C.personVolume())<1,'quarters for the 200 the seats do not take: '+A.deckCrew.troopsM3);assert.equal(A.troopCapacity,500,'seats + quarters, not counted twice');
+ assert.equal(A.seatTroops,300);/* 2026-12-21 #170 (expectation changed; user「いくらでも厚くできるがその分艦内容積が減る」): the hull's plating comes out of every room, so the decks give out that much more */const keep=1-((A.feedVolume||0)+A.armorInteriorVolume)/C.habitationSpace(seated).volume;assert.ok(keep>.9&&keep<1);assert.ok(Math.abs(A.deckCrew.troopsM3*keep-200*C.personVolume())<1,'quarters for the 200 the seats do not take: '+A.deckCrew.troopsM3);assert.equal(A.troopCapacity,500,'seats + quarters, not counted twice');
  const tight=()=>{const s=C.newShip({L:120,W:48,H:32,sec:'rect',plan:'rect'},'Tight');s.parts=[{id:1,k:'gen',c:[24,16,0],d:14},{id:2,k:'command',c:[100,16,0],d:10},{id:3,k:'engine',c:[6,16,0],d:12,dir:[-1,0,0]}];s.nextId=10;C.syncCompartments(s);s.plannedGround=[{name:'T',kind:'troops',count:3000}];return s;};
  const t0=tight(),T0=C.settleDeckHeat(t0,6),t1=tight();t1.plannedAir=[{id:'a',type:B.tie_ln,count:400}];const T1=C.settleDeckHeat(t1,6);
  assert.ok(T0.troopCapacity<3000,'the fixture is short of room');assert.equal(T1.troopCapacity,T0.troopCapacity,'a planned air wing (a check only) does not take the troops\' room');

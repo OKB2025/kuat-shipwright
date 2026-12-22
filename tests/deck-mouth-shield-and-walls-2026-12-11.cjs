@@ -11,7 +11,7 @@ const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),box=vm.createContext({console,performance});
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),box,{filename:file});
 const {C,G}=vm.runInContext('({C:Core,G:Gfx})',box);
-const load=()=>{const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples/dreadnaught.json.gz'))).toString('utf8'));const s=C.deserialize(raw.design||raw);s._client=true;C.computeStats(s);return s;};
+const load=()=>{const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname,'fixtures/dreadnought-2026-12-10.json.gz')/* 2026-12-21 #168 (fixture changed): the bundled Dreadnaught is the user's R37 design now, whose deck mouth does not cut structure 111; the user's 12-10 file has the deck and the structure of the report */)).toString('utf8'));const s=C.deserialize(raw.design||raw);s._client=true;C.computeStats(s);return s;};
 const ship=load(),hatch=ship.hatches.find(h=>h.k==='ray'&&h.bay===601),deck=ship.parts.find(p=>p.id===601),wall=ship.parts.find(p=>p.id===111);
 
 test('the fixture is the deck mouth of the report',()=>{

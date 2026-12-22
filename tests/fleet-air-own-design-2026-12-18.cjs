@@ -96,7 +96,7 @@ test('the craft standing ready on a carrier\'s decks are counted by their own si
  const ready=prof=>{const B=battle();C.fleetAirSetup(B,[{home:'a',type:'dsnX',count:60}],{dsnX:prof},{});return B.units[0].airDeckReady;};
  const small=ready({p:F.p}),large=ready(big),floors=p.deckFloors;
  assert.equal(small,Math.min(60,floors.reduce((n,x)=>n+C.floorWaiting(x,[F.p.len,F.p.width,F.p.height]),0)));
- assert.deepEqual(floors.map(x=>[x.length,x.width,x.height]),[[38,44,13.5]],'the Dreadnought\'s one open deck');assert.deepEqual([F.p.len,F.p.width,F.p.height].map(v=>+v.toFixed(2)),[8.4,3,3]);assert.equal(small,32,'32 of the test craft (8.4×3×3 m) on its 38×44 m floor: 8 by 4 turned across (TIE/LN, the design figure: 20)');
+ assert.deepEqual(floors.map(x=>[x.length,x.width,x.height]),[[38,33,13.5]]/* 2026-12-21 #168 (expectation changed): the bundled Dreadnaught is the user's R37 design; its deck is 33 m wide (was 44) */,'the Dreadnought\'s one open deck');assert.deepEqual([F.p.len,F.p.width,F.p.height].map(v=>+v.toFixed(2)),[8.4,3,3]);assert.equal(small,24/* was 32 */,'24 of the test craft (8.4×3×3 m) on its 38×33 m floor: 8 by 3 turned across (TIE/LN, the design figure: 20)');
  assert.deepEqual([big.p.len,big.p.width,big.p.height].map(v=>+v.toFixed(2)),[28,14,6]);assert.equal(large,2,'a 28×14 m craft: (40/30 → 1) × (46/16 → 2) = 2');
 });
 

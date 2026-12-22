@@ -49,7 +49,7 @@ test('live propulsion retains its planning limits across throttle and power chan
   for (const [throttle, powerW, expected] of [
     /* 2026-11-16 engine curve B: the quarter-throttle case was 125 (= .25 * 500). The fixture's normal input equals its rated input, so at a quarter of
        the input the curve wastes 0.05*sqrt(.25) instead of 0.05 and the force is .25*500*(1-w(.25))/(1-w(1)) = 128.3. */
-    [1, planningInputW, 150], [.25, planningInputW, 500 * .25 * (1 - C.engineWasteFraction(.25)) / (1 - C.engineWasteFraction(1))], [0, planningInputW, 0], [1, 0, 0],
+    [1, planningInputW, 150], [.25, planningInputW, 500 * .25 * (1 - C.engineWasteFraction(.25)) / (1 - C.PROPULSION.wasteFraction)/* 2026-12-21 #170 (expectation changed; user「ヴェネターも原作艦なのでヴェネターのサイズで85%ほどになるように効率を見直して」): at its normal input an engine wastes C.engineWasteFraction(1) (1.46 %, was 5 %), so the thrust there is (1-w)/.95 of the 95 % coefficient's */], [0, planningInputW, 0], [1, 0, 0],
   ]) {
     const result = C.solveShipPropulsion(p, {
       throttle, sources: [{id: 'p1', domain: 'main', powerW}],
@@ -165,7 +165,8 @@ test('fighter flight loses acceleration and turning when stopped or unpowered', 
     near(quarter.acc0, powered.acc0);
     /* 2026-11-16 engine curve B: was .25. The fixture engine's normal input is its rated input (L = 1 at full input), so the quarter-input run
        wastes 0.05*sqrt(.25) instead of the flat 0.05 and gives (1-w(.25))/(1-w(1)) more force; it is still below the full-throttle .3. */
-    near(quarter.acc, .25 * (1 - C.engineWasteFraction(.25)) / (1 - C.engineWasteFraction(1)));
+    /* 2026-12-21 #170 (expectation changed; user「ヴェネターも原作艦なのでヴェネターのサイズで85%ほどになるように効率を見直して」): at its normal input an engine wastes C.engineWasteFraction(1) (1.46 %, was 5 %), so the thrust there is (1-w)/.95 of the 95 % coefficient's */
+    near(quarter.acc, .25 * (1 - C.engineWasteFraction(.25)) / (1 - C.PROPULSION.wasteFraction));
     assert.ok(quarter.turn > 0 && quarter.turn < powered.turn);
     const stopped = R.squadPropulsion(squad, 0, 0);
     near(stopped.acc0, powered.acc0);

@@ -1,7 +1,8 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));
 const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
-const helperSource=app.slice(app.indexOf('function voyEmbarkedSources()'),app.indexOf('// ---- the order of battle of one ship (air wing and embarked troops) ----'));
+const snapAt=app.indexOf('async function embarkedSnapshot(asset,source){'),snapSource=app.slice(snapAt,app.indexOf('\n}\n',snapAt)+3);assert.ok(snapAt>=0)/* 2026-12-22 #170: the snapshot of a taken-aboard design is made by this function */;
+const helperSource=snapSource+app.slice(app.indexOf('function voyEmbarkedSources()'),app.indexOf('// ---- the order of battle of one ship (air wing and embarked troops) ----'));
 function harness(){
  const c=vm.createContext({console,setTimeout});
  vm.runInContext(`
@@ -81,4 +82,11 @@ test('reselecting the current snapshot cancels a pending replacement design',asy
  await h.run("eventListeners.change({target:{dataset:{sq:'0',sqk:'craft'},value:sh.air[0].craft,closest:()=>true}})");
  h.run("finishAsset({design:{name:'Unwanted replacement'},stats:{}});");
  assert.equal(await pending,false);assert.equal(h.run('sh.air[0].design.name'),'save:corvette');
+});
+// 2026-12-22 #170 (user「想定搭載として組み込まれるものも重量として加算して」): a design's figures hold its planned load; aboard as a craft it brings none, so the engine is asked for its figures without it.
+test('a saved ship with a planned load is taken aboard with the figures it has without it',async()=>{
+ const h=harness();h.run("var asked=[];var YardEngineClient={request:async(kind,job)=>{asked.push({kind,job});return {stats:{plain:true}};}};var given=[];C.designCraftSnapshot=((f)=>(d,s,r)=>{given.push(s);return f(d,s,r);})(C.designCraftSnapshot);");
+ const plainAsset=h.run("embarkedSnapshot({design:{name:'a'},stats:{plannedLoadT:0}},'save:a')");await plainAsset;assert.equal(h.run('asked.length'),0,'nothing planned: no second job');
+ await h.run("embarkedSnapshot({design:{name:'b',plannedAir:[{n:12}],plannedGround:[{n:1}],airWings:[1],groundForces:[1]},stats:{plannedLoadT:50}},'save:b')");
+ const a=h.plain(h.run('asked[0]'));assert.equal(a.kind,'fleet');assert.equal(a.job.statsOnly,true);for(const k of ['plannedAir','plannedGround','airWings','groundForces'])assert.deepEqual(a.job.design[k],[],k);assert.equal(h.run('given[1].plain'),true);
 });

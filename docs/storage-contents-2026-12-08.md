@@ -79,9 +79,24 @@
   - 貨物容量から決まる値も 2 倍になる：設計情報の車両の枠（`cargoCapacity/600`）、船団の補給船の積載（`cargo×0.35 t/m³`、船の長さ×25 t を上回る場合）。この 2 つの係数が 0.4 を前提にしていたかは記録が見つからなかった。
   - 表の機体（設計図の無い機種）の見積もり価格は、実測で変わらない（TIE/ln 54,432、TIE/in 57,427、TIE/sa 70,324、ラムダ 103,432）。上の「TIE/ln 55,588」は当時の値で、今の値は 54,432（この変更の前から）。
 
+## 貯蔵区画の圧縮（2026-12-21 #176）
+
+ユーザー「ルクレハルクの貨物などはもっと重くできないか」→「貯蔵区画内の燃料やガスは圧縮可能に」。
+
+- 貯蔵区画ごとに圧縮率 k（1 〜 `HYPERMATTER_TANK.kMax`＝約 220.9、ハイパーマター貯蔵庫と同じ上限）を持てる。保存は `zoneContents[区画番号].compress`（1 のときは書かない）。
+- 圧縮が効くのは**レーザーガス**と、**空き（搭載機の燃料）**。予備弾と乗員物資は圧縮しない。
+  - ガス：貯蔵量・質量・連続射撃の時間が k 倍（`storeTotals().gasM3` は圧縮していない状態の容積で数えた量）。
+  - 搭載機の燃料：空きに積める燃料が k 倍（`storeTotals().fuelM3`、想定搭載の照合 `have.fuel`）。貨物の空き容量（`freeM3`、`cargoCapacity`）は変わらない。
+- 重さと電力は、ハイパーマター貯蔵庫の規則（#90・#98・#169）をそのまま使う。
+  - 圧力容器の質量 ＝ 外殻の密度（ガス 0.30、燃料 0.25 t/m³）× 圧縮する容積 ×（k^(5/3) − 1）。圧縮していない区画に容器は無い。
+  - 保持電力 ＝ 圧縮する容積 × `tankHoldWPerM3(k)`。全部がその場の熱になる。艦の常時負荷に入る（`S.draw.storeHold`）。
+- 画面：区画割の窓の貯蔵区画の中身に「圧縮率」（対数のつまみと数値欄）。
+- この 2 つ（容器の質量と保持電力を貯蔵庫と同じ式にすること）は、貯蔵庫の規則からの読み替えで、ユーザーの指定そのものではない。
+
 ## テスト
 
 - `tests/storage-contents-2026-12-08.cjs`（新規 10 件）
+- `tests/storage-compression-2026-12-21.cjs`（#176、4 件）
 - 期待値を変えたテスト（理由は各ファイルのコメント）：`tests/craft-systems-core.cjs`、`tests/parts-consolidation-2026-12-05.cjs`、`tests/trial-craft-systems.cjs`、`tests/craft-cost-parity.cjs`、`tests/craft-systems-ui.cjs`、`tests/craft-systems-localization.cjs`、`tests/design-placement-catalog-ui.cjs`、`tests/parts-consolidation-phase-c.cjs`、`tests/trench-armament-combat.cjs`（部品数）
 - 「使っても質量は変わらない」に合わせて変えたテスト：`tests/mass-calibrated-propulsion.cjs`、`tests/terminal-speed-calibration.cjs`、`tests/reference-sublight-speeds.cjs`（弾を撃っても軽くならない。搭載数を変えると質量が変わる）
 - ガスの装置を貯蔵区画のガスに置き換えた試験用の艦（期待値は同じ）：`tests/combat-point-defense-targeting.cjs`、`tests/missile-single-release.cjs`、`tests/pd-facing-fire-table-2026-12-07.cjs`、`tests/point-defense-own-aim-2026-12-07.cjs`、`tests/point-defense-toggle.cjs`、`tests/point-defense-toggle-aircraft.cjs`、`tests/trench-armament-combat.cjs`。`tests/map-pd-rounds.cjs` は乗員物資を積んだ（無いと 1 刻みのあいだに乗員が減り、期待値とずれる）。

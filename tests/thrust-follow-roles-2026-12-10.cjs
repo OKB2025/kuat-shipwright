@@ -10,7 +10,7 @@ const classesDecl=/const CLASSES = \[[\s\S]*?\]\];/.exec(core);assert.ok(classes
 const classify=vm.runInContext('(function(){'+classesDecl[0]+fn('classify',core)+';return classify;})()',cx),craftCrew=vm.runInContext('(function(){const groundStatus=()=>null,shipClassFor=()=>({name:"x"}),craftLoadout=()=>null/* 2026-12-20 #163: craftCrew reads the bombs a design loads (craftLoadout); these test craft load none */;'+fn('craftCrew',core)+';return craftCrew;})()',cx);
 const shipRole=G=>classify({alphaTot:100,ionTot:0,hullVolume:1,Vacc:0,accelG:G,armorAvg:.5}).role;
 test('a ship is 高速 from 3,000 G of today (1,500 G before the doubling), and 砲戦 below it',()=>{
- assert.equal(C.THRUST_SCALE,6.1184)/* 2026-12-10 #102 (expectation changed): was 2; the thresholds stay in today's G (3,000 G 高速, 4,000 G 迎撃機), which is what this file tests */;
+ assert.equal(C.THRUST_SCALE,37.717196)/* 2026-12-21 #170 (expectation changed; user「インペリアル級の加速度は2300Gでは？」「機関の推力の式を全艦共通で」): was 6.1184 *//* 2026-12-10 #102 (expectation changed): was 2; the thresholds stay in today's G (3,000 G 高速, 4,000 G 迎撃機), which is what this file tests */;
  assert.equal(shipRole(2999),'砲戦');assert.equal(shipRole(3000),'高速');
  assert.equal(shipRole(1500*C.THRUST_SCALE),'高速','a ship of 1,500 G before the doubling is 高速 now');
 });

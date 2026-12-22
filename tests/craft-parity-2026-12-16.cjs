@@ -137,22 +137,22 @@ test('a squadron home brakes by its own thrust against the carrier; a tractor be
   else{assert.equal(cap,null,'no beam: it goes in by itself');assert.ok(heldRel!=null&&heldRel<1,'at rest at the gate: '+heldRel);}}
 });
 // 2026-12-16 (physics review of 第4弾): the stop with a small shield's share, the controlled speed over a high deployed top, a unit out of action
-test('a small share: the stop counts the drive with the resistance, the controlled speed caps a stowed unit, a unit out of action keeps k(M)',()=>{
+test('a small share: the stop counts the drive with the resistance, the controlled speed caps a stowed unit, a unit out of action keeps its own field\'s resistance',()=>{
  const M=1e4,k=C.motionResistanceRate(M),p=J=>({propulsion:{massKg:M},shieldBuffer:J/C.TT});
  near(C.deployedStopWay(1000,0,10),1000*1000/20,1e-12);near(C.deployedStopWay(1000,k,0),1000/k,1e-12);
  for(const kk of [k,k*1e-3,k*1e-6]){const d=C.deployedStopWay(5e4,kk,20);assert.ok(d>0&&d<=5e4*5e4/40*(1+1e-9)&&d<=5e4/kk*(1+1e-9),'no longer than either alone');near(C.deployedStopSpeed(d,kk,20),5e4,1e-6);}
- assert.ok(C.deployedStopWay(5e4,k*1e-7,20)>1e7,'a small field (a craft\'s 1e18 J) does not stop it by itself in a short way');/* 2026-12-21 #169 (expectation changed): k(M) is now the 1e25 J field's rate anchored on the Imperial I-class, so the craft field's share (1e-7) is the small one; it was k*1e-6 of the old mass law */
- const dead={p:p(1e18),velocity:[300,0,0],dead:true};assert.equal(C.massDragRate(dead),k,'out of action: the whole k(M) (reviews 2026-12-06)');
+ {const q=k*1e-7,way=C.deployedStopWay(5e4,q,20);assert.ok(way<=5e4/q&&way>.9*5e4/q&&way<.02*5e4*5e4/40,'a craft\'s field takes most of its way off; the drive alone needs 68 times as far: '+way);}/* 2026-12-22 #169/#170 (expectation changed; user「抵抗はシールド出力で決まるのでは？」「インペリアル級に合わせて」): was > 1e7 m for a share of 1e-6 (the drive's stop, 62,500 km). k(M) is anchored on the Imperial-class now: the field's v/k is 951 km, the two together 915 km */
+ const dead={p:p(1e18),velocity:[300,0,0],dead:true};assert.ok(Math.abs(C.massDragRate(dead)/(k*1e-7)-1)<1e-9,'out of action: the resistance of its own field, as alive')/* 2026-12-22 #169/#170 (expectation changed; user「抵抗はシールド出力で決まるのでは？」): was the whole k(M) (reviews 2026-12-06, so a wreck does not drift for ever on the wake). A share is no longer capped at 1: the constant stopped an X-wing dead in one step and let an Imperial-class coast ten times as far as alive */;
  const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8');
  assert.match(src,/function unitSpeedLimit\(u,controlMps=TRAFFIC_CONTROL\.laneSpeedMps\)\{[^\n]*return Math\.min\(ctl,Math\.max\(top,/,'stowed: the controlled speed is the cap, whatever the deployed top');
  assert.match(src,/function unitCruise\(u\)\{return craftUnit\(u\)\?cruiseSpeed\(\[cruiseRowOf\(u\)\]\):groupCruise\(\[u\],u\);\}/,'a stowed craft has its own fuel-best cruise');
  // (second physics review) the cruise is read the same way where a group comes out and where a stowed formation holds its speed
  assert.match(src,/function arriveSpeed\(scene, p, us\)[^\n]*C\.unitCruise\(u\)/);assert.match(src,/function sustainSpeed\(u, s, asDeployed, w\)[^\n]*cr=C\.unitCruise\(u\)/);
  // (second physics review) out of action for crew, bridge or power (u.out) as shieldStowUpdate holds it deployed: the whole k(M)
- const out={p:p(1e18),velocity:[300,0,0],out:'乗員不足'};assert.equal(C.massDragRate(out),k,'u.out: the whole k(M)');assert.equal(C.unitResistanceShare(out),1);
+ const out={p:p(1e18),velocity:[300,0,0],out:'乗員不足'};assert.ok(Math.abs(C.massDragRate(out)/(k*1e-7)-1)<1e-9,'u.out: its own field too');assert.ok(Math.abs(C.unitResistanceShare(out)-1e-7)<1e-16)/* 2026-12-22 #169: as above */;
  // (second physics review) a squadron's throttle is asked against the thrust of the scale it moves on (stowed: physical), not the battle's (it asked 500x, measured 202 for 0.407)
  assert.match(src,/rated=s\.drive\?C\.propulsionMotion\(s\.drive\)\.acc0/);
  // (second physics review) deployed with a small share the resistance no longer helps the stop: planned as stowed (half the thrust, half a step more room); measured 2.1 km past a 10 km mark before
- const u={p:{...p(1e18),maxSpeed:1e4},stowed:false};const full=Math.sqrt(2*50*1e4);assert.ok(C.arrivalSpeed(u,50,1e4,2,.5)<full*.75,'small share: well under the full-thrust stop speed');const mid={p:{...p(C.DEPLOYED_SHIELD_REF_J*.5),maxSpeed:40},stowed:false},lo=C.arrivalSpeed(u,50,1e4,2,.5);near(C.arrivalSpeed(mid,50,1e4,2,.5),.5*full+.5*lo,1e-6,'by the share between the two');
- const big={p:{...p(C.DEPLOYED_SHIELD_REF_J),maxSpeed:20},stowed:false};near(C.arrivalSpeed(big,50,1e4,2,.5),full,1e-12,'share 1: as before');
+ const u={p:{...p(1e18),maxSpeed:1e4},stowed:false};const full=Math.sqrt(2*50*1e4);assert.ok(C.arrivalSpeed(u,50,1e4,2,.5)<full*.75,'small share: well under the full-thrust stop speed');const mid={p:{...p(C.DEPLOYED_SHIELD_REF_J*.5),maxSpeed:40},stowed:false},lo=C.arrivalSpeed(u,50,1e4,2,.5);near(C.arrivalSpeed(mid,50,1e4,2,.5),lo,1e-12,'the same plan at any share');
+ const big={p:{...p(C.DEPLOYED_SHIELD_REF_J),maxSpeed:20},stowed:false};near(C.arrivalSpeed(big,50,1e4,2,.5),lo,1e-12,'share 1 too')/* 2026-12-22 #169 (expectation changed; user「抵抗はシールド出力で決まるのでは？」): was the full-thrust stop at share 1 and between the two by the share. k(M) no longer takes the way off within metres at any share (60 MGLT is 1,200 m/s); planned so, ships ran past their mark and circled it for minutes */;
 });

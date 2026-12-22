@@ -5,6 +5,8 @@ const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));const {C}=require('../scripts/update-ship-examples.cjs').loadRuntime(root);
 const plain=x=>JSON.parse(JSON.stringify(x)),load=o=>{const s=C.deserialize(plain(o));C.syncCompartments(s);return s;};
 const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/imperial/design.json.gz'))));delete raw.armoredMaterial;
+// 2026-12-21 #168 (fixture changed): the bundled Imperial I-class is the user's R34 design; its sliding hatches are saved shut, so it carries no record. One is opened here.
+{const s=C.deserialize(plain(raw)),h=s.hatches.find(h=>C.isSlidingHatch(s,h));assert.ok(h,'the design has a sliding hatch');raw.hatches.find(x=>x.id===h.id).open=1;}
 test('the Imperial class (a hangar door open): the area is worked out once, saved with its key, and a reload takes it from the record',()=>{
  const s=load(raw);assert.ok(s.hatches.some(h=>C.isSlidingHatch(s,h)&&(h.open??0)!==0),'a sliding door is open');
  const area=C.armoredMaterialArea(s,0);assert.ok(area>0);const o=plain(C.serialize(s)),r=o.armoredMaterial;
@@ -27,8 +29,9 @@ test('a changed design has another key; a door shut needs no record; malformed r
 // compartments derived; an editor update derives the compartments, remounts and derives them again), so those are the paths checked.
 // A load that skips remount (no game path does) gets another key and works the area out again: slower, never wrong.
 test('the stored Imperial-class record is used after the worker\'s load steps and after the editor\'s update steps',()=>{
- const stored=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/imperial/design.json.gz'))));
- assert.ok(stored.armoredMaterial?.v===C.ARMORED_RECORD_VERSION,'the example carries a current record');
+ // 2026-12-21 #168 (fixture changed): no bundled design is saved with a sliding hatch open, so the record is made here from the opened one, as a save makes it.
+ const s0=C.deserialize(plain(raw));C.remount(s0,{keepFitPose:true});C.syncCompartments(s0);C.armoredMaterialArea(s0,0);const stored=plain(C.serialize(s0));
+ assert.ok(stored.armoredMaterial?.v===C.ARMORED_RECORD_VERSION,'the saved design carries a current record');
  const marked=plain(stored);marked.armoredMaterial.area=12345;
   const s=C.deserialize(plain(marked));C.remount(s,{keepFitPose:true});C.syncCompartments(s);
  assert.equal(C.armoredMaterialArea(s,0),12345,'deserialize, remount keeping the fit pose, syncCompartments (js/engine.js)');

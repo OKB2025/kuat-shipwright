@@ -6,7 +6,7 @@ const C=vm.runInContext('Core',context),plain=v=>JSON.parse(JSON.stringify(v)),n
 const {addReactantFeed}=require('./helpers/reactant-feed.cjs'),fixture=(...args)=>{const ship=fixtureWithoutFeed(...args);addReactantFeed(C,ship);return ship;};
 function fixtureWithoutFeed(){
  const ship=C.newShip({L:300,W:160,H:120,sec:'rect',plan:'rect',bowW:1,bowH:1,stern:1},'Physical engine transmission');ship.parts=[];ship.fits=[];ship.armor={hull:.01,cit:0};
- ship.parts=[{id:1,k:'gen',c:[200,60,0],d:20},{id:2,k:'fuel',c:[100,60,0],d:8},
+ ship.parts=[{id:1,k:'gen',c:[200,60,0],d:40/* 2026-12-21 #170 (fixture changed; user「8 倍」): the hull weighs eight times as much, so its built-in attitude control (5e14 W a tonne) alone asked more than the old reactor gave (was 20 m) */},{id:2,k:'fuel',c:[100,60,0],d:8},
   {id:3,k:'engine',c:[5,60,0],d:10,nozzleLength:10,reactor:1,dir:[-1,0,0],propulsionModelVersion:1,driveProfileId:'standard',machineryGradeId:'standard',ratedInputW:1e18,machineryLengthM:12,machineryRadiusM:3,machineryOffsetM:5,busFeed:true,legacyCoolingInputW:0}];
  ship.parts.push({id:9000,k:'fuel',c:[270,100,50],d:4});ship.nextId=4;ship.links=[{kind:'power',from:'p1',to:'p2',cap:6e17},{kind:'power',from:'p2',to:'p3',cap:9e17}];return ship;
 }

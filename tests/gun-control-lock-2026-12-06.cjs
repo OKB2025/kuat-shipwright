@@ -60,7 +60,7 @@ test('on the strategic map: an order may switch the turbolasers; the locked side
  {const gid=u.group;assert.ok(w.groups.has(gid));assert.equal(R.orderGroup(w,gid,{laser:'bogus'}),false);assert.equal(R.orderGroup(w,gid,{laser:'off'}),true);for(const id of w.groups.get(gid).units)assert.equal(w.units.get(id).order.laser,'off','every ship of the group');
   const cid=[...(w.ctgs?.values()||[])].find(c=>c.tgs.includes(gid))?.id;if(cid!=null){assert.equal(R.orderCtg(w,cid,{laser:'auto'}),true);assert.equal(u.order.laser,'auto','through the combined group');}else assert.equal(R.orderGroup(w,gid,{laser:'auto'}),true);
   assert.equal(JSON.parse(JSON.stringify(u.order)).laser,'auto');assert.equal(C.laserSwitchOn({order:{}}),true,'an old order without laser fires');}
- Object.assign(f,{sys:u.sys,pos:[u.pos[0]+15000,u.pos[1],u.pos[2]],warp:null,jump:null});const g=w.groups.get(f.group);if(g){g.sys=u.sys;g.inbound=null;}
+ Object.assign(f,{sys:u.sys,pos:[u.pos[0]+8000/* 2026-12-21 #169 (fixture changed; user「さらに 1/10」): the guns reach about 10 km now; was 15 km */,u.pos[1],u.pos[2]],warp:null,jump:null});const g=w.groups.get(f.group);if(g){g.sys=u.sys;g.inbound=null;}
  R.orderUnit(w,f.id,{fire:false});
  /* 2026-12-08 (#92) the scene changed, not the rule under test: both groups start on the order 'auto' and under way to their own goal, and a
     stowed ship now makes its rated acceleration (measured: 3.7 km/s after the first quarter second, 15 km/s when the enemy was seen and the

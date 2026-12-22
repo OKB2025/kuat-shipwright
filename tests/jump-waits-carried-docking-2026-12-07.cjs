@@ -59,9 +59,9 @@ test('in a system with a battle the docked ship is not launched again while the 
  assert.ok(t!=null&&w.time-aboardAt<=R.RULES.dockWaitStep*2+1,'the spool began within a retry step of the docking: aboard '+aboardAt+' s, spool '+w.time+' s');assert.equal(g.dockWait,null);assert.equal(x.status,'carried');
 });
 test('a waiting jump whose retry fails ends the docking wait; a later order waits its own full time (physics review 2026-12-07)',()=>{
- const {w,h,g,dest}=world();assert.equal(R.orderJump(w,g.id,dest).deferred,true);const t0=g.dockWait.t0;
+ const {w,h,x,g,dest}=world();assert.equal(R.orderJump(w,g.id,dest).deferred,true);const t0=g.dockWait.t0,at=x.pos.slice();
  h.manual=true/* the player takes the helm: the retry is refused */;run(w,R.RULES.dockWaitStep+.5);assert.equal(g.waitJump,null);assert.equal(g.dockWait,null,'the wait is over');
- delete h.manual;w.time+=1000/* well past DOCK_GIVE_UP_S from the first wait */;const r=R.orderJump(w,g.id,dest);assert.equal(r.deferred,true,'it waits again');assert.ok(g.dockWait.t0>t0+999,'its own start');
+ delete h.manual;x.pos=at;x.velocity=[0,0,0];x.status='ready'/* 2026-12-21 #170 (fixture changed): at the new thrust it was aboard within the retry step; it is put back where it was */;w.time+=1000/* well past DOCK_GIVE_UP_S from the first wait */;const r=R.orderJump(w,g.id,dest);assert.equal(r.deferred,true,'it waits again');assert.ok(g.dockWait.t0>t0+999,'its own start');
 });
 test('a carried ship on its own jump, warp or flown by the player is not called back (physics review 2026-12-07)',()=>{
  // The carried ship is taken out of the carrier's group (as one moved to another task group): a ship of the group itself that is flown

@@ -129,10 +129,10 @@ test('mass added by a launcher = launcher + carried rounds + magazine compartmen
   const mk=()=>{const s=C.newShip({L,W:120,H:T*2,assembly:true},'mass');s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:0,cit:0};C.placePart(s,'struct',[L/2,0,0],[L,120,T],{form:'box',paint:'#697583'},false);return s;};
   const s0=mk(),s=mk(),f=C.placeFit(s,k,[L/2,T/2,0],[0,1,0],0,false).fit,A=C.computeStats(s0),B=C.computeStats(s);
   const mag=C.missileCells(s).find(p=>p.weaponId===f.id),V=C.partVolume(mag),car=C.assetLauncherCarriedRounds(s,f).length;
-  const rest=B.mass-A.mass-C.FITS[k].mass-car*C.SHIP_MEDIUM_MISSILE.mass,expect=Math.min(V,mag.requiredVolume)*C.PARTS.vls.dens;
+  const SM=C.STRUCTURE_MASS_FACTOR/* 2026-12-21 #170 (expectation changed; user「8 倍」): the launcher and its magazine weigh eight times as much, the rounds do not */,rest=B.mass-A.mass-C.FITS[k].mass*SM-car*C.SHIP_MEDIUM_MISSILE.mass,expect=Math.min(V,mag.requiredVolume)*C.PARTS.vls.dens*SM;
   // the remaining ~20-60 t is the launcher's other small terms (present in the base without a magazine too)
-  assert.ok(rest>=expect-1&&rest<=expect+100,`${k} T${T}: magazine mass ${rest.toFixed(0)} t, expected min(V ${V.toFixed(0)}, req ${mag.requiredVolume.toFixed(0)}) × ${C.PARTS.vls.dens} = ${expect.toFixed(0)} t`);
-  if(V>mag.requiredVolume)assert.ok(rest<V*C.PARTS.vls.dens-500,`${k} T${T}: not the loose box`);
+  assert.ok(rest>=expect-1&&rest<=expect+100*SM,`${k} T${T}: magazine mass ${rest.toFixed(0)} t, expected min(V ${V.toFixed(0)}, req ${mag.requiredVolume.toFixed(0)}) × ${C.PARTS.vls.dens} = ${expect.toFixed(0)} t`);
+  if(V>mag.requiredVolume)assert.ok(rest<V*C.PARTS.vls.dens*SM-500,`${k} T${T}: not the loose box`);
  }
 });
 
@@ -165,11 +165,11 @@ test('on a hull ship the magazine displaces the rounds\' room of hull material f
  const mag=s=>C.missileCells(s).find(p=>p.assetLauncherMagazine),MV=s=>{const c=mag(s);return Math.min(C.partVolume(c),c.requiredVolume);};
  for(const k of ['mslBelly58','mslEdge57']){
   const own=(s,f)=>{const m1=C.computeStats(s).mass;s.fits=s.fits.filter(x=>x!==f);const m0=C.computeStats(s).mass;s.fits.push(f);return m1-m0;};
-  const a=plate(k,80),b=plate(k,30),ra=C.assetLauncherCarriedRounds(a.s,a.f).length*785.398+MV(a.s)*.55,rb=C.assetLauncherCarriedRounds(b.s,b.f).length*785.398+MV(b.s)*.55;
+  const a=plate(k,80),b=plate(k,30),ra=C.assetLauncherCarriedRounds(a.s,a.f).length*785.398+MV(a.s)*.55*C.STRUCTURE_MASS_FACTOR,rb=C.assetLauncherCarriedRounds(b.s,b.f).length*785.398+MV(b.s)*.55*C.STRUCTURE_MASS_FACTOR;
   const da=own(a.s,a.f),db=own(b.s,b.f);assert.ok(Math.abs(ra-rb)>1000,k+': the two plates differ');
-  const lift=(da-db)/(ra-rb),F=da/lift-ra;near(lift,1.001285,2e-4);
+  const lift=(da-db)/(ra-rb),F=da/lift-ra;near(lift,1.001285,2e-4);/* 2026-12-21 #170 (expectation changed; user「8 倍」): the magazine's structure and the hull material it displaces weigh C.STRUCTURE_MASS_FACTOR times as much; the rounds do not */
   const h=C.newShip({L:300,W:160,H:160},'h');h.fits=[];const r=C.placeFit(h,k,[150,80,0],[0,1,0],0,false);assert.ok(!r.err,k+': '+r.err);
   const S=C.computeStats(h);assert.equal(S.info[-300000-r.fit.id]?.inHull,1,k+': the magazine lies wholly in the hull');
-  const want=lift*(F+C.assetLauncherCarriedRounds(h,r.fit).length*785.398+MV(h)*(.55-.20));near(own(h,r.fit),want,1e-4);
+  const want=lift*(F+C.assetLauncherCarriedRounds(h,r.fit).length*785.398+MV(h)*(.55-.20)*C.STRUCTURE_MASS_FACTOR);near(own(h,r.fit),want,1e-4);
  }
 });

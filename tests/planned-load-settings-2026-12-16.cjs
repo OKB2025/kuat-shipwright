@@ -53,9 +53,11 @@ test('row figures and store settings survive save and load; designs carried in a
  const bp=C.cleanDesignBlueprint?C.cleanDesignBlueprint(plain(saved)):null;if(bp){assert.equal(bp.plannedStores,undefined);assert.equal(bp.plannedAir,undefined);}
 });
 
-test('the planned load still changes no figure of the design itself',()=>{
+test('the planned load weighs in the design; its crew is unchanged',()=>{
  const S=C.computeStats(ship({plannedAir:[{...AIR[0],spec:{seats:9,massT:99}}],plannedStores:{fuelSorties:50}}));
- for(const k of ['mass','cost','crew','crewCapacity','aEff'])if(typeof S0[k]==='number')assert.equal(S[k],S0[k],k);
+ // 2026-12-22 #169/#170 (expectation changed; user「航空機の重量なども数えて」「想定搭載として組み込まれるものも重量として加算して」): was mass, cost and aEff unchanged too.
+ for(const k of ['crew','crewCapacity'])if(typeof S0[k]==='number')assert.equal(S[k],S0[k],k);
+ assert.ok(S.plannedLoadT>=99*AIR[0].count*(AIR[0].size||1)*(1-1e-9)||S.plannedLoadT>=99*AIR[0].count,'the craft at the 99 t their row states: '+S.plannedLoadT);assert.ok(Math.abs(S.mass-S.plannedLoadT-S0.mass+(S0.plannedLoadT||0))<=1e-3*S0.mass,`${S.mass} - ${S.plannedLoadT} vs ${S0.mass}`);assert.ok((S.mass-S0.mass)*(S.aEff-S0.aEff)<=0,'the lighter of the two accelerates faster');
 });
 
 // physics review 2026-12-16 (FAIL and notes): the store warning reads the design's settings; fuel given in m³ or t alone takes the other from

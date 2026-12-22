@@ -58,7 +58,7 @@ test('the real small dual-purpose gun intercepts missiles and craft while automa
   run('reset();trialGunnery(.01)');assert.equal(run('trial.gun.shots'),0,'ON, no threat: no fire on ships');assert.equal(run('trial.turrets[0].pd'),true);
   run('reset();C.setAutomaticPointDefense(trial.systemsUnit,false);trialGunnery(.01)');assert.equal(run('trial.gun.shots'),0,'OFF: idle, no fire on ships (Q-3)');assert.equal(run('trial.turrets[0].pd'),true,'still a point-defence mount');assert.equal(run('trial.bolts.length'),0);
   cx.kind=kind;run('reset();trial.fire=false;threat(kind);trialGunnery(.01)');assert.equal(run('trial.gun.shots'),0);assert.equal(run('trial.turrets[0].pd'),true);assert.ok(run('trial.gun.pd')>0);assert.ok(run('trial.bolts.every(b=>b.pd&&b.target.kind===kind)'));
-  run('for(let i=0;i<30;i++)trialGunnery(.01)');assert.equal(run('downs'),1,'the actual interception bolt must destroy its target');
+  run('for(let i=0;i<300&&downs<1;i++)trialGunnery(.01)')/* 2026-12-21 #169 (fixture changed; user「1 MGLT = 20 m/s」「速度の倍率と合わせて射程の倍率も変えて」): the bolts fly at a tenth of their old speed, so they need up to 3 s (was .3 s) */;assert.equal(run('downs'),1,'the actual interception bolt must destroy its target');
  }
 });
 

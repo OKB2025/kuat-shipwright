@@ -94,7 +94,7 @@ test('giving way raises no command-room warning, and a part that gave everything
  const deck={k:'hangar',c:[110,50,0],room:[20,10,10],autoFit:false};
  for(const k of ['command','firecontrol']){const bare=placed(deck),B=C.computeStats(bare),s=placed(deck),r=C.solveInteriorPlacement(s,box(k),{mode:'direct'}),p={...r.part,id:s.nextId++};s.parts.push(p);const S=C.computeStats(s);
   assert.equal(S.warnings.filter(w=>w.code==='command-room').length,0,k+': no command-room warning');
-  near(S.mass-B.mass,.5*1000*C.PARTS[k].dens,.01*1000*C.PARTS[k].dens,k+': the mass of the kept half');near(C.partVolume(s.parts[1]),C.partVolume(bare.parts[1]),1e-9,k+': the deck keeps its room');}
+  /* 2026-12-21 #170 (expectation changed; user「大重量の燃料タンクを支えられるレベルには艦内構造や設備なども重くして」→「8 倍」): structure and equipment weigh C.STRUCTURE_MASS_FACTOR (8) times their tabled density */near(S.mass-B.mass,.5*1000*C.PARTS[k].dens*C.STRUCTURE_MASS_FACTOR,.01*1000*C.PARTS[k].dens*C.STRUCTURE_MASS_FACTOR,k+': the mass of the kept half');near(C.partVolume(s.parts[1]),C.partVolume(bare.parts[1]),1e-9,k+': the deck keeps its room');}
  /* 2026-12-16 #135 expectation changed: the crew zone kind is gone, so the zone that takes the whole part is a storage zone */const bare=legacy([],'storage'),B=C.computeStats(bare),whole=legacy([{k:'firecontrol',c:[220,40,-30],d:10}],'storage'),W=C.computeStats(whole);
  assert.equal(W.zonePartShares[1],0);assert.equal(W.fireControl,false,'directs nothing');assert.equal(W.fireControlVolume,0);near(W.mass,B.mass,1e-6,'adds no mass');
 });

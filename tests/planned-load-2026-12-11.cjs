@@ -15,20 +15,26 @@ const AIR=[{name:'X',design:XW,count:24},{name:'T',design:TIE,count:48}],GROUND=
 const base=U.ship(C),S0=C.computeStats(base);
 const loaded=U.ship(C);loaded.plannedAir=plain(AIR);loaded.plannedGround=plain(GROUND);const S1=C.computeStats(loaded);
 
-test('the planned load changes no figure of the design itself or of the fleet',()=>{
+test('the planned load weighs in the design and in what follows from its mass; it changes no other figure',()=>{
  const diff=[];for(const k of Object.keys(S0)){const x=S0[k],y=S1[k];if(typeof x==='number'&&typeof y==='number'&&Math.abs(x-y)>1e-9*Math.max(1,Math.abs(x)))diff.push(k);}
  // 2026-12-16 #135 expectation changed (user「想定搭載に乗客数を入れてその分の居住区画を格納庫付近に作り艦隊戦でも実際に搭載させる」): the planned
  // troops' quarters are built on the decks, so the living room, the troop space a fleet loads to and the capacities read from it grow by them; the
  // planned air wing stays a check only. Was: no figure changes.
  const HOUSING=['habit','crewCapacity','troopCapacity','autoHabitationVolume','unassignedVolume','habitableVolume','personCapacity','livingCapacity','autoCrewCapacity','troopVolume','droidCapacity','deckTroopRoom'/* physics review round 5: the troop quarters' own room */];
- assert.deepEqual(diff.filter(k=>!HOUSING.includes(k)),[],'mass, cost, crew, slots, hangar and deck figures stay');
+ // 2026-12-22 #169/#170 (expectation changed; user「航空機の重量なども数えて」「想定搭載として組み込まれるものも重量として加算して」): the planned load is in the design's mass, and what is worked out from the mass follows it.
+ // Was: mass, cost, acceleration and speed stay too.
+ const WEIGHT=['mass','plannedLoadT','rc','rm','weaponBudget','jumpChargeS','jumpChargeJ','jumpSpareW','thrust','aThrust','aEff','accelG','thrustG','MGLT','hyperClass','cost','fuelHours','repulsorSupport','ratedThrustN','ratedAccelMps2','maximumAccelMps2','navDemand','dissipatorPower','actualThrustN','actualInputW','actualAccelMps2','freeAccelerationMps2']/* the repulsorlift and the attitude control carry the mass, the drive and the jump field move it */;
+ assert.deepEqual(diff.filter(k=>!HOUSING.includes(k)&&!WEIGHT.includes(k)),[],'crew, slots, hangar, deck, armor, power and shield figures stay');
+ assert.equal(S1.plannedLoadT>0,true);near(S1.mass-S1.plannedLoadT,S0.mass,1e-3*S0.mass);assert.ok(S1.accelG<S0.accelG,'heavier, slower to gather way');
  assert.equal(S1.troopCapacity,S0.troopCapacity+500,'the 500 planned troops have their room');
  assert.equal(S1.aviation.embarkedCount,0,'S.aviation is the empty hangars a fleet reads');assert.ok(S1.plannedAviation.embarkedCount>0,'the planned hangars hold the planned craft');
  // #135: the fleet profile differs only by the troops' quarters (their modules, the hull's share of the hits around them, the grid's module list) and the troop room
- const F0=plain(C.fleetProfile(S0,base.name,base)),F1=plain(C.fleetProfile(S1,loaded.name,loaded)),cut=F=>({...F,modules:F.modules.filter(m=>m.k!=='quarters'&&m.k!=='hull'),grid:null});
- assert.deepEqual(cut(F1),cut(F0),'the fleet profile');assert.equal(R.designInfo(S1,F1).troopCap,R.designInfo(S0,F0).troopCap+500,'the strategic and fleet troop room (designInfo troopCap)');
+ // 2026-12-22 #170 (expectation changed, quotes as above): and by what follows the mass; a battle takes the planned load off again and puts the actual load on (unitLoadTonnes)
+ const HEAVIER=['rc','gunPlantK','accel','mglt','maxSpeed','systems','propulsion','heat','plannedLoadT'];
+ const F0=plain(C.fleetProfile(S0,base.name,base)),F1=plain(C.fleetProfile(S1,loaded.name,loaded)),cut=F=>({...F,modules:F.modules.filter(m=>m.k!=='quarters'&&m.k!=='hull'),grid:null,...Object.fromEntries(HEAVIER.map(k=>[k,null]))});
+ assert.deepEqual(cut(F1),cut(F0),'the fleet profile');for(const k of ['rc','gunPlantK','accel','mglt','maxSpeed'])near(F1[k],F0[k],1e-4*F0[k]);near(F1.plannedLoadT,S1.plannedLoadT,1e-9*S1.plannedLoadT);assert.equal(R.designInfo(S1,F1).troopCap,R.designInfo(S0,F0).troopCap+500,'the strategic and fleet troop room (designInfo troopCap)');
  const qs=F=>F.modules.filter(m=>m.k==='quarters'&&!m.name.startsWith('兵員')).map(m=>[m.name,m.deck,m.at,m.y,m.z]);assert.deepEqual(qs(F1),qs(F0),'the crew\'s quarters stay where they were (their size shares the living room with the troops\' by volume)');assert.ok(F1.modules.some(m=>m.k==='quarters'&&m.name.startsWith('兵員の居住区画')));
- assert.deepEqual(plain(S1.crewRoles),plain(S0.crewRoles),'the air wing is not in the ship\'s crew roles');
+ const roles=S=>JSON.parse(JSON.stringify(S.crewRoles,(k,v)=>typeof v==='number'?+v.toPrecision(5):v));assert.deepEqual(roles(S1),roles(S0),'the air wing is not in the ship\'s crew roles')/* 2026-12-22 #170: to five figures; the reactor and drive crews follow the power the heavier ship's attitude control takes (1e-6 of them) */;
 });
 
 test('the air wing is counted by squadrons: 12 craft of a type a squadron (rounded up), 100 each, +20 shield, +25 hyperdrive',()=>{
@@ -84,7 +90,7 @@ test('the store zones: 10 sorties of fuel, laser gas, bombs and missiles, 2 of t
 });
 
 test('empty and planned-full mass, acceleration and range',()=>{
- const L=S1.planned;near(L.empty.massT,S1.mass,1e-6*S1.mass);
+ const L=S1.planned;near(L.empty.massT,S1.mass-S1.plannedLoadT,1e-6*S1.mass);near(L.full.massT,S1.mass,1e-6*S1.mass)/* 2026-12-22 #169/#170 (expectation changed; user「想定搭載として組み込まれるものも重量として加算して」): the design's mass is the planned-full one; was empty = the design's mass */;
  const people=500+S1.plannedAirWing.total+S1.plannedAirWing.support;assert.ok(L.full.massT>=L.empty.massT+people*C.PLANNED_STORES.personT-1e-6);
  near(L.full.accelMps2,L.empty.accelMps2*L.empty.massT/L.full.massT,1e-9*L.empty.accelMps2);
  if(Number.isFinite(L.empty.rangeM))assert.ok(L.full.rangeM<=L.empty.rangeM);

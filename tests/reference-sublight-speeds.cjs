@@ -20,7 +20,8 @@ const near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.a
 // Top speeds are a / (share k(m)) (L.topSpeed).
 const L=require('./helpers/shield-output-drag.cjs').shieldOutputDrag(C);
 const dragExponent=-1,dragRate=mass=>L.rate(mass);
-const physicalSpeed=p=>L.topSpeed(p.propulsion.massKg,C.healthyMotionPlan(p).accelerationMps2*C.FLEET_RULES.accelScale);
+// 2026-12-22 #169/#170 (expectation changed; user「シールドがある機体と同様の抵抗率。そもそも反応炉の10倍として…」): a profile's field is ten seconds of its plant (10 P over 1e25 J); without a plant's figure it is the whole 1e25 J.
+const physicalSpeed=p=>L.topSpeed(p.propulsion.massKg,C.healthyMotionPlan(p).accelerationMps2*C.FLEET_RULES.accelScale,Number.isFinite(p.grid?.P)&&!p.estimated&&!p.legacyReadOnly?10*p.grid.P/1e25:1);
 const expected={imperial:60,imperial2:60,venator:50,acclamator:45,cr90:81,hammerhead:85,mc80home:60,mc80liberty:60,mc75:70,munificent:70,providence:70,providenceDn:70,subjugator:70,lucrehulk:50,nebulonb:40,gr75:20,gozanti:70,executor:40,dreadnaught:40,tie_ln:100,tie_in:110,tie_sa:90,lambda:54,xwing:100,ywing:70,awing:120,bwing:91,vwing:130,arc170:100,btlb:100,v19:100,z95:100,vulture:120,tri:125,hyena:110,laat:50,sentinel:70,uwing:95};
 C.buildDesign=()=>{throw Error('Reference-speed tests must never run a stock constructor');};
 test('published maxima and scoped source metadata are explicit, while unknown types retain assumptions',()=>{
