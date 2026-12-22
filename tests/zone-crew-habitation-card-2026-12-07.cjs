@@ -55,5 +55,5 @@ test('the card reads in English',()=>{
  assert.equal(t('居住区画と乗員'),'Quarters and Crew');assert.equal(t('甲板の居住区画（給電路を除く）'),'Quarters on the decks (less power conduits)');assert.equal(t('乗員の数（居住区画＋座席）'),'Crew capacity (quarters + seats)');
  assert.match(t('甲板に居住区画を割り当てる空きも座席もありません。部品を減らすか、船体を大きくしてください。'),/^No free deck floor for quarters/);
  assert.match(t('定員は、部品を動かす操作要員の数です。戦闘では、操作要員は各区画に散らばっています。兵員は、居住区画の残りと兵員室に乗ります。'),/^Complement is the operators/);
- assert.equal(t('区画化しない小型機の乗員は座席に乗ります。'),'On a craft without decks, the crew sit in its seats.');
+ assert.equal(t('区画化しない設計の乗員は座席に乗ります。'),'In a design without decks, the crew sit in its seats.');/* wording changed 2026-12-22 (user「区画割は小型機かどうかで決めるのではなく区画ありか無しで選べるというだけで小型機専用の設計モードではないはず」) */
 });

@@ -84,18 +84,18 @@ test('opening another ship closes the windows of the one before, before its pane
   vm.runInContext(fn+";setShip({parts:[],fits:[]},{})",c);return seen;};
  assert.deepEqual(run({drawer:true,layout:'zones',source:{}},'systems'),[[false,null,'edit']]);assert.deepEqual(run({drawer:true,layout:'performance',source:null},'spec'),[[false,null,'spec']]);
 });
-test('writing a converted save back does not measure the hull of a ship; a craft or a save without its figures is measured as before',()=>{
- const a=app.indexOf('async function loadSaved(id)'),fn=app.slice(a,app.indexOf('async function exportDesign()',a)),run=rec=>{const s={name:'x',retiredCells:2};let shown=null;
-  const c=vm.createContext({console,setTimeout(){},SAVE_CONVERSION_FLAGS:['retiredCells'],Store:{list:async()=>[{id:1,data:'d',...rec}]},unpack:async()=>({}),C:{SHIP_CLASSES:C.SHIP_CLASSES,deserialize:()=>s},setShip(x){shown=x._statsCraft;},closeSheet(){},toast(){},esc:String,ship:null,showTitle(){}});
-  return vm.runInContext(fn+';loadSaved(1)',c).then(()=>shown);};
- return Promise.all([run({len:1137}),run({len:12}),run({len:62}),run({len:1137,provisional:true}),run({})]).then(r=>assert.deepEqual(r,[false,undefined,undefined,undefined,undefined]));
+test('writing a converted save back does not measure the hull: a save asks for no class',()=>{
+ /* the zoning a save writes was decided by the class, and a Venator's hull was measured for it (4.5 s). 2026-12-22 (user「区画割は小型機かどうかで決めるのではなく区画ありか無しで選べるというだけで小型機専用の設計モードではないはず」) it is the designer's choice, saved as such. */
+ const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),a=src.indexOf('function v3Serialize(ship){'),fn=src.slice(a,src.indexOf('\nfunction ',a+20));
+ assert.match(fn,/o\.zoning=shipZoning\(ship\)/);assert.doesNotMatch(fn,/isCraft\(|shipClassOf\(/);assert.doesNotMatch(src.slice(src.indexOf('function shipZoning(ship){')).split('\n')[0],/isCraft|shipClass|shipBounds/);
+ assert.doesNotMatch(app,/_statsCraft/);
 });
 
 // second review 2026-12-22: the zones stand in the interior's parts list too, and a window drawn while figures were awaited must not keep saying so when they come or fail.
 const engineWorld=()=>{const c=vm.createContext({console:{error(){}},log:[]});vm.runInContext(`var html='list',zone=null,focused=null;const none=()=>{},panel={querySelector:q=>q==='#zone-list'?zone:q.startsWith('#zone-list [')?{focus(){log.push('focus '+q);}}:null,insertAdjacentHTML(at,h){log.push(at+':'+h);zone={contains:x=>x===focused&&!!x,remove(){zone=null;log.push('removed');}};}},
  document={querySelector:()=>null,get activeElement(){return focused;}},$=q=>q==='#panel'?panel:null;
  let ship={parts:[]},S=null,prevS=null,dragSnap=null,autosavedRecordKey=null,autosavedArmoredKey=null,deckHeatBase=null;const C={},st={tab:'edit',sel:null},live={},meshStore={},designUI={drawer:true,layout:'list',space:'interior'},eng={gen:1,sentGen:1,statsGen:0,geoGen:0,error:null};
- const renderStrip=none,renderSpecTargets=none,renderPanelInfo=none,updateAviationUI=none,refreshOverlay=none,engineStatus=none,hideBusyOverlay=none,zoningNotice=none,kickEngine=none,interiorKey=none,armMode=()=>false,selSingle=()=>false,deckHeatFollow=()=>true,toast=none,esc=String,renderPanel=()=>log.push('panel'),refreshZoneOverlay=()=>log.push('overlay'),zoneListHTML=()=>eng.error?'failed':S?'rooms':'';
+ const renderStrip=none,renderSpecTargets=none,renderPanelInfo=none,updateAviationUI=none,refreshOverlay=none,engineStatus=none,hideBusyOverlay=none,kickEngine=none,interiorKey=none,armMode=()=>false,selSingle=()=>false,deckHeatFollow=()=>true,toast=none,esc=String,renderPanel=()=>log.push('panel'),refreshZoneOverlay=()=>log.push('overlay'),zoneListHTML=()=>eng.error?'failed':S?'rooms':'';
  ${fnText('refreshZoneList')}${fnText('onEngineStats')}${fnText('onEngineError')}`,c);return x=>vm.runInContext(x,c);};
 test('the zones in the interior\'s parts list are written again when the figures arrive or fail, without drawing the list anew',()=>{
  let run=engineWorld();run('onEngineStats({gen:1,stats:{}})');assert.equal(run('log.join()'),'beforeend:rooms,overlay','a list opened before the first figures gets its zones');
