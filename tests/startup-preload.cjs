@@ -50,7 +50,8 @@ test('a touch after everything is prepared, or after preparation was given up, d
  const s=setup(['imperial']);try{await wait(300);s.workers[0].reply();s.workers[0].reply();assert.equal(s.pre.state.phase,'complete');s.events.get('pointerdown')();await wait(300);assert.equal(s.pre.state.phase,'complete');assert.equal(s.workers.length,1);}finally{s.pre.stop();}
  const t=setup(['imperial']);try{await wait(300);t.workers[0].reply({src:'unavailable'});t.events.get('pointerdown')();await wait(300);assert.equal(t.pre.state.phase,'unavailable');}finally{t.pre.stop();}
 });
-test('a Worker that cannot be started ends the preparation instead of being tried once for each design',async()=>{
+test('a Worker that cannot be started twice in a row ends the preparation instead of being tried once for each design; one failure does not',async()=>{
  const events=new Map(),scope={document:{hidden:false,addEventListener(){},removeEventListener(){}},addEventListener(k,f){events.set(k,f);},removeEventListener(){}};let tries=0;
- const pre=createPreloader({keys:['a','b','c'],scope,idleMs:1,createWorker:async()=>{tries++;throw Error('source snapshot unavailable');}});try{await wait(900);assert.equal(tries,1);assert.equal(pre.state.phase,'unavailable');assert.equal(pre.state.failed,0);}finally{pre.stop();}
+ const pre=createPreloader({keys:['a','b','c'],scope,idleMs:1,createWorker:async()=>{tries++;throw Error('source snapshot unavailable');}});try{await wait(1200);assert.equal(tries,2);assert.equal(pre.state.phase,'unavailable');assert.equal(pre.state.failed,0);}finally{pre.stop();}
+ const s=slow(['imperial'],1,1),start=s.workers;let first=true;const again=createPreloader({keys:['a'],scope,idleMs:1,createWorker:async()=>{if(first){first=false;throw Error('out of memory');}const w={postMessage(){},terminate(){this.terminated=true;}};start.push(w);return w;}});try{await wait(1200);assert.equal(again.state.phase,'preparing');assert.equal(first,false);}finally{again.stop();s.pre.stop();}
 });

@@ -46,16 +46,17 @@ browser may still hold the page of the version before, whose checksums the new
 files cannot match. Now:
 
 1. **The page is older than the files.** `replaceOlderPage()` asks the server for
-   the page once. When its list of checksums differs from the running one, the
-   browser opens the newer page (`_kspage` in the address marks that this was
-   done, and is taken off the address after the start). A page that carries the
+   the page once (20 s at most). When its list holds the checksum of the bytes
+   that arrived, the browser opens that page (`_kspage` in the address marks that
+   this was done, and is taken off the address after the start). A page that does
+   not list them (an older copy still handed out) is no replacement. A page that carries the
    mark is never replaced again, so there is no loop. Nothing the player made is
    touched: at this point the application has not started.
 2. **One download failed.** `fetchSource()` asks for that file once more at a
    fresh address, and the bytes still have to match the checksum. The Worker is
    used as usual.
 3. **The Worker did not start.** `js/engine.js` tries a second Worker before it
-   runs the engine on the page.
+   runs the engine on the page (not after two minutes without any answer).
 
 ## Static Pages and future merges
 

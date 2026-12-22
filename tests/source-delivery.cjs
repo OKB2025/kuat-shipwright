@@ -78,7 +78,7 @@ async function load(options = {}) {
   if (!options.noFetch) cx.fetch = async (url, init = {}) => {
     requests.push({url, ...init});
     const at = new URL(url, origin), file = at.pathname.replace(/^\/app\//, ''), again = at.searchParams.has('_ksload');
-    if (at.searchParams.has('_kspage')) { const site = options.siteIsPage ? cx.KS_FILES : options.site; if (!site) throw new Error('offline'); return {ok:true, text:async()=>`<script>window.KS_FILES=${JSON.stringify(site)};</script>`}; }
+    if (at.searchParams.has('_kspage')) { const site = options.siteIsPage ? cx.KS_FILES : typeof options.site === 'function' ? options.site(current) : options.site; if (!site) throw new Error('offline'); return {ok:true, text:async()=>`<script>window.KS_FILES=${JSON.stringify(site)};</script>`}; }
     if (file === options.failFetch || file === options.failOnce && !again) throw new Error('temporary source failure');
     const source = init.cache === 'no-cache' ? current[file] : stale[file];
     if (options.streaming) {
@@ -184,9 +184,9 @@ test('missing crypto keeps identical main/worker rendering but disables persiste
 
 // 2026-12-22 (user「あとタイトル画面から動かなくなったので確認」): one source that failed once, or was of another release than the page, put the engine on the
 // interface thread for the visit (a large ship then stopped the screen for minutes), and sources of two releases could run together.
-const siteHashes = (over = {}) => ({hashes:{...Object.fromEntries(all.map(f=>[f,'0'.repeat(64)])), ...over}});
+const siteHashes = (current, over = {}) => ({hashes:{...Object.fromEntries(all.map(f=>[f,createHash('sha256').update(current[f]).digest('hex')])), ...over}});
 test('a page of an older release than its sources is replaced once by the present page; none of its sources of the other release runs', async () => {
-  const r = await load({hashes:{[files.core]:'other', [files.app]:'other'}, site:siteHashes()});
+  const r = await load({hashes:{[files.core]:'other', [files.app]:'other'}, site:siteHashes});
   assert.equal(r.replaced.length,1,'one replacement for all the files that do not fit'); assert.ok(new URL(r.replaced[0]).searchParams.get('_kspage'));
   assert.equal(new URL(r.replaced[0]).pathname,'/app/index.html');
   assert.equal(r.status.textContent,'新しい版に切り替えています…');
@@ -194,10 +194,17 @@ test('a page of an older release than its sources is replaced once by the presen
   assert.equal(r.requests.filter(q=>/_ksload/.test(q.url)).length,0,'nothing is fetched again for a page that goes');
 });
 test('the page that was put in its place is not replaced again: no endless reload', async () => {
-  const r = await load({hashes:{[files.core]:'other'}, site:siteHashes(), marked:true});
+  const r = await load({hashes:{[files.core]:'other'}, site:siteHashes, marked:true});
   assert.equal(r.replaced.length,0); assert.equal(r.requests.filter(q=>/_kspage/.test(q.url)).length,0);
   for (let n = 0; n < 5; n++) await tick();
   assert.equal(new URL(r.location.href).searchParams.has('_kspage'),false,'the mark leaves the address once everything has run, so a later release can replace the page again');
+});
+test('a page the site still hands out from an older release is no replacement: it does not list the bytes that arrived', async () => {
+  const older = current => siteHashes(current, {[files.core]:'0'.repeat(64)}), r = await load({hashes:{[files.core]:'other'}, site:older});
+  assert.equal(r.replaced.length,0); assert.equal(r.requests.filter(q=>/_kspage/.test(q.url)).length,1,'the page is asked for once'); assert.equal(r.requests.filter(q=>q.url.includes(files.core)&&/_ksload/.test(q.url)).length,1);
+});
+test('a download that broke off is no reason to ask for the page', async () => {
+  const r = await load({hashes:{}, failOnce:files.core, site:siteHashes}); assert.equal(r.replaced.length,0); assert.equal(r.requests.filter(q=>/_kspage/.test(q.url)).length,0); assert.ok(r.worker);
 });
 test('a source that failed once is fetched again past every kept copy, checked, and the Worker runs', async () => {
   const r = await load({hashes:{}, failOnce:files.gfx});

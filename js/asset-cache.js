@@ -10,7 +10,7 @@ async function getBlob(url,expected,onBytes=()=>{},from=url){
  if(expected&&W.caches&&W.crypto?.subtle){try{cache=await W.caches.open(CACHE);key=new URL(url,W.KS_ASSET_BASE||W.document?.baseURI||W.location?.href);key.searchParams.set('_ksasset',expected);const hit=await cache.match(key.href);if(hit){const b=await hit.blob();if(await digest(b)===expected){onBytes(b.size);return b;}await cache.delete(key.href);}}catch{cache=null;}}
  const r=await fetch(from,{cache:'no-cache',priority:'low'});if(!r.ok)throw Error(url+' ('+r.status+')');
  const parts=[];if(r.body?.getReader){const reader=r.body.getReader();for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);onBytes(value.byteLength);}}else{const b=await r.arrayBuffer();parts.push(b);onBytes(b.byteLength);}
- const blob=new Blob(parts,{type:'text/javascript'});if(expected&&W.crypto?.subtle&&await digest(blob)!==expected)throw Error('Source checksum mismatch: '+url);
+ const blob=new Blob(parts,{type:'text/javascript'});if(expected&&W.crypto?.subtle){const got=await digest(blob);if(got!==expected)throw Object.assign(Error('Source checksum mismatch: '+url),{sha256:got});}
  if(cache&&key)try{await cache.put(key.href,new Response(blob));for(const old of await cache.keys()){const u=new URL(old.url);if(u.origin===key.origin&&u.pathname===key.pathname&&u.href!==key.href)await cache.delete(old);}}catch{}
  return blob;
 }
@@ -26,7 +26,7 @@ function createPreloader({keys,createWorker,busy=()=>false,onProgress=()=>{},idl
  // Items are example keys, or {key, load} for a saved design (load() gives its JSON; user decision 2026-11-21: examples and the
  // user's designs are treated alike, so saved designs are prepared in the background as the examples are).
  const seen=new Set(),list=keys.map(k=>typeof k==='string'?{key:k}:k).filter(k=>k&&k.key&&!seen.has(k.key)&&seen.add(k.key)).map(k=>({...k,trial:false})),done=new Set(),failed=new Set();
- let worker=null,timer=null,monitor=null,inflight=null,token=0,stopped=false,quietUntil=0,serial=0,starting=false;
+ let worker=null,timer=null,monitor=null,inflight=null,token=0,stopped=false,quietUntil=0,serial=0,starting=false,unstarted=0;
  const state={phase:'waiting',ready:0,failed:0,total:list.length,current:null};
  const notify=phase=>{state.phase=phase;state.ready=done.size;state.failed=failed.size;onProgress({...state});};
  const blocked=()=>stopped||scope.document?.hidden||busy()||Date.now()<quietUntil;
@@ -39,8 +39,8 @@ function createPreloader({keys,createWorker,busy=()=>false,onProgress=()=>{},idl
  async function run(){
   timer=null;if(blocked()){schedule();return;}if(worker||starting||!list.length)return;
   starting=true;state.current=list[0].key;notify('preparing');let w=null;
-  // A Worker that does not start will not start for the next design either: the designs are then worked out when they are opened.
-  try{w=await createWorker();}catch(error){starting=false;if(stopped)return;state.lastError=String(error?.message||error);close();stopped=true;notify('unavailable');return;}
+  // A Worker that does not start is tried once more; one that fails twice in a row will not start for the next design either: the designs are then worked out when they are opened.
+  try{w=await createWorker();unstarted=0;}catch(error){starting=false;if(stopped)return;state.lastError=String(error?.message||error);if(++unstarted<2){notify('waiting');schedule();return;}close();stopped=true;notify('unavailable');return;}
   // Touched while it started: the Worker that is up waits for the quiet time instead of being started again.
   while(!stopped&&!scope.document?.hidden&&!busy()&&Date.now()<quietUntil)await new Promise(r=>setTimeout(r,Math.max(20,quietUntil-Date.now())));
   starting=false;if(blocked()||!w){w?.terminate();if(!stopped)notify('waiting');schedule();return;}

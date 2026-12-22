@@ -22,10 +22,10 @@ test('a draft that was not opened shows no 「設計を展開中…」 card when
 test('the preparation of the title leaves a mark in the tab while it works, takes it away when it rests or the page is left, and is held when it finds one',()=>{
  const at=app.indexOf('const tab=(()=>{try{return window.sessionStorage;}'),block=app.slice(app.lastIndexOf('\n',at)+1,app.indexOf('window.KSPreload=',at));assert.ok(at>0);
  assert.match(block,/if\(mode==='worker'&&!ended&&boot\?\.createBackgroundWorker/,'held when the mark is found');
- const run=(stored,phases)=>{const store=new Map(stored?[['yard.preparing','1']]:[]),on={};const c=vm.createContext({window:{sessionStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}},preparation:null,preparationStatus(){},store,phases});
-  vm.runInContext(block.slice(0,block.indexOf('if(mode===')).replace(/const tab=/,'var tab=').replace(/,mark=on/,',mark=globalThis.mark=on').replace('let ended','var ended'),c);const seen=[];for(const p of phases){c.mark(p==='preparing');seen.push(store.has('yard.preparing'));}return {ended:c.ended,phase:c.preparation?.phase,seen};};
+ const run=(stored,phases)=>{const store=new Map(stored?[['yard.preparing','1']]:[]),on={};const c=vm.createContext({window:{addEventListener:(k,f)=>{on[k]=f;},sessionStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}},preparation:null,preparationStatus(){},store,phases});
+  vm.runInContext(block.slice(0,block.indexOf('if(mode===')).replace(/const tab=/,'var tab=').replace(/,mark=on/,',mark=globalThis.mark=on').replace('let ended','var ended'),c);const seen=[];for(const p of phases){c.mark(p==='preparing');seen.push(store.has('yard.preparing'));}const phase=c.preparation?.phase;on.pagehide();return {ended:c.ended,phase,seen,left:store.has('yard.preparing')};};
  assert.deepEqual(run(false,['preparing','waiting','preparing','complete']).seen,[true,false,true,false]);assert.equal(run(false,[]).ended,false);
- const held=run(true,[]);assert.equal(held.ended,true);assert.equal(held.phase,'held');
+ const held=run(true,[]);assert.equal(held.ended,true);assert.equal(held.phase,'held');assert.equal(held.left,false,'a page left in the ordinary way, held or not, takes the mark along');
  assert.match(app,/addEventListener\('pagehide',\(\)=>mark\(false\)\)/);assert.match(app,/mark\(s\.phase==='preparing'\)/);
 });
 // The zone and deck windows (区画割, 甲板) and the see-through view, on a large ship: the interface thread worked their tables out by itself, 6-24 s at a time.
@@ -42,10 +42,19 @@ test('before the figures of a new ship the page measures no zone and no deck; wi
  run('arrive(2,{zones:ZONES,decks:DECKS})');assert.equal(run('zoneReportNow()===ZONES'),true);assert.equal(run('zoneReportNow(true)===ZONES'),true);assert.equal(run('deckReportNow()===DECKS'),true);assert.equal(run('asked.length'),0);
  run('ship.deckHeatM3=9;eng.gen=3');assert.equal(run('zoneReportNow()===ZONES'),true,'settling the converters on the decks changes no zone');assert.equal(run('deckReportNow()===DECKS'),true);assert.equal(run('asked.length'),0);
 });
+test('figures that come before the shapes of the same generation: the zones\' table is of the design as adopted',()=>{
+ // regression review 2026-12-22: a tab in the background, or a slow page, adopts the Worker's design in slices; the figures can arrive before the last one, and the adoption changes public fields.
+ const run=windows();run('arrive(2,{zones:ZONES,decks:DECKS});eng.statsMs=70000;ship.parts=[{id:1,float:false}]');assert.notEqual(run('zoneReportNow()===ZONES'),true);
+ const at=app.indexOf('if(eng.interior?.key&&eng.interior.S===S&&eng.statsGen===msg.gen)'),commit=app.indexOf('const commit=()=>{'),line=app.slice(at,app.indexOf('/*',at));assert.ok(commit>0&&at>commit&&at-commit<4200,'in the commit of the adoption');
+ run('var msg={gen:1};'+line);assert.notEqual(run('zoneReportNow()===ZONES'),true,'another generation');run('msg={gen:2};'+line);assert.equal(run('zoneReportNow()===ZONES'),true);
+ run('ship.zones={root:{id:1,kind:"hangar"}};eng.gen=3');assert.notEqual(run('zoneReportNow()===ZONES'),true,'an edit after it still counts');
+ run('eng.error="failed";asked.length=0;zoneReportNow()');assert.equal(run('asked.join()'),'zones','after an update that failed no figures are coming: measured here');
+ run('eng.error=null;C.zoneReport=()=>({zones:[{id:1,kind:"empty",volume:3}],cuts:[],total:{empty:3,storage:0}})');const T=run('zoneReportNow().total');assert.ok(Number.isNaN(T.empty));assert.equal(T.storage,0,'no storage zone: 0, not a figure that is coming');
+});
 test('an edited design is not shown the zones measured before the edit; the decks stay those of the last figures until the next arrive',()=>{
  const run=windows();run('arrive(2,{zones:ZONES,decks:DECKS});ship.zones={root:{id:1,kind:"hangar"}};eng.gen=3');
  assert.notEqual(run('zoneReportNow()===ZONES'),true);assert.equal(run('asked.join()'),'zones');run('asked.length=0;zoneReportNow(true)');assert.equal(run('asked.join()'),'zone lines','the lines ask for the rooms alone');
- run('asked.length=0');assert.equal(run('deckReportNow()===DECKS'),true);assert.equal(run('asked.length'),0);
+ run('asked.length=0');assert.equal(run('deckReportNow()===DECKS'),true);assert.equal(run('asked.length'),0);assert.match(fnText('decksHTML'),/eng\.statsGen<eng\.gen\?'<p class="note" data-deck-pending>/,'and the window says that they are of before the change');
  run('ship.zones=null;dragSnap="x";zoneReportNow()');assert.equal(run('asked.join()'),'zones','while an edit is under way the page measures the design as it is held');
  run('dragSnap=null;asked.length=0;arrive(2,{zones:ZONES,decks:DECKS});zoneReportNow()');assert.equal(run('asked.join()'),'zones','figures of an older generation are not taken for the design as it stands');
  run('asked.length=0;arrive(3,null);zoneReportNow();deckReportNow()');assert.equal(run('asked.join()'),'zones,decks','an engine that sent no table: worked out here, as before');

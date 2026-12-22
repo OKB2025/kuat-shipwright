@@ -1653,10 +1653,10 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 
 <style>.ks-language{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 0;color:#b7c9d2}.ks-language select{font:inherit;color:#eef4f7;background:#14232c;border:1px solid #34505e;border-radius:6px;padding:6px}.brand,.brand-txt{min-width:0}.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html[lang=en] #tabs button{font-size:11px}.title-foot{flex-wrap:wrap}</style>
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
-window.KS_EN_SRC="js/lang-en.js?v=5e41d2cf7e";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
+window.KS_EN_SRC="js/lang-en.js?v=4fd8333459";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
 <script src="js/i18n.js?v=4b3c56c2bb"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8125,"data/reference.js":12217554,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":7965368,"data/fleet.js":8006090,"js/core.js":5983243,"js/gfx.js":444538,"js/engine.js":95670,"js/app.js":2288855},"hashes":{"js/asset-cache.js":"bc6df3a1982da7646cd273f6810ba1dc0c0698906818f26c23bfb251a84b9db9","data/reference.js":"24359906b21cbc3529dd6dc1f86fe4ea68031ccddf868f13a7f129281252e513","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"e3b4ce3e6575fdea7e41436e42084405fdabd1b019ddcd110753fdc042b847ba","data/fleet.js":"8ce5f5138159926f79648b1d3b7fbb48d3768e7034d9c76020bf9fc24c92a64b","js/core.js":"06d014a1503b13ec1347e88fe59fd2e5b48756506d829abc52f44750fd689369","js/gfx.js":"da455922ff9e240551d5c8d0a0673747b75086517c4c80b6501f3b5a6a7bc358","js/engine.js":"1182da1fc55152cb493c8f337a12c859798d0837ce40918a963a7024a8ba071f","js/app.js":"958db068aac2c71db945817ec951ece780fe892e50c4142e205af31cb36468fb"},"preload":"js/asset-cache.js"};</script>
-<script src="js/asset-cache.js?v=bc6df3a1982d"></script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":12217554,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":7965368,"data/fleet.js":8006090,"js/core.js":5983243,"js/gfx.js":444538,"js/engine.js":95857,"js/app.js":2289484},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"24359906b21cbc3529dd6dc1f86fe4ea68031ccddf868f13a7f129281252e513","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"e3b4ce3e6575fdea7e41436e42084405fdabd1b019ddcd110753fdc042b847ba","data/fleet.js":"8ce5f5138159926f79648b1d3b7fbb48d3768e7034d9c76020bf9fc24c92a64b","js/core.js":"06d014a1503b13ec1347e88fe59fd2e5b48756506d829abc52f44750fd689369","js/gfx.js":"da455922ff9e240551d5c8d0a0673747b75086517c4c80b6501f3b5a6a7bc358","js/engine.js":"2ba8beb89add708db84a24d9ba51ada59e55d991073057803adaf889e7cf53d7","js/app.js":"b7134b4ad88ea5bc97b0caff99b14350351f075339c5cb405edb917fc05ee94f"},"preload":"js/asset-cache.js"};</script>
+<script src="js/asset-cache.js?v=eff56e2979d1"></script>
 <script>
 /* ============================================================
    boot.js — title screen first, then the 3D assets, the engine
@@ -1791,20 +1791,23 @@ async function fetchBlob(u, onBytes, from = u) {
 // page (the public site lets a browser keep index.html for ten minutes, while the sources are asked for anew), put the whole engine on the
 // interface thread for the visit: a large ship then stopped the screen for minutes, and sources of two releases ran together. Now an older page
 // is replaced by the site's present one, once; otherwise the source is fetched once more past every kept copy, and checked in the same way.
+// The site's page is taken only when it lists the very bytes that arrived (got): a cut-off download, or a page older than this one, is no reason.
 const PAGE_MARK = '_kspage';
-let olderPage = null;
-function replaceOlderPage() {
-  return olderPage || (olderPage = (async () => {
-    if (!FILES?.hashes || !/^https?:/.test(location.protocol) || new URL(location.href).searchParams.has(PAGE_MARK)) return false;
+let sitePage = null, leaving = false;
+async function replaceOlderPage(u, got) {
+  if (leaving) return true;
+  if (!got || !FILES?.hashes || !/^https?:/.test(location.protocol) || new URL(location.href).searchParams.has(PAGE_MARK)) return false;
+  const at = new URL(location.href); at.searchParams.set(PAGE_MARK, fallbackToken);
+  sitePage ||= (async () => {
+    const stop = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => stop?.abort(), 20000);
     try {
-      const at = new URL(location.href); at.searchParams.set(PAGE_MARK, fallbackToken);
-      const r = await fetch(at.href, {cache: 'reload'}); if (!r.ok) return false;
-      const m = (await r.text()).match(/window\.KS_FILES=(\{[^\n]*\});/), now = m && JSON.parse(m[1]).hashes;
-      if (!now || Object.keys(now).length === Object.keys(FILES.hashes).length && Object.keys(now).every(k => now[k] === FILES.hashes[k])) return false;
-      status('新しい版に切り替えています…'); splashSet(null, '新しい版に切り替えています…');
-      location.replace(at.href); return true;
-    } catch (e) { return false; }
-  })());
+      const r = await fetch(at.href, {cache: 'reload', ...(stop ? {signal: stop.signal} : {})}); if (!r.ok) return null;
+      const m = (await r.text()).match(/window\.KS_FILES=(\{[^\n]*\});/); return m && JSON.parse(m[1]).hashes || null;
+    } catch (e) { return null; } finally { clearTimeout(t); }
+  })();
+  const now = await sitePage; if (leaving) return true; if (now?.[u] !== got) return false;
+  leaving = true; status('新しい版に切り替えています…'); splashSet(null, '新しい版に切り替えています…');
+  location.replace(at.href); return true;
 }
 // Once everything is in, the mark leaves the address: after a later release the page may be replaced again.
 function clearPageMark() {
@@ -1814,8 +1817,9 @@ async function fetchSource(u, onBytes) {
   try { return await fetchBlob(u, onBytes); }
   catch (e) {
     console.warn('source fetch', u, e && e.message);
-    if (await replaceOlderPage()) return new Promise(() => {}); // nothing of this page runs further
-    return fetchBlob(u, () => {}, fallbackURL(u));
+    if (await replaceOlderPage(u, e?.sha256)) return new Promise(() => {}); // nothing of this page runs further
+    try { return await fetchBlob(u, () => {}, fallbackURL(u)); }
+    catch (last) { if (await replaceOlderPage(u, last?.sha256)) return new Promise(() => {}); throw last; }
   }
 }
 let blobScripts = true;

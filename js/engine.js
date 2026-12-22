@@ -179,7 +179,9 @@ function interiorOut(ship,S,transfer){
  if(typeof C.withFrozenStructures!=='function'||typeof C.zoneReport!=='function')return null;const out={zones:null,decks:null,plans:null,side:null};
  C.withFrozenStructures(()=>{/* one division into decks for the whole table and every plan (1.4 s each on a large ship otherwise) */
   try{out.zones=C.zoneReport(ship);}catch(e){out.zones=null;}
-  try{out.decks=C.deckReport(ship,S);if(out.decks){out.plans={};for(const d of out.decks.decks){const G=C.deckPlanGrid(ship,S,d.index);out.plans[d.index]=G;transfer.push(G.codes.buffer);}out.side=C.deckSideGrid(ship,S);transfer.push(out.side.codes.buffer);}}catch(e){out.decks=out.plans=out.side=null;}
+  try{out.decks=C.deckReport(ship,S);}catch(e){out.decks=null;}
+  if(out.decks){out.plans={};for(const d of out.decks.decks)try{const G=C.deckPlanGrid(ship,S,d.index);out.plans[d.index]=G;transfer.push(G.codes.buffer);}catch(e){}/* that deck is drawn empty, as before */
+   try{out.side=C.deckSideGrid(ship,S);transfer.push(out.side.codes.buffer);}catch(e){out.side=null;}}
  });
  return out;
 }
@@ -1185,7 +1187,7 @@ async function start(src, opts = {}) {
     // 2026-12-22 (user「タイトル画面から動かなくなったので確認」): a first worker that did not start (a phone short of memory while everything loads) gets one more
     // try before the engine goes to the interface thread, where a large ship stops the screen. Without a source snapshot the factory refuses at once.
     const again = globalThis.KSBoot?.createBackgroundWorker;
-    const w = await (opts.workerReady ? again ? Promise.resolve(opts.workerReady).catch(e => { console.warn('engine worker did not start, trying once more:', e?.message); return again.call(globalThis.KSBoot); }) : opts.workerReady : bootWorker(src, opts.timeout));
+    const w = await (opts.workerReady ? again ? Promise.resolve(opts.workerReady).catch(e => { if (e?.message === 'worker timeout') throw e;/* two minutes without an answer: another wait as long helps nobody */ console.warn('engine worker did not start, trying once more:', e?.message); return again.call(globalThis.KSBoot); }) : opts.workerReady : bootWorker(src, opts.timeout));
     w.onmessage = (e) => dispatch(e.data);
     w.onerror = (e) => { e.preventDefault?.(); console.error('engine worker failed', e.message); fail(); };
     worker = w; mode = 'worker'; send = (m, tr) => w.postMessage(m, tr || []);
