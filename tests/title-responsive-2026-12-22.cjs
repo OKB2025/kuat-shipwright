@@ -36,7 +36,9 @@ const windows=()=>{const c=vm.createContext({asked:[],console});vm.runInContext(
  ${lineText('zoneFiguresWait')}${lineText('interiorOfFigures')}${lineText('interiorNow')}${lineText('interiorKey')}${fnText('zoneReportNow','\nfunction ').slice(0,-10)}${lineText('deckReportNow')}
  const arrive=(gen,interior)=>{S={};eng.statsGen=gen;eng.interior=interior?{...interior,S,key:gen===eng.gen?interiorKey():null}:null;};`,c);const run=x=>vm.runInContext(x,c);run('var ZONES='+JSON.stringify(ZONES)+',DECKS='+JSON.stringify(DECKS));return run;};
 test('before the figures of a new ship the page measures no zone and no deck; with them it shows the tables the Worker sent',()=>{
- const run=windows();assert.equal(run('zoneReportNow()'),null);assert.equal(run('zoneReportNow(true)'),null);assert.equal(run('deckReportNow()'),null);assert.equal(run('asked.length'),0);
+ const run=windows();run('C.shipZoning=()=>{asked.push("class");return "decks";};');
+ for(const name of ['zonesHTML','decksHTML']){const t=fnText(name),at=t.indexOf('if(!ship||C.shipZoning'),to=at>0?at:t.indexOf('if(ship&&C.shipZoning');assert.ok(to>0,name);assert.match(run('('+t.slice(0,to)+'})()'),/計算/,name+' says that it waits, and asks for nothing');}
+ assert.equal(run('zoneReportNow()'),null);assert.equal(run('zoneReportNow(true)'),null);assert.equal(run('deckReportNow()'),null);assert.equal(run('asked.length'),0);
  run('arrive(2,{zones:ZONES,decks:DECKS})');assert.equal(run('zoneReportNow()===ZONES'),true);assert.equal(run('zoneReportNow(true)===ZONES'),true);assert.equal(run('deckReportNow()===DECKS'),true);assert.equal(run('asked.length'),0);
  run('ship.deckHeatM3=9;eng.gen=3');assert.equal(run('zoneReportNow()===ZONES'),true,'settling the converters on the decks changes no zone');assert.equal(run('deckReportNow()===DECKS'),true);assert.equal(run('asked.length'),0);
 });
