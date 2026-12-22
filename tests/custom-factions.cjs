@@ -10,7 +10,7 @@ function runtime(lang=false){const context=vm.createContext({console,navigator:{
 const plain=v=>JSON.parse(JSON.stringify(v)),jp=/[぀-ヿ㐀-鿿]/;
 // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the built-in xwing/awing types are retired, so the guard faction
 // names the bundled X-wing and A-wing designs by their design keys (checked against Rts.exampleCraftKeys in the first test).
-const XW='dsn1b4frpl_1gixqug',AW='dsnh3l5dy_4zzzgz';
+const {xwing:XW,awing:AW}=require('./helpers/bundled-craft.cjs')/* 2026-12-22 the list the other tests read: the keys follow the calculation version */;
 const GUARD={id:'u_guard',name:'星域防衛隊',nameEn:'Sector Guard',short:'防衛隊',color:'#22CC99',emblem:'hex',paint:'dark',eras:['gcw','cw'],home:'corellia',base:'rebel',
  fleet:{caps:['mc75'],escorts:['cr90','nebulonb'],recon:['cr90'],perTg:3},craft:[XW,AW,'bogus'],ground:{name:'防衛連隊',companies:['infantry','armor','recon','infantry'],vehicles:{armor:{t2b:2},recon:{speeder:4,bogus:1}}},
  air:'strip',strategy:'aggressive',enemies:['empire','u_nope'],allies:['rebel']};

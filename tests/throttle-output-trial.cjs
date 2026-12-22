@@ -151,7 +151,7 @@ test('reverse output uses paid propulsion and changes the acceleration direction
 test('position and velocity agree across frame partitions under constant output and resistance',()=>{
  setup({velocity:[500,10,-2],tele:3});run('trialStep(1)');const a=plain(run('({P:trial.P,V:trial.V})'));
  setup({velocity:[500,10,-2],tele:3});run('for(let i=0;i<100;i++)trialStep(.01)');const b=plain(run('({P:trial.P,V:trial.V})'));
- for(const k of ['P','V'])for(let i=0;i<3;i++)near(a[k][i],b[k][i],`${k}${i} partition`);
+ for(const k of ['P','V'])for(let i=0;i<3;i++)near(a[k][i],b[k][i],`${k}${i} partition`,5e-9/* 2026-12-22 #184 (tolerance changed; answer「5倍速く」): was 1e-9 when the engines added 9.9 m/s in the second; they add 48.9 now, and one step against a hundred differs by 7.7e-7 m/s (1.2e-7 before): 1.6e-8 and 1.2e-8 of what they add */);
 });
 
 test('the HUD velocity is recomputed after the planetary floor removes inward motion',()=>{

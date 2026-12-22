@@ -15,6 +15,10 @@
 //        take in one design file the user handed over: stored gzipped, byte for byte, as assets/source/examples/<key>.json.gz and
 //        listed in the folder's manifest with its hashes. Then run this script without arguments and
 //        node scripts/refresh-examples.cjs --keys <key,...> (docs/examples-reset-2026-12-05.md).
+//   node scripts/build-user-examples.cjs --carried
+//        after a new calculation version (Core.FLEET_PROFILE_VERSION): a ship keeps the figures of the craft it plans to carry, and Core drops
+//        figures of an older version. This puts the bundled craft's present figures (data/examples/<ref>/craft.json) in their place. Order:
+//        refresh-examples for the craft, --carried, this script without arguments, refresh-examples for the ships it names.
 // 2026-12-20 (user「何故ただの設計なのにコアに取り込む必要がある？」): Core keeps no list of the examples; a design is an example
 // because its file is here. Its name, faction and length are the file's own (the game's list reads them from data/fleet.js).
 const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), crypto = require('node:crypto');
@@ -33,6 +37,25 @@ if (process.argv[2] === '--add') {
   list.designs = Object.fromEntries(Object.entries(list.designs).sort(([a], [b]) => a < b ? -1 : 1));
   writeNew(listFile, JSON.stringify(list, null, 1) + '\n');
   console.log('Took in ' + key + ' (' + raw.length + ' bytes, ' + d.parts.length + ' parts, name "' + (d.name || '') + '", hull length ' + (d.hull?.L ?? '?') + ' m). Next: run this script without arguments, then node scripts/refresh-examples.cjs --keys ' + key + '.');
+  process.exit(0);
+}
+if (process.argv[2] === '--carried') {
+  const listFile = path.join(dir, 'manifest.json'), list = JSON.parse(fs.readFileSync(listFile, 'utf8')), figures = {}, changed = [];
+  const present = ref => figures[ref] ??= (() => { const f = path.join(root, 'data/examples', ref, 'craft.json'); if (!/^[a-z][a-z0-9_]*$/.test(ref) || !fs.existsSync(f)) return {none: true}; const {blueprintSha256: _own, ...rest} = JSON.parse(fs.readFileSync(f, 'utf8')); return rest; })();
+  for (const [key, m] of Object.entries(list.designs)) {
+    const before = zlib.gunzipSync(fs.readFileSync(path.join(root, m.file))), d = JSON.parse(before.toString('utf8')); let n = 0;
+    for (const row of d.plannedAir || []) {
+      if (!row.design?.ref || row.design.blueprint) continue;
+      const own = present(row.design.ref); if (own.none) { console.error(key + ': no bundled craft ' + row.design.ref + ' (left as it is)'); continue; }
+      const next = {...own, name: row.design.name}; if (JSON.stringify(next) !== JSON.stringify(row.design)) { row.design = next; n++; }
+    }
+    if (!n) continue;
+    const raw = Buffer.from(JSON.stringify(d)), gz = zlib.gzipSync(raw, {level: 9});
+    writeNew(path.join(root, m.file), gz); Object.assign(m, {gzip_sha256: sha(gz), source_sha256: sha(raw), source_bytes: raw.length}); changed.push(key);
+    console.log(key + ': ' + n + ' carried craft brought up to date');
+  }
+  if (changed.length) writeNew(listFile, JSON.stringify(list, null, 1) + '\n');
+  console.log(changed.length ? 'Next: run this script without arguments, then node scripts/refresh-examples.cjs --keys ' + changed.join(',') : 'Every carried craft is up to date');
   process.exit(0);
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')), out = {};

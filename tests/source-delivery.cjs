@@ -197,7 +197,7 @@ test('a page of an older release than its sources is replaced once by the presen
 test('the page that was put in its place is not replaced again: no endless reload', async () => {
   const r = await load({hashes:{[files.core]:'other'}, site:siteHashes, marked:true});
   assert.equal(r.replaced.length,0); assert.equal(r.requests.filter(q=>/_kspage/.test(q.url)).length,0);
-  for (let n = 0; n < 5; n++) await tick();
+  for (let n = 0; n < 500 && new URL(r.location.href).searchParams.has('_kspage'); n++) await tick();/* 2026-12-22: was 5 turns, too few on a busy machine (the hashes are worked out on other threads) */
   assert.equal(new URL(r.location.href).searchParams.has('_kspage'),false,'the mark leaves the address once everything has run, so a later release can replace the page again');
 });
 test('a page the site still hands out from an older release is no replacement: it does not list the bytes that arrived', async () => {

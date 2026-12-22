@@ -7,12 +7,14 @@
 // C.stowedEngineThrottle (the acceleration used, 0.2% of the rating at full ahead) is gone and the tests of it check the new rule; the
 // cruise the design shows is the farthest-going speed (C.designCruise), not 100 km/s for 7 days, so holding THAT speed is what is
 // compared with the design's figure. (The new rules' own tests: tests/normal-space-cruise-2026-12-08.cjs.)
+// 2026-12-22 #184 (setup changed; user「最高速度はシールド展開有り無しに関わらず、ターボレーザーの射撃の反動抑制のために停止力がかかるという設定にして」, answer「巡航中は切る」): a ship moves as these tests say while the holding force is off
+// (u.cruising), which used to go with the shield being stowed; "stowed" in the names and messages below is a cruising ship, its shield stowed.
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
 const rel=(a,b)=>Math.abs(a-b)/Math.max(Math.abs(a),Math.abs(b),1e-30);
 // A real design (an old saved one; the game has no example ships since 2026-12-05).
 let made=null;const design=()=>{if(made)return made;/* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const ship=require('./helpers/user-dreadnought.cjs').ship(C),S=C.computeStats(ship);return made={S,profile:C.fleetProfile(S,'nebulonb',ship)};};
-const unit=(stowed)=>{const u=C.fleetUnit('a','nebulonb',design().profile,0);if(stowed)u.stowed=true;u.maneuver=0;u.turnUse=0;u.hyperE=1e40/* charged: the spare power does not go to the hyperdrive */;return u;};
+const unit=(stowed)=>{const u=C.fleetUnit('a','nebulonb',design().profile,0);if(stowed)u.stowed=u.cruising=true;u.maneuver=0;u.turnUse=0;u.hyperE=1e40/* charged: the spare power does not go to the hyperdrive */;return u;};
 // Hold the fleet cruise speed for 20 s and read the fuel the ledger books over the last 10 s.
 const cruise=(u,steps=80,dt=.25)=>{const s=C.fleetSystems(u),ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}},v=design().S.wakeCruise.speedMps;let E0=0,t=0;
  for(let i=0;i<steps;i++){u.velocity=[v,0,0];u.turnUse=0;C.fleetPowerStep(u,s,null,0,dt);C.heatTick(ctx,u,dt);if(i===steps/2-1)E0=C.shipFuelState(u).fuelEnergyJ;if(i>=steps/2)t+=dt;}
@@ -26,7 +28,7 @@ test('a stowed field asks for no power, a refill included; deployed a refill ask
  const keep=st.shield;C.fleetPowerStep(st,C.fleetSystems(st),null,0,.25);assert.equal(st.shield,keep,'it keeps what it holds');assert.equal(st.pw.sh||0,0);
 });
 test('the throttle is the engines\' throttle on both scales; the scale: deployed (and a craft) the battle\'s, a stowed ship the physical',()=>{
- const d=unit(false),st=unit(true),craft={p:{cls:{craft:true},propulsion:{massKg:1e4,ratedAccelMps2:100}},stowed:true};
+ const d=unit(false),st=unit(true),craft={p:{cls:{craft:true},propulsion:{massKg:1e4,ratedAccelMps2:100}},stowed:true,cruising:true};
  assert.equal(C.motionScaleOf(d),C.FLEET_RULES.accelScale);assert.equal(C.motionScaleOf(craft),1)/* 2026-12-16 J12-c-0 第4弾 (expectation changed, user「小型機の速度が過去の式で制限されてない？」): a craft stowed is on the physical scale as a ship */;assert.equal(C.motionScaleOf(st),1);assert.equal(C.stowedEngineThrottle,undefined);
  assert.ok(rel(C.propulsionMotion(st).acc0*C.FLEET_RULES.accelScale,C.propulsionMotion(d).acc0)<1e-9,'what a stowed ship can make is 1 / accelScale of the deployed figure');
  for(const u of [d,st]){const s=C.fleetSystems(u);u.velocity=[0,0,0];u.maneuver=.5;C.fleetPowerStep(u,s,null,0,.25);assert.ok(rel(u.propulsion.throttleAsked,.5*(u.heatGov?.engine??1))<1e-9,`half ahead asks the engines half: ${u.propulsion.throttleAsked}`);assert.equal(u.propulsion.motionScale,C.motionScaleOf(u));}
@@ -42,9 +44,9 @@ test('holding the cruise speed stowed burns what the design screen\'s cruise fig
 test('the motion reads each solve on the scale it was asked on, also across a change of state',()=>{
  const u=unit(true),s=C.fleetSystems(u);u.velocity=[1e5,0,0];for(let i=0;i<4;i++)C.fleetPowerStep(u,s,null,0,.25);
  assert.equal(u.propulsion.motionScale,1,'stowed: the physical acceleration');const need=C.massDragRate(u)*1e5,a=C.propulsionMotion(u).acc;assert.ok(rel(a,need)<.05,`${a} vs ${need}`);
- delete u.stowed;const before=C.propulsionMotion(u).acc;assert.equal(before,a,'deployed now, its last solve still reads as stowed (not 1/500 of it)');
+ delete u.stowed;delete u.cruising;const before=C.propulsionMotion(u).acc;assert.equal(before,a,'deployed now, its last solve still reads as stowed (not 1/500 of it)');
  u.maneuver=.5;C.fleetPowerStep(u,s,null,0,.25);assert.equal(u.propulsion.motionScale,C.FLEET_RULES.accelScale);const m=C.propulsionMotion(u);assert.ok(m.acc>.2*m.acc0&&m.acc<=m.acc0*1.5,`deployed: the tactical share again: ${m.acc} of ${m.acc0}`);
- u.stowed=true;assert.equal(C.propulsionMotion(u).acc,m.acc,'stowed now, its last solve still reads as deployed (not 500 times it)');
+ u.stowed=u.cruising=true;assert.equal(C.propulsionMotion(u).acc,m.acc,'stowed now, its last solve still reads as deployed (not 500 times it)');
 });
 test('the sources: the fleet step, the trial and the boarding pull use the solve\'s own scale',()=>{
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
@@ -69,7 +71,7 @@ test('the trial escorts stowed with their flagship take the same path; the accel
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/solved=C\.allocateShipPower\(u,s,\{throttle:u\.maneuver,motionScale:C\.motionScaleOf\(u\)/);
  /* 2026-12-08 (#92) expectation changed: a stowed ship's own solve is on its own scale now and is read as it is, as a deployed ship's always was (the hold to acc0 was for the throttle read off a slope, which is gone); a solve of the other state is still held to what the ship can make in the state it is in */
  const u=unit(true),acc0=C.propulsionMotion(u).acc0;u.propulsion={...(u.propulsion||{}),actualAccelMps2:acc0*.5,motionScale:1};assert.equal(C.propulsionMotion(u).acc,acc0*.5);
- delete u.stowed;const d0=C.propulsionMotion(u).acc0;assert.ok(d0<acc0/100);assert.equal(C.propulsionMotion(u).acc,d0,'deployed now: the stowed solve is held to the deployed figure');
+ delete u.stowed;delete u.cruising;const d0=C.propulsionMotion(u).acc0;assert.ok(d0<=acc0*C.FLEET_RULES.accelScale*(1+1e-9))/* 2026-12-22 #184 (expectation changed; user「シールド展開時の艦の停止速度が遅過ぎる」, answer「5倍速く」): was < acc0/100, at a scale of 1/500; it is 1/100 */;assert.equal(C.propulsionMotion(u).acc,d0,'deployed now: the stowed solve is held to the deployed figure');
 });
 // 2026-12-07 user answers to the physics review's open points: 「展開の充填は保持の対象外」「主シールドと一緒に切る」(the ★ local
 // fields)「主機の残り（今のまま）」「設計時に警告を出す」(a design whose refill overheats is lost by deploying: the design warning says so).

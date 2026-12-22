@@ -2,26 +2,28 @@
 // Stowed: the wake's resistance, no speed limit (relativistic). Deployed: k(M) v, as before. Automatic (deployed when an
 // enemy is detected, stowed otherwise) and by order per ship ('stow' / 'deploy' / 'auto'), one rule for the player and the
 // AI, the switch instant. My reading, not the user's words: a stowed field takes nothing and keeps what it holds.
+// 2026-12-22 #184 (setup changed; user「最高速度はシールド展開有り無しに関わらず、ターボレーザーの射撃の反動抑制のために停止力がかかるという設定にして」, answer「巡航中は切る」): a ship moves as these tests say while the holding force is off
+// (u.cruising), which used to go with the shield being stowed; "stowed" in the messages about motion below is a cruising ship. Stowing the shield alone changes no speed (its own test below).
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
 const near=(a,b,rel=1e-9,msg='')=>assert.ok(Math.abs(a-b)<=rel*Math.max(Math.abs(a),Math.abs(b),1e-30),`${msg} ${a} vs ${b}`),c=299792458;
 const M=1.18e10,bare=()=>({p:{propulsion:{massKg:M},maxSpeed:340},velocity:[0,0,0]});
 test('the resistance follows the state: k(M) v deployed, the wake stowed, at the speed the step starts with',()=>{
  const u=bare();u.velocity=[300,0,0];assert.equal(C.massDragRate(u),C.motionResistanceRate(M),'deployed: as before, to the bit');assert.equal(C.massDragRate(u.p),C.motionResistanceRate(M),'a profile has no state');
- u.stowed=true;near(C.massDragRate(u)*300,C.wakeResistanceAccel(M,300),1e-12);near(C.massDragRate(u,[0,4e4,3e4])*5e4,C.wakeResistanceAccel(M,5e4),1e-12,'the velocity the caller steps with');
- assert.equal(C.massDragRate({...u,stowed:false}),C.motionResistanceRate(M));
+ u.cruising=true;near(C.massDragRate(u)*300,C.wakeResistanceAccel(M,300),1e-12);near(C.massDragRate(u,[0,4e4,3e4])*5e4,C.wakeResistanceAccel(M,5e4),1e-12,'the velocity the caller steps with');
+ assert.equal(C.massDragRate({...u,cruising:false}),C.motionResistanceRate(M));
 });
 test('stowed, a ship coasts as the spec\'s formula says, and deployed as before',()=>{
- const u=bare();u.stowed=true;u.velocity=[1e5,0,0];let t=0;while(u.velocity[0]>5e4){u.velocity=C.integratePropulsionMotion(u,u.velocity,[0,0,0],.25).velocity;t+=.25;}near(t,C.motionCoastSeconds(M,1e5,5e4,true),1e-5,'100 → 50 km/s');
+ const u=bare();u.cruising=true;u.velocity=[1e5,0,0];let t=0;while(u.velocity[0]>5e4){u.velocity=C.integratePropulsionMotion(u,u.velocity,[0,0,0],.25).velocity;t+=.25;}near(t,C.motionCoastSeconds(M,1e5,5e4,true),1e-5,'100 → 50 km/s');
  const d=bare();d.velocity=[300,0,0];const m=C.integratePropulsionMotion(d,d.velocity,[0,0,0],2),k=C.motionResistanceRate(M);near(m.velocity[0],300*Math.exp(-2*k),1e-12);assert.equal(m.relativistic,undefined,'battle speeds are not touched by the relativistic step');
  for(let i=0;i<2400;i++)d.velocity=C.integratePropulsionMotion(d,d.velocity,[20,0,0],.25).velocity;near(d.velocity[0],20/k,1e-6,'deployed: settles at a / k');
 });
 test('stowed there is no speed limit, and no thrust reaches the speed of light',()=>{
- const u=bare();u.stowed=true;let x=0;for(let i=0;i<2400;i++){const m=C.integratePropulsionMotion(u,u.velocity,[40,0,0],.25);u.velocity=m.velocity;x+=m.displacement[0];}
+ const u=bare();u.cruising=true;let x=0;for(let i=0;i<2400;i++){const m=C.integratePropulsionMotion(u,u.velocity,[40,0,0],.25);u.velocity=m.velocity;x+=m.displacement[0];}
  assert.ok(u.velocity[0]>23000&&u.velocity[0]<24000,'600 s at 40 m/s2 against the wake: '+u.velocity[0]);assert.ok(u.velocity[0]>60*340,'far above the deployed top speed');near(x,7.19e6,1e-2);
- const r=bare();r.stowed=true;r.velocity=[.99*c,0,0];for(let i=0;i<1000;i++){const m=C.integratePropulsionMotion(r,r.velocity,[1e5,0,0],10);assert.equal(m.relativistic,true);r.velocity=m.velocity;}assert.ok(r.velocity[0]<c&&r.velocity[0]>.99*c,String(r.velocity[0]/c));
+ const r=bare();r.cruising=true;r.velocity=[.99*c,0,0];for(let i=0;i<1000;i++){const m=C.integratePropulsionMotion(r,r.velocity,[1e5,0,0],10);assert.equal(m.relativistic,true);r.velocity=m.velocity;}assert.ok(r.velocity[0]<c&&r.velocity[0]>.99*c,String(r.velocity[0]/c));
  // far below c the relativistic step is the plain one
- const a=bare();a.stowed=true;a.velocity=[4e4,0,0];const m=C.integratePropulsionMotion(a,a.velocity,[40,0,0],.25);near(m.velocity[0],4e4+(40-C.wakeResistanceAccel(M,4e4))*.25,1e-7);
+ const a=bare();a.cruising=true;a.velocity=[4e4,0,0];const m=C.integratePropulsionMotion(a,a.velocity,[40,0,0],.25);near(m.velocity[0],4e4+(40-C.wakeResistanceAccel(M,4e4))*.25,1e-7);
 });
 test('the rule: by order, or automatic — deployed when an enemy is detected, stowed otherwise; a craft never stows',()=>{
  const u=bare();assert.equal(C.shieldStowMode(u),'auto');assert.equal(C.shieldStowUpdate(u,false),true);assert.equal(C.shieldStowed(u),true);assert.equal(C.shieldStowUpdate(u,true),false);assert.equal(C.shieldStowed(u),false);assert.equal(Object.hasOwn(u,'stowed'),false,'deployed leaves no mark');
@@ -32,6 +34,17 @@ test('the rule: by order, or automatic — deployed when an enemy is detected, s
 // A real design (an old saved one; the game has no example ships since 2026-12-05).
 /* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old Nebulon-B example (user「旧作例を使った試験はやめて」) */const design=()=>require('./helpers/user-dreadnought.cjs').design(C,'nebulonb');
 const unit=(id,team=0)=>C.fleetUnit(id,'nebulonb',design().profile,team);
+test('2026-12-22 #184: the holding force goes by the fight, not by the shield; without it the turbolasers do not fire',()=>{
+ // user「最高速度はシールド展開有り無しに関わらず、ターボレーザーの射撃の反動抑制のために停止力がかかるという設定にしてそれにより巨大な抵抗が艦にかかる形に(これがないとターボレーザーの射撃はできない)」, answer「巡航中は切る」
+ for(const stow of ['auto','stow','deploy']){const u=bare();u.order={stow};C.shieldStowUpdate(u,false);assert.equal(C.cruising(u),true,stow+': no enemy, it cruises');assert.equal(C.holdingState(u),'cruise');C.shieldStowUpdate(u,true);assert.equal(C.cruising(u),false,stow+': an enemy, the force is on');assert.equal(Object.hasOwn(u,'cruising'),false);assert.equal(C.holdingState(u),'holding');
+  u.velocity=[300,0,0];assert.equal(C.massDragRate(u),C.motionResistanceRate(M),stow+': the same resistance');assert.equal(C.unitSpeedLimit(u),340,stow+': the same top speed');}
+ {const u=bare();u.order={holding:'on'};C.shieldStowUpdate(u,false);assert.equal(C.cruising(u),false,'held on by hand with nobody about');assert.equal(C.shieldStowed(u),true,'the shield still goes by its own order');}
+ {const u=bare();u.order={stow:'stow'};C.shieldStowUpdate(u,false);u.velocity=[5e4,0,0];C.shieldStowUpdate(u,true,false);assert.equal(C.holdingState(u),'braking','fast: it slows with its engines first, whatever the order for the shield');u.velocity=[340,0,0];C.shieldStowUpdate(u,true,false);assert.equal(C.holdingState(u),'holding');}
+ {const u=bare();u.hyperBurst={};u.order={holding:'on'};C.shieldStowUpdate(u,true);assert.equal(C.cruising(u),true,'off through a jump\'s burst');}
+ const tl={gun:40,heat:{}},ion={gun:0,ion:40,heat:{}},laser={gun:.001};assert.equal(C.recoilMount(tl),true);assert.equal(C.recoilMount(ion),true/* 2026-12-22 (user「停止力は戦闘時(ターボレーザー/イオン砲を発射するのに必要)」) */);assert.equal(C.recoilMount(laser),false);
+ const c1={cruising:true};assert.equal(C.holdingFireOk(c1,tl),false);assert.equal(C.holdingFireOk(c1,ion),false);assert.equal(C.holdingFireOk(c1,laser),true);assert.equal(C.holdingFireOk({},tl),true);
+ assert.equal(C.FLEET_RULES.accelScale,.01,'「5倍速く」: was 1/500');
+});
 test('a stowed field takes nothing and keeps what it holds; deployed it takes the hit as before',()=>{
  const a=unit('a'),b=unit('b');assert.ok(a.shieldMax>0&&a.shield>0,'the design has a field');b.stowed=true;const before=b.shield,E=a.shieldMax*.01;
  const ra=C.shieldReceive(a,{energy:E},{time:0}),rb=C.shieldReceive(b,{energy:E},{time:0});
@@ -40,14 +53,14 @@ test('a stowed field takes nothing and keeps what it holds; deployed it takes th
 });
 // Reviews 2026-12-06: a fleet battle is a battle — automatic means deployed there, with an enemy left or not (the scenes
 // and tests of one fleet alone move as they did). Stowed only by order.
-test('in a fleet battle: automatic is deployed, with an enemy or alone; ordered stowed a ship runs past its deployed top speed',()=>{
+test('in a fleet battle: automatic is deployed, with an enemy or alone; ordered stowed a ship keeps to the same top speed',()=>{
  const run=(order,foe)=>{const u=unit('a');u.pos=[0,0,0];u.yaw=0;u.velocity=[0,0,0];u.order={...u.order,type:'move',point:[5e7,0,0],fire:false,...order};const list=[u];if(foe){const f=unit('f',1);f.pos=[0,0,4e6];f.order={...f.order,type:'hold',fire:false};list.push(f);}const B=C.fleetBattle(list,false);B.seed=3;let top=0,stowed=0,n=0;for(let i=0;i<240;i++){C.fleetTick(B,.5);top=Math.max(top,C.len(u.velocity));stowed+=u.stowed?1:0;n++;}return {u,top,stowed,n};};
  const max=design().profile.maxSpeed;assert.ok(max>0);
- const alone=run({}),held=run({stow:'deploy'}),met=run({},true),forced=run({stow:'stow'},true);
- assert.equal(alone.stowed,0,'alone, automatic: deployed');assert.ok(alone.top<=max*1.02);const only=run({stow:'stow'});assert.equal(only.stowed,only.n);assert.ok(only.top>max*1.5,`past the deployed top speed: ${only.top} vs ${max}`);assert.ok(C.unitSpeedLimit(only.u)>max);
+ const alone=run({}),held=run({stow:'deploy'}),met=run({},true),forced=run({stow:'stow'},true);/* 2026-12-22 #184 (expectation changed; user「最高速度はシールド展開有り無しに関わらず」, answer「巡航中は切る」): ordered stowed it ran past its top speed (> 1.5 times); a fleet battle is a battle, the holding force is on, and the shield's order changes no speed */
+ assert.equal(alone.stowed,0,'alone, automatic: deployed');assert.ok(alone.top<=max*1.02);const only=run({stow:'stow'});assert.equal(only.stowed,only.n);assert.ok(only.top<=max*1.02&&only.top>max*.9,`stowed, the same top speed: ${only.top} vs ${max}`);assert.equal(C.unitSpeedLimit(only.u),max);assert.equal(C.cruising(only.u),false);assert.ok(Math.abs(only.top-held.top)<max*.01,`stowed ${only.top}, deployed ${held.top}`);
  assert.equal(held.stowed,0);assert.ok(held.top<=max*1.02,`deployed keeps to it: ${held.top} vs ${max}`);
  assert.equal(met.stowed,0,'an enemy in the battle: deployed');assert.ok(met.top<=max*1.02);
- assert.equal(forced.stowed,forced.n,'ordered stowed with an enemy there');assert.ok(forced.top>max*1.5);
+ assert.equal(forced.stowed,forced.n,'ordered stowed with an enemy there');assert.ok(forced.top<=max*1.02);
 });
 test('on the strategic map: the order is taken per ship and per group, and a ship with no enemy detected stows',()=>{
  const p=design().profile,w=R.createWorld({region:'kuat',seed:13,sensors:false,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
@@ -61,7 +74,7 @@ test('on the strategic map: the order is taken per ship and per group, and a shi
 test('the stow controls read in English',()=>{
  const vm=require('node:vm'),storage=new Map(),c=vm.createContext({navigator:{language:'en-US'},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},CustomEvent:function(type,init){this.type=type;this.detail=init?.detail;},dispatchEvent(){},console});c.window=c;c.globalThis=c;
  for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c,{filename:f});const i=c.KSI18n;
- for(const s of ["シールドの収納","今：収納中","今：展開中","今：収納中 2 隻／展開中 3 隻","自動：敵を探知したら展開し、いなければ収納します。展開時の最高速度より速いときは、収納のまま減速してから展開します（被弾したとき、敵が 14 km 以内のときはすぐ展開）。収納中は抵抗が弱く速度の上限がありませんが、シールドは攻撃を受け止めません。"/* 2026-12-09 #97 C: the note now tells of braking before deploying (user spec §4) */,"今：減速中（減速してから展開）","今：減速中 1 隻／収納中 2 隻／展開中 3 隻","シールド収納：自動（収納中）","シールド収納：自動（展開中）","シールド収納：収納（収納中）","シールド収納：展開（展開中）","シールド収納：収納（展開中）","シールド収納：展開（収納中）","自動","収納","展開"]){const e=i.t(s);assert.ok(!/[\u3040-\u30ff\u4e00-\u9fff]/.test(e),s+' → '+e);}
+ for(const s of ["シールドの収納","今：収納中","今：展開中","今：収納中 2 隻／展開中 3 隻","自動：敵を探知したら展開し、いなければ収納します。巡航の速さから戦闘に入るときは、減速してから展開します（被弾したとき、敵が 14 km 以内のときはすぐ展開）。収納中のシールドは攻撃を受け止めません。収納しても展開しても艦の速さは変わりません。"/* 2026-12-22 #184 (text changed): the speed no longer goes by the shield */,"停止力","今：入","今：切（巡航）","今：減速中（減速してから入ります）","今：入 2 隻／減速中 1 隻／切 3 隻","ターボレーザーとイオン砲の射撃の反動を抑える力です。戦闘に入ると働き、巨大な抵抗で艦を大きく減速させます（1 MGLT あたり 20 m/s）。通常航行と跳躍の間は切れ、艦は MGLT の値（1 MGLT＝光速の 100 万分の 1）まで出せますが、そのあいだターボレーザーとイオン砲は撃てません。","停止力：自動（切・巡航）","停止力：自動（減速中）","停止力：自動（入）","停止力：常に入（入）","停止力：常に入（減速中）","停止力：常に入（切・巡航）"/* 2026-12-09 #97 C: the note now tells of braking before deploying (user spec §4) */,"今：減速中（減速してから展開）","今：減速中 1 隻／収納中 2 隻／展開中 3 隻","シールド収納：自動（収納中）","シールド収納：自動（展開中）","シールド収納：収納（収納中）","シールド収納：展開（展開中）","シールド収納：収納（展開中）","シールド収納：展開（収納中）","自動","収納","展開"]){const e=i.t(s);assert.ok(!/[\u3040-\u30ff\u4e00-\u9fff]/.test(e),s+' → '+e);}
 });
 test('a ship out of action is not stowed; a deployed ship above 30 km/s keeps k(M) v with the relativistic step; local fields stand down with the main one',()=>{
  const u=bare();u.out=true;u.stowed=true;assert.equal(C.shieldStowUpdate(u,false),false);assert.equal(u.stowed,undefined);
@@ -74,17 +87,17 @@ test('a ship out of action is not stowed; a deployed ship above 30 km/s keeps k(
    least 8% of full speed" was 8% of what the wake allows). The goal is now set by the angle off the bow, and what is
    measured is the way made toward the goal and the drift across it. */
 const mapRun=(stow,off,{sensors=false}={})=>{const p=design().profile,w=R.createWorld({region:'kuat',seed:13,sensors,designs:[{key:'own',name:'Own',p,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[{design:'enemy',air:[],ground:[],troops:0}]]});
- const u=[...w.units.values()].find(x=>x.side===0),p0=[...u.pos],a=u.yaw+off,dir=[Math.cos(a),0,Math.sin(a)];assert.equal(R.orderUnit(w,u.id,{type:'move',point:[u.pos[0]+dir[0]*5e7,u.pos[1],u.pos[2]+dir[2]*5e7],stow}),true);
+ const u=[...w.units.values()].find(x=>x.side===0),p0=[...u.pos],a=u.yaw+off,dir=[Math.cos(a),0,Math.sin(a)];assert.equal(R.orderUnit(w,u.id,{type:'move',point:[u.pos[0]+dir[0]*5e7,u.pos[1],u.pos[2]+dir[2]*5e7],stow:stow==='hold'?'auto':stow}),true);if(stow==='hold')u.order.holding='on';/* 2026-12-22 #184: 'hold' = the holding force on with no enemy about (the trial's switch): the ship these runs are compared with; it was one with its shield deployed */
  let top=0,back=0,cross=0;for(let i=0;i<480;i++){R.tick(w,.25);const d=C.sub(u.pos,p0),f=d[0]*dir[0]+d[2]*dir[2];top=Math.max(top,C.len(u.velocity||[0,0,0]));back=Math.min(back,f);cross=Math.max(cross,Math.abs(d[0]*dir[2]-d[2]*dir[0]));}
  const d=C.sub(u.pos,p0);return {w,u,top,forward:d[0]*dir[0]+d[2]*dir[2],back,cross,stowed:C.shieldStowed(u),max:u.p.maxSpeed};};
-test('on the strategic map a stowed ship makes more way toward its goal than a deployed one (goal ahead)',()=>{
- const a=mapRun('auto',0),d=mapRun('deploy',0);assert.equal(a.stowed,true);assert.equal(d.stowed,false);assert.ok(d.top<=d.max*1.02,'deployed keeps to its top speed: '+d.top);assert.ok(a.top>d.top*1.5,`stowed is faster: ${a.top} vs ${d.top}`);assert.ok(a.forward>d.forward*1.2,`and further toward the goal: ${a.forward} vs ${d.forward}`);assert.ok(a.cross<1&&a.back>-1,'straight: '+a.cross);
+test('on the strategic map a cruising ship makes more way toward its goal than one under the holding force (goal ahead), its shield stowed or not',()=>{
+ const a=mapRun('auto',0),d=mapRun('hold',0),open=mapRun('deploy',0);assert.equal(a.stowed,true);assert.equal(open.stowed,false);assert.ok(Math.abs(open.top-a.top)<1&&Math.abs(open.forward-a.forward)<1e-6*a.forward,`the shield deployed changes nothing: ${open.top} m/s, ${open.forward} m vs ${a.top}, ${a.forward}`);assert.ok(d.top<=d.max*1.02,'deployed keeps to its top speed: '+d.top);assert.ok(a.top>d.top*1.5,`stowed is faster: ${a.top} vs ${d.top}`);assert.ok(a.forward>d.forward*1.2,`and further toward the goal: ${a.forward} vs ${d.forward}`);assert.ok(a.cross<1&&a.back>-1,'straight: '+a.cross);
 });
 test('a stowed ship coming round to a goal astern or abeam does not run away along its bow',()=>{
- for(const off of [Math.PI,Math.PI/2]){const a=mapRun('auto',off),d=mapRun('deploy',off);assert.equal(a.stowed,true);
+ for(const off of [Math.PI,Math.PI/2]){const a=mapRun('auto',off),d=mapRun('hold',off);assert.equal(a.stowed,true);
   assert.ok(a.back>=d.back-50,`off ${off}: no further back than deployed (${a.back} vs ${d.back})`);/* 2026-12-08 (#92) expectation changed (user's answer「本来の加速（定格）」): a stowed ship is on the physical scale, about 15 km/s² here, 500 times the acceleration this bound was set for (3 times the deployed drift, 52 km). It gets under way once its bow is within SHIELD_STOW.wakeWithinRad (5°) of its course, so it is off the line by what that angle gives before it has come round: measured 65.6 km on the 50,000 km run (0.13 %), against the deployed ship's 17.3 km. The bound is 0.2 % of the run. */assert.ok(a.cross<=Math.max(d.cross*3,5e7*.002),`off ${off}: drift ${a.cross} vs ${d.cross}`);assert.ok(a.forward>=d.forward-50,`off ${off}: way made ${a.forward} vs ${d.forward}`);}
  /* the rule itself. 2026-12-08 (#92) expectation changed with the physical scale: the deployed speed while the bow is within 90° of the course and NOTHING with the bow turned away (it was the creeping 8 % of it: at 15 km/s² a ship was at that speed at once and made more way off than a deployed one — it stands and turns), and what the wake allows comes in within SHIELD_STOW.wakeWithinRad (5°, it was 45°) */
- const u={p:{maxSpeed:200},stowed:true},k=e=>Math.max(.08,Math.cos(e)),sp=e=>C.stowedTurnSpeed(u,3e4*k(e),k(e),Math.cos(e));
+ const u={p:{maxSpeed:200},cruising:true},k=e=>Math.max(.08,Math.cos(e)),sp=e=>C.stowedTurnSpeed(u,3e4*k(e),k(e),Math.cos(e));
  assert.equal(sp(Math.PI),0);assert.equal(C.SHIELD_STOW.wakeWithinRad,5*Math.PI/180);assert.ok(Math.abs(sp(.1)-200*Math.cos(.1))<1e-9,'6° off: the deployed speed alone');assert.ok(sp(.04)>200&&sp(.04)<3e4,'2° off: part of what the wake allows');assert.ok(Math.abs(sp(1)-200*Math.cos(1))<1e-9);assert.ok(Math.abs(sp(0)-3e4)<1e-6);assert.ok(sp(.3)>sp(.6)&&sp(.6)>sp(.8));
  assert.equal(C.stowedTurnSpeed({p:{maxSpeed:200}},500,.5,.5),500,'a deployed ship: unchanged');assert.equal(C.stowedTurnSpeed(u,500,.5,.5,true),500,'a blow or a run: unchanged');
 });
@@ -106,7 +119,7 @@ test('a stowed task group keeps its formation at wake speeds, and its frame come
  const lag=()=>Math.max(...us.map(x=>C.len(C.sub(x.pos,g.tf.ref)))),sp=x=>C.len(x.velocity||[0,0,0]);
  for(let i=0;i<400;i++)R.tick(w,.25);const f=C.len(g.tf.vel);assert.ok(us.every(C.shieldStowed));assert.ok(f>u.p.maxSpeed*3,'the frame runs past the deployed top speed: '+f);for(const x of us)assert.ok(Math.abs(sp(x)-f)<f*.05,`a ship keeps the frame's speed: ${sp(x)} vs ${f}`);assert.ok(lag()<2000,'in formation: '+lag());
  assert.ok(R.groupInfo?R.groupInfo(w,g.id).vSus<=u.p.maxSpeed*1.001:g.tf.vSus<=u.p.maxSpeed*1.001,'the sustained speed shown is the deployed one, not the speed of light');
- assert.equal(R.orderGroup(w,g.id,{stow:'deploy'}),true);let worst=0;for(let i=0;i<240;i++){R.tick(w,.25);worst=Math.max(worst,lag());}
+ assert.equal(R.orderGroup(w,g.id,{stow:'deploy'}),true);for(const x of us)x.order.holding='on';/* 2026-12-22 #184 */let worst=0;for(let i=0;i<240;i++){R.tick(w,.25);worst=Math.max(worst,lag());}
  assert.ok(us.every(x=>!C.shieldStowed(x)));assert.ok(worst<2000,'the frame does not run on without its ships: '+worst);assert.ok(C.len(g.tf.vel)<Math.max(u.p.maxSpeed,sp(u))*1.1+1);
 });
 test('each fleet judges that it enters combat when its side detects an enemy; its ships then deploy, and the field and the charging guns show',()=>{

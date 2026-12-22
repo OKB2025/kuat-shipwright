@@ -37,12 +37,13 @@ test('#151 stowFoeExpected: an enemy present or arriving counts; one sunk, out o
 
 test('#151 the trial keeps the flown ship deployed while the enemy is on its way out of hyperspace',()=>{
  const line=app.split('\n').find(l=>l.startsWith('function trialStowUpdate('));assert.ok(line);
- const calls=[],ctx=vm.createContext({C:{shieldStowUpdate:(u,det)=>{calls.push(det);return !det;},stowFoeExpected:C.stowFoeExpected},trial:null,trialSystemsUnit:()=>null});
+ let shooting=false;const calls=[],ctx=vm.createContext({C:{shieldStowUpdate:(u,det)=>{calls.push(det);return !det;},stowFoeExpected:C.stowFoeExpected},trial:null,trialSystemsUnit:()=>null,trialShooting:()=>shooting/* 2026-12-22 #184: the trigger pulled is a fight too; not here, but for the last line */});
  vm.runInContext(line,ctx);const me={team:0,manual:true},foe={team:1,absent:true,warp:{t:0,at:3}};
  ctx.trial={targets:[],battle:{b:{units:[me,foe]},me}};vm.runInContext('trialStowUpdate({id:"me"})',ctx);assert.deepEqual(calls,[true],'arriving: detected');
  foe.warp=null;foe.absent=true;vm.runInContext('trialStowUpdate({id:"me"})',ctx);assert.deepEqual(calls,[true,false],'gone: not');
  ctx.trial.battle.result='win';foe.absent=false;vm.runInContext('trialStowUpdate({id:"me"})',ctx);assert.deepEqual(calls,[true,false,false],'battle over: not (as before)');
  ctx.trial={targets:[{ally:false,dead:false}],battle:null};vm.runInContext('trialStowUpdate({id:"me"})',ctx);assert.deepEqual(calls,[true,false,false,true],'no battle: the targets decide, as before');
+ ctx.trial={targets:[],battle:null};vm.runInContext('trialStowUpdate({id:"me"})',ctx);shooting=true;vm.runInContext('trialStowUpdate({id:"me"})',ctx);assert.deepEqual(calls.slice(4),[false,true],'2026-12-22 #184: alone, the trigger pulled brings the holding force (and an automatic shield) on');
 });
 
 // Physics review of the first version (2026-12-18): with the reach at 20 km, an even share of the output over every target in reach
