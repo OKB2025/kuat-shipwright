@@ -4726,7 +4726,7 @@ function surfaceArmorOnly(ship){
  const patches=ship.surfaces.patches||[],dirty=ship.surfaces.armorOnly!==1||patches.some(q=>q.functionMode!=='armor'||q.aggregate||q.equipment?.kind!=='none'||q.equipment?.count||q.battery?.weapon!=='none'||q.battery?.count||q.style?.kind!=='standard'||q.style?.depth||q.style?.density);
  const generated=(ship.parts||[]).some(p=>p.surfacePatch)||(ship.fits||[]).some(f=>f.surfacePatch),offsets=(ship.fits||[]).some(f=>f.surfaceArmorOffset);
  if(!dirty&&!generated&&!offsets)return ship;
- ship.surfaces=normalizeSurfaces({...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??ship.armor?.hull??0});
+ ship.surfaces=normalizeSurfaces({...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* 2026-12-22: an armor-only record without a thickness of its own follows the hull plating's slider; written out here, saving froze it (as js/app.js engineShipState) */:ship.armor?.hull??0)});
  if(generated){ship.parts=ship.parts.filter(p=>!p.surfacePatch);ship.fits=ship.fits.filter(f=>!f.surfacePatch);}for(const f of ship.fits)if(f.surfaceArmorOffset)f.surfaceArmorOffset=0;
  surfaceDataCache.delete(ship);surfaceWorkCache.delete(ship);surfaceLayoutCache.delete(ship);surfaceInvalidate(ship);
  return ship;
@@ -12546,7 +12546,7 @@ function refitShipThermal(ship,key,options={}){
  // converters; the rest goes to the heat store. Where the 70% cruise's converters do not fit either (Munificent, Venator), what
  // fits is kept as long as it holds at least the 60% cruise (CRUISE_SPEED_TARGET.low, the decision's lower bound).
  const fireShortfallW=Math.max(0,requestedCapacityW-capacityW);
- if(requestedCapacityW>0&&capacityW<cruiseCapacityW*(1-1e-5))throw new Error(key+': 散逸装置の実船内容積が不足しています（必要 '+Math.ceil(requestedCapacityW/density)+' m³、うち巡航 60% 分 '+Math.ceil(cruiseCapacityW/density)+' m³、設置 '+Math.floor(capacityW/density)+' m³）');
+ if(requestedCapacityW>0&&(cruiseCapacityW-capacityW)/density>Math.max(.001,cruiseCapacityW/density*1e-5)/* 2026-12-22: the same least volume below which nothing is added above (missingVolume); a refit of an already fitted small hull was refused over 0.0005 m³ */)throw new Error(key+': 散逸装置の実船内容積が不足しています（必要 '+Math.ceil(requestedCapacityW/density)+' m³、うち巡航 60% 分 '+Math.ceil(cruiseCapacityW/density)+' m³、設置 '+Math.floor(capacityW/density)+' m³）');
  for(const p of ship.parts){
   if(isReactor(p))put('p'+p.id,HEAT.waste.reactor*ratedReactorPower(p)*reactorFactor);
   else if(p.k==='shield'||p.k==='localShield')put('p'+p.id,HEAT.waste.shield*shieldLoad(p)*shieldFactor);

@@ -18,7 +18,7 @@ const smallMass=C.ENGINE_CONVERSION.referenceSmallMassKg,largeMass=C.ENGINE_CONV
 // (thrust / rated thrust) are no longer linear in input. thrustN/gameA use C.engineOperatingPoint's useful power through
 // the mass-bound shaft coefficient (1-PROPULSION.wasteFraction) x engineConversionCoefficient (W/k at 95%); heatW is its waste heat,
 // and outputShare(P,rating) the thrust share that the plume and trialMainOutput report.
-// 2026-12-21 #169 (expectation changed; user「シールドがある機体と同様の抵抗率。そもそも反応炉の10倍として…」): a design's field is 10 s of its reactor's output, so this 1e18 W ship takes 1e19 J / 1e25 J of k(M) while it has power: drag(m,P), P the healthy reactor's output. Without power the whole k(m) (rate).
+// 2026-12-21 #169 (expectation changed; user「シールドがある機体と同様の抵抗率。そもそも反応炉の10倍として…」): a design's field is 10 s of its reactor's output, so this 1e18 W ship takes 1e19 J / 1e25 J of k(M) while it has power: drag(m,P), P the healthy reactor's output. 2026-12-22: without power it keeps this same share.
 const drag=(mass,P=1e18)=>10*P/1e25*rate(mass);
 const heatW=P=>C.engineOperatingPoint(fixtureEngine,P).wasteHeatW,outputShare=(P,rating=1e18)=>thrustN(P)/thrustN(rating);
 const engineHeatJ=u=>(u.ht?.e?.engine||0)+(u.ht?.engineE||[]).reduce((n,J)=>n+Math.max(0,J||0),0);
@@ -124,7 +124,7 @@ test('power mode commands cannot override the fixed systems, weapons, navigation
 test('thermal blackout suppresses engine output and steering; the lift holds for GRAVITY.liftHold, then the hull falls freely',()=>{
  const u=setup({massKg:1e11,velocity:[100,10,0],thermal:false});run('trial.stickX=1;trialStep(.5)');near(u.propulsion.actualInputW,0);near(run('trialMainOutput()'),0);assert.deepEqual(plain(run('trial.w')),[0,0,0]);
  assert.equal(C.GRAVITY.liftHold,300);assert.equal(u.lift,1,'the lift is held through the cut-out');near(u.liftHold,.5,'time in the cut-out');assert.equal(C.liftPowerless(u),false);
- {const e=Math.exp(-rate(1e11)*.5),want=[100*e,10*e,0];for(let i=0;i<3;i++)near(run(`trial.V[${i}]`),want[i],'2026-11-20: held by its lift, a blacked-out hull drifts on and slows with the mass resistance');}
+ {/* 2026-12-22 #169 (expectation changed; user「シールドがある機体と同様の抵抗率。そもそも反応炉の10倍としてシールド有り無しに関わらず掛ける」): without power the ship keeps the resistance of its own design's field, drag(m); was the whole k(m), rate(m) */const e=Math.exp(-drag(1e11)*.5),want=[100*e,10*e,0];for(let i=0;i<3;i++)near(run(`trial.V[${i}]`),want[i],'2026-11-20: held by its lift, a blacked-out hull drifts on and slows with the mass resistance');}
  u.liftHold=C.GRAVITY.liftHold;const v0=plain(run('trial.V')),p0=plain(run('trial.P'));run('trial.stickX=1;trialStep(.5)');assert.equal(C.liftPowerless(u),true);assert.ok(u.lift<1,'the hold has run out: the lift fades');near(u.propulsion.actualInputW,0);near(run('trialMainOutput()'),0);assert.deepEqual(plain(run('trial.w')),[0,0,0]);
  {const want=freeFall(v0,p0,.5);for(let i=0;i<3;i++)near(run(`trial.V[${i}]`),want[i],'2026-11-19: a blacked-out hull falls freely (it kept its mass resistance before the decision above)');}
 });

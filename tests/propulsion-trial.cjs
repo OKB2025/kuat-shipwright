@@ -16,7 +16,7 @@ const wattsPerNewton=C.engineConversionCoefficient?C.engineConversionCoefficient
 const L=require('./helpers/shield-output-drag.cjs').shieldOutputDrag(C);
 const dragExponent=-1,dragRate=10*1e18/1e25*L.rate(1e6)/* 2026-12-21 #169 (expectation changed; user「シールドがある機体と同様の抵抗率。そもそも反応炉の10倍として…」): a design's field is 10 s of its reactor's output, so this 1e18 W ship takes 1e19 J / 1e25 J of k(M) while it has power */;
 const calibratedGain=dt=>-Math.expm1(-dragRate*dt)/dragRate;
-const fallRate=L.rate(1e6)/* without power the whole k(m), as before */;
+const fallRate=dragRate/* 2026-12-22 #169 (expectation changed; user「シールドがある機体と同様の抵抗率。そもそも反応炉の10倍としてシールド有り無しに関わらず掛ける」): a ship that lost its power keeps the resistance of its own design's field; was the whole k(m), L.rate(1e6) */;
 function fall(position,velocity,dt,steps=1){let p=position.slice(),v=velocity.slice();const h=dt/steps,decay=Math.exp(-fallRate*h),gain=-Math.expm1(-fallRate*h)/fallRate,distance=(h-gain)/fallRate;for(let j=0;j<steps;j++){const length=Math.hypot(...p),a=p.map(n=>-C.HULL_FALL.g*n/length),next=v.map((n,i)=>n*decay+a[i]*gain);p=p.map((n,i)=>n+v[i]*gain+a[i]*distance);v=next;}return {position:p,velocity:v};}
 vm.runInContext(`
 const C=Core,TT_J=C.TT,trial={},tv={add:(a,b,k=1)=>a.map((n,i)=>n+b[i]*k),sub:C.sub,scale:C.mul,dot:C.dot,len:C.len,norm:C.norm,cross:C.cross};
