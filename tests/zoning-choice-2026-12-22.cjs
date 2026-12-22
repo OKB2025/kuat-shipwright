@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
 const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),J=v=>JSON.parse(JSON.stringify(v));
 const older=(s,zoning)=>{const o=J(C.serialize(s));delete o.zoning;delete o.zoningVersion;if(zoning)o.zoning=zoning;return o;};/* a save without the mark: main until 2026-12-22 */
-const read=o=>C.deserialize(J(o));
+const read=o=>{const d=C.deserialize(J(o)),e=C.deserialize(J(o),{deferPlacementGeometry:true});assert.equal(C.shipZoning(e),C.shipZoning(d),'the editor loads with the placement pass put off');return d;};
 const blank=(L,W,H,plan='rect')=>C.newShip({L,W,H,sec:'rect',plan},'Zoning fixture');
 
 test('every new design starts with zones, whatever its size and class; the pick is saved with the mark of its rule and read back as it is',()=>{
@@ -45,6 +45,17 @@ test('the load of a design from before the choice counts what stops working with
  const craft=read(make(20));assert.equal(C.shipZoning(craft),'parts');assert.deepEqual(J(craft.deckMigration.craftParts),{zones:1,boxes:0,fills:1,stores:1},'the structure filled with a zone counts too');
  assert.equal(read(make(300)).deckMigration,undefined);assert.equal(read({...make(20),zoning:'parts',zoningVersion:1}).deckMigration,undefined);
  assert.equal(C.deserialize(make(20),{deferPlacementGeometry:true,history:true}).deckMigration,undefined,'an Undo gives no notice');
+});
+
+test('an interior part standing out of the hull is measured as cut to it, as the version that wrote the save did',()=>{
+ for(const [L,out,want] of [[58,3,'parts'],[58,0,'parts'],[61,3,'decks']]){const s=blank(L,14,8);s.zoning='parts';s.parts.push({id:s.nextId++,k:'cargo',shape:'box',c:[4-out,4,0],s:[8,4,4]});
+  const r=read(older(s));assert.equal(C.shipZoning(r),want,L+' m, '+out+' m out');C.syncCompartments(r);assert.equal(C.isCraft(r),want==='parts');}
+});
+
+test('a design taken aboard another keeps the pick: the blueprint carries it with its mark',()=>{
+ for(const L of [14,150,300])for(const z of ['parts','decks']){let s=blank(L,L/3,L/5);s.parts.push({id:s.nextId++,k:'gen',c:[L*.3,L/10,0],d:L/12},{id:s.nextId++,k:'cargo',shape:'box',c:[L*.6,L/10,0],s:[L*.1,L*.1,L*.1]});s.zoning=z;s=read(C.serialize(s));
+  C.syncCompartments(s);const S=C.computeStats(s),snap=C.designCraftSnapshot(s,S,'t'),same=b=>{assert.equal(b.zoning,z);assert.equal(b.zoningVersion,1);const d=C.deserialize(J(b));C.syncCompartments(d);const T=C.computeStats(d);assert.equal(C.shipZoning(d),z);assert.ok(Math.abs(T.mass-S.mass)<=1e-6*S.mass,L+' m '+z+': '+T.mass+' '+S.mass);};
+  assert.ok(snap?.blueprint);same(snap.blueprint);same(C.cleanDesignBlueprint(C.serialize(s)));same(C.cleanDesignCraft(J(snap)).blueprint);}
 });
 
 test('the new-design screen has the pick, and the new design takes it at any size',()=>{

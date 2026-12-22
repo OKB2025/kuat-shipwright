@@ -30,6 +30,7 @@ function setup(){
   ['function partCard(','function isAeroKind('],['function unalignedPartPreview(','function notchBox('],
   ['function structureControls(','// v21 A superweapon\'s controls:'],['function structureZoneFillHTML(','function bodyRoleHTML('],/* 2026-12-07 #89b: v3PartEditor calls it */['function v3PartEditor(){','function fitPositionSliders('],
   ['function fitPositionSliders(','function fitPairHTML('],['function deckFieldsHTML(','function partEditor(){']/* 2026-12-16 #135: partEditor adds the deck fields */,['function partEditor(){','function bindRealism(){'],
+  ['function zoningPick(','function zoningHTML('],/* 2026-12-22 #182 (user「区画ありか無しで選べる」): the new-design screen has the zones pick */
   ['function titleNewHTML()','function titleLoadHTML()'],
   ['// ---------- structure face armor ----------','// ---------- multiple selection, copy and paste ----------']
  ])run(section(start,end));
