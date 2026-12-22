@@ -36,3 +36,9 @@ test('a fresh worker that fails to start hands over to the inline engine',async(
  await client.start(['src'],{workerReady:Promise.resolve(first)});
  crash(first);assert.equal(restarts,1);await tick();await tick();await tick();assert.equal(client.mode,'inline');
 });
+// 2026-12-22 (user「あとタイトル画面から動かなくなったので確認」): the first worker of the visit had no second try; the engine went to the interface thread at once.
+test('a first worker that does not start gets one more try; only when that fails too does the inline engine take over',async()=>{
+ const {client,made,boots}=setup();const start=client.start(['src'],{workerReady:Promise.reject(new Error('worker timeout'))});await tick();await tick();assert.equal(made.length,1,'one more is asked for');
+ boots[0]();assert.equal(await start,'worker');client.post({type:'update',gen:1});await tick();assert.deepEqual(made[0].sent.map(m=>m.gen),[1]);
+ const b=setup({refuse:true});assert.equal(await b.client.start(['src'],{workerReady:Promise.reject(new Error('worker timeout'))}),'inline');
+});

@@ -747,7 +747,10 @@ function tintFitRange(g,start,f){
  for(let i=start;i<g.ni;i++){const v=g.idx[i];if(seen.has(v)||g.col[v*4+3]===249)continue;seen.add(v);const c=g.col;top=Math.max(top,.3*c[v*4]+.59*c[v*4+1]+.11*c[v*4+2]);}
  for(const v of seen){const c=g.col,l=(.3*c[v*4]+.59*c[v*4+1]+.11*c[v*4+2])/top;for(let k=0;k<3;k++)c[v*4+k]=Math.max(0,Math.min(255,Math.round(rgb[k]*l)));}
 }
-function meshFits(ship, filter, ranges, only, paintSource=false) {
+// opt.rounds===false: without the rounds in an R24 launcher's magazine. Which rounds the hull carries needs the whole ship's inside, so the interface
+// thread's preview leaves them to the Worker's mesh (2026-12-22, user「タイトル画面から動かなくなったので確認」: a Dreadnaught opened from the title
+// answered nothing for 16-27 s while its preview measured them).
+function meshFits(ship, filter, ranges, only, paintSource=false, opt=null) {
   const g = new Geo(paintSource?64:only?.length===1?128:8192), body = FC.body;
   const one = (f) => {
     if(noModelFit(f))return;
@@ -768,7 +771,7 @@ function meshFits(ship, filter, ranges, only, paintSource=false) {
       /* v27 a wall- or axis-mounted turret shows its manual support too (user report 2026-11-17) */if(!d.casemate&&ph>0.3&&C.fitHasPedestal(f)&&!FIT_SKIP_PED?.has(f.id))pedestal(g,frameM(f),C.fitOrigin(f),ph,d.r*.72*(f.pedSize||1),f.pedShape,FC.ped,d.r*.8);
       /* 2026-12-18 #148 (editor-fit-picking-performance): the launcher's missiles are not its body: they are drawn before it and whatever
          FIT_SKIP_BODY says, so picking (support mesh with the body skipped, then the body) sees the same triangles in the same order */
-      if(C.FITS[f.k].assetLauncher)assetLauncherRoundsMesh(g,f,ship);
+      if(C.FITS[f.k].assetLauncher&&opt?.rounds!==false)assetLauncherRoundsMesh(g,f,ship);
       if(plainFitAsset(f)&&!familyReferenceAsset(f)&&!FIT_SKIP_BODY?.has(f.id))appendPlainFit(g,f);
       return;
     }
@@ -3741,7 +3744,7 @@ function buildPreviewMeshes(ship,parts,fits,opt={}){
  if(engines.size){const replacements=new Map(plain.map(p=>[p.id,p])),model={...ship,parts:ship.parts.map(p=>replacements.get(p.id)||p)};for(const p of plain)if(!model.parts.some(q=>q.id===p.id))model.parts.push(p);for(const p of C.engineMachineryPaths(model))if(engines.has(p.nozzle))meshOnePart(out,p,model,{coded:!!opt.coded,preview:true},glow);}
  if(opt.coded)for(let i=3;i<g.n*4;i+=4)if(g.col[i]===251)g.col[i]=255;
  const ref=meshReferenceParts(ship,null,plain,{preview:true}),refG=new Geo(64);for(const k of ['refStruct','refEngine','refPlant'])if(ref[k].ni)appendGeo(refG,ref[k]);
- const fitG=fits.length?meshFits(ship,null,null,fits):new Geo(16),refFitG=fits.length?meshReferenceFits(ship,null,fits):new Geo(16);
+ const fitG=fits.length?meshFits(ship,null,null,fits,false,{rounds:false}):new Geo(16),refFitG=fits.length?meshReferenceFits(ship,null,fits):new Geo(16);
  return {preview:g,previewRef:refG,previewFits:fitG,previewRefFits:refFitG,glow};
 }
 // Keep the unchanged draft on screen while adding only the newly edited

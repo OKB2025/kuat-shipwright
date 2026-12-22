@@ -4271,6 +4271,7 @@ root.KS_EN={
   "①船体・構造物で外殻を作る → ②炉と艦尾ノズルを置く → ③「系統」で接続と自動占有を確認 → ④空きへ主要区画・格納庫を配置 → ⑤格納庫の接触面に出口を設定し、航空隊を編成 → ⑥武装・艦橋・装甲を付ける。": "① Build the outer hull from the hull and structures → ② place reactors and stern nozzles → ③ check connections and auto-occupation in \"Systems\" → ④ place main compartments and hangars in the free space → ⑤ set exits on the hangars' contact faces and organise the air group → ⑥ add weapons, bridge and armour.",
   "反応炉・シールド発生器・エンジンは船外へ張り出せる。武装・センサーも外装として設置する。露出した反応炉は防御上の弱点になる。": "Reactors, shield generators and engines can project outside the ship. Weapons and sensors are mounted as external fittings. An exposed reactor is a defensive weak point.",
   "保存した設計と作例の準備が完了しました": "Saved designs and examples are ready",
+  "設計の自動準備は休止中です（前回、準備の途中でページが終了したため）": "Automatic preparation of designs is paused (the page ended during it last time)",
   "保存した設計と作例を準備しました {0} / {1}": "Prepared saved designs and examples: {0} / {1}",
   "作例データを取得中 {0} / {1}": "Downloading example data: {0} / {1}",
   "保存した設計と作例を準備中 {0} / {1}": "Preparing saved designs and examples: {0} / {1}",
@@ -10774,6 +10775,8 @@ Object.assign(root.KS_EN.messages,{
 "読み込める陣営がありません": "No factions to load",
 "陣営 {0} 件を読み込みました": "Loaded {0} factions",
 "保存した設計を準備しています": "Preparing saved designs",
+"計算待ちです。数値がそろうと、区画と仕切りが出ます。": "Waiting for the figures. The zones and partitions appear when they are ready.",
+"保存した設計を準備しています {0} / {1}（{2}）": "Preparing saved designs {0} / {1} ({2})",
 "{0}（本拠地 {1}）": "{0} (home: {1})",
 "{0}（{1}・自作）": "{0} ({1} · custom)",
 "新陣営{0}": "Faction {0}"

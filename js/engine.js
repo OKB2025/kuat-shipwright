@@ -1171,7 +1171,10 @@ async function start(src, opts = {}) {
   sources = src;
   if (opts.inline || typeof Worker === 'undefined' || typeof Blob === 'undefined' || (!src && !opts.workerReady)) { inline(); readyResolve(mode); return mode; }
   try {
-    const w = await (opts.workerReady || bootWorker(src, opts.timeout));
+    // 2026-12-22 (user「タイトル画面から動かなくなったので確認」): a first worker that did not start (a phone short of memory while everything loads) gets one more
+    // try before the engine goes to the interface thread, where a large ship stops the screen. Without a source snapshot the factory refuses at once.
+    const again = globalThis.KSBoot?.createBackgroundWorker;
+    const w = await (opts.workerReady ? again ? Promise.resolve(opts.workerReady).catch(e => { console.warn('engine worker did not start, trying once more:', e?.message); return again.call(globalThis.KSBoot); }) : opts.workerReady : bootWorker(src, opts.timeout));
     w.onmessage = (e) => dispatch(e.data);
     w.onerror = (e) => { e.preventDefault?.(); console.error('engine worker failed', e.message); fail(); };
     worker = w; mode = 'worker'; send = (m, tr) => w.postMessage(m, tr || []);
