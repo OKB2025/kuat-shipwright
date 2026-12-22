@@ -23,9 +23,9 @@ test('the preparation of the title leaves a mark in the tab while it works, take
  const at=app.indexOf('const tab=(()=>{try{return window.sessionStorage;}'),block=app.slice(app.lastIndexOf('\n',at)+1,app.indexOf('window.KSPreload=',at));assert.ok(at>0);
  assert.match(block,/if\(mode==='worker'&&!ended&&boot\?\.createBackgroundWorker/,'held when the mark is found');
  const run=(stored,phases)=>{const store=new Map(stored?[['yard.preparing','1']]:[]),on={};const c=vm.createContext({window:{addEventListener:(k,f)=>{on[k]=f;},sessionStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}},preparation:null,preparationStatus(){},store,phases});
-  vm.runInContext(block.slice(0,block.indexOf('if(mode===')).replace(/const tab=/,'var tab=').replace(/,mark=on/,',mark=globalThis.mark=on').replace('let ended','var ended'),c);const seen=[];for(const p of phases){c.mark(p==='preparing');seen.push(store.has('yard.preparing'));}const phase=c.preparation?.phase;on.pagehide();return {ended:c.ended,phase,seen,left:store.has('yard.preparing')};};
+  vm.runInContext(block.slice(0,block.indexOf('if(mode===')).replace(/const tab=/,'var tab=').replace(/,mark=on/,',mark=globalThis.mark=on').replace('let ended','var ended'),c);const atOnce=store.has('yard.preparing'),seen=[];for(const p of phases){c.mark(p==='preparing');seen.push(store.has('yard.preparing'));}const phase=c.preparation?.phase;on.pagehide();return {ended:c.ended,phase,seen,atOnce,left:store.has('yard.preparing')};};
  assert.deepEqual(run(false,['preparing','waiting','preparing','complete']).seen,[true,false,true,false]);assert.equal(run(false,[]).ended,false);
- const held=run(true,[]);assert.equal(held.ended,true);assert.equal(held.phase,'held');assert.equal(held.left,false,'a page left in the ordinary way, held or not, takes the mark along');
+ const held=run(true,[]);assert.equal(held.ended,true);assert.equal(held.phase,'held');assert.equal(held.atOnce,false,'read once: a held visit that the browser ends without a word does not hold the next one');assert.equal(held.left,false,'a page left in the ordinary way takes the mark along');
  assert.match(app,/addEventListener\('pagehide',\(\)=>mark\(false\)\)/);assert.match(app,/mark\(s\.phase==='preparing'\)/);
 });
 // The zone and deck windows (区画割, 甲板) and the see-through view, on a large ship: the interface thread worked their tables out by itself, 6-24 s at a time.
@@ -33,7 +33,7 @@ const fnText=(name,end='\n}')=>{const a=app.indexOf('function '+name+'(');assert
 const ZONES={zones:[{id:1,kind:'empty',name:'空き',volume:10,box:[0,0,0,1,1,1],region:[0,0,0,1,1,1],centre:[0,0,0]}],cuts:[],total:{empty:10}},DECKS={n:1,decks:[{index:0,number:1}]};
 const windows=()=>{const c=vm.createContext({asked:[],console});vm.runInContext(`let ship={saveId:'a',parts:[],fits:[],hull:{},zones:null,deckHeatM3:5},S=null,dragSnap=null,deckRepCache={};const eng={gen:2,statsGen:0,error:null,interior:null};
  const C={zoneReport:(s,g)=>{asked.push(g?'zone lines':'zones');return {zones:[],cuts:[]};},deckReport:()=>{asked.push('decks');return {n:9};}};
- ${lineText('zoneFiguresWait')}${lineText('interiorOfFigures')}${lineText('interiorNow')}${lineText('interiorKey')}${fnText('zoneReportNow','\nfunction ').slice(0,-10)}${lineText('deckReportNow')}
+ ${lineText('zoneFiguresWait')}${lineText('zonePending')}${lineText('interiorOfFigures')}${lineText('interiorNow')}${lineText('interiorKey')}${fnText('zoneReportNow','\nfunction ').slice(0,-10)}${lineText('deckReportNow')}
  const arrive=(gen,interior)=>{S={};eng.statsGen=gen;eng.interior=interior?{...interior,S,key:gen===eng.gen?interiorKey():null}:null;};`,c);const run=x=>vm.runInContext(x,c);run('var ZONES='+JSON.stringify(ZONES)+',DECKS='+JSON.stringify(DECKS));return run;};
 test('before the figures of a new ship the page measures no zone and no deck; with them it shows the tables the Worker sent',()=>{
  const run=windows();run('C.shipZoning=()=>{asked.push("class");return "decks";};');
@@ -48,7 +48,8 @@ test('figures that come before the shapes of the same generation: the zones\' ta
  const at=app.indexOf('if(eng.interior?.key&&eng.interior.S===S&&eng.statsGen===msg.gen)'),commit=app.indexOf('const commit=()=>{'),line=app.slice(at,app.indexOf('/*',at));assert.ok(commit>0&&at>commit&&at-commit<4200,'in the commit of the adoption');
  run('var msg={gen:1};'+line);assert.notEqual(run('zoneReportNow()===ZONES'),true,'another generation');run('msg={gen:2};'+line);assert.equal(run('zoneReportNow()===ZONES'),true);
  run('ship.zones={root:{id:1,kind:"hangar"}};eng.gen=3');assert.notEqual(run('zoneReportNow()===ZONES'),true,'an edit after it still counts');
- run('eng.error="failed";asked.length=0;zoneReportNow()');assert.equal(run('asked.join()'),'zones','after an update that failed no figures are coming: measured here');
+ run('eng.error="failed";eng.statsMs=4000;asked.length=0;zoneReportNow()');assert.equal(run('asked.join()'),'zones','after an update that failed no figures are coming: a small design is measured here');
+ for(const x of ['eng.statsMs=70000','eng.statsMs=0;S=null']){run('asked.length=0;'+x+';zoneReportNow()');assert.equal(run('asked.join()'),'zone lines','a large ship, or one that never had figures, is not');}assert.equal(run('zonePending()'),'計算失敗');run('S={};eng.interior={S};eng.statsMs=70000');
  run('eng.error=null;C.zoneReport=()=>({zones:[{id:1,kind:"empty",volume:3}],cuts:[],total:{empty:3,storage:0}})');const T=run('zoneReportNow().total');assert.ok(Number.isNaN(T.empty));assert.equal(T.storage,0,'no storage zone: 0, not a figure that is coming');
 });
 test('an edited design is not shown the zones measured before the edit; the decks stay those of the last figures until the next arrive',()=>{
@@ -64,7 +65,7 @@ test('after an edit a large ship\'s zones are shown at once with their rooms as 
  run('eng.statsMs=70000;ship.zoneContents={1:{gas:1}};ship.name="b";eng.gen=3');assert.equal(run('zoneReportNow()===ZONES'),true);
  run('ship.zones={root:{id:1,kind:"hangar"}}');const R=run('zoneReportNow()');assert.equal(run('asked.join()'),'zone lines');assert.ok(Number.isNaN(R.zones[0].volume)&&Number.isNaN(R.total.empty));assert.equal(R.cuts.length,1);
  run('asked.length=0;eng.statsMs=4000');assert.equal(run('zoneReportNow().zones[0].volume'),7);assert.equal(run('asked.join()'),'zones');
- const c=vm.createContext({C,S:{craftSystems:{gasTTs:1,crew:10}},ja:n=>String(Math.round(n)),fW:String,TANK_LOG_STEPS:100,tankLogPos:()=>0,tankCompressOut:String,ship:{zoneContents:{1:{gas:.5,free:.5,k:2}}},esc:String});vm.runInContext(lineText('zoneStoreHTML')+lineText('fmtStoreTime'),c);
+ const c=vm.createContext({C,S:{craftSystems:{gasTTs:1,crew:10}},ja:n=>String(Math.round(n)),fW:String,TANK_LOG_STEPS:100,tankLogPos:()=>0,tankCompressOut:String,ship:{zoneContents:{1:{gas:.5,free:.5,k:2}}},esc:String});vm.runInContext(lineText('zoneStoreHTML')+lineText('fmtStoreTime'),c);vm.runInContext('var eng={error:null};'+lineText('zonePending'),c);
  const html=v=>vm.runInContext('zoneStoreHTML({id:1,kind:"storage",volume:'+v+'})',c);assert.match(html('NaN'),/（計算中）です/);assert.doesNotMatch(html('NaN'),/NaN/);assert.match(html('NaN'),/data-zone-store-kind="gas"/,'the shares can still be set');assert.ok(html('1000').includes(`（${Math.round(1000*C.STORE_USABLE)} m³）です`));assert.doesNotMatch(html('1000'),/計算中/);
 });
 test('the Worker\'s tables are the ones the page would work out, for a ship with decks, zones and partitions',()=>{
@@ -88,4 +89,22 @@ test('writing a converted save back does not measure the hull of a ship; a craft
   const c=vm.createContext({console,setTimeout(){},SAVE_CONVERSION_FLAGS:['retiredCells'],Store:{list:async()=>[{id:1,data:'d',...rec}]},unpack:async()=>({}),C:{SHIP_CLASSES:C.SHIP_CLASSES,deserialize:()=>s},setShip(x){shown=x._statsCraft;},closeSheet(){},toast(){},esc:String,ship:null,showTitle(){}});
   return vm.runInContext(fn+';loadSaved(1)',c).then(()=>shown);};
  return Promise.all([run({len:1137}),run({len:12}),run({len:62}),run({len:1137,provisional:true}),run({})]).then(r=>assert.deepEqual(r,[false,undefined,undefined,undefined,undefined]));
+});
+
+// second review 2026-12-22: the zones stand in the interior's parts list too, and a window drawn while figures were awaited must not keep saying so when they come or fail.
+const engineWorld=()=>{const c=vm.createContext({console:{error(){}},log:[]});vm.runInContext(`var html='list',zone=null,focused=null;const none=()=>{},panel={querySelector:q=>q==='#zone-list'?zone:q.startsWith('#zone-list [')?{focus(){log.push('focus '+q);}}:null,insertAdjacentHTML(at,h){log.push(at+':'+h);zone={contains:x=>x===focused&&!!x,remove(){zone=null;log.push('removed');}};}},
+ document={querySelector:()=>null,get activeElement(){return focused;}},$=q=>q==='#panel'?panel:null;
+ let ship={parts:[]},S=null,prevS=null,dragSnap=null,autosavedRecordKey=null,autosavedArmoredKey=null,deckHeatBase=null;const C={},st={tab:'edit',sel:null},live={},meshStore={},designUI={drawer:true,layout:'list',space:'interior'},eng={gen:1,sentGen:1,statsGen:0,geoGen:0,error:null};
+ const renderStrip=none,renderSpecTargets=none,renderPanelInfo=none,updateAviationUI=none,refreshOverlay=none,engineStatus=none,hideBusyOverlay=none,zoningNotice=none,kickEngine=none,interiorKey=none,armMode=()=>false,selSingle=()=>false,deckHeatFollow=()=>true,toast=none,esc=String,renderPanel=()=>log.push('panel'),refreshZoneOverlay=()=>log.push('overlay'),zoneListHTML=()=>eng.error?'failed':S?'rooms':'';
+ ${fnText('refreshZoneList')}${fnText('onEngineStats')}${fnText('onEngineError')}`,c);return x=>vm.runInContext(x,c);};
+test('the zones in the interior\'s parts list are written again when the figures arrive or fail, without drawing the list anew',()=>{
+ let run=engineWorld();run('onEngineStats({gen:1,stats:{}})');assert.equal(run('log.join()'),'beforeend:rooms,overlay','a list opened before the first figures gets its zones');
+ run("log.length=0;focused={dataset:{zoneLeaf:'4'}};eng.gen=2;onEngineStats({gen:2,stats:{}})");assert.equal(run('log.join()'),'removed,beforeend:rooms,focus #zone-list [data-zone-leaf="4"],overlay','and after an edit the new ones; a row in focus stays so');
+ run("log.length=0;eng.gen=3;onEngineError({job:'update',gen:3,message:'m'})");assert.match(run('log.join()'),/^removed,beforeend:failed,.*overlay$/);assert.equal(run('eng.error'),'m');
+ for(const [set,want] of [["designUI.space='exterior'",'overlay'],["designUI.layout='zones';st.tab='systems'",'panel,overlay'],["designUI.layout='decks'",'panel,overlay']]){for(const call of ["onEngineStats({gen:1,stats:{}})","onEngineError({job:'update',gen:1,message:'m'})"]){run=engineWorld();run(set+';'+call);assert.equal(run('log.join()'),want,set+' '+call);}}
+ run=engineWorld();run("eng.gen=2;onEngineError({job:'update',gen:1,message:'m'})");assert.equal(run('log.join()'),'','the failure of an older design draws nothing');
+});
+test('an edit after a failure waits for figures again',()=>{
+ const t=fnText('touch');assert.match(t,/eng\.gen\+\+;eng\.error=null;/);assert.match(fnText('deckHeatFollow'),/eng\.gen\+\+;eng\.error=null;/);
+ assert.match(fnText('decksHTML'),/eng\.error\?'<p class="note" data-deck-pending>計算できませんでした。表と図は変更前のものです。/);
 });

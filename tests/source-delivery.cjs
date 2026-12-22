@@ -71,6 +71,7 @@ async function load(options = {}) {
     URL:BrowserURL, Blob, crypto:options.noCrypto?undefined:webcrypto, Uint8Array,
     requestAnimationFrame:fn=>setImmediate(()=>{paintedStatus=status.textContent;fn();}),
     setTimeout:(fn, ms) => { const timer = setTimeout(fn, ms); timer.unref?.(); timers.add(timer); return timer; }, clearTimeout,
+    setInterval:(fn, ms) => { const timer = setInterval(fn, ms); timer.unref?.(); timers.add(timer); return timer; }, clearInterval,
     KS_FILES:{...configuredFiles, ...(options.hashes?{hashes:listed}:{}), sizes:options.noSizes?undefined:Object.fromEntries(configuredAll.map(f=>[f,999]))}});
   cx.window = cx;
   if (options.hashes) vm.runInContext(fs.readFileSync(path.join(root,'js/asset-cache.js'),'utf8'), cx, {filename:'js/asset-cache.js'});
@@ -215,4 +216,12 @@ test('a source that failed once is fetched again past every kept copy, checked, 
 test('the present page with one source that keeps failing is not replaced: that source runs by the plain path as before', async () => {
   const r = await load({hashes:{}, failFetch:files.gfx, siteIsPage:true});
   assert.equal(r.replaced.length,0,'the site has the same page'); assert.equal(r.worker,null); assert.deepEqual(r.scripts.map(x=>x.source),all.map(f=>r.current[f]));
+});
+test('a Worker that does not start is given up after two minutes of the page being shown; the time a phone keeps the page in the background does not count', async () => {
+  // second review 2026-12-22: the overdue timer of a page that was put away while everything loaded ended a Worker that was only as asleep as the page.
+  const at = boot.indexOf('function startWorker('), text = boot.slice(at, boot.indexOf('\n}', at) + 2); let beat = null, ended = 0;
+  const cx = vm.createContext({document:{baseURI:'https://x/', hidden:false}, location:{search:''}, window:{}, Blob, URL:{createObjectURL:()=>'blob:1', revokeObjectURL(){}}, Worker:class { terminate() { ended++; } }, setInterval:(fn, ms) => { assert.equal(ms,1000); beat = fn; return 1; }, clearInterval() { beat = null; }});
+  const start = vm.runInContext(text + ';startWorker', cx), first = start(['']); let failed = null; first.catch(e => { failed = e.message; });
+  for (let n = 0; n < 100; n++) beat(); cx.document.hidden = true; for (let n = 0; n < 1000; n++) beat(); cx.document.hidden = false; for (let n = 0; n < 19; n++) beat();
+  await tick(); assert.equal(failed,null); assert.equal(ended,0); beat(); await tick(); assert.equal(failed,'worker timeout'); assert.equal(ended,1); assert.equal(beat,null);
 });

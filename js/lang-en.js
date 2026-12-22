@@ -11928,6 +11928,8 @@ Object.assign(root.KS_EN.messages,{
   "甲板の平面": "Deck plan",
   "船体の中に甲板を置ける高さがありません。": "The hull has no height for a deck.",
   "変更後の性能を計算中です。表と図は変更前のものです。": "The figures of the change are being worked out. The table and the drawings are from before it.",
+  "計算できませんでした。表と図は変更前のものです。": "The figures could not be worked out. The table and the drawings are from before the change.",
+  "計算できませんでした。": "The figures could not be worked out.",
   "性能の計算を待っています。": "Waiting for the figures.",
   "熱変換が {0} m³ 足りません（甲板の空きが足りません）。": "Heat conversion is {0} m³ short (not enough free deck floor).",
   "居住区画が {0} m³ 足りません（甲板の空きが足りません）。": "Quarters are {0} m³ short (not enough free deck floor).",
