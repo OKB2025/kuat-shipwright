@@ -16,7 +16,7 @@ function guarded(){
 }
 const {C,context}=guarded();
 const make=craft=>{const s=C.newShip(craft?{L:14,W:10,H:4,sec:'rect',plan:'rect'}:{L:300,W:120,H:80,sec:'rect',plan:'rect'},'Main thread');s.parts.push({id:901,k:'gen',c:craft?[4,2,0]:[60,40,0],d:craft?1.5:14});s.nextId=1000;
- const o=JSON.parse(JSON.stringify(C.serialize(s)));delete o.zoning;o.zones={root:{id:1,axis:0,at:0.5,a:{id:2,kind:'storage'},b:{id:3,kind:'empty'}}};o.zoneContents={2:{gas:.5}};return o;};
+ const o=JSON.parse(JSON.stringify(C.serialize(s)));delete o.zoning;delete o.zoningVersion;/* a save from before there was a choice carries neither (2026-12-22) */o.zones={root:{id:1,axis:0,at:0.5,a:{id:2,kind:'storage'},b:{id:3,kind:'empty'}}};o.zoneContents={2:{gas:.5}};return o;};
 const J=v=>JSON.parse(JSON.stringify(v));/* the runtime's objects are of another realm */
 const watch=fn=>{context.__mainBlocked.length=0;context.__mainGuard=true;try{return fn();}finally{context.__mainGuard=false;}};
 

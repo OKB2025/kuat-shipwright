@@ -643,9 +643,10 @@ function normalizeBow(h){
 }
 
 // ---------- ship ----------
+const ZONING_VERSION=1;/* 2026-12-22 the rule ship.zoning was written under (settleSavedZoning): from 1 on it is the designer's choice at any size */
 function newShip(hp, name, shipClass) {
   const hull=normalizeBow(Object.assign({},HULLS.wedge,hp||{})),cls=SHIP_CLASSES.some(c=>c.id===shipClass)?shipClass:null;
-  return {v: 2, name: name || '新設計艦', hull, ...(cls?{shipClass:cls}:{}), zoning:shipClassFor(hull.L,cls).craft?'parts':'decks'/* 2026-12-22 only what a new design starts with; the designer changes it at any size */, designEnvelope:normalizeDesignEnvelope(hull,hull,cls),
+  return {v: 2, name: name || '新設計艦', hull, ...(cls?{shipClass:cls}:{}), zoning:'decks',zoningVersion:ZONING_VERSION/* 2026-12-22 (user「小型機扱いは無くす」) every new design starts with zones; the designer changes it, or picks it when starting the design */, designEnvelope:normalizeDesignEnvelope(hull,hull,cls),
     hullLocked:false,autoHabitation:true,systemsVersion:1,partRoleVersion:1/* E-11 PART_ROLE_VERSION */,tankModel:HYPERMATTER_TANK.version/* 2026-12-08 #90 its tanks are capsules (migrateHypermatterTanks) */,cuts: [], trenches: [], solidCuts: [], subs: [], parts: [], hatches: [], fits: [], airWings: [], groundForces: [], armor: {hull: 0.5, cit: 0}, nextId: 1, _cache: null};
 }
 const nid = (ship) => ship.nextId++;
@@ -3951,7 +3952,7 @@ function placeFit(ship,k,p,n,ped,mirror,options={}){
 }
 function v3ComputeStats(ship){return engineeringStats(ship,baseComputeStats(ship));}
 function v3Serialize(ship){
-  const o={format:'starship-yard',v:3,propulsionModelVersion:PROPULSION_MODEL_VERSION};for(const k of ['name','hull','cuts','trenches','solidCuts','subs','parts','hatches','fits','armor','nextId','shieldTarget'])o[k]=ship[k];if(Number.isFinite(ship.airControl))o.airControl=ship.airControl;if(ship.crewProfile&&ship.crewProfile!=='manual'&&Object.hasOwn(CREW_PROFILES,ship.crewProfile))o.crewProfile=ship.crewProfile/* 2026-12-11 #111 */;if(ship.hullStructureVersion===1)o.hullStructureVersion=1;o.zoning=shipZoning(ship)/* 2026-12-16 #135; 2026-12-22 the designer's choice, for a design of any size */;if(deckHeatTarget(ship)>0)o.deckHeatM3=+deckHeatTarget(ship).toPrecision(9);if(ship.partRoleVersion===PART_ROLE_VERSION)o.partRoleVersion=PART_ROLE_VERSION;/* E-11 */if(ship.systemsVersion===1||ship.parts.some(p=>CRAFT_SYSTEM_KEYS.includes(p.k)))o.systemsVersion=1;{const air=normalizeAirWings(ship.plannedAir??ship.airWings),ground=normalizeGroundForces(ship.plannedGround??ship.groundForces)/* 2026-12-11 #112 old rows not yet moved (no computeStats since) are saved as the planned load too */;if(air.length)o.plannedAir=air;if(ground.length)o.plannedGround=ground;{const ps=cleanPlannedStores(ship.plannedStores);if(ps)o.plannedStores=ps;}/* 2026-12-16 #116 */}/* 2026-12-11 #112 the planned load (想定搭載): only for the design's checks; the craft and troops ride only in a fleet's ORBAT */
+  const o={format:'starship-yard',v:3,propulsionModelVersion:PROPULSION_MODEL_VERSION};for(const k of ['name','hull','cuts','trenches','solidCuts','subs','parts','hatches','fits','armor','nextId','shieldTarget'])o[k]=ship[k];if(Number.isFinite(ship.airControl))o.airControl=ship.airControl;if(ship.crewProfile&&ship.crewProfile!=='manual'&&Object.hasOwn(CREW_PROFILES,ship.crewProfile))o.crewProfile=ship.crewProfile/* 2026-12-11 #111 */;if(ship.hullStructureVersion===1)o.hullStructureVersion=1;o.zoning=shipZoning(ship);o.zoningVersion=ZONING_VERSION/* 2026-12-16 #135; 2026-12-22 the designer's choice, for a design of any size */;if(deckHeatTarget(ship)>0)o.deckHeatM3=+deckHeatTarget(ship).toPrecision(9);if(ship.partRoleVersion===PART_ROLE_VERSION)o.partRoleVersion=PART_ROLE_VERSION;/* E-11 */if(ship.systemsVersion===1||ship.parts.some(p=>CRAFT_SYSTEM_KEYS.includes(p.k)))o.systemsVersion=1;{const air=normalizeAirWings(ship.plannedAir??ship.airWings),ground=normalizeGroundForces(ship.plannedGround??ship.groundForces)/* 2026-12-11 #112 old rows not yet moved (no computeStats since) are saved as the planned load too */;if(air.length)o.plannedAir=air;if(ground.length)o.plannedGround=ground;{const ps=cleanPlannedStores(ship.plannedStores);if(ps)o.plannedStores=ps;}/* 2026-12-16 #116 */}/* 2026-12-11 #112 the planned load (想定搭載): only for the design's checks; the craft and troops ride only in a fleet's ORBAT */
   o.designEnvelope=designEnvelope(ship);
   // Old performance multipliers have no place in new saves. Physical
   // dimensions and positions survive unchanged, including on legacy imports.
@@ -5711,6 +5712,18 @@ function migratePropulsionDistribution(o){
  if(Array.isArray(o.groups))copy.groups=o.groups.map(g=>({...g,parts:g.parts?.filter(id=>!retired.has('p'+id))}));
  return copy;
 }
+// 2026-12-22 (user「区画割は小型機かどうかで決めるのではなく区画ありか無しで選べる」): whether a design has zones is its designer's choice, and a save says under which rule it
+// was written (zoningVersion). A save without that mark is from before there was a choice and reads as the version that wrote it read it: with zones where it says
+// 'decks', and otherwise by the size — none on a craft, zones on a ship ('parts' without the mark on a ship was nobody's choice: a craft since lengthened, saved while its
+// figures were pending). The size is that of the finished design (review: in the middle of the load the hull still counts in full and the parts stand unturned),
+// so this runs before the placement pass, which reads the interior, and again when all is loaded; the last run counts for the notice what stops working without zones.
+function settleSavedZoning(s,o,internalOptions,last=false){
+  const marked=o.zoningVersion>=ZONING_VERSION&&ZONINGS.includes(o.zoning);if(!marked&&o.zoning!=='decks')s.zoning=!internalOptions?.hullLocal&&isCraft(s)?'parts':'decks';
+  if(!last)return;s.zoningVersion=ZONING_VERSION;if(ZONINGS.includes(o.zoning)||s.zoning!=='parts'||internalOptions?.history/* 2026-12-17 #135 regression review round 6: an Undo is no load and gets no notice */)return;
+  let zones=0;const walk=n=>{if(!n||typeof n!=='object')return;if(n.a||n.b){walk(n.a);walk(n.b);return;}if(n.kind&&n.kind!=='empty'&&!ZONE_RETIRED_KINDS[n.kind])zones++;};walk(o.zones?.root);
+  const boxes=(s.parts||[]).filter(p=>ZONE_BOX_PARTS[p.k]).length,fills=(s.parts||[]).filter(p=>p.zoneFill&&!['empty','none'].includes(p.zoneFill)&&!ZONE_RETIRED_KINDS[p.zoneFill]).length,stores=o.zoneContents&&typeof o.zoneContents==='object'?Object.keys(o.zoneContents).length:0;
+  if(zones||boxes||fills||stores)s.deckMigration={...(s.deckMigration||{}),craftParts:{zones,boxes,fills,stores}};
+}
 function deserialize(o,internalOptions=null){let meshRetoken=null;
   // 2026-12-06 (user「読み込み時のエラーをなくす」): an entry of the parts list that is not an object (null, a number) stopped the whole load
   // (「Cannot read properties of null」); such an entry is dropped before anything reads it.
@@ -5738,10 +5751,8 @@ function deserialize(o,internalOptions=null){let meshRetoken=null;
    const fills=Array.isArray(o.parts)?o.parts.filter(p=>p&&(p.zoneFill==='crew'||p.zoneFill==='heat')).length:0;
    if(crewZones||heatZones||fills)s.deckMigration={...(s.deckMigration||{}),...(crewZones?{crewZones}:{}),...(heatZones?{heatZones}:{}),...(fills?{fills}:{})};}
   {const z=normalizeZones(o.zones);if(z)s.zones=z;}
-  s.zoning=ZONINGS.includes(o.zoning)?o.zoning:!internalOptions?.hullLocal&&isCraft(s)?'parts':'decks'/* 2026-12-22 the designer's choice; a save without one is from before there was a choice (or of a ship, which had none until 2026-12-22) and reads as it did: a craft without decks, a ship with them */;{/* 2026-12-16 #135 regression/physics review: a saved craft from before the decks loads without decks (parts); what of its interior stops working while so is counted for the load's notice */
-   if(!ZONINGS.includes(o.zoning)){let zones=0;const walk=n=>{if(!n||typeof n!=='object')return;if(n.a||n.b){walk(n.a);walk(n.b);return;}if(n.kind&&n.kind!=='empty'&&!ZONE_RETIRED_KINDS[n.kind])zones++;};walk(o.zones?.root);
-    const boxes=(s.parts||[]).filter(p=>ZONE_BOX_PARTS[p.k]).length,fills=(s.parts||[]).filter(p=>p.zoneFill&&p.zoneFill!=='empty'&&!ZONE_RETIRED_KINDS[p.zoneFill]).length,stores=o.zoneContents&&typeof o.zoneContents==='object'?Object.keys(o.zoneContents).length:0;
-    if((zones||boxes||fills||stores)&&!internalOptions?.history/* 2026-12-17 #135 regression review round 6: an Undo is no load and gets no notice */&&s.zoning==='parts')s.deckMigration={...(s.deckMigration||{}),craftParts:{zones,boxes,fills,stores}};}}if(Number.isFinite(o.deckHeatM3)&&o.deckHeatM3>0)s.deckHeatM3=Math.min(o.deckHeatM3,1e12);if(o.zoneContents){const leaves=keptZoneContentIds(s),zc=normalizeZoneContents(o.zoneContents,id=>id>=ZONE_STRUCT_BASE||leaves.has(id)/* #135: a craft keeps both sides of its zoning choice (keptZoneContentIds prunes the rest on the next recount) *//* F-1: no contents for a zone of the partition that is not there as a storage zone */);if(zc)s.zoneContents=zc;}
+  s.zoning=ZONINGS.includes(o.zoning)?o.zoning:'decks';/* 2026-12-22 what the file says; a file without the mark of the present rule is settled below, on the finished design (settleSavedZoning) */
+  if(Number.isFinite(o.deckHeatM3)&&o.deckHeatM3>0)s.deckHeatM3=Math.min(o.deckHeatM3,1e12);if(o.zoneContents){const leaves=keptZoneContentIds(s),zc=normalizeZoneContents(o.zoneContents,id=>id>=ZONE_STRUCT_BASE||leaves.has(id)/* #135: a craft keeps both sides of its zoning choice (keptZoneContentIds prunes the rest on the next recount) *//* F-1: no contents for a zone of the partition that is not there as a storage zone */);if(zc)s.zoneContents=zc;}
   if(o._consolidated)s.consolidatedParts={...o._consolidated};/* 2026-12-05 parts consolidation: the editor's load note */
   if(internalOptions?.hullLocal){s._hullLocalBlueprint=true;s._aviationMigrated=true;}
   for(const h of s.hatches){const q=o.hatches?.find(q=>q.id===h.id),owner=o.parts.find(p=>p.id===q?.hullOwner&&p.k==='struct'&&p.form==='hull');if(owner&&Number.isInteger(q.hullHatch)&&owner.hullData?.hatches?.some(a=>a.id===q.hullHatch)){h.hullOwner=owner.id;h.hullHatch=q.hullHatch;}}
@@ -5832,13 +5843,14 @@ function deserialize(o,internalOptions=null){let meshRetoken=null;
   // on it) as the structure it now is (regression review 2026-11-14).
   convertArmorPlates(s);
   sinkRestingThrusters(s);
+  settleSavedZoning(s,o,internalOptions);
   if(!internalOptions?.deferPlacementGeometry)refreshPlacementGeometry(s);
   delete s._propulsionRoutingDeferred;
   // v27 Supports saved in an older form are made again here, so a cold load and the Worker give the same support and mass.
   /* 2026-11-23 a bridge saved with the older Imperial bridge asset takes the remodel asset's size and offsets */seatIsdCommandAssets(s);
   {const big=Math.max(s.hull.L,s.hull.H,s.hull.W,200)*2;for(const f of s.fits){if(!f._supportRemake)continue;delete f._supportRemake;if(internalOptions?.skipSupportRemake)continue;if(!f.float)try{mountTurretSupport(s,f,big);normalizeFitMount(f);}catch{}}}
   if(!internalOptions?.skipDomeFields)syncDomeFields(s);/* 2026-12-04 an ISD-72x dome has its local field generator at its root */
-  return adoptWeaponFits(s);
+  const ready=adoptWeaponFits(s);settleSavedZoning(ready,o,internalOptions,true);return ready;
 }
 
 function pointInRing(x,y,ring){let yes=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])yes=!yes;}return yes;}
@@ -22038,7 +22050,7 @@ function zoneAt(ship,q){const src=ship?._surfaceSource||ship;{const l=structureZ
 // design's deckHeatM3, which the editor keeps at what the reactor's full output or a shield refill from a cold heat store needs, the larger (2026-12-19 #155; deckHeatSettle after each recalculation; the scripts use
 // settleDeckHeat); a saved design's figures are therefore its own. What does not fit is warned of as before (habitation, heat).
 // 2026-12-22 (user「区画割は小型機かどうかで決めるのではなく区画ありか無しで選べるというだけで小型機専用の設計モードではないはず」): any design is the one or the
-// other by its designer's choice alone (ship.zoning), whatever its size; a new design starts as before (newShip). With 'parts' there are no zones and no decks,
+// other by its designer's choice alone (ship.zoning), whatever its size; a new design starts with zones unless its designer picks none (newShip, the new-design screen). With 'parts' there are no zones and no decks,
 // and every room is a placed part (the heat-energy converter and the hold are offered in the catalogue again).
 const DECK=Object.freeze({pitch:4,room:3,floor:1}),DECK_PITCH=DECK.pitch,DECK_ROOM_H=DECK.room,DECK_SLOT_MAX=10/* 2026-12-19 #154: a deck slot is no wider than this (m); the interior grid's columns are split to it (about 9 m on a 1.6 km ship, 27 m before) */,DECK_SLOT_BUDGET=600000,DECK_SLOT_TOTAL=4000000/* #154: the split stops short of more slots than these inside the ship (estimated from the interior grid) and in all; the ISD (1.6 km) comes to about 245,000 inside and 2.27M in all at 9 m, an 8 km box hull would come to over 100M at 10 m, so a ship that large keeps wider slots */,DECK_ROOM_BASE=950000000,ZONINGS=Object.freeze(['decks','parts']);
 const DECK_CELL=Object.freeze({outside:0,free:1,hangar:2,storage:3,command:4,firecontrol:5,charge:6/* 2026-12-19 #156 */}),DECK_ROLE=Object.freeze({free:0,heat:1,officers:2,ratings:3,troops:4});
