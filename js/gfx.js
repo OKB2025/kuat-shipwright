@@ -1808,6 +1808,7 @@ class Renderer {
       /* the crew zone fills the rest of the interior, fainter than the other zones */this.drawMesh('zoneCrew', m, XRAY_CREW_ALPHA, 0.55);
       this.drawMesh('zoneFill', m, XRAY_ZONE_ALPHA, 0.25);
       this.drawMesh('zoneCmd', m, XRAY_COMMAND_ALPHA, 0.25);
+      this.drawMesh('zoneArmor', m, XRAY_ARMOR_ALPHA, 0.25);
       for (const n of solids) this.drawMesh(n, m, XRAY_PART_ALPHA);
       this.drawMesh('plant',m,XRAY_PART_ALPHA);this.drawMesh('refPlant',m,XRAY_PART_ALPHA);this.drawMesh('interior',m,XRAY_PART_ALPHA);this.drawMesh('preview',m,XRAY_PART_ALPHA);this.drawMesh('previewRef',m,XRAY_PART_ALPHA,0);
       gl.disable(gl.CULL_FACE); this.drawMesh('fits', m, XRAY_PART_ALPHA);this.drawMesh('refFits', m, XRAY_PART_ALPHA);this.drawMesh('previewFits',m,XRAY_PART_ALPHA);this.drawMesh('previewRefFits',m,XRAY_PART_ALPHA,0);
@@ -1841,7 +1842,7 @@ class Renderer {
     gl.disable(gl.DEPTH_TEST);this.drawLines('cutter',m,.38);
     gl.enable(gl.DEPTH_TEST);this.drawLines('cutter',m,1);this.clip=cutterClip;
     // 2026-12-05 phase C: the interior zones and their partitions lie inside the hull, so they are drawn over it.
-    gl.disable(gl.DEPTH_TEST);this.drawLines('zones',m,.95);/* 2026-12-06 the operations decks laid over a zone: their outlines show through the zone's solid */this.drawLines('zoneDecks',m,.9);gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.DEPTH_TEST);this.drawLines('zones',m,.95);this.drawLines('zoneArmor',m,.8);/* 2026-12-06 the operations decks laid over a zone: their outlines show through the zone's solid */this.drawLines('zoneDecks',m,.9);gl.enable(gl.DEPTH_TEST);
     // 1c symmetry planes: faint lines, brighter where not hidden by the ship.
     gl.disable(gl.DEPTH_TEST); this.drawLines('symmetry', m, 0.45);
     gl.enable(gl.DEPTH_TEST); this.drawLines('symmetry', m, 1);
@@ -3050,8 +3051,8 @@ const THIN_ARMOR_LIGHT_CACHE=new Map();
 // one bounded mesh batch, with no additional scene lights or draw calls.
 function thinArmorLights(ship,key){
  if(!ship||ship.lights==='off'||typeof C.surfacePatches!=='function')return [];
- const baseline=ship.surfaces?.armorOnly===1?(ship.surfaces.legacyArmor??ship.armor?.hull??0):ship.armor?.hull??0;
- if(baseline>.3&&!ship.surfaces?.patches?.some(p=>p.functionMode==='equipment'||p.armor?.thickness>=0&&p.armor.thickness<=.3))return [];
+ const baseline=ship.surfaces?.armorOnly===1?(ship.surfaces.legacyArmor??ship.armor?.hull??0):ship.armor?.hull??0,thin=t=>t>=0&&t<=.3;
+ if(baseline>.3&&!ship.surfaces?.patches?.some(p=>p.functionMode==='equipment'||thin(p.armor?.thickness))&&!ship.parts?.some(p=>p.faceArmor&&Object.values(p.faceArmor).some(v=>thin(v&&typeof v==='object'?v.t:v))/* 2026-12-22 #186 a structure keeps the plating of its faces itself */))return [];
  key=key||surfaceVisualKey(ship);const found=THIN_ARMOR_LIGHT_CACHE.get(key);if(found)return found;
  const out=[],parts=ship.parts||[],blockers=[],hostCounts=new Map(),hostFaces=new Map();
  const patches=C.surfacePatches(ship).filter(patch=>{const host=patch._part||parts.find(p=>'p'+p.id===patch.host),config=patch.config||C.surfaceConfig(ship,patch.id),t=config.functionMode==='equipment'?0:config.armor?.thickness??baseline,visible=(patch.host==='hull'||isStructuralPart(host))&&patch.exposed&&(patch.exposedArea??patch.area)>0&&t>=0&&t<=.3;if(visible){const id=host?.id??'hull';hostFaces.set(id,(hostFaces.get(id)||0)+1);}return visible;}).sort((a,b)=>a.id.localeCompare(b.id)),faceBudget=Math.max(1,Math.floor(640/Math.max(1,patches.length)));
@@ -4154,6 +4155,18 @@ Renderer.prototype.drawFleet=function(m,opt){
 // 2026-12-06 how see-through the parts and the hangar/storage zones are in the see-through view (the crew zone is fainter, 0.16).
 const XRAY_PART_ALPHA=.62,XRAY_ZONE_ALPHA=.32,XRAY_CREW_ALPHA=.08/* 2026-12-06 browser check: was .16 drawn on top; many crew zones overlap on screen */;
 const XRAY_COMMAND_ALPHA=.58;/* #153 the command and control-system zones: a filled structure reads as its zone */
+// 2026-12-22 #186 (user「装甲化の仕切りは実際にそのように描画されるべきでは」): the plating inside the ship (Core.zoneArmorSolids) as the solid plates it is, in steel; the
+// partition picked in the zone editor in the editor's yellow. Seen through a little, so what stands behind a plate still shows.
+const XRAY_ARMOR_ALPHA=.72,ZONE_ARMOR_COLOR=[176,198,222],ZONE_ARMOR_PICKED=[250,222,120];
+function meshZoneArmor(solids,picked=null){
+ const out=new Geo(Math.max(64,solids.reduce((n,z)=>n+z.tris.length/3,0)));
+ for(const z of solids){const base=z.what==='cut'&&z.id===picked?ZONE_ARMOR_PICKED:ZONE_ARMOR_COLOR,T=z.tris;
+  for(let i=0;i<T.length;i+=9){const e=[T[i+3]-T[i],T[i+4]-T[i+1],T[i+5]-T[i+2]],f=[T[i+6]-T[i],T[i+7]-T[i+1],T[i+8]-T[i+2]],c=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]],l=Math.hypot(c[0],c[1],c[2]);if(!(l>1e-9))continue;
+   const u=[c[0]/l,c[1]/l,c[2]/l],k=u[0]*u[0]*(u[0]>0?.92:.8)+u[1]*u[1]*(u[1]>0?1:.62)+u[2]*u[2]*(u[2]>0?.86:.72),col=base.map(v=>Math.round(v*k));out.room(3);const b=out.n;
+   for(let j=0;j<9;j+=3)out.v(T[i+j],T[i+j+1],T[i+j+2],u[0],u[1],u[2],j?1:0,j===6?1:0,col,255);out.tri(b,b+1,b+2);}}
+ const ls=lineSet();for(const z of solids){const c=z.what==='cut'&&z.id===picked?[255,235,120,255]:[200,222,246,235],E=z.lines||[];for(let i=0;i<E.length;i+=6)ls.seg([E[i],E[i+1],E[i+2]],[E[i+3],E[i+4],E[i+5]],c);}
+ return {mesh:out,lines:ls.out()};
+}
 function meshZones(solids,kinds,picked=null){
  // The crew zone is everything not given another use: it goes in its own, fainter mesh, so the others and the parts stand out.
  // (2026-12-07 the crew zone takes priority as storage and hangar do and is drawn in `other` with them; `crew` is left for a kind without priority that holds parts.)
@@ -4256,6 +4269,7 @@ class CompatRenderer {
     for(const name of external.filter(n=>translucent.has(n)))this.rasterMesh(this.meshes[name]?.geo,name,.20,clip);
     this.rasterMesh(this.meshes.zoneFill?.geo,'zoneFill',XRAY_ZONE_ALPHA,null);
     this.rasterMesh(this.meshes.zoneCmd?.geo,'zoneCmd',XRAY_COMMAND_ALPHA,null);
+    this.rasterMesh(this.meshes.zoneArmor?.geo,'zoneArmor',XRAY_ARMOR_ALPHA,null);
     for(const name of [...external.filter(n=>!translucent.has(n)),...inside])this.rasterMesh(this.meshes[name]?.geo,name,XRAY_PART_ALPHA,clip);
    }else for(const name of [...external,...(opt.mode==='cut'?inside:[])])this.rasterMesh(this.meshes[name]?.geo,name,name==='hatchRay'?.5:1,clip);
    if(opt.mode==='xray'){this.rasterMesh(this.meshes.zoneCrew?.geo,'zoneCrew',.16,null);this.rasterMesh(this.meshes.zonePick?.geo,'zonePick',.42,null);}
@@ -4264,7 +4278,7 @@ class CompatRenderer {
    this.rasterMesh(this.meshes['placement-ghost']?.geo,'placement-ghost',.24,null);
   }
   ctx.putImageData(image,0,0);
-  for(const name of opt.fleet?['fleetGrid','fleetOrders','fleetShots',...(opt.planet||opt.hyper||opt.sky?['trialBeams']:[])]:['grid',...(opt.mode==='cut'?['section']:[]),'symmetry','ghost','placement-repeat','placement-diagnostics','cutter','zones','zoneDecks','verts','surfaces'])this.paintLines(name,name==='grid'||name==='fleetGrid'||name==='surfaces'||name==='trialBeams');
+  for(const name of opt.fleet?['fleetGrid','fleetOrders','fleetShots',...(opt.planet||opt.hyper||opt.sky?['trialBeams']:[])]:['grid',...(opt.mode==='cut'?['section']:[]),'symmetry','ghost','placement-repeat','placement-diagnostics','cutter','zones','zoneArmor','zoneDecks','verts','surfaces'])this.paintLines(name,name==='grid'||name==='fleetGrid'||name==='surfaces'||name==='trialBeams');
   delete this._frame;this.frames++;this._lastDrawOptions=opt;return true;
  }
  rasterMesh(g,name,alpha,clip,transform){
@@ -4310,6 +4324,6 @@ class CompatRenderer {
  }
 }
 
-return {meshFoilFitPreview, meshPreview, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
+return {meshFoilFitPreview, meshPreview, meshZoneArmor, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
 })();
 

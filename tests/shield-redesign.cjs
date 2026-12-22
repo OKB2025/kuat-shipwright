@@ -38,8 +38,8 @@ test('a generator too small for its field destroys the ship when a refill fills 
 
 test('the automatic refill: a quiet ship under 90 %, a craft under 50 % that nobody locks; an order starts one, hold stops the automatic one',()=>{
  const u=unit('imperial');u.shield=u.shieldMax*.8;u.shieldQuietS=10;assert.equal(C.shieldRefillWanted(u,100),false,'under fire not long ago');u.shieldQuietS=31;assert.equal(C.shieldRefillWanted(u,100),true);
- u.firingAt='x';assert.equal(C.shieldRefillWanted(u,100),false,'not while firing');u.firingAt=null;u.order={...u.order,shield:'hold'};assert.equal(C.shieldRefillWanted(u,100),false);u.order={...u.order,shield:'refill'};u.shieldQuietS=0;u.shield=u.shieldMax;assert.equal(C.shieldRefillWanted(u,100),true,'an order starts one at once');
- assert.deepEqual([...C.SHIELD_FIELD.modes],['auto','hold','refill']);
+ u.firingAt='x';assert.equal(C.shieldRefillWanted(u,100),false,'not while firing');u.firingAt=null;u.order={...u.order,shield:'hold'};assert.equal(C.shieldRefillWanted(u,100),false);/* 2026-12-22 #185 (expectation changed; user「シールド収納、展開ボタンがあるので再展開ボタンは要らない」): the order to refill is gone; an old save's 'refill' reads as 自動 */u.order={...u.order,shield:'refill'};u.shieldQuietS=0;u.shield=u.shieldMax;assert.equal(C.shieldRefillWanted(u,100),false,'a full field is not refilled');
+ assert.deepEqual([...C.SHIELD_FIELD.modes],['auto','hold']);/* 2026-12-22 #185 (expectation changed; user「シールド収納、展開ボタンがあるので再展開ボタンは要らない」) */
 });
 
 test('the main field is 4 cos θ towards its bearing and nothing behind; it turns 30° a second towards what the ship tracks',()=>{
@@ -71,7 +71,7 @@ test('the ISD carries a local field under each ISD-72x dome: 150 m, 30 TT, lost 
 test('the strategic map takes the shield order for a ship and a task group',()=>{
  const p={...copy(F.cr90.p)},w=R.createWorld({region:'kuat',seed:17,sensors:false,designs:[{key:'test',name:'t',p,info:{mass:1000,capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'test',air:[],ground:[],troops:0},{design:'test',air:[],ground:[],troops:0}],[{design:'test',air:[],ground:[],troops:0}]]});
  const own=[...w.units.values()].filter(u=>u.side===0),g=w.groups.get(own[0].group);assert.equal(R.orderUnit(w,own[0].id,{shield:'hold'}),true);assert.equal(own[0].order.shield,'hold');assert.equal(R.orderUnit(w,own[0].id,{shield:'now'}),false);
- assert.equal(R.orderGroup(w,g.id,{shield:'refill'}),true);assert.ok(own.every(u=>u.order.shield==='refill'));
+ assert.equal(R.orderGroup(w,g.id,{shield:'refill'}),false);/* 2026-12-22 #185 (expectation changed; user「シールド収納、展開ボタンがあるので再展開ボタンは要らない」): no such order */assert.equal(R.orderGroup(w,g.id,{shield:'hold'}),true);assert.ok(own.every(u=>u.order.shield==='hold'));
 });
 
 test('a copy of a unit keeps its own refill, bearing and local fields; a refill never starts automatically into the step\'s fire; hold stops one part-way',()=>{
