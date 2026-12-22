@@ -33,7 +33,7 @@ const fnText=(name,end='\n}')=>{const a=app.indexOf('function '+name+'(');assert
 const ZONES={zones:[{id:1,kind:'empty',name:'空き',volume:10,box:[0,0,0,1,1,1],region:[0,0,0,1,1,1],centre:[0,0,0]}],cuts:[],total:{empty:10}},DECKS={n:1,decks:[{index:0,number:1}]};
 const windows=()=>{const c=vm.createContext({asked:[],console});vm.runInContext(`let ship={saveId:'a',parts:[],fits:[],hull:{},zones:null,deckHeatM3:5},S=null,dragSnap=null,deckRepCache={};const eng={gen:2,statsGen:0,error:null,interior:null};
  const C={zoneReport:(s,g)=>{asked.push(g?'zone lines':'zones');return {zones:[],cuts:[]};},deckReport:()=>{asked.push('decks');return {n:9};}};
- ${lineText('zoneFiguresWait')}${lineText('interiorOfFigures')}${lineText('interiorNow')}${lineText('interiorKey')}${lineText('zoneReportNow')}${lineText('deckReportNow')}
+ ${lineText('zoneFiguresWait')}${lineText('interiorOfFigures')}${lineText('interiorNow')}${lineText('interiorKey')}${fnText('zoneReportNow','\nfunction ').slice(0,-10)}${lineText('deckReportNow')}
  const arrive=(gen,interior)=>{S={};eng.statsGen=gen;eng.interior=interior?{...interior,S,key:gen===eng.gen?interiorKey():null}:null;};`,c);const run=x=>vm.runInContext(x,c);run('var ZONES='+JSON.stringify(ZONES)+',DECKS='+JSON.stringify(DECKS));return run;};
 test('before the figures of a new ship the page measures no zone and no deck; with them it shows the tables the Worker sent',()=>{
  const run=windows();assert.equal(run('zoneReportNow()'),null);assert.equal(run('zoneReportNow(true)'),null);assert.equal(run('deckReportNow()'),null);assert.equal(run('asked.length'),0);
@@ -47,6 +47,14 @@ test('an edited design is not shown the zones measured before the edit; the deck
  run('ship.zones=null;dragSnap="x";zoneReportNow()');assert.equal(run('asked.join()'),'zones','while an edit is under way the page measures the design as it is held');
  run('dragSnap=null;asked.length=0;arrive(2,{zones:ZONES,decks:DECKS});zoneReportNow()');assert.equal(run('asked.join()'),'zones','figures of an older generation are not taken for the design as it stands');
  run('asked.length=0;arrive(3,null);zoneReportNow();deckReportNow()');assert.equal(run('asked.join()'),'zones,decks','an engine that sent no table: worked out here, as before');
+});
+test('after an edit a large ship\'s zones are shown at once with their rooms as 「計算中」; a small design is measured on the page as before; what is stored is not a zone\'s room',()=>{
+ const run=windows();run('C.zoneReport=(s,g)=>{asked.push(g?"zone lines":"zones");return {zones:[{id:1,kind:"empty",volume:7}],cuts:[{id:2}],total:{empty:7}};};arrive(2,{zones:ZONES,decks:DECKS});');
+ run('eng.statsMs=70000;ship.zoneContents={1:{gas:1}};ship.name="b";eng.gen=3');assert.equal(run('zoneReportNow()===ZONES'),true);
+ run('ship.zones={root:{id:1,kind:"hangar"}}');const R=run('zoneReportNow()');assert.equal(run('asked.join()'),'zone lines');assert.ok(Number.isNaN(R.zones[0].volume)&&Number.isNaN(R.total.empty));assert.equal(R.cuts.length,1);
+ run('asked.length=0;eng.statsMs=4000');assert.equal(run('zoneReportNow().zones[0].volume'),7);assert.equal(run('asked.join()'),'zones');
+ const c=vm.createContext({C,S:{craftSystems:{gasTTs:1,crew:10}},ja:n=>String(Math.round(n)),fW:String,TANK_LOG_STEPS:100,tankLogPos:()=>0,tankCompressOut:String,ship:{zoneContents:{1:{gas:.5,free:.5,k:2}}},esc:String});vm.runInContext(lineText('zoneStoreHTML')+lineText('fmtStoreTime'),c);
+ const html=v=>vm.runInContext('zoneStoreHTML({id:1,kind:"storage",volume:'+v+'})',c);assert.match(html('NaN'),/（計算中）です/);assert.doesNotMatch(html('NaN'),/NaN/);assert.match(html('NaN'),/data-zone-store-kind="gas"/,'the shares can still be set');assert.ok(html('1000').includes(`（${Math.round(1000*C.STORE_USABLE)} m³）です`));assert.doesNotMatch(html('1000'),/計算中/);
 });
 test('the Worker\'s tables are the ones the page would work out, for a ship with decks, zones and partitions',()=>{
  const {structuredClone:clone}=globalThis,engine=fs.readFileSync(path.join(root,'js/engine.js'),'utf8'),a=engine.indexOf('function interiorOut('),interiorOut=vm.runInContext('(C=>{'+engine.slice(a,engine.indexOf('\n}',a)+2)+';return interiorOut;})(Core)',cx);
