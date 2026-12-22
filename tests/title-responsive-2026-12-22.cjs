@@ -114,4 +114,6 @@ test('whether a design is a craft: a large one is not measured for it, and the a
  for(const k of ['x_wing_remodel','tie_ln_remodel','u_wing']){const s=open(k);assert.equal(C.isCraft(s),true,k);}
  const box=(id,x,l)=>({id,k:'struct',form:'box',c:[x,0,0],s:[l,4,4],taper:0});
  for(const [parts,L] of [[[box(1,29.9,59.8)],59.8],[[box(1,30,60)],60],[[box(1,2,4),box(2,57.9,4)],59.9],[[box(1,2,4),box(2,58,4)],60],[[box(1,2,4),box(2,75,4)],77],[[box(1,300,600)],600]]){const s=C.newShip({L:20,W:4,H:4,assembly:true},'x','smallcraft');s.parts=parts;s.fits=[];assert.equal(C.isCraft(s),L<60,L+' m');}
+ /* a structure that a solid cut takes away altogether adds nothing to the length (physics review, 2026-12-22) */
+ for(const cut of [false,true]){const s=C.newShip({L:20,W:4,H:4,assembly:true},'x','smallcraft');s.parts=[box(1,20,40),box(2,.5,1),box(3,75,2)];s.fits=[];s.parts[1].s=[1,1,1];s.parts[2].s=[2,2,2];s.nextId=9;s.solidCuts=cut?[{id:8,form:'box',c:[75,0,0],s:[6,6,6],structures:true}]:[];const S=C.computeStats(s);assert.equal(S.isCraft,cut,cut?'40 m are left':'76 m');assert.equal(C.isCraft(s),cut);assert.ok(cut?S.dims[0]<41:S.dims[0]>70,String(S.dims));}
 });

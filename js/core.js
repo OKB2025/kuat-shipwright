@@ -569,11 +569,14 @@ function shipClassFor(L, prefer) {
 // v21 A design is a craft when its class (kept, or the one its length falls in) is a craft class.
 function shipClassOf(ship){const h=ship?.hull||{},geometric=Number.isFinite(h.W)&&Number.isFinite(h.H),b=geometric?shipBounds(ship,{simple:true}):null,L=(b&&b[3]-b[0])||h.L||0;return shipClassFor(L,ship?.shipClass);}
 // 2026-12-22 (user「あとタイトル画面から動かなくなったので確認」) the class goes by the whole hull's length, and measuring a large ship just opened took the
-// interface 8–10 s. A design whose own parts lie further apart than the longest craft is long is none, whatever the exact length: each part's box
-// holds a point no further from its centre than the part's diagonal. Any other design is measured as before.
+// interface 8–10 s. A design whose own structures lie further apart than the longest craft is long is none, whatever the exact length. Only plain
+// structures that no solid cut reaches are counted: the box of such a one holds a point no further from its centre than its diagonal, while a hull
+// structure, a baked or imported shape and one that a cut can take away altogether are left out. Any other design is measured as before.
 const CRAFT_TOP=Math.max(...SHIP_CLASSES.filter(c=>c.craft).map(c=>c.max));
 function beyondCraft(ship){const h=ship.hull,locked=ship._boundsPass;if(locked&&typeof locked.beyondCraft==='boolean')return locked.beyondCraft;if(!Number.isFinite(h.W)||!Number.isFinite(h.H)||ship.shipClass&&!SHIP_CLASSES.some(c=>c.id===ship.shipClass))return false;
- let lo=Infinity,hi=-Infinity;for(const p of ship.parts||[]){if(!p||!PARTS[p.k]||p.surfaceUnplaced||!Array.isArray(p.c)||p.c.length!==3||!p.c.every(Number.isFinite)||!Array.isArray(p.s))continue;const r=Math.hypot(...p.s);if(!Number.isFinite(r))continue;lo=Math.min(lo,p.c[0]+r);hi=Math.max(hi,p.c[0]-r);}
+ const cuts=(ship.solidCuts||[]).filter(c=>h.assembly||c.structures).flatMap(c=>compiledSolidCut(c).instances.map(q=>q.bounds)).filter(Boolean);let lo=Infinity,hi=-Infinity;
+ for(const p of ship.parts||[]){if(p?.k!=='struct'||p.form==='hull'||p.hullData||p.bakedMesh||p.mesh||p.skinAsset||p.surfaceUnplaced||!Array.isArray(p.c)||p.c.length!==3||!p.c.every(Number.isFinite)||!Array.isArray(p.s)||p.s.length!==3)continue;const r=Math.hypot(...p.s);
+  if(!Number.isFinite(r)||cuts.some(q=>[0,1,2].every(a=>p.c[a]+r>=q[a]&&p.c[a]-r<=q[a+3])))continue;lo=Math.min(lo,p.c[0]+r);hi=Math.max(hi,p.c[0]-r);}
  const out=hi-lo>CRAFT_TOP;if(locked)locked.beyondCraft=out;return out;}
 function isCraft(ship){return !!ship?.hull&&!beyondCraft(ship)&&!!shipClassOf(ship).craft;}
 // 2026-12-11 #111 a small craft's part crew is its volume × PARTS[k].crew per 1,000 m³, as before (its crew is its seats otherwise);
