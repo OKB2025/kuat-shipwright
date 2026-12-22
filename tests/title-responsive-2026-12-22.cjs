@@ -108,3 +108,10 @@ test('an edit after a failure waits for figures again',()=>{
  const t=fnText('touch');assert.match(t,/eng\.gen\+\+;eng\.error=null;/);assert.match(fnText('deckHeatFollow'),/eng\.gen\+\+;eng\.error=null;/);
  assert.match(fnText('decksHTML'),/eng\.error\?'<p class="note" data-deck-pending>計算できませんでした。表と図は変更前のものです。/);
 });
+test('whether a design is a craft: a large one is not measured for it, and the answer is that of its length for every design',()=>{
+ const dir=path.join(root,'data/examples');const open=k=>C.deserialize(JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(dir,k,'design.json.gz')))));
+ const big=open('venator');big._boundsPass={};assert.equal(C.isCraft(big),false);assert.equal(big._boundsPass.directShipBounds,undefined,'the hull is not measured');assert.equal(big._boundsPass.beyondCraft,true);delete big._boundsPass;
+ for(const k of ['x_wing_remodel','tie_ln_remodel','u_wing']){const s=open(k);assert.equal(C.isCraft(s),true,k);}
+ const box=(id,x,l)=>({id,k:'struct',form:'box',c:[x,0,0],s:[l,4,4],taper:0});
+ for(const [parts,L] of [[[box(1,29.9,59.8)],59.8],[[box(1,30,60)],60],[[box(1,2,4),box(2,57.9,4)],59.9],[[box(1,2,4),box(2,58,4)],60],[[box(1,2,4),box(2,75,4)],77],[[box(1,300,600)],600]]){const s=C.newShip({L:20,W:4,H:4,assembly:true},'x','smallcraft');s.parts=parts;s.fits=[];assert.equal(C.isCraft(s),L<60,L+' m');}
+});

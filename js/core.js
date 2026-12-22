@@ -568,7 +568,14 @@ function shipClassFor(L, prefer) {
 }
 // v21 A design is a craft when its class (kept, or the one its length falls in) is a craft class.
 function shipClassOf(ship){const h=ship?.hull||{},geometric=Number.isFinite(h.W)&&Number.isFinite(h.H),b=geometric?shipBounds(ship,{simple:true}):null,L=(b&&b[3]-b[0])||h.L||0;return shipClassFor(L,ship?.shipClass);}
-function isCraft(ship){return !!ship?.hull&&!!shipClassOf(ship).craft;}
+// 2026-12-22 (user「あとタイトル画面から動かなくなったので確認」) the class goes by the whole hull's length, and measuring a large ship just opened took the
+// interface 8–10 s. A design whose own parts lie further apart than the longest craft is long is none, whatever the exact length: each part's box
+// holds a point no further from its centre than the part's diagonal. Any other design is measured as before.
+const CRAFT_TOP=Math.max(...SHIP_CLASSES.filter(c=>c.craft).map(c=>c.max));
+function beyondCraft(ship){const h=ship.hull,locked=ship._boundsPass;if(locked&&typeof locked.beyondCraft==='boolean')return locked.beyondCraft;if(!Number.isFinite(h.W)||!Number.isFinite(h.H)||ship.shipClass&&!SHIP_CLASSES.some(c=>c.id===ship.shipClass))return false;
+ let lo=Infinity,hi=-Infinity;for(const p of ship.parts||[]){if(!p||!PARTS[p.k]||p.surfaceUnplaced||!Array.isArray(p.c)||p.c.length!==3||!p.c.every(Number.isFinite)||!Array.isArray(p.s))continue;const r=Math.hypot(...p.s);if(!Number.isFinite(r))continue;lo=Math.min(lo,p.c[0]+r);hi=Math.max(hi,p.c[0]-r);}
+ const out=hi-lo>CRAFT_TOP;if(locked)locked.beyondCraft=out;return out;}
+function isCraft(ship){return !!ship?.hull&&!beyondCraft(ship)&&!!shipClassOf(ship).craft;}
 // 2026-12-11 #111 a small craft's part crew is its volume × PARTS[k].crew per 1,000 m³, as before (its crew is its seats otherwise);
 // a ship's parts are counted by partCrew below.
 const craftPartCrew=p=>partVolume(p)*(PARTS[p.k]?.crew||0)/1000;
