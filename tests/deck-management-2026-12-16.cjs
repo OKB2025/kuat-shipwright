@@ -72,14 +72,15 @@ test('hangar and storage boxes and height partitions snap to deck boundaries; th
  const cut=C.zoneReport(t).cuts[0];assert.ok(Math.abs(cut.at/4-Math.round(cut.at/4))<1e-9,`the height partition stands on a deck boundary (got ${cut.at})`);
 });
 
-test('a craft is not zoned unless it asks to be: no decks, no zones, the converter and the hold are parts',()=>{
+test('a design is with or without zones by its own choice: without them no decks, no zones, the converter and the hold are parts',()=>{
  assert.deepEqual([...C.ZONINGS],['decks','parts']);
- const ship=mk();assert.equal(C.shipZoning(ship),'decks','a ship always has decks');ship.zoning='parts';assert.equal(C.shipZoning(ship),'decks','a ship cannot drop its decks');
+ /* expectation changed 2026-12-22 (user「区画割は小型機かどうかで決めるのではなく区画ありか無しで選べるというだけで小型機専用の設計モードではないはず」): a ship could not drop its decks before */const ship=mk();assert.equal(C.shipZoning(ship),'decks','a new ship starts with decks');ship.zoning='parts';assert.equal(C.shipZoning(ship),'parts','a ship can go without them');
  const craft=C.newShip({L:14,W:10,H:4,sec:'rect',plan:'rect'},'Craft fixture');craft.craft=true;craft.parts=[{id:1,k:'gen',c:[4,2,0],d:1.5},{id:2,k:'engine',c:[1,2,0],d:1,dir:[-1,0,0]}];craft.nextId=5;
  assert.ok(C.isCraft(craft),'the fixture must read as a craft (physics review 2026-12-16: an assert, not a silent return)');
+ /* expectation changed 2026-12-22 (user「小型機扱いは無くす」): a new design of a craft's size started without zones before; now every new design starts with them and its designer picks */assert.equal(C.shipZoning(craft),'decks');craft.zoning='parts';
  C.syncCompartments(craft);assert.equal(C.shipZoning(craft),'parts');assert.equal(C.zoneRooms(craft).length,0);assert.equal(C.hasZoneDivision(craft),false);
  const S=C.computeStats(craft);assert.ok(!S.deckCrew,'no deck allocation');assert.equal(C.deckReport(craft,S),null);
- craft.zoning='decks';assert.equal(C.shipZoning(craft),'decks');assert.equal(C.serialize(craft).zoning,'decks');delete craft.zoning;assert.equal(C.serialize(craft).zoning,'parts');
+ craft.zoning='decks';assert.equal(C.shipZoning(craft),'decks');assert.equal(C.serialize(craft).zoning,'decks');craft.zoning='parts';assert.equal(C.serialize(craft).zoning,'parts');
 });
 
 test('save: zoning, the converter target and the deck fields are kept; crew and heat zones are taken out with a notice',()=>{
@@ -101,7 +102,7 @@ test('a change to one part recounts only the decks it touches',()=>{
 
 test('a craft without decks keeps its stores in its hold parts: shares, mass, endurance and the save',()=>{
  // A zoneless craft has no storage zone, so its placed holds (k 'cargo') are its storage, numbered C.ZONE_STRUCT_BASE + the part id.
- const f=C.newShip({L:20,W:12,H:8},'Fighter');f.parts=[{id:1,k:'cockpit',c:[10,3,0],d:1,seats:1,room:[1.1,.7,1.2]},{id:2,k:'gen',c:[16,3,0],d:1},{id:3,k:'cargo',c:[6,3,0],d:2,room:[2,1.5,1.5]}];f.nextId=4;
+ const f=C.newShip({L:20,W:12,H:8},'Fighter');f.zoning='parts';/* fixture 2026-12-22 (user「小型機扱いは無くす」): its designer picks no zones; the size picked it before */f.parts=[{id:1,k:'cockpit',c:[10,3,0],d:1,seats:1,room:[1.1,.7,1.2]},{id:2,k:'gen',c:[16,3,0],d:1},{id:3,k:'cargo',c:[6,3,0],d:2,room:[2,1.5,1.5]}];f.nextId=4;
  assert.equal(C.shipZoning(f),'parts');const id=C.ZONE_STRUCT_BASE+3;assert.deepEqual([...C.storageZoneIds(f)],[id]);
  const T0=C.storeTotals(f);assert.ok(T0.usableM3>0);assert.equal(T0.zones[0].id,id);
  const S0=C.computeStats(f);assert.equal(C.zoneSetContents(f,id,{supply:.5}).ok,true);const S1=C.computeStats(f);
@@ -179,11 +180,11 @@ test('physics review round 5: a hit on troop quarters spares the troops in seats
 });
 
 test('a craft keeps its hold stores across decks and back, saved in between; a storage structure takes no stores while the craft has no decks',()=>{
- const f=C.newShip({L:20,W:12,H:8},'Fighter');f.parts=[{id:1,k:'cockpit',c:[10,3,0],d:1,seats:1,room:[1.1,.7,1.2]},{id:2,k:'gen',c:[16,3,0],d:1},{id:3,k:'cargo',c:[6,3,0],d:2,room:[2,1.5,1.5]}];f.nextId=4;
+ const f=C.newShip({L:20,W:12,H:8},'Fighter');f.zoning='parts';/* fixture 2026-12-22: as above */f.parts=[{id:1,k:'cockpit',c:[10,3,0],d:1,seats:1,room:[1.1,.7,1.2]},{id:2,k:'gen',c:[16,3,0],d:1},{id:3,k:'cargo',c:[6,3,0],d:2,room:[2,1.5,1.5]}];f.nextId=4;
  assert.ok(C.isCraft(f));const id=C.ZONE_STRUCT_BASE+3;assert.equal(C.zoneSetContents(f,id,{gas:.4}).ok,true);
  f.zoning='decks';C.syncCompartments(f);const r=C.deserialize(JSON.parse(JSON.stringify(C.serialize(f))));assert.equal(C.shipZoning(r),'decks');
  assert.equal(C.storageZoneIds(r).has(id),false,'with decks the hold part is no storage');assert.ok(r.zoneContents&&r.zoneContents[id],'but its stores are kept');
- delete r.zoning;C.syncCompartments(r);assert.equal(JSON.stringify(r.zoneContents[id]),JSON.stringify({gas:.4}),'and work again without decks');
- const s=C.newShip({L:20,W:12,H:8},'Fighter 2');s.parts=[{id:1,k:'gen',c:[16,3,0],d:1},{id:5,k:'zoneStorage',c:[8,3,0],d:4,room:[4,3,3]}];s.nextId=6;
+ r.zoning='parts';C.syncCompartments(r);assert.equal(JSON.stringify(r.zoneContents[id]),JSON.stringify({gas:.4}),'and work again without decks');
+ const s=C.newShip({L:20,W:12,H:8},'Fighter 2');s.zoning='parts';s.parts=[{id:1,k:'gen',c:[16,3,0],d:1},{id:5,k:'zoneStorage',c:[8,3,0],d:4,room:[4,3,3]}];s.nextId=6;
  if(C.structureZoneFill(s.parts[1])==='storage'){assert.equal(C.shipZoning(s),'parts');assert.equal(C.zoneSetContents(s,C.ZONE_STRUCT_BASE+5,{gas:.5}).ok,false,'an unused storage structure takes no stores');}
 });

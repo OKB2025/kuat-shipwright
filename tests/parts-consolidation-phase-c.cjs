@@ -81,7 +81,7 @@ test('crew zones give the life support for the people living in them',()=>{
 });
 // 2026-12-05 regression review: the blueprint of a craft cut from a design copied only the keys on its list, and `zones` was not on it.
 test('a craft snapshot of a design keeps its zones, and the blueprint computes the same figures',()=>{
- const s=C.newShip({L:30,W:12,H:8,sec:'rect',plan:'rect'},'Phase C craft');s.parts=[{id:1,k:'gen',c:[20,4,0],d:2},{id:2,k:'fuel',c:[20,4,3],d:1}];s.nextId=3;
+ const s=C.newShip({L:30,W:12,H:8,sec:'rect',plan:'rect'},'Phase C craft');s.parts=[{id:1,k:'gen',c:[20,4,0],d:2},{id:2,k:'fuel',c:[20,4,3],d:1,capsule:true/* 2026-12-22 #182: the mark every loaded tank has. This 30 m design now starts with zones, so its tank takes room from the decks, and without the mark the tank was a different shape before and after the save */}];s.nextId=3;
  const a=C.zoneSplit(s,1,0,15);assert.equal(a.ok,true);C.zoneSetKind(s,a.ids[1],'storage');const S=C.computeStats(s);
  const snap=C.designCraftSnapshot(s,S,'t');assert.ok(snap&&snap.blueprint,'the snapshot is made');assert.deepEqual(plain(snap.blueprint.zones),plain(s.zones));
  const T=C.computeStats(C.deserialize(plain(snap.blueprint)));near(T.cargoCapacity,S.cargoCapacity);near(T.autoHabitationVolume,S.autoHabitationVolume);

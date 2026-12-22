@@ -2036,7 +2036,7 @@ const craftDesign = () => !!ship && editorCraftDesign();
 const weaponKeys = () => [...new Set((craftDesign() ? [...CRAFT_WEAPONS,...WEAPONS] : [...WEAPONS,...CRAFT_WEAPONS]).map(k=>C.canonicalWeaponKind?.(k)||k))].filter(k=>C.FITS[k]&&!C.FITS[k].catalogHidden);
 const weaponReplacementKeys = f => {const keys=weaponKeys();return f&&C.FITS[f.k]&&!keys.includes(f.k)?[f.k,...keys]:keys;};
 /* 2026-12-16 #135 (user「非区画の場合全部パーツ配置」): a craft without decks places the heat converter and the hold as parts, and has no zone boxes */
-const partOffered = k => !!C.PARTS[k]&&(!C.PARTS[k].catalogHidden||C.ZONE_ONLY_PARTS.includes(k)&&!C.PARTS[k].retired&&partsZoning())&&!(C.ZONE_BOX_PARTS[k]&&partsZoning())&&!['machinery','capacitor','gunTrunk','vls'].includes(k);/* 2026-12-16 #135 the parts list follows the craft's zoning choice (on this line so the UI tests that lift partOffered get it too) */function partsZoning(){if(!ship||ship.zoning==='decks')return false;/* read from the Worker's figures (S.isCraft), so the parts list measures no hull on the interface thread (test immediate-placement-no-main-geometry); before the first figures, the class by the hull's length */const st0=typeof S!=='undefined'?S:null/* UI tests lift this without the figures */;return st0&&typeof st0.isCraft==='boolean'?st0.isCraft:!!C.shipClassFor(ship.hull?.L||0,ship.shipClass)?.craft;}
+const partOffered = k => !!C.PARTS[k]&&(!C.PARTS[k].catalogHidden||C.ZONE_ONLY_PARTS.includes(k)&&!C.PARTS[k].retired&&partsZoning())&&!(C.ZONE_BOX_PARTS[k]&&partsZoning())&&!['machinery','capacitor','gunTrunk','vls'].includes(k);/* 2026-12-16 #135 the parts list follows the design's zoning choice (on this line so the UI tests that lift partOffered get it too) */function partsZoning(){return !!ship&&C.shipZoning(ship)==='parts';}/* 2026-12-22 the design's own choice, whatever its size */
 const smallPartSize = k => C.PARTS[k]?.group==='craft'||craftDesign()&&C.craftPart(k);
 function pSize(k){const v=smallPartSize(k)?st.sizeCraft?.[k]:st.size?.[k];return Number.isFinite(v)&&v>0?v:C.partLimits(ship,k).def;}
 function setPSize(k,v){const key=smallPartSize(k)?'sizeCraft':'size';(st[key]||(st[key]={}))[k]=v;}
@@ -2348,7 +2348,7 @@ function onEngineStats(msg) {
   if (msg.gen < eng.statsGen) return;
   eng.statsGen = msg.gen;
   eng.profile = msg.profile || null; eng.profileGen = msg.gen;
-  eng.error=null;prevS = S; S = msg.stats;eng.statsMs=msg.statsMs||0;eng.interior=msg.interior?{...msg.interior,S,key:msg.gen===eng.gen&&msg.interior.zones?.zones?.length?interiorKey():null}:null;if(ship&&typeof S?.isCraft==='boolean')ship._statsCraft=S.isCraft;/* 2026-12-17 #135: the saves read the Worker's class (Core v3Serialize) */zoningNotice(prevS,S);if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
+  eng.error=null;prevS = S; S = msg.stats;eng.statsMs=msg.statsMs||0;eng.interior=msg.interior?{...msg.interior,S,key:msg.gen===eng.gen&&msg.interior.zones?.zones?.length?interiorKey():null}:null;if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
   if(st.tab==='hull'&&S?.dims){const dimensions=$('#panel [data-actual-dimensions] dd');if(dimensions)dimensions.textContent=S.dims.map(fLen).join(' × ');}
   {const node=$('#enginePerformance');if(node){const p=selItem()?.k==='engine'?selItem():engineSelectionDrivers()[0]?.it;if(p)node.innerHTML=enginePerformance(p);}}
   renderStrip(); renderSpecTargets();if(designUI.drawer&&['performance','decks','planned','gunsys'].includes(designUI.layout))renderPanel(); if (st.tab === 'systems' || (armMode() || st.tab === 'edit' && selSingle()) && st.sel?.list === 'fits' && !dragSnap) renderPanel();else refreshZoneList();
@@ -2704,8 +2704,8 @@ function setShip(s, opts) {
   if (s.retiredCells) { const n = s.retiredCells; delete s.retiredCells; setTimeout(() => toast(`パワーセル ${n} 区画を熱エネルギー変換装置に置き換えました（v24 から砲の蓄電は各砲塔の充電装置が担います）`), 450); }
   if (s.retiredHabitats) { const n = s.retiredHabitats; delete s.retiredHabitats; setTimeout(() => toast(`居住設備区画 ${n} 区画を外しました（乗員は船内の空き容積に乗ります。居住設備区画は廃止されました）`), 450); }
   if (s._plannedMigrated) { delete s._plannedMigrated; setTimeout(() => toast('この設計の航空隊・地上部隊を「想定搭載」に移しました（設計の確認に使う想定で、実際に積むのは編成画面です）'), 420); }/* 2026-12-11 #112 §5 */
-  if (s.deckMigration && s.deckMigration.craftParts) { const c = s.deckMigration.craftParts, n = k => Number.isFinite(c[k]) ? Math.round(c[k]) : 0; const bits = [n('zones') ? `区画割の区画 ${n('zones')} 区画` : '', n('boxes') ? `区画の箱 ${n('boxes')} 個` : '', n('fills') ? `構造物の区画の設定 ${n('fills')} 件` : '', n('stores') ? `積荷の設定 ${n('stores')} 件` : ''].filter(Boolean).join('・'); if (bits) setTimeout(() => toast(`小型機を「区画化しない（全部パーツ配置）」にしました。${bits}は区画化しない間は働きません（区画割で「甲板で区画化する」を選ぶと戻ります）`), 700); }/* 2026-12-16 #135 physics review: a saved craft's partition is kept, not silently dropped */
-  if (s.deckMigration) { const m = s.deckMigration; delete s.deckMigration; const bits = [m.crewZones ? `乗員区画 ${m.crewZones} 区画` : '', m.heatZones ? `熱変換区画 ${m.heatZones} 区画` : '', m.crewBoxes ? `乗員区画の箱 ${m.crewBoxes} 個` : '', m.heatBoxes ? `熱変換区画の箱 ${m.heatBoxes} 個` : '', m.fills ? `構造物の乗員・熱変換の設定 ${m.fills} 件` : ''].filter(Boolean).join('・'); if (bits) setTimeout(() => toast(`区画を甲板単位の管理に切り替えました。${bits}を外し、熱変換と乗員の居住区画は甲板の空きへ自動で割り当てます${s._statsCraft !== false && (C.SHIP_CLASSES.find(c => c.id === s.shipClass) || {craft: true}).craft/* 2026-12-22: a design of a ship's class, or kept as a ship, is not measured for this line (over 4 s for a Venator, on the interface thread) */ && C.isCraft(s) && C.shipZoning(s) === 'parts' ? '（この小型機は「区画化しない」になりました。区画割で甲板を選べます）' : ''}`), 500); }/* 2026-12-16 #135 */
+  if (s.deckMigration && s.deckMigration.craftParts) { const c = s.deckMigration.craftParts, n = k => Number.isFinite(c[k]) ? Math.round(c[k]) : 0; const bits = [n('zones') ? `区画割の区画 ${n('zones')} 区画` : '', n('boxes') ? `区画の箱 ${n('boxes')} 個` : '', n('fills') ? `構造物の区画の設定 ${n('fills')} 件` : '', n('stores') ? `積荷の設定 ${n('stores')} 件` : ''].filter(Boolean).join('・'); if (bits) setTimeout(() => toast(`区画の有無を選べるようになる前の設計なので、「区画化しない（全部パーツ配置）」で開きました。${bits}は区画化しない間は働きません（区画割で「甲板で区画化する」を選ぶと戻ります）`), 700); }/* 2026-12-16 #135 physics review: a saved craft's partition is kept, not silently dropped */
+  if (s.deckMigration) { const m = s.deckMigration; delete s.deckMigration; const bits = [m.crewZones ? `乗員区画 ${m.crewZones} 区画` : '', m.heatZones ? `熱変換区画 ${m.heatZones} 区画` : '', m.crewBoxes ? `乗員区画の箱 ${m.crewBoxes} 個` : '', m.heatBoxes ? `熱変換区画の箱 ${m.heatBoxes} 個` : '', m.fills ? `構造物の乗員・熱変換の設定 ${m.fills} 件` : ''].filter(Boolean).join('・'); if (bits) setTimeout(() => toast(`区画を甲板単位の管理に切り替えました。${bits}を外し、熱変換と乗員の居住区画は甲板の空きへ自動で割り当てます${C.shipZoning(s) === 'parts' ? '（この設計は「区画化しない」になりました。区画割で甲板を選べます）' : ''}`), 500); }/* 2026-12-16 #135 */
   if (s.retiredCraftRows) { const n = s.retiredCraftRows; delete s.retiredCraftRows; setTimeout(() => toast(`想定搭載から廃止した組み込みの機種（戦闘機・爆撃機）の行 ${n} 行を外しました。同封の機体か自分の設計を読み込んでください`), 440); }/* 2026-12-20 #163 C */
   if (s.retiredZoneBoxes) { const n = s.retiredZoneBoxes; delete s.retiredZoneBoxes; setTimeout(() => toast(`空き区画（箱）${n} 個を外しました（廃止：区画割の空き区画と同じで、働きがないため）`), 400); }
   if (s.retiredRooms) { const n = s.retiredRooms; delete s.retiredRooms; setTimeout(() => toast(`居住区・兵員室 ${n} 区画を外しました（v19 から乗員と兵員は船内の空き容積に乗ります）`), 400); }
@@ -2751,7 +2751,7 @@ function restore(json) {
   delete src.deckMigration; /* 2026-12-17 #135 regression review round 6: the load's notice record is setShip's, not the edited design's */
   delete src.consolidatedParts; /* 2026-12-05 save-format review: the load's conversion record is for setShip's notice, not a field of the edited design */
   src.saveId = state._historySaveId || newSaveId();
-  if (src.saveId !== ship.saveId) { S = null; prevS = null; zoningSeen = null; delete ship._statsCraft; /* 2026-12-17 #135 regression review round 6: an Undo back to another design (the one before a load) is no resize: no size notice */ }
+  if (src.saveId !== ship.saveId) { S = null; prevS = null; }
   const nameChanged = ship.name !== src.name;
   C.patchShip(ship, src); ship._client = true; reconcileSolidCutter();
   const sel = st.sel; st.sel = sel && findSel(sel) ? sel : null; st.hatchA = null;
@@ -2777,10 +2777,7 @@ function mutate(label, fn, what, opts) {
   return res == null ? true : res;
 }
 /* 2026-12-16 #135 (user「格納・貯蔵・運用は複数甲板を跨ぐ区画」): a pasted, moved or mirrored hangar or storage box, operations deck or height partition lands on the deck boundaries in the same undo step as the edit (the Worker snaps its own copy as well, so the editor would otherwise show the box off the decks) */
-/* 2026-12-16 #135 physics review: a ship made short enough to be a craft (or a craft lengthened into a ship) changes how its interior is managed; say so, not silently. Read from the Worker's figures (S.zoning), so an edit measures nothing on the interface thread; only when the size, not the designer's own choice (the zoning select), changed it, and on the same design. */
-let zoningSeen=null;
-function zoningNotice(prev,next){const z=next?.zoning,was=zoningSeen;zoningSeen=z?{ship,zoning:z,choice:next.zoningChoice??null}:null;if(!was||!z||was.ship!==ship||was.choice!==(next.zoningChoice??null)||was.zoning===z||typeof setTimeout!=='function')return;setTimeout(()=>toast(z==='parts'?'小型機の大きさになったため「区画化しない（全部パーツ配置）」になりました。甲板・区画割の区画は働きません（区画割で「甲板で区画化する」を選ぶと戻ります）':'艦の大きさになったため、区画を甲板単位で管理する形になりました'),0);}
-function snapDecksAfterEdit(){try{if(ship&&ship.parts.some(p=>C.deckSnapPart(p))/* only a design with deck-snapped boxes measures its decks after an edit (test immediate-placement-no-main-geometry) */&&C.shipZoning&&(ship.zoning==='decks'||(S?.zoning??C.shipZoning(ship))==='decks')&&C.snapDeckParts(ship)){ship._cache=null;delete ship._interiorKey;return true;}}catch(e){}return false;}
+function snapDecksAfterEdit(){try{if(ship&&ship.parts.some(p=>C.deckSnapPart(p))/* only a design with deck-snapped boxes measures its decks after an edit (test immediate-placement-no-main-geometry) */&&C.shipZoning?.(ship)==='decks'&&C.snapDeckParts(ship)){ship._cache=null;delete ship._interiorKey;return true;}}catch(e){}return false;}
 function beginDrag(label) { if (!dragSnap) { dragSnap = snap(); dragLabel = label; } }
 function endDrag() {
   if (!dragSnap) return;
@@ -4462,9 +4459,6 @@ async function loadSaved(id) {
     // time and state stay as they were (saveCurrent here would store a provisional 「計算中」 record before the figures arrive, and that
     // record stays so if the player leaves the design first; regression review 2026-12-16), and no toast covers the conversion notice.
     const converted = SAVE_CONVERSION_FLAGS.some(k => s[k] != null && s[k] !== false && s[k] !== 0);
-    // 2026-12-22 (user「タイトル画面から動かなくなったので確認」): writing a converted save back asks for its class, and with no figures yet the whole hull was built on the interface
-    // thread to measure it (4.5 s for a Venator). The record's own length, from its last figures, settles it for a ship well over every craft class.
-    if (!rec.provisional && rec.len > 1.1 * Math.max(...C.SHIP_CLASSES.filter(c => c.craft).map(c => c.max))) s._statsCraft = false;
     setShip(s); closeSheet(); toast(`「${esc(s.name)}」を開きました`);
     if (converted) setTimeout(async () => {
       if (ship !== s) return;
@@ -5805,7 +5799,7 @@ function designUIPlaceDraft(rows,request,list){
   ship.nextId=nextId;ship._cache=null;delete ship._interiorKey;
   if(made.some(item=>item.landingEquipment||C.CRAFT_SYSTEM_KEYS?.includes(item.k)))ship.systemsVersion=1;
   /* 2026-12-16 #135 (user「格納・貯蔵・運用は複数甲板を跨ぐ区画」): a new operations deck stands on the decks (a saved one keeps its height until its deck fields are set) */
-  if(list==='parts'&&made.some(item=>item.k==='hangar')/* only a hangar placed asks for the zoning (an edit measures no hull on the interface thread otherwise: test immediate-placement-no-main-geometry) */&&(ship.zoning==='decks'||(S?.zoning??C.shipZoning(ship))==='decks'))for(const item of made)if(item.k==='hangar'&&Array.isArray(item.room)&&!Number.isInteger(item.deckSpan)){const f=C.deckFitOf(ship,item);if(f)Object.assign(item,f);}
+  if(list==='parts'&&made.some(item=>item.k==='hangar')&&C.shipZoning(ship)==='decks')for(const item of made)if(item.k==='hangar'&&Array.isArray(item.room)&&!Number.isInteger(item.deckSpan)){const f=C.deckFitOf(ship,item);if(f)Object.assign(item,f);}
   if(list==='parts')try{C.snapDeckParts(ship);}catch(e){}
  },list);}finally{designUI.committing=false;}
  if(!ok)return false;
@@ -6061,7 +6055,7 @@ const EXAMPLES = Object.entries((typeof YardFleetData !== 'undefined' && YardFle
 const exampleList = craft => EXAMPLES.filter(e => !!e.craft === craft && (!craft || CRAFT_OPEN));
 const examplePurpose = (key, fallback = '') => EXAMPLES.find(e => e.key === key)?.purpose || fallback;
 const exampleLine = e => `${fLen(e.len)} · ${e.purpose}`;
-const titleState = {mode: 'top', panel: null, cls: 'destroyer', hull: 'wedge', L: 1600, W: 785, H: 262, name: '新設計艦'};
+const titleState = {mode: 'top', panel: null, cls: 'destroyer', hull: 'wedge', zoning: 'decks'/* 2026-12-22 with zones or without: the designer's pick for a design of any size */, L: 1600, W: 785, H: 262, name: '新設計艦'};
 const titleApi = {show: () => showTitle(), hide: () => hideTitle(), get visible() { return !$('#title')?.hidden; }};
 function titleVisible() { const t = $('#title'); return !!t && !t.hidden; }
 // The title orbits the prepared design behind the menu.
@@ -6146,6 +6140,7 @@ function titleNewHTML() {
   <h3>2 · 船体の型</h3><div class="hulls">${Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-title-hull="${k}" aria-pressed="${k === t.hull}">${silhouette(v)}<span>${v.name}</span></button>`).join('')}</div>
   <h3>3 · 完成艦の予定寸法</h3><div class="sliders">${(() => { const cr = !!cls.craft, stn = !!cls.station, lim = C.designLimitsFor(cls.id); /* a station's gauges reach four times the present size and grow with it: there is no upper limit */ return metreSlider('tL', '予定全長', t.L, cls.min, stn ? Math.max(400000, t.L * 4) : cls.max, fLen(t.L)) + metreSlider('tW', '予定全幅', t.W, cr ? .5 : 20, stn ? Math.max(400000, t.L * 4, t.W * 4) : Math.min(lim.width, Math.max(cr ? 4 : 60, Math.round(t.L * 1.2))), fLen(t.W)) + metreSlider('tH', '予定全高', t.H, cr ? .3 : 10, stn ? Math.max(400000, t.L * 4, t.H * 4) : Math.min(lim.height, Math.max(cr ? 3 : 40, Math.round(t.L * .6))), fLen(t.H)); })()}</div>
   <p class="note">構造物・装備を含む完成艦のおおよその寸法です。この寸法の船体から始め、「船体」タブで船体だけを縮められます。予定寸法と配置範囲は保持し、現在の全長・全幅・全高は組み上がった外形から計算します。小数で入力でき、ゲージでは0.01 mずつ調整できます。</p>
+  <h3>4 · 内部の扱い</h3>${zoningPick(t.zoning, 'data-title-zoning')}<p class="note">どの大きさの設計でも選べます。設計を始めた後も「区画割」の窓で切り替えられます。</p>
   <label class="field-label">艦名<input type="text" data-title-name value="${esc(t.name)}" maxlength="40"></label>
   <button type="button" class="btn primary tgo" data-title-start>この船体で設計を始める</button>`;
 }
@@ -6192,7 +6187,7 @@ async function renderTitleSaves() {
 function titleStartNew() {
   const t = titleState, P = C.HULLS[t.hull] || C.HULLS.wedge;
   const s = C.newShip(Object.assign({}, P, {L: t.L, W: t.W, H: t.H}), (t.name || '新設計艦').slice(0, 40), t.cls);
-  s.hullLocked = false; s.shipClass = t.cls;
+  s.hullLocked = false; s.shipClass = t.cls; s.zoning = t.zoning === 'parts' ? 'parts' : 'decks';
   if (C.SHIP_CLASSES.find(c => c.id === t.cls)?.craft) s.armor = {hull: .01, cit: 0};
   C.ensurePrimaryHull?.(s,{newDesign:true});
   C.enableSurfaceMode(s,true,{report:false});
@@ -6255,6 +6250,7 @@ function bindTitle() {
   t.addEventListener('change', e => {
     const x = e.target;
     if ('titleFile' in x.dataset) { const f = x.files && x.files[0]; if (!f) return; if (f.size > 2000000) { toast('設計図は2MB以内にしてください'); return; } const rd = new FileReader(); rd.onload = () => { if (importText(String(rd.result))) hideTitle(); }; rd.readAsText(f); x.value = ''; }
+    if ('titleZoning' in x.dataset) { titleState.zoning = x.value === 'parts' ? 'parts' : 'decks'; return; }
     if (['tL', 'tW', 'tH'].includes(x.dataset.sl)) renderTitle();
   });
   t.addEventListener('keydown', e => { if (e.key === 'Escape' && titleState.panel) { titleState.panel = null; renderTitle(); } });
@@ -11789,7 +11785,7 @@ function crewRolesHTML(){if(!S?.crewRoles)return '';const R=S.crewRoles,h=S.crew
  return `<h4>要員の内訳</h4>${housing}<h4>艦の乗員（役割ごと）</h4><table class="crew-roles" data-crew-roles><thead><tr><th>役割</th><th>人数</th><th>うち士官</th></tr></thead><tbody>${rows}</tbody></table>${S.autoCrew>0?`<p class="note">自動化装置が ${num(S.autoCrew)} 名分を受け持ちます（内訳は受け持ち前の人数）。</p>`:''}<p>全部品の要員：${Object.keys(C.CREW_PROFILES).map(k=>`<button type="button" class="chip${cur===k?' on':''}" data-crew-profile-all="${k}" aria-pressed="${cur===k}">${esc(C.CREW_PROFILES[k].name)}</button>`).join('')}${cur?'':' <small>（部品ごとに混在）</small>'}</p><p class="note">要員は部品・装備ごとの基準量で数えます：指揮区画・制御システム区画とセンサーは容積、砲は 1 基ごと、反応炉・推進器・ハイパードライブ・シールド発生器は 1 基ごとの基本人数、すべての部品は伝達エネルギー、ハイパーマター貯蔵庫は搭載トン数、運用甲板（甲板要員）は床面積、ハッチ（管制員）は 1 基ごと。その 5% が応急、さらに 20% が生活支援です。設計図には搭載機がないので、搭載航空隊（搭乗員と整備要員）は艦隊の編成で積んだ機体だけで決まり、艦の乗員とは別に数えます。船体や構造物の容積では要員は増えません。士官は個室（1 人 ${+(C.officerVolume?.()||92.5).toFixed(1)} m³）、下士官兵は 2 人部屋（1 人 ${+(S.personVolume||47.5).toFixed(1)} m³）に住みます。部品を選び「有人／自動化」を切り替えると、その部品の要員が変わります。</p>`;}
 function habitationHTML(){const K=S?.personVolume||0,F=S?.autoHabitationVolume||0,H=S?.habitableVolume??F,top=feedTop(5),short=(S?.habit??1)<1,seats=S?.seats||0,living=K>0?Math.floor(H/K):0,decks=!!ship&&C.shipZoning(ship)==='decks',noRoom=S&&!(H>0)&&!seats&&(S.crew||0)>0;
  const rows=[[decks?'甲板の居住区画（給電路を除く）':'居住区画',ja(H)+' m³'],['1名あたり',`${ja(K)} m³（部屋 ${num(C.CREW_LIVING_M3,1)}＋廊下 ${num(Math.max(0,K-C.CREW_LIVING_M3-(C.CREW_AMENITY_M3||0)),1)}＋食堂・娯楽 ${num(C.CREW_AMENITY_M3||0,1)}）`/* 2026-12-16 #117 */],['乗員の数（居住区画＋座席）',`${num(S?.crewCapacity??(living+seats))} 名<small>居住区画 ${num(living)} 名・座席 ${num(seats)} 席</small>`]];
- return `<div class="pgroup blueprint-card" id="habitation-editor"><h4>居住区画と乗員</h4><dl class="engineering-stats">${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p>定員（操作要員） ${num(S?.crew||0)} 名 · 乗艦 ${num(S?.crewAboard??S?.crew??0)} 名${short?` <span class="neg">（${num((S?.crew||0)-(S?.crewAboard||0))} 名不足）</span>`:''} · 兵員枠 ${num(S?.troopCapacity||0)} 名</p>${crewRolesHTML()}<h4>武装への給電</h4><p>武装 ${num(S?.feedCount||0)} 基 · 要求電力 ${fW(S?.feedDemand||0)} · 平均給電距離 ${fLen(S?.feedLength||0)}</p><p class="note">反応炉から武装までの距離で送電損失と発熱を計算します。</p>${top.length?`<div class="feed-top">${top.map(r=>`<button class="engine-row" data-layout-fit="${r.f.id}"><span>${esc(C.FITS[r.f.k].name)} #${r.f.id}</span><b>${feedSrc(r.fd,true)} · ${fLen(r.l)}</b></button>`).join('')}</div>`:''}${noRoom?`<p class="neg" data-no-crew-zone>${decks?'甲板に居住区画を割り当てる空きも座席もありません。部品を減らすか、船体を大きくしてください。':'座席がありません。座席を置くか、甲板で区画化してください。'}</p>`:''}<p class="note">${decks?'乗員は、甲板に自動で割り当てた居住区画と座席（要員区画）に乗ります。士官は指揮区画の近く、下士官兵（食堂・娯楽を含む）はその周りの甲板に割り当てます。甲板の空き（部品・指揮区画・制御システム区画・格納区画・貯蔵区画の残り）が足りなければ警告します。給電路が通る分は除きます。居住区画は、5×5×3 m の部屋（1 部屋 2 名）と、部屋どうしをつなぐ廊下として数えます。':'区画化しない小型機の乗員は座席に乗ります。'}</p><p class="note">定員は、部品を動かす操作要員の数です。戦闘では、操作要員は各区画に散らばっています。兵員は、居住区画の残りと兵員室に乗ります。</p></div>`;
+ return `<div class="pgroup blueprint-card" id="habitation-editor"><h4>居住区画と乗員</h4><dl class="engineering-stats">${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p>定員（操作要員） ${num(S?.crew||0)} 名 · 乗艦 ${num(S?.crewAboard??S?.crew??0)} 名${short?` <span class="neg">（${num((S?.crew||0)-(S?.crewAboard||0))} 名不足）</span>`:''} · 兵員枠 ${num(S?.troopCapacity||0)} 名</p>${crewRolesHTML()}<h4>武装への給電</h4><p>武装 ${num(S?.feedCount||0)} 基 · 要求電力 ${fW(S?.feedDemand||0)} · 平均給電距離 ${fLen(S?.feedLength||0)}</p><p class="note">反応炉から武装までの距離で送電損失と発熱を計算します。</p>${top.length?`<div class="feed-top">${top.map(r=>`<button class="engine-row" data-layout-fit="${r.f.id}"><span>${esc(C.FITS[r.f.k].name)} #${r.f.id}</span><b>${feedSrc(r.fd,true)} · ${fLen(r.l)}</b></button>`).join('')}</div>`:''}${noRoom?`<p class="neg" data-no-crew-zone>${decks?'甲板に居住区画を割り当てる空きも座席もありません。部品を減らすか、船体を大きくしてください。':'座席がありません。座席を置くか、甲板で区画化してください。'}</p>`:''}<p class="note">${decks?'乗員は、甲板に自動で割り当てた居住区画と座席（要員区画）に乗ります。士官は指揮区画の近く、下士官兵（食堂・娯楽を含む）はその周りの甲板に割り当てます。甲板の空き（部品・指揮区画・制御システム区画・格納区画・貯蔵区画の残り）が足りなければ警告します。給電路が通る分は除きます。居住区画は、5×5×3 m の部屋（1 部屋 2 名）と、部屋どうしをつなぐ廊下として数えます。':'区画化しない設計の乗員は座席に乗ります。'}</p><p class="note">定員は、部品を動かす操作要員の数です。戦闘では、操作要員は各区画に散らばっています。兵員は、居住区画の残りと兵員室に乗ります。</p></div>`;
 }
 function compartmentWeaponsPanel(){
  const tab=st.tab;st.tab='arm';baseRenderPanel();referencePanel($('#panel'));st.tab=tab;
@@ -11894,10 +11890,8 @@ let deckRepCache={ship:null,S:null,gen:-1,rep:null};
 const DECK_COLORS=['transparent','#3a4250','#6c7684','#58a4d8','#d8b24a','#9a7cd8','#e06478','#5ad0a0','#9ad860','#d89a5a','#6ec8eb'/* 2026-12-19 #156 charging zone */];
 const DECK_CODE_NAMES=['','空き','部品','格納区画','貯蔵区画','指揮・制御システム区画','熱変換','士官の居住区画','下士官兵の居住区画（食堂・娯楽を含む）','兵員の居住区画','充電区画'];
 function deckReportNow(){if(!ship||!S)return null;if(deckRepCache.ship===ship&&deckRepCache.S===S&&deckRepCache.gen===eng.gen)return deckRepCache.rep;let rep=null;const q=interiorOfFigures();if(q)rep=q.decks;else try{rep=C.deckReport(ship,S);}catch(e){rep=null;}deckRepCache={ship,S,gen:eng.gen,rep};return rep;}
-function zoningHTML(){
- if(!ship||!C.isCraft(ship))return '';const z=C.shipZoning(ship);
- return `<label class="zoning-pick">内部の扱い <select data-ship-zoning aria-label="小型機の内部の扱い"><option value="parts"${z==='parts'?' selected':''}>区画化しない（全部パーツ配置）</option><option value="decks"${z==='decks'?' selected':''}>甲板で区画化する</option></select></label>`;
-}
+function zoningPick(z,attr){return `<label class="zoning-pick">内部の扱い <select ${attr} aria-label="内部の扱い"><option value="parts"${z==='parts'?' selected':''}>区画化しない（全部パーツ配置）</option><option value="decks"${z==='decks'?' selected':''}>甲板で区画化する</option></select></label>`;}
+function zoningHTML(){return ship?zoningPick(C.shipZoning(ship),'data-ship-zoning'):'';}/* 2026-12-22 (user「小型機かどうかで決めるのではなく区画ありか無しで選べるというだけで小型機専用の設計モードではないはず」): the choice of every design; the new-design screen has the same (titleNewHTML) */
 function decksHTML(){
  if(ship&&zoneFiguresWait())return `<div class="pgroup blueprint-card" id="deck-editor"><h4>甲板</h4><p class="note">性能の計算を待っています。</p></div>`;
  if(!ship||C.shipZoning(ship)!=='decks')return '';const R=deckReportNow();if(!R||!R.n)return `<div class="pgroup blueprint-card" id="deck-editor"><h4>甲板</h4><p class="note">${eng.error?'計算できませんでした。':S&&eng.statsGen>=eng.gen?'船体の中に甲板を置ける高さがありません。':'性能の計算を待っています。'}</p></div>`;
@@ -11929,7 +11923,7 @@ function drawDeckCanvases(){
 function zonesHTML(){
  /* before the figures not even the class is asked for: it measures the whole hull (7.8 s for a Venator just opened) */
  if(ship&&zoneFiguresWait())return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4><p class="note">計算待ちです。数値がそろうと、区画と仕切りが出ます。</p></div>`;
- if(ship&&C.shipZoning(ship)==='parts')return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4>${zoningHTML()}<p class="note">区画化しない小型機には、甲板も区画もありません。熱エネルギー変換装置・貨物庫などは部品として置きます。</p></div>`;
+ if(ship&&C.shipZoning(ship)==='parts')return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4>${zoningHTML()}<p class="note">区画化しない設計には、甲板も区画もありません。熱エネルギー変換装置・貨物庫などは部品として置きます。</p></div>`;
  const R=zoneReportNow();if(!R)return '';
  const css=k=>`rgb(${C.ZONE_KINDS[k].color.join(',')})`,kinds=Object.entries(C.ZONE_KINDS).filter(([,v])=>!v.structureOnly)/* 2026-12-07 #89b: the control-systems and command zones fill structures only */;
  if(st.zone.leaf!=null&&!R.zones.some(z=>z.id===st.zone.leaf))st.zone.leaf=null;if(st.zone.cut!=null&&!R.cuts.some(c=>c.id===st.zone.cut))st.zone.cut=null;
@@ -12012,7 +12006,7 @@ function bindZones(){
   if('zoneCutArmorT'in t.dataset||'zoneCutArmorD'in t.dataset){const id=+(t.dataset.zoneCutArmorT??t.dataset.zoneCutArmorD),row=t.closest('.zone-cut-armor'),tv=+row.querySelector('[data-zone-cut-armor-t]').value,dv=+row.querySelector('[data-zone-cut-armor-d]').value;if('zoneCutArmorD'in t.dataset&&!(tv>0)){toast('先に装甲の厚さを入れてください');renderPanel();return;}mutate('仕切りの装甲を変える',()=>{const r=C.zoneSetCutArmor(ship,id,tv,dv);if(!r.ok)return r.error;},'none');st.zone.cut=id;renderPanel();refreshZoneOverlay(true);return;}/* #170 */
   if('zoneStoreCompress'in t.dataset){/* 2026-12-21 #176 a storage zone's compression: the slider runs on the tank's logarithmic scale, the number box takes the value itself */const id=+t.dataset.zoneStoreCompress,c=C.zoneContents(ship,id),raw=t.type==='range'?tankLogK(+t.value):+t.value;if(!Number.isFinite(raw))return;const k=C.clamp(Math.round(raw*100)/100,1,C.HYPERMATTER_TANK.kMax),next={...c,compress:k};delete next.free;mutate('貯蔵区画の圧縮率を変える',()=>{const r=C.zoneSetContents(ship,id,next);if(!r.ok)return r.error;},'none');renderPanel();return;}
   if('zoneStoreKind'in t.dataset){const id=+t.dataset.zoneStoreId,k=t.dataset.zoneStoreKind,c=C.zoneContents(ship,id),others=C.STORE_KEYS.filter(x=>x!==k).reduce((n,x)=>n+c[x],0),next={...c,[k]:Math.min(Math.max(0,+t.value/100),Math.max(0,1-others))/* a share cannot take what the other two hold */};delete next.free;mutate('貯蔵区画の中身を変える',()=>{const r=C.zoneSetContents(ship,id,next);if(!r.ok)return r.error;},'none');renderPanel();return;}
-  if('shipZoning'in t.dataset){const v=t.value;mutate('内部の扱いを変える',()=>{if(v==='decks')ship.zoning='decks';else delete ship.zoning;},'all');st.zone.leaf=null;st.zone.cut=null;renderPanel();refreshZoneOverlay(true);return;}/* 2026-12-16 #135 (user「小型機は区画化か非区画化が選べる」) */
+  if('shipZoning'in t.dataset){const v=t.value;mutate('内部の扱いを変える',()=>{ship.zoning=v==='parts'?'parts':'decks';},'all');st.zone.leaf=null;st.zone.cut=null;renderPanel();refreshZoneOverlay(true);return;}/* 2026-12-16 #135 (user「区画化か非区画化が選べる（非区画の場合全部パーツ配置）」); 2026-12-22 for a design of any size */
   if('zoneKind'in t.dataset){const id=+t.dataset.zoneKind,kind=t.value;mutate('区画の種類を変える',()=>{const r=C.zoneSetKind(ship,id,kind);if(!r.ok)return r.error;},'none');st.zone.leaf=id;st.zone.cut=null;renderPanel();refreshZoneOverlay(true);}
  });
 }

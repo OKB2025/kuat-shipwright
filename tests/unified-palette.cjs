@@ -15,7 +15,7 @@ const esc=s=>String(s??''),num=(n,d=0)=>Number(n).toFixed(d),fmtM=n=>n+' m',rgb=
 const findSel=()=>null,partInfoHTML=()=>'',selItem=()=>ship.parts[0],twinOfItem=()=>null;
 const fitBtn=(k,on,data)=>'<button data-'+data+'="'+k+'"></button>',storeCapText=()=>'';
 function reset(small=true){
- ship={name:'test',hull:small?{L:20,W:12,H:4}:{L:300,W:100,H:40},shipClass:small?'starfighter':'frigate',parts:[],fits:[],armor:{hull:.01,cit:0},keel:'std'};
+ ship={name:'test',hull:small?{L:20,W:12,H:4}:{L:300,W:100,H:40},shipClass:small?'starfighter':'frigate',zoning:small?'parts':'decks'/* 2026-12-22 #182 (user「区画ありか無しで選べる」): the list goes by the design's own pick, no longer by its size */,parts:[],fits:[],armor:{hull:.01,cit:0},keel:'std'};
  Object.assign(st,{tab:'mod',group:'power',part:'gen',partTool:'place',fit:'stl',fitTool:'place',bridge:'podBridge',bridgeTool:'place',bridgeMode:'body',size:{gen:110},sizeCraft:{},placeBy:Object.fromEntries(Object.keys(C.PARTS).map(k=>[k,'inside'])),structSize:[180,110,60],roomSize:[120,60,24],structForm:'trap',structTaper:0,structPlate:false,structLight:false,sel:null,ped:0,pedShape:'round',pedSize:1,engineDir:[-1,0,0],fill:[.2,.8]});
 }
 `);
