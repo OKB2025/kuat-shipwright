@@ -12546,7 +12546,7 @@ function refitShipThermal(ship,key,options={}){
  // converters; the rest goes to the heat store. Where the 70% cruise's converters do not fit either (Munificent, Venator), what
  // fits is kept as long as it holds at least the 60% cruise (CRUISE_SPEED_TARGET.low, the decision's lower bound).
  const fireShortfallW=Math.max(0,requestedCapacityW-capacityW);
- if(requestedCapacityW>0&&(cruiseCapacityW-capacityW)/density>Math.max(.001,requestedCapacityW/density*1e-5)/* 2026-12-22: the same least volume below which nothing is added above (missingVolume); a refit of an already fitted small hull was refused over 0.0005 m³ */)throw new Error(key+': 散逸装置の実船内容積が不足しています（必要 '+Math.ceil(requestedCapacityW/density)+' m³、うち巡航 60% 分 '+Math.ceil(cruiseCapacityW/density)+' m³、設置 '+Math.floor(capacityW/density)+' m³）');
+ if(requestedCapacityW>0&&(cruiseCapacityW-capacityW)/density>Math.max(.001,cruiseCapacityW/density*1e-5)/* 2026-12-22: the same least volume below which nothing is added above (missingVolume); a refit of an already fitted small hull was refused over 0.0005 m³ */)throw new Error(key+': 散逸装置の実船内容積が不足しています（必要 '+Math.ceil(requestedCapacityW/density)+' m³、うち巡航 60% 分 '+Math.ceil(cruiseCapacityW/density)+' m³、設置 '+Math.floor(capacityW/density)+' m³）');
  for(const p of ship.parts){
   if(isReactor(p))put('p'+p.id,HEAT.waste.reactor*ratedReactorPower(p)*reactorFactor);
   else if(p.k==='shield'||p.k==='localShield')put('p'+p.id,HEAT.waste.shield*shieldLoad(p)*shieldFactor);
