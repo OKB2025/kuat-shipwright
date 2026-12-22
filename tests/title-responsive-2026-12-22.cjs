@@ -110,10 +110,11 @@ test('an edit after a failure waits for figures again',()=>{
 });
 test('whether a design is a craft: a large one is not measured for it, and the answer is that of its length for every design',()=>{
  const dir=path.join(root,'data/examples');const open=k=>C.deserialize(JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(dir,k,'design.json.gz')))));
- const big=open('venator');big._boundsPass={};assert.equal(C.isCraft(big),false);assert.equal(big._boundsPass.directShipBounds,undefined,'the hull is not measured');assert.equal(big._boundsPass.beyondCraft,true);delete big._boundsPass;
+ const big=open('venator');big._boundsPass={};assert.equal(C.isCraft(big),false);assert.equal(big._boundsPass.directShipBounds,undefined,'the whole hull is not measured');assert.equal(big._boundsPass.beyondCraft,true);delete big._boundsPass;
  for(const k of ['x_wing_remodel','tie_ln_remodel','u_wing']){const s=open(k);assert.equal(C.isCraft(s),true,k);}
  const box=(id,x,l)=>({id,k:'struct',form:'box',c:[x,0,0],s:[l,4,4],taper:0});
  for(const [parts,L] of [[[box(1,29.9,59.8)],59.8],[[box(1,30,60)],60],[[box(1,2,4),box(2,57.9,4)],59.9],[[box(1,2,4),box(2,58,4)],60],[[box(1,2,4),box(2,75,4)],77],[[box(1,300,600)],600]]){const s=C.newShip({L:20,W:4,H:4,assembly:true},'x','smallcraft');s.parts=parts;s.fits=[];assert.equal(C.isCraft(s),L<60,L+' m');}
- /* a structure that a solid cut takes away altogether adds nothing to the length (physics review, 2026-12-22) */
- for(const cut of [false,true]){const s=C.newShip({L:20,W:4,H:4,assembly:true},'x','smallcraft');s.parts=[box(1,20,40),box(2,.5,1),box(3,75,2)];s.fits=[];s.parts[1].s=[1,1,1];s.parts[2].s=[2,2,2];s.nextId=9;s.solidCuts=cut?[{id:8,form:'box',c:[75,0,0],s:[6,6,6],structures:true}]:[];const S=C.computeStats(s);assert.equal(S.isCraft,cut,cut?'40 m are left':'76 m');assert.equal(C.isCraft(s),cut);assert.ok(cut?S.dims[0]<41:S.dims[0]>70,String(S.dims));}
+ /* what a solid cut or a notch takes away altogether adds nothing to the length, and an outline can lie far from its centre (physics review, 2026-12-22) */
+ for(const gone of ['','solidCuts','subs']){const s=C.newShip({L:20,W:4,H:4,assembly:true},'x','smallcraft');s.parts=[box(1,20,40),box(2,.5,1),box(3,75,2)];s.fits=[];s.parts[1].s=[1,1,1];s.parts[2].s=[2,2,2];s.nextId=9;if(gone)s[gone]=[gone==='subs'?{id:8,structures:true,b:[72,-3,-3,78,3,3]}:{id:8,form:'box',c:[75,0,0],s:[6,6,6],structures:true}];const S=C.computeStats(s);if(gone!=='subs'/* its first figures still see the uncut structure, as before */)assert.equal(S.isCraft,!!gone,gone||'76 m');assert.equal(C.isCraft(s),!!gone,gone);assert.ok(gone?S.dims[0]<41:S.dims[0]>70,String(S.dims));}
+ {const s=C.newShip({L:20,W:4,H:4,assembly:true},'x','smallcraft');s.parts=[{id:1,k:'struct',form:'outline',c:[-60,0,0],s:[30,2,2],taper:0,outline:[[1.5,-.5],[2,-.5],[2,.5],[1.5,.5]]},box(2,33,1)];s.parts[1].s=[1,1,1];s.fits=[];s.nextId=9;assert.equal(C.isCraft(s),true);}
 });
