@@ -8772,8 +8772,8 @@ function trialFuelHTML(){
 // and its escorts farthest on the fuel they have (C.groupCruise). The lever is worked to it; there is no cruise mode.
 function trialCruiseHTML(u){
  if(!u||!C.cruising(u)||typeof C.groupCruise!=='function')return '';const escorts=(trial.escorts||[]).map(e=>{const x=escortSystemsUnit(e);return x&&!x.out&&!x.dead?Object.assign(Object.create(x),{velocity:(e.V||[0,0,0]).slice()})/* an escort's speed is in e.V, as the flown ship's is in trial.V (physics review 2026-12-08) */:null;}).filter(Boolean),me=Object.assign(Object.create(u),{velocity:(trial.V||[0,0,0]).slice()})/* the flown ship's own speed: outside a fleet battle nothing writes it to the unit, and the cruise figure counts the fuel already spent on the speed it has (browser check 2026-12-08: the figure fell as the ship gathered way) */,r=C.groupCruise([me,...escorts],trial);if(!r||!(r.speedMps>0))return '';
- const ctl=trial.controlSpeed>0&&trial.controlSpeed<r.speedMps?trial.controlSpeed:0,own=ctl&&ctl>=C.normalTopSpeed(u)*(1-1e-9)/* 2026-12-22 #184: held by its own MGLT, not the traffic control *//* 2026-12-09 #97 (regression review) under traffic control the speed to hold is the controlled speed of where the ship is; the row showed the uncapped figure (1,088 km/s) while the ship was held at 100 */,goal=ctl||r.speedMps,v=tv.len(trial.V||[0,0,0]),cls=v>goal*1.02?'wait':v>=goal*.98?'ok':'';
- return `<span class="${cls}" data-trial-cruise${ctl?' data-trial-control':''}><em class="l">${own?'巡航速度（通常航行の最高速度）':ctl?'巡航速度（管制速度）':'巡航速度（最も遠くへ行ける速度）'}</em><em class="s">${own?'最高':ctl?'管制':'巡航'}</em> ${cruiseSpeedText(goal)}</span>`;
+ const ctl=trial.controlSpeed>0&&trial.controlSpeed<r.speedMps?trial.controlSpeed:0,top=ctl?trialTopSpeed(u):0,own=ctl&&ctl>=top*(1-1e-9)/* 2026-12-22 #184: held by its MGLT, not the traffic control */,group=own&&top<C.normalTopSpeed(u)*(1-1e-9)/* 2026-12-23: by an escort's *//* 2026-12-09 #97 (regression review) under traffic control the speed to hold is the controlled speed of where the ship is; the row showed the uncapped figure (1,088 km/s) while the ship was held at 100 */,goal=ctl||r.speedMps,v=tv.len(trial.V||[0,0,0]),cls=v>goal*1.02?'wait':v>=goal*.98?'ok':'';
+ return `<span class="${cls}" data-trial-cruise${ctl?' data-trial-control':''}><em class="l">${group?'巡航速度（僚艦が付いてこられる速度）':own?'巡航速度（通常航行の最高速度）':ctl?'巡航速度（管制速度）':'巡航速度（最も遠くへ行ける速度）'}</em><em class="s">${group?'僚艦':own?'最高':ctl?'管制':'巡航'}</em> ${cruiseSpeedText(goal)}</span>`;
 }
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
@@ -8999,7 +8999,7 @@ function trialStep(dt){
  trialSpaceHold();
  trial.vf=tv.dot(trial.V,f);
  const d=trial.dust,H=d.H,mv=tv.scale(trial.V,dt);for(let i=0;i<d.pos.length;i+=3)for(let j=0;j<3;j++){let x=d.pos[i+j]-mv[j];if(x>H)x-=2*H*Math.ceil((x-H)/(2*H));else if(x<-H)x+=2*H*Math.ceil((-H-x)/(2*H));d.pos[i+j]=x;}
- const r=trial.rec,vmax=p.maxSpeed;r.top=Math.max(r.top,trial.vf);
+ const r=trial.rec,vmax=trial.controlSpeed>0?trial.controlSpeed:p.maxSpeed;/* 2026-12-23 #184: in normal travel full speed is what the ship is held to there (it was the battle's, a fifteenth of it) */r.top=Math.max(r.top,trial.vf);
  if(trialThrottleCommand()>=.999&&!r.run&&trial.vf<.02*vmax)r.run={t0:trial.t};if(r.run&&trialThrottleCommand()<.999)r.run=null;if(r.run&&trial.vf>=.98*vmax){r.accel=trial.t-r.run.t0;r.run=null;}
  if(Math.abs(trial.rudder)===2&&Math.abs(trial.vf)>.05*vmax&&Math.abs(Math.abs(trial.w[1])-max[1])<.03*max[1]){r.turn=2*Math.abs(trial.vf)/Math.abs(trial.w[1]);r.turnSpeed=trial.vf;}
 }
@@ -9749,16 +9749,18 @@ function trialLoadMeter(hud,pw){
  if(box.dataset.level!==level)box.dataset.level=level;const v=String(Math.min(150,pct??0));if(box.getAttribute('aria-valuenow')!==v)box.setAttribute('aria-valuenow',v);
  const label=box.querySelector('[data-th="load"]'),text=pct==null?'炉心 —':`炉心 ${pct}%`;if(label&&sourceText(label)!==text)label.textContent=text;
 }
+// 2026-12-23 #184: normal travel is some 10 to 90 km/s, where the design screen and the cruise row speak in km/s
+const trialSpeedText=v=>Math.abs(v)>=1e5?`${num(Math.round(v/1000))} km/s`:Math.abs(v)>=1e4?`${(v/1000).toFixed(1)} km/s`:`${num(Math.round(v))} m/s`;
 function trialHudUpdate(full){
  const hud=$('#trialHud');if(!hud||!trial.on&&!full)return;trialFoilUpdateControls();const a=trialAttitude(),q=k=>hud.querySelector(`[data-th="${k}"]`),set=(k,v)=>{const e=q(k);if(e&&sourceText(e) !== String(v))e.textContent=v;};
  const v=trial.vf,p=trial.p,max=trialMaxRates(),deg=x=>x*180/Math.PI;
- set('speed',v>=1e5?`${num(Math.round(v/1000))} km/s`:`${num(Math.round(v))} m/s`);set('head',String(Math.round(a.heading)%360).padStart(3,'0')+'°');set('alt',trialSys().noBody?'—':`${(a.alt/1000).toFixed(1)} km`);
+ set('speed',trialSpeedText(v));set('head',String(Math.round(a.heading)%360).padStart(3,'0')+'°');set('alt',trialSys().noBody?'—':`${(a.alt/1000).toFixed(1)} km`);
  set('pitch',`${deg(a.pitch)>=0?'+':''}${deg(a.pitch).toFixed(1)}°`);const b=deg(a.bank);set('bank',Math.abs(b)<.05?'0.0°':`${b>0?'右':'左'} ${Math.abs(b).toFixed(1)}°`);
  set('where',trialWhere());trialSelfUpdate(hud);trialHyperUpdate(hud);trialFlightReadouts(hud);
  const s=Math.floor(trial.t);set('clock',`T+${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`);set('cam','視点 '+trialCamName(trial.camMode));set('camq',trialCamName(trial.camMode));
- const r=trial.rec,g=trial.gun;const B=trial.battle;if(B&&!B.plan?.targets){const foes=B.b.units.filter(u=>u.team===1&&!u.sortie/* 2026-12-18 #127 ships, not their craft */),up=foes.filter(u=>!u.dead&&!C.outOfAction(u)&&!u.absent).length,last=B.ticker[B.ticker.length-1];set('records',`戦況　敵 ${up}/${foes.length} 隻 · 撃沈 ${foes.filter(u=>u.dead).length} · 戦闘不能 ${foes.filter(u=>!u.dead&&u.out).length} · 射撃 ${num(g.shots)} 発 / 命中 ${num(Math.round(g.hits))}${last?' ｜ '+last.text:''}`);}else set('records',`公試記録　最高速力 ${num(Math.round(r.top))} m/s · 0→全速 ${r.accel==null?(r.run?'計測中…':'—'):Math.round(r.accel)+' 秒'} · 全舵旋回径 ${r.turn==null?'—':(r.turn/1000).toFixed(1)+' km'} · 射撃 ${num(g.shots)} 発${g.missiles?` · ミサイル ${num(g.missiles)} 発`:''} / 命中 ${num(Math.round(g.hits))} / 撃破 ${g.kills}${g.pdKills?` · 点防御 撃墜 ${g.pdKills}`:''}${trialSwRecord()}`);
+ const r=trial.rec,g=trial.gun;const B=trial.battle;if(B&&!B.plan?.targets){const foes=B.b.units.filter(u=>u.team===1&&!u.sortie/* 2026-12-18 #127 ships, not their craft */),up=foes.filter(u=>!u.dead&&!C.outOfAction(u)&&!u.absent).length,last=B.ticker[B.ticker.length-1];set('records',`戦況　敵 ${up}/${foes.length} 隻 · 撃沈 ${foes.filter(u=>u.dead).length} · 戦闘不能 ${foes.filter(u=>!u.dead&&u.out).length} · 射撃 ${num(g.shots)} 発 / 命中 ${num(Math.round(g.hits))}${last?' ｜ '+last.text:''}`);}else set('records',`公試記録　最高速力 ${trialSpeedText(r.top)} · 0→全速 ${r.accel==null?(r.run?'計測中…':'—'):Math.round(r.accel)+' 秒'} · 全舵旋回径 ${r.turn==null?'—':(r.turn/1000).toFixed(1)+' km'} · 射撃 ${num(g.shots)} 発${g.missiles?` · ミサイル ${num(g.missiles)} 発`:''} / 命中 ${num(Math.round(g.hits))} / 撃破 ${g.kills}${g.pdKills?` · 点防御 撃墜 ${g.pdKills}`:''}${trialSwRecord()}`);
  const rp=q('records');if(rp)rp.hidden=!trialRecordsOn();set('recbtn',trialRecordsOn()?'記録を隠す':'記録を表示');set('swarcbtn',trial.swArc===false?'超兵器の射界を表示':'超兵器の射界を隠す');
- const w=q('warn');if(w){const hint=trialArcHint(),txt=trialPropulsionWarning()||trialCraftSystemsWarning()||trial.warn||(trial.controlBrake?trial.controlSpeed>=C.normalTopSpeed(trialSystemsUnit())*(1-1e-9)?'最高速度まで減速中':'管制速度まで減速中':'')/* 2026-12-09 #97 the governor's notice, after every warning of the step (the atmosphere, the edge, a friend in the line of fire, a patrol alert): trial.warn is cleared each step and the others test it, so set there it either never showed or hid them (browser check, regression review) */||(trial.level?'姿勢を水平に戻しています…':'')||hint;w.hidden=!txt;if(sourceText(w) !== String(txt))w.textContent=txt;}
+ const w=q('warn');if(w){const hint=trialArcHint(),txt=trialPropulsionWarning()||trialCraftSystemsWarning()||trial.warn||(trial.controlBrake?trial.controlSpeed>=trialTopSpeed(trialSystemsUnit())*(1-1e-9)?'最高速度まで減速中':'管制速度まで減速中':'')/* 2026-12-09 #97 the governor's notice, after every warning of the step (the atmosphere, the edge, a friend in the line of fire, a patrol alert): trial.warn is cleared each step and the others test it, so set there it either never showed or hid them (browser check, regression review) */||(trial.level?'姿勢を水平に戻しています…':'')||hint;w.hidden=!txt;if(sourceText(w) !== String(txt))w.textContent=txt;}
  const bar=q('speedbar');if(bar)bar.style.height=(trialMainOutput()*100).toFixed(1)+'%';
  const throttle=trialThrottleCommand(),lever=hud.querySelector('[data-th-throttle]');if(lever&&Number(lever.value)!==throttle*100)lever.value=String(throttle*100);
  const row=hud.querySelector('[data-th-row="rudder"]');if(row){row.querySelector('.ord').style.left=((trial.rudder+2)/4*100)+'%';row.querySelector('.act').style.left=(C.clamp(trial.w[1]/(max[1]||1),-1,1)*50+50).toFixed(1)+'%';}set('rudder',TRIAL_RUDDER[trial.rudder+2]);
@@ -9838,7 +9840,7 @@ function trialSelfUpdate(hud){
 // The status line of a jump, phase by phase (left: seconds to the far end of the tunnel).
 function trialHyperText(j,d,left){
  const c=`光速の ${(trial.vf/LIGHT*100).toFixed(trial.vf<LIGHT*.01?2:1)}%`;
- return j.phase==='spool'?((typeof trialHyperReady!=='function'||trialHyperReady())?`ハイパードライブ充填中 · ${d}へ ${Math.max(0,JUMP.spool-j.t).toFixed(1)} 秒`:trialHyperChargeText(d)):j.phase==='accel'||j.phase==='enter'?`ハイパードライブ加速 · ${c} / 50% — ハイパースペースへ突入`:j.phase==='tunnel'?`ハイパースペース航行中${d?` · ${d}まで`:''}${Number.isFinite(left)?` ${trialDurText(Math.ceil(left))}`:''}`:j.phase==='exit'?`リアルスペースへ復帰 · 亜光速`:j.phase==='brake'?`亜光速から減速 · ${trial.vf>=1e5?`秒速 ${num(Math.round(trial.vf/1000))} km`:`${num(Math.round(trial.vf))} m/s`}`:`${trialSys().name}に到着`;
+ return j.phase==='spool'?((typeof trialHyperReady!=='function'||trialHyperReady())?`ハイパードライブ充填中 · ${d}へ ${Math.max(0,JUMP.spool-j.t).toFixed(1)} 秒`:trialHyperChargeText(d)):j.phase==='accel'||j.phase==='enter'?`ハイパードライブ加速 · ${c} / 50% — ハイパースペースへ突入`:j.phase==='tunnel'?`ハイパースペース航行中${d?` · ${d}まで`:''}${Number.isFinite(left)?` ${trialDurText(Math.ceil(left))}`:''}`:j.phase==='exit'?`リアルスペースへ復帰 · 亜光速`:j.phase==='brake'?`亜光速から減速 · ${trial.vf>=1e4?`秒速 ${trial.vf>=1e5?num(Math.round(trial.vf/1000)):(trial.vf/1000).toFixed(1)} km`:`${num(Math.round(trial.vf))} m/s`}`:`${trialSys().name}に到着`;
 }
 // v24 The hyperdrive fills from spare power (C.hyperChargeStep); the spool waits until it is full.
 function trialHyperReady(){const u=typeof trialSystemsUnit==='function'?trialSystemsUnit():null;return !u||typeof C.hyperCharged!=='function'||C.hyperCharged(u)>=1;}
@@ -9932,9 +9934,15 @@ const trialStartFree=()=>!trial.rts&&!trial.spectate&&trial.returnTo!=='title'&&
 // speed at its boundary), as the fleet game's ships do. Over it, the ship brakes against its way with what its engines give at their
 // rating; at it, thrust that would add speed is cut. Not a craft, not deployed (k(M) v holds a deployed ship far under it), and not
 // while a jump is being run up (trial.jump).
+// 2026-12-23 #184: what the flown ship is held to in normal travel is its MGLT, and with escorts no more than the slowest of them can keep up with, as a
+// task force of the fleet game goes by its slowest ship (R.TF.margin of its speed: the rest is to close up with). An escort slower than the flagship fell
+// behind for good (a Dreadnaught-class 189 km behind an Imperial I-class after a minute).
+function trialTopSpeed(unit){
+ let top=C.normalTopSpeed(unit)||Infinity;for(const e of trial.escorts||[]){const x=escortSystemsUnit(e);if(x&&!x.out&&!x.dead)top=Math.min(top,(C.normalTopSpeed(x)||Infinity)*R.TF.margin);}return top;
+}
 function trialControlAccel(unit,acc,motion,dt){
- trial.controlSpeed=null;const was=trial.controlBrake;trial.controlBrake=false;if(!unit/* 2026-12-16 J12-c-0 第4弾 (regression review): a flown craft stowed is held to the controlled speed as a ship */||trial.rts||trial.jump&&(trial.jump.phase!=='spool'||C.hyperCharged(unit)>=1)/* 2026-12-09 #97 B: the control is lifted once the drive is charged for the jump (spec §3); while it charges the ship is still held to the controlled speed */||!C.cruising(unit)/* 2026-12-22 #184: without the holding force */||unit.out||unit.dead||!(dt>0))return acc;
- const lim=Math.min(C.controlledSpeedPlan(trialScene(),trial.P,trial.V,motion.acc0,dt),C.normalTopSpeed(unit)||Infinity/* 2026-12-22 #184: its MGLT is its top speed in normal travel */),v=tv.len(trial.V);trial.controlSpeed=lim;if(!(v>0))return acc;const dir=tv.scale(trial.V,1/v);
+ trial.controlSpeed=null;const was=trial.controlBrake;trial.controlBrake=false;if(!unit/* 2026-12-16 J12-c-0 第4弾 (regression review): a flown craft stowed is held to the controlled speed as a ship */||trial.rts&&unit.hyperBurst||trial.jump&&(trial.jump.phase!=='spool'||C.hyperCharged(unit)>=1)/* 2026-12-09 #97 B: the control is lifted once the drive is charged for the jump (spec §3); while it charges the ship is still held to the controlled speed */||!C.cruising(unit)/* 2026-12-22 #184: without the holding force */||unit.out||unit.dead||!(dt>0))return acc;
+ const lim=Math.min(trial.rts?Infinity/* the fleet game's pilot view is left out of the traffic control (2026-12-09) */:C.controlledSpeedPlan(trialScene(),trial.P,trial.V,motion.acc0,dt),trialTopSpeed(unit)/* 2026-12-22 #184: its MGLT is its top speed in normal travel; 2026-12-23 on the strategic map too, where a ship flown by hand had none and passed the ships under orders 75 times over in a minute */),v=tv.len(trial.V);if(!Number.isFinite(lim))return acc;trial.controlSpeed=lim;if(!(v>0))return acc;const dir=tv.scale(trial.V,1/v);
  if(v>lim*(was?1:1.001)){trial.controlBrake=true;return tv.scale(dir,-Math.min(Math.max(0,motion.acc),(v-lim)/dt));}
  const along=tv.dot(acc,dir),room=Math.max(0,(lim-v)/dt);return along>room?tv.add(acc,dir,-(along-room)):acc;
 }
@@ -10046,7 +10054,7 @@ function escortsStep(dt){
  const up0=tv.norm(trial.P),preparing=j&&!trialJumpCommitted();
  for(const e of es){
   if(preparing){e.gone=false;e.stretch=1;e.burstV0=null;}
-  const want=tv.add(trial.P,trialApply(trial.R,e.slot)),err=tv.sub(want,e.pos),d=tv.len(err),vmax=C.cruising(trialSystemsUnit())/* 2026-12-22 #184 */?C.normalTopSpeed(e)||Infinity/* cruising with the flagship: its MGLT in normal travel */:Number.isFinite(e.p.maxSpeed)&&e.p.maxSpeed>0?e.p.maxSpeed:Infinity;
+  const want=tv.add(trial.P,trialApply(trial.R,e.slot)),err=tv.sub(want,e.pos),d=tv.len(err),vmax=C.cruising(trialSystemsUnit())/* 2026-12-22 #184 */?j&&!(trial.controlSpeed>0)?Infinity/* 2026-12-23 the flagship runs up to its jump with the control lifted (trialControlAccel): the escorts run with it */:C.normalTopSpeed(e)||Infinity/* cruising with the flagship: its MGLT in normal travel */:Number.isFinite(e.p.maxSpeed)&&e.p.maxSpeed>0?e.p.maxSpeed:Infinity;
   // v27 While the drives charge the escorts keep station (no gathering way: the hyperdrive makes the burst).
   let goal=tv.add(trial.V,err,Math.min(.35,1/(1+d/4000)));const gl=tv.len(goal);if(gl>vmax)goal=tv.scale(goal,vmax/gl);
   // Clear of the flagship and of each other.
@@ -14828,7 +14836,9 @@ const crewCls = f => f < .35 ? ' bad' : f < .7 ? ' mid' : '';
 function voyCrewHTML(u) { const f = crewShare(u); return f == null ? '' : `<span class="vcrew${crewCls(f)}" title="乗員 ${num(Math.round(u.crew || 0))} / ${num(Math.round(u.p.crewMax ?? u.p.crewNeed))} 名">乗員 ${crewPct(f)}%</span>`; }
 function voyStateName(prefix,name,html=false){return prefix+(html?`<span translate="no" data-unit-state-name>${esc(name)}</span>`:name);}
 function voyOrderText(o,html=false) { if (o.type === 'course') return `進路 ${Math.round(((o.hdg * 180 / Math.PI) % 360 + 360) % 360)}°`; return o.type === 'attack' ? voyStateName('攻撃：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'escort' ? voyStateName('護衛：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'dock' ? voyStateName('入渠：',voy.w.units.get(o.target)?.name || '—',html) : VOY_ORDER[o.type] || ''; }
-function voyGroupOrderText(g,html=false) { const w = voy.w, o = g.order; if (o.type === 'auto') { const t = g.auto?.target && w.units.get(g.auto.target); return t?voyStateName('自動交戦：',t.name,html):'自動交戦'; } return voyOrderText(o,html); }
+// why a group told to attack, or left to itself, stands (Core groupOrder's ready)
+const VOY_READY = {shield: '（シールドを張ってから接近）', look: '（到着後の索敵中）'};
+function voyGroupOrderText(g,html=false) { const w = voy.w, o = g.order, wait = VOY_READY[g.sys != null && !g.transit ? R.groupOrder(w, g).ready : ''] || ''; if (o.type === 'auto') { const t = g.auto?.target && w.units.get(g.auto.target); return (t?voyStateName('自動交戦：',t.name,html):'自動交戦') + wait; } return voyOrderText(o,html) + wait; }
 function voyUnitState(u,html=false) {
  const w = voy.w, cap = u.captured ? '拿捕艦 · ' : '';
  if (u.dead) return '撃沈';

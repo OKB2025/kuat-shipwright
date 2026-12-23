@@ -5569,6 +5569,8 @@ root.KS_EN={
   "（拿捕 {0}%）": "(Boarding {0}%)",
   "（牽引中）": "(Towing)",
   "（操艦中）": "(Player Piloting)",
+  "（シールドを張ってから接近）": "(Raising Shields Before Closing In)",
+  "（到着後の索敵中）": "(Searching After Arrival)",
   "1目盛 {0} km": "{0} km per division",
   "低軌道の上端 {0} km": "Top of low orbit, {0} km",
   "中軌道の上端 {0} km": "Top of middle orbit, {0} km",
@@ -5844,6 +5846,10 @@ root.KS_EN={
   "自動（ドクトリン）：シールドの落ちた{0}を攻撃": "Auto (Doctrine): Attack Unshielded {0}",
   "自動（ドクトリン）：敵のシールドが落ちるまで母艦を直掩": "Auto (Doctrine): Fly Combat Air Patrol over the Carrier until Enemy Shields Fall",
   "攻撃：{0}（{1}方向から）": "Attack: {0} (From {1})",
+  "攻撃：{0}（シールドを張ってから接近）": "Attack: {0} (Raising Shields Before Closing In)",
+  "自動交戦：{0}（シールドを張ってから接近）": "Auto Engagement: {0} (Raising Shields Before Closing In)",
+  "自動交戦（シールドを張ってから接近）": "Auto Engagement (Raising Shields Before Closing In)",
+  "自動交戦（到着後の索敵中）": "Auto Engagement (Searching After Arrival)",
   "艦隊戦を終える": "End Fleet Battle",
   "艦隊戦を終えますか？": "End the fleet battle?",
   "戦況は保存されません。": "Battle progress will not be saved.",
@@ -6763,7 +6769,7 @@ root.KS_EN={
   "衝突（相対速度 {0} m/s）": "Collision (relative speed {0} m/s)",
   "船体破断": "Hull Breakup",
   "戦況　敵 {0}/{1} 隻 · 撃沈 {2} · 戦闘不能 {3} · 射撃 {4} 発 / 命中 {5}{6}": "Battle Log: Enemy Ships {0}/{1} · Destroyed {2} · Disabled {3} · Shots {4} / Hits {5}{6}",
-  "公試記録　最高速力 {0} m/s · 0→全速 {1} · 全舵旋回径 {2} · 射撃 {3} 発{4} / 命中 {5} / 撃破 {6}{7}{8}": "Trial Log: Top Speed {0} m/s · 0 to Full Speed {1} · Hard-Over Turning Diameter {2} · Shots {3}{4} / Hits {5} / Destroyed {6}{7}{8}",
+  "公試記録　最高速力 {0} · 0→全速 {1} · 全舵旋回径 {2} · 射撃 {3} 発{4} / 命中 {5} / 撃破 {6}{7}{8}": "Trial Log: Top Speed {0} · 0 to Full Speed {1} · Hard-Over Turning Diameter {2} · Shots {3}{4} / Hits {5} / Destroyed {6}{7}{8}",
   "· 点防御 撃墜 {0}": "· Point Defense Kills {0}",
   "· 超兵器 {0} 射{1}{2}": "· Superweapon Shots {0}{1}{2}",
   "/ 撃破 {0}": "/ Destroyed {0}",
@@ -11269,7 +11275,7 @@ Object.assign(root.KS_EN.terms,{
  "スロットル": "Throttle",
  "出力を上げる": "Increase Engine Output",
  "出力を下げる": "Decrease Engine Output",
- "上部の「公試」でコルサント低軌道を操艦する。左下の▲▼でスロットル（後進25%〜出力100%）、◀▶で取舵・面舵（命令は保持）。右のスティックでピッチとロール（離すと中立）、右下の「射撃」で砲撃、その左の「ミサイル」で全発射管から8発ずつ斉射（20秒で再装填）。砲塔は視点の中心（照準）へ旋回し、大きな砲塔ほど遅い。射線が船体・構造物・他の砲塔に掛かる砲は撃てない。標的に照準を重ねるとロックし、ターボレーザーとイオン砲は見越し位置（◇）へ撃ち、ミサイルは追尾する。砲は充電装置に蓄えた「兵装エネルギー」で撃ち、1斉射ごとに減る。反応炉がシールド維持・推進の残りで再充電するので、推進出力を下げるほど兵装へ回せる電力が増える。最高速度は推力と抵抗の釣り合いで決まる。速度維持にも推進電力が要る。噴射は実際の推進出力に従う。右上の「⚡」で出力配分（推進優先・巡航・均衡・兵装優先・防御優先・全力）を選ぶ。推進優先では冷却・艦内維持分を残して機関へ給電する。兵装優先は推進を削って充電に回し、炉を上げるほど「炉心」負荷が高まる。キーボードは W/S スロットル、A/D 舵、R/F・Q/E を押している間ピッチ・ロール、Space 射撃、M ミサイル、P 出力配分、Z 水平復帰、X 舵中央、V 視点": "Start a Trial using Flight Trial in the top bar to pilot in low Coruscant orbit. ▲▼ controls engine output from 25% reverse to full output; ◀▶ controls the rudder, retaining its order. The right stick controls pitch and roll, returning to neutral when released. Fire uses the guns; Missiles fires eight rounds per launcher and reloads in 20 seconds. Turrets track the center reticle, with larger turrets turning more slowly. Hulls, structures, and other turrets block shots. Aim at a target to lock it: turbolasers and ion guns lead toward ◇ while missiles home. Salvos consume stored weapon energy. Reactors recharge it after supplying shields and propulsion, so lowering engine output leaves more charging power. Maximum speed comes from the balance of thrust and resistance. Maintaining speed also requires propulsion power. Exhaust follows actual supplied engine output. Use ⚡ to allocate power: propulsion priority, cruise, balanced, weapons, shields, or overload. Propulsion priority reserves necessary cooling and onboard services before supplying the engines. More reactor output increases core load. Keys: W/S throttle, A/D rudder, R/F pitch, Q/E roll, Space guns, M missiles, P power, Z level, X center rudder, V camera."
+ "上部の「公試」でコルサント低軌道を操艦する。左下の▲▼でスロットル（後進25%〜出力100%）、◀▶で取舵・面舵（命令は保持）。右のスティックでピッチとロール（離すと中立）、右下の「射撃」で砲撃、その左の「ミサイル」で全発射管から8発ずつ斉射（20秒で再装填）。砲塔は視点の中心（照準）へ旋回し、大きな砲塔ほど遅い。射線が船体・構造物・他の砲塔に掛かる砲は撃てない。標的に照準を重ねるとロックし、ターボレーザーとイオン砲は見越し位置（◇）へ撃ち、ミサイルは追尾する。砲は充電装置に蓄えた「兵装エネルギー」で撃ち、1斉射ごとに減る。反応炉がシールド維持・推進の残りで再充電するので、推進出力を下げるほど兵装へ回せる電力が増える。最高速度は、通常航行では設計の MGLT 値（1 MGLT は光速の100万分の1、約300 m/s）、停止力が入っている間は 1 MGLT につき 20 m/s。僚艦がいる時の通常航行は、いちばん遅い僚艦が付いてこられる速さまで。ターボレーザーとイオン砲は停止力が入っている間だけ撃てる（レーザー砲と点防御はいつでも撃てる）。停止力は、敵がいる間と、ターボレーザーかイオン砲の引き金を引いた時に入り、撃ち終えて30秒で切れる。「停止力」のボタンで入れたままにもできる。噴射は実際の推進出力に従う。右上の「⚡」で出力配分（推進優先・巡航・均衡・兵装優先・防御優先・全力）を選ぶ。推進優先では冷却・艦内維持分を残して機関へ給電する。兵装優先は推進を削って充電に回し、炉を上げるほど「炉心」負荷が高まる。キーボードは W/S スロットル、A/D 舵、R/F・Q/E を押している間ピッチ・ロール、Space 射撃、M ミサイル、P 出力配分、Z 水平復帰、X 舵中央、V 視点": "Start a Trial using Flight Trial in the top bar to pilot in low Coruscant orbit. ▲▼ controls engine output from 25% reverse to full output; ◀▶ controls the rudder, retaining its order. The right stick controls pitch and roll, returning to neutral when released. Fire uses the guns; Missiles fires eight rounds per launcher and reloads in 20 seconds. Turrets track the center reticle, with larger turrets turning more slowly. Hulls, structures, and other turrets block shots. Aim at a target to lock it: turbolasers and ion guns lead toward ◇ while missiles home. Salvos consume stored weapon energy. Reactors recharge it after supplying shields and propulsion, so lowering engine output leaves more charging power. Top speed in normal travel is the design's MGLT rating (1 MGLT is a millionth of the speed of light, about 300 m/s); while the holding force is on it is 20 m/s per MGLT. With escorts, normal travel goes no faster than the slowest of them can keep up with. Turbolasers and ion cannons fire only while the holding force is on (laser cannons and point defense always can). It is on while an enemy is about, and comes on when you pull the trigger of a turbolaser or an ion cannon, going off 30 seconds after the last shot. The Holding Force button keeps it on. Exhaust follows actual supplied engine output. Use ⚡ to allocate power: propulsion priority, cruise, balanced, weapons, shields, or overload. Propulsion priority reserves necessary cooling and onboard services before supplying the engines. More reactor output increases core load. Keys: W/S throttle, A/D rudder, R/F pitch, Q/E roll, Space guns, M missiles, P power, Z level, X center rudder, V camera."
 });
 Object.assign(root.KS_EN.messages,{
  "熱停止中：冷却・復旧を待っています": "Thermal shutdown: waiting for cooling and restoration",
@@ -11343,6 +11349,7 @@ Object.assign(root.KS_EN.messages,{
  "今：入 {0} 隻／減速中 {1} 隻／切 {2} 隻": "Now: on {0} / braking {1} / off {2}",
  "ターボレーザーとイオン砲の射撃の反動を抑える力です。戦闘に入ると働き、巨大な抵抗で艦を大きく減速させます（1 MGLT あたり 20 m/s）。通常航行と跳躍の間は切れ、艦は MGLT の値（1 MGLT＝光速の 100 万分の 1）まで出せますが、そのあいだターボレーザーとイオン砲は撃てません。": "The force that takes up the recoil of the turbolasers and ion cannons. It comes on when a fight begins, and its great resistance slows the ship down sharply (20 m/s per MGLT). It is off in normal travel and through a jump: the ship may then go as fast as its MGLT figure (1 MGLT = a millionth of the speed of light), but turbolasers and ion cannons cannot fire.",
  "巡航速度（通常航行の最高速度）": "Cruise Speed (top speed in normal travel)",
+ "巡航速度（僚艦が付いてこられる速度）": "Cruise Speed (what the escorts can keep up with)",
  "{0}（{1} MGLT）": "{0} ({1} MGLT)",
  "最大速力（通常航行）": "Maximum Speed (normal travel)",
  "最大速力（戦闘時）": "Maximum Speed (in battle)",

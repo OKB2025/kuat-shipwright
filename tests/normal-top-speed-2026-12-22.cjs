@@ -35,10 +35,23 @@ test('out of hyperspace a ship comes at its MGLT at most, not at the controlled 
 });
 test('the trial: the flown ship is held to its MGLT in normal travel, and the row and the notice say so',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cut=(from,to)=>{const a=app.indexOf(from),b=app.indexOf(to,a);assert.ok(a>0&&b>a,from);return app.slice(a,b);},tv=/const tv=\{[^\n]*\};/.exec(app)[0];
- const u=unit(true),cx=vm.createContext({C,trial:{P:[0,0,0],V:[0,0,0],escorts:[]},trialScene:()=>null,escortSystemsUnit:()=>null,cruiseSpeedText:v=>(v/1000).toFixed(1)+' km/s'});vm.runInContext(tv+cut('function trialControlAccel(','const TRIAL_EDGE_WARN=')+cut('function trialCruiseHTML(','function trialReset(')+';globalThis.go=trialControlAccel;globalThis.row=trialCruiseHTML;',cx);
+ const u=unit(true),cx=vm.createContext({C,R:{TF:{margin:.9}},trial:{P:[0,0,0],V:[0,0,0],escorts:[]},trialScene:()=>null,escortSystemsUnit:e=>e?.unit||null,cruiseSpeedText:v=>(v/1000).toFixed(1)+' km/s'});vm.runInContext(tv+cut('function trialTopSpeed(','const TRIAL_EDGE_WARN=')+cut('function trialCruiseHTML(','function trialReset(')+';globalThis.go=trialControlAccel;globalThis.row=trialCruiseHTML;',cx);
  const top=C.normalTopSpeed(u),m={acc:14000,acc0:14000};cx.trial.V=[top*2,0,0];assert.equal(cx.go(u,[14000,0,0],m,.05)[0],-14000,'over it: braked');assert.equal(cx.trial.controlSpeed,top);
  cx.trial.V=[top,0,0];cx.go(u,[14000,0,0],m,.05);const h=cx.row(u);assert.match(h,/巡航速度（通常航行の最高速度）/);assert.ok(h.includes((top/1000).toFixed(1)+' km/s'),h);
+ // 2026-12-23: with escorts, no faster than the slowest of them can keep up with (as a task force of the fleet game goes); one out of action does not hold it
+ const mate=k=>{const x=C.fleetUnit('a','a',u.p,0);x.p={...x.p,maxSpeed:u.p.maxSpeed*k};return x;},slow=mate(.8),quick=mate(2);cx.trial.escorts=[{unit:quick},{unit:slow}];
+ cx.trial.V=[top,0,0];assert.equal(cx.go(u,[14000,0,0],m,.05)[0],-Math.min(14000,(top-top*.8*.9)/.05),'braked to what the slower escort keeps up with');near(cx.trial.controlSpeed,top*.8*.9,1e-9);const g=cx.row(u);assert.match(g,/巡航速度（僚艦が付いてこられる速度）/);assert.ok(g.includes((top*.72/1000).toFixed(1)+' km/s'),g);
+ slow.out='電源喪失';cx.go(u,[14000,0,0],m,.05);assert.equal(cx.trial.controlSpeed,top,'a faster escort changes nothing, and one adrift is left');cx.trial.escorts=[];
+ // on the strategic map (trial.rts) a ship flown by hand is held to it as well
+ cx.trial.rts={};cx.trial.V=[top*2,0,0];assert.equal(cx.go(u,[14000,0,0],m,.05)[0],-14000,'the map: braked');assert.equal(cx.trial.controlSpeed,top);cx.trial.rts=null;
  delete u.cruising;assert.deepEqual([...cx.go(u,[14000,0,0],m,.05)],[14000,0,0],'in battle the force itself holds it');
+});
+test('the trial shows the speeds of normal travel in km/s, as the design screen does; the help tells the rule',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cx=vm.createContext({num:x=>String(x)});vm.runInContext(/const trialSpeedText=[^\n]*/.exec(app)[0]+';globalThis.f=trialSpeedText;',cx);
+ assert.deepEqual([850,9999,18012,-18012,86700,2.4e6].map(v=>cx.f(v)),['850 m/s','9999 m/s','18.0 km/s','-18.0 km/s','86.7 km/s','2400 km/s']);assert.match(app,/set\('speed',trialSpeedText\(v\)\)/);
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8'),rule='最高速度は、通常航行では設計の MGLT 値（1 MGLT は光速の100万分の1、約300 m/s）、停止力が入っている間は 1 MGLT につき 20 m/s。';
+ for(const s of [html,en]){assert.ok(s.includes(rule));assert.ok(!s.includes('最高速度は推力と抵抗の釣り合いで決まる'));}
+ const help=/<dt>公試<\/dt><dd>([^<]*)<\/dd>/.exec(html)[1];assert.ok(en.includes(JSON.stringify(help)),'the English text of the whole paragraph');
 });
 test('the trial: the trigger holds the force on for the stand-down time; the timer of the screen captures is another clock',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),line=/^function trialShooting\(\)[^\n]*$/m.exec(app)[0],tick=app.slice(app.indexOf('function shotTick('),app.indexOf('\n}',app.indexOf('function shotTick(')));assert.doesNotMatch(line,/trial\.shotAt/);assert.match(tick,/trial\.shotAt/);assert.doesNotMatch(tick,/recoilAt/);

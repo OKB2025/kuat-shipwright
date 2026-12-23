@@ -15364,7 +15364,7 @@ const GUN_BOLT_MPS=4500,GUN_TRACK_S=10;
 // A ship not observed for more than a step (out of battle on the strategic map, another system) starts a new track.
 function observeMotion(units,dt,now){if(!(dt>0))return;for(const u of units){if(!Array.isArray(u.pos)||!Array.isArray(u.velocity))continue;const k=u._track||(u._track=[]);if(u.warp||u.docked||Number.isFinite(now)&&Number.isFinite(u._trackAt)&&Math.abs(now-u._trackAt)>dt*1.5+1e-9)k.length=0;if(Number.isFinite(now))u._trackAt=now;const T=u._trackT=(u._trackT||0)+dt;k.push({t:T,pos:u.pos.slice(),vel:u.velocity.slice()});while(k.length>2&&k[1].t<T-GUN_TRACK_S)k.shift();}}
 // Where the target is now relative to where a shot fired a time of flight ago was aimed.
-function gunAimOffset(t,d,boltMps=GUN_BOLT_MPS/* 2026-12-17 R24: a gun's own bolt speed */){const k=t?._track;if(!k?.length||!(d>0))return null;const T=t._trackT,want=T-d/(boltMps>0?boltMps:GUN_BOLT_MPS);let s=k[0];for(let i=k.length-1;i>=0;i--)if(k[i].t<=want+1e-9){s=k[i];break;}const e=T-s.t;if(!(e>0))return null;return sub(t.pos,add(s.pos,mul(s.vel,e)));}
+function gunAimOffset(t,d,boltMps=GUN_BOLT_MPS/* 2026-12-17 R24: a gun's own bolt speed */){const k=t?._track;if(!k?.length||!(d>0))return null;const T=t._trackT,want=T-d/(boltMps>0?boltMps:GUN_BOLT_MPS);let s=k[0];for(let i=k.length-1;i>=0;i--)if(k[i].t<=want+1e-9){s=k[i];break;}const e=T-s.t;if(!(e>0))return null;const z=k[k.length-1]/* 2026-12-23: where it was at the time it was tracked (the start of the step), against where its last look said it would be then. It was judged by its place after the step's own move, and a target flying straight on was taken to have dodged by v x .25 s: 390 m for a craft at 1,550 m/s, 300 m for a ship at 1,200 */;return sub(z.t>=T-1e-9?z.pos:t.pos,add(s.pos,mul(s.vel,e)));}
 // 2026-12-07 (user「点防御は自己完結したCIWS」; asked whether its interception should keep the ship's aim: 「艦の照準から切り離す」): a
 // point-defence mount aims itself. It hits the craft and rounds it intercepts at the standard accuracy (GUN_ACCURACY.reference.acc, its own
 // fire control working, the aim settled), not the ship's accuracy (sensors, bridges, the targeting share fireK), the state of the ship's
@@ -15372,7 +15372,7 @@ function gunAimOffset(t,d,boltMps=GUN_BOLT_MPS/* 2026-12-17 R24: a gun's own bol
 // share of its mounts facing the target are applied by the callers as before; a craft's own motion (gunAimOffset, its _track) still counts
 // (the rounds are passed as bare {pos,velocity,p} and never carried one, before or after).
 const POINT_DEFENSE_AIM=Object.freeze({p:Object.freeze({acc:GUN_ACCURACY.reference.acc,fireControl:true}),aim:1,spreadM:3000/* 2026-12-18 #152 user「航空機の速度がだいぶ上がってるので更に点防御の射程を伸ばして」→「20 km」: the reach grew, the aim did not — the spread stays what it was over the 3 km reach (gunDispersion scales by the range it is given), so a round at a given distance is hit as before and farther ones more seldom. ★ ours */});
-function pointDefenseHitChance(x,t,d,range){return gunHitChance({pos:x?.pos||[0,0,0],p:POINT_DEFENSE_AIM.p,aim:POINT_DEFENSE_AIM.aim},t,d,range,1,POINT_DEFENSE_AIM.spreadM,GUN_RULES.r24.tlMps*battleSpaceScale()*GUN_BATTLE_RANGE_SHRINK/* 2026-12-21 #169 (review): at the battle's own scale (r24GunBolt), as the bolts of the trial fly */);}/* 2026-12-18 #152 (user「航空機の速度がだいぶ上がってるので更に点防御の射程を伸ばして」→「20 km」; physics review): the bolt's time of flight at the R24 sheet's slowest point-defence bolt (180 km/s; every R24 PD gun is faster), not GUN_BOLT_MPS (4.5 km/s): over 20 km that took 4.4 s of a craft's dodging as unforeseen motion, where the trial's bolts take about 0.07 s. ★ ours: the slowest R24 figure, as the fleet profile's modules carry no bolt speed */
+function pointDefenseHitChance(x,t,d,range){return gunHitChance({pos:x?.pos||[0,0,0],p:POINT_DEFENSE_AIM.p,aim:POINT_DEFENSE_AIM.aim},t,d,range,1,POINT_DEFENSE_AIM.spreadM,GUN_RULES.r24.tlMps*battleSpaceScale()*GUN_BATTLE_RANGE_SHRINK*(craftUnit(t)?Math.sqrt(FLEET_RULES.accelScale/DOGFIGHT_ACCEL_SCALE):1)/* 2026-12-23: how far a craft can leave the aim point while the bolt flies is a t^2 / 2. The battle's accelerations were raised five times for the ships' stopping (2026-12-22 #184, user「5倍速く」); against craft the bolt is reckoned faster by the root of the same five, so that their dodging is worth what it was (point defence's share of hits had fallen to a third) *//* 2026-12-21 #169 (review): at the battle's own scale (r24GunBolt), as the bolts of the trial fly */);}/* 2026-12-18 #152 (user「航空機の速度がだいぶ上がってるので更に点防御の射程を伸ばして」→「20 km」; physics review): the bolt's time of flight at the R24 sheet's slowest point-defence bolt (180 km/s; every R24 PD gun is faster), not GUN_BOLT_MPS (4.5 km/s): over 20 km that took 4.4 s of a craft's dodging as unforeseen motion, where the trial's bolts take about 0.07 s. ★ ours: the slowest R24 figure, as the fleet profile's modules carry no bolt speed */
 // 2026-12-18 #152 (user「航空機の速度がだいぶ上がってるので更に点防御の射程を伸ばして」→「20 km」; physics review): a mount's output for the step is shared over what it engages in proportion to the chance of hitting each (pdHitShares), not
 // evenly. With an even share, a round at 1.5 km and nine at 15 km (each about a hundredth as likely to be hit) took a tenth each:
 // the near one got a tenth of what it had when the reach was 3 km, and the rest was fired where it hardly lands. ★ ours: the share
@@ -18250,6 +18250,13 @@ const crashText=u=>`${u.name}：惑星に墜落（${Math.round(u.crash.speed)} m
 function hullCarve(u,dy){if(!dy||!u.velocity)return;const c=Math.cos(dy),s=Math.sin(dy),x=u.velocity[0],z=u.velocity[2];u.velocity[0]=x*c-z*s;u.velocity[2]=x*s+z*c;}
 // Ships keep clear of one another: one closing on another eases off and
 // passes above or below it. Returns the change to the wanted velocity.
+// 2026-12-23 A craft's way to its station often leads through the hull of the ship it keeps with (the station lies on the threat's side). Where the straight way does, the place to make for
+// first is over that hull (under it for a craft below it), outside the band hullAvoid clears: where the way comes to the hull, and once above it where it leaves it. Null where the way is clear.
+function hullDetour(u,G,dest){
+ const h=hullHalf(G.p),hu=hullHalf(u.p),m=Math.hypot(hu[0],hu[2])+60,B=[h[0]+m,(h[1]+hu[1])*2.2,h[2]+m],p=hullLocal(G,u.pos),q=hullLocal(G,dest);let a=0,z=1;
+ for(let i=0;i<3;i++){const d=q[i]-p[i];if(Math.abs(d)<1e-9){if(Math.abs(p[i])>=B[i])return null;continue;}const s=(-B[i]-p[i])/d,e=(B[i]-p[i])/d;a=Math.max(a,Math.min(s,e));z=Math.min(z,Math.max(s,e));}
+ if(!(a<z))return null;const k=Math.abs(p[1])>=B[1]?z:a;return add(G.pos,bodyToWorld(G,[p[0]+(q[0]-p[0])*k,(p[1]<0?-1:1)*B[1]*1.15,p[2]+(q[2]-p[2])*k]));
+}
 function hullAvoid(u,list,want,skip=null){
  const h=hullHalf(u.p),r0=Math.hypot(h[0],h[2]),f=[Math.cos(u.yaw||0),Math.sin(u.yaw||0)];let up=0,slow=0;
  // v24 list may be a grid (hullGrid with k ≥ 1.12): only the ships sharing a cell are looked at
@@ -19666,14 +19673,14 @@ function fleetAirStep(b,dt,opts={}){
    if(T&&eff(T)&&!eff(byId.get(w.tgt))){w.tgt=T.id;w.phase='approach';w.dive=null;const base=Math.atan2(y.pos[2]-T.pos[2],y.pos[0]-T.pos[0]);w.routeA=base+(FLEET_AIR.axes>1?(w.routeN-(FLEET_AIR.axes-1)/2)*FLEET_AIR.spread/(FLEET_AIR.axes-1):0);}
    const Ty=byId.get(w.tgt);
    if(!w.stores.length||!Ty||!eff(Ty)){if(!w.stores.length||!pool.length){y.order=up(home)?{...y.order,type:'escort',target:home.id,fire:false,dash:false}:{...y.order,type:'hold',fire:false,dash:false};}continue;}
-   if(C0&&!C0.go){y.order={...y.order,type:'move',point:add(Ty.pos,mul(norm(sub(y.pos,Ty.pos)),FLEET_AIR.hold)),fire:false,dash:false};continue;}
+   if(C0&&!C0.go){y.order={...y.order,type:'move',point:add(Ty.pos,mul(norm(sub(y.pos,Ty.pos)),FLEET_AIR.hold)),fire:false,dash:false,through:false};continue;}
    const slant=dist(y,Ty),bombs=w.stores.filter(q=>q.kind==='bomb');
-   if(dive&&bombs.length&&!w.dive?.done){const flat=sub(y.pos,Ty.pos);flat[1]=0;const push=add(Ty.pos,add(mul(norm(flat),FLEET_AIR.diveBack),[0,FLEET_AIR.diveAlt,0]));
-    if(!w.dive&&(len(sub(push,y.pos))<1500||(y.pos[1]-Ty.pos[1]>FLEET_AIR.diveAlt*.8&&len(flat)<FLEET_AIR.diveBack*1.5))){w.dive={t};air.log.dives[team]++;}
+   if(dive&&bombs.length&&!w.dive?.done){const flat=sub(y.pos,Ty.pos);flat[1]=0;const back=Math.max(FLEET_AIR.diveBack,len(y.velocity||[0,0,0])/Math.max(1e-6,y.p.turnRate||0))/* 2026-12-23: no nearer than the circle it turns in at its speed, twice as high as it is far. At the speeds since 2026-12-22 a TIE/sa turned over in 8.5 km, dived past the target and let go flying away from it */,alt=FLEET_AIR.diveAlt*back/FLEET_AIR.diveBack,push=add(Ty.pos,add(mul(norm(flat),back),[0,alt,0]));
+    if(!w.dive&&(len(sub(push,y.pos))<1500||(y.pos[1]-Ty.pos[1]>alt*.8&&len(flat)<back*1.5))){w.dive={t};air.log.dives[team]++;}
     if(w.dive&&slant<1200)w.dive.done=t;
     else{const sp=Math.max(200,len(y.velocity)),lead=add(Ty.pos,mul(Ty.velocity||[0,0,0],slant/sp));y.order=w.dive?{...y.order,type:'move',point:add(lead,mul(norm(sub(lead,y.pos)),15000)),fire:false,dash:true}:{...y.order,type:'move',point:add(push,mul(norm(sub(push,y.pos)),6000)),fire:false,dash:true};
      if(w.dive&&slant<=FLEET_AIR.bombRel&&y.pos[1]>Ty.pos[1]+300){fleetAirRelease(b,y,Ty,'bomb',bombs.length,bombs[0],w.aimAt,{ballistic:true,vel:(y.velocity||[0,0,0]).slice()/* let go as the craft flies: no re-aim (physics review 2026-11-19) */,range:slant*2+2000,life:slant/sp*2+5});w.stores=w.stores.filter(q=>q.kind!=='bomb');}}}
-   else{const W=add(Ty.pos,mul([Math.cos(w.routeA||0),0,Math.sin(w.routeA||0)],FLEET_AIR.runIn));W[1]=y.pos[1];if(w.phase!=='run'&&(len(sub(W,y.pos))<2500||slant<FLEET_AIR.runIn*.8))w.phase='run';y.order=w.phase==='run'?{...y.order,type:'attack',target:Ty.id,fire:false,dash:false}:{...y.order,type:'move',point:W,fire:false,dash:false};}
+   else{const W=add(Ty.pos,mul([Math.cos(w.routeA||0),0,Math.sin(w.routeA||0)],FLEET_AIR.runIn));W[1]=y.pos[1];if(w.phase!=='run'&&(len(sub(W,y.pos))<2500||slant<FLEET_AIR.runIn*.8))w.phase='run';y.order=w.phase==='run'?{...y.order,type:'attack',target:Ty.id,fire:false,dash:false}:{...y.order,type:'move',point:W,fire:false,dash:false,through:true/* 2026-12-23 */};}
    // release each kind at its distance, bow on (bombs over the hull when not dived)
    const d=slant-Ty.p.len/2,brg=Math.atan2(Ty.pos[2]-y.pos[2],Ty.pos[0]-y.pos[0]),off=Math.abs(Math.atan2(Math.sin(brg-(y.yaw||0)),Math.cos(brg-(y.yaw||0))));
    for(const k of [...new Set(w.stores.map(r=>r.kind))]){const r=w.stores.find(q=>q.kind===k);if(d>r.release||(k!=='bomb'&&off>.35))continue;fleetAirRelease(b,y,Ty,k,w.stores.filter(q=>q.kind===k).length,r,w.aimAt);w.stores=w.stores.filter(q=>q.kind!==k);}}
@@ -19709,7 +19716,7 @@ function fleetAirStep(b,dt,opts={}){
      if(gap<R&&(!worst||s<worst.s)){worst={s,foot,off,gap,R,ln};break;}}}
    if(!worst)continue;const out=[0,u.pos[1]-worst.foot[1]<-worst.R*.5?-1:1,0]/* over the lane (under it for a craft already well below): a way round to the side would only hold the craft on the near side of a lane it has to cross */,W=add(worst.foot,mul(out,worst.R*2));
    u.order={...o,type:'move',point:add(W,mul(norm(sub(W,u.pos)),1500)),dash:true/* flown in three dimensions: a craft on a level course climbs too slowly to clear the lane */};w.avoid=t;}}
- for(const l of craft)for(const u of l)if(u.dockCorridor&&up(u)&&u.sortie.outDir)u.order={...u.order,type:'move',point:add(u.pos,mul(u.sortie.outDir,5000)),fire:false,dash:false};
+ for(const l of craft)for(const u of l)if(u.dockCorridor&&up(u)&&u.sortie.outDir)u.order={...u.order,type:'move',point:add(u.pos,mul(u.sortie.outDir,5000)),fire:false,dash:false,through:true};
 }
 // User decision 2026-11-24「ミサイルは熱源および対レーダーの2種類を選べ。熱源の場合は構造物本体、エンジン、武装。レーダーの場合は探知ドーム系と
 // 点防御」 (loaded as rounds: cmsl heat, rmsl anti-radiation; against craft「熱源はエンジン、対レーダーはセンサー」): the part a missile's
@@ -19748,10 +19755,10 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   if(powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0){const motion=integratePropulsionMotion(u,old.velocity,[0,0,0],dt);u.engF=0;u.maneuver=0;u.turnUse=0;u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);continue;}
   const {acc0,acc,turn}=propulsionMotion(u),nominalTurn=(u.p.turnRate||0)*craftTurnSupport(u),turnRate=Math.min(nominalTurn*turn,turnRateAt(acc,len(old.velocity)));/* v30 the turn is bounded by what its engines can do for its mass at its speed */let turnNeed=0,dest=o.type==='move'?o.point:o.type==='attack'&&t?t.pos:null;let want=[0,0,0];const v0=[...old.velocity],turnToward=yaw=>{const err=fleetAngle(yaw-u.yaw);turnNeed=Math.max(turnNeed,Math.abs(err)/Math.max(1e-9,nominalTurn*dt));u.yaw+=clamp(err,-turnRate*dt,turnRate*dt);};
   // v21.1 Escort: keep station on the threat side of the guarded ship; there, keep its pace, bow on the threat.
-  let escHold=false;const G=o.type==='escort'?byId.get(o.target):null;
+  let escHold=false,brakes=false;const G=o.type==='escort'?byId.get(o.target):null;
   if(G&&!G.dead&&G.team===u.team&&G!==old){const foes=before.filter(x=>x.team!==u.team&&!x.dead),th=escortThreat(G,foes),mates=before.filter(x=>x.order?.type==='escort'&&x.order.target===G.id&&!x.dead&&!x.out).sort((a,z)=>String(a.id).localeCompare(String(z.id)));
-   dest=escortStation(old,G,th,Math.max(0,mates.findIndex(x=>x.id===u.id)),Math.max(1,mates.length));const dd=len(sub(dest,old.pos));
-   if(dd<Math.max(600,u.p.len*.6)){escHold=true;want=add(G.velocity||[0,0,0],mul(sub(dest,old.pos),.15));const aimAt=th||add(G.pos,mul([Math.cos(G.yaw),0,Math.sin(G.yaw)],1e4)),hb=Math.atan2(aimAt[2]-old.pos[2],aimAt[0]-old.pos[0]),hy=hb+(Math.abs(fleetAngle(u.yaw-hb-Math.PI/2))<Math.abs(fleetAngle(u.yaw-hb+Math.PI/2))?Math.PI/2:-Math.PI/2);turnToward(hy);dest=null;}}
+   dest=escortStation(old,G,th,Math.max(0,mates.findIndex(x=>x.id===u.id)),Math.max(1,mates.length));const dd=len(sub(dest,old.pos)),round=craftUnit(u)&&!cruising(u)?hullDetour(old,G,dest):null;if(round)dest=round;else
+   if(dd<Math.max(600,u.p.len*.6)){escHold=true;brakes=true;want=add(G.velocity||[0,0,0],mul(sub(dest,old.pos),.15));const aimAt=th||add(G.pos,mul([Math.cos(G.yaw),0,Math.sin(G.yaw)],1e4)),hb=Math.atan2(aimAt[2]-old.pos[2],aimAt[0]-old.pos[0]),hy=hb+(Math.abs(fleetAngle(u.yaw-hb-Math.PI/2))<Math.abs(fleetAngle(u.yaw-hb+Math.PI/2))?Math.PI/2:-Math.PI/2);turnToward(craftVectorTurn(u)&&Math.hypot(want[0],want[2])>CRAFT_PASS.fightMin?Math.atan2(want[2],want[0])/* 2026-12-23 a craft is driven along its bow: beam on to the threat it flew off its station of a ship under way */:hy);dest=null;}}
   // v26 Dock: make for the berth in the host's dock nearest the ship (mid-depth of the trench), and come to rest there.
   if(o.type==='dock'&&t&&!t.dead&&t.team===u.team){const ds=dockState(t,old);if(ds)dest=ds.inside||ds.through||len(sub(ds.local,ds.approach))<dockShipDims(u).len*DOCK.margin+200?ds.berthWorld:ds.approachWorld;}
   // v29 A small craft flying as a ship attacks in passes (user decision 2026-11-16: craft are designed small ships that launch,
@@ -19803,6 +19810,10 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
    const signed=attack?d-stop:d,remaining=ram||flee?Number.MAX_VALUE/* no slowing for the blow, nor for a transport running (not Infinity: with no acceleration figure 0 x Infinity is NaN) */:attack?Math.max(0,Math.abs(signed)-(head!=null?600:2500)):Math.max(0,signed),direction=attack&&signed<0&&head==null?-1:1;let speed=Math.min((craftUnit(u)&&!cruising(u)/* 2026-12-16 J12-c-0 第4弾 (user「小型機の速度が過去の式で制限されてない？」): a craft stows its shield as a ship does */?craftWantSpeed(old,t):ram||flee?u.p.maxSpeed/* no slowing is planned for these: the deployed figure, not "just under c" */:unitSpeedLimit(u))*(head!=null?.4:1),arrivalSpeed(u,acc0,remaining,attack?1:2,dt))*Math.max(flee?0/* a transport coming round to run does not creep toward the enemy meanwhile (as in Rts moveShips) */:.08,Math.cos(err));speed=stowedTurnSpeed(u,speed,Math.max(flee?0:.08,Math.cos(err)),Math.cos(err),ram||flee);
    if(head==null&&!attack&&!ram&&!flee&&!settle)speed=Math.min(speed,approachTurnSpeed(d,err,turnRate));/* 2026-12-21 #169 (review); 2026-12-22 (review): stowed as well */
    if(craftUnit(u)&&head==null&&!attack&&!ram&&!flee&&!cruising(u)&&Math.abs(err)>Math.PI/6)speed=Math.min(speed,Math.max(CRAFT_PASS.fightMin,cornerSpeed(u)));/* 2026-12-23: its bow more than 30 degrees off, as in a fight (dogfightSpeed), it comes about first; speeding up in the turn, the X-wings home from their release ran on into the target's hull */
+   // 2026-12-23 A craft that is to stay at a place, or with a ship, brakes with reverse thrust (user decision 2026-12-16「近づくと自動で減速するのではなく逆噴射で減速して艦に近づき」), and
+   // plans its speed against the ship it makes for (「相対速度を合わせて侵入」). Its thrust was never astern: it ran kilometres past its mark, flew into the ship it was to keep with, and never
+   // came up with one under way. A mark it only flies through (`through`: the bombers' turning point) and a run at full speed (`dash`) are not braked for.
+   if(!attack&&!ram&&!flee&&!o.dash&&!(o.type==='move'&&o.through))brakes=true;if(G&&craftUnit(u)&&!cruising(u)&&d>1)speed=clamp(speed+dot(G.velocity||[0,0,0],norm(delta)),CRAFT_PASS.fightMin,Math.max(CRAFT_PASS.fightMin,u.p.maxSpeed||0));
    if(d>1){want=mul(norm(delta),speed*direction);const hor=Math.hypot(want[0],want[2])*direction;want[0]=Math.cos(u.yaw)*hor;want[2]=Math.sin(u.yaw)*hor;}}
   // v30 Turning costs way (user decision 2026-11-19「慣性エネルギーは旋回により失われる形に」): each radian turned takes TURN_BLEED.energy of
   // the hull's kinetic energy; its engines have to win the speed back.
@@ -19816,7 +19827,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   // (INERTIA_MOVEMENT, by mass) and the thrust, pointed off the way (angle of attack), bends it further. Turning still costs
   // way (TURN_BLEED). The engines give what holds the speed asked for along the nose, never thrust astern.
   const vectored=craftVectorTurn(u)&&u.att;
-  const required=vectored?mul(u.att.f,clamp((len(want)-dot(v0,u.att.f))/Math.max(1e-6,dt),0,accLeft)/* what the turn leaves of the thrust (accLeft), as in the plain model */):propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=vectored?required:mul(required,Math.min(1,accLeft/Math.max(1e-12,need))),motion=integratePropulsionMotion(u,v0,applied,dt);u._accUsed=len(applied)/* the acceleration this step used (m/s², the mover's own scale), for measuring it against what the step's solve made; read by nothing */;if(vectored){u.aoa=Math.acos(clamp(dot(norm(len(v0)>1?v0:u.att.f),u.att.f),-1,1));}u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);
+  const ask=vectored?(len(want)-dot(v0,u.att.f))/Math.max(1e-6,dt):0,required=vectored?mul(u.att.f,clamp(ask,brakes?-accLeft:0,accLeft)/* what the turn leaves of the thrust (accLeft), as in the plain model */):propulsionTargetAcceleration(u,v0,want,dt),need=vectored?(brakes?Math.abs(ask):Math.max(0,ask))/* 2026-12-23 what is asked of the engines, not what they gave: a craft whose engines fell short for one step ordered no more than they were giving, and flew on at a few hundredths of its thrust until its next turn (Hyena 103 m/s after a minute, of 5,491) */:len(required),applied=vectored?required:mul(required,Math.min(1,accLeft/Math.max(1e-12,need))),motion=integratePropulsionMotion(u,v0,applied,dt);u._accUsed=len(applied)/* the acceleration this step used (m/s², the mover's own scale), for measuring it against what the step's solve made; read by nothing */;if(vectored){u.aoa=Math.acos(clamp(dot(norm(len(v0)>1?v0:u.att.f),u.att.f),-1,1));}u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);
   u.maneuver=acc0>0?clamp(Math.max(stowedOrderThrottle(u,need,acc0),turnNeed),0,1):0;u.turnUse=clamp(turnNeed,0,1);
  }
  };
@@ -26916,6 +26927,9 @@ const DESIGN_CRAFT_KEYS=new WeakMap();
 function registerDesignCraft(d) {
  if(!d||typeof d!=='object')return null;let input;try{input=JSON.stringify(d);}catch(e){return null;}const cached=DESIGN_CRAFT_KEYS.get(d);if(cached?.input===input&&CRAFT[cached.key])return cached.key;
  const snapshot=C.cleanDesignCraft(d);if(!snapshot)return null;
+ // 2026-12-23 A squadron of a craft bundled with the game is saved with that craft's record, which names it (ref) and holds no blueprint. After a change of
+ // the figures' version the record cannot be worked out anew and flew without a profile: the squadron hung at the hatch. It is of today's bundled craft.
+ if(snapshot.requiresBlueprint&&Object.hasOwn(exampleCraftKeys,snapshot.ref||'')&&CRAFT[exampleCraftKeys[snapshot.ref]])return exampleCraftKeys[snapshot.ref];
  const dims=Array.isArray(snapshot.dims)&&snapshot.dims.length===3?snapshot.dims:Array.isArray(d.dims)&&d.dims.length===3&&d.dims.every(v=>Number.isFinite(v)&&v>0)?d.dims.slice():[10,8,3];snapshot.dims=dims;
  // Every validated performance and model field identifies a version of a design.
  // Sorting object keys makes saves with different property order share that version.
@@ -27621,7 +27635,7 @@ function deployGroup(w, g, fromSys, slot = null) {
   for (const id of u.squads) { const s = w.squads.get(id); if (s && s.state === 'docked') { s.sys = g.sys; s.pos = [...u.pos]; } } });
  if (emergency && arriveV > 0) for (const u of us) if (u.emergencyStop !== w.time) { u.velocity = [0, 0, 0]; if (lineOf && arriveBack > 0) { u.pos = add(u.pos, scale(lineOf.dir, -arriveBack)); u.arriveRun = Math.max(0, lineOf.edge - (u.pos[0] * lineOf.dir[0] + u.pos[2] * lineOf.dir[2])); for (const id of u.squads) { const s = w.squads.get(id); if (s && s.state === 'docked') s.pos = [...u.pos]; } }/* review 2026-12-09 (third round): at rest it needs no way to run in — back at its stop, as before stage B (the way between was judged clear of convoys above) */ }/* physics review 2026-12-09 (#97 B): one ship stopped in an emergency: the group has no arrival way (no frame set out with it) — the others come out at rest where they are, not running on at the controlled speed past a frame that stands */
  if (emergency) { g.emergencyStop = {t: w.time, by: emergency.id}; event(w, `${g.name}：進路上の船団に当たり、ハイパースペースから緊急停止（蓄熱 ${Math.round(HYPER_SPACE.heat * 100)}%）`, {side: g.side, sys: g.sys}); }
- g.holdPos = null;g.tf = null;if (arriveV > 0 && !emergency) g.arriveVel = arriveDep ? {sys: g.sys, t: w.time, v: [0, 0, 0], ahead: scale(fw, arriveBack)} : {sys: g.sys, t: w.time, v: scale(fw, arriveV)};else delete g.arriveVel;/* #97 B: the formation's frame sets out with the way the ships come out with (tfInit) — from rest, the ships braked to wait for it. With an enemy there the ships are deployed and the resistance stops them: the frame stands where they come to rest (it could not slow as they do) */
+ g.holdPos = null;g.tf = null;if (arriveV > 0 && !emergency) g.arriveVel = arriveDep ? {sys: g.sys, t: w.time, v: [0, 0, 0], ahead: scale(fw, arriveBack)} : {sys: g.sys, t: w.time, v: scale(fw, arriveV), run: arriveBack};else delete g.arriveVel;/* #97 B: the formation's frame sets out with the way the ships come out with (tfInit) — from rest, the ships braked to wait for it. With an enemy there the ships are deployed and the resistance stops them: the frame stands where they come to rest (it could not slow as they do) */
 }
 // Events carry a running number, so readers keep their place while old ones are dropped.
 function event(w, text, o = {}) { w.events.push({n: w.evN = (w.evN || 0) + 1, t: w.time, text, ...o}); if (w.events.length > 400) w.events.splice(0, w.events.length - 400); }
@@ -27921,12 +27935,12 @@ function departGroup(w, g) {
  for (const sd of w.sides) if (sd.id !== g.side && sidePresent(w, sd.id, from)) noteContact(w, sd.id, g, {sys: sp.dest, transit: true, heading: sp.dest, eta: g.transit.t1});
 }
 function arriveGroup(w, g) {
- const tr = g.transit;g.transit = null;g.sys = tr.to;g.arrivedAt = w.time;deployGroup(w, g, tr.path?.[tr.path.length - 2] ?? tr.from);stir(w, g.sys);
+ const tr = g.transit;g.transit = null;g.sys = tr.to;g.arrivedAt = w.time;g.lookUntil = w.time + ARRIVE_LOOK_S;deployGroup(w, g, tr.path?.[tr.path.length - 2] ?? tr.from);stir(w, g.sys);
  if(g.navigation){const plan=routeItinerary(w.sector,g.sys,g.navigation.final);if(plan?.segments.length)g.navigation={...jumpNavigation(plan),stop:g.sys,remaining:plan.stops.slice(),waiting:true};else g.navigation=null;}
  // v21.2 It drops out on its line of approach facing in; left to itself (no order of its own) it then makes for the
  // middle of the system along that line, stopping RULES.inboundStop short of it in its own lane.
  { const guide = w.units.get(g.flag) || g.units.map(id => w.units.get(id)).find(alive);g.inbound = null;
-  if (guide) { const fw = [Math.cos(guide.yaw), 0, Math.sin(guide.yaw)], r = Math.hypot(guide.pos[0], guide.pos[2]), go = Math.max(0, r - RULES.inboundStop);if (go > RULES.inboundDone) g.inbound = {sys: g.sys, point: add(guide.pos, scale(fw, go)), dir: fw}; } }
+  if (guide) { const fw = [Math.cos(guide.yaw), 0, Math.sin(guide.yaw)], r = Math.hypot(guide.pos[0], guide.pos[2]), go = Math.max(0, r - RULES.inboundStop);const av = g.arriveVel, run = av ? av.ahead ? len(av.ahead) : av.run || 0 : 0;if (go > RULES.inboundDone) g.inbound = {sys: g.sys, point: add(guide.pos, scale(fw, go)), dir: fw, stop: add(guide.pos, scale(fw, Math.min(go, run)))/* 2026-12-23 where it was to come to rest (deployGroup): it looks round from there first */}; } }
  // v20.6 The ships come out one after another too: the flagship first, then the rest, largest first
  // (a tower with its charge). Until its turn (warp.t below 0) a ship is not yet there to see or shoot.
  const us = g.units.map(id => w.units.get(id)).filter(alive), towedBy = new Map();
@@ -28225,6 +28239,9 @@ function lockResponse(w, sys, us, g, members) {
 }
 function groupOrder(w, g) {
  if (!g) return {type: 'hold'};const o = g.order.type === 'auto' ? (g.auto || {type: 'hold'}) : g.order;
+ // 2026-12-23 a group closing in on an enemy raises its shields first; one left to itself looks round before it heads in (arrivalLook, groupReadying)
+ if ((g.order.type === 'auto' || g.order.type === 'attack') && (o.type === 'attack' || o.search) && groupReadying(w, g)) return {type: 'hold', ready: 'shield'};
+ if (g.order.type === 'auto' && (o.type === 'hold' || o.search || o.type === 'attack' && w.units.get(o.target)?.sys !== g.sys) && arrivalLook(w, g)) return g.inbound?.sys === g.sys && g.inbound.stop ? {type: 'move', point: g.inbound.stop, dir: g.inbound.dir, ready: 'look'} : {type: 'hold', ready: 'look'};
  // v21.2 A group left to itself that has just come out of hyperspace heads in toward the middle of the system
  // (until it gets there, or finds something to fight there).
  if (g.sidestep && !g.waitJump) g.sidestep = null;/* 2026-12-04 only while the jump waits on it */
@@ -28237,7 +28254,7 @@ function effectiveOrder(u, w) {
  if (u.order.type !== 'group') return perceivedOrder(w,u.side,u.sys,u.order);
  const g = w && w.groups.get(u.group);if (!g) return perceivedOrder(w,u.side,u.sys,u.auto||{type:'hold'});
  // v21.1 The AI's smaller ships guard a flagship far larger than themselves (unless the group is on the move).
- if (RULES.aiEscort && w.sides[u.side]?.ai && g.flag !== u.id) { const F = w.units.get(g.flag), go = groupOrder(w, g); if (F && alive(F) && !F.out && !F.warp && F.sys === u.sys && F.p.len >= C.COMBAT.bigAim * u.p.len && go.type !== 'move') return {type: 'escort', target: F.id}; }
+ if (RULES.aiEscort && w.sides[u.side]?.ai && g.flag !== u.id) { const F = w.units.get(g.flag), go = groupOrder(w, g); if (F && alive(F) && !F.out && !F.warp && F.sys === u.sys && F.p.len >= C.COMBAT.bigAim * u.p.len && go.type !== 'move' && !go.ready) return {type: 'escort', target: F.id}; }
  return groupOrder(w, g);
 }
 // ---------- task forces (AI-001, FORM-001〜005/009/010) ----------
@@ -28272,6 +28289,28 @@ const TF = {
  reformCost: 240,     // s: re-forming that would take this long at the sustained speed costs the whole current score      // ...and a new formation must score this much better than the one it is in
 };
 // How a task group turns onto a new course (FORM-003/004). 'auto': sequential in line ahead, else holding formation.
+// 2026-12-23 (#184): out of hyperspace, and the readiness to close in. Normal travel goes to the ships' MGLT since 2026-12-22 (Imperial 18 km/s). A
+// group left to itself came out 84 to 116 km from the middle of the system and headed in at that speed at once, when its sensors had not looked round
+// yet: it stood before the guns of an enemy waiting there after 9 to 26 s, its shields stowed (before, the 100/140 km/s let it come out 450 to 1,400 km
+// off, and it took 70 to 290 s). So it runs in to its stop as planned (RULES.arrive, or the one chosen) and lets its sensors look twice before it goes on (SENS.farDt: a far contact is made at the second look).
+// The ships' readiness for battle, raising the shields among it, starts with the enemy's detection (2026-12-06, user:「各艦隊が『いまから交戦状態に入る』と
+// 判断して各艦が戦闘準備を開始し始める形」; 2026-12-18:「防衛状態とか敵が出てくることがわかってるならシールドを張るべきでは」), and a shield is filled from what the
+// engines leave: a group that is to close in on an enemy raises its shields first, at rest about ten seconds, and closes in after. Not under fire, nor
+// with an enemy within the engagement distance, nor longer than SHIELD_STOW.standDownS. An order to move, a course and hold are carried out as given.
+const ARRIVE_LOOK_S = 2 * SN.farDt;
+function arrivalLook(w, g) { if (g.lookUntil == null) return false;if (w.time < g.lookUntil) return true;delete g.lookUntil;return false; }
+function foeAtHand(w, u) {
+ const R2 = C.FLEET_RULES.engagementDistance ** 2;
+ for (const e of w.units.values()) { if (!alive(e) || e.sys !== u.sys || e.side === u.side || !(contactStage(w, u.side, e) > 0)) continue;const c = sensorsOn(w) ? contactOf(w, u.side, e.id) : null, d = sub(c?.est || c?.pos || e.pos, u.pos);if (dot(d, d) <= R2) return true; }
+ return false;
+}
+function groupReadying(w, g) {
+ if (g._readyT === w.time) return g._ready;if (!(w.time - (g._readyT ?? -Infinity) <= 1)) delete g.readyFrom;g._readyT = w.time;
+ const m = g.units.map(id => w.units.get(id)).filter(u => alive(u) && u.sys === g.sys && !u.warp);
+ const rising = u => !u.out && !u.manual && !u.jump && u.shieldMax > 0 && C.shieldStowMode(u) !== 'stow' && (C.shieldStowed(u) || !!u.shieldRefill?.deploy);
+ if (!groupCombat(w, g) || !m.some(rising)) { delete g.readyFrom; return g._ready = false; }
+ if (g.readyFrom == null) g.readyFrom = w.time;return g._ready = w.time - g.readyFrom < C.SHIELD_STOW.standDownS && !m.some(u => u.underFire || !u.out && foeAtHand(w, u));
+}
 const TURN_MODES = {auto: '自動', hold: '陣形維持旋回', seq: '順次回頭', simul: '一斉回頭', form: '陣形転換旋回', fast: '最短時間優先', safe: '安全優先'};
 const SPEEDS = {full: 1, cruise: .7, slow: .4};
 const turnModeOf = g => { const k = TURN_MODES[g.turnMode] ? g.turnMode : 'auto'; return k !== 'auto' ? k : g.formation === 'column' ? 'seq' : 'hold'; };
@@ -28424,6 +28463,11 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
    else if (l > 30) tv = scale(d, sp / l);
   }
   const accUse = deployed ? acc : m.reduce((n, u) => broken.has(u.id) || away.has(u.id) || !C.cruising(u) ? n : Math.min(n, C.stowedUsableAccel(u, C.propulsionMotion(u).acc0)), acc)/* 2026-12-09 #97 stowed: what the group's ships can use now (the reading at full throttle by what the heat lets through). After minutes of coasting at the controlled speed the governor lets a third to a half through for the first seconds; the frame, changing its speed at .8 of the rated figure, left its ships 30 km astern where the control rose from 100 to 140 km/s */, dv = sub(tv, tf.vel), dl = len(dv), da = Math.min(acc * .8, (accUse > 0 ? accUse : acc)/* high-effort check 2026-12-09: with nothing usable read the frame keeps the rated figure, as before #97 - at 0 it could not change its speed at all and ran on */ * .9) * dt, vel0 = tf.vel;tf.vel = dl > da ? add(tf.vel, dv, da / dl) : tv;tf.lead = deployed ? null : scale(sub(tf.vel, vel0), .5)/* 2026-12-08 stowed, on the physical scale: a ship ends its step at the velocity the frame has through it, so over the step it makes half the frame's change less way; at kilometres a second a step that lag, closed over TF.tau, stood as 60 km astern of station — the frame then slowed for its laggards and the group surged. The ships are told half the change as well. */;
+  // 2026-12-23 A group with nowhere to go stands where its flagship has come to rest: the frame brakes at once, the ships' engines answer a step
+  // later and leave them 3 to 6.5 km farther on at normal travel's speeds. Turning about and running back took the engines' full power for minutes,
+  // and the shields, which are filled from what the engines leave (user, 2026-12-07「主機の残り（今のまま）」), got none of it.
+  if (goal || course != null || deployed || len(tf.vel) > 0) delete tf.stood;
+  else if (!tf.stood) { const F = m.find(u => !broken.has(u.id) && !away.has(u.id)); if (F && !(len(F.velocity || [0, 0, 0]) > 1)) { tf.stood = true;const d = sub(F.pos, add(tf.ref, frameVec(hdgVec(tf.hdg), tfLocal(tf, F.id))));if (len(d) > 1) tf.ref = add(tf.ref, d); } }
   const stp = scale(tf.vel, dt), physFrame = !deployed || !!tf.fast;tf.ref = add(tf.ref, stp);tf.ref[1] = clamp(tf.ref[1], -15000, 15000);tf.s += hyp(stp[0], stp[2]);
   { const T = tf.track, last = T[T.length - 1]; if (!last || hyp(tf.ref[0] - last.p[0], tf.ref[2] - last.p[2]) >= TF.track || Math.abs(angle(tf.hdg - last.h)) > .12) T.push({p: [...tf.ref], h: tf.hdg, s: tf.s});
    const keep = tf.s + Math.min(0, x0) * 1.3 - 2 * TF.track;let k = 0;while (k < T.length - 2 && T[k + 1].s < keep) k++;if (k) T.splice(0, k); }
@@ -28440,6 +28484,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
    // measured against is where the station is NOW, before this step's way. The reference has already been moved on by the step, and
    // against that a ship in its place read one step of way off (87 km at 350 km/s; metres at the deployed speeds, which keep the old reading).
    if (physFrame) { dest = sub(dest, stp); dest[1] = clamp(dest[1], -15000, 15000); }
+   if (o.ready && !(len(tf.vel) > 0)) dest = [...u.pos];/* 2026-12-23 while the group looks round or raises its shields every ship stands where it has come to rest: stations are taken when the group sets out */
    if (!brk && !away.has(u.id)) errs.push(len(sub(dest, u.pos)));tf.dest[u.id] = dest;
    plan.set(u.id, {dest, ff, fw: hdgVec(fh + (tf.sh[u.id] || 0)), target: t, sd, guide: u === m[0], lead: tf.lead, cap: vw[ui], attack: !!t, broken: brk, near: Math.max(400, Math.min(2000, tf.gap * TF.nearK))});
   });
@@ -28782,7 +28827,9 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   const {acc0,acc,turn}=C.propulsionMotion(u,load),turnRate=Math.min((u.p.turnRate||0)*C.craftTurnSupport(u)*turn,C.turnRateAt(acc,len(u.velocity||[0,0,0]))),yaw0=u.yaw;
   let dest = null, head = null, speedCap = u.p.maxSpeed, near = 2000, attack = false, steer = null, ramming = null, charge = false, passing = false, runSpeed = null, fleeDir = null, crossFloors = null;
   // v24 the engines' share of the reactor, smoothed (a task force paces itself on what its ships can keep up)
-  u.engS = (u.engS ?? turn) + (turn - (u.engS ?? turn)) * Math.min(1, dt / 20);
+  // 2026-12-23: what the engines gave of what was asked of them. It took the throttle in use for what the engines can sustain: a group closing in
+  // at .9 of its pace needed .8 of the throttle, was then given .8 of the pace, needed less, and so on, and one that had stood still never set out.
+  { const asked = u.propulsion?.throttleAsked ?? 1, share = asked > .02 ? Math.min(1, turn / asked) * Math.min(clamp(u._thrGov ?? 1, 0, 1), clamp(u._thrCap ?? 1, 0, 1))/* what the heat lets through: throttleAsked is asked after it */ : u.engS ?? 1;u.engS = (u.engS ?? share) + (share - (u.engS ?? share)) * Math.min(1, dt / 20); }
   if (u.jump) {
    // Spooling the hyperdrive: no fire. v21.2 The ship comes round onto its hyperspace vector — the bearing, on the
    // galaxy map, of the next system on its route, the way it is seen to go. v27 (2026-11-17) It holds the way it has: the
