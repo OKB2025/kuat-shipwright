@@ -20416,19 +20416,60 @@ function placementSameShape(a,b){const canon=v=>Array.isArray(v)?v.map(canon):v&
 // base a part without it uses (Float32 world base when ship cuts carve structures or it has openings). The same helper
 // builds it for a loaded structure (no solve), so live = reload.
 function placementStructureGeometry(ship,part){part._solidCutShip=ship;const carving=part._apertures?.length||(ship.solidCuts||[]).some(c=>ship.hull?.assembly||c.structures),T=carving?unpiercedStructTriangles(part):placementTriangles(placementShape(part)),local=[];for(let i=0;i<T.length;i+=3)local.push(...localStruct(part,Array.from(T.slice(i,i+3))));const L=Float64Array.from(local);part._placementGeometry={local:L,volume:meshVolume(L),area:solidMeshArea(T)};}
-function placementSinkToSurface(ship,part,parent,axis){
+// 2026-12-23 #197 What the base of a structure has to reach (docs/design-placement-v1.2.md, 「置く時の高さ」): every face under it that is turned toward the part (within 45 degrees of the
+// contact axis), at any depth, and the smooth skin round the ground it stands on (bends up to 30 degrees), also where that gets steep. A steep side beyond an edge is no ground, nor is a wall
+// the part was put on: a part tapped on the leaning side of a tower stays at the height it was tapped at, and moved along that side it stays where it is put. Every face counted before: such a
+// part slid down to the tower's foot (from 15 to 2 m on a side of 4 degrees), a head wider than the top of a tapered tower 7-29 m down its sides, a foot under a leg leaning 20 degrees 3 m up
+// the leg. The limits of 45 and 30 degrees are ours.
+const GROUND_COS=Math.SQRT1_2-1e-6,SKIN_EDGE_COS=Math.cos(Math.PI/6)-1e-6,PLACEMENT_FACETS=new WeakMap();
+// The facets of a body and the groups of them that meet in a corner, kept with its triangles.
+function placementFacets(T){
+ const kept=PLACEMENT_FACETS.get(T);if(kept)return kept;
+ const n=Math.floor(T.length/9),b=solidMeshBounds(T),tol=Math.max(1e-7,Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])*1e-6),N=new Float64Array(n*3),root=Int32Array.from({length:n},(_,i)=>i),ids=new Map(),corners=[],find=i=>{while(root[i]!==i)i=root[i]=root[root[i]];return i;};
+ for(let t=0;t<n;t++){const o=t*9,x=T[o+3]-T[o],y=T[o+4]-T[o+1],z=T[o+5]-T[o+2],u=T[o+6]-T[o],v=T[o+7]-T[o+1],w=T[o+8]-T[o+2],q=[y*w-z*v,z*u-x*w,x*v-y*u],l=Math.hypot(...q);if(!(l>0))continue;for(let k=0;k<3;k++)N[t*3+k]=q[k]/l;
+  for(let e=0;e<9;e+=3){const key=Math.round((T[o+e]-b[0])/tol)+','+Math.round((T[o+e+1]-b[1])/tol)+','+Math.round((T[o+e+2]-b[2])/tol);let id=ids.get(key);if(id==null){ids.set(key,id=corners.length);corners.push([]);}if(corners[id].at(-1)!==t)corners[id].push(t);}}
+ const bend=(s,t)=>N[s*3]*N[t*3]+N[s*3+1]*N[t*3+1]+N[s*3+2]*N[t*3+2];
+ for(const list of corners)for(let i=1;i<list.length;i++)for(let j=0;j<i;j++)if(bend(list[i],list[j])>=SKIN_EDGE_COS)root[find(list[i])]=find(list[j]);
+ for(let t=0;t<n;t++)root[t]=find(t);
+ const near=tol*1e3+1e-3,at=h=>{const d=norm(h.n);let best=-1,off=near;for(let t=0;t<n;t++){const k=t*3,o=t*9;if(Math.abs(N[k]*d[0]+N[k+1]*d[1]+N[k+2]*d[2])<.999)continue;const w=Math.abs(N[k]*(h.p[0]-T[o])+N[k+1]*(h.p[1]-T[o+1])+N[k+2]*(h.p[2]-T[o+2]));if(w>=off)continue;
+  const m=[N[k],N[k+1],N[k+2]];let out=w;for(let e=0;e<9&&out<off;e+=3){const f=(e+3)%9,x=[T[o+e],T[o+e+1],T[o+e+2]];out=Math.max(out,w-dot(norm(cross(m,[T[o+f]-x[0],T[o+f+1]-x[1],T[o+f+2]-x[2]])),sub(h.p,x)));}if(out<off){off=out;best=t;}}return best;};
+ const F={n,N,root,corners,at};PLACEMENT_FACETS.set(T,F);return F;
+}
+// The grounds of a body seen along the axis: part(h) names the connected ground (or wall) a point of its skin belongs to, level(h) says that the face there is turned toward the part.
+function placementGrounds(parent,axis){
+ const level=h=>Math.abs(dot(norm(h.n),axis))>=GROUND_COS;if(!isShapePart(parent)||parent.form==='reference')return {level:()=>true,part:()=>0};
+ const F=placementFacets(unpiercedStructTriangles(parent)),up=t=>Math.abs(F.N[t*3]*axis[0]+F.N[t*3+1]*axis[1]+F.N[t*3+2]*axis[2])>=GROUND_COS,root=F.root.slice(),find=i=>{while(root[i]!==i)i=root[i]=root[root[i]];return i;};
+ for(const list of F.corners){let first=-1;for(const t of list)if(up(t)){if(first<0)first=t;else root[find(t)]=find(first);}}
+ return {level,part:h=>{const t=F.at(h);return t<0?-1:find(t);}};
+}
+function placementSinkToSurface(ship,part,parent,axis,tap=null,tapped=false){
  const a=norm(axis),ref=Math.abs(a[1])<.9?[0,1,0]:[1,0,0],e1=norm(cross(a,ref)),e2=cross(a,e1),b=partAABB(part),corners=[];for(let i=0;i<8;i++)corners.push([b[i&1?3:0],b[i&2?4:1],b[i&4?5:2]]);
- const pr=v=>[dot(v,e1),dot(v,e2),dot(v,a)],P=corners.map(pr),lo=[0,1,2].map(i=>Math.min(...P.map(q=>q[i]))),hi=[0,1,2].map(i=>Math.max(...P.map(q=>q[i]))),span=hi[2]-lo[2]+1,N=7;let depth=0,any=false;
+ const pr=v=>[dot(v,e1),dot(v,e2),dot(v,a)],P=corners.map(pr),lo=[0,1,2].map(i=>Math.min(...P.map(q=>q[i]))),hi=[0,1,2].map(i=>Math.max(...P.map(q=>q[i]))),high=hi[2]-lo[2],span=high+1,N=7,met=[];
  parent._solidCutShip=ship;part._solidCutShip=ship;const pb=partAABB(parent),far=len(sub(pb.slice(3),pb.slice(0,3)))+span+len(sub(b.slice(3),b.slice(0,3)));
  // Each footprint sample is probed by two slightly offset rays and keeps the smaller gap: a ray that runs exactly along
  // a mesh seam can slip between triangles and reach the body's far side. The grid is nudged off exact axes for the
- // same reason.
- const du=(hi[0]-lo[0])*1e-5+1e-7,dv=(hi[1]-lo[1])*1e-5+1e-7,gap=(u,v)=>{const o=add(add(mul(e1,u),mul(e2,v)),mul(a,lo[2]-span)),hb=rayPart(o,a,part);if(!hb)return null;
+ // same reason, alike on both sides of the middle: a mirrored twin comes to rest at the mirrored place.
+ const du=(hi[0]-lo[0])*1e-5+1e-7,dv=(hi[1]-lo[1])*1e-5+1e-7,base=(u,v)=>rayPart(add(add(mul(e1,u),mul(e2,v)),mul(a,lo[2]-span)),a,part),probe=(u,v)=>{const hb=base(u,v);if(!hb)return null;
   // The body below is probed from outside it (beyond its bounds on the part's side), so the first hit is its outer
   // surface on that side; a base already in or overlapping the body gives a negative gap and is never moved.
-  const hp=rayPart(add(hb.p,mul(a,far)),mul(a,-1),parent);return hp?dot(sub(hb.p,hp.p),a):null;};
- for(let i=0;i<N;i++)for(let j=0;j<N;j++){const t=k=>k===0?1e-4:k===N-1?1-1e-4:(k+.0137*(k%3))/(N-1),u=lo[0]+(hi[0]-lo[0])*t(i),v=lo[1]+(hi[1]-lo[1])*t(j),su=u<(lo[0]+hi[0])/2?1:-1,sv=v<(lo[1]+hi[1])/2?1:-1,g=[gap(u+su*du,v+sv*dv*.618),gap(u+su*du*.618,v+sv*dv)].filter(x=>x!=null);if(!g.length)continue;any=true;depth=Math.max(depth,Math.min(...g));}
- if(any&&depth>0)part.c=sub(part.c,mul(a,depth));
+  const hp=rayPart(add(hb.p,mul(a,far)),mul(a,-1),parent);return hp?{gap:dot(sub(hb.p,hp.p),a),p:hp.p,n:hp.n}:null;};
+ const t=k=>k>(N-1)/2?1-t(N-1-k):k===0?1e-4:(k+.0137*(k%3))/(N-1),side=k=>k<(N-1)/2?[1]:k>(N-1)/2?[-1]:[1,-1];
+ const sample=(u,v,U,V)=>{let q=null;for(const su of U)for(const sv of V)for(const h of [probe(u+su*du,v+sv*dv*.618),probe(u+su*du*.618,v+sv*dv)])if(h&&(!q||h.gap<q.gap))q=h;if(q)met.push(q);return q;};
+ for(let i=0;i<N;i++)for(let j=0;j<N;j++)sample(lo[0]+(hi[0]-lo[0])*t(i),lo[1]+(hi[1]-lo[1])*t(j),side(i),side(j));
+ // Where the base would only touch the body in a point or a line (a wall, a strip of deck at its very edge) it goes in by a fifth of its height, as the page lets a part into the point it is tapped on.
+ // The tapped point is reached too, however narrow its face is, when some of the base lies over it.
+ const down=d=>{if(d>0)part.c=sub(part.c,mul(a,d));},first=list=>list.length?list.reduce((m,q)=>q.gap<m.gap?q:m):null,grounds=placementGrounds(parent,a);let stand=null;
+ if(tap?.n&&tap.p){const [u,v,w]=pr(tap.p),over=u>=lo[0]-1e-6&&u<=hi[0]+1e-6&&v>=lo[1]-1e-6&&v<=hi[1]+1e-6;
+  if(over&&grounds.level(tap)){const q=sample(u,v,[1,-1],[1,-1]);if(q)stand={gap:q.gap,p:tap.p,n:tap.n};}
+  else if(over&&tapped){const under=[[1,1],[-1,-1],[1,-1],[-1,1]].map(([x,y])=>base(u+x*du,v+y*dv)).filter(Boolean);if(under.length){const d=Math.min(...under.map(h=>dot(h.p,a)))-w+high*.2;return d>1e-6?down(d):undefined;}}}
+ // Put on a wall and still in it: it stays where it is put. Otherwise it goes down to all the ground under it; over a wall with no ground beside it, into that wall.
+ const held=!!tap?.n&&!grounds.level(tap),inside=met.some(q=>q.gap<=0);let depth=0;
+ if(!held||!inside){stand||=first(met.filter(q=>q.gap>=-high-1e-6));if(!stand)return;/* the body's skin lies above the whole part: it is in the body or beside a higher block */
+  if(!grounds.level(stand)&&!inside){const deck=held?null:first(met.filter(grounds.level));if(!deck)return down(stand.gap+high*.2);stand=deck;}
+  const own=grounds.level(stand)?grounds.part(stand):-1;for(const q of met)if(q.gap>depth&&(grounds.level(q)||own>=0&&grounds.part(q)===own))depth=q.gap;}
+ down(depth);
+ // What is reached lies on one line: a touch along it would hold nothing.
+ const on=met.filter(q=>q.gap<=depth+1e-9).map(q=>pr(q.p)),mid=[0,1].map(i=>on.reduce((m,q)=>m+q[i],0)/on.length);let uu=0,uv=0,vv=0;for(const q of on){const x=q[0]-mid[0],y=q[1]-mid[1];uu+=x*x;uv+=x*y;vv+=y*y;}if(uu*vv-uv*uv<=1e-6*(uu+vv)*(uu+vv)&&!placementContact(ship,part,parent).connected)down(high*.2);
 }
 function placementGeometryTriangles(p){const g=p._placementGeometry;if(!g?.local)return null;const key=JSON.stringify([p.c,p.yaw,p.pitch,p.roll,p.surfaceNormal]);if(g.key===key)return g.tris;const T=new Float64Array(g.local.length);for(let i=0;i<T.length;i+=3)T.set(worldStruct(p,Array.from(g.local.slice(i,i+3))),i);g.key=key;return g.tris=T;}
 /* 2026-11-22 the bounds and a BVH are kept with the placed triangles: a baked hull (bakedMesh, 16,000 triangles) is
@@ -20841,11 +20882,11 @@ function solvePlacement(ship,input,request={}){
    const axis=mode==='horizontal'?(contactSide==='top'?[0,-1,0]:[0,1,0]):norm([normal[0],0,normal[2]]);
    if(contactFit==='legacy-fit'){const T=structTriangles({...part,c:[0,0,0]});let low=Infinity;for(let i=0;i<T.length;i+=3)low=Math.min(low,dot(Array.from(T.slice(i,i+3)),axis));part.c=add(hit.p,mul(axis,-low));}
    else if(!request.hit&&!request.position&&old.contactFit==='cut'&&old.contactOffset&&old.parentGeometryKey!==placementDependencyKey(parent)){let offset=old.contactOffset.slice();if(mode==='vertical'&&old.contactAxis){const a=Math.atan2(axis[2],axis[0])-Math.atan2(old.contactAxis[2],old.contactAxis[0]),c=Math.cos(a),s=Math.sin(a);offset=[offset[0]*c-offset[2]*s,offset[1],offset[0]*s+offset[2]*c];}part.c=add(hit.p,offset);}
-   placementSinkToSurface(ship,part,parent,axis);
+   placementSinkToSurface(ship,part,parent,axis,hit,!!request.hit&&!request._storedHit);
   }}
  // A draft (pendingGeometry, a new placement) is the user's seat even when its first solve keeps the drafted pose: its
  // whole base is brought down to reach the body here, in the solve (the Worker), not in the cheap draft preparation.
- else if(mode!=='surface'&&(old.newPlacement||old.pendingGeometry&&!request._keepPose)){/* only a user's draft (or a pending solve with no pose to keep) sinks; a refused structure re-solved after another edit keeps its pose */const axis=mode==='horizontal'?(contactSide==='top'?[0,-1,0]:[0,1,0]):norm([normal[0],0,normal[2]]);placementSinkToSurface(ship,part,parent,axis);}
+ else if(mode!=='surface'&&(old.newPlacement||old.pendingGeometry&&!request._keepPose)){/* only a user's draft (or a pending solve with no pose to keep) sinks; a refused structure re-solved after another edit keeps its pose */const axis=mode==='horizontal'?(contactSide==='top'?[0,-1,0]:[0,1,0]):norm([normal[0],0,normal[2]]);placementSinkToSurface(ship,part,parent,axis,hit,true);}
  /* User report 2026-11-14: a user's move is taken as it is. The old clamp ("stop at the edge of the tapped body") pulled a part back when it was moved to a place where it touches another body, or none; contact alone decides, and a part that touches nothing is red (no parent relation). */
  if(mode==='surface'){delete metadata.contactFit;delete metadata.contactOffset;delete metadata.contactAxis;}else{metadata.contactFit=contactFit;if(contactFit==='cut'){metadata.contactOffset=sub(part.c,hit.p);metadata.contactAxis=placementFitAxisWorld({...part,placement:metadata},hit.n)||(mode==='horizontal'?(contactSide==='top'?[0,-1,0]:[0,1,0]):norm([normal[0],0,normal[2]]));}}
  metadata.requestedGeometry=placementShape(part);metadata.parentStructureId=parentId;metadata.parentGeometryRevision=parent.placement?.geometryRevision??0;metadata.parentGeometryKey=placementDependencyKey(parent);metadata.parentLocalAnchor=localStruct(parent,part.c);if(parent.s)metadata.anchorDimensions=[parent.s[0],parent.s[2],parent.s[1]];delete metadata.unresolvedParentId;delete metadata.root;delete metadata.repairRequired;delete metadata.repairReason;metadata.contactNormal=hit.n.slice();metadata.contactLocalNormal=placementLocalNormal(parent,hit.n);metadata.contactSide=contactSide;metadata.parentPoseKey=placementPositionKey(parent);if(surfaceHintLost){const again=placementRebindSurface(ship,parent,hit);if(again)metadata.hostSurfaceId=again;else delete metadata.hostSurfaceId;}else if(surfaceId)metadata.hostSurfaceId=surfaceId;metadata.surfaceAnchor=localStruct(parent,hit.p);metadata.seatOffset=sub(part.c,hit.p);
