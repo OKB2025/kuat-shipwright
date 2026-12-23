@@ -22323,7 +22323,16 @@ const DECK_CELL=Object.freeze({outside:0,free:1,hangar:2,storage:3,command:4,fir
 function shipZoning(ship){return (ship?._surfaceSource||ship)?.zoning==='parts'?'parts':'decks';}
 function deckHeatTarget(ship){const src=ship?._surfaceSource||ship,v=src?.deckHeatM3;return Number.isFinite(v)&&v>0?v:0;}
 // The decks' frame: the reference plane (the lowest point of the hull and its structures) and the number of decks up to the top.
-function deckFrame(ship){const hs=zoneSpace(ship),b=hs.b;if(!hs.mask.length||!(b[4]>b[1]))return {y0:0,n:0,pitch:DECK_PITCH,top:0};const y0=b[1],n=Math.max(1,Math.ceil((b[4]-b[1])/DECK_PITCH-1e-9));return {y0,n,pitch:DECK_PITCH,top:y0+n*DECK_PITCH};}
+// 2026-12-23 #194: the user's reference is 「船体の最下点」 (2026-12-16). A walker's legs are no hull: what was set on an actuator or a wheel, and on from there (its placement
+// record names what it was set on), does not lower the plane. Counted from the feet, a body stood across two decks at most leg lengths and had room for neither
+// converters nor crew. A design without actuators and wheels keeps its frame.
+function hullFloorY(ship,floor){
+ const ws=ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION?surfaceWorkingShip(ship):ship,by=new Map((ws.parts||[]).map(p=>[p.id,p]));if(!ws.hull?.assembly||!ws.parts.some(isRoundPart))return floor;
+ const onLimb=p=>{for(let q=p,n=0;q&&n<=by.size;n++){if(isRoundPart(q))return true;q=by.get(q.placement?.parentStructureId);}return false;};
+ let y=Infinity;for(const p of ws.parts)if(isShapePart(p)&&p.k!=='thruster'&&!onLimb(p))y=Math.min(y,partAABB(p)[1]);
+ return Number.isFinite(y)?Math.max(floor,y):floor;
+}
+function deckFrame(ship){const hs=zoneSpace(ship),b=hs.b;if(!hs.mask.length||!(b[4]>b[1]))return {y0:0,n:0,pitch:DECK_PITCH,top:0};const y0=hullFloorY(ship,b[1]),n=Math.max(1,Math.ceil((b[4]-y0)/DECK_PITCH-1e-9));return {y0,n,pitch:DECK_PITCH,top:y0+n*DECK_PITCH};}
 function deckIndexAt(F,y){return clamp(Math.floor((y-F.y0)/F.pitch+1e-9),0,Math.max(0,F.n-1));}
 function deckNumber(F,i){return F.n-i;}
 // A part that spans decks (a hangar or storage zone box, an operations deck) stands on a deck boundary: deckBase is the deck it stands on
@@ -25231,7 +25240,7 @@ function heatStats(ship,S){
  const short=(e,label,lv,tail)=>{const t=e.over.length?e.over[0].t:e.limitSeconds,base=`${label}で廃熱 ${heatPowerText(e.gen)} に対し変換 ${heatPowerText(e.out)}、不足 ${heatPowerText(e.shortfallW)}（最短 ${f(t)} で出力制限）。`;
   if(e.pathLimited)return warn(lv,base+'変換能力は足りています。熱輸送路を足してください。');
   const power=e.addConverterW>heatSpareW(e)*(1+1e-9)?`その消費電力 ${heatPowerText(e.addConverterW)} は${S.storeRun?'充電区画':'反応炉'}の余力 ${heatPowerText(heatSpareW(e))} を超え、推進・武装の出力が削られます。`:`その消費電力は ${heatPowerText(e.addConverterW)} です。`;
-  const m3=e.addConverterM3<10?e.addConverterM3.toPrecision(2):Math.ceil(e.addConverterM3).toLocaleString('ja-JP');warn(lv,base+(shipZoning(ship)==='decks'?`甲板の熱変換室を約 ${m3} m³ 足すと解消します（甲板の空きへ自動で足します）。`:`熱エネルギー変換装置を約 ${m3} m³ 追加すると解消します。`)/* 2026-12-16 #135 */+power+tail);};
+  const m3=e.addConverterM3<10?e.addConverterM3.toPrecision(2):Math.ceil(e.addConverterM3).toLocaleString('ja-JP');const noDeck=shipZoning(ship)==='decks'&&S.deckPlan&&S.deckPlan.usableM3-S.deckPlan.heatM3<e.addConverterM3;/* 2026-12-23 #194: the editor lays that room by itself only where the decks have it; a hull lower than one deck has none */warn(lv,base+(noDeck?`甲板の熱変換室が約 ${m3} m³ 要りますが、甲板の空きが足りません（甲板 1 層の高さは ${DECK_PITCH} m）。空きを作るか、区画割の「内部の扱い」で「区画化しない」を選び、熱エネルギー変換装置を部品として置いてください。`:shipZoning(ship)==='decks'?`甲板の熱変換室を約 ${m3} m³ 足すと解消します（甲板の空きへ自動で足します）。`:`熱エネルギー変換装置を約 ${m3} m³ 追加すると解消します。`)/* 2026-12-16 #135 */+power+tail);};
  // 2026-12-07 Q-20 (user「反応炉の最大出力分」): one warning, at the reactor's full output; it replaces the 戦闘負荷 warning and the 最大出力 note.
  const full=S.storeRun?STORE_FULL_TEXT:'反応炉の最大出力';if(r.shortfallW>0)short(r,full,'warn','');
  if(r.converterRequestedW>0&&r.converterW<r.converterRequestedW*.99)warn('warn',`${full}で熱エネルギー変換装置への給電が ${heatPowerText(r.converterRequestedW-r.converterW)} 不足し、その分の熱を変換できません。`);

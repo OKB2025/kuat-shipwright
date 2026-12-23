@@ -26,6 +26,15 @@ test('a leg of actuators and structure holds together on both sides, before and 
  near(part(s,hip[0]).c[2],-part(s,hip[1]).c[2],1e-9);near(part(s,hip[0]).c[2],1.5,.02,'the joint sits half in the face');
  const t=C.deserialize(plain(C.serialize(s))),T=C.computeStats(t);near(T.mass,S.mass,1e-12);held(T);assert.deepEqual(plain(T.runningGear),{wheel:0,actuator:4});
 });
+// 2026-12-23 #194 (user 2026-12-16, 基準面「船体の最下点」): the legs are no hull. Counted from the feet, a body 5 m high had 0 to 192 m³ of deck room by the length of its legs, and rooms stood in the legs.
+test('the decks of a walker stand from its body, whatever the length of its legs',()=>{
+ const free=s=>{const D=C.deckCells(s);return D.rows.reduce((n,r)=>n+r.free,0)*D.cellRoomM3;},W=6.5,B=5;
+ const carried=lift=>{const s=body(13.5,W,B+lift,B),root=s.parts[0].id;for(const x of [2.6,10.6]){const hip=tap(s,'actuator',{p:[x,lift+B*.35,W/2],n:[0,0,1]},[2,2,.8],root),h=lift+B*.35;tap(s,'struct',{p:[x,h/2,outer(s,hip[0])],n:[0,0,1]},[1.4,h,.8],hip);}C.refreshPlacementGeometry(s);return s;};
+ const alone=free(body(13.5,W,B,B));assert.ok(alone>150,alone+' m³ in the body alone');
+ for(const lift of [1,2,5,6,10,15]){const s=carried(lift),F=C.deckFrame(s);near(F.y0,lift,1e-9,'the plane is the body\'s underside, legs '+lift+' m');assert.equal(F.n,2);const m3=free(s);assert.ok(Math.abs(m3-alone)<.15*alone,`legs ${lift} m: ${m3} m³ against ${alone}`);
+  if(lift===5){const t=C.deserialize(plain(C.serialize(s)));near(C.deckFrame(t).y0,lift,1e-9,'the same after a save');}}
+ const keel=body(13.5,W,B+5,B);tap(keel,'struct',{p:[6.75,2.5,W/2],n:[0,0,1]},[1.4,5.4,.8],keel.parts[0].id);assert.ok(C.deckFrame(keel).y0<.5,'a structure fixed to the hull without a joint is hull, as before');
+});
 test('a wheel stands upright with its axle across the vehicle on every face',()=>{
  const s=body(),at=(p,n,kind='part')=>C.alignStructure({id:-1,k:'wheel',c:[0,0,0],s:[1,1,.4],form:'cylinder',taper:0},{p,n,kind},'surface');
  for(const [p,n,kind] of [[[2,2.5,1.5],[0,0,1]],[[2,2.5,-1.5],[0,0,-1]],[[2,2,.5],[0,-1,0]],[[0,3,.5],[-1,0,0]],[[2,2.5,1.5],C.norm([0,.5,.866])],[[2,2.5,1.5],[0,0,1],'section']]){const w=at(p,n,kind),b=C.partAABB(w);assert.deepEqual(Array.from(w.surfaceNormal).map(v=>v||0).slice(0,2),[0,0]);near(b[3]-b[0],1,1e-6);near(b[4]-b[1],1,1e-6);near(b[5]-b[2],.4,1e-6,'the width lies across');}

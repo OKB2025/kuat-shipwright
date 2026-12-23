@@ -16,7 +16,7 @@ function speeder({box=[3,2,1.6],at=[5.5,1.4,0],zoning='decks',reactor=false,cls=
  s.nextId=5;return s;}
 // A gunship of 300 m with a drawn charging zone and a turbolaser; with a reactor or without.
 function gunship(reactor){const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Gunship');s.parts=reactor?[{id:1,k:'gen',c:[200,40,0],d:20},{id:2,k:'fuel',c:[200,40,30],d:5}]:[];s.fits=[{id:3,k:'triple40',p:[100,80,0],a:2,ped:0,base:0,low:0,float:false}];s.nextId=4;
- const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[0],'charge');const t=C.zoneSplit(s,a.ids[1],0,270);C.zoneSetKind(s,t.ids[1],'storage');C.zoneSetContents(s,t.ids[1],{gas:1});C.settleDeckHeat(s,C.computeStats(s));const S=C.computeStats(s);return {s,S,p:C.fleetProfile(S,'g',s)};}
+ const a=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,a.ids[0],'charge');const t=C.zoneSplit(s,a.ids[1],0,270);C.zoneSetKind(s,t.ids[1],'storage');C.zoneSetContents(s,t.ids[1],{gas:1});const S=C.settleDeckHeat(s);return {s,S,p:C.fleetProfile(S,'g',s)};}
 const boat=(()=>{let g;return ()=>g||(g=gunship(false));})();
 // Two units six kilometres apart: the first fires, the second holds its fire.
 function duel(pa,pb,{steps=80,dt=.25,store=1,each=null}={}){pa=plain(pa);pb=plain(pb);for(const q of [pa,pb]){q.systems=q.systems||{};q.systems.laserGasSeconds=1e6;}
@@ -111,6 +111,12 @@ test('a design on legs or wheels alone draws no attitude power for its mass; wit
  near(on.craftSystems.maneuverRatio,1,1e-9);assert.doesNotMatch(texts(on),/姿勢制御/);
  // Thrusters placed on it draw and count as anywhere.
  const {s}=walker();assert.ok(C.placePart(s,'thruster',[7,6,0],[1,1,1]));const T=C.computeStats(s);near(T.thrusters.countedM3,1,1e-9);near(T.draw.attitude,C.THRUSTER.powerWPerM3,1e-9);assert.ok(T.craftSystems.maneuverRatio>1);
+});
+test('the editor lays the converter room a cell needs on the decks; where they have no room the warning says so',()=>{
+ const {s}=walker(),S=C.computeStats(s),heat=T=>plain(T.warnings).filter(w=>w.code==='heat'&&w.text.includes('甲板の熱変換室')).map(w=>w.text);
+ assert.match(heat(S)[0]||'',/^充電区画の最大出力で廃熱 .*甲板の空きへ自動で足します/);const T=C.settleDeckHeat(s);assert.ok(s.deckHeatM3>0);assert.ok(T.deckPlan.heatM3>=T.deckPlan.heatTargetM3-1e-9);assert.deepEqual(heat(T),[],'its heat is dealt with');
+ const low=speeder(),L=C.settleDeckHeat(low);assert.equal(L.deckPlan.usableM3,0,'a hull 2.8 m high holds no deck of 4 m');assert.equal(low.deckHeatM3,undefined);const t=heat(L);
+ assert.ok(L.heat.presets.reactor.shortfallW>0);assert.equal(t.length,1);assert.match(t[0],/甲板の空きが足りません（甲板 1 層の高さは 4 m）。空きを作るか、区画割の「内部の扱い」で「区画化しない」を選び/);assert.doesNotMatch(t[0],/自動で足します/);
 });
 test('a craft\'s stored power profile keeps the store, with its design and without',()=>{
  const s=speeder({cls:'fighter'}),S=C.computeStats(s),p=C.craftPowerProfile(s,S);assert.equal(p.fuel.basis,'charge-zone');
