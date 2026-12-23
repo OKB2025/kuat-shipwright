@@ -7161,9 +7161,10 @@ function structPaintHTML(p){const hull=!!C.isHullStructure?.(p);return `<div cla
 // hull structure can be mirrored, hullMirrorZ); a part that may not be edited is left alone.
 function paintPartById(id,value){const r=ship.parts.find(x=>x.id===+id);if(!r||typeof designEntityEditable==='function'&&!designEntityEditable('parts',r))return;const tw=st.mirror?twinOfItem('parts',r):null;for(const q of [r,tw])if(q){if(value)q.paint=String(value).toLowerCase();else delete q.paint;}}
 // 2026-12-16 #135: the hangar and storage zone boxes and the operations decks stand on the decks: the lowest deck they stand on and how many decks they span
-// (their height is span × DECK_PITCH, the floor's metre counted in their room). A box always stands on the decks; an operations deck may be left free.
+// (their height is span × DECK_PITCH, the floor's metre counted in their room). A hangar or storage box always stands on the decks; an operations deck and, since
+// 2026-12-23 (#194), a charging box may be left free.
 function deckFieldsHTML(p){
- if(!ship||C.shipZoning(ship)!=='decks'||!p||!Array.isArray(p.room)||p.pitch||p.roll)return '';const box=!!C.ZONE_BOX_PARTS[p.k];if(!box&&p.k!=='hangar')return '';
+ if(!ship||C.shipZoning(ship)!=='decks'||!p||!Array.isArray(p.room)||p.pitch||p.roll)return '';const kind=C.ZONE_BOX_PARTS[p.k],box=!!kind&&kind!=='charge';if(!kind&&p.k!=='hangar')return '';
  let F;try{F=C.deckFrame(ship);}catch(e){return '';}if(!(F.n>1))return '';/* 2026-12-23 #192: a hull no higher than one deck keeps a box's own size (C.deckFitOf): there is no deck to choose */const on=Number.isInteger(p.deckSpan)&&Number.isInteger(p.deckBase),base=on?p.deckBase:0,span=on?p.deckSpan:1;
  const bases=Array.from({length:F.n},(_,i)=>`<option value="${i}"${on&&i===base?' selected':''}>第 ${C.deckNumber(F,i)} 甲板</option>`).join(''),spans=Array.from({length:F.n-(on?base:0)},(_,i)=>`<option value="${i+1}"${on&&i+1===span?' selected':''}>${i+1} 層（高さ ${num((i+1)*F.pitch)} m）</option>`).join('');
  return `<div class="pgroup" data-deck-fields><h4>甲板</h4>${box?'':`<label class="check"><input type="checkbox" data-deck-on${on?' checked':''}> 甲板にそろえる</label>`}${on||box?`<label>いちばん下の甲板 <select data-deck-base>${bases}</select></label><label>跨ぐ甲板の数 <select data-deck-span>${spans}</select></label><p class="note">高さは甲板の数 × ${num(F.pitch)} m で決まります（床の 1 m も容積に入ります）。</p>`:''}</div>`;

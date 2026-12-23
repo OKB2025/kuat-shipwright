@@ -91,6 +91,27 @@ test('the page takes the rooms from the Worker\'s figures and measures none itse
  C.adoptStorePlant(page,S.storePlant);const r=C.storePlant(page);assert.equal(r.length,1);near(C.electricalSourcePower(r[0]),S.power,1e-12);assert.equal(C.plantFor(page,page.parts.find(p=>p.k==='engine')).id,S.storePlant[0].id);
  C.adoptStorePlant(page,undefined);assert.equal(C.storePlant(page).length,0,'figures without any clear them');
 });
+// 2026-12-23 #194 (user「ATATのエネルギーセルはこのサイズなので」, the cell of the AT-AT being about 1.0 × 1.0 × 0.6 m in a hull 6 m high).
+function walker({L=14,H=6,box=[1,1,.6],at=[4,2.3,0],legs=true,engine=false,deck=null}={}){
+ const s=C.newShip({...C.HULLS.block,L,W:6,H},'Walker','vehicle');s.parts=[];if(legs)for(const x of [3,11])for(const z of [1,-1])s.parts.push({id:s.nextId++,k:'actuator',c:[x,1,z*3.2],s:[1.6,1.6,.8],form:'cylinder',taper:0,exterior:true,surfaceNormal:[0,0,z]});
+ if(engine)s.parts.push({id:s.nextId++,k:'engine',c:[-.5,2,0],d:1,nozzleLength:1,bodyLength:2,bodyRadius:.52,dir:[-1,0,0]});
+ const p={id:s.nextId++,k:'zoneCharge',c:at,d:Math.cbrt(box[0]*box[1]*box[2]),room:box,...(deck||{})};s.parts.push(p);return {s,p};}
+test('a charging box keeps its own height and place in a hull of several decks, and stands on the decks when told to',()=>{
+ const {s,p}=walker();assert.equal(C.deckFrame(s).n>1,true,'the hull is higher than one deck');assert.equal(C.snapDeckParts(s),0);assert.deepEqual(plain([p.c,p.room]),[[4,2.3,0],[1,1,.6]]);assert.equal(p.deckSpan,undefined);
+ near(C.computeStats(s).mainCharge.m3,.6,1e-4,'the box as it was drawn');const t=C.deserialize(plain(C.serialize(s))),q=t.parts.find(x=>x.k==='zoneCharge');assert.deepEqual(plain([q.c,q.room]),[[4,2.3,0],[1,1,.6]],'a save keeps it');
+ // Told to (甲板にそろえる; a box saved before is so): a whole deck, as the hangar and storage boxes always stand.
+ const F=C.deckFrame(s),{s:u,p:d}=walker({deck:{deckBase:0,deckSpan:1}});assert.equal(C.snapDeckParts(u),1);near(d.room[2],F.pitch,1e-12);near(d.c[1],F.y0+F.pitch/2,1e-12);
+ const {s:v}=walker(),h={id:v.nextId++,k:'zoneStorage',c:[8,2.3,0],d:1,room:[1,1,.6]};v.parts.push(h);C.snapDeckParts(v);assert.equal(h.deckSpan,1,'a storage box takes the deck it stands nearest, as before');
+});
+test('a design on legs or wheels alone draws no attitude power for its mass; with a nozzle, or without either, as before',()=>{
+ const on=C.computeStats(walker().s),fly=C.computeStats(walker({engine:true}).s),box=C.computeStats(walker({legs:false}).s);
+ assert.equal(on.draw.attitude,0);assert.ok(on.power>0);near(box.draw.systems-on.draw.systems,box.draw.attitude,.02,'the standing load is less by it');
+ for(const S of [fly,box])near(S.draw.attitude,C.builtInAttitudeW(S.mass),1e-9);
+ // The legs turn it: no shortfall of the attitude control is told, however little the store gives.
+ near(on.craftSystems.maneuverRatio,1,1e-9);assert.doesNotMatch(texts(on),/姿勢制御/);
+ // Thrusters placed on it draw and count as anywhere.
+ const {s}=walker();assert.ok(C.placePart(s,'thruster',[7,6,0],[1,1,1]));const T=C.computeStats(s);near(T.thrusters.countedM3,1,1e-9);near(T.draw.attitude,C.THRUSTER.powerWPerM3,1e-9);assert.ok(T.craftSystems.maneuverRatio>1);
+});
 test('a craft\'s stored power profile keeps the store, with its design and without',()=>{
  const s=speeder({cls:'fighter'}),S=C.computeStats(s),p=C.craftPowerProfile(s,S);assert.equal(p.fuel.basis,'charge-zone');
  for(const back of [C.cleanCraftPowerProfile(plain(p)),C.cleanCraftPowerProfile(plain(p),C.serialize(s))]){assert.ok(back);assert.deepEqual(plain(back.fuel),plain(p.fuel));assert.ok(back.grid.domains.some(d=>d.sources.some(q=>q.store===true)));}
