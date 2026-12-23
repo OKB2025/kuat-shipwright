@@ -26,7 +26,7 @@ function worker(key,out){
  const row=JSON.parse(fs.readFileSync(path.join(root,'data/examples',key,'combat.json'),'utf8'));
  const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz')))));
  C.syncCompartments(s);C.remount(s,{keepFitPose:true});C.syncCompartments(s);const S=C.computeStats(s),p=JSON.parse(JSON.stringify(C.fleetProfile(S,s.name,s)));
- const d=diff(row.p,p),result={key,ok:!d.length,surface:!!p.surface,modelKey:C.profileModelKey(),differences:d,ms:Date.now()-t};
+ const d=diff(row.p,p),result={key,ok:!d.length,surface:!!p.surface,modelKey:C.profileModelKey(),kinds:C.modelKinds(),differences:d,ms:Date.now()-t};
  fs.writeFileSync(path.join(out,key+'.json'),JSON.stringify(result,null,1));
 }
 async function main(){
@@ -36,7 +36,7 @@ async function main(){
  await Promise.all(Array.from({length:Math.min(o.jobs,keys.length)},async()=>{for(let k;(k=queue.shift());){const code=await new Promise(r=>spawn(process.execPath,[__filename,'--worker',k,'--out',o.out],{stdio:['ignore','inherit','inherit']}).on('exit',r));if(code)fail.push(k);}}));
  let stamped=0;const results=keys.map(k=>{try{return JSON.parse(fs.readFileSync(path.join(o.out,k+'.json'),'utf8'));}catch{return {key:k,ok:false,differences:['did not finish']};}});
  for(const r of results){console.log(r.key.padEnd(14),r.ok?'same':'DIFFERS',r.surface?'(surface)':'',r.ms?Math.round(r.ms/1000)+' s':'',r.ok?'':r.differences.slice(0,4).join('; '));
-  if(o.stamp&&r.ok&&r.modelKey){const file=path.join(root,'data/examples',r.key,'combat.json'),row=JSON.parse(fs.readFileSync(file,'utf8'));row.model={...row.model,modelKey:r.modelKey,surface:r.surface};fs.writeFileSync(file,JSON.stringify(row));stamped++;}}
+  if(o.stamp&&r.ok&&r.modelKey){const file=path.join(root,'data/examples',r.key,'combat.json'),row=JSON.parse(fs.readFileSync(file,'utf8'));row.model={...row.model,modelKey:r.modelKey,kinds:r.kinds,surface:r.surface};fs.writeFileSync(file,JSON.stringify(row));stamped++;}}
  if(o.stamp)console.log('stamped',stamped,'of',results.length,'rows; next: node scripts/example-files.cjs --assemble, node scripts/update-asset-manifest.cjs');
  if(fail.length||results.some(r=>!r.ok))process.exitCode=1;
 }

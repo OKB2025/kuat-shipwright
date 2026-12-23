@@ -51,7 +51,7 @@ function worker(root,key,out){
   // steps (generateMeasuredEntry) derive the compartments twice and gave an Imperial-class a different exposed share in one
   // module (0.081 against 0.071), so the whole profile is stored from the worker's steps and stands for the computation.
   if(entry.model.surface){const d=C.deserialize(JSON.parse(JSON.stringify(blueprint)));C.remount(d,{keepFitPose:true});C.syncCompartments(d);const S=C.computeStats(d),p=C.fleetProfile(S,d.name,d);
-   prepared={format:'ks-example-prepared',v:2,key,modelKey:C.profileModelKey(),displayKey:E.displayProjectionHash(),blueprintSha256:entry.model.blueprintSha256,profile:p,displayStats:E.statsOut(S,d)};}}
+   prepared={format:'ks-example-prepared',v:2,key,modelKey:C.profileModelKey(),kinds:C.modelKinds(),displayKey:E.displayProjectionHash(),blueprintSha256:entry.model.blueprintSha256,profile:p,displayStats:E.statsOut(S,d)};}}
  else blueprint=G.generateBlueprint(C,key);
  // 2026-12-20 (user「同封する設計というだけの話でそれ以上のものではないはずだけど」): what the game lists of the example (title screen, fleet
  // choices) is read from the saved design itself, not from an entry in Core: its name, faction, overall length, class and whether it is a craft.

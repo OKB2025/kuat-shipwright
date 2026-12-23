@@ -7,15 +7,18 @@ const root=path.resolve(__dirname,'..'),app=fs.readFileSync(path.join(root,'js/a
 function extract(name){const m=new RegExp('function '+name+'\\s*\\(').exec(app);assert.ok(m,name);for(let end=app.indexOf('}',m.index);end>=0;end=app.indexOf('}',end+1)){const s=app.slice(m.index,end+1);try{new vm.Script(s);return s;}catch{}}assert.fail(name);}
 const hudSource=extract('trialHudHTML');
 // The pad is the markup from its opening tag up to the next top-level HUD element.
-const padMarkup=hudSource.slice(hudSource.indexOf('<div class="th-left" data-th-left><div class="th-card th-pad">'),hudSource.indexOf('<div class="th-stick"'));
+// 2026-12-22 #181 (user「車両の試験は地上で行って。」): a vehicle's trial on the ground shares this markup. The pad takes a class when a vehicle without nozzles
+// has no throttle to show, and the words of the rudder and of the level button are the vehicle's there; a ship's stay as they were.
+const PAD=`<div class="th-left" data-th-left><div class="th-card th-pad\${still?' still':''}">`;
+const padMarkup=hudSource.slice(hudSource.indexOf(PAD),hudSource.indexOf('<div class="th-stick"'));
 
 test('4a the rudder gauge sits in its own bar under the helm pad, in the left helm column',()=>{
- assert.ok(padMarkup.startsWith('<div class="th-left" data-th-left><div class="th-card th-pad">'),'the helm column holds the pad');
+ assert.ok(padMarkup.startsWith(PAD),'the helm column holds the pad');
  const bar=padMarkup.slice(padMarkup.indexOf('<div class="th-card th-rudderbar"'));
  assert.ok(padMarkup.indexOf('<div class="th-card th-rudderbar"')>0,'the bar follows the pad');
  assert.doesNotMatch(padMarkup.slice(0,padMarkup.indexOf('<div class="th-card th-rudderbar"')),/data-th-row="rudder"|data-trial-cmd="rudder[+-]"/,'no gauge or arrows left in the pad');
- assert.match(bar,/data-trial-cmd="rudder-"[^]*data-th-row="rudder"[^]*data-trial-cmd="rudder\+"/,'arrows on both sides of the gauge');assert.match(bar,/data-th="rudder">舵中央</);
- assert.match(hudSource,/<button type="button" class="th-btn th-level" data-trial-cmd="neutral"[^>]*>水平・舵中央<\/button>/);
+ assert.match(bar,/data-trial-cmd="rudder-"[^]*data-th-row="rudder"[^]*data-trial-cmd="rudder\+"/,'arrows on both sides of the gauge');assert.match(bar,/data-th="rudder">\$\{trialRudderText\(\)\}</);
+ assert.match(hudSource,/<button type="button" class="th-btn th-level" data-trial-cmd="neutral"[^\n]*>\$\{G\?'水平・直進':'水平・舵中央'\}<\/button>/);
  const css=fs.readFileSync(path.join(root,'js/design-ui.css'),'utf8');
  assert.match(css,/#trialHud \.th-left\{position:absolute;left:var\(--th-gl\);top:50%;transform:translateY\(-50%\)/,'left edge, vertically centred');
 });
@@ -27,7 +30,9 @@ test('4a the X key and the gamepad keep the centre command; the merged button ce
 });
 
 test('4a the gauge still follows the ordered and actual rudder',()=>{
- const update=extract('trialHudUpdate');assert.match(update,/hud\.querySelector\('\[data-th-row="rudder"\]'\)/);assert.match(update,/set\('rudder',TRIAL_RUDDER\[trial\.rudder\+2\]\)/);
+ const update=extract('trialHudUpdate');assert.match(update,/hud\.querySelector\('\[data-th-row="rudder"\]'\)/);assert.match(update,/set\('rudder',trialRudderText\(\)\)/);
+ const words=(ground,rudder)=>{const x=vm.createContext({trial:{ground,rudder}});vm.runInContext(app.split('\n').find(l=>l.startsWith('const TRIAL_RUDDER='))+'\n'+app.split('\n').find(l=>l.startsWith('const trialRudderText=')),x);return vm.runInContext('trialRudderText()',x);};
+ assert.deepEqual([-2,-1,0,1,2].map(r=>words(false,r)),['取舵一杯','取舵','舵中央','面舵','面舵一杯']);assert.deepEqual([-2,-1,0,1,2].map(r=>words(true,r)),['左いっぱい','左','直進','右','右いっぱい']);
 });
 
 // 4c (meter only, user decision 2026-11-12: the power order stays fixed, no selectable modes):
