@@ -19150,7 +19150,12 @@ for(const m of b.missiles||[]){if(!(m.n>0)||m.ballistic||m.target!==u.id||m.team
  if(!best)return null;const los=mul(best.r,1/best.d),v=u.velocity||[0,0,0];let e=sub(v,mul(los,dot(v,los)));if(len(e)<1e-6){e=cross(los,[0,1,0]);if(len(e)<1e-6)e=cross(los,[1,0,0]);}e=norm(e);
  u.evadeT=(u.evadeT||0)+1;return add(u.pos,mul(e,MISSILE_EVADE.lead));
 }
-function cornerSpeed(u){const p=u?.p||{},a=(p.accel||0)/* 2026-12-10 #97 a (user「推力に合わせて変える」): follows the thrust (THRUST_SCALE) */,w=p.turnRate||0;return w>0?a/w:0;}
+// 2026-12-22 #184: the speed a turning fight is flown at follows the thrust (2026-12-10 #97 a, user「推力に合わせて変える」), on the scale the battle
+// had before the stop was made five times as quick (accelScale 1/500 -> 1/100; user「5倍速く」, asked how quickly a ship stops, not how fast
+// fighters fight). Following that too, an X-wing would fight at 1,263 m/s instead of 253, turning in a circle of 5.6 km against guns that
+// reach 914 m (CRAFT_DOGFIGHT.gun): in fights of guns alone the craft flew apart and hardly fired (docs/holding-force-2026-12-22.md).
+const DOGFIGHT_ACCEL_SCALE=1/500;
+function cornerSpeed(u){const p=u?.p||{},a=(p.accel||0)*DOGFIGHT_ACCEL_SCALE/FLEET_RULES.accelScale,w=p.turnRate||0;return w>0?a/w:0;}
 function craftCruiseSpeed(u){return (u.p?.maxSpeed||0)*CRUISE_SPEED_TARGET.target;}
 function craftPassSpeed(u){return craftCruiseSpeed(u);}
 function craftWantSpeed(u,t){return Math.max(0,craftBaseSpeed(u,t)+(u.eV||0));}/* v30 with what its height has given or taken (craftEnergyStep) */

@@ -45,6 +45,10 @@ test('the trial: the trigger holds the force on for the stand-down time; the tim
  const trial={t:5,shotAt:0,recoilAt:null,fire:false,turrets:[{fed:true}]},cx=vm.createContext({C,trial,trialRecoilGun:t=>!!t.fed,trialGunOrdered:()=>true});vm.runInContext(line+';globalThis.f=trialShooting;',cx);
  assert.equal(cx.f(),false,'a capture just taken is not a shot');trial.fire=true;assert.equal(cx.f(),true);trial.fire=false;trial.t=5+C.SHIELD_STOW.standDownS-.1;assert.equal(cx.f(),true);trial.t=5+C.SHIELD_STOW.standDownS;assert.equal(cx.f(),false);
 });
+test('fighters fight at the speed they had: the quicker stop does not widen their turns beyond their guns',()=>{
+ /* the bundled X-wing and TIE/ln: rated acceleration in G, turn rate in rad/s, the speed they turned at before accelScale went from 1/500 to 1/100 */
+ for(const [name,g,w,before] of [['X-wing',2898,.2252,252],['TIE/ln',3570,.2967,236]]){const p={accel:g*C.G0*C.FLEET_RULES.accelScale,turnRate:w},v=C.cornerSpeed({p});near(v,before,.01,name);assert.ok(v/w<1.5*C.CRAFT_DOGFIGHT.gun,`${name}: a circle of ${v/w} m`);}
+});
 test('the design screen: the cruise at the MGLT, and the new texts read in English',()=>{
  const S=D.design(C).S,w=S.wakeCruise,top=Math.round(S.MGLT);near(w.mgltTop,S.MGLT,1e-6,'the design\'s MGLT');near(w.speedMps,w.mgltTop*299.792458,1e-9);assert.equal(w.controlled,false);assert.ok(w.freeSpeedMps>w.speedMps);
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),a=app.indexOf('function cruiseSpeedText('),b=app.indexOf('// 2026-12-07 (user',a),cx=vm.createContext({C,num:String,sci:x=>x.toExponential(2),fuelHoursText:s=>s+' s'});vm.runInContext(app.slice(a,b)+';globalThis.rows=wakeCruiseRows;',cx);const row=cx.rows(S)[0];assert.equal(row[0],'巡航速度（通常航行の最高速度）');assert.ok(row[1].endsWith(`（${top} MGLT）`),row[1]);
