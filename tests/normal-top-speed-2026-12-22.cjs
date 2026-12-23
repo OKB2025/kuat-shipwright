@@ -68,3 +68,21 @@ test('the design screen: the cruise at the MGLT, and the new texts read in Engli
  const storage=new Map(),c=vm.createContext({navigator:{language:'en-US'},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},CustomEvent:function(){},dispatchEvent(){},console});c.window=c;c.globalThis=c;for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c,{filename:f});
  for(const s of [row[0],row[1],'最大速力（通常航行）','最大速力（戦闘時）','最高速度まで減速中','最高'])assert.doesNotMatch(c.KSI18n.t(s),/[ぁ-んァ-ヶ一-龠]/,s);
 });
+// 2026-12-23 (additional review): the switch 「停止力：常に入」 is the pilot's. Left in the orders of a ship handed back to the map, it held that ship and its whole group to battle speed for good.
+test('the pilot’s switch of the holding force goes when the pilot leaves: the ship and its group cruise again',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),fn=n=>{const a=app.indexOf('\nfunction '+n+'(');assert.ok(a>0,n);const l=app.slice(a+1,app.indexOf('\n',a+1));return /\}\s*$/.test(l)&&l.split('{').length===l.split('}').length?l:app.slice(a+1,app.indexOf('\n}',a)+2);};
+ const run=press=>{const {w,us,g,dir}=world(),me=us[0],voy={w,pilot:{uid:me.id,sys:me.sys},quiet:true},cx=vm.createContext({C,trial:{battle:{me}},voy,trialSystemsUnit:()=>me,trialStowUpdate:()=>false,trialHoldingLabel:()=>'',toast:()=>{},voyOver3D:()=>{},document:{querySelector:()=>null}});
+  vm.runInContext(fn('trialHoldingToggle')+'\n'+fn('trialHoldingLeave')+'\n'+fn('voyPilotEnd')+';globalThis.press=trialHoldingToggle;globalThis.leave=voyPilotEnd;',cx);
+  me.manual=true;me.order={...me.order,ion:'off'};if(press){cx.press();assert.equal(me.order.holding,'on');}cx.leave();assert.equal(me.manual,false);assert.equal(Object.hasOwn(me.order,'holding'),false);assert.equal(me.order.ion,'off','the other orders stay');
+  assert.equal(R.orderGroup(w,g.id,{type:'move',point:us[0].pos.map((x,i)=>x+dir[i]*1.2e6)}),true);let top=0;for(let i=0;i<200;i++){R.tick(w,.25);top=Math.max(top,...us.map(u=>C.len(u.velocity)));}return top;};
+ const plain=run(false),after=run(true);near(after,plain,1e-9);assert.ok(after>.85*C.normalTopSpeed(unit(true)),'normal travel: '+after);
+ // whoever hands a flown ship over takes the switch off: no other way out was added without it
+ const ways=[...app.matchAll(/\b\w+\.manual ?= ?false;/g)];assert.equal(ways.length,2);for(const m of ways)assert.match(app.slice(m.index,m.index+330),/trialHoldingLeave\(\w+\)/);
+});
+test('the trial’s record 0→全速 is not taken across a change of the holding force: each has its own full speed',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),a=app.indexOf(' const r=trial.rec,vmax='),b=app.indexOf(' if(Math.abs(trial.rudder)===2',a);assert.ok(a>0&&b>a);
+ const trial={rec:{top:0},t:0,vf:0,controlSpeed:null},unit={cruising:true},cx=vm.createContext({C,trial,unit,p:{maxSpeed:875},trialThrottleCommand:()=>1});vm.runInContext('globalThis.step=()=>{'+app.slice(a,b)+'};',cx);
+ const go=(t,v)=>{trial.t=t;trial.vf=v;trial.controlSpeed=unit.cruising?13130:null;cx.step();};
+ go(0,0);assert.ok(trial.rec.run);go(1.8,6400);assert.ok(trial.rec.run);delete unit.cruising;go(1.85,6400);assert.equal(trial.rec.run,null,'the shot brought the force on: the run is off');assert.equal(trial.rec.accel,undefined);
+ unit.cruising=true;go(20,0);go(23.7,13000);assert.ok(Math.abs(trial.rec.accel-3.7)<1e-9,'an undisturbed run is taken');
+});

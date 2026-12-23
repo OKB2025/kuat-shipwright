@@ -42,8 +42,12 @@ if (process.argv[2] === '--add') {
 if (process.argv[2] === '--carried') {
   const listFile = path.join(dir, 'manifest.json'), list = JSON.parse(fs.readFileSync(listFile, 'utf8')), figures = {}, changed = [];
   const present = ref => figures[ref] ??= (() => { const f = path.join(root, 'data/examples', ref, 'craft.json'); if (!/^[a-z][a-z0-9_]*$/.test(ref) || !fs.existsSync(f)) return {none: true}; const {blueprintSha256: _own, ...rest} = JSON.parse(fs.readFileSync(f, 'utf8')); return rest; })();
+  // Every file is checked against the list first and written only when all are ready, the list right after them: a run that broke off half way left files the next
+  // run took for up to date, with a list that no longer matched (additional review 2026-12-23).
+  const files = [];
   for (const [key, m] of Object.entries(list.designs)) {
-    const before = zlib.gunzipSync(fs.readFileSync(path.join(root, m.file))), d = JSON.parse(before.toString('utf8')); let n = 0;
+    const stored = fs.readFileSync(path.join(root, m.file)); if (sha(stored) !== m.gzip_sha256) { console.error(key + ': the stored file does not match assets/source/examples/manifest.json (a run that broke off?). Nothing was written; take the files and the list from one state first.'); process.exit(1); }
+    const before = zlib.gunzipSync(stored), d = JSON.parse(before.toString('utf8')); let n = 0;
     for (const row of d.plannedAir || []) {
       if (!row.design?.ref || row.design.blueprint) continue;
       const own = present(row.design.ref); if (own.none) { console.error(key + ': no bundled craft ' + row.design.ref + ' (left as it is)'); continue; }
@@ -51,9 +55,10 @@ if (process.argv[2] === '--carried') {
     }
     if (!n) continue;
     const raw = Buffer.from(JSON.stringify(d)), gz = zlib.gzipSync(raw, {level: 9});
-    writeNew(path.join(root, m.file), gz); Object.assign(m, {gzip_sha256: sha(gz), source_sha256: sha(raw), source_bytes: raw.length}); changed.push(key);
+    files.push([path.join(root, m.file), gz]); Object.assign(m, {gzip_sha256: sha(gz), source_sha256: sha(raw), source_bytes: raw.length}); changed.push(key);
     console.log(key + ': ' + n + ' carried craft brought up to date');
   }
+  for (const [file, gz] of files) writeNew(file, gz);
   if (changed.length) writeNew(listFile, JSON.stringify(list, null, 1) + '\n');
   console.log(changed.length ? 'Next: run this script without arguments, then node scripts/refresh-examples.cjs --keys ' + changed.join(',') : 'Every carried craft is up to date');
   process.exit(0);

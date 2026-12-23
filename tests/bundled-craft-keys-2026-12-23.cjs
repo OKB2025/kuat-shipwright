@@ -1,0 +1,51 @@
+// 2026-12-23 (additional review of #184): the key of a craft bundled with the game is a hash of its figures and changes with them (Core.FLEET_PROFILE_VERSION).
+// What a player saved by an earlier version must still name the same craft: the wing of a faction they made, the squadrons of a mission, the craft a design carries.
+// Run: node --test tests/bundled-craft-keys-2026-12-23.cjs
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),plain=x=>JSON.parse(JSON.stringify(x));
+const {C,R,data}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),NOW=plain(R.exampleCraftKeys);
+// The keys of the published versions: the figures of 2026-12-20 (calculation version 82) and of 2026-12-22 (version 84).
+const FORMER={
+ v82:{a_sf_01_b_wing:'dsnf90h8t_14t129q',a_wing_remodel:'dsn1bhzexj_1i1r31i',tie_d:'dsnlq6fxr_wtzy6a',tie_ln_remodel:'dsn1yogry_6z6zf9',u_wing:'dsntirtto_10btl5t',x_wing_remodel:'dsn10g3g3e_smzdvn'},
+ v84:{a_sf_01_b_wing:'dsn1ew6o23_35czak',a_wing_remodel:'dsnh3l5dy_4zzzgz',tie_d:'dsn17sf4cj_1kn52xe',tie_ln_remodel:'dsntmpbws_1chdtgt',u_wing:'dsn1jhz9ub_1q8lgvw',x_wing_remodel:'dsn1b4frpl_1gixqug'}};
+const WING=['tie_d','tie_d','u_wing','x_wing_remodel','a_wing_remodel','a_sf_01_b_wing'];
+// A bundled craft's record as an earlier version wrote it into a save: its figures of that version, its name (ref), no blueprint.
+const older=ref=>{const d=plain(R.CRAFT[NOW[ref]].snapshot);d.craft.powerProfile.profileVersion=84;d.craft.accelG=1;return d;};
+
+test('a faction made by an earlier version keeps the craft chosen for it; a definition now names them too',()=>{
+ for(const [v,keys] of Object.entries(FORMER)){
+  const d=R.normalizeFactionDef({id:'u_old',name:'Old',base:'rebel',craft:WING.map(k=>keys[k])});assert.deepEqual(plain(d.craft),WING.map(k=>NOW[k]),v);assert.deepEqual(plain(d.craftRef),WING,v+': by name from now on');
+  assert.deepEqual(plain(R.normalizeFactionDef(plain(d))),plain(d),v+': the same after a round trip');
+ }
+ // a later version: keys nobody has written down, but the names beside them
+ const later=R.normalizeFactionDef({id:'u_later',name:'Later',base:'rebel',craft:WING.map((k,i)=>'dsnlater_'+i),craftRef:WING});assert.deepEqual(plain(later.craft),WING.map(k=>NOW[k]));
+ // a craft taken out leaves its place; names that are no craft, or belong to the language, change nothing
+ assert.deepEqual(plain(R.normalizeFactionDef({id:'u_gap',base:'rebel',craft:['',NOW.u_wing],craftRef:['tie_d','u_wing']}).craft),[NOW.u_wing]);
+ for(const ref of ['constructor','__proto__','nobody',null,7,{}])assert.deepEqual(plain(R.normalizeFactionDef({id:'u_odd',base:'rebel',craft:['constructor','dsn_nobody'],craftRef:[ref,ref]}).craft),plain(R.CRAFT_MIX.rebel));
+ // a made faction without a bundled craft in its wing has no names to keep
+ const bare=R.normalizeFactionDef({id:'u_bare',base:'rebel'});assert.equal(bare.craft.length,bare.craftRef.length);
+});
+test('a scenario brings such a faction with its wing',()=>{
+ const sc=R.normalizeScenario({sides:[{faction:'u_sc'},{faction:'empire'}],factions:[{id:'u_sc',name:'S',base:'rebel',craft:WING.map(k=>FORMER.v84[k])}]});
+ assert.deepEqual(plain(sc.factions[0].craft),WING.map(k=>NOW[k]));R.unregisterFaction('u_sc');
+});
+test('the squadrons of a saved mission are of today’s craft again when it is opened',()=>{
+ const a=app.indexOf('function voyCraftNow('),b=app.indexOf('function voyOrbatLoad(',a),o=/const voyObShips = [^\n]+/.exec(app)?.[0];assert.ok(a>0&&b>a&&o);
+ const cx=vm.createContext({C,R,console});vm.runInContext(o+'\n'+app.slice(a,b)+';globalThis.go=voyCraftNow;',cx);
+ const own={craft:'dsnmine',n:6,design:{ref:'mine',name:'Mine',blueprint:{parts:[]},craft:{role:'fighter',powerProfile:{profileVersion:84}}}},gone={craft:'dsn_nobody',n:3};
+ const ob={ctgs:[{tgs:[{ships:[{air:[{craft:FORMER.v84.tie_ln_remodel,n:12,name:'A',design:older('tie_ln_remodel')},{craft:FORMER.v84.u_wing,n:4},own,gone]},{}]}]}]};assert.equal(R.CRAFT[FORMER.v84.tie_ln_remodel],undefined,'the key is unknown to this version');
+ cx.go(ob);const air=ob.ctgs[0].tgs[0].ships[0].air;
+ assert.equal(air[0].craft,NOW.tie_ln_remodel);assert.equal(air[0].n,12);assert.equal(air[0].name,'A');assert.equal(air[0].design.craft.powerProfile.profileVersion,C.FLEET_PROFILE_VERSION);
+ assert.equal(air[1].craft,NOW.u_wing,'a row with a key alone');assert.equal(air[1].design.ref,'u_wing');
+ assert.equal(air[2].craft,'dsnmine','a craft of the player’s own, whose figures have to be worked out from its plans, waits for the battle');assert.equal(air[3].craft,'dsn_nobody');
+ // both ways a mission is opened run it, before its squadrons are looked at
+ for(const [from,to] of [['async function msLoadAsync(','voyDropRetiredAir(MS.ob)'],['function msCloudPull(','voyDropRetiredAir(st.ob)']]){const i=app.indexOf(from),j=app.indexOf(to,i);assert.ok(i>0&&j>i);assert.match(app.slice(i,j),/voyCraftNow\((?:MS|st)\.ob\)/,from);}
+});
+test('a design that carries a bundled craft keeps that craft’s fuel when an earlier version saved it',()=>{
+ const fresh=plain(R.CRAFT[NOW.x_wing_remodel].snapshot),old=older('x_wing_remodel'),lost=plain(old);delete lost.craft.powerProfile;Object.assign(lost,{requiresBlueprint:true,legacyReadOnly:true,sourceProfileVersion:84});
+ for(const d of [old,lost]){const c=C.cleanDesignCraft({...d,name:'Red'});assert.equal(c.requiresBlueprint,undefined);assert.equal(c.name,'Red');assert.deepEqual(plain({...c,name:0}),plain({...C.cleanDesignCraft(fresh),name:0}),'today’s figures');assert.equal(R.registerDesignCraft({...d,name:'Red'}),NOW.x_wing_remodel,'and it flies as the bundled craft');}
+ const row=d=>({kind:'craft',n:12,design:d}),sortie=d=>C.plannedSortie(row(C.cleanDesignCraft(d)));assert.ok(sortie(fresh).fuel);assert.deepEqual(plain(sortie(old).fuel),plain(sortie(fresh).fuel));
+ // a craft of the player’s own is left alone
+ const mine={...old,ref:'mine'};assert.equal(C.bundledCraftNow(mine),mine);assert.equal(C.cleanDesignCraft(mine).requiresBlueprint,true);const plans={...old,blueprint:{parts:[]}};assert.equal(C.bundledCraftNow(plans),plans);assert.equal(C.bundledCraftNow(fresh),fresh);
+});

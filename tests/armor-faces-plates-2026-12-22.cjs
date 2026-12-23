@@ -78,3 +78,18 @@ test('a face set with the symmetry on goes to the face that is its mirror image 
    for(const [q,f] of L){const m=facing(q.id,f),k=turn.get(q.id);assert.ok(C.dot(m,n.map((v,i)=>v*k[i]))>.999,`${face} -> ${q.id}:${f}`);seen++;}}}
  assert.ok(seen>=100,`${seen} faces looked at`);
 });
+
+// 2026-12-23 (additional review): the plates round the machinery were worked out again at every step of the 集中防御 slider (0.1-0.3 s each on a big ship), and the outline of the picked
+// face stayed where the structure had been.
+test('while the hand is on the 集中防御 slider or a partition the plates wait; the outline of the picked face follows its structure',()=>{
+ const at=app.indexOf('let zoneArmorKey='),body=app.slice(at,app.indexOf('\nfunction refreshZoneFill(',at));assert.ok(at>0&&/function zoneArmorWait\(\)/.test(body));let work=0,due=null;
+ const cx=vm.createContext({ship:{armor:{cit:1},parts:[],zones:null},S:{},st:{view:'xray',zone:{}},fleet:{mode:'design'},trial:{},voy:{},eng:{adoptedGen:1,statsGen:1},zoneActive:()=>false,C:{zoneArmorSolids:()=>{work++;return [];}},Gfx:{meshZoneArmor:()=>({mesh:1,lines:1}),Geo:function(){},lineSet:()=>({out:()=>1})},view:{upload(){},setLines(){}},requestDraw(){},setTimeout:f=>(due=f,7),clearTimeout:()=>{due=null;}});
+ vm.runInContext(body+';globalThis.redraw=refreshZoneArmor;globalThis.wait=zoneArmorWait;',cx);cx.redraw();assert.equal(work,1);
+ for(let i=0;i<20;i++){cx.wait();cx.ship.armor.cit+=.05;cx.redraw();}assert.equal(work,1,'none while the slider moves');due();assert.equal(work,2,'once when it rests');cx.redraw();assert.equal(work,2);cx.ship.armor.cit=3;cx.redraw();assert.equal(work,3,'and at once for any other change');
+ assert.match(app,/case 'arc': zoneArmorWait\(\); live\('集中防御'/);
+ // a step that fails part way (the zone picture) still lets the plates come back
+ const m=app.indexOf('function zoneMoveLive('),move=app.slice(m,app.indexOf('\n}',m)+2),mx=vm.createContext({beginDrag(){},C:{zoneMove:()=>({ok:true,at:5})},ship:{},$:()=>null,zonePos:String,zoneArmorLater:0,clearTimeout(){},refreshZoneOverlay(){throw Error('x');},zoneArmorWait(){mx.waits=(mx.waits||0)+1;}});
+ vm.runInContext(move+';globalThis.go=zoneMoveLive;',mx);assert.throws(()=>mx.go(1,5),/x/);assert.equal(mx.waits,1);
+ const f=app.indexOf('function finishEngineAdoption('),fin=app.slice(f,app.indexOf('\n}',f)+2),seen=[],fx=vm.createContext({ship:{},eng:{gen:3,adoptedGen:3},st:{plateFace:{id:4,face:'top'}},plateFaceShow:(id,face)=>seen.push([id,face]),titleVisible:()=>false,...Object.fromEntries(['hideBusyOverlay','refreshOverlay','renderPanelInfo','updateAviationUI','refreshDerivedPanel','autosave','engineStatus'].map(n=>[n,()=>{}]))});
+ vm.runInContext(fin+';globalThis.go=finishEngineAdoption;',fx);fx.go({gen:3},true);assert.deepEqual(seen,[[4,'top']],'the new shapes are in: its outline is laid out again');fx.st.plateFace=null;fx.go({gen:3},true);assert.equal(seen.length,1);
+});
