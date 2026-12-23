@@ -42,3 +42,11 @@ test('the placement catalogue offers the craft weapons with the app weapon lists
  for(const k of ['cbomb'])assert.equal(keys.includes(k),false,k+' is retired (bomb-bay compartments)');
  assert.ok(keys.includes('pd')&&keys.includes('stl'));
 });
+// 2026-12-23 #178 (user「脚は円形のアクチュエーターパーツと構造物パーツで作られ」): a joint can only be laid on a face; the structure picked after it used to inherit that way, and a leg tapped under the joint
+// stood along the joint's rim instead of upright.
+test('a part with a single way of placing does not hand that way on to the next structure, and a way the user picked stays',()=>{
+ const t=setup(),pick=k=>{t.run(`palettePick('part','${k}');designUIPlacementHTML()`);return t.run('designUI.mode');};
+ assert.equal(pick('struct'),'horizontal');
+ for(const k of ['actuator','wheel','thruster']){assert.equal(pick(k),'surface',k);assert.equal(pick('struct'),'horizontal','the structure after '+k);}
+ t.run(`designUI.mode='surface'`);/* what the button 面配置 sets */assert.equal(pick('struct'),'surface');assert.equal(pick('actuator'),'surface');assert.equal(pick('struct'),'surface','the user picked it');
+});

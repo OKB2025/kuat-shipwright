@@ -88,3 +88,13 @@ test('a pasted clipboard drops the withdrawn empty-zone box and counts it for th
  assert.equal(m.parts.length,1);assert.equal(m.parts[0].k,'zoneStorage','the storage box is kept as it is');assert.equal(m._consolidated.zoneCrew,1,'the crew box is dropped and counted');assert.equal(m._consolidated.zoneEmpty,1);assert.equal(m._consolidated.unknown,undefined,'not turned into a stand-in');
  assert.equal(C.migrateRetiredZoneBoxes({parts:[clip.parts[1]]}).parts.length,1,'a clipboard without one is left as it is');
 });
+// 2026-12-23 #196: the room alone (the decks' free room, the picture of the zones) was kept under a key without the box's place and size, so a box moved or resized in the open design stood on
+// the decks at its old place until the design was opened again. Every kind of box, moved and made larger, against a copy opened afresh.
+test('a zone box that is moved or resized in the open design is measured where it stands now, as in a copy opened afresh',()=>{
+ for(const k of ['zoneHangar','zoneStorage','zoneCharge']){
+  const s=C.newShip({...C.HULLS.block,L:60,W:24,H:20},'Boxes','corvette');s.zoning='decks';s.zoningVersion=1;
+  s.parts.push({id:s.nextId++,k:'gen',c:[10,10,0],d:4},{id:s.nextId++,k,c:[30,6,0],d:Math.cbrt(12*8*4),room:[12,8,4]});C.syncCompartments(s);C.snapDeckParts(s);
+  const q=s.parts.find(p=>p.k===k),fresh=()=>C.deserialize({...JSON.parse(C.publicJSON(s)),format:'starship-yard',v:3}),room=x=>C.computeStats(x).deckPlan.usableM3,zone=x=>{const z=C.zoneReport(x,true).zones.find(z=>z.structure===q.id);return [z.volume,...z.centre];};
+  const check=what=>{const now=[room(s),...zone(s)],opened=[room(fresh()),...zone(fresh())];now.forEach((v,i)=>near(v,opened[i],1e-9*Math.max(1,Math.abs(v)),k+' '+what+' '+i));return now;};
+  const a=check('as laid');q.c=[45,q.c[1],0];const b=check('moved');near(b[2]-a[2],15,1.5,k+' its centre moved with it');q.room=[24,16,q.room[2]];q.d=Math.cbrt(24*16*q.room[2]);const c=check('made larger');near(c[1]/b[1],4,.05,k+' its room');assert.ok(c[0]<b[0]-500,k+' takes more of the deck: '+b[0]+' then '+c[0]);}
+});
