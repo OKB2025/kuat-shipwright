@@ -3369,7 +3369,9 @@ function v3StructTriangles(pt){
   }
   // The wedge origin lies on its diagonal roof, so it cannot determine
   // which winding faces outward. The ring mean is strictly inside the solid.
-  const interior=pt.form==='wedge'?mul(rings.flat().reduce((a,b)=>add(a,b),[0,0,0]),1/(n*rings.length)):pt.c;
+  // 2026-12-23 the same for a block whose top is shifted (上面 前後・左右): shifted by more than its length its centre lies beyond its
+  // sides, some faces were turned inward and its volume, and so its mass, came out up to twice too large (a leaning leg).
+  const interior=pt.form==='wedge'||pt.offsetX||pt.offsetZ?mul(rings.flat().reduce((a,b)=>add(a,b),[0,0,0]),1/(n*rings.length)):pt.c;
   const push=(a,b,c)=>{let nn=cross(sub(b,a),sub(c,a)),cen=mul(add(add(a,b),c),1/3);if(dot(nn,sub(cen,interior))<0)[b,c]=[c,b];tri.push(...a,...b,...c);};
   for(let j=0;j<levels;j++)for(let i=0;i<n;i++){const k=(i+1)%n;push(rings[j][i],rings[j+1][i],rings[j+1][k]);push(rings[j][i],rings[j+1][k],rings[j][k]);}
   for(const j of [0,levels]){const c=mul(rings[j].reduce((a,b)=>add(a,b),[0,0,0]),1/n);for(let i=0;i<n;i++)push(c,rings[j][i],rings[j][(i+1)%n]);}
@@ -4209,8 +4211,8 @@ function liveUnpiercedStructTriangles(p){
   if(p.form==='shell')return shellTriangles(p);
   if(p.form!=='chamfer')return v3StructTriangles(p);
   const key=JSON.stringify([p.c,p.s,p.angles,p.taper,p.surfaceNormal,p.pitch,p.roll,p.yaw,p.corner,p.aftWidth,p.foreWidth,p.offsetX,p.offsetZ]);if(p._shape?.key===key)return p._shape.t;
-  const rings=[0,1].map(t=>chamferRing(p,t).map(([x,z])=>worldStruct(p,[x,(t-.5)*p.s[2],z]))),out=[];
-  const put=(a,b,c)=>{if(dot(cross(sub(b,a),sub(c,a)),sub(mul(add(add(a,b),c),1/3),p.c))<0)[b,c]=[c,b];out.push(...a,...b,...c);};
+  const rings=[0,1].map(t=>chamferRing(p,t).map(([x,z])=>worldStruct(p,[x,(t-.5)*p.s[2],z]))),out=[],inside=p.offsetX||p.offsetZ?mul(rings.flat().reduce((a,b)=>add(a,b),[0,0,0]),1/16):p.c;/* 2026-12-23 a shifted top: as in v3StructTriangles */
+  const put=(a,b,c)=>{if(dot(cross(sub(b,a),sub(c,a)),sub(mul(add(add(a,b),c),1/3),inside))<0)[b,c]=[c,b];out.push(...a,...b,...c);};
   for(let i=0;i<8;i++){const j=(i+1)%8;put(rings[0][i],rings[1][i],rings[1][j]);put(rings[0][i],rings[1][j],rings[0][j]);}
   for(let j=0;j<2;j++){const c=mul(rings[j].reduce((a,b)=>add(a,b),[0,0,0]),1/8);for(let i=0;i<8;i++)put(c,rings[j][i],rings[j][(i+1)%8]);}
   p._shape={key,t:Float32Array.from(out)};return p._shape.t;
