@@ -41,13 +41,16 @@ test('a round ends on the ground, where it struck it, and not in a trial over a 
  run(`b={prev:[0,${R}+4,0],pos:[300,${R}+4,0],life:1};trialGroundCut(b);trialGroundStrike(b)`);assert.equal(run('b.life'),1);
  const orbit=ground({ground:false});orbit(`trial.P=[0,${R}+3,0];var b={prev:[0,${R}+4,0],pos:[300,${R}-96,0],life:1};trialGroundCut(b);trialGroundStrike(b)`);assert.equal(orbit('b.life'),1);
 });
-test('the four marks stand on the ground within the reach of the guns, apart from each other and from the vehicle, the first straight ahead',()=>{
- for(const [L,reach] of [[20,860],[300,2800],[2,194]]){
-  const run=ground({p:{len:L,width:L*.4,grid:{P:1}},turrets:[{reach,pd:false},{reach:9e4,pd:true}],battle:{b:{units:[]}}});assert.equal(run('trialGroundReach()'),reach);const at=[];
+// 2026-12-23: a vehicle that drives finds the way straight ahead free (it ran into the first mark at full throttle); one that stands has the first straight ahead.
+test('the four marks stand on the ground within the reach of the guns, apart from each other and from the vehicle, the first straight ahead of one that stands, none in the way of one that drives',()=>{
+ for(const [L,reach] of [[20,860],[300,2800],[2,194]])for(const still of [true,false]){
+  const run=ground({still,p:{len:L,width:L*.4,grid:{P:1}},turrets:[{reach,pd:false},{reach:9e4,pd:true}],battle:{b:{units:[]}}});assert.equal(run('trialGroundReach()'),reach);const at=[];
   for(let i=0;i<4;i++){const pos=get(run(`(()=>{const p=trialGroundMark(${i},true);trial.battle.b.units.push({trialTarget:${i},at:p});return p;})()`));near(len(pos),R+3,1e-6,'on the ground');at.push(pos);}
   const P=get(run('trial.P')),d=at.map(p=>len(p.map((v,k)=>v-P[k])));[9,14,20,27].forEach((k,i)=>near(d[i],reach*k/40+L*.6,.01)/* along the ground; the straight line is a few mm off */);assert.ok(d.at(-1)-L*.6<reach);
   for(let i=0;i<4;i++)for(let j=0;j<i;j++)assert.ok(len(at[i].map((v,k)=>v-at[j][k]))>L*1.2-1e-6,`${L} m: ${i} and ${j}`);
-  const f=get(run('trialCol(trial.R,0)')),to=at[0].map((v,k)=>v-P[k]);near((to[0]*f[0]+to[1]*f[1]+to[2]*f[2])/len(to),1,1e-6,'the first is straight ahead');
+  const f=get(run('trialCol(trial.R,0)')),beside=at.map(p=>{const to=p.map((v,k)=>v-P[k]),x=to[0]*f[0]+to[1]*f[1]+to[2]*f[2];return {x,off:len(to.map((v,k)=>v-x*f[k]))};});
+  if(still){assert.ok(beside[0].x>0);near(beside[0].off/d[0],0,1e-3,'the first is straight ahead');}
+  else{for(const b of beside)assert.ok(b.off>(L+L*.4)*.5,`${L} m: ${b.off} m off the way`);assert.ok(beside[0].off<(Math.max(10,L)+Math.max(8,L*.4))*.6&&beside[0].x>d[0]*.7,'the first stands just beside it');}
  }
  assert.equal(ground()('trialGroundReach()'),C.FITS.claser.gunRule.rangeM,'without a gun or a missile: the reach of a fighter\'s laser');
 });
@@ -68,7 +71,7 @@ test('a standing vehicle answers no throttle, and the star map, jumps, start pla
  assert.match(app,/if\(trial\.ground&&\(cmd==='map'\|\|cmd==='start'\|\|cmd\.startsWith\('jump:'\)\|\|\/\^\(spawn\|wing\)\/\.test\(cmd\)\)\)\{toast\(/);
 });
 test('every new line of the ground trial has its English',()=>{
- for(const s of ['設計した車両を地上から走らせ、速度・加速・旋回と武装の射界を確かめます。ノズルで進み、動き方は航空機と同じです。','設計した車両を地上に置き、停止したまま、砲塔の旋回・射界・射撃を確かめます。','反応炉の出力がないため公試に出られません。反応炉と燃料の供給を確認してください。','反応炉の出力がないため公試を行えません。反応炉と燃料の供給を確認してください。','車輪・脚での走行はまだ計算しません。表示する速度はノズルによるものです。','車輪・脚での走行はまだ計算しないため、速度は表示しません。','車輪・脚での走行はまだ計算しないため、停止したまま試験します','ノズルがないため動けません。','加速度が 0 G のため動けません。推進・慣性補償・構造の上限を確認してください。','地上の公試では使いません','接地','自車','左いっぱい','直進','右いっぱい','水平・直進','水平に戻し、直進に戻す（Z・X）','主砲の射界外です','主砲の射界外 — 車体の向きを変えてください','コルサント 地上','車両の公試']){assert.ok(app.includes(s)||page.includes(s),s);assert.doesNotMatch(en(s),JA,s);}
+ for(const s of ['設計した車両を地上から走らせ、速度・加速・旋回と武装の射界を確かめます。ノズルで進み、動き方は航空機と同じです。','設計した車両を地上に置き、停止したまま、砲塔の旋回・射界・射撃を確かめます。','電源がないため公試に出られません。充電区画を作るか、反応炉と燃料の供給を確認してください。','電源がないため公試を行えません。充電区画を作るか、反応炉と燃料の供給を確認してください。',/* 2026-12-23 #192 (user「反応炉は基本車両には搭載しない方針で」): a vehicle runs on its charging zones, so the refusal speaks of its power, not of a reactor alone */'車輪・脚での走行はまだ計算しません。表示する速度はノズルによるものです。','車輪・脚での走行はまだ計算しないため、速度は表示しません。','車輪・脚での走行はまだ計算しないため、停止したまま試験します','ノズルがないため動けません。','加速度が 0 G のため動けません。推進・慣性補償・構造の上限を確認してください。','地上の公試では使いません','接地','自車','左いっぱい','直進','右いっぱい','水平・直進','水平に戻し、直進に戻す（Z・X）','主砲の射界外です','主砲の射界外 — 車体の向きを変えてください','コルサント 地上','車両の公試']){assert.ok(app.includes(s)||page.includes(s),s);assert.doesNotMatch(en(s),JA,s);}
  for(const s of ['公試記録　最高速度 24 m/s · 0→全速 — · 旋回径 — · 射撃 6 発 / 命中 4 / 撃破 1','公試記録　射撃 23 発 / 命中 4 / 撃破 1','W/S スロットル · A/D 左右 · R/F 上げ下げ · Q/E ロール · Space 射撃 · C 斉射/連続 · M ミサイル · L ミサイル照準 · G 主砲照準 · H スクリーンショット · Z 水平復帰 · X 直進 · V 視点 · ドラッグで照準 · ホイールで距離','Space 射撃 · C 斉射/連続 · M ミサイル · L ミサイル照準 · G 主砲照準 · H スクリーンショット · V 視点 · ドラッグで照準 · ホイールで距離'])assert.doesNotMatch(en(s),JA,s);
  const help=page.match(/<dt>車両の公試<\/dt><dd>([^<]*)<\/dd>/);assert.ok(help);assert.doesNotMatch(en(help[1]),JA);
 });
