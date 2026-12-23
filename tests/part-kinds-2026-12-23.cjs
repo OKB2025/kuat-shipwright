@@ -20,6 +20,7 @@ test('a row made now names every kind; a kind added later leaves it in use, a ch
 test('the strategic map and the Worker read a stored row over its own kinds',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),engine=fs.readFileSync(path.join(root,'js/engine.js'),'utf8'),a=app.indexOf('const VOY_COST_SIGNATURE='),b=app.indexOf('\n}\n',a);assert.ok(a>0&&b>a);
  const cx=vm.createContext({C});vm.runInContext(app.slice(a,b+3)+';this.stale=voyCostStale;',cx);
- for(const [key,row] of rows){assert.equal(cx.stale({...row,src:'example'}),false,key);assert.equal(cx.stale({...row,src:'example',model:{...row.model,costSignature:'other'}}),true,key);assert.equal(cx.stale({...row,src:'example',model:{...row.model,kinds:C.modelKinds()}}),true,key+': the signature of other kinds');}
+ // 2026-12-23 #194: the two Imperials' rows were worked out again and name every kind; "other kinds" are the ones the row does not name.
+ for(const [key,row] of rows){const other=C.storedKinds(row.model)===C.modelKinds()?C.storedKinds({}):C.modelKinds();assert.equal(cx.stale({...row,src:'example'}),false,key);assert.equal(cx.stale({...row,src:'example',model:{...row.model,costSignature:'other'}}),true,key);assert.equal(cx.stale({...row,src:'example',model:{...row.model,kinds:other}}),true,key+': the signature of other kinds');}
  assert.equal((engine.match(/C\.profileModelKey\(C\.storedKinds\(/g)||[]).length,3,'the prepared file and both kinds of row');
 });
