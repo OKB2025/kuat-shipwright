@@ -9,9 +9,10 @@ const older=(s,zoning)=>{const o=J(C.serialize(s));delete o.zoning;delete o.zoni
 const read=o=>{const d=C.deserialize(J(o)),e=C.deserialize(J(o),{deferPlacementGeometry:true});assert.equal(C.shipZoning(e),C.shipZoning(d),'the editor loads with the placement pass put off');return d;};
 const blank=(L,W,H,plan='rect')=>C.newShip({L,W,H,sec:'rect',plan},'Zoning fixture');
 
-test('every new design starts with zones, whatever its size and class; the pick is saved with the mark of its rule and read back as it is',()=>{
- for(const [L,W,H,cls] of [[12,8,3,'starfighter'],[30,14,6,'smallcraft'],[150,40,30,undefined],[1600,785,262,'destroyer']]){
-  const s=C.newShip({L,W,H},'New',cls);assert.equal(C.shipZoning(s),'decks');
+// 2026-12-23 #199 (user「車両作成では甲板は基本なしで」): a vehicle starts without, whatever its size; its designer can still pick decks.
+test('every new design but a vehicle starts with zones, whatever its size and class; the pick is saved with the mark of its rule and read back as it is',()=>{
+ for(const [L,W,H,cls] of [[12,8,3,'starfighter'],[30,14,6,'smallcraft'],[150,40,30,undefined],[1600,785,262,'destroyer'],[3.7,1,1,'vehicle'],[20,7.3,22.5,'vehicle'],[140,40,30,'vehicle'],[300,90,60,'vehicle']]){
+  const s=C.newShip({L,W,H},'New',cls);assert.equal(C.shipZoning(s),cls==='vehicle'?'parts':'decks');
   for(const z of ['parts','decks']){s.zoning=z;const o=J(C.serialize(s));assert.equal(o.zoning,z);assert.equal(o.zoningVersion,1);const r=read(o);assert.equal(C.shipZoning(r),z);assert.equal(r.zoningVersion,1);assert.equal(r.deckMigration,undefined,'a pick is no conversion');}}
 });
 
@@ -29,6 +30,10 @@ test('a save without the mark reads by the size of the finished design: a craft 
   const r=read(older(s));assert.ok(r.hull.assembly&&C.isCraft(r));assert.equal(C.shipZoning(r),'parts','the 150 m hull was deleted, a 20 m body stands in its place');}
  {const s=blank(70,20,10);s.hull.start=.3;const r=read(older(s));assert.ok(C.isCraft(r));assert.equal(C.shipZoning(r),'parts','a 70 m hull that begins at 30 % is 49 m long');}
  {const s=blank(50,14,8);s.parts.push({id:s.nextId++,k:'struct',form:'box',c:[25,30,0],s:[6,6,100],pitch:90});const r=read(older(s));assert.ok(!C.isCraft(r));assert.equal(C.shipZoning(r),'decks','a 100 m tower laid along the hull makes it a ship');}
+});
+
+test('a vehicle\'s file without the mark has no decks, at any size, unless it asks for them',()=>{
+ for(const L of [14,150,300]){const v=blank(L,L/3,L/5);v.shipClass='vehicle';assert.equal(C.shipZoning(read(older(v))),'parts',L+' m');assert.equal(C.shipZoning(read(older(v,'decks'))),'decks',L+' m');}
 });
 
 test('without the mark, zones asked for are kept, and no zones on a ship is nobody\'s pick',()=>{

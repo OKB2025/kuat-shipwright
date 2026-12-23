@@ -34,6 +34,12 @@ test('a vehicle starts as a body in the upper half, or over the full height, and
  const craft=title();craft("Object.assign(titleState,{cls:'smallcraft',L:60,W:20,H:10});titleStartNew()");assert.equal(craft('started[0][0].armor.hull'),.01,'a small craft starts with its 10 mm, as before');
  for(const [L,mm] of [[1.5,10],[9.75,10],[20,20],[140,140]]){const v=title();v(`titleKind(true);Object.assign(titleState,{L:${L},W:3,H:3});titleStartNew()`);assert.equal(Math.round(v('started[0][0].armor.hull')*1000),mm,'a vehicle starts with a thousandth of its length, 10 mm at least: '+L+' m');}
 });
+// 2026-12-23 #199 (user「車両作成では甲板は基本なしで」)
+test('a vehicle starts without decks unless its designer picks them; a ship starts with them as before',()=>{
+ const picked=html=>html.match(/<option value="(\w+)" selected>/)[1];
+ for(const [k,want] of [[null,'parts'],['decks','decks']]){const run=title();run('titleKind(true)');assert.equal(picked(run('titleNewHTML()')),'parts');assert.match(run('titleNewHTML()'),/車両は基本、甲板なし（区画化しない）で組みます。/);if(k)run(`titleState.zoning='${k}'`);run('titleStartNew()');const s=run('started[0]')[0];assert.equal(C.shipZoning(s),want);assert.equal(C.shipZoning(C.deserialize(plain(C.serialize(s)))),want,'the save keeps it');}
+ const run=title();assert.equal(picked(run('titleNewHTML()')),'decks');assert.doesNotMatch(run('titleNewHTML()'),/車両は基本/);run('titleKind(true);titleKind(false);titleStartNew()');assert.equal(C.shipZoning(run('started[0]')[0]),'decks');
+});
 test('a tap puts a joint half into a face and a wheel across the vehicle, whatever shape the last structure had',()=>{
  const cx=vm.createContext({console,C}),run=code=>vm.runInContext(code,cx);
  run(`let ship=null;const isAeroKind=k=>k==='wing'||k==='solarPanel',st={part:'wheel',structForm:'wedge',structSize:[9,5,3],structAngles:[5,5,0,0],structTaper:.4,structYaw:30,structPitch:10,structRoll:5,structOffsetX:1,structOffsetZ:1,surfaceMode:'horizontal'};`);

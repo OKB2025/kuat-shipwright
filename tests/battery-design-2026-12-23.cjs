@@ -39,7 +39,7 @@ test('a bigger zone gives more, and none at all is said once',()=>{
 test('a box in a hull lower than a deck keeps its own size; of one that sticks out only the part inside counts, and one outside is refused',()=>{
  near(C.computeStats(speeder()).mainCharge.m3,9.6,1e-6);const out=C.computeStats(speeder({at:[9.5,1.4,0]}));assert.ok(out.mainCharge.m3>3&&out.mainCharge.m3<7,String(out.mainCharge.m3));
  // Placed as the page places it: the box keeps its size (it was refused before: it was stood on a whole deck of 4 m, which such a hull has no room for).
- const place=c=>{const s=C.newShip({...C.HULLS.block,L:10,W:5,H:2.8},'Low','vehicle'),hull=C.ensurePrimaryHull(s,{newDesign:true});s._cache=null;const r=C.preparePlacementDraft(s,{id:-1,k:'zoneCharge',c,d:Math.cbrt(2),room:[2,1,1]},{mode:'direct',hostId:hull.id,geometryRevision:1,placementModelVersion:C.PLACEMENT_MODEL_VERSION});assert.ok(r.ok,JSON.stringify(r.error||r.code||''));const p={...r.part,id:s.nextId++};s.parts.push(p);s._cache=null;C.snapDeckParts(s);return {s,p,g:plain(C.refreshPlacementGeometry(s))};};
+ const place=c=>{const s=Object.assign(C.newShip({...C.HULLS.block,L:10,W:5,H:2.8},'Low','vehicle'),{zoning:'decks'}/* 2026-12-23 #199: a vehicle has none unless its designer picks them; the box belongs to a design with decks */),hull=C.ensurePrimaryHull(s,{newDesign:true});s._cache=null;const r=C.preparePlacementDraft(s,{id:-1,k:'zoneCharge',c,d:Math.cbrt(2),room:[2,1,1]},{mode:'direct',hostId:hull.id,geometryRevision:1,placementModelVersion:C.PLACEMENT_MODEL_VERSION});assert.ok(r.ok,JSON.stringify(r.error||r.code||''));const p={...r.part,id:s.nextId++};s.parts.push(p);s._cache=null;C.snapDeckParts(s);return {s,p,g:plain(C.refreshPlacementGeometry(s))};};
  for(const [c,m3] of [[[5,1.4,0],2],[[9.5,1.4,0],1.5]]){const {s,p,g}=place(c);assert.deepEqual(g.failed,[]);assert.deepEqual(plain(p.room),[2,1,1]);near(C.computeStats(s).mainCharge.m3,m3,1e-6);}
  const {s:far,g}=place([5,30,0]);assert.equal(g.failed[0]?.code,'empty-shape');const S=C.computeStats(far);assert.equal(S.power,0);assert.match(texts(S),/区画の箱が船内にかかっていません/);
 });
@@ -93,7 +93,7 @@ test('the page takes the rooms from the Worker\'s figures and measures none itse
 });
 // 2026-12-23 #194 (user「ATATのエネルギーセルはこのサイズなので」, the cell of the AT-AT being about 1.0 × 1.0 × 0.6 m in a hull 6 m high).
 function walker({L=14,H=6,box=[1,1,.6],at=[4,2.3,0],legs=true,engine=false,deck=null}={}){
- const s=C.newShip({...C.HULLS.block,L,W:6,H},'Walker','vehicle');s.parts=[];if(legs)for(const x of [3,11])for(const z of [1,-1])s.parts.push({id:s.nextId++,k:'actuator',c:[x,1,z*3.2],s:[1.6,1.6,.8],form:'cylinder',taper:0,exterior:true,surfaceNormal:[0,0,z]});
+ const s=C.newShip({...C.HULLS.block,L,W:6,H},'Walker','vehicle');s.zoning='decks';/* 2026-12-23 #199: these tests are of boxes and decks */s.parts=[];if(legs)for(const x of [3,11])for(const z of [1,-1])s.parts.push({id:s.nextId++,k:'actuator',c:[x,1,z*3.2],s:[1.6,1.6,.8],form:'cylinder',taper:0,exterior:true,surfaceNormal:[0,0,z]});
  if(engine)s.parts.push({id:s.nextId++,k:'engine',c:[-.5,2,0],d:1,nozzleLength:1,bodyLength:2,bodyRadius:.52,dir:[-1,0,0]});
  const p={id:s.nextId++,k:'zoneCharge',c:at,d:Math.cbrt(box[0]*box[1]*box[2]),room:box,...(deck||{})};s.parts.push(p);return {s,p};}
 test('a charging box keeps its own height and place in a hull of several decks, and stands on the decks when told to',()=>{

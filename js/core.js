@@ -653,7 +653,7 @@ function normalizeBow(h){
 const ZONING_VERSION=1;/* 2026-12-22 the rule ship.zoning was written under (settleSavedZoning): from 1 on it is the designer's choice at any size */
 function newShip(hp, name, shipClass) {
   const hull=normalizeBow(Object.assign({},HULLS.wedge,hp||{})),cls=shipClassRow(shipClass)?shipClass:null;
-  return {v: 2, name: name || '新設計艦', hull, ...(cls?{shipClass:cls}:{}), zoning:'decks',zoningVersion:ZONING_VERSION/* 2026-12-22 (user「小型機扱いは無くす」) every new design starts with zones; the designer changes it, or picks it when starting the design */, designEnvelope:normalizeDesignEnvelope(hull,hull,cls),
+  return {v: 2, name: name || '新設計艦', hull, ...(cls?{shipClass:cls}:{}), zoning:cls==='vehicle'?'parts':'decks',zoningVersion:ZONING_VERSION/* 2026-12-22 (user「小型機扱いは無くす」) every new design starts with zones, 2026-12-23 #199 (user「車両作成では甲板は基本なしで」) but a vehicle; the designer changes it, or picks it when starting the design */, designEnvelope:normalizeDesignEnvelope(hull,hull,cls),
     hullLocked:false,autoHabitation:true,systemsVersion:1,partRoleVersion:1/* E-11 PART_ROLE_VERSION */,tankModel:HYPERMATTER_TANK.version/* 2026-12-08 #90 its tanks are capsules (migrateHypermatterTanks) */,cuts: [], trenches: [], solidCuts: [], subs: [], parts: [], hatches: [], fits: [], airWings: [], groundForces: [], armor: {hull: 0.5, cit: 0}, nextId: 1, _cache: null};
 }
 const nid = (ship) => ship.nextId++;
@@ -5777,7 +5777,7 @@ function savedDesignIsCraft(s){
   try{const c=JSON.parse(JSON.stringify(s,(k,v)=>k.startsWith('_')?undefined:v));syncCompartments(c);return isCraft(c);}catch(e){return false;}
 }
 function settleSavedZoning(s,o,internalOptions,last=false){
-  const marked=o.zoningVersion>=ZONING_VERSION&&ZONINGS.includes(o.zoning);if(!marked&&o.zoning!=='decks')s.zoning=!internalOptions?.hullLocal&&savedDesignIsCraft(s)?'parts':'decks';
+  const marked=o.zoningVersion>=ZONING_VERSION&&ZONINGS.includes(o.zoning);if(!marked&&o.zoning!=='decks')s.zoning=!internalOptions?.hullLocal&&(s.shipClass==='vehicle'/* 2026-12-23 #199: a vehicle has no decks unless its file asks for them */||savedDesignIsCraft(s))?'parts':'decks';
   if(!last)return;s.zoningVersion=ZONING_VERSION;if(ZONINGS.includes(o.zoning)||s.zoning!=='parts'||internalOptions?.history/* 2026-12-17 #135 regression review round 6: an Undo is no load and gets no notice */)return;
   let zones=0;const walk=n=>{if(!n||typeof n!=='object')return;if(n.a||n.b){walk(n.a);walk(n.b);return;}if(n.kind&&n.kind!=='empty'&&!ZONE_RETIRED_KINDS[n.kind])zones++;};walk(o.zones?.root);
   const boxes=(s.parts||[]).filter(p=>ZONE_BOX_PARTS[p.k]).length,fills=(s.parts||[]).filter(p=>p.zoneFill&&!['empty','none'].includes(p.zoneFill)&&!ZONE_RETIRED_KINDS[p.zoneFill]).length,stores=o.zoneContents&&typeof o.zoneContents==='object'?Object.keys(o.zoneContents).length:0;
@@ -22359,7 +22359,7 @@ function zoneAt(ship,q){const src=ship?._surfaceSource||ship;{const l=structureZ
 // design's deckHeatM3, which the editor keeps at what the reactor's full output or a shield refill from a cold heat store needs, the larger (2026-12-19 #155; deckHeatSettle after each recalculation; the scripts use
 // settleDeckHeat); a saved design's figures are therefore its own. What does not fit is warned of as before (habitation, heat).
 // 2026-12-22 (user「区画割は小型機かどうかで決めるのではなく区画ありか無しで選べるというだけで小型機専用の設計モードではないはず」): any design is the one or the
-// other by its designer's choice alone (ship.zoning), whatever its size; a new design starts with zones unless its designer picks none (newShip, the new-design screen). With 'parts' there are no zones and no decks,
+// other by its designer's choice alone (ship.zoning), whatever its size; a new design starts with zones unless its designer picks none, a vehicle without (2026-12-23 #199, user「車両作成では甲板は基本なしで」) unless its designer picks them (newShip, the new-design screen). With 'parts' there are no zones and no decks,
 // and every room is a placed part (the heat-energy converter and the hold are offered in the catalogue again).
 const DECK=Object.freeze({pitch:4,room:3,floor:1}),DECK_PITCH=DECK.pitch,DECK_ROOM_H=DECK.room,DECK_SLOT_MAX=10/* 2026-12-19 #154: a deck slot is no wider than this (m); the interior grid's columns are split to it (about 9 m on a 1.6 km ship, 27 m before) */,DECK_SLOT_BUDGET=600000,DECK_SLOT_TOTAL=4000000/* #154: the split stops short of more slots than these inside the ship (estimated from the interior grid) and in all; the ISD (1.6 km) comes to about 245,000 inside and 2.27M in all at 9 m, an 8 km box hull would come to over 100M at 10 m, so a ship that large keeps wider slots */,DECK_ROOM_BASE=950000000,ZONINGS=Object.freeze(['decks','parts']);
 const DECK_CELL=Object.freeze({outside:0,free:1,hangar:2,storage:3,command:4,firecontrol:5,charge:6/* 2026-12-19 #156 */}),DECK_ROLE=Object.freeze({free:0,heat:1,officers:2,ratings:3,troops:4});
