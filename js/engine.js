@@ -196,7 +196,7 @@ function packCaches(s, options) {
   for (const l of ['parts', 'fits', 'hatches']) for (const it of s[l]) refs.set(it, {$r: l, id: it.id});
   const memo = new Map();
   const conv = (v, key) => {
-    if (key === 'geoFlat' || key === 'exposedTriangles') return undefined;
+    if (key === 'geoFlat' || key === 'exposedTriangles' || key === 'platedTriangles'/* #208 the page needs the plating's area alone */) return undefined;
     if (options?.authoring && key === '_lockedCache') return undefined;
     if (v === null || typeof v !== 'object') return typeof v === 'function' ? undefined : v;
     // Native compartment caches can refer back to the common simulation view.
