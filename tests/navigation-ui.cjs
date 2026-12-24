@@ -12,7 +12,7 @@ function setup(){
  const voyObTgs=ob=>ob.ctgs.flatMap(c=>c.tgs),voyObShips=ob=>voyObTgs(ob).flatMap(t=>t.ships),msSortieTgs=st=>voyObTgs(st.ob),msReadyShips=t=>t.ships,msHyper=()=>2,msAt=(st,id)=>st.at[id]||st.home,msSave=()=>{msNavigationNormalize(MS);},msScreenRender=()=>renders++,hideTitle=()=>hidden++,renderTitle=()=>renders++;let titleVisible=()=>false;
  let stored=null;const LS={get:()=>stored,set:(k,v)=>{stored=v;}},unpack=async x=>JSON.parse(x),msLoad=()=>MS;`,c);
  vm.runInContext(app.split('\n').find(l=>l.startsWith('const jumpSeconds=')),c);
- for(const name of ['trialDurText','trialJumpSecs','msJumpSeconds','gmPathText','navigationPlanHTML','trialJump','trialArrive','trialMapSide','msValid','msNavigationNormalize',/* 2026-12-20 #163 C: msLoadAsync now drops squadrons of retired built-in craft types (user「機種表と航空機の価格表の後始末も進めて」) */'voyDropRetiredAir','voyRetiredAirNotice','msLoadAsync','msLog','msAdvance','msSortiePlan','msSortieEta','msBattleGo'])vm.runInContext(source(name),c,{filename:'app:'+name});
+ for(const name of ['trialDurText','trialJumpSecs','msJumpSeconds','gmPathText','navigationPlanHTML','trialJump','trialArrive','trialMapSide','msValid','msNavigationNormalize',/* 2026-12-20 #163 C: msLoadAsync now drops squadrons of retired built-in craft types (user「機種表と航空機の価格表の後始末も進めて」) */'voyDropRetiredAir','voyRetiredAirNotice',/* 2026-12-23: msLoadAsync and msCloudPull bring the saved squadrons of bundled craft to today's records */'voyCraftNow','msLoadAsync','msLog','msAdvance','msSortiePlan','msSortieEta','msBattleGo'])vm.runInContext(source(name),c,{filename:'app:'+name});
  return {c,run:s=>vm.runInContext(s,c)};
 }
 
