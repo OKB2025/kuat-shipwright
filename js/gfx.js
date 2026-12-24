@@ -1846,6 +1846,7 @@ class Renderer {
          part keeps its kind's colour; before, the crew zones (drawn last over the whole interior) washed every part blue. */
       this.drawMesh('hull', m, 0.13, 0.25); this.drawMesh('struct', m, 0.16, 0.25); this.drawMesh('plate', m, 0.16, 0.25);this.drawMesh('refHull',m,.13,0);this.drawMesh('refStruct',m,.16,0);this.drawMesh('refHatches',m,.3,0);
       for(const name of ['surfaceArmor','surfaceDevices','surfaceDetail'])this.drawMesh(name,m,.22,0);
+      this.drawMesh('armorPlates',m,XRAY_SHELL_ALPHA,.25);this.drawLines('armorPlates',m,XRAY_SHELL_LINES);/* 2026-12-24 #205 the skin's plating, behind the zones and the parts */
       /* the crew zone fills the rest of the interior, fainter than the other zones */this.drawMesh('zoneCrew', m, XRAY_CREW_ALPHA, 0.55);
       this.drawMesh('zoneFill', m, XRAY_ZONE_ALPHA, 0.25);
       this.drawMesh('zoneCmd', m, XRAY_COMMAND_ALPHA, 0.25);
@@ -1857,7 +1858,7 @@ class Renderer {
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2);
       this.drawMesh('hatchOpen', m, 0.45);
       gl.disable(gl.POLYGON_OFFSET_FILL);
-      this.drawMesh('zonePick', m, 0.42, 0.55);
+      this.drawMesh('zonePick', m, 0.42, 0.55);this.drawMesh('platePick', m, 0.42, 0.55);
       this.drawRays(m, ['hatchRay'], 0.8);
     } else {
       const cut = opt.mode === 'cut';
@@ -4239,6 +4240,25 @@ const XRAY_COMMAND_ALPHA=.58;/* #153 the command and control-system zones: a fil
 // 2026-12-22 #186 (user「装甲化の仕切りは実際にそのように描画されるべきでは」): the plating inside the ship (Core.zoneArmorSolids) as the solid plates it is, in steel; the
 // partition picked in the zone editor in the editor's yellow. Seen through a little, so what stands behind a plate still shows.
 const XRAY_ARMOR_ALPHA=.72,ZONE_ARMOR_COLOR=[176,198,222],ZONE_ARMOR_PICKED=[250,222,120];
+// 2026-12-24 #205 (user「透視で見える装甲は区画の装甲だけじゃなく船体の装甲も」): the plating of the hull and the structures as the layer it is (Core.armorShellWork): the plates' inner sides, which
+// face the interior, and their ends; the skin itself is drawn as the hull. The sides turned away from the eye are left out: through the ship the far side's plates are seen as the inner wall of a cut-open
+// model, and the near side's do not cover the interior. One mesh; ranges [host,face,first index,count] find a face's plate in it.
+const XRAY_SHELL_ALPHA=.5,XRAY_SHELL_LINES=.3;
+const plateTone=(base,x,y,z)=>{const k=x*x*(x>0?.92:.8)+y*y*(y>0?1:.62)+z*z*(z>0?.86:.72);return base.map(v=>Math.round(v*k));};
+function meshArmorPlates(bodies){
+ const sum=f=>bodies.reduce((n,b)=>n+f(b),0),out=new Geo(4),ranges=[],n=sum(b=>b.lines.length),pos=new Float32Array(n),col=new Uint8Array(n/3*4);out.room(sum(b=>b.p.length/3),sum(b=>b.i.length));let at=0;
+ for(const {host,p,n,i,faces,lines} of bodies){const v0=out.n,i0=out.ni;let u=null,tone=null;for(let k=0;k<p.length;k+=3){if(!u||u[0]!==n[k]||u[1]!==n[k+1]||u[2]!==n[k+2]){u=[n[k],n[k+1],n[k+2]];tone=plateTone(ZONE_ARMOR_COLOR,...u);}out.v(p[k],p[k+1],p[k+2],u[0],u[1],u[2],.25,.5,tone,255);}
+  for(let k=0;k<i.length;k+=3)out.tri(v0+i[k],v0+i[k+1],v0+i[k+2]);for(const [face,from,count] of faces)ranges.push([host,face,i0+from,count]);pos.set(lines,at);at+=lines.length;}
+ for(let k=0;k<col.length;k+=4)col.set([200,222,246,235],k);return {mesh:out,ranges,lines:{pos,col}};
+}
+// The plate of the face picked: its open skin (triangles, nine numbers each) and what the ranges name of the plates' mesh, in the editor's yellow.
+function meshPlatePick(skin,plates,ranges){
+ const out=new Geo(64),put=(P,a,b,c)=>{const e=[P[b]-P[a],P[b+1]-P[a+1],P[b+2]-P[a+2]],f=[P[c]-P[a],P[c+1]-P[a+1],P[c+2]-P[a+2]],n=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]],l=Math.hypot(...n);if(!(l>0))return;
+  const u=n.map(v=>v/l),tone=plateTone(ZONE_ARMOR_PICKED,...u);out.room(3,3);const k=out.n;for(const q of [a,b,c])out.v(P[q],P[q+1],P[q+2],...u,.25,.5,tone,255);out.tri(k,k+1,k+2);};
+ for(const T of skin)for(let i=0;i+8<T.length;i+=9)put(T,i,i+3,i+6);
+ if(plates)for(const [,,from,count] of ranges)for(let i=from;i<from+count;i+=3)put(plates.pos,plates.idx[i]*3,plates.idx[i+1]*3,plates.idx[i+2]*3);
+ return out;
+}
 function meshZoneArmor(solids,picked=null){
  const out=new Geo(Math.max(64,solids.reduce((n,z)=>n+z.tris.length/3,0)));
  for(const z of solids){const base=picked!=null&&z.id===picked?ZONE_ARMOR_PICKED:ZONE_ARMOR_COLOR,T=z.tris;
@@ -4349,12 +4369,13 @@ class CompatRenderer {
     /* 2026-12-06 the parts and zones are see-through here too (alpha below .99 writes no depth); as in the WebGL path the hull goes first and
        the parts last, so the parts keep their kind's colour on top */
     for(const name of external.filter(n=>translucent.has(n)))this.rasterMesh(this.meshes[name]?.geo,name,.20,clip);
+    this.rasterMesh(this.meshes.armorPlates?.geo,'armorPlates',XRAY_SHELL_ALPHA,null);/* 2026-12-24 #205, without its lines */
     this.rasterMesh(this.meshes.zoneFill?.geo,'zoneFill',XRAY_ZONE_ALPHA,null);
     this.rasterMesh(this.meshes.zoneCmd?.geo,'zoneCmd',XRAY_COMMAND_ALPHA,null);
     this.rasterMesh(this.meshes.zoneArmor?.geo,'zoneArmor',XRAY_ARMOR_ALPHA,null);
     for(const name of [...external.filter(n=>!translucent.has(n)),...inside])this.rasterMesh(this.meshes[name]?.geo,name,XRAY_PART_ALPHA,clip);
    }else for(const name of [...external,...(opt.mode==='cut'?inside:[])])this.rasterMesh(this.meshes[name]?.geo,name,name==='hatchRay'?.5:1,clip);
-   if(opt.mode==='xray'){this.rasterMesh(this.meshes.zoneCrew?.geo,'zoneCrew',.16,null);this.rasterMesh(this.meshes.zonePick?.geo,'zonePick',.42,null);}
+   if(opt.mode==='xray'){this.rasterMesh(this.meshes.zoneCrew?.geo,'zoneCrew',.16,null);this.rasterMesh(this.meshes.zonePick?.geo,'zonePick',.42,null);this.rasterMesh(this.meshes.platePick?.geo,'platePick',.42,null);}
    this.rasterMesh(this.meshes.thruster?.geo,'thruster',THRUSTER_ALPHA,null);
    this.rasterMesh(this.meshes.cutter?.geo,'cutter',.28,null);
    this.rasterMesh(this.meshes['placement-ghost']?.geo,'placement-ghost',.24,null);
@@ -4379,7 +4400,7 @@ class CompatRenderer {
    if(clip&&[0,1,2].some(ax=>g.pos[a*3+ax]>clip[ax]&&g.pos[b*3+ax]>clip[ax]&&g.pos[c*3+ax]>clip[ax]))continue;
    const ax=projected[ai],ay=projected[ai+1],bx=projected[bi],by=projected[bi+1],cx=projected[ci],cy=projected[ci+1];
    const det=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);if(!Number.isFinite(det)||Math.abs(det)<.001)continue;
-   if(!clip&&alpha===1&&det>0&&!['fits','refFits','previewFits','previewRefFits','hatchRay'].includes(name))continue;
+   if(!clip&&(alpha===1||name==='armorPlates'||name==='platePick')&&det>0&&!['fits','refFits','previewFits','previewRefFits','hatchRay'].includes(name))continue;
    const x0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),x1=Math.min(w-1,Math.ceil(Math.max(ax,bx,cx))),y0=Math.max(0,Math.floor(Math.min(ay,by,cy))),y1=Math.min(h-1,Math.ceil(Math.max(ay,by,cy)));if(x1<x0||y1<y0)continue;
    const nx=(g.nor[a*3]+g.nor[b*3]+g.nor[c*3])/381,ny=(g.nor[a*3+1]+g.nor[b*3+1]+g.nor[c*3+1])/381,nz=(g.nor[a*3+2]+g.nor[b*3+2]+g.nor[c*3+2])/381;
    // Normals follow the same full ship/turret rotation as the vertices.
@@ -4406,6 +4427,6 @@ class CompatRenderer {
  }
 }
 
-return {meshFoilFitPreview, meshPreview, meshZoneArmor, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
+return {meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
 })();
 

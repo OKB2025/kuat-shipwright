@@ -2129,7 +2129,8 @@ function sendEngineUpdate() {
   eng.scheduled = false;
   if (!eng.ready || dragSnap || !ship || ship._deferredPreparation || eng.sentGen === eng.gen) return;
   eng.waiting = true; eng.sentGen = eng.gen;
-  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true}};
+  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */}};
+  eng.platesAsked = msg.view.plates ? eng.gen : -1;
   eng.what.clear(); eng.reset = false;
   YardEngineClient.post(msg);
 }
@@ -2151,6 +2152,7 @@ function uploadStored() {
   for (const [k, g] of Object.entries(meshStore.geos)) if (g) view.upload(k, g);
   if (meshStore.glow) view.setGlow(meshStore.glow, C.engineGlowRGB(ship?.engineGlow));
   if (meshStore.grid) view.setLines('grid', meshStore.grid);
+  if (meshStore.plates) view.setLines('armorPlates', meshStore.plates.lines);
   if (typeof refreshZoneFill === 'function') refreshZoneFill(true);/* the zone solids are not in the mesh store */
 }
 function applyGeometry(msg, guard) {
@@ -2392,6 +2394,7 @@ function engineHello(mode) {
   YardEngineClient.on('geometry', onEngineGeometry);
   YardEngineClient.on('authoringGeometry', onEngineAuthoringGeometry);
   YardEngineClient.on('surfaceGeometry', onEngineSurfaceGeometry);
+  YardEngineClient.on('hullPlates', onEngineHullPlates);
   YardEngineClient.on('structureGeometry', onEngineStructureGeometry);
   YardEngineClient.on('stats', onEngineStats);
   YardEngineClient.on('error', onEngineError);
@@ -2487,7 +2490,7 @@ function liveHidden() {
   const enclosed = enclosedParts();
   if (!live.active && !enclosed.length) return null;
   const out = {}, put = (ranges, ids, only) => { if (!ranges) return; for (const id of ids) for (const [name, s0, n] of ranges[id] || []) if (!only || only.has(name)) (out[name] || (out[name] = [])).push([s0, n]); };
-  if (live.active) { put(meshStore.ranges, live.hide.parts); put(meshStore.fitRanges, live.hide.fits); }
+  if (live.active) { put(meshStore.ranges, live.hide.parts); put(meshStore.plates?.byPart, live.hide.parts); put(meshStore.fitRanges, live.hide.fits); }
   put(meshStore.ranges, enclosed, CULL_MESHES);
   for (const k in out) out[k].sort((a, b) => a[0] - b[0]);
   return out;
@@ -2727,7 +2730,7 @@ function setShip(s, opts) {
   eng.profile = null; eng.profileGen = -1;
   // Loading another design remains undoable. The engine starts from scratch.
   eng.designGen = eng.gen + 1; eng.reset = true; eng.fitOnGeometry = true; eng.keepCam = !!(opts && opts.keepCam);
-  meshStore.geos = {}; meshStore.ranges = null; meshStore.bounds = null; meshStore.dims = null; meshStore.pendingGeometry = null; meshStore.pendingSurfaceGeometry = null; if (view) { for (const k of Object.keys(view.meshes || {})) if (view.meshes[k]) view.meshes[k].count = 0; }
+  meshStore.geos = {}; meshStore.ranges = null; meshStore.bounds = null; meshStore.dims = null; meshStore.pendingGeometry = null; meshStore.pendingSurfaceGeometry = null; meshStore.plates = null; if (view) { if (view.lines?.armorPlates) view.lines.armorPlates.count = 0; for (const k of Object.keys(view.meshes || {})) if (view.meshes[k]) view.meshes[k].count = 0; }
   if(!s._deferredPreparation){showBusyOverlay(opts?.busyText,true);touch('all');if(view)previewDraft();}
   else requestDraw();
   hideInspect(); updateName(); renderPanel(); if(!s._deferredPreparation)scheduleStats(0); updateUndo(); autosave();
@@ -7956,6 +7959,14 @@ function plateFaceSync(){const p=st.plateFace;if(!p)return;const here=designUI.d
 function plateFaceShow(id,face){
  const p=id==null?null:ship?.parts.find(q=>q.id===+id);st.plateFace=p&&face?{id:p.id,face}:null;
  if(view?.setSurfaceSelection){const ids=st.plateFace?facePlatingLinks(p,face).flatMap(([q,f])=>(ship._geoProxy?.surfaces||[]).filter(x=>x.host==='p'+q.id&&x.face===f).map(x=>x.id)):[];view.setSurfaceSelection(ship,ids);requestDraw();}
+ if(typeof refreshPlatePick==='function')refreshPlatePick();
+}
+// 2026-12-24 #205: in the see-through view the plate of the face that is outlined stands in the editor's yellow: its open skin, its inner side and its ends.
+let platePickKey='';
+function refreshPlatePick(){
+ if(!view)return;const q=st.plateFace,p=q&&st.view==='xray'?ship?.parts.find(x=>x.id===q.id):null,key=p?[ship.saveId,q.id,q.face,eng.adoptedGen,!!ship._geoProxy?.surfaces,meshStore.plates?.no].join():'';if(key===platePickKey)return;platePickKey=key;
+ const F=p?facePlatingLinks(p,q.face).map(([x,f])=>['p'+x.id,f]):[],is=(host,face)=>F.some(([h,f])=>h===host&&f===face),skin=p?(ship._geoProxy?.surfaces||[]).filter(x=>x.exposed&&is(x.host,x.face)).map(x=>x.exposedTriangles||x.triangles):[],P=meshStore.plates;
+ view.upload('platePick',Gfx.meshPlatePick(skin,P?meshStore.geos.armorPlates:null,P?P.ranges.filter(([h,f])=>is(h,f)):[]));requestDraw();
 }
 function bindStructureFaceArmor(){
  const panel=$('#panel');
@@ -12211,7 +12222,7 @@ function zoneOverlayLines(){
 }
 // 2026-12-06 (user「区画は内装構造物として確認でき、実際に詰められてるようにして」): in the see-through view,
 // every zone is drawn as the solid it is (2026-12-11 #110: whatever parts stand in it; parts belong in the empty zone).
-let zoneFillKey='';
+let zoneFillKey='',zoneFillShell=null,zoneFillLate=0;
 let zoneFillHull=null;
 /* 2026-12-11 #110 (user「構造物そのものを組み合わせて船体が完成したらその中を埋める形で内部区画を描画する」): the zones are drawn from the bodies the ship is built of at once
    (Core.zoneSolidsShaped: about 0.2 s on the user's Dreadnought after a structure is moved); the picture fitted to the hull in slices over seconds, with the grid's cells standing
@@ -12228,8 +12239,31 @@ function refreshZoneArmor(force){
  if(!force&&key===zoneArmorKey&&hull===zoneArmorHull)return;if(!on&&zoneArmorKey==='off')return;zoneArmorKey=key;zoneArmorHull=hull;let geo=null;if(on)try{geo=Gfx.meshZoneArmor(C.zoneArmorSolids(ship)||[],picked);}catch(e){geo=null;}
  view.upload('zoneArmor',geo?.mesh||new Gfx.Geo(4));view.setLines('zoneArmor',geo?.lines||Gfx.lineSet().out());requestDraw();
 }
+/* 2026-12-24 #205 (user「透視で見える装甲は区画の装甲だけじゃなく船体の装甲も」): the skin's plating as the layer it is, made by the Worker (js/engine.js platesPass) with the edits that are made while the
+   see-through view is on, and asked for when that view is turned on later. What came last stays in view until the next comes; it is of the design as adopted when the generations agree. */
+function platesReady(){return !!meshStore.plates&&meshStore.plates.gen===eng.adoptedGen;}
+function platesAsk(){
+ if(st.view!=='xray'||!zoneFillActive()||!eng.ready||eng.sentGen!==eng.gen||eng.platesAsked===eng.gen||meshStore.plates?.gen===eng.gen)return;
+ eng.platesAsked=eng.gen;YardEngineClient.post({type:'hullPlates',gen:eng.gen});
+}
+function onEngineHullPlates(msg){
+ if(!ship||msg.gen<(eng.designGen||0))return;if(msg.error)console.error('plates:',msg.error);
+ if(msg.same){if(meshStore.plates)meshStore.plates.gen=msg.gen;}
+ else{const geo=msg.geo||new Gfx.Geo(4),lines=msg.lines||Gfx.lineSet().out(),byPart={};for(const [host,,from,n] of msg.ranges||[])if(host!=='hull')(byPart[host.slice(1)]||(byPart[host.slice(1)]=[])).push(['armorPlates',from,n]);
+  meshStore.plates={gen:msg.gen,no:(onEngineHullPlates.no=(onEngineHullPlates.no||0)+1),ranges:msg.ranges||[],byPart,lines,tris:null};meshStore.geos.armorPlates=geo;if(view){view.upload('armorPlates',geo);view.setLines('armorPlates',lines);}refreshPlatePick();requestDraw();}
+ refreshZoneFill();
+}
+// The plates' triangles for the zones, which begin behind them (Core.zoneSolidsShaped). Not while a partition is dragged: every step counts then.
+function platesForZones(){
+ const P=meshStore.plates;if(dragSnap||!platesReady())return null;
+ if(!P.tris){const g=meshStore.geos.armorPlates,T=P.tris=new Float32Array(g.ni*3);for(let i=0;i<g.ni;i++){const v=g.idx[i]*3;T[i*3]=g.pos[v];T[i*3+1]=g.pos[v+1];T[i*3+2]=g.pos[v+2];}}
+ return P.tris.length?P.tris:null;
+}
 function refreshZoneFill(force){
- if(!view)return;refreshZoneArmor(force);const on=zoneFillActive()&&!!S/* 2026-12-22: drawn once the Worker's shapes and figures are in, not when they failed; up to 24 s before (the call when they arrive is in onEngineStats) */,key=on?JSON.stringify([ship.saveId??null,ship.zones||null,st.zone.leaf,eng.adoptedGen,ship.parts.length,st.deck?.sel??null,st.zone.show,eng.statsGen]):'off';/* regression review 2026-12-06: the hull copy the picture is made from is part of what it shows (one path replaces the copy without a new adopted generation) */const hullCopy=on?ship._geoProxy?.hull||null:null;if(!force&&key===zoneFillKey&&hullCopy===zoneFillHull)return;zoneFillKey=key;zoneFillHull=hullCopy;
+ if(!view)return;refreshZoneArmor(force);if(typeof platesAsk==='function'){platesAsk();refreshPlatePick();}const on=zoneFillActive()&&!!S/* 2026-12-22: drawn once the Worker's shapes and figures are in, not when they failed; up to 24 s before (the call when they arrive is in onEngineStats) */,shell=on&&typeof platesForZones==='function'?platesForZones():null,key=on?JSON.stringify([ship.saveId??null,ship.zones||null,st.zone.leaf,eng.adoptedGen,ship.parts.length,st.deck?.sel??null,st.zone.show,eng.statsGen,shell?meshStore.plates.no:0]):'off';/* regression review 2026-12-06: the hull copy the picture is made from is part of what it shows (one path replaces the copy without a new adopted generation) */const hullCopy=on?ship._geoProxy?.hull||null:null;if(!force&&key===zoneFillKey&&hullCopy===zoneFillHull)return;
+ /* 2026-12-24 #205: after an edit the plates come right behind the shapes, or some seconds later when the hull itself has new ones: the picture that stands waits a moment for them, then the zones are drawn to the skin until they come */
+ if(on&&!shell&&zoneFillShell&&!dragSnap&&eng.platesAsked===eng.adoptedGen&&!platesReady()&&!eng.error){if(!zoneFillLate)zoneFillLate=setTimeout(()=>{zoneFillLate=-1;refreshZoneFill(true);zoneFillLate=0;},1200);if(zoneFillLate!==-1)return;}else if(zoneFillLate>0){clearTimeout(zoneFillLate);zoneFillLate=0;}
+ zoneFillKey=key;zoneFillHull=hullCopy;zoneFillShell=on?shell:null;if(on)ship._armorShell=shell;
  let geo=null;if(on)try{let pic=null;const pick=zoneActive()?st.zone.leaf:null/* the empty zone picked in the zone editor is drawn too */;try{pic=C.zoneSolidsShaped(ship,pick);}catch(e){pic=null;}
   const zoneShape=JSON.stringify(ship.zones||null);if(pic){zoneLastFitted=pic;zoneLastShip=ship;zoneLastShape=zoneShape;}else if(zoneLastShip!==ship||zoneLastShape!==zoneShape)zoneLastFitted=null/* kept only for the same design with the same zones and kinds */;
   geo=Gfx.meshZones(pic||zoneLastFitted||[],C.ZONE_KINDS,pick);}catch(e){geo=null;}

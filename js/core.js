@@ -21987,6 +21987,204 @@ function boxSurface(b){const d=[b[3]-b[0],b[4]-b[1],b[5]-b[2]].map(v=>Math.max(0
 function reactorWallClean(p){const t=Number(p?.wallT);if(!Number.isFinite(t)||!(t>0))return null;const d=Number(p.wallDens);return {t:Math.min(t,ARMOR_MAX.cit),dens:Number.isFinite(d)?clamp(d,ARMOR_DENSITY.min,ARMOR_DENSITY.max):K.armorDens};}
 function setReactorWall(ship,id,t,dens){const p=(ship?.parts||[]).find(q=>q.id===id);if(!p||p.k!=='gen')return {ok:false,error:'反応炉が見つかりません'};const w=reactorWallClean({wallT:t,wallDens:dens});if(w){p.wallT=w.t;p.wallDens=w.dens;}else{delete p.wallT;delete p.wallDens;}ensureArmorSurface(ship);return {ok:true,wall:w};}
 function reactorWallArmor(ship){const out={rows:[],volume:0,mass:0};for(const p of ship?.parts||[]){if(p.k!=='gen'||p.windowId!=null)continue;const w=reactorWallClean(p);if(!w)continue;const area=partArea(p),volume=area*w.t,mass=volume*armorWeightDensity(w.dens,ship);out.rows.push({id:p.id,area,t:w.t,dens:w.dens,volume,mass,x:p.c[0]});out.volume+=volume;out.mass+=mass;}return out;}
+// ---------- the armor of the skin as it stands (2026-12-24 #205) ----------
+// User「透視で見える装甲は区画の装甲だけじゃなく船体の装甲も」 and, with a drawing of a hull's section,「青は装甲、赤は他の内装」: the plating of the hull and the structures is drawn as
+// the layer it is, from the skin inwards by each face's thickness. A picture only: mass, room and battle go by the faces' areas as before. The skin itself is drawn already, so what
+// is made here is the plates' inner sides, their ends (where the skin goes on under another body) and their edges. The Worker makes it, body by body (armorShellWork).
+// A body's face is taken apart into flat pieces. A piece's inner side is its outline moved in: where two plates meet at an edge they meet on the line where their inner planes
+// cross, a plate ends where another plate or the open air is, and where the body is thinner than its plates nothing is left between them.
+// eps: two corners closer than this are one; tol: how far a drawn corner may lie from its place. Vectors as above; a piece has a frame u,v in its plane, n points out of the body.
+const PLATE_TURN=[Math.cos(.37),Math.sin(.37)]/* no edge of a box runs along u or v: a ray along them meets no corner */,PLATE_BEND=Math.cos(35*Math.PI/180)/* a face bends by less than this without an edge */,PLATE_LINE=.004/* shorter edges are not drawn, in lengths of the ship ★ */;
+// rows: {face,t,T: the face's triangles,E: what is open of them}. A flat piece {n,d,face,t,E: open triangles,W: all triangles, null when all are open}
+function plateFlats(rows,eps){
+ const G=[],byKey=new Map(),K=1/(eps*4),find=(face,t,n,q,make)=>{const d=dot(n,q[0]),k0=face+'|'+t+'|'+n.map(v=>Math.round(v*500))+'|',k=Math.round(d*K);for(const s of [0,-1,1])for(const g of byKey.get(k0+(k+s))||[])if(q.every(p=>Math.abs(dot(g.n,p)-g.d)<eps*3))return g;
+  if(!make)return null;const g={n,d,face,t,E:[],W:null};G.push(g);const l=byKey.get(k0+k);if(l)l.push(g);else byKey.set(k0+k,[g]);return g;},
+  each=(T,f)=>{for(let i=0;i+8<T.length;i+=9){const q=[[T[i],T[i+1],T[i+2]],[T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]],m=cross(sub(q[1],q[0]),sub(q[2],q[0])),l=len(m),far=Math.max(len(sub(q[1],q[0])),len(sub(q[2],q[0])),len(sub(q[2],q[1])));f(q,l>0?mul(m,1/l):null,far>0?l/far:0);}};
+ for(const r of rows){const mine=new Set();each(r.T,(q,n,h)=>{if(!n||h<eps)return;const g=find(r.face,r.t,n,q,true);mine.add(g);if(r.E===r.T)g.E.push(q);else(g.W||(g.W=[])).push(q);});
+  if(r.E!==r.T)each(r.E,(q,n,h)=>{let g=n&&h>eps*40?find(r.face,r.t,n,q,false):null;/* a piece too thin for a direction of its own goes to the nearest of its face's planes */if(!g){let best=eps*6;for(const p of mine){const e=Math.max(...q.map(v=>Math.abs(dot(p.n,v)-p.d)));if(e<best){best=e;g=p;}}}if(g)g.E.push(q);});}
+ return G.filter(g=>g.E.length);
+}
+const plateAt=(g,p,z)=>[g.o[0]+g.u[0]*p[0]+g.v[0]*p[1]-g.n[0]*z,g.o[1]+g.u[1]*p[0]+g.v[1]*p[1]-g.n[1]*z,g.o[2]+g.u[2]*p[0]+g.v[2]*p[1]-g.n[2]*z];
+const plateTo=(g,p)=>{const x=p[0]-g.o[0],y=p[1]-g.o[1],z=p[2]-g.o[2];return [x*g.u[0]+y*g.u[1]+z*g.u[2],x*g.v[0]+y*g.v[1]+z*g.v[2]];};
+// the outline of a flat piece as runs [ax,ay,bx,by,weight] with the piece on their left: of edges that lie along one line only what does not run both ways stays
+function plateRuns(g,eps){
+ const lines=new Map(),all=[],qo=1/(eps*3),out=[],add=(p,q)=>{const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy);if(!(L>eps*.05))return;let x=dx/L,y=dy/L,s=1;if(x<0||x===0&&y<0){x=-x;y=-y;s=-1;}const off=-y*(p[0]+q[0])/2+x*(p[1]+q[1])/2,k=(Math.round(x*2000)*8192+Math.round(y*2000))*4194304+Math.round(off*qo);
+  let l=null;for(const d of [0,-1,1])if(!l)l=(lines.get(k+d)||[]).find(c=>Math.abs(-c.y*p[0]+c.x*p[1]-c.off)<eps*1.5&&Math.abs(-c.y*q[0]+c.x*q[1]-c.off)<eps*1.5);
+  if(!l){l={x,y,off,e:[]};all.push(l);const c=lines.get(k);if(c)c.push(l);else lines.set(k,[l]);}const t0=l.x*p[0]+l.y*p[1],t1=l.x*q[0]+l.y*q[1];l.e.push([Math.min(t0,t1),s],[Math.max(t0,t1),-s]);};
+ for(const q of g.E){const [A,B,D]=q.map(p=>plateTo(g,p));add(A,B);add(B,D);add(D,A);}
+ for(const l of all){const e=l.e.sort((a,b)=>a[0]-b[0]);let w=0,from=0;for(let i=0;i<e.length;){const t=e[i][0];let n=w;while(i<e.length&&e[i][0]-t<eps*.6)n+=e[i++][1];if(n===w)continue;if(w&&t-from>eps*.5){const a=[l.x*from-l.y*l.off,l.y*from+l.x*l.off],b=[l.x*t-l.y*l.off,l.y*t+l.x*l.off];out.push(w>0?[...a,...b,w]:[...b,...a,-w]);}from=t;w=n;}}
+ return out;
+}
+// the corners of an outline: a point closer than tol to one that is there is that one
+function plateCorners(tol){
+ const V=[],key=(i,j)=>i*134217728+j,store=k=>{const q=key(Math.round(V[k][0]/tol),Math.round(V[k][1]/tol)),l=cell.get(q);if(l)l.push(k);else cell.set(q,[k]);};let cell=null/* while there are few they are looked through */;
+ return {V,tol,id(x,y){let best=-1,far=tol*tol;const near=k=>{const dx=V[k][0]-x,dy=V[k][1]-y,d=dx*dx+dy*dy;if(d<far){far=d;best=k;}};
+  if(!cell)for(let k=0;k<V.length;k++)near(k);else{const i=Math.round(x/tol),j=Math.round(y/tol);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const k of cell.get(key(i+a,j+b))||[])near(k);}
+  if(best>=0)return best;V.push([x,y]);if(cell)store(V.length-1);else if(V.length>48){cell=new Map();for(let k=0;k<V.length;k++)store(k);}return V.length-1;}};
+}
+// runs [a,b,label,weight] as a net {a,b,w: weight of each label}: runs that cross get a corner there (crossing), a corner on a run divides it, what runs both ways goes.
+// The labels: 0 the piece's outline, 1 the body's section, 2 the sections of the other plates
+function plateNet(S,raw,crossing){
+ const {V,id,tol}=S,net=new Map(),put=(a,b,l,w)=>{if(a===b)return;const lo=a<b?a:b,hi=a<b?b:a,k=lo*67108864+hi;let e=net.get(k);if(!e)net.set(k,e={a:lo,b:hi,w:[0,0,0]});e.w[l]+=a<b?w:-w;};
+ if(crossing){const R=raw.map(([a,b])=>({a,b,x0:Math.min(V[a][0],V[b][0]),x1:Math.max(V[a][0],V[b][0]),y0:Math.min(V[a][1],V[b][1]),y1:Math.max(V[a][1],V[b][1])})).sort((p,q)=>p.x0-q.x0);
+  for(let i=0;i<R.length;i++){const p=R[i],A=V[p.a],B=V[p.b],dx=B[0]-A[0],dy=B[1]-A[1];for(let j=i+1;j<R.length&&R[j].x0<=p.x1;j++){const q=R[j];if(q.y0>p.y1||q.y1<p.y0||p.a===q.a||p.a===q.b||p.b===q.a||p.b===q.b)continue;
+   const C=V[q.a],D=V[q.b],ex=D[0]-C[0],ey=D[1]-C[1],k=dx*ey-dy*ex;if(Math.abs(k)<1e-9*Math.hypot(dx,dy)*Math.hypot(ex,ey))continue;const s=((C[0]-A[0])*ey-(C[1]-A[1])*ex)/k,t=((C[0]-A[0])*dy-(C[1]-A[1])*dx)/k;if(s>0&&s<1&&t>0&&t<1)id(A[0]+dx*s,A[1]+dy*s);}}}
+ const order=V.map((p,i)=>i).sort((i,j)=>V[i][0]-V[j][0]),xs=order.map(i=>V[i][0]);
+ for(const [a,b,l,w] of raw){if(a===b)continue;const A=V[a],B=V[b],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy),x0=Math.min(A[0],B[0])-tol,x1=Math.max(A[0],B[0])+tol,y0=Math.min(A[1],B[1])-tol,y1=Math.max(A[1],B[1])+tol,on=[];let lo=0,hi=xs.length;while(lo<hi){const m=(lo+hi)>>1;if(xs[m]<x0)lo=m+1;else hi=m;}
+  for(let q=lo;q<xs.length&&xs[q]<=x1;q++){const k=order[q],P=V[k];if(k===a||k===b||P[1]<y0||P[1]>y1)continue;const t=((P[0]-A[0])*dx+(P[1]-A[1])*dy)/L;if(t>0&&t<L&&Math.abs((P[0]-A[0])*dy-(P[1]-A[1])*dx)/L<=tol)on.push([t,k]);}
+  let c=a;for(const [,k] of on.sort((p,q)=>p[0]-q[0])){put(c,k,l,w);c=k;}put(c,b,l,w);}
+ return net;
+}
+// corners where more runs begin than end (or the other way round), {plus,minus,bal}
+function plateEnds(E){const bal=new Map(),plus=[],minus=[];for(const e of E){bal.set(e.a,(bal.get(e.a)||0)+e.w);bal.set(e.b,(bal.get(e.b)||0)-e.w);}for(const [k,v] of bal)if(v)(v>0?plus:minus).push(k);return {bal,plus,minus};}
+// loose ends closer than reach are joined by a run, the nearest first
+function plateMend(V,E,reach){const {bal,plus,minus}=plateEnds(E);if(!plus.length)return E;const near=[],out=E.slice();for(const p of plus)for(const m of minus){const d=Math.hypot(V[p][0]-V[m][0],V[p][1]-V[m][1]);if(d<reach)near.push([d,p,m]);}
+ for(const [,p,m] of near.sort((a,b)=>a[0]-b[0]))while(bal.get(p)>0&&bal.get(m)<0){bal.set(p,bal.get(p)-1);bal.set(m,bal.get(m)+1);out.push({a:m,b:p,w:1,open:false});}return out;}
+// the runs of a net that part inside from outside, the inside on their left. inside(windings of the labels); far: runs [ax,ay,bx,by,label] outside the piece that only count for the
+// windings. open: on the piece's own outline where the body goes on and no other plate lies (the plate has an end there)
+function plateSides(S,net,inside,far=[]){
+ const {V}=S,L=[[],[],[]],E=[],out=[];for(const e of net.values()){if(!e.w[0]&&!e.w[1]&&!e.w[2])continue;E.push(e);for(let l=0;l<3;l++)if(e.w[l])L[l].push(...V[e.a],...V[e.b],e.w[l],E.length);}for(const f of far)L[f[4]].push(f[0],f[1],f[2],f[3],1,0);
+ const wind=(q,x,y,flat,own)=>{/* of a label, beyond the point: above it, or right of it on a steep run */let W=0;for(let i=0;i<q.length;i+=6){if(q[i+5]===own)continue;const ax=q[i],ay=q[i+1],bx=q[i+2],by=q[i+3];if(flat){if((ax<=x)===(bx<=x)||ay+(by-ay)*(x-ax)/(bx-ax)<=y)continue;W+=bx<ax?q[i+4]:-q[i+4];}else{if((ay<=y)===(by<=y)||ax+(bx-ax)*(y-ay)/(by-ay)<=x)continue;W+=by>ay?q[i+4]:-q[i+4];}}return W;};
+ E.forEach((e,i)=>{const w=e.w,A=V[e.a],B=V[e.b],x=(A[0]+B[0])/2,y=(A[1]+B[1])/2,flat=Math.abs(B[0]-A[0])>=Math.abs(B[1]-A[1]),own=flat?(B[0]<A[0]?1:-1):(B[1]>A[1]?1:-1),p=wind(L[0],x,y,flat,i+1);if(!p&&!w[0])return;/* outside the piece */const c=wind(L[2],x,y,flat,i+1),c2=c+own*w[2];if(c&&c2)return;/* another plate on both sides */
+  const s=wind(L[1],x,y,flat,i+1),s2=s+own*w[1],there=inside(p,s,c),here=inside(p+own*w[0],s2,c2);if(there===here)return;const left=(flat?B[0]>A[0]:B[1]<A[1])?there:here;out.push({a:left?e.a:e.b,b:left?e.b:e.a,w:1,open:w[0]!==0&&(there?s2!==0&&c2===0:s!==0&&c===0)});});
+ return out;
+}
+// fewer corners: none that goes moves the outline by more than tol; loops smaller than that go
+function plateThin(V,E,tol){
+ const out=new Map(),inn=new Map(),used=new Set(),res=[];for(const e of E)for(const [m,k] of [[out,e.a],[inn,e.b]]){const l=m.get(k);if(l)l.push(e);else m.set(k,[e]);}
+ const pass=k=>{const o=out.get(k),i=inn.get(k);return o?.length===1&&i?.length===1&&o[0].w===i[0].w&&o[0].open===i[0].open&&o[0].b!==i[0].a;},
+  keep=(ids,i,j,list)=>{const a=V[ids[i]],b=V[ids[j]],dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;let at=-1,far=tol;for(let k=i+1;k<j;k++){const p=V[ids[k]],t=L>0?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L)):0,d=Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dy*t);if(d>far){far=d;at=k;}}if(at>=0){keep(ids,i,at,list);list.push(at);keep(ids,at,j,list);}},
+  emit=(ids,e)=>{const list=[0];keep(ids,0,ids.length-1,list);list.push(ids.length-1);for(let i=0;i+1<list.length;i++)if(ids[list[i]]!==ids[list[i+1]])res.push({...e,a:ids[list[i]],b:ids[list[i+1]]});},
+  run=(e,on)=>{const ids=[e.a,e.b];used.add(e);for(let q=e;on(q.b);){q=out.get(q.b)?.[0];if(!q||used.has(q))break;used.add(q);ids.push(q.b);}return ids;};
+ for(const e of E)if(!used.has(e)&&!pass(e.a))emit(run(e,pass),e);
+ for(const e of E)if(!used.has(e)){const ids=run(e,()=>true),o=V[ids[0]];let A=0,far=-1,at=0;for(let i=1;i<ids.length;i++){const p=V[ids[i-1]],r=V[ids[i]],d=(r[0]-o[0])**2+(r[1]-o[1])**2;A+=(p[0]-o[0])*(r[1]-o[1])-(p[1]-o[1])*(r[0]-o[0]);if(d>far){far=d;at=i;}}if(Math.abs(A)<tol*tol*12)continue;emit(ids.slice(0,at+1),e);emit(ids.slice(at),e);}
+ return res;
+}
+// the inside of an outline as triangles between its corners, null when the outline crosses itself: from left to right every run gathers the corners seen from it, and those chains are cut
+function plateFill(V,E){
+ const used=[...new Set(E.flatMap(e=>[e.a,e.b]))].sort((i,j)=>V[i][0]-V[j][0]||V[i][1]-V[j][1]),rank=new Map(used.map((k,i)=>[k,i])),start=new Map(),end=new Map(),S=[],open=[]/* the last corner seen between runs i and i+1, -1 outside */,tris=[];
+ const segs=E.map(e=>{const fw=rank.get(e.a)<rank.get(e.b);return {l:fw?e.a:e.b,r:fw?e.b:e.a,s:fw?e.w:-e.w,up:[],dn:[]};});for(const s of segs)for(const [m,k] of [[start,s.l],[end,s.r]]){const l=m.get(k);if(l)l.push(s);else m.set(k,[s]);}
+ for(const v of used){const [x,y]=V[v],en=end.get(v),st=(start.get(v)||[]).slice();let i0,i1;
+  if(en){const at=en.map(s=>S.indexOf(s)).sort((a,b)=>a-b);if(at[0]<0||at[at.length-1]-at[0]!==at.length-1)return null;i0=at[0];i1=at[at.length-1];}
+  else{let lo=0,hi=S.length;while(lo<hi){const m=(lo+hi)>>1,a=V[S[m].l],b=V[S[m].r],w=b[0]-a[0];if((w>1e-14?a[1]+(b[1]-a[1])*(x-a[0])/w:(a[1]+b[1])/2)<y)lo=m+1;else hi=m;}i0=lo;i1=lo-1;}
+  for(let k=Math.max(0,i0-1);k<=i1&&k<S.length-1;k++)if(open[k]>=0){S[k].up.push(open[k],v);S[k+1].dn.push(open[k],v);}
+  if(st.length>1)st.sort((a,b)=>{const A=V[a.r],B=V[b.r];return (A[1]-y)*(B[0]-x)-(B[1]-y)*(A[0]-x);});
+  S.splice(i0,i1-i0+1,...st);open.splice(i0,i1-i0+1,...st);let w=0;for(let k=0;k<i0;k++)w+=S[k].s;if(i0>0)open[i0-1]=w>0?v:-1;for(let k=0;k<st.length;k++){w+=st[k].s;open[i0+k]=w>0?v:-1;}}
+ const chain=(list,up)=>{for(let i=0;i<list.length;){const c=[list[i],list[i+1]],st=[];i+=2;while(i<list.length&&list[i]===c[c.length-1]){c.push(list[i+1]);i+=2;}
+  for(const v of c){while(st.length>1){const m=st[st.length-1],l=st[st.length-2],a=V[l],b=V[m],p=V[v],k=(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);if(up?k<0:k>0){tris.push(up?[l,v,m]:[l,m,v]);st.pop();}else break;}st.push(v);}}};
+ for(const s of segs){chain(s.up,true);chain(s.dn,false);}return tris;
+}
+const plateNetArea=(V,E)=>{if(!E.length)return 0;const o=V[E[0].a];let A=0;for(const e of E)A+=e.w*((V[e.a][0]-o[0])*(V[e.b][1]-o[1])-(V[e.a][1]-o[1])*(V[e.b][0]-o[0]))/2;return A;};
+// an outline with as few corners as its filling allows: {E,T}. A filling counts only with the wanted area and no triangle on another; T null: none did
+function plateShape(V,E0,want,eps,tol){
+ let round=0;for(const e of E0)round+=Math.hypot(V[e.a][0]-V[e.b][0],V[e.a][1]-V[e.b][1]);
+ const fill=(E,slack)=>{const T=plateFill(V,E);if(!T)return null;let B=0,C=0;for(const [i,j,k] of T){const a=V[i],b=V[j],c=V[k],s=((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))/2;B+=s;C+=Math.abs(s);}return Math.abs(B-want)<=slack&&Math.abs(C-want)<=slack?T:null;};
+ const E=plateThin(V,E0,tol),T=fill(E,want*.004+tol*round*.6+tol*tol*8);return T?{E,T,round}:{E:E0,T:fill(E0,want*.004+eps*4*round),round};
+}
+// the open side of a flat piece: its corners V, its outline R, its triangles T (null: it could not be filled, and the piece gets no inner side), its area A
+function plateOuter(g,eps,tol){
+ const S=plateCorners(eps*3.6),V=S.V,net=plateNet(S,plateRuns(g,eps).map(r=>[S.id(r[0],r[1]),S.id(r[2],r[3]),0,r[4]]),false),E0=[];let A=0;for(const [a,b,c] of g.E)A+=len(cross(sub(b,a),sub(c,a)))/2;
+ for(const e of net.values())if(e.w[0])E0.push(e.w[0]>0?{a:e.a,b:e.b,w:e.w[0]}:{a:e.b,b:e.a,w:-e.w[0]});const E1=plateMend(V,E0,eps*60);let q=plateShape(V,E1,A,eps,tol);
+ if(!q.T){/* triangles that lie on each other (a body of several shells): their union */const E2=plateSides(S,plateNet(S,E1.map(e=>[e.a,e.b,0,e.w]),true),w=>w!==0),B=plateNetArea(V,E2);q=plateShape(V,E2,B,eps,tol);if(B>A*1.01+eps*8*q.round||B<A*.2)q={E:E1,T:null};}
+ g.V=V;g.R=q.E;g.T=q.T;g.A=A;return g;
+}
+// the section of a closed body at n·x=d as runs in the frame of g, the body on their left
+function plateSection(T,g,d,l){
+ const {n,o,u,v}=g,[x,y,z]=n,out=[];for(let i=0;i+8<T.length;i+=9){const a=T[i]*x+T[i+1]*y+T[i+2]*z-d,b=T[i+3]*x+T[i+4]*y+T[i+5]*z-d,c=T[i+6]*x+T[i+7]*y+T[i+8]*z-d;if(a>0===b>0&&b>0===c>0)continue;const h=[a,b,c];let down=null,up=null;
+  for(let j=0;j<3;j++){const k=(j+1)%3;if(h[j]>0===h[k]>0)continue;const p=i+j*3,q=i+k*3,t=h[j]/(h[j]-h[k]),X=T[p]+(T[q]-T[p])*t-o[0],Y=T[p+1]+(T[q+1]-T[p+1])*t-o[1],Z=T[p+2]+(T[q+2]-T[p+2])*t-o[2],P=[X*u[0]+Y*u[1]+Z*u[2],X*v[0]+Y*v[1]+Z*v[2]];if(h[j]>0)down=P;else up=P;}
+  out.push([down[0],down[1],up[0],up[1],l]);}
+ return out;
+}
+// The section of a body with a flat hole in its shape (a hatch's mouth) ends at the hole's two sides: straight runs close it, the nearest ends first
+function plateShut(runs,eps){const S=plateCorners(eps*3.6),V=S.V,E=runs.map(r=>({a:S.id(r[0],r[1]),b:S.id(r[2],r[3]),w:1})),n=E.length;return [...runs,...plateMend(V,E,Infinity).slice(n).map(e=>[...V[e.a],...V[e.b],1])];}
+// the plate on a flat piece, straight down from its outline, as a closed body
+function platePrism(g){const O=[],at=(k,z)=>plateAt(g,g.V[k],z);for(const [a,b,c] of g.T)O.push(...at(a,0),...at(b,0),...at(c,0),...at(a,g.t),...at(c,g.t),...at(b,g.t));for(const e of g.R){const a=at(e.a,0),b=at(e.b,0),c=at(e.b,g.t),d=at(e.a,g.t);for(let w=0;w<e.w;w++)O.push(...a,...d,...c,...a,...c,...b);}return O;}
+// does the outline of a piece hold the point (x,y) of its plane; does its plate hold a point in space
+const plateHolds=(g,x,y)=>{let W=0;for(const e of g.R){const a=g.V[e.a],b=g.V[e.b];if((a[1]<=y)===(b[1]<=y)||a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1])<=x)continue;W+=b[1]>a[1]?e.w:-e.w;}return W!==0;};
+const plateFills=(g,p,least=0)=>{const h=g.d-dot(g.n,p);if(h<=0||h>=g.t-least)return false;const [x,y]=plateTo(g,p),b=g.b2;return x>b[0]&&x<b[2]&&y>b[1]&&y<b[3]&&plateHolds(g,x,y);};
+// The inner side of a piece {V,E,T}, null when nothing is left of it: what lies under the piece at its depth, in the body (T; none for a room) and in no other plate (near)
+function plateInner(g,T,near,eps,tol,shut=false){
+ const d=g.d-g.t*(1-1e-4),m=eps*8,x0=g.b2[0]-m,y0=g.b2[1]-m,x1=g.b2[2]+m,y1=g.b2[3]+m,S=plateCorners(eps*3.6),raw=[],far=[];let all=T?plateSection(T,g,d,1):[];if(T&&!all.length)return null;if(shut)all=plateShut(all,eps);
+ for(const w of near)all.push(...plateSection(w.prism||(w.prism=platePrism(w)),g,d,2));
+ for(const e of g.R)raw.push([S.id(...g.V[e.a]),S.id(...g.V[e.b]),0,e.w]);
+ for(const r of all){const a=Math.min(r[0],r[2]),b=Math.min(r[1],r[3]),c=Math.max(r[0],r[2]),e=Math.max(r[1],r[3]);if(c<x0||e<y0||a>x1&&b>y1)continue;/* met by no ray from the piece */if(a>x1||b>y1)far.push(r);else raw.push([S.id(r[0],r[1]),S.id(r[2],r[3]),r[4],1]);}
+ let E=plateSides(S,plateNet(S,raw,true),(p,b,q)=>p!==0&&q===0&&(!T||b!==0),far);if(!E.length)return null;E=plateMend(S.V,E,tol*2);if(T&&!shut&&plateEnds(E).plus.length)return plateInner(g,T,near,eps,tol,true);
+ const B=plateNetArea(S.V,E);return B<tol*tol*8?null:{V:S.V,...plateShape(S.V,E,B,eps,tol)};
+}
+// Where the pieces of a body meet in space. runs: [A,B,piece], the piece on their left. all: lines {f,u,s}, each with its stretches {t0,t1,kind,p: [[piece,direction]…]}; kind 0 a bend
+// within one face, 1 an end (one piece only), 2 an edge, 3 an inner corner. along(A,B): what lies on a run, [[length,p,kind]…]
+function plateSeams(runs,q){
+ const cell=new Map(),all=[],r=q*4,key=(i,j,k)=>(i*2097152+j)*2097152+k,on=(l,p)=>{const d=sub(p,l.f),t=dot(d,l.u);return len(sub(d,mul(l.u,t)))<q*1.6;},
+  dir=(A,B)=>{const d=sub(B,A),L=len(d);if(!(L>q*.3))return null;const u=mul(d,1/L);return u[0]<-1e-6||Math.abs(u[0])<=1e-6&&(u[1]<-1e-6||Math.abs(u[1])<=1e-6&&u[2]<0)?mul(u,-1):u;},
+  foot=(A,B,u)=>{const m=mul(add(A,B),.5);return sub(m,mul(u,dot(m,u)));},find=(f,u,test)=>{const [i,j,k]=f.map(v=>Math.round(v/r));for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(let c=-1;c<2;c++)for(const l of cell.get(key(i+a,j+b,k+c))||[])if(Math.abs(dot(l.u,u))>.9995&&test(l))return l;return null;};
+ for(const [A,B,p] of runs){const u=dir(A,B);if(!u)continue;const f=foot(A,B,u);let l=find(f,u,l=>on(l,A)&&on(l,B));if(!l){l={u,f,e:[],s:[]};all.push(l);const k=key(...f.map(v=>Math.round(v/r))),c=cell.get(k);if(c)c.push(l);else cell.set(k,[l]);}
+  const a=dot(sub(A,l.f),l.u),b=dot(sub(B,l.f),l.u),z=[p,a<b?1:-1];l.e.push([Math.min(a,b),1,z],[Math.max(a,b),-1,z]);}
+ const kindOf=(l,P)=>{if(P.length<2)return 1;const [g,s]=P[0],o=P.find(z=>z[1]!==s);if(!o)return 2;const c=dot(g.n,o[0].n);return c>PLATE_BEND&&g.face===o[0].face||c>.99999?0:c<.9063/* 25 degrees */&&dot(cross(o[0].n,mul(l.u,o[1])),g.n)>0?3:2;};
+ for(const l of all){l.e.sort((x,y)=>x[0]-y[0]);const now=new Set();let from=0;for(let i=0;i<l.e.length;){const t=l.e[i][0];if(now.size&&t-from>q){const P=[...now],kind=kindOf(l,P),last=l.s[l.s.length-1];if(last&&last.kind===kind&&from-last.t1<q&&last.p.length===P.length&&last.p.every((z,k)=>z===P[k]))last.t1=t;else l.s.push({t0:from,t1:t,kind,p:P});}
+   while(i<l.e.length&&l.e[i][0]-t<q*.5){if(l.e[i][1]>0)now.add(l.e[i][2]);else now.delete(l.e[i][2]);i++;}from=t;}l.e=null;}
+ return {all,along(A,B){const u=dir(A,B),f=u&&foot(A,B,u),l=u&&find(f,u,l=>on(l,add(f,mul(u,dot(mul(add(A,B),.5),u)))));if(!l)return [];const a=dot(sub(A,l.f),l.u),b=dot(sub(B,l.f),l.u),out=[];for(const s of l.s){const w=Math.min(Math.max(a,b),s.t1)-Math.max(Math.min(a,b),s.t0);if(w>q)out.push([w,s.p,s.kind]);}return out;}};
+}
+// The inner side of a plain piece without a section (three pieces in five, half the time): each run moves in to where the inner planes of its two plates cross, or stays where another body covers the rest of the face,
+// and the corners follow. null: the section decides — neighbours that change along a run, a run that would turn over, another plate that reaches in between, a body too thin there.
+// inside: is a point in the body
+function plateMoved(g,near,seams,inside,err){
+ const {V,R,n,t}=g,next=new Map(),prev=new Map(),side=new Map(),M=V.slice(),E=[],depth=t*(1-1e-4);for(const e of R){if(e.w!==1||next.has(e.a)||prev.has(e.b))return null;next.set(e.a,e);prev.set(e.b,e);}
+ for(const e of R){const a=V[e.a],b=V[e.b],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),x=-dy/L,y=dx/L,m=add(mul(g.u,x),mul(g.v,y));let s=null,open=false,free=0,got=0;
+  for(const [l,P] of seams.along(plateAt(g,a,0),plateAt(g,b,0))){if(P.length===1){free+=l;continue;}const w=P.length===2?P[0][0]===g?P[1][0]:P[1][0]===g?P[0][0]:null:null;if(!w)return null;
+   const c=dot(n,w.n),k=dot(w.n,m)/* below 0: an outer edge */,q=k<-.02?Math.min((w.t-t*c)/-k,c>0?t*-k/c/* the other plate ends there, at right angles to its own face */:Infinity):0,to=Math.max(0,q),o=k<-.02?q<-err:k>.42||k<.02&&w.t<t-1e-9;
+   if(s!==null&&(Math.abs(s-to)>err||o!==open))return null;s=to;open=o;got+=l;if(to>err)for(const f of [.2,.8]){const p=plateAt(g,[a[0]+dx*f+x*to*.5,a[1]+dy*f+y*to*.5],depth);if(w.d>dot(w.n,p)&&!plateFills(w,p))return null;}}
+  if(got<L*.98-err){if(got>err||free<L*.98-err||!g.W)return null;const p=plateAt(g,[(a[0]+b[0])/2-x*err*.5,(a[1]+b[1])/2-y*err*.5],0);if(!g.W.some(q=>[0,1,2].every(i=>dot(cross(sub(q[(i+1)%3],q[i]),sub(p,q[i])),n)>=0)))return null;s=0;open=true;}
+  side.set(e,{x,y,c:x*a[0]+y*a[1]+s,s,open});}
+ let mx=0,my=0;for(const [k,e] of next){const p=side.get(prev.get(k)),q=side.get(e);if(!p)return null;const D=p.x*q.y-p.y*q.x;if(Math.abs(D)<.02){if(Math.abs(p.s-q.s)>err)return null;M[k]=[V[k][0]+p.x*p.s,V[k][1]+p.y*p.s];}else M[k]=[(p.c*q.y-q.c*p.y)/D,(p.x*q.c-q.x*p.c)/D];mx+=M[k][0]/next.size;my+=M[k][1]/next.size;}
+ for(const e of R){const a=V[e.a],b=V[e.b],c=M[e.a],d=M[e.b];if((b[0]-a[0])*(d[0]-c[0])+(b[1]-a[1])*(d[1]-c[1])<=0)return null;E.push({...e,open:side.get(e).open});}
+ let big=0,mid=null;for(const [i,j,k] of g.T){const a=M[i],b=M[j],c=M[k],A=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(A<-1e-12)return null;if(A>big){big=A;mid=[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3];}}if(!mid)return null;
+ for(const p of [mid,...[...next.keys()].map(k=>[M[k][0]+(mx-M[k][0])*.01,M[k][1]+(my-M[k][1])*.01])]){const q=plateAt(g,p,depth);if(near.some(w=>plateFills(w,q,err*2))||inside&&!inside(q))return null;}
+ return {V:M,E,T:g.T};
+}
+// does the inner side of a piece lie wholly in other plates: the middle of each of its triangles, and points near its corners and sides
+function plateHidden(g,near){
+ const z=g.t*(1-1e-4);let last=null;for(const q of g.T){const c=q.map(k=>g.V[k]),m=[(c[0][0]+c[1][0]+c[2][0])/3,(c[0][1]+c[1][1]+c[2][1])/3],in6=(a,b)=>[(a[0]+b[0])*.47+m[0]*.06,(a[1]+b[1])*.47+m[1]*.06];
+  for(const r of [m,...c.map(p=>in6(p,p)),in6(c[0],c[1]),in6(c[1],c[2]),in6(c[2],c[0])]){const p=plateAt(g,r,z);if(last&&plateFills(last,p))continue;last=near.find(w=>plateFills(w,p));if(!last)return false;}}
+ return true;
+}
+// is a point in a closed body: the winding of its skin beyond the point along x, found by a net over y and z
+function plateInside(T){
+ const b=[Infinity,Infinity,-Infinity,-Infinity];for(let i=0;i<T.length;i+=3){b[0]=Math.min(b[0],T[i+1]);b[1]=Math.min(b[1],T[i+2]);b[2]=Math.max(b[2],T[i+1]);b[3]=Math.max(b[3],T[i+2]);}
+ const k=Math.max(1,Math.min(64,Math.round(Math.sqrt(T.length/9)))),hy=(b[2]-b[0])/k||1,hz=(b[3]-b[1])/k||1,C=Array.from({length:k*k},()=>[]),c=(v,o,h)=>Math.max(0,Math.min(k-1,Math.floor((v-o)/h)));
+ for(let i=0;i<T.length;i+=9){const Y=[T[i+1],T[i+4],T[i+7]],Z=[T[i+2],T[i+5],T[i+8]];for(let y=c(Math.min(...Y),b[0],hy);y<=c(Math.max(...Y),b[0],hy);y++)for(let z=c(Math.min(...Z),b[1],hz);z<=c(Math.max(...Z),b[1],hz);z++)C[y*k+z].push(i);}
+ return p=>{if(p[1]<b[0]||p[1]>b[2]||p[2]<b[1]||p[2]>b[3])return false;let W=0;const y=p[1]+1.37e-7,z=p[2]+2.11e-7;for(const i of C[c(p[1],b[0],hy)*k+c(p[2],b[1],hz)]){const ay=T[i+1]-y,az=T[i+2]-z,by=T[i+4]-y,bz=T[i+5]-z,cy=T[i+7]-y,cz=T[i+8]-z,u=by*cz-bz*cy,v=cy*az-cz*ay,w=ay*bz-az*by;if(u>0&&v>0&&w>0||u<0&&v<0&&w<0){const s=u+v+w;if((T[i]*u+T[i+3]*v+T[i+6]*w)/s>p[0])W+=s>0?1:-1;}}return W!==0;};
+}
+// One body's plates. rows as in plateFlats with t>0, T: the body's own closed skin (none for a room), span: the ship's length.
+// {p: corners, n: the normal at each, i: triangles, faces: [[face,first index,count]…], lines: [x,y,z,x,y,z…], missed: area (m²) of pieces whose inner side could not be filled
+// and is left out}. A generator: the Worker looks for a newer edit between its steps
+function* plateBodyWork(rows,T,span){
+ const eps=span*2e-6,tol=span*1e-4,q=eps*6,G=plateFlats(rows,eps),pieces=[],lines=[],deep=[];let missed=0,wide=0,n0=0;yield;
+ for(const g of G){let a=cross(Math.abs(g.n[1])<.9?[0,1,0]:[0,0,1],g.n);a=mul(a,1/len(a));const b=cross(g.n,a),[c,s]=PLATE_TURN;g.o=g.E[0][0];g.u=add(mul(a,c),mul(b,s));g.v=sub(mul(b,c),mul(a,s));plateOuter(g,eps,tol);if(!g.T)missed+=g.A;
+  if(!(++n0&63))yield;g.b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];g.bi=g.b.slice();g.b2=[Infinity,Infinity,-Infinity,-Infinity];const grow=(b,p,m)=>{for(let i=0;i<m;i++){if(p[i]<b[i])b[i]=p[i];if(p[i]>b[i+m])b[i+m]=p[i];}};for(const e of g.R){const p=g.V[e.a],P=plateAt(g,p,g.t);grow(g.b2,p,2);grow(g.b,plateAt(g,p,0),3);grow(g.b,P,3);grow(g.bi,P,3);}wide=Math.max(wide,g.b[3]-g.b[0]);}
+ const runs=[];for(const g of G)for(const e of g.R)runs.push([plateAt(g,g.V[e.a],0),plateAt(g,g.V[e.b],0),g]);const seams=plateSeams(runs,q),inside=T?plateInside(T):null,byX=G.slice().sort((a,b)=>a.b[0]-b.b[0]);yield;
+ for(const g of G){if(!(++n0&15))yield;if(!g.T||!(g.t>eps*2))continue;const n=g.n,i=g.bi,near=[];let k=0,h=byX.length;while(k<h){const m=(k+h)>>1;if(byX[m].b[0]<i[0]-wide)k=m+1;else h=m;}
+  for(;k<byX.length&&byX[k].b[0]<=i[3];k++){const w=byX[k],b=w.b;if(w===g||!w.T||!(w.t>eps*2)||b[3]<i[0]||b[1]>i[4]||b[4]<i[1]||b[2]>i[5]||b[5]<i[2]||dot(w.n,n)>.9999)continue;/* does its box reach the inner plane */const at=n[0]*(b[0]+b[3])+n[1]*(b[1]+b[4])+n[2]*(b[2]+b[5])-2*(g.d-g.t),r=Math.abs(n[0])*(b[3]-b[0])+Math.abs(n[1])*(b[4]-b[1])+Math.abs(n[2])*(b[5]-b[2]);if(Math.abs(at)<=r)near.push(w);}
+  g.I=plateMoved(g,near,seams,inside,Math.min(tol*.5,g.t*.1))||(plateHidden(g,near)?null:plateInner(g,T,near,eps,tol));if(!g.I)continue;if(!g.I.T){missed+=g.A;continue;}
+  const at=new Map(),p=[],tri=[];for(const t of g.I.T)for(const c of [t[0],t[2],t[1]]/* it faces the inside of the ship */){let j=at.get(c);if(j===undefined){at.set(c,j=at.size);p.push(...plateAt(g,g.I.V[c],g.t));}tri.push(j);}pieces.push({face:g.face,t:g.t,end:false,n:mul(n,-1),p,i:tri});
+  for(const e of g.I.E){const a=plateAt(g,g.I.V[e.a],g.t),b=plateAt(g,g.I.V[e.b],g.t);deep.push([a,b,g]);if(!e.open)continue;/* the plate's end, where the skin has one or turns into an inner corner */const c=plateAt(g,g.I.V[e.a],0),d=plateAt(g,g.I.V[e.b],0),kind=seams.along(c,d).sort((x,y)=>y[0]-x[0])[0]?.[2];if(kind!==1&&kind!==3)continue;const m=cross(sub(b,c),sub(d,c)),l=len(m);if(l>0)pieces.push({face:g.face,t:g.t,end:true,n:mul(m,1/l),p:[...c,...b,...d,...a],i:[0,1,2,0,3,1]});}}
+ for(const S of [seams,plateSeams(deep,q)])for(const l of S.all)for(const s of l.s)if(s.kind&&s.t1-s.t0>=span*PLATE_LINE)lines.push(...add(l.f,mul(l.u,s.t0)),...add(l.f,mul(l.u,s.t1)));
+ const faces=[],p=new Float32Array(pieces.reduce((n,q)=>n+q.p.length,0)),n=new Float32Array(p.length),i=new Uint32Array(pieces.reduce((n,q)=>n+q.i.length,0));let v=0,k=0;pieces.sort((a,b)=>a.face<b.face?-1:a.face>b.face?1:a.end-b.end);
+ for(const q of pieces){if(faces[faces.length-1]?.[0]!==q.face)faces.push([q.face,k,0]);faces[faces.length-1][2]+=q.i.length;for(const c of q.i)i[k++]=c+v/3;p.set(q.p,v);for(let j=0;j<q.p.length;j+=3)n.set(q.n,v+j);v+=q.p.length;}
+ return {p,n,i,faces,lines:Float32Array.from(lines),missed};
+}
+// The plates of the whole skin, body by body: [{host,…a body's plates}]. Kept by body: after an edit only those are worked out again whose shape, open faces or thicknesses changed.
+const ARMOR_SHELL=new WeakMap();
+function* armorShellWork(ship){
+ let kept=ARMOR_SHELL.get(ship);if(!kept)ARMOR_SHELL.set(ship,kept=new Map());const byHost=new Map(),hosts=surfaceHosts(ship),out=[],b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
+ for(const p of surfacePatches(ship)){const t=surfaceArmor(p.config).thickness;if(!p.exposed||!(t>0))continue;let l=byHost.get(p.host);if(!l)byHost.set(p.host,l=[]);l.push([p.face,t,p.exposedTriangles??p.triangles,p.triangles]);}
+ for(const h of hosts)if(byHost.has(h.host))for(let i=0;i<h.T.length;i+=3)for(let a=0;a<3;a++){const v=h.T[i+a];if(v<b[a])b[a]=v;if(v>b[a+3])b[a+3]=v;}
+ const same=(x,y)=>x===y||x.length===y.length&&x.every((v,i)=>v===y[i]),span=2**(Math.round(Math.log2(Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2],1e-3))*2)/2)/* in steps, so that an edit at the ship's end does not change every body */;
+ for(const h of hosts){const rows=byHost.get(h.host);if(!rows)continue;const was=kept.get(h.host);
+  if(was&&was.span===span&&was.rows.length===rows.length&&same(was.T,h.T)&&was.rows.every((r,i)=>r[0]===rows[i][0]&&r[1]===rows[i][1]&&same(r[2],rows[i][2]))){was.T=h.T;was.rows=rows;out.push(was.out);continue;}
+  const plates=yield* plateBodyWork(rows.map(([face,t,E,T])=>({face,t,T,E:same(E,T)?T:E})),!h.part||isShapePart(h.part)?h.T:null,span);
+  const made={T:h.T,span,rows,out:{host:h.host,...plates}};kept.set(h.host,made);out.push(made.out);yield;}
+ for(const k of kept.keys())if(!byHost.has(k))kept.delete(k);return out;
+}
 // 2026-12-24 #205 (user「装甲は実際にモジュール扱いで」): the armor as a list of plates, for the design screen. A plate is a view of the values the design has: no part (armor
 // plates as parts went on 2026-11-14) and nothing saved of its own. A plate of the skin is one face of a structure (user「船体は4面と各層2面ずつでは？」), not one of its strips;
 // then come the armored partitions, the three plates of the box and the reactors' walls. S: the design's figures. The rows add up to S.armorInteriorVolume and S.armorMass of
@@ -22353,7 +22551,7 @@ function zoneShapePrint(ship){let h=0;const mix=v=>{if(typeof v==='number'){h=Ma
 //     found between the samples by halving).
 // Nothing is carved for parts: parts stand in empty zones (a part placed in a zone that takes priority is out of use, zoneIntruders). The volume is the
 // closed surface's own (the divergence theorem), so the figure and the picture are one solid.
-const ZONE_SHAPED=new WeakMap();
+const ZONE_SHAPED=new WeakMap(),PLATE_WAY=norm([.31,.87,.383]),PLATE_BACK=mul(PLATE_WAY,-1);
 // a polygon's part below (or above) a plane across an axis
 const zoneCutPoly=(poly,axis,at0,below)=>{const o=[];for(let i=0;i<poly.length;i++){const P=poly[i],Q=poly[(i+1)%poly.length],dp=below?at0-P[axis]:P[axis]-at0,dq=below?at0-Q[axis]:Q[axis]-at0,ip=dp>=0,iq=dq>=0;if(ip)o.push(P);if(ip!==iq){const t=dp/(dp-dq);const X=[P[0]+(Q[0]-P[0])*t,P[1]+(Q[1]-P[1])*t,P[2]+(Q[2]-P[2])*t];X[axis]=at0;o.push(X);}}return o;};
 function zoneSolidsShaped(ship,pick=null){
@@ -22364,34 +22562,41 @@ function zoneSolidsShaped(ship,pick=null){
  /* the empty zone picked in the zone editor is drawn too (Gfx.meshZones puts it in the 'pick' mesh), as the old picture did; no other empty zone is drawn */
  if(pick!=null&&!st.leaves.some(l=>l.id===pick&&!drawn(l.kind)))pick=null;const shown=z=>!!z&&(drawn(z.kind)||z.id===pick);
  if(!st.leaves.some(shown)&&!sl.some(shown))return [];
- const m=zoneMeasure(ship,true),key=m.key+'|'+JSON.stringify(sl.map(l=>[l.host,l.kind]))+'|'+pick,kept=ZONE_SHAPED.get(src);if(kept&&kept.m===m&&kept.key===key&&kept.tok===tok&&kept.ws===ws)return kept.out;
- const {members,B,inShip,lips}=zoneBodies(ws);if(!members.length||!B.every(Number.isFinite))return [];
+ const m=zoneMeasure(ship,true),key=m.key+'|'+JSON.stringify(sl.map(l=>[l.host,l.kind]))+'|'+pick,shell=src._armorShell||null,kept=ZONE_SHAPED.get(src);if(kept&&kept.m===m&&kept.key===key&&kept.tok===tok&&kept.ws===ws&&kept.shell===shell)return kept.out;
+ const bodies=zoneBodies(ws),{B,inShip,lips}=bodies;let {members}=bodies;if(!members.length||!B.every(Number.isFinite))return [];
+ /* 2026-12-24 #205/#207 (user, with a drawing of a hull's section:「青は装甲、赤は他の内装」): where the plates of the skin are at hand (src._armorShell: their inner sides and ends, the triangles
+    facing the interior) the zones begin behind them. A point is in a plate where the first of those triangles on its way is met from behind; one way or the other must show it from the front in the interior. */
+ const inPlate=shell?q=>{let behind=false;for(const d of [PLATE_WAY,PLATE_BACK]){const h=surfaceDepthRay(shell,q,d);if(!h)continue;if(dot(h.n,d)<0)return false;behind=true;}return behind;}:null;
+ if(shell)members=[...members,{T:shell,test:q=>!inPlate(q),kind:'shell',b:solidMeshBounds(shell),i:members.length}];
  const span=Math.max(B[3]-B[0],B[4]-B[1],B[5]-B[2],1e-3),eps=Math.min(.08,span*1e-4),inB=(b,q,pad)=>q[0]>=b[0]-pad&&q[0]<=b[3]+pad&&q[1]>=b[1]-pad&&q[1]<=b[4]+pad&&q[2]>=b[2]-pad&&q[2]<=b[5]+pad;
  const root=zoneRootOf(src)||{id:1,kind:ZONE_ROOT_KIND},leafOf=q=>{let n=root;while(n.a)n=q[n.axis]<n.at?n.a:n.b;return n;};
- const zoneAt=q=>{if(!inShip(q))return null;if(sl.length){const l=structureZoneAt(sl,q);if(l)return l;}return leafOf(q);};
+ const zoneAt=q=>{if(!inShip(q))return null;if(sl.length){const l=structureZoneAt(sl,q);if(l)return l;}return leafOf(q);}/* the plates left out of account */;
  const out=new Map(),put=(z,a,b,c)=>{let o=out.get(z.id);if(!o)out.set(z.id,o={id:z.id,kind:z.kind,v:[]});o.v.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);};
- const slBoxes=sl.filter(shown).map(l=>l.b)/* 2026-12-24 #206: a plate between two zones that are not drawn draws nothing, and every new structure is an empty zone now */,nearSl=(lo,hi)=>slBoxes.some(c=>!(hi[0]<c[0]-eps||lo[0]>c[3]+eps||hi[1]<c[1]-eps||lo[1]>c[4]+eps||hi[2]<c[2]-eps||lo[2]>c[5]+eps));
+ const slBoxes=sl.filter(shown).map(l=>l.b)/* 2026-12-24 #206: a plate between two zones that are not drawn draws nothing, and every new structure is an empty zone now */,touch=(L,lo,hi)=>L.some(c=>!(hi[0]<c[0]-eps||lo[0]>c[3]+eps||hi[1]<c[1]-eps||lo[1]>c[4]+eps||hi[2]<c[2]-eps||lo[2]>c[5]+eps)),nearSl=(lo,hi)=>touch(slBoxes,lo,hi),zoneBoxes=[...slBoxes,...st.leaves.filter(shown).map(l=>zoneClip(l.box,B))],near=(lo,hi)=>touch(zoneBoxes,lo,hi);
  const cutPoly=zoneCutPoly;
  let cur=null,others=[];
  // 1. the bodies' own plates, cut along the partitions: a plate is a zone's wall where that zone lies on one side of it and not on the other (judged at the plate's middle, as the
  //    picture brought onto the hull was). Two bodies flush on one face have a plate each there: the first body's is drawn.
  const plate=(a,b,c,leaf)=>{const n=cross(sub(b,a),sub(c,a)),l=len(n);if(!(l>1e-12))return;const u=[n[0]/l,n[1]/l,n[2]/l],g=[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,(a[2]+b[2]+c[2])/3];
   if(!shown(leaf)&&!nearSl([0,1,2].map(i=>Math.min(a[i],b[i],c[i])),[0,1,2].map(i=>Math.max(a[i],b[i],c[i]))))return/* an empty leaf with no filled structure near: nothing is drawn there */;
-  const pf=[g[0]+u[0]*eps,g[1]+u[1]*eps,g[2]+u[2]*eps],pb=[g[0]-u[0]*eps,g[1]-u[1]*eps,g[2]-u[2]*eps],f=zoneAt(pf),k=zoneAt(pb);if((f?.id??null)===(k?.id??null)||!(shown(f)||shown(k)))return;
-  for(const o of others)if(o.i<cur.i&&inB(o.b,g,eps)&&o.test(pf)!==o.test(pb))return;
-  if(shown(k))put(k,a,b,c)/* the zone behind the plate: the plate faces out of it */;if(shown(f))put(f,a,c,b);};
+  const pf=[g[0]+u[0]*eps,g[1]+u[1]*eps,g[2]+u[2]*eps],pb=[g[0]-u[0]*eps,g[1]-u[1]*eps,g[2]-u[2]*eps],f=zoneAt(pf),k=cur.kind==='shell'?null/* armor */:zoneAt(pb);if((f?.id??null)===(k?.id??null)||!(shown(f)||shown(k)))return;
+  if(cur.kind!=='shell')for(const o of others)if(o.i<cur.i&&inB(o.b,g,eps)&&o.test(pf)!==o.test(pb))return;
+  if(shown(k)&&!inPlate?.(pb))put(k,a,b,c)/* the zone behind the plate: the plate faces out of it */;if(shown(f)&&!inPlate?.(pf))put(f,a,c,b);};
  const walk=(poly,n)=>{if(poly.length<3)return;if(!n.a){for(let k=1;k+1<poly.length;k++)plate(poly[0],poly[k],poly[k+1],n);return;}walk(cutPoly(poly,n.axis,n.at,true),n.a);walk(cutPoly(poly,n.axis,n.at,false),n.b);};
  withHullCacheHeld(ws,()=>{/* 2026-12-22: sections 1 and 2 test points only */
- for(const M of members){const T=M.T;cur=M;const near0=members.filter(o=>o!==M&&o.i<M.i&&!(M.b[3]<o.b[0]-eps||M.b[0]>o.b[3]+eps||M.b[4]<o.b[1]-eps||M.b[1]>o.b[4]+eps||M.b[5]<o.b[2]-eps||M.b[2]>o.b[5]+eps));
-  for(let i=0;i+8<T.length;i+=9){if(near0.length){const lo=[Math.min(T[i],T[i+3],T[i+6]),Math.min(T[i+1],T[i+4],T[i+7]),Math.min(T[i+2],T[i+5],T[i+8])],hi=[Math.max(T[i],T[i+3],T[i+6]),Math.max(T[i+1],T[i+4],T[i+7]),Math.max(T[i+2],T[i+5],T[i+8])];others=near0.filter(o=>!(hi[0]<o.b[0]-eps||lo[0]>o.b[3]+eps||hi[1]<o.b[1]-eps||lo[1]>o.b[4]+eps||hi[2]<o.b[2]-eps||lo[2]>o.b[5]+eps));}else others=near0;
+ for(const M of members){const T=M.T;cur=M;const near0=M.kind==='shell'?[]:members.filter(o=>o!==M&&o.i<M.i&&!(M.b[3]<o.b[0]-eps||M.b[0]>o.b[3]+eps||M.b[4]<o.b[1]-eps||M.b[1]>o.b[4]+eps||M.b[5]<o.b[2]-eps||M.b[2]>o.b[5]+eps));
+  for(let i=0;i+8<T.length;i+=9){const lo=[Math.min(T[i],T[i+3],T[i+6]),Math.min(T[i+1],T[i+4],T[i+7]),Math.min(T[i+2],T[i+5],T[i+8])],hi=[Math.max(T[i],T[i+3],T[i+6]),Math.max(T[i+1],T[i+4],T[i+7]),Math.max(T[i+2],T[i+5],T[i+8])];if(!near(lo,hi))continue/* 2026-12-24: it touches no zone that is drawn */;if(near0.length){others=near0.filter(o=>!(hi[0]<o.b[0]-eps||lo[0]>o.b[3]+eps||hi[1]<o.b[1]-eps||lo[1]>o.b[4]+eps||hi[2]<o.b[2]-eps||lo[2]>o.b[5]+eps));}else others=near0;
    let polys=[[[T[i],T[i+1],T[i+2]],[T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]]];if(M.kind!=='lip')for(const l of lips)polys=polys.flatMap(l.cut)/* #207 */;for(const poly of polys)walk(poly,root);}}
  // 2. the walls on the partitions: the ship's section on the partition's plane where the zone lies on the near side (sampled along the plane; the outline found between the
  //    samples by halving)
  for(const L of st.leaves){if(!shown(L))continue;const box=zoneClip(L.box,B);if(!(box[3]>box[0]&&box[4]>box[1]&&box[5]>box[2]))continue;
   for(let a=0;a<3;a++)for(const sg of [-1,1]){const at0=box[a+(sg>0?3:0)];if(sg<0?at0<=B[a]+1e-9:at0>=B[a+3]-1e-9)continue/* the design's edge: no partition */;
    const u=(a+1)%3,v=(a+2)%3,u0=box[u],u1=box[u+3],v0=box[v],v1=box[v+3],h=span/100,nu=Math.max(1,Math.min(80,Math.ceil((u1-u0)/h))),nv=Math.max(1,Math.min(80,Math.ceil((v1-v0)/h))),du=(u1-u0)/nu,dv=(v1-v0)/nv;
-   const pt=(x,y)=>{const q=[0,0,0];q[a]=at0-sg*eps;q[u]=x;q[v]=y;return q;},ins=(x,y)=>zoneAt(pt(x,y))?.id===L.id,flag=new Uint8Array((nu+1)*(nv+1));
-   for(let iu=0;iu<=nu;iu++)for(let iv=0;iv<=nv;iv++)flag[iu*(nv+1)+iv]=ins(u0+iu*du,v0+iv*dv)?1:0;
+   const pt=(x,y)=>{const q=[0,0,0];q[a]=at0-sg*eps;q[u]=x;q[v]=y;return q;},ins=(x,y)=>{const q=pt(x,y);return zoneAt(q)?.id===L.id&&!inPlate?.(q);},flag=new Uint8Array((nu+1)*(nv+1));
+   for(let iu=0;iu<=nu;iu++)for(let iv=0;iv<=nv;iv++)flag[iu*(nv+1)+iv]=zoneAt(pt(u0+iu*du,v0+iv*dv))?.id===L.id?1:0;
+   if(inPlate){/* what of the wall stands in the armor: asked from the section's edge inwards as far as the plates reach, and at every fourth point */const wait=[],next=(iu,iv,f)=>{for(const [x,y] of [[iu-1,iv],[iu+1,iv],[iu,iv-1],[iu,iv+1]])if(x>=0&&y>=0&&x<=nu&&y<=nv)f(x*(nv+1)+y);};
+    for(let iu=0;iu<=nu;iu++)for(let iv=0;iv<=nv;iv++){const i=iu*(nv+1)+iv;if(!flag[i])continue;let edge=!(iu&3)&&!(iv&3);if(!edge)next(iu,iv,j=>{if(!flag[j])edge=true;});if(edge)wait.push(i);}
+    for(const i of wait)flag[i]=2;while(wait.length){const i=wait.pop(),iu=Math.floor(i/(nv+1)),iv=i%(nv+1);if(!inPlate(pt(u0+iu*du,v0+iv*dv)))continue;flag[i]=0;next(iu,iv,j=>{if(flag[j]===1){flag[j]=2;wait.push(j);}});}for(let i=0;i<flag.length;i++)if(flag[i])flag[i]=1;}
    const edge=(P,Q)=>{let lo=0,hi=1;for(let k=0;k<6;k++){const m=(lo+hi)/2;if(ins(P[0]+(Q[0]-P[0])*m,P[1]+(Q[1]-P[1])*m))lo=m;else hi=m;}return [P[0]+(Q[0]-P[0])*lo,P[1]+(Q[1]-P[1])*lo];},W=(x,y)=>{const q=[0,0,0];q[a]=at0;q[u]=x;q[v]=y;return q;};
    for(let iu=0;iu<nu;iu++)for(let iv=0;iv<nv;iv++){const C4=[[iu,iv],[iu+1,iv],[iu+1,iv+1],[iu,iv+1]],F=C4.map(([x,y])=>flag[x*(nv+1)+y]);if(!(F[0]+F[1]+F[2]+F[3]))continue;const X=C4.map(([x,y])=>[u0+x*du,v0+y*dv]),poly=[];
     for(let k=0;k<4;k++){const k2=(k+1)%4;if(F[k])poly.push(X[k]);if(F[k]!==F[k2])poly.push(F[k]?edge(X[k],X[k2]):edge(X[k2],X[k]));}
@@ -22400,7 +22605,7 @@ function zoneSolidsShaped(ship,pick=null){
  /* the figure is the measured one (zoneMeasure counts the same room: the bodies' inside, the partitions and the filled structures) */
  const vol=new Map(m.rows.map(r=>[r.id,r.volume]));
  const res=[...out.values()].map(o=>({id:o.id,kind:o.kind,volume:vol.get(o.id)??0,tris:Float32Array.from(o.v),fitted:true}));
- ZONE_SHAPED.set(src,{m,key,tok,ws,out:res});return res;
+ ZONE_SHAPED.set(src,{m,key,tok,ws,shell,out:res});return res;
 }
 // The zone pictures (the editor's see-through view): the zones as drawn from the bodies (zoneSolidsShaped). zoneSolidsFitted takes the arguments of the picture made in
 // slices before 2026-12-11 and makes it at once.
@@ -26515,7 +26720,7 @@ return {exampleSourceKeys,hullLights,worksInAir,spaceStats,solidCutsReach,BROADS
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, cannotComeAbout, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, r24GunBolt, gunRulesBoltMps, fleetBoltMps, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
   THRUSTER, STOWED_STOP_SHARE, builtInAttitudeW, turnKOf, normalizeThruster, thrusterVolume, thrusterFaceTriangles, sinkRestingThrusters, thrusterTotals, pruneZoneContents, STORE_USABLE, CREW_SUPPLY, CREW_SUPPLY_KG_DAY, CREW_SUPPLY_M3_DAY, SPARE_ROUND, STORE_KINDS, STORE_KEYS, normalizeZoneContents, storageZoneIds, ZONE_STRUCT_BASE, zoneContents, zoneSetContents, storeTotals, storeCompression, storeShellT, storeHoldPower, STRUCTURE_MASS_FACTOR, COMPOSITE_ARMOR, armorComposite, armorWeightDensity, ENGINE_SHAFT_FLUX, plannedLoadMassT,
   ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, migrateRetiredZoneBoxes, MOTION_RESISTANCE_VERSION, MOTION_REFERENCE_SHIP, motionScaleOf, unitCruise, normalTopSpeed, unitResistanceShare, approachTurnSpeed, ensureArmorSurface, deployedStopWay, deployedStopSpeed, DEPLOYED_SHIELD_REF_J, deployedShieldShare, statsShieldShare, deployedResistanceAccel, deployedEquilibriumSpeed, THRUST_SCALE, SHIELD_STOW, cruising, cruiseSet, holdingState, recoilMount, holdingFireOk, shieldStowed, shieldStowMode, shieldStowUpdate, stowFoeExpected, shieldStowState, stowedDriveState, stowedOrderThrottle, stowedBillAccel, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, TRAFFIC_CONTROL, jumpExclusionSources, jumpExclusionGravity, inJumpExclusion, jumpExclusionRadius, jumpExclusionRings, controlledSpeedAt, controlledSpeedPlan, arrivalSpeed, stowedUsableAccel, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, MASS_DRAG, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
-  TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX, ARMOR_DENSITY, armorDensity, armorStopTT, armorNeed, zoneSetCutArmor, zonePartitionArmor, zoneArmorSlabs, zoneArmorSolids, citadelBox, setReactorWall, reactorWallArmor, armorPlates,
+  TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX, ARMOR_DENSITY, armorDensity, armorStopTT, armorNeed, zoneSetCutArmor, zonePartitionArmor, zoneArmorSlabs, zoneArmorSolids, citadelBox, setReactorWall, reactorWallArmor, armorPlates, armorShellWork,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
   newShip, shipClassRow, ROUND_PARTS, isRoundPart, normalizeRoundPart, designEnvelope, designPlacementBounds, shipBounds, shipDimensions, shipClassOf, sectionBase, sampleSection, planW, planH, hullGeo, heightfield, inHull, inEnv, inPart, partDims, partVolume, partArea, partAABB, structBox,

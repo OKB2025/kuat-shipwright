@@ -443,9 +443,25 @@ function placementResolution(job, resolution) {
     placementDraftStatus: C.placementDraftStatus(ship)});
 }
 
+// 2026-12-24 #205: the skin's plating for the see-through view (Core.armorShellWork, Gfx.meshArmorPlates), after the survey of the faces and before the figures, only while that view is on (view.plates).
+// Up to 10 s for a new Lucrehulk, so it goes in steps and a newer edit stops it; the bodies that are done are kept. An edit that changes no plate is answered with `same`.
+let platesOut = null, stateGen = null;
+async function platesPass() {
+  try { await platesMake(); } catch (e) { platesOut = null; post({type: 'hullPlates', gen: stateGen, error: String(e?.stack || e)}); }/* a picture only: the figures go on without it */
+}
+async function platesMake() {
+  const t0 = now(), work = C.armorShellWork(ship); let began = t0, step;
+  while (!(step = work.next()).done) if (now() - began > 30) { await phaseYield(); if (queue.some(j => j.type === 'update')) return; began = now(); }
+  const bodies = step.value;
+  if (platesOut?.ship === ship && platesOut.bodies.length === bodies.length && bodies.every((b, i) => b === platesOut.bodies[i])) { post({type: 'hullPlates', gen: stateGen, same: true}); return; }
+  const transfer = [], m = G.meshArmorPlates(bodies);
+  post({type: 'hullPlates', gen: stateGen, geo: geoOut(m.mesh, transfer), lines: linesOut(m.lines, transfer), ranges: m.ranges, platesMs: now() - t0}, transfer);
+  platesOut = {ship, bodies};
+}
+
 async function handleUpdate(job) {
   const t0 = now();
-  applyState(job);
+  applyState(job); stateGen = job.gen; if (job.reset) platesOut = null;
   // Fitted source/parent revisions are resolved before authoring meshes and
   // exact picking caches are published, including the early geometry packet.
   if (typeof C.refreshPlacementGeometry === 'function') placementResolution(job, C.refreshPlacementGeometry(ship));
@@ -490,6 +506,7 @@ async function handleUpdate(job) {
     out.surfaceMs = now() - started; out.totalMs = now() - t0;
     post(out);
   }
+  if (view.plates) { await phaseYield(); if (queue.some(j => j.type === 'update')) return; await platesPass(); }
   if (job.stats === false) return;
   // Stats wait for a short quiet period so continuous edits keep the
   // geometry responsive. A newer edit cancels this run.
@@ -850,7 +867,7 @@ async function handleBuild(job) {
   const disk = await diskGet('k:' + job.key);
   if (disk && disk.state) { try { b = JSON.parse(disk.state); if (!disk.caches || !restoreCaches(b, disk.caches)) C.syncCompartments(b); src = 'disk'; } catch (e) { b = null; } }
   if (!b) { b = await loadExample(job.key); C.remount(b, {keepFitPose: true}); C.syncCompartments(b);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */ }
-  ship = b; shipGen++; hullKey = ''; lastInfo = null; lastOverlap = '';
+  ship = b; shipGen++; stateGen = null; hullKey = ''; lastInfo = null; lastOverlap = '';
   const state = settledState = C.publicJSON(ship);
   post({type: 'built', id: job.id, key: job.key, state, ms: now() - t0, src});
   if (src === 'built') diskPut({id: 'k:' + job.key, state});
@@ -1070,7 +1087,7 @@ async function fleetJob(job) {
 }
 
 function handleOp(job) {
-  applyState(job);
+  applyState(job); stateGen = null;
   C.syncCompartments(ship);
   let result = null;
   switch (job.op) {
@@ -1096,6 +1113,7 @@ async function pump() {
         else if (job.type === 'trialRays') handleTrialRays(job);
         else if (job.type === 'trialEnd') trialHold = null;
         else if (job.type === 'op') handleOp(job);
+        else if (job.type === 'hullPlates') { if (ship && stateGen != null && view.plates) await platesPass(); }
         else if (job.type === 'ping') post({type: 'pong', id: job.id});
       } catch (e) {
         post({type: 'error', job: job.type, id: job.id, gen: job.gen, message: String(e && e.message || e), stack: String(e && e.stack || ''), ...(e?.code ? {code: e.code} : {})});
@@ -1107,6 +1125,7 @@ function receive(msg) {
   if (!msg || !msg.type) return;
   if (msg.type === 'cancelPlacement') { cancelPlacement(msg); return; }
   if (msg.type === 'placementGeneration') { placementGeneration(msg); return; }
+  if (msg.type === 'hullPlates') view = {...view, plates: true};/* #205 the see-through view was turned on: an update that is under way makes them too */
   if (msg.type === 'update' || isPlacementJob(msg)) placementGeneration(msg);
   if (isPlacementJob(msg)) {
     if (msg.designId == null || msg.operationId == null || !Number.isSafeInteger(msg.gen) || msg.gen < 0) {
