@@ -897,11 +897,17 @@ function trialRayPose(t,requested){
  for(const part of posed.parts)if(C.isShapePart(part))part._solidCutShip=posed;
  const result={ship:posed,ctx:C.turretRayContext(posed),fits:new Map(posed.fits.map(f=>[f.id,f]))};poses.set(key,result);while(poses.size>3)poses.delete(poses.keys().next().value);return result;
 }
+function trialPosedRays(t,links){
+ if(t.rays===undefined){const rig=C.Motion.rig(t.ship);t.rays=rig?.links.length?{n:rig.links.length,rays:C.posedRayContext(t.ship,rig)}:null;}
+ const ok=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);return t.rays&&links.length===t.rays.n&&links.every(l=>ok(l?.R,9)&&ok(l.t,3))?{rays:t.rays.rays,T:links}:null;
+}
 function handleTrialRays(job) {
  const valid=a=>Array.isArray(a)||ArrayBuffer.isView(a)&&Number.isInteger(a.length),ids=valid(job.ids)?Array.from(job.ids).slice(0,C.DESIGN_LIMITS.fits):[],dirs=valid(job.dirs)?job.dirs:[],out=new Uint8Array(ids.length),held=trialHold,t=held&&trialRayPose(held,job.foils);
+ // 2026-12-24 job.links: where the design's joints and mounts stand now (Core Motion.rig's links, each {R,t})
+ const posed=t&&Array.isArray(job.links)?trialPosedRays(t,job.links):null;
  if(t)for(let i=0;i<ids.length;i++){
   const dir=[dirs[i*3],dirs[i*3+1],dirs[i*3+2]],f=Number.isSafeInteger(ids[i])&&t.fits.get(ids[i]);
-  if(f&&dir.every(Number.isFinite)&&C.len(dir)>1e-8)out[i]=C.turretClear(t.ship,f,C.norm(dir),t.ctx,job.muzzles?.[i])?1:0;
+  if(f&&dir.every(Number.isFinite)&&C.len(dir)>1e-8)out[i]=C.turretClear(t.ship,f,C.norm(dir),t.ctx,job.muzzles?.[i],posed)?1:0;
  }
  post({type:'trialRays',id:job.id,clear:out,ready:!!t});
 }
