@@ -91,5 +91,10 @@ test('while the hand is on the 集中防御 slider or a partition the plates wai
  const m=app.indexOf('function zoneMoveLive('),move=app.slice(m,app.indexOf('\n}',m)+2),mx=vm.createContext({beginDrag(){},C:{zoneMove:()=>({ok:true,at:5})},ship:{},$:()=>null,zonePos:String,zoneArmorLater:0,clearTimeout(){},refreshZoneOverlay(){throw Error('x');},zoneArmorWait(){mx.waits=(mx.waits||0)+1;}});
  vm.runInContext(move+';globalThis.go=zoneMoveLive;',mx);assert.throws(()=>mx.go(1,5),/x/);assert.equal(mx.waits,1);
  const f=app.indexOf('function finishEngineAdoption('),fin=app.slice(f,app.indexOf('\n}',f)+2),seen=[],fx=vm.createContext({ship:{},eng:{gen:3,adoptedGen:3},st:{plateFace:{id:4,face:'top'}},plateFaceShow:(id,face)=>seen.push([id,face]),titleVisible:()=>false,...Object.fromEntries(['hideBusyOverlay','refreshOverlay','renderPanelInfo','updateAviationUI','refreshDerivedPanel','autosave','engineStatus'].map(n=>[n,()=>{}]))});
- vm.runInContext(fin+';globalThis.go=finishEngineAdoption;',fx);fx.go({gen:3},true);assert.deepEqual(seen,[[4,'top']],'the new shapes are in: its outline is laid out again');fx.st.plateFace=null;fx.go({gen:3},true);assert.equal(seen.length,1);
+ const g=app.indexOf('function onEngineSurfaceGeometry('),sur=app.slice(g,app.indexOf('\n}',g)+2);fx.dragSnap=null;fx.meshStore={};fx.adoptEngineState=m=>{fx.ship._geoProxy=m.proxy;fx.eng.adoptedGen=m.gen;return true;};
+ vm.runInContext(fin+sur+';globalThis.go=finishEngineAdoption;globalThis.second=onEngineSurfaceGeometry;',fx);
+ // The Worker answers twice: the list of faces is in the second answer only. The first must not empty the outline, the second lays it out again.
+ fx.eng.geoGen=3;fx.adoptEngineState({gen:3,proxy:{}});fx.go({gen:3},true);assert.deepEqual(seen,[],'no list of faces yet');fx.second({gen:3,proxy:{surfaces:[]}});assert.deepEqual(seen,[[4,'top']],'the new shapes are in: its outline is laid out again');
+ // Both in one, as after a drag: laid out once.
+ fx.eng.gen=fx.eng.geoGen=4;fx.second({gen:4,proxy:{surfaces:[]}});assert.equal(seen.length,2);fx.st.plateFace=null;fx.go({gen:4},true);fx.second({gen:4,proxy:{surfaces:[]}});assert.equal(seen.length,2);
 });

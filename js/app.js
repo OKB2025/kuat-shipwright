@@ -2261,7 +2261,7 @@ function finishEngineAdoption(msg,applied){
   if(typeof designUIEditSession==='function'&&designUIEditSession()?.waitingApply)designUIEditApply();
   if(st.foilView==='stow')foilPreview(true);
   if(eng.fitOnGeometry){eng.fitOnGeometry=false;fitCamera(eng.keepCam);}
-  if(st.plateFace)plateFaceShow(st.plateFace.id,st.plateFace.face);/* 2026-12-23 its outline follows the structure to its new place and shape */
+  if(st.plateFace&&ship._geoProxy?.surfaces)plateFaceShow(st.plateFace.id,st.plateFace.face);/* 2026-12-23 its outline follows the structure to its new place and shape: as soon as the list of faces is in, which mostly comes with the second answer (onEngineSurfaceGeometry) */
   hideBusyOverlay();refreshOverlay();renderPanelInfo();updateAviationUI();refreshDerivedPanel();autosave();if(typeof pendingSave!=='undefined'&&pendingSave)completePendingSave();
   if(titleVisible()){titleStatus();titleShipView();}
   engineStatus();
@@ -2327,7 +2327,7 @@ function onEngineStructureGeometry(msg) {
 function onEngineSurfaceGeometry(msg) {
   if(!ship||msg.gen!==eng.gen)return;
   if(dragSnap||msg.gen!==eng.geoGen){meshStore.pendingSurfaceGeometry=msg;return;}
-  const completesGeometry=eng.adoptedGen<msg.gen,adopted=adoptEngineState(msg),finish=applied=>{if(!applied&&dragSnap&&msg.gen===eng.gen)meshStore.pendingSurfaceGeometry=msg;if(completesGeometry)finishEngineAdoption(msg,applied);else if(applied){refreshDerivedPanel();engineStatus();}};
+  const completesGeometry=eng.adoptedGen<msg.gen,adopted=adoptEngineState(msg),finish=applied=>{if(!applied&&dragSnap&&msg.gen===eng.gen)meshStore.pendingSurfaceGeometry=msg;if(completesGeometry)finishEngineAdoption(msg,applied);else if(applied){if(st.plateFace)plateFaceShow(st.plateFace.id,st.plateFace.face);refreshDerivedPanel();engineStatus();}};
   if(adopted&&typeof adopted.then==='function')return adopted.then(finish);return finish(adopted);
 }
 /* 2026-12-16 #135: the heat converters' floor follows the reactor's shortfall (and its spare rating) once the figures for the current design arrive.
