@@ -25,7 +25,7 @@ function yard(bodies,settings={}){
  const tool=()=>'fit',editorMountShip=()=>ship,publicCopy=v=>JSON.parse(C.publicJSON(v)),toast=m=>notices.push(m),designUIRejectTap=m=>notices.push(m),designUIPlaceDraft=(rows,request)=>{drafts.push({rows,request});},designUIStampNext=()=>{},designUIBar=()=>{},activeEquipment=()=>null,enginePending=()=>false,turretHeadingLines=()=>{},editorCanMeshPart=()=>true,importResult=()=>null,designPlacementActive=()=>false,designExternalPlacementTool=()=>false,sndUI=()=>{},renderPanel=()=>{},queuePreview=()=>{},linkedItems=()=>[],placeVerticalFits=()=>0,applyPedDefaults=()=>{},applyCraftLaserOptions=()=>{},applyFitTemplate=()=>{},refreshOverlay=()=>{},requestDraw=()=>{},updateHint=()=>{},selItem=()=>ship.fits.find(f=>f.id===st.sel?.id),editorRayEnv=(o,d,options)=>C.rayEnv(ship,o,d,options);
  const mutate=(label,change)=>{change();return true;},placeEditorFit=(k,p,n,ped,mirror,options)=>C.placeFit(ship,k,p,n,ped,mirror,options);`);
  for(const l of ['const FIT_TEMPLATE_KEYS =','const FIT_ALIGN_AXES =','const FIT_ALIGN_REFUSED ='])if(app.includes('\n'+l))run(line(l));
- for(const f of ['curFit','fitPlacementPed','fitPedestalAllowed','weaponTiltMode','weaponLocalMount','weaponPlacementNormal','weaponMountIssue','shipLauncherPlacementOptions','craftLaserOptions','activeTemplate','designCapability','designParents','designParent','designUIRootEligible','designUIFitDraft','designUIRequest','designUIRequests','alignFitPoint','fitOverCentre','fitSeatOnPlane','ghostFor','tapHit','seatFit','fitMountMode','moveFitTo','fitLinks','fitSupportFace'])run(fn(f));
+ for(const f of ['curFit','fitPlacementPed','fitPedestalAllowed','weaponTiltMode','weaponLocalMount','weaponPlacementNormal','weaponMountIssue','shipLauncherPlacementOptions','craftLaserOptions','activeTemplate','designCapability','designParents','designParent','designUIRootEligible','designUIFitDraft','designUIRequest','designUIRequests','alignFitPoint','fitOverCentre','fitBoxOn','fitReachAcross','fitSeatOnPlane','ghostFor','tapHit','seatFit','fitMountMode','moveFitTo','fitLinks','fitSupportFace'])run(fn(f));
  // a tap: the open face the line of sight meets first, as pickRay hands it on
  const tap=(o,d)=>{const h=Gfx.placementSurfaceCandidates(ship,o,d,{})[0]??null;box.hit=h;return h;};
  return {box,run,ship,tap,down:(x,z)=>tap([x,900,z],[0,-1,0]),up:(x,z)=>tap([x,-900,z],[0,1,0]),
@@ -110,4 +110,62 @@ test('Core: a seat exactly on the edge two faces share is found where the plain 
  assert.ok(slipped.length>0,'the plain ray does slip on this crest');
  for(const x of [...slipped,77.7]){const id=s.nextId++,n=[0,1,0],q=C.preparePlacementDraft(s,{id,k:'twin5',_fit:true,p:[x,top,0],n,a:2,ped:0},{partId:id,list:'fits',entityKind:'fit',mode:'direct',placementModelVersion:C.PLACEMENT_MODEL_VERSION,hostId:p.id,parentStructureId:p.id,hit:{p:[x,top,0],n},geometryRevision:1});
   assert.equal(q.ok,true);q.fit.id=id;s.fits=[q.fit];C.refreshPlacementGeometry(s);settled(s.fits[0]);const o=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));C.remount(o,{keepFitPose:true});assert.ok(!o.fits[0].float,'x '+x);assert.equal(o.fits[0].p[2],0);}
+});
+
+// ---- what two independent checks of the change found on the same day ----
+// prism: a hull along x with the given cross-section [[y, z], ...]; dagger: side walls that also look forward, like a Star Destroyer's
+function prism(s,pts,L=300,k=1){const c=[L*k/2,(Math.max(...pts.map(q=>q[0]))+Math.min(...pts.map(q=>q[0])))*k/2,0],H=(Math.max(...pts.map(q=>q[0]))-Math.min(...pts.map(q=>q[0])))*k,W=2*Math.max(...pts.map(q=>Math.abs(q[1])))*k,n=pts.length,v=[],f=[];
+ for(const x of [0,L*k])for(const q of pts)v.push([(x-c[0])/(L*k),(q[0]*k-c[1])/H,q[1]*k/W]);for(let i=1;i<n-1;i++){f.push([0,i,i+1]);f.push([n,n+i+1,n+i]);}for(let i=0;i<n;i++){const j=(i+1)%n;f.push([i,i+n,j+n]);f.push([i,j+n,j]);}
+ const make=F=>({id:0,k:'struct',form:'mesh',c,s:[L*k,W,H],mesh:C.normalizeStructMesh({v,f:F}).mesh}),out=p=>{const T=C.structTriangles(p);let V=0;for(let i=0;i<T.length;i+=9){const [a,b,d]=[0,3,6].map(j=>[0,1,2].map(m=>T[i+j+m]-c[m]));V+=C.dot(a,C.cross(b,d));}return V>0;};
+ const p=out(make(f))?make(f):make(f.map(t=>[t[0],t[2],t[1]]));p.id=s.nextId++;s.parts.push(p);return p;}
+BODIES.diamond=s=>prism(s,[[40,0],[20,-60],[0,0],[20,60]]);BODIES.trapezoid=s=>prism(s,[[40,-20],[0,-60],[0,60],[40,20]]);BODIES.craft=s=>prism(s,[[1.6,0],[.8,-2.5],[0,0],[.8,2.5]],12);
+BODIES.dagger=s=>{const v=[],f=[],q=[[0,-60],[0,60],[300,12],[300,-12]];for(const y of [-.5,.5])for(const [x,z] of q)v.push([(x-150)/300,y,z/120]);for(const t of [[0,1,2],[0,2,3]]){f.push(t);f.push([t[0]+4,t[2]+4,t[1]+4]);}for(let i=0;i<4;i++){const j=(i+1)%4;f.push([i,i+4,j+4]);f.push([i,j+4,j]);}
+ const p={id:s.nextId++,k:'struct',form:'mesh',c:[150,20,0],s:[300,120,40],mesh:C.normalizeStructMesh({v,f}).mesh};s.parts.push(p);let T=C.structTriangles(p),V=0;for(let i=0;i<T.length;i+=9){const [a,b,d]=[0,3,6].map(j=>[0,1,2].map(m=>T[i+j+m]-p.c[m]));V+=C.dot(a,C.cross(b,d));}if(V<0){p.mesh=C.normalizeStructMesh({v,f:f.map(t=>[t[0],t[2],t[1]])}).mesh;for(const k of Object.keys(p))if(k.startsWith('_'))delete p[k];}return p;};
+BODIES.roofed=s=>{C.placePart(s,'struct',[150,20,0],[300,100,40],{form:'box'},false);C.placePart(s,'struct',[100,46,0],[60,60,4],{form:'box'},false);};
+const up=f=>Array.from(C.norm(C.fitUp(f)),v=>Math.abs(v)<1e-9?0:v),mirrorOf=(a,b,axis)=>{for(let i=0;i<3;i++){near(b.p[i],i===axis?(axis===1?40-a.p[1]:-a.p[i]):a.p[i],1e-6);near(up(b)[i],i===axis?-up(a)[i]:up(a)[i],1e-6);}};
+
+test('on an edge of the hull the pair is made and mirrored: both look outward, whatever face the probe there meets',()=>{
+ for(const at of [[100,30],[100,-10]]){const y=yard(['diamond'],{alignment:'horizontal',mirror:true});y.down(...at);assert.equal(y.ghost().bad,false);const two=y.place();assert.equal(two?.length,2,y.notices().join());two.forEach(settled);near(two[0].p[1],20,1e-6);near(Math.abs(two[0].p[2]),60,1e-6);assert.deepEqual(up(two[0]).map(Math.abs),[0,0,1]);mirrorOf(two[0],two[1],2);}
+ // with 左右対称 alone the lower twin of a centred weapon stands upright under the keel too, not leaning to one of its two faces
+ const k=yard(['diamond'],{mirror:true,vmirror:true});k.down(100,1);const two=k.place();assert.equal(two.length,2);assert.deepEqual(two.map(f=>Array.from(f.n,v=>+v.toFixed(6)+0)),[[0,1,0],[0,-1,0]]);
+});
+
+test('a side wall that also looks forward: the weapon is not carried along the ship, by tap and by button; the centre line gives it its height alone',()=>{
+ for(const alignment of ['vertical','axis']){const y=yard(['dagger'],{alignment,fit:'twin5'});const h=y.tap([80,11,900],[0,0,-1]);assert.ok(h.n[0]>.1&&h.n[2]>.9);assert.equal(y.ghost().bad,false);const f=settled(y.place()[0]);[h.p[0],alignment==='axis'?20:11,h.p[2]].forEach((v,i)=>near(f.p[i],v,1e-6));
+  const g=y.align(f,alignment);assert.ok(Math.abs(g.p[0]-h.p[0])<1e-6,'the button leaves it there');}
+});
+
+test('a twin that would stand in the weapon itself is not made: at half height of a side wall of any slope, beside a lower edge, a wide block of launch tubes',()=>{
+ // the image falls on the weapon's own place
+ for(const [mirror,want]of [[false,1],[true,2]]){const y=yard(['trapezoid'],{alignment:'horizontal',vmirror:true,mirror,fit:'twin5'});const h=y.down(100,45);assert.ok(h.n[1]>.5&&h.n[2]>.5);const f=y.place();assert.equal(f.length,want);f.forEach(settled);f.forEach(q=>near(q.p[1],20,1e-6));}
+ // 2 m above the edge the upper and the lower weapon would overlap: left and right only
+ const e=yard(['diamond'],{mirror:true,vmirror:true,fit:'twin5'});e.down(100,55);const two=e.place();assert.equal(two.length,2);two.forEach(settled);mirrorOf(two[0],two[1],2);
+ // a block of 8 tubes beside each other is wider than the weapon's radius says: beside the centreline one block stands on it, and only from farther out than half its width there are two
+ const L={mirror:true,fit:Object.keys(C.FITS).find(k=>C.isShipLauncher(k)),launcherCols:8,launcherRows:1,launcherEmbedded:false,launcherHeavy:false,launchYaw:0};
+ const wide=yard(['deck'],L);wide.down(150,3);const half=wide.run('fitReachAcross(st.fit,hit.p,hit.n)');assert.ok(C.FITS[L.fit].r<2&&half>3.2&&half<5,'half its width '+half);assert.equal(wide.ghost().bad,false);const one=wide.place();assert.equal(one.length,1);assert.deepEqual([...settled(one[0]).p],[150,40,0]);
+ const far=yard(['deck'],L);far.down(150,half+.5);const pair=far.place();assert.equal(pair.length,2);pair.forEach(settled);near(pair[0].p[2],-pair[1].p[2],1e-9);near(Math.abs(pair[0].p[2]),half+.5,1e-9);
+});
+
+test('a craft: the seat over its crest is exact, and a slim gun, a torpedo tube and a pylon go by the box they will really have',()=>{
+ const S={L:12,W:5,H:1.6};for(const [fit,z,n]of [['claser',.03,1],['claser',.3,2],['ctorp',.05,1],['ctorp',.2,2],['cbomb',.1,1]]){const y=yard(['craft'],{mirror:true,fit});Object.assign(y.ship.hull,S);y.down(6,z);const f=y.place();assert.equal(f.length,n,fit+' '+z);f.forEach(settled);if(n===1)assert.equal(f[0].p[2],0,fit+' on the centreline');}
+});
+
+test('the align button leaves one of a linked set at one place; a weapon placed anew leans with its new face',()=>{
+ const y=yard(['deck'],{mirror:true,vmirror:true,fit:'twin5'});y.down(100,30);const four=y.place();assert.equal(four.length,4);const [a,b,c,d]=four;a.tw=b.id;b.tw=a.id;c.tw=d.id;d.tw=c.id;a.vt=c.id;c.vt=a.id;b.vt=d.id;d.vt=b.id;
+ y.align(a,'vertical');assert.equal(y.ship.fits.length,2);const [p,q]=y.ship.fits;assert.deepEqual([p.p[2],q.p[2]],[0,0]);assert.notEqual(p.p[1],q.p[1]);assert.deepEqual([p.vt,q.vt,p.tw??null,q.tw??null],[q.id,p.id,null,null]);
+ const w=yard(['deck'],{vmirror:true,fit:'twin5'});w.tap([100,36,900],[0,0,-1]);const pair=w.place();assert.equal(pair.length,2);pair[0].vt=pair[1].id;pair[1].vt=pair[0].id;w.align(pair[0],'horizontal');assert.equal(w.ship.fits.length,1);assert.equal(w.ship.fits[0].vt??null,null);near(w.ship.fits[0].p[1],20,1e-9);
+ // from a slope onto the deck and onto the crest
+ const r=yard(['deck','ridge'],{fit:'twin5'});r.down(230,12);const f=settled(r.place()[0]);assert.ok(up(f)[2]>.1);const again=(x,z,alignment)=>{r.run(`st.alignment='${alignment}';designUI.armed=true;designUI.replaceId=${f.id};designUI.replaceList='fits';`);r.down(x,z);const n=r.run('drafts.length');r.run('designUIRequest(hit)');assert.equal(r.run('drafts.length'),n+1,r.notices().join());return r.run('drafts.at(-1)').rows[0].part;};
+ assert.deepEqual(up(again(100,30,'none')),[0,1,0]);const crest=again(230,12,'vertical');assert.deepEqual(up(crest),[0,1,0]);near(crest.p[1],49.5,1e-6);assert.equal(crest.p[2],0);
+});
+
+test('a launcher set into a crest stands upright there, in the design window and by the button',()=>{
+ const fit=Object.keys(C.FITS).find(k=>C.isShipLauncher(k)),L={fit,launcherCols:4,launcherRows:2,launcherEmbedded:true,launcherHeavy:false,launchYaw:0};
+ const y=yard(['deck','shallow'],{...L,alignment:'vertical'});y.down(230,9);const f=settled(y.place()[0]);assert.deepEqual(up(f),[0,1,0]);near(f.p[1],43.5,1e-6);
+ const b=yard(['deck','shallow'],L);b.down(230,9);const g=settled(b.place()[0]);assert.ok(up(g)[2]>.1,'on the slope it leans with it');const at=b.align(g,'vertical');assert.ok(!at.float);assert.deepEqual(up(at),[0,1,0]);
+});
+
+test('a face under a low roof is not taken for the open one, and what stands at the foot of a wall is found again when the design is opened',()=>{
+ const y=yard(['deck','roofed'],{alignment:'vertical',fit:'triple40'});y.down(100,20);const f=y.place();assert.equal(f.length,1);near(settled(f[0]).p[1],48,1e-6);
+ const w=yard(['deck','house'],{fit:'triple40'});w.down(82,3);const g=settled(w.place()[0]);const back=C.deserialize(C.serialize(w.ship));C.remount(back,{keepFitPose:true});assert.equal(back.fits.length,1);assert.equal(!!back.fits[0].float,false);assert.deepEqual([...back.fits[0].p],[...g.p]);
 });
