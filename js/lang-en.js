@@ -4181,6 +4181,7 @@ root.KS_EN={
  // 2026-12-08 #81 / #82: sentences with figures (patterns are read from "messages" only)
  // 2026-12-22 #186 armor by face, ship-wide armor
  "ほかの構造物に覆われた面です。戦闘でも重さでも数えません。": "These faces are covered by other structures. They count neither in battle nor in weight.",
+ "スキンと形状は変わりません。面積は外に出ている広さです。面の名前を押すと、3D 表示に位置が出ます。": "The skin and shape do not change. The area is the part that is open to the outside. Press a face's name to see where it is in the 3D view.",
  "スキンと形状は変わりません。面積は外に出ている広さです。面の名前を押すと、3D 表示に位置が出ます。0.3 m以下の面には光点を表示します。": "The skin and shape do not change. The area is the part that is open to the outside. Press a face's name to see where it is in the 3D view. Faces of 0.3 m or less show small lights.",
  "外に出ている面はありません。": "No face is open to the outside.",
  "外殻装甲の厚さと密度は、面ごとの値を決めていない面に使います。面ごとの装甲は、それぞれの構造物（船体も）の窓の「面ごとの装甲」で決めます。区画の仕切りの装甲は「区画割」の窓で決めます。": "The outer armor's thickness and density are used for faces without a value of their own. Set a face's armor under \"Armor by Surface\" in the window of its structure (the hull too). Set a partition's armor in the Interior Zones window.",
