@@ -22,7 +22,7 @@ test('a part that reaches half into the plate takes half of it; two parts in one
  const out=cut(ship({gen:60,cut:95,parts:[room(4,'firecontrol',[95,20,30],[30,10,8])]}));near(out.area,WHOLE-40,.004,'z 25…35, the hull ends at 30');
 });
 test('a zone, a zone box and a reactor\'s own plating open nothing; a room that is fitted into what is left gives way to the plate',()=>{
- const s=ship({gen:60,cut:95,parts:[{id:4,k:'zoneStorage',c:[95,20,0],d:20,room:[40,20,10]},{id:5,k:'firecontrol',c:[95,20,15],d:12,room:[12,12,12],s:[12,12,12]}]});C.setReactorWall(s,2,3,RHO);const r=cut(s);near(r.area,WHOLE);assert.equal('open' in r,false);
+ const s=ship({gen:60,cut:95,parts:[/* the zone box stands beside the partition: across it there is no plate at all, zone-armor-inside-2026-12-24 */{id:4,k:'zoneStorage',c:[140,20,0],d:20,room:[40,20,10]},{id:5,k:'firecontrol',c:[95,20,15],d:12,room:[12,12,12],s:[12,12,12]}]});C.setReactorWall(s,2,3,RHO);const r=cut(s);near(r.area,WHOLE);assert.equal('open' in r,false);
 });
 test('the three walls of the box round the machinery: a part across one takes its section out of that wall alone',()=>{
  const s=ship({parts:[room(4,'firecontrol',[100,20,0],[30,6,4])]});s.armor.cit=1;const b=C.citadelBox(s),fore=(b[4]-b[1])*(b[5]-b[2]),side=(b[3]-b[0])*(b[4]-b[1]);assert.deepEqual(Array.from(b,v=>Math.round(v)),[46,10,-10,100,30,10]);

@@ -4026,6 +4026,7 @@ function baseRenderPanel() {
       <p class="note">外殻装甲の厚さと密度は、面ごとの値を決めていない面に使います。面ごとの装甲は、それぞれの構造物（船体も）の窓の「面ごとの装甲」で決めます。区画の仕切りの装甲は「区画割」の窓で決めます。</p>
       <p class="note">複合装甲の効率は、同じ防護を何分の 1 の重さで作れるかです。止める力（密度×厚さ）は変わらず、装甲の重さだけが密度÷効率になります。効率を下げると旧世代の重い装甲になります。</p>
       <p class="note">外殻装甲の質量は表面積に比例します。削って凹凸を増やすほど同じ厚さでも重くなります。集中防御は機関系（ハイパードライブ）と反応炉系（反応炉・補助反応炉・ハイパーマター貯蔵庫）をまとめて囲う箱で、前面と左右の側面に装甲を張ります（上下と艦尾は船体に任せます）。重要区画が離れているほど箱が大きく重くなります。戦闘では砲火が箱の中の重要区画に届く前に受けます。反応炉そのものの装甲は反応炉の部品で設定します。</p>
+      <p class="note">区画の仕切りの装甲と集中防御の板は、全体の区画割に従う船体と構造物の中だけに入ります。空き区画など自分の区画を持つ構造物の中や、艦の外には入りません。</p>
       <p class="note">装甲の厚さに上限はありません（つまみは 200 m まで、数値欄ではそれ以上も入れられます）。厚い装甲はその体積だけ艦内の容積を減らします。密度は鋼 7.8 t/m³ からハイパーマター貯蔵庫の最大圧縮と同じ約 4,990 t/m³ までで、重いほど重い一発を止められ、その分だけ艦が重くなります。止められる一発は（密度×厚さ÷入射角の cos）の 3 乗に比例し、区画の仕切りの装甲も含めて通り道の層の合計で決まります。</p>
       <div class="pinfo" id="pinfo"></div>`;
       break;
@@ -7411,7 +7412,7 @@ function coordinateControls(){return `<details class="trench-editor"><summary>�
 // 2026-12-07 #89b (user「各構造物で区画を編集（一つ選べて全て満たされる）」): one zone kind fills the structure's whole interior; it wins over the
 // whole-ship partition inside the structure and changes nothing outside it. 'none' follows the partition, as a structure with no setting does.
 function structureZoneFillHTML(p){
- if(!C.isStructuralPart(p)||C.isRoundPart?.(p)||p.exterior||!C.STRUCTURE_ZONE_FILLS)return '';
+ if(!C.isStructuralPart(p)||C.isRoundPart?.(p)||p.exterior||C.solidArmorOf?.(p)>0/* #211 */||!C.STRUCTURE_ZONE_FILLS)return '';
  const value=C.STRUCTURE_ZONE_FILLS.includes(p.zoneFill)?p.zoneFill:'none',name=k=>C.ZONE_KINDS[k]?.name||k;
  const opts=[['none','全体の区画割に従う'],...Object.keys(C.ZONE_KINDS).map(k=>[k,name(k)])];
  const now=C.structureZoneFill(p);
@@ -7884,14 +7885,22 @@ function structureFaceRows(p){
    mass:known?q.reduce((v,x,i)=>v+open(x)*t[i]*C.armorWeightDensity(d[i],ship)*(C.SURFACE_MATERIALS?.[armor[i].material]?.density??C.ARMOR_DENSITY.min)/C.ARMOR_DENSITY.min,0):null}];
  });
 }
+// 2026-12-24 #211 (user「分離主義系の艦艇の外殻のようなパーツはそれそのものが装甲の構造物として扱えないか」): the switch that makes the structure armor itself, and while it is on its density and, for each of its faces,
+// the thickness it really has. The faces' own fields come back when it is switched off.
+function solidArmorSwitch(p){return !C.setPartSolidArmor||C.isRoundPart?.(p)||p.form==='hull'?'':`<label class="check"><input type="checkbox" data-solid-armor="${p.id}"${C.solidArmorOf(p)>0?' checked':''}> <span>この構造物そのものを装甲にする</span></label>`;}
+function solidArmorControls(p){
+ const dens=C.solidArmorOf(p),D=C.ARMOR_DENSITY,depths=C.solidArmorDepths(p),rows=structureFaceRows(p).filter(r=>r.open==null||plateOpen(r.open,r.area)),on=st.plateFace?.id===p.id?st.plateFace.face:null,q=armorPlatesNow().rows.find(r=>r.id==='body-'+p.id),wait=armorPlatesWait();
+ const row=r=>`<div class="plate-row${on===r.face?' on':''}"><button type="button" class="zone-pick" data-plate-face="${r.face}" data-plate-host="${p.id}" aria-pressed="${on===r.face}"><span>${r.label}</span>${r.open==null?'':`<b>${num(r.open)} m²</b>`}</button><output><span>厚さ ${plateT(depths[r.face]?.t||0)} m</span> <span>正面から ${fTT(C.armorStopTT((depths[r.face]?.t||0)*dens))} まで止める</span></output></div>`;
+ return `<div class="pgroup" data-structure-face-armor-editor><h4>面ごとの装甲</h4>${solidArmorSwitch(p)}<p class="note">全部が装甲です。厚さは形のとおりで、中に区画と甲板は作られません。戦闘では1枚の装甲板として扱い、抜けた弾は後ろの装甲に当たります。</p><div class="plate-row"><div class="plate-fields"><label>密度（t/m³）<input type="number" inputmode="decimal" data-solid-armor-dens="${p.id}" value="${plateD(dens)}" min="${D.min}" max="${D.max.toFixed(1)}" step="any" aria-label="装甲の密度（t/m³）"></label></div><output><span>体積 ${wait||!q?zonePending():num(q.volume,3)+' m³'}</span> <span>質量 ${wait||!q?zonePending():plateM(q.mass)}</span></output></div>${rows.length?`<div class="plate-list">${rows.map(row).join('')}</div>`:''}</div>`;
+}
 function structureFaceArmorControls(p){
- if(!C.isStructuralPart(p))return '';
+ if(!C.isStructuralPart(p))return '';if(C.solidArmorOf?.(p)>0)return solidArmorControls(p);
  const rows=structureFaceRows(p),max=C.SURFACE_LIMITS?.armorThickness??100,D=C.ARMOR_DENSITY,on=st.plateFace?.id===p.id?st.plateFace.face:null;
  const field=(r,key,name,v,lo,hi)=>`<label>${name}<input type="number" inputmode="decimal" data-structure-face-${key}="${r.face}" data-structure-armor-host="${p.id}" value="${v==null?'':v}" min="${lo}" max="${hi}" step="any" aria-label="${r.label}の${key==='armor'?'装甲の厚さ（m）':'装甲の密度（t/m³）'}"${v==null?' placeholder="複数の値"':''}></label>`;
  const says=r=>r.t==null||r.d==null?'':r.t>0?`<span>正面から ${fTT(C.armorStopTT(r.t*r.d))} まで止める</span>`:'<span>装甲なし</span>';
  const row=r=>`<div class="plate-row${on===r.face?' on':''}"><button type="button" class="zone-pick" data-plate-face="${r.face}" data-plate-host="${p.id}" aria-pressed="${on===r.face}"><span>${r.label}</span>${r.open==null?'':`<b>${num(r.open)} m²</b>`}</button><div class="plate-fields">${field(r,'armor','厚さ（m）',r.t==null?null:plateT(r.t),0,max)}${field(r,'dens','密度（t/m³）',r.d==null?null:plateD(r.d),D.min,D.max.toFixed(1))}</div><output>${says(r)}${r.mass==null||!(r.mass>0)?'':` <span>${plateM(r.mass)}</span>`}</output></div>`;
  const shown=rows.filter(r=>r.open==null||plateOpen(r.open,r.area)),hidden=rows.filter(r=>!shown.includes(r)),set=!!p.faceArmor||(ship.surfaces?.patches||[]).some(q=>q.id.startsWith(`p${p.id}:`));
- return `<div class="pgroup" data-structure-face-armor-editor><h4>面ごとの装甲</h4><p class="note">スキンと形状は変わりません。面積は、装甲の無い構造物を除いたときに外に出ている広さです。面の名前を押すと、3D 表示に位置が出ます。${C.shipClassOf(ship).id==='vehicle'?'':'0.3 m以下の面には光点を表示します。'}</p>${shown.length?`<div class="plate-list">${shown.map(row).join('')}</div>`:rows.length?'<p class="note">外に出ている面はありません。</p>':'<p class="note">装甲面を準備中…</p>'}${hidden.length?`<details class="plate-hidden"><summary>隠れている面（${hidden.length}）</summary><p class="note">装甲のあるほかの構造物に覆われた面です。戦闘でも重さでも数えません。</p><div class="plate-list">${hidden.map(row).join('')}</div></details>`:''}${set?`<button type="button" class="btn sm ghost" data-plate-clear="${p.id}">艦全体の厚さ・密度に戻す</button>`:''}</div>`;
+ return `<div class="pgroup" data-structure-face-armor-editor><h4>面ごとの装甲</h4>${solidArmorSwitch(p)}<p class="note">スキンと形状は変わりません。面積は、装甲の無い構造物を除いたときに外に出ている広さです。面の名前を押すと、3D 表示に位置が出ます。${C.shipClassOf(ship).id==='vehicle'?'':'0.3 m以下の面には光点を表示します。'}</p>${shown.length?`<div class="plate-list">${shown.map(row).join('')}</div>`:rows.length?'<p class="note">外に出ている面はありません。</p>':'<p class="note">装甲面を準備中…</p>'}${hidden.length?`<details class="plate-hidden"><summary>隠れている面（${hidden.length}）</summary><p class="note">装甲のあるほかの構造物に覆われた面です。戦闘でも重さでも数えません。</p><div class="plate-list">${hidden.map(row).join('')}</div></details>`:''}${set?`<button type="button" class="btn sm ghost" data-plate-clear="${p.id}">艦全体の厚さ・密度に戻す</button>`:''}</div>`;
 }
 // The structure and its symmetry copies (left and right change places on each), as many as the symmetry switches say.
 function facePlatingLinks(p,face){
@@ -7903,8 +7912,12 @@ function setFacePlating(p,face,change){
  const thin=t=>t!=null&&t<=.3,was=structureFaceRows(p).find(r=>r.face===face)?.t,redraw=change.t!=null&&(thin(change.t)||was==null||thin(was));
  return mutate('構造物の面の装甲',()=>{for(const [q,f] of facePlatingLinks(p,face)){const r=C.setStructureFacePlating(ship,q,f,change);if(!r.ok)throw Error(r.why||'装甲厚を変更できません');}},redraw?'all':'none');
 }
+// The structure and its symmetry copies become armor of one density, or ordinary structures again (null).
+function setSolidArmor(p,dens){
+ const was=C.solidArmorOf(p)>0;return mutate('構造物そのものの装甲',()=>{for(const [q] of facePlatingLinks(p,'top')){const r=C.setPartSolidArmor(ship,q.id,dens);if(!r.ok)throw Error(r.why||'装甲を変更できません');}},was===(dens!=null)?'none'/* figures alone */:'all'/* its zone goes or comes back, and the lights on its faces */);
+}
 // The outline of the face being set goes when its window is no longer the one in front (another selection, another window, a drawer closed).
-function plateFaceSync(){const p=st.plateFace;if(!p)return;const here=designUI.drawer?st.tab==='edit'&&st.sel?.list==='parts'&&st.sel.id===p.id||st.tab==='hull'&&hullEditorPart()?.id===p.id:designUI.info?.source===ship&&designUI.info.plate===`face-${p.id}-${p.face}`/* 2026-12-24 #205 the information window names it */;if(!here||!ship?.parts.some(q=>q.id===p.id))plateFaceShow(null);}
+function plateFaceSync(){const p=st.plateFace;if(!p)return;const here=designUI.drawer?st.tab==='edit'&&st.sel?.list==='parts'&&st.sel.id===p.id||st.tab==='hull'&&hullEditorPart()?.id===p.id:designUI.info?.source===ship&&[`face-${p.id}-${p.face}`,'body-'+p.id].includes(designUI.info.plate)/* 2026-12-24 #205 the information window names it */;if(!here||!ship?.parts.some(q=>q.id===p.id))plateFaceShow(null);}
 function plateFaceShow(id,face){
  const p=id==null?null:ship?.parts.find(q=>q.id===+id);st.plateFace=p&&face?{id:p.id,face}:null;
  if(view?.setSurfaceSelection){const ids=st.plateFace?facePlatingLinks(p,face).flatMap(([q,f])=>(ship._geoProxy?.surfaces||[]).filter(x=>x.host==='p'+q.id&&x.face===f).map(x=>x.id)):[];view.setSurfaceSelection(ship,ids);requestDraw();}
@@ -7919,6 +7932,8 @@ function refreshPlatePick(){
 }
 function bindStructureFaceArmor(){
  const panel=$('#panel');
+ panel.addEventListener('change',e=>{const t=e.target,on=t.dataset.solidArmor,dens=t.dataset.solidArmorDens;if(!on&&!dens)return;const p=ship.parts.find(p=>p.id===+(on||dens)),v=Number(t.value);if(!p)return;if(dens&&(t.value===''||!(v>0))){t.reportValidity?.();return;}
+  if(typeof designEntityEditable==='function'&&!designEntityEditable('parts',p)){renderPanel();return;}setSolidArmor(p,on?t.checked?C.armorDensity(ship,'hull'):null:C.clamp(v,C.ARMOR_DENSITY.min,C.ARMOR_DENSITY.max));renderPanel();});
  panel.addEventListener('change',e=>{const t=e.target,face=t.dataset.structureFaceArmor||t.dataset.structureFaceDens;if(!face)return;const dens=!!t.dataset.structureFaceDens,p=ship.parts.find(p=>p.id===+t.dataset.structureArmorHost),v=Number(t.value);
   if(!C.isStructuralPart(p)||t.value===''||!Number.isFinite(v)||(dens?!(v>0):v<0||v>(C.SURFACE_LIMITS?.armorThickness??100))){t.reportValidity?.();return;}
   if(typeof designEntityEditable==='function'&&!designEntityEditable('parts',p)){renderPanel();return;}
@@ -7942,7 +7957,7 @@ function armorPlatesNow(){
  armorPlatesMade={ship,gen:eng.gen,S,surfaces,q};return q;
 }
 function armorPlatesWait(){return !S||eng.statsGen<eng.gen||!!eng.error;}/* the areas inside the ship are of the last figures: zonePending() is shown instead */
-function armorPlateName(r){return r.what==='cut'?`仕切り ${r.cut}（${ZONE_AXES[r.axis]}）`:r.what==='citadel'?`集中防御・${STRUCTURE_ARMOR_FACES[r.face]}`:r.what==='reactor'?`反応炉 #${r.part} の壁`:plateFaceName(r.face,r.normal);}
+function armorPlateName(r){return r.what==='cut'?`仕切り ${r.cut}（${ZONE_AXES[r.axis]}）`:r.what==='citadel'?`集中防御・${STRUCTURE_ARMOR_FACES[r.face]}`:r.what==='reactor'?`反応炉 #${r.part} の壁`:r.what==='body'?'構造物そのものが装甲':plateFaceName(r.face,r.normal);}
 // 2026-12-24 #210 (user「中のパーツは装甲を跨ぐと貫通する(パーツの方が優先され弱点になる)」): the parts that stand across a plate, the largest opening first; six by name. whole: right through the plate somewhere.
 function armorThroughHTML(r,cls='note'){
  const L=[...(r?.through||[])].sort((a,b)=>b.area-a.area);if(!L.length)return '';const rest=L.length-6;
@@ -7954,7 +7969,7 @@ function armorPlateRowHTML(r,lv){return `<button type="button" class="ed-row ed-
 function armorListHTML(){
  if(!ship)return '';const interior=designUI.space==='interior',wait=armorPlatesWait(),{rows,pending}=armorPlatesNow(),seen=armorFacesSeen?.ship===ship?new Map(armorFacesSeen.rows.map(r=>[r.id,r])):null;
  // As in the structure's window, a face that others cover but for a sliver is not listed (its plate counts in the ship's armor all the same).
- const L=rows.filter(r=>interior?r.what!=='face'&&(wait||r.area!=null):r.what==='face'&&plateOpen(r.area??seen?.get(r.id)?.area??0,r.whole)),late=pending&&!interior&&!L.length;if(!L.length&&!late)return '';
+ const L=rows.filter(r=>r.what==='body'?!interior:interior?r.what!=='face'&&(wait||r.area!=null):r.what==='face'&&plateOpen(r.area??seen?.get(r.id)?.area??0,r.whole)),late=pending&&!interior&&!L.length;if(!L.length&&!late)return '';
  const isOpen=key=>st.edOpen[key]??L.length<=30,fold=(key,lv,name,small)=>`<div class="ed-row${lv?'':' ed-cat'}" style="--lv:${lv}"><button type="button" class="ed-fold ed-ct" data-edfold="${key}" aria-expanded="${isOpen(key)}"><i aria-hidden="true">${isOpen(key)?'▾':'▸'}</i><span>${esc(name)}</span></button><small>${small}</small></div>`,weight=r=>r.mass??seen?.get(r.id)?.mass??0,heavy=(a,b)=>weight(b)-weight(a);
  let h=fold('cplates',0,'装甲板',late?zonePending():L.length);
  if(isOpen('cplates')&&interior)h+=L.map(r=>armorPlateRowHTML(r,1)).join('');
@@ -7972,11 +7987,11 @@ function armorPlateInfo(id){
  const row=armorPlatesNow().rows.find(r=>r.id===id);if(!row)return false;
  if(designUIEditSession())designUIEditApply({close:true});if(typeof trenchArmamentCancel==='function')trenchArmamentCancel();
  designUICancel();designUI.drawer=false;designUI.details=false;designUI.layout=null;designUI.context=null;st.tab='edit';selClear();xfReset();hideInspect();
- designUI.info={source:ship,plate:id,row};plateFaceShow(row.what==='face'?row.part:null,row.face);designUIPanel();syncHud();refreshOverlay();requestDraw();return true;
+ designUI.info={source:ship,plate:id,row};plateFaceShow(row.what==='face'||row.what==='body'?row.part:null,row.face);designUIPanel();syncHud();refreshOverlay();requestDraw();return true;
 }
 function armorPlateInfoHTML(ref){
  const r=armorPlatesNow().rows.find(x=>x.id===ref.plate);if(!r)return '';ref.row=r;
- const wait=!!r.late||armorPlatesWait(),fig=(v,f)=>wait?zonePending():v==null?'—'/* a partition where the ship has no inside */:f(v),p=r.what==='face'?armorHost(r.part):null,name=esc(armorPlateName(r)),rows=[['種類','装甲板'],['名前',r.what==='face'?`<span>${esc(p?C.partLabel(p):'船体')}</span> ${p?`#${p.id} `:''}· <span>${name}</span>`:name],['厚さ',armorPlateT(r.t)],['密度',r.dens==null?'複数の値':`${plateD(r.dens)} t/m³`],['面積',fig(r.area,plateA)],['体積',fig(r.volume,v=>num(v,3)+' m³')],['質量',fig(r.mass,plateM)]];
+ const wait=!!r.late||armorPlatesWait(),fig=(v,f)=>wait?zonePending():v==null?'—'/* a partition where the ship has no inside */:f(v),p=r.what==='face'||r.what==='body'?armorHost(r.part):null,name=esc(armorPlateName(r)),rows=[['種類','装甲板'],['名前',p||r.what==='face'?`<span>${esc(p?C.partLabel(p):'船体')}</span> ${p?`#${p.id} `:''}· <span>${name}</span>`:name],['厚さ',armorPlateT(r.t)],['密度',r.dens==null?'複数の値':`${plateD(r.dens)} t/m³`],['面積',fig(r.area,plateA)],['体積',fig(r.volume,v=>num(v,3)+' m³')],['質量',fig(r.mass,plateM)]];
  return `<div class="design-info-head"><h3>${name}</h3><button type="button" class="btn sm ghost" data-design-info-close aria-label="情報を閉じる">閉じる</button></div><dl data-info-values>${rows.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${r.t==null||r.dens==null?'':`<p class="note">正面から ${fTT(C.armorStopTT(r.t*r.dens))} まで止める</p>`}${r.what==='citadel'?`<p class="note">${ARMOR_BOX_NOTE}</p>`:''}${wait?'':armorThroughHTML(r)}<p class="note" role="status">${eng.error?'計算失敗':wait?'形状・性能を計算中':'最新確定'}</p><div class="design-info-actions"><button type="button" class="btn primary" data-design-info-edit>編集</button></div>`;
 }
 // A tap on an armored partition while the window 区画割 is open picks it there, as its row does.
@@ -7988,7 +8003,7 @@ function armorPlateOpen(id){
  const r=armorPlatesNow().rows.find(x=>x.id===id)||(designUI.info?.plate===id?designUI.info.row:null),p=armorHost(r?.part),seen=st.view,near=el=>el?.scrollIntoView?.({block:'nearest'});if(!r)return;
  if(r.what==='cut'){st.zone.leaf=null;st.zone.cut=r.cut;designUIOpen('zones');armorCutShow(r.cut);return;}
  if(r.what==='citadel'||r.what==='face'&&!C.isStructuralPart(p)){if(designUIEditSession())designUIEditApply({close:true});selClear();designUIOpen('edit');designUI.resetScroll=true;designUI.context='armor';st.tab='armor';renderPanel();near($(r.what==='face'?'#sl-arh':'#sl-arc')?.closest('label'));return;}
- if(!p)return;const face=r.what==='face';designUISpace(face?'exterior':'interior');st.view=seen;st.folds.edit=face?'面ごとの装甲':'反応炉の装甲';/* the section that stands open in the window */if(face)plateFaceShow(p.id,r.face);
+ if(!p)return;const face=r.what!=='reactor';designUISpace(face?'exterior':'interior');st.view=seen;st.folds.edit=face?'面ごとの装甲':'反応炉の装甲';/* the section that stands open in the window */if(face)plateFaceShow(p.id,r.face);
  designUI.info={source:ship,list:'parts',id:p.id};designUIInfoEdit();
  const box=$(face?'[data-structure-face-armor-editor]':'.reactor-wall'),row=face?box?.querySelector('.plate-row.on'):null,hidden=row?.closest('.plate-hidden');if(hidden)hidden.open=true;near(box);near(row);
 }
@@ -8000,7 +8015,7 @@ function armorInnerHit(o,d,cuts=false){
 }
 function armorSkinHit(o,d,t){
  const {rows,pending}=armorPlatesNow(),q=pending?null:C.surfacePick(ship,o,d);if(!q||!(Math.abs(q.distance-t)<=1e-4*t))return null;
- const id=`face-${q.host==='hull'?'hull':q.host.slice(1)}-${q.face}`;return rows.some(r=>r.id===id)?id:null;
+ const id=q.config?.armor.solid?'body-'+q.host.slice(1):`face-${q.host==='hull'?'hull':q.host.slice(1)}-${q.face}`;return rows.some(r=>r.id===id)?id:null;
 }
 // The plate inside the ship the information window names, by the id of its solid (refreshZoneArmor draws it in the picked colour).
 function armorPlatePicked(){const q=designUI.info,r=q?.source===ship&&!designUI.drawer?q.row:null;return r?.what==='cut'?r.cut:r?.what==='citadel'?'cit:'+r.face:null;}
@@ -12206,7 +12221,8 @@ function onEngineHullPlates(msg){
 // The plates' triangles for the zones, which begin behind them (Core.zoneSolidsShaped). Not while a partition is dragged: every step counts then.
 function platesForZones(){
  const P=meshStore.plates;if(dragSnap||!platesReady())return null;
- if(!P.tris){const g=meshStore.geos.armorPlates,T=P.tris=new Float32Array(g.ni*3);for(let i=0;i<g.ni;i++){const v=g.idx[i]*3;T[i*3]=g.pos[v];T[i*3+1]=g.pos[v+1];T[i*3+2]=g.pos[v+2];}}
+ if(!P.tris){const g=meshStore.geos.armorPlates,solid=new Set(ship.parts.filter(p=>C.solidArmorOf?.(p)>0).map(p=>'p'+p.id))/* #211 no zone lies behind their sides: the zones end before them as before any structure that holds none */,L=solid.size?P.ranges.filter(([h])=>!solid.has(h)):[[,,0,g.ni]],T=P.tris=new Float32Array(L.reduce((n,r)=>n+r[3],0)*3);let k=0;
+  for(const [,,from,n] of L)for(let i=from;i<from+n;i++){const v=g.idx[i]*3;T[k++]=g.pos[v];T[k++]=g.pos[v+1];T[k++]=g.pos[v+2];}}
  return P.tris.length?P.tris:null;
 }
 function refreshZoneFill(force){

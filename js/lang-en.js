@@ -12318,3 +12318,15 @@ Object.assign(root.KS_EN.terms,{
 "（途中まで）":" (part of the way)",
 "ほか {0} 個":"{0} more",
 });})(typeof window==="undefined"?globalThis:window);
+// <armor-structures-2026-12-24>
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+"この構造物そのものを装甲にする":"Make this structure itself armor",
+"全部が装甲です。厚さは形のとおりで、中に区画と甲板は作られません。戦闘では1枚の装甲板として扱い、抜けた弾は後ろの装甲に当たります。":"All of it is armor, as thick as its shape. It holds no zones and no decks. In battle it counts as one armor plate, and a shot that gets through it meets the armor behind.",
+"構造物そのものが装甲":"The structure itself is armor",
+"構造物そのものの装甲":"Structure as armor",
+"船体のほかの構造物に設定できます":"This can be set for structures other than the hull",
+"この構造物はそのものが装甲です。密度は構造物全体で設定します":"This structure is armor itself; its density is set for the whole structure",
+"装甲を変更できません":"The armor cannot be changed",
+"区画の仕切りの装甲と集中防御の板は、全体の区画割に従う船体と構造物の中だけに入ります。空き区画など自分の区画を持つ構造物の中や、艦の外には入りません。":"The armor of the partitions and the plates of the vital-area box stand only inside the hull and the structures that follow the ship's zones. They do not run into a structure with a zone of its own (an empty zone too) or out of the ship.",
+});})(typeof window==="undefined"?globalThis:window);
+// </armor-structures-2026-12-24>
