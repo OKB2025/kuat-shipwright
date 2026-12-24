@@ -8731,7 +8731,11 @@ function aircraftFitsBay(p,size,needDims=null){
  let cache=AIRCRAFT_FIT_CACHE.get(p);if(cache?.key!==key){cache={key,sizes:new Map()};AIRCRAFT_FIT_CACHE.set(p,cache);}if(cache.sizes.has(sk))return cache.sizes.get(sk);
  const half=[need[0]/2,need[2]/2,need[1]/2],space=[shape.s[0]/2-half[0],shape.s[2]/2-half[1],shape.s[1]/2-half[2]],steps=[0,-.5,.5,-.999,.999];
  const corners=[];for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])corners.push([x*half[0]*.99999,y*half[1]*.99999,z*half[2]*.99999]);
- let fits=false;outer:for(const x of steps)for(const y of [0,-.8,.8])for(const z of steps){const c=[x*space[0],y*space[1],z*space[2]];if(!inPart(p,worldStruct(shape,c)))continue;if(corners.every(v=>inPart(p,worldStruct(shape,add(c,v))))){fits=true;break outer;}}
+ const tried=(X,Y,Z)=>{for(const x of X)for(const y of Y)for(const z of Z){const c=[x*space[0],y*space[1],z*space[2]];if(inPart(p,worldStruct(shape,c))&&corners.every(v=>inPart(p,worldStruct(shape,add(c,v)))))return true;}return false;};
+ // 2026-12-24 #207 where none of these 75 places takes the box, a net half the box's size wide is tried (at most 17 × 9 × 17 places): a big bay of an irregular shape has room between them. The
+ // Venator's hangar zone (544 × 370 × 97 m, 5.8 million m³) took the ARC-170 at one of the 75 alone, in its corner beside the trench, which is no longer a part of the zone.
+ const net=(i,most)=>{const n=Math.min(most,Math.ceil(2*space[i]/Math.max(1e-6,half[i])));return n>0?Array.from({length:n+1},(_,k)=>-.999+1.998*k/n):[0];};
+ const fits=tried(steps,[0,-.8,.8],steps)||tried(net(0,16),net(1,8),net(2,16));
  cache.sizes.set(sk,fits);return fits;
 }
 // ---------- v20 craft and vehicle types ----------

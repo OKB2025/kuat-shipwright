@@ -86,3 +86,11 @@ test('the bundled ships: the Imperial and the Venator have such trenches in thei
  for(const [key,sides]of [['imperial',2],['venator',2],['munificent',0],['dreadnaught',0]]){const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz'))).toString('utf8')),s=C.deserialize(raw.design||raw);C.syncCompartments(s);
   assert.equal(C.zoneBodies(s).lips.filter(m=>m.T.length).length,sides,key);if(!sides)continue;const hs=C.zoneSpace(s);let m3=0;for(let i=3;i<hs.lips.length;i+=4)m3+=hs.lips[i];assert.ok(m3>hs.volume*.002&&m3<hs.volume*.01,key+': '+m3+' of '+hs.volume);}
 });
+
+test('the craft the bundled Venator carries still find their place in its hangar zone beside the trench',()=>{
+ const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/venator/design.json.gz'))).toString('utf8')),s=C.deserialize(raw.design||raw);C.syncCompartments(s);C.remount(s,{keepFitPose:true});C.syncCompartments(s);
+ const bays=Array.from(C.aviationBays(s)),big=bays.reduce((a,b)=>b.capacity>a.capacity?b:a);assert.ok(big.vol>5e6&&big.dims[0]>500,`${bays.length} bays, ${big.vol} m³`);
+ // ARC-170, LAAT/i and LAAT/c, each with 2 m clear all round: they fitted at one of the places tried alone, in the corner that the lips took.
+ for(const d of [[12.71,20.43,3.77],[17.69,17,6.94],[28.82,17,8]])assert.equal(C.aircraftFitsBay(big.part,1,d.map(v=>v+2)),true,d.join(' × '));
+ assert.equal(C.aircraftFitsBay(big.part,1,[300,300,20]),false,'a box wider than the wedge has room for does not fit');
+});
