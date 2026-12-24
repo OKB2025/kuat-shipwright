@@ -19,12 +19,15 @@ test('a design without a surface record gets one when it plates a face, a partit
   const top=C.surfacePatches(back).find(q=>q.face==='top'&&q.exposed);assert.equal(top.config.armor.thickness,1,'the ship\'s own plating');}
 });
 test('from the design to the battle: partition, vital box and reactor plating each hold their share of a shot from the bow',()=>{
- const profile=s=>C.fleetProfile(C.computeStats(s),s.name,s),E=1,q=C.armorNeed(E)/RHO/4*1.002;
+ // 2026-12-24 #210/#214 the case changed (user「中のパーツは装甲を跨ぐと貫通する(パーツの方が優先され弱点になる)」, 「区画の装甲は区画として影響してる構造物内に収めて」): a grade of .01 TT, was 1. For 1 TT each of the four is 50 m
+ // thick; they do not fit into the 30 m ahead of the reactor, which stood in the bow's plate and in the partition, so that the shot met the reactor in their openings. At .01 TT each is 10.8 m and stands
+ // clear of the rest; there the published version gives the same reactor health to four decimals for shots of 1 to 4 times the grade, with all four plates and without each of them.
+ const profile=s=>C.fleetProfile(C.computeStats(s),s.name,s),E=.01,q=C.armorNeed(E)/RHO/4*1.002;
  const p=profile(design({hull:q,cut:q,cit:q,wall:q}));assert.equal(p.surface.patches.length>0,true);assert.equal(p.partitions.planes.length,1);near(p.partitions.planes[0].t,q);near(p.partitions.planes[0].dens,RHO);
  near(p.citadel.t,q);near(p.citadel.dens,RHO);const m=p.modules.find(x=>x.k==='reactor');near(m.wall.t,q);near(m.wall.dens,RHO);
  const reactor=(p,e)=>{const u=C.fleetUnit('t','t',p,0);u.pos=[0,0,0];u.yaw=0;const from=[1e4,0,0],o=C.combatIncoming(),i=u.p.modules.findIndex(x=>x.k==='reactor'),face=u.p.surface.patches.find(x=>x.exposed&&x.normal[0]>.99&&x.face==='fore');
   o.direct=e;o.shotE=e;o.shotN=1;o.by.x=e;o.from=from;o.hits=[{point:[face.center[0],0,0],dir:[-1,0,0],direct:e}];C.combatResolve(ctx(),u,o,.25,C.fleetSystems(u));return {hp:u.mods[i],last:u.surfaceLastHit};};
- const shot=2.5,held=reactor(p,shot);assert.ok(held.last.remaining>0,'the outer quarter alone lets it by');assert.equal(held.hp,1,'the four, with the structure on the way, hold the 2.5 TT shot');
+ const shot=2.5*E,held=reactor(p,shot);assert.ok(held.last.remaining>0,'the outer quarter alone lets it by');assert.equal(held.hp,1,'the four, with the structure on the way, hold a shot of 2.5 times the grade');
  for(const without of ['cut','cit','wall']){const o={hull:q,cut:q,cit:q,wall:q};delete o[without];assert.ok(reactor(profile(design(o)),shot).hp<1,'without the '+without+' the reactor is hit');}
 });
 test('a face\'s own density and the slant of the shot count where it strikes',()=>{

@@ -56,6 +56,44 @@ test('a shot along the tier meets the partition only when the tier follows the d
 });
 test('a wall of the box is not met where it does not stand',()=>{
  const FR=[100,10,17.5],bx={lo:[.1,-1,-1],hi:[.7,1,1]},stand={a:0,u0:-10,v0:-17.5,du:10,dv:17.5,n:2,rows:[[0,1],[0,1]]}/* only below y 0 */,mk=y=>({p:{modules:[{k:'reactor',name:'反応炉',crew:0,share:1,vol:1e6,w:1,at:.5,y,z:0,vital:1}],len:100,width:35,height:20,sections:[1],secMass:[1e-9],crewNeed:0,
-  citadel:{t:2,dens:RHO,area:900,box:bx,walls:[{side:'fore',area:350,stand},{side:'port',area:275},{side:'stbd',area:275}]},partitions:{frame:FR,planes:[]}},mods:[1],crew:0,secOf:[0],sec:[{s:1e-9,max:1e-9}],fire:[0],secLost:[]}),e=C.armorStopTT(RHO*2)*.5;
+  citadel:{t:2,dens:RHO,area:900,box:bx,walls:[{side:'fore',area:350,stand:[stand]/* one outline for each layer of the wall */},{side:'port',area:275},{side:'stbd',area:275}]},partitions:{frame:FR,planes:[]}},mods:[1],crew:0,secOf:[0],sec:[{s:1e-9,max:1e-9}],fire:[0],secLost:[]}),e=C.armorStopTT(RHO*2)*.5;
  const low=C.combatPenetrate(ctx(),mk(-.5),0,0,e,null,1,e,[50,-5,0]),high=C.combatPenetrate(ctx(),mk(.5),0,0,e,null,1,e,[50,5,0]);assert.ok(low.citadel>0);assert.equal(low.path.length,0);assert.equal('citadel' in high,false);assert.equal(high.path[0].i,0);
+});
+// 2026-12-24, after a review of this change found it: the outline a battle asks had left out the cells whose middle lies outside the skin, so that along the edge of a hull's section (14 % of it near
+// the bow of a wedge) a shot passed a partition that stands there, in designs without any setting of this day too.
+test('in battle a partition reaches the skin: it is missing only where another setting rules, and a design without such a place has no outline at all',()=>{
+ const make=fill=>{const s=C.newShip({L:1000,W:500,H:140,assembly:true},'wedge');s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:0,cit:0,hullDens:RHO,citDens:RHO};s.zoning='decks';s.zoningVersion=1;C.placePart(s,'struct',[500,50,0],[1000,500,100],{form:'wedge'},false);
+  if(fill){C.placePart(s,'struct',[850,120,0],[200,40,40],{form:'box'},false);s.parts[1].zoneFill=fill;}s.parts.push({id:9,k:'gen',c:[250,50,0],d:60},{id:10,k:'fuel',c:[700,50,0],d:16});s.nextId=11;const r=C.zoneSplit(s,1,0,900);assert.equal(C.zoneSetCutArmor(s,r.cut,2,RHO).ok,true);const S=C.computeStats(s);return {S,p:C.fleetProfile(S,s.name,s)};};
+ for(const fill of [null,'none','empty']){const {S,p}=make(fill),plane=p.partitions.planes[0],F=p.partitions.frame,mid=(S.ybox[0]+S.ybox[1])/2,i=p.modules.findIndex(m=>m.part===10),e=C.armorStopTT(RHO*2)*.5;assert.equal('stand' in plane,fill==='empty',String(fill));for(const m of p.modules)if(m!==p.modules[i])m.w=0;
+  // the hull is 50 m wide at x 900: from 10 m ahead of the partition to 10 m behind it, a metre off the skin and further in; then in the tier above it
+  const meets=(y,z)=>{Object.assign(p.modules[i],{at:890/F[0],y:(y-mid)/F[1],z:z/F[2]});const u=C.fleetUnit('t','t',p,0);return C.combatPenetrate(ctx({shot:e}),u,u.secOf[i],0,e,null,1,e,[910-F[0]/2,y-mid,z],1).partition>0;};
+  for(const y of [1,25,50,75,99])for(const z of [-24,-20,-12,0,12,20,24])assert.equal(meets(y,z),true,`${fill} y ${y} z ${z}`);assert.equal(meets(120,0),fill!=='empty'&&fill!=null,`${fill}: in the tier`);}
+});
+// 2026-12-24, after a review of this change: beside a structure with a zone of its own the plate was weighed by the coarse cells of the ship's grid (a tenth more than is drawn, and a plate where
+// none is drawn), and a wall of the box was told on one plane, the middle of its thickness (there or not at all, a jump of half the box at a metre's change).
+const volume=T=>{let v=0;for(let i=0;i<T.length;i+=9)v+=(T[i]*(T[i+4]*T[i+8]-T[i+5]*T[i+7])-T[i+1]*(T[i+3]*T[i+8]-T[i+5]*T[i+6])+T[i+2]*(T[i+3]*T[i+7]-T[i+4]*T[i+6]))/6;return Math.abs(v);};
+const plain=(L,W,H)=>{const s=C.newShip({L,W,H,assembly:true},'plates');s.parts=[];s.fits=[];s.nextId=1;s.hullStructureVersion=1;s.armor={hull:0,cit:0,hullDens:RHO,citDens:RHO};s.zoning='decks';s.zoningVersion=1;return s;};
+test('beside a structure with a zone of its own a partition weighs what is drawn, and where that structure stands all round the hull there is none',()=>{
+ // a hull of 40 × 20 m in section; the tier on it reaches half a metre into it
+ const make=(c,size)=>{const s=plain(300,100,60);C.placePart(s,'struct',[0,0,0],[300,40,20],{form:'box'},false);if(c){C.placePart(s,'struct',c,size,{form:'box'},false);s.parts[1].zoneFill='empty';}s.parts.push({id:9,k:'gen',c:[-120,0,0],d:10});s.nextId=10;const z=C.zoneSplit(s,1,0,0);assert.equal(C.zoneSetCutArmor(s,z.cut,2,RHO).ok,true);return s;};
+ near(cut(make()).area,800);const on=make([3,28,0],[203,101,37]),r=cut(on);near(r.area,780,.01);near(r.mass,2*r.area*RHO);near(volume(C.zoneArmorSolids(on)[0].tris),2*780,1e-6);
+ for(const roll of [0,10]){const s=make([3,1,0],[203,101,57]);if(roll){s.parts[1].roll=roll;s._cache=null;}assert.equal(C.zonePartitionArmor(s).rows.length,0,`turned ${roll}°`);assert.equal(C.zoneArmorSolids(s).length,0);}
+});
+test('a wall of the box that reaches through the ship\'s side counts by its layers: as much as is drawn, and no jump when it gets thicker',()=>{
+ // a hull of 100 m beam (z ±50); the box is 14 m high and long round a reactor of 14 m
+ const make=(z,t)=>{const s=plain(300,100,60);C.placePart(s,'struct',[0,0,0],[300,100,60],{form:'box'},false);s.parts.push({id:3,k:'gen',c:[-30,0,z],d:14});s.nextId=4;s.armor.cit=t;return s;};
+ for(const z of [30,40,41,42]){const s=make(z,5),S=C.computeStats(s),out=Math.min(5,50-z-7),d=C.zoneArmorSolids(s).find(q=>q.id==='cit:stbd');near(volume(d.tris),196*out,1e-6,'drawn');const w=S.citWalls?.find(q=>q.side==='stbd');near((w?w.area:196)*5,196*out,1e-6,`reactor at z ${z}`);near(S.citArea,196*(2+out/5));}
+ const at=t=>C.computeStats(make(20,t)).citArea*t/* m³ */;for(const [a,b] of [[45,47],[46,48],[30,31]])near(at(b)/at(a),b/a,.05,`${a} → ${b} m`);
+});
+test('in battle such a wall is as thick as it stands on the way, and what lies outside the ship is no part of it',()=>{
+ const FR=[100,10,17.5],bx={lo:[.1,-1,-1],hi:[.7,1,1]},none={a:0,u0:-10,v0:-17.5,du:10,dv:17.5,n:2,rows:[[],[]]};
+ const mk=stand=>({p:{modules:[{k:'reactor',name:'反応炉',crew:0,share:1,vol:1e6,w:1,at:.5,y:0,z:0,vital:1}],len:100,width:35,height:20,sections:[1],secMass:[1e-9],crewNeed:0,citadel:{t:4,dens:RHO,area:900,box:bx,walls:[{side:'fore',area:350,...(stand?{stand}:{})},{side:'port',area:275},{side:'stbd',area:275}]},partitions:{frame:FR,planes:[]}},mods:[1],crew:0,secOf:[0],sec:[{s:1e-9,max:1e-9}],fire:[0],secLost:[]});
+ const through=(stand,x,m,k)=>{const e=C.armorStopTT(RHO*m)*k;return C.combatPenetrate(ctx({shot:e}),mk(stand),0,0,e,null,1,e,[x,0,0]).path.length>0;};
+ assert.deepEqual([through(null,50,4,.95),through(null,50,4,1.05)],[false,true],'the whole wall: 4 m');
+ assert.deepEqual([through([null,null,none,none],50,2,.95),through([null,null,none,none],50,2,1.05)],[false,true],'its inner half: 2 m');assert.equal(through([none,none,none,none],50,1,.01),true,'none of it');
+ // the skin is a metre before the box (x 21 m from the middle, the box's face at 20): three of the four metres are outside the ship
+ assert.deepEqual([through(null,21,1,.95),through(null,21,1,1.05)],[false,true]);
+ // a part that stands a metre before the wall is struck first: what gets through it still meets the four metres
+ const two=mk(null),e=C.armorStopTT(RHO*4)*.95;two.p.modules.unshift({k:'aux',name:'補機',crew:0,share:0,vol:1,w:1,at:.71,y:0,z:0});two.mods=[1,1];two.secOf=[0,0];
+ const r=C.combatPenetrate(ctx({shot:e,rand:()=>0}),two,0,0,e,null,1,e,[50,0,0]);assert.equal(r.path.map(q=>q.k).join(),'aux');assert.equal(two.mods[1],1);
 });

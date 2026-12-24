@@ -73,3 +73,18 @@ test('a wall of the box: the shot goes past it through the part that stands in i
 test('where nothing stands across the plates nothing changes: the figures and the profile carry no openings',()=>{
  const s=ship({gen:60,cut:130});C.setPartFaceArmor(s,1,'top',2,RHO);s.armor.cit=1;const S=C.computeStats(s),p=C.fleetProfile(S,s.name,s);for(const k of ['skinOpen','citWalls'])assert.equal(k in S,false,k);assert.equal(S.partitionArmor.some(r=>'open' in r),false);assert.equal(/"open":\[|"lost":|"walls":/.test(JSON.stringify([p.partitions,p.citadel,p.surface.patches])),false);near(S.armorVolume,2*12000+S.citArea);
 });
+// 2026-12-24, after a review of this change: the machinery of an engine and its shafts are routes of several lengths; where two of them meet, their end faces lie in one place, and the plates they stand
+// across were opened by a ring or not at all. A gun's room that is fitted into a structure may have a face missing, and its inside was taken for its outside.
+test('the machinery of an engine opens the stern and a partition by its own section',()=>{
+ const s=C.newShip({L:200,W:60,H:40,assembly:true},'machinery');s.parts=[];s.fits=[];s.nextId=1;s.hullStructureVersion=1;s.armor={hull:0,cit:0,hullDens:RHO,citDens:RHO};s.zoning='decks';s.zoningVersion=1;C.placePart(s,'struct',[0,0,0],[200,60,40],{form:'box'},false);C.setPartFaceArmor(s,1,'aft',2,RHO);
+ s.parts.push({id:2,k:'gen',c:[30,0,0],d:16},{id:3,k:'engine',c:[-110,0,0],d:30,dir:[-1,0,0]});s.nextId=4;assert.equal(C.zoneSetCutArmor(s,C.zoneSplit(s,1,0,-70).cut,2,RHO).ok,true);
+ const S=C.computeStats(s),m=C.allOccupied(s).find(p=>p.k==='machinery'),section=x=>{let n=0;const N=400;for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(C.inPart(m,[x,-20+40*(i+.5)/N,-20+40*(j+.5)/N]))n++;return 1600*n/N/N;},sum=o=>o.reduce((n,q)=>n+q.area,0);assert.ok(section(-70)>100);
+ near(sum(S.partitionArmor[0].open),section(-70),.02);near(sum(S.skinOpen.filter(q=>q.face==='aft')),(section(-99.999)+section(-98.001))/2,.02);near(S.armorMass,2*RHO*(2*WHOLE-sum(S.partitionArmor[0].open)-sum(S.skinOpen)),1e-6);
+});
+test('a gun\'s room with a face missing opens the plate by its section',()=>{
+ // a wall of 10 × 36 × 8 m with a foot of 20 × 4 × 8 m before it, of which there are the faces across x and the top of its foot; the box it is told in is 32 m high
+ const tris=[],quad=(a,b,c,d)=>tris.push(...a,...b,...c,...a,...c,...d),x=(at,y0,y1)=>quad([at,y0,-4],[at,y1,-4],[at,y1,4],[at,y0,4]);
+ quad([0,38,4],[0,38,-4],[0,2,-4],[0,2,4])/* the first corner is at its top */;x(10,6,38);x(30,2,6);quad([10,6,-4],[10,6,4],[30,6,4],[30,6,-4]);const T=Float32Array.from(tris,(v,i)=>i%3===0?v+90:v);
+ const n=i=>{const a=[0,1,2].map(k=>T[i+3+k]-T[i+k]),b=[0,1,2].map(k=>T[i+6+k]-T[i+k]);return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];};assert.ok(n(0)[0]<0&&n(18)[0]>0&&n(36)[0]>0&&n(54)[1]>0,'its faces look outwards');
+ const s=ship({gen:60,cut:95});s.parts.push({id:4,k:'gen',c:[105,20,0],d:32,turretRoom:true,_clip:{tris:T,volume:3520,area:1,bounds:[90,2,-4,120,38,4]}});near(cut(s).area,WHOLE-32*8,1e-3);
+});
