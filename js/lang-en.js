@@ -12335,5 +12335,6 @@ Object.assign(root.KS_EN.terms,{
 // <weapon-centre-2026-12-24>
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
  "選んだ中心線・中心面の上に取付面がありません。別の位置か、「配置位置を揃える」の自由配置で置いてください": "There is no mounting surface on the selected centerline or center plane. Choose another position, or place it freely under Align Positions.",
+ "構造物の形を計算中のため、選んだ中心線・中心面の上の取付面がまだ決まりません。計算が終わってから置いてください": "The mounting surface on the selected centerline or center plane is not known yet because the shape of a structure is still being calculated. Place it when the calculation is done.",
 });})(typeof window==="undefined"?globalThis:window);
 // </weapon-centre-2026-12-24>

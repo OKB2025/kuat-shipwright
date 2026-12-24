@@ -21,11 +21,11 @@ function yard(bodies,settings={}){
  const box=vm.createContext({C,Gfx,console,structuredClone}),run=code=>vm.runInContext(code,box);
  const ship=C.newShip({L:300,W:100,H:40,assembly:true},'Weapons on the centreline');ship.parts=[];ship.fits=[];ship.nextId=1;for(const b of bodies)BODIES[b](ship);box.ship=ship;
  run(`const st={tab:'arm',fit:'triple40',fitTool:'place',weaponMount:'auto',gunYaw:0,gunPitch:0,ped:0,pedShape:'round',pedSize:1,mirror:false,vmirror:false,alignment:'none',view:'normal',sel:null,template:null,multi:{parts:new Set(),fits:new Set()},...${JSON.stringify(settings)}};
- const designUI={space:'exterior',mode:'horizontal',armed:true,continuous:false,parentId:null,replaceId:null,sequence:0,pending:null},eng={gen:1,ready:true},drafts=[],notices=[],S=null;let hoverLines=null;
- const tool=()=>'fit',editorMountShip=()=>ship,publicCopy=v=>JSON.parse(C.publicJSON(v)),toast=m=>notices.push(m),designUIRejectTap=m=>notices.push(m),designUIPlaceDraft=(rows,request)=>{drafts.push({rows,request});},designUIStampNext=()=>{},designUIBar=()=>{},activeEquipment=()=>null,enginePending=()=>false,turretHeadingLines=()=>{},editorCanMeshPart=()=>true,importResult=()=>null,designPlacementActive=()=>false,designExternalPlacementTool=()=>false,sndUI=()=>{},renderPanel=()=>{},queuePreview=()=>{},linkedItems=()=>[],placeVerticalFits=()=>0,applyPedDefaults=()=>{},applyCraftLaserOptions=()=>{},applyFitTemplate=()=>{},refreshOverlay=()=>{},requestDraw=()=>{},updateHint=()=>{},selItem=()=>ship.fits.find(f=>f.id===st.sel?.id),editorRayEnv=(o,d,options)=>C.rayEnv(ship,o,d,options);
+ const designUI={space:'exterior',mode:'horizontal',armed:true,continuous:false,parentId:null,replaceId:null,sequence:0,pending:null},eng={gen:1,ready:true},drafts=[],notices=[],S=null;let hoverLines=null,pendingModel=null;
+ const tool=()=>'fit',editorMountShip=()=>pendingModel||ship,publicCopy=v=>JSON.parse(C.publicJSON(v)),toast=m=>notices.push(m),designUIRejectTap=m=>notices.push(m),designUIPlaceDraft=(rows,request)=>{drafts.push({rows,request});},designUIStampNext=()=>{},designUIBar=()=>{},activeEquipment=()=>null,enginePending=()=>false,turretHeadingLines=()=>{},editorCanMeshPart=()=>true,importResult=()=>null,designPlacementActive=()=>false,designExternalPlacementTool=()=>false,sndUI=()=>{},renderPanel=()=>{},queuePreview=()=>{},linkedItems=()=>[],placeVerticalFits=()=>0,applyPedDefaults=()=>{},applyCraftLaserOptions=()=>{},applyFitTemplate=()=>{},refreshOverlay=()=>{},requestDraw=()=>{},updateHint=()=>{},selItem=()=>ship.fits.find(f=>f.id===st.sel?.id),editorRayEnv=(o,d,options)=>C.rayEnv(ship,o,d,options);
  const mutate=(label,change)=>{change();return true;},placeEditorFit=(k,p,n,ped,mirror,options)=>C.placeFit(ship,k,p,n,ped,mirror,options);`);
  for(const l of ['const FIT_TEMPLATE_KEYS =','const FIT_ALIGN_AXES =','const FIT_ALIGN_REFUSED ='])if(app.includes('\n'+l))run(line(l));
- for(const f of ['curFit','fitPlacementPed','fitPedestalAllowed','weaponTiltMode','weaponLocalMount','weaponPlacementNormal','weaponMountIssue','shipLauncherPlacementOptions','craftLaserOptions','activeTemplate','designCapability','designParents','designParent','designUIRootEligible','designUIFitDraft','designUIRequest','designUIRequests','alignFitPoint','fitOverCentre','fitBoxOn','fitReachAcross','fitSeatOnPlane','ghostFor','tapHit','seatFit','fitMountMode','moveFitTo','fitLinks','fitSupportFace'])run(fn(f));
+ for(const f of ['curFit','fitPlacementPed','fitPedestalAllowed','weaponTiltMode','weaponLocalMount','weaponPlacementNormal','weaponMountIssue','shipLauncherPlacementOptions','craftLaserOptions','activeTemplate','designCapability','designParents','designParent','designUIRootEligible','designUIFitDraft','designUIRequest','designUIRequests','alignFitPoint','fitOverCentre','fitBoxOn','fitReachAcross','fitSeatOnPlane','fitAlignRefused','ghostFor','tapHit','seatFit','fitMountMode','moveFitTo','fitLinks','fitSupportFace'])run(fn(f));
  // a tap: the open face the line of sight meets first, as pickRay hands it on
  const tap=(o,d)=>{const h=Gfx.placementSurfaceCandidates(ship,o,d,{})[0]??null;box.hit=h;return h;};
  return {box,run,ship,tap,down:(x,z)=>tap([x,900,z],[0,-1,0]),up:(x,z)=>tap([x,-900,z],[0,1,0]),
@@ -157,6 +157,31 @@ test('the align button leaves one of a linked set at one place; a weapon placed 
  // from a slope onto the deck and onto the crest
  const r=yard(['deck','ridge'],{fit:'twin5'});r.down(230,12);const f=settled(r.place()[0]);assert.ok(up(f)[2]>.1);const again=(x,z,alignment)=>{r.run(`st.alignment='${alignment}';designUI.armed=true;designUI.replaceId=${f.id};designUI.replaceList='fits';`);r.down(x,z);const n=r.run('drafts.length');r.run('designUIRequest(hit)');assert.equal(r.run('drafts.length'),n+1,r.notices().join());return r.run('drafts.at(-1)').rows[0].part;};
  assert.deepEqual(up(again(100,30,'none')),[0,1,0]);const crest=again(230,12,'vertical');assert.deepEqual(up(crest),[0,1,0]);near(crest.p[1],49.5,1e-6);assert.equal(crest.p[2],0);
+});
+
+test('with 「この武装だけ編集」 the align button takes the twin away only where the weapon comes to stand on the centreline, as before',()=>{
+ const y=yard(['deck'],{mirror:true,fit:'twin5'});y.down(100,30);const [a,b]=y.place();y.run('st.fitPairEdit=false');const along=y.align(a,'longitudinal');assert.equal(along.p[0],150);assert.equal(y.ship.fits.length,2);assert.deepEqual([b.p[0],along.tw,b.tw],[100,b.id,a.id],'the other one stays where it is');
+ const mid=y.align(a,'vertical');assert.equal(mid.p[2],0);assert.deepEqual(Array.from(y.ship.fits,f=>f.id),[a.id]);assert.equal(mid.tw??null,null);
+});
+
+test('while the shapes are still being worked out, a refused place says so instead of claiming that there is no face',()=>{
+ const y=yard(['hulls'],{alignment:'vertical'});y.run('pendingModel={...ship,parts:ship.parts.slice()}');y.down(100,30);assert.equal(y.place(),null);assert.match(y.notices().at(-1),/計算中/);assert.deepEqual(y.direct(),[]);assert.match(y.notices().at(-1),/計算中/);
+ y.run('pendingModel=null');y.down(100,30);assert.equal(y.place(),null);assert.match(y.notices().at(-1),/取付面がありません/);
+});
+
+test('a weapon placed anew keeps everything but its place: number, name, links, load and settings',()=>{
+ const y=yard(['deck','ridge'],{mirror:true,fit:'twin55'});y.down(100,30);const [f,twin]=y.place();
+ Object.assign(f,{name:'Dorsal 1',paint:[.4,.1,.1],crewProfile:'manual',rateHz:.5,scale:1.1,ped:2,pedShape:'square',pedSize:1.2,round:'proton',plannedRounds:7,vt:null,chargeSalvos:3});const kept=JSON.parse(JSON.stringify(f));
+ const POSE=new Set(['p','n','a','tilt','host','local','localNormal','localForward','placement','base','low','slope','float','mountSupport','recessHost']),rest=q=>Object.fromEntries(Object.entries(JSON.parse(JSON.stringify(q))).filter(([k])=>k[0]!=='_'&&!POSE.has(k)));
+ for(const [x,z,alignment]of [[60,25,'none'],[230,12,'none'],[230,12,'vertical']]){y.run(`st.alignment='${alignment}';designUI.armed=true;designUI.replaceId=${f.id};designUI.replaceList='fits';`);y.down(x,z);const n=y.run('drafts.length');y.run('designUIRequest(hit)');assert.equal(y.run('drafts.length'),n+1,y.notices().join());
+  const {rows}=y.run('drafts.at(-1)');assert.equal(rows.length,1,'the twin is not placed a second time');assert.deepEqual(rest(rows[0].part),rest(kept));assert.equal(rows[0].part.id,f.id);assert.equal(rows[0].part.tw,twin.id);
+  const q=C.preparePlacementDraft(y.ship,{...JSON.parse(C.publicJSON(rows[0].part)),id:f.id},{...rows[0].request,partId:f.id});assert.equal(q.ok,true,q.error);assert.deepEqual(rest(q.fit),rest(kept),'nor does Core change it');}
+});
+
+test('Core: a seat on a crest is accepted as the attachment rule accepts it, and one that hangs over the crest is refused as before',()=>{
+ for(const [lift,ok]of [[0,true],[.4,false],[5,false]]){const y=yard(['deck','ridge'],{fit:'twin5'}),s=y.ship,host=s.parts.at(-1),id=s.nextId++,p=[230,49.5+lift,0],n=[0,1,0];
+  const q=C.preparePlacementDraft(s,{id,k:'twin5',_fit:true,p,n,a:2,ped:0},{partId:id,list:'fits',entityKind:'fit',mode:'direct',placementModelVersion:C.PLACEMENT_MODEL_VERSION,hostId:host.id,parentStructureId:host.id,hit:{p,n},geometryRevision:1});assert.equal(q.ok,true);assert.equal(q.fit.placement.pendingGeometry,true,'no face looks straight up on a crest: Core settles it');
+  q.fit.id=id;s.fits=[q.fit];C.refreshPlacementGeometry(s);const f=s.fits[0];assert.equal(!!f.placement.validationFailed,!ok,'lift '+lift);assert.equal(!f.placement.pendingGeometry&&!f.placement.validationFailed,ok);if(ok)assert.deepEqual([[...f.p],[...f.n]],[p,n]);}
 });
 
 test('a launcher set into a crest stands upright there, in the design window and by the button',()=>{
