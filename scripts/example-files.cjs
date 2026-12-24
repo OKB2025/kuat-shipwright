@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 // Example files, one directory per example: the saved design, and for catalogue ships their combat data.
 //
-//   data/examples/<key>/design.json.gz  the saved design (gzip JSON), opened like a user's save
+//   data/examples/<key>/design.json.gz  the saved design (gzip JSON), opened like a user's save, and behind it what is
+//                                       worked out of it: figures, combat profile, 3D models, interior tables (2026-12-22 #183,
+//                                       KSDesignFile in js/engine.js; the form the game's own export has). gunzip reads the
+//                                       design; the game's worker opens, flies and fights it without computing
 //   data/examples/<key>/combat.json     catalogue ships only: the fleet catalogue row (profile, figures,
 //                                       price) computed from that design under the calculation model
 //                                       named in row.model (profileVersion, costVersion, costSignature,
 //                                       exampleProfileVersion) and bound to it by row.model.blueprintSha256
-//   data/examples/<key>/prepared.json.gz  catalogue ships with surface sections only (2026-11-27): the whole profile and the
-//                                       display statistics, worked out by the worker's own steps, so the game's
-//                                       worker need not run the performance calculation to fly or fight the example
-//                                       (js/engine.js loadPreparedFigures; bound to the row's model key and design checksum)
 //   data/examples/<key>/craft.json      craft only (2026-12-20): the craft's figures as a squadron row keeps them
 //                                       (Core.designCraftSnapshot less the design), bound to design.json.gz by
 //                                       blueprintSha256; data/fleet.js carries them (blueprints[key].craft) so the game
@@ -29,10 +28,10 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const DIRECTORY='data/examples',MANIFEST=DIRECTORY+'/manifest.json',FLEET='data/fleet.js';
 const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 const stable=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
-const designPath=key=>DIRECTORY+'/'+key+'/design.json.gz',combatPath=key=>DIRECTORY+'/'+key+'/combat.json',preparedPath=key=>DIRECTORY+'/'+key+'/prepared.json.gz',craftPath=key=>DIRECTORY+'/'+key+'/craft.json';
+const designPath=key=>DIRECTORY+'/'+key+'/design.json.gz',combatPath=key=>DIRECTORY+'/'+key+'/combat.json',craftPath=key=>DIRECTORY+'/'+key+'/craft.json';
 // The combat file holds the row without the design's location (the manifest and the assembly add it).
 // sourceSha256 is dropped as well: rows are not tied to source-file hashes.
-function combatRow(row){const {sourceSha256,preparedBlueprint,preparedFigures,...model}=row.model||{};return {...row,model};}
+function combatRow(row){const {sourceSha256,preparedBlueprint,...model}=row.model||{};return {...row,model};}
 function combatBytes(row){return JSON.stringify(combatRow(row))+'\n';}
 // mtime 0 keeps the archive bytes stable for the same design.
 function designBytes(raw){return zlib.gzipSync(raw,{level:9,mtime:0});}
@@ -41,21 +40,15 @@ function writeManifest(root,manifest){const ships=Object.fromEntries(Object.keys
 function writeIfChanged(file,bytes){const old=fs.existsSync(file)?fs.readFileSync(file):null;if(old&&Buffer.compare(old,Buffer.from(bytes))===0)return false;fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);return true;}
 // Store one example's freshly generated results. Returns which sides changed; an unchanged side is
 // left exactly as it is (file and manifest entry).
-function storeShip(root,manifest,key,{row,blueprintRaw,preparedRaw,listing,craftRaw}){
- const result={design:null,combat:null,prepared:null},entry=manifest.ships[key]||(manifest.ships[key]={});
+function storeShip(root,manifest,key,{row,blueprintRaw,file:made,listing,craftRaw}){
+ const result={design:null,combat:null},entry=manifest.ships[key]||(manifest.ships[key]={});
  if(row){const bytes=combatBytes(row);result.combat=writeIfChanged(path.join(root,combatPath(key)),bytes)?'updated':'unchanged';entry.combat={sha256:sha(bytes)};}
  if(blueprintRaw){const raw=Buffer.isBuffer(blueprintRaw)?blueprintRaw:Buffer.from(blueprintRaw),jsonSha256=sha(raw),file=path.join(root,designPath(key));
-  // Compare the design itself, so recompressing the same JSON never rewrites the file.
+  // Compare the design itself, so recompressing the same JSON never rewrites the file; `made` is the whole file with what was worked out behind the design.
   let same=false;if(fs.existsSync(file)){try{same=sha(zlib.gunzipSync(fs.readFileSync(file)))===jsonSha256;}catch{}}
-  if(!same){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,designBytes(raw));}result.design=same?'unchanged':'updated';
+  if(made){if(sha(zlib.gunzipSync(made))!==jsonSha256)throw Error('The design file holds another design: '+key);result.data=writeIfChanged(file,made)?'updated':'unchanged';}
+  else if(!same){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,designBytes(raw));}result.design=same?'unchanged':'updated';
   const gz=fs.readFileSync(file);entry.design={sha256:sha(gz),jsonSha256,blueprintSha256:sha(stable(JSON.parse(raw.toString('utf8'))))};}
- // The prepared figures: written when given, removed when the ship's row is rewritten without them (no surface sections).
- if(preparedRaw){const raw=Buffer.isBuffer(preparedRaw)?preparedRaw:Buffer.from(preparedRaw),jsonSha256=sha(raw),file=path.join(root,preparedPath(key));
-  let same=false;if(fs.existsSync(file)){try{same=sha(zlib.gunzipSync(fs.readFileSync(file)))===jsonSha256;}catch{}}
-  if(!same){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,designBytes(raw));}result.prepared=same?'unchanged':'updated';
-  entry.prepared={sha256:sha(fs.readFileSync(file)),jsonSha256};}
- else if(row&&preparedRaw===null){const file=path.join(root,preparedPath(key));if(fs.existsSync(file)){fs.rmSync(file);result.prepared='removed';}delete entry.prepared;}
- if(result.prepared===null)delete result.prepared;
  // 2026-12-20 what the game lists of the example, read from its design by scripts/refresh-examples.cjs (name, faction, length, class, craft).
  if(listing)entry.listing=listing;
  // 2026-12-20 a craft's figures (refresh-examples.cjs): written when given; a design that is no longer a craft loses them.
@@ -75,15 +68,14 @@ function assembled(root){
   if(!m.combat)continue;
   const bytes=fs.readFileSync(path.join(root,combatPath(key))),row=JSON.parse(bytes);
   if(sha(bytes)!==m.combat.sha256)throw Error('Combat file does not match the manifest: '+key);
-  let figures=null;if(m.prepared){const gz=fs.readFileSync(path.join(root,preparedPath(key)));if(sha(gz)!==m.prepared.sha256)throw Error('Prepared figures do not match the manifest: '+key);figures={url:preparedPath(key),sha256:m.prepared.sha256,jsonSha256:m.prepared.jsonSha256};}
-  designs[key]={...row,model:{...row.model,...(asset?{preparedBlueprint:{...asset}}:{}),...(figures?{preparedFigures:figures}:{})}};
+  designs[key]={...row,model:{...row.model,...(asset?{preparedBlueprint:{...asset}}:{})}};
  }
  return {version:2,designs,blueprints,built:manifest.built};
 }
 function fleetSource(data){return '// Fleet profiles and saved designs of the examples, assembled by scripts/example-files.cjs from data/examples.\nconst YardFleetData='+JSON.stringify(data)+';\n';}
 function assemble(root){const data=assembled(root),bytes=fleetSource(data);return writeIfChanged(path.join(root,FLEET),bytes);}
 function check(root){const data=assembled(root),current=fs.readFileSync(path.join(root,FLEET),'utf8');return current===fleetSource(data);}
-module.exports={DIRECTORY,MANIFEST,FLEET,sha,stable,designPath,combatPath,preparedPath,craftPath,combatRow,readManifest,writeManifest,storeShip,assembled,assemble,check,loadFleet};
+module.exports={DIRECTORY,MANIFEST,FLEET,sha,stable,designPath,combatPath,craftPath,combatRow,readManifest,writeManifest,storeShip,assembled,assemble,check,loadFleet};
 if(require.main===module){
  const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),arg=process.argv[2];
  try{

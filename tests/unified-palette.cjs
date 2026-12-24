@@ -8,7 +8,7 @@ const C=Core,precisePartSize=p=>C.isReactor(p)||['engine','hyper','shield','loca
 let ship;
 const eng={gen:0,adoptedGen:0,geoGen:0,statsGen:0},editorPartsRevision=0;
 const editorOwnedHullReady=()=>false,editorMountShip=()=>ship,hullEditorProfile=()=>ship.hull;
-const st={size:{},sizeCraft:{},placeBy:{},structSize:[180,110,60],roomSize:[120,60,24]};
+const st={size:{},sizeL:null,placeBy:{},structSize:[180,110,60],roomSize:[120,60,24]};
 const panel={innerHTML:''},$=selector=>selector==='#panel'?panel:null;
 const esc=s=>String(s??''),num=(n,d=0)=>Number(n).toFixed(d),fmtM=n=>n+' m',rgb=c=>'rgb('+c.join(',')+')',sizeOut=(k,n)=>n+' m';
 /* 2026-12-05 the placing panel asks whether a reactor is being placed again before it shows the capsule length and axis; this harness has no template, so the lookup is stubbed (harness change only, no expectation changed) */const activeTemplate=()=>null,activeEquipment=()=>null,equipmentCard=id=>'<button data-equipment="'+id+'"></button>',partList=()=>'',markTabs=()=>{},renderPanelInfo=()=>{},updateHint=()=>{},refreshOverlay=()=>{};
@@ -16,7 +16,7 @@ const findSel=()=>null,partInfoHTML=()=>'',selItem=()=>ship.parts[0],twinOfItem=
 const fitBtn=(k,on,data)=>'<button data-'+data+'="'+k+'"></button>',storeCapText=()=>'';
 function reset(small=true){
  ship={name:'test',hull:small?{L:20,W:12,H:4}:{L:300,W:100,H:40},shipClass:small?'starfighter':'frigate',zoning:small?'parts':'decks'/* 2026-12-22 #182 (user「区画ありか無しで選べる」): the list goes by the design's own pick, no longer by its size */,parts:[],fits:[],armor:{hull:.01,cit:0},keel:'std'};
- Object.assign(st,{tab:'mod',group:'power',part:'gen',partTool:'place',fit:'stl',fitTool:'place',bridge:'podBridge',bridgeTool:'place',bridgeMode:'body',size:{gen:110},sizeCraft:{},placeBy:Object.fromEntries(Object.keys(C.PARTS).map(k=>[k,'inside'])),structSize:[180,110,60],roomSize:[120,60,24],structForm:'trap',structTaper:0,structPlate:false,structLight:false,sel:null,ped:0,pedShape:'round',pedSize:1,engineDir:[-1,0,0],fill:[.2,.8]});
+ Object.assign(st,{tab:'mod',group:'power',part:'gen',partTool:'place',fit:'stl',fitTool:'place',bridge:'podBridge',bridgeTool:'place',bridgeMode:'body',size:{gen:110},sizeL:null,placeBy:Object.fromEntries(Object.keys(C.PARTS).map(k=>[k,'inside'])),structSize:[180,110,60],roomSize:[120,60,24],structForm:'trap',structTaper:0,structPlate:false,structLight:false,sel:null,ped:0,pedShape:'round',pedSize:1,engineDir:[-1,0,0],fill:[.2,.8]});
 }
 `);
 section('const PART_KEYS =','// v23 (UI-008)');
@@ -42,9 +42,9 @@ test('all hull classes offer the same weapons, placeable parts, command rooms an
   for(const k of ['stl','oct40','ion','refVen','venSide70'])assert.equal(weapons.filter(v=>v===k).length,1,k+' appears once');
   for(const k of ['refISD','refISDh','refIon','refIonH','casemate40'])assert.equal(weapons.includes(k),false,k+' is migration input only');
   assert.deepEqual(plain(run('layoutGroups().find(g=>g[0]==="command")')),['command','指揮・艦橋']);
-  run('openCommandMenu("body");craftPaletteGuard();');assert.equal(run('st.tab'),'bridge');assert.equal(run('st.bridgeMode'),'body');
-  run('openCommandMenu("windows");craftPaletteGuard();');assert.equal(run('st.tab'),'bridge');assert.equal(run('st.bridgeMode'),'body');/* 2026-12-09 #88 (user「小型艦橋、塔型艦橋、大型司令部も廃止」): was 'windows' (the row of the three bridge fits); that row is gone, so asking for it opens the bridge bodies */
-  run('openCommandMenu("rooms");craftPaletteGuard();');assert.equal(run('st.tab'),'mod');assert.equal(run('st.group'),'command');assert.equal(run('C.PARTS[st.part].group'),'command');
+  run('openCommandMenu("body");paletteGuard();');assert.equal(run('st.tab'),'bridge');assert.equal(run('st.bridgeMode'),'body');
+  run('openCommandMenu("windows");paletteGuard();');assert.equal(run('st.tab'),'bridge');assert.equal(run('st.bridgeMode'),'body');/* 2026-12-09 #88 (user「小型艦橋、塔型艦橋、大型司令部も廃止」): was 'windows' (the row of the three bridge fits); that row is gone, so asking for it opens the bridge bodies */
+  run('openCommandMenu("rooms");paletteGuard();');assert.equal(run('st.tab'),'mod');assert.equal(run('st.group'),'command');assert.equal(run('C.PARTS[st.part].group'),'command');
   if(small){context.smallOffered=offered;context.smallWeapons=weapons.slice().sort();}
   else{/* 2026-12-16 #135 expectation changed (user「小型機は区画化か非区画化かを選べる」): a craft that is not divided into decks places the zone-only parts (cargo hold, heat converter) and has no zone boxes, a ship the other way round; the rest of the list is the same. It was deepEqual(offered, smallOffered). */
    const boxes=JSON.parse(run('JSON.stringify(Object.keys(C.ZONE_BOX_PARTS))')),only=plain(run('C.ZONE_ONLY_PARTS')),zoneDep=k=>only.includes(k)||boxes.includes(k);
@@ -54,26 +54,26 @@ test('all hull classes offer the same weapons, placeable parts, command rooms an
  }
 });
 
-test('compact hulls prioritize small equipment without filtering capital components or replacing valid selections',()=>{
- run('reset(true);st.fit="stl";st.part="fuel";craftPaletteGuard();')/* 2026-12-05 was the retired 'pump' (decision 1) */;
+test('one catalogue order for every design: small guns first, nothing filtered, valid selections kept',()=>{
+ run('reset(true);st.fit="stl";st.part="fuel";paletteGuard();')/* 2026-12-05 was the retired 'pump' (decision 1) */;
  assert.equal(run('weaponKeys()[0]'),'claser');assert.equal(run('st.fit'),'stl');assert.equal(run('st.part'),'fuel');
  assert.equal(run('paletteParts("power")[0]'),'gen');
- run('ship={...ship,hull:{L:300,W:100,H:40},shipClass:"frigate"};st.part="cockpit";st.fit="claser";craftPaletteGuard();');
- assert.equal(run('st.part'),'cockpit');assert.equal(run('st.fit'),'claser');assert.equal(run('weaponKeys()[0]'),'single40');
+ run('ship={...ship,hull:{L:300,W:100,H:40},shipClass:"frigate"};st.part="cockpit";st.fit="claser";paletteGuard();');
+ assert.equal(run('st.part'),'cockpit');assert.equal(run('st.fit'),'claser');assert.equal(run('weaponKeys()[0]'),'claser');/* expectation changed 2026-12-22 #133 (user「小型機扱いは無くす」): was 'single40' first on a ship; every design has the small guns first */
 });
 
 test('every catalogue part has finite placement defaults even when no previous per-hull size exists',()=>{
  for(const small of [true,false]){
-  context.small=small;run('reset(small);st.size={};st.sizeCraft={};');
+  context.small=small;run('reset(small);st.size={};st.sizeL=null;');
   const entries=plain(run('PART_KEYS.filter(partOffered).map(k=>({k,value:pSize(k)}))'));
   for(const entry of entries)assert.ok(Number.isFinite(entry.value)&&entry.value>0,entry.k);
-  run('setPSize("cockpit",1.25);');assert.equal(run('pSize("cockpit")'),1.25);assert.equal(run('st.sizeCraft.cockpit'),1.25);
+  run('setPSize("cockpit",1.25);');assert.equal(run('pSize("cockpit")'),1.25);assert.equal(run('st.size.cockpit'),1.25);/* 2026-12-22 #133 (user「小型機扱いは無くす」): was st.sizeCraft; one store of sizes, kept for the planned length they were set at */
   run('setPSize("gen",small?.75:25);');assert.equal(run('pSize("gen")'),small?.75:25);
  }
 });
 
 test('small hull palette renders standard equipment and both weapon scales with valid slider dimensions',()=>{
- run('reset(true);craftPaletteGuard();baseRenderPanel();');
+ run('reset(true);paletteGuard();baseRenderPanel();');
  assert.match(run('panel.innerHTML'),/data-equipment=/);assert.doesNotMatch(run('panel.innerHTML'),/data-place=|<h4>置き方<|data-equipment="internalTurbine"/);assert.doesNotMatch(run('panel.innerHTML'),/NaN|undefined/);
  run('st.part="fuel";baseRenderPanel();');assert.match(run('panel.innerHTML'),/data-part="fuel"/)/* 2026-12-05 was the retired 'pump' (decision 1) */;assert.doesNotMatch(run('panel.innerHTML'),/NaN|undefined/);
  run('st.tab="arm";baseRenderPanel();');assert.match(run('panel.innerHTML'),/data-fit="stl"/);assert.match(run('panel.innerHTML'),/data-fit="claser"/);
@@ -85,7 +85,7 @@ test('small hull palette renders standard equipment and both weapon scales with 
 
 test('room dimensions used for preview match the editable placement dimensions on either hull class',()=>{
  for(const small of [true,false]){
-  context.small=small;run('reset(small);craftPaletteGuard();st.part="cargo";st.roomSize=[2,1,.5];');
+  context.small=small;run('reset(small);paletteGuard();st.part="cargo";st.roomSize=[2,1,.5];');
   const preview=plain(run('unalignedPartPreview({kind:"section",p:[5,2,0],n:[0,1,0]})'));
   assert.deepEqual(preview.room,[2,1,.5]);assert.ok(Number.isFinite(preview.d));
   run('st.roomSize[0]=3;');assert.deepEqual(preview.room,[2,1,.5],'placement preview must copy room dimensions');
@@ -93,10 +93,10 @@ test('room dimensions used for preview match the editable placement dimensions o
 });
 
 test('palette initialization supplies compact working sizes once without overriding later custom sizes',()=>{
- run('reset(true);craftPaletteGuard();');
+ run('reset(true);paletteGuard();');
  const initial=plain(run('({struct:st.structSize,room:st.roomSize})'));
  assert.ok(initial.struct[0]<20);assert.ok(initial.room[0]<20);
- run('st.structSize=[35,20,4];st.roomSize=[22,9,4];craftPaletteGuard();');
+ run('st.structSize=[35,20,4];st.roomSize=[22,9,4];paletteGuard();');
  assert.deepEqual(plain(run('st.structSize')),[35,20,4]);assert.deepEqual(plain(run('st.roomSize')),[22,9,4]);
 });
 

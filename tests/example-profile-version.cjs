@@ -29,7 +29,7 @@ function differences(a,b,at='',out=[]){
 }
 for(const key of keys)test(`${key}: the stored row equals a recomputation from its saved design under the same model key`,()=>{
  const stored=plain(JSON.parse(fs.readFileSync(path.join(root,F.combatPath(key)),'utf8'))),now=recomputed(key),m=stored.model||{};
- const sameModel=m.profileVersion===C.FLEET_PROFILE_VERSION&&m.costVersion===C.COST_MODEL.version&&m.costSignature===C.costModelSignature()&&m.exampleProfileVersion===C.EXAMPLE_PROFILE_VERSION;
+ const sameModel=m.profileVersion===C.FLEET_PROFILE_VERSION&&m.costVersion===C.COST_MODEL.version&&m.costSignature===C.costModelSignature(C.storedKinds(m))/* 2026-12-23 #178 over the part kinds the row was made with: a part added later leaves the row good */&&m.exampleProfileVersion===C.EXAMPLE_PROFILE_VERSION;
  assert.ok(sameModel,`${key}: the stored row was computed under another model key (profile ${m.profileVersion}/${C.FLEET_PROFILE_VERSION}, cost ${m.costVersion}/${C.COST_MODEL.version}, example ${m.exampleProfileVersion}/${C.EXAMPLE_PROFILE_VERSION}); regenerate it with scripts/refresh-examples.cjs`);
  const diff=differences(stored,now);
  assert.deepEqual(diff,[],`${key}: figures changed while the model key did not. Bump Core.EXAMPLE_PROFILE_VERSION (or FLEET_PROFILE_VERSION / COST_MODEL.version) and regenerate the rows (docs/prepared-examples.md):\n `+diff.join('\n '));

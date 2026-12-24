@@ -60,7 +60,7 @@ test('a design taken aboard another keeps the pick: the blueprint carries it wit
 
 test('the new-design screen has the pick, and the new design takes it at any size',()=>{
  const text=name=>{const a=app.indexOf('\nfunction '+name+'(');assert.ok(a>=0,name);const e=app.indexOf('\n}',a),one=app.indexOf('\n',a+1);return app.slice(a,app[one-1]==='}'?one:e+2);};
- const run=(state)=>{let made=null;const c=vm.createContext({C,titleState:state,st:{},setShip(s){made=s;},hideTitle(){},renderPanel(){},toast(){},P:null});vm.runInContext(text('titleStartNew')+';titleStartNew()',c);return made;};
+ const run=(state)=>{let made=null;const c=vm.createContext({C,titleState:state,st:{},setShip(s){made=s;},hideTitle(){},renderPanel(){},toast(){},P:null,titleVehicle:()=>false,titleOther:{}/* 2026-12-23 #178: starting a design now asks whether it is a vehicle; none is started here */});vm.runInContext(text('titleStartNew')+';titleStartNew()',c);return made;};
  for(const cls of ['starfighter','destroyer'])for(const zoning of ['parts','decks']){const L=cls==='starfighter'?12:1600,s=run({hull:'wedge',L,W:L/2,H:L/6,name:'x',cls,zoning});assert.equal(C.shipZoning(s),zoning);}
  const pick=vm.runInNewContext('('+text('zoningPick').trim()+')')('parts','data-title-zoning');assert.match(pick,/<select data-title-zoning /);assert.match(pick,/value="parts" selected/);assert.doesNotMatch(pick,/value="decks" selected/);
  assert.match(text('titleNewHTML'),/zoningPick\(t\.zoning, 'data-title-zoning'\)/);assert.doesNotMatch(text('zoningPick')+text('zoningHTML'),/isCraft|craftDesign/);

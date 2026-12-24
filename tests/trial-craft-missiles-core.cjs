@@ -2,6 +2,8 @@
 // missiles into the trial's own flight (TRIAL_MSL: a 40°/s turn, and sure to down a craft it came near), even in a battle. Locked on a unit of the
 // battle, it now puts them into the battle (Core.fleetAirRelease, as the fleet's craft do): guided, met by point defence, striking only what their
 // path meets. Drones and the drawn craft of an air group (not units of the battle) keep the trial's flight. Run on app.js's trialMissiles.
+// 2026-12-23: the bundled Munificent stands for the discarded CR-90 (user 2026-12-05「作例は再生成しない。全て空にする」); whether a launcher lets its
+// rounds go one by one is asked of its own station in the profile (trialStoreLauncher), so the vessel here has one (user 2026-12-22「小型機扱いは無くす」).
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
 const core=vm.createContext({console:{log(){},warn(){},error(){}}});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),core,{filename:f});
@@ -11,12 +13,12 @@ const cut=name=>{const i=app.indexOf('function '+name+'(');assert.ok(i>=0,name);
 const I=[1,0,0,0,1,0,0,0,1];
 function run(lock,battle){
  const cx=vm.createContext({C,Math,trial:null,sndAt(){},toast(){},spaceSync(){},trialLauncherPowered:()=>true,spaceAmmo:()=>true,trialMissileCells:()=>[],trialLauncherModule:()=>null,trialBattleMissiles(){throw new Error('the ship path');},trialAimPart:()=>null,trialRot:(v)=>v});
- vm.runInContext(line('const tv=')+'\n'+line('const trialApply=')+'\n'+line('const TRIAL_MSL=')+'\n'+cut('trialMissiles')+'\nthis.f={trialMissiles};',cx);
+ vm.runInContext(line('const tv=')+'\n'+line('const trialApply=')+'\n'+line('const TRIAL_MSL=')+'\n'+line('const TRIAL_STORES=')+'\n'+line('function trialStoreLauncher(')+'\n'+cut('trialMissiles')+'\nthis.f={trialMissiles};',cx);
  const launcher={id:1,kind:'cmsl',ion:false,tt:1,range:10000,axis:[1,0,0],origin:[0,0,0],salvo:1,cycle:1,reload:0,queue:0,next:0,ammo:2,ammo0:2};
- cx.trial={battle,craft:true,launchers:[launcher],missiles:[],fx:[],gun:{missiles:0},mslOrder:true,mslAim:'auto',R:I,P:[0,0,0],V:[0,0,0],asset:{geometry:{center:[0,0,0]}},aim:null};
+ cx.trial={battle,p:{cls:{craft:true},stations:[{fit:'cmsl',mount:'tube',count:1,ids:['f1']}]},launchers:[launcher],missiles:[],fx:[],gun:{missiles:0},mslOrder:true,mslAim:'auto',R:I,P:[0,0,0],V:[0,0,0],asset:{geometry:{center:[0,0,0]}},aim:null};
  cx.f.trialMissiles(.1,lock);return cx.trial;}
 function battle(){
- const cp={...plain(F.designs.cr90.p),cls:{craft:true}},me=C.fleetUnit('me','cr90',cp,0),t=C.fleetUnit('t','cr90',plain(F.designs.cr90.p),1);me.pos=[0,0,0];t.pos=[3000,0,0];t.yaw=Math.PI;me.manual=true;
+ const cp={...plain(F.designs.munificent.p),cls:{craft:true}},me=C.fleetUnit('me','munificent',cp,0),t=C.fleetUnit('t','munificent',plain(F.designs.munificent.p),1);me.pos=[0,0,0];t.pos=[3000,0,0];t.yaw=Math.PI;me.manual=true;
  const b=C.fleetBattle([me,t],true);b.seed=3;return {B:{b,me,O:[0,0,0],E:I},me,t};}
 
 test('locked on a unit of the battle, a flown craft\'s missile goes into the battle\'s rounds, not the trial\'s flight',()=>{

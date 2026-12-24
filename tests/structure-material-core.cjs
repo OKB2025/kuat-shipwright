@@ -1,7 +1,8 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});const C=vm.runInContext('Core',cx),plain=x=>JSON.parse(JSON.stringify(x)),near=(a,b,why='material budget',eps=1e-6)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(eps,Math.abs(b)*1e-7),`${why}: ${a} != ${b}`);
 // 2026-12-21 #170 (expectation changed; user「大重量の燃料タンクを支えられるレベルには艦内構造や設備なども重くして」→「8 倍」): structure and equipment weigh C.STRUCTURE_MASS_FACTOR (8) times their tabled density: SD is what a cubic metre of structure weighs.
-const SM=C.STRUCTURE_MASS_FACTOR,SD=C.K.structDens*SM;
+// 2026-12-23 #187 (expectation changed; user「推力を変更してるので小型機は外装を軽くして反応炉を小さくすれば軽量化されて…」「燃料タンクの密度により外装の重量が変わるように」): the structures' weight now follows the fuel tanks (C.exteriorMassFactor). These designs carry no tank, so SD is the structure's tabled density again; SM is the equipment's factor (8).
+const SM=C.STRUCTURE_MASS_FACTOR,SD=C.K.structDens;
 function ship(){const s=C.deserialize(C.serialize(C.newShip({L:300,W:200,H:160,assembly:true,plan:'rect',sec:'rect'},'Material union')));s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:0,cit:0};s.detail=0;return s;}
 function box(s,c=[100,100,0],size=[10,10,10],options={}){const p=C.placePart(s,'struct',c,size,{form:'box',...options},false);assert.ok(p?.id);return p;}
 

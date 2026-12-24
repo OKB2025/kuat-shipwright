@@ -31,7 +31,7 @@ function setup(){
 
 test('ships and aircraft offer one compact concussion launcher, with native pitch controls',()=>{
  const run=setup();assert.equal(typeof C.launcherPitch,'function');assert.equal(run("weaponKeys().filter(k=>k==='cmsl').length"),1);assert.equal(run("weaponKeys().includes('msl')"),false);
- run('ship.hull.L=10;eng.gen++');assert.equal(run('craftDesign()'),true);assert.equal(run("weaponKeys().filter(k=>k==='cmsl').length"),1);
+ run('ship.hull.L=10;eng.gen++');/* 2026-12-22 #133 (user「小型機扱いは無くす」): the screen asks no class any more; it was assert craftDesign() */assert.equal(run("weaponKeys().filter(k=>k==='cmsl').length"),1);
  for(const html of [run('launcherPitchControls()'),run("launcherPitchControls({k:'cmsl',launchPitch:-17.5})")]){
   assert.match(html,/type="range"/);assert.match(html,/type="number"/);assert.match(html,/min="-90" max="90" step="0\.1"/);assert.match(html,/支持台を自動生成/);
  }

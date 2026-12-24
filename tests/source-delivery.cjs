@@ -70,7 +70,7 @@ async function load(options = {}) {
     history:{state:null, replaceState(state, title, to) { location.href = to; }},
     URL:BrowserURL, Blob, crypto:options.noCrypto?undefined:webcrypto, Uint8Array,
     requestAnimationFrame:fn=>setImmediate(()=>{paintedStatus=status.textContent;fn();}),
-    setTimeout:(fn, ms) => { const timer = setTimeout(fn, ms); timer.unref?.(); timers.add(timer); return timer; }, clearTimeout,
+    setTimeout:(fn, ms) => { const timer = setTimeout(fn, ms); if (ms > 0) { timer.unref?.(); timers.add(timer); } return timer; }, clearTimeout,/* 2026-12-23: a timer of 0 ms is the page's wait for a painted frame; cleared below while the last one was pending, the page never ended its start (20 of 80 runs of this test alone) */
     setInterval:(fn, ms) => { const timer = setInterval(fn, ms); timer.unref?.(); timers.add(timer); return timer; }, clearInterval,
     KS_FILES:{...configuredFiles, ...(options.hashes?{hashes:listed}:{}), sizes:options.noSizes?undefined:Object.fromEntries(configuredAll.map(f=>[f,999]))}});
   cx.window = cx;
@@ -197,7 +197,7 @@ test('a page of an older release than its sources is replaced once by the presen
 test('the page that was put in its place is not replaced again: no endless reload', async () => {
   const r = await load({hashes:{[files.core]:'other'}, site:siteHashes, marked:true});
   assert.equal(r.replaced.length,0); assert.equal(r.requests.filter(q=>/_kspage/.test(q.url)).length,0);
-  for (let n = 0; n < 500 && new URL(r.location.href).searchParams.has('_kspage'); n++) await tick();/* 2026-12-22: was 5 turns, too few on a busy machine (the hashes are worked out on other threads) */
+  for (const until = Date.now() + 20000; Date.now() < until && new URL(r.location.href).searchParams.has('_kspage');) await tick();/* 2026-12-22: was 5 turns, too few on a busy machine (the hashes are worked out on other threads); 2026-12-23: by time, 500 turns can pass in less than the 1 ms of the page's last wait */
   assert.equal(new URL(r.location.href).searchParams.has('_kspage'),false,'the mark leaves the address once everything has run, so a later release can replace the page again');
 });
 test('a page the site still hands out from an older release is no replacement: it does not list the bytes that arrived', async () => {

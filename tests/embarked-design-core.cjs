@@ -9,7 +9,7 @@ test('a non-aircraft hull uses its real ship engineering figures when embarked',
  assert.equal(C.isCraft(ship),false);assert.equal(!!stats.craft,false);
  const d=C.designCraftSnapshot(ship,stats,'save:corvette');assert.ok(d?.blueprint);assert.equal(d.craft.speedMode,'ship');
  assert.equal(d.craft.speed,Math.round(C.sublightMGLT(stats.accelG,C.engineDepthRatio(ship))*C.MGLT.ms));
- assert.equal(d.craft.crew,stats.crew);assert.equal(d.craft.cost,Math.round(stats.cost));assert.deepEqual(plain(d.dims),plain(stats.dims));
+ assert.equal(d.craft.crew,C.craftEmbarkedCrew(stats));assert.ok(d.craft.crew<=stats.crew)/* 2026-12-23 #133 (expectation changed; user「母艦搭載の場合操縦手だけで良い(支援は艦で行うため)」「小型機扱いは無くす」): was the whole crew of a ship under way for a design of 60 m and more */;assert.equal(d.craft.cost,Math.round(stats.cost));assert.deepEqual(plain(d.dims),plain(stats.dims));
 });
 test('armed small ships remain combat craft even when spare hull volume can house troops',()=>{
  const armed={...ship,fits:[{id:5,k:'htl',p:[40,12,0],a:2,base:0,ped:0}]};

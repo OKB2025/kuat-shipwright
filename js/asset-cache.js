@@ -14,14 +14,6 @@ async function getBlob(url,expected,onBytes=()=>{},from=url){
  if(cache&&key)try{await cache.put(key.href,new Response(blob));for(const old of await cache.keys()){const u=new URL(old.url);if(u.origin===key.origin&&u.pathname===key.pathname&&u.href!==key.href)await cache.delete(old);}}catch{}
  return blob;
 }
-function preloadAssets({assets,concurrency=2,onProgress=()=>{},fetchAsset=getBlob}){
- const unique=new Map();for(const a of assets||[])if(a?.url&&/^[a-f0-9]{64}$/.test(a.sha256||''))unique.set(a.url+'#'+a.sha256,a);
- const list=[...unique.values()],state={phase:'downloading',total:list.length,ready:0,failed:0};let cursor=0,stopped=false;
- const notify=()=>onProgress({...state});
- const runner=async()=>{while(!stopped&&cursor<list.length){const a=list[cursor++];try{await fetchAsset(a.url,a.sha256);state.ready++;}catch{state.failed++;}notify();}};
- notify();const done=Promise.all(Array.from({length:Math.min(list.length,Math.max(1,concurrency))},runner)).then(()=>{state.phase=stopped?'stopped':'complete';notify();return {...state};});
- return {done,get state(){return {...state};},stop(){stopped=true;state.phase='stopped';notify();}};
-}
 function createPreloader({keys,createWorker,busy=()=>false,onProgress=()=>{},idleMs=2000,scope=W}){
  // Items are example keys, or {key, load} for a saved design (load() gives its JSON; user decision 2026-11-21: examples and the
  // user's designs are treated alike, so saved designs are prepared in the background as the examples are).
@@ -64,7 +56,7 @@ function createPreloader({keys,createWorker,busy=()=>false,onProgress=()=>{},idl
  const visible=()=>{if(scope.document?.hidden)interrupt();else schedule();};scope.document?.addEventListener('visibilitychange',visible);
  schedule();notify('waiting');return {get state(){return {...state};},interrupt,stop(){stopped=true;clearTimeout(timer);close();for(const e of events)scope.removeEventListener?.(e,interrupt);scope.document?.removeEventListener('visibilitychange',visible);notify('stopped');}};
 }
-return {getBlob,preloadAssets,createPreloader};
+return {getBlob,createPreloader};
 })();
 if(typeof window!=='undefined')window.KSAssetCache=KSAssetCache;
 if(typeof module!=='undefined')module.exports=KSAssetCache;

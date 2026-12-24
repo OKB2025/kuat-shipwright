@@ -7,10 +7,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,data}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),plain=x=>JSON.parse(JSON.stringify(x));
-/* the craft with their turning power by today's thrust per watt, as in tests/craft-closing-2026-12-23.cjs (k is 1 once the rate itself is corrected) */
-const k=5e14*6.1184/C.THRUST_SCALE/(C.THRUSTER.powerWPerM3/C.THRUSTER.supportTPerM3);
-const made={};function craft(key){if(!made[key]){const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz'))))),p=plain(C.fleetProfile(C.computeStats(s),s.name,s)),g=p.grid,less=g.attitude*(1-k);
- g.attitude-=less;g.fixed-=less;for(const r of g.fixedLoads)if(r.id==='hotel')r.weight-=less;for(const r of g.powerPaths)if(r.to==='hotel')r.cap-=less;made[key]=p;}return plain(made[key]);}
+const made={};function craft(key){if(!made[key]){const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz'))))),p=plain(C.fleetProfile(C.computeStats(s),s.name,s));made[key]=p;}return plain(made[key]);}
 const ship=key=>plain(data.designs[key].p),len=C.len,sub=C.sub;
 const far=()=>{const z=C.fleetUnit('z','munificent',ship('munificent'),1);z.pos=[9e5,0,1e6];z.order={...z.order,type:'hold',fire:false};return z;};
 const battle=us=>{const B=C.fleetBattle(us,true);B.seed=3;return B;},unit=(B,id)=>B.units.find(u=>u.id===id);
@@ -36,7 +33,7 @@ test('a craft takes its station on a ship from any side, at rest or under way, g
 test('a unit that holds its course sits on the aim point in the running battle, as one at rest',()=>{
  const u=C.fleetUnit('u','venator',ship('venator'),0),c=C.fleetUnit('c','x',craft('x_wing_remodel'),0);u.pos=[0,0,0];c.pos=[0,3000,0];for(const x of [u,c]){x.yaw=0;x.order={...x.order,type:'move',point:[3e6,x.pos[1],0],fire:false,dash:x===c};}
  const B=battle([u,c,far()]);for(let i=0;i<4*70;i++)C.fleetTick(B,.25,{});
- for(const id of ['u','c']){const x=unit(B,id),off=C.gunAimOffset(x,3000,1200);assert.ok(len(x.velocity)>1000);assert.ok(off&&len(off)<.02*len(x.velocity),`${id} at ${len(x.velocity)|0} m/s is judged ${off&&len(off)|0} m off the aim point (its way in a step: ${len(x.velocity)*.25|0} m)`);}
+ for(const id of ['u','c']){const x=unit(B,id),off=C.gunAimOffset(x,3000,1200);assert.ok(len(x.velocity)>800/* 2026-12-23 #187 (was 1,000): with the exterior's weight following the tanks the Venator gathers way at 3,991 G instead of 4,387, 898 m/s after 70 s */);assert.ok(off&&len(off)<.02*len(x.velocity),`${id} at ${len(x.velocity)|0} m/s is judged ${off&&len(off)|0} m off the aim point (its way in a step: ${len(x.velocity)*.25|0} m)`);}
 });
 
 test('against craft the point defence\'s bolt makes up for the fivefold acceleration: a dodge is worth what it was',()=>{

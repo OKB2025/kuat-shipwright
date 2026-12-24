@@ -46,6 +46,9 @@ test('storing an unchanged result rewrites no ship file and leaves its manifest 
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
 test('the worker opens an example from its saved design only, without a source stamp or a rebuild',()=>{
- const src=fs.readFileSync(path.join(root,'js/engine.js'),'utf8'),body=src.slice(src.indexOf('async function loadExample('),src.indexOf('async function handleBuild('));
+ const src=fs.readFileSync(path.join(root,'js/engine.js'),'utf8'),from=src.indexOf('async function loadExample('),body=src.slice(from,src.indexOf('\n}\n',from)+2);
+ // 2026-12-22 #183 (user「作例は計算済み状態で入れ込んで」): the function itself. Between it and handleBuild stands now what the design file's worked-out part is judged by (madeBy: the calculation's version
+ // and the two model data files); a part made under other rules is left aside and the design opened by this function (tests/design-file-2026-12-22.cjs).
+ assert.ok(body.length>200);
  assert.match(body,/C\.deserialize\(/);for(const word of ['buildDesign','KS_SOURCE_SHA256','sourceSha256','coreSha256'])assert.equal(body.includes(word),false,word);
 });

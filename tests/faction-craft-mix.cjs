@@ -67,8 +67,12 @@ test('a craft that carries bombs, or heavy anti-ship ordnance for its faction, f
  const role=ex=>R.CRAFT[R.exampleCraftKeys[ex]].role,design=ex=>R.CRAFT[R.exampleCraftKeys[ex]].snapshot.craft.role;
  assert.equal(design('tie_sa'),'bomber','TIE/sa: bombs in its drop chute');assert.equal(design('hyena_bomber_remodel'),'bomber','Hyena: bombs in its launchers');
  for(const ex of ['tie_sa','hyena_bomber_remodel','btl_a4','btl_b'])assert.equal(role(ex),'bomber',ex);
- for(const ex of ['tie_ln_remodel','tie_in_remodel','x_wing_remodel','a_wing_remodel','vulture_droid_remodel','v_wing_remodel','arc_170'])assert.equal(role(ex),'fighter',ex);
+ // 2026-12-23 #188 (expectations changed; user「1は小さく」): none of these is a bomber. With the lighter craft four of them reach 4,000 G with one seat aboard, the
+ // rule for 迎撃機 (2026-12-10 #97 a), now judged on the design's own acceleration; on the estimate made before the engines' power was known all seven read 'fighter'.
+ for(const ex of ['x_wing_remodel','vulture_droid_remodel','arc_170'])assert.equal(role(ex),'fighter',ex);
+ for(const ex of ['tie_ln_remodel','tie_in_remodel','a_wing_remodel','v_wing_remodel'])assert.equal(role(ex),'interceptor',ex);
  // 2026-12-21 #170 (expectation changed): the B-wing was 'fighter'. The rule is the same (heavy anti-ship ordnance beside its faction's mean, against its air rating beside the mean); at 8-fold structure it is slower, its air rating fell more than the others', and it crosses over.
- assert.equal(design('a_sf_01_b_wing'),'fighter');assert.equal(role('a_sf_01_b_wing'),'bomber');
+ // 2026-12-23 #188 (expectation changed back): at its own weight again (37.9 t instead of 128.6) it is a 'fighter' as before #170.
+ assert.equal(design('a_sf_01_b_wing'),'fighter');assert.equal(role('a_sf_01_b_wing'),'fighter');
  assert.equal(role('u_wing'),'transport');
 });

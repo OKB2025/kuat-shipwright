@@ -25,10 +25,10 @@ test('stowed there is no speed limit, and no thrust reaches the speed of light',
  // far below c the relativistic step is the plain one
  const a=bare();a.cruising=true;a.velocity=[4e4,0,0];const m=C.integratePropulsionMotion(a,a.velocity,[40,0,0],.25);near(m.velocity[0],4e4+(40-C.wakeResistanceAccel(M,4e4))*.25,1e-7);
 });
-test('the rule: by order, or automatic — deployed when an enemy is detected, stowed otherwise; a craft never stows',()=>{
+test('the rule: by order, or automatic — deployed when an enemy is detected, stowed otherwise; a craft as a ship',()=>{
  const u=bare();assert.equal(C.shieldStowMode(u),'auto');assert.equal(C.shieldStowUpdate(u,false),true);assert.equal(C.shieldStowed(u),true);assert.equal(C.shieldStowUpdate(u,true),false);assert.equal(C.shieldStowed(u),false);assert.equal(Object.hasOwn(u,'stowed'),false,'deployed leaves no mark');
  u.order={stow:'stow'};assert.equal(C.shieldStowUpdate(u,true),true,'ordered stowed, an enemy or not');u.order={stow:'deploy'};assert.equal(C.shieldStowUpdate(u,false),false);u.order={stow:'nonsense'};assert.equal(C.shieldStowMode(u),'auto');
- const craft={p:{cls:{craft:true},propulsion:{massKg:1e4}},velocity:[0,0,0],order:{stow:'stow'}};assert.equal(C.craftUnit(craft),true);assert.equal(C.shieldStowUpdate(craft,false),false);assert.equal(C.shieldStowed(craft),false);
+ const craft={p:{cls:{craft:true},propulsion:{massKg:1e4}},velocity:[0,0,0],order:{stow:'stow'}};assert.equal(C.craftUnit(craft),true);assert.equal(C.shieldStowUpdate(craft,false),true);assert.equal(C.shieldStowed(craft),true);/* 2026-12-23 (expectation changed; since 2026-12-16 J12-c-0, user「設計上同じにする」, a craft stows as a ship): was never stowed */
  const dead={...bare(),dead:true,stowed:true};assert.equal(C.shieldStowUpdate(dead,false),false);assert.equal(dead.stowed,undefined);assert.deepEqual([...C.SHIELD_STOW.modes],['auto','stow','deploy']);
 });
 // A real design (an old saved one; the game has no example ships since 2026-12-05).
@@ -133,7 +133,7 @@ test('each fleet judges that it enters combat when its side detects an enemy; it
  const near=mk(1e5);assert.equal(near.g.combat,true);assert.equal(C.shieldStowed(near.u),false);assert.equal(near.w.events.filter(x=>x.readiness&&x.side===0).length,1);
  /* the signatures: nothing stowed and not in combat; the shield plant's rating deployed; the guns' feed when the fleet is in combat and fire is not held */
  const u=far.u,field=C.shieldFieldSignatureW({...u,stowed:undefined}),guns=C.gunChargeSignatureW(u);assert.equal(C.shieldFieldSignatureW(u),0,'stowed: no field shows');assert.ok(field>0&&guns>0);
- assert.equal(C.gunChargeSignatureW({...u,order:{...u.order,fire:false}}),0);assert.equal(C.shieldFieldSignatureW({...u,stowed:undefined,out:'x'}),0);assert.equal(C.shieldFieldSignatureW({...u,stowed:undefined,p:{...u.p,cls:{...u.p.cls,craft:true}}}),0,'a craft (by its class, as Core.craftUnit reads it) shows no field of this kind');
+ assert.equal(C.gunChargeSignatureW({...u,order:{...u.order,fire:false}}),0);assert.equal(C.shieldFieldSignatureW({...u,stowed:undefined,out:'x'}),0);assert.equal(C.shieldFieldSignatureW({...u,stowed:undefined,p:{...u.p,cls:{...u.p.cls,craft:true}}}),field,'a small vessel shows its field as a ship does')/* 2026-12-23 (expectation changed; since 2026-12-16 J12-c-0, user「設計上同じにする」): was 0 for a craft */;
  /* seen from the other side at 200 km (measured 2026-12-06: with the field and the guns the passive reach is about 470 km by estimate, a contact is held at 200 km and none at 400 km): a ship ordered to deploy shows (EM), a stowed one does not */
  /* stowed alone is not quiet: its fleet has judged combat (the enemy is detected), so its guns charge and show (3.45 against 4.20 measured); quiet is stowed with fire held */const quiet=mk(2e5,"stow",true),gunsOnly=mk(2e5,"stow"),loud=mk(2e5,"deploy");assert.ok(gunsOnly.em>quiet.em&&loud.em>gunsOnly.em,`deployed ${loud.em} > stowed with guns ${gunsOnly.em} > stowed, fire held ${quiet.em}`);assert.ok(loud.em>quiet.em*10&&loud.em>0,`deployed ${loud.em} vs stowed ${quiet.em}`);
 });
@@ -147,10 +147,10 @@ test('review 2026-12-06: power cut ends the stow; a combined group passes the or
   return {back,forward:Math.min(...us.map((x,k)=>{const d=C.sub(x.pos,p0[k]);return d[0]*dir[0]+d[2]*dir[2];})),stowed:us.every(C.shieldStowed)};};
  for(const off of [Math.PI/2,Math.PI]){const a=run(off,'auto'),d=run(off,'deploy');assert.equal(a.stowed,true);assert.ok(a.back>=d.back*1.5-500,`off ${off}: back ${a.back} vs ${d.back}`);assert.ok(a.forward>=d.forward-500,`off ${off}: way made ${a.forward} vs ${d.forward}`);}
 });
-test('the map card: the stow choice for ships, the order marked, none for craft alone; the click sends the order',()=>{
+test('the map card: the stow choice for every vessel, the order marked; the click sends the order',()=>{
  const vm=require('node:vm'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),i0=app.indexOf('const VOY_STOW='),i1=app.indexOf('function voyPowerAimHTML(list) {');assert.ok(i0>0&&i1>i0);
  const cx=vm.createContext({C:{craftUnit:u=>!!u.craft},voyCommon:(list,f)=>{const v=f(list[0]);return list.every(u=>f(u)===v)?v:null;}});vm.runInContext(app.slice(i0,i1),cx);const html=l=>vm.runInContext('voyStowHTML',cx)(l);
- const ship=o=>({order:o||{}});assert.equal(html([{craft:true,order:{}}]),'');
+ const ship=o=>({order:o||{}});assert.match(html([{craft:true,order:{}}]),/シールドの収納[\s\S]*停止力/);assert.equal(html([]),'')/* 2026-12-23 #133 (expectation changed; user「小型機扱いは無くす」): was no choice for a card of craft alone, which stow by the same rule */;
  const h=html([ship()]);assert.match(h,/シールドの収納/);assert.match(h,/data-vstow="auto" aria-pressed="true"/);assert.match(h,/data-vstow="stow" aria-pressed="false"/);assert.match(h,/今：展開中/);
  assert.match(html([{...ship({stow:'stow'}),stowed:true}]),/data-vstow="stow" aria-pressed="true"[\s\S]*今：収納中/);
  const mixed=html([ship({stow:'stow'}),ship({stow:'deploy'})]);assert.doesNotMatch(mixed,/aria-pressed="true"/);

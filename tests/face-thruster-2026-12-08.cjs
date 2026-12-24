@@ -17,11 +17,13 @@ const mk=()=>{const s=C.newShip({L:400,W:120,H:60},'Thrusters');s.parts=[{id:1,k
  C.placePart(s,'struct',[200,70,0],[60,40,20],{form:'box',allowOverlap:true});const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});return {s,topY:top.p[1]};};
 // laid into the top face as the editor lays it: the outer face flush with the skin, D deep into the block
 const lay=(s,x,y,z,L,W,D,opt={})=>C.placePart(s,'thruster',[x,y-D/2,z],[L,W,D],{surfaceNormal:[0,1,0],allowOverlap:true,...opt});
+// 2026-12-23 #183: W is what a cubic metre of thruster takes (5e17 W, unchanged), K the tonnes it turns (6,164.5; 1,000 before: see the first test).
+const W=C.THRUSTER.powerWPerM3,K=C.THRUSTER.supportTPerM3;
 const powered=S=>Math.min(1,S.power/Math.max(1,(S.draw.hotel||0)+(S.draw.ray||0)));
 
 test('the thruster is a see-through box of free length, width and depth, laid on a face; the attitude thruster part is retired',()=>{
  assert.equal(C.isShapeKind('thruster'),true);assert.deepEqual(plain(C.placementCapability('thruster').allowedModes),['surface'],'always laid on a face');assert.equal(C.PARTS.thruster.group,'support');assert.ok(!C.PARTS.thruster.catalogHidden);
- assert.equal(C.THRUSTER.version,3/* 2026-12-10 #103 (expectation changed): the built-in control of the ship's own mass (builtInShare) */);assert.equal(C.THRUSTER.builtInShare,1);assert.equal(C.THRUSTER.supportTPerM3,1000);assert.equal(C.THRUSTER.powerWPerM3,5e17);assert.equal(C.CRAFT_SYSTEMS.power.thruster,C.THRUSTER.powerWPerM3);assert.equal(C.THRUSTER.supportTPerM3,C.CRAFT_SYSTEMS.maneuverSupport,'the retired attitude thruster\'s figure');
+ assert.equal(C.THRUSTER.version,4/* 2026-12-10 #103 (expectation changed): the built-in control of the ship's own mass (builtInShare) */);assert.equal(C.THRUSTER.builtInShare,1);assert.equal(C.THRUSTER.powerWPerM3,5e17);assert.equal(C.CRAFT_SYSTEMS.power.thruster,C.THRUSTER.powerWPerM3);near(K,C.CRAFT_SYSTEMS.maneuverSupport/* the retired attitude thruster's 1,000 t */*C.THRUST_SCALE/6.1184)/* 2026-12-23 #183 (expectation changed; the omission of #170, which made the ships 3.3 to 7 times as heavy): the thrusters push 6.16 times as hard for the same watts, as the engines have since 2026-12-21 (THRUST_SCALE 6.1184 → 37.717) */;near(W/K,8.11e13,5e-3,'what the built-in control takes a tonne: 5e14 W before');
  assert.equal(C.PARTS.maneuver.retired,true);assert.equal(C.PARTS.maneuver.catalogHidden,true);assert.equal(C.CONSOLIDATED_PARTS.maneuver,'obsolete');
  const {s,topY}=mk(),t=lay(s,200,topY,0,30,20,3);assert.deepEqual(plain(t.s),[30,20,3]);assert.equal(t.form,'box');
  const odd=C.placePart(s,'thruster',[200,topY-3.5,0],[10,10,7],{surfaceNormal:[0,1,0],allowOverlap:true,taper:.4,wing:{solar:true},zoneFill:'storage'});assert.equal(odd.k,'thruster','not turned into a panel');assert.equal(odd.s[2],7,'the depth asked for is kept');assert.equal(odd.taper,0);assert.equal(odd.wing,undefined);assert.equal(odd.zoneFill,undefined);
@@ -50,7 +52,7 @@ test('the part open on the skin counts, area × depth; a thruster covered, burie
   const e4=lay(s3,210,y3,0,10,10,2);near(C.thrusterVolume(s3,e4).countedM3,100,1e-9,'half in the first\'s open half');
   // the first's covered half holds no space: a later one laid on top of the covering block reaches down into it and counts whole
   const f1=C.placePart(s3,'thruster',[195,y3+10-6,0],[10,10,12],{surfaceNormal:[0,1,0],allowOverlap:true});near(C.thrusterVolume(s3,f1).openM2,100);near(C.thrusterVolume(s3,f1).countedM3,1200,1e-9,'not cut by the first\'s covered columns');}
- {const A=C.computeStats(s);near(A.draw.attitude-A.mass*5e14/* 2026-12-10 #103: the built-in control's share */,(1200+1200+100)*5e17,1e-9,'power: the open part of each box × depth (space two share is drawn by both); the covered, buried and floating ones draw none');}
+ {const A=C.computeStats(s);near(A.draw.attitude-A.mass*W/K/* 2026-12-10 #103: the built-in control's share */,(1200+1200+100)*W,1e-9,'power: the open part of each box × depth (space two share is drawn by both); the covered, buried and floating ones draw none');}
 });
 test('laid into a structure it cuts nothing and clashes with nothing: the block and the parts it overlaps keep their figures',()=>{
  const {s,topY}=mk(),S0=C.computeStats(s);const blk=s.parts.find(p=>p.k==='struct');
@@ -59,27 +61,27 @@ test('laid into a structure it cuts nothing and clashes with nothing: the block 
  const S=C.computeStats(s);assert.equal(S.info[r.id]?.overlap,false,'the reactor is not flagged');assert.equal(S.thrusters.parts.find(q=>q.id===into.id).countedM3,0,'the one inside the hull gives nothing (not on the skin), and is not flagged either');assert.equal(S.info[into.id]?.overlap||false,false);
  near(C.partVolume(blk),60*40*20,1e-9,'the block is whole');near(S.power,S0.power,1e-12,'the reactor gives what it gave');
  assert.equal(S.armorMass,S0.armorMass,'a see-through box has no skin: no armour, and it hides none of the block\'s');
- /* 2026-12-21 #170 (expectation changed; user「大重量の燃料タンクを支えられるレベルには艦内構造や設備なども重くして」→「8 倍」): structure and equipment weigh C.STRUCTURE_MASS_FACTOR (8) times their tabled density */near(S.mass-S0.mass,(6000+216)*C.PARTS.thruster.dens*C.STRUCTURE_MASS_FACTOR/(1-C.REPULSORLIFT.massShare),1e-6,'the boxes weigh as structure (0.4 t/m³, with the repulsorlift carried for them), the block keeps its own mass');
+ /* 2026-12-21 #170 (expectation changed; user「大重量の燃料タンクを支えられるレベルには艦内構造や設備なども重くして」→「8 倍」): structure and equipment weigh C.STRUCTURE_MASS_FACTOR (8) times their tabled density */near(S.mass-S0.mass,(6000+216)*C.PARTS.thruster.dens/* 2026-12-23 #187 (expectation changed; user「推力を変更してるので小型機は外装を軽くして反応炉を小さくすれば軽量化されて…」「燃料タンクの密度により外装の重量が変わるように」): a box laid on the skin weighs as structure, its own density; the tank did not change *//(1-C.REPULSORLIFT.massShare),1e-6,'the boxes weigh as structure (0.4 t/m³, with the repulsorlift carried for them), the block keeps its own mass');
 });
 // 2026-12-10 #103 (expectation changed; user「基本的にデフォルトで重量分の制御は保持する。(旋回時に電力は必要) プラスアルファの旋回力を
 // 得るためにスラスタを追加する」): a ship without thrusters controls its own mass (support = mass, turnK 1, 5e14 W a tonne while
 // turning) and the thrusters add on top with no cap. Before, it had support 0, turnK 0.2 and a shortage warning pointing at thrusters.
-test('every ship controls its own mass; the counted volume adds 1,000 t a cubic metre on top; the power is 5e14 W a tonne of mass plus the volume × 5e17 W while turning',()=>{
- const {s,topY}=mk(),S0=C.computeStats(s);near(S0.craftSystems.maneuverSupport,S0.mass*powered(S0),1e-9,'the built-in control: the ship\'s own mass');near(S0.craftSystems.turnK,Math.max(.2,Math.sqrt(powered(S0))),1e-9);near(S0.draw.attitude,S0.mass*5e14,1e-9,'5e14 W a tonne while turning');
+test('every ship controls its own mass; the counted volume adds K tonnes a cubic metre on top; the power is W/K a tonne of mass plus the volume × W while turning (W, K: THRUSTER)',()=>{
+ const {s,topY}=mk(),S0=C.computeStats(s);near(S0.craftSystems.maneuverSupport,S0.mass*powered(S0),1e-9,'the built-in control: the ship\'s own mass');near(S0.craftSystems.turnK,Math.max(.2,Math.sqrt(powered(S0))),1e-9);near(S0.draw.attitude,S0.mass*W/K,1e-9,'the thrusters\' watts a tonne while turning');
  assert.equal(S0.warnings.some(x=>/姿勢制御の対応質量が不足/.test(x.text)),false,'no thruster is needed');
  lay(s,200,topY,0,30,20,2);const S=C.computeStats(s),c=S.craftSystems;near(S.thrusters.countedM3,1200);
- near(c.maneuverSupport,(S.mass+1200*1000)*powered(S),1e-9);near(c.maneuverRatio,c.maneuverSupport/S.mass,1e-9);near(c.turnK,Math.max(.2,Math.sqrt(c.maneuverRatio)),1e-9);
- near(S.draw.attitude,S.mass*5e14+1200*5e17,1e-9,'the mass\'s share plus the box volume times 5e17 W');
+ near(c.maneuverSupport,(S.mass+1200*K)*powered(S),1e-9);near(c.maneuverRatio,c.maneuverSupport/S.mass,1e-9);near(c.turnK,Math.max(.2,Math.sqrt(c.maneuverRatio)),1e-9);
+ near(S.draw.attitude,S.mass*W/K+1200*W,1e-9,'the mass\'s share plus the box volume times the watts a cubic metre');
  const small=C.newShip({L:40,W:12,H:6},'Small');small.parts=[{id:1,k:'gen',c:[20,3,0],d:2},{id:2,k:'fuel',c:[15,3,0],d:1}];small.fits=[];small.nextId=10;
  const B0=C.computeStats(small);const top=C.rayEnv(small,[20,500,0],[0,-1,0],{});C.placePart(small,'thruster',[20,top.p[1]-1,0],[10,4,2],{surfaceNormal:[0,1,0],allowOverlap:true});const B=C.computeStats(small);
- near(B.craftSystems.maneuverRatio,(B.mass+80*1000)*powered(B)/B.mass,1e-9,'80 m³ adds 80,000 t over its '+B.mass+' t (as far as its plant powers them: 80 m³ draw 4e19 W)');assert.ok(B.craftSystems.maneuverRatio>1);near(B.craftSystems.turnK,Math.sqrt(B.craftSystems.maneuverRatio),1e-12,'turnK is the square root of the ratio (physics review 2026-12-10)');
+ near(B.craftSystems.maneuverRatio,(B.mass+80*K)*powered(B)/B.mass,1e-9,'80 m³ adds 80 × K t over its '+B.mass+' t (as far as its plant powers them: 80 m³ draw 4e19 W)');assert.ok(B.craftSystems.maneuverRatio>1);near(B.craftSystems.turnK,Math.sqrt(B.craftSystems.maneuverRatio),1e-12,'turnK is the square root of the ratio (physics review 2026-12-10)');
  assert.ok(C.designTurnRate(B,40,1)>C.designTurnRate(B0,40,1),'the thrusters turn it faster than the built-in control alone');
  assert.equal(B.warnings.some(x=>/姿勢制御/.test(x.text)),false);
 });
-test('a saved 0.5 m panel keeps its size and is let down into the face with the guns on it: it counts area × 500 t, a buried one nothing',()=>{
+test('a saved 0.5 m panel keeps its size and is let down into the face with the guns on it: it counts area × 0.5 m, a buried one nothing',()=>{
  const {s,topY}=mk(),o=plain(C.serialize(s));o.parts.push({id:300,k:'thruster',c:[200,topY+.25,0],s:[30,20,.5],surfaceNormal:[0,1,0],form:'box',taper:0},{id:301,k:'thruster',c:[200,topY-5,0],s:[10,10,.5],surfaceNormal:[0,1,0],form:'box',taper:0});o.nextId=400;
  const b=C.deserialize(o),S=C.computeStats(b),row=id=>S.thrusters.parts.find(q=>q.id===id);assert.deepEqual(plain(b.parts.find(p=>p.id===300).s),[30,20,.5]);
- near(row(300).countedM3*1000,600*500,1e-9,'the support the open 600 m² panel gave');assert.equal(row(301).countedM3,0,'the buried one gives nothing (as before)');near(b.parts.find(p=>p.id===300).c[1],topY-.25,1e-9,'let down by its depth: the outer face on the skin (was: not moved on load; extra review 2026-12-10)');
+ near(row(300).countedM3,600*.5,1e-9,'the volume the open 600 m² panel gave');assert.equal(row(301).countedM3,0,'the buried one gives nothing (as before)');near(b.parts.find(p=>p.id===300).c[1],topY-.25,1e-9,'let down by its depth: the outer face on the skin (was: not moved on load; extra review 2026-12-10)');
  near(b.parts.find(p=>p.id===301).c[1],topY-5,1e-9,'the buried one stays');
  // a gun saved standing on the panel's top comes down with it and stands on the face (rays pass through thrusters now)
  const o2=plain(C.serialize(s));o2.parts.push({id:300,k:'thruster',c:[200,topY+.25,0],s:[30,20,.5],surfaceNormal:[0,1,0],form:'box',taper:0});o2.nextId=400;o2.fits=[{id:350,k:'pd',p:[205,topY+.5,3],n:[0,1,0]}];
@@ -93,7 +95,7 @@ test('a saved 0.5 m panel keeps its size and is let down into the face with the 
 test('a design in surface mode gives the same volumes, in the figures and after a reload',()=>{
  const {s,topY}=mk(),a=lay(s,200,topY,0,30,20,2),b=lay(s,100,45,0,10,10,3);assert.equal(C.enableSurfaceMode(s,true).ok,true);assert.ok(s.surfaces?.version);
  const S=C.computeStats(s),row=id=>S.thrusters.parts.find(q=>q.id===id),bOpen=C.thrusterVolume(s,b).countedM3;assert.ok(bOpen>0,'the deck one is open');near(row(a.id).countedM3,1200);near(row(b.id).countedM3,bOpen);
- near(S.craftSystems.maneuverSupport,(S.mass/* 2026-12-10 #103 the built-in control */+(1200+bOpen)*1000)*powered(S),1e-9);
+ near(S.craftSystems.maneuverSupport,(S.mass/* 2026-12-10 #103 the built-in control */+(1200+bOpen)*K)*powered(S),1e-9);
  const o=C.deserialize(plain(C.serialize(s))),S2=C.computeStats(o);near(S2.thrusters.countedM3,1200+bOpen);
 });
 test('a table-only craft estimate keeps the support its attitude thrusters gave',()=>{

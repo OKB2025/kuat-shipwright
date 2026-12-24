@@ -18,7 +18,7 @@ const hit=(craft,P,kind)=>run(`trial.craft=${craft};trial.P=${JSON.stringify(P)}
 test('the shell: the hull half-dimensions × k + m metres',()=>{
  // 2026-12-04 test code changed (user「古い判定、誤った判定を全て作り直して」): the shell's size is Core's (shieldShellSemi), so the trial and
  // the fleet battle judge the same field; the trial's own SHIELD_SHELL (and its default dimensions) is gone. The values are unchanged.
- const k=run('C.SHIELD_SHELL');assert.equal(k.k,1.2);assert.equal(k.m,20);assert.equal(k.craftM,0);
+ const k=run('C.SHIELD_SHELL');assert.equal(k.k,1.2);assert.equal(k.m,20);assert.equal(k.mPerLen,1/30);/* 2026-12-22 #133 (user「小型機扱いは無くす」): was craftM 0; one margin for every design, a thirtieth of the length up to 20 m */
  assert.equal(run('spaceInShell(ship,[600,0,0])'),true);assert.equal(run('spaceInShell(ship,[640,0,0])'),false);assert.equal(run('spaceInShell(ship,[0,150,0])'),false);
 });
 test('a turned ship: inside and outside follow the ship, not the world axes (physics review 2026-11-16)',()=>{
@@ -49,7 +49,10 @@ test('a bolt meets the shell where it first enters it; a shot starting inside th
  assert.equal(run('ellipsoidEntry([0,0,0],I,[620,140,260],[2000,0,0],[1000,0,0])'),null,'stops short');
 });
 test('a ship with no field up: a craft strikes it from anywhere, as before (regression review 2026-11-16)',()=>{
- run('globalThis.bare={...ship,shield:0}');const g=run(`trial.craft=true;trial.P=[3000,0,0];trial.battle.extra=new Map();spaceDamage(bare,1,'bolt',null,null);trial.battle.extra.get('t')`);assert.equal(g.direct,1);assert.equal(g.sf,0);
+ run('globalThis.bare={...ship,shield:0}');const g=run(`trial.craft=true;trial.P=[3000,0,0];trial.battle.extra=new Map();spaceDamage(bare,1,'bolt',null,null);trial.battle.extra.get('t')`);
+ /* expectation changed 2026-12-22 #133 (user「小型機扱いは無くす」): was direct 1, sf 0 for a craft and the field's form for a ship (above, s0). With no field up nothing is kept in either form, so the whole of it
+    reaches the hull either way; one form for every design. */
+ assert.equal(g.direct,0);assert.equal(g.sf,1);assert.equal(g.hull,1);
 });
 test('the field stops only a bolt whose line meets the hull: the hit area stays the hull (physics review 2026-11-16)',()=>{
  run(cut('function shellHitPoint(','// A bolt bursting on a shield'));
@@ -67,9 +70,9 @@ test('fleet and RTS: a craft attack from inside the field acts on the ship direc
 });
 // 2026-12-04 (user「シールドは指向性を持って張られるのでは？」「古い判定、誤った判定を全て作り直して」) the main field is a hemisphere
 // (docs/shield-redesign-spec-2026-11-29.md): on the shell it stands only where its strength towards the fire's source is above 0.
-test('a craft field hugs its hull: no standoff (craftM 0)',()=>{
- const s=run(`C.shieldShellSemi({len:12.5,height:2.4,width:11,cls:{craft:true}})`),h=run(`C.hullHalf({len:12.5,height:2.4,width:11})`);
- s.forEach((v,i)=>assert.ok(Math.abs(v-h[i]*1.2)<1e-9,String(s)));
+test('the standoff grows with the length: 0.42 m on a 12.5 m craft, 20 m from 600 m up',()=>{
+ const s=run(`C.shieldShellSemi({len:12.5,height:2.4,width:11})`),h=run(`C.hullHalf({len:12.5,height:2.4,width:11})`);
+ s.forEach((v,i)=>assert.ok(Math.abs(v-h[i]*1.2-12.5/30)<1e-9,String(s)));/* 2026-12-22 #133 (user「小型機扱いは無くす」): was no standoff at all for the craft class */
  const sh=JSON.parse(JSON.stringify(run(`C.shieldShellSemi({len:1000,height:200,width:400})`)));assert.deepEqual(sh.map(v=>+v.toFixed(6)),[620,140,260]);
 });
 test('the hemisphere: the field meets fire from the side it faces, not from behind; with no bearing yet it meets it as before',()=>{

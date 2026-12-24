@@ -146,7 +146,7 @@ test('design-screen trial: the editor\'s current profile and figures are not sen
   const cx=vm.createContext({console:{error(){},warn(){}}}),run=code=>vm.runInContext(code,cx);
   run(`const requests=[],messages=[];const trial={on:false,busy:false},ship={name:${c.rename?"'S2'":"'S'"},parts:[]},S={chargeInfo:{}},dragSnap=${c.drag?'{}':'null'},view={loadFleet(){}},fleet={mode:'design',assets:new Map()},C={serialize:x=>({...x}),setHullRadial(){}};
   const eng={gen:${c.gen},statsGen:${c.statsGen},profileGen:${c.profileGen},profile:${c.profile?"{name:'S',accel:0,maxSpeed:100,len:150}":'null'}};
-  const trialFigures=()=>({ok:true}),trialProfile=()=>null,fleetExampleData=()=>null,fleetHash=()=>'hash',loadShow=()=>{},loadHide=()=>{},hideBusyOverlay=()=>{},toast=m=>messages.push(m),esc=m=>m;
+  const trialVehicle=()=>false,/* 2026-12-22 #181 a ship's trial */trialFigures=()=>({ok:true}),trialProfile=()=>null,fleetExampleData=()=>null,fleetHash=()=>'hash',loadShow=()=>{},loadHide=()=>{},hideBusyOverlay=()=>{},toast=m=>messages.push(m),esc=m=>m;
   const YardEngineClient={request:(type,payload)=>{requests.push(payload);return Promise.resolve({profile:payload.profileKnown||payload.statsOnly?null:{accel:0,maxSpeed:100,len:150},stats:payload.statsKnown?null:{chargeInfo:{}},design:{},geometry:{}});}};`);
   run(section('async function trialStart(opts={})','function trialStop()'));run(section('function trialEditorKnown(){','function trialProfile(){'));await run('trialStart({})');await run('Promise.resolve()');
   const r=JSON.parse(JSON.stringify(run('requests')));

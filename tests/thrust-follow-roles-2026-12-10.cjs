@@ -7,10 +7,10 @@ const C=run('Core'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),core
 function fn(name,src=app){const m=new RegExp('function '+name+'\\s*\\(').exec(src);assert.ok(m,name);for(let i=src.indexOf('}',m.index);i>=0;i=src.indexOf('}',i+1)){const s=src.slice(m.index,i+1);try{new vm.Script(s);return s;}catch{}}assert.fail(name);}
 // classify and craftCrew live inside Core's closure: taken from core.js as written (CLASSES with classify; craftCrew with its helpers stubbed — they set the ground status and the class name and read the loads, not the role of these unloaded craft).
 const classesDecl=/const CLASSES = \[[\s\S]*?\]\];/.exec(core);assert.ok(classesDecl,'CLASSES');
-const classify=vm.runInContext('(function(){'+classesDecl[0]+fn('classify',core)+';return classify;})()',cx),craftCrew=vm.runInContext('(function(){const groundStatus=()=>null,shipClassFor=()=>({name:"x"}),craftLoadout=()=>null/* 2026-12-20 #163: craftCrew reads the bombs a design loads (craftLoadout); these test craft load none */;'+fn('craftCrew',core)+';return craftCrew;})()',cx);
+const classify=vm.runInContext('(function(){'+classesDecl[0]+fn('classify',core)+';return classify;})()',cx),craftCrew=vm.runInContext('(function(){const groundStatus=()=>null,shipClassFor=()=>({name:"x"}),craftLoadout=()=>null/* 2026-12-20 #163: craftCrew reads the bombs a design loads (craftLoadout); these test craft load none */;'+fn('craftRole',core)/* 2026-12-23 #188: the role is a function of its own, judged again once the final acceleration stands (computeStats) */+fn('craftCrew',core)+';return craftCrew;})()',cx);
 const shipRole=G=>classify({alphaTot:100,ionTot:0,hullVolume:1,Vacc:0,accelG:G,armorAvg:.5}).role;
 test('a ship is 高速 from 3,000 G of today (1,500 G before the doubling), and 砲戦 below it',()=>{
- assert.equal(C.THRUST_SCALE,37.717196)/* 2026-12-21 #170 (expectation changed; user「インペリアル級の加速度は2300Gでは？」「機関の推力の式を全艦共通で」): was 6.1184 *//* 2026-12-10 #102 (expectation changed): was 2; the thresholds stay in today's G (3,000 G 高速, 4,000 G 迎撃機), which is what this file tests */;
+ assert.equal(C.THRUST_SCALE,37.53839)/* 2026-12-23 #188 (expectation changed; user「インペリアル級の加速度は2300Gでは？」「1は小さく」): was 37.717196. The same ship at the same 2,300 G: its converter rooms and the craft it carries have become lighter *//* 2026-12-21 #170 (expectation changed; user「インペリアル級の加速度は2300Gでは？」「機関の推力の式を全艦共通で」): was 6.1184 *//* 2026-12-10 #102 (expectation changed): was 2; the thresholds stay in today's G (3,000 G 高速, 4,000 G 迎撃機), which is what this file tests */;
  assert.equal(shipRole(2999),'砲戦');assert.equal(shipRole(3000),'高速');
  assert.equal(shipRole(1500*C.THRUST_SCALE),'高速','a ship of 1,500 G before the doubling is 高速 now');
 });
@@ -18,13 +18,14 @@ test('a single-seat craft is 迎撃機 from 4,000 G of today (2,000 G before the
  const role=(G,seats=1)=>{const ship={parts:[],fits:[{k:'claser'}],hull:{L:8},shipClass:'starfighter'},S={seats,crew:seats,alphaTot:.1,ionTot:0,accelG:G,warnings:[],info:{}};craftCrew(ship,S);return S.cls.role;};
  assert.equal(role(3999),'戦闘機');assert.equal(role(4000),'迎撃機');assert.equal(role(2000*C.THRUST_SCALE),'迎撃機');assert.equal(role(8000,2),'重戦闘機','two seats stay 重戦闘機');
 });
-test('the trial craft turns by designTurnRate\'s G formula at today\'s G (no /THRUST_SCALE)',()=>{
- const trialRateBase=vm.runInContext('(function(C){'+fn('trialRateBase')+';return trialRateBase;})',cx)(C);
- for(const [G,len] of [[3402*2,6.3],[1386*2,16],[627*2,20]]){
-  const p={accel:G*9.80665*C.FLEET_RULES.accelScale,len,turnRate:.1},q=trialRateBase(p,true).pitch;
-  const direct=C.clamp(.11*Math.sqrt(Math.max(1,G)/3000)*Math.sqrt(1600/Math.max(4,len)),.35,2.2);
-  assert.ok(Math.abs(q-direct)<1e-12,`${G} G, ${len} m: ${q} != ${direct}`);
- }
+test('at the controls every design turns by one law of its turn rate and length, continuous over every size',()=>{
+ /* test replaced 2026-12-22 #133 (user「小型機扱いは無くす」): it checked the small craft's own G formula (.11·√(G/3000)·√(1600/length), .35 to 2.2 rad/s), gone with the class.
+    The turn rate itself still follows the thrust and the mass (Core.designTurnRate); the length only makes a short vessel answer quicker. */
+ const i=app.indexOf('const TRIAL_HANDLING='),src=app.slice(i,app.indexOf('function trialMaxRates('));const rate=vm.runInContext('(function(C){'+src+';return trialRateBase;})',cx)(C);
+ for(const len of [600,1600,19000]){const r=rate({len,turnRate:.03});assert.ok(Math.abs(r.pitch-.03*.75)<1e-12&&Math.abs(r.yaw-.03)<1e-12&&Math.abs(r.roll-.03*2.2)<1e-12,'600 m and longer: the turn rate itself, '+len);}
+ const x=rate({len:13.4,turnRate:.2252});assert.ok(Math.abs(x.pitch-.2252*.75*Math.sqrt(600/13.4))<1e-12);
+ let last=null;for(let len=5;len<700;len*=1.01){const r=rate({len,turnRate:.05});if(last)assert.ok(r.pitch<=last&&last/r.pitch<1.006,'no step at '+len);last=r.pitch;}
+ assert.equal(rate.length,1,'no class is given to it');
 });
 test('a craft\'s air rating follows (G/3,700)^0.8: twice the G gives 2^0.8 of it below the 1.8 cap, and the record carries today\'s G',()=>{
  /* regression review 2026-12-10: the air rating checked by number through craftCombat. There are no stock craft to build (the examples

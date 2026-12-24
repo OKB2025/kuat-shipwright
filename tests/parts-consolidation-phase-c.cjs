@@ -96,7 +96,7 @@ test('after the hull is made smaller the zones still add up to the interior',()=
 // of it, in a tapering half as in a box-shaped one. Before the fix 40 % of the replaced material stayed (ratio 0.45–0.48).
 test('a zone changes the mass by the difference between its density and the hull material, wherever it lies',()=>{
  for(const kind of ['storage','hangar']/* 2026-12-06 no heat zone */)for(const side of [0,1]){const at=[side?75:200,40,0],base=C.computeStats(mkAt(at)).mass,s=mkAt(at),r=C.zoneSplit(s,1,0,150);C.zoneSetKind(s,r.ids[side],kind);const S=C.computeStats(s),V=S.zones.total[kind],dens=C.PARTS[C.ZONE_KINDS[kind].part].dens;
-  const ratio=(S.mass-base)/((dens-.2)*C.STRUCTURE_MASS_FACTOR/* 2026-12-21 #170 (expectation changed; user「大重量の燃料タンクを支えられるレベルには艦内構造や設備なども重くして」→「8 倍」): structure and equipment weigh C.STRUCTURE_MASS_FACTOR (8) times their tabled density */*V);assert.ok(ratio>.999&&ratio<1.004,`${kind} ${side}: ${ratio}`);}
+  const ratio=(S.mass-base)/((dens*C.STRUCTURE_MASS_FACTOR-.2/* 2026-12-23 #187 (expectation changed; user「推力を変更してるので小型機は外装を軽くして反応炉を小さくすれば軽量化されて…」「燃料タンクの密度により外装の重量が変わるように」): the hull material weighs its own density, the zone's equipment 8 times */)/* 2026-12-21 #170 (expectation changed; user「大重量の燃料タンクを支えられるレベルには艦内構造や設備なども重くして」→「8 倍」): structure and equipment weigh C.STRUCTURE_MASS_FACTOR (8) times their tabled density */*V);assert.ok(ratio>.999&&ratio<1.004,`${kind} ${side}: ${ratio}`);}
 });
 // A living-quarters part stayed living space in a storage zone: its volume was not counted as storage too.
 // 2026-12-07 expectation changed (user「定数は操作要員、乗員数は乗員区画＋座席でそれ以外の場所で乗員はカウントしない」, then「乗員区画は貯蔵区画らと同様、

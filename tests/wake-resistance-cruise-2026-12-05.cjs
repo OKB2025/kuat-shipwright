@@ -90,11 +90,11 @@ test('a weak plant cruises below the speed its thrust settles at, with no cruise
 // Regression review 2026-12-06: the figures carry no craft mark, so the rule (ships only) is Core's, by the design itself.
 // A design without engines has no figure either. (A craft with engines of its own was not built for this test; the craft
 // here has none, so it shows the result, not which of the two rules gave it.)
-test('a craft and a ship without engines get no cruise figure and no cruise or full-power warning',()=>{
+test('a design without engines gets no cruise figure and no cruise or full-power warning',()=>{
  const craft=C.newShip({L:12,W:6,H:4},'craft','starfighter');assert.equal(C.isCraft(craft),true);const a=C.computeStats(craft);assert.equal(a.wakeCruise,null);assert.ok(!a.warnings.some(x=>/^cruise-|^full-power-fuel$/.test(x.code||'')));
  /* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const ship=require('./helpers/user-dreadnought.cjs').ship(C);ship.parts=ship.parts.filter(p=>p.k!=='engine'&&p.k!=='engineCore');
  const b=C.computeStats(ship);assert.equal(b.wakeCruise,null);assert.ok(!b.warnings.some(x=>/^cruise-/.test(x.code||'')));assert.equal(b.wakeCruiseError,undefined);
- assert.match(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),/if\(!isCraft\(ship\)\)result\.cruise=designCruise\(p,p\.fuel\)/,'the cruise figure is skipped for a craft');
+ assert.match(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),/;result\.cruise=designCruise\(p,p\.fuel\)/,'2026-12-22 #133 (user「小型機扱いは無くす」): expectation changed, was skipped for a craft; every design has it');
 });
 // Physics review 2026-12-06: the ends of the formulas, before the motion uses them (stage 2).
 test('the ends: no stop is reached by coasting, the wake has a limit, a broken number moves nothing',()=>{

@@ -60,8 +60,8 @@ test('room and fitting controls keep their intended working range after the hull
 
 test('hull dimensions can shrink below their class and grow beyond the initial plan without changing it',()=>{
  const {run}=setup();run("ship.shipClass='destroyer'");const originalPlan=plain(run('C.designEnvelope(ship)'));
- let html=run('hullDimsHTML()');assert.equal(+input(html,'L').min,60);assert.match(html,/船体長/);assert.match(html,/船体幅/);assert.match(html,/船体高/);
- run('editHullDims(160,80,30)');assert.equal(run('ship.hull.L'),160);html=run('hullDimsHTML()');assert.equal(+input(html,'L').min,60);
+ let html=run('hullDimsHTML()');assert.equal(+input(html,'L').min,1.5);/* expectation changed 2026-12-22 #133 (user「小型機扱いは無くす」): was 60 for a ship, 1.5 for a craft */assert.match(html,/船体長/);assert.match(html,/船体幅/);assert.match(html,/船体高/);
+ run('editHullDims(160,80,30)');assert.equal(run('ship.hull.L'),160);html=run('hullDimsHTML()');assert.equal(+input(html,'L').min,1.5);
  assert.equal(html.match(/data-design-envelope[\s\S]*?<dd>([^<]+)<\/dd>/)?.[1],'1600 m × 800 m × 300 m');
  assert.equal(html.match(/data-actual-dimensions[\s\S]*?<dd>([^<]+)<\/dd>/)?.[1],run('C.shipDimensions(ship).map(fLen).join(" × ")'));
  assert.notDeepEqual(plain(run('C.shipDimensions(ship)')),plain(run('[ship.hull.L,ship.hull.W,ship.hull.H]')),'an outlying structure contributes to the displayed assembled size');

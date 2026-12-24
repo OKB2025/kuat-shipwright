@@ -34,7 +34,7 @@ function setup(){
 }
 
 test('all nine photo families appear once in order, with twenty-nine physical barrels and no retired catalog entries',()=>{
- const run=setup();assert.deepEqual(plain(run('weaponKeys().slice(0,9)')),family);assert.equal(new Set(plain(run('weaponKeys()'))).size,run('weaponKeys().length'));assert.equal(family.reduce((n,k)=>n+C.FITS[k].barrels,0),29);
+ const run=setup();assert.deepEqual(plain(run('weaponKeys().filter(k=>!CRAFT_WEAPONS.includes(k)).slice(0,9)')),family);/* expectation changed 2026-12-22 #133 (user「小型機扱いは無くす」): was the first nine of a ship's own list; every design now lists the small guns first */assert.equal(new Set(plain(run('weaponKeys()'))).size,run('weaponKeys().length'));assert.equal(family.reduce((n,k)=>n+C.FITS[k].barrels,0),29);
  for(const k of [...family,'quad500','pd','cmsl'])assert.equal(run(`weaponKeys().includes(${JSON.stringify(k)})`),true,k);
  for(const k of ['refSide','xx9','nk7']){assert.equal(run(`weaponKeys().includes(${JSON.stringify(k)})`),false,k);assert.equal(run(`paletteItems().some(i=>i.type==='fit'&&i.key===${JSON.stringify(k)})`),false,k);}
 });

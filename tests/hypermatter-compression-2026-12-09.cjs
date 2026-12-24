@@ -52,9 +52,11 @@ test('the holding heat reaches the heat calculation: converters that were enough
     heat takes the turning case. The compressed tank weighs 1.36e6 t more, so its attitude draw rises by 6.8e20 W beside the 9.1e19 W holding heat: the
     rise is now bounded by the holding heat plus that attitude rise, and the converters are 7 m (enough before, 9.0e20 W) and 9 m (1.9e21 W) — were 5 and 6 m */
  /* 2026-12-21 #170 (fixture changed; user「8 倍」): the hull weighs eight times as much, so its built-in attitude control (5e14 W a tonne) alone asked more than the old reactor gave: the reactor is 24 m (was 16), the converters 10.6 m (enough before) and 14 m (was 7 and 9) */
- const A=C.computeStats(ship(1,10.6,24)),B=C.computeStats(ship(30,10.6,24)),D=C.computeStats(ship(30,14,24));
+ /* 2026-12-23 #183, #187 (fixture changed; user「燃料タンクの密度により外装の重量が変わるように」): turning draws a sixth of what it did (THRUSTER.supportTPerM3 follows the engines' thrust scale) and the hull's weight
+    follows the tank, so the reactor is 16 m again and the converters 5.5 m (enough before: 4.4e20 W for 3.4e20) and 7 m (9.0e20 W for 6.1e20) — were 24, 10.6 and 14 m */
+ const A=C.computeStats(ship(1,5.5)),B=C.computeStats(ship(30,5.5)),D=C.computeStats(ship(30,7));
  assert.equal(heatWarn(A),'','uncompressed: the converters carry the ship\'s heat');
- const W=C.tankHoldPower(ship(30,10.6,24).parts[1]),dA=B.draw.attitude-A.draw.attitude;rel(B.draw.tankHold,W,1e-9,'the holding power');assert.ok(B.draw.tankHold<B.heat.presets.reactor.supplyW,'the reactor can feed it');assert.ok(dA>0,'the heavier ship turns with more power');
+ const W=C.tankHoldPower(ship(30,5.5).parts[1]),dA=B.draw.attitude-A.draw.attitude;rel(B.draw.tankHold,W,1e-9,'the holding power');assert.ok(B.draw.tankHold<B.heat.presets.reactor.supplyW,'the reactor can feed it');assert.ok(dA>0,'the heavier ship turns with more power');
  const a=A.heat.presets.reactor,b=B.heat.presets.reactor;assert.ok(b.gen-a.gen>=(W+dA)*(1-1e-6),`the heat to carry away rose by the holding heat (and the attitude rise) at least: ${b.gen-a.gen} vs ${W}+${dA}`);assert.ok(b.gen-a.gen<=(W+dA)*(1+C.HEAT.waste.reactor+KP)*1.1,`and by no more than it with what making it wastes (physics review 2026-12-09: not counted twice): ${b.gen-a.gen} vs ${W}+${dA}`);assert.ok(a.gen<a.cap&&b.gen>b.cap&&a.cap===b.cap,'the same converters: enough before, short with the holding heat');
  assert.match(heatWarn(B),/不足/,'the existing shortage warning');assert.equal(heatWarn(D),'','more converters: cleared');
 });

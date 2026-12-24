@@ -46,6 +46,6 @@ test('missiles and bombs strike the hull, craft lasers meet the field unless fir
  /* 2026-11-26: the call is now made through the ion rule (ION_RULE): aimed rounds first, the rest after; still without the field. Was /if\(o\.ionDirect>0\)ionOverloadJ\(u,o\.ionDirect\*TT/ */assert.match(src,/if\(o\.ionDirect>0&&!u\.dead\)\{const rest=o\.ionRounds\?\.length\?combatIonRounds\(ctx,u,o,o\.ionDirect\*TT\):o\.ionDirect\*TT;if\(rest>0\)ionOverloadJ\(u,rest,\{kind:'ion-ordnance'\},ctx\);\}/);
  // 2026-12-04 pattern changed (user「古い判定、誤った判定を全て作り直して」, physics review): a flown ship's own guns inside the target's field strike the ship as
  // a craft's do (inField). Was /if\(kind==='bolt'&&trial\.craft\)kind='direct';/
- assert.match(app,/if\(kind==='bolt'&&\(trial\.craft\|\|inField\)\)kind='direct';/);assert.match(app,/m\.ion\?'iontorp':'missile'/);
+ /* pattern changed 2026-12-22 #133 (user「小型機扱いは無くす」): was (trial.craft||inField); where the shooter stands decides, not its class */assert.match(app,/if\(kind==='bolt'&&inField\)kind='direct';/);assert.match(app,/m\.ion\?'iontorp':'missile'/);
  const inc=C.combatIncoming();assert.equal(inc.ionDirect,0);
 });

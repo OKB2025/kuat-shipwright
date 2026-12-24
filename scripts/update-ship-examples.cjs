@@ -13,7 +13,7 @@ const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 const stable=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
 function sourceHashes(root){return Object.fromEntries(SOURCE_FILES.map(file=>[file,sha(fs.readFileSync(path.join(root,file)))]));}
 function loadRuntime(root,{engine=false}={}){
- const context=vm.createContext({console,performance,...(engine?{setTimeout,clearTimeout,structuredClone,URL}:{})});
+ const context=vm.createContext({console,performance,...(engine?{setTimeout,clearTimeout,structuredClone,URL,Blob,Response,TextEncoder,TextDecoder,CompressionStream,DecompressionStream,crypto:globalThis.crypto}:{})});
  for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js'/* 2026-12-02 the user's designs the builds read: a file of the tools, not of the game */,'data/fleet.js','js/core.js',...(engine?['js/gfx.js','js/engine.js']:[])])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
  return vm.runInContext(engine?'({C:Core,R:Rts,data:YardFleetData,E:YardEngine})':'({C:Core,R:Rts,data:YardFleetData})',context);
 }
@@ -79,7 +79,7 @@ function generateMeasuredEntry(C,R,key,ship,previous,sources,options={}){
  if(!(info.mass>0)||!Number.isFinite(info.mass)||!Number.isFinite(info.cost))throw new Error('Invalid generated engineering figures: '+key);
  const entry=plain({...previous,key,name:ship.name||previous.name/* 2026-12-20 (user「英語名を標準にして」) the example is its design: the row takes the design's own name, not the one an earlier row kept */,cls:stats.cls?.name||previous.cls,p:compactCatalogProfile(profile),info,
   ...(ship.paint?{paint:ship.paint}:{}),...(complement?{air:complement.air||[],ground:complement.ground||[]}:Array.isArray(previous.air)?{air:previous.air.filter(r=>!C.RETIRED_CRAFT_TYPES?.has(r?.type))}:{}),/* a kept complement loses craft types taken out of the catalogue (Eta-2, user decision 2026-11-16) */
-  model:{profileVersion:C.FLEET_PROFILE_VERSION,costVersion:C.COST_MODEL.version,costSignature:C.costModelSignature(),exampleProfileVersion:C.EXAMPLE_PROFILE_VERSION,/* 2026-11-23 the whole calculation-model key: the engine uses the row as the ship's profile only under this key */modelKey:C.profileModelKey(),surface:!!profile.surface,blueprintSha256:sha(stable(blueprint)),sourceSha256:sources}});
+  model:{profileVersion:C.FLEET_PROFILE_VERSION,costVersion:C.COST_MODEL.version,costSignature:C.costModelSignature(),exampleProfileVersion:C.EXAMPLE_PROFILE_VERSION,/* 2026-11-23 the whole calculation-model key: the engine uses the row as the ship's profile only under this key */modelKey:C.profileModelKey(),/* 2026-12-22 #183 the part kinds there were: one added later leaves the row good (Core.modelKindTables) */kinds:C.modelKinds(),surface:!!profile.surface,blueprintSha256:sha(stable(blueprint)),sourceSha256:sources}});
  if(options.onBuilt)options.onBuilt({key,ship,stats,profile,entry,blueprint});
  return entry;
 }

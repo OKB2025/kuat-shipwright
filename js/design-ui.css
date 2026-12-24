@@ -305,6 +305,7 @@ body.designer-ui .design-metrics>.design-power{grid-template-columns:none}
 #trialHud .th-left>.th-card{pointer-events:auto}
 #trialHud .th-left .th-pad{position:static;display:grid;grid-template-columns:auto 8px auto auto;grid-template-rows:minmax(0,1fr) auto;gap:6px 8px;padding:8px 10px;align-items:stretch}
 #trialHud .th-left .th-pad .th-dmid{grid-column:1/-1;grid-row:2;grid-area:auto;font:600 12px/1.2 var(--font-display);color:var(--hud-on);text-align:center;white-space:nowrap}
+#trialHud .th-left .th-pad.still{grid-template-columns:auto auto}
 #trialHud .th-left .th-load{grid-row:1}
 #trialHud .th-heatg .th-load-bar i{background:#e8a25c}#trialHud .th-heatg[data-level="wait"] .th-load-bar i{background:#f0c060}#trialHud .th-heatg[data-level="ng"] .th-load-bar i{background:#ff7a5c}
 #trialHud .th-heatg .th-load-full{display:none}

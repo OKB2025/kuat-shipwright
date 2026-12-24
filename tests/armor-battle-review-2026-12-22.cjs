@@ -22,10 +22,13 @@ test('from the design to the battle: partition, vital box and reactor plating ea
  const profile=s=>C.fleetProfile(C.computeStats(s),s.name,s),E=1,q=C.armorNeed(E)/RHO/4*1.002;
  const p=profile(design({hull:q,cut:q,cit:q,wall:q}));assert.equal(p.surface.patches.length>0,true);assert.equal(p.partitions.planes.length,1);near(p.partitions.planes[0].t,q);near(p.partitions.planes[0].dens,RHO);
  near(p.citadel.t,q);near(p.citadel.dens,RHO);const m=p.modules.find(x=>x.k==='reactor');near(m.wall.t,q);near(m.wall.dens,RHO);
- const reactor=(p,e)=>{const u=C.fleetUnit('t','t',p,0);u.pos=[0,0,0];u.yaw=0;const from=[1e4,0,0],o=C.combatIncoming(),i=u.p.modules.findIndex(x=>x.k==='reactor'),face=u.p.surface.patches.find(x=>x.exposed&&x.normal[0]>.99&&x.face==='fore');
+ const reactor=(p,e)=>{const u=C.fleetUnit('t','t',p,0);u.pos=[0,0,0];u.yaw=0;u.sec.forEach(x=>{x.s=x.max=1e9;})/* the sections cannot break here: see below */;const from=[1e4,0,0],o=C.combatIncoming(),i=u.p.modules.findIndex(x=>x.k==='reactor'),face=u.p.surface.patches.find(x=>x.exposed&&x.normal[0]>.99&&x.face==='fore');
   o.direct=e;o.shotE=e;o.shotN=1;o.by.x=e;o.from=from;o.hits=[{point:[face.center[0],0,0],dir:[-1,0,0],direct:e}];C.combatResolve(ctx(),u,o,.25,C.fleetSystems(u));return {hp:u.mods[i],last:u.surfaceLastHit};};
- const shot=2.5,held=reactor(p,shot);assert.ok(held.last.remaining>0,'the outer quarter alone lets it by');assert.equal(held.hp,1,'the four, with the structure on the way, hold the 2.5 TT shot');
- for(const without of ['cut','cit','wall']){const o={hull:q,cut:q,cit:q,wall:q};delete o[without];assert.ok(reactor(profile(design(o)),shot).hp<1,'without the '+without+' the reactor is hit');}
+ // 2026-12-23 (expectation changed; user「cで」: inside the hull a shot opens the hole it opened before 2026-12-21, the thousandth is for plating): was a 2.5 TT shot held by the
+ // four and the frames on the way. The frames give way to the wide hole, and this bare box's section (1.5e-4 TT) breaks with the reactor in it whatever the platings hold, so
+ // the test keeps the sections whole and measures the platings by themselves: the four, a quarter of 1 TT each, hold their 1 TT (1.013 measured), three of them 0.43.
+ const held=reactor(p,E);assert.ok(held.last.remaining>0,'the outer quarter alone lets it by');assert.equal(held.hp,1,'the four hold the 1 TT they are rated for');assert.ok(reactor(p,E*1.05).hp<1,'and not much more');
+ for(const without of ['cut','cit','wall']){const o={hull:q,cut:q,cit:q,wall:q};delete o[without];const three=profile(design(o));assert.ok(reactor(three,E).hp<1,'without the '+without+' the reactor is hit');assert.equal(reactor(three,E*.4).hp,1,'the other three hold .4 TT');assert.ok(reactor(three,E*.45).hp<1,'and not .45');}
 });
 test('a face\'s own density and the slant of the shot count where it strikes',()=>{
  const s=design({hull:1,face:['fore',.45,1000]}),p=C.fleetProfile(C.computeStats(s),s.name,s),u=C.fleetUnit('t','t',p,0),face=u.p.surface.patches.find(x=>x.exposed&&x.face==='fore');near(face.armor.dens,1000);near(face.armor.thickness,.45);

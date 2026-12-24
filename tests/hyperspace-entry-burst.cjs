@@ -2,12 +2,15 @@ const path=require('node:path'),assert=require('node:assert/strict'),{test}=requ
 const {loadRuntime}=require('../scripts/update-ship-examples.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}=loadRuntime(root),P=1e18;
 const plain=x=>JSON.parse(JSON.stringify(x)),near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1,Math.abs(a),Math.abs(b))*1e-10,`${a} != ${b}`),nearV=(a,b)=>a.forEach((x,i)=>near(x,b[i])),
- rel=(a,b,tol=1e-9)=>assert.ok(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tol*Math.max(Math.abs(a),Math.abs(b)),`${a} != ${b} (relative ${tol})`),len=v=>Math.hypot(...v),deg=Math.PI/180,MASS=1e6;
+ rel=(a,b,tol=1e-9)=>assert.ok(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tol*Math.max(Math.abs(a),Math.abs(b)),`${a} != ${b} (relative ${tol})`),len=v=>Math.hypot(...v),deg=Math.PI/180;
+// 2026-12-23 #189 (expectations changed; user「ハイパードライブは重さではなく表面積で」): the charge goes by the outer surface, jPerM4 × area², and the burst draws
+// it in the measure of the kinetic energy gained: (γ(v)-1)/(γ(0.5c)-1) of the full charge from rest to v. It was the kinetic energy of the mass itself.
+const AREA=8000,FULL=C.HYPER_CHARGE.jPerM4*AREA*AREA,share=v=>C.hyperKineticJ(1,v)/C.hyperKineticJ(1,C.HYPERSPACE_BURST_SPEED_MPS),paidJ=(v1,v0=0)=>FULL*(share(v1)-share(v0));
 function paidUnit(hyper=true){
  const modules=[{k:'reactor',part:1,port:'p1',domain:'main',size:1,share:1},{k:'engine',part:2,port:'p2',domain:'main',size:1,share:1,powerConnected:true},...(hyper?[{k:'hyper',part:3,port:'p3',domain:'main',size:1,share:1,powerConnected:true}]:[])],massKg=1e6,e={id:2,machineryId:2,moduleIndex:1,powerNode:'p2',heatNode:'p2',domain:'main',ratedInputW:P,ratedThrustN:P/2e9,wattsPerNewton:2e9,effectiveMachineryVolumeM3:2*Math.PI,machineryLengthM:2,machineryRadiusM:1,machineryShape:'cylinder',driveProfileId:'standard',machineryGradeId:'standard',direction:[1,0,0],valid:true,available:true,connected:true,outletAvailable:true,pathCapacityW:P};
- const p={profileVersion:C.FLEET_PROFILE_VERSION,name:'Entry transition fixture',hp:1e12,len:100,width:40,height:20,mass:1000,D:0,reserve:0,wCap:0,crewNeed:1,crewMax:1,crewCapacity:1,turnRate:1,gunArcs:Array(6).fill(0),ionArcs:Array(6).fill(0),aaArcs:Array(6).fill(0),modules,grid:{P,Pgen:P,fixed:0,cooling:0,De:P,Ds:0,Dw:0,domains:[{id:'main',P,sources:[{moduleIndex:0,P}],modules:modules.map((_,i)=>i)}],powerPaths:['p2','p3'].map(to=>({from:'p1',to,cap:P,ok:true}))},propulsion:{version:C.PROPULSION_MODEL_VERSION,massKg,ratedThrustN:e.ratedThrustN,ratedAccelMps2:e.ratedThrustN/massKg,accelerationLimitMps2:e.ratedThrustN/massKg,engines:[e]},fuel:{version:1,capacityKnown:true,capacityJ:1e32,specificEnergyJPerKg:C.fuelSpecificEnergyJPerKg()}};
+ const p={profileVersion:C.FLEET_PROFILE_VERSION,name:'Entry transition fixture',hp:1e12,len:100,width:40,height:20,outerArea:AREA,mass:1000,D:0,reserve:0,wCap:0,crewNeed:1,crewMax:1,crewCapacity:1,turnRate:1,gunArcs:Array(6).fill(0),ionArcs:Array(6).fill(0),aaArcs:Array(6).fill(0),modules,grid:{P,Pgen:P,fixed:0,cooling:0,De:P,Ds:0,Dw:0,domains:[{id:'main',P,sources:[{moduleIndex:0,P}],modules:modules.map((_,i)=>i)}],powerPaths:['p2','p3'].map(to=>({from:'p1',to,cap:P,ok:true}))},propulsion:{version:C.PROPULSION_MODEL_VERSION,massKg,ratedThrustN:e.ratedThrustN,ratedAccelMps2:e.ratedThrustN/massKg,accelerationLimitMps2:e.ratedThrustN/massKg,engines:[e]},fuel:{version:1,capacityKnown:true,capacityJ:1e32,specificEnergyJPerKg:C.fuelSpecificEnergyJPerKg()}};
  const u=C.fleetUnit('entry-transition','entry-transition',p);C.allocateShipPower(u,C.fleetSystems(u),{throttle:1},.05,'balanced');
- // v27 the burst pays its kinetic energy from the hyperdrive store, so the fixture starts charged to need.
+ // v27 the burst pays from the hyperdrive store, so the fixture starts charged to need.
  u.hyperE=C.hyperChargeNeedJ(u.p);return u;
 }
 
@@ -24,8 +27,8 @@ test('entry acceleration starts at the actual velocity and reaches a finite 0.5c
  // Symmetry of the acceleration curve makes the full displacement equal to
  // the mean endpoint velocity over the duration, including initial side slip.
  nearV(position,v0.map((v,a)=>(v+(a===0?target:0))*duration/2));
- // The drive paid exactly the kinetic energy it added: KE(0.5c)-KE(|v0|), relativistic.
- near(storeBefore-u.hyperE,C.hyperKineticJ(MASS,target)-C.hyperKineticJ(MASS,len(v0)));
+ // The drive paid exactly the share of its full charge for the speed it added, |v0| to 0.5c.
+ near(storeBefore-u.hyperE,paidJ(target,len(v0)));
 });
 
 test('actual entry displacement and velocity are independent of frame subdivision',()=>{
@@ -34,7 +37,7 @@ test('actual entry displacement and velocity are independent of frame subdivisio
  const one=C.hyperspaceBurstStep(u,whole,dt),pieces=[.03,.11,.17,.04,.22,.31,.37];near(pieces.reduce((a,b)=>a+b,0),dt);
  let displacement=[0,0,0],last;for(const h of pieces){last=C.hyperspaceBurstStep(w,split,h);displacement=displacement.map((v,a)=>v+last.displacement[a]);}
  assert.equal(one.complete,true);assert.equal(last.complete,true);nearV(one.velocity,last.velocity);nearV(one.displacement,displacement);nearV(one.velocity,[.6,.8,0].map(v=>v*C.HYPERSPACE_BURST_SPEED_MPS));
- near(need-u.hyperE,need-w.hyperE);rel(need-u.hyperE,C.hyperKineticJ(MASS,C.HYPERSPACE_BURST_SPEED_MPS)-C.hyperKineticJ(MASS,len(v)));
+ near(need-u.hyperE,need-w.hyperE);rel(need-u.hyperE,paidJ(C.HYPERSPACE_BURST_SPEED_MPS,len(v)));
 });
 
 test('entry acceleration owns copied initial state and ignores later helm direction changes',()=>{
@@ -69,28 +72,28 @@ test('normal preparation remains cancellable but the near-light entry phase is c
 });
 
 // v27 (user decision 2026-11-17「充電をさらに大きくして最高速度70%ルールは無くして自動的に光速の50%まで加速してから突入」):
-// the charge holds the burst's kinetic energy, the drive pays it as the speed rises, and there is no sublight speed gate.
-test('the entry burst pays its relativistic kinetic energy from the hyperdrive store as the speed rises',()=>{
+// the charge holds the burst, the drive pays it as the speed rises, and there is no sublight speed gate. 2026-12-23 #189: the charge goes by the outer surface.
+test('the entry burst pays the full charge from the hyperdrive store as the speed rises, by the outer surface and not by the mass',()=>{
  const c=C.SPEED_OF_LIGHT_MPS,vb=C.HYPERSPACE_BURST_SPEED_MPS;near(c,299792458);near(vb,.5*c);
  // (gamma-1)c^2 per kilogram at 0.5c, from the textbook formula rather than the engine's expm1 form.
- rel(C.HYPER_ENTRY_KE_PER_KG,(1/Math.sqrt(1-.25)-1)*c*c,1e-12);rel(C.hyperKineticJ(1,vb),C.HYPER_ENTRY_KE_PER_KG,1e-12);
- rel(C.hyperKineticJ(MASS,1000),.5*MASS*1000*1000,1e-9);assert.equal(C.hyperKineticJ(MASS,0),0);
- const u=paidUnit(),need=C.hyperUnitNeedJ(u);rel(need,C.HYPER_ENTRY_KE_PER_KG*MASS,1e-12);near(u.hyperE,need);
- // A unit charged to need bursts from rest; half a second in it has paid exactly the kinetic energy it then has.
+ rel(C.hyperKineticJ(1,vb),(1/Math.sqrt(1-.25)-1)*c*c,1e-12);rel(C.hyperKineticJ(1e6,1000),.5*1e6*1000*1000,1e-9);assert.equal(C.hyperKineticJ(1e6,0),0);
+ const u=paidUnit(),need=C.hyperUnitNeedJ(u);rel(need,FULL,1e-12);near(u.hyperE,need);
+ // The same hull ten times as heavy needs the same charge; twice the surface needs four times.
+ const heavy=paidUnit();heavy.p.propulsion.massKg*=10;heavy.p.mass*=10;assert.equal(C.hyperUnitNeedJ(heavy),need);
+ const wide=paidUnit();wide.p.outerArea=2*AREA;rel(C.hyperUnitNeedJ(wide),4*need,1e-12);
+ // A unit charged to need bursts from rest; half a second in it has paid the share of the speed it then has.
  const s=C.hyperspaceBurstStart([0,0,0],[1,0,0]),half=C.hyperspaceBurstStep(u,s,.5);assert.equal(half.blocked,false);assert.equal(half.complete,false);
- assert.ok(len(half.velocity)>0&&len(half.velocity)<vb);rel(need-u.hyperE,C.hyperKineticJ(MASS,len(half.velocity)));rel(s.spentJ,need-u.hyperE);
+ assert.ok(len(half.velocity)>0&&len(half.velocity)<vb);rel(need-u.hyperE,paidJ(len(half.velocity)));rel(s.spentJ,need-u.hyperE);
  const rest=C.hyperspaceBurstStep(u,s,10);assert.equal(rest.blocked,false);assert.equal(rest.complete,true);nearV(rest.velocity,[vb,0,0]);
- rel(need-u.hyperE,C.hyperKineticJ(MASS,vb));assert.ok(u.hyperE>=0&&u.hyperE<=need*1e-9,`a store charged to need is spent by the burst from rest (left ${u.hyperE})`);
- // The jump field part of the charge (HYPER_CHARGE.seconds of Dj) is not touched by the burst: it is left for tunnel entry.
- const f=paidUnit(),Dj=1e19;f.p.grid.Dj=Dj;const fieldJ=C.HYPER_CHARGE.seconds*Dj;rel(C.hyperUnitNeedJ(f),fieldJ+C.HYPER_ENTRY_KE_PER_KG*MASS,1e-12);f.hyperE=C.hyperUnitNeedJ(f);
- assert.equal(C.hyperspaceBurstStep(f,C.hyperspaceBurstStart([0,0,0],[1,0,0]),10).complete,true);rel(f.hyperE,fieldJ);
- // A towed hull rides the burst too: a start state with the combined mass draws for both, and so does the unit's own tow mass.
- const tow=5e5,total=MASS+tow,towNeed=C.hyperChargeNeedJ(paidUnit().p,tow);rel(towNeed,C.HYPER_ENTRY_KE_PER_KG*total,1e-12);
- const a=paidUnit();a.hyperE=towNeed;const sa=C.hyperspaceBurstStart([0,0,0],[1,0,0],total);assert.equal(sa.massKg,total);assert.equal(C.hyperspaceBurstStep(a,sa,10).complete,true);rel(towNeed-a.hyperE,C.hyperKineticJ(total,vb));
- const b=paidUnit();b.hyperTowKg=tow;rel(C.hyperUnitNeedJ(b),towNeed,1e-12);b.hyperE=C.hyperUnitNeedJ(b);const sb=C.hyperspaceBurstStart([0,0,0],[1,0,0]);assert.equal(sb.massKg,null);
- assert.equal(C.hyperspaceBurstStep(b,sb,10).complete,true);rel(towNeed-b.hyperE,C.hyperKineticJ(total,vb));
- // A store charged for its own hull only cannot carry the tow: the burst holds at its start, with nothing drawn.
- const o=paidUnit(),own=o.hyperE,so=C.hyperspaceBurstStart([0,0,0],[1,0,0],total),held=C.hyperspaceBurstStep(o,so,10);
+ rel(need-u.hyperE,FULL);assert.ok(u.hyperE>=0&&u.hyperE<=need*1e-9,`a store charged to need is spent by the burst from rest (left ${u.hyperE})`);
+ // The drive's rated draw (grid.Dj) adds nothing to the charge any more.
+ const f=paidUnit();f.p.grid.Dj=1e19;assert.equal(C.hyperUnitNeedJ(f),need);
+ // A towed hull rides the burst too: the two surfaces together set the charge, and the burst draws for both.
+ const tow=5000,both=C.HYPER_CHARGE.jPerM4*(AREA+tow)**2;rel(C.hyperChargeNeedJ(paidUnit().p,tow),both,1e-12);
+ const b=paidUnit();b.hyperTowM2=tow;rel(C.hyperUnitNeedJ(b),both,1e-12);b.hyperE=C.hyperUnitNeedJ(b);const sb=C.hyperspaceBurstStart([0,0,0],[1,0,0]);
+ assert.equal(C.hyperspaceBurstStep(b,sb,10).complete,true);assert.ok(b.hyperE>=0&&b.hyperE<=both*1e-9);rel(sb.spentJ,both);
+ // A store charged for its own hull only cannot carry the tow: the whole burst is refused, with nothing drawn.
+ const o=paidUnit(),own=o.hyperE;o.hyperTowM2=tow;const so=C.hyperspaceBurstStart([0,0,0],[1,0,0]),held=C.hyperspaceBurstStep(o,so,10);
  assert.equal(held.blocked,true);assert.equal(held.reason,'hyper-charging');assert.equal(held.complete,false);assert.equal(so.t,0);assert.equal(o.hyperE,own);assert.equal(so.spentJ,0);nearV(held.velocity,[0,0,0]);
 });
 
@@ -99,7 +102,7 @@ test('an empty or short store holds the burst without drawing, and the drive pay
  assert.equal(r.blocked,true);assert.equal(r.reason,'hyper-charging');assert.equal(r.complete,false);assert.equal(s.t,0);nearV(r.velocity,[100,0,0]);nearV(r.displacement,[0,0,0]);assert.equal(e.hyperE,0);assert.equal(s.spentJ,0);
  // The cost of that 0.4 s step, measured on a fully charged twin.
  const twin=paidUnit(),ts=C.hyperspaceBurstStart([100,0,0],[1,0,0]),tr=C.hyperspaceBurstStep(twin,ts,.4),costJ=C.hyperUnitNeedJ(twin)-twin.hyperE;assert.equal(tr.blocked,false);
- rel(costJ,C.hyperKineticJ(MASS,len(tr.velocity))-C.hyperKineticJ(MASS,100));
+ rel(costJ,paidJ(len(tr.velocity),100));
  e.hyperE=costJ*.5;const short=C.hyperspaceBurstStep(e,s,.4);assert.equal(short.blocked,true);assert.equal(short.reason,'hyper-charging');assert.equal(s.t,0);assert.equal(e.hyperE,costJ*.5,'a short store is not drained by a refused step');
  e.hyperE=costJ;const paid=C.hyperspaceBurstStep(e,s,.4);assert.equal(paid.blocked,false);near(s.t,.4);nearV(paid.velocity,tr.velocity);assert.ok(e.hyperE>=0&&e.hyperE<=costJ*1e-9);rel(s.spentJ,costJ);
  // A zero-length step costs nothing and is never held.

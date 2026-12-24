@@ -32,7 +32,7 @@ section('const TRIAL_PILOT_CYCLE=', 'function trialTurretState(');
 section('function trialSystemsUnit()', 'function trialPowerFactor(');
 section('function trialShotGeometry(', '// Missiles leave');section('function trialTrackBolt(','// Fixed barrels never turn toward a target.');/* 2026-11-25 fixture changed (no expectation changed): trialGunnery now calls trialTrackBolt (the X-wing nozzle; user「Xウィング型のアンテナっぽいノズルをつけるとロックオン標的に対して数度動いて当てれるようになる」), defined with trialPilotFiringOrder / gunFiringSequence outside the sections extracted above (js/app.js). */
 section('function trialDurText(', 'function trialHyperUpdate(');
-section('function trialRateBase(', 'function trialMaxRates(');
+section('const TRIAL_HANDLING=', 'function trialMaxRates(');
 run('reset();');
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8,`${actual} != ${expected}`);
 
@@ -101,16 +101,16 @@ test('runtime use and refill never alter design, published systems metadata, und
 
 test('RCS support scales manual craft pitch, yaw, and roll once after handling floors and caps',()=>{
  for(const accel of [0,1e8]){
-  c.accel=accel;const base=plain('trialRateBase({len:12,accel,turnRate:.1},true)');
-  c.turnK=.2;const supported=plain('trialRateBase({len:12,accel,turnRate:.1*turnK,systems:{managed:true,turnK}},true)');
+  c.accel=accel;const base=plain('trialRateBase({len:12,accel,turnRate:.1})');
+  c.turnK=.2;const supported=plain('trialRateBase({len:12,accel,turnRate:.1*turnK,systems:{managed:true,turnK}})');
   for(const axis of ['pitch','yaw','roll'])near(supported[axis],base[axis]*.2);
   near(supported.tau,base.tau);
  }
- const ship=plain('trialRateBase({len:1000,accel:0,turnRate:.04,systems:{managed:true,turnK:.2}},false)');
+ const ship=plain('trialRateBase({len:1000,accel:0,turnRate:.04,systems:{managed:true,turnK:.2}})');
  near(ship.yaw,.04);near(ship.roll,.04*2.2);near(ship.pitch,.04*.75);
- const legacy=plain('trialRateBase({len:12,accel:0,turnRate:.1,systems:{managed:false,turnK:.2}},true)'),unmanaged=plain('trialRateBase({len:12,accel:0,turnRate:.1},true)');
+ const legacy=plain('trialRateBase({len:12,accel:0,turnRate:.1,systems:{managed:false,turnK:.2}})'),unmanaged=plain('trialRateBase({len:12,accel:0,turnRate:.1})');
  assert.deepEqual(legacy,unmanaged);
- const zero=plain('trialRateBase({len:12,accel:0,turnRate:0,systems:{managed:true,turnK:0}},true)');
+ const zero=plain('trialRateBase({len:12,accel:0,turnRate:0,systems:{managed:true,turnK:0}})');
  assert.equal(zero.roll,0);assert.equal(zero.yaw,0);assert.equal(zero.pitch,0);assert.ok(Number.isFinite(zero.tau));
 });
 

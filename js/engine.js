@@ -7,6 +7,225 @@
    meshes, performance figures and derived state: clipped and
    integrated compartments, weapon mounts and bay openings.
    ============================================================ */
+/* ============================================================
+   The value format of computed design data (KSPack).
+   A design file holds the design itself (JSON) and what was worked out from
+   it: the performance table, the 3D shapes and the interior allocation tables
+   (user 2026-12-22「JSON＋3Dデータと割り付け表、性能表で設計図を書き出す」).
+   Those are graphs with typed arrays, Maps, Sets, shared objects and numbers
+   JSON has no words for (NaN, Infinity, -0, undefined). KSPack writes such a
+   value to bytes and reads the identical value back: nothing is rounded.
+   Layout: a header, then separate streams (tags, integers, float table and
+   indices, strings, typed arrays), each arranged so that gzip works well.
+   ============================================================ */
+const KSPack = (() => {
+'use strict';
+const T = {NULL: 0, UNDEF: 1, TRUE: 2, FALSE: 3, INT: 4, NUM: 5, STR: 6, ARR: 7, NUMS: 8, INTS: 9, OBJ: 10, MAP: 11, SET: 12, REF: 13, VIEW: 14, ROWS: 15, HOLE: 16, BUF: 17, PTS: 18};
+const VIEWS = {Float32Array, Float64Array, Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array}, NAMES = Object.keys(VIEWS);
+const tagOf = v => Object.prototype.toString.call(v).slice(8, -1);
+const isInt = v => Number.isInteger(v) && v < 2147483648 && v >= -2147483648 && !(v === 0 && 1 / v < 0);
+class Bytes {
+  constructor() { this.a = new Uint8Array(4096); this.n = 0; }
+  need(k) { if (this.n + k <= this.a.length) return; const b = new Uint8Array(Math.max(this.a.length * 2, this.n + k)); b.set(this.a.subarray(0, this.n)); this.a = b; }
+  u8(v) { this.need(1); this.a[this.n++] = v; }
+  uv(v) { this.need(10); while (v > 127) { this.a[this.n++] = v % 128 | 128; v = Math.floor(v / 128); } this.a[this.n++] = v; }
+  sv(v) { this.uv(v < 0 ? -v * 2 - 1 : v * 2); }
+  put(b) { this.need(b.length); this.a.set(b, this.n); this.n += b.length; }
+  out() { return this.a.subarray(0, this.n); }
+}
+// Bytes of equal rank side by side: x0 x1 x2 …, then the next byte of each (lossless).
+function planes(bytes, w) { const N = bytes.length / w, o = new Uint8Array(bytes.length); for (let j = 0; j < w; j++) for (let i = 0, k = j; i < N; i++, k += w) o[j * N + i] = bytes[k]; return o; }
+function unplanes(bytes, w) { const N = bytes.length / w, o = new Uint8Array(bytes.length); for (let j = 0; j < w; j++) for (let i = 0, k = j; i < N; i++, k += w) o[k] = bytes[j * N + i]; return o; }
+// A typed array's own layout, whichever its content suits: 0 as it is; 1 points met again (floats in threes: the distance back, 0 for a new
+// one, then the new ones axis by axis); 2 differences of whole numbers (an index list). Bits are compared, so every value comes back as it was.
+function layArray(type, b) {
+  const w = VIEWS[type].BYTES_PER_ELEMENT, n = b.length / w;
+  if (type[0] === 'F' && n % 3 === 0 && n > 8) {
+    const k = 3 * w / 4, u = new Uint32Array(b.slice().buffer), N = n / 3, bits = Math.ceil(Math.log2(N * 2 + 2)), mask = (1 << bits) - 1, tab = new Int32Array(1 << bits).fill(-1), kept = new Uint32Array(N), hop = new Bytes(); let m = 0;
+    for (let i = 0; i < N; i++) {
+      const o = i * k; let h = 0; for (let j = 0; j < k; j++) h = Math.imul(h ^ u[o + j], 2654435761) ^ h >>> 15; h = (h ^ h >>> 13) & mask;
+      let hit = -1; for (; tab[h] >= 0; h = h + 1 & mask) { const q = kept[tab[h]] * k; let same = true; for (let j = 0; j < k && same; j++) same = u[q + j] === u[o + j]; if (same) { hit = tab[h]; break; } }
+      if (hit >= 0) hop.uv(m - hit); else { tab[h] = m; kept[m++] = i; hop.uv(0); }
+      if (i === 4095 && m > 3300) return {l: 0, b};
+    }
+    if (m > N * .8) return {l: 0, b};
+    const cols = new Uint8Array(m * 3 * w); for (let j = 0; j < 3; j++) for (let i = 0; i < m; i++) { const f = (kept[i] * 3 + j) * w; cols.set(b.subarray(f, f + w), (j * m + i) * w); }
+    const out = new Bytes(); out.uv(N); out.uv(m); out.uv(hop.n); out.put(hop.out()); out.put(planes(cols, w)); return {l: 1, b: out.out()};
+  }
+  if ((type === 'Uint32Array' || type === 'Int32Array') && n > 8) { const a = new Int32Array(b.slice().buffer), d = new Int32Array(n); let p = 0; for (let i = 0; i < n; i++) { const t = a[i] - p | 0; p = a[i]; d[i] = t << 1 ^ t >> 31; } return {l: 2, b: planes(new Uint8Array(d.buffer), 4)}; }
+  return {l: 0, b};
+}
+function unlayArray(type, l, p) {
+  const V = VIEWS[type], w = V.BYTES_PER_ELEMENT;
+  if (l === 0) return new V(p.slice().buffer);
+  if (l === 2) { const d = new Int32Array(unplanes(p, 4).buffer), a = new Int32Array(d.length); let q = 0; for (let i = 0; i < d.length; i++) a[i] = q = q + (d[i] >>> 1 ^ -(d[i] & 1)) | 0; return new V(a.buffer); }
+  if (l !== 1) throw Error('design pack: unknown layout'); let at = 0; const uv = () => { let v = 0, m = 1, b; do { if (at >= p.length) throw Error('design pack: cut short'); b = p[at++]; v += (b & 127) * m; m *= 128; } while (b & 128); return v; };
+  const N = uv(), m = uv(), hn = uv(), end = at + hn; if (end + m * 3 * w !== p.length) throw Error('design pack: cut short'); const cols = new V(unplanes(p.subarray(end), w).buffer), out = new V(N * 3); let k = 0;
+  for (let i = 0; i < N; i++) { const h = uv(), q = h ? k - h : k++; out[i * 3] = cols[q]; out[i * 3 + 1] = cols[m + q]; out[i * 3 + 2] = cols[2 * m + q]; } return out;
+}
+function encode(root) {
+  // First walk: which objects are met more than once (shared or cyclic), so that only those take a number.
+  const seen = new Set(), shared = new Set(), walk = [root];
+  while (walk.length) {
+    const v = walk.pop(); if (v === null || typeof v !== 'object') continue;
+    if (seen.has(v)) { shared.add(v); continue; } seen.add(v);
+    if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer || tagOf(v) === 'ArrayBuffer') continue;
+    if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) if (v[i] !== null && typeof v[i] === 'object') walk.push(v[i]); }
+    else if (tagOf(v) === 'Map') for (const [k, x] of v) walk.push(k, x);
+    else if (tagOf(v) === 'Set') for (const x of v) walk.push(x);
+    else for (const k of Object.keys(v)) walk.push(v[k]);
+  }
+  seen.clear();
+  const tags = new Bytes(), ints = new Bytes(), hops = new Bytes(), points = [], pointId = new Map(), strs = [], strId = new Map(), shapes = [], shapeId = new Map(), nums = [], numId = new Map(), idx = [], blobs = [], blobId = new Map(), refs = new Map();
+  const str = s => { let i = strId.get(s); if (i === undefined) { strId.set(s, i = strs.length); strs.push(s); } return i; };
+  const num = v => { const k = v === 0 && 1 / v < 0 ? '-0' : v; let i = numId.get(k); if (i === undefined) { numId.set(k, i = nums.length); nums.push(v); } idx.push(i); };
+  const slot = v => { const k = v === 0 && 1 / v < 0 ? '-0' : v; let i = numId.get(k); if (i === undefined) { numId.set(k, i = nums.length); nums.push(v); } return i; };
+  // A point (three coordinates) met before is the distance back to it, a new one is 0: a surface's triangles repeat each corner about six times.
+  const point = (x, y, z) => { const a = slot(x), b = slot(y), c = slot(z), k = a * 67108864 + b, row = pointId.get(k), q = points.length / 3; let i = row && row.get(c); if (i !== undefined) { hops.uv(q - i); return; } if (row) row.set(c, q); else pointId.set(k, new Map([[c, q]])); points.push(a, b, c); hops.uv(0); };
+  const blob = v => {
+    const buf = v instanceof ArrayBuffer || tagOf(v) === 'ArrayBuffer', b = buf ? new Uint8Array(v) : new Uint8Array(v.buffer, v.byteOffset, v.byteLength), type = buf ? 'Uint8Array' : tagOf(v);
+    if (!VIEWS[type]) throw Error('design pack: unknown array ' + type);
+    let h = 2166136261, g = 5381; for (let i = 0; i < b.length; i++) { h = Math.imul(h ^ b[i], 16777619); g = Math.imul(g, 33) + b[i] | 0; }
+    const key = type + ':' + b.length + ':' + (h >>> 0) + ':' + (g >>> 0), rows = blobId.get(key) || []; let i = rows.find(q => { const c = blobs[q].b; for (let k = 0; k < c.length; k++) if (c[k] !== b[k]) return false; return true; });
+    if (i === undefined) { i = blobs.length; blobs.push({type, b}); rows.push(i); blobId.set(key, rows); } return i;
+  };
+  const plainRow = (a, n) => { if (!Array.isArray(a) || a.length !== n || shared.has(a)) return false; for (let i = 0; i < n; i++) if (typeof a[i] !== 'number') return false; return true; };
+  // An explicit stack: a design's graph can be deeper than the call stack allows.
+  const stack = [root]; const HOLE = {};
+  while (stack.length) {
+    const v = stack.pop();
+    if (v === HOLE) { tags.u8(T.HOLE); continue; }
+    if (v === null) { tags.u8(T.NULL); continue; }
+    const t = typeof v;
+    if (t === 'undefined' || t === 'function') { tags.u8(T.UNDEF); continue; }
+    if (t === 'boolean') { tags.u8(v ? T.TRUE : T.FALSE); continue; }
+    if (t === 'number') { if (isInt(v)) { tags.u8(T.INT); ints.sv(v); } else { tags.u8(T.NUM); num(v); } continue; }
+    if (t === 'string') { tags.u8(T.STR); ints.uv(str(v)); continue; }
+    if (t !== 'object') throw Error('design pack: ' + t);
+    if (shared.has(v)) { const r = refs.get(v); if (r !== undefined) { tags.u8(T.REF); ints.uv(r); continue; } refs.set(v, refs.size); tags.u8(T.REF); ints.uv(refs.size - 1); /* first use: the value follows */ }
+    if (ArrayBuffer.isView(v)) { tags.u8(T.VIEW); ints.uv(blob(v)); continue; }
+    const kind = tagOf(v);
+    if (kind === 'ArrayBuffer') { tags.u8(T.BUF); ints.uv(blob(v)); continue; }
+    if (Array.isArray(v)) {
+      const n = v.length; let numeric = n > 0, whole = true; for (let i = 0; i < n && numeric; i++) { if (typeof v[i] !== 'number') numeric = false; else if (whole && !isInt(v[i])) whole = false; }
+      if (numeric) { tags.u8(whole ? T.INTS : T.NUMS); ints.uv(n); if (whole) { let p = 0; for (const x of v) { ints.sv(x - p); p = x; } } else if (n % 3 === 0 && n > 8) { tags.a[tags.n - 1] = T.PTS; for (let i = 0; i < n; i += 3) point(v[i], v[i + 1], v[i + 2]); } else for (const x of v) num(x); continue; }
+      const w = n > 1 && Array.isArray(v[0]) ? v[0].length : 0;
+      if (w && w < 17) { let ok = true; for (let i = 0; i < n && ok; i++) ok = plainRow(v[i], w); if (ok) { tags.u8(T.ROWS); ints.uv(n); ints.uv(w); if (w === 3) for (const r of v) point(r[0], r[1], r[2]); else for (const r of v) for (const x of r) num(x); continue; } }
+      tags.u8(T.ARR); ints.uv(n); for (let i = n - 1; i >= 0; i--) stack.push(i in v ? v[i] : HOLE); continue;
+    }
+    if (kind === 'Map') { tags.u8(T.MAP); ints.uv(v.size); const e = [...v]; for (let i = e.length - 1; i >= 0; i--) stack.push(e[i][1], e[i][0]); continue; }
+    if (kind === 'Set') { tags.u8(T.SET); ints.uv(v.size); const e = [...v]; for (let i = e.length - 1; i >= 0; i--) stack.push(e[i]); continue; }
+    if (kind !== 'Object') throw Error('design pack: unknown object ' + kind);
+    const keys = Object.keys(v).filter(k => typeof v[k] !== 'function'), sk = keys.map(str).join(); let s = shapeId.get(sk); if (s === undefined) { shapeId.set(sk, s = shapes.length); shapes.push(keys.map(str)); }
+    tags.u8(T.OBJ); ints.uv(s); for (let i = keys.length - 1; i >= 0; i--) stack.push(v[keys[i]]);
+  }
+  // The float table in numeric order, so that neighbours share their upper bytes; the indices follow it.
+  const order = nums.map((_, i) => i).sort((a, b) => { const x = nums[a], y = nums[b]; return x !== x ? -1 : y !== y ? 1 : x - y || a - b; }), place = new Uint32Array(nums.length); order.forEach((q, i) => { place[q] = i; });
+  const table = Float64Array.from(order, q => nums[q]), wide = nums.length > 65535, ix = wide ? Uint32Array.from(idx, i => place[i]) : Uint16Array.from(idx, i => place[i]);
+  const laid = blobs.map(b => layArray(b.type, b.b));
+  const u32 = new Uint32Array(points.length); for (let j = 0, k = 0, N = points.length / 3; j < 3; j++) for (let i = 0; i < N; i++) u32[k++] = place[points[i * 3 + j]];
+  const u8 = a => new Uint8Array(a.buffer, a.byteOffset, a.byteLength), head = new Bytes(), text = new TextEncoder().encode(JSON.stringify(strs));
+  for (const s of shapes) { head.uv(s.length); for (const k of s) head.uv(k); }
+  const parts = [head.out(), tags.out(), ints.out(), planes(u8(table), 8), planes(u8(ix), wide ? 4 : 2), text, hops.out(), planes(u8(u32), 4), ...laid.map(q => q.b)];
+  const meta = new Bytes(); meta.put(Uint8Array.of(75, 83, 80, 49)); /* KSP1 */ meta.uv(shapes.length); meta.uv(refs.size); meta.u8(wide ? 1 : 0); meta.uv(blobs.length); for (const b of blobs) meta.u8(NAMES.indexOf(b.type)); for (const q of laid) meta.u8(q.l); for (const p of parts) meta.uv(p.length);
+  let len = meta.n; for (const p of parts) len += p.length; const out = new Uint8Array(len); out.set(meta.out(), 0); let o = meta.n; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+}
+function decode(bytes) {
+  let at = 0; const uvOf = a => { let v = 0, m = 1, b; do { if (at >= a.length) throw Error('design pack: cut short'); b = a[at++]; v += (b & 127) * m; m *= 128; } while (b & 128); return v; };
+  if (bytes[0] !== 75 || bytes[1] !== 83 || bytes[2] !== 80 || bytes[3] !== 49) throw Error('design pack: not this format'); at = 4;
+  const nShape = uvOf(bytes), nRef = uvOf(bytes), wide = bytes[at++] === 1, nBlob = uvOf(bytes), types = []; for (let i = 0; i < nBlob; i++) types.push(NAMES[bytes[at++]]); const lay = []; for (let i = 0; i < nBlob; i++) lay.push(bytes[at++]);
+  const lens = []; for (let i = 0; i < 8 + nBlob; i++) lens.push(uvOf(bytes)); let o = at; const parts = lens.map(n => { const p = bytes.subarray(o, o + n); o += n; return p; }); if (o !== bytes.length) throw Error('design pack: cut short');
+  const strs = JSON.parse(new TextDecoder().decode(parts[5])), table = new Float64Array(unplanes(parts[3], 8).buffer), ib = unplanes(parts[4], wide ? 4 : 2), ix = wide ? new Uint32Array(ib.buffer) : new Uint16Array(ib.buffer);
+  at = 0; const shapes = []; for (let i = 0; i < nShape; i++) { const n = uvOf(parts[0]), k = []; for (let j = 0; j < n; j++) k.push(strs[uvOf(parts[0])]); if (k.includes('__proto__')) throw Error('design pack: refused key'); shapes.push(k); }
+  const blobs = parts.slice(8).map((p, i) => unlayArray(types[i], lay[i], p)), used = new Uint8Array(nBlob);
+  const pt = new Uint32Array(unplanes(parts[7], 4).buffer), nPt = pt.length / 3, hops = parts[6]; let hi = 0, np = 0;
+  const point = (a, i) => { let v = 0, m = 1, b; do { if (hi >= hops.length) throw Error('design pack: cut short'); b = hops[hi++]; v += (b & 127) * m; m *= 128; } while (b & 128); const q = v ? np - v : np++; a[i] = table[pt[q]]; a[i + 1] = table[pt[nPt + q]]; a[i + 2] = table[pt[2 * nPt + q]]; };
+  const ints = parts[2], tags = parts[1]; let ti = 0, ii = 0, ni = 0;
+  const uv = () => { let v = 0, m = 1, b; do { b = ints[ii++]; v += (b & 127) * m; m *= 128; } while (b & 128); return v; }, sv = () => { const u = uv(); return u % 2 ? -(u + 1) / 2 : u / 2; };
+  const refs = new Array(nRef), have = new Uint8Array(nRef), view = () => { const i = uv(), b = blobs[i]; if (used[i]) return b.slice(); used[i] = 1; return b; };
+  // Containers under construction: what to do with the next value.
+  const stack = []; let root, done = false;
+  const place = v => {
+    for (;;) {
+      if (!stack.length) { root = v; done = true; return; }
+      const f = stack[stack.length - 1];
+      if (f.k === 0) { if (v !== HOLE) f.o[f.i] = v; f.i++; if (f.i < f.n) return; }
+      else if (f.k === 1) { f.o[f.keys[f.i++]] = v; if (f.i < f.n) return; }
+      else if (f.k === 2) { if (f.i++ % 2) f.o.set(f.key, v); else f.key = v; if (f.i < f.n) return; }
+      else { f.o.add(v); if (++f.i < f.n) return; }
+      stack.pop(); return;
+    }
+  };
+  const HOLE = {};
+  const open = (frame, ref) => { if (ref >= 0) { refs[ref] = frame.o; have[ref] = 1; } place2(frame); };
+  // The container itself is handed to its parent at once; its children fill it afterwards.
+  const place2 = frame => { const depth = stack.length; if (!frame.n) { place(frame.o); return; } if (depth) { const f = stack[depth - 1]; place(frame.o); stack.push(frame); void f; } else { root = frame.o; stack.push(frame); } };
+  while (!done) {
+    if (ti >= tags.length) { if (!stack.length && root !== undefined) break; throw Error('design pack: cut short'); }
+    let t = tags[ti++], ref = -1;
+    if (t === T.REF) { const r = uv(); if (have[r]) { place(refs[r]); if (!stack.length) break; continue; } ref = r; t = tags[ti++]; }
+    let v;
+    if (t === T.NULL) v = null; else if (t === T.UNDEF) v = undefined; else if (t === T.TRUE) v = true; else if (t === T.FALSE) v = false; else if (t === T.HOLE) v = HOLE;
+    else if (t === T.INT) v = sv(); else if (t === T.NUM) v = table[ix[ni++]]; else if (t === T.STR) v = strs[uv()];
+    else if (t === T.NUMS) { const n = uv(); v = new Array(n); for (let i = 0; i < n; i++) v[i] = table[ix[ni++]]; }
+    else if (t === T.INTS) { const n = uv(); v = new Array(n); let p = 0; for (let i = 0; i < n; i++) v[i] = p += sv(); }
+    else if (t === T.ROWS) { const n = uv(), w = uv(); v = new Array(n); for (let i = 0; i < n; i++) { const r = new Array(w); if (w === 3) point(r, 0); else for (let j = 0; j < w; j++) r[j] = table[ix[ni++]]; v[i] = r; } }
+    else if (t === T.PTS) { const n = uv(); v = new Array(n); for (let i = 0; i < n; i += 3) point(v, i); }
+    else if (t === T.VIEW) v = view(); else if (t === T.BUF) v = view().buffer;
+    else if (t === T.ARR) { const n = uv(); open({k: 0, o: new Array(n), n, i: 0}, ref); if (!stack.length) break; continue; }
+    else if (t === T.OBJ) { const keys = shapes[uv()]; open({k: 1, o: {}, keys, n: keys.length, i: 0}, ref); if (!stack.length) break; continue; }
+    else if (t === T.MAP) { const n = uv() * 2; open({k: 2, o: new Map(), n, i: 0, key: null}, ref); if (!stack.length) break; continue; }
+    else if (t === T.SET) { const n = uv(); open({k: 3, o: new Set(), n, i: 0}, ref); if (!stack.length) break; continue; }
+    else throw Error('design pack: unknown tag ' + t);
+    if (ref >= 0) { refs[ref] = v; have[ref] = 1; }
+    place(v); if (!stack.length) break;
+  }
+  if (ti !== tags.length) throw Error('design pack: more data than expected');
+  return root;
+}
+return {encode, decode};
+})();
+/* The design file (user 2026-12-22「ゲームの側でもJSON＋3Dデータと割り付け表、性能表で設計図を書き出す方式」): the gzip JSON of the
+   design, as a bundled design's file always was, followed by what was worked out from it. A program that knows
+   only the first part reads the design (gunzip gives its JSON); one that knows the rest opens it without computing.
+     [gzip: design JSON] ["\0KUATDAT"] [gzip: section] … [head: JSON] [head length, u32] ["KUATDSN1"]
+   head {format, v, design: {bytes, sha256 of the JSON}, made: {figures, shapes, refs}, sections: {name: {at, bytes, raw}}}.
+   `made` names the versions the sections were worked out under: another version's are not used, and the design is worked out again. */
+const KSDesignFile = (() => {
+'use strict';
+const END = 'KUATDSN1', MARK = '\0KUATDAT'/* after the design: a zero byte ends a gzip for a reader that would go on to a next member */, LIMIT = 1 << 30;
+const hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2, '0')).join('');
+const sha256 = async b => hex(await crypto.subtle.digest('SHA-256', b));
+async function gunzip(bytes, limit = LIMIT) {
+  // Read piece by piece: a file that opens to more than it says is refused before it fills the memory.
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(), parts = []; let n = 0;
+  for (;;) { const {done, value} = await reader.read(); if (done) break; n += value.length; if (n > limit) { reader.cancel().catch(() => {}); throw Error('larger than it says'); } parts.push(value); }
+  const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+}
+async function gzip(bytes) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); }
+// The parts of a file: its design's gzip and, when something was worked out beside it, the head. A plain gzip has no head.
+function split(file) {
+  const b = file instanceof Uint8Array ? file : new Uint8Array(file), n = b.length, whole = {design: b, head: null, section: () => null};
+  if (b[0] !== 31 || b[1] !== 139) return null;
+  if (n < 32 || new TextDecoder('latin1').decode(b.subarray(n - 8)) !== END) return whole;
+  const size = new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(n - 12, true), at = n - 12 - size; if (at < 18 || size > 65536) return whole;
+  let head = null; try { head = JSON.parse(new TextDecoder().decode(b.subarray(at, n - 12))); } catch (e) { return whole; }
+  const D = head?.design, whole1 = v => Number.isSafeInteger(v) && v >= 0;
+  if (head?.format !== 'kuat-design' || !whole1(D?.bytes) || D.bytes > at || !/^[a-f0-9]{64}$/.test(D.sha256 || '')) return whole;
+  const design = b.subarray(0, D.bytes), rows = head.sections && typeof head.sections === 'object' ? head.sections : {};
+  const ok = head.v === 1 && Object.values(rows).every(r => whole1(r?.at) && whole1(r?.bytes) && whole1(r?.raw) && r.raw <= LIMIT && r.at >= D.bytes && r.at + r.bytes <= at);
+  return {design, head: ok ? head : null, section: name => ok && Object.hasOwn(rows, name) ? gunzip(b.subarray(rows[name].at, rows[name].at + rows[name].bytes), rows[name].raw).then(KSPack.decode) : null};
+}
+// sections: {name: Uint8Array of KSPack}; zip: another gzip (the generator's, which packs tighter).
+async function join(designGzip, designSha256, made, sections, zip = gzip) {
+  const mark = new TextEncoder().encode(MARK), parts = [designGzip, mark], rows = {}; let at = designGzip.length + mark.length;
+  for (const [name, raw] of Object.entries(sections)) { const z = await zip(raw); rows[name] = {at, bytes: z.length, raw: raw.length}; parts.push(z); at += z.length; }
+  const head = new TextEncoder().encode(JSON.stringify({format: 'kuat-design', v: 1, design: {bytes: designGzip.length, sha256: designSha256}, made, sections: rows})), size = new Uint8Array(4); new DataView(size.buffer).setUint32(0, head.length, true); parts.push(head, size, new TextEncoder().encode(END));
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+}
+return {split, join, gunzip, gzip, sha256};
+})();
+
 const YardEngine = (() => {
 'use strict';
 const C = Core, G = Gfx;
@@ -304,13 +523,17 @@ function meshPartsRanged(s, opt) {
   const m = G.meshParts(s, opt);
   return m;
 }
+// What the hull's mesh is made from.
+function hullMeshKey(s) {
+  const hullSurfaces=(s.surfaces?.patches||[]).filter(p=>p.id.startsWith('hull:')).map(p=>[p.id,p.functionMode]);
+  return (s._cache && s._cache.key) + JSON.stringify([s.hullSkin || null, s.paint || null, s.detail ?? 1,hullSurfaces,s.surfaces?.partitions||null]);
+}
 function geometryPass(job, flags) {
   const transfer = [], geos = {}, out = {type: 'geometry', gen: job.gen, geos, transfer};
   const t0 = now();
   if (flags.hull) {
     C.hullGeo(ship);
-    const hullSurfaces=(ship.surfaces?.patches||[]).filter(p=>p.id.startsWith('hull:')).map(p=>[p.id,p.functionMode]);
-    const key = (ship._cache && ship._cache.key) + JSON.stringify([ship.hullSkin || null, ship.paint || null, ship.detail ?? 1,hullSurfaces,ship.surfaces?.partitions||null]);
+    const key = hullMeshKey(ship);
     if (key !== hullKey) { geos.hull = geoOut(G.meshHull(ship), transfer); geos.refHull = geoOut(G.meshReferenceHull(ship), transfer); hullKey = key; }
     out.dims = [ship.hull.L, ship.hull.W, ship.hull.H];
   }
@@ -394,7 +617,7 @@ const abandoned = [];
 function phaseYield() { return new Promise(resolve => setTimeout(resolve, 0)); }
 function supersede(job, phase = 'derive') {
   const next = queue.find(j => j.type === 'update');
-  if (!next) return false;
+  if (!next || job.alone) return false;
   next.what = Array.from(new Set([...(job.reset ? ['all'] : job.what || []), ...(next.what || [])]));
   abandoned.push({gen: job.gen, phase}); if (abandoned.length > 32) abandoned.shift();
   return true;
@@ -445,6 +668,8 @@ function placementResolution(job, resolution) {
 
 async function handleUpdate(job) {
   const t0 = now();
+  if (job.reset && opened?.parts && opened.state === job.state && job.view?.coded) { applyState(job); view = job.view; replayOpened(job); return; }
+  if (!job.alone && opened) opened.parts = null;/* another design, or a view the file was not drawn in: worked out as ever */
   applyState(job);
   // Fitted source/parent revisions are resolved before authoring meshes and
   // exact picking caches are published, including the early geometry packet.
@@ -484,7 +709,7 @@ async function handleUpdate(job) {
   }
   if (deferSurfaces) {
     await yieldGeometry();
-    if (queue.some(j => j.type === 'update')) return;
+    if (!job.alone && queue.some(j => j.type === 'update')) return;
     const started = now(), out = {type: 'surfaceGeometry', gen: job.gen};
     finishGeometry(job, out);
     out.surfaceMs = now() - started; out.totalMs = now() - t0;
@@ -494,15 +719,15 @@ async function handleUpdate(job) {
   // Stats wait for a short quiet period so continuous edits keep the
   // geometry responsive. A newer edit cancels this run.
   const delay = job.statsDelay == null ? 220 : job.statsDelay;
-  if (queue.some(j => j.type === 'update')) return;
+  if (!job.alone && queue.some(j => j.type === 'update')) return;
   if (delay > 0) await waitForStats(delay);
-  if (queue.some(j => j.type === 'update')) return;
+  if (!job.alone && queue.some(j => j.type === 'update')) return;
   const t1 = now();
   const S = C.computeStats(ship);
   const statsMs = now() - t1;
   // An edit that arrived during the calculation makes these figures obsolete: never post them.
   await phaseYield();
-  if (queue.some(j => j.type === 'update')) { abandoned.push({gen: job.gen, phase: 'stats'}); return; }
+  if (!job.alone && queue.some(j => j.type === 'update')) { abandoned.push({gen: job.gen, phase: 'stats'}); return; }
   lastInfo = S.info;
   const placementDraftStatus = typeof C.placementDraftStatus === 'function' ? C.placementDraftStatus(ship) : {ok: true, ready: true, pending: [], failed: []};
   const profile = placementDraftStatus.ok ? C.fleetProfile(S, ship.name, ship) : null;
@@ -813,33 +1038,109 @@ async function loadExample(key){
  try{
   let gz=await exampleBytes(asset);if(!(gz instanceof Blob))gz=new Blob([gz]);
   if(asset.sha256&&typeof KSAssetCache==='undefined'&&await sha256Hex(await gz.arrayBuffer())!==asset.sha256)throw Error('file checksum mismatch');
-  const raw=await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const raw=await KSDesignFile.gunzip(KSDesignFile.split(new Uint8Array(await gz.arrayBuffer()))?.design||new Uint8Array(0),64e6);
   if(await sha256Hex(raw)!==asset.jsonSha256)throw Error('design checksum mismatch');
   const d=C.deserialize(JSON.parse(new TextDecoder().decode(raw)));delete d.consolidatedParts;/* additional save-format review 2026-12-05 (FAIL-a): the load's conversion record is the editor's note, not part of the state the Worker caches and returns */return d;
  }catch(error){throw Object.assign(new Error('作例の設計ファイルを読み込めません：'+key+'（'+(error?.message||error)+'）'),{code:'example-unreadable'});}
 }
 
 // 2026-11-27 (user「公試だけでなく艦隊戦も読み込めるように」, after the trial of an Imperial or Venator dropped back to the title on an
-// iPhone: the performance calculation took the worker to about 1 GB): an example with surface sections has its prepared figures in
-// data/examples/<key>/prepared.json.gz (scripts/refresh-examples.cjs): its whole profile and its display statistics, worked out from
-// the saved design by this worker's own steps. They stand for the calculation only while the file's model key, display projection and
+// iPhone: the performance calculation took the worker to about 1 GB): a bundled design comes with its prepared figures (until #183 in a file of
+// their own, prepared.json.gz; now inside data/examples/<key>/design.json.gz, see below): its whole profile and its display statistics, worked out
+// from the saved design by this worker's own steps. They stand for the calculation only while the file's model key, display projection and
 // design checksum are the current ones (the catalogue row's rule); otherwise the figures are computed as before. null when absent.
 // JSON has no Infinity or NaN (a heat preset's limitSeconds is Infinity): the file writes them as {"$num":"Infinity"}.
-const PREPARED_NUMBERS={Infinity:Infinity,'-Infinity':-Infinity,NaN:NaN};
-function preparedReviver(k,v){return v&&typeof v==='object'&&!Array.isArray(v)&&typeof v.$num==='string'&&Object.keys(v).length===1&&Object.hasOwn(PREPARED_NUMBERS,v.$num)?PREPARED_NUMBERS[v.$num]:v;}
-function preparedReplacer(k,v){return typeof v==='number'&&!Number.isFinite(v)?{$num:String(v)}:v;}
-function preparedAsset(key){const row=exampleRow(key),a=row?.model?.preparedFigures;return a&&typeof a.url==='string'&&/^[a-f0-9]{64}$/.test(a.jsonSha256||'')?a:null;}
-async function loadPreparedFigures(key){
- const row=exampleRow(key),asset=preparedAsset(key);if(!row||!asset)return null;
+// 2026-12-22 #183 (user「作例は計算済み状態で入れ込んで」「3Dの形もなんらかの方法で設計図に同封することはできない？」「ゲームの側でもJSON＋3Dデータと割り付け表、性能表で
+// 設計図を書き出す方式にはできない？」): a design file (KSDesignFile) carries what this worker works out of the design, in three sections:
+//   figures  the figures and the combat profile, with the editor's records that follow them (the outer faces' areas, the armoured area, the interior's)
+//   shape    both 3D models and the interior allocation tables (the native caches)
+//   edit     what the editor shows beside them: its meshes and picking geometry, the zone and deck tables
+// A battle or a trial reads the first two. They are apart because most changes of the rules change figures and no shape: the shapes' bytes stay the
+// same, and the repository stores only what changed.
+// SHAPES names the rules the 3D shapes and the allocation tables are made by. Raise it with any change to js/core.js, js/gfx.js or this file that
+// makes other shapes, compartments, routes or caches of the same design; figures are named by Core.profileModelKey. The files are then made
+// again (scripts/refresh-examples.cjs); tests/design-file-2026-12-22.cjs works designs out afresh and compares.
+const SHAPES=1;
+function madeBy(){const h=globalThis.KS_SOURCE_SHA256,ref=h?.['data/reference.js'],imp=h?.['data/imperial2.js'];return {figures:C.profileModelKey()+'.d'+displayProjectionHash(),kinds:C.modelKinds()/* the part kinds there were: Core.modelKindTables */,shapes:SHAPES,refs:ref&&imp?ref.slice(0,16)+imp.slice(0,16):null};}
+// The reference models' hashes are not known everywhere (an engine on the page itself, a script): only two known ones can differ.
+const madeHere=m=>{const own=madeBy();const key=m&&C.profileModelKey(m.kinds);return !!key&&m.figures===key+'.d'+displayProjectionHash()&&m.shapes===own.shapes&&(!m.refs||!own.refs||m.refs===own.refs);};
+// The surface faces' triangles stand three times among these tables: about the design's origin in the picking geometry, about the
+// ship's centre in the profile. One list is kept and the other made of it again; a face where that is not the same to the last bit keeps its own.
+function shareFaces(profile,surfaces){
+ const patches=profile?.surface?.patches,offset=profile?.surface?.offset;if(!Array.isArray(patches)||!offset||!Array.isArray(surfaces))return {profile,surfaces,faces:null};
+ const by=new Map(),faces=[],taken=new Set();for(const s of surfaces)by.set(s.id,by.has(s.id)?null:s);/* an id that stands twice names no one face */for(const p of patches){if(taken.has(p.id))by.set(p.id,null);taken.add(p.id);}
+ const lean=patches.map(p=>{const s=by.get(p.id),e=s?.exposedTriangles,t=p.triangles;if(!e||!t||e.length!==t.length)return p;for(let i=0;i<e.length;i++)if(!Object.is(e[i]-offset[i%3],t[i]))return p;const {triangles,...row}=p;faces.push(e);return {...row,$face:faces.length-1};});
+ const at=new Map(lean.filter(p=>'$face' in p).map(p=>[p.id,p.$face]));
+ return {profile:{...profile,surface:{...profile.surface,patches:lean}},surfaces:surfaces.map(s=>{if(!at.has(s.id))return s;const {exposedTriangles,...row}=s;return {...row,$face:at.get(s.id)};}),faces};
+}
+const faceRow=(row,name,list)=>{if(!('$face' in row))return row;const {$face,...own}=row;return {...own,[name]:list};};
+function openUse(use){if(use.faces){const S=use.profile.surface,o=S.offset;use.profile={...use.profile,surface:{...S,patches:S.patches.map(p=>faceRow(p,'triangles',use.faces[p.$face]?.map((v,i)=>v-o[i%3])))}};}return use;}
+function openEdit(edit,use){if(use.faces&&edit.geometry.caches?.geoProxy?.surfaces)edit.geometry.caches.geoProxy.surfaces=edit.geometry.caches.geoProxy.surfaces.map(s=>faceRow(s,'exposedTriangles',use.faces[s.$face]));edit.stats.stats=use.displayStats;edit.stats.profile=use.profile;return edit;}
+// Everything the editor, the trial and the battle ask of a design, worked out by the same steps they use. The worker's own design is left as it was.
+async function computeDesign(design){
+ const kept={ship,hullKey,lastInfo,lastOverlap,view,lastStats,lastStructureHullKey,authoringKey,post,settledState},messages=[];
  try{
-  let gz=await exampleBytes(asset);if(!(gz instanceof Blob))gz=new Blob([gz]);
-  if(asset.sha256&&typeof KSAssetCache==='undefined'&&await sha256Hex(await gz.arrayBuffer())!==asset.sha256)throw Error('file checksum mismatch');
-  const raw=await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  if(await sha256Hex(raw)!==asset.jsonSha256)throw Error('figures checksum mismatch');
-  const f=JSON.parse(new TextDecoder().decode(raw),preparedReviver);
-  if(f?.format!=='ks-example-prepared'||f.v!==2||f.modelKey!==C.profileModelKey()||f.displayKey!==displayProjectionHash()||f.blueprintSha256!==row.model?.blueprintSha256||!f.profile?.surface||!f.displayStats)return null;
-  return f;
- }catch(error){console.warn('prepared figures unavailable: '+key+' ('+(error?.message||error)+')');return null;}
+  const d=C.deserialize(design);delete d.consolidatedParts;C.remount(d,{keepFitPose:true});C.syncCompartments(d);
+  ship=d;shipGen++;hullKey='';lastInfo=null;lastOverlap='';lastStructureHullKey=null;authoringKey=null;
+  const state=settledState=C.publicJSON(d);post=(m,t)=>['geometry','stats','surfaceGeometry','authoringGeometry','structureGeometry','placementResolution'].includes(m.type)?messages.push(m):kept.post(m,t);
+  await handleUpdate({type:'update',designId:null,gen:0,reset:true,state,what:['all'],view:{coded:true},statsDelay:0,alone:true});
+  const geometry=messages.find(m=>m.type==='geometry'),stats=messages.find(m=>m.type==='stats');if(!geometry||!stats||!lastStats)throw Error('design not worked out');
+  if(stats.provisional)throw Object.assign(new Error('配置の計算・修正が完了していない部品があります'),{code:'placement-unresolved'});
+  for(const [k,g] of Object.entries(stats.geos||{}))geometry.geos[k]=g;if(stats.geos){geometry.glow=stats.glow;geometry.ranges=stats.ranges;}
+  const serial=C.serialize(ship),{profile}=lastStats,displayStats=stats.stats,center=profile?.surface?.offset?{center:profile.surface.offset}:{};
+  const built=serial.surfaces?G.fleetGeometry(ship,{variants:true,...center}):{model:G.fleetGeometry(ship,center),trial:G.fleetGeometry(ship,{trial:true,...center})};
+  for(const v of [built.model,built.trial])for(const m of Object.values(v.meshes))m.geo=geoOut(m.geo);
+  // The tables are packed last: the figures and the models have filled every one of them.
+  return {serial,use:{state,serial,profile,displayStats,caches:packCaches(ship,{runtime:true}),model:built.model,trial:built.trial},
+   edit:{geometry:{geos:geometry.geos,glow:geometry.glow,ranges:geometry.ranges,fitRanges:geometry.fitRanges,bounds:geometry.bounds,grid:geometry.grid,dims:geometry.dims,state:geometry.state,surfaceReport:geometry.surfaceReport,caches:geometry.caches},stats:{armoredRecord:stats.armoredRecord,placementDraftStatus:stats.placementDraftStatus,interior:stats.interior}},
+   settle:C.deckHeatSettle?.(ship,lastStats.S)??null};
+ }finally{({ship,hullKey,lastInfo,lastOverlap,view,lastStats,lastStructureHullKey,authoringKey,post,settledState}=kept);shipGen++;if(lastStats)lastStats.gen=shipGen;}
+}
+// The bytes of a design's file. json: the design exactly as the file is to hold it.
+async function designFile(json,made,opts={}){
+ const raw=new TextEncoder().encode(json),{state,serial,profile,displayStats,...shape}=made.use,{surfaceReport,...geometry}=made.edit.geometry,caches=geometry.caches,shared=shareFaces(profile,caches?.geoProxy?.surfaces);
+ const figures={state,serial,profile:shared.profile,displayStats,notes:{stats:made.edit.stats,surfaceReport}};shape.faces=shared.faces;if(shared.faces)geometry.caches={...caches,geoProxy:{...caches.geoProxy,surfaces:shared.surfaces}};
+ return KSDesignFile.join(opts.designGzip||await (opts.gzip||KSDesignFile.gzip)(raw),await KSDesignFile.sha256(raw),{...madeBy(),...(opts.refs?{refs:opts.refs}:{})},{figures:KSPack.encode(figures),shape:KSPack.encode(shape),edit:KSPack.encode({geometry})},opts.gzip);
+}
+// A file's design and, when it was worked out under this version, its sections (read when asked for). null: not a design file.
+async function readDesignFile(bytes){
+ const f=KSDesignFile.split(bytes);if(!f)return null;const raw=await KSDesignFile.gunzip(f.design,64e6),json=new TextDecoder().decode(raw);
+ const whole=f.head&&f.head.design.sha256===await KSDesignFile.sha256(raw),current=!!whole&&madeHere(f.head.made);let use=null,notes=null;
+ const openedUse=()=>use||(use=(async()=>{const {notes:n,...figures}=await f.section('figures');notes=n;return openUse({...figures,...await f.section('shape')});})());
+ const openedEdit=async()=>{const u=await openedUse(),{geometry}=await f.section('edit');return openEdit({geometry:{...geometry,surfaceReport:notes.surfaceReport},stats:{...notes.stats}},u);};
+ return {json,current,use:()=>current?openedUse():Promise.resolve(null),edit:()=>current?openedEdit():Promise.resolve(null)};
+}
+// A file from a player: its tables stand only beside the design they are of (the state they hold is that design, once the design has gone through
+// the ordinary load), and none of their texts can be mark-up (the screens write some of them as they are).
+// A design's text however it was read: a mount set down holds its defaults (float:false), one just read from a save does not.
+function designText(value){const d=C.deserialize(typeof value==='string'?JSON.parse(value):value);delete d.consolidatedParts;const {structuralMaterial,armoredMaterial,...own}=C.serialize(d);return JSON.stringify(own);}
+function openedHolds(json){if(!opened)return false;if(opened.json===json)return true;if(opened.other===json)return false;if((opened.text||=designText(opened.json))===designText(json)){return true;}opened.other=json;return false;}
+function fileAgrees(json,use,edit){
+ const text=designText(json);if(designText(JSON.stringify(C.serialize(JSON.parse(use.state))))!==text||designText(JSON.stringify(use.serial))!==text||edit.geometry.state!==use.state)return false;
+ const seen=new Set(),walk=[use,edit];
+ while(walk.length){const v=walk.pop();if(typeof v==='string'){if(v.includes('<')&&v!==use.state)return false;continue;}if(!v||typeof v!=='object'||v===use.serial||seen.has(v)||ArrayBuffer.isView(v))continue;seen.add(v);
+  if(Object.prototype.toString.call(v)==='[object Map]')for(const [k,x] of v)walk.push(k,x);else if(Object.prototype.toString.call(v)==='[object Set]')for(const x of v)walk.push(x);else for(const k of Object.keys(v)){walk.push(k);walk.push(v[k]);}}
+ return true;
+}
+// The design last opened from its file, kept packed: the trial or the battle of the same design reads its models from it.
+let opened=null;
+async function exampleFile(key){const asset=exampleAsset(key);if(!asset)return null;const blob=await exampleBytes(asset),bytes=new Uint8Array(blob instanceof Blob?await blob.arrayBuffer():blob);if(asset.sha256&&typeof KSAssetCache==='undefined'&&await sha256Hex(bytes)!==asset.sha256)throw Error('file checksum mismatch');return bytes;}
+// The worked-out part of a bundled design (or of the file just opened, for the design it holds); null when there is none of this version.
+async function preparedDesign(job,djson){
+ try{
+  const bytes=job.key?await exampleFile(job.key):djson&&openedHolds(djson)?opened.bytes:null;if(!bytes)return null;
+  const f=await readDesignFile(bytes);return f?.current?await f.use():null;
+ }catch(error){console.warn('prepared design unavailable: '+(job.key||'opened file')+' ('+(error?.message||error)+')');return null;}
+}
+// The figures and models a file brought, answered as if they had just been worked out. The worker's design is the same one with its tables restored.
+function replayOpened(job){
+ const {edit,use}=opened.parts;opened.parts=null;
+ lastInfo=use.displayStats.info;lastOverlap=overlapSig(lastInfo);hullKey=hullMeshKey(ship);lastStructureHullKey=structureHullKey(ship);
+ try{C.rayEnv(ship,[ship.hull.L/2,1e7,0],[0,-1,0]);}catch(e){/* empty hull */}authoringKey=authoringGeometryKey(ship);settledState=null;
+ lastStats={S:null,displayStats:use.displayStats,profile:use.profile,gen:shipGen};
+ const transfer=[];for(const g of Object.values(edit.geometry.geos))if(g)transfer.push(g.pos.buffer,g.nor.buffer,g.uv.buffer,g.col.buffer,g.idx.buffer);
+ post({type:'geometry',gen:job.gen,...edit.geometry,prepared:true,meshMs:0,syncMs:0,totalMs:0},transfer);
+ post({type:'stats',gen:job.gen,...edit.stats,provisional:false,statsMs:0,prepared:true});
 }
 
 async function handleBuild(job) {
@@ -847,6 +1148,21 @@ async function handleBuild(job) {
   // Completed records restore native caches too. Older public-state-only
   // records derive compartments once; the editor reset reuses the settled state.
   let b = null, src = 'built';
+  // 2026-12-22 #183 a bundled design, or a file the player gives (job.file), brings its figures, models and tables.
+  try {
+    const bytes = job.file ? new Uint8Array(job.file) : await exampleFile(job.key), f = bytes && await readDesignFile(bytes);
+    if (job.file && !f) throw Object.assign(new Error('設計図のファイルではありません'), {code: 'design-file'});
+    if (f?.current) {
+      const use = await f.use(), edit = await f.edit(), d = JSON.parse(use.state);
+      if ((!job.file || fileAgrees(f.json, use, edit)) && restoreCaches(d, use.caches)) {
+        ship = d; shipGen++; hullKey = ''; lastInfo = null; lastOverlap = ''; lastStats = null; const state = settledState = C.publicJSON(ship);
+        opened = {state, json: JSON.stringify(use.serial), bytes, parts: {use, edit}};
+        post({type: 'built', id: job.id, key: job.key, state, ms: now() - t0, src: 'prepared'}); return;
+      }
+    }
+    if (job.file) { opened = null; post({type: 'built', id: job.id, json: f.json, src: 'design', ms: now() - t0}); return; }
+  } catch (error) { if (job.file) throw Object.assign(new Error('設計図のファイルを読めません（' + (error?.message || error) + '）'), {code: error?.code || 'design-file'}); console.warn('prepared design unavailable: ' + job.key + ' (' + (error?.message || error) + ')'); }
+  opened = null;
   const disk = await diskGet('k:' + job.key);
   if (disk && disk.state) { try { b = JSON.parse(disk.state); if (!disk.caches || !restoreCaches(b, disk.caches)) C.syncCompartments(b); src = 'disk'; } catch (e) { b = null; } }
   if (!b) { b = await loadExample(job.key); C.remount(b, {keepFitPose: true}); C.syncCompartments(b);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */ }
@@ -854,6 +1170,15 @@ async function handleBuild(job) {
   const state = settledState = C.publicJSON(ship);
   post({type: 'built', id: job.id, key: job.key, state, ms: now() - t0, src});
   if (src === 'built') diskPut({id: 'k:' + job.key, state});
+}
+
+// 2026-12-22 #183 (user「ゲームの側でもJSON＋3Dデータと割り付け表、性能表で設計図を書き出す方式」): the design the player exports, with all that was worked
+// out of it. The file it was opened from is given back when it still holds that design; otherwise the design is worked out from its JSON, as a bundled one is.
+async function handleExport(job) {
+  const json = JSON.stringify(job.design);
+  if (openedHolds(json)) { post({type: 'designFile', id: job.id, file: opened.bytes.slice().buffer, src: 'opened'}); return; }
+  const made = await computeDesign(JSON.parse(json)), file = await designFile(json, made);
+  post({type: 'designFile', id: job.id, file: file.buffer, src: 'computed'}, [file.buffer]);
 }
 
 let trialHold = null;
@@ -937,7 +1262,7 @@ const recShip = (rec) => rec.d || (rec.d = rehydrate(rec.state, rec.paint, rec.c
 // design whose model the caller already has. A record holds the built ship (d) only once something needs it.
 function handleCraftPrice(job){
  const d=C.deserialize(job.design);C.remount(d, {keepFitPose: true}); C.syncCompartments(d);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */
- const stats=C.computeStats(d);post({type:'craftPrice',id:job.id,price:{...C.designCost(stats),costBy:stats.costBy,crewCount:stats.crew,version:C.COST_MODEL.version}});
+ const stats=C.computeStats(d);post({type:'craftPrice',id:job.id,price:{...C.designCost(stats),costBy:stats.costBy,crewCount:C.craftEmbarkedCrew(stats)/* 2026-12-23 #133: who flies it when a ship carries it, as craftCombat's record */,version:C.COST_MODEL.version}});
 }
 // (A plain function: the fleet job itself waits on the disk cache.)
 function handleFleet(job) { return fleetJob(job); }
@@ -958,13 +1283,21 @@ async function fleetJob(job) {
   }
   if (job.prepareOnly && !(await diskOpen())) { post({type: 'fleet', id: job.id, src: 'unavailable', cacheSaved: false, ms: now() - t0}); return; }
   const djson = job.key ? '' : JSON.stringify(job.design), dkey = job.key ? 'k:' + job.key + (job.paint ? '#' + job.paint : '') : 'd:' + designHash(djson);
-  let rec = fleetBuilt.get(dkey), src = rec ? 'memory' : '', save = false;
+  let rec = fleetBuilt.get(dkey), src = rec ? 'memory' : '', save = false, readyModels = null;
   const matches = r => !djson || r.designJSON === djson || JSON.stringify(r.serial) === djson;
   if (rec && !matches(rec)) { rec = null; src = ''; }
   if (rec) fleetKeep([dkey, rec.alias], rec);
   else {
     rec = null;
     // v13 LOAD the disk cache: the record of this design, or (a repainted example) the plain example's build.
+    // 2026-12-22 #183 a bundled design (or the file just opened) is worked out already: nothing is computed and nothing stored.
+    const ready = job.paint && !job.key ? null : await preparedDesign(job, djson);
+    if (ready) {
+      const own = !job.paint;
+      rec = {d: null, cacheId: dkey, state: ready.state, paint: own ? null : job.paint, caches: own ? ready.caches : null, stats: null, displayStats: own ? ready.displayStats : null, profile: own ? ready.profile : null, serial: own ? ready.serial : null, designJSON: djson};
+      src = 'prepared'; if (own) { rec.ready = true; readyModels = {m: ready.model, t: ready.trial}; }
+      else { recShip(rec); rec.state = C.publicJSON(rec.d); rec.paint = null; save = true; }
+    }
     if (!rec) {
       let disk = await diskGet(dkey), fallback = false;
       if (disk && !matches(disk)) disk = null;
@@ -979,7 +1312,7 @@ async function fleetJob(job) {
     // Prefer the completed disk bundle even when this design is open in the
     // editor: repacking its native graph/catalogue would repeat expensive work.
     if (!rec && djson && ship && lastStats?.profile && lastStats.gen === shipGen && JSON.stringify(C.serialize(ship)) === djson) {
-      try { const state = C.publicJSON(ship), caches = packCaches(ship, {runtime: true}); rec = {d: ship/* 2026-11-27 (the trial of an Imperial on an iPhone): the editor's own ship, not a second copy rebuilt from its packed caches; nothing here edits it (the model works on a render clone where doors move) and the editor waits while the trial loads. The copy doubled the worker's ship for the whole trial (trialHold) */, state, caches, stats: lastStats.S, profile: lastStats.profile, serial: job.design}; src = 'editor'; save = true; } catch (e) { rec = null; }
+      try { const state = C.publicJSON(ship), caches = packCaches(ship, {runtime: true}); rec = {d: ship/* 2026-11-27 (the trial of an Imperial on an iPhone): the editor's own ship, not a second copy rebuilt from its packed caches; nothing here edits it (the model works on a render clone where doors move) and the editor waits while the trial loads. The copy doubled the worker's ship for the whole trial (trialHold) */, state, caches, stats: lastStats.S, displayStats: lastStats.displayStats || null, profile: lastStats.profile, serial: job.design}; src = 'editor'; save = true; } catch (e) { rec = null; }
     }
     if (!rec) {
       const d = job.key ? await loadExample(job.key) : C.deserialize(job.design); delete d.consolidatedParts;/* additional save-format review (FAIL-a) */ if (job.paint) d.paint = job.paint;
@@ -997,13 +1330,12 @@ async function fleetJob(job) {
   // 2026-11-23 (user: 「データそのものにどのバージョンで作ったかを表示するようにして、現行のバージョンでなければ再生成、現行のバージョンならそのまま」)
   // An example's prepared profile (its catalogue row, made from this design by scripts/refresh-examples.cjs) is the ship's
   // profile while the row's whole model key is the current one; otherwise the figures are computed as for any design. The
-  // row leaves out the surface meshes, so a surface design (or a repainted example) computes its own.
+  // row leaves out the surface meshes: a surface design has its profile in its own file (preparedDesign above), or it is computed (a repainted example, a file of another version).
   let exampleProfile = false;
-  if (!rec.profile && job.key && !job.paint && rec.surfaces) { const row = exampleRow(job.key); if (row?.p && row.model?.modelKey === C.profileModelKey() && row.model.surface) { const f = await loadPreparedFigures(job.key); if (f) { rec.profile = f.profile; rec.displayStats = f.displayStats; rec.stats = null; exampleProfile = 'prepared'; save = true; } } }
-  if (!rec.profile && job.key && !job.paint && !rec.surfaces) { const row = exampleRow(job.key); if (row?.p && row.model?.modelKey && !row.model.surface && row.model.modelKey === C.profileModelKey()) { const {catalogOnly, ...p} = row.p; rec.profile = p; exampleProfile = true; } }
+  if (!rec.profile && job.key && !job.paint && !rec.surfaces) { const row = exampleRow(job.key); if (row?.p && row.model?.modelKey && !row.model.surface && row.model.modelKey === C.profileModelKey(C.storedKinds(row.model))) { const {catalogOnly, ...p} = row.p; rec.profile = p; exampleProfile = true; } }
   const lite = !!job.lite && !rec.surfaces;
   // Figures and profile: the derived-data cache (design content + model key) before computing them.
-  let derived = null, profileSrc = lite ? null : exampleProfile === 'prepared' ? 'prepared' : 'record';
+  let derived = null, profileSrc = lite ? null : rec.ready ? 'prepared' : 'record';
   if (!lite && (!rec.profile || !rec.stats && !rec.displayStats)) {
     const id = await derivedId(job, djson), hit = await derivedGet(id);
     if (hit) { rec.profile = hit.profile; rec.displayStats = hit.displayStats; rec.stats = null; save = true; profileSrc = 'derived'; }
@@ -1018,9 +1350,14 @@ async function fleetJob(job) {
   if (derived && displayStats && profile) await derivedPut(derived, profile, displayStats);
   if (!job.statsOnly) {
     gid = 'g|' + rec.cacheId + (job.trial ? '|t' : '|m');
-    stored = await diskGet(gid);
-    if (stored?.identity !== identity) stored = null;
-    geometry = stored && stored.geometry || null;
+    // A bundled design's record kept in memory holds no models: they are read from its file again.
+    if (!readyModels && rec.ready) { const again = await preparedDesign(job, djson); if (again) readyModels = {m: again.model, t: again.trial}; }
+    if (readyModels) geometry = readyModels[job.trial ? 't' : 'm'];
+    else {
+      stored = await diskGet(gid);
+      if (stored?.identity !== identity) stored = null;
+      geometry = stored && stored.geometry || null;
+    }
     if (geometry) { for (const m of Object.values(geometry.meshes)) if (m.geo) for (const k of ['pos', 'nor', 'uv', 'col', 'idx']) if (m.geo[k]) transfer.push(m.geo[k].buffer); }
     else {
       // A surface design's model and trial variants come from one build (they share their meshes); the other
@@ -1040,7 +1377,7 @@ async function fleetJob(job) {
     records.push(main);
     if (rec.alias !== rec.cacheId) records.push({id: rec.alias, alias: rec.cacheId});
   }
-  const cacheSaved = records.length ? await diskPutMany(records) : !!stored || src === 'disk';
+  const cacheSaved = records.length ? await diskPutMany(records) : !!stored || src === 'disk' || !!rec.ready;
   if (job.prepareOnly && job.silent) post({type:'fleet',id:job.id,src,cacheSaved,geoCached:!!stored,ms:now()-t0,profileSrc});
   // profileKnown/statsKnown: the page already holds this design's profile or figures (same design, same engine).
   else if (job.statsOnly) post({type: 'fleet', id: job.id, stats: displayStats, profile: job.profileKnown ? null : profile, design: serial, ms: now() - t0, src, cacheSaved, profileSrc});
@@ -1082,6 +1419,7 @@ async function pump() {
         if (job.type === 'update') await handleUpdate(job);
         else if (job.type === 'build') await handleBuild(job);
         else if (job.type === 'fleet') await handleFleet(job);
+        else if (job.type === 'export') await handleExport(job);
         else if (job.type === 'craftPrice') handleCraftPrice(job);
         else if (job.type === 'placement') await handlePlacement(job);
         else if (job.type === 'trenchArmament') await handleTrenchArmament(job);
@@ -1143,7 +1481,7 @@ function connectInline(deliver) {
 }
 // Read-only diagnostic for tests: each kept fleet record's counted size, its size measured now and whether it holds a profile.
 function fleetRecordSizes() { return [...new Set(fleetBuilt.values())].map(r => ({bytes: r.bytes || 0, profile: !!r.profile, measured: cacheBytes({state: r.state, caches: r.caches, profile: r.profile, displayStats: r.displayStats, serial: r.serial})})); }
-return {listenWorker, connectInline, packCaches, disk: DISK, fleetRecordSizes, abandoned, loadExample, derived: DERIVED, statsOut, displayProjectionHash, loadPreparedFigures, preparedReplacer, preparedReviver};
+return {listenWorker, connectInline, packCaches, computeDesign, designFile, readDesignFile, madeBy, disk: DISK, fleetRecordSizes, abandoned, loadExample, derived: DERIVED, statsOut, displayProjectionHash};
 })();
 if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof importScripts === 'function' && self.__ksWorker) YardEngine.listenWorker(self);
 

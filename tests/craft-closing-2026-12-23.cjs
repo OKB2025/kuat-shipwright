@@ -7,12 +7,8 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,data}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),plain=x=>JSON.parse(JSON.stringify(x));
-/* The power for turning still follows the thrust per watt from before #170, which raised it 6.16 times: with it the craft shut down for heat after two minutes
-   of turning, whatever their speed. Its own correction changes stored figures and comes with their next rebuild; the craft of these tests have it already
-   (k is 1 once the rate itself is corrected). */
-const k=5e14*6.1184/C.THRUST_SCALE/(C.THRUSTER.powerWPerM3/C.THRUSTER.supportTPerM3);
-const made={};function craft(key){if(!made[key]){const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz'))))),p=plain(C.fleetProfile(C.computeStats(s),s.name,s)),g=p.grid,less=g.attitude*(1-k);
- g.attitude-=less;g.fixed-=less;for(const r of g.fixedLoads)if(r.id==='hotel')r.weight-=less;for(const r of g.powerPaths)if(r.to==='hotel')r.cap-=less;made[key]=p;}return plain(made[key]);}
+// (Until #188 corrected the power for turning itself, the craft of these tests were given the corrected one by hand.)
+const made={};function craft(key){if(!made[key]){const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz'))))),p=plain(C.fleetProfile(C.computeStats(s),s.name,s));made[key]=p;}return plain(made[key]);}
 const face=(u,t)=>{const d=C.norm(C.sub(t.pos,u.pos));return Math.acos(Math.min(1,Math.max(-1,C.dot(u.shieldFace,d))))*180/Math.PI;};
 
 test('a craft closes at a speed it can take off again before the fight, and never above its cruise',()=>{
@@ -30,6 +26,7 @@ test('a run at a ship comes down to the speed of the pass, and the bow can come 
 test('a strike: the craft face their field at the ship they are sent against, let every round go and come home through its point defence',()=>{
  const home=C.fleetUnit('h','dreadnaught',plain(data.designs.dreadnaught.p),0),foe=C.fleetUnit('s','munificent',plain(data.designs.munificent.p),1);home.pos=[-60000,0,0];foe.pos=[0,0,0];foe.yaw=Math.PI;foe.order={...foe.order,type:'hold',fire:true,launch:false};
  const B=C.fleetBattle([home,foe],true);B.seed=3;C.fleetAirSetup(B,[{home:'h',type:'dsnX',count:12}],{dsnX:{p:craft('x_wing_remodel'),liftSpare:0}},{});
- let checked=0;for(let i=0;i<4*420;i++){home.order={...home.order,type:'hold',fire:true};C.fleetTick(B,.25,{});for(const u of B.units)if(u.sortie&&!u.dead&&!u.out&&u.order.type==='move'&&!u.dockCorridor){const d=C.len(C.sub(u.pos,foe.pos));if(d>20000&&d<25000){checked++;assert.ok(face(u,foe)<5,`${u.id} at ${d|0} m: its field is ${face(u,foe)|0}° off the ship`);}}}
+ /* 2026-12-23: the first sortie only — with the turning heat put right all 12 are aboard again by 216 s and, refuelled and rearmed, go out once more at 414 s */const home1=()=>(B.air.log.landed?.[0]||0)+B.units.filter(u=>u.sortie&&(u.dead||u.out)).length>=12;
+ let checked=0;for(let i=0;i<4*420&&!home1();i++){home.order={...home.order,type:'hold',fire:true};C.fleetTick(B,.25,{});for(const u of B.units)if(u.sortie&&!u.dead&&!u.out&&u.order.type==='move'&&!u.dockCorridor){const d=C.len(C.sub(u.pos,foe.pos));if(d>20000&&d<25000){checked++;assert.ok(face(u,foe)<5,`${u.id} at ${d|0} m: its field is ${face(u,foe)|0}° off the ship`);}}}
  const L=B.air.log,lost=B.units.filter(u=>u.sortie&&(u.dead||u.out)).length;assert.ok(checked>20,'craft on their way in were looked at: '+checked);assert.equal(L.launched[0],12);assert.ok(L.released[0]>=40,'rounds let go: '+L.released[0]);assert.ok(L.landed[0]>=10,'home again: '+L.landed[0]);assert.ok(lost<=2,'lost: '+lost);
 });

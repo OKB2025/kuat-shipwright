@@ -188,8 +188,10 @@ test('saved craft retain the validated engine profile and mass-bound conversion 
   {const saved=d.craft.powerProfile.propulsion.engines[0];near(saved.wattsPerNewton, driveWattsPerNewton*(1-C.PROPULSION.wasteFraction)/C.engineOperatingPoint(saved,saved.ratedInputW).efficiency);}
   const key = R.registerDesignCraft(d);
   near(R.CRAFT[key].powerProfile.propulsion.ratedAccelMps2, fundedAcceleration); // PR #112 curve-B: rated figure rebound to the funded operating point
-  assert.deepEqual(plain(C.cleanDesignCraft(plain(d)).craft.powerProfile),
-    plain(d.craft.powerProfile));
+  // 2026-12-23 #188 (expectation changed): every figure alike within rounding (1e-12). It was an exact match, which this fixture's rated thrust held by chance: at
+  // THRUST_SCALE 37.53839 the second pass gives 12412350268.651459 for 12412350268.651457. The 18 bundled craft's profiles come through a second pass bit for bit.
+  const alike = (a, b, at) => { if (a && b && typeof a === 'object' && typeof b === 'object') { assert.deepEqual(Object.keys(a).sort(), Object.keys(b).sort(), at); for (const k of Object.keys(a)) alike(a[k], b[k], at + '/' + k); } else if (typeof a === 'number' && typeof b === 'number') assert.ok(Math.abs(a - b) <= Math.abs(b) * 1e-12, `${at}: ${a} != ${b}`); else assert.equal(a, b, at); };
+  alike(plain(C.cleanDesignCraft(plain(d)).craft.powerProfile), plain(d.craft.powerProfile), 'powerProfile');
   const invalid = plain(p);invalid.propulsion.engines[0].driveProfileId = 'unbounded';
   const cleaned = C.cleanCraftPowerProfile(invalid);
   assert.equal(cleaned.propulsion.ratedThrustN, 0);
@@ -352,7 +354,9 @@ test('aircraft foil deployment controls the connected local cooling capacity', (
     // funded for the heat offered (here 99% of the rating), so the exact 1e17 / 1e16 became a ratio: stowed is one tenth.
     assert.equal(s.drive.fo.d[0],foil);caps[foil]=s.drive.ht.cap;assert.ok(caps[foil]>0&&caps[foil]<=(foil?1e17:1e16)*(1+1e-12));
   }
-  assert.ok(Math.abs(caps[0]/caps[1]-.1)<1e-9,'a stowed foil leaves one tenth of the capacity: '+caps);
+  // 2026-12-23 expectation changed (#193, the repair of folded craft that hardly accelerated after standing still): the cooling power is reserved over what the converter can reject now,
+  // not over its rating. Offered more heat than the stowed one can take, it gives its whole tenth of the rating (before: that tenth times the 56% the open one needs, so the ratio was exact).
+  near(caps[0],1e16,'a stowed foil leaves one tenth of the rating, all of it used');assert.ok(caps[1]>5*caps[0]&&caps[1]<1e17,'the open one is funded for the heat offered: '+caps);
   assert.equal(C.cleanCraftPowerProfile(p).foils.length,1);
 });
 

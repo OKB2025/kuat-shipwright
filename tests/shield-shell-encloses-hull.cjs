@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error(){}}});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx),D=vm.runInContext('YardFleetData',cx).designs,profiles=Object.entries(D).map(([k,d])=>[k,d.p]).filter(([,p])=>p&&p.len);
-const boxShell=p=>C.hullHalf(p).map(v=>v*1.2+(p.cls?.craft?0:20));
+const boxShell=p=>C.hullHalf(p).map(v=>v*1.2+Math.min(20,p.len/30)/* 2026-12-22 #133 (user「小型機扱いは無くす」): was 0 for a craft, 20 m for a ship */);
 // The farthest corner of every cell of the height field, in shell units (1 = on the shell).
 function reach(p,s){const sh=C.hullShape(p);let rho=0;
  for(let i=0;i<sh.nx;i++)for(let j=0;j<sh.nz;j++){const k=i*sh.nz+j;if(!(sh.top[k]>=sh.bot[k]))continue;

@@ -226,7 +226,7 @@ const UV_WHITE = [0.03, 0.03, 0.47, 0.97], UV_WINDOW = [0.53, 0.05, 0.97, 0.95];
 
 // ---------- colours ----------
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const PAINT = hex('#c6cbd0'), STRUCT_PAINT = hex('#ced2d6'), STRUCT_DARK = [112, 124, 136], STRUCT_CIS = [166, 173, 182];
+const PAINT = hex('#c6cbd0'), STRUCT_PAINT = hex('#ced2d6'), STRUCT_DARK = [112, 124, 136], STRUCT_CIS = [166, 173, 182], WHEEL_TYRE = [58, 61, 66], WHEEL_HUB = [150, 156, 163];
 // Armoured plating reads as smooth, slightly lighter panels (and steel blue in the coded view).
 const PLATE_PAINT = [212, 216, 218], PLATE_DARK = [122, 134, 146], PLATE_CIS = [184, 191, 200], PLATE_CODED = [92, 128, 166];
 // The Separatist fleet's light blue-grey plating (Separatist blue markings are
@@ -591,18 +591,18 @@ function surfaceBatteryMesh(g,f,ship){
  for(let i=0;i<Math.min(16,p.barrels||1);i++){const x=(i%per-(per-1)/2)*iw/per*.86,y=(Math.floor(i/per)-(rows-1)/2)*ih/(rows+1);axisFrustum(g,at(x,y,back+.002),at(x,y,back+.008),r*1.30,r*1.30,[69,78,86],true,false,8);axisFrustum(g,at(x,y,back+.009),at(x,y,back+.011),r,r,[8,12,17],true,false,8);}
 }
 // Compact aircraft pods and repeated ship cells use the same Core descriptor,
-// including their actual muzzles, launch direction and per-round range. Craft
-// keep their selected stores instead of inheriting the ship-cell payload.
+// including their actual muzzles, launch direction and per-round range. Tubes
+// and pylons fire the stores the design selected, on any design (2026-12-22 #133).
 function craftLaunchers(model){
- const craft=!!C.isCraft(model),L=craft&&C.craftLoadout?C.craftLoadout(model):null,ld=L?.stations?.length?C.normalizeLoad(L.stations,L.load,L.load):[],out=[];
+ const L=C.craftLoadout?C.craftLoadout(model):null,ld=L?.stations?.length?C.normalizeLoad(L.stations,L.load,L.load):[],out=[];
  for(const f of surfaceRenderFits(model)){const d=C.FITS[f.k];if(!d||f.float)continue;
   if(C.isConcussionLauncher(f)||d.assetLauncher/* 2026-12-17 the R24 launchers (one ship missile an opening) */){
    let launcher=C.missileLauncherSpec(f);if(!launcher)continue;
-   const i=craft?(L?.stations||[]).findIndex(st=>C.isConcussionLauncher(st.fit)):-1;
+   const i=(L?.stations||[]).findIndex(st=>st.ids?.includes('f'+f.id)&&!!C.stationOwnLoad(st))/* 2026-12-22 #133 a launcher whose load the design names fires that load; another its own round */;
    if(i>=0){const q=ld[i],o=C.ORDNANCE[q?.k];if(!o?.guided||!(q.n>0))continue;launcher={...launcher,tt:o.tt,ion:!!o.ion,kind:q.k,range:o.range,speed:o.speed,ammo:q.n,ammo0:q.n};}
    out.push(launcher);continue;
   }
-  if(!craft||!d.store)continue;const i=(L?.stations||[]).findIndex(st=>st.fit===f.k),q=ld[i],o=C.ORDNANCE[q?.k];if(!o?.guided||!(q.n>0))continue;
+  if(!d.store)continue;const i=(L?.stations||[]).findIndex(st=>st.ids?.includes('f'+f.id))/* 2026-12-23 the station this store belongs to (it was the first of its kind) */,q=ld[i],o=C.ORDNANCE[q?.k];if(!o?.guided||!(q.n>0))continue;
   const fr=C.fitFrameOf(f);out.push({id:f.id,origin:C.add(C.fitOrigin(f),C.mul(fr.up,d.hm*.5)),axis:fr.fw,salvo:1,cycle:1.2,tt:o.tt,ion:!!o.ion,kind:q.k,range:o.range,speed:o.speed,ammo:q.n,ammo0:q.n});}
  return out;
 }
@@ -1339,6 +1339,47 @@ void main(){
  if(uRing.y>0.0){float dn=dot(rd,uAxis);if(abs(dn)>1e-6){float tr=-dot(o,uAxis)/dn;vec3 rp=o+rd*tr;float r=length(rp);
   if(tr>0.0&&tr<tp&&r>uRing.x&&r<uRing.y){vec4 rc=ring(rp,tr);float al=rc.a+base.a*(1.0-rc.a);vec3 pre=rc.rgb*rc.a+base.rgb*base.a*(1.0-rc.a);base=vec4(al>0.0?pre/al:vec3(0.0),al);}}}
  gl_FragColor=base;}`;
+// 2026-12-22 #181 (user「車両の試験は地上で行って。」) The ground near the eye in a vehicle's trial, with the day's sky over it. It covers the
+// planet of FS_PLANET near the ground and gives way to it as the eye climbs (the air thins at FS_PLANET's own rate). The planet's centre is some 6,000 km away, too far for a 32-bit float to tell a metre: the height of
+// the eye (uH) and the vertical (uUp) come worked out from the renderer, and the distance to the surface follows from them. The plates of the
+// city's deck lie on squares of 8, 64 and 512 m, laid out by the place on the ground (uOff, the eye's, within the 4,096 m they repeat in), so
+// they pass by as the vehicle moves. The shadows are the vehicles' own maps (shadowFleet).
+const GROUND_SHADOWS = 5, GROUND_PERIOD = 4096;
+const FS_GROUND = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform mat4 uInv;uniform vec3 uUp;uniform float uH;uniform float uR;uniform float uPix;uniform vec2 uOff;uniform vec3 uSun;uniform vec3 uSunCol;uniform sampler2D uShadow;uniform mat4 uSM[${GROUND_SHADOWS}];uniform vec4 uST[${GROUND_SHADOWS}];uniform vec2 uSK[${GROUND_SHADOWS}];varying vec2 vP;
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float unpackD(vec4 v){return dot(v,(255.0/256.0)/vec4(16777216.0,65536.0,256.0,1.0));}
+// A seam between plates, kept a pixel wide at least and paler for it.
+float seam(vec2 g,float cell,float width,vec2 foot){vec2 d=(0.5-abs(fract(g/cell)-0.5))*cell,w=max(vec2(width),foot*0.8),k=(1.0-smoothstep(w*0.5,w,d))*width/w;return max(k.x,k.y);}
+float tone(vec2 g,float cell,vec2 foot){return mix(h2(mod(floor(g/cell),${GROUND_PERIOD}.0/cell)+cell),0.5,smoothstep(cell*0.3,cell,max(foot.x,foot.y)));}
+float shade(mat4 M,vec4 T,vec2 K,vec3 p){if(K.x<=0.0)return 1.0;vec3 s=(M*vec4(p,1.0)).xyz*0.5+0.5;if(s.x<0.0||s.x>1.0||s.y<0.0||s.y>1.0||s.z<0.0)return 1.0;
+ float z=min(s.z,0.999)-K.y;vec2 t=(T.xy+s.xy*T.zw)/K.x-0.5,f=fract(t),b=(floor(t)+0.5)*K.x;float e=K.x;
+ float a0=step(z,unpackD(texture2D(uShadow,b))),a1=step(z,unpackD(texture2D(uShadow,b+vec2(e,0.0)))),a2=step(z,unpackD(texture2D(uShadow,b+vec2(0.0,e)))),a3=step(z,unpackD(texture2D(uShadow,b+vec2(e,e))));
+ return mix(mix(a0,a1,f.x),mix(a2,a3,f.x),f.y);}
+void main(){
+ vec4 a=uInv*vec4(vP,-1.0,1.0),b=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(b.xyz/b.w-a.xyz/a.w);
+ float c=dot(rd,uUp),q=uH/uR,B=(1.0+q)*c,Q=q*(2.0+q),D=B*B-Q,air=exp(-110.0*q),day=smoothstep(-0.10,0.25,dot(uUp,uSun)),sd=max(0.0,dot(rd,uSun));
+ vec3 haze=vec3(0.60,0.72,0.86)*uSunCol*mix(0.06,1.0,day);
+ if(c>=0.0||D<0.0){vec3 sky=mix(haze,vec3(0.15,0.33,0.68)*uSunCol*mix(0.03,1.0,day),pow(clamp(c,0.0,1.0),0.5));
+  sky+=uSunCol*vec3(1.0,0.94,0.84)*(smoothstep(0.99990,0.99996,sd)*3.0+pow(sd,900.0)*0.6+pow(sd,24.0)*0.16);gl_FragColor=vec4(min(sky,1.0),air);return;}
+ float t=uR*Q/(-B+sqrt(D));vec3 p=rd*t;vec2 g=uOff+p.xz;
+#ifdef PDERIV
+ vec2 foot=min(fwidth(g),vec2(t*uPix/max(0.002,-c)));
+#else
+ vec2 foot=vec2(t*uPix/max(0.02,-c));
+#endif
+ float alb=0.50+0.10*(tone(g,8.0,foot)-0.5)+0.12*(tone(g,64.0,foot)-0.5)+0.10*(tone(g,512.0,foot)-0.5);
+ vec3 col=vec3(alb)*vec3(1.0,0.985,0.96);
+ col*=1.0-0.42*seam(g,8.0,0.05,foot)-0.45*seam(g,64.0,0.35,foot);col=mix(col,vec3(0.66,0.64,0.58),0.55*seam(g,512.0,3.0,foot));
+ float sh=1.0;for(int i=0;i<${GROUND_SHADOWS};i++)sh*=shade(uSM[i],uST[i],uSK[i],p);
+ float sun=max(0.0,dot(normalize(uUp+p/uR),uSun));col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.06,1.0,day)+uSunCol*(1.6*sun*sh);
+ // the haze lies along the part of the line that is in the air (thinning by e every 8 km)
+ float x=uH/8000.0,thick=t*(x<0.01?1.0-x*0.5:(1.0-exp(-x))/x);
+ gl_FragColor=vec4(mix(1.0-exp(-col*1.25),haze,1.0-exp(-thick/9000.0)),1.0-smoothstep(4000.0,40000.0,uH));}`;
 // Hyperspace: a tunnel of blue-white streaks around the direction of travel,
 // drawn over the whole screen behind the ship.
 const FS_HYPER = `#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -1957,6 +1998,24 @@ class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
   }
+  // ground: {P: the flown vehicle's place about the planet's centre (the view's origin), R: the planet's radius, sun, star}; shadows: the units' shadow maps
+  drawGround(m, ground, shadows) {
+    const gl = this.gl;
+    if (this.pground === undefined) { try { this.pground = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + FS_GROUND); } catch (e) { console.error(e); this.pground = null; } }
+    const p = this.pground, inv = p && M4.inv(m.VP); if (!p || !inv) return;
+    const eye = m.eye, E = [0, 1, 2].map(i => ground.P[i] + eye[i]), r = Math.hypot(...E), h = r - ground.R; if (!(h > 0)) return;
+    const wrap = x => ((x % GROUND_PERIOD) + GROUND_PERIOD) % GROUND_PERIOD, S = this.sh, M = new Float32Array(16 * GROUND_SHADOWS), T = new Float32Array(4 * GROUND_SHADOWS), K = new Float32Array(2 * GROUND_SHADOWS); let n = 0;
+    if (S && shadows) for (const [u, t] of shadows) { if (n >= GROUND_SHADOWS) break; if (!t?.M) continue; const c = u.center || this.fleetCache?.get(u.key)?.center || [0, 0, 0];
+      M.set(groundShadowMatrix(t.M, u.rot || yawMatrix(u.yaw || 0), [0, 1, 2].map(i => u.pos[i] - eye[i]), c), 16 * n); T.set(t.uv, 4 * n); K.set([1 / S.size, t.bias * 1.5], 2 * n); n++; }
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p);
+    gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uUp, E.map(x => x / r)); gl.uniform1f(p.u.uH, h); gl.uniform1f(p.u.uR, ground.R); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
+    gl.uniform2fv(p.u.uOff, [wrap(E[0]), wrap(E[2])]); gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(ground));
+    for (const [k, v, set] of [['uSM', M, x => gl.uniformMatrix4fv(x, false, M)], ['uST', T, x => gl.uniform4fv(x, T)], ['uSK', K, x => gl.uniform2fv(x, K)]]) { const x = p.u[k] || p.u[k + '[0]']; if (x) set(x); }
+    if (S) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, S.t); gl.uniform1i(p.u.uShadow, 2); gl.activeTexture(gl.TEXTURE0); }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
+  }
   drawHyper(m, hyper) {
     const gl = this.gl;
     if (this.phyper === undefined) { try { this.phyper = compile(gl, VS_BG, FS_HYPER); } catch (e) { console.error(e); this.phyper = null; } }
@@ -1993,10 +2052,25 @@ const L1 = C.norm([0.55, 0.9, 0.45]), L2 = C.norm([-0.6, -0.35, -0.7]);
 // screen, fleet review) is one strong key light from high on the port bow, so the deck and the faces
 // forward catch it and the starboard walls fall dark, with the
 // rest left nearly black; 'space' takes the system's sun as the key. Highlights roll off on film's curve.
+// The ground and the day's sky for the renderer without WebGL (#181): one tone each, parted at the horizon the eye's height gives.
+function groundBackdrop(pixels, w, h, m, ground) {
+ const inv = M4.inv(m.VP); if (!inv) return; const at = (x, y) => { const v = [0, 1, 2, 3].map(i => inv[i] * x + inv[4 + i] * y + inv[8 + i] + inv[12 + i]); return [0, 1, 2].map(i => v[i] / v[3] - m.eye[i]); };
+ const E = [0, 1, 2].map(i => ground.P[i] + m.eye[i]), r = Math.hypot(...E), up = E.map(x => x / r), dip = -Math.sqrt(Math.max(0, 1 - (ground.R / r) ** 2)), o = at(-1, 1), dx = C.sub(at(1, 1), o).map(x => x / w), dy = C.sub(at(-1, -1), o).map(x => x / h);
+ for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k += 4) { const a = o[0] + dx[0] * x + dy[0] * y, b = o[1] + dx[1] * x + dy[1] * y, c = o[2] + dx[2] * x + dy[2] * y, s = (a * up[0] + b * up[1] + c * up[2]) / Math.hypot(a, b, c), g = s < dip; pixels[k] = g ? 92 : 104; pixels[k + 1] = g ? 94 : 140; pixels[k + 2] = g ? 98 : 190; }
+}
+// A place seen from the eye into a unit's shadow map: the map's matrix is for the model's own frame (shadowRender), which stands turned by
+// rot about centre c at pos (from the eye).
+function groundShadowMatrix(M, R, pos, c) {
+ const o = [0, 1, 2].map(i => c[i] - (R[3 * i] * pos[0] + R[3 * i + 1] * pos[1] + R[3 * i + 2] * pos[2])), out = new Float32Array(16);
+ for (let k = 0; k < 3; k++) for (let j = 0; j < 4; j++) out[4 * k + j] = M[j] * R[k] + M[4 + j] * R[3 + k] + M[8 + j] * R[6 + k];
+ for (let j = 0; j < 4; j++) out[12 + j] = M[j] * o[0] + M[4 + j] * o[1] + M[8 + j] * o[2] + M[12 + j]; return out;
+}
 const LOOKS = {
  flat: {L1, L2, C1: [1.05, 1.0, 0.94], C2: [0.22, 0.30, 0.42], sky: [0.30, 0.34, 0.40], gnd: [0.10, 0.11, 0.13], tone: 0, exp: 1, shadow: false},
  studio: {L1: C.norm([0.5, 0.7, -0.5]), L2: C.norm([-0.35, -0.3, 0.88]), C1: [1.8, 1.73, 1.62], C2: [0.07, 0.085, 0.11], sky: [0.065, 0.072, 0.086], gnd: [0.028, 0.03, 0.034], tone: 1, exp: 1, shadow: true},
  space: {C1: [1.95, 1.88, 1.76], C2: [0.04, 0.05, 0.065], sky: [0.035, 0.04, 0.05], gnd: [0.025, 0.025, 0.03], tone: 1, exp: 1, shadow: true},
+ // On the ground by day (a vehicle's trial, #181): the space key light, with the light of the sky and of the lit ground, thinning with the air.
+ ground: {C1: [1.95, 1.88, 1.76], C2: [0.04, 0.05, 0.065], sky: [0.17, 0.21, 0.28], gnd: [0.10, 0.10, 0.10], tone: 1, exp: 1, shadow: true},
  tunnel: {C1: [1.0, 1.15, 1.5], C2: [0.12, 0.17, 0.28], sky: [0.12, 0.17, 0.26], gnd: [0.06, 0.09, 0.15], tone: 1, exp: 1, shadow: true},
 };
 // Meshes that cast the key light's shadow (on the design screen; fleet assets take all their static meshes).
@@ -2010,8 +2084,8 @@ Renderer.prototype.pickLook = function (opt) {
  if (this.keyOverride && !(opt.fleet && (opt.planet || opt.sky || opt.hyper)) && opt.mode !== 'xray' && opt.mode !== 'cut') { const k = this.keyOverride.join(); if (this._kov?.k !== k) this._kov = {...LOOKS.studio, k, L1: C.norm(this.keyOverride)}; return this._kov; }
  if (!opt.fleet) return opt.mode === 'xray' || opt.mode === 'cut' ? LOOKS.flat : LOOKS.studio;
  if (!(opt.planet || opt.sky || opt.hyper)) return LOOKS.studio;
- const hk = opt.hyper ? (opt.hyper.k ?? 1) : 0, base = hk >= 1 ? LOOKS.tunnel : LOOKS.space, L = hk < 1 && opt.planet?.sun ? C.norm(opt.planet.sun) : LOOKS.studio.L1, sunColor=hk>=1?[1,1,1]:stellarLightColor(opt.planet),key = (base === LOOKS.tunnel ? 't' : L.map(v => v.toFixed(5)).join())+'|'+sunColor.join();
- if (this._look?.key !== key) {const tint=a=>a.map((v,i)=>v*sunColor[i]);this._look = {...base,key,sunColor,L1:L,L2:C.norm([-L[0],-L[1]-.5,-L[2]]),C1:tint(base.C1),C2:tint(base.C2),sky:tint(base.sky),gnd:tint(base.gnd)};}
+ const hk = opt.hyper ? (opt.hyper.k ?? 1) : 0, air = opt.ground && hk < 1 ? Math.round(20 * Math.exp(-110 * Math.max(0, Math.hypot(...opt.ground.P) / opt.ground.R - 1))) / 20 : 0, base = hk >= 1 ? LOOKS.tunnel : LOOKS.space, L = hk < 1 && opt.planet?.sun ? C.norm(opt.planet.sun) : LOOKS.studio.L1, sunColor=hk>=1?[1,1,1]:stellarLightColor(opt.planet),key = (base === LOOKS.tunnel ? 't' : L.map(v => v.toFixed(5)).join())+'|'+sunColor.join()+(air ? '|ground' + air : '');
+ if (this._look?.key !== key) {const tint=a=>a.map((v,i)=>v*sunColor[i]);this._look = {...base,key,sunColor,L1:L,L2:C.norm([-L[0],-L[1]-.5,-L[2]]),C1:tint(base.C1),C2:tint(base.C2),...Object.fromEntries(['sky','gnd'].map(k=>[k,tint(base[k].map((v,i)=>v+(LOOKS.ground[k][i]-v)*air))]))};}
  return this._look;
 };
 // The shadow map: one RGBA texture (depth packed into its bytes) with a depth buffer, laid out as one
@@ -2189,7 +2263,7 @@ function symmetryPlaneLines(ship, bounds, opts = {}) {
 function niceStep(v) { const e = Math.pow(10, Math.floor(Math.log10(v))), m = v / e; return (m < 1.5 ? 1 : m < 3.5 ? 2.5 : m < 7.5 ? 5 : 10) * e; }
 function gridLines(ship, bounds) {
   const envelope = typeof C.designEnvelope === 'function' ? C.designEnvelope(ship) : ship.hull;
-  const ls = lineSet(), L = envelope.L, W = Math.max(envelope.W, 40), st = niceStep(L / 14), y = bounds[1] - Math.max(8, envelope.H * 0.18);
+  const ls = lineSet(), L = envelope.L, W = Math.max(envelope.W, Math.min(40, L * .7)), st = niceStep(L / 14), y = bounds[1] - Math.max(Math.min(8, L * .14), envelope.H * 0.18);/* 2026-12-22 #178 under 58 m the grid's width and depth below follow the length */
   const x0 = Math.floor(-L * 0.2 / st) * st, x1 = Math.ceil(L * 1.2 / st) * st, z1 = Math.ceil(W * 0.9 / st) * st;
   for (let x = x0; x <= x1 + 1e-6; x += st) { const major = Math.abs(Math.round(x / st)) % 4 === 0; ls.seg([x, y, -z1], [x, y, z1], [110, 170, 200, major ? 70 : 24]); }
   for (let z = -z1; z <= z1 + 1e-6; z += st) { const major = Math.abs(Math.round(z / st)) % 4 === 0; ls.seg([x0, y, z], [x1, y, z], [110, 170, 200, major ? 70 : 24]); }
@@ -2299,6 +2373,12 @@ function meshOnePart(out,p,ship,opt,glow){
     // contact and picking. Keep it separate from the bell's skin, dimensions
     // and luminous throat in the full model and every editor preview.
     if(k==='engine'){const support=C.engineMountSupportGeometry?.(ship,p),T=support?.triangles||support?.tris;if(T?.length)hullTriangleMesh(out.struct,T,opt.coded?C.PARTS.struct.col:p.paint?hex(p.paint):ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT,48);}
+    // 2026-12-22 #178 a wheel: the part itself in a tyre's colour and a hub disc over both sides, drawn only (the hub is no part and weighs nothing).
+    if(k==='wheel'&&!(p.surfacePatch&&p.surfaceUnplaced)){
+      const T=C.structTriangles(p),bad=opt.info?.[p.id]?.overlap;hullTriangleMesh(out.struct,opt.preview?T:equipmentSkinTriangles(ship,'p'+p.id,T),bad?[240,91,85]:opt.coded?d.col:WHEEL_TYRE,36,opt.preview?251:255);
+      if(!opt.coded&&!bad){const hub=Object.fromEntries(Object.entries(p).filter(([q])=>!q.startsWith('_')));hub.s=[p.s[0]*.55,p.s[1]*.55,p.s[2]*1.03];hullTriangleMesh(out.struct,C.structTriangles(hub),p.paint?hex(p.paint):WHEEL_HUB,24,251);}
+      return;
+    }
     if(p._placementGeometry&&C.isShapePart(p)){
       const T=opt.preview?C.structTriangles(p):equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),target=p.plate?out.plate:out.struct,tone=opt.coded?d.col:p.paint?hex(p.paint):p.plate?(ship.paint==='dark'?PLATE_DARK:ship.paint==='cis'?PLATE_CIS:PLATE_PAINT):(ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);
       hullTriangleMesh(target,T,tone,opt.preview?36:64,opt.preview?251:255);if(p.bands)structureBands(p,target,T);return;
@@ -4040,7 +4120,7 @@ function meshTopsAt(meshes,names,xs,z){
  return top;
 }
 function trialEyes(ship,b,meshes){
- const L=Math.max(.01,b[3]-b[0]),seat=ship.parts.filter(p=>p.k==='cockpit').sort((p,q)=>q.c[0]-p.c[0])[0],HULL=['hull','refHull'],SHELL=[...HULL,'struct','refStruct','plate'],z=(b[2]+b[5])/2,craft=C.isCraft(ship),near=C.clamp(L*.004,.1,6);
+ const L=Math.max(.01,b[3]-b[0]),seat=ship.parts.filter(p=>p.k==='cockpit').sort((p,q)=>q.c[0]-p.c[0])[0],HULL=['hull','refHull'],SHELL=[...HULL,'struct','refStruct','plate'],z=(b[2]+b[5])/2,near=C.clamp(L*.004,.1,6);
  let cockpit=null,bridge=null,top=null;
  // A canopy standing proud of the hull puts the eye on top of it (clear of the hull and the canopy's own
  // frame); a cockpit sunk in the hull (a TIE's ball) looks out through it, the hull's inside being unseen.
@@ -4051,11 +4131,11 @@ function trialEyes(ship,b,meshes){
   const f=pods[0];if(f){const n=C.windowFrame(f).up,h=f.height||C.FITS[f.k].wm||6,out=(f.intrinsic?0:C.podDepth(f))+1+h*.1;bridge={pos:C.add(f.p,C.mul(n,out)),near:C.clamp(h*.25,.5,6),kind:'bridge'};}}catch(e){}
  // No bridge: the eye stands on the highest structure of the fore half, above
  // everything ahead of it on the centreline (fittings and turrets included).
- if(!craft&&!bridge&&!cockpit){const xs=Array.from({length:16},(_,i)=>b[0]+(b[3]-b[0])*(.5+i*.031)),deck=meshTopsAt(meshes,SHELL,xs,z),all=meshTopsAt(meshes,[...SHELL,...Object.keys(meshes).filter(n=>/^(fits|refFits|tur_|refTur_)/.test(n))],xs,z);
+ if(!bridge&&!cockpit){const xs=Array.from({length:16},(_,i)=>b[0]+(b[3]-b[0])*(.5+i*.031)),deck=meshTopsAt(meshes,SHELL,xs,z),all=meshTopsAt(meshes,[...SHELL,...Object.keys(meshes).filter(n=>/^(fits|refFits|tur_|refTur_)/.test(n))],xs,z);
   const m=Math.max(...deck);let k=0;for(let i=0;i<xs.length;i++)if(deck[i]>=m-L*.002)k=i;
   const y=Math.max(...all.slice(k)),Y=Number.isFinite(y)?y:b[4];top={pos:[xs[k],Y+Math.max(.3,L*.01),z],near,kind:'top'};}
  const nose={pos:[b[3]+Math.max(.2,L*.03),(b[1]+b[4])/2,z],near,kind:'nose'};
- return {cockpit:cockpit||(craft?nose:bridge||top),bridge:bridge||cockpit||top||nose,craft};
+ return {cockpit:cockpit||bridge||top||nose,bridge:bridge||cockpit||top||nose};
 }
 function trialTargetMesh(R){
  const g=new Geo(2048),I=[1,0,0,0,1,0,0,0,1],O=[0,0,0],org=hex('#e0782e'),wht=hex('#e6e9ec'),drk=hex('#30353b');
@@ -4097,6 +4177,7 @@ Renderer.prototype.drawFleet=function(m,opt){
  const eye=this.eye(),vd=(()=>{const t=this.cam.target||[0,0,0],d=[t[0]-eye[0],t[1]-eye[1],t[2]-eye[2]],l=Math.hypot(...d)||1;return [d[0]/l,d[1]/l,d[2]/l];})(),focal=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2)),SHELL=['hull','struct','plate','surfaceArmor','refHull','refStruct'],FULL=['hull','struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refHull','refStruct','refHatches','gen','shield','hyper','engine','refEngine','nozzle','hangar'],OUTER=FULL.filter(n=>!['gen','shield','hyper','hangar'].includes(n));this.lodSkipped=0;
  // v20.2 Key-light shadows for the ships largest on screen (not pieces of wrecks or ships in a jump).
  let shadows=null;if(this.look?.shadow&&!this.noShadow){const c=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.clip||Math.abs((u.stretch||1)-1)>.02)continue;const a=this.fleetCache?.get(u.key);if(!a?.bounds||fleetFoilMoving(a,u))continue;const L=a.length||300,rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],px=L/Math.max(1,Math.hypot(rx,ry,rz))*focal;if(px>=10&&rx*vd[0]+ry*vd[1]+rz*vd[2]>=-L)c.push({u,a,px});}if(c.length)shadows=this.shadowFleet(c);}
+ if(opt.ground)this.drawGround(m,opt.ground,shadows);/* #181 */
  try{for(const u of opt.fleet){if(u.dead||u.hidden)continue;const a=this.fleetCache?.get(u.key);if(!a)continue;this.shTile=shadows?.get(u)||null;
   const L=(a.length||300)*(u.stretch||1),rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],dist=Math.hypot(rx,ry,rz),px=L/Math.max(1,dist)*focal,ahead=rx*vd[0]+ry*vd[1]+rz*vd[2];
   const beyond=dist>speckFar;if(opt.lod&&(px<2.2||ahead<-L||beyond)){this.lodSkipped++;if((px<2.2||beyond)&&ahead>0&&(px>=FLEET_SPECK.minPx||L>=FLEET_SPECK.alwaysL)&&!u.clip)specks.push(u.pos,L,px,dist,!!u.wreck);continue;}const lod=opt.lod&&px<44&&(!u.turrets||a.surfaceTurrets);
@@ -4244,6 +4325,7 @@ class CompatRenderer {
   if(this._surfaceSelection!==this.surfaceSelection)this.setSurfaceSelection(this.surfaceShip,this.surfaceSelection||[]);
   const image=ctx.createImageData(w,h),pixels=image.data,depth=new Float32Array(w*h);depth.fill(Infinity);
   for(let y=0;y<h;y++){const t=y/h;for(let x=0;x<w;x++){const k=(y*w+x)*4;pixels[k]=Math.round(10-4*t);pixels[k+1]=Math.round(17-5*t);pixels[k+2]=Math.round(25-7*t);pixels[k+3]=255;}}
+  if(opt.ground)groundBackdrop(pixels,w,h,m,opt.ground);
   this._frame={w,h,m,pixels,depth,hidden:opt.fleet?null:opt.hidden};this.portColor=opt.lights==='off'?null:SHIP_LIGHTS[opt.lights]||SHIP_LIGHTS.white;
   const external=['hull','struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refHull','refStruct','refHatches','gen','shield','hyper','engine','refEngine','nozzle','hangar','fits','refFits','hatchOpen','hatchRay','preview','previewRef','previewFits','previewRefFits'];
   const inside=['plant','refPlant','interior'];

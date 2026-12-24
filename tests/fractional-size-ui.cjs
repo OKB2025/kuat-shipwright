@@ -22,7 +22,7 @@ function setup(){const context=vm.createContext({console,C});vm.runInContext(`
  for(const [start,end]of [
  ['const fLen =','const fMass ='],['function slider(','function silhouette('],['const fmtM =','function baseFitEditor('],['function partSizeRange(','function paletteParts('],
  ['function hullEditorPart()','function syncHullEditor('],
- ['function setHullDims(','// Length, beam and depth:'],['function syncHullInputs(','function hullDimsHTML('],['function coordinateControls(','const BODY_ROLES='],
+ ['const HULL_MIN =','function setHullDims('],['function setHullDims(','// Length, beam and depth:'],['function syncHullInputs(','function hullDimsHTML('],['function coordinateControls(','const BODY_ROLES='],
  ['function snap(','function restore('],['function beginDrag(','function undo('],['function deckFieldsHTML(','function partEditor(){']/* 2026-12-16 #135: partEditor adds the deck fields */,['function partEditor()','function bindRealism('],
  ["  $('#panel').addEventListener('input', e => {if(blockedHullControl", "  $('#panel').addEventListener('change', e => {\n    const t = e.target;"]
  ])vm.runInContext(section(start,end),context);

@@ -12,7 +12,7 @@ test('one MGLT stands for a millionth of c and moves 20 m/s in battle space',()=
  near(C.MGLT.nominalMs,299792458/1e6);assert.equal(C.MGLT.ms,20);
 });
 test('the reference ship is the bundled Imperial I-class: 60 MGLT, 2,300 G, a field of ten seconds of its plant',()=>{
- const R=C.MOTION_REFERENCE_SHIP,p=data.designs.imperial.p;assert.equal(R.key,'imperial');assert.equal(R.mglt,60);assert.equal(C.MOTION_RESISTANCE_VERSION,9)/* 2026-12-22 #184: was 8 (the resistance is the holding force's, at 1/100) */;
+ const R=C.MOTION_REFERENCE_SHIP,p=data.designs.imperial.p;assert.equal(R.key,'imperial');assert.equal(R.mglt,60);assert.equal(C.MOTION_RESISTANCE_VERSION,10)/* 2026-12-23 #188: was 9 (the reference ship's mass as it is now, the same 2,300 G and 60 MGLT) *//* 2026-12-22 #184: was 8 (the resistance is the holding force's, at 1/100) */;
  near(R.accelMps2/9.80665,2300,1e-3,'the plated ship makes 2,300 G');
  // 2026-12-21 #170 expectation changed (user「ISDの大きさで99%出ると考える(原作サイズのため)」): the nozzles now ask for 99 % of the plant, a little more than
  // the plant has left for them, so the profile's rated acceleration (engines at their full request) sits a fraction of a percent above the

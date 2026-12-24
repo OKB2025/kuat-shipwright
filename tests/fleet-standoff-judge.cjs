@@ -51,3 +51,14 @@ test('the estimate of fire draws the input of a shot, as the battle does',()=>{
  assert.ok(a>0&&b>0);assert.ok(Math.abs(b/a-.5)<1e-9,`fire at charge 2 is half the fire at charge 1 on the same grid (${b/a})`);
  const ample={...charged,grid:{P:1e30}},c=C.bandFireAt(ample,5000);assert.ok(c>a,'with power to spare the guns fire at their rate');
 });
+test('a ship ordered onto an enemy that stands still stops where its guns reach him',async()=>{
+ // 2026-12-23 #195 The stop was let up to 2.5 km outside the distance chosen (from the time the ranges were 6.5-39 km; they are a tenth since #169): outside every gun the ship carries,
+ // so it never fired at an enemy that did not come nearer by himself (the bundled Venator stood 13.5 km from a resting Imperial; its guns carry 11.1 km).
+ const H=require('./helpers/engine-inline.cjs'),X=H(root),B=X.C,[own,his]=await Promise.all(['venator','imperial'].map(async k=>(await H.bundled(root,k,X)).profile));
+ const run=(fight,secs)=>{const a=B.fleetUnit('a','venator',own,0),z=B.fleetUnit('z','imperial',his,1);a.pos=[-16000,0,0];a.yaw=0;z.pos=[4000,400,1000];z.yaw=Math.PI;for(const u of [a,z])u.velocity=[0,0,0];
+  a.order={...a.order,type:'attack',target:'z',fire:true};z.order=fight?{...z.order,type:'attack',target:'a',fire:false}:{...z.order,type:'hold',fire:false};
+  const b=B.fleetBattle([a,z],true);let tt=0;while(b.time<secs){B.fleetTick(b,.25);tt+=a.surfaceLastFire?.spent||0;}return {a,z,tt,d:B.len(B.sub(a.pos,z.pos))};};
+ const chosen=B.fleetStandoff({p:own},{p:his}),reach=B.fleetReach(own),still=run(false,60);
+ assert.ok(chosen<reach&&chosen+2500>reach,`the case itself: it means to stand ${chosen} m off, its guns carry ${reach.toFixed(0)} m`);
+ assert.ok(B.len(still.a.velocity)<1,'it has come to rest');assert.ok(still.d<=reach,`within its reach (${still.d.toFixed(0)} m)`);assert.ok(still.tt>0,'and it fires');
+});

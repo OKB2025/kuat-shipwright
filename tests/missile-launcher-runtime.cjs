@@ -93,10 +93,10 @@ test('the RTS launches from its actual pitched muzzle before homing toward the t
  assert.ok(Math.abs(m.pos[0]+3)<1e-8,'first step retains the rotated launcher axis');
 });
 
-test('aircraft keep their existing six stored missiles without native aggregate fire',()=>{
+test('a launcher counts in the salvo whether or not its design names a load for it, on any design',()=>{
  const ship=C.newShip({L:15,W:8,H:4},'Missile craft');ship.shipClass='starfighter';
  const h=C.rayEnv(ship,[8,100,0],[0,-1,0],{structOnly:true});C.placeFit(ship,'cmsl',h.p,h.n,0,false);
- const S=C.computeStats(ship),c=C.craftCombat(ship,S);assert.equal(S.mslSalvo,0);
+ const S=C.computeStats(ship),c=C.craftCombat(ship,S);assert.ok(S.mslSalvo>0);const f=ship.fits.find(x=>x.k==='cmsl');f.load={k:'cmsl',n:2};assert.equal(C.computeStats(ship).mslSalvo,S.mslSalvo);delete f.load;/* expectation changed 2026-12-23 #133 (user「小型機扱いは無くす」): was 0 with a named load (2026-12-22) — a large ship whose launchers all name one then went into a battle without missiles; before that, 0 for the craft class whatever its load. The named rounds are the pilot's (tests/trial-launcher-stores-2026-12-23.cjs) */
  assert.equal(c.ord.filter(q=>q.kind==='cmsl').reduce((n,q)=>n+q.n,0),C.LAUNCHER_ROUNDS.missile)/* 2026-11-24 expectation changed 6 → 3: a launch tube holds 3 missiles (user「魚雷は発射機あたりに2発、ミサイルは発射機あたりに3発」) */;assert.ok(c.ord.every(q=>q.tt===C.ORDNANCE.cmsl.tt));
 });
 

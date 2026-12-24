@@ -170,6 +170,6 @@ test('on a hull ship the magazine displaces the rounds\' room of hull material f
   const lift=(da-db)/(ra-rb),F=da/lift-ra;near(lift,1.001285,2e-4);/* 2026-12-21 #170 (expectation changed; user「8 倍」): the magazine's structure and the hull material it displaces weigh C.STRUCTURE_MASS_FACTOR times as much; the rounds do not */
   const h=C.newShip({L:300,W:160,H:160},'h');h.fits=[];const r=C.placeFit(h,k,[150,80,0],[0,1,0],0,false);assert.ok(!r.err,k+': '+r.err);
   const S=C.computeStats(h);assert.equal(S.info[-300000-r.fit.id]?.inHull,1,k+': the magazine lies wholly in the hull');
-  const want=lift*(F+C.assetLauncherCarriedRounds(h,r.fit).length*785.398+MV(h)*(.55-.20)*C.STRUCTURE_MASS_FACTOR);near(own(h,r.fit),want,1e-4);
+  const want=lift*(F+C.assetLauncherCarriedRounds(h,r.fit).length*785.398+MV(h)*(.55*C.STRUCTURE_MASS_FACTOR-.20/* 2026-12-23 #187 (expectation changed; user「推力を変更してるので小型機は外装を軽くして反応炉を小さくすれば軽量化されて…」「燃料タンクの密度により外装の重量が変わるように」): the hull material the magazine displaces weighs its own density */));near(own(h,r.fit),want,1e-4);
  }
 });

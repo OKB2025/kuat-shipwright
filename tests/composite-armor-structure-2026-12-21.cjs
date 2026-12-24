@@ -1,7 +1,8 @@
 // 2026-12-21 #170 weights (user decisions, docs/compressed-armor-2026-12-21.md「重さ」):
 //  - composite plating: it stops a shot by density x thickness as before and weighs that divided by ship.armor.composite
 //    (「むしろ構造物などは変えずに装甲側を複合装甲として軽量化するのはどうだろうか」)
-//  - structure and equipment weigh 8 times (「大重量の燃料タンクを支えられるレベルには艦内構造や設備なども重くして」, answer「8 倍」; craft too:「小型機は艦と同じ」)
+//  - equipment weighs 8 times (「大重量の燃料タンクを支えられるレベルには艦内構造や設備なども重くして」, answer「8 倍」; craft too:「小型機は艦と同じ」)
+//  - 2026-12-23 #187 the structures' weight follows the fuel tanks (「燃料タンクの密度により外装の重量が変わるように」); see tests/exterior-by-tanks-2026-12-23.cjs
 //  - the planned load is in the design's mass (「航空機の重量なども数えて」「想定搭載として組み込まれるものも重量として加算して」)
 //  - the bundled Imperial: plating 35 % of its mass (「その値の上で30〜40%程度になるように」), 2,300 G, nozzles taking 99 % of the reactor
 //    (「ISDの大きさで99%出ると考える(原作サイズのため)」); the Dreadnaughts slower than it (「ドレッドノートはインペリアルより遅いはずだ」)
@@ -11,12 +12,13 @@ const root = path.resolve(__dirname, '..');
 const { C, data } = require(path.join(root, 'scripts/update-ship-examples.cjs')).loadRuntime(root);
 const box = () => { const s = C.newShip({ L: 180, W: 100, H: 80, assembly: true }, 'w'); s.parts = []; s.fits = []; s.nextId = 1; C.placePart(s, 'struct', [90, 30, 0], [150, 80, 40], { form: 'box' }, false); return s; };
 
-test('structure weighs 8 times its material', () => {
+test('equipment weighs 8 times; a structure without tanks to carry weighs its own material', () => {/* 2026-12-23 #187 (expectation changed; user「推力を変更してるので小型機は外装を軽くして反応炉を小さくすれば軽量化されて…」「燃料タンクの密度により外装の重量が変わるように」): the structure weighed 8 times its material whatever the tanks */
   assert.equal(C.STRUCTURE_MASS_FACTOR, 8);
   const s = box(), S = C.computeStats(s), i = S.info[s.parts[0].id];
   assert.ok(i.materialVolume > 0);
-  assert.ok(Math.abs(i.materialMass / (i.materialVolume * 0.40 /* K.structDens */) - 8) < 1e-9, `structure mass per material volume ${i.materialMass / i.materialVolume}`);
+  assert.ok(Math.abs(i.materialMass / (i.materialVolume * 0.40 /* K.structDens */) - 1) < 1e-9, `structure mass per material volume ${i.materialMass / i.materialVolume}`);
   assert.equal(S.structureMassFactor, 8);
+  assert.equal(S.exteriorMassFactor, 1);
 });
 
 test('composite plating weighs its density divided by the efficiency; protection figures stay', () => {

@@ -11,7 +11,12 @@ test('unavailable persistent storage stops work; one failed example does not sto
  const a=setup(['imperial','cr90']);try{await wait(300);a.workers[0].reply({cacheSaved:false});await wait(300);assert.equal(a.workers.length,1);assert.equal(a.pre.state.phase,'unavailable');}finally{a.pre.stop();}
  const b=setup(['bad','cr90']);try{await wait(300);b.workers[0].reply({type:'error'});await wait(300);assert.equal(b.pre.state.failed,1);assert.equal(b.workers[1].jobs[0].key,'cr90');}finally{b.pre.stop();}
 });
-test('startup downloads all distinct blueprints independently with bounded concurrency and continues after a failed download',async()=>{const {preloadAssets}=require('../js/asset-cache.js'),jobs=[],hash='a'.repeat(64),assets=['a','b','c'].map(url=>({url,sha256:hash}));let active=0,max=0;const work=preloadAssets({assets:[...assets,assets[0]],fetchAsset:(url,sha)=>{assert.equal(sha,hash);active++;max=Math.max(max,active);return new Promise((resolve,reject)=>jobs.push({url,resolve:()=>{active--;resolve();},reject:()=>{active--;reject(Error('offline'));}}));}});assert.equal(jobs.length,2);jobs[0].resolve();await wait(0);assert.equal(jobs.length,3);jobs[1].reject();jobs[2].resolve();const done=await work.done;assert.equal(max,2);assert.deepEqual(done,{phase:'complete',total:3,ready:2,failed:1});});
+// 2026-12-22 #183 (user「設計が残ってるなら何故裏の準備をスマホでも続ける必要があるのか」「作例は計算済み状態で入れ込んで」): the start no longer downloads every bundled
+// design nor prepares them; each file holds what was worked out of it and is fetched when used (it tested the download of all of them: preloadAssets, removed).
+test('the start neither downloads all the bundled designs nor prepares them: only the saved designs are',()=>{
+ const fs=require('node:fs'),path=require('node:path'),app=fs.readFileSync(path.join(process.env.KS_TEST_ROOT||path.join(__dirname,'..'),'js/app.js'),'utf8'),body=app.slice(app.indexOf('engineStart.then('),app.indexOf('// ---------- title screen ----------'));
+ assert.equal(require('../js/asset-cache.js').preloadAssets,undefined);assert.match(body,/createPreloader\(\{keys:savedItems,/);assert.doesNotMatch(body,/EXAMPLES|blueprints/);
+});
 // User decision 2026-11-21: saved designs are prepared in the background like the examples ({key, load} items send the design itself).
 test('a saved design item sends its design for both variants; a design that cannot be read is skipped',async()=>{
  let loads=0;const design={name:'Saved',parts:[],fits:[]};

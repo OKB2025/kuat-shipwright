@@ -19,6 +19,11 @@
 //        after a new calculation version (Core.FLEET_PROFILE_VERSION): a ship keeps the figures of the craft it plans to carry, and Core drops
 //        figures of an older version. This puts the bundled craft's present figures (data/examples/<ref>/craft.json) in their place. Order:
 //        refresh-examples for the craft, --carried, this script without arguments, refresh-examples for the ships it names.
+//   node scripts/build-user-examples.cjs --settle <key,...>
+//        2026-12-22 #183: the room of the automatic heat converters (deckHeatM3) follows a design's figures; the editor changes it by itself after each
+//        recalculation. A new calculation version moves the figures, so a bundled design would be changed, and worked out again, as soon as it is opened. This
+//        puts the settled room in the design (Core.settleDeckHeat, the editor's own step; nothing else of it changes). refresh-examples.cjs asks for it by name.
+//   --add takes a design file the game exported (design JSON with 3D data and figures) as well: the design is the part that is stored here.
 // 2026-12-20 (user「何故ただの設計なのにコアに取り込む必要がある？」): Core keeps no list of the examples; a design is an example
 // because its file is here. Its name, faction and length are the file's own (the game's list reads them from data/fleet.js).
 const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), crypto = require('node:crypto');
@@ -28,7 +33,7 @@ const writeNew = (file, data) => { fs.writeFileSync(file + '.new', data); fs.ren
 if (process.argv[2] === '--add') {
   const [key, src] = process.argv.slice(3);
   if (!/^[a-z][a-z0-9_]*$/.test(key || '') || !src) { console.error('usage: build-user-examples.cjs --add <key: a-z, 0-9, _> <design.json>'); process.exit(1); }
-  const raw = fs.readFileSync(path.resolve(src)), d = JSON.parse(raw.toString('utf8'));
+  const given = fs.readFileSync(path.resolve(src)), raw = given[0] === 31 && given[1] === 139 ? zlib.gunzipSync(given) : given, d = JSON.parse(raw.toString('utf8'));
   if (d.format !== 'starship-yard' || !Array.isArray(d.parts)) { console.error(src + ': not a design file (format starship-yard, parts)'); process.exit(1); }
   const listFile = path.join(dir, 'manifest.json'), list = JSON.parse(fs.readFileSync(listFile, 'utf8')), rel = 'assets/source/examples/' + key + '.json.gz', gz = zlib.gzipSync(raw, {level: 9});
   if (!zlib.gunzipSync(gz).equals(raw)) throw new Error('the stored file does not give back the design');
@@ -38,6 +43,22 @@ if (process.argv[2] === '--add') {
   writeNew(listFile, JSON.stringify(list, null, 1) + '\n');
   console.log('Took in ' + key + ' (' + raw.length + ' bytes, ' + d.parts.length + ' parts, name "' + (d.name || '') + '", hull length ' + (d.hull?.L ?? '?') + ' m). Next: run this script without arguments, then node scripts/refresh-examples.cjs --keys ' + key + '.');
   process.exit(0);
+}
+if (process.argv[2] === '--settle') {
+  const listFile = path.join(dir, 'manifest.json'), list = JSON.parse(fs.readFileSync(listFile, 'utf8')), keys = String(process.argv[3] || '').split(',').filter(Boolean), {C} = require('./update-ship-examples.cjs').loadRuntime(root), changed = [];
+  if (!keys.length || keys.some(k => !Object.hasOwn(list.designs, k))) { console.error('usage: build-user-examples.cjs --settle <key,...> (keys of assets/source/examples/manifest.json)'); process.exit(1); }
+  for (const key of keys) {
+    const m = list.designs[key], d = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root, m.file))).toString('utf8')), s = C.deserialize(JSON.parse(JSON.stringify(d))), was = d.deckHeatM3;
+    C.remount(s, {keepFitPose: true}); C.syncCompartments(s); const S = C.settleDeckHeat(s, 8);
+    if (C.deckHeatSettle(s, S) != null) { console.error(key + ': the converter room does not settle'); process.exitCode = 1; continue; }
+    if (s.deckHeatM3 === was) { console.log(key + ': settled already'); continue; }
+    if (s.deckHeatM3 > 0) d.deckHeatM3 = s.deckHeatM3; else delete d.deckHeatM3;
+    const raw = Buffer.from(JSON.stringify(d)), gz = zlib.gzipSync(raw, {level: 9});
+    writeNew(path.join(root, m.file), gz); Object.assign(m, {gzip_sha256: sha(gz), source_sha256: sha(raw), source_bytes: raw.length}); changed.push(key);
+    writeNew(listFile, JSON.stringify(list, null, 1) + '\n'); console.log(key + ': converter room ' + (was ?? 'none') + ' -> ' + (d.deckHeatM3 ?? 'none') + ' m3');
+  }
+  console.log(changed.length ? 'Next: run this script without arguments, then node scripts/refresh-examples.cjs --keys ' + changed.join(',') : 'Nothing changed');
+  process.exit(process.exitCode || 0);
 }
 if (process.argv[2] === '--carried') {
   const listFile = path.join(dir, 'manifest.json'), list = JSON.parse(fs.readFileSync(listFile, 'utf8')), figures = {}, changed = [];
