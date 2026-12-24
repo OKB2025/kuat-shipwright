@@ -81,6 +81,11 @@ test('the ground is drawn where the sphere is: the distance worked out from the 
  for(const h of [.5,5,400,3e4])for(const c of [-1,-.3,-.02,-.004]){const q=h/R,B=(1+q)*c,Q=q*(2+q),D=B*B-Q;if(D<0)continue;const t=R*Q/(-B+Math.sqrt(D));near(Math.hypot(t*Math.sqrt(1-c*c),R+h+t*c),R,1e-3,`h ${h} c ${c}`);
   const f=Math.fround,qf=f(f(h)/f(R)),Bf=f(f(1+qf)*f(c)),Qf=f(qf*f(2+qf)),Df=f(f(Bf*Bf)-Qf);if(Df>0)near(f(f(f(R)*Qf)/f(-Bf+f(Math.sqrt(Df)))),t,t*2e-2,'in the 32 bits the card has');}
 });
+// 2026-12-24 (regression review): the ground's program was left out of the list the 3D view gives back when it is closed.
+test('the 3D view gives back every program it made, the ground\'s too',()=>{
+ const made=[...new Set([...gfx.matchAll(/this\.(p[a-z]+)\s*=\s*compile\(/g)].map(m=>m[1]))],back=section(gfx,'  dispose() {\n    this.disposed=true;const gl=this.gl;','WEBGL_lose_context');
+ assert.ok(made.includes('pground')&&made.length>=8,made.join(' '));for(const k of made)assert.match(back,new RegExp('this\\.'+k+'[,\\]]'),k);
+});
 test('a unit\'s shadow is read at the same place of its map from the eye as in the unit\'s own frame',()=>{
  const x=vm.createContext({Math,Float32Array});vm.runInContext(section(gfx,'function groundShadowMatrix(','const LOOKS = {'),x);
  const rnd=k=>Math.sin(k*12.9898)*.5,M=Float32Array.from({length:16},(_,i)=>rnd(i+1)),a=.7,b=.4,Rm=[Math.cos(a),0,-Math.sin(a), Math.sin(a)*Math.sin(b),Math.cos(b),Math.cos(a)*Math.sin(b), Math.sin(a)*Math.cos(b),-Math.sin(b),Math.cos(a)*Math.cos(b)],c=[1,2,-3],pos=[40,-6,9];

@@ -112,6 +112,27 @@ test('a design on legs or wheels alone draws no attitude power for its mass; wit
  // Thrusters placed on it draw and count as anywhere.
  const {s}=walker();assert.ok(C.placePart(s,'thruster',[7,6,0],[1,1,1]));const T=C.computeStats(s);near(T.thrusters.countedM3,1,1e-9);near(T.draw.attitude,C.THRUSTER.powerWPerM3,1e-9);assert.ok(T.craftSystems.maneuverRatio>1);
 });
+// 2026-12-24 (physics review)
+test('only a vehicle turns on its gear, and only on gear in use: a joint on a station, a wheel on a small craft or a wheel lying loose takes no attitude power away',()=>{
+ const own=S=>near(S.draw.attitude,C.builtInAttitudeW(S.mass),1e-9);
+ // A battle station with one joint of 2 cm turns its mass by power, as without it.
+ const station=joint=>{const s=C.newShip({...C.HULLS.block,L:1200,W:600,H:300},'B','station');s.zoning='parts';s.zoningVersion=1;s.parts=[{id:3,k:'gen',c:[600,100,0],d:60}];if(joint)s.parts.push({id:4,k:'actuator',c:[600,300,0],s:[.02,.02,.02],form:'cylinder',taper:0,exterior:true});s.nextId=5;return C.computeStats(s);};
+ const [bare,jointed]=[station(false),station(true)];assert.equal(jointed.runningGear.actuator,1);own(jointed);near(jointed.draw.attitude,bare.draw.attitude,1e-6);
+ const car=(cls,y=.3)=>{const s=C.newShip({...C.HULLS.block,L:10,W:5,H:2.8},'V',cls);s.zoning='parts';s.zoningVersion=1;s.parts=[{id:3,k:'chargeStore',c:[5.5,1.4,0],d:Math.cbrt(.6),room:[1,1,.6]}];for(const [i,x,z] of [[4,2,2.6],[5,2,-2.6],[6,8,2.6],[7,8,-2.6]])s.parts.push({id:i,k:'wheel',c:[x,y,z],s:[1.6,1.6,.5],form:'cylinder',taper:0,exterior:true});s.nextId=8;return C.computeStats(s);};
+ assert.equal(car('vehicle').draw.attitude,0);own(car('starfighter'));
+ // A wheel laid inside a charging part cannot be there (it overlaps): the vehicle does not turn on it, as S.runningGear says.
+ const s=C.newShip({...C.HULLS.block,L:10,W:5,H:2.8},'V','vehicle');s.zoning='parts';s.zoningVersion=1;s.parts=[{id:3,k:'chargeStore',c:[5.5,1.4,0],d:1,room:[1,1,1]},{id:4,k:'wheel',c:[5.5,1.4,0],s:[.8,.8,.3],form:'cylinder',taper:0}];s.nextId=5;const S=C.computeStats(s);
+ if(S.info[4]?.overlap){assert.equal(S.runningGear?.wheel||0,0);own(S);assert.ok(S.draw.systems>S.draw.attitude,'and its lift');}else assert.equal(S.draw.attitude,0);
+});
+test('what a design holds is what the rooms its plant runs on hold: the full store lasts the hour whatever part is out of use',()=>{
+ const hour=S=>{assert.equal(S.storeRun,true);near(S.mainCharge.J/S.storePower,HOUR,1e-9);assert.deepEqual(plain(S.mainCharge.rooms.map(r=>r.id)),plain(S.storePlant.map(r=>r.id)));};
+ const two=more=>{const s=speeder({zoning:'parts',box:[1,1,.6]});s.parts.push({id:5,k:'chargeStore',c:[3,1.4,0],d:1,room:[1,1,1],...more});s.nextId=6;return C.computeStats(s);};
+ const both=two({});hour(both);assert.equal(both.storePlant.length,2);
+ const waits=two({surfaceUnplaced:true});hour(waits);assert.deepEqual(plain(waits.storePlant.map(r=>r.id)),[3],'a part that has no place yet gives nothing and holds nothing');near(waits.mainCharge.m3,.6,1e-6);
+ const out=two({c:[3,30,0]});hour(out);assert.deepEqual(plain(out.storePlant.map(r=>r.id)),[3]);
+ // A part that reaches into a drawn charging zone takes its room from both figures alike.
+ const s=speeder({zoning:'decks'});s.parts.push({id:5,k:'sensor',c:[5.5,1.4,0],d:.8});s.nextId=6;hour(C.computeStats(s));
+});
 test('the editor lays the converter room a cell needs on the decks; where they have no room the warning says so',()=>{
  const heat=T=>plain(T.warnings).filter(w=>w.code==='heat'&&w.text.includes('甲板の熱変換室')).map(w=>w.text),{s}=walker();
  // 2026-12-23 #201 (user「大気圏内は生命維持に必要な電力や排熱もそこまで電力が必要にはならないはず」): a walker makes no heat by standing there any more, so two lasers make it here.

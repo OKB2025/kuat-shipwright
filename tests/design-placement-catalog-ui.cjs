@@ -49,4 +49,8 @@ test('a part with a single way of placing does not hand that way on to the next 
  assert.equal(pick('struct'),'horizontal');
  for(const k of ['actuator','wheel','thruster']){assert.equal(pick(k),'surface',k);assert.equal(pick('struct'),'horizontal','the structure after '+k);}
  t.run(`designUI.mode='surface'`);/* what the button 面配置 sets */assert.equal(pick('struct'),'surface');assert.equal(pick('actuator'),'surface');assert.equal(pick('struct'),'surface','the user picked it');
+ // 2026-12-24 (regression review): the way picked before the joint comes back after it, also over several one-way parts and a second drawing of the panel.
+ t.run(`designUI.mode='vertical'`);assert.equal(pick('struct'),'vertical');for(const k of ['actuator','wheel']){assert.equal(pick(k),'surface');t.run('designUIPlacementHTML()');}assert.equal(pick('struct'),'vertical','垂直配置, as picked');
+ // A new start (a category, another design) forgets it.
+ assert.equal(pick('wheel'),'surface');t.run('designUI.mode=null');assert.equal(pick('struct'),'horizontal');
 });

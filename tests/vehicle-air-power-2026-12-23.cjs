@@ -31,8 +31,16 @@ test('a vehicle that makes no heat at all keeps its engines and the charge of it
  const s=design('wheel');s.parts.push({id:20,k:'hdis',c:[8,1.4,0],d:.4,room:[.4,.4,.4]});const S=C.computeStats(s),p=plain(C.fleetProfile(S,s.name,s));assert.equal(p.grid.fixed-(p.grid.cooling||0),0,'nothing draws');assert.ok(S.heat.disCap>1e17);
  const run=(q,seconds,each)=>{const u=C.fleetUnit('u','U',plain(q),0),v=C.fleetUnit('v','V',plain(q),1);v.pos=[9e6,0,0];for(const x of [u,v])x.order={...x.order,type:'hold',fire:false};const B=C.fleetBattle([u,v],true);B.seed=7;for(let t=0;t<seconds;t+=.25){each?.(u);C.fleetTick(B,.25);}return C.heatGovernor(u);};
  const g=run(p,5);assert.equal(g.weapon,1);assert.equal(g.engine,1);assert.equal(g.active,false);
- // the rule of 2026-11-15 stays for a converter that is shot away
+ // the rule of 2026-11-15 stays for a converter that is shot away, and for a unit without energy: held until its store has something again
  const at=p.modules.findIndex(m=>m.k==='dissipator');assert.ok(at>=0);assert.equal(run(p,5,u=>{u.mods[at]=0;}).weapon,0);
+ let n=0,out=null;assert.equal(run(p,5,u=>{if(n++<8)return;const f=u.fuelState;f.fuelEnergyJ=f.capacityJ;out=u.out;}).weapon,0);assert.equal(out,'電源喪失');
+ n=0;assert.equal(run(p,8,u=>{const f=u.fuelState;if(!f)return;n++;if(n===8)f.fuelEnergyJ=f.capacityJ;if(n===20){assert.equal(u.ht.runK,0);f.fuelEnergyJ=0;}}).weapon,1,'filled again');
+});
+test('cooling is asked for the heat that is made: a store gives its power without a loss of its own (2026-12-24)',()=>{
+ const s=design('wheel');s.parts.push({id:20,k:'hdis',c:[8,1.4,0],d:1,room:[1,1,1]});const S=C.computeStats(s),p=plain(C.fleetProfile(S,s.name,s));assert.equal(S.storeRun,true);const u=C.fleetUnit('u','U',p,0);
+ const W=1e16,sum=q=>q.reduce((a,b)=>a+b,0),d=p.heat.dis.filter(q=>q.power>0),k=d[0].power/d[0].cap,asked=sum(Array.from(C.coolingDemandW(u,p.heat,{weapons:W})));near(asked,(p.weaponWaste??C.HEAT.waste.weapon)*W*k*C.HEAT.coolingHeadroom,1e-9,'the guns\' heat alone');
+ // the same guns on a reactor: its conversion loss on top
+ const r=plain(p);r.fuel={...r.fuel,basis:'stores'};const v=C.fleetUnit('v','V',r,0);near(sum(Array.from(C.coolingDemandW(v,r.heat,{weapons:W}))),((p.weaponWaste??C.HEAT.waste.weapon)+C.HEAT.waste.reactor)*W*k*C.HEAT.coolingHeadroom,1e-9);
 });
 test('in space it counts as the same design begun as a small craft; the figures in the air come back afterwards',()=>{
  for(const gear of ['wheel','nozzle']){const s=design(gear),first=JSON.stringify(plain(C.computeStats(s))),space=C.spaceStats(s),craft=C.computeStats(design(gear,'starfighter'));
