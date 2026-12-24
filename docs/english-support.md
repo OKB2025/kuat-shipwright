@@ -14,6 +14,8 @@ The piloting HUD includes full ship-class descriptions, helm orders, heading,
 pitch and roll, gunnery readiness, reactor load, power-allocation menus, civilian
 traffic brackets, hyperspace phases, damage reports, superweapon states and
 battle results. Dynamic slider descriptions are localized for screen readers.
+Since 2026-12-24 it also covers the weapon list and the second trigger, the
+lever and records of a walking vehicle, and the reasons why one cannot walk.
 HUD layout measures translated labels; long damage reports scroll within the
 space between the top controls and the helm pad.
 In English mode, search

@@ -57,7 +57,7 @@ test('a file with an oval, a zone or a wing on a round part is put right on load
  const t=C.deserialize(o),W=part(t,w),A=part(t,hip[0]);assert.deepEqual(Array.from(W.s),[1,1,.4]);assert.equal(W.form,'cylinder');assert.equal(W.taper,0);assert.equal(W.exterior,true);assert.equal(A.zoneFill,undefined);assert.equal(A.wing,undefined);assert.equal(A.exterior,true);
 });
 test('without a nozzle a vehicle with legs or wheels is told why it stands still; a ship still lacks an engine',()=>{
- const text=s=>C.computeStats(s).warnings.map(w=>w.lv+w.text);const {s}=legged();assert.ok(text(s).some(t=>t.startsWith('infoノズルがありません。車輪・脚での走行はまだ計算しない')));assert.ok(!text(s).some(t=>t.includes('エンジンがありません')));
+ const text=s=>C.computeStats(s).warnings.map(w=>w.lv+w.text);const {s}=legged();assert.ok(text(s).some(t=>t.startsWith('infoノズルがなく、脚でも歩けないため')));/* 2026-12-24 (user「実際にこうやって動かされるAT-ATとできるように各パーツを実装して。」): walking on legs is worked out now, so the old sentence 「車輪・脚での走行はまだ計算しない」 was no longer true; this body stands on its joints without legs that can walk, and the row after it says why */assert.ok(text(s).includes('info'+C.WALK_WHY[C.computeStats(s).walk.why]));assert.ok(!text(s).some(t=>t.includes('エンジンがありません')));
  const plainBody=body();assert.ok(text(plainBody).includes('badエンジンがありません。'));assert.equal('runningGear' in C.computeStats(plainBody),false,'a design without them keeps its figures as they were');assert.equal(C.computeStats(plainBody).cls.roleText,'車両','no nozzle, no wheel, no leg: nothing says how it moves');
  assert.equal(C.computeStats(C.newShip({...C.HULLS.block,L:30,W:12,H:12},'S','smallcraft')).cls.roleText,undefined);
 });

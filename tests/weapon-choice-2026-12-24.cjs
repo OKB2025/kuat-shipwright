@@ -1,0 +1,101 @@
+// 2026-12-24 (user「武装は上のレーザーと下のレーザーで別に撃て、この映像と同様の撃ち方、動き方が出来る別パーツ」「武装を選んで射撃できる仕組みも作って」): the two triggers and the choice of the weapon that the first one fires, in the trial
+// (js/app.js), and the settings of an aircraft laser they go by (Core normalizeFire: the trigger, together or in turn, the rate, the color, the recoil). On the small walker of tests/helpers/small-walker.cjs:
+// a pair of heavy guns below on the first trigger, in turn, 1.7 shots a second each, and a pair of light ones above on the second, together, 4 a second.
+const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),{smallWalker,settled}=require('./helpers/small-walker.cjs'),trialOf=require('./helpers/walker-trial.cjs');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),flight=trialOf(root),{C,near,call,step,look}=flight,plain=v=>JSON.parse(JSON.stringify(v));
+const names=()=>[...call('trialWeaponChoices').map(([,name])=>name)],pick=name=>{const i=names().indexOf(name);assert.ok(i>=0,`${name} is no choice: ${names()}`);call('trialCommand','weapon:'+i);};
+// The walker with launchers on its head (kinds of C.FITS), its guns looking ahead.
+async function walker(launchers=[]){
+ const w=smallWalker(C);w.launchers=launchers.map((k,i)=>{const id=w.s.nextId++;w.s.fits.push({id,k,p:[8.8+i,6.2,0],a:2,n:[0,1,0],ped:0,base:0,low:0});w.part(w.neck).motion.members.fits.push(id);return id;});settled(C,w.s);const t=await flight.start(w.s);look([1,0,0]);step(2);return {w,t};
+}
+// Holds the triggers for a time: the shots of every gun (seconds from the pull) and the missiles that left. ready: what is changed right before the pull.
+function hold(t,first,second,seconds=1.2,ready){
+ step(1);ready?.();const shots=Object.fromEntries(t.turrets.map(q=>[q.id,[]])),from=t.t,missiles=t.gun.missiles;t.fire=first;t.fire2=second;step(seconds,{dt:1/120,each:()=>{for(const q of t.turrets)if(q.shotAt>=from&&q.shotAt!==shots[q.id].at(-1))shots[q.id].push(q.shotAt);}});
+ t.fire=t.fire2=false;for(const id in shots)shots[id]=shots[id].map(v=>+(v-from).toFixed(3));return {shots,missiles:t.gun.missiles-missiles};
+}
+
+test('each trigger fires the guns the design puts on it: the heavy pair in turn, the light pair together, each at its own rate',async()=>{
+ const {w,t}=await walker(),[a,b]=w.low,[c,d]=w.up,gaps=l=>l.slice(1).map((v,i)=>v-l[i]);
+ let h=hold(t,true,false,3);assert.deepEqual([h.shots[c],h.shots[d]],[[],[]]);for(const id of [a,b]){assert.equal(h.shots[id].length,id===b?6:5);for(const g of gaps(h.shots[id]))near([g],[1/1.7],.01);}
+ near(gaps([...h.shots[a],...h.shots[b]].sort((p,q)=>p-q)),new Array(10).fill(1/3.4),.012,'one after the other, evenly');
+ h=hold(t,false,true,3);assert.deepEqual([h.shots[a],h.shots[b]],[[],[]]);assert.deepEqual(h.shots[c],h.shots[d]);assert.equal(h.shots[c].length,12);for(const g of gaps(h.shots[c]))near([g],[.25],.01);
+ // One trigger for both pairs, 「すべて同時」: each still fires in its own way, also when all four have one rate.
+ for(const hz of [4,1.7]){for(const id of [c,d])t.turrets.find(q=>q.id===id).cycle=1/hz;pick('すべて同時');h=hold(t,true,false,3);near(gaps([...h.shots[a],...h.shots[b]].sort((p,q)=>p-q)),new Array(10).fill(1/3.4),.012,'the heavy pair keeps its even turn');assert.deepEqual(h.shots[c],h.shots[d]);assert.equal(h.shots[c].length,Math.ceil(3*hz));}
+ for(const id of [c,d])t.turrets.find(q=>q.id===id).cycle=.25;pick('引き金ごと');
+ // Both held: neither disturbs the other. One of a pair that fires together, held up, is waited for.
+ h=hold(t,true,true,1.2);assert.deepEqual([a,b,c,d].map(id=>h.shots[id].length),[2,3,5,5]);h=hold(t,false,true,.6,()=>{t.turrets.find(q=>q.id===c).reload=.1;});assert.deepEqual(h.shots[c],h.shots[d]);near(h.shots[d].slice(0,2),[.1,.35],.01);
+ // Every barrel shows it in the bolts: red, thick for the heavy guns; the plain look belongs to guns without settings.
+ const look=id=>flight.call('pilotBoltLook',t.turrets.find(q=>q.id===id));assert.deepEqual([plain(look(a).col),plain(look(c).col)],[plain(C.BOLT_COLORS.red.rgb),plain(C.BOLT_COLORS.red.rgb)]);assert.ok(look(a).solid&&look(c).solid&&look(a).len>look(c).len&&look(a).size>look(c).size);
+ assert.equal(call('pilotBoltLook',{pilot:true,tt:1e-6}),null);assert.equal(call('pilotBoltLook',{fire:{color:'red'}}),null);flight.stop();
+});
+
+test('the first trigger fires the weapon chosen and nothing else; the second keeps its own guns',async()=>{
+ const {w,t}=await walker(['cmsl']),[a,b]=w.low,[c,d]=w.up;assert.equal(call('trialWeaponMany'),true);assert.deepEqual(names(),['引き金ごと','すべて同時','下のレーザー砲','上のレーザー砲',C.ORDNANCE.cmsl.short]);assert.equal(t.weapon??null,null,'until something is chosen the design decides');
+ const missile=C.ORDNANCE.cmsl.short,fires=(first,second)=>{const h=hold(t,first,second,.7);return [...t.turrets.filter(q=>h.shots[q.id].length).map(q=>q.id),...(h.missiles?[missile]:[])];};
+ for(const [name,one,two,both]of [['引き金ごと',[a,b],[c,d],[a,b,c,d]],['すべて同時',[a,b,c,d],[c,d],[a,b,c,d]],['下のレーザー砲',[a,b],[c,d],[a,b,c,d]],['上のレーザー砲',[c,d],[c,d],[c,d]],[missile,[missile],[c,d],[c,d,missile]]]){
+  pick(name);assert.equal(flight.notes.at(-1),'武装：'+name);t.launchers[0].ammo=2;step(1.5);assert.deepEqual([fires(true,false),(step(1.5),fires(false,true)),(step(1.5),fires(true,true))],[one,two,both],name);}
+ // 「次」 goes through them all, round and back.
+ pick('引き金ごと');const seen=[];for(let i=0;i<5;i++){call('trialCommand','wnext');seen.push(names()[call('trialWeaponChoices').findIndex(([k])=>k===t.weapon)]);}assert.deepEqual(seen,[...names().slice(1),'引き金ごと']);assert.equal(t.weapon,null);
+ call('trialWeaponPick','g|claser||1|999x999');assert.equal(t.weapon,null,'what is not aboard cannot be chosen');
+ // The names on the buttons are short enough for them.
+ const button=second=>call('trialTriggerName',second);assert.deepEqual([button(false),button(true)],['下の砲','上の砲']);pick('すべて同時');assert.deepEqual([button(false),button(true)],['すべて','上の砲']);pick(missile);assert.equal(button(false),missile);flight.stop();
+});
+
+test('a launcher chosen launches once a pull, and again as soon as a tube is ready while the trigger is held; the other kind stays aboard',async()=>{
+ const {t}=await walker(['cmsl']),l=t.launchers[0];l.ammo=l.ammo0=5;const other={...l,id:9999,kind:'ptorp',_foilBase:undefined,ammo:5,ammo0:5,reload:0,queue:0,next:0};t.launchers.push(other);assert.equal(call('trialWeaponSets').filter(s=>!s.gun).length,2);
+ pick(C.ORDNANCE.cmsl.short);const left=()=>[l.ammo,other.ammo];step(.5);
+ t.fire=true;step(.2);assert.deepEqual(left(),[4,5]);step(.5);assert.deepEqual(left(),[4,5],'one for the pull');step(l.cycle*2);assert.deepEqual(left(),[2,5],'held on, one each time the tube is loaded again');t.fire=false;step(.1);
+ // Pulled again before it is loaded: nothing leaves, and it is said once a pull, not in every picture.
+ flight.notes.length=0;t.fire=true;step(.05);t.fire=false;step(.1);t.fire=true;step(.05);t.fire=false;assert.deepEqual(left(),[2,5]);assert.deepEqual([...flight.notes],new Array(2).fill('ミサイルは装填中か残弾がありません'));
+ step(2);l.ammo=0;flight.notes.length=0;t.fire=true;step(3);t.fire=false;assert.equal(flight.notes.length,1,'an empty launcher says so once a pull');assert.deepEqual(left(),[0,5]);assert.equal(t.gun.shots,0);
+ // The key for missiles launches every kind as before.
+ l.ammo=5;l.reload=0;call('trialCommand','missile');step(.1);assert.deepEqual(left(),[4,4]);flight.stop();
+});
+
+test('a weapon that is chosen is switched on and off again with the next choice; what was switched by hand stays',async()=>{
+ const {t}=await walker(),order=()=>t.swSolo.order,on=k=>k==='heavy'?order().heavy==='on':order()[k]!=='off',gun=(id,k,more)=>({id,k,origin:[0,0,0],axis:[0,1,0],fw:[1,0,0],power:1e15,charge:1,cycle:4,barrels:1,arc:true,ready:true,...more});
+ // A ship's guns: turbolasers, ion guns and a bow gun with a switch of its own that is off until it is wanted.
+ t.craft=false;t.turrets=[gun(1,'twin40',{}),gun(2,'ion',{ion:true,ionOnly:true}),gun(3,'recProw',{manualFire:true})];t.launchers=[];const [tl,ion,bow]=['twin40','ion','recProw'].map(k=>C.FITS[k].short||C.FITS[k].name);t.swSolo.order={ion:'off'};assert.deepEqual([...names()].sort(),['すべて',tl,ion,bow].sort());
+ pick(bow);assert.deepEqual(['heavy','ion','laser'].map(on),[true,false,true]);pick(ion);assert.deepEqual(['heavy','ion','laser'].map(on),[false,true,true],'the bow gun is off again');pick('すべて');assert.deepEqual(['heavy','ion','laser'].map(on),[false,false,true]);
+ pick(tl);assert.deepEqual(['heavy','ion','laser'].map(on),[false,false,true],'one that is on is not touched');const press=k=>call('trialCommand',k+'-toggle');press('heavy');pick(bow);pick('すべて');assert.equal(on('heavy'),true,'switched on by hand, it stays on');
+ press('heavy');pick(bow);press('heavy');press('heavy');pick('すべて');assert.equal(on('heavy'),true,'and so it does when the hand comes after the choice');
+ pick(ion);press('ion');assert.equal(on('ion'),false);assert.equal(call('trialGunOrdered',t.turrets[1]),false,'switched off by hand it does not fire though it is chosen');flight.stop();
+});
+
+test('a new trial and another design begin without a choice; the same trial begun again keeps it',async()=>{
+ const {w,t}=await walker();pick('上のレーザー砲');const key=t.weapon;call('trialReset');assert.equal(t.weapon,key);flight.stop();assert.equal(t.weapon,null);await flight.start(w.s);assert.equal(t.weapon??null,null);pick('すべて同時');flight.stop();
+ // A choice the ship does not have (taken over from another one in a battle) is dropped.
+ await flight.start(w.s);t.weapon='g|claser||1|999x999';call('trialReset');assert.equal(t.weapon,null);flight.stop();
+});
+
+test('a design with one kind of gun and no settings has nothing to choose and fires as before',async()=>{
+ const w=smallWalker(C);for(const f of w.s.fits)delete f.fire;for(const id of w.up)w.fit(id).boreM=.24,w.fit(id).barrelM=2.6;settled(C,w.s);const t=await flight.start(w.s);look([1,0,0]);step(2);assert.equal(call('trialWeaponMany'),false);assert.deepEqual(names(),['すべて',C.FITS.claser.short]);assert.equal(call('trialWeaponSets').some(s=>s.second),false);
+ const h=hold(t,true,false,.6),order=[...t.turrets.map(q=>q.id)];assert.deepEqual(order.map(id=>h.shots[id].length>1),[true,true,true,true]);assert.equal(new Set(order.map(id=>h.shots[id][0])).size,4,'four guns of one rate in turn, as since 2026-11-25');near([Math.max(...order.map(id=>h.shots[id][0]))-Math.min(...order.map(id=>h.shots[id][0]))],[.75/4],.02);
+ assert.deepEqual(plain(hold(t,false,true,.6).shots),Object.fromEntries(order.map(id=>[id,[]])),'the second trigger has nothing to fire');call('trialCommand','wnext');assert.ok(Object.values(hold(t,true,false,.6).shots).every(l=>l.length>1),'the key for the next weapon changes nothing');flight.stop();
+});
+
+test('weapons of one name are told apart by where they stand, else by their bore',()=>{
+ const t=flight.trial,gun=(id,boreM,at,more={})=>({id,k:'claser',pilot:true,origin:at,rule:{kind:'laser',boreM,barrelM:2,shotKt:100},cycle:1,barrels:1,charge:1,power:1,...more}),listed=l=>{Object.assign(t,{turrets:l,launchers:[],weapon:null,p:{len:12},craft:true,on:true});return [...call('trialWeaponSets').map(s=>s.name)].sort();},N=C.FITS.claser.short;
+ assert.deepEqual(listed([gun(1,.1,[0,0,1]),gun(2,.1,[0,0,-1])]),[N],'the same guns to either side are one weapon');assert.deepEqual(listed([gun(1,.1,[0,3,0]),gun(2,.2,[0,1,0])]),['上の'+N,'下の'+N].sort());assert.deepEqual(listed([gun(1,.1,[8,1,0]),gun(2,.2,[0,1.1,0])]),['前の'+N,'後ろの'+N].sort());
+ assert.deepEqual(listed([gun(1,.1,[0,0,0]),gun(2,.2,[0,2,0]),gun(3,.3,[0,4,0])]),['上の'+N,'中段の'+N,'下の'+N].sort());assert.deepEqual(listed([gun(1,.1,[0,0,0]),gun(2,.2,[.1,.1,0])]),[N+' 100 mm',N+' 200 mm']);
+ // One kind of gun on both triggers is two weapons; point defence, which fires by itself, is none.
+ assert.equal(listed([gun(1,.1,[0,0,0]),gun(2,.1,[0,0,2],{fire:{group:2}})]).length,2);assert.deepEqual(listed([gun(1,.1,[0,0,0]),gun(2,.2,[0,3,0],{pdCapable:true,pilot:false})]),[N]);Object.assign(t,{turrets:[],on:false});
+});
+
+test('the list shows every choice with what it is and whether it can fire, and marks the one chosen',async()=>{
+ const {w,t}=await walker(['cmsl']),rows=[],texts={},cell=()=>({textContent:'',closest(){return this;},setAttribute(k,v){this[k]=v;}}),list={hidden:true,innerHTML:'',querySelectorAll:()=>rows},hud={querySelector:s=>s==='#thWeapons'?list:texts[s]||(texts[s]=cell())};
+ flight.x.found=s=>({'#trialHud':hud,'#thWeapons':list})[s]||null;flight.run('page={find:found}');pick('下のレーザー砲');call('trialCommand','weapons');assert.equal(list.hidden,false);const drawn=[...list.innerHTML.matchAll(/data-trial-cmd="weapon:(\d)" aria-pressed="(\w+)"><b>([^<]+)/g)].map(m=>[+m[1],m[2],m[3].trim()]);
+ assert.deepEqual(drawn,names().map((name,i)=>[i,String(name==='下のレーザー砲'),name]));for(const [i]of drawn)rows.push(Object.assign(cell(),{dataset:{weaponRow:String(i)}}));t.launchers[0].ammo=2;step(.2);call('trialWeaponHud');
+ assert.deepEqual(rows.map(r=>r['aria-pressed']),drawn.map(r=>r[1]));assert.match(rows[2].textContent,/^2 門 · 522 kt · 毎秒 1\.7 発 · 射撃可 2$/);assert.match(rows[3].textContent,/^2 門 · 50 kt · 毎秒 4\.0 発 · 射撃可 2$/);assert.match(rows[4].textContent,/^1 基 · 1 発$/);assert.equal(texts['[data-th="weapon"]'].textContent,'下のレーザー砲');assert.equal(texts['[data-th="fire2"]'].textContent,'上の砲');
+ look([0,0,1]);step(3);call('trialWeaponHud');assert.match(rows[2].textContent,/射界外$/);for(const id of w.low)t.turrets.find(q=>q.id===id).dead=true;call('trialWeaponHud');assert.equal(rows[2].textContent,'破壊されています');call('trialCommand','weapons');assert.equal(list.hidden,true);flight.run('page=null');flight.stop();
+});
+
+test('the settings of an aircraft laser: only what differs from an ordinary one is kept, and the rate is no more than its cooling allows',()=>{
+ const fire=(w,k='claser')=>{const o=C.normalizeFire(k,w);return o===undefined?null:plain(o);};assert.deepEqual(fire({group:2,together:true,hz:1.7,color:'red',recoil:true}),{group:2,together:true,hz:1.7,color:'red',recoil:true});
+ for(const none of [undefined,null,{},{group:1,together:false,hz:4,recoil:false},{group:3,together:'yes',hz:'2',color:'pink',recoil:1},{hz:9},{hz:NaN},'red',[2]])assert.equal(fire(none),null,JSON.stringify(none));
+ assert.deepEqual(fire({hz:.01}),{hz:.2});for(const k of ['claserL','claserH','cturret'])assert.deepEqual(fire({group:2},k),{group:2});for(const k of ['pd','twin40','cmsl','itl','nothing'])assert.equal(fire({group:2,color:'red'},k),null,k);assert.equal(fire({recoil:true},'cturret'),null,'a turret of its own drive has no barrel that runs back');
+ assert.deepEqual(Object.keys(C.BOLT_COLORS).sort(),['blue','green','red','yellow']);for(const {name,rgb}of Object.values(C.BOLT_COLORS)){assert.ok(name);assert.ok(rgb.length===3&&rgb.every(v=>v>=0&&v<=255));}
+ // Without a rate of its own it is the 4 a second of every aircraft laser. A slower one fires the same shot less often, and takes that much less power.
+ assert.deepEqual([undefined,{},{hz:1.7},{hz:9},{hz:0}].map(f=>C.craftLaserHz(f)),[4,4,1.7,4,4]);const rule=f=>C.fitSpec({id:1,k:'claser',p:[0,0,0],a:2,boreM:.24,barrelM:2.6,rateHz:2,...(f?{fire:f}:{})}).gunRule,free=rule(),slow=rule({hz:1.7}),group=rule({group:2,color:'red'});
+ near([free.rateHz,free.cycle,slow.rateHz,slow.cycle],[4,.25,1.7,1/1.7],1e-9);near([slow.shotKt,slow.rangeM,slow.ratedPowerW/free.ratedPowerW],[free.shotKt,free.rangeM,1.7/4],1e-9);assert.deepEqual(plain(group),plain(free),'the trigger and the color change nothing else');
+});
