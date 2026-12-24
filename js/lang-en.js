@@ -12312,3 +12312,9 @@ Object.assign(root.KS_EN.terms,{
  "スキンは外板の形状・塗装。艦橋は構造物で組み、その構造物の「構造物の区画」で指揮区画を選ぶと、艦橋として働く。指揮区画は部品として艦内に置くこともできる。": "A skin is the shape and paint of the outer plating. Build the bridge from structures: a structure works as the bridge once Command Compartment is chosen under its \"Structure Zone\". A Command Compartment can also be placed aboard as a part."
 });})(typeof window==="undefined"?globalThis:window);
 // </integrated-bridge-2026-12-24>
+// <parts-through-armor-2026-12-24>
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+"貫通しているパーツ（この分だけ装甲が無く、弱点になります）":"Parts that go through it (no armor there: weak points)",
+"（途中まで）":" (part of the way)",
+"ほか {0} 個":"{0} more",
+});})(typeof window==="undefined"?globalThis:window);

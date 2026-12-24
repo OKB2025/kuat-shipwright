@@ -69,7 +69,7 @@ test('concentrated protection is one box round every vital part; a reactor carri
  const d=[b[3]-b[0],b[4]-b[1],b[5]-b[2]];near(S.citArea,d[1]*d[2]+2*d[0]*d[1],1e-9)/* bow face and both sides (user「前面＋左右の側面」) */;
  s.parts[1].c=[260,40,0];const far=C.computeStats(s);assert.ok(far.citArea>S.citArea,'further apart, a bigger box');assert.ok(far.armorMass>S.armorMass,'and heavier');
  assert.equal(C.setReactorWall(s,1,3,2000).ok,true);assert.equal(C.setReactorWall(s,2,3,2000).ok,false,'only a reactor');
- const W=C.computeStats(s);assert.equal(W.reactorWall.length,1);near(W.reactorWallMass,W.reactorWall[0].area*3*2000,1e-9);near(W.armorMass-far.armorMass,W.reactorWallMass,1e-6);
+ const W=C.computeStats(s);assert.equal(W.reactorWall.length,1);near(W.reactorWallMass,W.reactorWall[0].area*3*2000,1e-9);/* 2026-12-24 #210 (user「中のパーツは装甲を跨ぐと貫通する(パーツの方が優先され弱点になる)」): with a record of its faces (the reactor's plating makes one) the hyperdrive in the narrowing bow opens the skin's plating where it reaches it */const open=W.skinOpen.reduce((n,o)=>n+o.mass,0);assert.deepEqual([...W.skinOpen.flatMap(o=>[...o.parts]).map(p=>p.id)],[2]);assert.equal(far.skinOpen,undefined);near(W.armorMass-far.armorMass+open,W.reactorWallMass,1e-6);
  const back=C.deserialize(C.serialize(s));same({t:back.parts.find(p=>p.id===1).wallT,d:back.parts.find(p=>p.id===1).wallDens},{t:3,d:2000},'a save keeps it');
  assert.equal(C.setReactorWall(s,1,0,2000).ok,true);assert.equal(s.parts[0].wallT,undefined);
 });

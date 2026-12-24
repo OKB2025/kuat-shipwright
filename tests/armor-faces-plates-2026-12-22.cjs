@@ -51,7 +51,8 @@ test('the bundled Imperial: its five armored partitions and the three plates rou
  const o=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/imperial/design.json.gz')))),s=C.deserialize(J(o.design||o)),rows=C.zonePartitionArmor(s).rows,plates=C.zoneArmorSolids(s);
  assert.deepEqual(J(plates.filter(p=>p.what==='cut').map(p=>p.id)).sort((a,b)=>a-b),J(rows.map(r=>r.id)).sort((a,b)=>a-b));assert.equal(rows.length,5);assert.deepEqual(J(plates.filter(p=>p.what==='citadel').map(p=>p.id)),['cit:fore','cit:port','cit:stbd']);
  for(const p of plates){const b=span(p.tris),axis=p.id==='cit:port'||p.id==='cit:stbd'?2:0;assert.ok(b[axis+3]-b[axis]<=p.t+1e-2&&b[axis+3]-b[axis]>.9*p.t,`${p.id} ${b[axis+3]-b[axis]} of ${p.t}`);}
- const drawn=plates.filter(p=>p.what==='cut').reduce((n,p)=>n+volume(p.tris),0),counted=rows.reduce((n,r)=>n+r.volume,0);assert.ok(drawn>.8*counted&&drawn<1.2*counted,`${drawn} against ${counted}`);
+ const drawn=plates.filter(p=>p.what==='cut').reduce((n,p)=>n+volume(p.tris),0),counted=rows.reduce((n,r)=>n+r.volume+(r.open||[]).reduce((a,o)=>a+o.area,0)*r.t/* 2026-12-24 #210 (user「中のパーツは装甲を跨ぐと貫通する(パーツの方が優先され弱点になる)」): the counted plate is less by what stands across it; the drawn one is whole (user「表示上はパーツを優先して描けばいい」) */,0);assert.ok(drawn>.8*counted&&drawn<1.2*counted,`${drawn} against ${counted}`);
+ assert.ok(rows.some(r=>r.open?.length)&&rows.reduce((n,r)=>n+r.volume,0)<counted,'the reactor stands across some of them');
 });
 
 test('the pictures: solid plates in the see-through view, the picked partition in its own colour, in both renderers',()=>{
