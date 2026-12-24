@@ -8946,7 +8946,7 @@ function trialWeaponSets(){
  const ts=trial.turrets||[],ls=trial.launchers||[],had=trial.weaponSets;if(had?.ts===ts&&had.ls===ls&&had.n===ts.length+ls.length)return had.list;
  const by=new Map(),put=(key,x,gun,name)=>{let s=by.get(key);if(!s)by.set(key,s={key,gun,second:gun&&x.fire?.group===2,name,items:[]});s.items.push(x);};
  for(const t of ts)if(!t.pdCapable)put(trialGunKey(t),t,true,t.pilot&&t.ion?'イオン砲':C.FITS[t.k]?.short||C.FITS[t.k]?.name||t.k);for(const l of ls)put(trialLauncherKey(l),l,false,trial.craft&&C.ORDNANCE[l.kind]?.short||'ミサイル');
- const list=[...by.values()].sort((a,b)=>b.gun-a.gun||a.second-b.second),names=new Map(),at=(s,i)=>s.items.reduce((n,x)=>n+((x._foilBase?.origin||x.origin)?.[i]||0),0)/s.items.length,bore=s=>s.items[0].rule?.boreM||0,least=Math.max(.3,(trial.p?.len||0)*.03);
+ const list=[...by.values()].sort((a,b)=>b.gun-a.gun||a.second-b.second||(b.gun?trialShotEnergyTT(b.items[0])-trialShotEnergyTT(a.items[0]):0)),names=new Map(),at=(s,i)=>s.items.reduce((n,x)=>n+((x._foilBase?.origin||x.origin)?.[i]||0),0)/s.items.length,bore=s=>s.items[0].rule?.boreM||0,least=Math.max(.3,(trial.p?.len||0)*.03);
  for(const s of list){const q=names.get(s.name);if(q)q.push(s);else names.set(s.name,[s]);}
  for(const g of names.values()){if(g.length<2)continue;const way=g.length>3?null:WEAPON_PLACE.map(([i,two,three])=>[[...g].sort((a,b)=>at(a,i)-at(b,i)),i,g.length===2?two:three]).find(([o,i])=>o.every((s,j)=>!j||at(s,i)-at(o[j-1],i)>=least));
   if(way)way[0].forEach((s,j)=>{s.place=way[2][j];s.name=s.place+s.name;});else g.forEach((s,j)=>{s.name+=new Set(g.map(bore)).size===g.length&&bore(s)>0?` ${Math.round(bore(s)*1000)} mm`:` ${j+1}`;});}
@@ -8955,12 +8955,12 @@ function trialWeaponSets(){
 // What the first trigger can be given: [key, name] rows, the first of them what the design itself says.
 function trialWeaponChoices(){const sets=trialWeaponSets(),two=sets.some(s=>s.second)&&sets.some(s=>s.gun&&!s.second);return [[null,two?'引き金ごと':'すべて'],...(two?[['all','すべて同時']]:[]),...sets.map(s=>[s.key,s.name])];}
 const trialWeaponChosen=()=>trialWeaponSets().find(s=>s.key===trial.weapon)||null;
-// What a trigger fires, in the few letters its button has room for.
-function trialTriggerName(second){const all=trialWeaponSets(),own=all.filter(s=>s.gun&&s.second===!!second),short=s=>s.gun&&s.place?s.place+'砲':s.name;if(!second&&trial.weapon!=null)return trial.weapon==='all'?'すべて':short(trialWeaponChosen()||{name:''});return own.length===1?short(own[0]):own.length?'すべて':'';}
+// What a trigger fires, in the few letters its button has room for (six wide ones); a longer name stands on the button of the list alone.
+function trialTriggerName(second){const all=trialWeaponSets(),own=all.filter(s=>s.gun&&s.second===!!second),short=s=>{const n=s.gun&&s.place?s.place+'砲':s.name;return [...n].reduce((w,c)=>w+(c.charCodeAt(0)<256?1:2),0)>12?'':n;};if(!second&&trial.weapon!=null)return trial.weapon==='all'?'すべて':short(trialWeaponChosen()||{name:''});return own.length===1?short(own[0]):own.length?'すべて':'';}
 const trialShotText=t=>{const e=trialShotEnergyTT(t)*C.KT_PER_TT;return !(e>0)?'':e<1000?`${num(Math.round(e))} kt`:e<1e6?`${num(e/1000,1)} MT`:e<1e9?`${num(e/1e6,1)} GT`:`${num(e/1e9,1)} TT`;};
 function trialWeaponNote(s){
- const n=s.items.filter(x=>!x.dead);if(!n.length)return '破壊されています';if(!s.gun)return `${n.length} 基 · ${trialMissileHudState(n).text}`;const t=n[0],shot=trialShotText(t),hz=1/Math.max(1e-9,t.cycle),ready=n.filter(x=>x.ready).length,out=n.filter(x=>!x.arc).length;
- return `${n.length} 門${shot?` · ${shot}`:''} · 毎秒 ${hz>=10?Math.round(hz):hz.toFixed(1)} 発 · ${!trialGunOrdered(t)?'スイッチ OFF':ready?`射撃可 ${ready}`:out===n.length?'射界外':'準備中'}`;
+ const n=s.items.filter(x=>!x.dead);if(!n.length)return '破壊されています';if(!s.gun)return `${n.length} 基 · ${trialMissileStateOf(n).text}`;const t=n[0],shot=trialShotText(t),every=Math.max(1e-9,t.cycle),ready=n.filter(x=>x.ready).length,state=!trialGunOrdered(t)?'スイッチ OFF':ready?`射撃可 ${ready}`:n.every(x=>!x.arc)?'射界外':n.every(x=>!x.arc||x.clearDir&&!x.clear)?'射線がふさがれています':'準備中';
+ return `${n.length} 門${shot?` · ${t.ion?`イオン ${shot}`:shot}`:''} · ${every>1.001?`${num(every,1)} 秒ごとに 1 発`:`毎秒 ${(1/every).toFixed(1)} 発`} · ${state}`;
 }
 function trialWeaponPick(key){
  const s=trialWeaponSets().find(s=>s.key===key);trial.weapon=key==='all'||s?key:null;trialPilotFiringOrder();const t=s?.gun&&s.items[0];if(t&&!trialGunOrdered(t))trialToggleGunSwitch(t.manualFire?'heavy':t.ionOnly?'ion':'laser');/* a weapon that is chosen is switched on */
@@ -8968,7 +8968,7 @@ function trialWeaponPick(key){
 }
 function trialWeaponNext(step=1){const c=trialWeaponChoices();if(c.length<2){toast('選べる武装は 1 種類です');return;}trialWeaponPick(c[(c.findIndex(([k])=>k===trial.weapon)+step+c.length)%c.length][0]);}
 const trialWeaponMany=()=>trialWeaponSets().length>1;
-function trialWeaponListHTML(){return `<p class="th-whead">射撃ボタンで撃つ武装</p>${trialWeaponChoices().map(([k,name],i)=>`<button type="button" class="th-btn th-wrow" data-trial-cmd="weapon:${i}" aria-pressed="${k===trial.weapon}"><b>${esc(name)}</b><small data-weapon-row="${i}"></small></button>`).join('')}`;}
+function trialWeaponListHTML(){return `<p class="th-whead">射撃ボタンで撃つ武装</p>${trialWeaponChoices().map(([k,name],i)=>`<button type="button" class="th-btn th-wrow" data-trial-cmd="weapon:${i}" aria-pressed="${k===trial.weapon}"><b>${esc(name)}${i<10?` <kbd>${i}</kbd>`:''}</b><small data-weapon-row="${i}"></small></button>`).join('')}`;}
 function trialWeaponList(open){
  const m=$('#thWeapons'),b=document.querySelector('[data-trial-cmd="weapons"]');if(!m)return;const on=open??m.hidden;if(on)m.innerHTML=trialWeaponListHTML();m.hidden=!on;b?.setAttribute('aria-expanded',String(on));trialWeaponHud();
 }
@@ -9462,9 +9462,9 @@ function trialGunnery(dt){
    trial.gun.shots+=barrels;
    t.shotAt=trial.t;/* 2026-12-24 its barrel runs back (trialRigAim) */const own=pilotBoltLook(t);
    // (a pilot's guns: a fighter's laser, its bolts and flash sized like the other craft's)
-   const pl=t.pilot,hv=(t.boltTT||t.bolt||0)>=3e-7/* 2026-11-26 the heavy laser is no longer a part of its own: a shot of 300 kt or more */,hitScale=1,spec0=C.FITS[t.k];sndAt(pl?sndPilotGun():sndGun(t),base,pl?{gain:.7,near:400,far:8000,...(own&&hv?{gain:1,pitch:.62}:{})}:{gain:.85,near:2500,fac:sndFac(trial.battle?.me||{manual:true,side:0})});
+   const pl=t.pilot,hv=(t.boltTT||t.bolt||0)>=3e-7/* 2026-11-26 the heavy laser is no longer a part of its own: a shot of 300 kt or more */,hitScale=1,spec0=C.FITS[t.k];sndAt(pl?sndPilotGun():sndGun(t),base,pl?{gain:.7,near:400,far:8000,...(own?.solid>1?{gain:1,pitch:.62}:{})}:{gain:.85,near:2500,fac:sndFac(trial.battle?.me||{manual:true,side:0})});
    for(let i=0;i<n;i++){const off=seqN>1?(seqI/(seqN-1)-.5)*spread:n>1?(i/(n-1)-.5)*spread:0,pos=(seqN>1?muzzles?.[seqI%muzzles.length]:muzzles?.[i])||tv.add(base,side,off),control=cellUnit||trial.swSolo,direction=pl?bw:C.gunScatter(trialApply(R,bd),trial.p,C.gunSpreadRange(t.reach||TRIAL_GUN.range,t.ion?'long':C.fitBand(spec0||{}))/* physics review 2026-11-25: the spread of the flown ship's guns by the same range as the battle's (the longer of the gun's reach and its band's) */,control?C.fleetSystems(control).fire:1,Math.random,t.aim);trial.bolts.push({pos,prev:pos,vel:tv.add(tv.scale(direction,spdT),trial.V),life:(t.reach||TRIAL_GUN.range)/spdT,len:pl?(hv?32:24):Math.max(70,t.r*9),size:pl?(hv?2.4:2):Math.max(5,t.r*.9),...own,col:own?.col||(t.ion?[170,215,255]:color),weight:pl?2*hitScale/n:barrels/n,hitScale,tt:shotTT/n,ion:!!t.ion,pilot:pl,rule:t.rule||spec0?.gunRule||null,spd:spdT,age:0});}
-   trial.fx.push(own?{pos:base,vel:trial.V,life:.12,max:.12,size:hv?3.4:1.3,col:own.col,solid:true}/* 2026-12-24 the glow of its bolt on the muzzle */:{pos:base,vel:trial.V,life:.12,max:.12,size:pl?2.5:Math.max(6,t.r*1.6),col:[255,240,210]});
+   trial.fx.push(own?{pos:base,vel:trial.V,life:.12,max:.12,size:own.solid>1?3.4:1.3,col:own.col,solid:true}/* 2026-12-24 the glow of its bolt on the muzzle */:{pos:base,vel:trial.V,life:.12,max:.12,size:pl?2.5:Math.max(6,t.r*1.6),col:[255,240,210]});
    if(C.aimAfter&&!pl)t.aim=C.aimAfter(t.aim,trial.p,0,1/seqN)/* one barrel is 1/seqN of a volley's kick (physics review 2026-11-15) */;
   }
  }
@@ -9912,7 +9912,8 @@ function trialFlightReadouts(hud){
  const pd=hud.querySelector('[data-trial-cmd="pd-auto"]'),enabled=trialDefenseEnabled();if(pd){pd.setAttribute('aria-pressed',String(enabled));const text=enabled?'自動迎撃 ON':'自動迎撃 OFF';if(sourceText(pd)!==text)pd.textContent=text;}
  const readiness=trialJumpReadiness();for(const target of hud.querySelectorAll('[data-th="jump-ready"],[data-jump-readiness]')){const text=trialJumpReadinessText(readiness);if(sourceText(target)!==text)target.textContent=text;target.dataset.ready=String(!!readiness?.ready);}
 }
-function trialMissileHudState(launchers=trial.launchers||[]){
+function trialMissileHudState(){return trialMissileStateOf(trial.launchers||[]);}
+function trialMissileStateOf(launchers){/* 2026-12-24 also of the launchers of one weapon of the list */
  if(!launchers.length)return {text:'発射管なし',fill:0,ready:false};
  const loaded=launchers.filter(l=>!l.dead&&spaceAmmo(l,false,1)),powered=loaded.filter(trialLauncherPowered),ready=powered.filter(l=>l.reload<=0&&!(l.queue>0)&&spaceAmmo(l,false));
  if(ready.length)return {text:`${ready.reduce((n,l)=>n+(l.salvo||1),0)} 発`,fill:1,ready:true};
@@ -9923,7 +9924,7 @@ function trialMissileHudState(launchers=trial.launchers||[]){
  return {text:`${Math.ceil(next.reload||0)} 秒`,fill:C.clamp(1-(next.reload||0)/Math.max(.001,next.cycle||20),0,1),ready:false};
 }
 function trialHudHTML(){
- const G=!!trial.ground,still=!!trial.still,walk=!!trial.walk,sea=x=>G?'':x,moving=x=>still?'':x,fly=x=>still||walk?'':x,second=trialWeaponSets().some(s=>s.second),many=trialWeaponMany();/* #181 on the ground: no orbit, star map or other ships; a vehicle that cannot move has no helm */
+ const G=!!trial.ground,still=!!trial.still,walk=!!trial.walk,sea=x=>G?'':x,moving=x=>still?'':x,fly=x=>still||walk?'':x,own=typeof trialWeaponSets==='function',second=own&&trialWeaponSets().some(s=>s.second),many=own&&trialWeaponMany();/* #181 on the ground: no orbit, star map or other ships; a vehicle that cannot move has no helm */
  return `<div class="th-canopy" aria-hidden="true"></div><div class="th-top"><div class="th-card th-bar"><div class="th-id"><b>${esc(trial.p?.name||ship?.name||'設計艦')}</b><small><span data-th="where">${trialWhere()}</span> <span data-th="clock">T+0:00</span></small></div>
  <dl class="th-read">${moving(`<div><dt>${G?'速度':'速力'}</dt><dd data-th="speed">0</dd></div>`)}<div><dt>方位</dt><dd data-th="head">090°</dd></div><div><dt>高度</dt><dd data-th="alt">160 km</dd></div><div class="th-att"><dt>ピッチ</dt><dd data-th="pitch">0.0°</dd></div><div class="th-att"><dt>ロール</dt><dd data-th="bank">0.0°</dd></div></dl></div>
  <div class="th-actions">${trialFoilButtonHTML()}${trial.rts||G?'':'<button type="button" class="th-btn th-mapbtn" data-trial-cmd="map" aria-expanded="false" aria-controls="thMap" aria-label="星図とハイパードライブ">星図</button>'}<button type="button" class="th-btn th-cambtn" data-trial-cmd="cam" aria-label="視点の切り替え（V）" title="視点の切り替え（V）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span data-th="camq">${trialCamName(trial.camMode)}</span></button><button type="button" class="th-btn snd-btn" data-trial-cmd="mute" data-sound-toggle aria-pressed="false" aria-label="音を切る"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="snd-wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="snd-x" d="M16 9l5 6M21 9l-5 6"/></svg></button><button type="button" class="th-btn th-more" data-trial-cmd="menu" aria-expanded="false" aria-controls="thMenu" aria-label="その他の操作">⋯</button>
@@ -9983,7 +9984,7 @@ const trialSpeedText=v=>Math.abs(v)>=1e5?`${num(Math.round(v/1000))} km/s`:Math.
 function trialHudUpdate(full){
  const hud=$('#trialHud');if(!hud||!trial.on&&!full)return;trialFoilUpdateControls();const a=trialAttitude(),q=k=>hud.querySelector(`[data-th="${k}"]`),set=(k,v)=>{const e=q(k);if(e&&sourceText(e) !== String(v))e.textContent=v;};
  const v=trial.vf,p=trial.p,max=trialMaxRates(),deg=x=>x*180/Math.PI;
- set('speed',trial.walk?trialWalkText(v):trialSpeedText(v));if(typeof trialWeaponHud==='function')trialWeaponHud();set('head',String(Math.round(a.heading)%360).padStart(3,'0')+'°');set('alt',trial.ground?trialGroundText():trialSys().noBody?'—':`${(a.alt/1000).toFixed(1)} km`);
+ if(trial.walk)set('speed',trialWalkText(v));else set('speed',trialSpeedText(v));if(typeof trialWeaponHud==='function')trialWeaponHud();set('head',String(Math.round(a.heading)%360).padStart(3,'0')+'°');set('alt',trial.ground?trialGroundText():trialSys().noBody?'—':`${(a.alt/1000).toFixed(1)} km`);
  set('pitch',`${deg(a.pitch)>=0?'+':''}${deg(a.pitch).toFixed(1)}°`);const b=deg(a.bank);set('bank',Math.abs(b)<.05?'0.0°':`${b>0?'右':'左'} ${Math.abs(b).toFixed(1)}°`);
  set('where',trialWhere());trialSelfUpdate(hud);trialHyperUpdate(hud);trialFlightReadouts(hud);
  const s=Math.floor(trial.t);set('clock',`T+${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`);set('cam','視点 '+trialCamName(trial.camMode));set('camq',trialCamName(trial.camMode));
