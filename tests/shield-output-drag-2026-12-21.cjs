@@ -18,7 +18,8 @@ test('the reference ship is the bundled Imperial I-class: 60 MGLT, 2,300 G, a fi
  // the plant has left for them, so the profile's rated acceleration (engines at their full request) sits a fraction of a percent above the
  // delivered 2,300 G the reference is set on. Was an exact match (1e-6) while the nozzles asked for 48 %.
  assert.ok(p.accel>=R.accelMps2*C.FLEET_RULES.accelScale*(1-1e-6)&&p.accel<=R.accelMps2*C.FLEET_RULES.accelScale*1.01,'the bundled design gives the reference acceleration, its rated figure at most 1 % above');
- near(p.grid.P*C.SHIELD_FIELD.capacityS,R.shieldJ,1e-9,'and the reference field');near(p.mglt,60,1e-5);near(p.maxSpeed,60*C.MGLT.ms,1e-5);/* 2026-12-22 (tolerance 1e-6 to 1e-5): the guns without a round base lost their rooms (user「円柱のない艦首砲などは内部区画は無しにして」), so the ship is 0.004 % lighter than the recorded reference and makes 60.0002 MGLT */
+ near(p.grid.P*C.SHIELD_FIELD.capacityS,R.shieldJ,1e-9,'and the reference field');near(p.mglt,60,2e-3);near(p.maxSpeed,60*C.MGLT.ms,2e-3);/* 2026-12-22 (tolerance 1e-6 to 1e-5): the guns without a round base lost their rooms (user「円柱のない艦首砲などは内部区画は無しにして」), so the ship is 0.004 % lighter than the recorded reference and makes 60.0002 MGLT */
+ /* 2026-12-24 #208, #209 (tolerance 1e-5 to 2e-3): the bundled Imperial I is the user's new design (user「作例はこれを使って」) with plates on its hull and main tiers only (user「装甲化するのは船体部と主要な雛壇型に積み上がる構造物だけでよく小さいパーツは非装甲でいい」); its composite is set so that it makes 2,300 G with the thrust rule unchanged, and it then makes 60.06 MGLT. The recorded reference stays, so no other ship or craft changes. */
  const m=p.motionResistance;assert.equal(m.model,'shield-output');assert.equal(m.massExponent,-1);near(m.referenceMassKg,R.massKg);near(m.referenceShare,R.shieldJ/C.DEPLOYED_SHIELD_REF_J);
 });
 test('a ship resists by its field\'s multiple of the reference field, with no cap, shield or none',()=>{

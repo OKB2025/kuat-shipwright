@@ -72,10 +72,15 @@ test('the trial gives Core the way a shot flies, in the target\'s frame; the fle
  assert.match(app,/R=C\.fleetReach\(selected\.p\),r=R\/scale/);assert.doesNotMatch(app,/distance>C\.FLEET_RULES\.range/);
 });
 test('the bundled ships: grade of each layer, composite efficiency, and converters that cover their heat',()=>{
- const need={imperial:1,imperial2:1,venator:5e-4,dreadnaught:5e-4,dreadnaught_vwing:5e-4,recusant:1e-6,munificent:1e-6,lucrehulk:1e-6},composite=k=>k.startsWith('dreadnaught')?C.COMPOSITE_ARMOR.max/2:C.COMPOSITE_ARMOR.max;
- for(const k in need){const d=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples/'+k+'.json.gz')))),quarter=C.armorNeed(need[k])/4,wall=d.parts.filter(p=>p.k==='gen'&&p.wallT>0);assert.ok(wall.length,k);
-  for(const p of wall)near(p.wallT*p.wallDens,quarter,2e-2,k+' reactor');near(d.armor.cit*d.armor.citDens,quarter,2e-2,k+' box');near(d.armor.composite,composite(k),1e-2,k+' composite');
-  const h=data.designs[k].p.heat,cap=h?.dis?.reduce((n,x)=>n+(x.cap||0),0);assert.ok(cap>0,k+' converters');assert.ok(d.deckHeatM3>0);}
+ // 2026-12-24 #208/#209 expectation changed (user「作例はこれを使って」「装甲化するのは船体部と主要な雛壇型に積み上がる構造物だけでよく小さいパーツは非装甲でいい」): the ships are the ones the user delivered, with Tector and Victory
+ // new. The grade is shared by the layers that stand on the frontal way to the reactor: four, or three on the Separatist ships, whose division has no partition ahead of the reactor (it was four on all). The
+ // composite efficiency was solved again so that the Imperial I keeps 2,300 G with fewer plated faces: 247, the Dreadnaughts half of it (it was COMPOSITE_ARMOR.max and half of it). A ship may hold its heat
+ // converters as parts of its own (Venator, Victory, Recusant, Munificent, Lucrehulk) instead of room on its decks.
+ const need={imperial:1,imperial2:1,tector:1,venator:5e-4,victory:5e-4,dreadnaught:5e-4,dreadnaught_vwing:5e-4,recusant:1e-6,munificent:1e-6,lucrehulk:1e-6},composite=k=>k.startsWith('dreadnaught')?123.5:247;
+ for(const k in need){const d=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples/'+k+'.json.gz')))),cuts=[];(function walk(n){if(!n?.a)return;if(n.armor)cuts.push(n.armor);walk(n.a);walk(n.b);})(d.zones?.root);
+  assert.equal(cuts.length>0,!/^(?:recusant|munificent|lucrehulk)$/.test(k),k+' armored partitions');const share=C.armorNeed(need[k])/(cuts.length?4:3),wall=d.parts.filter(p=>p.k==='gen'&&p.wallT>0);assert.ok(wall.length,k);
+  for(const p of wall)near(p.wallT*p.wallDens,share,2e-2,k+' reactor');near(d.armor.cit*d.armor.citDens,share,2e-2,k+' box');if(cuts.length)near(cuts.reduce((n,a)=>n+a.t*a.dens,0),share,2e-2,k+' partitions');near(d.armor.composite,composite(k),1e-2,k+' composite');assert.equal(d.armor.hull,0,k+': no armor but on the structures that carry it');
+  const h=data.designs[k].p.heat,cap=h?.dis?.reduce((n,x)=>n+(x.cap||0),0);assert.ok(cap>0,k+' converters');assert.ok(d.deckHeatM3>0||d.parts.some(p=>p.k==='hdis'),k+' room for converters, or converters of its own');}
  const u=C.fleetUnit('a','lucrehulk',plain(data.designs.lucrehulk.p),0);u.pos=[0,0,0];u.stowMode='deployed';u.order={...u.order,type:'move',point:[-4e4,0,0]};const B=C.fleetBattle([u],true);B.seed=3;
  for(let i=0;i<480;i++)C.fleetTick(B,.25);assert.ok(!B.units[0].out,'two minutes of turning: '+B.units[0].out);assert.ok(B.units[0].ht.qJ<.9*B.units[0].ht.capacityJ);
 });

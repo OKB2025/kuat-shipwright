@@ -54,12 +54,13 @@ test('bundled Imperial: 2,300 G, plating 30-40 % of the mass, nozzles take 99 % 
   const d = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root, 'assets/source/examples/imperial.json.gz')))), s = C.deserialize(d.ship || d);
   C.remount(s, { keepFitPose: true }); C.syncCompartments(s);
   const S = C.computeStats(s), share = S.armorMass / S.mass;
-  // 2026-12-24 #205/#207: 1e-3 → 2e-3. The ship became 0.15 % lighter (2,303.6 G): its zones, and with them the armored partitions, end at the inner wall of the trenches
-  // (user「細かいトレンチの張り出しは区画に数えない」), and the armor of the hull's sides was counted twice in two places. The thrust scale all ships share is set to 2,300 G
-  // again with the next rebuild of all bundled designs (#183).
-  assert.ok(Math.abs(S.accelG / 2300 - 1) < 2e-3, `ISD ${S.accelG} G`);
+  // 2026-12-24 #208 (user「装甲化するのは船体部と主要な雛壇型に積み上がる構造物だけでよく小さいパーツは非装甲でいい」): fewer faces carry armor (489 → 300 million t at the old
+  // composite efficiency), so the efficiency was solved again: 426.9 → 247, the value at which this ship keeps 2,300 G with the thrust all ships share. The plating is now 37 % of
+  // the mass: inside the user's「30〜40%程度」, two points above the 35 % the weight had been solved for (35 % exactly would take 3.5 % of the thrust from every ship and craft;
+  // that is set again when all bundled designs are next rebuilt, #183). Was: |share − .35| < .005.
+  assert.ok(Math.abs(S.accelG / 2300 - 1) < 1e-3, `ISD ${S.accelG} G`);
   assert.ok(share > .30 && share < .40, `plating share ${share}`);
-  assert.ok(Math.abs(share - .35) < .005, `plating share ${share} is the 35 % the weight was solved for`);
+  assert.ok(Math.abs(share - .37) < .005, `plating share ${share}`);
   const req = S.propulsion.totalRequestedInputW / S.power;
   assert.equal(Math.round(req * 100), 99, `engines ask for ${req} of the reactor`);
   assert.equal(C.ENGINE_SHAFT_FLUX, 6.9e21);

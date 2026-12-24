@@ -36,4 +36,4 @@
 - `scripts/browser-startup-preload.cjs`：実ブラウザーでの図面ダウンロード、CacheStorage、Worker、IndexedDB、再読み込み後の復元。
 - `scripts/browser-prepared-ship-cache.cjs`：復元した数値・戦闘プロファイルと全メッシュのバイト一致。
 
-ブラウザー試験の小型図面は、保存と復元の経路を調べるためのもの。全28艦の描画性能や、アプリ画面全体のWebGL描画の試験を代替するものではない。
+ブラウザー試験の小型図面は、保存と復元の経路を調べるためのもの。同封の全艦の描画性能や、アプリ画面全体のWebGL描画の試験を代替するものではない。

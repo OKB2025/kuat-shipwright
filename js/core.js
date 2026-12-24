@@ -1029,7 +1029,10 @@ function armorDensity(ship,kind){const v=ship?.armor?.[kind==='cit'?'citDens':'h
    「500MTだが、防護力に世代差をつけ、その分装甲圧をドレッドノートは増やして」): the plating stops a shot by its density and thickness as before (PEN, armorBore);
    a composite plating weighs that density divided by its efficiency (ship.armor.composite, 1 = plain plating as before, up to COMPOSITE_ARMOR.max).
    The newest generation's efficiency is the one that makes the bundled Imperial's plating 35 % of its mass; an older generation has a lower efficiency,
-   so the same protection takes the same plating pressure (density x thickness) and weighs more. */
+   so the same protection takes the same plating pressure (density x thickness) and weighs more.
+   2026-12-24 #208 (user「装甲化するのは船体部と主要な雛壇型に積み上がる構造物だけでよく小さいパーツは非装甲でいい」): fewer faces are plated, so the bundled newest generation's
+   efficiency was solved again: 247 (the older Dreadnaughts 123.5). The Imperial keeps 2,300 G with the thrust all ships share, and its plating is 37 % of its mass.
+   The upper end below stays what it was, so a saved design weighs what it did. */
 const COMPOSITE_ARMOR=Object.freeze({max:ARMOR_DENSITY.max/11.69});
 function armorComposite(ship){const e=Number((ship?._surfaceSource||ship)?.armor?.composite);return Number.isFinite(e)&&e>1?Math.min(e,COMPOSITE_ARMOR.max):1;}
 function armorWeightDensity(dens,ship){return (Number.isFinite(dens)?dens:K.armorDens)/armorComposite(ship);}

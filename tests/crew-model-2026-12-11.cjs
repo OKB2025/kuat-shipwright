@@ -60,9 +60,9 @@ test('damage control is 5% of the posts, support 20% of the posts and damage con
 });
 
 test('the Dreadnought (all manual) needs 16,000 ±3%',()=>{
- /* the shipped example (assets/source/examples/dreadnaught), not the 12-10 test fixture. 2026-12-22 (expectation changed): it is the user's R37 file now (KUAT_Fleet_R37.zip), was the 12-11 version the 16,000 was given for; the total still holds (16,172), the posts follow the new parts */
+ /* the shipped example (assets/source/examples/dreadnaught), not the 12-10 test fixture. 2026-12-22 (expectation changed): it is the user's R37 file now (KUAT_Fleet_R37.zip), was the 12-11 version the 16,000 was given for; the total still holds (16,172), the posts follow the new parts. 2026-12-24 (expectation changed, #209, user「作例はこれを使って、統合艦橋も廃止。」): it is the user's R68 file of KUAT_Fleet_R69.zip now; 15,869 */
  const zlib=require('node:zlib'),fs=require('node:fs'),o=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples/dreadnaught.json.gz')))),S=C.computeStats(C.deserialize(o.design||o));assert.ok(S.crew>=16000*.97&&S.crew<=16000*1.03,`crew ${S.crew}`);
- const R=S.crewRoles;rel(R.command.n,1249.86,.01)/* was 1092 (12-11 version) */;rel(R.control.n,1098,.01);assert.ok(R.guns.n>0&&R.engineering.n>0&&R.tanks.n>0);rel(R.deckCrew.n,41.8,.02,'deck crew ≈42')/* was 56 (12-11 version) */;assert.equal(R.hatches.n,6,'one hatch, six controllers');assert.equal(ref().S.airWing,undefined,'a design carries no craft, so its crew holds no air wing');
+ const R=S.crewRoles;rel(R.command.n,1092,.01)/* 2026-12-24 #209: was 1249.86 (the R37 file); the R68 file has the 12-11 version's posts again */;rel(R.control.n,1098,.01);assert.ok(R.guns.n>0&&R.engineering.n>0&&R.tanks.n>0);rel(R.deckCrew.n,41.8,.02,'deck crew ≈42')/* was 56 (12-11 version) */;assert.equal(R.hatches.n,6,'one hatch, six controllers');assert.equal(ref().S.airWing,undefined,'a design carries no craft, so its crew holds no air wing');
 });
 
 test('the profile switch: every part automated takes fewer, and it is saved and read back',()=>{
