@@ -652,8 +652,7 @@ function displayProjectionHash() {
 const derivedModel = () => {
   const key = C.profileModelKey(), hashes = globalThis.KS_SOURCE_SHA256, ref = hashes?.['data/reference.js'], imp = hashes?.['data/imperial2.js'];
   if (!key || !ref || !imp) return null;
-  // '.a1' (2026-12-24, #205-#214): what an armor plate covers, where the division of the ship runs and what a shot meets changed; figures kept from before are worked out again.
-  return 'm' + key + '.r' + ref.slice(0, 16) + '.i' + imp.slice(0, 16) + '.d' + displayProjectionHash() + '.a1|';
+  return 'm' + key + '.r' + ref.slice(0, 16) + '.i' + imp.slice(0, 16) + '.d' + displayProjectionHash() + '|';
 };
 function derivedOpen() {
   if (DERIVED.off) return Promise.resolve(null);
