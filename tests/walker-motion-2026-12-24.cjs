@@ -137,6 +137,8 @@ test('joints that turn less take a shorter stride or say that they turn too litt
 
 test('turning, going back, standing and coming to a stand',()=>{
  const rig=M.rig(smallWalker(C).s),fresh=()=>{const w=M.walker(rig);return [w,ground(w)];};
+ // Two vehicles on the same joints: what they go by is worked out once, and each is in its own place in its walk.
+ {const a=M.walker(rig),b=M.walker(rig),as=JSON.stringify(plain({...b,rig:0}));assert.notEqual(a,b);assert.equal(a.need,b.need);for(let i=0;i<150;i++)M.step(a,1/60,1,.5);assert.ok(a.on&&a.feet.some(f=>f.yaw));assert.equal(JSON.stringify(plain({...b,rig:0})),as);assert.equal(JSON.stringify(plain({...M.walker(rig),rig:0})),as);}
  // Not asked to go: it stands exactly as built.
  {const [w,g]=fresh(),r=g.go(1,{go:0});assert.equal(r.moved,0);assert.equal(r.lifts.length,0);const q=M.pose(w);for(const T of [q.body,...q.links])near([...T.R,...T.t],[1,0,0,0,1,0,0,0,1,0,0,0],1e-9);}
  // On the spot, either way: about as fast as its figure says once it has come to it, and round the middle of its feet.

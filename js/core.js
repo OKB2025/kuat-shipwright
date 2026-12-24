@@ -26495,15 +26495,18 @@ const Motion=(()=>{
   return {err:len(sub(tip,E)),short:r.short,over};
  }
  // ---- the walk ----
- function walker(rig){
-  if(!rig||rig.why||!(rig.legs?.length>=2))return null;const legs=rig.legs,N=legs.length,h=legs.reduce((a,l)=>a+l.top,0)/N,c=[legs.reduce((a,l)=>a+l.foot.c[0],0)/N,rig.ground,0],period=W.period*Math.sqrt(h),swing=Math.max(W.swing,W.swingLegs/N),aft=(a,b)=>legs[b].foot.c[0]-legs[a].foot.c[0];
+ // What a walk goes by follows from the rig alone and is worked out once for each (some 30 ms for the AT-AT); where a vehicle is in its walk is its own.
+ const gaits=new WeakMap();
+ function walker(rig){if(!rig||rig.why||!(rig.legs?.length>=2))return null;let g=gaits.get(rig);if(g===undefined)gaits.set(rig,g=gait(rig));return g&&{...g,feet:g.home.map(p=>({x:p[0],z:p[1],yaw:0,up:0,bend:0,p:-1,from:null}))};}
+ function gait(rig){
+  const legs=rig.legs,N=legs.length,h=legs.reduce((a,l)=>a+l.top,0)/N,c=[legs.reduce((a,l)=>a+l.foot.c[0],0)/N,rig.ground,0],period=W.period*Math.sqrt(h),swing=Math.max(W.swing,W.swingLegs/N),aft=(a,b)=>legs[b].foot.c[0]-legs[a].foot.c[0];
   const sides=[1,-1].map(s=>legs.map((_,i)=>i).filter(i=>legs[i].side===s).sort(aft));if(!sides[0].length||!sides[1].length){const all=legs.map((_,i)=>i).sort(aft);sides[0]=all.filter((_,i)=>i%2===0);sides[1]=all.filter((_,i)=>i%2===1);}
   const phase=new Array(N);sides.forEach((s,k)=>s.forEach((i,j)=>{phase[i]=k*.5+j*.5/s.length;}));const home=legs.map(l=>[l.foot.c[0]-c[0],l.foot.c[2]-c[2]]);
   // How far the body has to come down for a leg to reach a foot this far ahead of or behind its place (Infinity: not at all). Joints that turn too little for the full stride take a shorter one.
   const T=[],A=[],most=.3*h,ahead=(1-swing)/2*1.12,ok=(leg,x,y)=>{const r=legSolve(rig,leg,{R:I3,s:add(leg.foot.c,[x,y,0])},T,A);return r.err<1e-4&&r.over<1e-6;};
   const rung=i=>most*(i/24)**2,down=(leg,x)=>{let i=0;while(i<=24&&!ok(leg,x,rung(i)))i++;if(i>24)return Infinity;if(!i)return 0;let a=rung(i-1),b=rung(i);for(let j=0;j<16;j++){const m=(a+b)/2;if(ok(leg,x,m))b=m;else a=m;}return b;},reach=v=>{const x=v*1.1;let y=0;for(const l of legs)for(const s of [x,-x]){y=Math.max(y,down(l,s));if(!(y<Infinity))return false;}y=y>0?Math.min(most,y+W.margin*h*2):0;return [-1,-.75,-.5,-.25,0,.25,.5,.75,1].every(k=>legs.every(l=>ok(l,x*k,y)));};
   let far=W.stride*h*ahead;if(!reach(far)){let a=0,b=far;for(let i=0;i<8;i++){const m=(a+b)/2;if(reach(m))a=m;else b=m;}far=a;}if(!(far>.03*h))return null;const stride=far/ahead;
-  const w={rig,h,c,period,swing,stride,speed:stride/period,phase,home,phi:0,on:false,go:0,om:0,drop:0,roll:0,pitch:0,amp:0,surge:.5-swing/2+phase[sides[0][0]],feet:home.map(p=>({x:p[0],z:p[1],yaw:0,up:0,bend:0,p:-1,from:null}))};
+  const w={rig,h,c,period,swing,stride,speed:stride/period,phase,home,phi:0,on:false,go:0,om:0,drop:0,roll:0,pitch:0,amp:0,surge:.5-swing/2+phase[sides[0][0]]};
   w.turn=2*Math.min(...legs.map(l=>l.top))*Math.sin(W.turn*RAD)/(Math.max(h*.1,...home.map(p=>Math.abs(p[0])))*period*(1-swing));/* rad/s at full rudder: as far as a foot may stand beside its leg's plane, and no faster than every leg reaches its foot through the whole of a stand, walking on at full speed (a two-legged walker with its feet wide apart) */
   // (each foot is tried a fifth further off than half a stand takes it: that much further out it may land, while the way changes. Without it six- and eight-legged walkers slid by up to 13 cm; physics review 2026-12-24)
   const stands=k=>{const t=(1-swing)/2*period*1.2,a=w.turn*k*t;return legs.every((l,i)=>[1,-1].every(s=>{const g=[w.speed*t*s*Math.cos(s*a/2),-w.speed*t*s*Math.sin(s*a/2)],q=spin(s*a,home[i][0],home[i][1]),x=g[0]+q[0]-home[i][0],z=g[1]+q[1]-home[i][1];for(let j=0;j<=12;j++)if(legSolve(rig,l,{R:turn([0,1,0],s*a),s:add(l.foot.c,[x,most*j/12,z])},T,A).err<1e-3)return true;return false;}));};let slow=1;while(slow>.1&&!stands(slow))slow-=.05;w.turn*=slow;
