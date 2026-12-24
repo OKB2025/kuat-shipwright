@@ -27,6 +27,13 @@ test('nor for the crew in their seats, whose life support is part of the seat (2
  const space=n=>C.spaceStats(seated(n)),more=services(space(3))-services(space(0));near(more,3*V*2e15,1e-6,'each seat in space');near(services(C.computeStats(seated(3,'starfighter'))),services(space(3)),1e-9,'as any small craft');
  const brain=design('wheel');brain.parts.push({id:20,k:'droidbrain',c:[2,1.4,0],d:C.PARTS.droidbrain.def});assert.ok(C.computeStats(brain).draw.hotel>3e15,'its computing');
 });
+test('a vehicle that makes no heat at all keeps its engines and the charge of its guns free; one whose converters are lost does not',()=>{
+ const s=design('wheel');s.parts.push({id:20,k:'hdis',c:[8,1.4,0],d:.4,room:[.4,.4,.4]});const S=C.computeStats(s),p=plain(C.fleetProfile(S,s.name,s));assert.equal(p.grid.fixed-(p.grid.cooling||0),0,'nothing draws');assert.ok(S.heat.disCap>1e17);
+ const run=(q,seconds,each)=>{const u=C.fleetUnit('u','U',plain(q),0),v=C.fleetUnit('v','V',plain(q),1);v.pos=[9e6,0,0];for(const x of [u,v])x.order={...x.order,type:'hold',fire:false};const B=C.fleetBattle([u,v],true);B.seed=7;for(let t=0;t<seconds;t+=.25){each?.(u);C.fleetTick(B,.25);}return C.heatGovernor(u);};
+ const g=run(p,5);assert.equal(g.weapon,1);assert.equal(g.engine,1);assert.equal(g.active,false);
+ // the rule of 2026-11-15 stays for a converter that is shot away
+ const at=p.modules.findIndex(m=>m.k==='dissipator');assert.ok(at>=0);assert.equal(run(p,5,u=>{u.mods[at]=0;}).weapon,0);
+});
 test('in space it counts as the same design begun as a small craft; the figures in the air come back afterwards',()=>{
  for(const gear of ['wheel','nozzle']){const s=design(gear),first=JSON.stringify(plain(C.computeStats(s))),space=C.spaceStats(s),craft=C.computeStats(design(gear,'starfighter'));
   assert.deepEqual(plain(space.draw),plain(craft.draw),gear);assert.deepEqual(plain(space.heat.presets),plain(craft.heat.presets));for(const k of ['mass','power','accelG','MGLT','fuelHours'])assert.equal(space[k],craft[k],k);
