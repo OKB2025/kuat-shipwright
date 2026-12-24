@@ -49,6 +49,8 @@ test('every triangle is drawn once: a moved one with the link whose part it belo
 
 test('linkTransform and linkSet: the place of a link for points and directions, and nothing to do for a ship without links or as built',()=>{
  const w=walker(),g=G.fleetGeometry(w.s),T=posed(w,g.rig),v=[7.1,2.2,-1.3];for(const q of T){const X=G.linkTransform(q);near(X.point(v),M.at(q,v),1e-9);near(X.direction([0,1,0]),M.ap(q.R,[0,1,0]),1e-9);near(X.rot,[...q.R],0);}
+ // A turret of its own drive on the head casts its shadow from there: its meshes are spans of the head's link as well (the shadow map draws every mesh by its spans).
+ {const a=G.fleetGeometry(w.s,{trial:true}),t=a.turrets.find(t=>t.id===w.turret),spans=a.links[t.link].spans;assert.equal(t.link,linkOf(a.rig,w.neck));for(const n of [t.mesh,t.bodyMesh,t.baseMesh].filter(n=>a.meshes[n]?.geo?.ni))assert.deepEqual([...spans[n]].map(q=>[...q]),[[0,a.meshes[n].geo.ni]],n);}
  const still=G.linkTransform();near(still.point(v),v,0);near(still.direction(v),v,0);const place={rot:I,off:[0,0,0],center:[0,0,0]};
  assert.equal(G.linkSet(g,undefined,place),null);assert.equal(G.linkSet({meshes:{}},T,place),null);assert.equal(G.linkSet(g,T,place).list.length,g.links.length);
  // Every link's box holds what it draws: the parts it carries, not those of the links beyond it.

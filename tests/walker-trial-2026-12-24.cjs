@@ -68,7 +68,16 @@ test('a recoiling barrel runs back with its shot and out again before the next',
  assert.ok(l.kick>.3&&Math.max(...back.map(([m])=>m))>l.kick*.75&&back.every(([m,after])=>m>=0&&m<=l.kick&&(after<q.cycle*.76||m===0)));assert.equal(t.rig.state[linkOf(t,w.up[0])]??0,0,'a light gun without recoil stays');
  const soon=back.filter(([,after])=>after>.03&&after<.22);assert.ok(soon.length>30&&soon.every(([m])=>m>l.kick*.5),'as in the recording it takes about .4 s to run out: after .2 s more than half of it is left');
  // The muzzle runs back along the barrel, not aside.
- const at=M.at(M.place(t.asset.geometry.rig,[],Object.assign([],{[i]:.5}))[i],q._foilBase.origin);near(C.sub(at,q._foilBase.origin),[-.5,0,0],1e-9);flight.stop();
+ const at=M.at(M.place(t.asset.geometry.rig,[],Object.assign([],{[i]:.5}))[i],q._foilBase.origin);near(C.sub(at,q._foilBase.origin),[-.5,0,0],1e-9);
+ // The engine is asked for the line of fire with the barrel run out: neither the muzzle nor the line moves with the recoil.
+ t.rig.state[i]=.6;t.rig.T=M.place(t.asset.geometry.rig,[],t.rig.state);assert.ok(C.len(C.sub(t.rig.T[i].t,t.rig.T[l.parent].t))>.5);t.rays={busy:false,last:-1};flight.asked.length=0;call('trialRays',0);const job=flight.asked.find(j=>j.job==='trialRays');near([...job.links[i].R,...job.links[i].t],[...job.links[l.parent].R,...job.links[l.parent].t],0);flight.stop();
+});
+
+test('on foot a stopped plant is told as in flight, and the time from a stand to the full walk is taken from the first of the lever',async()=>{
+ const w=made(),t=await flight.start(w.s),k=t.walk.w;look([1,0,0]);step(1);t.swSolo.ht={online:false};assert.equal(call('trialPropulsionWarning'),'熱停止中：冷却・復旧を待っています');t.swSolo.ht={online:true};assert.equal(call('trialPropulsionWarning'),'','walking needs no nozzle');
+ // The lever pushed up over half a second, as a hand does it; and one left at half, which is no full walk.
+ const r=t.rec;for(let i=1;i<=15;i++){t.throttle=i/15;step(1/30);}step(k.period*2);const full=r.accel;assert.ok(full>k.period&&full<k.period*1.6,`${full} s from a stand to the full walk`);
+ t.throttle=0;step(k.period*3);r.accel=null;t.throttle=.5;step(k.period*2);t.throttle=1;step(k.period*2);assert.equal(r.accel,null,'not from half the lever');flight.stop();
 });
 
 test('the lines of fire are those of the ship as it stands: the engine turns the guns and what is mounted, and the trial asks with the links it draws',async()=>{

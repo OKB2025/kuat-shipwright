@@ -180,6 +180,52 @@ test('two legs, three legs and legs without an ankle walk as well',()=>{
  {const w=smallWalker(C);for(const l of w.legs)joined(w,l.knee,l.foot);walk(without(w,w.legs.map(l=>l.ankle)),4);}
 });
 
+// How far any link's own hinge comes off the link it hangs on (0: the chain holds together).
+const torn=(rig,T)=>Math.max(...rig.links.map((l,i)=>l.parent<0?0:C.len(C.sub(M.at(T[i],l.o),M.at(T[l.parent],l.o)))));
+
+test('what else hangs on a leg or carries it leaves it a leg: toes, a second disc on one axis, a mount on a foot, a waist; standing feet stay where they are',()=>{
+ const disc=(w,k,c,n,size=[.5,.5,.3])=>{const id=w.s.nextId++;w.s.parts.push({id,k,c,s:size,form:'cylinder',taper:0,exterior:true,surfaceNormal:n});return id;},box=(w,c,[x,y,z])=>{const id=w.s.nextId++;w.s.parts.push({id,k:'struct',c,s:[x,z,y],form:'box',taper:0,exterior:true});return id;},of=(w,l)=>w.part(l.foot).c[2]>0?1:-1;
+ const cases={
+  'a toe joint and a heel joint on every foot':w=>{for(const l of w.legs)for(const a of [1,-1]){const x=w.part(l.foot).c[0],z=of(w,l),j=disc(w,'actuator',[x+a*.8,.2,z*2.2],[0,0,z],[.4,.4,1.2]),toe=box(w,[x+a*1.15,.12,z*2.2],[.5,.24,1.2]);w.part(j).motion={members:{parts:[toe],fits:[]}};}},
+  'a second disc on the inner side of every ankle':w=>{for(const l of w.legs)disc(w,'actuator',[w.part(l.ankle).c[0],.75,of(w,l)*1.8],[0,0,-of(w,l)]);},
+  'a traverse mount on every foot':w=>{for(const l of w.legs)disc(w,'traverse',[w.part(l.foot).c[0]+.4,.55,of(w,l)*2.2],[0,1,0],[.4,.4,.1]);},
+  'all four hips on a waist':w=>{const id=disc(w,'actuator',[4,3.85,0],[0,-1,0],[2,2,.4]);w.part(id).motion={members:{parts:w.legs.map(l=>l.hip),fits:[]}};},
+ };
+ for(const [name,change]of Object.entries(cases)){const w=smallWalker(C);for(const l of w.legs)w.part(l.ankle).motion={};change(w);const r=M.rig(w.s);assert.equal(r.why,'',name);assert.deepEqual(plain(r.legs.map(l=>l.ids.map(i=>r.links[i].id))).sort((a,b)=>a[0]-b[0]),w.legs.map(l=>[l.hip,l.knee,l.ankle]),name);
+  for(const turn of [0,1]){const k=M.walker(r),g=ground(k);let off=0;for(let i=0;i<8;i++){const q=g.go(.9,{turn});assert.ok(q.slip<.01&&q.level<.01&&q.sink<.01&&q.err<.005,`${name}: ${JSON.stringify([q.slip,q.level,q.sink,q.err])}`);off=Math.max(off,torn(r,M.place(r,M.pose(k).links,[])));}assert.ok(off<1e-9,`${name}: a joint is ${off} m off its limb`);assert.ok(turn?g.a>.3:g.x>6,`${name}: ${turn?g.a:g.x}`);}}
+ // Two discs on one axis are one hinge: hip and thigh turn on both.
+ const w=smallWalker(C);for(const l of w.legs){const id=disc(w,'actuator',[w.part(l.hip).c[0],4.9,of(w,l)*2.6],[0,0,of(w,l)],[1,1,.3]);w.part(l.hip).motion={members:{parts:[id],fits:[]}};w.part(id).motion={members:{parts:[l.thigh],fits:[]}};}const r=M.rig(w.s);assert.equal(r.why,'');assert.equal(r.legs.length,4);const g=ground(M.walker(r)),q=g.go(8);assert.ok(q.slip<.01&&q.err<.005&&g.x>7,JSON.stringify([q.slip,q.err,g.x]));
+});
+
+test('two legs far apart turn only as fast as both can stand; four legs pitch a little with each pair of steps, and stiff knees keep the body upright',()=>{
+ const wide=smallWalker(C);without(wide,wide.legs.slice(2).flatMap(l=>Object.values(l)));for(const l of wide.legs.slice(0,2))for(const id of Object.values(l)){const p=wide.part(id);p.c=[4,p.c[1],p.c[2]*1.8];}wide.s.parts.push({id:wide.s.nextId++,k:'struct',c:[4,4.9,0],s:[1,6,.8],form:'box',taper:0,exterior:true});
+ {const k=M.walker(M.rig(wide.s)),g=ground(k);assert.equal(k.rig.legs.length,2);for(const go of [0,1])for(const turn of [1,-1]){const q=g.go(9,{go,turn});assert.ok(q.slip<.01&&q.level<.01&&q.err<.005,`${go} ${turn}: ${JSON.stringify([q.slip,q.level,q.err])}`);}}
+ const lean=w=>{const k=M.walker(M.rig(w.s)),g=ground(k),o={roll:0,pitch:0};g.go(6);for(let i=0;i<150;i++){g.go(1/30);o.roll=Math.max(o.roll,Math.abs(k.roll)/M.RAD);o.pitch=Math.max(o.pitch,Math.abs(k.pitch)/M.RAD);}return o;},four=lean(smallWalker(C)),stiff=lean(ranged(smallWalker(C),{...RANGES,knee:[-20,0]}));
+ assert.ok(four.pitch>.25&&four.pitch<.32&&four.roll>.9&&four.roll<1.3,JSON.stringify(four));assert.ok(stiff.pitch<four.pitch*.8&&stiff.roll<four.roll*.8,JSON.stringify(stiff));
+});
+
+test('a mount that turns all the way round takes the shorter way, one with a gap between its ends goes back round',()=>{
+ const w=smallWalker(C),neck=w.part(w.neck),lay=(side,from,to,seconds)=>{neck.motion={...neck.motion,left:side,right:side,rate:60};const r=M.rig(w.s),i=linkOf(r,w.neck),s=[],far=deg=>C.add(neck.c,[1e6*Math.cos(deg*M.RAD),0,-1e6*Math.sin(deg*M.RAD)]);let T=[];for(let n=0;n<600;n++)T=M.aim(r,T,s,far(from),1/60);for(let n=0;n<Math.round(seconds*60);n++)T=M.aim(r,T,s,far(to),1/60);return s[i];};
+ // 175° to port, and then to a point 10° further on, past the stern: 185°, that is 175° to starboard.
+ let s=lay(180,175,185,.2);assert.ok(s.left<1e-6,`${s.left}° to go after .2 s`);near([Math.cos(s.yaw),Math.sin(s.yaw)],[Math.cos(185*M.RAD),Math.sin(185*M.RAD)],1e-6);assert.ok(Math.abs(s.yaw)<=Math.PI+1e-9);
+ s=lay(178,175,185,.2);assert.ok(s.left>300,'the gap is not crossed');s=lay(178,175,185,7);assert.ok(s.left<1e-6);near([s.yaw/M.RAD],[-175],1e-6);
+});
+
+test('a barrel that recoils takes along what is threaded on it near its muzzle, not the sleeve it slides in nor its own mount',()=>{
+ const w=smallWalker(C),g=w.fit(w.low[0]),b=C.fitAABB(g),ring=(x,L,d=.5)=>{const id=w.s.nextId++;w.s.parts.push({id,k:'struct',c:[x,(b[1]+b[4])/2,(b[2]+b[5])/2],s:[d,d,L],form:'cylinder',taper:0,exterior:true,surfaceNormal:[1,0,0]});w.part(w.chin[0]).motion.members.parts.push(id);return id;};
+ const L=b[3]-b[0],brake=ring(b[3]-.15,.3),sleeve=ring(b[0]+.5*L,.4*L),r=M.rig(w.s),l=r.links[linkOf(r,g.id)];assert.equal(l.kind,'gun');assert.ok(l.kick>.5&&l.kick<1.5);assert.equal(l.parts.includes(brake),true,'the brake');assert.equal(l.parts.includes(sleeve),false,'the sleeve');assert.equal(l.parts.includes(w.chin[0]),false,'the mount');
+ // Run back, muzzle and brake go straight aft by the same way and the mount stays.
+ const T=M.place(r,[],Object.assign([],{[linkOf(r,g.id)]:.5}));near(M.at(T[linkOf(r,g.id)],w.part(brake).c),C.sub(w.part(brake).c,[.5,0,0]),1e-9);near(M.at(T[linkOf(r,w.chin[0])],w.part(sleeve).c),w.part(sleeve).c,1e-9);
+ // Nor does the mount itself where the barrel goes right through it (a disc set in a bow plate).
+ const v=smallWalker(C),h=C.fitAABB(v.fit(v.low[1])),m=v.part(v.chin[1]);Object.assign(m,{c:[0,1,2].map(i=>(h[i]+h[i+3])/2+(i?0:.1)),s:[1,1,.3],surfaceNormal:[1,0,0]});const q=M.rig(v.s);assert.equal(q.links[linkOf(q,v.low[1])].parts.includes(m.id),false,'the mount round the barrel');
+});
+
+test('what an S-foil turns belongs to the foil alone: a mount or a joint among it stays still',()=>{
+ const w=smallWalker(C),id=w.s.nextId++;w.s.parts.push({id,k:'struct',c:[4,6.6,3],s:[2,3,.3],form:'box',taper:0,exterior:true});const m=w.s.nextId++;w.s.parts.push({id:m,k:'traverse',c:[4,6.85,3.6],s:[.6,.6,.2],form:'cylinder',taper:0,exterior:true,surfaceNormal:[0,1,0]});const g=w.s.nextId++;w.s.fits.push({id:g,k:'claser',p:[4.2,6.95,3.6],a:2,n:[0,1,0],ped:0,base:0,low:0,boreM:.05,barrelM:1.2,localMount:true,frameForward:[1,0,0]});w.part(m).motion={members:{parts:[],fits:[g]}};
+ let r=M.rig(w.s);assert.ok(linkOf(r,m)>=0,'on a plain wing it turns');const wing=w.part(id);wing.wing={foil:true,members:{parts:[m],fits:[g]}};assert.equal(C.isFoil(wing),true);assert.deepEqual(plain(C.wingMembers(w.s,wing).fits.map(f=>f.id)),[g]);
+ r=M.rig(w.s);assert.equal(linkOf(r,m),-1);assert.ok(r.links.every(l=>![id,m].some(q=>l.parts.includes(q))&&!l.fits.includes(g)));assert.equal(M.owners(w.s).foil.has(m),true);assert.equal(r.legs.length,4,'and the rest moves as before');
+});
+
 test('the figures and the inspection of a design that walks, of one that cannot, and of mounts alone',()=>{
  const stats=w=>C.computeStats(settled(C,w.s)),said=S=>S.warnings.map(q=>q.text).join('\n'),bad=o=>Object.entries(o).filter(([,v])=>typeof v==='number'&&Number.isNaN(v)).map(([k])=>k);
  const w=smallWalker(C),S=stats(w);assert.deepEqual(plain(S.runningGear),{wheel:0,actuator:12},'twelve joints; the five mounts are no running gear');assert.deepEqual(bad(S),[]);
@@ -187,6 +233,8 @@ test('the figures and the inspection of a design that walks, of one that cannot,
  assert.equal(S.walk.legs,4);near([S.walk.strideM,S.walk.periodS,S.walk.speedMps],[.6*4.9,4*Math.sqrt(4.9/13.6),.6*4.9/(4*Math.sqrt(4.9/13.6))],1e-9);assert.ok(S.walk.turnDegS>3&&S.walk.turnDegS<20);assert.deepEqual(plain(C.walkFigures(w.s)),plain(S.walk));
  assert.match(said(S),/ノズルはありません。脚 4 本で歩きます（歩幅 2\.9 m、2\.4 秒で一巡り、時速 4\.4 km）/);
  const no=stats(skid(smallWalker(C)));assert.deepEqual(plain(no.walk),{why:'other'});assert.ok(said(no).includes(C.WALK_WHY.other));
+ // A rate set on a ship whose figures were already worked out (as the Worker keeps it) gives what the same design gives when it is opened afresh.
+ {const v=settled(C,smallWalker(C).s);C.computeStats(v);for(const f of v.fits)if(f.fire?.group!==2)f.fire.hz=.5;const a=plain(C.computeStats(v)),b=plain(C.computeStats(C.deserialize(plain(C.serialize(v)))));for(const k of Object.keys(b))if(typeof b[k]==='number')assert.ok(Math.abs(a[k]-b[k])<=1e-9*Math.max(1,Math.abs(b[k])),`${k}: ${a[k]} in place, ${b[k]} afresh`);}
  // A mount alone: no wheels or legs, no walk, no figure that is not a number.
  const m=smallWalker(C);m.s.parts=m.s.parts.filter(p=>p.primaryHull||p.k==='chargeStore'||p.id===m.neck);m.s.fits=[];m.s.groups=[];const T=stats(m);assert.equal('runningGear' in T,false);assert.equal('walk' in T,false);assert.deepEqual(bad(T),[]);
 });

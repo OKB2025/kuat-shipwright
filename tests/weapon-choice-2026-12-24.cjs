@@ -59,7 +59,34 @@ test('a weapon that is chosen is switched on and off again with the next choice;
  pick(bow);assert.deepEqual(['heavy','ion','laser'].map(on),[true,false,true]);pick(ion);assert.deepEqual(['heavy','ion','laser'].map(on),[false,true,true],'the bow gun is off again');pick('すべて');assert.deepEqual(['heavy','ion','laser'].map(on),[false,false,true]);
  pick(tl);assert.deepEqual(['heavy','ion','laser'].map(on),[false,false,true],'one that is on is not touched');const press=k=>call('trialCommand',k+'-toggle');press('heavy');pick(bow);pick('すべて');assert.equal(on('heavy'),true,'switched on by hand, it stays on');
  press('heavy');pick(bow);press('heavy');press('heavy');pick('すべて');assert.equal(on('heavy'),true,'and so it does when the hand comes after the choice');
- pick(ion);press('ion');assert.equal(on('ion'),false);assert.equal(call('trialGunOrdered',t.turrets[1]),false,'switched off by hand it does not fire though it is chosen');flight.stop();
+ pick(ion);press('ion');assert.equal(on('ion'),false);assert.equal(call('trialGunOrdered',t.turrets[1]),false,'switched off by hand it does not fire though it is chosen');
+ // What stood there before comes back as it was: a ship without an order for its bow gun (the fleet's own 自動) has none again, after the next choice and at the end of the flight.
+ pick('すべて');t.swSolo.order={};pick(bow);assert.equal(order().heavy,'on');pick('すべて');assert.equal('heavy' in order(),false);
+ // A choice whose switch is off by the time another flight begins (a new unit has the ship's own orders) does not stay.
+ pick(bow);const key=t.weapon;call('trialWeaponKeep');assert.equal(t.weapon,key);t.weaponSwitch=null;t.swSolo.order={};call('trialWeaponKeep');assert.equal(t.weapon,null);
+ const unit=t.swSolo;pick(bow);assert.equal(unit.order.heavy,'on');flight.stop();assert.equal('heavy' in unit.order,false);
+});
+
+test('a choice loads no gun: however often the weapon is changed with the trigger held, each gun waits for its own time',async()=>{
+ const {w,t}=await walker(),[a,b]=w.low,at=id=>t.turrets.find(q=>q.id===id),names=['下のレーザー砲','すべて同時','引き金ごと'];step(1);const times={[a]:[],[b]:[]};t.fire=true;let n=0;
+ step(3,{dt:1/120,each:i=>{for(const id of [a,b])if(at(id).shotAt!==times[id].at(-1)&&at(id).shotAt>0)times[id].push(at(id).shotAt);if(i%7===0)call('trialWeaponPick',[...call('trialWeaponChoices')].find(([,name])=>name===names[n%3])[0]),n++;}});t.fire=false;
+ for(const id of [a,b]){assert.ok(times[id].length>=3);times[id].slice(1).forEach((v,i)=>assert.ok(v-times[id][i]>=1/1.7-.01,`${v-times[id][i]} s between two shots of one gun`));}
+ // The pair that fires together keeps what it has left of its load, too.
+ at(w.up[0]).reload=at(w.up[1]).reload=.2;pick('上のレーザー砲');assert.deepEqual(w.up.map(id=>at(id).reload),[.2,.2]);
+ // Two pairs of one rate that fire in turn: once both are chosen, in the middle of the fire of the first, all four share the time evenly.
+ for(const id of w.up)Object.assign(at(id),{cycle:1/1.7,fire:{group:2,color:'red'}});pick('引き金ごと');step(1);t.fire=true;step(1.35);pick('すべて同時');step(.6);const all=[];step(3,{dt:1/120,each:()=>{for(const id of [...w.low,...w.up])if(at(id).shotAt!==at(id).seen){at(id).seen=at(id).shotAt;all.push(at(id).shotAt);}}});t.fire=false;
+ const gaps=all.slice(4).map((v,i,l)=>i?v-l[i-1]:1/6.8);assert.ok(gaps.length>12);near(gaps,gaps.map(()=>1/6.8),.012,'four guns, evenly');flight.stop();
+});
+
+test('launchers under a held trigger: one passed on the way to another weapon launches nothing, a ship\'s tubes in a battle are waited for by the battle\'s own clock, and a launch that cannot be is said once',async()=>{
+ const {t}=await walker(['cmsl']),missile=C.ORDNANCE.cmsl.short,l=t.launchers[0];l.ammo=5;step(1);
+ t.fire=true;step(.1);pick(missile);step(1);assert.equal(l.ammo,5,'chosen with the trigger already held');t.fire=false;step(.05);t.fire=true;step(.1);assert.equal(l.ammo,4,'a pull of its own');t.fire=false;step(.1);
+ // A ship's launcher: its rounds are the battle's, ready again when the battle says so (launcherT). Held: ordered again at that moment, not in every picture before it.
+ const unit={launcherT:[3]},orders=[],rows=[{id:1,ammo:4,ammo0:8,cycle:20,reload:0,queue:0,next:0}];flight.x.unit=unit;Object.assign(t,{craft:false,launchers:rows,turrets:[],weaponSets:null,battle:{me:unit}});flight.run('trialLauncherModule=()=>({unit,index:0});trialLauncherPowered=()=>true;spaceAmmo=()=>true;');
+ const pull=(on,at)=>{t.t=at;t.mslOrder=false;call('trialWeaponLaunch',on);if(t.mslOrder)orders.push([at,t.mslAgain]);};call('trialWeaponPick',call('trialWeaponSets')[0].key);assert.equal(call('trialTubeWait',rows[0]),3);assert.match(call('trialMissileStateOf',rows).text,/^3 秒$/,'the button counts the seconds of the battle');
+ pull(true,10);pull(true,10.1);pull(true,12);unit.launcherT[0]=0;pull(true,13);assert.deepEqual(orders,[[10,false],[13,true]],'the pull itself, and the moment the tube is ready');
+ // Nothing came of the order (no lock, say): tried again half a second later while the trigger is held, and at once with a pull of its own.
+ t.mslNext=13.5;pull(true,13.2);pull(true,13.6);pull(false,13.7);t.mslNext=20;pull(true,13.8);assert.deepEqual(orders.slice(2),[[13.6,true],[13.8,false]]);t.battle=null;t.craft=true;flight.stop();
 });
 
 test('a new trial and another design begin without a choice; the same trial begun again keeps it',async()=>{
@@ -79,7 +106,12 @@ test('weapons of one name are told apart by where they stand, else by their bore
  assert.deepEqual(listed([gun(1,.1,[0,0,1]),gun(2,.1,[0,0,-1])]),[N],'the same guns to either side are one weapon');assert.deepEqual(listed([gun(1,.1,[0,3,0]),gun(2,.2,[0,1,0])]),['上の'+N,'下の'+N].sort());assert.deepEqual(listed([gun(1,.1,[8,1,0]),gun(2,.2,[0,1.1,0])]),['前の'+N,'後ろの'+N].sort());
  assert.deepEqual(listed([gun(1,.1,[0,0,0]),gun(2,.2,[0,2,0]),gun(3,.3,[0,4,0])]),['上の'+N,'中段の'+N,'下の'+N].sort());assert.deepEqual(listed([gun(1,.1,[0,0,0]),gun(2,.2,[.1,.1,0])]),[N+' 100 mm',N+' 200 mm']);
  // One kind of gun on both triggers is two weapons; point defence, which fires by itself, is none.
- assert.equal(listed([gun(1,.1,[0,0,0]),gun(2,.1,[0,0,2],{fire:{group:2}})]).length,2);assert.deepEqual(listed([gun(1,.1,[0,0,0]),gun(2,.2,[0,3,0],{pdCapable:true,pilot:false})]),[N]);Object.assign(t,{turrets:[],on:false});
+ assert.equal(listed([gun(1,.1,[0,0,0]),gun(2,.1,[0,0,2],{fire:{group:2}})]).length,2);
+ // Guns on the second trigger alone: the first one fires none of them until they are chosen, and the list says so. One weapon is nothing to choose from.
+ listed([gun(1,.1,[0,0,0],{fire:{group:2}})]);assert.deepEqual(names(),['引き金ごと','すべて同時',N]);assert.deepEqual([call('trialTriggerName2',false),call('trialTriggerName2',true)],['なし',N]);assert.equal(call('trialWeaponMany'),false);flight.notes.length=0;call('trialWeaponNext');assert.deepEqual([t.weapon,[...flight.notes]],[null,['選べる武装は 1 種類です']]);
+ // The button's short name leaves out the kind of gun only where nothing else stands in that place.
+ const chosen=i=>{t.weapon=call('trialWeaponSets')[i].key;return call('trialTriggerName',false);};listed([gun(1,.1,[0,0,0]),gun(2,.2,[0,2,0])]);assert.deepEqual([chosen(0),chosen(1)].sort(),['上の砲','下の砲']);
+ listed([gun(1,.1,[0,0,0]),gun(2,.2,[0,2,0]),{...gun(3,.1,[0,0,0]),k:'cturret'},{...gun(4,.2,[0,2,0]),k:'cturret'}]);assert.ok(call('trialWeaponSets').every((s,i)=>chosen(i)!=='下の砲'&&chosen(i)!=='上の砲'),'two kinds stand above and two below');t.weapon=null;assert.deepEqual(listed([gun(1,.1,[0,0,0]),gun(2,.2,[0,3,0],{pdCapable:true,pilot:false})]),[N]);Object.assign(t,{turrets:[],on:false});
 });
 
 test('the list shows every choice with what it is and whether it can fire, and marks the one chosen',async()=>{
