@@ -12,7 +12,7 @@ test('a mirrored fitting within its own radius of the centreline is placed alone
  const ship=C.newShip({L:100,W:60,H:40,assembly:true},'Centreline');ship.parts=[{id:1,k:'struct',form:'box',c:[50,0,0],s:[100,60,20]}];ship.fits=[];ship.nextId=2;
  const context=vm.createContext({C,console,structuredClone,ship,Gfx:{structureSurfaceCandidates:()=>{throw Error('no mirrored request expected');}}});
  vm.runInContext("const designUI={replaceId:null},st={mirror:true,vmirror:false},designParent=id=>ship.parts.find(p=>p.id===id),designCapability=p=>C.placementCapability(p),publicCopy=x=>JSON.parse(C.publicJSON(x)),editorMountShip=()=>ship;",context);
- vm.runInContext(fn('designUIRequests'),context);
+ vm.runInContext(fn('fitOverCentre'),context);/* 2026-12-24 #212: the rule for a twin is a function of its own now */vm.runInContext(fn('designUIRequests'),context);
  const r=C.FITS.triple40.r;assert.ok(r>1,'the triple turret is wider than the 0.1 m offset');
  for(const z of [0.1,-0.1,0,r*.99]){const part={id:-1,k:'triple40',_fit:true,p:[50,10,z],n:[0,1,0]},request={part,list:'fits',entityKind:'fit',mode:'direct',parentStructureId:1,hostId:1,hit:{p:[50,10,z],n:[0,1,0]}};
   context.part=part;context.request=request;assert.equal(vm.runInContext('designUIRequests(part,request).length',context),1,'z '+z);}

@@ -12260,3 +12260,8 @@ Object.assign(root.KS_EN.messages,{
 });
 Object.assign(root.KS_EN.terms,{"充電区画の最大出力": "Charging Zones Full Output"});})(typeof window==="undefined"?globalThis:window);
 // </battery-2026-12-23>
+// <weapon-centre-2026-12-24>
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "選んだ中心線・中心面の上に取付面がありません。別の位置か、「配置位置を揃える」の自由配置で置いてください": "There is no mounting surface on the selected centerline or center plane. Choose another position, or place it freely under Align Positions.",
+});})(typeof window==="undefined"?globalThis:window);
+// </weapon-centre-2026-12-24>
