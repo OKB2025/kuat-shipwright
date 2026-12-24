@@ -113,7 +113,9 @@ test('a design on legs or wheels alone draws no attitude power for its mass; wit
  const {s}=walker();assert.ok(C.placePart(s,'thruster',[7,6,0],[1,1,1]));const T=C.computeStats(s);near(T.thrusters.countedM3,1,1e-9);near(T.draw.attitude,C.THRUSTER.powerWPerM3,1e-9);assert.ok(T.craftSystems.maneuverRatio>1);
 });
 test('the editor lays the converter room a cell needs on the decks; where they have no room the warning says so',()=>{
- const {s}=walker(),S=C.computeStats(s),heat=T=>plain(T.warnings).filter(w=>w.code==='heat'&&w.text.includes('甲板の熱変換室')).map(w=>w.text);
+ const heat=T=>plain(T.warnings).filter(w=>w.code==='heat'&&w.text.includes('甲板の熱変換室')).map(w=>w.text),{s}=walker();
+ // 2026-12-23 #201 (user「大気圏内は生命維持に必要な電力や排熱もそこまで電力が必要にはならないはず」): a walker makes no heat by standing there any more, so two lasers make it here.
+ assert.deepEqual(heat(C.computeStats(s)),[]);for(const z of [1.2,-1.2])assert.ok(!C.placeFit(s,'claserH',[10,6,z],[0,1,0],0,false).err);const S=C.computeStats(s);
  assert.match(heat(S)[0]||'',/^充電区画の最大出力で廃熱 .*甲板の空きへ自動で足します/);const T=C.settleDeckHeat(s);assert.ok(s.deckHeatM3>0);assert.ok(T.deckPlan.heatM3>=T.deckPlan.heatTargetM3-1e-9);assert.deepEqual(heat(T),[],'its heat is dealt with');
  const low=speeder(),L=C.settleDeckHeat(low);assert.equal(L.deckPlan.usableM3,0,'a hull 2.8 m high holds no deck of 4 m');assert.equal(low.deckHeatM3,undefined);const t=heat(L);
  assert.ok(L.heat.presets.reactor.shortfallW>0);assert.equal(t.length,1);assert.match(t[0],/甲板の空きが足りません（甲板 1 層の高さは 4 m）。空きを作るか、区画割の「内部の扱い」で「区画化しない」を選び/);assert.doesNotMatch(t[0],/自動で足します/);
