@@ -67,6 +67,15 @@ test('the head and the gun mounts follow the view, no farther and no faster than
  t.gunMode='home';t.throttle=0;watch(3);for(const [id]of links)near([state(id).yaw,state(id).el],[0,0],1e-9,'at rest');t.gunMode='free';flight.stop();
 });
 
+test('of two lasers on one mount, one ahead and one astern, only the one that the mount turns to the target fires',async()=>{
+ const w=made(w=>{w.fit(w.low[1]).frameForward=[-1,0,0];w.part(w.chin[0]).motion.members={parts:[],fits:w.low};w.part(w.chin[1]).motion.members={parts:[],fits:[]};}),t=await flight.start(w.s),[ahead,astern]=w.low.map(id=>t.turrets.find(q=>q.id===id)),l=t.asset.geometry.rig.links[linkOf(t,w.chin[0])];
+ near(l.f,[1,0,0],1e-9,'the mount looks ahead');near(ahead.fw,[1,0,0],1e-9);near(astern.fw,[-1,0,0],1e-9);
+ // As in a battle worked out (the squadron in gun-mounts-in-battle-2026-12-24.cjs): the one astern bears on nothing, wherever the target is.
+ for(const [yaw,first]of [[0,true],[35,true],[180,false]]){t.fire=false;towards(yaw,3);step(4);delete ahead.shotAt;delete astern.shotAt;t.fire=true;step(2);assert.equal(ahead.shotAt!==undefined,first,`ahead, at ${yaw}°`);assert.equal(ahead.arc,first);assert.equal(astern.shotAt,undefined,`astern, at ${yaw}°`);assert.equal(astern.arc,false);}
+ // 「初期位置固定」: both stand where they were built and fire there.
+ t.fire=false;t.gunMode='home';step(4);delete ahead.shotAt;delete astern.shotAt;t.fire=true;step(2);assert.ok(ahead.shotAt!==undefined&&astern.shotAt!==undefined);t.fire=false;t.gunMode='free';flight.stop();
+});
+
 test('a recoiling barrel runs back with its shot and out again before the next',async()=>{
  const w=made(),t=await flight.start(w.s),i=linkOf(t,w.low[0]),l=t.asset.geometry.rig.links[i],q=t.turrets.find(q=>q.id===w.low[0]),back=[];towards(0,0);step(2);assert.equal(t.rig.state[i]||0,0);t.fire=true;step(2,{dt:1/60,each:()=>back.push([t.rig.state[i],t.t-q.shotAt])});
  assert.ok(l.kick>.3&&Math.max(...back.map(([m])=>m))>l.kick*.75&&back.every(([m,after])=>m>=0&&m<=l.kick&&(after<q.cycle*.76||m===0)));assert.equal(t.rig.state[linkOf(t,w.up[0])]??0,0,'a light gun without recoil stays');

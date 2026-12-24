@@ -12266,6 +12266,7 @@ Object.assign(root.KS_EN.terms,{"充電区画の最大出力": "Charging Zones F
  "旋回台の大きさ": "Traverse Mount Size",
  "載せた砲・首・頭を、左右と上下に振って狙う円形の台。別の旋回台や関節の上にも置ける。載せられる重さ・使う電力はまだ計算しない。": "A round mount that swings what stands on it (guns, a neck, a head) left, right, up and down to take aim. It can also stand on another mount or on a joint. The weight it can carry and its power use are not calculated yet.",
  "円形の関節。構造物とつないで脚を組み、公試では軸を中心に回って歩く。向きは回転で変える。支えられる重さ・使う電力はまだ計算しない。": "A round joint. Join it with structures to build a leg; in the trial it turns about its axis and the vehicle walks. Turn it with the rotate tool. The weight it carries and its power use are not calculated yet.",
+ "ノズルでは進めないため、脚 {0} 本で歩きます（歩幅 {1} m、{2} 秒で一巡り、時速 {3} km）。": "The nozzles cannot move it, so it walks on {0} legs (stride {1} m, one round of steps in {2} s, {3} km/h).",
  "ノズルはありません。脚 {0} 本で歩きます（歩幅 {1} m、{2} 秒で一巡り、時速 {3} km）。宇宙での加速と速力は 0 です。": "No nozzles. It walks on {0} legs (stride {1} m, one round of steps in {2} s, {3} km/h). In space its acceleration and speed are 0.",
  "脚で歩くには、関節と構造物でつないだ脚を 2 本以上、いちばん低い所まで伸ばしてください。": "To walk, it needs two or more legs, joined from joints and structures, that reach down to the lowest point.",
  "地面に届く脚が 1 本だけです。歩くには 2 本以上いります。": "Only one leg reaches the ground. Walking takes two or more.",

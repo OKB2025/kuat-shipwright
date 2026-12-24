@@ -9270,8 +9270,11 @@ function trialRigAim(dt,goal){
  M.aim(r.rig,r.T,r.state,goal?tv.add(trialApplyT(trial.R,goal),trial.asset.geometry.center):null,dt);trialPoseLinkMounts();
 }
 // How a gun on a mount stands to its target: laid (its mount has no more than TRIAL_MOUNT_TOL to turn), and arc (false: the target lies outside its reach, and nothing the mount stands on is still turning toward it).
-function trialMountLaid(t){
- const r=trial.rig,L=r.rig.links;let s=null,busy=false;for(let i=t.link;i>=0;i=L[i].parent){const q=L[i].kind==='mount'?r.state[i]:null;if(!q)continue;if(!s)s=q;else if(q.left>TRIAL_MOUNT_TOL)busy=true;}
+// A gun that looks another way than its mount (a laser astern beside one ahead) is turned away from the target with it and bears on nothing, by the cone of a battle worked out (Core CRAFT_FIRE.fixedCone; physics
+// review 2026-12-24: it fired astern whenever the one ahead was laid). home: every gun is back where it was built, and fires there.
+function trialMountLaid(t,home){
+ const r=trial.rig,L=r.rig.links;let s=null,own=null,busy=false;for(let i=t.link;i>=0;i=L[i].parent){const q=L[i].kind==='mount'?r.state[i]:null;if(!q)continue;if(!s){s=q;own=L[i];}else if(q.left>TRIAL_MOUNT_TOL)busy=true;}
+ if(own&&!home&&tv.dot(trialFoilBase(t).fw,own.f)<Math.cos(C.craftFixedConeDeg()*C.Motion.RAD))return {arc:false,laid:false};
  const far=!!s&&s.off>TRIAL_MOUNT_TOL;return {arc:!far||busy,laid:!far&&!(s?.left>TRIAL_MOUNT_TOL)};
 }
 function trialPoseLinkMounts(){
@@ -9790,7 +9793,7 @@ function trialGunnery(dt){
   if(t.pd&&!t.pdTarget)t.arc=false;
   const sy=me?.out||me?.dead?0:t.rateRad*dt,dy=trialWrap(ty-t.yaw);t.yaw=trialWrap(t.yaw+C.clamp(dy,-sy,sy));const se=me?.out||me?.dead?0:t.rateRad*1.5*dt;t.el+=C.clamp(te-t.el,-se,se);if(t.pilot){t.yaw=0;t.el=0;}
   if(t.mesh)trialPoseTurret(t);
-  const err=Math.max(Math.abs(trialWrap(ty-t.yaw)),Math.abs(te-t.el));t.aimed=t.arc&&err<.018;t.laid=t.arc&&err<(t.pilot?.02:.005);if(t.pilot&&trial.rig&&t.link>=0){const m=trialMountLaid(t);t.arc=m.arc;t.aimed=t.laid=m.laid;}/* 2026-12-24 a pilot's gun on a mount fires when the mount points it */
+  const err=Math.max(Math.abs(trialWrap(ty-t.yaw)),Math.abs(te-t.el));t.aimed=t.arc&&err<.018;t.laid=t.arc&&err<(t.pilot?.02:.005);if(t.pilot&&trial.rig&&t.link>=0){const m=trialMountLaid(t,home);t.arc=m.arc;t.aimed=t.laid=m.laid;}/* 2026-12-24 a pilot's gun on a mount fires when the mount points it */
   // Point defence slews fast after small targets, so it accepts an older line-of-fire check.
   const bd=trialBarrel(t,t.yaw,t.el),ok=t.clear&&t.clearDir&&tv.dot(bd,t.clearDir)>(t.pd?.995:.9986),gasReady=trialCraftGasReady(t,!t.pilot&&!t.trenchAggregate&&t.barrels>1&&(t.pd||trial.volley!=='salvo')?t.barrels:1)/* rapid fire: one barrel's gas; a salvo: the whole volley's (high review 2026-11-15) */,unit=me||trial.systemsUnit||trial.swSolo,mi=trial.battle?.modIndex?.get(t.id)??unit?.p?.modules?.findIndex(m=>m.fit===t.id),online=!unit||!unit.dead&&!unit.out&&(typeof C.powerFactor!=='function'||C.powerFactor(unit,'weapon',mi)>0)&&(typeof C.heatLim!=='function'||C.heatLim(unit,'weapon')>0);t.gasStarved=!gasReady;t.ready=(t.pd?t.arc&&Math.max(Math.abs(trialWrap(ty-t.yaw)),Math.abs(te-t.el))<.03:t.aimed&&!t.far)&&ok&&t.charge>0&&!t.dead&&gasReady&&online&&!(t.rechargeT>0)/* 2026-11-25 a point-defence gun that emptied its store waits out its recharge */;if(t.rechargeT>0)t.rechargeT=Math.max(0,t.rechargeT-dt);
   // Point defence fires on its own at the threat it is tracking.

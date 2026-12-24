@@ -38,6 +38,11 @@ test('what carries a gun and how far that turns it: the mounts of Core Motion, t
  const none=deckGun(null,{still:true});assert.equal(C.gunMounts(none.s),null);assert.equal(C.gunMount(none.s,none.fit(none.gun_)),null);assert.equal(C.gunMounts(C.newShip(C.HULLS.block,'x')),null);
 });
 
+test('a mount points its fixed laser: a turret on the same mount turns by itself, and says where the mount looks only when it is alone there',()=>{
+ for(const laser of [true,false]){const w=vehicle(),d=w.disc([4,3.35,0],[0,1,0],[1.6,1.6,.3]),t=w.gun([4,3.5,-.4],[0,1,0],{k:'cturret',frameForward:[0,0,1]}),g=laser?w.gun([4,3.5,.4]):t;w.part(d).motion={members:{parts:[],fits:[...new Set([t,g])]}};w.ready();
+  const [l]=M.rig(w.s).links;assert.equal(l.id,d);vec(l.f,laser?[1,0,0]:C.fitFrameOf(w.fit(t)).fw);vec(l.s,w.fit(g).p);assert.equal(l.gun,true);}
+});
+
 test('the fire arcs: the row of the gun as it is built, and beside it the rays its mounts can turn it to with nothing in the way',()=>{
  const row=(w,id=w.gun_)=>[...profile(w).S.fitInfo[id]];
  // Nine rays to a sector, .55 apart on both sides of its middle. To starboard three of them lie 61.2° off the bow, level and 25.7° above and below; all others lie at 90° and more. Turned 62° the gun has the
