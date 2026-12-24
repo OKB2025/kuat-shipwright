@@ -39,6 +39,10 @@ test('without legs that can walk it stands as before and says why; one with a dr
  const none=made(w=>{for(const l of w.legs)w.part(l.foot).c[1]+=.4;w.s.parts.push({id:w.s.nextId++,k:'struct',c:[4,2,0],s:[1,1,4],form:'box',taper:0,exterior:true});}),t=await flight.start(none.s);assert.deepEqual([t.still,t.walk],[true,null]);t.throttle=1;t.rudder=2;const P=[...t.P];step(1);near(t.P,P,1e-9);
  flight.run(`S={walk:C.walkFigures(ship)}`);assert.equal(call('trialStillText'),C.WALK_WHY.ground+' 停止したまま試験します');flight.run('S={runningGear:{wheel:4,actuator:0}}');assert.equal(call('trialStillText'),'車輪での走行はまだ計算しないため、停止したまま試験します');flight.stop();
  const w=made();await flight.start(w.s,{accel:20,maxSpeed:100,turnRate:.4});assert.deepEqual([t.still,t.walk,!!t.rig],[false,null,true]);flight.stop();
+ // One whose nozzles cannot move it (no thrust reaches the hull, say) walks: the figures of its legs are there for the screens too, nozzle or not (Core walkFigures in computeStats).
+ for(const p of [{accel:0,maxSpeed:100,turnRate:.4},{accel:20,maxSpeed:0,turnRate:.4},{accel:20,maxSpeed:100,turnRate:0}]){await flight.start(w.s,p);assert.deepEqual([t.still,!!t.walk],[false,true],JSON.stringify(p));}
+ // The lever ends at 0: no key and no button takes a walker backwards.
+ t.throttle=.02;for(let i=0;i<9;i++)call('trialCommand','tele-');assert.equal(call('trialThrottleCommand'),0);step(2);assert.ok(t.vf>=0&&t.walk.w.go>=0);flight.stop();
  // A design without joints and mounts has neither.
  const plain=made(w=>{w.s.parts=w.s.parts.filter(p=>!C.isMoverPart(p));w.s.groups=[];for(const f of w.s.fits)delete f.fire;});await flight.start(plain.s);assert.deepEqual([t.still,t.walk,t.rig],[true,null,null]);step(1);near(t.R,call('trialInitialPose',call('trialSys')).R,1e-12);flight.stop();
 });
@@ -93,6 +97,7 @@ test('the lines of fire are those of the ship as it stands: the engine turns the
  // The job itself: guns on mounts are asked for as built, with the links; the engine alone turns them.
  const job=flight.asked.filter(j=>j.job==='trialRays').at(-1);assert.deepEqual([...job.ids],ids);assert.equal(job.links.length,t.asset.geometry.rig.links.length);near(job.dirs.slice(0,3),[1,0,0],1e-6,'as built');near(job.links[linkOf(t,w.neck)].R,[...t.rig.T[linkOf(t,w.neck)].R],0);
  stand(40);assert.equal((await ask())[w.side],false,'at 40° the head stands in the line of the body\'s own gun');stand(-40);assert.equal((await ask())[w.side],true,'turned the other way it is out of it');
- // Links that are none, or of another design, are no reason to trust a line: the answer is that of the ship as built.
- flight.x.bad=[{R:[1,0,0],t:[0,0,0]}];flight.run('handleTrialRays({id:2,ids:[given.ship.fits[0].id],dirs:[1,0,0],links:bad})');assert.equal(flight.x.posted.at(-1).clear[0],0);flight.stop();
+ // Links that are none, or of another design, say nothing about a line that is asked for in their frames: no gun is told that it is clear, not even the one that is as built.
+ const plain=links=>{flight.x.bad=links;flight.x.two=w.low;flight.run('handleTrialRays({id:2,ids:two,dirs:[1,0,0,1,0,0],links:bad})');const m=flight.x.posted.at(-1);return [m.ready,...m.clear];};
+ assert.deepEqual(plain(undefined),[true,0,1],'as built');assert.deepEqual(plain([{R:[1,0,0],t:[0,0,0]}]),[false,0,0]);assert.deepEqual(plain(job.links.slice(1)),[false,0,0]);flight.stop();
 });

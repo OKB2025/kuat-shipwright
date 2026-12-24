@@ -12275,6 +12275,7 @@ Object.assign(root.KS_EN.terms,{"充電区画の最大出力": "Charging Zones F
  "{0} 停止したまま試験します": "{0} The vehicle stands still in this trial",
  "車輪での走行はまだ計算しないため、停止したまま試験します": "Driving on wheels is not calculated yet, so the vehicle stands still in this trial",
  "車輪での走行はまだ計算しないため、速度は表示しません。": "Driving on wheels is not calculated yet, so no speed is shown.",
+ "車輪での走行はまだ計算しません。表示する速度はノズルによるものです。": "Driving on wheels is not calculated yet. The speeds shown come from the nozzles.",
  "設計した車両を地上で歩かせ、歩く速さ・旋回と武装の射界を確かめます。脚は設計した関節で動きます。": "Walk your vehicle on the ground and check its walking speed, turning and firing arcs. Its legs move by the joints you designed.",
  "黄": "Yellow",
  "歩く速さ": "Walking Speed",

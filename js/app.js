@@ -9007,7 +9007,7 @@ function trialFigures(p){const v=p?.maxSpeed||0,ok=!!(p&&p.accel>0&&v>0&&p.turnR
 function trialGroundCardHTML(side,f){
  const tr=f.traverse,power=trialReactorOn(),gear=!!S.runningGear,go=power&&f.ok,walk=power&&!go&&S.walk?.speedMps>0?S.walk:null/* 2026-12-24 legs that walk */,row=tr?`<dt>砲塔旋回</dt><dd>${tr[0]===tr[1]?tr[0].toFixed(0):tr[0].toFixed(0)+'〜'+tr[1].toFixed(0)}°/秒</dd>`:'';
  const lead=!power?'電源がないため公試に出られません。充電区画を作るか、反応炉と燃料の供給を確認してください。':go?'設計した車両を地上から走らせ、速度・加速・旋回と武装の射界を確かめます。ノズルで進み、動き方は航空機と同じです。':walk?'設計した車両を地上で歩かせ、歩く速さ・旋回と武装の射界を確かめます。脚は設計した関節で動きます。':'設計した車両を地上に置き、停止したまま、砲塔の旋回・射界・射撃を確かめます。';
- const drive=!power||walk?'':go?(gear?S.runningGear.actuator?'ノズルがあるため、脚では歩かず、ノズルで進みます。':'車輪・脚での走行はまだ計算しません。表示する速度はノズルによるものです。':''):S.walk?.why&&S.walk.why!=='joints'?C.WALK_WHY[S.walk.why]:gear?'車輪での走行はまだ計算しないため、速度は表示しません。':S.engN>0?'加速度が 0 G のため動けません。推進・慣性補償・構造の上限を確認してください。':'ノズルがないため動けません。';
+ const drive=!power||walk?'':go?(gear?S.runningGear.actuator?'ノズルがあるため、脚では歩かず、ノズルで進みます。':'車輪での走行はまだ計算しません。表示する速度はノズルによるものです。':''):S.walk?.why&&S.walk.why!=='joints'?C.WALK_WHY[S.walk.why]:gear?'車輪での走行はまだ計算しないため、速度は表示しません。':S.engN>0?'加速度が 0 G のため動けません。推進・慣性補償・構造の上限を確認してください。':'ノズルがないため動けません。';
  const rows=go?`<dt>最大速度</dt><dd>${num(Math.round(f.v))} m/s</dd><dt>0→全速</dt><dd>${Math.round(f.accelTime)} 秒</dd><dt>旋回率</dt><dd>${f.turn.toFixed(1)}°/秒</dd><dt>全速旋回径</dt><dd>${(f.circle/1000).toFixed(1)} km</dd><dt>ピッチ／ロール</dt><dd>${f.pitch.toFixed(f.pitch<10?1:0)}° · ${f.roll.toFixed(f.roll<10?1:0)}°/秒</dd>${row}`:walk?`<dt>歩く速さ</dt><dd>${trialWalkText(walk.speedMps)}</dd><dt>歩幅</dt><dd>${walk.strideM.toFixed(1)} m</dd><dt>一巡り</dt><dd>${walk.periodS.toFixed(1)} 秒</dd><dt>旋回率</dt><dd>${walk.turnDegS.toFixed(1)}°/秒</dd>${row}`:power?row:'';
  return `<div class="pgroup trial-card${side?' side':''}" data-trial-ground><div class="trial-head"><h4>公試</h4><span>コルサント 地上</span></div><p class="note${power?'':' neg'}">${lead}</p>${rows?`<dl class="trial-kv">${rows}</dl>`:''}${drive?`<p class="note">${drive}</p>`:''}<button type="button" class="btn primary trial-go" data-trial="start" ${power?'':'disabled'}>公試に出る</button></div>`;
 }
@@ -9323,6 +9323,8 @@ function trialWeaponSwitchBack(keep){const w=trial.weaponSwitch,u=w?.unit;if(!w|
 function trialWeaponKeep(){if(trial.weapon==null)return;const s=trialWeaponChosen();if(!trialWeaponChoices().some(([k])=>k===trial.weapon)||s?.gun&&!trialGunOrdered(s.items[0]))trial.weapon=null;}
 function trialWeaponNext(step=1){const c=trialWeaponChoices();if(!trialWeaponMany()){toast('選べる武装は 1 種類です');return;}trialWeaponPick(c[(c.findIndex(([k])=>k===trial.weapon)+step+c.length)%c.length][0]);}
 const trialWeaponMany=()=>trialWeaponSets().length>1;
+// Whether a gun stands on the second trigger: without one its key and its pad button do nothing, for the escorts' guns either.
+const trialSecondTrigger=()=>trialWeaponSets().some(s=>s.second);
 function trialWeaponListHTML(){return `<p class="th-whead">射撃ボタンで撃つ武装</p>${trialWeaponChoices().map(([k,name],i)=>`<button type="button" class="th-btn th-wrow" data-trial-cmd="weapon:${i}" aria-pressed="${k===trial.weapon}"><b>${esc(name)}${i<10?` <kbd>${i}</kbd>`:''}</b><small data-weapon-row="${i}"></small></button>`).join('')}`;}
 function trialWeaponList(open){
  const m=$('#thWeapons'),b=document.querySelector('[data-trial-cmd="weapons"]');if(!m)return;const on=open??m.hidden;if(on)m.innerHTML=trialWeaponListHTML();m.hidden=!on;b?.setAttribute('aria-expanded',String(on));trialWeaponHud();
@@ -12177,7 +12179,7 @@ function bindTrial(){
   if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);return;}
   if(TRIAL_HOLD[e.code]){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);trialKeyStick();return;}
   if(e.code==='Space'){e.preventDefault();e.stopImmediatePropagation();trial.fireKey=true;return;}
-  if(e.code==='KeyU'){e.preventDefault();e.stopImmediatePropagation();trial.fireKey2=true;return;}/* 2026-12-24 the second trigger */
+  if(e.code==='KeyU'){e.preventDefault();e.stopImmediatePropagation();trial.fireKey2=trialSecondTrigger();return;}/* 2026-12-24 the second trigger */
   if(/^Digit[0-9]$/.test(e.code)&&!trial.spectate){const i=+e.code.slice(5);if(i<trialWeaponChoices().length&&trialWeaponMany()){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)trialCommand('weapon:'+i);}return;}
   const cmd=TRIAL_KEYS[e.code];if(!cmd)return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)trialCommand(cmd);},true);
  window.addEventListener('keyup',e=>{if(!trial.on)return;trial.keys.delete(e.code);if(TRIAL_HOLD[e.code])trialKeyStick();if(e.code==='Space')trial.fireKey=false;if(e.code==='KeyU')trial.fireKey2=false;},true);
@@ -13818,7 +13820,7 @@ const PAD_HOST = {
     if (ctx === 'pilot') {
       const menu = padHudMenu();
       if (menu && ['confirm', 'up', 'down', 'left', 'right'].includes(a)) return false;   // the focus ring works the open menu
-      if (a === 'cancel') { if (menu) { if (menu.id === 'thMap') trialMapShow(false); else if (menu.id === 'thWeapons') trialWeaponList(false); else if (menu.id) padClose(menu); else menu.hidden = true; } else if (!repeat) trial.fire2 = true;/* 2026-12-24 B: the second trigger */ return true; }
+      if (a === 'cancel') { if (menu) { if (menu.id === 'thMap') trialMapShow(false); else if (menu.id === 'thWeapons') trialWeaponList(false); else if (menu.id) padClose(menu); else menu.hidden = true; } else if (!repeat) trial.fire2 = typeof trialSecondTrigger !== 'function' || trialSecondTrigger();/* 2026-12-24 B: the second trigger */ return true; }
       const cmd = {up: 'level', down: 'center', left: 'rudder-', right: 'rudder+', trigL: 'tele-', trigR: 'tele+', mode: 'gunmode', menu: 'menu', l3: 'missile', r3: 'cam', select: 'wnext'/* 2026-12-24 the next weapon */}[a];
       if (a === 'confirm') { if (!repeat) trial.fire = true; return true; }
       if (a === 'action') { padTarget(0); return true; }
@@ -16864,7 +16866,7 @@ function craftVisualGuns(a, c, mode, s) {
  const emptyGas = c.systems?.managed && s?.laserGas === 0, share = mode === 'aa' ? c.systems?.laserAaShare : c.systems?.laserGunShare, usesGas = g => { const d = C.FITS[g.k];return !!(d && (d.tt > 0 || d.ion > 0 || g.ionBoxM3 > 0) && !d.store); }/* 2026-12-05 decision 11: every gun spends laser gas */;
  return gunFiringSequence(arcs.map((g, i) => ({...g, i})).filter(g => (g[mode] || 0) > 0 && (!emptyGas || (explicit ? !usesGas(g) : (share ?? 1) < 1))).slice(0, 16).map(g => {
   const dir = tv.norm(trialApply(frame, g.dir)), up = tv.norm(trialApply(frame, g.up || [0, 1, 0])), pos = g.centered ? tv.add(a.pos, trialApply(frame, g.pos)) : center && g.pos ? tv.add(a.pos, trialApply(frame, tv.sub(g.pos, center))) : tv.add(a.pos, dir, L * .45);
-  return {...g, dir, up, pos, at: g.pos || [0, 0, 0], cycle: (C.FITS[g.k]?.outputClass && !(g.ionBoxM3 > 0) && C.CRAFT_LASER_HEAT ? 1 / (C.craftLaserHz?.(g)/* 2026-12-24 at its own rate if it has one (f.fire.hz) */ ?? C.CRAFT_LASER_HEAT.maxHz) : 0) || (g.ionBoxM3 > 0 ? 1 : 0)/* an ion gun fires once a second */ || (g.rateHz > 0 ? 1 / g.rateHz : 0) || g.cycle || C.CRAFT_FIRE?.cycles?.[g.k] || C.CRAFT_FIRE?.defaultCycle || .12/* 2026-11-29 every craft laser fires at 4 Hz */};
+  return {...g, dir, up, ...(g.front ? {front: tv.norm(trialApply(frame, g.front))/* 2026-12-24 (mountPoint) */} : {}), pos, at: g.pos || [0, 0, 0], cycle: (C.FITS[g.k]?.outputClass && !(g.ionBoxM3 > 0) && C.CRAFT_LASER_HEAT ? 1 / (C.craftLaserHz?.(g)/* 2026-12-24 at its own rate if it has one (f.fire.hz) */ ?? C.CRAFT_LASER_HEAT.maxHz) : 0) || (g.ionBoxM3 > 0 ? 1 : 0)/* an ion gun fires once a second */ || (g.rateHz > 0 ? 1 / g.rateHz : 0) || g.cycle || C.CRAFT_FIRE?.cycles?.[g.k] || C.CRAFT_FIRE?.defaultCycle || .12/* 2026-11-29 every craft laser fires at 4 Hz */};
  }));
 }
 // 2026-11-25 (user「Xウィング型のアンテナっぽいノズルをつけるとロックオン標的に対して数度動いて当てれるようになる」): a pilot's gun with the forked
@@ -16892,7 +16894,7 @@ function gunFiringSequence(guns, place = g => g.at, cycle = g => g.cycle, set = 
 }
 // Fixed barrels never turn toward a target. Their sight cone only decides whether a forward stream is warranted.
 // 2026-12-24 One on a mount (旋回台) does, as far as its mounts go; the craft's own picture is not turned.
-const craftVisualBore = (g, h) => g.trav && C.mountPoint ? C.mountPoint(g.dir, g.up, g.trav, h) : g.dir;
+const craftVisualBore = (g, h) => g.trav && C.mountPoint ? C.mountPoint(g.dir, g.up, g.trav, h, g.front) : g.dir;
 function craftVisualGunGate(g, target, radius = 0) {
  const d = tv.sub(target, g.pos), L = tv.len(d);if (!(L > 1)) return false;const h = tv.scale(d, 1 / L);
  return g.fixed ? tv.dot(craftVisualBore(g, h), h) >= Math.cos(((C.craftFixedConeDeg ? C.craftFixedConeDeg(g.nozzle) : (C.CRAFT_FIRE?.fixedCone || 8)) * Math.PI / 180) + Math.atan2(Math.max(0, radius), L))/* 2026-11-30 a tracking nozzle's wider cone */ : tv.dot(g.up, h) >= -.02;

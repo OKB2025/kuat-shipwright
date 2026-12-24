@@ -232,6 +232,8 @@ test('the figures and the inspection of a design that walks, of one that cannot,
  // From the recording: a stride of .6 of the hips' height, and a cycle of 4 s with hips 13.6 m up, by the square root of the height.
  assert.equal(S.walk.legs,4);near([S.walk.strideM,S.walk.periodS,S.walk.speedMps],[.6*4.9,4*Math.sqrt(4.9/13.6),.6*4.9/(4*Math.sqrt(4.9/13.6))],1e-9);assert.ok(S.walk.turnDegS>3&&S.walk.turnDegS<20);assert.deepEqual(plain(C.walkFigures(w.s)),plain(S.walk));
  assert.match(said(S),/ノズルはありません。脚 4 本で歩きます（歩幅 2\.9 m、2\.4 秒で一巡り、時速 4\.4 km）/);
+ // A nozzle changes nothing about what its legs could do; whether it walks or is driven is the trial's question (trialDriven), and the screens ask the same.
+ {const v=smallWalker(C);v.s.parts.push({id:v.s.nextId++,k:'engine',c:[-.2,5.2,0],d:.8,l:1.2});const N=stats(v);assert.equal(N.engN,1);assert.deepEqual(plain(N.walk),plain(S.walk));assert.doesNotMatch(said(N),/脚 4 本で歩きます/);}
  const no=stats(skid(smallWalker(C)));assert.deepEqual(plain(no.walk),{why:'other'});assert.ok(said(no).includes(C.WALK_WHY.other));
  // A rate set on a ship whose figures were already worked out (as the Worker keeps it) gives what the same design gives when it is opened afresh.
  {const v=settled(C,smallWalker(C).s);C.computeStats(v);for(const f of v.fits)if(f.fire?.group!==2)f.fire.hz=.5;const a=plain(C.computeStats(v)),b=plain(C.computeStats(C.deserialize(plain(C.serialize(v)))));for(const k of Object.keys(b))if(typeof b[k]==='number')assert.ok(Math.abs(a[k]-b[k])<=1e-9*Math.max(1,Math.abs(b[k])),`${k}: ${a[k]} in place, ${b[k]} afresh`);}

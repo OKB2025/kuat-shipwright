@@ -1,7 +1,7 @@
 // 2026-12-24 (user「武装は上のレーザーと下のレーザーで別に撃て、この映像と同様の撃ち方、動き方が出来る別パーツ」「武装を選んで射撃できる仕組みも作って」): the two triggers and the choice of the weapon that the first one fires, in the trial
 // (js/app.js), and the settings of an aircraft laser they go by (Core normalizeFire: the trigger, together or in turn, the rate, the color, the recoil). On the small walker of tests/helpers/small-walker.cjs:
 // a pair of heavy guns below on the first trigger, in turn, 1.7 shots a second each, and a pair of light ones above on the second, together, 4 a second.
-const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),{smallWalker,settled}=require('./helpers/small-walker.cjs'),trialOf=require('./helpers/walker-trial.cjs');
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{smallWalker,settled}=require('./helpers/small-walker.cjs'),trialOf=require('./helpers/walker-trial.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),flight=trialOf(root),{C,near,call,step,look}=flight,plain=v=>JSON.parse(JSON.stringify(v));
 const names=()=>[...call('trialWeaponChoices').map(([,name])=>name)],pick=name=>{const i=names().indexOf(name);assert.ok(i>=0,`${name} is no choice: ${names()}`);call('trialCommand','weapon:'+i);};
 // The walker with launchers on its head (kinds of C.FITS), its guns looking ahead.
@@ -96,9 +96,25 @@ test('a new trial and another design begin without a choice; the same trial begu
 });
 
 test('a design with one kind of gun and no settings has nothing to choose and fires as before',async()=>{
- const w=smallWalker(C);for(const f of w.s.fits)delete f.fire;for(const id of w.up)w.fit(id).boreM=.24,w.fit(id).barrelM=2.6;settled(C,w.s);const t=await flight.start(w.s);look([1,0,0]);step(2);assert.equal(call('trialWeaponMany'),false);assert.deepEqual(names(),['すべて',C.FITS.claser.short]);assert.equal(call('trialWeaponSets').some(s=>s.second),false);
+ const w=smallWalker(C);for(const f of w.s.fits)delete f.fire;for(const id of w.up)w.fit(id).boreM=.24,w.fit(id).barrelM=2.6;settled(C,w.s);const t=await flight.start(w.s);look([1,0,0]);step(2);assert.equal(call('trialWeaponMany'),false);assert.deepEqual(names(),['すべて',C.FITS.claser.short]);assert.equal(call('trialSecondTrigger'),false);
  const h=hold(t,true,false,.6),order=[...t.turrets.map(q=>q.id)];assert.deepEqual(order.map(id=>h.shots[id].length>1),[true,true,true,true]);assert.equal(new Set(order.map(id=>h.shots[id][0])).size,4,'four guns of one rate in turn, as since 2026-11-25');near([Math.max(...order.map(id=>h.shots[id][0]))-Math.min(...order.map(id=>h.shots[id][0]))],[.75/4],.02);
  assert.deepEqual(plain(hold(t,false,true,.6).shots),Object.fromEntries(order.map(id=>[id,[]])),'the second trigger has nothing to fire');call('trialCommand','wnext');assert.ok(Object.values(hold(t,true,false,.6).shots).every(l=>l.length>1),'the key for the next weapon changes nothing');flight.stop();
+});
+
+test('the keys and the pad: Space and U hold the triggers, Y and the numbers choose; without a gun on the second trigger its key and button do nothing',async()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j+b.length)+'\n';};
+ // The page's own listeners (bindTrial) and what the pad does in flight (PAD_HOST), with the menus closed.
+ flight.run(`const heard={},window={addEventListener:(name,f)=>heard[name]=f},voy={},trialSetStick=()=>{},padContext=()=>'pilot',padScope=()=>null,padHudMenu=()=>null;`);
+ flight.run(cut('const TRIAL_KEYS=','\nfunction trialKeyStick(){').replace(/function trialKeyStick\(\)\{$/m,'')+cut('function trialKeyStick(){','\n')+cut(" window.addEventListener('keydown',e=>{if(!trial.on||e.ctrlKey",'trial.fireKey2=false;});\n')+cut('const PAD_HOST = {','\n  }};\n'));
+ const send=(name,code,o={})=>{flight.x.e={code,target:{matches:()=>false},preventDefault(){this.taken=true;},stopImmediatePropagation(){},...o};flight.run(`heard.${name}(e)`);return !!flight.x.e.taken;},pad=(name,...a)=>{flight.x.pad=a;return flight.run(`PAD_HOST.${name}(...pad)`);},shots=()=>t.turrets.filter(q=>{const n=q.shotAt;step(.6);return q.shotAt!==n;}).map(q=>q.id);
+ const {w,t}=await walker();assert.equal(call('trialSecondTrigger'),true);
+ assert.equal(send('keydown','KeyU'),true);assert.deepEqual([!!t.fireKey,t.fireKey2],[false,true]);assert.deepEqual(plain(shots()),plain(w.up));send('keyup','KeyU');assert.equal(t.fireKey2,false);
+ send('keydown','Space');assert.deepEqual([t.fireKey,t.fireKey2],[true,false]);send('keydown','KeyU');send('blur');assert.deepEqual([t.fireKey,t.fireKey2],[false,false],'the page out of sight lets go of both');
+ const chosen=()=>names()[call('trialWeaponChoices').findIndex(([k])=>k===t.weapon)];send('keydown','KeyY');assert.equal(chosen(),'すべて同時');send('keydown','KeyY',{repeat:true});assert.equal(chosen(),'すべて同時','held down it chooses once');
+ for(const [i,name]of names().entries()){assert.equal(send('keydown','Digit'+i),true);assert.equal(chosen(),name);}assert.equal(send('keydown','Digit9'),false,'a number without a weapon');assert.equal(chosen(),names().at(-1));
+ pad('press','select','pilot',null,false);assert.equal(chosen(),'引き金ごと');pad('press','cancel','pilot',null,false);assert.equal(t.fire2,true);pad('release','cancel','pilot');assert.equal(t.fire2,false);pad('press','confirm','pilot',null,false);assert.equal(t.fire,true);pad('release','confirm','pilot');assert.equal(t.fire,false);
+ // Every gun on the first trigger: before 2026-12-24 there was neither key nor button, and pulled they would have been an order to fire to the escorts' guns.
+ for(const id of w.up)delete w.fit(id).fire;settled(C,w.s);await flight.start(w.s);assert.equal(call('trialSecondTrigger'),false);send('keydown','KeyU');pad('press','cancel','pilot',null,false);assert.deepEqual([!!t.fireKey2,!!t.fire2],[false,false]);flight.stop();
 });
 
 test('weapons of one name are told apart by where they stand, else by their bore',()=>{
