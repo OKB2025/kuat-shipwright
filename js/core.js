@@ -2404,7 +2404,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
   }
   // Model bridge bodies command from their own drum or window band.
   for(const f of intrinsicCommandFits(ship)){const d=FITS[f.k];if(d.role!=='bridge'&&d.role!=='combat')continue;const effective=commandInfo[f.id]?.ratio||0;if(effective<=0)continue;bridges++;bPower+=d.power*effective;const vw=(options.engineeringOnly?0:bridgeView(ship,f,hf,obst))*effective;fitInfo[f.id]=vw;viewSum+=vw;sensor+=d.sensor*(0.5+0.5*vw)*effective;aaCh+=AA_CHANNELS.w[d.role==='combat'?'combat':'bridge']*d.sensor*effective*AA_CHANNELS.k;}
-  for(const p of ship.parts)if((p.k==='cockpit'||p.k==='droidbrain')&&!invalid.has(p.id)){const ratio=p.k==='cockpit'?(cockpitSeatFits(p)?1:0):clamp(partVolume(p)/Math.max(1e-9,unclippedPartVolume(p)),0,1);if(ratio<=0)continue;const ck=p.k==='cockpit';bridges++;sensor+=(ck?.75:.55)*ratio;viewSum+=(ck?.85:.5)*ratio;bPower+=partVolume(p)*2e15;aaCh+=AA_CHANNELS.w.cockpit*ratio*AA_CHANNELS.k;}
+  for(const p of ship.parts)if((p.k==='cockpit'||p.k==='droidbrain')&&!invalid.has(p.id)){const ratio=p.k==='cockpit'?(cockpitSeatFits(p)?1:0):clamp(partVolume(p)/Math.max(1e-9,unclippedPartVolume(p)),0,1);if(ratio<=0)continue;const ck=p.k==='cockpit';bridges++;sensor+=(ck?.75:.55)*ratio;viewSum+=(ck?.85:.5)*ratio;bPower+=ck&&worksInAir(ship)?0/* #201 a seat holds its occupant's life support (user 2026-12-08「生命維持装置は要員区画や乗員区画に含まれるとして廃止」) */:partVolume(p)*2e15;aaCh+=AA_CHANNELS.w.cockpit*ratio*AA_CHANNELS.k;}
   for(const p of ship.parts.concat(serviceZoneRooms(ship,'command'))/* 2026-12-07 #89b: a structure filled with command zone commands as a command zone part does, in full */)if(p.k==='command'&&!invalid.has(p.id)){const ratio=p._zone?1:clamp(partVolume(p)/Math.max(1,unclippedPartVolume(p)),0,1);if(ratio<=0)continue;bridges++;sensor+=.7*ratio;viewSum+=.7*ratio;bPower+=4e20*ratio;aaCh+=AA_CHANNELS.w.combat*.7*ratio*AA_CHANNELS.k;}
   // v21.2 Target-tracking domes and sensor arrays (the ISD's globes over its bridge) work like a modern warship's
   // fire-control radar: each one lets the ship engage more targets at once, by its size against the ISD's globe
@@ -2859,7 +2859,7 @@ function builtInAttitudeW(massT){return Number.isFinite(massT)&&massT>0?massT*TH
 // control of its mass (#103) draws nothing there. Thrusters placed on it draw and count as anywhere.
 function turnsOnGear(ship){let gear=false;for(const p of ship?.parts||[]){if(p.surfaceUnplaced)continue;if(p.k==='engine')return false;if(isRoundPart(p))gear=true;}return gear;}
 // 2026-12-23 #201 (user「大気圏内は生命維持に必要な電力や排熱もそこまで電力が必要にはならないはず」): a vehicle works inside an atmosphere. Air, pressure and temperature come from outside, so the power
-// for living space and electronics that a ship is charged by its volume (K.hotelW) is not counted for it, nor the heat of that power; and a vehicle that stands on its legs or wheels
+// for living space and electronics that a ship is charged by its volume (K.hotelW) and for each crew seat is not counted for it, nor the heat of that power; and a vehicle that stands on its legs or wheels
 // needs no repulsorlift power. Taken into space (a fleet, an air wing) it needs all of it, as any other design: spaceStats.
 let IN_SPACE=false;
 const worksInAir=ship=>!IN_SPACE&&ship?.shipClass===VEHICLE_CLASS.id&&shipClassOf(ship).id===VEHICLE_CLASS.id;

@@ -21,6 +21,12 @@ test('in the air a vehicle draws nothing for living space and electronics; on wh
   assert.equal(air.mass,space.mass);assert.equal(air.power,space.power);near(air.repulsorSupport,space.repulsorSupport,1e-12,'the built-in lift itself stays');
   const p=C.fleetProfile(air,s.name,s),q=C.fleetProfile(space,s.name,s);near(p.grid.fixed,air.draw.hotel,1e-9,'what the trial draws');near(q.grid.fixed,space.draw.hotel,1e-9);}
 });
+test('nor for the crew in their seats, whose life support is part of the seat (2026-12-08); a droid brain still draws its own power',()=>{
+ const seated=(n,cls)=>{const s=design('wheel',cls);for(let i=0;i<n;i++)s.parts.push({id:20+i,k:'cockpit',c:[2+i*1.5,1.4,0],d:C.PARTS.cockpit.def,room:[1.1,.7,1.2]});s.nextId=30;return s;},V=1.1*.7*1.2;
+ const none=C.computeStats(seated(0)),three=C.computeStats(seated(3));assert.equal(three.seats,3);assert.equal(three.crew,3);near(services(three),services(none),1e-6*2e15,'three seats in the air');assert.ok(three.draw.hotel<1e12,three.draw.hotel+' W');
+ const space=n=>C.spaceStats(seated(n)),more=services(space(3))-services(space(0));near(more,3*V*2e15,1e-6,'each seat in space');near(services(C.computeStats(seated(3,'starfighter'))),services(space(3)),1e-9,'as any small craft');
+ const brain=design('wheel');brain.parts.push({id:20,k:'droidbrain',c:[2,1.4,0],d:C.PARTS.droidbrain.def});assert.ok(C.computeStats(brain).draw.hotel>3e15,'its computing');
+});
 test('in space it counts as the same design begun as a small craft; the figures in the air come back afterwards',()=>{
  for(const gear of ['wheel','nozzle']){const s=design(gear),first=JSON.stringify(plain(C.computeStats(s))),space=C.spaceStats(s),craft=C.computeStats(design(gear,'starfighter'));
   assert.deepEqual(plain(space.draw),plain(craft.draw),gear);assert.deepEqual(plain(space.heat.presets),plain(craft.heat.presets));for(const k of ['mass','power','accelG','MGLT','fuelHours'])assert.equal(space[k],craft[k],k);
