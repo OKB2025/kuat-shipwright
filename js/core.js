@@ -1876,7 +1876,7 @@ function turretSupportGeometry(f){
  const bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(let i=0;i<triangles.length;i++){const a=i%3;bounds[a]=Math.min(bounds[a],triangles[i]);bounds[a+3]=Math.max(bounds[a+3],triangles[i]);}const geometry={triangles,bounds,volume};TURRET_SUPPORT_GEOMETRY.set(s,{key,geometry});return geometry;
 }
 function baseMountFit(ship,f){
- normalizeFitMount(f);const d=fitSpec(f),fr=fitFrameOf(f),R=d.r,gun=d.cat==='w',flush=gun&&!fitHasPedestal(f),big=f.localMount||d.casemate||flush?Math.max(2,Math.min(6,R*.25)):Math.max(ship.hull.H,ship.hull.W,200)*2,keepLocal=!isAnchoredFit(f)&&ship._keepFitPose,h0=isAnchoredFit(f)?fitAttachmentHit(ship,f):keepLocal?rayEnv(ship,add(f.p,mul(fr.up,2*FIT_SUPPORT_GAP_M+R)),mul(fr.up,-1),{maxT:4*FIT_SUPPORT_GAP_M+2*R,structOnly:true}):rayEnv(ship,add(f.p,mul(fr.up,big)),mul(fr.up,-1),{maxT:big*2,structOnly:true});/* stage C review H3: a kept pose probes only its own seat, so a roof above it is not mistaken for its support */
+ normalizeFitMount(f);const d=fitSpec(f),fr=fitFrameOf(f),R=d.r,gun=d.cat==='w',flush=gun&&!fitHasPedestal(f),big=f.localMount||d.casemate||flush?Math.max(2,Math.min(6,R*.25)):Math.max(ship.hull.H,ship.hull.W,200)*2,keepLocal=!isAnchoredFit(f)&&ship._keepFitPose,h0=isAnchoredFit(f)?fitAttachmentHit(ship,f):seatRay(o=>rayEnv(ship,o,mul(fr.up,-1),{maxT:keepLocal?4*FIT_SUPPORT_GAP_M+2*R:big*2,structOnly:true}),add(f.p,mul(fr.up,keepLocal?2*FIT_SUPPORT_GAP_M+R:big)),fr.up,FIT_SUPPORT_GAP_M/2,keepLocal?2*FIT_SUPPORT_GAP_M+R:null);/* stage C review H3: a kept pose probes only its own seat, so a roof above it is not mistaken for its support */
  delete f._onPlate;if(!h0){f.float=true;delete f.mountSupport;f.base=0;f.low=0;f.slope=0;return f;}if(h0.part?.plate){f.float=true;f._onPlate=true;delete f.mountSupport;f.base=0;f.low=0;f.slope=0;return f;}
  if(assetLauncherSunk(f))f.recessHost=h0.part?.id??'hull';else delete f.recessHost;/* 2026-12-17 the host a sunk R24 launcher cuts its box from (launcherRecessTriangles) */
  // Stage C: p is kept; the surface below must lie within FIT_SUPPORT_GAP_M of it along the fitting's up axis.
@@ -3866,7 +3866,7 @@ function mountEmbeddedLauncher(ship,f){
  const moved=f._launcherHostPoint&&len(sub(f.p,f._launcherHostPoint))>1e-6;
  if(host&&f.local&&!moved){p=worldStruct(host,[f.local[0]*host.s[0],f.local[1]*host.s[2],f.local[2]*host.s[1]]);if(f.localNormal)n=norm(worldStruct({...host,c:[0,0,0]},[f.localNormal[0]/host.s[0],f.localNormal[1]/host.s[2],f.localNormal[2]/host.s[1]]));}
  h=isAnchoredFit(f)?fitAttachmentHit(ship,f):rayEnv(ship,add(p,mul(n,4)),mul(n,-1),{maxT:8,structOnly:true});if(!h||h.part?.plate){f.float=true;f._onPlate=!!h?.part?.plate;return f;}
- f.p=h.p.slice();f.n=h.n.slice();f.tilt=h.n.slice();f.a=AXES.reduce((i,x,j)=>dot(x,h.n)>dot(AXES[i],h.n)?j:i,0);f.base=f.low=f.slope=f.ped=0;f.localMount=true;f.host=h.part?.id||'hull';f.float=false;
+ const m=crestUpright(n,h.n)?n:h.n;f.p=h.p.slice();f.n=m.slice();f.tilt=m.slice();f.a=AXES.reduce((i,x,j)=>dot(x,m)>dot(AXES[i],m)?j:i,0);f.base=f.low=f.slope=f.ped=0;f.localMount=true;f.host=h.part?.id||'hull';f.float=false;
  if(h.part&&isShapePart(h.part)){const q=localStruct(h.part,f.p),nn=localStruct({...h.part,c:[0,0,0]},f.n);f.local=[q[0]/h.part.s[0],q[1]/h.part.s[2],q[2]/h.part.s[1]];f.localNormal=[nn[0]*h.part.s[0],nn[1]*h.part.s[2],nn[2]*h.part.s[1]];}else{delete f.local;delete f.localNormal;}
  const g=launcherGeometry(f),[L,H,W]=g.bodySize,inside=q=>(h.part&&inPart(h.part,q))||insideOriginalEnvelope(ship,q)/* user decision 2026-11-20 (asked: 「埋め込み式ランチャーはそれでいい」;「外装は構造物パーツが違くても繋がってるなら同じ船体」): the body may reach past the part it is set in, as long as it stays inside the hull and structures */;let valid=dot(g.axis,f.n)>.05;
  for(const y of [-H/2+.03,H/2-.03])for(const z of [-W/2+.03,W/2-.03]){const q=add(g.bodyCenter,add(mul(g.bodyFrame.fw,-L/2+.04),add(mul(g.bodyFrame.up,y),mul(g.bodyFrame.rt,z))));if(!inside(q))valid=false;}
@@ -21516,6 +21516,18 @@ function fitSeatRadius(f){try{if(turretSupportEligible(f)){const q=turretSupport
 function fitSlopeAllowance(f,n,up){const c=Math.abs(dot(norm(n),norm(up)));if(!(c>.5))return FIT_SUPPORT_GAP_M;return FIT_SUPPORT_GAP_M+fitSeatRadius(f)*Math.sqrt(Math.max(0,1-c*c))/c;}
 // The seat's height off the surface along the fitting's up (positive: the surface lies below it) is a seat within the slope's
 // allowance on the gap side only; a fitting sunk into the surface keeps the 1 mm tolerance (physics review 2026-11-23).
+// 2026-12-24 #212 A ray exactly along the edge two faces share can slip between them by rounding (.4 % of random places on such an edge), and then meets the
+// far wall from inside or nothing. A weapon on the centreline stands on just such an edge, so the ray of its seat is tried again a hair beside, on four sides.
+// depth: how far along the ray the seat is expected (null: not known), least: the cosine the caller asks of a face. What the plain ray meets counts whenever the caller can use it;
+// of the others the one nearest to that depth does, its point set back into the asked column.
+function seatRay(cast,origin,axis,hair,depth=null,least=0){
+ const first=cast(origin),cos=h=>h.n?dot(h.n,axis):1,off=h=>depth==null?0:Math.abs(h.t-depth);if(first&&(cos(first)>least||depth!=null&&off(first)<=FIT_SUPPORT_GAP_M&&Math.abs(cos(first))>least))return first;
+ const a=norm(cross(axis,Math.abs(axis[0])<.9?[1,0,0]:[0,1,0])),b=norm(cross(axis,a));let best=null;
+ for(const v of [a,b,mul(a,-1),mul(b,-1)]){const h=cast(add(origin,mul(v,hair)));if(h&&cos(h)>least&&(!best||off(h)<off(best)))best={...h,p:add(h.p,mul(v,-hair))};}
+ return best&&(!first||off(best)<=off(first)+hair*20)?best:first;
+}
+// 2026-12-24 #212 A weapon set upright on a crest over the middle (n without a sideways part) stands on one of the two faces that meet there: it keeps its direction, or it leaned to that side.
+function crestUpright(n,face){return Math.abs(n[2])<1e-9&&Math.abs(face[2])>1e-3&&dot(face,n)>=.2;}
 function fitSeatWithin(f,gap,n,up){return gap>=-FIT_SUPPORT_GAP_M&&gap<=fitSlopeAllowance(f,n,up);}
 function fitPoseValid(f){return Array.isArray(f?.p)&&f.p.length===3&&f.p.every(Number.isFinite)&&Array.isArray(f.n)&&f.n.length===3&&f.n.every(Number.isFinite)&&len(f.n)>1e-8;}
 function isAnchoredFit(f){return !!(f?.placement&&FITS[f.k]&&f.placement.mode==='direct'&&f.placement.modelVersion===PLACEMENT_MODEL_VERSION);}
@@ -21568,8 +21580,8 @@ function fitAttachmentSurface(ship,host,point,normal,surfaceId,storedSurfaceId){
  // against the host's whole real shape, so a cut elsewhere never unseats it.
  if(placementSurfaceIdStale(ship,host.id,surfaceId,storedSurfaceId))return placementFailure('surface-missing','取り付ける面が失われています。面を選び直してください');
  if(surfaceId){const patch=placementSurfacePatch(ship,host.id,surfaceId);if(patch)T=patch.triangles;}
- const epsilon=placementEpsilon(T)*4,n=norm(normal),reach=epsilon*8,h=rayTris(T,add(point,mul(n,reach)),mul(n,-1));
- if(h&&len(sub(h.p,point))<=epsilon&&dot(h.n,n)>=.98)return {ok:true,hit:{...h,p:point.slice(),n:h.n.slice(),part:host},epsilon};
+ const epsilon=placementEpsilon(T)*4,n=norm(normal),reach=epsilon*8,h=seatRay(o=>rayTris(T,o,mul(n,-1)),add(point,mul(n,reach)),n,epsilon/4,reach,.2);
+ if(h&&len(sub(h.p,point))<=epsilon&&dot(h.n,n)>=.98)return {ok:true,hit:{...h,p:point.slice(),n:(crestUpright(n,h.n)?n:h.n).slice(),part:host},epsilon};
  // v24 A point on a ridge or apex (a wedge's vertex, the crest between two slopes), or on a slope when the fitting is
  // set upright (top placement), has no face along the requested direction. The fitting then stands along that
  // direction on the highest point of the host under it, and its support (mountTurretSupport for guns, the base
@@ -21582,7 +21594,11 @@ function fitAttachmentSurface(ship,host,point,normal,surfaceId,storedSurfaceId){
 /* 2026-11-23 a seat on a sloping face: the mount's rim touches the face while its centre stands off it by up to its radius
    (the Imperial remodel's ventral point defence #153, 0.49 m off a 12° bottom); the search reaches that far, and the face
    must face the mount's way. It reached 2 mm, so such a gun was left floating on every load. */
-function fitSeatAnyStructure(ship,f){if(!fitPoseValid(f))return null;const up=norm(fitUp(f)||[0,1,0]),reach=2*FIT_SUPPORT_GAP_M+fitSeatRadius(f),h=rayEnv(ship,add(f.p,mul(up,reach)),mul(up,-1),{maxT:2*reach,structOnly:true});return h?.part&&isShapePart(h.part)&&!h.part.plate&&Math.abs(dot(norm(h.n),up))>.5&&(fitSeatWithin(f,h.t-reach,h.n,up)||craftGunAutoSink(ship,f,h.t-reach)/* a craft's sunk laser with its muzzle clear (2026-11-23) */)?{p:f.p.slice(),n:(f.n||up).slice(),part:h.part}:null;}
+function fitSeatAnyStructure(ship,f){if(!fitPoseValid(f))return null;const up=norm(fitUp(f)||[0,1,0]),reach=2*FIT_SUPPORT_GAP_M+fitSeatRadius(f),h=seatRay(o=>rayEnv(ship,o,mul(up,-1),{maxT:2*reach,structOnly:true}),add(f.p,mul(up,reach)),up,FIT_SUPPORT_GAP_M/2,reach,.5);if(h?.part&&isShapePart(h.part)&&!h.part.plate&&Math.abs(dot(norm(h.n),up))>.5&&(fitSeatWithin(f,h.t-reach,h.n,up)||craftGunAutoSink(ship,f,h.t-reach)/* a craft's sunk laser with its muzzle clear (2026-11-23) */))return {p:f.p.slice(),n:(f.n||up).slice(),part:h.part};
+ // 2026-12-24 #212 From a radius above, the ray can meet something else first: a wall the weapon stands at the foot of, a deck lower than its radius. Then the seat's own height decides: a face within
+ // 1 mm of it, as slanting as placing a weapon accepts (fitAttachmentSurface) - else what stood where it was placed is lost when the saved design, which names no body, is opened.
+ const near=4*FIT_SUPPORT_GAP_M,at=seatRay(o=>rayEnv(ship,o,mul(up,-1),{maxT:2*near,structOnly:true}),add(f.p,mul(up,near)),up,FIT_SUPPORT_GAP_M/2,near,.2);
+ return at?.part&&isShapePart(at.part)&&!at.part.plate&&Math.abs(dot(norm(at.n),up))>=.2&&Math.abs(at.t-near)<=FIT_SUPPORT_GAP_M?{p:f.p.slice(),n:(f.n||up).slice(),part:at.part}:null;}
 function fitAttachmentHit(ship,f){
  if(f.placement?.supportAttachment){const parent=ship.parts.find(p=>p.id===f.host&&isShapePart(p)),contact=parent&&placementFitContact(ship,f,parent);if(contact?.connected){delete f._fitPlacementError;delete f._placementFailure;return {p:f.p.slice(),n:(f.n||fitUp(f)).slice(),part:parent};}const any=fitSeatAnyStructure(ship,f);if(any){delete f._fitPlacementError;delete f._placementFailure;return any;}f._fitPlacementError={code:'contact-zero',error:'装備の実支持面と取付先の接触が失われています'};return null;}
  const host=ship.parts.find(p=>p.id===f.host&&isShapePart(p)),r=host?fitAttachmentSurface(ship,host,f.p,f.n||AXES[f.a],f.placement?.hostSurfaceId,f.placement?.hostSurfaceId):{ok:false,code:'parent-missing',error:'装備の取付先が失われています'};
@@ -21687,11 +21703,14 @@ function rehostFitPlacement(ship,fit,parent){
  fit.host=parent.id;fit.local=fitAttachmentLocal(parent,fit.p);fit.localNormal=fitAttachmentNormal(parent,n);fit.localForward=[localForward[0]/parent.s[0],localForward[1]/parent.s[2],localForward[2]/parent.s[1]];fit.placement=metadata;fit.float=false;delete fit._fitPlacementError;delete fit._placementFailure;
  return {ok:true,fit,contact};
 }
+// 2026-12-24 #212 On a ridge no single face looks the way the weapon stands. Its seat is then judged by the attachment's own rule (fitAttachmentSurface: upright
+// on the highest point under it), as it already is where the tapped face is known.
+function fitPendingSurface(ship,parent,point,normal,metadata){const s=placementPendingSurface(ship,parent,point,normal,metadata);return !s.ok&&s.code==='surface-missing'&&fitAttachmentSurface(ship,parent,point,normal).ok?{ok:true,hit:{p:point,n:normal}}:s;}
 function refreshFitPlacementAttachments(ship){
  const updated=[],failed=[],severed=[],resolvedFits=[];for(const fit of ship.fits||[]){if(!isAnchoredFit(fit))continue;
   /* 2026-11-21: no body is saved; a weapon that names none (a loaded design) takes the structure under its seat */if(placementParent(ship,fit.host)==null&&!fit.trenchRef){const any=fitSeatAnyStructure(ship,fit);if(any)bindFitBody(ship,fit,any.part,any);}
   if(fit.placement.validationFailed){const parent=placementParent(ship,fit.host);if(fit.placement.validationSourceKey!==placementPendingSourceKey(fit)||parent&&fit.placement.parentGeometryKey!==placementDependencyKey(parent)){fit.placement.pendingGeometry=true;delete fit.placement.validationFailed;delete fit.placement.repairRequired;delete fit.placement.repairReason;}}
-  if(fit.placement.pendingGeometry){const parent=placementParent(ship,fit.host),keepWorld=fitPoseValid(fit),/* audit 2026-11-14: a retry keeps the fitting where it is in the world (it does not follow its body) */point=!keepWorld&&parent&&fit.local?fitAttachmentPoint(parent,fit):fit.p,normal=!keepWorld&&parent&&fit.localNormal?fitAttachmentWorldNormal(parent,fit):fit.n,surface=parent?.placement?.validationFailed||placementDisconnects(parent)&&!parent._placementLoose/* #113 an overlap refusal keeps its seat */?placementFailure('parent-unresolved','取付先の配置を修正してください'):parent?placementPendingSurface(ship,parent,point,normal,fit.placement):placementFailure('parent-missing','装備の取付先が失われています'),result=surface.ok?solveFitPlacement(ship,fit,{mode:'direct',entityKind:'fit',hostId:fit.host,hit:surface.hit,hostSurfaceId:surface.hostSurfaceId||fit.placement.hostSurfaceId,geometryRevision:fit.placement.geometryRevision},{isolatedSource:true}):surface;
+  if(fit.placement.pendingGeometry){const parent=placementParent(ship,fit.host),keepWorld=fitPoseValid(fit),/* audit 2026-11-14: a retry keeps the fitting where it is in the world (it does not follow its body) */point=!keepWorld&&parent&&fit.local?fitAttachmentPoint(parent,fit):fit.p,normal=!keepWorld&&parent&&fit.localNormal?fitAttachmentWorldNormal(parent,fit):fit.n,surface=parent?.placement?.validationFailed||placementDisconnects(parent)&&!parent._placementLoose/* #113 an overlap refusal keeps its seat */?placementFailure('parent-unresolved','取付先の配置を修正してください'):parent?fitPendingSurface(ship,parent,point,normal,fit.placement):placementFailure('parent-missing','装備の取付先が失われています'),result=surface.ok?solveFitPlacement(ship,fit,{mode:'direct',entityKind:'fit',hostId:fit.host,hit:surface.hit,hostSurfaceId:surface.hostSurfaceId||fit.placement.hostSurfaceId,geometryRevision:fit.placement.geometryRevision},{isolatedSource:true}):surface;
    if(result.ok){Object.assign(fit,result.fit);delete fit._fitPlacementError;delete fit._placementFailure;updated.push(fit.id);}else{if(surface.hostSurfaceId)fit.placement.hostSurfaceId=surface.hostSurfaceId;placementPendingFailure(fit,result);if(parent)fit.placement.parentGeometryKey=placementDependencyKey(parent);failed.push({fitId:fit.id,code:result.code});}resolvedFits.push(fit.id);continue;
   }
   if(fit.placement.validationFailed){failed.push({fitId:fit.id,code:fit.placement.repairReason||'placement-failed'});continue;}

@@ -3180,11 +3180,11 @@ function ghostFor(hit) {
     if (st.mirror && Math.abs(pt.c[2]) > 1e-5/* 2026-12-22 #178: as the placing itself makes the twin (was 2 m, which hid it on a small vehicle) */) { const q = C.mirrorPart(pt,ship); ls.part(q, [...secondary.slice(0,3),150]); }
     if (st.vmirror) { const v = C.vmirrorPart(pt, ship); ls.part(v, [...secondary.slice(0,3),120]); if (st.mirror && Math.abs(pt.c[2]) > 1e-5) ls.part(C.mirrorPart(v, ship), [...secondary.slice(0,3),90]); }
   } else if (t === 'fit' && hit.p && !hit.fit && hit.kind !== 'section') {
-    const k = curFit(), d = C.FITS[k],normal=weaponPlacementNormal(k,hit.n);
+    const k = curFit(), d = C.FITS[k], at = alignFitPoint(hit)/* #212 */; hit = at || hit; const normal=weaponPlacementNormal(k,hit.n);
     let a = 2; if (d.cat !== 'b') { let bv = -2; for (let i = 0; i < 6; i++) { const v = C.dot(C.AXES[i], normal); if (v > bv) { bv = v; a = i; } } }
     const tilt=weaponTiltMode(k)?C.fitTilt(normal):null;
-    const f = C.mountFit(editorMountShip(), {id:-1,k,p:alignFitPoint(hit.p,hit.n).slice(),n:normal.slice(),a,ped:fitPlacementPed(k),...(d.cat==='w'?{mountMode:st.weaponMount}:{}),...(C.fitCanRotate(k)?{assetYaw:st.gunYaw||0}:{}),...(C.isBallTurret?.(k)?{assetPitch:st.gunPitch||0}:{}),...(C.isConcussionLauncher?.(k)?{launchPitch:st.launchPitch||0}:{}),...(C.CRAFT_SLIM?.[k]?{oneRound:true}:{}),...(C.craftFixedGun?.(k)&&st.fitSink>0?{sink:st.fitSink}:{}),...shipLauncherPlacementOptions(k),...(weaponLocalMount(hit)&&d.cat==='w'?{localMount:true}:{}),...(tilt?{tilt}:{})});
-    const bad = !!weaponMountIssue(k,normal) || f.float || (d.casemate&&Math.abs(normal[1])>.65) || (d.cat === 'b' && !d.window && hit.n[1] < 0.2) || C.fitClash(ship, f);
+    const f = C.mountFit(editorMountShip(), {id:-1,k,p:hit.p.slice(),n:normal.slice(),a,ped:fitPlacementPed(k),...(d.cat==='w'?{mountMode:st.weaponMount}:{}),...(C.fitCanRotate(k)?{assetYaw:st.gunYaw||0}:{}),...(C.isBallTurret?.(k)?{assetPitch:st.gunPitch||0}:{}),...(C.isConcussionLauncher?.(k)?{launchPitch:st.launchPitch||0}:{}),...(C.CRAFT_SLIM?.[k]?{oneRound:true}:{}),...(C.craftFixedGun?.(k)&&st.fitSink>0?{sink:st.fitSink}:{}),...shipLauncherPlacementOptions(k),...(weaponLocalMount(hit)&&d.cat==='w'?{localMount:true}:{}),...(tilt?{tilt}:{})});
+    const bad = !at || !!weaponMountIssue(k,normal) || f.float || (d.casemate&&Math.abs(normal[1])>.65) || (d.cat === 'b' && !d.window && hit.n[1] < 0.2) || C.fitClash(ship, f);
     ls.box(C.fitAABB(f), bad ? ng : ok);
     turretHeadingLines(ls,f,bad?ng:ok);
   } else if ((t === 'unfit' || t === 'adjust' || t === 'inspect') && hit.fit) {
@@ -3313,9 +3313,52 @@ function designTouchPlacementTap(t,px,py,pointerType){
  designUI.touchPreview={source:ship,tool:t,hit,px,py,gen:eng.gen,lines,signature:designTouchPreviewSignature()};hoverLines=null;refreshOverlay();designUIBar();
  return false;
 }
-// Alignment snaps the placement point, except along the face normal (that
-// coordinate stays on the tapped face).
-function alignFitPoint(p, n) { if (!st.alignment || st.alignment === 'none') return p; const q = C.alignedPosition(ship, p, st.alignment); for (let a = 0; a < 3; a++) if (Math.abs(n[a]) > .7) q[a] = p[a]; return q; }
+// 2026-12-24 #212 (user「砲塔が中央配置で中央にならない問題も起きてるので修正して」): the hit a tapped weapon is placed at. With a plane chosen under 配置位置を揃える the tapped point
+// goes onto that plane (the design window used to pass the tapped point on, so only the preview stood on it). With 左右対称 on, a weapon that reaches over the centreline has
+// no twin (user report 2026-11-16): it stands on the centreline itself then. null: no face lies on the chosen plane.
+function alignFitPoint(hit, k = curFit(), own = null) {
+  if (!hit?.p || !hit.n || hit.fit || hit.rootPlane) return hit;
+  const plane = st.alignment && st.alignment !== 'none' ? st.alignment : null, h = plane ? fitSeatOnPlane(hit, plane, k) : hit; if (!h || !st.mirror || plane && FIT_ALIGN_AXES[plane].includes(2)) return h;
+  // Not from a flank, where the centreline lies round the corner, nor up or down a step higher than the weapon is wide.
+  const n = h.n; if (!fitOverCentre(k, h.p, n, own) || Math.abs(n[2]) >= Math.max(Math.abs(n[0]), Math.abs(n[1]))) return h;
+  const at = fitSeatOnPlane(h, 'vertical', k); return at && Math.abs(C.dot(C.sub(at.p, h.p), n)) <= Math.max(C.FITS[k]?.r || 0, C.isShipLauncher?.(k) ? fitReachAcross(k, h.p, n, own) : 0) ? at : h;
+}
+// The box of a weapon at p on a face with normal n as it will stand: leaning with the face, a craft's rack one round deep, a block of launch tubes in its own size (own: a weapon that is there already).
+function fitBoxOn(k, p, n, own = null) {
+  const a = C.AXES.reduce((best, v, i) => C.dot(v, n) > C.dot(C.AXES[best], n) ? i : best, 0), block = C.isShipLauncher?.(k) ? own || shipLauncherPlacementOptions(k) : {};
+  return C.fitAABB({...block, k, p: p.slice(), a, base: 0, ped: 0, ...(weaponTiltMode(k) ? {tilt: C.fitTilt(n)} : {}), ...(block.launcherEmbedded ? {n: n.slice(), tilt: n.slice(), localMount: true} : {}), ...(C.CRAFT_SLIM?.[k] ? {oneRound: true} : {})});
+}
+function fitReachAcross(k, p, n, own = null) { const b = fitBoxOn(k, p, n, own); return (b[5] - b[2]) / 2; }
+// Whether a weapon at p on a face with normal n stands over the centreline, so that a twin would stand in it: a ship's weapon by its radius, a craft's by its box, as Core.placeFit rules; a block of
+// launch tubes wider than its radius by its box too.
+function fitOverCentre(k, p, n, own = null) {
+  const d = C.FITS[k]; if (!d?.craft) { if (Math.abs(p[2]) <= Math.max(1e-5, d?.r || 0)) return true; if (!C.isShipLauncher?.(k)) return false; }
+  const b = fitBoxOn(k, p, n, own); return b[2] <= 1e-6 && b[5] >= -1e-6;
+}
+// The seat on a centre plane or line of the design (C.ALIGNMENTS) that belongs to a face at p with normal n: the open face there is looked up along the axis the given face
+// mainly looks to, for on a sloped or stepped deck the middle lies higher or lower. On a ridge, where two faces mirror each other, the weapon stands upright between them.
+// Returns the given hit where there is nothing to align (a wall square to the plane; a side wall that also looks fore or aft: following it would carry the weapon along the ship), null where
+// no face lies on the plane.
+function fitSeatOnPlane(hit, mode, k = curFit()) {
+  const n = hit.n, fixed = FIT_ALIGN_AXES[mode], by = [0, 1, 2].sort((a, b) => Math.abs(n[b]) - Math.abs(n[a]));
+  let free = by[0]; if (fixed.length === 1 && free === fixed[0]) { free = by[1]; if (!free || Math.abs(n[free]) < .2) return hit; }
+  const q = C.alignedPosition(ship, hit.p, mode), side = n[free] < 0 ? -1 : 1, across = fixed.filter(i => i !== free), model = editorMountShip(), d = [0, 0, 0]; d[free] = -side; q[free] = hit.p[free];
+  const far = 2 * Math.max(1e3, ...(S?.dims || []), ship.hull.L, ship.hull.W, ship.hull.H, ...hit.p.map(Math.abs));
+  // The open face beside the middle that looks the given face's way, the nearest to its height where there are several. The middle itself is where left and right halves meet, and a ray
+  // exactly along such an edge slips between them (on the Imperial's steps nearly everywhere): it is looked up .2 mm beside (1 cm where the halves leave a gap), and the face is carried on to
+  // the middle. A face that has something over it lower than the weapon needs is not open: the weapon would stand buried under it.
+  const need = Math.max(C.FITS[k]?.hm || 0, C.FITS[k]?.r || 0) + .01, open = (h, i, all) => h.n[free] * side > .05 && !all.slice(0, i).some(o => o.n[free] * side < 0 && (o.p[free] - h.p[free]) * side < need);
+  const face = (off, on) => { const o = q.map((v, i) => v + (off[i] || 0)); o[free] += side * far; return (on == null ? Gfx.placementSurfaceCandidates(model, o, d) : Gfx.structureSurfaceCandidates(model, o, d, on)).filter(open).sort((a, b) => Math.abs(a.p[free] - q[free]) - Math.abs(b.p[free] - q[free]))[0]; };
+  const off = {}; let h = null; for (const e of [2e-4, -2e-4, .01, -.01]) { for (const i of across) off[i] = e; if ((h = face(off))) break; }
+  if (!h) return null;
+  const p = q.slice(), up = h.n.slice(); p[free] = h.p[free]; for (const i of across) p[free] += off[i] * h.n[i] / h.n[free];
+  const on = face({}, h.parentStructureId); if (on && Math.abs(on.p[free] - p[free]) < 1e-3) p[free] = on.p[free]/* its own height there, where the ray does meet it */;
+  if (!free && Math.abs(p[0] - hit.p[0]) > Math.hypot(p[1] - hit.p[1], p[2] - hit.p[2]) + .01) return hit/* nor farther along the ship than it goes sideways */;
+  for (const i of across) if (Math.abs(up[i]) > 1e-3) { const o = {...off, [i]: -off[i]}, m = (face(o, h.parentStructureId) || face(o))?.n; if (m && [0, 1, 2].every(j => Math.abs(j === i ? m[j] + h.n[j] : m[j] - h.n[j]) < .02)) up[i] = 0; }
+  return {...h, p, n: C.norm(up)};
+}
+const FIT_ALIGN_AXES = {axis: [1, 2], horizontal: [1], vertical: [2], longitudinal: [0]};
+const FIT_ALIGN_REFUSED = '選んだ中心線・中心面の上に取付面がありません。別の位置か、「配置位置を揃える」の自由配置で置いてください';
 function tapWant(t) { if (t === 'userpart' || t === 'importmesh') return {parts: true, fits: false}; return {parts: t === 'select' || t === 'multi' || t === 'unpart' || t === 'inspect' || t === 'edit' || t === 'unany' || (t === 'notch' && st.notchStructures), fits: t !== 'part' && t !== 'notch' && t !== 'unpart'}; }
 function tapHit(t, hit, add) {
   if(t==='edit'&&hit?.part?.trenchChargeRow&&designUI.space==='interior'){designUIInspectTap(hit,!!add);return;}
@@ -3350,9 +3393,10 @@ function tapHit(t, hit, add) {
       if(designPlacementActive()||typeof designExternalPlacementTool==='function'&&designExternalPlacementTool()){designUIStartTap(hit);break;}
       if (!hit || hit.kind === 'section') { toast('船体の外面をタップしてください'); break; }
       if (hit.fit) { toast('その場所には装備があります'); break; }
+      hit = alignFitPoint(hit)/* #212 */; if (!hit) { toast(FIT_ALIGN_REFUSED); break; }
       const k = curFit();
       const issue=weaponMountIssue(k,weaponPlacementNormal(k,hit.n));if(issue){toast(issue);break;}let err = null, made = null;
-      const placed=mutate(C.FITS[k].short + 'を設置', () => { const opts = {localMount:weaponLocalMount(hit),tilt:weaponTiltMode(k)?C.fitTilt(hit.n):null,...(C.FITS[k].cat==='w'?{mountMode:st.weaponMount}:{}),...(C.fitCanRotate(k)?{assetYaw:st.gunYaw||0}:{}),...(C.isBallTurret?.(k)?{assetPitch:st.gunPitch||0}:{}),...(C.isConcussionLauncher?.(k)?{launchPitch:st.launchPitch||0}:{}),...(C.CRAFT_SLIM?.[k]?{oneRound:true}:{}),...(C.craftFixedGun?.(k)&&st.fitSink>0?{sink:st.fitSink}:{}),...shipLauncherPlacementOptions(k)}, r = placeEditorFit(k, alignFitPoint(hit.p, hit.n), weaponPlacementNormal(k,hit.n), fitPlacementPed(k), st.mirror, opts); err = r.err; made = r.fit; if (made) { placeVerticalFits(made, k, fitPlacementPed(k), opts); applyPedDefaults(made); applyCraftLaserOptions(made); applyFitTemplate(made); } }, 'fits', {silent: true});
+      const placed=mutate(C.FITS[k].short + 'を設置', () => { const opts = {localMount:weaponLocalMount(hit),tilt:weaponTiltMode(k)?C.fitTilt(hit.n):null,...(C.FITS[k].cat==='w'?{mountMode:st.weaponMount}:{}),...(C.fitCanRotate(k)?{assetYaw:st.gunYaw||0}:{}),...(C.isBallTurret?.(k)?{assetPitch:st.gunPitch||0}:{}),...(C.isConcussionLauncher?.(k)?{launchPitch:st.launchPitch||0}:{}),...(C.CRAFT_SLIM?.[k]?{oneRound:true}:{}),...(C.craftFixedGun?.(k)&&st.fitSink>0?{sink:st.fitSink}:{}),...shipLauncherPlacementOptions(k)}, r = placeEditorFit(k, hit.p, weaponPlacementNormal(k,hit.n), fitPlacementPed(k), st.mirror, opts); err = r.err; made = r.fit; if (made) { placeVerticalFits(made, k, fitPlacementPed(k), opts); applyPedDefaults(made); applyCraftLaserOptions(made); applyFitTemplate(made); } }, 'fits', {silent: true});
       if (err) toast(err); else if (placed&&made) { queuePreview('fits', linkedItems('fits', made)); st.sel = {list: 'fits', id: made.id}; renderPanel(); }
       break;
     }
@@ -5753,8 +5797,9 @@ function designUIRequest(hit){
  if(!hit?.p||!hit.n||hit.fit){designUIRejectTap('取付先の構造物と取付位置をタップしてください');return;}
  const source=ship,gen=eng.gen,operationId='placement-'+(++designUI.sequence),designId=ship.saveId;
  const list=designUI.replaceList||(['fit','adjust'].includes(tool())?'fits':'parts'),existing=designUI.replaceId!=null?ship[list].find(p=>p.id===designUI.replaceId):null;
+ if(list==='fits'){hit=alignFitPoint(hit,existing?.k,existing);if(!hit){designUIRejectTap(FIT_ALIGN_REFUSED);return;}}/* 2026-12-24 #212: the draft and its request below take the aligned place */
  const imported=tool()==='importmesh'?importResult()?.part:null;
- const pv=existing?publicCopy(existing):list==='fits'?designUIFitDraft(hit):imported?{...publicCopy(imported),id:-1,c:C.add(hit.p,C.mul(hit.n,(Math.abs(hit.n[0])*imported.s[0]+Math.abs(hit.n[1])*imported.s[2]+Math.abs(hit.n[2])*imported.s[1])*.3)),label:st.importRaw?.name?.replace(/\.[^.]+$/,'').slice(0,60)}:partPreview(hit);if(!pv){designUIRejectTap('この面には配置できません');return;}
+ const pv=existing?(q=>{if(list==='fits'&&C.FITS[q.k]?.cat==='w')seatFit(q,hit.p,weaponPlacementNormal(q.k,hit.n,fitMountMode(q)));/* 2026-12-24 #212: it leans with the new face, as when it is moved, and no longer with the old one */return q;})(publicCopy(existing)):list==='fits'?designUIFitDraft(hit):imported?{...publicCopy(imported),id:-1,c:C.add(hit.p,C.mul(hit.n,(Math.abs(hit.n[0])*imported.s[0]+Math.abs(hit.n[1])*imported.s[2]+Math.abs(hit.n[2])*imported.s[1])*.3)),label:st.importRaw?.name?.replace(/\.[^.]+$/,'').slice(0,60)}:partPreview(hit);if(!pv){designUIRejectTap('この面には配置できません');return;}
  if(pv._pendingEngineOwnerReason){designUIRejectTap(pv._pendingEngineOwnerReason);return;}
  /* 2026-12-24 #206 (user「その後載せる構造物は「空き区画」で区画割によらない」): a structure put on another starts as an empty zone; the design's first one is its hull, a copy keeps its model's setting */
  if(!existing&&list==='parts'&&!hit.rootPlane&&(imported||typeof activeTemplate!=='function'||!activeTemplate('parts',pv.k))&&C.structureStartsEmpty?.(pv))pv.zoneFill='empty';
@@ -5893,17 +5938,21 @@ function designUIRequests(part,request){
  const cardinal=new Set(['fore','aft','port','stbd','top','bottom']);
  const reflected=(p,axis)=>axis==='z'?[p[0],p[1],-p[2]]:C.vmirrorPoint(ship,p);
  const sameDirection=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&Math.abs(C.dot(C.norm(a),C.norm(b))-1)<=1e-9;
+ const imageFit=(part,face,axis)=>{const i=axis==='z'?2:1,next=publicCopy(part);next.p=reflected(part.p,axis);next.n=(next.n||face).slice();next.n[i]*=-1;next.assetYaw=-(next.assetYaw||0);for(const key of ['frameForward','tilt'])if(Array.isArray(next[key])){next[key]=next[key].slice();next[key][i]*=-1;}if(axis==='y'){if(next.mountMode==='top')next.mountMode='bottom';else if(next.mountMode==='bottom')next.mountMode='top';}return next;};
  const mirrored=(source,axis)=>{
-  const fit=request.list==='fits',next=fit?publicCopy(source.part):axis==='z'?C.mirrorPart(source.part,ship):C.vmirrorPart(source.part,ship),r={...source.request,hit:cloneHit(source.request.hit)},i=axis==='z'?2:1,link=axis==='z'?'tw':'vt';
+  const fit=request.list==='fits',next=fit?imageFit(source.part,source.request.hit.n,axis):axis==='z'?C.mirrorPart(source.part,ship):C.vmirrorPart(source.part,ship),r={...source.request,hit:cloneHit(source.request.hit)},i=axis==='z'?2:1,link=axis==='z'?'tw':'vt';
   r.hit.p=reflected(r.hit.p,axis);r.hit.n[i]*=-1;if(r.hit.u)r.hit.u[i]*=-1;if(r.hit.v)r.hit.v[i]*=-1;r.hit.face=faces[axis][r.hit.face]||r.hit.face;
   if(source.request.position)r.position=reflected(source.request.position,axis);
-  if(fit){next.p=r.hit.p.slice();next.n=(next.n||source.request.hit.n).slice();next.n[i]*=-1;next.assetYaw=-(next.assetYaw||0);for(const key of ['frameForward','tilt'])if(Array.isArray(next[key])){next[key]=next[key].slice();next[key][i]*=-1;}if(axis==='y'){if(next.mountMode==='top')next.mountMode='bottom';else if(next.mountMode==='bottom')next.mountMode='top';}}
+  if(fit)next.p=r.hit.p.slice();
+  // 2026-12-24 #212: the twin of an aligned weapon stands where the same look-up seats it from the mirrored place. The probe below runs along the very edge there and may return either of the
+  // two faces, or none; it still decides where nothing was aligned.
+  const given=fit?{...r.hit}:null,seat=fit?alignFitPoint(given,next.k,next):null,found=seat&&seat!==given&&C.len(C.sub(seat.p,r.hit.p))<=.1?seat:null;
   const twinned=new Set();for(const field of ['parentStructureId','hostId']){const owner=designParent(r[field]);if(owner?.[link]!=null){r[field]=owner[link];twinned.add(field);}}
   // A parent placed separately on each side (no mirror twin) has no link to follow: the mirrored mount
   // goes on whichever structure actually carries the reflected surface, found with the same 20 cm probe.
   if(r.parentStructureId!=null&&!twinned.has('parentStructureId')&&(r.hostId==null||r.hostId===r.parentStructureId)&&designParent(r.parentStructureId)){
-   const n=C.norm(r.hit.n),radius=.1,origin=C.add(r.hit.p,C.mul(n,radius)),own=Gfx.structureSurfaceCandidates?.(editorMountShip(),origin,C.mul(n,-1),r.parentStructureId,{maxDistance:radius*2})[0];
-   if(!own){const any=(Gfx.placementSurfaceCandidates?.(editorMountShip(),origin,C.mul(n,-1),{maxDistance:radius*2})||[]).find(h=>{const id=h?.parentStructureId??h?.part?.id;return id!=null&&id!=='hull'&&designParent(id);});
+   const n=C.norm(r.hit.n),radius=.1,origin=C.add(r.hit.p,C.mul(n,radius)),own=found?(found.parentStructureId===r.parentStructureId?found:null):Gfx.structureSurfaceCandidates?.(editorMountShip(),origin,C.mul(n,-1),r.parentStructureId,{maxDistance:radius*2})[0];
+   if(!own){const any=(found?[found]:Gfx.placementSurfaceCandidates?.(editorMountShip(),origin,C.mul(n,-1),{maxDistance:radius*2})||[]).find(h=>{const id=h?.parentStructureId??h?.part?.id;return id!=null&&id!=='hull'&&designParent(id);});
     const id=any&&(any.parentStructureId??any.part?.id);if(id!=null){if(r.hostId===r.parentStructureId)r.hostId=id;r.parentStructureId=id;}}
   }
   if(axis==='y'&&r.contactSide)r.contactSide=r.contactSide==='bottom'?'top':r.contactSide==='top'?'bottom':r.contactSide;
@@ -5914,10 +5963,10 @@ function designUIRequests(part,request){
   if(parent){
    // Reuse the existing 20 cm local probe, centred on the reflected anchor.
    // It is a geometric adjustment on this parent, never a larger contact tolerance.
-   const n=C.norm(r.hit.n),radius=.1,origin=C.add(r.hit.p,C.mul(n,radius)),hit=Gfx.structureSurfaceCandidates?.(editorMountShip(),origin,C.mul(n,-1),parent.id,{maxDistance:radius*2})[0];
-   const point=hit?.p||hit?.point,normal=hit?.n,surfaceId=hit?.hostSurfaceId,host=hit?.parentStructureId??hit?.part?.id;
+   const n=C.norm(r.hit.n),radius=.1,origin=C.add(r.hit.p,C.mul(n,radius)),hit=(found?.parentStructureId===parent.id?found:null)||Gfx.structureSurfaceCandidates?.(editorMountShip(),origin,C.mul(n,-1),parent.id,{maxDistance:radius*2})[0];
+   const point=hit?.p||hit?.point,surfaceId=hit?.hostSurfaceId,host=hit?.parentStructureId??hit?.part?.id;let normal=hit?.n;
    const finite=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite),epsilon=Number.EPSILON*Math.max(1,...r.hit.p.map(Math.abs));
-   if(!finite(point)||!finite(normal)||host!==parent.id||!(typeof surfaceId==='string'&&surfaceId)&&!(surfaceId==null&&hit?.semanticPending===true)||C.len(normal)<1e-12||C.dot(C.norm(normal),n)<=0||cardinal.has(r.hit.face)&&hit.face!==r.hit.face&&!(hit.semanticPending===true&&hit.face==null)||C.len(C.sub(point,r.hit.p))>radius+epsilon)throw Error('対称側の取付面を確認できません。位置を変えるか、対称配置を解除してください。');
+   if(!finite(point)||!finite(normal)||host!==parent.id||!(typeof surfaceId==='string'&&surfaceId)&&!(surfaceId==null&&hit?.semanticPending===true)||C.len(normal)<1e-12||C.dot(C.norm(normal),n)<=0||hit!==found&&cardinal.has(r.hit.face)&&hit.face!==r.hit.face&&!(hit.semanticPending===true&&hit.face==null)&&!(hit.face===source.request.hit.face&&C.dot(C.norm(normal),n)>=.87)/* #212: a face that crosses the middle keeps its name on both sides */||C.len(C.sub(point,r.hit.p))>radius+epsilon)throw Error('対称側の取付面を確認できません。位置を変えるか、対称配置を解除してください。');
    const delta=C.sub(point,r.hit.p),upright=fit&&C.FITS[next.k]?.cat==='w'&&!C.weaponWallOnly?.(next.k)&&!(C.isShipLauncher?.(next.k)&&next.launcherEmbedded)&&['top','bottom'].includes(next.mountMode),normalFollowsSurface=fit&&!upright&&sameDirection(next.n,r.hit.n),tiltFollowsSurface=fit&&!upright&&sameDirection(next.tilt,r.hit.n);
    r.hit={...r.hit,p:point.slice(),n:normal.slice(),face:hit.face,...(hit.u?{u:hit.u.slice()}:{}),...(hit.v?{v:hit.v.slice()}:{})};r.hostSurfaceId=surfaceId;
    if(fit){next.p=point.slice();if(normalFollowsSurface)next.n=normal.slice();if(tiltFollowsSurface)next.tilt=normal.slice();}
@@ -5928,8 +5977,10 @@ function designUIRequests(part,request){
  };
  // User report 2026-11-16 (a triple turret on the dorsal apex, 0.1 m off the centreline): a fitting within its own radius of
  // the centreline gets no twin, as placeFit already rules; the twin would stand in it and both were refused as floating.
- if(st.mirror&&Math.abs((request.list==='fits'?part.p:part.c)[2])>(request.list==='fits'?Math.max(1e-5,C.FITS[part.k]?.r||0):1e-5))rows.push(mirrored(rows[0],'z'));
- if(st.vmirror){const base=rows.slice();for(const row of base)rows.push(mirrored(row,'y'));}
+ // 2026-12-24 #212: nor does one whose image falls on its own place or would stand in it, by the rule two weapons are judged by (Core.fitClash).
+ const own=(row,axis)=>{if(request.list!=='fits')return false;const i=axis==='z'?2:1,g=imageFit(row.part,row.request.hit.n,axis),stand=(q,n)=>({...q,a:C.AXES.reduce((best,v,j)=>C.dot(v,n)>C.dot(C.AXES[best],n)?j:best,0)});return Math.abs(g.p[i]-row.part.p[i])<1e-3||!!C.fitClash({fits:[stand(row.part,row.part.n||row.request.hit.n)]},stand(g,g.n));};
+ if(st.mirror&&(request.list==='fits'?!fitOverCentre(part.k,part.p,request.hit.n)/* a craft's slim gun by its box, as placeFit rules */&&!own(rows[0],'z'):Math.abs(part.c[2])>1e-5))rows.push(mirrored(rows[0],'z'));
+ if(st.vmirror){const base=rows.slice();for(const row of base)if(!own(row,'y'))rows.push(mirrored(row,'y'));}
  return rows;
 }
 function designUIConfirm(){
@@ -12301,7 +12352,7 @@ function bindLayout(){
   if(d.crewProfileAll){/* every part, fit and hatch at once, and the zones' rooms (the ship's own profile) */const key=d.crewProfileAll;if(!C.CREW_PROFILES[key])return;mutate('全部品の要員の種類を変える',()=>{for(const x of [ship,...ship.parts,...ship.fits,...ship.hatches]){if(key==='manual')delete x.crewProfile;else x.crewProfile=key;}},'none');renderPanel();return;}
   if('lockHull'in d){mutate('基本船体を確定',()=>ship.hullLocked=true,'none');renderPanel();return;}
   if(d.placementalign){st.alignment=d.placementalign;renderPanel();return;}
-  if(d.alignselected&&st.sel?.list==='fits'){const f=selItem();if(f){mutate('中心線・中心面へ整列',()=>{const q=C.alignedPosition(ship,f.p,d.alignselected),n=f.n||C.AXES[f.a];for(let a=0;a<3;a++)if(Math.abs(n[a])>.7)q[a]=f.p[a];moveFitTo(f,q,n);const tw=f.tw!=null?ship.fits.find(g=>g.id===f.tw):null;if(tw&&Math.abs(f.p[2])<=C.FITS[f.k].r){C.removeItem(ship,'fits',tw.id,false);delete f.tw;}},'fits');}renderPanel();return;}
+  if(d.alignselected&&st.sel?.list==='fits'){const f=selItem(),/* 2026-12-24 #212: onto the real face over the plane, as a newly tapped one; on a slope the old point lay beside the skin and the weapon slid off the middle */at=f?fitSeatOnPlane({p:f.p.slice(),n:(fitSupportFace(f)?.n||f.n||C.AXES[f.a]).slice()},d.alignselected,f.k):null;if(f&&!at)toast(FIT_ALIGN_REFUSED);if(at){mutate('中心線・中心面へ整列',()=>{moveFitTo(f,at.p,at.n);/* of a linked set only one stays at one place, and one over the centreline has no twin */const kept=[f],same=(a,b,z)=>Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1],z?0:a.p[2]-b.p[2])<1e-3;for(const {fit:g} of fitLinks(f)){if(!kept.some(q=>same(q,g)||fitOverCentre(f.k,g.p,at.n,g)&&same(q,g,true))){kept.push(g);continue;}C.removeItem(ship,'fits',g.id,false);for(const q of ship.fits){if(q.tw===g.id)delete q.tw;if(q.vt===g.id)delete q.vt;}}},'fits');}renderPanel();return;}
   if(d.alignselected){const p=selItem();if(p&&st.sel.list==='parts')mutate('中心線・中心面へ整列',()=>C.alignPart(ship,p,d.alignselected,st.mirror),'all');renderPanel();return;}
  };
  $('#panel').addEventListener('click',click);$('#specSide').addEventListener('click',click);

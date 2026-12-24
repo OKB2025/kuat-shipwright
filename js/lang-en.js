@@ -12330,3 +12330,8 @@ Object.assign(root.KS_EN.terms,{
 "区画の仕切りの装甲と集中防御の板は、全体の区画割に従う船体と構造物の中だけに入ります。空き区画など自分の区画を持つ構造物の中や、艦の外には入りません。":"The armor of the partitions and the plates of the vital-area box stand only inside the hull and the structures that follow the ship's zones. They do not run into a structure with a zone of its own (an empty zone too) or out of the ship.",
 });})(typeof window==="undefined"?globalThis:window);
 // </armor-structures-2026-12-24>
+// <weapon-centre-2026-12-24>
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "選んだ中心線・中心面の上に取付面がありません。別の位置か、「配置位置を揃える」の自由配置で置いてください": "There is no mounting surface on the selected centerline or center plane. Choose another position, or place it freely under Align Positions.",
+});})(typeof window==="undefined"?globalThis:window);
+// </weapon-centre-2026-12-24>
