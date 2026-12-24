@@ -8826,7 +8826,7 @@ function trialReset(){
  trial.targets=[];trial.battle=null;trial.wing=null;trial.deck=null;if(trial.rts)voyPilotInit();else if(trial.mode==='battle'&&trial.battlePlan){spaceBattleInit(trial.battlePlan);if(trial.battlePlan.targets)trialTargetsBattle();}else if(trial.returnTo==='title')patrolReset();else{trial.mode='trial';trial.battlePlan=null;trialTargetsBattle();}
  escortsInit();
  trial.swSelect='all';trial.swSolo=null;trial.systemsUnit=null;trial.surfaceTurretPoses=new Map();trial.swfx=[];trial.swPend=[];
- if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((L*1.35+260*trialCamPad(L))*Math.max(1,.95/asp));view.cam.th=Math.PI;if(trial.camMode==='cockpit'){trial.chaseR=r;view.cam.ph=Math.PI/2;}else{view.cam.ph=TRIAL_CAM_PH;view.cam.r=r;}}
+ if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((Math.max(L*1.35,(trial.walk?.w.h||0)*5)/* 2026-12-24 a walker's legs are in the picture too */+260*trialCamPad(L))*Math.max(1,.95/asp));view.cam.th=Math.PI;if(trial.camMode==='cockpit'){trial.chaseR=r;view.cam.ph=Math.PI/2;}else{view.cam.ph=TRIAL_CAM_PH;view.cam.r=r;}}
  trialFoilReset();trialCraftSystemsReset();
 }
 // ---- the trial of a vehicle, on the ground ----
@@ -10851,7 +10851,7 @@ function trialFlyAdopt(a,u,kept=null){
   energy:{E:Math.min(bank,Number.isFinite(u.energy)?u.energy:bank),cap:bank},engF:0,thrustWant:0,mainThrustShare:0,steeringWant:0,turnUse:0,power:null,propulsion:null,systemsUnit:null,swSelect:'all',swSolo:null,surfaceTurretPoses:new Map(),fire2:false,fireKey2:false});if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.throttle=C.clamp(tv.len(trial.V)/Math.max(1,a.p.maxSpeed),0,1);
  u.manual=true;delete u.pass;delete u.trialParked;u.order={...u.order,power:trial.powerMode,volley:trial.volley==='salvo'?'salvo':'stream'};B.me=u;B.modIndex=new Map((a.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null));
- if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((L*1.35+260*trialCamPad(L))*Math.max(1,.95/asp));if(trial.camMode==='cockpit')trial.chaseR=r;else view.cam.r=r;}
+ if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((Math.max(L*1.35,(trial.walk?.w.h||0)*5)/* 2026-12-24 a walker's legs are in the picture too */+260*trialCamPad(L))*Math.max(1,.95/asp));if(trial.camMode==='cockpit')trial.chaseR=r;else view.cam.r=r;}
  for(const t of trial.turrets){const i=B.modIndex.get(t.id);t.dead=i!=null&&u.mods[i]<=0;}for(const l of trial.launchers){const i=B.modIndex.get(l.id);l.dead=i!=null&&u.mods[i]<=0;}
  trialDust();trialFoilReset();trialCraftSystemsReset();spaceSync();spaceOrders(B.b);spaceRefresh();trialHudRemount();
 }
