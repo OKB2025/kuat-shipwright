@@ -3365,6 +3365,8 @@ function fitSeatOnPlane(hit, mode, k = curFit()) {
 }
 const FIT_ALIGN_AXES = {axis: [1, 2], horizontal: [1], vertical: [2], longitudinal: [0]};
 const FIT_ALIGN_REFUSED = '選んだ中心線・中心面の上に取付面がありません。別の位置か、「配置位置を揃える」の自由配置で置いてください';
+// While the Worker still works out a structure, the look-up above may find nothing although there is a face.
+function fitAlignRefused() { return editorMountShip() === ship ? FIT_ALIGN_REFUSED : '構造物の形を計算中のため、選んだ中心線・中心面の上の取付面がまだ決まりません。計算が終わってから置いてください'; }
 function tapWant(t) { if (t === 'userpart' || t === 'importmesh') return {parts: true, fits: false}; return {parts: t === 'select' || t === 'multi' || t === 'unpart' || t === 'inspect' || t === 'edit' || t === 'unany' || (t === 'notch' && st.notchStructures), fits: t !== 'part' && t !== 'notch' && t !== 'unpart'}; }
 function tapHit(t, hit, add) {
   if(t==='edit'&&hit?.part?.trenchChargeRow&&designUI.space==='interior'){designUIInspectTap(hit,!!add);return;}
@@ -3399,7 +3401,7 @@ function tapHit(t, hit, add) {
       if(designPlacementActive()||typeof designExternalPlacementTool==='function'&&designExternalPlacementTool()){designUIStartTap(hit);break;}
       if (!hit || hit.kind === 'section') { toast('船体の外面をタップしてください'); break; }
       if (hit.fit) { toast('その場所には装備があります'); break; }
-      hit = alignFitPoint(hit)/* #212 */; if (!hit) { toast(FIT_ALIGN_REFUSED); break; }
+      hit = alignFitPoint(hit)/* #212 */; if (!hit) { toast(fitAlignRefused()); break; }
       const k = curFit();
       const issue=weaponMountIssue(k,weaponPlacementNormal(k,hit.n));if(issue){toast(issue);break;}let err = null, made = null;
       const placed=mutate(C.FITS[k].short + 'を設置', () => { const opts = {localMount:weaponLocalMount(hit),tilt:weaponTiltMode(k)?C.fitTilt(hit.n):null,...(C.FITS[k].cat==='w'?{mountMode:st.weaponMount}:{}),...(C.fitCanRotate(k)?{assetYaw:st.gunYaw||0}:{}),...(C.isBallTurret?.(k)?{assetPitch:st.gunPitch||0}:{}),...(C.isConcussionLauncher?.(k)?{launchPitch:st.launchPitch||0}:{}),...(C.CRAFT_SLIM?.[k]?{oneRound:true}:{}),...(C.craftFixedGun?.(k)&&st.fitSink>0?{sink:st.fitSink}:{}),...shipLauncherPlacementOptions(k)}, r = placeEditorFit(k, hit.p, weaponPlacementNormal(k,hit.n), fitPlacementPed(k), st.mirror, opts); err = r.err; made = r.fit; if (made) { placeVerticalFits(made, k, fitPlacementPed(k), opts); applyPedDefaults(made); applyCraftLaserOptions(made); applyFitTemplate(made); } }, 'fits', {silent: true});
@@ -5810,7 +5812,7 @@ function designUIRequest(hit){
  if(!hit?.p||!hit.n||hit.fit){designUIRejectTap('取付先の構造物と取付位置をタップしてください');return;}
  const source=ship,gen=eng.gen,operationId='placement-'+(++designUI.sequence),designId=ship.saveId;
  const list=designUI.replaceList||(['fit','adjust'].includes(tool())?'fits':'parts'),existing=designUI.replaceId!=null?ship[list].find(p=>p.id===designUI.replaceId):null;
- if(list==='fits'){hit=alignFitPoint(hit,existing?.k,existing);if(!hit){designUIRejectTap(FIT_ALIGN_REFUSED);return;}}/* 2026-12-24 #212: the draft and its request below take the aligned place */
+ if(list==='fits'){hit=alignFitPoint(hit,existing?.k,existing);if(!hit){designUIRejectTap(fitAlignRefused());return;}}/* 2026-12-24 #212: the draft and its request below take the aligned place */
  const imported=tool()==='importmesh'?importResult()?.part:null;
  const pv=existing?(q=>{if(list==='fits'&&C.FITS[q.k]?.cat==='w')seatFit(q,hit.p,weaponPlacementNormal(q.k,hit.n,fitMountMode(q)));/* 2026-12-24 #212: it leans with the new face, as when it is moved, and no longer with the old one */return q;})(publicCopy(existing)):list==='fits'?designUIFitDraft(hit):imported?{...publicCopy(imported),id:-1,c:C.add(hit.p,C.mul(hit.n,(Math.abs(hit.n[0])*imported.s[0]+Math.abs(hit.n[1])*imported.s[2]+Math.abs(hit.n[2])*imported.s[1])*.3)),label:st.importRaw?.name?.replace(/\.[^.]+$/,'').slice(0,60)}:partPreview(hit);if(!pv){designUIRejectTap('この面には配置できません');return;}
  if(pv._pendingEngineOwnerReason){designUIRejectTap(pv._pendingEngineOwnerReason);return;}
@@ -12260,7 +12262,7 @@ function bindLayout(){
   if(d.crewProfileAll){/* every part, fit and hatch at once, and the zones' rooms (the ship's own profile) */const key=d.crewProfileAll;if(!C.CREW_PROFILES[key])return;mutate('全部品の要員の種類を変える',()=>{for(const x of [ship,...ship.parts,...ship.fits,...ship.hatches]){if(key==='manual')delete x.crewProfile;else x.crewProfile=key;}},'none');renderPanel();return;}
   if('lockHull'in d){mutate('基本船体を確定',()=>ship.hullLocked=true,'none');renderPanel();return;}
   if(d.placementalign){st.alignment=d.placementalign;renderPanel();return;}
-  if(d.alignselected&&st.sel?.list==='fits'){const f=selItem(),/* 2026-12-24 #212: onto the real face over the plane, as a newly tapped one; on a slope the old point lay beside the skin and the weapon slid off the middle */at=f?fitSeatOnPlane({p:f.p.slice(),n:(fitSupportFace(f)?.n||f.n||C.AXES[f.a]).slice()},d.alignselected,f.k):null;if(f&&!at)toast(FIT_ALIGN_REFUSED);if(at){mutate('中心線・中心面へ整列',()=>{moveFitTo(f,at.p,at.n);/* of a linked set only one stays at one place, and one over the centreline has no twin */const kept=[f],same=(a,b,z)=>Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1],z?0:a.p[2]-b.p[2])<1e-3;for(const {fit:g} of fitLinks(f)){if(!kept.some(q=>same(q,g)||fitOverCentre(f.k,g.p,at.n,g)&&same(q,g,true))){kept.push(g);continue;}C.removeItem(ship,'fits',g.id,false);for(const q of ship.fits){if(q.tw===g.id)delete q.tw;if(q.vt===g.id)delete q.vt;}}},'fits');}renderPanel();return;}
+  if(d.alignselected&&st.sel?.list==='fits'){const f=selItem(),/* 2026-12-24 #212: onto the real face over the plane, as a newly tapped one; on a slope the old point lay beside the skin and the weapon slid off the middle */at=f?fitSeatOnPlane({p:f.p.slice(),n:(fitSupportFace(f)?.n||f.n||C.AXES[f.a]).slice()},d.alignselected,f.k):null;if(f&&!at)toast(fitAlignRefused());if(at){mutate('中心線・中心面へ整列',()=>{moveFitTo(f,at.p,at.n);/* of a linked set only one stays at one place, and one over the centreline has no twin */const kept=[f],same=(a,b,z)=>Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1],z?0:a.p[2]-b.p[2])<1e-3,linked=fitLinks(f).map(l=>l.fit),/* with 「この武装だけ編集」 the twin has not moved; as before it goes too once this one stands over the centreline */left=linked.length||!fitOverCentre(f.k,f.p,at.n,f)?null:ship.fits.find(g=>g.id===f.tw);for(const g of left?[left]:linked){if(g!==left&&!kept.some(q=>same(q,g)||fitOverCentre(f.k,g.p,at.n,g)&&same(q,g,true))){kept.push(g);continue;}C.removeItem(ship,'fits',g.id,false);for(const q of ship.fits){if(q.tw===g.id)delete q.tw;if(q.vt===g.id)delete q.vt;}}},'fits');}renderPanel();return;}
   if(d.alignselected){const p=selItem();if(p&&st.sel.list==='parts')mutate('中心線・中心面へ整列',()=>C.alignPart(ship,p,d.alignselected,st.mirror),'all');renderPanel();return;}
  };
  $('#panel').addEventListener('click',click);$('#specSide').addEventListener('click',click);
