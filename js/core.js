@@ -1462,7 +1462,8 @@ function buildBVH(T) {
   const B = new Float32Array(bb.length * 6); bb.forEach((b, i) => B.set(b, i * 6));
   return {B, L: Int32Array.from(L), R: Int32Array.from(R), S: Int32Array.from(S), C: Int32Array.from(C), idx, T};
 }
-function rayBVH(bvh, o, d, maxT) {
+// own, skip: the body each triangle belongs to, and the one whose triangles are not met (null: all are)
+function rayBVH(bvh, o, d, maxT, own, skip) {
   if(!bvh.T.length)return null;
   const T = bvh.T, B = bvh.B, ix = 1 / (d[0] || 1e-30), iy = 1 / (d[1] || 1e-30), iz = 1 / (d[2] || 1e-30);
   let best = maxT == null ? Infinity : maxT, hit = -1;
@@ -1485,7 +1486,7 @@ function rayBVH(bvh, o, d, maxT) {
         const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
         const v = (d[0] * qx + d[1] * qy + d[2] * qz) * inv; if (v < 0 || u + v > 1) continue;
         const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
-        if (t > 1e-6 && t < best) { best = t; hit = i; }
+        if (t > 1e-6 && t < best && !(own && own[i / 9] === skip)) { best = t; hit = i; }
       }
     } else { st.push(bvh.L[nd], bvh.R[nd]); }
   }
@@ -5618,9 +5619,14 @@ function surfacePlatedSkin(patches){
 }
 // How far the way from o along d leads across the open before it enters the ship (m): to the first face open to view that it goes in by; 0 when the first it meets is one it comes out of,
 // or none: then it is in the ship. own: the host it has just come through.
-function surfaceOpenWay(patches,o,d,own){let best=Infinity,into=false;for(const q of patches){if(!q.exposed||!q.triangles?.length||q.host===own)continue;const h=rayTris(q.triangles,o,d,best);if(h&&h.t<best){best=h.t;into=dot(h.n,d)<0;}}return into?best:0;}
+const surfaceHostTrees=new WeakMap();
+function surfaceOpenWay(p,o,d,own){
+ const patches=p.surface.patches;let H=surfaceHostTrees.get(patches);
+ if(!H){/* the ship's tree of its open faces, and the body of each triangle in it */const bvh=p.surface.shell?buildBVH(surfaceShell({patches})):surfaceShellBVH(p),ids=new Map(),of=new Int32Array((bvh?.T.length||0)/9);let at=0;
+  for(const q of patches)if(q.exposed&&q.triangles){if(!ids.has(q.host))ids.set(q.host,ids.size);const n=q.triangles.length/9;of.fill(ids.get(q.host),at,at+n);at+=n;}H={bvh,ids,of};surfaceHostTrees.set(patches,H);}
+ const h=H.bvh&&rayBVH(H.bvh,o,d,null,H.of,H.ids.get(own)??-1);return h&&dot(h.n,d)<0?h.t:0;}
 // Where a shot that met an armor shell (host) at `point` comes out of it, at the latest where its far side or a body against it is, and how much open way it has from there to the ship.
-function surfaceShellOut(p,S,host,point,d,path){const h=rayBVH(S.bvh,surfaceAdd(point,d,1e-3),d),way=Math.min(path,h?h.t+1e-3:Infinity),from=surfaceAdd(point,d,way);return {from,way,open:surfaceOpenWay(p.surface.patches,from,d,host)};}
+function surfaceShellOut(p,S,host,point,d,path){const h=rayBVH(S.bvh,surfaceAdd(point,d,1e-3),d),way=Math.min(path,h?h.t+1e-3:Infinity),from=surfaceAdd(point,d,way);return {from,way,open:surfaceOpenWay(p,from,d,host)};}
 // What a shot that struck `patch` at `point` still has before it: null inside the plating of the ship (a plated face, or a face without armor on a body that has some elsewhere, is part
 // of it) and on a ship without any; else {from: where it goes on, dir: its way on (square through the struck face when it is not known), own: the shell it has come through, open: metres
 // of open way from there to the ship}.
