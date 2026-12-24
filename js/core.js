@@ -2522,7 +2522,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
   const accuracy = bridges ? clamp(0.45 + 0.35 * Math.min(1, sensor) + 0.1 * Math.min(2, bridges) / 2, 0.3, 0.92) : 0.3;
   const volume = g.volume + structOut;
   const habit = crew > 0 ? Math.max(0, g.volume - Vint) * 0.5 / (crew * K.crewM3) : 9;
-  const runningGear={wheel:0,actuator:0};for(const p of ship.parts)if(isRoundPart(p)&&!p.surfaceUnplaced&&!invalid.has(p.id)&&!detached.has(p.id))runningGear[p.k]++;
+  const runningGear={wheel:0,actuator:0};for(const p of ship.parts)if(isRoundPart(p)&&!p.surfaceUnplaced&&!placementDisconnects(p)&&!invalid.has(p.id)&&!detached.has(p.id))runningGear[p.k]++;
   const [xmin,ymin,zmin,xmax,ymax,zmax]=physicalBounds;
   const S = {
     volume, area, VS: area > 0 ? volume / area : 0, hullVolume: ship.hull.assembly?volume:g.volume, hullArea: ship.hull.assembly?area:g.area,
@@ -2859,8 +2859,8 @@ function builtInAttitudeW(massT){return Number.isFinite(massT)&&massT>0?massT*TH
 // 2026-12-23 #194 (user「ATATのエネルギーセルはこのサイズなので」): a design that stands on legs or wheels alone, with no nozzle placed, turns on them: the built-in attitude
 // control of its mass (#103) draws nothing there. Thrusters placed on it draw and count as anywhere.
 // 2026-12-24 (physics review): a vehicle on the ground alone — a small joint on a station took away the power it turns its whole mass with, and in space (IN_SPACE below) no wheel
-// turns anything — and only gear in use: out(id) names the parts that are not (loose or overlapping), as S.runningGear leaves them out.
-function turnsOnGear(ship,out=null){if(!worksInAir(ship))return false;let gear=false;for(const p of ship.parts||[]){if(p.surfaceUnplaced)continue;if(p.k==='engine')return false;if(isRoundPart(p)&&!out?.(p.id))gear=true;}return gear;}
+// turns anything — and only gear in use: a wheel that has come off its body (placementDisconnects) holds nothing up, and out(id) names the parts that overlap others; S.runningGear leaves out the same.
+function turnsOnGear(ship,out=null){if(!worksInAir(ship))return false;let gear=false;for(const p of ship.parts||[]){if(p.surfaceUnplaced)continue;if(p.k==='engine')return false;if(isRoundPart(p)&&!placementDisconnects(p)&&!out?.(p.id))gear=true;}return gear;}
 // 2026-12-23 #201 (user「大気圏内は生命維持に必要な電力や排熱もそこまで電力が必要にはならないはず」): a vehicle works inside an atmosphere. Air, pressure and temperature come from outside, so the power
 // for living space and electronics that a ship is charged by its volume (K.hotelW) and for each crew seat is not counted for it, nor the heat of that power; and a vehicle that stands on its legs or wheels
 // needs no repulsorlift power. Taken into space (a fleet, an air wing) it needs all of it, as any other design: spaceStats.
