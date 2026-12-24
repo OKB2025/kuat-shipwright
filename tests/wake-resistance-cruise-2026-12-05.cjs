@@ -56,7 +56,7 @@ test('the design figures carry the cruise: the farthest-going speed, the thrust 
   /* 2026-12-09 #97 (traffic control): "no speed goes farther than the cruise shown" held while the figure was the fuel-best speed. The
      figure shown is now held to the lane's controlled speed (140 km/s) when the fuel-best speed is over it, with every figure at that
      speed; the fuel-best speed is kept as freeSpeedMps, and it is that speed no other goes farther than. */
-  const T=C.TRAFFIC_CONTROL,free=w.freeSpeedMps,far=C.cruiseRange(b,S.fuel.capacityJ,free,0);assert.equal(w.controlled,free>T.laneSpeedMps);assert.equal(w.speedMps,Math.min(free,T.laneSpeedMps));assert.ok(w.controlled,'this ship\'s fuel-best speed is over the control: '+free);
+  const T=C.TRAFFIC_CONTROL,free=w.freeSpeedMps,far=C.cruiseRange(b,S.fuel.capacityJ,free,0);/* 2026-12-22 (expectation changed; user「MGLT値は通常航行の最速」): the design's MGLT at c/1e6 each caps it as well, and is the lower of the two for this ship */const top=design().profile.maxSpeed/C.MGLT.ms*C.MGLT.nominalMs;assert.ok(top<T.laneSpeedMps&&free>top,'this ship\'s fuel-best speed is over its MGLT: '+free+' vs '+top);near(w.speedMps,top,1e-6);near(w.mgltTop,top/C.MGLT.nominalMs,1e-6);assert.equal(w.controlled,false,'not the traffic control');
   for(const k of [.8,1.25])assert.ok(C.cruiseRange(b,S.fuel.capacityJ,free*k,0)<far,'no speed goes farther');assert.ok(w.rangeM<far,'at the controlled speed it gets less far than at its fuel-best speed');}
  assert.equal(S.wakeCruiseError,undefined);assert.equal(w.hours,undefined);assert.equal(w.needFuelJ,undefined);assert.equal(w.enduranceDays,undefined);
  assert.deepEqual(Object.keys(S.fuelPresets).sort(),Object.keys(C.HEAT_PRESETS).sort(),'the cruise is no new preset');
@@ -75,7 +75,7 @@ test('the cruise follows the tank: more fuel, a faster cruise and a longer way; 
  const {S,profile:p}=design(),a=C.designCruise(p,S.fuel),b=C.designCruise(p,{...S.fuel,capacityJ:S.fuel.capacityJ*100}),u=C.designCruise(p,{capacityKnown:false});
  near(a.speedMps,S.wakeCruise.speedMps,1e-6,'the fleet profile gives the design screen\'s figure');near(a.freeSpeedMps,S.wakeCruise.freeSpeedMps,1e-6);
  /* 2026-12-09 #97: the speeds compared are the fuel-best ones (freeSpeedMps); the speed shown is 140 km/s for all three of these */
- assert.ok(b.freeSpeedMps>a.freeSpeedMps&&b.rangeM>a.rangeM*10,`${b.freeSpeedMps} vs ${a.freeSpeedMps}`);for(const x of [a,b,u])assert.equal(x.speedMps,Math.min(x.freeSpeedMps,C.TRAFFIC_CONTROL.laneSpeedMps));
+ assert.ok(b.freeSpeedMps>a.freeSpeedMps&&b.rangeM>a.rangeM*10,`${b.freeSpeedMps} vs ${a.freeSpeedMps}`);for(const x of [a,b,u])near(x.speedMps,Math.min(x.freeSpeedMps,C.TRAFFIC_CONTROL.laneSpeedMps,p.maxSpeed/C.MGLT.ms*C.MGLT.nominalMs/* 2026-12-22 (user「MGLT値は通常航行の最速」) */),1e-6);
  assert.equal(u.capacityKnown,false);assert.equal(u.holdSeconds,null);assert.equal(u.rangeM,null);assert.ok(u.freeSpeedMps>b.freeSpeedMps,'with no tank to pay the two burns from, the steady optimum');assert.equal(C.designCruise(null,S.fuel),null);
 });
 
@@ -109,6 +109,6 @@ test('the ends: no stop is reached by coasting, the wake has a limit, a broken n
 test('the cruise rows and warnings read in English with their figures',()=>{
  const vm=require('node:vm'),storage=new Map(),c=vm.createContext({navigator:{language:'en-US'},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},CustomEvent:function(type,init){this.type=type;this.detail=init?.detail;},dispatchEvent(){},console});c.window=c;c.globalThis=c;
  for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c,{filename:f});const i=c.KSI18n;assert.ok(i&&typeof i.t==='function','the translator');
- for(const s of ['巡航速度（シールド収納・最も遠くへ行ける速度）','1,088 km/s（光速の 0.36%）','42.5 km/s','巡航の維持推力','6.8×10⁹ N（主機の全力の 0.0056%）','6.8×10⁹ N（主機の全力の <0.0001%）','巡航速度までの加速と停止（全力）','今の貯蔵での巡航','巡航速度（最も遠くへ行ける速度）','巡航','ハイパーマターが全力運転 1 時間に足りません：今の貯蔵で 4.9 分。貯蔵庫を増やすか、圧縮を上げてください。']){const e=i.t(s);assert.ok(!/[぀-ヿ一-鿿]/.test(e),`${s} → ${e}`);}
+ for(const s of ['巡航速度（停止力なし・最も遠くへ行ける速度）','1,088 km/s（光速の 0.36%）','42.5 km/s','巡航の維持推力','6.8×10⁹ N（主機の全力の 0.0056%）','6.8×10⁹ N（主機の全力の <0.0001%）','巡航速度までの加速と停止（全力）','今の貯蔵での巡航','巡航速度（最も遠くへ行ける速度）','巡航','ハイパーマターが全力運転 1 時間に足りません：今の貯蔵で 4.9 分。貯蔵庫を増やすか、圧縮を上げてください。']){const e=i.t(s);assert.ok(!/[぀-ヿ一-鿿]/.test(e),`${s} → ${e}`);}
  assert.match(i.t('ハイパーマターが全力運転 1 時間に足りません：今の貯蔵で 4.9 分。貯蔵庫を増やすか、圧縮を上げてください。'),/4\.9/);
 });

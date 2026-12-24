@@ -11,8 +11,10 @@
 //  - On the strategic map a stowed ship and a stowed formation speed up, brake and stop at the mark without running past it, and the
 //    engines idle once they are there.
 // The ship is the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs).
+// 2026-12-22 #184 (setup changed; user「最高速度はシールド展開有り無しに関わらず、ターボレーザーの射撃の反動抑制のために停止力がかかるという設定にして」, answer「巡航中は切る」): a ship moves as these tests say while the holding force is off
+// (u.cruising), which used to go with the shield being stowed; "stowed" in the names and messages below is a cruising ship, its shield stowed.
 const path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test');
-const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),rt=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),{C,R}=rt;
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),rt=require('./helpers/cruise-runtime.cjs').cruiseRuntime(root,{fast:true/* a ship whose MGLT is above the lane's speed */})/* 2026-12-22 #184: the fleet battle's stepper with nobody to fight, so that a ship cruises there */,{C,R}=rt;
 const D=require('./helpers/user-dreadnought.cjs');let made=null;const design=()=>made||(made=D.design(C));
 const c=C.HYPERMATTER.c,near=(a,b,rel,msg)=>assert.ok(Math.abs(a-b)<=rel*Math.max(Math.abs(a),Math.abs(b)),`${msg||''} ${a} vs ${b}`);
 
@@ -56,7 +58,7 @@ test('the design: the cruise rows\' figures, the hours of full power, the one-ho
  assert.ok(!S.warnings.some(x=>x.code==='cruise-fuel'||x.code==='cruise-thrust'));
 });
 
-const unit=stowed=>{const u=C.fleetUnit('a','nebulonb',design().profile,0);u.stowed=!!stowed;u.maneuver=0;u.turnUse=0;u.hyperE=1e40;u.velocity=[0,0,0];return u;};
+const unit=stowed=>{const u=C.fleetUnit('a','nebulonb',design().profile,0);u.stowed=!!stowed;u.cruising=!!stowed;u.maneuver=0;u.turnUse=0;u.hyperE=1e40;u.velocity=[0,0,0];return u;};
 // As the battle steps a ship: the power, then the heat (without the heat step the governor reads a ship that never cools and holds the engines at a tenth).
 function run(u,man,steps=12,dt=.25){const s=C.fleetSystems(u);for(let i=0;i<steps;i++){u.maneuver=man;C.fleetPowerStep(u,s,null,0,dt);C.heatTick(null,u,dt);}return u;}
 
@@ -76,7 +78,10 @@ test('deployed, the battle\'s scale as before',()=>{
 
 test('the arrival speed: deployed and stowed, a plan that leaves two steps of room',()=>{
  const d=unit(false),s=unit(true),a=C.cruiseBasis(design().profile).accelMps2,dt=.25;
- {const a=.5*C.STOWED_STOP_SHARE*3,h=a*dt*1.5;near(C.arrivalSpeed(d,3,1000,.5,dt),Math.sqrt(a*1000+h*h)-h,1e-12);}/* 2026-12-22 #169 (expectation changed; user「抵抗はシールド出力で決まるのでは？」「1 MGLT = 20 m/s」): the deployed resistance is a fifteenth of what it was and less, and no longer takes the way off, so a deployed ship plans its stop as a stowed one does (half the thrust, half a step more room): 27.106 m/s, was 38.718 by the share of the old, strong resistance; with that plan ships ran kilometres past their mark and circled it (tests/armor-battle-review-2026-12-22.cjs) */
+ {/* 2026-12-22 #184 (expectation changed; user「シールド展開時の艦の停止速度が遅過ぎる」, answer「5倍速く」): under the holding force the stop is planned with the force itself, which always acts, and half the thrust asked (.5 of 3 m/s²), and
+    eased so that a step never covers more than a third of the way left. Worked out here by stepping that stop: from the speed before the easing it takes 1,000 m. It was the stowed ship's plan (half the thrust, half a step more room): 27.1 m/s.
+    (2026-12-22 #169 (expectation changed; user「抵抗はシールド出力で決まるのでは？」「1 MGLT = 20 m/s」): the deployed resistance is a fifteenth of what it was and less, and no longer takes the way off, so a deployed ship plans its stop as a stowed one does (half the thrust, half a step more room): 27.106 m/s, was 38.718 by the share of the old, strong resistance; with that plan ships ran kilometres past their mark and circled it (tests/armor-battle-review-2026-12-22.cjs)) */
+  const k=C.motionResistanceRate(C.motionMassKg(d.p))*C.unitResistanceShare(d),a=.5*C.STOWED_STOP_SHARE*3,v=C.arrivalSpeed(d,3,1000,.5,dt),v0=1/(1/v-3*dt/1000);let x=0,w=v0;const h=1e-4;while(w>0){x+=w*h;w-=(k*w+a)*h;}near(x,1000,1e-3,'the stop the plan is made for');assert.ok(v*dt<=1000/3);near(C.arrivalSpeed(d,3,1000,.5,0),v0,1e-9);}
  assert.equal(C.arrivalSpeed(s,a,0,1,dt),0);
  for(const rem of [10,1e3,1e5,1e7,1e9]){const v=C.arrivalSpeed(s,a,rem,1,dt);assert.ok(v>0&&v*2*dt<rem,`at ${rem} m it covers less than the way left in two steps: ${v}`);assert.ok(v<=Math.sqrt(a*rem));if(rem>=1e7)near(v,Math.sqrt(a*C.STOWED_STOP_SHARE*rem)/* 2026-12-09 #97 D (expectation changed): a stowed ship plans its stop on 1/THRUST_SCALE of what it can use (2026-12-10 #102 (expectation changed): that share is C.STOWED_STOP_SHARE, .5, the same figure; it no longer follows THRUST_SCALE, now 6.1184) — the room it had before the thrust was doubled */,.02/* was .01; fifth review: the plan leaves half a step more room (h = 1.5 a dt), 1.4 % under the square root at 10,000 km */,'far off, the square-root plan');}
 });
@@ -215,8 +220,8 @@ test('third review: a reading taken before the ship changed is not used — stow
  const e=engines(),half=u=>{u.mods=design().profile.modules.map(()=>1);e.filter((_,i)=>i%2).forEach(i=>{u.mods[i]=0;});};
  const go=script=>{const u=unit(true);u.pos=[0,0,0];u.yaw=0;u.order={...u.order,type:'move',point:[5e9,0,0],fire:false,stow:'stow'};const B=C.fleetBattle([u],false);B.seed=3;const dv=[];let v0=0;
   for(let i=0;i<12;i++){script(u,i);C.fleetTick(B,.5);const v=C.len(u.velocity);dv.push(v-v0);v0=v;}return {u,dv};};
- const a=go((u,i)=>{if(i===4)u.order={...u.order,stow:'deploy'};if(i===6){half(u);u.order={...u.order,stow:'stow'};}});
- assert.ok(a.dv[3]>3000,`stowed and whole it makes way: ${a.dv[3]}`);assert.ok(a.u.stowed);assert.ok(Math.abs(a.dv[6])<100,`the step it stows again, damaged: ${a.dv[6]} m/s (6,743 before)`);assert.ok(a.dv[8]>3000,`then on what its engines give: ${a.dv[8]}`);
+ const a=go((u,i)=>{if(i===4)u.order={...u.order,stow:'deploy',holding:'on'};if(i===6){half(u);u.order={...u.order,stow:'stow',holding:'auto'};}});
+ assert.ok(a.dv[3]>3000,`stowed and whole it makes way: ${a.dv[3]}`);assert.ok(a.u.stowed);assert.ok(Math.abs(a.dv[6])<C.cruiseBasis(design().profile).accelMps2*C.FLEET_RULES.accelScale*.5*1.02/* 2026-12-22 #184 (expectation changed): one step on the thrust of the last solve, made under the holding force: 409 m/s² at 1/100 (「5倍速く」) for half a second, 204 m/s; the bound was 100 m/s at 1/500 */,`the step it stows again, damaged: ${a.dv[6]} m/s (6,743 before)`);assert.ok(a.dv[8]>3000,`then on what its engines give: ${a.dv[8]}`);
  const b=go((u,i)=>{if(i<6)u.order={...u.order,type:'hold'};if(i===5)half(u);if(i===6)u.order={...u.order,type:'move',point:[5e9,0,0]};});
  assert.ok(Math.abs(b.dv[6])<100,`damaged at rest, the first step under way: ${b.dv[6]} m/s (7,470 before)`);assert.ok(b.dv[7]>3000,`${b.dv[7]}`);
  const g=unit(true);g._accFull=10000;g._accSlope=11000;/* fifth review: stowedAccelNow gives back what the solve made; the reading is looked at itself */C.stowedAccelNow(g,0,14000);assert.equal(g._accFull,10000);g.mods=design().profile.modules.map(()=>1);C.stowedAccelNow(g,0,14000);assert.equal(g._accFull,10000,'the same ship');

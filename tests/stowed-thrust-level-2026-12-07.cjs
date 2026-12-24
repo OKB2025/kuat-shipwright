@@ -8,10 +8,12 @@
 // is the engines' output over their rating in both states. What this file guards is unchanged: speeding up, the level is not 0.
 // The steps here now run the heat as the battle does (C.heatTick): at the engines' real output a ship whose heat is never stepped
 // is held to a tenth by its governor.
+// 2026-12-22 #184 (setup changed; user「最高速度はシールド展開有り無しに関わらず、ターボレーザーの射撃の反動抑制のために停止力がかかるという設定にして」, answer「巡航中は切る」): a ship moves as these tests say while the holding force is off
+// (u.cruising), which used to go with the shield being stowed; "stowed" in the names and messages below is a cruising ship, its shield stowed.
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
 let made=null;const design=()=>{if(made)return made;/* 2026-12-08: the Dreadnought-class the user rebuilt (tests/helpers/user-dreadnought.cjs), in place of the old example (user「旧作例を使った試験はやめて」) */const ship=require('./helpers/user-dreadnought.cjs').ship(C),S=C.computeStats(ship);return made={S,profile:C.fleetProfile(S,'nebulonb',ship)};};
-const unit=stowed=>{const u=C.fleetUnit('a','nebulonb',design().profile,0);if(stowed)u.stowed=true;u.maneuver=0;u.turnUse=0;u.hyperE=1e40;return u;};
+const unit=stowed=>{const u=C.fleetUnit('a','nebulonb',design().profile,0);if(stowed)u.stowed=u.cruising=true;u.maneuver=0;u.turnUse=0;u.hyperE=1e40;return u;};
 // Full ahead (or the share asked) from rest for a few steps, as the fleet battle and the trial step the engines.
 function run(stowed,man,steps=8,dt=.25){const u=unit(stowed),s=C.fleetSystems(u);u.velocity=[0,0,0];for(let i=0;i<steps;i++){u.maneuver=man;C.fleetPowerStep(u,s,null,0,dt);C.heatTick(null,u,dt);}return u;}
 

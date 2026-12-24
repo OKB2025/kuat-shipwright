@@ -105,7 +105,7 @@ test('peaceful movement shares current power and uses disabled gravity after a b
   // 2026-12-06 normal-space motion stage 2: out of battle with no enemy detected a ship now stows its shield (the wake's
   // resistance, user spec 2026-12-05). This test checks the deployed curve k(M) v, so the ship is ordered deployed; the
   // expected value itself is unchanged. The stowed motion is checked in tests/shield-stow-motion-2026-12-06.cjs.
-  u.order = {...u.order, type: 'move', point: [10000, 0, 0], stow: 'deploy'};
+  u.order = {...u.order, type: 'move', point: [10000, 0, 0], stow: 'deploy', holding: 'on'/* 2026-12-22 #184: the curve is the holding force's now, on by this order with no enemy about */};
   const w = {time: 10, rand:()=>.5, units: new Map([[u.id, u]]), groups: new Map(),
     ctgs: new Map(), battles: new Map(), sides: [], sensors: false};
   R.peaceTick(w, 0, .25);
@@ -150,7 +150,8 @@ test('zero aircraft throttle follows the live nose without added speed while pai
   assert.ok(!s.drive.out,'zero throttle does not disable an electrically live craft');
   s.throttle = 1;const before = s.vel.slice();
   R.steer(s, [0, 0, 1000], 1000, .25);
-  const coast=analyticMotion(s.drive,before,[0,0,0],.25),fundedChange=fullGameAcceleration*coast.gain,
+  const paidFull=C.engineOperatingPoint(s.drive.p.propulsion.engines[0],1e18).usefulPropulsionW/((1-C.PROPULSION.wasteFraction)*C.engineConversionCoefficient(mass))/mass;near(s.propulsion.actualAccelMps2,paidFull);
+  const coast=analyticMotion(s.drive,before,[0,0,0],.25),fundedChange=paidFull*C.FLEET_RULES.accelScale*coast.gain/* 2026-12-22 #184 (expectation changed): the engine's own operating point at 1e18 W for this mass, 12,471 m/s² (fullAcceleration, by the flat coefficient, is 11,970; at 1/500 the 4 % between them did not show) */,
     coastSpeed=Math.hypot(...coast.v),actualSpeed=Math.hypot(...s.vel);
   assert.ok(actualSpeed>0&&actualSpeed<=coastSpeed+fundedChange+1e-10,'nose following cannot add speed beyond the funded thrust and passive drag');
   assert.ok(actualSpeed>=Math.max(0,coastSpeed-fundedChange)-1e-10,'directional control cannot discard an unfunded magnitude change');

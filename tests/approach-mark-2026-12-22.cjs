@@ -11,6 +11,12 @@ test('a deployed ship goes to a near mark abeam and astern of it',()=>{
 test('a stowed ship comes to rest at its mark and does not circle it',()=>{
  for(const pt of [[0,0,1500],[-3000,0,0],[0,0,10000]]){const q=order('dreadnaught',pt,'stow',0,600);assert.ok(q.v<1,`${pt}: still under way at ${q.v} m/s`);assert.ok(q.left<500/* SHIELD_STOW.arriveM: stowed it holds its bow for the last metres, as since 2026-12-08 */,`${pt}: ${q.left} m left`);}
 });
+// 2026-12-22 #185 (user「シールド収納、展開ボタンがあるので再展開ボタンは要らない」): run here on a bundled ship too, since the same expectation in shield-redesign.cjs stands behind a ship that is gone.
+test('there is no order to refill the shield: automatic, hold, stow and deploy are the orders',()=>{
+ const d=data.designs.dreadnaught,w=R.createWorld({mode:'test',sensors:false,convoyMode:false,designs:[{key:'g',p:plain(d.p),info:{...d.info}}],sides:[{faction:'empire',ai:false},{faction:'rebel',ai:false}],fleets:[[{design:'g'}],[]]}),u=[...w.units.values()][0],g=[...w.groups.values()].find(q=>q.units.includes(u.id));
+ assert.equal(R.orderGroup(w,g.id,{shield:'refill'}),false);assert.equal(R.orderGroup(w,g.id,{shield:'hold'}),true);assert.equal(u.order.shield,'hold');assert.equal(R.orderGroup(w,g.id,{shield:'auto'}),true);assert.equal(R.orderGroup(w,g.id,{stow:'stow'}),true);assert.equal(R.orderGroup(w,g.id,{stow:'deploy'}),true);
+ const x=C.fleetUnit('a','g',plain(d.p),0);x.shieldMax=100;x.shield=100;x.order={...x.order,shield:'refill'};assert.equal(C.shieldRefillWanted(x,100),false,'an order kept in an older record counts as automatic: a full field is not refilled');
+});
 test('a task group at peace comes to rest on the strategic map',()=>{
  const d=data.designs.dreadnaught,w=R.createWorld({mode:'test',sensors:false,convoyMode:false,designs:[{key:'g',p:plain(d.p),info:{...d.info}}],sides:[{faction:'empire',ai:false},{faction:'rebel',ai:false}],fleets:[[{design:'g'},{design:'g'},{design:'g'}],[]]});
  const us=[...w.units.values()],g=[...w.groups.values()].find(q=>q.units.includes(us[0].id));R.orderGroup(w,g.id,{type:'move',point:[us[0].pos[0]-20000,0,us[0].pos[2]+5000]});

@@ -159,14 +159,14 @@ test('fighter flight loses acceleration and turning when stopped or unpowered', 
   const squad = {id: key, craft: key, side: 0, h: [1, 0, 0], pos: [0, 0, 0], vel: [40, 2, 3]};
   try {
     const powered = R.squadPropulsion(squad, 1, 0);
-    near(powered.acc0, .3);
-    near(powered.acc, .3);
+    near(powered.acc0, 1.5);/* 2026-12-22 #184 (expectation changed; user「5倍速く」): was .3, at a battle acceleration of 1/500; it is 1/100 now */
+    near(powered.acc, 1.5);
     const quarter = R.squadPropulsion(squad, .25, 0);
     near(quarter.acc0, powered.acc0);
     /* 2026-11-16 engine curve B: was .25. The fixture engine's normal input is its rated input (L = 1 at full input), so the quarter-input run
        wastes 0.05*sqrt(.25) instead of the flat 0.05 and gives (1-w(.25))/(1-w(1)) more force; it is still below the full-throttle .3. */
     /* 2026-12-21 #170 (expectation changed; user「ヴェネターも原作艦なのでヴェネターのサイズで85%ほどになるように効率を見直して」): at its normal input an engine wastes C.engineWasteFraction(1) (1.46 %, was 5 %), so the thrust there is (1-w)/.95 of the 95 % coefficient's */
-    near(quarter.acc, .25 * (1 - C.engineWasteFraction(.25)) / (1 - C.PROPULSION.wasteFraction));
+    near(quarter.acc, 1.25/* 2026-12-22 #184: a quarter of five times the old thrust (was .25) */ * (1 - C.engineWasteFraction(.25)) / (1 - C.PROPULSION.wasteFraction));
     assert.ok(quarter.turn > 0 && quarter.turn < powered.turn);
     const stopped = R.squadPropulsion(squad, 0, 0);
     near(stopped.acc0, powered.acc0);

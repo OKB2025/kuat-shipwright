@@ -15,7 +15,8 @@ test('the hull structure gets its own paint control, named for it and for its pa
  assert.match(run('structPaintHTML')({id:7,k:'struct',form:'box'}),/構造物の塗色/);
 });
 test('the hull tab puts the control beside the hull\'s part editor, and the handlers paint the named part',()=>{
- assert.match(app,/if\(hullPart\)panel\.insertAdjacentHTML\('afterbegin',basePartEditor\(\)\+structPaintHTML\(hullPart\)\);/);
+ /* 2026-12-22 #186 pattern changed (user「外壁の装甲は該当する構造物メニューでの面…に設定する形にして」): the armour of the hull's faces stands between the part editor and the paint control */
+ assert.match(app,/if\(hullPart\)panel\.insertAdjacentHTML\('afterbegin',basePartEditor\(\)\+structureFaceArmorControls\(hullPart\)(?:\/\*[^*]*\*\/)?\+structPaintHTML\(hullPart\)\);/);
  assert.match(app,/if\('partpaint'in t\.dataset\)\{const id=t\.dataset\.partpaintId;if\(id!=null\)/);assert.match(app,/mutate\(C\.isHullStructure\?\.\(q\)\?'船体構造物の塗色':'構造物の色',\(\)=>paintPartById\(id,t\.value\),'parts'\)/);
  assert.match(app,/else if \('partpaintclear' in d\) \{ const id = d\.partpaintId; if \(id != null\)/);
 });

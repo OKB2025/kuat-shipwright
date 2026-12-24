@@ -2261,6 +2261,7 @@ function finishEngineAdoption(msg,applied){
   if(typeof designUIEditSession==='function'&&designUIEditSession()?.waitingApply)designUIEditApply();
   if(st.foilView==='stow')foilPreview(true);
   if(eng.fitOnGeometry){eng.fitOnGeometry=false;fitCamera(eng.keepCam);}
+  if(st.plateFace&&ship._geoProxy?.surfaces)plateFaceShow(st.plateFace.id,st.plateFace.face);/* 2026-12-23 its outline follows the structure to its new place and shape: as soon as the list of faces is in, which mostly comes with the second answer (onEngineSurfaceGeometry) */
   hideBusyOverlay();refreshOverlay();renderPanelInfo();updateAviationUI();refreshDerivedPanel();autosave();if(typeof pendingSave!=='undefined'&&pendingSave)completePendingSave();
   if(titleVisible()){titleStatus();titleShipView();}
   engineStatus();
@@ -2326,7 +2327,7 @@ function onEngineStructureGeometry(msg) {
 function onEngineSurfaceGeometry(msg) {
   if(!ship||msg.gen!==eng.gen)return;
   if(dragSnap||msg.gen!==eng.geoGen){meshStore.pendingSurfaceGeometry=msg;return;}
-  const completesGeometry=eng.adoptedGen<msg.gen,adopted=adoptEngineState(msg),finish=applied=>{if(!applied&&dragSnap&&msg.gen===eng.gen)meshStore.pendingSurfaceGeometry=msg;if(completesGeometry)finishEngineAdoption(msg,applied);else if(applied){refreshDerivedPanel();engineStatus();}};
+  const completesGeometry=eng.adoptedGen<msg.gen,adopted=adoptEngineState(msg),finish=applied=>{if(!applied&&dragSnap&&msg.gen===eng.gen)meshStore.pendingSurfaceGeometry=msg;if(completesGeometry)finishEngineAdoption(msg,applied);else if(applied){if(st.plateFace)plateFaceShow(st.plateFace.id,st.plateFace.face);refreshDerivedPanel();engineStatus();}};
   if(adopted&&typeof adopted.then==='function')return adopted.then(finish);return finish(adopted);
 }
 /* 2026-12-16 #135: the heat converters' floor follows the reactor's shortfall (and its spare rating) once the figures for the current design arrive.
@@ -2699,6 +2700,7 @@ function setShip(s, opts) {
   if(typeof designUIEditApply==='function')designUIEditApply({close:true});
   C.ensurePrimaryHull?.(s,{newDesign:opts?.newDesign===true});
   if(fleet.mode!=='design')fleetSetMode('design');
+  if(st.plateFace&&typeof plateFaceShow==='function')plateFaceShow(null);/* a picked face belongs to the design it was picked on */
   if(ship && !(opts&&opts.keepHistory)){undoStack.push(snap());if(undoStack.length>60)undoStack.shift();redoStack.length=0;}
   if (s.consolidatedParts) { const c = s.consolidatedParts; delete s.consolidatedParts; setTimeout(() => toast(consolidationNotice(c)), 500); }
   if (s.retiredCells) { const n = s.retiredCells; delete s.retiredCells; setTimeout(() => toast(`パワーセル ${n} 区画を熱エネルギー変換装置に置き換えました（v24 から砲の蓄電は各砲塔の充電装置が担います）`), 450); }
@@ -3086,7 +3088,7 @@ function capsuleLengthMax(len) { return Math.max(len, Math.min(C.DESIGN_LIMITS.p
 function cruiseSpeedText(v) { const kms = v / 1000, c = v / C.HYPERMATTER.c; return `${kms >= 100 ? num(Math.round(kms))/* not ja(): in English that abbreviates to "1.08 K" (browser check 2026-12-08) */ : +kms.toPrecision(3)} km/s` + (c >= .001 ? `（光速の ${+(c * 100).toPrecision(2)}%）` : ''); }
 function wakeCruiseRows(S) {
   const w = S?.wakeCruise; if (!w || !(w.speedMps > 0)) return []; // ships only: Core gives a craft no cruise figure
-  const share = w.throttle * 100, rows = [w.controlled ? ['巡航速度（シールド収納・管制）', `${cruiseSpeedText(w.speedMps)}（管制速度。管制が無ければ ${cruiseSpeedText(w.freeSpeedMps)} が最も遠くへ行ける速度）`]/* 2026-12-09 #97 the cruise is held to the lane's controlled speed; the rows below are at that speed */ : ['巡航速度（シールド収納・最も遠くへ行ける速度）', cruiseSpeedText(w.speedMps)],
+  const share = w.throttle * 100, rows = [w.controlled ? ['巡航速度（停止力なし・管制）', `${cruiseSpeedText(w.speedMps)}（管制速度。管制が無ければ ${cruiseSpeedText(w.freeSpeedMps)} が最も遠くへ行ける速度）`]/* 2026-12-09 #97 the cruise is held to the lane's controlled speed; the rows below are at that speed */ : w.mgltTop ? ['巡航速度（通常航行の最高速度）', `${cruiseSpeedText(w.speedMps)}（${Math.round(w.mgltTop)} MGLT）`]/* 2026-12-22 #184 (user「MGLT値は通常航行の最速」) */ : ['巡航速度（停止力なし・最も遠くへ行ける速度）', cruiseSpeedText(w.speedMps)],
     ['巡航の維持推力', `${sci(w.forceN)} N（主機の全力の ${share < 1e-4 ? '<0.0001' : +share.toPrecision(2)}%）`],
     ['巡航速度までの加速と停止（全力）', fuelHoursText(w.burnSeconds)]];
   if (w.capacityKnown && w.holdSeconds != null) rows.push(['今の貯蔵での巡航', `${fuelHoursText(w.holdSeconds)}・${sci(w.rangeM / 1000)} km`]);
@@ -3415,7 +3417,7 @@ function fitDetailHTML(f) {
   return html;
 }
 function hullDetailHTML(p) {
-  return `<div class="ins-row">外殻装甲 ${ship.armor.hull.toFixed(2)} m</div>`;
+  return `<div class="ins-row">外殻装甲 ${C.shipFaceArmor(ship).toFixed(2)} m</div>`;
 }
 // What the strip shows: the selection being edited, else the last thing tapped with the inspect tool.
 function selTarget() {
@@ -3776,7 +3778,8 @@ function seg(name, opts, cur) {
 // PEN.eps × (ρ·t)³ (a kilotonne destroys a tonne; the bore of a shot of e is (e/eps)^(2/3) m², so a plate of ρ·t t/m² holds it).
 const ARMOR_SLIDE_MAX = 200; /* #170 the slider's reach only; the number box takes any thickness (no cap) */
 function armorDens(kind) { return C.armorDensity(ship, kind); }
-function armorDensOut(kind, rho) { const t = kind === 'cit' ? ship.armor.cit : (ship.surfaces?.armorOnly === 1 ? ship.surfaces.legacyArmor ?? ship.armor.hull : ship.armor.hull), tt = C.armorStopTT(rho * t); return t > 0 ? `${rho.toFixed(1)} t/m³（${fTT(tt)} まで止める）` : `${rho.toFixed(1)} t/m³`; }
+function compositeOut(e) { return `重さ 1/${e.toFixed(e < 10 ? 1 : 0)}（実質 ${(C.armorDensity(ship, 'hull') / e).toFixed(1)} t/m³）`; }
+function armorDensOut(kind, rho) { const t = kind === 'cit' ? ship.armor.cit : C.shipFaceArmor(ship), tt = C.armorStopTT(rho * t); return t > 0 ? `${rho.toFixed(1)} t/m³（${fTT(tt)} まで止める）` : `${rho.toFixed(1)} t/m³`; }
 function slider(id, label, v, min, max, step, out, numberStep=step,numberMax=max) {
   return `<label class="sl"><span class="sl-l">${label}</span><input type="range" id="sl-${id}" data-sl="${id}" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${label}"><input class="sl-num" type="number" inputmode="decimal" data-sl="${id}" min="${min}" max="${numberMax}" step="${numberStep}" value="${v}" aria-label="${label} 数値"><output id="out-${id}">${out}</output></label>`;
 }
@@ -4018,11 +4021,14 @@ function baseRenderPanel() {
       break;
     case 'armor':
       h = `<div class="pgroup sliders">
-        ${craftDesign() ? slider('arh', '外殻装甲の厚さ', ship.armor.hull, 0, C.ARMOR_MAX.hull, .001, `${(ship.armor.hull * 1000).toFixed(0)} mm`) : slider('arh', '外殻装甲の厚さ', ship.armor.hull, 0, ARMOR_SLIDE_MAX, 0.05, `${ship.armor.hull.toFixed(2)} m`, 0.05, C.ARMOR_MAX.hull)}
+        ${craftDesign() ? slider('arh', '外殻装甲の厚さ', C.shipFaceArmor(ship), 0, C.ARMOR_MAX.hull, .001, `${(C.shipFaceArmor(ship) * 1000).toFixed(0)} mm`) : slider('arh', '外殻装甲の厚さ', C.shipFaceArmor(ship), 0, ARMOR_SLIDE_MAX, 0.05, `${C.shipFaceArmor(ship).toFixed(2)} m`, 0.05, C.ARMOR_MAX.hull)}
         ${slider('ard', '外殻装甲の密度（超高圧装甲）', armorDens('hull'), C.ARMOR_DENSITY.min, C.ARMOR_DENSITY.max, .1, armorDensOut('hull', armorDens('hull')))}
         ${slider('arc', '集中防御（重要区画の囲い）', ship.armor.cit, 0, ARMOR_SLIDE_MAX, 0.05, `${ship.armor.cit.toFixed(2)} m`, 0.05, C.ARMOR_MAX.cit)}
         ${slider('acd', '集中防御の密度（超高圧装甲）', armorDens('cit'), C.ARMOR_DENSITY.min, C.ARMOR_DENSITY.max, .1, armorDensOut('cit', armorDens('cit')))}
+        ${slider('are', '複合装甲の効率', +C.armorComposite(ship).toFixed(2), 1, C.COMPOSITE_ARMOR.max, .01, compositeOut(C.armorComposite(ship)), 'any')}
       </div>
+      <p class="note">外殻装甲の厚さと密度は、面ごとの値を決めていない面に使います。面ごとの装甲は、それぞれの構造物（船体も）の窓の「面ごとの装甲」で決めます。区画の仕切りの装甲は「区画割」の窓で決めます。</p>
+      <p class="note">複合装甲の効率は、同じ防護を何分の 1 の重さで作れるかです。止める力（密度×厚さ）は変わらず、装甲の重さだけが密度÷効率になります。効率を下げると旧世代の重い装甲になります。</p>
       <p class="note">外殻装甲の質量は表面積に比例します。削って凹凸を増やすほど同じ厚さでも重くなります。集中防御は機関系（ハイパードライブ）と反応炉系（反応炉・補助反応炉・ハイパーマター貯蔵庫）をまとめて囲う箱で、前面と左右の側面に装甲を張ります（上下と艦尾は船体に任せます）。重要区画が離れているほど箱が大きく重くなります。戦闘では砲火が箱の中の重要区画に届く前に受けます。反応炉そのものの装甲は反応炉の部品で設定します。</p>
       <p class="note">装甲の厚さに上限はありません（つまみは 200 m まで、数値欄ではそれ以上も入れられます）。厚い装甲はその体積だけ艦内の容積を減らします。密度は鋼 7.8 t/m³ からハイパーマター貯蔵庫の最大圧縮と同じ約 4,990 t/m³ までで、重いほど重い一発を止められ、その分だけ艦が重くなります。止められる一発は（密度×厚さ÷入射角の cos）の 3 乗に比例し、区画の仕切りの装甲も含めて通り道の層の合計で決まります。</p>
       <div class="pinfo" id="pinfo"></div>`;
@@ -5095,9 +5101,10 @@ function bind() {
       case 'eh': live('大きさ', 'parts', () => editSel(it => { if (it.form === 'reference' && C.equipmentSpec(it)) return; if(it.k==='thruster'){const up=C.structFrame(it).up,d=v-it.s[2];it.c=it.c.map((x,i)=>x-up[i]*d/2);it.s[2]=v;return;}/* 2026-12-10 a thruster's depth grows into the structure: its outer face stays where it is */ if(!C.resizeStructureHeightAtContact||!C.resizeStructureHeightAtContact(it,v))it.s[2]=v; }), fmtM(v)); break;
       case 'et': live('すぼまり', 'parts', () => editSel(it => { it.taper = v / 100; }), v + '%'); break;
       case 'pedsel': if (st.sel?.list !== 'fits' || !fitPedestalAllowed(selItem())) break; live('支持台の高さ', 'fits', () => { editSel(it => { it.ped = v; }); }, `${v.toFixed(1)} m`); { const it = selItem(), pi = $('#pedinfo'); if (it && pi) pi.textContent = `傾斜に合わせた自動の高さ ${it.base.toFixed(1)} m ＋ 追加 ${it.ped.toFixed(1)} m。高くすると射界が開けますが、標的にもなりやすくなります。`; } break;
-      case 'arh': live('外殻装甲', 'none', () => { ship.armor.hull = v; }, craftDesign() ? `${(v * 1000).toFixed(0)} mm` : `${v.toFixed(2)} m`); break;
-      case 'arc': live('集中防御', 'none', () => { ship.armor.cit = v; }, `${v.toFixed(2)} m`); break;
+      case 'arh': live('外殻装甲', 'none', () => { C.setShipFaceArmor(ship, v); }, craftDesign() ? `${(v * 1000).toFixed(0)} mm` : `${v.toFixed(2)} m`); break;
+      case 'arc': zoneArmorWait(); live('集中防御', 'none', () => { ship.armor.cit = v; }, `${v.toFixed(2)} m`); break;
       case 'ard': live('外殻装甲の密度', 'none', () => { ship.armor.hullDens = v; }, armorDensOut('hull', v)); break;
+      case 'are': live('複合装甲の効率', 'none', () => { if (v > 1) ship.armor.composite = Math.min(v, C.COMPOSITE_ARMOR.max); else delete ship.armor.composite; }, compositeOut(Math.max(1, v))); break;
       case 'acd': live('集中防御の密度', 'none', () => { ship.armor.citDens = v; }, armorDensOut('cit', v)); break;
       case 'psize': setPSize(st.part, v); if (out) out.textContent = sizeOut(st.part, v);
         if (C.CAPSULE_KINDS.has(st.part)) { const len = +(v * capsuleChoice().ratio).toFixed(4), o = $('#out-pcaplen'); for (const el of document.querySelectorAll('[data-sl="pcaplen"]')) { el.min = v; el.max = capsuleLengthMax(len); el.value = len; } if (o) o.textContent = fmtM(len); } // the chosen length keeps its ratio to the diameter
@@ -5529,6 +5536,7 @@ function designUIPlacementHTML(){
  return `<section class="design-placement" data-design-placement><canvas class="design-part-preview" id="designPartPreview" aria-label="部品の実形状プレビュー"></canvas><h4>${editing?'配置設定':'配置する部品'}</h4>${cap.kind==='weapon'?designWeaponPreviewHTML(p):''}${legacy?'<p class="note">従来の配置を保持しています。配置方式を適用するまで再成形しません。</p>':''}${exterior?`<p class="note" data-design-parent-cue data-parent-id="${esc(String(p.host??designUI.parentId??''))}">${esc('取付面は、3D表示でタップした構造物の面で決まります。')}</p>`:cap.space==='interior'?`<p class="note" data-design-interior-anchor>配置先：船内（主船体と取り付けた構造物を合わせた内部に収めます）</p>`:''}${cap.space==='interior'?`<label>面から内側への追加移動（m）<input type="number" data-design-interior-depth min="0" step="any" value="${designUI.interiorDepth||0}"></label>`:''}${cap.space==='interior'?`<label>面候補（奥行き）<select data-design-depth>${[0,1,2,3,4,5].map(i=>`<option value="${i}" ${designUI.depth===i?'selected':''}>${i===0?'手前の面':i+' 面奥'}</option>`).join('')}</select></label>`:''}${modes.length>1?`<div class="seg" role="group" aria-label="配置方式">${modes.map(m=>`<button type="button" data-design-mode="${m}" aria-pressed="${designUI.mode===m}">${esc(DESIGN_MODE_NAMES[m])}</button>`).join('')}</div>`:`<p class="note">${esc(DESIGN_MODE_NAMES[modes[0]])}${!cap.deformable?'（無変形）':''}</p>`}${structure&&designUI.mode==='vertical'?`<label>取付先に向ける接触側<select data-design-contact><option value="">選択面から判定</option>${['aft','fore','port','stbd'].map(k=>`<option value="${k}" ${designUI.contactSide===k?'selected':''}>${esc(STRUCTURE_ARMOR_FACES[k])}</option>`).join('')}</select></label>`:''}<p class="note">${exterior?'タップした構造物の面と取付条件を検証します。':'形状・干渉・機能条件を検証してから確定します。'}</p>${editing?'<div class="design-placement-actions"><button type="button" class="btn primary" data-design-action="arm">配置方式を適用・再接続</button></div>':''}</section>`;
 }
 function designUIPanel(){
+ if(typeof plateFaceSync==='function')plateFaceSync();/* 2026-12-22 #186 */
  const scroll=designUICaptureScroll();
  const dock=$('#dock');if(!dock)return;
  const active=!!ship&&fleet.mode==='design'&&!trial.on&&!voy.open;
@@ -5560,7 +5568,7 @@ function designUIPanel(){
     panel.insertAdjacentHTML('afterbegin',designUISymmetryHTML(true));
     {const laser=selItem();if(st.sel?.list==='fits'&&laser&&C.CRAFT_LASER_GEOMETRY?.[laser.k])panel.insertAdjacentHTML('afterbegin',craftLaserHTML(laser));}
     {const it=selItem();if(st.sel?.list==='fits'&&it&&C.FITS[it.k]?.store?.craftTube)panel.insertAdjacentHTML('afterbegin',craftMagazineHTML(it));if(st.sel?.list==='parts'&&it?.k==='bombBay')panel.insertAdjacentHTML('afterbegin',bombBayFormHTML(it));}
-    const item=selItem();if(st.sel?.list==='parts'&&C.isStructuralPart(item))panel.insertAdjacentHTML('beforeend','<div class="pgroup design-context-tools"><h4>表面・形状の編集</h4><button class="btn sm" data-design-context="armor">装甲</button><button class="btn sm" data-design-context="carve">削る</button><button class="btn sm" data-design-context="paint">塗装・エンブレム</button><button class="btn sm" data-design-context="battery">砲列</button>'+(C.isHullStructure?.(item)?'<button class="btn sm" data-design-context="hull">船体の形状加工</button>':'')+'</div>');
+    const item=selItem();if(st.sel?.list==='parts'&&C.isStructuralPart(item))panel.insertAdjacentHTML('beforeend','<div class="pgroup design-context-tools"><h4>表面・形状の編集</h4><button class="btn sm" data-design-context="armor">装甲</button><button class="btn sm" data-design-context="shiparmor">艦全体の装甲</button><button class="btn sm" data-design-context="carve">削る</button><button class="btn sm" data-design-context="paint">塗装・エンブレム</button><button class="btn sm" data-design-context="battery">砲列</button>'+(C.isHullStructure?.(item)?'<button class="btn sm" data-design-context="hull">船体の形状加工</button>':'')+'</div>');
    }
    if(designUIEditSession()){panel.insertAdjacentHTML('afterbegin','<section class="design-edit-session" data-design-edit-session><p role="status" data-design-edit-status></p></section>');designUIEditStatus();}
   }
@@ -5633,7 +5641,8 @@ function designUIReadPanel(){
 function designUIContextOpen(context){
  if(context==='back'){designUI.resetScroll=true;designUI.context=null;st.tab='edit';renderPanel();return;}
  const item=selItem();if(st.sel?.list!=='parts'||!designEntityEditable('parts',item))return;
- if(context==='armor'&&!C.isHullStructure?.(item)){
+ if(context==='shiparmor'&&C.isStructuralPart(item)){designUI.resetScroll=true;designUI.context='armor';st.tab='armor';renderPanel();return;}/* 2026-12-22 #186 the citadel, the plating of the faces without their own value: a design without a hull structure had no way to it */
+ if(context==='armor'){
   const region=$('[data-structure-face-armor-editor]');if(region){const fold=region.closest('details');if(fold)fold.open=true;region.scrollIntoView?.({block:'nearest'});region.querySelector('input')?.focus();}return;
  }
  // 削る works on every structure (user decision 2026-11-11); armor and the hull shape tools
@@ -5641,7 +5650,7 @@ function designUIContextOpen(context){
  if(context==='battery'){/* the battery is checked by the Worker on the saved design, as a trench battery: finish the part edit first */if(typeof designUIEditSession==='function'&&designUIEditSession())designUIEditApply({close:true});designUICancel();st.sel=null;/* no part edit session: the battery is applied on its own (designUIEditBegin starts one for a selection) */designUI.drawer=true;designUI.details=false;designUI.layout='edit';designUI.resetScroll=true;designUI.context='battery';st.tab='battery';batteryUI.arm=null;renderPanel();return;}
  if(context==='paint'){designUI.resetScroll=true;designUI.context='paint';st.tab='paint';st.decalArm=null;renderPanel();return;}
  if(context==='carve'&&C.isShapePart(item)){designUI.resetScroll=true;designUI.context='carve';st.tab='carve';if(!C.isHullStructure?.(item))st.cutterHullId=null;renderPanel();return;}
- if(!C.isHullStructure?.(item)||!['armor','hull'].includes(context))return;
+ if(!C.isHullStructure?.(item)||context!=='hull')return;
  designUI.resetScroll=true;designUI.context=context;st.tab=context;renderPanel();
 }
 async function designUITrialStart(){
@@ -7105,7 +7114,7 @@ function renderPanelContent(){if(st.tab==='hull'&&!nativeRender)selectInitialHul
   v3RenderPanel();if(!ship)return;const panel=$('#panel');
   if(st.tab==='hull'){
     const hp=hullEditorProfile(),hullPart=hullEditorPart();
-    if(hullPart)panel.insertAdjacentHTML('afterbegin',basePartEditor()+structPaintHTML(hullPart));
+    if(hullPart)panel.insertAdjacentHTML('afterbegin',basePartEditor()+structureFaceArmorControls(hullPart)/* 2026-12-22 #186 */+structPaintHTML(hullPart));
     if(!hullPart)panel.insertAdjacentHTML('afterbegin',`<div class="pgroup"><h4>船体の組立</h4><label><input type="checkbox" data-assembly ${hp.assembly?'checked':''}> 船体を独立した構造パーツで組み立てる</label><p class="note">有効時は一体船体を表示せず、配置した船殻だけを容積・質量・内部区画の境界に使います。環状船体や分離したポッドを作れます。完成艦の予定寸法と配置範囲は、船体寸法を変えても保持します。</p><label><input type="checkbox" data-corehull ${hp.core?'checked':''}> 船体をコア船体にする</label><p class="note">ルクレハルク級の中央球体（コアシップ）のように、小さな船体の周りを構造物で大きく組む艦に使います。完成艦の全長・全幅・全高は、この設定によらず構造物・装備を含めた全体で計算します。</p></div>`);
     const rows=hp.stations||C.planStations(hp).map(t=>C.profileAt(hp,t)),deckOK=hp.sec!=='ellipse';
     panel.insertAdjacentHTML('afterbegin',`<div class="pgroup blueprint-card"><h4>船体断面・艦尾を設計</h4><p class="note">艦尾から艦首へ。肩の張り出し・舷側の切り込み・艦首の薄さを個別に作れます。幅・厚さ・上下位置は船体寸法に対する割合。甲板（上面）・船底（下面）の平らな幅は各断面の幅に対する割合です。舷側帯・帯位置は装甲楔形の舷側にある垂直帯の厚さと高さ位置（各断面の厚さに対する割合）で、断面ごとに変えられます。艦首の末端2断面は幅・厚さが同率で連動し、船体の幅：高さを保ちます（下のチェックで解除できます）。上の列で断面を選び、「＋」で次の断面との間に断面を追加します。菱形は上下が頂点です。装甲楔形も甲板・船底幅を0%にすれば尖ります。</p>${stationEditorHTML(rows,deckOK)}<label class="check"><input type="checkbox" data-bowlink ${hp.bowFree?'':'checked'}> 艦首の末端2断面は幅と厚さを連動する（船体の幅：高さの比を保つ）</label>${hp.sec!=='warship'?`<p class="note">${deckOK?'甲板・船底の幅を変えると、断面は今の形に近い「装甲楔形」へ切り替わります。':'楕円断面では甲板・船底の幅は使いません。'}</p>`:''}</div><div class="pgroup"><h4>甲板・舷側帯・艦尾位置</h4><div class="sliders">${slider('deckWidth','上甲板の幅',Math.round((hp.deckWidth??.52)*100),0,98,1,Math.round((hp.deckWidth??.52)*100)+'%')}${slider('keelWidth','船底の平坦幅',Math.round((hp.keelWidth??0)*100),0,95,1,Math.round((hp.keelWidth??0)*100)+'%')}${slider('hullStart','本体船殻の艦尾位置',Math.round((hp.start||0)*1000)/10,0,60,.1,Math.round((hp.start||0)*hp.L)+' m')}${slider('chineHeight','舷側帯の上下位置',Math.round((hp.chineHeight??.5)*100),20,80,1,Math.round((hp.chineHeight??.5)*100)+'%')}${slider('belt','舷側帯の厚さ',Math.round((hp.belt??.13)*100),2,45,1,Math.round((hp.belt??.13)*100)+'%')}</div></div>`);
@@ -7865,15 +7874,60 @@ function bindPalette(){
  window.addEventListener('resize',()=>scheduleNoteClampMarkers());
 }
 // ---------- structure face armor ----------
-const STRUCTURE_ARMOR_FACES={top:'上面',bottom:'下面',fore:'前面',aft:'後面',port:'左舷',stbd:'右舷'};
+// 2026-12-22 #186 (user「外壁の装甲は該当する構造物メニューでの面(ISDの場合は主船体の4面や各段の2面、ミュニファスントの場合は外部の装甲板)等に設定する形にして」): every structure's window, the hull's too, sets the
+// plating of each of its faces: its thickness and its density. Faces are named in the structure's own frame, as the ship's data are; a face that looks
+// another way on the ship (a turned plate) says so, and the face being set is outlined on the ship.
+const STRUCTURE_ARMOR_FACES={top:'上面',bottom:'下面',fore:'前面',aft:'後面',port:'左舷',stbd:'右舷'},FACE_LOOKS={top:'上向き',bottom:'下向き',fore:'前向き',aft:'後ろ向き',port:'左舷向き',stbd:'右舷向き'};
+st.plateFace=null;
+const plateT=t=>+t.toFixed(t<.1?5:3),plateD=d=>+d.toFixed(1);
+// The strips each face is made of, with what they carry now. How much of a face is open to the outside is the Worker's last survey of the whole ship (the page
+// measures nothing); a structure it has not surveyed yet is measured by itself, without that figure.
+function structureFaceRows(p){
+ const host='p'+p.id,survey=ship._geoProxy?.surfaces||S?.surface?.patches||[],seen=survey.filter(q=>q.host===host),known=seen.length>0,strips=known?seen:C.structureArmorFaces(ship,p),shipDens=C.armorDensity(ship,'hull');
+ return Object.entries(STRUCTURE_ARMOR_FACES).flatMap(([face,label])=>{
+  const q=strips.filter(x=>x.face===face);if(!q.length)return [];
+  const armor=q.map(x=>C.surfaceConfig(ship,x.id).armor),t=armor.map(x=>x.thickness),d=armor.map(x=>x.dens??shipDens),one=v=>v.every(x=>Math.abs(x-v[0])<1e-9)?v[0]:null,open=x=>x.exposedArea??x.area??0;
+  const n=[0,0,0];for(const x of q)if(x.normal)for(let i=0;i<3;i++)n[i]+=x.normal[i]*(x.area||0);
+  const m=n.map(Math.abs),looks=Math.max(...m)>0?m[0]>=m[1]&&m[0]>=m[2]?n[0]>0?'fore':'aft':m[1]>=m[2]?n[1]>0?'top':'bottom':n[2]>0?'stbd':'port':face;
+  return [{face,label:looks===face?label:`${label}（${FACE_LOOKS[looks]}）`,ids:q.map(x=>x.id),t:one(t),d:one(d),area:q.reduce((v,x)=>v+(x.area||0),0),open:known?q.reduce((v,x)=>v+open(x),0):null,
+   mass:known?q.reduce((v,x,i)=>v+open(x)*t[i]*C.armorWeightDensity(d[i],ship)*(C.SURFACE_MATERIALS?.[armor[i].material]?.density??C.ARMOR_DENSITY.min)/C.ARMOR_DENSITY.min,0):null}];
+ });
+}
 function structureFaceArmorControls(p){
  if(!C.isStructuralPart(p))return '';
- const rows=C.structureArmorFaces(ship,p),max=C.SURFACE_LIMITS?.armorThickness??100;
- const controls=Object.entries(STRUCTURE_ARMOR_FACES).flatMap(([face,label])=>{const faces=rows.filter(q=>q.face===face);if(!faces.length)return [];const values=faces.map(q=>q.thickness),same=values.every(v=>Math.abs(v-values[0])<1e-9);return [`<label class="field-label">${label}（m）<input type="number" inputmode="decimal" data-structure-face-armor="${face}" data-structure-armor-host="${p.id}" value="${same?values[0]:''}" min="0" max="${max}" step="any" aria-label="${label}の装甲厚（m）" ${same?'':'placeholder="複数の値"'}></label>`];}).join('');
- return `<div class="pgroup" data-structure-face-armor-editor><h4>面ごとの装甲厚</h4><p class="note">スキンと形状を保ち、各面の装甲厚だけを変更します。0.3 m以下の面には光点を表示します。</p>${controls||'<p class="note">装甲面を準備中…</p>'}</div>`;
+ const rows=structureFaceRows(p),max=C.SURFACE_LIMITS?.armorThickness??100,D=C.ARMOR_DENSITY,on=st.plateFace?.id===p.id?st.plateFace.face:null;
+ const field=(r,key,name,v,lo,hi)=>`<label>${name}<input type="number" inputmode="decimal" data-structure-face-${key}="${r.face}" data-structure-armor-host="${p.id}" value="${v==null?'':v}" min="${lo}" max="${hi}" step="any" aria-label="${r.label}の${key==='armor'?'装甲の厚さ（m）':'装甲の密度（t/m³）'}"${v==null?' placeholder="複数の値"':''}></label>`;
+ const says=r=>r.t==null||r.d==null?'':r.t>0?`<span>正面から ${fTT(C.armorStopTT(r.t*r.d))} まで止める</span>`:'<span>装甲なし</span>';
+ const row=r=>`<div class="plate-row${on===r.face?' on':''}"><button type="button" class="zone-pick" data-plate-face="${r.face}" data-plate-host="${p.id}" aria-pressed="${on===r.face}"><span>${r.label}</span>${r.open==null?'':`<b>${num(r.open)} m²</b>`}</button><div class="plate-fields">${field(r,'armor','厚さ（m）',r.t==null?null:plateT(r.t),0,max)}${field(r,'dens','密度（t/m³）',r.d==null?null:plateD(r.d),D.min,D.max.toFixed(1))}</div><output>${says(r)}${r.mass==null||!(r.mass>0)?'':` <span>${fMass(r.mass)}</span>`}</output></div>`;
+ const shown=rows.filter(r=>r.open==null||r.open>=.5||r.open>0&&r.open>=.01*r.area)/* a sliver of a covered face is no face to plate */,hidden=rows.filter(r=>!shown.includes(r)),set=!!p.faceArmor||(ship.surfaces?.patches||[]).some(q=>q.id.startsWith(`p${p.id}:`));
+ return `<div class="pgroup" data-structure-face-armor-editor><h4>面ごとの装甲</h4><p class="note">スキンと形状は変わりません。面積は外に出ている広さです。面の名前を押すと、3D 表示に位置が出ます。0.3 m以下の面には光点を表示します。</p>${shown.length?`<div class="plate-list">${shown.map(row).join('')}</div>`:rows.length?'<p class="note">外に出ている面はありません。</p>':'<p class="note">装甲面を準備中…</p>'}${hidden.length?`<details class="plate-hidden"><summary>隠れている面（${hidden.length}）</summary><p class="note">ほかの構造物に覆われた面です。戦闘でも重さでも数えません。</p><div class="plate-list">${hidden.map(row).join('')}</div></details>`:''}${set?`<button type="button" class="btn sm ghost" data-plate-clear="${p.id}">艦全体の厚さ・密度に戻す</button>`:''}</div>`;
+}
+// The structure and its symmetry copies (left and right change places on each), as many as the symmetry switches say.
+function facePlatingLinks(p,face){
+ const find=id=>id==null?null:ship.parts.find(q=>q.id===id),swap=f=>f==='port'?'stbd':f==='stbd'?'port':f,out=[[p,face]],tw=st.mirror?find(p.tw):null,vt=st.vmirror?find(p.vt):null,vtw=st.mirror&&vt?find(vt.tw):null;
+ if(tw)out.push([tw,swap(face)]);if(vt)out.push([vt,swap(face)]);if(vtw&&vtw!==tw)out.push([vtw,face]);return out;
+}
+function setFacePlating(p,face,change){
+ // Lights stand on the faces of 0.3 m or less: only an edit that touches such a face has a picture to redraw; any other changes figures alone.
+ const thin=t=>t!=null&&t<=.3,was=structureFaceRows(p).find(r=>r.face===face)?.t,redraw=change.t!=null&&(thin(change.t)||was==null||thin(was));
+ return mutate('構造物の面の装甲',()=>{for(const [q,f] of facePlatingLinks(p,face)){const r=C.setStructureFacePlating(ship,q,f,change);if(!r.ok)throw Error(r.why||'装甲厚を変更できません');}},redraw?'all':'none');
+}
+// The outline of the face being set goes when its window is no longer the one in front (another selection, another window, a drawer closed).
+function plateFaceSync(){const p=st.plateFace;if(!p)return;const here=designUI.drawer&&(st.tab==='edit'&&st.sel?.list==='parts'&&st.sel.id===p.id||st.tab==='hull'&&hullEditorPart()?.id===p.id);if(!here||!ship?.parts.some(q=>q.id===p.id))plateFaceShow(null);}
+function plateFaceShow(id,face){
+ const p=id==null?null:ship?.parts.find(q=>q.id===+id);st.plateFace=p&&face?{id:p.id,face}:null;
+ if(view?.setSurfaceSelection){const ids=st.plateFace?facePlatingLinks(p,face).flatMap(([q,f])=>(ship._geoProxy?.surfaces||[]).filter(x=>x.host==='p'+q.id&&x.face===f).map(x=>x.id)):[];view.setSurfaceSelection(ship,ids);requestDraw();}
 }
 function bindStructureFaceArmor(){
- $('#panel').addEventListener('change',e=>{const t=e.target,face=t.dataset.structureFaceArmor;if(!face)return;const p=ship.parts.find(p=>p.id===+t.dataset.structureArmorHost),thickness=Number(t.value);if(!C.isStructuralPart(p)||t.value===''||!Number.isFinite(thickness)||thickness<0||thickness>(C.SURFACE_LIMITS?.armorThickness??100)){t.reportValidity?.();return;}mutate('構造物の面装甲厚',()=>{const result=C.setStructureFaceArmor(ship,p,face,thickness);if(!result.ok)throw Error(result.why||'装甲厚を変更できません');},'all');renderPanel();});
+ const panel=$('#panel');
+ panel.addEventListener('change',e=>{const t=e.target,face=t.dataset.structureFaceArmor||t.dataset.structureFaceDens;if(!face)return;const dens=!!t.dataset.structureFaceDens,p=ship.parts.find(p=>p.id===+t.dataset.structureArmorHost),v=Number(t.value);
+  if(!C.isStructuralPart(p)||t.value===''||!Number.isFinite(v)||(dens?!(v>0):v<0||v>(C.SURFACE_LIMITS?.armorThickness??100))){t.reportValidity?.();return;}
+  if(typeof designEntityEditable==='function'&&!designEntityEditable('parts',p)){renderPanel();return;}
+  setFacePlating(p,face,dens?{d:C.clamp(v,C.ARMOR_DENSITY.min,C.ARMOR_DENSITY.max)}:{t:v});renderPanel();});
+ panel.addEventListener('focusin',e=>{const t=e.target,face=t.dataset?.structureFaceArmor||t.dataset?.structureFaceDens;if(face&&(st.plateFace?.id!==+t.dataset.structureArmorHost||st.plateFace.face!==face)){plateFaceShow(t.dataset.structureArmorHost,face);for(const b of panel.querySelectorAll('[data-plate-face]')){const on=b.dataset.plateFace===face;b.setAttribute('aria-pressed',on);b.closest('.plate-row')?.classList.toggle('on',on);}}});
+ panel.addEventListener('click',e=>{const b=e.target.closest?.('[data-plate-face],[data-plate-clear]');if(!b||!ship)return;
+  if(b.dataset.plateClear){const p=ship.parts.find(q=>q.id===+b.dataset.plateClear);if(!p||typeof designEntityEditable==='function'&&!designEntityEditable('parts',p))return;const thin=[...structureFaceRows(p).map(r=>r.t),C.shipFaceArmor(ship)].some(t=>t==null||t<=.3);mutate('構造物の装甲を艦全体の値に戻す',()=>{for(const [q] of facePlatingLinks(p,'top'))C.clearStructurePlating(ship,q);},thin?'all':'none');renderPanel();return;}
+  const id=+b.dataset.plateHost,face=b.dataset.plateFace,off=st.plateFace?.id===id&&st.plateFace.face===face;plateFaceShow(off?null:id,face);renderPanel();});
 }
 
 // ---------- multiple selection, copy and paste ----------
@@ -8573,7 +8627,7 @@ function trialProfile(){if(!ship||!S)return null;if(typeof eng!=='undefined'&&en
 function trialFigures(p){const v=p?.maxSpeed||0,ok=!!(p&&p.accel>0&&v>0&&p.turnRate>0),craft=!!ship&&C.isCraft(ship),b=ok?trialRateBase(p,craft):null,yaw=craft&&b?b.yaw:p?.turnRate||0;const rates=(ship?.fits||[]).filter(f=>{const d=C.FITS[f.k];return d.cat==='w'&&(d.tt||d.ion)&&!f.float&&!d.casemate;}).map(f=>C.turretRate(f));return {ok,v,kmh:v*3.6,accelTime:ok?v/p.accel:0,turn:ok?yaw*180/Math.PI:0,circle:ok?2*v/yaw:0,craft,pitch:b?b.pitch*180/Math.PI:0,roll:b?b.roll*180/Math.PI:0,traverse:rates.length?[Math.min(...rates),Math.max(...rates)]:null};}
 function trialCardHTML(side){
  if(!ship||!S)return '';const f=trialFigures(trialProfile()),tr=f.traverse;
- return `<div class="pgroup trial-card${side?' side':''}"><div class="trial-head"><h4>公試</h4><span>コルサント低軌道</span></div><p class="note">設計した艦を軌道上で操艦し、速力・加速・旋回と砲塔の射界を確かめます。</p>${f.ok?`<dl class="trial-kv"><dt>最大速力</dt><dd>${num(Math.round(f.v))} m/s（約 ${Math.round(f.v/C.MGLT.ms)} MGLT）</dd><dt>0→全速</dt><dd>${Math.round(f.accelTime)} 秒</dd><dt>全舵旋回率</dt><dd>${f.turn.toFixed(1)}°/秒</dd><dt>全速旋回径</dt><dd>${(f.circle/1000).toFixed(1)} km</dd>${f.craft?`<dt>ピッチ／ロール</dt><dd>${f.pitch.toFixed(0)}° · ${f.roll.toFixed(0)}°/秒</dd>`:''}${tr?`<dt>砲塔旋回</dt><dd>${tr[0]===tr[1]?tr[0].toFixed(0):tr[0].toFixed(0)+'〜'+tr[1].toFixed(0)}°/秒</dd>`:''}</dl>`:`<p class="note neg">加速度が 0 G のため航行できません。推進・慣性補償・構造の上限を確認してください。</p>`}<button type="button" class="btn primary trial-go" data-trial="start" ${f.ok?'':'disabled'}>公試に出る</button></div>`;
+ return `<div class="pgroup trial-card${side?' side':''}"><div class="trial-head"><h4>公試</h4><span>コルサント低軌道</span></div><p class="note">設計した艦を軌道上で操艦し、速力・加速・旋回と砲塔の射界を確かめます。</p>${f.ok?`<dl class="trial-kv"><dt>最大速力（通常航行）</dt><dd>${cruiseSpeedText(C.normalTopSpeed({maxSpeed:f.v}))}</dd><dt>最大速力（戦闘時）</dt><dd>${num(Math.round(f.v))} m/s（約 ${Math.round(f.v/C.MGLT.ms)} MGLT）</dd><dt>0→全速</dt><dd>${Math.round(f.accelTime)} 秒</dd><dt>全舵旋回率</dt><dd>${f.turn.toFixed(1)}°/秒</dd><dt>全速旋回径</dt><dd>${(f.circle/1000).toFixed(1)} km</dd>${f.craft?`<dt>ピッチ／ロール</dt><dd>${f.pitch.toFixed(0)}° · ${f.roll.toFixed(0)}°/秒</dd>`:''}${tr?`<dt>砲塔旋回</dt><dd>${tr[0]===tr[1]?tr[0].toFixed(0):tr[0].toFixed(0)+'〜'+tr[1].toFixed(0)}°/秒</dd>`:''}</dl>`:`<p class="note neg">加速度が 0 G のため航行できません。推進・慣性補償・構造の上限を確認してください。</p>`}<button type="button" class="btn primary trial-go" data-trial="start" ${f.ok?'':'disabled'}>公試に出る</button></div>`;
 }
 // Watching a battle, the range follows the ship in view and reaches out to take in the fight.
 // v21 The fixed pads (60 m, 4 km) suit ships; under 200 m they shrink with the length, so a starfighter's camera sits a few lengths away.
@@ -8718,14 +8772,14 @@ function trialFuelHTML(){
 // 2026-12-08 (user「巡航は操作により行う」「別モードではなくスロットル操作で行う」): with the shield stowed, the speed that takes the flown ship
 // and its escorts farthest on the fuel they have (C.groupCruise). The lever is worked to it; there is no cruise mode.
 function trialCruiseHTML(u){
- if(!u||!C.shieldStowed(u)||typeof C.groupCruise!=='function')return '';const escorts=(trial.escorts||[]).map(e=>{const x=escortSystemsUnit(e);return x&&!x.out&&!x.dead?Object.assign(Object.create(x),{velocity:(e.V||[0,0,0]).slice()})/* an escort's speed is in e.V, as the flown ship's is in trial.V (physics review 2026-12-08) */:null;}).filter(Boolean),me=Object.assign(Object.create(u),{velocity:(trial.V||[0,0,0]).slice()})/* the flown ship's own speed: outside a fleet battle nothing writes it to the unit, and the cruise figure counts the fuel already spent on the speed it has (browser check 2026-12-08: the figure fell as the ship gathered way) */,r=C.groupCruise([me,...escorts],trial);if(!r||!(r.speedMps>0))return '';
- const ctl=trial.controlSpeed>0&&trial.controlSpeed<r.speedMps?trial.controlSpeed:0/* 2026-12-09 #97 (regression review) under traffic control the speed to hold is the controlled speed of where the ship is; the row showed the uncapped figure (1,088 km/s) while the ship was held at 100 */,goal=ctl||r.speedMps,v=tv.len(trial.V||[0,0,0]),cls=v>goal*1.02?'wait':v>=goal*.98?'ok':'';
- return `<span class="${cls}" data-trial-cruise${ctl?' data-trial-control':''}><em class="l">${ctl?'巡航速度（管制速度）':'巡航速度（最も遠くへ行ける速度）'}</em><em class="s">${ctl?'管制':'巡航'}</em> ${cruiseSpeedText(goal)}</span>`;
+ if(!u||!C.cruising(u)||typeof C.groupCruise!=='function')return '';const escorts=(trial.escorts||[]).map(e=>{const x=escortSystemsUnit(e);return x&&!x.out&&!x.dead?Object.assign(Object.create(x),{velocity:(e.V||[0,0,0]).slice()})/* an escort's speed is in e.V, as the flown ship's is in trial.V (physics review 2026-12-08) */:null;}).filter(Boolean),me=Object.assign(Object.create(u),{velocity:(trial.V||[0,0,0]).slice()})/* the flown ship's own speed: outside a fleet battle nothing writes it to the unit, and the cruise figure counts the fuel already spent on the speed it has (browser check 2026-12-08: the figure fell as the ship gathered way) */,r=C.groupCruise([me,...escorts],trial);if(!r||!(r.speedMps>0))return '';
+ const ctl=trial.controlSpeed>0&&trial.controlSpeed<r.speedMps?trial.controlSpeed:0,top=ctl?trialTopSpeed(u):0,own=ctl&&ctl>=top*(1-1e-9)/* 2026-12-22 #184: held by its MGLT, not the traffic control */,group=own&&top<C.normalTopSpeed(u)*(1-1e-9)/* 2026-12-23: by an escort's *//* 2026-12-09 #97 (regression review) under traffic control the speed to hold is the controlled speed of where the ship is; the row showed the uncapped figure (1,088 km/s) while the ship was held at 100 */,goal=ctl||r.speedMps,v=tv.len(trial.V||[0,0,0]),cls=v>goal*1.02?'wait':v>=goal*.98?'ok':'';
+ return `<span class="${cls}" data-trial-cruise${ctl?' data-trial-control':''}><em class="l">${group?'巡航速度（僚艦が付いてこられる速度）':own?'巡航速度（通常航行の最高速度）':ctl?'巡航速度（管制速度）':'巡航速度（最も遠くへ行ける速度）'}</em><em class="s">${group?'僚艦':own?'最高':ctl?'管制':'巡航'}</em> ${cruiseSpeedText(goal)}</span>`;
 }
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
  trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
- if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,level:false,t:0,last:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null});
+ if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,level:false,t:0,last:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null});
  trial.rec={top:0,accel:null,run:null,turn:null,turnSpeed:0};trial.gun={shots:0,hits:0,kills:0,missiles:0};for(const l of trial.launchers){l.reload=0;l.queue=0;l.next=0;if(l.ammo0!=null)l.ammo=l.ammo0;}
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
  const bank=trial.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);trial.energy={E:bank,cap:bank};trial.engF=0;trial.thrustWant=0;trial.mainThrustShare=0;trial.steeringWant=0;trial.turnUse=0;trial.power=null;trial.propulsion=null;
@@ -8806,7 +8860,11 @@ function trialFireControlState(t,spec,pilot){if(pilot||trial.craft)return {};con
 // its own range (reach0).
 function trialFireControlRefresh(){if(trial.craft||!trial.turrets?.length)return;const u=typeof trialSystemsUnit==='function'?trialSystemsUnit():null;if(!u?.p||typeof C.fireControlSlotsNow!=='function')return;const n=C.fireControlSlotsNow(u),eye=C.shipEyeM?.(u)/* Q-12: a lost bridge narrows the sight without changing the count */;if(trial.fcNow?.u===u&&Object.is(trial.fcNow.n,n)&&Object.is(trial.fcNow.eye,eye)&&trial.fcNow.list===trial.turrets)return;trial.fcNow={u,n,eye,list:trial.turrets};
  for(const t of trial.turrets){if(t.pilot)continue;const fc=trialFireControlState(t,C.FITS[t.k]||{},false);if(!('controlled' in fc))continue;const r0=t.reach0??t.reach;t.controlled=fc.controlled;if(fc.eyeM){t.eyeM=fc.eyeM;t.reach=Math.min(r0,fc.eyeM);}else{delete t.eyeM;t.reach=r0;}}}
-function trialGunSwitchOn(t){const o=(typeof trialSystemsUnit==='function'?trialSystemsUnit():null)?.order||{};if(!t.ionOnly&&!t.manualFire)return t.pilot||trial.craft||t.ionAny||o.laser!=='off'/* 2026-12-06 the turbolasers' switch; physics review 2026-12-06: a gun that fires ion too is not switched, as Core.mountFireGate */;if(t.ionOnly&&o.ion==='off')return false;if(t.manualFire&&o.heavy!=='on')return false;return true;}
+// 2026-12-22 #184 (user「MGLT値は通常航行の最速／停止力は戦闘時(ターボレーザー/イオン砲を発射するのに必要)／シールドの有無は関係ない」): a turbolaser or an ion cannon fires only under the holding force (Core.holdingFireOk); fed: either of them (trialTurretState).
+const trialRecoilGun=t=>!!t.fed;
+function trialGunSwitchOn(t){const me=typeof trialSystemsUnit==='function'?trialSystemsUnit():null;return !(me?.cruising&&trialRecoilGun(t))&&trialGunOrdered(t);}
+// as the switches stand, whatever the holding force does
+function trialGunOrdered(t){const me=typeof trialSystemsUnit==='function'?trialSystemsUnit():null,o=me?.order||{};if(!t.ionOnly&&!t.manualFire)return t.pilot||trial.craft||t.ionAny||o.laser!=='off'/* 2026-12-06 the turbolasers' switch; physics review 2026-12-06: a gun that fires ion too is not switched, as Core.mountFireGate */;if(t.ionOnly&&o.ion==='off')return false;if(t.manualFire&&o.heavy!=='on')return false;return true;}
 function trialTurretState(t){const fw=tv.norm(t.fw),axis=tv.norm(t.axis),spec=C.FITS[t.k]||{},roles=C.weaponRoles(spec),band=C.fitBand(spec),pilot=!!(trial.craft&&spec.craft&&spec.fixed),cycle=pilot?(t.rule?.kind==='laser'&&t.cycle>0?t.cycle:TRIAL_PILOT_CYCLE[t.k]||C.CRAFT_FIRE.defaultCycle):t.cycle;const reach0=t.rule?.rangeM||spec.gunRule?.rangeM||C.GUN_BANDS[band]?.range||TRIAL_GUN.range,fc=trialFireControlState(t,spec,pilot);return {...t,band,reach0,reach:fc.eyeM?Math.min(reach0,fc.eyeM):reach0/* 2026-11-24 each gun's own range (gun rules); 2026-11-29 a gun not directed sees out to eyeM; reach0 is kept for trialFireControlRefresh */,costK:(trial.p?.energyModel?.version===1||spec.ion?1:C.COMBAT.bandCost[band]??1)/* physics review 2026-11-25: the bank holds delivered energy (it fills by input ÷ weaponInputFactor, which carries the charge factor), so a shot takes its delivered energy from it, as in the fleet battle */,fed:!pilot&&!!spec.gunRule&&spec.gunRule.kind!=='laser'/* 2026-11-29 stage 1b: a turbolaser or ion cannon, charged by the plant's power (it may fire several volleys in a frame) */,...fc,pd:roles.purePointDefense&&!pilot,pdCapable:roles.pointDefense&&!pilot,dualPurpose:roles.dualPurpose&&!pilot,pilot,cycle,...(pilot&&(t.rule||spec.gunRule)?.kind==='laser'?{trackDeg:(t.rule||spec.gunRule).nozzle==='track'?(t.rule||spec.gunRule).trackDeg||0:0}:{}),...(!pilot&&spec.gunRule?.fireS>0?{fireCycle:spec.gunRule.fireS,rechargeS:spec.gunRule.rechargeS,cartridgeFull:spec.gunRule.burstVolleys,cartridge:spec.gunRule.burstVolleys}:{})/* 2026-11-25 (user「点防御は1門0.1で約15秒間持続射撃でき、その後リチャージに30秒で」): the gun fires every fireCycle while its store lasts; cycle is its mean period */,fw,axis,e2:tv.cross(axis,fw),rateRad:t.rate*Math.PI/180,yaw:0,el:0,reload:pilot?((Math.abs(t.id||0)*.61803398875)%1)*cycle:0,clear:false,clearDir:null,aimed:false,arc:true,rot:trialAxisMatrix(axis,0)};}
 // opts.design flies another design than the one on the drawing board;
 // opts.battle starts a space battle with that plan; opts.system picks the system.
@@ -8942,8 +9000,8 @@ function trialStep(dt){
  trialSpaceHold();
  trial.vf=tv.dot(trial.V,f);
  const d=trial.dust,H=d.H,mv=tv.scale(trial.V,dt);for(let i=0;i<d.pos.length;i+=3)for(let j=0;j<3;j++){let x=d.pos[i+j]-mv[j];if(x>H)x-=2*H*Math.ceil((x-H)/(2*H));else if(x<-H)x+=2*H*Math.ceil((-H-x)/(2*H));d.pos[i+j]=x;}
- const r=trial.rec,vmax=p.maxSpeed;r.top=Math.max(r.top,trial.vf);
- if(trialThrottleCommand()>=.999&&!r.run&&trial.vf<.02*vmax)r.run={t0:trial.t};if(r.run&&trialThrottleCommand()<.999)r.run=null;if(r.run&&trial.vf>=.98*vmax){r.accel=trial.t-r.run.t0;r.run=null;}
+ const r=trial.rec,vmax=trial.controlSpeed>0?trial.controlSpeed:p.maxSpeed;/* 2026-12-23 #184: in normal travel full speed is what the ship is held to there (it was the battle's, a fifteenth of it) */r.top=Math.max(r.top,trial.vf);
+ const cruise=!!unit&&C.cruising(unit);if(trialThrottleCommand()>=.999&&!r.run&&trial.vf<.02*vmax)r.run={t0:trial.t,cruise};if(r.run&&(trialThrottleCommand()<.999||r.run.cruise!==cruise/* 2026-12-23 the holding force came on or off: another full speed */))r.run=null;if(r.run&&trial.vf>=.98*vmax){r.accel=trial.t-r.run.t0;r.run=null;}
  if(Math.abs(trial.rudder)===2&&Math.abs(trial.vf)>.05*vmax&&Math.abs(Math.abs(trial.w[1])-max[1])<.03*max[1]){r.turn=2*Math.abs(trial.vf)/Math.abs(trial.w[1]);r.turnSpeed=trial.vf;}
 }
 // ---- gunnery ----
@@ -9112,8 +9170,7 @@ function trialPowerStep(dt,want){
  C.heatAccrue(me,got,solved.cooling?.fixed||0,dt);
  // The world updates a battle unit's thermal state. Solo practice owns one
  // thermal and stored-shield update here; both use the previous update's acceptance limit.
- if(!trial.battle?.me&&me===trial.systemsUnit&&dt>0){const ctx={time:trial.t||0,rand:Math.random,ev:(_u,text)=>toast(text),out:(_u,text)=>toast(text),sunk:(_u,text)=>toast(text),hit:()=>{}};C.swDecay(me,dt,ctx);C.heatTick(ctx,me,dt);if(C.shieldRefillWanted(me,ctx.time))C.shieldRefillStart(me,ctx);if(me.order?.shield==='refill')me.order={...me.order,shield:'auto'};C.shieldRechargeStep(me,s,dt,{ctx});/* 2026-11-29 the refill, as in battle (C.combatResolve) */}
- if(typeof document!=='undefined'&&me){const b=document.querySelector('[data-trial-cmd="shield-refill"]'),label=me.shieldRefill?'シールド再充填中':'シールド再充填';if(b&&b.textContent!==label){b.textContent=label;b.setAttribute('aria-pressed',String(!!me.shieldRefill));}}/* 2026-11-30 the button follows the refill (browser check: it kept its first label) */
+ if(!trial.battle?.me&&me===trial.systemsUnit&&dt>0){const ctx={time:trial.t||0,rand:Math.random,ev:(_u,text)=>toast(text),out:(_u,text)=>toast(text),sunk:(_u,text)=>toast(text),hit:()=>{}};C.swDecay(me,dt,ctx);C.heatTick(ctx,me,dt);if(C.shieldRefillWanted(me,ctx.time))C.shieldRefillStart(me,ctx);C.shieldRechargeStep(me,s,dt,{ctx});/* 2026-11-29 the refill, as in battle (C.combatResolve) */}
  if(typeof document!=='undefined'&&me?.p?.mainStore){const b=document.querySelector('[data-trial-cmd="feed-cycle"]'),label=trialFeedLabel(me);if(b&&b.textContent!==label)b.textContent=label;}/* 2026-12-19 #156 the feed button shows the store */
  trial.propulsion=me.propulsion;trial.engF=trialMainOutput(me);trial.power={load:me.load||0,engF:trial.engF,got,demand,P,propulsion:me.propulsion,mainInputW:(me.propulsion?.actualInputW||0)*C.clamp(trial.mainThrustShare??1,0,1),mode};
 }
@@ -9600,7 +9657,7 @@ function hitcamStep(now){
 }
 // ---- HUD ----
 function storedHeatText(h){return h&&Number.isFinite(h.qJ)&&h.capacityJ>0?`蓄熱 ${h.qJ.toExponential(3)} / ${h.capacityJ.toExponential(3)} J（${(h.qJ/h.capacityJ*100).toFixed(1)}%）`:'蓄熱 —';}
-function trialGunSwitchButtons(){const ts=trial.turrets||[],me=trialSystemsUnit(),o=me?.order||{};let h='';if(me?.shieldMax>0)h+=`<button type="button" class="th-gmode" data-trial-cmd="shield-refill" aria-label="シールド再充填"${me.shieldRefill?' aria-pressed="true"':''}>${me.shieldRefill?'シールド再充填中':'シールド再充填'}</button>`;/* 2026-11-29 shield redesign: drop the field and fill it again with what the engines leave */if(me/* 2026-12-16 J12-c-0 第4弾: a flown craft stows its shield as a ship does */)h+=`<button type="button" class="th-gmode" data-trial-cmd="stow-cycle" aria-pressed="${C.shieldStowMode(me)!=='auto'}" aria-label="シールドの収納">${trialStowLabel(me)}</button>`;if(me?.p?.mainStore?.tt>0)h+=`<button type="button" class="th-gmode" data-trial-cmd="feed-cycle" aria-pressed="${C.mainFeedMode(me)!=='auto'}" aria-label="主砲給電">${trialFeedLabel(me)}</button>`;/* 2026-12-19 #156 the charging zones' feed to the main guns: 自動・給電・保留 */if(me&&!trial.craft&&ts.some(t=>!t.ionAny&&!t.manualFire))h+=`<button type="button" class="th-gmode" data-trial-cmd="laser-toggle" aria-pressed="${o.laser!=='off'}" aria-label="ターボレーザー">${o.laser!=='off'?'ターボレーザー ON':'ターボレーザー OFF'}</button>`;/* 2026-12-06 gun control: the turbolasers' own switch */if(ts.some(t=>t.ionOnly))h+=`<button type="button" class="th-gmode" data-trial-cmd="ion-toggle" aria-pressed="${o.ion!=='off'}" aria-label="イオン砲">${o.ion!=='off'?'イオン砲 ON':'イオン砲 OFF'}</button>`;if(ts.some(t=>t.manualFire))h+=`<button type="button" class="th-gmode" data-trial-cmd="heavy-toggle" aria-pressed="${o.heavy==='on'}" aria-label="艦首砲（管制砲）">${o.heavy==='on'?'艦首砲 ON':'艦首砲 OFF'}</button>`;return h;}
+function trialGunSwitchButtons(){const ts=trial.turrets||[],me=trialSystemsUnit(),o=me?.order||{};let h='';if(me/* 2026-12-16 J12-c-0 第4弾: a flown craft stows its shield as a ship does */)h+=`<button type="button" class="th-gmode" data-trial-cmd="stow-cycle" aria-pressed="${C.shieldStowMode(me)!=='auto'}" aria-label="シールドの収納">${trialStowLabel(me)}</button><button type="button" class="th-gmode" data-trial-cmd="holding-toggle" aria-pressed="${o.holding==='on'}" aria-label="停止力">${trialHoldingLabel(me)}</button>`;if(me?.p?.mainStore?.tt>0)h+=`<button type="button" class="th-gmode" data-trial-cmd="feed-cycle" aria-pressed="${C.mainFeedMode(me)!=='auto'}" aria-label="主砲給電">${trialFeedLabel(me)}</button>`;/* 2026-12-19 #156 the charging zones' feed to the main guns: 自動・給電・保留 */if(me&&!trial.craft&&ts.some(t=>!t.ionAny&&!t.manualFire))h+=`<button type="button" class="th-gmode" data-trial-cmd="laser-toggle" aria-pressed="${o.laser!=='off'}" aria-label="ターボレーザー">${o.laser!=='off'?'ターボレーザー ON':'ターボレーザー OFF'}</button>`;/* 2026-12-06 gun control: the turbolasers' own switch */if(ts.some(t=>t.ionOnly))h+=`<button type="button" class="th-gmode" data-trial-cmd="ion-toggle" aria-pressed="${o.ion!=='off'}" aria-label="イオン砲">${o.ion!=='off'?'イオン砲 ON':'イオン砲 OFF'}</button>`;if(ts.some(t=>t.manualFire))h+=`<button type="button" class="th-gmode" data-trial-cmd="heavy-toggle" aria-pressed="${o.heavy==='on'}" aria-label="艦首砲（管制砲）">${o.heavy==='on'?'艦首砲 ON':'艦首砲 OFF'}</button>`;return h;}
 const TRIAL_STOW={auto:'シールド収納：自動',stow:'シールド収納：収納',deploy:'シールド収納：展開'};
 const MAIN_FEED_NAMES={auto:'自動',on:'給電',hold:'保留'};
 function mainFeedStoreText(u){const cap=C.mainStoreCapTT?.(u)||0;return cap>0?`${Math.round(100*Math.min(1,Math.max(0,u.mainStore||0)/cap))}%`:'0%';}
@@ -9608,7 +9665,15 @@ function trialFeedLabel(u){return `主砲給電：${MAIN_FEED_NAMES[C.mainFeedMo
 function trialCycleFeed(){const u=trialSystemsUnit();if(!u?.p?.mainStore)return;const m=C.MAIN_FEED.modes,next=m[(m.indexOf(C.mainFeedMode(u))+1)%m.length];C.setMainFeed(u,next);const b=document.querySelector('[data-trial-cmd="feed-cycle"]');if(b){b.textContent=trialFeedLabel(u);b.setAttribute('aria-pressed',String(next!=='auto'));}toast(trialFeedLabel(u));}
 function trialStowLabel(u){return TRIAL_STOW[C.shieldStowMode(u)]+(C.shieldStowed(u)?'（収納中）':'（展開中）');}
 // 2026-12-06 stage 2: the flown ship's shield is stowed or deployed by the same rule as every ship's. In the trial an enemy still there is detected.
-function trialStowUpdate(u=trialSystemsUnit()){if(!u/* 2026-12-16 J12-c-0 第4弾: a flown craft stows its shield as a ship does */)return false;const B=trial.battle,now=C.shieldStowUpdate(u,(trial.targets||[]).some(t=>!t.ally&&!t.dead/* a buoy shot away comes back: still a target */)||!!(B?.b&&!B.result&&C.stowFoeExpected(B.b.units,B.me?.team??0))/* 2026-12-18 #151 (user「防衛状態とか敵が出てくることがわかってるならシールドを張るべきでは」): an enemy on its way out of hyperspace counts, so the flown ship meets it deployed (it stowed at the start and the arrival's fire found it with nothing up) */);if(typeof document!=='undefined'){const b=document.querySelector('[data-trial-cmd="stow-cycle"]'),label=trialStowLabel(u);if(b&&b.textContent!==label)b.textContent=label;}return now;}
+// 2026-12-22 #184: the holding force that takes up the turbolasers' recoil goes by the same call: on with an enemy about, off while cruising. In the trial the trigger pulled with a turbolaser aboard is a fight
+// too (until SHIELD_STOW.standDownS after the last shot asked for), and its button keeps it on (order.holding), so a ship alone in space can fire and stop.
+const TRIAL_HOLDING={cruise:'切・巡航',braking:'減速中',holding:'入'};
+function trialHoldingLabel(u){return `停止力：${u.order?.holding==='on'?'常に入':'自動'}（${TRIAL_HOLDING[C.holdingState(u)]}）`;}
+// 2026-12-23 (additional review) It is the pilot's switch and goes with the pilot: left on a ship handed back to the map, that ship and its group never cruised again, and nothing on the map switches it off.
+function trialHoldingLeave(u){if(!u?.order?.holding)return;const {holding,...order}=u.order;u.order=order;}
+function trialHoldingToggle(){const u=trialSystemsUnit();if(!u)return;u.order={...u.order,holding:u.order?.holding==='on'?'auto':'on'};trialStowUpdate(u);const b=document.querySelector('[data-trial-cmd="holding-toggle"]');if(b){b.textContent=trialHoldingLabel(u);b.setAttribute('aria-pressed',String(u.order.holding==='on'));}toast(trialHoldingLabel(u));}
+function trialShooting(){if((trial.fire||trial.fireKey||trial.fireTap>0)&&(trial.turrets||[]).some(t=>!t.dead&&trialRecoilGun(t)&&trialGunOrdered(t)))trial.recoilAt=trial.t||0;return Number.isFinite(trial.recoilAt)&&(trial.t||0)>=trial.recoilAt&&(trial.t||0)-trial.recoilAt<C.SHIELD_STOW.standDownS;}
+function trialStowUpdate(u=trialSystemsUnit()){if(!u/* 2026-12-16 J12-c-0 第4弾: a flown craft stows its shield as a ship does */)return false;const B=trial.battle,foe=(trial.targets||[]).some(t=>!t.ally&&!t.dead/* a buoy shot away comes back: still a target */)||!!(B?.b&&!B.result&&C.stowFoeExpected(B.b.units,B.me?.team??0))/* 2026-12-18 #151 (user「防衛状態とか敵が出てくることがわかってるならシールドを張るべきでは」): an enemy on its way out of hyperspace counts, so the flown ship meets it deployed (it stowed at the start and the arrival's fire found it with nothing up) */,now=C.shieldStowUpdate(u,foe||trialShooting());if(typeof document!=='undefined')for(const [cmd,label] of [['stow-cycle',trialStowLabel(u)],['holding-toggle',trialHoldingLabel(u)]]){const b=document.querySelector(`[data-trial-cmd="${cmd}"]`);if(b&&b.textContent!==label)b.textContent=label;}return now;}
 function trialCycleStow(){const u=trialSystemsUnit();if(!u/* 2026-12-16 J12-c-0 第4弾: a flown craft cycles its stow as a ship does */)return;const m=C.SHIELD_STOW.modes,next=m[(m.indexOf(C.shieldStowMode(u))+1)%m.length];u.order={...u.order,stow:next};trialStowUpdate(u);const b=document.querySelector('[data-trial-cmd="stow-cycle"]');if(b){b.textContent=trialStowLabel(u);b.setAttribute('aria-pressed',String(next!=='auto'));}toast(trialStowLabel(u));}
 const TRIAL_GUN_SWITCH_NAME={ion:'イオン砲 ',heavy:'艦首砲 ',laser:'ターボレーザー '};
 function trialToggleGunSwitch(kind){const u=trialSystemsUnit();if(!u)return;const on=kind==='heavy'?u.order?.heavy==='on':u.order?.[kind]!=='off';u.order={...u.order,[kind]:on?'off':kind==='laser'?'auto':'on'};const name=TRIAL_GUN_SWITCH_NAME[kind]||'',b=document.querySelector(`[data-trial-cmd="${kind}-toggle"]`);if(b){const now=!on;b.setAttribute('aria-pressed',String(now));b.textContent=name+(now?'ON':'OFF');}toast(name+(on?'OFF':'ON'));}
@@ -9687,16 +9752,18 @@ function trialLoadMeter(hud,pw){
  if(box.dataset.level!==level)box.dataset.level=level;const v=String(Math.min(150,pct??0));if(box.getAttribute('aria-valuenow')!==v)box.setAttribute('aria-valuenow',v);
  const label=box.querySelector('[data-th="load"]'),text=pct==null?'炉心 —':`炉心 ${pct}%`;if(label&&sourceText(label)!==text)label.textContent=text;
 }
+// 2026-12-23 #184: normal travel is some 10 to 90 km/s, where the design screen and the cruise row speak in km/s
+const trialSpeedText=v=>Math.abs(v)>=1e5?`${num(Math.round(v/1000))} km/s`:Math.abs(v)>=1e4?`${(v/1000).toFixed(1)} km/s`:`${num(Math.round(v))} m/s`;
 function trialHudUpdate(full){
  const hud=$('#trialHud');if(!hud||!trial.on&&!full)return;trialFoilUpdateControls();const a=trialAttitude(),q=k=>hud.querySelector(`[data-th="${k}"]`),set=(k,v)=>{const e=q(k);if(e&&sourceText(e) !== String(v))e.textContent=v;};
  const v=trial.vf,p=trial.p,max=trialMaxRates(),deg=x=>x*180/Math.PI;
- set('speed',v>=1e5?`${num(Math.round(v/1000))} km/s`:`${num(Math.round(v))} m/s`);set('head',String(Math.round(a.heading)%360).padStart(3,'0')+'°');set('alt',trialSys().noBody?'—':`${(a.alt/1000).toFixed(1)} km`);
+ set('speed',trialSpeedText(v));set('head',String(Math.round(a.heading)%360).padStart(3,'0')+'°');set('alt',trialSys().noBody?'—':`${(a.alt/1000).toFixed(1)} km`);
  set('pitch',`${deg(a.pitch)>=0?'+':''}${deg(a.pitch).toFixed(1)}°`);const b=deg(a.bank);set('bank',Math.abs(b)<.05?'0.0°':`${b>0?'右':'左'} ${Math.abs(b).toFixed(1)}°`);
  set('where',trialWhere());trialSelfUpdate(hud);trialHyperUpdate(hud);trialFlightReadouts(hud);
  const s=Math.floor(trial.t);set('clock',`T+${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`);set('cam','視点 '+trialCamName(trial.camMode));set('camq',trialCamName(trial.camMode));
- const r=trial.rec,g=trial.gun;const B=trial.battle;if(B&&!B.plan?.targets){const foes=B.b.units.filter(u=>u.team===1&&!u.sortie/* 2026-12-18 #127 ships, not their craft */),up=foes.filter(u=>!u.dead&&!C.outOfAction(u)&&!u.absent).length,last=B.ticker[B.ticker.length-1];set('records',`戦況　敵 ${up}/${foes.length} 隻 · 撃沈 ${foes.filter(u=>u.dead).length} · 戦闘不能 ${foes.filter(u=>!u.dead&&u.out).length} · 射撃 ${num(g.shots)} 発 / 命中 ${num(Math.round(g.hits))}${last?' ｜ '+last.text:''}`);}else set('records',`公試記録　最高速力 ${num(Math.round(r.top))} m/s · 0→全速 ${r.accel==null?(r.run?'計測中…':'—'):Math.round(r.accel)+' 秒'} · 全舵旋回径 ${r.turn==null?'—':(r.turn/1000).toFixed(1)+' km'} · 射撃 ${num(g.shots)} 発${g.missiles?` · ミサイル ${num(g.missiles)} 発`:''} / 命中 ${num(Math.round(g.hits))} / 撃破 ${g.kills}${g.pdKills?` · 点防御 撃墜 ${g.pdKills}`:''}${trialSwRecord()}`);
+ const r=trial.rec,g=trial.gun;const B=trial.battle;if(B&&!B.plan?.targets){const foes=B.b.units.filter(u=>u.team===1&&!u.sortie/* 2026-12-18 #127 ships, not their craft */),up=foes.filter(u=>!u.dead&&!C.outOfAction(u)&&!u.absent).length,last=B.ticker[B.ticker.length-1];set('records',`戦況　敵 ${up}/${foes.length} 隻 · 撃沈 ${foes.filter(u=>u.dead).length} · 戦闘不能 ${foes.filter(u=>!u.dead&&u.out).length} · 射撃 ${num(g.shots)} 発 / 命中 ${num(Math.round(g.hits))}${last?' ｜ '+last.text:''}`);}else set('records',`公試記録　最高速力 ${trialSpeedText(r.top)} · 0→全速 ${r.accel==null?(r.run?'計測中…':'—'):Math.round(r.accel)+' 秒'} · 全舵旋回径 ${r.turn==null?'—':(r.turn/1000).toFixed(1)+' km'} · 射撃 ${num(g.shots)} 発${g.missiles?` · ミサイル ${num(g.missiles)} 発`:''} / 命中 ${num(Math.round(g.hits))} / 撃破 ${g.kills}${g.pdKills?` · 点防御 撃墜 ${g.pdKills}`:''}${trialSwRecord()}`);
  const rp=q('records');if(rp)rp.hidden=!trialRecordsOn();set('recbtn',trialRecordsOn()?'記録を隠す':'記録を表示');set('swarcbtn',trial.swArc===false?'超兵器の射界を表示':'超兵器の射界を隠す');
- const w=q('warn');if(w){const hint=trialArcHint(),txt=trialPropulsionWarning()||trialCraftSystemsWarning()||trial.warn||(trial.controlBrake?'管制速度まで減速中':'')/* 2026-12-09 #97 the governor's notice, after every warning of the step (the atmosphere, the edge, a friend in the line of fire, a patrol alert): trial.warn is cleared each step and the others test it, so set there it either never showed or hid them (browser check, regression review) */||(trial.level?'姿勢を水平に戻しています…':'')||hint;w.hidden=!txt;if(sourceText(w) !== String(txt))w.textContent=txt;}
+ const w=q('warn');if(w){const hint=trialArcHint(),txt=trialPropulsionWarning()||trialCraftSystemsWarning()||trial.warn||(trial.controlBrake?trial.controlSpeed>=trialTopSpeed(trialSystemsUnit())*(1-1e-9)?'最高速度まで減速中':'管制速度まで減速中':'')/* 2026-12-09 #97 the governor's notice, after every warning of the step (the atmosphere, the edge, a friend in the line of fire, a patrol alert): trial.warn is cleared each step and the others test it, so set there it either never showed or hid them (browser check, regression review) */||(trial.level?'姿勢を水平に戻しています…':'')||hint;w.hidden=!txt;if(sourceText(w) !== String(txt))w.textContent=txt;}
  const bar=q('speedbar');if(bar)bar.style.height=(trialMainOutput()*100).toFixed(1)+'%';
  const throttle=trialThrottleCommand(),lever=hud.querySelector('[data-th-throttle]');if(lever&&Number(lever.value)!==throttle*100)lever.value=String(throttle*100);
  const row=hud.querySelector('[data-th-row="rudder"]');if(row){row.querySelector('.ord').style.left=((trial.rudder+2)/4*100)+'%';row.querySelector('.act').style.left=(C.clamp(trial.w[1]/(max[1]||1),-1,1)*50+50).toFixed(1)+'%';}set('rudder',TRIAL_RUDDER[trial.rudder+2]);
@@ -9776,7 +9843,7 @@ function trialSelfUpdate(hud){
 // The status line of a jump, phase by phase (left: seconds to the far end of the tunnel).
 function trialHyperText(j,d,left){
  const c=`光速の ${(trial.vf/LIGHT*100).toFixed(trial.vf<LIGHT*.01?2:1)}%`;
- return j.phase==='spool'?((typeof trialHyperReady!=='function'||trialHyperReady())?`ハイパードライブ充填中 · ${d}へ ${Math.max(0,JUMP.spool-j.t).toFixed(1)} 秒`:trialHyperChargeText(d)):j.phase==='accel'||j.phase==='enter'?`ハイパードライブ加速 · ${c} / 50% — ハイパースペースへ突入`:j.phase==='tunnel'?`ハイパースペース航行中${d?` · ${d}まで`:''}${Number.isFinite(left)?` ${trialDurText(Math.ceil(left))}`:''}`:j.phase==='exit'?`リアルスペースへ復帰 · 亜光速`:j.phase==='brake'?`亜光速から減速 · ${trial.vf>=1e5?`秒速 ${num(Math.round(trial.vf/1000))} km`:`${num(Math.round(trial.vf))} m/s`}`:`${trialSys().name}に到着`;
+ return j.phase==='spool'?((typeof trialHyperReady!=='function'||trialHyperReady())?`ハイパードライブ充填中 · ${d}へ ${Math.max(0,JUMP.spool-j.t).toFixed(1)} 秒`:trialHyperChargeText(d)):j.phase==='accel'||j.phase==='enter'?`ハイパードライブ加速 · ${c} / 50% — ハイパースペースへ突入`:j.phase==='tunnel'?`ハイパースペース航行中${d?` · ${d}まで`:''}${Number.isFinite(left)?` ${trialDurText(Math.ceil(left))}`:''}`:j.phase==='exit'?`リアルスペースへ復帰 · 亜光速`:j.phase==='brake'?`亜光速から減速 · ${trial.vf>=1e4?`秒速 ${trial.vf>=1e5?num(Math.round(trial.vf/1000)):(trial.vf/1000).toFixed(1)} km`:`${num(Math.round(trial.vf))} m/s`}`:`${trialSys().name}に到着`;
 }
 // v24 The hyperdrive fills from spare power (C.hyperChargeStep); the spool waits until it is full.
 function trialHyperReady(){const u=typeof trialSystemsUnit==='function'?trialSystemsUnit():null;return !u||typeof C.hyperCharged!=='function'||C.hyperCharged(u)>=1;}
@@ -9796,8 +9863,8 @@ function trialCommand(cmd){
  if(cmd==='tele+')trialSetThrottle(trialThrottleCommand()+.01);else if(cmd==='tele-')trialSetThrottle(trialThrottleCommand()-.01);
  else if(cmd==='idle')trialSetThrottle(0);
  else if(cmd==='pd-auto')trialSetDefense(!trialDefenseEnabled());
- else if(cmd==='shield-refill'){const u=trialSystemsUnit();if(u&&!u.shieldRefill&&u.shieldMax>0){u.order={...u.order,shield:'refill'};toast('シールド再充填：シールドを一度消して張り直します');}}
  else if(cmd==='stow-cycle')trialCycleStow();
+ else if(cmd==='holding-toggle')trialHoldingToggle();
  else if(cmd==='feed-cycle')trialCycleFeed();
  else if(cmd==='ion-toggle')trialToggleGunSwitch('ion');else if(cmd==='laser-toggle')trialToggleGunSwitch('laser');else if(cmd==='heavy-toggle')trialToggleGunSwitch('heavy');
  else if(cmd==='rudder+'||cmd==='rudder-')trial.rudder=C.clamp(trial.rudder+(cmd.endsWith('+')?1:-1),-2,2);
@@ -9870,9 +9937,15 @@ const trialStartFree=()=>!trial.rts&&!trial.spectate&&trial.returnTo!=='title'&&
 // speed at its boundary), as the fleet game's ships do. Over it, the ship brakes against its way with what its engines give at their
 // rating; at it, thrust that would add speed is cut. Not a craft, not deployed (k(M) v holds a deployed ship far under it), and not
 // while a jump is being run up (trial.jump).
+// 2026-12-23 #184: what the flown ship is held to in normal travel is its MGLT, and with escorts no more than the slowest of them can keep up with, as a
+// task force of the fleet game goes by its slowest ship (R.TF.margin of its speed: the rest is to close up with). An escort slower than the flagship fell
+// behind for good (a Dreadnaught-class 189 km behind an Imperial I-class after a minute).
+function trialTopSpeed(unit){
+ let top=C.normalTopSpeed(unit)||Infinity;for(const e of trial.escorts||[]){const x=escortSystemsUnit(e);if(x&&!x.out&&!x.dead)top=Math.min(top,(C.normalTopSpeed(x)||Infinity)*R.TF.margin);}return top;
+}
 function trialControlAccel(unit,acc,motion,dt){
- trial.controlSpeed=null;const was=trial.controlBrake;trial.controlBrake=false;if(!unit/* 2026-12-16 J12-c-0 第4弾 (regression review): a flown craft stowed is held to the controlled speed as a ship */||trial.rts||trial.jump&&(trial.jump.phase!=='spool'||C.hyperCharged(unit)>=1)/* 2026-12-09 #97 B: the control is lifted once the drive is charged for the jump (spec §3); while it charges the ship is still held to the controlled speed */||!C.shieldStowed(unit)||unit.out||unit.dead||!(dt>0))return acc;
- const lim=C.controlledSpeedPlan(trialScene(),trial.P,trial.V,motion.acc0,dt),v=tv.len(trial.V);trial.controlSpeed=lim;if(!(v>0))return acc;const dir=tv.scale(trial.V,1/v);
+ trial.controlSpeed=null;const was=trial.controlBrake;trial.controlBrake=false;if(!unit/* 2026-12-16 J12-c-0 第4弾 (regression review): a flown craft stowed is held to the controlled speed as a ship */||trial.rts&&unit.hyperBurst||trial.jump&&(trial.jump.phase!=='spool'||C.hyperCharged(unit)>=1)/* 2026-12-09 #97 B: the control is lifted once the drive is charged for the jump (spec §3); while it charges the ship is still held to the controlled speed */||!C.cruising(unit)/* 2026-12-22 #184: without the holding force */||unit.out||unit.dead||!(dt>0))return acc;
+ const lim=Math.min(trial.rts?Infinity/* the fleet game's pilot view is left out of the traffic control (2026-12-09) */:C.controlledSpeedPlan(trialScene(),trial.P,trial.V,motion.acc0,dt),trialTopSpeed(unit)/* 2026-12-22 #184: its MGLT is its top speed in normal travel; 2026-12-23 on the strategic map too, where a ship flown by hand had none and passed the ships under orders 75 times over in a minute */),v=tv.len(trial.V);if(!Number.isFinite(lim))return acc;trial.controlSpeed=lim;if(!(v>0))return acc;const dir=tv.scale(trial.V,1/v);
  if(v>lim*(was?1:1.001)){trial.controlBrake=true;return tv.scale(dir,-Math.min(Math.max(0,motion.acc),(v-lim)/dt));}
  const along=tv.dot(acc,dir),room=Math.max(0,(lim-v)/dt);return along>room?tv.add(acc,dir,-(along-room)):acc;
 }
@@ -9984,12 +10057,12 @@ function escortsStep(dt){
  const up0=tv.norm(trial.P),preparing=j&&!trialJumpCommitted();
  for(const e of es){
   if(preparing){e.gone=false;e.stretch=1;e.burstV0=null;}
-  const want=tv.add(trial.P,trialApply(trial.R,e.slot)),err=tv.sub(want,e.pos),d=tv.len(err),vmax=trialSystemsUnit()?.stowed/* 2026-12-16 J12-c-0 第4弾: a flown craft stows its shield as a ship does */?Infinity/* stowed with the flagship: no top speed */:Number.isFinite(e.p.maxSpeed)&&e.p.maxSpeed>0?e.p.maxSpeed:Infinity;
+  const want=tv.add(trial.P,trialApply(trial.R,e.slot)),err=tv.sub(want,e.pos),d=tv.len(err),vmax=C.cruising(trialSystemsUnit())/* 2026-12-22 #184 */?j&&!(trial.controlSpeed>0)?Infinity/* 2026-12-23 the flagship runs up to its jump with the control lifted (trialControlAccel): the escorts run with it */:C.normalTopSpeed(e)||Infinity/* cruising with the flagship: its MGLT in normal travel */:Number.isFinite(e.p.maxSpeed)&&e.p.maxSpeed>0?e.p.maxSpeed:Infinity;
   // v27 While the drives charge the escorts keep station (no gathering way: the hyperdrive makes the burst).
   let goal=tv.add(trial.V,err,Math.min(.35,1/(1+d/4000)));const gl=tv.len(goal);if(gl>vmax)goal=tv.scale(goal,vmax/gl);
   // Clear of the flagship and of each other.
   for(const o of [{pos:trial.P,L:trial.p.len},...es.filter(x=>x!==e).map(x=>({pos:x.pos,L:x.p.len}))]){const r=tv.sub(e.pos,o.pos),l=tv.len(r),min=(e.p.len+o.L)*.62;if(l<min&&l>1)goal=tv.add(goal,r,(min-l)/l*.6);}
-  const unit=escortSystemsUnit(e);{const me=trialSystemsUnit();if(unit&&!C.craftUnit(unit))C.shieldStowSet(unit,!!(me?.stowed&&!unit.out&&!unit.dead))/* 2026-12-07 through Core: stowing switches the field off, deploying refills it */;}/* stage 2: an escort outside a battle keeps the flagship's state, so it is not left behind */const planned=C.propulsionMotion(unit),required=C.propulsionTargetAcceleration(unit,e.V,goal,dt),need=tv.len(required),motion=escortPowerStep(e,dt,planned.acc0>0?C.clamp(need/planned.acc0,0,1):0),acceleration=unit.out?tv.scale(tv.norm(e.pos),-C.HULL_FALL.g):need>0?tv.scale(required,Math.min(1,Math.max(0,motion.acc)/need)):[0,0,0],next=C.integratePropulsionMotion(unit,e.V,acceleration,dt,{forward:e.f||trialCol(e.R,0)});
+  const unit=escortSystemsUnit(e);{const me=trialSystemsUnit();if(unit&&!C.craftUnit(unit))C.shieldStowSet(unit,!!(me?.stowed&&!unit.out&&!unit.dead))/* 2026-12-07 through Core: stowing switches the field off, deploying refills it */;if(unit)C.cruiseSet(unit,C.cruising(me)&&!unit.out&&!unit.dead)/* 2026-12-22 #184 the holding force too */;}/* stage 2: an escort outside a battle keeps the flagship's state, so it is not left behind */const planned=C.propulsionMotion(unit),required=C.propulsionTargetAcceleration(unit,e.V,goal,dt),need=tv.len(required),motion=escortPowerStep(e,dt,planned.acc0>0?C.clamp(need/planned.acc0,0,1):0),acceleration=unit.out?tv.scale(tv.norm(e.pos),-C.HULL_FALL.g):need>0?tv.scale(required,Math.min(1,Math.max(0,motion.acc)/need)):[0,0,0],next=C.integratePropulsionMotion(unit,e.V,acceleration,dt,{forward:e.f||trialCol(e.R,0)});
   e.V=next.velocity;e.pos=tv.add(e.pos,next.displacement);
   // The bow follows the way it moves (the flagship's heading when it is nearly still), turning at its own rate.
   const sp=tv.len(e.V);e.lvl=motion.acc>0?C.engineLevel(unit):0;const tf=sp>25?tv.norm(e.V):trialCol(trial.R,0),k=(1-Math.exp(-dt*Math.max(0,(e.p.turnRate||0)*6)))*motion.turn;e.f=tv.norm(tv.add(e.f,tv.sub(tf,e.f),k));
@@ -10005,6 +10078,7 @@ function escortsDraw(){const es=trial.escorts||[],tun=trial.jump?.phase==='tunne
 function escortsFire(dt,lock,firing){
  const es=trial.escorts;if(!es?.length)return;
  for(const e of es){const unit=escortSystemsUnit(e);C.syncPowerLossDisabled(unit);e.gun-=dt;if(unit.out||unit.dead||!firing||!lock||!lock.alive||e.gun>0||trialJumpCommitted())continue;const rel=tv.sub(lock.pos,e.pos),d=tv.len(rel);if(d>C.fleetReach(e.p)){e.gun=.5;continue;}
+  if(C.cruising(unit)){e.gun=.25;continue;}/* 2026-12-22 #184 no holding force: its turbolasers do not fire */
   const me={pos:trial.P,rot:trial.R,radius:trial.p.len*.5,semi:[trial.p.len*.5,(trial.p.height||trial.p.len*.2)*.5,(trial.p.width||trial.p.len*.5)*.5]};if(trialBoxOnLine(me,e.pos,tv.scale(rel,1/d),d)){e.gun=.4;continue;}
   e.gun=1.1+Math.random()*.9;const spd=C.fleetBoltMps?.(e.p)||TRIAL_GUN.boltSpeed/* 2026-12-17 R24: the escort's bolts fly at its guns' own speed (Core fleetBoltMps) */,t=trialIntercept(rel,tv.sub(lock.vel,e.V),spd)||d/spd,own=C.fleetReach(e.p,{spread:true})/* the guns' own reach for the spread and the bolt's flight; the eye range (Q-9) only ends where it fires (physics review of J12-a) */,aim=C.gunScatter(tv.norm(tv.add(rel,tv.sub(lock.vel,e.V),t)),e.p,C.gunSpreadRange(own,'close'));
   sndAt('laser_light',e.pos,{gain:.55,pitch:1.15});
@@ -10154,7 +10228,7 @@ function trialJumpStep(dt){
   if(j.readiness.reason==='hyper-unpowered')return;
  }
  j.t+=dt;j.age=(j.age||0)+dt;const next=p=>{j.phase=p;j.t=0;if(p==='exit')j.exit0=j.age;};
- if(j.phase==='spool'){if(!j.follow&&j.t>=JUMP.spool&&j.readiness?.ready){next('enter');j.burst=C.hyperspaceBurstStart(trial.V,j.dir,C.motionMassKg(unit?.p));j.burstFrom=trial.P.slice();if(unit){unit.hyperBurst=j.burst;C.shieldStowSet(unit,true)/* 2026-12-10 #97 (user「ハイパードライブを起動した時にシールドを切る」) */;}for(const e of trial.escorts||[]){e.burst=C.hyperspaceBurstStart(e.V,j.dir,C.motionMassKg(e.p));{const eu=escortSystemsUnit(e);if(eu)C.shieldStowSet(eu,true);}e.burstFrom=Array.isArray(e.pos)?e.pos.slice():null;}trial.w=[0,0,0];j.block=trialDepartureBlock(j.dir)/* X-3 */;if(trial.battle&&!trial.battle.result)j.departed=spaceDepartEscorts()/* X-3: they go as the burst begins */;}}
+ if(j.phase==='spool'){if(!j.follow&&j.t>=JUMP.spool&&j.readiness?.ready){next('enter');j.burst=C.hyperspaceBurstStart(trial.V,j.dir,C.motionMassKg(unit?.p));j.burstFrom=trial.P.slice();if(unit){unit.hyperBurst=j.burst;C.shieldStowUpdate(unit,false)/* 2026-12-10 #97 (user「ハイパードライブを起動した時にシールドを切る」) */;}for(const e of trial.escorts||[]){e.burst=C.hyperspaceBurstStart(e.V,j.dir,C.motionMassKg(e.p));{const eu=escortSystemsUnit(e);if(eu){C.shieldStowSet(eu,true);C.cruiseSet(eu,true);}}e.burstFrom=Array.isArray(e.pos)?e.pos.slice():null;}trial.w=[0,0,0];j.block=trialDepartureBlock(j.dir)/* X-3 */;if(trial.battle&&!trial.battle.result)j.departed=spaceDepartEscorts()/* X-3: they go as the burst begins */;}}
  else if(j.phase==='accel'){if(j.follow&&j.t>=JUMP.accel)next('enter');}
  else if(j.phase==='enter'){
   if(!j.follow&&!j.burst){next('spool');return;}
@@ -10574,7 +10648,7 @@ async function trialFly(id){
  // hand over: the unit left keeps what the trial held for it
  const me=B.me;spaceSync();me.pos=tv.add(me.pos,me.velocity||[0,0,0],-B.acc);/* units are drawn carried forward by B.acc: without this it would jump ahead */if(trial.energy&&Number.isFinite(me.energy))me.energy=Math.min(me.p.wCap||trial.energy.E,trial.energy.E);
  cur.turrets=trial.turrets;cur.launchers=trial.launchers;/* its guns' reload and charge and its launchers' rounds wait for the player's return */
- const wasDocked=!!me.trialDocked;me.manual=false;delete me.swFrame;me.dockCorridor=false;delete me.trialDocked;me.key=cur.plain;if(me.wing){me.wing.recall=wasDocked||me.wing.recall;}else me.trialParked=true;
+ const wasDocked=!!me.trialDocked;me.manual=false;trialHoldingLeave(me);delete me.swFrame;me.dockCorridor=false;delete me.trialDocked;me.key=cur.plain;if(me.wing){me.wing.recall=wasDocked||me.wing.recall;}else me.trialParked=true;
  u.plainKey=next.plain;u.key=next.trial.key;if(u.docked)delete u.docked;trialFlyAdopt(next.trial,u,next);
  spaceLog('操縦を移す',u);toast(u.id===F.home?'母艦の操縦に戻りました':`${esc(u.name)} の操縦に移りました`);return true;
 }
@@ -11932,7 +12006,7 @@ function zonesHTML(){
  const store=zoneStoreHTML;
  const zrow=z=>zrow0(z)+store(z);
  const zrow0=z=>z.structure!=null?`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>構造物 ${z.structure}（${esc(C.ZONE_KINDS[z.kind].name)}）</span><b>${zoneM3(z.volume)}</b></button><span class="note">構造物の設定で決まります</span></div>`:`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>区画 ${z.id}</span><b>${zoneM3(z.volume)}</b></button><select data-zone-kind="${z.id}" aria-label="区画 ${z.id} の種類">${kinds.map(([k,v])=>`<option value="${k}"${k===z.kind?' selected':''}>${v.name}</option>`).join('')}</select><span class="zone-split">${ZONE_AXES.map((n,a)=>`<button type="button" class="btn" data-zone-split="${z.id}:${a}">${n}に割る</button>`).join('')}</span></div>`;
- const crow=c=>{const [lo,hi]=c.range;return `<div class="zone-cut${st.zone.cut===c.id?' on':''}"><button type="button" class="zone-pick" data-zone-cut-pick="${c.id}"><span>仕切り ${c.id}（${ZONE_AXES[c.axis]}）</span><b data-zone-cut-label="${c.id}">${zonePos(c.at)}</b></button><input type="range" data-zone-cut="${c.id}" min="${lo}" max="${hi}" step="any" value="${c.at}" aria-label="仕切り ${c.id} の位置"${hi>lo?'':' disabled'}><button type="button" class="btn" data-zone-merge="${c.id}">仕切りを外す</button>${st.zone.cut===c.id?zoneCutArmorRow(c):''}</div>`;};
+ const crow=c=>{const [lo,hi]=c.range;return `<div class="zone-cut${st.zone.cut===c.id?' on':''}"><button type="button" class="zone-pick" data-zone-cut-pick="${c.id}"><span>仕切り ${c.id}（${ZONE_AXES[c.axis]}）</span><b data-zone-cut-label="${c.id}">${zonePos(c.at)}</b></button><input type="range" data-zone-cut="${c.id}" min="${lo}" max="${hi}" step="any" value="${c.at}" aria-label="仕切り ${c.id} の位置"${hi>lo?'':' disabled'}><button type="button" class="btn" data-zone-merge="${c.id}">仕切りを外す</button>${zoneCutArmorRow(c)/* 2026-12-22 #186 (user「区画壁の装甲は区画メニューの仕切りに装甲圧を決められるようにして」): on every partition's card, not only the picked one's */}</div>`;};
  const totals=Object.entries(C.ZONE_KINDS).filter(([k,v])=>!v.structureOnly||R.total[k]>0||R.zones.some(z=>z.kind===k&&!Number.isFinite(z.volume))).map(([k,v])=>`<div><dt><i class="zone-dot" style="background:${css(k)}"></i>${v.name}</dt><dd>${zoneM3(R.total[k]??0)}</dd></div>`).join('');
  return `<div class="pgroup blueprint-card" id="zone-editor"><h4>区画割</h4>${zoningHTML()}<p class="note">船体と構造物の中（はじめは全部が空き区画）を仕切りで割り、割った区画ごとに種類（空き・格納・貯蔵）を決めます。割らなければ全部が空き区画です。部品は空き区画に置きます。格納区画・貯蔵区画は部品より優先で、そこへ置いた部品は働きません（砲の基部は入り込めます）。高さの仕切りと、格納区画・貯蔵区画の箱は甲板の境目（${num(C.DECK_PITCH)} m おき）にそろいます。熱変換と乗員の居住区画は、甲板の空きに自動で割り当てます（「甲板」の窓で見られます）。</p><p><button type="button" class="btn sm ghost" data-design-open="decks">甲板を開く</button></p><dl class="engineering-stats">${totals}</dl><button class="btn" data-zone-view>${st.zone.show?'区画割の表示を隠す':'区画割を透視'}</button><h4>区画</h4><div class="zone-list">${R.zones.map(zrow).join('')}</div>${R.cuts.length?`<h4>仕切り</h4><div class="zone-list">${R.cuts.map(crow).join('')}</div><p class="note">バーを動かすか、仕切りを選んで 3D 画面でドラッグすると位置が変わります。</p>`:''}<p class="note">格納区画は、出入口のある格納庫に接していると艦載機が出入りできます。貯蔵区画には、レーザーガス・予備弾・乗員物資を割り当てて積みます。残りは貨物の空きです。ハイパーマターはハイパーマター貯蔵庫に積みます。</p></div>`/* 2026-12-17 #144 the decks have their own window */;
 }
@@ -11952,8 +12026,18 @@ let zoneFillHull=null;
    as steps meanwhile, is gone. While the hull's plates are on their way from the Worker, the last picture of the same design stays. */
 let zoneLastFitted=null,zoneLastShip=null,zoneLastShape=null;
 function zoneFillActive(){return !!ship&&st.view==='xray'&&fleet.mode==='design'&&!trial.on&&!voy.open;}
+/* 2026-12-22 #186 (user「装甲化の仕切りは実際にそのように描画されるべきでは」): the armored partitions and the plates round the machinery (集中防御) as solid plates of their own thickness, cut to the
+   ship's section (Core.zoneArmorSolids), in the see-through view. */
+let zoneArmorKey='',zoneArmorHull=null,zoneArmorLater=0;/* while a partition is being moved, or the 集中防御 slider, the plates wait for the hand to rest: redrawn at every step they took 0.1-0.4 s of each on an ISD */
+function zoneArmorWait(){clearTimeout(zoneArmorLater);zoneArmorLater=setTimeout(()=>{zoneArmorLater=0;refreshZoneArmor(true);},150);}
+function refreshZoneArmor(force){
+ if(zoneArmorLater)return;
+ const on=!!ship&&!!S&&st.view==='xray'&&fleet.mode==='design'&&!trial.on&&!voy.open,picked=zoneActive()?st.zone.cut:null,key=on?JSON.stringify([ship.saveId??null,ship.zones||null,ship.zoning??null,ship.armor?.cit,picked,eng.adoptedGen,eng.statsGen,ship.parts.length]):'off',hull=on?ship._geoProxy?.hull||null:null;
+ if(!force&&key===zoneArmorKey&&hull===zoneArmorHull)return;if(!on&&zoneArmorKey==='off')return;zoneArmorKey=key;zoneArmorHull=hull;let geo=null;if(on)try{geo=Gfx.meshZoneArmor(C.zoneArmorSolids(ship)||[],picked);}catch(e){geo=null;}
+ view.upload('zoneArmor',geo?.mesh||new Gfx.Geo(4));view.setLines('zoneArmor',geo?.lines||Gfx.lineSet().out());requestDraw();
+}
 function refreshZoneFill(force){
- if(!view)return;const on=zoneFillActive()&&!!S/* 2026-12-22: drawn once the Worker's shapes and figures are in, not when they failed; up to 24 s before (the call when they arrive is in onEngineStats) */,key=on?JSON.stringify([ship.saveId??null,ship.zones||null,st.zone.leaf,eng.adoptedGen,ship.parts.length,st.deck?.sel??null,st.zone.show,eng.statsGen]):'off';/* regression review 2026-12-06: the hull copy the picture is made from is part of what it shows (one path replaces the copy without a new adopted generation) */const hullCopy=on?ship._geoProxy?.hull||null:null;if(!force&&key===zoneFillKey&&hullCopy===zoneFillHull)return;zoneFillKey=key;zoneFillHull=hullCopy;
+ if(!view)return;refreshZoneArmor(force);const on=zoneFillActive()&&!!S/* 2026-12-22: drawn once the Worker's shapes and figures are in, not when they failed; up to 24 s before (the call when they arrive is in onEngineStats) */,key=on?JSON.stringify([ship.saveId??null,ship.zones||null,st.zone.leaf,eng.adoptedGen,ship.parts.length,st.deck?.sel??null,st.zone.show,eng.statsGen]):'off';/* regression review 2026-12-06: the hull copy the picture is made from is part of what it shows (one path replaces the copy without a new adopted generation) */const hullCopy=on?ship._geoProxy?.hull||null:null;if(!force&&key===zoneFillKey&&hullCopy===zoneFillHull)return;zoneFillKey=key;zoneFillHull=hullCopy;
  let geo=null;if(on)try{let pic=null;const pick=zoneActive()?st.zone.leaf:null/* the empty zone picked in the zone editor is drawn too */;try{pic=C.zoneSolidsShaped(ship,pick);}catch(e){pic=null;}
   const zoneShape=JSON.stringify(ship.zones||null);if(pic){zoneLastFitted=pic;zoneLastShip=ship;zoneLastShape=zoneShape;}else if(zoneLastShip!==ship||zoneLastShape!==zoneShape)zoneLastFitted=null/* kept only for the same design with the same zones and kinds */;
   geo=Gfx.meshZones(pic||zoneLastFitted||[],C.ZONE_KINDS,pick);}catch(e){geo=null;}
@@ -11968,8 +12052,8 @@ function refreshZoneOverlay(force){
  if(!view)return;refreshZoneFill(force);const key=zoneActive()?JSON.stringify([ship.zones||null,st.zone.leaf,st.zone.cut,eng.adoptedGen]):'off';if(!force&&key===zoneOverlayKey)return;zoneOverlayKey=key;view.setLines('zones',zoneOverlayLines());requestDraw();
 }
 function zoneMoveLive(id,at){
- beginDrag('仕切りを動かす');const r=C.zoneMove(ship,id,at);if(!r.ok)return null;
- const label=$(`[data-zone-cut-label="${id}"]`);if(label)label.textContent=zonePos(r.at);refreshZoneOverlay(true);return r.at;
+ beginDrag('仕切りを動かす');const r=C.zoneMove(ship,id,at);if(!r.ok)return null;clearTimeout(zoneArmorLater);zoneArmorLater=-1;
+ try{const label=$(`[data-zone-cut-label="${id}"]`);if(label)label.textContent=zonePos(r.at);refreshZoneOverlay(true);}finally{zoneArmorWait();}return r.at;
 }
 function zoneMoveDone(){if(!dragSnap)return;const changed=snap()!==dragSnap;if(changed){lastOp='仕切りを動かす';touch('none');}endDrag();if(!changed&&eng.statsGen<eng.gen){/* figures that arrived during the drag were dropped: ask again */eng.sentGen=eng.gen-1;kickEngine();}renderPanel();}
 // The point of the partition's own axis nearest the pointer's ray: dragging slides the partition along that axis.
@@ -11986,11 +12070,12 @@ function zoneDragStart(px,py){
  const at=zoneAxisAt(px,py,cut);if(at==null){toast('仕切りを横から見られる視点に変えてください');return false;}
  zoneDrag={id:cut.id,cut,from:cut.at,anchor:at};return true;
 }
-// #170 (user「区画分けの板に装甲化を加える」): the selected partition's plating — thickness (no cap) and density (steel to the fuel's maximum), and the
+// #170 (user「区画分けの板に装甲化を加える」): a partition's plating — thickness (no cap) and density (steel to the fuel's maximum), and the
 // heaviest shot it stops square on (a slanted shot meets more of it; the layers on a shot's way add up).
-function zoneCutArmorRow(c){const a=c.armor||{t:0,dens:C.ARMOR_DENSITY.min},stop=a.t>0?C.armorStopTT(a.t*a.dens):0;return `<div class="zone-cut-armor"><label>装甲の厚さ（m）<input type="number" inputmode="decimal" min="0" max="${C.ARMOR_MAX.cit}" step="0.05" value="${+(a.t||0).toFixed(3)}" data-zone-cut-armor-t="${c.id}" aria-label="仕切り ${c.id} の装甲の厚さ"></label><label>装甲の密度（t/m³）<input type="number" inputmode="decimal" min="${C.ARMOR_DENSITY.min}" max="${C.ARMOR_DENSITY.max.toFixed(1)}" step="0.1" value="${+(a.dens).toFixed(1)}" data-zone-cut-armor-d="${c.id}" aria-label="仕切り ${c.id} の装甲の密度"></label><output>${a.t>0?`正面から ${fTT(stop)} まで止める`:'装甲なし'}</output></div>`;}
+const zoneCutNode=id=>(function find(q){return !q?null:q.id===id&&q.a?q:q.a?find(q.a)||find(q.b):null;})(ship?.zones?.root);
+function zoneCutArmorRow(c){const a=c.armor||{t:0,dens:C.ARMOR_DENSITY.min},stop=a.t>0?C.armorStopTT(a.t*a.dens):0;return `<div class="zone-cut-armor"><label>装甲の厚さ（m）<input type="number" inputmode="decimal" min="0" max="${C.ARMOR_MAX.cit}" step="any" value="${+(a.t||0).toFixed(3)}" data-zone-cut-armor-t="${c.id}" aria-label="仕切り ${c.id} の装甲の厚さ"></label><label>装甲の密度（t/m³）<input type="number" inputmode="decimal" min="${C.ARMOR_DENSITY.min}" max="${C.ARMOR_DENSITY.max.toFixed(1)}" step="any" value="${+(a.dens).toFixed(1)}" data-zone-cut-armor-d="${c.id}" aria-label="仕切り ${c.id} の装甲の密度"></label><output>${a.t>0?`正面から ${fTT(stop)} まで止める`:'装甲なし'}</output></div>`;}
 function zoneDragMove(px,py){if(!zoneDrag)return;const at=zoneAxisAt(px,py,zoneDrag.cut);if(at==null)return;const now=zoneMoveLive(zoneDrag.id,zoneDrag.from+at-zoneDrag.anchor);if(now!=null){const input=$(`[data-zone-cut="${zoneDrag.id}"]`);if(input)input.value=now;}}
-function zoneDragEnd(cancel=false){if(!zoneDrag)return;if(cancel&&dragSnap){/* back exactly where it was (not clamped again), and the lines with it (review 2026-12-05) */const n=(function find(q){return !q?null:q.id===zoneDrag.id?q:q.a?find(q.a)||find(q.b):null;})(ship.zones?.root);if(n&&n.a)n.at=zoneDrag.from;}zoneDrag=null;zoneMoveDone();refreshZoneOverlay(true);}
+function zoneDragEnd(cancel=false){if(!zoneDrag)return;if(cancel&&dragSnap){/* back exactly where it was (not clamped again), and the lines with it (review 2026-12-05) */const n=zoneCutNode(zoneDrag.id);if(n&&n.a)n.at=zoneDrag.from;}zoneDrag=null;zoneMoveDone();refreshZoneOverlay(true);}
 function bindZones(){
  $('#panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!ship)return;const d=b.dataset;
   if(d.deckPick!=null){st.deck.sel=+d.deckPick;renderPanel();refreshZoneOverlay(true);return;}
@@ -12003,7 +12088,7 @@ function bindZones(){
  $('#panel').addEventListener('input',e=>{const t=e.target;if(t.dataset&&'zoneStoreKind'in t.dataset){const b=t.parentElement?.querySelector('b');if(b)b.textContent=t.value+'%';return;}if(t.dataset&&'zoneStoreCompress'in t.dataset){const b=t.parentElement?.querySelector('b'),raw=t.type==='range'?tankLogK(+t.value):+t.value;if(b&&Number.isFinite(raw))b.textContent=tankCompressOut(C.clamp(raw,1,C.HYPERMATTER_TANK.kMax));return;}/* 2026-12-21 #176 */if(!t.dataset||!('zoneCut'in t.dataset)||!ship)return;const id=+t.dataset.zoneCut;if(st.zone.cut!==id){st.zone.cut=id;st.zone.leaf=null;}zoneMoveLive(id,+t.value);});
  $('#panel').addEventListener('change',e=>{const t=e.target;if(!t.dataset||!ship)return;
   if('zoneCut'in t.dataset){zoneMoveDone();return;}
-  if('zoneCutArmorT'in t.dataset||'zoneCutArmorD'in t.dataset){const id=+(t.dataset.zoneCutArmorT??t.dataset.zoneCutArmorD),row=t.closest('.zone-cut-armor'),tv=+row.querySelector('[data-zone-cut-armor-t]').value,dv=+row.querySelector('[data-zone-cut-armor-d]').value;if('zoneCutArmorD'in t.dataset&&!(tv>0)){toast('先に装甲の厚さを入れてください');renderPanel();return;}mutate('仕切りの装甲を変える',()=>{const r=C.zoneSetCutArmor(ship,id,tv,dv);if(!r.ok)return r.error;},'none');st.zone.cut=id;renderPanel();refreshZoneOverlay(true);return;}/* #170 */
+  if('zoneCutArmorT'in t.dataset||'zoneCutArmorD'in t.dataset){const id=+(t.dataset.zoneCutArmorT??t.dataset.zoneCutArmorD),dens='zoneCutArmorD'in t.dataset,was=zoneCutNode(id)?.armor||{t:0,dens:C.ARMOR_DENSITY.min},v=+t.value;if(t.value===''||!Number.isFinite(v)||v<0||dens&&!(v>0)){renderPanel();return;}if(dens&&!(was.t>0)){toast('先に装甲の厚さを入れてください');renderPanel();return;}const tv=dens?was.t:v,dv=dens?v:was.dens;/* 2026-12-22 #186 the field that was not touched keeps its stored value, not the rounded one shown */mutate('仕切りの装甲を変える',()=>{const r=C.zoneSetCutArmor(ship,id,tv,dv);if(!r.ok)return r.error;},'none');st.zone.cut=id;renderPanel();refreshZoneOverlay(true);return;}/* #170 */
   if('zoneStoreCompress'in t.dataset){/* 2026-12-21 #176 a storage zone's compression: the slider runs on the tank's logarithmic scale, the number box takes the value itself */const id=+t.dataset.zoneStoreCompress,c=C.zoneContents(ship,id),raw=t.type==='range'?tankLogK(+t.value):+t.value;if(!Number.isFinite(raw))return;const k=C.clamp(Math.round(raw*100)/100,1,C.HYPERMATTER_TANK.kMax),next={...c,compress:k};delete next.free;mutate('貯蔵区画の圧縮率を変える',()=>{const r=C.zoneSetContents(ship,id,next);if(!r.ok)return r.error;},'none');renderPanel();return;}
   if('zoneStoreKind'in t.dataset){const id=+t.dataset.zoneStoreId,k=t.dataset.zoneStoreKind,c=C.zoneContents(ship,id),others=C.STORE_KEYS.filter(x=>x!==k).reduce((n,x)=>n+c[x],0),next={...c,[k]:Math.min(Math.max(0,+t.value/100),Math.max(0,1-others))/* a share cannot take what the other two hold */};delete next.free;mutate('貯蔵区画の中身を変える',()=>{const r=C.zoneSetContents(ship,id,next);if(!r.ok)return r.error;},'none');renderPanel();return;}
   if('shipZoning'in t.dataset){const v=t.value;mutate('内部の扱いを変える',()=>{ship.zoning=v==='parts'?'parts':'decks';},'all');st.zone.leaf=null;st.zone.cut=null;renderPanel();refreshZoneOverlay(true);return;}/* 2026-12-16 #135 (user「区画化か非区画化が選べる（非区画の場合全部パーツ配置）」); 2026-12-22 for a design of any size */
@@ -13342,6 +13427,15 @@ function voyRestoreEmbarked(data){
   }
  }
  delete data.embarkedDesigns;return data;
+}
+// 2026-12-23 (additional review) A mission keeps its squadrons with their craft's keys and records. A bundled craft's key follows its figures, so after a change of their version the
+// squadrons counted as nothing outside a fleet battle (no landing craft, no air support, no hangar room, no price): each is entered under today's key, as the order of battle's are
+// above. A craft of the player's own whose figures have to be worked out anew from its plans is left to the first battle, as before.
+function voyCraftNow(ob) {
+ for (const sh of voyObShips(ob)) for (const q of Array.isArray(sh?.air) ? sh.air : []) {
+  if (!q || q.design?.blueprint && q.design.craft?.powerProfile?.profileVersion !== C.FLEET_PROFILE_VERSION) continue;
+  const key = q.design ? R.registerDesignCraft(q.design) : R.craftKeyNow(q.craft);if (key && R.CRAFT[key]) { q.craft = key; if (R.CRAFT[key].snapshot) q.design = R.CRAFT[key].snapshot; }
+ }
 }
 function voyOrbatLoad() {
  try { const d = JSON.parse(LS.get(ORBAT_KEY) || 'null'); if (d && d.version === 1 && d.factions) { voyRestoreEmbarked(d);const gone = voyDropRetiredAir(...Object.values(d.factions));if (voyRenameCis(d) || gone) LS.set(ORBAT_KEY, voyOrbatJSON(d));voyRetiredAirNotice(gone); return d; } } catch (e) { /* a broken store starts afresh */ }
@@ -14755,7 +14849,9 @@ const crewCls = f => f < .35 ? ' bad' : f < .7 ? ' mid' : '';
 function voyCrewHTML(u) { const f = crewShare(u); return f == null ? '' : `<span class="vcrew${crewCls(f)}" title="乗員 ${num(Math.round(u.crew || 0))} / ${num(Math.round(u.p.crewMax ?? u.p.crewNeed))} 名">乗員 ${crewPct(f)}%</span>`; }
 function voyStateName(prefix,name,html=false){return prefix+(html?`<span translate="no" data-unit-state-name>${esc(name)}</span>`:name);}
 function voyOrderText(o,html=false) { if (o.type === 'course') return `進路 ${Math.round(((o.hdg * 180 / Math.PI) % 360 + 360) % 360)}°`; return o.type === 'attack' ? voyStateName('攻撃：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'escort' ? voyStateName('護衛：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'dock' ? voyStateName('入渠：',voy.w.units.get(o.target)?.name || '—',html) : VOY_ORDER[o.type] || ''; }
-function voyGroupOrderText(g,html=false) { const w = voy.w, o = g.order; if (o.type === 'auto') { const t = g.auto?.target && w.units.get(g.auto.target); return t?voyStateName('自動交戦：',t.name,html):'自動交戦'; } return voyOrderText(o,html); }
+// why a group told to attack, or left to itself, stands (Core groupOrder's ready)
+const VOY_READY = {shield: '（シールドを張ってから接近）', look: '（到着後の索敵中）'};
+function voyGroupOrderText(g,html=false) { const w = voy.w, o = g.order, wait = VOY_READY[g.sys != null && !g.transit ? R.groupOrder(w, g).ready : ''] || ''; if (o.type === 'auto') { const t = g.auto?.target && w.units.get(g.auto.target); return (t?voyStateName('自動交戦：',t.name,html):'自動交戦') + wait; } return voyOrderText(o,html) + wait; }
 function voyUnitState(u,html=false) {
  const w = voy.w, cap = u.captured ? '拿捕艦 · ' : '';
  if (u.dead) return '撃沈';
@@ -15166,8 +15262,8 @@ function voyGunSwitchHTML(list){const has=(u,f)=>!!u.p?.surface?.mounts?.some(f)
  if(heavy){const v=voyCommon(list,u=>u.order.heavy||'auto');h+=`<p class="vs-sub">艦首砲（管制砲）</p><div class="vs-acts">${VOY_GUN_SWITCH.map(([k,n])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vheavy="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</div><p class="note">自動砲撃はありません。自動：艦を狙うときだけオンにします。オフのあいだは電力を取りません。</p>`;}
  // 2026-11-29 shield redesign (user「シールド回復の時は一度シールドを消してから10秒かけて再充填する形」): the field does not come back in battle;
  // a refill drops it and fills it with what the engines leave. 自動: when quiet (ships 30 s, under 90 %; craft under 50 % with nobody locking them).
- if(list.some(u=>u.shieldMax>0)){const v=voyCommon(list,u=>u.order.shield||'auto'),busy=list.filter(u=>u.shieldRefill),pct=busy.length===1&&busy[0].shieldMax>0?Math.round(100*clamp((busy[0].shieldRefill.J||0)/(busy[0].shieldMax*C.TT),0,1)):null;
-  h+=`<p class="vs-sub">シールド</p><div class="vs-acts">${[['auto','自動'],['hold','張り直さない']].map(([k,n])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vshield="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}<button type="button" class="btn sm" data-vshield="refill"${busy.length===list.length?' disabled':''}>今すぐ再充填</button></div><p class="note">${busy.length?`<span>${pct!=null?`再充填中（${pct}%）：シールドは止まっています。`:`再充填中（${busy.length} 隻）：シールドは止まっています。`}</span>`:''}<span>戦闘中はほとんど回復しません。再充填はシールドを一度消し、エンジンの残りの電力で満たします（止まっていれば 10 秒）。発生器が小さいと熱で失われることがあります。</span></p>`;}
+ if(list.some(u=>u.shieldMax>0)){const v=voyCommon(list,u=>u.order.shield||'auto'),busy=list.filter(u=>u.shieldRefill),pct=busy.length===1&&busy[0].shieldMax>0?Math.round(100*Math.min(1,Math.max(0,(busy[0].shieldRefill.J||0)/(busy[0].shieldMax*C.TT)))):null/* 2026-12-22: `clamp` is not defined here, so the card stopped drawing for one ship refilling its shield */;
+  h+=`<p class="vs-sub">シールド</p><div class="vs-acts">${[['auto','自動'],['hold','張り直さない']].map(([k,n])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vshield="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</div><p class="note">${busy.length?`<span>${pct!=null?`再充填中（${pct}%）：シールドは止まっています。`:`再充填中（${busy.length} 隻）：シールドは止まっています。`}</span>`:''}<span>戦闘中はほとんど回復しません。自動では、撃ち合いが止んで弱っているときに再充填します。すぐに張り直すときは収納してから展開します。再充填はシールドを一度消し、エンジンの残りの電力で満たします（止まっていれば 10 秒）。発生器が小さいと熱で失われることがあります。</span></p>`;}
  return h;}
 // 2026-12-06 normal-space motion stage 2: stowed / deployed (user: automatic and manual, per ship, instant). Its own card part
 // (regression review: inside the gun switches it showed for ships with no switch at all, and broke the tests that cut those out).
@@ -15179,7 +15275,9 @@ function voyMainFeedHTML(list){const ships=list.filter(u=>!C.craftUnit?.(u)&&u.p
  return `<p class="vs-sub">主砲給電</p><div class="vs-acts">${VOY_FEED.map(([k,t])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vfeed="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div><p class="note"><span>${feeding?(feeding===ships.length?'今：給電中':`今：給電中 ${feeding} 隻／蓄電 ${ships.length-feeding} 隻`):'今：蓄電'}</span><br><span>充電区画の残り ${cap>0?Math.round(100*Math.min(1,have/cap)):0}%</span><br><span>自動：主砲が敵艦を射界に捉えたら充電区画から主砲へ上乗せして給電します。給電：今すぐ給電します。保留：蓄えたままにします。充電区画は余った電力で充電します。</span></p>`;}
 function voyStowHTML(list){let h='';
  {const ships=list.filter(u=>!C.craftUnit?.(u));if(ships.length){const v=voyCommon(ships,u=>u.order.stow||'auto'),n=ships.filter(u=>u.stowed).length,nb=ships.filter(u=>C.shieldStowState?.(u)==='braking').length/* 2026-12-09 #97 C: stowed, slowing to deploy */;
-  h+=`<p class="vs-sub">シールドの収納</p><div class="vs-acts">${VOY_STOW.map(([k,t])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vstow="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div><p class="note"><span data-vstow-state>${nb?(nb===ships.length?'今：減速中（減速してから展開）':`今：減速中 ${nb} 隻／収納中 ${n-nb} 隻／展開中 ${ships.length-n} 隻`):n===ships.length?'今：収納中':n?`今：収納中 ${n} 隻／展開中 ${ships.length-n} 隻`:'今：展開中'}</span><span>自動：敵を探知したら展開し、いなければ収納します。展開時の最高速度より速いときは、収納のまま減速してから展開します（被弾したとき、敵が 14 km 以内のときはすぐ展開）。収納中は抵抗が弱く速度の上限がありませんが、シールドは攻撃を受け止めません。</span></p>`;}}
+  h+=`<p class="vs-sub">シールドの収納</p><div class="vs-acts">${VOY_STOW.map(([k,t])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vstow="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div><p class="note"><span data-vstow-state>${nb?(nb===ships.length?'今：減速中（減速してから展開）':`今：減速中 ${nb} 隻／収納中 ${n-nb} 隻／展開中 ${ships.length-n} 隻`):n===ships.length?'今：収納中':n?`今：収納中 ${n} 隻／展開中 ${ships.length-n} 隻`:'今：展開中'}</span><br><span>自動：敵を探知したら展開し、いなければ収納します。巡航の速さから戦闘に入るときは、減速してから展開します（被弾したとき、敵が 14 km 以内のときはすぐ展開）。収納中のシールドは攻撃を受け止めません。収納しても展開しても艦の速さは変わりません。</span></p>`;
+  const nh=ships.filter(u=>C.holdingState?.(u)==='holding').length,ns=ships.filter(u=>C.holdingState?.(u)==='braking').length,nc=ships.length-nh-ns;
+  h+=`<p class="vs-sub">停止力</p><p class="note"><span data-vholding-state>${nh===ships.length?'今：入':nc===ships.length?'今：切（巡航）':ns===ships.length?'今：減速中（減速してから入ります）':`今：入 ${nh} 隻／減速中 ${ns} 隻／切 ${nc} 隻`}</span><br><span>ターボレーザーとイオン砲の射撃の反動を抑える力です。戦闘に入ると働き、巨大な抵抗で艦を大きく減速させます（1 MGLT あたり 20 m/s）。通常航行と跳躍の間は切れ、艦は MGLT の値（1 MGLT＝光速の 100 万分の 1）まで出せますが、そのあいだターボレーザーとイオン砲は撃てません。</span></p>`;}}/* 2026-12-22 #184 */
  return h;}
 function voyPowerAimHTML(list) { const autoPD = voyCommon(list, u => C.automaticPointDefenseEnabled(u)), aim = voyCommon(list, u => u.order.aim || 'auto'), vol = voyCommon(list, u => C.volleyMode(u)); return `<p class="vs-sub">射撃</p><div class="vs-acts">${VOY_VOLLEY.map(([k, n]) => `<button type="button" class="btn sm${vol === k ? ' on' : ''}" data-vvol="${k}">${n}</button>`).join('')}</div><p class="note">${vol === 'salvo' ? '斉射：同じ種類の砲がそろって撃ちます。一度に当たるので装甲を破りやすく（大口径の砲ほど効きます）、最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません。' : vol === 'stream' ? '連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。' : '艦によって射撃の型が違います。'}</p><p class="vs-sub">給電優先順</p><p class="note">シールド・艦内設備 → 兵装 → 航行</p><p class="vs-sub">点防御の自動迎撃</p><div class="vs-acts">${[[true,'自動迎撃 ON'],[false,'自動迎撃 OFF']].map(([enabled,label])=>`<button type="button" class="btn sm${autoPD===enabled?' on':''}" data-vpd="${enabled?1:0}" aria-pressed="${autoPD===enabled}">${label}</button>`).join('')}</div>${voyGunSwitchHTML(list)}${voyStowHTML(list)}${voyMainFeedHTML(list)}<p class="vs-sub">照準部位</p><div class="vs-acts">${VOY_AIM.map(([k, n]) => `<button type="button" class="btn sm${aim === k ? ' on' : ''}" data-vaim="${k}">${n}</button>`).join('')}</div><p class="note">${aim === 'auto' ? '自動：ふだんは艦全体を撃ちます。自艦の2.5倍以上の大きさの艦はシールドが弱まると艦橋を狙います。' : aim === 'bridge' || aim === 'weapon' ? '艦橋・砲塔は装甲の外にあります。シールドが弱まると、狙いを保てた分（近いほど・的が大きいほど多い）が装甲を通さず直撃します。' : '狙った部位のある区画に被弾が集まります。'}</p>`; }
 // v25 Emission management and S-foils of the ships chosen (SENS-005, WING-003/004), and what they radiate now.
@@ -16253,7 +16351,7 @@ function voyPilotStep(dt) {
 // in the 3D view, following the ship that was flown; the maps are shown when
 // there is no 3D view to go back to.
 function voyPilotEnd() {
- const p = voy.pilot;voy.pilot = null;if (voy.w && p && p.uid != null) { const u = voy.w.units.get(p.uid); if (u) { u.manual = false; u.extra = null; delete u.trackId;/* the player's lock goes with the player (regression review 2026-12-04) */ } }
+ const p = voy.pilot;voy.pilot = null;if (voy.w && p && p.uid != null) { const u = voy.w.units.get(p.uid); if (u) { u.manual = false; u.extra = null; delete u.trackId;/* the player's lock goes with the player (regression review 2026-12-04) */ trialHoldingLeave(u); } }
  trial.foeCraft = [];trial.ownCraft = [];trial.foeMissiles = [];trial.cbolts = [];trial.craftGhosts = [];trial.cord = [];voy.orders = false, voyOver3D(false);
  if (!voy.w || voy.quiet) return;
  if (p && !p.spectate && voyCan3D()) { const u = voy.w.units.get(p.uid), ok = u && R.alive(u) && u.sys != null; voyEnter3D(ok ? u.sys : null, ok ? u.id : null).then(r => { if (!r && !trial.on) voyShowMaps(p); }); return; }
@@ -17241,7 +17339,7 @@ async function msLoadAsync() {
  let st = null;
  try { const raw = LS.get(MS_KEY); if (raw) st = /^[zj]1:/.test(raw) ? await unpack(raw) : JSON.parse(raw); } catch (e) { console.warn('mission: cannot read the saved mission', e); st = null; }
  let gone = 0;
- if (!msLoaded) { if (msValid(st)){MS = st;msNavigationNormalize(MS);gone=voyDropRetiredAir(MS.ob);voyRetiredAirNotice(gone);}/* 2026-12-20 #163 C */
+ if (!msLoaded) { if (msValid(st)){MS = st;voyCraftNow(MS.ob);msNavigationNormalize(MS);gone=voyDropRetiredAir(MS.ob);voyRetiredAirNotice(gone);}/* 2026-12-20 #163 C */
   if (MS?.active) { msLog(MS, MS.active.kind === 'battle' ? '前回の艦隊戦は中断されました（出撃した艦は損傷なしで戦域に残っています）' : '前回のパトロールは中断されました（任務群は出発した星系にいます）'); MS.active = null; }
   msLoaded = true; if (gone) msSave(); }
  if (titleVisible()) renderTitle();
@@ -17292,7 +17390,7 @@ function msCloudPull() {
   if (!Store.db) return;
   try { const snap = await Store.col().doc(MS_CLOUD).get(); if (!snap?.exists) return; const d = snap.data();if (!d || d.kind !== 'mission' || typeof d.data !== 'string') return;
    msLoad();const cur = await msLoading || MS;if (cur && (cur.savedAt || 0) >= (d.savedAt || 0) || trial.msnPatrol || msUI.battle || !titleVisible()) return;
-   const st = await unpack(d.data);if (!msValid(st)) return;st.active = null;msNavigationNormalize(st);MS = st;{const gone=voyDropRetiredAir(st.ob);voyRetiredAirNotice(gone);if(gone){msSave();}else LS.set(MS_KEY, d.data);}/* 2026-12-20 #163 C */if (titleVisible()) renderTitle();
+   const st = await unpack(d.data);if (!msValid(st)) return;st.active = null;voyCraftNow(st.ob);msNavigationNormalize(st);MS = st;{const gone=voyDropRetiredAir(st.ob);voyRetiredAirNotice(gone);if(gone){msSave();}else LS.set(MS_KEY, d.data);}/* 2026-12-20 #163 C */if (titleVisible()) renderTitle();
   } catch (e) { console.warn('mission: cloud load', e); }
  });
 }

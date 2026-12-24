@@ -9,11 +9,11 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the built-in fighter types are retired; craft that flew one fly the bundled
 // design of the same craft (tests/helpers/bundled-craft.cjs).
 const B=require('./helpers/bundled-craft.cjs');
-const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),rt=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),{C,R}=rt;
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),rt=require('./helpers/cruise-runtime.cjs').cruiseRuntime(root,{fast:true/* a ship whose MGLT is above the lane's speed */})/* 2026-12-22 #184: the fleet battle's stepper with nobody to fight, so that a ship cruises there */,{C,R}=rt;
 const D=require('./helpers/user-dreadnought.cjs');let made=null;const design=()=>made||(made=D.design(C));
 const T=C.TRAFFIC_CONTROL,near=(a,b,rel,msg)=>assert.ok(Math.abs(a-b)<=rel*Math.max(Math.abs(a),Math.abs(b)),`${msg||''} ${a} vs ${b}`);
 const planet=(R0=6e6,extra={})=>({center:[0,-(R0+2e5),0],bodyRadius:R0,moons:[],radius:5e7,...extra});
-const unit=stowed=>{const u=C.fleetUnit('a','nebulonb',design().profile,0);u.stowed=!!stowed;u.maneuver=0;u.turnUse=0;u.hyperE=1e40;u.velocity=[0,0,0];return u;};
+const unit=stowed=>{const u=C.fleetUnit('a','nebulonb',design().profile,0);u.stowed=!!stowed;u.cruising=!!stowed;u.maneuver=0;u.turnUse=0;u.hyperE=1e40;u.velocity=[0,0,0];return u;};
 
 test('the figures of the spec: 0.7 m/s², 100 km/s inside, 140 km/s outside',()=>{
  assert.equal(T.jumpGravityMps2,.7);assert.equal(T.controlledSpeedMps,100e3);assert.equal(T.laneSpeedMps,140e3);assert.ok(Object.isFrozen(T));
@@ -72,7 +72,7 @@ test('the design\'s cruise figure is held to the lane\'s 140 km/s, with the rang
  /* a design whose fuel-best cruise is under the control is not marked */
  const lo=C.designCruise(design().profile,{capacityKnown:true,capacityJ:S.fuel.capacityJ*1e-4});if(lo&&lo.freeSpeedMps<=T.laneSpeedMps){assert.equal(lo.controlled,false);assert.equal(lo.speedMps,lo.freeSpeedMps);}
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');
- for(const k of ['巡航速度（シールド収納・管制）','跳躍禁止圏','管制速度まで減速中']){assert.ok(app.includes(k),'app.js: '+k);assert.ok(en.includes(k),'lang-en.js: '+k);}
+ for(const k of ['巡航速度（停止力なし・管制）','跳躍禁止圏','管制速度まで減速中']){assert.ok(app.includes(k),'app.js: '+k);assert.ok(en.includes(k),'lang-en.js: '+k);}
  assert.match(app,/C\.jumpExclusionRings\(/,'the maps draw the zone from the Core\'s rings');
 });
 
@@ -111,26 +111,27 @@ test('what a stowed ship can use at full throttle does not fall with its throttl
 test('the trial: the flown ship, stowed, is cut off at the controlled speed, brakes when over it, and is left alone deployed, as a craft or running up a jump',()=>{
  const vm=require('node:vm'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),m=/function trialControlAccel\s*\(/.exec(app);assert.ok(m);let src=null;for(let i=app.indexOf('}',m.index);i>=0;i=app.indexOf('}',i+1)){const s=app.slice(m.index,i+1);try{new vm.Script(s);src=s;break;}catch{}}assert.ok(src);
  const tvSrc=/const tv=\{[^\n]*\};/.exec(app);assert.ok(tvSrc,'the trial\'s vector helper');
- const ctx=vm.createContext({C,trial:{P:[0,0,0],V:[0,0,0]},scene:null});vm.runInContext(tvSrc[0]+'const trialScene=()=>scene;'+src+';globalThis.go=trialControlAccel;globalThis.T=trial;',ctx);
+ const topSrc=/function trialTopSpeed\(unit\)\{[\s\S]*?\n\}/.exec(app)[0]/* 2026-12-23 #184 fixture: the governor asks it for the top speed of normal travel */,ctx=vm.createContext({C,R:{TF:{margin:.9}},trial:{P:[0,0,0],V:[0,0,0]},scene:null});vm.runInContext(tvSrc[0]+'const trialScene=()=>scene;'+topSrc+src+';globalThis.go=trialControlAccel;globalThis.T=trial;',ctx);
  const u=unit(true),motion={acc:14000,acc0:14000},go=(V,acc,dt=.05)=>{ctx.T.V=V;return [...ctx.go(u,acc,motion,dt)];};
  assert.deepEqual(go([5e4,0,0],[14000,0,0]),[14000,0,0],'under the control: the thrust as ordered');assert.equal(ctx.T.controlSpeed,T.laneSpeedMps);assert.equal(ctx.T.controlBrake,false);
  const edge=go([T.laneSpeedMps-100,0,0],[14000,0,0]);near(edge[0],100/.05,1e-9,'what brings it to the control this step, no more');assert.deepEqual(go([T.laneSpeedMps-100,0,0],[0,0,9000]),[0,0,9000],'thrust across its way is not cut');
  const over=go([2e5,0,0],[14000,0,0]);assert.equal(over[0],-14000,'over it: its engines against its way');assert.equal(ctx.T.controlBrake,true);
  // 2026-12-09 browser check and regression review: trialStep clears trial.warn after the governor has run, and the other warnings of the
  // step test it, so the governor's notice set there either never showed or hid them. It is the HUD's last candidate after trial.warn.
- assert.equal(ctx.T.warn,undefined,'the governor leaves trial.warn alone');assert.match(app,/\|\|trial\.warn\|\|\(trial\.controlBrake\?'管制速度まで減速中':''\)/,'the HUD shows the notice after the step\'s own warnings');
+ assert.equal(ctx.T.warn,undefined,'the governor leaves trial.warn alone');assert.match(app,/\|\|trial\.warn\|\|\(trial\.controlBrake\?[^\n:]*\?'最高速度まで減速中':'管制速度まで減速中':''\)/,'the HUD shows the notice after the step\'s own warnings');
  assert.match(app,/Object\.assign\(trial,\{controlBrake:false,controlSpeed:null/,'a restart clears the governor\'s state');assert.match(app,/if\(unit\?\.out\)\{trial\.controlBrake=false;trial\.controlSpeed=null;\}/,'a ship out of action is not shown as braking');
  const nearly=go([T.laneSpeedMps+200,0,0],[14000,0,0]);near(nearly[0],-200/.05,1e-9,'no more braking than the excess');
  ctx.scene=planet();ctx.T.P=[0,0,0];go([5e4,0,0],[1,0,0]);assert.equal(ctx.T.controlSpeed,T.controlledSpeedMps,'inside the zone: 100 km/s');assert.equal(go([1.2e5,0,0],[14000,0,0])[0],-14000);ctx.scene=null;
- for(const [k,set,unset] of [['a jump being run up',()=>{ctx.T.jump={phase:'spool'};},()=>{ctx.T.jump=null;}],['the fleet game\'s pilot view',()=>{ctx.T.rts=true;},()=>{ctx.T.rts=false;}]]){set();assert.deepEqual(go([3e5,0,0],[14000,0,0]),[14000,0,0],k);unset();}
+ for(const [k,set,unset] of [['a jump being run up',()=>{ctx.T.jump={phase:'spool'};},()=>{ctx.T.jump=null;}]]){set();assert.deepEqual(go([3e5,0,0],[14000,0,0]),[14000,0,0],k);unset();}
+ /* 2026-12-23 #184 (expectation changed; user「MGLT値は通常航行の最速」): the fleet game's pilot view stays out of the traffic control, but its ship is held to its MGLT too (it was left alone at any speed) */ctx.T.rts=true;const mglt=C.normalTopSpeed(u);assert.deepEqual(go([mglt*.9,0,0],[14000,0,0]),[14000,0,0],'the pilot view: under its MGLT the thrust as ordered');assert.equal(ctx.T.controlSpeed,mglt);assert.equal(go([mglt*1.5,0,0],[14000,0,0])[0],-14000,'and over it braked');u.hyperBurst={};assert.deepEqual(go([3e5,0,0],[14000,0,0]),[14000,0,0],'not in a hyperspace burst');delete u.hyperBurst;ctx.T.rts=false;
  /* 2026-12-16 J12-c-0 第4弾 (regression review; user「小型機の速度が過去の式で制限されてない？」): a flown craft stows its shield as a ship does, and stowed it is held to the controlled speed as a ship is — it was left alone (expected [14000,0,0]) */ctx.T.craft=true;assert.equal(go([3e5,0,0],[14000,0,0])[0],-14000,'a craft: braked to the controlled speed as a ship');ctx.T.craft=false;
- u.stowed=false;assert.deepEqual(go([3e5,0,0],[14000,0,0]),[14000,0,0],'deployed');
+ u.stowed=false;assert.equal(go([3e5,0,0],[14000,0,0])[0],-14000,'2026-12-22 #184 (expectation changed): its shield deployed, still cruising, it is held to the control');u.cruising=false;assert.deepEqual(go([3e5,0,0],[14000,0,0]),[14000,0,0],'under the holding force');
 });
 
 // Regression review 2026-12-09: the trial's cruise row showed the uncapped figure (1,088 km/s) while the governor held the ship at 100.
 test('the trial\'s cruise row: under traffic control it shows the controlled speed of where the ship is',()=>{
- const vm=require('node:vm'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),fn=app.slice(app.indexOf('function trialCruiseHTML('),app.indexOf('function trialReset('));
- const u=unit(true),ctx=vm.createContext({C,trial:{V:[1e5,0,0],escorts:[],controlSpeed:1e5},tv:{len:v=>Math.hypot(...v)},escortSystemsUnit:()=>null,cruiseSpeedText:v=>Math.round(v/1000)+' km/s'});vm.runInContext(fn+';globalThis.row=trialCruiseHTML;globalThis.T=trial;',ctx);
+ const vm=require('node:vm'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),fn=/function trialTopSpeed\(unit\)\{[\s\S]*?\n\}/.exec(app)[0]/* 2026-12-23 #184 fixture */+app.slice(app.indexOf('function trialCruiseHTML('),app.indexOf('function trialReset('));
+ const u=unit(true),ctx=vm.createContext({C,R:{TF:{margin:.9}},trial:{V:[1e5,0,0],escorts:[],controlSpeed:1e5},tv:{len:v=>Math.hypot(...v)},escortSystemsUnit:()=>null,cruiseSpeedText:v=>Math.round(v/1000)+' km/s'});vm.runInContext(fn+';globalThis.row=trialCruiseHTML;globalThis.T=trial;',ctx);
  const held=ctx.row(u);assert.match(held,/data-trial-control/);assert.match(held,/巡航速度（管制速度）/);assert.match(held,/> 100 km\/s</);assert.match(held,/class="ok"/,'at the controlled speed');
  ctx.T.controlSpeed=null;const free=ctx.row(u);assert.doesNotMatch(free,/data-trial-control/);assert.match(free,/最も遠くへ行ける速度/);/* 2026-12-10 #102 (expectation changed): the figure is no longer a fixed band (2,1xx-2,2xx km/s for the old test ship at THRUST_SCALE 2); it is the fuel-best speed groupCruise gives the 12-10 ship with this way on (11,035 km/s at 1,100 G), and it stays over the controlled speed */const r0=C.groupCruise([Object.assign(Object.create(u),{velocity:[1e5,0,0]})],ctx.T);assert.ok(r0.speedMps>1e5);assert.ok(free.includes('> '+Math.round(r0.speedMps/1000)+' km/s<'),free)/* the fuel-best speed with the way it has. 2026-12-09 #97 D (expectation changed): the thrust is doubled, and the fuel-best speed with it (1,088 km/s from rest before, 2,178 km/s now; 2,203 with this way on) */;
  const en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');for(const k of ['"巡航速度（管制速度）"','"管制"'])assert.ok(en.includes(k),k);
@@ -329,15 +330,16 @@ test('B: in a moon\'s scene a ship inside the zone whose jump vector points towa
  for(let i=0;i<2400&&g.sys!=null;i++){R.tick(w,.25);t+=.25;if(g.sys!=null){const rel=(u.pos[0]-sc.center[0])*pd[0]+(u.pos[2]-sc.center[2])*pd[2];if(rel>0&&!u.hyperBurst)primary=true;if(u.hyperBurst?.t===0&&C.inJumpExclusion(sc,u.pos))burstIn=true;}}
  assert.equal(g.sys,null,'it went (measured 189 s): '+t);assert.equal(primary,false,'it did not run into the primary\'s half before its burst');/* 2026-12-10: the burst may begin inside the zone (the drive takes it out) */
 });
-// Physics review 2026-12-09 (stage B): the way a ship loses its arrival speed is judged by the state it will be in, ship by ship — one
-// ordered to keep its shield deployed comes out by the resistance's way even with no enemy there (stowed braking was reckoned for it at the
-// battle's scale of acceleration: an emergence at the edge of the space).
-test('B: a ship ordered deployed comes out by the resistance\'s way with no enemy there, and is down to its top speed about where it was to stop',()=>{
- const {w,g,u,dest}=jumpWorld();u.pos=[3e7,0,0];/* outside the zone: deployed it would take hours to leave it */R.orderUnit(w,u.id,{type:'hold',stow:'deploy'});charge([u]);assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;
+// Physics review 2026-12-09 (stage B): the way a ship loses its arrival speed is judged by the state it will be in, ship by ship.
+// 2026-12-22 #184 (expectation changed; user「最高速度はシールド展開有り無しに関わらず」, answer「巡航中は切る」): a ship ordered to keep its shield deployed came out by the resistance's way even with no enemy there. The
+// resistance is the holding force's now, off with no enemy about whatever the shield's order: it comes out short of its stop by its braking way, as an automatic ship does, and comes to rest at it. (Where an
+// enemy is, the force is on: the two tests above.)
+test('B: a ship ordered to keep its shield deployed, no enemy there, comes out by its braking way as any other and comes to rest at its stop',()=>{
+ const {w,g,u,dest}=jumpWorld();R.orderUnit(w,u.id,{stow:'deploy'}/* in its formation, as the ship of the test above: a ship ordered to hold by itself brakes at once with all it has */);charge([u]);assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;
  for(let i=0;i<4000&&g.sys!=null;i++)R.tick(w,.25);assert.equal(g.sys,null);let k=0;while(g.sys==null&&k++<1e5)R.tick(w,2);assert.equal(g.sys,dest);
- const rate=C.motionResistanceRate(C.motionMassKg(u.p)),top=u.p.maxSpeed,back=(T.controlledSpeedMps-top)/rate,r0=Math.hypot(u.pos[0],u.pos[2]);assert.equal(C.shieldStowed(u),false);near(C.len(u.velocity),T.controlledSpeedMps,1e-9);
+ const a=C.stowedUsableAccel(u,C.propulsionMotion(u).acc0),back=T.controlledSpeedMps**2/(2*a*.3),r0=Math.hypot(u.pos[0],u.pos[2]);assert.equal(C.shieldStowed(u),false,'its shield stays up');assert.equal(C.cruising(u),true,'and the holding force is off');near(C.len(u.velocity),T.controlledSpeedMps,1e-9);
  assert.ok(Math.abs(r0-(R.RULES.arrive+back))<2e4,`it came out ${Math.round(r0/1e3)} km out: 70 km and ${Math.round(back/1e3)} km`);
- for(let i=0;i<600&&C.len(u.velocity)>top*1.05;i++)R.tick(w,.25);assert.ok(C.len(u.velocity)<=top*1.05);assert.ok(Math.hypot(u.pos[0],u.pos[2])<R.RULES.arrive+1.5e5,'about where it was to stop (measured 111 km): '+Math.round(Math.hypot(u.pos[0],u.pos[2])/1e3));
+ let rest=false;for(let i=0;i<800&&!rest;i++){R.tick(w,.25);rest=i>40&&!u.warp&&C.len(u.velocity)<1;}assert.equal(rest,true,'it comes to rest');assert.ok(Math.hypot(u.pos[0],u.pos[2])<5e4,'near where it was to stop: '+Math.round(Math.hypot(u.pos[0],u.pos[2])/1e3));
 });
 
 // Physics review 2026-12-09 (stage B, second round): a ship that cannot brake at all (its heat governor shut, no thrust): the way to brake
@@ -403,11 +405,11 @@ test('B: of two ships coming out, the one an unknown convoy stops is among it at
   assert.equal(u0.emergencyStop,undefined);assert.equal(C.len(u0.velocity),0,'the other is at rest');assert.ok(Math.abs(along(u0)-R.RULES.arrive)<2000,'at its stop (70 km), as before stage B: '+along(u0));assert.equal(g.arriveVel,undefined);assert.ok(g.emergencyStop);}
 });
 test('B: a carrier charging in the zone with a squadron out holds its way (at rest it stays); at full charge the control is lifted',()=>{
- const {w,g,us:[u],dest}=twoWorld([{craft:B.xwing,n:12}]),s=w.squads.get(u.squads[0]),wing=w.wings.get(s.wing);assert.ok(s&&wing);u.stowed=true;u.velocity=[0,0,0];u.hyperE=0;
+ const {w,g,us:[u],dest}=twoWorld([{craft:B.xwing,n:12}]),s=w.squads.get(u.squads[0]),wing=w.wings.get(s.wing);assert.ok(s&&wing);u.stowed=u.cruising=true;u.velocity=[0,0,0];u.hyperE=0;
  s.state='out';s.pos=[u.pos[0]+3e6,u.pos[1],u.pos[2]];wing.phase='out';assert.equal(R.jumpBarred(w,u),'jump-exclusion');assert.equal(R.orderJump(w,g.id,dest).ok,true);
  for(let i=0;i<4*60;i++)R.tick(w,.25);assert.ok(['out','return'].includes(s.state)&&s.n>0,'the fixture: the squadron is still out after a minute ('+s.state+')');assert.ok(!g.spool.lifted);assert.ok(C.len(u.velocity)<1,'charging, the carrier has not set out: '+C.len(u.velocity));
  // the same carrier with nothing out makes for the edge of the zone at the controlled speed while it charges
- {const {w:w2,g:g2,us:[v],dest:d2}=twoWorld([{craft:B.xwing,n:12}]);v.stowed=true;v.velocity=[0,0,0];v.hyperE=0;assert.equal(R.orderJump(w2,g2.id,d2).ok,true);for(let i=0;i<4*60;i++)R.tick(w2,.25);assert.ok(C.len(v.velocity)>.5*T.controlledSpeedMps,'with its craft aboard it runs for the edge: '+C.len(v.velocity));}
+ {const {w:w2,g:g2,us:[v],dest:d2}=twoWorld([{craft:B.xwing,n:12}]);v.stowed=v.cruising=true;v.velocity=[0,0,0];v.hyperE=0;assert.equal(R.orderJump(w2,g2.id,d2).ok,true);for(let i=0;i<4*60;i++)R.tick(w2,.25);assert.ok(C.len(v.velocity)>.5*T.controlledSpeedMps,'with its craft aboard it runs for the edge: '+C.len(v.velocity));}
  u.hyperE=C.hyperUnitNeedJ(u);g.spool.t=g.spool.need;let top=0,lifted=false;for(let i=0;i<4*40&&g.sys!=null;i++){R.tick(w,.25);lifted=lifted||!!g.spool?.lifted;if(!u.hyperBurst)top=Math.max(top,C.len(u.velocity));}assert.ok(lifted,'at full charge the control is lifted');assert.ok(top<=T.controlledSpeedMps+1,'2026-12-10: and it does not run on its engines (the drive takes it out): '+top);
 });
 // 2026-12-18 #132 (user 2026-12-16「航空機も従う」): a squadron on its own hyperdrive (a cross-system strike) whose burst ends inside the
@@ -420,7 +422,7 @@ test('B: a squadron whose burst ends inside the zone enters only once out of it,
  for(let i=0;i<200&&s.sys===sys;i++)R.tick(w,.01);assert.notEqual(s.sys,sys,'out of the zone it entered');assert.equal(R.sceneInZone(scene,s.pos),false,'where it entered is out of the zone');
 });
 test('B: a cancelled jump leaves no arrival way for the frame (cancelJump, emergencyDepartureStop)',()=>{
- const {w,g,us,dest}=twoWorld();us.forEach(u=>{u.stowed=true;});assert.equal(R.orderJump(w,g.id,dest).ok,true);g.arriveVel={sys:g.sys,t:w.time,v:[1e5,0,0]};assert.equal(R.cancelJump(w,g.id),true);assert.equal(g.arriveVel,undefined);assert.equal(g.tf,null);
+ const {w,g,us,dest}=twoWorld();us.forEach(u=>{u.stowed=u.cruising=true;});assert.equal(R.orderJump(w,g.id,dest).ok,true);g.arriveVel={sys:g.sys,t:w.time,v:[1e5,0,0]};assert.equal(R.cancelJump(w,g.id),true);assert.equal(g.arriveVel,undefined);assert.equal(g.tf,null);
  const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),m=src.match(/function emergencyDepartureStop\(w,g\)\{[\s\S]*?\n\}/);assert.ok(m&&/g\.tf=null;delete g\.arriveVel;/.test(m[0]),'the emergency stop of a departure clears it too');
 });
 // Physics review, fourth round 2026-12-09: the run out of the zone is flown in normal space along the departure line. A ship of another
@@ -448,7 +450,7 @@ test('C: shieldStowUpdate — braking before deploying, and the cases that deplo
  {const u=mk(top*10);assert.equal(C.shieldStowUpdate(u,true,true),false,'urgent (hit, or an enemy close): at once');assert.equal(u.stowBrake,undefined);}
  {const u=mk(top*10);assert.equal(C.shieldStowUpdate(u,true),false,'a caller that does not say (the fleet battle, the trial): at once, as before');}
  {const u=mk(top*10);u.order={stow:'deploy'};assert.equal(C.shieldStowUpdate(u,true,false),false,'ordered deployed: at once');}
- {const u=mk(top*10);u.order={stow:'stow'};assert.equal(C.shieldStowUpdate(u,true,false),true);assert.equal(u.stowBrake,undefined,'ordered stowed: stowed, not braking');assert.equal(C.shieldStowState(u),'stowed');}
+ {const u=mk(top*10);u.order={stow:'stow'};assert.equal(C.shieldStowUpdate(u,true,false),true);assert.equal(u.stowBrake,true,'2026-12-22 #184 (expectation changed): the shield stays stowed by its order; the ship slows with its engines until the holding force can come on, as any other');assert.equal(C.holdingState(u),'braking');assert.equal(C.shieldStowState(u),'stowed');}
  {const u=mk(top*10);assert.equal(C.shieldStowUpdate(u,false,false),true);assert.equal(u.stowBrake,undefined,'no enemy: stowed, at its speed');assert.ok(C.unitSpeedLimit(u,1e5)>top);}
  {const u=mk(top*10);u.stowBrake=true;u.dead=true;C.shieldStowUpdate(u,true,false);assert.equal(u.stowBrake,undefined,'no mark left on a ship out of action');}
 });
@@ -499,7 +501,7 @@ test('D: THRUST_SCALE (37.717196 since #170): the W/N of the engine conversion a
  // Now one anchor: the Imperial-class's own acceleration balances its own field's resistance at 60 MGLT (1,200 m/s), and the rate goes with the field's energy over the mass.
  near(M.referenceAccelMps2,2300*C.G0*C.FLEET_RULES.accelScale,'the Imperial-class at 2,300 G',1e-4);assert.equal(M.referenceSpeedMps,60*C.MGLT.ms);assert.equal(M.referenceSpeedMps,1200);near(M.referenceShare,M.referenceShieldJ/1e25,'its field in units of 1e25 J');
  near(M.referenceAccelMps2/(C.motionResistanceRate(M.referenceMassKg)*M.referenceShare),1200,'60 MGLT deployed');near(C.motionResistanceRate(M.referenceMassKg/10),10*C.motionResistanceRate(M.referenceMassKg),'the same field on a tenth of the mass: ten times the rate');
- assert.equal(M.deployedK,undefined);assert.equal(C.MOTION_RESISTANCE_VERSION,8);assert.equal(C.ENGINE_CONVERSION_MODEL_VERSION,4);
+ assert.equal(M.deployedK,undefined);assert.equal(C.MOTION_RESISTANCE_VERSION,9)/* 2026-12-22 #184: was 8 (the resistance is the holding force's, at 1/100) */;assert.equal(C.ENGINE_CONVERSION_MODEL_VERSION,4);
 });
 test('D: the test Dreadnought (12-10): 4,265 G, its engine input and charge time',()=>{
  const {S,profile:p}=design(),pr=p.propulsion,near=(a,b,m,e=1e-6)=>assert.ok(Math.abs(a-b)<=Math.abs(b)*e,`${m}: ${a} against ${b}`);
@@ -532,6 +534,6 @@ test('D: a craft record saved before the doubling keeps the speed its G gave, a 
  const reg=(g,extra={})=>R.CRAFT[R.registerDesignCraft({name:'Old craft '+g+JSON.stringify(extra),dims:[12,9,3],craft:{role:'fighter',speed:2000,accelG:g,aa:1,strike:20,gun:20,armor:1,crew:1,...extra}})].speed;
  /* 2026-12-10 #102 (expectation changed, physics review): the rule-of-thumb speed is a third (the deployed resistance 3x): 2,070, 2,360 and 3,088 m/s are 690, 787 and 1,029 */assert.equal(reg(3700),690);assert.equal(reg(5441),787);assert.equal(reg(12000),1029);assert.equal(reg(3700*C.THRUST_SCALE,{thrustScale:C.THRUST_SCALE}),690,'a marked record is read on its own scale');assert.equal(reg(7400,{thrustScale:2}),690,'2026-12-10 #102: a record marked at the old scale of 2 is read on that scale (THRUST_SCALE / 2)');{const two=C.cleanDesignCraft({name:'Two',dims:[12,9,3],craft:{role:'fighter',speed:2000,accelG:7400,accelLoaded:7000,thrustScale:2,aa:1,strike:20,gun:20,armor:1,crew:1}}),again=C.cleanDesignCraft(JSON.parse(JSON.stringify(two)));assert.equal(two.craft.thrustScale,2,'the mark of 2 is kept (regression review 2026-12-10)');assert.deepEqual(JSON.parse(JSON.stringify(again)),JSON.parse(JSON.stringify(two)),'cleaned again it reads the same');}
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(core,/accelG:Math\.round\(G\),thrustScale:THRUST_SCALE/,'a new snapshot carries the mark');{const old=C.cleanDesignCraft({name:'Old',dims:[12,9,3],craft:{role:'fighter',speed:2000,accelG:3700,aa:1,strike:20,gun:20,armor:1,crew:1}}),now=C.cleanDesignCraft({name:'Now',dims:[12,9,3],craft:{role:'fighter',speed:2000,accelG:Math.round(3700*C.THRUST_SCALE),thrustScale:C.THRUST_SCALE,aa:1,strike:20,gun:20,armor:1,crew:1}})/* 2026-12-10 #102 (expectation changed): 3,700 G saved before the doubling is 3,700 × THRUST_SCALE now (was 7,400 at scale 2) */;assert.equal(old.craft.accelG,3700);assert.equal(old.craft.thrustScale,undefined,'an old record is kept as it was saved');assert.equal(now.craft.accelG,Math.round(3700*C.THRUST_SCALE));assert.equal(now.craft.thrustScale,C.THRUST_SCALE);assert.equal(old.craft.speed,now.craft.speed);assert.deepEqual(JSON.parse(JSON.stringify(C.cleanDesignCraft(now))),JSON.parse(JSON.stringify(now)),'read again it is the same');}
- near(C.cornerSpeed({p:{accel:16,turnRate:.24}}),16/.24,1e-12,'the corner speed reads today\'s acceleration (2026-12-10 #97 a)');
+ near(C.cornerSpeed({p:{accel:16,turnRate:.24}}),16/.24/5,1e-12,'the corner speed reads today\'s acceleration (2026-12-10 #97 a)')/* 2026-12-22 #184 (expectation changed): was 16/.24. A profile's accel is on the battle's scale, which went from 1/500 to 1/100 for a quicker stop (user「5倍速く」); the fight keeps the speed it had */;
  {const only=C.cleanDesignCraft({name:'Loaded only',dims:[12,9,3],craft:{role:'fighter',speed:2000,speedLoaded:1800,accelLoaded:6000,thrustScale:C.THRUST_SCALE,aa:1,strike:20,gun:20,armor:1,crew:1}});assert.equal(only.craft.thrustScale,C.THRUST_SCALE,'a marked record with accelLoaded alone keeps its mark');assert.deepEqual(JSON.parse(JSON.stringify(C.cleanDesignCraft(only))),JSON.parse(JSON.stringify(only)));}
 });

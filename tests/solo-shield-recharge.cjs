@@ -48,7 +48,7 @@ test('after a solo hit the field stays where it is, and the plant goes on to nav
  for(let i=0;i<50;i++)tick();near(u.shield,damaged+u.shieldMax*C.SHIELD_FIELD.dissipationPerJ*5,1e-9);near(u.pw.sh,0);near(u.propulsion.actualInputW,healthyInput);assert.equal(u.pw.activeCombatPower,false);
 });
 test('a solo refill drops the field, is paid once from what the engines leave, fills it and hands the power back',()=>{
- const u=fixture();C.shieldReceive(u,{energy:u.shieldMax*.3/(1-C.SHIELD_MODEL.deflectMax)/C.SHIELD_MODEL.debit});u.order={...u.order,shield:'refill'};tick();assert.ok(u.shieldRefill,'the order starts it');near(u.shield,0);assert.equal(u.order.shield,'auto');
+ const u=fixture();C.shieldReceive(u,{energy:u.shieldMax*.3/(1-C.SHIELD_MODEL.deflectMax)/C.SHIELD_MODEL.debit});/* 2026-12-22 #185 (user「シールド収納、展開ボタンがあるので再展開ボタンは要らない」): started here as the automatic rule does; the order to refill is gone */assert.equal(C.shieldRefillStart(u,null),true);tick();assert.ok(u.shieldRefill,'it runs');near(u.shield,0);
  cx.thrust=0;run('trial.thrustWant=thrust;');let paidJ=0,sourceJ=0,steps=0;const fuel0=C.shipFuelState(u).generatedElectricalJ;
  while(u.shieldRefill&&steps++<400){tick();paidJ+=u.pw.sh*.1;sourceJ+=u.propulsion.power.draw*.1;}
  assert.ok(steps<400);near(u.shield,u.shieldMax);near(paidJ,u.shieldMax*TT,1e-6,'the field is the joules paid into it');assert.ok(C.shipFuelState(u).generatedElectricalJ-fuel0>=sourceJ*(1-1e-9),'the source generation is the fuel');

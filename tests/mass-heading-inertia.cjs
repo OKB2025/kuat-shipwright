@@ -42,8 +42,12 @@ function independentForced(u,v,forward,a,dt){
  for(let n=0;n<N;n++){const k1=derivative(y),k2=derivative(y.map((x,i)=>x+k1[i]*h/2)),k3=derivative(y.map((x,i)=>x+k2[i]*h/2)),k4=derivative(y.map((x,i)=>x+k3[i]*h));y=y.map((x,i)=>x+h*(k1[i]+2*k2[i]+2*k3[i]+k4[i])/6);}
  return {velocity:y.slice(0,3),displacement:y.slice(3)};
 }
+// 2026-12-22 #184 (tolerance changed; user「5倍速く」): the error is read against the speed the unit enters with (102 m/s), 1e-5 of it for one step of 1.2 s and 1e-6 for
+// 120 steps. It was read against the answer (3e-4 and 3e-5 of it, at least of 1 m/s): five times the resistance leaves 3.5 m/s of 102 where 50 were left, so the
+// same error of the integration (6.8e-4 m/s now, 5.4e-4 before, for one step) became a larger share of what is left.
+const within=(q,reference,share)=>{const most=share*Math.hypot(0,100,20);for(const key of ['velocity','displacement'])q[key].forEach((x,i)=>assert.ok(Number.isFinite(x)&&Math.abs(x-reference[key][i])<=most,`${key} axis${i}: ${x} != ${reference[key][i]}`));};
 test('simultaneous finite thrust and nose following converge to an independent continuous force reference',()=>{
- const u=unit(),v=[0,100,20],a=[5,-2,4],forward=[1,0,0],dt=1.2,reference=independentForced(u,v,forward,a,dt),one=C.integratePropulsionMotion(u,v,a,dt,{forward});vectorNear(one.velocity,reference.velocity,3e-4);vectorNear(one.displacement,reference.displacement,3e-4);
- let velocity=v.slice(),position=[0,0,0];for(let i=0;i<120;i++){const q=C.integratePropulsionMotion(u,velocity,a,dt/120,{forward});velocity=q.velocity;position=add(position,q.displacement);}vectorNear(velocity,reference.velocity,3e-5);vectorNear(position,reference.displacement,3e-5);
+ const u=unit(),v=[0,100,20],a=[5,-2,4],forward=[1,0,0],dt=1.2,reference=independentForced(u,v,forward,a,dt),one=C.integratePropulsionMotion(u,v,a,dt,{forward});within(one,reference,1e-5);
+ let velocity=v.slice(),position=[0,0,0];for(let i=0;i<120;i++){const q=C.integratePropulsionMotion(u,velocity,a,dt/120,{forward});velocity=q.velocity;position=add(position,q.displacement);}within({velocity,displacement:position},reference,1e-6);
  const k=C.massDragRate(u),gain=-Math.expm1(-k*dt)/k;assert.ok(length(one.velocity)<=length(v)*Math.exp(-k*dt)+length(a)*gain+1e-8,'direction control cannot exceed the paid force/drag speed bound');
 });

@@ -60,6 +60,15 @@ node scripts/update-asset-manifest.cjs --check
 node scripts/example-files.cjs --check
 ```
 
+艦の設計は、想定搭載の機体の性能の写しを持つ。`Core.FLEET_PROFILE_VERSION` を上げると、古い版の写しは読み込み時に性能の一部が落ちる（2026-12-22 に見つけた）。版を上げたときは、次の順で行う。
+
+1. `refresh-examples.cjs --keys <機体の key,...>`
+2. `node scripts/build-user-examples.cjs --carried`（元データの写しを、同封の機体の今の性能表に差し替える）
+3. `node scripts/build-user-examples.cjs`
+4. `refresh-examples.cjs --keys <艦の key,...>`
+
+写しが古いままなら `tests/bundled-carried-craft-2026-12-22.cjs` が落ちる。
+
 `refresh-examples.cjs` は、各作例を別のプロセスで作る。
 
 - 設計は、作成用の `buildDesign` で組み立て、統計を計算した後に保存する。
