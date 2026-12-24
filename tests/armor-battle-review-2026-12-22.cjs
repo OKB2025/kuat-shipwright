@@ -84,7 +84,7 @@ test('the vital box is open astern and above for a shot whose entry point is unk
  // user「機関系、反応炉系を含む箱は区画仕切りのように3方を囲む形でいい」, then「前面＋左右の側面」
  const s=C.newShip({L:400,W:120,H:80,assembly:true},'open box');s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:.45,cit:20,hullDens:7.8,citDens:RHO};C.placePart(s,'struct',[200,40,0],[400,80,120],{form:'box'},false);s.parts.push({id:s.nextId++,k:'gen',c:[45,40,0],d:50},{id:s.nextId++,k:'fuel',c:[90,40,45],d:10});
  const q=C.deserialize(plain(C.serialize(s)));assert.equal(q.surfaces,undefined);const p=C.fleetProfile(C.computeStats(q),q.name,q);assert.ok(p.citadel);
- const bored=(face,from)=>{let n=0;for(let k=0;k<30;k++){let sd=k*7919+1;const u=C.fleetUnit('t','t',p,0);u.pos=[0,0,0];u.yaw=0;const o=C.combatIncoming();o.direct=o.shotE=.05;o.shotN=1;o.by.x=.05;o.from=from;o.face[face]=.05;C.combatResolve(ctx({rand:()=>{sd=(sd*16807)%2147483647;return sd/2147483647;}}),u,o,.25,C.fleetSystems(u));if(u.citBox&&u.citBox.integrity<1)n++;}return n;};
+ const bored=(face,from)=>{let n=0;for(let k=0;k<30;k++){let sd=k*7919+1;const u=C.fleetUnit('t','t',p,0);u.pos=[0,0,0];u.yaw=0;const o=C.combatIncoming();o.direct=o.shotE=.05;o.shotN=1;o.by.x=.05;o.from=from;o.face[face]=.05;C.combatResolve(ctx({rand:()=>{sd=(sd*16807)%2147483647;return sd/2147483647;}}),u,o,.25,C.fleetSystems(u));if(Object.entries(u.surfaceArmor||{}).some(([id,s])=>id.startsWith('cit:')&&s.integrity<1)/* 2026-12-24 #205: any of the box's three plates (was u.citBox) */)n++;}return n;};
  assert.equal(bored(1,[-1e4,0,0]),0,'astern');assert.equal(bored(4,[0,1e4,0]),0,'above');assert.ok(bored(2,[0,0,-1e4])+bored(3,[0,0,1e4])>0,'its sides stand');
 });
 test('the load aboard is no hull structure in battle',()=>{

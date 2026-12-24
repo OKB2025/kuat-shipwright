@@ -2352,7 +2352,7 @@ function onEngineStats(msg) {
   eng.error=null;prevS = S; S = msg.stats;eng.statsMs=msg.statsMs||0;eng.interior=msg.interior?{...msg.interior,S,key:msg.gen===eng.gen&&msg.interior.zones?.zones?.length?interiorKey():null}:null;if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(ship)C.adoptStorePlant?.(ship,S?.storePlant)/* 2026-12-23 #192: the charging zones that are the plant of a design with no reactor (none: cleared) */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
   if(st.tab==='hull'&&S?.dims){const dimensions=$('#panel [data-actual-dimensions] dd');if(dimensions)dimensions.textContent=S.dims.map(fLen).join(' × ');}
   {const node=$('#enginePerformance');if(node){const p=selItem()?.k==='engine'?selItem():engineSelectionDrivers()[0]?.it;if(p)node.innerHTML=enginePerformance(p);}}
-  renderStrip(); renderSpecTargets();if(designUI.drawer&&['performance','decks','planned','gunsys'].includes(designUI.layout))renderPanel(); if (st.tab === 'systems' || (armMode() || st.tab === 'edit' && selSingle()) && st.sel?.list === 'fits' && !dragSnap) renderPanel();else refreshZoneList();
+  renderStrip(); renderSpecTargets();if(designUI.drawer&&['performance','decks','planned','gunsys'].includes(designUI.layout))renderPanel(); if (st.tab === 'systems' || (armMode() || st.tab === 'edit' && selSingle()) && st.sel?.list === 'fits' && !dragSnap) renderPanel();else{refreshZoneList();if(typeof refreshArmorList==='function')refreshArmorList();}
   /* extra review 2026-12-06: the operations deck's card waits for these figures (contact with the hangar zones) */
   /* regression review 4: only that line is written again — drawing the whole panel again would take the focus from a field being typed in */
   { const line = document.querySelector('#panel [data-thruster-open]'), q = line && ship.parts.find(x => String(x.id) === line.dataset.thrusterOpen); if (q) line.textContent = typeof T==='function'?T(thrusterOpenText(q)):thrusterOpenText(q); }/* 2026-12-09 #81: the selected thruster's open face, as the deck line below */
@@ -2374,12 +2374,13 @@ function onEngineError(msg) {
   console.error('engine:', msg.message, msg.stack);
   if (msg.job === 'update') { eng.waiting = false; if (msg.gen === eng.gen) { eng.error=msg.message;eng.geoGen = eng.statsGen = eng.adoptedGen = msg.gen; hideBusyOverlay(); } engineStatus(); toast('計算できませんでした：' + esc(msg.message)); if (eng.gen > eng.sentGen) kickEngine();
     /* 2026-12-22 the windows that were waiting for these figures say that none are coming, and are not left at 計算中 */
-    if (msg.gen === eng.gen && ship && !dragSnap) { if (st.tab === 'systems' || designUI.drawer && ['decks', 'zones'].includes(designUI.layout)) renderPanel(); else refreshZoneList(); if (typeof refreshZoneOverlay === 'function') refreshZoneOverlay(); } }
+    if (msg.gen === eng.gen && ship && !dragSnap) { if (st.tab === 'systems' || designUI.drawer && ['decks', 'zones'].includes(designUI.layout)) renderPanel(); else { refreshZoneList(); if (typeof refreshArmorList === 'function') refreshArmorList(); } if (typeof refreshZoneOverlay === 'function') refreshZoneOverlay(); } }
 }
 // Panels that show derived values refresh after the engine reports, unless the
 // person is in the middle of dragging a control.
 function refreshDerivedPanel() {
   if (dragSnap || fleet.mode !== 'design') return;
+  if (typeof refreshArmorList === 'function') refreshArmorList();/* 2026-12-24 #205 the survey of the skin comes with the Worker's second answer */
   const a = document.activeElement;
   if (a && a.closest && a.closest('#panel') && a.matches('input, select, textarea')) return;
   const it = selItem();
@@ -3020,8 +3021,11 @@ function pickRay(o, d, want) {
   let h = null;
   // Thrusters are transparent regions on the skin: a click selects them, but a placing tool goes through to the face below.
   const thrusters=!['part','fit','userpart','importmesh','solid','decal','battery','notch'].includes(typeof tool==='function'?tool():'');
-  if (st.view === 'xray' && want.parts) h = partHit(o, d, null, (pt) => !C.isShapePart(pt)) || envHit(o, d, null, {structOnly: false,launcherCuts,thrusters});
-  else h = envHit(o, d, null,{launcherCuts,thrusters});
+  if (st.view === 'xray' && want.parts) {
+    // 2026-12-24 #205 a tap (want.plates) reaches the plates inside after the parts and before the hull; in the interior, where the hull is no part to pick, the plate of its skin there.
+    h = partHit(o, d, null, (pt) => !C.isShapePart(pt)) || want.plates && armorInnerHit(o, d, want.plates === 'cuts') || envHit(o, d, null, {structOnly: false,launcherCuts,thrusters});
+    if (want.plates === true && designUI.space === 'interior' && h && (h.kind === 'hull' || C.isShapePart(h.part))) h.plate = armorSkinHit(o, d, h.t);
+  } else h = envHit(o, d, null,{launcherCuts,thrusters});
   if(st.view!=='xray'&&want.parts){const exterior=partHit(o,d,null,p=>{
     if((p.transmission||p.drivetrain)&&p.entrySegments?.length)return true;
     if(p.k!=='machinery'||p.transmission||p.drivetrain||p.nozzle==null)return false;
@@ -3269,7 +3273,7 @@ function onTap(px, py, add, pointerType) {
   if(trial.on)return;
   if(fleet.mode!=='design'){fleetTap(px,py);return;}
   if(!view)return;
-  if(designUIInspectMode()){designUIInspectTap(pick(px,py,{parts:true,fits:true}),!!add);return;}
+  if(designUIInspectMode()){const one=!add&&st.editTool!=='multi';designUIInspectTap(pick(px,py,{parts:true,fits:true,plates:one&&(!designUI.drawer||designUI.layout==='list')?true:one&&designUI.layout==='zones'?'cuts':false}/* #205: an open window stays open under a tap on the armor; the window 区画割 takes the armored partitions */),!!add);return;}
   if(veTap(px,py,add))return;
   const t = tool();
   if(t === 'decal') { decalTap(px,py); return; }
@@ -4034,6 +4038,7 @@ function baseRenderPanel() {
         ${slider('ard', '外殻装甲の密度（超高圧装甲）', armorDens('hull'), C.ARMOR_DENSITY.min, C.ARMOR_DENSITY.max, .1, armorDensOut('hull', armorDens('hull')))}
         ${slider('arc', '集中防御（重要区画の囲い）', ship.armor.cit, 0, ARMOR_SLIDE_MAX, 0.05, `${ship.armor.cit.toFixed(2)} m`, 0.05, C.ARMOR_MAX.cit)}
         ${slider('acd', '集中防御の密度（超高圧装甲）', armorDens('cit'), C.ARMOR_DENSITY.min, C.ARMOR_DENSITY.max, .1, armorDensOut('cit', armorDens('cit')))}
+        ${armorBoxHTML()}
         ${slider('are', '複合装甲の効率', +C.armorComposite(ship).toFixed(2), 1, C.COMPOSITE_ARMOR.max, .01, compositeOut(C.armorComposite(ship)), 'any')}
       </div>
       <p class="note">外殻装甲の厚さと密度は、面ごとの値を決めていない面に使います。面ごとの装甲は、それぞれの構造物（船体も）の窓の「面ごとの装甲」で決めます。区画の仕切りの装甲は「区画割」の窓で決めます。</p>
@@ -5137,6 +5142,7 @@ function bind() {
       case 'nw': st.notch.w = v; if (out) out.textContent = fmtM(v); updateHint(); break;
       case 'nd': st.notch.d = v; if (out) out.textContent = fmtM(v); updateHint(); break;
     }
+    if(['arc','acd','are'].includes(k)&&typeof refreshArmorList==='function')refreshArmorList();/* 2026-12-24 #205 the box's area and mass */
     if(['sl','sw','sh','el','ew','eh'].includes(k)&&(st.part==='wing'||selItem()?.k==='wing'))syncWingTipControls();
     if(typeof designUISchedulePreview==='function'&&designUI.drawer)designUISchedulePreview();
   });
@@ -5386,6 +5392,7 @@ function designUIHatchAction(id,action){
 function designUIInfoPanel(){
  const box=$('#designInfoWindow');if(!box)return;
  const ref=designUI.info,active=!!ship&&fleet.mode==='design'&&!trial.on&&!voy.open&&!designUI.drawer&&!designUI.armed,part=ref?.source===ship?(ref.list?ship[ref.list]?.find(p=>p.id===ref.id):ref.part):null;
+ if(ref?.source===ship&&ref.plate!=null){const html=active?armorPlateInfoHTML(ref):'';box.hidden=!html;document.body.classList.toggle('design-info-open',!!html);if(html)box.innerHTML=html;else if(active){designUI.info=null;plateFaceSync();}/* the plate is gone (its armor was undone) */return;}/* 2026-12-24 #205 */
  box.hidden=!active||!part;document.body.classList.toggle('design-info-open',!box.hidden);if(box.hidden)return;
  const fit=ref.list==='fits',def=fit?C.fitSpec(part):C.PARTS[part.k],position=part.c||part.p,dimensions=part.canopy?.size||part.room||part.s||(fit?[def.fm,def.hm,def.wm]:Number.isFinite(part.d)?[part.d]:null),current=!!S&&eng.statsGen===eng.gen,info=current&&S.info?.[part.id],rows=[];
  const add=(name,value)=>{if(value!=null&&value!=='')rows.push(`<div><dt>${esc(T(name))}</dt><dd>${esc(value)}</dd></div>`);};
@@ -5405,6 +5412,7 @@ function designUIInfoPanel(){
 function designUIInspectTap(hit,add=false){
  const multi=add||st.editTool==='multi',h=editHitItem(hit);
  if(hit?.part?.trenchChargeRow&&designUI.space==='interior'){designUIClose();selClear();designUI.info={source:ship,part:hit.part,trench:true};designUIPanel();refreshOverlay();return;}
+ if(!multi&&hit?.plate!=null&&(designUI.drawer&&designUI.layout==='zones'?armorCutPick(hit.plate):armorPlateInfo(hit.plate)))return;/* 2026-12-24 #205 */
  if(!h?.it||!designEntityEditable(h.list,h.it)){if(h?.it)designSpaceNotice();if(!multi){designUI.info=null;selClear();hideInspect();}designUIPanel();syncHud();refreshOverlay();requestDraw();return;}
  const selected={list:h.list,id:h.it.id};
  if(designUIEditSession())designUIEditApply({close:true});
@@ -5414,7 +5422,7 @@ function designUIInspectTap(hit,add=false){
  designUI.info={source:ship,list:selected.list,id:selected.id};designUIPanel();syncHud();refreshOverlay();requestDraw();
 }
 function designUIInfoEdit(){
- const ref=designUI.info;if(ref?.source!==ship||!['parts','fits'].includes(ref.list))return;
+ const ref=designUI.info;if(ref?.source===ship&&ref.plate!=null){armorPlateOpen(ref.plate);return;}/* 2026-12-24 #205 */if(ref?.source!==ship||!['parts','fits'].includes(ref.list))return;
  if(!designEntityEditable(ref.list,ship[ref.list].find(p=>p.id===ref.id))){designUI.info=null;designUIPanel();return;}
  st.sel={list:ref.list,id:ref.id};
  const it=selItem();designUI.mode=null;designUI.parentId=it.host??it.placement?.parentStructureId??null;designUI.hostId=null;if(C.isTrenchBatteryGroup?.(it)){designUI.info=null;trenchArmamentOpen(it);designUI.details=false;designUI.layout='edit';renderPanel();return;}
@@ -5644,7 +5652,7 @@ function gunSystemHTML(){
 }
 function designUIReadPanel(){
  const panel=$('#panel');if(!panel||!ship)return;
- if(designUI.layout==='list'){selSync();panel.innerHTML=designUIBulkRemoveHTML()+editListHTML().replace(/data-edpick=/g,'data-design-list-pick=')+(designUI.space==='interior'?zoneListHTML():'');}
+ if(designUI.layout==='list'){selSync();panel.innerHTML=designUIBulkRemoveHTML()+editListHTML().replace(/data-edpick=/g,'data-design-list-pick=')+(designUI.space==='interior'?zoneListHTML():'')+(typeof armorListHTML==='function'?armorListHTML():'');}
  else if(designUI.layout==='performance')panel.innerHTML=specHTML(S,{warnings:false})+propulsionFiguresHTML()+heatHTML()+specExtrasHTML();
  else if(designUI.layout==='zones')panel.innerHTML=zonesHTML()+habitationHTML();
  else if(designUI.layout==='decks')panel.innerHTML=decksHTML()||'<p class="note">この設計は甲板で区画化していません（区画割で「甲板で区画化する」を選ぶと甲板ができます）。</p>';
@@ -5974,7 +5982,7 @@ function bindDesignUI(){
  dock.insertAdjacentHTML('afterbegin','<div class="design-drawer-head"><strong id="designDrawerTitle">新規配置</strong><button type="button" class="btn sm ghost" data-design-action="close" aria-label="取消">取消</button><div class="design-modal-actions" data-design-modal-actions hidden><button type="button" class="btn primary" data-design-action="arm">設置</button></div></div>');
  document.addEventListener('click',e=>{
   const b=e.target.closest?.('[data-design-open],[data-design-space],[data-design-action],[data-design-category],[data-design-mode],[data-design-here],[data-design-pick-parent],[data-design-weapon-type],[data-design-weapon-output],[data-design-context],[data-design-list-pick],[data-design-remove-type],[data-design-info-close],[data-design-info-edit],[data-design-info-duplicate],[data-design-info-delete],[data-design-hatch-action],[data-design-carousel-step],[data-design-trench-edit],[data-design-selection-multi],[data-design-symmetry]');if(!b)return;
-  const d=b.dataset;if(d.designRemoveType){designUIRemoveType(d.designRemoveType,d.designRemoveToken);return;}if(d.designHatchAction){designUIHatchAction(d.designHatchId,d.designHatchAction);return;}if('designCarouselStep'in d){designUICarouselStep(b);return;}if('designInfoDuplicate'in d){designUIInfoDuplicate();return;}if('designInfoDelete'in d){designUIInfoDelete();return;}if(d.designWeaponType!=null||d.designWeaponOutput!=null){if(d.designWeaponType!=null){designUI.weaponType=d.designWeaponType;designUI.weaponOutput='all';}else designUI.weaponOutput=d.designWeaponOutput;const next=designUICatalog().find(designWeaponMatches);if(next)palettePick(next.type,next.key);else renderPanel();return;}if(d.designListPick){const [list,id]=d.designListPick.split(':');if(list==='g'){const group=edGroup(+id);if(group){selGroup(group,false);const item=selItem();if(item)designUIInspectTap(st.sel.list==='parts'?{part:item}:{fit:item});}}else{const item=ship[list]?.find(q=>q.id===+id);if(item){st.editTool='select';designUIInspectTap(list==='parts'?{part:item}:{fit:item});}}return;}if(d.designContext){designUIContextOpen(d.designContext);return;}if('designInfoClose'in d){designUI.info=null;designUIInfoPanel();return;}if('designInfoEdit'in d){designUIInfoEdit();return;}if('designTrenchEdit'in d){const part=designUI.info?.part;designUISpace('exterior');if(part)trenchArmamentOpen(part);return;}if('designSelectionMulti'in d){st.tab='edit';st.editTool=st.editTool==='multi'?'select':'multi';if(designUI.drawer)renderPanel();else designUIInfoPanel();syncHud();requestDraw();return;}if(d.designSymmetry){const key=d.designSymmetry;if(!['mirror','vmirror'].includes(key))return;st[key]=!st[key];if(st[key]&&st.repeatPlacement){st.repeatPlacement.mode='none';st.repeatPlacement.pick=null;}syncHud();renderPanel();updateHint();return;}if(d.designOpen){if(d.zoneLeaf&&Number.isFinite(+d.zoneLeaf)){st.zone.leaf=+d.zoneLeaf;st.zone.cut=null;}designUIOpen(d.designOpen);return;}if(d.designSpace){designUISpace(d.designSpace);return;}
+  const d=b.dataset;if(d.designRemoveType){designUIRemoveType(d.designRemoveType,d.designRemoveToken);return;}if(d.designHatchAction){designUIHatchAction(d.designHatchId,d.designHatchAction);return;}if('designCarouselStep'in d){designUICarouselStep(b);return;}if('designInfoDuplicate'in d){designUIInfoDuplicate();return;}if('designInfoDelete'in d){designUIInfoDelete();return;}if(d.designWeaponType!=null||d.designWeaponOutput!=null){if(d.designWeaponType!=null){designUI.weaponType=d.designWeaponType;designUI.weaponOutput='all';}else designUI.weaponOutput=d.designWeaponOutput;const next=designUICatalog().find(designWeaponMatches);if(next)palettePick(next.type,next.key);else renderPanel();return;}if(d.designListPick){const [list,id]=d.designListPick.split(':');if(list==='plate'){st.editTool='select';armorPlateInfo(id);return;}if(list==='g'){const group=edGroup(+id);if(group){selGroup(group,false);const item=selItem();if(item)designUIInspectTap(st.sel.list==='parts'?{part:item}:{fit:item});}}else{const item=ship[list]?.find(q=>q.id===+id);if(item){st.editTool='select';designUIInspectTap(list==='parts'?{part:item}:{fit:item});}}return;}if(d.designContext){designUIContextOpen(d.designContext);return;}if('designInfoClose'in d){const plate=designUI.info?.plate!=null;designUI.info=null;designUIInfoPanel();if(plate){plateFaceSync();refreshZoneArmor();}return;}if('designInfoEdit'in d){designUIInfoEdit();return;}if('designTrenchEdit'in d){const part=designUI.info?.part;designUISpace('exterior');if(part)trenchArmamentOpen(part);return;}if('designSelectionMulti'in d){st.tab='edit';st.editTool=st.editTool==='multi'?'select':'multi';if(designUI.drawer)renderPanel();else designUIInfoPanel();syncHud();requestDraw();return;}if(d.designSymmetry){const key=d.designSymmetry;if(!['mirror','vmirror'].includes(key))return;st[key]=!st[key];if(st[key]&&st.repeatPlacement){st.repeatPlacement.mode='none';st.repeatPlacement.pick=null;}syncHud();renderPanel();updateHint();return;}if(d.designOpen){if(d.zoneLeaf&&Number.isFinite(+d.zoneLeaf)){st.zone.leaf=+d.zoneLeaf;st.zone.cut=null;}designUIOpen(d.designOpen);return;}if(d.designSpace){designUISpace(d.designSpace);return;}
   if(d.designCategory==='zones'){designUIOpen('zones');return;}
   if(d.designCategory){designUI.keepCategoryScroll=$('#panel .design-categories')?.scrollLeft??0;designUI.resetScroll=true;designUI.category=d.designCategory;designUI.mode=null;const first=designUICatalog()[0];if(first)palettePick(first.type,first.key);else renderPanel();return;}
   if(d.designMode){designUI.mode=d.designMode;renderPanel();return;}
@@ -7192,7 +7200,7 @@ function partEditor(){
   if(C.isShapePart(p)&&p.form==='mesh'&&p.mesh)html+=st.ve.target?.kind==='struct'&&st.ve.target.id===p.id?vertexPanelHTML():`<div class="pgroup"><h4>頂点編集</h4><button class="btn" data-veopen>頂点を編集する</button><p class="note">頂点 ${p.mesh.v.length}・面 ${p.mesh.f.length}。前後・上下・左右（X/Y/Z）に頂点を動かせます。${p.imported?'外部ファイルから取り込んだ構造形状です（機能は持ちません）。':''}</p></div>`;
   else if(C.isShapePart(p)&&p.form!=='reference'&&p.k!=='thruster'&&!C.isRoundPart?.(p))html+=`<div class="pgroup"><h4>頂点編集</h4><button class="btn" data-meshconvert>頂点編集できる形に変換</button><p class="note">今の外形を頂点と面に置き換え、上下（Y）を含む3方向に頂点を動かせるようにします。元の形の寸法パラメータは使えなくなります（元に戻すで戻せます）。</p></div>`;
   if(p.k==='struct')html+=`<div class="pgroup"><h4>構造物のスキン</h4>${seg('partskin',[['armor','装甲板'],['service','整備機器'],['plain','追加模様なし']],p.skin||'armor')}<p class="note">スキンは外板の模様です。指揮所が必要なら、艦内に指揮所を置くか、艦橋を設置します。</p><label>構造物の塗色 <input type="color" data-partpaint value="${p.paint||'#ced2d6'}"></label></div>`;
-  if(p.k==='gen'&&!p.room){const w={t:+p.wallT||0,dens:+p.wallDens||C.ARMOR_DENSITY.min},A=C.partArea?C.partArea(p):0,stop=w.t>0?C.armorStopTT(w.t*w.dens):0;html+=`<div class="pgroup reactor-wall"><h4>反応炉の装甲</h4><label>装甲の厚さ（m）<input type="number" inputmode="decimal" min="0" max="${C.ARMOR_MAX.cit}" step="0.05" value="${+w.t.toFixed(3)}" data-reactor-wall-t aria-label="反応炉の装甲の厚さ"></label><label>装甲の密度（t/m³）<input type="number" inputmode="decimal" min="${C.ARMOR_DENSITY.min}" max="${C.ARMOR_DENSITY.max.toFixed(1)}" step="0.1" value="${+w.dens.toFixed(1)}" data-reactor-wall-d aria-label="反応炉の装甲の密度"></label><output>${w.t>0?`<span>正面から ${fTT(stop)} まで止める</span> <span>質量 ${fMass(A*w.t*C.armorWeightDensity(w.dens,ship))}</span>`:'装甲なし'}</output><p class="note">反応炉の表面を覆う装甲です。砲火は反応炉に届く前にこれを受けます。厚くするほど艦内容積が減ります。</p></div>`;}/* 2026-12-21 #170 (user「反応炉の装甲は反応炉のパーツ側で設定する」) */
+  if(p.k==='gen'&&!p.room){const w={t:+p.wallT||0,dens:+p.wallDens||C.ARMOR_DENSITY.min},A=C.partArea?C.partArea(p):0,stop=w.t>0?C.armorStopTT(w.t*w.dens):0;html+=`<div class="pgroup reactor-wall"><h4>反応炉の装甲</h4><label>装甲の厚さ（m）<input type="number" inputmode="decimal" min="0" max="${C.ARMOR_MAX.cit}" step="0.05" value="${+w.t.toFixed(3)}" data-reactor-wall-t aria-label="反応炉の装甲の厚さ"></label><label>装甲の密度（t/m³）<input type="number" inputmode="decimal" min="${C.ARMOR_DENSITY.min}" max="${C.ARMOR_DENSITY.max.toFixed(1)}" step="0.1" value="${+w.dens.toFixed(1)}" data-reactor-wall-d aria-label="反応炉の装甲の密度"></label><output>${w.t>0?`<span>正面から ${fTT(stop)} まで止める</span> <span>面積 ${plateA(A)}</span> <span>質量 ${fMass(A*w.t*C.armorWeightDensity(w.dens,ship))}</span>`:'装甲なし'}</output><p class="note">反応炉の表面を覆う装甲です。砲火は反応炉に届く前にこれを受けます。厚くするほど艦内容積が減ります。</p></div>`;}/* 2026-12-21 #170 (user「反応炉の装甲は反応炉のパーツ側で設定する」) */
   if(p.k==='fuel'&&!p.room){const k=C.tankCompression(p);html+=`<div class="pgroup"><h4>圧縮率</h4><div class="sliders">${tankCompressSlider(k)}</div><p class="note" id="tank-compress-note">${tankCompressNote(p)}</p></div>`;}/* 2026-12-08 #90 the compression, fixed in the design */
   if(C.CAPSULE_KINDS.has(p.k)&&!p.room)html+=`<div class="sliders">${metreSlider('cylLength','カプセルの全長',Math.max(p.d,p.length||p.d),p.d,Math.max(p.length||p.d,Math.min(C.DESIGN_LIMITS.partSize,C.designEnvelope(ship).L)))}</div><p class="note">直径の両端が半球のカプセルです。全長を直径と同じにすると球になります。</p>`;/* 2026-12-05 the capsule reactor */
   if(C.PARTS[p.k].shape==='cyl'&&!C.PARTS[p.k].fixed)html+=`<div class="sliders">${metreSlider('cylLength','筒の長さ',p.length||C.partDims(p).l,.1,Math.max(p.length||C.partDims(p).l,p.k==='hyper'?C.DESIGN_LIMITS.partSize:Math.min(C.DESIGN_LIMITS.partSize,C.designEnvelope(ship).L)))}</div>`;
@@ -7307,7 +7315,7 @@ function bandRatesHTML(S){
 function skinFacesHTML(S){
  const sk=S.skin;if(!sk)return '';const n=sk.n,A=[0,0,0,0,0,0],T=[0,0,0,0,0,0];for(let i=0;i<n;i++)for(let f=0;f<6;f++){A[f]+=sk.a[i*6+f];T[f]+=sk.t[i*6+f];}
  const th=A.map((a,f)=>a>0?(S.armorHull||0)+T[f]/a:null),max=Math.max(.05,...th.filter(v=>v!=null));
- return `<h4>面ごとの装甲</h4><div class="sect">${C.COMBAT_FACE.map((nm,f)=>th[f]==null?'':`<div class="lim"><span>${nm}</span>${bar(th[f]/max,'b-s')}<b>${th[f].toFixed(2)} m</b></div>`).join('')}</div><p class="note">シールドを抜けた砲火は面と区画ごとの装甲に負荷として溜まり、厚さに応じた限界を超えると貫通して奥のモジュールに当たる。負荷は時間とともに抜ける。</p>`;
+ return `<h4>面ごとの装甲</h4><div class="sect">${C.COMBAT_FACE.map((nm,f)=>th[f]==null?'':`<div class="lim"><span>${nm}</span>${bar(th[f]/max,'b-s')}<b>${th[f].toFixed(2)} m</b></div>`).join('')}</div><p class="note">シールドを抜けた砲火は1発ごとに装甲板に当たる。板が止めきれない弾は穴をあけて中へ進み、奥のモジュールに当たる。体積の半分を失った板は破壊され、もう弾を止めない。</p>`;
 }
 function bindReference(){
  $('#panel').addEventListener('input',e=>{const k=e.target.dataset.sl,v=+e.target.value;if(!['engineD','engineL'].includes(k)||e.target.value===''||!Number.isFinite(v))return;changeEngineSize(k==='engineD'?v:null,k==='engineL'?v:null);});
@@ -7907,17 +7915,20 @@ function bindPalette(){
 // another way on the ship (a turned plate) says so, and the face being set is outlined on the ship.
 const STRUCTURE_ARMOR_FACES={top:'上面',bottom:'下面',fore:'前面',aft:'後面',port:'左舷',stbd:'右舷'},FACE_LOOKS={top:'上向き',bottom:'下向き',fore:'前向き',aft:'後ろ向き',port:'左舷向き',stbd:'右舷向き'};
 st.plateFace=null;
-const plateT=t=>+t.toFixed(t<.1?5:3),plateD=d=>+d.toFixed(1);
+const plateT=t=>+t.toFixed(t<.1?5:3),plateD=d=>+d.toFixed(1),plateA=a=>num(a,a<100?2:0)+' m²',plateM=t=>t>0&&t<1?num(t*1000,t<.01?2:0)+' kg':fMass(t)/* a fighter's plates weigh kilograms */;
+// n: which way the face looks on the ship, the sum of its strips' normals by area.
+function plateFaceName(face,n){const m=n.map(Math.abs),looks=Math.max(...m)>0?m[0]>=m[1]&&m[0]>=m[2]?n[0]>0?'fore':'aft':m[1]>=m[2]?n[1]>0?'top':'bottom':n[2]>0?'stbd':'port':face;return looks===face?STRUCTURE_ARMOR_FACES[face]:`${STRUCTURE_ARMOR_FACES[face]}（${FACE_LOOKS[looks]}）`;}
+// A sliver of a covered face is no face to plate.
+function plateOpen(open,whole){return open>=.5||open>0&&open>=.01*whole;}
 // The strips each face is made of, with what they carry now. How much of a face is open to the outside is the Worker's last survey of the whole ship (the page
 // measures nothing); a structure it has not surveyed yet is measured by itself, without that figure.
 function structureFaceRows(p){
  const host='p'+p.id,survey=ship._geoProxy?.surfaces||S?.surface?.patches||[],seen=survey.filter(q=>q.host===host),known=seen.length>0,strips=known?seen:C.structureArmorFaces(ship,p),shipDens=C.armorDensity(ship,'hull');
- return Object.entries(STRUCTURE_ARMOR_FACES).flatMap(([face,label])=>{
+ return Object.keys(STRUCTURE_ARMOR_FACES).flatMap(face=>{
   const q=strips.filter(x=>x.face===face);if(!q.length)return [];
   const armor=q.map(x=>C.surfaceConfig(ship,x.id).armor),t=armor.map(x=>x.thickness),d=armor.map(x=>x.dens??shipDens),one=v=>v.every(x=>Math.abs(x-v[0])<1e-9)?v[0]:null,open=x=>x.exposedArea??x.area??0;
   const n=[0,0,0];for(const x of q)if(x.normal)for(let i=0;i<3;i++)n[i]+=x.normal[i]*(x.area||0);
-  const m=n.map(Math.abs),looks=Math.max(...m)>0?m[0]>=m[1]&&m[0]>=m[2]?n[0]>0?'fore':'aft':m[1]>=m[2]?n[1]>0?'top':'bottom':n[2]>0?'stbd':'port':face;
-  return [{face,label:looks===face?label:`${label}（${FACE_LOOKS[looks]}）`,ids:q.map(x=>x.id),t:one(t),d:one(d),area:q.reduce((v,x)=>v+(x.area||0),0),open:known?q.reduce((v,x)=>v+open(x),0):null,
+  return [{face,label:plateFaceName(face,n),ids:q.map(x=>x.id),t:one(t),d:one(d),area:q.reduce((v,x)=>v+(x.area||0),0),open:known?q.reduce((v,x)=>v+open(x),0):null,
    mass:known?q.reduce((v,x,i)=>v+open(x)*t[i]*C.armorWeightDensity(d[i],ship)*(C.SURFACE_MATERIALS?.[armor[i].material]?.density??C.ARMOR_DENSITY.min)/C.ARMOR_DENSITY.min,0):null}];
  });
 }
@@ -7926,8 +7937,8 @@ function structureFaceArmorControls(p){
  const rows=structureFaceRows(p),max=C.SURFACE_LIMITS?.armorThickness??100,D=C.ARMOR_DENSITY,on=st.plateFace?.id===p.id?st.plateFace.face:null;
  const field=(r,key,name,v,lo,hi)=>`<label>${name}<input type="number" inputmode="decimal" data-structure-face-${key}="${r.face}" data-structure-armor-host="${p.id}" value="${v==null?'':v}" min="${lo}" max="${hi}" step="any" aria-label="${r.label}の${key==='armor'?'装甲の厚さ（m）':'装甲の密度（t/m³）'}"${v==null?' placeholder="複数の値"':''}></label>`;
  const says=r=>r.t==null||r.d==null?'':r.t>0?`<span>正面から ${fTT(C.armorStopTT(r.t*r.d))} まで止める</span>`:'<span>装甲なし</span>';
- const row=r=>`<div class="plate-row${on===r.face?' on':''}"><button type="button" class="zone-pick" data-plate-face="${r.face}" data-plate-host="${p.id}" aria-pressed="${on===r.face}"><span>${r.label}</span>${r.open==null?'':`<b>${num(r.open)} m²</b>`}</button><div class="plate-fields">${field(r,'armor','厚さ（m）',r.t==null?null:plateT(r.t),0,max)}${field(r,'dens','密度（t/m³）',r.d==null?null:plateD(r.d),D.min,D.max.toFixed(1))}</div><output>${says(r)}${r.mass==null||!(r.mass>0)?'':` <span>${fMass(r.mass)}</span>`}</output></div>`;
- const shown=rows.filter(r=>r.open==null||r.open>=.5||r.open>0&&r.open>=.01*r.area)/* a sliver of a covered face is no face to plate */,hidden=rows.filter(r=>!shown.includes(r)),set=!!p.faceArmor||(ship.surfaces?.patches||[]).some(q=>q.id.startsWith(`p${p.id}:`));
+ const row=r=>`<div class="plate-row${on===r.face?' on':''}"><button type="button" class="zone-pick" data-plate-face="${r.face}" data-plate-host="${p.id}" aria-pressed="${on===r.face}"><span>${r.label}</span>${r.open==null?'':`<b>${num(r.open)} m²</b>`}</button><div class="plate-fields">${field(r,'armor','厚さ（m）',r.t==null?null:plateT(r.t),0,max)}${field(r,'dens','密度（t/m³）',r.d==null?null:plateD(r.d),D.min,D.max.toFixed(1))}</div><output>${says(r)}${r.mass==null||!(r.mass>0)?'':` <span>${plateM(r.mass)}</span>`}</output></div>`;
+ const shown=rows.filter(r=>r.open==null||plateOpen(r.open,r.area)),hidden=rows.filter(r=>!shown.includes(r)),set=!!p.faceArmor||(ship.surfaces?.patches||[]).some(q=>q.id.startsWith(`p${p.id}:`));
  return `<div class="pgroup" data-structure-face-armor-editor><h4>面ごとの装甲</h4><p class="note">スキンと形状は変わりません。面積は外に出ている広さです。面の名前を押すと、3D 表示に位置が出ます。${C.shipClassOf(ship).id==='vehicle'?'':'0.3 m以下の面には光点を表示します。'}</p>${shown.length?`<div class="plate-list">${shown.map(row).join('')}</div>`:rows.length?'<p class="note">外に出ている面はありません。</p>':'<p class="note">装甲面を準備中…</p>'}${hidden.length?`<details class="plate-hidden"><summary>隠れている面（${hidden.length}）</summary><p class="note">ほかの構造物に覆われた面です。戦闘でも重さでも数えません。</p><div class="plate-list">${hidden.map(row).join('')}</div></details>`:''}${set?`<button type="button" class="btn sm ghost" data-plate-clear="${p.id}">艦全体の厚さ・密度に戻す</button>`:''}</div>`;
 }
 // The structure and its symmetry copies (left and right change places on each), as many as the symmetry switches say.
@@ -7941,7 +7952,7 @@ function setFacePlating(p,face,change){
  return mutate('構造物の面の装甲',()=>{for(const [q,f] of facePlatingLinks(p,face)){const r=C.setStructureFacePlating(ship,q,f,change);if(!r.ok)throw Error(r.why||'装甲厚を変更できません');}},redraw?'all':'none');
 }
 // The outline of the face being set goes when its window is no longer the one in front (another selection, another window, a drawer closed).
-function plateFaceSync(){const p=st.plateFace;if(!p)return;const here=designUI.drawer&&(st.tab==='edit'&&st.sel?.list==='parts'&&st.sel.id===p.id||st.tab==='hull'&&hullEditorPart()?.id===p.id);if(!here||!ship?.parts.some(q=>q.id===p.id))plateFaceShow(null);}
+function plateFaceSync(){const p=st.plateFace;if(!p)return;const here=designUI.drawer?st.tab==='edit'&&st.sel?.list==='parts'&&st.sel.id===p.id||st.tab==='hull'&&hullEditorPart()?.id===p.id:designUI.info?.source===ship&&designUI.info.plate===`face-${p.id}-${p.face}`/* 2026-12-24 #205 the information window names it */;if(!here||!ship?.parts.some(q=>q.id===p.id))plateFaceShow(null);}
 function plateFaceShow(id,face){
  const p=id==null?null:ship?.parts.find(q=>q.id===+id);st.plateFace=p&&face?{id:p.id,face}:null;
  if(view?.setSurfaceSelection){const ids=st.plateFace?facePlatingLinks(p,face).flatMap(([q,f])=>(ship._geoProxy?.surfaces||[]).filter(x=>x.host==='p'+q.id&&x.face===f).map(x=>x.id)):[];view.setSurfaceSelection(ship,ids);requestDraw();}
@@ -7957,6 +7968,79 @@ function bindStructureFaceArmor(){
   if(b.dataset.plateClear){const p=ship.parts.find(q=>q.id===+b.dataset.plateClear);if(!p||typeof designEntityEditable==='function'&&!designEntityEditable('parts',p))return;const thin=[...structureFaceRows(p).map(r=>r.t),C.shipFaceArmor(ship)].some(t=>t==null||t<=.3);mutate('構造物の装甲を艦全体の値に戻す',()=>{for(const [q] of facePlatingLinks(p,'top'))C.clearStructurePlating(ship,q);},thin?'all':'none');renderPanel();return;}
   const id=+b.dataset.plateHost,face=b.dataset.plateFace,off=st.plateFace?.id===id&&st.plateFace.face===face;plateFaceShow(off?null:id,face);renderPanel();});
 }
+
+// ---------- the armor as plates ----------
+// 2026-12-24 #205 (user「透視で見える装甲は区画の装甲だけじゃなく船体の装甲も」「装甲は実際にモジュール扱いで」): the plates of the design (Core.armorPlates: each face of a structure, the armored partitions, the
+// three plates of the box, the reactors' walls) stand in the list 設置一覧, can be tapped in the see-through view and open for editing, as the other modules do. They are views of values the
+// design has: a plate is no part, st.sel never names one (the information window does: designUI.info.plate), and it is edited where its value has been set all along.
+let armorPlatesMade=null,armorFacesSeen=null;
+function armorPlatesNow(){
+ const k=armorPlatesMade,surfaces=ship._geoProxy?.surfaces;if(k&&k.ship===ship&&k.gen===eng.gen&&k.S===S&&k.surfaces===surfaces)return k.q;const q=C.armorPlates(ship,S);
+ // Between the two answers of the Worker the page has no survey: the faces of the last one stay, with the thickness and density they are set to now; their areas come again with the next.
+ if(!q.pending)armorFacesSeen={ship,rows:q.rows.filter(r=>r.what==='face')};
+ else if(armorFacesSeen?.ship===ship){const one=v=>v.every(x=>Math.abs(x-v[0])<1e-9)?v[0]:null,hull=C.armorDensity(ship,'hull');q.rows.unshift(...armorFacesSeen.rows.filter(r=>r.part==null||armorHost(r.part)).map(r=>{const a=r.strips.map(id=>C.surfaceConfig(ship,id).armor);return {...r,t:one(a.map(x=>x.thickness)),dens:one(a.map(x=>x.dens??hull)),area:null,volume:null,mass:null,late:true};}).filter(r=>r.t!==0));}
+ armorPlatesMade={ship,gen:eng.gen,S,surfaces,q};return q;
+}
+function armorPlatesWait(){return !S||eng.statsGen<eng.gen||!!eng.error;}/* the areas inside the ship are of the last figures: zonePending() is shown instead */
+function armorPlateName(r){return r.what==='cut'?`仕切り ${r.cut}（${ZONE_AXES[r.axis]}）`:r.what==='citadel'?`集中防御・${STRUCTURE_ARMOR_FACES[r.face]}`:r.what==='reactor'?`反応炉 #${r.part} の壁`:plateFaceName(r.face,r.normal);}
+const armorHost=id=>id==null?null:ship.parts.find(q=>q.id===id),armorPlateT=t=>t==null?'複数の値':plateT(t)+' m',ARMOR_BOX_NOTE='3枚とも同じ厚さ・密度';
+function armorPlateRowHTML(r,lv){return `<button type="button" class="ed-row ed-item" style="--lv:${lv}${r.what==='citadel'?';flex-wrap:wrap':''}" data-design-list-pick="plate:${r.id}"><i class="sw" style="background:rgb(176,198,222)"></i><span class="ed-n">${esc(armorPlateName(r))}</span><small>${armorPlateT(r.t)} · ${r.late||armorPlatesWait()?zonePending():plateM(r.mass)}</small>${r.what==='citadel'?`<small style="flex-basis:100%">${ARMOR_BOX_NOTE}</small>`:''}</button>`;}
+// The block of the list: inside the ship the partitions, the box and the walls; outside the faces of each structure, the heaviest first. Folded as the categories are when the list is long.
+function armorListHTML(){
+ if(!ship)return '';const interior=designUI.space==='interior',wait=armorPlatesWait(),{rows,pending}=armorPlatesNow(),seen=armorFacesSeen?.ship===ship?new Map(armorFacesSeen.rows.map(r=>[r.id,r])):null;
+ // As in the structure's window, a face that others cover but for a sliver is not listed (its plate counts in the ship's armor all the same).
+ const L=rows.filter(r=>interior?r.what!=='face'&&(wait||r.area!=null):r.what==='face'&&plateOpen(r.area??seen?.get(r.id)?.area??0,r.whole)),late=pending&&!interior&&!L.length;if(!L.length&&!late)return '';
+ const isOpen=key=>st.edOpen[key]??L.length<=30,fold=(key,lv,name,small)=>`<div class="ed-row${lv?'':' ed-cat'}" style="--lv:${lv}"><button type="button" class="ed-fold ed-ct" data-edfold="${key}" aria-expanded="${isOpen(key)}"><i aria-hidden="true">${isOpen(key)?'▾':'▸'}</i><span>${esc(name)}</span></button><small>${small}</small></div>`,weight=r=>r.mass??seen?.get(r.id)?.mass??0,heavy=(a,b)=>weight(b)-weight(a);
+ let h=fold('cplates',0,'装甲板',late?zonePending():L.length);
+ if(isOpen('cplates')&&interior)h+=L.map(r=>armorPlateRowHTML(r,1)).join('');
+ else if(isOpen('cplates')){const hosts=new Map();for(const r of L){let g=hosts.get(r.host);if(!g)hosts.set(r.host,g={p:armorHost(r.part),mass:0,rows:[]});g.rows.push(r);g.mass+=weight(r);}
+  for(const [host,g] of [...hosts].sort((a,b)=>heavy(a[1],b[1]))){const key='cplates-'+host;h+=fold(key,1,g.p?C.partLabel(g.p):'船体',`${g.p?`#${g.p.id} · `:''}${wait||pending?zonePending():plateM(g.mass)}`);if(isOpen(key))h+=g.rows.sort(heavy).map(r=>armorPlateRowHTML(r,2)).join('');}}
+ return `<div class="pgroup" id="armor-list">${h}</div>`;
+}
+// When figures arrive or are awaited: the box's line under its sliders, and the list's block, which is written again by itself as the zones' is (refreshZoneList puts that at the end: call this after it).
+function refreshArmorList(){
+ const panel=$('#panel'),line=panel?.querySelector('[data-armor-box]'),old=panel?.querySelector('#armor-list');if(!panel||!ship||!designUI.drawer)return;if(line)line.outerHTML=armorBoxHTML();if(designUI.layout!=='list')return;
+ const at=old?.contains(document.activeElement)?document.activeElement.dataset:null,html=armorListHTML();if(old)old.remove();if(html)panel.insertAdjacentHTML('beforeend',html);if(at)panel.querySelector(at.edfold?`#armor-list [data-edfold="${at.edfold}"]`:`#armor-list [data-design-list-pick="${at.designListPick}"]`)?.focus({preventScroll:true});
+}
+// The information window on a plate, from the list or a tap: closes what a tap on a part closes.
+function armorPlateInfo(id){
+ const row=armorPlatesNow().rows.find(r=>r.id===id);if(!row)return false;
+ if(designUIEditSession())designUIEditApply({close:true});if(typeof trenchArmamentCancel==='function')trenchArmamentCancel();
+ designUICancel();designUI.drawer=false;designUI.details=false;designUI.layout=null;designUI.context=null;st.tab='edit';selClear();xfReset();hideInspect();
+ designUI.info={source:ship,plate:id,row};plateFaceShow(row.what==='face'?row.part:null,row.face);designUIPanel();syncHud();refreshOverlay();requestDraw();return true;
+}
+function armorPlateInfoHTML(ref){
+ const r=armorPlatesNow().rows.find(x=>x.id===ref.plate);if(!r)return '';ref.row=r;
+ const wait=!!r.late||armorPlatesWait(),fig=(v,f)=>wait?zonePending():v==null?'—'/* a partition where the ship has no inside */:f(v),p=r.what==='face'?armorHost(r.part):null,name=esc(armorPlateName(r)),rows=[['種類','装甲板'],['名前',r.what==='face'?`<span>${esc(p?C.partLabel(p):'船体')}</span> ${p?`#${p.id} `:''}· <span>${name}</span>`:name],['厚さ',armorPlateT(r.t)],['密度',r.dens==null?'複数の値':`${plateD(r.dens)} t/m³`],['面積',fig(r.area,plateA)],['体積',fig(r.volume,v=>num(v,3)+' m³')],['質量',fig(r.mass,plateM)]];
+ return `<div class="design-info-head"><h3>${name}</h3><button type="button" class="btn sm ghost" data-design-info-close aria-label="情報を閉じる">閉じる</button></div><dl data-info-values>${rows.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${r.t==null||r.dens==null?'':`<p class="note">正面から ${fTT(C.armorStopTT(r.t*r.dens))} まで止める</p>`}${r.what==='citadel'?`<p class="note">${ARMOR_BOX_NOTE}</p>`:''}<p class="note" role="status">${eng.error?'計算失敗':wait?'形状・性能を計算中':'最新確定'}</p><div class="design-info-actions"><button type="button" class="btn primary" data-design-info-edit>編集</button></div>`;
+}
+// A tap on an armored partition while the window 区画割 is open picks it there, as its row does.
+function armorCutShow(cut){$(`[data-zone-cut-pick="${cut}"]`)?.closest('.zone-cut')?.scrollIntoView?.({block:'nearest'});}
+function armorCutPick(id){const r=armorPlatesNow().rows.find(x=>x.id===id);if(r?.what!=='cut')return false;st.zone.leaf=null;st.zone.cut=r.cut;renderPanel();refreshZoneOverlay(true);armorCutShow(r.cut);return true;}
+// Where the plate is set: a face in its structure's window, a partition in the zones window, a wall in its reactor's window; the box, and a face of a body without face values (a wing), with the
+// ship-wide sliders, which need no selected structure. The see-through view stays if it is on.
+function armorPlateOpen(id){
+ const r=armorPlatesNow().rows.find(x=>x.id===id)||(designUI.info?.plate===id?designUI.info.row:null),p=armorHost(r?.part),seen=st.view,near=el=>el?.scrollIntoView?.({block:'nearest'});if(!r)return;
+ if(r.what==='cut'){st.zone.leaf=null;st.zone.cut=r.cut;designUIOpen('zones');armorCutShow(r.cut);return;}
+ if(r.what==='citadel'||r.what==='face'&&!C.isStructuralPart(p)){if(designUIEditSession())designUIEditApply({close:true});selClear();designUIOpen('edit');designUI.resetScroll=true;designUI.context='armor';st.tab='armor';renderPanel();near($(r.what==='face'?'#sl-arh':'#sl-arc')?.closest('label'));return;}
+ if(!p)return;const face=r.what==='face';designUISpace(face?'exterior':'interior');st.view=seen;st.folds.edit=face?'面ごとの装甲':'反応炉の装甲';/* the section that stands open in the window */if(face)plateFaceShow(p.id,r.face);
+ designUI.info={source:ship,list:'parts',id:p.id};designUIInfoEdit();
+ const box=$(face?'[data-structure-face-armor-editor]':'.reactor-wall'),row=face?box?.querySelector('.plate-row.on'):null,hidden=row?.closest('.plate-hidden');if(hidden)hidden.open=true;near(box);near(row);
+}
+// What a tap in the see-through view meets of the armor (pickRay). Inside: the nearest of the plates as they are drawn. On the skin: the plate of the open face there, once the Worker's survey
+// of the skin is in; t is where the ray met the hull, so a covered or unplated face gives none.
+function armorInnerHit(o,d,cuts=false){
+ if(!S)return null;let best=null;try{for(const z of C.zoneArmorSolids(ship)||[]){if(cuts&&z.what!=='cut')continue;const h=C.rayTris(z.tris,o,d,best?.t);if(h)best={...h,kind:'plate',plate:z.what==='cut'?'cut-'+z.id:String(z.id).replace(':','-')};}}catch(e){return null;}
+ return best&&armorPlatesNow().rows.some(r=>r.id===best.plate)?best:null;
+}
+function armorSkinHit(o,d,t){
+ const {rows,pending}=armorPlatesNow(),q=pending?null:C.surfacePick(ship,o,d);if(!q||!(Math.abs(q.distance-t)<=1e-4*t))return null;
+ const id=`face-${q.host==='hull'?'hull':q.host.slice(1)}-${q.face}`;return rows.some(r=>r.id===id)?id:null;
+}
+// The plate inside the ship the information window names, by the id of its solid (refreshZoneArmor draws it in the picked colour).
+function armorPlatePicked(){const q=designUI.info,r=q?.source===ship&&!designUI.drawer?q.row:null;return r?.what==='cut'?r.cut:r?.what==='citadel'?'cit:'+r.face:null;}
+// The box's area and mass, under its sliders.
+function armorBoxHTML(){const wait=armorPlatesWait(),A=S?.citArea,fig=(v,f)=>wait?zonePending():f(v);return `<p class="note keep" data-armor-box${ship.armor.cit>0&&(wait||A>0)?'':' hidden'}><span>面積 ${fig(A,plateA)}</span> · <span>質量 ${fig(ship.armor.cit*A*C.armorWeightDensity(C.armorDensity(ship,'cit'),ship),plateM)}</span></p>`;}
 
 // ---------- multiple selection, copy and paste ----------
 // Parts and fittings can be gathered into one selection, copied to a clipboard
@@ -9727,7 +9811,7 @@ function hitcamDraw(g,W,H,p,rec,k,o={}){
  // caption
  g.font=font;g.fillStyle='#dfe7ec';const pen=rec.path.length>0,face=C.COMBAT_FACE[f]||'',secN=C.SECTION_NAMES[si]||'';
  g.fillText(`${face} ${secN}　装甲 ${(+rec.thick||0).toFixed(2)} m${k>=.18?(pen?' → 貫通':' → 非貫通'):''}`,8,H-bot+4);
- if(kEnd>0||k>.6){const lost=rec.path.filter(s=>s.after<=0&&s.before>0).map(s=>s.name),tail=[lost.length?lost.slice(0,2).join('・')+' 破壊':rec.path.length?'損傷':'',rec.boom?{reactor:'炉心誘爆',fuel:'反応物誘爆',magazine:'弾薬庫誘爆'}[rec.boom]||'誘爆':'',rec.fire?'火災発生':''].filter(Boolean).join(' · ');g.fillStyle=rec.boom||lost.length?'#ff9f8a':'#c9d3da';g.fillText(tail||'区画構造に損傷',8,H-bot+4+fz+3);}
+ if(kEnd>0||k>.6){const lost=[...rec.path,...(rec.plates||[])/* 2026-12-24 #205 the plates inside, after the modules */].filter(s=>s.after<=0&&s.before>0).map(s=>s.name),tail=[lost.length?lost.slice(0,2).join('・')+' 破壊':rec.path.length?'損傷':'',rec.boom?{reactor:'炉心誘爆',fuel:'反応物誘爆',magazine:'弾薬庫誘爆'}[rec.boom]||'誘爆':'',rec.fire?'火災発生':''].filter(Boolean).join(' · ');g.fillStyle=rec.boom||lost.length?'#ff9f8a':'#c9d3da';g.fillText(tail||'区画構造に損傷',8,H-bot+4+fz+3);}
 }
 // Queue of replays for the 3D view: what the piloted (or followed) ship takes
 // and deals. Notable hits (a module wrecked, a fire, a detonation) go first;
@@ -9896,15 +9980,15 @@ function trialOrbitName(s){const L=Rts.SPACE.layers,P=trial.P,h=Array.isArray(P)
 // Flagship status in a battle: shield, hull and armour bars, crew and losses,
 // and the last few lines of the battle log.
 // Armour by face (bow, stern, starboard, port, dorsal, ventral): what is left
-// of the plating, and the load on its most loaded zone (a full bar is about
-// to break through).
+// of the plating (2026-12-24 #205: the bar shows that too; the load it showed
+// has been nothing since v30).
 function armourFaces(u){
  const N=u.sec?.length||C.HULL_SECTIONS,Z=C.combatZones(u.p,N);
- return [0,1,2,3,4,5].map(f=>{let a=0,i=0,l=0;for(let s=0;s<N;s++){const z=s*6+f,A=Z.A[z];if(!(A>0))continue;a+=A;const zi=u.zi?.[z]??1;i+=A*zi;l=Math.max(l,(u.zl?.[z]||0)/Math.max(1e-9,Z.cap[z]*zi));}return {i:a>0?i/a:1,l:C.clamp(l,0,1),a};});
+ return [0,1,2,3,4,5].map(f=>{let a=0,i=0;for(let s=0;s<N;s++){const z=s*6+f,A=Z.A[z];if(!(A>0))continue;a+=A;i+=A*(u.zi?.[z]??1);}return {i:a>0?i/a:1,a};});
 }
 function armourFacesHTML(u){
  const fs=armourFaces(u),names=window.KSI18n?.language==='en'?['B','A','S','P','D','V']:['首','尾','右','左','上','下'];
- return `<div class="ts-row ts-arm"><span>装甲</span><span class="arm6">${fs.map((x,f)=>`<i class="${x.a>0?(x.i<.35?'bad':x.i<.75?'mid':''):'none'}" title="${C.COMBAT_FACE[f]} 残存 ${Math.round(x.i*100)}% · 負荷 ${Math.round(x.l*100)}%"><b translate="no">${names[f]}</b><em style="height:${Math.round(x.l*100)}%"></em></i>`).join('')}</span><small>${Math.round((u.armor??1)*100)}%</small></div>`;
+ return `<div class="ts-row ts-arm"><span>装甲</span><span class="arm6">${fs.map((x,f)=>`<i class="${x.a>0?(x.i<.35?'bad':x.i<.75?'mid':''):'none'}" title="${C.COMBAT_FACE[f]} 残存 ${Math.round(x.i*100)}%"><b translate="no">${names[f]}</b><em style="height:${x.a>0?Math.round(x.i*100):0}%"></em></i>`).join('')}</span><small>${Math.round((u.armor??1)*100)}%</small></div>`;
 }
 // Where the reactor's output goes this moment.
 function powerSplitHTML(u){
@@ -9925,7 +10009,8 @@ function statusFlagsHTML(u){
 function surfaceRuntimeHTML(u){
  if(!u)return '';const battery=typeof C.surfaceBatteryStatus==='function'?C.surfaceBatteryStatus(u):null,power=typeof C.powerStatus==='function'?C.powerStatus(u):null,shield=typeof C.shieldStatus==='function'?C.shieldStatus(u):null,html=[],fmt=v=>num(Math.max(0,v||0),3),faces={fore:'前面',aft:'後面',top:'上面',bottom:'下面',port:'左舷',stbd:'右舷'};
  if(battery?.totals?.installed){const t=battery.totals;html.push(`<p class="ts-line" data-battery-totals>表面砲列：設置 ${t.installed} 基 · 残存 ${t.surviving} 基 · 稼働 ${t.operable} 基 · 射撃可能 ${t.fireable} 基</p><p class="ts-line">砲身総数 ${t.barrels} 門 · 兵装蓄電 ${fmt(t.energy)} / ${fmt(t.capacity)} TT</p><ul class="ts-log">${battery.rows.filter(r=>r.installed).map((r,i)=>{const p=u.p.surface.patches.find(p=>p.id===r.id),name=`${faces[p?.face]||'外面'}の砲列 ${i+1}`;return `<li data-battery-cell-status><b>${esc(name)}</b> · 残存 ${r.surviving}/${r.installed} · 稼働 ${r.operable} · ${esc(r.causes.length?r.causes.join(' · '):'稼働')}</li>`;}).join('')}</ul>`);}
- const armor=Object.entries(u.surfaceArmor||{}).filter(([,a])=>a.integrity<.999||a.load>0);if(armor.length)html.push(`<p class="ts-line" data-surface-armor>${armor.map(([id,a])=>{const p=u.p.surface.patches.find(p=>p.id===id);return `${esc(faces[p?.face]||'外面')} · 装甲 ${Math.round(a.integrity*100)}%`;}).join('<br>')}</p>`);
+ /* 2026-12-24 #205 the armour plates, a line each: the six worst */const armor=typeof C.hurtPlates==='function'?C.hurtPlates(u).filter(x=>x.integrity<.999):[],alike=new Map();for(const {row,integrity} of armor){const text=`${row.name} · ${integrity>0?`残存 ${Math.round(integrity*100)}%`:'破壊'}`;alike.set(text,(alike.get(text)||0)+1);}/* structures of one section have plates of one name */
+ if(armor.length){const lines=[...alike].slice(0,6),rest=armor.length-lines.reduce((n,x)=>n+x[1],0);html.push(`<p class="ts-line" data-surface-armor>${lines.map(([text,n])=>esc(text)+(n>1?`<span> ×${n}</span>`:'')).concat(rest>0?`ほか ${rest} 枚`:[]).join('<br>')}</p>`);}
  const h=power?.thermal;if(h)html.push(`<p class="ts-line" data-ship-heat>全艦蓄熱 ${Number(h.qJ).toExponential(3)} / ${Number(h.capacityJ).toExponential(3)} J（${Math.round(h.peak*100)}%） · 出力上限 ${Math.round(h.outputFactor*100)}%</p>`);const gv=u.heatGov;if(gv?.active)html.push(`<p class="ts-line warn" data-heat-governor>熱制御中 · 推力 ${Math.round(gv.engine*100)}% · 砲の充電 ${Math.round(gv.weapon*100)}%</p>`);
  if(h&&!h.online)html.push(`<p class="ts-line" data-power-recovery>全艦停電 · 復旧作業 ${Math.round(h.restartWork*100)}% · 乗員充足率 ${Math.round(h.crewFraction*100)}%（蓄熱90%以下で再起動）</p>`);
  const e=shield?.last,J=v=>Number(Math.max(0,v||0)).toExponential(3)+' J';if(e)html.push(`<p class="ts-line" data-shield-budget>被弾収支：入射 ${J(e.incomingJ)} · 艦外放出 ${J(e.externalJ)} · シールド消費 ${J(e.shieldDebitJ)} · 一時保持 ${J(e.storedDeltaJ)} · 艦内蓄熱 ${J(e.onboardHeatJ)}</p>`);
@@ -9934,7 +10019,7 @@ function surfaceRuntimeHTML(u){
 function trialSelfUpdate(hud){
  const el=hud.querySelector('[data-th="self"]'),B=trial.battle,me=B?.me||trial.systemsUnit;if(!el)return;if(!me){if(el.innerHTML)el.innerHTML='';el.hidden=true;return;}el.hidden=false;
  const pc=x=>Math.round(C.clamp(x,0,1)*100),sh=me.shieldMax>0?me.shield/me.shieldMax:0,bar=(lab,f,cls)=>`<div class="ts-row"><span>${lab}</span><i class="${cls}"><em style="width:${pc(f)}%"></em></i><small>${pc(f)}%</small></div>`;
- const lost=(me.mods||[]).map((h,i)=>h<=0?trial.p.modules?.[i]:null).filter(m=>m&&m.k!=='hull'),lostTxt=lost.length?'損傷 '+[...new Set(lost.map(m=>m.name))].slice(0,3).join('・')+(lost.length>3?` ほか`:''):'損傷なし';
+ const lost=(me.mods||[]).map((h,i)=>h<=0?trial.p.modules?.[i]:null).filter(m=>m&&m.k!=='hull').concat(typeof C.lostPlates==='function'?C.lostPlates(me):[]/* 2026-12-24 #205 the armour plates, after the modules */),lostTxt=lost.length?'損傷 '+[...new Set(lost.map(m=>m.name))].slice(0,3).join('・')+(lost.length>3?` ほか`:''):'損傷なし';
  const allies=(B?.b.units||[]).filter(u=>u.team===0&&!u.manual&&!u.sortie/* 2026-12-18 #127 */),log=(B?.ticker||[]).slice(-3).reverse();
  // v22.3 Damage is by module: the ship's crew aboard (乗員 %) in place of a hull bar.
  const cr=crewShare(me),secs=cr==null?'':`<div class="ts-row"><span>乗員</span><i class="crew${crewCls(cr)}"><em style="width:${crewPct(cr)}%"></em></i><small>${crewPct(cr)}%</small></div>`;
@@ -11853,11 +11938,12 @@ function fleetOrderText(u){const o=u.order,pw=' · 出力 '+fleetPowerName(u);if
 const FLEET_FATE={reactor:'炉心誘爆',fuel:'反応物誘爆',magazine:'弾薬庫誘爆',hull:'船体破断',fall:'リパルサーリフト喪失'};
 function fleetStatusText(u){return u.dead?`撃沈（${FLEET_FATE[u.fate]||'船体破断'}）`:u.out==='電源喪失'?'電源喪失（航行不能）':u.out?`戦闘不能（${u.out}）`:'戦闘可能';}
 function fleetDamageList(u){const mods=u.p.modules||[];if(!mods.length||!u.mods)return '';const g={};mods.forEach((m,i)=>{if(m.k==='hull')return;const x=g[m.k]||(g[m.k]={n:0,lost:0,hit:0});x.n++;const v=u.mods[i]??1;if(v<=0)x.lost++;else if(v<1)x.hit++;});
- return Object.entries(g).filter(([,x])=>x.lost||x.hit).map(([k,x])=>`${C.MODULE_LABEL[k]} ${[x.lost?`${x.lost}/${x.n} 破壊`:'',x.hit?`${x.hit} 損傷`:''].filter(Boolean).join('・')}`).join('、');}
+ /* 2026-12-24 #205 the armour plates, after the modules; the worn ones as surfaceRuntimeHTML shows them (combatResolve spreads the rest of a step's fire, often a rounding remainder, over every face towards it: a trace off hundreds of plates) */const hurt=typeof C.hurtPlates==='function'?C.hurtPlates(u).filter(x=>x.integrity<.999):[];if(hurt.length){const T=C.combatPlates(u.p),lost=hurt.filter(x=>!(x.integrity>0)).length;g.plate={n:T.rows.length+(T.zones||[]).filter(Boolean).length,lost,hit:hurt.length-lost};}
+ return Object.entries(g).filter(([,x])=>x.lost||x.hit).map(([k,x])=>`${k==='plate'?'装甲板':C.MODULE_LABEL[k]} ${[x.lost?`${x.lost}/${x.n} 破壊`:'',x.hit?`${x.hit} 損傷`:''].filter(Boolean).join('・')}`).join('、');}
 function fleetPowerHTML(u,editable){const o=u.order,combat=fleet.battle.combat,autoPD=C.automaticPointDefenseEnabled(u);
  return `<div class="fleet-power"><h5>給電優先順</h5><p class="note keep">シールド・艦内設備 → 兵装 → 航行</p><p class="note">シールド再生と兵装の使用・充電に応じて、推進へ回る電力が減ります。</p><p class="note" data-fleet-heat>${storedHeatText(C.heatStatus(u))}</p><button type="button" class="chip" data-fleet-pd-auto aria-pressed="${autoPD}" ${editable?'':'disabled'}>${autoPD?'自動迎撃 ON':'自動迎撃 OFF'}</button>
  <label class="fleet-aim">照準<select data-fleet-aim ${editable&&combat?'':'disabled'} aria-label="攻撃で狙う部位">${Object.entries(C.AIM_KINDS).map(([k,n])=>`<option value="${k}" ${(o.aim||'auto')===k?'selected':''}>${n}</option>`).join('')}</select></label><p class="note">部位を狙うと命中率が2割落ち、シールドを抜いた弾がその部位に当たりやすくなります。炉の誘爆は相手の炉心負荷しだいです。</p>
- <h5>射撃</h5><div class="chips">${Object.entries(C.VOLLEY.name).map(([k,n])=>`<button type="button" class="chip" data-fleet-volley="${k}" aria-pressed="${C.volleyMode(u)===k}" ${editable&&combat?'':'disabled'}>${n}</button>`).join('')}</div><p class="note">${C.volleyMode(u)==='salvo'?'斉射：同じ種類の砲がそろって撃ちます。一度に当たるので装甲を破りやすく（大口径の砲ほど効きます）、待つぶん発射数はわずかに減り、合間は敵が射撃を受けません。':'連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。'}</p></div>`;}
+ <h5>射撃</h5><div class="chips">${Object.entries(C.VOLLEY.name).map(([k,n])=>`<button type="button" class="chip" data-fleet-volley="${k}" aria-pressed="${C.volleyMode(u)===k}" ${editable&&combat?'':'disabled'}>${n}</button>`).join('')}</div><p class="note">${C.volleyMode(u)==='salvo'?'斉射：同じ種類の砲がそろって撃ちます。装甲を貫けるかは1発ごとに決まるので、そろえて撃っても貫きやすくはなりません。待つぶん発射数はわずかに減り、合間は敵が射撃を受けません。':'連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。'}</p></div>`;}
 // all: also the examples kept out of fleet building (user decision 2026-11-17「公試だけ出す」: the Death Star can be put out in a
 // trial, so its ship hangars can be used; fleet building and the strategic map still leave it out).
 function fleetOptions(all=false){return `<option value="current">現在の設計</option><optgroup label="作例">${Object.entries((typeof YardFleetData!=='undefined'&&YardFleetData.designs)||{}).filter(([k])=>all||!C.exampleFleetHidden(k)).map(([k,d])=>`<option value="${k}" ${fleet.source===k?'selected':''}>${esc(d.name)}</option>`).join('')}</optgroup>${fleet.saves.length?`<optgroup label="保存艦">${fleet.saves.map(r=>`<option value="save:${esc(r.id)}" ${fleet.source==='save:'+r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</optgroup>`:''}`;}
@@ -11869,7 +11955,7 @@ function fleetControlsHTML(){
  h+=`<details class="fleet-add" ${lock?'':'open'}><summary>艦隊編成 · ${fleetUnits().length} / 12 隻</summary><label>追加する設計<select id="fleetSource" ${lock||busy?'disabled':''}>${fleetOptions()}</select></label>${!review?`<div class="seg"><button type="button" data-fleet-team="0" aria-pressed="${fleet.team===0}">友軍</button><button type="button" data-fleet-team="1" aria-pressed="${fleet.team===1}">敵軍（AI）</button></div>`:''}<button class="btn" data-fleet-action="add" ${lock||busy?'disabled':''}>${busy?'艦を準備中…':'艦を追加'}</button>${lock?'<p class="note">編成を変えるときは「開始位置に戻す」を押してください。</p>':''}</details>`;
  h+=fleetRoster();
  if(review)h+=`<div class="pgroup"><h4>隊列</h4><div class="chips">${[['line','横列'],['column','縦列'],['wedge','楔形'],['grid','整列']].map(([k,l])=>`<button class="chip" data-fleet-form="${k}" aria-pressed="${fleet.form===k}">${l}</button>`).join('')}</div><label class="fleet-range">艦間隔 <b>${fLen(fleet.gap)}</b><input aria-label="隊列の艦間隔" type="range" min="0" max="5000" step="100" value="${fleet.gap}" data-fleet-setting="gap"></label><p class="note">間隔は最大艦の長さ・幅に加算します。隊列を選び直すと個別配置を整列します。</p></div>`;
- if(!review)h+=`<p class="note fleet-rules">敵艦隊は約18 km前方に出現します。砲の射程は砲ごとに違い、砲身の長い砲ほど遠くまで届きます（ターボレーザーで約 8〜18 km、イオン砲で約 6〜8 km）。シールドは炉からの給電で再生します。砲は各砲塔の充電装置に蓄えた電力で撃ちます。シールドを抜けた砲火は装甲に負荷として溜まり、耐えきれなくなると貫通してモジュールを壊し、火災や誘爆を起こします。全力で機動すると推進が炉の出力を奪い、ほとんど撃てません。戦闘中にハイパードライブで別の星系へ離脱できます。</p>`;
+ if(!review)h+=`<p class="note fleet-rules">敵艦隊は約18 km前方に出現します。砲の射程は砲ごとに違い、砲身の長い砲ほど遠くまで届きます（ターボレーザーで約 8〜18 km、イオン砲で約 6〜8 km）。シールドは炉からの給電で再生します。砲は各砲塔の充電装置に蓄えた電力で撃ちます。シールドを抜けた砲火は1発ごとに装甲板に当たり、板が止めきれない弾は穴をあけて中へ進み、モジュールを壊して火災や誘爆を起こします。体積の半分を失った装甲板は破壊され、もう弾を止めません。全力で機動すると推進が炉の出力を奪い、ほとんど撃てません。戦闘中にハイパードライブで別の星系へ離脱できます。</p>`;
  if(u)h+=`<div class="pgroup fleet-orders"><h4>${esc(u.name)}</h4>${review?`<div class="fleet-coords">${[['0','前後 X',u.pos[0]],['1','上下 Y',u.pos[1]],['2','左右 Z',u.pos[2]],['yaw','方位 °',u.yaw*180/Math.PI]].map(([k,l,v])=>`<label>${l}<input type="number" data-fleet-pos="${k}" value="${Math.round(v)}" step="${k==='yaw'?5:100}" aria-label="${l}"></label>`).join('')}</div><button class="btn sm" data-fleet-action="position">画面上で配置する</button>`:`<p class="note">${u.team?'敵艦はAIが指揮します。戦闘開始の数秒後にハイパースペースから出現します。':u===fleetFlag()?'旗艦 — 出撃するとこの艦を操艦します。給電優先順と自動迎撃は戦闘中も確認できます。':'僚艦 — 出撃後は旗艦を護衛します（旗艦の艦橋と敵のあいだに入り、旗艦を狙う敵を優先して撃ち、射線をふさぎます）。戦闘中に T キーまたは「随伴艦」ボタンで自由攻撃に切り替えられます。自動迎撃と照準をここで指定できます。'}</p>${u.team===0?`${u!==fleetFlag()?'<div class="chips"><button class="chip" data-fleet-action="flagship">旗艦にする</button></div>':''}${fleetPowerHTML(u,editable)}`:''}`}<div class="chips"><button class="chip" data-fleet-action="focus">この艦を見る</button><button class="chip" data-fleet-action="remove" ${lock||busy?'disabled':''}>編成から外す</button></div></div>`;
  h+=`<div class="pgroup"><h4>表示</h4><div class="chips"><button class="chip" data-fleet-action="fit">艦隊全体</button>${review?'<button class="chip" data-fleet-action="top">真上</button><button class="chip" data-fleet-action="iso">斜め</button>':`<button class="chip" data-fleet-action="ranges" aria-pressed="${fleet.ranges}">射程円</button>`}<button class="chip" data-fleet-action="labels" aria-pressed="${fleet.labels}">艦名表示</button>${review?`<button class="chip" data-fleet-action="orbit" aria-pressed="${fleet.orbit}">自動周回</button><button class="chip" data-fleet-action="clean">鑑賞表示</button><button class="chip" data-fleet-action="saveReview">配置を保存</button><button class="chip" data-fleet-action="loadReview">保存配置を開く</button>`:''}</div></div><p class="note">${review?'ドラッグで回転、ホイール・2本指で拡大縮小。Shift＋ドラッグで平行移動。':'友軍と敵の艦を追加し、旗艦を選んで「旗艦で出撃」。図は編成の確認用で、1本指で移動、2本指・ホイール・＋/−で拡大縮小。戦闘は出撃後の実空間で行います。'}</p>`;return h;
 }
@@ -12137,8 +12223,8 @@ function zoneFillActive(){return !!ship&&st.view==='xray'&&fleet.mode==='design'
 let zoneArmorKey='',zoneArmorHull=null,zoneArmorLater=0;/* while a partition is being moved, or the 集中防御 slider, the plates wait for the hand to rest: redrawn at every step they took 0.1-0.4 s of each on an ISD */
 function zoneArmorWait(){clearTimeout(zoneArmorLater);zoneArmorLater=setTimeout(()=>{zoneArmorLater=0;refreshZoneArmor(true);},150);}
 function refreshZoneArmor(force){
- if(zoneArmorLater)return;
- const on=!!ship&&!!S&&st.view==='xray'&&fleet.mode==='design'&&!trial.on&&!voy.open,picked=zoneActive()?st.zone.cut:null,key=on?JSON.stringify([ship.saveId??null,ship.zones||null,ship.zoning??null,ship.armor?.cit,picked,eng.adoptedGen,eng.statsGen,ship.parts.length]):'off',hull=on?ship._geoProxy?.hull||null:null;
+ if(!view||zoneArmorLater)return;
+ const on=!!ship&&!!S&&st.view==='xray'&&fleet.mode==='design'&&!trial.on&&!voy.open,picked=zoneActive()?st.zone.cut:typeof armorPlatePicked==='function'?armorPlatePicked():null/* 2026-12-24 #205 */,key=on?JSON.stringify([ship.saveId??null,ship.zones||null,ship.zoning??null,ship.armor?.cit,picked,eng.adoptedGen,eng.statsGen,ship.parts.length]):'off',hull=on?ship._geoProxy?.hull||null:null;
  if(!force&&key===zoneArmorKey&&hull===zoneArmorHull)return;if(!on&&zoneArmorKey==='off')return;zoneArmorKey=key;zoneArmorHull=hull;let geo=null;if(on)try{geo=Gfx.meshZoneArmor(C.zoneArmorSolids(ship)||[],picked);}catch(e){geo=null;}
  view.upload('zoneArmor',geo?.mesh||new Gfx.Geo(4));view.setLines('zoneArmor',geo?.lines||Gfx.lineSet().out());requestDraw();
 }
@@ -12179,7 +12265,7 @@ function zoneDragStart(px,py){
 // #170 (user「区画分けの板に装甲化を加える」): a partition's plating — thickness (no cap) and density (steel to the fuel's maximum), and the
 // heaviest shot it stops square on (a slanted shot meets more of it; the layers on a shot's way add up).
 const zoneCutNode=id=>(function find(q){return !q?null:q.id===id&&q.a?q:q.a?find(q.a)||find(q.b):null;})(ship?.zones?.root);
-function zoneCutArmorRow(c){const a=c.armor||{t:0,dens:C.ARMOR_DENSITY.min},stop=a.t>0?C.armorStopTT(a.t*a.dens):0;return `<div class="zone-cut-armor"><label>装甲の厚さ（m）<input type="number" inputmode="decimal" min="0" max="${C.ARMOR_MAX.cit}" step="any" value="${+(a.t||0).toFixed(3)}" data-zone-cut-armor-t="${c.id}" aria-label="仕切り ${c.id} の装甲の厚さ"></label><label>装甲の密度（t/m³）<input type="number" inputmode="decimal" min="${C.ARMOR_DENSITY.min}" max="${C.ARMOR_DENSITY.max.toFixed(1)}" step="any" value="${+(a.dens).toFixed(1)}" data-zone-cut-armor-d="${c.id}" aria-label="仕切り ${c.id} の装甲の密度"></label><output>${a.t>0?`正面から ${fTT(stop)} まで止める`:'装甲なし'}</output></div>`;}
+function zoneCutArmorRow(c){const a=c.armor||{t:0,dens:C.ARMOR_DENSITY.min},stop=a.t>0?C.armorStopTT(a.t*a.dens):0,row=a.t>0&&typeof armorPlatesNow==='function'?armorPlatesNow().rows.find(r=>r.cut===c.id):null/* 2026-12-24 #205 its plate */,wait=row?armorPlatesWait():false;return `<div class="zone-cut-armor"><label>装甲の厚さ（m）<input type="number" inputmode="decimal" min="0" max="${C.ARMOR_MAX.cit}" step="any" value="${+(a.t||0).toFixed(3)}" data-zone-cut-armor-t="${c.id}" aria-label="仕切り ${c.id} の装甲の厚さ"></label><label>装甲の密度（t/m³）<input type="number" inputmode="decimal" min="${C.ARMOR_DENSITY.min}" max="${C.ARMOR_DENSITY.max.toFixed(1)}" step="any" value="${+(a.dens).toFixed(1)}" data-zone-cut-armor-d="${c.id}" aria-label="仕切り ${c.id} の装甲の密度"></label><output>${a.t>0?`<span>正面から ${fTT(stop)} まで止める</span>${row?` <span>面積 ${wait?zonePending():row.area==null?'—':plateA(row.area)}</span> <span>質量 ${wait?zonePending():row.mass==null?'—':plateM(row.mass)}</span>`:''}`:'装甲なし'}</output></div>`;}
 function zoneDragMove(px,py){if(!zoneDrag)return;const at=zoneAxisAt(px,py,zoneDrag.cut);if(at==null)return;const now=zoneMoveLive(zoneDrag.id,zoneDrag.from+at-zoneDrag.anchor);if(now!=null){const input=$(`[data-zone-cut="${zoneDrag.id}"]`);if(input)input.value=now;}}
 function zoneDragEnd(cancel=false){if(!zoneDrag)return;if(cancel&&dragSnap){/* back exactly where it was (not clamped again), and the lines with it (review 2026-12-05) */const n=zoneCutNode(zoneDrag.id);if(n&&n.a)n.at=zoneDrag.from;}zoneDrag=null;zoneMoveDone();refreshZoneOverlay(true);}
 function bindZones(){
@@ -15079,7 +15165,7 @@ function voyStuckHTML(g) {
 function voySupplyLine(sys) { const ln = voy.w.sides[0].supply?.lines.get(sys); return !ln ? '遮断' : ln.home ? '母港（工廠あり）' : `効率 ${Math.round(ln.eff * 100)}%`; }
 function voyNeedText(u) {
  const nd = u.supplyNeed;if (!nd?.total) return '補給・修理は不要';const parts = [];
- if (nd.hull + nd.mods + nd.plate > .5) parts.push(`修理 ${num(Math.round(nd.hull + nd.mods + nd.plate))} t`);if (nd.parts > .5) parts.push(`機器交換 ${num(Math.round(nd.parts))} t`);
+ const mend = nd.hull + nd.mods + nd.plate + (nd.plateLost || 0)/* 2026-12-24 #205 */;if (mend > .5) parts.push(`修理 ${num(Math.round(mend))} t`);if (nd.parts > .5) parts.push(`機器交換 ${num(Math.round(nd.parts))} t`);
  if (nd.ammo > .5) parts.push(`ミサイル ${num(Math.round(nd.ammo / R.SUPPLY.missile))} 発`);if (nd.gas > 0) parts.push(`レーザーガス ${nd.gas >= 10 ? num(Math.round(nd.gas)) : nd.gas.toPrecision(2)} t`);if (nd.stores > .5) parts.push(`貯蔵物資 ${num(Math.round(nd.stores))} t`);if (nd.craft > .5) parts.push(`艦載機の補充`);if (nd.crew > .5) parts.push(`乗員 ${num(Math.round(nd.crew / R.SUPPLY.crew))} 名`);
  return '補給待ち：' + parts.join('・');
 }
@@ -15390,7 +15476,7 @@ function voyStowHTML(list){let h='';
   const nh=ships.filter(u=>C.holdingState?.(u)==='holding').length,ns=ships.filter(u=>C.holdingState?.(u)==='braking').length,nc=ships.length-nh-ns;
   h+=`<p class="vs-sub">停止力</p><p class="note"><span data-vholding-state>${nh===ships.length?'今：入':nc===ships.length?'今：切（巡航）':ns===ships.length?'今：減速中（減速してから入ります）':`今：入 ${nh} 隻／減速中 ${ns} 隻／切 ${nc} 隻`}</span><br><span>ターボレーザーとイオン砲の射撃の反動を抑える力です。戦闘に入ると働き、巨大な抵抗で艦を大きく減速させます（1 MGLT あたり 20 m/s）。通常航行と跳躍の間は切れ、艦は MGLT の値（1 MGLT＝光速の 100 万分の 1）まで出せますが、そのあいだターボレーザーとイオン砲は撃てません。</span></p>`;}}/* 2026-12-22 #184 */
  return h;}
-function voyPowerAimHTML(list) { const autoPD = voyCommon(list, u => C.automaticPointDefenseEnabled(u)), aim = voyCommon(list, u => u.order.aim || 'auto'), vol = voyCommon(list, u => C.volleyMode(u)); return `<p class="vs-sub">射撃</p><div class="vs-acts">${VOY_VOLLEY.map(([k, n]) => `<button type="button" class="btn sm${vol === k ? ' on' : ''}" data-vvol="${k}">${n}</button>`).join('')}</div><p class="note">${vol === 'salvo' ? '斉射：同じ種類の砲がそろって撃ちます。一度に当たるので装甲を破りやすく（大口径の砲ほど効きます）、最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません。' : vol === 'stream' ? '連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。' : '艦によって射撃の型が違います。'}</p><p class="vs-sub">給電優先順</p><p class="note">シールド・艦内設備 → 兵装 → 航行</p><p class="vs-sub">点防御の自動迎撃</p><div class="vs-acts">${[[true,'自動迎撃 ON'],[false,'自動迎撃 OFF']].map(([enabled,label])=>`<button type="button" class="btn sm${autoPD===enabled?' on':''}" data-vpd="${enabled?1:0}" aria-pressed="${autoPD===enabled}">${label}</button>`).join('')}</div>${voyGunSwitchHTML(list)}${voyStowHTML(list)}${voyMainFeedHTML(list)}<p class="vs-sub">照準部位</p><div class="vs-acts">${VOY_AIM.map(([k, n]) => `<button type="button" class="btn sm${aim === k ? ' on' : ''}" data-vaim="${k}">${n}</button>`).join('')}</div><p class="note">${aim === 'auto' ? '自動：ふだんは艦全体を撃ちます。自艦の2.5倍以上の大きさの艦はシールドが弱まると艦橋を狙います。' : aim === 'bridge' || aim === 'weapon' ? '艦橋・砲塔は装甲の外にあります。シールドが弱まると、狙いを保てた分（近いほど・的が大きいほど多い）が装甲を通さず直撃します。' : '狙った部位のある区画に被弾が集まります。'}</p>`; }
+function voyPowerAimHTML(list) { const autoPD = voyCommon(list, u => C.automaticPointDefenseEnabled(u)), aim = voyCommon(list, u => u.order.aim || 'auto'), vol = voyCommon(list, u => C.volleyMode(u)); return `<p class="vs-sub">射撃</p><div class="vs-acts">${VOY_VOLLEY.map(([k, n]) => `<button type="button" class="btn sm${vol === k ? ' on' : ''}" data-vvol="${k}">${n}</button>`).join('')}</div><p class="note">${vol === 'salvo' ? '斉射：同じ種類の砲がそろって撃ちます。装甲を貫けるかは1発ごとに決まるので、そろえて撃っても貫きやすくはなりません。最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません。' : vol === 'stream' ? '連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。' : '艦によって射撃の型が違います。'}</p><p class="vs-sub">給電優先順</p><p class="note">シールド・艦内設備 → 兵装 → 航行</p><p class="vs-sub">点防御の自動迎撃</p><div class="vs-acts">${[[true,'自動迎撃 ON'],[false,'自動迎撃 OFF']].map(([enabled,label])=>`<button type="button" class="btn sm${autoPD===enabled?' on':''}" data-vpd="${enabled?1:0}" aria-pressed="${autoPD===enabled}">${label}</button>`).join('')}</div>${voyGunSwitchHTML(list)}${voyStowHTML(list)}${voyMainFeedHTML(list)}<p class="vs-sub">照準部位</p><div class="vs-acts">${VOY_AIM.map(([k, n]) => `<button type="button" class="btn sm${aim === k ? ' on' : ''}" data-vaim="${k}">${n}</button>`).join('')}</div><p class="note">${aim === 'auto' ? '自動：ふだんは艦全体を撃ちます。自艦の2.5倍以上の大きさの艦はシールドが弱まると艦橋を狙います。' : aim === 'bridge' || aim === 'weapon' ? '艦橋・砲塔は装甲の外にあります。シールドが弱まると、狙いを保てた分（近いほど・的が大きいほど多い）が装甲を通さず直撃します。' : '狙った部位のある区画に被弾が集まります。'}</p>`; }
 // v25 Emission management and S-foils of the ships chosen (SENS-005, WING-003/004), and what they radiate now.
 const VOY_EMIT = [['normal', '通常'], ['low', '低放射'], ['high', '高出力'], ['emerg', '緊急散逸']], VOY_FOIL = [['auto', '自動'], ['open', '展開'], ['close', '収納']];
 const VOY_EMIT_NOTE = {normal: '通常：散逸装置を通常に運転し、能動センサーを使います。', low: '低放射：散逸装置を絞って出力を抑え、能動センサーを止めます。廃熱は蓄熱され、蓄熱が限界に近づくと通常運転に戻ります。', high: '高出力：炉を過負荷気味に回し、能動センサーを強めます。廃熱と放射が増えます。', emerg: '緊急散逸：散逸装置を過駆動して蓄熱を一気に放出します。最も目立ちます。蓄熱が抜けると通常に戻ります。'};
@@ -15461,7 +15547,7 @@ function voyCtgTacCard(c) {
   <p class="note">各任務群の内部陣形を保ったまま、任務群同士を並べます。個別に命令した任務群・艦は、その命令を優先します。移動などを合同任務群に命じると、任務群は合同陣形へ戻ります。</p></div>`;
 }
 function voyShipCard(sel) {
- const w = voy.w, u = sel[0], one = sel.length === 1, g = w.groups.get(u.group), c = g && R.ctgOf(w, g), sx = C.fleetSystems(u), lost = (u.p.modules || []).map((m, i) => u.mods[i] <= 0 && m.k !== 'hull' ? m.name : null).filter(Boolean), trac = sel.filter(x => x.p.trac > 0 && !x.out);
+ const w = voy.w, u = sel[0], one = sel.length === 1, g = w.groups.get(u.group), c = g && R.ctgOf(w, g), sx = C.fleetSystems(u), lost = (u.p.modules || []).map((m, i) => u.mods[i] <= 0 && m.k !== 'hull' ? m.name : null).filter(Boolean).concat(typeof C.lostPlates === 'function' ? C.lostPlates(u).map(q => q.name) : []/* 2026-12-24 #205 the armour plates, after the modules */), trac = sel.filter(x => x.p.trac > 0 && !x.out);
  return `<div class="vs-card">${voyCrumbs(c, g)}<div class="vs-head"><h3>${one ? esc(u.name) : `${sel.length} 隻を選択`}</h3><span>${voyUnitState(u,true)}</span></div>
   ${one ? `<p class="vs-sub">${voyCrewHTML(u)}${crewShare(u) != null ? `（${num(Math.round(u.crew || 0))} / ${num(Math.round(u.p.crewMax ?? u.p.crewNeed))} 名）` : ''} · シールド ${Math.round(u.shield / Math.max(1, u.shieldMax) * 100)}%${u.bankMax > 0 ? ` · 蓄電 ${Math.round(u.bank / u.bankMax * 100)}%` : ''} · 装甲 ${Math.round(u.armor * 100)}% · 炉 ${Math.round(sx.reactor * 100)}% · 推進 ${Math.round(sx.engine * 100)}% · 兵装 ${Math.round(sx.weapon * 100)}%</p><div class="vs-status">${armourFacesHTML(u)}${powerSplitHTML(u)}${statusFlagsHTML(u)}${surfaceRuntimeHTML(u)}</div>${lost.length ? `<p class="vs-sub bad">損傷：${esc([...new Set(lost)].slice(0, 6).join('・'))}${lost.length > 6 ? ' ほか' : ''}</p>` : ''}<p class="vs-sub">${esc(voyStoresText(u))}${esc(voyNeedText(u))} · 補給線 ${voySupplyLine(u.sys)}${w.battles.has(u.sys) && u.supplyNeed?.total ? '（戦闘中は補給できません）' : ''}</p>${voyHitLogHTML(u)}` : ''}
   <p class="vs-sub">${one ? 'この艦' : '選んだ艦'}への命令</p>${voyOrderButtons('ship', voyCommon(sel, x => x.order.type))}${voyPowerAimHTML(sel)}${voySwHTML(sel)}${voySensHTML(sel)}
@@ -16764,7 +16850,7 @@ function voyOnHit(u, rec, sys) {
  const id = B.me ? B.me.id : B.follow;if (id == null) return;
  if (u.id === id) hitcamOffer(u, rec, 'taken'); else if (String(rec.src) === String(id)) hitcamOffer(u, rec, 'dealt');
 }
-function voyHitText(rec) { const lost = rec.path.filter(s => s.after <= 0 && s.before > 0).map(s => s.name); return `${C.COMBAT_FACE[rec.face] || ''} ${C.SECTION_NAMES[rec.sec] || ''} · ${rec.path.length ? '貫通' : '非貫通'}${lost.length ? ' → ' + lost.slice(0, 2).join('・') + ' 破壊' : rec.path.length ? ' → ' + rec.path[0].name : ''}${rec.boom ? ' · 誘爆' : ''}${rec.fire ? ' · 火災' : ''}`; }
+function voyHitText(rec) { const lost = [...rec.path, ...(rec.plates || [])/* 2026-12-24 #205 the plates inside, after the modules */].filter(s => s.after <= 0 && s.before > 0).map(s => s.name); return `${C.COMBAT_FACE[rec.face] || ''} ${C.SECTION_NAMES[rec.sec] || ''} · ${rec.path.length ? '貫通' : '非貫通'}${lost.length ? ' → ' + lost.slice(0, 2).join('・') + ' 破壊' : rec.path.length ? ' → ' + rec.path[0].name : ''}${rec.boom ? ' · 誘爆' : ''}${rec.fire ? ' · 火災' : ''}`; }
 function voyHitLogHTML(u) {
  const L = u.hitLog || [];if (!L.length) return '';const n = L.length;
  return `<p class="vs-sub">被弾記録（貫通）</p><ul class="vs-hits">${L.slice(-6).reverse().map((r, i) => `<li><button type="button" data-vhit="${u.id}:${n - 1 - i}"><span>${voyClock(r.t)}</span>${esc(voyHitText(r))}<b aria-hidden="true">▶</b></button></li>`).join('')}</ul>`;

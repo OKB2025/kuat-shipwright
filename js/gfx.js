@@ -4241,11 +4241,11 @@ const XRAY_COMMAND_ALPHA=.58;/* #153 the command and control-system zones: a fil
 const XRAY_ARMOR_ALPHA=.72,ZONE_ARMOR_COLOR=[176,198,222],ZONE_ARMOR_PICKED=[250,222,120];
 function meshZoneArmor(solids,picked=null){
  const out=new Geo(Math.max(64,solids.reduce((n,z)=>n+z.tris.length/3,0)));
- for(const z of solids){const base=z.what==='cut'&&z.id===picked?ZONE_ARMOR_PICKED:ZONE_ARMOR_COLOR,T=z.tris;
+ for(const z of solids){const base=picked!=null&&z.id===picked?ZONE_ARMOR_PICKED:ZONE_ARMOR_COLOR,T=z.tris;
   for(let i=0;i<T.length;i+=9){const e=[T[i+3]-T[i],T[i+4]-T[i+1],T[i+5]-T[i+2]],f=[T[i+6]-T[i],T[i+7]-T[i+1],T[i+8]-T[i+2]],c=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]],l=Math.hypot(c[0],c[1],c[2]);if(!(l>1e-9))continue;
    const u=[c[0]/l,c[1]/l,c[2]/l],k=u[0]*u[0]*(u[0]>0?.92:.8)+u[1]*u[1]*(u[1]>0?1:.62)+u[2]*u[2]*(u[2]>0?.86:.72),col=base.map(v=>Math.round(v*k));out.room(3);const b=out.n;
    for(let j=0;j<9;j+=3)out.v(T[i+j],T[i+j+1],T[i+j+2],u[0],u[1],u[2],j?1:0,j===6?1:0,col,255);out.tri(b,b+1,b+2);}}
- const ls=lineSet();for(const z of solids){const c=z.what==='cut'&&z.id===picked?[255,235,120,255]:[200,222,246,235],E=z.lines||[];for(let i=0;i<E.length;i+=6)ls.seg([E[i],E[i+1],E[i+2]],[E[i+3],E[i+4],E[i+5]],c);}
+ const ls=lineSet();for(const z of solids){const c=picked!=null&&z.id===picked?[255,235,120,255]:[200,222,246,235],E=z.lines||[];for(let i=0;i<E.length;i+=6)ls.seg([E[i],E[i+1],E[i+2]],[E[i+3],E[i+4],E[i+5]],c);}
  return {mesh:out,lines:ls.out()};
 }
 function meshZones(solids,kinds,picked=null){

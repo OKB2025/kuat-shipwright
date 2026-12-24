@@ -5155,7 +5155,7 @@ root.KS_EN={
   "艦の性能": "Ship Performance",
   "射程別の毎秒火力（主射界）": "Damage per Second by Range (Main Arc)",
   "面ごとの装甲": "Armor by Surface",
-  "シールドを抜けた砲火は面と区画ごとの装甲に負荷として溜まり、厚さに応じた限界を超えると貫通して奥のモジュールに当たる。負荷は時間とともに抜ける。": "Fire passing the shields adds stress to each surface and compartment's armor. Once stress exceeds the thickness-dependent limit, shots penetrate and strike modules behind it. Stress dissipates over time.",
+  "シールドを抜けた砲火は1発ごとに装甲板に当たる。板が止めきれない弾は穴をあけて中へ進み、奥のモジュールに当たる。体積の半分を失った板は破壊され、もう弾を止めない。": "Each shot that passes the shields strikes an armor plate. A shot the plate cannot stop bores a hole, goes on inside and strikes the modules behind it. A plate that has lost half of its volume is destroyed and stops no more shots.",
   "径・全長を変更 / 機関胴を外に露出": "Adjust Diameter / Length; Expose Engine Body",
   "ノズル径を変更 / タービンを船内へ": "Adjust Nozzle Diameter; Keep Turbine Inside",
   "艦橋本体はそれだけで指揮所として働きます（どちらも前面の円筒ポッドから視界を測ります）。役割は選択後に変更でき、支持塔は構造パーツで組み立てます。配置後に位置・寸法・向きを調整できます。": "Bridge bodies provide command by themselves, measuring visibility from their forward cylindrical pods. Change the role after selection and build support towers from structural parts. Position, size, and orientation remain adjustable after placement.",
@@ -6751,7 +6751,7 @@ root.KS_EN={
   "区画構造に損傷": "Compartment Structural Damage",
   "被弾 · {0}": "Hit · {0}",
   "{0}{1} から": "From {0}{1}",
-  "{0} 残存 {1}% · 負荷 {2}%": "{0}: {1}% remaining · {2}% load",
+  "{0} 残存 {1}%": "{0}: {1}% remaining",
   "推進 {0}%": "Propulsion {0}%",
   "火災 {0}": "Fire: {0}",
   "イオン障害 出力 −{0}%": "Ion Damage: Output −{0}%",
@@ -6894,8 +6894,8 @@ root.KS_EN={
   "射撃管制": "Fire Control",
   "主砲充電装置": "Main Battery Charger",
   "超重合成ビーム": "Superheavy Composite Beam",
-  "上面 残存 {0}% · 負荷 {1}%": "Dorsal: {0}% remaining · {1}% load",
-  "下面 残存 {0}% · 負荷 {1}%": "Ventral: {0}% remaining · {1}% load",
+  "上面 残存 {0}%": "Dorsal: {0}% remaining",
+  "下面 残存 {0}%": "Ventral: {0}% remaining",
   "ハイパースペース航行中 · {0}まで {1} 秒": "In Hyperspace · To {0} · {1} s",
   "ハイパースペース航行中 · {0}まで": "In Hyperspace · To {0}",
   "警告：民間船 {0}「{1}」に随伴艦の射撃が命中 — 民間船は攻撃対象ではありません": "Warning: escort fire hit civilian vessel {0} \"{1}\" — civilian vessels are not valid targets.",
@@ -7611,7 +7611,7 @@ root.KS_EN={
   "攻撃で狙う部位": "Targeted Ship Section",
   "部位を狙うと命中率が2割落ち、シールドを抜いた弾がその部位に当たりやすくなります。炉の誘爆は相手の炉心負荷しだいです。": "Targeting a section reduces accuracy by 20% but directs more shield-penetrating hits there. Reactor detonation risk depends on the target's reactor load.",
   "{0}炉の上限 {1}%、その負荷で炉に被弾したときの誘爆率 {2}（1発あたり）。": "{0} reactor limit: {1}%; detonation probability per reactor hit at that load: {2}.",
-  "斉射：同じ種類の砲がそろって撃ちます。一度に当たるので装甲を破りやすく（大口径の砲ほど効きます）、待つぶん発射数はわずかに減り、合間は敵が射撃を受けません。": "Salvo: guns of the same type fire together. Simultaneous impacts penetrate armor more effectively, especially with heavy guns. Waiting slightly reduces total shots and gives the enemy breaks between impacts.",
+  "斉射：同じ種類の砲がそろって撃ちます。装甲を貫けるかは1発ごとに決まるので、そろえて撃っても貫きやすくはなりません。待つぶん発射数はわずかに減り、合間は敵が射撃を受けません。": "Salvo: guns of the same type fire together. Whether armor is penetrated is decided shot by shot, so firing together does not penetrate it more easily. Waiting slightly reduces total shots and gives the enemy breaks between impacts.",
   "連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます（ハイパードライブの充填を止めます）。": "Continuous Fire: each gun fires as soon as it reloads. Maximizes total shots and keeps the enemy under constant fire, interrupting hyperdrive preparation.",
   "現在の設計": "Current Design",
   "敵艦 · AI指揮": "Enemy Ship · AI Command",
@@ -7632,7 +7632,7 @@ root.KS_EN={
   "横列": "Line Abreast",
   "縦列": "Line Ahead",
   "整列": "Align",
-  "敵艦隊は約18 km前方に出現します。砲の射程は砲ごとに違い、砲身の長い砲ほど遠くまで届きます（ターボレーザーで約 8〜18 km、イオン砲で約 6〜8 km）。シールドは炉からの給電で再生します。砲は各砲塔の充電装置に蓄えた電力で撃ちます。シールドを抜けた砲火は装甲に負荷として溜まり、耐えきれなくなると貫通してモジュールを壊し、火災や誘爆を起こします。全力で機動すると推進が炉の出力を奪い、ほとんど撃てません。戦闘中にハイパードライブで別の星系へ離脱できます。": "The enemy fleet appears approximately 18 km ahead. Each gun has its own range, and guns with longer barrels reach farther (about 8–18 km for turbolasers, about 6–8 km for ion cannons). Reactor power regenerates shields. Guns fire on the energy stored in each turret's own charging capacitors. Fire penetrating shields accumulates armor stress until penetration damages modules and causes fires or secondary explosions. Full maneuvering consumes reactor output, leaving little for weapons. You can escape to another system by hyperdrive during combat.",
+  "敵艦隊は約18 km前方に出現します。砲の射程は砲ごとに違い、砲身の長い砲ほど遠くまで届きます（ターボレーザーで約 8〜18 km、イオン砲で約 6〜8 km）。シールドは炉からの給電で再生します。砲は各砲塔の充電装置に蓄えた電力で撃ちます。シールドを抜けた砲火は1発ごとに装甲板に当たり、板が止めきれない弾は穴をあけて中へ進み、モジュールを壊して火災や誘爆を起こします。体積の半分を失った装甲板は破壊され、もう弾を止めません。全力で機動すると推進が炉の出力を奪い、ほとんど撃てません。戦闘中にハイパードライブで別の星系へ離脱できます。": "The enemy fleet appears approximately 18 km ahead. Each gun has its own range, and guns with longer barrels reach farther (about 8–18 km for turbolasers, about 6–8 km for ion cannons). Reactor power regenerates shields. Guns fire on the energy stored in each turret's own charging capacitors. Each shot that passes the shields strikes an armor plate; a shot the plate cannot stop bores a hole, goes on inside, damages modules and causes fires or secondary explosions. An armor plate that has lost half of its volume is destroyed and stops no more shots. Full maneuvering consumes reactor output, leaving little for weapons. You can escape to another system by hyperdrive during combat.",
   "この艦を見る": "View This Ship",
   "編成から外す": "Remove from Formation",
   "画面上で配置する": "Position in View",
@@ -11396,7 +11396,7 @@ Object.assign(root.KS_EN.messages,{
 Object.assign(root.KS_EN.messages,{
  "ハイパードライブ充填中 · {0}へ あと {1} 秒": "Hyperdrive charging · {0}: {1} seconds remaining",
  "連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。": "Continuous fire: each gun fires as soon as it reloads, maximizing the number of shots and maintaining constant pressure on the enemy.",
- "斉射：同じ種類の砲がそろって撃ちます。一度に当たるので装甲を破りやすく（大口径の砲ほど効きます）、最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません。": "Salvo fire: guns of the same type fire together. Simultaneous hits penetrate armor more easily, especially with larger calibers, and the first salvo can fire as soon as the target enters range. Waiting slightly reduces the number of shots, and the enemy receives no fire between salvos."
+ "斉射：同じ種類の砲がそろって撃ちます。装甲を貫けるかは1発ごとに決まるので、そろえて撃っても貫きやすくはなりません。最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません。": "Salvo fire: guns of the same type fire together. Whether armor is penetrated is decided shot by shot, so firing together does not penetrate it more easily. The first salvo can fire as soon as the target enters range. Waiting slightly reduces the number of shots, and the enemy receives no fire between salvos."
 });
 Object.assign(root.KS_EN.messages,{
  "操縦桿（ピッチとロール）": "Joystick (Pitch and Roll)",
@@ -12262,3 +12262,41 @@ Object.assign(root.KS_EN.messages,{
 });
 Object.assign(root.KS_EN.terms,{"充電区画の最大出力": "Charging Zones Full Output"});})(typeof window==="undefined"?globalThis:window);
 // </battery-2026-12-23>
+// <armor-plates-battle-2026-12-24> #205 (user: 装甲は実際にモジュール扱いで): the armour plates in battle, their names, losses and what is left of them
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "{0} · 残存 {1}%": "{0} · {1}% remaining",
+ "ほか {0} 枚": "and {0} more",
+ "{0}の装甲 破壊": "{0} Armor Destroyed",
+ "貫通 → {0}": "Penetration → {0}",
+ "貫通 → {0} 破壊": "Penetration → {0} Destroyed",
+ "火災": "Fire"
+});
+Object.assign(root.KS_EN.terms,{
+ "艦首の装甲板": "Bow Armor Plate",
+ "艦尾の装甲板": "Stern Armor Plate",
+ "右舷の装甲板": "Starboard Armor Plate",
+ "左舷の装甲板": "Port Armor Plate",
+ "上面の装甲板": "Top Armor Plate",
+ "下面の装甲板": "Bottom Armor Plate",
+ "前面の装甲板": "Forward Armor Plate",
+ "装甲の仕切り": "Armored Partition",
+ "集中防御": "Concentrated Protection",
+ "の装甲": "Armor",
+ "装甲板": "Armor Plates"
+});})(typeof window==="undefined"?globalThis:window);
+// </armor-plates-battle-2026-12-24>
+// <armor-plates-design-2026-12-24> #205 the armor as plates: the list, the information window, the ship-wide sliders and the reactor's wall
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "仕切り {0}（前後）": "Partition {0} (fore-aft)",
+ "仕切り {0}（上下）": "Partition {0} (up-down)",
+ "仕切り {0}（左右）": "Partition {0} (port-starboard)",
+ "集中防御・前面": "Concentrated Protection, Forward",
+ "集中防御・左舷": "Concentrated Protection, Port",
+ "集中防御・右舷": "Concentrated Protection, Starboard",
+ "反応炉 #{0} の壁": "Wall of Reactor #{0}",
+ "3枚とも同じ厚さ・密度": "All three share one thickness and density",
+ "密度": "Density",
+ "面積": "Area",
+ "面積 {0}": "Area {0}"
+});})(typeof window==="undefined"?globalThis:window);
+// </armor-plates-design-2026-12-24>
