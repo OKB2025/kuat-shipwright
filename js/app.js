@@ -9447,15 +9447,15 @@ function trialMissiles(dt,lock){
  // their path meets. Before, they flew here, turned at TRIAL_MSL.turn and were sure to down a craft they came near. The tube, its stock and
  // its cadence are the trial's as before (the craft's stocks are one of the M-6 remainders). Drones and the drawn craft of an air group,
  // which are not units of the battle, keep the trial's own flight.
- const BB=trial.battle,coreTarget=BB?.b&&BB.me&&stores.length&&lock?.alive&&lock.unit&&!lock.unit.dead&&!lock.unit.absent&&!lock.unit.warp&&!lock.unit.docked/* regression review 2026-12-05: not a unit gone from the field (in hyperspace, docked) */&&lock.unit.team!==BB.me.team?lock.unit:null;if(coreTarget)spaceSync();
+ const BB=trial.battle,coreTarget=BB?.b&&BB.me&&stores.length&&lock?.alive&&lock.unit&&!lock.unit.dead&&!lock.unit.absent&&!lock.unit.warp&&!lock.unit.docked/* regression review 2026-12-05: not a unit gone from the field (in hyperspace, docked) */&&lock.unit.team!==BB.me.team?lock.unit:null,map=coreTarget&&BB.rts?trial.rts?.w:null/* 2026-12-23 #198 on the strategic map they fly in the system's flight (Rts.pilotStoreFire), as the ship's salvoes do: BB.b is only a view there, and its list is flown by nobody */;if(coreTarget)spaceSync();
  for(const l of trial.launchers){l.reload=Math.max(0,l.reload-dt);if(!(l.queue>0)||l.blocked||!trialLauncherPowered(l))continue;if(!inRange(l)){l.queue=0;l.pendingCells=[];continue;}if((l.next-=dt)>1e-9)continue;
   const ship=l.kind==='shipMsl',cells=ship?trialMissileCells(l):null,count=1;l.next+=ship?l.cycle/Math.max(1,cells.filter(n=>n>0).length):l.cycle/Math.max(1,l.salvo||1)/* 2026-11-27 user「ミサイルは基本1発ずつ発射されるように」: one round at a time as in the fleet's launch step: a cell launcher's each loaded cell once over its cycle (was every cell at once), another launcher cycle/salvo apart (was TRIAL_MSL.ripple); the remainder carries over (physics review: it was dropped, so a gap rounded up to whole steps) */;
   for(let i=0;i<count;i++){
    const cell=ship?l.pendingCells?.shift()??i:0;if(ship&&!(cells[cell]>0)){l.queue--;continue;}
-   if(!spaceAmmo(l,true,1)){l.queue=0;break;}l.queue--;if(ship)cells[cell]--;
+   if(map&&trialStoreLauncher(l)&&Rts.pilotFireBar(map,BB.me,coreTarget)||!spaceAmmo(l,true,1)){l.queue=0;break;}l.queue--;if(ship)cells[cell]--;
    const ax=trialApply(R,l.axis),mouth=ship?l.muzzles?.[cell]||l.origin:l.origin,pos=tv.add(trial.P,trialApply(R,tv.sub(mouth,center))),jit=tv.norm(tv.add(ax,tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),.12)),range=C.missileRange(l);
    const aimK=lock&&trial.mslAim&&trial.mslAim!=='auto'?trial.mslAim:null;
-   if(coreTarget&&trialStoreLauncher(l)){const o=C.ORDNANCE[l.kind]||{},seekMode=o.seeker==='radar'?'radar':o.seeker==='heat'?'heat':'passive';C.fleetAirRelease(BB.b,BB.me,coreTarget,l.kind,1,{kind:l.kind,ion:!!l.ion,range,release:range,seekMode},aimK);
+   if(coreTarget&&trialStoreLauncher(l)){const o=C.ORDNANCE[l.kind]||{},seekMode=o.seeker==='radar'?'radar':o.seeker==='heat'?'heat':'passive',load={kind:l.kind,ion:!!l.ion,range,release:range,seekMode};if(map)Rts.pilotStoreFire(map,BB.me,coreTarget,l.kind,load,aimK);else C.fleetAirRelease(BB.b,BB.me,coreTarget,l.kind,1,load,aimK);
     trial.fx.push({pos,vel:trial.V,life:.25,max:.25,size:14,col:l.ion?[190,220,255]:[255,210,150]});trial.gun.missiles=(trial.gun.missiles||0)+1;sndAt('missile',pos,{gain:.8});continue;}
    const aimLocal=aimK?trialAimPart(lock,aimK,pos):null;
    trial.missiles.push({pos,prev:pos,base:[...trial.V],h:jit,s:TRIAL_MSL.launch,life:C.missileFlightLife(range),range,traveled:0,kind:l.kind,cell:ship?cell:undefined,target:lock||null,dir:trial.aim?trial.aim.dir:ax,weight:1,trail:0,boost:.6,tt:l.tt,ion:!!l.ion,...(aimLocal?{aimK,aimLocal}:{})});
@@ -10765,6 +10765,7 @@ function trialWingStep(dt){
  const B=trial.battle;if(!B?.me)return;
  for(const u of B.b.units){if(!u.wing||u.dead)continue;
   if(u.wing.clear>0&&(u.wing.clear-=dt)<=0)u.dockCorridor=false;
+  if(u.docked||u.wing.aboard!=null)trialStoresRefill(u,trial.fly?.assets.get(u.id)?.launchers,dt);/* 2026-12-23 #198 a craft the player has flown: the rounds left in its tubes wait there (trialFly) */
   if(u.docked&&u.wing.recall&&u.wing.aboard==null){u.wing.aboard=B.b.time;u.absent=true;u.hidden=true;delete u.docked;u.velocity=[0,0,0];spaceLog('着艦・収容',u);toast(`${esc(u.name)} を収容しました`);}}
 }
 function spaceBattleInit(plan){
@@ -10794,6 +10795,9 @@ function spaceRefresh(){
  for(const u of B.b.units){if(u.manual||u.dead||u.absent||(u.team!==1&&!B.me)||B.rts&&u.warp&&u.warp.t<0)continue;const t=live.get(u.id)||{id:u.id,ship:true,unit:u,hits:0};
   Object.assign(t,{alive:true,ally:u.team===mine,pos:spaceWorld(u),vel:spaceVel(u),rot:spaceRotU(B.E,u),radius:u.p.len*.5,semi:[u.p.len*.5,(u.p.height||u.p.len*.2)*.5,(u.p.width||u.p.len*.5)*.5]});trial.targets.push(t);}
 }
+// 2026-12-23 #198 The rounds of launch tubes, pylons and bays, which are no modules of the profile, are kept on the page (spaceAmmo): C.dockResupplyStep does not reach them, and they stayed spent
+// until the trial began again. Filled here at its rate (as the launchers that are modules); a load that lacks no more than C.DOCK.full is full, for its last round would never come.
+function trialStoresRefill(u,launchers,dt){for(const l of launchers||[])if(l.ammo<l.ammo0&&!(u.p.modules||[]).some(m=>m.k==='launcher'&&(m.fit===l.id||m.id==='f'+l.id))){const left=(l.ammo0-l.ammo)*Math.exp(-dt/C.DOCK.refillS);l.ammo=left>l.ammo0*C.DOCK.full?l.ammo0-left:l.ammo0;}}
 // v26 Docking in the trial (user decisions 2026-11-17: the Death Star's equatorial trench is a ship dock where ships really enter
 // and are resupplied). The player's ship docks in a friendly ship's dock when it is inside it, nearly at rest relative to it and
 // with the throttle at zero; there it is resupplied as at its home port (C.dockResupplyStep, and the trial's own weapon store)
@@ -10807,7 +10811,7 @@ function spaceDockStep(dt){
  const slow=at?.ds.inside&&tv.len(tv.sub(me.velocity||[0,0,0],at.h.velocity||[0,0,0]))<=C.DOCK.speed,idle=!((trial.thrustWant||0)>.02);
  if(slow&&idle){
   if(!me.trialDocked||me.trialDocked.host!==at.h.id){me.trialDocked={host:at.h.id,hatch:at.ds.mouth.hatchId,hostName:at.h.name};spaceLog(`${at.h.name}の格納庫に入渠`,me);}
-  C.dockResupplyStep(me,dt);const en=trial.energy;if(en&&en.cap>0)en.E=Math.min(en.cap,en.E+(en.cap-en.E)*(1-Math.exp(-dt/C.DOCK.refillS)));
+  C.dockResupplyStep(me,dt);trialStoresRefill(me,trial.launchers,dt);const en=trial.energy;if(en&&en.cap>0)en.E=Math.min(en.cap,en.E+(en.cap-en.E)*(1-Math.exp(-dt/C.DOCK.refillS)));
   trial.V=trialApply(B.E,at.h.velocity||[0,0,0]);
  }else if(me.trialDocked){const name=me.trialDocked.hostName||'母艦';delete me.trialDocked;spaceLog(`${name}のドックを出る`,me);}
 }
