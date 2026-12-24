@@ -13850,7 +13850,8 @@ const voyRival = f => R.isCustomFaction(f) || !VOY_RIVAL[f] ? R.rivalOf(f) : VOY
 // Munificent frigates; the Alliance's Mon Calamari cruisers with Nebulon-B escort frigates, CR90 corvettes, Hammerheads
 // and GR-75 transports.
 const VOY_FLEET_DOCTRINE = {
- empire: {caps: ['imperial', 'imperial', 'onager', 'imperial'], escorts: ['imperial', 'arquitens', 'imperial', 'gozanti'], perTg: 4},
+ // 2026-12-24 #209 (user「作例はこれを使って」): the classes of the new examples; one-off ships (the Invisible Hand) stay out as before
+ empire: {caps: ['imperial', 'victory', 'procursator', 'imperial', 'tector', 'onager', 'imperial', 'allegiance'], escorts: ['imperial', 'dreadnaught', 'arquitens', 'procursator', 'dreadnaught', 'gozanti'], perTg: 4},
  republic: {caps: ['venator', 'venator', 'acclamator', 'venator'], escorts: ['arquitens', 'reptransport', 'arquitens', 'dreadnaught']},
  cis: {caps: ['providence', 'recusant', 'providence', 'lucrehulk'], escorts: ['munificent', 'munificent', 'recusant', 'munificent']},
  rebel: {caps: ['mc80home', 'mc75', 'mc80liberty'], escorts: ['nebulonb', 'cr90', 'hammerhead', 'cr90', 'gr75', 'mc30c']}
@@ -17196,14 +17197,14 @@ const PATROL_TRAFFIC = {old: ['reptransport', 'gozanti', 'cr90', 'heraklon'], ne
 const PATROL_ENEMY = {republic: 'cis', cis: 'republic', empire: 'rebel', rebel: 'empire'};
 // FACTION-001 A made faction met on patrol sails the example classes of its fleet doctrine lists, else its base's.
 function voyPatrolFoes(f) { const ks = voyDocKeys(VOY_FLEET_DOCTRINE[f]).filter(k => YardFleetData?.designs?.[k]); return ks.length ? [...new Set(ks)] : PATROL_FOES[R.factionBase(f)] || []; }
-const PATROL_FOES = {cis: ['munificent', 'recusant', 'providence'], republic: ['hammerhead', 'dreadnaught', 'acclamator', 'venator'], rebel: ['cr90', 'nebulonb', 'mc30c', 'mc75', 'mc80liberty'], empire: ['arquitens', 'dreadnaught', 'imperial']};
+const PATROL_FOES = {cis: ['munificent', 'recusant', 'providence'], republic: ['hammerhead', 'dreadnaught', 'acclamator', 'venator'], rebel: ['cr90', 'nebulonb', 'mc30c', 'mc75', 'mc80liberty'], empire: ['arquitens', 'dreadnaught', 'victory', 'procursator', 'imperial', 'tector', 'allegiance']};
 const PATROL_NAMES = ['ブライト・ホープ', 'ケッセル・スター', 'コレリアン・ドリーム', 'スターダスト', 'ホワイト・ウィング', 'リバティ・トレーダー', 'メリディアン', 'ゴールデン・スター', 'エバーグリーン', 'フォーチュナ', 'ノーザン・ライト', 'シルバー・アロー', 'カーゴ・クイーン', 'ラッキー・スター', 'プログレス', 'セレニティ', 'ペイシェンス', 'ハーモニー', 'トレードウィンド', 'サザン・クロス', 'オーロラ', 'ペリディア', 'ドーントレス・トレーダー', 'ミッドリム・エクスプレス', 'アウターリム・パイオニア', 'ブルー・ハーバー'];
 // want: civilians about at once; first/again/mean: the enemy comes no sooner than first seconds into the
 // patrol (again after a fight), then any moment (memoryless, mean seconds on top); range: what is kept about the ship.
 const PATROL = {want: 4, first: 150, again: 120, mean: 150, range: 9e4, keep: 600};
 const patrolExp = mean => -Math.log(1 - Math.random()) * mean;
-// The flagship's side: an example's own, else the paint (a design of one's own is the Empire's).
-function patrolFaction() { if (trial.msnPatrol) return trial.msnPatrol.faction; const d = trial.asset?.design || {}, ref = YardFleetData?.designs?.[d.reference]; return ref?.faction || (d.paint === 'republic' ? 'republic' : d.paint === 'cis' ? 'cis' : 'empire'); }
+// The flagship's side: the design's own (所属陣営; 2026-12-24 #209: it was not asked, so the Separatists' ships met the Empire's enemies), else its example's, else the paint (a design of one's own is the Empire's).
+function patrolFaction() { if (trial.msnPatrol) return trial.msnPatrol.faction; const d = trial.asset?.design || {};if (d.faction !== 'any' && Object.hasOwn(C.DESIGN_FACTIONS, d.faction || '')) return d.faction; const ref = YardFleetData?.designs?.[d.reference]; return ref?.faction || (d.paint === 'republic' ? 'republic' : d.paint === 'cis' ? 'cis' : 'empire'); }
 // v22 The system's region sets how busy it is and how often the enemy comes (Galaxy.REGIONS traffic and threat:
 // the Core Worlds crowded and safe, the Outer Rim and Hutt Space thin and dangerous, the Unknown Regions all but empty).
 function patrolRegion() { const r = Galaxy.REGIONS[SYSTEMS[trial.sysKey]?.region] || {}; return {want: Math.max(1, Math.round(PATROL.want * (r.traffic ?? 1))), encK: 1 / Math.max(.3, r.threat ?? 1)}; }

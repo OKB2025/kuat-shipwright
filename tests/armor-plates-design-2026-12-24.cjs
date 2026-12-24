@@ -242,11 +242,38 @@ test('the sliders of the box show the area and mass of its three plates, and the
  const w=page();w.run("armorPlateOpen('wall-2')");assert.match(w.$('.reactor-wall output').textContent,/^正面から .+ まで止める 面積 7,854 m² 質量 1\.18億 t$/);
 });
 
+// #211 (user「分離主義系の艦艇の外殻のようなパーツはそれそのものが装甲の構造物として扱えないか」): the switch in the structure's window.
+const structureWindow=(t,id)=>{t.run(`designUISpace('exterior');designUI.info={source:ship,list:'parts',id:${id}};designUIInfoEdit()`);return t.$('[data-structure-face-armor-editor]');},setSolid=(t,id,on)=>{const c=t.$(`[data-solid-armor="${id}"]`);assert.ok(c,'the switch of #'+id);c.checked=on;c.fire('change');};
+test('「この構造物そのものを装甲にする」: one step; the fields of the faces give way to one density and the thickness each side really has, and come back when it is switched off',()=>{
+ const s=design();C.setPartFaceArmor(s,4,'top',2,1000);const t=page({ship:s,rays:RAYS}),before=C.publicJSON(t.ship),part=()=>t.ship.parts.find(p=>p.id===4),box=()=>t.$('[data-structure-face-armor-editor]');structureWindow(t,4);
+ assert.ok(!('checked' in t.$('[data-solid-armor="4"]').attrs));assert.ok(box().querySelectorAll('[data-structure-face-armor]').length>=5);assert.equal(box().querySelectorAll('[data-solid-armor-dens]').length,0);
+ setSolid(t,4,true);assert.equal(part().solidArmor,RHO,'the density of the ship\'s own plating to begin with');assert.equal(t.run('undoStack.length'),1);assert.equal(t.log.touch.at(-1),'all','its zone goes, so the shapes are made again');
+ assert.ok('checked' in t.$('[data-solid-armor="4"]').attrs);assert.equal(box().querySelectorAll('[data-structure-face-armor],[data-structure-face-dens],[data-plate-clear]').length,0);assert.equal(t.$('[data-solid-armor-dens="4"]').value,String(RHO));assert.match(box().textContent,/体積 計算中 質量 計算中/);
+ t.worker();t.run('renderPanel()');assert.match(box().textContent,/体積 240,000\.000 m³ 質量 12\.0億 t/);const row=f=>box().querySelector(`[data-plate-face="${f}"]`).closest('.plate-row').textContent;
+ for(const [face,m] of [['fore',100],['port',60],['top',40]])assert.match(row(face),new RegExp(`厚さ ${m} m 正面から .+ まで止める`),face);assert.equal(box().querySelector('[data-plate-face="bottom"]'),null,'the covered side is no side to be hit');
+ // figures alone after a change of the density; what is no density changes nothing
+ const field=()=>t.$('[data-solid-armor-dens="4"]'),type=v=>{const f=field();f.value=v;f.fire('change');};type(1000);assert.equal(part().solidArmor,1000);assert.equal(t.log.touch.at(-1),'none');assert.equal(t.run('undoStack.length'),2);t.worker();t.run('renderPanel()');assert.match(box().textContent,/質量 2\.40億 t/);
+ for(const v of ['',0,-5]){type(v);assert.equal(part().solidArmor,1000,String(v));}assert.equal(t.run('undoStack.length'),2);type(1e9);assert.equal(part().solidArmor,C.ARMOR_DENSITY.max);
+ // switched off: the design is what it was, the values of its faces with it; and each step can be taken back
+ setSolid(t,4,false);assert.equal(C.publicJSON(t.ship),before);assert.equal(t.log.touch.at(-1),'all');assert.equal(t.$('[data-structure-face-armor="top"]').value,'2');for(let i=0;i<4;i++)t.run('undo()');assert.equal(C.publicJSON(t.ship),before);assert.equal(t.run('undoStack.length'),0);t.run('redo()');assert.equal(t.ship.parts.find(p=>p.id===4).solidArmor,RHO);
+});
+test('such a structure is one plate in 設置一覧, in the see-through view and in its information window; 編集 opens the switch',()=>{
+ const s=design();assert.equal(C.setPartSolidArmor(s,4,1000).ok,true);const t=page({ship:s,rays:RAYS}),rows=rowsOf(t.list('exterior'));assert.ok(rows.includes('plate:body-4'));assert.ok(!rows.some(id=>id.startsWith('plate:face-4-')));assert.ok(rows.includes('plate:face-1-top'));
+ const at=t.$('[data-design-list-pick="plate:body-4"]').textContent;assert.match(at,/構造物そのものが装甲/);assert.match(at,/40 m · 2\.40億 t/);assert.ok(!rowsOf(t.list('interior')).includes('plate:body-4'));t.run('designUIClose()');
+ t.tap('upper');assert.equal(t.plate(),'body-4');const text=t.info().textContent;assert.match(text,/構造物 #4 · 構造物そのものが装甲/);assert.match(text,/密度1000 t\/m³/);assert.match(text,/体積240,000\.000 m³質量2\.40億 t/);assert.ok(t.log.outline.length>0&&t.log.outline.every(id=>id.startsWith('p4:')),'its largest side is marked');
+ t.press('[data-design-info-edit]');assert.deepEqual(J(t.run('[designUI.space,designUI.layout,st.tab,st.sel]')),['exterior','edit','edit',{list:'parts',id:4}]);assert.ok(t.$('[data-solid-armor-dens="4"]'));
+});
+test('with the symmetry on the twin becomes armor too, without it only the one; a round body and the hull have no such switch',()=>{
+ for(const both of [true,false]){const s=design();C.placePart(s,'struct',[200,40,90],[80,30,4],{form:'box'},true);const [a,b]=s.parts.filter(p=>p.tw!=null).map(p=>p.id);assert.ok(a&&b,'a pair');const t=page({ship:s});t.run(`st.mirror=${both}`);structureWindow(t,a);setSolid(t,a,true);const dens=id=>t.ship.parts.find(p=>p.id===id).solidArmor??null;assert.deepEqual([dens(a),dens(b)],[RHO,both?RHO:null]);assert.equal(t.run('undoStack.length'),1,'one step');t.run('undo()');assert.deepEqual([dens(a),dens(b)],[null,null]);}
+ const r=design();C.placePart(r,'struct',[200,40,120],[80,30,30],{form:'cylinder'},false);const id=r.parts.at(-1).id,t=page({ship:r});if(C.isRoundPart(r.parts.at(-1))){const w=structureWindow(t,id);assert.equal(w?.querySelector('[data-solid-armor]')??null,null);assert.equal(C.setPartSolidArmor(r,id,1000).ok,false);}
+});
+
 test('every text of the plates has its English',()=>{
  const cx=vm.createContext({console,navigator:{language:'en'}});vm.runInContext('var window=globalThis;',cx);for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});const english=text=>vm.runInContext('KSI18n',cx).english(text),seen=new Set(),read=el=>{for(const x of el.texts)seen.add(x);};
  const s=design();for(const [axis,at] of [[1,40],[2,20]]){const z=C.zoneSplit(s,C.zoneReport(s).zones[0].id,axis,at);C.zoneSetCutArmor(s,z.cut,1,RHO);}s.parts.find(p=>p.id===4).yaw=90;const t=page({ship:s});
  for(const space of ['interior','exterior'])for(const wait of [false,true]){if(wait)t.run('eng.gen++');read(t.list(space));if(wait)t.run('eng.gen--');}for(const {id} of J(t.run('armorPlatesNow().rows'))){t.run(`armorPlateInfo(${JSON.stringify(id)})`);read(t.info());}t.run('eng.gen++;designUIInfoPanel()');read(t.info());t.run('eng.gen--');
  t.run("armorPlateOpen('cit-fore')");read(t.$('[data-armor-box]'));t.run("armorPlateOpen('wall-2')");read(t.$('.reactor-wall output'));
+ const solid=design();C.setPartSolidArmor(solid,4,1000);const u=page({ship:solid});read(structureWindow(u,4));read(u.list('exterior'));u.run("armorPlateInfo('body-4')");read(u.info());u.run('eng.gen++');read(structureWindow(u,4));
  assert.ok([...seen].some(x=>x.includes('（前後）'))&&[...seen].some(x=>x.includes('（上下）'))&&[...seen].some(x=>x.includes('（左右）')));for(const text of seen){const out=english(text).replace(/[万億兆]/g,'')/* the page writes the numbers in the language itself */;assert.doesNotMatch(out,/[ぁ-んァ-ヶ一-龠]/,`${text} => ${out}`);}
  assert.equal(english(`仕切り ${cutId}（前後）`),`Partition ${cutId} (fore-aft)`);assert.equal(english('反応炉 #2 の壁'),'Wall of Reactor #2');
 });

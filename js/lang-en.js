@@ -6047,7 +6047,7 @@ root.KS_EN={
   "作例の艦形の実測に使用した3Dモデル（形状を計測して船体・構造物・区画を組み立て直したもので、モデルのメッシュは含みません）：": "3D models measured for example ship shapes (hulls, structures, and compartments are reconstructed; the model meshes are not included):",
   "CC BY-NC 4.0（非営利）": "CC BY-NC 4.0 (NonCommercial)",
   "— Snickett（原作": "— Snickett (original by",
-  "、Creative Commons - Attribution - Non-Commercial（非営利））。MC30c フリゲート、マンデイター II 級スター・ドレッドノート、サブジュゲイター級重クルーザー、オナガー級スター・デストロイヤー、RZ-1 Aウイングは、ユーザーから提供された STL ファイル（作者・ライセンスの表記なし）の形状を計測して組み立てました。CC BY-NC（非営利）の作品に基づく作例（プロヴィデンス級・レキューザント級とそのドレッドノート、MC75）は非営利での利用に限ります。": ", Creative Commons Attribution–NonCommercial). MC30c, Mandator II, Subjugator, Onager, and RZ-1 A-wing examples were reconstructed from user-supplied STL files without author or license information. Examples based on CC BY-NC works (Providence, Recusant and its dreadnought variant, and MC75) are restricted to noncommercial use.",
+  "、Creative Commons - Attribution - Non-Commercial（非営利））。MC30c フリゲート、マンデイター II 級スター・ドレッドノート、サブジュゲイター級重クルーザー、オナガー級スター・デストロイヤー、RZ-1 Aウイングは、ユーザーから提供された STL ファイル（作者・ライセンスの表記なし）の形状を計測して組み立てました。CC BY-NC（非営利）の作品に基づく作例（以前のプロヴィデンス級、レキューザント級とそのドレッドノート、MC75）は非営利での利用に限ります。": ", Creative Commons Attribution–NonCommercial). MC30c, Mandator II, Subjugator, Onager, and RZ-1 A-wing examples were reconstructed from user-supplied STL files without author or license information. Examples based on CC BY-NC works (the former Providence, the Recusant and its dreadnought variant, and MC75) are restricted to noncommercial use.",
   "小型機の作例の実測に使用した3Dモデル（形状を計測して機体・構造物・区画を組み立て直したもので、モデルのメッシュは含みません）：": "3D models measured for small-craft examples (craft, structures, and compartments are reconstructed; the original meshes are not included):",
   "追加素材：": "Additional assets:",
   "。八連装砲・砲座を抽出して座標変換・量子化し、ケースメイト用に装甲トレーを分離。艦全体の外観メッシュは使用しません。": ". Octuple guns and mounts were extracted, transformed, and quantized; armored trays were separated for casemates. The complete ship exterior mesh is not used.",
@@ -12327,6 +12327,8 @@ Object.assign(root.KS_EN.terms,{
 "船体のほかの構造物に設定できます":"This can be set for structures other than the hull",
 "この構造物はそのものが装甲です。密度は構造物全体で設定します":"This structure is armor itself; its density is set for the whole structure",
 "装甲を変更できません":"The armor cannot be changed",
+"体積 計算中":"Volume: calculating",
+"体積 計算失敗":"Volume: calculation failed",
 "区画の仕切りの装甲と集中防御の板は、全体の区画割に従う船体と構造物の中だけに入ります。空き区画など自分の区画を持つ構造物の中や、艦の外には入りません。":"The armor of the partitions and the plates of the vital-area box stand only inside the hull and the structures that follow the ship's zones. They do not run into a structure with a zone of its own (an empty zone too) or out of the ship.",
 });})(typeof window==="undefined"?globalThis:window);
 // </armor-structures-2026-12-24>
