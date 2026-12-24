@@ -140,7 +140,7 @@ test('the list shows every choice with what it is and whether it can fire, and m
 
 test('the settings of an aircraft laser: only what differs from an ordinary one is kept, and the rate is no more than its cooling allows',()=>{
  const fire=(w,k='claser')=>{const o=C.normalizeFire(k,w);return o===undefined?null:plain(o);};assert.deepEqual(fire({group:2,together:true,hz:1.7,color:'red',recoil:true}),{group:2,together:true,hz:1.7,color:'red',recoil:true});
- for(const none of [undefined,null,{},{group:1,together:false,hz:4,recoil:false},{group:3,together:'yes',hz:'2',color:'pink',recoil:1},{hz:9},{hz:NaN},'red',[2]])assert.equal(fire(none),null,JSON.stringify(none));
+ for(const none of [undefined,null,{},{group:1,together:false,hz:4,recoil:false},{group:3,together:'yes',hz:'2',color:'pink',recoil:1},{color:['red']},{color:'__proto__'},{hz:9},{hz:NaN},'red',[2]])assert.equal(fire(none),null,JSON.stringify(none));
  assert.deepEqual(fire({hz:.01}),{hz:.2});for(const k of ['claserL','claserH','cturret'])assert.deepEqual(fire({group:2},k),{group:2});for(const k of ['pd','twin40','cmsl','itl','nothing'])assert.equal(fire({group:2,color:'red'},k),null,k);assert.equal(fire({recoil:true},'cturret'),null,'a turret of its own drive has no barrel that runs back');
  assert.deepEqual(Object.keys(C.BOLT_COLORS).sort(),['blue','green','red','yellow']);for(const {name,rgb}of Object.values(C.BOLT_COLORS)){assert.ok(name);assert.ok(rgb.length===3&&rgb.every(v=>v>=0&&v<=255));}
  // Without a rate of its own it is the 4 a second of every aircraft laser. A slower one fires the same shot less often, and takes that much less power.

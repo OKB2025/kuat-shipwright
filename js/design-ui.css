@@ -328,6 +328,11 @@ html #trialHud:not(.spectate) .th-hitcam{left:50%;right:auto;transform:translate
 @container ks (max-width:640px){
  #trialHud .th-left .th-rudderbar .th-rudder{min-width:72px}
 }
+/* 2026-12-24 The button of a second trigger leaves the lines along the bottom less room: on a very low screen (an iPhone SE held sideways) the helm column stands a little higher and shorter, clear of them. */
+@container ks (orientation:landscape) and (max-height:345px){
+ #trialHud:has(.th-fire2) .th-left{top:calc(50% - 10px)}
+ #trialHud:has(.th-fire2) [data-th-throttle]{height:76px}
+}
 /* 2026-12-05 parts consolidation phase C: the zone list leaves the 3D view in sight (the partitions are dragged there) */
 /* 2026-12-17 #144 (user「区画割のウィンドウは下ではなく左に」, answer「左に縦長・幅 30%」): a tall window on the left, about 30% of the width,
    instead of the bottom sheet; the decks and the planned load have windows of their own, full screen (user「甲板メニューは完全に全面で」). */
