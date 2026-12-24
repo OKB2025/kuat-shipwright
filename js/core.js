@@ -26415,7 +26415,7 @@ const Motion=(()=>{
   const tol=Math.max(.02,MOTION.leg.ground*(Math.max(...joints.map(l=>l.o[1]))-out.ground)),floor=out.ground+tol,legParts=new Set();let flat=0;
   links.forEach((l,i)=>{if(l.kind!=='joint'||kids[i].length)return;const ids=[];for(let j=i;j>=0;j=links[j].parent){if(links[j].kind!=='joint')return;ids.unshift(j);}
    const e=[Infinity,-Infinity,Infinity,-Infinity];let low=Infinity;for(const id of l.parts){const p=byId.get(id);if(!isShapePart(p)||box(p)[1]>floor)continue;let T;try{T=structTriangles(p);}catch(err){continue;}for(let k=0;k<T.length;k+=3)if(T[k+1]<=floor){low=Math.min(low,T[k+1]);e[0]=Math.min(e[0],T[k]);e[1]=Math.max(e[1],T[k]);e[2]=Math.min(e[2],T[k+2]);e[3]=Math.max(e[3],T[k+2]);}}
-   if(!(low<=floor))return;const leg=legOf(out,ids,{c:[(e[0]+e[1])/2,low,(e[2]+e[3])/2],r:Math.max(e[1]-e[0],e[3]-e[2])/2});if(!leg){flat++;return;}out.legs.push(leg);for(const j of ids)for(const id of links[j].parts)legParts.add(id);});
+   if(!(low<=floor))return;const leg=legOf(out,ids,{c:[(e[0]+e[1])/2,low,(e[2]+e[3])/2],r:Math.max(e[1]-e[0],e[3]-e[2])/2});if(!leg){flat++;return;}out.legs.push(leg);for(const j of ids){links[j].leg=true;for(const id of links[j].parts)legParts.add(id);}});
   if(out.legs.length<2)out.why=flat?'axis':out.legs.length?'one':'ground';else if(ship.parts.some(p=>!legParts.has(p.id)&&!p.surfaceUnplaced&&box(p)[1]<=floor))out.why='other';
   return out;
  }
@@ -26503,15 +26503,15 @@ const Motion=(()=>{
  }
  // ---- mounts ----
  const mountTurn=(l,s)=>mat(turn(l.a,s.yaw),turn(l.b,s.el));
- // Places every link beyond the legs. T: the placements so far; state: [{yaw,el}] (radians) for mounts, or a joint's angle in degrees (the editor's trial of one joint).
- function place(rig,T,state=[]){rig.links.forEach((l,i)=>{const up=l.parent>=0?T[l.parent]:REST,s=state[i];if(l.kind==='mount')T[i]=hinge(up,l.o,mountTurn(l,s||{yaw:0,el:0}));else if(l.kind==='gun')T[i]=slide(up,l,s);else if(Number.isFinite(s))T[i]=hinge(up,l.o,turn(l.a,s*RAD));else if(!T[i])T[i]=up;});return T;}
+ // Places every link beyond the legs (those keep what the walk gave them). T: the placements so far; state: [{yaw,el}] (radians) for mounts, or a joint's angle in degrees (the editor's trial of one joint).
+ function place(rig,T,state=[]){rig.links.forEach((l,i)=>{const up=l.parent>=0?T[l.parent]:REST,s=state[i];if(l.kind==='mount')T[i]=hinge(up,l.o,mountTurn(l,s||{yaw:0,el:0}));else if(l.kind==='gun')T[i]=slide(up,l,s);else if(Number.isFinite(s))T[i]=hinge(up,l.o,turn(l.a,s*RAD));else if(!T[i]||!l.leg)T[i]=up;});return T;}
  // A barrel x metres back along its own line; and how far back it stands t seconds after a shot when the next one comes cycle seconds after it (0: run out again).
  function slide(T,l,x){return x>0?{R:T.R,t:sub(T.t,ap(T.R,mul(l.f,x)))}:T;}
  function kick(l,t,cycle=1){const k=clamp(1-t/Math.min(MOTION.kick.time,.75*cycle),0,1);return k>0?l.kick*Math.pow(k,MOTION.kick.curve):0;}
  // Turns every mount toward the point its guns are to hit (a point in the body's frame; null: back to rest) by what it can turn in dt, and places it. s.left: how far it still has to turn, s.off: how far
  // the point lies outside its reach (degrees). Each mount sees the point from where the one it stands on points now, so a gun makes up at once for what its head has not turned yet.
  function aim(rig,T,state,goal,dt){
-  rig.links.forEach((l,i)=>{const up=l.parent>=0?T[l.parent]:REST;if(l.kind==='gun'){T[i]=slide(up,l,state[i]);return;}if(l.kind!=='mount'){if(!T[i])T[i]=up;return;}const s=state[i]||(state[i]={yaw:0,el:0,left:0,off:0});let y=0,e=0;
+  rig.links.forEach((l,i)=>{const up=l.parent>=0?T[l.parent]:REST;if(l.kind==='gun'){T[i]=slide(up,l,state[i]);return;}if(l.kind!=='mount'){if(!T[i]||!l.leg)T[i]=up;return;}const s=state[i]||(state[i]={yaw:0,el:0,left:0,off:0});let y=0,e=0;
    if(goal){let g=back(up.R,sub(goal,at(up,l.o)));const d=sub(l.s,l.o);if(len(g)>4*len(d))g=sub(g,ap(mountTurn(l,s),d));const x=dot(g,l.f),u=dot(g,l.a),z=dot(g,l.b);y=Math.atan2(-z,x);e=Math.atan2(u,Math.hypot(x,z));
     if(l.next>=0){const n=rig.links[l.next],share=(a,b)=>a+b>0?a/(a+b):0;y*=y>0?share(l.yaw[1],n.yaw[1]):share(-l.yaw[0],-n.yaw[0]);e*=e>0?share(l.el[1],n.el[1]):share(-l.el[0],-n.el[0]);}}
    const Y=clamp(y,l.yaw[0]*RAD,l.yaw[1]*RAD),E=clamp(e,l.el[0]*RAD,l.el[1]*RAD),k=l.rate*RAD*dt;s.off=l.next>=0?0:Math.max(Math.abs(y-Y),Math.abs(e-E))/RAD;s.yaw+=clamp(Y-s.yaw,-k,k);s.el+=clamp(E-s.el,-k,k);s.left=Math.max(Math.abs(Y-s.yaw),Math.abs(E-s.el))/RAD;T[i]=hinge(up,l.o,mountTurn(l,s));});return T;
