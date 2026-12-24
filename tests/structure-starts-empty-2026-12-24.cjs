@@ -35,10 +35,10 @@ test('a 3D file taken in as a structure starts empty too',()=>{
  r('st.importRaw={name:"block.stl"};var importResult=()=>({part:meshPart});currentTool="importmesh";tap(0)');assert.equal(r('ship.parts.length'),3);assert.equal(r('ship.parts[2].form'),'mesh');assert.equal(r('ship.parts[2].zoneFill'),'empty');
 });
 
-test('which structures start empty: not a hull, not a bridge body with a zone of its own, not a joint, wheel or outside-only one, not one that is set already',()=>{
+test('which structures start empty: not a hull, not a joint, wheel or outside-only one, not one that is set already',()=>{
  const p=box(1,[0,0,0],[10,8,4]);assert.equal(C.structureStartsEmpty(p),true);
- for(const [why,q]of [['hull',{...p,form:'hull'}],['bridge',{id:5,k:'struct',form:'reference',skinAsset:'isd_bridge'}],['joint',{...p,k:'actuator'}],['wheel',{...p,k:'wheel'}],['outside only',{...p,exterior:true}],['set to follow',{...p,zoneFill:'none'}],['set to storage',{...p,zoneFill:'storage'}],['reactor',{id:6,k:'gen',d:10,c:[0,0,0]}],['wing',{...p,k:'wing'}]])assert.equal(C.structureStartsEmpty(q),false,why);
- assert.equal(C.structureStartsEmpty({id:5,k:'struct',form:'reference',skinAsset:'isd_bridge',commandEnabled:false}),true,'a bridge body that is no command post has no zone of its own');
+ for(const [why,q]of [['hull',{...p,form:'hull'}],['joint',{...p,k:'actuator'}],['wheel',{...p,k:'wheel'}],['outside only',{...p,exterior:true}],['set to follow',{...p,zoneFill:'none'}],['set to storage',{...p,zoneFill:'storage'}],['reactor',{id:6,k:'gen',d:10,c:[0,0,0]}],['wing',{...p,k:'wing'}]])assert.equal(C.structureStartsEmpty(q),false,why);
+ assert.equal(C.structureStartsEmpty({id:5,k:'struct',form:'reference',skinAsset:'isd_bridge'}),true,'a structure of the old bridge body\'s look has no zone of its own either (#209, user「統合艦橋も廃止。」)');
 });
 
 test('the partition divides the hull only; the structure stays empty after saving and opening, and follows the partition when it is set to',()=>{
@@ -72,7 +72,7 @@ test('the frames of the zone view leave the empty structures out, but the picked
 
 test('the structure\'s window says what the setting means, in both languages',()=>{
  const sb=vm.createContext({C,esc:String});vm.runInContext(fn('structureZoneFillHTML'),sb);sb.p=box(1,[0,0,0],[10,8,4],{zoneFill:'empty'});
- const h=vm.runInContext('structureZoneFillHTML(p)',sb);assert.match(h,/<option value="empty" selected>空き区画<\/option>/);assert.match(h,/<option value="default">全体の区画割に従う<\/option>/);
+ const h=vm.runInContext('structureZoneFillHTML(p)',sb);assert.match(h,/<option value="empty" selected>空き区画<\/option>/);assert.match(h,/<option value="none">全体の区画割に従う<\/option>/);/* #209 (user「統合艦橋も廃止。」): no form has a default zone of its own any more, so the choice is the explicit one */
  const text=/<span>(内部全体が空き区画です[^<]*)<\/span>/.exec(h)?.[1];assert.ok(text);
  const g={};vm.runInNewContext(fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8'),{window:g,globalThis:g});const M=g.KS_EN.messages;
  assert.ok(Object.hasOwn(M,text));assert.ok(Object.hasOwn(M,'構造物の空き区画 {0} 件'));

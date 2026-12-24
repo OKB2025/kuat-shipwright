@@ -4128,8 +4128,11 @@ function trialEyes(ship,b,meshes){
  if(seat){const r=C.clamp((seat.d||1.6)/2,.2,4),[sx,sy,sz]=seat.c,hull=meshTopsAt(meshes,HULL,[sx],sz)[0];let y=sy+r*.3;
   if(sy+r>hull)y=Math.max(y,Math.min(Math.max(hull,meshTopsAt(meshes,SHELL,[sx],sz)[0]),sy+r*2.5)+Math.max(.05,r*.1));
   cockpit={pos:[sx+r*.15,y,sz],near:C.clamp(r*.4,.1,1),kind:'cockpit'};}
- try{const pods=[...surfaceRenderFits(ship).filter(f=>C.FITS[f.k]?.pod&&!f.float),...C.intrinsicCommandFits(ship)].filter(f=>C.FITS[f.k]?.role==='bridge').sort((f,g)=>g.p[1]-f.p[1]||g.p[0]-f.p[0]);
-  const f=pods[0];if(f){const n=C.windowFrame(f).up,h=f.height||C.FITS[f.k].wm||6,out=(f.intrinsic?0:C.podDepth(f))+1+h*.1;bridge={pos:C.add(f.p,C.mul(n,out)),near:C.clamp(h*.25,.5,6),kind:'bridge'};}}catch(e){}
+ // 2026-12-24 #209 (user「統合艦橋も廃止。」): the bridge is a structure filled with 指揮区画 (a post of its own had only the retired bridge body). The eye stands just
+ // ahead of the highest one, at a height where a look aft from beyond the bow meets that structure, or the plating on its face, first.
+ if(!craft)try{const far=b[3]+L,rooms=ship.parts.filter(p=>!p.surfaceUnplaced&&C.isStructuralPart(p)&&C.structureZoneFill(p)==='command').map(p=>C.partAABB(p)).sort((p,q)=>q[4]-p[4]||q[3]-p[3]);
+  for(const q of rooms){const l=q[3]-q[0],h=q[4]-q[1],cz=(q[2]+q[5])/2;for(const k of [.6,.75,.45,.9,.3]){const y=q[1]+h*k,hit=C.rayEnv(ship,[far,y,cz],[-1,0,0]);
+   if(hit&&Math.abs(hit.p[0]-q[3])<=l){bridge={pos:[hit.p[0]+1+Math.min(h,30)*.05,y,cz],near:C.clamp(h*.02,.5,6),kind:'bridge'};break;}}if(bridge)break;}}catch(e){}
  // No bridge: the eye stands on the highest structure of the fore half, above
  // everything ahead of it on the centreline (fittings and turrets included).
  if(!craft&&!bridge&&!cockpit){const xs=Array.from({length:16},(_,i)=>b[0]+(b[3]-b[0])*(.5+i*.031)),deck=meshTopsAt(meshes,SHELL,xs,z),all=meshTopsAt(meshes,[...SHELL,...Object.keys(meshes).filter(n=>/^(fits|refFits|tur_|refTur_)/.test(n))],xs,z);

@@ -12300,3 +12300,15 @@ Object.assign(root.KS_EN.terms,{
  "面積 {0}": "Area {0}"
 });})(typeof window==="undefined"?globalThis:window);
 // </armor-plates-design-2026-12-24>
+// <integrated-bridge-2026-12-24> #209 (user: 統合艦橋も廃止。): a bridge is a structure filled with a Command Compartment; the lesson, the notes and the notice on loading
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "大型統合艦橋→同じ形の構造物（中は指揮区画）": "Large Integrated Bridge → a structure of the same shape (filled with a Command Compartment)",
+ "艦橋を置く": "Place the Bridge",
+ "中を指揮区画にする": "Fill It with a Command Compartment",
+ "艦橋は<b>構造物</b>で組み、中を<b>指揮区画</b>にします。幅 268 m の台形の構造物を選んであります。甲板の<b>艦尾寄り（後ろから約1/5）の中心線</b>をタップして設置し、続けて「中を指揮区画にする」を押してください（その構造物の「構造物の区画」で選んでも同じです）。指揮区画のある構造物が、艦橋として働きます。": "A bridge is built from a <b>structure</b> filled with a <b>Command Compartment</b>. A trapezoidal structure 268 m wide is selected. Tap the <b>deck centerline about one fifth of the hull length from the stern</b> to place it, then press \"Fill It with a Command Compartment\" (choosing it under that structure's \"Structure Zone\" does the same). A structure that holds a Command Compartment works as the bridge.",
+ "<b>シールド発生器</b>を選んであります。<b>艦橋の上</b>を中心から少しずらしてタップすると、左右一対の球形ドームが据わります。インペリアル級の艦橋の上にある、あの2つの球です。": "The <b>Shield Generator</b> is selected. Tap <b>on top of the bridge</b> a little off center and a pair of spherical domes is placed left and right: the two spheres on an Imperial-class bridge.",
+ "指揮所は指揮区画です。部品として艦内に置くか、艦橋にする構造物の「構造物の区画」で指揮区画を選びます。": "The command post is a Command Compartment. Place one aboard as a part, or choose Command Compartment under \"Structure Zone\" for the structure that is to be the bridge.",
+ "スキンは塗装・装甲継ぎ目のみで、指揮能力は追加されません。指揮所は「配置 → 指揮・艦橋」の指揮区画を置くか、艦橋にする構造物の「構造物の区画」で指揮区画を選びます。": "Skins provide paint and armor seams only; they add no command capability. For a command post, place a Command Compartment from Place → Command & Bridge, or choose Command Compartment under \"Structure Zone\" for the structure that is to be the bridge.",
+ "スキンは外板の形状・塗装。艦橋は構造物で組み、その構造物の「構造物の区画」で指揮区画を選ぶと、艦橋として働く。指揮区画は部品として艦内に置くこともできる。": "A skin is the shape and paint of the outer plating. Build the bridge from structures: a structure works as the bridge once Command Compartment is chosen under its \"Structure Zone\". A Command Compartment can also be placed aboard as a part."
+});})(typeof window==="undefined"?globalThis:window);
+// </integrated-bridge-2026-12-24>
