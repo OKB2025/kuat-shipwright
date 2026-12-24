@@ -19,7 +19,7 @@ function same(a,b,p='',out=[]){if(out.length>5)return out;if(a===b)return out;if
 test('every catalogue ship with surface sections has its prepared figures, bound to its row and its design',()=>{
  const {C,data}=worker();const surface=Object.entries(data.designs).filter(([,r])=>r.model?.surface);assert.ok(surface.length>=20,'the capital ships: '+surface.length);
  for(const [key,row] of surface){const a=row.model.preparedFigures;assert.ok(a,'prepared figures for '+key);const gz=fs.readFileSync(path.join(root,a.url));assert.equal(sha(gz),a.sha256,key);const raw=zlib.gunzipSync(gz);assert.equal(sha(raw),a.jsonSha256,key);
-  const f=JSON.parse(raw);assert.equal(f.format,'ks-example-prepared');assert.equal(f.key,key);assert.equal(f.modelKey,C.profileModelKey(),key+': the current model');assert.equal(f.blueprintSha256,row.model.blueprintSha256,key+': its design');assert.ok(f.profile?.surface?.patches?.length>0&&f.displayStats,key);}
+  const f=JSON.parse(raw);assert.equal(f.format,'ks-example-prepared');assert.equal(f.key,key);assert.equal(f.modelKey,C.profileModelKey(C.storedKinds(f))/* 2026-12-23 #178 over the part kinds the file was made with */,key+': the current model');assert.equal(f.blueprintSha256,row.model.blueprintSha256,key+': its design');assert.ok(f.profile?.surface?.patches?.length>0&&f.displayStats,key);}
 });
 test('the worker flies an example on its prepared figures without the performance calculation, and they are what it computes',async()=>{
  const A=worker(),r=await A.fleet({key:'cr90',trial:true});assert.equal(r.type,'fleet');assert.equal(r.profileSrc,'prepared');assert.equal(A.computed(),0,'no performance calculation');assert.ok(r.profile.surface.patches.length>0&&r.stats);

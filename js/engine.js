@@ -837,7 +837,7 @@ async function loadPreparedFigures(key){
   const raw=await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   if(await sha256Hex(raw)!==asset.jsonSha256)throw Error('figures checksum mismatch');
   const f=JSON.parse(new TextDecoder().decode(raw),preparedReviver);
-  if(f?.format!=='ks-example-prepared'||f.v!==2||f.modelKey!==C.profileModelKey()||f.displayKey!==displayProjectionHash()||f.blueprintSha256!==row.model?.blueprintSha256||!f.profile?.surface||!f.displayStats)return null;
+  if(f?.format!=='ks-example-prepared'||f.v!==2||f.modelKey!==C.profileModelKey(C.storedKinds(f))||f.displayKey!==displayProjectionHash()||f.blueprintSha256!==row.model?.blueprintSha256||!f.profile?.surface||!f.displayStats)return null;
   return f;
  }catch(error){console.warn('prepared figures unavailable: '+key+' ('+(error?.message||error)+')');return null;}
 }
@@ -999,9 +999,9 @@ async function fleetJob(job) {
   // profile while the row's whole model key is the current one; otherwise the figures are computed as for any design. The
   // row leaves out the surface meshes, so a surface design (or a repainted example) computes its own.
   let exampleProfile = false;
-  if (!rec.profile && job.key && !job.paint && rec.surfaces) { const row = exampleRow(job.key); if (row?.p && row.model?.modelKey === C.profileModelKey() && row.model.surface) { const f = await loadPreparedFigures(job.key); if (f) { rec.profile = f.profile; rec.displayStats = f.displayStats; rec.stats = null; exampleProfile = 'prepared'; save = true; } } }
-  if (!rec.profile && job.key && !job.paint && !rec.surfaces) { const row = exampleRow(job.key); if (row?.p && row.model?.modelKey && !row.model.surface && row.model.modelKey === C.profileModelKey()) { const {catalogOnly, ...p} = row.p; rec.profile = p; exampleProfile = true; } }
-  const lite = !!job.lite && !rec.surfaces;
+  if (!rec.profile && job.key && !job.paint && rec.surfaces) { const row = exampleRow(job.key); if (row?.p && row.model?.modelKey && row.model.modelKey === C.profileModelKey(C.storedKinds(row.model)) && row.model.surface) { const f = await loadPreparedFigures(job.key); if (f) { rec.profile = f.profile; rec.displayStats = f.displayStats; rec.stats = null; exampleProfile = 'prepared'; save = true; } } }
+  if (!rec.profile && job.key && !job.paint && !rec.surfaces) { const row = exampleRow(job.key); if (row?.p && row.model?.modelKey && !row.model.surface && row.model.modelKey === C.profileModelKey(C.storedKinds(row.model))) { const {catalogOnly, ...p} = row.p; rec.profile = p; exampleProfile = true; } }
+  const lite = !!job.lite && !rec.surfaces && (!!job.ground || rec.serial.shipClass !== 'vehicle')/* #201 a vehicle in space needs figures of its own */;
   // Figures and profile: the derived-data cache (design content + model key) before computing them.
   let derived = null, profileSrc = lite ? null : exampleProfile === 'prepared' ? 'prepared' : 'record';
   if (!lite && (!rec.profile || !rec.stats && !rec.displayStats)) {
@@ -1035,6 +1035,14 @@ async function fleetJob(job) {
     }
   }
   if (!rec.caches) { rec.caches = packCaches(recShip(rec), {runtime: true}); save = true; }
+  // 2026-12-23 #201 (user「大気圏内は生命維持に必要な電力や排熱もそこまで電力が必要にはならないはず」): a vehicle's own figures, the ones kept above, are those of the atmosphere it works in: the design
+  // screen's and its trial's on the ground (job.ground). Any other request takes it into space (a fleet, the strategic map), where it needs the standing power of any design. Those second
+  // figures are worked out on a copy and stay with the record in memory only.
+  if (!lite && !job.ground && !job.prepareOnly && serial.shipClass === 'vehicle' && !(job.profileKnown && job.statsKnown) && rec.space === undefined) {
+    const d = C.deserialize(JSON.parse(identity)); C.remount(d, {keepFitPose: true}); C.syncCompartments(d);
+    if (C.worksInAir(d)) { const S = C.spaceStats(d); rec.space = {profile: C.fleetProfile(S, d.name, d), displayStats: statsOut(S, d)}; } else rec.space = null;
+  }
+  const inSpace = job.ground ? null : rec.space || null;
   if (save) {
     const main = {id: rec.cacheId, state: rec.state, caches: rec.caches, stats: rec.stats, displayStats: rec.displayStats, profile: rec.profile, serial, designJSON: rec.designJSON};
     records.push(main);
@@ -1043,11 +1051,11 @@ async function fleetJob(job) {
   const cacheSaved = records.length ? await diskPutMany(records) : !!stored || src === 'disk';
   if (job.prepareOnly && job.silent) post({type:'fleet',id:job.id,src,cacheSaved,geoCached:!!stored,ms:now()-t0,profileSrc});
   // profileKnown/statsKnown: the page already holds this design's profile or figures (same design, same engine).
-  else if (job.statsOnly) post({type: 'fleet', id: job.id, stats: displayStats, profile: job.profileKnown ? null : profile, design: serial, ms: now() - t0, src, cacheSaved, profileSrc});
+  else if (job.statsOnly) post({type: 'fleet', id: job.id, stats: inSpace?.displayStats || displayStats, profile: job.profileKnown ? null : inSpace?.profile || profile, design: serial, ms: now() - t0, src, cacheSaved, profileSrc});
   else {
   // Not for a preparation (a save prepares both models and discards the reply). The cache keeps the most recent models.
   let radial = null; if (geometry && gid && !job.prepareOnly) { radial = radialCache.get(gid); if (radial === undefined) { radial = geometryRadial(geometry, (profile || rec.profile)?.len); radialCache.set(gid, radial); while (radialCache.size > RADIAL_CACHE_MAX) radialCache.delete(radialCache.keys().next().value); } else { radialCache.delete(gid); radialCache.set(gid, radial); } }
-  post({type: 'fleet', id: job.id, radial, stats: job.statsKnown ? null : displayStats, profile: lite && !exampleProfile || job.profileKnown ? null : profile, exampleProfile, geometry, design: serial, ms: now() - t0, cached: src === 'memory', src, geoCached: !!stored, cacheSaved, profileSrc}, transfer); }
+  post({type: 'fleet', id: job.id, radial, stats: job.statsKnown ? null : inSpace?.displayStats || displayStats, profile: lite && !exampleProfile || job.profileKnown ? null : inSpace?.profile || profile, exampleProfile, geometry, design: serial, ms: now() - t0, cached: src === 'memory', src, geoCached: !!stored, cacheSaved, profileSrc}, transfer); }
   // A trial also reuses its cached machinery graph for its turret-ray context.
   if (job.trial && !job.statsOnly && !job.prepareOnly) { const rays = trialSurfaceShip(recShip(rec)); trialHold = {ship: rays, ctx: C.turretRayContext(rays), fits: new Map(rays.fits.map(f => [f.id, f]))}; }
   // Release the live ship graph and the full statistics (the display figures and
@@ -1056,8 +1064,8 @@ async function fleetJob(job) {
   if (rec.displayStats && rec.profile && rec.serial) rec.stats = null;
   // Measured again whenever a profile, packed caches or display figures were added since the last
   // measure (a lite record later completed), so fleetKeep's byte bound counts the record as it is now.
-  const bytesKey = (rec.profile ? 1 : 0) + (rec.caches ? 2 : 0) + (rec.displayStats ? 4 : 0);
-  if ((!rec.bytes || rec.bytesKey !== bytesKey) && fleetBuilt.has(dkey)) { rec.bytes = cacheBytes({state: rec.state, caches: rec.caches, profile: rec.profile, displayStats: rec.displayStats, serial: rec.serial}); rec.bytesKey = bytesKey; }
+  const bytesKey = (rec.profile ? 1 : 0) + (rec.caches ? 2 : 0) + (rec.displayStats ? 4 : 0) + (rec.space ? 8 : 0);
+  if ((!rec.bytes || rec.bytesKey !== bytesKey) && fleetBuilt.has(dkey)) { rec.bytes = cacheBytes({state: rec.state, caches: rec.caches, profile: rec.profile, displayStats: rec.displayStats, space: rec.space, serial: rec.serial}); rec.bytesKey = bytesKey; }
   if (fleetBuilt.has(dkey)) fleetKeep([], rec);
 }
 

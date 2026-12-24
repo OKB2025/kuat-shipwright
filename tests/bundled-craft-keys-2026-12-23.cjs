@@ -26,6 +26,12 @@ test('a faction made by an earlier version keeps the craft chosen for it; a defi
  // a made faction without a bundled craft in its wing has no names to keep
  const bare=R.normalizeFactionDef({id:'u_bare',base:'rebel'});assert.equal(bare.craft.length,bare.craftRef.length);
 });
+test('every key that the published versions gave the eighteen bundled craft leads to the same craft of today',()=>{
+ const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),m=/const FORMER_CRAFT_KEYS = Object\.freeze\((\{[^}]*\})\)/.exec(src);assert.ok(m);const table=plain(vm.runInNewContext('('+m[1]+')')),names=Object.keys(NOW),count={};
+ assert.equal(names.length,18);assert.equal(Object.keys(table).length,2*18,'versions 82 and 84');
+ for(const [k,name] of Object.entries(table)){assert.match(k,/^dsn[0-9a-z]+_[0-9a-z]+$/);assert.ok(Object.hasOwn(NOW,name),name);assert.equal(R.CRAFT[k],undefined,k+' is a key of an earlier version');assert.equal(R.craftKeyNow(k),NOW[name],k);count[name]=(count[name]||0)+1;}
+ assert.deepEqual(count,Object.fromEntries(names.map(n=>[n,2])),'two for each craft');for(const keys of Object.values(FORMER))for(const [name,k] of Object.entries(keys))assert.equal(table[k],name);
+});
 test('a scenario brings such a faction with its wing',()=>{
  const sc=R.normalizeScenario({sides:[{faction:'u_sc'},{faction:'empire'}],factions:[{id:'u_sc',name:'S',base:'rebel',craft:WING.map(k=>FORMER.v84[k])}]});
  assert.deepEqual(plain(sc.factions[0].craft),WING.map(k=>NOW[k]));R.unregisterFaction('u_sc');

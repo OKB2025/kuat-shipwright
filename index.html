@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"></noscript>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="js/design-ui.css?v=a15ba9e262c9">
+<link rel="stylesheet" href="js/design-ui.css?v=1728c7f6bff0">
 
 
 
@@ -702,6 +702,7 @@ body.trial-on .main{display:flex!important;flex-direction:column}body.trial-on .
 .th-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:420px}
 .th-btn{pointer-events:auto;min-height:34px;padding:5px 11px;border-radius:8px;border:1px solid var(--hud-line);background:var(--hud-bg);color:var(--hud-fg);font:700 12px/1.2 var(--font-ui);touch-action:manipulation;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .th-btn:active{background:var(--hud-on);color:var(--hud-on-ink)}.th-exit{border-color:rgba(240,160,58,.6);color:#ffd59a}
+.th-warn{align-self:start}.th-still{justify-self:center;margin:8px 0 0;font-size:12px;background:var(--hud-bg);border:1px solid var(--hud-line);padding:3px 12px;border-radius:10px;max-width:100%;text-align:center}
 .th-records{justify-self:center;margin:8px 0 0;font-size:12px;background:var(--hud-bg);border:1px solid var(--hud-line);padding:3px 12px;border-radius:999px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .th-warn{justify-self:center;margin:6px 0 0;color:#ffcf8a;background:rgba(60,32,8,.78);border:1px solid rgba(240,160,58,.5);padding:4px 12px;border-radius:8px;font-weight:700;font-size:12px}
 /* aim: the screen centre is where the turrets point */
@@ -1449,6 +1450,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
           <button type="button" class="tmenu tback" data-title-mode="sandbox"><b>← 設計</b><span>メニューに戻る</span></button>
           <button type="button" class="tmenu" data-title="continue" disabled><b>途中から設計</b><span id="titleDraft">保存された下書きを確認中…</span></button>
           <button type="button" class="tmenu" data-title="new" disabled><b>新規設計</b><span>艦種と船体の型・全長を決めて始める</span></button>
+          <button type="button" class="tmenu" data-title="vehicle" disabled><b>車両設計</b><span>リパルサー・ウォーカー・装輪の車両を構造物と内装で組む（全長 1.5〜300 m）</span></button>
           <button type="button" class="tmenu" data-title="load" disabled><b>設計図を読み込む</b><span>保存した設計・ファイル・配置見本から開く</span></button>
           <button type="button" class="tmenu" data-tut="start" disabled><b>チュートリアル</b><span>ごく簡素なインペリアル級を順番に作って操作を覚える</span></button>
         </div>
@@ -1603,7 +1605,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <ul class="rules">
         <li><b>移動と複製</b>　選択した区画・構造物・装備は、3D画面で枠ごとドラッグして動かせる。甲板に載った構造物は甲板に沿い、装備は面に沿って動く。「新規配置」で選んだ部品は、配置を終了するまで同じ設定で続けて置ける。</li>
         <li><b>艦橋とスキン</b>　スキンは外板の形状・塗装。大型統合艦橋（インペリアル級の艦橋本体）はそれだけで指揮所になる。自作の艦橋には、インペリアル級艦橋の円筒形ポッドを構造物の側面・前後壁へ取り付ける（船体・甲板・天井には置けない）。</li>
-        <li><b>出力</b>　反応炉の有効体積と出力密度で決まる。出力密度は Server Ship Sheet の値（1 m³ あたり 1.22e18 W）が標準で、炉ごとに 1e18・8e17 も選べる（低いほど安い）。干渉した炉は停止する。</li>
+        <li><b>出力</b>　反応炉の有効体積と出力密度で決まる。出力密度は Server Ship Sheet の値（1 m³ あたり 1.22e18 W）が標準で、炉ごとに 1e18・8e17 も選べる（低いほど安い）。干渉した炉は停止する。反応炉を積まない設計では、充電区画が電源になる：容積 1 m³ あたり 0.05 TT の電力を蓄え、全出力で 1 時間使える。放電は廃熱を出さず、シールドは張れない。</li>
         <li><b>内部区画</b>　船体と構造物の範囲で自動切取り。容量と質量は内側の実体積で計算する。指定寸法は保持され、構造物を広げると利用できる部分も増える。</li>
         <li><b>張出し</b>　反応炉・シールド発生器・エンジンは船外へ張り出せる。武装・センサーも外装として設置する。露出した反応炉は防御上の弱点になる。</li>
         <li><b>表面積</b>　装甲の質量とシールドに要る出力は表面積に比例する。削って凹凸を増やすほど負担が増える。</li>
@@ -1627,9 +1629,10 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
         <dt>透視</dt><dd>内部の区画・機関を見る。内部の区画は透視で選択できる</dd>
         <dt>ウィンドウを閉じる</dt><dd>情報や編集ウィンドウを閉じてもカメラの姿勢は変わらない。未適用の編集は取り消してから閉じる</dd>
         <dt>公試</dt><dd>上部の「公試」でコルサント低軌道を操艦する。左下の▲▼でスロットル（後進25%〜出力100%）、◀▶で取舵・面舵（命令は保持）。右のスティックでピッチとロール（離すと中立）、右下の「射撃」で砲撃、その左の「ミサイル」で全発射管から8発ずつ斉射（20秒で再装填）。砲塔は視点の中心（照準）へ旋回し、大きな砲塔ほど遅い。射線が船体・構造物・他の砲塔に掛かる砲は撃てない。標的に照準を重ねるとロックし、ターボレーザーとイオン砲は見越し位置（◇）へ撃ち、ミサイルは追尾する。砲は充電装置に蓄えた「兵装エネルギー」で撃ち、1斉射ごとに減る。反応炉がシールド維持・推進の残りで再充電するので、推進出力を下げるほど兵装へ回せる電力が増える。最高速度は、通常航行では設計の MGLT 値（1 MGLT は光速の100万分の1、約300 m/s）、停止力が入っている間は 1 MGLT につき 20 m/s。僚艦がいる時の通常航行は、いちばん遅い僚艦が付いてこられる速さまで。ターボレーザーとイオン砲は停止力が入っている間だけ撃てる（レーザー砲と点防御はいつでも撃てる）。停止力は、敵がいる間と、ターボレーザーかイオン砲の引き金を引いた時に入り、撃ち終えて30秒で切れる。「停止力」のボタンで入れたままにもできる。噴射は実際の推進出力に従う。右上の「⚡」で出力配分（推進優先・巡航・均衡・兵装優先・防御優先・全力）を選ぶ。推進優先では冷却・艦内維持分を残して機関へ給電する。兵装優先は推進を削って充電に回し、炉を上げるほど「炉心」負荷が高まる。キーボードは W/S スロットル、A/D 舵、R/F・Q/E を押している間ピッチ・ロール、Space 射撃、M ミサイル、P 出力配分、Z 水平復帰、X 舵中央、V 視点</dd>
+        <dt>車両の公試</dt><dd>車両として始めた設計は、コルサントの地上で試験する。ノズルのある車両は地上から走り、ノズルのない車両は停止したまま砲塔と射撃を試す。標的は同じ車両 4 両。電源は充電区画（または反応炉）で、蓄えた電力を使い切ると砲も機関も止まる。</dd>
         <dt>艦隊戦</dt><dd>上部の「艦隊戦」で友軍と敵の艦を編成し、戦場（コルサント低軌道／クワットの造船リング）を選んで「旗艦で出撃」。旗艦は公試と同じ操作で自分で操艦し、僚艦と敵はAIが戦う。敵艦隊は数秒後にハイパースペースから出現する（射撃または任意の操作で演出を飛ばせる）。主砲が「遮蔽・射界外」なら、機首を下げるかロールして甲板を敵艦に向ける。敵の括弧は青がシールド、橙が船体</dd>
         <dt>星図とハイパードライブ</dt><dd>公試・艦隊戦の「星図」（J キー）からコルサントとクワットを行き来する。ハイパードライブのある艦は亜光速まで急加速して惑星や塵が後方へ流れ、星が流れて超空間へ突入する。到着時は亜光速から一瞬で減速して実空間に戻る。ほかの艦の出現は、引き伸ばされた姿から実寸に戻って見える。戦闘中にジャンプすると戦域から離脱し、僚艦も続く</dd>
-        <dt>艦隊戦の損害</dt><dd>シールドが落ちると装甲が削れ、抜けた弾は区画と装備に当たる。反応炉・シールド発生器・機関・砲塔・格納庫などは壊れるとその能力を失う。撃沈は船体破断、炉心誘爆、反応物誘爆、弾薬庫誘爆。戦闘不能は全反応炉の停止（電源喪失）、艦橋・指揮所の全損、乗員が必要数の35%を割ったとき。出力配分で炉を上げるほど、炉に被弾したときの誘爆率が上がる。攻撃の「照準」で部位を狙える（命中率は2割落ちる）</dd>
+        <dt>艦隊戦の損害</dt><dd>シールドが落ちると装甲が削れ、抜けた弾は区画と装備に当たる。反応炉・シールド発生器・機関・砲塔・格納庫などは壊れるとその能力を失う。撃沈は船体破断、炉心誘爆、反応物誘爆、弾薬庫誘爆。戦闘不能は全反応炉の停止か充電区画の電力切れ（電源喪失）、艦橋・指揮所の全損、乗員が必要数の35%を割ったとき。出力配分で炉を上げるほど、炉に被弾したときの誘爆率が上がる。攻撃の「照準」で部位を狙える（命中率は2割落ちる）</dd>
         <dt>対称の武装</dt><dd>左右対称・上下対称で置いた武装は、片方を調整すると対の武装（左右・上下・対角）も鏡写しに変わる。位置・支持台・大きさ・旋回角・砲塔の交換・撤去が対象。片側だけ変えたいときは編集欄の「対の武装も同時に編集」を切る</dd>
         <dt>配置と編集</dt><dd>「新規配置」は全画面のカタログと設定。「設置」で3D表示へ戻り、面をタップして配置する。「設置一覧」は外装・内装それぞれの設置済み部品を表示する</dd><dt>複数選択・コピー</dt><dd>「編集」で Shift＋クリック（スマホは編集ウィンドウの「複数」）で区画・構造物・装備を選択に加え・外し、まとめて移動・回転・整列・複製・撤去・コピー・切り取りができる。選択した部品は3D表示でドラッグしてもまとめて動く。コピーはこの端末に残るので、設計図から別の艦を開いて「貼り付け」できる（同じ座標／艦の寸法に合わせる）。Ctrl+C・Ctrl+X・Ctrl+V も使える</dd><dt>グループ</dt><dd>選んだ部品を Ctrl+G（または「グループ化」）で1つのグループにすると、タップ1回でまとめて選べる。もう一度タップすると中の部品を選ぶ。Ctrl+Shift+G で解除。グループは設計図に保存され、部品カタログには登録されない</dd><dt>点検</dt><dd>右側の諸元欄にエラー・警告・情報の件数を表示する。点検を開いて項目を押すと、該当部品の情報や編集へ移動する</dd>
         <dt>横持ちの操作パネル</dt><dd>新規配置は全画面、情報と編集は小ウィンドウで表示する。ウィンドウを閉じると3D表示の全体を操作できる</dd>
@@ -1653,9 +1656,9 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 
 <style>.ks-language{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 0;color:#b7c9d2}.ks-language select{font:inherit;color:#eef4f7;background:#14232c;border:1px solid #34505e;border-radius:6px;padding:6px}.brand,.brand-txt{min-width:0}.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html[lang=en] #tabs button{font-size:11px}.title-foot{flex-wrap:wrap}</style>
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
-window.KS_EN_SRC="js/lang-en.js?v=8d903203b0";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
+window.KS_EN_SRC="js/lang-en.js?v=d1f258eeb5";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
 <script src="js/i18n.js?v=4b3c56c2bb"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":12217554,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":7965368,"data/fleet.js":8006162,"js/core.js":6022199,"js/gfx.js":446354,"js/engine.js":95857,"js/app.js":2306369},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"24359906b21cbc3529dd6dc1f86fe4ea68031ccddf868f13a7f129281252e513","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"e3b4ce3e6575fdea7e41436e42084405fdabd1b019ddcd110753fdc042b847ba","data/fleet.js":"6e9141a33db11e25fc23bedf54f5f48179ebcfc324086533a66a6918894ba128","js/core.js":"e7c2357dae6eef728c809effddeb63703794a57bff259031134be87dd227cde9","js/gfx.js":"bbf3f777c58bd5214d0989fbef6d9bcccda48ca8f25a3132ef77ce3cac15c23b","js/engine.js":"2ba8beb89add708db84a24d9ba51ada59e55d991073057803adaf889e7cf53d7","js/app.js":"a79fe1ee49c85ca8f5f785e3c79bbf847c5bbe08ce11d8695738649f654fdd91"},"preload":"js/asset-cache.js"};</script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":12217554,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":7965368,"data/fleet.js":8006162,"js/core.js":6056994,"js/gfx.js":455827,"js/engine.js":97175,"js/app.js":2332775},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"24359906b21cbc3529dd6dc1f86fe4ea68031ccddf868f13a7f129281252e513","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"e3b4ce3e6575fdea7e41436e42084405fdabd1b019ddcd110753fdc042b847ba","data/fleet.js":"6e9141a33db11e25fc23bedf54f5f48179ebcfc324086533a66a6918894ba128","js/core.js":"827fb54af8ac146bc48bf57e10c6b43ac2bf7571c8380941f1f421d0fb90c261","js/gfx.js":"0888b2e7b93b16b533508794872a567113ca523b8374e740d1eeb0d4d0c7dedf","js/engine.js":"482ed6ae50da87decaa134b45fbe8ea5e31bdb6435d725a0de34653736689a01","js/app.js":"e55d829ecca1a30103bc73c4e57404dcb9a39c4b68e07926c442e28d56ca8223"},"preload":"js/asset-cache.js"};</script>
 <script src="js/asset-cache.js?v=eff56e2979d1"></script>
 <script>
 /* ============================================================

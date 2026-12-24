@@ -31,6 +31,18 @@ test('interior picking is not locked to a structure and records the primary hull
  assert.equal(r('picked.parentStructureId'),2);assert.equal(r('interiorCalls.length'),0);assert.equal(r('rayCalls.length'),1);assert.equal(r('ship.parts.length'),3);assert.equal(r('ship.parts[2].placement.hostId'),1,'tapping structure #2 does not make it the parent');assert.equal(r('ship.parts[2].placement.hostSurfaceId'),undefined);
 });
 
+// 2026-12-23 #199 (user「車両作成では甲板は基本なしで」: the crew of a vehicle without decks sits in seats placed by hand). A seat is an inner part since v24, but the page still set
+// a fresh one on top of the tapped face, as the old canopy, and nobody could sit there.
+test('a crew seat tapped on a body is laid inside it by its own size, whatever room was chosen last',()=>{
+ for(const [n,half]of [[[0,1,0],.6],[[0,0,1],.35],[[1,0,0],.55],[[0,-1,0],.6]]){
+  const {run:r}=interior({kind:'cockpit'});r('st.roomSize=[120,60,24]');const p=plain(r(`partPreview({p:[0,5,0],n:${JSON.stringify(n)},kind:"part",part:ship.parts[0]})`)),depth=-(p.c[0]*n[0]+(p.c[1]-5)*n[1]+p.c[2]*n[2]);
+  assert.deepEqual(p.room,[1.1,.7,1.2]);assert.ok(depth>half&&depth<=half+1,`along ${n}: ${depth} m under the face`);assert.equal(p.canopy,undefined);assert.equal(p.surfaceNormal,undefined);
+ }
+ // a bomb bay and a droid brain went by the room last chosen for another part as well
+ const at=(kind,room)=>{const {run:r}=interior({kind});r('st.roomSize='+JSON.stringify(room));return 5-plain(r('partPreview({p:[0,5,0],n:[0,1,0],kind:"part",part:ship.parts[0]})')).c[1];};
+ assert.ok(at('bombBay',[120,60,24])<=.35+1,'a bay of .7 m');assert.ok(Math.abs(at('bombBay',[4,2,3])-at('cargo',[4,2,3]))<1e-9);assert.ok(Math.abs(at('droidbrain',[120,60,24])-at('droidbrain',[4,4,4]))<1e-9);
+});
+
 test('a missing mother or root work-plane tap cannot place an internal room or consume its one-shot tool',()=>{
  for(const bad of ['null','{p:[0,5,0],n:[0,1,0],rootPlane:true}','{p:[0,5,0],n:[0,1,0],parentStructureId:99}','{p:[0,5,0],n:[0,1,0],part:{id:90,k:"cargo"}}']){
   const {run:r}=interior();r('designUIRequest('+bad+')');assert.equal(r('ship.parts.length'),2,bad);assert.equal(r('undoStack.length'),0,bad);assert.equal(r('designUI.armed'),true,bad);

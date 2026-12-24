@@ -48,7 +48,7 @@ test('UI: the propulsion preview is S.propulsion without a Worker request; no pr
 test('the reactor\'s spare output has no rounding remainder; no 再充電の目安; no English entries for the removed labels',()=>{
  assert.equal(C.heatSpareW({supplyW:3.84e23,drawW:3.84e23-2.01e8}),0,'a remainder within 1e-9 of the supply is 0');assert.equal(C.heatSpareW({supplyW:1e10,drawW:4e9}),6e9);assert.equal(C.heatSpareW({supplyW:1e10,drawW:2e10}),0);assert.equal(C.heatSpareW(null),0);
  assert.equal(C.heatSpareW(S.heat.presets.reactor),0,'this fixture uses its whole reactor at full output');
- const panel=app.slice(app.indexOf("['反応炉の余力'"),app.indexOf("['反応炉の余力'")+80);assert.match(panel,/\['反応炉の余力',fW\(C\.heatSpareW\(e\)\)/);
+ const at=app.indexOf("'反応炉の余力'"),panel=app.slice(at,at+80);assert.match(panel,/^'反応炉の余力',fW\(C\.heatSpareW\(e\)\)/);/* 2026-12-23 #192 (user「反応炉は基本車両には搭載しない方針で」): the row is named 充電区画の余力 in a design without a reactor, so the label is one side of a choice; the figure is the same */
  const room=extract('turretCompartmentHTML');assert.ok(!room.includes('再充電の目安')&&!/\bS\.rc\b/.test(room),'no recharge estimate from S.rc');
  const en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');for(const gone of ['"電力配分（戦闘時）"','"戦闘時の電力配分"','"戦闘時の電力配分：{0}"','"兵装充電 {51}"','"兵装充電 {5}"',"'運転状態（選択中の条件）'","'実加速'","'シールド実出力'","'運転時の兵装充電'",'機関は戦闘時の想定負荷','再充電の目安 {1}'])assert.ok(!en.includes(gone),gone);
 });

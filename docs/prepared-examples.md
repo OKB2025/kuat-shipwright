@@ -27,6 +27,7 @@
 
 - **行の計算**：`combat.json` の行は、保存設計を読み込み直して、ゲームの Worker と同じ経路で計算する（`generateEntryFromBlueprint`。作成時の構造物の固定 `withFrozenStructures` は使わない）。
 - **行の古さの判定**：ページは、行の `model` の版番号（`profileVersion`、`costVersion`、`costSignature`、`exampleProfileVersion`）と `blueprintSha256` で判断する（`app.js` の `voyCostStale`）。戦闘に使うプロファイルは、Worker が計算し直す（`catalogOnly`）。
+- **部品の種類を足したとき**（2026-12-23、#178）：新しい種類の部品は、それを使っていない設計の計算値を変えない。行と計算済みデータの照合（`modelKey`・`costSignature`）は、作った時にあった部品の種類だけの表で行う（`Core.storedKinds`、一覧は `model.kinds`／`kinds` に書く）。一覧の無いものは、アクチュエーターと車輪を足す前に作ったものとみなす。前からある種類の値を変えたとき・種類が無くなったときは、今までどおり古い扱いになる。装備（砲など）を足したときも同じく古い扱いになる（自動で配る砲の選び方が変わりうるため）。
 - **派生データのキャッシュ（IndexedDB `ks-derived`）**：表示値とプロファイルを、次の 2 つをキーにして保存し、リリースをまたいで再利用する。
   - 計算方式のキー：`Core.profileModelKey()` に、`data/reference.js` と `data/imperial2.js` のハッシュ、`engine.js` の表示用の加工の本文のハッシュを足したもの。
   - 設計の中身：作例は `jsonSha256`、ユーザー設計は設計 JSON の SHA-256。
