@@ -205,13 +205,15 @@ async function gunzip(bytes, limit = LIMIT) {
 async function gzip(bytes) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); }
 // The parts of a file: its design's gzip and, when something was worked out beside it, the head. A plain gzip has no head.
 function split(file) {
-  const b = file instanceof Uint8Array ? file : new Uint8Array(file), n = b.length, whole = {design: b, head: null, section: () => null};
+  const b = file instanceof Uint8Array ? file : new Uint8Array(file), n = b.length;
+  // 2026-12-23 #198 no end, or a head that cannot be read (a file cut off on its way): the design is what stands in front of the mark join() puts behind it.
+  const whole = () => { let i = b.indexOf(0); while (i >= 0 && ![...MARK].every((c, k) => b[i + k] === c.charCodeAt(0))) i = b.indexOf(0, i + 1); return {design: i < 0 ? b : b.subarray(0, i), head: null, section: () => null}; };
   if (b[0] !== 31 || b[1] !== 139) return null;
-  if (n < 32 || new TextDecoder('latin1').decode(b.subarray(n - 8)) !== END) return whole;
-  const size = new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(n - 12, true), at = n - 12 - size; if (at < 18 || size > 65536) return whole;
-  let head = null; try { head = JSON.parse(new TextDecoder().decode(b.subarray(at, n - 12))); } catch (e) { return whole; }
+  if (n < 32 || new TextDecoder('latin1').decode(b.subarray(n - 8)) !== END) return whole();
+  const size = new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(n - 12, true), at = n - 12 - size; if (at < 18 || size > 65536) return whole();
+  let head = null; try { head = JSON.parse(new TextDecoder().decode(b.subarray(at, n - 12))); } catch (e) { return whole(); }
   const D = head?.design, whole1 = v => Number.isSafeInteger(v) && v >= 0;
-  if (head?.format !== 'kuat-design' || !whole1(D?.bytes) || D.bytes > at || !/^[a-f0-9]{64}$/.test(D.sha256 || '')) return whole;
+  if (head?.format !== 'kuat-design' || !whole1(D?.bytes) || D.bytes > at || !/^[a-f0-9]{64}$/.test(D.sha256 || '')) return whole();
   const design = b.subarray(0, D.bytes), rows = head.sections && typeof head.sections === 'object' ? head.sections : {};
   const ok = head.v === 1 && Object.values(rows).every(r => whole1(r?.at) && whole1(r?.bytes) && whole1(r?.raw) && r.raw <= LIMIT && r.at >= D.bytes && r.at + r.bytes <= at);
   return {design, head: ok ? head : null, section: name => ok && Object.hasOwn(rows, name) ? gunzip(b.subarray(rows[name].at, rows[name].at + rows[name].bytes), rows[name].raw).then(KSPack.decode) : null};
@@ -1115,8 +1117,14 @@ async function readDesignFile(bytes){
 // A design's text however it was read: a mount set down holds its defaults (float:false), one just read from a save does not.
 function designText(value){const d=C.deserialize(typeof value==='string'?JSON.parse(value):value);delete d.consolidatedParts;const {structuralMaterial,armoredMaterial,...own}=C.serialize(d);return JSON.stringify(own);}
 function openedHolds(json){if(!opened)return false;if(opened.json===json)return true;if(opened.other===json)return false;if((opened.text||=designText(opened.json))===designText(json)){return true;}opened.other=json;return false;}
+// 2026-12-23 #198 the screens write the state and the stored design as they stand in the file; the comparison reads them through the ordinary load, which puts a text
+// right that stands where a number or a colour belongs. One that could be mark-up, or end the attribute it is written into, must be the design's own, at the same place.
+const MARKS=/[<"']/,ownTexts=(v,own)=>typeof v==='string'?v===own||!MARKS.test(v):!v||typeof v!=='object'||Object.keys(v).every(k=>(!MARKS.test(k)||!!own&&Object.hasOwn(own,k))&&ownTexts(v[k],own?.[k]));
+// The tables are private fields (packCaches). A public one would be laid over the design after it was compared, and _surfaceSource is written in its place (publicJSON, serialize).
+const privateTables=c=>!!c?.ship&&!!c.items&&[c.ship,...Object.values(c.items).flatMap(l=>Object.values(l))].every(o=>Object.keys(o).every(k=>k[0]==='_'&&k!=='_surfaceSource'));
 function fileAgrees(json,use,edit){
  const text=designText(json);if(designText(JSON.stringify(C.serialize(JSON.parse(use.state))))!==text||designText(JSON.stringify(use.serial))!==text||edit.geometry.state!==use.state)return false;
+ const own=JSON.parse(text);if(!ownTexts(JSON.parse(use.state),own)||!ownTexts(use.serial,own)||!privateTables(use.caches)||!privateTables(edit.geometry.caches))return false;
  const seen=new Set(),walk=[use,edit];
  while(walk.length){const v=walk.pop();if(typeof v==='string'){if(v.includes('<')&&v!==use.state)return false;continue;}if(!v||typeof v!=='object'||v===use.serial||seen.has(v)||ArrayBuffer.isView(v))continue;seen.add(v);
   if(Object.prototype.toString.call(v)==='[object Map]')for(const [k,x] of v)walk.push(k,x);else if(Object.prototype.toString.call(v)==='[object Set]')for(const x of v)walk.push(x);else for(const k of Object.keys(v)){walk.push(k);walk.push(v[k]);}}
@@ -1139,10 +1147,13 @@ function replayOpened(job){
  try{C.rayEnv(ship,[ship.hull.L/2,1e7,0],[0,-1,0]);}catch(e){/* empty hull */}authoringKey=authoringGeometryKey(ship);settledState=null;
  lastStats={S:null,displayStats:use.displayStats,profile:use.profile,gen:shipGen};
  const transfer=[];for(const g of Object.values(edit.geometry.geos))if(g)transfer.push(g.pos.buffer,g.nor.buffer,g.uv.buffer,g.col.buffer,g.idx.buffer);
- post({type:'geometry',gen:job.gen,...edit.geometry,prepared:true,meshMs:0,syncMs:0,totalMs:0},transfer);
- post({type:'stats',gen:job.gen,...edit.stats,provisional:false,statsMs:0,prepared:true});
+ // 2026-12-23 #198 the message's own fields come last: a player's file could name another type or the number of another request, and pose as its answer.
+ post({...edit.geometry,type:'geometry',gen:job.gen,id:undefined,prepared:true,meshMs:0,syncMs:0,totalMs:0},transfer);
+ post({...edit.stats,type:'stats',gen:job.gen,id:undefined,provisional:false,statsMs:0,prepared:true});
 }
 
+// What an ordinary load notes for the player once (SAVE_CONVERSION_FLAGS in js/app.js). A player's file does not say it (2026-12-23 #198).
+const LOAD_NOTES = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredCraftRows', 'deckMigration', 'retiredRooms', 'vehicleBays', 'troopBays'];
 async function handleBuild(job) {
   const t0 = now();
   // Completed records restore native caches too. Older public-state-only
@@ -1152,14 +1163,15 @@ async function handleBuild(job) {
   try {
     const bytes = job.file ? new Uint8Array(job.file) : await exampleFile(job.key), f = bytes && await readDesignFile(bytes);
     if (job.file && !f) throw Object.assign(new Error('設計図のファイルではありません'), {code: 'design-file'});
-    if (f?.current) {
+    if (f?.current) try {
       const use = await f.use(), edit = await f.edit(), d = JSON.parse(use.state);
       if ((!job.file || fileAgrees(f.json, use, edit)) && restoreCaches(d, use.caches)) {
+        if (job.file) for (const k of LOAD_NOTES) delete d[k];
         ship = d; shipGen++; hullKey = ''; lastInfo = null; lastOverlap = ''; lastStats = null; const state = settledState = C.publicJSON(ship);
         opened = {state, json: JSON.stringify(use.serial), bytes, parts: {use, edit}};
         post({type: 'built', id: job.id, key: job.key, state, ms: now() - t0, src: 'prepared'}); return;
       }
-    }
+    } catch (error) { if (!job.file) throw error; console.warn('worked-out part of the file not used (' + (error?.message || error) + ')'); }/* 2026-12-23 #198 the design in front of it is whole */
     if (job.file) { opened = null; post({type: 'built', id: job.id, json: f.json, src: 'design', ms: now() - t0}); return; }
   } catch (error) { if (job.file) throw Object.assign(new Error('設計図のファイルを読めません（' + (error?.message || error) + '）'), {code: error?.code || 'design-file'}); console.warn('prepared design unavailable: ' + job.key + ' (' + (error?.message || error) + ')'); }
   opened = null;

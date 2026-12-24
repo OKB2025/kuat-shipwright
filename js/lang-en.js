@@ -7045,6 +7045,9 @@ root.KS_EN={
   "設計図のファイルは100MB以内にしてください": "Design files must be no larger than 100 MB",
   "設計図を読み込み中…": "Loading the design…",
   "3Dデータと性能表を付けて書き出しています…": "Exporting with 3D data and performance figures…",
+  "書き出し中…": "Exporting…",
+  "JSON だけ書き出す": "Export the JSON Only",
+  "設計図を JSON だけで書き出しました": "Design exported as JSON only",
   "設計図を書き出しました（3Dデータと性能表つき）": "Design exported (with 3D data and performance figures)",
   "設計図を JSON だけで書き出しました（3Dデータと性能表を付けられませんでした）": "Design exported as JSON only (3D data and performance figures could not be added)",
   "作例の設計ファイルを読み込めません": "The bundled design file cannot be read",
@@ -11232,6 +11235,7 @@ Object.assign(root.KS_EN.messages,{
  "閉じると変更が反映されます。取消で元に戻します。":"Close to keep changes. Cancel to restore the previous state.",
  "編集を取り消しました":"Edits cancelled",
  "編集画面を閉じるか、取消してから保存してください":"Close the editor or cancel your changes before saving",
+ "編集画面を閉じるか、取消してから書き出してください":"Close the editor or cancel your changes before exporting",
  "編集画面を閉じてから公試に出てください。":"Close the editor before starting a trial flight."
 });
 Object.assign(root.KS_EN.messages,{

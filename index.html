@@ -391,7 +391,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-width: 0; }
 body.title-open .app { visibility: hidden; }
 /* With a design ready, the title sits over the live 3D view of it. */
 body.title-open.title-ship .app { visibility: visible; }
-body.title-open.title-ship .topbar, body.title-open.title-ship .mode-switch, body.title-open.title-ship .dock, body.title-open.title-ship .spec, body.title-open.title-ship .hudbar, body.title-open.title-ship .hudbottom, body.title-open.title-ship .viewport-guide, body.title-open.title-ship .render-tools, body.title-open.title-ship #engineStatus, body.title-open.title-ship #inspect, body.title-open.title-ship #renderStatus { display: none !important; }
+body.title-open.title-ship .topbar, body.title-open.title-ship .mode-switch, body.title-open.title-ship .dock, body.title-open.title-ship .spec, body.title-open.title-ship .hudbar, body.title-open.title-ship .hudbottom, body.title-open.title-ship .viewport-guide, body.title-open.title-ship .render-tools, body.title-open.title-ship .busy, body.title-open.title-ship #engineStatus, body.title-open.title-ship #inspect, body.title-open.title-ship #renderStatus { display: none !important; }
 body.title-open.title-ship .viewport { position: fixed; inset: 0; z-index: 0; }
 body.title-open.title-ship .title { background: linear-gradient(90deg, var(--title-sky-b) 0, var(--title-veil) 34%, transparent 62%); }
 body.title-open.title-ship .title-sky, body.title-open.title-ship .title-hull { display: none; }
@@ -478,6 +478,7 @@ body.title-open.title-ship .title-sky, body.title-open.title-ship .title-hull { 
 .busy { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: var(--busy-veil); }
 .busy.background { inset: auto 12px 72px auto; pointer-events: none; background: transparent; }
 .busy-card { display: flex; align-items: center; gap: 12px; padding: 14px 18px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px; font-size: 13px; }
+.busy-card .btn { pointer-events: auto; }
 .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--accent); animation: ks-spin .8s linear infinite; }
 @keyframes ks-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .title-steps li[data-state="run"]::before, .engine-status::before, .spinner { animation: none; } }
@@ -1552,7 +1553,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
     <div class="voy-sheet" id="voySheet" hidden></div>
     <div class="voy-busy" id="voyBusy" hidden><div class="busy-card" role="status" aria-live="polite"><i class="spinner" aria-hidden="true"></i><span>準備中…</span></div></div>
   </section>
-  <div class="busy" id="busy" hidden><div class="busy-card" role="status" aria-live="polite"><i class="spinner" aria-hidden="true"></i><span id="busyText">設計を展開中…</span></div></div>
+  <div class="busy" id="busy" hidden><div class="busy-card" role="status" aria-live="polite"><i class="spinner" aria-hidden="true"></i><span id="busyText">設計を展開中…</span><button type="button" class="btn sm" id="busyButton" hidden></button></div></div>
   <div class="ls" id="loadScreen" hidden role="status" aria-live="polite">
     <div class="ls-glow" aria-hidden="true"></div>
     <header class="ls-head"><span class="ls-kicker">KUAT DRIVE YARDS · FLEET OPERATIONS</span><b class="ls-title" id="lsTitle">出撃準備</b></header>

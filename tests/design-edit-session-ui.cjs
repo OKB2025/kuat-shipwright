@@ -111,10 +111,26 @@ test('draft, export, pagehide and hot snapshots exclude every unapplied edit', a
   r('events.get("pagehide")()');
   assert.equal(r('JSON.parse(drafts.get("yard.draft3")).name'), 'Session source');
   assert.equal(r('hotSnapshot().design.parts.length'), 2);
+  // 2026-12-23 #198: the export refuses a dirty session, as the explicit save does. It wrote the design without the open edit (expected here until then) and said "exported".
   await r('exportDesign()');
-  assert.equal(r('JSON.parse($("#ioText").value).name'), 'Session source');
-  assert.equal(r('JSON.parse($("#ioText").value).parts.length'), 2);
+  assert.equal(r('$("#ioText").value'), '');
+  assert.equal(r('notices.at(-1)'), '編集画面を閉じるか、取消してから書き出してください');
   assert.equal(r('ship.name'), 'Unapplied');
+});
+
+test('export defers a dirty session and writes the applied or the restored design afterward', async () => {
+  for (const [close, name, count] of [['designUIEditApply()', 'Unapplied', 1], ['designUIEditCancel()', 'Session source', 2]]) {
+    const {run:r} = setup();
+    r("designUIEditBegin();mutate('rename',()=>ship.name='Unapplied');mutate('delete',()=>ship.parts.splice(0,1));");
+    await r('exportDesign()');
+    assert.equal(r('$("#ioText").value'), '', close);
+    r(close); await r('exportDesign()');
+    assert.equal(r('JSON.parse($("#ioText").value).name'), name, close);
+    assert.equal(r('JSON.parse($("#ioText").value).parts.length'), count, close);
+  }
+  const {run:r} = setup();
+  r('designUIEditBegin()'); await r('exportDesign()');
+  assert.equal(r('JSON.parse($("#ioText").value).name'), 'Session source', 'an open window without changes does not stop it');
 });
 
 test('explicit save defers a dirty session and writes the applied authoring state afterward', async () => {

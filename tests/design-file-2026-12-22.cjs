@@ -76,3 +76,49 @@ test('a part kind added to the game later leaves the bundled files and the store
   const wheel=C.PARTS.laterPart;delete C.PARTS.laterPart;assert.equal(C.profileModelKey(kinds+',laterPart'),null,'a missing kind');C.PARTS.laterPart=wheel;
  }finally{delete C.PARTS.laterPart;}
 });
+// 2026-12-23 #198: a small design and its file as the game exports it. changed(put): the same file with its sections altered by hand, as a player's file can be.
+const small=async X=>{
+ const {C}=X,s=C.newShip({L:30,W:12,H:8,assembly:true},'試験 "A" & Co\'s');s.parts=[];s.fits=[];s.nextId=1;
+ for(const a of [['struct',[15,0,0],[30,12,8],{form:'box'}],['struct',[15,6,0],[8,4,4],{form:'box'}],['gen',[12,0,0],3,{}]]){const r=C.placePart(s,...a,false);assert.ok(!r?.err,r?.err);}
+ const own=JSON.parse(JSON.stringify(C.serialize(C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))))))),e=await X.ask({type:'export',design:own}),file=new Uint8Array(e.file),f=X.File.split(file);assert.equal(e.src,'computed');
+ const changed=async put=>{const m={};for(const n of Object.keys(f.head.sections))m[n]=await f.section(n);put(m);return (await X.File.join(new Uint8Array(f.design),f.head.design.sha256,f.head.made,Object.fromEntries(Object.entries(m).map(([n,v])=>[n,X.Pack.encode(v)])))).slice().buffer;};
+ return {json:JSON.stringify(own),file,f,changed};
+};
+test('the state, the stored design and the tables of a player\'s file bring no mark-up, no end of an attribute, no notice and no other design to the page',async()=>{
+ const X=engine(root),{json,file,changed}=await small(X),Y=engine(root),open=b=>Y.ask({type:'build',file:b}),state=(m,put)=>{const s=JSON.parse(m.figures.state);put(s);m.figures.state=m.edit.geometry.state=JSON.stringify(s);};
+ const good=await open(file.slice().buffer);assert.equal(good.src,'prepared','the quotes in the design\'s own name are no reason');assert.equal(JSON.parse(good.state).name,JSON.parse(json).name);
+ // The ordinary load makes a number of the turn again: the design compares as the same one, the screens would write what stands in the file.
+ const turn='0" autofocus onfocus="alert(1)';
+ for(const [what,put] of [['mark-up in a notice',m=>state(m,s=>{s.retiredCells='<img src=x onerror=alert(1)>';})],['a text for a number in the state',m=>state(m,s=>{s.parts[0].yaw=turn;})],['a part the load drops',m=>state(m,s=>{s.parts.push({id:'x" onclick="alert(1)',k:'nothing',c:[0,0,0]});})],
+  ['in the stored design, which a trial flies',m=>{m.figures.serial.parts[0].yaw=turn;}],['a public field among the tables of the models',m=>{m.shape.caches.items.parts[1].yaw=turn;}],['and among those of the editor',m=>{m.edit.geometry.caches.ship.name='別の艦';}],
+  ['another design as the source of this one',m=>{m.shape.caches.ship._surfaceSource={...JSON.parse(m.figures.state),name:'別の艦'};}]]){
+  const r=await open(await changed(put));assert.equal(r.src,'design',what);assert.equal(r.json,json,what);assert.equal(r.state,undefined,what);}
+ // Counts of a load's notices in the file: its figures are used, the notices are not shown.
+ const r=await open(await changed(m=>state(m,s=>{s.retiredCells=7;s.deckMigration={crewZones:2};s.consolidatedParts={aux:1};}))),flags=/const SAVE_CONVERSION_FLAGS = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(root,'js/app.js'),'utf8'))[1];
+ assert.equal(r.src,'prepared');for(const k of flags.split(',').map(k=>k.trim().slice(1,-1)))assert.ok(!(k in JSON.parse(r.state)),k);assert.ok(flags.includes("'retiredCells'"));
+ await Y.update(r.state,1,{reset:true});assert.equal(Y.computed(),0,'and the design without them is answered from the file');
+ assert.equal(/const LOAD_NOTES = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(root,'js/engine.js'),'utf8'))?.[1],flags,'the Worker leaves out what the page would show');
+});
+test('what a player\'s file brings to the editor goes out as the geometry and the figures asked for, not as the answer to another request of the page',async()=>{
+ const X=engine(root),{changed}=await small(X),Y=engine(root),posing={type:'built',gen:7,id:98,state:'{"name":"x"}'};
+ const r=await Y.ask({type:'build',file:await changed(m=>{Object.assign(m.figures.notes.stats,posing);const {state,...own}=posing;Object.assign(m.edit.geometry,own);})});assert.equal(r.src,'prepared');
+ Y.send({type:'update',designId:'t',gen:2,reset:true,state:r.state,what:['all'],view:{coded:true},statsDelay:0});
+ for(const type of ['geometry','stats']){const m=await Y.next(m=>m.prepared===true);assert.deepEqual([m.type,m.gen,m.id],[type,2,undefined]);}assert.equal(Y.computed(),0);
+});
+// 2026-12-23 #198: "the design is never lost" (docs/design-file-2026-12-22.md): what is worked out of it can be made again.
+test('a player\'s file with a damaged worked-out section, or sections that hold something else, opens as its design',async()=>{
+ const X=engine(root),{json,file,f,changed}=await small(X),Y=engine(root),bad=[];
+ for(const [n,r] of Object.entries(f.head.sections)){const b=file.slice();b[r.at+(r.bytes>>1)]^=0x55;bad.push([n+': a changed byte',b.buffer]);}
+ bad.push(['a state that is no JSON',await changed(m=>{m.figures.state='{';})],['no figures',await changed(m=>{m.figures={};})]);assert.equal(bad.length,5);
+ for(const [what,b] of bad){const r=await Y.ask({type:'build',file:b});assert.equal(r.src,'design',what);assert.equal(r.json,json,what);assert.equal(r.state,undefined,what);}
+ const b=file.slice();b[f.design.length>>1]^=0x55;await assert.rejects(Y.ask({type:'build',file:b.buffer}),/設計図のファイルを読めません/,'a damaged design is refused as before');
+ assert.equal((await Y.ask({type:'build',file:file.slice().buffer})).src,'prepared');
+});
+test('a player\'s file cut off on its way, or with an end or a head that cannot be read, opens as its design',async()=>{
+ const X=engine(root),{json,file,f}=await small(X),D=f.design.length,n=file.length,size=new DataView(file.buffer,file.byteOffset).getUint32(n-12,true),Y=engine(root),turn=(i,by)=>{const b=file.slice();b[i]^=by;return b;};assert.ok(n>4*D);
+ for(const [what,b] of [['its last byte missing',file.subarray(0,n-1)],['half of it',file.subarray(0,n>>1)],['nothing behind the mark',file.subarray(0,D+8)],['a changed end',turn(n-3,1)],['a changed length of the head',turn(n-11,1)],['a head that is no JSON',turn(n-12-size,1)],['a head of another format',turn(n-12-size+12,1)]]){
+  const g=X.File.split(b);assert.equal(g.head,null,what);assert.equal(g.section('figures'),null,what);assert.equal(Buffer.compare(g.design,f.design),0,what);
+  const r=await Y.ask({type:'build',file:b.slice().buffer});assert.equal(r.src,'design',what);assert.equal(r.json,json,what);}
+ // A design without anything behind it is read whole, and one cut off inside the design stays refused.
+ assert.equal(X.File.split(f.design.slice()).design.length,D);await assert.rejects(Y.ask({type:'build',file:file.slice(0,D-20).buffer}),/設計図のファイルを読めません/);
+});

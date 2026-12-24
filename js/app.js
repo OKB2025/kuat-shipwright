@@ -2492,9 +2492,17 @@ function liveHidden() {
   for (const k in out) out[k].sort((a, b) => a[0] - b[0]);
   return out;
 }
-let busyT = 0;
-function showBusyOverlay(text, background = false) { const el = $('#busy'); if (!el || titleVisible()) return; el.classList.toggle('background', background); $('#busyText').textContent = text || '設計を展開中…'; clearTimeout(busyT); busyT = setTimeout(() => { el.hidden = false; }, 120); }
-function hideBusyOverlay() { clearTimeout(busyT); const el = $('#busy'); if (el) el.hidden = true; }
+let busyT = 0, busyNote = null;
+function showBusyOverlay(text, background = false, leave = null) { const el = $('#busy'), b = $('#busyButton'); if (!el || !leave && titleVisible()) return; el.classList.toggle('background', background); $('#busyText').textContent = text || '設計を展開中…'; if (b) { b.hidden = !leave; b.textContent = leave?.label || ''; b.onclick = leave?.run || null; } clearTimeout(busyT); busyT = setTimeout(() => { el.hidden = false; }, 120); }
+function hideBusyOverlay() { if (busyNote) { busyNote(); return; } clearTimeout(busyT); const el = $('#busy'); if (el) el.hidden = true; }
+// 2026-12-23 #198 a wait the player can leave: the card stays as long as `work` runs, also after another wait took its place and ended. Resolves to work's answer, or to null when its button is pressed.
+function busyUntil(work, text, label) {
+  return new Promise((resolve, reject) => {
+    const note = () => showBusyOverlay(text, true, {label, run: () => end(resolve, null)});
+    const end = (f, v) => { if (busyNote === note) { busyNote = null; if (!$('#busyButton')?.hidden) hideBusyOverlay();/* hidden: the card shows another wait */ } f(v); };
+    busyNote = note; note(); work.then(v => end(resolve, v), e => end(reject, e));
+  });
+}
 // ---------- loading screen (v17) ----------
 // Every change of scene — a flight, a battle, the 3D view of a fleet battle —
 // loads behind a full-screen camera roll: moments captured from the player's
@@ -2704,17 +2712,18 @@ function setShip(s, opts) {
   if(fleet.mode!=='design')fleetSetMode('design');
   if(st.plateFace&&typeof plateFaceShow==='function')plateFaceShow(null);/* a picked face belongs to the design it was picked on */
   if(ship && !(opts&&opts.keepHistory)){undoStack.push(snap());if(undoStack.length>60)undoStack.shift();redoStack.length=0;}
+  // 2026-12-23 #198 the notices below print numbers only: toast() writes its text as mark-up.
   if (s.consolidatedParts) { const c = s.consolidatedParts; delete s.consolidatedParts; setTimeout(() => toast(consolidationNotice(c)), 500); }
-  if (s.retiredCells) { const n = s.retiredCells; delete s.retiredCells; setTimeout(() => toast(`パワーセル ${n} 区画を熱エネルギー変換装置に置き換えました（v24 から砲の蓄電は各砲塔の充電装置が担います）`), 450); }
-  if (s.retiredHabitats) { const n = s.retiredHabitats; delete s.retiredHabitats; setTimeout(() => toast(`居住設備区画 ${n} 区画を外しました（乗員は船内の空き容積に乗ります。居住設備区画は廃止されました）`), 450); }
+  if (s.retiredCells) { const n = Number(s.retiredCells); delete s.retiredCells; setTimeout(() => toast(`パワーセル ${n} 区画を熱エネルギー変換装置に置き換えました（v24 から砲の蓄電は各砲塔の充電装置が担います）`), 450); }
+  if (s.retiredHabitats) { const n = Number(s.retiredHabitats); delete s.retiredHabitats; setTimeout(() => toast(`居住設備区画 ${n} 区画を外しました（乗員は船内の空き容積に乗ります。居住設備区画は廃止されました）`), 450); }
   if (s._plannedMigrated) { delete s._plannedMigrated; setTimeout(() => toast('この設計の航空隊・地上部隊を「想定搭載」に移しました（設計の確認に使う想定で、実際に積むのは編成画面です）'), 420); }/* 2026-12-11 #112 §5 */
   if (s.deckMigration && s.deckMigration.craftParts) { const c = s.deckMigration.craftParts, n = k => Number.isFinite(c[k]) ? Math.round(c[k]) : 0; const bits = [n('zones') ? `区画割の区画 ${n('zones')} 区画` : '', n('boxes') ? `区画の箱 ${n('boxes')} 個` : '', n('fills') ? `構造物の区画の設定 ${n('fills')} 件` : '', n('stores') ? `積荷の設定 ${n('stores')} 件` : ''].filter(Boolean).join('・'); if (bits) setTimeout(() => toast(`区画の有無を選べるようになる前の設計なので、「区画化しない（全部パーツ配置）」で開きました。${bits}は区画化しない間は働きません（区画割で「甲板で区画化する」を選ぶと戻ります）`), 700); }/* 2026-12-16 #135 physics review: a saved craft's partition is kept, not silently dropped */
-  if (s.deckMigration) { const m = s.deckMigration; delete s.deckMigration; const bits = [m.crewZones ? `乗員区画 ${m.crewZones} 区画` : '', m.heatZones ? `熱変換区画 ${m.heatZones} 区画` : '', m.crewBoxes ? `乗員区画の箱 ${m.crewBoxes} 個` : '', m.heatBoxes ? `熱変換区画の箱 ${m.heatBoxes} 個` : '', m.fills ? `構造物の乗員・熱変換の設定 ${m.fills} 件` : ''].filter(Boolean).join('・'); if (bits) setTimeout(() => toast(`区画を甲板単位の管理に切り替えました。${bits}を外し、熱変換と乗員の居住区画は甲板の空きへ自動で割り当てます${C.shipZoning(s) === 'parts' ? '（この設計は「区画化しない」になりました。区画割で甲板を選べます）' : ''}`), 500); }/* 2026-12-16 #135 */
-  if (s.retiredCraftRows) { const n = s.retiredCraftRows; delete s.retiredCraftRows; setTimeout(() => toast(`想定搭載から廃止した組み込みの機種（戦闘機・爆撃機）の行 ${n} 行を外しました。同封の機体か自分の設計を読み込んでください`), 440); }/* 2026-12-20 #163 C */
-  if (s.retiredZoneBoxes) { const n = s.retiredZoneBoxes; delete s.retiredZoneBoxes; setTimeout(() => toast(`空き区画（箱）${n} 個を外しました（廃止：区画割の空き区画と同じで、働きがないため）`), 400); }
-  if (s.retiredRooms) { const n = s.retiredRooms; delete s.retiredRooms; setTimeout(() => toast(`居住区・兵員室 ${n} 区画を外しました（v19 から乗員と兵員は船内の空き容積に乗ります）`), 400); }
-  if (s.troopBays) { const n = s.troopBays; delete s.troopBays; setTimeout(() => toast(`兵員室 ${n} 区画を「兵員を乗せる」運用甲板に変えました（兵員室は運用甲板に統合されました。兵員は船体内の容積 1.2 m³ に 1 名で、船体の外にはみ出していた分は数えません。フラップドアのハッチがある甲板から降ろせます）`), 700); }
-  if (s.vehicleBays) { const n = s.vehicleBays; delete s.vehicleBays; setTimeout(() => toast(`車両格納区画 ${n} 区画を機体格納の格納区画に変えました（v20 から車両は航空機と同じ格納庫に寸法で入ります。ハッチか、ハッチにつながる格納区画に接するようにしてください）`), 700); }
+  if (s.deckMigration) { const m = s.deckMigration; delete s.deckMigration; const bits = [m.crewZones ? `乗員区画 ${Number(m.crewZones)} 区画` : '', m.heatZones ? `熱変換区画 ${Number(m.heatZones)} 区画` : '', m.crewBoxes ? `乗員区画の箱 ${Number(m.crewBoxes)} 個` : '', m.heatBoxes ? `熱変換区画の箱 ${Number(m.heatBoxes)} 個` : '', m.fills ? `構造物の乗員・熱変換の設定 ${Number(m.fills)} 件` : ''].filter(Boolean).join('・'); if (bits) setTimeout(() => toast(`区画を甲板単位の管理に切り替えました。${bits}を外し、熱変換と乗員の居住区画は甲板の空きへ自動で割り当てます${C.shipZoning(s) === 'parts' ? '（この設計は「区画化しない」になりました。区画割で甲板を選べます）' : ''}`), 500); }/* 2026-12-16 #135 */
+  if (s.retiredCraftRows) { const n = Number(s.retiredCraftRows); delete s.retiredCraftRows; setTimeout(() => toast(`想定搭載から廃止した組み込みの機種（戦闘機・爆撃機）の行 ${n} 行を外しました。同封の機体か自分の設計を読み込んでください`), 440); }/* 2026-12-20 #163 C */
+  if (s.retiredZoneBoxes) { const n = Number(s.retiredZoneBoxes); delete s.retiredZoneBoxes; setTimeout(() => toast(`空き区画（箱）${n} 個を外しました（廃止：区画割の空き区画と同じで、働きがないため）`), 400); }
+  if (s.retiredRooms) { const n = Number(s.retiredRooms); delete s.retiredRooms; setTimeout(() => toast(`居住区・兵員室 ${n} 区画を外しました（v19 から乗員と兵員は船内の空き容積に乗ります）`), 400); }
+  if (s.troopBays) { const n = Number(s.troopBays); delete s.troopBays; setTimeout(() => toast(`兵員室 ${n} 区画を「兵員を乗せる」運用甲板に変えました（兵員室は運用甲板に統合されました。兵員は船体内の容積 1.2 m³ に 1 名で、船体の外にはみ出していた分は数えません。フラップドアのハッチがある甲板から降ろせます）`), 700); }
+  if (s.vehicleBays) { const n = Number(s.vehicleBays); delete s.vehicleBays; setTimeout(() => toast(`車両格納区画 ${n} 区画を機体格納の格納区画に変えました（v20 から車両は航空機と同じ格納庫に寸法で入ります。ハッチか、ハッチにつながる格納区画に接するようにしてください）`), 700); }
   // Reserve identity before the first edit/save so all undo states of a new
   // design share a destination. Imported blueprints never supply this field.
   if (!s.saveId) s.saveId = newSaveId();
@@ -4459,6 +4468,7 @@ async function loadSaved(id) {
 // 2026-12-22 #183 a design file: the design's JSON followed by its figures, 3D models and interior tables (KSDesignFile in js/engine.js), the form the
 // bundled designs have. Where it cannot be made or handed over (a part still unresolved, no gzip in the browser, a viewer that takes text only) the JSON is.
 async function exportDesign() {
+  if(typeof designUIEditDirty==='function'&&designUIEditDirty()){toast('編集画面を閉じるか、取消してから書き出してください');return;}/* 2026-12-23 #198 as saveCurrent: the file would hold the design without the open edit */
   if (exportDesign.busy) return;/* the file is being worked out in the Worker */ const design = typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship), json = JSON.stringify(design);
   const base = (ship.name || 'ship').replace(/[\\/:*?"<>|]/g, '_'), fname = base + '.json', btn = $('#btnExport');
   let dl = null;
@@ -4469,12 +4479,13 @@ async function exportDesign() {
   }
   // Inside the Claude viewer a page cannot start a download itself; fall through to the copyable text.
   if(!window.claude)try{
-    let file=null;exportDesign.busy=true;if(btn)btn.disabled=true;
-    if(typeof CompressionStream!=='undefined')try{toast('3Dデータと性能表を付けて書き出しています…');file=(await YardEngineClient.request('export',{design})).file;}catch(e){console.warn('design file not made',e?.message);}
+    let file=null,left=false;exportDesign.busy=true;if(btn)btn.disabled=true;
+    // 2026-12-23 #198 the Worker refuses a design whose parts are not settled only after working all of it out: that one is written at once.
+    if(typeof CompressionStream!=='undefined'&&C.placementDraftStatus?.(ship)?.ready!==false)try{toast('3Dデータと性能表を付けて書き出しています…');const made=await busyUntil(YardEngineClient.request('export',{design}),'書き出し中…','JSON だけ書き出す');if(made)file=made.file;else left=true;}catch(e){console.warn('design file not made',e?.message);}
     finally{exportDesign.busy=false;if(btn)btn.disabled=false;}
     else{exportDesign.busy=false;if(btn)btn.disabled=false;}
     const url=URL.createObjectURL(file?new Blob([file],{type:'application/octet-stream'}):new Blob([json],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=file?base+'.kuat':fname;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
-    toast(file?'設計図を書き出しました（3Dデータと性能表つき）':'設計図を JSON だけで書き出しました（3Dデータと性能表を付けられませんでした）');return;}catch(e){}
+    toast(file?'設計図を書き出しました（3Dデータと性能表つき）':left?'設計図を JSON だけで書き出しました':'設計図を JSON だけで書き出しました（3Dデータと性能表を付けられませんでした）');return;}catch(e){}
   const ta = $('#ioText'); ta.value = json; $('#ioBox').hidden = false; ta.focus(); ta.select();
   toast('下の欄の文字列をコピーして保管してください');
 }
@@ -6272,7 +6283,7 @@ function bindTitle() {
   });
   t.addEventListener('change', e => {
     const x = e.target;
-    if ('titleFile' in x.dataset) { const f = x.files && x.files[0]; if (!f) return; openDesignFile(f).then(ok => { if (ok) hideTitle(); }); x.value = ''; }
+    if ('titleFile' in x.dataset) { const f = x.files && x.files[0]; if (!f) return; hideTitle();/* 2026-12-23 #198 as a bundled design: the wait card shows, and nothing else is started meanwhile */ openDesignFile(f).then(ok => { if (!ok) showTitle('load'); }); x.value = ''; }
     if ('titleZoning' in x.dataset) { titleState.zoning = x.value === 'parts' ? 'parts' : 'decks'; return; }
     if (['tL', 'tW', 'tH'].includes(x.dataset.sl)) renderTitle();
   });
