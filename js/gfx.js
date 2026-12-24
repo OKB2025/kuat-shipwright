@@ -1115,6 +1115,12 @@ const FS_LINE = `precision mediump float;varying vec4 vC;uniform float uA;void m
 const VS_PT = `attribute vec3 aPos;attribute vec4 aCol;attribute float aSize;uniform mat4 uVP;uniform vec3 uOff;uniform float uScale;uniform float uMin;varying vec4 vC;
 void main(){vC=aCol;vec4 p=uVP*vec4(aPos+uOff,1.0);gl_Position=p;gl_PointSize=uScale>0.0?max(uMin,aSize*uScale/max(p.w,0.001)):aSize*uMin;}`;
 const FS_PT = `precision mediump float;varying vec4 vC;void main(){float d=length(gl_PointCoord-vec2(0.5))*2.0;float a=1.0-smoothstep(0.0,1.0,d);a*=a;gl_FragColor=vec4(vC.rgb*a*vC.a,1.0);}`;
+// 2026-12-24 Bars of light (the bolts of a gun with a color of its own, and the glow on its muzzle): each a flat strip turned to the eye with round ends, even from end to end round a white-hot middle
+// (.42 of its width) and laid over what is behind it, so that a red one stays red by day. aAt: the side (±1), the end (±1 beyond it, 0 along the bar), half the width; uPx: the least half width, as a share of the distance.
+const VS_BAR = `attribute vec3 aPos;attribute vec3 aDir;attribute vec3 aAt;attribute vec4 aCol;uniform mat4 uVP;uniform vec3 uEye;uniform float uPx;varying vec2 vQ;varying vec4 vC;
+void main(){vec3 e=aPos-uEye,s=cross(aDir,e);if(dot(s,s)<1e-8*dot(e,e))s=cross(e,vec3(0.31,0.94,0.14));vQ=aAt.xy;vC=aCol;gl_Position=uVP*vec4(aPos+(normalize(s)*aAt.x+normalize(cross(e,s))*aAt.y)*max(aAt.z,length(e)*uPx),1.0);}`;
+const FS_BAR = `precision mediump float;varying vec2 vQ;varying vec4 vC;float g(float d){float a=1.0-smoothstep(0.0,1.0,d);return a*a;}
+void main(){float d=length(vQ),o=g(d),c=g(d/0.42);gl_FragColor=vec4((vC.rgb*o+mix(vC.rgb,vec3(1.0),0.72)*c)*vC.a,min(1.0,o+c)*vC.a);}`;
 // Column-major rotation about +Y matching the old yaw-only transform.
 function yawMatrix(t){const c=Math.cos(t),s=Math.sin(t);return [c,0,s,0,1,0,-s,0,c];}
 function mat3Mul(A,B){const o=new Array(9);for(let c=0;c<3;c++)for(let r=0;r<3;r++)o[c*3+r]=A[r]*B[c*3]+A[3+r]*B[c*3+1]+A[6+r]*B[c*3+2];return o;}
@@ -1582,9 +1588,9 @@ class Renderer {
   }
   dispose() {
     this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
-    const sets=[this.meshes,this.lines,this.points,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
+    const sets=[this.meshes,this.lines,this.points,this.bars,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
     for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);
-    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground])if(p?.p)gl.deleteProgram(p.p);
+    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pbar])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
     if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);if(this.sh.prog?.p)gl.deleteProgram(this.sh.prog.p);}
@@ -1660,6 +1666,22 @@ class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, p.col); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, p.size); gl.bufferData(gl.ARRAY_BUFFER, size, gl.STATIC_DRAW);
     p.count = pos.length / 3;
+  }
+  // list: [{a, b: its two ends, ra, rb: half its width there, ka, kb: its strength there (0…1), col: 0…255}]; a and b the same: a round glow.
+  setBars(name, list) {
+    const gl = this.gl, F = new Float32Array(list.length * 18 * 13), set = this.bars || (this.bars = {}), b = set[name] || (set[name] = {pos: gl.createBuffer(), count: 0}); let i = 0;
+    for (const q of list) {
+      const d = C.sub(q.a, q.b), l = C.len(d), u = l > 1e-6 ? C.mul(d, 1 / l) : [0, 1, 0], c = q.col, at = [[q.b, q.rb, q.kb, -1], [q.b, q.rb, q.kb, 0], [q.a, q.ra, q.ka, 0], [q.a, q.ra, q.ka, 1]];
+      for (let k = 0; k < 3; k++) for (const [e, x] of [[k, -1], [k, 1], [k + 1, 1], [k, -1], [k + 1, 1], [k + 1, -1]]) { const [p, w, s, y] = at[e]; F.set([p[0], p[1], p[2], u[0], u[1], u[2], x, y, w, c[0] / 255, c[1] / 255, c[2] / 255, s], i); i += 13; }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, b.pos); gl.bufferData(gl.ARRAY_BUFFER, F, gl.DYNAMIC_DRAW); b.count = i / 13;
+  }
+  drawBars(name, m) {
+    const b = this.bars?.[name]; if (!b?.count) return;
+    const gl = this.gl, p = this.pbar || (this.pbar = compile(gl, VS_BAR, FS_BAR)), at = [['aPos', 3, 0], ['aDir', 3, 12], ['aAt', 3, 24], ['aCol', 4, 36]];
+    gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uEye, this.eye()); gl.uniform1f(p.u.uPx, 2.5 * Math.tan(this.cam.fov / 2) / this.canvas.height * (this._capturePointDpr ?? Math.min(2, window.devicePixelRatio || 1)));
+    gl.bindBuffer(gl.ARRAY_BUFFER, b.pos); for (const [k, n, o] of at) { gl.enableVertexAttribArray(p.a[k]); gl.vertexAttribPointer(p.a[k], n, gl.FLOAT, false, 52, o); }
+    gl.drawArrays(gl.TRIANGLES, 0, b.count); for (const [k] of at) gl.disableVertexAttribArray(p.a[k]);
   }
   // v18 The design screen shows the drives lit at cruise in the design's engine
   // colour, each with a short plume aft (-x), so the colour reads at a glance.
@@ -4275,7 +4297,7 @@ Renderer.prototype.drawFleet=function(m,opt){
  if(specks.length){const sp=[],sc=[],ss=[],far=speckFar;for(let i=0;i<specks.length;i+=5){const pos=specks[i],L=specks[i+1],px=specks[i+2],dist=specks[i+3],wreck=specks[i+4],k=dist>far?far/dist:1;
    sp.push(eye[0]+(pos[0]-eye[0])*k,eye[1]+(pos[1]-eye[1])*k,eye[2]+(pos[2]-eye[2])*k);const fade=Math.max(L>=FLEET_SPECK.alwaysL?FLEET_SPECK.floorAlpha:0,Math.min(1,.35+.65*Math.max(0,Math.min(px,2.2)-FLEET_SPECK.minPx)/(2.2-FLEET_SPECK.minPx))),c=wreck?FLEET_SPECK.wreck:FLEET_SPECK.color;sc.push(c[0],c[1],c[2],Math.round(255*fade*(wreck?.6:1)));ss.push(Math.min(L*k,FLEET_SPECK.maxPx*k*dist/focal)/* a speck stays a speck: never larger than maxPx on screen */);}
   this.setPoints('fleetSpeck',new Float32Array(sp),new Uint8Array(sc),new Float32Array(ss));gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);this.drawPoints('fleetSpeck',m,[0,0,0],1,FLEET_SPECK.px,false);}
- this.setPoints('fleetGlow',new Float32Array(gp),new Uint8Array(gc),new Float32Array(gs));gl.blendFunc(gl.ONE,gl.ONE);this.drawPoints('fleetGlow',m,[0,0,0],1,2,false);if(opt.planet||opt.hyper||opt.sky){if(!opt.hyper&&!opt.noDust)this.drawPoints('trialDust',m,[0,0,0],1,1,false);if(opt.ground){/* 2026-12-24 the dust a foot raises: a haze that brightens but does not glow */gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);this.drawPoints('trialPuff',m,[0,0,0],1,1,false);}gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);this.drawLines('trialBeams',m,1);if(this.points?.trialShade?.count){/* 2026-12-24 bolts with a color of their own: the light behind them is taken away before theirs is added */gl.blendFunc(gl.ZERO,gl.ONE_MINUS_SRC_COLOR);this.drawPoints('trialShade',m,[0,0,0],1,1.5,false);gl.blendFunc(gl.ONE,gl.ONE);this.drawPoints('trialSolid',m,[0,0,0],1,1.5,false);}gl.blendFunc(gl.ONE,gl.ONE);this.drawPoints('trialFx',m,[0,0,0],1,2,false);this.drawPoints('trialBolts',m,[0,0,0],1,2,false);if(!opt.hyper)this.drawPoints('trialCraft',m,[0,0,0],1,2,false);}
+ this.setPoints('fleetGlow',new Float32Array(gp),new Uint8Array(gc),new Float32Array(gs));gl.blendFunc(gl.ONE,gl.ONE);this.drawPoints('fleetGlow',m,[0,0,0],1,2,false);if(opt.planet||opt.hyper||opt.sky){if(!opt.hyper&&!opt.noDust)this.drawPoints('trialDust',m,[0,0,0],1,1,false);if(opt.ground){/* 2026-12-24 the dust a foot raises: a haze that brightens but does not glow */gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);this.drawPoints('trialPuff',m,[0,0,0],1,1,false);}gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);this.drawLines('trialBeams',m,1);if(this.bars?.trialBars?.count){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);this.drawBars('trialBars',m);}/* 2026-12-24 bolts with a color of their own */gl.blendFunc(gl.ONE,gl.ONE);this.drawPoints('trialFx',m,[0,0,0],1,2,false);this.drawPoints('trialBolts',m,[0,0,0],1,2,false);if(!opt.hyper)this.drawPoints('trialCraft',m,[0,0,0],1,2,false);}
  gl.depthMask(true);
 };
 
@@ -4342,6 +4364,7 @@ class CompatRenderer {
  upload(name,g){this.meshes[name]={geo:g,count:g.previewActiveIndices===0?0:g.ni};}
  setLines(name,data){this.lines[name]=data;}
  setPoints(name,pos,col,size){this.points[name]={pos,col,size};}
+ setBars(){}
  setGlow(list,rgb){const c=rgb||[110,185,255],pos=[],col=[],size=[];for(let i=0;i<list.length;i+=4){pos.push(...list.slice(i,i+3));col.push(c[0],c[1],c[2],150);size.push(list[i+3]);}this.setPoints('glow',pos,col,size);}
  captureSize(scale=2){return captureDimensions(this.canvas.clientWidth,this.canvas.clientHeight,scale,typeof window!=='undefined'?window.devicePixelRatio:1,{maxPixels:4000000});}
  capture(scale=2){return rendererCapture(this,scale);}

@@ -8891,7 +8891,7 @@ const trialWalkText=v=>`${(Math.abs(v)*3.6).toFixed(1)} km/h`;
 function trialStillText(){const why=S?.walk?.why;return why&&why!=='joints'?C.WALK_WHY[why]+' 停止したまま試験します':'車輪での走行はまだ計算しないため、停止したまま試験します';}
 const TRIAL_MOUNT_TOL=1;/* ° off its line at which a gun on a mount may fire */
 function trialRigReset(){
- trial.rig=trial.walk=null;for(const t of trial.turrets||[])delete t.shotAt;if(trial.weapon&&trial.weapon!=='all'&&!trialWeaponSets().some(s=>s.key===trial.weapon))trial.weapon=null;
+ trial.rig=trial.walk=null;for(const t of trial.turrets||[])delete t.shotAt;trialWeaponSwitchBack();if(trial.weapon&&trial.weapon!=='all'&&!trialWeaponSets().some(s=>s.key===trial.weapon&&(!s.gun||trialGunOrdered(s.items[0]))))trial.weapon=null;
  const rig=trial.asset?.geometry?.rig,M=C.Motion;if(!rig?.links?.length)return;const state=[];trial.rig={rig,state,T:M.place(rig,[],state),at:null};
  const w=trial.ground&&!trialDriven()?M.walker(rig):null;if(w){const F=[...trial.R];trial.walk={w,F,G:tv.scale(tv.norm(tv.sub(trial.P,trialApply(F,tv.sub(trial.asset.geometry.center,w.c)))),trialSys().planet.radius)};trialWalkPose();}
  trialPoseLinkMounts();
@@ -8963,9 +8963,12 @@ function trialWeaponNote(s){
  return `${n.length} 門${shot?` · ${t.ion?`イオン ${shot}`:shot}`:''} · ${every>1.001?`${num(every,1)} 秒ごとに 1 発`:`毎秒 ${(1/every).toFixed(1)} 発`} · ${state}`;
 }
 function trialWeaponPick(key){
- const s=trialWeaponSets().find(s=>s.key===key);trial.weapon=key==='all'||s?key:null;trialPilotFiringOrder();const t=s?.gun&&s.items[0];if(t&&!trialGunOrdered(t))trialToggleGunSwitch(t.manualFire?'heavy':t.ionOnly?'ion':'laser');/* a weapon that is chosen is switched on */
+ const s=trialWeaponSets().find(s=>s.key===key);trial.weapon=key==='all'||s?key:null;trialPilotFiringOrder();const t=s?.gun&&s.items[0],kind=t?t.manualFire?'heavy':t.ionOnly?'ion':'laser':null;
+ trialWeaponSwitchBack(kind);if(t&&!trialGunOrdered(t)){trialToggleGunSwitch(kind);trial.weaponSwitch={kind,unit:trialSystemsUnit()};}/* a weapon that is chosen is switched on */
  toast(`武装：${esc(trialWeaponChoices().find(([k])=>k===trial.weapon)?.[1]||'')}`);trialWeaponHud();
 }
+// What the last choice switched on is off again once another weapon is chosen or another ship is taken over; a switch pressed by hand stays as it was set.
+function trialWeaponSwitchBack(keep){const w=trial.weaponSwitch,u=w?.unit;if(!w||w.kind===keep)return;trial.weaponSwitch=null;if(!u||u.order?.[w.kind]==='off')return;if(u===trialSystemsUnit())trialToggleGunSwitch(w.kind);else u.order={...u.order,[w.kind]:'off'};}
 function trialWeaponNext(step=1){const c=trialWeaponChoices();if(c.length<2){toast('選べる武装は 1 種類です');return;}trialWeaponPick(c[(c.findIndex(([k])=>k===trial.weapon)+step+c.length)%c.length][0]);}
 const trialWeaponMany=()=>trialWeaponSets().length>1;
 function trialWeaponListHTML(){return `<p class="th-whead">射撃ボタンで撃つ武装</p>${trialWeaponChoices().map(([k,name],i)=>`<button type="button" class="th-btn th-wrow" data-trial-cmd="weapon:${i}" aria-pressed="${k===trial.weapon}"><b>${esc(name)}${i<10?` <kbd>${i}</kbd>`:''}</b><small data-weapon-row="${i}"></small></button>`).join('')}`;}
@@ -9090,7 +9093,7 @@ async function trialStart(opts={}){
  requestAnimationFrame(()=>{requestDraw();});loadHideSoon();
 }
 function trialStop(){
- if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;trial.rig=trial.walk=trial.weapon=trial.weaponSets=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};
+ if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};
  document.body.classList.remove('trial-on');const hud=$('#trialHud');hud.hidden=true;hud.innerHTML='';hud.classList.remove('spectate');if(view)view.renderScale=1;
  if(view){if(trial.designCamera){view.cam=trial.designCamera.cam;view.off=trial.designCamera.off;}delete view.cam.frame;delete view.cam.far;delete view.cam.near;}
  trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
@@ -9590,7 +9593,7 @@ function trialRenderSets(){
  const b=trial.vbolts?.length||trial.cbolts?.length?[...trial.bolts,...(trial.vbolts||[]).filter(x=>!(x.delay>0)),...(trial.cbolts||[])]:trial.bolts,P=trial.P,K=7,bs=b.filter(q=>!q.solid),pos=new Float32Array(bs.length*K*3),col=new Uint8Array(bs.length*K*4),size=new Float32Array(bs.length*K);
  bs.forEach((q,i)=>{const d=tv.norm(q.vel);for(let k=0;k<K;k++){const j=i*K+k,s=k/(K-1),p=tv.add(tv.sub(q.pos,P),d,-q.len*s);pos.set(p,j*3);col.set([q.col[0],q.col[1],q.col[2],Math.round(235*(1-s*.7))],j*4);size[j]=q.size*(1-s*.55);}});
  view.setPoints('trialBolts',pos,col,size);
- const solid=b.filter(q=>q.solid),glow=trial.fx.filter(e=>e.solid);if(solid.length||glow.length||trial.solidOn)trialSolidPoints(solid,glow);
+ const solid=b.filter(q=>q.solid),glow=trial.fx.filter(e=>e.solid);if(solid.length||glow.length||trial.solidOn)trialSolidBars(solid,glow);
  const now=performance.now()/1000,swDt=trial.swAt?Math.min(.1,now-trial.swAt):0;trial.swAt=now;
  const fires=[...(trial.battle?spaceFires(now):[]),...swFxPoints(trial.paused?0:swDt),...trialSwArcPoints(),...(trial.cord?.length?craftOrdPoints(P):[])],f=trial.ground||glow.length?trial.fx.filter(e=>!e.puff&&!e.solid):trial.fx,ms0=trial.battle?[...trial.missiles,...spaceMissileView()]:trial.missiles,nf=f.length+ms0.length*2+fires.length,fp=new Float32Array(nf*3),fc=new Uint8Array(nf*4),fs=new Float32Array(nf);
  fires.forEach((q,j)=>{const i=f.length+ms0.length*2+j;fp.set(q[0],i*3);fc.set(q[1],i*4);fs[i]=q[2];});
@@ -9604,17 +9607,13 @@ function trialRenderSets(){
  sndFlyby(all,P);crafts.forEach((q,i)=>{const h=q.h||tv.norm(q.vel),m=q.kind==='missile',body=tv.sub(q.pos,P);cp.set(body,i*6);cp.set(tv.add(body,h,m?-9:-7),i*6+3);const io=m&&q.ion,fl=io?.7+Math.random()*.6:1;cc.set(m?io?[225,240,255,255]:[255,225,190,255]:q.team===0?[205,230,255,255]:[225,228,232,255],i*8);cc.set(m?io?[110,170,255,235]:[255,120,60,230]:q.glow||[255,110,80,230],i*8+4);cs[i*2]=m?6*fl:q.size||10;cs[i*2+1]=m?11*fl:(q.size||10)*.8;});
  view.setPoints('trialCraft',cp,cc,cs);
 }
-// 2026-12-24 Bolts and muzzle glows with a color of their own, each an unbroken bar of light round a white-hot middle: a row of round glows so close that their sum is even from end to end
-// (.7429 = the glow of the point shader summed over a line of them, per spacing of one radius). 'trialShade' first takes the light behind them away, or a red bolt by day would come out pink.
-const SOLID_BOLT=Object.freeze({step:.12,px:.0015,sum:.7429,core:.42,white:.72,most:700,all:9000});
-function trialSolidPoints(solid,glow){
- const K=SOLID_BOLT,P=trial.P,eye=view.eye(),pos=[],col=[],shade=[],size=[],cap=Math.max(7,Math.min(K.most,Math.floor(K.all/Math.max(1,solid.length))));trial.solidOn=solid.length+glow.length>0;
- const put=(x,y,z,c,a,r,f,g)=>{pos.push(x,y,z,x,y,z);col.push(c[0],c[1],c[2],a*f,c[0]+(255-c[0])*K.white,c[1]+(255-c[1])*K.white,c[2]+(255-c[2])*K.white,a*g);const h=Math.min(255,a*Math.min(1,f*2.2));shade.push(h,h,h,h?255:0,0,0,0,0);size.push(r,r*K.core);};
- // A heavy bolt covers all it has flown since the last picture. A short one is drawn where it was one picture ago, so that the first one shows it leaving its muzzle. None begins behind its muzzle.
- for(const q of solid){const d=tv.norm(q.vel),gone=Math.max(.5,q.age*q.spd),one=q.spd*(trial.frameS||0),late=q.solid>1?0:gone-Math.max(Math.min(gone,q.len),gone-one),h=tv.add(tv.sub(q.pos,P),d,-late),tail=Math.min(q.solid>1?Math.max(q.len,one):q.len,gone-late),step=Math.max(q.size*K.step,tail/cap);
-  for(let x=0;x<=tail;){const p=tv.add(h,d,-x),s=x/tail,r=q.size*(1-s*.2),w=Math.max(step,tv.len(tv.sub(p,eye))*K.px),f=Math.min(1,w/(r*.5*K.sum));put(p[0],p[1],p[2],q.col,235*(1-s*.3),r,f,Math.min(1,f/K.core));x+=w;}}
- for(const e of glow){const p=tv.sub(e.pos,P);put(p[0],p[1],p[2],e.col,250*Math.min(1,e.life/e.max*1.4),e.size,1,.9);}
- const at=new Float32Array(pos),sz=new Float32Array(size);view.setPoints('trialShade',at,new Uint8Array(shade),sz);view.setPoints('trialSolid',at,new Uint8Array(col),sz);
+// 2026-12-24 Bolts and muzzle glows with a color of their own are bars of light (gfx setBars). A heavy bolt covers all it has flown since the last picture. A short one is drawn where it was one picture
+// ago, so that the first one shows it leaving its muzzle. None begins behind its muzzle.
+function trialSolidBars(solid,glow){
+ const P=trial.P,eye=view.eye(),bars=[];trial.solidOn=solid.length+glow.length>0;
+ for(const q of solid){const d=tv.norm(q.vel),gone=Math.max(.5,q.age*q.spd),one=q.spd*(trial.frameS||0),late=q.solid>1?0:gone-Math.max(Math.min(gone,q.len),gone-one),a=tv.add(tv.sub(q.pos,P),d,-late),tail=Math.min(q.solid>1?Math.max(q.len,one):q.len,gone-late);bars.push({a,b:tv.add(a,d,-tail),ra:q.size*.5,rb:q.size*.4,ka:1,kb:.7,col:q.col});}
+ for(const e of glow){const c=tv.sub(e.pos,P),E=tv.sub(c,eye),p=tv.add(c,E,-.2*e.size/Math.max(1,tv.len(E)))/* a little toward the eye: the edge of the barrel does not cut into it */,k=Math.min(1,e.life/e.max*1.4);bars.push({a:p,b:p,ra:e.size*.5,rb:e.size*.5,ka:k,kb:k,col:e.col});}
+ view.setBars?.('trialBars',bars);
 }
 // The turret status runs along the bottom edge between the throttle pad and the
 // fire buttons. When it is too long for that band it switches to short labels,
@@ -10089,7 +10088,7 @@ function trialCommand(cmd){
  if(!trial.on)return;if(trial.cine)spaceCineEnd();
  if(trial.ground&&(cmd==='map'||cmd==='start'||cmd.startsWith('jump:')||/^(spawn|wing)/.test(cmd))){toast('地上の公試では使いません');return;}/* #181 */
  if(trial.still&&/^(tele|idle|rudder|level$|center$|neutral$)/.test(cmd))return;
- if(cmd==='weapons'){trialWeaponList();return;}if(cmd==='wnext'){trialWeaponNext();return;}if(cmd.startsWith('weapon:')){const c=trialWeaponChoices()[+cmd.slice(7)];if(c)trialWeaponPick(c[0]);return;}/* 2026-12-24 */
+ if(cmd==='weapons'){trialWeaponList();return;}if(cmd==='wnext'){trialWeaponNext();return;}if(cmd.startsWith('weapon:')){const c=trialWeaponChoices()[+cmd.slice(7)];if(c)trialWeaponPick(c[0]);return;}if(/^(heavy|ion|laser)-toggle$/.test(cmd))trial.weaponSwitch=null;/* 2026-12-24 */
  if(trial.walk&&(cmd==='level'||cmd==='neutral')){trial.rudder=0;return;}
  if(cmd==='tele+')trialSetThrottle(trialThrottleCommand()+.01);else if(cmd==='tele-')trialSetThrottle(trialThrottleCommand()-.01);
  else if(cmd==='idle')trialSetThrottle(0);
@@ -16501,7 +16500,7 @@ function trialTrackBolt(t,dir){if(!t.pilot||!(t.trackDeg>0)||!trial.lead)return 
 function trialPilotFiringOrder(){const guns=(trial.turrets||[]).filter(t=>t.pilot),pool=t=>typeof trialGunPulled!=='function'||trialGunPulled(t,true,false)?0:trialGunPulled(t,false,true)?1:2/* 2026-12-24 what one trigger fires takes turns; guns set to fire together take none */;for(const n of [0,1,2])gunFiringSequence(guns.filter(t=>pool(t)===n&&!t.fire?.together),t=>t.pivot||t.o||[0,0,0]);for(const t of guns)if(t.fire?.together){t.seq=0;t.seqN=1;t.reload=0;}else if(t.seqN>1)t.reload=t.seq*t.cycle/t.seqN;}
 // 2026-12-24 Guns set to fire together (f.fire.together) wait for the last of their set: they stay in step however one of them was held up.
 function trialFireTogether(){const by=new Map();for(const t of trial.turrets||[])if(t.pilot&&t.fire?.together&&t.firing){const k=trialGunKey(t),q=by.get(k);if(q)q.push(t);else by.set(k,[t]);}for(const g of by.values()){const r=Math.max(...g.map(t=>t.reload));for(const t of g)t.reload=r;}}
-// How the bolts of a gun with settings of its own look: its color, unbroken from end to end round a white-hot middle. The recording's heavy bolts are long and thick (trialSolidPoints), its light ones
+// How the bolts of a gun with settings of its own look: its color, unbroken from end to end round a white-hot middle. The recording's heavy bolts are long and thick (trialSolidBars), its light ones
 // short and thin.
 function pilotBoltLook(t){if(!t.pilot||!t.fire)return null;const hv=(t.tt||0)>=3e-7;return {len:hv?30:6,size:hv?1.7:.6,solid:hv?2:1,col:C.BOLT_COLORS[t.fire.color]?.rgb||(t.ion?[170,215,255]:[95,255,120])};}
 // 2026-11-25 (user「複数設置してある同じ射撃速度のレーザーは端から順に射撃していくように。つまり1秒が4門なら…間隔」): guns of one firing
