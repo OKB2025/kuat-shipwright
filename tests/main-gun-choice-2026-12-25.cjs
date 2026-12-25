@@ -96,6 +96,10 @@ test('low over a world an automatic gun passes over an enemy behind a hill or a 
   x.ridge.up=1600;fight(1.2,{look});assert.ok(!fight(3,{look}).includes(12));t.targets=[a,c];fight(4,{look});assert.equal(gun.autoFoe.id,'c');
   // What lies at the enemy itself hides nothing: the ridge 1 m before a small one (no radius of its own).
   {const q=foe('low',[2001,1300,0],{radius:0});t.targets=[q];x.ridge.up=1600;for(const g of t.turrets)g.autoFoe=null;assert.ok(fight(6,{look}).includes(12));t.targets=[a];}
+  // Many enemies, all hidden: the lines are asked in turn, so that every gun gets its answers (the first guns used to take both of each step), and the one that comes out is fired at by all that bear on it. Also after a climb out of the air in between.
+  x.ridge.up=1e5;t.targets=[];const many=Array.from({length:20},(_,i)=>foe('m'+i,[2600+i*40,1300+i*10,(i%5-2)*60]));for(const g of t.turrets)g.autoFoe=null;t.landLines=t.landQueue=null;fight(20,{look});const places=ids=>new Set(ids.map(id=>at(id).origin.map(v=>Math.round(v/200)).join())).size;
+  for(const q of many){const l=[...t.landLines.get(q).values()];assert.ok(l.length>=places(SMALL)&&l.every(h=>h.at>-Infinity&&t.t-h.at<8),q.id+': '+l.map(h=>(t.t-h.at).toFixed(1)));}
+  t.low=false;fight(.2,{look:[-1,.2,0]});t.low=true;x.ridge.up=0;fight(4,{look});assert.deepEqual(fight(6,{look}).filter(id=>SMALL.includes(id)),SMALL);
   // In space nothing of it is asked.
   t.low=false;x.ridge.asked=0;t.targets=[a];for(const g of t.turrets)g.autoFoe=null;assert.ok(fight(6,{look}).includes(12));assert.equal(x.ridge.asked,0);
  }finally{x.was=was;run('trialSurfaceHit=was;trialGroundOnLine=lineOf');t.low=false;}
