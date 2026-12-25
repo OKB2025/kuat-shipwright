@@ -9402,7 +9402,8 @@ function trialGunAuto(t){if(!trialShipGun(t)||t.pd||t.pdCapable)return false;con
 // has to be tracked as well as for any gun lock (Core GUN_LOCK.stage).
 function trialAutoFoes(lock){
  const me=trialSystemsUnit(),w=trial.battle?.rts?trial.rts?.w:null,d=new Map(),all=(trial.targets||[]).filter(t=>{if(!t.alive||t.ally||t.unit?.dead||trialUnseenFoe(t)||t!==lock&&t.unit&&C.craftUnit(t.unit))return false;const r=tv.len(tv.sub(t.pos,trial.P));d.set(t,r);return !w||!t.unit||r<=trialEyeM(me)||R.contactStage(w,me?.side,t.unit)>=C.GUN_LOCK.stage;}),live=all.filter(t=>!t.unit||C.fleetEffective(t.unit));
- return (live.length?live:all).sort((a,b)=>(b===lock)-(a===lock)||d.get(a)-d.get(b));
+ const out=live.length?live:all;if(lock?.alive&&!lock.ally&&lock.kind!=='missile'&&!trial.targets?.includes(lock)){d.set(lock,0);out.push(lock);}/* a practice drone the player has locked is among no ships */
+ return out.sort((a,b)=>(b===lock)-(a===lock)||d.get(a)-d.get(b));
 }
 const trialEyeM=me=>(me&&C.shipEyeM?.(me))??C.FIRE_CONTROL.visualM;
 // The gun lock of the guns that fire by themselves, one for each ship they are on (user 2026-11-25「主砲管制砲撃にはロックが必要」「ロックを行うと『どこからロックされてるか』が敵にバレる」, Core gunLockStep): beyond our
@@ -9773,7 +9774,7 @@ function trialIntercept(d,u,s){const a=tv.dot(u,u)-s*s,b=2*tv.dot(d,u),c=tv.dot(
 // The enemy a fixed battery stays on: the target under the reticle when there
 // is one, else the last one held while it lives, else the nearest enemy.
 function trialGunTarget(lk){
- if(lk)trial.gunTarget=trial.gunSighted=lk;const g=trial.gunTarget;if(g?.alive&&!g.ally&&!trialUnseenFoe(g)/* Q-4: a held ship the side loses its fix on is let go */){if(trial.targets.includes(g))return g;for(const list of [trial.drones,trial.foeCraft,trial.foeMissiles]){const live=list?.find(t=>t===g||g.id!=null&&t.id===g.id&&t.kind===g.kind);if(live?.alive&&!live.ally){trial.gunTarget=live;return live;}}}
+ if(lk)trial.gunTarget=trial.gunSighted=lk;const g=trial.gunTarget;if(g?.alive&&!g.ally&&!trialUnseenFoe(g)/* Q-4: a held ship the side loses its fix on is let go */){if(trial.targets.includes(g))return g;for(const list of [trial.drones,trial.foeCraft,trial.foeMissiles]){const live=list?.find(t=>t===g||g.id!=null&&t.id===g.id&&t.kind===g.kind);if(live?.alive&&!live.ally){if(trial.gunSighted===g)trial.gunSighted=live;trial.gunTarget=live;return live;}}}
  let best=null,d=Infinity;for(const t of trial.targets){if(!t.alive||t.ally||trialUnseenFoe(t))continue;const x=tv.len(tv.sub(t.pos,trial.P));if(x<d){d=x;best=t;}}
  trial.gunTarget=best;return best;
 }
@@ -9930,7 +9931,7 @@ function trialGunnery(dt){
  const a=trial.aim=trialAim();if(!a){for(const t of trial.turrets||[])t.feedWant=false;trialPowerStep(dt,0);return;}trialDronesStep(dt);const R=trial.R,center=trial.asset.geometry.center,free=!committed&&!me?.dead&&!me?.out&&!C.hyperspaceCommitted(me?.jump),first=(trial.fire||trial.fireKey||trial.fireTap>0)&&free,second=!!(trial.fire2||trial.fireKey2)&&free,wantFire=first||second,pulled=t=>typeof trialGunPulled==='function'?trialGunPulled(t,first,second):wantFire/* 2026-12-24 two triggers, and the weapon chosen for the first */;trial.fireTap=Math.max(0,trial.fireTap-dt);if(typeof trialWeaponLaunch==='function')trialWeaponLaunch(first);
  const color=trial.asset.geometry.reference==='venator'||trial.asset.geometry.paint==='republic'?[120,175,255]:[95,255,120],spd=TRIAL_GUN.boltSpeed;
  // Main batteries follow the gun mode; point defence alone chooses close threats.
- const mode=trial.gunMode||'free',home=mode==='home',lock=home?null:mode==='enemy'?trialGunTarget(a.lock):a.lock;trial.heldLock=mode==='enemy'?lock:null;const fixedFoe=trial.heldLock,autoLock=fixedFoe?.unit&&C.craftUnit(fixedFoe.unit)&&fixedFoe!==trial.gunSighted?null:fixedFoe;/* 2026-12-25 a small craft that the page took by itself, the nearest target, is no order of the player's to the automatic guns */
+ const mode=trial.gunMode||'free',home=mode==='home',lock=home?null:mode==='enemy'?trialGunTarget(a.lock):a.lock;trial.heldLock=mode==='enemy'?lock:null;const fixedFoe=trial.heldLock,autoLock=fixedFoe?.unit&&C.craftUnit(fixedFoe.unit)?fixedFoe!==trial.gunSighted?null:trial.targets.find(t=>t.unit===fixedFoe.unit)||fixedFoe:fixedFoe;/* 2026-12-25 a small craft that the page took by itself, the nearest target, is no order of the player's to the automatic guns; the reticle may hold the point defence's record of a craft (spaceCraftThreats), theirs is the one among the targets */
  // 2026-12-04 (docs/judgment-audit-2026-12-04.md S-11) the flown ship's main field turns towards what its player has locked (Core shieldFaceStep:
  // the tracked target); it kept the bearing it started with
  if(trial.battle?.me)trial.battle.me.trackId=a.lock?.alive&&a.lock.unit?.id!=null?a.lock.unit.id:null;
@@ -10637,7 +10638,7 @@ function trialCommand(cmd){
  else if(cmd==='records'){trial.showRecords=!trialRecordsOn();}
  else if(cmd==='volley'){trialVolley();}
  else if(cmd==='escort'){trialEscortMode();}
- else if(cmd==='gunmode'||cmd.startsWith('gun:')){const ks=Object.keys(GUN_MODES),k=cmd==='gunmode'?ks[(ks.indexOf(trial.gunMode||'free')+1)%ks.length]:cmd.slice(4);if(!GUN_MODES[k])return;trial.gunMode=k;trial.gunTarget=null;const M=GUN_MODES[k];toast(`主砲：${M.name} — ${M.note}`);const mb=document.querySelector('[data-th="gunmenu"]');if(mb)mb.innerHTML=`主砲 ${M.name} <kbd>G</kbd>`;}
+ else if(cmd==='gunmode'||cmd.startsWith('gun:')){const ks=Object.keys(GUN_MODES),k=cmd==='gunmode'?ks[(ks.indexOf(trial.gunMode||'free')+1)%ks.length]:cmd.slice(4);if(!GUN_MODES[k])return;trial.gunMode=k;trial.gunTarget=trial.gunSighted=null;const M=GUN_MODES[k];toast(`主砲：${M.name} — ${M.note}`);const mb=document.querySelector('[data-th="gunmenu"]');if(mb)mb.innerHTML=`主砲 ${M.name} <kbd>G</kbd>`;}
  else if(cmd==='shot'){shotSet(!shot.on);return;}
  else if(cmd==='mute'){sndToggle();return;}
  else if(cmd==='pause'){trialPause();return;}
@@ -17993,7 +17994,7 @@ function patrolBattleDissolve() {
  if (left.length) toast(`随伴艦 ${left.join('・')} は戦闘不能のため隊列を離れました`);
 }
 function patrolBattleClose(B) {
- const P = trial.pat, armed = typeof trialWeaponHold === 'function' && trialWeaponHold();P.me = B.me;trial.battle = null;if (typeof trialWeaponKeep === 'function') trialWeaponKeep(armed);trial.targets = [];trial.vbolts = [];trial.swfx = [];trial.gunTarget = null;trial.heldLock = null;trial.hitcam = null;
+ const P = trial.pat, armed = typeof trialWeaponHold === 'function' && trialWeaponHold();P.me = B.me;trial.battle = null;if (typeof trialWeaponKeep === 'function') trialWeaponKeep(armed);trial.targets = [];trial.vbolts = [];trial.swfx = [];trial.gunTarget = trial.gunSighted = null;trial.heldLock = null;trial.hitcam = null;
  const hud = $('#trialHud'), hc = hud?.querySelector('[data-th="hitcam"]');if (hc) hc.hidden = true;hud?.classList.remove('hc-on', 'cine');
  P.encAt = trial.t + (PATROL.again + patrolExp(PATROL.mean)) * (P.encK || 1);P.nextCiv = trial.t + 6 + Math.random() * 6;
 }
