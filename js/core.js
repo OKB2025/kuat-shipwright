@@ -18765,7 +18765,7 @@ const AIR=Object.freeze({rho0:1.225e-3,scaleM:8500,topM:1e5,reachM:320,holdShare
 const AIR_TOP=Math.exp(-AIR.topM/AIR.scaleM);
 // The density at the height h (m) over the ground of the body P, as a share of the ground's: 1 there, nothing from topM up, nothing where there is no body.
 function airShare(P,h){return P?.radius>0&&h<AIR.topM?(Math.exp(-Math.max(0,h)/AIR.scaleM)-AIR_TOP)/(1-AIR_TOP):0;}
-function airAt(P,pos){return P?.center&&P.radius>0&&Array.isArray(pos)?airShare(P,len(sub(pos,P.center))-P.radius):0;}
+function airAt(P,pos){return P?.center&&P.radius>0&&P.air!==false/* one that is destroyed: only its pull is left */&&Array.isArray(pos)?airShare(P,len(sub(pos,P.center))-P.radius):0;}
 // What a unit flies in is kept on it (u.inAir) while there is any: share, the density there; up, its height (m); center and radius, the body's. In space the field is not there, and nothing about its motion or its fire is different.
 // (Not u.air: that is the number of a ship's craft that are out.)
 function airMark(u,P,pos=u?.pos){const a=P?airAt(P,pos):0;if(a>0)u.inAir={share:a,up:len(sub(pos,P.center))-P.radius,center:P.center,radius:P.radius};else if(u&&u.inAir!==undefined)delete u.inAir;return a;}
