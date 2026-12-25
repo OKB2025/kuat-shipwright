@@ -1,0 +1,59 @@
+// 2026-12-25 (user「大気圏内に艦艇や航空機も下がれるように(大気の抵抗で速度が落ちる、レーザーの減衰も変わるなど、艦内密度と同様の計算値で)」; docs/atmosphere-2026-12-25.md): the air of a world: its density,
+// what it takes from a hull's speed and from a shot, that nothing changes where there is none, and what the trial does with it (js/app.js): how low one may go, who is held off the ground, the map under the flight.
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),trialOf=require('./helpers/walker-trial.cjs');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),core=vm.createContext({console,structuredClone});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),core,{filename:f});
+const flight=trialOf(root),C=vm.runInContext('Core',core),DATA=vm.runInContext('YardFleetData',core).designs,R=6e6,P={center:[0,0,0],radius:R},plain=v=>JSON.parse(JSON.stringify(v)),within=(v,a,b,m='')=>assert.ok(v>=a&&v<=b,`${m} ${v} is not within ${a} … ${b}`),at=h=>[0,R+h,0];
+// The X-wing is no entry of the fleet's table: its profile is made from its design, as the design screen makes it.
+const made=new Map(),profileOf=key=>{if(!made.has(key)){const ship=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz')))));C.remount(ship,{keepFitPose:true});C.syncCompartments(ship);made.set(key,C.fleetProfile(C.computeStats(ship),ship.name,ship));}return made.get(key);};
+const unit=(key,h)=>{const u={p:DATA[key]?.p||profileOf(key),pos:at(h),velocity:[0,0,0]};C.airMark(u,P);return u;};
+
+test('the density falls to 1/e every 8.5 km and ends 100 km up; a scene without a body has no air',()=>{
+ assert.equal(C.airShare(P,0),1);assert.equal(C.airShare(P,-50),1);within(C.airShare(P,8500),.3678,.3679);within(C.airShare(P,17000),.1353,.1354);within(C.airShare(P,99999),0,1e-8);
+ for(const h of [1e5,3e5,Infinity])assert.equal(C.airShare(P,h),0);assert.equal(C.airShare(null,0),0);assert.equal(C.airShare({radius:0},0),0);let last=1;for(let h=100;h<1e5;h+=700){const a=C.airShare(P,h);assert.ok(a<last&&a>0);last=a;}
+ const u={p:{},pos:at(0)};assert.equal(C.airMark(u,P),1);assert.equal(u.air,1);u.pos=at(2e5);C.airMark(u,P);assert.equal('air' in u,false,'in space the field is gone');u.air=.5;C.airMark(u,null);assert.equal('air' in u,false);
+});
+test('the resistance of the air is its density × the speed ÷ the way of 320 m, on top of the hull\'s own; in space nothing is added',()=>{
+ const u=unit('imperial',0);assert.ok(Math.abs(C.airDragRate(u,200)-200/320)<1e-12);u.air=.25;assert.ok(Math.abs(C.airDragRate(u,200)-.25*200/320)<1e-12);u.lift=.5;assert.ok(Math.abs(C.airDragRate(u,200)-.125*200/320)<1e-12,'a hull that has lost its lift falls as it did');delete u.lift;
+ for(const v of [0,240,3e4]){const s=unit('imperial',3e5);assert.equal(C.massDragRate(s,[v,0,0]),C.massDragRate({p:s.p,pos:s.pos,velocity:s.velocity},[v,0,0]),'space at '+v);const a=unit('imperial',0);assert.ok(Math.abs(C.massDragRate(a,[v,0,0])-C.massDragRate({p:a.p,pos:a.pos,velocity:a.velocity},[v,0,0])-v/320)<1e-9,'air at '+v);}
+});
+test('at full thrust near the ground: a big ship and a fighter alike come to about 1,000 km/h, higher up to more, and that is where their motion ends',()=>{
+ // User 2026-11-28: Imperial and Venator 975, X-wing 1,050 km/h; one value for all of them (320 m) gives these.
+ const top=(k,h)=>C.propulsionTerminalSpeed(unit(k,h))*3.6;within(top('imperial',0),840,890,'Imperial');within(top('venator',0),1120,1180,'Venator');within(top('x_wing_remodel',0),1000,1090,'X-wing');
+ for(const k of ['imperial','venator','munificent','x_wing_remodel']){let last=0;for(const h of [0,1e3,5e3,1e4,2e4,4e4]){const v=top(k,h);assert.ok(v>last,`${k} at ${h} m`);last=v;}assert.ok(top(k,2e5)>last,k+' in space');}
+ for(const [k,h] of [['imperial',0],['x_wing_remodel',0],['venator',1e4]]){const u=unit(k,h),a=150;let v=[0,0,0];for(let i=0;i<6000;i++)v=C.integratePropulsionMotion(u,v,[a,0,0],.05,{forward:[1,0,0]}).velocity;const t=C.propulsionTerminalSpeed(u,a);within(v[0]/t,.97,1.01,k);}
+ // One that comes in fast is slowed down without being thrown back.
+ const u=unit('imperial',0);let v=[3000,0,0],last=3000;for(let i=0;i<600;i++){v=C.integratePropulsionMotion(u,v,[0,0,0],.05,{forward:[1,0,0]}).velocity;assert.ok(v[0]<=last&&v[0]>=0,'step '+i);last=v[0];}within(v[0],0,60);
+});
+test('a shot burns its way through the air as through the inside of a hull: a craft\'s laser loses a third in a kilometre, a turbolaser next to nothing',()=>{
+ const loss=(kt,d,h=0)=>1-C.airShotShare(kt,C.airColumn(C.airShare(P,h),C.airShare(P,h),d));within(loss(43,1000),.28,.34);within(loss(152,1000),.19,.23);within(loss(1000,1000),.1,.13);within(loss(2e5,1000),.015,.025);within(loss(4e10,1000),0,.0005);
+ assert.equal(loss(43,1000,2e5),0);assert.ok(loss(43,1000,1e4)<loss(43,1000)*.4,'thin air');assert.equal(C.airShotShare(43,100),0,'at last nothing is left');assert.equal(C.airShotShare(0,5),1);assert.equal(C.airShotShare(43,0),1);
+ // The air on a slanting line, against its sum in small steps.
+ for(const [a,b,d] of [[0,2e4,3e4],[5e3,300,8e3],[6e4,0,9e4],[1000,1000,500]]){let sum=0;const n=4000;for(let i=0;i<n;i++)sum+=Math.exp(-(a+(b-a)*(i+.5)/n)/C.AIR.scaleM)*C.AIR.rho0*d/n;const c=C.airColumn(C.airShare(P,a),C.airShare(P,b),d);assert.ok(Math.abs(c/sum-1)<.02,`${a} → ${b}: ${c} for ${sum}`);}
+ assert.equal(C.airColumn(0,0,1000),0);
+});
+test('in a battle the fire of small guns is weaker in the air and that of units in space is what it was',()=>{
+ const pair=air=>{const t={p:DATA.venator.p,id:'t',team:1,pos:[2000,0,0],yaw:0,velocity:[0,0,0]},u={p:profileOf('x_wing_remodel'),id:'u',team:0,pos:[0,0,0],yaw:0,velocity:[0,0,0]};if(air)u.air=t.air=air;return C.fleetFire(u,t,2000);};const space=plain(pair(0)),air=plain(pair(1));
+ assert.ok(space.gun>0);assert.ok(air.gun<space.gun*.85&&air.gun>space.gun*.2,`${space.gun} → ${air.gun}`);assert.deepEqual(plain(pair(1e-30)).gun,space.gun);
+});
+
+// ---- the trial ----
+const {run,x,trial,near}=flight;run(`SYSTEMS.coruscant.key='coruscant';SYSTEMS.empty={key:'empty',noBody:true,planet:{radius:${R}},sun:[1,0,0]};SYSTEMS.gas={key:'gas',planet:{radius:${R},kind:3},sun:[1,0,0]};SYSTEMS.coruscant.planet.kind=0;`);
+const pose=(h,o={})=>{Object.assign(trial,{on:true,ground:false,sysKey:'coruscant',P:[0,flight.RADIUS+h,0],V:[0,0,0],R:[1,0,0,0,1,0,0,0,1],p:{len:300,height:80,width:120},asset:{geometry:{center:[0,0,0],bounds:[-150,-40,-60,150,40,60]}},chart:null,ruins:null,turrets:[],...o});run('view.city=null;view.land=null');};
+test('the flown ship is marked with the air it is in, may go down to a little above the ground, and is warned ten seconds ahead',()=>{
+ pose(5000);x.u={};run('trialAirStep(u)');assert.ok(Math.abs(x.u.air-C.airShare(P,5000))<1e-9);assert.equal(trial.air0,x.u.air);assert.equal(trial.low,true);pose(2e5);run('trialAirStep(u)');assert.equal('air' in x.u,false);assert.equal(trial.air0,0);assert.equal(trial.low,false);
+ pose(5000,{sysKey:'empty'});run('trialAirStep(u)');assert.equal(trial.air0,0);
+ pose(5000);assert.ok(Math.abs(run('trialLowest()')-(40+12))<1e-6,'its lowest corner and 4 % of its length');pose(5000,{sysKey:'gas'});assert.equal(run('trialLowest()'),2000);
+ pose(5000);run('trialAirStep(null)');const warn=(h,v)=>{trial.V=v;x.h=h;return run('trialAirWarning([0,1,0],h)');};assert.equal(warn(4000,[0,0,0]),'');assert.equal(warn(900,[0,-100,0]),'地表に接近中');assert.equal(warn(2000,[0,-100,0]),'');assert.equal(warn(100,[0,0,0]),'地表に接近中');
+});
+test('a unit under the lowest height is set back on it and loses only its speed downward',()=>{
+ pose(5000);x.q=run('trialKeepAbove([0,trialSys().planet.radius+10,0],[30,-20,5],{len:300,height:80})');near([Math.hypot(...x.q.pos)-flight.RADIUS],[52],1e-6);near(x.q.vel,[30,0,5],1e-9);assert.equal(run('trialKeepAbove([0,trialSys().planet.radius+60,0],[0,-20,0],{len:300,height:80})'),null);near(run('trialKeepAbove([0,trialSys().planet.radius+10,0],[0,9,0],{len:300,height:80})').vel,[0,9,0],0);
+});
+test('a bolt adds up the air it has come through',()=>{
+ pose(0);x.b={prev:[0,flight.RADIUS,0],pos:[1000,flight.RADIUS,0]};run('trialBoltAir(b);b.prev=b.pos;b.pos=[2000,trialSys().planet.radius,0];trialBoltAir(b)');assert.ok(Math.abs(x.b.airT/(C.AIR.rho0*2000)-1)<.001);x.b={prev:[0,flight.RADIUS+2e5,0],pos:[1e4,flight.RADIUS+2e5,0]};run('trialBoltAir(b)');assert.equal(x.b.airT,undefined);
+});
+test('the map under the flight goes along with the ship: what stands on the ground stays where it is, also after a turn and a climb, and a jump begins it anew',()=>{
+ pose(3000);const first=plain(run('trialChart()')),spot=[400,flight.RADIUS,-700],where=()=>{x.s=spot;return plain(run('trialCityAt(s)'));};trial.landUV=null;const w=where();
+ for(let i=0;i<200;i++){const a=i*.01;trial.P=C.mul(C.norm([50*i*Math.cos(a)*.4,flight.RADIUS,30*i*Math.sin(a)*.4]),flight.RADIUS+3000+i*10);run('trialChart()');}
+ trial.P=[0,flight.RADIUS+3000,0];const back=plain(run('trialChart()'));near([back.u-first.u,back.v-first.v],[0,0],2,'back where it began');const w2=where();near([w2[0]-w[0],w2[1]-w[1]],[0,0],3,'the spot on the map');
+ assert.ok(Math.abs(C.dot(back.a,back.b))<1e-9&&Math.abs(C.len(back.a)-1)<1e-9);trial.P=[flight.RADIUS+3000,0,0];const far=plain(run('trialChart()'));near(far.P,trial.P,1e-6);assert.ok(Math.abs(C.dot(far.a,C.norm(trial.P)))<1e-9);
+});

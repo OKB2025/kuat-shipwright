@@ -1550,7 +1550,7 @@ function cityFallStep(ruins, dt) {
         for (const q of cityTouch(u, v, Math.max(T.w * .4, part * .3), 0, 40, null, ruins)) if (!q.T.tower && q.T !== T) more.push([q.T, cityHeight(ruins, q.T) * .3]); ruins.heaps.push({u, v, w: part * .9 + T.w * .3, d: T.w * .9 + part * .3, h: Math.min(24, 4 + T.w * .1), a: -Math.atan2(f.lean[1], f.lean[0]), seed: cityRand(T.q.i, T.q.j, T.id + 9)}); ruins.n++; } }
     else { f.drop = RUIN.pull * f.t * f.t / 2; f.tilt = Math.min(.12, .012 * f.t * f.t); f.o.cut = Math.max(f.low, f.from - f.drop); cityCut(ruins, T, Math.max(f.low, f.top - f.drop)); if (f.drop > f.top - f.low) { done = true; cityHeap(ruins, T); f.o.cut = 0; out.push({k: 'crash', u: T.u, v: T.v, y: 0, r: T.w * .8}); } }
     if (f.puff <= 0) { f.puff = .22; out.push({k: 'dust', u: T.u, v: T.v, y: f.over ? f.from : Math.max(4, f.from - f.drop), r: T.w * .5}); } f.done = done; }
-  ruins.falls = ruins.falls.filter(f => !f.done); for (const o of ruins.own.filter(o => o.cut === 0)) { cityRuinOf(ruins, o.T.q).own.delete(o.T.id); ruins.own.splice(ruins.own.indexOf(o), 1); ruins.n++; } for (const [T, y] of more) cityFell(ruins, T, y); return out;
+  ruins.falls = ruins.falls.filter(f => !f.done); while (ruins.heaps.length > RUIN.heaps) ruins.heaps.shift(); for (const o of ruins.own.filter(o => o.cut === 0)) { cityRuinOf(ruins, o.T.q).own.delete(o.T.id); ruins.own.splice(ruins.own.indexOf(o), 1); ruins.n++; } for (const [T, y] of more) cityFell(ruins, T, y); return out;
 }
 // The models. A vertex: place 3 (a tower's within ±.5 across and 0 … 1 up, a plan's in metres), normal 3, the way along the wall, what it is (0 wall, 1 roof, 2 a lit band, 3 a red lamp, 4 rubble). pick: of a plan only these lots.
 function cityMesh(kind, fine, pick) {
@@ -1620,7 +1620,7 @@ function landAt(kind, u, v, fine = 6) {
   if (K.dunes && fine < 60) { const w = (u * .82 + v * .57) / 210 + 2.2 * landNoise(u / 900, v / 900, 281), e = w - Math.floor(w); up += K.dunes * (1 - M) * (e < .72 ? e / .72 : (1 - e) / .28) ** 1.4 * (.5 + landNoise(u / 2600, v / 2600, 282)); }
   let h = floor + up;
   if (K.wide) { const cell = 15000; landNoise(x / cell, y / cell, 290); const a = landN[0], ax = landN[1], ay = landN[2]; landNoise(x / 5200, y / 5200, 291); const R = a + .22 * landN[0], gx = (ax + .22 * landN[1] * cell / 5200) / cell, gy = (ay + .22 * landN[2] * cell / 5200) / cell, wide = K.wide * (.65 + .5 * landStep(-.4, .4, a * 0 + landNoise(x / 21000, y / 21000, 292))), d = R / Math.max(2e-5, Math.hypot(gx, gy)), k = Math.abs(d);
-    landAt.river = Math.max(-99, Math.min(99, d / wide)); if (cont > 0 || K.sea < -5) { if (K.dry) landAt.river = Math.sign(d) * Math.max(1.02, Math.abs(landAt.river)); const s = landStep(wide * .9, K.vale * (.6 + M), k), level = Math.max(.4, floor - 3); landAt.water = level; h = floor + (up - 0) * (s ** 1.25) + (k < wide * 1.5 ? -4.5 * (1 - landStep(wide * .8, wide * 1.5, k)) : 0) * coast; if (k < wide && h > level - .5) h = level - .5; } else landAt.river = 99; }
+    landAt.river = Math.max(-99, Math.min(99, d / wide)); if (cont > 0 || K.sea < -5) { const s = landStep(wide * .9, K.vale * (.6 + M), k), level = Math.max(.4, floor - 3); landAt.water = K.dry ? -1e4 : level; if (K.dry) landAt.river = Math.max(1.3, Math.abs(landAt.river)); h = floor + (up - 0) * (s ** 1.25) + (k < wide * 1.5 ? -4.5 * (1 - landStep(wide * .8, wide * 1.5, k)) : 0) * coast; if (k < wide && h > level - .5) h = level - .5; } else landAt.river = 99; }
   return h;
 }
 // The height of what a hull or a round meets: the ground, or the water over it.
@@ -1736,15 +1736,15 @@ vec3 skyAt(vec3 r,float day){return mix(hazeAt(r,uUp,uSun,uSunCol,uHaze,day),uZe
 void main(){
  float dist=length(vW),y=vS.x,go=uFade*(1.0-smoothstep(${(LAND.reach * .86).toFixed(1)},${LAND.reach.toFixed(1)},dist));if(go<0.999&&h2(floor(gl_FragCoord.xy))>=go)discard;
  float day=dayOf(uUp,uSun);vec3 rd=vW/dist,nm=normalize(vN);vec3 n0=uA*nm.x+uB*nm.z+uUp*nm.y;float foot=uPix*dist/max(0.10,abs(dot(n0,rd)));vec2 w=uCorner+vG;
- vec3 a=vd(w,4096.0,foot),b=vd(w,1024.0,foot),c=vd(w,256.0,foot),d=vd(w,64.0,foot),e=vd(w,16.0,foot),f=vd(w,4.0,foot);float big=a.x*0.30+b.x*0.28+c.x*0.24+d.x*0.18,steep=1.0-nm.y;
+ vec3 a=vd(w,4096.0,foot),b=vd(w,1024.0,foot),c=vd(w,256.0,foot),d=vd(w,64.0,foot),e=vd(w,16.0,foot),f=vd(w,4.0,foot),g1=vd(w,1.0,foot);float big=a.x*0.30+b.x*0.28+c.x*0.24+d.x*0.18,steep=1.0-nm.y;
  // uKind: snow from, wood, lava, ice; uKind2: is there a sea, beds in the rock
  float rock=smoothstep(0.09,0.26,steep+0.10*(d.x-0.5)+0.06*(c.x-0.5)),aa=0.04+foot/60.0;vec3 col=mix(uC[0],uC[1],smoothstep(0.34,0.66,big+0.00012*y));
  vec3 stone=uC[2]*(0.72+0.34*c.x+0.24*e.x);if(uKind2.y>0.0){float z=y/17.0+1.4*b.x+0.6*d.x;stone=mix(stone,uC[3]*(0.7+0.4*h2(vec2(floor(z),3.0))),0.35+0.45*smoothstep(0.35,0.65,h2(vec2(floor(z),9.0))));}
  col=mix(col,stone,rock);float snow=smoothstep(uKind.x-180.0,uKind.x+260.0,y+500.0*(c.x*0.5+big-0.75))*(1.0-smoothstep(0.24,0.46,steep));col=mix(col,uC[3],snow);
  float bank=1.0-smoothstep(1.25,1.9,abs(vS.z)+0.5*(d.x-0.5));if(uKind2.x>0.5)bank=max(bank,1.0-smoothstep(5.0,11.0,y+6.0*(d.x-0.5)));bank*=1.0-rock;col=mix(col,uC[4],bank*(1.0-0.75*snow));
- float wood=uKind.y*(1.0-rock)*(1.0-bank);col*=mix(0.84+0.22*e.x+0.12*f.x,0.34+0.75*e.x+0.55*f.x,wood);
+ float wood=uKind.y*(1.0-rock)*(1.0-bank);col*=mix(0.76+0.20*e.x+0.14*f.x+0.14*g1.x,0.34+0.75*e.x+0.55*f.x,wood);
  float wet=max(smoothstep(0.0,0.35+foot*0.02,vS.y),1.0-smoothstep(1.0-aa,1.0+aa,abs(vS.z)));
- vec2 rough=(d.yz*64.0*0.10+e.yz*16.0*0.16+f.yz*4.0*0.16)*mix(0.35,1.5,max(rock,wood))*(1.0-0.6*snow);vec3 nb=normalize(vec3(nm.xz/max(0.05,nm.y)-rough,1.0)).xzy;
+ vec2 rough=(d.yz*64.0*0.10+e.yz*16.0*0.16+f.yz*4.0*0.16+g1.yz*0.10)*mix(0.35,1.5,max(rock,wood))*(1.0-0.6*snow);vec3 nb=normalize(vec3(nm.xz/max(0.05,nm.y)-rough,1.0)).xzy;
  vec2 rip=(e.yz*16.0*0.035+f.yz*4.0*0.05)*(1.0-uKind.w);nb=normalize(mix(nb,vec3(-rip.x,1.0,-rip.y),wet));vec3 N=uA*nb.x+uB*nb.z+uUp*nb.y;
  float shoal=abs(vS.z)<1.0?0.5*smoothstep(0.55,1.0,abs(vS.z)):exp(-max(0.0,vS.y)*0.4);vec3 sea=uC[5]*(0.8+0.4*b.x)+uC[4]*0.35*shoal;if(uKind.w>0.5)sea=mix(uC[5],uC[3],0.35*smoothstep(0.4,0.6,c.x*0.6+e.x*0.4))*(0.8+0.3*d.x);col=mix(col,sea,wet);
  float sh=1.0;for(int i=0;i<${GROUND_SHADOWS};i++)sh*=shade(uSM[i],uST[i],uSK[i],vW);
@@ -5210,6 +5210,6 @@ class CompatRenderer {
  }
 }
 
-return {CITY, RUIN, LAND, landAt, landHeight, landGround, landFloor, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSpans, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
+return {CITY, RUIN, LAND, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSpans, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
 })();
 

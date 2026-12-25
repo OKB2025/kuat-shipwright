@@ -1,0 +1,68 @@
+// 2026-12-25 (user「他の星は山や川、谷等の地形も生成させて」「起伏のある地形でもウォーカーは動ける？」; docs/atmosphere-2026-12-25.md): the land of the other worlds (js/gfx.js), which hulls and rounds meet (js/app.js), and a
+// walker on it: each foot on the ground under it, the body leaning with the slope, and a stop where the legs cannot take it.
+const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),{smallWalker,settled}=require('./helpers/small-walker.cjs'),trialOf=require('./helpers/walker-trial.cjs');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),flight=trialOf(root),{C,G,run,x,trial,view,near,RADIUS}=flight,plain=v=>JSON.parse(JSON.stringify(v)),WORLDS=[1,2,4,5,6,7,8,9],SEAS=[1,2,4,7,8,9];
+run(`Object.assign(SYSTEMS.coruscant,{key:'coruscant',name:'コルサント'});SYSTEMS.coruscant.planet.kind=0;for(const [k,kind] of [['tatooine',6],['hoth',4],['endor',8],['naboo',2],['geonosis',5],['bespin',3]])SYSTEMS[k]={key:k,name:k,planet:{radius:${RADIUS},kind},sun:[.787,.407,.463],floor:0};`);
+const rnd=(()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647;})(),spots=(n,w=4e6)=>Array.from({length:n},()=>[(rnd()-.5)*w,(rnd()-.5)*w]);
+
+test('every world but the city and the cloud deck has land of its own: the same every time, no higher than said, with water only where it has water',()=>{
+ for(const k of [0,3]){assert.equal(G.LAND.kinds[k],null);assert.equal(G.landAt(k,100,200),0);}
+ for(const k of WORLDS){let lo=1e9,hi=-1e9,wet=0,flow=0;const list=spots(2500);for(const [u,v] of list){const h=G.landHeight(k,u,v,20);assert.ok(Number.isFinite(h));lo=Math.min(lo,h);hi=Math.max(hi,h);if(G.landAt.water>h-1e-9&&Math.abs(G.landAt.river)<1)flow++;if(SEAS.includes(k)&&h===0)wet++;}
+  assert.ok(hi<G.landTop(k),`${k}: ${hi} under ${G.landTop(k)}`);assert.ok(hi>700,'mountains on '+k+': '+hi);if(SEAS.includes(k)){assert.ok(lo>=0&&wet>40,'its sea is at 0');}else assert.equal(flow,0,'no water flows on '+k);const [u,v]=list[5],a=G.landAt(k,u,v,20);G.landAt(2,1,2);assert.equal(G.landAt(k,u,v,20),a);}
+ for(const k of [1,2,4,8]){let flow=0;for(const [u,v] of spots(8000)){G.landAt(k,u,v,20);if(Math.abs(G.landAt.river)<1)flow++;}assert.ok(flow>12,'rivers on '+k+': '+flow);}
+});
+test('a tile holds the land at its points, meets its neighbours edge to edge and blends into the tile it came out of',()=>{
+ const n=G.LAND.cells,N=n+1;for(const k of [2,6]){const p=G.landTile(k,3,1,-1),t=G.landTile(k,2,3,-2,p),r=G.landTile(k,2,4,-2),c=t.S/n;assert.equal(t.S,G.LAND.tile*4);
+  for(const [a,b] of [[0,0],[5,17],[n,n],[31,2]])assert.ok(Math.abs(t.H[(b+1)*(n+3)+a+1]-G.landAt(k,3*t.S+a*c,-2*t.S+b*c,c*.8))<.01);for(let b=0;b<=n;b++)assert.equal(t.Y[b*N+n],r.Y[b*N],'edge '+b);
+  // The coarse height of a point that the parent has too is the parent's own: F[1] of every second point.
+  for(const [a,b] of [[0,0],[8,16],[32,32]])assert.equal(t.F[(b*N+a)*8+1],p.H[(b/2+1+(-2&1)*n/2)*(n+3)+a/2+1+(3&1)*n/2]);for(const y of t.Y)assert.ok(y>=t.lo&&y<=t.hi+1e-3);}
+});
+test('the ground is felt as it is drawn, and under a foot it is the same whether its tile is there or not',()=>{
+ const k=2,l=1,S=G.LAND.tile*2,i=3,j=4,t=G.landTile(k,l,i,j),land={kind:k,leaf:new Map([[G.landKey(l,i,j),t]]),tiles:new Map()},n=G.LAND.cells;for(const [a,b] of [[0,0],[7,9],[20,3]])assert.ok(Math.abs(G.landGround(k,(i+a/n)*S,(j+b/n)*S,land)-t.Y[b*(n+1)+a])<1e-3);
+ assert.equal(G.landGround(k,-5e5,77,land),G.landHeight(k,-5e5,77,16),'where nothing is drawn');const near0=G.landTile(k,0,6,8);for(const [u,v] of [[6.2*512,8.7*512],[6.99*512,8.01*512],[6.5*512,8.5*512]]){const bare=G.landFloor(k,u,v,null),drawn=G.landFloor(k,u,v,{kind:k,leaf:new Map(),tiles:new Map([[G.landKey(0,6,8),near0]])});near(drawn,bare,.01,'floor');assert.ok(bare[1]>=bare[0]-1e-9);}
+});
+test('a straight path ends where it goes into the land',()=>{
+ const k=2;let hits=0;for(const [u,v] of spots(60,3e5)){const y=G.landHeight(k,u,v,16),a=[u,v,y+60],b=[u+9000,v+2000,y+40],s=G.landStruck(k,a,b,null);const at=t=>a[2]+(b[2]-a[2])*t-G.landHeight(k,a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,16);if(s==null){for(let t=0;t<=1;t+=.02)assert.ok(at(t)>-25,'nothing in its way');}else{hits++;assert.ok(Math.abs(at(s))<6,'on the surface: '+at(s));for(let t=0;t<s-.01;t+=.01)assert.ok(at(t)>-25);}}
+ assert.ok(hits>15,'mountains in the way of '+hits);assert.equal(G.landStruck(k,[0,0,9e3],[9e3,0,9e3],null),null);
+});
+
+// ---- in the trial ----
+const I9=[1,0,0,0,1,0,0,0,1],sky=(sys,h,o={})=>{Object.assign(trial,{on:true,ground:false,sysKey:sys,P:[0,RADIUS+h,0],V:[0,0,0],R:I9,p:{len:300,height:80,width:120},asset:{geometry:{center:[0,0,0],bounds:[-150,-40,-60,150,40,60]}},chart:null,ruins:null,cityThru:null,landUV:null,scrapeT:1e9,turrets:[],warn:'',...o});const kind=trial.low=run('trialSys().planet.kind');trial.low=true;view.city=null;view.land=G.LAND.kinds[kind]?{kind,leaf:new Map(),tiles:new Map()}:null;run('trialChart()');};
+// The ship over the place u, v of the map.
+const over=(u,v)=>{const q=trial.chart;q.u=u;q.v=v;},steep=(k,lo,hi)=>{for(let i=0;i<9000;i++){const [[u,v]]=spots(1,6e5),h=G.landHeight(k,u,v,16),s=Math.hypot(G.landHeight(k,u+60,v,16)-h,G.landHeight(k,u,v+60,16)-h)/60;if(h>20&&s>lo&&s<hi)return [u,v,h];}assert.fail('no such slope');};
+test('a hull is held over the land as high as it stands there, and loses only its speed into it; without land nothing is asked',()=>{
+ for(const s of ['coruscant','bespin']){sky(s,500);assert.equal(run('trialLandOn()'),false);assert.equal(run('trialLandAt(trial.P)'),0);}
+ sky('naboo',5000);const [u,v,h]=steep(2,.3,.6);over(u,v);assert.ok(Math.abs(run('trialLandAt(trial.P)')-h)<.01);trial.P=[0,RADIUS+h+20,0];run('trialChart()');trial.V=[60,-80,0];const v0=plain(trial.V);run('trialLandHold()');const up=C.len(trial.P)-RADIUS;assert.ok(up>h+40,`raised from ${h+20} to ${up}`);
+ x.q=run('trialLandUnder(trial.P,trial.R,[150,40,60],0)');assert.ok(x.q.lift<=0&&x.q.lift>-60,'clear of all that is under it: '+x.q.lift);const n=C.norm(C.sub(trial.V,v0));assert.ok(n[1]>.5,'pushed out of the slope');assert.ok(C.len(trial.V)<=C.len(v0)+1e-6);assert.match(trial.warn,/地形に衝突|これ以上は降下できません/);
+ trial.P=[0,RADIUS+h+3000,0];trial.V=[60,0,0];trial.warn='';run('trialLandHold()');assert.deepEqual(plain(trial.V),[60,0,0]);assert.ok(Math.abs(C.len(trial.P)-RADIUS-h-3000)<1e-6);
+ // Units of the battle likewise.
+ x.q=run(`trialLandKeep(null,[0,${RADIUS+h},0],[0,-50,0],{len:60,height:20,width:30},trial.R)`);assert.ok(C.len(x.q.pos)-RADIUS>h+10);assert.ok(x.q.vel[1]>-50);
+});
+test('a shot ends on the slope it flies into',()=>{
+ sky('naboo',5000);const [u,v,h]=steep(2,.35,.7);over(u,v);trial.P=[0,RADIUS+h+400,0];run('trialChart()');const d=C.norm([.5,-1,.2]);x.a=trial.P;x.d=d;const t=run('trialSurfaceHit(a,d,5000)');assert.ok(t>0&&t<5000);const p=C.add(trial.P,C.mul(d,t));x.p=p;assert.ok(Math.abs(C.len(p)-RADIUS-run('trialLandAt(p)'))<4);
+});
+
+// ---- on foot ----
+// The ground next to the eye as the renderer has it: its finest tiles, each made when it is first asked for.
+const drawn=kind=>{const made=new Map();return {kind,leaf:new Map(),tiles:{get:q=>{if(!made.has(q)){const j=q%262144-131072,i=(q-j-131072)/262144-131072;made.set(q,G.landTile(kind,0,i,j));}return made.get(q);}}};};
+const DEG=180/Math.PI,walk=async(place,uv)=>{Object.assign(view,{gl:{},drawLand:()=>{},pland:{},land:G.LAND.kinds[run('SYSTEMS')[place]?.planet.kind]?drawn(run('SYSTEMS')[place].planet.kind):null,city:null});const w=settled(C,smallWalker(C).s);trial.place=place;const t=await flight.start(w);trial.place=null;if(uv){t.landUV=uv;run('trialReset()');for(const g of t.turrets){g.clear=true;g.charge=1;}}return t;};
+const floor=p=>{x.p=p;return run('(()=>{const q=trialCityAt(p);return [q[2],...Gfx.landFloor(trialLandKind(),q[0],q[1],view.land)];})()');},feet=()=>trial.walk.w.feet.map(f=>C.add(trial.walk.G,C.add(C.add(C.mul(trial.walk.F.slice(0,3),f.x),C.mul(trial.walk.F.slice(3,6),f.y||0)),C.mul(trial.walk.F.slice(6,9),f.z)))),lean=()=>Math.acos(Math.min(1,C.dot(trial.walk.F.slice(3,6),C.norm(trial.walk.G))))*DEG;
+test('on uneven ground a walker sets each foot on the ground under it, keeps it there while it stands, and leans no more than five degrees',async()=>{
+ for(const place of ['tatooine','hoth','endor']){const t=await walk(place);assert.equal(t.sysKey,place);assert.ok(t.landUV);const w=t.walk.w,held=new Map();let bend=0,off=0,far=0;t.throttle=1;const from=[...t.P];
+  flight.step(20,{each:()=>{const p=feet();w.feet.forEach((f,i)=>{if(f.p<0){const q=floor(p[i]);assert.ok(Math.abs(q[0]-q[1])<.02,`${place}: foot ${i} is ${q[0]-q[1]} m off the ground`);if(held.has(i))assert.ok(C.len(C.sub(held.get(i),p[i]))<.02,`foot ${i} stays where it stands: ${C.len(C.sub(held.get(i),p[i]))}`);held.set(i,p[i]);off=Math.max(off,f.off||0);}else held.delete(i);});bend=Math.max(bend,lean());}});
+  far=C.len(C.sub(t.P,from));assert.ok(far>15,`${place}: ${far} m on its way`);assert.ok(bend<5.6,'lean '+bend);assert.ok(off<.02*w.h,'its legs reach the ground: '+off);}
+});
+test('it stops before a slope its legs cannot take, says so, and may turn back',async()=>{
+ // A step of the mesa country: level for 45 m ahead (its way at the start is −z, −v on the map), then a wall of 25 m.
+ const spot=[70468,-49493],h=b=>G.landAt(6,spot[0],spot[1]+b,12.8);assert.ok(Math.abs(h(-40)-h(0))<1.5&&h(-60)-h(-40)>20,'the wall ahead');
+ const t=await walk('tatooine',spot);t.throttle=1;flight.step(45);assert.equal(t.warn,'斜面が急で進めません');assert.ok(C.len(t.V)<.05,'it stands: '+C.len(t.V));const gone=-t.P[2];assert.ok(gone>20&&gone<46,'before the wall: '+gone);const at=[...t.P];t.throttle=null;t.tele=run('TRIAL_TELEGRAPH.findIndex(q=>q[1]<0)');assert.ok(t.tele>=0,'the lever has a place astern');flight.step(12);assert.ok(C.len(C.sub(t.P,at))>3,'and back it goes');
+});
+test('water deeper than its legs are at home in stops it; a shallow one does not',async()=>{
+ // Off a shore, where the sea is 2 m deep and grows deeper by 18 cm every 10 m.
+ const spot=[245398,403662];assert.ok(G.landAt(2,...spot,12.8)>-2.1&&G.landAt(2,spot[0],spot[1]-40,12.8)<-2.7);
+ const t=await walk('naboo',spot);t.throttle=1;flight.step(3);assert.equal(t.warn,'');flight.step(25);assert.equal(t.warn,'水が深くて進めません');assert.ok(-t.P[2]>2,'it had gone on where it was shallow');const deep=Math.max(...feet().map(p=>{const q=floor(p);return q[2]-q[1];}));assert.ok(deep>0&&deep<=.6*t.walk.w.h,'it stands in the water: '+deep);
+});
+test('on Coruscant it walks on the level deck as before, and the button takes it from world to world and back',async()=>{
+ const t=await walk(null);assert.equal(t.sysKey,'coruscant');assert.equal(t.landUV,null);assert.ok(t.walk.w.feet.every(f=>!f.y));const seen=[t.sysKey];for(let i=0;i<6;i++){run('trialPlaceNext()');seen.push(t.sysKey);assert.equal(!!t.landUV,t.sysKey!=='coruscant',t.sysKey);}
+ assert.deepEqual(seen,['coruscant','tatooine','hoth','endor','naboo','geonosis','coruscant']);view.pland=null;run('trialPlaceNext()');assert.equal(t.sysKey,'coruscant');assert.match(flight.notes.at(-1),/変えられません/);
+});
