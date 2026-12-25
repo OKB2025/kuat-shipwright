@@ -43,6 +43,8 @@ test('a save keeps densities and any thickness; a partition takes plating that w
 
 // One generator; the frames are negligible (secMass), so what reaches the generator is what the plating lets by.
 // 2026-12-21 user「集中防御は集中防御で重要区画を囲う装甲部分(重要区画が離れてると重くなる)」「反応炉の装甲は反応炉のパーツ側で設定する」.
+// 2026-12-24 #205 (user「装甲は実際にモジュール扱いで」) the wear of the box, the reactor's plating and the partitions is read by plate in u.surfaceArmor
+// ('cit:fore', 'wall:0', 'cut:7'); it was u.citBox, u.citWall[0] and u.partWall[7]. What the cases say of it is unchanged.
 function unit(citadel,partitions,wall){const m={k:'reactor',name:'reactor',crew:0,share:1,vol:1e6,w:1,at:.5,y:0,z:0,vital:1,...(wall?{wall}:{})};
  return {p:{modules:[m],len:100,width:35,height:20,sections:[1],secMass:[1e-9],crewNeed:0,...(citadel?{citadel}:{}),...(partitions?{partitions}:{})},mods:[1],crew:0,secOf:[0],sec:[{s:1e-9,max:1e-9}],fire:[0],secLost:[]};}
 const ctx={ev(){},rand:()=>.5,time:0,sunk(){},out(){}};
@@ -52,14 +54,14 @@ test('the vital box takes a shot once, with the slant of the face it crosses',()
  const t=C.armorNeed(1)/4990*1.001,box={t,dens:4990,area:1e5,box:BOX};
  const a=unit(box,FRAME),ra=C.combatPenetrate(ctx,a,0,2,.99,null,1,.99,[50,0,0]);assert.equal(a.mods[0],1,'the reactor is untouched');near(ra.citadel,.99,1e-6);
  const b=unit(null,FRAME);C.combatPenetrate(ctx,b,0,2,.99,null,1,.99,[50,0,0]);assert.ok(b.mods[0]<1,'without the box the shot reaches it');
- const c=unit(box,FRAME);C.combatPenetrate(ctx,c,0,2,5,null,1,5,[50,0,0]);assert.ok(c.mods[0]<1,'a 5 TT shot goes through');assert.ok(c.citBox.integrity<1,'and leaves a hole');
+ const c=unit(box,FRAME);C.combatPenetrate(ctx,c,0,2,5,null,1,5,[50,0,0]);assert.ok(c.mods[0]<1,'a 5 TT shot goes through');assert.ok(c.surfaceArmor['cit:fore'].integrity<1,'and leaves a hole');
  const thin={...box,t:t*.6},d=unit(thin,FRAME);C.combatPenetrate(ctx,d,0,2,.99,null,1,.99,[50,0,0]);assert.ok(d.mods[0]<1,'0.6 of the plate square-on lets it by');
  const e=unit(thin,FRAME);C.combatPenetrate(ctx,e,0,2,.99,null,1,.99,[30,0,17.5]);assert.equal(e.mods[0],1,'from a slant through the side (cos ≈ 0.50) the same plate holds');
  const g=unit(box,FRAME);C.combatPenetrate(ctx,g,0,2,.99,null,1,.99,[15,10,0]);assert.ok(g.mods[0]<1,'the top is open (user: the box walls the bow face and both sides)');
 });
 test('the reactor\'s own plating is met before it, the box or not',()=>{
  const t=C.armorNeed(1)/4990*1.001,a=unit(null,null,{A:1e5,t,dens:4990}),ra=C.combatPenetrate(ctx,a,0,2,.99,null,1,.99);assert.equal(a.mods[0],1);near(ra.citadel,.99,1e-6);
- const b=unit(null,null,{A:1e5,t,dens:4990});C.combatPenetrate(ctx,b,0,2,5,null,1,5);assert.ok(b.mods[0]<1);assert.ok(b.citWall[0].integrity<1);
+ const b=unit(null,null,{A:1e5,t,dens:4990});C.combatPenetrate(ctx,b,0,2,5,null,1,5);assert.ok(b.mods[0]<1);assert.ok(b.surfaceArmor['wall:0'].integrity<1);
 });
 test('concentrated protection is one box round every vital part; a reactor carries its own plating',()=>{
  const s=box();s.parts=[{id:1,k:'gen',c:[100,40,0],d:20},{id:2,k:'hyper',c:[200,40,0],d:10}];s.nextId=3;s.armor={hull:.45,cit:2,hullDens:C.ARMOR_DENSITY.max,citDens:1000};
@@ -67,7 +69,7 @@ test('concentrated protection is one box round every vital part; a reactor carri
  const d=[b[3]-b[0],b[4]-b[1],b[5]-b[2]];near(S.citArea,d[1]*d[2]+2*d[0]*d[1],1e-9)/* bow face and both sides (user「前面＋左右の側面」) */;
  s.parts[1].c=[260,40,0];const far=C.computeStats(s);assert.ok(far.citArea>S.citArea,'further apart, a bigger box');assert.ok(far.armorMass>S.armorMass,'and heavier');
  assert.equal(C.setReactorWall(s,1,3,2000).ok,true);assert.equal(C.setReactorWall(s,2,3,2000).ok,false,'only a reactor');
- const W=C.computeStats(s);assert.equal(W.reactorWall.length,1);near(W.reactorWallMass,W.reactorWall[0].area*3*2000,1e-9);near(W.armorMass-far.armorMass,W.reactorWallMass,1e-6);
+ const W=C.computeStats(s);assert.equal(W.reactorWall.length,1);near(W.reactorWallMass,W.reactorWall[0].area*3*2000,1e-9);/* 2026-12-24 #210 (user「中のパーツは装甲を跨ぐと貫通する(パーツの方が優先され弱点になる)」): with a record of its faces (the reactor's plating makes one) the hyperdrive in the narrowing bow opens the skin's plating where it reaches it */const open=W.skinOpen.reduce((n,o)=>n+o.mass,0);assert.deepEqual([...W.skinOpen.flatMap(o=>[...o.parts]).map(p=>p.id)],[2]);assert.equal(far.skinOpen,undefined);near(W.armorMass-far.armorMass+open,W.reactorWallMass,1e-6);
  const back=C.deserialize(C.serialize(s));same({t:back.parts.find(p=>p.id===1).wallT,d:back.parts.find(p=>p.id===1).wallDens},{t:3,d:2000},'a save keeps it');
  assert.equal(C.setReactorWall(s,1,0,2000).ok,true);assert.equal(s.parts[0].wallT,undefined);
 });
@@ -76,7 +78,7 @@ test('an armored partition between the entry point and the generator takes the s
  const t=C.armorNeed(.5)/4990*1.001,plane={id:7,axis:0,at:.75,lo:[0,-1,-1],hi:[1,1,1],area:1e5,t,dens:4990},P={frame:[100,10,17.5],planes:[plane]};
  const a=unit(null,P),ra=C.combatPenetrate(ctx,a,0,2,.49,null,1,.49,[50,0,0])/* entry at the bow end (normalized x 1), generator at x .5 */;
  assert.equal(a.mods[0],1,'held by the partition');near(ra.partition,.49,1e-6);
- const b=unit(null,P);C.combatPenetrate(ctx,b,0,2,2,null,1,2,[50,0,0]);assert.ok(b.mods[0]<1,'a 2 TT shot goes through');assert.ok(b.partWall[7].integrity<1);
+ const b=unit(null,P);C.combatPenetrate(ctx,b,0,2,2,null,1,2,[50,0,0]);assert.ok(b.mods[0]<1,'a 2 TT shot goes through');assert.ok(b.surfaceArmor['cut:7'].integrity<1);
  const c=unit(null,P),rc=C.combatPenetrate(ctx,c,0,2,.49,null,1,.49);assert.ok(c.mods[0]<1,'no entry point: no partition on the way');assert.equal(rc.partition,undefined);
  const d=unit(null,P);C.combatPenetrate(ctx,d,0,2,.49,null,1,.49,[-50,0,0]);assert.ok(d.mods[0]<1,'from the stern the partition is not on the way');
 });

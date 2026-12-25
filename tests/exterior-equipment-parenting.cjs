@@ -48,8 +48,9 @@ test('a late normal-equipment result cannot commit after its parent changes',()=
  const s=fixture(),r=C.solvePlacement(s,equipment(),request());assert.equal(r.ok,true,r.error);s.parts[0].c[0]+=1;const commit=C.acceptPlacementResult(s,r);assert.equal(commit.ok,false);assert.equal(commit.code,'parent-stale');assert.equal(s.parts.length,1);
 });
 
-test('a catalogue bridge body keeps its real reference dimensions through ordinary mounting and parent rotation',()=>{
- const s=fixture();s.parts[0].s=[2000,2000,1000];const hit={p:[0,500,0],n:[0,1,0]},source=C.alignStructure({id:-1,...C.equipmentOptions('isdBridge')},hit,'surface'),size=plain(source.s),r=C.commitPlacement(s,source,{mode:'direct',parentStructureId:1,hit});assert.equal(r.ok,true,r.error);const p=r.part;assert.equal(p.equipmentId,'isdBridge');assert.deepEqual(plain(p.s),size);assert.equal(p._placementGeometry,undefined);
+/* 2026-12-24 #209 (user「統合艦橋も廃止。」): the bridge body is out of the catalogue; the fire-control device (isdFireDirector), the other equipment that is a structure, stands for it here (was isdBridge; that test had failed on main since the body's own mesh was refused as a mounting: 面同士が交差します). */
+test('a catalogue structure keeps its real reference dimensions through ordinary mounting and parent rotation',()=>{
+ const s=fixture();s.parts[0].s=[2000,2000,1000];const hit={p:[0,500,0],n:[0,1,0]},source=C.alignStructure({id:-1,...C.equipmentOptions('isdFireDirector')},hit,'surface'),size=plain(source.s),r=C.commitPlacement(s,source,{mode:'direct',parentStructureId:1,hit});assert.equal(r.ok,true,r.error);const p=r.part;assert.equal(p.equipmentId,'isdFireDirector');assert.deepEqual(plain(p.s),size);assert.equal(p._placementGeometry,undefined);
  const c=plain(p.c);s.parts[0].roll=27;C.updatePlacementChildren(s,1);assert.deepEqual(plain(p.s),size);assert.equal(p.placement.mode,'direct');assert.deepEqual(plain(p.c),c,'stage B: not carried by the turned parent');
 });
 

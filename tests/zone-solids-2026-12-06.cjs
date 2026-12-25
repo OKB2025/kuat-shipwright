@@ -92,7 +92,7 @@ test('the warnings point at the held parts; a part that also overlaps another is
 test('the see-through view draws every zone and every part see-through, the crew zone faintest, from the same data',()=>{
  assert.match(gfx,/function meshZones\(solids,kinds,picked=null\)/);
  assert.match(gfx,/const XRAY_PART_ALPHA=\.62,XRAY_ZONE_ALPHA=\.32,XRAY_CREW_ALPHA=\.08/);assert.doesNotMatch(gfx.slice(gfx.indexOf("if (opt.mode === 'xray') {"),gfx.indexOf("this.drawRays(m, ['hatchRay'], 0.8);")),/drawMesh\('(?:gen|interior|fits|preview|plant)', m, 1\b/,'no part is drawn opaque in the see-through view');
- assert.match(gfx,/this\.drawMesh\('zonePick', m, 0\.42, 0\.55\);\n\s*this\.drawRays\(m, \['hatchRay'\], 0\.8\);/,'the zone being edited last, before the ray shields');
+ /* 2026-12-24 #205 expectation changed (user「透視で見える装甲は区画の装甲だけじゃなく船体の装甲も」): the armour plate picked in a structure's window is drawn with it */assert.match(gfx,/this\.drawMesh\('zonePick', m, 0\.42, 0\.55\);this\.drawMesh\('platePick', m, 0\.42, 0\.55\);\n\s*this\.drawRays\(m, \['hatchRay'\], 0\.8\);/,'the zone being edited last, before the ray shields');
  assert.equal((gfx.match(/drawMesh\('zoneFill'/g)||[]).length,1);assert.match(gfx,/rasterMesh\(this\.meshes\.zoneFill\?\.geo,'zoneFill',XRAY_ZONE_ALPHA,null\)/);
  assert.match(app,/function zoneFillActive\(\)\{return !!ship&&st\.view==='xray'&&fleet\.mode==='design'&&!trial\.on&&!voy\.open;\}/);
  /* 2026-12-11 #110 expectation changed: the editor draws the shaped picture at once (zoneSolidsShaped, with the empty zone picked in the zone editor), keeping the last picture of the

@@ -5,12 +5,13 @@
 // an unchanged design must bump one of those versions in the same change. This test recomputes the rows
 // of a few small examples from their saved designs with the current code and compares them with the
 // stored rows: a difference under an unchanged model key is a forgotten bump.
-// KS_PROFILE_VERSION_KEYS=a,b selects other examples (default: two small ships, about a minute).
+// KS_PROFILE_VERSION_KEYS=a,b selects other examples (default: two ships that are quick to work out, about two minutes).
+// 2026-12-24 (#209): the default was gr75,cr90, two ships that have not been bundled since 2026-12-05 (user「全て空にする」), so nothing was compared.
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));
 const G=require(path.join(root,'scripts/update-ship-examples.cjs')),F=require(path.join(root,'scripts/example-files.cjs'));
 const {C,R,data}=G.loadRuntime(root);
-const keys=(process.env.KS_PROFILE_VERSION_KEYS||'gr75,cr90').split(',').filter(Boolean);
+const keys=(process.env.KS_PROFILE_VERSION_KEYS||'munificent,recusant').split(',').filter(Boolean);
 const plain=x=>JSON.parse(JSON.stringify(x));
 // The stored form of a freshly computed row (what scripts/refresh-examples.cjs would write).
 function recomputed(key){

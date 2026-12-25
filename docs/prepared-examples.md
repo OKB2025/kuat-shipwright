@@ -10,7 +10,7 @@
 
 | ファイル | 内容 | 用途 |
 | --- | --- | --- |
-| `data/examples/<作例キー>/design.json.gz` | 作例の保存設計（gzip 圧縮した JSON）。艦艇 28 隻のほか、艦載機と旧作例も含む | 設計を開く・艦隊戦に出すときの読み込み |
+| `data/examples/<作例キー>/design.json.gz` | 作例の保存設計（gzip 圧縮した JSON）。艦艇 14 隻と航空機 18 機（2026-12-24） | 設計を開く・艦隊戦に出すときの読み込み |
 | `data/examples/<作例キー>/combat.json` | 艦隊用プロファイル、諸元、価格（カタログの行）。艦艇だけ | 艦隊編成・出撃画面の表示、費用上限 |
 | `data/examples/manifest.json` | 船ごと・設計と戦闘ごとの SHA-256（schema 2。ソースのハッシュは持たない） | ファイルの検査 |
 | `data/fleet.js` | 上の 3 つから組み立てたカタログ（`YardFleetData.designs` と `blueprints`） | ゲームが読み込むファイル |
@@ -47,8 +47,8 @@
 
 上げ忘れは `tests/example-profile-version.cjs` が見つける。保存設計から行を計算し直し、版番号が同じなのに数値が違えば失敗する。
 
-- 既定は小さい 2 隻（gr75、cr90。約 1 分）。
-- リリース前には全艦で実行する（約 20 分）：`KS_PROFILE_VERSION_KEYS=<28 隻をカンマで区切る> node --test tests/example-profile-version.cjs`
+- 既定は計算の軽い 2 隻（munificent、recusant。約 2 分。2026-12-24 までは、もう同封していない gr75・cr90 だった）。
+- リリース前には全艦で実行する（約 1 時間）：`KS_PROFILE_VERSION_KEYS=<14 隻をカンマで区切る> node --max-old-space-size=4000 --test tests/example-profile-version.cjs`
 
 ## 更新（作成用）
 

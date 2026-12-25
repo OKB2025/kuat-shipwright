@@ -196,7 +196,7 @@ function packCaches(s, options) {
   for (const l of ['parts', 'fits', 'hatches']) for (const it of s[l]) refs.set(it, {$r: l, id: it.id});
   const memo = new Map();
   const conv = (v, key) => {
-    if (key === 'geoFlat' || key === 'exposedTriangles') return undefined;
+    if (key === 'geoFlat' || key === 'exposedTriangles' || key === 'platedTriangles'/* #208 the page needs the plating's area alone */) return undefined;
     if (options?.authoring && key === '_lockedCache') return undefined;
     if (v === null || typeof v !== 'object') return typeof v === 'function' ? undefined : v;
     // Native compartment caches can refer back to the common simulation view.
@@ -443,9 +443,26 @@ function placementResolution(job, resolution) {
     placementDraftStatus: C.placementDraftStatus(ship)});
 }
 
+// 2026-12-24 #205: the skin's plating for the see-through view (Core.armorShellWork, Gfx.meshArmorPlates), after the survey of the faces and before the figures, only while that view is on (view.plates).
+// Up to 10 s for a new Lucrehulk, so it goes in steps and a newer edit stops it; the bodies that are done are kept. An edit that changes no plate is answered with `same`.
+let platesOut = null, stateGen = null, stateDesign = null;
+async function platesPass() {
+  try { await platesMake(); } catch (e) { platesOut = null; post({type: 'hullPlates', gen: stateGen, error: String(e?.stack || e)}); }/* a picture only: the figures go on without it */
+}
+async function platesMake() {
+  const t0 = now(), work = C.armorShellWork(ship); let began = t0, step;
+  while (!(step = work.next()).done) if (now() - began > 30) { await phaseYield(); if (queue.some(j => j.type === 'update')) return; began = now(); }
+  const bodies = step.value;
+  if (platesOut?.ship === ship && platesOut.bodies.length === bodies.length && bodies.every((b, i) => b === platesOut.bodies[i])) { post({type: 'hullPlates', gen: stateGen, same: true}); return; }
+  const transfer = [], m = G.meshArmorPlates(bodies);
+  const sides = bodies.flatMap(b => b.outer || []), outer = new Float32Array(sides.reduce((n, T) => n + T.length, 0)); let at = 0; for (const T of sides) { outer.set(T, at); at += T.length; }/* the skin over the plates, for the zones' picture: never drawn */
+  transfer.push(outer.buffer); post({type: 'hullPlates', gen: stateGen, geo: geoOut(m.mesh, transfer), lines: linesOut(m.lines, transfer), ranges: m.ranges, outer, platesMs: now() - t0}, transfer);
+  platesOut = {ship, bodies};
+}
+
 async function handleUpdate(job) {
   const t0 = now();
-  applyState(job);
+  applyState(job); stateGen = job.gen; if (job.reset || job.designId !== stateDesign/* undo to another design: the page has let its plates go */) platesOut = null; stateDesign = job.designId;
   // Fitted source/parent revisions are resolved before authoring meshes and
   // exact picking caches are published, including the early geometry packet.
   if (typeof C.refreshPlacementGeometry === 'function') placementResolution(job, C.refreshPlacementGeometry(ship));
@@ -490,6 +507,7 @@ async function handleUpdate(job) {
     out.surfaceMs = now() - started; out.totalMs = now() - t0;
     post(out);
   }
+  if (view.plates) { await phaseYield(); if (queue.some(j => j.type === 'update')) return; await platesPass(); }
   if (job.stats === false) return;
   // Stats wait for a short quiet period so continuous edits keep the
   // geometry responsive. A newer edit cancels this run.
@@ -850,7 +868,7 @@ async function handleBuild(job) {
   const disk = await diskGet('k:' + job.key);
   if (disk && disk.state) { try { b = JSON.parse(disk.state); if (!disk.caches || !restoreCaches(b, disk.caches)) C.syncCompartments(b); src = 'disk'; } catch (e) { b = null; } }
   if (!b) { b = await loadExample(job.key); C.remount(b, {keepFitPose: true}); C.syncCompartments(b);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */ }
-  ship = b; shipGen++; hullKey = ''; lastInfo = null; lastOverlap = '';
+  ship = b; shipGen++; stateGen = null; hullKey = ''; lastInfo = null; lastOverlap = '';
   const state = settledState = C.publicJSON(ship);
   post({type: 'built', id: job.id, key: job.key, state, ms: now() - t0, src});
   if (src === 'built') diskPut({id: 'k:' + job.key, state});
@@ -1076,7 +1094,7 @@ async function fleetJob(job) {
 }
 
 function handleOp(job) {
-  applyState(job);
+  applyState(job); stateGen = null;
   C.syncCompartments(ship);
   let result = null;
   switch (job.op) {
@@ -1084,6 +1102,7 @@ function handleOp(job) {
     case 'surfaceAuto': result = C.autoConfigureSurfaces(ship, job.args?.[0] || {}); break;
     default: throw new Error('unknown operation ' + job.op);
   }
+  if (!result) stateGen = job.gen; // nothing found, nothing changed: this is still the design of that generation, whose plates may be asked for next
   post({type: 'op', id: job.id, result, state: C.publicJSON(ship)});
 }
 
@@ -1102,6 +1121,7 @@ async function pump() {
         else if (job.type === 'trialRays') handleTrialRays(job);
         else if (job.type === 'trialEnd') trialHold = null;
         else if (job.type === 'op') handleOp(job);
+        else if (job.type === 'hullPlates') { if (ship && stateGen != null && view.plates) await platesPass(); }
         else if (job.type === 'ping') post({type: 'pong', id: job.id});
       } catch (e) {
         post({type: 'error', job: job.type, id: job.id, gen: job.gen, message: String(e && e.message || e), stack: String(e && e.stack || ''), ...(e?.code ? {code: e.code} : {})});
@@ -1113,6 +1133,7 @@ function receive(msg) {
   if (!msg || !msg.type) return;
   if (msg.type === 'cancelPlacement') { cancelPlacement(msg); return; }
   if (msg.type === 'placementGeneration') { placementGeneration(msg); return; }
+  if (msg.type === 'hullPlates') { view = {...view, plates: true}; for (const j of queue) if (j.type === 'update') j.view = {...(j.view || view), plates: true}; }/* #205 the see-through view was turned on: an update that is under way makes them too, and one that was sent before and still waits here */
   if (msg.type === 'update' || isPlacementJob(msg)) placementGeneration(msg);
   if (isPlacementJob(msg)) {
     if (msg.designId == null || msg.operationId == null || !Number.isSafeInteger(msg.gen) || msg.gen < 0) {
@@ -1133,7 +1154,7 @@ function receive(msg) {
   if (msg.type === 'update') {
     // Only the newest design matters; merge the dirty flags of skipped edits.
     const old = queue.find(j => j.type === 'update');
-    if (old) { old.what = Array.from(new Set([...(old.what || []), ...(msg.what || [])])); old.reset = old.reset || msg.reset; Object.assign(old, {gen: msg.gen, state: msg.state, view: msg.view || old.view, stats: msg.stats, statsDelay: msg.statsDelay}); }
+    if (old) { old.what = Array.from(new Set([...(old.what || []), ...(msg.what || [])])); old.reset = old.reset || msg.reset; Object.assign(old, {gen: msg.gen, designId: msg.designId/* 2026-12-25 review: an undo to another design that catches up with a waiting edit is that design's; with the edit's id its plates were taken for already sent */, state: msg.state, view: msg.view || old.view, stats: msg.stats, statsDelay: msg.statsDelay}); }
     else queue.push(msg);
     // An edit should not wait for the previous generation's stats debounce.
     if (wakeStats) wakeStats();

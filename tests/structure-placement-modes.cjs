@@ -10,7 +10,7 @@ function add(s,parentId=1,mode='horizontal',origin=[0,100,0],direction=[0,-1,0],
 test('definitions publish capability metadata for late equipment and normal exterior fittings',()=>{
  for(const k of ['struct','cargo','gen','sbeam','hion'])assert.ok(C.PARTS[k].placement,k);
  assert.deepEqual(Array.from(C.placementCapability('struct').allowedModes),['horizontal','vertical','surface']);
- assert.deepEqual(Array.from(C.placementCapability(C.equipmentOptions('isdBridge')).allowedModes),['direct']);
+ assert.deepEqual(Array.from(C.placementCapability(C.equipmentOptions('isdFireDirector')/* 2026-12-24 #209 was isdBridge (user「統合艦橋も廃止。」): this is the other equipment that is a structure */).allowedModes),['direct']);
  for(const k of Object.keys(C.FITS)){const cap=C.placementCapability({k,_fit:true});assert.equal(cap.space,'exterior',k);assert.deepEqual(Array.from(cap.allowedModes),['direct'],k);}
 });
 

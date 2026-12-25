@@ -16,7 +16,7 @@ const findSel=()=>null,partInfoHTML=()=>'',selItem=()=>ship.parts[0],twinOfItem=
 const fitBtn=(k,on,data)=>'<button data-'+data+'="'+k+'"></button>',storeCapText=()=>'';
 function reset(small=true){
  ship={name:'test',hull:small?{L:20,W:12,H:4}:{L:300,W:100,H:40},shipClass:small?'starfighter':'frigate',zoning:small?'parts':'decks'/* 2026-12-22 #182 (user「区画ありか無しで選べる」): the list goes by the design's own pick, no longer by its size */,parts:[],fits:[],armor:{hull:.01,cit:0},keel:'std'};
- Object.assign(st,{tab:'mod',group:'power',part:'gen',partTool:'place',fit:'stl',fitTool:'place',bridge:'podBridge',bridgeTool:'place',bridgeMode:'body',size:{gen:110},sizeCraft:{},placeBy:Object.fromEntries(Object.keys(C.PARTS).map(k=>[k,'inside'])),structSize:[180,110,60],roomSize:[120,60,24],structForm:'trap',structTaper:0,structPlate:false,structLight:false,sel:null,ped:0,pedShape:'round',pedSize:1,engineDir:[-1,0,0],fill:[.2,.8]});
+ Object.assign(st,{tab:'mod',group:'power',part:'gen',partTool:'place',fit:'stl',fitTool:'place',size:{gen:110},sizeCraft:{},placeBy:Object.fromEntries(Object.keys(C.PARTS).map(k=>[k,'inside'])),structSize:[180,110,60],roomSize:[120,60,24],structForm:'trap',structTaper:0,structPlate:false,structLight:false,sel:null,ped:0,pedShape:'round',pedSize:1,engineDir:[-1,0,0],fill:[.2,.8]});
 }
 `);
 section('const PART_KEYS =','// v23 (UI-008)');
@@ -42,9 +42,8 @@ test('all hull classes offer the same weapons, placeable parts, command rooms an
   for(const k of ['stl','oct40','ion','refVen','venSide70'])assert.equal(weapons.filter(v=>v===k).length,1,k+' appears once');
   for(const k of ['refISD','refISDh','refIon','refIonH','casemate40'])assert.equal(weapons.includes(k),false,k+' is migration input only');
   assert.deepEqual(plain(run('layoutGroups().find(g=>g[0]==="command")')),['command','指揮・艦橋']);
-  run('openCommandMenu("body");craftPaletteGuard();');assert.equal(run('st.tab'),'bridge');assert.equal(run('st.bridgeMode'),'body');
-  run('openCommandMenu("windows");craftPaletteGuard();');assert.equal(run('st.tab'),'bridge');assert.equal(run('st.bridgeMode'),'body');/* 2026-12-09 #88 (user「小型艦橋、塔型艦橋、大型司令部も廃止」): was 'windows' (the row of the three bridge fits); that row is gone, so asking for it opens the bridge bodies */
-  run('openCommandMenu("rooms");craftPaletteGuard();');assert.equal(run('st.tab'),'mod');assert.equal(run('st.group'),'command');assert.equal(run('C.PARTS[st.part].group'),'command');
+  /* 2026-12-24 #209 expectation changed (user「統合艦橋も廃止。」): the menu's row of bridge bodies (tab 'bridge') is gone with the last body, as the row of the three bridge fits went on 2026-12-09 (#88): the menu opens the command rooms */
+  run('openCommandMenu();craftPaletteGuard();');assert.equal(run('st.tab'),'mod');assert.equal(run('st.group'),'command');assert.equal(run('C.PARTS[st.part].group'),'command');
   if(small){context.smallOffered=offered;context.smallWeapons=weapons.slice().sort();}
   else{/* 2026-12-16 #135 expectation changed (user「小型機は区画化か非区画化かを選べる」): a craft that is not divided into decks places the zone-only parts (cargo hold, heat converter) and has no zone boxes, a ship the other way round; the rest of the list is the same. It was deepEqual(offered, smallOffered). */
    const boxes=JSON.parse(run('JSON.stringify(Object.keys(C.ZONE_BOX_PARTS))')),only=plain(run('C.ZONE_ONLY_PARTS')),zoneDep=k=>only.includes(k)||boxes.includes(k);

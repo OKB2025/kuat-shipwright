@@ -33,7 +33,9 @@ function setup(){
 }
 
 test('weapon shortcuts select the wall-deck tool and return to point-defense placement without stale import or grid settings',()=>{
- const run=setup();run("st.importRaw={old:true};st.equipmentId='isdBridge';st.sel={list:'parts',id:host.id};st.template={old:true};click({sponsonCreate:''})");
+ // 2026-12-24 (#209, user「統合艦橋も廃止。」): the equipment that stands selected before the shortcut was the integrated bridge, which can no longer be
+ // placed; the sensor array (isdSensor) stands in for it. What the test asserts is unchanged.
+ const run=setup();run("st.importRaw={old:true};st.equipmentId='isdSensor';st.sel={list:'parts',id:host.id};st.template={old:true};click({sponsonCreate:''})");
  assert.equal(run('isSponsonPlacement()'),true);assert.equal(run('tool()'),'part');assert.equal(run('st.importRaw'),null);assert.equal(run('st.template'),null);assert.equal(run('st.alignment'),'none');assert.equal(run('st.equipmentId'),null);assert.match(run('hintText()'),/壁をタップ/);
  run("click({sponsonWeapon:''})");assert.equal(run('tool()'),'fit');assert.equal(run('st.fit'),'pd');assert.equal(run('st.group'),'weapons');assert.equal(run('st.weaponMount'),'auto');assert.equal(run('st.sel'),null);
 });

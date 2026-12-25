@@ -28,7 +28,7 @@ function setup(){
   ['function seg(','function silhouette('],['const fmtM =','function baseFitEditor('],
   ['const HULL_FOLLOW =','// Length, beam and depth:'],['function hullDimsHTML(','// v22.3 The hull\'s sections:'],
   ['function partCard(','function isAeroKind('],['function unalignedPartPreview(','function notchBox('],
-  ['function structureControls(','// v21 A superweapon\'s controls:'],['function structureZoneFillHTML(','function bodyRoleHTML('],/* 2026-12-07 #89b: v3PartEditor calls it */['function v3PartEditor(){','function fitPositionSliders('],
+  ['function structureControls(','// v21 A superweapon\'s controls:'],['function structureZoneFillHTML(','function weaponYawControls('/* 2026-12-24 #209 (user「統合艦橋も廃止。」): bodyRoleHTML, the controls of the retired bridge body, stood between them */],/* 2026-12-07 #89b: v3PartEditor calls it */['function v3PartEditor(){','function fitPositionSliders('],
   ['function fitPositionSliders(','function fitPairHTML('],['function deckFieldsHTML(','function partEditor(){']/* 2026-12-16 #135: partEditor adds the deck fields */,['function partEditor(){','function bindRealism(){'],
   ['function zoningPick(','function zoningHTML('],/* 2026-12-22 #182 (user「区画ありか無しで選べる」): the new-design screen has the zones pick */
   ['function titleNewHTML()','function titleLoadHTML()'],

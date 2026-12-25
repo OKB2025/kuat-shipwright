@@ -49,10 +49,11 @@ test('a control-systems or command fill serves as the part of its kind; the whol
  assert.equal(C.normalizeZones({version:1,nextId:2,root:{id:1,kind:'command'}}),null,'a saved partition cannot hold them (loads as empty)');
 });
 
-test('the ISD bridge body is filled with command zone and has no built-in fire-control or navigation rooms',()=>{
- const B=C.BRIDGE_BODY_COMMAND.isd_bridge;assert.equal(B.fill,'command');assert.equal(B.rooms,undefined);assert.equal(B.fireControl,undefined);assert.equal(B.navigation,undefined);
- const p={id:5,k:'struct',form:'reference',skinAsset:'isd_bridge'};assert.equal(C.structureZoneFill(p),'command');
- assert.equal(C.structureZoneFill({...p,zoneFill:'none'}),null,'set to follow the partition');assert.equal(C.structureZoneFill({...p,zoneFill:'hangar'}),'hangar')/* #135 fixture changed: hangar (the crew kind is gone) */;assert.equal(C.structureZoneFill({...p,zoneFill:'crew'}),'command','#135: a retired crew setting is not a kind, so the bridge body keeps its default');
+/* 2026-12-24 #209 expectation changed (user「統合艦橋も廃止。」): the bridge body that was filled with command zone by itself (BRIDGE_BODY_COMMAND) is retired. A structure of its look follows the partition as any other until its
+   zone is set; a saved body loads with 指揮区画 set (tests/integrated-bridge-retired-2026-12-24.cjs). */
+test('a structure of the old bridge body\'s look has no zone of its own until one is set',()=>{
+ const p={id:5,k:'struct',form:'reference',skinAsset:'isd_bridge'};assert.equal(C.structureZoneFill(p),null);assert.equal(C.structureZoneFill({...p,zoneFill:'command'}),'command');
+ assert.equal(C.structureZoneFill({...p,zoneFill:'none'}),null,'set to follow the partition');assert.equal(C.structureZoneFill({...p,zoneFill:'hangar'}),'hangar')/* #135 fixture changed: hangar (the crew kind is gone) */;assert.equal(C.structureZoneFill({...p,zoneFill:'crew'}),null,'#135: a retired crew setting is not a kind');
  assert.equal(C.structureZoneFill({...p,exterior:true}),null,'an exterior structure has no interior zone');
 });
 
@@ -87,15 +88,16 @@ test('a command fill counts as a command part of its volume for navigation and a
  near(V,24000,1e-6*24000,'the zone');near(F.bridgeVolume,V,1e-6*V,'in the bridge volume');
  const plain=design([box(1,[100,50,0],[200,100,60]),box(2,[300,50,0],[40,30,20]),gen,fuel]),P=C.computeStats(plain);
  assert.ok(F.navCapacity>P.navCapacity+V*.01*C.CRAFT_SYSTEMS.navCapacity*.01,'navigation from 1% of it: '+F.navCapacity+' vs '+P.navCapacity);
- const isd=design([box(1,[1000,0,0],[1600,400,200]),{id:2,k:'struct',form:'reference',skinAsset:'isd_bridge',equipmentId:'isdBridge',yaw:0,pitch:0,roll:0,c:[1500,140,0],s:C.REFERENCE_ASSETS.isd_bridge.size.slice()},{id:3,k:'gen',c:[600,0,0],d:60},{id:4,k:'fuel',c:[800,0,0],d:40}]),I=C.computeStats(isd);
- near(I.bridgeVolume,C.partVolume(isd.parts[1]),1e-6*I.bridgeVolume,'the ISD bridge body once, not its command zone again');assert.ok(I.commandVolume>0);
+ const isd=design([box(1,[1000,0,0],[1600,400,200]),{id:2,k:'struct',form:'reference',skinAsset:'isd_bridge',equipmentId:'isdBridge'/* a saved one: it loads as a structure filled with command zone (#209) */,yaw:0,pitch:0,roll:0,c:[1500,140,0],s:C.REFERENCE_ASSETS.isd_bridge.size.slice()},{id:3,k:'gen',c:[600,0,0],d:60},{id:4,k:'fuel',c:[800,0,0],d:40}]),I=C.computeStats(isd);
+ near(I.bridgeVolume,C.partVolume(isd.parts[1]),1e-6*I.bridgeVolume,'the old bridge body once');assert.ok(I.commandVolume>0);
  const zm=C.zoneMeasure(isd),hab=C.habitationSpace(isd);let n=0;for(const q of hab.points.slice(0,4000)){const a=zm.zoneAt(q),b=C.zoneAt(isd,q);if(a&&b){assert.equal(a.kind,b.kind);n++;}}assert.ok(n>0,'zoneAt agrees with the measure');
 });
 test('the zone of a filled structure is its exact volume at any size',()=>{
  for(const e of [10,20,40,100]){const d=raw([box(1,[150,50,0],[300,150,140]),box(2,[150,50,0],[e,e,e],{zoneFill:'storage',placement:{parentStructureId:1}})]);near(zoneOf(d,2).volume,e**3,1e-6*e**3,e+' m cube');}
 });
-test('a bridge body set not to command has no default command zone',()=>{
- const p={id:5,k:'struct',form:'reference',skinAsset:'isd_bridge',commandEnabled:false};assert.equal(C.structureZoneFill(p),null);assert.equal(C.structureZoneFill({...p,zoneFill:'command'}),'command','set by the builder');
+test('a saved bridge body set not to command loads with no command zone',()=>{/* 2026-12-24 #209 expectation changed (user「統合艦橋も廃止。」): was asked of the body itself, which had the zone by default */
+ const bridge=x=>design([box(1,[1000,0,0],[1600,400,200]),{id:2,k:'struct',form:'reference',skinAsset:'isd_bridge',equipmentId:'isdBridge',yaw:0,pitch:0,roll:0,c:[1500,140,0],s:C.REFERENCE_ASSETS.isd_bridge.size.slice(),commandEnabled:false,...x}]).parts[1];
+ assert.equal(C.structureZoneFill(bridge()),null);assert.equal(C.structureZoneFill(bridge({zoneFill:'command'})),'command','set by the builder');
 });
 test('a structure with no setting of its own inside a filled one keeps the filled one\'s kind',()=>{
  const d=raw([box(1,[200,50,0],[200,100,60],{zoneFill:'storage'}),box(2,[200,50,0],[60,40,30],{placement:{parentStructureId:1}})]);
