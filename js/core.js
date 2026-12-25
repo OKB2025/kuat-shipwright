@@ -9991,8 +9991,8 @@ function gunSwitchOn(u,kind,t){const o=u?.order?.[kind]||'auto';if(o==='on')retu
 // on (gunLockStep). A lock is set on one target, the one the ship fires at, and is held after GUN_LOCK.acquireS; from its first moment the
 // target is warned (u.gunWarn: counted as a threat for the shield, and a craft's shield turns to it, as a radar lock's u.lockWarn) and, on the strategic map, its side marks the locking ship
 // (gunLockMark). The turbolasers have a switch of their own (order.laser: 'auto'/'on' fire, 'off' holds), as the ion guns and the bow gun.
-// The ship a player flies (manual) aims by the player's own lock and is not gated here.
-const GUN_LOCK=Object.freeze({acquireS:2/* ★ seconds a lock takes before directed fire */,stage:4/* ★ the contact stage a lock needs on the strategic map (追跡) */,markS:10/* ★ seconds the locked side keeps the lock's source marked after the last warning */,markStage:3/* the stage that mark gives (概略位置: where it is) */});
+// The ship a player flies (manual) aims by the player's own lock and is not gated here; its guns that fire by themselves take a lock of their own (js/app.js trialAutoLock, 2026-12-25).
+const GUN_LOCK=Object.freeze({acquireS:2/* ★ seconds a lock takes before directed fire */,stage:4/* ★ the contact stage a lock needs on the strategic map (追跡) */,markS:10/* ★ seconds the locked side keeps the lock's source marked after the last warning */,markStage:3/* the stage that mark gives (概略位置: where it is) */,lapseS:1.5/* ★ a lock nobody kept for so long begins anew (2026-12-25, review: a ship flown by hand for a while fired at once when it went back to its crew); more than a battle's step */});
 // One step of a ship's gun lock on t (null: no target). ok: whether its sensors may lock (the strategic map: contact stage GUN_LOCK.stage).
 // Returns whether the lock is held (long enough to direct fire).
 // 2026-12-25 (user「主砲管制枠の機能を無くす」): a gun lock takes no slot any more. From 2026-12-06 it took one of the ship's tracking slots (shipTrackSlots),
@@ -10001,7 +10001,7 @@ const GUN_LOCK=Object.freeze({acquireS:2/* ★ seconds a lock takes before direc
 function gunLockStep(u,t,time,ok=true){
  if(!u||craftUnit(u)||u.manual){if(u?.gunLock)delete u.gunLock;return false;}
  if(!t||!ok||!Number.isFinite(time)){if(u.gunLock)delete u.gunLock;return false;}
- if(!u.gunLock||u.gunLock.target!==t.id)u.gunLock={target:t.id,since:time};
+ if(!u.gunLock||u.gunLock.target!==t.id||!(time-u.gunLock.at<=GUN_LOCK.lapseS))u.gunLock={target:t.id,since:time};
  u.gunLock={...u.gunLock,at:time}/* a new object: fleetCommit's working copy shares the plan's (Opus review 2026-12-06) */;t.gunWarn={from:u.id,at:time};/* physics review 2026-12-06: its own field, so it never overwrites a missile's radar lock (u.lockWarn: passive guidance, lockLog) */
  return time-u.gunLock.since>=GUN_LOCK.acquireS-1e-9;
 }
@@ -16699,7 +16699,7 @@ function shipCombatPowerDemand(u,want={},dt=0){
  if(p.surface?.mounts&&step>0){
   surfaceCapacitorSync(u);
   const mounts=p.surface.mounts,banks=surfaceBanks(u),factor=weaponInputFactor(p),shared={},states=mounts.map(m=>surfaceMountState(u,m,shared)),target=want.weaponTarget,query=target?surfaceFireQuery(u,target):null,distance=target?len(sub(target.pos,u.pos)):0,weights=mounts.map((m,i)=>positive(m.power)*states[i].operable*states[i].capacitorK),total=weights.reduce((a,b)=>a+b,0),byModule=new Map();
-  let actualFireW=0;const fedRows=[];
+  let actualFireW=0;const fedRows=[],first=u.manual&&u._gunsFirst?.size?u._gunsFirst:null,ratedW=[new Map(),new Map()]/* 2026-12-25 what the flown ship's guns ask for within their rated power, by load: its point defence and chosen guns, then the others */;
   for(let i=0;i<mounts.length;i++){
    const m=mounts[i],state=states[i],maxW=weights[i],roomTT=Math.max(0,state.effectiveCapacity-(banks[m.id]||0)),kIn=m.inputK>0?m.inputK:factor/* physics re-review 2026-11-25: a mount asks for its own input */,room=roomTT>weaponEnergyEpsilon(state.effectiveCapacity)?roomTT*TT*kIn/step:0;
    const firing=fireW>0?(target?mountFireGate(u,target,m,distance)/* stage 2: its switch, and by eye only within sight */*(pdMount(u,m)?0:1)/* Q-3 */*positive(m.gun+m.ion)*surfaceMountArc(u,target,m,distance,query)*state.operable*Math.max(0,want.weaponVolley??1)*TT*kIn:total>0?fireW*maxW/total:0):0;
@@ -16710,6 +16710,7 @@ function shipCombatPowerDemand(u,want={},dt=0){
    const cap=m.heat?Infinity:maxW;actualFireW+=fed?0:Math.min(cap,firing);
    const requestedInputW=fed?room:Math.min(cap,room+firing);if(fed)fedRows.push({module:m.module,w:fedW,tier:mountDirected(u,m)===false?1:0,cap:positive(m.power)*state.operable*clamp(fedW/Math.max(1e-30,positive(m.volleyTT)*kIn*state.operable),0,1)/* rated power by its share of the arc (physics review 2026-11-29) */});if(!(requestedInputW>0)&&!fed)continue;
    const mi=m.module,mod=p.modules?.[mi],id='weapons:'+mi,previous=byModule.get(id);
+   if(first){const q=ratedW[pdMount(u,m)||first.has(m.id)?0:1];q.set(id,(q.get(id)||0)+Math.min(requestedInputW,maxW));}
    if(previous)previous.requestedInputW+=requestedInputW;
    else byModule.set(id,{id,port:mod?.port||(mod?.part!=null?'p'+mod.part:undefined),domain:mod?.domain||'main',requestedInputW});
   }
@@ -16722,6 +16723,12 @@ function shipCombatPowerDemand(u,want={},dt=0){
   if(extra>0){let left=extra;const give=(r,W)=>{const load=byModule.get('weapons:'+r.module);if(load&&W>0){load.requestedInputW+=W;left-=W;}};
    for(const tier of [0,1]){const rows=fedRows.filter(r=>r.tier===tier),want=rows.reduce((n,r)=>n+r.cap,0);if(!(want>0)||!(left>0))continue;if(left>=want){for(const r of rows)give(r,r.cap);continue;}/* short: by the input of a volley, none past its rating */let pool=left;for(let pass=0;pass<3&&pool>1e-9*left;pass++){const open=rows.filter(r=>(r.got||0)<r.cap-1e-9),ws=open.reduce((n,r)=>n+r.w,0);if(!(ws>0))break;let used=0;for(const r of open){const W=Math.min(r.cap-(r.got||0),pool*r.w/ws);r.got=(r.got||0)+W;used+=W;}pool-=used;}for(const r of rows)give(r,r.got||0);}
    if(left>0)for(const r of fedRows)give(r,left*r.w/fedTotal);totalRequest+=extra;actualFireW+=extra;}
+  // 2026-12-25 (user 2026-11-28「射撃管制で射撃を行うときは管制してる砲が最優先で配分される」; the player's are the guns of the weapon chosen): where the flown ship's guns ask for more than there is, its point defence and
+  // the chosen guns are served first, up to their rated power, then the other guns up to theirs, and what is left goes to all of them by what they still ask for (the tiers of a computed ship, above). It has to be
+  // settled here: each gun is granted its own share, and surfacePowerStep moves none of it to another.
+  const budget=first?Math.min(weapons,plantLeft):Infinity;
+  if(first&&totalRequest>budget){let left=budget;const got=new Map();for(const q of ratedW){const want=[...q.values()].reduce((n,W)=>n+W,0),k=want>0?Math.min(1,left/want):0;for(const [id,W] of q)got.set(id,(got.get(id)||0)+W*k);left=Math.max(0,left-want*k);}
+   const open=weaponLoads.reduce((n,l)=>n+l.requestedInputW-(got.get(l.id)||0),0),k=open>0&&left>1e-9*budget?Math.min(1,left/open):0;for(const l of weaponLoads){const W=got.get(l.id)||0;l.requestedInputW=W+(l.requestedInputW-W)*k;}totalRequest=weaponLoads.reduce((n,l)=>n+l.requestedInputW,0);}
   const scale=totalRequest>0?Math.min(1,weapons/totalRequest):0;
   for(const load of weaponLoads)load.requestedInputW*=scale;
   weapons=totalRequest*scale;fireW=Math.min(fireW,actualFireW);
@@ -29499,8 +29506,8 @@ function lockMarked(w, c) { return Number.isFinite(c?.lockMark) && w.time - c.lo
 // A contact's stage with a lock's mark counted (Opus review 2026-12-06: readers of c.st passed over a mark on a ship never seen, so the locked
 // side's AI held still on it and its shield stayed stowed).
 function markedSt(w, c) { return lockMarked(w, c) ? Math.max(c.st || 0, C.GUN_LOCK.markStage) : (c?.st || 0); }
-function gunLockMark(w, u, t) {
- if (!sensorsOn(w) || !u.gunLock || !t || t.side === u.side) return;const sd = w.sides[t.side];if (!sd) return;const tc = sd.tc || (sd.tc = new Map());
+function gunLockMark(w, u, t, locked = !!u.gunLock/* the flown ship's guns that fire by themselves: trialAutoLock */) {
+ if (!sensorsOn(w) || !locked || !t || t.side === u.side) return;const sd = w.sides[t.side];if (!sd) return;const tc = sd.tc || (sd.tc = new Map());
  let c = tc.get(u.id);if (!c || c.sys !== u.sys) { c = {id: u.id, sys: u.sys, st: 0, since: w.time, next: 0, snr: {nu: 0, ir: 0, em: 0, rad: 0}, est: null, err: Infinity, low: 0, at: w.time}; tc.set(u.id, c); }
  const first = !lockMarked(w, c);c.lockMark = w.time;c.lockBy = t.id;c.est = u.pos.slice();c.err = Math.min(Number.isFinite(c.err) ? c.err : Infinity, 100);c.seen = w.time;
  if (first) blog(w, u.sys, `${t.name}：ロックされた（ロック元を探知）`, t);
