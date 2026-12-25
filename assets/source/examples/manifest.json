@@ -15,9 +15,9 @@
   },
   "allegiance": {
    "file": "assets/source/examples/allegiance.json.gz",
-   "gzip_sha256": "8584d3b3bbb24d0f0982982bb94c94ba408092b3b3b6aa7c2a87939f52dc848a",
-   "source_sha256": "9d9228babda54db6545c1bb12605ab17db723f65aae5402a2c34715cd0471a96",
-   "source_bytes": 1005813
+   "gzip_sha256": "8c4b97b4ad47a0b7fa8606139324d4f8cb48d8b3e0a9205aaaebd8bfeddde3f2",
+   "source_sha256": "2b32f6df1e809a4733432c2a04777dbc1049d1bbff749044b910f363fbc3b292",
+   "source_bytes": 1007747
   },
   "arc_170": {
    "file": "assets/source/examples/arc_170.json.gz",
@@ -45,15 +45,15 @@
   },
   "dreadnaught": {
    "file": "assets/source/examples/dreadnaught.json.gz",
-   "gzip_sha256": "a0c61e82ceb817113ae2f282c1d84d77ba880dec88521b3a700f80566af3d19e",
-   "source_sha256": "cc2561fcb5c3c957c852b17fb55075a8bd67588ca0f02c7fad4a9919cb68cfee",
-   "source_bytes": 348865
+   "gzip_sha256": "ecb370a0ce297d29a710e473e05567b0d624becc6c541ecc0f545d84ef83c442",
+   "source_sha256": "89a2dd66e03b5bf1e32aa48d825f6144a1c1989c75fe867508e01242f51e9bfe",
+   "source_bytes": 348793
   },
   "dreadnaught_vwing": {
    "file": "assets/source/examples/dreadnaught_vwing.json.gz",
-   "gzip_sha256": "ea54af60ee23cba55f377c4f560516ad884cad6d526d6d136d624ffb37e430f7",
-   "source_sha256": "8764e275aca7ea3e218da1ea68065e7e21ff560d407ca6297a3208c96028060d",
-   "source_bytes": 404354
+   "gzip_sha256": "e5070ba91f9fc3a0585f4859de992d15ed7ab1bdeea6cd3e96adf42933a660db",
+   "source_sha256": "cca2afdc0f5573350319ba8ef5101844cf3215b5a075039964cedca68dd55403",
+   "source_bytes": 404283
   },
   "droid_tri_fighter": {
    "file": "assets/source/examples/droid_tri_fighter.json.gz",
