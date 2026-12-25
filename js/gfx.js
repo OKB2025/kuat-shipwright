@@ -1430,12 +1430,17 @@ function cityPlan(k) {
     const c = .36 + .28 * r(), g = big > 500 ? 13 : 7; if (w > d) { const x = x0 + w * c; cut(x0, z0, x - g, z1); cut(x + g, z0, x1, z1); } else { const z = z0 + d * c; cut(x0, z0, x1, z - g); cut(x0, z + g, x1, z1); } };
   cut(-S, -S, S, S); return cityPlans[k] = lots;
 }
-// The kinds of towers. ratio: height ÷ width; flat: depth ÷ width; hold: [share of the height, share of half the width] what is solid, from the foot up.
+// The kinds of towers. ratio: height ÷ width; flat: depth ÷ width. hold: what is solid of it, as it is drawn (cityMesh): [up to this share of the height, half its width and half its depth as shares of the tower's, round?, from this share up, its middle].
+const cityStack = (round, l) => l.map(([y, x, z = x]) => [y, x, z, round]), cityPosts = (l, y, x, round) => l.map(([a, b]) => [y, x, x, round, 0, a, b]), CITY_CORNERS = [[.42, .42], [.42, -.42], [-.42, .42], [-.42, -.42]];
 const CITY_TOWERS = [
-  {name: 'step', ratio: [5, 7.5], flat: 1, hold: [[.42, 1], [.62, .8], [.8, .58], [.9, .36], [1, .08]]}, {name: 'bullet', ratio: [5.5, 8], flat: .72, hold: [[.7, 1], [.88, .8], [.97, .5]]},
-  {name: 'needle', ratio: [11, 17], flat: 1, hold: [[.13, 1], [.5, .5], [.76, .24], [1, .07]]}, {name: 'stack', ratio: [5, 7], flat: .85, hold: [[.36, 1], [.72, .85], [1, .55]]},
-  {name: 'flute', ratio: [5.5, 8], flat: 1, hold: [[.6, 1], [.76, .8], [.9, .56], [1, .1]]}, {name: 'arch', ratio: [2.2, 3.2], flat: .36, hold: [[.72, .75], [.95, .5]]},
-  {name: 'dome', ratio: [.3, .3], flat: 1, hold: [[.45, 1], [.75, .76], [.97, .4]]}, {name: 'dish', ratio: [.42, .42], flat: 1, hold: [[.35, .6], [.66, 1], [.95, .55]]}];
+  {name: 'step', ratio: [5, 7.5], flat: 1, hold: [...cityStack(false, [[.28, .5], [.5, .424], [.71, .332], [.84, .233], [.9, .09], [1, .012]]), ...cityPosts(CITY_CORNERS, .45, .125, true)]},
+  {name: 'bullet', ratio: [5.5, 8], flat: .72, hold: cityStack(true, [[.62, .5], [.72, .492], [.81, .462], [.89, .41], [.95, .325], [.985, .22], [1, .1]])},
+  {name: 'needle', ratio: [11, 17], flat: 1, hold: [...cityStack(true, [[.06, .485], [.12, .455], [.3, .28], [.49, .252], [.62, .15], [.75, .128], [.88, .043], [1, .034]]), ...cityPosts([[.34, 0], [0, .34], [-.34, 0], [0, -.34]], .24, .05, false)]},
+  {name: 'stack', ratio: [5, 7], flat: .85, hold: [[.3, .46, .4], [.48, .37, .33, false, .3, .05, 0], [.66, .45, .31, false, .48, -.04, .03], [.82, .31, .3, false, .66, .03, 0], [1, .25, .2, false, .82, .1, 0]]},
+  {name: 'flute', ratio: [5.5, 8], flat: 1, hold: cityStack(true, [[.54, .49], [.6, .43], [.75, .385], [.82, .28], [.89, .24], [.95, .12], [1, .015]])},
+  {name: 'arch', ratio: [2.2, 3.2], flat: .36, hold: cityStack(false, [[.55, .5], [.64, .495, .5], [.73, .475, .5], [.81, .43, .5], [.88, .37, .5], [.94, .29, .5], [.98, .2, .5], [1, .1, .5]])},
+  {name: 'dome', ratio: [.3, .3], flat: 1, hold: cityStack(true, [[.42, .5], [.55, .475], [.67, .455], [.77, .41], [.86, .345], [.92, .26], [.96, .15], [1, .055]])},
+  {name: 'dish', ratio: [.42, .42], flat: 1, hold: [...cityStack(true, [[.15, .345], [.38, .318]]), [.44, .37, .37, true, .38], [.5, .465, .465, true, .44], [.64, .5, .5, true, .5], ...cityStack(true, [[.76, .485], [.86, .43], [.93, .335], [.98, .215], [1, .1]]).map(h => [...h, .6])]}];
 const citySquares = new Map();
 function citySquare(i, j) {
   const key = i * 1048576 + j, was = citySquares.get(key); if (was) return was; if (citySquares.size > 24000) citySquares.clear();
@@ -1446,14 +1451,14 @@ function citySquare(i, j) {
   citySquares.set(key, q); return q;
 }
 // clear {u, v, r}: a round field where nothing is built (the vehicles' trial).
-const cityOpen = (i, j, clear, ruins) => !!clear && Math.hypot((i + .5) * CITY.cell - clear.u, (j + .5) * CITY.cell - clear.v) < clear.r + CITY.cell * .72 || !!ruins?.fields.some(f => Math.hypot((i + .5) * CITY.cell - f.u, (j + .5) * CITY.cell - f.v) < f.r - CITY.cell * .72)/* what was cleared by a great shot */;
+const cityOpen = (i, j, clear, ruins) => !!clear && Math.hypot((i + .5) * CITY.cell - clear.u, (j + .5) * CITY.cell - clear.v) < clear.r + CITY.cell * .72 || !!ruins && ruins.bare.has(i * 1048576 + j)/* what was cleared by a great shot */;
 const cityTurn = (k, a, b) => k === 0 ? [a, b] : k === 1 ? [b, -a] : k === 2 ? [-a, -b] : [-b, a];
-// What is solid on a square: boxes {u0, v0, u1, v1, top} and round ones {u, v, r, top}; id: the building it belongs to (cityThings). ruins: without what was shot away.
+// What is solid on a square: boxes {u0, v0, u1, v1, top}, and of a tower turned boxes and round ones {u, v, c, s: its turn, a, b: half its width and depth, r: about half its width, low, top}; id: the building it belongs to (cityThings). ruins: without what was shot away.
 function citySolids(q, ruins) {
-  const e = ruins?.squares.get(q.key); if (e) return e.solids || (e.solids = citySolids(q).filter(s => !(e.cut.get(s.id) <= 0)).map(s => e.cut.get(s.id) < s.top ? {...s, top: e.cut.get(s.id)} : s));
+  const e = ruins?.squares.get(q.key); if (e) return e.solids || (e.solids = citySolids(q).filter(s => !(e.cut.get(s.id) <= (s.low || 0))).map(s => e.cut.get(s.id) < s.top ? {...s, top: e.cut.get(s.id)} : s));
   if (q.solids) return q.solids; const s = [], x = (q.i + .5) * CITY.cell, z = (q.j + .5) * CITY.cell, turn = (a, b) => cityTurn(q.turn, a, b);
   if (!q.dome) for (const [id, l] of cityPlan(q.plan).entries()) for (const b of [l, ...l.top]) { const p = turn(b.x0, b.z0), o = turn(b.x1, b.z1); s.push({id, u0: x + Math.min(p[0], o[0]), v0: z + Math.min(p[1], o[1]), u1: x + Math.max(p[0], o[0]), v1: z + Math.max(p[1], o[1]), top: b.h * q.rise}); }
-  for (const [k, t] of q.towers.entries()) for (const [y, r] of CITY_TOWERS[t.kind].hold) s.push({id: 1000 + k, u: t.u, v: t.v, r: r * (t.w + t.d) / 4, top: y * t.h});
+  for (const [k, t] of q.towers.entries()) { const c = Math.cos(t.a), n = Math.sin(t.a); for (const [y, a, b, round, low = 0, px = 0, pz = 0] of CITY_TOWERS[t.kind].hold) { const mx = px * t.w, mz = pz * t.d; s.push({id: 1000 + k, u: t.u + c * mx + n * mz, v: t.v + c * mz - n * mx, c, s: n, a: a * t.w, b: b * t.d, round: !!round, r: (a * t.w + b * t.d) / 2, top: y * t.h, low: low * t.h}); } }
   return q.solids = s;
 }
 // How a round body (radius r, its lowest point y over the street) gets out of what it stands in, the shortest way: [du, dv, dy], or null when it is free. through: buildings (key + id) it is driving through.
@@ -1462,28 +1467,39 @@ function cityPush(u, v, r, y, clear, ruins, through) {
   for (let n = 0; n < 4; n++) { const U = u + out[0], V = v + out[1], Y = y + out[2]; let best = null;
     for (let i = Math.floor((U - r) / C1); i <= Math.floor((U + r) / C1); i++) for (let j = Math.floor((V - r) / C1); j <= Math.floor((V + r) / C1); j++) if (!cityOpen(i, j, clear, ruins)) for (const s of citySolids(citySquare(i, j), ruins)) {
       const up = s.top - Y; if (!(up > 0) || through?.size && through.has((i * 1048576 + j) + '/' + s.id)) continue; let x, z, d;
-      if (s.r) { x = U - s.u; z = V - s.v; const l = Math.hypot(x, z) || 1e-6; d = r + s.r - l; x /= l; z /= l; }
+      if (s.r) { if (s.low && Y + r < s.low) continue; const e = U - s.u, f = V - s.v, p = s.c * e - s.s * f, q = s.s * e + s.c * f; let m, n;
+        if (s.round) { const k = Math.hypot(p / s.a, q / s.b) || 1e-6, l = Math.hypot(p, q); d = r + (l > 1e-6 ? (1 - k) / k * l : Math.min(s.a, s.b)); m = p / s.a ** 2; n = q / s.b ** 2; const g = Math.hypot(m, n) || 1; m = g > 1e-12 && l > 1e-6 ? m / g : 1; n = l > 1e-6 ? n / g : 0; }
+        else { const cp = Math.max(-s.a, Math.min(p, s.a)), cq = Math.max(-s.b, Math.min(q, s.b)), l = Math.hypot(p - cp, q - cq); if (l > 0) { d = r - l; m = (p - cp) / l; n = (q - cq) / l; } else { const ip = s.a - Math.abs(p), iq = s.b - Math.abs(q); if (ip < iq) { d = r + ip; m = p < 0 ? -1 : 1; n = 0; } else { d = r + iq; m = 0; n = q < 0 ? -1 : 1; } } }
+        x = s.c * m + s.s * n; z = s.c * n - s.s * m; }
       else { const cu = Math.max(s.u0, Math.min(U, s.u1)), cv = Math.max(s.v0, Math.min(V, s.v1)); x = U - cu; z = V - cv; const l = Math.hypot(x, z);
         if (l > 0) { d = r - l; x /= l; z /= l; } else { const e = [U - s.u0, s.u1 - U, V - s.v0, s.v1 - V], k = e.indexOf(Math.min(...e)); d = r + e[k]; x = [-1, 1, 0, 0][k]; z = [0, 0, -1, 1][k]; } }
       if (!(d > 0)) continue; const k = Math.min(up, d); if (!best || k > best.k) best = {k, up, d, x, z}; }
     if (!best) break; any = true; if (best.up <= best.d) out[2] += best.up + .01; else { out[0] += best.x * (best.d + .01); out[1] += best.z * (best.d + .01); } }
   return any ? out : null;
 }
-// Where a straight path [u, v, height] → [u, v, height] first enters a building: its share of the way, or null. Felt for every 9 m.
+// Where a straight path [u, v, height] → [u, v, height] first enters a building: its share of the way, or null. Square by square, body by body.
 function cityStruck(a, b, clear, ruins) {
-  if (Math.min(a[2], b[2]) > CITY.top) return null; const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.min(400, Math.max(1, Math.ceil(l / 9)));
-  for (let k = 1; k <= n; k++) { const t = k / n, y = a[2] + (b[2] - a[2]) * t; if (y > CITY.top) continue; const u = a[0] + (b[0] - a[0]) * t, v = a[1] + (b[1] - a[1]) * t;
-    const i = Math.floor(u / CITY.cell), j = Math.floor(v / CITY.cell); if (cityOpen(i, j, clear, ruins)) continue; for (const s of citySolids(citySquare(i, j), ruins)) if (y < s.top && (s.r ? Math.hypot(u - s.u, v - s.v) < s.r : u > s.u0 && u < s.u1 && v > s.v0 && v < s.v1)) return t; }
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], C1 = CITY.cell; let t0 = 0, t1 = 1; if (Math.min(a[2], b[2]) > CITY.top) return null; if (a[2] > CITY.top) t0 = (CITY.top - a[2]) / d[2]; else if (b[2] > CITY.top) t1 = (CITY.top - a[2]) / d[2];
+  const slab = (p, v, lo, hi, w) => { if (Math.abs(v) < 1e-12) return p >= lo && p <= hi; let x = (lo - p) / v, y = (hi - p) / v; if (x > y) [x, y] = [y, x]; if (x > w[0]) w[0] = x; if (y < w[1]) w[1] = y; return w[0] <= w[1]; }, w = [0, 0]; let i = Math.floor((a[0] + d[0] * t0) / C1), j = Math.floor((a[1] + d[1] * t0) / C1), t = t0;
+  for (let n = 0; n < 400; n++) { const ti = d[0] > 0 ? ((i + 1) * C1 - a[0]) / d[0] : d[0] < 0 ? (i * C1 - a[0]) / d[0] : Infinity, tj = d[1] > 0 ? ((j + 1) * C1 - a[1]) / d[1] : d[1] < 0 ? (j * C1 - a[1]) / d[1] : Infinity, end = Math.min(t1, ti, tj); let best = null;
+    if (!cityOpen(i, j, clear, ruins)) for (const s of citySolids(citySquare(i, j), ruins)) { w[0] = t; w[1] = end; if (!slab(a[2], d[2], s.low || -1e9, s.top, w)) continue;
+      if (!s.r) { if (!slab(a[0], d[0], s.u0, s.u1, w) || !slab(a[1], d[1], s.v0, s.v1, w)) continue; }
+      else { const e = a[0] - s.u, f = a[1] - s.v, p = s.c * e - s.s * f, q = s.s * e + s.c * f, g = s.c * d[0] - s.s * d[1], h = s.s * d[0] + s.c * d[1]; if (!s.round) { if (!slab(p, g, -s.a, s.a, w) || !slab(q, h, -s.b, s.b, w)) continue; }
+        else { const A = (g / s.a) ** 2 + (h / s.b) ** 2, B = p * g / s.a ** 2 + q * h / s.b ** 2, D = (p / s.a) ** 2 + (q / s.b) ** 2 - 1; if (A < 1e-20) { if (D > 0) continue; } else { const k = B * B - A * D; if (k < 0) continue; w[0] = Math.max(w[0], (-B - Math.sqrt(k)) / A); w[1] = Math.min(w[1], (-B + Math.sqrt(k)) / A); if (w[0] > w[1]) continue; } } }
+      if (best == null || w[0] < best) best = w[0]; }
+    if (best != null) return best; if (end >= t1) return null; t = end; if (ti <= tj) i += d[0] > 0 ? 1 : -1; if (tj <= ti) j += d[1] > 0 ? 1 : -1; }
   return null;
 }
+// The height of what stands at a place of the city (m over the street), 0 in the open.
+function cityRoof(u, v, clear, ruins) { const i = Math.floor(u / CITY.cell), j = Math.floor(v / CITY.cell); let top = 0; if (cityOpen(i, j, clear, ruins)) return 0; for (const s of citySolids(citySquare(i, j), ruins)) { if (s.top <= top) continue; if (!s.r ? u < s.u0 || u > s.u1 || v < s.v0 || v > s.v1 : (() => { const e = u - s.u, f = v - s.v, p = (s.c * e - s.s * f) / s.a, q = (s.s * e + s.c * f) / s.b; return s.round ? p * p + q * q > 1 : Math.abs(p) > 1 || Math.abs(q) > 1; })()) continue; top = s.top; } return top; }
 // ---------- What is shot away of the city ----------
 // User 2026-12-25「ビルは衝突判定を入れて、可能であれば破壊表現があるといいかも」. ★ every value here.
 // A shot is spent in the building it strikes: a kiloton for each tonne, as inside a hull (Core PEN). A building weighs rho t for each m³ of its room; the hole is ∛kt m wide (ours: in plating it has a thousandth of that area, #170) and so 4·∛kt m deep. A warhead bursts: the same tonnes, in a ball.
 // What is gone is counted storey by storey (bands of `band` m). Where more than `share` of a storey is gone, what stands on it comes down: over the side when it is the smaller part of the building, down through it when it is the greater. strength (Pa): what
 // a hull that drives into the walls must overcome. raze: a hole of this radius (m) and more clears the ground: nothing in it is left standing. own: that many damaged buildings are drawn with their wounds.
 // Nothing of it is stored with a design or a voyage: `ruins` lives as long as the map of the flight (app trial.ruins). squares: by the square's key, {cut: what is left of the height of a building (m), hurt: by the storey, own: its wounds}.
-const RUIN = Object.freeze({rho: .25, share: .4, band: 8, strength: 5e6, raze: 240, most: 12000, own: 40, wounds: 5, fields: 4, heaps: 300, pull: 7});
-const cityRuins = () => ({squares: new Map(), fields: [], falls: [], own: [], heaps: [], n: 0});
+const RUIN = Object.freeze({rho: .25, share: .4, band: 8, strength: 5e6, raze: 240, most: 12000, own: 60, falls: 60, wounds: 5, fields: 4, heaps: 300, pull: 7});
+const cityRuins = () => ({squares: new Map(), fields: [], bare: new Set(), falls: [], own: [], heaps: [], n: 0});
 // The buildings of a square: middle u, v, width, depth, h the height of the walls, all: with what stands on the roof.
 function cityThings(q) {
   if (q.things) return q.things; const x = (q.i + .5) * CITY.cell, z = (q.j + .5) * CITY.cell, l = [];
@@ -1491,32 +1507,35 @@ function cityThings(q) {
   q.towers.forEach((t, k) => l.push({q, id: 1000 + k, u: t.u, v: t.v, w: t.w, d: t.d, h: t.h, all: t.h, tower: t})); return q.things = l;
 }
 // Half the width of a tower at the height y; the area of a storey there.
-const cityHalf = (T, y) => (CITY_TOWERS[T.tower.kind].hold.find(([k]) => y <= k * T.h)?.[1] || 0) * (T.w + T.d) / 4;
+const cityHalf = (T, y) => { let w = 0; for (const [k, a, b, , low = 0, px = 0, pz = 0] of CITY_TOWERS[T.tower.kind].hold) if (y <= k * T.h && y >= low * T.h && Math.abs(px) + Math.abs(pz) < .2) { const l = (a * T.w + b * T.d) / 2; if (!w || l < w) w = Math.max(l, 0); if (!low) break; } return w; };
 const cityStorey = (T, y) => T.tower ? Math.max(20, Math.PI * cityHalf(T, y) ** 2) : T.w * T.d * (y < T.h ? 1 : .2);
 const cityRuinOf = (ruins, q) => { let e = ruins.squares.get(q.key); if (!e) ruins.squares.set(q.key, e = {q, cut: new Map(), hurt: new Map(), own: new Map(), solids: null}); return e; };
 const cityHeight = (ruins, T) => ruins?.squares.get(T.q.key)?.cut.get(T.id) ?? T.all;
 const cityCut = (ruins, T, y) => { const e = cityRuinOf(ruins, T.q); e.cut.set(T.id, y); e.solids = null; return e; };
 // A building drawn by itself from now on, with its wounds [u, v, y, r, when]; the oldest without a cut give way.
 function cityOwn(ruins, T, wound) {
-  const e = cityRuinOf(ruins, T.q); let o = e.own.get(T.id); if (!o) { e.own.set(T.id, o = {T, wounds: [], t: 0, cut: null}); ruins.own.push(o); ruins.n++; if (ruins.own.length > RUIN.own) { let k = ruins.own.findIndex(x => x.cut == null && x !== o); if (k < 0) k = 0; const x = ruins.own.splice(k, 1)[0]; cityRuinOf(ruins, x.T.q).own.delete(x.T.id); if (x.cut != null) cityHeap(ruins, x.T); } }
+  const e = cityRuinOf(ruins, T.q); let o = e.own.get(T.id); if (!o) { e.own.set(T.id, o = {T, wounds: [], t: 0, cut: null}); ruins.own.push(o); ruins.n++; o.at = ruins.n; if (ruins.own.length > RUIN.own) { let k = ruins.own.findIndex(x => x.cut == null && x !== o); if (k < 0) { const down = new Set(ruins.falls.map(f => f.o)); ruins.own.forEach((x, i) => { if (x !== o && !down.has(x) && (k < 0 || x.cut < ruins.own[k].cut)) k = i; }); }/* else the lowest stump; never one that is coming down */ if (k >= 0) { const x = ruins.own.splice(k, 1)[0]; cityRuinOf(ruins, x.T.q).own.delete(x.T.id); if (x.cut != null) cityHeap(ruins, x.T); } } }
   if (wound) { const near = o.wounds.find(w => Math.hypot(w[0] - wound[0], w[1] - wound[1], w[2] - wound[2]) < (w[3] + wound[3]) * .5); if (near) { near[3] = Math.cbrt(near[3] ** 3 + wound[3] ** 3); near[4] = wound[4]; } else { o.wounds.push(wound); if (o.wounds.length > RUIN.wounds) o.wounds.splice(o.wounds.reduce((b, w, i, l) => w[3] < l[b][3] ? i : b, 0), 1); } }
   return o;
 }
 // What is left of a building at its foot: a heap, and nothing solid higher than it.
-function cityHeap(ruins, T) { const h = Math.min(26, 3 + T.all * .035); cityCut(ruins, T, h * .5); ruins.heaps.push({u: T.u, v: T.v, w: T.w * 1.25, d: T.d * 1.25, h, a: T.tower?.a || 0, seed: cityRand(T.q.i, T.q.j, T.id)}); if (ruins.heaps.length > RUIN.heaps) ruins.heaps.shift(); ruins.n++; }
+const cityHeapOf = T => Math.min(26, 3 + T.all * .035);
+function cityHeap(ruins, T) { const h = cityHeapOf(T); cityCut(ruins, T, h * .5); ruins.heaps.push({u: T.u, v: T.v, w: T.w * 1.25, d: T.d * 1.25, h, a: T.tower?.a || 0, seed: cityRand(T.q.i, T.q.j, T.id)}); if (ruins.heaps.length > RUIN.heaps) ruins.heaps.shift(); ruins.n++; }
 // A building breaks at the height y. way: where the blow went. → its fall, or null when there is nothing to fall.
 function cityFell(ruins, T, y, way = [0, 0, 0]) {
-  const top = cityHeight(ruins, T); y = Math.max(0, y); if (top - y < 3 || ruins.falls.some(f => f.T.id === T.id && f.T.q.key === T.q.key)) return null;
-  const l = Math.hypot(way[0], way[1]), a = cityRand(T.q.i, T.q.j, T.id + 40) * 6.283, lean = l > .05 ? [-way[0] / l, -way[1] / l] : [Math.cos(a), Math.sin(a)], over = y > top * .5 && top - y > 12, o = cityOwn(ruins, T);
-  const f = {T, o, from: y, top, over, lean, low: over ? y : Math.min(y, 2), t: 0, drop: 0, tilt: over ? .1 : 0, spin: over ? .06 : 0, side: 0, vy: 0, vx: 0, free: false, puff: 0, half: T.tower ? cityHalf(T, y) : Math.abs(lean[0]) * T.w / 2 + Math.abs(lean[1]) * T.d / 2};
+  const top = cityHeight(ruins, T); y = Math.max(0, y); if (top - y < 3 || top < cityHeapOf(T) * .5 + 1/* a heap already */ || ruins.falls.some(f => f.T.id === T.id && f.T.q.key === T.q.key)) return null;
+  const l = Math.hypot(way[0], way[1]), a = cityRand(T.q.i, T.q.j, T.id + 40) * 6.283, lean = l > .05 ? [-way[0] / l, -way[1] / l] : [Math.cos(a), Math.sin(a)], high = y > top * .5, over = high && top - y > 12, o = cityOwn(ruins, T);
+  // A little off the top is just gone; and with very many on their way down the next are gone at once.
+  if (high && !over || ruins.falls.length >= RUIN.falls) { if (high) { o.cut = y; cityCut(ruins, T, y); ruins.n++; } else { cityHeap(ruins, T); cityRuinOf(ruins, T.q).own.delete(T.id); ruins.own.splice(ruins.own.indexOf(o), 1); } return null; }
+  const f = {T, o, from: y, top, over, lean, low: over ? y : Math.min(y, cityHeapOf(T) * .5), t: 0, drop: 0, tilt: over ? .1 : 0, spin: over ? .06 : 0, side: 0, vy: 0, vx: 0, free: false, puff: 0, half: T.tower ? cityHalf(T, y) : Math.abs(lean[0]) * T.w / 2 + Math.abs(lean[1]) * T.d / 2};
   o.cut = y; cityCut(ruins, T, over ? y : top); ruins.falls.push(f); return f;
 }
 // A shot of kt kilotons at [u, v, height], flying along `way` (a unit vector on the same axes). → {s: how wide the hole is, deep, hurt: how many buildings it touched, falls, field: the round field it cleared}
 function cityHit(ruins, at, way, kt, war, now = 0, clear) {
   if (!(kt > 0)) return null; const s = war ? 2 * Math.cbrt(.75 * kt / (Math.PI * RUIN.rho)) : Math.cbrt(kt), deep = war ? s / 2 : s / RUIN.rho, out = {s, deep, hurt: 0, falls: [], field: null}, C1 = CITY.cell;
-  if (s / 2 >= RUIN.raze) { const f = {u: at[0], v: at[1], r: Math.min(RUIN.most, s / 2), t: now}; ruins.fields.push(f); if (ruins.fields.length > RUIN.fields) ruins.fields.shift();
-    for (let i = Math.floor((f.u - f.r) / C1); i <= Math.floor((f.u + f.r) / C1); i++) for (let j = Math.floor((f.v - f.r) / C1); j <= Math.floor((f.v + f.r) / C1); j++) { if (cityOpen(i, j, clear, ruins)) continue; for (const T of cityThings(citySquare(i, j))) if (Math.hypot(T.u - f.u, T.v - f.v) < f.r) { const e = cityCut(ruins, T, 0), o = e.own.get(T.id); if (o) { e.own.delete(T.id); ruins.own.splice(ruins.own.indexOf(o), 1); } } }
-    ruins.falls = ruins.falls.filter(x => Math.hypot(x.T.u - f.u, x.T.v - f.v) >= f.r); ruins.heaps = ruins.heaps.filter(x => Math.hypot(x.u - f.u, x.v - f.v) >= f.r); ruins.n++; out.field = f; return out; }
+  if (s / 2 >= RUIN.raze) { const f = {u: at[0], v: at[1], r: Math.min(RUIN.most, s / 2), t: now}; /* its buildings are gone also when the field is no longer on the short list */
+    for (let i = Math.floor((f.u - f.r) / C1); i <= Math.floor((f.u + f.r) / C1); i++) for (let j = Math.floor((f.v - f.r) / C1); j <= Math.floor((f.v + f.r) / C1); j++) { if (cityOpen(i, j, clear, ruins)) continue; const all = Math.hypot((i + .5) * C1 - f.u, (j + .5) * C1 - f.v) < f.r - C1 * .72; if (all) { const key = i * 1048576 + j; ruins.bare.add(key); if (ruins.squares.delete(key)) ruins.own = ruins.own.filter(o => o.T.q.key !== key); } else for (const T of cityThings(citySquare(i, j))) if (Math.hypot(T.u - f.u, T.v - f.v) < f.r) { const e = cityCut(ruins, T, 0), o = e.own.get(T.id); if (o) { e.own.delete(T.id); ruins.own.splice(ruins.own.indexOf(o), 1); } } }
+    ruins.fields.push(f); if (ruins.fields.length > RUIN.fields) ruins.fields.shift(); ruins.falls = ruins.falls.filter(x => Math.hypot(x.T.u - f.u, x.T.v - f.v) >= f.r); ruins.heaps = ruins.heaps.filter(x => Math.hypot(x.u - f.u, x.v - f.v) >= f.r); ruins.n++; out.field = f; return out; }
   const n = Math.max(1, Math.min(40, Math.ceil(deep / Math.max(2, s / 2)))), step = deep / n, got = new Map();
   for (let k = 0; k < n; k++) { const p = [0, 1, 2].map(i => at[i] + way[i] * (k + .5) * step); if (p[2] < -s / 2) break; if (p[2] - s / 2 > CITY.top) continue;
     for (let i = Math.floor((p[0] - s / 2) / C1); i <= Math.floor((p[0] + s / 2) / C1); i++) for (let j = Math.floor((p[1] - s / 2) / C1); j <= Math.floor((p[1] + s / 2) / C1); j++) { if (cityOpen(i, j, clear, ruins)) continue;
@@ -1564,11 +1583,11 @@ function cityMesh(kind, fine, pick) {
   const arc = (r, y0, y1, n, e = 1) => Array.from({length: n + 1}, (_, i) => { const t = i / n * Math.PI / 2; return [i === n ? 0 : r * Math.cos(t) ** e, y0 + (y1 - y0) * Math.sin(t)]; }), N = (a, b) => fine ? a : b;
   if (kind >= 100) for (const [id, l] of cityPlan(kind - 100).entries()) { if (pick && !pick(id)) continue; box(l.x0, l.z0, l.x1, l.z1, 0, l.h); if (fine) for (const t of l.top) box(t.x0, t.z0, t.x1, t.z1, l.h - .5, t.h); }
   else if (kind === 0) { lathe([[.707, 0], [.707, .28], [.6, .28], [.6, .5], [.47, .5], [.47, .7], [.33, .72], [.33, .83], [.14, .85], [.1, .9], [.02, .91], [.012, 1]], 4, false, {start: Math.PI / 4}); if (fine) for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { lathe([[.13, 0], [.13, .4], ...arc(.13, .4, .46, 3)], 8, true, {cx: x * .42, cz: z * .42}); box(x * .3 - .015, z * .425 - .01, x * .3 + .015, z * .425 + .01, .1, .49, 2); } }
-  else if (kind === 1) { lathe([[.5, 0], [.5, .62], ...arc(.5, .62, 1, N(7, 3), .8)], N(18, 7), true, {flat: .72}); if (fine) for (const s of [1, -1]) { box(-.035, s * .36 - .012, .035, s * .36 + .012, .06, .8, 2); box(s * .5 - .012, -.03, s * .5 + .012, .03, .12, .7, 2); } }
+  else if (kind === 1) { lathe([[.5, 0], [.5, .62], ...arc(.5, .62, 1, N(7, 3), .8)], N(18, 7), true); if (fine) for (const s of [1, -1]) { box(-.035, s * .5 - .012, .035, s * .5 + .012, .06, .8, 2); box(s * .5 - .012, -.03, s * .5 + .012, .03, .12, .7, 2); } }
   else if (kind === 2) { lathe([[.5, 0], [.46, .11], [.3, .13], [.24, .48], [.16, .5], [.12, .74], [.05, .76], [.03, 1]], N(10, 5), true); if (fine) { lathe([[.2, .5, 2], [.2, .515], [.13, .52]], 10, true); for (let i = 0; i < 4; i++) box(Math.cos(i * 1.571) * .34 - .05, Math.sin(i * 1.571) * .34 - .05, Math.cos(i * 1.571) * .34 + .05, Math.sin(i * 1.571) * .34 + .05, 0, .3 - .05 * i); } }
   else if (kind === 3) { for (const [x, z, w, d, a, b] of [[0, 0, .92, .8, 0, .3], [.05, 0, .74, .66, .3, .48], [-.04, .03, .9, .62, .48, .66], [.03, 0, .62, .6, .66, .82], [.1, 0, .5, .4, .82, 1]]) box(x - w / 2, z - d / 2, x + w / 2, z + d / 2, a, b); if (fine) { box(-.5, -.12, -.44, .12, 0, .44); box(.4, -.2, .5, .2, .1, .4); box(-.3, .4, -.27, .42, .05, .3, 2); box(.2, .4, .23, .42, .05, .3, 2); } }
   else if (kind === 4) { lathe([[.46, 0], [.46, .54], [.4, .56], [.4, .74], [.3, .76], [.28, .88], [.14, .91], [.1, .95], [.02, .955], [.012, 1]], N(12, 6), false); if (fine) for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; lathe([[.085, 0], [.085, .5 + .08 * (i % 2)], ...arc(.085, .5 + .08 * (i % 2), .55 + .08 * (i % 2), 2)], 6, true, {cx: Math.cos(a) * .44, cz: Math.sin(a) * .44}); if (i % 2) box(Math.cos(a) * .31 - .012, Math.sin(a) * .31 - .012, Math.cos(a) * .31 + .012, Math.sin(a) * .31 + .012, .56, .88, 2); } }
-  else if (kind === 5) { const n = N(14, 6), O = [[.5, 0], [.5, .55]]; for (let i = 1; i < n; i++) { const t = i / n * Math.PI; O.push([.5 * Math.cos(t), .55 + .45 * Math.sin(t)]); } O.push([-.5, .55], [-.5, 0]); const z = .18; let s = 0;
+  else if (kind === 5) { const n = N(14, 6), O = [[.5, 0], [.5, .55]]; for (let i = 1; i < n; i++) { const t = i / n * Math.PI; O.push([.5 * Math.cos(t), .55 + .45 * Math.sin(t)]); } O.push([-.5, .55], [-.5, 0]); const z = .5; let s = 0;
     for (let i = 0; i + 1 < O.length; i++) { const [x0, y0] = O[i], [x1, y1] = O[i + 1], l = Math.hypot(x1 - x0, y1 - y0) || 1, nx = (y1 - y0) / l, ny = (x0 - x1) / l, v = (x, y, q) => [x, y, q, nx, ny, 0, q, 0]; quad(v(x0, y0, z), v(x0, y0, -z), v(x1, y1, -z), v(x1, y1, z)); }
     for (const f of [1, -1]) for (let i = 1; i + 1 < O.length; i++) { const v = p => [p[0], p[1], z * f, 0, 0, f, p[0] + .5, 0], a = v(O[0]), b = v(O[i]), c = v(O[i + 1]); f > 0 ? tri(a, b, c) : tri(a, c, b); }
     if (fine) for (const f of [1, -1]) { const q = f * z, w = .2, P = [[w, .02], [w, .4]]; for (let i = 1; i < 8; i++) { const t = i / 8 * Math.PI; P.push([w * Math.cos(t), .4 + .22 * Math.sin(t)]); } P.push([-w, .4], [-w, .02]); for (let i = 1; i + 1 < P.length; i++) { const v = p => [p[0], p[1], q + f * .006, 0, 0, f, p[0] + .5, 2], a = v(P[0]), b = v(P[i]), c = v(P[i + 1]); f > 0 ? tri(a, b, c) : tri(a, c, b); } } }
@@ -1590,7 +1609,7 @@ const LAND = Object.freeze({tile: 512, cells: 32, levels: 9, split: 1.4, reach: 
     {sea: -.05, low: 90, hill: 170, high: 2700, share: .42, wide: 60, vale: 2400, c: [[.17, .25, .10], [.32, .33, .17], [.36, .33, .29], [.92, .94, .97], [.62, .56, .42], [.045, .15, .20]], snow: 1900},
     {sea: .0, low: 80, hill: 150, high: 2300, share: .36, wide: 70, vale: 2600, c: [[.18, .27, .11], [.36, .35, .19], [.38, .34, .29], [.92, .94, .97], [.66, .60, .45], [.045, .16, .22]], snow: 1800}, null,
     {sea: -.30, low: 120, hill: 190, high: 3100, share: .55, wide: 210, vale: 3000, c: [[.84, .89, .95], [.70, .79, .89], [.40, .43, .48], [.95, .97, 1], [.74, .83, .92], [.40, .60, .72]], snow: 500, ice: 1},
-    {sea: -9, low: 60, hill: 210, high: 1500, share: .40, wide: 0, vale: 0, craters: 1, c: [[.42, .36, .31], [.26, .23, .21], [.31, .27, .25], [.50, .45, .40], [.36, .31, .27], [.2, .2, .2]], snow: 1e5},
+    {sea: -9, base: 560/* m: its craters reach that far down, and nothing goes below the radius */, low: 60, hill: 210, high: 1500, share: .40, wide: 0, vale: 0, craters: 1, c: [[.42, .36, .31], [.26, .23, .21], [.31, .27, .25], [.50, .45, .40], [.36, .31, .27], [.2, .2, .2]], snow: 1e5},
     {sea: -9, low: 150, hill: 70, high: 950, share: .50, wide: 34, vale: 1000, dry: 1, steps: 5, dunes: 16, c: [[.80, .64, .42], [.70, .50, .32], [.58, .36, .23], [.76, .56, .38], [.72, .58, .40], [.12, .24, .22]], snow: 1e5},
     {sea: .33, low: 25, hill: 110, high: 1300, share: .50, wide: 24, vale: 1100, c: [[.15, .26, .10], [.28, .33, .15], [.34, .31, .27], [.40, .38, .33], [.80, .74, .58], [.03, .17, .25]], snow: 1e5},
     {sea: -.22, low: 60, hill: 230, high: 1250, share: .38, wide: 75, vale: 2100, c: [[.055, .14, .045], [.10, .19, .06], [.25, .24, .20], [.16, .22, .10], [.33, .29, .20], [.05, .12, .12]], snow: 1e5, wood: 1},
@@ -1614,7 +1633,7 @@ function landPits(u, v, cell, k) { const i = Math.floor(u / cell), j = Math.floo
 function landAt(kind, u, v, fine = 6) {
   const K = LAND.kinds[kind]; landAt.river = 99; landAt.water = 0; if (!K) return 0;
   const x = u + 2600 * landNoise(u / 11000, v / 11000, 201), y = v + 2600 * landNoise(u / 11000, v / 11000, 202), cont = landSum(x, y, 74000, 4, 210, fine) * 1.45 - K.sea, coast = K.sea < -5 ? 1 : landStep(-.004, .13, cont), M = landStep(.62 - K.share, .98 - K.share, landSum(x, y, 43000, 3, 220, fine) + .5) * coast;
-  const floor = K.sea < -5 ? K.low * (.6 + landNoise(x / 60000, y / 60000, 230)) : cont < 0 ? cont * 420 : 2 + K.low * landStep(0, .5, cont) * 1.6; let up = K.hill * (.5 + landSum(x, y, 5200, 7, 240, fine, .35)) * coast;
+  const floor = K.sea < -5 ? (K.base || 0) + K.low * (.6 + landNoise(x / 60000, y / 60000, 230)) : cont < 0 ? cont * 420 : 2 + K.low * landStep(0, .5, cont) * 1.6; let up = K.hill * (.5 + landSum(x, y, 5200, 7, 240, fine, .35)) * coast;
   if (M > 0) { let r = .34 + landSum(x, y, 15000, 9, 250, fine, .7) * .9 + (K.steps ? .1 : (landCrest(x, y, 8200, 8, 310, fine) - .32) * .95); if (K.steps) { const t = Math.max(0, r) * K.steps, e = t - Math.floor(t); r = (Math.floor(t) + landStep(.62, .92, e) + .12 * e) / K.steps; } up += K.high * M * Math.max(0, r) ** 1.25; }
   if (K.craters) up += landPits(u, v, 15000, 260) + (fine < 400 ? landPits(u, v, 3400, 264) : 0) + (fine < 90 ? landPits(u, v, 760, 268) : 0) + (fine < 24 ? landPits(u, v, 190, 272) : 0);
   if (K.dunes && fine < 60) { const w = (u * .82 + v * .57) / 210 + 2.2 * landNoise(u / 900, v / 900, 281), e = w - Math.floor(w); up += K.dunes * (1 - M) * (e < .72 ? e / .72 : (1 - e) / .28) ** 1.4 * (.5 + landNoise(u / 2600, v / 2600, 282)); }
@@ -1634,11 +1653,11 @@ function landFloor(kind, u, v, land) {
 // Where a straight path from [u, v, height] to another first goes into the land, `clear` m over it: its share of the way, or null. The steps are the longer the higher it is over the ground.
 function landStruck(kind, a, b, land, clear = 0) {
   const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), top = landTop(kind); if (!(l > 0) || a[2] > top && b[2] > top) return null; const gap = t => a[2] + d[2] * t - clear - landGround(kind, a[0] + d[0] * t, a[1] + d[1] * t, land);
-  let t = 0; if (a[2] > top) t = (top - a[2]) / d[2]; for (let k = 0; k < 400; k++) { const g = gap(t); if (g < 0) { if (!k && t === 0) return 0; let lo = Math.max(0, t - gap.step), hi = t; for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (gap(m) < 0) hi = m; else lo = m; } return hi; } if (t >= 1 || d[2] > 0 && a[2] + d[2] * t > top) return null; const s = Math.max(12, g * .6) / l; gap.step = Math.min(s, 1 - t); t = Math.min(1, t + s); }
+  let t = 0; if (a[2] > top) t = (top - a[2]) / d[2]; for (let k = 0; k < 1600; k++) { const g = gap(t); if (g < 0) { if (!k && t === 0) return 0; let lo = Math.max(0, t - gap.step), hi = t; for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (gap(m) < 0) hi = m; else lo = m; } return hi; } if (t >= 1 || d[2] > 0 && a[2] + d[2] * t > top) return null; const s = Math.max(12, g * .6, t * l * .006/* the farther, the coarser */) / l; gap.step = Math.min(s, 1 - t); t = Math.min(1, t + s); }
   return null;
 }
 // Nothing of the land is higher (m).
-const landTop = kind => { const K = LAND.kinds[kind]; return K ? K.low * 1.7 + K.hill * 1.6 + K.high * 1.9 + (K.craters ? 700 : 0) + (K.dunes || 0) : 0; };
+const landTop = kind => { const K = LAND.kinds[kind]; return K ? (K.base || 0) + K.low * 1.7 + K.hill * 1.6 + K.high * 1.9 + (K.craters ? 700 : 0) + (K.dunes || 0) : 0; };
 // One tile of the ground: level 0 is 512 m across, each level twice the last; (n + 1)² points and a skirt that hides what gaps are left to its neighbours. F: eight numbers a point (VS_LAND aH, aN); Y: the height of what one meets, by which hulls and rounds are felt.
 const landKey = (l, i, j) => (l * 262144 + i + 131072) * 262144 + j + 131072;
 function landTile(kind, l, i, j, parent) {
@@ -2584,9 +2603,9 @@ class Renderer {
     if (this.pcity === undefined) { try { this.pcity = compile(gl, VS_CITY, FS_CITY); } catch (e) { console.error(e); this.pcity = null; } } const p = this.pcity; if (!p) return;
     const Q = this.city || (this.city = {mesh: {}, buf: gl.createBuffer(), list: null, sets: []}), step = 256, at = [Math.round(S.u / step), Math.round(S.v / step)], key = [...at, S.low > 0, ground.clear ? 1 : 0].join();
     // The squares within reach, when the eye has gone a quarter of a square: [what, x, z, w, d, height, turn, seed, reach] from the place `at`.
-    if (Q.key !== key || Q.gone !== (ground.ruins?.n || 0)) { Q.gone = ground.ruins?.n || 0; Q.plans = []; const ruins = ground.ruins; Q.key = key; Q.at = [at[0] * step, at[1] * step]; Q.list = []; Q.look = null; const i0 = Math.floor(S.u / T), j0 = Math.floor(S.v / T), n = Math.ceil(CITY.reach / T);
+    if (Q.key !== key || Q.gone !== (ground.ruins?.n || 0) && (Q.ruins !== ground.ruins || performance.now() - Q.when > 110/* ms: under heavy fire not for every shot */)) { Q.when = performance.now(); Q.ruins = ground.ruins; Q.gone = ground.ruins?.n || 0; Q.plans = []; const ruins = ground.ruins; Q.key = key; Q.at = [at[0] * step, at[1] * step]; Q.list = []; Q.look = null; const i0 = Math.floor(S.u / T), j0 = Math.floor(S.v / T), n = Math.ceil(CITY.reach / T);
       for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) { const cu = (i + .5) * T, cv = (j + .5) * T, d = Math.hypot(cu - S.u, cv - S.v); if (d > CITY.reach || cityOpen(i, j, ground.clear, ruins)) continue; const q = citySquare(i, j), e = ruins?.squares.get(q.key), kept = id => !e || !e.cut.has(id) && !e.own.has(id);
-        if (S.low > 0 && d < CITY.low + 200 && !q.dome && e && [...e.cut.keys(), ...e.own.keys()].some(id => id < 1000)) Q.plans.push({q, kept});/* drawn without the lots that are gone */
+        if (S.low > 0 && d < CITY.low + 200 && !q.dome && e && [...e.cut.keys(), ...e.own.keys()].some(id => id < 1000)) { if (cityPlan(q.plan).some((_, id) => kept(id))) Q.plans.push({q, kept}); }/* drawn without the lots that are gone */
         else if (S.low > 0 && d < CITY.low + 200 && !q.dome) Q.list.push([(d < 2300 ? 200 : 100) + q.plan, cu - Q.at[0], cv - Q.at[1], 1, 1, q.rise, q.turn * Math.PI / 2, q.seed, CITY.low, d]);
         for (const [k, t] of q.towers.entries()) { if (!kept(1000 + k)) continue; const l = Math.hypot(t.u - S.u, t.v - S.v), reach = Math.min(CITY.reach, t.kind > 5 ? 16000 : 6000 + t.h * 13); if (l < reach) Q.list.push([(l < 5200 ? 10 : 0) + t.kind, t.u - Q.at[0], t.v - Q.at[1], t.w, t.d, t.h, t.a, t.seed, reach, l]); } }
       for (const t of ruins?.heaps || []) { const l = Math.hypot(t.u - S.u, t.v - S.v); if (l < CITY.low) Q.list.push([l < 3000 ? 18 : 8, t.u - Q.at[0], t.v - Q.at[1], t.w, t.d, t.h, t.a, t.seed, CITY.low, l]); }
@@ -2613,7 +2632,7 @@ class Renderer {
     const one = (M, u, v, w, d, h, turn, seed, reach) => { if (!M.n) return; gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(a.aWay, 2, gl.FLOAT, false, 32, 24); gl.vertexAttrib4f(a.aI, u - Q.at[0], v - Q.at[1], w, d); gl.vertexAttrib4f(a.aJ, h, turn, seed, reach); gl.drawArrays(gl.TRIANGLES, 0, M.n); this.cityDrawn += M.n / 3; };
     gl.uniform1f(U.uFade, S.low); for (const {q, kept} of Q.plans) { const ids = cityPlan(q.plan).map((_, id) => id).filter(id => !kept(id)); one(mesh(`p${q.key}:${ids}`, () => cityMesh(100 + q.plan, true, kept)), (q.i + .5) * CITY.cell, (q.j + .5) * CITY.cell, 1, 1, q.rise, q.turn * Math.PI / 2, q.seed, CITY.low); }
     gl.uniform1f(U.uOwn, 1); gl.disable(gl.CULL_FACE); const falls = new Map(ruins.falls.map(f => [f.o, f]));
-    for (const o of ruins.own) { const T = o.T, q = T.q, t = T.tower, l = Math.hypot(T.u - S.u, T.v - S.v), reach = t ? Math.min(CITY.reach, 6000 + T.h * 13) : CITY.low; if (l > reach || cityOpen(q.i, q.j, null, ruins)) continue; gl.uniform1f(U.uFade, t ? S.high : S.low);
+    for (const o of ruins.own) { if (o.at > Q.gone) continue;/* still in the list of whole ones */ const T = o.T, q = T.q, t = T.tower, l = Math.hypot(T.u - S.u, T.v - S.v), reach = t ? Math.min(CITY.reach, 6000 + T.h * 13) : CITY.low; if (l > reach || cityOpen(q.i, q.j, null, ruins)) continue; gl.uniform1f(U.uFade, t ? S.high : S.low);
       const M = t ? this.cityMeshOf(Q, 10 + t.kind) : mesh(`l${q.plan}:${T.id}`, () => cityMesh(100 + q.plan, true, id => id === T.id)), put = () => t ? one(M, T.u, T.v, T.w, T.d, T.h, t.a, t.seed, reach) : one(M, (q.i + .5) * CITY.cell, (q.j + .5) * CITY.cell, 1, 1, q.rise, q.turn * Math.PI / 2, q.seed, reach);
       const W = new Float32Array(4 * RUIN.wounds), H = new Float32Array(RUIN.wounds); o.wounds.forEach((w, i) => { W.set([w[0] - S.u, w[1] - S.v, w[2], w[3]], i * 4); H[i] = Math.max(0, 1 - (now - w[4]) / 25) ** 2; }); gl.uniform4fv(wound('uWound'), W); gl.uniform1fv(wound('uHot'), H);
       const f = falls.get(o), hot = o.cut == null ? 0 : Math.max(0, 1 - ((o.t || (o.t = now)), now - o.t) / 40) ** 2; gl.uniform3f(U.uCut, -1e6, o.cut ?? 1e6, hot); put();
@@ -5236,6 +5255,6 @@ class CompatRenderer {
  }
 }
 
-return {CITY, RUIN, LAND, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSpans, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
+return {CITY, RUIN, LAND, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSpans, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
 })();
 

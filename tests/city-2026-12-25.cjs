@@ -32,6 +32,23 @@ test('a building struck at its foot comes down on itself and leaves a heap; a gr
  const many=G.cityRuins();for(let k=0;k<900;k++)G.cityHit(many,[k*37%9000,k*91%9000,30],[0,0,-1],4e4,true);for(let i=0;i<900;i++)G.cityFallStep(many,1/20);assert.ok(many.own.length<=G.RUIN.own&&many.heaps.length<=G.RUIN.heaps&&many.fields.length<=G.RUIN.fields,`${many.own.length} ${many.heaps.length}`);
 });
 
+test('what is solid of a tower is what is drawn of it: a level ray ends where the drawn walls are',()=>{
+ // The drawn model of each kind, turned and stretched as the program does it, struck by level rays; the solid bodies by the same. (2026-12-25, bug hunt: bullets and arches were drawn flatter than they are solid, and the shafts under a dish or a dome wider.)
+ const kinds=[];for(let i=0;i<60;i++)for(let j=0;j<60;j++)for(const [k,t] of G.citySquare(i,j).towers.entries())kinds[t.kind]=kinds[t.kind]||{q:G.citySquare(i,j),t,k};assert.equal(kinds.filter(Boolean).length,8);
+ for(const {q,t,k} of kinds){const V=G.cityMesh(t.kind,true),c=Math.cos(t.a),n=Math.sin(t.a),P=[];for(let i=0;i<V.length;i+=8){const a=V[i]*t.w,b=V[i+2]*t.d;P.push([t.u+c*a+n*b,V[i+1]*t.h,t.v+c*b-n*a]);}
+  const reach=t.w+t.d,alone=G.cityRuins();let ghosts=0,gaps=0,all=0,worst=0;for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(const o of G.cityThings(G.citySquare(q.i+i,q.j+j)))if(o.id!==1000+k||i||j){G.cityOwn(alone,o);const e=alone.squares.get(o.q.key);e.cut.set(o.id,0);e.solids=null;}// the tower by itself
+  for(let e=0;e<24;e++)for(let g=0;g<24;g++){const a=e*Math.PI/12+.1,y=(g+.5)/24*t.h*.97,o=((g*7+e*5)%24/24-.5)*t.w*.9,dir=[Math.cos(a),Math.sin(a)],from=[t.u-dir[0]*reach-dir[1]*o,y,t.v-dir[1]*reach+dir[0]*o];let drawn=Infinity,solid=Infinity;
+   for(let i=0;i<P.length;i+=3){const A=P[i],B=P[i+1],D=P[i+2],E=C.sub(B,A),F=C.sub(D,A),h=C.cross([dir[0],0,dir[1]],F),det=C.dot(E,h);if(Math.abs(det)<1e-9)continue;const s=C.sub(from,A),u=C.dot(s,h)/det;if(u<0||u>1)continue;const m=C.cross(s,E),v=(dir[0]*m[0]+dir[1]*m[2])/det;if(v<0||u+v>1)continue;const l=C.dot(F,m)/det;if(l>0)drawn=Math.min(drawn,l);}
+   const hit=G.cityStruck([from[0],from[2],y],[from[0]+dir[0]*2*reach,from[2]+dir[1]*2*reach,y],null,alone);if(hit!=null)solid=hit*2*reach;all++;if(solid<Infinity&&drawn===Infinity)ghosts++;else if(drawn<Infinity&&solid===Infinity)gaps++;else if(drawn<Infinity)worst=Math.max(worst,Math.abs(solid-drawn)/t.w);}
+  assert.ok(ghosts<=all*.025&&gaps<=all*.03&&worst<.4,`kind ${t.kind}: of ${all} lines ${ghosts} end where nothing is drawn, ${gaps} pass through, at most ${worst} of its width apart`);}
+});
+test('a cleared field stays clear also after four more; a little off the top is just that; what is coming down is never forgotten',()=>{
+ // 2026-12-25, bug hunt.
+ const T=find(false,T=>T.w>60&&T.d>60&&T.h>60),r=G.cityRuins();G.cityHit(r,[T.u,T.v,0],[0,0,-1],1e9,true);assert.ok(G.cityHeight(r,T)<2);for(let k=1;k<=5;k++)G.cityHit(r,[T.u+k*40000,T.v,0],[0,0,-1],1e9,true);assert.ok(r.fields.length<=G.RUIN.fields);assert.ok(G.cityHeight(r,T)<2,'it stands again: '+G.cityHeight(r,T));
+ const B=find(false,T=>T.h>150&&T.all-T.h<1),q=G.cityRuins();G.cityFell(q,B,B.h-8,[0,1,0]);assert.ok(Math.abs(G.cityHeight(q,B)-(B.h-8))<1e-9,'8 m off its top leave '+G.cityHeight(q,B));assert.equal(q.falls.length,0);
+ const m=G.cityRuins();let n=0;for(let i=0;i<40&&n<200;i++)for(let j=0;j<40&&n<200;j++)for(const t of G.cityThings(G.citySquare(i,j))){if(n>=200||t.h<60)continue;G.cityFell(m,t,t.h*(n%2?.7:.2),[1,0,0]);n++;}assert.ok(m.falls.length<=G.RUIN.falls);for(const f of m.falls)assert.ok(m.own.includes(f.o),'a falling one is kept');let up=0;for(let i=0;i<40*60&&m.falls.length;i++){const was=new Map(m.falls.map(f=>[f,G.cityHeight(m,f.T)]));G.cityFallStep(m,1/60);for(const [f,h] of was)up=Math.max(up,G.cityHeight(m,f.T)-h);}assert.ok(up<.01,'nothing grows again: '+up);assert.equal(m.falls.length,0);
+});
+
 // ---- in the trial ----
 run('var fxGreat=()=>{},fxBlast=()=>{},fxPuff=()=>{};');
 const fly=(u,v,h,V,o={})=>{Object.assign(trial,{on:true,ground:false,low:true,sysKey:'coruscant',P:[0,RADIUS+h,0],V,R:[1,0,0,0,1,0,0,0,1],p:{len:60,height:16,width:30,mass:2e4,propulsion:{massKg:2e7}},asset:{geometry:{center:[0,0,0],bounds:[-30,-8,-15,30,8,15]}},chart:null,ruins:null,cityThru:null,field:null,turrets:[],warn:'',fx:[],puffs:[],...o});view.city={};view.land=null;const q=run('trialChart()');q.u=u;q.v=v;return q;};
@@ -43,5 +60,6 @@ test('a ship in the trial stops at a wall and rests on a roof; heavy and fast en
 });
 test('a round that ends in the city wounds the building, less so after much air, and nothing of it is kept on another map',()=>{
  const T=find(false,T=>T.w>100&&T.d>100&&T.all-T.h<1&&T.h>60);const shot=(airT)=>{fly(T.u,T.v,T.h+400,[0,0,0]);x.b={prev:[0,RADIUS+T.h+60,0],pos:[0,RADIUS+T.h-60,0],vel:[0,-3000,0],tt:200e-9*1e0,airT,rule:{shotKt:200},life:1};run('trialCityCut(b)');assert.equal(x.b.bld,true);near([C.len(x.b.pos)-RADIUS],[T.h],14,'on the roof');run('trialCityStrike(b)');const e=trial.ruins.squares.get(T.q.key),o=e.own.get(T.id);return o.wounds[0][3];};
- const near0=shot(0),far=shot(8e3);assert.ok(near0>1&&far<near0*.75,`${near0} → ${far}`);assert.ok(run('trialRuins()'));trial.P=[RADIUS+500,0,0];run('trialChart()');assert.equal(run('trialRuins()'),undefined,'a jump: another map, a whole city');
+ const near0=shot(0),far=shot(8e3);assert.ok(near0>1&&far<near0*.75,`${near0} → ${far}`);assert.ok(run('trialRuins()'));// (2026-12-25, bug hunt: a climb of more than 20 km began the map anew, so the ship came back to another city. The map now goes along however far the way was; only another world, or the end of the flight, begins it anew.)
+ const was=plain(run('trialChart()'));trial.P=C.mul(C.norm([1e6,RADIUS,2e5]),RADIUS+3e5);run('trialChart()');trial.P=was.P;const back=plain(run('trialChart()'));near([back.u,back.v],[was.u,was.v],.5,'back over the same place');assert.ok(run('trialRuins()'),'and over what was shot there');run("SYSTEMS.other={...SYSTEMS.coruscant,key:'other'};trial.sysKey='other';trialChart()");assert.equal(run('trialRuins()'),undefined,'a jump: another map, a whole city');trial.sysKey='coruscant';
 });
