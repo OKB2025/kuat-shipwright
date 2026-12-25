@@ -196,14 +196,14 @@ test('a face under a low roof is not taken for the open one, and what stands at 
 });
 
 // ---- 2026-12-25 #217 (user「新規設置だと中央配置が行けるけど移動させると駄目になる」): a weapon that is moved takes the middle by the same rules as a newly placed one ----
-function mover(y){for(const f of ['fitSeatMode','fitLineSurfaces','fitSeatReach','fitSeatNear','fitLinkTargets','fitInteriorShort','fitOnCentre','fitMovePair','fitMovePoint','fitSeatedAt','fitCentredSeat','seatFitMove'])y.run(fn(f));
- // a drag: the first structure face on the line of sight straight down, as dragItemMove reads it; stay is taken when the drag begins
- const start={};return {begin:f=>{start.stay=Math.abs(f.p[2])<=1e-3;},drag(f,x,z){y.box.F=f;y.box.T=[x,z];y.box.stay=start.stay;return y.run('seatFitMove(F,{hit:editorRayEnv([T[0],900,T[1]],[0,-1,0],{structOnly:true}),stay})').status;},slide(f,axis,value){y.box.F=f;y.box.T={axis,value};return y.run('seatFitMove(F,T)').status;}};}
+function mover(y){for(const f of ['fitSeatMode','fitLineSurfaces','fitSeatReach','fitSeatNear','fitLinkTargets','fitInteriorShort','fitOnCentre','fitSeatedAt','fitCentredSeat','seatFitMove'])y.run(fn(f));
+ // a drag: the first structure face on the line of sight straight down, as dragItemMove reads it
+ return {drag(f,x,z){y.box.F=f;y.box.T=[x,z];return y.run('seatFitMove(F,{hit:editorRayEnv([T[0],900,T[1]],[0,-1,0],{structOnly:true})})').status;},slide(f,axis,value){y.box.F=f;y.box.T={axis,value};return y.run('seatFitMove(F,T)').status;}};}
 const lean=f=>[...C.fitUp(f)].map(v=>+v.toFixed(6)+0);
 
-test('#217 a weapon on the centreline stays on it when it is dragged along the ship, until it is drawn off by more than its own reach',()=>{
- const r=C.FITS.triple40.r,y=yard(['deck','ridge'],{alignment:'vertical'});y.down(60,4);const [f]=y.place();settled(f);assert.equal(f.p[2],0);y.run("st.alignment='none'");const m=mover(y);
- m.begin(f);assert.equal(m.drag(f,110,r*.6),'moved');assert.deepEqual([...f.p],[110,40,0]);assert.equal(m.drag(f,120,-r*.8),'moved');assert.deepEqual([...f.p],[120,40,0]);
+test('#217 with 左右対称 on, as it is at the start, a weapon dragged along the ship stays on the centreline while it reaches over it',()=>{
+ const r=C.FITS.triple40.r,y=yard(['deck','ridge'],{alignment:'vertical'});y.down(60,4);const [f]=y.place();settled(f);assert.equal(f.p[2],0);y.run("st.alignment='none';st.mirror=true");const m=mover(y);
+ assert.equal(m.drag(f,110,r*.6),'moved');assert.deepEqual([...f.p],[110,40,0]);assert.equal(m.drag(f,120,-r*.8),'moved');assert.deepEqual([...f.p],[120,40,0]);
  // onto a ridge: upright on its crest, not leaning to one side
  assert.equal(m.drag(f,230,3),'moved');near(f.p[0],230);near(f.p[1],49.5);assert.equal(f.p[2],0);assert.deepEqual(lean(f),[0,1,0]);
  // drawn off by more than its reach it follows the pointer; back over the middle it takes it again
@@ -211,18 +211,27 @@ test('#217 a weapon on the centreline stays on it when it is dragged along the s
 });
 
 test('#217 a dragged weapon takes the chosen plane and, with 左右対称 on, the middle it reaches over; without either it stands where it is put',()=>{
- const r=C.FITS.triple40.r,y=yard(['deck']);y.down(60,30);const [f]=y.place();settled(f);const m=mover(y);m.begin(f);
- assert.equal(m.drag(f,90,r*.5),'moved');assert.deepEqual([...f.p].map(v=>+v.toFixed(6)),[90,40,+(r*.5).toFixed(6)],'neither switch: beside the middle is allowed');
- y.run('st.mirror=true');m.begin(f);assert.equal(m.drag(f,100,r*.5),'moved');assert.deepEqual([...f.p],[100,40,0]);assert.equal(m.drag(f,100,r+5),'moved');near(f.p[2],r+5);
- y.run("st.mirror=false;st.alignment='vertical'");m.begin(f);assert.equal(m.drag(f,130,35),'moved');assert.deepEqual([...f.p],[130,40,0]);
+ const r=C.FITS.triple40.r,y=yard(['deck']);y.down(60,30);const [f]=y.place();settled(f);const m=mover(y);
+ assert.equal(m.drag(f,90,r*.5),'moved');assert.deepEqual([...f.p].map(v=>+v.toFixed(6)),[90,40,+(r*.5).toFixed(6)],'neither switch: beside the middle is allowed');assert.equal(m.drag(f,90,0),'moved');assert.equal(m.drag(f,90,2),'moved');near(f.p[2],2,1e-6);
+ y.run('st.mirror=true');assert.equal(m.drag(f,100,r*.5),'moved');assert.deepEqual([...f.p],[100,40,0]);assert.equal(m.drag(f,100,r+5),'moved');near(f.p[2],r+5);
+ y.run("st.mirror=false;st.alignment='vertical'");assert.equal(m.drag(f,130,35),'moved');assert.deepEqual([...f.p],[130,40,0]);
  y.run("st.alignment='longitudinal'");assert.equal(m.drag(f,40,12),'moved');assert.deepEqual([...f.p],[150,40,12]);
  // no face on the chosen plane: the weapon stays where it is
- const h=yard(['hulls'],{fit:'twin55'});h.down(100,40);const [g]=h.place();settled(g);const at=[...g.p],n=mover(h);h.run("st.alignment='vertical'");n.begin(g);assert.equal(n.drag(g,140,38),'refused');assert.deepEqual([...g.p],at);
+ const h=yard(['hulls'],{fit:'twin55'});h.down(100,40);const [g]=h.place();settled(g);const at=[...g.p],n=mover(h);h.run("st.alignment='vertical'");assert.equal(n.drag(g,140,38),'refused');assert.deepEqual([...g.p],at);
 });
 
 test('#217 a left/right pair moves as a pair and is not drawn into the middle',()=>{
- const r=C.FITS.triple40.r;for(const alignment of ['none','vertical','axis']){const y=yard(['deck'],{mirror:true});y.down(60,30);const [a,b]=y.place();settled(a);settled(b);y.run(`st.alignment='${alignment}'`);const m=mover(y);m.begin(a);
+ const r=C.FITS.triple40.r;for(const alignment of ['none','vertical','axis']){const y=yard(['deck'],{mirror:true});y.down(60,30);const [a,b]=y.place();settled(a);settled(b);y.run(`st.alignment='${alignment}'`);const m=mover(y);
   assert.equal(m.drag(a,90,r+3),'moved',alignment);near(a.p[2],r+3);near(b.p[2],-(r+3));near(a.p[0],90);near(b.p[0],90);}
+ // within reach of the middle it stays beside it too, and so does one of the two that is edited alone (「対の武装も同時に編集」 off); that one still takes a plane the player chooses
+ const y=yard(['deck'],{mirror:true});y.down(60,30);const [a,b]=y.place();settled(a);settled(b);const m=mover(y);assert.equal(m.drag(a,90,r*.5),'moved');near(a.p[2],r*.5,1e-6);near(b.p[2],-r*.5,1e-6);
+ y.run('st.fitPairEdit=false');assert.equal(m.drag(a,100,r*.5),'moved');near(a.p[2],r*.5,1e-6);assert.equal(b.p[0],90);y.run("st.alignment='vertical'");assert.equal(m.drag(a,100,9),'moved');assert.equal(a.p[2],0);near(b.p[2],-r*.5,1e-6);
+});
+
+test('#217 a drag that ends where no face lies on the chosen plane says so once, as a new placement does',()=>{
+ const run=results=>{const said=[],cx=vm.createContext({C,said,results});vm.runInContext(`let itemDrag={list:'fits',id:1,moving:true,pendingHit:null},dragSnap=null;const ship={fits:[{id:1,k:'twin55',p:[0,0,0]}]},toast=t=>said.push(t),fitAlignRefused=()=>'no face on the plane',touch=()=>{},endDrag=touch,scheduleStats=touch,renderPanel=touch,requestDraw=touch,fitInteriorNotice=touch,fitInteriorShort=()=>false,fitLinks=()=>[],seatFitMove=()=>results.shift();`+fn('dragSeatPending')+fn('dragItemEnd')+`while(results.length){itemDrag.pendingHit={p:[0,0,0],n:[0,1,0]};dragSeatPending(itemDrag);}dragItemEnd(false);`,cx);return [...said];};
+ const moved={status:'moved',interior:[]},refused={status:'refused',interior:[]};
+ assert.deepEqual(run([moved,{...refused,align:true},{...refused,align:true}]),['no face on the plane']);assert.deepEqual(run([{...refused,align:true},moved]),[]);assert.deepEqual(run([refused]),[]);
 });
 
 test('#217 the slider along the ship keeps a weapon on the crest upright in the middle, its lower twin too',()=>{
@@ -233,5 +242,5 @@ test('#217 the slider along the ship keeps a weapon on the crest upright in the 
  // its twin of 上下対称 goes along under the keel, upright there as well
  const v=yard(['deck','ridge','keel'],{alignment:'vertical',vmirror:true});v.down(205,3);const pair=v.place();assert.equal(pair.length,2);[pair[0].vt,pair[1].vt]=[pair[1].id,pair[0].id];const top=pair.find(q=>q.p[1]>20),low=pair.find(q=>q.p[1]<20),n=mover(v);
  assert.equal(n.slide(top,0,236),'moved');assert.deepEqual([[...top.p].map(q=>+q.toFixed(6)),lean(top)],[[236,49.5,0],[0,1,0]]);assert.deepEqual([[...low.p].map(q=>+q.toFixed(6)+0),lean(low)],[[236,-9.5,0],[0,-1,0]]);
- n.begin(top);assert.equal(n.drag(top,222,4),'moved');assert.deepEqual([[...low.p].map(q=>+q.toFixed(6)+0),lean(low)],[[222,-9.5,0],[0,-1,0]]);
+ assert.equal(n.drag(top,222,4),'moved');assert.deepEqual([[...low.p].map(q=>+q.toFixed(6)+0),lean(low)],[[222,-9.5,0],[0,-1,0]]);
 });

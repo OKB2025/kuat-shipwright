@@ -3325,10 +3325,11 @@ function designTouchPlacementTap(t,px,py,pointerType){
 // 2026-12-24 #212 (user「砲塔が中央配置で中央にならない問題も起きてるので修正して」): the hit a tapped weapon is placed at. With a plane chosen under 配置位置を揃える the tapped point
 // goes onto that plane (the design window used to pass the tapped point on, so only the preview stood on it). With 左右対称 on, a weapon that reaches over the centreline has
 // no twin (user report 2026-11-16): it stands on the centreline itself then. null: no face lies on the chosen plane.
-// stay: a weapon being moved that stood on the centreline (#217) keeps to it as with 左右対称 on.
-function alignFitPoint(hit, k = curFit(), own = null, stay = false) {
+// 2026-12-25 #217: own is a weapon that is moved. Its own left/right twin stays on the other side, so it is not drawn into the middle (nor, while the pair is edited together, onto a plane along it).
+function alignFitPoint(hit, k = curFit(), own = null) {
   if (!hit?.p || !hit.n || hit.fit || hit.rootPlane) return hit;
-  const plane = st.alignment && st.alignment !== 'none' ? st.alignment : null, h = plane ? fitSeatOnPlane(hit, plane, k) : hit; if (!h || !st.mirror && !stay || plane && FIT_ALIGN_AXES[plane].includes(2)) return h;
+  const chosen = st.alignment && st.alignment !== 'none' ? st.alignment : null, pair = own?.tw != null && ship.fits.some(q => q.id === own.tw);
+  const plane = chosen && !(pair && st.fitPairEdit !== false && FIT_ALIGN_AXES[chosen].includes(2)) ? chosen : null, h = plane ? fitSeatOnPlane(hit, plane, k) : hit; if (!h || !st.mirror || pair || plane && FIT_ALIGN_AXES[plane].includes(2)) return h;
   // Not from a flank, where the centreline lies round the corner, nor up or down a step higher than the weapon is wide.
   const n = h.n; if (!fitOverCentre(k, h.p, n, own) || Math.abs(n[2]) >= Math.max(Math.abs(n[0]), Math.abs(n[1]))) return h;
   const at = fitSeatOnPlane(h, 'vertical', k); return at && Math.abs(C.dot(C.sub(at.p, h.p), n)) <= Math.max(C.FITS[k]?.r || 0, C.isShipLauncher?.(k) ? fitReachAcross(k, h.p, n, own) : 0) ? at : h;
@@ -4733,15 +4734,8 @@ function fitInteriorShort(f) {
   } catch (e) { return false; }
 }
 // 2026-12-25 #217 (user「新規設置だと中央配置が行けるけど移動させると駄目になる」): a weapon that is moved takes the middle by the rules of a newly placed one (alignFitPoint): the plane chosen
-// under 配置位置を揃える, and with 左右対称 on the centreline where it reaches over it. One that stood on the centreline stays on it too, until it is drawn off by more than its own reach. A
-// left/right pair moves as a pair: its two cannot both stand in the middle.
+// under 配置位置を揃える, and with 左右対称 on the centreline where it reaches over it.
 function fitOnCentre(f) { return !!f && Math.abs(f.p[2]) <= 1e-3; }
-function fitMovePair(f) { return fitLinks(f).some(l => l.z); }
-function fitMovePoint(f, hit, stay = false) {
-  if (!hit?.p || !hit.n) return hit;
-  if (fitMovePair(f)) { const m = st.alignment; return m && m !== 'none' && !FIT_ALIGN_AXES[m].includes(2) ? fitSeatOnPlane(hit, m, f.k) : hit; }
-  return alignFitPoint(hit, f.k, f, stay);
-}
 // A copy of f seated straight at a point with a face normal, as moveFitTo seats it; null where it does not stand.
 function fitSeatedAt(f, p, n) { const g = JSON.parse(JSON.stringify(f)); seatFit(g, p, C.FITS[f.k].cat === 'w' ? weaponPlacementNormal(f.k, n, fitMountMode(f)) : n); return g.float ? null : g; }
 // The seat g of f (a slider's new place or a twin's) put back on the middle of the deck there. A ray exactly along the edge where the two halves meet finds either half, so on a ridge the
@@ -4750,11 +4744,11 @@ function fitCentredSeat(f, g) {
   const n = (fitSupportFace(g)?.n || g.n || C.AXES[g.a]).slice(), at = fitSeatOnPlane({p: g.p.slice(), n}, 'vertical', f.k), c = at && C.len(C.sub(at.p, g.p)) <= fitSeatReach(f) ? fitSeatedAt(f, at.p, at.n) : null;
   return c && Math.abs(c.p[0] - g.p[0]) < 1e-3 ? c : g;
 }
-// The shared seat step. target: {axis, value} for a slider, {hit} for a drag (stay: it stood on the centreline when the drag began). Moves the fitting and its mirror
-// twins together or not at all. Returns {status:'moved'|'refused'|'legacy', interior:[ids]}.
+// The shared seat step. target: {axis, value} for a slider, {hit} for a drag. Moves the fitting and its mirror
+// twins together or not at all. Returns {status:'moved'|'refused'|'legacy', interior:[ids], align: no face lies on the chosen plane}.
 function seatFitMove(f, target) {
-  const mode = fitSeatMode(f), given = target.hit, at = given ? fitMovePoint(f, given, target.stay) : null;
-  if (given && !at) return {status: 'refused', interior: []};/* no face on the chosen plane there */
+  const mode = fitSeatMode(f), given = target.hit, at = given ? alignFitPoint(given, f.k, f) : null;
+  if (given && !at) return {status: 'refused', interior: [], align: true};
   if (!mode) {
     if (given) moveFitTo(f, at.p, at.n);
     else { const p = f.p.slice(); p[target.axis] = target.value; moveFitTo(f, p, f.n || C.AXES[f.a]); }
@@ -4802,7 +4796,7 @@ function fitInteriorNotice(r) { if (r?.interior?.length) toast('目安：移動�
 function dragSeatPending(D) {
   const h = D?.pendingHit; if (!h) return; D.pendingHit = null;
   const f = ship.fits.find(q => q.id === D.id); if (!f) return;
-  if (seatFitMove(f, {hit: h, stay: Math.abs(D.c0?.[2] ?? 1) <= 1e-3}).status === 'moved') D.seated = true;
+  const r = seatFitMove(f, {hit: h}); if (r.status === 'moved') D.seated = true; D.alignRefused = !!r.align;
 }
 function dragItemEnd(cancel) {
   const D = itemDrag; itemDrag = null; if (!D?.moving) return;
@@ -4812,7 +4806,7 @@ function dragItemEnd(cancel) {
   if (cancel && dragSnap) { const old = dragSnap; dragSnap = null; restore(old); return; }
   touch(D.list); endDrag(); scheduleStats(30);
   const it = D.list === 'fits' ? ship.fits.find(q => q.id === D.id) : null;
-  if (it?.float) toast(C.FITS[it.k].window ? 'この部品は構造物の壁に移してください' : 'この位置には据え付けられません。面の上へ移してください'); else if (it && D.seated) fitInteriorNotice({interior: [it, ...fitLinks(it).map(l => l.fit)].filter(fitInteriorShort).map(q => q.id)});
+  if (it?.float) toast(C.FITS[it.k].window ? 'この部品は構造物の壁に移してください' : 'この位置には据え付けられません。面の上へ移してください'); else if (it && D.alignRefused) toast(fitAlignRefused())/* as a new placement says it (#217) */; else if (it && D.seated) fitInteriorNotice({interior: [it, ...fitLinks(it).map(l => l.fit)].filter(fitInteriorShort).map(q => q.id)});
   renderPanel(); requestDraw();
 }
 function attachControls(canvas) {

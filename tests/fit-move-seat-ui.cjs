@@ -21,7 +21,7 @@ const STEPS="C.placePart(ship,'struct',[150,0,0],[200,200,40],{form:'box'},false
 
 test('drag and both sliders go through the one shared seat step',()=>{
  const drag=app.slice(app.indexOf('function dragItemMove('),app.indexOf('// Seat a fitting at a point'));assert.match(drag,/D\.pendingHit = h;/);assert.match(drag,/dragSeatPending\(D\)/);assert.doesNotMatch(drag,/moveFitTo\(f, h\.p/);
- const pending=app.slice(app.indexOf('function dragSeatPending('),app.indexOf('function dragItemEnd('));assert.match(pending,/seatFitMove\(f, \{hit: h, stay: //* CHANGED 2026-12-25 #217 (user「移動させると駄目になる」): the drag also says whether the weapon stood on the centreline when it began */);
+ const pending=app.slice(app.indexOf('function dragSeatPending('),app.indexOf('function dragItemEnd('));assert.match(pending,/seatFitMove\(f, \{hit: h\}\)/);
  const end=app.slice(app.indexOf('function dragItemEnd('),app.indexOf('function attachControls('));assert.match(end,/if \(!cancel\) dragSeatPending\(D\);/,'the last pending seat is applied on release');
  const slider=app.slice(app.indexOf("if(['fitX','fitZ','fitY','fitAlong'].includes(k))"));assert.match(slider.slice(0,800),/seatFitMove\(f,\{axis:ax,value:v\}\)/);
  assert.equal(app.includes('function fitSurfaceSlideTarget('),false,'the old per-host slide is folded into the seat step');
