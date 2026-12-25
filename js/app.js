@@ -9696,7 +9696,7 @@ function trialAim(){
  // still require the trigger and their own range, traverse and energy budget.
  const reach=trial.craft?TRIAL_PILOT_HIT.range:Math.max(0,...(trial.turrets||[]).filter(t=>!t.dead).map(t=>t.reach||TRIAL_GUN.range),...(trial.launchers||[]).filter(t=>!t.dead).map(t=>C.missileRange(t)));
  for(const t of trialPilotThreats(reach)){const v=tv.sub(tv.sub(t.pos,trial.P),eye),d=tv.len(v),ang=Math.acos(C.clamp(tv.dot(v,dir)/d,-1,1)),radius=t.kind==='missile'?TRIAL_PILOT_HIT.radius.missile:TRIAL_PILOT_HIT.lock,cone=Math.atan(radius/d)+.006;if(ang<cone&&ang<best){best=ang;lock=t;dist=d;}}
- if((trial.ground||trial.low)&&!lock){const t=trialSurfaceHit(tv.add(trial.P,eye),dir,dist);if(t!=null)dist=t;}/* #181 aimed at the ground, not at what lies under it */
+ if((trial.ground||trial.low)&&!lock){const o=tv.add(trial.P,eye),t=trialSurfaceHit(o,dir,dist);if(t!=null)dist=t;if(typeof trialCityOn==='function'&&trialCityOn()){const w=Gfx.cityStruck(trialCityAt(o),trialCityAt(tv.add(o,dir,dist)),trial.field,trialRuins());if(w!=null)dist*=w;}}/* #181 aimed at the ground, not at what lies under it */
  if(!lock&&typeof trialYardAhead==='function')dist=trialYardAhead(tv.add(trial.P,eye),dir,dist);
  return {eye,dir,dist,lock,point:tv.add(eye,dir,dist)};
 }
@@ -10714,10 +10714,11 @@ function trialAirView(){
 }
 // The map under the flight: a and b, its two ways (level, at right angles), and u, v, how far along them the ship is (m). It is carried along with the ship, so what stands on the ground stays where it is; a jump begins it anew, from the place's longitude and latitude.
 function trialChart(){
- const s=trialSys(),R=s.planet.radius,d=tv.len(trial.P),up=tv.scale(trial.P,1/d);let q=trial.chart;const go=q?.key===s.key?tv.sub(trial.P,q.P):null;
- if(!go||tv.len(go)>2e4){const e=Math.abs(up[1])<.9?[0,1,0]:[1,0,0],a=tv.norm(tv.cross(e,up));return trial.chart={key:s.key,P:[...trial.P],a,b:tv.cross(a,up),u:Math.atan2(trial.P[2],trial.P[0])*R,v:Math.asin(C.clamp(up[1],-1,1))*R};}
- if(go[0]||go[1]||go[2]){const k=R/d;q.u+=tv.dot(go,q.a)*k;q.v+=tv.dot(go,q.b)*k;q.a=tv.norm(tv.add(q.a,up,-tv.dot(q.a,up)));q.b=tv.cross(q.a,up);q.P=[...trial.P];}
- return q;
+ const s=trialSys(),R=s.planet.radius,d=tv.len(trial.P),up=tv.scale(trial.P,1/d),q=trial.chart;
+ if(q?.key!==s.key){const e=Math.abs(up[1])<.9?[0,1,0]:[1,0,0],a=tv.norm(tv.cross(e,up));return trial.chart={key:s.key,P:[...trial.P],a,b:tv.cross(a,up),u:Math.atan2(trial.P[2],trial.P[0])*R,v:Math.asin(C.clamp(up[1],-1,1))*R};}
+ // Along the great circle from where it was last looked at, however far that is: after a climb into space the same land lies under the way.
+ const was=tv.norm(q.P),side=tv.cross(was,up),sin=tv.len(side);if(sin>1e-13){const cos=tv.dot(was,up),way=tv.scale(tv.cross(side,was),1/sin),k=R*Math.atan2(sin,cos),x=tv.dot(way,q.a),on=tv.add(tv.scale(way,cos),was,-sin);q.u+=x*k;q.v+=tv.dot(way,q.b)*k;q.a=tv.add(tv.add(q.a,way,-x),on,x);q.a=tv.norm(tv.add(q.a,up,-tv.dot(q.a,up)));q.b=tv.cross(q.a,up);}
+ q.P=[...trial.P];return q;
 }
 // ---------- The land of the other worlds is solid ----------
 // User 2026-12-25「他の星は山や川、谷等の地形も生成させて」. Its shape is the renderer's (Gfx.landAt); where none is drawn (no 3D view, the vehicles' ground), the ground is the smooth sphere it was. Heights are over the planet's radius, the level of its sea.
@@ -10725,12 +10726,12 @@ const trialLandKind=()=>trial.ground?trial.landUV?trialSys().planet.kind:null:tr
 function trialLandAt(pos){const k=trialLandKind();if(k==null)return 0;const q=trialCityAt(pos);return Gfx.landGround(k,q[0],q[1],view.land);}
 // The way out of the ground at a place, felt over d metres.
 function trialLandUp(pos,d){const k=trialLandKind(),up=tv.norm(pos);if(k==null)return up;const [u,v]=trialCityAt(pos),q=trial.ground?{a:[1,0,0],b:[0,0,1]}:trial.chart,h=(a,b)=>Gfx.landGround(k,u+a,v+b,view.land);return tv.norm(tv.add(tv.add(up,q.a,(h(-d,0)-h(d,0))/(2*d)),q.b,(h(0,-d)-h(0,d))/(2*d)));}
-// The height over what lies under a place: the land, or the smooth sphere.
-const trialOver=pos=>tv.len(pos)-trialSys().planet.radius-(typeof trialLandAt==='function'?trialLandAt(pos):0);
+// The height over what lies under a place: the land, a roof, or the smooth sphere.
+const trialOver=pos=>{const h=tv.len(pos)-trialSys().planet.radius-(typeof trialLandAt==='function'?trialLandAt(pos):0);if(typeof trialCityOn!=='function'||!trialCityOn()||!(h<Gfx.CITY.top))return h;const q=trialCityAt(pos);return h-Gfx.cityRoof(q[0],q[1],trial.field,trialRuins());};
 // How far a hull (h: half its length, height and width) would have to rise to be `keep` m clear of the land everywhere under it, and where it is lowest over it: → {lift, at}; lift is negative while it is clear.
 function trialLandUnder(pos,R,h,keep){
- const up=tv.norm(pos),f=trialCol(R,0),t=trialCol(R,1),r=trialCol(R,2),y=tv.len(pos)-trialSys().planet.radius,thick=Math.abs(tv.dot(t,up))*h[1],X=h[0]>12?[-1,-.5,0,.5,1]:[-1,0,1];let lift=-Infinity,at=pos;
- for(const x of X)for(const z of [-1,0,1]){const o=tv.add(tv.scale(f,x*h[0]),r,z*h[2]*(1-.6*Math.abs(x))),p=tv.add(pos,o),l=trialLandAt(p)+keep-(y+tv.dot(o,up)-thick);if(l>lift){lift=l;at=p;}}return {lift,at};
+ const up=tv.norm(pos),f=trialCol(R,0),t=trialCol(R,1),r=trialCol(R,2),y=tv.len(pos)-trialSys().planet.radius,thick=Math.abs(tv.dot(t,up))*h[1],spread=(n)=>Array.from({length:n},(_,i)=>n>1?i/(n-1)*2-1:0),X=spread(h[0]>12?C.clamp(Math.ceil(h[0]/120)*2+1,5,31):3),Z=spread(C.clamp(Math.ceil(h[2]/160)*2+1,3,15))/* 2026-12-25 every 120 to 160 m: between five points a mountain went into a hull of 19 km */;let lift=-Infinity,at=pos;
+ for(const x of X)for(const z of Z){const o=tv.add(tv.scale(f,x*h[0]),r,z*h[2]*(1-.6*Math.abs(x))),p=tv.add(pos,o),l=trialLandAt(p)+keep-(y+tv.dot(o,up)-thick);if(l>lift){lift=l;at=p;}}return {lift,at};
 }
 // The flown ship: raised out of the slope it has come into; what it had of speed into the slope is lost. The ground is called out ten seconds ahead, and so is a mountain in its way.
 function trialLandHold(){
@@ -10756,15 +10757,16 @@ function trialLandHit(origin,axis,range,t0){
 }
 // In the air a flight begins over the land, not in it.
 function trialLandStart(s,P){
- const kind=s.planet.kind,h=tv.len(P)-s.planet.radius;if(!view||typeof Gfx.landHeight!=='function'||!Gfx.LAND.kinds[kind]||h>TRIAL_AIR.low)return P;const R=s.planet.radius,u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R;let top=0;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)top=Math.max(top,Gfx.landHeight(kind,u+i*500,v+j*500,60));
+ const kind=s.planet.kind,h=tv.len(P)-s.planet.radius;if(view?.gl&&kind===0&&h<TRIAL_AIR.low&&typeof Gfx.citySquare==='function'){const R=s.planet.radius,u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R,L=trial.p?.len||100,far=L*.5+400,K=Gfx.CITY.cell;let top=Gfx.CITY.roof*2.2;/* over the towers under the hull */for(let i=Math.floor((u-far)/K);i<=Math.floor((u+far)/K);i++)for(let j=Math.floor((v-far)/K);j<=Math.floor((v+far)/K);j++)for(const t of Gfx.citySquare(i,j).towers)if(Math.hypot(t.u-u,t.v-v)<far+t.w*.5)top=Math.max(top,t.h);return tv.scale(P,(R+Math.max(h,top+60+(trial.p?.height||L*.2)*.5))/tv.len(P));}
+ if(!view||typeof Gfx.landHeight!=='function'||!Gfx.LAND.kinds[kind]||h>TRIAL_AIR.low)return P;const R=s.planet.radius,u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R;let top=0;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)top=Math.max(top,Gfx.landHeight(kind,u+i*500,v+j*500,60));
  return tv.scale(P,(R+Math.max(h,top+Math.min(h,900)))/tv.len(P));
 }
 // ---------- The vehicles' trial on the land of other worlds (2026-12-25, user「起伏のある地形でもウォーカーは動ける？」) ----------
 // The trial begins on Coruscant's level deck; the button 「場所」 takes it to one of these. trial.landUV: the place on the map (m) where it begins there: dry and nearly level, with the highest ground of the country ahead of it. Without the 3D view, or with its program for the land missing, only the deck is there.
 const TRIAL_PLACES=['coruscant','tatooine','hoth','endor','naboo','geonosis'];
 const trialPlaceCan=()=>!!view?.gl&&typeof view.drawLand==='function'&&view.pland!==null&&typeof Gfx.landFloor==='function';
-// Worked out once, from 3,249 places on a grid of 1,100 m (looking for them when the button was pressed held the picture up for seconds); tests/land-2026-12-25.cjs feels the ground there.
-const TRIAL_SPOTS={2:[17600,3300],4:[-5500,-6600],5:[-25300,-12100],6:[-28600,14300],8:[17600,3300]},trialPlaceSpot=kind=>TRIAL_SPOTS[kind]||[0,0];
+// Worked out once, from 3,249 places on a grid of 1,100 m (looking for them when the button was pressed held the picture up for seconds), and for the small craters of Geonosis again as finely as it is drawn there; tests/land-2026-12-25.cjs feels the ground there.
+const TRIAL_SPOTS={2:[17600,3300],4:[-5500,-6600],5:[-6600,27500],6:[-28600,14300],8:[17600,3300]},trialPlaceSpot=kind=>TRIAL_SPOTS[kind]||[0,0];
 // Where the trial takes place (called when it begins and when the button is pressed).
 function trialPlaceSet(){const k=trial.place;trial.landUV=null;if(!trial.ground)return;if(k&&TRIAL_PLACES.includes(k)&&SYSTEMS[k]&&trialPlaceCan())trial.sysKey=k;const kind=trialSys().planet.kind;if(trialPlaceCan()&&Gfx.LAND.kinds[kind])trial.landUV=trialPlaceSpot(kind);}
 function trialPlaceNext(){
@@ -10820,10 +10822,10 @@ function trialCityWorld(u,v,y){const R=trialSys().planet.radius;if(trial.ground)
 const trialCityWay=w=>{const up=tv.norm(trial.P),q=trial.ground?{a:[1,0,0],b:[0,0,1]}:trial.chart;return [tv.dot(w,q.a),tv.dot(w,q.b),tv.dot(w,up)];};
 // A round that ended on a building (trialCityCut): what it bores or blasts away.
 function trialCityStrike(b){
- if(!(b.tt>0)||!b.vel)return;const at=trialCityAt(b.pos),o=Gfx.cityHit(trialRuins(true),at,trialCityWay(tv.norm(b.vel)),b.tt*C.KT_PER_TT*(b.airT>0?C.airShotShare(b.rule?.shotKt||b.tt*C.KT_PER_TT,b.airT):1),b.kind==='missile'||!!b.msl,trial.t,trial.field);if(!o)return;
+ if(!(b.tt>0)||!b.vel)return;const at=trialCityAt(b.pos),o=Gfx.cityHit(trialRuins(true),at,trialCityWay(tv.norm(b.vel)),b.tt*C.KT_PER_TT*(b.rule&&b.age!=null?C.gunShotShare(b.rule,b.age*b.spd):1)*(b.airT>0?C.airShotShare(b.rule?.shotKt||b.tt*C.KT_PER_TT,b.airT):1),b.kind==='missile'||!!b.msl,trial.t,trial.field);if(!o)return;
  for(const f of o.falls)trialCityBreak(f);if(o.field){const pos=trialCityWorld(at[0],at[1],0);fxGreat(pos,[0,0,0],o.field.r*1.6,{up:tv.norm(pos)});for(let k=0;k<26;k++){const a=k/26*6.283,q=trialCityWorld(at[0]+Math.cos(a)*o.field.r*.9,at[1]+Math.sin(a)*o.field.r*.9,20);fxPuff({pos:q,vel:tv.scale(tv.norm(tv.sub(q,pos)),o.field.r*.06),max:rnd(9,16),r0:o.field.r*.08,r1:o.field.r*rnd(.22,.36),heat:.25,fire:.3,cool:.3,drag:.25,rise:3,k:.6,col:[92,82,72]});}}
 }
-function trialCityBreak(f){const pos=trialCityWorld(f.T.u,f.T.v,f.from),w=f.T.w;sndAt(sndPick(f.top-f.from>120?'ship_breakup':'explosion_large','explosion_large'),pos,{near:Math.max(1200,w*6),far:4e4,gain:.9});fxBlast(pos,[0,0,0],C.clamp(w*.6,14,140),{small:w<60});}
+function trialCityBreak(f){if(trial.brokeAt!==trial.t){trial.brokeAt=trial.t;trial.broke=0;}if(++trial.broke>10)return;/* a step's worth of noise and fire */const pos=trialCityWorld(f.T.u,f.T.v,f.from),w=f.T.w;sndAt(sndPick(f.top-f.from>120?'ship_breakup':'explosion_large','explosion_large'),pos,{near:Math.max(1200,w*6),far:4e4,gain:.9});fxBlast(pos,[0,0,0],C.clamp(w*.6,14,140),{small:w<60});}
 // Every step: what comes down raises dust; the wounds smoke for a while.
 function trialRuinsStep(dt){
  const r=trialRuins();if(!r||!view)return;for(const e of Gfx.cityFallStep(r,dt)){const pos=trialCityWorld(e.u,e.v,e.y),up=tv.norm(pos),n=e.k==='crash'?16:3;if(e.k==='crash')sndAt('explosion_large',pos,{near:1500,far:4e4,gain:.7,pitch:.6});
@@ -10834,13 +10836,13 @@ function trialRuinsStep(dt){
 // A hull that drives into a building (its way V, mass M kg, half sizes h): the work of its speed square to the wall or the roof, against what the walls bear (Gfx RUIN.strength) times the room of the building that is in its way. With enough it goes through and
 // loses that work; with less it is stopped (trialCityPush), and the wall is stove in as far as the work went. What is left of the building may come down. through: the buildings it is in just now. → its new way, or null when nothing changed.
 function trialCityRam(pos,V,R,h,M,through){
- if(!V||!(tv.len(V)>3)||!(M>0))return null;const o=trialCityRounds(pos,R,h);if(!o)return null;const r0=trialRuins(),seen=new Map();let W=V,any=false;
+ if(!V||!(tv.len(V)>3)||!(M>0))return null;const o=trialCityRounds(pos,R,h);if(!o)return null;const r0=trialRuins(),seen=new Map();let W=V,any=false,done=0;
  for(let i=0;i<o.n;i++){const x=o.n===1?0:(i/(o.n-1)*2-1)*(h[0]-o.r),c=tv.scale(o.f,x);for(const t of Gfx.cityTouch(o.u+tv.dot(c,o.q.a),o.v+tv.dot(c,o.q.b),o.r,o.y+tv.dot(c,o.up)-o.low,2*o.low,trial.field,r0)){const id=t.T.q.key+'/'+t.T.id,w=seen.get(id);if(!w||w.volume<t.volume)seen.set(id,{...t,c});}}
  for(const id of through.keys())if(!seen.has(id))through.delete(id);
  for(const [id,t] of seen){if(through.has(id))continue;const n=tv.add(tv.add(tv.scale(o.q.a,t.n[0]),o.q.b,t.n[1]),o.up,t.n[2]),v=-tv.dot(W,n);if(!(v>8))continue;const E=.5*M*v*v,need=Gfx.RUIN.strength*t.volume,k=Math.min(1,E/need);any=true;
   if(E>need){W=tv.add(W,n,v-Math.sqrt(v*v-2*need/M));through.set(id,true);}
   const y0=Math.max(0,o.y-o.low),y1=t.n[2]?Gfx.cityHeight(r0,t.T):o.y+o.low,B=Gfx.RUIN.band,bands=new Map(),gone=k*t.volume/Math.max(1,y1-y0),way=trialCityWay(tv.scale(n,-1)),at=tv.add(tv.add(pos,t.c),n,-o.r),p=trialCityAt(at),r=trialRuins(true);for(let b=Math.floor(y0/B);b<=Math.floor(y1/B);b++)bands.set(b,gone);
-  Gfx.cityOwn(r,t.T,[p[0],p[1],Math.max(1,p[2]),Math.max(2,o.r*1.25*Math.cbrt(k)),trial.t]);const f=Gfx.cityHurt(r,t.T,bands,way);if(f)trialCityBreak(f);fxBlast(at,[0,0,0],C.clamp(Math.min(o.r*2,t.T.w*.6)*Math.cbrt(k),3,120),{small:true});sndAt('explosion_large',at,{near:1200,far:3e4,gain:.4+.5*k});}
+  Gfx.cityOwn(r,t.T,[p[0],p[1],Math.max(1,p[2]),Math.max(2,o.r*1.25*Math.cbrt(k)),trial.t]);const f=Gfx.cityHurt(r,t.T,bands,way);if(f)trialCityBreak(f);if(++done>10)continue;fxBlast(at,[0,0,0],C.clamp(Math.min(o.r*2,t.T.w*.6)*Math.cbrt(k),3,120),{small:true});sndAt('explosion_large',at,{near:1200,far:3e4,gain:.4+.5*k});}
  return any?W:null;
 }
 const cityThru=new WeakMap();// a unit of the battle or an escort → the buildings it is driving through
@@ -10853,7 +10855,7 @@ function trialCityHold(){
 }
 // A round ends on the first wall or roof in its way.
 function trialCityCut(b){
- const p=trialCityAt(b.prev);if(p[2]>Gfx.CITY.top&&tv.dot(tv.sub(b.pos,b.prev),b.prev)>=0)return;const t=Gfx.cityStruck(p,trialCityAt(b.pos),trial.field,trialRuins());if(t==null)return;b.gnd=b.bld=true;b.pos=tv.add(b.prev,tv.sub(b.pos,b.prev),Math.max(0,t-.02));
+ const p=trialCityAt(b.prev);if(p[2]>Gfx.CITY.top&&tv.dot(tv.sub(b.pos,b.prev),b.prev)>=0)return;const t=Gfx.cityStruck(p,trialCityAt(b.pos),trial.field,trialRuins());if(t==null)return;b.gnd=b.bld=true;b.pos=tv.add(b.prev,tv.sub(b.pos,b.prev),t);
 }
 // The glow of an entry: the heat that the air ahead gives the skin (Sutton and Graves: 1.74e-4 × √(density ÷ radius of the nose) × speed³, W/m²; the radius taken as a fiftieth of the length ★), as the temperature at which it is radiated away; it shows from 900 K.
 function trialEntryGlow(now){
