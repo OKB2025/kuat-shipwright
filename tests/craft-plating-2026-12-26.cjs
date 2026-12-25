@@ -11,7 +11,7 @@ const made=new Map(),profile=(t,leg=0,rooms=[0],top=null)=>{const key=t+'/'+leg+
  for(const z of rooms)s.parts.push({id:s.nextId++,k:'cargo',c:[10,12,z],d:2,room:[1,1,1]});if(top)s.parts.push({id:s.nextId++,k:top,c:[10,14.9,0],d:1.6,s:[1.6,1.6,1.6],exterior:true});const out=C.fleetProfile(C.computeStats(s),s.name,s);assert.equal(out.cls.craft,true);made.set(key,out);return out;};
 const unit=p=>{const u=C.fleetUnit('t','t',p,0);u.pos=[0,0,0];u.yaw=0;return u;};
 // One shot from the starboard side, square on, at a place about the hull's centre (x forward, y up).
-const shoot=(u,x,y,E=X,rand=.5,o={})=>{const ctx={events:[],ev(_,t){this.events.push(t);},drawn:0,rand(){this.drawn++;return rand;},time:0,damage:1,sunk(){},out(){},hit(_,r){this.rec=r;}},at=u.p.surface?C.surfaceRayHit(u,[x,y,100],[x,y,-100]):[x,y,1]/* one without plating has no record of its skin */;assert.ok(at,'it strikes');
+const shoot=(u,x,y,E=X,rand=.5,o={})=>{const ctx={events:[],ev(_,t){this.events.push(t);},drawn:0,rand(){this.drawn++;return typeof rand==='function'?rand():rand;},time:0,damage:1,sunk(){},out(){},hit(_,r){this.rec=r;}},at=u.p.surface?C.surfaceRayHit(u,[x,y,100],[x,y,-100]):[x,y,1]/* one without plating has no record of its skin */;assert.ok(at,'it strikes');
  C.combatResolve(ctx,u,{sf:E,hull:E,direct:0,ion:0,ionDirect:0,aim:{auto:E},from:[0,0,1000],src:'x',shotE:E,shotN:1,hits:[{point:at,dir:[0,0,-1],energy:E,ion:0,hull:E,direct:0,src:'x'}],...o},.1,{shield:0,weapon:1,engine:1});return ctx;};
 // the body's middle and the leg's, about the hull's centre
 const BODY=[0,2.5],LEG=[5,-4],TOP=[0,4.9];
@@ -57,9 +57,16 @@ test('many shots at once are lost each for itself: the ones the worn plate stops
  for(const [open,N,parts]of [[.5,3,1],[.5,1.9,1],[.05,19,1],[.05,21,1],[.4,1,2]/* a plate more than half gone falls off, so less than that */,[.3,3,5]]){const want=N>1?1-Math.pow(1-open,N):N*open;assert.equal(lost(open,N,want-.02,parts),true,`${open} ${N} ${parts} below ${want}`);assert.equal(lost(open,N,want+.02,parts),false,`${open} ${N} ${parts} above ${want}`);}
 });
 
+test('a fire that breaks out in a plated craft is in the record of the hit, as in a ship',()=>{
+ const p=JSON.parse(JSON.stringify(profile(.02)));let burnt=0,told=0;for(let s=1;s<=40;s++){let r=s*7919;const u=unit(p),rand=()=>(r=(r*48271)%2147483647)/2147483647;u.sec.forEach(q=>{q.s=q.max=1;});const c=shoot(u,...BODY,X,rand);if(c.events.some(t=>/火災|誘爆/.test(t))){burnt++;if(c.rec&&(c.rec.fire||c.rec.boom))told++;}}
+ assert.ok(burnt>0);assert.equal(told,burnt);
+});
+
 test('fire whose place is not known strikes a plate as well: it was the way round the armor',()=>{
  for(const rand of [0,.3,.6,.95]){const u=unit(profile(1.2,RHO));shoot(u,...BODY,X,rand,{hits:[]});assert.equal(u.dead,false,String(rand));assert.ok(Object.values(u.surfaceArmor).some(a=>a.integrity<1));}
  const bare=unit(profile(0));shoot(bare,...BODY,X,.5,{hits:[]});assert.equal(bare.dead,true);
+ // it comes from the side that the fire comes from (face: the shares of bow, stern, starboard, port, top, keel), and strikes there what stands outermost
+ for(const [k,side]of ['fore','aft','stbd','port','top','bottom'].entries()){const seen=new Set();for(const rand of [.05,.3,.6,.95]){const u=unit(profile(1.2,RHO));shoot(u,...BODY,X,rand,{hits:[],face:[0,1,2,3,4,5].map(i=>+(i===k))});assert.ok(Object.values(u.surfaceArmor).some(a=>a.integrity<1),side);const at=u.p.surface.patches.find(q=>q.id===u.surfaceLastHit.patch);seen.add(at.face);}assert.deepEqual([...seen],[side]);}
 });
 
 test('a gun or a sensor on the line is no room: it is wrecked itself',()=>{
