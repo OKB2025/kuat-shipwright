@@ -1723,7 +1723,7 @@ vec3 vd(vec2 g,float cell,float foot){vec2 q=g/cell,i=floor(q),f=q-i,u=f*f*(3.0-
  return vec3(0.5+s*(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y-0.5),s*e*vec2(b-a+k*u.y,c-a+k*u.x)/cell);}
 vec3 skyAt(vec3 r,float day){return mix(hazeAt(r,uUp,uSun,uSunCol,uHaze,day),uZen*uSunCol*mix(0.03,1.0,day),pow(clamp(dot(r,uUp),0.0,1.0),0.5));}
 void main(){
- float dist=length(vW),y=vS.x,go=uFade*(1.0-smoothstep(${LAND.reach * .86},${LAND.reach}.0,dist));if(go<0.999&&h2(floor(gl_FragCoord.xy))>=go)discard;
+ float dist=length(vW),y=vS.x,go=uFade*(1.0-smoothstep(${(LAND.reach * .86).toFixed(1)},${LAND.reach.toFixed(1)},dist));if(go<0.999&&h2(floor(gl_FragCoord.xy))>=go)discard;
  float day=dayOf(uUp,uSun);vec3 rd=vW/dist,nm=normalize(vN);vec3 n0=uA*nm.x+uB*nm.z+uUp*nm.y;float foot=uPix*dist/max(0.10,abs(dot(n0,rd)));vec2 w=uCorner+vG;
  vec3 a=vd(w,4096.0,foot),b=vd(w,1024.0,foot),c=vd(w,256.0,foot),d=vd(w,64.0,foot),e=vd(w,16.0,foot),f=vd(w,4.0,foot);float big=a.x*0.30+b.x*0.28+c.x*0.24+d.x*0.18,steep=1.0-nm.y;
  // uKind: snow from, wood, lava, ice; uKind2: is there a sea, beds in the rock
