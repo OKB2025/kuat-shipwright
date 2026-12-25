@@ -49,6 +49,7 @@ STL・図面・写真測定を基にした作例艦の形状、部品構成、�
 
 ### 既知の後処理：`bridgeLooseStructures`
 
+- 2026-12-25 追記：この関数は、旧作例の組み立てコードと一緒に削除した（作例はユーザーの設計をそのまま読むため、どこからも呼ばれていなかった）。以下は当時の記録。同じ働きの後処理を新しく作らない規則は変わらない。
 - 現行コード：`js/core.js` の `function bridgeLooseStructures(ship)`。`buildDesign` の `finish` の最後（`ensurePrimaryHull(out)` の直後）から、すべての作例に対して呼ばれる。
 - 動作：形どうしで接地していない構造物ごとに、真下（吊り下げなら真上）の接地済み構造物または船体まで、`form:'box'`、ラベル「…の接続支柱」の `struct` を `placePart` で追加する。
 - 根拠文書：`docs/structure-contact-v24.md`。原本上の対応箇所は示されていない。
