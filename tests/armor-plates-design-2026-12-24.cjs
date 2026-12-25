@@ -51,10 +51,10 @@ test('on the page the faces wait for the Worker\'s survey of the skin; the plate
 
 /* Two strips on each side of the Imperial's main hull share an id. The ship's armor (surfaceArmorBudget) took the area of the last for both, 56,828 m³ (0.14%) too much; since 2026-12-24 (#205) every strip counts with its own. */
 // 2026-12-25 #209 (user, KUAT_Fleet_R69.zip:「作例はこれを使って」): the delivered Imperial has four armored partitions (x 662, 686, 1,106 and 1,440 m), the one before it had five; and with #208 (user
-// 「装甲化するのは船体部と主要な雛壇型に積み上がる構造物だけでよく小さいパーツは非装甲でいい」) only its hull and main tiers have plating: 327 strips where it had 2,884.
+// 「装甲化するのは船体部と主要な雛壇型に積み上がる構造物だけでよく小さいパーツは非装甲でいい」) only its hull and main tiers have plating: 132 faces, where it had over 500.
 test('the bundled Imperial: every plate once, strips that share an id each with their own area, and the sums are the ship\'s',()=>{
  const o=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/imperial/design.json.gz')))),s=C.deserialize(J(o.design||o));C.syncCompartments(s);const S=C.computeStats(s);
- const {rows,volume,mass}=C.armorPlates(s,S),of=w=>rows.filter(r=>r.what===w).length;assert.deepEqual([of('cut'),of('citadel'),of('reactor')],[4,3,1]);assert.ok(of('face')>=170,'faces '+of('face'));assert.equal(new Set(rows.map(r=>r.id)).size,rows.length);assert.ok(rows.every(r=>r.area>0&&r.mass>0));
+ const {rows,volume,mass}=C.armorPlates(s,S),of=w=>rows.filter(r=>r.what===w).length;assert.deepEqual([of('cut'),of('citadel'),of('reactor')],[4,3,1]);assert.ok(of('face')>=130,'faces '+of('face'));assert.equal(new Set(rows.map(r=>r.id)).size,rows.length);assert.ok(rows.every(r=>r.area>0&&r.mass>0));
  near(volume,S.armorInteriorVolume,1e-9,'volume');near(mass,S.armorMass,1e-9,'mass');
  const last=new Map(),patches=C.surfacePatches(s);for(const p of patches)last.set(p.id,p);const twice=patches.reduce((n,p)=>n+(last.get(p.id).exposedArea-p.exposedArea)*p.config.armor.thickness,0);assert.ok(twice>5e4&&twice<6e4,'what the ship counted too much by the shared ids: '+twice);
 });
@@ -288,6 +288,14 @@ test('the see-through view chosen while an edit waits in the Worker: the plates 
  edit(1,{what:['all'],reset:true});await until(m=>m.type==='stats'&&m.gen===1);assert.ok(!got.some(m=>m.type==='hullPlates'&&m.geo),'none are made while the view is off');
  b.c=[151,45,0];edit(2);b.c=[152,45,0];edit(3);send({type:'hullPlates',gen:3});const m=await until(plates(3));assert.ok(!m.error,m.error);assert.ok(m.geo?.ni>0,'the plates of the last edit');await until(q=>q.type==='stats'&&q.gen===3);
  b.c=[153,45,0];edit(4,{what:['all'],reset:true});send({type:'hullPlates',gen:4});const n=await until(plates(4));assert.ok(n.geo?.ni>0,'and those of a design just opened');
+});
+// 2026-12-25, after a third check: one design opened twice and undone to the first of them: the page lets the plates go with a design, and the Worker, for which they were still the same, sent none.
+test('undo to another design: the Worker sends its plates again, also where they are the same',async()=>{
+ const cx=vm.createContext({console,setTimeout,clearTimeout,structuredClone,performance:require('node:perf_hooks').performance});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js','js/engine.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+ const {W,E}=vm.runInContext('({W:Core,E:YardEngine})',cx),got=[],scope={postMessage(m){got.push(m);}};E.listenWorker(scope);const send=data=>scope.onmessage({data:structuredClone(data)}),plates=async gen=>{for(let i=0;i<1000;i++){const m=got.find(m=>m.type==='hullPlates'&&m.gen===gen);if(m)return m;await new Promise(r=>setTimeout(r,20));}throw Error('no answer for '+gen);};
+ const make=x=>{const s=W.newShip({L:300,W:100,H:40,assembly:true},'t');s.parts=[];s.fits=[];s.nextId=1;s.hullStructureVersion=1;const a=W.placePart(s,'struct',[150,20,0],[200,40,80],{form:'box'},false);W.placePart(s,'fuel',[x,20,0],10,{},false);W.setPartFaceArmor(s,a.id,'top',.5,RHO);return W.publicJSON(s);};
+ const edit=(gen,designId,x,more)=>send({type:'update',gen,designId,state:make(x),what:['all'],view:{deferSurfaces:true,structureFirst:true,plates:true},statsDelay:0,...more});
+ edit(1,'a',150,{reset:true});assert.ok((await plates(1)).geo?.ni>0,'opened');edit(2,'a',180);assert.equal((await plates(2)).same,true,'an edit that changes no plate');edit(3,'b',150,{reset:true});assert.ok((await plates(3)).geo?.ni>0,'opened again');edit(4,'a',180);assert.ok((await plates(4)).geo?.ni>0,'undo to the first');
 });
 
 test('every text of the plates has its English',()=>{

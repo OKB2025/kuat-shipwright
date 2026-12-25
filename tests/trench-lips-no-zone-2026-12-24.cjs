@@ -87,9 +87,10 @@ test('the bundled ships: the Imperial and the Venator have such trenches in thei
   assert.equal(C.zoneBodies(s).lips.filter(m=>m.T.length).length,sides,key);if(!sides)continue;const hs=C.zoneSpace(s);let m3=0;for(let i=3;i<hs.lips.length;i+=4)m3+=hs.lips[i];assert.ok(m3>hs.volume*.002&&m3<hs.volume*.01,key+': '+m3+' of '+hs.volume);}
 });
 
+// 2026-12-25 #209 (user, KUAT_Fleet_R69.zip:「作例はこれを使って」): the delivered Venator's large hangar is 492.7 × 336.5 × 100 m, 4.71 million m³ (543.7 m long and over 5 million before); the three craft fit in it.
 test('the craft the bundled Venator carries still find their place in its hangar zone beside the trench',()=>{
  const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/venator/design.json.gz'))).toString('utf8')),s=C.deserialize(raw.design||raw);C.syncCompartments(s);C.remount(s,{keepFitPose:true});C.syncCompartments(s);
- const bays=Array.from(C.aviationBays(s)),big=bays.reduce((a,b)=>b.capacity>a.capacity?b:a);assert.ok(big.vol>5e6&&big.dims[0]>500,`${bays.length} bays, ${big.vol} m³`);
+ const bays=Array.from(C.aviationBays(s)),big=bays.reduce((a,b)=>b.capacity>a.capacity?b:a);assert.ok(big.vol>4.5e6&&big.dims[0]>480,`${bays.length} bays, ${big.vol} m³`);
  // ARC-170, LAAT/i and LAAT/c, each with 2 m clear all round: they fitted at one of the places tried alone, in the corner that the lips took.
  for(const d of [[12.71,20.43,3.77],[17.69,17,6.94],[28.82,17,8]])assert.equal(C.aircraftFitsBay(big.part,1,d.map(v=>v+2)),true,d.join(' × '));
  assert.equal(C.aircraftFitsBay(big.part,1,[300,300,20]),false,'a box wider than the wedge has room for does not fit');
@@ -116,4 +117,11 @@ test('trenches of different depth, and three of them: the drawn zone is closed a
   for(let i=0;i<T.length;i+=9){const u=[T[i+3]-T[i],T[i+4]-T[i+1],T[i+5]-T[i+2]],v=[T[i+6]-T[i],T[i+7]-T[i+1],T[i+8]-T[i+2]];net[0]+=(u[1]*v[2]-u[2]*v[1])/2;net[1]+=(u[2]*v[0]-u[0]*v[2])/2;net[2]+=(u[0]*v[1]-u[1]*v[0])/2;}
   // the faces of a closed body cancel; a slot of 8 m along the 240 m on both sides would leave 3,840 m²
   for(const v of net)assert.ok(Math.abs(v)<120,`${name}: open by ${net.map(v=>v.toFixed(0))} m²`);near(volume(T),all(s),.004,name);}
+});
+// The same day: where a second trench begins or ends beside a longer one, the zone's end over the rib between them was open.
+test('where a second trench begins beside the first the drawn zone ends with a wall over the rib between them',()=>{
+ for(const [name,deep] of [['both 10 m deep',[10,10]],['the short one deeper',[4,12]],['the short one less deep',[12,4]]]){const s=ship(100,{trenches:[trench({level:.45,height:4,depth:deep[0]}),trench({id:91,level:.55,height:4,depth:deep[1],from:.4,to:.6})]}),T=drawn(s)[0].tris,z=C.zoneMeasure(s,true),end={160:0,240:0};
+  for(let i=0;i<T.length;i+=9)for(const x of [160,240])if([0,3,6].every(k=>Math.abs(T[i+k]-x)<5.5)){const u=[T[i+4]-T[i+1],T[i+5]-T[i+2]],v=[T[i+7]-T[i+1],T[i+8]-T[i+2]];end[x]+=(u[0]*v[1]-u[1]*v[0])/2;}
+  const section=x=>{let m=0;for(let q=80.1;q<100;q+=.2)for(let y=30.1;y<70;y+=.2)if(z.zoneAt([x,y,q]))m+=.08;return m;}/* both sides */;
+  for(const [x,sign] of [[160,1],[240,-1]]){const want=section(x-sign*6)-section(x+sign*6);assert.ok(want>150&&end[x]*sign>want*.6&&end[x]*sign<want*1.1,`${name}, x ${x}: ${end[x]*sign} of ${want} m²`);}}
 });

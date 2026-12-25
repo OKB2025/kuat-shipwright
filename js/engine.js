@@ -445,7 +445,7 @@ function placementResolution(job, resolution) {
 
 // 2026-12-24 #205: the skin's plating for the see-through view (Core.armorShellWork, Gfx.meshArmorPlates), after the survey of the faces and before the figures, only while that view is on (view.plates).
 // Up to 10 s for a new Lucrehulk, so it goes in steps and a newer edit stops it; the bodies that are done are kept. An edit that changes no plate is answered with `same`.
-let platesOut = null, stateGen = null;
+let platesOut = null, stateGen = null, stateDesign = null;
 async function platesPass() {
   try { await platesMake(); } catch (e) { platesOut = null; post({type: 'hullPlates', gen: stateGen, error: String(e?.stack || e)}); }/* a picture only: the figures go on without it */
 }
@@ -462,7 +462,7 @@ async function platesMake() {
 
 async function handleUpdate(job) {
   const t0 = now();
-  applyState(job); stateGen = job.gen; if (job.reset) platesOut = null;
+  applyState(job); stateGen = job.gen; if (job.reset || job.designId !== stateDesign/* undo to another design: the page has let its plates go */) platesOut = null; stateDesign = job.designId;
   // Fitted source/parent revisions are resolved before authoring meshes and
   // exact picking caches are published, including the early geometry packet.
   if (typeof C.refreshPlacementGeometry === 'function') placementResolution(job, C.refreshPlacementGeometry(ship));

@@ -2,7 +2,7 @@
 // volume at that density (and nothing as structure beside it), holds no zone and no deck, is one plate in battle, and a shot that gets through it meets the plating behind it.
 'use strict';
 const assert=require('node:assert/strict'),{test}=require('node:test'),path=require('node:path');
-const root=process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),{C}=require('../scripts/update-ship-examples.cjs').loadRuntime(root),J=v=>JSON.parse(JSON.stringify(v));
+const root=process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),{C,R}=require('../scripts/update-ship-examples.cjs').loadRuntime(root),J=v=>JSON.parse(JSON.stringify(v));
 const near=(a,b,e=1e-9,m='')=>assert.ok(Math.abs(a-b)<=e*Math.max(Math.abs(a),Math.abs(b),1),`${m} ${a} != ${b}`),RHO=4990,ctx=(o={})=>({ev(){},rand:()=>.5,time:0,damage:1,sunk(){},out(){},hit(){},...o});
 // A hull of 200 × 60 × 20 m (x 0…200, y 20…40, z ±30) and, 9 m off its starboard side, a shell of 80 × 10 × 2 m (x 60…140, y 25…35, z 39…41).
 function ship(o={}){
@@ -165,6 +165,46 @@ test('what stands through the shells opens each of them, also where another shel
 test('the weight of a shell is that of the shape it has in battle, with others sunk into it at a slant too',()=>{
  const volume=T=>{let v=0;for(let i=0;i<T.length;i+=9)v+=(T[i]*(T[i+4]*T[i+8]-T[i+5]*T[i+7])+T[i+1]*(T[i+5]*T[i+6]-T[i+3]*T[i+8])+T[i+2]*(T[i+3]*T[i+7]-T[i+4]*T[i+6]))/6;return v;};
  for(const yaw of [0,20,45]){const {s}=deck([36,20,30,20],[41,4,80,40,true],[43,6,50,20,true]);s.parts[1].yaw=yaw;s.parts[3].yaw=-yaw;s.parts[3].pitch=yaw/9;s._cache=null;const S=C.computeStats(s),p=C.fleetProfile(S,s.name,s);assert.equal(S.solidArmor.length,2);for(const r of S.solidArmor)near(r.volume,volume(p.surface.solid.find(q=>q.host==='p'+r.id).T),1e-4,`turned ${yaw}°, p${r.id}`);}
+});
+// The same day, after a check of those repairs. A body with walls one behind the other (a ring) had one opening for all that look the same way: half a hole in the wall the part stands in, half in the other.
+/* where a line from a to b (metres of the design) first meets the ship, in the battle's frame */
+const meets=(p,a,b)=>{const o=p.surface.offset,h=C.surfaceLineHit(unit(p),a.map((v,i)=>v-o[i]),b.map((v,i)=>v-o[i]),0);assert.ok(h,'the line meets the ship');return Array.from(h.point);};
+test('a part in one wall of a ring opens that wall alone, for a shot through it; one that passes beside it meets both walls whole',()=>{
+ const make=room=>{const {s}=deck();C.placePart(s,'struct',[100,60,0],[80,80,10],{form:'arc',arcStart:-180,arcSweep:360,arcInner:.65},false);const ring=s.parts.at(-1).id;C.setPartSolidArmor(s,ring,RHO);if(room)s.parts.push({id:s.nextId++,k:'firecontrol',c:[100,60,33],d:6,room:[8,24,8],s:[8,24,8],placement:{mode:'direct'}});const t=s.nextId++;s.parts.push({id:t,k:'fuel',c:[104,60,-60],d:8});C.syncCompartments(s);return {p:only(profile(s),t),ring,t};};
+ const bored=(room,at,d)=>{const {p,ring,t}=make(room),e=C.armorStopTT(14*RHO)*30,u=shot(p,meets(p,at,at.map((v,i)=>v+d[i]*100)),d,e);return {m3:(1-(u.surfaceArmor?.['p'+ring+':body']?.integrity??1))*C.combatPlates(p).byId.get('p'+ring+':body').vol,left:left(u,t)};};
+ const slant=C.norm([.13,0,-1]),beside=room=>bored(room,[91.05,60.3,40],slant);near(beside(true).m3,beside(false).m3,.01,'a way that passes the part by 5 m and goes into the far wall 47 m behind it');
+ const p=make(true).p,rows=p.surface.solid[0];for(const [k,list] of Object.entries(rows.open))for(const o of list)if(o.a===2)assert.ok(Math.max(...o.c)===1&&o.lo+p.surface.offset[2]>20,'side '+k+': all of the near wall, at z '+(o.lo+p.surface.offset[2]));
+ const through=bored(true,[100,60.3,45],[0,0,-1]),whole=bored(false,[100,60.3,40],[0,0,-1]);assert.ok(through.m3>whole.m3*.3&&through.m3<whole.m3*.7,`through the part only the far wall is bored: ${through.m3} of ${whole.m3} m³`);
+});
+// A face at 45 degrees looks to two sides alike; which of them was told once when the profile was made and once in the battle, from rounded corners.
+test('a plate turned by 45 degrees has the hole of the part through it, wherever it stands',()=>{
+ for(let i=0;i<16;i++){const {s,id}=deck([50+i*1.7,4,60,30,true]),q=s.parts.find(q=>q.solidArmor),y=q.c[1];q.roll=45;s._cache=null;s.parts.push({id:s.nextId++,k:'firecontrol',c:[100,y,0],d:6,room:[6,6,16],s:[6,6,16],placement:{mode:'direct'}});C.syncCompartments(s);
+  const p=only(profile(s),id),fire=x=>worn(shot(p,meets(p,[x,y+20,.5],[x,y-20,.5]),[0,-1,0],C.armorStopTT(4*RHO)*8)).includes('p'+q.id+':body');assert.equal(fire(100),false,'through the part, at y '+y);assert.equal(fire(115),true,'beside it');}
+});
+// Where two plates touch, a way comes out of one just where it goes into the next; for half of the directions it counted as begun inside that one, and its hole was not asked for.
+test('two plates that touch, a part through the inner one: the same shot from port and from starboard, as with a gap between them',()=>{
+ const fire=(gap,g)=>{const s=C.newShip({L:200,W:60,H:120,assembly:true},'x');s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:0,cit:0,hullDens:RHO,citDens:RHO};s.zoning='decks';s.zoningVersion=1;C.placePart(s,'struct',[100,20,0],[200,60,40],{form:'box'},false);
+  C.placePart(s,'struct',[100,20,g*31],[60,2,30],{form:'box'},false);C.placePart(s,'struct',[100,20,g*(33+gap)],[60,2,30],{form:'box'},false);for(const q of [2,3])C.setPartSolidArmor(s,q,RHO);s.parts.push({id:4,k:'firecontrol',c:[100,20,g*28],d:6,room:[10,8,10],s:[10,8,10],placement:{mode:'direct'}},{id:5,k:'gen',c:[100,20,0],d:16});s.nextId=6;C.syncCompartments(s);
+  const p=only(profile(s),5),o=p.surface.offset,u=shot(p,[100,20.5,g*(34+gap)].map((v,i)=>v-o[i]),[0,0,-g],C.armorStopTT(2*RHO)*8);return [worn(u),left(u,4),left(u,5)];};
+ const want=fire(.01,1);assert.deepEqual(want[0],['p3:body']);assert.ok(want[1]<1&&want[2]<1);for(const [gap,g] of [[.01,-1],[0,1],[0,-1]]){const q=fire(gap,g);assert.deepEqual(q[0],want[0],`gap ${gap}, side ${g}`);near(q[1],want[1],1e-4);near(q[2],want[2],1e-4);}
+});
+test('a plate covered on every side is mended by the supply line as the open one is',()=>{
+ const need=(cover,was)=>{const {s}=deck(...[[40,4,60,30,true],...(cover?[[36,50,120,50]]:[])]),p=profile(s),u=C.fleetUnit('t','t',p,0);Object.assign(u,{squads:[],sys:0,side:0,pos:[0,0,0],secLost:[]});u.surfaceArmor={'p2:body':{integrity:was,load:0,at:0}};C.surfaceArmorSync?.(u);
+  const w={squads:new Map(),sides:[{}],sector:{systems:[{}]},units:new Map()},line={home:true,eff:1},first=R.supplyNeeds(w,u,line);for(let i=0;i<200;i++){const n=R.supplyNeeds(w,u,line);if(!(n.total>0))break;R.supplyGive(w,u,n,n.total);}assert.equal(u.surfaceArmor['p2:body'].integrity,1,`covered ${cover}, from ${was}`);return first.plate+first.plateLost;};
+ for(const was of [.8,0]){const open=need(false,was);assert.ok(open>0);near(need(true,was),open,.01,'as much is asked for it');}
+});
+// structTriangles carries the sheets of a hangar's doors, which move.
+test('a body of armor with a hangar mouth through it weighs the same whether its doors are open or closed',()=>{
+ const make=open=>{const s=C.newShip({L:200,W:60,H:20,assembly:true},'x');s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:0,cit:0,hullDens:RHO,citDens:RHO};s.zoning='decks';s.zoningVersion=1;C.placePart(s,'struct',[100,30,0],[200,60,20],{form:'box'},false);C.placePart(s,'struct',[100,30,30],[80,4,16],{form:'box'},false);
+  const h=C.openBay(s,C.placePart(s,'hangar',[100,30,20],10,{room:[25,25,10],autoFit:false},false),'stbd','open');h.open=open;C.setPartSolidArmor(s,2,RHO);const S=C.computeStats(s);return [S.solidArmor[0].volume,C.combatPlates(C.fleetProfile(S,s.name,s)).byId.get('p2:body').vol];};
+ const open=make(1);assert.ok(open[0]>1500&&open[0]<2560*.95,'the mouth is out of it: '+open[0]);near(open[1],open[0],1e-5);for(const q of [.5,0]){const now=make(q);near(now[0],open[0],1e-6,'open by '+q);near(now[1],open[1],1e-6);}
+});
+// The mesh of a Mon Calamari pod is not closed: its volume is that of its pieces together, and a way through it may lack an end.
+test('a Mon Calamari pod that is armor weighs what its pieces hold wherever it stands, and is met where it is and nowhere else',()=>{
+ for(const key of ['moncal_pod_55A','moncal_pod_56F']){const a=C.REFERENCE_ASSETS[key],make=c=>{const s=C.newShip({L:200,W:60,H:20,assembly:true},'x');s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:0,cit:0};s.zoning='decks';s.zoningVersion=1;C.placePart(s,'struct',[100,30,0],[200,60,20],{form:'box'},false);C.placePart(s,'struct',c,[a.size[0],a.size[2],a.size[1]],{form:'reference',skinAsset:key},false);C.setPartSolidArmor(s,2,1000);C.syncCompartments(s);return s;};
+  for(const c of [[100,80,60],[100,160,60],[600,80,60],[100,80,-60]])near(C.computeStats(make(c)).solidArmor[0].volume,a.unionVolume*a.size[0]*a.size[1]*a.size[2],1e-3,key+' at '+c);
+  const s=make([100,80,60]),p=profile(s),o=p.surface.offset,b=C.partAABB(part(s,2)),e=C.armorStopTT(1000)*1e6,long=Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2]);let met=0;
+  for(const d of [[0,-1,0],[0,1,0],[-1,0,0],[1,0,0],[0,0,1],[0,0,-1]])for(let i=1;i<8;i++)for(let j=1;j<8;j++){const k=d.findIndex(v=>v),q=[0,1,2].map(m=>m===k?(b[m]+b[m+3])/2-d[m]*long:b[m]+(b[m+3]-b[m])*(m===(k+1)%3?i:j)/8-o[m]).map((v,m)=>m===k?v-o[m]:v),u=unit(p),h=C.surfaceLineHit(u,q,q.map((v,m)=>v+d[m]*long*2),0);if(!h)continue;C.surfaceHit(ctx({shot:e}),u,Array.from(h.point),e,'shot',false,d);const l=u.surfaceLastHit;if(!/^p2:/.test(l?.patch||''))continue;met++;assert.ok((l.path??l.thickness)<=long,`${key}: ${l.path??l.thickness} m through a body ${long} m long`);}assert.ok(met>60,key+': '+met);}
 });
 // The Munificent's shells lie on each other at many angles; by the growth of the ship's whole body one of a mirrored pair weighed 5% less than its twin and than the body that stands in battle.
 test('the bundled Munificent and Recusant: the plate of every shell has the volume of its shape, and a mirrored pair the same',()=>{
