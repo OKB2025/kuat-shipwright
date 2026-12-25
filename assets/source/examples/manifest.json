@@ -15,9 +15,9 @@
   },
   "allegiance": {
    "file": "assets/source/examples/allegiance.json.gz",
-   "gzip_sha256": "02652d32184bf769c506c2e9421a41377de00b60947ea06269185277748d01c8",
-   "source_sha256": "bc42d67099a97598911258b8772a374bbca8ada065c2737b1f4f52a5418af461",
-   "source_bytes": 1007735
+   "gzip_sha256": "8c4b97b4ad47a0b7fa8606139324d4f8cb48d8b3e0a9205aaaebd8bfeddde3f2",
+   "source_sha256": "2b32f6df1e809a4733432c2a04777dbc1049d1bbff749044b910f363fbc3b292",
+   "source_bytes": 1007747
   },
   "arc_170": {
    "file": "assets/source/examples/arc_170.json.gz",

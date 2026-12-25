@@ -12580,7 +12580,7 @@ function hullAim(p,d){
  let m=hullAims.get(p);if(!m)hullAims.set(p,m=new Map());let r=m.get(key);if(!r){if(m.size>=8192)m.clear();m.set(key,r=hullAimAt(hullShape(p),norm([a,b,c])));}return r;
 }
 function hullAimAt(s,n){
- const right=norm(cross(Math.abs(n[1])>.99?[1,0,0]:[0,1,0],n)),up=cross(n,right),dx=2*s.hx/s.nx,dz=2*s.hz/s.nz,ext=v=>Math.abs(v[0])*s.hx+Math.abs(v[1])*s.hy+Math.abs(v[2])*s.hz,eu=ext(right),ev=ext(up),g=2*Math.max(eu,ev)/HULL_AIM.n;
+ const h=Math.hypot(n[0],n[2]),right=h>1e-6?[n[2]/h,0,-n[0]/h]:[0,0,1]/* always level: the columns of the height field stand on one line of the picture */,up=cross(n,right),dx=2*s.hx/s.nx,dz=2*s.hz/s.nz,ext=v=>Math.abs(v[0])*s.hx+Math.abs(v[1])*s.hy+Math.abs(v[2])*s.hz,eu=ext(right),ev=ext(up),g=2*Math.max(eu,ev)/HULL_AIM.n;
  // The outline: every column of the hull's height field, drawn as it is seen, with an empty cell all round.
  const W=Math.max(1,Math.ceil(2*eu/g))+2,H=Math.max(1,Math.ceil(2*ev/g))+2,D=new Float64Array(W*H),ax=right[0]*dx/2,az=right[2]*dz/2,bx=up[0]*dx/2,bz=up[2]*dz/2,hu=Math.abs(ax)+Math.abs(az);
  for(let i=0;i<s.nx;i++)for(let j=0;j<s.nz;j++){const k=i*s.nz+j;if(!(s.top[k]>=s.bot[k]))continue;const x=-s.hx+(i+.5)*dx,z=-s.hz+(j+.5)*dz,u=x*right[0]+z*right[2],v=x*up[0]+z*up[2],lo=v+Math.min(up[1]*s.bot[k],up[1]*s.top[k]),hi=v+Math.max(up[1]*s.bot[k],up[1]*s.top[k]);
