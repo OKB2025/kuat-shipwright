@@ -17,8 +17,10 @@ body.designer-ui .toolrail{left:max(12px,var(--sa-left));top:70px}
 body.designer-ui .hudbar{right:calc(160px + var(--sa-right))}
 body.designer-ui .design-menu{display:flex}
 body.designer-ui .design-metrics{display:grid}
-.design-menu{display:none;position:absolute;z-index:25;left:0;right:0;bottom:0;align-items:center;justify-content:center;gap:8px;padding:10px max(12px,var(--sa-right)) calc(10px + var(--sa-bottom)) max(12px,var(--sa-left));background:var(--hud-bg);border-top:1px solid var(--hud-line);backdrop-filter:blur(12px)}
-.design-menu .seg{flex:0 1 220px;display:flex}.design-menu .seg button{flex:1}.design-menu>button{min-height:44px;min-width:80px}.design-menu button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+/* 2026-12-25 #219 (user「スマホ版縦型UIだと下のタブが画面外に行っちゃうからスライド操作できるようにしてほしい」): the row keeps its size and slides sideways where it is wider than the screen; the auto margins centre it where it fits (justify-content:center put the first tabs out of reach) */
+.design-menu{display:none;position:absolute;z-index:25;left:0;right:0;bottom:0;align-items:center;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;touch-action:pan-x;scrollbar-width:thin;gap:8px;padding:10px max(12px,var(--sa-right)) calc(10px + var(--sa-bottom)) max(12px,var(--sa-left));background:var(--hud-bg);border-top:1px solid var(--hud-line);backdrop-filter:blur(12px)}
+@media (hover:none){.design-menu{scrollbar-width:none}}.design-menu>:first-child{margin-inline-start:auto}.design-menu>:last-child{margin-inline-end:auto}
+.design-menu .seg{flex:0 0 220px;display:flex}.design-menu .seg button{flex:1;white-space:nowrap}.design-menu>button{flex:0 0 auto;white-space:nowrap;min-height:44px;min-width:80px}.design-menu button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .design-metrics{display:none;position:absolute;z-index:5;right:max(12px,var(--sa-right));top:14px;gap:8px;min-width:145px;max-width:190px;padding:12px;border:1px solid var(--hud-line);border-radius:10px;background:var(--hud-bg);pointer-events:none;font-variant-numeric:tabular-nums}
 .design-metrics>div{display:grid;gap:1px}.design-metrics dt{font-size:11px;color:var(--muted)}.design-metrics dd{margin:0;font:600 17px var(--font-display)}.design-metrics p{margin:0;font-size:11px;color:var(--cyan)}.design-metrics[data-state=failed] p{color:var(--bad)}
 .design-drawer-head{display:flex;gap:12px;align-items:center;flex-shrink:0;padding:10px 18px;border-bottom:1px solid var(--line);cursor:default}.design-drawer-head strong{flex:1}.design-drawer-head button{min-height:40px}
@@ -36,7 +38,7 @@ body.designer-ui #dock .design-palette .part[aria-pressed=true]{border-color:var
 body.shot-mode .design-menu,body.shot-mode .design-metrics,body.shot-mode .design-placement-bar,body.shot-mode .design-motion-bar,body.title-open .design-motion-bar,body.title-open .design-menu,body.title-open .design-metrics{display:none!important}
 @container ks (max-width:700px){
  body.designer-ui #dock{left:max(5px,var(--sa-left));right:max(5px,var(--sa-right));max-height:66cqh;bottom:calc(66px + var(--sa-bottom))}
- body.designer-ui #dock .panel{padding:10px}.design-menu{gap:5px;padding-inline:max(6px,var(--sa-left));padding-block:8px calc(8px + var(--sa-bottom))}.design-menu>button{min-width:62px;padding-inline:9px}.design-menu .seg{flex:0 1 150px}
+ body.designer-ui #dock .panel{padding:10px}.design-menu{gap:5px;padding-inline:max(6px,var(--sa-left));padding-block:8px calc(8px + var(--sa-bottom))}.design-menu>button{min-width:62px;padding-inline:9px}.design-menu .seg{flex:0 0 150px}
  .design-metrics{min-width:115px;max-width:140px;gap:4px;padding:8px;right:max(6px,var(--sa-right));top:10px}.design-metrics dd{font-size:14px}.design-metrics dt,.design-metrics p{font-size:10px}.design-placement-bar{left:calc(max(6px,var(--sa-left)) + 58px);right:max(6px,var(--sa-right));max-width:calc(100% - 70px)}.design-drawer-head{padding:7px 10px}.design-part-preview{width:35%;height:130px}
  body.designer-ui .hudbar{left:12px;right:auto;top:10px}.design-menu button{font-size:12px}
 }
@@ -111,7 +113,7 @@ body.shot-mode .viewport::after{display:none}
  body.designer-ui .topbar .icon-btn svg{width:16px;height:16px}
  body.designer-ui .topbar .btn-ghost{height:30px;min-height:30px;padding:0 9px;font-size:11.5px}
  body.designer-ui .design-menu{gap:6px;padding:4px max(8px,var(--sa-right)) calc(4px + var(--sa-bottom)) max(8px,var(--sa-left))}
- body.designer-ui .design-menu .seg{flex:0 1 150px}
+ body.designer-ui .design-menu .seg{flex:0 0 150px}
  body.designer-ui .design-menu button{min-height:32px;min-width:64px;padding:4px 10px;font-size:11.5px;line-height:1.25}
  body.designer-ui .design-menu .seg button{min-width:0}
  body.designer-ui #dock{bottom:calc(48px + var(--sa-bottom));left:max(6px,var(--sa-left));right:max(6px,var(--sa-right));border-radius:10px 10px 6px 6px}
@@ -249,6 +251,11 @@ body.designer-ui .design-readouts .ib-sum{display:none}
 body.designer-ui .design-readouts .ib-list{max-height:none;overflow:visible;padding:0 6px 6px}
 body.designer-ui .design-readouts .ib-item{padding:6px 2px;min-height:30px;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
 body.designer-ui .design-readouts .ib-item small{white-space:normal;font-size:10px}
+/* 2026-12-25 #218 (user「点検項目が縦画面だと問題なく全文見れるが横画面にすると省略されて見にくくなっちゃう」): the whole text stands in the narrow window in either orientation, below its badge */
+body.designer-ui .design-readouts .ib-item{display:block}
+body.designer-ui .design-readouts #inspBar.open{background:var(--panel)}/* the view buttons under the open list showed through its text */
+body.designer-ui .design-readouts .ib-item span{display:block;margin-top:4px}
+body.designer-ui .design-readouts .ib-item small{display:block;margin-top:4px}
 body.designer-ui.design-new-open .design-readouts{display:none}
 body.title-open .design-readouts,body.shot-mode .design-readouts,body.trial-on .design-readouts{display:none!important}
 @container ks (orientation:landscape) and (max-height:640px){body.designer-ui .design-readouts{top:6px;right:max(6px,var(--sa-right));width:min(205px,25cqw);max-height:calc(100% - 54px - var(--sa-bottom))}body.designer-ui .hudbar{right:calc(min(205px,25cqw) + 18px + var(--sa-right))}}
@@ -264,9 +271,6 @@ body.title-open .design-readouts,body.shot-mode .design-readouts,body.trial-on .
  body.designer-ui:is(.design-editor-open,.design-info-open) .design-readouts{width:min(112px,calc(100cqw - 284px))}
  body.designer-ui:is(.design-editor-open,.design-info-open) .design-readouts .design-metrics dd{font-size:12px;overflow-wrap:anywhere}
  body.designer-ui:is(.design-editor-open,.design-info-open) .design-readouts .ib-c{font-size:9px}
- body.designer-ui .design-readouts .ib-item{display:block}
- body.designer-ui .design-readouts .ib-item span{display:block;-webkit-line-clamp:unset;margin-top:4px}
- body.designer-ui .design-readouts .ib-item small{display:block;margin-top:4px}
 }
 @container ks (max-width:380px){
  body.designer-ui .hudbar button{min-height:28px;padding-inline:6px;font-size:11px}

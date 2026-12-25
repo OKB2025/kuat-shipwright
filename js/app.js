@@ -3325,9 +3325,11 @@ function designTouchPlacementTap(t,px,py,pointerType){
 // 2026-12-24 #212 (user「砲塔が中央配置で中央にならない問題も起きてるので修正して」): the hit a tapped weapon is placed at. With a plane chosen under 配置位置を揃える the tapped point
 // goes onto that plane (the design window used to pass the tapped point on, so only the preview stood on it). With 左右対称 on, a weapon that reaches over the centreline has
 // no twin (user report 2026-11-16): it stands on the centreline itself then. null: no face lies on the chosen plane.
+// 2026-12-25 #217: own is a weapon that is moved. Its own left/right twin stays on the other side, so it is not drawn into the middle (nor, while the pair is edited together, onto a plane along it).
 function alignFitPoint(hit, k = curFit(), own = null) {
   if (!hit?.p || !hit.n || hit.fit || hit.rootPlane) return hit;
-  const plane = st.alignment && st.alignment !== 'none' ? st.alignment : null, h = plane ? fitSeatOnPlane(hit, plane, k) : hit; if (!h || !st.mirror || plane && FIT_ALIGN_AXES[plane].includes(2)) return h;
+  const chosen = st.alignment && st.alignment !== 'none' ? st.alignment : null, pair = own?.tw != null && ship.fits.some(q => q.id === own.tw);
+  const plane = chosen && !(pair && st.fitPairEdit !== false && FIT_ALIGN_AXES[chosen].includes(2)) ? chosen : null, h = plane ? fitSeatOnPlane(hit, plane, k) : hit; if (!h || !st.mirror || pair || plane && FIT_ALIGN_AXES[plane].includes(2)) return h;
   // Not from a flank, where the centreline lies round the corner, nor up or down a step higher than the weapon is wide.
   const n = h.n; if (!fitOverCentre(k, h.p, n, own) || Math.abs(n[2]) >= Math.max(Math.abs(n[0]), Math.abs(n[1]))) return h;
   const at = fitSeatOnPlane(h, 'vertical', k); return at && Math.abs(C.dot(C.sub(at.p, h.p), n)) <= Math.max(C.FITS[k]?.r || 0, C.isShipLauncher?.(k) ? fitReachAcross(k, h.p, n, own) : 0) ? at : h;
@@ -4731,19 +4733,34 @@ function fitInteriorShort(f) {
     return samples.filter(q => C.insideOriginalEnvelope(m, q)).length < 2;
   } catch (e) { return false; }
 }
+// 2026-12-25 #217 (user「新規設置だと中央配置が行けるけど移動させると駄目になる」): a weapon that is moved takes the middle by the rules of a newly placed one (alignFitPoint): the plane chosen
+// under 配置位置を揃える, and with 左右対称 on the centreline where it reaches over it. The bridges and window pods of older saves move as before: the alignment is offered for weapons only.
+function fitOnCentre(f) { return !!f && Math.abs(f.p[2]) <= 1e-3; }
+// A copy of f seated straight at a point with a face normal, as moveFitTo seats it; null where it does not stand.
+function fitSeatedAt(f, p, n) { const g = JSON.parse(JSON.stringify(f)); seatFit(g, p, C.FITS[f.k].cat === 'w' ? weaponPlacementNormal(f.k, n, fitMountMode(f)) : n); return g.float ? null : g; }
+// The seat g of f (a slider's new place or a twin's) put back on the middle of the deck there. A ray exactly along the edge where the two halves meet finds either half, so on a ridge the
+// weapon would lean to one side.
+function fitCentredSeat(f, g) {
+  const n = (fitSupportFace(g)?.n || g.n || C.AXES[g.a]).slice(), at = fitSeatOnPlane({p: g.p.slice(), n}, 'vertical', f.k), c = at && C.len(C.sub(at.p, g.p)) <= fitSeatReach(f) ? fitSeatedAt(f, at.p, at.n) : null;
+  return c && Math.abs(c.p[0] - g.p[0]) < 1e-3 ? c : g;
+}
 // The shared seat step. target: {axis, value} for a slider, {hit} for a drag. Moves the fitting and its mirror
-// twins together or not at all. Returns {status:'moved'|'refused'|'legacy', interior:[ids]}.
+// twins together or not at all. Returns {status:'moved'|'refused'|'legacy', interior:[ids], align: no face lies on the chosen plane}.
 function seatFitMove(f, target) {
-  const mode = fitSeatMode(f);
+  const mode = fitSeatMode(f), given = target.hit, weapon = C.FITS[f.k].cat === 'w', at = given && weapon ? alignFitPoint(given, f.k, f) : given;
+  if (given && !at) return {status: 'refused', interior: [], align: true};
   if (!mode) {
-    if (target.hit) moveFitTo(f, target.hit.p, target.hit.n);
+    if (given) moveFitTo(f, at.p, at.n);
     else { const p = f.p.slice(); p[target.axis] = target.value; moveFitTo(f, p, f.n || C.AXES[f.a]); }
     return {status: 'legacy', interior: []};
   }
   const face = f.float ? null : fitSupportFace(f), prev = face?.n || null;
-  let g = null;
-  if (target.hit) {
-    const h = target.hit;
+  let g = null, centred = false;
+  if (given && at !== given) { g = fitSeatedAt(f, at.p, at.n); centred = !!g && fitOnCentre(g); }
+  if (g) ;
+  else if (given) {
+    if (st.alignment && st.alignment !== 'none' && at !== given) return {status: 'refused', interior: [], align: true};
+    const h = given;
     if (mode.surface) g = fitSeatNear(f, h.p, h.n ? (C.dot(h.n, h.n) > 0 ? C.norm(h.n) : null) : prev, null, 4);
     if (!g) g = fitSeatNear(f, h.p, mode.surface ? prev : null, null, fitSeatReach(f));
   } else {
@@ -4755,6 +4772,7 @@ function seatFitMove(f, target) {
       if (Math.abs(den) > .2) { const t = -prev[ax] * d / den; for (let i = 0; i < 3; i++) if (i !== ax) q[i] += u[i] * t; }
     }
     g = fitSeatNear(f, q, prev, ax, fitSeatReach(f));
+    if (g && weapon && !ax && !f.float && fitOnCentre(f) && fitOnCentre(g)) { g = fitCentredSeat(f, g); centred = true; }
   }
   if (!g) return {status: 'refused', interior: []};
   const placed = [[f, g]];
@@ -4764,6 +4782,7 @@ function seatFitMove(f, target) {
     // the mirrored displacement (asymmetric pairs, vertical twins whose faces are not mirror images).
     let h = tm ? fitSeatNear(l.fit, mirror, tm.surface ? mm : null, null, 4) || fitSeatNear(l.fit, q, tm.surface ? m : null, null, 8) || fitSeatNear(l.fit, q, tm.surface ? m : null, null, fitSeatReach(l.fit)) : null;
     if (!tm) { h = JSON.parse(JSON.stringify(l.fit)); seatFit(h, q, m); }
+    if (centred && h && !h.float && !l.z && fitOnCentre(h)) h = fitCentredSeat(l.fit, h);
     if (!h || h.float) return {status: 'refused', interior: []};
     placed.push([l.fit, h]);
   }
@@ -4777,7 +4796,7 @@ function fitInteriorNotice(r) { if (r?.interior?.length) toast('目安：移動�
 function dragSeatPending(D) {
   const h = D?.pendingHit; if (!h) return; D.pendingHit = null;
   const f = ship.fits.find(q => q.id === D.id); if (!f) return;
-  if (seatFitMove(f, {hit: h}).status === 'moved') D.seated = true;
+  const r = seatFitMove(f, {hit: h}); if (r.status === 'moved') D.seated = true; D.alignRefused = !!r.align;
 }
 function dragItemEnd(cancel) {
   const D = itemDrag; itemDrag = null; if (!D?.moving) return;
@@ -4787,7 +4806,7 @@ function dragItemEnd(cancel) {
   if (cancel && dragSnap) { const old = dragSnap; dragSnap = null; restore(old); return; }
   touch(D.list); endDrag(); scheduleStats(30);
   const it = D.list === 'fits' ? ship.fits.find(q => q.id === D.id) : null;
-  if (it?.float) toast(C.FITS[it.k].window ? 'この部品は構造物の壁に移してください' : 'この位置には据え付けられません。面の上へ移してください'); else if (it && D.seated) fitInteriorNotice({interior: [it, ...fitLinks(it).map(l => l.fit)].filter(fitInteriorShort).map(q => q.id)});
+  if (it?.float) toast(C.FITS[it.k].window ? 'この部品は構造物の壁に移してください' : 'この位置には据え付けられません。面の上へ移してください'); else if (it && D.alignRefused) toast(fitAlignRefused())/* as a new placement says it (#217) */; else if (it && D.seated) fitInteriorNotice({interior: [it, ...fitLinks(it).map(l => l.fit)].filter(fitInteriorShort).map(q => q.id)});
   renderPanel(); requestDraw();
 }
 function attachControls(canvas) {
@@ -6968,7 +6987,7 @@ function fitPositionSliders(f){
     const axis=side?['fitX','前後 X',0]:['fitZ','左右 Z',2],v=f.p[axis[2]];
     return `<h4>位置</h4><div class="sliders">${metreSlider(axis[0],axis[1],v,Math.floor(c[axis[2]]-span),Math.ceil(c[axis[2]]+span))}${metreSlider('fitY','高さ Y',f.p[1],Math.floor(y0),Math.ceil(y1))}</div><p class="note">取り付けた壁に沿って動きます。3D画面でポッドをドラッグしても動かせます。</p>`;
   }
-  return `<h4>位置</h4><div class="sliders">${metreSlider('fitX','前後 X',f.p[0],Math.min(f.p[0],pb[0]),Math.max(f.p[0],pb[3]))}${metreSlider('fitZ','左右 Z',f.p[2],Math.min(f.p[2],pb[2]),Math.max(f.p[2],pb[5]))}</div><p class="note">面に沿って据え直します。3D画面で装備をドラッグしても動かせます。</p>`;
+  return `<h4>位置</h4><div class="sliders">${metreSlider('fitX','前後 X',f.p[0],Math.min(f.p[0],pb[0]),Math.max(f.p[0],pb[3]))}${metreSlider('fitZ','左右 Z',f.p[2],Math.min(f.p[2],pb[2]),Math.max(f.p[2],pb[5]))}</div>${C.FITS[f.k].cat==='w'&&st.alignment&&st.alignment!=='none'?`<p class="note" data-fit-align-note>配置位置を揃える：${esc(C.ALIGNMENTS[st.alignment])}。ドラッグでもこの位置に揃います。 <button type="button" class="btn sm" data-placementalign="none">自由配置に戻す</button></p>`:''}<p class="note">面に沿って据え直します。3D画面で装備をドラッグしても動かせます。</p>${C.FITS[f.k].cat==='w'&&typeof alignmentControls==='function'?alignmentControls(true):''}`;
 }
 function fitPairHTML(f){
   const find=id=>id==null?null:ship.fits.find(q=>q.id===id),tw=find(f.tw),vt=find(f.vt),vtw=(vt&&find(vt.tw))||(tw&&find(tw.vt)),n=[tw,vt,vtw].filter(Boolean).length;if(!n)return '';
@@ -8968,7 +8987,10 @@ function renderInspBar(){
 function bindInspBar(){
  const bar=$('#inspBar');if(!bar)return;
  bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if('ibtoggle' in b.dataset){st.inspOpen=!(st.inspOpen??false);renderInspBar();return;}
+  if('ibtoggle' in b.dataset){st.inspOpen=!(st.inspOpen??false);renderInspBar();
+   // 2026-12-25 #218 (user「横画面にすると省略されて見にくくなっちゃう」): on a phone held sideways the list opens below the figures with room for two lines, so its head goes to the top of the column.
+   const box=st.inspOpen&&bar.closest?.('.design-readouts');if(box&&box.scrollHeight>box.clientHeight+1)box.scrollTop+=bar.getBoundingClientRect().top-box.getBoundingClientRect().top;
+   return;}
   if(b.dataset.ibpick!=null){const w=st.ibRows[+b.dataset.ibpick];if(!w)return;const ts=(w.targets||[]).filter(t=>(t.list==='parts'||t.list==='fits')&&designEntityEditable(t.list,selFind(t.list,t.id)));
    if(ts.length){designUIEditApply({close:true});designUICancel();designUI.drawer=true;designUI.details=false;designUI.context=null;designUI.layout='edit';designUI.info=null;designUI.resetScroll=true;st.multi={parts:new Set(),fits:new Set()};for(const t of ts)st.multi[t.list].add(t.id);st.sel={list:ts[0].list,id:ts[0].id};st.tab='edit';st.editTool='select';st.edReveal=true;
     if(ts.some(t=>t.list==='parts'&&C.isInternal(selFind('parts',t.id))))st.view='xray';st.dockCollapsed=false;$('#dock').classList.remove('collapsed');syncHud();renderPanel();edFocus(ts[0].list,ts[0].id);refreshOverlay();}
@@ -13083,7 +13105,7 @@ function habitationHTML(){const K=S?.personVolume||0,F=S?.autoHabitationVolume||
 function compartmentWeaponsPanel(){
  const tab=st.tab;st.tab='arm';baseRenderPanel();referencePanel($('#panel'));st.tab=tab;
  $('#panel').insertAdjacentHTML('afterbegin',`<div class="pgroup">${seg('group',layoutGroups(),st.group)}</div>`);
- {const panel=$('#panel'),it=selItem();if(st.fitTool==='place'){const anchor=panel.querySelector('[data-group]')?.closest('.pgroup');if(anchor)anchor.insertAdjacentHTML('afterend',alignmentControls());}else if(it&&st.sel?.list==='fits')panel.insertAdjacentHTML('beforeend',alignmentControls(true));}
+ {const panel=$('#panel'),it=selItem();if(st.fitTool==='place'){const anchor=panel.querySelector('[data-group]')?.closest('.pgroup');if(anchor)anchor.insertAdjacentHTML('afterend',alignmentControls());}else if(it&&st.sel?.list==='fits'&&!panel.querySelector('[data-alignselected]')/* 2026-12-25 #217: the position section has them */)panel.insertAdjacentHTML('beforeend',alignmentControls(true));}
  $('#panel').insertAdjacentHTML('beforeend',`<div class="pgroup"><h4>配置済みの武装</h4><div class="plist">${ship.fits.filter(f=>C.FITS[f.k].cat==='w').map(f=>`<button type="button" class="chip${st.sel?.list==='fits'&&st.sel.id===f.id?' on':''}" data-layout-fit="${f.id}">${esc(C.FITS[f.k].short||C.FITS[f.k].name)} #${f.id}</button>`).join('')||'<p class="note">まだありません。</p>'}</div></div>`);
  markTabs();updateHint();refreshOverlay();
 }
