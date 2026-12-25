@@ -1111,6 +1111,7 @@ if(uSeam.w>0.0){float sd=min(abs(vS.x-uSeam.x),abs(vS.x-uSeam.y)),g=uSeam.w*(1.0
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 if(!gl_FrontFacing&&uBack<0.5){vec4 cut=cutaway(vQ,uPix.y>0.0?uPix.y:length(uEye-vW)*uPix.x);c=mix(c*0.35,cut.rgb,cut.a);}
 #endif
+if(uChar>0.0){float so=smoothstep(-0.10,0.20,wn(vQ*3.1+7.0).x+0.55*wn(vQ*11.0+3.0).y);c*=1.0-uChar*(0.10+0.72*max(so,0.9*(1.0-smoothstep(0.0,0.13,cellE))));}/* soot in patches, and along the tears */
 if(cellE<9.0){float w=uCell.z,k=wn(vQ*47.0).x+0.5,e=cellE/w-0.5*k;c*=0.12+0.88*smoothstep(0.2,3.2,e+1.2*k);float g=uSeed0.w*(1.0-smoothstep(0.0,1.0,e));c+=glowing(g*(0.75+0.5*k))*g*1.5;}
 #endif
 #ifdef GL_FRAGMENT_PRECISION_HIGH

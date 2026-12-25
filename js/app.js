@@ -11500,11 +11500,11 @@ function spaceWreck(u,s=null/* the scene of its death, over now (deathStep) */){
  const fate=u.fate||'hull',boom=['reactor','fuel','magazine','scuttle'].includes(fate);
  if(fate==='fall'){trialExplosion(pos,vel,L*.6,false);trial.flash=Math.max(trial.flash||0,.15);if(a?.bounds)wreckKeep([wreckPiece({key,c:[...a.center],e:[0,1,2].map(i=>(a.bounds[i+3]-a.bounds[i])/2),pos,vel,rot:[...R],wv:tv.add(tv.scale(trialCol(R,2),-.02),rndDir(),.01),char:.4,L,p:u.p,secs:[0,1,2,3,4],near:Infinity,seed:Math.random()*1000,boomT:2,foils,turrets},[])]);return;}/* 2026-12-25 it goes on falling, whole, to the ground if that is near enough */
  // Where it gives way: where it was broken; its reactor, when that goes.
- const g=s?.g||wreckGeometry(key),d=s||{key,g,a,p:u.p,pos,vel,R,L,foils,turrets,seed:Math.random()*1e3,lost:[...(u.secLost||[])]},at=a?.bounds&&!boom?tv.add(pos,trialApply(R,deathPoint(d,d.lost))):pos,k=boom?1:.62;
+ const g=s?.g||wreckGeometry(key),d=s||{key,g,a,p:u.p,pos,vel,R,L,foils,turrets,seed:Math.random()*1e3,lost:[...(u.secLost||[])]},at=a?.bounds&&!boom?tv.add(pos,trialApply(R,deathPoint(d,d.lost))):pos,k=boom?1:.75;
  sndAt(boom&&fate!=='scuttle'?'ship_destroyed':'explosion_large',pos,{near:Math.max(1500,L*2),far:Math.max(60000,L*40),gain:1});if(!boom&&L>150)sndAt(sndPick('ship_breakup','explosion_large'),pos,{near:Math.max(1500,L*2),far:Math.max(50000,L*35),gain:.9});
- fxGreat(at,vel,L,{k,n:trialCol(R,1),chain:boom?10:7});trial.fx.push({pos:at,vel,life:.7,max:.7,size:L*1.6*k,col:[255,250,235]});if(!a?.bounds)return;
+ fxGreat(at,vel,L,{k,n:trialCol(R,1),chain:boom?10:7,pts:g&&wreckPlan(g)?.pieces.flatMap((q,i)=>q&&!s?.gone?.has(i)&&q.len>L*.08?[tv.add(pos,trialApply(R,tv.sub(q.mid,g.center)))]:[])});trial.fx.push({pos:at,vel,life:.7,max:.7,size:L*1.6*k,col:[255,250,235]});if(!a?.bounds)return;
  // Its parts fly apart from there, the lighter the faster; a great hull only drifts open, unless its reactor went up. What lift it still had leaves the pieces slowly.
- const plan=wreckPlan(g),pieces=[],o=boom?{speed:L*(fate==='scuttle'?.03:.055),spin:.16,life:WRECK.chunkLife+20,seamT:16,char:.75}:{speed:C.clamp(L*.017,3,34),spin:.035,life:WRECK.life,lift:1-lift0,seamT:WRECK.seamT,char:.55};
+ const plan=wreckPlan(g),pieces=[],o=boom?{speed:L*(fate==='scuttle'?.03:.055),spin:.16,life:WRECK.chunkLife+20,seamT:16,char:.75}:{speed:C.clamp(L*.028,3,60),spin:.045,life:WRECK.life,lift:1-lift0,seamT:WRECK.seamT,char:.55};
  if(plan)plan.pieces.forEach((q,i)=>{if(q&&!s?.gone?.has(i))wreckOff(d,plan,i,{...o,from:at},pieces);});
  else wreckPiece({key,c:[...a.center],e:[0,1,2].map(i=>(a.bounds[i+3]-a.bounds[i])/2),pos,vel,rot:[...R],wv:tv.scale(rndDir(),.02),char:.8,life:WRECK.life,lift:1-lift0,L,p:u.p,seed:d.seed,boomT:2,foils,turrets},pieces);
  wreckKeep(pieces);
@@ -11594,9 +11594,9 @@ function fxBlast(pos,vel,L,o={}){
  if(o.up)for(let i=0;i<(o.small?6:18);i++){const a=(i+Math.random())/18*Math.PI*2,f=trialFrame(Math.abs(o.up[1])<.9?tv.cross(o.up,[0,1,0]):tv.cross(o.up,[1,0,0]),o.up),out=tv.add(tv.scale(trialCol(f,0),Math.cos(a)),trialCol(f,2),Math.sin(a));fxPuff({pos:tv.add(tv.add(pos,out,L*.12),o.up,L*.03),vel:tv.add(tv.scale(out,L*rnd(.45,.95)/slow),o.up,L*.05),max:slow*rnd(1.8,3.2),r0:L*.07,r1:L*rnd(.22,.4),heat:0,fire:0,drag:1.6/slow,rise:.25,k:.42,col:[138,124,106]});}
 }
 // ---------- how a hit is seen (2026-12-25, user「被弾時の艦艇や地上兵器の爆発」) ----------
-// k, p: the fireball's size D (m) = k·E^p, E the energy (TT) of the drawn bolt: a TIE's bolt 1 m, 40 TT 54 m, 2.5 PT 124 m ★. least…least1: m, between them part of the target's length; most: the share of its length it may take.
+// k, p: the fireball's size D (m) = k·E^p, E the energy (TT) of the drawn bolt: a TIE's bolt 1.3 m, 40 TT 67 m, 2.5 PT 153 m ★. least…least1: m, between them part of the target's length; most: the share of its length it may take.
 // near: beyond it (m) a hit is one flash; full/fair: pixels on screen from which it is drawn in full / with a few sparks; rate: hits in full a second; puffs: of trial.puffs that hits may hold.
-const HIT=Object.freeze({k:26,p:.2,least:.4,least1:2.5,part:.06,most:.5,near:4e4,full:14,fair:4,rate:26,puffs:170});
+const HIT=Object.freeze({k:32,p:.2,least:.4,least1:2.5,part:.06,most:.5,near:4e4,full:14,fair:4,rate:26,puffs:170});
 const hitSize=(E,L)=>{const lo=C.clamp(HIT.part*(L||0),HIT.least,HIT.least1);return C.clamp(HIT.k*Math.pow(Math.max(1e-10,E||0),HIT.p),lo,Math.max(lo,HIT.most*(L>0?L:1e9)));};
 const hitPx=(pos,D)=>D*(view?.canvas?.height||800)/(2*Math.tan((view?.cam?.fov||.72)/2))/Math.max(1,tv.len(tv.sub(pos,tv.add(trial.P,view?.eye?.()||[0,0,0]))));
 const fxLoad=()=>C.clamp(26/Math.max(1,trial.frameMs||16),.3,1);// frames that take longer leave less for hits (trialAdaptScale's own measure)
@@ -11621,9 +11621,9 @@ function fxHit(o){
  fx.push({pos:tv.add(pos,n,D*.08),vel,life:.14,max:.14,size:D*1.5,col:ion?[215,232,255]:[255,244,214]});if(!fair)return 1;
  const air=trialAirAt(pos),slow=C.clamp(Math.pow(D/30,.3),.45,2.2),back=tv.norm(tv.add(tv.sub(way,tv.scale(n,2*tv.dot(way,n))),n,.7)),g=trialSys().noBody?0:9.8;
  for(let k=full?(war?16:10):3;k--;){const life=slow*rnd(.35,.95);fx.push({pos,vel:tv.add(vel,tv.norm(tv.add(back,rndDir(),.75)),D*rnd(1,3.4)),life,max:life,size:D*rnd(.03,.08),col:ion?[185,215,255]:[255,170+(Math.random()*70|0),90],g,drag:air*1.2});}
- if(!full)return 2;fx.push({pos:tv.add(pos,n,D*.03),vel,life:1.8*slow,max:1.8*slow,size:D*.4,col:ion?[120,160,255]:[255,96,34]});// what glows on where it struck
+ if(!full)return 2;fx.push({pos:tv.add(pos,n,D*.03),vel,life:2.8*slow,max:2.8*slow,size:D*.45,col:ion?[120,160,255]:[255,96,34]});// what glows on where it struck
  if(ion)return 3;let used=0;for(const p of trial.puffs||[])if(p.hit)used++;const most=HIT.puffs*fxLoad();if(used>=most||(trial.puffs?.length||0)>=DEATH.puffs-8)return 3;// never in the place of a dying unit's smoke
- for(let k=war?6:look==='ground'?2:4;k--;){const d=tv.norm(tv.add(n,rndDir(),.8));fxPuff({hit:true,pos:tv.add(pos,d,D*.1),vel:tv.add(vel,d,D*rnd(.35,.95)/slow),max:slow*rnd(.45,.9)*(air>.05?1.7:1),r0:D*rnd(.1,.18),r1:D*rnd(.28,.5),cool:air>.05?rnd(.35,.55):rnd(.75,1),drag:air>.05?2.2:.6,rise:air>.05?1.4*air:0,k:Math.min(1,air*1.4)*.65});}
+ for(let k=war?6:look==='ground'?2:4;k--;){const d=tv.norm(tv.add(n,rndDir(),.8));fxPuff({hit:true,pos:tv.add(pos,d,D*.1),vel:tv.add(vel,d,D*rnd(.35,.95)/slow),max:slow*rnd(.65,1.35)*(air>.05?1.6:1),r0:D*rnd(.1,.18),r1:D*rnd(.28,.5),cool:air>.05?rnd(.35,.55):rnd(.75,1),drag:air>.05?2.2:.6,rise:air>.05?1.4*air:0,k:Math.min(1,air*1.4)*.65});}
  if(look==='ground')for(let k=6;k--;){const d=tv.norm(tv.add(n,rndDir(),1.1));fxPuff({hit:true,pos,vel:tv.scale(tv.norm(tv.add(d,n,.6)),D*rnd(.5,1.5)),max:rnd(1.1,2.2),r0:D*.14,r1:D*rnd(.45,.85),heat:0,fire:0,drag:1.7,rise:.2,k:.45*Math.max(.25,air),col:[138,124,106]});}
  return 3;
 }
@@ -11663,15 +11663,16 @@ function woundPoint(u,si,m){
 // Core's rounds that struck in the step just taken (at: where each was before it) burst on the skin of what they met.
 function hitRounds(at){for(const [m,p]of at)if(m.hit>0){const h=hitRound(m,p);if(!h)continue;fxHit({pos:h.pos,vel:spaceVel(h.u),way:h.way,n:hitNormal(h.u,h.pos,h.way,false),E:(m.tt||0)*m.hit,L:h.u.p.len,look:'hull',ion:!!m.ion,war:true});if(h.u.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.35);}}
 // ---------- a great blast (2026-12-25, user「巨大な爆発」) ----------
-// A flash, a shell of light and a ring that run out from it (gfx setShocks), the light it throws on every hull about it (opt.blast), and more blasts after the first. L: the length of what blows up (m), k: how much of it (1: its reactor), up: on the ground, the way up.
-function fxGreat(pos,vel,L,{k=1,up=null,n=null,chain=8,spread=.35}={}){
+// A flash, a shell of light and a ring that run out from it (gfx setShocks), the light it throws on every hull about it (opt.blast), and more blasts after the first. L: the length of what blows up (m), k: how much of it (1: its reactor), up: on the ground, the way up, pts: places in it that go up one after another, as the blast runs through it.
+function fxGreat(pos,vel,L,{k=1,up=null,n=null,chain=8,spread=.35,pts=null}={}){
  if(tv.len(tv.sub(pos,trial.P))>Math.max(1.5e5,L*80))return;const air=trialAirAt(pos),slow=C.clamp(Math.pow(L/30,.3),.6,3),list=trial.shocks||(trial.shocks=[]),R=L*k,seed=Math.random();
  fxBlast(pos,vel,R*1.1,{big:true,up});list.push({kind:0,pos,vel,t:0,T:.16*slow+.12,R:R*1.25,seed});
  if(air<.05){const T=.9*slow;list.push({kind:1,pos,vel,t:0,T,R:R*1.05,seed},{kind:2,pos,vel,t:0,T,R:R*1.3,n:n||rndDir(),w:.07,col:[255,214,170],seed});}
  else if(up)list.push({kind:2,pos:tv.add(pos,up,L*.03),vel:[0,0,0],t:0,T:.55*slow+.3,R:R*1.1,n:up,w:.2,col:[214,190,160],soft:.35,seed});
- trial.blasts=[...(trial.blasts||[]).filter(b=>b.t<b.T*3),{pos,vel,t:0,T:.17*slow,R:R*1.3}].slice(-6);
- const q=trial.booms||(trial.booms=[]);for(let i=0;i<chain;i++)q.push({t:(.1+.15*i)*rnd(.7,1.3)*Math.min(1.6,slow),pos:tv.add(pos,rndDir(),L*spread*rnd(.4,1.3)),vel,L:R*rnd(.16,.34)});if(q.length>80)q.splice(0,q.length-80);
+ fxLight(pos,vel,R*1.3,.17*slow);
+ const q=trial.booms||(trial.booms=[]);if(pts)for(const p of pts)q.push({t:tv.len(tv.sub(p,pos))/(L/(1.1*slow))+rnd(.05,.35),pos:p,vel,L:L*rnd(.12,.24)});else for(let i=0;i<chain;i++)q.push({t:(.1+.15*i)*rnd(.7,1.3)*Math.min(1.6,slow),pos:tv.add(pos,rndDir(),L*spread*rnd(.4,1.3)),vel,L:R*rnd(.16,.34)});if(q.length>80)q.splice(0,q.length-80);
 }
+function fxLight(pos,vel,R,T){trial.blasts=[...(trial.blasts||[]).filter(b=>b.t<b.T*3),{pos,vel,t:0,T,R}].slice(-6);}
 function fxGreatStep(dt){
  const move=l=>l?.length?l.filter(q=>{q.t+=dt;q.pos=tv.add(q.pos,q.vel,dt);return q.t<q.T*(q.kind==null?3:1);}):l||[];trial.shocks=move(trial.shocks);trial.blasts=move(trial.blasts);
  if(trial.booms?.length)trial.booms=trial.booms.filter(b=>{b.t-=dt;b.pos=tv.add(b.pos,b.vel,dt);if(b.t>0)return true;fxBlast(b.pos,b.vel,b.L*1.7,{small:true});trial.fx.push({pos:b.pos,vel:b.vel,life:.2,max:.2,size:b.L*2,col:[255,240,205]});sndAt(b.L>60?'wreck_boom':'explosion_small',b.pos,{gain:.6,near:Math.max(300,b.L*6),far:Math.max(9e3,b.L*150)});return false;});
@@ -11679,7 +11680,7 @@ function fxGreatStep(dt){
 // What of it the renderer draws: the shells and rings behind the fire, the flashes before it.
 function fxGreatDraw(){
  const l=trial.shocks||[];if(!l.length&&!trial.shocksOn)return;trial.shocksOn=l.length>0;const back=[],front=[];
- for(const q of l){const u=q.t/q.T,o={p:tv.sub(q.pos,trial.P),kind:q.kind,seed:q.seed,n:q.n,w:q.w};if(q.kind===0)front.push({...o,r:q.R*(.9+.5*u),col:[255,236,206],k:Math.pow(1-u,1.3)});else back.push({...o,r:q.R*(.3+1.5*(1-Math.exp(-2.2*u))),col:q.col||[150,190,255],k:(q.kind===1?.45:.75)*(q.soft||1)*Math.pow(1-u,q.kind===1?2:1.2)});}
+ for(const q of l){const u=q.t/q.T,o={p:tv.sub(q.pos,trial.P),kind:q.kind,seed:q.seed,n:q.n,w:q.w};if(q.kind===0)front.push({...o,r:q.R*(.9+.5*u),col:[255,236,206],k:Math.pow(1-u,1.3)});else back.push({...o,r:q.R*(.3+1.5*(1-Math.exp(-2.2*u))),col:q.col||[150,190,255],k:(q.kind===1?.24:.75)*(q.soft||1)*Math.pow(1-u,q.kind===1?2:1.2)});}
  view.setShocks?.('trialShocks',back);view.setShocks?.('trialFlashes',front);
 }
 // The strongest of their lights at the hulls near the eye (one, as the shader takes).
@@ -11754,7 +11755,7 @@ function deathCrack(s){
  s.crack=C.clamp((k-.5)/.4,0,1);
  for(const e of s.go){if(k<e.k||s.gone.has(e.i))continue;const all=[e.i];for(let n=0;n<all.length;n++)w.up.forEach((to,i)=>{if(to===all[n]&&i>=w.seeds.length&&B.pieces[i]&&!s.gone.has(i)&&!all.includes(i))all.push(i);});
   const j=tv.add(s.pos,trialApply(s.R,tv.sub(w.joint[e.i]?.p||B.pieces[e.i].mid,s.g.center))),l=C.clamp(B.pieces[e.i].len*.6,s.L*.06,s.L*.26),list=[];fxBlast(j,s.vel,l,{});trial.fx.push({pos:j,vel:s.vel,life:.25,max:.25,size:l*1.7,col:[255,240,210]});sndAt(s.L>300?'explosion_large':'explosion_small',j,{gain:.7,near:Math.max(300,s.L*1.5),far:Math.max(9e3,s.L*30)});s.flash=Math.max(s.flash,.06);
-  for(const i of all){s.gone.add(i);wreckOff(s,B,i,{from:tv.add(s.pos,tv.sub(j,s.pos),.6),speed:C.clamp(s.L*.03,3,60),spin:.12,life:WRECK.life*.8,lift:1-(s.u.lift??1),seamT:WRECK.seamT,char:.5},list);}wreckKeep(list);}
+  for(const i of all){s.gone.add(i);wreckOff(s,B,i,{from:tv.add(s.pos,tv.sub(j,s.pos),.6),speed:C.clamp(s.L*.05,3,90),spin:.14,life:WRECK.life*.8,lift:1-(s.u.lift??1),seamT:WRECK.seamT,char:.5},list);}wreckKeep(list);}
 }
 function deathStep(dt){
  const list=trial.dying;if(!list?.length||!(dt>0))return;
@@ -11786,7 +11787,7 @@ function deathPiecesDraw(s){const B=s.g._break;s.on=s.on||new Map(s.turrets.map(
 // The end of a walker, a vehicle or a small craft: the blast, and the parts it comes to. A walker's legs and head, and what turns on any vehicle, are parts of their own (the links of its model); a craft goes in its wings, nose and tail.
 function deathPieces(s){
  const up=tv.norm(s.pos),low=!trialSys().noBody&&tv.len(s.pos)-trialSys().planet.radius<s.L*1.5&&s.kind!=='craft',b=s.a.bounds,c=s.g.center,M=C.Motion,mid=tv.add(s.pos,trialApply(s.R,tv.sub(s.body?[(s.body[0]+s.body[3])/2,(s.body[1]+s.body[4])/2,(s.body[2]+s.body[5])/2]:c,c))),L=s.L,pieces=[],B9=1e9;
- if(s.kind==='craft')fxBlast(mid,s.vel,L*1.25,{});else fxGreat(mid,s.vel,L,{k:1,up:low?up:null,chain:5,spread:.3});
+ if(s.kind==='craft'){fxBlast(mid,s.vel,L*1.25,{});fxLight(mid,s.vel,L*1.2,.14);}else fxGreat(mid,s.vel,L,{k:1,up:low?up:null,chain:5,spread:.3});
  trial.fx.push({pos:mid,vel:s.vel,life:.4,max:.4,size:L*3,col:[255,246,224]});sndAt(s.kind==='craft'?sndPick('explosion_craft','explosion_fighter','explosion_small'):'explosion_large',mid,{gain:1,near:Math.max(500,L*8),far:3e4});
  const put=(box,o)=>{const m=[0,1,2].map(i=>(box[i]+box[i+3])/2),w=tv.add(s.pos,trialApply(s.R,tv.sub(m,c))),away=tv.norm(tv.add(tv.sub(w,mid),up,low?L*.12:0)),out=tv.len(tv.sub(w,mid))>.02*L?away:tv.norm(tv.add(rndDir(),up,low?.8:0)),v=tv.add(tv.scale(out,o.speed*rnd(.7,1.25)),up,low?o.lift||0:0);
   wreckPiece({key:s.key,c:m,e:[0,1,2].map(i=>Math.max(.02*L,(box[i+3]-box[i])/2*.92)),pos:w,vel:tv.add(s.vel,v),rot:[...s.R],wv:tv.scale(rndDir(),o.spin*rnd(.5,1.4)),life:low?DEATH.smoke+rnd(0,25):rnd(10,18),char:o.char??.8,L:Math.max(...[0,1,2].map(i=>box[i+3]-box[i])),p:s.p,links:s.links,foils:s.foils,seed:s.seed+pieces.length*17,boomT:rnd(1.5,6),...o.more},pieces);};
