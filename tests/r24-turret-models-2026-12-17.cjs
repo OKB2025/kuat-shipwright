@@ -33,13 +33,15 @@ test('the fixed base never turns: geometry and pose give it its own layer with a
 
 // 2026-12-25 #216 (user「砲塔下のバスケットと指示台がずれる」): the round support under a gun is a circle about the training axis, so the axis has to be the middle of the gun's round base.
 test('every gun with a round base trains about the middle of that base, and its support stands under it',()=>{
- let n=0;for(const [k,d] of Object.entries(C.FITS)){if(d.cat!=='w'||d.craft||!d.asset)continue;const a=C.REFERENCE_ASSETS[d.asset],row=a?.turretCompartment?.convexes?.find(c=>/round base/.test(c.label));if(!row&&!a?.mount?.some(v=>Math.abs(v)>1e-6)||a.mountPlane)continue;/* the sheets without a labelled base whose axis was moved too (02, 15): by the foot they stand on */
+ let n=0;for(const [k,d] of Object.entries(C.FITS)){if(d.cat!=='w'||d.craft||!d.asset)continue;const a=C.REFERENCE_ASSETS[d.asset],row=a?.turretCompartment?.convexes?.find(c=>/round base/.test(c.label));if(!row&&!a?.mount?.some(v=>Math.abs(v)>1e-6))continue;/* the sheets without a labelled base whose axis was moved too (02, 15): by the foot they stand on */
   const f={id:1,k,p:[0,0,0],a:2,ped:0,base:0,low:0},P=(row?.verticesM||[]).map(p=>C.referenceFitPoint(f,p.map((v,i)=>(v-a.c[i])/a.size[i]))),mid=i=>(Math.min(...P.map(p=>p[i]))+Math.max(...P.map(p=>p[i])))/2;
   const foot=C.turretSupportFootprint(f,true),at=i=>(Math.min(...foot.map(p=>p[i]))+Math.max(...foot.map(p=>p[i])))/2;
-  for(const [what,x,z] of [...(row?[['round base',mid(0),mid(2)]]:[]),['support',at(0),at(1)]])assert.ok(Math.hypot(x,z)<=(C.isBallTurret?.(f)??!!a.sphereRadiusM?.15:.02)/* a ball turns about its own centre, which the sheets draw up to 14 cm beside the base's (10; 35: 1.4 cm) */,`${k}: the middle of its ${what} lies ${Math.hypot(x,z).toFixed(2)} m beside the axis`);n++;}
+  /* a ball turns about its own centre; how far the user's sheets draw the middle of its base from it, fore and aft: 14 cm on 10, 1.4 cm on 35, nothing on 55A-55F */const drawn={quad40Ion:-.1412,ball720:-.0143}[k]||0;
+  for(const [what,x,z] of [...(row?[['round base',mid(0)-drawn,mid(2)]]:[]),['support',at(0),at(1)]])assert.ok(Math.hypot(x,z)<=.02,`${k}: the middle of its ${what} lies ${Math.hypot(x,z).toFixed(3)} m beside its place`);n++;}
  assert.ok(n>=35,String(n));
  // A ball gun's axis is its ball's centre: the ball's outline stays where it is while the gun turns.
- for(const k of ['ball720','quad40Ion','ball175Quad','ball175TripleIon']){const a=C.REFERENCE_ASSETS[C.FITS[k].asset];assert.ok(Math.abs(a.sphereCenterM[0]-a.mount[0])<=.001&&Math.abs(a.sphereCenterM[2]-a.mount[2])<=.001&&a.sphereRadiusM>0,`${k}: ${a.sphereCenterM} ${a.mount}`);}
+ const balls=Object.keys(C.FITS).filter(k=>C.isBallTurret({k})&&/KUAT_73_R24/.test(C.REFERENCE_ASSETS[C.FITS[k].asset]?.source||''));for(const k of ['ball720','quad40Ion','ball175Quad','ball175QuadIon','ball175TripleIon'])assert.ok(balls.includes(k),k);
+ for(const k of balls){const a=C.REFERENCE_ASSETS[C.FITS[k].asset];assert.ok(Math.abs(a.sphereCenterM[0]-a.mount[0])<=.001&&Math.abs(a.sphereCenterM[2]-a.mount[2])<=.001&&a.sphereRadiusM>0,`${k}: ${a.sphereCenterM} ${a.mount}`);}
 });
 
 test('R24 bolts: v = 180 (ion 144) km/s × (1 + √(L/20)), R = 5 v (ion 4 v), the sheet\'s values',()=>{

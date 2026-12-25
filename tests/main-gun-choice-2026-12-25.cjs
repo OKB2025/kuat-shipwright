@@ -51,6 +51,21 @@ test('an automatic gun takes the ship the player has locked, else stays with its
  for(const g of SMALL)at(g).autoFoe=null;assert.deepEqual(fight(5),SMALL);assert.ok(on('ship'));run("trial.gunMode='enemy';trial.gunTarget=trial.targets[1]");fight(1,{look:[1500,900,300]});assert.ok(on('fighter'));
  // With the guns fixed on an enemy that is gone, the page takes the nearest target itself for the guns on the trigger; a fighter so taken is no order to the automatic guns (review 2026-12-25).
  run("trial.gunTarget=trial.gunSighted=null");for(const g of SMALL)at(g).autoFoe=null;assert.deepEqual(fight(5,{look:[-1,.2,0]}),SMALL);assert.equal(t.heldLock.id,'fighter');assert.ok(on('ship'));run("trial.gunMode='free';trial.gunTarget=null");
+ // So is a fighter the player had fixed on once, when the page takes it again by itself after another target (review 4, 2026-12-25).
+ run("trial.gunMode='enemy';trial.gunTarget=null;trial.gunSighted=trial.targets[1]");for(const g of SMALL)at(g).autoFoe=null;assert.deepEqual(fight(5,{look:[-1,.2,0]}),SMALL);assert.equal(t.heldLock.id,'fighter');assert.equal(t.gunSighted,null);assert.ok(on('ship'));
+ // Another gun mode ends the order.
+ run("trial.gunTarget=trial.gunSighted=trial.targets[1]");call('trialCommand','gun:free');assert.equal(t.gunMode,'free');assert.equal(t.gunTarget,null);assert.equal(t.gunSighted,null);
+});
+test('a small craft the player has fixed on is the automatic guns\' target by whatever record the page holds it; so is a practice drone, which is no ship of the battle',async()=>{
+ const t=await flown(),on=o=>SMALL.every(g=>at(g).autoFoe===o),craft=JSON.parse(JSON.stringify(t.p));craft.cls={...craft.cls,craft:true};
+ const ship=foe('ship',[4000,1500,0]),unit={id:'fighter',p:craft},target=foe('fighter',[1500,900,300],{radius:6,semi:[6,2,6],unit});
+ // The point defence keeps a record of its own of the same craft; the reticle may hold that one, and the guns take the ship of the battle.
+ x.r={id:'pd-fighter',kind:'craft',name:'fighter',alive:true,ally:false,pos:target.pos,vel:[0,0,0],radius:6,unit};run("trial.foeCraft=[r];trial.gunMode='enemy';trial.gunTarget=trial.gunSighted=r");for(const g of SMALL)at(g).autoFoe=null;fight(1,{look:[-1,.2,0]});assert.equal(t.heldLock,x.r);assert.ok(on(target),'the fighter among the targets, not the point defence\'s record of it');
+ // A new record of the same craft takes the order over.
+ x.q={...x.r};run("trial.foeCraft=[q]");fight(1,{look:[-1,.2,0]});assert.equal(t.gunTarget,x.q);assert.equal(t.gunSighted,x.q);assert.ok(on(target));run("trial.foeCraft=[]");
+ // A practice drone fixed on, with a ship in reach; let go, the guns are the ship's again.
+ x.d={id:'drone',kind:'craft',name:'drone',alive:true,ally:false,pos:t.P.map((v,i)=>v+[1500,900,-300][i]),vel:[0,0,0],radius:6};run("trial.drones=[d];trial.gunTarget=trial.gunSighted=d");for(const g of SMALL)at(g).autoFoe=null;assert.deepEqual(fight(5,{look:[-1,.2,0]}).filter(id=>id!==PD)/* a drone is the point defence's target as well */,SMALL);assert.ok(on(x.d),'the drone');
+ call('trialCommand','gun:free');for(const g of SMALL)at(g).autoFoe=null;fight(1,{look:[-1,.2,0]});assert.ok(on(ship),'the ship again');run("trial.drones=[];trial.gunMode='free';trial.gunTarget=null");
 });
 test('an automatic gun passes over an enemy behind the ship\'s own hull or behind a friend, and does not swing to and fro',async()=>{
  const t=await flown(),gun=at(12),dir=q=>call('tv.norm',q.map((v,i)=>v-t.P[i])),towards=(q,cos=.98)=>(id,d)=>{const u=dir(q.pos);return d[0]*u[0]+d[1]*u[1]+d[2]*u[2]>cos;};

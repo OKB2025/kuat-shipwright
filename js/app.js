@@ -9776,7 +9776,7 @@ function trialIntercept(d,u,s){const a=tv.dot(u,u)-s*s,b=2*tv.dot(d,u),c=tv.dot(
 function trialGunTarget(lk){
  if(lk)trial.gunTarget=trial.gunSighted=lk;const g=trial.gunTarget;if(g?.alive&&!g.ally&&!trialUnseenFoe(g)/* Q-4: a held ship the side loses its fix on is let go */){if(trial.targets.includes(g))return g;for(const list of [trial.drones,trial.foeCraft,trial.foeMissiles]){const live=list?.find(t=>t===g||g.id!=null&&t.id===g.id&&t.kind===g.kind);if(live?.alive&&!live.ally){if(trial.gunSighted===g)trial.gunSighted=live;trial.gunTarget=live;return live;}}}
  let best=null,d=Infinity;for(const t of trial.targets){if(!t.alive||t.ally||trialUnseenFoe(t))continue;const x=tv.len(tv.sub(t.pos,trial.P));if(x<d){d=x;best=t;}}
- trial.gunTarget=best;return best;
+ trial.gunTarget=best;trial.gunSighted=null;/* 2026-12-25 (review): from here on it is the page's choice, though it be the craft the player had fixed on before (lost from sight and found again, or the controls handed over and back) */return best;
 }
 // ---- point defence ----
 // Point defence selects a missile or small craft inside its range and arc
