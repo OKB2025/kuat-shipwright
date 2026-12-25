@@ -43,6 +43,8 @@ test('Q-14: the count of directed guns by sensors, rooms and devices is gone; an
  for(const f of ['fireControlTurrets','fireControlSlotsNow','fireControlDirected','sensorOutsideShare','assignFireControl','gunLockSlotFree','isFireDirector'])assert.equal(C[f],undefined,f);
  for(const k of ['base','fcRoomM3','domeM3','sensorSlack'])assert.equal(C.FIRE_CONTROL[k],undefined,k);
  const s=stored('imperial');C.syncCompartments(s);const n=C.computeStats(s).trackSlots;assert.ok(n>0,'slots '+n);const bare=C.deserialize(copy(C.serialize(s)));bare.parts=bare.parts.filter(q=>q.k!=='sensor');assert.equal(C.computeStats(bare).trackSlots,0);
+ // only what stands outside the hull counts: a dome sunk to a fire-control room's centre gives nothing
+ const sunk=C.deserialize(copy(C.serialize(s))),d=sunk.parts.find(q=>q.k==='sensor'&&q.skinAsset==='isd_sensor_port'),room=sunk.parts.find(q=>q.k==='firecontrol');assert.ok(d&&room);d.c=room.c.slice();delete d.placement;assert.ok(C.computeStats(sunk).trackSlots<n,'a sunk dome takes its slots away');
 });
 test('Q-11: a trench row is never directed, however few its guns; it fires by eye; every other gun is directed',()=>{
  // 2026-12-25 expectation changed (user「主砲管制枠の機能を無くす」, docs/main-gun-choice-2026-12-25.md): old: the guns took a count of 5 (base 1, a device's 4) and the row none of it.

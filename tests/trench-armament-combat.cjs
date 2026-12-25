@@ -10,7 +10,7 @@ const near = (a, b) => assert.ok(Number.isFinite(a) && Number.isFinite(b) && Mat
 
 // Actual saved-shape geometry, real reactor/fuel, real conduits and shared
 // charging volume. No profile power or weapon coefficient is invented here.
-function design(counts = [{kind: 'monCal34', count: 100}], height = 80) {
+function design(counts = [{kind: 'monCal34', count: 100}], height = 80, {marks = false/* the profile as Core makes it */} = {}) {
   const ship = C.newShip({L: 8000, W: 2000, H: 1000, plan: 'rect', sec: 'rect', bowW: 1, bowH: 1, stern: 1}, 'Compact trench combat');
   ship.autoHabitation = false; ship.detail = 0;
   ship.parts = [{id: 1, k: 'gen', c: [4000, 500, 0], d: 1000}, {id: 2, k: 'fuel', c: [6000, 500, 0], d: 500}, {id: 3, k: 'pump', c: [4000, 500, 620], d: 205}];
@@ -20,6 +20,7 @@ function design(counts = [{kind: 'monCal34', count: 100}], height = 80) {
   const configured = C.configureTrenchArmament(ship, {hostId: 'hull', newTrench: {side: 'both', from: .1, to: .9, level: .5, height, depth: 100, mode: 'split'}, counts});
   assert.equal(configured.ok, true, configured.error);
   const stats = C.computeStats(ship), profile = C.fleetProfile(stats, ship.name, ship);
+  if (marks) return {ship, stats, profile};
   /* 2026-11-29 fixture changed (gun stage 2, docs/gun-power-heat-spec-2026-11-28.md): a ship directs one turret unless it has more fire control, and
      a battery of N guns counts N; a row not directed fires by eye out to 2 km only. These fixtures test the rows' geometry and ledger at 4 km, so their rows are directed. */
   for (const m of profile.surface?.mounts || []) delete m.controlled;/* 2026-12-25 (user「主砲管制枠の機能を無くす」, docs/main-gun-choice-2026-12-25.md): the count is retired and a row fires by eye alone whatever its mark says, so the mark is taken off here: a mount without one is held by no gate */
@@ -34,7 +35,7 @@ function design(counts = [{kind: 'monCal34', count: 100}], height = 80) {
   C.fleetFireTable(profile, stats);
   /* 2026-12-06 fixture changed (user「ロック可能なのはチャンネル枠数」, docs/gun-control-lock-2026-12-06.md): a gun lock now takes a tracking slot. This hull has
      no tracking sensor (0 slots), so its directed rows could not lock and fell silent at 4 km. One ISD-72x-sized dome is added to the profile, as
-     tests/fleet-missiles-arrive.cjs does. */
+     tests/fleet-missiles-arrive.cjs does. 2026-12-25: a lock needs no slot any more; the dome stays in the fixture so that its other figures stay as they were. */
   profile.modules = [...profile.modules, {k: 'sensor', name: 'ISD-72x-sized dome (test fixture)', size: 31527, trackVol: 30340, share: 1, at: .5, domain: 'main'}];
   return {ship, stats, profile};
 }
@@ -84,6 +85,14 @@ test('100 to 10000 mounts retain bounded groups, physical rows and runtime modul
   assert.equal(b.profile.profileVersion, C.FLEET_PROFILE_VERSION);
 });
 
+test('2026-12-25: a trench row of a real design fires by eye alone, as far as the ship sees; its own ordinary gun fires to its range (user 2026-12-04「砲列は自動攻撃に限定」)', () => {
+  const {profile} = design(undefined, undefined, {marks: true}), rows = profile.surface.mounts.filter(m => m.trenchAggregate);
+  assert.equal(rows.length, 2); assert.deepEqual(plain(rows.map(m => m.controlled)), [false, false], 'marked by Core itself');
+  const u = C.fleetUnit('a', 'Row', plain(profile), 0), foe = C.fleetUnit('b', 'Row', plain(profile), 1), sees = C.shipEyeM(u); assert.ok(sees >= 1000 && sees <= 2000, String(sees));
+  const fire = Object.values(profile.gunBandRules).flatMap(q => Object.values(q)).filter(q => q.w > 0 || q.w?.some?.(v => v > 0)); assert.ok(fire.length > 0); assert.ok(fire.every(q => q.eyeM > 0 && q.eyeM <= 2000), JSON.stringify(fire));
+  const gun = {id: 'gun', k: 'triple40', gun: 1, ion: 0, controlled: true};
+  for (const [d, seen, row] of [[4000, 1, 0], [sees * .99, 1, 1]]) { foe.pos = [d, 0, 0]; u.gunLock = {target: 'b', since: 0, at: 10}; assert.equal(C.mountFireGate(u, foe, rows[0], d) > 0 ? 1 : 0, row, `the row at ${d} m`); assert.equal(C.mountFireGate(u, foe, gun, d) > 0 ? 1 : 0, seen, `an ordinary gun at ${d} m`); }
+});
 test('odd mixed totals share one actual capacitor per side without duplicating its stored energy', () => {
   const {mixed: x} = fixtures(), caps = C.weaponCapacitors(x.ship).filter(p => p.trenchChargeRow);
   assert.equal(x.ship.fits.length, 4); assert.equal(caps.length, 2);
