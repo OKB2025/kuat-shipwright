@@ -196,6 +196,7 @@ test('a copy of the ship that is left for one of its craft still burns and parts
  flight.x.home={key:'trial-home',geometry,p:{len:600}};flight.x.craft={key:'trial-craft',geometry:t.asset.geometry,p:{len:9}};
  flight.run(`fleet.assets.clear();view.fleetCache.set('trial-home',home.geometry);view.fleetCache.set('trial-craft',craft.geometry);trial.asset=craft;trial.fly={assets:new Map([['me',{trial:home,plain:'park-home'}]]),homeAsset:home};`);
  Object.assign(u,{key:'trial-home',p:{len:600},at:C.add(t.P,[3000,0,0]),dead:true,fate:'hull',secLost:[2]});frame(1/60);assert.equal(t.dying[0]?.kind,'ship');frames(6);assert.ok(t.wrecks.filter(q=>q.piece).length>3,'its pieces: '+t.wrecks.length);assert.ok(t.wrecks.every(q=>q.piece||q.only));
+ const B=geometry._break;assert.ok(B);const gone=[];view.breaks=new Map([[B,1]]);view.dropBreak=b=>{gone.push(b);view.breaks.delete(b);};t.wrecks=[];call('wreckSweep');assert.equal(gone.length,0,'the plan is kept while copies are about');call('wreckForget');assert.deepEqual([gone.length,geometry._break],[1,null]);delete view.breaks;delete view.dropBreak;
  flight.run('trial.fly=null;');flight.stop();
 });
 test('a gun on the head of a walker goes with the head as it falls, and with the wreck of it',async()=>{

@@ -11586,6 +11586,7 @@ function wreckPlan(g,wait=true,ms=3){
 }
 // The asset of a unit of the flight: the flown one, a hull left for another one (its copies are still about as targets), else the battle's.
 function flightAsset(key){if(key===trial.asset?.key)return trial.asset;for(const a of trial.fly?.assets?.values()||[])if(a.trial?.key===key)return a.trial;return fleet.assets.get(key);}
+const flightAssets=()=>[trial.asset,...[...(trial.fly?.assets?.values()||[])].map(a=>a.trial),...fleet.assets.values()];
 const wreckGeometry=key=>flightAsset(key)?.geometry||null;
 function wreckReady(){
  if(!view)return;
@@ -11598,8 +11599,8 @@ function wreckReady(){
 // make(d, plan, pieces), with the place, the attitude and the speed it has then.
 function wreckLater(list,g,d,make){const q=list[list.length-1];if(q&&g&&g._breaking)q.wait={g,run(q){const R=[...q.rot],p=[];make({...d,pos:tv.sub(q.pos,trialApply(R,tv.sub(q.c,g.center))),R,vel:[...q.vel],on:null},g._break,p);return p;}};}
 // The lists of a plan that nothing is drawn from any more are given back to the graphics card.
-function wreckSweep(){const live=new Set([trial.asset,...fleet.assets.values()].map(a=>a?.geometry?._break));for(const q of trial.wrecks||[])live.add(q.piece?.B);for(const s of trial.dying||[])live.add(s.g?._break);for(const B of [...(view?.breaks?.keys()||[])])if(!live.has(B))view.dropBreak(B);}
-function wreckForget(){for(const B of [...(view?.breaks?.keys()||[])])view.dropBreak(B);for(const a of [trial.asset,...fleet.assets.values()])if(a?.geometry){a.geometry._break=null;a.geometry._breaking=null;}}
+function wreckSweep(){const live=new Set(flightAssets().map(a=>a?.geometry?._break));for(const q of trial.wrecks||[])live.add(q.piece?.B);for(const s of trial.dying||[])live.add(s.g?._break);for(const B of [...(view?.breaks?.keys()||[])])if(!live.has(B))view.dropBreak(B);}
+function wreckForget(){for(const B of [...(view?.breaks?.keys()||[])])view.dropBreak(B);for(const a of flightAssets())if(a?.geometry){a.geometry._break=null;a.geometry._breaking=null;}}
 // The piece a drawn turret stands on; null when it goes with a link of its own.
 function wreckTurret(g,B,t){const q=(g.turrets||[]).find(q=>q.mesh===t.mesh||q.bodyMesh===t.mesh||q.baseMesh===t.mesh),to=q?g.wreck.tur[q.id]:-1;return q?.link!=null&&g.wreck.out.includes(q.link)?null:to>=0?to:g.wreck.seeds.length?B.cellOf(t.pivot).i:0;}
 // What hangs on a body by joints and turntables is no part of the plan of its break (Gfx.wreckParts: out): each root goes by itself, with all it carries. deathPose: where every link of the model stands when the unit is lost.
