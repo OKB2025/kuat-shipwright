@@ -1,6 +1,6 @@
 // 2026-12-25 (user「他の星は山や川、谷等の地形も生成させて」「起伏のある地形でもウォーカーは動ける？」; docs/atmosphere-2026-12-25.md): the land of the other worlds (js/gfx.js), which hulls and rounds meet (js/app.js), and a
 // walker on it: each foot on the ground under it, the body leaning with the slope, and a stop where the legs cannot take it.
-const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),{smallWalker,settled}=require('./helpers/small-walker.cjs'),trialOf=require('./helpers/walker-trial.cjs');
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{smallWalker,settled}=require('./helpers/small-walker.cjs'),trialOf=require('./helpers/walker-trial.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),flight=trialOf(root),{C,G,run,x,trial,view,near,RADIUS}=flight,plain=v=>JSON.parse(JSON.stringify(v)),WORLDS=[1,2,4,5,6,7,8,9],SEAS=[1,2,4,7,8,9];
 run(`Object.assign(SYSTEMS.coruscant,{key:'coruscant',name:'コルサント'});SYSTEMS.coruscant.planet.kind=0;for(const [k,kind] of [['tatooine',6],['hoth',4],['endor',8],['naboo',2],['geonosis',5],['bespin',3]])SYSTEMS[k]={key:k,name:k,planet:{radius:${RADIUS},kind},sun:[.787,.407,.463],floor:0};`);
 const rnd=(()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647;})(),spots=(n,w=4e6)=>Array.from({length:n},()=>[(rnd()-.5)*w,(rnd()-.5)*w]);
@@ -69,4 +69,8 @@ test('water deeper than its legs are at home in stops it; a shallow one does not
 test('on Coruscant it walks on the level deck as before, and the button takes it from world to world and back',async()=>{
  const t=await walk(null);assert.equal(t.sysKey,'coruscant');assert.equal(t.landUV,null);assert.ok(t.walk.w.feet.every(f=>!f.y));const seen=[t.sysKey];for(let i=0;i<6;i++){run('trialPlaceNext()');seen.push(t.sysKey);assert.equal(!!t.landUV,t.sysKey!=='coruscant',t.sysKey);}
  assert.deepEqual(seen,['coruscant','tatooine','hoth','endor','naboo','geonosis','coruscant']);view.pland=null;run('trialPlaceNext()');assert.equal(t.sysKey,'coruscant');assert.match(flight.notes.at(-1),/変えられません/);
+});
+test('when the 3D view is lost on another world, the vehicle goes on on the level deck and not on hills nobody sees',async()=>{
+ const t=await walk('tatooine');assert.ok(t.landUV);assert.ok(run('trialLandOn()'));view.pland=null;assert.equal(run('trialPlaceCan()'),false);run('trialPlaceLost()');assert.equal(t.sysKey,'coruscant');assert.equal(t.landUV,null);assert.equal(run('trialLandOn()'),false);assert.match(flight.notes.at(-1),/コルサントに戻しました/);
+ const loop=fs.readFileSync(path.join(root,'js/app.js'),'utf8').split('function trialLoop(now){')[1].slice(0,900);assert.match(loop,/if\(trial\.ground&&trial\.landUV&&[^\n]*!trialPlaceCan\(\)\)trialPlaceLost\(\);/,'every picture looks for it');
 });

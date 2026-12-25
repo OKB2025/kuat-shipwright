@@ -9239,7 +9239,7 @@ function trialCruiseHTML(u){
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
  trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
- if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,level:false,t:0,last:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:TRIAL_FIELD}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
+ if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,level:false,t:0,last:0,scrapeT:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:TRIAL_FIELD}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.rec={top:0,accel:null,run:null,turn:null,turnSpeed:0};trial.gun={shots:0,hits:0,kills:0,missiles:0};for(const l of trial.launchers){l.reload=0;l.queue=0;l.next=0;if(l.ammo0!=null)l.ammo=l.ammo0;}
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
  const bank=trial.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);trial.energy={E:bank,cap:bank};trial.engF=0;trial.thrustWant=0;trial.mainThrustShare=0;trial.steeringWant=0;trial.turnUse=0;trial.power=null;trial.propulsion=null;
@@ -10161,6 +10161,7 @@ function voyFleetCam(){trial.specCam='fleet';trial.fleetFit=true;}
 function trialLoop(now){
  // Paused, only the camera moves (for screenshots); the world and its clock stand still.
  const real=trial.last?Math.min(.05,(now-trial.last)/1000):0,dt=trial.paused?0:real;trial.last=now;if(dt>0)trial.frameS=dt;
+ if(trial.ground&&trial.landUV&&typeof trialPlaceCan==='function'&&!trialPlaceCan())trialPlaceLost();
  trialFoilStep(dt);trialCraftSystemsStep(dt);
  if(trial.cine){trial.cine.t+=dt;if(trial.cine.t>=trial.cine.dur||trial.fire||trial.fireKey||trial.fire2||trial.fireKey2)spaceCineEnd();}
  trialCamera(real||.016);
@@ -10675,10 +10676,12 @@ function trialSpaceHoldEscorts(){if(trial.rts||trial.jump&&trial.jump.phase!=='s
 // trial.low: low enough for the ground to matter (rounds end on it, the eye and the target craft stay above it).
 const TRIAL_AIR={low:3e4/* ★ m */,gas:2000/* ★ m: how far over the cloud tops of a gas giant one may go down */,view:1e5/* m: the sky and the ground are drawn below this */};
 const trialGasWorld=()=>trialSys().planet.kind===3;
+// A planet that the superlaser has destroyed: no ground, no sky and no air are left of it (its pull stays, PLANET_BLAST).
+const trialBodyGone=()=>trial.planetGone!=null&&trial.planetGone===trialSys().key;
 function trialAirStep(u){
- const s=trialSys(),h=s.noBody?Infinity:tv.len(trial.P)-s.planet.radius,a=trialAirAt(trial.P);trial.air0=a;trial.low=!trial.ground&&h<TRIAL_AIR.low;
+ const s=trialSys(),none=s.noBody||trialBodyGone(),h=none?Infinity:tv.len(trial.P)-s.planet.radius;trial.air0=trial.ground?0/* the speeds of vehicles are those of their drives, without the air */:trialAirAt(trial.P);trial.low=!trial.ground&&h<TRIAL_AIR.low;
  if(!u?.out)trial.fell=0;/* the speed at which a hull without power struck the ground */
- if(u&&typeof C.airMark==='function')C.airMark(u,s.noBody?null:{center:[0,0,0],radius:s.planet.radius},trial.P);/* a unit of the battle is marked anew, in the battle's own frame, by each of its steps */
+ if(u&&typeof C.airMark==='function'){const B=trial.battle,at=p=>B?.E&&B.O?trialApplyT(B.E,tv.sub(p,B.O)):p;/* in the battle's own frame, where the others' places are */C.airMark(u,none||trial.ground?null:{center:at([0,0,0]),radius:s.planet.radius},at(trial.P));}
 }
 // How high the middle of a hull must stay: its lowest corner as it lies now, and a little more, the more the longer it is ★. Nothing lands.
 const trialKeep=L=>C.clamp(L*.04,2,40);
@@ -10710,7 +10713,7 @@ function trialAirLossText(d){
 }
 // What the renderer draws the ground and the sky of this world from. chart: the plane its pattern is laid on, kept while the ship is low (it would jump); chosen anew above the height where the ground can be seen.
 function trialAirView(){
- const s=trialSys();if(s.noBody||trial.jump?.phase==='tunnel')return null;const R=s.planet.radius,h=tv.len(trial.P)-R;if(!(h<TRIAL_AIR.view))return null;const q=trialChart();
+ const s=trialSys();if(s.noBody||trialBodyGone()||trial.jump?.phase==='tunnel')return null;const R=s.planet.radius,h=tv.len(trial.P)-R;if(!(h<TRIAL_AIR.view))return null;const q=trialChart();
  return {P:trial.P,R,sun:s.sun,kind:s.planet.kind,a:q.a,b:q.b,uv:[q.u,q.v],ruins:typeof trialRuins==='function'?trialRuins():null,yard:typeof trialYardR==='function'&&trial.planetGone!==s.key?trialYardR(s):0,axis:s.planet.axis,now:trial.t,air:Math.min(1,1.3*Math.pow(trialAirAt(trial.P),.3))};
 }
 // The map under the flight: a and b, its two ways (level, at right angles), and u, v, how far along them the ship is (m). It is carried along with the ship, so what stands on the ground stays where it is; a jump begins it anew, from the place's longitude and latitude.
@@ -10763,7 +10766,7 @@ function trialTownStart(s,P,f){
  for(let x=-3;x<=3;x++)for(let y=-3;y<=3;y++){const t=Gfx.townIn(kind,i+x,j+y);if(!t)continue;const d=Math.hypot(t.u-u,t.v-v)-t.r*4/* rather a large one */;if(!best||d<best.d)best={d,t};}if(!best)return P;const w=[tv.dot(f,a),tv.dot(f,b)],l=Math.hypot(...w)||1,far=best.t.r+5000,U=best.t.u-w[0]/l*far,V=best.t.v-w[1]/l*far,lat=V/R,lon=U/R;return tv.scale([Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon)],R+h);
 }
 function trialLandStart(s,P){
- const kind=s.planet.kind,h=tv.len(P)-s.planet.radius;if(view?.gl&&kind===0&&h<TRIAL_AIR.low&&typeof Gfx.citySquare==='function'){const R=s.planet.radius,u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R,L=trial.p?.len||100,far=L*.5+400,K=Gfx.CITY.cell;let top=Gfx.CITY.roof*2.2;/* over the towers under the hull */for(let i=Math.floor((u-far)/K);i<=Math.floor((u+far)/K);i++)for(let j=Math.floor((v-far)/K);j<=Math.floor((v+far)/K);j++)for(const t of Gfx.citySquare(i,j).towers)if(Math.hypot(t.u-u,t.v-v)<far+t.w*.5)top=Math.max(top,t.h);return tv.scale(P,(R+Math.max(h,top+60+(trial.p?.height||L*.2)*.5))/tv.len(P));}
+ const kind=s.planet.kind,h=tv.len(P)-s.planet.radius;if(kind===3&&h<TRIAL_AIR.gas+1000)return tv.scale(P,(s.planet.radius+TRIAL_AIR.gas+1000)/tv.len(P));/* over the lowest place above the clouds */if(view?.gl&&kind===0&&h<TRIAL_AIR.low&&typeof Gfx.citySquare==='function'){const R=s.planet.radius,u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R,L=trial.p?.len||100,far=L*.5+400,K=Gfx.CITY.cell;let top=Gfx.CITY.roof*2.2;/* over the towers under the hull */for(let i=Math.floor((u-far)/K);i<=Math.floor((u+far)/K);i++)for(let j=Math.floor((v-far)/K);j<=Math.floor((v+far)/K);j++)for(const t of Gfx.citySquare(i,j).towers)if(Math.hypot(t.u-u,t.v-v)<far+t.w*.5)top=Math.max(top,t.h);return tv.scale(P,(R+Math.max(h,top+60+(trial.p?.height||L*.2)*.5))/tv.len(P));}
  if(!view||typeof Gfx.landHeight!=='function'||!Gfx.LAND.kinds[kind]||h>TRIAL_AIR.low)return P;const R=s.planet.radius,u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R;let top=0;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)top=Math.max(top,Gfx.landHeight(kind,u+i*500,v+j*500,60));
  return tv.scale(P,(R+Math.max(h,top+Math.min(h,900)))/tv.len(P));
 }
@@ -10778,6 +10781,8 @@ function trialPlaceSet(){const k=trial.place;trial.landUV=null;if(!trial.ground)
 function trialPlaceNext(){
  if(!trial.ground)return;if(!trialPlaceCan()){toast('この端末では場所を変えられません');return;}const i=TRIAL_PLACES.indexOf(trialSys().key);trial.place=TRIAL_PLACES[(i+1)%TRIAL_PLACES.length];trial.sysKey=trial.place;trialPlaceSet();trialReset();trialHudRemount();toast('場所：'+trialSys().name);
 }
+// The 3D view, or its program for the land, was lost on the way: the trial begins again on the level deck, not on hills that are no longer drawn.
+function trialPlaceLost(){trial.place='coruscant';if(SYSTEMS.coruscant)trial.sysKey='coruscant';trialPlaceSet();trialReset();trialHudRemount();toast('3D表示が切り替わったため、場所をコルサントに戻しました');}
 // What the renderer draws the land under the vehicle from.
 function trialPlaceView(){const s=trialSys(),o=trial.landUV;return {P:trial.P,R:s.planet.radius,sun:s.sun,kind:s.planet.kind,a:[1,0,0],b:[0,0,1],uv:[trial.P[0]+o[0],trial.P[2]+o[1]],air:1,now:trial.t};}
 // The targets stand on the ground as it is drawn from here.
@@ -11936,7 +11941,7 @@ function trialFxStep(dt){for(const e of trial.fx){e.pos=tv.add(e.pos,e.vel,dt);e
 const DEATH=Object.freeze({most:10/* scenes at once; the rest part at once, as they did */,puffs:480,ship:Object.freeze([.8,8]),craft:Object.freeze([.5,2.2])/* ★ s */,wait:.6/* ★ s the body lies still before it blows up */,smoke:55/* ★ s a wreck on the ground smokes */});
 const rndDir=()=>tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),rnd=(a,b)=>a+Math.random()*(b-a);
 // Air there is to carry smoke and to slow what flies, as a share of that at the ground (0 in space).
-function trialAirAt(pos){if(trialSys().noBody)return 0;return typeof C.airShare==='function'?C.airShare(trialSys().planet,tv.len(pos)-trialSys().planet.radius):trial.ground?1:0;}
+function trialAirAt(pos){if(trialSys().noBody||trialBodyGone())return 0;return typeof C.airShare==='function'?C.airShare(trialSys().planet,tv.len(pos)-trialSys().planet.radius):trial.ground?1:0;}
 function trialPull(pos){return trialSys().noBody?[0,0,0]:C.planetGravity({center:[0,0,0],radius:trialSys().planet.radius},pos);}
 // One puff of fire and smoke: from r0 to r1 across its life; heat 1 white … 0 out, gone by cool; k: how far its smoke covers.
 function fxPuff(o){const l=trial.puffs||(trial.puffs=[]);if(l.length>=DEATH.puffs)l.splice(0,l.length-DEATH.puffs+1);l.push({vel:[0,0,0],life:o.max,heat:1,fire:1,cool:.6,k:0,col:[52,48,45],seed:Math.random(),drag:0,rise:0,...o});}
@@ -17656,7 +17661,7 @@ function voyPilotStep(dt) {
 // in the 3D view, following the ship that was flown; the maps are shown when
 // there is no 3D view to go back to.
 function voyPilotEnd() {
- const p = voy.pilot;voy.pilot = null;if (voy.w && p && p.uid != null) { const u = voy.w.units.get(p.uid); if (u) { u.manual = false; u.extra = null; delete u.trackId;/* the player's lock goes with the player (regression review 2026-12-04) */ trialHoldingLeave(u); } }
+ const p = voy.pilot;voy.pilot = null;if (voy.w && p && p.uid != null) { const u = voy.w.units.get(p.uid); if (u) { u.manual = false; u.extra = null; delete u.trackId;/* the player's lock goes with the player (regression review 2026-12-04) */ delete u.inAir;/* 2026-12-25 (extra review) nor the air it was flown in: the strategic step never marks a unit anew */ trialHoldingLeave(u); } }
  trial.foeCraft = [];trial.ownCraft = [];trial.foeMissiles = [];trial.cbolts = [];trial.craftGhosts = [];trial.cord = [];voy.orders = false, voyOver3D(false);
  if (!voy.w || voy.quiet) return;
  if (p && !p.spectate && voyCan3D()) { const u = voy.w.units.get(p.uid), ok = u && R.alive(u) && u.sys != null; voyEnter3D(ok ? u.sys : null, ok ? u.id : null).then(r => { if (!r && !trial.on) voyShowMaps(p); }); return; }
@@ -17717,7 +17722,7 @@ function voySpectateInit(snap = true) {
 function voySpectateFollow(u, snap) {
  const B = trial.battle;B.follow = u.id;trial.camLen = u.p.len;
  const P = spaceWorld(u), up = tv.norm(P), fw = trialApply(B.E, [Math.cos(u.yaw), 0, Math.sin(u.yaw)]);
- trial.P = P;trial.V = spaceVel(u);trial.vf = tv.len(trial.V);trial.R = trialFrame(fw, up);
+ trial.P = P;trial.V = spaceVel(u);trial.vf = tv.len(trial.V);trial.R = trialFrame(fw, up);trial.low = !trialSys().noBody && !trialBodyGone() && tv.len(P) - trialSys().planet.radius < TRIAL_AIR.low;/* 2026-12-25 the eye stays over the land where the ship watched has come down */
  if (snap && view) { if (trial.specCam === 'fleet') trial.fleetFit = true;/* 2026-12-02 (regression review) in the fleet view the distance stays the fleet's: a new ship to follow (the last one sunk, an alert) refits it, it does not pull the eye into the fleet */else { view.cam.r = trialCamRange(u.p.len * 1.7 + 320); view.cam.ph = TRIAL_CAM_PH; } trial.camF = null; }
 }
 // The scene moves to the system u is in: its planet, and a frame anchored on u.

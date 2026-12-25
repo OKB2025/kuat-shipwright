@@ -65,3 +65,16 @@ test('the map under the flight goes along with the ship: what stands on the grou
  trial.P=[0,flight.RADIUS+3000,0];const back=plain(run('trialChart()'));near([back.u-first.u,back.v-first.v],[0,0],2,'back where it began');const w2=where();near([w2[0]-w[0],w2[1]-w[1]],[0,0],3,'the spot on the map');
  assert.ok(Math.abs(C.dot(back.a,back.b))<1e-9&&Math.abs(C.len(back.a)-1)<1e-9);trial.P=[flight.RADIUS+3000,0,0];const far=plain(run('trialChart()'));near(far.P,trial.P,1e-6);assert.ok(Math.abs(C.dot(far.a,C.norm(trial.P)))<1e-9);
 });
+test('no air is left on a unit that has been flown, on the site of a destroyed planet, or on a vehicle; a fight reckons it from where its own units stand',()=>{
+ const text=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),line=name=>text.split('\n').findIndex(l=>l.startsWith('function '+name));
+ assert.match(text.split('\n').slice(line('voyPilotEnd'),line('voyPilotEnd')+4).join('\n'),/u\.manual = false;[^\n]*delete u\.inAir;/,'a ship of the strategic game goes on without the air it was flown in');
+ pose(5000);x.u={};run('trialAirStep(u)');assert.ok(x.u.inAir);assert.ok(run('trialAirView()'));trial.planetGone='coruscant';run('trialAirStep(u)');assert.equal(trial.air0,0);assert.equal(trial.low,false);assert.equal('inAir' in x.u,false);assert.equal(run('trialAirView()'),null,'no ground is drawn');assert.equal(run('trialAirAt(trial.P)'),0);trial.planetGone=null;run('trialAirStep(u)');assert.ok(x.u.inAir);
+ trial.ground=true;run('trialAirStep(u)');assert.equal('inAir' in x.u,false,'a vehicle goes as fast as its drive takes it');assert.equal(trial.air0,0);trial.turrets=[{rule:{shotKt:43}}];assert.equal(run('trialAirLossText(20000)'),'');trial.ground=false;
+ // The frame of a battle: its origin at 5 km, its x along the world's −z. The other stands 200 km higher, in space.
+ pose(5000);trial.battle={O:[0,flight.RADIUS+5000,0],E:[0,0,-1,0,1,0,1,0,0],b:{units:[]}};run('trialAirStep(u)');near(x.u.inAir.center,[0,-flight.RADIUS-5000,0],1e-6);assert.ok(Math.abs(x.u.inAir.up-5000)<1e-6);
+ const other={pos:[0,2e5,0]},air=C.airBetween({...x.u,pos:[0,0,0]},other,2e5);assert.ok(Math.abs(air/C.airColumn(5000,205000,2e5)-1)<1e-9);assert.ok(air<C.airColumn(5000,0,2e5)*.1,'not as if it stood on the ground');trial.battle=null;
+});
+test('a flight begins over the clouds of a gas giant, and a new one may scrape a slope again at once',()=>{
+ pose(1500,{sysKey:'gas'});x.p0=[0,R+1500,0];/* its radius is R */const at=run('trialLandStart(trialSys(),p0)');assert.ok(Math.abs(Math.hypot(...at)-R-3000)<1e-6);assert.ok(Math.hypot(...at)-R>run('trialLowest()'));
+ assert.match(fs.readFileSync(path.join(root,'js/app.js'),'utf8').split('\n').find(l=>l.includes('trialInitialPose(trialSys());Object.assign(trial,{')),/t:0,last:0,scrapeT:0,/);
+});
