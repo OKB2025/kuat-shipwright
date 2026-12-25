@@ -11670,7 +11670,7 @@ function fxGreat(pos,vel,L,{k=1,up=null,n=null,chain=8,spread=.35,pts=null}={}){
  if(air<.05){const T=.9*slow;list.push({kind:1,pos,vel,t:0,T,R:R*1.05,seed},{kind:2,pos,vel,t:0,T,R:R*1.3,n:n||rndDir(),w:.07,col:[255,214,170],seed});}
  else if(up)list.push({kind:2,pos:tv.add(pos,up,L*.03),vel:[0,0,0],t:0,T:.55*slow+.3,R:R*1.1,n:up,w:.2,col:[214,190,160],soft:.35,seed});
  fxLight(pos,vel,R*1.3,.17*slow);
- const q=trial.booms||(trial.booms=[]);if(pts)for(const p of pts)q.push({t:tv.len(tv.sub(p,pos))/(L/(1.1*slow))+rnd(.05,.35),pos:p,vel,L:L*rnd(.12,.24)});else for(let i=0;i<chain;i++)q.push({t:(.1+.15*i)*rnd(.7,1.3)*Math.min(1.6,slow),pos:tv.add(pos,rndDir(),L*spread*rnd(.4,1.3)),vel,L:R*rnd(.16,.34)});if(q.length>80)q.splice(0,q.length-80);
+ const q=trial.booms||(trial.booms=[]);if(pts?.length)for(const p of pts)q.push({t:tv.len(tv.sub(p,pos))/(L/(1.1*slow))+rnd(.05,.35),pos:p,vel,L:L*rnd(.12,.24)});else for(let i=0;i<chain;i++)q.push({t:(.1+.15*i)*rnd(.7,1.3)*Math.min(1.6,slow),pos:tv.add(pos,rndDir(),L*spread*rnd(.4,1.3)),vel,L:R*rnd(.16,.34)});if(q.length>80)q.splice(0,q.length-80);
 }
 function fxLight(pos,vel,R,T){trial.blasts=[...(trial.blasts||[]).filter(b=>b.t<b.T*3),{pos,vel,t:0,T,R}].slice(-6);}
 function fxGreatStep(dt){
