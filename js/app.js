@@ -11532,7 +11532,7 @@ function spaceRotU(E,u){
 const fireAnchorCache=new Map();
 function fireAnchors(key,p){
  const hit=fireAnchorCache.get(key);if(hit)return hit;
- const asset=key===trial.asset?.key?trial.asset:fleet.assets.get(key),g=asset?.geometry,a=view?.fleetCache?.get(key);if(!g?.meshes||!a?.bounds)return null;
+ const asset=flightAsset(key),g=asset?.geometry,a=view?.fleetCache?.get(key);if(!g?.meshes||!a?.bounds)return null;
  const b=a.bounds,c=a.center,L=Math.max(1,b[3]-b[0]),off=Math.min(3,L*.02)/* m off the plating */,cuts=p?.sectionCuts||[.2,.4,.6,.8],N=cuts.length+1,out=Array.from({length:N},()=>[]);
  for(const name of ['hull','refHull','struct','plate','refStruct']){const geo=g.meshes[name]?.geo;if(!geo?.pos||!geo.nor)continue;const n=geo.pos.length/3,step=Math.max(1,Math.floor(n/500));
   for(let i=0;i<n;i+=step){const ny=geo.nor[i*3+1]/127;if(ny<-.35)continue;const x=geo.pos[i*3],y=geo.pos[i*3+1],z=geo.pos[i*3+2],nx=geo.nor[i*3]/127,nz=geo.nor[i*3+2]/127,at=(x-b[0])/L;let si=0;while(si<cuts.length&&at>=cuts[si])si++;
@@ -11565,7 +11565,7 @@ function fireReentry(out,key,p,pos,R,depth,L,now){
 // to flare and be gone). Wrecks are only seen: the battle model is done with them.
 const WRECK={life:95,chunkLife:40,seamT:24,most:130/* pieces at once; fewer when frames take longer */};/* 2026-12-25 the pieces fall under the planet's own gravity (trialWrecksStep), no longer by two figures of their own */
 // The points of a model's skin (Gfx.skinPoints) as its links stand now; only: of these links (-1: its body).
-function skinPosed(q){const g=(q.key===trial.asset?.key?trial.asset:fleet.assets.get(q.key))?.geometry;return g?.meshes?Gfx.skinPoints(g).filter(s=>!q.only||q.only.includes(s.i)).map(s=>s.i>=0&&q.links?.[s.i]?C.Motion.at(q.links[s.i],s.p):s.p):[];}
+function skinPosed(q){const g=flightAsset(q.key)?.geometry;return g?.meshes?Gfx.skinPoints(g).filter(s=>!q.only||q.only.includes(s.i)).map(s=>s.i>=0&&q.links?.[s.i]?C.Motion.at(q.links[s.i],s.p):s.p):[];}
 // A piece of a wreck: the part of the model inside lo…hi (or the links only of it), about its middle c with the half sizes e. lift: the share its repulsorlift had lost when it broke; it goes on fading (GRAVITY.liftFade). null: it has none.
 function wreckPiece(o,list){
  const q={t:0,wv:[0,0,0],secs:[],fire:1,char:.55,seam:[-1e9,1e9,4,0],seamT:WRECK.seamT,life:WRECK.life,lift:null,smokeT:0,...o},A=q.secs.length?fireAnchors(q.key,q.p):null,a=view.fleetCache?.get(q.key);q.fl=[];
@@ -11584,7 +11584,9 @@ function wreckPlan(g,wait=true,ms=3){
  const t=performance.now();let q;try{do q=g._breaking.next();while(!q.done&&(wait||performance.now()-t<ms));}catch(e){console.error(e);g._breaking=null;g.wreck={count:0};return null;}/* no memory for its lists, say: the picture goes on, and the hull stays whole */
  if(q.done){g._break=q.value;g._breaking=null;}return g._break||null;
 }
-const wreckGeometry=key=>(key===trial.asset?.key?trial.asset:fleet.assets.get(key))?.geometry||null;
+// The asset of a unit of the flight: the flown one, a hull left for another one (its copies are still about as targets), else the battle's.
+function flightAsset(key){if(key===trial.asset?.key)return trial.asset;for(const a of trial.fly?.assets?.values()||[])if(a.trial?.key===key)return a.trial;return fleet.assets.get(key);}
+const wreckGeometry=key=>flightAsset(key)?.geometry||null;
 function wreckReady(){
  if(!view)return;
  // First what is waiting to come apart, when it is near enough to be seen (after the battle too).
@@ -11843,7 +11845,7 @@ function deathPoint(s,secs){const b=s.a.bounds,cuts=s.p?.sectionCuts||[.2,.4,.6,
 // The scene of a unit that has just died: null when it has none (its charges were set off, or too many die at once or too far away).
 function deathBegin(u){
  const B=trial.battle,list=trial.dying||(trial.dying=[]);if(!B||!view||u.fate==='scuttle'||u.fate==='fall'||list.length>=DEATH.most)return null;
- const own=!!u.manual,key=own?trial.asset?.key:u.key,a=view.fleetCache?.get(key),g=(key===trial.asset?.key?trial.asset:fleet.assets.get(key))?.geometry;if(!a?.bounds||!g)return null;
+ const own=!!u.manual,key=own?trial.asset?.key:u.key,a=view.fleetCache?.get(key),g=flightAsset(key)?.geometry;if(!a?.bounds||!g)return null;
  const pos=own?[...trial.P]:spaceWorld(u),L=u.p.len;if(tv.len(tv.sub(pos,trial.P))>Math.max(6e4,L*60))return null;
  const M=C.Motion,R=own?[...trial.R]:spaceRotU(B.E,u),vel=own?[...trial.V]:trialApply(B.E,spaceAtt.get(u)?.v||u.velocity||[0,0,0]),lost=[...(u.secLost||[])],boom=['reactor','fuel','magazine'].includes(u.fate),low=!trialSys().noBody&&trial.ground&&tv.len(pos)-trialSys().planet.radius<L*1.2,
   s={u,own,key,p:u.p,g,a,L,pos,vel,R,lost,boom,t:0,T:0,char:0,next:0,seed:Math.random()*1e3,turrets:own?trial.turrets.flatMap(trialTurretDrawParts):spaceSurfaceTurrets(u,null)||[],foils:own?trialFoilDeployments():unitFoilDeployments(u)};
@@ -11859,7 +11861,7 @@ function deathBegin(u){
 // Where a unit was struck of late, on the model as built: p, the link it is on (i, -1: the body), its size e (TT) and way d. Taken from the hits the battle is about to count (B.extra), which are not changed.
 const hitMarks=new WeakMap();
 function spaceMarks(){
- const B=trial.battle;if(!B?.extra?.size)return;for(const [id,x]of B.extra){if(!x.hits?.length)continue;const u=B.b.units.find(q=>q.id===id),g=u&&!u.dead&&(u.key===trial.asset?.key||u.manual?trial.asset:fleet.assets.get(u.key))?.geometry;if(!g?.links?.length||!g.center)continue;
+ const B=trial.battle;if(!B?.extra?.size)return;for(const [id,x]of B.extra){if(!x.hits?.length)continue;const u=B.b.units.find(q=>q.id===id),g=u&&!u.dead&&(u.manual?trial.asset:flightAsset(u.key))?.geometry;if(!g?.links?.length||!g.center)continue;
   const l=hitMarks.get(u)||[],T=(u.manual?trial.rig:typeof spaceMountPose==='function'?spaceMountPose(u):null)?.T,own=Gfx.bodyBox(g),off=(p,b)=>b?Math.hypot(...[0,1,2].map(j=>Math.max(b[j]-p[j],0,p[j]-b[j+3]))):Infinity;
   for(const h of x.hits){const e=(h.direct||0)+(u.shield>0?0:h.energy||0);if(!(e>0)||!h.point?.every?.(Number.isFinite))continue;const p=tv.add(h.point,g.center);let i=-1,least=off(p,own);g.links.forEach((q,k)=>{const t=T?.[k],d=off(t?C.Motion.back(t.R,tv.sub(p,t.t)):p,q.box);if(d<least){least=d;i=k;}});l.push({p,i,e,d:h.dir||null,t:B.b.time||0});}
   if(l.length>40)l.splice(0,l.length-40);hitMarks.set(u,l);}
@@ -11893,13 +11895,18 @@ function deathCrack(s){
   const j=tv.add(s.pos,trialApply(s.R,tv.sub(w.joint[e.i]?.p||B.pieces[e.i].mid,s.g.center))),l=C.clamp(B.pieces[e.i].len*.6,s.L*.06,s.L*.26),list=[];fxBlast(j,s.vel,l,{});trial.fx.push({pos:j,vel:s.vel,life:.25,max:.25,size:l*1.7,col:[255,240,210]});sndAt(s.L>300?'explosion_large':'explosion_small',j,{gain:.7,near:Math.max(300,s.L*1.5),far:Math.max(9e3,s.L*30)});deathLight(s,j,l);
   for(const i of all){s.gone.add(i);wreckOff(s,B,i,{from:tv.add(s.pos,tv.sub(j,s.pos),.6),speed:C.clamp(s.L*.05,3,90),spin:.14,life:WRECK.life*.8,lift:1-(s.u.lift??1),seamT:WRECK.seamT,char:.5},list);}wreckKeep(list);}
 }
+// The guns on what a joint moves go with it as it falls: where they stood at first (s.guns), carried by the way their link has gone since.
+function deathTurrets(s,links){
+ const at=s.guns||(s.guns=s.turrets.map(t=>{const i=turretLink(s.g,t);return {t,i,X:i!=null?Gfx.linkTransform(s.links[i]):null};}));s.links=links;if(!at.some(q=>q.X))return;
+ s.turrets=at.map(({t,i,X})=>{if(!X)return t;const Y=Gfx.linkTransform(links[i]),o=X.point([0,0,0]),go=v=>Y.direction(trialApplyT(X.rot,v));return {...t,pivot:Y.point(trialApplyT(X.rot,tv.sub(t.pivot,o))),rot:[0,1,2].flatMap(c=>go(trialCol(t.rot,c)))};});
+}
 function deathStep(dt){
  const list=trial.dying;if(!list?.length||!(dt>0))return;
  for(const s of list){
   s.t+=dt;const M=C.Motion,flown=s.own&&trial.battle?.me===s.u;/* the scene goes with the flown unit while it is flown: a lost craft's pilot is back in the ship before it ends */let done=s.t>=s.T;
   if(s.kind==='walker'){
    // Gravity, its joints and the ground (Motion.sink) say how it falls.
-   const f=M.sink(s.fall,dt);s.links=f.links;s.R=m3Mul(s.F,f.body.R);s.pos=tv.add(s.G,trialApply(s.F,tv.sub(M.at(f.body,s.g.center),s.w.c)));const up=tv.norm(s.pos);
+   const f=M.sink(s.fall,dt);deathTurrets(s,f.links);s.R=m3Mul(s.F,f.body.R);s.pos=tv.add(s.G,trialApply(s.F,tv.sub(M.at(f.body,s.g.center),s.w.c)));const up=tv.norm(s.pos);
    if(f.slam>0||f.down!==null&&f.hit&&f.t-f.down<.55*f.k){const at=tv.add(s.G,trialApply(s.F,tv.sub(f.hit,s.w.c))),v=f.sim.v,go=Math.hypot(v[0],v[2]),ahead=trialApply(s.F,go>.5?[v[0]/go,0,v[2]/go]:[1,0,0]);
     if(f.slam>0){fxSlam(at,up,s.L,f.slam);fxPlough(at,up,ahead,s.L,Math.max(6,go*1.6),16);s.next=Math.min(s.next,.1);}else if((s.dust=(s.dust||0)-dt)<=0){s.dust=.04;fxPlough(at,up,ahead,s.L,9*(1-(f.t-f.down)/(.7*f.k)),3);}}
    if(s.fall.rest>DEATH.wait)done=true;
@@ -12324,7 +12331,7 @@ function spaceSurfaceTurretPose(a,target,rest,mount,asset){
 // null: nothing on the model turns.
 const spaceMounts=new WeakMap();
 function spaceMountPose(a){
- const asset=a.key===trial.asset?.key?trial.asset:typeof fleet!=='undefined'?fleet.assets.get(a.key):null,rig=asset?.geometry?.rig;if(!rig?.links?.some(l=>l.kind!=='joint'))return null;
+ const asset=a.key===trial.asset?.key?trial.asset:typeof fleet!=='undefined'?(typeof flightAsset==='function'?flightAsset(a.key):fleet.assets.get(a.key)):null,rig=asset?.geometry?.rig;if(!rig?.links?.some(l=>l.kind!=='joint'))return null;
  let q=spaceMounts.get(a);if(q?.rig!==rig){q={rig,center:asset.geometry.center,state:[],T:[],at:null,t:0,shots:new Map(),volleys:0};C.Motion.place(rig,q.T,q.state);spaceMounts.set(a,q);}return q;
 }
 function spaceMountStep(a,dt){
@@ -12339,14 +12346,14 @@ function spaceGunLink(a,id){const q=spaceMountPose(a),i=q?q.rig.links.findIndex(
 const spaceMountIndex=new WeakMap();
 function spaceMountById(mounts,id){let x=spaceMountIndex.get(mounts);if(!x||x.length!==mounts.length){const at=new Map();for(const m of mounts)if(!at.has(m.id))at.set(m.id,m);x={length:mounts.length,at};spaceMountIndex.set(mounts,x);}return x.at.get(id);}
 function spaceSurfaceTurrets(a,target){
- if(!a.p?.surface)return undefined;const asset=a.key===trial.asset?.key?trial.asset:fleet.assets.get(a.key);if(!asset?.geometry?.turrets)return undefined;
+ if(!a.p?.surface)return undefined;const asset=a.key===trial.asset?.key?trial.asset:(typeof flightAsset==='function'?flightAsset(a.key):fleet.assets.get(a.key));if(!asset?.geometry?.turrets)return undefined;
  return asset.geometry.turrets.filter(t=>t.mesh).flatMap(rest=>{const mount=spaceMountById(a.p.surface.mounts,rest.id),p=mount?spaceSurfaceTurretPose(a,target,rest,mount,asset):rest.authored?{mesh:rest.mesh,pivot:rest.pivot,restPivot:rest.authored.elevationPivot,rot:[1,0,0,0,1,0,0,0,1],bodyMesh:rest.bodyMesh,bodyPivot:rest.bodyPivot,bodyRestPivot:rest.authored.yawPivot,bodyRot:[1,0,0,0,1,0,0,0,1],...(rest.baseMesh?{baseMesh:rest.baseMesh,basePivot:rest.basePivot,baseRot:[1,0,0,0,1,0,0,0,1]}:{})}:{mesh:rest.mesh,pivot:rest.pivot,rot:[1,0,0,0,1,0,0,0,1]};return p.authored||p.bodyMesh||p.baseMesh||rest.authored?[...(p.baseMesh?[{mesh:p.baseMesh,pivot:p.basePivot,restPivot:p.bodyRestPivot,rot:p.baseRot}]:[]),...(p.bodyMesh?[{mesh:p.bodyMesh,pivot:p.bodyPivot,restPivot:p.bodyRestPivot,rot:p.bodyRot}]:[]),{mesh:p.mesh,pivot:p.pivot,restPivot:p.restPivot,rot:p.rot}]:[p];});
 }
 function spaceShotEmitter(a,t,index,ion=false,sourceFit,sourceMuzzle){
  if(!a.p?.surface)return {pos:spaceHullPoint(a,.4),fixed:false};
  const cells=(a.surfaceLastFire?.cells||[]).filter(c=>c.energy>0&&(ion?c.ion>0:c.gun>0));if(!cells.length)return null;
  const turned=spaceMountPose(a);if(turned&&!index)turned.volleys++;/* 2026-12-24 its guns are seen firing in turn: a small vehicle's volley is one bolt, always the first gun's before */const cell=sourceFit==null?cells[(index+(turned?.volleys||0))%cells.length]:cells.find(c=>c.fit===sourceFit);if(!cell)return null;const mount=a.p.surface.mounts.find(m=>m.id===cell.fit);if(!mount)return null;
- const asset=a.key===trial.asset?.key?trial.asset:typeof fleet!=='undefined'?fleet.assets.get(a.key):null,g=asset?.geometry,turret=g?.turrets?.find(q=>q.id===mount.id),foil=turret?.foilId!=null?g.foils?.find(f=>f.id===turret.foilId):null,offset=a.p.surface.offset||g?.center||[0,0,0];
+ const asset=a.key===trial.asset?.key?trial.asset:typeof fleet!=='undefined'?(typeof flightAsset==='function'?flightAsset(a.key):fleet.assets.get(a.key)):null,g=asset?.geometry,turret=g?.turrets?.find(q=>q.id===mount.id),foil=turret?.foilId!=null?g.foils?.find(f=>f.id===turret.foilId):null,offset=a.p.surface.offset||g?.center||[0,0,0];
  if(!mount.broadsideBattery&&!turret?.broadsideBattery&&!mount.fixed&&turret?.mesh&&(!mount.authored||turret.authored)){const pose=spaceSurfaceTurretPose(a,t,turret,mount,asset),R=spaceRotU(trial.battle.E,a),relative=tv.add(tv.sub(turret.origin,turret.pivot),turret.fw,mount.barrelLength||0),muzzle=pose.muzzles?.[index%pose.muzzles.length]||tv.add(pose.pivot,trialApply(pose.rot,relative));return {pos:tv.add(spaceWorld(a),trialApply(R,tv.sub(muzzle,g.center))),dir:tv.norm(trialApply(R,pose.fw||trialApply(pose.rot,turret.fw))),fixed:false,fit:mount.id,cell:mount.cell,unit:a.id};}
  let posePoint=p=>p,poseDirection=v=>v;const X=foil&&typeof Gfx!=='undefined'&&Gfx.foilTransform?Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??1):spaceGunLink(a,mount.id);if(X){posePoint=p=>tv.sub(X.point(tv.add(p,offset)),offset);poseDirection=v=>X.direction(v);}
  const R=spaceRotU(trial.battle.E,a),origin=spaceWorld(a),renderOffset=tv.sub(offset,g?.center||offset),world=p=>tv.add(origin,trialApply(R,tv.add(posePoint(p),renderOffset))),pivot=world(mount.pivot||mount.center),direction=mount.fixed?tv.norm(trialApply(R,poseDirection(mount.dir||[1,0,0]))):tv.norm(tv.sub(spaceWorld(t),pivot)),pos=mount.fixed?world(mount.muzzle||mount.center):tv.add(pivot,direction,mount.barrelLength||0);
