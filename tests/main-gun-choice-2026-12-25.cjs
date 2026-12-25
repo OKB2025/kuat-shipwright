@@ -19,8 +19,8 @@ async function flown(){
 function foe(id,at,more={}){const P=[...flight.trial.P];x.f={id,name:id,ship:true,alive:true,ally:false,pos:P.map((v,i)=>v+at[i]),vel:[0,0,0],rot:[1,0,0,0,1,0,0,0,1],radius:150,semi:[150,40,60],...more};run('trial.targets.push(f)');return x.f;}
 const at=id=>flight.trial.turrets.find(q=>q.id===id),ids=l=>[...l].sort((a,b)=>a-b);
 // Some seconds of the guns' step; hidden(gun, direction): whether the ship's own hull stands in that line. The ids of the guns that fired (a gun held by a friend on its line does not).
-function fight(seconds,{fire=false,fire2=false,hidden=()=>false,look=[1,.375,0]/* towards the enemy, so that no gun has far to turn */,each}={}){x.look=look;x.hidden=hidden;const shots=new Set();run(`trial.fire=${fire};trial.fire2=${fire2}`);
- for(let i=0;i<Math.round(seconds/DT);i++){run(`for(const t of trial.turrets){t.clearDir=trialBarrel(t,t.yaw,t.el);t.clear=!hidden(t.id,t.clearDir);t.charge=1;}trial.t=(trial.t||0)+${DT};view.look=look;trialGunnery(${DT})`);for(const t of flight.trial.turrets)if(t.firing&&!t.held)shots.add(t.id);each?.();}
+function fight(seconds,{fire=false,fire2=false,hidden=()=>false,look=[1,.375,0]/* towards the enemy, so that no gun has far to turn */,each,late=false/* the answer about the line of fire is one step old, as it comes from the worker */}={}){x.look=look;x.hidden=hidden;const shots=new Set();run(`trial.fire=${fire};trial.fire2=${fire2}`);
+ for(let i=0;i<Math.round(seconds/DT);i++){run(`for(const t of trial.turrets){const now=trialBarrel(t,t.yaw,t.el);t.clearDir=${late}&&t.wasAt||now;t.wasAt=now;t.clear=!hidden(t.id,t.clearDir);t.charge=1;}trial.t=(trial.t||0)+${DT};view.look=look;trialGunnery(${DT})`);for(const t of flight.trial.turrets)if(t.firing&&!t.held)shots.add(t.id);each?.();}
  run('trial.fire=trial.fire2=false');return ids(shots);}
 const pick=name=>{const i=[...call('trialWeaponChoices')].findIndex(([,n])=>n===name);assert.ok(i>=0,name);call('trialCommand','weapon:'+i);};
 
@@ -49,6 +49,8 @@ test('an automatic gun takes the ship the player has locked, else stays with its
  // An enemy fighter nearer than every ship is left to the point defence (it drew every automatic gun, which cannot follow it); fixed on by the player, it is taken.
  t.targets=[];foe('ship',[4000,1500,0]);const craft=JSON.parse(JSON.stringify(t.p));craft.cls={...craft.cls,craft:true};assert.equal(C.craftUnit({p:craft}),true);foe('fighter',[1500,900,300],{radius:6,semi:[6,2,6],unit:{id:'fighter',p:craft}});
  for(const g of SMALL)at(g).autoFoe=null;assert.deepEqual(fight(5),SMALL);assert.ok(on('ship'));run("trial.gunMode='enemy';trial.gunTarget=trial.targets[1]");fight(1,{look:[1500,900,300]});assert.ok(on('fighter'));
+ // With the guns fixed on an enemy that is gone, the page takes the nearest target itself for the guns on the trigger; a fighter so taken is no order to the automatic guns (review 2026-12-25).
+ run("trial.gunTarget=trial.gunSighted=null");for(const g of SMALL)at(g).autoFoe=null;assert.deepEqual(fight(5,{look:[-1,.2,0]}),SMALL);assert.equal(t.heldLock.id,'fighter');assert.ok(on('ship'));run("trial.gunMode='free';trial.gunTarget=null");
 });
 test('an automatic gun passes over an enemy behind the ship\'s own hull or behind a friend, and does not swing to and fro',async()=>{
  const t=await flown(),gun=at(12),dir=q=>call('tv.norm',q.map((v,i)=>v-t.P[i])),towards=(q,cos=.98)=>(id,d)=>{const u=dir(q.pos);return d[0]*u[0]+d[1]*u[1]+d[2]*u[2]>cos;};
@@ -65,16 +67,27 @@ test('an automatic gun passes over an enemy behind the ship\'s own hull or behin
  // One that crosses the line of the enemy being fired at is given some seconds.
  t.targets=[a,c];gun.autoFoe=null;fight(6);assert.equal(gun.autoFoe.id,'a');t.targets=[a,c,friend];fight(2);assert.equal(gun.autoFoe.id,'a');assert.equal(gun.held,true);fight(3);assert.equal(gun.autoFoe.id,'c');t.battle=null;
 });
+test('an enemy that can be hit is found close beside a hidden one, and is not written off by a late answer about the line of fire',async()=>{
+ const t=await flown(),gun=at(12),dir=q=>call('tv.norm',q.map((v,i)=>v-t.P[i])),towards=(q,deg)=>(id,d)=>{const u=dir(q.pos);return d[0]*u[0]+d[1]*u[1]+d[2]*u[2]>Math.cos(deg*Math.PI/180);},turn=(deg,r)=>[r*Math.cos(deg*Math.PI/180),1300,r*Math.sin(deg*Math.PI/180)];
+ // 8 degrees apart: nearer to the hidden one than the 12 degrees by which a gun at first keeps clear of a line found blocked.
+ const a=foe('a',turn(0,3500)),b=foe('b',turn(8.5,4300));let shots=0;fight(12,{hidden:towards(a,4),each(){if(gun.firing)shots++;}});assert.equal(gun.autoFoe.id,'b');assert.ok(shots>60,'fires at the open one: '+shots);
+ // The hull hides everything from the first enemy to just short of the second; the answers are a step (0.1 s of turning) old.
+ const c=foe('c',turn(24,4300));t.targets=[a,c];gun.autoFoe=gun.autoShut=null;gun.rateRad=.35;shots=0;fight(20,{hidden:towards(a,20),late:true,each(){if(gun.firing)shots++;}});assert.equal(gun.autoFoe.id,'c');assert.ok(shots>100,'fires at the open one: '+shots+' '+JSON.stringify(gun.autoShut));
+});
 test('beyond the ship\'s sight an automatic gun waits for a gun lock of 2 s, and the enemy is warned from its first moment (user 2026-11-25「主砲管制砲撃にはロックが必要」「どこからロックされてるかが敵にバレる」)',async()=>{
  const t=await flown(),eye=call('trialEyeM',t.swSolo);assert.ok(eye>=1000&&eye<=2000);const unit=id=>({id,p:{len:300},shield:0,shieldMax:100});t.battle={b:{time:50,units:[]},me:t.swSolo};
  const far=foe('far',[4000,1500,0],{unit:unit('far')});for(const g of t.turrets){g.yaw=0;g.el=.35;}let first=null,n=0;fight(4,{each(){n++;if(first==null&&SMALL.some(id=>at(id).firing))first=n*DT;}});assert.ok(first>=2-1e-9&&first<2.6,'first shot after '+first);
  assert.deepEqual({...far.unit.gunWarn},{from:'me',at:50});const near=foe('near',[1100,700,0],{unit:unit('near')});t.targets=[near];assert.ok(Math.hypot(1100,700)<eye);first=null;n=0;fight(3,{each(){n++;if(first==null&&SMALL.some(id=>at(id).firing))first=n*DT;}});assert.ok(first<2,'within sight as soon as it is laid: '+first);assert.equal(near.unit.gunWarn,undefined);
  // A lock let go of begins anew; the player's own aimed fire has no wait, as before.
- t.targets=[];fight(3);t.targets=[far];first=null;n=0;fight(4,{each(){n++;if(first==null&&SMALL.some(id=>at(id).firing))first=n*DT;}});assert.ok(first>=2-1e-9,'anew '+first);t.battle=null;
+ t.targets=[];fight(3);t.targets=[far];first=null;n=0;fight(4,{each(){n++;if(first==null&&SMALL.some(id=>at(id).firing))first=n*DT;}});assert.ok(first>=2-1e-9,'anew '+first);
+ // A ship fired at within sight that opens the range stays under fire: the lock is held at any distance, as a computed ship's (Core gunLockStep). It is warned from the moment it is out of sight.
+ t.targets=[near];near.pos=t.P.map((v,i)=>v+[eye*.85,eye*.45,0][i]);fight(4);assert.equal(near.unit.gunWarn,undefined);let gap=0;for(let k=0;k<20;k++){near.pos=near.pos.map((v,i)=>v+[25,12,0][i]);if(!fight(DT).some(id=>SMALL.includes(id)))gap++;}assert.ok(Math.hypot(...near.pos.map((v,i)=>v-t.P[i]))>eye+200);assert.equal(gap,0,'no pause');assert.equal(near.unit.gunWarn?.from,'me');t.battle=null;
 });
 test('a gun put on the second trigger obeys it while it is pulled and fires by itself otherwise',async()=>{
  const t=await flown();for(const id of [12,14])at(id).fire={group:2};t.weaponSets=null;t.weapon=null;call('trialWeaponKeep');assert.deepEqual([...call('trialWeaponSets')].map(s=>[s.name,s.second,s.items.length]),[['175TT 砲',false,2],['175TT イオン砲',false,1],['前の40TT 砲',false,1],['後ろの40TT 砲',true,2]]);
  assert.deepEqual(fight(3,{fire2:true}),[12,14],'no enemy: at the sight');assert.deepEqual(fight(2),[]);foe('a',[4000,1500,0]);assert.deepEqual(fight(5),SMALL);assert.ok(fight(3,{fire2:true}).includes(12));assert.equal(at(12).autoFoe,null);
+ // The row says so: the trigger's while it is held, automatic otherwise.
+ const row=()=>call('trialWeaponNote',[...call('trialWeaponSets')].find(s=>s.second));fight(2);assert.match(row(),/自動/);run('trial.fire2=true');assert.doesNotMatch(row(),/自動/);assert.ok(!call('trialGunAuto',at(12)));run('trial.fire2=false');assert.ok(call('trialGunAuto',at(12)));
 });
 test('the switches, the gun mode and the ship\'s state hold the automatic guns too',async()=>{
  const t=await flown();foe('a',[4000,1500,0]);const order=o=>{t.swSolo.order=o;};
@@ -93,7 +106,7 @@ test('the switches, the gun mode and the ship\'s state hold the automatic guns t
 test('the row of an automatic set says what it is doing; a missile rack chosen leaves every gun automatic; a craft keeps its sets by kind and fires nothing by itself',async()=>{
  const t=await flown(),row=i=>call('trialWeaponNote',[...call('trialWeaponSets')][i]);t.swSolo.order={ion:'off'};assert.equal(row(2),'40TT 3連装ターボレーザー ×2・ISD 40TT 8連装ターボレーザー ×1 · 自動・撃てる敵なし');assert.match(row(1),/スイッチ OFF$/);
  foe('a',[4000,1500,0]);fight(4);assert.match(row(2),/自動射撃中 \d|自動・照準中 \d/);assert.match(call('trialWeaponListHTML'),/ほかの砲は自動射撃/);
- t.launchers=[{id:99,kind:'cmsl',ammo:0,ammo0:0,reload:0,cycle:4,queue:0,next:0,origin:[0,0,0]}];t.weaponSets=null;pick('ミサイル');assert.deepEqual(fight(4),[...TL,...SMALL]);{const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),i=app.indexOf('function trialArcHint(');run(app.slice(i,app.indexOf('\n}\n',i)+3));t.battle={b:{time:0,units:[]},me:t.swSolo};t.aim={...t.aim,lock:{...t.targets[0],ship:true}};assert.equal(call('trialArcHint'),'','no guns of the trigger to bring to bear');t.battle=null;}
+ t.launchers=[{id:99,kind:'cmsl',ammo:0,ammo0:0,reload:0,cycle:4,queue:0,next:0,origin:[0,0,0]}];t.weaponSets=null;pick('ミサイル');assert.deepEqual(fight(4),[...TL,...SMALL]);{const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),i=app.indexOf('function trialArcHint(');run(app.slice(i,app.indexOf('\n}\n',i)+3));t.battle={b:{time:0,units:[]},me:t.swSolo};t.aim={...t.aim,lock:{...t.targets[0],ship:true}};for(const q of t.turrets)q.arc=false;assert.equal(call('trialArcHint'),'','no guns of the trigger to bring to bear');t.battle=null;}
  t.launchers=[];t.weaponSets=null;t.craft=true;t.weapon=null;call('trialWeaponKeep');assert.equal(t.weapon,null);assert.ok(t.turrets.every(q=>!call('trialGunAuto',q)));assert.equal([...call('trialWeaponSets')].filter(s=>s.gun).length,4,'stl, ion, triple40, oct40');flight.stop();
 });
 test('the chosen guns are charged first, up to their rated power, where the plant cannot feed them all (user 2026-11-28「管制してる砲が最優先で配分される」)',()=>{
@@ -101,7 +114,25 @@ test('the chosen guns are charged first, up to their rated power, where the plan
  const zlib=require('node:zlib'),TT=C.TT,after=(key,bolt,choose)=>{const p=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'prepared.json.gz')))).profile,u=C.fleetUnit('me',key,p,0),M=p.surface.mounts,guns=M.filter(m=>m.gun+m.ion>0&&!C.pdMount(u,m)),big=guns.filter(m=>Math.abs(m.boltTT-bolt)<1e-6*bolt&&!(m.ion>0));
   u.manual=true;u.surfaceBanks=Object.fromEntries(M.map(m=>[m.id,guns.includes(m)?0:m.capacity]));u._gunsFirst=choose?new Set(big.map(m=>m.id)):null;const s=C.fleetSystems(u),dt=.05,E=()=>Object.values(u.surfaceBanks).reduce((a,b)=>a+b,0),cap=M.reduce((n,m)=>n+m.capacity,0);let offered=0;
   for(let i=0;i<20;i++){const sol=C.allocateShipPower(u,s,{throttle:0,shields:0,weaponFireW:0,weapons:Math.min(Math.max(p.grid.Dw,p.grid.P)*s.weapon,(cap-E())*TT/dt*C.weaponInputFactor(p))},dt,'balanced');offered+=sol.got.weapons*dt/TT;C.surfaceManualCharge(u,sol.got.weapons,dt);}
-  const sum=l=>l.reduce((n,m)=>n+u.surfaceBanks[m.id],0);return {chosen:sum(big),rest:sum(guns.filter(m=>!big.includes(m))),rated:big.reduce((n,m)=>n+m.power,0)/TT,capacity:big.reduce((n,m)=>n+m.capacity,0),offered,n:big.length};};
+  const sum=l=>l.reduce((n,m)=>n+u.surfaceBanks[m.id],0);return {chosen:sum(big),rest:sum(guns.filter(m=>!big.includes(m))),rated:big.reduce((n,m)=>n+m.power,0)/TT,capacity:big.reduce((n,m)=>n+m.capacity,0),frame:Math.max(1,Math.ceil(dt/big[0].cycle)),offered,n:big.length};};
  const r0=after('recusant',34,false),r1=after('recusant',34,true);assert.equal(r1.n,35);assert.ok(r1.chosen>2*r0.chosen&&r1.chosen>.85*r1.rated&&r1.chosen<=r1.rated,JSON.stringify([r0,r1]));assert.ok(r1.rest>0,'the rest shares what is left');near(r1.offered,r0.offered,.01*r0.offered,'no power is lost');
- const m1=after('munificent',.2,true);near(m1.chosen,m1.capacity,1e-6,'small guns are full at once');assert.ok(m1.rest>0);const i0=after('imperial',40,false),i1=after('imperial',40,true);near(i1.chosen,i0.chosen,1e-6*i0.chosen);near(i1.rest,i0.rest,1e-6*i0.rest,'a plant that feeds every gun: no difference');
+ const m1=after('munificent',.2,true);near(m1.chosen,m1.capacity*m1.frame,1e-6,'small guns are full at once, with the volleys they fire in a step of the flight (surfacePowerStep: a cycle of 24 ms in 50)');assert.equal(m1.frame,3);assert.ok(m1.rest>0);const i0=after('imperial',40,false),i1=after('imperial',40,true);near(i1.chosen,i0.chosen,1e-6*i0.chosen);near(i1.rest,i0.rest,1e-6*i0.rest,'a plant that feeds every gun: no difference');
+});
+test('a chosen gun that is full keeps no power from the others, and while the shield is refilled the guns get what the refill leaves, the chosen ones first (review 2026-12-25)',()=>{
+ const zlib=require('node:zlib'),TT=C.TT,unit=(key,bolt,choose)=>{const p=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'prepared.json.gz')))).profile,u=C.fleetUnit('me',key,p,0),M=p.surface.mounts,big=M.filter(m=>m.gun+m.ion>0&&!C.pdMount(u,m)&&Math.abs(m.boltTT-bolt)<1e-6*bolt&&!(m.ion>0));u.manual=true;u._gunsFirst=choose?new Set(big.map(m=>m.id)):null;return {u,p,M,big};};
+ // The Recusant's 2 PT gun chosen and full, the trigger not pulled, the other guns empty and firing: what the banks take in a second.
+ const taken=choose=>{const {u,p,M,big}=unit('recusant',2000,choose);assert.equal(big.length,1);u.surfaceBanks=Object.fromEntries(M.map(m=>[m.id,big.includes(m)||C.pdMount(u,m)?m.capacity:0]));const s=C.fleetSystems(u),dt=.05,others=M.filter(m=>m.gun+m.ion>0&&!C.pdMount(u,m)&&!big.includes(m)),fire=others.reduce((n,m)=>n+m.volleyTT/m.cycle,0)*TT;let n=0;
+  for(let i=0;i<20;i++){const sol=C.allocateShipPower(u,s,{throttle:0,shields:0,weaponFireW:fire,weapons:Math.max(p.grid.Dw,p.grid.P)*s.weapon},dt,'balanced');C.surfaceManualCharge(u,sol.got.weapons,dt);n+=u.surfaceLastFire.acceptedInputTT;}return n;};
+ const t0=taken(false),t1=taken(true);assert.ok(t0>100&&t1>.97*t0,`the other guns are charged as before: ${t0} ${t1}`);
+ // A refill of the Tector's and the Victory's shield (the plant has more than the generators can draw).
+ for(const [key,bolt] of [['tector',175],['victory',40]]){const run2=choose=>{const {u,p,M,big}=unit(key,bolt,choose);u.surfaceBanks=Object.fromEntries(M.map(m=>[m.id,0]));u.shieldRefill={J:0};const s=C.fleetSystems(u),dt=.1;let n=0,shield=0;
+   for(let i=0;i<20;i++){const sol=C.allocateShipPower(u,s,{throttle:0,shields:0,shieldGovernor:1,weaponFireW:0,weapons:Math.max(p.grid.Dw,p.grid.P)},dt,'balanced');C.surfaceManualCharge(u,sol.got.weapons,dt);n+=u.surfaceLastFire.acceptedInputTT;shield+=sol.got.shields*dt/TT;}
+   return {n,shield,chosen:big.reduce((q,m)=>q+u.surfaceBanks[m.id],0)};},a=run2(false),b=run2(true);
+  assert.ok(a.n>10&&b.n>.99*a.n,key+' the guns: '+JSON.stringify([a,b]));near(b.shield,a.shield,1e-3*a.shield,key+' the shield');assert.ok(b.chosen>.999*a.chosen,key+' the chosen guns '+JSON.stringify([a,b]));}
+});
+test('a restart while one of the ship\'s own craft is flown gives the ship\'s guns their switches back',async()=>{
+ const t=await flown(),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),i=app.indexOf('function trialFlyRestore(');run(app.slice(i,app.indexOf('\n',i)));run('trialModelAsk=async()=>{}');
+ // Flown: a craft, whose unit stands for the player in the battle.
+ const home=t.asset;x.home={...home,p:t.p};run("trial.fly={homeAsset:home};trial.battle={b:{time:0,units:[]},me:{id:'craft',p:{name:'a craft',surface:null,modules:[]},order:{}}};trial.asset={...home,p:trial.battle.me.p}");assert.equal(call('trialFlyRestore'),true);
+ assert.equal(at(ION).ionOnly,true);assert.equal(t.battle,null);assert.ok(call('trialGunAuto',at(ION)));flight.stop();
 });
