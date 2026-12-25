@@ -11606,14 +11606,14 @@ function deathBegin(u){
  list.push(s);return s;
 }
 // What of a walker may touch the ground: the corners of its body, and of the head that hangs on it as it stands now.
-function deathCorners(s){const c=b=>Array.from({length:8},(_,k)=>[b[k&1?3:0],b[k&2?4:1],b[k&4?5:2]]),out=c(s.body);s.rig.links.forEach((l,i)=>{const b=s.g.links?.[i]?.box;if(l.kind==='mount'&&!l.leg&&l.parent<0&&b)out.push(...c(b).map(p=>C.Motion.at(s.links[i],p)));});return out;}
+function deathCorners(s){const c=b=>Array.from({length:8},(_,k)=>[b[k&1?3:0],b[k&2?4:1],b[k&4?5:2]]),out=c(s.body);s.rig.links.forEach((l,i)=>{const b=s.g.links?.[i]?.box;if(l.kind==='mount'&&!l.leg&&b&&(l.parent<0||s.rig.links.some(q=>q.kind==='mount'&&q.parent===i)))out.push(...c(b).map(p=>C.Motion.at(s.links[i],p)));});return out;}
 function deathStep(dt){
  const list=trial.dying;if(!list?.length||!(dt>0))return;
  for(const s of list){
   s.t+=dt;s.flash=Math.max(0,s.flash-dt*3);const M=C.Motion;let done=s.t>=s.T;
   if(s.kind==='walker'){
    // The head hangs down as the body goes, and is pushed up again by the ground it comes down on.
-   s.rig.links.forEach((l,i)=>{if(l.kind!=='mount'||l.parent>=0)return;const q=s.state[i]||(s.state[i]={yaw:0,el:0});q.el+=((s.fall.struck[1]?l.el[1]*.8:l.el[0]*.35)*M.RAD-q.el)*(1-Math.exp(-dt*(s.fall.struck[1]?3:1.4)));});
+   s.rig.links.forEach((l,i)=>{if(l.kind!=='mount'||l.parent>=0&&!s.rig.links.some(q=>q.kind==='mount'&&q.parent===i))return;const q=s.state[i]||(s.state[i]={yaw:0,el:0});q.el+=((s.fall.struck[1]?l.el[1]*.8:l.el[0]*.35)*M.RAD-q.el)*(1-Math.exp(-dt*(s.fall.struck[1]?3:1.4)));});
    s.fall.points=deathCorners(s);M.sink(s.fall,dt);s.links=M.place(s.rig,s.fall.links,s.state);s.R=m3Mul(s.F,s.fall.body.R);s.pos=tv.add(s.G,trialApply(s.F,tv.sub(M.at(s.fall.body,s.g.center),s.w.c)));
    const up=tv.norm(s.pos);if(s.fall.slam>0){const c=s.fall.C;fxSlam(tv.scale(tv.norm(tv.add(s.G,trialApply(s.F,tv.sub(M.at(s.fall.body,[c[0]+s.fall.e[0]*.6,c[1]-s.fall.e[1],c[2]]),s.w.c)))),trialSys().planet.radius),up,s.L,s.fall.slam);s.next=Math.min(s.next,.1);}
    if(s.fall.rest>DEATH.wait)done=true;

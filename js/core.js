@@ -26373,7 +26373,7 @@ const MOTION=Object.freeze({
  kick:Object.freeze({back:.35,time:.43,curve:.7}),
  // ★ A walker shot down (Motion.fall, sink) and the pieces of a wreck (tumble): how stiffly a leg that holds keeps its hip up and the ground its corners (in weights per hip's height), the lean (°) at which the legs
  // that still hold go too, what a leg that gave way still carries of its load at once and how fast it loses the rest (s, for hips 13.6 m up), what its folding takes up; the share of the speed a blow gives back; friction.
- fall:Object.freeze({leg:400,ground:800,tilt:8,keep:.12,fade:.18,drag:.5,bounce:.18,rub:.6}),
+ fall:Object.freeze({leg:400,ground:800,tilt:5,keep:.12,fade:.18,drag:.5,bounce:.18,rub:.6}),
 });
 // The settings a joint or a mount keeps (p.motion): members, what it moves (a list left empty on purpose moves nothing; no list: what Motion.owners works out), and how far it turns (without them:
 // the ranges of MOTION). A joint's lo and hi are degrees about its own axis, structFrame(p).up, so they mean the same however the part is turned; a mirrored twin turns the other way round.
@@ -26608,7 +26608,7 @@ const Motion=(()=>{
   const n=hips.length,x=hips.map(p=>p[0]-C[0]),z=hips.map(p=>p[2]-C[2]),mx=x.reduce((a,b)=>a+b,0)/n,mz=z.reduce((a,b)=>a+b,0)/n,sx=x.reduce((a,b)=>a+(b-mx)**2,0),sz=z.reduce((a,b)=>a+(b-mz)**2,0),load=hips.map((_,i)=>Math.max(.05,1/n-(sx>1e-6?mx*(x[i]-mx)/sx:0)-(sz>1e-6?mz*(z[i]-mz)/sz:0))),sum=load.reduce((a,b)=>a+b,0);
   const ends=new Set(w.home.map(p=>Math.sign(Math.round(p[0]/(.1*w.h)))));
   return {w,C,e,k,points,t:0,speed,vy:0,pitch:w.pitch,roll:w.roll,vp:ends.size>1?0:first*-.2/k,vr:0,d:sub(at(now.body,C),C),feet:w.feet.map(f=>({x:f.x,z:f.z,yaw:f.yaw,up:f.up})),rest:0,slam:0,struck:[false,false],body:now.body,links:now.links,
-   legs:rig.legs.map((l,i)=>({leg:{...l,lim:l.lim.map(()=>[-2.9,2.9])},load:load[i]/sum,y:at(now.body,hips[i])[1],give:ends.size>1&&Math.sign(w.home[i][0])!==first?Infinity:.3*k*chance(seed,i),late:.25*k*chance(seed,i+20)}))};
+   legs:rig.legs.map((l,i)=>({leg:{...l,lim:l.lim.map(()=>[-2.9,2.9])},load:load[i]/sum,y:at(now.body,hips[i])[1],give:ends.size>1&&Math.sign(w.home[i][0])!==first?Infinity:.3*k*chance(seed,i),late:.12*k*chance(seed,i+20)}))};
  }
  // One step of it. slam: the speed (m/s) at which an end of the body struck the ground for the first time in this step (0: none did); rest: how long it has lain still (s).
  function sink(s,dt){
@@ -26621,7 +26621,7 @@ const Motion=(()=>{
     f=clamp(f,0,l.load*g*4);fy+=f;mp+=r[0]*f;mr-=r[2]*f;}
    for(const p of s.points){const r=ap(R,sub(p,C)),y=C[1]+s.d[1]+r[1]-ground;if(y>=0)continue;held=true;const v=s.vy+s.vp*r[0]-s.vr*r[2],f=Math.max(0,-hard/4*y-.45*Math.sqrt(hard)*v);const end=r[0]>0?1:0;if(!s.struck[end]){s.struck[end]=true;if(v<-.5)s.slam=Math.max(s.slam,-v);}fy+=f;mp+=r[0]*f;mr-=r[2]*f;}
    s.vy+=fy*h;s.vp+=mp/jp*h;s.vr+=mr/jr*h;const slow=held?Math.exp(-h/s.k):1;s.vp*=slow;s.vr*=slow;s.speed*=Math.exp(-(held?6:1.2)*h/s.k);s.d[0]+=s.speed*h;s.d[1]+=s.vy*h;s.pitch=clamp(s.pitch+s.vp*h,-1.2,1.2);s.roll=clamp(s.roll+s.vr*h,-1.2,1.2);
-   s.rest=held&&Math.abs(s.vy)+Math.abs(s.vp)*s.e[0]<(s.struck[0]&&s.struck[1]?.05:.004)*Math.sqrt(g*w.h)?s.rest+h:0;}
+   s.rest=held&&Math.abs(s.vy)+Math.abs(s.vp)*s.e[0]<.05*Math.sqrt(g*w.h)&&s.struck[0]&&s.struck[1]?s.rest+h:0;}
   R=mat(turn([0,0,1],s.pitch),turn([1,0,0],s.roll));const Ri=inv(R),T=new Array(rig.links.length).fill(null),ang=[];s.body={R,t:sub(add(C,s.d),ap(R,C))};
   s.legs.forEach((l,i)=>{const f=s.feet[i];f.up=Math.max(0,f.up-dt*2/s.k);const p=[w.c[0]+f.x,ground+f.up*W.lift*w.h,w.c[2]+f.z],o={R:mat(Ri,turn([0,1,0],f.yaw)),s:ap(Ri,sub(p,s.body.t))},r=legSolve(rig,l.leg,o,T,ang);
    if(r.err>.01*w.h){const id=l.leg.ankle>=0?l.leg.ankle:l.leg.hinges[l.leg.hinges.length-1],q=at(s.body,at(T[id],l.leg.foot.c));f.x+=q[0]-p[0];f.z+=q[2]-p[2];}/* a foot its leg no longer reaches is dragged along */});
