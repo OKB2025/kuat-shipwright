@@ -14839,7 +14839,8 @@ function voyOrbatJSON(data){
  const designs={},factions={};
  const squad=q=>{
   const design=q.design||R.CRAFT[q.craft]?.snapshot,key=design&&R.registerDesignCraft(design);if(!key)return q;
-  designs[key]=R.CRAFT[key].snapshot;const row={...q,craft:key,designRef:key};delete row.design;return row;
+  const own=!R.CRAFT[key].example/* 2026-12-25 #225 a craft bundled with the game is kept by its key and name (Rts.storedDesignsOut) */;if(own)designs[key]=R.CRAFT[key].snapshot;
+  const row={...q,craft:key,...(own?{designRef:key}:{craftRef:R.CRAFT[key].example})};delete row.design;return row;
  };
  for(const [f,ob] of Object.entries(data.factions||{})){
   const ctgs=(ob.ctgs||[]).map(c=>{
@@ -14851,6 +14852,7 @@ function voyOrbatJSON(data){
  return JSON.stringify({...data,factions,embarkedDesigns:designs});
 }
 function voyRestoreEmbarked(data){
+ R.storedDesignsIn(data);
  for(const ob of Object.values(data.factions||{}))for(const c of ob.ctgs||[])for(const t of c.tgs||[])for(const sh of t.ships||[]){
   sh.ground=R.fleetGroundRows(sh);delete sh.troops;
   for(const q of sh.air||[]){
@@ -14959,6 +14961,7 @@ function voyPlannedLoad(d, faction) {
 }
 function voyDefaultCarried(d) { const out = []; for (const r of d.loadPreset?.air || []) { if (r.kind !== 'ship') continue; const d2 = voyDesign(r.ref); if (!d2 || !voyCarryFit(d, d2).ok) continue; for (let i = 0; i < Math.min(12, r.count || 0); i++) out.push({src: d2.key, key: d2.key, name: `${voyShort(d2.name)} ${out.length + 1}`}); } return out; }
 async function voyEnsureDesigns(ob) {
+ if (!ob) return;/* 2026-12-25 #225 a side left to お任せ has no order of battle yet (a draft read at the start) */
  voyRefreshFleetPrices(ob);
  const miss = voyObShips(ob).flatMap(sh=>[sh,...(sh.carried||[])]).filter(sh => !voyShipDesign(sh)||voyProfileStale(voyShipDesign(sh)));if (!miss.length) return;
  const source=sh=>voyShipDesign(sh)?.key||sh.src||sh.key;
@@ -15165,10 +15168,10 @@ function voyApplyScenario(sc, s = voy.setup, keep = true) {
 // Local saves (draft, scenario and fleet libraries) are kept deflated (pack → 'z1:'): a Separatist ship's embarked
 // droid armies alone run to tens of kB of JSON, a matched Separatist navy to megabytes. Read once into voy.store.
 voy.store = {};const voyStoreN = {};
-async function voyStoreLoad(key) { const raw = LS.get(key);if (raw == null) return null;try { return /^(z1|j1):/.test(raw) ? await unpack(raw) : JSON.parse(raw); } catch (e) { return null; } }
+async function voyStoreLoad(key) { const raw = LS.get(key);if (raw == null) return null;try { return R.storedDesignsIn(/^(z1|j1):/.test(raw) ? await unpack(raw) : JSON.parse(raw)); } catch (e) { return null; } }
 function voyStoreSave(key, obj, warn) {
  voy.store[key] = obj;const n = voyStoreN[key] = (voyStoreN[key] || 0) + 1;
- return pack(obj).then(z => { if (voyStoreN[key] !== n) return true; const ok = LS.set(key, z); if (!ok && warn) toast('このブラウザでは保存できません。JSON の書き出しを使ってください'); return ok; });
+ return pack(R.storedDesignsOut(obj)).then(z => { if (voyStoreN[key] !== n) return true; const ok = LS.set(key, z); if (!ok && warn) toast('このブラウザでは保存できません。JSON の書き出しを使ってください'); return ok; });
 }
 async function voyStorePrime() { for (const k of [SCN_KEY, FLEETLIB_KEY]) if (!(k in voy.store)) { const v = await voyStoreLoad(k); if (!(k in voy.store)) voy.store[k] = v || {version: 1, list: []}; } }
 // The draft: the setup as it stands, kept on every change (the player's own fleet stays in its faction's order of battle unless a scenario brought one).
@@ -15343,10 +15346,10 @@ function voyScenarioHTML(s) {
 // JSON out: the scenario, with the player's saved designs it uses (so that it opens on another device).
 function voyScenarioExport(s) {
  const sc = voyScenarioOf(s), ids = new Set(sc.sides.flatMap(sd => sd.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.flatMap(sh => [sh, ...(sh.carried || [])])))).map(x => x.src).filter(x => /^save:/.test(x)).map(x => x.slice(5)));
- const designs = (voy.saves || []).filter(r => ids.has(r.id));return JSON.stringify({...sc, designs}, null, 1);
+ const designs = (voy.saves || []).filter(r => ids.has(r.id));return JSON.stringify(R.storedDesignsOut({...sc, designs}), null, 1);
 }
 async function voyScenarioImport(text) {
- let raw;try { raw = JSON.parse(String(text)); } catch (e) { toast('JSON を読めません'); return false; }
+ let raw;try { raw = R.storedDesignsIn(JSON.parse(String(text))); } catch (e) { toast('JSON を読めません'); return false; }
  let sc;try { sc = R.normalizeScenario(raw); } catch (e) { toast(esc(e.message)); return false; }
  // Saved designs carried in the file are added to the designs on this device when missing.
  const recs = Array.isArray(raw.designs) ? raw.designs.filter(r => r && typeof r.id === 'string' && r.kind === 'ship' && typeof r.data === 'string') : [];
@@ -18796,7 +18799,7 @@ let msLoading = null;
 function msLoad() { if (msLoaded) return MS; if (!msLoading) msLoading = msLoadAsync(); return null; }
 async function msLoadAsync() {
  let st = null;
- try { const raw = LS.get(MS_KEY); if (raw) st = /^[zj]1:/.test(raw) ? await unpack(raw) : JSON.parse(raw); } catch (e) { console.warn('mission: cannot read the saved mission', e); st = null; }
+ try { const raw = LS.get(MS_KEY); if (raw) st = R.storedDesignsIn(/^[zj]1:/.test(raw) ? await unpack(raw) : JSON.parse(raw)); } catch (e) { console.warn('mission: cannot read the saved mission', e); st = null; }
  let gone = 0;
  if (!msLoaded) { if (msValid(st)){MS = st;voyCraftNow(MS.ob);msNavigationNormalize(MS);gone=voyDropRetiredAir(MS.ob);voyRetiredAirNotice(gone);}/* 2026-12-20 #163 C */
   if (MS?.active) { msLog(MS, MS.active.kind === 'battle' ? '前回の艦隊戦は中断されました（出撃した艦は損傷なしで戦域に残っています）' : '前回のパトロールは中断されました（任務群は出発した星系にいます）'); MS.active = null; }
@@ -18833,15 +18836,15 @@ function msSave() {
 }
 async function msWrite() {
  msSaveT = 0;const st = MS;if (!st) return;let ok = false;const gen = ++msWriteGen;msWriting++;
- try { const data = await pack(st); ok = gen === msWriteGen && gen > msFlushedGen ? LS.set(MS_KEY, data) : true; } catch (e) { ok = false; } finally { msWriting = Math.max(0, msWriting - 1); }
+ try { const data = await pack(R.storedDesignsOut(st)); ok = gen === msWriteGen && gen > msFlushedGen ? LS.set(MS_KEY, data) : true; } catch (e) { ok = false; } finally { msWriting = Math.max(0, msWriting - 1); }
  if (!ok && !msUI.warned) { msUI.warned = true; toast('この端末では任務を保存できません（このページを開いているあいだは続けられます）'); }
 }
 // Leaving the page with a write still to come: written at once, uncompressed.
-function msFlush() { if (!MS || !msSaveT && !msWriting) return; clearTimeout(msSaveT); msSaveT = 0; msFlushedGen = msWriteGen; try { LS.set(MS_KEY, JSON.stringify(MS)); } catch (e) {} }
+function msFlush() { if (!MS || !msSaveT && !msWriting) return; clearTimeout(msSaveT); msSaveT = 0; msFlushedGen = msWriteGen; try { LS.set(MS_KEY, JSON.stringify(R.storedDesignsOut(MS))); } catch (e) {} }
 // The artifact's own store (when the viewer gives it one) keeps a copy, so a cleared browser does not lose the mission.
 function msCloudPush() {
  clearTimeout(msUI.cloud.timer);
- msUI.cloud.timer = setTimeout(async () => { try { await Store.init(); if (!Store.db || !MS) return; const data = await pack(MS); if (data.length > 240000) return; await Store.col().doc(MS_CLOUD).set({kind: 'mission', savedAt: MS.savedAt, name: msSummary(MS), data}); } catch (e) { console.warn('mission: cloud save', e); } }, 1500);
+ msUI.cloud.timer = setTimeout(async () => { try { await Store.init(); if (!Store.db || !MS) return; const data = await pack(R.storedDesignsOut(MS)); if (data.length > 240000) return; await Store.col().doc(MS_CLOUD).set({kind: 'mission', savedAt: MS.savedAt, name: msSummary(MS), data}); } catch (e) { console.warn('mission: cloud save', e); } }, 1500);
 }
 function msCloudPull() {
  if (msUI.cloud.pulled) return;msUI.cloud.pulled = true;
@@ -18849,7 +18852,7 @@ function msCloudPull() {
   if (!Store.db) return;
   try { const snap = await Store.col().doc(MS_CLOUD).get(); if (!snap?.exists) return; const d = snap.data();if (!d || d.kind !== 'mission' || typeof d.data !== 'string') return;
    msLoad();const cur = await msLoading || MS;if (cur && (cur.savedAt || 0) >= (d.savedAt || 0) || trial.msnPatrol || msUI.battle || !titleVisible()) return;
-   const st = await unpack(d.data);if (!msValid(st)) return;st.active = null;voyCraftNow(st.ob);msNavigationNormalize(st);MS = st;{const gone=voyDropRetiredAir(st.ob);voyRetiredAirNotice(gone);if(gone){msSave();}else LS.set(MS_KEY, d.data);}/* 2026-12-20 #163 C */if (titleVisible()) renderTitle();
+   const st = R.storedDesignsIn(await unpack(d.data));if (!msValid(st)) return;st.active = null;voyCraftNow(st.ob);msNavigationNormalize(st);MS = st;{const gone=voyDropRetiredAir(st.ob);voyRetiredAirNotice(gone);if(gone){msSave();}else LS.set(MS_KEY, d.data);}/* 2026-12-20 #163 C */if (titleVisible()) renderTitle();
   } catch (e) { console.warn('mission: cloud load', e); }
  });
 }

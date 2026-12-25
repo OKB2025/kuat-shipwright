@@ -23810,6 +23810,33 @@ function normalizeSquadRow(q,defaultCount=0){
  for(const name of ['name','wingName','groupName'])if(row[name]!=null)row[name]=typeof row[name]==='string'?row[name].slice(0,80):'';
  return row;
 }
+// 2026-12-25 #225: every squadron row carries its craft's whole design. Written out as it stood, a new mission came to 40 MB, and no browser could keep it (nor a scenario, a draft or
+// a fleet of that size). For storage a craft bundled with the game goes by its key and its name (craftRef), as today's design of that name is what flies anyway (registerDesignCraft);
+// every other design is written once, in storedDesigns. storedDesignsIn puts both back; data saved before, with the designs in the rows, reads as it did.
+function storedDesignsOut(data){
+ const list=[],byObject=new Map(),byText=new Map();
+ const index=d=>{let i=byObject.get(d);if(i===undefined){const text=JSON.stringify(d);i=byText.get(text);if(i===undefined){i=list.length;list.push(d);byText.set(text,i);}byObject.set(d,i);}return i;};
+ const walk=v=>{
+  if(!v||typeof v!=='object')return v;if(Array.isArray(v))return v.map(walk);
+  const design=typeof v.craft==='string'&&v.design&&typeof v.design==='object'?v.design:null,out={};
+  for(const k of Object.keys(v))if(!(design&&k==='design'))out[k]=walk(v[k]);
+  if(design){const c=Object.hasOwn(CRAFT,v.craft)?CRAFT[v.craft]:null;if(c?.example&&c.snapshot===design)out.craftRef=c.example;else out.storedDesign=index(design);}
+  return out;
+ };
+ const out=walk(data);if(list.length)out.storedDesigns=list;return out;
+}
+function storedDesignsIn(data){
+ if(!data||typeof data!=='object')return data;const list=Array.isArray(data.storedDesigns)?data.storedDesigns:[];delete data.storedDesigns;
+ const walk=v=>{
+  if(!v||typeof v!=='object')return;if(Array.isArray(v)){for(const x of v)walk(x);return;}
+  if(typeof v.craft==='string'){
+   if(typeof v.craftRef==='string'){const k=craftKeyNow(v.craft,v.craftRef),c=Object.hasOwn(CRAFT,k)?CRAFT[k]:null;if(c?.snapshot){v.craft=k;v.design=c.snapshot;}delete v.craftRef;}
+   if(v.storedDesign!==undefined){const d=Number.isInteger(v.storedDesign)?list[v.storedDesign]:null;if(d&&typeof d==='object')v.design=d;delete v.storedDesign;}
+  }
+  for(const k of Object.keys(v))if(k!=='design')walk(v[k]);
+ };
+ walk(data);return data;
+}
 // 2026-12-20 #163 (user「航空機の役割から各陣営の機体をコストや使用リソースを見て自動で割り振る」): the craft designs bundled with the
 // game (data/fleet.js blueprints with a craft figures file, written by scripts/refresh-examples.cjs) fly under their own design keys,
 // and a built-in faction's standard air wing is drawn from its bundled craft by role, price and hangar room (factionCraftMix).
@@ -28273,8 +28300,8 @@ function normalizeScenario(raw) {
  if (defs.length) out.factions = defs.map(d => JSON.parse(JSON.stringify(d)));
  return out;
 }
-const scenarioJSON = sc => JSON.stringify(normalizeScenario(sc), null, 1);
-function scenarioFromJSON(text) { let raw; try { raw = JSON.parse(String(text)); } catch (e) { throw new Error('JSON を読めません'); } return normalizeScenario(raw); }
+const scenarioJSON = sc => JSON.stringify(storedDesignsOut(normalizeScenario(sc)), null, 1);
+function scenarioFromJSON(text) { let raw; try { raw = JSON.parse(String(text)); } catch (e) { throw new Error('JSON を読めません'); } return normalizeScenario(storedDesignsIn(raw)); }
 // The order of battle the battle model takes from an editor's: the chosen task groups (pick: ids, or all), the ships
 // whose design is ready, each wing cut to what its hangars can launch (shipStow), the first ship of each task group its
 // flagship, and the task group's deployment.
@@ -28328,7 +28355,7 @@ function normalizeCampaign(raw) {
 // The one transition so far: a stage finished moves the campaign to the next (the events that finish them come with PLAN-019..025).
 function campaignAdvance(st) { const i = CAMPAIGN_STAGES.indexOf(st.stage);if (i < 0 || i >= CAMPAIGN_STAGES.length - 1) return st;if (!st.done.includes(st.stage)) st.done.push(st.stage);st.stage = CAMPAIGN_STAGES[i + 1];st.step = 0;return st; }
 
-return {exampleCraftKeys, craftKeyNow, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {exampleCraftKeys, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
