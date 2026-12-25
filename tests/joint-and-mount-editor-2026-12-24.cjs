@@ -119,6 +119,8 @@ test('a movement tried in the 3D view leaves the design and its figures alone',(
 test('the chip 歩く stands only at a design with joints, and says why there is no walk',()=>{
  const at=page.indexOf('id="chipWalk"');assert.ok(at>page.indexOf('class="hudbar"')&&at<page.indexOf('class="hudbottom"'));assert.match(page.slice(at,at+260),/ hidden>歩く</);
  const s=walker(),{legs}=s._of,chip=()=>{run('motionChip()');return !run("node('#chipWalk').hidden");};assert.equal(chip(),true);for(const l of legs)P(s,l[0]).motion={lo:-1,hi:1},P(s,l[2]).motion={lo:-1,hi:1};run('eng.gen++');run("motionDo('walk')");assert.equal(run('designUI.motion'),null);assert.equal(run('said.at(-1)'),run('esc(C.WALK_WHY.range)'));
+ // Knees set the other way round bend nothing: the chip says it as the inspection does.
+ for(const l of legs){P(s,l[0]).motion={};P(s,l[2]).surfaceNormal=[1,0,0];}run('eng.gen++');run("motionDo('walk')");assert.deepEqual([run('designUI.motion===null'),run('said.at(-1)'),C.walkFigures(s).why],[true,run('esc(C.WALK_WHY.knee)'),'knee']);
  open(Object.assign(C.newShip({...C.HULLS.block,L:8,W:3,H:2},'Box','vehicle')));C.ensurePrimaryHull(run('ship'),{newDesign:true});assert.equal(chip(),false);
 });
 test('copies keep what they move: with their group, without it, and in another design',()=>{

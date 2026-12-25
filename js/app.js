@@ -6157,7 +6157,7 @@ function motionPose(q){
 // kind: 'joint', 'mount' (id) or 'walk'. back: its settings open again when it ends.
 function motionStart(kind,id=null,back=false){
  if(!ship||!view||fleet.mode!=='design'||trial.on||voy.open)return;const rig=motionRig(),walker=r=>{try{return r?C.Motion.walker(r):null;}catch(e){return null;}};
- if(kind==='walk'){if(!walker(rig)){toast(esc(C.WALK_WHY[rig?.why||'range']||''));return;}}else if(!rig?.links.some(l=>l.kind!=='gun'&&l.id===id))return;
+ if(kind==='walk'){if(!walker(rig)){toast(esc(C.WALK_WHY[C.Motion.whyNot(rig)]||''));return;}}else if(!rig?.links.some(l=>l.kind!=='gun'&&l.id===id))return;
  if(st.foilView==='stow'&&typeof foilPreview==='function')foilPreview(false);designUIClose();motionEnd();
  if(!motionReady()){designUI.motionWant={source:ship,kind,id,back};toast('形を計算しています。終わると動きを表示します。');return;}
  const now=motionRig(),i=now?now.links.findIndex(l=>l.kind!=='gun'&&l.id===id):-1,l=now?.links[i],still=typeof matchMedia==='function'&&!!matchMedia('(prefers-reduced-motion:reduce)')?.matches||renderHealth.mode!=='webgl',q={source:ship,kind,id,i,rig:now,back,playing:!still,slow:false,last:0};
