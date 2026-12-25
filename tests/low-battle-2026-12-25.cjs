@@ -68,3 +68,18 @@ test('a ship lost low over the ground burns and parts like any other and does no
  const y=p=>C.len(p.pos)-RADIUS;assert.ok(q.still&&Math.abs(y(q)-block.h-3)<3,`on the roof of ${block.h} m: ${y(q)}`);assert.ok(y(deep)<8,'one that came in through the wall falls to the street: '+y(deep));
  c.block=block;child.run('Gfx.cityFell(trialRuins(true),block,8,[0,0,-1])');for(let i=0;i<60*30;i++)child.run('Gfx.cityFallStep(trialRuins(),1/60);trialWrecksStep(1/60)');assert.ok(y(q)<30,'it went down with the house: '+y(q));
 });
+// 2026-12-25 (docs/kuat-ring-2026-12-25.md; review of the ring): the strategic game puts its planet beside the battle's origin; the ring has to be felt about that planet, where it is drawn.
+test('in the strategic game the ring stops a ship and a missile where it stands about the planet of the system',()=>{
+ const Rr=5.2e6,centre=plain(run(`R.sysPlanet({sector:{systems:{3:{planet:{radius:${Rr}}}}}},3)`)).center,me={id:7,side:0,sys:3,yaw:.7,pos:[0,0,0],velocity:[0,0,0],p:{len:12,height:4,width:10,maxSpeed:1200,modules:[]},order:{},status:'free'};view.yardOn=p=>p.yard>1;
+ x.w={time:0,units:new Map([[7,me]]),battles:new Map(),sector:{systems:{3:{name:'ring',planet:{radius:Rr,kind:1,ring:[1.16,1.25]}}}}};run('SYSTEMS.rts=voySysDesc(w,3)');
+ // The body that is hit is looked for about the planet's centre alone, with nothing of the page's own frame.
+ const s=plain(run('SYSTEMS.rts.planet')),Y=G.yardOf({radius:Rr,axis:s.axis,yard:run('trialYardR(SYSTEMS.rts)')}),i=20,o=G.yardParts(Y,i).filter(o=>o.big&&!o.m&&!o.s).sort((a,b)=>b.h[0]*b.h[2]-a.h[0]*a.h[2])[0],at=y=>C.add(centre,G.yardOut(Y,i,[o.p[0],y,o.p[2]]));
+ me.pos=at(o.p[1]+o.h[1]+3000);Object.assign(trial,{on:true,ground:false,sysKey:'rts',mode:'battle',rts:{w:x.w,sys:3,uid:7,spectate:false},spectate:false,p:me.p,V:[0,0,0],w:[0,0,0],chart:null,planetGone:null,battle:null,jump:null,yardWas:null,turrets:[],fx:[],ruins:null,returnTo:'voyage',asset:{key:'me',geometry:{center:[0,0,0],bounds:[-6,-2,-5,6,2,5]}}});
+ const q=run('trialInitialPose(trialSys())');trial.P=q.P;trial.R=q.R;run('voyPilotInit()');assert.ok(run('!!trialYardOf()'));const down=C.norm(C.sub(at(0),at(1000)));
+ const m={target:'x',n:2,life:5,tt:1e-6,pos:at(o.p[1]-o.h[1]-3000)};x.at=new Map([[m,[...me.pos]]]);run('trialGroundRounds(at)');assert.deepEqual([m.n,m.lost],[0,'spent']);let ends=0,through=0;
+ for(let k=0;k<80;k++){const p0=at(o.p[1]+o.h[1]+3000).map(v=>v+(rng()-.5)*30000),p1=p0.map(v=>v+(rng()-.5)*30000),t=G.yardStruck(Y,C.sub(p0,centre),C.sub(p1,centre),C.len(C.sub(p1,me.pos))<6000/* with the small things on it */),r={target:'x',n:2,life:5,tt:1e-6,pos:[...p1]};x.at=new Map([[r,p0]]);run('trialGroundRounds(at)');assert.equal(r.n,t?0:2,'missile '+k);if(t)ends++;else through++;}
+ assert.ok(ends>5&&through>5,ends+' end there, '+through+' fly on');
+ trial.V=C.mul(down,3000);trial.warn='';x.dt=1/30;let n=0;while(n++<400&&!trial.warn.includes('接触')){trial.warn='';trial.P=C.add(trial.P,C.mul(trial.V,1/30));run('trialYardHold(dt)');}
+ assert.equal(trial.warn,'造船リングに接触');run('spaceSync()');const p=C.sub(me.pos,centre),t=G.yardStruck(Y,p,C.add(p,C.mul(down,100)),true);assert.ok(t&&t.t>0&&t.t<.1,`the strategic side has it over a face, close: ${t&&t.t*100} m`);
+ trial.battle=null;trial.rts=null;
+});
