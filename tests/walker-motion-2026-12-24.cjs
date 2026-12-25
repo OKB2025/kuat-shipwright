@@ -144,9 +144,23 @@ test('legs built another way: hips on a side that slopes, knees that bend forwar
  const slope=(w,deg,joint='hip')=>{for(const l of w.legs){const p=w.part(l[joint]),z=p.surfaceNormal[2];p.surfaceNormal=[0,Math.sin(deg*M.RAD),z*Math.cos(deg*M.RAD)];}return w;};for(const deg of [3,10]){const w=slope(smallWalker(C),deg);walks(w,deg+'°');assert.ok(Math.abs(figures(w).speedMps-usual.speedMps)<.05);}assert.deepEqual(figures(slope(smallWalker(C),14)),{why:'knee'});
  // A knee that lets the shin go forward only bends that way (one that turns both ways bends back, as the recording's).
  const knees=r=>{const w=ranged(smallWalker(C),{...RANGES,knee:r}),k=walks(w,'knee '+r),o=ground(M.walker(k.rig)).go(8),i=k.rig.links.findIndex(l=>l.id===w.legs[0].knee);return o.ang[i];};{const [lo,hi]=knees([0,65]);assert.ok(lo>=-1e-9&&hi>15,`${lo}…${hi}°`);}{const [lo,hi]=knees([-65,65]);assert.ok(lo<-15&&hi<8,`${lo}…${hi}°`);}
+ // So does one that turns further forward than back and less than 45° back: more range that way takes nothing off its stride.
+ const only=figures(ranged(smallWalker(C),{...RANGES,knee:[0,65]}));for(const back of [10,20]){const w=ranged(smallWalker(C),{...RANGES,knee:[-back,65]});walks(w,back+'° back');assert.deepEqual(figures(w),only,back+'° back');}
+ // Where bending back makes the longer stride it bends back.
+ {const w=ranged(smallWalker(C),{...RANGES,knee:[-40,60]}),o=ground(M.walker(M.rig(w.s))).go(8),[lo,hi]=o.ang[M.rig(w.s).links.findIndex(l=>l.id===w.legs[0].knee)];assert.ok(lo<-15&&hi<8,`${lo}…${hi}°`);assert.ok(figures(w).strideM>only.strideM*1.3);}
  // A swivel between the body and each hip cannot bring a foot forward and does not try: it stands as built, and the leg steps as without it.
  const w=smallWalker(C);for(const l of w.legs){const h=w.part(l.hip).c,id=w.s.nextId++;w.s.parts.push({id,k:'actuator',c:[h[0],5.3,h[2]*.8],s:[.8,.8,.2],form:'cylinder',taper:0,exterior:true,surfaceNormal:[0,-1,0],motion:{members:{parts:[l.hip],fits:[]}}});l.swivel=id;}
  const k=walks(w,'with a swivel');assert.ok(k.rig.legs.every(l=>l.ids.length===4&&!l.lead.length));const o=ground(M.walker(k.rig)).go(8,{turn:1});for(const l of w.legs)assert.deepEqual([...o.ang[k.rig.links.findIndex(q=>q.id===l.swivel)]].map(v=>v+0),[0,0]);
+ // Legs of any joints, from the body down: [height, axis (z for the side it stands on), range]; each moves the bar below it and the next one.
+ const Z=z=>[0,0,z],UP=()=>[0,1,0],X=()=>[1,0,0],built=(...js)=>{const s=C.newShip({...C.HULLS.block,L:8,W:3,H:2.4},'Legs','vehicle');s.zoning='parts';s.zoningVersion=1;C.ensurePrimaryHull(s,{newDesign:true}).c=[4,5.2,0];let id=s.nextId;const put=(k,c,size,more)=>{s.parts.push({id:id++,k,c,s:size,taper:0,exterior:true,...more});return id-1;};
+  const legs=[[6.6,1],[6.6,-1],[1.4,1],[1.4,-1]].map(([x,z])=>{const discs=js.map(([y,axis,range=90])=>put('actuator',[x,y,z*1.9],[.5,.5,.2],{form:'cylinder',surfaceNormal:axis(z),motion:{lo:-range,hi:range}}));discs.forEach((q,i)=>{const [y]=js[i],low=js[i+1]?.[0],moved=low==null?[put('struct',[x,.15,z*1.9],[.8,.8,.3],{form:'box'})]:[put('struct',[x,(y+low)/2,z*1.9],[.2,.2,.2],{form:'box'}),discs[i+1]];s.parts.find(p=>p.id===q).motion.members={parts:moved,fits:[]};});return discs;});s.nextId=id;return {s,legs};};
+ // A disc of another axis among the hinges or right above the ankle's stands still, and the leg walks as without it.
+ const plainLegs=figures(built([4.9,Z],[2.9,Z],[.75,Z]));assert.ok(plainLegs.speedMps>1);for(const [name,...js] of [['a swivel under the hip',[4.9,Z],[4.4,UP],[2.9,Z],[.75,Z]],['a disc that looks ahead under the hip',[4.9,Z],[4.4,X],[2.9,Z],[.75,Z]],['a swivel in the shin',[4.9,Z],[2.9,Z],[2.2,UP],[.75,Z]],['a disc that rolls above the ankle\'s',[4.9,Z],[2.9,Z],[1,X],[.75,Z]]]){
+  const w=built(...js),k=walks(w,name),n=js.findIndex(q=>q[1]!==Z),o=ground(M.walker(k.rig)).go(8,{turn:1});assert.deepEqual(figures(w),plainLegs,name);for(const l of w.legs)assert.deepEqual([...o.ang[k.rig.links.findIndex(q=>q.id===l[n])]].map(v=>v+0),[0,0],name);}
+ // Two joints between a hip that comes to its stop and the ankle: they go on bending the way they do and do not snap over (walks: no joint turns by 25° from one picture to the next).
+ for(const hip of [15,20,30])walks(built([4.9,Z,hip],[3.6,Z],[2.1,Z],[.75,Z]),'hip ±'+hip+'°');
+ // A knee straight above the hip: the leg is folded as it is built, and that is a pose it can stand in.
+ {const w=built([2.9,Z],[3.9,Z],[.75,Z]);assert.equal(figures(w).why,undefined);const q=ground(M.walker(M.rig(w.s))).go(6);assert.ok(q.err<.02&&q.slip<.01,JSON.stringify([q.err,q.slip]));}
 });
 
 test('turning, going back, standing and coming to a stand',()=>{

@@ -59,6 +59,8 @@ test('a weapon that is chosen is switched on and off again with the next choice;
  pick(bow);assert.deepEqual(['heavy','ion','laser'].map(on),[true,false,true]);pick(ion);assert.deepEqual(['heavy','ion','laser'].map(on),[false,true,true],'the bow gun is off again');pick('すべて');assert.deepEqual(['heavy','ion','laser'].map(on),[false,false,true]);
  pick(tl);assert.deepEqual(['heavy','ion','laser'].map(on),[false,false,true],'one that is on is not touched');const press=k=>call('trialCommand',k+'-toggle');press('heavy');pick(bow);pick('すべて');assert.equal(on('heavy'),true,'switched on by hand, it stays on');
  press('heavy');pick(bow);press('heavy');press('heavy');pick('すべて');assert.equal(on('heavy'),true,'and so it does when the hand comes after the choice');
+ // Another switch pressed meanwhile is no word about this one: it still goes back.
+ press('heavy');assert.equal(on('heavy'),false);pick(bow);press('ion');press('ion');pick('すべて');assert.deepEqual(['heavy','ion'].map(on),[false,false]);
  pick(ion);press('ion');assert.equal(on('ion'),false);assert.equal(call('trialGunOrdered',t.turrets[1]),false,'switched off by hand it does not fire though it is chosen');
  // What stood there before comes back as it was: a ship without an order for its bow gun (the fleet's own 自動) has none again, after the next choice and at the end of the flight.
  pick('すべて');t.swSolo.order={};pick(bow);assert.equal(order().heavy,'on');pick('すべて');assert.equal('heavy' in order(),false);
@@ -77,6 +79,11 @@ test('an enemy or the targets arriving make a battle round the flown ship, in wh
   if(end==='trial.battle=null')continue;flight.run(end);assert.equal(t.battle,null);assert.deepEqual([own.order.heavy,'heavy' in me.order],['on',false],end);assert.deepEqual(fires(),[3]);pick('すべて');assert.equal('heavy' in own.order,false);
   // Switched off by hand it is not switched on again: the choice is dropped, and the trigger fires what the ship has on.
   pick(bow);call('trialCommand','heavy-toggle');flight.run(begin);assert.equal(t.weapon,null);assert.equal(t.battle.me.order.heavy==='on',false);assert.deepEqual(fires(),[1]);t.battle=null;}
+ // The three switches on the screen, which a patrol's battle does not draw anew, say what the unit flown at the moment has on, with a weapon chosen or none.
+ const buttons=Object.fromEntries(['laser','ion','heavy'].map(k=>[`[data-trial-cmd="${k}-toggle"]`,{textContent:'',setAttribute(n,v){this[n]=v;}}]));flight.run('var switchesOnScreen={};page={find:s=>switchesOnScreen[s]||null};');Object.assign(flight.run('switchesOnScreen'),buttons);t.turrets.push(gun(2,'ion',{ion:true,ionOnly:true}));
+ const said=()=>Object.values(buttons).map(b=>b.textContent.split(' ').at(-1)),real=()=>{const o=call('trialSystemsUnit').order;return [o.laser!=='off',o.ion!=='off',o.heavy==='on'].map(v=>v?'ON':'OFF');};
+ for(const [first,choice] of [[{},'すべて'],[{heavy:'on'},bow],[{ion:'off'},C.FITS.ion.short||C.FITS.ion.name],[{ion:'off',laser:'off'},'すべて'],[{laser:'off'},C.FITS.twin40.short||C.FITS.twin40.name]]){t.battle=null;t.pat={uid:1,civ:[],encK:1};t.weapon=null;t.weaponSwitch=null;own.order={...first};pick(choice);const name=JSON.stringify([first,choice]);
+  flight.run('patrolBattleStart(theFoe())');assert.deepEqual([said(),fires()],[real(),fires()],name+' an enemy');flight.run('patrolBattleClose(trial.battle)');assert.deepEqual(said(),real(),name+' it is over');}
  flight.run('page=null');flight.stop();
 });
 

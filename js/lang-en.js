@@ -12275,7 +12275,7 @@ Object.assign(root.KS_EN.terms,{"充電区画の最大出力": "Charging Zones F
  "地面に届く脚が 1 本だけです。歩くには 2 本以上いります。": "Only one leg reaches the ground. Walking takes two or more.",
  "足を持ち上げられる関節がありません。脚の関節は、軸が左右を向くように付けてください。": "No joint can lift the feet. Set the leg joints with their axes pointing left and right.",
  "脚のほかにも地面に触れている部品があるため、歩けません。": "It cannot walk because parts other than its legs also touch the ground.",
- "関節の可動角が小さく、足を前へ出せません。": "Its joints turn too little to bring the feet forward.",
+ "足を前へ出せません。関節の可動角を広げるか、折りたたんだ脚では、ひざを股の真上や真下から前か後ろへずらしてください。": "It cannot bring its feet forward. Let the joints turn further or, for folded legs, move the knee forward or back from straight above or below the hip.",
  "脚が曲がらないため、歩けません。股とひざに 1 つずつ、軸が同じ向き（ずれは 10° まで）の関節を付けてください。": "It cannot walk because its legs do not bend. Give each leg one joint at the hip and one at the knee whose axes point the same way (up to 10° apart).",
  "{0} 停止したまま試験します": "{0} The vehicle stands still in this trial",
  "車輪での走行はまだ計算しないため、停止したまま試験します": "Driving on wheels is not calculated yet, so the vehicle stands still in this trial",
