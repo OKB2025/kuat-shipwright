@@ -9656,19 +9656,23 @@ function trialStep(dt){
  const blocked=!!(activeUnit?.out||activeUnit?.dead),p=trial.p,a=trialAttitude(),max=trialMaxRates(),stick=trialStickInput(),cr=!!trial.craft;
  if(Math.abs(stick.x)>.05||Math.abs(stick.y)>.05)trial.level=false;
  // A craft's stick is shaped (gentle near the centre) so its fast rates still allow fine aim.
- const sh=v=>cr?v*(.35+.65*v*v):v,lg=cr?3:.9;
+ const sh=v=>cr?v*(.35+.65*v*v):v,tau=trialRateBase(p,cr).tau,lg=Math.min(cr?3:.9,.9/tau);/* 2026-12-26 no quicker than the ship can stop at the level */
  const want=blocked?[0,0,0]:[sh(stick.x)*max[0],trial.rudder/2*max[1],sh(stick.y)*max[2]];
  if(trial.level&&!blocked){want[0]=C.clamp(-a.bank*lg,-max[0],max[0]);want[2]=C.clamp(-a.pitch*lg,-max[2]||-.01,max[2]||.01);if(Math.abs(a.bank)<.003&&Math.abs(a.pitch)<.003&&Math.abs(trial.w[0])<.003&&Math.abs(trial.w[2])<.003){trial.level=false;trial.w[0]=trial.w[2]=0;}}
+ // 2026-12-26 (user「回転したらそのままではなく逆方向の力をかけて慣性でそのまま回らないように(FBY的な)」): the turn is flown by wire. The controls order a rate; the thrusters work with their full force (from rest to the full rate in
+ // tau) until the ship has it, against the turn too as soon as the controls are let go, and ease off only within `near` of the full rate ★. Their force was asked for in the measure of what was still missing, and the rate then closed in
+ // by that share again: without throttle a fighter rolled on for eight seconds.
+ const near=.25;
  // The lever requests engine output, independent of the ship's current speed.
  // RCS can use the same paid propulsion budget without lighting the main drive.
- const planned=trialPropulsionMotion(),command=blocked?0:trialThrottleCommand(),main=Math.abs(command),steering=C.clamp(Math.max(...want.map((v,i)=>Math.abs(v-trial.w[i])/Math.max(.001,max[i]))),0,1),total=Math.max(main,steering);
+ const planned=trialPropulsionMotion(),command=blocked?0:trialThrottleCommand(),main=Math.abs(command),steering=C.clamp(Math.max(...want.map((v,i)=>Math.abs(v-trial.w[i])/Math.max(.001,max[i])))/near,0,1),total=Math.max(main,steering);
  trial.steeringWant=steering;trial.turnUse=blocked?0:C.clamp(Math.max(steering,...trial.w.map((v,i)=>Math.abs(v)/Math.max(.001,max[i]))),0,1);/* 2026-12-05 the manoeuvring thrusters draw while the ship turns or is asked to */trial.mainThrustShare=planned.acc0>0&&total>0?main/total:0;trial.thrustWant=planned.acc0>0?total:0;if(trial.controlBrake&&planned.acc0>0&&!blocked){trial.mainThrustShare=1;trial.thrustWant=1;}/* 2026-12-09 #97 braking to the controlled speed: the engines at their rating, whatever the lever says */
  if(trial.walk)trial.steeringWant=trial.turnUse=trial.mainThrustShare=trial.thrustWant=0;/* 2026-12-24 on foot neither the engines nor the thrusters are asked for anything */
  const unit=trialSystemsUnit();if(unit)unit.mainThrustShare=trial.mainThrustShare;if(typeof trialStowUpdate==='function')trialStowUpdate(unit);/* (as trialSystemsUnit elsewhere: harnesses that run the step alone have no HUD part) */
  trialGunnery(dt);
  const disabled=!!(unit?.out||unit?.dead);if(disabled){trial.w=[0,0,0];trial.turnUse=0;trial.mainThrustShare=0;trial.thrustWant=0;}
  if(trial.walk){trialWalkMove(dt,disabled);return;}
- const motion=trialPropulsionMotion(),control=C.clamp(motion.turn||0,0,1),k=(1-Math.exp(-dt/trialRateBase(p,cr).tau))*control;for(let i=0;i<3;i++)trial.w[i]+=(want[i]-trial.w[i])*k;
+ const motion=trialPropulsionMotion(),control=C.clamp(motion.turn||0,0,1);for(let i=0;i<3;i++){const most=Math.abs(max[i])*dt/tau*control,gap=want[i]-trial.w[i];trial.w[i]=control>0&&Math.abs(gap)<=Math.max(most,Math.abs(max[i])*1e-3)?want[i]:trial.w[i]+Math.sign(gap)*most;}
  // roll about forward, yaw (positive = starboard) about -up, pitch about starboard
  const om=tv.add(tv.add(tv.scale(a.f,trial.w[0]),a.u,-trial.w[1]),a.r,trial.w[2]),mag=tv.len(om);
  if(mag>1e-9){const ax=tv.scale(om,1/mag),ang=mag*dt;trial.R=trialFrame(trialRot(a.f,ax,ang),trialRot(a.u,ax,ang));}
@@ -9676,7 +9680,9 @@ function trialStep(dt){
  const f=trialCol(trial.R,0),lift=unit&&!trialSys().noBody?C.liftStep(unit,dt):1/* 2026-12-02 with no body there is no lift to lose (physics review: the flown ship was shot down after 180 s without power) *//* v30 stepped every step, so it comes back with the power (reviews 2026-11-19) */,acceleration=unit?.out?trialSys().noBody?[0,0,0]:tv.scale(C.planetGravity({center:[0,0,0],radius:trialSys().planet.radius},trial.P),1-lift)/* v30 the planet's gravity, as far as the lift has faded */:trialControlAccel(unit,tv.scale(f,Math.sign(command)*Math.max(0,motion.acc)*trial.mainThrustShare),motion,dt)/* 2026-12-09 #97 the controlled speed, stowed */,falling=!trialSys().noBody&&!!unit?.out&&lift<1&&!!C.liftPowerless?.(unit),vFall=falling?tv.add(trial.V,acceleration,dt):null,next=falling?{velocity:vFall,displacement:tv.scale(vFall,dt)}/* user decision 2026-11-19「他の艦に合わせる」: a hull without power falls freely as its lift fades, without the resistance that bounds a ship under way, as C.planetFall has it for every other ship */:C.integratePropulsionMotion(unit,trial.V,acceleration,dt,{forward:f});
  // v24 Turning, speeding up and braking throw the batteries' aim off (C.AIM_MODEL), read on the next gunnery step.
  if(C.aimMotion)trial.aimMotion=C.aimMotion(Math.max(...[0,1,2].map(i=>Math.abs(trial.w[i])/Math.max(1e-6,max[i]||0))),motion.acc0>0?tv.len(acceleration)/motion.acc0:0);
- trial.V=next.velocity;trial.P=tv.add(trial.P,next.displacement);trial.t+=dt;trial.thrust=trialMainOutput(unit);trial.engF=trial.thrust;
+ trial.V=next.velocity;trial.P=tv.add(trial.P,next.displacement);trial.t+=dt;
+ if(unit?.inAir&&!unit.out&&typeof C.airTurnKeep==='function')trial.V=tv.scale(trial.V,C.airTurnKeep(unit,Math.hypot(trial.w[1],trial.w[2])*dt));
+trial.thrust=trialMainOutput(unit);trial.engF=trial.thrust;
  const up=tv.norm(trial.P),floor=trialSys().planet.radius+(typeof trialLowest==='function'?trialLowest():trialSys().floor)/* 2026-12-25 down to the ground (it was held 34 to 300 km up) */;trial.warn='';if(unit?.out){trial.controlBrake=false;trial.controlSpeed=null;}/* 2026-12-09 #97 (regression review) a ship out of action is not under the governor (trialControlAccel is not run for it): its last state does not stay on the HUD */
  if(trial.ground)trialGroundHold(!!unit?.out&&lift<1);/* #181 */else if(trialSys().noBody);else if(tv.len(trial.P)<floor){trial.P=tv.scale(up,floor);const vr=tv.dot(trial.V,up);if(vr<0){if(unit?.out)trial.fell=Math.max(trial.fell||0,lift<1?tv.len(trial.V)/* it falls: struck with all its speed, as the others are (planetFall) */:-vr);trial.V=tv.add(trial.V,up,-vr);}trial.warn=typeof trialGasWorld==='function'&&trialGasWorld()?'雲の底：これ以上は降下できません':'地表：これ以上は降下できません';}
  else if(typeof trialAirWarning==='function')trial.warn=trialAirWarning(up,tv.len(trial.P)-floor);
@@ -10421,7 +10427,7 @@ function trialMissileStateOf(launchers){/* 2026-12-24 also of the launchers of o
 function trialHudHTML(){
  const G=!!trial.ground,still=!!trial.still,walk=!!trial.walk,sea=x=>G?'':x,moving=x=>still?'':x,fly=x=>still||walk?'':x,own=typeof trialWeaponSets==='function',second=own&&trialWeaponSets().some(s=>s.second),many=own&&trialWeaponMany();/* #181 on the ground: no orbit, star map or other ships; a vehicle that cannot move has no helm */
  return `<div class="th-canopy" aria-hidden="true"></div><div class="th-top"><div class="th-card th-bar"><div class="th-id"><b>${esc(trial.p?.name||ship?.name||'設計艦')}</b><small><span data-th="where">${trialWhere()}</span> <span data-th="clock">T+0:00</span></small></div>
- <dl class="th-read">${moving(`<div><dt>${G?'速度':'速力'}</dt><dd data-th="speed">0</dd></div>`)}<div><dt>方位</dt><dd data-th="head">090°</dd></div><div><dt>高度</dt><dd data-th="alt">160 km</dd></div><div data-th-air hidden><dt>大気</dt><dd data-th="air">0%</dd></div><div class="th-att"><dt>ピッチ</dt><dd data-th="pitch">0.0°</dd></div><div class="th-att"><dt>ロール</dt><dd data-th="bank">0.0°</dd></div></dl></div>
+ <dl class="th-read">${moving(`<div><dt>${G?'速度':'速力'}</dt><dd data-th="speed">0</dd></div>`)}<div><dt>方位</dt><dd data-th="head">090°</dd></div><div><dt>高度</dt><dd data-th="alt">160 km</dd></div><div data-th-air hidden><dt>大気</dt><dd data-th="air">0%</dd></div><div data-th-air hidden title="この推力で、ここでの最高速度の9割に届きます。それ以上の推力は、旋回や上昇で失う速さを取り戻すのに効きます。"><dt>巡航推力</dt><dd data-th="aircruise">0%</dd></div><div class="th-att"><dt>ピッチ</dt><dd data-th="pitch">0.0°</dd></div><div class="th-att"><dt>ロール</dt><dd data-th="bank">0.0°</dd></div></dl></div>
  <div class="th-actions">${trialFoilButtonHTML()}${trial.rts||G?'':'<button type="button" class="th-btn th-mapbtn" data-trial-cmd="map" aria-expanded="false" aria-controls="thMap" aria-label="星図とハイパードライブ">星図</button>'}<button type="button" class="th-btn th-cambtn" data-trial-cmd="cam" aria-label="視点の切り替え（V）" title="視点の切り替え（V）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span data-th="camq">${trialCamName(trial.camMode)}</span></button><button type="button" class="th-btn snd-btn" data-trial-cmd="mute" data-sound-toggle aria-pressed="false" aria-label="音を切る"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="snd-wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="snd-x" d="M16 9l5 6M21 9l-5 6"/></svg></button><button type="button" class="th-btn th-more" data-trial-cmd="menu" aria-expanded="false" aria-controls="thMenu" aria-label="その他の操作">⋯</button>
  <button type="button" class="th-btn th-exit" data-trial-cmd="exit">${trial.rts?'操艦終了':trial.mode==='battle'&&!trialSandbox()?'戦闘終了':trial.returnTo==='title'?'帰還':'公試終了'}</button>
  <div class="th-card th-menu th-map" id="thMap" hidden></div>
@@ -10734,7 +10740,9 @@ function trialGroundHoldEscorts(){if(trial.rts||trial.ground||trialSys().noBody)
 // The air a bolt has come through (t/m²), step by step.
 function trialBoltAir(b){const a=trialAirAt(tv.scale(tv.add(b.prev,b.pos),.5));if(a>0)b.airT=(b.airT||0)+C.AIR.rho0*a*tv.len(tv.sub(b.pos,b.prev));}
 // The display: the density as a share of the ground's; and at the range shown, what the air takes from the shots of the guns that fire (the smallest of them), from one part in a hundred up.
-function trialAirHud(hud,set){const a=trial.ground?0:trial.air0||0,e=hud.querySelector('[data-th-air]');if(e&&e.hidden===a>0)e.hidden=!(a>0);if(a>0)set('air',a<.001?'0.1%未満':a<.1?`${(a*100).toFixed(1)}%`:`${Math.round(a*100)}%`);}
+// The share of the full thrust that is enough for nearly all of the speed there is in this air (2026-12-26).
+function trialAirCruiseText(){const u=trialSystemsUnit(),k=u&&!u.out&&!u.dead?C.airCruiseThrust(u):0;return k>0?`${Math.max(1,Math.round(k*100))}%`:'—';}
+function trialAirHud(hud,set){const a=trial.ground?0:trial.air0||0,e=hud.querySelectorAll('[data-th-air]');for(const x of e)if(x.hidden===a>0)x.hidden=!(a>0);if(a>0)set('aircruise',trialAirCruiseText());if(a>0)set('air',a<.001?'0.1%未満':a<.1?`${(a*100).toFixed(1)}%`:`${Math.round(a*100)}%`);}
 function trialAirLossText(d){
  const a=trial.air0;if(!(a>0)||!(d>0))return '';let kt=Infinity;for(const t of trial.turrets){const k=!t.pd&&!t.dead&&t.rule?.shotKt;if(k>0&&k<kt)kt=k;}if(!(kt<Infinity))return '';
  const s=trialSys().planet,up=p=>tv.len(p)-s.radius,h=up(trial.P),loss=1-C.airShotShare(kt,C.airColumn(h,trial.aim?.lock?.pos?up(trial.aim.lock.pos):h,d));return loss>=.01?` 空気で −${Math.round(loss*100)}%`:'';

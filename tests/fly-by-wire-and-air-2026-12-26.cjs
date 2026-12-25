@@ -1,0 +1,63 @@
+// 2026-12-26 (user「航空機や艦船の挙動について、回転したらそのままではなく逆方向の力をかけて慣性でそのまま回らないように(FBY的な)」「航続距離の問題から、航空機はだいぶ少ない推力でも大気圏内で最高速度に達してもいいのでは？その後は推力を上げても抵抗でほぼ
+// 意味がない(空戦はエネルギー的に優位になる)という感じに」; docs/flight-control-and-air-2026-12-26.md): the flown ship's own step (js/app.js trialStep) with real designs and Core's power, heat and motion:
+// the turn ends when the controls are let go, and in the air a small part of the thrust makes most of the speed, the rest of it holding that speed in a turn.
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),x=vm.createContext({console,structuredClone,Math}),run=c=>vm.runInContext(c,x);
+for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),x,{filename:f});
+const C=run('Core'),DATA=run('YardFleetData').designs,GROUND=6.12e6,made=new Map(),deg=180/Math.PI,within=(v,a,b,m='')=>assert.ok(v>=a&&v<=b,`${m} ${v} is not within ${a} … ${b}`);
+const profile=k=>{if(DATA[k])return DATA[k].p;if(!made.has(k)){const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',k,'design.json.gz')))));C.remount(s,{keepFitPose:true});C.syncCompartments(s);made.set(k,C.fleetProfile(C.computeStats(s),s.name,s));}return made.get(k);};
+const line=a=>{const i=app.indexOf('\n'+a)+1;assert.ok(i>0,a);return app.slice(i,app.indexOf('\n',i))+'\n';},cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j)+'\n';};
+run(`const C=Core,TT_J=C.TT,trial={},tv={add:(a,b,k=1)=>a.map((n,i)=>n+b[i]*k),sub:C.sub,scale:C.mul,dot:C.dot,len:C.len,norm:C.norm,cross:C.cross},toast=()=>{},$=()=>null;
+ const trialCol=(r,i)=>r.slice(i*3,i*3+3),trialFrame=(f,u)=>{const F=C.norm(f),r=C.norm(C.cross(F,u));return [...F,...C.cross(r,F),...r];},trialSys=()=>({planet:{radius:${GROUND}},floor:0}),trialControlAccel=(u,a)=>a,trialSpaceHold=()=>false,trialFoilStep=()=>{},trialCraftSystemsStep=()=>{},trialGunnery=dt=>trialPowerStep(dt,0),trialAirStep=u=>C.airMark(u,{center:[0,0,0],radius:${GROUND}},trial.P);
+ const trialRot=(v,a,t)=>C.add(C.add(C.mul(v,Math.cos(t)),C.mul(C.cross(a,v),Math.sin(t))),C.mul(a,C.dot(a,v)*(1-Math.cos(t))));`);
+run(line('const TRIAL_TELEGRAPH=')+cut('function trialAttitude(){','function trialSystemsUnit(){')+cut('function trialSystemsUnit(){','// ---- gunnery ----')+cut('function trialPowerStep(dt,want){','\nconst TT_J=C.TT;'));
+const trial=run('trial'),rates=()=>run('trialMaxRates()'),DT=1/30;
+function fly(key,{height=3e5,throttle=0,speed=0}={}){
+ const p=profile(key),u=C.fleetUnit('t','t',p,0);u._profile=p;C.heatInit(u);
+ Object.assign(trial,{p,battle:null,systemsUnit:u,energy:{E:p.wCap||0,cap:p.wCap||0},P:[0,GROUND+height,0],V:[speed,0,0],vf:speed,R:[1,0,0,0,1,0,0,0,1],w:[0,0,0],stick:{x:0,y:0},keyStick:{x:0,y:0},keys:new Set(),rudder:0,level:false,tele:1,throttle,craft:C.craftUnit(u),t:0,dust:{H:100,pos:[]},rec:{top:0},engF:0,thrust:0,thrustWant:0});return u;
+}
+const steps=s=>{for(let i=0;i<Math.round(s/DT);i++)run(`trialStep(${DT})`);},kmh=()=>C.len(trial.V)*3.6;
+const AXES=[['pitch',2,()=>{trial.stick.y=1;},()=>{trial.stick.y=0;}],['roll',0,()=>{trial.stick.x=1;},()=>{trial.stick.x=0;}],['yaw',1,()=>{trial.rudder=2;},()=>{trial.rudder=0;}]];
+
+test('let go of the controls and the turn ends: a fighter within half a second, a kilometre-long ship within five, on every axis, with and without throttle',()=>{
+ for(const [key,hold,rest,most] of [['tie_ln_remodel',1.5,.5,20],['imperial',8,5,4]])for(const throttle of [0,1])for(const [name,i,on,off] of AXES){
+  fly(key,{throttle});on();steps(hold);const full=rates()[i],w=Math.abs(trial.w[i]);within(w,.97*full,full*1.000001,`${key} ${name} is at its full rate`);
+  off();let turned=0,last=w;for(let t=0;t<rest;t+=DT){steps(DT);const now=Math.abs(trial.w[i]);assert.ok(now<=last+1e-12&&trial.w[i]*Math.sign(full)>=0,`${key} ${name}: slower with each step and never back the other way`);last=now;turned+=now*DT;}
+  assert.ok(last<1e-3*full,`${key} ${name}, throttle ${throttle}: still ${last/full} of the rate`);within(turned*deg,0,most,`${key} ${name} went on by`);
+ }
+});
+test('the rudder stays a standing order, a new order turns the ship the other way, and the stop is paid for: without a working engine nothing stops the turn',()=>{
+ fly('imperial');trial.rudder=2;steps(8);const w=trial.w[1];steps(5);within(trial.w[1]/w,.98,1.02,'the rudder left over');trial.rudder=-2;steps(8);within(trial.w[1]/w,-1.02,-.98);
+ trial.rudder=0;steps(DT);assert.ok(trial.thrustWant>.9&&trial.turnUse>.9,'it asks for power');steps(6);assert.equal(trial.w[1],0);steps(DT);assert.equal(trial.thrustWant,0,'at rest it asks for none');assert.equal(trial.turnUse,0);
+ const u=fly('imperial');trial.rudder=2;steps(8);const v=trial.w[1];u.p.modules.forEach((m,i)=>{if(m.k==='engine'){u.mods=u.mods||[];u.mods[i]=0;}});trial.rudder=0;steps(DT);const kept=trial.w[1];steps(3);assert.ok(kept>.9*v&&Math.abs(trial.w[1]-kept)<1e-9,'no engine, no force against the turn');
+});
+test('levelling comes to rest without swinging past the level',()=>{
+ for(const [key,s] of [['tie_ln_remodel',6],['imperial',90]]){fly(key);trial.stick.x=1;steps(key==='imperial'?12:.3);trial.stick.x=0;steps(key==='imperial'?4:.3);const from=run('trialAttitude()').bank;assert.ok(Math.abs(from)>.2,key+' is banked: '+from);
+  trial.level=true;let least=Infinity;for(let t=0;t<s;t+=DT){steps(DT);least=Math.min(least,run('trialAttitude()').bank*Math.sign(from));}assert.ok(Math.abs(run('trialAttitude()').bank)<.01,key);assert.ok(least>-.01,`${key} went past the level by ${least}`);}
+});
+test('in the air a fighter has nearly all of its speed on a small part of its thrust, a big ship on about a third; the rest of the thrust adds little',()=>{
+ const P={center:[0,0,0],radius:GROUND},at=(key,h=0)=>{const u={p:profile(key),pos:[0,GROUND+h,0],velocity:[0,0,0]};C.airMark(u,P);const a=C.healthyMotionPlan(u.p).accelerationMps2*C.FLEET_RULES.accelScale;return f=>C.propulsionTerminalSpeed(u,a*f)*3.6;};
+ for(const key of ['x_wing_remodel','tie_ln_remodel']){const v=at(key);within(v(.1)/v(1),.84,.9,key+' at 10%');within(v(.25)/v(1),.92,.96,key+' at 25%');within(v(.5)/v(1),.96,.98,key+' at 50%');}
+ for(const key of ['imperial','venator','munificent','dreadnaught']){const v=at(key);within(v(1),980,1060,key);within(v(.5)/v(1),.94,.98,key+' at 50%');}
+ // The speed that a thrust ends at is where both resistances use it up, at every height, and more thrust or thinner air is never slower.
+ for(const key of ['imperial','x_wing_remodel'])for(const h of [0,8e3,3e4,7e4]){const v=at(key,h),u={p:profile(key),pos:[0,GROUND+h,0],velocity:[0,0,0]};C.airMark(u,P);const a=C.healthyMotionPlan(u.p).accelerationMps2*C.FLEET_RULES.accelScale;let last=0;
+  for(const f of [.01,.05,.2,.6,1]){const s=v(f)/3.6;assert.ok(s>last);last=s;const spent=C.massDragRate(u,[s,0,0])*s;assert.ok(Math.abs(spent/(a*f)-1)<1e-6,`${key} ${h} m ${f}: ${spent} for ${a*f}`);assert.ok(at(key,h+2e3)(f)/3.6>=s);}}
+});
+test('the resistance rises without a break, levels off above the speed of sound, and a step of any length settles on the speed instead of swinging about it',()=>{
+ let last=0;for(let v=1;v<4000;v+=1){const F=C.airWall(v)*v*v;assert.ok(F>last,'at '+v);last=F;}assert.ok(Math.abs(C.airWall(1e4)-(C.AIR.slip+C.AIR.wallMax))<1e-12);within(C.airWall(100),C.AIR.slip,C.AIR.slip+1e-6);
+ const P={center:[0,0,0],radius:GROUND};for(const key of ['imperial','x_wing_remodel'])for(const dt of [1/60,.05,.25,1]){const u={p:profile(key),pos:[0,GROUND,0],velocity:[0,0,0]};C.airMark(u,P);const a=C.healthyMotionPlan(u.p).accelerationMps2*C.FLEET_RULES.accelScale,top=C.propulsionTerminalSpeed(u,a);let v=[0,0,0],way=0,most=0;
+  for(let t=0;t<30;t+=dt){const r=C.integratePropulsionMotion(u,v,[a,0,0],dt,{forward:[1,0,0]});v=r.velocity;way+=r.displacement[0];most=Math.max(most,v[0]);}within(v[0]/top,.999,1.001,`${key} dt ${dt}`);assert.ok(most<=top*1.001,`${key} dt ${dt} shot past it: ${most} of ${top}`);within(way/(top*30),.9,1,'the way made');}
+});
+test('more thrust is energy in a turning fight: in the air a turn costs way, a small throttle loses its speed there and full throttle holds it; in space the flown ship turns as before',()=>{
+ const turned=throttle=>{fly('x_wing_remodel',{height:5e3,throttle});steps(20);const level=kmh();trial.rudder=2;steps(12);const held=kmh();trial.rudder=0;let back=0;while(kmh()<.97*level&&back<60){steps(DT);back+=DT;}return {level,held:held/level,back};};
+ const low=turned(.1),high=turned(1);within(low.level/high.level,.85,.92,'level, on a tenth of the thrust');within(low.held,.5,.75,'a tenth of the thrust in the turn');within(high.held,.95,1,'full thrust in the turn');assert.ok(low.back>4&&high.back<.5,`back at speed after ${low.back} s and ${high.back} s`);
+ const u=fly('x_wing_remodel');assert.equal(C.airTurnKeep(u,1),1);u.inAir={share:1};assert.ok(Math.abs(C.airTurnKeep(u,1)-Math.exp(-.125))<1e-12);u.inAir.share=C.AIR.holdShare/2;assert.ok(Math.abs(C.airTurnKeep(u,1)-Math.exp(-.0625))<1e-12);
+});
+test('the display\'s cruise thrust is the share that holds nine tenths of the top speed there is, and none in space',()=>{
+ for(const [key,a,b] of [['x_wing_remodel',.1,.2],['tie_ln_remodel',.08,.2],['imperial',.2,.4]]){const u=fly(key,{height:5e3});steps(DT);const k=C.airCruiseThrust(u),acc=C.propulsionMotion(u).acc0;within(k,a,b,key);within(C.propulsionTerminalSpeed(u,acc*k)/C.propulsionTerminalSpeed(u,acc),.899,.901,key);}
+ const u=fly('imperial');steps(DT);assert.equal(C.airCruiseThrust(u),0);
+});
+test('the thrusters\' power leaves with their jets as the engines\' does: a fighter that turns keeps its engines',()=>{
+ const p=profile('x_wing_remodel'),g=p.grid,W=C.HEAT.waste,u=fly('x_wing_remodel');u.turnUse=1;assert.ok(Math.abs(C.attitudeJetW(u,g)/(g.attitude*(W.hotel-W.engine))-1)<1e-9);u.turnUse=0;assert.equal(C.attitudeJetW(u,g),0);u.turnUse=.5;assert.ok(Math.abs(C.attitudeJetW(u,g)/(g.attitude*.5*(W.hotel-W.engine))-1)<1e-9);assert.equal(C.attitudeJetW(u,{fixed:5}),0,'none without thrusters');
+ fly('x_wing_remodel',{throttle:1});trial.stick.y=1;steps(5);let sum=0;for(let i=0;i<60;i++){steps(DT);sum+=C.propulsionMotion(trial.systemsUnit).turn;}within(sum/60,.6,1,'its thrust in the turn');
+});

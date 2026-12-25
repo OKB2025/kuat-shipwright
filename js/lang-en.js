@@ -6710,6 +6710,8 @@ root.KS_EN={
   "ジャンプは戦術図の「離脱」「増援」で命じます": "Order jumps using Withdraw or Reinforcements on the tactical map.",
   "大気圏上層：これ以上は降下できません": "Upper atmosphere: cannot descend further.",
   "大気": "Air",
+  "巡航推力": "Cruise thrust",
+  "この推力で、ここでの最高速度の9割に届きます。それ以上の推力は、旋回や上昇で失う速さを取り戻すのに効きます。": "With this much thrust the craft reaches nine tenths of its top speed here. More thrust helps it win back the speed lost in turns and climbs.",
   "地表：これ以上は降下できません": "The ground: cannot descend further.",
   "雲の底：これ以上は降下できません": "The bottom of the clouds: cannot descend further.",
   "地表に接近中": "Approaching the ground",
