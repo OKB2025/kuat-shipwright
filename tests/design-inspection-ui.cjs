@@ -34,6 +34,17 @@ test('the original inspection list keeps its toggle and updates summary and acti
  r('click({ibpick:"0"})');assert.equal(r('st.sel.list'),'fits');assert.equal(r('st.sel.id'),3);assert.equal(r('designUI.drawer'),true);
  r('click({ibtoggle:""})');assert.doesNotMatch(r('bar.innerHTML'),/id="ibList"/);assert.equal(r('classes.has("open")'),false);
 });
+// 2026-12-25 #218, #219 (user「点検項目が縦画面だと問題なく全文見れるが横画面にすると省略されて見にくくなっちゃう」「下のタブが画面外に行っちゃうからスライド操作できるようにしてほしい」)
+test('no rule cuts the text of an inspection row, an opened list goes to the top of a column too short for it, and the bottom tabs slide sideways',()=>{
+ const sheet=fs.readFileSync(path.join(root,'index.html'),'utf8').replace(/<script[\s\S]*?<\/script>/g,'')+fs.readFileSync(path.join(root,'js/design-ui.css'),'utf8'),rules=[...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>[m[1].trim(),m[2]]);
+ const rows=rules.filter(([name])=>/\.ib-item(?: span)?$/.test(name));assert.ok(rows.length>=3);for(const [name,body] of rows)assert.doesNotMatch(body,/line-clamp|overflow:hidden|text-overflow|nowrap/,name);
+ const menu=rules.filter(([name])=>/(?:^|,|\*\/\s*)(?:body\.designer-ui )?\.design-menu$/.test(name));assert.ok(menu.some(([,body])=>/overflow-x:auto/.test(body)&&/touch-action:pan-x/.test(body)));
+ for(const [name,body] of menu)assert.doesNotMatch(body,/justify-content:center/,name+': a centred row wider than the screen puts its first tabs out of reach');
+ for(const [name,body] of rules.filter(([name])=>/\.design-menu \.seg$|\.design-menu>button$/.test(name)))if(/flex:/.test(body))assert.match(body,/flex:0 0 /,name+': a tab keeps its width');
+ const {run:r}=setup();r('const box={scrollHeight:900,clientHeight:300,scrollTop:20,getBoundingClientRect:()=>({top:40})};bar.closest=q=>q===".design-readouts"?box:null;bar.getBoundingClientRect=()=>({top:220});click({ibtoggle:""})');
+ assert.equal(r('box.scrollTop'),200);r('click({ibtoggle:""})');assert.equal(r('box.scrollTop'),200,'closing leaves the column where it is');
+ r('box.scrollHeight=300;click({ibtoggle:""})');assert.equal(r('box.scrollTop'),200,'and a list that fits stays in its place');
+});
 test('right-hand inspection exposes pending and failed placed parts as repair targets before general statistics exist',()=>{
  const {setup:immediate,resolution}=require('./helpers/immediate-design-ui.cjs'),source=immediate();source.run('ship.nextId=4;tap(1000)');
  const pending=JSON.parse(source.run('C.publicJSON(ship.parts[2])')),packet=resolution(source),failed=packet.rows.find(row=>row.id===pending.id).part;
