@@ -11723,9 +11723,11 @@ function hyperChargeHeatCapW(u,dt){
  // of the last heat solve, extrapolated over at most one heat interval.
  return k*Math.max(0,spareW*HEAT.balanceTarget*Math.min(dt,HEAT.dt)/dt+Math.max(0,gov.roomJ)*(wpnW>0?0:1)/dt-hb.heatAt(x)-wpnW)/Math.max(1e-12,HEAT.waste.reactor);/* while the weapons draw, the store's room is theirs; the charge, lowest in priority, takes only running cooling then (heat-running 2026-11-17) */
 }
+// 2026-12-26 Without a jump ordered (u.noJump, set by whoever flies the unit) nothing is laid by for one that the tank cannot fill: an X-wing's jump takes 38 times its tank, and a craft that
+// only held its place put all its spare power into it and lay dark after three to four minutes, a Lucrehulk after an hour. Once a jump is ordered it is charged as before.
 function hyperChargeStep(u,P,drawW,dt){
  const need=hyperUnitNeedJ(u);if(!(need>0)){if(u)u.hyperE=0;return 0;}
- const step=Math.max(0,dt||0),before=Math.min(need,Math.max(0,Number.isFinite(u.hyperE)?u.hyperE:0)),spare=Math.max(0,(P||0)-(drawW||0)),
+ const step=Math.max(0,dt||0),before=Math.min(need,Math.max(0,Number.isFinite(u.hyperE)?u.hyperE:0)),spare=u.noJump===true&&need-before>shipFuelAvailableElectricalJ(u)?0:Math.max(0,(P||0)-(drawW||0)),
   fuelW=step>0?shipFuelAvailableElectricalJ(u)/step:Infinity,rate=powerFactor(u,'hyper')>0&&before<need&&spare>0?Math.min(spare,Number.isFinite(fuelW)?Math.max(0,fuelW):spare,hyperChargeHeatCapW(u,step)):0;
  u.hyperE=Math.min(need,before+rate*step);const inputJ=Math.max(0,u.hyperE-before);
  if(inputJ>0){const h=heatOf(u),H=heatProfile(u.p);if(h&&H){reactorInputHeat(h,H,null,inputJ);shipFuelSyncThermalLedger(u);}}
@@ -14902,11 +14904,14 @@ function dogfightAim(u,t,st,dt,mates=null){
  // approach on the present courses within .mergeT seconds and inside the two hulls plus .mergeClear), it dodges: a barrel roll
  // around its line to the opponent, or a bank to one side. The two craft start their rolls half a turn apart (by id), so they
  // pass on opposite sides. The shot is not given up: the aim point stays ahead of the opponent by the clearance only.
+ // 2026-12-26 (review) They did not: each has the other's right hand on its left, so half a turn apart was the same side for both, and a roll of 3.2 s begun 3 s before they pass was back on the line as they passed.
+ // Each goes to the side now on which it would pass anyway (if on none, to its own right hand), one rolls up and the other down, and the roll is half way round, at its widest, as they pass.
  {const rel=sub(t.pos,u.pos),vrel=sub(t.velocity||[0,0,0],u.velocity||[0,0,0]),v2=dot(vrel,vrel),tca=v2>1e-6?-dot(rel,vrel)/v2:-1;
-  if(tca>0&&tca<CRAFT_DOGFIGHT.mergeT){const miss=len(add(rel,mul(vrel,tca))),clear=((u.p?.len||10)+(t.p?.len||10))*.5+CRAFT_DOGFIGHT.mergeClear;
-   if(miss<clear){if(!st.dodge){const roll=((Number.parseInt(String(u.id).replace(/\D/g,''),10)||0)*2.399963)%2,a=String(u.id)<String(t.id)?0:Math.PI;st.dodge={barrel:roll<1,a,left:CRAFT_DOGFIGHT.barrelS};}
-    const d=st.dodge,line=norm(rel),side0=norm(len(cross(line,[0,1,0]))>.1?cross(line,[0,1,0]):cross(line,[0,0,1])),up0=norm(cross(side0,line));if(d.barrel)d.a+=2*Math.PI*dt/CRAFT_DOGFIGHT.barrelS;d.left-=dt;
-    const off=add(mul(side0,Math.cos(d.a)),mul(up0,Math.sin(d.a)*(d.barrel?1:.35)));return add(t.pos,mul(off,clear*2));}}
+  if(tca>0&&tca<CRAFT_DOGFIGHT.mergeT){const by=add(rel,mul(vrel,tca)),miss=len(by),clear=((u.p?.len||10)+(t.p?.len||10))*.5+CRAFT_DOGFIGHT.mergeClear;
+   if(miss<clear){if(!st.dodge){const roll=((Number.parseInt(String(u.id).replace(/\D/g,''),10)||0)*2.399963)%2,ln=norm(rel),sd=norm(len(cross(ln,[0,1,0]))>.1?cross(ln,[0,1,0]):cross(ln,[0,0,1])),high=dot(by,cross(sd,ln)),way=high?-Math.sign(high):String(u.id)<String(t.id)?1:-1;
+     st.dodge={barrel:roll<1,a:0,side:dot(by,sd)>0?-1:1,rate:way*Math.PI/Math.max(CRAFT_DOGFIGHT.barrelS/4,tca),left:CRAFT_DOGFIGHT.barrelS};}
+    const d=st.dodge,line=norm(rel),side0=norm(len(cross(line,[0,1,0]))>.1?cross(line,[0,1,0]):cross(line,[0,0,1])),up0=norm(cross(side0,line));if(d.barrel)d.a+=(d.rate??2*Math.PI/CRAFT_DOGFIGHT.barrelS)*dt;d.left-=dt;
+    const off=add(mul(side0,Math.cos(d.a)*(d.side??1)),mul(up0,Math.sin(d.a)*(d.barrel?1:.35)));return add(t.pos,mul(off,clear*2));}}
   if(st.dodge&&!(st.dodge.left>0))st.dodge=null;}
  const mate=mates&&mates.length?mates.slice().sort((a,z)=>String(a.id).localeCompare(String(z.id)))[0]:null,first=mate?String(u.id)<String(mate.id):true;let role=null;
  if(mate){const gm=dogfightGeometry(mate,t);role=g.aspect<gm.aspect-CRAFT_DOGFIGHT.roleMargin||Math.abs(g.aspect-gm.aspect)<=CRAFT_DOGFIGHT.roleMargin&&first?'engaged':'free';st.role=role;}
@@ -14969,14 +14974,14 @@ function craftFightStep(u,t,pass,dt,motion,mates=null,steer=null,dash=null){
  if(u.out||powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0){const m=integratePropulsionMotion(u,[...(u.velocity||[0,0,0])],[0,0,0],dt),f=u.att?.f||[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)];return {pos:add(u.pos,m.displacement),velocity:m.velocity,yaw:u.yaw,att:{f:[...f],up:[...(u.att?.up||[0,1,0])]},angle:0,need:0};}
  const acc=Math.max(0,motion?.acc||0),turn=motion?.turn??1,nominalTurn=motion?.nominalTurn??(u.p.turnRate||0)*craftTurnSupport(u),v0=[...(u.velocity||[0,0,0])];
  let dest=dash?dash.point:dogfightAim(u,t,pass,dt,mates);if(steer)dest=steer(dest);
- const pullRate=craftVectorTurn(u)?nominalTurn*turn:Math.min(nominalTurn*turn,turnRateAt(acc,len(v0))),A=!dash&&pass.barrel>0?craftBarrelStep(u,pullRate,pass.barrelDir||1,dt):craftAttitudeStep(u,u,dest,pullRate,dt),d=len(sub(dest,u.pos));
- let want=mul(A.f,dash?dash.speed:dogfightSpeed(u,t,0,d)),accLeft=acc;
- if(A.angle>0){const side=len(v0)*A.angle/dt;accLeft=Math.sqrt(Math.max(0,acc*acc-side*side));const k=Math.exp(-.5*TURN_BLEED.energy*A.angle);v0[0]*=k;v0[1]*=k;v0[2]*=k;}
+ const fed=craftTurnFed(u)/* 2026-12-26 as in fleetTick */,pullRate=craftVectorTurn(u)?nominalTurn*(fed??turn):Math.min(nominalTurn*turn,turnRateAt(acc,len(v0))),A=!dash&&pass.barrel>0?craftBarrelStep(u,pullRate,pass.barrelDir||1,dt):craftAttitudeStep(u,u,dest,pullRate,dt),d=len(sub(dest,u.pos));
+ let want=mul(A.f,dash?dash.speed:dogfightSpeed(u,t,0,d)),accLeft=acc,hold=0;
+ if(A.angle>0){const side=len(v0)*A.angle/dt;if(fed!=null)hold=side;accLeft=Math.sqrt(Math.max(0,acc*acc-side*side));const k=Math.exp(-.5*TURN_BLEED.energy*A.angle);v0[0]*=k;v0[1]*=k;v0[2]*=k;}
  const after=Object.assign(Object.create(Object.getPrototypeOf(u)),u,{att:{f:A.f,up:A.up},yaw:Math.atan2(A.f[2],A.f[0])})/* keeps what u inherits (a strategic craft is a view on its squadron's drive: grid, heat, fuel) */,vectored=craftVectorTurn(u),required=vectored?mul(A.f,clamp((len(want)-dot(v0,A.f))/Math.max(1e-6,dt),0,accLeft)):propulsionTargetAcceleration(after,v0,want,dt),need=len(required),applied=vectored?required:mul(required,Math.min(1,accLeft/Math.max(1e-12,need))),m=integratePropulsionMotion(after,v0,applied,dt);
  // What it asks of its engines, for the caller's next step: not held to what they gave in this one (a strategic squadron's drive is powered
  // for the step from the last step's demand: held to the thrust it had, a demand that fell to nothing stayed there. 2026-12-03)
- const asked=vectored?Math.max(0,(len(want)-dot(v0,A.f))/Math.max(1e-6,dt)):need;
- return {pos:add(u.pos,m.displacement),velocity:m.velocity,yaw:after.yaw,att:after.att,angle:A.angle,need:Math.max(motion?.acc0>0?asked/motion.acc0:0,A.need)};
+ const asked=Math.hypot(vectored?Math.max(0,(len(want)-dot(v0,A.f))/Math.max(1e-6,dt)):need,hold);
+ return {pos:add(u.pos,m.displacement),velocity:m.velocity,yaw:after.yaw,att:after.att,angle:A.angle,need:Math.max(motion?.acc0>0?asked/motion.acc0:0,fed==null?A.need:0),jets:fed==null?0:A.need/* what it asks of its manoeuvring thrusters */};
 }
 function passFighter(u,t){if(craftUnit(u))return true;if(transportUnit(u))return false;const L=u?.p?.len||0;return L>0&&L<=COMBAT.smallShip&&!!t?.p&&(t.p.len||0)<=COMBAT.smallShip&&!(u.p.sw?.length);}
 // User decision 2026-11-18「航過の速度はその機体の巡航速度、また排熱の許す範囲の最高速度」「常に巡航、必要時だけ最高速度」: a craft flies at
@@ -15001,6 +15006,9 @@ function craftMassTurnRate(S,length){const cs=S.craftSystems||{},r=Math.max(0,cs
 // Opt-in for the Node simulators (globalThis.KS_TURN_VECTOR; the game never sets it): a craft turns by pointing its thrust.
 // 2026-11-24 (user「旋回は質量も推力も」): both are the game's rule now; a simulator may still switch either off (= false).
 function turnMassOn(){return globalThis.KS_TURN_MASS!==false&&globalThis.KS_TURN_MASS!==0&&globalThis.KS_TURN_MASS!=='0';}
+// 2026-12-26 How much of its turn a craft that is driven along its nose gets from its manoeuvring thrusters (attitudeFed), as the flown one does: they swing it on a supply of their own, and its engines are not asked for the turn
+// (each turn had asked them for everything, so a craft in a long turning fight emptied its tank in three minutes). null: a design without that load, or one whose engines bend its way: its turn is its engines' work as before.
+function craftTurnFed(u){return craftVectorTurn(u)&&u.p?.grid?.attitude>0?attitudeFed(u):null;}
 function craftVectorTurn(u){return globalThis.KS_TURN_VECTOR!==false&&globalThis.KS_TURN_VECTOR!==0&&globalThis.KS_TURN_VECTOR!=='0'&&craftUnit(u);}
 // 2026-11-23 Trial (user: 「ミサイルが飛んでくると回避運動を行うようにしよう」). Since 2026-11-28 the game's rule (on unless
 // globalThis.KS_MISSILE_EVADE is false, 0 or '0'): a craft with a guided round closing on it (aimed at it, within MISSILE_EVADE.range, arriving within
@@ -15752,7 +15760,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   if(u.out&&opts.planet){u.velocity=[...old.velocity];u.pos=[...old.pos];const down=planetFall(u,dt,opts.planet,()=>fleetRandom(b));if(!down&&!u.fall){const motion=integratePropulsionMotion(u,old.velocity,[0,0,0],dt);u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);}/* held by its lift: it drifts on and slows, as without a planet (reviews 2026-11-19: it stood still with its speed) */if(!u.dead&&(down||u.lift<=0)){u.dead=true;u.fate='fall';u.fire=(u.fire||[]).map(()=>0);b.events.push({time:b.time+dt,text:down?crashText(u):`${u.name}：リパルサーリフトを失い撃墜（惑星へ落下）`,id:u.id,sunk:true});}u.maneuver=0;u.turnUse=0;continue;}
   if(u.out){if(opts.gravity){u.velocity=[...old.velocity];u.pos=[...old.pos];if(hullFall(u,dt,()=>fleetRandom(b))&&!u.dead){u.dead=true;u.fate='fall';u.fire=(u.fire||[]).map(()=>0);b.events.push({time:b.time+dt,text:`${u.name}：大気圏に落下して喪失`,id:u.id,sunk:true});}}else{const motion=integratePropulsionMotion(u,old.velocity,[0,0,0],dt);u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);}u.maneuver=0;u.turnUse=0;continue;}
   if(powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0){const motion=integratePropulsionMotion(u,old.velocity,[0,0,0],dt);u.engF=0;u.maneuver=0;u.turnUse=0;u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);continue;}
-  const {acc0,acc,turn}=propulsionMotion(u),nominalTurn=(u.p.turnRate||0)*craftTurnSupport(u),turnRate=Math.min(nominalTurn*turn,turnRateAt(acc,len(old.velocity)));/* v30 the turn is bounded by what its engines can do for its mass at its speed */let turnNeed=0,dest=o.type==='move'?o.point:o.type==='attack'&&t?t.pos:null;let want=[0,0,0];const v0=[...old.velocity],turnToward=yaw=>{const err=fleetAngle(yaw-u.yaw);turnNeed=Math.max(turnNeed,Math.abs(err)/Math.max(1e-9,nominalTurn*dt));u.yaw+=clamp(err,-turnRate*dt,turnRate*dt);};
+  const {acc0,acc,turn}=propulsionMotion(u),nominalTurn=(u.p.turnRate||0)*craftTurnSupport(u),turnRate=Math.min(nominalTurn*turn,turnRateAt(acc,len(old.velocity)));/* v30 the turn is bounded by what its engines can do for its mass at its speed */let turnNeed=0,jetNeed=0/* 2026-12-26 the turn its thrusters make on their own supply (craftTurnFed) */,dest=o.type==='move'?o.point:o.type==='attack'&&t?t.pos:null;let want=[0,0,0];const v0=[...old.velocity],turnToward=yaw=>{const err=fleetAngle(yaw-u.yaw);turnNeed=Math.max(turnNeed,Math.abs(err)/Math.max(1e-9,nominalTurn*dt));u.yaw+=clamp(err,-turnRate*dt,turnRate*dt);};
   // v21.1 Escort: keep station on the threat side of the guarded ship; there, keep its pace, bow on the threat.
   let escHold=false,brakes=false;const G=o.type==='escort'?byId.get(o.target):null;
   if(G&&!G.dead&&G.team===u.team&&G!==old){const foes=before.filter(x=>x.team!==u.team&&!x.dead),th=escortThreat(G,foes),mates=before.filter(x=>x.order?.type==='escort'&&x.order.target===G.id&&!x.dead&&!x.out).sort((a,z)=>String(a.id).localeCompare(String(z.id)));
@@ -15791,13 +15799,13 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
    // pulls; it does not yaw round. The pull is bounded as every turn is (its thrust over its mass at its speed, and the rate it
    // can swing its bow).
    {const ev=craftMissileEvade(b,old);if(ev){dest=ev;pass.barrel=0;u.evading=true;}else delete u.evading;}
-   const pullRate=craftVectorTurn(u)?nominalTurn*turn:Math.min(nominalTurn*turn,turnRateAt(acc,len(old.velocity))),A=pass.barrel>0?craftBarrelStep(old,pullRate,pass.barrelDir||1,dt):craftAttitudeStep(u,old,dest,pullRate,dt),d=len(sub(dest,old.pos));u.att={f:A.f,up:A.up};u.yaw=Math.atan2(A.f[2],A.f[0]);u.turned3=A.angle;turnNeed=Math.max(turnNeed,A.need);
+   const fed=craftTurnFed(u),pullRate=craftVectorTurn(u)?nominalTurn*(fed??turn):Math.min(nominalTurn*turn,turnRateAt(acc,len(old.velocity))),A=pass.barrel>0?craftBarrelStep(old,pullRate,pass.barrelDir||1,dt):craftAttitudeStep(u,old,dest,pullRate,dt),d=len(sub(dest,old.pos));u.att={f:A.f,up:A.up};u.yaw=Math.atan2(A.f[2],A.f[0]);u.turned3=A.angle;if(fed==null)turnNeed=Math.max(turnNeed,A.need);else jetNeed=Math.max(jetNeed,A.need);
    want=mul(A.f,dogfightSpeed(old,t,0,d));
   }else if(dest&&craftUnit(u)&&o.type==='move'&&o.dash){
    // v30 A craft ordered to make for a point at full speed flies straight at it in three dimensions, climbing or diving as the
    // point lies (its bow follows by roll and pitch, as in a fight): the climb to a dive's start and the dive itself.
    {const ev=craftMissileEvade(b,old);if(ev){dest=ev;u.evading=true;}else delete u.evading;}
-   const pullRate=craftVectorTurn(u)?nominalTurn*turn:Math.min(nominalTurn*turn,turnRateAt(acc,len(old.velocity))),A=craftAttitudeStep(u,old,dest,pullRate,dt);u.att={f:A.f,up:A.up};u.yaw=Math.atan2(A.f[2],A.f[0]);u.turned3=A.angle;turnNeed=Math.max(turnNeed,A.need);want=mul(A.f,craftWantSpeed(old,null));
+   const fed=craftTurnFed(u),pullRate=craftVectorTurn(u)?nominalTurn*(fed??turn):Math.min(nominalTurn*turn,turnRateAt(acc,len(old.velocity))),A=craftAttitudeStep(u,old,dest,pullRate,dt);u.att={f:A.f,up:A.up};u.yaw=Math.atan2(A.f[2],A.f[0]);u.turned3=A.angle;if(fed==null)turnNeed=Math.max(turnNeed,A.need);else jetNeed=Math.max(jetNeed,A.need);want=mul(A.f,craftWantSpeed(old,null));
   }else if(dest&&pass){const delta=sub(dest,old.pos),d=len(delta),yaw=Math.atan2(delta[2],delta[0]),err=fleetAngle(yaw-u.yaw);turnToward(yaw);
    if(d>1){want=mul(norm(delta),pass.phase==='dogfight'?dogfightSpeed(old,t,err,d):ramming?Math.max(craftWantSpeed(old,t),u.p.maxSpeed||0)*Math.max(CRAFT_PASS.slow,Math.cos(err))/* 2026-11-25 the run in to ram is at full speed */:passRunSpeed(old,t,d,err,turnRate));const hor=Math.hypot(want[0],want[2]);want[0]=Math.cos(u.yaw)*hor;want[2]=Math.sin(u.yaw)*hor;}
   }else if(dest){
@@ -15816,7 +15824,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
    if(d>1){want=mul(norm(delta),speed*direction);const hor=Math.hypot(want[0],want[2])*direction;want[0]=Math.cos(u.yaw)*hor;want[2]=Math.sin(u.yaw)*hor;}}
   // v30 Turning costs way (user decision 2026-11-19「慣性エネルギーは旋回により失われる形に」): each radian turned takes TURN_BLEED.energy of
   // the hull's kinetic energy; its engines have to win the speed back.
-  const accM=stowedAccelNow(u,acc,acc0);let accLeft=accM;{const dy=u.turned3??Math.abs(fleetAngle(u.yaw-old.yaw));if(dy>0){const side=len(v0)*dy/dt;accLeft=Math.sqrt(Math.max(0,accM*accM-side*side));/* the thrust that holds the turn is not there to win speed back */const k=Math.exp(-.5*(TURN_BLEED.energy)*dy);v0[0]*=k;v0[1]*=k;v0[2]*=k;}}
+  const accM=stowedAccelNow(u,acc,acc0);let accLeft=accM,hold=0;{const dy=u.turned3??Math.abs(fleetAngle(u.yaw-old.yaw));if(dy>0){const side=len(v0)*dy/dt;if(jetNeed>0)hold=side;/* 2026-12-26 what holds the turn is asked of its engines with what its speed needs (below), not everything they have: without it they had nothing left in the turn, and its speed swung with every few steps */accLeft=Math.sqrt(Math.max(0,accM*accM-side*side));/* the thrust that holds the turn is not there to win speed back */const k=Math.exp(-.5*(TURN_BLEED.energy)*dy);v0[0]*=k;v0[1]*=k;v0[2]*=k;}}
   if(!ramming&&o.type!=='dock'&&!u.tractor)want=shieldCrossCap(old,want,before.filter(x=>x.team!==u.team&&!x.out)/* as on the strategic map: a ship out of the fight is not held for (physics review 2026-12-04) */,acc0,crossFloors,2*dt/* (physics re-review 2026-12-05) planned with the rated acceleration, less two steps' way: the engines answer the throttle a step late (acc, what they give now, made the cap follow its own throttle: 102↔108 m/s a step at 1 km) */);/* 2026-12-04 Q-15 cross slowly (a craft is left as it was inside) */
   want=hullAvoid(old,before,want,x=>x.id===ramming||fleetDockingPair(old,x)/* v29 a docking ship and its host do not steer clear of each other (as on the strategic map) */);
   if(craftUnit(u)&&!u.att&&len(want)>1){const f=norm(want),r=cross(f,[0,1,0]);u.att={f,up:len(r)>1e-6?norm(cross(norm(r),f)):[0,1,0]};}/* v30 physics review 2026-11-19: outside the fight and the dash too (an attack run over a ship, a climb to a station) a craft's way follows the pitch it steers at, not the level heading */
@@ -15827,7 +15835,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   // way (TURN_BLEED). The engines give what holds the speed asked for along the nose, never thrust astern.
   const vectored=craftVectorTurn(u)&&u.att;
   const ask=vectored?(len(want)-dot(v0,u.att.f))/Math.max(1e-6,dt):0,required=vectored?mul(u.att.f,clamp(ask,brakes?-accLeft:0,accLeft)/* what the turn leaves of the thrust (accLeft), as in the plain model */):propulsionTargetAcceleration(u,v0,want,dt),need=vectored?(brakes?Math.abs(ask):Math.max(0,ask))/* 2026-12-23 what is asked of the engines, not what they gave: a craft whose engines fell short for one step ordered no more than they were giving, and flew on at a few hundredths of its thrust until its next turn (Hyena 103 m/s after a minute, of 5,491) */:len(required),applied=vectored?required:mul(required,Math.min(1,accLeft/Math.max(1e-12,need))),motion=integratePropulsionMotion(u,v0,applied,dt);u._accUsed=len(applied)/* the acceleration this step used (m/s², the mover's own scale), for measuring it against what the step's solve made; read by nothing */;if(vectored){u.aoa=Math.acos(clamp(dot(norm(len(v0)>1?v0:u.att.f),u.att.f),-1,1));}u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);
-  u.maneuver=acc0>0?clamp(Math.max(stowedOrderThrottle(u,need,acc0),turnNeed),0,1):0;u.turnUse=clamp(turnNeed,0,1);
+  u.maneuver=acc0>0?clamp(Math.max(stowedOrderThrottle(u,Math.hypot(need,hold),acc0),turnNeed),0,1):0;u.turnUse=clamp(Math.max(turnNeed,jetNeed),0,1);
  }
  };
  const incoming=new Map(alive.map(u=>[u.id,combatIncoming()])),shots=[];b.bumps=[];
@@ -15867,7 +15875,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   // Physics re-review 2026-12-05 (F2): the step may fire no more than the gas left (in TT at the guns' full rate); fleetPowerStep and
   // surfacePowerStep read u.gasCapTT and cut the fire to it, so a battery cannot fire a whole volley on the last drop.
   {const rate=t&&F&&laserGasStart(u)?laserGasRateTTs(p):0;u.gasCapTT=rate>0?Math.max(0,u.laserGas)*rate:null;}
-  const fire=fleetPowerStep(u,s,t&&byId.get(t.id),raw,dt,vk);u.firingAt=t?t.id:null;delete u.gasCapTT;
+  u.noJump=true;/* 2026-12-26 nobody jumps out of a fleet battle (hyperChargeStep) */const fire=fleetPowerStep(u,s,t&&byId.get(t.id),raw,dt,vk);u.firingAt=t?t.id:null;delete u.gasCapTT;
   // The point defence spends the same gas (fundAutomaticPointDefense); the one that empties it leaves u.gasOutPending for this event.
   // Physics re-review round 3: the mark is reported only while the gas is still out (a refill in between clears it, see dockResupplyStep).
   if((t&&F&&F.gun+F.ion>0&&spendLaserGas(u,u.gunFiredTT,dt))||u.gasOutPending&&!(u.laserGas>0)){delete u.gasOutPending;b.events.push({time:b.time+dt,text:u.name+'：レーザーガス切れ',id:u.id});}
@@ -23883,11 +23891,11 @@ function squadPropulsion(s,throttle,dt,prepare=false){
  const world=HULLS?.w,time=world?.time,cached=SQUAD_POWER_TICKS.get(u);
  // 2026-12-05 the manoeuvring thrusters draw only while the squadron turns: the share of its turn rate used since the last tick
  // (its mean heading; the craft of an air fight are not counted one by one).
- if(dt>0&&!(world&&u._turnT===time)){/* a call with no time step (a preparation, a readout) leaves the heading it measures from */const h=norm(s.h||[1,0,0]),h0=u._turnH,rate=sqTurnRate(s);u.turnUse=h0&&dt>0&&rate>0?clamp(Math.acos(clamp(dot(h,h0),-1,1))/(rate*dt),0,1):0;u._turnH=[h[0],h[1],h[2]];u._turnT=time;}
+ if(dt>0&&!(world&&u._turnT===time)){/* a call with no time step (a preparation, a readout) leaves the heading it measures from */const h=norm(s.h||[1,0,0]),h0=u._turnH,rate=sqTurnRate(s);u.turnUse=h0&&dt>0&&rate>0?clamp(Math.acos(clamp(dot(h,h0),-1,1))/(rate*dt),0,1):0;if(s.ind&&u.indTurn>0)u.turnUse=Math.max(u.turnUse,u.indTurn);/* 2026-12-26 broken into its craft: the hardest turn any of them asked for in the last step */u._turnH=[h[0],h[1],h[2]];u._turnT=time;}
 if(world&&cached?.world===world&&cached.time===time)return C.propulsionMotion(u);
  const wing=world?.wings?.get(s.wing),firing=s.weaponDemand===true||(!!s.ind&&!s.indRun&&s.indJoin==null)/* 2026-12-03 its craft are in an air fight (airFight); on an attack run the wing's phase and the strafe decide, as for a formation */||wing?.phase==='run'||!!wing?.engaged||(s.dogfight!=null&&Number.isFinite(time)&&s.dogfight>=time-Math.max(0,dt))||(s.strafeT>time),g=u.p.grid,weapons=firing?Math.max(0,g.Dw||0)*squadLaserK(s):0;
  const gov=C.heatGovernor(u);u.heatGov=gov;const allocation=C.allocateShipPower(u,C.fleetSystems(u),{throttle:u.maneuver,motionScale:C.motionScaleOf(u)/* 2026-12-16 J12-c-0 第4弾: stowed, the physical scale, as fleetPowerStep asks */,shields:(profile.shieldBuffer>0||g.Ds>0)&&u.shield<u.shieldMax*.999?g.Ds:0,shieldGovernor:gov.shield/* 2026-12-11 (physics review): the thermal governor, as the fleet step, the trial and the escorts (grid.Ds is now the whole output) */,weapons,weaponFireW:weapons},dt,'balanced');s.weaponPowerK=weapons>0?clamp((allocation.got.weapons||0)/weapons,0,1):0;
- if(dt>0){const cooling=allocation.cooling||{};C.hyperChargeStep(u,allocation.P,(allocation.got?.draw||0)+(cooling.sourceDraw??cooling.draw??0),dt);s.hyperE=u.hyperE;}
+ if(dt>0){const cooling=allocation.cooling||{};u.noJump=!s.hyperPreparing;/* 2026-12-26 */C.hyperChargeStep(u,allocation.P,(allocation.got?.draw||0)+(cooling.sourceDraw??cooling.draw??0),dt);s.hyperE=u.hyperE;}
  const H=C.heatProfile(u.p),nf=Math.max(Math.min(C.DESIGN_LIMITS.parts,u.p.foils?.length||0),...(H?.dis||[]).map(d=>Number.isInteger(d.fo)&&d.fo>=0&&d.fo<C.DESIGN_LIMITS.parts?d.fo+1:0));if(nf>0){u.fo=u.fo||{d:new Array(nf).fill(0),jam:new Array(nf).fill(false),want:new Array(nf).fill(0)};for(let i=0;i<nf;i++)u.fo.d[i]=u.fo.want[i]=Number.isFinite(s.foil)?clamp(s.foil,0,1):0;}
  if(dt>0){if(u.shield<u.shieldMax){const J=(allocation.got.shields||0)*dt;u.shield=Math.min(u.shieldMax,u.shield+J/C.TT*C.K.deflect);}C.heatTick(null,u,dt);C.powerTick(u,dt);}squadPowerLossState(s,u);const motion=C.propulsionMotion(u);if(prepare&&world)SQUAD_POWER_TICKS.set(u,{world,time});s.propulsion=u.propulsion;return motion;
 }
@@ -26482,16 +26490,16 @@ function squadBreak(w, s, run = null) { const was = s.ind && s.indJoin != null ?
 // away) is still the squadron's, read at the middle of its craft.
 function indFly(s, goal, speed, dt, join = false) {
  const d = s.drive;let ip = null;if (d) { if (d._ipOf !== d.p) { d._ip = Object.create(d.p); d._ip.cls = {...(d.p.cls || {}), craft: true}; d._ipOf = d.p; } ip = d._ip; ip.maxSpeed = sqSpeed(s); ip.accel = C.propulsionMotion(d).acc0; ip.turnRate = sqTurnRate(s); }
- const base = squadPropulsion(s, 1, dt), motion = {acc: base.acc, acc0: base.acc0, turn: base.turn, nominalTurn: sqTurnRate(s)}, skimOn = HULLS && s.runOn != null ? HULLS.list.find(x => x.u.id === s.runOn) : null;let ask = 0;
+ const base = squadPropulsion(s, 1, dt), motion = {acc: base.acc, acc0: base.acc0, turn: base.turn, nominalTurn: sqTurnRate(s)}, skimOn = HULLS && s.runOn != null ? HULLS.list.find(x => x.u.id === s.runOn) : null;let ask = 0, jets = 0;
  const mid = s.pos.slice(), places = join ? new Map(squadPlaces(s).map(q => [q.id, sub(q.pos, s.pos)])) : null, way = join ? (e => len(e) > 1 ? norm(e) : norm(s.h || [1, 0, 0]))(sub(goal, mid)) : null, ahead = join ? Math.max(JOIN.aheadMin, len(s.vel || [0, 0, 0]) * JOIN.aheadS) : 0;
  for (const q of s.ind) { const u = Object.create(d || null);u.id = s.id + '#' + q.id;u.p = ip || {len: 10, cls: {craft: true}};u.pos = q.pos;u.velocity = q.vel;u.yaw = q.yaw;u.att = {f: q.f, up: q.up};
   const dodge = HULLS ? dest => { const e = sub(dest, u.pos), l = len(e); if (!(l > 1)) return dest; const want = scale(e, 1 / l), got = hullSteer({pos: u.pos, h: u.att.f, ops: null, runOn: s.runOn, runSide: s.runSide}, want, len(u.velocity), dest, l); return got === want ? dest : add(u.pos, got, Math.min(l, 2000)); } : null;
   const off = join ? places.get(q.id) || [0, 0, 0] : null, along = join ? dot(sub(sub(q.pos, mid), off), way) : 0;
   const r = C.craftFightStep(u, null, q.st, dt, motion, null, dodge, join ? {point: add(add(add(mid, off), way, ahead), s.vel || [0, 0, 0], dt), speed: Math.min(sqSpeed(s), speed * clamp(1 - along / JOIN.alongM, JOIN.slow, JOIN.fast))} : {point: add(goal, q.lane || [0, 0, 0]), speed});
-  q.pos = r.pos;q.vel = r.velocity;q.yaw = r.yaw;q.f = r.att.f;q.up = r.att.up;ask = Math.max(ask, r.need || 0);
+  q.pos = r.pos;q.vel = r.velocity;q.yaw = r.yaw;q.f = r.att.f;q.up = r.att.up;ask = Math.max(ask, r.need || 0);jets = Math.max(jets, r.jets || 0);
   if (join) { const e = sub(add(add(mid, off), s.vel || [0, 0, 0], dt), q.pos), l = len(e); if (l > 1e-6) q.pos = add(q.pos, e, Math.min(1, JOIN.slide * dt / l)); }
   if (skimOn) { const v = {pos: q.pos, h: q.f.slice(), runSide: s.runSide}, y = v.pos[1]; hullSkim(v, skimOn); if (v.pos !== q.pos) { q.pos = v.pos; if ((q.pos[1] - y) * q.vel[1] < 0) q.vel = [q.vel[0], 0, q.vel[2]]; } }/* as its squadron: never closer to the plating it runs over than RULES.skim (its nose is left as it flew it) */ }
- if (d) d.maneuver = clamp(ask, 0, 1);squadMean(s);
+ if (d) { d.maneuver = clamp(ask, 0, 1);d.indTurn = clamp(jets, 0, 1); }squadMean(s);
  if (join) { joinPoint(s);const now = new Map(squadPlaces(s).map(q => [q.id, q.pos]));let far = 0;for (const q of s.ind) far = Math.max(far, len(sub(q.pos, now.get(q.id) || q.pos)));s.indJoin += dt;s.joinFar = far;if (far <= JOIN.near || s.indJoin >= JOIN.maxS) { s.joinEnd = far; indOff(s); s.indQuiet = 0; } }
 }
 // A squadron forming up: its point is the point its formation is laid out from (a vee's point is ahead of the middle of its craft), so
@@ -26535,14 +26543,14 @@ function airFight(w, sys, sq, dt) {
    if (best) { if (q.st?.foeKey !== best.id) q.st = {foeKey: best.id};/* the same foe again: the fight goes on as it stood (rolls, breaks, circle), as fleetTick keeps u.pass while its target is the same; any other foe starts it afresh */ q.foe = {sq: best.sq.id, id: best.cid}; taken.set(best.id, (taken.get(best.id) || 0) + 1); } } }
  const on = new Map();for (const s of fighting) { const mine = unitsOf(s); s.ind.forEach((q, i) => { if (!q.foe) return; const k = q.foe.sq + '#' + q.foe.id; let l = on.get(k + '|' + s.side); if (!l) on.set(k + '|' + s.side, l = []); l.push(mine[i]); }); }
  const hurt = [];
- for (const s of fighting) { const c = CRAFT[s.craft], mine = unitsOf(s), base = squadPropulsion(s, 1, dt), motion = {acc: base.acc, acc0: base.acc0, turn: base.turn, nominalTurn: sqTurnRate(s)}, cruise = sqCruise(s);let ask = 0, fired = null, shots = 0;
+ for (const s of fighting) { const c = CRAFT[s.craft], mine = unitsOf(s), base = squadPropulsion(s, 1, dt), motion = {acc: base.acc, acc0: base.acc0, turn: base.turn, nominalTurn: sqTurnRate(s)}, cruise = sqCruise(s);let ask = 0, jets = 0, fired = null, shots = 0;
   const rate = RULES.dogfight * c.aa * C.squadFireK(s) * squadLaserK(s, 'aa') * (s.weaponPowerK ?? 1) * dt;
   s.ind.forEach((q, i) => { const u = mine[i], t = find(q.foe), dodge = HULLS ? dest => { const d = sub(dest, u.pos), l = len(d); if (!(l > 1)) return dest; const want = scale(d, 1 / l), got = hullSteer({pos: u.pos, h: u.att.f, ops: null, runOn: null}, want, len(u.velocity), dest, l); return got === want ? dest : add(u.pos, got, Math.min(l, 2000)); } : null;
    const r = t ? C.craftFightStep(u, t, q.st, dt, motion, (on.get(t.id + '|' + s.side) || []).filter(x => x !== u), dodge) : C.craftFightStep(u, null, q.st, dt, motion, null, dodge, {point: add(u.pos, norm(len(u.velocity) > 1 ? u.velocity : u.att.f), 4000), speed: cruise});
-   q.pos = r.pos;q.vel = r.velocity;q.yaw = r.yaw;q.f = r.att.f;q.up = r.att.up;ask = Math.max(ask, r.need || 0);
+   q.pos = r.pos;q.vel = r.velocity;q.yaw = r.yaw;q.f = r.att.f;q.up = r.att.up;ask = Math.max(ask, r.need || 0);jets = Math.max(jets, r.jets || 0);
    if (t && rate > 0 && d2(t.pos, u.pos) <= R2) { const view = Object.create(s);view.pos = u.pos;view.h = u.att.f;const gate = squadFireArc(view, t.pos, 'aa'); if (gate > 0) { hurt.push([t, rate * gate / CRAFT[t.sq.craft].armor, s.id]); fired = t.sq.id; shots++; } }
   });
-  if (fired != null) { s.dogfight = w.time; s.dfFoe = fired; s.indFire = shots / Math.max(1, s.ind.length); s.indFireT = w.time; } if (s.drive) s.drive.maneuver = clamp(ask, 0, 1);
+  if (fired != null) { s.dogfight = w.time; s.dfFoe = fired; s.indFire = shots / Math.max(1, s.ind.length); s.indFireT = w.time; } if (s.drive) { s.drive.maneuver = clamp(ask, 0, 1);s.drive.indTurn = clamp(jets, 0, 1); }
  }
  // Craft are lost whole, as before (v21.2): what a squadron's craft take adds up (s.hurt), and each craft's worth of it brings one
  // down: the craft that was being shot at as it filled (★ no craft carries its own damage).
@@ -27639,7 +27647,7 @@ function step(w, dt, maxN = 4000) {
 function tick(w, dt) {
  if(w.result){resultBeamTail(w,dt);return;}
  const navigationTime=w.time;w.time += dt;
- for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));C.crewShortOut(u,combatCtx(w,u.sys))/* 2026-12-06 a ship short of crew from the start is out of action at once */;u.hyperTowKg=hyperTowMassKg(w,u);if(!u.manual&&u.sys!=null){const det=stowDetected(w,u);if(u.arriveFast&&(!C.cruising(u)||!(len(u.velocity||[0,0,0])>Math.max(0,u.p.maxSpeed||0))))delete u.arriveFast/* 2026-12-09 #97 C (review round 2): the mark ends when the way it came out with is gone, detected or not */;C.shieldStowUpdate(u,det/* 2026-12-10 #97 f (physics review): no longer stowed for a run once the control is lifted — there is no run (answer e); the shield goes off as the drive starts (shieldStowUpdate) */,!det||stowUrgent(w,u)/* judged only with an enemy detected: it looks through the system's ships */);if(det)u.readied=true;else delete u.readied;}else delete u.readied;/* a flown ship (the trial decides its state) or one between systems carries no old judgment (reviews 2026-12-06) *//* 2026-12-06 every ship, every tick — a ship lying still in a quiet system is stowed too (its field would show: unitSig) */}/* v27 a tower's charge covers the hull it tows */
+ for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));C.crewShortOut(u,combatCtx(w,u.sys))/* 2026-12-06 a ship short of crew from the start is out of action at once */;u.hyperTowKg=hyperTowMassKg(w,u);{const g=w.groups.get(u.group);u.noJump=!g?.spool&&!g?.waitJump;}/* 2026-12-26 (hyperChargeStep) */if(!u.manual&&u.sys!=null){const det=stowDetected(w,u);if(u.arriveFast&&(!C.cruising(u)||!(len(u.velocity||[0,0,0])>Math.max(0,u.p.maxSpeed||0))))delete u.arriveFast/* 2026-12-09 #97 C (review round 2): the mark ends when the way it came out with is gone, detected or not */;C.shieldStowUpdate(u,det/* 2026-12-10 #97 f (physics review): no longer stowed for a run once the control is lifted — there is no run (answer e); the shield goes off as the drive starts (shieldStowUpdate) */,!det||stowUrgent(w,u)/* judged only with an enemy detected: it looks through the system's ships */);if(det)u.readied=true;else delete u.readied;}else delete u.readied;/* a flown ship (the trial decides its state) or one between systems carries no old judgment (reviews 2026-12-06) *//* 2026-12-06 every ship, every tick — a ship lying still in a quiet system is stowed too (its field would show: unitSig) */}/* v27 a tower's charge covers the hull it tows */
  for (const g of w.groups.values()) {
   const towed=towedIn(w,g),powerLost=g.units.some(id=>{const u=w.units.get(id);return alive(u)&&u.powerLossDisabled&&!towed.has(id);});
   if(powerLost){abortGroupHyperspaceBurst(w,g);if(cancelJump(w,g.id)){g.waitJump=null;g.craftWait=null;g.sidestep=null;}}

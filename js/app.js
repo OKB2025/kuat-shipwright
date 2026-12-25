@@ -9723,7 +9723,7 @@ function trialStep(dt){
  // A craft's stick is shaped (gentle near the centre) so its fast rates still allow fine aim.
  const sh=v=>cr?v*(.35+.65*v*v):v,tau=trialRateBase(p,cr).tau,lg=Math.min(cr?3:.9,.9/tau);/* 2026-12-26 no quicker than the ship can stop at the level */
  const want=blocked?[0,0,0]:[sh(stick.x)*max[0],trial.rudder/2*max[1],sh(stick.y)*max[2]];
- if(trial.level&&!blocked){want[0]=C.clamp(-a.bank*lg,-max[0],max[0]);want[2]=C.clamp(-a.pitch*lg,-max[2]||-.01,max[2]||.01);if(Math.abs(a.bank)<.003&&Math.abs(a.pitch)<.003&&Math.abs(trial.w[0])<.003&&Math.abs(trial.w[2])<.003){trial.level=false;trial.w[0]=trial.w[2]=0;}}
+ if(trial.level&&!blocked){const sink=tv.dot(trial.V,a.f)/Math.max(1,tv.len(trial.P));/* 2026-12-26 the horizon turns away under a ship that runs on (its way ahead over the distance to the centre, rad/s): the level is held against it, or near its top speed the ship hung a quarter of a degree high and the levelling never came to its end */want[0]=C.clamp(-a.bank*lg,-max[0],max[0]);want[2]=C.clamp(-a.pitch*lg-sink,-max[2]||-.01,max[2]||.01);if(Math.abs(a.bank)<.003&&Math.abs(a.pitch)<.003&&Math.abs(trial.w[0])<.003&&Math.abs(trial.w[2]+sink)<.003){trial.level=false;trial.w[0]=trial.w[2]=0;}}
  // 2026-12-26 (user「回転したらそのままではなく逆方向の力をかけて慣性でそのまま回らないように(FBY的な)」): the turn is flown by wire. The controls order a rate; the thrusters work with their full force (from rest to the full rate in
  // tau) until the ship has it, against the turn too as soon as the controls are let go, and ease off only within `near` of the full rate ★. Their force was asked for in the measure of what was still missing, and the rate then closed in
  // by that share again: without throttle a fighter rolled on for eight seconds.
@@ -9936,7 +9936,7 @@ function trialPowerStep(dt,want){
  me.energy=en.E;got.load=P>0?got.draw/P:0;me.load=P>0?(got.draw+(solved.cooling?.draw||0))/P:0;
  if(me.pw){me.pw.wpn=got.weapons;me.pw.drawNonCooling=got.draw;}
  // v24 Spare power left after this step's loads charges the hyperdrive.
- if(typeof C.hyperChargeStep==='function'){const jw=C.hyperChargeStep(me,P,got.draw+(solved.cooling?.sourceDraw??solved.cooling?.draw??0),dt);/* the source draw, as Core counts it (physics review 2026-11-17) */if(me.pw)me.pw.hyper=jw;if(P>0)me.load+=jw/P;}
+ if(typeof C.hyperChargeStep==='function'){if(!trial.rts)me.noJump=!trial.jump;/* 2026-12-26 (Core, hyperChargeStep) */const jw=C.hyperChargeStep(me,P,got.draw+(solved.cooling?.sourceDraw??solved.cooling?.draw??0),dt);/* the source draw, as Core counts it (physics review 2026-11-17) */if(me.pw)me.pw.hyper=jw;if(P>0)me.load+=jw/P;}
  if(typeof C.mainStoreChargeStep==='function'){const cw=C.mainStoreChargeStep(me,P,got.draw+(solved.cooling?.sourceDraw??solved.cooling?.draw??0)+(me.pw?.hyper||0),dt);if(me.pw)me.pw.mainStore=cw;if(P>0)me.load+=cw/P;}/* 2026-12-19 #156 spare power charges the charging zones, after the hyperdrive (as fleetPowerStep) */
  C.heatAccrue(me,got,solved.cooling?.fixed||0,dt);
  // The world updates a battle unit's thermal state. Solo practice owns one
@@ -11104,7 +11104,7 @@ function escortPowerStep(e,dt,throttle){
  {const raw=e.f||(e.R?trialCol(e.R,0):null),f=raw?tv.norm(raw):null,f0=u._turnF,rate=(e.p?.turnRate||0)*C.craftTurnSupport(u);u.turnUse=f&&f0&&dt>0&&rate>0?C.clamp(Math.acos(C.clamp(tv.dot(f,f0),-1,1))/(rate*dt),0,1):0;if(f&&dt>0)u._turnF=[f[0],f[1],f[2]];}/* 2026-12-05 the manoeuvring thrusters draw only while it turns */
  const gov=C.heatGovernor(u);u.heatGov=gov;const solved=C.allocateShipPower(u,s,{throttle:u.maneuver,motionScale:C.motionScaleOf(u)/* 2026-12-08 stowed with its flagship: the physical scale, as the flagship */,shields:Math.max(0,e.p.grid?.Ds||0)*s.shield,shieldGovernor:gov.shield/* 2026-12-11 the thermal governor holds the refill back as Core's fleet step and the trial do (the refill now takes the whole spare output; without it an escort's deploy outran its heat) */,weapons:0},dt,'balanced');
  // v24 An escort's hyperdrive charges from its spare power like the flagship's (C.hyperChargeStep).
- if(typeof C.hyperChargeStep==='function')C.hyperChargeStep(u,solved?.P||0,(solved?.got?.draw||0)+(solved?.cooling?.sourceDraw??solved?.cooling?.draw??0),dt);
+ u.noJump=!trial.jump;/* 2026-12-26 (Core, hyperChargeStep) */if(typeof C.hyperChargeStep==='function')C.hyperChargeStep(u,solved?.P||0,(solved?.got?.draw||0)+(solved?.cooling?.sourceDraw??solved?.cooling?.draw??0),dt);
  const ctx={time:trial.t||0,rand:Math.random,ev:()=>{},out:()=>{},sunk:()=>{},hit:()=>{}};C.swDecay(u,dt,ctx);C.heatTick(ctx,u,dt);
  if(dt>0)C.shieldRechargeStep(u,s,dt,{ctx})/* 2026-12-07 (physics review): deploying with the flagship refills its field, which only this step fills and ends */;
  return C.propulsionMotion(u);
