@@ -6713,6 +6713,8 @@ root.KS_EN={
   "地表：これ以上は降下できません": "The ground: cannot descend further.",
   "雲の底：これ以上は降下できません": "The bottom of the clouds: cannot descend further.",
   "地表に接近中": "Approaching the ground",
+  "造船リングに接触": "Touching the shipyard ring",
+  "前方に造船リング": "Shipyard ring ahead",
   "地形に衝突": "Hit the terrain",
   "水が深くて進めません": "The water is too deep to go on",
   "斜面が急で進めません": "The slope is too steep to go on",

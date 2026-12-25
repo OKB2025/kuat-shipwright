@@ -1261,6 +1261,14 @@ vec3 kuat(vec3 n,float view,float foot,float sun,float day,float night,vec3 rd,v
  vec3 dayc=mix(g,vec3(0.92,0.94,0.97),cl*0.85)*(vec3(0.04)+uSunCol*(1.1*max(0.0,sun)))+uSunCol*vec3(1.0,0.95,0.85)*spec*day;
  float city=(land+coast*1.5)*(1.0-ice)*smoothstep(0.55,0.9,vn(n*140.0))*mix(0.35,1.0,smoothstep(0.6,0.9,vn(n*420.0)))*(1.0-cl*0.7);
  return dayc*day+vec3(1.0,0.72,0.42)*city*night*0.9*cityK;}
+// The lamps of Kuat's night side (2026-12-25, user「クアットの造船リングや都市地形も」, after a picture): grains of gold in clusters, and here and there a town whose rings and ways are seen, round or six-cornered. A pattern: the towns one comes down to (TOWN) are not the same ones.
+float kh(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float kuatLamps(vec3 n,float foot,float land){
+ vec3 a=abs(n);vec2 f=a.x>a.y&&a.x>a.z?n.yz/n.x:a.y>a.z?n.zx/n.y:n.xy/n.z;float face=a.x>a.y&&a.x>a.z?1.0+step(0.0,n.x):a.y>a.z?3.0+step(0.0,n.y):5.0+step(0.0,n.z);vec2 g=f*7.0,c=floor(g);float s=0.0;
+ for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){vec2 k=c+vec2(float(i),float(j)),w=k+face*17.0;float r1=kh(w);if(r1>0.22)continue;vec2 q=g-k-0.5-0.35*vec2(kh(w+3.1)-0.5,kh(w+7.7)-0.5);float R=0.20+0.26*kh(w+1.3),l=length(q),o=l,t=kh(w+5.9)*1.05,cs=cos(t),sn=sin(t);if(l>R*1.5)continue;vec2 p=vec2(cs*q.x+sn*q.y,cs*q.y-sn*q.x),b=abs(p);if(kh(w+9.3)<0.5)o=max(b.x,b.x*0.5+b.y*0.866);o/=R;
+  float e=max(0.022,foot*7.0*1.2/R),line=0.0;for(int m=1;m<4;m++){float x=abs(o-float(m)*0.33);line=max(line,(1.0-smoothstep(e*0.4,e,x))*0.022/e);}float ray=min(b.x,min(abs(p.x*0.5-p.y*0.866),abs(p.x*0.5+p.y*0.866)))/R;line=max(line,(1.0-smoothstep(e*0.3,e*0.8,ray))*0.7*0.022/e*step(o,1.0));s+=line*1.9+0.16*(1.0-smoothstep(0.5,1.1,o))*step(0.45,vn(n*900.0))+0.5*exp(-o*o*30.0);}
+ float l=clamp(log2(0.42/max(foot,1e-6)),4.0,10.6),k=exp2(floor(l)),fine=mix(smoothstep(0.60,0.82,vn(n*k+k)),smoothstep(0.60,0.82,vn(n*k*2.0+k*2.0)),fract(l));/* grains as fine as the picture shows them, from any height */
+ float mass=smoothstep(0.50,0.78,vn(n*47.0+vec3(3.0))*0.62+vn(n*171.0+vec3(1.0))*0.38);return (s*(0.35+0.9*fine)+mass*(0.10+2.3*fine)+0.35*fine*smoothstep(0.80,0.95,fine)*smoothstep(0.35,0.6,vn(n*19.0)))*land;}
 // A gas giant: cloud bands by latitude, sheared into eddies, with pale storms.
 vec3 gasGiant(vec3 n,float sun){
  float lat=dot(n,uAxis),warp=fbm(n*3.0+vec3(2.0))-0.5;
@@ -1371,7 +1379,7 @@ void main(){
 #if PK==0
   vec3 col=coruscant(n,view,foot,sun,day,night);
 #elif PK==1
-  vec3 col=kuat(n,view,foot,sun,day,night,rd,vec3(0.0),0.0,1.0);
+  vec3 col=kuat(n,view,foot,sun,day,night,rd,vec3(0.0),0.0,0.35);if(night>0.0){float ct=fbm(n*2.6+vec3(1.7))+0.32*fbm(n*8.0+vec3(4.0)),la=smoothstep(0.49,0.52,ct)*(1.0-smoothstep(0.78,0.86,abs(dot(n,uAxis)))),cl=smoothstep(0.52,0.78,fbm(n*6.0+vec3(0.0,3.0,1.0))+0.25*fbm(n*22.0));col+=vec3(1.0,0.66,0.26)*kuatLamps(n,foot/uR,la)*night*(1.0-0.6*cl);}
 #elif PK==2
   vec3 col=kuat(n,view,foot,sun,day,night,rd,own?vec3(1.0+uLook.x*5.3,3.0+uLook.x*2.1,2.0+uLook.x*7.7):vec3(5.3,2.1,7.7),own?uLook.y:0.03,own?uLook.z:1.0);
 #elif PK==3
@@ -1441,8 +1449,38 @@ const CITY_TOWERS = [
   {name: 'arch', ratio: [2.2, 3.2], flat: .36, hold: cityStack(false, [[.55, .5], [.64, .495, .5], [.73, .475, .5], [.81, .43, .5], [.88, .37, .5], [.94, .29, .5], [.98, .2, .5], [1, .1, .5]])},
   {name: 'dome', ratio: [.3, .3], flat: 1, hold: cityStack(true, [[.42, .5], [.55, .475], [.67, .455], [.77, .41], [.86, .345], [.92, .26], [.96, .15], [1, .055]])},
   {name: 'dish', ratio: [.42, .42], flat: 1, hold: [...cityStack(true, [[.15, .345], [.38, .318]]), [.44, .37, .37, true, .38], [.5, .465, .465, true, .44], [.64, .5, .5, true, .5], ...cityStack(true, [[.76, .485], [.86, .43], [.93, .335], [.98, .215], [1, .1]]).map(h => [...h, .6])]}];
+// ---------- Towns on a world with land (Kuat) ----------
+// User 2026-12-25「クアットの造船リングや都市地形も」, with a picture of the planet: clusters of lamps, some of them round or six-cornered. ★ all sizes and shares.
+// In most of the fields of 26 km stands a town, where a place is found that is dry and gentle: its ground is levelled (landAt), a river that goes through it keeps its bed between embankments with no blocks near it, and on it stand the city's blocks and towers, lower and the higher towards its middle. Heights in a town are over its own ground (cityBase).
+// cityLand: 0 while the city's functions speak of a world that is all city, else the kind of world whose towns they speak of (cityWorld; the flight and the renderer say it before they ask).
+const TOWN = Object.freeze({cell: 26000, share: .8, least: 2300, most: 7400, rim: 1.3/* its levelled ground goes over into the land by here, in radii */, edge: 780/* m: no square's middle is nearer to the edge */, tries: 9, see: 30000}), towns = new Map(), townSquares = new Map(); let cityLand = 0;
+function cityWorld(kind) { const k = LAND.kinds[kind]?.towns ? kind : 0; if (k !== cityLand) { cityLand = k; townSquares.clear(); } return kind === 0 || k > 0; }
+// The town of a field, or null.
+function townIn(kind, i, j) {
+  const key = (kind * 65536 + i + 32768) * 65536 + j + 32768, was = towns.get(key); if (was !== undefined) return was; if (towns.size > 6000) towns.clear(); let t = null; const r = k => cityRand(i, j, 700 + k);
+  if (LAND.kinds[kind]?.towns && r(0) < TOWN.share) for (let n = 0; n < TOWN.tries && !t; n++) { const R = TOWN.least + (TOWN.most - TOWN.least) * r(1 + n * 4) ** 1.4 * (1 - n / TOWN.tries * .75)/* a smaller one where a large one finds no room */, free = TOWN.cell / 2 - R * TOWN.rim, u = (i + .5) * TOWN.cell + (r(2 + n * 4) * 2 - 1) * free, v = (j + .5) * TOWN.cell + (r(3 + n * 4) * 2 - 1) * free; let lo = Infinity, hi = -Infinity, sum = 0, ok = true, k = 0;
+    for (; k < 37 && ok; k++) { const a = k * 2.399963, d = R * 1.22 * Math.sqrt(k / 36), h = landAt(kind, u + Math.cos(a) * d, v + Math.sin(a) * d, 400, true); lo = Math.min(lo, h); hi = Math.max(hi, h); sum += h; ok = h > 4 && h < 900 && hi - lo < 420; }
+    if (ok) t = {key, u, v, r: R, level: Math.max(8, Math.round(sum / k)), six: r(50) < .45 ? 1 : 0, a: r(51) * Math.PI / 3, seed: r(52)}; }
+  towns.set(key, t); return t;
+}
+// How far a place is from the middle of a town (m); the edge of a six-cornered one is as far at its corners as on its sides.
+const townOut = (t, u, v) => { const x = u - t.u, z = v - t.v; if (!t.six) return Math.hypot(x, z); const c = Math.cos(t.a), s = Math.sin(t.a), p = Math.abs(c * x + s * z), q = Math.abs(c * z - s * x); return Math.max(p, p * .5 + q * .8660254) / .9; };
+// The town whose ground a place is on, or null; and the height of the street there.
+const townAt = (kind, u, v) => { const t = townIn(kind, Math.floor(u / TOWN.cell), Math.floor(v / TOWN.cell)); return t && Math.hypot(u - t.u, v - t.v) < t.r * TOWN.rim ? t : null; };
+const cityBase = (u, v) => cityLand && townAt(cityLand, u, v)?.level || 0;
+function townSquare(i, j) {
+  const key = i * 1048576 + j, was = townSquares.get(key); if (was) return was; if (townSquares.size > 24000) townSquares.clear(); const x = (i + .5) * CITY.cell, z = (j + .5) * CITY.cell, t = townAt(cityLand, x, z), out = t ? townOut(t, x, z) : Infinity;
+  let dry = out < t?.r - TOWN.edge; if (dry) { landAt(cityLand, x, z, 400, true); dry = landAt.shore > 640; const s = CITY.cell / 5; for (let k = landAt.shore > 2400 ? 25 : 0; k < 25 && dry; k++) { landAt(cityLand, x + (k % 5 - 2) * s, z + (Math.floor(k / 5) - 2) * s, 400, true); dry = landAt.shore > 150; }/* the middle's distance is worked out from the slope there, and misses a bend (never one from beyond 1.2 km: 469 towns) */ }
+  if (!dry) { const q = {i, j, key, bare: true, core: 0, plan: 0, turn: 0, rise: 0, seed: 0, dome: false, towers: []}; townSquares.set(key, q); return q; }
+  const r = k => cityRand(i, j, k), core = Math.max(0, 1 - out / (t.r * .62)) * (.45 + .55 * t.r / TOWN.most), q = {i, j, key, town: t, core, plan: Math.floor(r(1) * CITY.plans), turn: Math.floor(r(2) * 4), rise: .16 + .16 * r(3) + .5 * core, seed: r(4), dome: r(5) < .03, towers: []};
+  const add = (kind, h, k) => { const T = CITY_TOWERS[kind], w = Math.min(300, h / (T.ratio[0] + (T.ratio[1] - T.ratio[0]) * r(k))), free = CITY.cell / 2 - CITY.street - w * .55; q.towers.push({kind, u: x + (r(k + 1) * 2 - 1) * free, v: z + (r(k + 2) * 2 - 1) * free, w, d: w * T.flat, h, a: kind === 5 || r(k + 3) < .5 ? Math.floor(r(k + 4) * 4) * Math.PI / 2 : r(k + 4) * 6.283, seed: r(k + 5)}); };
+  if (q.dome) { const dish = r(6) < .5, w = 620 + 200 * r(7), T = CITY_TOWERS[dish ? 7 : 6]; q.towers.push({kind: dish ? 7 : 6, u: x, v: z, w, d: w, h: w * T.ratio[0], a: 0, seed: r(8)}); }
+  else { const n = Math.floor(core * 2.6 + r(9) * .9); for (let k = 0; k < n; k++) { const c = r(20 + k * 10), kind = c < .22 ? 0 : c < .4 ? 1 : c < .56 ? 2 : c < .76 ? 3 : c < .95 ? 4 : 5, tall = r(21 + k * 10); add(kind, kind === 5 ? 110 + 120 * tall : (110 + 260 * tall ** 1.6) * (1 + 1.6 * core * r(22 + k * 10)), 23 + k * 10); } }
+  townSquares.set(key, q); return q;
+}
 const citySquares = new Map();
 function citySquare(i, j) {
+  if (cityLand) return townSquare(i, j);
   const key = i * 1048576 + j, was = citySquares.get(key); if (was) return was; if (citySquares.size > 24000) citySquares.clear();
   const r = k => cityRand(i, j, k), core = cityCore(i, j), q = {i, j, key, core, plan: Math.floor(r(1) * CITY.plans), turn: Math.floor(r(2) * 4), rise: .7 + .55 * r(3) + .45 * core, seed: r(4), dome: r(5) < .014, towers: []}, x = (i + .5) * CITY.cell, z = (j + .5) * CITY.cell;
   const add = (kind, h, k) => { const t = CITY_TOWERS[kind], w = Math.min(430, h / (t.ratio[0] + (t.ratio[1] - t.ratio[0]) * r(k))), free = CITY.cell / 2 - CITY.street - w * .55; q.towers.push({kind, u: x + (r(k + 1) * 2 - 1) * free, v: z + (r(k + 2) * 2 - 1) * free, w, d: w * t.flat, h, a: kind === 5 || r(k + 3) < .5 ? Math.floor(r(k + 4) * 4) * Math.PI / 2 : r(k + 4) * 6.283, seed: r(k + 5)}); };
@@ -1451,7 +1489,7 @@ function citySquare(i, j) {
   citySquares.set(key, q); return q;
 }
 // clear {u, v, r}: a round field where nothing is built (the vehicles' trial).
-const cityOpen = (i, j, clear, ruins) => !!clear && Math.hypot((i + .5) * CITY.cell - clear.u, (j + .5) * CITY.cell - clear.v) < clear.r + CITY.cell * .72 || !!ruins && ruins.bare.has(i * 1048576 + j)/* what was cleared by a great shot */;
+const cityOpen = (i, j, clear, ruins) => !!clear && Math.hypot((i + .5) * CITY.cell - clear.u, (j + .5) * CITY.cell - clear.v) < clear.r + CITY.cell * .72 || !!ruins && ruins.bare.has(i * 1048576 + j)/* what was cleared by a great shot */ || cityLand > 0 && !!townSquare(i, j).bare;
 const cityTurn = (k, a, b) => k === 0 ? [a, b] : k === 1 ? [b, -a] : k === 2 ? [-a, -b] : [-b, a];
 // What is solid on a square: boxes {u0, v0, u1, v1, top}, and of a tower turned boxes and round ones {u, v, c, s: its turn, a, b: half its width and depth, r: about half its width, low, top}; id: the building it belongs to (cityThings). ruins: without what was shot away.
 function citySolids(q, ruins) {
@@ -1495,6 +1533,13 @@ function cityStruck(a, b, clear, ruins) {
         else { const A = (g / s.a) ** 2 + (h / s.b) ** 2, B = p * g / s.a ** 2 + q * h / s.b ** 2, D = (p / s.a) ** 2 + (q / s.b) ** 2 - 1; if (A < 1e-20) { if (D > 0) continue; } else { const k = B * B - A * D; if (k < 0) continue; w[0] = Math.max(w[0], (-B - Math.sqrt(k)) / A); w[1] = Math.min(w[1], (-B + Math.sqrt(k)) / A); if (w[0] > w[1]) continue; } } }
       if (best == null || w[0] < best) best = w[0]; }
     if (best != null) return best; if (end >= t1) return null; t = end; if (ti <= tj) i += d[0] > 0 ? 1 : -1; if (tj <= ti) j += d[1] > 0 ? 1 : -1; }
+  return null;
+}
+// The same with heights over the planet's radius, however far the way goes: through the towns one after the other, each with the height of its own streets.
+function cityLine(a, b, clear, ruins) {
+  if (!cityLand) return cityStruck(a, b, clear, ruins); const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], S = TOWN.cell, at = (t, l) => [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t - l]; let i = Math.floor(a[0] / S), j = Math.floor(a[1] / S), t = 0;
+  for (let n = 0; n < 40; n++) { const ti = d[0] > 0 ? ((i + 1) * S - a[0]) / d[0] : d[0] < 0 ? (i * S - a[0]) / d[0] : Infinity, tj = d[1] > 0 ? ((j + 1) * S - a[1]) / d[1] : d[1] < 0 ? (j * S - a[1]) / d[1] : Infinity, end = Math.min(1, ti, tj), T = townIn(cityLand, i, j);
+    if (T && end > t) { const k = cityStruck(at(t, T.level), at(end, T.level), clear, ruins); if (k != null) return t + (end - t) * k; } if (end >= 1) return null; t = end; if (ti <= tj) i += d[0] > 0 ? 1 : -1; if (tj <= ti) j += d[1] > 0 ? 1 : -1; }
   return null;
 }
 // The height of what stands at a place of the city (m over the street), 0 in the open.
@@ -1546,7 +1591,7 @@ function cityFell(ruins, T, y, way = [0, 0, 0]) {
 function cityOff(ruins, T, p, r) { let off = Infinity; for (const s of citySolids(T.q, ruins)) if (s.id === T.id && p[2] - r <= s.top && p[2] + r >= (s.low || 0)) off = Math.min(off, -cityInto(s, p[0], p[1], 0).d); return off; }
 // A shot of kt kilotons at [u, v, height], flying along `way` (a unit vector on the same axes). → {s: how wide the hole is, deep, hurt: how many buildings it touched, falls, field: the round field it cleared}
 function cityHit(ruins, at, way, kt, war, now = 0, clear) {
-  if (!(kt > 0)) return null; const s = war ? 2 * Math.cbrt(.75 * kt / (Math.PI * RUIN.rho)) : Math.cbrt(kt), deep = war ? s / 2 : s / RUIN.rho, out = {s, deep, hurt: 0, falls: [], field: null}, C1 = CITY.cell;
+  if (!(kt > 0) || cityLand && !townAt(cityLand, at[0], at[1])/* in the open country */) return null; const s = war ? 2 * Math.cbrt(.75 * kt / (Math.PI * RUIN.rho)) : Math.cbrt(kt), deep = war ? s / 2 : s / RUIN.rho, out = {s, deep, hurt: 0, falls: [], field: null}, C1 = CITY.cell;
   if (s / 2 >= RUIN.raze) { const f = {u: at[0], v: at[1], r: Math.min(RUIN.most, s / 2), t: now}, old = ruins.burns.find(o => Math.hypot(o.u - f.u, o.v - f.v) + f.r <= o.r * 1.06);/* a shot into what is cleared already: the field glows anew, no other is made */ if (old) { old.t = now; return out; } /* its buildings are gone also when the field is no longer on the short list */
     for (let i = Math.floor((f.u - f.r) / C1); i <= Math.floor((f.u + f.r) / C1); i++) for (let j = Math.floor((f.v - f.r) / C1); j <= Math.floor((f.v + f.r) / C1); j++) { if (cityOpen(i, j, clear, ruins)) continue; const all = Math.hypot((i + .5) * C1 - f.u, (j + .5) * C1 - f.v) < f.r - C1 * .72; if (all) { const key = i * 1048576 + j; ruins.bare.add(key); if (ruins.squares.delete(key)) ruins.own = ruins.own.filter(o => o.T.q.key !== key); } else for (const T of cityThings(citySquare(i, j))) if (Math.hypot(T.u - f.u, T.v - f.v) < f.r) { const e = cityCut(ruins, T, 0), o = e.own.get(T.id); if (o) { e.own.delete(T.id); ruins.own.splice(ruins.own.indexOf(o), 1); } } }
     ruins.burns = ruins.burns.filter(o => Math.hypot(o.u - f.u, o.v - f.v) + o.r > f.r); ruins.burns.push(f); ruins.fields.push(f); if (ruins.fields.length > RUIN.fields) ruins.fields.shift(); ruins.falls = ruins.falls.filter(x => Math.hypot(x.T.u - f.u, x.T.v - f.v) >= f.r); ruins.heaps = ruins.heaps.filter(x => Math.hypot(x.u - f.u, x.v - f.v) >= f.r); ruins.n++; out.field = f; return out; }
@@ -1614,6 +1659,156 @@ function cityMesh(kind, fine, pick) {
   if (kind < 6 && kind !== 5) box(-.013, -.013, .013, .013, .985, 1.004, 3);
   return new Float32Array(V);
 }
+// ---------- The shipyard ring of Kuat ----------
+// User 2026-12-25「クアットの造船リングや都市地形も」, with two pictures (the ring about the planet; a stretch of it from near by). ★ all sizes and shares.
+// Nothing is stored: the ring is cut into stretches of about 109 km, and what stands in a stretch follows from its number; what stands on a face of it, from the face's and the square's. What is drawn is what a hull or a round meets.
+// In a stretch's own frame x runs along the ring, y along the planet's axis, z outward; its middle lies on the circle of radius r0.
+// rail: the two great beams (z); fit, fine: the squares (m) on which fittings stand; reach, close: how far off they are drawn; near: stretches to each side that are models in the ships' own picture, the rest is drawn behind them; from: nearer than this (m) to the ring there are such.
+const YARD = Object.freeze({long: 109000, wide: 114000, high: 52000, rail: [-68000, 60000], fit: 2048, fine: 512, reach: 26000, close: 5000, near: 3, from: 4.2e5, far: 7.5e5, tall: 1600/* no fitting is higher */, over: 13000/* no body stands farther out over the end of its stretch */});
+// The shapes: planes n·p ≤ d of a body in the cube −1 … 1, its own way up +y. 0 box, 1 blunt pyramid, 2 ramp, 3 drum, 4 a hull on the stocks.
+const YARD_TOP = .62, YARD_SHAPES = (() => { const box = [[1, 0, 0, 1], [-1, 0, 0, 1], [0, 1, 0, 1], [0, -1, 0, 1], [0, 0, 1, 1], [0, 0, -1, 1]], s = (1 - YARD_TOP) / 2, m = 1 - s;
+  return [box, [[1, s, 0, m], [-1, s, 0, m], [0, 1, 0, 1], [0, -1, 0, 1], [0, s, 1, m], [0, s, -1, m]], [[1, 0, 0, 1], [-1, 0, 0, 1], [0, 1, 0, 1], [0, -1, 0, 1], [0, 0, -1, 1], [0, .5, 1, .5]],
+    [...Array.from({length: 10}, (_, i) => [Math.cos(i * Math.PI / 5), 0, Math.sin(i * Math.PI / 5), Math.cos(Math.PI / 10)]), [0, 1, 0, 1], [0, -1, 0, 1]], [[1, 0, .5, .5], [-1, 0, .5, .5], [0, 1, .42, .58], [0, -1, .42, .58], [0, 0, -1, 1]]]; })();
+// The ways a body can stand: 0 +y, 1 −y, 2 +z, 3 −z, 4 +x, 5 −x. Its own (x, y, z) → the stretch's, turns only.
+const yardTurn = (d, x, y, z) => d === 0 ? [x, y, z] : d === 1 ? [x, -y, -z] : d === 2 ? [x, -z, y] : d === 3 ? [x, z, -y] : d === 4 ? [y, -x, z] : [-y, x, z];
+let yardNow = null;
+// planet: {radius, axis, yard: the radius of the ring in planet radii}
+function yardOf(planet) {
+  if (!(planet?.yard > 1) || !(planet.radius > 0)) return null; const R = planet.radius, r0 = R * planet.yard; if (yardNow && yardNow.R === R && yardNow.r0 === r0 && yardNow.axis === planet.axis) return yardNow;/* asked for every round on its way */ const a = planet.axis || [0, 1, 0], key = [R, r0, ...a].join(); if (yardNow?.key === key) { yardNow.axis = planet.axis; return yardNow; }
+  const l = Math.hypot(...a), y = a.map(v => v / l), e = Math.abs(y[0]) < .9 ? [1, 0, 0] : [0, 0, 1], d = e[0] * y[0] + e[1] * y[1] + e[2] * y[2], q = e.map((v, i) => v - y[i] * d), m = Math.hypot(...q), e1 = q.map(v => v / m), e2 = [y[1] * e1[2] - y[2] * e1[1], y[2] * e1[0] - y[0] * e1[2], y[0] * e1[1] - y[1] * e1[0]], n = Math.max(12, Math.round(2 * Math.PI * r0 / YARD.long));
+  return yardNow = {key, R, r0, n, axis: planet.axis, L: 2 * Math.PI * r0 / n, y, e1, e2, parts: [], fits: new Map()};
+}
+// The frame of stretch i: [x, y, z] ways about the planet's centre, its middle at z·r0.
+function yardFrame(Y, i) { const f = i * 2 * Math.PI / Y.n, c = Math.cos(f), s = Math.sin(f), z = [0, 1, 2].map(k => Y.e1[k] * c + Y.e2[k] * s), x = [0, 1, 2].map(k => Y.e2[k] * c - Y.e1[k] * s); return [x, Y.y, z]; }
+const yardDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const yardIndex = (Y, p) => { const f = Math.atan2(yardDot(p, Y.e2), yardDot(p, Y.e1)); return ((Math.round(f / (2 * Math.PI) * Y.n) % Y.n) + Y.n) % Y.n; };
+const yardIn = (Y, i, p) => { const F = yardFrame(Y, i); return [yardDot(p, F[0]), yardDot(p, F[1]), yardDot(p, F[2]) - Y.r0]; };
+const yardOut = (Y, i, q) => { const F = yardFrame(Y, i), z = q[2] + Y.r0; return [0, 1, 2].map(k => F[0][k] * q[0] + F[1][k] * q[1] + F[2][k] * z); };
+// How far a place is from the band the ring fills (0 in it).
+function yardOff(Y, p) { const y = yardDot(p, Y.y), r = Math.sqrt(Math.max(0, yardDot(p, p) - y * y)) - Y.r0; return Math.hypot(Math.max(0, Math.abs(y) - YARD.high), Math.max(0, Math.abs(r) - YARD.wide)); }
+// The bodies of a stretch: {p: middle, h: half sizes, s: shape, d: its way up, m: what it is made of (0 plating, 1 blue light, 2 yellow light, 3 a hull on the stocks), big: seen from space}.
+function yardParts(Y, i) {
+  i = ((i % Y.n) + Y.n) % Y.n; if (Y.parts[i]) return Y.parts[i]; let n = 0; const r = () => cityRand(i, n++, 900), L = Y.L / 2, out = [], put = (x, y, z, hx, hy, hz, o) => { const q = {p: [x, y, z], h: [hx, hy, hz], s: 0, d: 0, m: 0, big: false, seed: r(), ...o}; out.push(q); return q; }, B = {big: true}, [zi, zo] = YARD.rail, hub = i % 15 === 7, comb = !hub && cityRand(i, 1, 901) < .13;
+  for (const z of [zi, zo]) { const l = L * (1 + z / Y.r0); put(0, 0, z, l + 1200, 4300, 6200, B); let x = -l; while (x < l - 1) { let w = 9000 + 19000 * r(); if (l - (x + w) < 8000) w = l - x; const hy = 6200 + 6800 * r() ** 1.4, hz = 7600 + 5200 * r(), y = (r() - .5) * 3600, c = x + w / 2, zz = z + (r() - .5) * 2600, blunt = r() < .22;
+      put(c, y, zz, w / 2 - 300 - 900 * r(), hy, hz, {...B, s: blunt ? 1 : 0, d: r() < .5 ? 0 : 1});
+      for (const up of [1, -1]) { if (r() < .45) { const h = 1100 + 2300 * r(); put(c + (r() - .5) * w * .3, y + up * (hy + h - 60), zz + (r() - .5) * hz * .7, w * (.12 + .16 * r()), h, hz * (.25 + .3 * r()), {s: r() < .6 ? 1 : 0, d: up > 0 ? 0 : 1}); }
+        if (r() < .34) { const h = 3800 + 6200 * r(), t = 380 + 700 * r(); put(c + (r() - .5) * w * .7, y + up * (hy + h - 60), zz + (r() - .5) * hz * 1.2, t, h, t, {s: r() < .5 ? 3 : 1, d: up > 0 ? 0 : 1, big: h > 7000}); } }
+      x += w; } }
+  // The beams across, and two along between the rails.
+  const mid = (zi + zo) / 2, half = (zo - zi) / 2; for (let k = 0; k < 4; k++) put(-L + (k + .5) * L / 2, (r() - .5) * 2400, mid, 1400 + 1100 * r(), 1800 + 1300 * r(), half, B); for (const z of [-27000, 17000]) if (hub || r() < .8) put(0, (r() - .5) * 2000, z, L * (1 + z / Y.r0) + 500, 900 + 500 * r(), 1000 + 700 * r(), B);
+  // The decks between them.
+  for (let k = 0; k < 4; k++) { const x = -L + k * L / 2, a = zi + 14500, b = zo - 14500, cut = [a, a + (b - a) * (.24 + .16 * r()), a + (b - a) * (.6 + .16 * r()), b]; for (let j = 0; j < 3; j++) { if (r() > (hub ? 1 : .6)) continue; const hz = (cut[j + 1] - cut[j]) / 2 - 1200, z = (cut[j] + cut[j + 1]) / 2, hx = L / 4 - 2600 - 1500 * r(), hy = 1300 + 2100 * r(), y = (r() - .5) * 5200;
+      put(x, y, z, hx, hy, hz, B); for (const up of [1, -1]) if (r() < .5) { const h = 1500 + 3000 * r() * r(), sx = .3 + .45 * r(), sz = .3 + .45 * r(); put(x + (r() - .5) * hx * (1 - sx), y + up * (hy + h - 60), z + (r() - .5) * hz * (1 - sz), hx * sx, h, hz * sz, {s: r() < .5 ? 1 : 0, d: up > 0 ? 0 : 1, big: h > 2300}); }
+      if (r() < .3) put(x, y + hy + 30, z + hz * .9 * (r() < .5 ? 1 : -1), hx * .94, 90, 140, {m: 1}); } }
+  // The docks on the outer side: a deck over a deck, piers between, blue light under the lip, and hulls on the stocks.
+  if (comb) for (let k = 0; k < 9; k++) { const z = 14000 + 8000 * r(); put(-L + (k + .5) * L / 4.5, (r() - .5) * 1500, zo + 9000 + z, 1300 + 500 * r(), 2300 + 900 * r(), z, B); }
+  else for (let k = 0; k < 4; k++) { if (r() > .74) continue; const w = 9200 + 2600 * r(), x = (-L + (k + .5) * L / 2) * (1 + zo / Y.r0) + (r() - .5) * 1500, deep = 7000 + 4500 * r(), z = zo + 9000 + deep, y = (r() - .5) * 3000, gap = 1900 + 900 * r();
+    put(x, y + gap + 480, z, w, 480, deep, {...B, s: 0}); put(x, y + gap + 1500, z - deep * .35, w * .8, 640, deep * .5, {s: 1}); put(x, y - gap - 420, z - deep * .16, w * .97, 420, deep * .84, {}); put(x, y - gap - 1500, zo + 9000 + deep * .5, w * .9, 760, deep * .5, {s: 2, d: 1});
+    put(x, y + gap - 170, z + deep - 420, w * .98, 230, 160, {m: 1}); put(x, y + gap + 1420, z + deep * .15 + 60, w * .78, 260, 90, {m: 1}); put(x, y - gap + 60, z + deep * .66 - 500, w * .95, 60, 110, {m: 1}); put(x, y + gap - 200, zo + 13400, w * .96, 90, 130, {m: 2});
+    const m = Math.max(2, Math.round(w / 2600)), s = 2 * w / m; for (let j = 0; j <= m; j++) put(x - w + j * s, y, z - deep * .2, 210, gap + 40, deep * .8 - 300, {}); for (let j = 0; j < m; j++) if (r() < .62) { const l = 600 + 350 * r(); put(x - w + (j + .5) * s, y + (r() - .5) * gap * .5, z + deep * .3 - 400, l * .56, l * .2, l, {s: 4, m: 3}); } }
+  // Masts toward the planet, some with a dish.
+  for (let k = 0; k < 3; k++) if (r() < .5) { const h = 5000 + 8000 * r(), t = 420 + 500 * r(), x = (r() - .5) * 1.8 * L; put(x, (r() - .5) * 3000, zi - 8500 - h, t, t, h, {s: 3, d: 3, big: h > 9000}); if (r() < .5) put(x, 0, zi - 8500 - 2 * h, t * 4.5, t * 4.5, t * .8, {s: 1, d: 2}); }
+  if (hub) { put(0, 8200, mid + 2000, 27000, 8800, 47000, {...B, s: 1}); put(0, -8200, mid + 2000, 27000, 8800, 47000, {...B, s: 1, d: 1}); put(0, 22000, mid, 12000, 5600, 21000, {...B, s: 1}); put(0, -21000, mid, 10000, 4600, 17000, {...B, s: 1, d: 1}); for (const [x, z, h] of [[0, mid, 11500], [-7000, mid + 14000, 7000], [6000, mid - 13000, 8000]]) put(x, 26000 + h, z, 1300, h, 1300, {...B, s: 3}); put(0, 0, zo + 24000, 15000, 7000, 16000, {...B, s: 1, d: 2}); }
+  return Y.parts[i] = out;
+}
+// The faces that carry fittings: [way, half along a, half along b, height of the face over the middle]; a and b: which of x, y, z they run along.
+const YARD_FACE = [[0, 2], [0, 2], [0, 1], [0, 1], [2, 1], [2, 1]];
+function yardFace(q, d) {
+  if (q.m || q.s === 3 || q.s === 4) return null; const up = d >> 1 === 0 ? 1 : d >> 1 === 1 ? 2 : 0, [a, b] = YARD_FACE[d], own = d === q.d; if (q.s && !own && (d ^ 1) !== q.d) return null; if (q.s === 2 && own) return null; const k = q.s === 1 && own ? YARD_TOP : 1;
+  const n = Math.floor(2 * q.h[a] * k / YARD.fit), m = Math.floor(2 * q.h[b] * k / YARD.fit); return n > 0 && m > 0 ? {d, up, a, b, n, m, top: q.p[up] + (d & 1 ? -1 : 1) * q.h[up], sign: d & 1 ? -1 : 1, a0: q.p[a] - n * YARD.fit / 2, b0: q.p[b] - m * YARD.fit / 2} : null;
+}
+const yardInside = (q, p, more = 0) => { for (const k of [0, 1, 2]) if (Math.abs(p[k] - q.p[k]) > q.h[k] + more) return false; return true; };
+// What stands on one square (j, k) of a face; fine: the small things on one of its sixteen parts (f).
+function yardFit(Y, i, e, d, j, k, f = -1) {
+  const key = (((i * 256 + e) * 6 + d) * 64 + j) * 64 + k, id = f < 0 ? key : -(key * 16 + f) - 1; let was = Y.fits.get(id); if (was) return was; if (Y.fits.size > 9000) Y.fits.clear();
+  const l = yardParts(Y, i), q = l[e], F = yardFace(q, d), S = f < 0 ? YARD.fit : YARD.fine, A = F.a0 + j * YARD.fit + (f < 0 ? 0 : (f & 3) * S) + S / 2, D = F.b0 + k * YARD.fit + (f < 0 ? 0 : (f >> 2) * S) + S / 2, at = (a, b, h) => { const p = [0, 0, 0]; p[F.a] = a; p[F.b] = b; p[F.up] = F.top + F.sign * h; return p; }, mid = at(A, D, 40), out = [];
+  if (!l.some((o, x) => x !== e && !o.m && yardInside(o, mid, -S * .2))) { let n = 0; const r = () => cityRand(key & 0x7fffffff, n++, 940 + f + Math.floor(key / 0x80000000) * 17), put = (a, b, ha, hb, h, o) => { const x = [0, 0, 0]; x[F.a] = ha; x[F.b] = hb; x[F.up] = h; out.push({p: at(a, b, h - 2), h: x, s: 0, d, m: 0, seed: r(), ...o}); };
+    if (f < 0) { const c = 2 + Math.floor(r() * 5); for (let z = 0; z < c; z++) { const ha = 90 + 330 * r() ** 1.5, hb = 90 + 330 * r() ** 1.5, a = A + (r() * 2 - 1) * (S / 2 - ha), b = D + (r() * 2 - 1) * (S / 2 - hb), h = 18 + 120 * r() ** 2.2, t = r(); put(a, b, ha, hb, h, {s: t < .2 ? 1 : 0}); if (t > .72) put(a + (r() - .5) * ha * .7, b + (r() - .5) * hb * .7, ha * .5, hb * .45, h + 12 + 70 * r(), {s: t > .9 ? 1 : 0}); }
+      const t = r(); if (t < .1) { const h = 170 + 560 * r() ** 2, w = 22 + 38 * r(); put(A + (r() - .5) * S * .7, D + (r() - .5) * S * .7, w, w, h, {s: r() < .5 ? 3 : 1}); } else if (t < .2) { const w = 70 + 130 * r(); put(A + (r() - .5) * S * .6, D + (r() - .5) * S * .6, w, w, 40 + 60 * r(), {s: 3}); } else if (t < .27) put(A, D + (r() - .5) * S * .5, S * .42, 9, 10, {m: r() < .6 ? 1 : 2}); }
+    else { const c = 1 + Math.floor(r() * 4.6); for (let z = 0; z < c; z++) { const ha = 7 + 46 * r() ** 2, hb = 7 + 46 * r() ** 2, t = r(); put(A + (r() * 2 - 1) * (S / 2 - ha), D + (r() * 2 - 1) * (S / 2 - hb), t > .93 ? 1.6 : ha, t > .93 ? 1.6 : hb, t > .93 ? 30 + 40 * r() : 2.5 + 11 * r() ** 2, {s: t < .12 ? 1 : t < .22 ? 3 : 0}); } } }
+  Y.fits.set(id, out); return out;
+}
+// All that stands within r of the place q (in stretch i): the bodies, and what is on their faces. fine: the small things too. each(body) → true to stop.
+function yardAbout(Y, i, lo, hi, fine, each) {
+  const l = yardParts(Y, i), T = YARD.tall; for (let e = 0; e < l.length; e++) { const q = l[e]; let near = true, wide = true; for (let k = 0; k < 3; k++) { const a = q.p[k] - q.h[k], b = q.p[k] + q.h[k]; if (lo[k] > b || hi[k] < a) near = false; if (lo[k] > b + T || hi[k] < a - T) wide = false; } if (near && each(q)) return true; if (!wide) continue;
+    for (let d = 0; d < 6; d++) { const F = yardFace(q, d); if (!F) continue; const h0 = (lo[F.up] - F.top) * F.sign, h1 = (hi[F.up] - F.top) * F.sign; if (Math.max(h0, h1) < 0 || Math.min(h0, h1) > T) continue; const S = YARD.fit, j0 = Math.max(0, Math.floor((lo[F.a] - F.a0) / S)), j1 = Math.min(F.n - 1, Math.floor((hi[F.a] - F.a0) / S)), k0 = Math.max(0, Math.floor((lo[F.b] - F.b0) / S)), k1 = Math.min(F.m - 1, Math.floor((hi[F.b] - F.b0) / S)); if ((j1 - j0 + 1) * (k1 - k0 + 1) > 900) continue;
+      for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) { for (const b of yardFit(Y, i, e, d, j, k)) if (each(b)) return true; if (fine && Math.min(h0, h1) < 150/* no small thing is higher */) for (let f = 0; f < 16; f++) { const a = F.a0 + j * S + (f & 3) * YARD.fine, c = F.b0 + k * S + (f >> 2) * YARD.fine; if (lo[F.a] > a + YARD.fine || hi[F.a] < a || lo[F.b] > c + YARD.fine || hi[F.b] < c) continue; for (const b of yardFit(Y, i, e, d, j, k, f)) if (each(b)) return true; } } } }
+  return false;
+}
+// The planes of a body in its stretch's frame: [n, d] with n a unit vector, n·(p − middle) ≤ d.
+const yardPlanes = q => q.planes || (q.planes = YARD_SHAPES[q.s].map(([x, y, z, d]) => { const n = yardTurn(q.d, x, y, z).map((v, k) => v / q.h[k]), l = Math.hypot(...n); return [n[0] / l, n[1] / l, n[2] / l, d / l]; }));
+// How a ball (radius r, about the planet's centre) gets out of what it stands in: the way out, or null when it is free.
+function yardPush(Y, pos, r) {
+  if (yardOff(Y, pos) > r + YARD.tall) return null; const i = yardIndex(Y, pos), p = yardIn(Y, i, pos), start = [...p], fine = r < 60, half = Y.L / 2; let any = false;
+  for (let n = 0; n < 6; n++) { let best = null; for (const [j, w] of [[i, p], ...(Math.abs(p[0]) + r > half - YARD.over ? [[(i + (p[0] > 0 ? 1 : Y.n - 1)) % Y.n, null]] : [])]) { const own = w || yardIn(Y, j, yardOut(Y, i, p)); yardAbout(Y, j, own.map(v => v - r), own.map(v => v + r), fine, q => { let far = -Infinity, way = null; for (const k of yardPlanes(q)) { const d = k[0] * (own[0] - q.p[0]) + k[1] * (own[1] - q.p[1]) + k[2] * (own[2] - q.p[2]) - k[3]; if (d > far) { far = d; way = k; } if (d >= r) return; } if (far < r && (!best || r - far > best.by)) best = {by: r - far, way, j}; }); }
+    if (!best) break; any = true; const F = yardFrame(Y, i), G = yardFrame(Y, best.j), w = [0, 1, 2].map(k => G[0][k] * best.way[0] + G[1][k] * best.way[1] + G[2][k] * best.way[2]); for (let k = 0; k < 3; k++) p[k] += yardDot(w, F[k]) * (best.by + .02); }
+  if (!any) return null; const F = yardFrame(Y, i), d = p.map((v, k) => v - start[k]); return [0, 1, 2].map(k => F[0][k] * d[0] + F[1][k] * d[1] + F[2][k] * d[2]);
+}
+// Where a straight path a → b (about the planet's centre) first meets the ring: {t: its share of the way, n: the way out of what it struck}, or null.
+function yardStruck(Y, a, b, fine = false) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (!(l > 0) || Math.min(yardOff(Y, a), yardOff(Y, b)) > l + YARD.tall) return null; const steps = Math.max(1, Math.ceil(l / 9000)); let best = null;
+  for (let s = 0; s < steps && !best; s++) { const at = t => [0, 1, 2].map(k => a[k] + (b[k] - a[k]) * t), t0 = s / steps, t1 = (s + 1) / steps, A = at(t0), B = at(t1); if (Math.min(yardOff(Y, A), yardOff(Y, B)) > l / steps + YARD.tall) continue; const set = new Set(); for (const e of [A, B]) { const i = yardIndex(Y, e), x = yardIn(Y, i, e)[0]; set.add(i); if (Math.abs(x) > Y.L / 2 - YARD.over) set.add((i + (x > 0 ? 1 : Y.n - 1)) % Y.n); }
+    for (const i of set) { const p = yardIn(Y, i, A), q = yardIn(Y, i, B), d = q.map((v, k) => v - p[k]), lo = p.map((v, k) => Math.min(v, q[k])), hi = p.map((v, k) => Math.max(v, q[k]));
+      yardAbout(Y, i, lo, hi, fine, o => { let u0 = 0, u1 = 1, w = null; for (const k of yardPlanes(o)) { const e = k[0] * (p[0] - o.p[0]) + k[1] * (p[1] - o.p[1]) + k[2] * (p[2] - o.p[2]) - k[3], v = k[0] * d[0] + k[1] * d[1] + k[2] * d[2]; if (v === 0) { if (e > 0) return; continue; } const u = -e / v; if (v < 0) { if (u > u0) { u0 = u; w = k; } } else if (u < u1) u1 = u; if (u0 > u1) return; } const t = t0 + u0 * (t1 - t0); if (!best || t < best.t) { const F = yardFrame(Y, i); best = {t, n: w ? [0, 1, 2].map(k => F[0][k] * w[0] + F[1][k] * w[1] + F[2][k] * w[2]) : null, light: !!o.m && o.m < 3}; } }); } }
+  return best;
+}
+// One of the shapes as triangles: place and normal in the cube, six numbers a corner.
+function yardShape(s) {
+  const T = YARD_TOP, out = [], face = (...v) => { const e = v[1].map((x, k) => x - v[0][k]), f = v[2].map((x, k) => x - v[0][k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n); for (let k = 2; k < v.length; k++) for (const p of [v[0], v[k - 1], v[k]]) out.push(...p, n[0] / l, n[1] / l, n[2] / l); };
+  const prism = (lo, hi) => { const n = lo.length; for (let k = 0; k < n; k++) { const j = (k + 1) % n, a = hi[k], b = hi[j]; if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-9) face(lo[j], lo[k], a); else face(lo[j], lo[k], a, b); } face(...hi.slice().reverse()); face(...lo); };
+  const sq = (k, y) => [[-k, y, -k], [k, y, -k], [k, y, k], [-k, y, k]];
+  if (s === 0) prism(sq(1, -1), sq(1, 1)); else if (s === 1) prism(sq(1, -1), sq(T, 1)); else if (s === 2) prism(sq(1, -1), [[-1, 1, -1], [1, 1, -1], [1, 1, 0], [-1, 1, 0]].map(([x, y, z]) => [x, y, z])); else if (s === 3) { const c = y => Array.from({length: 10}, (_, i) => { const a = (i + .5) * Math.PI / 5, k = 1; return [Math.cos(a) * k, y, Math.sin(a) * k]; }); prism(c(-1), c(1)); }
+  else { const a = [[-1, 1], [1, -1]].map(([,]) => 0), H = y => [[-1, y, -1], [1, y, -1], [0, y * .16, 1]]; void a; const lo = H(-1), hi = H(1); face(lo[0], lo[1], lo[2]); face(hi[2], hi[1], hi[0]); face(lo[1], lo[0], hi[0], hi[1]); face(lo[0], lo[2], hi[2], hi[0]); face(lo[2], lo[1], hi[1], hi[2]); }
+  return new Float32Array(out);
+}
+// The fittings about the place q of stretch i0, the nearest stretches' too: put into l as [stretch, body, reach], a face at a time.
+function* yardSquares(Y, i0, q, l) {
+  const S = YARD.fit, half = Y.L / 2, turn = 2 * Math.PI / Y.n; let n = 0;
+  for (const k of [0, -1, 1]) { if (k && half - Math.abs(q[0]) > YARD.reach && k * q[0] <= 0 || k * q[0] < 0 && k) continue; const i = (i0 + k + Y.n) % Y.n, f = k * turn, c = Math.cos(f), s = Math.sin(f), z = q[2] + Y.r0, p = [q[0] * c - z * s, q[1], z * c + q[0] * s - Y.r0], list = yardParts(Y, i);
+    for (let e = 0; e < list.length; e++) { const o = list[e]; if (o.m || [0, 1, 2].some(x => Math.abs(p[x] - o.p[x]) > o.h[x] + YARD.reach)) continue;
+      for (let d = 0; d < 6; d++) { const F = yardFace(o, d); if (!F) continue; const over = (p[F.up] - F.top) * F.sign; if (over < -YARD.reach || over > YARD.reach) continue; const behind = over < -200, w = behind ? -over / (YARD.tall - over) : 0, hid = (x, k) => Math.abs((1 - w) * p[k] + w * x - o.p[k]) < o.h[k] * (o.s === 1 && d === o.d ? YARD_TOP : 1) - S * .75;/* from behind the face: is the way to the top of what stands at x through the body? */ const r = Math.sqrt(YARD.reach ** 2 - over * over), a = p[F.a] - F.a0, b = p[F.b] - F.b0;
+        for (let j = Math.max(0, Math.floor((a - r) / S)); j <= Math.min(F.n - 1, Math.floor((a + r) / S)); j++) for (let m = Math.max(0, Math.floor((b - r) / S)); m <= Math.min(F.m - 1, Math.floor((b + r) / S)); m++) { const away = Math.hypot((j + .5) * S - a, (m + .5) * S - b, over); if (away > YARD.reach || behind && hid(F.a0 + (j + .5) * S, F.a) && hid(F.b0 + (m + .5) * S, F.b)) continue;
+          for (const x of yardFit(Y, i, e, d, j, m)) { const reach = Math.min(YARD.reach, 9000 + Math.max(...x.h) * 60); if (away < reach + S) l.push([i, x, reach]); } if (!behind && away < YARD.close + S) for (let g = 0; g < 16; g++) { if (Math.hypot(((g & 3) + .5) * YARD.fine + j * S - a, ((g >> 2) + .5) * YARD.fine + m * S - b, over) < YARD.close + 400) for (const x of yardFit(Y, i, e, d, j, m, g)) l.push([i, x, YARD.close]); }
+          if (++n % 40 === 0) yield; } } } }
+}
+// The picture of it. One body, one instance: aI its middle (from the anchor, m) and its way up, aJ its half sizes and its number, aK the turn of its stretch against the anchor's, what it is made of, and how far off it is drawn (0: always).
+const VS_YARD = `attribute vec3 aPos;attribute vec3 aNor;attribute vec4 aI;attribute vec4 aJ;attribute vec4 aK;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uX;uniform vec3 uY;uniform vec3 uZ;uniform vec3 uO;
+varying vec3 vP;varying vec3 vN;varying vec3 vL;varying vec3 vQ;varying vec3 vM;
+vec3 turn(float d,vec3 v){if(d<0.5)return v;if(d<1.5)return vec3(v.x,-v.y,-v.z);if(d<2.5)return vec3(v.x,-v.z,v.y);if(d<3.5)return vec3(v.x,v.z,-v.y);if(d<4.5)return vec3(v.y,-v.x,v.z);return vec3(-v.y,v.x,v.z);}
+vec3 stretch(vec3 v){return vec3(v.x*aK.x+v.z*aK.y,v.y,v.z*aK.x-v.x*aK.y);}
+void main(){vec3 h=aJ.xyz,o=aI.xyz;float k=1.0;if(aK.w<0.0){k=step(-aK.w,length(uO+uX*o.x+uY*o.y+uZ*o.z));}else if(aK.w>0.0){k=1.0-smoothstep(aK.w*0.82,aK.w*0.98,length(uO+uX*o.x+uY*o.y+uZ*o.z));}
+ vec3 l=turn(aI.w,vec3(aPos.x,k<1.0?(aPos.y+1.0)*k-1.0:aPos.y,aPos.z))*h,n=normalize(turn(aI.w,aNor)/h),q=o+stretch(l),w=stretch(n);if(k<=0.0)q=o;
+ vL=n;vQ=l+h;vM=vec3(aJ.w,aK.z,min(h.x,min(h.y,h.z)));vN=uX*w.x+uY*w.y+uZ*w.z;vP=uO+uX*q.x+uY*q.y+uZ*q.z;gl_Position=uVP*vec4(uEye+vP,1.0);}`;
+// uC: the eye about the planet's centre, in its radii. uAir: 0 in space; in the air, how much of the ring's light comes through the lit sky.
+const FS_YARD = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec3 uC;uniform float uR;uniform vec3 uSun;uniform vec3 uSunCol;uniform float uPix;uniform float uAir;varying vec3 vP;varying vec3 vN;varying vec3 vL;varying vec3 vQ;varying vec3 vM;
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+// A net of grooves w wide, and lamps w wide on one in so many of its places: narrower than a pixel they grow fainter, not finer.
+float net(vec2 g,vec2 c,float w,float f){vec2 e=(0.5-abs(fract(g/c)-0.5))*c;float a=max(w,f);return (1.0-smoothstep(a*0.35,a,min(e.x,e.y)))*w/a;}
+float lamps(vec2 g,vec2 c,float w,float p,float f,float s){float far=smoothstep(0.25,0.5,f/min(c.x,c.y)),a=max(w,f*0.8);vec2 q=abs(fract(g/c)-0.5)*c;return mix(step(1.0-p,h2(floor(g/c)+s))*(1.0-smoothstep(a*0.3,a*0.6,max(q.x,q.y)))*w*w/(a*a),p*w*w/(c.x*c.y),far);}
+float tone(vec2 g,vec2 c,float f,float s){return mix(h2(floor(g/c)+s),0.5,smoothstep(0.2,0.8,f/min(c.x,c.y)));}
+void main(){
+ vec3 d=vP/uR;float a=dot(d,d),b=dot(uC,d),q=b*b-a*max(1e-7,dot(uC,uC)-1.0);if(q>0.0&&b<0.0&&-b-sqrt(q)<a)discard;/* behind the planet */
+ float dist=length(vP);vec3 rd=vP/dist,N=normalize(vN),W=uC+d,up=normalize(W),n=abs(vL);float s=dot(W,uSun),sh=s>0.0?1.0:smoothstep(0.985,1.012,length(W-uSun*s)),foot=uPix*dist/max(0.16,abs(dot(N,rd))),sd=floor(vM.x*911.0);
+ vec2 g=n.y>0.6?vQ.xz:n.z>0.6?vQ.xy:vQ.zy;vec3 col,lamp=vec3(1.0,0.74,0.42);float lit=0.0;
+ if(vM.y<0.5||vM.y>2.5){
+  float yard=step(2.5,vM.y),big=tone(g,vec2(5200.0,2300.0),foot,sd),mid=tone(g+vec2(sd*7.0,sd*3.0),vec2(1500.0,420.0),foot,sd+3.0),small=tone(g,vec2(256.0,88.0),foot,sd+5.0),fine=tone(g,vec2(44.0,21.0),foot,sd+9.0);
+  float v=0.50+0.13*(big-0.5)+0.13*(mid-0.5)+0.09*(small-0.5)+0.07*(fine-0.5);v*=1.0-0.34*step(0.90,mid)*(1.0-smoothstep(120.0,500.0,foot));
+  v*=(1.0-0.5*net(g,vec2(5200.0,2300.0),46.0,foot))*(1.0-0.42*net(g+vec2(sd*7.0,sd*3.0),vec2(1500.0,420.0),11.0,foot))*(1.0-0.36*net(g,vec2(256.0,88.0),3.0,foot))*(1.0-0.3*net(g,vec2(44.0,21.0),0.8,foot));
+  v*=1.0-0.16*smoothstep(0.35,0.75,h2(vec2(floor(g.x/310.0),sd))*0.5+0.5*tone(g,vec2(310.0,9000.0),foot,sd+13.0))*(1.0-smoothstep(200.0,900.0,foot));/* streaks across the plating */
+  col=mix(mix(vec3(0.55,0.56,0.58),vec3(0.52,0.50,0.47),fract(vM.x*37.0)),vec3(0.66,0.68,0.70),yard)*v;if(yard>0.5)col*=1.0-0.5*net(g,vec2(74.0,1e6),16.0,foot);
+  // Lit windows and working lights: rows on the walls, more of them where a yard is at work.
+  float busy=0.35+1.9*smoothstep(0.52,0.9,tone(g,vec2(3100.0,1700.0),foot*0.5,sd+21.0));vec2 row=vec2(1.0,step(0.45,h2(vec2(floor(g.y/42.0),sd))));
+  lit=lamps(g,vec2(9.0,6.0),2.6,0.10*busy*row.y,foot,sd)*0.9+lamps(g,vec2(64.0,42.0),8.0,0.16*busy,foot,sd+2.0)*1.3+lamps(g,vec2(430.0,290.0),26.0,0.22*busy,foot,sd+4.0)*2.2;lamp=mix(lamp,vec3(0.80,0.90,1.0),step(0.72,h2(floor(g/vec2(430.0,290.0))+sd)));lit*=1.0-0.7*yard;
+ }else{float on=mix(step(0.12,fract((vM.y<1.5?vQ.x:vQ.x)/310.0)),0.88,smoothstep(60.0,240.0,foot));lamp=vM.y<1.5?vec3(0.34,0.66,1.0):vec3(1.0,0.78,0.36);lit=3.4*on*mix(1.0,min(1.0,2.0*vM.z/foot),step(2.0*vM.z,foot));col=vec3(0.2);}
+ lit+=0.16*smoothstep(1500.0,6000.0,foot);N=normalize(mix(N,up*0.35+uSun*0.65,0.75*smoothstep(0.6,2.5,foot/(2.0*vM.z))));/* bodies finer than the picture shine as their mean does */
+ float day=smoothstep(-0.3,0.55,dot(up,uSun));vec3 l=uSunCol*vec3(1.95,1.88,1.76)*sh*max(0.0,dot(N,uSun))+uSunCol*vec3(0.20,0.30,0.42)*day*(0.5-0.5*dot(N,up))+vec3(0.012,0.014,0.018)+uSunCol*0.055*sh;
+ vec3 c=1.0-exp(-col*l*1.2);c=1.0-(1.0-c)*exp(-lamp*lit*mix(1.15,0.35,sh));
+ if(uAir>0.0){float e=max(0.03,dot(rd,normalize(uC)));gl_FragColor=vec4(c*uAir*exp(-0.16/e),1.0);}else gl_FragColor=vec4(c,1.0);}`;
 // ---------- The land of the other worlds: mountains, valleys, rivers, shores ----------
 // User 2026-12-25「他の星は山や川、谷等の地形も生成させて」. ★ every size and share. Nothing is stored: the height of the ground at u, v (metres on the map of app trialChart) follows from the two numbers, so a place always looks the same, and what is drawn is what a hull or a round meets.
 // Heights are metres over the planet's radius, which is the level of the sea. A world by its kind (FS_PLANET's PK; 0 is the city, 3 has no ground):
@@ -1621,7 +1816,7 @@ function cityMesh(kind, fine, pick) {
 // dry: the beds hold no water; steps: mesas; dunes (m); craters. The rest is for the picture: colours of the low ground (two), the rock, the heights, what lies there from `snow` m up, the shore, the water; lava, ice: what flows in the rivers and the sea.
 const LAND = Object.freeze({tile: 512, cells: 32, levels: 9, split: 1.4, reach: 8.6e4, from: 3e4/* m: over this height the ground is the flat picture */, keep: 760/* tiles */, ms: 7/* for new ones, a picture */,
   kinds: [null,
-    {sea: -.05, low: 90, hill: 170, high: 2700, share: .42, wide: 60, vale: 2400, c: [[.17, .25, .10], [.32, .33, .17], [.36, .33, .29], [.92, .94, .97], [.62, .56, .42], [.045, .15, .20]], snow: 1900},
+    {sea: -.05, low: 90, hill: 170, high: 2700, share: .42, wide: 60, vale: 2400, towns: 1, c: [[.17, .25, .10], [.32, .33, .17], [.36, .33, .29], [.92, .94, .97], [.62, .56, .42], [.045, .15, .20]], snow: 1900},
     {sea: .0, low: 80, hill: 150, high: 2300, share: .36, wide: 70, vale: 2600, c: [[.18, .27, .11], [.36, .35, .19], [.38, .34, .29], [.92, .94, .97], [.66, .60, .45], [.045, .16, .22]], snow: 1800}, null,
     {sea: -.30, low: 120, hill: 190, high: 3100, share: .55, wide: 210, vale: 3000, c: [[.84, .89, .95], [.70, .79, .89], [.40, .43, .48], [.95, .97, 1], [.74, .83, .92], [.40, .60, .72]], snow: 500, ice: 1},
     {sea: -9, base: 560/* m: its craters reach that far down, and nothing goes below the radius */, low: 60, hill: 210, high: 1500, share: .40, wide: 0, vale: 0, craters: 1, c: [[.42, .36, .31], [.26, .23, .21], [.31, .27, .25], [.50, .45, .40], [.36, .31, .27], [.2, .2, .2]], snow: 1e5},
@@ -1644,9 +1839,10 @@ function landSum(u, v, cell, n, k, fine, worn = 0) { let a = 1, s = 0, dx = 0, d
 function landCrest(u, v, cell, n, k, fine) { let a = .5, s = 0, w = 1, x = u / cell, y = v / cell; for (let o = 0; o < n && cell > fine * 2; o++) { let r = 1 - Math.abs(landNoise(x, y, k + o)) * 1.75; r = r > 0 ? r * r : 0; s += a * r * w; w = Math.min(1, r * 1.7); a *= .5; cell *= .5; const X = 1.6 * x - 1.2 * y; y = 1.2 * x + 1.6 * y; x = X; } return s; }
 // Craters of one size on a grid of `cell` m.
 function landPits(u, v, cell, k) { const i = Math.floor(u / cell), j = Math.floor(v / cell); let h = 0; for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { if (cityRand(a, b, k) > .62) continue; const r = cell * (.1 + .3 * cityRand(a, b, k + 1) ** 2), x = Math.hypot(u - (a + .15 + .7 * cityRand(a, b, k + 2)) * cell, v - (b + .15 + .7 * cityRand(a, b, k + 3)) * cell) / r; if (x > 2.2) continue; const deep = Math.min(r * .32, 160 + r * .07); h += x < 1 ? deep * (x * x * 1.25 - 1) : deep * .25 * Math.exp(-(((x - 1) / .38) ** 2)); } return h; }
-// The ground at u, v → its height; landAt.river: how far the middle of the river is, in half widths, signed (±99: far); landAt.water: the height of what flows or lies there. fine: the distance (m) between the points it is wanted for.
-function landAt(kind, u, v, fine = 6) {
-  const K = LAND.kinds[kind]; landAt.river = 99; landAt.water = 0; if (!K) return 0;
+// The ground at u, v → its height; landAt.shore: how far the nearest river is (m, about); landAt.river: how far the middle of the river is, in half widths, signed (±99: far); landAt.water: the height of what flows or lies there. fine: the distance (m) between the points it is wanted for.
+// raw: as it was before a town was built there.
+function landAt(kind, u, v, fine = 6, raw = false) {
+  const K = LAND.kinds[kind], town = K?.towns && !raw ? townAt(kind, u, v) : null; landAt.river = 99; landAt.water = 0; landAt.shore = 1e9; if (!K) return 0; if (town) { const s = landStep(town.r, town.r * TOWN.rim, Math.hypot(u - town.u, v - town.v)); const h = landAt(kind, u, v, fine, true), w = Math.abs(landAt.river), bed = town.level - (w < 1 ? 7 + 3 * (1 - w * w) : 7 * (1 - landStep(1, 1.5, w))); if (w < 99) landAt.water = town.level - 4 + (landAt.water - town.level + 4) * s; return bed + (h - bed) * s; }
   const x = u + 2600 * landNoise(u / 11000, v / 11000, 201), y = v + 2600 * landNoise(u / 11000, v / 11000, 202), cont = landSum(x, y, 74000, 4, 210, fine) * 1.45 - K.sea, coast = K.sea < -5 ? 1 : landStep(-.004, .13, cont), M = landStep(.62 - K.share, .98 - K.share, landSum(x, y, 43000, 3, 220, fine) + .5) * coast;
   const floor = K.sea < -5 ? (K.base || 0) + K.low * (.6 + landNoise(x / 60000, y / 60000, 230)) : cont < 0 ? cont * 420 : 2 + K.low * landStep(0, .5, cont) * 1.6; let up = K.hill * (.5 + landSum(x, y, 5200, 7, 240, fine, .35)) * coast;
   if (M > 0) { let r = .34 + landSum(x, y, 15000, 9, 250, fine, .7) * .9 + (K.steps ? .1 : (landCrest(x, y, 8200, 8, 310, fine) - .32) * .95); if (K.steps) { const t = Math.max(0, r) * K.steps, e = t - Math.floor(t); r = (Math.floor(t) + landStep(.62, .92, e) + .12 * e) / K.steps; } up += K.high * M * Math.max(0, r) ** 1.25; }
@@ -1654,7 +1850,7 @@ function landAt(kind, u, v, fine = 6) {
   if (K.dunes && fine < 60) { const w = (u * .82 + v * .57) / 210 + 2.2 * landNoise(u / 900, v / 900, 281), e = w - Math.floor(w); up += K.dunes * (1 - M) * (e < .72 ? e / .72 : (1 - e) / .28) ** 1.4 * (.5 + landNoise(u / 2600, v / 2600, 282)); }
   let h = floor + up;
   if (K.wide) { const cell = 15000; landNoise(x / cell, y / cell, 290); const a = landN[0], ax = landN[1], ay = landN[2]; landNoise(x / 5200, y / 5200, 291); const R = a + .22 * landN[0], gx = (ax + .22 * landN[1] * cell / 5200) / cell, gy = (ay + .22 * landN[2] * cell / 5200) / cell, wide = K.wide * (.65 + .5 * landStep(-.4, .4, a * 0 + landNoise(x / 21000, y / 21000, 292))), d = R / Math.max(2e-5, Math.hypot(gx, gy)), k = Math.abs(d);
-    landAt.river = Math.max(-99, Math.min(99, d / wide)); if (cont > 0 || K.sea < -5) { const s = landStep(wide * .9, K.vale * (.6 + M), k), level = Math.max(.4, floor - 3); landAt.water = K.dry ? -1e4 : level; if (K.dry) landAt.river = Math.max(1.3, Math.abs(landAt.river)); h = floor + (up - 0) * (s ** 1.25) + (k < wide * 1.5 ? -4.5 * (1 - landStep(wide * .8, wide * 1.5, k)) : 0) * coast; if (k < wide && h > level - .5) h = level - .5; } else landAt.river = 99; }
+    landAt.river = Math.max(-99, Math.min(99, d / wide)); landAt.shore = Math.abs(d) - wide; if (cont > 0 || K.sea < -5) { const s = landStep(wide * .9, K.vale * (.6 + M), k), level = Math.max(.4, floor - 3); landAt.water = K.dry ? -1e4 : level; if (K.dry) landAt.river = Math.max(1.3, Math.abs(landAt.river)); h = floor + (up - 0) * (s ** 1.25) + (k < wide * 1.5 ? -4.5 * (1 - landStep(wide * .8, wide * 1.5, k)) : 0) * coast; if (k < wide && h > level - .5) h = level - .5; } else landAt.river = 99; }
   return h;
 }
 // The height of what a hull or a round meets: the ground, or the water over it.
@@ -1758,7 +1954,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec3 uSun;uniform vec3 uSunCol;uniform vec3 uHaze;uniform vec3 uZen;uniform float uH;uniform float uPix;uniform float uFade;uniform float uMist;uniform vec2 uCorner;uniform vec3 uC[6];uniform vec4 uKind;uniform vec2 uKind2;uniform sampler2D uShadow;uniform mat4 uSM[${GROUND_SHADOWS}];uniform vec4 uST[${GROUND_SHADOWS}];uniform vec2 uSK[${GROUND_SHADOWS}];varying vec3 vN;varying vec3 vW;varying vec2 vG;varying vec3 vS;
+uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec3 uSun;uniform vec3 uSunCol;uniform vec3 uHaze;uniform vec3 uZen;uniform float uH;uniform float uPix;uniform float uFade;uniform float uMist;uniform vec2 uCorner;uniform vec3 uC[6];uniform vec4 uKind;uniform vec2 uKind2;uniform vec4 uTown[5];uniform vec2 uStreet;uniform vec4 uBurn[${RUIN.fields}];uniform sampler2D uShadow;uniform mat4 uSM[${GROUND_SHADOWS}];uniform vec4 uST[${GROUND_SHADOWS}];uniform vec2 uSK[${GROUND_SHADOWS}];varying vec3 vN;varying vec3 vW;varying vec2 vG;varying vec3 vS;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 ${GLSL_LOWSKY}
 // Patches of one size, gone where they are smaller than a pixel: the value and its slopes.
@@ -1776,10 +1972,19 @@ void main(){
  vec3 a=vd(w,4096.0,foot),b=vd(w,1024.0,foot),c=vd(w,256.0,foot),d=vd(w,64.0,foot),e=vd(w,16.0,foot),f=vd(w,4.0,foot),g1=vd(w,1.0,foot);float big=a.x*0.30+b.x*0.28+c.x*0.24+d.x*0.18,steep=1.0-nm.y;
  // uKind: snow from, wood, lava, ice; uKind2: is there a sea, beds in the rock
  float rock=smoothstep(0.09,0.26,steep+0.10*(d.x-0.5)+0.06*(c.x-0.5)),aa=0.04+foot/60.0;vec3 col=mix(uC[0],uC[1],smoothstep(0.34,0.66,big+0.00012*y));
+ // The ground of the towns (uTown: their middles from the eye, radius, turn of a six-cornered one or -1): paving, avenues as the blocks have them, from afar their roofs; by night the lamps.
+ float town=0.0,mid=0.0,girt=0.0;vec2 gp=vec2(dot(vW,uA),dot(vW,uB));for(int i=0;i<5;i++){vec4 T=uTown[i];vec2 q=gp-T.xy;float o=length(q);if(T.z>0.0&&o<T.z*1.2){if(T.w>=0.0){float cw=cos(T.w),sw=sin(T.w),p=abs(cw*q.x+sw*q.y),r=abs(cw*q.y-sw*q.x);o=max(p,p*0.5+r*0.8660254)/0.9;}
+  town=max(town,1.0-smoothstep(T.z-140.0,T.z-20.0,o));mid=max(mid,1.0-o/T.z);float wl=34.0+foot;girt=max(girt,(1.0-smoothstep(wl*0.4,wl,abs(o-T.z+190.0)))*34.0/wl);girt=max(girt,(1.0-smoothstep(wl*0.4,wl,abs(o-T.z*0.45)))*26.0/wl);}}
+ rock*=1.0-town;float roofs=0.0,ave=0.0,lampK=0.0;if(town>0.0){vec2 st=uStreet+gp,e1=abs(fract(st/1024.0)-0.5)*1024.0,ls=vec2(1024.0/11.0,102.4),lot=mod(floor(st/ls),vec2(1408.0,1280.0)),in1=abs(fract(st/ls)-0.5);float af=smoothstep(200.0,900.0,foot);ave=mix(max(smoothstep(464.0-foot,468.0+foot,e1.x),smoothstep(464.0-foot,468.0+foot,e1.y)),0.16,af);roofs=smoothstep(6800.0,8000.0,dist)*(1.0-ave);
+  float tl=mix(h2(lot),0.5,smoothstep(40.0,140.0,foot)),gap=mix(smoothstep(0.40,0.47,max(in1.x,in1.y)),0.25,smoothstep(20.0,90.0,foot));vec3 pave=vec3(0.20,0.195,0.19)*(0.8+0.25*d.x+0.2*e.x)*(1.0-0.25*ave),top=mix(vec3(0.23,0.23,0.24),vec3(0.46,0.45,0.42),tl)*(1.0-0.55*gap);col=mix(col,mix(pave,top,roofs),town*0.94);
+  float fl=smoothstep(8.0,40.0,foot),spot=mix(step(0.55,h2(mod(floor(st*54.0/1024.0),6912.0)))*(1.0-smoothstep(0.10,0.30,length(fract(st*54.0/1024.0)-0.5))),0.075,fl);lampK=town*(spot*(1.1+1.6*mid)+ave*0.45+girt*1.3+roofs*(0.14+0.5*mid)*mix(0.5+tl,1.0,af));}
+ // The fields that great shots cleared (as FS_GROUND has them).
+ vec2 burn=vec2(0.0);for(int i=0;i<${RUIN.fields};i++){vec4 b=uBurn[i];if(b.z<=0.0)continue;float k=length(gp-b.xy)/b.z,q=1.0-smoothstep(0.97,1.03,k+0.10*(d.x-0.5));burn=max(burn,vec2(q,q*b.w*pow(max(0.0,1.0-k),0.7)*smoothstep(0.45,0.75,d.x*0.6+e.x*0.4)));}
+ lampK*=1.0-burn.x;col=mix(col,vec3(0.075,0.068,0.062)*(0.6+0.8*c.x),burn.x*0.92);
  vec3 stone=uC[2]*(0.72+0.34*c.x+0.24*e.x);if(uKind2.y>0.0){float z=y/17.0+1.4*b.x+0.6*d.x;stone=mix(stone,uC[3]*(0.7+0.4*h2(vec2(floor(z),3.0))),0.35+0.45*smoothstep(0.35,0.65,h2(vec2(floor(z),9.0))));}
- col=mix(col,stone,rock);float snow=smoothstep(uKind.x-180.0,uKind.x+260.0,y+500.0*(c.x*0.5+big-0.75))*(1.0-smoothstep(0.24,0.46,steep));col=mix(col,uC[3],snow);
- float bank=1.0-smoothstep(1.25,1.9,abs(vS.z)+0.5*(d.x-0.5));if(uKind2.x>0.5)bank=max(bank,1.0-smoothstep(5.0,11.0,y+6.0*(d.x-0.5)));bank*=1.0-rock;col=mix(col,uC[4],bank*(1.0-0.75*snow));
- float wood=uKind.y*(1.0-rock)*(1.0-bank);col*=mix(0.76+0.20*e.x+0.14*f.x+0.14*g1.x,0.34+0.75*e.x+0.55*f.x,wood);
+ col=mix(col,stone,rock);float snow=smoothstep(uKind.x-180.0,uKind.x+260.0,y+500.0*(c.x*0.5+big-0.75))*(1.0-smoothstep(0.24,0.46,steep))*(1.0-0.8*town);col=mix(col,uC[3],snow);
+ float bank=1.0-smoothstep(1.25,1.9,abs(vS.z)+0.5*(d.x-0.5));if(uKind2.x>0.5)bank=max(bank,1.0-smoothstep(5.0,11.0,y+6.0*(d.x-0.5)));bank*=(1.0-rock)*(1.0-town);col=mix(col,uC[4],bank*(1.0-0.75*snow));
+ float wood=uKind.y*(1.0-rock)*(1.0-bank)*(1.0-town);col*=mix(0.76+0.20*e.x+0.14*f.x+0.14*g1.x,0.34+0.75*e.x+0.55*f.x,wood);
  float wet=max(smoothstep(0.0,0.35+foot*0.02,vS.y),1.0-smoothstep(1.0-aa,1.0+aa,abs(vS.z)));
  vec2 rough=(d.yz*64.0*0.10+e.yz*16.0*0.16+f.yz*4.0*0.16+g1.yz*0.10)*mix(0.35,1.5,max(rock,wood))*(1.0-0.6*snow);vec3 nb=normalize(vec3(nm.xz/max(0.05,nm.y)-rough,1.0)).xzy;
  vec2 rip=(e.yz*16.0*0.035+f.yz*4.0*0.05)*(1.0-uKind.w);nb=normalize(mix(nb,vec3(-rip.x,1.0,-rip.y),wet));vec3 N=uA*nb.x+uB*nb.z+uUp*nb.y;
@@ -1788,6 +1993,8 @@ void main(){
  float sun=sh*max(0.0,dot(N,uSun))*smoothstep(-0.02,0.06,dot(uUp,uSun));col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.06,1.0,day)*(0.95+0.45*dot(N,uUp))+uSunCol*vec3(1.72,1.62,1.46)*sun;
  if(uKind.z>0.0){float crust=smoothstep(0.38,0.62,c.x*0.25+d.x*0.35+e.x*0.25+f.x*0.15),hot=wet*mix(1.35,0.16,crust);col=mix(col,vec3(0.02),wet*0.8)+vec3(1.7,0.46,0.07)*(hot+0.10*(1.0-wet)*exp(-max(0.0,abs(vS.z)-1.0)/3.0)*(1.0-0.6*day));}
  vec3 seen=1.0-exp(-col*1.25);if(uKind.z<=0.0&&wet>0.0){vec3 r=reflect(rd,N);r+=uUp*max(0.0,0.02-dot(r,uUp));float k=0.02+0.98*pow(1.0-clamp(-dot(rd,N),0.0,1.0),5.0),g=pow(max(0.0,dot(normalize(r),uSun)),mix(500.0,60.0,smoothstep(1.0,40.0,foot)));seen=mix(seen,skyAt(normalize(r),day),wet*k*(1.0-0.6*uKind.w))+uSunCol*vec3(1.0,0.9,0.72)*g*wet*0.8*smoothstep(-0.02,0.06,dot(uUp,uSun));}
+ if(lampK>0.0)seen=1.0-(1.0-min(seen,1.0))*exp(-vec3(1.0,0.70,0.36)*lampK*(1.0-day)*(1.0-wet));
+ if(burn.y>0.0)seen=1.0-(1.0-min(seen,1.0))*exp(-vec3(1.0,0.40,0.09)*burn.y*1.6);
  float x=(uH-y)/8000.0,thick=dist*exp(-max(0.0,y)/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-x))/x);gl_FragColor=vec4(mix(min(seen,1.0),hazeAt(rd,uUp,uSun,uSunCol,uHaze,day),1.0-exp(-thick/uMist)),1.0);}`;
 // The traffic: streams along the avenues, one over the other, each light at its own pace; going away they are red, coming on white.
 const VS_CARS = `attribute vec4 aT;attribute vec2 aL;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec4 uAt;uniform vec2 uWay;uniform vec3 uClear;uniform float uH;uniform float uR;uniform float uTime;uniform float uFocal;uniform float uMin;varying vec4 vC;varying float vD;
@@ -2098,7 +2305,7 @@ class Renderer {
     this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
     for(const B of [...(this.breaks?.keys()||[])])this.dropBreak(B);const sets=[this.meshes,this.lines,this.points,this.bars,this.puffs,this.shocks,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
     for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);
-    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck])if(p?.p)gl.deleteProgram(p.p);
+    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pyard,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
     this.dropWorld();
@@ -2402,7 +2609,7 @@ class Renderer {
     const e = m.eye;
     if (sky) this.drawStars(m, sky);
     else if (!opt.sky && !opt.noStars && !opt.hyper) this.drawPoints('stars', m, [e[0], e[1], e[2]], this.cam.r * 6 + 3000, 1, true);
-    this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.hyper) this.drawHyper(m, opt.hyper);
+    this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q); if (opt.planet?.yard) this.drawYard(m, opt.planet); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.hyper) this.drawHyper(m, opt.hyper);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if(opt.fleet){this.drawFleet(m,opt);this.shTile=null;if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
@@ -2579,7 +2786,7 @@ class Renderer {
     gl.useProgram(p.p);
     gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uEye, m.eye); gl.uniform3fv(p.u.uPC, planet.center); gl.uniform1f(p.u.uR, planet.radius);
     gl.uniform3fv(p.u.uSun, planet.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(planet)); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
-    gl.uniform1f(p.u.uKind, planet.kind || 0); gl.uniform3fv(p.u.uAxis, planet.axis || [0, 1, 0]); gl.uniform2fv(p.u.uRing, planet.ring || [0, 0]); if (p.u.uLook) gl.uniform4fv(p.u.uLook, planet.look || [0, 0, 0, 0]);
+    gl.uniform1f(p.u.uKind, planet.kind || 0); gl.uniform3fv(p.u.uAxis, planet.axis || [0, 1, 0]); gl.uniform2fv(p.u.uRing, !(this.yardOn(planet) && this.yard?.whole) && planet.ring || [0, 0]); if (p.u.uLook) gl.uniform4fv(p.u.uLook, planet.look || [0, 0, 0, 0]);
     const cor = pk === 0 && this.corTex?.day && this.corTex?.aux;
     if (p.u.uCorOn) gl.uniform1f(p.u.uCorOn, cor ? 1 : 0);
     if (cor) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.corTex.day); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.corTex.aux); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(p.u.uCorDay, 6); gl.uniform1i(p.u.uCorAux, 7); }
@@ -2592,7 +2799,7 @@ class Renderer {
     const gl = this.gl;
     if (this.pground === undefined) { try { this.pground = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + FS_GROUND); } catch (e) { console.error(e); this.pground = null; } }
     const p = this.pground, inv = p && M4.inv(m.VP); if (!p || !inv) return;
-    const eye = m.eye, E = [0, 1, 2].map(i => ground.P[i] + eye[i]), r = Math.hypot(...E), h = r - ground.R; if (!(h > 0)) return; const city = this.cityState(ground, E, h);
+    const eye = m.eye, E = [0, 1, 2].map(i => ground.P[i] + eye[i]), r = Math.hypot(...E), h = r - ground.R; if (!(h > 0)) return; cityWorld(ground.kind || 0); if (this.city && this.cityOf !== cityLand) this.dropCity();/* the city of another world */ this.cityOf = cityLand; const city = this.cityState(ground, E, h);
     const wrap = x => ((x % GROUND_PERIOD) + GROUND_PERIOD) % GROUND_PERIOD, S = this.sh, M = new Float32Array(16 * GROUND_SHADOWS), T = new Float32Array(4 * GROUND_SHADOWS), K = new Float32Array(2 * GROUND_SHADOWS); let n = 0;
     if (S && shadows) for (const [u, t] of shadows) { if (n >= GROUND_SHADOWS) break; if (!t?.M) continue; const c = u.center || this.fleetCache?.get(u.key)?.center || [0, 0, 0];
       M.set(groundShadowMatrix(t.M, u.rot || yawMatrix(u.yaw || 0), [0, 1, 2].map(i => u.pos[i] - eye[i]), c), 16 * n); T.set(t.uv, 4 * n); K.set([1 / S.size, t.bias * 1.5], 2 * n); n++; }
@@ -2608,7 +2815,7 @@ class Renderer {
     if (S) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, S.t); gl.uniform1i(p.u.uShadow, 2); gl.activeTexture(gl.TEXTURE0); }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
-    gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); this.drawCity(m, ground, city); this.drawLand(m, ground, E, h, [M, T, K]);
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); if (ground.yard > 1 && ground.air > 0) this.drawYard(m, {center: ground.P.map(v => -v), radius: ground.R, axis: ground.axis, sun: ground.sun, star: ground.star, yard: ground.yard}, ground.air)/* the ring stands in the sky like a moon by day */; gl.enable(gl.CULL_FACE); this.drawCity(m, ground, city); this.drawLand(m, ground, E, h, [M, T, K]); if (!city) this.drawTowns(m, ground, E, h);
   }
   // What is needed of the city for this picture, or null: the eye's place on the map, how much of it is drawn at this height, the open field about the vehicles' trial.
   cityState(ground, E, h) {
@@ -2619,14 +2826,14 @@ class Renderer {
   drawCity(m, ground, S) {
     if (!S?.on || !(S.high > 0)) return; const gl = this.gl, X = this.inst, T = CITY.cell, E = [0, 1, 2].map(i => ground.P[i] + m.eye[i]), r = Math.hypot(...E), up = E.map(x => x / r);
     if (this.pcity === undefined) { try { this.pcity = compile(gl, VS_CITY, FS_CITY); } catch (e) { console.error(e); this.pcity = null; } } const p = this.pcity; if (!p) return;
-    const Q = this.city || (this.city = {mesh: {}, buf: gl.createBuffer(), list: null, sets: []}), step = 256, at = [Math.round(S.u / step), Math.round(S.v / step)], key = [...at, S.low > 0, ground.clear ? 1 : 0].join();
+    const Q = this.city || (this.city = {mesh: this.cityModels || (this.cityModels = {}), buf: gl.createBuffer(), list: null, sets: []}), step = 256, at = [Math.round(S.u / step), Math.round(S.v / step)], key = [...at, S.low > 0, ground.clear ? 1 : 0].join();
     // The squares within reach, when the eye has gone a quarter of a square: [what, x, z, w, d, height, turn, seed, reach] from the place `at`.
-    if (Q.key !== key || Q.gone !== (ground.ruins?.n || 0) && (Q.ruins !== ground.ruins || performance.now() - Q.when > 110/* ms: under heavy fire not for every shot */)) { Q.when = performance.now(); Q.ruins = ground.ruins; Q.gone = ground.ruins?.n || 0; Q.plans = []; const ruins = ground.ruins; Q.key = key; Q.at = [at[0] * step, at[1] * step]; Q.list = []; Q.look = null; const i0 = Math.floor(S.u / T), j0 = Math.floor(S.v / T), n = Math.ceil(CITY.reach / T);
-      for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) { const cu = (i + .5) * T, cv = (j + .5) * T, d = Math.hypot(cu - S.u, cv - S.v); if (d > CITY.reach || cityOpen(i, j, ground.clear, ruins)) continue; const q = citySquare(i, j), e = ruins?.squares.get(q.key), kept = id => !e || !e.cut.has(id) && !e.own.has(id);
+    if (Q.key !== key || Q.gone !== (ground.ruins?.n || 0) && (Q.ruins !== ground.ruins || performance.now() - Q.when > 110/* ms: under heavy fire not for every shot */)) { Q.when = performance.now(); Q.ruins = ground.ruins; Q.gone = ground.ruins?.n || 0; Q.plans = []; const ruins = ground.ruins; Q.key = key; Q.at = [at[0] * step, at[1] * step]; Q.list = []; Q.look = null; const i0 = Math.floor(S.u / T), j0 = Math.floor(S.v / T), n = Math.ceil(CITY.reach / T), W = S.town, w0 = W ? Math.floor((W.u - W.r) / T) : -Infinity, w1 = W ? Math.floor((W.u + W.r) / T) : Infinity, z0 = W ? Math.floor((W.v - W.r) / T) : -Infinity, z1 = W ? Math.floor((W.v + W.r) / T) : Infinity;
+      for (let i = Math.max(w0, i0 - n); i <= Math.min(w1, i0 + n); i++) for (let j = Math.max(z0, j0 - n); j <= Math.min(z1, j0 + n); j++) { const cu = (i + .5) * T, cv = (j + .5) * T, d = Math.hypot(cu - S.u, cv - S.v); if (d > CITY.reach || cityOpen(i, j, ground.clear, ruins)) continue; const q = citySquare(i, j), e = ruins?.squares.get(q.key), kept = id => !e || !e.cut.has(id) && !e.own.has(id);
         if (S.low > 0 && d < CITY.low + 200 && !q.dome && e && [...e.cut.keys(), ...e.own.keys()].some(id => id < 1000)) { if (cityPlan(q.plan).some((_, id) => kept(id))) Q.plans.push({q, kept}); }/* drawn without the lots that are gone */
         else if (S.low > 0 && d < CITY.low + 200 && !q.dome) Q.list.push([(d < 2300 ? 200 : 100) + q.plan, cu - Q.at[0], cv - Q.at[1], 1, 1, q.rise, q.turn * Math.PI / 2, q.seed, CITY.low, d]);
         for (const [k, t] of q.towers.entries()) { if (!kept(1000 + k)) continue; const l = Math.hypot(t.u - S.u, t.v - S.v), reach = Math.min(CITY.reach, t.kind > 5 ? 16000 : 6000 + t.h * 13); if (l < reach) Q.list.push([(l < 5200 ? 10 : 0) + t.kind, t.u - Q.at[0], t.v - Q.at[1], t.w, t.d, t.h, t.a, t.seed, reach, l]); } }
-      for (const t of ruins?.heaps || []) { const l = Math.hypot(t.u - S.u, t.v - S.v); if (l < CITY.low) Q.list.push([l < 3000 ? 18 : 8, t.u - Q.at[0], t.v - Q.at[1], t.w, t.d, t.h, t.a, t.seed, CITY.low, l]); }
+      for (const t of ruins?.heaps || []) { const l = Math.hypot(t.u - S.u, t.v - S.v); if (l < CITY.low && (!W || Math.hypot(t.u - W.u, t.v - W.v) < W.r * TOWN.rim)) Q.list.push([l < 3000 ? 18 : 8, t.u - Q.at[0], t.v - Q.at[1], t.w, t.d, t.h, t.a, t.seed, CITY.low, l]); }
       Q.list.sort((a, b) => a[9] - b[9]); }
     // Of these what may be in the picture, when the eye has turned a few degrees.
     const V = m.VP, look = [0, 1, 2].map(i => V[3 + 4 * i]), ll = Math.hypot(...look) || 1, flat = [S.a, S.b].map(a => (look[0] * a[0] + look[1] * a[1] + look[2] * a[2]) / ll), fl = Math.hypot(...flat), way = Math.atan2(flat[1], flat[0]), half = Math.atan(Math.tan(this.cam.fov / 2) * Math.max(1, this.canvas.width / Math.max(1, this.canvas.height))) * 1.25 + .3, all = fl < .8 || half > 2.6;
@@ -2650,7 +2857,7 @@ class Renderer {
     const one = (M, u, v, w, d, h, turn, seed, reach) => { if (!M.n) return; gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(a.aWay, 2, gl.FLOAT, false, 32, 24); gl.vertexAttrib4f(a.aI, u - Q.at[0], v - Q.at[1], w, d); gl.vertexAttrib4f(a.aJ, h, turn, seed, reach); gl.drawArrays(gl.TRIANGLES, 0, M.n); this.cityDrawn += M.n / 3; };
     gl.uniform1f(U.uFade, S.low); for (const {q, kept} of Q.plans) { const ids = cityPlan(q.plan).map((_, id) => id).filter(id => !kept(id)); one(mesh(`p${q.key}:${ids}`, () => cityMesh(100 + q.plan, true, kept)), (q.i + .5) * CITY.cell, (q.j + .5) * CITY.cell, 1, 1, q.rise, q.turn * Math.PI / 2, q.seed, CITY.low); }
     gl.uniform1f(U.uOwn, 1); gl.disable(gl.CULL_FACE); const falls = new Map(ruins.falls.map(f => [f.o, f]));
-    for (const o of ruins.own) { const T = o.T, q = T.q, t = T.tower; if (o.at > Q.gone && (t || !Q.plans.some(x => x.q === q))) continue;/* still in the list of whole ones (the blocks of a square drawn by itself are left out of it at once) */ const l = Math.hypot(T.u - S.u, T.v - S.v), reach = t ? Math.min(CITY.reach, 6000 + T.h * 13) : CITY.low; if (l > reach || cityOpen(q.i, q.j, null, ruins)) continue; gl.uniform1f(U.uFade, t ? S.high : S.low);
+    for (const o of ruins.own) { const T = o.T, q = T.q, t = T.tower; if (o.at > Q.gone && (t || !Q.plans.some(x => x.q === q))) continue;/* still in the list of whole ones (the blocks of a square drawn by itself are left out of it at once) */ const l = Math.hypot(T.u - S.u, T.v - S.v), reach = t ? Math.min(CITY.reach, 6000 + T.h * 13) : CITY.low; if (l > reach || cityOpen(q.i, q.j, null, ruins) || S.town && q.town !== S.town) continue; gl.uniform1f(U.uFade, t ? S.high : S.low);
       const M = t ? this.cityMeshOf(Q, 10 + t.kind) : mesh(`l${q.plan}:${T.id}`, () => cityMesh(100 + q.plan, true, id => id === T.id)), put = () => t ? one(M, T.u, T.v, T.w, T.d, T.h, t.a, t.seed, reach) : one(M, (q.i + .5) * CITY.cell, (q.j + .5) * CITY.cell, 1, 1, q.rise, q.turn * Math.PI / 2, q.seed, reach);
       const W = new Float32Array(4 * RUIN.wounds), H = new Float32Array(RUIN.wounds); o.wounds.forEach((w, i) => { W.set([w[0] - S.u, w[1] - S.v, w[2], w[3]], i * 4); H[i] = Math.max(0, 1 - (now - w[4]) / 25) ** 2; }); gl.uniform4fv(wound('uWound'), W); gl.uniform1fv(wound('uHot'), H);
       const f = falls.get(o), hot = o.cut == null ? 0 : Math.max(0, 1 - ((o.t || (o.t = now)), now - o.t) / 40) ** 2; gl.uniform3f(U.uCut, -1e6, o.cut ?? 1e6, hot); put();
@@ -2662,8 +2869,39 @@ class Renderer {
   cityMeshOf(Q, k) { let M = Q.mesh[k]; if (!M) { const gl = this.gl, f = k >= 100 ? cityMesh(k % 100 + 100, k >= 200) : cityMesh(k % 10, k >= 10); M = Q.mesh[k] = {b: gl.createBuffer(), n: f.length / 8}; gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.bufferData(gl.ARRAY_BUFFER, f, gl.STATIC_DRAW); } return M; }
   cityLight(p, ground, S, up) {
     const gl = this.gl; gl.uniform3fv(p.u.uUp, up); gl.uniform3fv(p.u.uA, S.a); gl.uniform3fv(p.u.uB, S.b); gl.uniform1f(p.u.uH, S.h); gl.uniform1f(p.u.uR, ground.R);
-    if (p.u.uSun) { gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(ground)); } if (p.u.uGlow) gl.uniform3fv(p.u.uGlow, CITY_GLOW);
+    if (p.u.uSun) { gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(ground)); } if (p.u.uGlow) gl.uniform3fv(p.u.uGlow, S.town ? CITY_GLOW.map(v => v * .4) : CITY_GLOW);
   }
+  // The shipyard ring about the planet, when it has one (planet.yard) and the context can draw many of one thing.
+  yardOn(planet) { if (!(planet?.yard > 1) || this.cam.ortho) return false; if (this.inst === undefined) this.inst = this.gl.getExtension?.('ANGLE_instanced_arrays') || null; return !!this.inst && this.pyard !== null; }
+  // In space: the whole of it behind everything, by depths of its own; then what is near, in the ships' picture. In the air (air > 0) only the first, as light added to the sky.
+  drawYard(m, planet, air = 0) {
+    if (!this.yardOn(planet)) return; const gl = this.gl, X = this.inst; if (this.pyard === undefined) { try { this.pyard = compile(gl, VS_YARD, FS_YARD); } catch (e) { console.error(e); this.pyard = null; } } const p = this.pyard, Y = yardOf(planet); if (!p || !Y) return;
+    const E = m.eye.map((v, i) => v - planet.center[i]), i0 = yardIndex(Y, E), off = yardOff(Y, E), Q = this.yard && this.yard.key === Y.key ? this.yard : (this.dropYard(), this.yard = {key: Y.key, mesh: YARD_SHAPES.map((_, s) => { const f = yardShape(s), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, f, gl.STATIC_DRAW); return {b, n: f.length / 6}; })});
+    if (!Q.whole) { const l = Q.begun || (Q.begun = Object.assign([], {i: 0})), t = performance.now(); for (; l.i < Y.n && performance.now() - t < 9; l.i++) for (const q of yardParts(Y, l.i)) if (q.big && q.h[0] * q.h[1] * q.h[2] > 2.5e10) l.push([l.i, q, 0]); if (l.i < Y.n) return;/* a few pictures long the painted ring stands in its place */ Q.begun = null; for (let i = 0; i < Y.n; i++) l.push([i, {s: 0, d: 0, m: 0, seed: .5, p: [0, 0, 0], h: [Y.L * .505, 2500, YARD.wide * .4]}, -5e6]);/* from afar, where the gaps are finer than the picture, a floor under them */ Q.whole = this.yardSet(Y, null, l); }
+    if (off < 4e6 && (!Q.mid || Math.min(Math.abs(Q.mid.at - i0), Y.n - Math.abs(Q.mid.at - i0)) > 6)) { const l = []; for (let k = -32; k <= 32; k++) { const i = (i0 + k + Y.n) % Y.n; for (const q of yardParts(Y, i)) if (q.big || Math.abs(k) < 13) l.push([i, q, 0]); } if (Q.mid) gl.deleteBuffer(Q.mid.b); Q.mid = this.yardSet(Y, i0, l); }
+    gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); const a = p.a, all = ['aPos', 'aNor', 'aI', 'aJ', 'aK'], many = ['aI', 'aJ', 'aK']; for (const k of all) gl.enableVertexAttribArray(a[k]); for (const k of many) X.vertexAttribDivisorANGLE(a[k], 1);
+    gl.uniform3fv(p.u.uEye, m.eye); gl.uniform3fv(p.u.uC, E.map(v => v / Y.R)); gl.uniform1f(p.u.uR, Y.R); gl.uniform3fv(p.u.uSun, planet.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(planet)); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uAir, air); this.yardDrawn = 0;
+    const put = S => { if (!S) return; const F = S.at == null ? [Y.e2, Y.y, Y.e1] : yardFrame(Y, S.at), o = S.at == null ? [0, 0, 0] : F[2].map(v => v * Y.r0); gl.uniform3fv(p.u.uX, F[0]); gl.uniform3fv(p.u.uY, F[1]); gl.uniform3fv(p.u.uZ, F[2]); gl.uniform3fv(p.u.uO, o.map((v, i) => v - E[i]));
+      for (const [s, first, n] of S.sets) { const M = Q.mesh[s]; gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, S.b); many.forEach((k, j) => gl.vertexAttribPointer(a[k], 4, gl.FLOAT, false, 48, first * 48 + j * 16)); X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, M.n, n); this.yardDrawn += M.n / 3 * n; } };
+    const P = M4.persp(this.cam.fov, this.canvas.width / Math.max(1, this.canvas.height), Math.max(1500, off * .4), Math.hypot(...E) + Y.r0 * 1.1), back = M4.mul(P, m.V); gl.uniformMatrix4fv(p.u.uVP, false, back); const whole = () => { put(Q.whole); if (off < 4e6) put(Q.mid); };
+    if (air > 0) { gl.colorMask(false, false, false, false); whole(); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); whole(); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); }
+    else { whole(); gl.clear(gl.DEPTH_BUFFER_BIT); if (off < YARD.from) { this.yardNear(Y, Q, E, i0, off); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); put(Q.near); put(Q.fit); } }
+    for (const k of many) X.vertexAttribDivisorANGLE(a[k], 0); for (const k of all) gl.disableVertexAttribArray(a[k]); gl.disable(gl.CULL_FACE);
+  }
+  // Bodies [stretch, body, reach] as one buffer, those of a shape together; about the middle of the stretch `at`, or (null) about the planet's centre.
+  yardSet(Y, at, l) {
+    const gl = this.gl, by = YARD_SHAPES.map(() => []); for (const q of l) by[q[1].s].push(q); const F = new Float32Array(l.length * 12), sets = [], turn = 2 * Math.PI / Y.n; let n = 0;
+    by.forEach((list, s) => { if (!list.length) return; sets.push([s, n, list.length]); for (const [i, q, reach] of list) { const f = (i - (at ?? 0)) * turn, c = Math.cos(f), v = Math.sin(f), z = q.p[2] + Y.r0; F.set([q.p[0] * c + z * v, q.p[1], z * c - q.p[0] * v - (at == null ? 0 : Y.r0), q.d, q.h[0], q.h[1], q.h[2], q.seed, c, v, q.m, reach], n * 12); n++; } });
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, F, gl.STATIC_DRAW); return {b, at, sets, n};
+  }
+  // What stands near by, bodies and fittings: gathered anew when the eye has gone a little way, a few milliseconds of each picture at the most.
+  yardNear(Y, Q, E, i0, off) {
+    const gl = this.gl; if (!Q.near || Q.near.at !== i0) { const l = []; for (let k = -YARD.near; k <= YARD.near; k++) { const i = (i0 + k + Y.n) % Y.n; for (const q of yardParts(Y, i)) l.push([i, q, 0]); } if (Q.near) gl.deleteBuffer(Q.near.b); Q.near = this.yardSet(Y, i0, l); }
+    if (off > YARD.reach) { if (Q.fit) { gl.deleteBuffer(Q.fit.b); Q.fit = null; } Q.work = null; return; }
+    if (!Q.work && (!Q.fit || Math.hypot(...E.map((v, k) => v - Q.fit.eye[k])) > 260)) { const l = []; Q.work = {l, eye: E, at: i0, go: yardSquares(Y, i0, yardIn(Y, i0, E), l)}; }
+    if (Q.work) { const t = performance.now(), w = Q.work; let done = false; while (!(done = w.go.next().done) && performance.now() - t < 4); if (done) { if (Q.fit) gl.deleteBuffer(Q.fit.b); Q.fit = this.yardSet(Y, w.at, w.l); Q.fit.eye = w.eye; Q.work = null; } }
+  }
+  dropYard() { const Q = this.yard, gl = this.gl; if (!Q) return; for (const M of [...Q.mesh, Q.whole, Q.mid, Q.near, Q.fit]) if (M) gl.deleteBuffer(M.b); this.yard = null; }
   // The land of the other worlds, tile by tile: the nearer, the finer. Q.leaf: the tiles that make up the ground now, on which hulls and rounds are felt too (landGround).
   drawLand(m, ground, E, h, shadow) {
     const kind = ground.kind || 0, K = LAND.kinds[kind]; if (!K || ground.air == null || h > LAND.from * 1.07) return; const gl = this.gl;
@@ -2683,6 +2921,7 @@ class Renderer {
     const W = WORLD_GROUND[kind]; gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.uniformMatrix4fv(p.u.uVP, false, V); gl.uniform3fv(p.u.uEye, eye); this.cityLight(p, ground, {a: A, b: B, h}, up); gl.uniform3f(p.u.uGlow, 0, 0, 0);
     gl.uniform3fv(p.u.uHaze, W.haze || [.60, .72, .86]); gl.uniform3fv(p.u.uZen, W.zen || [.15, .33, .68]); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uMist, W.mist || 9000); gl.uniform1f(p.u.uFade, 1 - Math.max(0, Math.min(1, (h - LAND.from * .55) / (LAND.from * .5))));
     gl.uniform3fv(p.u.uC || p.u['uC[0]'], K.c.flat()); gl.uniform4f(p.u.uKind, K.snow, K.wood || 0, K.lava || 0, K.ice || 0); gl.uniform2f(p.u.uKind2, K.sea > -5 && !K.lava ? 1 : 0, K.steps ? 1 : 0);
+    { const F = new Float32Array(20), near = K.towns ? this.townState(ground, E, h).near : [], x = p.u.uTown || p.u['uTown[0]']; near.slice(0, 5).forEach((t, i) => F.set([t.u - u, t.v - v, t.r, t.six ? t.a : -1], i * 4)); if (x) gl.uniform4fv(x, F); const B = new Float32Array(4 * RUIN.fields), z = p.u.uBurn || p.u['uBurn[0]']; if (K.towns) (ground.ruins?.fields || []).slice(0, RUIN.fields).forEach((f, i) => B.set([f.u - u, f.v - v, f.r, Math.max(0, 1 - ((ground.now || 0) - f.t) / 90) ** 2], i * 4)); if (z) gl.uniform4fv(z, B); const W1 = 1024 * 128; if (p.u.uStreet) gl.uniform2f(p.u.uStreet, ((u % W1) + W1) % W1, ((v % W1) + W1) % W1); }
     for (const [k, v, n] of [['uSM', shadow[0], 0], ['uST', shadow[1], 4], ['uSK', shadow[2], 2]]) { const x = p.u[k] || p.u[k + '[0]']; if (x) { if (n) gl[`uniform${n}fv`](x, v); else gl.uniformMatrix4fv(x, false, v); } } if (this.sh) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.sh.t); gl.uniform1i(p.u.uShadow, 2); gl.activeTexture(gl.TEXTURE0); }
     const a = p.a, far = x => ((x % GROUND_FAR) + GROUND_FAR) % GROUND_FAR; for (const k of ['aG', 'aH', 'aN']) gl.enableVertexAttribArray(a[k]); gl.bindBuffer(gl.ARRAY_BUFFER, Q.grid); gl.vertexAttribPointer(a.aG, 3, gl.FLOAT, false, 12, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, Q.index); this.landDrawn = 0;
     for (const t of list.sort((a, b) => a.d - b.d)) { if (hides(t.l, t.i, t.j, t.lo, t.hi)) continue; const S = t.S, x = t.i * S - u, z = t.j * S - v;
@@ -2690,8 +2929,21 @@ class Renderer {
     for (const k of ['aG', 'aH', 'aN']) gl.disableVertexAttribArray(a[k]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); gl.enable(gl.CULL_FACE);
   }
   // The flight is over: the ground and the city are made anew when one comes down again.
-  dropCity() { const Q = this.city, gl = this.gl; if (!Q) return; for (const M of [...Object.values(Q.mesh), ...(Q.own?.values() || [])]) gl.deleteBuffer(M.b); gl.deleteBuffer(Q.buf); if (Q.cars) gl.deleteBuffer(Q.cars); this.city = null; }
-  dropWorld() { this.dropCity(); this.dropLand(); }
+  dropCity() { const gl = this.gl; for (const Q of new Set([this.city, ...(this.townSets?.values() || [])])) if (Q) this.dropCitySet(Q); this.city = this.townSets = null; for (const M of Object.values(this.cityModels || {})) gl.deleteBuffer(M.b); this.cityModels = null; }
+  dropCitySet(Q) { const gl = this.gl; for (const M of Q.own?.values() || []) gl.deleteBuffer(M.b); gl.deleteBuffer(Q.buf); if (Q.cars) gl.deleteBuffer(Q.cars); }
+  // The towns about the eye, the nearest three as models, each as a small city of its own.
+  drawTowns(m, ground, E, h) {
+    const kind = ground.kind || 0; if (!LAND.kinds[kind]?.towns || ground.air == null || !ground.a || !(h < 16000)) { if (this.townSets) { this.dropCity(); } return; } cityWorld(kind); if (this.inst === undefined) this.inst = this.gl.getExtension?.('ANGLE_instanced_arrays') || null; if (!this.inst) return;
+    const S = this.townState(ground, E, h), old = this.townSets || new Map(), now = this.townSets = new Map(); for (const t of S.near.slice(0, 3)) { const y = h - t.level;/* below its streets too: from a valley, the sea, its canal */ this.city = old.get(t.key) || {mesh: this.cityModels || (this.cityModels = {}), buf: this.gl.createBuffer(), list: null, sets: []}; now.set(t.key, this.city); old.delete(t.key); this.drawCity(m, ground, {...S, h: y, town: t}); }
+    for (const Q of old.values()) this.dropCitySet(Q); if (!now.size) this.city = null; else this.city = now.values().next().value;
+  }
+  // Those within sight of the eye, the nearest edge first.
+  townState(ground, E, h) {
+    const eye = [0, 1, 2].map(i => E[i] - ground.P[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], a = ground.a, b = ground.b, u = ground.uv[0] + dot(eye, a), v = ground.uv[1] + dot(eye, b), near = [], C1 = TOWN.cell, n = 2, i0 = Math.floor(u / C1), j0 = Math.floor(v / C1);
+    for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) { const t = townIn(ground.kind, i, j); if (!t) continue; const d = Math.hypot(t.u - u, t.v - v) - t.r; if (d < TOWN.see) near.push([d, t]); } near.sort((p, q) => p[0] - q[0]);
+    return {on: true, u, v, a, b, eye, h, low: 1 - Math.max(0, Math.min(1, (h - 6000) / 2500)), high: 1 - Math.max(0, Math.min(1, (h - 11000) / 5000)), clear: [0, 0, 0], near: near.map(q => q[1])};
+  }
+  dropWorld() { this.dropCity(); this.dropLand(); this.dropYard(); cityWorld(0); }
   dropLand() { const Q = this.land, gl = this.gl; if (!Q) return; for (const t of Q.tiles.values()) gl.deleteBuffer(t.b); if (Q.grid) { gl.deleteBuffer(Q.grid); gl.deleteBuffer(Q.index); } this.land = null; }
   // The lights of the traffic, over what is drawn already.
   drawCars(m, ground) {
@@ -5273,6 +5525,6 @@ class CompatRenderer {
  }
 }
 
-return {linkSpans, CITY, RUIN, cityDown, cityBurns, LAND, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
+return {linkSpans, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
 })();
 
