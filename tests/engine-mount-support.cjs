@@ -82,3 +82,18 @@ test('an obsolete circular-root cache is regenerated with the current four-sided
 test('editing a native hull trench invalidates the nozzle foundation source cache',()=>{
  const s=C.newShip({plan:'rect',sec:'rect',L:100,W:80,H:100,bowW:1,bowH:1,stern:1,bowFree:true}),p={id:1,k:'engine',c:[-12,50,0],d:8,nozzleLength:4,dir:[-1,0,0]};s.parts=[p];s.nextId=2;C.syncEngineMountSupports(s);assert.ok(p.engineMountSupport);const old=p.engineMountSupport.sourceKey;s.trenches=[{id:2,mode:'split',from:0,to:.9,level:.5,height:20,depth:10,side:'both',taper:false}];C.syncEngineMountSupports(s);assert.ok(p.engineMountSupport);assert.notEqual(p.engineMountSupport.sourceKey,old);const next=p.engineMountSupport.sourceKey;C.syncEngineMountSupports(s);assert.equal(p.engineMountSupport.sourceKey,next,'unchanged geometry reuses its current cache');
 });
+
+// 2026-12-25 (#209, user「作例はこれを使って、統合艦橋も廃止。」: the delivered designs keep their shapes). The delivered Venator lost the foundations of its two outer main
+// nozzles on loading: a value of the wall that is no shape had them made anew, against another structure that stands within the foundation.
+test('a foundation stays as it is while its wall only changes its use, its paint or its armor, also with another structure standing within it',()=>{
+ const row=fixture({pitch:20});build(row);const {ship,engine,parent}=row,was=plain(engine.engineMountSupport),same=(q,note)=>{assert.ok(q,note);assert.equal(q.parentId,parent.id,note);near(q.volume,was.volume,1e-6);assert.equal(q.geometryKey,was.geometryKey,note);};
+ ship.parts.push({id:9,k:'struct',form:'box',c:[-7,0,0],s:[.5,1,1]});
+ parent.zoneFill='empty';C.syncEngineMountSupports(ship);same(engine.engineMountSupport,'the use of the zone');
+ parent.paint='#406080';parent.faceArmor={top:1};C.syncEngineMountSupports(ship);same(engine.engineMountSupport,'paint and armor');
+ // the wall itself moves: the foundation follows, onto what is nearest then
+ parent.c=[52,0,0];C.syncEngineMountSupports(ship);const g=engine.engineMountSupport;assert.ok(!g||g.geometryKey!==was.geometryKey,'a wall that has moved gives another foundation');
+});
+test('the bundled Venator: both outer main nozzles stand on their foundations, as delivered',()=>{
+ const d=C.buildDesign('venator'),E=d.parts.filter(p=>p.k==='engine'&&p.engineMountSupport);
+ assert.equal(E.map(p=>Math.round(p.engineMountSupport.volume)).sort((a,b)=>a-b).join(),'2846,2846,153212,153212');
+});

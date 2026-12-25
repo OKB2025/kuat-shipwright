@@ -528,16 +528,16 @@
   },
   "venator": {
    "combat": {
-    "sha256": "ea3d0e5097965fe6236ca2f9b11e2b87f7f48fe57c3ef66d850dc779b966d012"
+    "sha256": "0b03b6e55dc81eee988536abc706edf40c8562b1d6d66ce001ca80b065fea9f9"
    },
    "design": {
-    "sha256": "4848089c5503e130d460f349396f7ff7e1507b1132573e71699312cc29600fb4",
-    "jsonSha256": "6a0992692ef527b88c06e5c94300dd1b4b8ea63a666cc13cdae478a5c4c9478f",
-    "blueprintSha256": "e7636c9aeac38035e67261a6085f08f602330514258f5736c2253c9cd15ec1ab"
+    "sha256": "07d1e017b6def4509fd551319bb0643cd11f953d43494df9eefcedc54fa7fbe8",
+    "jsonSha256": "69c7224beb551890d79998fcaf00dfa8648c0d0f08f073571f9442feef59a9cd",
+    "blueprintSha256": "123fdca69816d74e8c1f8b80e90f45b402f1d26f33975bad848c4153a86f4dd5"
    },
    "prepared": {
-    "sha256": "7cf500b3a4800ae12e6ff02fcfde62f8afb7cd94b9bc42273a2b6c506b5c1791",
-    "jsonSha256": "ff336630ea29055f645d329c9b89c680f5b2645abaa08c832395c68060f8236d"
+    "sha256": "25c2186a20a3a0c6a5ac547f9d9a66e323ceb45cb2fcc58dbbe1abdbb486fa1f",
+    "jsonSha256": "a9588bc0a2b725261bfc3401513061c785b0ef25a96a9db96f34de8f26ab960c"
    },
    "listing": {
     "name": "Venator-class Star Destroyer",
