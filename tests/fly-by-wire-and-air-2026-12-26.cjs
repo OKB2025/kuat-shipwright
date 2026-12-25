@@ -68,6 +68,8 @@ test('more thrust is energy in a turning fight: in the air a turn costs way, a s
 test('the display\'s cruise thrust is the share that holds nine tenths of the top speed there is, and none in space',()=>{
  for(const [key,a,b] of [['x_wing_remodel',.1,.2],['tie_ln_remodel',.08,.2],['imperial',.2,.4]]){const u=fly(key,{height:5e3});steps(DT);const k=C.airCruiseThrust(u),acc=C.propulsionMotion(u).acc0;within(k,a,b,key);within(C.propulsionTerminalSpeed(u,acc*k)/C.propulsionTerminalSpeed(u,acc),.899,.901,key);}
  const u=fly('imperial');steps(DT);assert.equal(C.airCruiseThrust(u),0);
+ // high up without the holding force a ship is held to its speed in normal travel, not by the air: the figure is for that speed (it was 81% at every height)
+ for(const [height,key,most] of [[7e4,'imperial',.05],[8.5e4,'imperial',.01],[8.5e4,'x_wing_remodel',.1]]){const u=fly(key,{height});steps(DT);C.cruiseSet(u,true);const top=C.normalTopSpeed(u),k=C.airCruiseThrust(u),a=C.propulsionMotion(u).acc0;assert.ok(C.airTopSpeed(u,a)>top,'the air alone would let it go faster');within(k,1e-5,most,`${key} at ${height} m`);within((C.airDragRate(u,.9*top)*.9*top)/(a*k),.9,1.001,`${key}: what holds .9 of it`);}
 });
 test('the thrusters\' power leaves with their jets as the engines\' does: a fighter that turns keeps its engines',()=>{
  const p=profile('x_wing_remodel'),g=p.grid,W=C.HEAT.waste,u=fly('x_wing_remodel');u.turnUse=1;assert.ok(Math.abs(C.attitudeJetW(u,g)/(g.attitude*(W.hotel-W.engine))-1)<1e-9);u.turnUse=0;assert.equal(C.attitudeJetW(u,g),0);u.turnUse=.5;assert.ok(Math.abs(C.attitudeJetW(u,g)/(g.attitude*.5*(W.hotel-W.engine))-1)<1e-9);assert.equal(C.attitudeJetW(u,{fixed:5}),0,'none without thrusters');
