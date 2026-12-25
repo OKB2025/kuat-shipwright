@@ -1052,6 +1052,8 @@ async function fleetJob(job) {
       const tg = now(), center = profile?.surface?.offset ? {center: profile.surface.offset} : {}, built = rec.surfaces ? G.fleetGeometry(recShip(rec), {variants: true, ...center}) : {model: null, trial: null};
       geometry = (job.trial ? built.trial : built.model) || G.fleetGeometry(recShip(rec), {trial: !!job.trial, ...center});
       for (const m of Object.values(geometry.meshes)) { m.geo = geoOut(m.geo, transfer); }
+      // 2026-12-25 what it comes apart into when it is destroyed (Gfx.wreckParts), worked out here, off the page.
+      for (const g of [geometry, built.trial, built.model]) if (g?.parts) { try { g.wreck = G.wreckParts(g); delete g.parts; } catch (e) { console.error(e); /* the page tries once more, and keeps it whole if that fails too */ } }
       const ms = Math.round(now() - tg);
       records.push({id: gid, geometry, identity, ms});
       const other = built.trial ? (job.trial ? built.model : built.trial) : null;
