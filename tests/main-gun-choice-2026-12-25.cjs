@@ -85,6 +85,27 @@ test('an automatic gun passes over an enemy behind the ship\'s own hull or behin
  // One that crosses the line of the enemy being fired at is given some seconds.
  t.targets=[a,c];gun.autoFoe=null;fight(6);assert.equal(gun.autoFoe.id,'a');t.targets=[a,c,friend];fight(2);assert.equal(gun.autoFoe.id,'a');assert.equal(gun.held,true);fight(3);assert.equal(gun.autoFoe.id,'c');t.battle=null;
 });
+test('low over a world an automatic gun passes over an enemy behind a hill or a building, where a round would end, and holds its fire on the only one (merge with the flight in the air, 2026-12-25)',async()=>{
+ const t=await flown(),gun=at(12),was=run('trialSurfaceHit');
+ // A ridge across the way 2 km ahead: the nearer enemy is behind it, the farther one stands over it.
+ x.ridge={up:1600,asked:0};run("trialSurfaceHit=(o,d,r)=>{ridge.asked++;const k=(trial.P[0]+2000-o[0])/d[0];return d[0]>0&&k>0&&k<r&&o[1]+d[1]*k-trial.P[1]<ridge.up?k:null;}");
+ try{const a=foe('a',[2600,1300,0]),c=foe('c',[4200,3900,0]),look=[1,.6,0];t.low=true;
+  assert.ok(fight(8,{look}).includes(12));assert.equal(gun.autoFoe.id,'c');const asked=x.ridge.asked;fight(5,{look});assert.ok(x.ridge.asked-asked<=5*6*4*2,'five times a second for each gun and enemy: '+(x.ridge.asked-asked));
+  t.targets=[a];for(const g of t.turrets)g.autoFoe=null;assert.deepEqual(fight(6,{look}).filter(id=>SMALL.includes(id)),[]);assert.equal(gun.autoFoe.id,'a','laid on it');x.ridge.up=0;assert.deepEqual(fight(1.5,{look}).filter(id=>SMALL.includes(id)),[],'beyond sight: it is locked from the moment it comes out');assert.ok(fight(1.5,{look}).includes(12),'and fired at when the lock stands');
+  // It goes behind the ridge under fire: the gun lets go within a moment, and takes the other when there is one.
+  x.ridge.up=1600;fight(.5,{look});assert.ok(!fight(3,{look}).includes(12));t.targets=[a,c];fight(4,{look});assert.equal(gun.autoFoe.id,'c');
+  // In space nothing of it is asked.
+  t.low=false;x.ridge.asked=0;t.targets=[a];for(const g of t.turrets)g.autoFoe=null;assert.ok(fight(6,{look}).includes(12));assert.equal(x.ridge.asked,0);
+ }finally{x.was=was;run('trialSurfaceHit=was');t.low=false;}
+ // Over the city: what the gun takes for hidden is what a round flown along that line ends on.
+ const {G,view,RADIUS}=flight,old={city:view.city,land:view.land,P:t.P,sysKey:t.sysKey,chart:t.chart};let seed=5;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ run("Object.assign(SYSTEMS.coruscant,{key:'coruscant',name:'コルサント'});SYSTEMS.coruscant.planet.kind=0");Object.assign(t,{sysKey:'coruscant',low:true,P:[0,RADIUS+700,0],chart:null,ruins:null,field:null});view.city={};view.land=null;run('trialChart()');
+ let hid=0,n=0,odd=0;for(let i=0;i<240;i++){const w=rnd()*6.283,r=1500+rnd()*5000,h=80+rnd()*2400,to=[Math.cos(w)*r,RADIUS+h,Math.sin(w)*r],way=C.sub(to,t.P),l=C.len(way),d=C.mul(way,1/l),says=call('trialGroundOnLine',t.P,d,l);
+  x.b={pos:[...t.P],vel:d,life:9,tt:1};let ended=false;for(let k=0;k<l&&!ended;k+=120){x.b.prev=x.b.pos;x.b.pos=C.add(t.P,C.mul(d,Math.min(l,k+120)));run('trialGroundCut(b)');ended=!!x.b.gnd;}
+  n++;if(says)hid++;if(says!==ended)odd++;}
+ assert.ok(hid>n*.15&&hid<n*.85,`${hid} of ${n} hidden`);assert.ok(odd<=n*.01,odd+' answers differ from the round');
+ Object.assign(t,{low:false,P:old.P,sysKey:old.sysKey,chart:old.chart});view.city=old.city;view.land=old.land;
+});
 test('an enemy that can be hit is found close beside a hidden one, and is not written off by a late answer about the line of fire',async()=>{
  const t=await flown(),gun=at(12),dir=q=>call('tv.norm',q.map((v,i)=>v-t.P[i])),towards=(q,deg)=>(id,d)=>{const u=dir(q.pos);return d[0]*u[0]+d[1]*u[1]+d[2]*u[2]>Math.cos(deg*Math.PI/180);},turn=(deg,r)=>[r*Math.cos(deg*Math.PI/180),1300,r*Math.sin(deg*Math.PI/180)];
  // 8 degrees apart: nearer to the hidden one than the 12 degrees by which a gun at first keeps clear of a line found blocked.
@@ -118,6 +139,9 @@ test('the switches, the gun mode and the ship\'s state hold the automatic guns t
  const unit={id:'u',p:{len:300},shield:80,shieldMax:100};t.targets=[];foe('b',[4000,1500,0],{unit});order({});assert.deepEqual(fight(4),SMALL);unit.shield=5;assert.deepEqual(fight(4),[...SMALL,ION]);
  // A ship out of the fight is left alone while another is still in it.
  t.targets=[];foe('beaten',[2500,1200,0],{unit:{...unit,id:'v',out:'戦闘不能'}});foe('live',[4500,1500,0],{unit:{...unit,id:'w'}});fight(1);assert.ok(SMALL.every(id=>at(id).autoFoe?.id==='live'));
+ // Sunk, out of the fight or with the battle decided, the flown ship fires no more, from the very next step (its hull breaks up for some seconds with the guns still aboard, docs/destruction-scenes-2026-12-25.md).
+ for(const end of [()=>{t.swSolo.dead=true;},()=>{t.swSolo.out='戦闘不能';},()=>{t.battle.result={kind:'sunk'};}]){t.battle={b:{time:0,units:[]},me:t.swSolo};t.swSolo.dead=t.swSolo.out=false;order({});t.weaponSets=null;assert.deepEqual(fight(4),[...SMALL,ION]);end();assert.deepEqual(fight(3),[]);}
+ t.battle=null;t.swSolo.dead=t.swSolo.out=false;
  // A trench row is never the trigger's (user「砲列は自動攻撃に限定」).
  t.targets=t.targets.filter(q=>q.id==='live');at(12).trenchAggregate=true;t.weaponSets=null;pick('すべて');assert.deepEqual(fight(4),[12]);assert.ok(!fight(4,{fire:true}).includes(12)||at(12).autoFoe);assert.equal(call('trialGunPulled',at(12),true,true),false);
 });
