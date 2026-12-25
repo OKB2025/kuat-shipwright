@@ -21,7 +21,7 @@
 
 ## 残したもの
 
-- `SHIP_EXAMPLES`・`DREADNOUGHT_EXAMPLES`・`referenceDesign` などの組み立て関数のコード。作例はもう作らないが、その中に設計画面の部品の定義（模型付きの砲塔・センサーなどの `FITS`・`REFERENCE_ASSETS`）が書かれているため、切り分けるまで残す。切り分けたあとで削除する。
+- `SHIP_EXAMPLES`・`DREADNOUGHT_EXAMPLES`・`referenceDesign` などの組み立て関数のコード。作例はもう作らないが、その中に設計画面の部品の定義（模型付きの砲塔・センサーなどの `FITS`・`REFERENCE_ASSETS`）が書かれているため、切り分けるまで残す。切り分けたあとで削除する。（2026-12-25 追記：組み立てコードを削除した。部品・兵装・模型の表は変わらない。空の表と、テストやスクリプトが使う関数は残した。[unused-heat-links-and-old-builders-2026-12-26.md](unused-heat-links-and-old-builders-2026-12-26.md)）
 - `assets/source/user-examples-2026-12-02/`（2026-12-02 に受け取った設計）。記録として残す。もう作例ではない。`tests/user-examples-2026-12-02.cjs` が読む。（2026-12-08 追記：ユーザー指示「旧作例は残さないで」で、この一式とその試験を削除した。[user-dreadnought-tests-2026-12-08.md](user-dreadnought-tests-2026-12-08.md)）
 - `assets/source/` の STL などの原本。
 

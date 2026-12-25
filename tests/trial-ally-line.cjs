@@ -19,6 +19,8 @@ test('a friend beyond the locked target does not hold the gun; one between does;
  cx.trial={targets:[],escorts:[friend(4050)]};assert.ok(trialAllyOnLine([0,0,0],[1,0,0],lineTo(4000)),'a friend whose hull reaches over the target\'s centre still counts (the battle\'s line runs to the centre, its hull judged)');
 });
 test('trialGunnery ends the line at the locked target',()=>{
- assert.ok(/toLock=lock&&lockRel\?tv\.len\(tv\.sub\(lockRel,t\.oW\)\):null;t\.held=!!trialAllyOnLine\(tv\.add\(trial\.P,t\.oW\),trialApply\(R,t\.bd\),toLock!=null\?Math\.min\(reachLine,toLock\):reachLine\)/.test(app));
+ /* 2026-12-25 expectation changed (user「主砲管制枠の機能を無くす。今実装されてる「兵装を選べる」機能により同じTTごとに選んで射撃をする(それ以外は自動射撃)」, docs/main-gun-choice-2026-12-25.md): a gun that fires by itself
+    ends its line at the enemy it is on; the trigger's guns end theirs at the locked target, as before. */
+ assert.ok(/toLock=t\.autoFoe\?tv\.len\(tv\.sub\(tv\.sub\(t\.autoFoe\.pos,trial\.P\),t\.oW\)\):lock&&lockRel\?tv\.len\(tv\.sub\(lockRel,t\.oW\)\):null;t\.held=!!trialAllyOnLine\(tv\.add\(trial\.P,t\.oW\),trialApply\(R,t\.bd\),toLock!=null\?Math\.min\(reachLine,toLock\):reachLine\)/.test(app));
  assert.ok(/reachLine=Math\.max\(t\.reach\|\|TRIAL_GUN\.range,trial\.p\.len\*2\)/.test(app),'the reach line as before');
 });

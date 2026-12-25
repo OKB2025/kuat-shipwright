@@ -13,7 +13,7 @@ const copy=x=>JSON.parse(JSON.stringify(x)),FC=C.FIRE_CONTROL,near=(a,b,msg,tol=
 const dn=()=>require('./helpers/user-dreadnought.cjs').design(C);
 // A copy of the Dreadnought's profile with one gun directed and one not (the gate reads gun, ion, manualFire, controlled; the fire table also band, arcs, rule).
 const RULE={kind:'laser',holdM:0,rangeM:5000,fadeM:1e6};
-function gr75(){const p=copy(dn().profile);delete p.fireControlOrder;p.surface={...(p.surface||{}),mounts:[{id:'gate-directed',gun:1,controlled:true,band:'mid',arcs:[1,1,1,1,1,1],rule:{...RULE}},{id:'gate-eye',gun:1,controlled:false,band:'mid',arcs:[1,1,1,1,1,1],rule:{...RULE}}]};return p;}
+function gr75(){const p=copy(dn().profile);p.surface={...(p.surface||{}),mounts:[{id:'gate-directed',gun:1,controlled:true,band:'mid',arcs:[1,1,1,1,1,1],rule:{...RULE}},{id:'gate-eye',gun:1,controlled:false,trenchAggregate:true/* 2026-12-25 (user「主砲管制枠の機能を無くす」, docs/main-gun-choice-2026-12-25.md): what fires by eye alone is a trench row */,band:'mid',arcs:[1,1,1,1,1,1],rule:{...RULE}}]};return p;}
 const unit=(p,id='a',team=0)=>{const u=C.fleetUnit(id,'dreadnought',p,team);u.pos=[0,0,0];u.yaw=0;return u;};
 const bridgesOf=p=>p.modules.flatMap((m,i)=>m.k==='bridge'?[i]:[]);
 const mods=list=>({modules:[{k:'hull',w:1},...list.map(b=>({k:'bridge',w:1,...b}))]});
@@ -76,11 +76,11 @@ test('the battle\'s gate: an undirected gun fires only within the ship\'s sight;
  // The bridge 30 m from the wall: 1.4 km. At the wall: 2 km.
  const q=gr75();q.modules[bridgesOf(q)[0]].depth=30;const v=unit(q);near(C.shipEyeM(v),1400);assert.equal(C.mountFireGate(v,t,un,1390),1);assert.equal(C.mountFireGate(v,t,un,1410),0,'30 m deep: 1.4 km');
  q.modules[bridgesOf(q)[0]].depth=0;near(C.shipEyeM(v),2000);assert.equal(C.mountFireGate(v,t,un,1990),1,'at the wall: out to 2 km');assert.equal(C.mountFireGate(v,t,un,2010),0);
- // The bridge lost: the sight of a ship with none left (1 km). (The Dreadnought's fire-control gear still directs its guns, so the count does not
- // fall to 0 as it did on the old GR-75, whose only fire control was its bridge: G-5 is tested in its own file.)
+ // The bridge lost: the sight of a ship with none left (1 km), and all its guns by eye. 2026-12-25 expectation changed (user「主砲管制枠の機能を無くす」, docs/main-gun-choice-2026-12-25.md): the mount's own mark
+ // directed it still, as this profile keeps no record of the count; now a ship with no bridge left directs nothing (user 2026-11-19「艦橋で停止するのは統制射撃と判断能力」), whatever its profile.
  u.mods[B[0]]=0;near(C.shipEyeM(u),1000);
  assert.equal(C.mountFireGate(u,t,un,1050),0,'beyond 1 km by eye');assert.equal(C.mountFireGate(u,t,un,990),1);
- assert.equal(C.mountDirected(u,dir),true,'the mount\'s own mark still directs it');assert.equal(C.mountFireGate(u,t,dir,1050),0,'still directed: beyond the 1 km sight only on a lock');assert.equal(C.mountFireGate(u,t,dir,990),1);
+ assert.equal(C.mountDirected(u,dir),false,'no bridge left: by eye');assert.equal(C.mountFireGate({...u,gunLock:{target:'b',since:0,at:C.GUN_LOCK.acquireS}},t,dir,1050),0,'and no lock helps beyond the 1 km sight');assert.equal(C.mountFireGate(u,t,dir,990),1);
 });
 
 test('the fire table\'s rows fired by eye end at the ship\'s sight',()=>{
@@ -90,14 +90,14 @@ test('the fire table\'s rows fired by eye end at the ship\'s sight',()=>{
  near(C.gunRulesReach([{...r,rangeM:860,fadeM:0}],0),860,'or at the gun\'s own range, if shorter');assert.equal(rows.find(x=>!(x.eyeM>0)).eyeM,undefined,'a directed row has no sight limit');
 });
 
-test('the trial\'s flown ship marks its undirected guns to its sight, and again when a bridge is lost without the count changing',()=>{
+test('the trial\'s flown ship marks its guns laid by eye to its sight, and again when a bridge is lost while another stands',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cut=name=>{const i=app.indexOf('function '+name+'(');assert.ok(i>=0,name);const j=app.indexOf('\nfunction ',i+1);return app.slice(i,j);};
- // Two bridges, one 20 m from the wall and one 40 m: losing the first narrows the sight (1.6 km → 1.2 km) while the count (a bridge stands) is unchanged.
+ // Two bridges, one 20 m from the wall and one 40 m: losing the first narrows the sight (1.6 km → 1.2 km) while a bridge stands.
  const p=gr75(),B=bridgesOf(p);p.modules[B[0]].depth=40;p.modules.push({...p.modules[B[0]],depth:20,name:'second bridge (test fixture)'});const u=unit(p),second=p.modules.length-1;
  const X=vm.createContext({C,u,trial:null});vm.runInContext(cut('trialFireControlState')+'\n'+cut('trialFireControlRefresh')+'\nfunction trialSystemsUnit(){return u;}',X);
  const guns=p.surface.mounts.filter(m=>m.controlled!=null),turrets=guns.map(m=>({id:m.id,k:'x',reach0:5000,reach:5000}));X.trial={p,craft:false,turrets};const run=()=>vm.runInContext('trialFireControlRefresh()',X);
  const undirected=()=>turrets.filter((t,i)=>C.mountDirected(u,guns[i])===false);assert.ok(undirected().length,'an undirected gun');
- run();const n0=C.fireControlSlotsNow(u);for(const t of undirected()){near(t.eyeM,1600);near(t.reach,1600);}
- u.mods[second]=0;assert.equal(C.fireControlSlotsNow(u),n0,'the count is unchanged');run();for(const t of undirected()){near(t.eyeM,1200,'marked again');near(t.reach,1200);}
+ run();assert.equal(C.fireDirectionStands(u),true);for(const t of undirected()){near(t.eyeM,1600);near(t.reach,1600);}
+ u.mods[second]=0;assert.equal(C.fireDirectionStands(u),true,'a bridge stands');run();for(const t of undirected()){near(t.eyeM,1200,'marked again');near(t.reach,1200);}
  u.mods[B[0]]=0;run();assert.ok(undirected().length);for(const t of undirected()){assert.equal(t.controlled,false);near(t.eyeM,1000,'no bridge left: it sees 1 km');near(t.reach,1000);}
 });

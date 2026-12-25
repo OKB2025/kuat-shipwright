@@ -55,25 +55,24 @@ test('a shield stays under fire for fireQuietS after a hit',()=>{
  for(let x=0;x<8;x++)C.shieldRechargeStep(u,s,.25,{incomingShieldTT:0});near(u.shieldQuietS,2);assert.ok(u.shield<u.shieldMax*.5+1e-12*u.shieldMax,'no recovery beyond the dissipation');
 });
 
-// Gun stage 2 (2026-11-29): fire control by turret, guns not directed fire by eye, ion guns and switched guns follow the order.
+// Gun stage 2 (2026-11-29): guns laid by eye, ion guns and switched guns follow the order.
+/* 2026-12-25 expectation changed (user「主砲管制枠の機能を無くす。今実装されてる「兵装を選べる」機能により同じTTごとに選んで射撃をする(それ以外は自動射撃)」, docs/main-gun-choice-2026-12-25.md):
+   a ship directed so many turrets, the largest first (the ISD 19, the Venator 7, most ships 1); two tests here read that count from examples that are gone. Every gun is directed now. */
 function synced(key){const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz')))));C.syncCompartments(s);return s;}
-// 2026-12-04 the Venator 9 → 7 (user Q-14「外に出てる部分だけ」): a sensor counts by its volume outside the hull. The Venator's two spheres are
-// 32,025 m³ each and 39.7 % inside the hull (19,322 m³ outside): 3 each at 21,649 / 4 m³ (the ISD-72x's model volume, E-7 / Q-13), where their
-// whole volume gave 4 each at 31,527 / 4. The ISD-72x domes are wholly outside, so the ISD, the Mandator II and the Executor keep their counts.
-test('fire control: the ISD directs 19 turrets, the Mandator II 9, the Venator 7, the CR-90 2, every other ship 1',()=>{
- const want={imperial:19,imperial2:19,venator:7,mandator2:9,executor:9,cr90:2,munificent:1,nebulonb:1,mc80liberty:1,arquitens:1};
- for(const [k,n] of Object.entries(want))assert.equal(C.fireControlTurrets(synced(k)),n,k);
-});
-test('the directed guns are the largest; the point defence is outside the count; the Munificent\'s bow gun is switched',()=>{
- const p=built('cr90'),ms=p.surface.mounts.filter(m=>m.gun+m.ion>0);assert.equal(p.fireControlTurrets,2);assert.equal(p.fireControlDirected,2);
- const directed=ms.filter(m=>m.controlled===true),eye=ms.filter(m=>m.controlled===false);assert.equal(directed.length,2);assert.ok(Math.min(...directed.map(m=>m.volleyTT))>=Math.max(...eye.map(m=>m.volleyTT)),'largest volleys first');
+test('fire control: every gun of a bundled ship fires to its own reach; the point defence carries no mark; the Munificent\'s bow gun is switched',()=>{
+ const profile=k=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',k,'prepared.json.gz')))).profile;
+ for(const [k,n] of Object.entries({imperial:19,venator:20,munificent:19,dreadnaught:20,recusant:43})){
+  const p=profile(k),ms=p.surface.mounts.filter(m=>m.gun+m.ion>0),fits=new Map(synced(k).fits.map(f=>[f.id,C.FITS[f.k]]));
+  const pd=ms.filter(m=>C.weaponRoles(fits.get(m.id)).pointDefense),guns=ms.filter(m=>!pd.includes(m));assert.equal(guns.length,n,k);assert.ok(guns.every(m=>m.controlled===true),k+': directed');assert.ok(pd.every(m=>m.controlled==null),k+': point defence');
+  for(const f of ['fireControlTurrets','fireControlSlots','fireControlOrder','fireControlDirected'])assert.equal(p[f],undefined,k+' '+f);
+  assert.equal(guns.filter(m=>m.manualFire).length,k==='munificent'?1:0,k+': switched');}
  assert.ok(C.weaponRoles(C.FITS.pd).pointDefense);
 });
-test('the gate: a gun not directed fires by eye only; ion guns and switched guns follow the order',()=>{
+test('the gate: a gun laid by eye fires within sight only; ion guns and switched guns follow the order',()=>{
  // 2026-12-06 gun control (docs/gun-control-lock-2026-12-06.md, user「主砲管制砲撃にはロックが必要」): a directed gun fires past eye range only with
  // its lock held, so the ships here hold one (lock); this test first had none (expectation change, reviewed with the gun-control PR).
  const lock=(o,id='t')=>({...o,gunLock:{target:id,since:0,at:C.GUN_LOCK.acquireS}}),u=lock({order:{}}),ship={id:'t',p:{len:300},shield:10,shieldMax:100},craft={p:{len:12,craft:true},craft:true,shield:1,shieldMax:1};
- const directed={gun:1,ion:0,controlled:true},eye={gun:1,ion:0,controlled:false},ion={gun:0,ion:1,controlled:true},heavy={gun:1,ion:0,controlled:true,manualFire:true};
+ const directed={gun:1,ion:0,controlled:true},eye={gun:1,ion:0,controlled:false,trenchAggregate:true/* 2026-12-25 what fires by eye alone is a trench row */},ion={gun:0,ion:1,controlled:true},heavy={gun:1,ion:0,controlled:true,manualFire:true};
  assert.equal(C.mountFireGate(u,ship,directed,9000),1);assert.equal(C.mountFireGate({order:{}},ship,directed,9000),0,'no lock: a directed gun holds past eye range');assert.equal(C.mountFireGate(u,ship,eye,9000),0);assert.equal(C.mountFireGate(u,ship,eye,C.FIRE_CONTROL.visualM),1);
  assert.equal(C.mountFireGate(u,{...ship,shield:50},ion,9000),0,'auto: no ion at a standing field');assert.equal(C.mountFireGate(u,{...ship,shield:5},ion,9000),1,'auto: ion at a broken field');
  assert.equal(C.mountFireGate(u,{...ship,shield:50,jump:{phase:'spool'}},ion,9000),1,'auto: ion at a ship about to jump away');

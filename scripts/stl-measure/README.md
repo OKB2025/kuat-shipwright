@@ -15,6 +15,11 @@ measurements leave them: no triangle of a model is written to the game.
 - `rec_fit2.py` and `luc_fit.py` are the Recusant and Lucrehulk measurements.
 - `apply.py` writes the measured blocks into `js/core.js`.
 
+2026-12-25: the measured blocks (`MUNI`, `RECU`, `PROV`, `LUCR`) and the builders that
+read them were deleted from `js/core.js` with the old examples. `apply.py`, `rec_fit2.py`
+and `scripts/stl-check/fairrows-audit.cjs` need a `js/core.js` from before that
+(commit `ccb3b1d5` or older).
+
 The STL paths and the scratch output directory are written into the scripts
 as they were used; point them at the supplied files to measure again.
 

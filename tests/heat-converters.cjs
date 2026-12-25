@@ -82,7 +82,7 @@ test('converter input follows the heat actually converted and is itself heat abo
 
 // User decision 2026-11-20「近くのに繋がるとかではなくて熱量は合算して、変換量も合算して出す形に変更」: the expectations below were
 // changed with the rule. Before, the hdis linked to the guns took all the gun heat and the wing took the rest; now all heat is
-// one pool and each converter takes it in proportion to its capacity (the links in H.ln no longer decide anything).
+// one pool and each converter takes it in proportion to its capacity (the links in H.ln no longer decide anything; since 2026-12-25 profiles carry none, and a list left in an old one, as below, is not read).
 test('battle: the reservation follows this step\'s requested loads, pooled over the converters by capacity, not the rating',()=>{
  const K=C.HEAT.disPowerK.hdis,hd=C.HEAT.coolingHeadroom;
  // a wing far from the guns and an hdis on the guns' own path (auto links): the hdis must not be starved
