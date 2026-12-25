@@ -38,10 +38,23 @@ test('it weighs its volume at that density and nothing as structure beside it; c
  const c=ship({dens:1000});c.armor.composite=5;near(C.computeStats(c).armorMass,SHELL*200);const own=ship({dens:1000,side:3});near(C.computeStats(own).armorMass,SHELL*1000+3*RHO*4000,1e-9,'beside the plating of other faces');
 });
 
-test('no zone and no deck lies in it: both ways to fill the grid of the ship\'s inside agree',()=>{
- const inside=s=>C.habitationSpace(s).envelopeVolume,whole=inside(ship({z:29}))/* the shell stands in the side: x 60…140, z 28…30, inside the hull */,solid=ship({z:29,dens:1000});near(whole-inside(solid),SHELL,.2,'by the grid\'s cells');
- const z=ship({z:29,dens:1000});C.zoneSpace(z);const a=C.habitationSpace(z);assert.equal(a.envelopeVolume,inside(solid),'the zones asked first');for(const q of [part(solid,2),part(ship({z:29}),2)]){q.zoneFill='storage';assert.equal(C.structureZoneFill(q),q.solidArmor?null:'storage');}
- const S=C.computeStats(solid),free=C.computeStats(ship({z:29}));assert.ok(S.interiorVolume<free.interiorVolume);
+// 2026-12-25, after a review: this test asked that a shell sunk into the hull takes its volume off the ship's room. But such a shell adds no weight and no protection there: the place is the hull's
+// (docs/compressed-armor-2026-12-21.md「沈んだ所の場所は船体のもの」), and the plate of a partition had a hole in it with nothing in the hole. Now it takes room only where the hull or a
+// structure placed before it does not hold the place.
+test('no zone and no deck lies in it; where it is sunk into the hull the place is the hull\'s, for rooms and for the partitions\' plates; both ways to fill the grid agree',()=>{
+ const inside=s=>C.habitationSpace(s).envelopeVolume,none=ship();none.parts=none.parts.filter(p=>p.id===1);const hull=inside(none),sunk=ship({z:29,dens:1000})/* the shell stands in the side: x 60…140, z 28…30, inside the hull */;assert.equal(inside(sunk),hull);
+ for(const make of [()=>ship({z:29,dens:1000}),()=>ship({dens:1000})]){const z=make();C.zoneSpace(z);assert.equal(C.habitationSpace(z).envelopeVolume,inside(make()),'the zones asked first');}
+ for(const [o,want] of [[{dens:1000},null],[{},'storage']]){const q=part(ship({z:29,...o}),2);q.zoneFill='storage';assert.equal(C.structureZoneFill(q),want);}
+ // a block of 80 × 40 × 20 m on the deck (y 40), 10 m of it sunk: a partition of 2 m across the ship (x 100) is as large as in the hull alone, in the list, in battle and drawn
+ const cut=dens=>{const s=ship();if(dens==null)s.parts.pop();else{part(s,2).s=[80,40,20];part(s,2).c=[100,40,0];part(s,2).placement=undefined;s._cache=null;if(dens)C.setPartSolidArmor(s,2,dens);else part(s,2).zoneFill='empty';}const r=C.zoneSplit(s,1,0,100);assert.equal(C.zoneSetCutArmor(s,r.cut,2,RHO).ok,true);return s;},area=s=>C.zonePartitionArmor(s).rows[0].area;
+ near(area(cut()),1200,1e-6);const block=cut(RHO);near(inside(block),240000,.05,'the hull alone, as fine as the grid is');near(inside(cut(0)),240000+80*40*10,.05,'an ordinary one holds room above the deck');near(area(block),1200,1e-6);near(area(cut(0)),1200-40*10,1e-6,'an ordinary structure with a zone of its own keeps the plate out');near(C.zoneArmorSolids(block)[0].tris.reduce((n,_,i,T)=>i%9?n:n+C.dot([T[i],T[i+1],T[i+2]],C.cross([T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]))/6,0),2400,1e-3,'drawn');
+ const planes=profile(block).partitions.planes;assert.equal(planes.length,1);near(planes[0].area,1200,1e-5,'in battle');
+});
+// 2026-12-25, after a review: a shell's thickness was told at fixed places of the whole side; where all of them lay in the hull, a side with a narrow open edge had none, and a shot there met no armor.
+test('every open side of a shell that is partly sunk has its thickness, and what the sides hold in battle is what the list weighs',()=>{
+ for(const [form,size,y] of [['ellipsoid',[80,50,16],41],['ellipsoid',[80,50,16],43],['box',[80,50,16],32.5]]){const s=ship();part(s,2).s=size;part(s,2).form=form;part(s,2).c=[100,y,0];part(s,2).placement=undefined;s._cache=null;assert.equal(C.setPartSolidArmor(s,2,RHO).ok,true);
+  const S=C.computeStats(s),row=S.solidArmor[0],T=C.combatPlates(profile(s)),name=`${form} ${y}`,open={};for(const q of C.surfacePatches(s))if(q.host==='p2'){const E=q.platedTriangles??(q.exposed?q.exposedTriangles??q.triangles:[]);for(let i=0;i+8<E.length;i+=9)open[q.face]=(open[q.face]||0)+Math.hypot(...C.cross(C.sub(E.slice(i+3,i+6),E.slice(i,i+3)),C.sub(E.slice(i+6,i+9),E.slice(i,i+3))))/2;}
+  assert.ok(Object.values(open).some(a=>a>1),name);for(const f in open)if(open[f]>1e-3)assert.ok(row.faces[f]>0,`${name}: ${f} ${open[f]} m² ${row.faces[f]}`);near(T.byId.get('p2:body').vol,row.volume,2e-3,name);}
 });
 
 test('a gun that stands on it opens it by its room and takes that share off its weight',()=>{
@@ -107,4 +120,32 @@ test('of a body sunk into the hull what stands out of it is the armor: weight, t
  const deep=C.solidArmorDepths(part(s,2));near(deep.top.t,20,1e-3,'the body alone');
  // a tank that stands in the part above the roof takes its room out of it: 7 m deep, half of its ball
  const t=C.computeStats(make(40)).solidArmor[0];near(t.volume,32000-Math.PI*14**3/12,.01);
+});
+// 2026-12-24, after a second review of this change: struck on its edge a shell was charged the thickness of its middle over the cosine (80 m for a plate of 4 m), and one with another body lying straight
+// on it was not met at all, though all of its weight counts. A shot meets such a body by its own shape now (profile.surface.solid): what counts is the way it has through it.
+// A hull of 200 × 60 × 40 m (y 0…40) with a reactor of 20 m and, on it, bodies in the order given: [y of the underside, height, length, width, armor itself?, thickness of its plating].
+const deck=(...list)=>{const s=C.newShip({L:200,W:60,H:120,assembly:true},'deck');s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:0,cit:0,hullDens:RHO,citDens:RHO};s.zoning='decks';s.zoningVersion=1;C.placePart(s,'struct',[100,20,0],[200,60,40],{form:'box'},false);
+ for(const [y,h,l,w,solid,t] of list){C.placePart(s,'struct',[100,y+h/2,0],[l,w,h],{form:'box'},false);const id=s.parts.at(-1).id;if(solid)assert.equal(C.setPartSolidArmor(s,id,RHO).ok,true);if(t)for(const f of ['top','bottom','fore','aft','port','stbd'])C.setPartFaceArmor(s,id,f,t,RHO);}
+ const id=s.nextId;s.parts.push({id,k:'gen',c:[100,20,0],d:20});s.nextId=id+1;return {s,id};};
+test('struck on its edge a shell is as thick as the way the shot has through it, and the shot comes out where that way ends',()=>{
+ const {s}=deck([40,4,80,40,true]),p=profile(s),o=p.surface.offset,edge=[140,42,0].map((v,i)=>v-o[i]),big=C.armorStopTT(80*RHO)*100;
+ for(const deg of [10,30,45,60]){const a=deg*Math.PI/180,d=[-Math.cos(a),-Math.sin(a),0],way=2/Math.sin(a),u=unit(p);C.surfaceHit(ctx({shot:big}),u,edge.slice(),big,'shot',false,d);const l=u.surfaceLastHit;assert.match(l.patch,/^p2:fore/);near(l.path??l.thickness,way,2e-3,deg+'° down: the way');
+  near(l.thickness,way*Math.cos(a),2e-3,'its depth square to the edge');near(l.before.from[1]+o[1],40,1e-3,'out of its underside');near(l.before.from[0]+o[0],140-2/Math.tan(a),2e-3);}
+ // at 30° its way is the 4 m it is thick: it takes from the shot what it takes from one square on its top
+ const E=2*C.armorStopTT(4*RHO),took=(q,d)=>E-C.surfaceHit(ctx({shot:E}),unit(p),q.map((v,i)=>v-o[i]),E,'shot',false,d);near(took([140,42,0],[-Math.cos(Math.PI/6),-.5,0]),took([100,44,0],[0,-1,0]),1e-3);
+ const flat=unit(p);C.surfaceHit(ctx({shot:big}),flat,edge.slice(),big,'shot',false,[-1,0,0]);near(flat.surfaceLastHit.thickness,80,1e-4,'end on it is as deep as it is long');
+});
+test('a shell keeps its worth under what lies on it: another shell, a larger box, a plated one',()=>{
+ const down=(list,top,k=20)=>{const {s,id}=deck(...list),p=only(profile(s),id),o=p.surface.offset,e=C.armorStopTT(4*RHO)*k,u=shot(p,[100,top,0].map((v,i)=>v-o[i]),[0,-1,0],e),T=C.combatPlates(p);return {left:left(u,id),worn:Object.fromEntries(Object.entries(u.surfaceArmor||{}).filter(([,v])=>v.integrity<1).map(([k,v])=>[k,(1-v.integrity)*T.byId.get(k).vol]))};};
+ const alone=down([[41,4,100,40,true]],45);assert.ok(alone.worn['p2:body']>10&&alone.left<1);
+ for(const gap of [1,0,-1]){const q=down([[41,2,100,40,true],[43+gap,2,100,40,true]],45+gap);if(gap>=0){near(q.worn['p2:body'],q.worn['p3:body'],1e-6,'two of 2 m, '+gap+' m apart');near(q.worn['p2:body']+q.worn['p3:body'],alone.worn['p2:body'],1e-6,'as one of 4 m');near(q.left,alone.left,1e-9);}else near(q.worn['p2:body']+q.worn['p3:body'],alone.worn['p2:body']*.75,1e-6,'sunk into each other: 3 m in all');}
+ for(const [name,box,top] of [['a larger bare box',[45,10,120,50],55],['a smaller bare box',[45,10,30,20],55],['a box sunk 2 m into it',[43,10,30,20],53]])near(down([[41,4,100,40,true],box],top).worn['p2:body'],alone.worn['p2:body'],1e-6,name);
+ const plated=down([[41,4,100,40,true],[45,10,30,20,false,1]],55);near(plated.worn['p2:body'],alone.worn['p2:body'],1e-6);assert.ok(plated.worn['p3:top:0']>1,'the plating of the box on it first');
+ const over=down([[45,20,30,20],[41,4,100,40,true]].map((q,i)=>i?q:[35,20,30,20]),55);assert.deepEqual(over.worn,{},'where a box that was there before it goes through it, it has no armor and weighs none');
+});
+test('the battle has the shape the figures weigh: what of a shell stands out of the bodies placed before it',()=>{
+ const volume=T=>{let v=0;for(let i=0;i<T.length;i+=9)v+=(T[i]*(T[i+4]*T[i+8]-T[i+5]*T[i+7])+T[i+1]*(T[i+5]*T[i+6]-T[i+3]*T[i+8])+T[i+2]*(T[i+3]*T[i+7]-T[i+4]*T[i+6]))/6;return v;};
+ for(const [name,list,want] of [['on the hull',[[40,4,80,40,true]],12800],['half in the hull',[[38,4,80,40,true]],6400],['two, one sunk into the other',[[41,4,80,40,true],[43,4,60,30,true]],12800+3600],['round a box that was there first',[[36,20,30,20],[41,4,80,40,true]],12800-2400]]){const {s}=deck(...list),S=C.computeStats(s),p=C.fleetProfile(S,s.name,s),rows=p.surface.solid;
+  assert.deepEqual(J(rows.map(r=>r.host).sort()),J(S.solidArmor.map(r=>'p'+r.id).sort()),name);for(const r of S.solidArmor)near(volume(rows.find(q=>q.host==='p'+r.id).T),r.volume,1e-5,name+' p'+r.id);near(S.solidArmor.reduce((n,r)=>n+r.volume,0),want,1e-5,name);}
+ assert.equal('solid' in profile(ship({side:3})).surface,false,'a design without such a body has none');
 });

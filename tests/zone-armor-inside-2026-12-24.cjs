@@ -97,3 +97,24 @@ test('in battle such a wall is as thick as it stands on the way, and what lies o
  const two=mk(null),e=C.armorStopTT(RHO*4)*.95;two.p.modules.unshift({k:'aux',name:'補機',crew:0,share:0,vol:1,w:1,at:.71,y:0,z:0});two.mods=[1,1];two.secOf=[0,0];
  const r=C.combatPenetrate(ctx({shot:e,rand:()=>0}),two,0,0,e,null,1,e,[50,0,0]);assert.equal(r.path.map(q=>q.k).join(),'aux');assert.equal(two.mods[1],1);
 });
+test('where a structure with a zone of its own leaves only the hull\'s edge to the partition, that edge has its weight and its place',()=>{
+ // 2026-12-24, after a review: no middle of a measuring cell lay in such an edge, its place came out as no number, and with it the partition's weight was missing from the ship's.
+ for(const w of [98,99]){const make=t=>{const s=C.newShip({L:200,W:100,H:40,assembly:true},'edge');s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:0,cit:0,hullDens:RHO,citDens:RHO};s.zoning='decks';s.zoningVersion=1;C.placePart(s,'struct',[100,20,0],[200,100,40],{form:'box'},false);C.placePart(s,'struct',[100,20,0],[180,w,.4*w],{form:'box'},false);s.parts[1].zoneFill='empty';
+   s.parts.push({id:3,k:'gen',c:[60,20,0],d:20});s.nextId=4;const r=C.zoneSplit(s,1,0,95);if(t)assert.equal(C.zoneSetCutArmor(s,r.cut,t,RHO).ok,true);return s;};
+  const s=make(2),r=C.zonePartitionArmor(s).rows[0],S=C.computeStats(s),T=C.computeStats(make(0)),bare=q=>q.mass-q.repulsorlift.mass;near(r.area,4000-.4*w*w,.06);assert.deepEqual([r.cx,...r.x],[95,95,95]);near(S.partitionArmorMass,r.mass);near(bare(S)-bare(T),r.mass,1e-9,'the ship is heavier by it');}
+});
+// 2026-12-25, after a review: the listed area was told by the measuring grid (36,000 cells for the whole ship) at the middle of the layer that holds the plate. With a tower or a shell on the deck that
+// middle came to lie above the deck, and an armored deck close under it had hardly any area (1,191 of 1,440,000 m²) or was no plate at all, in weight and in battle.
+test('an armored deck close under the ship\'s roof keeps its area whatever stands on that roof',()=>{
+ for(const top of [null,{s:[40,40,10]},{s:[40,40,20]},{s:[400,200,10],solid:1},{s:[400,200,20],solid:1}]){const s=plain(1600,900,240);C.placePart(s,'struct',[800,60,0],[1600,900,120],{form:'box'},false);if(top){C.placePart(s,'struct',[480,120+top.s[2]/2,0],top.s,{form:'box'},false);const p=s.parts.at(-1);p.zoneFill='empty';if(top.solid)assert.equal(C.setPartSolidArmor(s,p.id,RHO).ok,true);}
+  s.parts.push({id:20,k:'gen',c:[850,60,0],d:20});s.nextId=21;const q=C.zoneSplit(s,1,1,117);assert.equal(C.zoneSetCutArmor(s,q.cut,2,RHO).ok,true);const S=C.computeStats(s),r=S.partitionArmor[0],name=JSON.stringify(top);near(r.area,1600*900,1e-6,name);near(S.partitionArmorMass,2*1600*900*RHO,1e-6,name);near(drawn(s,r.id).A[1],1600*900,1e-6,name);near(C.fleetProfile(S,s.name,s).partitions.planes[0].area,1600*900,1e-5,name);}
+});
+test('in a slanted hull its area is the section in its own plane',()=>{
+ const s=plain(300,120,60);C.placePart(s,'struct',[150,25,0],[300,120,50],{form:'wedge'},false);s.nextId=20;for(const at of [60.5,151,240.3]){const t=C.deserialize(C.serialize(s)),q=C.zoneSplit(t,1,0,at);C.zoneSetCutArmor(t,q.cut,1,RHO);const r=cut(t);near(r.area,drawn(t,r.id).A[0],.015,`x ${at}`);}
+});
+test('no plate stands across a hatch\'s way out to space: list, battle and picture',()=>{
+ // a hull of its own form (300 × 100 × 60 m) with an opening of 60 × 20 m in its roof (x 30…90), 20 m deep
+ const make=door=>{const s=C.newShip({L:300,W:100,H:60},'hatch');s.parts=[];s.fits=[];s.hull.stations=[[0,1,1],[1,1,1]];s.cuts=[];s.hatches=[];s.nextId=10;s.armor={hull:0,cit:0,hullDens:RHO,citDens:RHO};s.zoning='decks';s.zoningVersion=1;C.ensurePrimaryHull(s);const h=s.parts[0];
+  if(door){h.hullData.hatches=[{id:4,k:'open',a:[30,60,0],b:[90,60,0],n:[0,1,0],w:20,portal:true,face:'top',open:0,aperture:1,cut:[30,40,-10,90,75,10],motion:'slide'}];s.nextId=20;C.syncHullStructure(s,h);}const q=C.zoneSplit(s,1,0,60);assert.equal(C.zoneSetCutArmor(s,q.cut,2,RHO).ok,true);return s;};
+ const a=make(false),b=make(true),r=cut(b);assert.equal(b.hatches.length,1);near(cut(a).area,6000,1e-6);near(r.area,5600,2e-3);near(drawn(b,r.id).A[0],5600,1e-3);const S=C.computeStats(b),P=C.fleetProfile(S,b.name,b).partitions.planes[0];near(S.partitionArmor[0].area,5600,2e-3);near(P.area,5600,2e-3);assert.ok(P.stand,'the battle knows the gap');
+});

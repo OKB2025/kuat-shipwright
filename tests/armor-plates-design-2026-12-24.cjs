@@ -88,7 +88,7 @@ function sources(){if(SOURCE.code)return SOURCE.code;const armor=cut("case 'armo
    'editHitItem','editTap','findSel','selItem','selClear','designUIInspectTap','designUIInfoPanel','designUIInfoEdit','designUIOpen','designUISpace','designUIClose','designUIReadPanel','designUIContextOpen','designEntityEditable','designCapability','designSpaceNotice','snap','mutate','restore','undo','redo','updateUndo','zonePending','zoneActive','zoneArmorWait','refreshZoneArmor','zoneCutArmorRow'].map(fn)].join('\n');}
 function page(o={}){
  const s=o.ship||design(),S=o.S||C.computeStats(s),ship=copy(s);ship.saveId='plates';ship._client=true;ship._geoProxy=survey(s);
- const doc=new El('html'),log={toasts:[],outline:null,picked:undefined,touch:[]};doc.seen=[];doc.innerHTML='<body><div id="app" class="dock-off"><button id="btnTrialQuick"></button><button id="btnUndo"></button><button id="btnRedo"></button><span id="shipName"></span><div class="main"><div id="viewport"></div></div><div id="dock"><div id="panel"></div></div><div id="inspBar"></div></div></body>';doc.body=doc.querySelector('body');doc.activeElement=null;
+ const doc=new El('html'),log={toasts:[],outline:null,picked:undefined,touch:[]};doc.seen=[];doc.createElement=tag=>new El(tag);doc.innerHTML='<body><div id="app" class="dock-off"><button id="btnTrialQuick"></button><button id="btnUndo"></button><button id="btnRedo"></button><span id="shipName"></span><div class="main"><div id="viewport"></div></div><div id="dock"><div id="panel"></div></div><div id="inspBar"></div></div></body>';doc.body=doc.querySelector('body');doc.activeElement=null;
  const cx=vm.createContext({C,console:{...console,error(){}},structuredClone,setTimeout,clearTimeout,document:doc,log,ship0:ship,S0:S,rays:o.rays||{}}),run=source=>vm.runInContext(source,cx);
  run(`let ship=ship0,S=S0,prevS=null,lastOp='',dragSnap=null,enginePickCache=null,hoverLines=null;const I18N=null,T=x=>x,$=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
   const eng={gen:1,statsGen:1,adoptedGen:1,geoGen:1,ready:true,error:null},fleet={mode:'design'},trial={on:false},voy={open:false},undoStack=[],redoStack=[],nodes=new Map();
@@ -267,6 +267,26 @@ test('with the symmetry on the twin becomes armor too, without it only the one; 
  for(const both of [true,false]){const s=design();C.placePart(s,'struct',[200,40,90],[80,30,4],{form:'box'},true);const [a,b]=s.parts.filter(p=>p.tw!=null).map(p=>p.id);assert.ok(a&&b,'a pair');const t=page({ship:s});t.run(`st.mirror=${both}`);structureWindow(t,a);setSolid(t,a,true);const dens=id=>t.ship.parts.find(p=>p.id===id).solidArmor??null;assert.deepEqual([dens(a),dens(b)],[RHO,both?RHO:null]);assert.equal(t.run('undoStack.length'),1,'one step');t.run('undo()');assert.deepEqual([dens(a),dens(b)],[null,null]);}
  const r=design();C.placePart(r,'struct',[200,40,120],[80,30,30],{form:'cylinder'},false);const id=r.parts.at(-1).id,t=page({ship:r});if(C.isRoundPart(r.parts.at(-1))){const w=structureWindow(t,id);assert.equal(w?.querySelector('[data-solid-armor]')??null,null);assert.equal(C.setPartSolidArmor(r,id,1000).ok,false);}
 });
+// 2026-12-24, after a second review: the open window of such a structure stood at「計算中」after its figures had come, until something else drew it again.
+test('the window of such a structure takes the figures as they come, without being drawn anew: a density being typed in stays',()=>{
+ const s=design(),t=page({ship:s,rays:RAYS}),box=()=>t.$('[data-structure-face-armor-editor]');structureWindow(t,4);setSolid(t,4,true);assert.match(box().textContent,/体積 計算中 質量 計算中/);
+ // the thickness each side has is the page's own measure: it is there while the figures are awaited
+ const row=f=>box().querySelector(`[data-plate-face="${f}"]`).closest('.plate-row').textContent;for(const [face,m] of [['fore',100],['port',60],['top',40]])assert.match(row(face),new RegExp(`厚さ ${m} m 正面から .+ まで止める`),face);
+ const outs=box().querySelectorAll('output').length,field=t.$('[data-solid-armor-dens="4"]');field.value='12';field.focus();t.worker();assert.match(box().textContent,/体積 240,000\.000 m³ 質量 12\.0億 t/);assert.equal(t.$('[data-solid-armor-dens="4"]'),field,'the same field');assert.equal(field.value,'12');assert.equal(t.doc.activeElement,field);
+ for(const [face,m] of [['fore',100],['port',60],['top',40]])assert.match(row(face),new RegExp(`厚さ ${m} m`),face);assert.equal(box().querySelectorAll('.plate-list').length,1);assert.equal(box().querySelectorAll('output').length,outs,'nothing twice');
+ // the next edit's figures too, and with the side picked in the list the keyboard stays on it
+ field.value='1000';field.fire('change');assert.match(box().textContent,/質量 計算中/);const top=()=>box().querySelector('[data-plate-face="top"]');top().focus();t.worker();assert.match(box().textContent,/質量 2\.40億 t/);assert.equal(t.doc.activeElement,top());
+});
+// The same review: the see-through view asks the Worker for the plates; while an edit still waited there, the plates of the design before it were made, thrown away as out of date, and none came.
+test('the see-through view chosen while an edit waits in the Worker: the plates come with that edit\'s answer',async()=>{
+ const cx=vm.createContext({console,setTimeout,clearTimeout,structuredClone,performance:require('node:perf_hooks').performance});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js','js/engine.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+ const {W,E}=vm.runInContext('({W:Core,E:YardEngine})',cx),got=[],waiting=[],scope={postMessage(m){got.push(m);for(const w of waiting.slice())if(w.ok(m)){waiting.splice(waiting.indexOf(w),1);w.done(m);}}};E.listenWorker(scope);const send=data=>scope.onmessage({data:structuredClone(data)}),until=ok=>new Promise((done,no)=>{const m=got.find(ok);if(m)return done(m);const w={ok,done:q=>{clearTimeout(late);done(q);}},late=setTimeout(()=>no(Error('no answer: '+got.map(m=>m.type+' '+m.gen).join(', '))),20000);waiting.push(w);});
+ const s=W.newShip({L:300,W:100,H:40,assembly:true},'t');s.parts=[];s.fits=[];s.nextId=1;s.hullStructureVersion=1;const a=W.placePart(s,'struct',[150,20,0],[200,40,80],{form:'box'},false),b=W.placePart(s,'struct',[150,45,0],[40,10,20],{form:'box'},false);W.setStructureFaceArmor?.(s,a.id,'top',.5);W.setPartFaceArmor(s,a.id,'top',.5,RHO);
+ const view={deferSurfaces:true,structureFirst:true,plates:false},edit=(gen,more)=>send({type:'update',gen,designId:'d',state:W.publicJSON(s),what:['parts'],view,statsDelay:0,...more}),plates=gen=>m=>m.type==='hullPlates'&&m.gen===gen;
+ edit(1,{what:['all'],reset:true});await until(m=>m.type==='stats'&&m.gen===1);assert.ok(!got.some(m=>m.type==='hullPlates'&&m.geo),'none are made while the view is off');
+ b.c=[151,45,0];edit(2);b.c=[152,45,0];edit(3);send({type:'hullPlates',gen:3});const m=await until(plates(3));assert.ok(!m.error,m.error);assert.ok(m.geo?.ni>0,'the plates of the last edit');await until(q=>q.type==='stats'&&q.gen===3);
+ b.c=[153,45,0];edit(4,{what:['all'],reset:true});send({type:'hullPlates',gen:4});const n=await until(plates(4));assert.ok(n.geo?.ni>0,'and those of a design just opened');
+});
 
 test('every text of the plates has its English',()=>{
  const cx=vm.createContext({console,navigator:{language:'en'}});vm.runInContext('var window=globalThis;',cx);for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});const english=text=>vm.runInContext('KSI18n',cx).english(text),seen=new Set(),read=el=>{for(const x of el.texts)seen.add(x);};
@@ -276,4 +296,25 @@ test('every text of the plates has its English',()=>{
  const solid=design();C.setPartSolidArmor(solid,4,1000);const u=page({ship:solid});read(structureWindow(u,4));read(u.list('exterior'));u.run("armorPlateInfo('body-4')");read(u.info());u.run('eng.gen++');read(structureWindow(u,4));
  assert.ok([...seen].some(x=>x.includes('（前後）'))&&[...seen].some(x=>x.includes('（上下）'))&&[...seen].some(x=>x.includes('（左右）')));for(const text of seen){const out=english(text).replace(/[万億兆]/g,'')/* the page writes the numbers in the language itself */;assert.doesNotMatch(out,/[ぁ-んァ-ヶ一-龠]/,`${text} => ${out}`);}
  assert.equal(english(`仕切り ${cutId}（前後）`),`Partition ${cutId} (fore-aft)`);assert.equal(english('反応炉 #2 の壁'),'Wall of Reactor #2');
+});
+
+// 2026-12-25, after a review: the zones of the see-through view begin behind the hull's plates (ship._armorShell). With the plates' inner sides alone a house without armor on a plated deck lost its zone
+// (a ray down from it leaves the deck's plate from within), and on rounded hulls a second wall lay in bands on the outside of the plates. The plates come whole now: walls (their inner sides and ends) and
+// all (those and the plated skin over them), as js/app.js makes them of the Worker's message (hullPlates: the mesh and outer).
+const shellOf=s=>{const work=C.armorShellWork(s);let r;while(!(r=work.next()).done);const walls=[],all=[];for(const b of r.value){for(const k of b.i)walls.push(b.p[k*3],b.p[k*3+1],b.p[k*3+2]);for(const T of b.outer)for(const v of T)all.push(v);}return {walls:Float32Array.from(walls),all:Float32Array.from(walls.concat(all))};};
+const areaOf=T=>{let A=0;for(let i=0;i+8<T.length;i+=9)A+=Math.hypot(...C.cross([T[i+3]-T[i],T[i+4]-T[i+1],T[i+5]-T[i+2]],[T[i+6]-T[i],T[i+7]-T[i+1],T[i+8]-T[i+2]]))/2;return A;};
+const volumeOf=T=>{let V=0;for(let i=0;i+8<T.length;i+=9)V+=C.dot([T[i],T[i+1],T[i+2]],C.cross([T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]))/6;return Math.abs(V);};
+const zonesOf=(s,plates)=>{s._armorShell=plates?shellOf(s):null;const out={};for(const z of C.zoneSolidsShaped(s)||[])out[z.kind]=(out[z.kind]||[]).concat(Array.from(z.tris));s._armorShell=null;return out;};
+const bare=(L,W,H)=>{const s=C.newShip({L,W,H,assembly:true},'zones');s.parts=[];s.fits=[];s.nextId=1;s.hullStructureVersion=1;s.armor={hull:0,cit:0,hullDens:RHO,citDens:RHO};s.zoning='decks';s.zoningVersion=1;return s;},plate=(s,id,t)=>{for(const f of ['top','bottom','fore','aft','port','stbd'])C.setPartFaceArmor(s,id,f,t,RHO);};
+test('in the see-through view the zones of houses without armor stay on a plated hull, and the hull\'s own zone begins behind its plates',()=>{
+ const s=bare(400,200,160);C.placePart(s,'struct',[200,30,0],[400,200,60],{form:'box'},false);C.placePart(s,'struct',[100,90,0],[40,30,60],{form:'box'},false);C.placePart(s,'struct',[250,75,0],[80,60,30],{form:'box'},false);s.parts[1].zoneFill='command';s.parts[2].zoneFill='storage';
+ s.zones={version:1,nextId:2,root:{id:1,kind:'hangar'}};plate(s,1,2);const free=zonesOf(s,false),z=zonesOf(s,true);near(areaOf(z.command),9600,1e-3);near(areaOf(z.storage),13200,1e-3);
+ near(volumeOf(free.hangar),400*200*60,1e-3);near(volumeOf(z.hangar),396*196*56,2e-3,'behind plates of 2 m');
+});
+test('no wall of a zone lies on the outside of the plates, on a rounded hull too',()=>{
+ const spindle=()=>{const s=C.newShip({L:400,W:80,H:80},'spindle');Object.assign(s.hull,{plan:'spindle',sec:'ellipse'});s.parts=[];s.fits=[];s.cuts=[];s.nextId=1;s.zoning='decks';s.zoningVersion=1;C.ensurePrimaryHull(s);return s;},box=()=>{const s=bare(300,100,60);C.placePart(s,'struct',[150,30,0],[300,100,60],{form:'box'},false);return s;};
+ for(const [name,make] of [['spindle',spindle],['box',box]]){const s=make();s.armor={hull:2,cit:0,hullDens:RHO,citDens:RHO};C.ensureArmorSurface(s);s.zones={version:1,nextId:2,root:{id:1,kind:'storage'}};const skin=areaOf(zonesOf(s,false).storage),T=zonesOf(s,true).storage;let on=0;
+  // half a metre out of a wall on the skin one is outside the ship; out of a wall behind 2 m of plate one is in the plate
+  for(let i=0;i+8<T.length;i+=9){const a=[T[i],T[i+1],T[i+2]],n=C.cross([T[i+3]-a[0],T[i+4]-a[1],T[i+5]-a[2]],[T[i+6]-a[0],T[i+7]-a[1],T[i+8]-a[2]]),l=Math.hypot(...n);if(!(l>1e-6))continue;const m=[0,1,2].map(k=>(T[i+k]+T[i+k+3]+T[i+k+6])/3+n[k]/l*.5);if(!C.insideOriginalEnvelope(s,m))on+=l/2;}
+  assert.ok(skin>1000&&on<skin*.002,`${name}: ${on} of ${skin} m²`);assert.ok(areaOf(T)<skin,`${name}: one wall, further in`);}
 });

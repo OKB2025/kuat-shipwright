@@ -46,3 +46,25 @@ test('a line that passes the ship keeps the point it was given; a ship without f
 test('the flown ship\'s bolts and missiles and every bolt that carries damage go by it, a field met on the way or not',()=>{
  assert.equal((app.match(/shipHit\(t,hullFacePoint\(/g)||[]).length>=2,true,'its bolts and its missiles');assert.match(app,/spaceBoltDamage\(t,b\.dmg,hullFacePoint\(t,f\.R,f\.center,/,'the place under the field');assert.match(app,/face=b\.dmg\?hullFacePoint\(t,R,center,previous,b\.pos,point\):point/);
 });
+// 2026-12-24, after a second review: the battle's own place of the flown ship is up to a quarter of a second old. A bolt's point was put into the ship's frame by that place, tens of metres off the
+// face it had struck at 300 m/s; now by the place and lie the ship had as it was struck.
+test('while the flown ship moves and turns a bolt\'s point is told in the ship\'s frame as it lay when it was struck',()=>{
+ const V=[180,-60,240],late=[0,1,2].map(i=>V[i]*.25),R0=turn(.4,.1),R1=turn(.52,.13);
+ const code=app.slice(app.indexOf('\nfunction spaceBoltDamage(')+1);const end=(()=>{let k=code.indexOf('(',0),d=0;for(;k<code.length;k++){if(code[k]==='(')d++;else if(code[k]===')'&&--d===0)break;}k=code.indexOf('{',k);d=0;let st=null;for(let j=k;j<code.length;j++){const c=code[j],n=code[j+1];if(st){if(st==='//'){if(c==='\n')st=null;}else if(st==='/*'){if(c==='*'&&n==='/'){st=null;j++;}}else if(c==='\\')j++;else if(c===st)st=null;continue;}
+  if(c==='/'&&n==='/'){st='//';j++;continue;}if(c==='/'&&n==='*'){st='/*';j++;continue;}if(c==="'"||c==='"'||c==='`'){st=c;continue;}if(c==='{')d++;else if(c==='}'&&--d===0)return j+1;}return -1;})();assert.ok(end>0);
+ cx.t=Object.assign(unit(),{id:'me',shield:0});cx.trial={battle:{E:R0,O:[0,0,0],me:cx.t,extra:new Map(),result:null}};run(code.slice(0,end));
+ const at=[-20,14,6],Rt=R=>[R[0],R[3],R[6],R[1],R[4],R[7],R[2],R[5],R[8]],world=(R,v)=>{cx.Q=Rt(R);cx.q=v;return Array.from(run('trialApplyT(Q,q)'));};
+ cx.at=world(R1,at).map((v,i)=>v+late[i]);cx.way=world(R1,[0,-1,0]);cx.frame={center:late,R:R1};cx.d={gun:.02,shot:.02,from:[0,9000,0],src:'e'};run('spaceBoltDamage(t,d,at,way,frame)');
+ const h=cx.trial.battle.extra.get('me').hits[0];for(let i=0;i<3;i++){assert.ok(Math.abs(h.point[i]-at[i])<1e-6,'point '+h.point);assert.ok(Math.abs(h.dir[i]-[0,-1,0][i])<1e-9,'direction '+h.dir);}
+ // every call hands that place over: the bolt that strikes the hull and the one that met the field
+ const calls=app.match(/\)spaceBoltDamage\([^;]*;/g)||[];assert.ok(calls.length>=2);for(const c of calls)assert.match(c,/tv\.sub\(b\.vel,spaceVel\(t\)\),(f|\{center,R\})\);$/,c);
+});
+// 2026-12-25, after a review: a blow from a place on the ship's own skin (two ships that touch) went inwards from there: it found the far side from within, or nothing, and was spread over all the plating.
+test('two ships that touch: the blow meets the plates that touch, and only they are worn',()=>{
+ for(const form of ['box','ellipsoid']){const s=C.newShip({L:200,W:60,H:40,assembly:true},'touch');s.parts=[];s.fits=[];s.nextId=1;s.hullStructureVersion=1;s.armor={hull:0,cit:0,hullDens:RHO,citDens:RHO};s.zoning='decks';s.zoningVersion=1;C.placePart(s,'struct',[100,20,0],[200,60,40],{form},false);
+  for(const f of ['top','bottom','fore','aft','port','stbd'])C.setPartFaceArmor(s,1,f,.5,RHO);s.parts.push({id:s.nextId++,k:'gen',c:[100,20,0],d:18});C.syncCompartments(s);const q=C.fleetProfile(C.computeStats(s),s.name,s);
+  for(const [name,at,yaw,faces] of [['side by side',[0,0,58],0,['stbd','port']],['on top',[0,38,0],0,['top','bottom']],['bow to stern',[198,0,0],0,['fore','aft']],...(form==='box'?[['bow into the side',[0,0,128],Math.PI/2,['stbd']]]:[])]){
+   const a=C.fleetUnit('a','a',q,0),z=C.fleetUnit('z','z',q,1);for(const u of [a,z]){u.shield=0;u.shieldMax=0;}a.pos=[0,0,0];z.pos=at.slice();a.yaw=0;z.yaw=yaw;a.velocity=[0,0,0];z.velocity=C.mul(C.norm(at),-30);const [c]=C.hullCollide([a,z],{dt:.25,radial:false});assert.ok(c,`${form}, ${name}: they touch`);
+   for(const [u,o,face] of [[a,z,faces[0]],[z,a,faces[1]]]){const inc=C.combatIncoming(),tt=C.hullImpact(inc,u,o,c);assert.ok(tt>0);C.combatResolve({ev(){},rand:()=>.5,time:0,damage:1,sunk(){},out(){},hit(){}},u,inc,.25,C.fleetSystems(u));const worn=Object.entries(u.surfaceArmor||{}).filter(([,v])=>v.integrity<1).map(([k])=>k.split(':')[1]);
+    assert.equal(worn.length,1,`${form}, ${name}: ${worn}`);if(face)assert.equal(worn[0],face,`${form}, ${name}`);assert.equal(+u.surfaceLastHit.thickness.toFixed(6),.5,`${form}, ${name}: met with its plate`);}}}
+});

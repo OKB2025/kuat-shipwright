@@ -15,6 +15,14 @@ test('the first structure of a design is its hull: it follows the partition, and
  const {run:r}=setup({empty:true});r('designUIRequest({p:[20,0,40],n:[0,1,0],kind:"section",rootPlane:true})');assert.equal(r('ship.parts.length'),1);assert.equal(r('ship.parts[0].zoneFill'),undefined);
 });
 
+// 2026-12-25, after a review: with the hull deleted, the body put in its place started empty too, so nothing of the ship followed the partition any more (its storage, its charge and its armored partitions were gone).
+test('when the hull has been deleted, the structure put in its place is the hull: it follows the partition',()=>{
+ const {run:r}=setup();r("ship.parts=[{id:1,k:'struct',form:'box',c:[0,0,0],s:[200,80,10],placement:{root:true,mode:'horizontal'}},{id:2,k:'struct',form:'box',c:[0,10,0],s:[60,40,10],zoneFill:'empty'}];C.removeParts(ship,[1])");assert.equal(r('ship.parts.length'),1);
+ r("designUI.parentId=2;templateDraft={id:-1,k:'struct',form:'box',s:[200,80,10]};designUIRequest({parentStructureId:2,part:ship.parts[0],p:[0,15,0],n:[0,1,0],u:[1,0,0],kind:'part',face:'top',hostSurfaceId:faceIds.get(2)})");assert.equal(r('ship.parts.length'),2);assert.equal(r('ship.parts[1].zoneFill'),undefined);
+ const p=box(9,[0,0,0],[10,8,4]),has=parts=>C.structureStartsEmpty(p,{hull:{assembly:true},parts});assert.equal(has([]),false,'none left');assert.equal(has([box(2,[0,0,0],[9,9,9],{zoneFill:'empty'})]),false,'none that follows the partition');assert.equal(has([box(2,[0,0,0],[9,9,9])]),true);assert.equal(has([box(2,[0,0,0],[9,9,9],{zoneFill:'storage',placement:{root:true}})]),true,'the design\'s first body is its hull, whatever its zone');
+ assert.equal(C.structureStartsEmpty(p,{hull:{assembly:false},parts:[]}),true,'a ship with a hull of its own form');
+});
+
 test('an outer part that is no structure gets no zone setting',()=>{
  const {run:r}=setup();r('templateDraft={id:-1,k:"thruster",form:"box",s:[4,4,2]};tap(0)');const p=plain(r('ship.parts[2]??null'));assert.ok(p&&p.k==='thruster');assert.equal(p.zoneFill,undefined);
 });
@@ -77,4 +85,15 @@ test('the structure\'s window says what the setting means, in both languages',()
  const g={};vm.runInNewContext(fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8'),{window:g,globalThis:g});const M=g.KS_EN.messages;
  assert.ok(Object.hasOwn(M,text));assert.ok(Object.hasOwn(M,'構造物の空き区画 {0} 件'));
  const note=/<p class="note">(船体の中（はじめは全部が空き区画）[^<]*)<\/p>/.exec(fn('zonesHTML'))[1].replace('${num(C.DECK_PITCH)}','{0}');assert.ok(Object.hasOwn(M,note),'the zone editor\'s explanation');
+});
+/* 2026-12-24, after a second review: every structure put onto the hull is an empty zone now, and a storage, hangar or charging box set into one counted no volume at all — the structure's own
+   empty zone went before the box. An empty zone is room that nothing uses (user, 2026-12-11「空き区画」); the box in it counts as one in the hull does. */
+test('a storage, hangar or charging box counts in a structure that starts empty as it does in the hull',()=>{
+ const make=(k,c,fill)=>{const s=C.newShip({L:300,W:120,H:60,assembly:true},'Box');s.parts=[{id:1,k:'struct',form:'box',c:[150,20,0],s:[300,100,40],yaw:0,pitch:0,roll:0,placement:{root:true,mode:'horizontal'}},box(2,[60,55,0],[120,60,50],{...(fill?{zoneFill:fill}:{}),placement:{mode:'horizontal',hostId:1,parentStructureId:1}})]/* as the page puts it on the hull */;s.fits=[];s.nextId=3;s.hullStructureVersion=1;s.zoning='decks';s.zoningVersion=1;
+  if(k)s.parts.push({id:3,k,c,d:Math.cbrt(3000),room:[30,10,10],s:[30,10,10],placement:{mode:'direct',hostId:1}});s.nextId=4;C.syncCompartments(s);return s;};
+ for(const [k,kind] of [['zoneStorage','storage'],['zoneHangar','hangar'],['zoneCharge','charge']]){const row=s=>C.zoneReport(s,true).zones.find(z=>z.id===50000003),hull=make(k,[200,20,0],'empty'),inside=make(k,[60,60,0],'empty'),a=row(hull),b=row(inside);assert.equal(a?.kind,kind);assert.equal(b?.kind,kind,k+' in the empty structure');
+  assert.ok(a.volume>2700&&a.volume<3700,k+' '+a.volume);assert.ok(Math.abs(b.volume/a.volume-1)<.25,`${k}: ${b.volume} in the structure, ${a.volume} in the hull`);
+  const S=C.computeStats(inside),T=C.computeStats(hull),N=C.computeStats(make(null,null,'empty')),key={zoneStorage:'cargoCapacity',zoneHangar:'Vhang',zoneCharge:'storePower'}[k],none=N[key]||0;assert.ok(T[key]>none,key+' '+T[key]);assert.ok(Math.abs((S[key]-none)/(T[key]-none)-1)<.25,`${key}: ${S[key]} against ${T[key]}, ${none} without`);}
+ // what the player set a structure to stays: a box in a storage zone is a part of that zone, as before
+ const filled=make('zoneHangar',[60,60,0],'storage');assert.equal(C.zoneMeasure(filled,true).zoneAt([60,60,0])?.kind,'storage');assert.equal(C.zoneMeasure(make('zoneHangar',[60,60,0],'empty'),true).zoneAt([60,60,0])?.kind,'hangar');
 });

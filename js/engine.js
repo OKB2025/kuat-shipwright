@@ -455,7 +455,8 @@ async function platesMake() {
   const bodies = step.value;
   if (platesOut?.ship === ship && platesOut.bodies.length === bodies.length && bodies.every((b, i) => b === platesOut.bodies[i])) { post({type: 'hullPlates', gen: stateGen, same: true}); return; }
   const transfer = [], m = G.meshArmorPlates(bodies);
-  post({type: 'hullPlates', gen: stateGen, geo: geoOut(m.mesh, transfer), lines: linesOut(m.lines, transfer), ranges: m.ranges, platesMs: now() - t0}, transfer);
+  const sides = bodies.flatMap(b => b.outer || []), outer = new Float32Array(sides.reduce((n, T) => n + T.length, 0)); let at = 0; for (const T of sides) { outer.set(T, at); at += T.length; }/* the skin over the plates, for the zones' picture: never drawn */
+  transfer.push(outer.buffer); post({type: 'hullPlates', gen: stateGen, geo: geoOut(m.mesh, transfer), lines: linesOut(m.lines, transfer), ranges: m.ranges, outer, platesMs: now() - t0}, transfer);
   platesOut = {ship, bodies};
 }
 
@@ -1125,7 +1126,7 @@ function receive(msg) {
   if (!msg || !msg.type) return;
   if (msg.type === 'cancelPlacement') { cancelPlacement(msg); return; }
   if (msg.type === 'placementGeneration') { placementGeneration(msg); return; }
-  if (msg.type === 'hullPlates') view = {...view, plates: true};/* #205 the see-through view was turned on: an update that is under way makes them too */
+  if (msg.type === 'hullPlates') { view = {...view, plates: true}; for (const j of queue) if (j.type === 'update') j.view = {...(j.view || view), plates: true}; }/* #205 the see-through view was turned on: an update that is under way makes them too, and one that was sent before and still waits here */
   if (msg.type === 'update' || isPlacementJob(msg)) placementGeneration(msg);
   if (isPlacementJob(msg)) {
     if (msg.designId == null || msg.operationId == null || !Number.isSafeInteger(msg.gen) || msg.gen < 0) {

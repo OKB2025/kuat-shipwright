@@ -1494,6 +1494,17 @@ function rayBVH(bvh, o, d, maxT, own, skip) {
   const i = hit, n = norm(cross([T[i + 3] - T[i], T[i + 4] - T[i + 1], T[i + 5] - T[i + 2]], [T[i + 6] - T[i], T[i + 7] - T[i + 1], T[i + 8] - T[i + 2]]));
   return {t: best, n, p: add(o, mul(d, best)), i: hit / 9};
 }
+// Every triangle that the way from o along d meets: f(t: metres, i: the triangle, s: 1 where it goes in by it, -1 where it comes out).
+function rayBVHEach(bvh,o,d,f){
+  const T=bvh.T,B=bvh.B;if(!T.length)return;const ix=1/(d[0]||1e-30),iy=1/(d[1]||1e-30),iz=1/(d[2]||1e-30),st=[0];
+  while(st.length){
+    const nd=st.pop(),k=nd*6;let t1=(B[k]-o[0])*ix,t2=(B[k+3]-o[0])*ix,lo=Math.min(t1,t2),hi=Math.max(t1,t2);
+    t1=(B[k+1]-o[1])*iy;t2=(B[k+4]-o[1])*iy;lo=Math.max(lo,Math.min(t1,t2));hi=Math.min(hi,Math.max(t1,t2));t1=(B[k+2]-o[2])*iz;t2=(B[k+5]-o[2])*iz;lo=Math.max(lo,Math.min(t1,t2));hi=Math.min(hi,Math.max(t1,t2));
+    if(hi<Math.max(lo,0)-1e-6)continue;if(!(bvh.C[nd]>0)){st.push(bvh.L[nd],bvh.R[nd]);continue;}
+    for(let q=bvh.S[nd],e=q+bvh.C[nd];q<e;q++){const n=bvh.idx[q],i=n*9,ex=T[i+3]-T[i],ey=T[i+4]-T[i+1],ez=T[i+5]-T[i+2],fx=T[i+6]-T[i],fy=T[i+7]-T[i+1],fz=T[i+8]-T[i+2],px=d[1]*fz-d[2]*fy,py=d[2]*fx-d[0]*fz,pz=d[0]*fy-d[1]*fx,det=ex*px+ey*py+ez*pz;if(Math.abs(det)<1e-12)continue;
+      const inv=1/det,tx=o[0]-T[i],ty=o[1]-T[i+1],tz=o[2]-T[i+2],u=(tx*px+ty*py+tz*pz)*inv;if(u<0||u>1)continue;const qx=ty*ez-tz*ey,qy=tz*ex-tx*ez,qz=tx*ey-ty*ex,v=(d[0]*qx+d[1]*qy+d[2]*qz)*inv;if(v<0||u+v>1)continue;const t=(fx*qx+fy*qy+fz*qz)*inv;if(t>0)f(t,n,det>0?1:-1);}
+  }
+}
 // v13 LOAD While every fitting is remounted (13 rays each; 2,200 fittings on an Executor) the hull and the structures
 // stay as they are: ship._rayLock remembers the hull mesh and each structure's triangles for the pass, instead of
 // re-deriving their cache keys (JSON of the hull, shape signatures) for every structure on every ray. They are the
@@ -4626,16 +4637,24 @@ function solidArmorUnder(ship){
  const g=hullMaterialGeometry(ship),H=g.materialTris||g.tris,list=(ship.parts||[]).filter(q=>isShapePart(q)&&!isHullStructure(q)&&!q.surfaceUnplaced).map(q=>[q,partAABB(q)]);
  return p=>{const b=partAABB(p),meets=B=>[0,1,2].every(a=>B[a]<=b[a+3]&&B[a+3]>=b[a]);return [...(H?.length&&meets(solidMeshBounds(H))?[H]:[]),...list.filter(([q,B])=>q!==p&&structuralMaterialOrder(q,p)<0&&meets(B)).map(([q])=>structTriangles(q))];};
 }
+// So a place of the ship's envelope that lies in such bodies (solid: {p, b: its box}) is armor and no room, but for where the hull or one of those structures holds it too.
+function solidArmorTakes(ship,q,solid){
+ const at=solid.filter(s=>inBox(q,s.b)&&unpiercedInStruct(s.p,q));if(!at.length||!solidCutsContain(ship,q)&&v3InHull(ship,q))return false;
+ return !(ship.parts||[]).some(p=>isShapePart(p)&&!roomless(p)&&!p.surfaceUnplaced&&at.every(s=>structuralMaterialOrder(p,s.p)<0)&&unpiercedInStruct(p,q));
+}
 // How far the way from o along d, t metres at most, leads through armor before it comes into one of those (m); 0 where o lies in one.
 function solidArmorWay(under,o,d,t){for(const T of under){const h=surfaceDepthRay(T,o,d);if(!h)continue;if(dot(h.n,d)>0)return 0;t=Math.min(t,h.t);}return t;}
 // How thick such a body is behind each of its faces (told apart as in surfacePatches): {t: the way through it square to the face, m, the middle value by area; area, m²}.
-// under: the bodies that keep the room they share with it: then only the way through what it adds counts, from the places of the face that lie outside them.
+// under: the bodies that keep the room they share with it: then only the way through what it adds counts, from the places of the face that lie outside them. rows: its faces in the survey;
+// with them those places are taken from what is open of a face (2026-12-24: before, from fixed places of the whole face, its 400 largest triangles: where all of them lay inside the
+// other bodies, a face with a narrow open edge had no thickness, and a shot on that edge met no armor).
 const SOLID_DEPTHS=new WeakMap();
-function solidArmorDepths(p,under=[]){
- const T=structTriangles(p),key=under.map(surfaceMeshId).join();let kept=SOLID_DEPTHS.get(T);if(!kept)SOLID_DEPTHS.set(T,kept=new Map());let out=kept.get(key);if(out)return out;if(kept.size>4)kept.clear();kept.set(key,out={});const fr=structFrame(p),axes=[fr.fw,fr.up,fr.rt],by={};let far=1;for(let i=0;i<T.length;i++)far=Math.max(far,Math.abs(T[i]));
+function solidArmorDepths(p,under=[],rows=null){
+ const T=structTriangles(p),open={};if(under.length)for(const r of rows||[]){const E=r.platedTriangles??(r.exposed?r.exposedTriangles??r.triangles:null);if(E?.length)(open[r.face]||(open[r.face]=[])).push(E);}
+ const key=under.map(surfaceMeshId).join()+Object.keys(open).map(k=>'|'+k+':'+open[k].map(surfaceMeshId)).join('');let kept=SOLID_DEPTHS.get(T);if(!kept)SOLID_DEPTHS.set(T,kept=new Map());let out=kept.get(key);if(out)return out;if(kept.size>4)kept.clear();kept.set(key,out={});const fr=structFrame(p),axes=[fr.fw,fr.up,fr.rt],by={};let far=1;for(let i=0;i<T.length;i++)far=Math.max(far,Math.abs(T[i]));
  const eps=Math.max(1e-4,far*1e-6)/* the corners are kept to about a ten-millionth of their distance */;
- for(let i=0;i+8<T.length;i+=9){const a=[T[i],T[i+1],T[i+2]],e=[T[i+3]-a[0],T[i+4]-a[1],T[i+5]-a[2]],f=[T[i+6]-a[0],T[i+7]-a[1],T[i+8]-a[2]],m=cross(e,f),l=len(m);if(!(l>2e-8))continue;
-  const n=mul(m,1/l),v=axes.map(x=>dot(n,x)),w=v.map(Math.abs),k=w[0]>=w[1]&&w[0]>=w[2]?0:w[1]>=w[2]?1:2,face=k===0?v[0]>0?'fore':'aft':k===1?v[1]>0?'top':'bottom':v[2]>0?'stbd':'port';(by[face]||(by[face]=[])).push({a,e,f,n,A:l/2});}
+ const each=(T,fn)=>{for(let i=0;i+8<T.length;i+=9){const a=[T[i],T[i+1],T[i+2]],e=[T[i+3]-a[0],T[i+4]-a[1],T[i+5]-a[2]],f=[T[i+6]-a[0],T[i+7]-a[1],T[i+8]-a[2]],m=cross(e,f),l=len(m);if(l>2e-8)fn({a,e,f,n:mul(m,1/l),A:l/2});}};
+ each(T,q=>{const v=axes.map(x=>dot(q.n,x)),w=v.map(Math.abs),k=w[0]>=w[1]&&w[0]>=w[2]?0:w[1]>=w[2]?1:2,face=k===0?v[0]>0?'fore':'aft':k===1?v[1]>0?'top':'bottom':v[2]>0?'stbd':'port';if(!open[face])(by[face]||(by[face]=[])).push(q);});for(const face in open){by[face]=[];for(const E of open[face])each(E,q=>by[face].push(q));}
  for(const face in by){const list=by[face].sort((x,y)=>y.A-x.A),area=list.reduce((n,q)=>n+q.A,0),ways=[];
   for(const q of list.slice(0,400)){const k=clamp(Math.round(64*q.A/area),1,24);for(let j=0;j<k;j++){let u=(j+.5)/k,v=(.31+j*.6180339887)%1;if(u+v>1){u=1-u;v=1-v;}
    const h=surfaceDepthRay(T,[0,1,2].map(i=>q.a[i]+q.e[i]*u+q.f[i]*v-q.n[i]*eps),mul(q.n,-1)),t=h?under.length?solidArmorWay(under,[0,1,2].map(i=>q.a[i]+q.e[i]*u+q.f[i]*v-q.n[i]*eps),mul(q.n,-1),h.t):h.t:0;if(t>0)ways.push([t+eps,q.A/k]);}}
@@ -4652,7 +4671,7 @@ function setPartSolidArmor(ship,id,dens){
 // rows: the whole survey, holes: its openings (skinOpenings). Both sides of a shell are open faces, so each face carries its share of the one body.
 function solidArmorBodies(ship,rows,holes){
  const out=new Map();for(const p of ship.parts||[]){const dens=solidArmorOf(p);if(dens>0&&!p.surfaceUnplaced)out.set('p'+p.id,{id:p.id,dens,area:0,open:0});}if(!out.size)return out;
- rows.forEach((p,i)=>{const b=out.get(p.host);if(!b)return;const A=platedAreaOf(p);b.area+=A;b.open+=openArea(holes.get(i),A);});const V=structuralMaterial(ship).volumes,under=solidArmorUnder(ship);for(const p of ship.parts)if(out.has('p'+p.id))out.get('p'+p.id).faces=solidArmorDepths(p,under(p));
+ rows.forEach((p,i)=>{const b=out.get(p.host);if(!b)return;const A=platedAreaOf(p);b.area+=A;b.open+=openArea(holes.get(i),A);});const V=structuralMaterial(ship).volumes,under=solidArmorUnder(ship);for(const p of ship.parts)if(out.has('p'+p.id))out.get('p'+p.id).faces=solidArmorDepths(p,under(p),rows.filter(r=>r.host==='p'+p.id));
  for(const b of out.values()){const whole=V.get(b.id)??0;b.k=b.area>0?whole/b.area:0;b.volume=b.area>0?whole*(1-b.open/b.area):whole;b.mass=b.volume*armorWeightDensity(b.dens,ship);}return out;
 }
 // 2026-12-21 #170 (review): the combat profile carries a design's outer faces (their plating, its slant, where a shot goes in: surfaceProfile) when the design has a
@@ -4740,6 +4759,13 @@ function surfaceBareParts(ship,c,modules){
  for(const p of ship.parts||[]){if(p.surfacePatch||p._surfaceAdapter||p.k==='thruster'||zoneBoxKind(p)||isShapePart(p)||p.room||PARTS[p.k]?.shape==='cube'/* these have a skin, or hide none (surfaceHosts) */)continue;const q=surfaceBareShape(p);if(!q)continue;const m=(modules||[]).findIndex(x=>x.part===p.id),row=m>=0?{m}:{};
   if(q.T){row.T=surfaceOuterTriangles(ship,q.T).map((v,i)=>n(v-c[i%3]));if(!row.T.length)continue;}else if(q.shape){row.shape=Object.fromEntries(Object.entries(q.shape).filter(([k,v])=>!k.startsWith('_')&&v!==undefined));row.shape.c=at(q.shape.c);}
   else{row.c=at(q.c);row.r=n(q.r);if(q.h>0){row.h=n(q.h);row.a=q.a.slice();}if(q.round)row.round=1;}out.push(row);}
+ return out;
+}
+// 2026-12-24 #211: each body that is armor itself as a battle meets it, about the hull's centre c: {host, T: the closed shape of what it adds to the ship, that is its own less what the hull
+// and the structures placed before it keep of it (solidArmorUnder), as its weight goes}. How far a shot leads through a shell is read off it, wherever the shot comes in and leaves
+// (surfaceSolidWays), also where another body lies on the shell and hides its face.
+function surfaceSolidRows(ship,c){
+ const under=solidArmorUnder(ship),out=[];for(const p of ship.parts||[]){if(!(solidArmorOf(p)>0)||p.surfaceUnplaced)continue;const T=under(p).reduce((T,U)=>interiorDifference(T,U),structTriangles(p));if(T.length)out.push({host:'p'+p.id,T:Array.from(T,(v,i)=>+(v-c[i%3]).toFixed(4))});}
  return out;
 }
 function surfaceExposurePlane(mesh,n,d,u,v,origin,key,eps){
@@ -5256,7 +5282,7 @@ function surfaceProfile(ship,S,p){
  if(ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION)return surfaceProfile(surfaceWorkingShip(ship),S,p);
  const bulk=ship?.fits?.some(f=>isTrenchBatteryGroup(f));if(!ship?.surfaces&&!bulk)return p;const report=S.surface||surfaceReport(ship),span=shipSpan(ship),offset=shipCenter(ship,S),local=q=>sub(q,offset),rows=bulk&&typeof bulkTrenchGroups==='function'?bulkTrenchGroups(ship,S):[],groups=new Map(rows.map(q=>[q.fitId??q.fit?.id??q.id,q]));
  p.surface={version:SURFACE_VERSION,mode:ship.surfaces?.mode||'strict',offset,patches:report.patches.map(q=>surfaceProfilePatch(q,offset,p.modules)),devices:[],mounts:[]};
- {const bare=surfaceBareParts(ship,offset,p.modules);if(bare.length)p.surface.bare=bare;}
+ {const bare=surfaceBareParts(ship,offset,p.modules);if(bare.length)p.surface.bare=bare;const solid=surfaceSolidRows(ship,offset);if(solid.length)p.surface.solid=solid;}
  // The collision shell is the exposed patches' triangles in patch order. It is
  // not stored on the profile (it doubled every profile message and cache record);
  // surfaceShell derives the identical array where a battle needs it.
@@ -5466,7 +5492,12 @@ function surfacePowerStep(u,s,t,raw,dt,chargingW,volley=1,manual=false){
 }
 function surfaceRayHit(u,from,aim){return surfaceRayHitDir(u,from,aim)?.point||null;}
 // #170 the hit point and the shot's direction in the ship's own axes (for the slant path through the plating).
-function surfaceRayHitDir(u,from,aim){const shell=surfaceShellBVH(u.p);if(!shell)return null;const a=hullLocal(u,from),b=hullLocal(u,aim||u.pos),d=norm(sub(b,a)),t=surfaceMeet(u.p,shell,a,d);return t==null?null:{point:surfaceAdd(a,d,t),dir:d};}
+function surfaceRayHitDir(u,from,aim){const shell=surfaceShellBVH(u.p);if(!shell)return null;const a=hullLocal(u,from),b=hullLocal(u,aim||u.pos),d=norm(sub(b,a)),t=surfaceWayIn(shell,a,d)??surfaceMeet(u.p,shell,a,d);return t==null?null:{point:surfaceAdd(a,d,t),dir:d};}
+// 2026-12-24 A blow from a place on the skin or within it (two hulls that touch, hullImpact; a craft that flies through the hull) comes in through the skin there, which the way back out leaves
+// from within: 0 or less along d from o. Not on what stands behind that skin, nor on the far side from within. Null for a place outside the ship.
+const SURFACE_TOUCH=1e-3;
+function surfaceWayIn(shell,o,d){const B=shell.B;for(let k=0;k<3;k++)if(!(o[k]>=B[k]-SURFACE_TOUCH&&o[k]<=B[k+3]+SURFACE_TOUCH))return null;
+ const h=rayBVH(shell,surfaceAdd(o,d,SURFACE_TOUCH),mul(d,-1));return h&&dot(h.n,d)<0?SURFACE_TOUCH-h.t:null;}
 // Where a shot flying from a towards b (in u's own frame, about its centre) strikes the ship, on the faces its damage is worked out with: {point, dir, distance: from a}; null where its line
 // passes the ship, or none of its faces are known. back: how far inside the skin a may lie already (m): then the place where the shot came in, behind a.
 function surfaceLineHit(u,a,b,back=0){
@@ -5630,20 +5661,40 @@ function surfaceOpenWay(p,o,d,own){
  if(!H){/* the ship's tree of its open faces, and the body of each triangle in it */const bvh=p.surface.shell?buildBVH(surfaceShell({patches})):surfaceShellBVH(p),ids=new Map(),of=new Int32Array((bvh?.T.length||0)/9);let at=0;
   for(const q of patches)if(q.exposed&&q.triangles){if(!ids.has(q.host))ids.set(q.host,ids.size);const n=q.triangles.length/9;of.fill(ids.get(q.host),at,at+n);at+=n;}H={bvh,ids,of};surfaceHostTrees.set(patches,H);}
  const h=H.bvh&&rayBVH(H.bvh,o,d,null,H.of,H.ids.get(own)??-1);return h&&dot(h.n,d)<0?h.t:0;}
-// Where a shot that met an armor shell (host) at `point` comes out of it, at the latest where its far side or a body against it is, and how much open way it has from there to the ship.
-function surfaceShellOut(p,S,host,point,d,path){const h=rayBVH(S.bvh,surfaceAdd(point,d,1e-3),d),way=Math.min(path,h?h.t+1e-3:Infinity),from=surfaceAdd(point,d,way);return {from,way,open:surfaceOpenWay(p,from,d,host)};}
+// The bodies that are armor themselves (surface.solid) in one tree: hosts, own: the host of each triangle. Null for a ship without any.
+const surfaceSolidTrees=new WeakMap();
+function surfaceSolids(p){
+ const rows=p?.surface?.solid;if(!rows?.length)return null;let X=surfaceSolidTrees.get(rows);if(X)return X;const T=new Float32Array(rows.reduce((n,r)=>n+r.T.length,0)),own=new Int32Array(T.length/9);let at=0;
+ rows.forEach((r,i)=>{T.set(r.T,at);own.fill(i,at/9,(at+r.T.length)/9);at+=r.T.length;});X={hosts:rows.map(r=>r.host),own,bvh:buildBVH(T)};surfaceSolidTrees.set(rows,X);return X;
+}
+// Where the way from o along d leads through them, far metres at most: [{host, from, to}], metres from o, in order; from 0 where o lies in one. host: only that one.
+const SOLID_ASIDE=[3.1e-4,-2.3e-4,1.7e-4]/* m: the way is taken this much aside, so that it does not run along an edge between two triangles */;
+function surfaceSolidWays(X,o,d,far=Infinity,host=null){
+ const by=new Map(),want=host==null?-1:X.hosts.indexOf(host),out=[];if(host!=null&&want<0)return out;
+ rayBVHEach(X.bvh,add(o,SOLID_ASIDE),d,(t,i,s)=>{const h=X.own[i];if(want>=0&&h!==want)return;let l=by.get(h);if(!l)by.set(h,l=[]);l.push([t,s]);});
+ for(const [h,l] of by){l.sort((a,b)=>a[0]-b[0]);let n=0;for(const x of l)n-=x[1];n=Math.max(0,n)/* how often o lies in it: what it comes out of without having gone in */;let from=n>0?0:-1,last=null;
+  for(const [t,s] of l){const was=n;n+=s;if(was<=0&&n>0)from=t;else if(was>0&&n<=0){if(last&&from-last.to<1e-3)last.to=t;else out.push(last={host:X.hosts[h],from,to:t});}}}
+ return out.filter(x=>x.from<far&&x.to-x.from>1e-3).map(x=>x.to>far?{...x,to:far}:x).sort((a,b)=>a.from-b.from);
+}
+// The way of a shot that struck such a body (host) at `point`, along d: {way: metres through it, out: metres to where it comes out of it, or into a body that keeps the room the two share}. By
+// the body's own shape, so a plate struck on its edge or near a corner counts for what is passed. Null without a record of its shape.
+function surfaceSolidWay(p,host,point,d){
+ const X=surfaceSolids(p);if(!X?.hosts.includes(host))return null;const back=.05/* m: the struck face is met too */,x=surfaceSolidWays(X,surfaceAdd(point,d,-back),d,Infinity,host)[0];return x&&x.from<back*2?{way:x.to-x.from,out:Math.max(0,x.to-back)}:{way:0,out:0}/* it only grazed it */;
+}
+// Where a shot that met an armor shell (host) at `point` comes out of it, and how much open way it has from there to the ship. path: its way through one whose shape is not known.
+function surfaceShellOut(p,host,point,d,path,solid=surfaceSolidWay(p,host,point,d)){const way=solid?solid.out:path,from=surfaceAdd(point,d,way);return {from,way,open:surfaceOpenWay(p,from,d,host)};}
 // What a shot that struck `patch` at `point` still has before it: null inside the plating of the ship (a plated face, or a face without armor on a body that has some elsewhere, is part
 // of it) and on a ship without any; else {from: where it goes on, dir: its way on (square through the struck face when it is not known), own: the shell it has come through, open: metres
 // of open way from there to the ship}.
-function surfaceBefore(p,patch,point,dir,path){
+function surfaceBefore(p,patch,point,dir,path,solid){
  if(patch.armor?.thickness>0&&!patch.body)return null;const S=surfacePlatedSkin(p.surface.patches);if(!S.bvh||!patch.body&&S.hosts.has(patch.host))return null;const d=(Array.isArray(dir)?dir:mul(patch.normal,-1)).slice();if(!patch.body)return {from:point.slice(),dir:d};
- const {from,open}=surfaceShellOut(p,S,patch.host,point,d,path);return {from,dir:d,own:patch.host,open};
+ const {from,open}=surfaceShellOut(p,patch.host,point,d,path,solid);return {from,dir:d,own:patch.host,open};
 }
 function surfaceHit(ctx,u,point,E,kind='shot',deferSync=false,dir=null,known=null,met=null){
  u.surfaceLastHit=null;if(!u.p?.surface||!Array.isArray(point)||!(E>0))return E;const surface=u.p.surface,patch=known||surfacePatchAt(u,point);if(!patch)return surface.bare?.length?surfaceBareHit(u,point,E,ctx.shot||0,dir):E;
  const row=combatPlates(u.p).byPatch.get(patch),a=row?plateState(u,row.id,ctx.time):{integrity:1}/* #205 the plate this patch is of; an unplated face has none */,was=a.integrity;if(met&&row&&!met.has(row))met.set(row,was);const start=met&&row?met.get(row):was,plate=start===was?a:{integrity:start},Q=hullBreakTT(u.p)*COMBAT.quantum,near=surface.devices.filter(d=>d.patch===patch.id&&d.module>=0).map(d=>({d,distance:len(sub(d.center,point))})).filter(x=>x.d.embedded?surfaceEmbeddedContains(x.d,point):x.distance<Math.max(.5,Math.hypot(...x.d.footprint)*.55)).sort((a,b)=>a.distance-b.distance),damage=(energy,external)=>{const x=near.find(x=>x.d.external===external&&u.mods?.[x.d.module]>0);if(!x||!(energy>0))return energy;const m=u.p.modules[x.d.module],take=Math.min(energy,modBreakTT(u.p,m)*u.mods[x.d.module]);combatModuleDamage(ctx,u,x.d.module,take,Q,kind);return Math.max(0,energy-take);};
- let left=damage(E,true);const cosI=Array.isArray(dir)?Math.abs(dot(dir,patch.normal)):1/* no known direction: square on */,hole=!known&&patch.open?plateOpeningAt(patch.open,point):null/* #210 */,thick=patch.armor.thickness*(1-(hole?.k||0)),path=thick/Math.max(1e-9/* numeric guard only, no cap */,cosI),result=armorBore(plate,row&&thick>0?row.vol/thick:0/* #205 the volume bored is the whole plate's */,thick,(patch.armor.dens??u.p.armorDens??PEN.armorDens)/* #170 the face's own plating density, else the hull's */*(SURFACE_MATERIALS[patch.armor.material]?.resistance??1),left,ctx.shot||0,path);if(row){a.integrity=plateWorn(ctx,u,row,was,plate===a?a.integrity:Math.max(0,was-(start-plate.integrity)));a.at=ctx.time||0;}left=damage(result.penetrated,false);
- const {section,face}=surfaceHitSide(u,point,patch.normal),via=hole?.m>=0?hole.m:known?-1:surfaceHostModule(u.p,patch.host)/* #210 a room's own skin: the shot is in that room */,before=left>0?surfaceBefore(u.p,patch,point,dir,path):null;
+ let left=damage(E,true);const cosI=Math.max(1e-9/* numeric guard only, no cap */,Array.isArray(dir)?Math.abs(dot(dir,patch.normal)):1/* no known direction: square on */),hole=!known&&patch.open?plateOpeningAt(patch.open,point):null/* #210 */,solid=patch.body&&Array.isArray(dir)?surfaceSolidWay(u.p,patch.host,point,dir)||undefined:undefined/* #211 */,thick=(solid?solid.way*cosI/* the way through it, square to the struck face */:patch.armor.thickness)*(1-(hole?.k||0)),path=thick/cosI,result=armorBore(plate,row&&thick>0?row.vol/thick:0/* #205 the volume bored is the whole plate's */,thick,(patch.armor.dens??u.p.armorDens??PEN.armorDens)/* #170 the face's own plating density, else the hull's */*(SURFACE_MATERIALS[patch.armor.material]?.resistance??1),left,ctx.shot||0,path);if(row){a.integrity=plateWorn(ctx,u,row,was,plate===a?a.integrity:Math.max(0,was-(start-plate.integrity)));a.at=ctx.time||0;}left=damage(result.penetrated,false);
+ const {section,face}=surfaceHitSide(u,point,patch.normal),via=hole?.m>=0?hole.m:known?-1:surfaceHostModule(u.p,patch.host)/* #210 a room's own skin: the shot is in that room */,before=left>0?surfaceBefore(u.p,patch,point,dir,path,solid):null;
  u.surfaceLastHit={handled:true,patch:patch.id,point:point.slice(),energy:E,remaining:left,section,face,shots:result.shots,thickness:thick,...(path!==thick?{path}:{}),integrity:a.integrity,...(via>=0?{via}:{}),...(before?{before}:{})};if(!deferSync)surfaceArmorSync(u);return left;
 }
 // The section of the ship a struck point lies in, and the side of the ship its face (normal n) looks to.
@@ -16723,7 +16774,7 @@ const ION_FEED_HOTEL_PARTS=new Set(['command','firecontrol','automation','hangar
 // struck to a module can be tested against each plane. The surface hit point (metres about the same centre) maps by the same scales.
 function battleFrame(ship,S){const work=ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION?surfaceWorkingShip(ship):ship,[X0,X1]=shipSpan(work),L=Math.max(1,X1-X0),yb=S.ybox||[0,S.dims?.[2]||work.hull.H||100],yc=(yb[0]+yb[1])/2,zc=shipCenter(work,S)[2],hh=Math.max(1,(yb[1]-yb[0])/2),hw=Math.max(1,(S.dims?.[1]||work.hull.W||100)/2);return {work,X0,L,yc,zc,hh,hw};}
 function combatPartitions(ship,S){const vital=S?.armorCit>0&&Array.isArray(S?.citBox);if(!S?.partitionArmor?.length&&!vital)return null;const {work,X0,L,yc,zc,hh,hw}=battleFrame(ship,S),f=[v=>(v-X0)/L,v=>(v-yc)/hh,v=>(v-zc)/hw],st=zoneState(work),hs=zoneSpace(work);
- const planes=[],div=S.partitionArmor?.length?divisionBodies(work):null,c=[X0+L/2,yc,zc];for(const r of S.partitionArmor||[]){const sp=st.splits.find(q=>q.id===r.id);if(!sp)continue;const b=zoneClip(sp.box,hs.b),u=(r.axis+1)%3,v=(r.axis+2)%3;const stand=plateStand(div,r.axis,r.at,[b[u],b[v],b[u+3],b[v+3]]);planes.push({...(stand.full?{}:{stand:plateStandAbout(stand,c)})/* #214 the place it stands in, where it is not the whole of it */,id:r.id,axis:r.axis,at:+f[r.axis](r.at).toPrecision(7),lo:[0,1,2].map(i=>+f[i](b[i]).toPrecision(7)),hi:[0,1,2].map(i=>+f[i](b[i+3]).toPrecision(7)),area:+r.area.toPrecision(6),t:r.t,dens:r.dens});}
+ const planes=[],div=S.partitionArmor?.length?divisionBodies(work):null,c=[X0+L/2,yc,zc];for(const r of S.partitionArmor||[]){const sp=st.splits.find(q=>q.id===r.id);if(!sp)continue;const b=zoneClip(sp.box,hs.b),u=(r.axis+1)%3,v=(r.axis+2)%3;const stand=plateStand(div,r.axis,r.at,[b[u],b[v],b[u+3],b[v+3]],true/* as zonePartitionArmor asked it */);planes.push({...(stand.full?{}:{stand:plateStandAbout(stand,c)})/* #214 the place it stands in, where it is not the whole of it */,id:r.id,axis:r.axis,at:+f[r.axis](r.at).toPrecision(7),lo:[0,1,2].map(i=>+f[i](b[i]).toPrecision(7)),hi:[0,1,2].map(i=>+f[i](b[i+3]).toPrecision(7)),area:+r.area.toPrecision(6),t:r.t,dens:r.dens});}
  const citBox=vital?{lo:[0,1,2].map(i=>+f[i](S.citBox[i]).toPrecision(7)),hi:[0,1,2].map(i=>+f[i](S.citBox[i+3]).toPrecision(7))}:null/* #170 the vital box in the same frame */;
  return planes.length||citBox?{frame:[L,hh,hw],planes,...(citBox?{citBox}:{})}:null;}
 function fleetModules(ship,S,opts=null){/* opts.depth (fleetProfile only): measure each bridge's distance from the outer wall (#78; physics review 2026-12-10: it ran on every recalculation of the design screen) */
@@ -17595,15 +17646,19 @@ function combatPenetrate(ctx,u,si,f,E,aim,Q,shot=0,entry=null/* #170 the surface
   hits.sort((a,b)=>a.s-b.s);for(const {q,hole} of hits){if(!(left>0))break;if(q.open?.some(o=>o.m===want&&o.whole))continue;if(!(hole?.k>=1))partition+=plate('cut:'+q.id,q.t*(1-(hole?.k||0))/Math.max(1e-9,Math.abs(dm[q.axis])/dl));if(hole)across(hole.m);}
   cur=to;};
  const structure=to=>{const l=Math.max(0,to-at)*span;at=Math.max(at,to);if(!(l>0)||!(left>0)||!(sec.s>0))return;const r=boreLayer(left,n,A,st.dens,l,st.vol*(1-PEN.destroyed*(1-sec.s/sec.max)));sec.s-=r.absorbed/* s runs out when .destroyed of the structure is gone */;frame+=r.absorbed;left=r.left;};
- let skin=before?{S:surfacePlatedSkin(p.surface.patches),through:new Set(before.own!=null?[before.own]:[])}:null,place=before?.from,open=before?.open||0/* of the way on from there, metres outside the ship */,armor=0,armorLeft=1;const scale=skin?FR||[Math.max(1,p.len||1),hullHalf(p)[1],hullHalf(p)[2]]:null/* as the modules are placed (battleFrame) */;
- // the ship's plating on the way to q (metres about the hull's centre; dep: how deep in the section that is), or without q along the shot's own way
+ const solids=surfaceSolids(p)/* #211 the bodies that are armor themselves */,through=new Set(before?.own!=null?[before.own]:[]);let skin=before?surfacePlatedSkin(p.surface.patches):null,place=before?.from??(solids&&Array.isArray(entry)?entry:null),struck=before?.own/* the shell just come through */,open=before?.open||0/* of the way on from there, metres outside the ship */,armor=0,armorLeft=1;const scale=place?FR||[Math.max(1,p.len||1),hullHalf(p)[1],hullHalf(p)[2]]:null/* as the modules are placed (battleFrame) */;
+ // the ship's plating on the way to q (metres about the hull's centre; dep: how deep in the section that is), or without q along the shot's own way; and the bodies that are armor themselves,
+ // which stand before the plating and may stand behind it too (in a tier, under one): each is met once, by the way that leads through its own shape
  const outer=(q,dep=1)=>{
   const w=q?sub(q,place):before.dir,far=q?len(w):Infinity,d=q?mul(w,1/Math.max(1e-9,far)):w,back=Math.max(.03,Math.max(p.len||1,p.width||1)*1e-6)/* a plated face flush with the place is met too */,start=at;if(!(far>1e-9))return;
-  let o=surfaceAdd(place,d,-back),gone=-back,from=0,full=0/* of the way, metres within the ship: the frames go by it */;for(let n=0;n<256&&left>0;n++){const h=rayBVH(skin.S.bvh,o,d);if(!h||gone+h.t>far)break;gone+=h.t+1e-3;o=surfaceAdd(h.p,d,1e-3);const g=skin.S.rows[skin.S.own[h.i]][0];if(skin.through.has(g.host))continue;
-   if(!(dot(h.n,d)<0)){/* from inside that body */if(g.body){skin.through.add(g.host);continue;}skin=null;break;}
-   full+=Math.max(0,gone-from-open);from=Math.max(0,gone);open=0;structure(q?start+(dep-start)*clamp(full/far,0,1):Math.min(1,start+full/span));if(!(left>0))break;
-   const row=PT.byPatch.get(g),hole=g.open?plateOpeningAt(g.open,h.p):null/* #210 */,t=g.armor.thickness*(1-(hole?.k||0));if(row&&t>0){plate(row.id,t/Math.max(1e-9,Math.abs(dot(h.n,d))));armor+=t;armorLeft=plateState(u,row.id,ctx.time).integrity;}
-   if(g.body){skin.through.add(g.host);const x=surfaceShellOut(p,skin.S,g.host,h.p,d,t/Math.max(1e-9,Math.abs(dot(h.n,d))));open=x.way+x.open;}else skin=null;if(hole)across(hole.m);if(!skin)break;}
+  const shells=solids?surfaceSolidWays(solids,place,d,far).filter(x=>x.host===struck?x.from>back/* what it has just come through is behind it */:!through.has(x.host)):[];struck=null;
+  let o=surfaceAdd(place,d,-back),gone=-back,from=0,full=0/* of the way, metres within the ship: the frames go by it */;const on=t=>{full+=Math.max(0,t-from-open);from=Math.max(0,t);open=0;structure(q?start+(dep-start)*clamp(full/far,0,1):Math.min(1,start+full/span));return left>0;};
+  const plating=(id,l)=>{plate(id,l);armor+=l;armorLeft=plateState(u,id,ctx.time).integrity;};
+  for(let n=0;n<256&&left>0&&(skin||q&&shells.length);n++){const h=skin?.bvh?rayBVH(skin.bvh,o,d):null,t=h?gone+h.t:Infinity,x=shells[0];
+   if(x&&x.from<=t){shells.shift();through.add(x.host);if(!on(x.from))break;const at0=surfaceAdd(place,d,x.from),S=surfacePlatedSkin(p.surface.patches),r=rayBVH(S.bvh,surfaceAdd(at0,d,-back),d,back*2),g=r&&S.rows[S.own[r.i]][0],hole=g?.host===x.host&&g.open?plateOpeningAt(g.open,at0):null/* #210 */,l=(x.to-x.from)*(1-(hole?.k||0)),id=x.host+':body';
+    if(l>0&&PT.byId.has(id))plating(id,l);open=x.to-x.from+surfaceOpenWay(p,surfaceAdd(place,d,x.to),d,x.host);if(hole)across(hole.m);continue;}
+   if(!h||t>far)break;gone=t+1e-3;o=surfaceAdd(h.p,d,1e-3);const g=skin.rows[skin.own[h.i]][0];if(g.body)continue;if(!(dot(h.n,d)<0)){/* from inside that body */skin=null;continue;}
+   if(!on(gone))break;const row=PT.byPatch.get(g),hole=g.open?plateOpeningAt(g.open,h.p):null/* #210 */,l=g.armor.thickness*(1-(hole?.k||0))/Math.max(1e-9,Math.abs(dot(h.n,d)));skin=null;if(row&&l>0)plating(row.id,l);if(hole)across(hole.m);}
   if(q){place=q;open=0;}};
  const cand=[];for(let i=0;i<mods.length;i++){if(u.secOf[i]!==si||mods[i].k==='hull')continue;cand.push({i,dep:combatDepth(u,i,f,si),w:mods[i].w*(u.mods[i]>0?1:.15)*(aim&&mods[i].k===aim?6:1)});}
  across(via);
@@ -17611,7 +17666,7 @@ function combatPenetrate(ctx,u,si,f,E,aim,Q,shot=0,entry=null/* #170 the surface
   let tot=0;for(const c of cand){c.p=c.dep>=minDep&&!met.has(c.i)?c.w*Math.exp(-(c.dep-Math.max(0,minDep))/.3):0;tot+=c.p;}if(!(tot>0))break;
   let r=ctx.rand()*tot,c=cand[0];for(const x of cand){r-=x.p;if(r<=0){c=x;break;}}
   const to=[mods[c.i].at??.5,mods[c.i].y??0,mods[c.i].z??0],from=cur;
-  if(skin){outer([(to[0]-.5)*scale[0],to[1]*scale[1],to[2]*scale[2]],c.dep);if(!(left>0))break;if(met.has(c.i)){minDep=c.dep;cand.splice(cand.indexOf(c),1);continue;}}
+  if(skin||solids&&place){outer([(to[0]-.5)*scale[0],to[1]*scale[1],to[2]*scale[2]],c.dep);if(!(left>0))break;if(met.has(c.i)){minDep=c.dep;cand.splice(cand.indexOf(c),1);continue;}}
   structure(c.dep);if(!(left>0))break;
   if(cur){partitions(to,c.i);if(!(left>0))break;if(met.has(c.i)){minDep=c.dep;cand.splice(cand.indexOf(c),1);continue;}}
   if(mods[c.i].vital&&p.citadel?.t>0&&!inBox){/* 2026-12-21 #170 (user「集中防御は集中防御で重要区画を囲う装甲部分」): the one box round the vital parts, met once on the way in; path = thickness / cos of the face crossed (straight on when the entry is unknown) */
@@ -22103,7 +22158,7 @@ function habitationSpace(ship){
   const x=b[0]+(i+.5)*cell[0],row=bodies.filter(q=>x>=q.b[0]&&x<=q.b[3]),holes=mouths.filter(q=>x>=q[0]&&x<=q[3]),redoRow=redo?redo.filter(r=>x>=r[0]&&x<=r[3]):null;
   for(let j=0;j<ns[1];j++)for(let k=0;k<ns[2];k++){
    const q=[x,b[1]+(j+.5)*cell[1],b[2]+(k+.5)*cell[2]],id=(i*ns[1]+j)*ns[2]+k;
-   if(!inner&&(!redo||redoRow.some(x=>q[1]>=x[1]&&q[1]<=x[4]&&q[2]>=x[2]&&q[2]<=x[5])))inside[id]=insideOriginalEnvelope(ship,q)&&!solid.some(s=>inBox(q,s.b)&&unpiercedInStruct(s.p,q))?1:0;if(!inside[id])continue;envelope++;
+   if(!inner&&(!redo||redoRow.some(x=>q[1]>=x[1]&&q[1]<=x[4]&&q[2]>=x[2]&&q[2]<=x[5])))inside[id]=insideOriginalEnvelope(ship,q)&&!(solid.length&&solidArmorTakes(ship,q,solid))?1:0;if(!inside[id])continue;envelope++;
    if(holes.some(h=>inBox(q,h))){mask[id]=3;continue;}
    if(row.some(r=>q[1]>=r.b[1]&&q[1]<=r.b[4]&&q[2]>=r.b[2]&&q[2]<=r.b[5]&&inPart(r.p,q))){mask[id]=2;continue;}
    mask[id]=1;n++;points.push(q);
@@ -22423,7 +22478,7 @@ function* armorShellWork(ship){
  for(const h of hosts){const rows=byHost.get(h.host);if(!rows)continue;const was=kept.get(h.host),body=h.part&&solidArmorOf(h.part)>0;
   if(was&&(!body||was.around?.length===hosts.length&&was.around.every((T,i)=>T===hosts[i].T))&&was.span===span&&was.rows.length===rows.length&&same(was.T,h.T)&&was.rows.every((r,i)=>r[0]===rows[i][0]&&r[1]===rows[i][1]&&same(r[2],rows[i][2]))){was.T=h.T;was.rows=rows;out.push(was.out);continue;}
   const plates=body?yield* plateSolidWork(rows.map(([face,,,T])=>({face,T})),h.T,span,Object.values(solidArmorDepths(h.part)).sort((a,b)=>b.area-a.area)[0]?.t||0,meets(h.host)):yield* plateBodyWork(rows.map(([face,t,E,T])=>({face,t,T,E:same(E,T)?T:E})),!h.part||isShapePart(h.part)?h.T:null,span);
-  const made={T:h.T,span,rows,...(body?{around:hosts.map(h=>h.T)}:{}),out:{host:h.host,...plates}};kept.set(h.host,made);out.push(made.out);yield;}
+  const made={T:h.T,span,rows,...(body?{around:hosts.map(h=>h.T)}:{}),out:{host:h.host,...plates,...(body?{}:{outer:rows.map(r=>r[2])/* the open side each plate lies under: with it the plates are closed bodies (zoneSolidsShaped) */})}};kept.set(h.host,made);out.push(made.out);yield;}
  for(const k of kept.keys())if(!byHost.has(k))kept.delete(k);return out;
 }
 // 2026-12-24 #205 (user「装甲は実際にモジュール扱いで」): the armor as a list of plates, for the design screen. A plate is a view of the values the design has: no part (armor
@@ -22454,15 +22509,13 @@ function armorPlates(ship,S){
 function zonePartitionArmor(ship){
  const src=ship?._surfaceSource||ship,out={rows:[],volume:0,mass:0};let any=false;(function w(n){if(!n||!n.a)return;if(n.armor)any=true;w(n.a);w(n.b);})(zoneRootOf(src));if(!any)return out;
  const hs=zoneSpace(ship),st=zoneState(ship),nodes=new Map();(function w(n){if(!n||!n.a)return;nodes.set(n.id,n);w(n.a);w(n.b);})(zoneRootOf(src));if(!hs.mask.length)return out;let bodies=null;const div=divisionBodies(ship)/* #214 */;
- for(const sp of st.splits){const arm=zoneCutArmorClean(nodes.get(sp.id)?.armor);if(!arm)continue;const ax=sp.axis,o=[0,1,2].filter(i=>i!==ax),box=zoneClip(sp.box,hs.b),i0=Math.floor((sp.at-hs.b[ax])/hs.cell[ax]);if(i0<0||i0>=hs.ns[ax])continue;
-  const lo=o.map(i=>Math.max(0,Math.floor((box[i]-hs.b[i])/hs.cell[i]+1e-9))),hi=o.map(i=>Math.min(hs.ns[i],Math.ceil((box[i+3]-hs.b[i])/hs.cell[i]-1e-9)));const u=(ax+1)%3,v=(ax+2)%3,P=div.own?plateStand(div,ax,sp.at,[box[u],box[v],box[u+3],box[v+3]]):null/* #214 where a structure with a zone of its own stands in the plate's plane, the plate is as large as the battle and the picture have it */,cutKey='cut,'+[ax,sp.at,...box,...lo,...hi].join(),W=P?.own?P:div.made.get(cutKey)||(()=>{
-   let n=0,lip=0,xs=0,xl=Infinity,xh=-Infinity,past=0;withHullCacheHeld(div.ws,()=>{
-    for(let p=lo[0];p<hi[0];p++)for(let q=lo[1];q<hi[1];q++){const c=[0,0,0];c[ax]=i0;c[o[0]]=p;c[o[1]]=q;const v=hs.mask[(c[0]*hs.ns[1]+c[1])*hs.ns[2]+c[2]];if(v===2){lip++;continue;}if(v!==1)continue;n++;const x=hs.b[0]+(c[0]+.5)*hs.cell[0];xs+=x;if(x<xl)xl=x;if(x>xh)xh=x;}
-    if(n>0)for(let i=0;i<(hs.lips?.length||0);i+=4)if(Math.floor((hs.lips[i+ax]-hs.b[ax])/hs.cell[ax])===i0&&o.every(a=>hs.lips[i+a]>=box[a]&&hs.lips[i+a]<=box[a+3]))past+=hs.lips[i+3]/hs.cell[ax]/* #207 the plate ends at a trench's wall */;});
-   const w={area:n>0?Math.max(0,(n+lip)*hs.cell[o[0]]*hs.cell[o[1]]-past):0,x:[xl-hs.cell[0]/2,xh+hs.cell[0]/2],cx:xs/n};if(div.made.size>200)div.made.clear();div.made.set(cutKey,w);return w;})(),whole=W.area;
+ for(const sp of st.splits){const arm=zoneCutArmorClean(nodes.get(sp.id)?.armor);if(!arm)continue;const ax=sp.axis,u=(ax+1)%3,v=(ax+2)%3,box=zoneClip(sp.box,hs.b);
+  /* #214 as large as the battle and the picture have it: told in the plate's own plane. 2026-12-24: before, by the cells of the room's grid (36,000 for the whole ship) in the layer that holds the
+     plane, asked at that layer's middle: up to 13 % too small in a slanted hull, and hardly anything for a plate close under a deck once something stood on that deck */
+  const W=plateStand(div,ax,sp.at,[box[u],box[v],box[u+3],box[v+3]],true),whole=W.area;
   if(!(whole>0))continue;
   /* #210 what stands across it */const plate0=Math.max(sp.box[ax],sp.at-arm.t/2),plate1=Math.min(sp.box[ax+3],sp.at+arm.t/2),d=[0,0,0],open=[];d[ax]=1;bodies||=plateBodies(ship);
-  if(plate1>plate0)withHullCacheHeld(hs.bodies.ws,()=>{for(const B of bodies)if(B.b[ax]<plate1&&B.b[ax+3]>plate0){const hole=plateOpening(B,ax,[box[u],box[v],box[u+3],box[v+3]],(x,y)=>{const q=[0,0,0];q[ax]=plate0;q[u]=x;q[v]=y;return [{o:q,d,t:plate1-plate0,k:1,in:()=>{const c=q.slice();c[ax]=sp.at;return div.inShip(c);}}];},open);if(hole)open.push(hole);}});
+  if(plate1>plate0)withHullCacheHeld(div.ws,()=>{for(const B of bodies)if(B.b[ax]<plate1&&B.b[ax+3]>plate0){const hole=plateOpening(B,ax,[box[u],box[v],box[u+3],box[v+3]],(x,y)=>{const q=[0,0,0];q[ax]=plate0;q[u]=x;q[v]=y;return [{o:q,d,t:plate1-plate0,k:1,in:()=>{const c=q.slice();c[ax]=sp.at;return div.inShip(c);}}];},open);if(hole)open.push(hole);}});
   const area=whole-openArea(open,whole),volume=area*arm.t,mass=volume*armorWeightDensity(arm.dens,ship);out.rows.push({id:sp.id,axis:ax,at:sp.at,box,area,t:arm.t,dens:arm.dens,volume,mass,x:W.x.slice(),cx:W.cx,...(open.length?{open}:{})});out.volume+=volume;out.mass+=mass;}
  return out;
 }
@@ -22617,8 +22670,9 @@ const ZONE_STRUCT_BASE=50000000,STRUCTURE_ZONE_FILLS=Object.freeze(['none',...Ob
 function structureZoneFill(p){{const z=zoneBoxKind(p);if(z)return p.surfaceUnplaced?null:z;/* #105 a zone box is its kind's zone */}if(!isStructuralPart(p)||isRoundPart(p)||roomless(p)||p.surfaceUnplaced)return null;const v=STRUCTURE_ZONE_FILLS.includes(p.zoneFill)?p.zoneFill:'none';return v==='none'?null:v;}
 // 2026-12-24 #206 (user「区画分けは基本的に船体で、その後載せる構造物は「空き区画」で区画割によらない(設定すれば区画割にできる)」「区画割は今の動きで初期設定を変えるだけ」): what the
 // editor gives a structure newly put on another one: an empty zone of its own (zoneFill 'empty'); its window puts it into the partition. Not a hull form (the hull is what the
-// partition divides). A structure that carries no setting still follows the partition, so no saved design changes.
-function structureStartsEmpty(p){return isStructuralPart(p)&&!isRoundPart(p)&&p.form!=='hull'&&!roomless(p)&&p.zoneFill===undefined;}
+// partition divides). A structure that carries no setting still follows the partition, so no saved design changes. With the ship: only where it has a hull, that is a body put down as the
+// design's first one or one that follows the partition; when the hull has been deleted, the next body is the hull again.
+function structureStartsEmpty(p,ship=null){return isStructuralPart(p)&&!isRoundPart(p)&&p.form!=='hull'&&!roomless(p)&&p.zoneFill===undefined&&(!ship?.hull?.assembly||(ship.parts||[]).some(q=>isStructuralPart(q)&&!isRoundPart(q)&&!q.surfaceUnplaced&&(q.placement?.root===true||!roomless(q)&&structureZoneFill(q)===null)));}
 // #105 what a zone leaf holds: a filled structure's inside (its plates' room), or a zone box's whole box (unclipped: only its cells in the ship count)
 function zoneHostIn(p,q){return zoneBoxKind(p)?unclippedInPart(p,q):unpiercedInStruct(p,q);}
 function zoneHostVolume(p){return zoneBoxKind(p)?unclippedPartVolume(p):structVolume(p)*podUnionScale(p)/* #149 */;}
@@ -22634,7 +22688,8 @@ function structureZoneLeaves(ship){
  parts.forEach((p,i)=>{const kind=structureZoneFill(p);if(kind)list.push({id:ZONE_STRUCT_BASE+p.id,kind,host:p.id,p,b:partAABB({...p,_apertures:null}),order:i,depth:structureZoneDepth(src&&src.parts?src:ship,p)});});
  list.sort((a,b)=>a.depth-b.depth||a.order-b.order);for(const l of list)l.box=l.b.slice();return list;
 }
-function structureZoneAt(list,q){for(let i=list.length-1;i>=0;i--){const l=list[i],b=l.b;if(q[0]>=b[0]&&q[0]<=b[3]&&q[1]>=b[1]&&q[1]<=b[4]&&q[2]>=b[2]&&q[2]<=b[5]&&zoneHostIn(l.p,q))return l;}return null;}
+// 2026-12-24 #206: a structure's empty zone is free room (user 2026-12-11「空き区画は「空いてる区画」」): a zone box put into it takes its room there, whatever the structure stands on.
+function structureZoneAt(list,q){let empty=null;for(let i=list.length-1;i>=0;i--){const l=list[i],b=l.b;if(empty&&!zoneBoxKind(l.p))continue;if(q[0]>=b[0]&&q[0]<=b[3]&&q[1]>=b[1]&&q[1]<=b[4]&&q[2]>=b[2]&&q[2]<=b[5]&&zoneHostIn(l.p,q)){if(l.kind!=='empty')return l;empty=l;}}return empty;}
 // structureZoneAt for many points: only the structures whose box holds the point are asked.
 function structureZoneFinder(list){
  if(list.length<9)return q=>structureZoneAt(list,q);const G=16,b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const l of list)for(let a=0;a<3;a++){b[a]=Math.min(b[a],l.b[a]);b[a+3]=Math.max(b[a+3],l.b[a+3]);}
@@ -22644,26 +22699,33 @@ function structureZoneFinder(list){
 }
 // 2026-12-24 #214 (user「区画の装甲は区画として影響してる構造物内に収めて」): the plating of the zones (the armored partitions and the three plates of the box round the machinery) stands only
 // where the ship-wide division applies: in the hull and in the structures without a zone of their own. A structure with one (an empty zone too) keeps it out, also where it is sunk into
-// the hull (there the structure decides, structureZoneAt), and so does a zone's box; and there is none outside the ship, in an exterior body, in one that is armor itself (#211) and
-// beyond a trench's wall (#207). Area, weight, battle and picture ask this one test. These are the bodies of zoneBodies with inShip narrowed to it; own: the point is in a structure
-// with a zone of its own (null when no structure has one). The same object until a shape or a structure's zone changes; made: what has been worked out on it.
+// the hull (there the structure decides, structureZoneAt), and so does a zone's box; and there is none outside the ship, in an exterior body, in what one that is armor itself adds to the ship (#211) and
+// beyond a trench's wall (#207), and none across a hatch's way out to space (openingBounds: no room either). Area, weight, battle and picture ask this one test. These are the bodies of
+// zoneBodies with inShip narrowed to it. The same object until a shape, a hatch or a structure's zone changes; made: what has been worked out on it.
 const DIVISION_BODIES=new WeakMap();
+// A hatch's way out to space (openingBounds: a box, its sides slanted where the opening narrows along the ship) as a body: {b, test, T: its sides, facing out}.
+function openingBody(b){
+ const planes=openingPlanes(b),mid=(b[2]+b[5])/2,at=(x,y,z)=>[b[x?3:0],b[y?4:1],mid+(z?1:-1)*openingHalf(b,b[x?3:0])],T=[],w=Math.max(openingHalf(b,b[0]),openingHalf(b,b[3])),box=[b[0],b[1],mid-w,b[3],b[4],mid+w];
+ for(let a=0;a<3;a++)for(const e of [0,1]){const q=(s,t)=>{const v=[0,0,0];v[a]=e;v[(a+1)%3]=e?s:t;v[(a+2)%3]=e?t:s;return at(...v);};for(const [s,t] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])T.push(...q(s,t));}
+ return {b:box,T,test:q=>q[0]>=box[0]&&q[0]<=box[3]&&q[1]>=box[1]&&q[1]<=box[4]&&q[2]>=box[2]&&q[2]<=box[5]&&planes.every(({n,d})=>dot(n,q)<d-1e-6)};
+}
 function divisionBodies(ship){
- const ws=ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION?surfaceWorkingShip(ship):ship,bodies=zoneBodies(ws),sl=structureZoneLeaves(ws),key=sl.map(l=>l.host+':'+l.depth).join(),kept=DIVISION_BODIES.get(bodies);if(kept?.key===key)return kept;
- const find=sl.length?structureZoneFinder(sl):null,own=find?q=>find(q)!==null:null,outer=bodies.members.filter(m=>m.kind==='out'),out={...bodies,key,own,inShip:own?q=>bodies.inShip(q)&&!own(q):bodies.inShip,other:q=>!!own?.(q)||!!bodies.inLip?.(q)||outer.some(m=>q[0]>=m.b[0]&&q[1]>=m.b[1]&&q[2]>=m.b[2]&&q[0]<=m.b[3]&&q[1]<=m.b[4]&&q[2]<=m.b[5]&&m.test(q))/* another setting than the division rules here (outside the ship none does) */,members:own?bodies.members.map(m=>m.kind==='box'?{...m,kind:'own'}/* the plate ends at its sides */:m):bodies.members,made:new Map()};
+ const ws=ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION?surfaceWorkingShip(ship):ship,bodies=zoneBodies(ws),sl=structureZoneLeaves(ws),mouths=(ws.hatches||[]).map(h=>openingBounds(ws,h)).filter(Boolean),key=sl.map(l=>l.host+':'+l.depth).join()+'|'+JSON.stringify(mouths),kept=DIVISION_BODIES.get(bodies);if(kept?.key===key)return kept;
+ const find=sl.length?structureZoneFinder(sl):null,open=mouths.map(openingBody),away=q=>!!find&&find(q)!==null||open.some(m=>m.test(q)),outer=bodies.members.filter(m=>m.kind==='out'||m.kind==='armor'),
+  out={...bodies,key,inShip:find||open.length?q=>bodies.inShip(q)&&!away(q):bodies.inShip,other:q=>away(q)||!!bodies.inLip?.(q)||outer.some(m=>q[0]>=m.b[0]&&q[1]>=m.b[1]&&q[2]>=m.b[2]&&q[0]<=m.b[3]&&q[1]<=m.b[4]&&q[2]<=m.b[5]&&m.test(q))/* another setting than the division rules here (outside the ship none does) */,members:[...bodies.members.map(m=>m.kind==='box'?{...m,kind:'own'}/* the plate ends at its sides */:m),...open.map((m,i)=>({...m,kind:'own',i:bodies.members.length+i}))],made:new Map()};
  DIVISION_BODIES.set(bodies,out);return out;
 }
 // Where a plate on the plane `at` across axis a stands within rect (u0,v0,u1,v1; u=a+1, v=a+2), told on n × n cells of du × dv by their middles. share: of rect, for area and weight
-// (area, m²; x, cx: from where to where along the ship, and its middle); own: a structure with a zone of its own stands in that plane.
+// (area, m²; x, cx: from where to where along the ship, and its middle).
 // rows[j]: the runs [from,to,…) of cells along u for a battle, where a way crosses the plane somewhere in the ship: all but the cells in which another setting rules (other). The cells
 // along the skin whose middle lies outside keep the plate, so that inside the ship it reaches the skin; full: it stands in every cell, as in every design before this day.
 const PLATE_STAND=48/* ★ ours: how finely a plate's outline is told */;
-function plateStand(div,a,at,rect,fine=false/* share told finely in any case: the walls of the box */){
- const key=[a,at,...rect,fine?1:0].join(),kept=div.made.get(key);if(kept)return kept;const n=PLATE_STAND,u=(a+1)%3,v=(a+2)%3,du=(rect[2]-rect[0])/n,dv=(rect[3]-rect[1])/n,rows=[],e=a===1?dv/2:a===2?du/2:0,cells=new Uint8Array(n*n);let all=0,full=true,own=false,xs=0,xl=Infinity,xh=-Infinity;
- if(du>0&&dv>0)withHullCacheHeld(div.ws,()=>{for(let j=0;j<n;j++){const row=[];let on=false;for(let i=0;i<n;i++){const q=[0,0,0];q[a]=at;q[u]=rect[0]+(i+.5)*du;q[v]=rect[1]+(j+.5)*dv;const inn=div.inShip(q),is=inn||!div.other(q);if(inn){all++;cells[j*n+i]=1;xs+=q[0];if(q[0]<xl)xl=q[0];if(q[0]>xh)xh=q[0];}else if(!own&&div.own?.(q))own=true;if(!is)full=false;if(is!==on){row.push(i);on=is;}}if(on)row.push(n);rows.push(row);}});
- const cx=xs/all;if(all<n*n&&(own||fine))withHullCacheHeld(div.ws,()=>{/* the cells at its edge by 4 × 4 points each: 48 cells across a tall flat hull tell its section to 6 % only */
-  const on=(i,j)=>cells[j*n+i];for(let j=0;j<n;j++)for(let i=0;i<n;i++){const c=on(i,j);if(i>0&&j>0&&i<n-1&&j<n-1&&on(i-1,j)===c&&on(i+1,j)===c&&on(i,j-1)===c&&on(i,j+1)===c)continue;let k=0;for(let y=0;y<4;y++)for(let x=0;x<4;x++){const q=[0,0,0];q[a]=at;q[u]=rect[0]+(i+(x+.5)/4)*du;q[v]=rect[1]+(j+(y+.5)/4)*dv;if(div.inShip(q))k++;}all+=k/16-c;}});
- const out={a,u0:rect[0],v0:rect[1],du,dv,n,rows,share:all/(n*n),full,own,area:all*du*dv,x:[xl-e,xh+e],cx};if(div.made.size>200)div.made.clear();div.made.set(key,out);return out;
+function plateStand(div,a,at,rect,fine=false/* share told finely */){
+ const key=[a,at,...rect,fine?1:0].join(),kept=div.made.get(key);if(kept)return kept;const n=PLATE_STAND,u=(a+1)%3,v=(a+2)%3,du=(rect[2]-rect[0])/n,dv=(rect[3]-rect[1])/n,rows=[],e=a===1?dv/2:a===2?du/2:0,cells=new Uint8Array(n*n);let all=0,full=true,xs=0,xl=Infinity,xh=-Infinity;
+ if(du>0&&dv>0)withHullCacheHeld(div.ws,()=>{for(let j=0;j<n;j++){const row=[];let on=false;for(let i=0;i<n;i++){const q=[0,0,0];q[a]=at;q[u]=rect[0]+(i+.5)*du;q[v]=rect[1]+(j+.5)*dv;const inn=div.inShip(q),is=inn||!div.other(q);if(inn){all++;cells[j*n+i]=1;xs+=q[0];if(q[0]<xl)xl=q[0];if(q[0]>xh)xh=q[0];}if(!is)full=false;if(is!==on){row.push(i);on=is;}}if(on)row.push(n);rows.push(row);}});
+ const mid=all;let subs=0;if(all<n*n&&fine)withHullCacheHeld(div.ws,()=>{/* the cells at its edge by 4 × 4 points each: 48 cells across a tall flat hull tell its section to 6 % only */
+  const on=(i,j)=>cells[j*n+i];for(let j=0;j<n;j++)for(let i=0;i<n;i++){const c=on(i,j);if(i>0&&j>0&&i<n-1&&j<n-1&&on(i-1,j)===c&&on(i+1,j)===c&&on(i,j-1)===c&&on(i,j+1)===c)continue;let k=0;for(let y=0;y<4;y++)for(let x=0;x<4;x++){const q=[0,0,0];q[a]=at;q[u]=rect[0]+(i+(x+.5)/4)*du;q[v]=rect[1]+(j+(y+.5)/4)*dv;if(div.inShip(q)){k++;if(!mid){subs++;xs+=q[0];if(q[0]<xl)xl=q[0];if(q[0]>xh)xh=q[0];}}}all+=k/16-c;}});const cx=mid||subs?xs/(mid||subs):a===0?at:(a===1?rect[1]+rect[3]:rect[0]+rect[2])/2;if(!(mid||subs))xl=xh=cx;
+ const out={a,u0:rect[0],v0:rect[1],du,dv,n,rows,share:all/(n*n),full,area:all*du*dv,x:[xl-e,xh+e],cx};if(div.made.size>200)div.made.clear();div.made.set(key,out);return out;
 }
 // …for a battle, about the hull's centre c, and the question it answers there.
 const plateStandAbout=({share,full,own,area,x,cx,...o},c)=>({...o,u0:+(o.u0-c[(o.a+1)%3]).toFixed(3),v0:+(o.v0-c[(o.a+2)%3]).toFixed(3),du:+o.du.toPrecision(7),dv:+o.dv.toPrecision(7)});
@@ -22686,7 +22748,9 @@ function hasZoneDivision(ship){const src=ship?._surfaceSource||ship;if(shipZonin
 // reaches no higher and no lower than the hull's edge there belongs to it also where it stands out past the edge (the gun sponsons).
 const LIP_DEPTH=1/8,LIP_K=8,HULL_LIPS=new WeakMap(),LIP_CUTS=new WeakMap();
 // One side (s: 1, -1) of a hull's section at x, T in the hull's frame: {w: the wall's distance from the middle, z: the edge's; from the wall to the edge at LIP_K steps lo, hi: the
-// hull's lower and upper skin, mid: the middle of the trench; under, over: the sections of the lips (m²)}; null without a trench.
+// hull's lower and upper skin, mid, top: the middle of the trench (with several one above the other: of the lowest and of the highest); under, over: the sections of the lips (m²), fin: do
+// thin ribs stand between trenches}; null without a trench. With two trenches one above the other whose rib between them is thicker than they are deep, the rib is no lip: {low, high},
+// each of the two by itself, the rib's side left out (null where one of them is no trench).
 function lipSection(T,rows,x,s,max,tol){
  const S=[];for(const i of rows){const d=[T[i]-x,T[i+3]-x,T[i+6]-x];if(d[0]>0===d[1]>0&&d[1]>0===d[2]>0)continue;const P=[];
   for(let k=0;k<3;k++){const k2=(k+1)%3;if(d[k]>0===d[k2]>0)continue;const p=i+k*3,q=i+k2*3,t=d[k]/(d[k]-d[k2]);P.push([(T[p+2]+(T[q+2]-T[p+2])*t)*s,T[p+1]+(T[q+1]-T[p+1])*t]);}
@@ -22694,15 +22758,22 @@ function lipSection(T,rows,x,s,max,tol){
  if(!S.length)return null;
  const Z=[0];for(const q of S){if(q[0]>0)Z.push(q[0]);Z.push(q[2]);}Z.sort((a,b)=>b-a);const L=[];for(const z of Z)if(!L.length||L[L.length-1]-z>tol)L.push(z);
  const col=z=>{const Y=[];for(const q of S)if(q[0]<z&&q[2]>=z)Y.push(q[1]+(q[3]-q[1])*(z-q[0])/(q[2]-q[0]));return Y.sort((a,b)=>a-b);},edge=L[0];
- let open=[[-Infinity,Infinity]],wall=null;
+ let open=[[-Infinity,Infinity,-1]],wall=null;const C=[]/* the trenches: each {w: its wall, y: about its height, at: the one it has turned out to be a part of} */,root=c=>{while(c>=0&&C[c].at!=null)c=C[c].at;return c;};
  for(let i=0;i+1<L.length&&edge-L[i]<=max;i++){const Y=col((L[i]+L[i+1])/2);if(!Y.length||Y.length%2)continue/* the loose line of a cut's sliver: this column says nothing */;
   const gaps=[[-Infinity,Y[0]]];for(let k=1;k+1<Y.length;k+=2)gaps.push([Y[k],Y[k+1]]);gaps.push([Y[Y.length-1],Infinity]);
   const now=gaps.filter(g=>g[1]-g[0]>tol&&open.some(o=>Math.min(o[1],g[1])-Math.max(o[0],g[0])>tol));
-  if(now.some(g=>g[0]>-Infinity&&g[1]<Infinity))wall=L[i+1];else if(wall!=null)break;open=now;}
+  for(const g of now){g[2]=-1;if(!(g[0]>-Infinity&&g[1]<Infinity))continue;for(const o of open){const c=root(o[2]);if(c<0||c===g[2]||!(Math.min(o[1],g[1])-Math.max(o[0],g[0])>tol))continue;if(g[2]<0)g[2]=c;else C[c].at=g[2];}if(g[2]<0)g[2]=C.push({at:null})-1;C[g[2]].w=L[i+1];C[g[2]].y=(g[0]+g[1])/2;}
+  if(now.some(g=>g[2]>=0))wall=L[i+1];else if(wall!=null)break;open=now;}
+ const D=C.filter(c=>c.at==null).sort((a,b)=>a.y-b.y);if(D.length>1){/* the ribs between the lowest and the highest of them: their mean thickness against the depth of the deeper one */const w=Math.min(...D.map(c=>c.w)),deep=edge-w;let rib=0,n=0;
+  for(let k=0;k<LIP_K;k++){const Y=col(edge-deep*(k+.5)/LIP_K);if(Y.length<6||Y.length%2)continue;for(let j=2;j+3<Y.length;j+=2)rib+=Y[j+1]-Y[j];n++;}
+  if(n&&rib/n>deep){const one=(c,top)=>{const dz=edge-c.w;if(!(dz>tol)||dz>max)return null;const out=[],mid=[];let lip=0;
+    for(let k=0;k<=LIP_K;k++){let Y=null;for(const h of [k,k+.03,k-.03]){const y=col(c.w+dz*clamp(h/LIP_K,1e-4,.9999));if(y.length>2&&y.length%2===0){Y=y;break;}}if(!Y){if(!k)return null;out.push(out[k-1]);mid.push(mid[k-1]);continue;}
+     const n=Y.length,g=top?[Y[n-3],Y[n-2]]:[Y[1],Y[2]],skin=top?Y[n-1]:Y[0];out.push(skin);mid.push((g[0]+g[1])/2);lip+=dz/LIP_K*(k&&k<LIP_K?1:.5)*Math.abs(skin-g[top?1:0]);}
+    return {w:c.w,z:edge,lo:top?mid:out,hi:top?out:mid,mid,top:mid,under:top?Infinity:lip,over:top?lip:Infinity,fin:false};},low=one(D[0],false),high=one(D[D.length-1],true);return low||high?{low,high}:null;}}
  if(wall==null||!(edge-wall>tol)||edge-wall>max)return null;
- const lo=[],hi=[],mid=[];let under=0,over=0;for(let k=0;k<=LIP_K;k++){let Y=null;for(const h of [k,k+.03,k-.03]){const y=col(wall+(edge-wall)*clamp(h/LIP_K,1e-4,.9999));if(y.length&&y.length%2===0){Y=y;break;}}if(!Y){if(!k)return null;lo.push(lo[k-1]);hi.push(hi[k-1]);mid.push(mid[k-1]);continue;}
-  const n=Y.length,m=n>2?(Y[1]+Y[n-2])/2:mid[k-1]??(Y[0]+Y[1])/2,dz=(edge-wall)/LIP_K*(k&&k<LIP_K?1:.5);lo.push(Y[0]);hi.push(Y[n-1]);mid.push(m);under+=dz*((n>2?Y[1]:m)-Y[0]);over+=dz*(Y[n-1]-(n>2?Y[n-2]:m));}
- return {w:wall,z:edge,lo,hi,mid,under,over};
+ const lo=[],hi=[],mid=[],top=[];let under=0,over=0;for(let k=0;k<=LIP_K;k++){let Y=null;for(const h of [k,k+.03,k-.03]){const y=col(wall+(edge-wall)*clamp(h/LIP_K,1e-4,.9999));if(y.length&&y.length%2===0){Y=y;break;}}if(!Y){if(!k)return null;lo.push(lo[k-1]);hi.push(hi[k-1]);mid.push(mid[k-1]);top.push(top[k-1]);continue;}
+  const n=Y.length,m=n>2?(Y[1]+Y[2])/2:mid[k-1]??(Y[0]+Y[1])/2,t=n>2?(Y[n-3]+Y[n-2])/2:top[k-1]??m,dz=(edge-wall)/LIP_K*(k&&k<LIP_K?1:.5);lo.push(Y[0]);hi.push(Y[n-1]);mid.push(m);top.push(t);under+=dz*((n>2?Y[1]:m)-Y[0]);over+=dz*(Y[n-1]-(n>2?Y[n-2]:t));}
+ return {w:wall,z:edge,lo,hi,mid,top,under,over,fin:D.length>1};
 }
 const lipMix=(u,v,f)=>u+(v-u)*f;
 // The lips of a hull (T: its closed plates in its own frame, x along it from 0, z from its middle) as runs along it, a list per side: {s, x0, x1, p: [pieces], open: does it begin,
@@ -22712,19 +22783,22 @@ function hullLips(T,L,W,d){
  const max=W*LIP_DEPTH,tol=Math.max(L,W)*4e-6,xs=new Float64Array(T.length/3),X=[],out=[];for(let i=0;i<xs.length;i++)xs[i]=T[i*3];for(const x of xs.sort())if(!X.length||x-X[X.length-1]>tol)X.push(x);
  const at=x=>{let a=0,b=X.length-1;while(b-a>1){const m=(a+b)>>1;if(X[m]<=x)a=m;else b=m;}return a;},rows=X.map(()=>[]),end=X[X.length-1];
  for(let i=0;i+8<T.length;i+=9){const lo=Math.min(T[i],T[i+3],T[i+6]),hi=Math.max(T[i],T[i+3],T[i+6]);if(hi>lo)for(let k=at(lo);k+1<X.length&&X[k]<hi;k++)rows[k].push(i);}
- const line=(p,q,f)=>{const m=k=>p[k].map((v,i)=>lipMix(v,q[k][i],f));return {w:Math.max(0,lipMix(p.w,q.w,f)),z:lipMix(p.z,q.z,f),lo:m('lo'),hi:m('hi'),mid:m('mid')};};
- for(const s of [1,-1]){const runs=[];let run=null,none=null;
+ const line=(p,q,f)=>{const m=k=>p[k].map((v,i)=>lipMix(v,q[k][i],f));return {w:Math.max(0,lipMix(p.w,q.w,f)),z:lipMix(p.z,q.z,f),lo:m('lo'),hi:m('hi'),mid:m('mid'),top:m('top')};};
+ const add=(runs,run,x0,x1,a,b)=>{const h=x1-x0;if(!run||x0-run.x1>L*2e-3)runs.push(run={x0,x1,q:[],under:0,over:0,bar:0,fin:false});run.x1=x1;run.fin||=a.fin||b.fin;run.under+=h*(a.under+b.under);run.over+=h*(a.over+b.over);run.bar+=h*((a.z-a.w)**2+(b.z-b.w)**2);run.q.push([x0,line(a,b,-.5)],[x1,line(a,b,1.5)]);return run;};
+ for(const s of [1,-1]){const runs=[];let run=null,none=null,two=[null,null]/* the runs where there are two trenches, the low and the high one */,whole=null/* from where to where along the hull there is a trench at all */;
   for(let k=0;k+1<X.length;k++){const x0=X[k],x1=X[k+1],h=x1-x0;if(h<L*2e-5)continue/* a cut's sliver: its neighbours tell */;const a=lipSection(T,rows[k],x0+h/4,s,max,tol),b=lipSection(T,rows[k],x0+h*3/4,s,max,tol);
-   if(!a&&!b){if(run&&x1-(none??=x0)>L*1e-3)run=null;continue;}if(!a||!b)continue;
-   if(!run||x0-run.x1>L*2e-3)runs.push(run={x0,x1,q:[],under:0,over:0,bar:0});none=null;run.x1=x1;run.under+=h*(a.under+b.under);run.over+=h*(a.over+b.over);run.bar+=h*((a.z-a.w)**2+(b.z-b.w)**2);run.q.push([x0,line(a,b,-.5)],[x1,line(a,b,1.5)]);}
-  for(const r of runs){const walls=r.q.map(q=>q[1]).filter(q=>q.w>tol);const under=r.under<=r.bar,over=r.over<=r.bar;if(!walls.length||r.x1-r.x0<Math.max(...walls.map(q=>q.z-q.w))||!under&&!over)continue;
+   if(!a&&!b){if((run||two[0]||two[1])&&x1-(none??=x0)>L*1e-3){run=null;two=[null,null];}continue;}if(!a||!b)continue;
+   const pairs=a.mid&&b.mid?[a,b]:null;if(!pairs&&(a.mid||b.mid)){run=null;two=[null,null];continue/* one trench becomes two within this interval, which is a corner's own */;}
+   if(!whole||x0-whole.x1>L*2e-3)whole={x0,x1};whole.x1=x1;none=null;
+   if(pairs){run=add(runs,run,x0,x1,a,b);run.whole=whole;two=[null,null];}else{run=null;['low','high'].forEach((w,i)=>{two[i]=a[w]&&b[w]?add(runs,two[i],x0,x1,a[w],b[w]):null;if(two[i])two[i].whole=whole;});}}
+  for(const r of runs){const walls=r.q.map(q=>q[1]).filter(q=>q.w>tol);const under=r.under<=r.bar,over=r.over<=r.bar;if(!walls.length||r.whole.x1-r.whole.x0<Math.max(...walls.map(q=>q.z-q.w))||!under&&!over&&!r.fin)continue;
    // as few straight pieces as follow every reading: the wall within a quarter of d, the skin within d
-   const val=q=>[q.w*4,q.z,...q.lo,...q.hi],P=[];let i=0;while(i<r.q.length){const [x0,A]=r.q[i],v0=val(A),lo=v0.map(()=>-Infinity),hi=v0.map(()=>Infinity);let e=i;
+   const val=q=>[q.w*4,q.z,...q.lo,...q.hi,...(r.fin?[...q.mid,...q.top]/* where a second trench begins, the ribs do */:[])],P=[];let i=0;while(i<r.q.length){const [x0,A]=r.q[i],v0=val(A),lo=v0.map(()=>-Infinity),hi=v0.map(()=>Infinity);let e=i;
      for(let j=i+1;j<r.q.length;j++){const [x,Q]=r.q[j],v=val(Q),h=x-x0;if(h<tol){if(v.some((y,n)=>Math.abs(y-v0[n])>d))break;continue;}if(v.some((y,n)=>{const m=(y-v0[n])/h;return m<lo[n]-1e-12||m>hi[n]+1e-12;}))break;v.forEach((y,n)=>{lo[n]=Math.max(lo[n],(y-d-v0[n])/h);hi[n]=Math.min(hi[n],(y+d-v0[n])/h);});e=j;}
      if(e>i)P.push({x0,x1:r.q[e][0],a:A,b:r.q[e][1]});i=e%2?e+1:Math.max(e,i+1)/* the readings come in pairs, an interval's two ends: a piece that ends on an interval's first end leaves the interval to the next */;}
    // where the wall steps, the deeper side takes d of the other, as the wall itself stands d deep
    for(let n=0;n+1<P.length;n++){const A=P[n],B=P[n+1],g=B.a.w-A.b.w;A.x1=B.x0=(A.x1+B.x0)/2+(Math.abs(g)>d?(g<0?-d:d):0);}
-   const p=P.filter(q=>q.x1>q.x0);if(!p.length)continue;const open=[p[0].x0>X[0]+tol,p[p.length-1].x1<end-tol];p[0].x0-=d;p[p.length-1].x1+=d;out.push({s,x0:p[0].x0,x1:p[p.length-1].x1,p,open,under,over});}}
+   const p=P.filter(q=>q.x1>q.x0);if(!p.length)continue;const open=[p[0].x0>X[0]+tol,p[p.length-1].x1<end-tol];p[0].x0-=d;p[p.length-1].x1+=d+(open[1]?L*2e-4/* the inside test lets a trench run on to its next station, that far past the plates' end wall: the lip ends in the hull behind both */:0);out.push({s,x0:p[0].x0,x1:p[p.length-1].x1,p,open,under,over});/* the ribs between two trenches of one run are thin: they go with either lip, or alone */}}
  return out;
 }
 // The lips of the ship's hulls as bodies of the zones (members: the ship's bodies, zoneBodies): test (does a point lie beyond a trench's wall, in the hull or between its lips), T (the
@@ -22741,9 +22815,9 @@ function zoneLips(ws,members,eps){
   const reach=[]/* the bodies' vertices in the hull's frame */,inHullFrame=m=>{let o=reach[m.i];if(!o){o=reach[m.i]=[];for(let i=0;i<m.T.length;i+=3)o.push(h.at([m.T[i],m.T[i+1],m.T[i+2]]));}return o;};
   for(const r of kept.runs){const least=Math.min(...r.p.flatMap(c=>[c.a.w,c.b.w]))-d;
    const where=x=>{if(x<r.x0||x>r.x1)return null;let a=0,b=r.p.length-1;while(b>a){const m=(a+b+1)>>1;if(r.p[m].x0<=x)a=m;else b=m-1;}const c=r.p[a],f=(x-c.x0)/(c.x1-c.x0);return {c,f,w:lipMix(c.a.w,c.b.w,f),z:lipMix(c.a.z,c.b.z,f)};};
-   const skin=(o,z)=>{const t=clamp((z-o.w)/Math.max(1e-9,o.z-o.w),0,1)*LIP_K,k=Math.min(LIP_K-1,Math.floor(t)),y=n=>lipMix(lipMix(o.c.a[n][k],o.c.a[n][k+1],t-k),lipMix(o.c.b[n][k],o.c.b[n][k+1],t-k),o.f);return [y(r.under?'lo':'mid'),y(r.over?'hi':'mid'),y('mid')];};
-   const test=q=>{const v=h.at(q),z=v[2]*r.s;if(z<=least)return false;const o=where(v[0]);if(!o||!(z>o.w-d))return false;const y=skin(o,z);if(h.test(q))return v[1]>y[2]?r.over:r.under;return z<=o.z+d&&v[1]>y[0]+(r.under?d:0)&&v[1]<y[1]-(r.over?d:0);};
-   const A0=r.under?'lo':'mid',A1=r.over?'hi':'mid',V=[],b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity],see=q=>{const w=h.to(q);for(let a=0;a<3;a++){b[a]=Math.min(b[a],w[a]);b[a+3]=Math.max(b[a+3],w[a]);}},quad=(A,B,C,D)=>{const P=[A,B,C,D].map(h.to);for(const i of [0,1,2,0,2,3])V.push(P[i][0],P[i][1],P[i][2]);},step=h.L/96;
+   const skin=(o,z)=>{const t=clamp((z-o.w)/Math.max(1e-9,o.z-o.w),0,1)*LIP_K,k=Math.min(LIP_K-1,Math.floor(t)),y=n=>lipMix(lipMix(o.c.a[n][k],o.c.a[n][k+1],t-k),lipMix(o.c.b[n][k],o.c.b[n][k+1],t-k),o.f);return [y(r.under?'lo':'mid'),y(r.over?'hi':'top'),y('mid'),y('top')];};
+   const test=q=>{const v=h.at(q),z=v[2]*r.s;if(z<=least)return false;const o=where(v[0]);if(!o||!(z>o.w-d))return false;const y=skin(o,z);if(h.test(q))return v[1]>y[3]?r.over:v[1]>y[2]||r.under;return z<=o.z+d&&v[1]>y[0]+(r.under?d:0)&&v[1]<y[1]-(r.over?d:0);};
+   const A0=r.under?'lo':'mid',A1=r.over?'hi':'top',V=[],b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity],see=q=>{const w=h.to(q);for(let a=0;a<3;a++){b[a]=Math.min(b[a],w[a]);b[a+3]=Math.max(b[a+3],w[a]);}},quad=(A,B,C,D)=>{const P=[A,B,C,D].map(h.to);for(const i of [0,1,2,0,2,3])V.push(P[i][0],P[i][1],P[i][2]);},step=h.L/96;
    for(const c of r.p){for(const [x,q] of [[c.x0,c.a],[c.x1,c.b]])for(let k=0;k<=LIP_K;k++)for(const y of [q[A0][k]-d,q[A1][k]+d])see([x,y,r.s*(q.w-d+(q.z-q.w+2*d)*k/LIP_K)]);
     if(!(Math.max(c.a.w,c.b.w)>d))continue;const n=Math.max(1,Math.ceil((c.x1-c.x0)/step)),m=Math.max(1,Math.ceil((c.a[A1][0]-c.a[A0][0])/step)),P=(f,g)=>[lipMix(c.x0,c.x1,f),lipMix(lipMix(c.a[A0][0],c.b[A0][0],f)-(r.under?d:0),lipMix(c.a[A1][0],c.b[A1][0],f)+(r.over?d:0),g),r.s*Math.max(0,lipMix(c.a.w,c.b.w,f)-d)];
     for(let i=0;i<n;i++)for(let j=0;j<m;j++)quad(P(i/n,j/m),P((i+1)/n,j/m),P((i+1)/n,(j+1)/m),P(i/n,(j+1)/m));}
@@ -22772,9 +22846,9 @@ function zoneBodies(ws){
  /* the hull's plates are the bodies' too, and in the editor they are the Worker's adopted copy, which the key does not hold: the copy itself is kept with them (extra review 2026-12-06) */
  let hullG=null;if(!ws.hull.assembly){const was=ws.parts.map(p=>p._solidCutShip);try{hullG=hullGeo(ws);}finally{ws.parts.forEach((p,i)=>{if(was[i]===undefined)delete p._solidCutShip;else p._solidCutShip=was[i];});}}
  const kept=ZONE_BODIES.get(ws);if(kept&&kept.key===key&&kept.hullG===hullG&&kept.hullT===hullG?.tris)return kept;
- const members=[],add=(T,test,kind)=>{if(!T?.length)return;const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(let i=0;i<T.length;i+=3)for(let a=0;a<3;a++){const v=T[i+a];if(v<b[a])b[a]=v;if(v>b[a+3])b[a+3]=v;}if(b.every(Number.isFinite))members.push({T,test,kind,b,i:members.length});};
+ const members=[],add=(T,test,kind,p)=>{if(!T?.length)return;const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(let i=0;i<T.length;i+=3)for(let a=0;a<3;a++){const v=T[i+a];if(v<b[a])b[a]=v;if(v>b[a+3])b[a+3]=v;}if(b.every(Number.isFinite))members.push({T,test,kind,b,i:members.length,p});};
  if(hullG)add(hullG.tris,q=>v3InHull(ws,q),'hull');
- for(const p of ws.parts)if(isShapePart(p)&&!p.surfaceUnplaced)add(structTriangles(p),q=>unpiercedInStruct(p,q),roomless(p)?'out':isHullStructure(p)&&ws.hullStructureVersion===1?'hullStruct':'in');
+ for(const p of ws.parts)if(isShapePart(p)&&!p.surfaceUnplaced)add(structTriangles(p),q=>unpiercedInStruct(p,q),p.exterior?'out':solidArmorOf(p)>0?'armor':isHullStructure(p)&&ws.hullStructureVersion===1?'hullStruct':'in',p);
  for(const c of ws.subs||[])if(ws.hull.assembly||c.structures){const b=c.b,T=[],P=(i,j,k)=>[i?b[3]:b[0],j?b[4]:b[1],k?b[5]:b[2]];for(let a=0;a<3;a++)for(const e of [0,1]){const q=(x,y)=>{const v=[0,0,0];v[a]=e;v[(a+1)%3]=x;v[(a+2)%3]=y;return P(...v);};T.push(...q(0,0),...q(1,0),...q(1,1),...q(0,0),...q(1,1),...q(0,1));}add(T,q=>inBox(q,c.b),'sub');}
  for(const c of ws.solidCuts||[]){let T=null;try{T=solidCutTriangles(c);}catch(e){}add(T,q=>solidCutContains(c,q),'cut');}
  for(const p of ws.parts)if(zoneBoxKind(p)&&!p.surfaceUnplaced)add(partSurfaceTriangles(p),q=>unclippedInPart(p,q),'box');
@@ -22784,12 +22858,12 @@ function zoneBodies(ws){
  if(ok)for(const m of members){if(m.kind==='box'||m.kind==='cut'||m.kind==='lip')continue;const lo=[0,1,2].map(a=>cellOf(m.b[a]-.02,a)),hi=[0,1,2].map(a=>cellOf(m.b[a+3]+.02,a));for(let i=lo[0];i<=hi[0];i++)for(let j=lo[1];j<=hi[1];j++)for(let k=lo[2];k<=hi[2];k++)grid[(i*G+j)*G+k].push(m);}
  const inB=(b,q,pad)=>q[0]>=b[0]-pad&&q[0]<=b[3]+pad&&q[1]>=b[1]-pad&&q[1]<=b[4]+pad&&q[2]>=b[2]-pad&&q[2]<=b[5]+pad,anyCut=(ws.solidCuts||[]).length>0,hullTest=!ws.hull.assembly||ws.hullStructureVersion===1;
  // the same order of judging as insideOriginalEnvelope: an exterior part or a cut box takes the point out; the hull (or a hull structure) not cut there holds it; a solid
- // cut takes it out; else a structure inside the ship holds it
+ // cut takes it out; else a structure inside the ship holds it, unless a body that is armor itself was there before it (solidArmorTakes; the hull is before every other)
  const inBody=q=>{const list=ok&&q[0]>=B[0]-.02&&q[1]>=B[1]-.02&&q[2]>=B[2]-.02&&q[0]<=B[3]+.02&&q[1]<=B[4]+.02&&q[2]<=B[5]+.02?grid[(cellOf(q[0],0)*G+cellOf(q[1],1))*G+cellOf(q[2],2)]:null;
   if(list)for(const m of list)if((m.kind==='out'||m.kind==='sub')&&inB(m.b,q,0)&&m.test(q))return false;
   if(hullTest&&!(anyCut&&solidCutsContain(ws,q))){if(ws.hullStructureVersion===1){if(list)for(const m of list)if(m.kind==='hullStruct'&&inB(m.b,q,0)&&m.test(q))return true;}else if(v3InHull(ws,q))return true;}
-  if(anyCut&&solidCutsContain(ws,q,true))return false;if(!list)return false;
-  for(const m of list)if((m.kind==='in'||m.kind==='hullStruct')&&inB(m.b,q,.01)&&m.test(q))return true;return false;};
+  if(anyCut&&solidCutsContain(ws,q,true))return false;if(!list)return false;let plate=null;for(const m of list)if(m.kind==='armor'&&inB(m.b,q,0)&&m.test(q))(plate||=[]).push(m);
+  for(const m of list)if((m.kind==='in'||m.kind==='hullStruct')&&inB(m.b,q,.01)&&!plate?.some(s=>structuralMaterialOrder(s.p,m.p)<0)&&m.test(q))return true;return false;};
  // inBody: in the ship; inShip: in the ship and not beyond a trench's wall (#207) — what the zones, the partitions' plates and the decks ask
  const inLip=lips.length?q=>lips.some(m=>inB(m.b,q,0)&&m.test(q)):null,inShip=inLip?q=>inBody(q)&&!inLip(q):inBody;
  const out={key,hullG,hullT:hullG?.tris,members,B,lips,inShip,inBody,inLip,ws/* #154: deckCellsRaw locks its hull cache while it tests points */};ZONE_BODIES.set(ws,out);return out;
@@ -22921,7 +22995,7 @@ function zoneShapePrint(ship){let h=0;const mix=v=>{if(typeof v==='number'){h=Ma
 //     found between the samples by halving).
 // Nothing is carved for parts: parts stand in empty zones (a part placed in a zone that takes priority is out of use, zoneIntruders). The volume is the
 // closed surface's own (the divergence theorem), so the figure and the picture are one solid.
-const ZONE_SHAPED=new WeakMap(),PLATE_WAY=norm([.31,.87,.383]),PLATE_BACK=mul(PLATE_WAY,-1);
+const ZONE_SHAPED=new WeakMap(),PLATE_WAYS=[[.31,.87,.383],[-.74,-.23,.63],[.47,-.36,-.81]].map(norm);
 // a polygon's part below (or above) a plane across an axis
 const zoneCutPoly=(poly,axis,at0,below)=>{const o=[];for(let i=0;i<poly.length;i++){const P=poly[i],Q=poly[(i+1)%poly.length],dp=below?at0-P[axis]:P[axis]-at0,dq=below?at0-Q[axis]:Q[axis]-at0,ip=dp>=0,iq=dq>=0;if(ip)o.push(P);if(ip!==iq){const t=dp/(dp-dq);const X=[P[0]+(Q[0]-P[0])*t,P[1]+(Q[1]-P[1])*t,P[2]+(Q[2]-P[2])*t];X[axis]=at0;o.push(X);}}return o;};
 function zoneSolidsShaped(ship,pick=null){
@@ -22934,10 +23008,11 @@ function zoneSolidsShaped(ship,pick=null){
  if(!st.leaves.some(shown)&&!sl.some(shown))return [];
  const m=zoneMeasure(ship,true),key=m.key+'|'+JSON.stringify(sl.map(l=>[l.host,l.kind]))+'|'+pick,shell=src._armorShell||null,kept=ZONE_SHAPED.get(src);if(kept&&kept.m===m&&kept.key===key&&kept.tok===tok&&kept.ws===ws&&kept.shell===shell)return kept.out;
  const bodies=zoneBodies(ws),{B,inShip,lips}=bodies;let {members}=bodies;if(!members.length||!B.every(Number.isFinite))return [];
- /* 2026-12-24 #205/#207 (user, with a drawing of a hull's section:「青は装甲、赤は他の内装」): where the plates of the skin are at hand (src._armorShell: their inner sides and ends, the triangles
-    facing the interior) the zones begin behind them. A point is in a plate where the first of those triangles on its way is met from behind; one way or the other must show it from the front in the interior. */
- const inPlate=shell?q=>{let behind=false;for(const d of [PLATE_WAY,PLATE_BACK]){const h=surfaceDepthRay(shell,q,d);if(!h)continue;if(dot(h.n,d)<0)return false;behind=true;}return behind;}:null;
- if(shell)members=[...members,{T:shell,test:q=>!inPlate(q),kind:'shell',b:solidMeshBounds(shell),i:members.length}];
+ /* 2026-12-24 #205/#207 (user, with a drawing of a hull's section:「青は装甲、赤は他の内装」): where the plates of the skin are at hand (src._armorShell.walls: their inner sides and ends, the triangles
+    facing the interior) the zones begin behind them. all: those and the outer sides, together closed bodies: a way out of a plate meets its side from behind before anything else, one from any other place (the
+    interior, a structure without plating that stands on an armored hull) does not. Two of three ways decide, as a joint of the plates may have a gap. */
+ const inPlate=shell?q=>{let n=0;for(let k=0;k<3;k++){const h=surfaceDepthRay(shell.all,q,PLATE_WAYS[k]);if(h&&dot(h.n,PLATE_WAYS[k])>0)n++;if(n===2||k-n===1)return n===2;}return false;}:null;
+ if(shell)members=[...members,{T:shell.walls,test:q=>!inPlate(q),kind:'shell',b:solidMeshBounds(shell.walls),i:members.length}];
  const span=Math.max(B[3]-B[0],B[4]-B[1],B[5]-B[2],1e-3),eps=Math.min(.08,span*1e-4),inB=(b,q,pad)=>q[0]>=b[0]-pad&&q[0]<=b[3]+pad&&q[1]>=b[1]-pad&&q[1]<=b[4]+pad&&q[2]>=b[2]-pad&&q[2]<=b[5]+pad;
  const root=zoneRootOf(src)||{id:1,kind:ZONE_ROOT_KIND},leafOf=q=>{let n=root;while(n.a)n=q[n.axis]<n.at?n.a:n.b;return n;};
  const zoneAt=q=>{if(!inShip(q))return null;if(sl.length){const l=structureZoneAt(sl,q);if(l)return l;}return leafOf(q);}/* the plates left out of account */;
@@ -22962,7 +23037,7 @@ function zoneSolidsShaped(ship,pick=null){
  for(const L of st.leaves){if(!shown(L))continue;const box=zoneClip(L.box,B);if(!(box[3]>box[0]&&box[4]>box[1]&&box[5]>box[2]))continue;
   for(let a=0;a<3;a++)for(const sg of [-1,1]){const at0=box[a+(sg>0?3:0)];if(sg<0?at0<=B[a]+1e-9:at0>=B[a+3]-1e-9)continue/* the design's edge: no partition */;
    const u=(a+1)%3,v=(a+2)%3,u0=box[u],u1=box[u+3],v0=box[v],v1=box[v+3],h=span/100,nu=Math.max(1,Math.min(80,Math.ceil((u1-u0)/h))),nv=Math.max(1,Math.min(80,Math.ceil((v1-v0)/h))),du=(u1-u0)/nu,dv=(v1-v0)/nv;
-   const pt=(x,y)=>{const q=[0,0,0];q[a]=at0-sg*eps;q[u]=x;q[v]=y;return q;},ins=(x,y)=>{const q=pt(x,y);return zoneAt(q)?.id===L.id&&!inPlate?.(q);},flag=new Uint8Array((nu+1)*(nv+1));
+   const pt=(x,y)=>{const q=[0,0,0];q[a]=at0-sg*eps;q[u]=clamp(x,u0+eps,u1-eps);q[v]=clamp(y,v0+eps,v1-eps)/* a hair inside the box: on the skin itself a point is neither in the plate nor out of it */;return q;},ins=(x,y)=>{const q=pt(x,y);return zoneAt(q)?.id===L.id&&!inPlate?.(q);},flag=new Uint8Array((nu+1)*(nv+1));
    for(let iu=0;iu<=nu;iu++)for(let iv=0;iv<=nv;iv++)flag[iu*(nv+1)+iv]=zoneAt(pt(u0+iu*du,v0+iv*dv))?.id===L.id?1:0;
    if(inPlate){/* what of the wall stands in the armor: asked from the section's edge inwards as far as the plates reach, and at every fourth point */const wait=[],next=(iu,iv,f)=>{for(const [x,y] of [[iu-1,iv],[iu+1,iv],[iu,iv-1],[iu,iv+1]])if(x>=0&&y>=0&&x<=nu&&y<=nv)f(x*(nv+1)+y);};
     for(let iu=0;iu<=nu;iu++)for(let iv=0;iv<=nv;iv++){const i=iu*(nv+1)+iv;if(!flag[i])continue;let edge=!(iu&3)&&!(iv&3);if(!edge)next(iu,iv,j=>{if(!flag[j])edge=true;});if(edge)wait.push(i);}
@@ -22995,8 +23070,8 @@ function zoneArmorSlabs(ship){
  return out;
 }
 // The ship's section on one face of a box (axis a, side sg), as triangles facing out of the box. The outline is the bodies' own, not sampled: every body's plates
-// give the lines they cut the plane in, and the lines divide the face into trapezoids. inShip says of a trapezoid whether the ship is there; the small ones take
-// the answer of the open room they belong to.
+// give the lines they cut the plane in, and the lines divide the face into trapezoids. inShip says of a trapezoid whether the ship is there; the slivers take the
+// answer of the open room they belong to (2026-12-24: only they; where a body's outline has a gap the room outside is one with the room inside, and many small pieces outside made up a large one).
 function shipSection(bodies,box,a,sg,eps,put,line=null){
  const {members,inShip}=bodies,at0=box[a+(sg>0?3:0)],at=at0-sg*eps,u=(a+1)%3,v=(a+2)%3,u0=box[u],u1=box[u+3],v0=box[v],v1=box[v+3],tol=Math.max(1e-7,(u1-u0+v1-v0)*1e-7),L=[],flat=[];
  for(const M of members){const b=M.b,T=M.T;if(M.kind==='box'||b[a]>at||b[a+3]<at||b[u]>=u1||b[u+3]<=u0||b[v]>=v1||b[v+3]<=v0)continue;
@@ -23018,7 +23093,7 @@ function shipSection(bodies,box,a,sg,eps,put,line=null){
   prev=now;lo=hi;}
  let all=0;for(const c of cells){c.x=[edge(c.l,c.lo,u0),edge(c.r,c.lo,u1),edge(c.r,c.hi,u1),edge(c.l,c.hi,u0)];c.A=Math.max(0,(c.x[1]-c.x[0]+c.x[2]-c.x[3])/2*(c.hi-c.lo));all+=c.A;}
  const at3=(x,y,w)=>{const q=[0,0,0];q[a]=w;q[u]=x;q[v]=y;return q;};cells.sort((p,q)=>q.A-p.A);
- for(const c of cells){const t=top(c);let is=t.is;if(is===undefined||c.A>all/2000){is=inShip(at3((c.x[0]+c.x[1]+c.x[2]+c.x[3])/4,(c.lo+c.hi)/2,at));if(t.is===undefined)t.is=is;}if(!is)continue;
+ for(const c of cells){const t=top(c);let is=t.is;if(is===undefined||c.A>all/2000||c.hi-c.lo>6*eps&&(c.x[1]-c.x[0]+c.x[2]-c.x[3])/2>6*eps){is=inShip(at3((c.x[0]+c.x[1]+c.x[2]+c.x[3])/4,(c.lo+c.hi)/2,at));if(t.is===undefined)t.is=is;}if(!is)continue;
   /* (u,v,a) is right-handed: A F E D is anticlockwise seen from +a */const A=at3(c.x[0],c.lo,at0),F=at3(c.x[1],c.lo,at0),E=at3(c.x[2],c.hi,at0),D=at3(c.x[3],c.hi,at0);
   if(line){/* the box's own edges, where the ship runs on past them */if(!c.l)line(A,D);if(!c.r)line(F,E);if(c.lo===v0)line(A,F);if(c.hi===v1)line(D,E);}
   if(c.x[1]-c.x[0]>1e-12){if(sg>0)put(A,F,E);else put(A,E,F);}if(c.x[2]-c.x[3]>1e-12){if(sg>0)put(A,E,D);else put(A,D,E);}}

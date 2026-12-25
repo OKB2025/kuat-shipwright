@@ -94,3 +94,18 @@ test('the craft the bundled Venator carries still find their place in its hangar
  for(const d of [[12.71,20.43,3.77],[17.69,17,6.94],[28.82,17,8]])assert.equal(C.aircraftFitsBay(big.part,1,d.map(v=>v+2)),true,d.join(' × '));
  assert.equal(C.aircraftFitsBay(big.part,1,[300,300,20]),false,'a box wider than the wedge has room for does not fit');
 });
+// 2026-12-24, after a second review: of two trenches one above the other the whole side between them was taken for a lip.
+test('two trenches one above the other: the lips go, a thick side between them stays in the zone, a thin rib goes with the lips',()=>{
+ const H=60,two=ship(H,{trenches:[trench({level:.1}),trench({id:91,level:.9})]}),at=y=>zoneAt(two,[200,y,95])?.kind??null;for(const y of [1,2.5,57.5,59])assert.equal(at(y),null,'the lip at '+y);for(const y of [12,20,30,40,48])assert.equal(at(y),'storage','the side at '+y);assert.equal(zoneAt(two,[200,30,99])?.kind,'storage','out to the skin');
+ const hull=hullVolume(two),off=2*RUN*DEPTH*2*3;near(all(two),hull-off,.004,'the two lips, 3 m thick');near(volume(drawn(two)[0].tris),hull-off,.006,'the drawn zone');assert.ok(reach(drawn(two)[0].tris)>W/2-.01,'the drawn side reaches the skin');
+ const tall=ship(100,{trenches:[trench({level:.45,height:4,mode:'split'}),trench({id:91,level:.55,height:4,mode:'split'})]}),rib=y=>zoneAt(tall,[200,y,95])?.kind??null;for(const y of [48,50,52])assert.equal(rib(y),null,'the rib at '+y);for(const y of [20,37,63,80])assert.equal(rib(y),'storage','the side at '+y);const o=drawn(tall)[0].tris,out=(y0,y1)=>{let z=0;for(let i=0;i<o.length;i+=3)if(o[i]>FROM*L+2&&o[i]<TO*L-2&&o[i+1]>y0&&o[i+1]<y1)z=Math.max(z,Math.abs(o[i+2]));return z;};assert.ok(out(46,54)<W/2-DEPTH+.2,'the drawn zone ends at the trench\'s wall there: '+out(46,54));assert.ok(out(10,30)>W/2-.01&&out(70,90)>W/2-.01,'and at the skin below and above');
+ // the second begins later and ends later: each stretch by the trenches it has
+ const late=ship(100,{trenches:[trench({level:.45,height:4,to:.6}),trench({id:91,level:.55,height:4,from:.4})]});assert.equal(zoneAt(late,[120,50,95])?.kind,'storage','one trench: no rib');assert.equal(zoneAt(late,[200,50,95]),null);assert.equal(zoneAt(late,[280,50,95])?.kind,'storage');
+});
+test('where a trench ends inside the hull the drawn zone has its wall across the lip at both ends',()=>{
+ // all triangles that look along the ship, but for the hull's own bow and stern
+ for(const [name,H,t,high] of [['a trench in the middle of the side',12,trench(),12],['one near the underside, with straight walls',60,trench({level:.1,mode:'split'}),9]]){const o=drawn(ship(H,{trenches:[t]}))[0].tris,across={fore:0,aft:0};for(let i=0;i<o.length;i+=9){const u=[o[i+3]-o[i],o[i+4]-o[i+1],o[i+5]-o[i+2]],v=[o[i+6]-o[i],o[i+7]-o[i+1],o[i+8]-o[i+2]],n=[(u[1]*v[2]-u[2]*v[1])/2,(u[2]*v[0]-u[0]*v[2])/2,(u[0]*v[1]-u[1]*v[0])/2];if(!(Math.abs(n[0])>Math.max(1e-3,.9*Math.hypot(...n)))||o[i]<1||o[i]>L-1)continue;
+  if(Math.abs(o[i]-FROM*L)<1&&n[0]>0)across.fore+=n[0];else if(Math.abs(o[i]-TO*L)<1&&n[0]<0)across.aft-=n[0];else assert.fail('a wall across the ship at '+o[i]);}
+ // the strip as deep as the trench, on both sides, from the hull's underside to its roof or over the trench (its own end wall may lie some centimetres behind)
+ for(const k of ['fore','aft'])assert.ok(across[k]>2*DEPTH*high*.99&&across[k]<2*DEPTH*high*1.25,name+', '+k+' '+across[k]);}
+});

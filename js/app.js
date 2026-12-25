@@ -5803,8 +5803,8 @@ function designUIRequest(hit){
  const imported=tool()==='importmesh'?importResult()?.part:null;
  const pv=existing?(q=>{if(list==='fits'&&C.FITS[q.k]?.cat==='w')seatFit(q,hit.p,weaponPlacementNormal(q.k,hit.n,fitMountMode(q)));/* 2026-12-24 #212: it leans with the new face, as when it is moved, and no longer with the old one */return q;})(publicCopy(existing)):list==='fits'?designUIFitDraft(hit):imported?{...publicCopy(imported),id:-1,c:C.add(hit.p,C.mul(hit.n,(Math.abs(hit.n[0])*imported.s[0]+Math.abs(hit.n[1])*imported.s[2]+Math.abs(hit.n[2])*imported.s[1])*.3)),label:st.importRaw?.name?.replace(/\.[^.]+$/,'').slice(0,60)}:partPreview(hit);if(!pv){designUIRejectTap('この面には配置できません');return;}
  if(pv._pendingEngineOwnerReason){designUIRejectTap(pv._pendingEngineOwnerReason);return;}
- /* 2026-12-24 #206 (user「その後載せる構造物は「空き区画」で区画割によらない」): a structure put on another starts as an empty zone; the design's first one is its hull, a copy keeps its model's setting */
- if(!existing&&list==='parts'&&!hit.rootPlane&&(imported||typeof activeTemplate!=='function'||!activeTemplate('parts',pv.k))&&C.structureStartsEmpty?.(pv))pv.zoneFill='empty';
+ /* 2026-12-24 #206 (user「その後載せる構造物は「空き区画」で区画割によらない」): a structure put on another starts as an empty zone; the design's first one is its hull, and so is the next one after the hull was deleted; a copy keeps its model's setting */
+ if(!existing&&list==='parts'&&!hit.rootPlane&&(imported||typeof activeTemplate!=='function'||!activeTemplate('parts',pv.k))&&C.structureStartsEmpty?.(pv,ship))pv.zoneFill='empty';
  const cap=designCapability({...pv,...(list==='fits'?{_fit:true}:{})});
  let hostId=designUI.hostId;
  if(cap.space==='interior'){
@@ -7942,7 +7942,7 @@ function structureFaceRows(p){
 // the thickness it really has. The faces' own fields come back when it is switched off.
 function solidArmorSwitch(p){return !C.setPartSolidArmor||C.isRoundPart?.(p)||p.form==='hull'?'':`<label class="check"><input type="checkbox" data-solid-armor="${p.id}"${C.solidArmorOf(p)>0?' checked':''}> <span>この構造物そのものを装甲にする</span></label>`;}
 function solidArmorControls(p){
- const dens=C.solidArmorOf(p),D=C.ARMOR_DENSITY,mine=S?.solidArmor?.find(r=>r.id===p.id)?.faces/* of what it adds to the ship, once the figures are there */,depths=mine?Object.fromEntries(Object.entries(mine).map(([k,t])=>[k,{t}])):C.solidArmorDepths(p),rows=structureFaceRows(p).filter(r=>r.open==null||plateOpen(r.open,r.area)),on=st.plateFace?.id===p.id?st.plateFace.face:null,q=armorPlatesNow().rows.find(r=>r.id==='body-'+p.id),wait=armorPlatesWait();
+ const dens=C.solidArmorOf(p),D=C.ARMOR_DENSITY,wait=armorPlatesWait(),mine=wait?null:S?.solidArmor?.find(r=>r.id===p.id)?.faces/* of what it adds to the ship, once the figures are there */,depths=mine?Object.fromEntries(Object.entries(mine).map(([k,t])=>[k,{t}])):C.solidArmorDepths(p),rows=structureFaceRows(p).filter(r=>r.open==null||plateOpen(r.open,r.area)),on=st.plateFace?.id===p.id?st.plateFace.face:null,q=armorPlatesNow().rows.find(r=>r.id==='body-'+p.id);
  const row=r=>`<div class="plate-row${on===r.face?' on':''}"><button type="button" class="zone-pick" data-plate-face="${r.face}" data-plate-host="${p.id}" aria-pressed="${on===r.face}"><span>${r.label}</span>${r.open==null?'':`<b>${num(r.open)} m²</b>`}</button><output><span>厚さ ${plateT(depths[r.face]?.t||0)} m</span> <span>正面から ${fTT(C.armorStopTT((depths[r.face]?.t||0)*dens))} まで止める</span></output></div>`;
  return `<div class="pgroup" data-structure-face-armor-editor><h4>面ごとの装甲</h4>${solidArmorSwitch(p)}<p class="note">全部が装甲です。厚さは形のとおりで、中に区画と甲板は作られません。戦闘では1枚の装甲板として扱い、抜けた弾は後ろの装甲に当たります。</p><div class="plate-row"><div class="plate-fields"><label>密度（t/m³）<input type="number" inputmode="decimal" data-solid-armor-dens="${p.id}" value="${plateD(dens)}" min="${D.min}" max="${D.max.toFixed(1)}" step="any" aria-label="装甲の密度（t/m³）"></label></div><output><span>体積 ${wait||!q?zonePending():num(q.volume,3)+' m³'}</span> <span>質量 ${wait||!q?zonePending():plateM(q.mass)}</span></output></div>${rows.length?`<div class="plate-list">${rows.map(row).join('')}</div>`:''}</div>`;
 }
@@ -8031,8 +8031,13 @@ function armorListHTML(){
  return `<div class="pgroup" id="armor-list">${h}</div>`;
 }
 // When figures arrive or are awaited: the box's line under its sliders, and the list's block, which is written again by itself as the zones' is (refreshZoneList puts that at the end: call this after it).
+// So is what the open block of a structure that is armor itself says (#211): the field of its density is left alone, as a value may be being typed in.
 function refreshArmorList(){
- const panel=$('#panel'),line=panel?.querySelector('[data-armor-box]'),old=panel?.querySelector('#armor-list');if(!panel||!ship||!designUI.drawer)return;if(line)line.outerHTML=armorBoxHTML();if(designUI.layout!=='list')return;
+ const panel=$('#panel'),line=panel?.querySelector('[data-armor-box]'),old=panel?.querySelector('#armor-list');if(!panel||!ship)return;
+ const block=panel.querySelector('[data-structure-face-armor-editor]'),dens=block?.querySelector('[data-solid-armor-dens]'),solid=dens?ship.parts.find(p=>String(p.id)===dens.dataset.solidArmorDens):null;
+ if(solid&&C.solidArmorOf(solid)>0){const fresh=document.createElement('div'),list=block.querySelector('.plate-list'),face=list?.contains(document.activeElement)?document.activeElement.dataset.plateFace:null;fresh.innerHTML=solidArmorControls(solid);
+  const was=block.querySelector('output');was.parentElement.append(fresh.querySelector('output'));was.remove();list?.remove();const now=fresh.querySelector('.plate-list');if(now)block.append(now);if(face)now?.querySelector(`[data-plate-face="${face}"]`)?.focus({preventScroll:true});}
+ if(!designUI.drawer)return;if(line)line.outerHTML=armorBoxHTML();if(designUI.layout!=='list')return;
  const at=old?.contains(document.activeElement)?document.activeElement.dataset:null,html=armorListHTML();if(old)old.remove();if(html)panel.insertAdjacentHTML('beforeend',html);if(at)panel.querySelector(at.edfold?`#armor-list [data-edfold="${at.edfold}"]`:`#armor-list [data-design-list-pick="${at.designListPick}"]`)?.focus({preventScroll:true});
 }
 // The information window on a plate, from the list or a tap: closes what a tap on a part closes.
@@ -11583,7 +11588,7 @@ function spaceShots(shots){
 }
 // v27 A bolt fired at the flown ship that reaches it: its share of the fired energy goes into the next step's incoming
 // (merged in Core like any hit; dmg already carries the battle's damage scale).
-function spaceBoltDamage(t,d,at,way=null/* the way it flies, as the ship sees it */){const B=trial.battle;if(!B||B.result||!d||t.dead)return;const g=Math.max(0,d.gun||0),i=Math.max(0,d.ion||0),dr=Math.max(0,d.direct||0),di=Math.max(0,d.ionDirect||0);if(!(g+i+dr+di>0))return;
+function spaceBoltDamage(t,d,at,way=null/* the way it flies, as the ship sees it */,frame=null/* {center, R}: the ship's place and lie as it was struck (2026-12-24: the battle's own are up to a step old, and at 300 m/s the place lay tens of metres off the plate that was struck) */){const B=trial.battle;if(!B||B.result||!d||t.dead)return;const g=Math.max(0,d.gun||0),i=Math.max(0,d.ion||0),dr=Math.max(0,d.direct||0),di=Math.max(0,d.ionDirect||0);if(!(g+i+dr+di>0))return;
  // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」, docs/judgment-audit-2026-12-04.md S-12) fired from inside the target's main field
  // (Core shieldShellInside at the shooter, user decision 2026-11-16) the guns strike the ship itself, as Core books them; the trial put them
  // through the field. A local field still meets the lasers (beamIn).
@@ -11591,7 +11596,7 @@ function spaceBoltDamage(t,d,at,way=null/* the way it flies, as the ship sees it
  const x=B.extra.get(t.id)||{sf:0,hull:0,direct:0,ion:0,ionDirect:0,aim:{},from:null,src:d.src};if(inside){x.direct+=g+dr;x.ionDirect=(x.ionDirect||0)+i+di;}else{x.sf+=g+C.COMBAT.ionShield*i;x.hull+=g+C.COMBAT.ionHull*i;x.ion+=i;x.direct+=dr;x.ionDirect=(x.ionDirect||0)+di;}
  const h=inside?g+dr:g+C.COMBAT.ionHull*i+dr;if(h>0&&d.shot>0){x.shotE=(x.shotE||0)+h;x.shotN=(x.shotN||0)+h/d.shot;}x.aim.auto=(x.aim.auto||0)+h+.1*(g+i+di);if(d.from)x.from=d.from.slice();x.src=d.src;
  // where it struck, in the target's hull frame: the damage goes to the plating there, not spread over the whole surface
- if(at&&g+i>0&&typeof C.hullLocal==='function'){try{const own=w=>C.hullLocal(t,trialApplyT(B.E,tv.sub(w,B.O))),local=own(at),dir=way&&tv.len(way)>0?{dir:tv.norm(tv.sub(own(tv.add(at,tv.norm(way))),local))/* 2026-12-24: a slanted plate is met at its slant, as spaceDamage hands it over */}:{};if(local?.every?.(Number.isFinite))(x.hits||(x.hits=[])).push(inside?{point:local,...dir,energy:0,ion:0,hull:0,direct:g,...(g>0?{beamIn:g}:{}),src:d.src}:{point:local,...dir,energy:g+C.COMBAT.ionShield*i,ion:i,hull:g+C.COMBAT.ionHull*i,direct:0,src:d.src});}catch{}}
+ if(at&&frame&&g+i>0){const local=trialApplyT(frame.R,tv.sub(at,frame.center)),dir=way&&tv.len(way)>0?{dir:trialApplyT(frame.R,tv.norm(way))/* 2026-12-24: a slanted plate is met at its slant, as spaceDamage hands it over */}:{};if(local.every(Number.isFinite))(x.hits||(x.hits=[])).push(inside?{point:local,...dir,energy:0,ion:0,hull:0,direct:g,...(g>0?{beamIn:g}:{}),src:d.src}:{point:local,...dir,energy:g+C.COMBAT.ionShield*i,ion:i,hull:g+C.COMBAT.ionHull*i,direct:0,src:d.src});}
  // 2026-12-04 kept by the field's strength towards the shooter (d.from, as Core's combatAdd); it met the field from all round before
  if(g+i>0&&!inside){const hf=g+C.COMBAT.ionHull*i,sf=g+C.COMBAT.ionShield*i,key=C.combatShieldBin(x,t,d.from,{sf,ion:i,hull:hf});
   // S-9 (physics re-review 2026-12-04): the guns' part of the weights is field fire of its bin, as Core's combatAdd keeps it
@@ -11619,9 +11624,9 @@ function spaceBolts(dt){
   if(b.delay>0){b.delay-=dt;return true;}const previous=b.pos,step=Math.min(dt,Math.max(0,b.life));b.pos=tv.add(b.pos,b.vel,step);b.life-=dt;const t=b.target;
   // Fleet damage is already accounted for in Core, except for fire at the flown ship (b.dmg): a visible bolt
   // makes an impact flash, and for the flown ship delivers its share, only if this physical segment meets the shield or hull.
-  if(t&&C.shieldFieldMeets(t,b.dmg?.from||b.from)/* the hemisphere faces the shooter; a bolt from the side it does not face goes on to the hull */&&!(Array.isArray(b.dmg?.from)&&C.shieldShellInside(t,b.dmg.from))/* 2026-12-04 nor one fired from inside the field (S-12) */){const f=spaceShellFrame(t),h=f&&shellHitPoint(f.center,f.R,f.hull,f.semi,previous,b.pos),q=h?.shell;if(q){if(b.dmg)spaceBoltDamage(t,b.dmg,hullFacePoint(t,f.R,f.center,q,tv.add(q,tv.sub(b.pos,previous)),h.hull)/* the hull below the place it met the field */,tv.sub(b.vel,spaceVel(t)));spaceShieldBurst(q,spaceVel(t),Math.max(8,t.p.len*.02),!!b.ion);if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.12);return false;}}
+  if(t&&C.shieldFieldMeets(t,b.dmg?.from||b.from)/* the hemisphere faces the shooter; a bolt from the side it does not face goes on to the hull */&&!(Array.isArray(b.dmg?.from)&&C.shieldShellInside(t,b.dmg.from))/* 2026-12-04 nor one fired from inside the field (S-12) */){const f=spaceShellFrame(t),h=f&&shellHitPoint(f.center,f.R,f.hull,f.semi,previous,b.pos),q=h?.shell;if(q){if(b.dmg)spaceBoltDamage(t,b.dmg,hullFacePoint(t,f.R,f.center,q,tv.add(q,tv.sub(b.pos,previous)),h.hull)/* the hull below the place it met the field */,tv.sub(b.vel,spaceVel(t)),f);spaceShieldBurst(q,spaceVel(t),Math.max(8,t.p.len*.02),!!b.ion);if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.12);return false;}}
   if(t){const R=t.manual&&trial.R||spaceRotU(trial.battle.E,t)/* 2026-12-24 as spaceShellFrame */,center=spaceWorld(t),semi=[t.p.len/2,(t.p.height||t.p.len*.2)/2,(t.p.width||t.p.len*.5)/2],point=hullSegmentHit(C.hullRadialOf?.(t),trialApplyT(R,tv.sub(previous,center)),trialApplyT(R,tv.sub(b.pos,center)),previous,b.pos,semi)/* X-1 */;
-   if(point){const face=b.dmg?hullFacePoint(t,R,center,previous,b.pos,point):point;if(b.dmg)spaceBoltDamage(t,b.dmg,face,tv.sub(b.vel,spaceVel(t)));spaceImpact(face,spaceVel(t),t,Math.max(8,t.p.len*.02));if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+(t.shield>0?.12:.35));return false;}}
+   if(point){const face=b.dmg?hullFacePoint(t,R,center,previous,b.pos,point):point;if(b.dmg)spaceBoltDamage(t,b.dmg,face,tv.sub(b.vel,spaceVel(t)),{center,R});spaceImpact(face,spaceVel(t),t,Math.max(8,t.p.len*.02));if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+(t.shield>0?.12:.35));return false;}}
   return b.life>0;
  });
 }
@@ -12273,15 +12278,17 @@ function onEngineHullPlates(msg){
  if(!ship||msg.gen<(eng.designGen||0))return;if(msg.error)console.error('plates:',msg.error);
  if(msg.same){if(meshStore.plates)meshStore.plates.gen=msg.gen;}
  else{const geo=msg.geo||new Gfx.Geo(4),lines=msg.lines||Gfx.lineSet().out(),byPart={};for(const [host,,from,n] of msg.ranges||[])if(host!=='hull')(byPart[host.slice(1)]||(byPart[host.slice(1)]=[])).push(['armorPlates',from,n]);
-  meshStore.plates={gen:msg.gen,no:(onEngineHullPlates.no=(onEngineHullPlates.no||0)+1),ranges:msg.ranges||[],byPart,lines,tris:null};meshStore.geos.armorPlates=geo;if(view){view.upload('armorPlates',geo);view.setLines('armorPlates',lines);}refreshPlatePick();requestDraw();}
+  meshStore.plates={gen:msg.gen,no:(onEngineHullPlates.no=(onEngineHullPlates.no||0)+1),ranges:msg.ranges||[],byPart,lines,outer:msg.outer||null,shell:null};meshStore.geos.armorPlates=geo;if(view){view.upload('armorPlates',geo);view.setLines('armorPlates',lines);}refreshPlatePick();requestDraw();}
  refreshZoneFill();
 }
-// The plates' triangles for the zones, which begin behind them (Core.zoneSolidsShaped). Not while a partition is dragged: every step counts then.
+// The plates' triangles for the zones, which begin behind them (Core.zoneSolidsShaped): walls, their inner sides and ends, and all, those and the skin over them. Not while a partition is dragged:
+// every step counts then.
 function platesForZones(){
  const P=meshStore.plates;if(dragSnap||!platesReady())return null;
- if(!P.tris){const g=meshStore.geos.armorPlates,solid=new Set(ship.parts.filter(p=>C.solidArmorOf?.(p)>0).map(p=>'p'+p.id))/* #211 no zone lies behind their sides: the zones end before them as before any structure that holds none */,L=solid.size?P.ranges.filter(([h])=>!solid.has(h)):[[,,0,g.ni]],T=P.tris=new Float32Array(L.reduce((n,r)=>n+r[3],0)*3);let k=0;
-  for(const [,,from,n] of L)for(let i=from;i<from+n;i++){const v=g.idx[i]*3;T[k++]=g.pos[v];T[k++]=g.pos[v+1];T[k++]=g.pos[v+2];}}
- return P.tris.length?P.tris:null;
+ if(!P.shell){const g=meshStore.geos.armorPlates,solid=new Set(ship.parts.filter(p=>C.solidArmorOf?.(p)>0).map(p=>'p'+p.id))/* #211 no zone lies behind their sides: the zones end before them as before any structure that holds none */,L=solid.size?P.ranges.filter(([h])=>!solid.has(h)):[[,,0,g.ni]],T=new Float32Array(L.reduce((n,r)=>n+r[3],0)*3);let k=0;
+  for(const [,,from,n] of L)for(let i=from;i<from+n;i++){const v=g.idx[i]*3;T[k++]=g.pos[v];T[k++]=g.pos[v+1];T[k++]=g.pos[v+2];}
+  const all=new Float32Array(T.length+(P.outer?.length||0));all.set(T);if(P.outer)all.set(P.outer,T.length);P.shell={walls:T,all};}
+ return P.shell.walls.length?P.shell:null;
 }
 function refreshZoneFill(force){
  if(!view)return;refreshZoneArmor(force);if(typeof platesAsk==='function'){platesAsk();refreshPlatePick();}const on=zoneFillActive()&&!!S/* 2026-12-22: drawn once the Worker's shapes and figures are in, not when they failed; up to 24 s before (the call when they arrive is in onEngineStats) */,shell=on&&typeof platesForZones==='function'?platesForZones():null,key=on?JSON.stringify([ship.saveId??null,ship.zones||null,st.zone.leaf,eng.adoptedGen,ship.parts.length,st.deck?.sel??null,st.zone.show,eng.statsGen,shell?meshStore.plates.no:0]):'off';/* regression review 2026-12-06: the hull copy the picture is made from is part of what it shows (one path replaces the copy without a new adopted generation) */const hullCopy=on?ship._geoProxy?.hull||null:null;if(!force&&key===zoneFillKey&&hullCopy===zoneFillHull)return;
