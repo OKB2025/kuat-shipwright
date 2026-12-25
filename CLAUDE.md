@@ -17,7 +17,7 @@
 
 ## STL・図面を基にした作例艦を変更するとき
 
-作例艦（`SHIP_EXAMPLES`、`buildDesign`、`data/examples/`、`assets/source/`、`scripts/stl-measure/`、`bridgeLooseStructures` などの後処理）の形状・部品構成・接続処理を変えるときは、作業前に必ず [reference-fidelity-rules.md](reference-fidelity-rules.md) を読み、その規則に従う。要点：
+作例艦（`SHIP_EXAMPLES`、`buildDesign`、`data/examples/`、`assets/source/`、`scripts/stl-measure/`、自動接続・支持材の後処理）の形状・部品構成・接続処理を変えるときは、作業前に必ず [reference-fidelity-rules.md](reference-fidelity-rules.md) を読み、その規則に従う。要点：
 
 - 「浮いている」「接続エラー」を、原本にない棒・柱・板・台座の追加や形状の膨張で消さない。原因（位置・回転・単位・座標変換・親子関係・分割・再現漏れ・表示）を特定して直す。
 - 公式作例は通常の編集可能パーツで再現する。原本 STL を丸ごと表示する方式にしない。

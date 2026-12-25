@@ -1,6 +1,6 @@
 ---
 name: reference-fidelity-reviewer
-description: STL・図面・写真測定を基にした作例艦の形状を変更したとき（SHIP_EXAMPLES・buildDesign・data/examples・assets/source・scripts/stl-measure の変更、bridgeLooseStructures などの自動接続・支持材の追加や削除、部品の追加・削除・変形・膨張、浮き・接続エラーの修正）に呼ぶ独立レビュー担当。原本と、通常パーツで組んだ作例の一致を、主担当が用意したコード・測定値・比較画像で判定する。テストや STL 解析は自分で実行しない。
+description: STL・図面・写真測定を基にした作例艦の形状を変更したとき（SHIP_EXAMPLES・buildDesign・data/examples・assets/source・scripts/stl-measure の変更、自動接続・支持材の追加や削除、部品の追加・削除・変形・膨張、浮き・接続エラーの修正）に呼ぶ独立レビュー担当。原本と、通常パーツで組んだ作例の一致を、主担当が用意したコード・測定値・比較画像で判定する。テストや STL 解析は自分で実行しない。
 model: claude-opus-5-5
 effort: high
 tools: Read, Grep, Glob

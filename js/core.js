@@ -23910,6 +23910,8 @@ const keyList = (v, n, ok) => (Array.isArray(v) ? v : []).filter(k => typeof k =
 // 2026-12-23 (additional review): a bundled craft's key is a hash of its figures, so it changes with them, and a definition saved by an earlier version lost the
 // craft its player had chosen. A definition now also keeps each craft's own name (craftRef); FORMER_CRAFT_KEYS reads those saved before, by the keys of the
 // published versions (figures of 2026-12-20 and 2026-12-22).
+// 2026-12-25 The bundled craft.json files still hold the unused heat path list (ln), because the key covers the whole record. The next refresh-examples run
+// writes them without it and changes all 18 keys: raise FLEET_PROFILE_VERSION then and add the keys of today here.
 const FORMER_CRAFT_KEYS = Object.freeze({
  dsnf90h8t_14t129q:'a_sf_01_b_wing',dsn1bhzexj_1i1r31i:'a_wing_remodel',dsnpbniwg_8ckq8t:'arc_170',dsnfb72pk_19mibz:'btl_a4',
  dsn1g200xs_1xyjow3:'btl_b',dsnhsfwnv_1fdh1hc:'clone_z_95_remodel',dsn1sgf8o6_14jhdpf:'droid_tri_fighter',dsn15n40y9_1ikldcu:'hyena_bomber_remodel',
