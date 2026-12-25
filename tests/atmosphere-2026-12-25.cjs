@@ -41,7 +41,10 @@ test('in a battle units in the air fire as by that rule, those in space as they 
 });
 test('a battle over a world goes on by finite numbers and no craft come to be out of nothing, in low orbit as down in the air',()=>{
  const fight=(h,planet)=>{const b=C.fleetBattle(['venator','munificent','imperial','lucrehulk'].map((k,i)=>{const u=C.fleetUnit(k,k,plain(DATA[k].p),i%2);u.pos=[(u.team?1:-1)*4000,planet?R+h:0,(i>1?1:-1)*1500];if(!planet)u.pos[1]=0;if(u.team)u.yaw=Math.PI;return u;}),true);for(let i=0;i<120;i++)C.fleetTick(b,.1,planet?{planet}:{});return b.units.map(u=>({air:u.air,lost:u.lost,inAir:'inAir' in u,ok:[...u.pos,...(u.velocity||[])].every(Number.isFinite)}));};
- for(const [h,planet] of [[0,null],[3e5,P],[5e3,P]]){for(const u of fight(h,planet)){assert.equal(u.air,0,'craft out at '+h);assert.equal(u.lost,0);assert.ok(u.ok);assert.equal(u.inAir,!!planet&&h<1e5);}}
+ for(const [h,planet] of [[0,null],[3e5,P],[5e3,P],[5e3,{...P,air:false}]]){for(const u of fight(h,planet)){assert.equal(u.air,0,'craft out at '+h);assert.equal(u.lost,0);assert.ok(u.ok);assert.equal(u.inAir,!!planet&&h<1e5&&planet.air!==false);}}
+ // Over a planet that has been destroyed (its pull stays) none of them is in air: a mark from before goes too, and the trial says so to the battle.
+ const gone={...P,air:false},u=unit('venator',5e3);assert.ok(u.inAir);assert.equal(C.airMark(u,gone),0);assert.equal('inAir' in u,false);assert.equal(C.len(C.planetGravity(gone,at(5e3))),C.len(C.planetGravity(P,at(5e3))));
+ const step=fs.readFileSync(path.join(root,'js/app.js'),'utf8').split('\n').find(l=>l.includes('C.fleetTick(b,SPACE_RULES.step'));assert.match(step,/radius:trialSys\(\)\.planet\.radius,air:typeof trialBodyGone!=='function'\|\|!trialBodyGone\(\)\}/);
 });
 
 // ---- the trial ----
