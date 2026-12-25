@@ -18,3 +18,7 @@
 **`craft.json` の `ln` は残した。** 同封小型機の登録名（`registerDesignCraft` の鍵）は、性能表の全体から作る。`craft.json` から `ln` を除くと 18 機の鍵がすべて変わる。次に `refresh-examples.cjs` で小型機を計算し直すと `ln` の無い `craft.json` になり、鍵が変わるので、そのときは `FLEET_PROFILE_VERSION` を上げ、今の 18 個の鍵を `FORMER_CRAFT_KEYS` に加えること。
 
 ユーザーが作った小型機の鍵は、性能表を設計から作り直すので 1 度だけ変わる（計算の変更のたびに起きるのと同じ。編制・任務・筋書きは設計の記録から登録し直すので、機体と性能は変わらない）。
+
+## 2. 冷却電力の送電損失の集計
+
+`allocateShipPower` の `feedLosses` は、熱変換室ごとに `power.edgeLosses` を全部調べていた。先に冷却の口を登録し、`edgeLosses` を 1 回だけ順に読んで、`byConsumer` の値が 0 より大きいものをその口の配列へ入れる。並び順は `edgeLosses` の順のまま。
