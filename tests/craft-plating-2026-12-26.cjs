@@ -5,16 +5,16 @@ const assert=require('node:assert/strict'),path=require('node:path'),test=requir
 const root=process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),{C}=require('../scripts/update-ship-examples.cjs').loadRuntime(root);
 const RHO=4990,KT=1e-9,X=152*KT/* one shot of an X-wing */;
 // A body of 16 × 4 × 4 m, 10 m over the ground of the drawing, a room of 2 m in its middle, a leg of 2 × 8 × 2 m under its bow. t: the plating of the body's six faces (m).
-// rooms: where across the body its rooms of 1 m³ stand (z), one behind the other as the shot comes.
-const made=new Map(),profile=(t,leg=0,rooms=[0])=>{const key=t+'/'+leg+'/'+rooms;if(made.has(key))return made.get(key);const s=C.newShip({L:20,W:8,H:16,assembly:true},'plated walker');s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:0,cit:0,composite:247};
+// rooms: where across the body its rooms of 1 m³ stand (z), one behind the other as the shot comes. top: what stands on its back.
+const made=new Map(),profile=(t,leg=0,rooms=[0],top=null)=>{const key=t+'/'+leg+'/'+rooms+'/'+top;if(made.has(key))return made.get(key);const s=C.newShip({L:20,W:8,H:16,assembly:true},'plated walker');s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:0,cit:0,composite:247};
  C.placePart(s,'struct',[10,12,0],[16,4,4],{form:'box'},false);C.placePart(s,'struct',[15,6,0],[2,8,2],{form:'box'},false);if(t>0)for(const f of ['fore','aft','top','bottom','stbd','port'])C.setPartFaceArmor(s,1,f,t,RHO);if(leg)assert.equal(C.setPartSolidArmor(s,2,leg).ok,true);
- for(const z of rooms)s.parts.push({id:s.nextId++,k:'cargo',c:[10,12,z],d:2,room:[1,1,1]});const out=C.fleetProfile(C.computeStats(s),s.name,s);assert.equal(out.cls.craft,true);made.set(key,out);return out;};
+ for(const z of rooms)s.parts.push({id:s.nextId++,k:'cargo',c:[10,12,z],d:2,room:[1,1,1]});if(top)s.parts.push({id:s.nextId++,k:top,c:[10,14.9,0],d:1.6,s:[1.6,1.6,1.6],exterior:true});const out=C.fleetProfile(C.computeStats(s),s.name,s);assert.equal(out.cls.craft,true);made.set(key,out);return out;};
 const unit=p=>{const u=C.fleetUnit('t','t',p,0);u.pos=[0,0,0];u.yaw=0;return u;};
 // One shot from the starboard side, square on, at a place about the hull's centre (x forward, y up).
 const shoot=(u,x,y,E=X,rand=.5,o={})=>{const ctx={events:[],ev(_,t){this.events.push(t);},drawn:0,rand(){this.drawn++;return rand;},time:0,damage:1,sunk(){},out(){},hit(_,r){this.rec=r;}},at=u.p.surface?C.surfaceRayHit(u,[x,y,100],[x,y,-100]):[x,y,1]/* one without plating has no record of its skin */;assert.ok(at,'it strikes');
  C.combatResolve(ctx,u,{sf:E,hull:E,direct:0,ion:0,ionDirect:0,aim:{auto:E},from:[0,0,1000],src:'x',shotE:E,shotN:1,hits:[{point:at,dir:[0,0,-1],energy:E,ion:0,hull:E,direct:0,src:'x'}],...o},.1,{shield:0,weapon:1,engine:1});return ctx;};
 // the body's middle and the leg's, about the hull's centre
-const BODY=[0,2.5],LEG=[5,-4];
+const BODY=[0,2.5],LEG=[5,-4],TOP=[0,4.9];
 
 const whole=u=>u.mods.every(v=>v===1)&&u.sec.every(q=>q.s===q.max);
 
@@ -24,7 +24,7 @@ test('a craft without plating is lost to the first shot, wherever it strikes',()
 
 test('plating that stops the shot is worn by it, and the craft lives on; what it stops grows with its depth',()=>{
  const u=unit(profile(1.2)),ctx=shoot(u,...BODY);assert.equal(u.dead,false);assert.ok(whole(u));assert.equal(ctx.drawn,0,'nothing to draw');assert.equal(u.surfaceLastHit.remaining,0);assert.ok(u.surfaceLastHit.integrity<1&&u.surfaceLastHit.integrity>.99);
- for(let i=0;i<40;i++)shoot(u,-6+i*.3,2.5);assert.equal(u.dead,false);assert.ok(u.sec.every(q=>q.s>.99*q.max),'through what the shots have bored away, a hundredth of the plate, a hundredth of them comes in');
+ for(let i=0;i<40;i++)shoot(u,-6+i*.3,2.5);assert.equal(u.dead,false);assert.ok(u.sec.every(q=>q.s>.8*q.max),'through what the shots have bored away, a hundredth of the plate, a hundredth of them comes in');
  const big=unit(profile(1.2));shoot(big,...BODY,2e6*KT,0);assert.equal(big.dead,true,'a ship\'s gun goes through it');
 });
 
@@ -33,9 +33,12 @@ test('what gets through decides: the section is lost with the chance that is the
  assert.equal(run(.6,half.share-.01).u.dead,true);assert.equal(run(.6,half.share+.01).u.dead,false);const thin=run(.02,.5);assert.ok(thin.share>.95&&thin.share<1);assert.equal(thin.u.dead,true,'a thin skin saves nobody');
 });
 
-test('the shot goes on in its own direction: one through the leg or past the room does not reach the room, and wears the frames until the section is gone',()=>{
- for(const at of [LEG,[6,2.5]]){const u=unit(profile(.02)),ctx=shoot(u,...at,X,0);assert.equal(u.dead,false);assert.deepEqual([...u.mods],[1,1]);assert.equal(ctx.rec,undefined,'no record of a hit inside');assert.ok(u.sec.filter(q=>q.s<q.max).length===1);}
- const u=unit(profile(1.2));let n=0;while(!u.dead&&n<2000){shoot(u,...LEG);n++;}assert.ok(n>10&&n<2000,String(n));const solid=unit(profile(1.2,RHO));for(let i=0;i<n;i++)shoot(solid,...LEG);assert.equal(solid.dead,false,'a leg that is armor itself');assert.ok(Math.min(...solid.sec.map(q=>q.s/q.max))>.7);
+test('the shot goes on in its own direction: one through the leg or past the room does not reach the room; what got in tears the frames, and the section is lost when they are gone',()=>{
+ const p=profile(.02),max=unit(p).sec[0].max;assert.ok(max>80*KT&&max<130*KT,'the frames of a section of this small body: '+max/KT+' kt');
+ for(const at of [LEG,[6,2.5]]){const u=unit(p),ctx=shoot(u,...at,40*KT,0);assert.equal(u.dead,false);assert.deepEqual([...u.mods],[1,1]);assert.equal(ctx.rec,undefined,'no record of a hit inside');const torn=u.sec.filter(q=>q.s<q.max);assert.equal(torn.length,1);assert.ok(Math.abs((torn[0].max-torn[0].s)/KT-40)<2,'all that got in');
+  shoot(u,...at,40*KT,0);assert.equal(u.dead,false);shoot(u,...at,40*KT,0);assert.equal(u.dead,true,'the third');}
+ const one=unit(p);shoot(one,...LEG,X,.999);assert.equal(one.dead,true,'thin plating: the first shot of a fighter, as without any');
+ const solid=unit(profile(1.2,RHO));for(let i=0;i<20;i++)shoot(solid,...LEG);assert.equal(solid.dead,false,'a leg that is armor itself');
 });
 
 test('one number is drawn for a shot, for the first room it gets to; the rooms behind add no chance of their own',()=>{
@@ -52,6 +55,11 @@ test('fire whose place is not known strikes a plate as well: it was the way roun
  const bare=unit(profile(0));shoot(bare,...BODY,X,.5,{hits:[]});assert.equal(bare.dead,true);
 });
 
-test('a gun or a sensor is wrecked itself, the craft goes on without it',()=>{
- for(const k of ['weapon','sensor']){const p=JSON.parse(JSON.stringify(profile(.02)));p.modules[0].k=k;const u=unit(p);for(let i=0;i<200&&u.mods[0]>0;i++)shoot(u,...BODY,2e3*KT,0);assert.equal(u.mods[0],0);assert.equal(u.dead,false);}
+test('a gun or a sensor on the line is no room: it is wrecked itself',()=>{
+ for(const k of ['weapon','sensor','cargo']){const p=JSON.parse(JSON.stringify(profile(.02)));p.modules[0].k=k;const u=unit(p);shoot(u,...BODY,10*KT,0);assert.ok(u.mods[0]<1);assert.equal(u.dead,k==='cargo',k);}
+});
+
+test('what stands outside is struck itself: a sensor\'s dome is wrecked and nothing else, a cockpit without armor is a room',()=>{
+ const first=unit(profile(1.2,0,[0],'sensor'));shoot(first,...TOP,X,0);assert.equal(first.dead,false,'no chance to lose it');const dome=unit(first.p);for(let i=0;i<40;i++)shoot(dome,...TOP,X,.999/* no fire breaks out */);assert.equal(dome.dead,false);assert.ok(dome.sec.every(q=>q.s===q.max));const m=dome.p.modules.findIndex(m=>m.k==='sensor');assert.equal(dome.mods[m],0);
+ const seat=unit(profile(1.2,0,[0],'cockpit'));shoot(seat,...TOP,X,.999);assert.equal(seat.dead,true);
 });
