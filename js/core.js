@@ -18822,10 +18822,11 @@ function airTopSpeed(u,a,k=0){
  const at=s=>(Math.sqrt(k*k+4*a*q*s)-k)/(2*q*s),fast=at(AIR.slip+AIR.wallMax),bend=AIR.wallMps*Math.pow(AIR.wallMax,1/AIR.wallN);if(fast>=bend)return fast;
  let lo=0,hi=bend;for(let i=0;i<50;i++){const v=(lo+hi)/2;if(k*v+q*airWall(v)*v*v<a)lo=v;else hi=v;}return (lo+hi)/2;
 }
-// The share of its full thrust that holds a unit at .cruise of the top speed it has in the air it is in (0 outside the air).
+// The share of its full thrust that holds a unit at .cruise of the top speed it has in the air it is in (0 outside the air). In the thin air high up a ship that has let its holding force go is held to its speed
+// in normal travel (the trial's trialTopSpeed) long before the air stops it.
 function airCruiseThrust(u){
  const a=propulsionMotion(u).acc0;if(!(u?.inAir?.share>0)||!(a>0))return 0;
- const k=hullDragRate(u,[0,0,0]),v=AIR.cruise*airTopSpeed(u,a,k);return clamp((k*v+u.inAir.share/AIR.reachM*airWall(v)*v*v)/a,0,1);
+ const k=hullDragRate(u,[0,0,0]),v=AIR.cruise*Math.min(airTopSpeed(u,a,k),cruising(u)&&normalTopSpeed(u)||Infinity);return clamp((k*v+u.inAir.share/AIR.reachM*airWall(v)*v*v)/a,0,1);
 }
 // What is left of the flown ship's speed when it has turned by rad in the air: the turn costs way as it does the ships flown for it (TURN_BLEED), in full where the holding force cannot be let go, fading out above to nothing in space.
 function airTurnKeep(u,rad){const s=u?.inAir?.share;return s>0&&rad>0?Math.exp(-.5*TURN_BLEED.energy*Math.min(1,s/AIR.holdShare)*rad):1;}
