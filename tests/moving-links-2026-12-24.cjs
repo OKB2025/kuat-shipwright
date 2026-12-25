@@ -84,4 +84,6 @@ test('with the head turned 20° the drawn muzzle, the start of the bolt and the 
  for(const draw of [webgl,software])near(world(draw({...g,surfaceTurrets:true},{pos:P,rot:R,links:T}).calls.find(c=>c.geo===top),v),stands,1e-4,'turret of a ship in a fleet');
  const l=t.launchers.find(l=>l.id===w.missiles),l0=g.launchers.find(l=>l.id===w.missiles);assert.equal(l0.link,neck);l.muzzles.forEach((m,i)=>near(m,M.at(head,l0.muzzles[i]),1e-9));near(l.axis,M.ap(head.R,[1,0,0]),1e-9);
  assert.equal(g.eyes.cockpit.link,neck);t.camMode='cockpit';near(flight.call('trialCockpitEye').pos,M.ap(R,C.sub(M.at(head,g.eyes.cockpit.pos),g.center)),1e-9);assert.ok(w.part(w.seat).c.every((c,a)=>Math.abs(c-g.eyes.cockpit.pos[a])<1.2));flight.stop();
+ // Taps on the outside choose the head's shell and not the seat in it: the eye goes with the shell round the seat all the same. A seat in the body does not.
+ const list=w.part(w.neck).motion.members;list.parts=list.parts.filter(id=>id!==w.seat);let eye=G.fleetGeometry(w.s,{trial:true});assert.equal(eye.eyes.cockpit.link,linkOf(eye.rig,w.neck));assert.equal(M.owners(w.s).part.has(w.seat),false);w.part(w.seat).c=[5,5.2,0];eye=G.fleetGeometry(settled(C,w.s),{trial:true});assert.equal('link'in eye.eyes.cockpit,false);
 });

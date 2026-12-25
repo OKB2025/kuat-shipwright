@@ -38,6 +38,8 @@ test('what a joint moves: the parts of its edit group, its list, or what is set 
  delete t.part(a.hip).tw;delete t.part(b.hip).tw;o=M.owners(t.s);assert.deepEqual([o.part.has(a.thigh),o.part.has(b.thigh)],[false,false]);
  // A group inside the joint's group comes along; one with a joint of its own does not.
  const g=smallWalker(C),q=g.legs[0];g.s.groups=[{id:901,parts:[q.hip],fits:[],groups:[902,903]},{id:902,parts:[q.thigh],fits:[],groups:[]},{id:903,parts:[q.knee,q.shin],fits:[],groups:[]}];o=M.owners(g.s);assert.deepEqual([o.part.get(q.thigh),o.part.get(q.shin)],[q.hip,q.knee]);
+ // The frame round a placed user part says what it was made of: a mount in it does not turn the base it stands on (assemblyPlace).
+ const u=smallWalker(C);u.s.groups[0].assembly={template:'t',name:'t'};o=M.owners(u.s);assert.equal(o.part.has(u.legs[0].thigh),false);
  // What was set on a mount's own face turns with it without being named anywhere (user 2026-11-20「今でも配置規則に親子が存在する？完全に無くすように」: placing has no parents, this says only what turns together).
  const d=smallWalker(C);d.s.parts.push({id:910,k:'traverse',c:[4,6.55,0],s:[1.4,1.4,.3],form:'cylinder',taper:0,exterior:true,surfaceNormal:[0,1,0]});const put=C.commitPlacement(d.s,{id:-1,k:'struct',form:'box',c:[4,7,0],s:[.8,.8,.6]},{mode:'horizontal',parentStructureId:910,hit:{p:[4,6.7,0],n:[0,1,0]}});
  assert.equal(put.ok,true,put.error);o=M.owners(d.s);assert.equal(o.part.get(put.part.id),910);assert.equal(o.how.get(910),'placed');
@@ -135,6 +137,18 @@ test('joints that turn less take a shorter stride or say that they turn too litt
  for(const r of [{hip:[-15,40]},{hip:[-5,40]},{knee:[-40,5]},{knee:[-20,0]},{hip:[-30,30],knee:[-30,30]},{hip:[-12,25],knee:[-40,3]}]){const k=M.walker(M.rig(ranged(smallWalker(C),{...RANGES,...r}).s)),g=ground(k);assert.ok(k,JSON.stringify(r));for(const q of [g.go(6),g.go(2*k.period)])assert.ok(q.slip<.01&&q.level<.03&&q.sink<.03&&q.err<.03,`${JSON.stringify(r)}: ${JSON.stringify([q.slip,q.level,q.sink,q.err])}`);}
 });
 
+test('legs built another way: hips on a side that slopes, knees that bend forward only, a disc under the body whose axis stands upright',()=>{
+ const figures=w=>plain(C.walkFigures(w.s)),usual=figures(smallWalker(C)),walks=(w,name)=>{const k=M.walker(M.rig(w.s));assert.ok(k,name+' walks');const g=ground(k),biggest=[0];let last=null;const step=(go,turn)=>{const q=g.go(6,{go,turn});assert.ok(q.slip<.01&&q.sink<.01&&q.err<.005,`${name}: ${JSON.stringify([q.slip,q.sink,q.err])}`);};step(1,0);step(1,1);step(0,1);
+  const j=M.walker(k.rig);for(let i=0;i<360;i++){M.step(j,1/60,1,1);const a=M.pose(j).ang;if(last)a.forEach((v,n)=>biggest[0]=Math.max(biggest[0],Math.abs(v-last[n])));last=a;}assert.ok(biggest[0]<25,`${name}: a joint turns by ${biggest[0]}° from one picture to the next`);return k;};
+ // The side a hip is set on may slope by up to 10°; beyond that hip and knee do not bend in one plane, and it says so.
+ const slope=(w,deg,joint='hip')=>{for(const l of w.legs){const p=w.part(l[joint]),z=p.surfaceNormal[2];p.surfaceNormal=[0,Math.sin(deg*M.RAD),z*Math.cos(deg*M.RAD)];}return w;};for(const deg of [3,10]){const w=slope(smallWalker(C),deg);walks(w,deg+'°');assert.ok(Math.abs(figures(w).speedMps-usual.speedMps)<.05);}assert.deepEqual(figures(slope(smallWalker(C),14)),{why:'knee'});
+ // A knee that lets the shin go forward only bends that way (one that turns both ways bends back, as the recording's).
+ const knees=r=>{const w=ranged(smallWalker(C),{...RANGES,knee:r}),k=walks(w,'knee '+r),o=ground(M.walker(k.rig)).go(8),i=k.rig.links.findIndex(l=>l.id===w.legs[0].knee);return o.ang[i];};{const [lo,hi]=knees([0,65]);assert.ok(lo>=-1e-9&&hi>15,`${lo}…${hi}°`);}{const [lo,hi]=knees([-65,65]);assert.ok(lo<-15&&hi<8,`${lo}…${hi}°`);}
+ // A swivel between the body and each hip cannot bring a foot forward and does not try: it stands as built, and the leg steps as without it.
+ const w=smallWalker(C);for(const l of w.legs){const h=w.part(l.hip).c,id=w.s.nextId++;w.s.parts.push({id,k:'actuator',c:[h[0],5.3,h[2]*.8],s:[.8,.8,.2],form:'cylinder',taper:0,exterior:true,surfaceNormal:[0,-1,0],motion:{members:{parts:[l.hip],fits:[]}}});l.swivel=id;}
+ const k=walks(w,'with a swivel');assert.ok(k.rig.legs.every(l=>l.ids.length===4&&!l.lead.length));const o=ground(M.walker(k.rig)).go(8,{turn:1});for(const l of w.legs)assert.deepEqual([...o.ang[k.rig.links.findIndex(q=>q.id===l.swivel)]].map(v=>v+0),[0,0]);
+});
+
 test('turning, going back, standing and coming to a stand',()=>{
  const rig=M.rig(smallWalker(C).s),fresh=()=>{const w=M.walker(rig);return [w,ground(w)];};
  // Two vehicles on the same joints: what they go by is worked out once, and each is in its own place in its walk.
@@ -162,9 +176,10 @@ test('legs that cannot walk say why, and nothing breaks',()=>{
   one:w=>short(w,w.legs.slice(1)),
   axis:w=>{for(const l of w.legs){joined(w,l.hip,l.shin,l.foot);w.part(l.hip).surfaceNormal=[0,1,0];}return without(w,w.legs.flatMap(l=>[l.knee,l.ankle]));},/* hips that only turn about the upright */
   other:skid,
+  knee:w=>{for(const l of w.legs)joined(w,l.hip,l.shin);return without(w,w.legs.map(l=>l.knee));},/* a leg that is stiff between hip and ankle */
   range:w=>ranged(w,{hip:[-1,1],knee:[-1,1],ankle:[-1,1]}),
  };
- for(const [why,change]of Object.entries(none)){const w=smallWalker(C);change(w);const r=M.rig(w.s);assert.equal(r.why,why==='range'?'':why);assert.equal(M.walker(r),null,why);assert.deepEqual(plain(C.walkFigures(w.s)),{why});assert.ok(C.WALK_WHY[why]?.endsWith('。'),`${why} has a sentence for the screens`);
+ for(const [why,change]of Object.entries(none)){const w=smallWalker(C);change(w);const r=M.rig(w.s);assert.equal(r.why,why==='range'||why==='knee'?'':why);assert.equal(M.whyNot(r),why);assert.equal(M.walker(r),null,why);assert.deepEqual(plain(C.walkFigures(w.s)),{why});assert.ok(C.WALK_WHY[why]?.endsWith('。'),`${why} has a sentence for the screens`);
   assert.equal(M.place(r,[],[]).length,r.links.length);}
  for(const none of [{hip:[0,0],knee:[0,0],ankle:[0,0]},{hip:[0,40],knee:[0,0],ankle:[-20,42]}]){const w=ranged(smallWalker(C),none);assert.deepEqual(plain(C.walkFigures(w.s)),{why:'range'});}
  assert.deepEqual(Object.keys(C.WALK_WHY).sort(),Object.keys(none).sort());

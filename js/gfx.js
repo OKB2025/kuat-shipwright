@@ -4197,13 +4197,15 @@ function meshTopsAt(meshes,names,xs,z){
 // carried: the link (Core.Motion) a part or fitting goes with; an eye in a head that turns moves with it (link).
 function trialEyes(ship,b,meshes,carried){
  const goes=id=>carried?.has(id)?{link:carried.get(id)}:{};
+ // A seat that nobody named goes with the structure it is in (the smallest one round it): taps on the outside of a head choose its shell alone.
+ const rides=p=>{if(!carried?.size||carried.has(p.id))return goes(p.id);let on=null,least=Infinity;for(const q of ship.parts){if(!C.isShapePart(q)||q.surfaceUnplaced)continue;const b=C.partAABB(q);if(![0,1,2].every(i=>p.c[i]>=b[i]&&p.c[i]<=b[i+3]))continue;const v=(b[3]-b[0])*(b[4]-b[1])*(b[5]-b[2]);if(v<least){least=v;on=q;}}return on?goes(on.id):{};};
  const L=Math.max(.01,b[3]-b[0]),seat=ship.parts.filter(p=>p.k==='cockpit').sort((p,q)=>q.c[0]-p.c[0])[0],HULL=['hull','refHull'],SHELL=[...HULL,'struct','refStruct','plate'],z=(b[2]+b[5])/2,craft=C.isCraft(ship),near=C.clamp(L*.004,.1,6);
  let cockpit=null,bridge=null,top=null;
  // A canopy standing proud of the hull puts the eye on top of it (clear of the hull and the canopy's own
  // frame); a cockpit sunk in the hull (a TIE's ball) looks out through it, the hull's inside being unseen.
  if(seat){const r=C.clamp((seat.d||1.6)/2,.2,4),[sx,sy,sz]=seat.c,hull=meshTopsAt(meshes,HULL,[sx],sz)[0];let y=sy+r*.3;
   if(sy+r>hull)y=Math.max(y,Math.min(Math.max(hull,meshTopsAt(meshes,SHELL,[sx],sz)[0]),sy+r*2.5)+Math.max(.05,r*.1));
-  cockpit={pos:[sx+r*.15,y,sz],near:C.clamp(r*.4,.1,1),kind:'cockpit',...goes(seat.id)};}
+  cockpit={pos:[sx+r*.15,y,sz],near:C.clamp(r*.4,.1,1),kind:'cockpit',...rides(seat)};}
  try{const pods=[...surfaceRenderFits(ship).filter(f=>C.FITS[f.k]?.pod&&!f.float),...C.intrinsicCommandFits(ship)].filter(f=>C.FITS[f.k]?.role==='bridge').sort((f,g)=>g.p[1]-f.p[1]||g.p[0]-f.p[0]);
   const f=pods[0];if(f){const n=C.windowFrame(f).up,h=f.height||C.FITS[f.k].wm||6,out=(f.intrinsic?0:C.podDepth(f))+1+h*.1;bridge={pos:C.add(f.p,C.mul(n,out)),near:C.clamp(h*.25,.5,6),kind:'bridge',...goes(f.id)};}}catch(e){}
  // No bridge: the eye stands on the highest structure of the fore half, above

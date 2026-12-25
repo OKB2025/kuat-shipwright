@@ -1,7 +1,7 @@
 // 2026-12-24 (user「武装は上のレーザーと下のレーザーで別に撃て、この映像と同様の撃ち方、動き方が出来る別パーツ」「武装を選んで射撃できる仕組みも作って」): the two triggers and the choice of the weapon that the first one fires, in the trial
 // (js/app.js), and the settings of an aircraft laser they go by (Core normalizeFire: the trigger, together or in turn, the rate, the color, the recoil). On the small walker of tests/helpers/small-walker.cjs:
 // a pair of heavy guns below on the first trigger, in turn, 1.7 shots a second each, and a pair of light ones above on the second, together, 4 a second.
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{smallWalker,settled}=require('./helpers/small-walker.cjs'),trialOf=require('./helpers/walker-trial.cjs');
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{smallWalker,settled}=require('./helpers/small-walker.cjs'),trialOf=require('./helpers/walker-trial.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),flight=trialOf(root),{C,near,call,step,look}=flight,plain=v=>JSON.parse(JSON.stringify(v));
 const names=()=>[...call('trialWeaponChoices').map(([,name])=>name)],pick=name=>{const i=names().indexOf(name);assert.ok(i>=0,`${name} is no choice: ${names()}`);call('trialCommand','weapon:'+i);};
 // The walker with launchers on its head (kinds of C.FITS), its guns looking ahead.
@@ -67,6 +67,30 @@ test('a weapon that is chosen is switched on and off again with the next choice;
  const unit=t.swSolo;pick(bow);assert.equal(unit.order.heavy,'on');flight.stop();assert.equal('heavy' in unit.order,false);
 });
 
+test('an enemy or the targets arriving make a battle round the flown ship, in which another unit stands for it: the chosen gun goes on firing, and each unit gets its own orders back',async()=>{
+ const {t}=await walker(),gun=(id,k,more)=>({id,k,origin:[0,0,0],axis:[0,1,0],fw:[1,0,0],power:1e15,charge:1,cycle:4,barrels:1,arc:true,ready:true,...more}),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),body=(name)=>{const i=app.search(new RegExp('function '+name+' ?\\('));assert.ok(i>=0,name);for(let j=app.indexOf('}',i);j>0;j=app.indexOf('}',j+1)){const code=app.slice(i,j+1);try{new Function(code);return code;}catch{}}};
+ t.craft=false;t.turrets=[gun(1,'twin40',{}),gun(3,'recProw',{manualFire:true})];t.launchers=[];const bow=C.FITS.recProw.short||C.FITS.recProw.name,fires=()=>[...t.turrets].filter(q=>call('trialGunPulled',q,true,false)&&call('trialGunOrdered',q)).map(q=>q.id);
+ flight.run("page={find:()=>null};var msPatrolBearing=()=>null,shipShort=n=>n,PATROL={again:1,mean:1},patrolExp=()=>1;Object.assign(trial,{p:{...trial.p,modules:[],mods:[],len:100,width:50,height:30},powerMode:'auto',volley:'salvo',escorts:[]});var spaceRefresh=()=>{},theFoe=()=>[{key:'x',name:'x',p:trial.p}];C_fleetUnit=(id,key,p,team)=>({id,key,p,team,order:{},pos:[0,0,0]});C_fleetBattle=units=>({units});");
+ const patched=name=>body(name).replace(/C\.fleetUnit\(/g,'C_fleetUnit(').replace(/C\.fleetBattle\(/g,'C_fleetBattle(').replace(/C\.fleetPrepareCollision\?\.\(units\)/g,'0');for(const name of ['patrolBattleStart','patrolBattleClose','spaceBattleInit'])flight.run(patched(name));
+ const own=t.swSolo;for(const [begin,end] of [["patrolBattleStart(theFoe())","patrolBattleClose(trial.battle)"],["spaceBattleInit({escorts:[],foes:[],flag:{order:{}}})","trial.battle=null"]]){
+  t.pat={uid:1,civ:[],encK:1};t.battle=null;own.order={};pick('すべて');assert.deepEqual(fires(),[1]);pick(bow);assert.deepEqual(fires(),[3]);flight.run(begin);const me=t.battle.me;assert.notEqual(me,own);assert.deepEqual([me.order.heavy,'heavy' in own.order],['on',false],begin);assert.deepEqual(fires(),[3],begin+': the trigger still fires the chosen gun');
+  if(end==='trial.battle=null')continue;flight.run(end);assert.equal(t.battle,null);assert.deepEqual([own.order.heavy,'heavy' in me.order],['on',false],end);assert.deepEqual(fires(),[3]);pick('すべて');assert.equal('heavy' in own.order,false);
+  // Switched off by hand it is not switched on again: the choice is dropped, and the trigger fires what the ship has on.
+  pick(bow);call('trialCommand','heavy-toggle');flight.run(begin);assert.equal(t.weapon,null);assert.equal(t.battle.me.order.heavy==='on',false);assert.deepEqual(fires(),[1]);t.battle=null;}
+ flight.run('page=null');flight.stop();
+});
+
+test('a choice that is dropped leaves the guns the turns they have without one, in a craft flown a second time too',async()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),w=smallWalker(C);for(const id of [...w.low,...w.up])delete w.fit(id).fire;settled(C,w.s);const t=await flight.start(w.s);look([1,0,0]);step(2);
+ // Four guns of one rate on one trigger take turns, every .0625 s; with the lower pair chosen it is the turn of two.
+ const turns=()=>JSON.stringify(t.turrets.map(q=>[q.seq,q.seqN])),four=turns(),low=[...call('trialWeaponSets')].find(s=>s.items.some(q=>q.id===w.low[0])).key;assert.deepEqual(plain(t.turrets.map(q=>q.seqN)),[4,4,4,4]);call('trialWeaponPick',low);assert.notEqual(turns(),four);const two=turns();
+ t.weapon='g|gone';call('trialWeaponKeep');assert.deepEqual([t.weapon,turns()],[null,four]);
+ // The craft is left with the pair chosen, by way of the page's own hand-over, to a ship without such a gun, and taken over again with the guns it had.
+ call('trialWeaponPick',low);assert.equal(turns(),two);const i=app.indexOf('function trialFlyAdopt('),j=app.indexOf('\n}',i)+2;flight.run('var spaceWorld=()=>trial.P,spaceVel=()=>[0,0,0],spaceRotU=()=>trial.R,spaceSync=()=>{},spaceOrders=()=>{},spaceRefresh=()=>{};'+app.slice(i,j));
+ flight.run(`var craftA=trial.asset,craftKept={turrets:trial.turrets,launchers:trial.launchers},shipA={key:'ship',p:{...trial.p,len:500},geometry:{center:[0,0,0],turrets:[],launchers:[]}},uS={id:'s',order:{},mods:[],p:shipA.p},uC={id:'c',order:{},mods:[],p:trial.p};trial.battle={E:[1,0,0,0,1,0,0,0,1],O:[0,0,0],b:{units:[uS,uC]},me:uC,modIndex:new Map()};trialFlyAdopt(shipA,uS,null)`);
+ assert.equal(t.weapon,null);assert.equal(t.turrets.length,0);flight.run('trialFlyAdopt(craftA,uC,craftKept)');assert.equal(t.turrets.length,4);assert.equal(turns(),four);flight.run('trial.battle=null');flight.stop();
+});
+
 test('a choice loads no gun: however often the weapon is changed with the trigger held, each gun waits for its own time',async()=>{
  const {w,t}=await walker(),[a,b]=w.low,at=id=>t.turrets.find(q=>q.id===id),names=['下のレーザー砲','すべて同時','引き金ごと'];step(1);const times={[a]:[],[b]:[]};t.fire=true;let n=0;
  step(3,{dt:1/120,each:i=>{for(const id of [a,b])if(at(id).shotAt!==times[id].at(-1)&&at(id).shotAt>0)times[id].push(at(id).shotAt);if(i%7===0)call('trialWeaponPick',[...call('trialWeaponChoices')].find(([,name])=>name===names[n%3])[0]),n++;}});t.fire=false;
@@ -115,6 +139,16 @@ test('the keys and the pad: Space and U hold the triggers, Y and the numbers cho
  pad('press','select','pilot',null,false);assert.equal(chosen(),'引き金ごと');pad('press','cancel','pilot',null,false);assert.equal(t.fire2,true);pad('release','cancel','pilot');assert.equal(t.fire2,false);pad('press','confirm','pilot',null,false);assert.equal(t.fire,true);pad('release','confirm','pilot');assert.equal(t.fire,false);
  // Every gun on the first trigger: before 2026-12-24 there was neither key nor button, and pulled they would have been an order to fire to the escorts' guns.
  for(const id of w.up)delete w.fit(id).fire;settled(C,w.s);await flight.start(w.s);assert.equal(call('trialSecondTrigger'),false);send('keydown','KeyU');pad('press','cancel','pilot',null,false);assert.deepEqual([!!t.fireKey2,!!t.fire2],[false,false]);flight.stop();
+});
+
+test('the open weapon list stays open when the arriving targets make the page draw the controls anew; the pad\'s table names its new buttons',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),i=app.indexOf('function trialHudRemount('),x=vm.createContext({});
+ // The controls are written anew with both windows closed, as trialHudHTML writes them.
+ vm.runInContext(`let made=0;const opened=[],nodes={},trial={on:true},trialHudHTML=()=>'hud',trialBindHud=()=>{},trialHudUpdate=()=>{},trialSpawnRender=()=>opened.push('ships'),trialWeaponList=on=>{opened.push('weapons '+on);nodes['#thWeapons'].hidden=!on;},hud={set innerHTML(v){made++;nodes['#thSpawn']={hidden:true};nodes['#thWeapons']={hidden:true};}},$=q=>q==='#trialHud'?hud:nodes[q]||null;${app.slice(i,app.indexOf('\nfunction ',i+20))}`,x);const go=code=>vm.runInContext(code,x);
+ go('trialHudRemount()');assert.deepEqual([...go('opened')],[],'nothing was open the first time');go('trialHudRemount()');assert.deepEqual([...go('opened')],[]);go("nodes['#thWeapons'].hidden=false;trialHudRemount()");assert.deepEqual([...go('opened'),go("nodes['#thWeapons'].hidden"),go("nodes['#thSpawn'].hidden")],['weapons true',false,true]);
+ go("opened.length=0;nodes['#thWeapons'].hidden=true;nodes['#thSpawn'].hidden=false;trialHudRemount()");assert.deepEqual([...go('opened')],['ships']);assert.equal(go('made'),4);
+ const table=vm.runInContext('('+app.slice(app.indexOf('const DEFAULT_TABLE = [')+22,app.indexOf('];',app.indexOf('const DEFAULT_TABLE = ['))+1)+')',vm.createContext({})),row=k=>[...table].find(r=>r[0]===k)?.[1];assert.match(row('B/○'),/射撃2/);assert.match(row('Back'),/次の武装/);assert.doesNotMatch(row('L2/R2'),/武器/);
+ const english=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');for(const r of table)for(const text of r)if(/[\u3040-\u30ff\u3400-\u9fff]/.test(text))assert.ok(english.includes(JSON.stringify(text)+':'),text+' has its English');
 });
 
 test('weapons of one name are told apart by where they stand, else by their bore',()=>{

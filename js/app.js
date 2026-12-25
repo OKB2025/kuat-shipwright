@@ -341,9 +341,9 @@ function apiStatus() {
 }
 const DEFAULT_TABLE = [
   ['左スティック', '移動・操舵（機体種別に応じる）', '仮想カーソル・選択対象の移動'], ['右スティック', 'カメラ', '3Dビュー回転'],
-  ['A/×', '決定・選択（操艦中は射撃）', '配置・選択確定'], ['B/○', '戻る', 'キャンセル'], ['X/□', '目標/アクション', '選択の追加・解除'],
-  ['Y/△', '操作モード切替', '移動/回転/編集モード切替'], ['L1/R1', '目標・編隊切替', '設備・カテゴリ切替'], ['L2/R2', '減速/加速、武器切替', 'ズームアウト/イン'],
-  ['十字キー', '戦術命令/UI移動', 'フォーカス・数値微調整'], ['Start', 'ポーズ/メニュー', 'メニュー'], ['Back＋Start', 'ゲームパッド診断', 'ゲームパッド診断']];
+  ['A/×', '決定・選択（操艦中は射撃）', '配置・選択確定'], ['B/○', '戻る（操艦中は射撃2）', 'キャンセル'], ['X/□', '目標/アクション', '選択の追加・解除'],
+  ['Y/△', '操作モード切替', '移動/回転/編集モード切替'], ['L1/R1', '目標・編隊切替', '設備・カテゴリ切替'], ['L2/R2', '減速/加速', 'ズームアウト/イン'],
+  ['十字キー', '戦術命令/UI移動', 'フォーカス・数値微調整'], ['Start', 'ポーズ/メニュー', 'メニュー'], ['Back', '次の武装（操艦中）', '外観・透視の切替'], ['Back＋Start', 'ゲームパッド診断', 'ゲームパッド診断']];
 function el(tag, cls, text) { const e = D.createElement(tag);if (cls) e.className = cls;if (text != null) e.textContent = text;return e; }
 function openDiag() {
   if (!S.diag) {
@@ -3140,7 +3140,7 @@ function designStructureCutPreview(p,hit,mode,contactSide){
 // 2026-12-18 #148 (regression review): a pod is let down onto the structure it was laid on. Its corner rays go to that structure only
 // (and the hull when it was tapped), bounded by the pod's height: every part of the ship took ~190 ms a preview frame on the Dreadnought.
 function podSeatRay(hit,self){const host=hit.part&&hit.part!==self&&C.isShapePart(hit.part)?hit.part:null;return (o,dir,maxT)=>{if(host){const h=C.rayPart(o,dir,host);return h&&(maxT==null||h.t<maxT)?h:null;}return editorRayEnv(o,dir,{structOnly:true,maxT,...(self?{skipSet:new Set([self])}:{})});};}
-function partPreview(hit){if(st.part==='struct'&&isSponsonPlacement())return C.sponsonPreview(hit,st.sponsonSize);let p=unalignedPartPreview(hit);const tpl=activeTemplate('parts',p.k);if(tpl){const own=Object.fromEntries(Object.entries(p).filter(([,v])=>v!==undefined));p=Object.assign(JSON.parse(JSON.stringify(tpl.data)),own,{id:-1});delete p.capsuleFromRoom;}if(p.k==='cockpit')delete p.canopy;/* 2026-12-23 #199: since v24 a cockpit is a seat inside the structures; the old canopy still set it on top of the tapped face, where nobody can sit */if(p.k==='struct'&&p.form==='hull'&&!p.hullProfile){const h={...JSON.parse(C.publicJSON(ship.hull)),L:p.s[0],W:p.s[1],H:p.s[2],assembly:false,bowFree:true};h.stations=[C.profileAt(h,0),C.profileAt(h,1)];p.hullProfile=h;p.hullData={cuts:[],trenches:[],solidCuts:[],subs:[],hatches:[]};p.label='船体構造物';}p.c=C.alignedPosition(ship,p.c,st.alignment);if(typeof designPlacementActive==='function'&&designPlacementActive()&&designCapability(p).space==='interior'&&designUI.interiorDepth)p.c=C.sub(p.c,C.mul(hit.n,designUI.interiorDepth));if(p._autoEngineOwner)bindPendingEngineOwner(p,hit.p);return p;}
+function partPreview(hit){if(st.part==='struct'&&isSponsonPlacement())return C.sponsonPreview(hit,st.sponsonSize);let p=unalignedPartPreview(hit);const tpl=activeTemplate('parts',p.k);if(tpl){const own=Object.fromEntries(Object.entries(p).filter(([,v])=>v!==undefined));p=Object.assign(JSON.parse(JSON.stringify(tpl.data)),own,{id:-1});delete p.capsuleFromRoom;}if(p.k==='cockpit')delete p.canopy;/* 2026-12-23 #199: since v24 a cockpit is a seat inside the structures; the old canopy still set it on top of the tapped face, where nobody can sit */if(p.k==='struct'&&p.form==='hull'&&!p.hullProfile){const h={...JSON.parse(C.publicJSON(ship.hull)),L:p.s[0],W:p.s[1],H:p.s[2],assembly:false,bowFree:true};h.stations=[C.profileAt(h,0),C.profileAt(h,1)];p.hullProfile=h;p.hullData={cuts:[],trenches:[],solidCuts:[],subs:[],hatches:[]};p.label='船体構造物';}p.c=C.alignedPosition(ship,p.c,st.alignment);if(typeof designPlacementActive==='function'&&designPlacementActive()&&designCapability(p).space==='interior'&&designUI.interiorDepth)p.c=C.sub(p.c,C.mul(hit.n,designUI.interiorDepth));if(p._autoEngineOwner)bindPendingEngineOwner(p,hit.p);if(tpl?.axis&&p.motion&&C.dot(C.structFrame(p).up,tpl.axis)<-1e-6)C.mirrorMotion(p,ship,'tw',2);/* 2026-12-24 on the other side of the body its axis points the other way: what turned forward still does */return p;}
 function unalignedPartPreview(hit) {
   const spec=activeEquipment();if(spec)return equipmentPreview(hit,spec);
   const k = st.part;
@@ -4954,7 +4954,7 @@ const FIT_TEMPLATE_KEYS = ['width', 'boreM', 'barrelM', 'rateHz', 'nozzle', 'ion
 // 2026-12-06 (user「なんで反応炉が四角になってる？」「プレビューだけでなく実際の配置でも四角」): a reactor saved before the capsule (2026-12-05) as a
 // reactor room (room: a box) handed its box on to every reactor placed from it (新規配置 with it selected). A new reactor is a capsule: the box is
 // not carried; the copy takes its diameter and the capsule chosen in the placing panel (capsulePreviewShape). The saved room itself is unchanged.
-function templateFor(it, list) { const data = JSON.parse(JSON.stringify(it, (k, v) => k.startsWith('_') ? undefined : v)); for (const k of TEMPLATE_SKIP) delete data[k]; if (data.motion) { delete data.motion.members;/* 2026-12-24 the next joint turns as far, but moves its own parts */ if (!Object.keys(data.motion).length) delete data.motion; } if (list === 'parts' && C.CAPSULE_KINDS.has(it.k) && Array.isArray(data.room)) { delete data.room; delete data.length; delete data.dir; data.capsuleFromRoom = true; } return {list, k: it.k, equipmentId: list === 'parts' ? (C.equipmentSpec(it)?.id || null) : null, data}; }
+function templateFor(it, list) { const data = JSON.parse(JSON.stringify(it, (k, v) => k.startsWith('_') ? undefined : v)); for (const k of TEMPLATE_SKIP) delete data[k]; if (data.motion) { delete data.motion.members;/* 2026-12-24 the next joint turns as far, but moves its own parts */ if (!Object.keys(data.motion).length) delete data.motion; } if (list === 'parts' && C.CAPSULE_KINDS.has(it.k) && Array.isArray(data.room)) { delete data.room; delete data.length; delete data.dir; data.capsuleFromRoom = true; } return {list, k: it.k, equipmentId: list === 'parts' ? (C.equipmentSpec(it)?.id || null) : null, data, ...(data.motion && it.k === 'actuator' ? {axis: C.structFrame(it).up} : {})}; }
 function activeTemplate(list, k) { const t = st.template; if (!t || t.list !== list || t.k !== k) return null; if (list === 'parts' && (t.equipmentId || null) !== (activeEquipment()?.id || null)) return null; return t; }
 function carryToPlace() {
   const it = selItem(); if (!it || !st.sel) return; const list = st.sel.list;
@@ -6232,11 +6232,11 @@ function motionPicked(q=designUI.pickMoves){
  try{rig=C.Motion.rig(fake);}catch(e){/* as motionRig */}const m=motionOf({id:q.id},rig);return q.seen={key,rig,m,all:m?m.all.flatMap(l=>[...l.parts,...l.fits]).sort((a,b)=>a-b).join():''};
 }
 // What one tap adds or takes out: the innermost edit group of the part (only the side of this joint, if the group holds its mirror image too). A part another joint of that group moves stands for that joint, which
-// brings its own parts along; in a group of several joints that is not settled, and with 「1 個ずつ」, it is the part alone.
+// brings its own parts along; in a group of several joints that is not settled, and with 「1 個ずつ」, it is the part alone. What another joint or mount moves stays with that one, unless the tapped part is its as well.
 function motionUnit(q,h){
  const it=h.it,one={parts:h.list==='parts'?[it.id]:[],fits:h.list==='fits'?[it.id]:[]};if(q.unit==='part'||h.list==='parts'&&motionMover(it.id))return one;const g=edParent(h.list,it.id);if(!g)return one;
  const all=edLeaves(g),p=motionMover(q.id),kin=[p.tw,p.vt,ship.parts.find(o=>o.id===p.tw)?.vt].filter(id=>id!=null),own=motionOwner(h.list,it.id);if(own&&own.id!==q.id&&!kin.includes(own.id)&&all.parts.has(own.id))return {parts:[own.id],fits:[]};
- if([...all.parts].some(id=>id!==q.id&&!kin.includes(id)&&motionMover(id)))return one;const far=kin.map(id=>motionMover(id)?.c).filter(Boolean),mine=c=>!!c&&far.every(o=>C.len(C.sub(c,p.c))<C.len(C.sub(c,o))-1e-6),keep=(list,id,c)=>list===h.list&&id===it.id||mine(c);
+ if([...all.parts].some(id=>id!==q.id&&!kin.includes(id)&&motionMover(id)))return one;const far=kin.map(id=>motionMover(id)?.c).filter(Boolean),mine=c=>!!c&&far.every(o=>C.len(C.sub(c,p.c))<C.len(C.sub(c,o))-1e-6),free=(list,id)=>{const o=motionOwner(list,id);return !o||o.id===q.id||o.id===own?.id||kin.includes(o.id);},keep=(list,id,c)=>list===h.list&&id===it.id||mine(c)&&free(list,id);
  return {parts:[...all.parts].filter(id=>id!==q.id&&!kin.includes(id)&&keep('parts',id,ship.parts.find(o=>o.id===id)?.c)),fits:[...all.fits].filter(id=>keep('fits',id,ship.fits.find(o=>o.id===id)?.p))};
 }
 // Whether something of the unit carries the joint itself: the main hull, a joint it hangs on, a part it (or what it stands on) was set on, or the last thing that it or a joint before it stands on (what its disc
@@ -6251,7 +6251,9 @@ function motionPickTap(hit){
  const q=designUI.pickMoves,h=editHitItem(hit),joint=motionMover(q.id)?.k==='actuator';if(!h?.it)return;if(h.list==='parts'&&h.it.id===q.id){toast(joint?'この関節自身です。一緒に動かす部品をタップしてください。':'この旋回台自身です。一緒に動かす部品をタップしてください。');return;}
  // Something that goes along by way of a further joint stands for that joint: it stays what moves it.
  const was=motionPicked(q),L=was.rig?.links||[],me=was.m?was.m.i:-1,line=[];let i=h.list==='parts'?L.findIndex(l=>l.kind!=='gun'&&l.id===h.it.id):-1;if(i<0)i=L.findIndex(l=>l[h.list].includes(h.it.id));for(;i>=0&&i!==me;i=L[i].parent)if(L[i].kind!=='gun')line.push(L[i].id);
- const u=i===me&&me>=0&&line.length?{parts:[line.at(-1)],fits:[]}:motionUnit(q,h),has=u.parts.every(id=>q.parts.has(id))&&u.fits.every(id=>q.fits.has(id)),keep=[new Set(q.parts),new Set(q.fits)];
+ // What a further joint or mount of this one moves already goes along anyway: it is neither added nor missed.
+ const far=(list,id)=>{let j=list==='parts'?L.findIndex(l=>l.kind!=='gun'&&l.id===id):-1;j=j<0?L.findIndex(l=>l[list].includes(id)):L[j].parent;while(j>=0&&L[j].kind==='gun')j=L[j].parent;if(j===me)return false;for(;j>=0;j=L[j].parent)if(j===me)return true;return false;};
+ const u=i===me&&me>=0&&line.length?{parts:[line.at(-1)],fits:[]}:motionUnit(q,h);for(const l of ['parts','fits'])u[l]=u[l].filter(id=>l===h.list&&id===h.it.id||me<0||!far(l,id));const has=u.parts.every(id=>q.parts.has(id))&&u.fits.every(id=>q.fits.has(id)),keep=[new Set(q.parts),new Set(q.fits)];
  for(const l of ['parts','fits'])for(const id of u[l])has?q[l].delete(id):q[l].add(id);const now=motionPicked(q),back=!has&&motionCarriers(q,u,was,now)?joint?'この関節を支えている部品は選べません。':'この旋回台を支えている部品は選べません。':now.all===was.all?'動く部品の上に載っているので、一緒に動きます。':'';
  if(back){[q.parts,q.fits]=keep;toast(back);}designUIBar();refreshOverlay();requestDraw();
 }
@@ -6259,7 +6261,8 @@ function motionPickTap(hit){
 // worked out by itself stays that.
 function motionPickDone(save){
  const q=designUI.pickMoves;if(!q)return;const key=motionPickKey(q);designUI.pickMoves=null;if(q.source!==ship||!motionMover(q.id)){designUIBar();updateHint();return;}
- if(save&&key!==q.before)mutate('動かす部品の変更',()=>{motionEdit(q.id,m=>{m.members={parts:[...q.parts],fits:[...q.fits]};},true);const p=motionMover(q.id),done=[p,...motionTwins(p).map(([o])=>o)];for(const [i,o] of done.entries()){const own=o.motion?.members;if(!own)continue;const P=new Set(own.parts),F=new Set(own.fits);for(const x of ship.parts)if(!done.slice(0,i+1).includes(x)&&x.motion?.members)C.remapMotionMembers(x,id=>P.has(id)?null:id,id=>F.has(id)?null:id);}},'none');
+ const here=l=>{const ids=new Set(ship[l].map(x=>x.id));return [...q[l]].filter(id=>ids.has(id));};/* an undo meanwhile may have taken away what was chosen: its number would go to the next new part */
+ if(save&&key!==q.before)mutate('動かす部品の変更',()=>{motionEdit(q.id,m=>{m.members={parts:here('parts'),fits:here('fits')};},true);const p=motionMover(q.id),done=[p,...motionTwins(p).map(([o])=>o)];for(const [i,o] of done.entries()){const own=o.motion?.members;if(!own)continue;const P=new Set(own.parts),F=new Set(own.fits);for(const x of ship.parts)if(!done.slice(0,i+1).includes(x)&&x.motion?.members)C.remapMotionMembers(x,id=>P.has(id)?null:id,id=>F.has(id)?null:id);}},'none');
  motionOpen(q.id);
 }
 function motionPickBar(el){
@@ -6285,13 +6288,12 @@ function motionHint(){return motionShown()&&!designUI.motion.limit?'3D 表示を
 function motionTap(px,py){if(motionShown()&&!designUI.motion.limit){motionEnd(true);return true;}if(designUI.pickMoves?.source!==ship)return false;motionPickTap(pick(px,py,{parts:true,fits:true}));return true;}
 // The panel was drawn again: the pressed row is no longer there, so its outlines go; a movement on show ends when another window opens.
 function motionPanelSync(active){
- if(!active){motionLeave();motionChip();return;}const q=designUI.motion;if(q&&!q.limit&&(designUI.drawer||designUI.armed))motionEnd();const of=st.motionOf;if(of&&!(designUI.drawer&&(of.fits?designUI.layout==='gunsys':$(`#motion-editor[data-motion="${of.id}"]`)))){st.motionOf=null;dirty.overlay=true;requestDraw();}motionChip();
+ if(!active){motionLeave();motionChip();return;}const q=designUI.motion;if(designUI.drawer||designUI.armed){if(q&&!q.limit)motionEnd();else designUI.motionWant=null;/* one that waits for the shapes is given up too */}const of=st.motionOf;if(of&&!(designUI.drawer&&(of.fits?designUI.layout==='gunsys':$(`#motion-editor[data-motion="${of.id}"]`)))){st.motionOf=null;dirty.overlay=true;requestDraw();}motionChip();
 }
 // ---- copies ----
 // A copied joint goes on moving what was copied with it: what it worked out from its edit group is written into the copy, which stands in no such group (whole: the copies take their groups along, if all of a group is there).
 function motionCarry(src,whole=false){
- const at=src.parts.filter(p=>C.isMoverPart?.(p)&&!p.motion?.members);if(!at.length||!C.Motion)return;const own=C.Motion.owners(ship),P=new Set(src.parts.map(p=>p.id)),F=new Set(src.fits.map(f=>f.id)),inside=g=>{if(!g)return false;const l=edLeaves(g);return [...l.parts].every(id=>P.has(id))&&[...l.fits].every(id=>F.has(id));};
- for(const p of at){if(own.how.get(p.id)!=='group'||whole&&inside(edParent('parts',p.id)))continue;const of=m=>[...m].filter(([,o])=>o===p.id).map(([id])=>id);p.motion={...p.motion,members:{parts:[...of(own.part),...of(own.next)],fits:of(own.fit)}};}
+ if(!C.motionGroupLists)return;for(const [id,members] of C.motionGroupLists(ship,src,whole))for(const p of src.parts)if(p.id===id)p.motion={...p.motion,members};
 }
 // ---- how a craft laser is fired ----
 const FIRE_KINDS=k=>!!C.CRAFT_LASER_GEOMETRY?.[k]&&!!C.normalizeFire;
@@ -6302,7 +6304,7 @@ function fireEditorHTML(f){
  return `<div class="pgroup" id="fire-editor" data-fold-value="${`引き金 ${group}`}"><h4>撃ち方</h4><p class="motion-head2">引き金</p>${fireSwitch('group',[[1,'引き金 1'],[2,'引き金 2']],group,'引き金')}<p class="note">引き金 2 の砲は、公試の「射撃2」ボタン（キーボードは U）で別に撃てます。</p><p class="motion-head2">同じ引き金の砲</p>${fireSwitch('together',[['0','順番に撃つ'],['1','同時に撃つ']],w.together?'1':'0','同じ引き金の砲')}${ion?'<p class="motion-head2">撃つ速さ</p><p class="note">イオン砲は 1 秒に 1 発です。</p>':`<p class="motion-head2">撃つ速さ</p><div class="sliders">${slider('fireHz','発／秒',+hz.toFixed(2),.2,C.CRAFT_LASER_HEAT.maxHz,.1,String(+hz.toFixed(1)))}</div><p class="note">${`最大は 1 秒に ${C.CRAFT_LASER_HEAT.maxHz} 発です。減らすと、使う電力と発熱もその分だけ減ります。`}</p>`}<p class="motion-head2">弾の色</p><div class="chips fire-colors" role="group" aria-label="弾の色"><button type="button" class="chip" data-fire-set="color" data-fire-value="" aria-pressed="${!w.color}">標準</button>${Object.entries(C.BOLT_COLORS).map(([k,c])=>`<button type="button" class="chip" data-fire-set="color" data-fire-value="${k}" aria-pressed="${w.color===k}">${dot(c.rgb)}<span>${c.name}</span></button>`).join('')}</div>${C.FITS[f.k]?.fixed?`<p class="motion-head2">反動</p>${fireSwitch('recoil',[['0','動かない'],['1','砲身が下がる']],w.recoil?'1':'0','反動')}<p class="note">撃つたびに砲身が下がって戻ります。見た目だけで、性能は変わりません。</p>`:''}</div>`;
 }
 function fireSet(key,value,ids){
- const guns=ids?ids.map(id=>ship.fits.find(f=>f.id===id)).filter(Boolean):st.sel?.list==='fits'?[selItem()]:[],on=guns.filter(f=>FIRE_KINDS(f?.k)&&(typeof designEntityEditable!=='function'||designEntityEditable('fits',f)));if(!on.length)return;
+ const guns=ids?ids.map(id=>ship.fits.find(f=>f.id===id)).filter(Boolean):st.sel?.list==='fits'?[selItem()]:[],on=guns.filter(f=>FIRE_KINDS(f?.k)&&(ids||typeof designEntityEditable!=='function'||designEntityEditable('fits',f)));if(!on.length)return;/* ids: from the list of all guns in システム設計, which 外装 and 内装 do not divide */
  const put={group:w=>{w.group=+value;},together:w=>{w.together=value==='1';},color:w=>{w.color=value||undefined;},recoil:w=>{w.recoil=value==='1';}}[key];if(!put)return;
  mutate({group:'引き金',together:'撃つ順番',color:'弾の色',recoil:'砲身の反動'}[key],()=>{for(const f of on)fireEdit(f,put);},'none',{silent:true});renderPanel();
 }
@@ -8551,7 +8553,7 @@ function xfPartOut(q,T){
   else if(sh==='cyl'||sh==='engine'||C.capsulePart(q))o.dir=C.norm(T.R(q.dir||[1,0,0])).map(r6);}
  return o;
 }
-function xfMirrorOut(o,f){let q=o;if(f.y)q=C.vmirrorPart(q,ship);if(f.z)q=C.mirrorPart(q,ship);const r=publicCopy(q);r.id=f.it.id;delete r.tw;delete r.vt;if(f.it.tw!=null)r.tw=f.it.tw;if(f.it.vt!=null)r.vt=f.it.vt;return r;}
+function xfMirrorOut(o,f){let q=o;if(f.y)q=C.vmirrorPart(q,ship);if(f.z)q=C.mirrorPart(q,ship);const r=publicCopy(q);if(r.motion||f.it.motion){const {members,...m}=r.motion||{},own=f.it.motion?.members;if(own)m.members=own;r.motion=m;if(!Object.keys(m).length)delete r.motion;}/* 2026-12-24 as assignMirror */r.id=f.it.id;delete r.tw;delete r.vt;if(f.it.tw!=null)r.tw=f.it.tw;if(f.it.vt!=null)r.vt=f.it.vt;return r;}
 // Preserve the heading as well as the mounting normal when a fitting turns.
 // Model assets apply assetYaw separately, so derive both kinds from an unturned frame.
 function xfFitForward(f){if(C.isBallTurret?.(f)&&!C.isSurfaceBattery?.(f)){const g=C.authoredTurretGeometry?.(f);if(g)return g.fw;}const fr=C.fitFrameOf({...f,assetYaw:0}),r=(f.assetYaw||0)*Math.PI/180;return C.add(C.mul(fr.fw,Math.cos(r)),C.mul(fr.rt,Math.sin(r)));}
@@ -9315,15 +9317,21 @@ function trialWeaponNote(s){
  return `${n.length} 門${shot?` · ${t.ion?`イオン ${shot}`:shot}`:''} · ${every>1.001?`${num(every,1)} 秒ごとに 1 発`:`毎秒 ${(1/every).toFixed(1)} 発`} · ${state}`;
 }
 function trialWeaponPick(key){
- const s=trialWeaponSets().find(s=>s.key===key);trial.weapon=key==='all'||s?key:null;trial.launchHold=!!(trial.fire||trial.fireKey);trialPilotFiringOrder(true);const t=s?.gun&&s.items[0],kind=t?t.manualFire?'heavy':t.ionOnly?'ion':'laser':null;
- trialWeaponSwitchBack(kind);if(t&&!trialGunOrdered(t)){const unit=trialSystemsUnit(),was=unit?.order?.[kind];trialToggleGunSwitch(kind);trial.weaponSwitch={kind,unit,was};}/* a weapon that is chosen is switched on */
+ const s=trialWeaponSets().find(s=>s.key===key);trial.weapon=key==='all'||s?key:null;trial.launchHold=!!(trial.fire||trial.fireKey);trialPilotFiringOrder(true);const t=s?.gun&&s.items[0];
+ trialWeaponSwitchBack(t?trialSwitchKind(t):null);if(t&&!trialGunOrdered(t))trialWeaponOn(t);/* a weapon that is chosen is switched on */
  toast(`武装：${esc(trialWeaponChoices().find(([k])=>k===trial.weapon)?.[1]||'')}`);trialWeaponHud();
 }
+const trialSwitchKind=t=>t.manualFire?'heavy':t.ionOnly?'ion':'laser';
+function trialWeaponOn(t){const kind=trialSwitchKind(t),unit=trialSystemsUnit(),was=unit?.order?.[kind];trialToggleGunSwitch(kind,true);trial.weaponSwitch={kind,unit,was};return trialGunOrdered(t);}
 // What the last choice switched on goes back to the ship's standing order (off, or none: the fleet's own 自動) once another weapon is chosen, another ship is taken over or the flight ends; a switch pressed by hand
 // stays as it was set.
-function trialWeaponSwitchBack(keep){const w=trial.weaponSwitch,u=w?.unit;if(!w||w.kind===keep)return;trial.weaponSwitch=null;if(!u||u.order?.[w.kind]==='off')return;if(trial.on&&u===trialSystemsUnit())trialToggleGunSwitch(w.kind);u.order={...u.order,[w.kind]:w.was};if(w.was==null)delete u.order[w.kind];}
-// A choice made for another ship, or for a gun whose switch is off by now, is dropped.
-function trialWeaponKeep(){if(trial.weapon==null)return;const s=trialWeaponChosen();if(!trialWeaponChoices().some(([k])=>k===trial.weapon)||s?.gun&&!trialGunOrdered(s.items[0]))trial.weapon=null;}
+function trialWeaponSwitchBack(keep){const w=trial.weaponSwitch,u=w?.unit;if(!w||w.kind===keep)return;trial.weaponSwitch=null;if(!u||u.order?.[w.kind]==='off')return;if(trial.on&&u===trialSystemsUnit())trialToggleGunSwitch(w.kind,true);u.order={...u.order,[w.kind]:w.was};if(w.was==null)delete u.order[w.kind];}
+// A choice made for another ship, or for a gun whose switch is off by now, is dropped (and the guns take turns as without it). Where a battle begins or ends around the flown ship, another unit with switches of its
+// own stands for it: trialWeaponHold, asked before, says whether the chosen gun was on and gives the old unit its order back; it is switched on for the new one (on).
+function trialWeaponKeep(on=false){
+ if(trial.weapon==null)return;const s=trialWeaponChosen(),t=s?.gun&&s.items[0];if(trialWeaponChoices().some(([k])=>k===trial.weapon)&&(!t||trialGunOrdered(t)||on&&trialWeaponOn(t)))return;trial.weapon=null;trialPilotFiringOrder(true);
+}
+function trialWeaponHold(){const s=trialWeaponChosen(),on=!!s?.gun&&trialGunOrdered(s.items[0]);trialWeaponSwitchBack();return on;}
 function trialWeaponNext(step=1){const c=trialWeaponChoices();if(!trialWeaponMany()){toast('選べる武装は 1 種類です');return;}trialWeaponPick(c[(c.findIndex(([k])=>k===trial.weapon)+step+c.length)%c.length][0]);}
 const trialWeaponMany=()=>trialWeaponSets().length>1;
 // Whether a gun stands on the second trigger: without one its key and its pad button do nothing, for the escorts' guns either.
@@ -10258,7 +10266,7 @@ function trialShooting(){const a=!!(trial.fire||trial.fireKey||trial.fireTap>0),
 function trialStowUpdate(u=trialSystemsUnit()){if(!u/* 2026-12-16 J12-c-0 第4弾: a flown craft stows its shield as a ship does */)return false;const B=trial.battle,foe=(trial.targets||[]).some(t=>!t.ally&&!t.dead/* a buoy shot away comes back: still a target */)||!!(B?.b&&!B.result&&C.stowFoeExpected(B.b.units,B.me?.team??0))/* 2026-12-18 #151 (user「防衛状態とか敵が出てくることがわかってるならシールドを張るべきでは」): an enemy on its way out of hyperspace counts, so the flown ship meets it deployed (it stowed at the start and the arrival's fire found it with nothing up) */,now=C.shieldStowUpdate(u,!!trial.ground/* #181 the ground trial begins as if a foe were near, before its marks stand */||foe||trialShooting());if(typeof document!=='undefined')for(const [cmd,label] of [['stow-cycle',trialStowLabel(u)],['holding-toggle',trialHoldingLabel(u)]]){const b=document.querySelector(`[data-trial-cmd="${cmd}"]`);if(b&&b.textContent!==label)b.textContent=label;}return now;}
 function trialCycleStow(){const u=trialSystemsUnit();if(!u/* 2026-12-16 J12-c-0 第4弾: a flown craft cycles its stow as a ship does */)return;const m=C.SHIELD_STOW.modes,next=m[(m.indexOf(C.shieldStowMode(u))+1)%m.length];u.order={...u.order,stow:next};trialStowUpdate(u);const b=document.querySelector('[data-trial-cmd="stow-cycle"]');if(b){b.textContent=trialStowLabel(u);b.setAttribute('aria-pressed',String(next!=='auto'));}toast(trialStowLabel(u));}
 const TRIAL_GUN_SWITCH_NAME={ion:'イオン砲 ',heavy:'艦首砲 ',laser:'ターボレーザー '};
-function trialToggleGunSwitch(kind){const u=trialSystemsUnit();if(!u)return;const on=kind==='heavy'?u.order?.heavy==='on':u.order?.[kind]!=='off';u.order={...u.order,[kind]:on?'off':kind==='laser'?'auto':'on'};const name=TRIAL_GUN_SWITCH_NAME[kind]||'',b=document.querySelector(`[data-trial-cmd="${kind}-toggle"]`);if(b){const now=!on;b.setAttribute('aria-pressed',String(now));b.textContent=name+(now?'ON':'OFF');}toast(name+(on?'OFF':'ON'));}
+function trialToggleGunSwitch(kind,quiet=false){const u=trialSystemsUnit();if(!u)return;const on=kind==='heavy'?u.order?.heavy==='on':u.order?.[kind]!=='off';u.order={...u.order,[kind]:on?'off':kind==='laser'?'auto':'on'};const name=TRIAL_GUN_SWITCH_NAME[kind]||'',b=document.querySelector(`[data-trial-cmd="${kind}-toggle"]`);if(b){const now=!on;b.setAttribute('aria-pressed',String(now));b.textContent=name+(now?'ON':'OFF');}if(!quiet)toast(name+(on?'OFF':'ON'));}
 function trialDefenseEnabled(){const u=trialSystemsUnit();return C.automaticPointDefenseEnabled?.(u)??u?.order?.autoPointDefense!==false;}
 function trialSetDefense(enabled){const u=trialSystemsUnit();if(!u)return;C.setAutomaticPointDefense(u,enabled);if(!enabled)for(const t of trial.turrets||[]){t.pdTarget=null;t.firing=false;/* 2026-12-07 Q-3 (high-effort review of J12-a): a point-defence turret stays one when OFF (it stands idle); it was marked a main gun until the next frame */}}
 function trialJumpReadiness(){const unit=trialSystemsUnit();return typeof trialHyperspaceReadiness==='function'?trialHyperspaceReadiness():unit&&C.hyperspaceReadiness?.(unit,trial.V,trial.jump?.dir||trialCol(trial.R,0));}
@@ -11071,8 +11079,8 @@ const trialCanSpawn=()=>!trial.ground/* #181 the ground has its own marks only *
 const trialSpawnJumping=()=>!!trial.jump;
 function trialHudRemount(){const hud=$('#trialHud');if(!hud||!trial.on||trial.spectate)return;
  // The controls being held belong to the elements that go away: their release would never arrive.
- /* 2026-11-26 the spawn card stays open over a remount: the trial's targets arrive a few seconds into the flight and remount the HUD, which closed a card the player had just opened (its buttons went away under the finger) */const spawnOpen=!!$('#thSpawn')&&!$('#thSpawn').hidden;
- trial.stick={x:0,y:0};trial.fire=trial.fire2=false;hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);if(spawnOpen){const c=$('#thSpawn');if(c){c.hidden=false;trialSpawnRender();}}}
+ /* 2026-11-26 the spawn card stays open over a remount: the trial's targets arrive a few seconds into the flight and remount the HUD, which closed a card the player had just opened (its buttons went away under the finger) */const spawnOpen=!!$('#thSpawn')&&!$('#thSpawn').hidden,weaponsOpen=!!$('#thWeapons')&&!$('#thWeapons').hidden/* 2026-12-24 and so does the weapon list */;
+ trial.stick={x:0,y:0};trial.fire=trial.fire2=false;hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);if(spawnOpen){const c=$('#thSpawn');if(c){c.hidden=false;trialSpawnRender();}}if(weaponsOpen)trialWeaponList(true);}
 function trialSandboxEnd(){const put=!!trial.battle?.b?.units?.some(u=>u.trialSpawned||u.wing)/* ships or craft put out */;trial.mode='trial';trial.battlePlan=null;trial.hitcam=null;trialReset();trialHudRemount();toast(put?'出した艦を片づけ、公試を再開始しました':'公試を再開始しました');}
 // A stationary target holds still and fires nothing: guns, launchers, superweapons (which Core fires and turns the
 // bow for unless order.sw is false) and automatic point defence.
@@ -11213,7 +11221,7 @@ function trialFlyAdopt(a,u,kept=null){
  Object.assign(trial,{P:spaceWorld(u),V:spaceVel(u),R:spaceRotU(B.E,u),w:[0,0,0],rudder:0,level:false,vf:0,thrust:0,camF:null,warn:'',aim:null,lead:null,mslOrder:false,gunTarget:null,heldLock:null,fire:false,fireKey:false,stick:{x:0,y:0},keyStick:{x:0,y:0},
   energy:{E:Math.min(bank,Number.isFinite(u.energy)?u.energy:bank),cap:bank},engF:0,thrustWant:0,mainThrustShare:0,steeringWant:0,turnUse:0,power:null,propulsion:null,systemsUnit:null,swSelect:'all',swSolo:null,surfaceTurretPoses:new Map(),fire2:false,fireKey2:false});if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.throttle=C.clamp(tv.len(trial.V)/Math.max(1,a.p.maxSpeed),0,1);
- u.manual=true;delete u.pass;delete u.trialParked;u.order={...u.order,power:trial.powerMode,volley:trial.volley==='salvo'?'salvo':'stream'};B.me=u;if(typeof trialWeaponKeep==='function')trialWeaponKeep();B.modIndex=new Map((a.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null));
+ u.manual=true;delete u.pass;delete u.trialParked;u.order={...u.order,power:trial.powerMode,volley:trial.volley==='salvo'?'salvo':'stream'};B.me=u;if(typeof trialWeaponKeep==='function')trialWeaponKeep();if(kept?.turrets)trialPilotFiringOrder(true);/* its guns kept the turns of what was chosen in it then */B.modIndex=new Map((a.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null));
  if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((Math.max(L*1.35,(trial.walk?.w.h||0)*5)/* 2026-12-24 a walker's legs are in the picture too */+260*trialCamPad(L))*Math.max(1,.95/asp));if(trial.camMode==='cockpit')trial.chaseR=r;else view.cam.r=r;}
  for(const t of trial.turrets){const i=B.modIndex.get(t.id);t.dead=i!=null&&u.mods[i]<=0;}for(const l of trial.launchers){const i=B.modIndex.get(l.id);l.dead=i!=null&&u.mods[i]<=0;}
  trialDust();trialFoilReset();trialCraftSystemsReset();spaceSync();spaceOrders(B.b);spaceRefresh();trialHudRemount();
@@ -11267,10 +11275,10 @@ function spaceBattleInit(plan){
  // the streaks are seen side-on, in an echelon one ship after another. They
  // arrive a little above the flagship's plane, where dorsal batteries bear.
  const n=plan.foes.length;plan.foes.forEach((x,i)=>{const u=C.fleetUnit('e'+i,x.key,x.p,1),gap=Math.max(2600,x.p.len*2.2);u.name=x.name;u.pos=[17000+i*gap*.55,500+(i%3)*450,5000+i*gap*.8];u.yaw=-Math.PI*.8;u.absent=true;u.warp={at:3+i*.6,t:0};units.push(u);});
- const b=C.fleetBattle(units,true);b.seed=(Math.random()*2**31)|0;C.fleetPrepareCollision?.(units);
+ const b=C.fleetBattle(units,true),armed=typeof trialWeaponHold==='function'&&trialWeaponHold();b.seed=(Math.random()*2**31)|0;C.fleetPrepareCollision?.(units);
  if(plan.air?.wings?.length){C.fleetAirSetup(b,plan.air.wings,plan.air.profiles,{});const held=Object.entries(b.air?.log?.held||{}).reduce((n,[id,x])=>n+(b.units.find(u=>u.id===id)?.team===0?x:0),0)/* ours only (regression review 6) */;if(held)toast(`運用甲板に載らない艦載機（運用甲板の無い艦の機体を含む） ${held} 機は艦内に残ります`);}/* 2026-12-18 #127 the ships' own craft (spaceAirPlan); homes 'me', 'a<i>', 'e<i>' as above */;
  trial.battle={b,O,E,acc:0,extra:new Map(),seen:0,result:null,orderT:0,me,plan,ticker:[],modIndex:new Map((trial.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null)),kills:0,disabled:0,sandbox:!!plan.sandbox};
- trial.targets=[];trial.vbolts=[];spaceRefresh(0);if(typeof trialWeaponKeep==='function')trialWeaponKeep();
+ trial.targets=[];trial.vbolts=[];spaceRefresh(0);if(typeof trialWeaponKeep==='function')trialWeaponKeep(armed);
 }
 const spaceRot=(E,yaw)=>{const c=Math.cos(yaw),s=Math.sin(yaw),a=trialApply(E,[c,0,s]),b=trialApply(E,[0,1,0]),d=trialApply(E,[-s,0,c]);return [...a,...b,...d];};
 // World position of a unit, carried forward by its velocity between model steps.
@@ -17756,10 +17764,10 @@ function patrolBattleStart(group) {
   const u = C.fleetUnit('e' + (P.uid++), x.key, x.p, 1), gap = Math.max(2600, x.p.len * 2.2), back = i * gap * .4, off = i * gap * .8 * (i % 2 ? -1 : 1);
   u.name = x.name;u.pos = [cd[0] * (R0 + back) + sd[0] * off, 400 + (i % 3) * 450, cd[1] * (R0 + back) + sd[1] * off];u.yaw = Math.atan2(-u.pos[2], -u.pos[0]) + (Math.random() - .5) * .3;u.absent = true;u.warp = {at: 4 + i * .6, t: 0};units.push(u);
  });
- const b = C.fleetBattle(units, true);b.seed = (Math.random() * 2 ** 31) | 0;C.fleetPrepareCollision?.(units);
+ const b = C.fleetBattle(units, true), armed = typeof trialWeaponHold === 'function' && trialWeaponHold();b.seed = (Math.random() * 2 ** 31) | 0;C.fleetPrepareCollision?.(units);
  trial.escorts = [];
  trial.battle = {b, O, E, acc: 0, extra: new Map(), seen: 0, result: null, orderT: 0, me, plan: {patrol: true}, ticker: [], modIndex: new Map((trial.p.modules || []).map((m, i) => [m.fit, i]).filter(([f]) => f != null)), kills: 0, disabled: 0, patrol: true};
- trial.targets = [];trial.vbolts = [];spaceRefresh();
+ trial.targets = [];trial.vbolts = [];spaceRefresh();if (typeof trialWeaponKeep === 'function') trialWeaponKeep(armed);
  return tv.add(O, trialApply(E, [cd[0] * R0, 400, cd[1] * R0]));
 }
 // A beaten enemy withdraws: once every ship it still has fighting is badly hurt (or, with none lost, all but
@@ -17799,7 +17807,7 @@ function patrolBattleDissolve() {
  if (left.length) toast(`随伴艦 ${left.join('・')} は戦闘不能のため隊列を離れました`);
 }
 function patrolBattleClose(B) {
- const P = trial.pat;P.me = B.me;trial.battle = null;trial.targets = [];trial.vbolts = [];trial.swfx = [];trial.gunTarget = null;trial.heldLock = null;trial.hitcam = null;
+ const P = trial.pat, armed = typeof trialWeaponHold === 'function' && trialWeaponHold();P.me = B.me;trial.battle = null;if (typeof trialWeaponKeep === 'function') trialWeaponKeep(armed);trial.targets = [];trial.vbolts = [];trial.swfx = [];trial.gunTarget = null;trial.heldLock = null;trial.hitcam = null;
  const hud = $('#trialHud'), hc = hud?.querySelector('[data-th="hitcam"]');if (hc) hc.hidden = true;hud?.classList.remove('hc-on', 'cine');
  P.encAt = trial.t + (PATROL.again + patrolExp(PATROL.mean)) * (P.encK || 1);P.nextCiv = trial.t + 6 + Math.random() * 6;
 }
