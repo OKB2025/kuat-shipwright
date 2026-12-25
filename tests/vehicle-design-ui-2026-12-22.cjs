@@ -50,7 +50,7 @@ test('a tap puts a joint half into a face and a wheel across the vehicle, whatev
 });
 test('every new line of the vehicle screens has its English',()=>{
  const run=title();run('titleKind(true)');for(const body of ['raised','full']){run(`titleOther.body='${body}'`);for(const v of run('titleNewHTML()').split(/<[^>]*>/))if(v.trim())assert.doesNotMatch(en(v),JA,v);}
- for(const k of ['actuator','wheel']){assert.doesNotMatch(en(C.PARTS[k].name),JA);assert.doesNotMatch(en(C.PARTS[k].desc||C.PARTS[k].note||''),JA);assert.doesNotMatch(en(C.PARTS[k].name+'の大きさ'),JA);}
+ for(const k of ['actuator','wheel','traverse'/* 2026-12-24 the gun mount (user「もしくは砲旋回用のパーツを作って」) */]){assert.doesNotMatch(en(C.PARTS[k].name),JA);assert.doesNotMatch(en(C.PARTS[k].desc||C.PARTS[k].note||''),JA);assert.doesNotMatch(en(C.PARTS[k].name+'の大きさ'),JA);}
  const s=C.newShip({...C.HULLS.block,L:6,W:3,H:2},'V','vehicle');C.ensurePrimaryHull(s,{newDesign:true});s.parts.push({id:s.nextId++,k:'wheel',c:[3,1,1.7],s:[1,1,.4],form:'cylinder',taper:0,surfaceNormal:[0,0,1]});const S=C.computeStats(s);assert.equal(S.cls.roleText,'装輪');assert.doesNotMatch(en(S.cls.roleText),JA);
  for(const w of ['ウォーカー','ウォーカー・装輪','リパルサー','車両・箱形の車体を用意しました','ノズルがないため公試には出られません。車輪・脚での走行はまだ計算しません。','ノズルがないため公試を行えません（車輪・脚での走行はまだ計算しません）','加速度が 0 G の設計は航空隊に入れられません','加速度が 0 G の設計は航空隊に入れられません。車輪・脚の車両は地上部隊の重装備に読み込んでください'])assert.doesNotMatch(en(w),JA,w);
  for(const w of app.match(/<p class=\\?"note\\?">タップした面に[^<]*(?:関節|車輪)[^<]*/g))assert.doesNotMatch(en(w.replace(/^<[^>]*>/,'')),JA,w);
