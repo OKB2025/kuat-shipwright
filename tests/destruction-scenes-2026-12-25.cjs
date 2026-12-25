@@ -7,12 +7,12 @@ const plain=v=>JSON.parse(JSON.stringify(v)),made=()=>{const w=smallWalker(C);se
 test('a walker falls on its knees: one end first, then the other, its feet where they stood, its body down on the ground and still',()=>{
  const w=made(),g=G.fleetGeometry(w.s),k=M.walker(g.rig),body=G.bodyBox(g),points=corners(body),low=s=>Math.min(...points.map(p=>M.at(s.body,p)[1]))-k.c[1];
  near(body,[0,4,-1.5,8,6.4,1.5],.01,'the body that no joint and no mount moves');
- const fell=first=>{const s=M.fall(k,{points,first,seed:3}),seen=[];for(let i=0;i<60*6;i++){M.sink(s,1/60);seen.push({t:s.t,pitch:s.pitch*DEG,y:low(s),slam:s.slam,rest:s.rest,feet:s.feet.map(f=>f.x)});}return {s,seen};};
+ const fell=first=>{const s=M.fall(k,{points,box:body,first,seed:3}),seen=[];for(let i=0;i<60*6;i++){M.sink(s,1/60);seen.push({t:s.t,pitch:s.pitch*DEG,y:low(s),slam:s.slam,rest:s.rest,feet:s.feet.map(f=>f.x)});}return {s,seen};};
  for(const first of [1,-1]){const {s,seen}=fell(first),blow=seen.find(q=>q.slam>0),end=seen[seen.length-1];
   // The end that gives way first goes down first: nose down (pitch below 0) when it is the front.
   const lean=seen.filter(q=>q.t<=blow.t).reduce((a,q)=>Math.abs(q.pitch)>Math.abs(a)?q.pitch:a,0);assert.equal(Math.sign(lean),-first,'leans to the end that went first: '+lean);assert.ok(Math.abs(lean)>8&&Math.abs(lean)<45,lean+'°');
   // It comes down slower than it would fall freely and faster than it would be let down: 4 m of free fall end at 8.9 m/s after .9 s.
-  assert.ok(blow.t>.9&&blow.t<2.5,`strikes after ${blow.t} s`);assert.ok(blow.slam>2&&blow.slam<Math.sqrt(2*9.8*4),`at ${blow.slam} m/s`);assert.equal(seen.filter(q=>q.slam>0).length,1,'one blow is told');
+  assert.ok(blow.t>.9&&blow.t<2.5,`strikes after ${blow.t} s`);assert.ok(blow.slam>2&&blow.slam<Math.sqrt(2*9.8*4),`at ${blow.slam} m/s`);assert.ok(seen.filter(q=>q.slam>0).length<=2,'a blow for either end, told once');
   assert.ok(seen.every(q=>q.y>-.15),'it does not go into the ground: '+Math.min(...seen.map(q=>q.y)));assert.ok(Math.abs(end.y)<.05&&Math.abs(end.pitch)<3&&end.rest>1,'it lies flat and still: '+JSON.stringify(end));
   // Its feet stay under it: none leaves its place by more than half the height of its hips.
   s.feet.forEach((f,i)=>assert.ok(Math.abs(f.x-k.feet[i].x)<k.h/2,'foot '+i));

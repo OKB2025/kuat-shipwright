@@ -11599,7 +11599,7 @@ function deathBegin(u){
  const q=own?trial.rig:typeof spaceMountPose==='function'?spaceMountPose(u):null;if(g.rig?.links?.length){s.rig=g.rig;s.state=(q?.state||[]).map(v=>v&&typeof v==='object'?{...v}:v);s.links=q?.T?.length?q.T.map(t=>({R:[...t.R],t:[...t.t]})):M.place(g.rig,[],s.state);}
  const w=low&&s.rig&&!trialDriven(u.p)?own&&trial.walk?trial.walk.w:M.walker(s.rig):null;
  if(w){const body=Gfx.bodyBox(g);if(body){s.kind='walker';s.w=w;s.F=own&&trial.walk?[...trial.walk.F]:[...R];s.G=own&&trial.walk?[...trial.walk.G]:tv.sub(pos,trialApply(s.F,tv.sub(g.center,w.c)));s.body=body;const mid=lost.length?lost.reduce((a,b)=>a+b,0)/lost.length:4;
-   s.fall=M.fall({...w,feet:w.feet.map(f=>({...f}))},{points:deathCorners(s),first:mid>=2?1:-1,seed:s.seed,speed:w.go*w.speed||0});s.T=9*Math.sqrt(w.h/13.6);}}
+   s.fall=M.fall({...w,feet:w.feet.map(f=>({...f}))},{points:deathCorners(s),box:body,first:mid>=2?1:-1,seed:s.seed,speed:w.go*w.speed||0});s.T=9*Math.sqrt(w.h/13.6);}}
  if(!s.kind){s.kind=low?'vehicle':C.craftUnit(u)||L<40?'craft':'ship';s.T=low?rnd(.35,.9):s.kind==='craft'?boom||lost.length>1?rnd(0,.12):rnd(...DEATH.craft):C.clamp(.9*Math.pow(L/100,.55),...DEATH.ship)*(boom?.55:1)*rnd(.85,1.15);
   s.spin=s.kind==='craft'?tv.add(tv.scale(trialCol(R,0),rnd(2,6)*(Math.random()<.5?-1:1)),rndDir(),rnd(.4,1.6)):s.kind==='ship'?tv.add(tv.scale(trialCol(R,2),rnd(-.012,.004)),trialCol(R,0),rnd(-.012,.012)):[0,0,0];}
  fxBlast(tv.add(pos,trialApply(R,deathPoint(s,lost))),vel,s.kind==='ship'?C.clamp(L*.12,8,260):L*.35,{small:L<300});sndAt(sndPick(L>150?'explosion_large':'explosion_craft','explosion_small'),pos,{gain:.8,near:Math.max(600,L*2),far:Math.max(2e4,L*30)});
@@ -11612,8 +11612,8 @@ function deathStep(dt){
  for(const s of list){
   s.t+=dt;s.flash=Math.max(0,s.flash-dt*3);const M=C.Motion;let done=s.t>=s.T;
   if(s.kind==='walker'){
-   // The head hangs down as the body goes.
-   s.rig.links.forEach((l,i)=>{if(l.kind!=='mount'||l.parent>=0)return;const q=s.state[i]||(s.state[i]={yaw:0,el:0});q.el+=(l.el[0]*M.RAD*.35-q.el)*(1-Math.exp(-dt*1.4));});
+   // The head hangs down as the body goes, and is pushed up again by the ground it comes down on.
+   s.rig.links.forEach((l,i)=>{if(l.kind!=='mount'||l.parent>=0)return;const q=s.state[i]||(s.state[i]={yaw:0,el:0});q.el+=((s.fall.struck[1]?l.el[1]*.8:l.el[0]*.35)*M.RAD-q.el)*(1-Math.exp(-dt*(s.fall.struck[1]?3:1.4)));});
    s.fall.points=deathCorners(s);M.sink(s.fall,dt);s.links=M.place(s.rig,s.fall.links,s.state);s.R=m3Mul(s.F,s.fall.body.R);s.pos=tv.add(s.G,trialApply(s.F,tv.sub(M.at(s.fall.body,s.g.center),s.w.c)));
    const up=tv.norm(s.pos);if(s.fall.slam>0){const c=s.fall.C;fxSlam(tv.scale(tv.norm(tv.add(s.G,trialApply(s.F,tv.sub(M.at(s.fall.body,[c[0]+s.fall.e[0]*.6,c[1]-s.fall.e[1],c[2]]),s.w.c)))),trialSys().planet.radius),up,s.L,s.fall.slam);s.next=Math.min(s.next,.1);}
    if(s.fall.rest>DEATH.wait)done=true;

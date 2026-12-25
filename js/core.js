@@ -26600,17 +26600,17 @@ const Motion=(()=>{
  // ---- shot down ----
  // 2026-12-25 (user「撃破の破壊表現や(ATATは膝から崩れ落ちて爆発など)」) The fall of a walker, for its picture only: nothing of a fight is worked out here. Its knees give way at one end first and the body comes down on them, then the
  // others go. The body is one mass that turns about its middle; a leg that still holds pushes back at its hip as it did, one that has given way takes up a part of its load and folds past its stops; the
- // feet stay where they stood. points: what may touch the ground, in the body's own frame (the corners of the body and the head). first: 1 the front goes first, -1 the hind legs. No chance in it but seed.
+ // feet stay where they stood. points: what may touch the ground, in the body's own frame (the corners of the body and the head); box: the body, whose middle is taken for its centre of mass. first: 1 the front goes first, -1 the hind legs. No chance in it but seed.
  const chance=(seed,i)=>{const x=Math.sin(seed*12.9898+i*78.233)*43758.5453;return x-Math.floor(x);};
- function fall(w,{points,first=1,seed=0,speed=0}){
-  const rig=w.rig,lo=[0,1,2].map(j=>Math.min(...points.map(p=>p[j]))),hi=[0,1,2].map(j=>Math.max(...points.map(p=>p[j]))),e=lo.map((v,j)=>(hi[j]-v)/2),C=lo.map((v,j)=>(v+hi[j])/2),now=pose(w),k=Math.sqrt(w.h/13.6),hips=rig.legs.map(l=>l.P[0]);
+ function fall(w,{points,box=null,first=1,seed=0,speed=0}){
+  const rig=w.rig,lo=[0,1,2].map(j=>box?box[j]:Math.min(...points.map(p=>p[j]))),hi=[0,1,2].map(j=>box?box[j+3]:Math.max(...points.map(p=>p[j]))),e=lo.map((v,j)=>(hi[j]-v)/2),C=lo.map((v,j)=>(v+hi[j])/2),now=pose(w),k=Math.sqrt(w.h/13.6),hips=rig.legs.map(l=>l.P[0]);
   // What each leg carries while the vehicle stands: loads that keep it level, as far as its legs stand round its middle.
   const n=hips.length,x=hips.map(p=>p[0]-C[0]),z=hips.map(p=>p[2]-C[2]),mx=x.reduce((a,b)=>a+b,0)/n,mz=z.reduce((a,b)=>a+b,0)/n,sx=x.reduce((a,b)=>a+(b-mx)**2,0),sz=z.reduce((a,b)=>a+(b-mz)**2,0),load=hips.map((_,i)=>Math.max(.05,1/n-(sx>1e-6?mx*(x[i]-mx)/sx:0)-(sz>1e-6?mz*(z[i]-mz)/sz:0))),sum=load.reduce((a,b)=>a+b,0);
   const ends=new Set(w.home.map(p=>Math.sign(Math.round(p[0]/(.1*w.h)))));
-  return {w,C,e,k,points,t:0,speed,vy:0,pitch:w.pitch,roll:w.roll,vp:ends.size>1?0:first*-.2/k,vr:0,d:sub(at(now.body,C),C),feet:w.feet.map(f=>({x:f.x,z:f.z,yaw:f.yaw,up:f.up})),rest:0,slam:0,touched:false,body:now.body,links:now.links,
+  return {w,C,e,k,points,t:0,speed,vy:0,pitch:w.pitch,roll:w.roll,vp:ends.size>1?0:first*-.2/k,vr:0,d:sub(at(now.body,C),C),feet:w.feet.map(f=>({x:f.x,z:f.z,yaw:f.yaw,up:f.up})),rest:0,slam:0,struck:[false,false],body:now.body,links:now.links,
    legs:rig.legs.map((l,i)=>({leg:{...l,lim:l.lim.map(()=>[-2.9,2.9])},load:load[i]/sum,y:at(now.body,hips[i])[1],give:ends.size>1&&Math.sign(w.home[i][0])!==first?Infinity:.3*k*chance(seed,i),late:.25*k*chance(seed,i+20)}))};
  }
- // One step of it. slam: the speed (m/s) at which the body struck the ground in this step (0: it did not); rest: how long it has lain still (s).
+ // One step of it. slam: the speed (m/s) at which an end of the body struck the ground for the first time in this step (0: none did); rest: how long it has lain still (s).
  function sink(s,dt){
   const {w,C}=s,rig=w.rig,F=MOTION.fall,g=9.8,n=Math.max(1,Math.ceil(dt*240/s.k)),h=dt/n,jp=(s.e[0]**2+s.e[1]**2)/3,jr=(s.e[1]**2+s.e[2]**2)/3,stiff=F.leg*g/w.h,ground=w.c[1],hard=F.ground*g/w.h;s.slam=0;let R;
   for(let q=0;q<n;q++){
@@ -26619,9 +26619,9 @@ const Motion=(()=>{
     if(l.give===Infinity&&Math.abs(s.pitch-w.pitch)>F.tilt*RAD)l.give=s.t+l.late;
     if(s.t<l.give)f=l.load*(g+stiff*(l.y-(C[1]+s.d[1]+r[1]))-2*Math.sqrt(stiff)*v);else f=l.load*g*(F.keep+(1-F.keep)*Math.exp(-(s.t-l.give)/(F.fade*s.k))+F.drag*clamp(-v/Math.sqrt(g*w.h),0,1.5));
     f=clamp(f,0,l.load*g*4);fy+=f;mp+=r[0]*f;mr-=r[2]*f;}
-   for(const p of s.points){const r=ap(R,sub(p,C)),y=C[1]+s.d[1]+r[1]-ground;if(y>=0)continue;held=true;const v=s.vy+s.vp*r[0]-s.vr*r[2],f=Math.max(0,-hard/4*y-.45*Math.sqrt(hard)*v);if(v<-.5&&!s.touched){s.touched=true;s.slam=Math.max(s.slam,-v);}fy+=f;mp+=r[0]*f;mr-=r[2]*f;}
-   s.vy+=fy*h;s.vp+=mp/jp*h;s.vr+=mr/jr*h;const slow=held?Math.exp(-3*h/s.k):1;s.vp*=slow;s.vr*=slow;s.speed*=Math.exp(-(held?6:1.2)*h/s.k);s.d[0]+=s.speed*h;s.d[1]+=s.vy*h;s.pitch=clamp(s.pitch+s.vp*h,-1.2,1.2);s.roll=clamp(s.roll+s.vr*h,-1.2,1.2);
-   s.rest=held&&Math.abs(s.vy)<.04*Math.sqrt(g*w.h)?s.rest+h:0;}
+   for(const p of s.points){const r=ap(R,sub(p,C)),y=C[1]+s.d[1]+r[1]-ground;if(y>=0)continue;held=true;const v=s.vy+s.vp*r[0]-s.vr*r[2],f=Math.max(0,-hard/4*y-.45*Math.sqrt(hard)*v);const end=r[0]>0?1:0;if(!s.struck[end]){s.struck[end]=true;if(v<-.5)s.slam=Math.max(s.slam,-v);}fy+=f;mp+=r[0]*f;mr-=r[2]*f;}
+   s.vy+=fy*h;s.vp+=mp/jp*h;s.vr+=mr/jr*h;const slow=held?Math.exp(-h/s.k):1;s.vp*=slow;s.vr*=slow;s.speed*=Math.exp(-(held?6:1.2)*h/s.k);s.d[0]+=s.speed*h;s.d[1]+=s.vy*h;s.pitch=clamp(s.pitch+s.vp*h,-1.2,1.2);s.roll=clamp(s.roll+s.vr*h,-1.2,1.2);
+   s.rest=held&&Math.abs(s.vy)+Math.abs(s.vp)*s.e[0]<(s.struck[0]&&s.struck[1]?.05:.004)*Math.sqrt(g*w.h)?s.rest+h:0;}
   R=mat(turn([0,0,1],s.pitch),turn([1,0,0],s.roll));const Ri=inv(R),T=new Array(rig.links.length).fill(null),ang=[];s.body={R,t:sub(add(C,s.d),ap(R,C))};
   s.legs.forEach((l,i)=>{const f=s.feet[i];f.up=Math.max(0,f.up-dt*2/s.k);const p=[w.c[0]+f.x,ground+f.up*W.lift*w.h,w.c[2]+f.z],o={R:mat(Ri,turn([0,1,0],f.yaw)),s:ap(Ri,sub(p,s.body.t))},r=legSolve(rig,l.leg,o,T,ang);
    if(r.err>.01*w.h){const id=l.leg.ankle>=0?l.leg.ankle:l.leg.hinges[l.leg.hinges.length-1],q=at(s.body,at(T[id],l.leg.foot.c));f.x+=q[0]-p[0];f.z+=q[2]-p[2];}/* a foot its leg no longer reaches is dragged along */});
