@@ -28,8 +28,10 @@ test('a run at a ship comes down to the speed of the pass, and the bow can come 
 });
 
 test('a strike: the craft face their field at the ship they are sent against, let every round go and come home through its point defence',()=>{
- const home=C.fleetUnit('h','dreadnaught',plain(data.designs.dreadnaught.p),0),foe=C.fleetUnit('s','munificent',plain(data.designs.munificent.p),1);home.pos=[-60000,0,0];foe.pos=[0,0,0];foe.yaw=Math.PI;foe.order={...foe.order,type:'hold',fire:true,launch:false};
+ /* 2026-12-25 #209 (user「作例はこれを使って」, KUAT_Fleet_R69.zip): was the Dreadnaught. Its hangar compartment no longer touches the deck with the hatch in the delivered design, so only the 4 X-wings standing on
+    the deck go out (the design screen says so: deck-feed); what is tested here is the craft's flight. The Victory, a carrier of about the same rank, has its 12 out after 12 s; the first strike is home at about 280 s, before a second goes out. */
+ const home=C.fleetUnit('h','victory',plain(data.designs.victory.p),0),foe=C.fleetUnit('s','munificent',plain(data.designs.munificent.p),1);home.pos=[-60000,0,0];foe.pos=[0,0,0];foe.yaw=Math.PI;foe.order={...foe.order,type:'hold',fire:true,launch:false};
  const B=C.fleetBattle([home,foe],true);B.seed=3;C.fleetAirSetup(B,[{home:'h',type:'dsnX',count:12}],{dsnX:{p:craft('x_wing_remodel'),liftSpare:0}},{});
- let checked=0;for(let i=0;i<4*420;i++){home.order={...home.order,type:'hold',fire:true};C.fleetTick(B,.25,{});for(const u of B.units)if(u.sortie&&!u.dead&&!u.out&&u.order.type==='move'&&!u.dockCorridor){const d=C.len(C.sub(u.pos,foe.pos));if(d>20000&&d<25000){checked++;assert.ok(face(u,foe)<5,`${u.id} at ${d|0} m: its field is ${face(u,foe)|0}° off the ship`);}}}
+ let checked=0;for(let i=0;i<4*290;i++){home.order={...home.order,type:'hold',fire:true};C.fleetTick(B,.25,{});for(const u of B.units)if(u.sortie&&!u.dead&&!u.out&&u.order.type==='move'&&!u.dockCorridor){const d=C.len(C.sub(u.pos,foe.pos));if(d>20000&&d<25000){checked++;assert.ok(face(u,foe)<5,`${u.id} at ${d|0} m: its field is ${face(u,foe)|0}° off the ship`);}}}
  const L=B.air.log,lost=B.units.filter(u=>u.sortie&&(u.dead||u.out)).length;assert.ok(checked>20,'craft on their way in were looked at: '+checked);assert.equal(L.launched[0],12);assert.ok(L.released[0]>=40,'rounds let go: '+L.released[0]);assert.ok(L.landed[0]>=10,'home again: '+L.landed[0]);assert.ok(lost<=2,'lost: '+lost);
 });

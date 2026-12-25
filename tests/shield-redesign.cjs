@@ -59,9 +59,11 @@ test('fire is met bin by bin: what comes from behind passes the field untouched'
  const merged=C.combatIncoming();C.combatMerge(merged,u,inc);C.combatMerge(merged,u,inc2);assert.deepEqual(Object.keys(merged.shieldBins).sort(),['0','4'],'merging keeps the bins');const r2=C.combatShieldReceive(null,u,merged);near(r2.beamLeak,10+r2.leakByKey['4']*10,1e-9);assert.ok(r2.leakByKey['4']<1e-9,'what is faced is held');
 });
 
-test('the ISD carries a local field under each ISD-72x dome: 150 m, 30 TT, lost with its dome, passed only by what gets inside',()=>{
- const p=F.imperial.p;assert.equal(p.localFields?.length,2,'two local fields');for(const f of p.localFields){near(f.radiusM,150,1e-6);near(f.capacityTT,30,1e-6);assert.ok(Number.isInteger(f.sensorPart));}
- const u=unit('imperial');assert.deepEqual(C.localFieldState(u).map((_,i)=>u.localFieldTT[i]),[30,30]);
+/* 2026-12-25 #209 (user「作例はこれを使って」, KUAT_Fleet_R69.zip; expectation changed): the delivered Imperials' generators are 14.715 m, not 15: the field reaches ten times that, 147.15 m (was 150), and holds 30 TT × (14.715/15)³ = 28.32 TT (was 30) */
+const ISD_FIELD={radiusM:147.15,TT:30*(14.715/15)**3};
+test('the ISD carries a local field under each ISD-72x dome: 147 m, 28 TT, lost with its dome, passed only by what gets inside',()=>{
+ const p=F.imperial.p;assert.equal(p.localFields?.length,2,'two local fields');for(const f of p.localFields){near(f.radiusM,ISD_FIELD.radiusM,1e-6);near(f.capacityTT,ISD_FIELD.TT,1e-6);assert.ok(Number.isInteger(f.sensorPart));}
+ const u=unit('imperial');C.localFieldState(u).forEach((_,i)=>near(u.localFieldTT[i],ISD_FIELD.TT,1e-6));assert.equal(u.localFieldTT.length,2);
  const f=p.localFields[1],laser=C.localFieldReceive(u,f.center,1.5e-7,null);assert.equal(laser.left,0,'a craft laser does not get through');
  const far=C.localFieldReceive(u,[f.center[0]+400,f.center[1],f.center[2]],10,null);assert.equal(far.left,10,'outside the sphere');
  let volleys=0;while(u.localFieldTT[1]>0&&volleys<20){C.localFieldReceive(u,f.center,175,null);volleys++;}assert.ok(volleys>=3&&volleys<=5,`three or four 175 TT volleys break it (${volleys})`);
@@ -76,12 +78,12 @@ test('the strategic map takes the shield order for a ship and a task group',()=>
 
 test('a copy of a unit keeps its own refill, bearing and local fields; a refill never starts automatically into the step\'s fire; hold stops one part-way',()=>{
  const u=unit('imperial');u.shieldFace=[0,0,1];C.localFieldState(u);C.shieldRefillStart(u,null);u.shieldRefill.J=1e25;const c=C.combatClone(u);c.shieldRefill.J+=1e25;c.localFieldTT[0]=0;c.shieldFace[2]=-1;
- near(u.shieldRefill.J,1e25);near(u.localFieldTT[0],30);near(u.shieldFace[2],1);
+ near(u.shieldRefill.J,1e25);near(u.localFieldTT[0],ISD_FIELD.TT,1e-6);near(u.shieldFace[2],1);
  const v=unit('imperial');v.shield=v.shieldMax*.5;v.shieldQuietS=100;const fire=C.combatIncoming();v.pos=[0,0,0];C.combatAdd(fire,v,[9000,0,0],{sf:1,hull:1},null,'x');const ctx={time:200,rand:()=>.5,ev:()=>{},sunk:()=>{},out:()=>{},hit:()=>{},damage:1};
  C.combatResolve(ctx,v,fire,.25,C.fleetSystems(v));assert.equal(v.shieldRefill,undefined,'not under the first shot');assert.ok(v.shield>0);
  const w=unit('imperial');C.shieldRefillStart(w,null);w.shieldRefill.J=w.shieldMax*C.TT*.3;w.order={...w.order,shield:'hold'};C.shieldRechargeStep(w,C.fleetSystems(w),.25,{});assert.equal(w.shieldRefill,null);near(w.shield,w.shieldMax*.3,1e-9);
 });
 test('the ISD\'s generators sit inside its bridge under their domes, and a link to a dome no longer on the ship is dropped',()=>{
- const p=F.imperial.p;for(const f of p.localFields)assert.ok(Math.abs(f.center[1]+247.30-411.72)<.05,`centre y ${f.center[1]+247.30}`);/* 2026-12-04 the dome's own generator at half the size: its top 2.6 m under the dome's foot (403.5 before, the 30 m × 33 m one). The bounds' centre is 247.30 (403.5 − 156.2 before, 411.72 − 164.42 after); 247.35 left the check 0.05 from its limit (physics review 2026-12-04) */
+ const p=F.imperial.p;for(const f of p.localFields)assert.ok(Math.abs(f.center[1]+249.89-419.89)<.05,`centre y ${f.center[1]+249.89}`);/* 2026-12-25 #209 (user「作例はこれを使って」, KUAT_Fleet_R69.zip): the delivered Imperial's stand at 419.89, within the height of its command structure (y 368.6–444.3 m), and the middle of its bounds is 249.89; were 411.72 and 247.30 *//* 2026-12-04 the dome's own generator at half the size: its top 2.6 m under the dome's foot (403.5 before, the 30 m × 33 m one). The bounds' centre is 247.30 (403.5 − 156.2 before, 411.72 − 164.42 after); 247.35 left the check 0.05 from its limit (physics review 2026-12-04) */
  const ship={parts:[{id:1,k:'localField',c:[0,0,0],d:30,length:33,dir:[0,1,0],fieldSensorId:99}]};const F2=C.localFieldsOf(ship,{bounds:[-1,-1,-1,1,1,1]},[]);assert.equal(F2.length,1);assert.equal(F2[0].sensorPart,undefined);near(F2[0].capacityTT,30,1e-9);
 });

@@ -4180,9 +4180,9 @@ root.KS_EN={
   "固定機器の実寸が船内に収まらないか、他の設備と干渉しています：配置先の外面をまたいでいます（配置先 {0}、位置 x {1}・y {2}・z {3} 付近）": "The fixed equipment passes through the outer surface of its host (host: {0}; near x {1}, y {2}, z {3})",
  // 2026-12-08 #81 / #82: sentences with figures (patterns are read from "messages" only)
  // 2026-12-22 #186 armor by face, ship-wide armor
- "ほかの構造物に覆われた面です。戦闘でも重さでも数えません。": "These faces are covered by other structures. They count neither in battle nor in weight.",
- "スキンと形状は変わりません。面積は外に出ている広さです。面の名前を押すと、3D 表示に位置が出ます。": "The skin and shape do not change. The area is the part that is open to the outside. Press a face's name to see where it is in the 3D view.",
- "スキンと形状は変わりません。面積は外に出ている広さです。面の名前を押すと、3D 表示に位置が出ます。0.3 m以下の面には光点を表示します。": "The skin and shape do not change. The area is the part that is open to the outside. Press a face's name to see where it is in the 3D view. Faces of 0.3 m or less show small lights.",
+ "装甲のあるほかの構造物に覆われた面です。戦闘でも重さでも数えません。": "These faces are covered by other plated structures. They count neither in battle nor in weight.",
+ "スキンと形状は変わりません。面積は、装甲の無い構造物を除いたときに外に出ている広さです。面の名前を押すと、3D 表示に位置が出ます。": "The skin and shape do not change. The area is what would be open to the outside without the unplated structures. Press a face's name to see where it is in the 3D view.",
+ "スキンと形状は変わりません。面積は、装甲の無い構造物を除いたときに外に出ている広さです。面の名前を押すと、3D 表示に位置が出ます。0.3 m以下の面には光点を表示します。": "The skin and shape do not change. The area is what would be open to the outside without the unplated structures. Press a face's name to see where it is in the 3D view. Faces of 0.3 m or less show small lights.",
  "外に出ている面はありません。": "No face is open to the outside.",
  "外殻装甲の厚さと密度は、面ごとの値を決めていない面に使います。面ごとの装甲は、それぞれの構造物（船体も）の窓の「面ごとの装甲」で決めます。区画の仕切りの装甲は「区画割」の窓で決めます。": "The outer armor's thickness and density are used for faces without a value of their own. Set a face's armor under \"Armor by Surface\" in the window of its structure (the hull too). Set a partition's armor in the Interior Zones window.",
  "密度（t/m³）": "Density (t/m³)",
@@ -5155,7 +5155,7 @@ root.KS_EN={
   "艦の性能": "Ship Performance",
   "射程別の毎秒火力（主射界）": "Damage per Second by Range (Main Arc)",
   "面ごとの装甲": "Armor by Surface",
-  "シールドを抜けた砲火は面と区画ごとの装甲に負荷として溜まり、厚さに応じた限界を超えると貫通して奥のモジュールに当たる。負荷は時間とともに抜ける。": "Fire passing the shields adds stress to each surface and compartment's armor. Once stress exceeds the thickness-dependent limit, shots penetrate and strike modules behind it. Stress dissipates over time.",
+  "シールドを抜けた砲火は1発ごとに装甲板に当たる。板が止めきれない弾は穴をあけて中へ進み、奥のモジュールに当たる。体積の半分を失った板は破壊され、もう弾を止めない。": "Each shot that passes the shields strikes an armor plate. A shot the plate cannot stop bores a hole, goes on inside and strikes the modules behind it. A plate that has lost half of its volume is destroyed and stops no more shots.",
   "径・全長を変更 / 機関胴を外に露出": "Adjust Diameter / Length; Expose Engine Body",
   "ノズル径を変更 / タービンを船内へ": "Adjust Nozzle Diameter; Keep Turbine Inside",
   "艦橋本体はそれだけで指揮所として働きます（どちらも前面の円筒ポッドから視界を測ります）。役割は選択後に変更でき、支持塔は構造パーツで組み立てます。配置後に位置・寸法・向きを調整できます。": "Bridge bodies provide command by themselves, measuring visibility from their forward cylindrical pods. Change the role after selection and build support towers from structural parts. Position, size, and orientation remain adjustable after placement.",
@@ -6052,7 +6052,7 @@ root.KS_EN={
   "作例の艦形の実測に使用した3Dモデル（形状を計測して船体・構造物・区画を組み立て直したもので、モデルのメッシュは含みません）：": "3D models measured for example ship shapes (hulls, structures, and compartments are reconstructed; the model meshes are not included):",
   "CC BY-NC 4.0（非営利）": "CC BY-NC 4.0 (NonCommercial)",
   "— Snickett（原作": "— Snickett (original by",
-  "、Creative Commons - Attribution - Non-Commercial（非営利））。MC30c フリゲート、マンデイター II 級スター・ドレッドノート、サブジュゲイター級重クルーザー、オナガー級スター・デストロイヤー、RZ-1 Aウイングは、ユーザーから提供された STL ファイル（作者・ライセンスの表記なし）の形状を計測して組み立てました。CC BY-NC（非営利）の作品に基づく作例（プロヴィデンス級・レキューザント級とそのドレッドノート、MC75）は非営利での利用に限ります。": ", Creative Commons Attribution–NonCommercial). MC30c, Mandator II, Subjugator, Onager, and RZ-1 A-wing examples were reconstructed from user-supplied STL files without author or license information. Examples based on CC BY-NC works (Providence, Recusant and its dreadnought variant, and MC75) are restricted to noncommercial use.",
+  "、Creative Commons - Attribution - Non-Commercial（非営利））。MC30c フリゲート、マンデイター II 級スター・ドレッドノート、サブジュゲイター級重クルーザー、オナガー級スター・デストロイヤー、RZ-1 Aウイングは、ユーザーから提供された STL ファイル（作者・ライセンスの表記なし）の形状を計測して組み立てました。CC BY-NC（非営利）の作品に基づく作例（以前のプロヴィデンス級、レキューザント級とそのドレッドノート、MC75）は非営利での利用に限ります。": ", Creative Commons Attribution–NonCommercial). MC30c, Mandator II, Subjugator, Onager, and RZ-1 A-wing examples were reconstructed from user-supplied STL files without author or license information. Examples based on CC BY-NC works (the former Providence, the Recusant and its dreadnought variant, and MC75) are restricted to noncommercial use.",
   "小型機の作例の実測に使用した3Dモデル（形状を計測して機体・構造物・区画を組み立て直したもので、モデルのメッシュは含みません）：": "3D models measured for small-craft examples (craft, structures, and compartments are reconstructed; the original meshes are not included):",
   "追加素材：": "Additional assets:",
   "。八連装砲・砲座を抽出して座標変換・量子化し、ケースメイト用に装甲トレーを分離。艦全体の外観メッシュは使用しません。": ". Octuple guns and mounts were extracted, transformed, and quantized; armored trays were separated for casemates. The complete ship exterior mesh is not used.",
@@ -6773,7 +6773,7 @@ root.KS_EN={
   "区画構造に損傷": "Compartment Structural Damage",
   "被弾 · {0}": "Hit · {0}",
   "{0}{1} から": "From {0}{1}",
-  "{0} 残存 {1}% · 負荷 {2}%": "{0}: {1}% remaining · {2}% load",
+  "{0} 残存 {1}%": "{0}: {1}% remaining",
   "推進 {0}%": "Propulsion {0}%",
   "火災 {0}": "Fire: {0}",
   "イオン障害 出力 −{0}%": "Ion Damage: Output −{0}%",
@@ -6916,8 +6916,8 @@ root.KS_EN={
   "射撃管制": "Fire Control",
   "主砲充電装置": "Main Battery Charger",
   "超重合成ビーム": "Superheavy Composite Beam",
-  "上面 残存 {0}% · 負荷 {1}%": "Dorsal: {0}% remaining · {1}% load",
-  "下面 残存 {0}% · 負荷 {1}%": "Ventral: {0}% remaining · {1}% load",
+  "上面 残存 {0}%": "Dorsal: {0}% remaining",
+  "下面 残存 {0}%": "Ventral: {0}% remaining",
   "ハイパースペース航行中 · {0}まで {1} 秒": "In Hyperspace · To {0} · {1} s",
   "ハイパースペース航行中 · {0}まで": "In Hyperspace · To {0}",
   "警告：民間船 {0}「{1}」に随伴艦の射撃が命中 — 民間船は攻撃対象ではありません": "Warning: escort fire hit civilian vessel {0} \"{1}\" — civilian vessels are not valid targets.",
@@ -7633,7 +7633,7 @@ root.KS_EN={
   "攻撃で狙う部位": "Targeted Ship Section",
   "部位を狙うと命中率が2割落ち、シールドを抜いた弾がその部位に当たりやすくなります。炉の誘爆は相手の炉心負荷しだいです。": "Targeting a section reduces accuracy by 20% but directs more shield-penetrating hits there. Reactor detonation risk depends on the target's reactor load.",
   "{0}炉の上限 {1}%、その負荷で炉に被弾したときの誘爆率 {2}（1発あたり）。": "{0} reactor limit: {1}%; detonation probability per reactor hit at that load: {2}.",
-  "斉射：同じ種類の砲がそろって撃ちます。一度に当たるので装甲を破りやすく（大口径の砲ほど効きます）、待つぶん発射数はわずかに減り、合間は敵が射撃を受けません。": "Salvo: guns of the same type fire together. Simultaneous impacts penetrate armor more effectively, especially with heavy guns. Waiting slightly reduces total shots and gives the enemy breaks between impacts.",
+  "斉射：同じ種類の砲がそろって撃ちます。装甲を貫けるかは1発ごとに決まるので、そろえて撃っても貫きやすくはなりません。待つぶん発射数はわずかに減り、合間は敵が射撃を受けません。": "Salvo: guns of the same type fire together. Whether armor is penetrated is decided shot by shot, so firing together does not penetrate it more easily. Waiting slightly reduces total shots and gives the enemy breaks between impacts.",
   "連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます（ハイパードライブの充填を止めます）。": "Continuous Fire: each gun fires as soon as it reloads. Maximizes total shots and keeps the enemy under constant fire, interrupting hyperdrive preparation.",
   "現在の設計": "Current Design",
   "敵艦 · AI指揮": "Enemy Ship · AI Command",
@@ -7654,7 +7654,7 @@ root.KS_EN={
   "横列": "Line Abreast",
   "縦列": "Line Ahead",
   "整列": "Align",
-  "敵艦隊は約18 km前方に出現します。砲の射程は砲ごとに違い、砲身の長い砲ほど遠くまで届きます（ターボレーザーで約 8〜18 km、イオン砲で約 6〜8 km）。シールドは炉からの給電で再生します。砲は各砲塔の充電装置に蓄えた電力で撃ちます。シールドを抜けた砲火は装甲に負荷として溜まり、耐えきれなくなると貫通してモジュールを壊し、火災や誘爆を起こします。全力で機動すると推進が炉の出力を奪い、ほとんど撃てません。戦闘中にハイパードライブで別の星系へ離脱できます。": "The enemy fleet appears approximately 18 km ahead. Each gun has its own range, and guns with longer barrels reach farther (about 8–18 km for turbolasers, about 6–8 km for ion cannons). Reactor power regenerates shields. Guns fire on the energy stored in each turret's own charging capacitors. Fire penetrating shields accumulates armor stress until penetration damages modules and causes fires or secondary explosions. Full maneuvering consumes reactor output, leaving little for weapons. You can escape to another system by hyperdrive during combat.",
+  "敵艦隊は約18 km前方に出現します。砲の射程は砲ごとに違い、砲身の長い砲ほど遠くまで届きます（ターボレーザーで約 8〜18 km、イオン砲で約 6〜8 km）。シールドは炉からの給電で再生します。砲は各砲塔の充電装置に蓄えた電力で撃ちます。シールドを抜けた砲火は1発ごとに装甲板に当たり、板が止めきれない弾は穴をあけて中へ進み、モジュールを壊して火災や誘爆を起こします。体積の半分を失った装甲板は破壊され、もう弾を止めません。全力で機動すると推進が炉の出力を奪い、ほとんど撃てません。戦闘中にハイパードライブで別の星系へ離脱できます。": "The enemy fleet appears approximately 18 km ahead. Each gun has its own range, and guns with longer barrels reach farther (about 8–18 km for turbolasers, about 6–8 km for ion cannons). Reactor power regenerates shields. Guns fire on the energy stored in each turret's own charging capacitors. Each shot that passes the shields strikes an armor plate; a shot the plate cannot stop bores a hole, goes on inside, damages modules and causes fires or secondary explosions. An armor plate that has lost half of its volume is destroyed and stops no more shots. Full maneuvering consumes reactor output, leaving little for weapons. You can escape to another system by hyperdrive during combat.",
   "この艦を見る": "View This Ship",
   "編成から外す": "Remove from Formation",
   "画面上で配置する": "Position in View",
@@ -11421,7 +11421,7 @@ Object.assign(root.KS_EN.messages,{
 Object.assign(root.KS_EN.messages,{
  "ハイパードライブ充填中 · {0}へ あと {1} 秒": "Hyperdrive charging · {0}: {1} seconds remaining",
  "連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。": "Continuous fire: each gun fires as soon as it reloads, maximizing the number of shots and maintaining constant pressure on the enemy.",
- "斉射：同じ種類の砲がそろって撃ちます。一度に当たるので装甲を破りやすく（大口径の砲ほど効きます）、最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません。": "Salvo fire: guns of the same type fire together. Simultaneous hits penetrate armor more easily, especially with larger calibers, and the first salvo can fire as soon as the target enters range. Waiting slightly reduces the number of shots, and the enemy receives no fire between salvos."
+ "斉射：同じ種類の砲がそろって撃ちます。装甲を貫けるかは1発ごとに決まるので、そろえて撃っても貫きやすくはなりません。最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません。": "Salvo fire: guns of the same type fire together. Whether armor is penetrated is decided shot by shot, so firing together does not penetrate it more easily. The first salvo can fire as soon as the target enters range. Waiting slightly reduces the number of shots, and the enemy receives no fire between salvos."
 });
 Object.assign(root.KS_EN.messages,{
  "操縦桿（ピッチとロール）": "Joystick (Pitch and Roll)",
@@ -12072,7 +12072,9 @@ Object.assign(root.KS_EN.messages,{
 // </deck-management-2026-12-16>
 // <planned-scale-2026-12-17> #144 the planned load by scale (L×W×H, mass, squadrons) or the player's own saved design; heavy equipment; own windows
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
- "船体と構造物の中（はじめは全部が空き区画）を仕切りで割り、割った区画ごとに種類（空き・格納・貯蔵・充電）を決めます。割らなければ全部が空き区画です。部品は空き区画に置きます。格納区画・貯蔵区画・充電区画は部品より優先で、そこへ置いた部品は働きません（砲の基部は入り込めます）。高さの仕切りと、格納区画・貯蔵区画・充電区画の箱は甲板の境目（{0} m おき）にそろいます（甲板 1 層より低い船体では、箱は置いた大きさのままです）。熱変換と乗員の居住区画は、甲板の空きに自動で割り当てます（「甲板」の窓で見られます）。": "Partitions divide the inside of the hull and structures (all empty at first); each piece is given a kind (empty, hangar, storage, charging). Undivided, it is all empty. Parts go in empty zones. Hangar, storage and charging zones take precedence over parts, and parts placed there do not work (gun bases may reach in). Height partitions and the boxes of hangar, storage and charging zones snap to deck boundaries (every {0} m); in a hull lower than one deck a box keeps the size it was given. Heat conversion and crew quarters are given out automatically over the free deck floor (shown in the Decks window).",
+ "船体の中（はじめは全部が空き区画）を仕切りで割り、割った区画ごとに種類（空き・格納・貯蔵・充電）を決めます。割らなければ全部が空き区画です。新しく載せた構造物は、初めは区画割に入らない空き区画です（構造物の編集の「構造物の区画」で「全体の区画割に従う」を選ぶと入ります）。部品は空き区画に置きます。格納区画・貯蔵区画・充電区画は部品より優先で、そこへ置いた部品は働きません（砲の基部は入り込めます）。高さの仕切りと、格納区画・貯蔵区画・充電区画の箱は甲板の境目（{0} m おき）にそろいます（甲板 1 層より低い船体では、箱は置いた大きさのままです）。熱変換と乗員の居住区画は、甲板の空きに自動で割り当てます（「甲板」の窓で見られます）。": "Partitions divide the inside of the hull (all empty at first); each piece is given a kind (empty, hangar, storage, charging). Undivided, it is all empty. A newly placed structure starts as an empty zone outside the partitions (choose \"Follow the ship's zones\" under Structure Zone in its editor to put it in). Parts go in empty zones. Hangar, storage and charging zones take precedence over parts, and parts placed there do not work (gun bases may reach in). Height partitions and the boxes of hangar, storage and charging zones snap to deck boundaries (every {0} m); in a hull lower than one deck a box keeps the size it was given. Heat conversion and crew quarters are given out automatically over the free deck floor (shown in the Decks window).",
+ "内部全体が空き区画です（全体の区画割より優先）。新しく載せた構造物は、初めはこの設定です。区画割に入れるときは「全体の区画割に従う」を選びます。": "The whole interior is an empty zone (over the ship's zone partition). A newly placed structure starts like this. To put it into the partition, choose \"Follow the ship's zones\".",
+ "構造物の空き区画 {0} 件": "{0} empty structure zones",
  "甲板を開く": "Open Decks",
  "読み込み先の行が無くなったので、読み込みをやめました": "The row it was loading into is gone, so the load was stopped",
  "搭乗員は座席の数（操縦士は士官）、整備要員は規模の行ごと（同じ機種から変換した行はまとめて）に {0} 機で 1 飛行隊（端数は切り上げ）、1 飛行隊 {1} 名、シールドのある機体は +{2} 名、ハイパードライブのある機体は +{3} 名です（うち 5% が士官）。艦の乗員とは別に数え、自動化はかかりません。": "Aircrew are the seats (pilots are officers). Maintenance crew: each scale row's craft (rows converted from one type count together) make one squadron per {0} (rounded up), {1} per squadron, +{2} for craft with a shield, +{3} for craft with a hyperdrive (5% of them officers). They are counted apart from the ship's crew, and automation does not apply.",
@@ -12525,6 +12527,76 @@ Object.assign(root.KS_EN.terms,{"充電区画の最大出力": "Charging Zones F
  });
 })(typeof window==="undefined"?globalThis:window);
 // </joints-and-mounts-editor-2026-12-24>
+// <armor-plates-battle-2026-12-24> #205 (user: 装甲は実際にモジュール扱いで): the armour plates in battle, their names, losses and what is left of them
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "{0} · 残存 {1}%": "{0} · {1}% remaining",
+ "ほか {0} 枚": "and {0} more",
+ "{0}の装甲 破壊": "{0} Armor Destroyed",
+ "貫通 → {0}": "Penetration → {0}",
+ "貫通 → {0} 破壊": "Penetration → {0} Destroyed",
+ "火災": "Fire"
+});
+Object.assign(root.KS_EN.terms,{
+ "艦首の装甲板": "Bow Armor Plate",
+ "艦尾の装甲板": "Stern Armor Plate",
+ "右舷の装甲板": "Starboard Armor Plate",
+ "左舷の装甲板": "Port Armor Plate",
+ "上面の装甲板": "Top Armor Plate",
+ "下面の装甲板": "Bottom Armor Plate",
+ "前面の装甲板": "Forward Armor Plate",
+ "装甲の仕切り": "Armored Partition",
+ "集中防御": "Concentrated Protection",
+ "の装甲": "Armor",
+ "装甲板": "Armor Plates"
+});})(typeof window==="undefined"?globalThis:window);
+// </armor-plates-battle-2026-12-24>
+// <armor-plates-design-2026-12-24> #205 the armor as plates: the list, the information window, the ship-wide sliders and the reactor's wall
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "仕切り {0}（前後）": "Partition {0} (fore-aft)",
+ "仕切り {0}（上下）": "Partition {0} (up-down)",
+ "仕切り {0}（左右）": "Partition {0} (port-starboard)",
+ "集中防御・前面": "Concentrated Protection, Forward",
+ "集中防御・左舷": "Concentrated Protection, Port",
+ "集中防御・右舷": "Concentrated Protection, Starboard",
+ "反応炉 #{0} の壁": "Wall of Reactor #{0}",
+ "3枚とも同じ厚さ・密度": "All three share one thickness and density",
+ "密度": "Density",
+ "面積": "Area",
+ "面積 {0}": "Area {0}"
+});})(typeof window==="undefined"?globalThis:window);
+// </armor-plates-design-2026-12-24>
+// <integrated-bridge-2026-12-24> #209 (user: 統合艦橋も廃止。): a bridge is a structure filled with a Command Compartment; the lesson, the notes and the notice on loading
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "大型統合艦橋→同じ形の構造物（中は指揮区画）": "Large Integrated Bridge → a structure of the same shape (filled with a Command Compartment)",
+ "艦橋を置く": "Place the Bridge",
+ "中を指揮区画にする": "Fill It with a Command Compartment",
+ "艦橋は<b>構造物</b>で組み、中を<b>指揮区画</b>にします。幅 268 m の台形の構造物を選んであります。甲板の<b>艦尾寄り（後ろから約1/5）の中心線</b>をタップして設置し、続けて「中を指揮区画にする」を押してください（その構造物の「構造物の区画」で選んでも同じです）。指揮区画のある構造物が、艦橋として働きます。": "A bridge is built from a <b>structure</b> filled with a <b>Command Compartment</b>. A trapezoidal structure 268 m wide is selected. Tap the <b>deck centerline about one fifth of the hull length from the stern</b> to place it, then press \"Fill It with a Command Compartment\" (choosing it under that structure's \"Structure Zone\" does the same). A structure that holds a Command Compartment works as the bridge.",
+ "<b>シールド発生器</b>を選んであります。<b>艦橋の上</b>を中心から少しずらしてタップすると、左右一対の球形ドームが据わります。インペリアル級の艦橋の上にある、あの2つの球です。": "The <b>Shield Generator</b> is selected. Tap <b>on top of the bridge</b> a little off center and a pair of spherical domes is placed left and right: the two spheres on an Imperial-class bridge.",
+ "指揮所は指揮区画です。部品として艦内に置くか、艦橋にする構造物の「構造物の区画」で指揮区画を選びます。": "The command post is a Command Compartment. Place one aboard as a part, or choose Command Compartment under \"Structure Zone\" for the structure that is to be the bridge.",
+ "スキンは塗装・装甲継ぎ目のみで、指揮能力は追加されません。指揮所は「配置 → 指揮・艦橋」の指揮区画を置くか、艦橋にする構造物の「構造物の区画」で指揮区画を選びます。": "Skins provide paint and armor seams only; they add no command capability. For a command post, place a Command Compartment from Place → Command & Bridge, or choose Command Compartment under \"Structure Zone\" for the structure that is to be the bridge.",
+ "スキンは外板の形状・塗装。艦橋は構造物で組み、その構造物の「構造物の区画」で指揮区画を選ぶと、艦橋として働く。指揮区画は部品として艦内に置くこともできる。": "A skin is the shape and paint of the outer plating. Build the bridge from structures: a structure works as the bridge once Command Compartment is chosen under its \"Structure Zone\". A Command Compartment can also be placed aboard as a part."
+});})(typeof window==="undefined"?globalThis:window);
+// </integrated-bridge-2026-12-24>
+// <parts-through-armor-2026-12-24>
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+"貫通しているパーツ（この分だけ装甲が無く、弱点になります）":"Parts that go through it (no armor there: weak points)",
+"（途中まで）":" (part of the way)",
+"ほか {0} 個":"{0} more",
+});})(typeof window==="undefined"?globalThis:window);
+// <armor-structures-2026-12-24>
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+"この構造物そのものを装甲にする":"Make this structure itself armor",
+"全部が装甲です。厚さは形のとおりで、中に区画と甲板は作られません。戦闘では1枚の装甲板として扱い、抜けた弾は後ろの装甲に当たります。":"All of it is armor, as thick as its shape. It holds no zones and no decks. In battle it counts as one armor plate, and a shot that gets through it meets the armor behind.",
+"構造物そのものが装甲":"The structure itself is armor",
+"構造物そのものの装甲":"Structure as armor",
+"船体のほかの構造物に設定できます":"This can be set for structures other than the hull",
+"この構造物はそのものが装甲です。密度は構造物全体で設定します":"This structure is armor itself; its density is set for the whole structure",
+"装甲を変更できません":"The armor cannot be changed",
+"体積 計算中":"Volume: calculating",
+"体積 計算失敗":"Volume: calculation failed",
+"区画の仕切りの装甲と集中防御の板は、全体の区画割に従う船体と構造物の中だけに入ります。空き区画など自分の区画を持つ構造物の中や、艦の外には入りません。":"The armor of the partitions and the plates of the vital-area box stand only inside the hull and the structures that follow the ship's zones. They do not run into a structure with a zone of its own (an empty zone too) or out of the ship.",
+});})(typeof window==="undefined"?globalThis:window);
+// </armor-structures-2026-12-24>
 // <weapon-centre-2026-12-24>
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
  "選んだ中心線・中心面の上に取付面がありません。別の位置か、「配置位置を揃える」の自由配置で置いてください": "There is no mounting surface on the selected centerline or center plane. Choose another position, or place it freely under Align Positions.",

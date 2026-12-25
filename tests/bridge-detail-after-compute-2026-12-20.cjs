@@ -8,7 +8,7 @@ const root=path.resolve(__dirname,'..');
 function runtime(){const ctx=vm.createContext({console,performance});for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx,{filename:file});return vm.runInContext('({C:Core,G:Gfx})',ctx);}
 function ship(C,hatchBox){
  const s=C.newShip({L:1200,W:600,H:600});
- s.parts=[{id:1,k:'struct',form:'reference',skinAsset:'isd_bridge',equipmentId:'isdBridge',c:[0,0,0],s:[146.9,268.4,81.05],skin:'plain',paint:'#9ba7af'}];
+ s.parts=[{id:1,k:'struct',form:'reference',skinAsset:'isd_bridge'/* 2026-12-24 #209 (user「統合艦橋も廃止。」): the bridge is an ordinary structure of this look now (was equipment isdBridge); nothing expected here changed */,c:[0,0,0],s:[146.9,268.4,81.05],skin:'plain',paint:'#9ba7af'}];
  s.fits=[];s.hatches=hatchBox?[{id:9,k:'ray',a:[hatchBox[0],hatchBox[1],0],b:[hatchBox[3],hatchBox[1],0],n:[0,1,0],w:10,portal:true,face:'top',open:1,aperture:.85,cut:hatchBox}]:[];
  // A bare opening box (a legacy cut) stays as given: skip the aviation-surface migration that would
  // re-home it onto a hangar face.

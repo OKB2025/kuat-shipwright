@@ -68,8 +68,8 @@ test('the craft systems installer fits one control-systems zone for the navigati
 
 // Physics review 2026-12-07: the rooms a bridge or a window makes for itself do not give way (their overlaps stay errors); the shares
 // travel in the statistics so the editor's own copy (and the fleet's) uses them; the hull material a zone part displaces is only its kept room.
-test('derived bridge and window rooms do not give way; a part being placed (id -1) does',()=>{
- assert.equal(C.zonePairYields({id:-110004,k:'firecontrol',bridgeRoom:true},{id:2,k:'shield'}),false,'bridge room');
+test('derived window rooms do not give way; a part being placed (id -1) does',()=>{
+ // 2026-12-24 #209 (user「統合艦橋も廃止。」): the rooms the 大型統合艦橋 made for itself (bridgeRoom) are gone with it; their line here is gone too
  assert.equal(C.zonePairYields({id:-5,k:'command',commandRole:'bridge'},{id:2,k:'hangar'}),false,'window bay');
  assert.equal(C.zonePairYields({id:-1,k:'command'},{id:2,k:'hangar'}),true,'a part being placed');
 });

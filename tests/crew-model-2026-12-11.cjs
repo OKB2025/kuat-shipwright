@@ -60,9 +60,9 @@ test('damage control is 5% of the posts, support 20% of the posts and damage con
 });
 
 test('the Dreadnought (all manual) needs 16,000 ±3%',()=>{
- /* the shipped example (assets/source/examples/dreadnaught), not the 12-10 test fixture. 2026-12-22 (expectation changed): it is the user's R37 file now (KUAT_Fleet_R37.zip), was the 12-11 version the 16,000 was given for; the total still holds (16,172), the posts follow the new parts */
+ /* the shipped example (assets/source/examples/dreadnaught), not the 12-10 test fixture. 2026-12-22 (expectation changed): it is the user's R37 file now (KUAT_Fleet_R37.zip), was the 12-11 version the 16,000 was given for; the total still holds (16,172), the posts follow the new parts. 2026-12-24 (expectation changed, #209, user「作例はこれを使って、統合艦橋も廃止。」): it is the user's R68 file of KUAT_Fleet_R69.zip now; 15,869 */
  const zlib=require('node:zlib'),fs=require('node:fs'),o=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples/dreadnaught.json.gz')))),S=C.computeStats(C.deserialize(o.design||o));assert.ok(S.crew>=16000*.97&&S.crew<=16000*1.03,`crew ${S.crew}`);
- const R=S.crewRoles;rel(R.command.n,1249.86,.01)/* was 1092 (12-11 version) */;rel(R.control.n,1098,.01);assert.ok(R.guns.n>0&&R.engineering.n>0&&R.tanks.n>0);rel(R.deckCrew.n,41.8,.02,'deck crew ≈42')/* was 56 (12-11 version) */;assert.equal(R.hatches.n,6,'one hatch, six controllers');assert.equal(ref().S.airWing,undefined,'a design carries no craft, so its crew holds no air wing');
+ const R=S.crewRoles;rel(R.command.n,1092,.01)/* 2026-12-24 #209: was 1249.86 (the R37 file); the R68 file has the 12-11 version's posts again */;rel(R.control.n,1098,.01);assert.ok(R.guns.n>0&&R.engineering.n>0&&R.tanks.n>0);rel(R.deckCrew.n,41.8,.02,'deck crew ≈42')/* was 56 (12-11 version) */;assert.equal(R.hatches.n,6,'one hatch, six controllers');assert.equal(ref().S.airWing,undefined,'a design carries no craft, so its crew holds no air wing');
 });
 
 test('the profile switch: every part automated takes fewer, and it is saved and read back',()=>{
@@ -125,10 +125,10 @@ test('crewHousing: officers single rooms first, ratings two to a room in what is
 });
 
 // Physics review 2026-12-11: the removed per-volume factor must not be called anywhere (the surface report kept one call), and a room the
-// design makes itself (a window's command bay, a bridge body's rooms: not in ship.parts) follows the ship's profile.
+// design makes itself (a window's command bay: not in ship.parts) follows the ship's profile. (2026-12-25: the line on a bridge body's rooms went with the bridge body itself, #209, user「統合艦橋も廃止。」.)
 test('no call is left to the removed per-volume crew factor, and generated rooms follow the ship\'s profile',()=>{
  const src=require('node:fs').readFileSync(path.join(root,'js/core.js'),'utf8');assert.ok(!/internalCrewK\s*\(|(?<![A-Z_])WEAPON_CREW_K\s*[*,;)]|INTERNAL_CREW_K\s*[*=]/.test(src),'no per-volume crew factor is left in code');
  const s={parts:[],fits:[],hatches:[],crewProfile:'automated'},room={id:-100001,k:'command',c:[0,0,0],d:1,boxSize:[10,10,10],windowId:1},own={...room,id:5,windowId:undefined};
- near(C.partCrewBase(s,room).n,1000*A.commandPerM3,1e-9,'a window bay takes the ship\'s (automated) profile');near(C.partCrewBase(s,{...room,windowId:undefined,host:7,bridgeRoom:true}).n,1000*A.commandPerM3,1e-9,'a bridge body\'s room too');near(C.partCrewBase(s,{...room,id:6,windowId:undefined,host:7}).n,1000*M.commandPerM3,1e-9,'a surface patch\'s part (host only) is a part of its own');
+ near(C.partCrewBase(s,room).n,1000*A.commandPerM3,1e-9,'a window bay takes the ship\'s (automated) profile');near(C.partCrewBase(s,{...room,id:6,windowId:undefined,host:7}).n,1000*M.commandPerM3,1e-9,'a surface patch\'s part (host only) is a part of its own');
  near(C.partCrewBase(s,own).n,1000*M.commandPerM3,1e-9,'a part of its own keeps its own (manual) profile');
 });
