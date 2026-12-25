@@ -15008,7 +15008,7 @@ function craftMassTurnRate(S,length){const cs=S.craftSystems||{},r=Math.max(0,cs
 function turnMassOn(){return globalThis.KS_TURN_MASS!==false&&globalThis.KS_TURN_MASS!==0&&globalThis.KS_TURN_MASS!=='0';}
 // 2026-12-26 How much of its turn a craft that is driven along its nose gets from its manoeuvring thrusters (attitudeFed), as the flown one does: they swing it on a supply of their own, and its engines are not asked for the turn
 // (each turn had asked them for everything, so a craft in a long turning fight emptied its tank in three minutes). null: a design without that load, or one whose engines bend its way: its turn is its engines' work as before.
-function craftTurnFed(u){return craftVectorTurn(u)&&u.p?.grid?.attitude>0?attitudeFed(u):null;}
+function craftTurnFed(u){return craftVectorTurn(u)&&u.p?.grid?.attitude>0&&Number.isFinite(u.pw?.fixedFed)/* not before its power has been worked out for the first time */?attitudeFed(u):null;}
 function craftVectorTurn(u){return globalThis.KS_TURN_VECTOR!==false&&globalThis.KS_TURN_VECTOR!==0&&globalThis.KS_TURN_VECTOR!=='0'&&craftUnit(u);}
 // 2026-11-23 Trial (user: 「ミサイルが飛んでくると回避運動を行うようにしよう」). Since 2026-11-28 the game's rule (on unless
 // globalThis.KS_MISSILE_EVADE is false, 0 or '0'): a craft with a guided round closing on it (aimed at it, within MISSILE_EVADE.range, arriving within
@@ -26514,9 +26514,9 @@ function squadMean(s) { const L = s.ind;if (!L?.length) return;let p = [0, 0, 0]
 // attack run, takes them up from where they are. The same on screen and off it: the battle does not know what the player looks at.
 const JOIN = {near: 40, maxS: 120, aheadS: 4, aheadMin: 800, slow: .5, fast: 1.3, alongM: 400, homeM: 6000, slide: 25/* m/s: on top of its flying, a craft is eased towards its place at this rate (★ not flown: it closes what the turning of the whole squadron keeps open) */};
 const joinHomeM = home => JOIN.homeM + (C.hullShape(home.p)?.R || 0);
-function indOff(s) { s.ind = null; s.indRun = null; s.indJoin = null; s.joinFlown = false; s.flownNow = false; }
+function indOff(s) { s.ind = null; if (s.drive) s.drive.indTurn = 0; s.indRun = null; s.indJoin = null; s.joinFlown = false; s.flownNow = false; }
 function squadForm(s) { if (!s.ind?.length) { squadRejoin(s); return; } s.indRun = null;s.indJoin = 0;s.indQuiet = 0;s.runOn = null;for (const q of s.ind) { q.st = {}; q.foe = null; } joinPoint(s); }
-function squadRejoin(s) { s.indJoin = null;const L = s.ind, sp = L?.length ? L.reduce((n, q) => n + len(q.vel), 0) / L.length : 0;squadMean(s);s.indRun = null;if (sp > 1 && len(s.vel) > 1) s.vel = scale(norm(s.vel), sp);/* the formation goes on at its craft's average speed, along their average way: craft turning every way average to almost no velocity, and the squadron would stop dead (review 2026-12-03) */ s.ind = null; s.indQuiet = 0; }
+function squadRejoin(s) { s.indJoin = null; if (s.drive) s.drive.indTurn = 0;const L = s.ind, sp = L?.length ? L.reduce((n, q) => n + len(q.vel), 0) / L.length : 0;squadMean(s);s.indRun = null;if (sp > 1 && len(s.vel) > 1) s.vel = scale(norm(s.vel), sp);/* the formation goes on at its craft's average speed, along their average way: craft turning every way average to almost no velocity, and the squadron would stop dead (review 2026-12-03) */ s.ind = null; s.indQuiet = 0; }
 function airFight(w, sys, sq, dt) {
  const homing = [];for (const s of sq) { if (!s.ind || !(s.state !== 'out' || s.ops || !(s.n > 0))) continue;const home = w.units.get(s.home);
   if (s.state === 'return' && !s.ops && s.n > 0 && !s.raid && !s.follow && home && !home.dead && home.sys === sys && len(sub(home.pos, s.pos)) > joinHomeM(home)) { if (s.indJoin == null) squadForm(s); if (s.ind && !s.joinFlown) indFly(s, home.pos, sqCruise(s), dt, true);/* sent home in this step's wing loop: nothing has flown it yet */ s.joinFlown = false; if (s.ind) homing.push(s); continue; }
