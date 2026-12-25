@@ -10155,7 +10155,7 @@ function trialSetCam(mode){
 }
 function trialCamera(dt){
  const a=trialAttitude(),eye=trialCockpitEye();let F;
- if(trial.walk)F=trial.walk.F;/* 2026-12-24 the view does not sway with the body */
+ if(trial.walk){F=trial.walk.F;/* 2026-12-24 the view does not sway with the body */if(trial.landUV&&!eye)F=trialFrame(tv.add(trialCol(F,0),a.up,-tv.dot(trialCol(F,0),a.up)),a.up);/* 2026-12-25 and from outside it stands level: one sees the slope, and the lean on it */}
  else if(trial.camMode==='ship'||eye)F=trial.R;
  else{let fh=tv.add(a.f,a.up,-tv.dot(a.f,a.up));if(tv.len(fh)<.25&&trial.camF){const old=trialCol(trial.camF,0);fh=tv.add(old,a.up,-tv.dot(old,a.up));}F=trialFrame(fh,a.up);}
  // While coasting out of the system and in the tunnel the camera keeps the frame it had.
