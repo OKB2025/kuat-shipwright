@@ -16293,7 +16293,7 @@ function gridHotelW(u,g){return Math.max(0,(g?.fixed||0)-(g?.cooling||0)-attitud
 // 2026-12-26 (user「空戦はエネルギー的に優位になる」): what the manoeuvring thrusters draw leaves with their jets as the main engines' power does; the engines' share of it stays aboard as heat (HEAT.waste.engine). It was counted as the
 // services' draw is, all of it heat: a fighter in a turn made up to 1.9 times the heat its converters take away, and its heat control cut its engines to a tenth. Out: what of the fixed load is no heat aboard (W).
 // How much of their force the manoeuvring thrusters have (0 to 1): the share of their own power that they get. The heat control holds the engines back, not them. 0 for a design without that load, for a ship out of action, and before any power step.
-function attitudeFed(u){const A=u?.p?.grid?.attitude,k=u?.pw?.fixedFed;return A>0&&Number.isFinite(A)&&!u.out&&!u.dead&&Number.isFinite(k)?clamp(k,0,1):0;}
+function attitudeFed(u){const A=u?.p?.grid?.attitude,k=u?.pw?.fixedFed;return A>0&&Number.isFinite(A)&&Number.isFinite(k)&&inertiaControlLive(u)/* a ship without a working engine does not turn, as before */?clamp(k,0,1):0;}
 function attitudeJetW(u,g){const A=Math.max(0,g?.attitude||0);return A>0&&Number.isFinite(A)?Math.min(gridHotelW(u,g),A-attitudeIdleW(u,g))*Math.max(0,HEAT.waste.hotel-HEAT.waste.engine):0;}
 function coolingDemandW(u,H,want){
  const dis=H?.dis||[],src=H?.src||[];if(!dis.some(d=>d.power>0&&d.cap>0))return u&&(u._coolingDemandW=dis.map(()=>0)),dis.map(()=>0);
@@ -18767,7 +18767,7 @@ const GRAVITY=Object.freeze({g0:9.8,liftHold:300/* user decision 2026-11-20「�
 // rule and nothing else: neither the hull's cross-section nor its mass is in it. It goes with the accelerations of a deployed unit (the battle's scale, accelScale): another scale there wants another value here.
 // holdShare: from this density (a share of the ground's; about 58 km up) the holding force cannot be let go: the cruise is for empty space ★.
 // 2026-12-26 (user「航続距離の問題から、航空機はだいぶ少ない推力でも大気圏内で最高速度に達してもいいのでは？その後は推力を上げても抵抗でほぼ意味がない(空戦はエネルギー的に優位になる)という感じに」): that square law is met
-// only where the air piles up before the hull, close to the speed of sound. wallMps: 0.85 of it (340 m/s), where the resistance is what the square law alone gave; below it is wallN powers of the speed less, down to the share slip of
+// only where the air piles up before the hull, close to the speed of sound. wallMps: 0.85 of it (340 m/s), where the resistance is what the square law alone gave (1.05 of it with the slip); below it is wallN powers of the speed less, down to the share slip of
 // smooth flow, above it more, up to wallMax times (what comes in from space meets that much). All ★, the same for every design. What more thrust is good for is then to hold the speed in a turn, to climb and to win it back.
 const AIR=Object.freeze({rho0:1.225e-3,scaleM:8500,topM:1e5,reachM:320,holdShare:1e-3,wallMps:.85*340,wallN:24,wallMax:3,slip:.05,stepS:.05,cruise:.9});
 const AIR_TOP=Math.exp(-AIR.topM/AIR.scaleM);
