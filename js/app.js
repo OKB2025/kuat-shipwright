@@ -10722,9 +10722,9 @@ function trialGroundHoldBattle(){const B=trial.battle;if(trial.rts||!B?.b||trial
  for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.warp||u.docked||u.fall||!Array.isArray(u.pos))continue;const set=u.trialStatic&&u.trialAt||null/* a target stands where it was put, not where a hit has pushed it */,q=trialKeepClear(tv.add(B.O,trialApply(B.E,set?set.pos:u.pos)),Array.isArray(u.velocity)?trialApply(B.E,u.velocity):null,u.p,spaceRotU(B.E,u),u);if(!q)continue;u.pos=trialApplyT(B.E,tv.sub(q.pos,B.O));if(set)set.pos=u.pos.slice();if(q.vel)u.velocity=trialApplyT(B.E,q.vel);}}
 // The planet as the battle knows it, in its own frame; low over it with the height of what stands on it, for the hulls that fall (Core planetFall).
 function spacePlanet(B){if(trialSys().noBody)return null;const low=trial.low&&!trial.rts&&typeof trialOver==='function'&&(trialLandOn()||trialCityOn());return {center:trialApplyT(B.E,tv.scale(B.O,-1)),radius:trialSys().planet.radius,air:typeof trialBodyGone!=='function'||!trialBodyGone(),...(low?{ground:p=>{const w=tv.add(B.O,trialApply(B.E,p));return tv.len(w)-trialSys().planet.radius-trialOver(w);}}:{})};}
-// The battle's missiles end at the ground and at a wall, as the flown ship's do. at: where each was before the step.
+// The battle's missiles end at the ground and at a wall, as the flown ship's do, whoever they are for (they fly through the battle as things of their own; a bolt's hit is decided when it is fired). at: where each was before the step.
 function trialGroundRounds(at){
- if(!trial.low||!at)return;const B=trial.battle,w=p=>tv.add(B.O,trialApply(B.E,p));for(const [m,p]of at){if(!(m.n>0)||!(m.life>0)||m.hit>0||!Array.isArray(m.pos))continue;const b={prev:w(p),pos:w(m.pos),life:1,kind:'missile',tt:m.tt||0};trialGroundCut(b);if(!b.gnd)continue;b.vel=tv.sub(b.pos,b.prev);trialGroundStrike(b);m.life=0;m.n=0;m.lost='spent';}
+ if(!trial.low||!at)return;const B=trial.battle,w=p=>tv.add(B.O,trialApply(B.E,p));for(const [m,p]of at){if(!(m.n>0)||!(m.life>0)||m.hit>0||!Array.isArray(m.pos))continue;const b={prev:w(p),pos:w(m.pos),life:1,kind:'missile',tt:(m.tt||0)*m.n/* all that are left of the salvo */};trialGroundCut(b);if(!b.gnd)continue;b.vel=tv.sub(b.pos,b.prev);trialGroundStrike(b);m.life=0;m.n=0;m.lost='spent';}
 }
 function trialGroundHoldEscorts(){if(trial.rts||trial.ground||trialSys().noBody)return;for(const e of trial.escorts||[]){if(!Array.isArray(e.pos)||!e.p)continue;const q=trialKeepClear(e.pos,e.V,e.p,e.R||trial.R,e);if(q){e.pos=q.pos;if(q.vel)e.V=q.vel;}}}
 // The air a bolt has come through (t/m²), step by step.
@@ -17138,12 +17138,13 @@ function voyPilotBusy(on, text) { const el = $('#voyBusy'); if (!el) return; el.
 // The flight's world is laid on the system's planet as the strategic side has it (Rts.sysPlanet), so a ship is where it was left: before 2026-12-25 each view began 240 km over the planet, whatever height the ship had, and a ship
 // flown down to the ground twice stood hundreds of kilometres inside it. → the frame's origin. Without a planet it is laid on the ship. A ship a save has inside the planet is put on it.
 function voyAnchor(E, u) {
- if (trialSys().noBody) return tv.sub(trial.P, trialApply(E, u.pos));const {center, radius} = R.sysPlanet(trial.rts.w, trial.rts.sys), d = tv.sub(u.pos, center), l = tv.len(d), least = radius + (u.p.len || 0) * .5;
- if (l < radius) u.pos = tv.add(center, l > 1 ? d : [0, 1, 0], least / (l > 1 ? l : 1));return tv.scale(trialApply(E, center), -1);
+ if (trialSys().noBody) return tv.sub(trial.P, trialApply(E, u.pos));const {center, radius} = R.sysPlanet(trial.rts.w, trial.rts.sys);
+ for (const x of trial.rts.w.units.values()) { if (x.sys !== trial.rts.sys || !Array.isArray(x.pos)) continue;const d = tv.sub(x.pos, center), l = tv.len(d);if (l < radius) x.pos = tv.add(center, l > 1 ? d : [0, 1, 0], (radius + (x.p?.len || 0) * .5) / (l > 1 ? l : 1)); }
+ return tv.scale(trialApply(E, center), -1);
 }
 // Low over the ground a ship lies level where it is, on whichever side of the planet that is (its bearing is of one plane for the whole system).
-function voyLevel(fw, P) {
- if (trialSys().noBody || tv.len(P) - trialSys().planet.radius >= TRIAL_AIR.low) return fw;const up = tv.norm(P), f = tv.add(fw, up, -tv.dot(fw, up));return tv.len(f) > .05 ? tv.norm(f) : tv.norm(tv.cross(Math.abs(up[1]) < .9 ? [0, 1, 0] : [1, 0, 0], up));
+function voyLevel(fw, P, y) {
+ if (trialSys().noBody || tv.len(P) - trialSys().planet.radius >= TRIAL_AIR.low) return fw;const up = tv.norm(P), k = tv.dot(y, up), f = Math.abs(k) > .02 ? tv.add(fw, y, -tv.dot(fw, up) / k)/* along the axis of the battle's plane (y): its bearing in that plane, which is all that is kept of it (spaceSync), stays what it was */ : tv.add(fw, up, -tv.dot(fw, up));return tv.len(f) > .05 ? tv.norm(f) : tv.norm(tv.cross(Math.abs(up[1]) < .9 ? [0, 1, 0] : [1, 0, 0], up));
 }
 function voyPilotInit() {
  if (trial.rts?.spectate) { voySpectateInit(); return; }
@@ -17151,7 +17152,7 @@ function voyPilotInit() {
  // The battle's frame (x east, y up, z south) is laid into the flight's world so
  // the ship keeps its position and heading: forward = its bearing in the battle.
  const up = tv.norm(trial.P), f0 = trialCol(trial.R, 0), E = trialFrame(f0, up), fw = trialApply(E, [Math.cos(me.yaw), 0, Math.sin(me.yaw)]);
- const O = voyAnchor(E, me);trial.P = tv.add(O, trialApply(E, me.pos));trial.R = trialFrame(voyLevel(fw, trial.P), tv.norm(trial.P));
+ const O = voyAnchor(E, me);trial.P = tv.add(O, trialApply(E, me.pos));trial.R = trialFrame(voyLevel(fw, trial.P, trialCol(E, 1)), tv.norm(trial.P));
  trial.V = trialApply(E, me.velocity || [0, 0, 0]);trial.vf = tv.dot(trial.V, trialCol(trial.R, 0));
  const B = {rts: true, O, E, acc: 0, extra: new Map(), seen: w.battles.get(sys)?.log.at(-1)?.n || 0, result: null, orderT: 0, me, plan: null, ticker: [], kills: 0, disabled: 0, cined: true, hadBattle: w.battles.has(sys), arrive: new Map(), ghosts: [],
   modIndex: new Map((me.p.modules || []).map((m, i) => [m.fit, i]).filter(([f]) => f != null)), b: {get units() { return R.systemUnits(w, sys); }, get time() { return w.time; }, get ionBolts() { return (w.ionBolts || []).filter(b => b.sys === sys); }}};
@@ -17754,7 +17755,7 @@ function voySpectateInit(snap = true) {
 function voySpectateFollow(u, snap) {
  const B = trial.battle;B.follow = u.id;trial.camLen = u.p.len;
  const P = spaceWorld(u), up = tv.norm(P), fw = trialApply(B.E, [Math.cos(u.yaw), 0, Math.sin(u.yaw)]);
- trial.P = P;trial.V = spaceVel(u);trial.vf = tv.len(trial.V);trial.R = trialFrame(voyLevel(fw, P), up);trial.low = !trialSys().noBody && !trialBodyGone() && tv.len(P) - trialSys().planet.radius < TRIAL_AIR.low;/* 2026-12-25 the eye stays over the land where the ship watched has come down */
+ trial.P = P;trial.V = spaceVel(u);trial.vf = tv.len(trial.V);trial.R = trialFrame(voyLevel(fw, P, trialCol(B.E, 1)), up);trial.low = !trialSys().noBody && !trialBodyGone() && tv.len(P) - trialSys().planet.radius < TRIAL_AIR.low;/* 2026-12-25 the eye stays over the land where the ship watched has come down */
  if (snap && view) { if (trial.specCam === 'fleet') trial.fleetFit = true;/* 2026-12-02 (regression review) in the fleet view the distance stays the fleet's: a new ship to follow (the last one sunk, an alert) refits it, it does not pull the eye into the fleet */else { view.cam.r = trialCamRange(u.p.len * 1.7 + 320); view.cam.ph = TRIAL_CAM_PH; } trial.camF = null; }
 }
 // The scene moves to the system u is in: its planet, and a frame anchored on u.

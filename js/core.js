@@ -18805,7 +18805,7 @@ function planetFall(u,dt,P,rand=Math.random){
  u.velocity=add(u.velocity||[0,0,0],mul(planetGravity(P,u.pos),(1-lift)*dt));u.pos=add(u.pos,mul(u.velocity,dt));
  if(lift<1){f.pitch=Math.min(HULL_FALL.pitch,f.pitch+.006*dt);u.yaw=(u.yaw||0)+f.spin*dt;}
  const r=len(sub(u.pos,P.center)),R=P.radius+(P.ground?P.ground(u.pos)||0:0)/* 2026-12-25 where the land and the roofs are known (the trial low over a world): their height under it */;if(r>R)return false;
- const m=hullMassKg(u),v=len(u.velocity);u.crash={speed:v,energyJ:.5*m*v*v,releasedJ:(f.pe0??0)-potentialEnergyJ(P,m,u.pos),startJ:f.ke0||0,seconds:f.t,massKg:m};u.pos=add(P.center,mul(norm(sub(u.pos,P.center)),Math.max(P.radius,Math.min(R,r+v*dt+1))/* at a wall it came against from the side, not on the roof */));u.velocity=[0,0,0];return true;
+ const m=hullMassKg(u),v=len(u.velocity);u.crash={speed:v,energyJ:.5*m*v*v,releasedJ:(f.pe0??0)-potentialEnergyJ(P,m,u.pos),startJ:f.ke0||0,seconds:f.t,massKg:m};u.pos=add(P.center,mul(norm(sub(u.pos,P.center)),Math.max(Math.min(P.radius,R),Math.min(R,r+v*dt+1))/* no higher than its way of this step: up on a slope, but at a wall it came against from the side, not on the roof */));u.velocity=[0,0,0];return true;
 }
 const crashText=u=>`${u.name}：惑星に墜落（${Math.round(u.crash.speed)} m/s、${(u.crash.energyJ/TT).toExponential(2)} TT 相当）`;
 // A ship turning carries its way round with its bow: the velocity turns with
