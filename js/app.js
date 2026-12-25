@@ -9412,8 +9412,8 @@ function trialTriggerName(second){const all=trialWeaponSets(),own=all.filter(s=>
 const trialShotText=t=>{const e=trialShotEnergyTT(t)*C.KT_PER_TT;return !(e>0)?'':e<1000?`${num(Math.round(e))} kt`:e<1e6?`${num(e/1000,1)} MT`:e<1e9?`${num(e/1e6,1)} GT`:`${num(e/1e9,1)} TT`;};
 function trialWeaponNote(s){
  const n=s.items.filter(x=>!x.dead);if(!n.length)return '破壊されています';if(!s.gun)return `${n.length} 基 · ${trialMissileStateOf(n).text}`;const t=n[0],shot=trialShotText(t),every=Math.max(1e-9,t.cycle),ready=n.filter(x=>x.ready).length,state=!trialGunOrdered(t)?'スイッチ OFF':ready?`射撃可 ${ready}`:n.every(x=>!x.arc)?'射界外':n.every(x=>!x.arc||x.clearDir&&!x.clear)?'射線がふさがれています':'準備中';
- if(trialGunAuto(t)){const on=n.filter(x=>x.autoFoe).length,firing=n.filter(x=>x.firing).length;return `${n.length} 門${shot?` · ${t.ion?`イオン ${shot}`:shot}`:''} · ${!trialGunOrdered(t)?'スイッチ OFF':firing?`自動射撃中 ${firing}`:on?`自動・照準中 ${on}`:'自動・撃てる敵なし'}`;}
- return `${n.length} 門${shot?` · ${t.ion?`イオン ${shot}`:shot}`:''} · ${every>1.001?`${num(every,1)} 秒ごとに 1 発`:`毎秒 ${(1/every).toFixed(1)} 発`} · ${state}`;
+ const kinds=trialShipGun(t)?[...new Set(n.map(x=>C.FITS[x.k]?.short||C.FITS[x.k]?.name||''))].filter(Boolean).slice(0,3).join('・')+' · ':'';/* which guns the yield is made of */if(trialGunAuto(t)){const on=n.filter(x=>x.autoFoe).length,firing=n.filter(x=>x.firing).length;return `${kinds}${n.length} 門${shot?` · ${t.ion?`イオン ${shot}`:shot}`:''} · ${!trialGunOrdered(t)?'スイッチ OFF':firing?`自動射撃中 ${firing}`:on?`自動・照準中 ${on}`:'自動・撃てる敵なし'}`;}
+ return `${kinds}${n.length} 門${shot?` · ${t.ion?`イオン ${shot}`:shot}`:''} · ${every>1.001?`${num(every,1)} 秒ごとに 1 発`:`毎秒 ${(1/every).toFixed(1)} 発`} · ${state}`;
 }
 function trialWeaponPick(key){
  const s=trialWeaponSets().find(s=>s.key===key);trial.weapon=key==='all'||s?key:null;trial.launchHold=!!(trial.fire||trial.fireKey);trialPilotFiringOrder(true);const t=s?.gun&&s.items[0];

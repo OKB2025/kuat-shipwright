@@ -1,77 +1,51 @@
-// 2026-12-04 G-5 (user「古い判定、誤った判定を全て作り直して」「シールドに限らず全て」; docs/gun-power-heat-spec-2026-11-28.md「戦闘中に艦橋やセンサーを
-// 失ったときに、管制枠を減らすこと」): the number of guns a ship directs was the profile's number for the whole battle, whatever it lost. It is now
-// counted again from what still stands (Core fireControlSlotsNow): none without a bridge, the fire-control rooms by the volume still working, each
-// outside sensor by its own, a device while its section stands. The largest guns keep the count (the profile's order).
+// 2026-12-04 G-5 (user「古い判定、誤った判定を全て作り直して」「シールドに限らず全て」): what a ship in battle can direct is read from what still stands.
+/* 2026-12-25 rewritten (user「主砲管制枠の機能を無くす。今実装されてる「兵装を選べる」機能により同じTTごとに選んで射撃をする(それ以外は自動射撃)」, docs/main-gun-choice-2026-12-25.md): the count of directed
+   turrets (the bridge 1, the fire-control rooms, the outside domes and the fire director; the ISD 19, counted again as each was lost) is retired, and the tests of the count with it. They read
+   examples removed on 2026-12-05 and had failed since. What stays: a ship whose bridges are all lost lays its guns by eye, out to its sight of 1 km (user 2026-11-19「艦橋で停止するのは統制射撃と判断能力」),
+   and so does the ship a player flies. Read from the bundled Imperial I, the Munificent and the Dreadnaught as they are saved. */
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error(){}}});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
-const C=vm.runInContext('Core',cx),copy=x=>JSON.parse(JSON.stringify(x)),BUILT={};
-function built(key){if(BUILT[key])return BUILT[key];const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'design.json.gz')))));C.syncCompartments(s);C.remount(s);const S=C.computeStats(s);return BUILT[key]=C.fleetProfile(S,s.name,s);}
-const unit=key=>{const u=C.fleetUnit('a',key,copy(built(key)),0);u.pos=[0,0,0];u.yaw=0;return u;};
-const controlled=u=>new Set(u.p.surface.mounts.filter(m=>m.controlled===true));
-const same=(a,b,m)=>{assert.equal(a.size,b.size,m+': '+a.size+' vs '+b.size);for(const x of a)assert.ok(b.has(x),m);};
+const C=vm.runInContext('Core',cx),copy=x=>JSON.parse(JSON.stringify(x)),READ={};
+const profile=key=>copy(READ[key]||(READ[key]=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',key,'prepared.json.gz')))).profile));
+const unit=(key,id='a',team=0)=>{const u=C.fleetUnit(id,key,profile(key),team);u.pos=[0,0,0];u.yaw=0;return u;};
+const bridges=p=>p.modules.flatMap((m,i)=>m.k==='bridge'?[i]:[]),guns=u=>u.p.surface.mounts.filter(m=>m.controlled!=null);
+const lock=(u,id)=>{u.gunLock={target:id,since:0,at:C.GUN_LOCK.acquireS};};
 
-test('a ship that has lost nothing directs as many guns as its profile says, the same guns',()=>{
- for(const key of ['cr90','imperial']){const u=unit(key),p=u.p;assert.ok(p.fireControlSlots&&Array.isArray(p.fireControlOrder),key+': the record');
-  assert.equal(C.fireControlSlotsNow(u),p.fireControlTurrets,key);same(C.fireControlDirected(u),controlled(u),key);
-  for(const m of p.surface.mounts)assert.equal(C.mountDirected(u,m),m.controlled==null?null:m.controlled,key+' mount '+m.id);}
- const p=built('imperial'),S=p.fireControlSlots;assert.equal(p.fireControlTurrets,19,'the ISD: 1 + 7 + 8 + 3');
- assert.equal(S.rooms.length,2,'its two fire-control rooms');assert.equal(S.sensors.length,2,'its two ISD-72x domes');assert.deepEqual(copy(S.devices.map(d=>d[1])),[3],'its fire director (#670)');
+test('every gun of a ship is directed, whatever rooms, domes and devices it has lost; only the point defence carries no mark',()=>{
+ for(const key of ['imperial','munificent','dreadnaught']){const u=unit(key),all=guns(u);assert.ok(all.length>=19,key+' '+all.length);assert.ok(all.every(m=>C.mountDirected(u,m)===true),key);
+  u.p.modules.forEach((m,i)=>{if(m.k!=='bridge')u.mods[i]=0;});assert.ok(all.every(m=>C.mountDirected(u,m)===true),key+': all but the bridge lost');
+  for(const m of u.p.surface.mounts)if(m.controlled==null)assert.equal(C.mountDirected(u,m),null);}
 });
-
-test('an ISD counts again from its bridge, rooms, domes and director as they are lost',()=>{
- const u=unit('imperial'),p=u.p,S=p.fireControlSlots,idx=new Map(p.modules.map((m,i)=>[m.part,i])),bridges=p.modules.flatMap((m,i)=>m.k==='bridge'?[i]:[]);
- const [r1,r2]=S.rooms.map(r=>idx.get(r[0])),[d1,d2]=S.sensors.map(r=>idx.get(r[0]));assert.ok([r1,r2,d1,d2].every(Number.isInteger),'each is a module');assert.deepEqual([r1,r2].map(i=>p.modules[i].k),['fire','fire'],'the rooms are fire-control modules');assert.deepEqual([d1,d2].map(i=>p.modules[i].k),['sensor','sensor'],'the domes are sensor modules');
- const set=(i,v)=>{u.mods[i]=v;},reset=()=>{for(const i of [r1,r2,d1,d2,...bridges])u.mods[i]=1;u.secLost=[];};
- set(d1,0);assert.equal(C.fireControlSlotsNow(u),15,'one dome gone: 4 fewer');set(d1,.3);assert.equal(C.fireControlSlotsNow(u),16,'a dome at 0.3 directs 1');reset();
- set(r1,0);assert.equal(C.fireControlSlotsNow(u),15,'one room gone: 3 of the 7 left (26,400 m³)');set(r2,.5);assert.equal(C.fireControlSlotsNow(u),13,'and half the other: 1');reset();
- const cuts=p.sectionCuts||[.2,.4,.6,.8],at=S.devices[0][0];let sec=0;while(sec<cuts.length&&at>=cuts[sec])sec++;
- assert.ok(![r1,r2,d1,d2,...bridges].some(i=>u.secOf[i]===sec),'the director stands in a section of its own here');
- u.secLost=[sec];assert.equal(C.fireControlSlotsNow(u),16,'the director\'s section lost: 3 fewer');reset();
- set(bridges[0],0);assert.equal(C.fireControlSlotsNow(u),19,'one bridge of two still stands');for(const i of bridges)set(i,0);assert.equal(C.fireControlSlotsNow(u),0,'no bridge: no directed fire (fleetSystems)');
- assert.equal(C.fireControlDirected(u).size,0);reset();assert.equal(C.fireControlSlotsNow(u),19,'restored');same(C.fireControlDirected(u),controlled(u),'the same guns again');
+test('one bridge standing is enough; with none left every gun is laid by eye, out to 1 km, and a lock does not help',()=>{
+ for(const key of ['imperial','dreadnaught']){const u=unit(key),B=bridges(u.p),t={id:'t',p:{len:300},shield:0,shieldMax:100},gun=guns(u).find(m=>m.gun>0&&!m.manualFire);assert.ok(B.length&&gun,key);
+  if(B.length===1){u.p.modules=[...u.p.modules,{...u.p.modules[B[0]],name:'second bridge (test fixture)'}];u.mods=[...u.mods,1];B.push(u.p.modules.length-1);}
+  lock(u,'t');assert.equal(C.mountFireGate(u,t,gun,9000),1,key+': locked, beyond its sight');u.mods[B[0]]=0;assert.equal(C.fireDirectionStands(u),true);assert.equal(C.mountFireGate(u,t,gun,9000),1,key+': another bridge stands');
+  for(const i of B)u.mods[i]=0;assert.equal(C.fireDirectionStands(u),false);assert.ok(guns(u).every(m=>C.mountDirected(u,m)===false));
+  assert.equal(C.mountFireGate(u,t,gun,1050),0,key+': no bridge left');assert.equal(C.mountFireGate(u,t,gun,990),1,key+': within 1 km');for(const i of B)u.mods[i]=1;assert.equal(C.mountFireGate(u,t,gun,9000),1,key+': restored');}
+ assert.equal(C.fireDirectionStands({p:{modules:[{k:'hull'}]},mods:[1]}),true,'a design with no bridge of its own is run from the command built into it');
 });
-
-// Physics review round 3: a module counts by its own state, as fleetSystems counts it. A lost section breaks most of its modules
-// (combatSectionLost), and one that outlived the loss still works; only a device, which is structure, goes with its section.
-test('a room that outlived the loss of its section still counts, as fleetSystems counts it',()=>{
- const u=unit('imperial'),p=u.p,S=p.fireControlSlots,idx=new Map(p.modules.map((m,i)=>[m.part,i])),r1=idx.get(S.rooms[0][0]),sec=u.secOf[r1];
- const cuts=p.sectionCuts||[.2,.4,.6,.8],dev=(()=>{let k=0;while(k<cuts.length&&S.devices[0][0]>=cuts[k])k++;return k;})()===sec?3:0;
- u.secLost=[sec];assert.equal(C.fireControlSlotsNow(u),19-dev,'the room still counts; only a device in that section goes ('+dev+')');
- u.mods[r1]=0;assert.equal(C.fireControlSlotsNow(u),15-dev,'broken by the loss, it no longer counts: 3 of the 7 left');
-});
-
-test('the largest guns keep the count, and a gun no longer directed fires only by eye',()=>{
- const u=unit('imperial'),p=u.p,idx=new Map(p.modules.map((m,i)=>[m.part,i])),d1=idx.get(p.fireControlSlots.sensors[0][0]),mounts=p.surface.mounts;
- u.mods[d1]=0;const D=C.fireControlDirected(u),first=p.fireControlOrder.slice(0,15).map(([i])=>mounts[i]),rest=p.fireControlOrder.slice(15).map(([i])=>mounts[i]);
- assert.equal(D.size,15);for(const m of first)assert.ok(D.has(m),'kept: '+m.id);for(const m of rest)assert.equal(C.mountDirected(u,m),false,'lost: '+m.id);
- for(let k=1;k<p.fireControlOrder.length;k++)assert.ok((mounts[p.fireControlOrder[k-1][0]].volleyTT||0)>=(mounts[p.fireControlOrder[k][0]].volleyTT||0),'largest volley first');
- const t={id:'t',p:{len:150},shieldMax:0,shield:0},gun=rest.find(m=>m.gun>0&&!m.manualFire);assert.ok(gun,'a gun that lost its direction');
- assert.equal(C.mountFireGate(u,t,gun,3000),0,'beyond eye range (2 km)');assert.equal(C.mountFireGate(u,t,gun,1500),1,'within it');
- assert.equal(C.mountFireGate(u,t,first.find(m=>m.gun>0&&!m.manualFire),3000),1,'a gun still directed');
+test('a ship without a tracking sensor fires its main guns past its sight, two seconds after it begins its lock',()=>{
+ // Before: the Dreadnaughts, the Lucrehulk, the Munificent, the Recusant, the Providence and the Invisible Hand had no slot, held no lock and never fired beyond 1–2 km.
+ for(const key of ['dreadnaught','munificent']){const a=unit(key),b=unit(key,'b',1);assert.equal(C.shipTrackSlots(a),0,key);b.pos=[8000,0,0];a.yaw=.35;b.yaw=Math.PI/2;
+  for(const u of [a,b])u.order={...u.order,type:'hold',power:'balanced'};b.order.fire=false;const w=C.fleetBattle([a,b],true);w.seed=7;let at=null,spent=0;for(let i=0;i<20;i++){C.fleetTick(w,.5);const v=a.surfaceLastFire?.spent||0;if(v>1){at??=w.time;spent+=v;}}
+  assert.ok(at>=C.GUN_LOCK.acquireS&&at<=C.GUN_LOCK.acquireS+1.01,`${key}: the first volley at ${at} s`);assert.ok(spent>20,`${key}: ${spent} TT in 10 s`)/* measured: the Munificent 27.8 TT from its 200 GT guns (its bow gun is still charging) */;}
 });
 
 // Physics review round 3: the trial's flown ship marked its guns once, when boarded, so a ship that lost its bridge fired past eye range.
-// trialFireControlRefresh (js/app.js) marks them again whenever the count changes. Run here on the source itself, with the ISD as the flown ship.
-test('the trial\'s flown ship marks its guns again as its count changes: past 2 km only while directed',()=>{
+// trialFireControlRefresh (js/app.js) marks them again whenever that changes. Run here on the source itself, with the Imperial I as the flown ship.
+test('the trial\'s flown ship marks its guns again as its bridges go: past its sight only while one stands',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cut=name=>{const i=app.indexOf('function '+name+'(');assert.ok(i>=0,name);const j=app.indexOf('\nfunction ',i+1);return app.slice(i,j);};
  const u=unit('imperial'),p=u.p,X=vm.createContext({C,u,trial:null});vm.runInContext(cut('trialFireControlState')+'\n'+cut('trialFireControlRefresh')+'\nfunction trialSystemsUnit(){return u;}',X);
- const guns=p.surface.mounts.filter(m=>m.controlled!=null),turrets=guns.map(m=>({id:m.id,k:'x',reach0:5000,reach:5000}));X.trial={p,craft:false,turrets};
- const run=()=>vm.runInContext('trialFireControlRefresh()',X),far=t=>t.reach>3000;assert.ok(guns.some(m=>m.controlled===true),'directed guns');
- run();for(const [i,t] of turrets.entries())assert.equal(far(t),guns[i].controlled===true,'boarded whole: '+t.id);
- const bridges=p.modules.flatMap((m,i)=>m.k==='bridge'?[i]:[]);for(const i of bridges)u.mods[i]=0;run();
- /* 2026-12-10 #78 expectation changed 2,000 → 1,000 m (docs/bridge-eye-range-2026-12-10.md): a ship with no bridge left sees FIRE_CONTROL.visualMinM. This test reads the removed example 'imperial' and was failing before the change (one of the known failures), so the new figure has not been run here. */
- for(const t of turrets){assert.equal(t.reach,C.FIRE_CONTROL.visualMinM,'no bridge: every gun sees out to 1 km ('+t.id+')');assert.equal(t.eyeM,C.FIRE_CONTROL.visualMinM);assert.equal(t.controlled,false);}
- for(const i of bridges)u.mods[i]=1;run();for(const [i,t] of turrets.entries()){assert.equal(far(t),guns[i].controlled===true,'restored: '+t.id);if(guns[i].controlled)assert.equal(t.eyeM,undefined);}
+ const turrets=guns(u).map(m=>({id:m.id,k:'x',reach0:5000,reach:5000}));X.trial={p,craft:false,turrets};const run=()=>vm.runInContext('trialFireControlRefresh()',X);
+ run();for(const t of turrets){assert.equal(t.reach,5000,'boarded whole: '+t.id);assert.equal(t.controlled,true);assert.equal(t.eyeM,undefined);}
+ const B=bridges(p);for(const i of B)u.mods[i]=0;run();for(const t of turrets){assert.equal(t.reach,C.FIRE_CONTROL.visualMinM,'no bridge: every gun sees out to 1 km ('+t.id+')');assert.equal(t.eyeM,C.FIRE_CONTROL.visualMinM);assert.equal(t.controlled,false);}
+ for(const i of B)u.mods[i]=1;run();for(const t of turrets){assert.equal(t.reach,5000,'restored: '+t.id);assert.equal(t.eyeM,undefined);}
  assert.ok(/C\.syncPowerLossDisabled\(me\);trialFireControlRefresh\(\);/.test(app),'trialGunnery calls it each frame');
 });
-
-test('a profile made before keeps its number; every use reads the count that stands',()=>{
- const u=unit('cr90');delete u.p.fireControlSlots;delete u.p.fireControlOrder;for(const i of u.p.modules.flatMap((m,i)=>m.k==='bridge'?[i]:[]))u.mods[i]=0;
- assert.equal(C.fireControlSlotsNow(u),u.p.fireControlTurrets,'no record: the profile\'s number');assert.equal(C.fireControlDirected(u),null);
- for(const m of u.p.surface.mounts)if(m.controlled!=null)assert.equal(C.mountDirected(u,m),m.controlled,'the profile\'s marks');
+test('a profile made before, whose guns outside the count are marked false, directs them too; only its trench rows fire by eye',()=>{
+ const u=unit('munificent'),all=guns(u);all.forEach((m,i)=>{m.controlled=i===0;});Object.assign(u.p,{fireControlTurrets:1,fireControlOrder:[[0,1]]});assert.ok(all.every(m=>C.mountDirected(u,m)===true));
+ all[1].trenchAggregate=true;assert.equal(C.mountDirected(u,all[1]),false);
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
- assert.ok(!/\bm\??\.controlled===false/.test(core),'the gate, the eye spread and the power tier read mountDirected');
- assert.ok(/mountDirected\(u,m\)===false&&d>FIRE_CONTROL\.visualM/.test(core));assert.ok(/eye=mountDirected\(u,m\)===false/.test(core));assert.ok(/tier:mountDirected\(u,m\)===false\?1:0/.test(core));
- assert.ok(/eye=!!m&&C\.mountDirected\(u,m\)===false/.test(app),'the trial\'s turret state');
+ assert.ok(/eye=mountDirected\(u,m\)===false/.test(core));assert.ok(/tier:mountDirected\(u,m\)===false\?1:0/.test(core));assert.ok(/eye=!!m&&C\.mountDirected\(u,m\)===false/.test(app),'the trial\'s turret state');
 });

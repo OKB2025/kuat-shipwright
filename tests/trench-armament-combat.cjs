@@ -22,12 +22,12 @@ function design(counts = [{kind: 'monCal34', count: 100}], height = 80) {
   const stats = C.computeStats(ship), profile = C.fleetProfile(stats, ship.name, ship);
   /* 2026-11-29 fixture changed (gun stage 2, docs/gun-power-heat-spec-2026-11-28.md): a ship directs one turret unless it has more fire control, and
      a battery of N guns counts N; a row not directed fires by eye out to 2 km only. These fixtures test the rows' geometry and ledger at 4 km, so their rows are directed. */
-  for (const m of profile.surface?.mounts || []) if (m.controlled === false) m.controlled = true;
+  for (const m of profile.surface?.mounts || []) delete m.controlled;/* 2026-12-25 (user「主砲管制枠の機能を無くす」, docs/main-gun-choice-2026-12-25.md): the count is retired and a row fires by eye alone whatever its mark says, so the mark is taken off here: a mount without one is held by no gate */
   /* 2026-12-04 fixture changed (G-5, docs/judgment-audit-2026-12-04.md; user「古い判定、誤った判定を全て作り直して」): a ship in battle now counts its
      directed guns again from what stands (Core fireControlSlotsNow over p.fireControlSlots/p.fireControlOrder), and the marks above no longer decide.
      This hull has no bridge or fire-control room, so its 50-gun rows fell outside the count and stopped firing at 4 km. The record is taken off so the
      marks decide again, as for a profile made before G-5; the recount itself is tested in tests/fire-control-battle.cjs. */
-  delete profile.fireControlSlots; delete profile.fireControlOrder;
+  /* 2026-12-25: the count is retired; there is no record left to take off */
   /* 2026-12-07 fixture changed (Q-9, docs/judgment-audit-2026-12-04.md): the fleet table (gun bands and rule rows, a row fired by eye carrying the 2 km
      eye range) is now built from the mounts when the profile is made. The marks above are set after that, so the table is built again from them
      (Core fleetFireTable), or the rows kept the eye range and the decision paths saw no fire at 4 km. */
