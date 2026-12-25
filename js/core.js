@@ -18030,6 +18030,31 @@ function localFieldCoverOf(p){
 function localFieldMeetSpread(u,E,fw,ctx){if(!(E>0)||!localFieldState(u))return 0;const T=localFieldCoverOf(u.p);let kept=0;
  for(let f=0;f<6;f++){if(!(fw[f]>0))continue;for(const g of T[f]){let e=E*fw[f]*g.share;for(const i of g.fields){if(!(e>0))break;const r=localFieldMeet(u,i,e,ctx);kept+=e-r;e=r;}}}
  return kept;}
+// 2026-12-26 (user「ATATはだいぶ重装甲にしておいて」) A shot on a craft that has plating of its own (one on a craft without any takes the section it strikes, as before; the same was true of one with
+// a metre of armor). What is left behind the struck skin goes on in the shot's own direction and meets what lies on that line: the plating and the bodies that are armor themselves (worn as a
+// ship's), and the modules. The section is lost with the chance that is the share of the shot's energy that gets to a module inside; a gun or a sensor is only wrecked itself. The
+// frames of the section take the rest, and when they are gone the section is.
+function craftPlated(p){const P=p?.surface?.patches;return !!P?.length&&(!!surfacePlatedSkin(P).bvh||!!surfaceSolids(p));}
+function craftShotOn(ctx,u,o,hit,L,E,shot,Q){
+ const p=u.p,e=shot>0?shot:E,A=holeArea(e),PT=combatPlates(p),S=hullStructure(p),st=S.sec[L.section],sec=u.sec[L.section],mods=p.modules||[],FR=p.partitions?.frame||[Math.max(1,p.len||1),hullHalf(p)[1],hullHalf(p)[2]],back=Math.max(.03,Math.max(p.len||1,p.width||1)*1e-6);
+ const at=L.point/* a thin plate that lies on a thicker one may end within it: both are met from the struck point on */,d=norm(Array.isArray(hit.dir)?hit.dir:L.before?.dir||mul(L.point,-1)/* not known: towards the middle */),line=[],path=[],plates=[];let n=L.shots>0?L.shots:E/e,left=E/n,frame=0,armor=0,armorLeft=1,lost=false;
+ const skin=surfacePlatedSkin(p.surface.patches),solids=surfaceSolids(p);
+ if(skin.bvh){let from=L.before?0:back,k=0;for(;k<64;k++){const h=rayBVH(skin.bvh,surfaceAdd(at,d,from),d);if(!h)break;const t=from+h.t,g=skin.rows[skin.own[h.i]][0];from=t+1e-3;const cos=-dot(h.n,d);if(g.body||!(cos>1e-9))continue;const open=g.open?plateOpeningAt(g.open,h.p):null,row=PT.byPatch.get(g);if(row)line.push({t,row,l:g.armor.thickness*(1-(open?.k||0))/cos});}}
+ if(solids)for(const x of surfaceSolidWays(solids,at,d,Infinity)){if(x.host===L.before?.own&&!(x.from>back))continue;/* bored as the struck skin */const row=PT.byId.get(x.host+':body');if(row)line.push({t:x.from,row,l:(x.to-x.from)*(1-(surfaceSolidOpening(solids,x.i,surfaceAdd(at,d,x.from),surfaceAdd(at,d,x.to))?.k||0))});}
+ const outside=new Set((p.surface.devices||[]).filter(q=>q.external).map(q=>q.module));mods.forEach((m,i)=>{if(m.k==='weapon'||m.k==='sensor')outside.add(i);});if(L.via>=0){outside.add(L.via);line.push({t:-1,i:L.via});}
+ mods.forEach((m,i)=>{if(m.k==='hull'||i===L.via)return;const c=[((m.at??.5)-.5)*FR[0],(m.y??0)*FR[1],(m.z??0)*FR[2]],h=Math.cbrt(modVol(p,m))/2;let a=0,b=Infinity;for(let k=0;k<3;k++){const q=c[k]-at[k];if(Math.abs(d[k])<1e-9){if(Math.abs(q)>h)return;continue;}const s=(q-h)/d[k],r=(q+h)/d[k];a=Math.max(a,Math.min(s,r));b=Math.min(b,Math.max(s,r));}if(a<b)line.push({t:a,i});});
+ for(const x of line.sort((a,b)=>a.t-b.t)){if(!(left>0)||!(n>0))break;
+  if(x.row){const s=plateState(u,x.row.id,ctx.time),was=s?.integrity;if(!(was>0)||!(x.l>0))continue;const met=n*was,r=boreLayer(left,met,A,x.row.dens,x.l,x.row.vol*was);s.integrity=plateWorn(ctx,u,x.row,was,Math.max(0,was-r.volume/x.row.vol));s.at=ctx.time;armor+=x.l;armorLeft=s.integrity;plates.push({id:x.row.id,name:x.row.name,before:+was.toFixed(3),after:+s.integrity.toFixed(3)});
+   if(r.left>0)left=((n-met)*left+met*r.left)/n;else if(n>met)n-=met;else left=0;continue;}
+  const m=mods[x.i],V=modVol(p,m),before=u.mods[x.i],enter=left*n,crew=u.crew,share=clamp(enter/e,0,1),b=boreLayer(left,n,A,modDens(m),Math.cbrt(V),V*(1-PEN.destroyed*(1-before)));combatModuleDamage(ctx,u,x.i,b.absorbed,Q,'shot',enter,n);
+  path.push({i:x.i,name:m.name,k:m.k,dmg:b.absorbed,enter,crewLost:Math.max(0,Math.round(crew-u.crew)),before:+before.toFixed(3),after:+u.mods[x.i].toFixed(3),y:m.y??0,z:m.z??0,at:m.at??.5});left=b.left;if(!outside.has(x.i)&&!lost&&ctx.rand()<share)lost=true;}
+ if(left>0&&n>0&&sec.s>0){const size=[S.dims[0]/u.sec.length,S.dims[1],S.dims[2]],l=Math.min(...size.map((v,i)=>v/Math.max(1e-9,Math.abs(d[i])))),r=boreLayer(left,n,A,st.dens,l,st.vol*(1-PEN.destroyed*(1-sec.s/sec.max)));sec.s-=r.absorbed;frame=r.absorbed;left=r.left;}
+ combatHitRecord(ctx,u,o,{sec:L.section,face:L.face,E,frame,path,fire:false,boom:null,out:left*n,...(armor>0?{armor,armorLeft}:{}),...(plates.length?{plates}:{})},L);return lost||sec.s<=0;
+}
+// o: the step's fire; hits: those of its hits that struck the hull. Returns the section that is lost, or -1.
+function craftPlatingMet(ctx,u,o,hits,hullHit,shot,Q){const w=h=>Math.max(0,h.direct||0)+Math.max(0,(h.energy||h.hull||0)-(h.ion||0)),all=hits.reduce((n,h)=>n+w(h),0);let gone=-1;
+ for(const hit of hits){const E=all>0?hullHit*w(hit)/all:0;if(!(E>0))continue;u.surfaceLastHit=null;const left=surfaceHit(ctx,u,hit.point,E,'shot',false,hit.dir),L=u.surfaceLastHit;if(!L?.handled){if(gone<0)gone=surfaceHitSide(u,hit.point,[1,0,0]).section;continue;}if(left>0&&craftShotOn(ctx,u,o,hit,L,left,shot,Q)&&gone<0)gone=L.section;}
+ return gone;}
 function combatResolve(ctx,u,o,dt,s){
  const p=u.p,DMG=ctx.damage??1,N=u.sec.length,Z=combatZones(p,N),Q=hullBreakTT(p)*COMBAT.quantum;
  heatTick(ctx,u,dt);
@@ -18082,8 +18107,9 @@ function combatResolve(ctx,u,o,dt,s){
  // face it does not stand, and fire from inside it or a round meets none. A shot that came through there takes the section as with no field
  // up (the share `bare`; a whole shot is drawn by it). It asked only whether the field was up, so a craft struck from behind with its field
  // facing ahead took the armour's spread.
- if(hullHit>0&&!u.dead&&craftUnit(u)&&(!(u.shield>0)||bare>=1-1e-9||bare>0&&ctx.rand()<bare)){const struck=h=>h.point&&((h.direct||0)>0||(h.energy||h.hull||0)>(h.ion||0)),lk=received.leakByKey||{},came=h=>(h.direct||0)>0||h.shieldKey==null||!(u.shield>0)||(lk[h.shieldKey]??1)>0/* physics re-review 2026-12-04: a hit the field kept is not where the shot struck */,pointHit=o.hits?.find(h=>struck(h)&&came(h))||o.hits?.find(struck);let si;
-  if(pointHit)si=Math.floor(combatZoneAt(p,pointHit.point,hullHalf(p))/6);else{const weights=oh.zw?.some(w=>w>0)?oh.zw:Z.A;let pick=ctx.rand()*weights.reduce((n,w)=>n+w,0);const zone=weights.findIndex(w=>(pick-=w)<0);si=Math.floor(Math.max(0,zone)/6);}
+ if(hullHit>0&&!u.dead&&craftUnit(u)&&(!(u.shield>0)||bare>=1-1e-9||bare>0&&ctx.rand()<bare)){const struck=h=>h.point&&((h.direct||0)>0||(h.energy||h.hull||0)>(h.ion||0)),lk=received.leakByKey||{},came=h=>(h.direct||0)>0||h.shieldKey==null||!(u.shield>0)||(lk[h.shieldKey]??1)>0/* physics re-review 2026-12-04: a hit the field kept is not where the shot struck */,met=o.hits?.some(h=>struck(h)&&came(h))?h=>struck(h)&&came(h):struck,pointHit=o.hits?.find(met);let si;
+  const plated=pointHit&&typeof craftPlated==='function'&&craftPlated(p);/* 2026-12-26 */if(plated){si=craftPlatingMet(ctx,u,o,o.hits.filter(met),hullHit,shot,Q);if(si<0||u.dead)return;}
+  else if(pointHit)si=Math.floor(combatZoneAt(p,pointHit.point,hullHalf(p))/6);else{const weights=oh.zw?.some(w=>w>0)?oh.zw:Z.A;let pick=ctx.rand()*weights.reduce((n,w)=>n+w,0);const zone=weights.findIndex(w=>(pick-=w)<0);si=Math.floor(Math.max(0,zone)/6);}
   si=clamp(si|0,0,N-1);if(!u.secLost.includes(si)){ctx.ev(u,`${SECTION_NAMES[si]||'区画'}に被弾`);combatSectionLost(ctx,u,si);combatStatus(ctx,u);}return;}
  const surfaceZones=!!p.surface?.patches?.length;let recs=0;
  // S-18: the energy share of hullHit when no hit carries a point (the fire that leaked through the main field, and the energy fire from inside
