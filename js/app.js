@@ -11562,7 +11562,7 @@ function trialFxStep(dt){for(const e of trial.fx){e.pos=tv.add(e.pos,e.vel,dt);e
 // 2026-12-25 (user「撃破の破壊表現や(ATATは膝から崩れ落ちて爆発など)」; docs/destruction-scenes-2026-12-25.md) Core says that a unit is dead and why, at once, and is done with it. What follows is only seen: a walker's
 // knees give way, its body comes down on them and then it blows up; a small craft spins away on fire; a ship burns from end to end before it parts; a vehicle on wheels blows up where it stands. What is
 // left flies, falls, strikes the ground and comes to lie on it (Core Motion.tumble), under the planet's own gravity. Which scene it is follows from the unit itself: legs, the ground under it, its size.
-const DEATH=Object.freeze({most:10/* scenes at once; the rest part at once, as they did */,puffs:480,ship:Object.freeze([.8,8]),craft:Object.freeze([.5,2.2])/* ★ s */,wait:.3/* ★ s the body lies before it blows up */,smoke:55/* ★ s a wreck on the ground smokes */});
+const DEATH=Object.freeze({most:10/* scenes at once; the rest part at once, as they did */,puffs:480,ship:Object.freeze([.8,8]),craft:Object.freeze([.5,2.2])/* ★ s */,wait:.6/* ★ s the body lies still before it blows up */,smoke:55/* ★ s a wreck on the ground smokes */});
 const rndDir=()=>tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),rnd=(a,b)=>a+Math.random()*(b-a);
 // Air there is to carry smoke and to slow what flies, as a share of that at the ground (0 in space).
 function trialAirAt(pos){if(trialSys().noBody)return 0;return typeof C.airShare==='function'?C.airShare(trialSys().planet,tv.len(pos)-trialSys().planet.radius):trial.ground?1:0;}
@@ -11590,6 +11590,11 @@ function fxSlam(pos,up,L,speed){
  const k=C.clamp(speed/12,.1,1.6);sndAt('walker_step',pos,{gain:Math.min(1.4,.5+k),pitch:C.clamp(Math.pow(18/L,.3),.45,1.6),near:L*6+30,far:6000});
  const f=trialFrame(Math.abs(up[1])<.9?tv.cross(up,[0,1,0]):tv.cross(up,[1,0,0]),up);for(let i=0;i<20;i++){const a=(i+Math.random())/20*Math.PI*2,out=tv.add(tv.scale(trialCol(f,0),Math.cos(a)),trialCol(f,2),Math.sin(a));fxPuff({pos:tv.add(pos,out,L*rnd(.2,.4)),vel:tv.add(tv.scale(out,speed*rnd(.5,1.1)),up,speed*rnd(.05,.2)),max:rnd(1.6,3),r0:L*.05,r1:L*rnd(.13,.26)*Math.sqrt(k),heat:0,fire:0,drag:1.7,rise:.2,k:.5*Math.min(1,k+.2),col:[142,128,110]});}
 }
+// What something that comes down with way on throws up before it: fans of dust, and clods that fall back.
+function fxPlough(pos,up,ahead,L,speed,n){
+ const side=tv.cross(ahead,up);for(let i=0;i<n;i++){const v=tv.add(tv.add(tv.scale(ahead,speed*rnd(.3,1.1)),side,speed*rnd(-.55,.55)),up,speed*rnd(.1,.6)),p=tv.add(tv.add(pos,side,L*rnd(-.07,.07)),ahead,L*rnd(-.02,.05));
+  fxPuff({pos:p,vel:v,max:rnd(.9,2.4),r0:L*.02,r1:L*rnd(.06,.15),heat:0,fire:0,drag:1.9,rise:-.5,k:.55,col:[150,137,120]});if(i%2)trial.fx.push({pos:p,vel:tv.scale(v,1.2),life:1.2,max:1.2,size:L*rnd(.003,.008),col:[120,106,88],g:9.8,drag:.4});}
+}
 // Where on the unit something bursts: a point of its skin in one of the sections (stern to bow), about the model's middle.
 function deathPoint(s,secs){const b=s.a.bounds,cuts=s.p?.sectionCuts||[.2,.4,.6,.8],l=skinPosed(s),sec=x=>cuts.filter(c=>(x-b[0])/Math.max(1e-6,b[3]-b[0])>=c).length,own=secs?.length?l.filter(p=>secs.includes(sec(p[0]))):l,p=own.length?own:l;return p.length?tv.sub(p[Math.floor(Math.random()*p.length)],s.a.center):[0,0,0];}
 // The scene of a unit that has just died: null when it has none (its charges were set off, or too many die at once or too far away).
@@ -11601,15 +11606,33 @@ function deathBegin(u){
   s={u,own,key,p:u.p,g,a,L,pos,vel,R,lost,boom,t:0,T:0,char:0,flash:0,next:0,seed:Math.random()*1e3,turrets:own?trial.turrets.flatMap(trialTurretDrawParts):spaceSurfaceTurrets(u,null)||[],foils:own?trialFoilDeployments():unitFoilDeployments(u)};
  const q=own?trial.rig:typeof spaceMountPose==='function'?spaceMountPose(u):null;if(g.rig?.links?.length){s.rig=g.rig;s.state=(q?.state||[]).map(v=>v&&typeof v==='object'?{...v}:v);s.links=q?.T?.length?q.T.map(t=>({R:[...t.R],t:[...t.t]})):M.place(g.rig,[],s.state);}
  const w=low&&s.rig&&!trialDriven(u.p)?own&&trial.walk?trial.walk.w:M.walker(s.rig):null;
- if(w){const body=Gfx.bodyBox(g);if(body){s.kind='walker';s.w=w;s.F=own&&trial.walk?[...trial.walk.F]:[...R];s.G=own&&trial.walk?[...trial.walk.G]:tv.sub(pos,trialApply(s.F,tv.sub(g.center,w.c)));s.body=body;const mid=lost.length?lost.reduce((a,b)=>a+b,0)/lost.length:4;
-   s.fall=M.fall({...w,feet:w.feet.map(f=>({...f}))},{points:deathCorners(s),box:body,first:mid>=2?1:-1,seed:s.seed,speed:w.go*w.speed||0});s.T=9*Math.sqrt(w.h/13.6);}}
+ if(w){const body=Gfx.bodyBox(g);if(body){s.kind='walker';s.w=w;s.F=own&&trial.walk?[...trial.walk.F]:[...R];s.G=own&&trial.walk?[...trial.walk.G]:tv.sub(pos,trialApply(s.F,tv.sub(g.center,w.c)));s.body=body;const keel=Gfx.bodyKeel(g);
+   s.fall=M.fall({...w,feet:w.feet.map(f=>({...f}))},{links:s.links,box:body,keel:keel.points,boxes:g.links.map(l=>l.box),areas:keel.areas,hurt:deathHurt(s,w),seed:s.seed,speed:w.go*w.speed||0});s.T=9*Math.sqrt(w.h/13.6);}}
  if(!s.kind){s.kind=low?'vehicle':C.craftUnit(u)||L<40?'craft':'ship';s.T=low?rnd(.35,.9):s.kind==='craft'?boom||lost.length>1?rnd(0,.12):rnd(...DEATH.craft):C.clamp(.9*Math.pow(L/100,.55),...DEATH.ship)*(boom?.55:1)*rnd(.85,1.15);
   s.spin=s.kind==='craft'?tv.add(tv.scale(trialCol(R,0),rnd(2,6)*(Math.random()<.5?-1:1)),rndDir(),rnd(.4,1.6)):s.kind==='ship'?tv.add(tv.scale(trialCol(R,2),rnd(-.012,.004)),trialCol(R,0),rnd(-.012,.012)):[0,0,0];}
  fxBlast(tv.add(pos,trialApply(R,deathPoint(s,lost))),vel,s.kind==='ship'?C.clamp(L*.12,8,260):L*.35,{small:L<300});sndAt(sndPick(L>150?'explosion_large':'explosion_craft','explosion_small'),pos,{gain:.8,near:Math.max(600,L*2),far:Math.max(2e4,L*30)});
  list.push(s);return s;
 }
-// What of a walker may touch the ground: the corners of its body, and of the head that hangs on it as it stands now.
-function deathCorners(s){const c=b=>Array.from({length:8},(_,k)=>[b[k&1?3:0],b[k&2?4:1],b[k&4?5:2]]),out=c(s.body);s.rig.links.forEach((l,i)=>{const b=s.g.links?.[i]?.box;if(l.kind==='mount'&&!l.leg&&b&&(l.parent<0||s.rig.links.some(q=>q.kind==='mount'&&q.parent===i)))out.push(...c(b).map(p=>C.Motion.at(s.links[i],p)));});return out;}
+// Where a unit was struck of late, on the model as built: p, the link it is on (i, -1: the body), its size e (TT) and way d. Taken from the hits the battle is about to count (B.extra), which are not changed.
+const hitMarks=new WeakMap();
+function spaceMarks(){
+ const B=trial.battle;if(!B?.extra?.size)return;for(const [id,x]of B.extra){if(!x.hits?.length)continue;const u=B.b.units.find(q=>q.id===id),g=u&&!u.dead&&(u.key===trial.asset?.key||u.manual?trial.asset:fleet.assets.get(u.key))?.geometry;if(!g?.links?.length||!g.center)continue;
+  const l=hitMarks.get(u)||[],T=(u.manual?trial.rig:typeof spaceMountPose==='function'?spaceMountPose(u):null)?.T,own=Gfx.bodyBox(g),off=(p,b)=>b?Math.hypot(...[0,1,2].map(j=>Math.max(b[j]-p[j],0,p[j]-b[j+3]))):Infinity;
+  for(const h of x.hits){const e=(h.direct||0)+(u.shield>0?0:h.energy||0);if(!(e>0)||!h.point?.every?.(Number.isFinite))continue;const p=tv.add(h.point,g.center);let i=-1,least=off(p,own);g.links.forEach((q,k)=>{const t=T?.[k],d=off(t?C.Motion.back(t.R,tv.sub(p,t.t)):p,q.box);if(d<least){least=d;i=k;}});l.push({p,i,e,d:h.dir||null,t:B.b.time||0});}
+  if(l.length>40)l.splice(0,l.length-40);hitMarks.set(u,l);}
+}
+// What of a walker is gone, by where it was struck (hitMarks, of the last 20 s) and by which sections were lost: the legs that were shot through, or its power. This is
+// what decides how it falls (Motion.fall).
+function deathHurt(s,w){
+ const legs=w.rig.legs,b=s.a.bounds,cuts=s.p?.sectionCuts||[.2,.4,.6,.8],sec=x=>cuts.filter(c=>(x-b[0])/Math.max(1e-6,b[3]-b[0])>=c).length,x=legs.map(l=>l.foot.c[0]),mid=(Math.min(...x)+Math.max(...x))/2,marks=(hitMarks.get(s.u)||[]).filter(m=>trial.battle.b.time-m.t<20),sum=marks.reduce((a,m)=>a+m.e,0),part=legs.map(l=>sum>0?marks.reduce((a,m)=>a+(l.ids.includes(m.i)?m.e:0),0)/sum:0),last=marks[marks.length-1],kick=last?.d||null;
+ if(s.boom)return {legs:[],power:false,kick};
+ // The legs the shots went to, if a good share of them did.
+ const shot=part.map((v,i)=>v>.12?i:-1).filter(i=>i>=0);if(part.reduce((a,v)=>a+v,0)>.3&&shot.length)return {legs:shot,kick};
+ // Else the legs that stand under what was lost, on the side it was struck from if it was one side; what lies between the legs carries their power.
+ const end=s.lost.length?s.lost.reduce((a,v)=>a+v,0)/s.lost.length:last?sec(last.p[0]):4,side=sum>0?marks.reduce((a,m)=>a+Math.sign(m.p[2])*m.e,0)/sum:0;
+ if(s.lost.length>2||Math.abs(end-2)<.75&&Math.max(...x)-mid>.1*(b[3]-b[0]))return {legs:Math.abs(side)>.7?legs.map((l,i)=>l.side===Math.sign(side)?i:-1).filter(i=>i>=0):[],power:Math.abs(side)>.7,kick};
+ const own=legs.map((l,i)=>Math.max(...x)-mid<.1*(b[3]-b[0])||(end>=2?x[i]>=mid:x[i]<mid)?i:-1).filter(i=>i>=0);return {legs:own,kick};
+}
 // A vehicle hit under way: it runs on, slowing, and comes down on the ground it was over.
 function deathRoll(s,dt){
  const up=tv.norm(s.pos),b=s.a.bounds,c=s.a.center,u=trialApplyT(s.R,up);let low=0;for(let j=0;j<3;j++)low+=Math.min((b[j]-c[j])*u[j],(b[j+3]-c[j])*u[j]);
@@ -11621,10 +11644,10 @@ function deathStep(dt){
  for(const s of list){
   s.t+=dt;s.flash=Math.max(0,s.flash-dt*3);const M=C.Motion,flown=s.own&&trial.battle?.me===s.u;/* the scene goes with the flown unit while it is flown: a lost craft's pilot is back in the ship before it ends */let done=s.t>=s.T;
   if(s.kind==='walker'){
-   // The head hangs down as the body goes, and is pushed up again by the ground it comes down on.
-   s.rig.links.forEach((l,i)=>{if(l.kind!=='mount'||l.parent>=0&&!s.rig.links.some(q=>q.kind==='mount'&&q.parent===i))return;const q=s.state[i]||(s.state[i]={yaw:0,el:0});q.el+=((s.fall.struck[1]?l.el[1]*.8:l.el[0]*.35)*M.RAD-q.el)*(1-Math.exp(-dt*(s.fall.struck[1]?3:1.4)));});
-   s.fall.points=deathCorners(s);M.sink(s.fall,dt);s.links=M.place(s.rig,s.fall.links,s.state);s.R=m3Mul(s.F,s.fall.body.R);s.pos=tv.add(s.G,trialApply(s.F,tv.sub(M.at(s.fall.body,s.g.center),s.w.c)));
-   const up=tv.norm(s.pos);if(s.fall.slam>0){const c=s.fall.C;fxSlam(tv.scale(tv.norm(tv.add(s.G,trialApply(s.F,tv.sub(M.at(s.fall.body,[c[0]+s.fall.e[0]*.6,c[1]-s.fall.e[1],c[2]]),s.w.c)))),trialSys().planet.radius),up,s.L,s.fall.slam);s.next=Math.min(s.next,.1);}
+   // Gravity, its joints and the ground (Motion.sink) say how it falls.
+   const f=M.sink(s.fall,dt);s.links=f.links;s.R=m3Mul(s.F,f.body.R);s.pos=tv.add(s.G,trialApply(s.F,tv.sub(M.at(f.body,s.g.center),s.w.c)));const up=tv.norm(s.pos);
+   if(f.slam>0||f.down!==null&&f.hit&&f.t-f.down<.55*f.k){const at=tv.add(s.G,trialApply(s.F,tv.sub(f.hit,s.w.c))),v=f.sim.v,go=Math.hypot(v[0],v[2]),ahead=trialApply(s.F,go>.5?[v[0]/go,0,v[2]/go]:[1,0,0]);
+    if(f.slam>0){fxSlam(at,up,s.L,f.slam);fxPlough(at,up,ahead,s.L,Math.max(6,go*1.6),16);s.next=Math.min(s.next,.1);}else if((s.dust=(s.dust||0)-dt)<=0){s.dust=.04;fxPlough(at,up,ahead,s.L,9*(1-(f.t-f.down)/(.7*f.k)),3);}}
    if(s.fall.rest>DEATH.wait)done=true;
   }else if(s.kind==='vehicle'){if(flown){s.pos=[...trial.P];s.vel=[...trial.V];}else deathRoll(s,dt);}
   else{if(flown){s.pos=[...trial.P];s.vel=[...trial.V];}else{s.vel=tv.add(s.vel,trialPull(s.pos),dt*Math.min(1,s.t/C.GRAVITY.liftFade));s.pos=tv.add(s.pos,s.vel,dt);}const a=tv.len(s.spin),k=s.kind==='craft'?Math.min(1,s.t*2.5):Math.min(1,s.t/Math.max(.5,s.T));if(a>1e-6)s.R=m3Mul(trialAxisMatrix(tv.scale(s.spin,1/a),a*k*dt),s.R);}
@@ -12224,6 +12247,7 @@ function spaceStep(dt){
  B.acc+=dt;B.orderT-=dt;
  while(B.acc>=SPACE_RULES.step){B.acc-=SPACE_RULES.step;if(B.orderT<=0){spaceOrders(b);B.orderT=2;}spaceSync();
   const before=new Map(b.units.map(u=>[u.id,{dead:u.dead,out:u.out}]));
+  if(typeof spaceMarks==='function')spaceMarks();
   const shots=C.fleetTick(b,SPACE_RULES.step,{rules:SPACE_RULES,extra:B.extra,boltGuns:B.me?new Set([B.me.id]):null/* v27 enemy gun fire at the flown ship lands only by the bolts that reach it */,gravity:!trialSys().noBody,planet:trialSys().noBody?null:{center:trialApplyT(B.E,tv.scale(B.O,-1)),radius:trialSys().planet.radius}/* v30 the planet in the battle's frame: gravity, lift and the fall of wrecks */,radial:true,onHit:(u,rec)=>{if(u.manual)hitcamOffer(u,rec,'taken');else if(B.me&&String(rec.src)===String(B.me.id))hitcamOffer(u,rec,'dealt');}});B.extra=new Map();spaceShots(shots);
   spaceBumps(b.bumps);spaceBump(B.me);spaceSweepMark(b.time);spaceDockStep(SPACE_RULES.step);trialWingStep(SPACE_RULES.step);trialTargetsRespawn(SPACE_RULES.step);trialSpaceHoldBattle()/* X-6 */;
   // A stationary target put out in the trial stays where and as it was put (hits, bumps and station-keeping do not move it).

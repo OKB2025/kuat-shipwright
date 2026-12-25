@@ -4,21 +4,26 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),flight=trialOf(root),{C,G,near}=flight,M=C.Motion,DEG=180/Math.PI,app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
 const plain=v=>JSON.parse(JSON.stringify(v)),made=()=>{const w=smallWalker(C);settled(C,w.s);return w;},corners=b=>Array.from({length:8},(_,k)=>[b[k&1?3:0],b[k&2?4:1],b[k&4?5:2]]);
 
-test('a walker falls on its knees: one end first, then the other, its feet where they stood, its body down on the ground and still',()=>{
- const w=made(),g=G.fleetGeometry(w.s),k=M.walker(g.rig),body=G.bodyBox(g),points=corners(body),low=s=>Math.min(...points.map(p=>M.at(s.body,p)[1]))-k.c[1];
- near(body,[0,4,-1.5,8,6.4,1.5],.01,'the body that no joint and no mount moves');
- const fell=first=>{const s=M.fall(k,{points,box:body,first,seed:3}),seen=[];for(let i=0;i<60*6;i++){M.sink(s,1/60);seen.push({t:s.t,pitch:s.pitch*DEG,y:low(s),slam:s.slam,rest:s.rest,feet:s.feet.map(f=>f.x)});}return {s,seen};};
- for(const first of [1,-1]){const {s,seen}=fell(first),blow=seen.find(q=>q.slam>0),end=seen[seen.length-1];
-  // The end that gives way first goes down first: nose down (pitch below 0) when it is the front.
-  const lean=seen.filter(q=>q.t<=blow.t).reduce((a,q)=>Math.abs(q.pitch)>Math.abs(a)?q.pitch:a,0);assert.equal(Math.sign(lean),-first,'leans to the end that went first: '+lean);assert.ok(Math.abs(lean)>8&&Math.abs(lean)<45,lean+'°');
-  // It comes down slower than it would fall freely and faster than it would be let down: 4 m of free fall end at 8.9 m/s after .9 s.
-  assert.ok(blow.t>.9&&blow.t<2.5,`strikes after ${blow.t} s`);assert.ok(blow.slam>2&&blow.slam<Math.sqrt(2*9.8*4),`at ${blow.slam} m/s`);assert.ok(seen.filter(q=>q.slam>0).length<=2,'a blow for either end, told once');
-  assert.ok(seen.every(q=>q.y>-.15),'it does not go into the ground: '+Math.min(...seen.map(q=>q.y)));assert.ok(Math.abs(end.y)<.05&&Math.abs(end.pitch)<3&&end.rest>1,'it lies flat and still: '+JSON.stringify(end));
-  // Its feet stay under it: none leaves its place by more than half the height of its hips.
-  s.feet.forEach((f,i)=>assert.ok(Math.abs(f.x-k.feet[i].x)<k.h/2,'foot '+i));
-  // Every link of the legs is placed, each joint still where its leg and the body meet.
-  assert.equal(s.links.length,g.rig.links.length);for(const l of w.legs){const i=g.rig.links.findIndex(q=>q.id===l.hip),c=w.part(l.hip).c;near(M.at(s.links[i],c),c,1e-6,'a hip joint turns about itself on the body');}}
- assert.deepEqual(plain(fell(1).s.links),plain(fell(1).s.links),'the same fall every time: no chance but the seed');
+// 2026-12-25 (user「破壊され方により倒れ方も変わるように。これは前足が破壊された場合、実際に重力でシミュレーションして倒せない？」): the test of the fall that was written down in advance (one end, then the other, flat on its belly) gave way to these.
+const fallOf=(w,g,hurt,speed=0,seed=3)=>{const k=M.walker(g.rig),box=G.bodyBox(g),keel=G.bodyKeel(g);return {k,box,f:M.fall(k,{links:M.place(g.rig,[],[]),box,keel:keel.points,boxes:g.links.map(l=>l.box),areas:keel.areas,hurt,seed,speed})};};
+// The energy of all its bodies in motion and height, by its weight and height at the start.
+const energyOf=(f,k)=>f.bodies.reduce((a,b,i)=>{const v=f.sim.v.slice(i*3,i*3+3);return a+b.m*(9.8*(f.sim.x[i*3+1]-k.c[1])+(v[0]**2+v[1]**2+v[2]**2)/2);},0)/(f.M*9.8*k.h);
+test('a walker falls by gravity alone, and by what was shot away: over its fore legs on its head, back on its hind legs, over the side, or down where it stands',()=>{
+ const w=made(),g=G.fleetGeometry(w.s),rig=g.rig,x=rig.legs.map(l=>l.foot.c[0]),mid=(Math.min(...x)+Math.max(...x))/2,all=rig.legs.map((_,i)=>i),fore=all.filter(i=>x[i]>mid),hind=all.filter(i=>x[i]<mid),port=all.filter(i=>rig.legs[i].side<0);assert.deepEqual([fore.length,hind.length,port.length],[2,2,2]);
+ near(G.bodyBox(g),[0,4,-1.5,8,6.4,1.5],.01,'the body that no joint and no mount moves');const keel=G.bodyKeel(g);near([Math.min(...keel.points.map(p=>p[1]))],[4],.01);assert.equal(keel.areas.length,rig.links.length+1);assert.ok(keel.areas.every(v=>v>=0)&&keel.areas[rig.links.length]>30,'the plating of the body: '+keel.areas[rig.links.length]);
+ const run=(hurt,speed)=>{const {k,f}=fallOf(w,g,hurt,speed),from=energyOf(f,k);let most=from,gap=0,deep=0,blow=0,at=0,roll=0,pitch=0;const first=f.body.t.slice();for(let i=0;i<60*8&&f.rest<.6;i++){M.sink(f,1/60);if(f.slam>blow){blow=f.slam;at=f.t;}most=Math.max(most,energyOf(f,k));
+   for(const j of f.joints){const e=q=>{const R=Array.from(f.sim.R.slice(q*9,q*9+9));return R;},a=C.add(Array.from(f.sim.x.slice(j.A*3,j.A*3+3)),M.ap(e(j.A),j.ra)),b=C.add(Array.from(f.sim.x.slice(j.B*3,j.B*3+3)),M.ap(e(j.B),j.rb));gap=Math.max(gap,C.len(C.sub(a,b)));}
+   for(const p of keel.points)deep=Math.min(deep,M.at(f.body,p)[1]-k.c[1]);if(Math.abs(f.pitch)>Math.abs(pitch))pitch=f.pitch;const r=Math.atan2(f.body.R[5],f.body.R[4]);if(Math.abs(r)>Math.abs(roll))roll=r;}
+  // Nothing drives it but its weight and the way it had on; it hangs together; it stays above the ground but for the dent it makes; it comes to lie still.
+  assert.ok(most<from+.03+(speed||0)**2/9.8/k.h,`no energy out of nowhere: ${from} → ${most}`);assert.ok(gap<.03*k.h,'its joints hold together: '+gap);assert.ok(deep>-.2*k.h,'not into the ground: '+deep);assert.ok(f.rest>=.6&&f.t<8,'it lies still after '+f.t);assert.ok(f.links.every(l=>l.R.every(Number.isFinite)&&l.t.every(Number.isFinite)));
+  return {f,k,pitch:pitch*DEG,roll:roll*DEG,blow,at,moved:M.at(f.body,[4,5,0])[0]-4,high:M.at(f.body,[4,5.2,0])[1]};};
+ const a=run({legs:fore});assert.ok(a.pitch<-15&&Math.abs(a.roll)<25,`nose down ${a.pitch}°`);assert.ok(a.at>.4&&a.at<2.5&&a.blow>2&&a.blow<15,`a blow of ${a.blow} m/s after ${a.at} s`);
+ const b=run({legs:hind});assert.ok(b.pitch>15,`back on its stern ${b.pitch}°`);
+ const c=run({legs:port});assert.ok(c.roll*Math.sign(1)!==0&&Math.abs(c.roll)>12,`over the side ${c.roll}°`);const d=run({legs:all.filter(i=>!port.includes(i))});assert.ok(Math.sign(d.roll)===-Math.sign(c.roll),'and over the other: '+d.roll);
+ const e=run({legs:[],power:false});assert.ok(e.high<4.2,'without power it sinks down: '+e.high);
+ // One that was walking goes further before it lies still.
+ const run2=run({legs:fore},6);assert.ok(run2.moved>a.moved+1,`${a.moved} m, at 6 m/s ${run2.moved} m`);
+ assert.deepEqual(plain(run({legs:fore}).f.links),plain(a.f.links),'the same fall every time: no chance but the seed');
 });
 
 test('a piece of a wreck flies on in space, falls under a planet, strikes the ground, tumbles and comes to lie on it',()=>{
@@ -56,7 +61,7 @@ async function stage(s,{len,space=0,p={},...unit}={}){
 
 test('a walking target shot down on the ground: its fall, the blow, then the blast and its legs, its head and its body as parts that come to lie there',async()=>{
  const w=made(),{t,u}=await stage(w.s);frames(.1);assert.deepEqual([t.dying.length,t.wrecks.length],[0,0],'nothing happens to one that lives');u.dead=true;u.fate='hull';u.secLost=[4];frame(1/60);
- assert.equal(t.dying.length,1);const s=t.dying[0];assert.equal(s.kind,'walker');assert.equal(s.fall.legs.filter(l=>l.give<Infinity).length,2,'two legs give way first');
+ assert.equal(t.dying.length,1);const s=t.dying[0];assert.equal(s.kind,'walker');assert.deepEqual([...new Set(s.fall.joints.filter(j=>j.broken).map(j=>j.leg))].map(i=>s.rig.legs[i].foot.c[0]>4),[true,true],'the two fore legs, under the section that was lost, are gone');
  const drawn=plain(call('deathDraw'))[0];assert.deepEqual([drawn.key,drawn.dead,drawn.links.length],['other',false,s.rig.links.length],'it is drawn as it falls, whole');
  let burst=null,at=0;frames(8,now=>{if(!burst&&t.wrecks.length){burst=[...t.wrecks];at=now;}});assert.ok(at>1.5&&at<5,`it blows up after ${at} s`);assert.ok(sounds.some(q=>q.name==='walker_step'),'the blow is heard');assert.ok(sounds.some(q=>q.name==='explosion_large'));
  // Four legs, the head with the guns on it, and the body in two.
@@ -99,10 +104,21 @@ test('a vehicle without legs hit under way runs on, slowing, and does not hang i
  const from=[...d.pos];frames(.5);assert.ok(d.pos[0]-from[0]>14,'it goes on: '+(d.pos[0]-from[0]));const fast=C.len(d.vel);frames(3);near([high(d.pos)],[rest],.06,'down on the ground');assert.ok(C.len(d.vel)<fast*.3,'and nearly stopped: '+C.len(d.vel));flight.stop();
 });
 
-test('a body far smaller than what it carries comes down without being thrown about',()=>{
- const w=made(),g=G.fleetGeometry(w.s),k=M.walker(g.rig),c=[4,5.2,0];
- for(const [box,reach] of [[[3.5,4.8,-.5,4.5,5.6,.5],4],[[4,5,0,4,5,0],4]])for(const dt of [1/144,1/60,.05,2]){const s=M.fall(k,{points:corners([c[0]-reach,4.6,-.9,c[0]+reach,6.2,.9]),box,first:1,seed:3});let up=-1e9,fast=0;for(let t=0;t<8;t+=dt){M.sink(s,dt);up=Math.max(up,s.d[1]);fast=Math.max(fast,Math.abs(s.vy));}
-  assert.ok(Number.isFinite(s.d[1])&&Number.isFinite(s.pitch),'a number');assert.ok(up<.3&&fast<12,`rises ${up} m, ${fast} m/s at dt ${dt}`);}
+test('a body far smaller than what it carries comes down without being thrown about, at any length of step',()=>{
+ const w=made(),g=G.fleetGeometry(w.s),k=M.walker(g.rig),keel=G.bodyKeel(g);
+ for(const box of [[3.5,4.8,-.5,4.5,5.6,.5],[4,5,0,4,5,0]])for(const dt of [1/144,1/60,.05,.5]){const f=M.fall(k,{links:M.place(g.rig,[],[]),box,boxes:g.links.map(l=>l.box),areas:keel.areas,hurt:{legs:[0,1]},seed:3}),y0=f.sim.x[1];let up=-1e9,fast=0;for(let t=0;t<6;t+=dt){M.sink(f,dt);up=Math.max(up,f.sim.x[1]-y0);fast=Math.max(fast,Math.abs(f.sim.v[1]));}
+  assert.ok(Number.isFinite(f.sim.x[1])&&Number.isFinite(f.pitch),'a number');assert.ok(up<.6&&fast<14,`rises ${up} m, ${fast} m/s at dt ${dt}`);}
+});
+
+test('where a walker was struck says which legs are gone: the leg the shots went to, else those under the section that was lost, on the side it was struck from',async()=>{
+ const w=made(),{t,u,geometry:g}=await stage(w.s),x=g.rig.legs.map(l=>l.foot.c[0]);t.battle.extra=new Map();t.battle.b.time=100;const gone=(hits,o={})=>{flight.x.u=u;flight.run('hitMarks.delete(u);');t.battle.extra.set('u1',{hits});flight.run('spaceMarks();');flight.x.s={u,p:u.p,a:g,g,lost:o.lost||[],boom:!!o.boom,rig:g.rig};return plain(flight.run('deathHurt(s,C.Motion.walker(s.rig))'));};
+ const at=(p,e=5,d)=>({point:C.sub(p,g.center),energy:e,direct:0,dir:d}),knee=i=>g.rig.legs[i].P[1],fore=[0,1,2,3].filter(i=>x[i]>4),hind=[0,1,2,3].filter(i=>x[i]<4);
+ for(const i of [0,1,2,3])assert.deepEqual(gone([at(knee(i)),at(knee(i))],{lost:[4]}).legs,[i],'the leg that was struck, '+i);
+ assert.deepEqual(gone([],{lost:[4]}).legs,fore);assert.deepEqual(gone([],{lost:[0]}).legs,hind);assert.equal(gone([],{lost:[2]}).power,false,'the middle of the body carries the power');assert.equal(gone([],{boom:true,lost:[4]}).power,false);
+ // From one side: the legs on that side.
+ const side=gone([at([4,5.2,1.5]),at([4,5.2,1.5])],{lost:[2]});assert.deepEqual(side.legs.map(i=>g.rig.legs[i].side),[1,1]);near(gone([at(knee(0),5,[-1,0,0])]).kick,[-1,0,0],1e-9,'the way the shot went');
+ // A hit the shield took leaves no mark.
+ u.shield=5;assert.deepEqual(gone([at(knee(0))],{lost:[0]}).legs,hind);u.shield=0;flight.stop();
 });
 
 test('a patrol\'s fight is not cleared away while a ship still burns',()=>{

@@ -26371,9 +26371,11 @@ const MOTION=Object.freeze({
  leg:Object.freeze({ankle:.35/* a last joint lower than this share of the leg's height is the foot's */,parallel:.984/* cos 10.3°: the side a hip is set on may slope a little */,one:.02/* hinges nearer to each other than this share of the leg's height are one */,play:8/* ★ a hinge gives this many degrees sideways: legs that swing only fore and aft can still turn the vehicle */,ground:.03/* what comes this near the lowest point, in shares of the joints' height, stands on the ground */}),
  // A barrel that runs back at each shot (f.fire.recoil), measured from the recording's heavy guns: by about .35 of its length, and out again within .43 s (sooner when the next shot comes sooner).
  kick:Object.freeze({back:.35,time:.43,curve:.7}),
- // ★ A walker shot down (Motion.fall, sink) and the pieces of a wreck (tumble): how stiffly a leg that holds keeps its hip up and the ground its corners (in weights per hip's height), the lean (°) at which the legs
- // that still hold go too, what a leg that gave way still carries of its load at once and how fast it loses the rest (s, for hips 13.6 m up), what its folding takes up; the share of the speed a blow gives back; friction.
- fall:Object.freeze({leg:400,ground:800,tilt:5,keep:.12,fade:.18,drag:.5,bounce:.18,rub:.6}),
+ // ★ A walker shot down (Motion.fall, sink) and the pieces of a wreck (tumble). load: the body with all that is in it, to its plating's share of the mass; the torque a joint's brake bears, as a share of the vehicle's weight times
+ // its hips' height (hold; ankle: a foot's; neck: a head's, by the head's own weight), what is left of it in a leg shot through (broken) and without power (slack, within fade s), how much more its stops bear (stop), and after how many s what still stands gives way too (last) and has then come down (sag);
+ // kick: the speed a blow gives such a leg, soft: how far the ground gives under the vehicle's weight (both by the hips' height); rub, plough: friction under the feet and under what digs in; calm: s after the first blow
+ // from which the ground takes up what is left of its motion, settle: how soon, end: s after it by which it lies still; steps a second; times for hips 13.6 m up. bounce, scrape: the share of its speed a piece keeps in a blow, and its friction.
+ fall:Object.freeze({load:2.2,hold:.04,ankle:.015,neck:.5,broken:.02,slack:.01,fade:.2,last:2.4,sag:5,stop:4,kick:.6,soft:.0006,rub:.9,plough:.3,calm:.2,settle:9,end:2,steps:600,bounce:.18,scrape:.6}),
 });
 // The settings a joint or a mount keeps (p.motion): members, what it moves (a list left empty on purpose moves nothing; no list: what Motion.owners works out), and how far it turns (without them:
 // the ranges of MOTION). A joint's lo and hi are degrees about its own axis, structFrame(p).up, so they mean the same however the part is turned; a mirrored twin turns the other way round.
@@ -26598,34 +26600,80 @@ const Motion=(()=>{
    const Y=clamp(y,l.yaw[0]*RAD,l.yaw[1]*RAD),E=clamp(e,l.el[0]*RAD,l.el[1]*RAD),k=l.rate*RAD*dt;s.off=l.next>=0?0:Math.max(Math.abs(y-Y),Math.abs(e-E))/RAD;const near=l.yaw[1]-l.yaw[0]>=360-1e-6?wrap:x=>x/* one that goes all the way round takes the shorter way */;s.yaw=near(s.yaw+clamp(near(Y-s.yaw),-k,k));s.el+=clamp(E-s.el,-k,k);s.left=Math.max(Math.abs(near(Y-s.yaw)),Math.abs(E-s.el))/RAD;T[i]=hinge(up,l.o,mountTurn(l,s));});return T;
  }
  // ---- shot down ----
- // 2026-12-25 (user「撃破の破壊表現や(ATATは膝から崩れ落ちて爆発など)」) The fall of a walker, for its picture only: nothing of a fight is worked out here. Its knees give way at one end first and the body comes down on them, then the
- // others go. The body is one mass that turns about its middle; a leg that still holds pushes back at its hip as it did, one that has given way takes up a part of its load and folds past its stops; the
- // feet stay where they stood. points: what may touch the ground, in the body's own frame (the corners of the body and the head); box: the body, whose middle is taken for its centre of mass. first: 1 the front goes first, -1 the hind legs. No chance in it but seed.
+ // 2026-12-25 (user「撃破の破壊表現や(ATATは膝から崩れ落ちて爆発など)」「破壊され方により倒れ方も変わるように。これは前足が破壊された場合、実際に重力でシミュレーションして倒せない？」) The fall of a walker, for its picture only: nothing of a
+ // fight is worked out here. No course of it is written down: the body, the head and every segment of the legs are rigid bodies with a mass, joined at the design's own joints, and gravity does the rest. A joint that is whole
+ // holds its angle like a brake, up to the torque it can bear, and then gives; one of a leg that was shot through holds next to nothing and has lost its stops; without power every brake slackens. What touches the ground
+ // is held up by it and rubs on it. So the way it falls follows from what was destroyed: the fore legs, and it goes down on its head over them, its hind legs stretched out behind (the user's film「ATATの崩れ方」);
+ // the hind legs, and it sits down; those of one side, and it rolls over; its power, and it drops where it stands. (Position based rigid bodies in small steps: Müller et al. 2020.)
  const chance=(seed,i)=>{const x=Math.sin(seed*12.9898+i*78.233)*43758.5453;return x-Math.floor(x);};
- function fall(w,{points,box=null,first=1,seed=0,speed=0}){
-  const rig=w.rig,lo=[0,1,2].map(j=>box?box[j]:Math.min(...points.map(p=>p[j]))),hi=[0,1,2].map(j=>box?box[j+3]:Math.max(...points.map(p=>p[j]))),C=lo.map((v,j)=>(v+hi[j])/2),far=[0,1,2].map(j=>Math.max(...[...points,...rig.legs.map(l=>l.P[0])].map(p=>Math.abs(p[j]-C[j])))),e=lo.map((v,j)=>Math.max((hi[j]-v)/2,far[j]*.3,.05*w.h))/* a body far smaller than what it carries turns no lighter than this */,now=pose(w),k=Math.sqrt(w.h/13.6),hips=rig.legs.map(l=>l.P[0]);
-  // What each leg carries while the vehicle stands: loads that keep it level, as far as its legs stand round its middle.
-  const n=hips.length,x=hips.map(p=>p[0]-C[0]),z=hips.map(p=>p[2]-C[2]),mx=x.reduce((a,b)=>a+b,0)/n,mz=z.reduce((a,b)=>a+b,0)/n,sx=x.reduce((a,b)=>a+(b-mx)**2,0),sz=z.reduce((a,b)=>a+(b-mz)**2,0),load=hips.map((_,i)=>Math.max(.05,1/n-(sx>1e-6?mx*(x[i]-mx)/sx:0)-(sz>1e-6?mz*(z[i]-mz)/sz:0))),sum=load.reduce((a,b)=>a+b,0);
-  const ends=new Set(w.home.map(p=>Math.sign(Math.round(p[0]/(.1*w.h)))));
-  return {w,C,e,k,points,t:0,speed,vy:0,pitch:w.pitch,roll:w.roll,vp:ends.size>1?0:first*-.2/k,vr:0,d:sub(at(now.body,C),C),feet:w.feet.map(f=>({x:f.x,z:f.z,yaw:f.yaw,up:f.up})),rest:0,slam:0,struck:[false,false],body:now.body,links:now.links,
-   legs:rig.legs.map((l,i)=>({leg:{...l,lim:l.lim.map(()=>[-2.9,2.9])},load:load[i]/sum,y:at(now.body,hips[i])[1],give:ends.size>1&&Math.sign(w.home[i][0])!==first?Infinity:.3*k*chance(seed,i),late:.12*k*chance(seed,i+20)}))};
+ const qMat=q=>{const [x,y,z,w]=q;return [1-2*(y*y+z*z),2*(x*y+z*w),2*(x*z-y*w),2*(x*y-z*w),1-2*(x*x+z*z),2*(y*z+x*w),2*(x*z+y*w),2*(y*z-x*w),1-2*(x*x+y*y)];};
+ const qOf=R=>{const t=R[0]+R[4]+R[8];let q;if(t>0){const s=2*Math.sqrt(1+t);q=[(R[5]-R[7])/s,(R[6]-R[2])/s,(R[1]-R[3])/s,s/4];}else if(R[0]>R[4]&&R[0]>R[8]){const s=2*Math.sqrt(1+R[0]-R[4]-R[8]);q=[s/4,(R[3]+R[1])/s,(R[6]+R[2])/s,(R[5]-R[7])/s];}
+  else if(R[4]>R[8]){const s=2*Math.sqrt(1+R[4]-R[0]-R[8]);q=[(R[3]+R[1])/s,s/4,(R[7]+R[5])/s,(R[6]-R[2])/s];}else{const s=2*Math.sqrt(1+R[8]-R[0]-R[4]);q=[(R[6]+R[2])/s,(R[7]+R[5])/s,s/4,(R[1]-R[3])/s];}const n=Math.hypot(...q);return q.map(v=>v/n);};
+ // links: where every link stands on the body now (none: as the walk has them); box, keel: the body and its underside; boxes, areas: those of the links, the body's own area last (the plating is most of the mass).
+ // hurt: {legs: the numbers of the legs that were shot through, power: false when its power is gone, kick: [x, y, z] the way the shot went}. speed: m/s it walks at. No chance in it but seed.
+ function fall(w,{links=null,box,keel=null,boxes=[],areas=null,hurt={},seed=0,speed=0}){
+  const rig=w.rig,F=MOTION.fall,L=rig.links,now=pose(w),k=Math.sqrt(w.h/13.6),ground=w.c[1],T=place(rig,(links||now.links).slice(),links?L.map(()=>null):[]),all=links||T,mid=b=>[0,1,2].map(j=>(b[j]+b[j+3])/2),half=(b,least)=>[0,1,2].map(j=>Math.max(least,(b[j+3]-b[j])/2)),corners=(b,low=1,top=1)=>{const c=mid(b),e=half(b,0);return Array.from({length:8},(_,i)=>{const s=i&2?top:low;return [c[0]+(i&1?1:-1)*e[0]*s,c[1]+(i&2?1:-1)*e[1],c[2]+(i&4?1:-1)*e[2]*s];});};
+  const world=i=>i<0?now.body:{R:mat(now.body.R,all[i].R),t:at(now.body,all[i].t)},area=b=>{const e=half(b,.01*w.h);return 8*(e[0]*e[1]+e[1]*e[2]+e[0]*e[2]);},bodies=[],of=new Array(L.length).fill(0),rel=new Array(L.length).fill(null);
+  const make=(i,b,pts,m)=>{const W=world(i),c=mid(b),e=half(b,.03*w.h).map((v,j)=>Math.max(v,...L.filter(l=>l.parent===i&&(l.leg||l.kind==='mount')).map(l=>.45*Math.abs(l.o[j]-c[j]))))/* turns no lighter than what hangs on it */,x=at(W,c);bodies.push({i,c,x,q:qOf(W.R),v:[speed,0,0],o:[0,0,0],m,j:[(e[1]**2+e[2]**2)/3,(e[0]**2+e[2]**2)/3,(e[0]**2+e[1]**2)/3].map(v=>1/(m*v)),e,far:Math.max(...pts.map(p=>len(sub(p,c)))),pts:pts.map(p=>({r:sub(p,c),low:Math.min(0,at(W,p)[1]-ground)})),hit:false});return bodies.length-1;};
+  const small=[-.1,-.1,-.1,.1,.1,.1].map(v=>v*w.h);make(-1,box,keel||corners(box),(areas?.[L.length]||area(box))*F.load);
+  const carries=L.map((l,i)=>!!l.leg||l.kind==='mount'&&(l.parent<0||L.some(q=>q.kind==='mount'&&q.parent===i))),rank=new Map();rig.legs.forEach((l,n)=>[...l.lead,...l.hinges,...(l.ankle>=0?[l.ankle]:[])].forEach((id,i,a)=>rank.set(id,{leg:n,first:i===0,last:id===l.ankle})));
+  const joints=[];L.forEach((l,i)=>{const up=l.parent<0?0:of[l.parent];if(!carries[i]){of[i]=up;const A=world(bodies[up].i),B=world(i);rel[i]={R:mat(inv(A.R),B.R),t:back(A.R,sub(B.t,A.t))};return;}
+   const b=boxes[i]||small.map((v,j)=>l.o[j%3]+v),r=rank.get(i),n=make(i,b,r?.last?corners(b,.82,.3)/* a round pad and the ankle on it */:corners(b),areas?.[i]||area(b)),A=world(bodies[up].i),B=world(i),p=at(A,l.o),a=norm(l.kind==='mount'?l.b||[0,0,1]:l.a),u=norm(cross(a,Math.abs(a[1])<.9?[0,1,0]:[1,0,0])),aw=ap(A.R,a),uw=ap(A.R,u),ub=ap(B.R,u),start=Math.atan2(dot(cross(uw,ub),aw),dot(uw,ub));of[i]=n;
+   const lim=(l.kind==='mount'?l.el||[0,0]:[l.lo,l.hi]).map(v=>v*RAD);joints.push({A:up,B:n,ra:back(A.R,sub(p,bodies[up].x)),rb:back(B.R,sub(p,bodies[n].x)),a,ab:back(B.R,aw),u,ub:back(B.R,ap(turn(aw,start),uw)),hold:start,lo:Math.min(lim[0],start),hi:Math.max(lim[1],start),leg:r?r.leg:-1,foot:!!r?.last,mount:l.kind==='mount'});});
+  const M=bodies.reduce((s,b)=>s+b.m,0),gone=new Set(hurt.legs||[]);let hung=0;
+  for(const j of joints){j.torque=M*9.8*w.h*(j.mount?F.neck*bodies[j.B].m/M:j.foot?F.ankle:F.hold);j.stop=j.torque*F.stop;if(gone.has(j.leg)){j.broken=bodies[j.B].torn=true;j.torque*=F.broken;j.lo=-2.7;j.hi=2.7;}}
+  // A blow bends the knees of a leg that was shot through, the way the shot went (or some way, if none is known).
+  for(const n of gone){const own=joints.filter(j=>j.leg===n&&!j.foot).slice(-2),a=chance(seed,n)*2*Math.PI,d=hurt.kick&&Math.hypot(hurt.kick[0],hurt.kick[2])>1e-6?norm([hurt.kick[0],0,hurt.kick[2]]):[Math.cos(a),0,Math.sin(a)*.3];for(const j of own)bodies[j.B].v=add(bodies[j.B].v,mul(d,F.kick*Math.sqrt(9.8*w.h)*(.7+.6*chance(seed,n+9))));}
+  // Without power no leg stands quite straight.
+  if(hurt.power===false)for(const j of joints)if(j.leg>=0&&!j.foot)bodies[j.B].v[0]+=(chance(seed,j.leg*3+1)<.5?-1:1)*(.5+.5*chance(seed,j.leg+20))*F.kick*Math.sqrt(9.8*w.h);
+  // What of a leg may not go through the body: the corners of its segments, against the body's box a little drawn in.
+  const inner=half(box,0).map(v=>v*.92),centre=mid(box),press=[];joints.forEach(j=>{if(j.leg<0)return;const b=bodies[j.B];b.pts.forEach(p=>{const q=back(now.body.R,sub(add(b.x,ap(qMat(b.q),p.r)),now.body.t));press.push({b:j.B,r:p.r,at:p,free:[0,1,2].some(i=>Math.abs(q[i]-centre[i])>inner[i])});});});
+  const N=bodies.length,flat=f=>Float64Array.from(bodies.flatMap(f)),sim={x:flat(b=>b.x),q:flat(b=>b.q),v:flat(b=>b.v),o:new Float64Array(3*N),R:flat(b=>qMat(b.q)),x0:new Float64Array(3*N),q0:new Float64Array(4*N),R0:new Float64Array(9*N),I:new Float64Array(6*N),j:flat(b=>b.j),im:flat(b=>1/b.m)};
+  return {w,k,M,bodies,sim,joints,press,inner,centre:sub(centre,bodies[0].c),of,rel,t:0,power:hurt.power===false?0:null/* when its power went */,high:bodies[0].x[1],still:false,rest:0,slam:0,hit:null,down:null,struck:[],pitch:w.pitch,body:now.body,links:all};
  }
- // One step of it. slam: the speed (m/s) at which an end of the body struck the ground for the first time in this step (0: none did); rest: how long it has lain still (s).
+ // One step of it. slam: the speed (m/s) at which the body or the head struck the ground for the first time in this step (0: neither did), hit: where that was (in the frame the walker stands in), down: when the first of these
+ // blows was; struck: which of them have come down (0 the body, 1 … the head); rest: how long it has lain still (s). Worked in flat arrays without a new object: some 600 small steps a second for 19 bodies, on a phone.
  function sink(s,dt){
-  const {w,C}=s,rig=w.rig,F=MOTION.fall,g=9.8,jp=(s.e[0]**2+s.e[1]**2)/3,jr=(s.e[1]**2+s.e[2]**2)/3,stiff=F.leg*g/w.h,ground=w.c[1],hard=F.ground*g/w.h,arm=Math.max(...s.points.map(p=>1+(p[0]-C[0])**2/jp+(p[2]-C[2])**2/jr)),n=Math.max(1,Math.ceil(dt*240/s.k),Math.ceil(dt*1.2*Math.sqrt(hard)*arm))/* steps fine enough for the ground's push at the longest arm */,h=dt/n;s.slam=0;let R;
-  for(let q=0;q<n;q++){
-   R=mat(turn([0,0,1],s.pitch),turn([1,0,0],s.roll));s.t+=h;let fy=-g,mp=0,mr=0,held=false;
-   for(const l of s.legs){const r=ap(R,sub(l.leg.P[0],C)),v=s.vy+s.vp*r[0]-s.vr*r[2];let f;
-    if(l.give===Infinity&&Math.abs(s.pitch-w.pitch)>F.tilt*RAD)l.give=s.t+l.late;
-    if(s.t<l.give)f=l.load*(g+stiff*(l.y-(C[1]+s.d[1]+r[1]))-2*Math.sqrt(stiff)*v);else f=l.load*g*(F.keep+(1-F.keep)*Math.exp(-(s.t-l.give)/(F.fade*s.k))+F.drag*clamp(-v/Math.sqrt(g*w.h),0,1.5));
-    f=clamp(f,0,l.load*g*4);fy+=f;mp+=r[0]*f;mr-=r[2]*f;}
-   for(const p of s.points){const r=ap(R,sub(p,C)),y=C[1]+s.d[1]+r[1]-ground;if(y>=0)continue;held=true;const v=s.vy+s.vp*r[0]-s.vr*r[2],f=Math.max(0,-hard/4*y-.45*Math.sqrt(hard)*v);const end=r[0]>0?1:0;if(!s.struck[end]){s.struck[end]=true;if(v<-.5)s.slam=Math.max(s.slam,-v);}fy+=f;mp+=r[0]*f;mr-=r[2]*f;}
-   s.vy+=fy*h;s.vp+=mp/jp*h;s.vr+=mr/jr*h;const slow=held?Math.exp(-h/s.k):1;s.vp*=slow;s.vr*=slow;s.speed*=Math.exp(-(held?6:1.2)*h/s.k);s.d[0]+=s.speed*h;s.d[1]+=s.vy*h;s.pitch=clamp(s.pitch+s.vp*h,-1.2,1.2);s.roll=clamp(s.roll+s.vr*h,-1.2,1.2);
-   s.rest=held&&Math.abs(s.vy)+Math.abs(s.vp)*s.e[0]<.05*Math.sqrt(g*w.h)&&s.struck[0]&&s.struck[1]?s.rest+h:0;}
-  R=mat(turn([0,0,1],s.pitch),turn([1,0,0],s.roll));const Ri=inv(R),T=new Array(rig.links.length).fill(null),ang=[];s.body={R,t:sub(add(C,s.d),ap(R,C))};
-  s.legs.forEach((l,i)=>{const f=s.feet[i];f.up=Math.max(0,f.up-dt*2/s.k);const p=[w.c[0]+f.x,ground+f.up*W.lift*w.h,w.c[2]+f.z],o={R:mat(Ri,turn([0,1,0],f.yaw)),s:ap(Ri,sub(p,s.body.t))},r=legSolve(rig,l.leg,o,T,ang);
-   if(r.err>.01*w.h){const id=l.leg.ankle>=0?l.leg.ankle:l.leg.hinges[l.leg.hinges.length-1],q=at(s.body,at(T[id],l.leg.foot.c));f.x+=q[0]-p[0];f.z+=q[2]-p[2];}/* a foot its leg no longer reaches is dragged along */});
-  for(let i=0;i<T.length;i++)if(!T[i])T[i]=rig.links[i].parent>=0?T[rig.links[i].parent]:REST;s.links=T;return s;
+  const {w,bodies,joints,sim}=s,{x,q,v,o,R,x0,q0,R0,I,j:J,im}=sim,F=MOTION.fall,g=9.8,ground=w.c[1],n=Math.max(1,Math.ceil(dt*F.steps/s.k)),h=dt/n,hh=h*h,soft=F.soft*w.h/(s.M*g)/hh,N=bodies.length;s.slam=0;if(s.down!==null&&s.t-s.down>F.end*s.k){s.rest+=dt;return s;}/* it lies there */if(s.down===null){if(s.t>F.last*s.k)s.power??=s.t;/* what still stands on the legs it has left does not for long */if(s.power!==null&&(s.still&&x[1]<s.high-.1*w.h||s.t-s.power>F.sag*s.k))s.down=s.t;/* its body came down on its legs */}
+  const U=new Float64Array(3);/* what rot and wide give back */
+  const rot=(i,r)=>{const k=i*9,a=r[0],b=r[1],c=r[2];U[0]=R[k]*a+R[k+3]*b+R[k+6]*c;U[1]=R[k+1]*a+R[k+4]*b+R[k+7]*c;U[2]=R[k+2]*a+R[k+5]*b+R[k+8]*c;};
+  const wide=(i,a,b,c)=>{const k=i*6;U[0]=I[k]*a+I[k+1]*b+I[k+2]*c;U[1]=I[k+1]*a+I[k+3]*b+I[k+4]*c;U[2]=I[k+2]*a+I[k+4]*b+I[k+5]*c;};
+  const face=i=>{const k=i*4,r=i*9,a=q[k],b=q[k+1],c=q[k+2],d=q[k+3];R[r]=1-2*(b*b+c*c);R[r+1]=2*(a*b+c*d);R[r+2]=2*(a*c-b*d);R[r+3]=2*(a*b-c*d);R[r+4]=1-2*(a*a+c*c);R[r+5]=2*(b*c+a*d);R[r+6]=2*(a*c+b*d);R[r+7]=2*(b*c-a*d);R[r+8]=1-2*(a*a+b*b);};
+  const spin=(i,ax,ay,az)=>{const k=i*4,a=q[k],b=q[k+1],c=q[k+2],d=q[k+3],e=ax/2,f=ay/2,m=az/2,A=a+e*d+f*c-m*b,B=b+f*d+m*a-e*c,C=c+m*d+e*b-f*a,D=d-e*a-f*b-m*c,l=1/Math.sqrt(A*A+B*B+C*C+D*D);q[k]=A*l;q[k+1]=B*l;q[k+2]=C*l;q[k+3]=D*l;face(i);};
+  // How easily body i gives at r along the unit m; and a push p·m there.
+  const eases=(i,rx,ry,rz,mx,my,mz)=>{const a=ry*mz-rz*my,b=rz*mx-rx*mz,c=rx*my-ry*mx;wide(i,a,b,c);return im[i]+a*U[0]+b*U[1]+c*U[2];};
+  const shift=(i,rx,ry,rz,px,py,pz)=>{const k=i*3;x[k]+=px*im[i];x[k+1]+=py*im[i];x[k+2]+=pz*im[i];wide(i,ry*pz-rz*py,rz*px-rx*pz,rx*py-ry*px);spin(i,U[0],U[1],U[2]);};
+  const twist=(A,B,ax,ay,az,by,cap)=>{wide(A,ax,ay,az);const a=U[0],b=U[1],c=U[2];wide(B,ax,ay,az);const d=U[0],e=U[1],f=U[2],l=Math.max(-cap,Math.min(cap,by/Math.max(1e-30,ax*(a+d)+ay*(b+e)+az*(c+f))));spin(A,a*l,b*l,c*l);spin(B,-d*l,-e*l,-f*l);return l;};
+  for(let step=0;step<n;step++){
+   s.t+=h;const slack=s.power===null?1:F.slack+(1-F.slack)*Math.exp(-(s.t-s.power)/(F.fade*s.k));
+   x0.set(x);q0.set(q);R0.set(R);
+   for(let i=0;i<N;i++){const k=i*3,r=i*9,a=J[k],b=J[k+1],c=J[k+2],m=i*6;v[k+1]-=g*h;x[k]+=v[k]*h;x[k+1]+=v[k+1]*h;x[k+2]+=v[k+2]*h;
+    I[m]=R[r]*R[r]*a+R[r+3]*R[r+3]*b+R[r+6]*R[r+6]*c;I[m+1]=R[r]*R[r+1]*a+R[r+3]*R[r+4]*b+R[r+6]*R[r+7]*c;I[m+2]=R[r]*R[r+2]*a+R[r+3]*R[r+5]*b+R[r+6]*R[r+8]*c;I[m+3]=R[r+1]*R[r+1]*a+R[r+4]*R[r+4]*b+R[r+7]*R[r+7]*c;I[m+4]=R[r+1]*R[r+2]*a+R[r+4]*R[r+5]*b+R[r+7]*R[r+8]*c;I[m+5]=R[r+2]*R[r+2]*a+R[r+5]*R[r+5]*b+R[r+8]*R[r+8]*c;
+    spin(i,o[k]*h,o[k+1]*h,o[k+2]*h);bodies[i].on=false;}
+   for(const j of joints){const A=j.A,B=j.B;
+    // The hinge's axis is one for both; then the angle about it: held up to what the brake can bear (past that it slips), and not past its stops.
+    rot(A,j.a);let ax=U[0],ay=U[1],az=U[2];rot(B,j.ab);const cx=U[1]*az-U[2]*ay,cy=U[2]*ax-U[0]*az,cz=U[0]*ay-U[1]*ax,l=Math.sqrt(cx*cx+cy*cy+cz*cz);if(l>1e-9)twist(A,B,cx/l,cy/l,cz/l,-Math.asin(Math.min(1,l)),Infinity);
+    rot(A,j.a);ax=U[0];ay=U[1];az=U[2];rot(A,j.u);const ux=U[0],uy=U[1],uz=U[2];rot(B,j.ub);const th=Math.atan2((uy*U[2]-uz*U[1])*ax+(uz*U[0]-ux*U[2])*ay+(ux*U[1]-uy*U[0])*az,ux*U[0]+uy*U[1]+uz*U[2]),cap=j.torque*slack*hh,by=th-j.hold;if(Math.abs(twist(A,B,ax,ay,az,by,cap))>=cap*.999)j.hold=th-Math.sign(by)*Math.min(Math.abs(by),.002);
+    const past=th<j.lo?th-j.lo:th>j.hi?th-j.hi:0;if(past){const c=j.stop*hh;if(Math.abs(twist(A,B,ax,ay,az,past,c))>=c*.999){if(past<0)j.lo=th;else j.hi=th;}/* a stop that is overborne bends, and does not spring back */j.hold=Math.max(j.lo,Math.min(j.hi,j.hold));}
+    rot(A,j.ra);const rx=U[0],ry=U[1],rz=U[2];rot(B,j.rb);const sx=U[0],sy=U[1],sz=U[2],a=A*3,b=B*3,dx=x[b]+sx-x[a]-rx,dy=x[b+1]+sy-x[a+1]-ry,dz=x[b+2]+sz-x[a+2]-rz,e=Math.sqrt(dx*dx+dy*dy+dz*dz);if(e>1e-9){const mx=dx/e,my=dy/e,mz=dz/e,p=e/(eases(A,rx,ry,rz,mx,my,mz)+eases(B,sx,sy,sz,mx,my,mz));shift(A,rx,ry,rz,mx*p,my*p,mz*p);shift(B,sx,sy,sz,-mx*p,-my*p,-mz*p);}}
+   // The legs under the body: they do not go through it.
+   let own=-1,near=false;const E=s.inner,K=s.centre;for(const p of s.press){const B=p.b,b=B*3;if(B!==own){own=B;const a=x[b]-x[0],c=x[b+1]-x[1],d=x[b+2]-x[2],f=bodies[B].far;near=Math.abs(R[0]*a+R[1]*c+R[2]*d-K[0])<E[0]+f&&Math.abs(R[3]*a+R[4]*c+R[5]*d-K[1])<E[1]+f&&Math.abs(R[6]*a+R[7]*c+R[8]*d-K[2])<E[2]+f;}if(!near){p.free=true;continue;}
+    rot(B,p.r);const rx=U[0],ry=U[1],rz=U[2],a=x[b]+rx-x[0],c=x[b+1]+ry-x[1],d=x[b+2]+rz-x[2],qx=R[0]*a+R[1]*c+R[2]*d-K[0],qy=R[3]*a+R[4]*c+R[5]*d-K[1],qz=R[6]*a+R[7]*c+R[8]*d-K[2],ex=E[0]-Math.abs(qx),ey=E[1]-Math.abs(qy),ez=E[2]-Math.abs(qz);if(!(ex>0&&ey>0&&ez>0)){p.free=true;continue;}if(!p.free)continue;
+    const low=E[1]+qy,least=Math.min(ex,low,ez),f=least===low?3:least===ez?6:0,sg=f===3?-1:(f===6?qz:qx)<0?-1:1,mx=R[f]*sg,my=R[f+1]*sg,mz=R[f+2]*sg,P=least/(eases(0,a,c,d,mx,my,mz)+eases(B,rx,ry,rz,mx,my,mz)+soft);shift(B,rx,ry,rz,mx*P,my*P,mz*P);shift(0,a,c,d,-mx*P,-my*P,-mz*P);}
+   // The ground: it gives a little, holds up what presses on it, and rubs.
+   for(let i=0;i<N;i++){const b=bodies[i],k=i*3;if(x[k+1]-ground>b.far)continue;const head=i===0||joints[i-1].mount;for(const p of b.pts){rot(i,p.r);const rx=U[0],ry=U[1],rz=U[2],y=x[k+1]+ry-ground-p.low;if(y>=0)continue;
+     if(head&&!b.hit){b.hit=true;s.struck.push(i);s.down??=s.t;const V=-(v[k+1]+o[k+2]*rx-o[k]*rz);if(V>s.slam&&V>.5){s.slam=V;s.hit=[x[k]+rx,ground,x[k+2]+rz];}}b.on=true;
+     const l=-y/(eases(i,rx,ry,rz,0,1,0)+soft);shift(i,rx,ry,rz,0,l,0);rot(i,p.r);const r=i*9,ux=U[0],uy=U[1],uz=U[2],P=p.r;if(v[k+1]<-1)p.low=Math.min(p.low,x[k+1]+uy-ground)/* what a blow has dented stays so: nothing springs back */;
+     const tx=x[k]+ux-x0[k]-(R0[r]*P[0]+R0[r+3]*P[1]+R0[r+6]*P[2]),tz=x[k+2]+uz-x0[k+2]-(R0[r+2]*P[0]+R0[r+5]*P[1]+R0[r+8]*P[2]),f=Math.sqrt(tx*tx+tz*tz);if(f>1e-9){const mx=-tx/f,mz=-tz/f,L=Math.min(f/eases(i,ux,uy,uz,mx,0,mz),(head||b.torn?F.plough:F.rub)*l);shift(i,ux,uy,uz,mx*L,0,mz*L);}}}
+   // It comes to rest: what lies on the ground loses its motion to it, more and more once the body is down.
+   const calm=s.down===null?0:clamp((s.t-s.down)/s.k-F.calm,0,2)*F.settle/s.k,fade=Math.exp(-h*calm);let still=true;
+   for(let i=0;i<N;i++){const k=i*3,m=i*4,a=q[m],b=q[m+1],c=q[m+2],d=q[m+3],A=q0[m],B=q0[m+1],C=q0[m+2],D=q0[m+3],sg=(d*D+a*A+b*B+c*C<0?-2/h:2/h)*Math.exp(-h*(bodies[i].on?1.5:.15)/s.k)*fade;
+    for(let e=0;e<3;e++)v[k+e]=(x[k+e]-x0[k+e])/h*fade;o[k]=(-d*A+a*D-b*C+c*B)*sg;o[k+1]=(-d*B+b*D-c*A+a*C)*sg;o[k+2]=(-d*C+c*D-a*B+b*A)*sg;
+    if(still&&Math.hypot(v[k],v[k+1],v[k+2])+Math.hypot(o[k],o[k+1],o[k+2])*bodies[i].far>.06*Math.sqrt(g*w.h))still=false;}
+   const damp=Math.min(1,h*3/s.k);for(const j of joints){const a=j.A*3,b=j.B*3,A=im[j.B]/(im[j.A]+im[j.B]);for(let e=0;e<3;e++){const d=(o[b+e]-o[a+e])*damp;o[a+e]+=d*(1-A);o[b+e]-=d*A;}}
+   s.still=still;s.rest=s.down!==null&&(still||s.t-s.down>F.end*s.k)?s.rest+h:0;}
+  const W=i=>{const r=Array.from(R.subarray(i*9,i*9+9));return {R:r,t:sub([x[i*3],x[i*3+1],x[i*3+2]],ap(r,bodies[i].c))};},all=bodies.map((_,i)=>W(i)),B=s.body=all[0];s.pitch=Math.asin(clamp(B.R[1],-1,1));
+  s.links=w.rig.links.map((l,i)=>{const A=all[s.of[i]],T=s.rel[i]?{R:mat(A.R,s.rel[i].R),t:at(A,s.rel[i].t)}:A;return {R:mat(inv(B.R),T.R),t:back(B.R,sub(T.t,B.t))};});return s;
  }
  // A piece of a wreck in flight: a box of half sizes e about its middle pos, turned by rot, with its speed vel (m/s) and its turning wv (rad/s), under the pull g (m/s², a vector). ground {n: up, d: how far along n the ground lies}: it
  // strikes, tumbles, slides and comes to lie (still). For the picture too. Returns the speed of the hardest blow in this step (m/s).
@@ -26636,7 +26684,7 @@ const Motion=(()=>{
    if(!ground)continue;const N=ground.n,over=dot(q.pos,N)-ground.d;if(over>Math.hypot(...e))continue;const arms=[];let deep=0,down=0;for(let i=0;i<8;i++){const r=ap(q.rot,[i&1?e[0]:-e[0],i&2?e[1]:-e[1],i&4?e[2]:-e[2]]),y=over+dot(r,N);if(y<.012*(e[0]+e[1]+e[2]))down++;if(y<.002*(e[0]+e[1]+e[2])){arms.push(r);deep=Math.max(deep,-y);}}
    if(!arms.length)continue;const at0=add(q.vel,cross(q.wv,arms[0]));blow=Math.max(blow,-dot(at0,N));
    for(let k=0;k<6;k++)for(const r of arms){const v=add(q.vel,cross(q.wv,r)),vn=dot(v,N);if(vn>=0)continue;const rn=cross(r,N),j=-(1+(vn<-2?MOTION.fall.bounce:0))*vn/(1+dot(cross(spun(rn),r),N)),vt=sub(v,mul(N,vn)),lt=len(vt);let J=mul(N,j);
-     if(lt>1e-6){const t=mul(vt,-1/lt),rt=cross(r,t);J=add(J,mul(t,Math.min(MOTION.fall.rub*j,lt/(1+dot(cross(spun(rt),r),t)))));}q.vel=add(q.vel,J);q.wv=add(q.wv,spun(cross(r,J)));}
+     if(lt>1e-6){const t=mul(vt,-1/lt),rt=cross(r,t);J=add(J,mul(t,Math.min(MOTION.fall.scrape*j,lt/(1+dot(cross(spun(rt),r),t)))));}q.vel=add(q.vel,J);q.wv=add(q.wv,spun(cross(r,J)));}
    if(deep>0)q.pos=add(q.pos,mul(N,deep));if(down>2&&len(q.vel)<.25*Math.sqrt(len(e))&&len(q.wv)*len(e)<.3*Math.sqrt(len(e))){q.calm=(q.calm||0)+h;if(q.calm>.4){q.still=true;q.vel=[0,0,0];q.wv=[0,0,0];break;}}else q.calm=0;}
   return blow;
  }

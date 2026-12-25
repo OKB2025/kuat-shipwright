@@ -4070,6 +4070,14 @@ function bodyBox(geometry){
   for(const [s,n]of spanRest(taken,g.ni))for(let i=s;i<s+n;i++)for(let a=0,v=g.idx[i]*3;a<3;a++){const x=g.pos[v+a];if(x<b[a])b[a]=x;if(x>b[a+3])b[a+3]=x;}}
  return geometry._bodyBox=b[0]<=b[3]?b:null;
 }
+// What falls when a walker is shot down: the underside of that body (the lowest point on either side in each of six lengths of it, and the four corners of its top) and the area of the skin of every link, the body's own last.
+function bodyKeel(geometry,most=6){
+ if(geometry._bodyKeel!==undefined)return geometry._bodyKeel;const b=bodyBox(geometry);if(!b)return geometry._bodyKeel=null;const n=Math.max(1,most),low=new Array(n*2).fill(null),mid=(b[2]+b[5])/2,links=geometry.links||[],areas=new Array(links.length+1).fill(0);
+ for(const [name,m]of Object.entries(geometry.meshes||{})){const g=m?.geo;if(!g?.ni||!g.pos||name==='trialTarget')continue;const P=g.pos,I=g.idx,skin=(spans,k)=>{for(const [s,c]of spans)for(let i=s;i+2<s+c;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3,ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2];areas[k]+=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)/2;}};
+  const rest=spanRest(links.flatMap(l=>l.spans[name]||[]).sort((p,q)=>p[0]-q[0]),g.ni);links.forEach((l,k)=>skin(l.spans[name]||[],k));skin(rest,links.length);
+  for(const [s,c]of rest)for(let i=s;i<s+c;i++){const v=I[i]*3,x=P[v],y=P[v+1],z=P[v+2],k=Math.min(n-1,Math.floor((x-b[0])/Math.max(1e-9,b[3]-b[0])*n))*2+(z>mid?1:0);if(!low[k]||y<low[k][1])low[k]=[x,y,z];}}
+ return geometry._bodyKeel={points:[...low.filter(Boolean),...[0,3].flatMap(i=>[2,5].map(j=>[b[i],b[4],b[j]]))],areas};
+}
 // Points spread over a model's skin, as built, each with the link it moves with (-1: none): where flames stand and blasts break out.
 function skinPoints(geometry,most=360){
  if(geometry._skinPoints)return geometry._skinPoints;const sets=[],out=[];let total=0;
@@ -4540,6 +4548,6 @@ class CompatRenderer {
  }
 }
 
-return {linkSpans, linkSet, linkTransform, bodyBox, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
+return {linkSpans, linkSet, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
 })();
 
