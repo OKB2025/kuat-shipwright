@@ -296,6 +296,8 @@ test('undo to another design: the Worker sends its plates again, also where they
  const make=x=>{const s=W.newShip({L:300,W:100,H:40,assembly:true},'t');s.parts=[];s.fits=[];s.nextId=1;s.hullStructureVersion=1;const a=W.placePart(s,'struct',[150,20,0],[200,40,80],{form:'box'},false);W.placePart(s,'fuel',[x,20,0],10,{},false);W.setPartFaceArmor(s,a.id,'top',.5,RHO);return W.publicJSON(s);};
  const edit=(gen,designId,x,more)=>send({type:'update',gen,designId,state:make(x),what:['all'],view:{deferSurfaces:true,structureFirst:true,plates:true},statsDelay:0,...more});
  edit(1,'a',150,{reset:true});assert.ok((await plates(1)).geo?.ni>0,'opened');edit(2,'a',180);assert.equal((await plates(2)).same,true,'an edit that changes no plate');edit(3,'b',150,{reset:true});assert.ok((await plates(3)).geo?.ni>0,'opened again');edit(4,'a',180);assert.ok((await plates(4)).geo?.ni>0,'undo to the first');
+ /* 2026-12-25 review: the undo catches up with an edit that waits in the Worker's queue, and takes its place */
+ edit(5,'b',150,{reset:true});assert.ok((await plates(5)).geo?.ni>0,'the second again');edit(6,'b',160);edit(7,'b',170);edit(8,'a',180);assert.ok((await plates(8)).geo?.ni>0,'undo to the first while an edit of the second waits');
 });
 
 test('every text of the plates has its English',()=>{

@@ -714,16 +714,17 @@ function clipPolygonToRect(poly,hw,hh){
 }
 function decalSourceTriangles(ship){
  const out=[];if(!ship.hull?.assembly){const g=C.hullGeo(ship);if(g?.tris?.length)out.push({tris:g.tris,box:null});}
- for(const p of ship.parts||[])if(C.isShapePart(p)&&!p.plate){try{const T=C.structTriangles(p);if(T?.length)out.push({tris:T,box:C.partAABB(p)});}catch{}}
+ for(const p of ship.parts||[])if(C.isShapePart(p)&&!p.plate){try{const T=C.structTriangles(p);if(T?.length)out.push({tris:T,box:C.partAABB(p),id:p.id});}catch{}}
  return out;
 }
-function meshDecals(ship,sources){
+// ranges: takes the index spans of the shapes that lie on each part, {id:[['decals',start,count],…]} (a joint's parts carry them along).
+function meshDecals(ship,sources,ranges){
  const g=new Geo(64),list=ship.decals||[];if(!list.length)return g;sources=sources||decalSourceTriangles(ship);
  /* 2026-11-26 (user「塗るのに使った図形、画像を一つ一つ順番を入れ替えられるように」): the list's order is the stacking order. Each decal stands off the surface by its size as before; one that overlaps earlier ones stands a little above the highest of them, so a later decal is in front whatever the sizes (before, the larger decal was always the one on top). */
  const placed=[],liftOf=d=>{const own=Math.min(.4,Math.max(.02,.01*Math.max(d.w,d.h))),r=Math.hypot(d.w,d.h)/2;let under=0;for(const q of placed)if(C.len(C.sub(q.c,d.c))<q.r+r)under=Math.max(under,q.lift);const lift=under>0?Math.max(own,under+Math.max(.004,.1*own)):own;placed.push({c:d.c,r,lift});return lift;};
  for(const raw of list)for(const d of C.decalInstances(raw)){
   const f=C.decalFrame(d),hw=d.w/2,hh=d.h/2,depth=Math.max(hw,hh),lift=liftOf(d),slot=decalSlot(ship,d),col=d.kind==='image'?[255,255,255]:hex(d.color||'#ffffff'),r=Math.hypot(hw,hh)+depth;
-  for(const src of sources){
+  for(const src of sources){const from=g.ni;
    if(src.box&&[0,1,2].some(i=>d.c[i]+r<src.box[i]||d.c[i]-r>src.box[i+3]))continue;const T=src.tris;
    for(let i=0;i+8<T.length;i+=9){
     const P=[[T[i],T[i+1],T[i+2]],[T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]];
@@ -736,6 +737,7 @@ function meshDecals(ship,sources){
     for(const q of poly){const [s,t]=decalSlotUV(slot,q.u/d.w+.5,.5-q.v/d.h),pp=C.add(q.p,C.mul(tn,lift));g.v(pp[0],pp[1],pp[2],nx,ny,nz,s,t,col,248);}
     for(let k=1;k+1<poly.length;k++)g.tri(base,base+k,base+k+1);
    }
+   if(ranges&&src.id!=null&&g.ni>from)(ranges[src.id]||(ranges[src.id]=[])).push(['decals',from,g.ni-from]);
   }
  }
  return g;
@@ -1113,6 +1115,12 @@ const FS_LINE = `precision mediump float;varying vec4 vC;uniform float uA;void m
 const VS_PT = `attribute vec3 aPos;attribute vec4 aCol;attribute float aSize;uniform mat4 uVP;uniform vec3 uOff;uniform float uScale;uniform float uMin;varying vec4 vC;
 void main(){vC=aCol;vec4 p=uVP*vec4(aPos+uOff,1.0);gl_Position=p;gl_PointSize=uScale>0.0?max(uMin,aSize*uScale/max(p.w,0.001)):aSize*uMin;}`;
 const FS_PT = `precision mediump float;varying vec4 vC;void main(){float d=length(gl_PointCoord-vec2(0.5))*2.0;float a=1.0-smoothstep(0.0,1.0,d);a*=a;gl_FragColor=vec4(vC.rgb*a*vC.a,1.0);}`;
+// 2026-12-24 Bars of light (the bolts of a gun with a color of its own, and the glow on its muzzle): each a flat strip turned to the eye with round ends, even from end to end round a white-hot middle
+// (.42 of its width) and laid over what is behind it, so that a red one stays red by day. aAt: the side (±1), the end (±1 beyond it, 0 along the bar), half the width; uPx: the least half width, as a share of the distance.
+const VS_BAR = `attribute vec3 aPos;attribute vec3 aDir;attribute vec3 aAt;attribute vec4 aCol;uniform mat4 uVP;uniform vec3 uEye;uniform float uPx;varying vec2 vQ;varying vec4 vC;
+void main(){vec3 e=aPos-uEye,s=cross(aDir,e);if(dot(s,s)<1e-8*dot(e,e))s=cross(e,vec3(0.31,0.94,0.14));vQ=aAt.xy;vC=aCol;gl_Position=uVP*vec4(aPos+(normalize(s)*aAt.x+normalize(cross(e,s))*aAt.y)*max(aAt.z,length(e)*uPx),1.0);}`;
+const FS_BAR = `precision mediump float;varying vec2 vQ;varying vec4 vC;float g(float d){float a=1.0-smoothstep(0.0,1.0,d);return a*a;}
+void main(){float d=length(vQ),o=g(d),c=g(d/0.42);gl_FragColor=vec4((vC.rgb*o+mix(vC.rgb,vec3(1.0),0.72)*c)*vC.a,min(1.0,o+c)*vC.a);}`;
 // Column-major rotation about +Y matching the old yaw-only transform.
 function yawMatrix(t){const c=Math.cos(t),s=Math.sin(t);return [c,0,s,0,1,0,-s,0,c];}
 function mat3Mul(A,B){const o=new Array(9);for(let c=0;c<3;c++)for(let r=0;r<3;r++)o[c*3+r]=A[r]*B[c*3]+A[3+r]*B[c*3+1]+A[6+r]*B[c*3+2];return o;}
@@ -1580,9 +1588,9 @@ class Renderer {
   }
   dispose() {
     this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
-    const sets=[this.meshes,this.lines,this.points,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
+    const sets=[this.meshes,this.lines,this.points,this.bars,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
     for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);
-    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground])if(p?.p)gl.deleteProgram(p.p);
+    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pbar])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
     if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);if(this.sh.prog?.p)gl.deleteProgram(this.sh.prog.p);}
@@ -1658,6 +1666,23 @@ class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, p.col); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, p.size); gl.bufferData(gl.ARRAY_BUFFER, size, gl.STATIC_DRAW);
     p.count = pos.length / 3;
+  }
+  // list: [{a, b: its two ends, ra, rb: half its width there, ka, kb: its strength there (0…1), col: 0…255}]; a and b the same: a round glow.
+  setBars(name, list) {
+    const gl = this.gl, F = new Float32Array(list.length * 18 * 13), set = this.bars || (this.bars = {}), b = set[name] || (set[name] = {pos: gl.createBuffer(), count: 0}); let i = 0;
+    for (const q of list) {
+      const d = C.sub(q.a, q.b), l = C.len(d), u = l > 1e-6 ? C.mul(d, 1 / l) : [0, 1, 0], c = q.col, at = [[q.b, q.rb, q.kb, -1], [q.b, q.rb, q.kb, 0], [q.a, q.ra, q.ka, 0], [q.a, q.ra, q.ka, 1]];
+      for (let k = 0; k < 3; k++) for (const [e, x] of [[k, -1], [k, 1], [k + 1, 1], [k, -1], [k + 1, 1], [k + 1, -1]]) { const [p, w, s, y] = at[e]; F.set([p[0], p[1], p[2], u[0], u[1], u[2], x, y, w, c[0] / 255, c[1] / 255, c[2] / 255, s], i); i += 13; }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, b.pos); gl.bufferData(gl.ARRAY_BUFFER, F, gl.DYNAMIC_DRAW); b.count = i / 13;
+  }
+  drawBars(name, m) {
+    const b = this.bars?.[name]; if (!b?.count) return;
+    const gl = this.gl, at = [['aPos', 3, 0], ['aDir', 3, 12], ['aAt', 3, 24], ['aCol', 4, 36]];
+    if (this.pbar === undefined) { try { this.pbar = compile(gl, VS_BAR, FS_BAR); } catch (e) { console.error(e); this.pbar = null; } } const p = this.pbar; if (!p) return;
+    gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uEye, this.eye()); gl.uniform1f(p.u.uPx, 2.5 * Math.tan(this.cam.fov / 2) / this.canvas.height * (this._capturePointDpr ?? Math.min(2, window.devicePixelRatio || 1)));
+    gl.bindBuffer(gl.ARRAY_BUFFER, b.pos); for (const [k, n, o] of at) { gl.enableVertexAttribArray(p.a[k]); gl.vertexAttribPointer(p.a[k], n, gl.FLOAT, false, 52, o); }
+    gl.drawArrays(gl.TRIANGLES, 0, b.count); for (const [k] of at) gl.disableVertexAttribArray(p.a[k]);
   }
   // v18 The design screen shows the drives lit at cruise in the design's engine
   // colour, each with a short plume aft (-x), so the colour reads at a glance.
@@ -1814,6 +1839,7 @@ class Renderer {
     this.paint=opt.paint||'neutral';this.setLights(opt.lights);this.engineTint=opt.engineGlow&&opt.engineGlow!=='blue'?C.engineGlowRGB(opt.engineGlow):null;this.engineK=1;this.hullLength=opt.hullLength||1600;this.sourceRed=opt.reference==='venator';this.meshScale=opt.fleet?null:opt.meshScale||null;this.hidden=opt.fleet?null:opt.hidden||null;
     this.clip = opt.mode === 'cut' ? opt.clip : null;
     this.look = this.pickLook(opt); this.shTile = null;
+    this.linkSet = !opt.fleet && opt.links ? linkSet(opt.links, opt.links.at, {rot: MAT3_I, off: this.off, center: [0, 0, 0]}) : null;/* 2026-12-24 the design screen's trial of a joint, a mount or the walk: {links, meshes, at} */
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     // The space views (opt.sky) have their own sky: the galactic band, then the
     // stars, which the hyperspace jump stretches; the planet and the tunnel go over them.
@@ -1831,7 +1857,7 @@ class Renderer {
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if(opt.fleet){this.drawFleet(m,opt);this.shTile=null;if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
-    if (this.look.shadow && !this.noShadow) this.shTile = this.shadowDesign(opt);
+    if (this.look.shadow && !this.noShadow && !this.linkSet) this.shTile = this.shadowDesign(opt);
     this.drawLines('grid', m, 1);
     gl.disable(gl.BLEND); gl.depthMask(true);
     const solids = ['gen', 'shield', 'hyper', 'engine', 'refEngine', 'nozzle', 'hangar'];
@@ -1936,7 +1962,15 @@ class Renderer {
   }
   // Port lights: a colour name from the design ('off' for none; white by default).
   setLights(k){const c=k==='off'?null:SHIP_LIGHTS[k]||SHIP_LIGHTS.white;this.lightCol=c||[0,0,0];this.lightK=c?1:0;}
+  // 2026-12-24 A unit whose joints or mounts stand turned (this.linkSet, see linkSet below) draws the mesh once without what they move and once for every link in its own place.
   drawMesh(name, m, alpha, emi) {
+    const K = this.linkSet; if (!K || !K.moving[name]) return this.drawSpans(name, m, alpha, emi);
+    const keep = {off: this.off, modelCenter: this.modelCenter, modelRot: this.modelRot, hidden: this.hidden, shTile: this.shTile}, own = keep.hidden?.[name], sht = keep.shTile;
+    this.hidden = {[name]: spanJoin(own, K.moving[name])}; this.drawSpans(name, m, alpha, emi);
+    for (const l of K.list) { if (!l.rest[name]) continue; this.off = l.off; this.modelCenter = l.center; this.modelRot = l.rot; this.hidden = {[name]: spanJoin(own, l.rest[name])}; if (sht?.linkM?.[l.i]) this.shTile = {...sht, M: sht.linkM[l.i]}; this.drawSpans(name, m, alpha, emi); }
+    Object.assign(this, keep);
+  }
+  drawSpans(name, m, alpha, emi) {
     const mm = this.meshes[name]; if (!mm || !mm.count) return;
     if(meshOutsideView(this,mm,m,this.unitScl||this.meshScale?.[name]))return;
     const gl = this.gl, p = this.pm, source=MESH_SOURCE[name]||name, tx = this.tex[MESH_TEX[name] || 'hull'];
@@ -2116,7 +2150,8 @@ Renderer.prototype.shadowLayout = function (kind) {
 };
 // Draws one tile: the casters' depth from the light L (in the ship's frame, toward the light), fitted
 // to the box b. The map's long side follows the ship's length (x) where the light allows.
-Renderer.prototype.shadowRender = function (tile, meshes, names, L, b, hidden) {
+// links (linkSet): what a joint moves is cast where it stands; tile.linkM keeps the matrices of this moment, so a map one frame old lays no stripes on the limb itself.
+Renderer.prototype.shadowRender = function (tile, meshes, names, L, b, hidden, links) {
  const gl = this.gl, S = this.sh, p = S.prog, w = C.norm(L), X = Math.abs(w[0]) < .97 ? [1, 0, 0] : [0, 0, 1], u = C.norm(C.sub(X, C.mul(w, C.dot(X, w)))), v = C.cross(w, u);
  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
  for (let k = 0; k < 8; k++) { const q = [k & 1 ? b[3] : b[0], k & 2 ? b[4] : b[1], k & 4 ? b[5] : b[2]], r = [C.dot(q, u), C.dot(q, v), C.dot(q, w)]; for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], r[i]); hi[i] = Math.max(hi[i], r[i]); } }
@@ -2129,11 +2164,12 @@ Renderer.prototype.shadowRender = function (tile, meshes, names, L, b, hidden) {
  gl.bindFramebuffer(gl.FRAMEBUFFER, S.fb); gl.viewport(tile.x, tile.y, tile.s, tile.s); gl.enable(gl.SCISSOR_TEST); gl.scissor(tile.x, tile.y, tile.s, tile.s);
  gl.colorMask(true, true, true, true); gl.depthMask(true); gl.clearColor(1, 1, 1, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
  gl.viewport(tile.x + g, tile.y + g, vs, vs); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.CULL_FACE); gl.disable(gl.POLYGON_OFFSET_FILL);
- gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uSM, false, M); const loc = p.a.aPos; gl.enableVertexAttribArray(loc);
- for (const n of names) { const mm = meshes[n]; if (!mm || !mm.count) continue;
+ gl.useProgram(p.p); const loc = p.a.aPos; gl.enableVertexAttribArray(loc); tile.linkM = links ? [] : null;
+ for (const l of [null, ...(links?.list || [])]) { const skip = l ? l.rest : links?.moving, LM = l ? tile.linkM[l.i] = M4.mul(M, l.model) : M; gl.uniformMatrix4fv(p.u.uSM, false, LM);
+ for (const n of names) { const mm = meshes[n]; if (!mm || !mm.count || l && !l.rest[n]) continue;
   gl.bindBuffer(gl.ARRAY_BUFFER, mm.pos); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mm.idx);
   const span = (st0, c) => { if (c <= 0) return; if (mm.flat) gl.drawArrays(gl.TRIANGLES, st0, c); else gl.drawElements(gl.TRIANGLES, c, mm.type, st0 * (mm.type === gl.UNSIGNED_INT ? 4 : 2)); };
-  const hid = hidden && hidden[n]; if (hid && hid.length) { let cur = 0; for (const [s0, k] of hid) { span(cur, s0 - cur); cur = Math.max(cur, s0 + k); } span(cur, mm.count - cur); } else span(0, mm.count); }
+  const hid = spanJoin(hidden?.[n], skip?.[n]); if (hid && hid.length) { let cur = 0; for (const [s0, k] of hid) { span(cur, s0 - cur); cur = Math.max(cur, s0 + k); } span(cur, mm.count - cur); } else span(0, mm.count); } }
  gl.disableVertexAttribArray(loc); gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
  gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0.02, 0.03, 0.045, 1); gl.depthFunc(gl.LEQUAL);
  const tw = Math.max(hu, hv) * 2 / vs; tile.M = M; tile.uv = [(tile.x + g) / S.size, (tile.y + g) / S.size, vs / S.size, vs / S.size]; tile.bias = .75 * tw / zr; tile.noff = 1.25 * tw; tile.L = w;
@@ -2154,25 +2190,31 @@ Renderer.prototype.shadowDesign = function (opt) {
 // The fleet and space views: every ship ten pixels long or more gets a tile while tiles last (ten tiles). A map belongs to a
 // design lit from one side in its own frame, so ships of one design on one heading share it; a turning
 // ship's map is redrawn when its light has moved by about half a degree (two maps a frame at most).
+// A unit with joints or mounts turned (c.K) has a map of its own, redrawn when its placements are another object: while it stands it passes the same one.
 Renderer.prototype.shadowFleet = function (list) {
- const S = this.shadowInit(); if (!S) return null; this.shadowLayout('fleet'); S.frame++; const out = new Map(), W = this.look.L1; let budget = 2;
+ const S = this.shadowInit(); if (!S) return null; this.shadowLayout('fleet'); S.frame++; const out = new Map(), W = this.look.L1, late = []; let budget = 2;
+ const cast = (t, c, L, pose) => { const a = c.a; if (!a._casters) a._casters = Object.keys(a.meshes).filter(n => !SHADOW_SKIP.test(n)); this.shadowRender(t, a.meshes, a._casters, L, c.K ? linkBounds(a, c.K) : a.bounds, null, c.K); t.pose = pose; t.drawn = S.frame; };
  // A battle already drawn at the lowest resolution keeps a map for the largest ship only.
  // Ships of one design on one heading share a map, so the list is not cut short: a ship goes without only when no tile is left.
  // The count no longer drops with the drawing resolution: maps are redrawn two a frame at most whatever their number, and a
  // limit tied to the resolution made shadows come and go as the resolution moved (browser check 2026-11-18).
  for (const c of list.sort((a, b) => b.px - a.px).slice(0, 64)) {
   const R = c.u.rot || yawMatrix(c.u.yaw || 0), L = [R[0] * W[0] + R[1] * W[1] + R[2] * W[2], R[3] * W[0] + R[4] * W[1] + R[5] * W[2], R[6] * W[0] + R[7] * W[1] + R[8] * W[2]];
-  let best = null, bd = -2; for (const t of S.tiles) if (t.key === c.u.key && t.M) { const d = C.dot(t.L, L); if (d > bd) { bd = d; best = t; } }
+  const key = c.K ? c.u.key + '|' + (c.u.id ?? 'links') : c.u.key, pose = c.K?.at || null;
+  let best = null, bd = -2; for (const t of S.tiles) if (t.key === key && t.M) { const d = C.dot(t.L, L); if (d > bd) { bd = d; best = t; } }
   // A ship grown large on screen moves from a quarter-size tile to a half-size one when one is free.
-  const grow = best && !best.big && c.px >= 140 && budget > 0 && S.tiles.some(x => x.big && x.used !== S.frame && x.key !== c.u.key);
-  if (best && bd > .99996 && !grow) { best.used = S.frame; out.set(c.u, best); continue; }
+  const grow = best && !best.big && c.px >= 140 && budget > 0 && S.tiles.some(x => x.big && x.used !== S.frame && x.key !== key);
+  if (best && bd > .99996 && !grow) { best.used = S.frame; out.set(c.u, best); if ((best.pose || null) !== pose && !linksStill(c.K, best)) late.push([best, c, L, pose]); continue; }
   // The half-size tiles go to ships large on screen; a small ship takes a quarter-size tile, or a half-size one left free.
   if (budget > 0) { const free = S.tiles.filter(x => x.used !== S.frame).sort((a, b) => a.used - b.used), t = best && best.used !== S.frame && !grow ? best : c.px >= 140 ? free.find(x => x.big) || free[0] : free.find(x => !x.big) || free[0];
-   if (t) { const a = c.a; if (!a._casters) a._casters = Object.keys(a.meshes).filter(n => !SHADOW_SKIP.test(n)); this.shadowRender(t, a.meshes, a._casters, L, a.bounds, null); t.key = c.u.key; t.used = S.frame; budget--; out.set(c.u, t); continue; } }
+   if (t) { cast(t, c, L, pose); t.key = key; t.used = S.frame; budget--; out.set(c.u, t); continue; } }
   if (best && bd > .9986) { best.used = S.frame; out.set(c.u, best); }
  }
+ late.sort((a, b) => a[0].drawn - b[0].drawn).slice(0, Math.max(1, budget)).forEach(q => cast(...q));
  return out;
 };
+// Whether no link stands more than one of the map's texels away from where the map shows it.
+function linksStill(K, tile) { const lim = tile.noff / 1.25; return K.list.every(l => { const o = tile.pose?.[l.i], b = l.box; if (!b || !o) return !b; for (let k = 0; k < 8; k++) { const q = [b[k & 1 ? 3 : 0], b[k & 2 ? 4 : 1], b[k & 4 ? 5 : 2]]; if (C.len(C.sub(C.add(mat3Point(l.R, q), l.t), C.add(mat3Point(o.R, q), o.t))) > lim) return false; } return true; }); }
 
 // ---------- line helpers ----------
 // Electrical feeds remain physical circuits, like the other equipment's power
@@ -3957,7 +3999,32 @@ function turretFarMesh(asset,name,dist,focal){
 }
 function fleetTurretList(asset,unit){
  if(unit.turrets)return unit.turrets;if(!asset.surfaceTurrets)return [];
- return (asset.turrets||[]).filter(t=>t.mesh).flatMap(t=>{const foil=asset.foils?.find(f=>f.id===t.foilId),X=foil?foilTransform(foil,unit.foils?.[foil.id]):null,part=(mesh,pivot)=>({mesh,pivot:X?X.point(pivot):pivot,restPivot:pivot,rot:X?X.rot:MAT3_I});return [...(t.baseMesh?[part(t.baseMesh,t.basePivot)]:[]),...(t.bodyMesh?[part(t.bodyMesh,t.bodyPivot)]:[]),part(t.mesh,t.pivot)];});
+ return (asset.turrets||[]).filter(t=>t.mesh).flatMap(t=>{const foil=asset.foils?.find(f=>f.id===t.foilId),X=foil?foilTransform(foil,unit.foils?.[foil.id]):t.link!=null&&unit.links?linkTransform(unit.links[t.link]):null,part=(mesh,pivot)=>({mesh,pivot:X?X.point(pivot):pivot,restPivot:pivot,rot:X?X.rot:MAT3_I});return [...(t.baseMesh?[part(t.baseMesh,t.basePivot)]:[]),...(t.bodyMesh?[part(t.bodyMesh,t.bodyPivot)]:[]),part(t.mesh,t.pivot)];});
+}
+// ---------- links: what joints and traverse mounts move (Core.Motion) ----------
+// 2026-12-24 (user「実際にこうやって動かされるAT-ATとできるように各パーツを実装して」): the model keeps one mesh for each kind; a link is a set of index spans of those meshes.
+// asset.links: [{spans:{mesh:[[start,count],…]}, box, glow}] in the order of asset.rig.links (Motion.rig). unit.links: for each of them the placement {R,t} it stands in, in the
+// model's own frame (a point p of the link at R·p+t; Motion.pose, place and aim give them). A unit without unit.links is drawn as built, in one call for each mesh.
+function spanJoin(a,b){return a?.length&&b?.length?[...a,...b].sort((p,q)=>p[0]-q[0]):a?.length?a:b;}
+function spanRest(spans,total){const o=[];let c=0;for(const [s,n]of spans){if(s>c)o.push([c,s-c]);c=Math.max(c,s+n);}if(c<total)o.push([c,total-c]);return o;}
+// The spans of each link, from the ranges the parts and guns were meshed into ({id:[[mesh,start,count],…]}) and the link each of them goes with.
+function linkSpans(ranges,carried,links){
+ for(const [id,rows]of Object.entries(ranges||{})){const l=links[carried.get(+id)];if(l)for(const [name,s,n]of rows)if(n>0)(l.spans[name]||(l.spans[name]=[])).push([s,n]);}
+ for(const l of links)for(const k in l.spans){const r=[];for(const [s,n]of l.spans[k].sort((a,b)=>a[0]-b[0])){const t=r[r.length-1];if(t&&t[0]+t[1]>=s)t[1]=Math.max(t[1],s+n-t[0]);else r.push([s,n]);}l.spans[k]=r;}
+ return links;
+}
+// A link's placement as the S-foils' hinge gives it (foilTransform): guns, their muzzles and the seat go with either in the same way.
+function linkTransform(T){const R=T?.R||MAT3_I,t=T?.t||[0,0,0],direction=v=>mat3Point(R,v);return {rot:R,direction,point:v=>C.add(direction(v),t)};}
+// What a posed unit needs for one frame: the spans that move, and every link's place in the world (place: the unit's own turn, position and centre).
+function linkSet(asset,at,place){
+ if(!at||!asset.links?.length)return null;const S=asset._linkSpans||(asset._linkSpans=(()=>{const moving={},rest=asset.links.map(l=>{const o={};for(const n in l.spans){const count=asset.meshes[n]?.count??asset.meshes[n]?.geo?.ni;if(!count)continue;o[n]=spanRest(l.spans[n],count);(moving[n]||(moving[n]=[])).push(...l.spans[n]);}return o;});for(const n in moving)moving[n].sort((a,b)=>a[0]-b[0]);return {moving,rest};})());
+ const list=asset.links.map((l,i)=>{const R=at[i]?.R||MAT3_I,t=at[i]?.t||[0,0,0];return {i,rest:S.rest[i],box:l.box,R,t,center:[0,0,0],rot:mat3Mul(place.rot,R),off:C.add(place.off,mat3Point(place.rot,C.sub(t,place.center))),model:[R[0],R[1],R[2],0,R[3],R[4],R[5],0,R[6],R[7],R[8],0,t[0],t[1],t[2],1]};});
+ return {moving:S.moving,list,at};
+}
+// The box the light's map is fitted to: the model's own and every place a link has been in. It only grows: one that breathed with each step would make the shadow's edge crawl.
+function linkBounds(asset,set){
+ const b=asset._linkBox||(asset._linkBox=asset.bounds.slice());for(const l of set.list)if(l.box)for(let k=0;k<8;k++){const q=C.add(mat3Point(l.R,[l.box[k&1?3:0],l.box[k&2?4:1],l.box[k&4?5:2]]),l.t);for(let i=0;i<3;i++){if(q[i]<b[i])b[i]=q[i]-.25;if(q[i]>b[i+3])b[i+3]=q[i]+.25;}}
+ return b;
 }
 function mat3Point(R,v){return [R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]];}
 function fleetFoilPose(asset,unit,foil,center=asset.center){
@@ -3972,13 +4039,15 @@ function geoIndices(source,indices){
  for(const old of indices){let next=vertices.get(old);if(next==null){out.room(1,1);next=out.n++;vertices.set(old,next);out.pos.set(source.pos.subarray(old*3,old*3+3),next*3);out.nor.set(source.nor.subarray(old*3,old*3+3),next*3);out.uv.set(source.uv.subarray(old*2,old*2+2),next*2);out.col.set(source.col.subarray(old*4,old*4+4),next*4);}else out.room(0,1);out.idx[out.ni++]=next;}
  return out;
 }
-function splitFoilGeometry(meshes,ranges,foils,owners){
+function splitFoilGeometry(meshes,ranges,foils,owners,links){
  const byMesh=new Map();
  for(const [id,rows] of Object.entries(ranges)){const owner=owners.get(Number(id));if(owner==null)continue;for(const [name,start,count] of rows){if(!meshes[name]?.geo?.ni)continue;if(!byMesh.has(name))byMesh.set(name,[]);byMesh.get(name).push({owner,start,count});}}
  for(const [name,rows] of byMesh){const original=meshes[name],g=original.geo,ownerAt=new Int32Array(g.ni),partitions=new Map();
   for(const row of rows)for(let i=row.start;i<Math.min(g.ni,row.start+row.count);i++)if(!ownerAt[i])ownerAt[i]=row.owner+1;
   const stationary=[];for(let i=0;i<g.ni;i+=3){const owner=ownerAt[i]-1,indices=owner<0?stationary:(partitions.get(owner)||(()=>{const a=[];partitions.set(owner,a);return a;})());indices.push(g.idx[i],g.idx[i+1],g.idx[i+2]);}
   meshes[name]={...original,geo:geoIndices(g,stationary)};
+  if(links){const slot=new Int32Array(g.ni/3),n=new Int32Array(foils.length+1);for(let i=0;i<g.ni/3;i++)slot[i]=n[ownerAt[i*3]]++;
+   for(const l of links)if(l.spans[name]){const by={};for(const [s,c]of l.spans[name])for(let i=s/3;i<(s+c)/3;i++){const o=ownerAt[i*3],r=by[o]||(by[o]=[]),t=r[r.length-1];if(t&&t[0]+t[1]===slot[i]*3)t[1]+=3;else r.push([slot[i]*3,3]);}delete l.spans[name];for(const o in by)l.spans[+o?'foil_'+foils[o-1].id+'_'+name:name]=by[o];}}
   for(const [owner,indices] of partitions){const foil=foils[owner],key='foil_'+foil.id+'_'+name;foil.meshes.push(key);foil.kinds[key]=name;meshes[key]={geo:geoIndices(g,indices),tex:original.tex||MESH_TEX[name]||'hull',emi:original.emi??MESH_EMI[name]??0,source:name};}
  }
 }
@@ -3994,20 +4063,26 @@ function fleetGeometry(ship,opts){
  const owners=new Map(),foils=model.parts.filter(C.isFoil).map((wing,i)=>{const members=C.wingMembers(model,wing),frame=C.foilFrame(model,wing),partIds=[],fitIds=[];for(const p of [wing,...members.structs,...members.parts])if(!owners.has(p.id)){owners.set(p.id,i);partIds.push(p.id);}for(const f of members.fits)if(!owners.has(f.id)){owners.set(f.id,i);fitIds.push(f.id);}return {id:wing.id,pivot:frame.pv,axis:frame.ax,sg:frame.sg,open:wing.wing.open,stow:wing.wing.stow,T:wing.wing.T,partIds,fitIds,meshes:[],kinds:{},glow:[]};});
  if(model.surfaces?.patches?.length&&typeof C.surfacePatches==='function'){const patches=new Map(C.surfacePatches(model).map(p=>[p.id,p]));for(const [kind,list]of [['part',model.parts],['fit',surfaceRenderFits(model)]])for(const q of list){const host=patches.get(q.surfacePatch)?.host,owner=/^p\d+$/.test(host||'')?owners.get(+host.slice(1)):null;if(owner==null||owners.has(q.id))continue;owners.set(q.id,owner);foils[owner][kind==='part'?'partIds':'fitIds'].push(q.id);}}
  for(const row of surfaceVisualPlan(model)){const owner=/^p\d+$/.test(row.host)?owners.get(+row.host.slice(1)):null;if(owner==null)continue;for(const item of row.devices){if(owners.has(item.id))continue;owners.set(item.id,owner);foils[owner].partIds.push(item.id);}}
+ // 2026-12-24 what each joint and traverse mount moves (Core.Motion.rig), with the devices that stand on it. A part of an S-foil stays with its foil.
+ const rig=C.Motion?.rig?.(ship)||null,links=rig?.links.length?rig.links.map(()=>({spans:{},box:null,glow:[]})):null,carried=new Map(),decalRanges=links?{}:null;
+ if(links){rig.links.forEach((l,i)=>{for(const id of [...l.parts,...l.fits])if(!owners.has(id)||l.kind==='gun'&&l.parent<0)carried.set(id,i);});for(const row of surfaceVisualPlan(model)){const l=/^p\d+$/.test(row.host)?carried.get(+row.host.slice(1)):null;if(l!=null)for(const item of row.devices)if(!owners.has(item.id)&&!carried.has(item.id))carried.set(item.id,l);}}
  put('hull',meshHull(model));const parts=meshParts(model,{coded:false});for(const name of ['struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refStruct','gen','shield','hyper','engine','refEngine','nozzle','hangar'])if(parts.g[name]&&(!name.startsWith('surface')||parts.g[name].ni))put(name,parts.g[name]);
- if(model.decals?.length)put('decals',meshDecals(model),'decals');const h=meshHatches(model);put('hatchOpen',h.open);put('hatchRay',h.ray);put('refHatches',meshReferenceHatches(model));put('refHull',meshReferenceHull(model));
- const surfaceTurrets=!!model.surfaces,ranges=parts.ranges,both=!!opts?.variants&&surfaceTurrets,trial=!!opts?.trial||both,turrets=trial||surfaceTurrets?trialTurrets(model,put,ranges):null,launchers=trial?[...surfaceRenderFits(model).filter(f=>C.FITS[f.k].msl&&!C.isConcussionLauncher(f)&&!f.float).map(f=>{const d=C.fitSpec(f),up=C.fitUp(f),port=C.surfaceBatteryGeometry?.(f);return {id:f.id,origin:port?port.mouth:C.add(C.fitOrigin(f),C.mul(up,d.hm)),axis:port?port.normal:up,salvo:8,cycle:20,tt:(d.msl||80)/8,ion:!!C.FITS[f.k].ionMsl};}),...craftLaunchers(model)]:null,targetRadius=C.clamp((b[3]-b[0])*.05,40,500);if(!turrets){put('fits',meshFits(model,null,ranges));put('refFits',meshReferenceFits(model,ranges));}else{put('trialTarget',trialTargetMesh(targetRadius),'fits',.6);for(const t of turrets){const owner=owners.get(t.id);if(owner!=null)t.foilId=foils[owner].id;}}
+ if(model.decals?.length)put('decals',meshDecals(model,null,decalRanges),'decals');const h=meshHatches(model);put('hatchOpen',h.open);put('hatchRay',h.ray);put('refHatches',meshReferenceHatches(model));put('refHull',meshReferenceHull(model));
+ const surfaceTurrets=!!model.surfaces,ranges=parts.ranges,both=!!opts?.variants&&surfaceTurrets,trial=!!opts?.trial||both,turrets=trial||surfaceTurrets?trialTurrets(model,put,ranges):null,launchers=trial?[...surfaceRenderFits(model).filter(f=>C.FITS[f.k].msl&&!C.isConcussionLauncher(f)&&!f.float).map(f=>{const d=C.fitSpec(f),up=C.fitUp(f),port=C.surfaceBatteryGeometry?.(f);return {id:f.id,origin:port?port.mouth:C.add(C.fitOrigin(f),C.mul(up,d.hm)),axis:port?port.normal:up,salvo:8,cycle:20,tt:(d.msl||80)/8,ion:!!C.FITS[f.k].ionMsl};}),...craftLaunchers(model)]:null,targetRadius=C.clamp((b[3]-b[0])*.05,40,500);if(!turrets){put('fits',meshFits(model,null,ranges));put('refFits',meshReferenceFits(model,ranges));}else{put('trialTarget',trialTargetMesh(targetRadius),'fits',.6);for(const t of turrets){const owner=owners.get(t.id);if(owner!=null)t.foilId=foils[owner].id;else if(carried.has(t.id))t.link=carried.get(t.id);}}
  for(const hatch of model.hatches){const spec=C.slidingHatchSpec(model,hatch);if(!spec)continue;
   if(hatch.k==='ray'){const name='slideRay_'+hatch.id;put(name,meshHatches({...model,hatches:[{...hatch,_rayOnly:true,_rayInset:5}]}).ray,'ray',1);rays.push({name,hatchId:hatch.id});}
   if(hatch.skinAsset){for(const side of [-1,1]){const name='refSlideDoor_'+hatch.id+'_'+(side<0?'l':'r'),rest={open:0,_doorDetached:false,_slideSide:side},owner=hatch.hullOwner&&model.parts.find(p=>p.id===hatch.hullOwner),local=owner?.hullData?.hatches?.find(h=>h.id===hatch.hullHatch),source={...model,_referenceDoorOnly:true,hatches:[{...hatch,...rest}],...(local?{parts:[{...owner,hullData:{...owner.hullData,hatches:[{...local,...rest}]}}]}:{})};
    put(name,meshReferenceHatches(source),'reference',0);doors.push({name,hatchId:hatch.id,axis:spec.slideAxis,side,travel:spec.travel});}}
   else for(const panel of C.slidingHatchPanels(model,hatch)){if(panel.flap){/* #87 the flap turns: the fleet view draws it at one of four set angles for the opening it is at */const N=4;for(let k=0;k<N;k++){const name='slideDoor_'+hatch.id+'_f'+k;put(name,meshSlidingHatchPanel(model,hatch,panel,k/(N-1)),null,0);doors.push({name,hatchId:hatch.id,axis:0,side:0,travel:0,from:k/N,to:k===N-1?2:(k+1)/N});}continue;}const name='slideDoor_'+hatch.id+'_'+(panel.side<0?'l':'r');put(name,meshSlidingHatchPanel(model,hatch,panel),null,0);doors.push({name,hatchId:hatch.id,axis:panel.axis,side:panel.side,travel:panel.travel});}
  }
- for(const launcher of launchers||[]){const owner=owners.get(launcher.id);if(owner!=null)launcher.foilId=foils[owner].id;}
- const eyes=trial?trialEyes(ship,b,meshes):null;splitFoilGeometry(meshes,ranges,foils,owners);
- const glowOwners=new Int32Array(parts.glow.length);for(const [id,[start,count]] of Object.entries(parts.glowRanges||{})){const owner=owners.get(Number(id));if(owner!=null)glowOwners.fill(owner+1,start,start+count);}
- const glow=[];for(let i=0;i<parts.glow.length;i+=4)(glowOwners[i]?foils[glowOwners[i]-1].glow:glow).push(...parts.glow.slice(i,i+4));
- const out={meshes,doors,rays,foils,center,glow,bounds:b,paint:ship.paint,...(ship.decals?.length&&ship.decalImages?{decalImages:ship.decalImages}:{}),lights:C.hullLights(ship),engine:ship.engineGlow||null,reference:ship.reference,length:b[3]-b[0],turrets,surfaceTurrets,launchers,targetRadius,eyes};
+ for(const launcher of launchers||[]){const owner=owners.get(launcher.id);if(owner!=null)launcher.foilId=foils[owner].id;else if(carried.has(launcher.id))launcher.link=carried.get(launcher.id);}
+ if(links)linkSpans(decalRanges,carried,linkSpans(ranges,carried,links));
+ const eyes=trial?trialEyes(ship,b,meshes,carried):null;splitFoilGeometry(meshes,ranges,foils,owners,links);
+ if(links)for(const t of turrets||[])if(t.link!=null&&t.mesh)for(const n of [t.mesh,t.bodyMesh,t.baseMesh,t.lod?.mesh,t.lod?.bodyMesh,t.lod?.baseMesh])if(meshes[n]?.geo?.ni)links[t.link].spans[n]=[[0,meshes[n].geo.ni]];
+ for(const l of links||[])for(const name in l.spans){const g=meshes[name]?.geo;if(!g?.ni){delete l.spans[name];continue;}const q=l.box||(l.box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]);for(const [s,n]of l.spans[name])for(let i=s;i<s+n;i++)for(let a=0,v=g.idx[i]*3;a<3;a++){const x=g.pos[v+a];if(x<q[a])q[a]=x;if(x>q[a+3])q[a+3]=x;}}
+ const glowOwners=new Int32Array(parts.glow.length);for(const [id,[start,count]] of Object.entries(parts.glowRanges||{})){const owner=owners.get(Number(id));if(owner!=null)glowOwners.fill(owner+1,start,start+count);else if(carried.has(+id))glowOwners.fill(-1-carried.get(+id),start,start+count);}
+ const glow=[];for(let i=0;i<parts.glow.length;i+=4)(glowOwners[i]>0?foils[glowOwners[i]-1].glow:glowOwners[i]<0?links[-1-glowOwners[i]].glow:glow).push(...parts.glow.slice(i,i+4));
+ const out={meshes,doors,rays,foils,...(links?{links,rig}:{}),center,glow,bounds:b,paint:ship.paint,...(ship.decals?.length&&ship.decalImages?{decalImages:ship.decalImages}:{}),lights:C.hullLights(ship),engine:ship.engineGlow||null,reference:ship.reference,length:b[3]-b[0],turrets,surfaceTurrets,launchers,targetRadius,eyes};
  // opts.variants: the plain model and the trial model of a surface design differ only in the launchers and the
  // eye points (both carry the turret meshes), so one build serves both; they share the same mesh objects.
  if(opts?.variants)return both?{model:{...out,launchers:null,eyes:null},trial:out}:{model:out,trial:null};
@@ -4100,7 +4175,7 @@ function trialTurrets(model,put,ranges){
     if(Number.isInteger(fs)&&fs>=0&&fs<fg.ni&&fs%3===0&&(!!b0)===(!!fb)&&(split>b0)===(fs>fb)){const fm={mesh:'turFar_'+f.id,errorM:meshAsset(f.skinAsset||spec.asset).lod.errorM};
      if(fb){fm.baseMesh='turFarBase_'+f.id;put(fm.baseMesh,geoIndices(fg,fg.idx.subarray(0,fb)),tex,emi);}if(fs>fb){fm.bodyMesh='turFarBody_'+f.id;put(fm.bodyMesh,geoIndices(fg,fg.idx.subarray(fb,fs)),tex,emi);}put(fm.mesh,geoIndices(fg,fg.idx.subarray(fs,fg.ni)),tex,emi);farMeshes=fm;}}}
   }else{mesh='tur_'+f.id;FIT_SKIP_PED=all;try{put(mesh,meshFits(model,x=>x===f),'fits',.6);}finally{FIT_SKIP_PED=null;}}}
-  const embedded=C.surfaceBatteryGeometry?.(f),bay=C.broadsideBatteryGeometry?.(f);out.push({id:f.id,k:f.k,name:spec.short||spec.name,mesh,...(authored?{authored,bodyMesh,bodyPivot:authored.yawPivot,...(baseMesh?{baseMesh,basePivot:authored.yawPivot}:{}),...(farMeshes?{lod:farMeshes}/* not 'far': app.js keeps its own t.far (out of reach) on the trial's turret copies */:{})}:{}),...(bay?{broadsideBattery:true,muzzles:bay.muzzles.map(p=>p.slice())}:{}),pivot:authored?.elevationPivot||pose.pivot,axis:authored?.axis||axis,fw:authored?.fw||fw,origin:authored?.elevationPivot||C.turretOrigin(f),mount:C.fitUp(f),r:d.r,hm:embedded?embedded.height:d.hm,embedded:!!embedded,fixed:!!spec.fixed,portWidth:bay?.width??embedded?.width,portHeight:bay?.height??embedded?.height,port:bay?{width:bay.width,height:bay.height,depth:bay.depth}:embedded?{width:embedded.width,height:embedded.height,depth:embedded.depth}:undefined,casemate:bay?true:embedded?false:!!(spec.casemate||spec.fixed),barrels:d.barrels||(spec.fixed?1:TRIAL_BARRELS[f.k]||2),cycle:d.cycle||2.5,tt:d.tt||0,ion:!!d.ion&&!d.tt,rate:C.turretRate(f),power:d.power||0,cap:C.needsCapacitor(f),rule:d.gunRule||null/* 2026-11-24 the placed gun's own rule (a craft laser's bore, barrel and rate) */});
+  const embedded=C.surfaceBatteryGeometry?.(f),bay=C.broadsideBatteryGeometry?.(f);out.push({id:f.id,k:f.k,name:spec.short||spec.name,mesh,...(authored?{authored,bodyMesh,bodyPivot:authored.yawPivot,...(baseMesh?{baseMesh,basePivot:authored.yawPivot}:{}),...(farMeshes?{lod:farMeshes}/* not 'far': app.js keeps its own t.far (out of reach) on the trial's turret copies */:{})}:{}),...(bay?{broadsideBattery:true,muzzles:bay.muzzles.map(p=>p.slice())}:{}),pivot:authored?.elevationPivot||pose.pivot,axis:authored?.axis||axis,fw:authored?.fw||fw,origin:authored?.elevationPivot||C.turretOrigin(f),mount:C.fitUp(f),r:d.r,hm:embedded?embedded.height:d.hm,embedded:!!embedded,fixed:!!spec.fixed,portWidth:bay?.width??embedded?.width,portHeight:bay?.height??embedded?.height,port:bay?{width:bay.width,height:bay.height,depth:bay.depth}:embedded?{width:embedded.width,height:embedded.height,depth:embedded.depth}:undefined,casemate:bay?true:embedded?false:!!(spec.casemate||spec.fixed),barrels:d.barrels||(spec.fixed?1:TRIAL_BARRELS[f.k]||2),cycle:d.cycle||2.5,tt:d.tt||0,ion:!!d.ion&&!d.tt,rate:C.turretRate(f),power:d.power||0,cap:C.needsCapacitor(f),rule:d.gunRule||null/* 2026-11-24 the placed gun's own rule (a craft laser's bore, barrel and rate) */,...(f.fire?{fire:{...f.fire}}:{})/* 2026-12-24 which trigger fires it, in turn or together, and its bolts' color */});
  }
  return out;
 }
@@ -4120,19 +4195,23 @@ function meshTopsAt(meshes,names,xs,z){
     const y=u*P[a+1]+v*P[b+1]+w*P[c+1];if(y>top[k])top[k]=y;}}}
  return top;
 }
-function trialEyes(ship,b,meshes){
+// carried: the link (Core.Motion) a part or fitting goes with; an eye in a head that turns moves with it (link).
+function trialEyes(ship,b,meshes,carried){
+ const goes=id=>carried?.has(id)?{link:carried.get(id)}:{};
+ // A seat that nobody named goes with the structure it is in (the smallest one round it): taps on the outside of a head choose its shell alone.
+ const rides=p=>{if(!carried?.size||carried.has(p.id))return goes(p.id);let on=null,least=Infinity;for(const q of ship.parts){if(!C.isShapePart(q)||q.surfaceUnplaced)continue;const b=C.partAABB(q);if(![0,1,2].every(i=>p.c[i]>=b[i]&&p.c[i]<=b[i+3]))continue;const v=(b[3]-b[0])*(b[4]-b[1])*(b[5]-b[2]);if(v<least){least=v;on=q;}}return on?goes(on.id):{};};
  const L=Math.max(.01,b[3]-b[0]),seat=ship.parts.filter(p=>p.k==='cockpit').sort((p,q)=>q.c[0]-p.c[0])[0],HULL=['hull','refHull'],SHELL=[...HULL,'struct','refStruct','plate'],z=(b[2]+b[5])/2,craft=C.isCraft(ship),near=C.clamp(L*.004,.1,6);
  let cockpit=null,bridge=null,top=null;
  // A canopy standing proud of the hull puts the eye on top of it (clear of the hull and the canopy's own
  // frame); a cockpit sunk in the hull (a TIE's ball) looks out through it, the hull's inside being unseen.
  if(seat){const r=C.clamp((seat.d||1.6)/2,.2,4),[sx,sy,sz]=seat.c,hull=meshTopsAt(meshes,HULL,[sx],sz)[0];let y=sy+r*.3;
   if(sy+r>hull)y=Math.max(y,Math.min(Math.max(hull,meshTopsAt(meshes,SHELL,[sx],sz)[0]),sy+r*2.5)+Math.max(.05,r*.1));
-  cockpit={pos:[sx+r*.15,y,sz],near:C.clamp(r*.4,.1,1),kind:'cockpit'};}
+  cockpit={pos:[sx+r*.15,y,sz],near:C.clamp(r*.4,.1,1),kind:'cockpit',...rides(seat)};}
  // 2026-12-24 #209 (user「統合艦橋も廃止。」): the bridge is a structure filled with 指揮区画 (a post of its own had only the retired bridge body). The eye stands just
  // ahead of the highest one, at a height where a look aft from beyond the bow meets that structure, or the plating on its face, first.
- if(!craft)try{const far=b[3]+L,rooms=ship.parts.filter(p=>!p.surfaceUnplaced&&C.isStructuralPart(p)&&C.structureZoneFill(p)==='command').map(p=>C.partAABB(p)).sort((p,q)=>q[4]-p[4]||q[3]-p[3]);
+ if(!craft)try{const far=b[3]+L,rooms=ship.parts.filter(p=>!p.surfaceUnplaced&&C.isStructuralPart(p)&&C.structureZoneFill(p)==='command').map(p=>[...C.partAABB(p),p.id]).sort((p,q)=>q[4]-p[4]||q[3]-p[3]);
   for(const q of rooms){const l=q[3]-q[0],h=q[4]-q[1],cz=(q[2]+q[5])/2;for(const k of [.6,.75,.45,.9,.3]){const y=q[1]+h*k,hit=C.rayEnv(ship,[far,y,cz],[-1,0,0]);
-   if(hit&&Math.abs(hit.p[0]-q[3])<=l){bridge={pos:[hit.p[0]+1+Math.min(h,30)*.05,y,cz],near:C.clamp(h*.02,.5,6),kind:'bridge'};break;}}if(bridge)break;}}catch(e){}
+   if(hit&&Math.abs(hit.p[0]-q[3])<=l){bridge={pos:[hit.p[0]+1+Math.min(h,30)*.05,y,cz],near:C.clamp(h*.02,.5,6),kind:'bridge',...goes(q[6])};break;}}if(bridge)break;}}catch(e){}
  // No bridge: the eye stands on the highest structure of the fore half, above
  // everything ahead of it on the centreline (fittings and turrets included).
  if(!craft&&!bridge&&!cockpit){const xs=Array.from({length:16},(_,i)=>b[0]+(b[3]-b[0])*(.5+i*.031)),deck=meshTopsAt(meshes,SHELL,xs,z),all=meshTopsAt(meshes,[...SHELL,...Object.keys(meshes).filter(n=>/^(fits|refFits|tur_|refTur_)/.test(n))],xs,z);
@@ -4152,7 +4231,7 @@ Renderer.prototype.loadFleet=function(key,data){
  this.fleetCache=this.fleetCache||new Map();if(this.fleetCache.has(key))return this.fleetCache.get(key);
  const old=this.meshes,meshes={};this.meshes=meshes;
  try{for(const [name,m] of Object.entries(data.meshes)){if(m.tex)MESH_TEX[name]=m.tex;if(m.emi!=null)MESH_EMI[name]=m.emi;if(m.source)MESH_SOURCE[name]=m.source;if(m.geo)this.upload(name,m.geo);}
-  const asset={meshes,doors:data.doors,rays:data.rays,foils:data.foils||[],turrets:data.turrets||[],surfaceTurrets:!!data.surfaceTurrets,center:data.center,glow:data.glow||[],bounds:data.bounds,paint:data.paint,lights:data.lights,engine:data.engine||null,reference:data.reference,length:data.length};if(meshes.decals)asset.decalTex=this.makeDecalTexture(data.decalImages);this.fleetCache.set(key,asset);return asset;}
+  const asset={meshes,doors:data.doors,rays:data.rays,foils:data.foils||[],links:data.links||[],rig:data.rig||null,turrets:data.turrets||[],surfaceTurrets:!!data.surfaceTurrets,center:data.center,glow:data.glow||[],bounds:data.bounds,paint:data.paint,lights:data.lights,engine:data.engine||null,reference:data.reference,length:data.length};if(meshes.decals)asset.decalTex=this.makeDecalTexture(data.decalImages);this.fleetCache.set(key,asset);return asset;}
  catch(e){for(const m of Object.values(meshes))for(const k of ['pos','nor','uv','col','idx'])this.gl.deleteBuffer(m[k]);throw e;}finally{this.meshes=old;}
 };
 Renderer.prototype.pruneFleet=function(keys){if(!this.fleetCache)return;for(const [k,a] of this.fleetCache)if(!keys.has(k)){for(const m of Object.values(a.meshes))for(const n of ['pos','nor','uv','col','idx'])this.gl.deleteBuffer(m[n]);if(a.decalTex){this.gl.deleteTexture(a.decalTex.a);this.ownedTextures.delete(a.decalTex.a);}this.fleetCache.delete(k);}};
@@ -4180,7 +4259,7 @@ Renderer.prototype.drawFleet=function(m,opt){
  // Distant ships draw only their outer shell, and specks or ships behind the eye are skipped.
  const eye=this.eye(),vd=(()=>{const t=this.cam.target||[0,0,0],d=[t[0]-eye[0],t[1]-eye[1],t[2]-eye[2]],l=Math.hypot(...d)||1;return [d[0]/l,d[1]/l,d[2]/l];})(),focal=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2)),SHELL=['hull','struct','plate','surfaceArmor','refHull','refStruct'],FULL=['hull','struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refHull','refStruct','refHatches','gen','shield','hyper','engine','refEngine','nozzle','hangar'],OUTER=FULL.filter(n=>!['gen','shield','hyper','hangar'].includes(n));this.lodSkipped=0;
  // v20.2 Key-light shadows for the ships largest on screen (not pieces of wrecks or ships in a jump).
- let shadows=null;if(this.look?.shadow&&!this.noShadow){const c=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.clip||Math.abs((u.stretch||1)-1)>.02)continue;const a=this.fleetCache?.get(u.key);if(!a?.bounds||fleetFoilMoving(a,u))continue;const L=a.length||300,rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],px=L/Math.max(1,Math.hypot(rx,ry,rz))*focal;if(px>=10&&rx*vd[0]+ry*vd[1]+rz*vd[2]>=-L)c.push({u,a,px});}if(c.length)shadows=this.shadowFleet(c);}
+ let shadows=null;if(this.look?.shadow&&!this.noShadow){const c=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.clip||Math.abs((u.stretch||1)-1)>.02)continue;const a=this.fleetCache?.get(u.key);if(!a?.bounds||fleetFoilMoving(a,u))continue;const L=a.length||300,rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],px=L/Math.max(1,Math.hypot(rx,ry,rz))*focal;if(px>=10&&rx*vd[0]+ry*vd[1]+rz*vd[2]>=-L)c.push({u,a,px,K:linkSet(a,u.links,{rot:u.rot||yawMatrix(u.yaw||0),off:u.pos,center:u.center||a.center})});}if(c.length)shadows=this.shadowFleet(c);}
  if(opt.ground)this.drawGround(m,opt.ground,shadows);/* #181 */
  try{for(const u of opt.fleet){if(u.dead||u.hidden)continue;const a=this.fleetCache?.get(u.key);if(!a)continue;this.shTile=shadows?.get(u)||null;
   const L=(a.length||300)*(u.stretch||1),rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],dist=Math.hypot(rx,ry,rz),px=L/Math.max(1,dist)*focal,ahead=rx*vd[0]+ry*vd[1]+rz*vd[2];
@@ -4191,35 +4270,36 @@ Renderer.prototype.drawFleet=function(m,opt){
   this.clip=u.clip?u.clip.hi:null;this.clipLo=u.clip?u.clip.lo:null;this.seam=u.seam||null;this.char=u.char||0;if(u.clip)gl.disable(gl.CULL_FACE);this.setLights(a.lights);this.sourceRed=a.reference==='venator';this.hullLength=a.length;const R=u.rot||yawMatrix(this.modelYaw),rv=v=>[R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]];
   // A ship dropping out of (or into) hyperspace is drawn stretched along its
   // own length with the bow held in place, and washed toward blue-white.
-  const sx=u.stretch||1;this.unitScl=sx!==1?[sx,1,1]:null;this.unitFlash=u.flash||0;if(sx!==1&&a.bounds)this.modelCenter=[a.center[0]+a.bounds[3]*(sx-1),a.center[1],a.center[2]];const center=this.modelCenter;
+  const sx=u.stretch||1;this.unitScl=sx!==1?[sx,1,1]:null;this.unitFlash=u.flash||0;if(sx!==1&&a.bounds)this.modelCenter=[a.center[0]+a.bounds[3]*(sx-1),a.center[1],a.center[2]];const center=this.modelCenter;this.linkSet=sx===1?linkSet(a,u.links,{rot:R,off:u.pos,center}):null;
   // From its own cockpit a ship hides the compartments inside its hull (u.noInner).
   for(const n of lod?SHELL:u.noInner?OUTER:FULL)this.drawMesh(n,m,1);
   if(!lod&&a.decalTex&&a.meshes.decals){const keep=this.tex.decals;this.tex.decals=a.decalTex;gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-4);this.drawMesh('decals',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);this.tex.decals=keep;}
   // Each moving group is uploaded once in the deployed frame. Its hinge transform
   // rotates its surface normals with its vertices and is independent for every ship.
-  for(const foil of a.foils||[]){const pose=fleetFoilPose(a,u,foil,center),scale=this.unitScl;this.off=pose.off;this.modelCenter=pose.center;this.modelRot=pose.rot;this.unitScl=null;
+  for(const foil of a.foils||[]){const pose=fleetFoilPose(a,u,foil,center),scale=this.unitScl,K=this.linkSet;if(K)this.linkSet=linkSet(a,u.links,pose);this.off=pose.off;this.modelCenter=pose.center;this.modelRot=pose.rot;this.unitScl=null;
    for(const name of foil.meshes){const source=foil.kinds?.[name]||MESH_SOURCE[name]||name;if((lod?SHELL:u.noInner?OUTER:FULL).includes(source))this.drawMesh(name,m,1);}
    if(!lod){gl.disable(gl.CULL_FACE);for(const name of foil.meshes)if(['fits','refFits'].includes(foil.kinds?.[name]||MESH_SOURCE[name]))this.drawMesh(name,m,1);gl.enable(gl.CULL_FACE);}
-   this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.unitScl=scale;
+   this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.unitScl=scale;this.linkSet=K;
   }
-  if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);}this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;gl.enable(gl.CULL_FACE);continue;}
+  if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);}this.linkSet=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;gl.enable(gl.CULL_FACE);continue;}
   for(const door of a.doors||[]){const delta=[0,0,0],opening=fleetHatchOpening(u,door,opt.mode);if(door.from!=null&&(opening<door.from||opening>=door.to))continue;delta[door.axis]=door.side*door.travel*opening;const q=rv(delta);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.drawMesh(door.name,m,1,0);}this.off=u.pos;
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);this.drawMesh('hatchOpen',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);shields.push({u,a,names:['hatchRay',...(a.rays||[]).filter(r=>fleetHatchOpening(u,r,opt.mode)>0).map(r=>r.name)]});gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);
-  if(!lod&&sx<1.02){const fe=this.eye(),ff=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2));for(const t of fleetTurretList(a,u)){const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-fe[0],this.off[1]-fe[1],this.off[2]-fe[2]),ff),m,1);}this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
+  this.linkSet=null;/* a turret comes with its whole pose */
+  if(!lod&&sx<1.02){const tile=this.shTile,linkOf=n=>(a.turrets||[]).find(r=>r.mesh===n||r.bodyMesh===n||r.baseMesh===n)?.link,fe=this.eye(),ff=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2));for(const t of fleetTurretList(a,u)){const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);if(tile?.linkM){const M=tile.linkM[linkOf(t.mesh)];this.shTile=M?{...tile,M}:tile;}this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-fe[0],this.off[1]-fe[1],this.off[2]-fe[2]),ff),m,1);}this.shTile=tile;this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
   this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;
   this.shTile=null;for(const t of u.targets||[]){this.off=t.pos;this.modelCenter=[0,0,0];this.modelRot=t.rot||MAT3_I;this.drawMesh('trialTarget',m,1);}
   gl.enable(gl.CULL_FACE);
  }
  // Shields go on after every hull so a translucent field never hides a ship behind it.
  for(const {u,a,names} of shields){if((u.stretch||1)!==1)continue;this.meshes=a.meshes;this.off=u.pos;this.modelCenter=a.center;this.modelYaw=u.yaw||0;this.modelRot=u.rot||null;this.drawRays(m,names,1);}
- }finally{this.shTile=null;this.meshes=old;this.off=off;this.modelCenter=null;this.modelYaw=0;this.modelRot=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.engineTint=null;this.engineK=1;}
+ }finally{this.linkSet=null;this.shTile=null;this.meshes=old;this.off=off;this.modelCenter=null;this.modelYaw=0;this.modelRot=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.engineTint=null;this.engineK=1;}
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);if(!opt.planet){this.drawLines('fleetGrid',m,.65);gl.disable(gl.DEPTH_TEST);this.drawLines('fleetOrders',m,.8);gl.enable(gl.DEPTH_TEST);this.drawLines('fleetShots',m,1);}
  // Drive glow and the aft plume rise continuously from zero with actual
  // output. Removing idle floors also extinguishes a just-stopped drive.
  const gp=[],gc=[],gs=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.wreck||(u.stretch||1)>1.05)continue;const a=this.fleetCache?.get(u.key);if(!a)continue;
   const t=fleetEngineOutput(u);if(!(t>0))continue;
   const R=u.rot||yawMatrix(u.yaw||0),rgb=C.engineGlowRGB(a.engine),al=Math.round(240*t),sk=5*t,pl=t;
-  for(const group of [{glow:a.glow},...(a.foils||[]).map(f=>({glow:f.glow,T:foilTransform(f,u.foils?.[f.id])}))]){const aft=mat3Point(R,group.T?group.T.direction([-1,0,0]):[-1,0,0]);for(let i=0;i<(group.glow||[]).length;i+=4){const p=group.glow.slice(i,i+3),q=group.T?group.T.point(p):p,x=q[0]-a.center[0],y=q[1]-a.center[1],z=q[2]-a.center[2],px=u.pos[0]+R[0]*x+R[3]*y+R[6]*z,py=u.pos[1]+R[1]*x+R[4]*y+R[7]*z,pz=u.pos[2]+R[2]*x+R[5]*y+R[8]*z,sz=group.glow[i+3];
+  for(const group of [{glow:a.glow},...(a.foils||[]).map(f=>({glow:f.glow,T:foilTransform(f,u.foils?.[f.id])})),...(a.links||[]).filter(l=>l.glow?.length).map(l=>({glow:l.glow,T:linkTransform(u.links?.[a.links.indexOf(l)])}))]){const aft=mat3Point(R,group.T?group.T.direction([-1,0,0]):[-1,0,0]);for(let i=0;i<(group.glow||[]).length;i+=4){const p=group.glow.slice(i,i+3),q=group.T?group.T.point(p):p,x=q[0]-a.center[0],y=q[1]-a.center[1],z=q[2]-a.center[2],px=u.pos[0]+R[0]*x+R[3]*y+R[6]*z,py=u.pos[1]+R[1]*x+R[4]*y+R[7]*z,pz=u.pos[2]+R[2]*x+R[5]*y+R[8]*z,sz=group.glow[i+3];
    gp.push(px,py,pz);gc.push(rgb[0],rgb[1],rgb[2],al);gs.push(sz*sk);
    for(let j=1;j<=4;j++){const d=sz*j*3.2*pl;gp.push(px+aft[0]*d,py+aft[1]*d,pz+aft[2]*d);gc.push(rgb[0],rgb[1],rgb[2],Math.round(235*pl*(1-.18*j)));gs.push(sz*sk*(1-.17*j));}}}}
  // User request 2026-11-16「ある程度遠くからでも艦が見えるように」: a ship too small to model (under 2.2 px), or beyond the far
@@ -4230,7 +4310,7 @@ Renderer.prototype.drawFleet=function(m,opt){
  if(specks.length){const sp=[],sc=[],ss=[],far=speckFar;for(let i=0;i<specks.length;i+=5){const pos=specks[i],L=specks[i+1],px=specks[i+2],dist=specks[i+3],wreck=specks[i+4],k=dist>far?far/dist:1;
    sp.push(eye[0]+(pos[0]-eye[0])*k,eye[1]+(pos[1]-eye[1])*k,eye[2]+(pos[2]-eye[2])*k);const fade=Math.max(L>=FLEET_SPECK.alwaysL?FLEET_SPECK.floorAlpha:0,Math.min(1,.35+.65*Math.max(0,Math.min(px,2.2)-FLEET_SPECK.minPx)/(2.2-FLEET_SPECK.minPx))),c=wreck?FLEET_SPECK.wreck:FLEET_SPECK.color;sc.push(c[0],c[1],c[2],Math.round(255*fade*(wreck?.6:1)));ss.push(Math.min(L*k,FLEET_SPECK.maxPx*k*dist/focal)/* a speck stays a speck: never larger than maxPx on screen */);}
   this.setPoints('fleetSpeck',new Float32Array(sp),new Uint8Array(sc),new Float32Array(ss));gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);this.drawPoints('fleetSpeck',m,[0,0,0],1,FLEET_SPECK.px,false);}
- this.setPoints('fleetGlow',new Float32Array(gp),new Uint8Array(gc),new Float32Array(gs));gl.blendFunc(gl.ONE,gl.ONE);this.drawPoints('fleetGlow',m,[0,0,0],1,2,false);if(opt.planet||opt.hyper||opt.sky){if(!opt.hyper&&!opt.noDust)this.drawPoints('trialDust',m,[0,0,0],1,1,false);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);this.drawLines('trialBeams',m,1);gl.blendFunc(gl.ONE,gl.ONE);this.drawPoints('trialFx',m,[0,0,0],1,2,false);this.drawPoints('trialBolts',m,[0,0,0],1,2,false);if(!opt.hyper)this.drawPoints('trialCraft',m,[0,0,0],1,2,false);}
+ this.setPoints('fleetGlow',new Float32Array(gp),new Uint8Array(gc),new Float32Array(gs));gl.blendFunc(gl.ONE,gl.ONE);this.drawPoints('fleetGlow',m,[0,0,0],1,2,false);if(opt.planet||opt.hyper||opt.sky){if(!opt.hyper&&!opt.noDust)this.drawPoints('trialDust',m,[0,0,0],1,1,false);if(opt.ground){/* 2026-12-24 the dust a foot raises: a haze that brightens but does not glow */gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);this.drawPoints('trialPuff',m,[0,0,0],1,1,false);}gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);this.drawLines('trialBeams',m,1);if(this.bars?.trialBars?.count){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);this.drawBars('trialBars',m);}/* 2026-12-24 bolts with a color of their own */gl.blendFunc(gl.ONE,gl.ONE);this.drawPoints('trialFx',m,[0,0,0],1,2,false);this.drawPoints('trialBolts',m,[0,0,0],1,2,false);if(!opt.hyper)this.drawPoints('trialCraft',m,[0,0,0],1,2,false);}
  gl.depthMask(true);
 };
 
@@ -4316,6 +4396,7 @@ class CompatRenderer {
  upload(name,g){this.meshes[name]={geo:g,count:g.previewActiveIndices===0?0:g.ni};}
  setLines(name,data){this.lines[name]=data;}
  setPoints(name,pos,col,size){this.points[name]={pos,col,size};}
+ setBars(){}
  setGlow(list,rgb){const c=rgb||[110,185,255],pos=[],col=[],size=[];for(let i=0;i<list.length;i+=4){pos.push(...list.slice(i,i+3));col.push(c[0],c[1],c[2],150);size.push(list[i+3]);}this.setPoints('glow',pos,col,size);}
  captureSize(scale=2){return captureDimensions(this.canvas.clientWidth,this.canvas.clientHeight,scale,typeof window!=='undefined'?window.devicePixelRatio:1,{maxPixels:4000000});}
  capture(scale=2){return rendererCapture(this,scale);}
@@ -4339,7 +4420,7 @@ class CompatRenderer {
   if(this.fleetCache.has(key))return this.fleetCache.get(key);
   const meshes={},extra=[];
   for(const [name,m] of Object.entries(data.meshes)){if(!m.geo)continue;const item={geo:m.geo,count:m.geo.ni};if(name.startsWith('slideDoor')||name.startsWith('refSlideDoor'))extra.push({name,...item});else meshes[name]=item;}
-  const asset={meshes,extra,doors:data.doors||[],rays:data.rays||[],foils:data.foils||[],turrets:data.turrets||[],surfaceTurrets:!!data.surfaceTurrets,center:data.center,bounds:data.bounds,length:data.length,glow:data.glow||[],lights:data.lights};this.fleetCache.set(key,asset);return asset;
+  const asset={meshes,extra,doors:data.doors||[],rays:data.rays||[],foils:data.foils||[],links:data.links||[],rig:data.rig||null,turrets:data.turrets||[],surfaceTurrets:!!data.surfaceTurrets,center:data.center,bounds:data.bounds,length:data.length,glow:data.glow||[],lights:data.lights};this.fleetCache.set(key,asset);return asset;
  }
  pruneFleet(keys){for(const key of this.fleetCache.keys())if(!keys.has(key))this.fleetCache.delete(key);}
  draw(opt={}){
@@ -4357,10 +4438,11 @@ class CompatRenderer {
    const px=(a.length||a.bounds?.[3]-a.bounds?.[0]||300)*focal/Math.max(1,C.len(C.sub(unit.pos,eye)));if(opt.lod&&px<2.2){this.lodSkipped++;continue;}const lod=opt.lod&&px<44&&(!unit.turrets||a.surfaceTurrets),names=lod?external.filter(n=>shell.has(n)):external;
    const R=unit.rot||yawMatrix(unit.yaw||0),sx=unit.stretch||1,center=sx!==1&&a.bounds?[a.center[0]+a.bounds[3]*(sx-1),a.center[1],a.center[2]]:unit.center||a.center;
    const base={off:unit.pos,center:[center[0]/sx,center[1],center[2]],rot:mat3Mul(R,[sx,0,0,0,1,0,0,0,1])};
-   for(const name of names)this.rasterMesh(a.meshes[name]?.geo,name,name==='hatchRay'?.5:1,null,base);
+   const K=sx===1?linkSet(a,unit.links,{rot:R,off:unit.pos,center}):null;
+   for(const name of names)this.rasterLinks(K,a.meshes[name]?.geo,name,name==='hatchRay'?.5:1,null,base);
    if(!lod)for(const e of a.extra||[]){const door=a.doors.find(d=>d.name===e.name),delta=[0,0,0];if(door){const opening=fleetHatchOpening(unit,door,opt.mode);if(door.from!=null&&(opening<door.from||opening>=door.to))continue;delta[door.axis]=door.side*door.travel*opening;}this.rasterMesh(e.geo,e.name.startsWith('ref')?'refFits':'hull',1,null,{...base,off:C.add(unit.pos,mat3Point(R,delta))});}
    if(!lod)for(const ray of a.rays||[])if(fleetHatchOpening(unit,ray,opt.mode)>0)this.rasterMesh(a.meshes[ray.name]?.geo,'hatchRay',.5,null,base);
-   for(const foil of a.foils||[]){const pose=fleetFoilPose(a,unit,foil,center);for(const name of foil.meshes){const source=foil.kinds?.[name]||name;if(names.includes(source))this.rasterMesh(a.meshes[name]?.geo,source,1,null,pose);}}
+   for(const foil of a.foils||[]){const pose=fleetFoilPose(a,unit,foil,center);for(const name of foil.meshes){const source=foil.kinds?.[name]||name;if(names.includes(source))this.rasterLinks(K&&linkSet(a,unit.links,pose),a.meshes[name]?.geo,source,1,null,pose,name);}}
    if(!lod)for(const t of fleetTurretList(a,unit)){const v=C.sub(t.pivot,a.center),rest=t.restPivot||(a.turrets||[]).find(q=>q.mesh===t.mesh)?.pivot||t.pivot;
     this.rasterMesh(a.meshes[t.mesh]?.geo,t.mesh.startsWith('ref')?'refFits':'fits',1,null,{off:C.add(unit.pos,mat3Point(R,v)),center:rest,rot:mat3Mul(R,t.rot)});
    }
@@ -4377,7 +4459,7 @@ class CompatRenderer {
     this.rasterMesh(this.meshes.zoneCmd?.geo,'zoneCmd',XRAY_COMMAND_ALPHA,null);
     this.rasterMesh(this.meshes.zoneArmor?.geo,'zoneArmor',XRAY_ARMOR_ALPHA,null);
     for(const name of [...external.filter(n=>!translucent.has(n)),...inside])this.rasterMesh(this.meshes[name]?.geo,name,XRAY_PART_ALPHA,clip);
-   }else for(const name of [...external,...(opt.mode==='cut'?inside:[])])this.rasterMesh(this.meshes[name]?.geo,name,name==='hatchRay'?.5:1,clip);
+   }else{const K=opt.links?linkSet(opt.links,opt.links.at,{rot:MAT3_I,off:this.off,center:[0,0,0]}):null;for(const name of [...external,...(opt.mode==='cut'?inside:[])])this.rasterLinks(K,this.meshes[name]?.geo,name,name==='hatchRay'?.5:1,clip);}
    if(opt.mode==='xray'){this.rasterMesh(this.meshes.zoneCrew?.geo,'zoneCrew',.16,null);this.rasterMesh(this.meshes.zonePick?.geo,'zonePick',.42,null);this.rasterMesh(this.meshes.platePick?.geo,'platePick',.42,null);}
    this.rasterMesh(this.meshes.thruster?.geo,'thruster',THRUSTER_ALPHA,null);
    this.rasterMesh(this.meshes.cutter?.geo,'cutter',.28,null);
@@ -4386,6 +4468,11 @@ class CompatRenderer {
   ctx.putImageData(image,0,0);
   for(const name of opt.fleet?['fleetGrid','fleetOrders','fleetShots',...(opt.planet||opt.hyper||opt.sky?['trialBeams']:[])]:['grid',...(opt.mode==='cut'?['section']:[]),'symmetry','ghost','placement-repeat','placement-diagnostics','cutter','zones','zoneArmor','zoneDecks','verts','surfaces'])this.paintLines(name,name==='grid'||name==='fleetGrid'||name==='surfaces'||name==='trialBeams');
   delete this._frame;this.frames++;this._lastDrawOptions=opt;return true;
+ }
+ // One mesh of a unit whose links stand turned: without them, then each in its own place (as drawMesh).
+ rasterLinks(K,g,name,alpha,clip,base,key=name){
+  if(!K?.moving[key])return this.rasterMesh(g,name,alpha,clip,base);const F=this._frame,own=F.hidden;
+  F.hidden={[name]:spanJoin(own?.[name],K.moving[key])};this.rasterMesh(g,name,alpha,clip,base);for(const l of K.list)if(l.rest[key]){F.hidden={[name]:spanJoin(own?.[name],l.rest[key])};this.rasterMesh(g,name,alpha,clip,l);}F.hidden=own;
  }
  rasterMesh(g,name,alpha,clip,transform){
   if(!g?.ni)return;const colScale=REFERENCE_SHADED.has(name)||name==='refEngine'?2:1;const {w,h,m,pixels,depth}=this._frame,off=transform?.off||this.off,center=transform?.center||[0,0,0],R=transform?.rot||yawMatrix(transform?.yaw||0),M=m.VP;
@@ -4430,6 +4517,6 @@ class CompatRenderer {
  }
 }
 
-return {meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
+return {linkSpans, linkSet, linkTransform, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
 })();
 

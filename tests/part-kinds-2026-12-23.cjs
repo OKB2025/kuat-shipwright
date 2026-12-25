@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),load=()=>require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),{C,data}=load(),rows=Object.entries(data.designs);
 
 test('the bundled rows and prepared files stay the present model\'s with the actuator and the wheel there',()=>{
- assert.ok(rows.length>=8);const before=C.storedKinds({}).split(',');assert.equal(before.length,Object.keys(C.PARTS).length-2);for(const k of ['actuator','wheel']){assert.ok(C.PARTS[k],k);assert.ok(!before.includes(k),k);}
+ assert.ok(rows.length>=8);const before=C.storedKinds({}).split(',');/* 2026-12-24 was -2 (actuator, wheel): the gun mount 旋回台 (traverse; user「もしくは砲旋回用のパーツを作って」) is the third kind made since */assert.equal(before.length,Object.keys(C.PARTS).length-3);for(const k of ['actuator','wheel','traverse']){assert.ok(C.PARTS[k],k);assert.ok(!before.includes(k),k);}
  for(const [key,row] of rows){const kinds=C.storedKinds(row.model);assert.equal(row.model.modelKey,C.profileModelKey(kinds),key);assert.equal(row.model.costSignature,C.costModelSignature(kinds),key);
   const file=path.join(root,'data/examples',key,'prepared.json.gz');if(!fs.existsSync(file))continue;const f=JSON.parse(zlib.gunzipSync(fs.readFileSync(file)));assert.equal(f.modelKey,C.profileModelKey(C.storedKinds(f)),key+' prepared');}
  assert.notEqual(C.profileModelKey(),C.profileModelKey(C.storedKinds({})),'what is worked out now has a key of its own');

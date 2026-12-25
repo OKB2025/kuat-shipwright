@@ -341,9 +341,9 @@ function apiStatus() {
 }
 const DEFAULT_TABLE = [
   ['左スティック', '移動・操舵（機体種別に応じる）', '仮想カーソル・選択対象の移動'], ['右スティック', 'カメラ', '3Dビュー回転'],
-  ['A/×', '決定・選択（操艦中は射撃）', '配置・選択確定'], ['B/○', '戻る', 'キャンセル'], ['X/□', '目標/アクション', '選択の追加・解除'],
-  ['Y/△', '操作モード切替', '移動/回転/編集モード切替'], ['L1/R1', '目標・編隊切替', '設備・カテゴリ切替'], ['L2/R2', '減速/加速、武器切替', 'ズームアウト/イン'],
-  ['十字キー', '戦術命令/UI移動', 'フォーカス・数値微調整'], ['Start', 'ポーズ/メニュー', 'メニュー'], ['Back＋Start', 'ゲームパッド診断', 'ゲームパッド診断']];
+  ['A/×', '決定・選択（操艦中は射撃）', '配置・選択確定'], ['B/○', '戻る（操艦中は射撃2）', 'キャンセル'], ['X/□', '目標/アクション', '選択の追加・解除'],
+  ['Y/△', '操作モード切替', '移動/回転/編集モード切替'], ['L1/R1', '目標・編隊切替', '設備・カテゴリ切替'], ['L2/R2', '減速/加速', 'ズームアウト/イン'],
+  ['十字キー', '戦術命令/UI移動', 'フォーカス・数値微調整'], ['Start', 'ポーズ/メニュー', 'メニュー'], ['Back', '次の武装（操艦中）', '外観・透視の切替'], ['Back＋Start', 'ゲームパッド診断', 'ゲームパッド診断']];
 function el(tag, cls, text) { const e = D.createElement(tag);if (cls) e.className = cls;if (text != null) e.textContent = text;return e; }
 function openDiag() {
   if (!S.diag) {
@@ -1094,6 +1094,8 @@ function blast(E, o, t, s, p, quiet) { // s: size 0..1
  crunch(E, o, t, (1400 - 300 * s) * p, (520 - 120 * s) * p, .4 + .5 * s, .25 + .05 * s, .14 + .2 * s);
  if (!quiet) snapT(E, o, t, .85 - .5 * s, 1400);
 }
+// 2026-12-24 a walker's foot: a deep blow on the ground, the plates of the foot ringing after it, and a short crunch of what lies under it
+def('walker_step', .09, 5, 2, 1.25, .16, (E, t, o, p) => { p *= jit(.07); boom(E, o, t, 66 * p, 28 * p, .3, .02, .3); nzf(E, o, t, .5, 'lowpass', 420 * p, 120, .7, .004, 1, .16, .05, E.brown); metalHit(E, o, t + .015, 92 * p, .3, .42); crunch(E, o, t + .01, 700 * p, 260 * p, .28, .3, .08); return 1.2; });
 def('explosion_small', .06, 4, 3, 1.1, .15, (E, t, o, p) => { p *= jit(.12); blast(E, o, t, .12, p); nzf(E, o, t + .05, .9, 'highpass', 1500, 0, .7, .02, .35, .22, .06, E.crackle); return 1.4; });
 def('explosion_fighter', .08, 3, 3, 1.25, .2, (E, t, o, p) => {
  p *= jit(.1); nzf(E, o, t, 1.8, 'lowpass', 1500 * p, 520 * p, .7, .3, 1.3, .38, .28, E.pink); rumble(E, o, t, 1.6, 300, 160, .65, .26, .4, .3, .25, 11);
@@ -2100,6 +2102,7 @@ function touch(what, poseOnly) {   // geometry or design changed
   if(typeof designUIEditSession==='function'&&designUIEditSession()){designUIEditSession().waitingApply=false;designUIEditSession().validationError=null;}
   eng.gen++;eng.error=null;/* 2026-12-22 the failure was of the design before this edit: figures are coming again */if(typeof designUIInvalidatePending==='function')designUIInvalidatePending('設計が変更されました。位置を指定し直してください。');
   if(typeof trenchArmamentInvalidate==='function')trenchArmamentInvalidate('設計が変更されました。武装数を確認して再適用してください。');
+  if(what!=='none')eng.shapeGen=eng.gen;if(typeof motionEnd==='function')motionEnd();/* 2026-12-24 a movement tried in the 3D view ends with any edit; it needs only the last edit of the shapes to be worked out, not of the figures */
   meshStore.pendingSurfaceGeometry = null;meshStore.pendingStatsGeometry=null;meshStore.pendingPlacementResolution=null; eng.what.add(what || 'all');
   if (live.active) live.gen = eng.gen;
   kickEngine(); engineStatus(); dirty.overlay = true; dirty.draw = true;
@@ -2631,7 +2634,7 @@ function paintPlan(g,W,H,R){
 // and background updates keep the same meshes with ordinary lighting.
 function syncEditorShadowBudget(){
   if(!view)return;
-  const defer=!eng.ready||eng.geoGen<eng.gen||eng.statsGen<eng.gen||!!eng.uploading||previewInputBusy();
+  const defer=!eng.ready||eng.geoGen<eng.gen||eng.statsGen<eng.gen||!!eng.uploading||previewInputBusy()||typeof motionShown==='function'&&motionShown()/* 2026-12-24 the shadows are those of the parts as built */;
   if(defer&&view._editorShadowDeferred!==true){view._editorShadowPreference=view.noShadow;view._editorShadowDeferred=true;view.noShadow=true;dirty.draw=true;}
   else if(!defer&&view._editorShadowDeferred===true){view.noShadow=view._editorShadowPreference;delete view._editorShadowPreference;view._editorShadowDeferred=false;dirty.draw=true;}
 }
@@ -2655,9 +2658,10 @@ function loop(now=performance.now()) {
       flushLivePreview();refreshSymmetryPlanes();
       if (dirty.overlay) { dirty.overlay = false; refreshOverlay(); }
       if (titleCam.base) titleOrbit(now);
+      if(typeof motionTick==='function')motionTick(now);
       if (dirty.draw || (renderHealth.mode==='webgl' && now-renderHealth.lastFrame>1500)) {
         if(meshStore.glow&&view.glowKey!==(ship.engineGlow||'')){view.glowKey=ship.engineGlow||'';view.setGlow(meshStore.glow,C.engineGlowRGB(ship.engineGlow));}
-        const drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale()});
+        const drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),...(typeof motionDraw==='function'?motionDraw():null)});
         if(drawn!==false){dirty.draw=false;renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
       }
     } catch (e) { renderingFailed(e); }
@@ -3044,6 +3048,7 @@ function tool() {
 }
 function curFit() { return C.canonicalWeaponKind?.(st.fit)||st.fit; }
 function hintText() {
+  if(typeof motionHint==='function'){const said=motionHint();if(said)return said;}
   if(typeof designUIInspectMode==='function'&&designUIInspectMode())return '部品をタップすると情報を表示します。変更するときは「編集」を選んでください。';
   if(st.repeatPlacement?.pick)return '連続配置の基準点を面の上で選んでください（数値でも指定できます）';
   const t = tool();
@@ -3129,7 +3134,7 @@ function designStructureCutPreview(p,hit,mode,contactSide){
 // 2026-12-18 #148 (regression review): a pod is let down onto the structure it was laid on. Its corner rays go to that structure only
 // (and the hull when it was tapped), bounded by the pod's height: every part of the ship took ~190 ms a preview frame on the Dreadnought.
 function podSeatRay(hit,self){const host=hit.part&&hit.part!==self&&C.isShapePart(hit.part)?hit.part:null;return (o,dir,maxT)=>{if(host){const h=C.rayPart(o,dir,host);return h&&(maxT==null||h.t<maxT)?h:null;}return editorRayEnv(o,dir,{structOnly:true,maxT,...(self?{skipSet:new Set([self])}:{})});};}
-function partPreview(hit){if(st.part==='struct'&&isSponsonPlacement())return C.sponsonPreview(hit,st.sponsonSize);let p=unalignedPartPreview(hit);const tpl=activeTemplate('parts',p.k);if(tpl){const own=Object.fromEntries(Object.entries(p).filter(([,v])=>v!==undefined));p=Object.assign(JSON.parse(JSON.stringify(tpl.data)),own,{id:-1});delete p.capsuleFromRoom;}if(p.k==='cockpit')delete p.canopy;/* 2026-12-23 #199: since v24 a cockpit is a seat inside the structures; the old canopy still set it on top of the tapped face, where nobody can sit */if(p.k==='struct'&&p.form==='hull'&&!p.hullProfile){const h={...JSON.parse(C.publicJSON(ship.hull)),L:p.s[0],W:p.s[1],H:p.s[2],assembly:false,bowFree:true};h.stations=[C.profileAt(h,0),C.profileAt(h,1)];p.hullProfile=h;p.hullData={cuts:[],trenches:[],solidCuts:[],subs:[],hatches:[]};p.label='船体構造物';}p.c=C.alignedPosition(ship,p.c,st.alignment);if(typeof designPlacementActive==='function'&&designPlacementActive()&&designCapability(p).space==='interior'&&designUI.interiorDepth)p.c=C.sub(p.c,C.mul(hit.n,designUI.interiorDepth));if(p._autoEngineOwner)bindPendingEngineOwner(p,hit.p);return p;}
+function partPreview(hit){if(st.part==='struct'&&isSponsonPlacement())return C.sponsonPreview(hit,st.sponsonSize);let p=unalignedPartPreview(hit);const tpl=activeTemplate('parts',p.k);if(tpl){const own=Object.fromEntries(Object.entries(p).filter(([,v])=>v!==undefined));p=Object.assign(JSON.parse(JSON.stringify(tpl.data)),own,{id:-1});delete p.capsuleFromRoom;}if(p.k==='cockpit')delete p.canopy;/* 2026-12-23 #199: since v24 a cockpit is a seat inside the structures; the old canopy still set it on top of the tapped face, where nobody can sit */if(p.k==='struct'&&p.form==='hull'&&!p.hullProfile){const h={...JSON.parse(C.publicJSON(ship.hull)),L:p.s[0],W:p.s[1],H:p.s[2],assembly:false,bowFree:true};h.stations=[C.profileAt(h,0),C.profileAt(h,1)];p.hullProfile=h;p.hullData={cuts:[],trenches:[],solidCuts:[],subs:[],hatches:[]};p.label='船体構造物';}p.c=C.alignedPosition(ship,p.c,st.alignment);if(typeof designPlacementActive==='function'&&designPlacementActive()&&designCapability(p).space==='interior'&&designUI.interiorDepth)p.c=C.sub(p.c,C.mul(hit.n,designUI.interiorDepth));if(p._autoEngineOwner)bindPendingEngineOwner(p,hit.p);if(tpl?.axis&&p.motion&&(u=>Math.min(Math.abs(u[2]),Math.abs(tpl.axis[2]))>.02?u[2]*tpl.axis[2]<0:C.dot(u,tpl.axis)<-1e-6)(C.structFrame(p).up))C.mirrorMotion(p,ship,'tw',2);/* 2026-12-24 on the other side of the body its axis points the other way: what turned forward still does */return p;}
 function unalignedPartPreview(hit) {
   const spec=activeEquipment();if(spec)return equipmentPreview(hit,spec);
   const k = st.part;
@@ -3177,8 +3182,9 @@ function ghostFor(hit) {
     const pending = !eng.ready || enginePending() || !!ship._deferredPreparation;
     ls.part(pt, pending ? cy : !C.isShapePart(pt)&&C.hardConflicts(ship,pt).length?ng:ok);
     const secondary=pending?cy:ok;
-    if (st.mirror && Math.abs(pt.c[2]) > 1e-5/* 2026-12-22 #178: as the placing itself makes the twin (was 2 m, which hid it on a small vehicle) */) { const q = C.mirrorPart(pt,ship); ls.part(q, [...secondary.slice(0,3),150]); }
-    if (st.vmirror) { const v = C.vmirrorPart(pt, ship); ls.part(v, [...secondary.slice(0,3),120]); if (st.mirror && Math.abs(pt.c[2]) > 1e-5) ls.part(C.mirrorPart(v, ship), [...secondary.slice(0,3),90]); }
+    const twin = st.mirror && ((typeof motionTwin === 'function' ? motionTwin(pt) : null/* 2026-12-24 */) ?? Math.abs(pt.c[2]) > 1e-5/* 2026-12-22 #178: as the placing itself makes the twin (was 2 m, which hid it on a small vehicle) */);
+    if (twin) { const q = C.mirrorPart(pt,ship); ls.part(q, [...secondary.slice(0,3),150]); }
+    if (st.vmirror) { const v = C.vmirrorPart(pt, ship); ls.part(v, [...secondary.slice(0,3),120]); if (twin) ls.part(C.mirrorPart(v, ship), [...secondary.slice(0,3),90]); }
   } else if (t === 'fit' && hit.p && !hit.fit && hit.kind !== 'section') {
     const k = curFit(), d = C.FITS[k], at = alignFitPoint(hit)/* #212 */; hit = at || hit; const normal=weaponPlacementNormal(k,hit.n);
     let a = 2; if (d.cat !== 'b') { let bv = -2; for (let i = 0; i < 6; i++) { const v = C.dot(C.AXES[i], normal); if (v > bv) { bv = v; a = i; } } }
@@ -3207,6 +3213,7 @@ function refreshOverlay() {
   if(live.active)for(const p of ship.parts)if(C.isHullStructure?.(p)&&!editorCanMeshPart(p))ls.box(editorHullBox(p),[105,195,220,120]);
   // While the engine recomputes, outline the part's requested shape, not its old merged cells.
   const shape = (p) => p && (enginePending() ? requestedPart(p) : p);
+  if(typeof motionOverlay==='function'&&motionOverlay(ls,shape)){view.setLines('ghost',ls.out());requestDraw();return;}/* 2026-12-24 */
   if (it && st.sel.list === 'parts' && st.tab === 'mod') {
     ls.part(shape(it), cy); const tw = twinOfItem('parts', it); if (tw) ls.part(shape(tw), [105, 195, 220, 140]);
     const vt = it.vt != null ? ship.parts.find(q => q.id === it.vt) : null; if (vt) { ls.part(shape(vt), [105, 195, 220, 140]); const vtw = twinOfItem('parts', vt); if (vtw) ls.part(shape(vtw), [105, 195, 220, 100]); }
@@ -3215,6 +3222,7 @@ function refreshOverlay() {
   if (S?.ungrounded && fleet.mode === 'design') { const red = [255, 86, 76, 255], gp = new Set(S.ungrounded.parts), gf = new Set(S.ungrounded.fits); for (const p of ship.parts) if (gp.has(p.id)) ls.part(shape(p), red); for (const f of ship.fits) if (gf.has(f.id)) ls.box(C.fitAABB(f), red); }
   if(typeof designUI!=='undefined'&&designUI.drawer&&designUI.parentId!=null){const parent=designParent(designUI.parentId);if(parent?.c)ls.part(shape(parent),[240,170,70,220]);}
   if (st.tab === 'edit') { const am = [240, 170, 70, 255], pr = st.sel; for (const p of ship.parts) if (st.multi.parts.has(p.id)) ls.part(shape(p), pr?.list === 'parts' && pr.id === p.id ? cy : am); for (const f of ship.fits) if (st.multi.fits.has(f.id)) ls.box(C.fitAABB(f), pr?.list === 'fits' && pr.id === f.id ? cy : am); xfPreviewLines(ls); }
+  if(typeof motionLines==='function')motionLines(ls,shape);
   if (tool() === 'multi') { const am = [240, 170, 70, 255]; for (const p of ship.parts) if (st.multi.parts.has(p.id)) ls.part(shape(p), am); for (const f of ship.fits) if (st.multi.fits.has(f.id)) ls.box(C.fitAABB(f), am); }
   if (it && st.sel.list === 'fits' && armMode()) { ls.box(C.fitAABB(it), cy); for (const l of fitLinks(it)) ls.box(C.fitAABB(l.fit), [105, 195, 220, 130]);if(C.FITS[it.k]?.window){const room=editorCommandCompartments().find(p=>p.windowId===it.id);if(room)ls.part(room,[142,229,192,255]);} }
   const base = ls.out(),touchLines=typeof designTouchPreviewCurrent==='function'?designTouchPreviewCurrent()?.lines||null:null,shownHover=hoverLines||touchLines;
@@ -3230,7 +3238,7 @@ function refreshOverlay() {
 // (cutterMirrorHull / Core.solidCutWorldPieces), so the plane follows that hull.
 let symmetryPlaneKey='',symmetryPlaneShip=null;
 function symmetryPlaneState(){
- if(!ship||!view||fleet.mode!=='design'||trial.on||shot?.on)return null;
+ if(!ship||!view||fleet.mode!=='design'||trial.on||shot?.on||typeof motionShown==='function'&&motionShown()&&!designUI.motion.limit/* 2026-12-24 no plane through what moves */)return null;
  const armed=typeof designPlacementActive==='function'&&designPlacementActive(),solid=tool()==='solid'&&st.solidCutter,cutMirror=!!(solid&&st.solidCutter.mirror);
  const mirror=!!st.mirror||cutMirror,vmirror=!!st.vmirror&&!solid;
  if(!armed&&!mirror&&!vmirror)return null;
@@ -3263,6 +3271,7 @@ function onTap(px, py, add, pointerType) {
   if(trial.on)return;
   if(fleet.mode!=='design'){fleetTap(px,py);return;}
   if(!view)return;
+  if(typeof motionTap==='function'&&motionTap(px,py))return;/* 2026-12-24 a movement on show ends; or a part is chosen for a joint */
   if(designUIInspectMode()){const one=!add&&st.editTool!=='multi';designUIInspectTap(pick(px,py,{parts:true,fits:true,plates:one&&(!designUI.drawer||designUI.layout==='list')?true:one&&designUI.layout==='zones'?'cuts':false}/* #205: an open window stays open under a tap on the armor; the window 区画割 takes the armored partitions */),!!add);return;}
   if(veTap(px,py,add))return;
   const t = tool();
@@ -4030,7 +4039,7 @@ function baseRenderPanel() {
           if(k==='struct'&&isSponsonPlacement())h+=sponsonControls();else h += `<div class="pgroup sliders"><h4>${isAeroKind(k)||k==='thruster'||C.isRoundPart?.({k})?C.PARTS[k].name+'の大きさ':'構造物の大きさ'}</h4>
             ${(k==='thruster'?[['sl','縦',0],['sw','横',1],['sh','奥行き',2]]:C.isRoundPart?.({k})?[['sl','直径',0],['sh',k==='wheel'?'幅':'厚さ',2]]:[['sl',isAeroKind(k)?'翼弦・前後長':'長さ',0],['sw',isAeroKind(k)?'翼幅・パネル幅':'幅',1],['sh',isAeroKind(k)?'厚さ':'高さ',2]]).map(([id,label,a])=>shapeDimensionSlider(id,label,newShapeSize()[a],a,k==='thruster'?C.THRUSTER.minSide:.02)).join('')}
             ${k==='thruster'||C.isRoundPart?.({k})||['loft', 'roundloft', 'shell', 'arc', 'ellipsoid', 'outline', 'airfoil', 'reference'].includes(st.structForm) ? '' : slider('st', '上すぼまり', Math.round(st.structTaper * 100), 0, 80, 1, Math.round(st.structTaper * 100) + '%')}</div>
-            ${k==='thruster'?`<p class="note">透明な箱を、タップした面から奥行きの分だけ構造物に重ねて置きます（構造物は削りません）。面積×奥行き 1 m³ あたり ${num(C.THRUSTER.supportTPerM3)} t の機体を旋回させます。</p>`:k==='actuator'?'<p class="note">タップした面に半分沈めて据える円形の関節です。外側の面に構造物を置き、その先にまた置いて脚を組みます。向きは置いた後に回転で変えます。支えられる重さ・使う電力・地上での速さはまだ計算しません。</p>':k==='wheel'?'<p class="note">タップした面に据える車輪です。車軸は常に車体の左右方向になります。支えられる重さ・使う電力・地上での速さはまだ計算しません。</p>':isAeroKind(k)?'<p class="note">専用パーツを面に据えます。座標指定で翼の付け根やパネルの位置を正確に合わせられます。</p>':'<p class="note">構造物は面の上に3割ほど沈めて据えます。船台構造物で反応炉の張り出しを覆うと露出が減り、縦強度も上がります。</p>'}`;
+            ${k==='thruster'?`<p class="note">透明な箱を、タップした面から奥行きの分だけ構造物に重ねて置きます（構造物は削りません）。面積×奥行き 1 m³ あたり ${num(C.THRUSTER.supportTPerM3)} t の機体を旋回させます。</p>`:k==='actuator'?'<p class="note">タップした面に半分沈めて据える円形の関節です。外側の面に置いた構造物が、この関節と一緒に動きます。その先にまた関節と構造物を置いて、地面まで届く脚を 2 本以上組むと、地上の公試で歩きます。向きは置いた後に回転で変えます。支えられる重さ・使う電力はまだ計算しません。</p>':k==='traverse'?'<p class="note">タップした面に据える円い台です。上に置いた部品や砲が、左右と上下に一緒に向きます。砲を 1 門ずつ動かす台にも、首にも使えます。動く範囲は、置いた後に「旋回台の動き」で決めます。支えられる重さ・使う電力はまだ計算しません。</p>':k==='wheel'?'<p class="note">タップした面に据える車輪です。車軸は常に車体の左右方向になります。支えられる重さ・使う電力・地上での速さはまだ計算しません。</p>':isAeroKind(k)?'<p class="note">専用パーツを面に据えます。座標指定で翼の付け根やパネルの位置を正確に合わせられます。</p>':'<p class="note">構造物は面の上に3割ほど沈めて据えます。船台構造物で反応炉の張り出しを覆うと露出が減り、縦強度も上がります。</p>'}`;
         } else {
           if (k === 'hangar') h += `<div class="pgroup"><h4>自動充填のセルサイズ</h4><div class="chips">${C.PARTS.hangar.sizes.map(s => `<button type="button" class="chip" data-psize="${s}" aria-pressed="${st.size.hangar === s}">${s} m</button>`).join('')}</div></div>`;
           else if(C.PARTS[k].fixed) h += `<div class="pgroup"><h4>固定寸法</h4><p class="note">直径 ${fmtM(C.PARTS[k].def)}・長さ ${fmtM(C.PARTS[k].def * C.PARTS[k].ratio)}。${C.SUPERWEAPONS[k]?.aim === 'bow' ? '艦首方向に固定して置きます。' : '置いた側の舷側方向に固定して置きます（左右対称で一対）。'}給電する炉は最寄りの炉に自動で接続し、選択して変えられます。</p></div>`;
@@ -4864,6 +4873,7 @@ function attachControls(canvas) {
 // ---------- events ----------
 // Copy a mirrored shape into an existing twin, keeping the twin's own links.
 function assignMirror(target, q) {
+  if (q.motion || target.motion) { const {members, ...m} = q.motion || {}, own = target.motion?.members; if (own) m.members = own; q = {...q, motion: m}; if (!Object.keys(m).length) delete q.motion; }/* 2026-12-24 what a twin moves changes only when its parts are chosen (motionEdit): its ranges follow, its list stays */
   const id = target.id, tw = target.tw, vt = target.vt;
   for (const k of Object.keys(target)) if (!k.startsWith('_') && !Object.hasOwn(q, k)) delete target[k];
   Object.assign(target, q, {id}); delete target.tw; delete target.vt;
@@ -4886,7 +4896,7 @@ function fitLinks(f) {
   const out = []; if (tw) out.push({fit: tw, z: true, y: false}); if (vt) out.push({fit: vt, z: false, y: true}); if (vtw && vtw !== tw && vtw !== vt) out.push({fit: vtw, z: true, y: true});
   return out;
 }
-const FIT_SYNC_KEYS = ['paint', 'boreM', 'barrelM', 'rateHz', 'nozzle', 'ionBoxM3', 'supportLift', 'ped', 'sink', 'pedShape', 'pedSize', 'scale', 'width', 'height', 'commandDepth', 'commandHeight', 'commandEnabled', 'chargeSalvos', 'chargeDepth', 'chargeScale', 'localMount', 'assetPitch', 'launchPitch', 'launchYaw', 'launcherCols', 'launcherRows', 'launchRoll', 'launcherEmbedded', 'launcherHeavy', 'launcherColSpacing', 'launcherRowSpacing', 'round', 'batteryCaliber', 'batteryGuns'];
+const FIT_SYNC_KEYS = ['paint', 'boreM', 'barrelM', 'rateHz', 'nozzle', 'ionBoxM3', 'supportLift', 'ped', 'sink', 'pedShape', 'pedSize', 'scale', 'width', 'height', 'commandDepth', 'commandHeight', 'commandEnabled', 'chargeSalvos', 'chargeDepth', 'chargeScale', 'localMount', 'assetPitch', 'launchPitch', 'launchYaw', 'launcherCols', 'launcherRows', 'launchRoll', 'launcherEmbedded', 'launcherHeavy', 'launcherColSpacing', 'launcherRowSpacing', 'round', 'batteryCaliber', 'batteryGuns', 'fire'/* 2026-12-24 its trigger, rate, colour and recoil */];
 function syncFitTwin(from, to, link) {
   if (to.k !== from.k) { to.k = from.k; for (const k of ['skinAsset', 'mountOffset', 'mountAxis']) if (from[k] === undefined) delete to[k]; }
   for (const k of FIT_SYNC_KEYS) { if (from[k] === undefined) delete to[k]; else to[k] = JSON.parse(JSON.stringify(from[k])); }
@@ -4927,11 +4937,11 @@ function fitPedestalControls(f = null) {
 // the same kind, size and settings, apart from where it sits.
 const TEMPLATE_SKIP = ['id', 'supportLift', 'tw', 'vt', 'c', 'p', 'n', 'a', 'tilt', 'host', 'local', 'localNormal', 'base', 'low', 'slope', 'float', 'surfaceNormal', 'pitch', 'roll', 'mountAxis', 'mountOffset', 'localMount', 'mountMode', 'mountSupport', 'batteryZone', 'assetYaw', 'assetPitch', 'launchPitch', 'launchYaw', 'launcherCols', 'launcherRows', 'launchRoll', 'launcherEmbedded', 'launcherHeavy', 'launcherColSpacing', 'launcherRowSpacing', 'round'];
 // v21 'scale' is not carried: the player cannot make a turret larger or smaller than its standard.
-const FIT_TEMPLATE_KEYS = ['width', 'boreM', 'barrelM', 'rateHz', 'nozzle', 'ionBoxM3', 'sink', 'height', 'chargeSalvos', 'chargeDepth', 'chargeScale', 'commandDepth', 'commandHeight', 'commandEnabled', 'pedShape', 'pedSize', 'skinAsset', 'launchPitch', 'launchYaw', 'launcherCols', 'launcherRows', 'launchRoll', 'launcherEmbedded', 'launcherHeavy', 'launcherColSpacing', 'launcherRowSpacing', 'round', 'batteryCaliber', 'batteryGuns'];
+const FIT_TEMPLATE_KEYS = ['width', 'boreM', 'barrelM', 'rateHz', 'nozzle', 'ionBoxM3', 'sink', 'height', 'chargeSalvos', 'chargeDepth', 'chargeScale', 'commandDepth', 'commandHeight', 'commandEnabled', 'pedShape', 'pedSize', 'skinAsset', 'launchPitch', 'launchYaw', 'launcherCols', 'launcherRows', 'launchRoll', 'launcherEmbedded', 'launcherHeavy', 'launcherColSpacing', 'launcherRowSpacing', 'round', 'batteryCaliber', 'batteryGuns', 'fire'/* 2026-12-24 its trigger, rate, colour and recoil */];
 // 2026-12-06 (user「なんで反応炉が四角になってる？」「プレビューだけでなく実際の配置でも四角」): a reactor saved before the capsule (2026-12-05) as a
 // reactor room (room: a box) handed its box on to every reactor placed from it (新規配置 with it selected). A new reactor is a capsule: the box is
 // not carried; the copy takes its diameter and the capsule chosen in the placing panel (capsulePreviewShape). The saved room itself is unchanged.
-function templateFor(it, list) { const data = JSON.parse(JSON.stringify(it, (k, v) => k.startsWith('_') ? undefined : v)); for (const k of TEMPLATE_SKIP) delete data[k]; if (list === 'parts' && C.CAPSULE_KINDS.has(it.k) && Array.isArray(data.room)) { delete data.room; delete data.length; delete data.dir; data.capsuleFromRoom = true; } return {list, k: it.k, equipmentId: list === 'parts' ? (C.equipmentSpec(it)?.id || null) : null, data}; }
+function templateFor(it, list) { const data = JSON.parse(JSON.stringify(it, (k, v) => k.startsWith('_') ? undefined : v)); for (const k of TEMPLATE_SKIP) delete data[k]; if (data.motion) { delete data.motion.members;/* 2026-12-24 the next joint turns as far, but moves its own parts */ if (!Object.keys(data.motion).length) delete data.motion; } if (list === 'parts' && C.CAPSULE_KINDS.has(it.k) && Array.isArray(data.room)) { delete data.room; delete data.length; delete data.dir; data.capsuleFromRoom = true; } return {list, k: it.k, equipmentId: list === 'parts' ? (C.equipmentSpec(it)?.id || null) : null, data, ...(data.motion && it.k === 'actuator' ? {axis: C.structFrame(it).up} : {})}; }
 function activeTemplate(list, k) { const t = st.template; if (!t || t.list !== list || t.k !== k) return null; if (list === 'parts' && (t.equipmentId || null) !== (activeEquipment()?.id || null)) return null; return t; }
 function carryToPlace() {
   const it = selItem(); if (!it || !st.sel) return; const list = st.sel.list;
@@ -4967,7 +4977,7 @@ function bombBayFormHTML(p){const ring=p.bayRing===true,box=C.bombBayBox?C.bombB
 function craftLaserHTML(part){
  const g=C.CRAFT_LASER_GEOMETRY?.[part?.k],Y=C.CRAFT_LASER_YIELD;if(!g)return '';const selected=st.tab==='edit'&&st.sel?.list==='fits'&&selItem()?.k===part.k?selItem():null,src=selected||{k:part.k,...craftLaserOptions(part.k)},r=craftLaserRuleHeat(src);if(!r)return '';
  const slider=(key,label,min,max,step,v,fmt)=>`<label class="field-label">${esc(T(label))} <output data-claser-out="${key}">${esc(fmt(v))}</output><input type="range" data-claser="${key}" min="${min}" max="${max}" step="${step}" value="${v}"></label>`;
- return `<div class="pgroup" data-craft-laser><h4>${esc(T('レーザー砲身（円柱）'))}</h4>${C.FITS[part.k]?.fixed&&!(src.ionBoxM3>0)/* 2026-11-27 user「イオン砲はノズルの対象外で」 */?`<label class="field-label">${esc(T('ノズル'))}<select data-claser-nozzle><option value=""${r.nozzle?'':' selected'}>${esc(T('そのまま（連射できる）'))}</option><option value="track"${r.nozzle==='track'?' selected':''}>${esc(T('追尾ノズル（Xウイング型）'))}</option></select></label>`:''}${slider('boreM','口径（内径）',Y.minBore,Y.maxBore,.005,r.boreM,v=>num(v,3)+' m')}${slider('barrelM','長さ',.2,C.CRAFT_LASER_YIELD.maxBarrel,.05,r.barrelM,v=>num(v,2)+' m')}<p class="note" data-claser-rate>${esc(T('連射は最大 4 発/秒（どの機体も同じ）。実際の速さは、エンジンに回した残りの電力で決まります。スロットルを戻すほど速く撃てます。'))}</p>${C.CRAFT_ION?slider('ionBoxM3','イオン充電区画',0,C.CRAFT_ION.maxBoxM3,.05,src.ionBoxM3>0?src.ionBoxM3:0,craftIonBoxText):''}<p class="note" data-claser-summary>${esc(src.ionBoxM3>0?craftIonSummary(src):craftLaserSummary(r))}</p>${C.CRAFT_ION?`<p class="note">${esc(T('イオン充電区画を 0 より大きくすると、この砲はイオン砲になります。1発は区画に1秒で溜まる量で、毎秒1発です。レーザーガスは使いません。当たったイオンは周りの機材へ広がり、許容量を超えた機材をしばらく止めます。'))}</p>`:''}<p class="note">${esc(T('正面（機首方向）にだけ向けて取り付けます。1発は口径（内径）で、射程は長さで決まります。砲身の外径は口径 ÷ 0.75 です。追尾ノズルはロックオンした標的へ数度だけ向きを変えて当てますが、毎秒1発より速く撃てません。そのままのノズルは連射できますが、速くするほど命中が下がり、電力・ガス・発熱が増えます。'))}</p></div>`;
+ return `<div class="pgroup" data-craft-laser><h4>${esc(T('レーザー砲身（円柱）'))}</h4>${C.FITS[part.k]?.fixed&&!(src.ionBoxM3>0)/* 2026-11-27 user「イオン砲はノズルの対象外で」 */?`<label class="field-label">${esc(T('ノズル'))}<select data-claser-nozzle><option value=""${r.nozzle?'':' selected'}>${esc(T('そのまま（連射できる）'))}</option><option value="track"${r.nozzle==='track'?' selected':''}>${esc(T('追尾ノズル（Xウイング型）'))}</option></select></label>`:''}${slider('boreM','口径（内径）',Y.minBore,Y.maxBore,.005,r.boreM,v=>num(v,3)+' m')}${slider('barrelM','長さ',.2,C.CRAFT_LASER_YIELD.maxBarrel,.05,r.barrelM,v=>num(v,2)+' m')}<p class="note" data-claser-rate>${esc(T('連射は最大 4 発/秒（どの機体も同じ）。実際の速さは、エンジンに回した残りの電力で決まります。スロットルを戻すほど速く撃てます。'))}</p>${C.CRAFT_ION?slider('ionBoxM3','イオン充電区画',0,C.CRAFT_ION.maxBoxM3,.05,src.ionBoxM3>0?src.ionBoxM3:0,craftIonBoxText):''}<p class="note" data-claser-summary>${esc(src.ionBoxM3>0?craftIonSummary(src):craftLaserSummary(r))}</p>${C.CRAFT_ION?`<p class="note">${esc(T('イオン充電区画を 0 より大きくすると、この砲はイオン砲になります。1発は区画に1秒で溜まる量で、毎秒1発です。レーザーガスは使いません。当たったイオンは周りの機材へ広がり、許容量を超えた機材をしばらく止めます。'))}</p>`:''}<p class="note">${esc(T('正面（機首方向）に向けて取り付けます。旋回台に載せると、台と一緒に左右・上下へ向きます。1発は口径（内径）で、射程は長さで決まります。砲身の外径は口径 ÷ 0.75 です。追尾ノズルはロックオンした標的へ数度だけ向きを変えて当てますが、毎秒1発より速く撃てません。そのままのノズルは連射できますが、速くするほど命中が下がり、電力・ガス・発熱が増えます。'))}</p></div>`;
 }
 // 2026-11-29 stage 1b: the rule as the craft fires it (Core.craftLaserSpec: the rate held to what the tube sheds).
 function craftLaserRuleHeat(src){const base=C.craftLaserRule(src);if(!base||!src?.k||!C.FITS[src.k])return base;try{return C.fitSpec({...src}).gunRule||base;}catch(e){return base;}}
@@ -5166,6 +5176,7 @@ function bind() {
       case 'nl': st.notch.l = v; if (out) out.textContent = fmtM(v); updateHint(); break;
       case 'nw': st.notch.w = v; if (out) out.textContent = fmtM(v); updateHint(); break;
       case 'nd': st.notch.d = v; if (out) out.textContent = fmtM(v); updateHint(); break;
+      default: if(typeof motionSlide==='function')motionSlide(k,v,live);/* 2026-12-24 the ranges of a joint or mount, a gun's rate */
     }
     if(['arc','acd','are'].includes(k)&&typeof refreshArmorList==='function')refreshArmorList();/* 2026-12-24 #205 the box's area and mass */
     if(['sl','sw','sh','el','ew','eh'].includes(k)&&(st.part==='wing'||selItem()?.k==='wing'))syncWingTipControls();
@@ -5273,7 +5284,7 @@ function syncHud() {
   for (const [id, on, name] of [['#chipMirror', !!st.mirror, '左右対称'], ['#chipVMirror', !!st.vmirror, '上下対称']]) { const b = $(id); if (!b) continue; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', `${name}: ${on ? 'ON' : 'OFF'}`); const s = b.querySelector?.('[data-symmetry-state]'); if (s) s.textContent = on ? 'ON' : 'OFF'; }
   $$('#viewSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === st.view)));
   $('#chipCode').setAttribute('aria-pressed', String(st.coded));
-  renderRail();
+  renderRail();if(typeof motionChip==='function')motionChip();
 }
 
 // ---------- design panels and background-validated placement ----------
@@ -5388,7 +5399,7 @@ function designUIInvalidatePending(message){
 function designUICancel(message){
  for(const item of designUI.stampQueue||[])item.invalidated=true;designUI.stampQueue=[];designUI.stampActive=null;
  const q=designUI.pending;if(q)YardEngineClient.post({type:'cancelPlacement',designId:q.designId,operationId:q.operationId});
- designUI.pending=null;designUI.lastStamp=null;designUI.sequence++;designUI.armed=false;designUI.pickParent=false;designUI.touchPreview=null;hoverLines=null;
+ designUI.pending=null;designUI.lastStamp=null;designUI.sequence++;designUI.armed=false;designUI.pickParent=false;designUI.pickMoves=null;/* 2026-12-24 */if(designUI.motion&&typeof motionEnd==='function')motionEnd();designUI.touchPreview=null;hoverLines=null;
  view?.setPlacementDiagnostics?.(ship,null);if(message)toast(message);designUIBar();requestDraw();
 }
 function designUIInspectMode(){return !!ship&&fleet.mode==='design'&&!trial.on&&!designUI.armed&&!designUI.pickParent&&(!designUI.drawer||['list','performance','zones','decks','planned','gunsys'].includes(designUI.layout));}
@@ -5432,7 +5443,7 @@ function designUIInfoPanel(){
  {const placed=current?(S.floatingPlacedWith||[]).filter(x=>x.owner?.list===(fit?'fits':'parts')&&x.owner.id===part.id):[];if(placed.length)add('付属の区画',T('浮いている')+' '+placed.length+'（'+[...new Set(placed.map(x=>x.kind))].join('・')+'）');}/* E-9 2026-12-05 a nozzle selected from the floating warning shows its floating machinery path */
  const stage=part.placement?.validationFailed?'failed':part.placement?.pendingGeometry?'pending':current?'current':'pending';
  const editable=designEntityEditable(ref.list,part),struct=editable&&ref.list==='parts'&&C.isStructuralPart(part),hatches=struct&&C.isHullStructure?.(part)?ship.hatches.filter(h=>h.hullOwner===part.id&&h.portal):[];
- box.innerHTML=`<div class="design-info-head"><h3>${esc(T(fit?(C.FITS[part.k]?.name||part.k):C.partLabel(part)))}${selN()>1?` <small>(${selN()})</small>`:''}</h3><button type="button" class="btn sm ghost" data-design-info-close aria-label="情報を閉じる">閉じる</button></div><dl data-info-values>${rows.join('')}</dl><p class="note" role="status">${esc(T(stage==='failed'?'計算失敗':stage==='pending'?'形状・性能を計算中':'最新確定'))}</p><div class="design-info-actions">${editable?'<button type="button" class="btn primary" data-design-info-edit>編集</button><button type="button" class="btn ghost" data-design-info-duplicate>複製</button><button type="button" class="btn ghost danger" data-design-info-delete>削除</button><button type="button" class="btn ghost" data-design-selection-multi aria-pressed="'+(st.editTool==='multi')+'">複数</button>':''}${struct?'<button type="button" class="btn" data-design-here>ここに構造物を追加</button>':''}${ref.trench?'<button type="button" class="btn" data-design-trench-edit>外装に切り替えて砲群を編集</button>':''}</div>${hatches.length?designUIHatchesHTML(hatches):''}`;
+ box.innerHTML=`<div class="design-info-head"><h3>${esc(T(fit?(C.FITS[part.k]?.name||part.k):C.partLabel(part)))}${selN()>1?` <small>(${selN()})</small>`:''}</h3><button type="button" class="btn sm ghost" data-design-info-close aria-label="情報を閉じる">閉じる</button></div>${typeof motionInfoButton==='function'?motionInfoButton(ref,part):''}<dl data-info-values>${rows.join('')}</dl><p class="note" role="status">${esc(T(stage==='failed'?'計算失敗':stage==='pending'?'形状・性能を計算中':'最新確定'))}</p><div class="design-info-actions">${editable?'<button type="button" class="btn primary" data-design-info-edit>編集</button><button type="button" class="btn ghost" data-design-info-duplicate>複製</button><button type="button" class="btn ghost danger" data-design-info-delete>削除</button><button type="button" class="btn ghost" data-design-selection-multi aria-pressed="'+(st.editTool==='multi')+'">複数</button>':''}${struct?'<button type="button" class="btn" data-design-here>ここに構造物を追加</button>':''}${ref.trench?'<button type="button" class="btn" data-design-trench-edit>外装に切り替えて砲群を編集</button>':''}</div>${hatches.length?designUIHatchesHTML(hatches):''}`;
 }
 function designUIInspectTap(hit,add=false){
  const multi=add||st.editTool==='multi',h=editHitItem(hit);
@@ -5591,6 +5602,7 @@ function designUIPanel(){
  document.body.classList.toggle('designer-ui',active);document.body.classList.toggle('design-sheet-open',false);document.body.classList.toggle('design-new-open',active&&designUI.drawer&&layout==='new');document.body.classList.toggle('design-editor-open',active&&designUI.drawer&&['edit','list','performance','zones','decks','planned','gunsys'].includes(layout));
  dock.dataset.designLayout=layout;dock.classList.toggle('design-open',active&&designUI.drawer);dock.classList.toggle('design-details',false);dock.classList.toggle('design-editing',active&&layout==='edit');
  const footer=$('[data-design-modal-actions]');if(footer)footer.hidden=!(active&&designUI.drawer&&layout==='new');
+ if(!active&&typeof motionPanelSync==='function')motionPanelSync(false);/* 2026-12-24 */
  if(!active){designUIEditFooter(false);designUIInfoPanel();return;}
  const title=$('#designDrawerTitle');if(title)title.textContent=layout==='list'?'設置一覧':layout==='zones'?'区画割':layout==='decks'?'甲板':layout==='planned'?'想定搭載':layout==='gunsys'?'システム設計':layout==='performance'?'性能':layout==='edit'?'配置済み部品の編集':'新規配置';
  const close=$('#dock .design-drawer-head [data-design-action="close"]');if(close){const editing=layout==='edit';/* 2c closing the edit window applies the edit; 取消（破棄） is in the footer */close.textContent=T(layout==='new'?'取消':editing?'閉じる（適用）':'閉じる');close.setAttribute('aria-label',T(layout==='new'?'取消':editing?'閉じる（変更を適用）':'パネルを閉じる'));}
@@ -5621,6 +5633,7 @@ function designUIPanel(){
   if(layout==='new'||st.tab==='edit')designUISchedulePreview();
  }
  designUIEditFooter(active&&designUI.drawer&&layout==='edit'&&!!designUIEditSession());
+ if(typeof motionPanelSync==='function')motionPanelSync(active);/* 2026-12-24 */
  designUIMetrics();designUIBar();designUIInfoPanel();renderRail();designUIRestoreScroll(scroll);designUISyncCarousels();
 }
 function designUICaptureScroll(){
@@ -5669,11 +5682,12 @@ function gunSystemHTML(){
  const mc=S?.mainCharge||{},W=Number(C.designMainGunInputW?C.designMainGunInputW(ship,S):S?.mainGunW)||0/* the reactor's input, as the battle draws it (physics review D) */,P=Number(S?.power)||0,n=guns.filter(f=>C.isMainGun(f)).length;
  const wait=!S||!S.mainCharge/* the figures are not computed yet (a design just loaded): not 'none' (2026-12-19 #156) */;const sum=wait?`<dl class="kv"><dt>充電区画</dt><dd>計算待ち</dd><dt>主砲の数</dt><dd>${n} 門</dd></dl>`:`<dl class="kv"><dt>充電区画</dt><dd>${mc.m3>0?`${num(mc.m3,mc.m3<100?3:0)} m³（${(mc.rooms||[]).length} 区画）`:'なし'}</dd><dt>蓄電量</dt><dd>${mc.tt>0?`${num(mc.tt,mc.tt<100?3:0)} TT（${sci(mc.J)} J${P>0?S.storeRun?`、全出力で ${fmtStoreTime(mc.J/P)}`:`、反応炉の出力 ${fmtStoreTime(mc.J/P)} ぶん`:''}）`:'0 TT'}</dd>${S.storeRun?`<dt>電源としての出力</dt><dd>${fW(S.storePower)}</dd>`:''}<dt>主砲の数</dt><dd>${n} 門${W>0?`、定格入力 ${fW(W)}`:''}</dd>${S.storeRun?'':`<dt>給電できる時間</dt><dd>${mc.J>0&&W>0?`主砲の定格入力で ${fmtStoreTime(mc.J/W)}`:'—'}</dd>`}</dl>`;
  const note=S?.storeRun?`<p class="note">この設計には反応炉がないため、充電区画が全ての設備の電源です。主砲も副砲も充電区画から撃ち、「主砲給電」の命令は使いません。充電区画は区画割・区画の箱・甲板で「充電区画」を選ぶと作れ、容積 1 m³ あたり ${C.MAIN_FEED?.ttM3??0.05} TT を蓄えます。</p>`/* 2026-12-23 #192 */:`<p class="note">主砲は、戦闘中に「主砲給電」の命令（自動・給電・保留）で充電区画に蓄えた電力を反応炉からの給電に上乗せして撃ちます（上乗せは主砲の定格入力まで）。副砲は主砲にしていない全ての砲で、これまでどおり反応炉から給電します。充電区画は区画割・区画の箱・甲板で「充電区画」を選ぶと作れ、容積 1 m³ あたり ${C.MAIN_FEED?.ttM3??0.05} TT を蓄えます。戦闘中は余った電力で充電します。</p>`;
- if(!kinds.size)return `<section class="gunsys">${sum}<p class="note">主砲にできる砲（ミサイル・点防御以外の砲）がありません。</p>${note}</section>`;
+ const fire=typeof fireSystemHTML==='function'?fireSystemHTML():'';/* 2026-12-24 the craft lasers by trigger */
+ if(!kinds.size)return fire+`<section class="gunsys">${sum}<p class="note">主砲にできる砲（ミサイル・点防御以外の砲）がありません。</p>${note}</section>`;
  const name=k=>C.FITS[k]?.short||C.FITS[k]?.name||k;
  const rows=[...kinds].map(([k,fs])=>{const m=fs.filter(f=>C.isMainGun(f)).length,all=m===fs.length,none=m===0;
   return `<details class="gunsys-kind"${m&&!all?' open':''}><summary style="display:flex;flex-wrap:wrap;gap:.6em;align-items:center"><span>${esc(name(k))}</span><span>${fs.length} 門（主砲 ${m}）</span><span class="seg" role="group" aria-label="${esc(name(k))}"><button type="button" class="btn sm${all?' on':''}" data-gun-role="main" data-gun-kind="${esc(k)}" aria-pressed="${all}">主砲</button><button type="button" class="btn sm${none?' on':''}" data-gun-role="sub" data-gun-kind="${esc(k)}" aria-pressed="${none}">副砲</button></span></summary><ul class="gunsys-list">${fs.map(f=>{const on=C.isMainGun(f);return `<li style="display:flex;gap:.6em;align-items:center"><span>#${f.id}</span><span class="seg" role="group"><button type="button" class="btn sm${on?' on':''}" data-gun-role="main" data-gun-fit="${f.id}" aria-pressed="${on}">主砲</button><button type="button" class="btn sm${on?'':' on'}" data-gun-role="sub" data-gun-fit="${f.id}" aria-pressed="${!on}">副砲</button></span></li>`;}).join('')}</ul></details>`;}).join('');
- return `<section class="gunsys"><h3>主砲・副砲</h3>${rows}<h3>充電区画と給電</h3>${sum}${note}</section>`;
+ return fire+`<section class="gunsys"><h3>主砲・副砲</h3>${rows}<h3>充電区画と給電</h3>${sum}${note}</section>`;
 }
 function designUIReadPanel(){
  const panel=$('#panel');if(!panel||!ship)return;
@@ -5755,10 +5769,11 @@ function designUIPlacementName(){
 function designUIBar(){
  // A touch preview made with other settings (part, symmetry, mode) is dropped and its ghost removed.
  if(designUI.touchPreview&&!designTouchPreviewCurrent())refreshOverlay();
- const el=$('#designPlacementBar');if(!el)return;const q=designUI.pending,last=designUI.lastStamp?.source===ship?designUI.lastStamp:null,items=last?last.ids.map(id=>ship[last.list].find(item=>item.id===id)).filter(Boolean):[],armed=designUI.armed||designUI.pickParent;
+ const el=$('#designPlacementBar');if(!el)return;const q=designUI.pending,last=designUI.lastStamp?.source===ship?designUI.lastStamp:null,items=last?last.ids.map(id=>ship[last.list].find(item=>item.id===id)).filter(Boolean):[],armed=designUI.armed||designUI.pickParent||!!designUI.pickMoves;if(typeof document!=='undefined')document.body?.classList?.toggle('design-picking',!!designUI.pickMoves);/* 2026-12-24 */
  // 1b While placement is armed the 3D view glows (CSS only, no WebGL redraw).
  if(typeof document!=='undefined')document.body?.classList?.toggle('design-armed',!!armed&&!!ship&&fleet.mode==='design'&&!trial.on);
  el.hidden=!armed;el.dataset.state=q?.state||(items.some(item=>item.placement?.validationFailed)?'failed':items.some(item=>item.placement?.pendingGeometry)?'background':'draft');if(!armed){/* the hidden pill keeps no stale controls (symmetry chips, actions) in the DOM */if(el.firstChild)el.innerHTML='';return;}
+ if(designUI.pickMoves&&typeof motionPickBar==='function'){motionPickBar(el);return;}/* 2026-12-24 the parts a joint moves are being chosen */
  // Before the first tap a coarse (touch) pointer already gets the two-tap hint.
  const coarse=typeof matchMedia==='function'&&!!matchMedia('(pointer:coarse)')?.matches,touch=designUI.lastPointer?designUI.lastPointer!=='mouse':coarse,preview=!!designTouchPreviewCurrent();
  // A touch preview is newer than the last placement's message, so it takes the status line.
@@ -5979,9 +5994,11 @@ function designUIRequests(part,request){
  };
  // User report 2026-11-16 (a triple turret on the dorsal apex, 0.1 m off the centreline): a fitting within its own radius of
  // the centreline gets no twin, as placeFit already rules; the twin would stand in it and both were refused as floating.
+ // 2026-12-24: a joint, a traverse mount and a gun on such a mount go by their own boxes (motionTwin).
+ const moves=typeof motionTwin==='function'?motionTwin(part,request.list==='fits',designParent(request.hostId??request.parentStructureId)):null;
  // 2026-12-24 #212: nor does one whose image falls on its own place or would stand in it, by the rule two weapons are judged by (Core.fitClash).
  const own=(row,axis)=>{if(request.list!=='fits')return false;const i=axis==='z'?2:1,g=imageFit(row.part,row.request.hit.n,axis),stand=(q,n)=>({...q,a:C.AXES.reduce((best,v,j)=>C.dot(v,n)>C.dot(C.AXES[best],n)?j:best,0)});return Math.abs(g.p[i]-row.part.p[i])<1e-3||!!C.fitClash({fits:[stand(row.part,row.part.n||row.request.hit.n)]},stand(g,g.n));};
- if(st.mirror&&(request.list==='fits'?!fitOverCentre(part.k,part.p,request.hit.n)/* a craft's slim gun by its box, as placeFit rules */&&!own(rows[0],'z'):Math.abs(part.c[2])>1e-5))rows.push(mirrored(rows[0],'z'));
+ if(st.mirror&&(moves??(request.list==='fits'?!fitOverCentre(part.k,part.p,request.hit.n)/* a craft's slim gun by its box, as placeFit rules */&&!own(rows[0],'z'):Math.abs(part.c[2])>1e-5)))rows.push(mirrored(rows[0],'z'));
  if(st.vmirror){const base=rows.slice();for(const row of base)if(!own(row,'y'))rows.push(mirrored(row,'y'));}
  return rows;
 }
@@ -6006,7 +6023,7 @@ function designUIConfirm(){
 function bindDesignUI(){
  $('#btnTrialQuick')?.addEventListener('click',()=>designUITrialStart());
  const viewport=$('#viewport'),dock=$('#dock');if(!viewport||!dock)return;
- viewport.insertAdjacentHTML('beforeend','<aside id="designInfoWindow" data-design-info class="design-info" hidden aria-label="部品情報"></aside><aside class="design-readouts" id="designReadouts" aria-label="艦艇の諸元と点検"><dl class="design-metrics" id="designMetrics" aria-label="艦艇の主要諸元"></dl><section id="designInspection" class="design-inspection"></section></aside><div class="design-placement-bar" id="designPlacementBar" hidden></div>');
+ viewport.insertAdjacentHTML('beforeend','<aside id="designInfoWindow" data-design-info class="design-info" hidden aria-label="部品情報"></aside><aside class="design-readouts" id="designReadouts" aria-label="艦艇の諸元と点検"><dl class="design-metrics" id="designMetrics" aria-label="艦艇の主要諸元"></dl><section id="designInspection" class="design-inspection"></section></aside><div class="design-placement-bar" id="designPlacementBar" hidden></div><div class="design-motion-bar" id="designMotionBar" role="group" aria-label="動きを見る" hidden></div>');
  const inspection=$('#inspBar');if(inspection)$('#designInspection').append(inspection);
  $('#designMetrics')?.addEventListener('click',e=>{if(e.target.closest?.('[data-dmtoggle]'))toggleDesignMetrics();});
  document.querySelector('.main').insertAdjacentHTML('beforeend','<nav class="design-menu" id="designMenu" aria-label="艦艇設計"><div class="seg" role="group" aria-label="配置する空間"><button type="button" data-design-space="exterior" aria-pressed="true">外装</button><button type="button" data-design-space="interior" aria-pressed="false">内装</button></div><button type="button" class="btn" data-design-open="new">新規配置</button><button type="button" class="btn ghost" data-design-open="list">設置一覧</button><button type="button" class="btn ghost" data-design-open="zones">区画割</button><button type="button" class="btn ghost" data-design-open="decks">甲板</button><button type="button" class="btn ghost" data-design-open="planned">想定搭載</button><button type="button" class="btn ghost" data-design-open="gunsys">システム設計</button><button type="button" class="btn ghost" data-design-open="performance">性能</button></nav>');
@@ -6030,6 +6047,288 @@ function bindDesignUI(){
  document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.body.classList.contains('designer-ui')){designUIEditKey(e);return;}if(e.key!=='Escape'||!document.body.classList.contains('designer-ui'))return;if(designUI.armed||designUI.pickParent){e.preventDefault();designUICancel();st.tab='edit';renderPanel();}else if(designUI.drawer){e.preventDefault();designUIClose();}});
 }
 
+// ---------- joints, traverse mounts and triggers in the design screen ----------
+// 2026-12-24 (user「実際にこうやって動かされるAT-ATとできるように各パーツを実装して」「武装は上のレーザーと下のレーザーで別に撃て、この映像と同様の撃ち方、動き方が出来る別パーツ。もしくは砲旋回用のパーツを
+// 作って」): what a joint (actuator) or a traverse mount moves and how far it turns, the same movement tried in the 3D view, and which trigger fires a gun. The rules are Core's (Motion, normalizeMotion,
+// normalizeFire); this is only their screen. A trial of a movement changes nothing in the design: it is drawn by the renderer's links, as the vehicle's trial draws it.
+const MOTION_TITLE={actuator:'関節の動き',traverse:'旋回台の動き'},MOTION_WAYS=[['前へ','後ろへ'],['上へ','下へ'],['右へ','左へ']],MOTION_SPINS=[['右へ傾く','左へ傾く'],['左へ回る','右へ回る'],['前が上がる','前が下がる']];
+const motionMover=id=>{const p=id==null?null:ship?.parts.find(q=>q.id===+id);return p&&C.isMoverPart?.(p)?p:null;};
+// Whether a new part or fitting (fit; on: what it is set on) gets a mirror image; null: by the usual rule. A joint or a mount gets none where it would stand in it, for what is set on the two would belong to only
+// one of them. A gun on a mount that has a twin gets its own on that one: by its radius, half its length, a long barrel near the middle would be left without.
+function motionTwin(p,fit=false,on=null){
+ if(!(fit?C.isMoverPart?.(on)&&on.tw!=null:C.isMoverPart?.(p)))return null;const b=fit?C.fitAABB(p):C.partAABB(p),apart=b[2]>=0||b[5]<=0;return apart||!fit?apart:null;
+}
+// Core's rig of the design as it stands (null: no joint and no mount), kept until the next edit.
+function motionRig(){
+ if(!ship||!C.Motion||!ship.parts.some(C.isMoverPart))return null;const m=motionRig.last,key=[eng.gen,editorPartsRevision,ship.parts.length,ship.fits.length].join();if(m?.ship===ship&&m.key===key)return m.rig;
+ let rig=null;try{rig=C.Motion.rig(ship);}catch(e){/* a part half way through an edit has no shape yet */}motionRig.last={ship,key,rig};return rig;
+}
+// The joint or mount that moves a part or a gun (null: it stands still).
+function motionOwner(list,id){
+ const L=motionRig()?.links||[],own=list==='parts'?L.find(l=>l.kind!=='gun'&&l.id===id):null;let l=own?L[own.parent]:L.find(l=>l[list].includes(id));if(l?.kind==='gun')l=L[l.parent];return l?motionMover(l.id):null;
+}
+// What one joint or mount moves: its own parts and guns (a barrel that recoils is counted with what carries it), and the joints and mounts further out (all: with itself).
+function motionOf(p,rig=motionRig()){
+ const L=rig?.links||[],i=L.findIndex(l=>l.kind!=='gun'&&l.id===p?.id);if(i<0)return null;
+ const beyond=j=>{for(let k=L[j].parent;k>=0;k=L[k].parent)if(k===i)return true;return false;},own=L.filter((l,j)=>j===i||l.kind==='gun'&&l.parent===i);
+ return {rig,i,link:L[i],how:L[i].how,parts:own.flatMap(l=>l.parts).filter(id=>id!==p.id),fits:own.flatMap(l=>l.fits),next:L.filter((l,j)=>l.kind!=='gun'&&beyond(j)),all:L.filter((l,j)=>j===i||beyond(j))};
+}
+function motionCount(parts,fits){const guns=fits.filter(id=>C.FITS[ship.fits.find(f=>f.id===id)?.k]?.cat==='w').length;return `部品 ${parts.length+fits.length-guns}・武装 ${guns}`;}
+// The way what a joint moves goes when its angle grows, and when it falls (forward, up or to starboard in the design's own directions; what sits right on its axis turns or tilts instead). sign: whether the
+// growing angle is the one that belongs at the right end of a slider.
+function motionWays(m){
+ const l=m.link,ids=new Set(m.all.flatMap(q=>q.parts).filter(id=>id!==l.id)),guns=new Set(m.all.flatMap(q=>q.fits)),at=[...ship.parts.filter(p=>ids.has(p.id)&&p.c).map(p=>p.c),...ship.fits.filter(f=>guns.has(f.id)&&f.p).map(f=>f.p)];
+ const v=at.length?C.cross(l.a,C.sub(C.mul(at.reduce((a,b)=>C.add(a,b),[0,0,0]),1/at.length),l.o)):[0,0,0],most=v=>v.reduce((b,x,k)=>Math.abs(x)>Math.abs(v[b])+1e-9?k:b,0),r=(motionMover(l.id)?.s?.[0]||1)/2,go=C.len(v)>.1*r,k=most(go?v:l.a),up=(go?v:l.a)[k]>0,words=(go?MOTION_WAYS:MOTION_SPINS)[k];
+ return {plus:words[up?0:1],minus:words[up?1:0],sign:up===(go||k!==1)?1:-1};
+}
+// ---- its settings ----
+function motionButton(what,id,text,cls=''){return `<button type="button" class="btn sm${cls}" data-motion-do="${what}" data-motion-id="${id}">${text}</button>`;}
+function motionEditorHTML(p,others=[]){
+ if(!C.isMoverPart?.(p)||!C.Motion)return '';
+ const joint=p.k==='actuator',m=motionOf(p),own=!!p.motion?.members,g=edParent('parts',p.id),n=m?m.parts.length+m.fits.length:0,next=m?.next.length||0,any=n+next>0,crowd=!own&&g&&[...edLeaves(g).parts].some(id=>id!==p.id&&motionMover(id));
+ const say=!any?ship.parts.some(C.isFoil)&&C.Motion.owners(ship).foil.has(p.id)?'可動翼の上では動きません。可動翼に含まれない部品の上に置いてください。':own?'何も動かさない設定です。「部品を選ぶ」で選び直すか、「自動に戻す」を押してください。':crowd?'同じグループに関節や旋回台がいくつもあるため、どの部品を動かすか決められません。「部品を選ぶ」で選んでください。':'まだ何も動かしません。この上に部品を置くか、「部品を選ぶ」で一緒に動く部品を選んでください。':'';
+ const who=n?m.how==='set'?'選んだ部品':m.how==='group'&&g?`「${esc(edName(g))}」のグループ（自動）`:'上に置いた部品（自動）':'',more=any&&next?`その先の関節・旋回台 ${next} 個も一緒`:'',on=st.motionOf?.id===p.id,count=m?motionCount(m.parts,m.fits):'';
+ let range='';
+ if(any&&joint){const l=m.link,w=motionWays(m),rows=[slider('mo-hi',w.plus,+l.hi.toFixed(1),0,180,1,`${+l.hi.toFixed(1)}°`),slider('mo-lo',w.minus,+(-l.lo).toFixed(1),0,180,1,`${+(-l.lo).toFixed(1)}°`)];range=(w.sign>0?rows:rows.reverse()).join('');}
+ else if(any){const l=m.link,row=(k,name,v,max)=>slider('mo-'+k,name,+v.toFixed(1),0,max,1,`${+v.toFixed(1)}°`);range=row('left','左へ',l.yaw[1],180)+row('right','右へ',-l.yaw[0],180)+row('up','上へ',l.el[1],90)+row('down','下へ',-l.el[0],90);}
+ const rate=any&&!joint?`<label class="motion-rate"><span>向く速さ（°/秒）</span><input type="number" inputmode="decimal" data-motion-rate="${p.id}" min="1" max="360" step="any" value="${p.motion?.rate??''}" placeholder="自動 ${+(C.MOTION.mount.rate/Math.sqrt(m.link.reach)).toFixed(1)}"></label><p class="note">空欄なら、動かす部品の大きさから自動で決めます。</p>`:'';
+ return `<div class="pgroup" id="motion-editor" data-motion="${p.id}" data-fold-value="${any?count:'動かす部品なし'}"><h4>${MOTION_TITLE[p.k]}</h4>${others.length||selN()>1&&!selSingle()?`<p class="motion-name"><b>${esc(C.partLabel(p))}</b></p>`:''}${any?`<div class="plate-row motion-what${on?' on':''}"><button type="button" class="zone-pick" data-motion-do="show" data-motion-id="${p.id}" aria-pressed="${on}"><span>動かす部品</span><b>${count}</b>${who?`<small>${who}</small>`:''}${more?`<small>${more}</small>`:''}</button></div>`:''}${say?`<p class="note keep">${say}</p>`:''}<div class="motion-btns">${motionButton('pick',p.id,'部品を選ぶ')}${own?motionButton('auto',p.id,'自動に戻す',' ghost'):''}${any?motionButton('see',p.id,'動きを見る',' primary'):''}</div>${range?`<p class="motion-head2">動く範囲</p><div class="sliders">${range}</div>`:''}${rate}${others.length?`<p class="motion-head2">ほかの関節・旋回台</p>${motionChips(others)}`:''}</div>`;
+}
+const motionChips=list=>`<div class="chips">${list.map(q=>`<button type="button" class="chip" data-motion-do="open" data-motion-id="${q.id}">${esc(C.partLabel(q))}</button>`).join('')}</div>`;
+// What the edit window adds for the selection: a gun's way of firing; for a group (a tap on a leg takes all of it) the joint that was pressed or that moves what was pressed, and the other joints in it by name.
+function motionSelectionHTML(){
+ const it=selItem();if(!it)return '';if(selSingle())return st.sel.list==='fits'?fireEditorHTML(it):'';
+ const all=[...st.multi.parts].map(motionMover).filter(Boolean),kin=m=>[m.tw,m.vt,ship.parts.find(q=>q.id===m.tw)?.vt],first=motionMover(st.sel.list==='parts'?it.id:null)||motionOwner(st.sel.list,it.id),lead=all.includes(first)?first:null;if(!all.length)return '';
+ const one=[];for(const m of lead?[lead,...all.filter(m=>m!==lead)]:all)if(!one.some(o=>kin(o).includes(m.id)))one.push(m);
+ if(lead||one.length===1)return motionEditorHTML(one[0],one.slice(1));
+ return `<div class="pgroup" id="motion-editor" data-fold-value="${one.length}"><h4>関節・旋回台の動き</h4><p class="note keep">動きを決める関節か旋回台を選んでください。</p>${motionChips(one)}</div>`;
+}
+// The joints and mounts that are its mirror images, each with the one it is copied from; as many as the symmetry switches say. With symmetry off the others stay as they are.
+function motionTwins(p){
+ const find=id=>id==null?null:ship.parts.find(q=>q.id===id&&q.k===p.k)||null,tw=st.mirror?find(p.tw):null,vt=st.vmirror?find(p.vt):null,vtw=st.mirror&&vt?find(vt.tw):null;return [...(tw?[[tw,p,'tw',2]]:[]),...(vt?[[vt,p,'vt',1]]:[]),...(vtw&&vtw!==tw?[[vtw,vt,'tw',2]]:[])];
+}
+// Changes the settings of a joint or a mount and of its mirror images (their ranges the other way round). members: whether the edit is about what it moves; a range leaves the list of its twin alone, and so does a
+// list whose parts have no twins of their own.
+function motionEdit(id,fn,members=false){
+ const p=motionMover(id);if(!p||typeof designEntityEditable==='function'&&!designEntityEditable('parts',p))return;const set=(q,m)=>{const n=C.normalizeMotion(q.k,m);if(n)q.motion=n;else delete q.motion;},m={...(p.motion||{})};fn(m,p);set(p,m);
+ for(const [q,from,key,axis] of motionTwins(p)){const r={k:q.k,...(from.motion?{motion:structuredClone(from.motion)}:{})},had=q.motion?.members;C.mirrorMotion(r,ship,key,axis);const next={...(r.motion||{})};if(!members||from.motion?.members&&!next.members){delete next.members;if(had)next.members=had;}set(q,next);}
+}
+// One of its range sliders (bind's live: one undo step a drag). A value that is the default is not stored; a mount's up and down are stored together, as a mirror image below the plane takes them the other way round.
+function motionSlide(k,v,live){
+ if(k==='fireHz'){const f=st.sel?.list==='fits'?selItem():null;if(f&&FIRE_KINDS(f.k)&&Number.isFinite(v))live('撃つ速さ','none',()=>fireEdit(f,w=>{w.hz=v;}),String(+v.toFixed(1)));return;}
+ const key=k?.startsWith('mo-')?k.slice(3):'',p=motionMover($('#motion-editor')?.dataset.motion);if(!key||!p||!Number.isFinite(v))return;const D=C.MOTION.mount,rig=motionSlide.of===dragSnap&&dragSnap?motionSlide.rig:motionRig();
+ live(p.k==='actuator'?'関節の動く範囲':'旋回台の動く範囲','none',()=>motionEdit(p.id,m=>{
+  if(key==='hi'||key==='lo'){const x=C.clamp(Math.abs(v),0,180)*(key==='lo'?-1:1)+0;if(x===C.MOTION.joint[key])delete m[key];else m[key]=x;return;}
+  if(key==='left'||key==='right'){const x=C.clamp(v,0,180);if(x===D.yaw)delete m[key];else m[key]=x;return;}
+  m.up??=D.up;m.down??=D.down;m[key]=C.clamp(v,0,90);if(m.up===D.up&&m.down===D.down){delete m.up;delete m.down;}}),`${+v.toFixed(1)}°`);
+ motionSlide.of=dragSnap;motionSlide.rig=rig;motionLimit(p.id,key,v,rig);
+}
+// ---- the movement tried in the 3D view ----
+const motionShown=()=>!!designUI.motion&&designUI.motion.source===ship;
+// The meshes in the 3D view are those of the design as it stands (its figures may still be on their way).
+function motionReady(){const g=eng.shapeGen||0;return !!view&&eng.ready&&!live.active&&!live.queued&&!eng.uploading&&eng.geoGen>=g&&eng.adoptedGen>=g;}
+// The spans of the editor's meshes that each link moves; for the walk one more link holds all the rest, for the body sways and dips with the steps.
+function motionDrawSet(rig,body){
+ const M=view.meshes,of=new Map(),links=rig.links.map(()=>({spans:{}})),size=n=>M[n]?.count??M[n]?.geo?.ni??0;rig.links.forEach((l,i)=>{for(const id of [...l.parts,...l.fits])of.set(id,i);});Gfx.linkSpans(meshStore.fitRanges,of,Gfx.linkSpans(meshStore.ranges,of,links));
+ if(body){const rest={spans:{}};for(const n of Object.keys(M)){const all=size(n),out=[];let c=0;for(const [s,k] of links.flatMap(l=>l.spans[n]||[]).sort((a,b)=>a[0]-b[0])){if(s>c)out.push([c,s-c]);c=Math.max(c,s+k);}if(c<all)out.push([c,all-c]);if(out.length)rest.spans[n]=out;}links.push(rest);}
+ return {links,meshes:M,at:null};
+}
+// What view.draw needs while a movement is shown (null: nothing). Decals lie in a mesh that does not say which part each is on, so they are left out meanwhile.
+function motionDraw(){
+ const q=designUI.motion;if(!motionShown()||!q.at)return null;const M=view.meshes,key=Object.keys(M).map(n=>n+(M[n]?.count??M[n]?.geo?.ni??0)+'.'+(M[n]?.ver??'')).join();
+ if(!q.draw||q.draw.meshes!==M||q.key!==key||q.ranges!==meshStore.ranges||q.fitRanges!==meshStore.fitRanges)Object.assign(q,{draw:motionDrawSet(q.rig,q.kind==='walk'),key,ranges:meshStore.ranges,fitRanges:meshStore.fitRanges});
+ q.draw.at=q.at;const hidden=liveHidden(),n=M.decals?.count??M.decals?.geo?.ni??0;return {mode:'normal',links:q.draw,hidden:n>0?{...hidden,decals:[[0,n]]}:hidden};
+}
+function motionPose(q){
+ const M=C.Motion;if(q.kind==='walk'){const p=M.pose(q.w);q.at=[...p.links.map(T=>({R:M.mat(p.body.R,T.R),t:M.at(p.body,T.t)})),p.body];}
+ else{const s=[];s[q.i]=q.kind==='joint'?q.pos[0]:{yaw:q.pos[0]*M.RAD,el:q.pos[1]*M.RAD};q.at=M.place(q.rig,[],s);}
+ requestDraw();motionBarSync(q);
+}
+// kind: 'joint', 'mount' (id) or 'walk'. back: its settings open again when it ends.
+function motionStart(kind,id=null,back=false){
+ if(!ship||!view||fleet.mode!=='design'||trial.on||voy.open)return;const rig=motionRig(),walker=r=>{try{return r?C.Motion.walker(r):null;}catch(e){return null;}};
+ if(kind==='walk'){if(!walker(rig)){toast(esc(C.WALK_WHY[C.Motion.whyNot(rig)]||''));return;}}else if(!rig?.links.some(l=>l.kind!=='gun'&&l.id===id))return;
+ if(st.foilView==='stow'&&typeof foilPreview==='function')foilPreview(false);designUIClose();motionEnd();
+ if(!motionReady()){designUI.motionWant={source:ship,kind,id,back};toast('形を計算しています。終わると動きを表示します。');return;}
+ const now=motionRig(),i=now?now.links.findIndex(l=>l.kind!=='gun'&&l.id===id):-1,l=now?.links[i],still=typeof matchMedia==='function'&&!!matchMedia('(prefers-reduced-motion:reduce)')?.matches||renderHealth.mode!=='webgl',q={source:ship,kind,id,i,rig:now,back,playing:!still,slow:false,last:0};
+ if(kind==='walk'){q.w=walker(now);if(!q.w)return;for(let k=0;k<288;k++)C.Motion.step(q.w,q.w.period/96,1,0);/* past its first steps: from here on every cycle is the same */}
+ else if(!l)return;else{const w=kind==='joint'?motionWays(motionOf(motionMover(id))):null;q.sign=w?w.sign:0;q.words=w?w.sign>0?[w.minus,w.plus]:[w.plus,w.minus]:null;q.pos=kind==='joint'?[0]:[0,0];q.path=motionPath(q);}
+ designUI.motion=q;hideInspect();clearHover?.();motionBar();motionPose(q);motionChip();updateHint();refreshOverlay();
+}
+// Once through its limits and back to the middle: a mount as fast as it turns in the trial, a joint in about four seconds.
+function motionPath(q){const l=q.rig.links[q.i];if(q.kind==='joint'){q.rate=C.clamp((l.hi-l.lo)/2,10,120);return [[l.hi],[l.lo],[0]];}q.rate=l.rate;return [[l.yaw[1],0],[l.yaw[0],0],[0,0],[0,l.el[1]],[0,l.el[0]],[0,0]];}
+function motionEnd(back=false){
+ const q=designUI.motion;designUI.motionWant=null;if(!q)return;designUI.motion=null;dirty.overlay=true;requestDraw();motionBar();if(q.limit)return;motionChip();if(typeof updateHint==='function')updateHint();if(back&&q.back&&q.source===ship&&motionMover(q.id))motionOpen(q.id);
+}
+// Neither a movement nor the choosing of parts waits behind another screen (a fleet, a voyage, the title menu).
+function motionLeave(){motionEnd();if(!designUI.pickMoves)return;designUI.pickMoves=null;designUIBar();updateHint();dirty.overlay=true;requestDraw();}
+// While a range is being set the 3D view shows the joint at that limit, and a moment longer.
+function motionLimit(id,key,v,rig){
+ const i=rig?rig.links.findIndex(l=>l.kind!=='gun'&&l.id===id):-1;if(i<0||!motionReady()||designUI.motion&&!designUI.motion.limit)return;const was=motionLimit.last?.rig===rig?motionLimit.last:null,kind=rig.links[i].kind;
+ const q=designUI.motion=motionLimit.last={source:ship,kind,id,i,rig,limit:true,playing:false,draw:was?.draw,key:was?.key,ranges:was?.ranges,fitRanges:was?.fitRanges,pos:kind==='joint'?[key==='lo'?-v:v]:[key==='left'?v:key==='right'?-v:0,key==='up'?v:key==='down'?-v:0]};dirty.overlay=true;motionPose(q);
+}
+// Every frame of the design screen: a wanted movement starts as soon as the shapes are there, a playing one goes on.
+function motionTick(now){
+ const pick=designUI.pickMoves;if((designUI.motion||designUI.motionWant||pick)&&document.body.classList.contains('title-open')||pick&&(pick.source!==ship||!motionMover(pick.id)))motionLeave();const want=designUI.motionWant;if(want){if(want.source!==ship)designUI.motionWant=null;else if(motionReady()){designUI.motionWant=null;motionStart(want.kind,want.id,want.back);}}
+ const q=designUI.motion;if(!q)return;if(!motionShown()||q.until&&now>q.until){motionEnd();return;}const dt=q.last?Math.min(.1,Math.max(0,(now-q.last)/1000)):0;q.last=now;if(!q.playing||!(dt>0))return;
+ if(q.kind==='walk')C.Motion.step(q.w,dt*(q.slow?.25:1),1,0);
+ else{for(let left=q.rate*dt;left>0&&q.path.length;){const to=q.path[0],d=to.map((x,k)=>x-q.pos[k]),n=Math.max(...d.map(Math.abs));if(n<=left){q.pos=to.slice();q.path.shift();left-=n;}else{q.pos=q.pos.map((x,k)=>x+d[k]/n*left);left=0;}}if(!q.path.length){q.playing=false;motionBar();}}
+ motionPose(q);
+}
+function motionPlay(on=!designUI.motion?.playing){const q=designUI.motion;if(!q||q.limit)return;q.playing=on;q.last=0;if(on&&q.path&&!q.path.length)q.path=motionPath(q);motionBar();requestDraw();}
+// The bar's slider: an angle in degrees from the middle, or how far through its cycle the walk stands (it goes there forward, in small steps, so that each foot stands where the walk puts it).
+function motionTurn(key,v){
+ const q=designUI.motion;if(!motionShown()||q.limit||!Number.isFinite(v))return;const was=q.playing;q.playing=false;
+ if(q.kind==='walk'){let d=((v-q.w.phi)%1+1)%1;while(d>1e-6){const k=Math.min(d,1/96);C.Motion.step(q.w,k*q.w.period,1,0);d-=k;}}else{const l=q.rig.links[q.i];q.path=[];if(q.kind==='joint')q.pos=[C.clamp(v*q.sign,l.lo,l.hi)+0];else if(key==='yaw')q.pos=[C.clamp(-v,l.yaw[0],l.yaw[1])+0,q.pos[1]];else q.pos=[q.pos[0],C.clamp(v,l.el[0],l.el[1])+0];}
+ if(was)motionBar();motionPose(q);
+}
+// ---- its bar, in the place of the design menu ----
+function motionBar(){
+ const el=$('#designMotionBar');if(!el)return;const q=designUI.motion,on=motionShown()&&!q.limit;el.hidden=!on;document.body?.classList?.toggle('design-motion-open',on);if(!on){if(el.firstChild)el.innerHTML='';return;}
+ const btn=(what,text,cls,more='')=>`<button type="button" class="btn${cls}" data-motion-do="${what}"${more}>${text}</button>`,turn=(key,from,to,lo,hi,step,name)=>`<div class="motion-turn"><span>${from}</span><input type="range" data-motion-turn="${key}" min="${lo}" max="${hi}" step="${step}" aria-label="${name}"><span>${to}</span><output data-motion-out="${key}"></output></div>`;
+ const l=q.rig.links[q.i],w=q.w,walk=q.kind==='walk',title=walk?'歩く動き':esc(C.partLabel(motionMover(q.id)||{k:'actuator'})),rows=walk?`<div class="motion-turn walk"><span>歩みの位置</span><input type="range" data-motion-turn="phase" min="0" max="1" step="0.005" aria-label="歩みの位置"></div><p>${`歩幅 ${w.stride.toFixed(1)} m・${w.period.toFixed(1)} 秒で一巡り・時速 ${(w.speed*3.6).toFixed(1)} km`}</p>`
+  :q.kind==='joint'?turn('angle',q.words[0],q.words[1],+(q.sign>0?l.lo:-l.hi).toFixed(1),+(q.sign>0?l.hi:-l.lo).toFixed(1),.5,'関節の角度'):turn('yaw','左へ','右へ',+(-l.yaw[1]).toFixed(1),+(-l.yaw[0]).toFixed(1),.5,'左右の向き')+turn('el','下へ','上へ',+l.el[0].toFixed(1),+l.el[1].toFixed(1),.5,'上下の向き');
+ el.innerHTML=`<div class="motion-bar-head"><b>${title}</b>${btn('play',q.playing?'止める':'動かす',' primary')}${walk?btn('slow','ゆっくり',q.slow?' on':' ghost',` aria-pressed="${q.slow}"`):''}${btn('close','閉じる',' ghost')}</div><div class="motion-bar-rows">${rows}</div>`;motionBarPlace();motionBarSync(q);
+}
+function motionBarSync(q){
+ const el=$('#designMotionBar');if(!el||el.hidden||q.limit)return;const put=(key,v,words)=>{const i=el.querySelector(`[data-motion-turn="${key}"]`),o=el.querySelector(`[data-motion-out="${key}"]`),a=Math.abs(Math.round(v));if(i)i.value=v;if(o){const t=a?`${words[v>0?1:0]} ${a}°`:'0°';if(sourceText(o)!==t)o.textContent=t;}};
+ if(q.kind==='walk')put('phase',q.w.phi,[]);else if(q.kind==='joint')put('angle',q.pos[0]*q.sign,q.words);else{put('yaw',-q.pos[0],['左へ','右へ']);put('el',q.pos[1],['下へ','上へ']);}
+}
+// The hint and the messages stand on the bar, whose height depends on its rows.
+function motionBarPlace(){const el=$('#designMotionBar');if(el&&!el.hidden&&el.offsetHeight)document.body.style.setProperty('--motion-h',el.offsetHeight+'px');}
+// 「歩く」: only for a design with joints. Without legs that can walk it says what is missing.
+function motionChip(){const b=$('#chipWalk');if(!b)return;const on=!!ship&&fleet.mode==='design'&&!trial.on&&!!C.Motion&&ship.parts.some(p=>p.k==='actuator'&&!p.surfaceUnplaced);if(b.hidden!==!on)b.hidden=!on;b.setAttribute('aria-pressed',String(on&&motionShown()&&designUI.motion.kind==='walk'));}
+// ---- to its settings from anywhere ----
+// A tap on a leg takes its whole outer group; this leads straight to the one joint or mount.
+function motionOpen(id){
+ const p=motionMover(id);if(!p||fleet.mode!=='design'||trial.on)return;if(designUI.space!=='exterior')designUISpace('exterior');motionEnd();if(designUIEditSession())designUIEditApply({close:true});
+ st.tab='edit';selPick('parts',p.id,false,true);xfReset();hideInspect();st.foldWant='motion-editor';designUIOpen('edit');refreshOverlay();requestDraw();
+}
+function motionInfoButton(ref,part){
+ if(!ref?.list||part?.id==null)return '';const own=ref.list==='parts'?motionMover(part.id):null,p=own||motionOwner(ref.list,part.id);if(!p)return '';return `<div class="motion-btns">${motionButton('open',p.id,own?MOTION_TITLE[p.k]:p.k==='actuator'?'動かす関節を編集':'動かす旋回台を編集',' primary')}</div>`;
+}
+// ---- choosing what it moves by tapping ----
+// { source, id, parts, fits, unit }: the list as chosen so far. What is set on a chosen part goes with it by itself, so the view and the count show what Core makes of the list (motionPicked).
+function motionPick(id){
+ const p=motionMover(id);if(!p||fleet.mode!=='design'||trial.on)return;if(designUI.space!=='exterior')designUISpace('exterior');designUIClose();motionEnd();const m=motionOf(p),own=p.motion?.members;
+ designUI.pickMoves={source:ship,id:p.id,unit:'group',parts:new Set(own?own.parts:[...(m?.parts||[]),...(m?.how==='group'?m.rig.links.filter(l=>l.kind!=='gun'&&l.parent===m.i).map(l=>l.id):[])]),fits:new Set(own?own.fits:m?.fits||[])};
+ designUI.pickMoves.before=motionPickKey();hideInspect();clearHover?.();designUIBar();updateHint();refreshOverlay();requestDraw();
+}
+const motionPickKey=(q=designUI.pickMoves)=>[q.parts,q.fits].map(s=>[...s].sort((a,b)=>a-b).join()).join('|');
+// The design with the list as chosen so far, worked out by Core on a copy of the list only: nothing in the design changes before 完了.
+function motionPicked(q=designUI.pickMoves){
+ const key=[motionPickKey(q),eng.gen,editorPartsRevision].join('/');if(q.seen?.key===key)return q.seen;const list={parts:[...q.parts],fits:[...q.fits]};let rig=null;
+ const fake={...ship,parts:ship.parts.map(p=>{if(p.id===q.id)return {...p,motion:{...p.motion,members:list}};if(!p.motion?.members||!C.isMoverPart(p))return p;const o={...p,motion:{...p.motion}};C.remapMotionMembers(o,id=>q.parts.has(id)?null:id,id=>q.fits.has(id)?null:id);return o;})};
+ try{rig=C.Motion.rig(fake);}catch(e){/* as motionRig */}const m=motionOf({id:q.id},rig);return q.seen={key,rig,m,all:m?m.all.flatMap(l=>[...l.parts,...l.fits]).sort((a,b)=>a-b).join():''};
+}
+// What one tap adds or takes out: the innermost edit group of the part (only the side of this joint, if the group holds its mirror image too). A part another joint of that group moves stands for that joint, which
+// brings its own parts along; in a group of several joints that is not settled, and with 「1 個ずつ」, it is the part alone. What another joint or mount moves stays with that one, unless the tapped part is its as well.
+function motionUnit(q,h){
+ const it=h.it,one={parts:h.list==='parts'?[it.id]:[],fits:h.list==='fits'?[it.id]:[]};if(q.unit==='part'||h.list==='parts'&&motionMover(it.id))return one;const g=edParent(h.list,it.id);if(!g)return one;
+ const all=edLeaves(g),p=motionMover(q.id),kin=[p.tw,p.vt,ship.parts.find(o=>o.id===p.tw)?.vt].filter(id=>id!=null),own=motionOwner(h.list,it.id);if(own&&own.id!==q.id&&!kin.includes(own.id)&&all.parts.has(own.id))return {parts:[own.id],fits:[]};
+ if([...all.parts].some(id=>id!==q.id&&!kin.includes(id)&&motionMover(id)))return one;const far=kin.map(id=>motionMover(id)?.c).filter(Boolean),mine=c=>!!c&&far.every(o=>C.len(C.sub(c,p.c))<C.len(C.sub(c,o))-1e-6),free=(list,id)=>{const o=motionOwner(list,id);return !o||o.id===q.id||o.id===own?.id||kin.includes(o.id);},keep=(list,id,c)=>list===h.list&&id===it.id||mine(c)&&free(list,id);
+ return {parts:[...all.parts].filter(id=>id!==q.id&&!kin.includes(id)&&keep('parts',id,ship.parts.find(o=>o.id===id)?.c)),fits:[...all.fits].filter(id=>keep('fits',id,ship.fits.find(o=>o.id===id)?.p))};
+}
+// Whether something of the unit carries the joint itself: the main hull, a joint it hangs on, a part it (or what it stands on) was set on, or the last thing that it or a joint before it stands on (what its disc
+// touches of the parts the joint before moves, or of those that stand still).
+function motionCarriers(q,u,was,now){
+ const line=[];for(let i=was.m?was.m.i:-1;i>=0;i=was.rig.links[i].parent)line.push(was.rig.links[i].id);if(u.parts.some(id=>line.includes(id)||id===C.primaryHullPart?.(ship)?.id))return true;
+ const by=p=>{const h=/^p(\d+):/.exec(p.surfacePatch||'');return h?+h[1]:p.placement?.parentStructureId;},on=new Set();for(let p=motionMover(q.id);p;){const id=by(p);if(id==null||on.has(id))break;on.add(id);p=ship.parts.find(o=>o.id===id);}if(u.parts.some(id=>on.has(id)))return true;
+ const stands=(rig,id,up)=>{const L=rig?.links||[],own=up==null?null:L.find(l=>l.kind!=='gun'&&l.id===up)?.parts||[],moved=new Set(L.flatMap(l=>l.parts)),b=C.partAABB(motionMover(id));return ship.parts.some(p=>{if(p.surfaceUnplaced||!C.isShapePart(p)||(own?!own.includes(p.id):moved.has(p.id)))return false;const a=C.partAABB(p);return [0,1,2].every(k=>a[k]<=b[k+3]+.02&&a[k+3]>=b[k]-.02);});};
+ return line.some((id,k)=>stands(was.rig,id,line[k+1])&&!stands(now.rig,id,line[k+1]));
+}
+function motionPickTap(hit){
+ const q=designUI.pickMoves,h=editHitItem(hit),joint=motionMover(q.id)?.k==='actuator';if(!h?.it)return;if(h.list==='parts'&&h.it.id===q.id){toast(joint?'この関節自身です。一緒に動かす部品をタップしてください。':'この旋回台自身です。一緒に動かす部品をタップしてください。');return;}
+ // Something that goes along by way of a further joint stands for that joint: it stays what moves it.
+ const was=motionPicked(q),L=was.rig?.links||[],me=was.m?was.m.i:-1,line=[];let i=h.list==='parts'?L.findIndex(l=>l.kind!=='gun'&&l.id===h.it.id):-1;if(i<0)i=L.findIndex(l=>l[h.list].includes(h.it.id));for(;i>=0&&i!==me;i=L[i].parent)if(L[i].kind!=='gun')line.push(L[i].id);
+ // What a further joint or mount of this one moves already goes along anyway: it is neither added nor missed.
+ const far=(list,id)=>{let j=list==='parts'?L.findIndex(l=>l.kind!=='gun'&&l.id===id):-1;j=j<0?L.findIndex(l=>l[list].includes(id)):L[j].parent;while(j>=0&&L[j].kind==='gun')j=L[j].parent;if(j===me)return false;for(;j>=0;j=L[j].parent)if(j===me)return true;return false;};
+ const u=i===me&&me>=0&&line.length?{parts:[line.at(-1)],fits:[]}:motionUnit(q,h);for(const l of ['parts','fits'])u[l]=u[l].filter(id=>l===h.list&&id===h.it.id||me<0||!far(l,id));const has=u.parts.every(id=>q.parts.has(id))&&u.fits.every(id=>q.fits.has(id)),keep=[new Set(q.parts),new Set(q.fits)];
+ for(const l of ['parts','fits'])for(const id of u[l])has?q[l].delete(id):q[l].add(id);const now=motionPicked(q),back=!has&&motionCarriers(q,u,was,now)?joint?'この関節を支えている部品は選べません。':'この旋回台を支えている部品は選べません。':now.all===was.all?'動く部品の上に載っているので、一緒に動きます。':'';
+ if(back){[q.parts,q.fits]=keep;toast(back);}designUIBar();refreshOverlay();requestDraw();
+}
+// Done: the list is stored once, for its mirror image too, and the parts leave the lists of other joints; what this joint takes from the other side its twin does not claim as well. Nothing changed: a list
+// worked out by itself stays that.
+function motionPickDone(save){
+ const q=designUI.pickMoves;if(!q)return;const key=motionPickKey(q);designUI.pickMoves=null;if(q.source!==ship||!motionMover(q.id)){designUIBar();updateHint();return;}
+ const here=l=>{const ids=new Set(ship[l].map(x=>x.id));return [...q[l]].filter(id=>ids.has(id));};/* an undo meanwhile may have taken away what was chosen: its number would go to the next new part */
+ if(save&&key!==q.before)mutate('動かす部品の変更',()=>{motionEdit(q.id,m=>{m.members={parts:here('parts'),fits:here('fits')};},true);const p=motionMover(q.id),done=[p,...motionTwins(p).map(([o])=>o)];for(const [i,o] of done.entries()){const own=o.motion?.members;if(!own)continue;const P=new Set(own.parts),F=new Set(own.fits);for(const x of ship.parts)if(!done.slice(0,i+1).includes(x)&&x.motion?.members)C.remapMotionMembers(x,id=>P.has(id)?null:id,id=>F.has(id)?null:id);}},'none');
+ motionOpen(q.id);
+}
+function motionPickBar(el){
+ const q=designUI.pickMoves,m=motionPicked(q).m,btn=(what,text,cls)=>`<button type="button" class="btn${cls}" data-motion-do="${what}">${text}</button>`,unit=(k,text)=>`<button type="button" class="chip" data-motion-do="unit-${k}" aria-pressed="${q.unit===k}">${text}</button>`;
+ el.innerHTML=`<div class="design-pill-head"><b class="design-pill-name">動かす部品を選ぶ</b>${btn('pick-done','完了',' primary')}${btn('pick-cancel','キャンセル（Esc）',' ghost')}</div><p>部品や砲をタップすると、加える・外すが切り替わります。</p><div class="design-pill-tools"><span role="status">${m?motionCount(m.parts,m.fits):motionCount([],[])}</span>${unit('group','まとまりごと')}${unit('part','1 個ずつ')}</div>`;
+}
+// ---- lines and words over the 3D view ----
+const MOTION_LINE=[240,170,70,255],MOTION_LINE_DIM=[150,118,72,190],MOTION_LINE_OWN=[105,195,220,255];
+function motionMark(ls,shape,set,col){for(const p of ship.parts)if(set.parts.has(p.id))ls.part(shape(p),col);for(const f of ship.fits)if(set.fits.has(f.id))ls.box(C.fitAABB(f),col);}
+// All that moves with a joint, what goes with a further joint dimmer.
+function motionMarkAll(ls,shape,m){if(!m)return;const own=new Set([...m.parts,...m.fits]),far=l=>new Set(m.all.flatMap(q=>q[l]).filter(id=>!own.has(id)&&id!==m.link.id));motionMark(ls,shape,{parts:far('parts'),fits:far('fits')},MOTION_LINE_DIM);motionMark(ls,shape,{parts:new Set(m.parts),fits:new Set(m.fits)},MOTION_LINE);}
+// In place of the usual outlines: none while a movement is shown (they are drawn where the parts stand as built), and in the choosing of parts what the joint moves. true: this was all.
+function motionOverlay(ls,shape){
+ if(motionShown())return true;const q=designUI.pickMoves;if(q?.source!==ship)return false;motionMarkAll(ls,shape,motionPicked(q).m);const p=motionMover(q.id);if(p)ls.part(shape(p),MOTION_LINE_OWN);return true;
+}
+// Beside them: what the joint moves whose row is pressed in its settings, or the guns whose row is pressed in システム設計.
+function motionLines(ls,shape){
+ const q=st.motionOf;if(!q)return;if(q.source!==ship){st.motionOf=null;return;}if(q.fits){motionMark(ls,shape,{parts:new Set(),fits:new Set(q.fits)},MOTION_LINE);return;}
+ motionMarkAll(ls,shape,motionOf(motionMover(q.id)));
+}
+function motionHint(){return motionShown()&&!designUI.motion.limit?'3D 表示をタップすると、元の形に戻ります。':designUI.pickMoves?.source===ship?'部品や砲をタップすると、加える・外すが切り替わります。':'';}
+// A tap in the 3D view that belongs to one of the two modes above.
+function motionTap(px,py){if(motionShown()&&!designUI.motion.limit){motionEnd(true);return true;}if(designUI.pickMoves?.source!==ship)return false;motionPickTap(pick(px,py,{parts:true,fits:true}));return true;}
+// The panel was drawn again: the pressed row is no longer there, so its outlines go; a movement on show ends when another window opens.
+function motionPanelSync(active){
+ if(!active){motionLeave();motionChip();return;}const q=designUI.motion;if(!q&&designUI.info)designUI.motionWant=null;if(designUI.drawer||designUI.armed){if(q&&!q.limit)motionEnd();else designUI.motionWant=null;/* one that waits for the shapes is given up too */}const of=st.motionOf;if(of&&!(designUI.drawer&&(of.fits?designUI.layout==='gunsys':$(`#motion-editor[data-motion="${of.id}"]`)))){st.motionOf=null;dirty.overlay=true;requestDraw();}motionChip();
+}
+// ---- copies ----
+// A copied joint goes on moving what was copied with it: what it worked out from its edit group is written into the copy, which stands in no such group (whole: the copies take their groups along, if all of a group is there).
+function motionCarry(src,whole=false){
+ if(!C.motionGroupLists)return;for(const [id,members] of C.motionGroupLists(ship,src,whole))for(const p of src.parts)if(p.id===id)p.motion={...p.motion,members};
+}
+// ---- how a craft laser is fired ----
+const FIRE_KINDS=k=>!!C.CRAFT_LASER_GEOMETRY?.[k]&&!!C.normalizeFire;
+function fireEdit(f,fn){const w={...(f.fire||{})};fn(w);const n=C.normalizeFire(f.k,w);if(n)f.fire=n;else delete f.fire;for(const l of fitLinks(f))syncFitTwin(f,l.fit,l);}
+function fireSwitch(key,rows,cur,name,more=''){return `<div class="seg" role="group" aria-label="${name}">${rows.map(([v,text])=>`<button type="button" data-fire-set="${key}" data-fire-value="${v}"${more} aria-pressed="${String(v)===String(cur)}">${text}</button>`).join('')}</div>`;}
+function fireEditorHTML(f){
+ if(!FIRE_KINDS(f?.k))return '';const w=f.fire||{},ion=f.ionBoxM3>0,hz=C.craftLaserHz(w),group=w.group===2?2:1,dot=rgb=>`<i class="fire-dot" style="background:rgb(${rgb})" aria-hidden="true"></i>`;
+ return `<div class="pgroup" id="fire-editor" data-fold-value="${`引き金 ${group}`}"><h4>撃ち方</h4><p class="motion-head2">引き金</p>${fireSwitch('group',[[1,'引き金 1'],[2,'引き金 2']],group,'引き金')}<p class="note">引き金 2 の砲は、公試の「射撃2」ボタン（キーボードは U）で別に撃てます。</p><p class="motion-head2">同じ引き金の砲</p>${fireSwitch('together',[['0','順番に撃つ'],['1','同時に撃つ']],w.together?'1':'0','同じ引き金の砲')}${ion?'<p class="motion-head2">撃つ速さ</p><p class="note">イオン砲は 1 秒に 1 発です。</p>':`<p class="motion-head2">撃つ速さ</p><div class="sliders">${slider('fireHz','発／秒',+hz.toFixed(2),.2,C.CRAFT_LASER_HEAT.maxHz,.1,String(+hz.toFixed(1)))}</div><p class="note">${`最大は 1 秒に ${C.CRAFT_LASER_HEAT.maxHz} 発です。減らすと、使う電力と発熱もその分だけ減ります。`}</p>`}<p class="motion-head2">弾の色</p><div class="chips fire-colors" role="group" aria-label="弾の色"><button type="button" class="chip" data-fire-set="color" data-fire-value="" aria-pressed="${!w.color}">標準</button>${Object.entries(C.BOLT_COLORS).map(([k,c])=>`<button type="button" class="chip" data-fire-set="color" data-fire-value="${k}" aria-pressed="${w.color===k}">${dot(c.rgb)}<span>${c.name}</span></button>`).join('')}</div>${C.FITS[f.k]?.fixed?`<p class="motion-head2">反動</p>${fireSwitch('recoil',[['0','動かない'],['1','砲身が下がる']],w.recoil?'1':'0','反動')}<p class="note">撃つたびに砲身が下がって戻ります。見た目だけで、性能は変わりません。</p>`:''}</div>`;
+}
+function fireSet(key,value,ids){
+ const guns=ids?ids.map(id=>ship.fits.find(f=>f.id===id)).filter(Boolean):st.sel?.list==='fits'?[selItem()]:[],on=guns.filter(f=>FIRE_KINDS(f?.k)&&(ids||typeof designEntityEditable!=='function'||designEntityEditable('fits',f)));if(!on.length)return;/* ids: from the list of all guns in システム設計, which 外装 and 内装 do not divide */
+ const put={group:w=>{w.group=+value;},together:w=>{w.together=value==='1';},color:w=>{w.color=value||undefined;},recoil:w=>{w.recoil=value==='1';}}[key];if(!put)return;
+ mutate({group:'引き金',together:'撃つ順番',color:'弾の色',recoil:'砲身の反動'}[key],()=>{for(const f of on)fireEdit(f,put);},'none',{silent:true});renderPanel();
+}
+// The guns by trigger, for システム設計: a gun and its mirror images in one row; rows of one name are told apart by where they stand, in the words of the trial's weapon list (WEAPON_PLACE).
+function fireRows(){
+ const seen=new Set(),rows=[];for(const f of ship?.fits||[]){if(!FIRE_KINDS(f.k)||seen.has(f.id))continue;const fits=[f,...fitLinks(f).map(l=>l.fit)];for(const q of fits)seen.add(q.id);rows.push({fits,name:f.ionBoxM3>0?'イオン砲':C.FITS[f.k].short||C.FITS[f.k].name,bore:C.craftLaserRule(f)?.boreM||0,group:f.fire?.group===2?2:1,together:!!f.fire?.together,hz:f.ionBoxM3>0?1:C.craftLaserHz(f.fire)});}
+ const at=(r,i)=>r.fits.reduce((n,f)=>n+(f.p?.[i]||0),0)/r.fits.length,least=Math.max(.3,(S?.dims?.[0]||0)*.03),names=new Map();for(const r of rows)names.set(r.name,[...(names.get(r.name)||[]),r]);
+ for(const g of names.values()){const way=g.length<2||g.length>3||typeof WEAPON_PLACE==='undefined'?null:WEAPON_PLACE.map(([i,two,three])=>[[...g].sort((a,b)=>at(a,i)-at(b,i)),i,g.length===2?two:three]).find(([o,i])=>o.every((r,j)=>!j||at(r,i)-at(o[j-1],i)>=least));if(way)way[0].forEach((r,j)=>{r.name=way[2][j]+r.name;});}
+ return rows;
+}
+function fireSystemHTML(){
+ const rows=fireRows();if(!rows.length)return '';
+ const row=r=>{const ids=r.fits.map(f=>f.id).join(),on=st.motionOf?.fits?.join()===ids;return `<li><button type="button" class="fire-row" data-motion-do="guns" data-motion-id="${ids}" aria-pressed="${on}"><b>${esc(r.name)}</b><small>${`口径 ${+(r.bore*1000).toFixed(0)} mm・${r.fits.length} 門`}</small><small>${`毎秒 ${+r.hz.toFixed(1)} 発・${r.together?'同時に撃つ':'順番に撃つ'}`}</small></button>${fireSwitch('group',[[1,'1'],[2,'2']],r.group,'引き金',` data-fire-guns="${ids}"`)}</li>`;};
+ return `<section class="gunsys gunsys-fire"><h3>引き金</h3><p class="note">公試では、「射撃」ボタンで引き金 1 の砲、「射撃2」ボタン（キーボードは U）で引き金 2 の砲を撃ちます。</p>${[1,2].map(g=>{const own=rows.filter(r=>r.group===g);return `<h4>${`引き金 ${g}`}</h4>${own.length?`<ul class="gunsys-list fire-list">${own.map(row).join('')}</ul>`:'<p class="note">この引き金で撃つ砲はありません。</p>'}`;}).join('')}</section>`;
+}
+// ---- presses ----
+function motionDo(what,arg){
+ const id=+arg,q=designUI.motion;if(what==='open')motionOpen(id);else if(what==='see')motionStart(motionMover(id)?.k==='actuator'?'joint':'mount',id,true);else if(what==='pick')motionPick(id);
+ else if(what==='auto'){if(mutate('動かす部品を自動に',()=>motionEdit(id,m=>{delete m.members;},true),'none'))renderPanel();}
+ else if(what==='show'||what==='guns'){const next=what==='show'?{source:ship,id}:{source:ship,fits:String(arg).split(',').map(Number)},same=st.motionOf&&String(st.motionOf.id)===String(next.id)&&String(st.motionOf.fits)===String(next.fits);st.motionOf=same?null:next;renderPanel();refreshOverlay();requestDraw();}
+ else if(what==='walk'){if(motionShown()&&q.kind==='walk')motionEnd();else motionStart('walk');}else if(what==='play')motionPlay();else if(what==='slow'){if(q){q.slow=!q.slow;if(!q.playing)motionPlay(true);else motionBar();}}else if(what==='close')motionEnd(true);
+ else if(what==='pick-done')motionPickDone(true);else if(what==='pick-cancel')motionPickDone(false);else if(what==='unit-group'||what==='unit-part'){if(designUI.pickMoves){designUI.pickMoves.unit=what.slice(5);designUIBar();}}
+}
+function bindMotion(){
+ const panel=$('#panel');$('#chipWalk')?.addEventListener('click',()=>motionDo('walk'));
+ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-motion-do],[data-fire-set]');if(!b||!ship||fleet.mode!=='design'||trial.on)return;const d=b.dataset;if(d.motionDo)motionDo(d.motionDo,d.motionId);else fireSet(d.fireSet,d.fireValue,d.fireGuns?.split(',').map(Number));});
+ $('#designMotionBar')?.addEventListener('input',e=>{const t=e.target;if(t.dataset?.motionTurn)motionTurn(t.dataset.motionTurn,Number(t.value));});
+ panel?.addEventListener('change',e=>{const t=e.target,id=t.dataset?.motionRate;if(!id||!ship)return;const v=t.value===''?null:Number(t.value);if(v!=null&&!(v>=1&&v<=360)){t.reportValidity?.();return;}mutate('旋回台の向く速さ',()=>motionEdit(+id,m=>{if(v==null)delete m.rate;else m.rate=v;}),'none',{silent:true});renderPanel();});
+ for(const type of ['change','pointerup','pointercancel','focusout'])panel?.addEventListener(type,()=>{const q=designUI.motion;if(q?.limit)q.until=performance.now()+700;});
+ // Escape leaves the movement or the choosing of parts, and nothing else: the selection stays (the editor's own handlers come after this one).
+ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!document.body.classList.contains('designer-ui'))return;const shown=motionShown()&&!designUI.motion.limit;if(!shown&&!designUI.pickMoves)return;e.preventDefault();e.stopImmediatePropagation();if(shown)motionEnd(true);else motionPickDone(false);},true);
+ globalThis.addEventListener?.('resize',()=>motionBarPlace());motionChip();
+}
+
 // ---------- boot ----------
 function readDraft(hot) {
   let s = null;
@@ -6049,7 +6348,7 @@ function start(hot) {
   $('#newHulls').innerHTML = Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-newhull="${k}">${silhouette(v)}<span>${v.name}</span></button>`).join('');
   $('#refGrid').innerHTML = [...exampleList(false), ...exampleList(true)].map(e => `<button class="btn" data-reference="${e.key}">${esc(e.name)}<small>${esc(e.side)} · ${esc(exampleLine(e))}</small></button>`).join('') || '<p class="muted">配置見本はまだありません。</p>'/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the catalogue is empty until the user's designs come in */;
   restoreRenderer(false,false);bindRendering();
-  bindDesignUI();bind();bindEngineering();bindWing();bindRealism();bindReference();bindAviation();bindFleet();bindSurface();bindPlanCuts();bindLayout();bindZones();bindSolidCuts();bindVertexEdit();bindUserParts();bindImport();bindTitle();bindTutorial();bindTrial();bindMulti();bindEdit();bindInspBar();bindDockToggle();bindShot();bindVoyage();bindRail();bindPalette();bindPlacementRepeat();bindSound();
+  bindDesignUI();bind();bindEngineering();bindWing();bindRealism();bindReference();bindAviation();bindFleet();bindSurface();bindPlanCuts();bindLayout();bindZones();bindSolidCuts();bindVertexEdit();bindUserParts();bindImport();bindTitle();bindTutorial();bindTrial();bindMulti();bindEdit();bindInspBar();bindDockToggle();bindShot();bindVoyage();bindRail();bindPalette();bindPlacementRepeat();bindSound();bindMotion();
   if (hot && hot.ui) { for (const k of ['tab', 'part', 'partTool', 'mirror', 'view', 'coded', 'fit', 'equipmentId', 'group', 'ped', 'batteryCaliber', 'batteryGuns']) if (hot.ui[k] != null) st[k] = hot.ui[k]; }
   st.fit=C.canonicalWeaponKind?.(st.fit)||st.fit;
   if(!Object.hasOwn(C.EQUIPMENT,st.equipmentId))st.equipmentId=null;
@@ -6652,7 +6951,7 @@ function engineCoreControls(p,selected,multiple=false){
 }
 function v3PartEditor(){
   let h=basePartEditor(),p=selItem();if(!p||st.sel.list!=='parts')return h;
-  let extra=isAeroKind(p.k)?aeroShapeControls(p,true)+wingControls(p):C.isRoundPart?.(p)?structureFaceArmorControls(p):C.isStructuralPart(p)?structureControls(p,true)+structureZoneFillHTML(p)+structureFaceArmorControls(p):['engine','engineCore'].includes(p.k)?engineControls(p,true):sensorBandControls(p);
+  let extra=isAeroKind(p.k)?aeroShapeControls(p,true)+wingControls(p):C.isRoundPart?.(p)?(typeof motionEditorHTML==='function'?motionEditorHTML(p):'')/* 2026-12-24 */+structureFaceArmorControls(p):C.isStructuralPart(p)?structureControls(p,true)+structureZoneFillHTML(p)+structureFaceArmorControls(p):['engine','engineCore'].includes(p.k)?engineControls(p,true):sensorBandControls(p);
   if(C.isSuperweapon(p))extra+=superweaponControls(p);
   else if(C.CAPSULE_KINDS.has(p.k)&&!p.room)extra+=`<div class="pgroup"><h4>カプセルの向き</h4>${seg('partaxis',[['x','前後'],['y','上下'],['z','左右']],Math.abs(p.dir?.[1]||0)>.9?'y':Math.abs(p.dir?.[2]||0)>.9?'z':'x')}</div>`;
   else if(C.PARTS[p.k].shape==='cyl')extra+=`<div class="pgroup"><h4>円筒の向き</h4>${seg('partaxis',[['x','前後'],['y','上下'],['z','左右']],Math.abs(p.dir?.[1]||0)>.9?'y':Math.abs(p.dir?.[2]||0)>.9?'z':'x')}</div>`;
@@ -8099,7 +8398,7 @@ function multiToggle(hit){
  const set=st.multi[list],on=!set.has(it.id);for(const q of multiLinked(list,it))on?set.add(q.id):set.delete(q.id);
  renderPanel();refreshOverlay();
 }
-function multiCopy(){const m=multiItems();if(!m.parts.length&&!m.fits.length){toast('選択がありません');return false;}const copy=C.surfaceCopySelection(ship,m);if(copy.error){toast(copy.error);return false;}clipWrite({v:1,tankModel:C.HYPERMATTER_TANK.version/* 2026-12-08 #90 (regression review): its round tanks are capsules */,drivers:{parts:m.parts.map(p=>p.id),fits:m.fits.map(f=>f.id)},from:{name:ship.name,L:ship.hull.L,W:ship.hull.W,H:ship.hull.H},...copy,at:Date.now()});return true;}
+function multiCopy(){const m=multiItems();if(!m.parts.length&&!m.fits.length){toast('選択がありません');return false;}const copy=C.surfaceCopySelection(ship,m);if(copy.error){toast(copy.error);return false;}if(typeof motionCarry==='function')motionCarry(copy);clipWrite({v:1,tankModel:C.HYPERMATTER_TANK.version/* 2026-12-08 #90 (regression review): its round tanks are capsules */,drivers:{parts:m.parts.map(p=>p.id),fits:m.fits.map(f=>f.id)},from:{name:ship.name,L:ship.hull.L,W:ship.hull.W,H:ship.hull.H},...copy,at:Date.now()});return true;}
 function multiDelete(label){
  const selected=multiItems(),ids={parts:new Set(selected.parts.map(p=>p.id)),fits:new Set(selected.fits.map(f=>f.id))};if(!ids.parts.size&&!ids.fits.size)return;
  const before=editorRemovalIds();mutate(label||'まとめて撤去',()=>{for(const id of ids.fits)C.removeItem(ship,'fits',id,false);editorRemoveParts(ids.parts);for(const f of ship.fits)if(f.host!=null&&ids.parts.has(f.host))delete f.host;},'all');
@@ -8108,6 +8407,7 @@ function multiDelete(label){
 // Copied wings own only the members included in that copy. Their explicit hinge
 // uses the same position transform as the copied parts, while automatic roots stay automatic.
 function copyWingLinks(p,map,point){
+ if(p.motion&&C.remapMotionMembers)C.remapMotionMembers(p,id=>map.parts.get(id),id=>map.fits.get(id));/* 2026-12-24 what a joint moves: the copies of its parts */
  const w=p.wing;if(!w)return;if(Array.isArray(w.pivot))w.pivot=point(w.pivot);
  const m=C.normalizeWing(w)?.members;if(!m){delete w.members;return;}
  const parts=m.parts.map(id=>map.parts.get(id)).filter(id=>id!=null),fits=m.fits.map(id=>map.fits.get(id)).filter(id=>id!=null);
@@ -8325,7 +8625,7 @@ function xfPartOut(q,T){
   else if(sh==='cyl'||sh==='engine'||C.capsulePart(q))o.dir=C.norm(T.R(q.dir||[1,0,0])).map(r6);}
  return o;
 }
-function xfMirrorOut(o,f){let q=o;if(f.y)q=C.vmirrorPart(q,ship);if(f.z)q=C.mirrorPart(q,ship);const r=publicCopy(q);r.id=f.it.id;delete r.tw;delete r.vt;if(f.it.tw!=null)r.tw=f.it.tw;if(f.it.vt!=null)r.vt=f.it.vt;return r;}
+function xfMirrorOut(o,f){let q=o;if(f.y)q=C.vmirrorPart(q,ship);if(f.z)q=C.mirrorPart(q,ship);const r=publicCopy(q);if(r.motion||f.it.motion){const {members,...m}=r.motion||{},own=f.it.motion?.members;if(own)m.members=own;r.motion=m;if(!Object.keys(m).length)delete r.motion;}/* 2026-12-24 as assignMirror */r.id=f.it.id;delete r.tw;delete r.vt;if(f.it.tw!=null)r.tw=f.it.tw;if(f.it.vt!=null)r.vt=f.it.vt;return r;}
 // Preserve the heading as well as the mounting normal when a fitting turns.
 // Model assets apply assetYaw separately, so derive both kinds from an unturned frame.
 function xfFitForward(f){if(C.isBallTurret?.(f)&&!C.isSurfaceBattery?.(f)){const g=C.authoredTurretGeometry?.(f);if(g)return g.fw;}const fr=C.fitFrameOf({...f,assetYaw:0}),r=(f.assetYaw||0)*Math.PI/180;return C.add(C.mul(fr.fw,Math.cos(r)),C.mul(fr.rt,Math.sin(r)));}
@@ -8470,7 +8770,7 @@ function dragSelEnd(D,cancel){
 // Copies get new ids; symmetry pairs, hosts and groups wholly inside the copy are carried over to the copies.
 function editDuplicate(){
  const drivers=xfDrivers();if(!drivers.length){toast('選択がありません');return;}
- const selected={parts:[],fits:[]};for(const d of drivers)for(const q of [d.it,...d.fol.map(f=>f.it)])if(!selected[d.list].includes(q))selected[d.list].push(q);const src=C.surfaceCopySelection(ship,selected);if(src.error){toast(src.error);return;}
+ const selected={parts:[],fits:[]};for(const d of drivers)for(const q of [d.it,...d.fol.map(f=>f.it)])if(!selected[d.list].includes(q))selected[d.list].push(q);const src=C.surfaceCopySelection(ship,selected);if(src.error){toast(src.error);return;}if(typeof motionCarry==='function')motionCarry(src,true);
  if((ship.surfaces?.patches?.length||0)+(src.surfaces?.patches?.length||0)>(C.SURFACE_MAX||512)){toast('複製すると表面パッチの上限を超えます。選択する構造物を減らしてください。');return;}
  const L=C.DESIGN_LIMITS;if(ship.parts.length+src.parts.length>L.parts||ship.fits.length+src.fits.length>L.fits){toast(`部品数の上限（区画 ${L.parts}・装備 ${L.fits}）を超えるため複製できません`);return;}
  // The copy goes forward by the selection's length (at least the move step), so symmetric pairs stay symmetric.
@@ -8494,7 +8794,7 @@ function editDuplicate(){
   const gs=edGroups(),inside=g=>{const L=edLeaves(g);return [...L.parts].every(x=>map.parts.has(x))&&[...L.fits].every(x=>map.fits.has(x));},gmap=new Map();
   for(const g of gs)if(inside(g))gmap.set(g.id,{id:ship.nextId++,...(g.name?{name:g.name}:{}),...(g.assembly?{assembly:JSON.parse(JSON.stringify(g.assembly))}:{}),parts:[],fits:[],groups:[]});
   for(const g of gs){const c=gmap.get(g.id);if(!c)continue;c.parts=g.parts.map(x=>map.parts.get(x));c.fits=g.fits.map(x=>map.fits.get(x));c.groups=g.groups.map(x=>gmap.get(x)?.id).filter(x=>x!=null);if(c.assembly)c.assembly.ports=(c.assembly.ports||[]).map(q=>({...q,child:(q.kind==='mount'?map.fits:map.parts).get(q.child)})).filter(q=>q.child!=null);}
-  const place=(kind,oldId,newId)=>{const p=edParent(kind,oldId);if(p&&!gmap.has(p.id))p[kind].push(newId);};
+  const place=(kind,oldId,newId)=>{const p=edParent(kind,oldId);if(p&&!gmap.has(p.id)&&!(kind==='parts'&&C.isMoverPart?.(ship.parts.find(q=>q.id===newId))/* 2026-12-24 a second joint in a group would leave neither its parts (Core.Motion.owners) */))p[kind].push(newId);};
   for(const l of ['parts','fits'])for(const [o,n] of map[l]){const p=edParent(l,o);if(!p||!gmap.has(p.id))place(l,o,n);}
   for(const [o,c] of gmap){const p=edParent('groups',o);if(!p||!gmap.has(p.id))place('groups',o,c.id);}
   if(gmap.size)ship.groups=[...gs,...gmap.values()];
@@ -8599,6 +8899,7 @@ function editRenderPanel(){
   for(const h of panel.querySelectorAll(':scope > .pgroup > h4, :scope > details > summary')){const t=sourceText(h).trim();if(/^配置済みの/.test(t))h.parentElement.remove();}
  }else panel.innerHTML=selN()?'':`<p class="note keep ed-hint">一覧か3D表示で部品を選びます。${isWide()?'Shift＋クリックで追加・解除、':'「複数」をオンにするとタップで追加・解除、'}グループはまとめて選ばれます。</p>`;
  if(!selSingle()){const engines=engineSelectionDrivers();if(engines.length)panel.insertAdjacentHTML('beforeend',engineControls(engines[0].it,true,true));}
+ if(typeof motionSelectionHTML==='function')panel.insertAdjacentHTML('beforeend',motionSelectionHTML());/* 2026-12-24 a gun's way of firing; the joint in a group */
  panel.insertAdjacentHTML('afterbegin',editOpsHTML());
  if(selN())panel.insertAdjacentHTML('beforeend',(st.upReg?userPartRegisterHTML():'')+editXfHTML()+editGroupHTML());else st.upReg=null;
  const card=document.createElement('div');card.innerHTML=multiPasteHTML();if(card.firstElementChild)panel.append(card.firstElementChild);
@@ -8733,7 +9034,7 @@ async function shotSavePNG(){
  }catch(e){console.error('Screenshot export failed',e);shot.status='画像を保存できませんでした。画質を下げて再試行してください。';toast(shot.status);}
  finally{shot.busy=false;if(shot.on){shotBarRender();shotWake();}requestDraw();}
 }
-function trialPause(on){trial.paused=on==null?!trial.paused:!!on;trial.fire=trial.fireKey=false;trial.last=0;shotBarRender();if(!shot.on)toast(trial.paused?'一時停止（K で再開）':'再開');}
+function trialPause(on){trial.paused=on==null?!trial.paused:!!on;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;trial.last=0;shotBarRender();if(!shot.on)toast(trial.paused?'一時停止（K で再開）':'再開');}
 function bindShot(){
  $('#btnShot')?.addEventListener('click',()=>shotSet(!shot.on));
  $('#shotBar')?.addEventListener('click',e=>{const b=e.target.closest('[data-shot]');if(!b)return;e.preventDefault();if(b.dataset.shot==='pause')trialPause();else if(b.dataset.shot==='foil')trialCommand('foil');else if(b.dataset.shot==='save')shotSavePNG();else shotSet(false);shotWake();});
@@ -8760,7 +9061,7 @@ const GUN_MODES={
  enemy:{name:'敵方固定',short:'敵固定',note:'視点を動かしても、捉えた目標（なければ最寄りの敵）を追い続けます'},
  home:{name:'初期位置固定',short:'初期位置',note:'砲塔を初期位置に戻して固定します。射撃は砲身の向きへ'}};
 const trial={on:false,gunMode:'free',gunTarget:null,paused:false,busy:false,asset:null,p:null,P:[0,0,0],V:[0,0,0],R:[1,0,0,0,1,0,0,0,1],w:[0,0,0],tele:1,throttle:0,rudder:0,level:false,t:0,last:0,hud:0,vf:0,thrust:0,camMode:'ship',camF:null,rec:null,dust:null,warn:'',designCamera:null,
- stick:{x:0,y:0},keyStick:{x:0,y:0},keys:new Set(),fire:false,fireKey:false,fireTap:0,turrets:[],launchers:[],bolts:[],missiles:[],fx:[],wrecks:[],targets:[],gun:null,rays:{busy:false,last:0},aim:null,lead:null,power:null,mslOrder:false,energy:null,powerMode:'propulsion',engF:0,thrustWant:0,sysKey:'coruscant',mode:'trial',vbolts:[],jump:null,navigation:null,flash:0,hitFlash:0,battle:null,battlePlan:null};
+ stick:{x:0,y:0},keyStick:{x:0,y:0},keys:new Set(),fire:false,fireKey:false,fireTap:0,turrets:[],launchers:[],bolts:[],missiles:[],fx:[],wrecks:[],targets:[],gun:null,rays:{busy:false,last:0},aim:null,lead:null,power:null,mslOrder:false,energy:null,powerMode:'propulsion',engF:0,thrustWant:0,sysKey:'coruscant',mode:'trial',vbolts:[],jump:null,navigation:null,flash:0,hitFlash:0,battle:null,battlePlan:null,fire2:false,fireKey2:false,weapon:null,rig:null,walk:null};
 const tv={dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len:a=>Math.hypot(a[0],a[1],a[2]),norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];},add:(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],scale:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]};
 function trialRot(v,axis,ang){const c=Math.cos(ang),s=Math.sin(ang),d=tv.dot(axis,v),x=tv.cross(axis,v);return [v[0]*c+x[0]*s+axis[0]*d*(1-c),v[1]*c+x[1]*s+axis[1]*d*(1-c),v[2]*c+x[2]*s+axis[2]*d*(1-c)];}
 // Column-major frame from forward and approximate up (Gram-Schmidt).
@@ -8777,15 +9078,15 @@ function trialProfile(){if(!ship||!S)return null;if(typeof eng!=='undefined'&&en
 function trialFigures(p){const v=p?.maxSpeed||0,ok=!!(p&&p.accel>0&&v>0&&p.turnRate>0),craft=!!ship&&C.isCraft(ship),b=ok?trialRateBase(p,craft):null,yaw=craft&&b?b.yaw:p?.turnRate||0;const rates=(ship?.fits||[]).filter(f=>{const d=C.FITS[f.k];return d.cat==='w'&&(d.tt||d.ion)&&!f.float&&!d.casemate;}).map(f=>C.turretRate(f));return {ok,v,kmh:v*3.6,accelTime:ok?v/p.accel:0,turn:ok?yaw*180/Math.PI:0,circle:ok?2*v/yaw:0,craft,pitch:b?b.pitch*180/Math.PI:0,roll:b?b.roll*180/Math.PI:0,traverse:rates.length?[Math.min(...rates),Math.max(...rates)]:null};}
 // 2026-12-22 #181 The card of a design begun as a vehicle: its trial is held on the ground. One that cannot move is tried standing.
 function trialGroundCardHTML(side,f){
- const tr=f.traverse,power=trialReactorOn(),gear=!!S.runningGear,go=power&&f.ok,row=tr?`<dt>砲塔旋回</dt><dd>${tr[0]===tr[1]?tr[0].toFixed(0):tr[0].toFixed(0)+'〜'+tr[1].toFixed(0)}°/秒</dd>`:'';
- const lead=!power?'電源がないため公試に出られません。充電区画を作るか、反応炉と燃料の供給を確認してください。':go?'設計した車両を地上から走らせ、速度・加速・旋回と武装の射界を確かめます。ノズルで進み、動き方は航空機と同じです。':'設計した車両を地上に置き、停止したまま、砲塔の旋回・射界・射撃を確かめます。';
- const drive=!power?'':go?(gear?'車輪・脚での走行はまだ計算しません。表示する速度はノズルによるものです。':''):gear?'車輪・脚での走行はまだ計算しないため、速度は表示しません。':S.engN>0?'加速度が 0 G のため動けません。推進・慣性補償・構造の上限を確認してください。':'ノズルがないため動けません。';
- const rows=go?`<dt>最大速度</dt><dd>${num(Math.round(f.v))} m/s</dd><dt>0→全速</dt><dd>${Math.round(f.accelTime)} 秒</dd><dt>旋回率</dt><dd>${f.turn.toFixed(1)}°/秒</dd><dt>全速旋回径</dt><dd>${(f.circle/1000).toFixed(1)} km</dd><dt>ピッチ／ロール</dt><dd>${f.pitch.toFixed(f.pitch<10?1:0)}° · ${f.roll.toFixed(f.roll<10?1:0)}°/秒</dd>${row}`:power?row:'';
+ const tr=f.traverse,power=trialReactorOn(),gear=!!S.runningGear,go=power&&f.ok,walk=power&&!go&&S.walk?.speedMps>0?S.walk:null/* 2026-12-24 legs that walk */,row=tr?`<dt>砲塔旋回</dt><dd>${tr[0]===tr[1]?tr[0].toFixed(0):tr[0].toFixed(0)+'〜'+tr[1].toFixed(0)}°/秒</dd>`:'';
+ const lead=!power?'電源がないため公試に出られません。充電区画を作るか、反応炉と燃料の供給を確認してください。':go?'設計した車両を地上から走らせ、速度・加速・旋回と武装の射界を確かめます。ノズルで進み、動き方は航空機と同じです。':walk?'設計した車両を地上で歩かせ、歩く速さ・旋回と武装の射界を確かめます。脚は設計した関節で動きます。':'設計した車両を地上に置き、停止したまま、砲塔の旋回・射界・射撃を確かめます。';
+ const drive=!power||walk?'':go?(gear?S.runningGear.actuator?'ノズルがあるため、脚では歩かず、ノズルで進みます。':'車輪での走行はまだ計算しません。表示する速度はノズルによるものです。':''):S.walk?.why&&S.walk.why!=='joints'?C.WALK_WHY[S.walk.why]:gear?'車輪での走行はまだ計算しないため、速度は表示しません。':S.engN>0?'加速度が 0 G のため動けません。推進・慣性補償・構造の上限を確認してください。':'ノズルがないため動けません。';
+ const rows=go?`<dt>最大速度</dt><dd>${num(Math.round(f.v))} m/s</dd><dt>0→全速</dt><dd>${Math.round(f.accelTime)} 秒</dd><dt>旋回率</dt><dd>${f.turn.toFixed(1)}°/秒</dd><dt>全速旋回径</dt><dd>${(f.circle/1000).toFixed(1)} km</dd><dt>ピッチ／ロール</dt><dd>${f.pitch.toFixed(f.pitch<10?1:0)}° · ${f.roll.toFixed(f.roll<10?1:0)}°/秒</dd>${row}`:walk?`<dt>歩く速さ</dt><dd>${trialWalkText(walk.speedMps)}</dd><dt>歩幅</dt><dd>${walk.strideM.toFixed(1)} m</dd><dt>一巡り</dt><dd>${walk.periodS.toFixed(1)} 秒</dd><dt>旋回率</dt><dd>${walk.turnDegS.toFixed(1)}°/秒</dd>${row}`:power?row:'';
  return `<div class="pgroup trial-card${side?' side':''}" data-trial-ground><div class="trial-head"><h4>公試</h4><span>コルサント 地上</span></div><p class="note${power?'':' neg'}">${lead}</p>${rows?`<dl class="trial-kv">${rows}</dl>`:''}${drive?`<p class="note">${drive}</p>`:''}<button type="button" class="btn primary trial-go" data-trial="start" ${power?'':'disabled'}>公試に出る</button></div>`;
 }
 function trialCardHTML(side){
  if(!ship||!S)return '';const f=trialFigures(trialProfile()),tr=f.traverse;if(trialVehicle())return trialGroundCardHTML(side,f);/* #181 */
- return `<div class="pgroup trial-card${side?' side':''}"><div class="trial-head"><h4>公試</h4><span>コルサント低軌道</span></div><p class="note">設計した艦を軌道上で操艦し、速力・加速・旋回と砲塔の射界を確かめます。</p>${f.ok?`<dl class="trial-kv"><dt>最大速力（通常航行）</dt><dd>${cruiseSpeedText(C.normalTopSpeed({maxSpeed:f.v}))}</dd><dt>最大速力（戦闘時）</dt><dd>${num(Math.round(f.v))} m/s（約 ${Math.round(f.v/C.MGLT.ms)} MGLT）</dd><dt>0→全速</dt><dd>${Math.round(f.accelTime)} 秒</dd><dt>全舵旋回率</dt><dd>${f.turn.toFixed(1)}°/秒</dd><dt>全速旋回径</dt><dd>${(f.circle/1000).toFixed(1)} km</dd>${f.craft?`<dt>ピッチ／ロール</dt><dd>${f.pitch.toFixed(0)}° · ${f.roll.toFixed(0)}°/秒</dd>`:''}${tr?`<dt>砲塔旋回</dt><dd>${tr[0]===tr[1]?tr[0].toFixed(0):tr[0].toFixed(0)+'〜'+tr[1].toFixed(0)}°/秒</dd>`:''}</dl>`:S.runningGear&&S.engN===0/* #178 wheels or legs and no nozzle: driving is not worked out yet */?'<p class="note">ノズルがないため公試には出られません。車輪・脚での走行はまだ計算しません。</p>':`<p class="note neg">加速度が 0 G のため航行できません。推進・慣性補償・構造の上限を確認してください。</p>`}<button type="button" class="btn primary trial-go" data-trial="start" ${f.ok?'':'disabled'}>公試に出る</button></div>`;
+ return `<div class="pgroup trial-card${side?' side':''}"><div class="trial-head"><h4>公試</h4><span>コルサント低軌道</span></div><p class="note">設計した艦を軌道上で操艦し、速力・加速・旋回と砲塔の射界を確かめます。</p>${f.ok?`<dl class="trial-kv"><dt>最大速力（通常航行）</dt><dd>${cruiseSpeedText(C.normalTopSpeed({maxSpeed:f.v}))}</dd><dt>最大速力（戦闘時）</dt><dd>${num(Math.round(f.v))} m/s（約 ${Math.round(f.v/C.MGLT.ms)} MGLT）</dd><dt>0→全速</dt><dd>${Math.round(f.accelTime)} 秒</dd><dt>全舵旋回率</dt><dd>${f.turn.toFixed(1)}°/秒</dd><dt>全速旋回径</dt><dd>${(f.circle/1000).toFixed(1)} km</dd>${f.craft?`<dt>ピッチ／ロール</dt><dd>${f.pitch.toFixed(0)}° · ${f.roll.toFixed(0)}°/秒</dd>`:''}${tr?`<dt>砲塔旋回</dt><dd>${tr[0]===tr[1]?tr[0].toFixed(0):tr[0].toFixed(0)+'〜'+tr[1].toFixed(0)}°/秒</dd>`:''}</dl>`:S.runningGear&&S.engN===0/* #178 wheels or legs and no nozzle; 2026-12-24 legs walk in the ground trial, which is a vehicle's */?`<p class="note">${S.runningGear.actuator?'ノズルがないため公試には出られません。脚で歩く公試は、「車両」として作った設計で行えます。':'ノズルがないため公試には出られません。車輪での走行はまだ計算しません。'}</p>`:`<p class="note neg">加速度が 0 G のため航行できません。推進・慣性補償・構造の上限を確認してください。</p>`}<button type="button" class="btn primary trial-go" data-trial="start" ${f.ok?'':'disabled'}>公試に出る</button></div>`;
 }
 // Watching a battle, the range follows the ship in view and reaches out to take in the fight.
 // v21 The fixed pads (60 m, 4 km) suit ships; under 200 m they shrink with the length, so a starfighter's camera sits a few lengths away.
@@ -8938,7 +9239,7 @@ function trialCruiseHTML(u){
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
  trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
- if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,level:false,t:0,last:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null});
+ if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,level:false,t:0,last:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null});if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.rec={top:0,accel:null,run:null,turn:null,turnSpeed:0};trial.gun={shots:0,hits:0,kills:0,missiles:0};for(const l of trial.launchers){l.reload=0;l.queue=0;l.next=0;if(l.ammo0!=null)l.ammo=l.ammo0;}
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
  const bank=trial.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);trial.energy={E:bank,cap:bank};trial.engF=0;trial.thrustWant=0;trial.mainThrustShare=0;trial.steeringWant=0;trial.turnUse=0;trial.power=null;trial.propulsion=null;
@@ -8947,8 +9248,8 @@ function trialReset(){
  trial.targets=[];trial.battle=null;trial.wing=null;trial.deck=null;if(trial.rts)voyPilotInit();else if(trial.mode==='battle'&&trial.battlePlan){spaceBattleInit(trial.battlePlan);if(trial.battlePlan.targets)trialTargetsBattle();}else if(trial.returnTo==='title')patrolReset();else{trial.mode='trial';trial.battlePlan=null;trialTargetsBattle();}
  escortsInit();
  trial.swSelect='all';trial.swSolo=null;trial.systemsUnit=null;trial.surfaceTurretPoses=new Map();trial.swfx=[];trial.swPend=[];
- if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((L*1.35+260*trialCamPad(L))*Math.max(1,.95/asp));view.cam.th=Math.PI;if(trial.camMode==='cockpit'){trial.chaseR=r;view.cam.ph=Math.PI/2;}else{view.cam.ph=TRIAL_CAM_PH;view.cam.r=r;}}
- trialFoilReset();trialCraftSystemsReset();
+ if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((Math.max(L*1.35,(trial.walk?.w.h||0)*5)/* 2026-12-24 a walker's legs are in the picture too */+260*trialCamPad(L))*Math.max(1,.95/asp));view.cam.th=Math.PI;if(trial.camMode==='cockpit'){trial.chaseR=r;view.cam.ph=Math.PI/2;}else{view.cam.ph=TRIAL_CAM_PH;view.cam.r=r;}}
+ trialFoilReset();trialCraftSystemsReset();if(typeof trialWeaponKeep==='function')trialWeaponKeep();
 }
 // ---- the trial of a vehicle, on the ground ----
 // 2026-12-22 #181 (user「車両の試験は地上で行って。」; docs/vehicle-design-2026-12-22.md「公試」): the ordinary trial of a design begun as a
@@ -9002,6 +9303,133 @@ function trialGroundMark(i,first){
 function trialGroundText(){const h=trialGroundHeight();return trial.grounded?'接地':h<1e4?`${h<10?h.toFixed(1):num(Math.round(h))} m`:`${(h/1000).toFixed(1)} km`;}
 // Distances on the ground are read in metres up to a kilometre.
 const trialDistText=d=>trial.ground&&d<1000?`${Math.round(d)} m`:`${(d/1000).toFixed(1)} km`;
+// ---- joints and mounts that move, and walking ----
+// 2026-12-24 (user「実際にこうやって動かされるAT-ATとできるように各パーツを実装して」; docs/walker-and-mounts-2026-12-24.md) What turns on the design (Core Motion.rig, made with its shape) stands for the whole
+// flight in trial.rig: T, where each link is now in the body's frame, and state, how its mounts are turned and how far its barrels have run back. A vehicle with legs and no drive of its own walks (trial.walk):
+// w is Core's walker, G the place on the ground under the middle of its feet, F the level frame it goes by. trial.P and trial.R follow from them with the body's height and lean, so all the rest reads them as ever.
+const trialDriven=(p=trial.p)=>p?.accel>0&&p.maxSpeed>0&&p.turnRate>0;
+const trialWalkText=v=>`${(Math.abs(v)*3.6).toFixed(1)} km/h`;
+// Why a vehicle stands still in its trial: what its legs lack, or that wheels are not worked out yet.
+function trialStillText(){const why=S?.walk?.why;return why&&why!=='joints'?C.WALK_WHY[why]+' 停止したまま試験します':'車輪での走行はまだ計算しないため、停止したまま試験します';}
+const TRIAL_MOUNT_TOL=1;/* ° off its line at which a gun on a mount may fire */
+function trialRigReset(){
+ trial.rig=trial.walk=null;for(const t of trial.turrets||[])delete t.shotAt;trialWeaponSwitchBack();/* whether the choice stays is asked once the new flight's unit is there: trialWeaponKeep */
+ const rig=trial.asset?.geometry?.rig,M=C.Motion;if(!rig?.links?.length)return;const state=[];trial.rig={rig,state,T:M.place(rig,[],state),at:null};
+ const w=trial.ground&&!trialDriven()?M.walker(rig):null;if(w){const F=[...trial.R];trial.walk={w,F,G:tv.scale(tv.norm(tv.sub(trial.P,trialApply(F,tv.sub(trial.asset.geometry.center,w.c)))),trialSys().planet.radius)};trialWalkPose();}
+ trialPoseLinkMounts();
+}
+// Where the walker's parts stand now: its body and legs from Core, then what is mounted on it. calm: from the body's middle to where it would be without its sway (the view follows that).
+function trialWalkPose(){
+ const k=trial.walk,r=trial.rig,c=trial.asset.geometry.center,q=C.Motion.pose(k.w),at=v=>tv.add(k.G,trialApply(k.F,tv.sub(v,k.w.c)));
+ r.T=C.Motion.place(r.rig,q.links,r.state);trial.R=m3Mul(k.F,q.body.R);trial.P=at(C.Motion.at(q.body,c));k.calm=tv.sub(at(c),trial.P);
+}
+// One step on foot: the lever is the pace, the rudder turns the vehicle, and a foot stays where it was set down until it is lifted again.
+function trialWalkMove(dt,disabled){
+ const k=trial.walk,w=k.w,old=trial.P,d=C.Motion.step(w,dt,disabled?0:trialThrottleCommand(),disabled?0:-trial.rudder/2),f=trialCol(k.F,0),G=tv.add(tv.add(k.G,f,d.ahead),trialCol(k.F,2),d.side),up=tv.norm(G);
+ k.G=tv.scale(up,trialSys().planet.radius);k.F=trialFrame(trialRot(f,trialCol(k.F,1),d.turn),up);trialWalkPose();trialPoseLinkMounts();
+ trial.V=tv.scale(tv.sub(trial.P,old),1/dt);trial.vf=w.go*w.speed;trial.w=[0,-d.turn/dt,0];trial.t+=dt;trial.thrust=trial.engF=0;trial.warn='';trial.grounded=true;if(C.aimMotion)trial.aimMotion=C.aimMotion(Math.abs(w.om),0);
+ for(const i of d.falls)trialFootfall(i);
+ const r=trial.rec,go=trialThrottleCommand();r.top=Math.max(r.top,trial.vf);if(go>0&&!r.run&&w.go<.02)r.run={t0:trial.t,go:0};if(r.run&&(go<r.run.go||go<.999&&go===r.run.go&&w.go>=go-1e-6)/* let back, or left at less than the full lever */)r.run=null;if(r.run){r.run.go=go;if(go>=.999&&w.go>=.98){r.accel=trial.t-r.run.t0;r.run=null;}}
+ if(Math.abs(trial.rudder)===2&&w.go>.05&&Math.abs(w.om)>.97){r.turn=2*Math.abs(trial.vf/(w.om*w.turn));r.turnSpeed=trial.vf;}
+}
+// A foot comes down: its sound, and the dust it raises round its sole.
+function trialFootfall(i){
+ const k=trial.walk,w=k.w,q=w.feet[i],r=Math.max(.2,w.rig.legs[i].foot.r),pos=tv.add(k.G,trialApply(k.F,[q.x,0,q.z])),up=trialCol(k.F,1),big=C.clamp(w.h/13.6,.15,2);sndAt('walker_step',pos,{gain:.5+.5*Math.min(1,big),pitch:C.clamp(Math.pow(1/big,.3),.75,1.8),near:60*big+20,far:3000});
+ for(let j=0;j<16;j++){const a=(j+Math.random())/16*Math.PI*2,out=tv.add(tv.scale(trialCol(k.F,0),Math.cos(a)),trialCol(k.F,2),Math.sin(a)),v=(1.2+Math.random()*2.2)*big;trial.fx.push({pos:tv.add(tv.add(pos,out,r*(.9+Math.random()*.3)),up,.25*big),vel:tv.add(tv.scale(out,v),up,v*(.15+Math.random()*.3)),life:1.1+Math.random()*.9,max:2,size:(1.1+Math.random()*1.3)*big*1.2,col:[126,114,98],puff:true});}
+}
+// Every mount turns toward what its guns are to hit (goal: from the body's middle, in world directions; null: back to rest), and a barrel that has fired runs out again.
+function trialRigAim(dt,goal){
+ const r=trial.rig,M=C.Motion;r.rig.links.forEach((l,i)=>{if(l.kind!=='gun')return;const t=trial.turrets.find(t=>t.id===l.id);r.state[i]=Number.isFinite(t?.shotAt)?M.kick(l,trial.t-t.shotAt,t.cycle):0;});
+ M.aim(r.rig,r.T,r.state,goal?tv.add(trialApplyT(trial.R,goal),trial.asset.geometry.center):null,dt);trialPoseLinkMounts();
+}
+// How a gun on a mount stands to its target: laid (its mount has no more than TRIAL_MOUNT_TOL to turn), and arc (false: the target lies outside its reach, and nothing the mount stands on is still turning toward it).
+// A gun that looks another way than its mount (a laser astern beside one ahead) is turned away from the target with it and bears on nothing, by the cone of a battle worked out (Core CRAFT_FIRE.fixedCone; physics
+// review 2026-12-24: it fired astern whenever the one ahead was laid). home: every gun is back where it was built, and fires there.
+function trialMountLaid(t,home){
+ const r=trial.rig,L=r.rig.links;let s=null,own=null,busy=false;for(let i=t.link;i>=0;i=L[i].parent){const q=L[i].kind==='mount'?r.state[i]:null;if(!q)continue;if(!s){s=q;own=L[i];}else if(q.left>TRIAL_MOUNT_TOL)busy=true;}
+ if(own&&!home&&tv.dot(trialFoilBase(t).fw,own.f)<Math.cos(C.craftFixedConeDeg()*C.Motion.RAD))return {arc:false,laid:false};
+ const far=!!s&&s.off>TRIAL_MOUNT_TOL;return {arc:!far||busy,laid:!far&&!(s?.left>TRIAL_MOUNT_TOL)};
+}
+function trialPoseLinkMounts(){
+ const r=trial.rig;if(!r)return;
+ for(const t of trial.turrets||[]){const T=r.T[t.link];if(!T)continue;const b=trialFoilBase(t),X=Gfx.linkTransform(T);for(const k of ['pivot','origin'])if(b[k])t[k]=X.point(b[k]);for(const k of ['axis','fw','e2','mount'])if(b[k])t[k]=X.direction(b[k]);
+  t._foilRot=X.rot;t._foilTransform=X;if(t.mesh){if(t.authored)trialPoseTurret(t);else t.rot=m3Mul(trialAxisMatrix(t.axis,t.yaw||0),X.rot);}}
+ for(const l of trial.launchers||[]){const T=r.T[l.link];if(!T)continue;const b=trialFoilBase(l),X=Gfx.linkTransform(T);if(b.origin)l.origin=X.point(b.origin);if(b.axis)l.axis=X.direction(b.axis);if(b.muzzles)l.muzzles=b.muzzles.map(p=>X.point(p));}
+}
+// The links as the view draws them: the same list as long as nothing has moved, so a standing vehicle's shadow is not drawn anew every frame.
+function trialRigLinks(r=trial.rig){
+ const same=(a,b)=>a===b||a.t.every((v,i)=>Math.abs(v-b.t[i])<1e-6)&&a.R.every((v,i)=>Math.abs(v-b.R[i])<1e-8);if(!r.at||!r.at.every((a,i)=>same(a,r.T[i])))r.at=r.T.slice();return r.at;
+}
+// ---- choosing the weapon ----
+// 2026-12-24 (user「武装を選んで射撃できる仕組みも作って」) The weapons aboard: one set for each kind, size and trigger of gun (point defence, which fires by itself, is none) and one for each kind of launcher. The
+// trigger fires the set chosen: trial.weapon is its key, 'all' every gun, null every gun the design leaves on the first trigger. The second trigger always fires the guns the design puts on it (f.fire.group 2).
+const trialGunKey=t=>['g',t.k,t.ion?'i':'',t.fire?.group===2?2:1,t.pilot?Math.round((t.rule?.boreM||0)*1000)+'x'+Math.round((t.rule?.barrelM||0)*100):''].join('|'),trialLauncherKey=l=>'m|'+(trial.craft?l.kind||'':'');
+function trialGunPulled(t,first,second){const own=t.fire?.group===2,w=trial.weapon;return !!(second&&own||first&&(w==null?!own:w==='all'||w===trialGunKey(t)));}
+// Sets of one name are told apart by where they stand: above or below, else ahead or behind, else by their bore.
+const WEAPON_PLACE=[[1,['下の','上の'],['下の','中段の','上の']],[0,['後ろの','前の'],['後ろの','中ほどの','前の']]];
+function trialWeaponSets(){
+ const ts=trial.turrets||[],ls=trial.launchers||[],had=trial.weaponSets;if(had?.ts===ts&&had.ls===ls&&had.n===ts.length+ls.length)return had.list;
+ const by=new Map(),put=(key,x,gun,name)=>{let s=by.get(key);if(!s)by.set(key,s={key,gun,second:gun&&x.fire?.group===2,name,items:[]});s.items.push(x);};
+ for(const t of ts)if(!t.pdCapable)put(trialGunKey(t),t,true,t.pilot&&t.ion?'イオン砲':C.FITS[t.k]?.short||C.FITS[t.k]?.name||t.k);for(const l of ls)put(trialLauncherKey(l),l,false,trial.craft&&C.ORDNANCE[l.kind]?.short||'ミサイル');
+ const list=[...by.values()].sort((a,b)=>b.gun-a.gun||a.second-b.second||(b.gun?trialShotEnergyTT(b.items[0])-trialShotEnergyTT(a.items[0]):0)),names=new Map(),at=(s,i)=>s.items.reduce((n,x)=>n+((x._foilBase?.origin||x.origin)?.[i]||0),0)/s.items.length,bore=s=>s.items[0].rule?.boreM||0,least=Math.max(.3,(trial.p?.len||0)*.03);
+ for(const s of list){const q=names.get(s.name);if(q)q.push(s);else names.set(s.name,[s]);}
+ for(const g of names.values()){if(g.length<2)continue;const way=g.length>3?null:WEAPON_PLACE.map(([i,two,three])=>[[...g].sort((a,b)=>at(a,i)-at(b,i)),i,g.length===2?two:three]).find(([o,i])=>o.every((s,j)=>!j||at(s,i)-at(o[j-1],i)>=least));
+  if(way)way[0].forEach((s,j)=>{s.place=way[2][j];s.name=s.place+s.name;});else g.forEach((s,j)=>{s.name+=new Set(g.map(bore)).size===g.length&&bore(s)>0?` ${Math.round(bore(s)*1000)} mm`:` ${j+1}`;});}
+ trial.weaponSets={ts,ls,n:ts.length+ls.length,list};return list;
+}
+// What the first trigger can be given: [key, name] rows, the first of them what the design itself says.
+function trialWeaponChoices(){const sets=trialWeaponSets(),two=sets.some(s=>s.second);return [[null,two?'引き金ごと':'すべて'],...(two?[['all','すべて同時']]:[]),...sets.map(s=>[s.key,s.name])];}
+const trialWeaponChosen=()=>trialWeaponSets().find(s=>s.key===trial.weapon)||null;
+// What a trigger fires, in the few letters its button has room for (six wide ones); a longer name stands on the button of the list alone.
+function trialTriggerName(second){const all=trialWeaponSets(),own=all.filter(s=>s.gun&&s.second===!!second),short=s=>{const n=s.gun&&s.place&&!all.some(o=>o!==s&&o.gun&&o.place===s.place)?s.place+'砲':s.name;return [...n].reduce((w,c)=>w+(c.charCodeAt(0)<256?1:2),0)>12?'':n;};if(!second&&trial.weapon!=null)return trial.weapon==='all'?'すべて':short(trialWeaponChosen()||{name:''});return own.length===1?short(own[0]):own.length?'すべて':'';}
+const trialShotText=t=>{const e=trialShotEnergyTT(t)*C.KT_PER_TT;return !(e>0)?'':e<1000?`${num(Math.round(e))} kt`:e<1e6?`${num(e/1000,1)} MT`:e<1e9?`${num(e/1e6,1)} GT`:`${num(e/1e9,1)} TT`;};
+function trialWeaponNote(s){
+ const n=s.items.filter(x=>!x.dead);if(!n.length)return '破壊されています';if(!s.gun)return `${n.length} 基 · ${trialMissileStateOf(n).text}`;const t=n[0],shot=trialShotText(t),every=Math.max(1e-9,t.cycle),ready=n.filter(x=>x.ready).length,state=!trialGunOrdered(t)?'スイッチ OFF':ready?`射撃可 ${ready}`:n.every(x=>!x.arc)?'射界外':n.every(x=>!x.arc||x.clearDir&&!x.clear)?'射線がふさがれています':'準備中';
+ return `${n.length} 門${shot?` · ${t.ion?`イオン ${shot}`:shot}`:''} · ${every>1.001?`${num(every,1)} 秒ごとに 1 発`:`毎秒 ${(1/every).toFixed(1)} 発`} · ${state}`;
+}
+function trialWeaponPick(key){
+ const s=trialWeaponSets().find(s=>s.key===key);trial.weapon=key==='all'||s?key:null;trial.launchHold=!!(trial.fire||trial.fireKey);trialPilotFiringOrder(true);const t=s?.gun&&s.items[0];
+ trialWeaponSwitchBack(t?trialSwitchKind(t):null);if(t&&!trialGunOrdered(t))trialWeaponOn(t);/* a weapon that is chosen is switched on */
+ toast(`武装：${esc(trialWeaponChoices().find(([k])=>k===trial.weapon)?.[1]||'')}`);trialWeaponHud();
+}
+const trialSwitchKind=t=>t.manualFire?'heavy':t.ionOnly?'ion':'laser';
+function trialWeaponOn(t){const kind=trialSwitchKind(t),unit=trialSystemsUnit(),was=unit?.order?.[kind];trialToggleGunSwitch(kind,true);trial.weaponSwitch={kind,unit,was};return trialGunOrdered(t);}
+// What the last choice switched on goes back to the ship's standing order (off, or none: the fleet's own 自動) once another weapon is chosen, another ship is taken over or the flight ends; a switch pressed by hand
+// stays as it was set.
+function trialWeaponSwitchBack(keep){const w=trial.weaponSwitch,u=w?.unit;if(!w||w.kind===keep)return;trial.weaponSwitch=null;if(!u||u.order?.[w.kind]==='off')return;if(trial.on&&u===trialSystemsUnit())trialToggleGunSwitch(w.kind,true);u.order={...u.order,[w.kind]:w.was};if(w.was==null)delete u.order[w.kind];}
+// A choice made for another ship, or for a gun whose switch is off by now, is dropped (and the guns take turns as without it). Where a battle begins or ends around the flown ship, another unit with switches of its
+// own stands for it: trialWeaponHold, asked before, says whether the chosen gun was on and gives the old unit its order back; it is switched on for the new one (on).
+function trialWeaponKeep(on=false){
+ if(trial.weapon!=null){const s=trialWeaponChosen(),t=s?.gun&&s.items[0];if(!(trialWeaponChoices().some(([k])=>k===trial.weapon)&&(!t||trialGunOrdered(t)||on&&trialWeaponOn(t)))){trial.weapon=null;trialPilotFiringOrder(true);}}
+ trialGunSwitchDraw();
+}
+// The three switches as they stand for the unit flown now (a patrol's battle begins and ends without drawing the controls anew).
+function trialGunSwitchDraw(){const o=trialSystemsUnit()?.order||{};for(const k of ['laser','ion','heavy']){const b=document.querySelector(`[data-trial-cmd="${k}-toggle"]`),on=k==='heavy'?o.heavy==='on':o[k]!=='off';if(b){b.setAttribute('aria-pressed',String(on));b.textContent=TRIAL_GUN_SWITCH_NAME[k]+(on?'ON':'OFF');}}}
+function trialWeaponHold(){const s=trialWeaponChosen(),on=!!s?.gun&&trialGunOrdered(s.items[0]);trialWeaponSwitchBack();return on;}
+function trialWeaponNext(step=1){const c=trialWeaponChoices();if(!trialWeaponMany()){toast('選べる武装は 1 種類です');return;}trialWeaponPick(c[(c.findIndex(([k])=>k===trial.weapon)+step+c.length)%c.length][0]);}
+const trialWeaponMany=()=>trialWeaponSets().length>1;
+// Whether a gun stands on the second trigger: without one its key and its pad button do nothing, for the escorts' guns either.
+const trialSecondTrigger=()=>trialWeaponSets().some(s=>s.second);
+function trialWeaponListHTML(){return `<p class="th-whead">射撃ボタンで撃つ武装</p>${trialWeaponChoices().map(([k,name],i)=>`<button type="button" class="th-btn th-wrow" data-trial-cmd="weapon:${i}" aria-pressed="${k===trial.weapon}"><b>${esc(name)}${i<10?` <kbd>${i}</kbd>`:''}</b><small data-weapon-row="${i}"></small></button>`).join('')}`;}
+function trialWeaponList(open){
+ const m=$('#thWeapons'),b=document.querySelector('[data-trial-cmd="weapons"]');if(!m)return;const on=open??m.hidden;if(on)m.innerHTML=trialWeaponListHTML();m.hidden=!on;b?.setAttribute('aria-expanded',String(on));trialWeaponHud();
+}
+function trialWeaponHud(){
+ const hud=$('#trialHud');if(!hud||typeof hud.querySelector!=='function')return;const put=(k,v)=>{const e=hud.querySelector(`[data-th="${k}"]`);if(e&&sourceText(e)!==v)e.textContent=v;};
+ if(trialWeaponMany()){put('weapon',trialWeaponChoices().find(([k])=>k===trial.weapon)?.[1]||'');put('fire1',trialTriggerName(false));}put('fire2',trialTriggerName(true));
+ const m=hud.querySelector('#thWeapons');if(!m||m.hidden)return;const sets=trialWeaponSets(),c=trialWeaponChoices();
+ for(const e of m.querySelectorAll('[data-weapon-row]')){const [k]=c[+e.dataset.weaponRow]||[],s=sets.find(s=>s.key===k),text=s?trialWeaponNote(s):k==='all'?'第1・第2の引き金の砲をまとめて撃つ':c[1]?.[0]==='all'?`射撃：${trialTriggerName2(false)} ／ 射撃2：${trialTriggerName2(true)}`:'積んでいる砲をすべて撃つ';if(sourceText(e)!==text)e.textContent=text;e.closest('button')?.setAttribute('aria-pressed',String(k===trial.weapon));}
+}
+const trialTriggerName2=second=>{const own=trialWeaponSets().filter(s=>s.gun&&s.second===second);return own.length===1?own[0].name:own.length?`${own.length} 種`:'なし';};
+// The trigger pulled with a launcher chosen launches it: once a pull, and again whenever a tube is ready while it is held (after a launch that failed, half a second later at the soonest: it is said once a pull,
+// trial.mslAgain). A launcher passed on the way to another weapon with the trigger held launches nothing: it waits for a pull of its own (launchHold).
+function trialWeaponLaunch(pulled){
+ if(!pulled)trial.launchHold=false;const s=pulled&&!trial.launchHold?trialWeaponChosen():null,go=!!s&&!s.gun;
+ if(go&&!trial.launching)trial.mslNext=0;if(go&&(!trial.launching||!(trial.t<trial.mslNext)&&s.items.some(l=>!l.dead&&trialTubeWait(l)<=1e-9&&!(l.queue>0)&&spaceAmmo(l,false,1)&&trialLauncherPowered(l)))){trial.mslOrder=true;trial.mslAgain=!!trial.launching;trial.mslOnly=trial.craft?s.key:null;}
+ trial.launching=go;
+}
+// Seconds until a launcher's next round is ready: a ship's launchers in a battle are the battle's (its unit's launcherT), the others' are the trial's own.
+function trialTubeWait(l){const r=trial.craft||!trial.battle?null:trialLauncherModule(l),own=l.reload||0;return r&&trial.battle.me===r.unit?Math.max(own,r.unit.launcherT?.[r.index]||0):own;}
 // Target buoys sit ahead of the ship in its local horizon, 8–28 km out.
 // 2026-11-24 user「弾の動きも同じで動かない標的があるだけの方がわざわざ残さずに済むのでは？」(with「公試＝艦隊戦のプレイヤー操作」): the
 // trial flies as a sandbox battle from the start; its targets are static ships (静止目標, TRIAL_TARGET.key) where the drifting
@@ -9083,7 +9511,7 @@ async function trialStart(opts={}){
  if(trial.on||trial.busy||!view||fleet.mode!=='design')return;if(!opts.design&&!ship)return;
  const ground=!opts.design&&!opts.battle&&!opts.rts&&!opts.patrol&&trialVehicle();/* #181 */
  if(ground){if(!trialReactorOn()){toast('電源がないため公試を行えません。充電区画を作るか、反応炉と燃料の供給を確認してください。');return;}}
- else if(!opts.design){const f=trialFigures(trialProfile());if(!f.ok){toast(S?.runningGear&&S.engN===0?'ノズルがないため公試を行えません（車輪・脚での走行はまだ計算しません）':'加速度が 0 G のため公試を行えません');return;}}
+ else if(!opts.design){const f=trialFigures(trialProfile());if(!f.ok){toast(S?.runningGear&&S.engN===0?S.runningGear.actuator?'ノズルがないため公試を行えません。脚で歩く公試は、「車両」として作った設計で行えます。':'ノズルがないため公試を行えません。車輪での走行はまだ計算しません。'/* 2026-12-24 */:'加速度が 0 G のため公試を行えません');return;}}
  trial.busy=true;loadShow(opts.rts?.spectate?'3D視点の準備中…（この星系の艦の3Dモデル）':opts.battle||opts.rts?'艦隊戦の準備中…（旗艦の砲塔と射界を計算）':opts.patrol?'パトロールの準備中…（砲塔の旋回軸と射界を計算）':'公試の準備中…（砲塔の旋回軸と射界を計算）',opts.rts?.spectate?'3D視点':opts.rts?'操艦準備':opts.battle?'艦隊戦':opts.patrol?'パトロール':'公試');
  // v13 LOAD A ship of a fleet battle that is an example flies with the battle's precomputed profile; its figures
  // (seconds for a large ship) follow in the background (turret charge, hyperdrive class, craft systems).
@@ -9102,7 +9530,7 @@ async function trialStart(opts={}){
  if(!a||trial.on||fleet.mode!=='design'){loadHide();return;}
  if(!ground&&!(a.p.accel>0&&a.p.maxSpeed>0)){loadHide();toast('加速度が 0 G のため公試を行えません');return;}
  trial.paused=false;trial.rts=opts.rts||null;trial.spectate=!!opts.rts?.spectate;trial.specCam='chase';trial.frameMs=0;trial.scaleAt=0;if(view)view.renderScale=1;trial.mode=opts.battle||opts.rts?'battle':'trial';trial.battlePlan=opts.battle||null;trial.returnTo=opts.returnTo||null;trial.escortKeys=!opts.battle&&!opts.rts?(opts.escorts||[]).filter(k=>fleet.assets.has(k)):[];if(opts.system&&SYSTEMS[opts.system])trial.sysKey=opts.system;trial.sysKey=trial.sysKey||'coruscant';
- trial.ground=ground;trial.still=ground&&!(a.p.accel>0&&a.p.maxSpeed>0&&a.p.turnRate>0);trial.grounded=ground;trial.beforeGround=ground?{sysKey:trial.sysKey,camMode:trial.camMode}:null;if(ground){trial.sysKey=TRIAL_GROUND_SYS;trial.camMode='horizon';}
+ trial.ground=ground;trial.still=ground&&!trialDriven(a.p)&&!C.Motion.walker(a.geometry.rig)/* 2026-12-24 legs walk */;trial.grounded=ground;trial.beforeGround=ground?{sysKey:trial.sysKey,camMode:trial.camMode}:null;if(ground){trial.sysKey=TRIAL_GROUND_SYS;trial.camMode='horizon';}
  if(trial.rts){SYSTEMS.rts=voySysDesc(trial.rts.w,trial.rts.sys);trial.sysKey='rts';}
  trial.asset=a;trial.p=a.p;trial.craft=!!a.geometry.eyes?.craft;trial.turrets=(a.geometry.turrets||[]).map(trialTurretState);for(const t of trial.turrets)t.charge=t.cap?C.clamp(a.stats?.chargeInfo?.[t.id]?.ratio??0,0,1):1;trial.launchers=(a.geometry.launchers||[]).map(l=>({...l,reload:0,queue:0,next:0}));trial.designCamera={cam:JSON.parse(JSON.stringify(view.cam)),off:[...view.off]};
  closeSheet();hideInspect();clearHover();if(dragSnap)endDrag();
@@ -9111,7 +9539,7 @@ async function trialStart(opts={}){
  requestAnimationFrame(()=>{requestDraw();});loadHideSoon();
 }
 function trialStop(){
- if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.hitcam=null;trial.fire=trial.fireKey=false;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};
+ if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(typeof trialWeaponSwitchBack==='function')trialWeaponSwitchBack();trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};
  document.body.classList.remove('trial-on');const hud=$('#trialHud');hud.hidden=true;hud.innerHTML='';hud.classList.remove('spectate');if(view)view.renderScale=1;
  if(view){if(trial.designCamera){view.cam=trial.designCamera.cam;view.off=trial.designCamera.off;}delete view.cam.frame;delete view.cam.far;delete view.cam.near;}
  trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
@@ -9142,7 +9570,7 @@ function trialRateBase(p,craft){
  const g=(p.accel||0)/(9.80665*C.FLEET_RULES.accelScale),q=C.clamp(.11*Math.sqrt(Math.max(1,g /* 2026-12-10 #97 a: as C.designTurnRate, follows the thrust */)/3000)*Math.sqrt(1600/Math.max(4,p.len||4)),Math.max(tr,.35),2.2);
  return {roll:Math.min(4.6,q*2.6)*turnK,yaw:q*.7*turnK,pitch:q*turnK,tau};
 }
-function trialMaxRates(){const p=trial.p,b=trialRateBase(p,trial.craft),k=Math.min(1,Math.abs(trial.vf)/Math.max(1,p.maxSpeed)),sf=trial.craft?.75+.25*k:.45+.55*k;return [b.roll,b.yaw*sf,b.pitch*sf];}
+function trialMaxRates(){if(trial.walk)return [0,trial.walk.w.turn,0];const p=trial.p,b=trialRateBase(p,trial.craft),k=Math.min(1,Math.abs(trial.vf)/Math.max(1,p.maxSpeed)),sf=trial.craft?.75+.25*k:.45+.55*k;return [b.roll,b.yaw*sf,b.pitch*sf];}
 // Touch stick and held keys: the larger deflection on each axis wins.
 function trialStickInput(){const a=trial.stick,b=trial.keyStick,pick=(x,y)=>Math.abs(x)>=Math.abs(y)?x:y;return {x:C.clamp(pick(a.x,b.x),-1,1),y:C.clamp(pick(a.y,b.y),-1,1)};}
 function trialSystemsUnit(){
@@ -9179,7 +9607,7 @@ function trialMainOutput(unit=trialSystemsUnit()){
 }
 function trialPropulsionWarning(){
  const unit=trialSystemsUnit();if(unit?.ht?.online===false)return '熱停止中：冷却・復旧を待っています';
- return Math.abs(trialThrottleCommand())>0&&trial.power&&!(trialMainOutput(unit)>0)?'推進出力が得られません。機関と出力配分を確認してください。':'';
+ return !trial.walk/* 2026-12-24 */&&Math.abs(trialThrottleCommand())>0&&trial.power&&!(trialMainOutput(unit)>0)?'推進出力が得られません。機関と出力配分を確認してください。':'';
 }
 function trialStep(dt){
  if(!(dt>0)||!Number.isFinite(dt))return;
@@ -9196,9 +9624,11 @@ function trialStep(dt){
  // RCS can use the same paid propulsion budget without lighting the main drive.
  const planned=trialPropulsionMotion(),command=blocked?0:trialThrottleCommand(),main=Math.abs(command),steering=C.clamp(Math.max(...want.map((v,i)=>Math.abs(v-trial.w[i])/Math.max(.001,max[i]))),0,1),total=Math.max(main,steering);
  trial.steeringWant=steering;trial.turnUse=blocked?0:C.clamp(Math.max(steering,...trial.w.map((v,i)=>Math.abs(v)/Math.max(.001,max[i]))),0,1);/* 2026-12-05 the manoeuvring thrusters draw while the ship turns or is asked to */trial.mainThrustShare=planned.acc0>0&&total>0?main/total:0;trial.thrustWant=planned.acc0>0?total:0;if(trial.controlBrake&&planned.acc0>0&&!blocked){trial.mainThrustShare=1;trial.thrustWant=1;}/* 2026-12-09 #97 braking to the controlled speed: the engines at their rating, whatever the lever says */
+ if(trial.walk)trial.steeringWant=trial.turnUse=trial.mainThrustShare=trial.thrustWant=0;/* 2026-12-24 on foot neither the engines nor the thrusters are asked for anything */
  const unit=trialSystemsUnit();if(unit)unit.mainThrustShare=trial.mainThrustShare;if(typeof trialStowUpdate==='function')trialStowUpdate(unit);/* (as trialSystemsUnit elsewhere: harnesses that run the step alone have no HUD part) */
  trialGunnery(dt);
  const disabled=!!(unit?.out||unit?.dead);if(disabled){trial.w=[0,0,0];trial.turnUse=0;trial.mainThrustShare=0;trial.thrustWant=0;}
+ if(trial.walk){trialWalkMove(dt,disabled);return;}
  const motion=trialPropulsionMotion(),control=C.clamp(motion.turn||0,0,1),k=(1-Math.exp(-dt/trialRateBase(p,cr).tau))*control;for(let i=0;i<3;i++)trial.w[i]+=(want[i]-trial.w[i])*k;
  // roll about forward, yaw (positive = starboard) about -up, pitch about starboard
  const om=tv.add(tv.add(tv.scale(a.f,trial.w[0]),a.u,-trial.w[1]),a.r,trial.w[2]),mag=tv.len(om);
@@ -9421,7 +9851,7 @@ function trialGunnery(dt){
  if(!(dt>0))return;
  const me=trialSystemsUnit();if(me)C.syncPowerLossDisabled(me);trialFireControlRefresh();
  const committed=typeof trialJumpCommitted==='function'?trialJumpCommitted():!!trial.jump,autoPD=C.automaticPointDefenseEnabled?.(me)??me?.order?.autoPointDefense!==false;
- const a=trial.aim=trialAim();if(!a){for(const t of trial.turrets||[])t.feedWant=false;trialPowerStep(dt,0);return;}trialDronesStep(dt);const R=trial.R,center=trial.asset.geometry.center,wantFire=(trial.fire||trial.fireKey||trial.fireTap>0)&&!committed&&!me?.dead&&!me?.out&&!C.hyperspaceCommitted(me?.jump);trial.fireTap=Math.max(0,trial.fireTap-dt);
+ const a=trial.aim=trialAim();if(!a){for(const t of trial.turrets||[])t.feedWant=false;trialPowerStep(dt,0);return;}trialDronesStep(dt);const R=trial.R,center=trial.asset.geometry.center,free=!committed&&!me?.dead&&!me?.out&&!C.hyperspaceCommitted(me?.jump),first=(trial.fire||trial.fireKey||trial.fireTap>0)&&free,second=!!(trial.fire2||trial.fireKey2)&&free,wantFire=first||second,pulled=t=>typeof trialGunPulled==='function'?trialGunPulled(t,first,second):wantFire/* 2026-12-24 two triggers, and the weapon chosen for the first */;trial.fireTap=Math.max(0,trial.fireTap-dt);if(typeof trialWeaponLaunch==='function')trialWeaponLaunch(first);
  const color=trial.asset.geometry.reference==='venator'||trial.asset.geometry.paint==='republic'?[120,175,255]:[95,255,120],spd=TRIAL_GUN.boltSpeed;
  // Main batteries follow the gun mode; point defence alone chooses close threats.
  const mode=trial.gunMode||'free',home=mode==='home',lock=home?null:mode==='enemy'?trialGunTarget(a.lock):a.lock;trial.heldLock=mode==='enemy'?lock:null;
@@ -9431,6 +9861,7 @@ function trialGunnery(dt){
  const u=lock?tv.sub(lock.vel,trial.V):null,lockRel=lock?tv.sub(lock.pos,trial.P):null;
  // Lead for the ship's centre (HUD marker); each turret solves its own below.
  trial.lead=null;if(lock){const t=trialIntercept(lockRel,u,spd);if(t)trial.lead=tv.add(lockRel,u,t);}
+ if(trial.rig)trialRigAim(me?.out||me?.dead?0:dt,home?null:lock?trial.lead||lockRel:a.point);/* 2026-12-24 the mounts, before the guns that stand on them */
  let demand=0;const threats=trialThreats();
  for(const t of trial.turrets){const spdT=t.rule?.boltMps||C.FITS[t.k]?.gunRule?.boltMps||spd/* 2026-12-17 R24: each gun its own bolt speed (Core r24GunBolt); TRIAL_GUN.boltSpeed without one */;
   const oW=trialApply(R,tv.sub(t.origin,center)),lim=trialLimits(t);let ty=0,te=0;t.arc=true;t.pdTarget=null;const q=autoPD&&t.pdCapable?trialPdPick(t,oW,threats):null;t.pdTarget=q;t.pd=!!t.pdCapable;/* user decision 2026-11-15: with automatic interception ON point defence only intercepts (craft, missiles, torpedoes). Q-3 (user 2026-12-05「A」): OFF, it is idle; it joined the gunfire on ships until then */t.far=false;
@@ -9444,11 +9875,11 @@ function trialGunnery(dt){
   if(t.pd&&!t.pdTarget)t.arc=false;
   const sy=me?.out||me?.dead?0:t.rateRad*dt,dy=trialWrap(ty-t.yaw);t.yaw=trialWrap(t.yaw+C.clamp(dy,-sy,sy));const se=me?.out||me?.dead?0:t.rateRad*1.5*dt;t.el+=C.clamp(te-t.el,-se,se);if(t.pilot){t.yaw=0;t.el=0;}
   if(t.mesh)trialPoseTurret(t);
-  const err=Math.max(Math.abs(trialWrap(ty-t.yaw)),Math.abs(te-t.el));t.aimed=t.arc&&err<.018;t.laid=t.arc&&err<(t.pilot?.02:.005);
+  const err=Math.max(Math.abs(trialWrap(ty-t.yaw)),Math.abs(te-t.el));t.aimed=t.arc&&err<.018;t.laid=t.arc&&err<(t.pilot?.02:.005);if(t.pilot&&trial.rig&&t.link>=0){const m=trialMountLaid(t,home);t.arc=m.arc;t.aimed=t.laid=m.laid;}/* 2026-12-24 a pilot's gun on a mount fires when the mount points it */
   // Point defence slews fast after small targets, so it accepts an older line-of-fire check.
   const bd=trialBarrel(t,t.yaw,t.el),ok=t.clear&&t.clearDir&&tv.dot(bd,t.clearDir)>(t.pd?.995:.9986),gasReady=trialCraftGasReady(t,!t.pilot&&!t.trenchAggregate&&t.barrels>1&&(t.pd||trial.volley!=='salvo')?t.barrels:1)/* rapid fire: one barrel's gas; a salvo: the whole volley's (high review 2026-11-15) */,unit=me||trial.systemsUnit||trial.swSolo,mi=trial.battle?.modIndex?.get(t.id)??unit?.p?.modules?.findIndex(m=>m.fit===t.id),online=!unit||!unit.dead&&!unit.out&&(typeof C.powerFactor!=='function'||C.powerFactor(unit,'weapon',mi)>0)&&(typeof C.heatLim!=='function'||C.heatLim(unit,'weapon')>0);t.gasStarved=!gasReady;t.ready=(t.pd?t.arc&&Math.max(Math.abs(trialWrap(ty-t.yaw)),Math.abs(te-t.el))<.03:t.aimed&&!t.far)&&ok&&t.charge>0&&!t.dead&&gasReady&&online&&!(t.rechargeT>0)/* 2026-11-25 a point-defence gun that emptied its store waits out its recharge */;if(t.rechargeT>0)t.rechargeT=Math.max(0,t.rechargeT-dt);
   // Point defence fires on its own at the threat it is tracking.
-  t.feedWant=!t.pd&&!t.dead&&trialGunSwitchOn(t)&&!!wantFire&&!!ok/* 2026-12-19 #156 the automatic feed: the gun is ordered to fire and bears, ready or not (an empty bank is what the feed fills) */;t.firing=(!t.pd&&!trialGunSwitchOn(t)?false:t.pd?!!t.pdTarget&&!committed&&!me?.dead&&!me?.out&&!(trial.battle?.result):wantFire)&&t.ready;if(t.firing)demand+=trialShotEnergyTT(t)*TT_J/Math.max(1e-9,t.cycle)*(t.costK??1);t.bd=bd;t.oW=oW;
+  t.feedWant=!t.pd&&!t.dead&&trialGunSwitchOn(t)&&pulled(t)&&!!ok/* 2026-12-19 #156 the automatic feed: the gun is ordered to fire and bears, ready or not (an empty bank is what the feed fills) */;t.firing=(!t.pd&&!trialGunSwitchOn(t)?false:t.pd?!!t.pdTarget&&!committed&&!me?.dead&&!me?.out&&!(trial.battle?.result):pulled(t))&&t.ready;if(t.firing)demand+=trialShotEnergyTT(t)*TT_J/Math.max(1e-9,t.cycle)*(t.costK??1);t.bd=bd;t.oW=oW;
  }
  trialPowerStep(dt,demand);const en=trial.energy;let held=0,actualFireW=0;
  for(const t of trial.turrets){
@@ -9461,6 +9892,7 @@ function trialGunnery(dt){
   // ends at the target, as the battle's (Core fireBlocker: the line to the target); it ran to the gun's full reach, so a friend beyond the
   // target held the gun. A friend near the target is a stray bolt's chance, as in the battle. With no lock the line is the reach, as before.
   if(t.firing&&!t.pd&&trial.battle){const reachLine=Math.max(t.reach||TRIAL_GUN.range,trial.p.len*2),toLock=lock&&lockRel?tv.len(tv.sub(lockRel,t.oW)):null;t.held=!!trialAllyOnLine(tv.add(trial.P,t.oW),trialApply(R,t.bd),toLock!=null?Math.min(reachLine,toLock):reachLine);if(t.held)held++;}else t.held=false;}
+ if(typeof trialFireTogether==='function')trialFireTogether();
  // v20.6 Salvo fire: the guns of each battery wait for one another and fire together.
  const salvo=trialSalvoPlan(dt);
  for(const t of trial.turrets){const spdT=t.rule?.boltMps||C.FITS[t.k]?.gunRule?.boltMps||spd/* 2026-12-17 R24: the bolt speed of this gun, as in the aiming loop above */;
@@ -9476,15 +9908,16 @@ function trialGunnery(dt){
    t.seqFire=!t.pilot&&!t.trenchAggregate&&(t.pd||!salvo);t.reload=t.pilot?t.reload+t.cycle:t.seqFire?t.reload+(t.fireCycle||t.cycle)/seqN*(1+Math.random()*(salvo&&!t.pd?.01:.08)):t.fed?t.reload+(t.fireCycle||t.cycle)*(1+Math.random()*.01)/* stage 1b: a fed gun keeps the remainder of its period (several volleys in a frame when it is faster than one), so its rate does not follow the frame rate */:(t.fireCycle||t.cycle)*(1+Math.random()*(salvo&&!t.pd?.01:.08));/* rapid fire, single barrel too, carries the remainder; a salvo sets a fresh period */const bd=t.bd,n=seqN>1?1:t.trenchAggregate?Math.max(1,Math.min(8,t.barrels||1)):t.authored||C.FITS[t.k]?.fixedPerBarrelEnergy?t.barrels:Math.min(t.barrels,t.r>12?2:t.barrels>2?2:1),barrels=seqN>1?1:t.trenchAggregate?Math.max(0,t.aggregateBarrels||0):t.barrels,seqI=seqN>1?(t.seqI=((t.seqI??-1)+1)%seqN):0,sc=t.pd?.009:.0012/* 2026-12-04 C-3 (docs/judgment-audit-2026-12-04.md): a piloted craft's plain nozzle no longer scatters more for firing faster; the user's decision of 2026-11-30 (「命中の倍率は単に収束率」, Core craftLaserHitK = 1) left what lands to the aim and the shot's geometry. Was .0012 + .004 × (√(shots a second) − 1) above one a second (2026-11-25). */,g=()=>(Math.random()+Math.random()+Math.random()-1.5)*sc,bw=trialTrackBolt(t,trialApply(R,tv.norm(tv.add(tv.add(bd,t.e2,g()),t.axis,g())))),{side,base,spread,muzzles}=trialShotGeometry(t,bw);
    if(t.pd){if(pdLast&&n===1&&pdLast.target===t.pdTarget&&!t.trenchAggregate){trial.gun.pd=(trial.gun.pd||0)+barrels;pdLast.tt+=shotTT;pdLast.shotMultiplicity+=1;continue;}/* 2026-12-18 #152 (user「…点防御の射程を伸ばして」→「20 km」, found in the browser check): a mount's rapid fire at one target within one frame flies as one bolt carrying the energy (tt) and the number (shotMultiplicity) of the shots it stands for, as a trench row's bolt does (trialPdBoltHit takes both). Before, each shot was a bolt of its own: thousands a frame, and TRIAL_GUN.maxBolts dropped the oldest — the ones farthest out — each frame, so over a 20 km reach no bolt lived to cross the ~4.5 km a frame takes it and nothing beyond that was ever hit. ★ ours: the shots of the frame share the first one's line (their scatter is that one draw): the expected hits are the same, the spread of them wider */sndAt('point_defense',base,{gain:.45});trial.gun.pd=(trial.gun.pd||0)+barrels;for(let i=0;i<n;i++){const off=seqN>1?(seqI/(seqN-1)-.5)*spread:n>1?(i/(n-1)-.5)*spread:0,pos=(seqN>1?muzzles?.[seqI%muzzles.length]:muzzles?.[i])||tv.add(base,side,off);trial.bolts.push({pos,prev:pos,vel:tv.add(tv.scale(bw,spdT),trial.V),life:TRIAL_PD.range*1.15/spdT,len:Math.max(40,t.r*6),size:Math.max(3,t.r*.45),col:trialPdColor(),weight:0,tt:shotTT/n,pd:true,target:t.pdTarget,...(t.trenchAggregate?{shotMultiplicity:barrels/n*(t.charge??1)}:n===1?{shotMultiplicity:1}:{})});if(n===1&&!t.trenchAggregate)pdLast=trial.bolts[trial.bolts.length-1];}continue;}
    trial.gun.shots+=barrels;
+   t.shotAt=trial.t;/* 2026-12-24 its barrel runs back (trialRigAim) */const own=pilotBoltLook(t);
    // (a pilot's guns: a fighter's laser, its bolts and flash sized like the other craft's)
-   const pl=t.pilot,hv=(t.boltTT||t.bolt||0)>=3e-7/* 2026-11-26 the heavy laser is no longer a part of its own: a shot of 300 kt or more */,hitScale=1,spec0=C.FITS[t.k];sndAt(pl?sndPilotGun():sndGun(t),base,pl?{gain:.7,near:400,far:8000}:{gain:.85,near:2500,fac:sndFac(trial.battle?.me||{manual:true,side:0})});
-   for(let i=0;i<n;i++){const off=seqN>1?(seqI/(seqN-1)-.5)*spread:n>1?(i/(n-1)-.5)*spread:0,pos=(seqN>1?muzzles?.[seqI%muzzles.length]:muzzles?.[i])||tv.add(base,side,off),control=cellUnit||trial.swSolo,direction=pl?bw:C.gunScatter(trialApply(R,bd),trial.p,C.gunSpreadRange(t.reach||TRIAL_GUN.range,t.ion?'long':C.fitBand(spec0||{}))/* physics review 2026-11-25: the spread of the flown ship's guns by the same range as the battle's (the longer of the gun's reach and its band's) */,control?C.fleetSystems(control).fire:1,Math.random,t.aim);trial.bolts.push({pos,prev:pos,vel:tv.add(tv.scale(direction,spdT),trial.V),life:(t.reach||TRIAL_GUN.range)/spdT,len:pl?(hv?32:24):Math.max(70,t.r*9),size:pl?(hv?2.4:2):Math.max(5,t.r*.9),col:t.ion?[170,215,255]:color,weight:pl?2*hitScale/n:barrels/n,hitScale,tt:shotTT/n,ion:!!t.ion,pilot:pl,rule:t.rule||spec0?.gunRule||null,spd:spdT,age:0});}
-   trial.fx.push({pos:base,vel:trial.V,life:.12,max:.12,size:pl?2.5:Math.max(6,t.r*1.6),col:[255,240,210]});
+   const pl=t.pilot,hv=(t.boltTT||t.bolt||0)>=3e-7/* 2026-11-26 the heavy laser is no longer a part of its own: a shot of 300 kt or more */,hitScale=1,spec0=C.FITS[t.k];sndAt(pl?sndPilotGun():sndGun(t),base,pl?{gain:.7,near:400,far:8000,...(own?.solid>1?{gain:1,pitch:.62}:{})}:{gain:.85,near:2500,fac:sndFac(trial.battle?.me||{manual:true,side:0})});
+   for(let i=0;i<n;i++){const off=seqN>1?(seqI/(seqN-1)-.5)*spread:n>1?(i/(n-1)-.5)*spread:0,pos=(seqN>1?muzzles?.[seqI%muzzles.length]:muzzles?.[i])||tv.add(base,side,off),control=cellUnit||trial.swSolo,direction=pl?bw:C.gunScatter(trialApply(R,bd),trial.p,C.gunSpreadRange(t.reach||TRIAL_GUN.range,t.ion?'long':C.fitBand(spec0||{}))/* physics review 2026-11-25: the spread of the flown ship's guns by the same range as the battle's (the longer of the gun's reach and its band's) */,control?C.fleetSystems(control).fire:1,Math.random,t.aim);trial.bolts.push({pos,prev:pos,vel:tv.add(tv.scale(direction,spdT),trial.V),life:(t.reach||TRIAL_GUN.range)/spdT,len:pl?(hv?32:24):Math.max(70,t.r*9),size:pl?(hv?2.4:2):Math.max(5,t.r*.9),...own,col:own?.col||(t.ion?[170,215,255]:color),weight:pl?2*hitScale/n:barrels/n,hitScale,tt:shotTT/n,ion:!!t.ion,pilot:pl,rule:t.rule||spec0?.gunRule||null,spd:spdT,age:0});}
+   trial.fx.push(own?{pos:base,vel:trial.V,life:.12,max:.12,size:own.solid>1?3.4:1.3,col:own.col,solid:true}/* 2026-12-24 the glow of its bolt on the muzzle */:{pos:base,vel:trial.V,life:.12,max:.12,size:pl?2.5:Math.max(6,t.r*1.6),col:[255,240,210]});
    if(C.aimAfter&&!pl)t.aim=C.aimAfter(t.aim,trial.p,0,1/seqN)/* one barrel is 1/seqN of a volley's kick (physics review 2026-11-15) */;
   }
  }
  if(me?.pw&&actualFireW>0){me.pw.requestedWeaponFireW=Math.max(me.pw.requestedWeaponFireW||0,actualFireW);me.pw.activeWeaponFire=true;me.pw.activeCombatPower=true;}
- escortsFire(dt,lock||a.lock,wantFire);
+ escortsFire(dt,lock||a.lock,wantFire&&(second||typeof trialWeaponChosen!=='function'||trialWeaponChosen()?.gun!==false)/* 2026-12-24 launching missiles is no order to the escorts' guns */);
  if(trial.bolts.length>TRIAL_GUN.maxBolts)trial.bolts.splice(0,trial.bolts.length-TRIAL_GUN.maxBolts);
  trial.held=held;if(held&&!trial.warn)trial.warn=`味方艦が射線上：主砲 ${held} 基が射撃を控えています`;
  trialMissiles(dt,mode==='enemy'?lock:a.lock);
@@ -9533,10 +9966,10 @@ function trialAimPart(t,k,from){
 // by the fleet's launch step (C.manualMissileFire: reach, guidance, slots, reload, cells, power) and their rounds fly in the battle
 // (B.b.missiles: guidance, heat hand-over, point defence and hits as for every ship); they are drawn from there (spaceMissileView).
 function trialBattleMissiles(dt,lock){
- const B=trial.battle;if(!trial.mslOrder)return;trial.mslOrder=false;const t=lock?.alive&&lock.unit;
- if(!t){toast('ミサイルは目標をロックしてから発射します（艦隊戦と同じ）');return;}
+ const B=trial.battle;if(!trial.mslOrder)return;trial.mslOrder=false;const t=lock?.alive&&lock.unit,say=m=>{trial.mslNext=trial.t+.5;if(!trial.mslAgain)toast(m);}/* 2026-12-24 a held trigger says it once */;
+ if(!t){say('ミサイルは目標をロックしてから発射します（艦隊戦と同じ）');return;}
  spaceSync();const aim=trial.mslAim&&trial.mslAim!=='auto'?trial.mslAim:null,r=B.rts&&trial.rts?.w?R.pilotMissileFire(trial.rts.w,B.me,t,dt,{aim})/* 2026-12-04 on the strategic map the rounds fly in the system's flight (they went into a list nothing flew) */:C.manualMissileFire(B.b,B.me,t,dt,{aim});
- if(!r.rounds.length){toast(r.reason==='range'?'目標はミサイルの射程外です':r.reason==='unknown'?'目標の位置をつかめていないため、ミサイルを撃てません':r.reason==='mode'?'捕捉枠が空いていないため、この距離ではミサイルを誘導できません':trial.launchers.every(l=>l.dead)?'ミサイル発射管はすべて破壊されています':'発射できる発射管がありません（再装填中・弾切れ・給電なし）');return;}
+ if(!r.rounds.length){say(r.reason==='range'?'目標はミサイルの射程外です':r.reason==='unknown'?'目標の位置をつかめていないため、ミサイルを撃てません':r.reason==='mode'?'捕捉枠が空いていないため、この距離ではミサイルを誘導できません':trial.launchers.every(l=>l.dead)?'ミサイル発射管はすべて破壊されています':'発射できる発射管がありません（再装填中・弾切れ・給電なし）');return;}
  const n=r.rounds.reduce((a,m)=>a+Math.ceil(m.n),0);trial.gun.missiles=(trial.gun.missiles||0)+n;sndAt('missile',trial.P,{gain:.8});
  if(r.mode)toast(r.mode==='radar'?'レーダー誘導で発射':'熱源誘導で発射');
 }
@@ -9557,10 +9990,10 @@ function trialMissiles(dt,lock){
  // the seeker's 10 km, beyond it only a large missile radar-guided with a tracking slot (C.SHIP_MSL_GUIDE).
  const shipReach=l=>{const row=trialLauncherModule(l),m=row?.module,G=C.SHIP_MSL_GUIDE;if(!m||trial.craft||m.torp||!G)return C.missileRange(l);return Math.max(Math.min(C.missileRange(l),G.heatRange),m.heavy&&C.shipTrackSlots(row.unit)>0?G.radarRange:0);};
  const R=trial.R,center=trial.asset.geometry.center,inRange=l=>!lock?.alive||tv.len(tv.sub(lock.pos,trial.P))<=shipReach(l);
- if(trial.mslOrder){trial.mslOrder=false;let n=0;for(const l of trial.launchers)if(l.reload<=0&&!(l.queue>0)&&!l.blocked&&inRange(l)&&trialLauncherPowered(l)&&spaceAmmo(l,false,l.kind==='shipMsl'?1:l.salvo||1)){
+ if(trial.mslOrder){trial.mslOrder=false;const only=trial.mslOnly;trial.mslOnly=null;let n=0;for(const l of trial.launchers)if(!(only&&trialLauncherKey(l)!==only)&&l.reload<=0&&!(l.queue>0)&&!l.blocked&&inRange(l)&&trialLauncherPowered(l)&&spaceAmmo(l,false,l.kind==='shipMsl'?1:l.salvo||1)){
   if(l.kind==='shipMsl'){l.pendingCells=trialMissileCells(l).map((count,cell)=>count>0?cell:-1).filter(cell=>cell>=0);l.queue=l.pendingCells.length;}else l.queue=l.salvo;
   l.reload=l.cycle;l.next=0/* 2026-11-27 the order's first round leaves at once; the gap after a launcher's last round does not carry over */;n++;
- }if(!n&&trial.launchers.length)toast(trial.launchers.every(l=>l.dead)?'ミサイル発射管はすべて破壊されています':trial.launchers.every(l=>!inRange(l))?'目標はミサイルの射程外です':trial.launchers.every(l=>!trialLauncherPowered(l))?'ミサイル発射装置に給電されていません':'ミサイルは装填中か残弾がありません');}
+ }if(!n)trial.mslNext=trial.t+.5;if(!n&&!trial.mslAgain&&trial.launchers.length)toast(trial.launchers.every(l=>l.dead)?'ミサイル発射管はすべて破壊されています':trial.launchers.every(l=>!inRange(l))?'目標はミサイルの射程外です':trial.launchers.every(l=>!trialLauncherPowered(l))?'ミサイル発射装置に給電されていません':'ミサイルは装填中か残弾がありません');}
  // 2026-12-05 M-6 (user「古い判定、誤った判定を全て作り直して」; docs/judgment-audit-2026-12-04.md): a craft the player flies in a battle, locked on a
  // ship or craft of the battle, puts its rounds into the battle (Core.fleetAirRelease, as the fleet's craft release theirs): they fly, are guided
  // (a heat seeker by its aspect chance on a craft, a radar missile on the lock, a torpedo inertially), meet point defence and strike only what
@@ -9596,26 +10029,36 @@ function trialMissiles(dt,lock){
 // The engine tests each barrel direction against the hull, structures and
 // other fittings; firing waits for a clear answer for the current direction.
 function trialRays(now){
- const ts=trial.turrets,ids=new Int32Array(ts.length),dirs=new Float32Array(ts.length*3),sent=ts.map(t=>trialBarrel(t,t.yaw,t.el)),muzzles=ts.map(t=>t.authored?authoredTurretPose(t.authored,t.yaw,t.el,t._foilTransform).muzzles:null);
- ts.forEach((t,i)=>{ids[i]=t.id;dirs.set(sent[i],i*3);});trial.rays.busy=true;trial.rays.last=now;const asset=trial.asset,foils=trialFoilDeployments(),poseKey=JSON.stringify(foils);
- YardEngineClient.request('trialRays',{ids:Array.from(ids),dirs:Array.from(dirs),muzzles,foils}).then(r=>{if(trial.asset!==asset||JSON.stringify(trialFoilDeployments())!==poseKey)return;const c=r.clear||[];ts.forEach((t,i)=>{t.clear=!!c[i];t.clearDir=sent[i];});}).catch(()=>{}).finally(()=>{trial.rays.busy=false;});
+ const ts=trial.turrets,ids=new Int32Array(ts.length),dirs=new Float32Array(ts.length*3),sent=ts.map(t=>trialBarrel(t,t.yaw,t.el)),links=trial.rig?.T,on=t=>links?.[t.link]/* 2026-12-24 a gun on a joint or mount is asked for as built; the engine turns it, and the ship round it, by links */,muzzles=ts.map(t=>t.authored?authoredTurretPose(t.authored,t.yaw,t.el,on(t)?null:t._foilTransform).muzzles:null);
+ ts.forEach((t,i)=>{ids[i]=t.id;dirs.set(on(t)?C.Motion.back(on(t).R,sent[i]):sent[i],i*3);});trial.rays.busy=true;trial.rays.last=now;const asset=trial.asset,foils=trialFoilDeployments(),poseKey=JSON.stringify(foils);
+ YardEngineClient.request('trialRays',{ids:Array.from(ids),dirs:Array.from(dirs),muzzles,foils,...(links?{links:links.map((l,i)=>{const L=trial.rig.rig.links[i],q=L.kind==='gun'?links[L.parent]||C.Motion.REST:l/* a barrel that recoils is asked for as run out */;return {R:[...q.R],t:[...q.t]};})}:{})}).then(r=>{if(trial.asset!==asset||JSON.stringify(trialFoilDeployments())!==poseKey)return;const c=r.clear||[];ts.forEach((t,i)=>{t.clear=!!c[i];t.clearDir=sent[i];});}).catch(()=>{}).finally(()=>{trial.rays.busy=false;});
 }
 function trialRenderSets(){
  // (v21.2 with the small craft's guns and the point defence firing at them: trial.cbolts)
- const b=trial.vbolts?.length||trial.cbolts?.length?[...trial.bolts,...(trial.vbolts||[]).filter(x=>!(x.delay>0)),...(trial.cbolts||[])]:trial.bolts,P=trial.P,K=7,pos=new Float32Array(b.length*K*3),col=new Uint8Array(b.length*K*4),size=new Float32Array(b.length*K);
- b.forEach((q,i)=>{const d=tv.norm(q.vel);for(let k=0;k<K;k++){const j=i*K+k,s=k/(K-1),p=tv.add(tv.sub(q.pos,P),d,-q.len*s);pos.set(p,j*3);col.set([q.col[0],q.col[1],q.col[2],Math.round(235*(1-s*.7))],j*4);size[j]=q.size*(1-s*.55);}});
+ const b=trial.vbolts?.length||trial.cbolts?.length?[...trial.bolts,...(trial.vbolts||[]).filter(x=>!(x.delay>0)),...(trial.cbolts||[])]:trial.bolts,P=trial.P,K=7,bs=b.filter(q=>!q.solid),pos=new Float32Array(bs.length*K*3),col=new Uint8Array(bs.length*K*4),size=new Float32Array(bs.length*K);
+ bs.forEach((q,i)=>{const d=tv.norm(q.vel);for(let k=0;k<K;k++){const j=i*K+k,s=k/(K-1),p=tv.add(tv.sub(q.pos,P),d,-q.len*s);pos.set(p,j*3);col.set([q.col[0],q.col[1],q.col[2],Math.round(235*(1-s*.7))],j*4);size[j]=q.size*(1-s*.55);}});
  view.setPoints('trialBolts',pos,col,size);
+ const solid=b.filter(q=>q.solid),glow=trial.fx.filter(e=>e.solid);if(solid.length||glow.length||trial.solidOn)trialSolidBars(solid,glow);
  const now=performance.now()/1000,swDt=trial.swAt?Math.min(.1,now-trial.swAt):0;trial.swAt=now;
- const fires=[...(trial.battle?spaceFires(now):[]),...swFxPoints(trial.paused?0:swDt),...trialSwArcPoints(),...(trial.cord?.length?craftOrdPoints(P):[])],f=trial.fx,ms0=trial.battle?[...trial.missiles,...spaceMissileView()]:trial.missiles,nf=f.length+ms0.length*2+fires.length,fp=new Float32Array(nf*3),fc=new Uint8Array(nf*4),fs=new Float32Array(nf);
+ const fires=[...(trial.battle?spaceFires(now):[]),...swFxPoints(trial.paused?0:swDt),...trialSwArcPoints(),...(trial.cord?.length?craftOrdPoints(P):[])],f=trial.ground||glow.length?trial.fx.filter(e=>!e.puff&&!e.solid):trial.fx,ms0=trial.battle?[...trial.missiles,...spaceMissileView()]:trial.missiles,nf=f.length+ms0.length*2+fires.length,fp=new Float32Array(nf*3),fc=new Uint8Array(nf*4),fs=new Float32Array(nf);
  fires.forEach((q,j)=>{const i=f.length+ms0.length*2+j;fp.set(q[0],i*3);fc.set(q[1],i*4);fs[i]=q[2];});
  f.forEach((e,i)=>{const k=e.life/e.max;fp.set(tv.sub(e.pos,P),i*3);fc.set([e.col[0],e.col[1],e.col[2],Math.round(255*Math.min(1,k*1.4)*(e.col[0]===150?.45:1))],i*4);fs[i]=e.size*(e.max>1?1.4-k*.6:e.col[0]===150?1.6-k*.8:1);});
  ms0.forEach((m,j)=>{const i=f.length+j*2,ion=m.ion,fl=ion?.75+Math.random()*.5:1;fp.set(tv.sub(m.pos,P),i*3);fc.set(ion?[225,240,255,255]:[255,235,190,255],i*4);fs[i]=7*fl;fp.set(tv.add(tv.sub(m.pos,P),m.h,-14),i*3+3);fc.set(ion?[120,175,255,220]:[255,140,60,220],i*4+4);fs[i+1]=12*fl;});
  view.setPoints('trialFx',fp,fc,fs);view.setLines('trialBeams',trialSwBeamLines());
+ if(trial.ground){const u=trial.fx.filter(e=>e.puff),up=new Float32Array(u.length*3),uc=new Uint8Array(u.length*4),us=new Float32Array(u.length);u.forEach((e,i)=>{const k=C.clamp(e.life/e.max,0,1);up.set(tv.sub(e.pos,P),i*3);uc.set([...e.col,Math.round(110*k)],i*4);us[i]=e.size*(1.9-k*.9);});view.setPoints('trialPuff',up,uc,us);}/* 2026-12-24 dust */
  // Small craft and incoming missiles: a hull point and an engine glow behind it.
  // (v21.2 craft drawn as their 3D models have no point; craft shot down fly on until the bolt that got them arrives)
  const all=[...trialThreats(true),...(trial.ownCraft||[])],crafts=[...all.filter(q=>!q.model&&!q.ordK),...(trial.craftGhosts||[])],cp=new Float32Array(crafts.length*6),cc=new Uint8Array(crafts.length*8),cs=new Float32Array(crafts.length*2);
  sndFlyby(all,P);crafts.forEach((q,i)=>{const h=q.h||tv.norm(q.vel),m=q.kind==='missile',body=tv.sub(q.pos,P);cp.set(body,i*6);cp.set(tv.add(body,h,m?-9:-7),i*6+3);const io=m&&q.ion,fl=io?.7+Math.random()*.6:1;cc.set(m?io?[225,240,255,255]:[255,225,190,255]:q.team===0?[205,230,255,255]:[225,228,232,255],i*8);cc.set(m?io?[110,170,255,235]:[255,120,60,230]:q.glow||[255,110,80,230],i*8+4);cs[i*2]=m?6*fl:q.size||10;cs[i*2+1]=m?11*fl:(q.size||10)*.8;});
  view.setPoints('trialCraft',cp,cc,cs);
+}
+// 2026-12-24 Bolts and muzzle glows with a color of their own are bars of light (gfx setBars). A heavy bolt covers all it has flown since the last picture. A short one is drawn where it was one picture
+// ago, so that the first one shows it leaving its muzzle. None begins behind its muzzle.
+function trialSolidBars(solid,glow){
+ const P=trial.P,eye=view.eye(),bars=[];trial.solidOn=solid.length+glow.length>0;
+ for(const q of solid){const d=tv.norm(q.vel),gone=Math.max(.5,q.age*q.spd),one=q.spd*(trial.frameS||0),late=q.solid>1?0:gone-Math.max(Math.min(gone,q.len),gone-one),a=tv.add(tv.sub(q.pos,P),d,-late),tail=Math.min(q.solid>1?Math.max(q.len,one):q.len,gone-late);bars.push({a,b:tv.add(a,d,-tail),ra:q.size*.5,rb:q.size*.4,ka:1,kb:.7,col:q.col});}
+ for(const e of glow){const c=tv.sub(e.pos,P),E=tv.sub(c,eye),p=tv.add(c,E,-.2*e.size/Math.max(1,tv.len(E)))/* a little toward the eye: the edge of the barrel does not cut into it */,k=Math.min(1,e.life/e.max*1.4);bars.push({a:p,b:p,ra:e.size*.5,rb:e.size*.5,ka:k,kb:k,col:e.col});}
+ view.setBars?.('trialBars',bars);
 }
 // The turret status runs along the bottom edge between the throttle pad and the
 // fire buttons. When it is too long for that band it switches to short labels,
@@ -9630,7 +10073,7 @@ function trialGunsLayout(hud,gn,force){
  const hr=hud.getBoundingClientRect(),box=s=>{const e=hud.querySelector(s);if(!e||e.hidden)return null;const r=e.getBoundingClientRect();return r.width?r:null;};
  // 2026-11-13 layout (user request): helm column at the left edge (throttle, gauges, rudder below), stick and
  // fire buttons at the right, menu buttons at the top right, the fire-control status small along the bottom edge.
- const left=box('.th-left'),right=[box('.th-fire'),box('.th-msl'),box('.th-sw'),box('.th-swmode')].filter(Boolean),keys=box('.th-keys'),top=box('.th-top'),actions=box('.th-actions'),stick=box('.th-stick');if(!hr.width)return;
+ const left=box('.th-left'),right=[box('.th-fire'),box('.th-fire2'),box('.th-msl'),box('.th-sw'),box('.th-swmode')].filter(Boolean),keys=box('.th-keys'),top=box('.th-top'),actions=box('.th-actions'),stick=box('.th-stick');if(!hr.width)return;
  // Own-ship damage reports sit on the right, between the menu buttons and the stick.
  const self=hud.querySelector('.th-self');if(self&&!self.hidden&&!trial.spectate){const y=(actions?actions.bottom:top?top.bottom:hr.top+60)+6,limit=stick?stick.top-8:hr.top+hr.height/2;Object.assign(self.style,{top:(y-hr.top)+'px',transform:'none',maxHeight:Math.max(48,limit-y)+'px'});}
  const edge=parseFloat(getComputedStyle(hud).getPropertyValue('--th-gb'))||8,band=36,
@@ -9650,7 +10093,7 @@ const trialCamName=m=>m==='cockpit'?(trial.craft?'操縦席':'艦橋'):m==='hori
 function trialCockpitEye(){
  if(trial.camMode!=='cockpit'||trial.spectate||trial.cine||!trial.asset||trial.battle?.me?.dead)return null;
  const g=trial.asset.geometry,e=g.eyes,k=e&&(trial.craft?e.cockpit:e.bridge);if(!k)return null;
- return {pos:trialApply(trial.R,tv.sub(k.pos,g.center)),near:k.near,kind:k.kind};
+ const T=trial.rig?.T[k.link],at=T?C.Motion.at(T,k.pos):k.pos;/* 2026-12-24 a cockpit in a head that turns goes with it */return {pos:trialApply(trial.R,tv.sub(at,g.center)),near:k.near,kind:k.kind};
 }
 // From the cockpit: the canopy shading, and a mark where the nose points while the head is turned.
 function trialCockpitHud(){
@@ -9666,7 +10109,8 @@ function trialSetCam(mode){
 }
 function trialCamera(dt){
  const a=trialAttitude(),eye=trialCockpitEye();let F;
- if(trial.camMode==='ship'||eye)F=trial.R;
+ if(trial.walk)F=trial.walk.F;/* 2026-12-24 the view does not sway with the body */
+ else if(trial.camMode==='ship'||eye)F=trial.R;
  else{let fh=tv.add(a.f,a.up,-tv.dot(a.f,a.up));if(tv.len(fh)<.25&&trial.camF){const old=trialCol(trial.camF,0);fh=tv.add(old,a.up,-tv.dot(old,a.up));}F=trialFrame(fh,a.up);}
  // While coasting out of the system and in the tunnel the camera keeps the frame it had.
  // The cockpit is fixed to the airframe; the chase camera stays close behind a craft's quick turns.
@@ -9677,7 +10121,7 @@ function trialCamera(dt){
  // From the cockpit the eye stays put and a drag turns the head: the orbit centre is put ahead of the eye.
  if(eye){c.r=TRIAL_EYE_R;c.ph=C.clamp(c.ph,.12,2.9);c.near=eye.near;c.far=Math.max(90000,trial.p.len*30);const s=Math.sin(c.ph);c.target=tv.sub(eye.pos,trialApply(trial.camF,[c.r*s*Math.cos(c.th),c.r*Math.cos(c.ph),c.r*s*Math.sin(c.th)]));return;}
  if(c.near){delete c.near;if(c.r===TRIAL_EYE_R&&trial.chaseR)c.r=trial.chaseR;}
- c.r=trialCamRange(c.r);c.ph=C.clamp(c.ph,.12,2.9);c.far=Math.max(90000,trial.p.len*30);const up=trialCol(trial.camF,1);c.target=tv.scale(up,c.r*TRIAL_CAM_LIFT);
+ c.r=trialCamRange(c.r);c.ph=C.clamp(c.ph,.12,2.9);c.far=Math.max(90000,trial.p.len*30);const up=trialCol(trial.camF,1);c.target=tv.scale(up,c.r*TRIAL_CAM_LIFT);if(trial.walk)c.target=tv.add(c.target,trial.walk.calm);
  if(trial.ground){const e=tv.add(trial.P,view.eye()),v=tv.norm(e),low=trialSys().planet.radius+C.clamp(trial.p.len*.05,.5,5)-tv.len(e);if(low>0)c.target=tv.add(c.target,v,low);}/* #181 the eye stays above the ground: the view is raised, not turned */
  const k=trial.cine;if(k){const us=(trial.battle?.b.units||[]).filter(u=>k.ids.includes(u.id)&&!u.dead);if(!us.length)spaceCineEnd();else{const cw=us.reduce((a,u)=>tv.add(a,spaceWorld(u),1/us.length),[0,0,0]),loc=trialApplyT(trial.camF,k.dirW);c.target=tv.add(tv.sub(cw,trial.P),k.lead,-k.L*.6);c.r=k.r;c.ph=Math.acos(C.clamp(loc[1],-1,1));c.th=Math.atan2(loc[2],loc[0]);c.far=Math.max(c.far,k.r*14);}}
  // 2026-12-02 The fleet view (handoff 2026-11-20 §10: 味方艦隊全体を俯瞰する操作可能なカメラ視点): the orbit centre is the middle of the player's ships in the
@@ -9691,9 +10135,9 @@ function voyFleetView(){const B=trial.battle;if(!B?.spectate||!trial.rts)return 
 function voyFleetCam(){trial.specCam='fleet';trial.fleetFit=true;}
 function trialLoop(now){
  // Paused, only the camera moves (for screenshots); the world and its clock stand still.
- const real=trial.last?Math.min(.05,(now-trial.last)/1000):0,dt=trial.paused?0:real;trial.last=now;
+ const real=trial.last?Math.min(.05,(now-trial.last)/1000):0,dt=trial.paused?0:real;trial.last=now;if(dt>0)trial.frameS=dt;
  trialFoilStep(dt);trialCraftSystemsStep(dt);
- if(trial.cine){trial.cine.t+=dt;if(trial.cine.t>=trial.cine.dur||trial.fire||trial.fireKey)spaceCineEnd();}
+ if(trial.cine){trial.cine.t+=dt;if(trial.cine.t>=trial.cine.dur||trial.fire||trial.fireKey||trial.fire2||trial.fireKey2)spaceCineEnd();}
  trialCamera(real||.016);
  // In hyperspace the ship holds still in the tunnel; in a flight everything
  // else waits, while a fleet battle watched in 3D runs on (the far end of the
@@ -9706,7 +10150,7 @@ function trialLoop(now){
  trial.flash=Math.max(0,(trial.flash||0)-dt*2.2);trial.hitFlash=Math.max(0,(trial.hitFlash||0)-dt*1.6);
  trialPoseFoilMounts();
  const d=trial.dust;view.setPoints('trialDust',d.pos,d.col,d.size);trialRenderSets();
- const me=trial.battle?.me,unit={key:trial.asset.key,foils:trialFoilDeployments(),pos:[0,0,0],yaw:0,rot:trial.R,glow:trialMainOutput(),hatchOpen:me?.hatchOpen||0,hatchOpenById:me?.hatchOpenById,hatchLegacy:me?.hatchLegacy,dead:!!me?.dead,noInner:trial.camMode==='cockpit'&&!!trialCockpitEye(),
+ const me=trial.battle?.me,unit={key:trial.asset.key,...(trial.rig?{id:'me',links:trialRigLinks()}:{}),foils:trialFoilDeployments(),pos:[0,0,0],yaw:0,rot:trial.R,glow:trialMainOutput(),hatchOpen:me?.hatchOpen||0,hatchOpenById:me?.hatchOpenById,hatchLegacy:me?.hatchLegacy,dead:!!me?.dead,noInner:trial.camMode==='cockpit'&&!!trialCockpitEye(),
   turrets:trial.turrets.flatMap(trialTurretDrawParts),targets:trial.targets.filter(t=>t.alive&&!t.ship).map(t=>({pos:tv.sub(t.pos,trial.P),rot:t.rot}))};
  // The stars stretch around the direction of travel; the tunnel covers them.
  const j=trial.jump,dir=j?.dir||trialCol(trial.R,0),hk=trialTunnelK(j);
@@ -9892,11 +10336,11 @@ function trialHoldingLabel(u){return `停止力：${u.order?.holding==='on'?'常
 // 2026-12-23 (additional review) It is the pilot's switch and goes with the pilot: left on a ship handed back to the map, that ship and its group never cruised again, and nothing on the map switches it off.
 function trialHoldingLeave(u){if(!u?.order?.holding)return;const {holding,...order}=u.order;u.order=order;}
 function trialHoldingToggle(){const u=trialSystemsUnit();if(!u)return;u.order={...u.order,holding:u.order?.holding==='on'?'auto':'on'};trialStowUpdate(u);const b=document.querySelector('[data-trial-cmd="holding-toggle"]');if(b){b.textContent=trialHoldingLabel(u);b.setAttribute('aria-pressed',String(u.order.holding==='on'));}toast(trialHoldingLabel(u));}
-function trialShooting(){if((trial.fire||trial.fireKey||trial.fireTap>0)&&(trial.turrets||[]).some(t=>!t.dead&&trialRecoilGun(t)&&trialGunOrdered(t)))trial.recoilAt=trial.t||0;return Number.isFinite(trial.recoilAt)&&(trial.t||0)>=trial.recoilAt&&(trial.t||0)-trial.recoilAt<C.SHIELD_STOW.standDownS;}
+function trialShooting(){const a=!!(trial.fire||trial.fireKey||trial.fireTap>0),b=!!(trial.fire2||trial.fireKey2);if((a||b)&&(trial.turrets||[]).some(t=>!t.dead&&trialRecoilGun(t)&&trialGunOrdered(t)&&(typeof trialGunPulled!=='function'||trialGunPulled(t,a,b))))trial.recoilAt=trial.t||0;return Number.isFinite(trial.recoilAt)&&(trial.t||0)>=trial.recoilAt&&(trial.t||0)-trial.recoilAt<C.SHIELD_STOW.standDownS;}
 function trialStowUpdate(u=trialSystemsUnit()){if(!u/* 2026-12-16 J12-c-0 第4弾: a flown craft stows its shield as a ship does */)return false;const B=trial.battle,foe=(trial.targets||[]).some(t=>!t.ally&&!t.dead/* a buoy shot away comes back: still a target */)||!!(B?.b&&!B.result&&C.stowFoeExpected(B.b.units,B.me?.team??0))/* 2026-12-18 #151 (user「防衛状態とか敵が出てくることがわかってるならシールドを張るべきでは」): an enemy on its way out of hyperspace counts, so the flown ship meets it deployed (it stowed at the start and the arrival's fire found it with nothing up) */,now=C.shieldStowUpdate(u,!!trial.ground/* #181 the ground trial begins as if a foe were near, before its marks stand */||foe||trialShooting());if(typeof document!=='undefined')for(const [cmd,label] of [['stow-cycle',trialStowLabel(u)],['holding-toggle',trialHoldingLabel(u)]]){const b=document.querySelector(`[data-trial-cmd="${cmd}"]`);if(b&&b.textContent!==label)b.textContent=label;}return now;}
 function trialCycleStow(){const u=trialSystemsUnit();if(!u/* 2026-12-16 J12-c-0 第4弾: a flown craft cycles its stow as a ship does */)return;const m=C.SHIELD_STOW.modes,next=m[(m.indexOf(C.shieldStowMode(u))+1)%m.length];u.order={...u.order,stow:next};trialStowUpdate(u);const b=document.querySelector('[data-trial-cmd="stow-cycle"]');if(b){b.textContent=trialStowLabel(u);b.setAttribute('aria-pressed',String(next!=='auto'));}toast(trialStowLabel(u));}
 const TRIAL_GUN_SWITCH_NAME={ion:'イオン砲 ',heavy:'艦首砲 ',laser:'ターボレーザー '};
-function trialToggleGunSwitch(kind){const u=trialSystemsUnit();if(!u)return;const on=kind==='heavy'?u.order?.heavy==='on':u.order?.[kind]!=='off';u.order={...u.order,[kind]:on?'off':kind==='laser'?'auto':'on'};const name=TRIAL_GUN_SWITCH_NAME[kind]||'',b=document.querySelector(`[data-trial-cmd="${kind}-toggle"]`);if(b){const now=!on;b.setAttribute('aria-pressed',String(now));b.textContent=name+(now?'ON':'OFF');}toast(name+(on?'OFF':'ON'));}
+function trialToggleGunSwitch(kind,quiet=false){const u=trialSystemsUnit();if(!u)return;const on=kind==='heavy'?u.order?.heavy==='on':u.order?.[kind]!=='off';u.order={...u.order,[kind]:on?'off':kind==='laser'?'auto':'on'};const name=TRIAL_GUN_SWITCH_NAME[kind]||'',b=document.querySelector(`[data-trial-cmd="${kind}-toggle"]`);if(b){const now=!on;b.setAttribute('aria-pressed',String(now));b.textContent=name+(now?'ON':'OFF');}if(!quiet)toast(name+(on?'OFF':'ON'));}
 function trialDefenseEnabled(){const u=trialSystemsUnit();return C.automaticPointDefenseEnabled?.(u)??u?.order?.autoPointDefense!==false;}
 function trialSetDefense(enabled){const u=trialSystemsUnit();if(!u)return;C.setAutomaticPointDefense(u,enabled);if(!enabled)for(const t of trial.turrets||[]){t.pdTarget=null;t.firing=false;/* 2026-12-07 Q-3 (high-effort review of J12-a): a point-defence turret stays one when OFF (it stands idle); it was marked a main gun until the next frame */}}
 function trialJumpReadiness(){const unit=trialSystemsUnit();return typeof trialHyperspaceReadiness==='function'?trialHyperspaceReadiness():unit&&C.hyperspaceReadiness?.(unit,trial.V,trial.jump?.dir||trialCol(trial.R,0));}
@@ -9912,40 +10356,42 @@ function trialFlightReadouts(hud){
  const pd=hud.querySelector('[data-trial-cmd="pd-auto"]'),enabled=trialDefenseEnabled();if(pd){pd.setAttribute('aria-pressed',String(enabled));const text=enabled?'自動迎撃 ON':'自動迎撃 OFF';if(sourceText(pd)!==text)pd.textContent=text;}
  const readiness=trialJumpReadiness();for(const target of hud.querySelectorAll('[data-th="jump-ready"],[data-jump-readiness]')){const text=trialJumpReadinessText(readiness);if(sourceText(target)!==text)target.textContent=text;target.dataset.ready=String(!!readiness?.ready);}
 }
-function trialMissileHudState(){
- const launchers=trial.launchers||[];if(!launchers.length)return {text:'発射管なし',fill:0,ready:false};
- const loaded=launchers.filter(l=>!l.dead&&spaceAmmo(l,false,1)),powered=loaded.filter(trialLauncherPowered),ready=powered.filter(l=>l.reload<=0&&!(l.queue>0)&&spaceAmmo(l,false));
+function trialMissileHudState(){return trialMissileStateOf(trial.launchers||[]);}
+function trialMissileStateOf(launchers){/* 2026-12-24 also of the launchers of one weapon of the list */
+ if(!launchers.length)return {text:'発射管なし',fill:0,ready:false};
+ const loaded=launchers.filter(l=>!l.dead&&spaceAmmo(l,false,1)),powered=loaded.filter(trialLauncherPowered),wait=l=>typeof trialTubeWait==='function'?trialTubeWait(l):l.reload||0/* 2026-12-24 a ship's in a battle too */,ready=powered.filter(l=>wait(l)<=1e-9&&!(l.queue>0)&&spaceAmmo(l,false));
  if(ready.length)return {text:`${ready.reduce((n,l)=>n+(l.salvo||1),0)} 発`,fill:1,ready:true};
  if(!loaded.length)return {text:'残弾なし',fill:0,ready:false};
  if(!powered.length)return {text:'給電停止',fill:0,ready:false};
  if(powered.some(l=>l.queue>0))return {text:'発射中',fill:0,ready:false};
- const next=powered.reduce((a,l)=>!a||l.reload<a.reload?l:a,null);
- return {text:`${Math.ceil(next.reload||0)} 秒`,fill:C.clamp(1-(next.reload||0)/Math.max(.001,next.cycle||20),0,1),ready:false};
+ const next=powered.reduce((a,l)=>!a||wait(l)<wait(a)?l:a,null);
+ return {text:`${Math.ceil(wait(next))} 秒`,fill:C.clamp(1-wait(next)/Math.max(.001,next.cycle||20),0,1),ready:false};
 }
 function trialHudHTML(){
- const G=!!trial.ground,still=!!trial.still,sea=x=>G?'':x,moving=x=>still?'':x;/* #181 on the ground: no orbit, star map or other ships; a vehicle that cannot move has no helm */
+ const G=!!trial.ground,still=!!trial.still,walk=!!trial.walk,sea=x=>G?'':x,moving=x=>still?'':x,fly=x=>still||walk?'':x,own=typeof trialWeaponSets==='function',second=own&&trialWeaponSets().some(s=>s.second),many=own&&trialWeaponMany();/* #181 on the ground: no orbit, star map or other ships; a vehicle that cannot move has no helm */
  return `<div class="th-canopy" aria-hidden="true"></div><div class="th-top"><div class="th-card th-bar"><div class="th-id"><b>${esc(trial.p?.name||ship?.name||'設計艦')}</b><small><span data-th="where">${trialWhere()}</span> <span data-th="clock">T+0:00</span></small></div>
  <dl class="th-read">${moving(`<div><dt>${G?'速度':'速力'}</dt><dd data-th="speed">0</dd></div>`)}<div><dt>方位</dt><dd data-th="head">090°</dd></div><div><dt>高度</dt><dd data-th="alt">160 km</dd></div><div class="th-att"><dt>ピッチ</dt><dd data-th="pitch">0.0°</dd></div><div class="th-att"><dt>ロール</dt><dd data-th="bank">0.0°</dd></div></dl></div>
  <div class="th-actions">${trialFoilButtonHTML()}${trial.rts||G?'':'<button type="button" class="th-btn th-mapbtn" data-trial-cmd="map" aria-expanded="false" aria-controls="thMap" aria-label="星図とハイパードライブ">星図</button>'}<button type="button" class="th-btn th-cambtn" data-trial-cmd="cam" aria-label="視点の切り替え（V）" title="視点の切り替え（V）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span data-th="camq">${trialCamName(trial.camMode)}</span></button><button type="button" class="th-btn snd-btn" data-trial-cmd="mute" data-sound-toggle aria-pressed="false" aria-label="音を切る"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="snd-wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="snd-x" d="M16 9l5 6M21 9l-5 6"/></svg></button><button type="button" class="th-btn th-more" data-trial-cmd="menu" aria-expanded="false" aria-controls="thMenu" aria-label="その他の操作">⋯</button>
  <button type="button" class="th-btn th-exit" data-trial-cmd="exit">${trial.rts?'操艦終了':trial.mode==='battle'&&!trialSandbox()?'戦闘終了':trial.returnTo==='title'?'帰還':'公試終了'}</button>
  <div class="th-card th-menu th-map" id="thMap" hidden></div>
- <div class="th-card th-menu" id="thMenu" hidden><button type="button" class="th-btn" data-trial-cmd="cam" data-th="cam">視点 ${trialCamName(trial.camMode)}</button><button type="button" class="th-btn" data-trial-cmd="gunmode" data-th="gunmenu">主砲 ${GUN_MODES[trial.gunMode||'free'].name} <kbd>G</kbd></button><button type="button" class="th-btn" data-trial-cmd="shot">スクリーンショット <kbd>H</kbd></button>${moving(`<button type="button" class="th-btn" data-trial-cmd="level">水平復帰 <kbd>Z</kbd></button><button type="button" class="th-btn" data-trial-cmd="center">${G?'直進':'舵中央'} <kbd>X</kbd></button>`)}<button type="button" class="th-btn" data-trial-cmd="records" data-th="recbtn">記録を表示</button><button type="button" class="th-btn" data-trial-cmd="reset">再開始</button>${!trialStartFree()?'':`<button type="button" class="th-btn" data-trial-cmd="start" data-th="startbtn">開始位置 ${trialStartOpt().name}</button>`}${trialCanSpawn()?'<button type="button" class="th-btn" data-trial-cmd="spawn" aria-controls="thSpawn">艦を出す</button>':''}${trialWingCan()?'<button type="button" class="th-btn" data-trial-cmd="wing-launch">小型機を発艦</button><button type="button" class="th-btn" data-trial-cmd="wing-attack">小型機：攻撃</button><button type="button" class="th-btn" data-trial-cmd="wing-recall">小型機：帰還</button><button type="button" class="th-btn" data-trial-cmd="wing-fly">小型機を操縦</button>':''}${trialFlyingCraft()?'<button type="button" class="th-btn" data-trial-cmd="wing-home">母艦の操縦に戻る</button>':''}</div>
+ <div class="th-card th-menu" id="thMenu" hidden><button type="button" class="th-btn" data-trial-cmd="cam" data-th="cam">視点 ${trialCamName(trial.camMode)}</button><button type="button" class="th-btn" data-trial-cmd="gunmode" data-th="gunmenu">主砲 ${GUN_MODES[trial.gunMode||'free'].name} <kbd>G</kbd></button><button type="button" class="th-btn" data-trial-cmd="shot">スクリーンショット <kbd>H</kbd></button>${fly('<button type="button" class="th-btn" data-trial-cmd="level">水平復帰 <kbd>Z</kbd></button>')}${moving(`<button type="button" class="th-btn" data-trial-cmd="center">${G?'直進':'舵中央'} <kbd>X</kbd></button>`)}<button type="button" class="th-btn" data-trial-cmd="records" data-th="recbtn">記録を表示</button><button type="button" class="th-btn" data-trial-cmd="reset">再開始</button>${!trialStartFree()?'':`<button type="button" class="th-btn" data-trial-cmd="start" data-th="startbtn">開始位置 ${trialStartOpt().name}</button>`}${trialCanSpawn()?'<button type="button" class="th-btn" data-trial-cmd="spawn" aria-controls="thSpawn">艦を出す</button>':''}${trialWingCan()?'<button type="button" class="th-btn" data-trial-cmd="wing-launch">小型機を発艦</button><button type="button" class="th-btn" data-trial-cmd="wing-attack">小型機：攻撃</button><button type="button" class="th-btn" data-trial-cmd="wing-recall">小型機：帰還</button><button type="button" class="th-btn" data-trial-cmd="wing-fly">小型機を操縦</button>':''}${trialFlyingCraft()?'<button type="button" class="th-btn" data-trial-cmd="wing-home">母艦の操縦に戻る</button>':''}</div>
  <div class="th-card th-menu th-spawn" id="thSpawn" hidden></div></div></div>
  <div class="th-flash" data-th="flash" aria-hidden="true"></div>${trial.mode==='battle'||trial.pat?'<div class="th-cine" aria-hidden="true"><i class="bar top"></i><i class="bar bot"></i><b>敵艦隊　ハイパースペースより出現</b></div>':''}<div class="th-hit" data-th="hit" aria-hidden="true"></div>
- ${still?'<p class="th-still" data-th="still">車輪・脚での走行はまだ計算しないため、停止したまま試験します</p>':''}<p class="th-records" data-th="records"></p><p class="th-warn" data-th="warn" hidden></p><p class="th-hyper" data-th="hyper" hidden aria-live="polite"></p>
+ ${still?`<p class="th-still" data-th="still">${trialStillText()}</p>`:''}<p class="th-records" data-th="records"></p><p class="th-warn" data-th="warn" hidden></p><p class="th-hyper" data-th="hyper" hidden aria-live="polite"></p>
  ${trial.mode==='battle'||trial.pat?'<div class="th-card th-self" data-th="self"></div><div class="th-hitcam" data-th="hitcam" hidden><canvas></canvas></div>':''}<div class="th-result" data-th="result" hidden></div>
  <i class="th-nose" data-th="nose" hidden aria-hidden="true"></i>
  <div class="th-reticle" aria-hidden="true"><i class="h"></i><i class="v"></i><b data-th="range">20.0 km</b></div>
  <div class="th-guns" data-th="guns" aria-live="off">${trialGunSwitchButtons()}<button type="button" class="th-gmode" data-trial-cmd="pd-auto" aria-pressed="${trialDefenseEnabled()}" aria-label="点防御の自動迎撃">${trialDefenseEnabled()?'自動迎撃 ON':'自動迎撃 OFF'}</button><button type="button" class="th-gmode" data-trial-cmd="gunmode" data-th="gunmode" title="主砲の照準方式（G で切替）"><em class="l">主砲 ${GUN_MODES[trial.gunMode||'free'].name}</em><em class="s">${GUN_MODES[trial.gunMode||'free'].short}</em></button><button type="button" class="th-gmode th-vol" data-trial-cmd="volley" data-th="volley" title="射撃の型（C で切替）"><em class="l">${C.VOLLEY.name[trial.volley==='salvo'?'salvo':'stream']}</em><em class="s">${trial.volley==='salvo'?'斉射':'連続'}</em></button><button type="button" class="th-gmode th-vol" data-trial-cmd="escort" data-th="escort" hidden title="随伴艦の行動（T で切替）"><em class="l">随伴艦 護衛</em><em class="s">護衛</em></button><span class="th-gstat" data-th="gunstat"></span></div><div class="th-tmarks" aria-hidden="true"></div>
- <div class="th-left" data-th-left><div class="th-card th-pad${still?' still':''}">${moving(`<label class="th-throttle-control"><span>スロットル</span><input type="range" data-th-throttle min="0" max="100" step="0.1" value="${trialThrottleCommand()*100}" aria-label="スロットル出力（0%から100%）" orient="vertical"><button type="button" class="th-btn" data-trial-cmd="idle">出力0%</button></label><div class="th-tele-bar" aria-hidden="true"><i data-th="speedbar"></i></div>`)}<div class="th-load" data-th-load role="meter" aria-label="炉心負荷" aria-valuemin="0" aria-valuemax="150" aria-valuenow="0" title="炉心負荷（使用中の電力÷現在の発電可能出力・全反応炉）"><div class="th-load-bar"><i data-th="loadbar"></i><b class="th-load-full"></b></div><small data-th="load">炉心 —</small></div><div class="th-load th-heatg" data-th-heat role="meter" aria-label="蓄熱" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="th-load-bar"><i data-th="heatbar"></i></div><small data-th="heat">蓄熱 —</small></div>${moving('<b class="th-dmid" data-th="tele">出力0%</b>')}</div>
+ <div class="th-left" data-th-left><div class="th-card th-pad${still?' still':''}">${moving(`<label class="th-throttle-control"><span>${walk?'歩く速さ':'スロットル'}</span><input type="range" data-th-throttle min="0" max="100" step="0.1" value="${trialThrottleCommand()*100}" aria-label="${walk?'歩く速さ（0%から100%）':'スロットル出力（0%から100%）'}" orient="vertical"><button type="button" class="th-btn" data-trial-cmd="idle">${walk?'停止':'出力0%'}</button></label><div class="th-tele-bar" aria-hidden="true"><i data-th="speedbar"></i></div>`)}<div class="th-load" data-th-load role="meter" aria-label="炉心負荷" aria-valuemin="0" aria-valuemax="150" aria-valuenow="0" title="炉心負荷（使用中の電力÷現在の発電可能出力・全反応炉）"><div class="th-load-bar"><i data-th="loadbar"></i><b class="th-load-full"></b></div><small data-th="load">炉心 —</small></div><div class="th-load th-heatg" data-th-heat role="meter" aria-label="蓄熱" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="th-load-bar"><i data-th="heatbar"></i></div><small data-th="heat">蓄熱 —</small></div>${moving(`<b class="th-dmid" data-th="tele">${walk?'停止':'出力0%'}</b>`)}</div>
  ${moving(`<div class="th-card th-rudderbar" data-th-rudderbar><button type="button" class="th-arrow left" data-trial-cmd="rudder-" aria-label="${G?'左':'取舵'}">◀</button><div class="th-rudder"><div class="th-gauge" data-th-row="rudder" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><i class="ord"></i><i class="act"></i></div><b class="th-order" data-th="rudder">${trialRudderText()}</b></div><button type="button" class="th-arrow right" data-trial-cmd="rudder+" aria-label="${G?'右':'面舵'}">▶</button></div>`)}</div>
- ${moving(`<div class="th-stick" data-th-stick role="slider" aria-label="操縦桿（ピッチとロール）" aria-description="上へ押すと機首下げ、下へ引くと機首上げ。左右はロール、離すと中立。" title="上へ押すと機首下げ、下へ引くと機首上げ。左右はロール、離すと中立。" aria-valuetext="中立"><span class="lab up">下げ</span><span class="lab down">上げ</span><span class="lab left">左</span><span class="lab right">右</span><i class="knob"></i></div>
+ ${fly(`<div class="th-stick" data-th-stick role="slider" aria-label="操縦桿（ピッチとロール）" aria-description="上へ押すと機首下げ、下へ引くと機首上げ。左右はロール、離すと中立。" title="上へ押すと機首下げ、下へ引くと機首上げ。左右はロール、離すと中立。" aria-valuetext="中立"><span class="lab up">下げ</span><span class="lab down">上げ</span><span class="lab left">左</span><span class="lab right">右</span><i class="knob"></i></div>
  <button type="button" class="th-btn th-level" data-trial-cmd="neutral" aria-keyshortcuts="Z X" title="${G?'水平に戻し、直進に戻す（Z・X）':'水平に戻し、舵を中央に戻す（Z・X）'}">${G?'水平・直進':'水平・舵中央'}</button>`)}
- <button type="button" class="th-fire" data-th-fire aria-label="射撃">射撃<small>Space</small></button>
+ <button type="button" class="th-fire" data-th-fire aria-label="射撃">射撃${many?'<em data-th="fire1"></em>':''}<small>Space</small></button>${second?'<button type="button" class="th-fire th-fire2" data-th-fire2 aria-label="第2の引き金">射撃2<em data-th="fire2"></em><small>U</small></button>':''}
+ ${many?'<button type="button" class="th-wsel" data-trial-cmd="weapons" aria-expanded="false" aria-controls="thWeapons" title="射撃ボタンで撃つ武装を選ぶ（Y で次へ）"><span>武装</span><b data-th="weapon"></b></button><div class="th-card th-menu th-weapons" id="thWeapons" hidden></div>':''}
  <button type="button" class="th-msl" data-trial-cmd="missile" data-th="msl" aria-label="ミサイル発射" ${trial.launchers.length?'':'disabled'}>ミサイル<small data-th="mslstate">${trialMissileHudState().text}</small></button><button type="button" class="th-mslaim" data-trial-cmd="mslaim" data-th="mslaim" title="ミサイルの照準（L）" aria-label="ミサイルの照準を切り替え" ${trial.launchers.length?'':'hidden'}>${TRIAL_MSL_AIM_NAME[trial.mslAim||'auto']}</button>
  ${trialSwKinds().length?`<button type="button" class="th-sw" data-trial-cmd="sw" data-th="sw" aria-label="超兵器発射">超兵器<small data-th="swstate">充電</small></button>${(trial.p?.sw?.length||0)>1?`<button type="button" class="th-swmode" data-trial-cmd="swnext" data-th="swmode" aria-label="発射する超兵器を選択">全門</button>`:''}<p class="th-swinfo${trialSwKinds().includes('sbeam')?'':' low'}" data-th="swinfo" aria-live="off" hidden></p>`:''}
  <i class="th-lead" data-th="lead" hidden aria-hidden="true"></i>
- <p class="th-keys">${moving(`W/S スロットル · A/D ${G?'左右':'舵'} · R/F 上げ下げ · Q/E ロール · `)}Space 射撃 · C 斉射/連続${sea(' · T 随伴艦')} · M ミサイル · L ミサイル照準${trialSwKinds().length?' · B 超兵器'+((trial.p?.sw?.length||0)>1?' · N 発射する砲を選択':''):''}${trialHasFoils()?' · O Sフォイル':''} · G 主砲照準${sea(' · J 星図')} · H スクリーンショット${moving(` · Z 水平復帰 · X ${G?'直進':'舵中央'}`)} · V 視点 · ドラッグで照準 · ホイールで距離</p>`;
+ <p class="th-keys">${walk?'W/S 歩く速さ · A/D 左右 · ':moving(`W/S スロットル · A/D ${G?'左右':'舵'} · R/F 上げ下げ · Q/E ロール · `)}Space 射撃${second?' · U 射撃2':''}${many?' · Y 武装を選ぶ':''} · C 斉射/連続${sea(' · T 随伴艦')} · M ミサイル · L ミサイル照準${trialSwKinds().length?' · B 超兵器'+((trial.p?.sw?.length||0)>1?' · N 発射する砲を選択':''):''}${trialHasFoils()?' · O Sフォイル':''} · G 主砲照準${sea(' · J 星図')} · H スクリーンショット${fly(' · Z 水平復帰')}${moving(` · X ${G?'直進':'舵中央'}`)} · V 視点 · ドラッグで照準 · ホイールで距離</p>`;
 }
 function trialBindHud(hud){
  const throttle=hud.querySelector('[data-th-throttle]');
@@ -9961,6 +10407,9 @@ function trialBindHud(hud){
  fire?.addEventListener('pointerdown',e=>{e.preventDefault();fire.setPointerCapture(e.pointerId);trial.fire=true;fire.classList.add('on');});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])fire?.addEventListener(ev,()=>{trial.fire=false;fire.classList.remove('on');});
  fire?.addEventListener('contextmenu',e=>e.preventDefault());
+ const fire2=hud.querySelector('[data-th-fire2]');fire2?.addEventListener('pointerdown',e=>{e.preventDefault();fire2.setPointerCapture(e.pointerId);trial.fire2=true;fire2.classList.add('on');});
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])fire2?.addEventListener(ev,()=>{trial.fire2=false;fire2.classList.remove('on');});
+ fire2?.addEventListener('contextmenu',e=>e.preventDefault());if(typeof trialWeaponHud==='function')trialWeaponHud();
 }
 // 4c The reactor load next to the throttle: power in use ÷ the generation currently available from all reactors
 // (aux included, after damage, heat and fuel limits) (trial.power.load, the figure the
@@ -9979,22 +10428,22 @@ const trialSpeedText=v=>Math.abs(v)>=1e5?`${num(Math.round(v/1000))} km/s`:Math.
 function trialHudUpdate(full){
  const hud=$('#trialHud');if(!hud||!trial.on&&!full)return;trialFoilUpdateControls();const a=trialAttitude(),q=k=>hud.querySelector(`[data-th="${k}"]`),set=(k,v)=>{const e=q(k);if(e&&sourceText(e) !== String(v))e.textContent=v;};
  const v=trial.vf,p=trial.p,max=trialMaxRates(),deg=x=>x*180/Math.PI;
- set('speed',trialSpeedText(v));set('head',String(Math.round(a.heading)%360).padStart(3,'0')+'°');set('alt',trial.ground?trialGroundText():trialSys().noBody?'—':`${(a.alt/1000).toFixed(1)} km`);
+ if(trial.walk)set('speed',trialWalkText(v));else set('speed',trialSpeedText(v));if(typeof trialWeaponHud==='function')trialWeaponHud();set('head',String(Math.round(a.heading)%360).padStart(3,'0')+'°');set('alt',trial.ground?trialGroundText():trialSys().noBody?'—':`${(a.alt/1000).toFixed(1)} km`);
  set('pitch',`${deg(a.pitch)>=0?'+':''}${deg(a.pitch).toFixed(1)}°`);const b=deg(a.bank);set('bank',Math.abs(b)<.05?'0.0°':`${b>0?'右':'左'} ${Math.abs(b).toFixed(1)}°`);
  set('where',trialWhere());trialSelfUpdate(hud);trialHyperUpdate(hud);trialFlightReadouts(hud);
  const s=Math.floor(trial.t);set('clock',`T+${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`);set('cam','視点 '+trialCamName(trial.camMode));set('camq',trialCamName(trial.camMode));
- const r=trial.rec,g=trial.gun;const B=trial.battle;if(B&&!B.plan?.targets){const foes=B.b.units.filter(u=>u.team===1&&!u.sortie/* 2026-12-18 #127 ships, not their craft */),up=foes.filter(u=>!u.dead&&!C.outOfAction(u)&&!u.absent).length,last=B.ticker[B.ticker.length-1];set('records',`戦況　敵 ${up}/${foes.length} 隻 · 撃沈 ${foes.filter(u=>u.dead).length} · 戦闘不能 ${foes.filter(u=>!u.dead&&u.out).length} · 射撃 ${num(g.shots)} 発 / 命中 ${num(Math.round(g.hits))}${last?' ｜ '+last.text:''}`);}else set('records',`公試記録　${trial.still?'':`${trial.ground?'最高速度':'最高速力'} ${trialSpeedText(r.top)} · 0→全速 ${r.accel==null?(r.run?'計測中…':'—'):Math.round(r.accel)+' 秒'} · ${trial.ground?'旋回径':'全舵旋回径'} ${r.turn==null?'—':(r.turn/1000).toFixed(1)+' km'} · `}射撃 ${num(g.shots)} 発${g.missiles?` · ミサイル ${num(g.missiles)} 発`:''} / 命中 ${num(Math.round(g.hits))} / 撃破 ${g.kills}${g.pdKills?` · 点防御 撃墜 ${g.pdKills}`:''}${trialSwRecord()}`);
+ const r=trial.rec,g=trial.gun;const B=trial.battle;if(B&&!B.plan?.targets){const foes=B.b.units.filter(u=>u.team===1&&!u.sortie/* 2026-12-18 #127 ships, not their craft */),up=foes.filter(u=>!u.dead&&!C.outOfAction(u)&&!u.absent).length,last=B.ticker[B.ticker.length-1];set('records',`戦況　敵 ${up}/${foes.length} 隻 · 撃沈 ${foes.filter(u=>u.dead).length} · 戦闘不能 ${foes.filter(u=>!u.dead&&u.out).length} · 射撃 ${num(g.shots)} 発 / 命中 ${num(Math.round(g.hits))}${last?' ｜ '+last.text:''}`);}else set('records',`公試記録　${trial.still?'':`${trial.ground?'最高速度':'最高速力'} ${trial.walk?trialWalkText(r.top):trialSpeedText(r.top)} · 0→全速 ${r.accel==null?(r.run?'計測中…':'—'):Math.round(r.accel)+' 秒'} · ${trial.ground?'旋回径':'全舵旋回径'} ${r.turn==null?'—':trial.walk?trialDistText(r.turn):(r.turn/1000).toFixed(1)+' km'} · `}射撃 ${num(g.shots)} 発${g.missiles?` · ミサイル ${num(g.missiles)} 発`:''} / 命中 ${num(Math.round(g.hits))} / 撃破 ${g.kills}${g.pdKills?` · 点防御 撃墜 ${g.pdKills}`:''}${trialSwRecord()}`);
  const rp=q('records');if(rp)rp.hidden=!trialRecordsOn();set('recbtn',trialRecordsOn()?'記録を隠す':'記録を表示');set('swarcbtn',trial.swArc===false?'超兵器の射界を表示':'超兵器の射界を隠す');
  const w=q('warn');if(w){const hint=trialArcHint(),txt=trialPropulsionWarning()||trialCraftSystemsWarning()||trial.warn||(trial.controlBrake?trial.controlSpeed>=trialTopSpeed(trialSystemsUnit())*(1-1e-9)?'最高速度まで減速中':'管制速度まで減速中':'')/* 2026-12-09 #97 the governor's notice, after every warning of the step (the atmosphere, the edge, a friend in the line of fire, a patrol alert): trial.warn is cleared each step and the others test it, so set there it either never showed or hid them (browser check, regression review) */||(trial.level?'姿勢を水平に戻しています…':'')||hint;w.hidden=!txt;if(sourceText(w) !== String(txt))w.textContent=txt;}
- const bar=q('speedbar');if(bar)bar.style.height=(trialMainOutput()*100).toFixed(1)+'%';
+ const bar=q('speedbar');if(bar)bar.style.height=((trial.walk?Math.abs(trial.walk.w.go):trialMainOutput())*100).toFixed(1)+'%';
  const throttle=trialThrottleCommand(),lever=hud.querySelector('[data-th-throttle]');if(lever&&Number(lever.value)!==throttle*100)lever.value=String(throttle*100);
  const row=hud.querySelector('[data-th-row="rudder"]');if(row){row.querySelector('.ord').style.left=((trial.rudder+2)/4*100)+'%';row.querySelector('.act').style.left=(C.clamp(trial.w[1]/(max[1]||1),-1,1)*50+50).toFixed(1)+'%';}set('rudder',trialRudderText());
  const aim=trial.aim,held=trial.heldLock;if(held&&held!==aim?.lock)set('range',`${GUN_MODES.enemy.name} · ${held.ship&&!trial.ground?'敵艦':'標的'} ${trialDistText(tv.len(tv.sub(held.pos,trial.P)))}`);else set('range',aim?(aim.lock?(aim.lock.ship&&!trial.ground?'敵艦 ':aim.lock.kind==='craft'?(trial.battle?'敵機 ':'標的機 '):'標的 '):'')+trialDistText(aim.dist):'—');hud.querySelector('.th-reticle')?.classList.toggle('lock',!!aim?.lock);
- const all=trial.turrets,ts=all.filter(t=>!t.pd),pdl=all.filter(t=>t.pd&&!t.dead),pdOn=pdl.filter(t=>t.pdTarget).length,pdFire=pdl.filter(t=>t.firing).length,ready=ts.filter(t=>t.ready).length,loaded=ts.filter(t=>t.ready&&t.reload<=0).length,blocked=ts.filter(t=>t.arc&&t.clearDir&&!t.clear).length,out=ts.filter(t=>!t.arc).length,turning=ts.length-ready-blocked-out;
+ const all=trial.turrets,every=trial.weapon==null||typeof trialGunPulled!=='function'||trialWeaponChosen()?.gun===false,ts=all.filter(t=>!t.pd&&(every||trialGunPulled(t,true,false))/* 2026-12-24 the guns of the weapon chosen (every gun while a launcher is) */),pdl=all.filter(t=>t.pd&&!t.dead),pdOn=pdl.filter(t=>t.pdTarget).length,pdFire=pdl.filter(t=>t.firing).length,ready=ts.filter(t=>t.ready).length,loaded=ts.filter(t=>t.ready&&t.reload<=0).length,blocked=ts.filter(t=>t.arc&&t.clearDir&&!t.clear).length,out=ts.filter(t=>!t.arc).length,turning=ts.length-ready-blocked-out;
  const pw=trial.power,en=trial.energy,ef=en&&en.cap>0?en.E/en.cap:0,load=pw?.load||0,nochg=ts.filter(t=>t.charge<=0).length,starved=ts.filter(t=>t.ready&&t.reload<=0&&en&&en.E<trialShotEnergyTT(t)*(t.costK??1)).length,fireable=Math.max(0,loaded-starved),thrust=pw?.engF??0;
  trialLoadMeter(hud,pw);
  // The throttle readout under the lever, with the thrust limit when the reactor cannot feed the whole order.
- {const t=trialThrottleCommand();set('tele',(t<0?'後進 ':'')+(Math.abs(t)*100).toFixed(1)+'%'+(thrust<.98&&Math.abs(t)>0?` · 推力 ${Math.round(thrust*100)}%`:''));}
+ if(trial.walk){const t=trialThrottleCommand();set('tele',t>0?(t*100).toFixed(1)+'%':'停止');}else{const t=trialThrottleCommand();set('tele',(t<0?'後進 ':'')+(Math.abs(t)*100).toFixed(1)+'%'+(thrust<.98&&Math.abs(t)>0?` · 推力 ${Math.round(thrust*100)}%`:''));}
  const gn=q('guns'),gs=q('gunstat');if(gn&&gs){
   // Each figure carries a full and a short label; the layout picks which shows.
   const it=(cls,l,sh,v)=>`<span class="${cls}"><em class="l">${l}</em><em class="s">${sh}</em> ${v}</span>`,eCls=ef<.25?'ng':ef<.6?'wait':'ok',lCls=load>=1.15?'ng':load>=.95?'wait':'ok';
@@ -10010,7 +10459,7 @@ function trialHudUpdate(full){
 }
 // In a battle, a locked enemy that most guns cannot reach gets a hint: the
 // batteries bear when the target is above the deck, so pitch or roll toward it.
-function trialArcHint(){const B=trial.battle,ts=trial.turrets,lk=trial.aim?.lock;if(!B||B.result||!lk?.ship||!ts.length||trial.jump)return '';const live=ts.filter(t=>!t.dead),bad=live.filter(t=>!t.arc||t.arc&&t.clearDir&&!t.clear).length;return live.length&&bad>=live.length*.7?trial.ground?trial.still?'主砲の射界外です':'主砲の射界外 — 車体の向きを変えてください':'主砲の射界外 — 機首を下げるかロールして、甲板を敵艦に向けてください':'';}
+function trialArcHint(){const B=trial.battle,ts=trial.turrets,lk=trial.aim?.lock;if(!B||B.result||!lk?.ship||!ts.length||trial.jump)return '';const every=trial.weapon==null||trialWeaponChosen()?.gun===false,live=ts.filter(t=>!t.dead&&(every||trialGunPulled(t,true,false))),bad=live.filter(t=>!t.arc||t.arc&&t.clearDir&&!t.clear).length;return live.length&&bad>=live.length*.7?trial.ground?trial.still?'主砲の射界外です':'主砲の射界外 — 車体の向きを変えてください':'主砲の射界外 — 機首を下げるかロールして、甲板を敵艦に向けてください':'';}
 function trialWhere(){const s=trialSys();if(trial.ground)return `公試 · ${s.name} 地上`;if(trial.jump?.phase==='tunnel')return 'ハイパースペース';return (trial.mode==='battle'&&!trial.battlePlan?.sandbox?'艦隊戦':trial.returnTo==='title'?'パトロール':'公試')+' · '+s.name+(s.planet.ring?'軌道 · '+(s.planet.ringName||'造船リング'):trial.rts?'星系':s.noBody?'深宇宙':trialOrbitName(s));}
 // 2026-12-02 The orbit layer the ship is in (R.SPACE.layers, by altitude over the surface): a trial begun far out no longer reads "low orbit".
 function trialOrbitName(s){const L=Rts.SPACE.layers,P=trial.P,h=Array.isArray(P)&&s.planet?.radius>0?Math.hypot(P[0],P[1],P[2])-s.planet.radius:0;return (L.find(l=>h<l.top)||L[0]).name;}/* (a system with no radius given, or no ship placed yet, reads low orbit, as before) */
@@ -10085,6 +10534,8 @@ function trialCommand(cmd){
  if(!trial.on)return;if(trial.cine)spaceCineEnd();
  if(trial.ground&&(cmd==='map'||cmd==='start'||cmd.startsWith('jump:')||/^(spawn|wing)/.test(cmd))){toast('地上の公試では使いません');return;}/* #181 */
  if(trial.still&&/^(tele|idle|rudder|level$|center$|neutral$)/.test(cmd))return;
+ if(cmd==='weapons'){trialWeaponList();return;}if(cmd==='wnext'){trialWeaponNext();return;}if(cmd.startsWith('weapon:')){const c=trialWeaponChoices()[+cmd.slice(7)];if(c)trialWeaponPick(c[0]);return;}if(trial.weaponSwitch&&cmd===trial.weaponSwitch.kind+'-toggle')trial.weaponSwitch=null;/* 2026-12-24 */
+ if(trial.walk&&(cmd==='level'||cmd==='neutral')){trial.rudder=0;return;}
  if(cmd==='tele+')trialSetThrottle(trialThrottleCommand()+.01);else if(cmd==='tele-')trialSetThrottle(trialThrottleCommand()-.01);
  else if(cmd==='idle')trialSetThrottle(0);
  else if(cmd==='pd-auto')trialSetDefense(!trialDefenseEnabled());
@@ -10114,7 +10565,7 @@ function trialCommand(cmd){
  else if(cmd==='shot'){shotSet(!shot.on);return;}
  else if(cmd==='mute'){sndToggle();return;}
  else if(cmd==='pause'){trialPause();return;}
- else if(cmd==='missile'){if(!trial.launchers.length){toast('ミサイル発射管がありません');return;}trial.mslOrder=true;}
+ else if(cmd==='missile'){if(!trial.launchers.length){toast('ミサイル発射管がありません');return;}trial.mslOrder=true;trial.mslAgain=false;}
  else if(cmd==='mslaim'){const i=(TRIAL_MSL_AIM.indexOf(trial.mslAim||'auto')+1)%TRIAL_MSL_AIM.length;trial.mslAim=TRIAL_MSL_AIM[i];toast('ミサイルの照準：'+TRIAL_MSL_AIM_NAME[trial.mslAim]);const b=$('#trialHud [data-th="mslaim"]');if(b)b.textContent=TRIAL_MSL_AIM_NAME[trial.mslAim];}
  else if(cmd==='sw')trialSwFire();
  else if(cmd==='swmode'||cmd==='swnext')trialSwMode();
@@ -10703,8 +11154,8 @@ const trialCanSpawn=()=>!trial.ground/* #181 the ground has its own marks only *
 const trialSpawnJumping=()=>!!trial.jump;
 function trialHudRemount(){const hud=$('#trialHud');if(!hud||!trial.on||trial.spectate)return;
  // The controls being held belong to the elements that go away: their release would never arrive.
- /* 2026-11-26 the spawn card stays open over a remount: the trial's targets arrive a few seconds into the flight and remount the HUD, which closed a card the player had just opened (its buttons went away under the finger) */const spawnOpen=!!$('#thSpawn')&&!$('#thSpawn').hidden;
- trial.stick={x:0,y:0};trial.fire=false;hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);if(spawnOpen){const c=$('#thSpawn');if(c){c.hidden=false;trialSpawnRender();}}}
+ /* 2026-11-26 the spawn card stays open over a remount: the trial's targets arrive a few seconds into the flight and remount the HUD, which closed a card the player had just opened (its buttons went away under the finger) */const spawnOpen=!!$('#thSpawn')&&!$('#thSpawn').hidden,weaponsOpen=!!$('#thWeapons')&&!$('#thWeapons').hidden/* 2026-12-24 and so does the weapon list */;
+ trial.stick={x:0,y:0};trial.fire=trial.fire2=false;hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);if(spawnOpen){const c=$('#thSpawn');if(c){c.hidden=false;trialSpawnRender();}}if(weaponsOpen)trialWeaponList(true);}
 function trialSandboxEnd(){const put=!!trial.battle?.b?.units?.some(u=>u.trialSpawned||u.wing)/* ships or craft put out */;trial.mode='trial';trial.battlePlan=null;trial.hitcam=null;trialReset();trialHudRemount();toast(put?'出した艦を片づけ、公試を再開始しました':'公試を再開始しました');}
 // A stationary target holds still and fires nothing: guns, launchers, superweapons (which Core fires and turns the
 // bow for unless order.sw is false) and automatic point defence.
@@ -10843,10 +11294,10 @@ function trialFlyAdopt(a,u,kept=null){
  if(view)view.loadFleet(a.key,a.geometry);/* a redraw rebuild keeps only the flown ship's model */
  const bank=a.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);
  Object.assign(trial,{P:spaceWorld(u),V:spaceVel(u),R:spaceRotU(B.E,u),w:[0,0,0],rudder:0,level:false,vf:0,thrust:0,camF:null,warn:'',aim:null,lead:null,mslOrder:false,gunTarget:null,heldLock:null,fire:false,fireKey:false,stick:{x:0,y:0},keyStick:{x:0,y:0},
-  energy:{E:Math.min(bank,Number.isFinite(u.energy)?u.energy:bank),cap:bank},engF:0,thrustWant:0,mainThrustShare:0,steeringWant:0,turnUse:0,power:null,propulsion:null,systemsUnit:null,swSelect:'all',swSolo:null,surfaceTurretPoses:new Map()});
+  energy:{E:Math.min(bank,Number.isFinite(u.energy)?u.energy:bank),cap:bank},engF:0,thrustWant:0,mainThrustShare:0,steeringWant:0,turnUse:0,power:null,propulsion:null,systemsUnit:null,swSelect:'all',swSolo:null,surfaceTurretPoses:new Map(),fire2:false,fireKey2:false});if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.throttle=C.clamp(tv.len(trial.V)/Math.max(1,a.p.maxSpeed),0,1);
- u.manual=true;delete u.pass;delete u.trialParked;u.order={...u.order,power:trial.powerMode,volley:trial.volley==='salvo'?'salvo':'stream'};B.me=u;B.modIndex=new Map((a.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null));
- if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((L*1.35+260*trialCamPad(L))*Math.max(1,.95/asp));if(trial.camMode==='cockpit')trial.chaseR=r;else view.cam.r=r;}
+ u.manual=true;delete u.pass;delete u.trialParked;u.order={...u.order,power:trial.powerMode,volley:trial.volley==='salvo'?'salvo':'stream'};B.me=u;if(typeof trialWeaponKeep==='function')trialWeaponKeep();if(kept?.turrets)trialPilotFiringOrder(true);/* its guns kept the turns of what was chosen in it then */B.modIndex=new Map((a.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null));
+ if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((Math.max(L*1.35,(trial.walk?.w.h||0)*5)/* 2026-12-24 a walker's legs are in the picture too */+260*trialCamPad(L))*Math.max(1,.95/asp));if(trial.camMode==='cockpit')trial.chaseR=r;else view.cam.r=r;}
  for(const t of trial.turrets){const i=B.modIndex.get(t.id);t.dead=i!=null&&u.mods[i]<=0;}for(const l of trial.launchers){const i=B.modIndex.get(l.id);l.dead=i!=null&&u.mods[i]<=0;}
  trialDust();trialFoilReset();trialCraftSystemsReset();spaceSync();spaceOrders(B.b);spaceRefresh();trialHudRemount();
 }
@@ -10899,10 +11350,10 @@ function spaceBattleInit(plan){
  // the streaks are seen side-on, in an echelon one ship after another. They
  // arrive a little above the flagship's plane, where dorsal batteries bear.
  const n=plan.foes.length;plan.foes.forEach((x,i)=>{const u=C.fleetUnit('e'+i,x.key,x.p,1),gap=Math.max(2600,x.p.len*2.2);u.name=x.name;u.pos=[17000+i*gap*.55,500+(i%3)*450,5000+i*gap*.8];u.yaw=-Math.PI*.8;u.absent=true;u.warp={at:3+i*.6,t:0};units.push(u);});
- const b=C.fleetBattle(units,true);b.seed=(Math.random()*2**31)|0;C.fleetPrepareCollision?.(units);
+ const b=C.fleetBattle(units,true),armed=typeof trialWeaponHold==='function'&&trialWeaponHold();b.seed=(Math.random()*2**31)|0;C.fleetPrepareCollision?.(units);
  if(plan.air?.wings?.length){C.fleetAirSetup(b,plan.air.wings,plan.air.profiles,{});const held=Object.entries(b.air?.log?.held||{}).reduce((n,[id,x])=>n+(b.units.find(u=>u.id===id)?.team===0?x:0),0)/* ours only (regression review 6) */;if(held)toast(`運用甲板に載らない艦載機（運用甲板の無い艦の機体を含む） ${held} 機は艦内に残ります`);}/* 2026-12-18 #127 the ships' own craft (spaceAirPlan); homes 'me', 'a<i>', 'e<i>' as above */;
  trial.battle={b,O,E,acc:0,extra:new Map(),seen:0,result:null,orderT:0,me,plan,ticker:[],modIndex:new Map((trial.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null)),kills:0,disabled:0,sandbox:!!plan.sandbox};
- trial.targets=[];trial.vbolts=[];spaceRefresh(0);
+ trial.targets=[];trial.vbolts=[];spaceRefresh(0);if(typeof trialWeaponKeep==='function')trialWeaponKeep(armed);
 }
 const spaceRot=(E,yaw)=>{const c=Math.cos(yaw),s=Math.sin(yaw),a=trialApply(E,[c,0,s]),b=trialApply(E,[0,1,0]),d=trialApply(E,[-s,0,c]);return [...a,...b,...d];};
 // World position of a unit, carried forward by its velocity between model steps.
@@ -11037,7 +11488,7 @@ function spaceAttStep(dt){
   const v=u.velocity||[0,0,0],h=Math.hypot(v[0],v[2]);let p=0,r=0;
   if(u.fall){p=-u.fall.pitch;r=u.fall.roll*Math.min(1,u.fall.t/25);}
   else if(!u.out&&!u.towedBy){p=C.clamp(Math.atan2(v[1],Math.max(80,h))*.7,-.32,.32);r=C.clamp(-(u.turnK||0)*.1,-.12,.12);}
-  a.p+=(p-a.p)*k;a.r+=(r-a.r)*k;a.v=[...v];}
+  a.p+=(p-a.p)*k;a.r+=(r-a.r)*k;a.v=[...v];if(typeof spaceMountStep==='function')spaceMountStep(u,dt);/* 2026-12-24 its head and guns turn toward what it fires at */}
 }
 function spaceRotU(E,u){
  const R=spaceRot(E,u.yaw),a=spaceAtt.get(u);if(!a||Math.abs(a.p)+Math.abs(a.r)<1e-4)return R;
@@ -11149,7 +11600,7 @@ function spaceBumps(list){
 // A collision of the flown ship: the model's share of the separation and of the
 // impulse moves the flight model, with a jolt on the screen.
 function spaceBump(me){
- const B=trial.battle,b=me?.bump;if(!b||!B)return;me.bump=null;
+ const B=trial.battle,b=me?.bump;if(!b||!B)return;me.bump=null;if(trial.walk)trial.walk.G=tv.add(trial.walk.G,trialApply(B.E,b.dp));/* its feet are moved with it */
  trial.P=tv.add(trial.P,trialApply(B.E,b.dp));trial.V=tv.add(trial.V,trialApply(B.E,b.dv));trial.vf=tv.dot(trial.V,trialCol(trial.R,0));
  if(b.vn>C.HULL_HIT.min){trial.hitFlash=Math.min(1,(trial.hitFlash||0)+C.clamp(b.vn/60,.15,.8));if(performance.now()-(trial.bumpToast||0)>2500){trial.bumpToast=performance.now();toast(`衝突（相対速度 ${Math.round(b.vn)} m/s）`);}}
 }
@@ -11532,7 +11983,7 @@ function swFxPoints(dt){
  trial.swfx=trial.swfx.filter(e=>e.life>0);return out;
 }
 function spaceSurfaceTurretPose(a,target,rest,mount,asset){
- const foil=asset.geometry.foils?.find(f=>f.id===rest.foilId),X=foil&&Gfx.foilTransform?Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??1):null,I=[1,0,0,0,1,0,0,0,1],pivot=X?X.point(rest.pivot):rest.pivot,base=rest.fw;
+ const foil=asset.geometry.foils?.find(f=>f.id===rest.foilId),X=foil&&Gfx.foilTransform?Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??1):spaceGunLink(a,rest.id),I=[1,0,0,0,1,0,0,0,1],pivot=X?X.point(rest.pivot):rest.pivot,base=rest.fw;
  const cache=trial.surfaceTurretPoses||(trial.surfaceTurretPoses=new Map()),key=a.id+':'+rest.id;let aim=mount.fixed?I:cache.get(key)?.aim||I;
  if(rest.authored){
   let [yaw,elevation]=cache.get(key)?.angles||[0,0];
@@ -11545,6 +11996,21 @@ function spaceSurfaceTurretPose(a,target,rest,mount,asset){
  }
  const rot=X?m3Mul(X.rot,aim):aim,pose={mesh:rest.mesh,pivot:pivot.slice(),rot,aim,fit:mount.id};cache.set(key,pose);return pose;
 }
+// 2026-12-24 (user「この映像と同様の撃ち方、動き方が出来る別パーツ。もしくは砲旋回用のパーツを作って」) What turns on a battle's vehicle (its model's rig, Core Motion): the mounts turn toward what it fires at, each by its own
+// rate, and back when it fires at nothing, and a barrel runs back when a shot leaves it. Joints stand as built. The computed fight knows no turning over time (Core mountsAt), so this is its picture alone.
+// null: nothing on the model turns.
+const spaceMounts=new WeakMap();
+function spaceMountPose(a){
+ const asset=a.key===trial.asset?.key?trial.asset:typeof fleet!=='undefined'?fleet.assets.get(a.key):null,rig=asset?.geometry?.rig;if(!rig?.links?.some(l=>l.kind!=='joint'))return null;
+ let q=spaceMounts.get(a);if(q?.rig!==rig){q={rig,center:asset.geometry.center,state:[],T:[],at:null,t:0,shots:new Map(),volleys:0};C.Motion.place(rig,q.T,q.state);spaceMounts.set(a,q);}return q;
+}
+function spaceMountStep(a,dt){
+ const q=spaceMountPose(a);if(!q)return;const B=trial.battle,t=a.firingAt!=null&&!a.out?B.b.units.find(t=>t.id===a.firingAt&&!t.dead):null;q.t+=dt;
+ q.rig.links.forEach((l,i)=>{if(l.kind!=='gun')return;const s=q.shots.get(l.id);q.state[i]=s&&q.t>=s.t?C.Motion.kick(l,q.t-s.t,s.cycle):0;});
+ C.Motion.aim(q.rig,q.T,q.state,t?tv.add(trialApplyT(spaceRotU(B.E,a),tv.sub(spaceWorld(t),spaceWorld(a))),q.center):null,a.out?0:dt);
+}
+// The placement of the part a gun stands on (Gfx.linkTransform), null when that does not turn.
+function spaceGunLink(a,id){const q=spaceMountPose(a),i=q?q.rig.links.findIndex(l=>l.fits.includes(id)):-1;return i>=0&&typeof Gfx!=='undefined'?Gfx.linkTransform(q.T[i]):null;}
 // Turret meshes look up their mount every frame; index each profile's mounts
 // by id once (the first mount with an id, as find() returned).
 const spaceMountIndex=new WeakMap();
@@ -11556,14 +12022,14 @@ function spaceSurfaceTurrets(a,target){
 function spaceShotEmitter(a,t,index,ion=false,sourceFit,sourceMuzzle){
  if(!a.p?.surface)return {pos:spaceHullPoint(a,.4),fixed:false};
  const cells=(a.surfaceLastFire?.cells||[]).filter(c=>c.energy>0&&(ion?c.ion>0:c.gun>0));if(!cells.length)return null;
- const cell=sourceFit==null?cells[index%cells.length]:cells.find(c=>c.fit===sourceFit);if(!cell)return null;const mount=a.p.surface.mounts.find(m=>m.id===cell.fit);if(!mount)return null;
+ const turned=spaceMountPose(a);if(turned&&!index)turned.volleys++;/* 2026-12-24 its guns are seen firing in turn: a small vehicle's volley is one bolt, always the first gun's before */const cell=sourceFit==null?cells[(index+(turned?.volleys||0))%cells.length]:cells.find(c=>c.fit===sourceFit);if(!cell)return null;const mount=a.p.surface.mounts.find(m=>m.id===cell.fit);if(!mount)return null;
  const asset=a.key===trial.asset?.key?trial.asset:typeof fleet!=='undefined'?fleet.assets.get(a.key):null,g=asset?.geometry,turret=g?.turrets?.find(q=>q.id===mount.id),foil=turret?.foilId!=null?g.foils?.find(f=>f.id===turret.foilId):null,offset=a.p.surface.offset||g?.center||[0,0,0];
  if(!mount.broadsideBattery&&!turret?.broadsideBattery&&!mount.fixed&&turret?.mesh&&(!mount.authored||turret.authored)){const pose=spaceSurfaceTurretPose(a,t,turret,mount,asset),R=spaceRotU(trial.battle.E,a),relative=tv.add(tv.sub(turret.origin,turret.pivot),turret.fw,mount.barrelLength||0),muzzle=pose.muzzles?.[index%pose.muzzles.length]||tv.add(pose.pivot,trialApply(pose.rot,relative));return {pos:tv.add(spaceWorld(a),trialApply(R,tv.sub(muzzle,g.center))),dir:tv.norm(trialApply(R,pose.fw||trialApply(pose.rot,turret.fw))),fixed:false,fit:mount.id,cell:mount.cell,unit:a.id};}
- let posePoint=p=>p,poseDirection=v=>v;if(foil&&typeof Gfx!=='undefined'&&Gfx.foilTransform){const X=Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??1);posePoint=p=>tv.sub(X.point(tv.add(p,offset)),offset);poseDirection=v=>X.direction(v);}
+ let posePoint=p=>p,poseDirection=v=>v;const X=foil&&typeof Gfx!=='undefined'&&Gfx.foilTransform?Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??1):spaceGunLink(a,mount.id);if(X){posePoint=p=>tv.sub(X.point(tv.add(p,offset)),offset);poseDirection=v=>X.direction(v);}
  const R=spaceRotU(trial.battle.E,a),origin=spaceWorld(a),renderOffset=tv.sub(offset,g?.center||offset),world=p=>tv.add(origin,trialApply(R,tv.add(posePoint(p),renderOffset))),pivot=world(mount.pivot||mount.center),direction=mount.fixed?tv.norm(trialApply(R,poseDirection(mount.dir||[1,0,0]))):tv.norm(tv.sub(spaceWorld(t),pivot)),pos=mount.fixed?world(mount.muzzle||mount.center):tv.add(pivot,direction,mount.barrelLength||0);
  if(mount.broadsideBattery||mount.trenchAggregate||turret?.broadsideBattery){const mouths=mount.muzzles?.length?mount.muzzles:turret?.muzzles?.map(p=>tv.sub(p,offset));if(!mouths?.length)return null;const explicit=sourceFit===mount.id&&Array.isArray(sourceMuzzle)&&sourceMuzzle.length===3&&sourceMuzzle.every(Number.isFinite)?sourceMuzzle:null;return {pos:world(explicit||mouths[index%mouths.length]),dir:direction,fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};}
  if(mount.authored){let want=trialApplyT(R,direction);if(foil&&Gfx.foilTransform)want=trialApplyT(Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??1).rot,want);const [yaw,elevation]=mount.fixed?[0,0]:C.authoredTurretAngles(mount.authored,want),limits=mount.authored.limits||C.AUTHORED_TURRET_LIMITS,p=C.aimAuthoredTurret(mount.authored,limits.yaw!=null?C.clamp(yaw,-limits.yaw,limits.yaw):yaw,C.clamp(elevation,limits.lo,limits.hi));return {pos:world(p.muzzles[index%p.muzzles.length]),dir:tv.norm(trialApply(R,poseDirection(p.fw))),fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};}
- return {pos,dir:direction,fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};
+ const at=X&&mount.trav!=null?tv.norm(tv.sub(spaceWorld(t),pos)):null;return {pos,dir:at&&C.dot(direction,at)<Math.cos(12*Math.PI/180)/* its picture is still turning; the computed fight has it there already */?at:direction,fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};
 }
 function spaceShots(shots){
  shots=shots.flatMap(s=>s.packets?.length?s.packets.map(p=>({...s,...p,packets:undefined})):s);
@@ -11577,7 +12043,7 @@ function spaceShots(shots){
   // longest band for every bolt, a short-band ship hit up to three times Core's expectation).
   const bandOf=s.bolt?spaceBoltBands(a,t):null;
   const made=[];for(let i=0;i<n;i++){const ionBolt=!!s.bolt&&(s.bolt.ion>0&&(s.bolt.gun<=0||i<Math.max(1,Math.round(n*s.bolt.ion/(s.bolt.gun+s.bolt.ion))))),emitter=spaceShotEmitter(a,t,i,s.bolt?ionBolt:!!s.ion,s.sourceFit,s.sourceMuzzle)/* #75 physics review (2026-12-07): a damage-carrying bolt comes from a cell of its own kind (a gun bolt from a gun, an ion bolt from an ion gun), so it flies that mount's rule; before, every bolt of an ion-led volley came from ion cells and every bolt of a gun-led one from gun cells */;if(!emitter)continue;const from=emitter.pos,tw=spaceWorld(t),delay=sv?Math.random()*.12:Math.random()*SPACE_RULES.step,tof=(()=>{let x=C.len(C.sub(tw,from))/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed);if(s.bolt)for(let k=0;k<3;k++)x=tv.len(tv.sub(tv.add(tw,spaceVel(t),x+delay),from))/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed);return x+(s.bolt?delay:0);})()/* a damage-carrying bolt leads the target over its launch delay and its real flight time (three fixed-point steps; physics review 2026-11-17) */,to=tv.add(tw,spaceVel(t),tof),d=tv.sub(to,from),dist=tv.len(d),mount=a.p.surface?.mounts.find(m=>m.id===emitter.fit),own=s.bolt&&(ionBolt||C.GUN_BANDS[mount?.band]?.range&&mount.gun>0)?spaceMountBoltReach(a,mount,ionBolt):null/* #75 (2026-12-07): a mounted bolt flies its mount's own rule reach and spreads as surfaceFleetFire's hit chance for that mount; a gun bolt only from a mount that carries guns (physics review) */,picked=s.bolt&&!own?bandOf():null/* the same draw as before: a gun bolt with no mount band (or no gun on its mount) draws its band */,reach=s.bolt?(own?own.life:picked.life)+spaceBoltLifeMargin(from,spaceWorld(a),spaceVel(t),tof)/* #75 physics review: Core fires to the reach from the shooter's centre to the target's hull at the moment of fire; the bolt starts at the muzzle and meets a target that moves over its flight */:s.ion?C.GUN_BANDS.long.range:C.GUN_BANDS[mount?.band]?.range||C.fleetReach(a.p),direction=s.bolt?C.gunScatter(tv.norm(d),a.p,own?own.spread:picked.spread,own?own.fire:C.fleetSystems(a).fire,Math.random,Number.isFinite(s.bolt.aim)?s.bolt.aim:Number.isFinite(a.aim)?a.aim:undefined)/* v27 a damage-carrying bolt flies at the lead point with the ship's aim convergence, as Core's hit chance assumes (physics review 2026-11-17) */:C.gunScatter(emitter.dir||tv.norm(d),a.p,reach,C.fleetSystems(a).fire);if(dist<1)continue;
-   const boltMps=C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed/* 2026-12-17 R24: the ship's bolts fly at its guns' own speed */;trial.vbolts.push({pos:from,vel:tv.scale(direction,boltMps),life:reach/boltMps,delay,len:Math.max(80,a.p.len*.06),size:Math.max(6,a.p.len*.007),col:s.ion?[170,215,255]:a.team?[255,95,70]:[110,255,140],ion:s.bolt?ionBolt:!!s.ion,target:t,from:a.pos.slice()/* the shooter's place in the battle's frame: the bearing its bolt meets the field at */,sourceFit:emitter.fit,sourceCell:emitter.cell,sourceUnit:emitter.unit,dmg:null});made.push(trial.vbolts[trial.vbolts.length-1]);}
+   const boltMps=C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed/* 2026-12-17 R24: the ship's bolts fly at its guns' own speed */;trial.vbolts.push({pos:from,vel:tv.scale(direction,boltMps),life:reach/boltMps,delay,len:Math.max(80,a.p.len*.06),size:Math.max(6,a.p.len*.007),col:s.ion?[170,215,255]:a.team?[255,95,70]:[110,255,140],ion:s.bolt?ionBolt:!!s.ion,target:t,from:a.pos.slice()/* the shooter's place in the battle's frame: the bearing its bolt meets the field at */,sourceFit:emitter.fit,sourceCell:emitter.cell,sourceUnit:emitter.unit,dmg:null});made.push(trial.vbolts[trial.vbolts.length-1]);const turned=typeof spaceMountPose==='function'?spaceMountPose(a):null;if(turned)turned.shots.set(emitter.fit,{t:turned.t+delay,cycle:mount?.cycle});/* 2026-12-24 its barrel runs back */}
   if(s.bolt&&!made.length){/* no emitter could be drawn: one bolt from the hull still carries the fired energy */const from=spaceHullPoint(a,.4),tw=spaceWorld(t),tof=C.len(C.sub(tw,from))/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed),d=tv.sub(tv.add(tw,spaceVel(t),tof),from),picked=bandOf()/* 2026-12-07 its band drawn as the other bolts': it flies the band's reach and spreads as fleetFire (physics re-review of J12-a) */;if(tv.len(d)>1){trial.vbolts.push({pos:from,vel:tv.scale(C.gunScatter(tv.norm(d),a.p,picked.spread,C.fleetSystems(a).fire,Math.random,Number.isFinite(s.bolt.aim)?s.bolt.aim:undefined),(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed)),life:(picked.life+spaceBoltLifeMargin(from,spaceWorld(a),spaceVel(t),tof)/* #75 physics review: as the drawn bolts */)/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed),delay:0,len:Math.max(80,a.p.len*.06),size:Math.max(6,a.p.len*.007),col:s.ion?[170,215,255]:[255,95,70],ion:!!s.ion,target:t,from:a.pos.slice(),dmg:null});made.push(trial.vbolts[trial.vbolts.length-1]);}}
   if(s.bolt&&made.length){/* the fired energy is shared over the bolts actually drawn: the guns' over the gun bolts, the ion guns' over the ion bolts */let gb=made.filter(q=>!q.ion),ib=made.filter(q=>q.ion);if(!gb.length&&s.bolt.gun>0)gb=made;if(!ib.length&&s.bolt.ion>0)ib=made;for(const q of made)q.dmg={gun:gb.includes(q)?s.bolt.gun/gb.length:0,ion:ib.includes(q)?s.bolt.ion/ib.length:0,shot:s.bolt.shot,src:s.bolt.src,from:s.bolt.from};}
   if(s.launches?.length)sndAt(sndPick('missile_salvo','missile'),spaceWorld(a),{gain:.6,near:Math.max(1500,a.p.len*1.5),far:Math.max(30000,a.p.len*20)})/* the battle's rounds are drawn where they fly (spaceMissileView); since 2026-12-05 (M-5) those at the flown ship too */;
@@ -11697,7 +12163,7 @@ function spaceCineEnd(){const k=trial.cine;if(!k)return;trial.cine=null;if(view)
 // v20.6 The escorts jump one after another (the smallest first), not all at once: each waits its turn (depart.t below 0).
 function spaceDepartEscorts(){const B=trial.battle,us=B.b.units.filter(u=>u.team===0&&!u.manual&&!u.sortie/* 2026-12-18 #127 ships only */&&!u.dead&&!u.absent).sort((a,b)=>(a.p.len||0)-(b.p.len||0)),gap=us.length>1?Math.min(.6,2.4/(us.length-1)):0;us.forEach((u,i)=>{u.depart={t:-i*gap};});return us.map(u=>u.id);}
 function spaceWithdraw(){const B=trial.battle;B.result={kind:'withdrew',dest:trial.jump?.dest};B.left=true;trial.targets=[];}
-function spaceEnd(kind,why){const B=trial.battle;if(B.result)return;if(B.patrol&&patrolBattleEnd(kind))return;B.result={kind,fate:B.me.fate,why:why??B.me.out};trial.fire=trial.fireKey=false;if(!trial.jump)setTimeout(spaceShowResult,kind==='win'?1500:2600);}
+function spaceEnd(kind,why){const B=trial.battle;if(B.result)return;if(B.patrol&&patrolBattleEnd(kind))return;B.result={kind,fate:B.me.fate,why:why??B.me.out};trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(!trial.jump)setTimeout(spaceShowResult,kind==='win'?1500:2600);}
 function spaceLog(text,u){const B=trial.battle;if(!B)return;const who=!u?'':u.manual?'自艦：':(u.team?'敵 ':'友 ')+shipShort(u.name)+'：';B.ticker.push({t:B.b.time,text:who+text});if(B.ticker.length>40)B.ticker.shift();}
 function spaceStep(dt){
  const B=trial.battle;if(!B||B.left)return;const b=B.b;
@@ -11748,7 +12214,7 @@ function spaceDrawUnits(){
   else if(u.absent&&!u.depart)continue;
   if(u.hyperBurst){const k=C.clamp(tv.len(u.velocity||[0,0,0])/SUBLIGHT,0,1);stretch=1+12*k;flash=.35*k;}
   if(u.depart&&u.depart.t>0){const t=u.depart.t;w=tv.add(w,f,u.p.len*40*(t/.8)**3);stretch=1+25*t*t;flash=C.clamp((stretch-1)/16,0,.45);}
-  out.push({key:u.key,foils:unitFoilDeployments(u),turrets:spaceSurfaceTurrets(u,B.b.units.find(t=>t.id===u.firingAt)),pos:tv.sub(w,trial.P),rot:R,glow:u.depart?1:glowOf(u.id,C.engineLevel(u)),hatchOpen:u.hatchOpen||0,hatchOpenById:u.hatchOpenById,hatchLegacy:u.hatchLegacy,dead:false,stretch,flash});}   // Carriers use the actual launch/landing door state, including the piloted ship.
+  const turned=typeof spaceMountPose==='function'?spaceMountPose(u):null;out.push({key:u.key,...(turned?{id:'b'+u.id,links:trialRigLinks(turned)}:{}),foils:unitFoilDeployments(u),turrets:spaceSurfaceTurrets(u,B.b.units.find(t=>t.id===u.firingAt)),pos:tv.sub(w,trial.P),rot:R,glow:u.depart?1:glowOf(u.id,C.engineLevel(u)),hatchOpen:u.hatchOpen||0,hatchOpenById:u.hatchOpenById,hatchLegacy:u.hatchLegacy,dead:false,stretch,flash});}   // Carriers use the actual launch/landing door state, including the piloted ship.
  // Ships that jumped out, seen from outside: stretched along their heading and gone.
  for(const g of B.ghosts||[]){const t=g.t,stretch=g.burstDone?13:1+25*t*t;out.push({key:g.key,pos:tv.sub(g.burstDone?g.w:tv.add(g.w,g.f,g.L*40*(t/.8)**3),trial.P),rot:g.rot,glow:.55,hatchOpen:0,dead:false,stretch,flash:C.clamp((stretch-1)/16,0,.45)});}
  out.push(...spaceWreckDraw());
@@ -11789,11 +12255,11 @@ async function spaceBattleLaunch(){
  await fleetSetMode('design');await trialStart({design:asset.design,battle:plan,system:fleet.system||'coruscant',returnTo:'tactical'});
 }
 function trialSetPower(){trial.powerMode='balanced';toast('給電優先順：シールド・艦内設備 → 兵装 → 航行');/* 2026-12-16 J12-c-0 第2弾 (user, asked which order: 「全部「兵装が先」」): a craft too (was engines before lasers, CRAFT_FLIGHT_POWER_POLICY) */}
-const TRIAL_KEYS={KeyO:'foil',KeyT:'escort',KeyB:'sw',KeyN:'swnext',KeyC:'volley',KeyG:'gunmode',KeyH:'shot',KeyK:'pause',KeyM:'missile',KeyL:'mslaim',KeyW:'tele+',ArrowUp:'tele+',KeyS:'tele-',ArrowDown:'tele-',KeyA:'rudder-',ArrowLeft:'rudder-',KeyD:'rudder+',ArrowRight:'rudder+',KeyZ:'level',KeyX:'center',KeyV:'cam',KeyJ:'map',Escape:'exit'};
+const TRIAL_KEYS={KeyO:'foil',KeyT:'escort',KeyB:'sw',KeyN:'swnext',KeyC:'volley',KeyG:'gunmode',KeyH:'shot',KeyK:'pause',KeyM:'missile',KeyL:'mslaim',KeyW:'tele+',ArrowUp:'tele+',KeyS:'tele-',ArrowDown:'tele-',KeyA:'rudder-',ArrowLeft:'rudder-',KeyD:'rudder+',ArrowRight:'rudder+',KeyZ:'level',KeyX:'center',KeyV:'cam',KeyJ:'map',KeyY:'wnext',Escape:'exit'};
 const TRIAL_HOLD={KeyR:['y',1],KeyF:['y',-1],KeyQ:['x',-1],KeyE:['x',1]};
 function trialKeyStick(){const s={x:0,y:0};for(const k of trial.keys){const h=TRIAL_HOLD[k];if(h)s[h[0]]+=h[1];}trial.keyStick={x:C.clamp(s.x,-1,1),y:C.clamp(s.y,-1,1)};}
 function bindTrial(){
- document.addEventListener('click',e=>{const b=e.target.closest('[data-trial],[data-trial-cmd]');const m=$('#thMenu');if(m&&!m.hidden&&!e.target.closest('#thMenu,[data-trial-cmd="menu"]')){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}const pm=$('#thPower');if(pm&&!pm.hidden&&!e.target.closest('#thPower,[data-trial-cmd="power"]')){pm.hidden=true;document.querySelector('[data-trial-cmd="power"]')?.setAttribute('aria-expanded','false');}const mp=$('#thMap');if(mp&&!mp.hidden&&!e.target.closest('#thMap,[data-trial-cmd="map"]'))trialMapShow(false);if(!b||b.disabled)return;if(b.dataset.trial==='start'){e.preventDefault();trialStart();return;}if(b.dataset.trialCmd){e.preventDefault();const inMenu=!!b.closest('#thMenu');trialCommand(b.dataset.trialCmd);if(inMenu&&m){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}}});
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-trial],[data-trial-cmd]');const m=$('#thMenu');if(m&&!m.hidden&&!e.target.closest('#thMenu,[data-trial-cmd="menu"]')){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}const pm=$('#thPower');if(pm&&!pm.hidden&&!e.target.closest('#thPower,[data-trial-cmd="power"]')){pm.hidden=true;document.querySelector('[data-trial-cmd="power"]')?.setAttribute('aria-expanded','false');}const mp=$('#thMap');if(mp&&!mp.hidden&&!e.target.closest('#thMap,[data-trial-cmd="map"]'))trialMapShow(false);const wl=$('#thWeapons');if(wl&&!wl.hidden&&!e.target.closest('[data-trial-cmd="weapons"]')&&(!e.target.closest('#thWeapons')||e.target.closest('.th-wrow')))setTimeout(()=>trialWeaponList(false),0);if(!b||b.disabled)return;if(b.dataset.trial==='start'){e.preventDefault();trialStart();return;}if(b.dataset.trialCmd){e.preventDefault();const inMenu=!!b.closest('#thMenu');trialCommand(b.dataset.trialCmd);if(inMenu&&m){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}}});
  window.addEventListener('keydown',e=>{if(!trial.on||e.ctrlKey||e.metaKey||e.altKey)return;
   // The maps over a fleet battle's 3D view take the keys.
   if(trial.spectate&&voy.orders)return;
@@ -11804,9 +12270,11 @@ function bindTrial(){
   if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);return;}
   if(TRIAL_HOLD[e.code]){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);trialKeyStick();return;}
   if(e.code==='Space'){e.preventDefault();e.stopImmediatePropagation();trial.fireKey=true;return;}
+  if(e.code==='KeyU'){e.preventDefault();e.stopImmediatePropagation();trial.fireKey2=trialSecondTrigger();return;}/* 2026-12-24 the second trigger */
+  if(/^Digit[0-9]$/.test(e.code)&&!trial.spectate){const i=+e.code.slice(5);if(i<trialWeaponChoices().length&&trialWeaponMany()){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)trialCommand('weapon:'+i);}return;}
   const cmd=TRIAL_KEYS[e.code];if(!cmd)return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)trialCommand(cmd);},true);
- window.addEventListener('keyup',e=>{if(!trial.on)return;trial.keys.delete(e.code);if(TRIAL_HOLD[e.code])trialKeyStick();if(e.code==='Space')trial.fireKey=false;},true);
- window.addEventListener('blur',()=>{trial.keys.clear();trialKeyStick();trial.fire=trial.fireKey=false;});
+ window.addEventListener('keyup',e=>{if(!trial.on)return;trial.keys.delete(e.code);if(TRIAL_HOLD[e.code])trialKeyStick();if(e.code==='Space')trial.fireKey=false;if(e.code==='KeyU')trial.fireKey2=false;},true);
+ window.addEventListener('blur',()=>{trial.keys.clear();trialKeyStick();trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;});
  document.addEventListener('visibilitychange',()=>{trial.last=0;});
 }
 function updateAviationUI(){
@@ -13421,7 +13889,7 @@ function bindSound() {
 const PAD_LOOK = 2.4, PAD_ZOOM = 1.6, PAD_PAN = 700;   // provisional: rad/s, e-folds/s of zoom, px/s of map pan at full deflection
 const padIn = {stick: false, hit: 0};
 function padVis(el) { return !!el && !el.hidden && el.getClientRects().length > 0; }
-function padHudMenu() { for (const s of ['#thSpawn', '#thMenu', '#thPower', '#thMap', '#trialHud [data-th="result"]']) { const e = $(s); if (padVis(e)) return e; } return null; }
+function padHudMenu() { for (const s of ['#thSpawn', '#thMenu', '#thPower', '#thMap', '#thWeapons'/* 2026-12-24 */, '#trialHud [data-th="result"]']) { const e = $(s); if (padVis(e)) return e; } return null; }
 function padContext() {
   if (document.getElementById('splash') || document.body.classList.contains('title-open')) return 'title';
   if (!$('#sheet').hidden) return 'sheet';
@@ -13472,8 +13940,8 @@ const PAD_HOST = {
     if (ctx === 'pilot') {
       const menu = padHudMenu();
       if (menu && ['confirm', 'up', 'down', 'left', 'right'].includes(a)) return false;   // the focus ring works the open menu
-      if (a === 'cancel') { if (menu) { if (menu.id === 'thMap') trialMapShow(false); else if (menu.id) padClose(menu); else menu.hidden = true; } return true; }
-      const cmd = {up: 'level', down: 'center', left: 'rudder-', right: 'rudder+', trigL: 'tele-', trigR: 'tele+', mode: 'gunmode', menu: 'menu', l3: 'missile', r3: 'cam'}[a];
+      if (a === 'cancel') { if (menu) { if (menu.id === 'thMap') trialMapShow(false); else if (menu.id === 'thWeapons') trialWeaponList(false); else if (menu.id) padClose(menu); else menu.hidden = true; } else if (!repeat) trial.fire2 = typeof trialSecondTrigger !== 'function' || trialSecondTrigger();/* 2026-12-24 B: the second trigger */ return true; }
+      const cmd = {up: 'level', down: 'center', left: 'rudder-', right: 'rudder+', trigL: 'tele-', trigR: 'tele+', mode: 'gunmode', menu: 'menu', l3: 'missile', r3: 'cam', select: 'wnext'/* 2026-12-24 the next weapon */}[a];
       if (a === 'confirm') { if (!repeat) trial.fire = true; return true; }
       if (a === 'action') { padTarget(0); return true; }
       if (a === 'prev' || a === 'next') { padTarget(a === 'next' ? 1 : -1); return true; }
@@ -13525,6 +13993,7 @@ const PAD_HOST = {
   },
   release(a, ctx) {
     if (a === 'confirm' && ctx === 'pilot') { trial.fire = false; return !padHudMenu(); }
+    if (a === 'cancel' && ctx === 'pilot') { trial.fire2 = false; return true; }
     return false;
   },
   analog(ax, btn, dt, ctx, P) {
@@ -16518,13 +16987,24 @@ function craftVisualGuns(a, c, mode, s) {
  const emptyGas = c.systems?.managed && s?.laserGas === 0, share = mode === 'aa' ? c.systems?.laserAaShare : c.systems?.laserGunShare, usesGas = g => { const d = C.FITS[g.k];return !!(d && (d.tt > 0 || d.ion > 0 || g.ionBoxM3 > 0) && !d.store); }/* 2026-12-05 decision 11: every gun spends laser gas */;
  return gunFiringSequence(arcs.map((g, i) => ({...g, i})).filter(g => (g[mode] || 0) > 0 && (!emptyGas || (explicit ? !usesGas(g) : (share ?? 1) < 1))).slice(0, 16).map(g => {
   const dir = tv.norm(trialApply(frame, g.dir)), up = tv.norm(trialApply(frame, g.up || [0, 1, 0])), pos = g.centered ? tv.add(a.pos, trialApply(frame, g.pos)) : center && g.pos ? tv.add(a.pos, trialApply(frame, tv.sub(g.pos, center))) : tv.add(a.pos, dir, L * .45);
-  return {...g, dir, up, pos, at: g.pos || [0, 0, 0], cycle: (C.FITS[g.k]?.outputClass && !(g.ionBoxM3 > 0) && C.CRAFT_LASER_HEAT ? 1 / C.CRAFT_LASER_HEAT.maxHz : 0) || (g.ionBoxM3 > 0 ? 1 : 0)/* an ion gun fires once a second */ || (g.rateHz > 0 ? 1 / g.rateHz : 0) || g.cycle || C.CRAFT_FIRE?.cycles?.[g.k] || C.CRAFT_FIRE?.defaultCycle || .12/* 2026-11-29 every craft laser fires at 4 Hz */};
+  return {...g, dir, up, ...(g.front ? {front: tv.norm(trialApply(frame, g.front))/* 2026-12-24 (mountPoint) */} : {}), pos, at: g.pos || [0, 0, 0], cycle: (C.FITS[g.k]?.outputClass && !(g.ionBoxM3 > 0) && C.CRAFT_LASER_HEAT ? 1 / (C.craftLaserHz?.(g)/* 2026-12-24 at its own rate if it has one (f.fire.hz) */ ?? C.CRAFT_LASER_HEAT.maxHz) : 0) || (g.ionBoxM3 > 0 ? 1 : 0)/* an ion gun fires once a second */ || (g.rateHz > 0 ? 1 / g.rateHz : 0) || g.cycle || C.CRAFT_FIRE?.cycles?.[g.k] || C.CRAFT_FIRE?.defaultCycle || .12/* 2026-11-29 every craft laser fires at 4 Hz */};
  }));
 }
 // 2026-11-25 (user「Xウィング型のアンテナっぽいノズルをつけるとロックオン標的に対して数度動いて当てれるようになる」): a pilot's gun with the forked
 // nozzle turns its bolt onto the locked target's lead point when that lies within the nozzle's few degrees of the gun's line.
 function trialTrackBolt(t,dir){if(!t.pilot||!(t.trackDeg>0)||!trial.lead)return dir;const L=tv.len(trial.lead);if(!(L>1))return dir;const want=tv.scale(trial.lead,1/L);return tv.dot(want,dir)>=Math.cos(t.trackDeg*Math.PI/180)?want:dir;}
-function trialPilotFiringOrder(){const guns=(trial.turrets||[]).filter(t=>t.pilot);gunFiringSequence(guns,t=>t.pivot||t.o||[0,0,0]);for(const t of guns)if(t.seqN>1)t.reload=t.seq*t.cycle/t.seqN;}
+function trialPilotFiringOrder(keep){const guns=(trial.turrets||[]).filter(t=>t.pilot),pool=t=>typeof trialGunPulled!=='function'||trialGunPulled(t,true,false)?0:trialGunPulled(t,false,true)?1:2/* 2026-12-24 what one trigger fires takes turns; guns set to fire together take none */;for(const n of [0,1,2])gunFiringSequence(guns.filter(t=>pool(t)===n&&!t.fire?.together),t=>t.pivot||t.o||[0,0,0]);for(const t of guns)if(t.fire?.together){t.seq=0;t.seqN=1;if(!keep)t.reload=0;}else if(t.seqN>1&&!keep)t.reload=t.seq*t.cycle/t.seqN;if(keep)trialKeepTurns(guns,pool);}
+// A choice made in flight loads no gun: those that take turns are spaced evenly again, from the same end as ever, and each waits only as long as its place in the turn needs (none at all where they were spaced so already).
+function trialKeepTurns(guns,pool){
+ const sets=new Map(),held=t=>trialGunPulled(t,!!(trial.fire||trial.fireKey),!!(trial.fire2||trial.fireKey2));for(const t of guns){if(held(t))t.wasFiring=true/* the order given here is the one they fire in */;if(t.fire?.together||!(t.seqN>1))continue;const k=pool(t)+'|'+Math.round(t.cycle*1000),l=sets.get(k);if(l)l.push(t);else sets.set(k,[t]);}
+ for(const l of sets.values()){const c=l[0].cycle,gap=c/l.length,wait=from=>l.map(t=>{const d=(((from+t.seq*gap-(t.reload||0))%c)+c)%c;return d>c-1e-6?0:d;});l.sort((a,b)=>a.seq-b.seq);
+  const by=l.map(t=>wait((t.reload||0)-t.seq*gap)).reduce((a,b)=>Math.max(...b)<Math.max(...a)-1e-9?b:a);l.forEach((t,i)=>{t.reload=(t.reload||0)+by[i];});}
+}
+// 2026-12-24 Guns set to fire together (f.fire.together) wait for the last of their set: they stay in step however one of them was held up.
+function trialFireTogether(){const by=new Map();for(const t of trial.turrets||[])if(t.pilot&&t.fire?.together&&t.firing){const k=trialGunKey(t),q=by.get(k);if(q)q.push(t);else by.set(k,[t]);}for(const g of by.values()){const r=Math.max(...g.map(t=>t.reload));for(const t of g)t.reload=r;}}
+// How the bolts of a gun with settings of its own look: its color, unbroken from end to end round a white-hot middle. The recording's heavy bolts are long and thick (trialSolidBars), its light ones
+// short and thin.
+function pilotBoltLook(t){if(!t.pilot||!t.fire)return null;const hv=(t.tt||0)>=3e-7;return {len:hv?30:6,size:hv?1.7:.6,solid:hv?2:1,col:C.BOLT_COLORS[t.fire.color]?.rgb||(t.ion?[170,215,255]:[95,255,120])};}
 // 2026-11-25 (user「複数設置してある同じ射撃速度のレーザーは端から順に射撃していくように。つまり1秒が4門なら…間隔」): guns of one firing
 // interval fire one after another from one end of the craft to the other, a share of the interval apart (four guns of
 // one second: a shot every 0.25 s). The order is by the gun's place across the craft, then up it, then along it.
@@ -16534,9 +17014,11 @@ function gunFiringSequence(guns, place = g => g.at, cycle = g => g.cycle, set = 
  return guns;
 }
 // Fixed barrels never turn toward a target. Their sight cone only decides whether a forward stream is warranted.
+// 2026-12-24 One on a mount (旋回台) does, as far as its mounts go; the craft's own picture is not turned.
+const craftVisualBore = (g, h) => g.trav && C.mountPoint ? C.mountPoint(g.dir, g.up, g.trav, h, g.front) : g.dir;
 function craftVisualGunGate(g, target, radius = 0) {
  const d = tv.sub(target, g.pos), L = tv.len(d);if (!(L > 1)) return false;const h = tv.scale(d, 1 / L);
- return g.fixed ? tv.dot(g.dir, h) >= Math.cos(((C.craftFixedConeDeg ? C.craftFixedConeDeg(g.nozzle) : (C.CRAFT_FIRE?.fixedCone || 8)) * Math.PI / 180) + Math.atan2(Math.max(0, radius), L))/* 2026-11-30 a tracking nozzle's wider cone */ : tv.dot(g.up, h) >= -.02;
+ return g.fixed ? !g.away && tv.dot(craftVisualBore(g, h), h) >= Math.cos(((C.craftFixedConeDeg ? C.craftFixedConeDeg(g.nozzle) : (C.CRAFT_FIRE?.fixedCone || 8)) * Math.PI / 180) + Math.atan2(Math.max(0, radius), L))/* 2026-11-30 a tracking nozzle's wider cone */ : tv.dot(g.up, h) >= -.02;
 }
 function craftGunPulses(a, index, dt, cycle, phase) {
  if (!(dt > 0)) return 0;const clocks = a.gunClocks || (a.gunClocks = []);
@@ -16565,7 +17047,7 @@ function craftFx(B, cf, fdt, eye, jobs) {
  const guns = (a, c, at, tvel, col, o, gun, mode, s, radius) => {
   if (!(fdt > 0) || B.result || a.gunFxFrame === frame || !near(a.pos)) return;let used = false, fired = false;
   for (const g of craftVisualGuns(a, c, mode, s)) { if (!craftVisualGunGate(g, at, radius)) continue;used = true;const n = craftGunPulses(a, g.i, fdt, g.cycle, g.seqN > 1 ? g.seq / g.seqN : undefined);
-   for (let i = 0; i < n; i++) fired = shoot(g.pos, at, tvel, col, {...o, base: a.vel, ...(g.fixed ? {dir: g.dir} : {})}) || fired;
+   for (let i = 0; i < n; i++) fired = shoot(g.pos, at, tvel, col, {...o, base: a.vel, ...(g.fixed ? {dir: craftVisualBore(g, tv.norm(tv.sub(at, g.pos)))} : {})}) || fired;
   }
   if (used) a.gunFxFrame = frame;if (fired) pew(a.pos, gun, undefined, craftGunPitch(a.craft));
  };
@@ -17230,7 +17712,7 @@ function patrolReset() {
 // in a fight, when the engine is wanted for the line-of-fire checks).
 const patrolLoads = new Map();
 function patrolLoad(k) { if (fleet.assets.has(k)&&!fleet.assets.get(k).p?.catalogOnly) return Promise.resolve(fleet.assets.get(k)); let q = patrolLoads.get(k); if (!q) { q = fleetAsset(k, LITE).catch(e => { console.warn('patrol: cannot prepare', k, e); return null; }).finally(() => patrolLoads.delete(k)); patrolLoads.set(k, q); } return q; }
-function patrolLoadPump(P) { if (P.loading || !P.queue.length || trial.fire || trial.fireKey || trial.battle && !trial.battle.result) return; const k = P.queue.shift(); if (fleet.assets.has(k)) return; P.loading = k; patrolLoad(k).then(a => { if (!a) P.failed.add(k); if (P.loading === k) P.loading = null; }); }
+function patrolLoadPump(P) { if (P.loading || !P.queue.length || trial.fire || trial.fireKey || trial.fire2 || trial.fireKey2 || trial.battle && !trial.battle.result) return; const k = P.queue.shift(); if (fleet.assets.has(k)) return; P.loading = k; patrolLoad(k).then(a => { if (!a) P.failed.add(k); if (P.loading === k) P.loading = null; }); }
 function patrolStep(dt, tunnel) {
  const P = trial.pat;if (!P || !trial.asset) return;
  patrolLoadPump(P);
@@ -17392,10 +17874,10 @@ function patrolBattleStart(group) {
   const u = C.fleetUnit('e' + (P.uid++), x.key, x.p, 1), gap = Math.max(2600, x.p.len * 2.2), back = i * gap * .4, off = i * gap * .8 * (i % 2 ? -1 : 1);
   u.name = x.name;u.pos = [cd[0] * (R0 + back) + sd[0] * off, 400 + (i % 3) * 450, cd[1] * (R0 + back) + sd[1] * off];u.yaw = Math.atan2(-u.pos[2], -u.pos[0]) + (Math.random() - .5) * .3;u.absent = true;u.warp = {at: 4 + i * .6, t: 0};units.push(u);
  });
- const b = C.fleetBattle(units, true);b.seed = (Math.random() * 2 ** 31) | 0;C.fleetPrepareCollision?.(units);
+ const b = C.fleetBattle(units, true), armed = typeof trialWeaponHold === 'function' && trialWeaponHold();b.seed = (Math.random() * 2 ** 31) | 0;C.fleetPrepareCollision?.(units);
  trial.escorts = [];
  trial.battle = {b, O, E, acc: 0, extra: new Map(), seen: 0, result: null, orderT: 0, me, plan: {patrol: true}, ticker: [], modIndex: new Map((trial.p.modules || []).map((m, i) => [m.fit, i]).filter(([f]) => f != null)), kills: 0, disabled: 0, patrol: true};
- trial.targets = [];trial.vbolts = [];spaceRefresh();
+ trial.targets = [];trial.vbolts = [];spaceRefresh();if (typeof trialWeaponKeep === 'function') trialWeaponKeep(armed);
  return tv.add(O, trialApply(E, [cd[0] * R0, 400, cd[1] * R0]));
 }
 // A beaten enemy withdraws: once every ship it still has fighting is badly hurt (or, with none lost, all but
@@ -17435,7 +17917,7 @@ function patrolBattleDissolve() {
  if (left.length) toast(`随伴艦 ${left.join('・')} は戦闘不能のため隊列を離れました`);
 }
 function patrolBattleClose(B) {
- const P = trial.pat;P.me = B.me;trial.battle = null;trial.targets = [];trial.vbolts = [];trial.swfx = [];trial.gunTarget = null;trial.heldLock = null;trial.hitcam = null;
+ const P = trial.pat, armed = typeof trialWeaponHold === 'function' && trialWeaponHold();P.me = B.me;trial.battle = null;if (typeof trialWeaponKeep === 'function') trialWeaponKeep(armed);trial.targets = [];trial.vbolts = [];trial.swfx = [];trial.gunTarget = null;trial.heldLock = null;trial.hitcam = null;
  const hud = $('#trialHud'), hc = hud?.querySelector('[data-th="hitcam"]');if (hc) hc.hidden = true;hud?.classList.remove('hc-on', 'cine');
  P.encAt = trial.t + (PATROL.again + patrolExp(PATROL.mean)) * (P.encK || 1);P.nextCiv = trial.t + 6 + Math.random() * 6;
 }
