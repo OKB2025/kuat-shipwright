@@ -1604,7 +1604,7 @@ function cityMesh(kind, fine, pick) {
 // Nothing is stored: the ring is cut into stretches of about 109 km, and what stands in a stretch follows from its number; what stands on a face of it, from the face's and the square's. What is drawn is what a hull or a round meets.
 // In a stretch's own frame x runs along the ring, y along the planet's axis, z outward; its middle lies on the circle of radius r0.
 // rail: the two great beams (z); fit, fine: the squares (m) on which fittings stand; reach, close: how far off they are drawn; near: stretches to each side that are models in the ships' own picture, the rest is drawn behind them; from: nearer than this (m) to the ring there are such.
-const YARD = Object.freeze({long: 109000, wide: 104000, high: 52000, rail: [-68000, 60000], fit: 2048, fine: 512, reach: 26000, close: 5000, near: 3, from: 4.2e5, far: 7.5e5, tall: 1600/* no fitting is higher */});
+const YARD = Object.freeze({long: 109000, wide: 114000, high: 52000, rail: [-68000, 60000], fit: 2048, fine: 512, reach: 26000, close: 5000, near: 3, from: 4.2e5, far: 7.5e5, tall: 1600/* no fitting is higher */});
 // The shapes: planes n·p ≤ d of a body in the cube −1 … 1, its own way up +y. 0 box, 1 blunt pyramid, 2 ramp, 3 drum, 4 a hull on the stocks.
 const YARD_TOP = .62, YARD_SHAPES = (() => { const box = [[1, 0, 0, 1], [-1, 0, 0, 1], [0, 1, 0, 1], [0, -1, 0, 1], [0, 0, 1, 1], [0, 0, -1, 1]], s = (1 - YARD_TOP) / 2, m = 1 - s;
   return [box, [[1, s, 0, m], [-1, s, 0, m], [0, 1, 0, 1], [0, -1, 0, 1], [0, s, 1, m], [0, s, -1, m]], [[1, 0, 0, 1], [-1, 0, 0, 1], [0, 1, 0, 1], [0, -1, 0, 1], [0, 0, -1, 1], [0, .5, 1, .5]],
@@ -1644,7 +1644,7 @@ function yardParts(Y, i) {
   if (comb) for (let k = 0; k < 9; k++) { const z = 14000 + 8000 * r(); put(-L + (k + .5) * L / 4.5, (r() - .5) * 1500, zo + 9000 + z, 1300 + 500 * r(), 2300 + 900 * r(), z, B); }
   else for (let k = 0; k < 4; k++) { if (r() > .74) continue; const w = 9200 + 2600 * r(), x = (-L + (k + .5) * L / 2) * (1 + zo / Y.r0) + (r() - .5) * 1500, deep = 7000 + 4500 * r(), z = zo + 9000 + deep, y = (r() - .5) * 3000, gap = 1900 + 900 * r();
     put(x, y + gap + 480, z, w, 480, deep, {...B, s: 0}); put(x, y + gap + 1500, z - deep * .35, w * .8, 640, deep * .5, {s: 1}); put(x, y - gap - 420, z - deep * .16, w * .97, 420, deep * .84, {}); put(x, y - gap - 1500, zo + 9000 + deep * .5, w * .9, 760, deep * .5, {s: 2, d: 1});
-    put(x, y + gap - 130, z + deep - 420, w * .98, 130, 160, {m: 1}); put(x, y - gap + 60, z + deep * .66 - 500, w * .95, 60, 110, {m: 1}); put(x, y + gap - 200, zo + 13400, w * .96, 90, 130, {m: 2});
+    put(x, y + gap - 170, z + deep - 420, w * .98, 230, 160, {m: 1}); put(x, y + gap + 1420, z + deep * .15 + 60, w * .78, 260, 90, {m: 1}); put(x, y - gap + 60, z + deep * .66 - 500, w * .95, 60, 110, {m: 1}); put(x, y + gap - 200, zo + 13400, w * .96, 90, 130, {m: 2});
     const m = Math.max(2, Math.round(w / 2600)), s = 2 * w / m; for (let j = 0; j <= m; j++) put(x - w + j * s, y, z - deep * .2, 210, gap + 40, deep * .8 - 300, {}); for (let j = 0; j < m; j++) if (r() < .62) { const l = 600 + 350 * r(); put(x - w + (j + .5) * s, y + (r() - .5) * gap * .5, z + deep * .3 - 400, l * .56, l * .2, l, {s: 4, m: 3}); } }
   // Masts toward the planet, some with a dish.
   for (let k = 0; k < 3; k++) if (r() < .5) { const h = 5000 + 8000 * r(), t = 420 + 500 * r(), x = (r() - .5) * 1.8 * L; put(x, (r() - .5) * 3000, zi - 8500 - h, t, t, h, {s: 3, d: 3, big: h > 9000}); if (r() < .5) put(x, 0, zi - 8500 - 2 * h, t * 4.5, t * 4.5, t * .8, {s: 1, d: 2}); }
@@ -1660,7 +1660,7 @@ function yardFace(q, d) {
 const yardInside = (q, p, more = 0) => { for (const k of [0, 1, 2]) if (Math.abs(p[k] - q.p[k]) > q.h[k] + more) return false; return true; };
 // What stands on one square (j, k) of a face; fine: the small things on one of its sixteen parts (f).
 function yardFit(Y, i, e, d, j, k, f = -1) {
-  const key = (((i * 128 + e) * 6 + d) * 64 + j) * 64 + k, id = f < 0 ? key : -(key * 16 + f) - 1; let was = Y.fits.get(id); if (was) return was; if (Y.fits.size > 9000) Y.fits.clear();
+  const key = (((i * 256 + e) * 6 + d) * 64 + j) * 64 + k, id = f < 0 ? key : -(key * 16 + f) - 1; let was = Y.fits.get(id); if (was) return was; if (Y.fits.size > 9000) Y.fits.clear();
   const l = yardParts(Y, i), q = l[e], F = yardFace(q, d), S = f < 0 ? YARD.fit : YARD.fine, A = F.a0 + j * YARD.fit + (f < 0 ? 0 : (f & 3) * S) + S / 2, D = F.b0 + k * YARD.fit + (f < 0 ? 0 : (f >> 2) * S) + S / 2, at = (a, b, h) => { const p = [0, 0, 0]; p[F.a] = a; p[F.b] = b; p[F.up] = F.top + F.sign * h; return p; }, mid = at(A, D, 40), out = [];
   if (!l.some((o, x) => x !== e && !o.m && yardInside(o, mid, -S * .2))) { let n = 0; const r = () => cityRand(key & 0x7fffffff, n++, 940 + f + Math.floor(key / 0x80000000) * 17), put = (a, b, ha, hb, h, o) => { const x = [0, 0, 0]; x[F.a] = ha; x[F.b] = hb; x[F.up] = h; out.push({p: at(a, b, h - 2), h: x, s: 0, d, m: 0, seed: r(), ...o}); };
     if (f < 0) { const c = 2 + Math.floor(r() * 5); for (let z = 0; z < c; z++) { const ha = 90 + 330 * r() ** 1.5, hb = 90 + 330 * r() ** 1.5, a = A + (r() * 2 - 1) * (S / 2 - ha), b = D + (r() * 2 - 1) * (S / 2 - hb), h = 18 + 120 * r() ** 2.2, t = r(); put(a, b, ha, hb, h, {s: t < .2 ? 1 : 0}); if (t > .72) put(a + (r() - .5) * ha * .7, b + (r() - .5) * hb * .7, ha * .5, hb * .45, h + 12 + 70 * r(), {s: t > .9 ? 1 : 0}); }
@@ -1736,14 +1736,15 @@ void main(){
  float dist=length(vP);vec3 rd=vP/dist,N=normalize(vN),W=uC+d,up=normalize(W),n=abs(vL);float s=dot(W,uSun),sh=s>0.0?1.0:smoothstep(0.985,1.012,length(W-uSun*s)),foot=uPix*dist/max(0.16,abs(dot(N,rd))),sd=floor(vM.x*911.0);
  vec2 g=n.y>0.6?vQ.xz:n.z>0.6?vQ.xy:vQ.zy;vec3 col,lamp=vec3(1.0,0.74,0.42);float lit=0.0;
  if(vM.y<0.5||vM.y>2.5){
-  float yard=step(2.5,vM.y),big=tone(g,vec2(2100.0,1500.0),foot,sd),mid=tone(g+sd*7.0,vec2(540.0,360.0),foot,sd+3.0),small=tone(g,vec2(128.0,88.0),foot,sd+5.0),fine=tone(g,vec2(30.0,21.0),foot,sd+9.0);
-  float v=0.60+0.26*(big-0.5)+0.24*(mid-0.5)+0.16*(small-0.5)+0.12*(fine-0.5);v*=1.0-0.42*step(0.83,mid)*(1.0-smoothstep(70.0,300.0,foot));
-  v*=(1.0-0.55*net(g,vec2(2100.0,1500.0),42.0,foot))*(1.0-0.5*net(g+sd*7.0,vec2(540.0,360.0),12.0,foot))*(1.0-0.42*net(g,vec2(128.0,88.0),3.4,foot))*(1.0-0.34*net(g,vec2(30.0,21.0),0.9,foot));
+  float yard=step(2.5,vM.y),big=tone(g,vec2(5200.0,2300.0),foot,sd),mid=tone(g+vec2(sd*7.0,sd*3.0),vec2(1500.0,420.0),foot,sd+3.0),small=tone(g,vec2(256.0,88.0),foot,sd+5.0),fine=tone(g,vec2(44.0,21.0),foot,sd+9.0);
+  float v=0.50+0.13*(big-0.5)+0.13*(mid-0.5)+0.09*(small-0.5)+0.07*(fine-0.5);v*=1.0-0.34*step(0.90,mid)*(1.0-smoothstep(120.0,500.0,foot));
+  v*=(1.0-0.5*net(g,vec2(5200.0,2300.0),46.0,foot))*(1.0-0.42*net(g+vec2(sd*7.0,sd*3.0),vec2(1500.0,420.0),11.0,foot))*(1.0-0.36*net(g,vec2(256.0,88.0),3.0,foot))*(1.0-0.3*net(g,vec2(44.0,21.0),0.8,foot));
+  v*=1.0-0.16*smoothstep(0.35,0.75,h2(vec2(floor(g.x/310.0),sd))*0.5+0.5*tone(g,vec2(310.0,9000.0),foot,sd+13.0))*(1.0-smoothstep(200.0,900.0,foot));/* streaks across the plating */
   col=mix(mix(vec3(0.55,0.56,0.58),vec3(0.52,0.50,0.47),fract(vM.x*37.0)),vec3(0.66,0.68,0.70),yard)*v;if(yard>0.5)col*=1.0-0.5*net(g,vec2(74.0,1e6),16.0,foot);
   // Lit windows and working lights: rows on the walls, more of them where a yard is at work.
   float busy=0.35+1.9*smoothstep(0.52,0.9,tone(g,vec2(3100.0,1700.0),foot*0.5,sd+21.0));vec2 row=vec2(1.0,step(0.45,h2(vec2(floor(g.y/42.0),sd))));
   lit=lamps(g,vec2(9.0,6.0),2.6,0.10*busy*row.y,foot,sd)*0.9+lamps(g,vec2(64.0,42.0),8.0,0.16*busy,foot,sd+2.0)*1.3+lamps(g,vec2(430.0,290.0),26.0,0.22*busy,foot,sd+4.0)*2.2;lamp=mix(lamp,vec3(0.80,0.90,1.0),step(0.72,h2(floor(g/vec2(430.0,290.0))+sd)));lit*=1.0-0.7*yard;
- }else{float on=mix(step(0.12,fract((vM.y<1.5?vQ.x:vQ.x)/310.0)),0.88,smoothstep(60.0,240.0,foot));lamp=vM.y<1.5?vec3(0.34,0.66,1.0):vec3(1.0,0.78,0.36);lit=2.6*on*mix(1.0,min(1.0,2.0*vM.z/foot),step(2.0*vM.z,foot));col=vec3(0.2);}
+ }else{float on=mix(step(0.12,fract((vM.y<1.5?vQ.x:vQ.x)/310.0)),0.88,smoothstep(60.0,240.0,foot));lamp=vM.y<1.5?vec3(0.34,0.66,1.0):vec3(1.0,0.78,0.36);lit=3.4*on*mix(1.0,min(1.0,2.0*vM.z/foot),step(2.0*vM.z,foot));col=vec3(0.2);}
  float day=smoothstep(-0.3,0.55,dot(up,uSun));vec3 l=uSunCol*vec3(1.95,1.88,1.76)*sh*max(0.0,dot(N,uSun))+uSunCol*vec3(0.20,0.30,0.42)*day*(0.5-0.5*dot(N,up))+vec3(0.012,0.014,0.018)+uSunCol*0.055*sh;
  vec3 c=1.0-exp(-col*l*1.2);c=1.0-(1.0-c)*exp(-lamp*lit*mix(1.15,0.35,sh));
  if(uAir>0.0){float e=max(0.03,dot(rd,normalize(uC)));gl_FragColor=vec4(c*uAir*exp(-0.16/e),1.0);}else gl_FragColor=vec4(c,1.0);}`;
@@ -2738,7 +2739,7 @@ class Renderer {
     if (S) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, S.t); gl.uniform1i(p.u.uShadow, 2); gl.activeTexture(gl.TEXTURE0); }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
-    gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); this.drawCity(m, ground, city); this.drawLand(m, ground, E, h, [M, T, K]);
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); if (ground.yard > 1 && ground.air > 0) this.drawYard(m, {center: ground.P.map(v => -v), radius: ground.R, axis: ground.axis, sun: ground.sun, star: ground.star, yard: ground.yard}, ground.air)/* the ring stands in the sky like a moon by day */; gl.enable(gl.CULL_FACE); this.drawCity(m, ground, city); this.drawLand(m, ground, E, h, [M, T, K]);
   }
   // What is needed of the city for this picture, or null: the eye's place on the map, how much of it is drawn at this height, the open field about the vehicles' trial.
   cityState(ground, E, h) {
