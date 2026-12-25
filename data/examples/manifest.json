@@ -38,7 +38,7 @@
   },
   "allegiance": {
    "combat": {
-    "sha256": "87fb7e38771cb0905b153adf508e1d55437b1dc9de0a4f18f3f3109ba78a86b5"
+    "sha256": "42723a6f7f797647077b639be409c4cea4a12379b621876ce9194b3053da0b68"
    },
    "design": {
     "sha256": "4c2ee9482719fae81c1b5ec85572e8d520c19830cd79879d6e6825d91d97ac7c",
@@ -46,8 +46,8 @@
     "blueprintSha256": "22d6e7a860fa5e3f8831326c491c19a581a7fdf9681b2b54e2cd880bbe7008cc"
    },
    "prepared": {
-    "sha256": "0cbbca2c40a5e78a612de821f03ee2e50725eabc8f791370a09c40b8c48d359a",
-    "jsonSha256": "bac3aa4501370ed044ffec8e56dbbccc0aaff5c355b23cde5aba40614a9b1583"
+    "sha256": "64b4a95d1cb755e55f26ac86428f852fb6702b78f983cd0ad36a719a022e6c33",
+    "jsonSha256": "bd241ca310ca10638132eabd46fa5fbd06185093ac6de8d1838bd15e546b521e"
    },
    "listing": {
     "name": "Allegiance-class Star Destroyer",
