@@ -6716,6 +6716,7 @@ root.KS_EN={
   "水が深くて進めません": "The water is too deep to go on",
   "斜面が急で進めません": "The slope is too steep to go on",
   "この端末では場所を変えられません": "The place cannot be changed on this device",
+  "3D表示が切り替わったため、場所をコルサントに戻しました": "The 3D view has changed: back to Coruscant",
   "場所 {0}": "Place: {0}",
   "場所：{0}": "Place: {0}",
   "前方に地形：上昇してください": "Terrain ahead: pull up",
