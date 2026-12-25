@@ -16,12 +16,14 @@ test('one ship reservoir uses kg and the specified persistent safety curve',()=>
  near(u.ht.qJ,76+4*K*(1+RW));near(u.ht.cooling.inputJ,4*K);near(u.ht.coolingSelfW,4*K*(1+RW));near(C.shipHeatOutputFactor(u),1-.4/3);
  assert.equal(u.ht.st,undefined,'individual heat stores are retired');near(C.heatStatus(u).massKg,100);
 });
+// 2026-12-25 (user: 「ゲームを削ることなく不要な部分や軽量化して計算やシステムなどをさらに洗練させる」): battle profiles no longer keep the list of heat paths (ln),
+// which nothing had used since 2026-11-20 「熱量は合算して、変換量も合算して出す形に変更」; the check that the list is empty became the check that there is none.
 test('only converted heat leaves; there is no passive hull path, before or during a blackout',()=>{
  const u=unit();u.p.heat.dis[0].cap=0;C.shipHeatAdd(u,80,ctx);fund(u);C.heatTick(ctx,u,1,1);near(u.ht.qJ,80);near(u.ht.rejectedHeatJ,0);
  const w=unit();C.shipHeatAdd(w,80,ctx);C.heatTick(ctx,w,1,1);near(w.ht.qJ,80);near(w.ht.rejectedHeatJ,0,'an unfunded converter converts nothing');
  const v=unit();C.shipHeatAdd(v,100,ctx);assert.equal(v.ht.online,false);fund(v);C.heatTick(ctx,v,1,1);near(v.ht.qJ,100);near(v.ht.rejectedHeatJ,0);assert.equal(v.ht.online,false);
  const cached={...unit().p,heat:{src:[{n:'Hull',k:'hotel',g:'low',sh:1,m:[]}],dis:[{n:'Hull',k:'skin',m:-1,sec:-1,cap:10,power:0}],ln:[{s:0,d:0,cap:10}]}};
- assert.equal(C.heatProfile(cached).dis.length,0,'a cached hull-skin sink from an older profile is dropped on load');assert.equal(C.heatProfile(cached).ln.length,0);
+ assert.equal(C.heatProfile(cached).dis.length,0,'a cached hull-skin sink from an older profile is dropped on load');assert.ok(!('ln' in C.heatProfile(cached)),'and so is the old list of heat paths');
 });
 test('blackout restoration requires both finite crew work and a store at or below 90%; power damage persists',()=>{
  const u=unit();C.shipHeatAdd(u,100,ctx);assert.equal(C.shipHeatOutputFactor(u),0);C.shipHeatRecoveryTick(u,300,ctx);near(u.ht.restartWork,1);assert.equal(u.ht.online,false);

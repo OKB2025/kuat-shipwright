@@ -38,7 +38,7 @@
   },
   "allegiance": {
    "combat": {
-    "sha256": "42723a6f7f797647077b639be409c4cea4a12379b621876ce9194b3053da0b68"
+    "sha256": "504c04c2c609f397e09ded8490edc57543c16ba8fa7186a90699486e2e00efe9"
    },
    "design": {
     "sha256": "4c2ee9482719fae81c1b5ec85572e8d520c19830cd79879d6e6825d91d97ac7c",
@@ -127,7 +127,7 @@
   },
   "dreadnaught": {
    "combat": {
-    "sha256": "73d692094ee543c10669de93e4e9c37d067e8dabeb1bd6cb155549875a11e74d"
+    "sha256": "cb0d7ab8012a7d50402273c5ff4c307bb0c74e7cf36cdec696e97326767a17b2"
    },
    "design": {
     "sha256": "8900e4bdf707925eee9c8d7c7d33afba513ae4f7bf3f1d36a2e3d7f1f76a286a",
@@ -148,7 +148,7 @@
   },
   "dreadnaught_vwing": {
    "combat": {
-    "sha256": "827974625d50a9cba36ec62e3fc94c5b0b82e829a2975231fe5947c47e2d49a2"
+    "sha256": "ad619bf005dceb80cb74eb27052ff7b82b4e1cd69c9f5008ccde85798bd80ba9"
    },
    "design": {
     "sha256": "27de0336832baeab57851783ff17b02b4be27ec9b6e9ccde9185396abe491037",
@@ -203,7 +203,7 @@
   },
   "imperial": {
    "combat": {
-    "sha256": "3541af5ccb4d23d5082fd9893c2b317dc692866524bd25a80017d10073d235c6"
+    "sha256": "62a68a47504dd5a903ed1a8b9b6f83096181a7f575fe01bfc43bfcfc4e85df47"
    },
    "design": {
     "sha256": "b8bc33e51e91ab9765cccb972003c0e82b58322f8bde477adb0ef98b73916b89",
@@ -224,7 +224,7 @@
   },
   "imperial2": {
    "combat": {
-    "sha256": "3d5e9cfa7307e073b1c37f6304d22885a7419a8e8c70c3e31e62ca1eeed216ee"
+    "sha256": "bd51523ca1e08efa9eb1651132c11fd5369bcc29cea86048409165eaf1f35ffe"
    },
    "design": {
     "sha256": "8a319858d3ad518ba39d0a1202243c7179feda40e7cdc577900dc96a1c0549fe",
@@ -245,7 +245,7 @@
   },
   "invisible_hand": {
    "combat": {
-    "sha256": "0b7ca498fa39733fa9937d39235318ba1fc902fe78778013ca0dbb8c28264ee0"
+    "sha256": "d0f78c20654835d2541fa9a9907e920b552bbed57d4c5f4ebdfbf3a4b6c74f29"
    },
    "design": {
     "sha256": "25c81bb2d9046008d162704dab8ee90ded61237b391373971ce7f658761915d1",
@@ -266,7 +266,7 @@
   },
   "lucrehulk": {
    "combat": {
-    "sha256": "655ffff03e6c6ae76516b051792ac8b783fbba5b32ad10709d37957fe4f8c195"
+    "sha256": "6003abfe505100c3788187cc217d6265f8cb4ffe186454f0e9d8636091a60719"
    },
    "design": {
     "sha256": "21e774a2076fdde70006e0295edfbf83dd2e52304dad6104cd6ba39660e768de",
@@ -287,7 +287,7 @@
   },
   "munificent": {
    "combat": {
-    "sha256": "c19ab1660fad3d76510d728df004d926f1d26720329ec1411909aaf61c8046d4"
+    "sha256": "a4a476e5c0a7dc6b1429ed1443bdb4ffd118496ae3fac4b3f0bd0b76b88fc072"
    },
    "design": {
     "sha256": "a63ba0ff9e3a16f58567bdaa728d7da6cb9ccd011abda6982730ec892d0095e9",
@@ -308,7 +308,7 @@
   },
   "procursator": {
    "combat": {
-    "sha256": "e6ca93c7eeb8c8cc50e3f158980dd8d4642f58d04e3eb990849892c656282b32"
+    "sha256": "3be0659f7b487de6846572d63177f84c2cafdb066954dae144adc7e8f1bbc5de"
    },
    "design": {
     "sha256": "995f404ba14f13cde14107b99cada399d51c879c68253ffd13316e039562c891",
@@ -329,7 +329,7 @@
   },
   "providence": {
    "combat": {
-    "sha256": "9a9c6c01b945b58e96d9225f19cef66cb31439e33acbf8bbfa942db02fa7e9cf"
+    "sha256": "9ad5ccb73e5c7f73e06333a2c48a752eaf7bda3b4b8e1bca7bf32de4ab66be22"
    },
    "design": {
     "sha256": "e448bfaf9781a160be075845ed337104300ca9c68bbbe7b075b61839f3ab2831",
@@ -350,7 +350,7 @@
   },
   "recusant": {
    "combat": {
-    "sha256": "dd2b27ed0405ada2e45bfeaebac9bd6710cbaa0e71f55d2b633059fd7a70c3df"
+    "sha256": "d80770c945ddbfcc8335360dced995d5f0b967aa20f1c7bf6f1e2fcddd6d5974"
    },
    "design": {
     "sha256": "96bfd5211ce29c17f7ca51739661b2ed509f2eaa382009d16989ccd9e9f76ce6",
@@ -371,7 +371,7 @@
   },
   "tector": {
    "combat": {
-    "sha256": "41fd55049cec967ddde4f1b03f3f6f39aa5876e2b37d3f68cdd0445eac43928e"
+    "sha256": "e3cadcefb98d8ef25288f53110cd3aa2a2a5f0b881abe9eac04d7507eb3f8bd2"
    },
    "design": {
     "sha256": "5823afbd31c611db5277bfc1587690cf1e0e4705000ffb50a76730cb69c199c4",
@@ -528,7 +528,7 @@
   },
   "venator": {
    "combat": {
-    "sha256": "00e3df4b9391baa04d52d12d8bd68d2efcea5a19e96cce3818e74fe91a6185db"
+    "sha256": "21e423ac95dc1ccbf014760f6c0a72663a0341df3ac3ddf5c71e45d3356c74e4"
    },
    "design": {
     "sha256": "67d8d0de4e231c01a4cfa0113df00195a4b1eed967ff0291eea780bdc639c5a8",
@@ -549,7 +549,7 @@
   },
   "victory": {
    "combat": {
-    "sha256": "eb9589b7ab6b91c2af9f4a7a7c3cddc8723252b72d1416c57423181379258580"
+    "sha256": "79b7162006399378970b8cd7e7f0bfbbcd36faf9da9bf76dc382745fd96a4ea0"
    },
    "design": {
     "sha256": "36fcac400186a86ffaee7459cb7e8692d47069055b52ffa8aa965190e524a79b",

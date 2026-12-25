@@ -16239,7 +16239,7 @@ function coolingDemandW(u,H,want){
  // reach, or holding fire, reserved cooling for its idle guns only and shut down from charge heat in 5 s). Its source
  // row asks for the charge heat of the last heat solve, and for the firing loss of a beam that is ready or burning
  // and of a bolt emitter still cooling (those are known before the heat arrives).
- const swW=u?.ht?.sourceGenerationW,swNow=s=>{const x=u?.sw?.[s.sw],w=p.sw?.[s.sw];if(!x||!w||p.energyModel?.version!==1)return 0;return x.st==='beam'||x.st==='ready'&&swBeamKind(w.k)?swFireHeat(w,true).W:Math.max(0,x.fireHeatW||0)*(x.fireHeatJ>0?1:0);},D=src.map((s,i)=>s.k==='sw'?Math.max(0,swW?.[i]||0,swNow(s)):(kind[s.k]||0)*Math.max(0,s.sh??1)/Math.max(1e-30,weights[s.k]||1)),cap=dis.map(d=>d.power>0?Math.max(0,d.cap||0):0),free=heatPathFreeCapacity(dis),r=heatSolve(D,cap,(H.ln||[]).map(l=>({s:l.s,d:l.d,cap:l.cap>0?free:0})));
+ const swW=u?.ht?.sourceGenerationW,swNow=s=>{const x=u?.sw?.[s.sw],w=p.sw?.[s.sw];if(!x||!w||p.energyModel?.version!==1)return 0;return x.st==='beam'||x.st==='ready'&&swBeamKind(w.k)?swFireHeat(w,true).W:Math.max(0,x.fireHeatW||0)*(x.fireHeatJ>0?1:0);},D=src.map((s,i)=>s.k==='sw'?Math.max(0,swW?.[i]||0,swNow(s)):(kind[s.k]||0)*Math.max(0,s.sh??1)/Math.max(1e-30,weights[s.k]||1)),cap=dis.map(d=>d.power>0?Math.max(0,d.cap||0):0),r=heatSolve(D,cap);
  // kinds with no source row of their own (an old profile) and the stored heat reach any spare converter
  const unrouted=Object.entries(kind).reduce((n,[k,v])=>n+(weights[k]>0?0:v),0)+Math.max(0,u?.ht?.qJ||0)/Math.max(1e-9,HEAT.drainS)+Math.max(0,u?.ht?.coolingSelfW||0)+Math.max(0,u?.ht?.towWantW||0)+D.reduce((n,v,i)=>n+v-r.out[i],0)+pendingLedgerJ(u?.ht)/(w.stepS>0?Math.min(HEAT.dt,w.stepS):HEAT.dt)/* heat already made and not yet solved is to be converted within this step where the step is known: the governor counts on the converters' full rejection for it (2026-11-17: asked over HEAT.dt, a Recusant's converters ran at half rating through a low step and the next step's heat blacked it out) */;
  const spare=cap.map((c,j)=>Math.max(0,c-r.used[j])),room=spare.reduce((a,v)=>a+v,0),used=r.used.map((v,j)=>v+(room>0?Math.min(unrouted,room)*spare[j]/room:0));
@@ -26052,28 +26052,14 @@ function heatWaste(L){const W=HEAT.waste;return {reactor:W.reactor*L.draw,weapon
 // User decision 2026-11-20「近くのに繋がるとかではなくて熱量は合算して、変換量も合算して出す形に変更」: the ship's heat is one pool.
 // All heat is summed and all conversion capacity is summed; which converter is near which source no longer matters. When the
 // capacity is short every source keeps the same share of its heat, and every converter is loaded in proportion to its capacity.
-// The links are kept for the saved format and the drawing only (heatSolveLinked below is the retired per-path solver).
+// The links (L) decide nothing: the design screen's paths (heatNetwork's net.links) are for its drawing and its warnings. Battle profiles carry no
+// path list since 2026-12-25 (docs/unused-heat-links-and-old-builders-2026-12-26.md); the per-path solver of before went with it.
 function heatSolve(D,cap,L){
  const d=D.map(v=>Math.max(0,v||0)),c=cap.map(v=>Math.max(0,v||0)),sd=d.reduce((a,b)=>a+b,0),sc=c.reduce((a,b)=>a+b,0),moved=Math.min(sd,sc),ks=sd>0?moved/sd:0,kc=sc>0?moved/sc:0;
  // 2026-11-26 A sink with no limit (Infinity) made the shares NaN (Infinity x 0): sd / Infinity is 0 for every sink. The heat that
  // moves then goes to the unlimited sinks alone, in equal parts, so that what leaves the sources is what the sinks take.
  if(!Number.isFinite(sc)){const inf=c.filter(v=>v===Infinity).length;return {flow:(L||[]).map(()=>0),out:d.slice(),used:c.map(v=>v===Infinity?sd/inf:0)};}
  return {flow:(L||[]).map(()=>0),out:d.map(v=>v*ks),used:c.map(v=>v*kc)};
-}
-function heatSolveLinked(D,cap,L){
- const n=D.length,m=cap.length,left=D.map(v=>Math.max(0,v||0)),room=cap.map(v=>Math.max(0,v||0)),lr=L.map(l=>Math.max(0,l.cap||0)),flow=new Float64Array(L.length),deg=new Int32Array(m);
- for(let j=0;j<L.length;j++)if(lr[j]>0)deg[L[j].d]++;
- const eps=Math.max(1e-30,left.reduce((a,b)=>a+b,0)*1e-9);
- for(const pass of [1,2])for(let it=0;it<12;it++){
-  const ws=new Float64Array(n),off=new Float64Array(L.length),offer=new Float64Array(m);
-  for(let j=0;j<L.length;j++){const l=L[j];if(pass===1&&deg[l.d]!==1)continue;const w=Math.min(lr[j],room[l.d]);if(w>0&&left[l.s]>0)ws[l.s]+=w;}
-  for(let j=0;j<L.length;j++){const l=L[j];if(pass===1&&deg[l.d]!==1)continue;const w=Math.min(lr[j],room[l.d]);if(!(w>0)||!(left[l.s]>0))continue;off[j]=Math.min(lr[j],left[l.s]*w/ws[l.s]);offer[l.d]+=off[j];}
-  let moved=0;const took=new Float64Array(m);
-  for(let j=0;j<L.length;j++){if(!(off[j]>0))continue;const l=L[j],k=offer[l.d]>room[l.d]?room[l.d]/offer[l.d]:1,f=off[j]*k;flow[j]+=f;lr[j]-=f;left[l.s]-=f;took[l.d]+=f;moved+=f;}
-  for(let d=0;d<m;d++)room[d]=Math.max(0,room[d]-took[d]);
-  if(moved<=eps)break;
- }
- return {flow:Array.from(flow),out:D.map((v,i)=>Math.max(0,v||0)-left[i]),used:cap.map((c,j)=>Math.max(0,c||0)-room[j])};
 }
 // Manual links (later: the designer's own paths): ship.links [{kind:'power'|'heat', from:'p12'|'f7', to:'p40', cap?}].
 // Loaded designs keep them; any manual heat link from a source replaces that source's auto-generated ones.
@@ -26285,13 +26271,13 @@ function heatDrawLinks(ship,net){const out=[];const at=id=>{if(id==null)return n
  return out;}
 // ---------- the network in battle ----------
 // A profile carries the network compressed to groups of the same kind in the same hull section with the same
-// paths (p.heat), each tied to the combat modules it lives in: the guns of a group and their power compartments
+// paths (p.heat; the paths themselves are not kept, 2026-12-25), each tied to the combat modules it lives in: the guns of a group and their power compartments
 // (capacitors), the generator of a superweapon, the dissipator parts. Profiles made before v23 (the precomputed
 // fleet data, old saves) retain their real hardware; omitted or legacy cooling
 // never creates a heat sink. All networks use the strict policy.
 const HEAT_V=5,heatCache=new WeakMap(),strictHeatNetworks=new WeakSet();
 function heatGroup(p,net,modIx){
- const mods=p.modules||[],srcIx=[],groups=new Map(),src=[],dis=[],ln=[];
+ const mods=p.modules||[],srcIx=[],groups=new Map(),src=[],dis=[];
  const shKind={};for(const s of net.src)if(s.k!=='sw')shKind[s.k]=(shKind[s.k]||0)+(s.size||0);
  net.src.forEach((s,i)=>{const ex=net.links.filter(l=>l.s===i&&!l.dedicated).map(l=>l.d).sort((a,b)=>a-b).join(','),key=s.k==='sw'||s.k==='reactor'||s.k==='engine'||s.k==='feed'?s.k+'#'+i:s.k+'|'+s.sec+'|'+ex;
   let G=groups.get(key);if(!G){G={k:s.k,id:s.id,n:s.k==='sw'||s.k==='reactor'||s.k==='hotel'||s.k==='engine'||s.k==='feed'?s.name:HEAT_KINDS[s.k]+'（'+(SECTION_NAMES[s.sec]||'艦内')+'）',g:s.grade,sh:0,st:0,m:[],pc:[],sec:s.sec,sw:s.sw??-1,gen:-1,...(s.k==='feed'?{routeId:s.routeId}: {})};groups.set(key,G);src.push(G);}
@@ -26303,9 +26289,8 @@ function heatGroup(p,net,modIx){
  const disIx=[],dmap=new Map();
  net.dis.forEach((d,j)=>{if(d.k==='integral'||d.k==='legacy'||d.k!=='skin'&&d.part==null)return;let key=d.id;let D=dmap.get(key);if(!D){D={id:d.id,n:d.name,k:d.k,g:d.grade,cap:0,m:d.part!=null?mods.findIndex(m=>m.part===d.part&&(m.k==='dissipator'||m.k==='radiator')):-1,sec:d.sec??-1,src:d.src!=null?srcIx[d.src]:-1};if(d.fo>=0){D.fo=d.fo;D.cs=d.cs;D.sh=d.sh;}dmap.set(key,D);dis.push(D);}D.cap+=d.cap;disIx[j]=dis.indexOf(D);});
  for(let j=0;j<net.dis.length;j++){const D=dis[disIx[j]],source=net.dis[j];if(D&&source.power>0)D.power=(D.power||0)+source.power;}
- const lmap=new Map();for(const l of net.links){const s=srcIx[l.s],d=disIx[l.d];if(s==null||d==null)continue;const key=s+':'+d;let x=lmap.get(key);if(!x){x={s,d,cap:0,sec:l.sec??-1};lmap.set(key,x);ln.push(x);}x.cap+=l.cap;}
  for(const G of src)G.sh=+G.sh.toPrecision(6);
- for(const G of src)delete G.st;const out={v:HEAT_V,mode:'strict',capacityModel:'whole-ship-mass',src,dis,ln};strictHeatNetworks.add(out);return out;
+ for(const G of src)delete G.st;const out={v:HEAT_V,mode:'strict',capacityModel:'whole-ship-mass',src,dis};strictHeatNetworks.add(out);return out;
 }
 function heatBiggest(mods,k){let b=-1,bs=-1;mods.forEach((m,i)=>{if(m.k===k&&(m.size||0)>bs){bs=m.size||0;b=i;}});return b;}
 // The design-side network → the profile's (fleetProfile).
@@ -26342,8 +26327,9 @@ function heatLegacy(p){
  return heatGroup(p,net,s=>s.ix??-1);
 }
 // Migrate cached thermal networks without inventing hardware. Keep existing
-// physical dissipators and their finite paths, remove retired phantom sinks
-// (the hull skin is one since 2026-11-12: a cached 'skin' entry and its paths are dropped),
+// physical dissipators, remove retired phantom sinks
+// (the hull skin is one since 2026-11-12: a cached 'skin' entry is dropped), drop the path list of older
+// profiles (ln, before it links: nothing has used it since the heat became one pool),
 // and charge their actual electrical input even if an old snapshot omitted it.
 function strictHeatProfile(raw,p){
  if(!raw||!Array.isArray(raw.src)||!Array.isArray(raw.dis))return null;
@@ -26352,13 +26338,12 @@ function strictHeatProfile(raw,p){
   if(!physical||!['hdis','radiator','wing','solar'].includes(d.k))continue;
   const q={...d,cap:Math.max(0,d.cap),g:'all',power:Number.isFinite(d.power)&&d.power>0?d.power:d.cap*(HEAT.disPowerK[d.k]??HEAT.disPowerK.wing)/* the profile's own rated input: a wing carries its ship's coefficient */};delete q.legacy;index.set(j,dis.length);dis.push(q);
  }
- const ln=[];for(const l of Array.isArray(raw.ln)?raw.ln:Array.isArray(raw.links)?raw.links:[]){const d=index.get(l?.d);if(d==null||!Number.isInteger(l.s)||l.s<0||l.s>=raw.src.length||!Number.isFinite(l.cap)||l.cap<0)continue;ln.push(d===l.d?l:{...l,d});}
- const src=raw.src.map(({st,store,thermalStoreJ,...source})=>source);const out={...raw,v:HEAT_V,mode:'strict',capacityModel:'whole-ship-mass',src,dis,ln};strictHeatNetworks.add(out);return out;
+ const src=raw.src.map(({st,store,thermalStoreJ,...source})=>source),{ln:oldPaths,links:olderPaths,...kept}=raw;const out={...kept,v:HEAT_V,mode:'strict',capacityModel:'whole-ship-mass',src,dis};strictHeatNetworks.add(out);return out;
 }
 function heatProfile(p){
  if(!p)return null;if(p.heat&&strictHeatNetworks.has(p.heat))return p.heat;
- const raw=p.heat,cached=heatCache.get(p);if(cached&&cached.source===raw&&cached.src===raw?.src&&cached.sourceCount===(raw?.src?.length||0)&&cached.dis===raw?.dis&&cached.ln===raw?.ln&&cached.disCount===(raw?.dis?.length||0)&&cached.linkCount===(raw?.ln?.length||0)&&cached.moduleCount===(p.modules?.length||0))return cached.value;
- let H=null;try{H=strictHeatProfile(raw,p)||heatLegacy(p);}catch(e){H=null;}heatCache.set(p,{source:raw,src:raw?.src,sourceCount:raw?.src?.length||0,dis:raw?.dis,ln:raw?.ln,disCount:raw?.dis?.length||0,linkCount:raw?.ln?.length||0,moduleCount:p.modules?.length||0,value:H});return H;
+ const raw=p.heat,cached=heatCache.get(p);if(cached&&cached.source===raw&&cached.src===raw?.src&&cached.sourceCount===(raw?.src?.length||0)&&cached.dis===raw?.dis&&cached.disCount===(raw?.dis?.length||0)&&cached.moduleCount===(p.modules?.length||0))return cached.value;
+ let H=null;try{H=strictHeatProfile(raw,p)||heatLegacy(p);}catch(e){H=null;}heatCache.set(p,{source:raw,src:raw?.src,sourceCount:raw?.src?.length||0,dis:raw?.dis,disCount:raw?.dis?.length||0,moduleCount:p.modules?.length||0,value:H});return H;
 }
 // Fuel accounting: all energy is J, power W, mass kg and time seconds.
 // The inherited reactant energy density is retained as a game coefficient.
@@ -26662,7 +26647,7 @@ const HEAT_MODE=['稼働','出力制限','緊急停止中','停止','停止失�
 function heatConverterCaps(u,H){
  const mods=u.mods||[],integ=fleetIntegrity(u),secOk=si=>si<0||!u.sec?.[si]||!u.secLost?.includes(si)&&u.sec[si].s>=u.sec[si].max*HEAT.linkBreak,em=EMCON[emconOf(u)],fd=u.fo?.d;
  const cap=H.dis.map(d=>Math.max(0,d.cap||0)*(d.m>=0?clamp(mods[d.m]??1,0,1):d.k==='skin'?integ:0)*(secOk(d.sec)?1:0)*(d.fo>=0&&fd?d.cs+(1-d.cs)*(fd[d.fo]??1):1)*(d.k==='skin'?1:em.cap));
- return {secOk,em,fd,cap};
+ return {em,fd,cap};
 }
 // The rejection the converters give when their cooling is powered (W): heatConverterCaps with the cooling power factor, not the
 // reservation of the last heat solve (that follows the heat made). Offline: 0.
@@ -26696,7 +26681,7 @@ function heatTick(ctx,u,dt,interval=null){
  const n=H.src.length,mods=u.mods||[],gen=new Array(n).fill(0),weights={};for(const s of H.src)weights[s.k]=(weights[s.k]||0)+Math.max(0,s.sh??1);
  for(let i=0;i<n;i++){const s=H.src[i],local=s.k==='engine'?h.engineE:s.k==='reactor'?h.reactorE:s.k==='feed'?h.feedE:null;gen[i]=s.k==='sw'?Math.max(0,h.esw[s.sw]||0)/T:Math.max(0,local?.[i]||0)/T+Math.max(0,h.e[s.k]||0)/T*Math.max(0,s.sh??1)/Math.max(1e-30,weights[s.k]);}
  const allPending=Object.values(h.e).reduce((a,J)=>a+Math.max(0,J||0),0)+[h.engineE,h.reactorE,h.feedE,h.esw].reduce((a,row)=>a+row.reduce((b,J)=>b+Math.max(0,J||0),0),0),assigned=gen.reduce((a,W)=>a+W,0)*T,unassigned=Math.max(0,allPending-assigned);
- const {secOk,em,fd,cap}=heatConverterCaps(u,H);
+ const {em,fd,cap}=heatConverterCaps(u,H);
  const cooling=h.cooling,coolingRated=coolingDemandW(u,H).reduce((a,W)=>a+W,0),reservedW=cooling?Math.max(0,cooling.reserveJ||0)/T:0,coolingNode=d=>heatCoolingNode(u,d)/* one rule with heatReservedRejectionW */;
  for(let i=0;i<H.dis.length;i++){const d=H.dis[i];if(d.power>0){const node=coolingNode(d),reserve=cooling?.reserveByNodeJ,local=reserve&&node&&(Object.hasOwn(reserve,node)||!Object.hasOwn(reserve,'cooling'))?Math.max(0,reserve[node]||0)/T:null;cap[i]*=(h.online?1:0)*(d.m>=0?powerFactor(u,'cooling',d.m):powerFactor(u,'source-terminal'))*clamp(local==null?reservedW/Math.max(1e-30,coolingRated):local/d.power,0,1);}}
  // Heat moves inside the ship for free in this aggregate model, but only final
@@ -26708,10 +26693,9 @@ function heatTick(ctx,u,dt,interval=null){
  // fund it) is put into the store as it is drawn; the next solve offers that
  // much again on top of qJ/drainS, so a converter's own heat does not pile up
  // behind the 20 s drain (the store holds well under a second of ship heat).
- const freePath=heatPathFreeCapacity(H.dis),L=H.ln.map(l=>({s:l.s,d:l.d,cap:secOk(l.sec)&&l.cap>0?freePath:0}));/* paths are not a capacity constraint (2026-11-12); a path through a lost section is cut */
- const drain=Math.min(h.qJ/T,h.qJ/Math.max(1e-9,HEAT.drainS*em.drain)+Math.max(0,h.coolingSelfW||0)+Math.max(0,h.towPendingJ||0)/T),r=heatSolve(gen,cap,L);h.towPendingJ=0;if(h.towWantAt)h.towWantAt=0;else h.towWantW=0;
+ const drain=Math.min(h.qJ/T,h.qJ/Math.max(1e-9,HEAT.drainS*em.drain)+Math.max(0,h.coolingSelfW||0)+Math.max(0,h.towPendingJ||0)/T),r=heatSolve(gen,cap);h.towPendingJ=0;if(h.towWantAt)h.towWantAt=0;else h.towWantW=0;
  {const spare=cap.map((c,j)=>Math.max(0,c-r.used[j])),room=spare.reduce((a,W)=>a+W,0),take=Math.min(drain,room);if(take>0)for(let j=0;j<spare.length;j++)r.used[j]+=take*spare[j]/room;}
- h.emit=r.used.reduce((a,W)=>a+W,0);h.band=emitBands(H.dis,r.used,fd);h.cap=cap.reduce((a,W)=>a+W,0);h.sourceGenerationW=gen.slice();h.madeBaseW=gen.reduce((n,W,i)=>n+(H.src[i].k==='sw'?0:W),0);h.sourceFlowW=r.out.slice();h.linkFlowW=r.flow.slice();h.dissipatorFlowW=r.used.slice();let coolingHeat=0;
+ h.emit=r.used.reduce((a,W)=>a+W,0);h.band=emitBands(H.dis,r.used,fd);h.cap=cap.reduce((a,W)=>a+W,0);h.sourceGenerationW=gen.slice();h.madeBaseW=gen.reduce((n,W,i)=>n+(H.src[i].k==='sw'?0:W),0);h.sourceFlowW=r.out.slice();h.dissipatorFlowW=r.used.slice();let coolingHeat=0;
  if(cooling){const inputs=H.dis.map((d,i)=>d.power>0&&d.cap>0?r.used[i]*d.power/d.cap*T:0),want=inputs.reduce((a,J)=>a+J,0),input=h.online?Math.min(cooling.reserveJ||0,want):0,scale=want>0?input/want:0;let reactorHeat=0,sourceInput=0,feedHeat=0;
   for(let j=0;j<H.dis.length;j++){const J=inputs[j]*scale,node=coolingNode(H.dis[j]),key=node&&Object.hasOwn(cooling.reserveByNodeJ||{},node)?node:'cooling',received=Math.max(0,cooling.reserveByNodeJ?.[key]??cooling.reserveJ??0),bySource=cooling.reserveByNodeSourceJ?.[key],byFeed=cooling.reserveByNodeFeedJ?.[key],fraction=received>0?clamp(J/received,0,1):0;
    if(Object.values(bySource||{}).some(v=>v>0)){for(const [id,reservedJ]of Object.entries(bySource)){const sentJ=Math.max(0,reservedJ)*fraction;sourceInput+=sentJ;reactorHeat+=reactorInputHeat(h,H,cooling.sources?.[id],sentJ,true);}}
@@ -28434,10 +28418,10 @@ function craftPowerOf(c){
  const reactorVolumeM3=bom.parts.filter(p=>p.k==='gen'||p.k==='aux').reduce((n,p)=>n+p.volume*(p.count??1),0);
  const p={source:'estimated-table-runtime-v2',estimated:true,legacyReadOnly:true,requiresBlueprint:true,name:c.name,hp:1,D:0,shieldBuffer:0,wCap:0,len:c.dims?.[0]||10,width:c.dims?.[1]||8,height:c.dims?.[2]||3,crewNeed:c.crew||0,crewMax:c.crew||0,energyModel:{version:0},modules:[{k:'reactor',name:'推定反応炉',part:1,port:'p1',domain:'main',size:reactorVolumeM3,share:1},{k:'engine',name:'推定推進機関',part:2,port:'p2',domain:'main',size:engineVolumeM3,share:1},{k:'dissipator',name:'推定散逸装置',part:3,port:'p3',domain:'main',size:coolingVolumeM3,share:1}],grid:{P,fixed:hotel+coolingPowerW,attitude:Math.min(hotel,Math.max((bom.thrusterM3||0)*C.CRAFT_SYSTEMS.power.thruster,C.builtInAttitudeW(massTonnes))/* physics review 2026-12-10: the attitude control (its thrusters standing for the built-in control, estimatedCraftSystems) draws only while turning */)/* 2026-12-05 the estimated craft's thrusters draw only while it turns too */,cooling:coolingPowerW,De:R,Ds:0,Dw:weapons,Pgen:P,Paux:0},propulsion:{version:1,engines:[engine],massKg,ratedThrustN:thrust,ratedAccelMps2:thrust/massKg,accelerationLimitMps2:thrust/massKg}};
  // The estimate relies on its priced high-grade device, not an unpriced sink.
- // Reuse the canonical strict source stores and finite paths, retaining only
+ // Reuse the canonical strict source stores, retaining only
  // that physical dissipator; power for it is reserved from the existing plant.
- const heat=C.heatProfile(p);if(!heat)return null;const indices=new Map(),dis=[];for(let i=0;i<heat.dis.length;i++){const d=heat.dis[i];if(d.k==='hdis'&&d.m===2){indices.set(i,dis.length);dis.push(d);}}
- if(!dis.length)return null;p.heat={...heat,mode:'strict',dis,ln:heat.ln.filter(l=>indices.has(l.d)).map(l=>({...l,d:indices.get(l.d)}))};p.heat=C.heatProfile(p);const fuelVolume=bom.parts.filter(row=>row.k==='fuel').reduce((n,row)=>n+row.volume*(row.count??1),0);p.fuel=C.fuelProfileFromStats({fuelVolume,reactorVolumes:bom.parts.filter(row=>row.k==='gen'||row.k==='aux').flatMap(row=>Array(Math.max(1,row.count??1)).fill(row.volume))});p.crewCapacity=p.crewMax;
+ const heat=C.heatProfile(p);if(!heat)return null;const dis=heat.dis.filter(d=>d.k==='hdis'&&d.m===2);
+ if(!dis.length)return null;p.heat={...heat,mode:'strict',dis};p.heat=C.heatProfile(p);const fuelVolume=bom.parts.filter(row=>row.k==='fuel').reduce((n,row)=>n+row.volume*(row.count??1),0);p.fuel=C.fuelProfileFromStats({fuelVolume,reactorVolumes:bom.parts.filter(row=>row.k==='gen'||row.k==='aux').flatMap(row=>Array(Math.max(1,row.count??1)).fill(row.volume))});p.crewCapacity=p.crewMax;
  p.maxSpeed=Number.isFinite(c.speed)&&c.speed>0?c.speed:0;p.turnRate=C.designTurnRate({craftSystems:{turnK:c.systems?.turnK}},p.len,thrust/massKg/C.G0);/* 2026-12-03 no blueprint: the rule for a hull without managed craft systems */c.powerProfile=C.referenceSpeedProfile(p,plan.key);c.mass=massTonnes;c.speed=c.powerProfile.maxSpeed||0;return c.powerProfile;
 }
 function squadPowerLossState(s,u){
