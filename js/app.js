@@ -9206,7 +9206,7 @@ function trialGroundHold(fallen){
 // Where a straight line first meets the surface (metres along it), or null within the range.
 function trialSurfaceHit(origin,axis,range){
  const R=trialSys().planet.radius;if(!(R>0))return null;
- const b=tv.dot(origin,axis),c=tv.dot(origin,origin)-R*R,D=b*b-c;if(D<0)return null;const t=-b-Math.sqrt(D);return t>0&&t<=range?t:null;
+ const b=tv.dot(origin,axis),c=tv.dot(origin,origin)-R*R,D=b*b-c;const t=D<0?-1:-b-Math.sqrt(D),q=t>0&&t<=range?t:null;return typeof trialLandOn==='function'&&trialLandOn()?trialLandHit(origin,axis,range,q):q;
 }
 // A round that would pass into the ground ends on it. Its step is cut there first, so it can still strike what stands before that point.
 function trialGroundCut(b){
@@ -9214,7 +9214,7 @@ function trialGroundCut(b){
  b.gnd=t!=null;if(b.gnd)b.pos=tv.add(b.prev,s,t/l);
  if(typeof trialCityOn==='function'&&trialCityOn())trialCityCut(b);
 }
-function trialGroundStrike(b){if(!b.gnd||!(b.life>0))return;b.life=0;if(b.bld&&typeof trialCityStrike==='function')trialCityStrike(b);spaceImpact(b.pos,[0,0,0],null,C.clamp(trial.p.len*.08,.6,8),b.vel&&b.tt>0?{E:b.tt,way:tv.norm(b.vel),n:tv.norm(b.pos),look:'ground',war:b.kind==='missile'||!!b.msl}:undefined);}
+function trialGroundStrike(b){if(!b.gnd||!(b.life>0))return;b.life=0;if(b.bld&&typeof trialCityStrike==='function')trialCityStrike(b);spaceImpact(b.pos,[0,0,0],null,C.clamp(trial.p.len*.08,.6,8),b.vel&&b.tt>0?{E:b.tt,way:tv.norm(b.vel),n:typeof trialLandUp==='function'?trialLandUp(b.pos,6):tv.norm(b.pos),look:'ground',col:typeof trialLandDust==='function'?trialLandDust(b.pos):null,war:b.kind==='missile'||!!b.msl}:undefined);}
 // The marks stand within the reach of the vehicle's guns (of its missiles, when it has no gun; of a fighter's laser, when it has neither),
 // at the shares of the reach the ships' trial has (9, 14, 20 and 27 km of 40 km), the first straight ahead. A vehicle that drives has the way straight ahead
 // free (2026-12-23: at full throttle it ran into the first one within three seconds): there the first stands beside it, and no other on it.
@@ -9580,6 +9580,7 @@ function trialStep(dt){
  if(trial.ground)trialGroundHold(!!unit?.out&&lift<1);/* #181 */else if(trialSys().noBody);else if(tv.len(trial.P)<floor){trial.P=tv.scale(up,floor);const vr=tv.dot(trial.V,up);if(vr<0){trial.V=tv.add(trial.V,up,-vr);if(unit?.out)trial.fell=Math.max(trial.fell||0,-vr);}trial.warn=typeof trialGasWorld==='function'&&trialGasWorld()?'雲の底：これ以上は降下できません':'地表：これ以上は降下できません';}
  else if(typeof trialAirWarning==='function')trial.warn=trialAirWarning(up,tv.len(trial.P)-floor);
  if(typeof trialCityHold==='function')trialCityHold();
+ if(typeof trialLandHold==='function')trialLandHold();
  trialSpaceHold();
  trial.vf=tv.dot(trial.V,f);
  const d=trial.dust,H=d.H,mv=tv.scale(trial.V,dt);for(let i=0;i<d.pos.length;i+=3)for(let j=0;j<3;j++){let x=d.pos[i+j]-mv[j];if(x>H)x-=2*H*Math.ceil((x-H)/(2*H));else if(x<-H)x+=2*H*Math.ceil((-H-x)/(2*H));d.pos[i+j]=x;}
@@ -9710,7 +9711,7 @@ function trialThreatDown(q,p,gun,quiet=false){
 // close down the ship's side; the points ride with the ship.
 // #181 over the ground they keep above it, as high over the vehicle as they would be over or under a ship.
 const trialDroneRise=h=>trial.ground?150+Math.abs(h):h;
-function trialDroneClear(d){if(!(trial.ground||trial.low))return;const up=tv.norm(d.pos),h=tv.len(d.pos)-trialSys().planet.radius;if(h<60)d.pos=tv.add(d.pos,up,60-h);}
+function trialDroneClear(d){if(!(trial.ground||trial.low))return;const up=tv.norm(d.pos),h=tv.len(d.pos)-trialSys().planet.radius-(typeof trialLandAt==='function'?trialLandAt(d.pos):0);if(h<60)d.pos=tv.add(d.pos,up,60-h);}
 function trialDroneSpawn(i){
  const P=trial.P,up=tv.norm(P),f=trialCol(trial.R,0),r=tv.norm(tv.cross(f,up)),a=Math.random()*Math.PI*2,d=8000+Math.random()*3000;
  const pos=tv.add(tv.add(tv.add(P,f,Math.cos(a)*d),r,Math.sin(a)*d),up,trialDroneRise((Math.random()-.5)*2400));
@@ -10064,7 +10065,7 @@ function trialCamera(dt){
  if(eye){c.r=TRIAL_EYE_R;c.ph=C.clamp(c.ph,.12,2.9);c.near=eye.near;c.far=Math.max(90000,trial.p.len*30);const s=Math.sin(c.ph);c.target=tv.sub(eye.pos,trialApply(trial.camF,[c.r*s*Math.cos(c.th),c.r*Math.cos(c.ph),c.r*s*Math.sin(c.th)]));return;}
  if(c.near){delete c.near;if(c.r===TRIAL_EYE_R&&trial.chaseR)c.r=trial.chaseR;}
  c.r=trialCamRange(c.r);c.ph=C.clamp(c.ph,.12,2.9);c.far=Math.max(90000,trial.p.len*30);const up=trialCol(trial.camF,1);c.target=tv.scale(up,c.r*TRIAL_CAM_LIFT);if(trial.walk)c.target=tv.add(c.target,trial.walk.calm);
- if(trial.ground||trial.low){const e=tv.add(trial.P,view.eye()),v=tv.norm(e),low=trialSys().planet.radius+C.clamp(trial.p.len*.05,.5,5)-tv.len(e);if(low>0)c.target=tv.add(c.target,v,low);}/* #181 the eye stays above the ground: the view is raised, not turned */
+ if(trial.ground||trial.low){const e=tv.add(trial.P,view.eye()),v=tv.norm(e),low=trialSys().planet.radius+(typeof trialLandAt==='function'?trialLandAt(e):0)+C.clamp(trial.p.len*.05,.5,5)-tv.len(e);if(low>0)c.target=tv.add(c.target,v,low);}/* #181 the eye stays above the ground: the view is raised, not turned */
  const k=trial.cine;if(k){const us=(trial.battle?.b.units||[]).filter(u=>k.ids.includes(u.id)&&!u.dead);if(!us.length)spaceCineEnd();else{const cw=us.reduce((a,u)=>tv.add(a,spaceWorld(u),1/us.length),[0,0,0]),loc=trialApplyT(trial.camF,k.dirW);c.target=tv.add(tv.sub(cw,trial.P),k.lead,-k.L*.6);c.r=k.r;c.ph=Math.acos(C.clamp(loc[1],-1,1));c.th=Math.atan2(loc[2],loc[0]);c.far=Math.max(c.far,k.r*14);}}
  // 2026-12-02 The fleet view (handoff 2026-11-20 §10: 味方艦隊全体を俯瞰する操作可能なカメラ視点): the orbit centre is the middle of the player's ships in the
  // system, not the followed ship; a drag turns it and the wheel or a pinch zooms it, as in every other view.
@@ -10608,7 +10609,7 @@ function trialAirWarning(up,h){
 function trialKeepAbove(pos,vel,p){const s=trialSys(),r=s.planet.radius+(trialGasWorld()?TRIAL_AIR.gas:(p.height||p.len*.2)*.5+trialKeep(p.len)),d=tv.len(pos);if(d>=r)return null;const up=tv.norm(pos),v=vel?tv.dot(vel,up):0;return {pos:tv.scale(up,r),vel:vel&&v<0?tv.add(vel,up,-v):vel};}
 // The same, and out of the buildings.
 function trialKeepClear(pos,vel,p,R,who){
- const g=trialKeepAbove(pos,vel,p);if(typeof trialCityOn!=='function'||!trialCityOn())return g;const at=g?.pos||pos,box=trialCityBox(p),was=g?g.vel:vel,through=(who&&(cityThru.get(who)||cityThru.set(who,new Map()).get(who)))||new Map(),V=trialCityRam(at,was,R,box,trialCityMass(p),through)||was,q=trialCityPush(at,R,box,through);if(!q)return V===was?g:{pos:at,vel:V};
+ const g=trialKeepAbove(pos,vel,p);if(typeof trialCityOn!=='function'||!trialCityOn())return typeof trialLandKeep==='function'?trialLandKeep(g,pos,vel,p,R):g;const at=g?.pos||pos,box=trialCityBox(p),was=g?g.vel:vel,through=(who&&(cityThru.get(who)||cityThru.set(who,new Map()).get(who)))||new Map(),V=trialCityRam(at,was,R,box,trialCityMass(p),through)||was,q=trialCityPush(at,R,box,through);if(!q)return V===was?g:{pos:at,vel:V};
  const n=tv.norm(q.by),v=V?tv.dot(V,n):0;return {pos:tv.add(at,q.by),vel:V&&v<0?tv.add(V,n,-v):V};
 }
 function trialGroundHoldBattle(){const B=trial.battle;if(trial.rts||!B?.b||trialSys().noBody||trial.ground)return;
@@ -10633,6 +10634,44 @@ function trialChart(){
  if(!go||tv.len(go)>2e4){const e=Math.abs(up[1])<.9?[0,1,0]:[1,0,0],a=tv.norm(tv.cross(e,up));return trial.chart={key:s.key,P:[...trial.P],a,b:tv.cross(a,up),u:Math.atan2(trial.P[2],trial.P[0])*R,v:Math.asin(C.clamp(up[1],-1,1))*R};}
  if(go[0]||go[1]||go[2]){const k=R/d;q.u+=tv.dot(go,q.a)*k;q.v+=tv.dot(go,q.b)*k;q.a=tv.norm(tv.add(q.a,up,-tv.dot(q.a,up)));q.b=tv.cross(q.a,up);q.P=[...trial.P];}
  return q;
+}
+// ---------- The land of the other worlds is solid ----------
+// User 2026-12-25「他の星は山や川、谷等の地形も生成させて」. Its shape is the renderer's (Gfx.landAt); where none is drawn (no 3D view, the vehicles' ground), the ground is the smooth sphere it was. Heights are over the planet's radius, the level of its sea.
+const trialLandKind=()=>trial.low&&view?.land&&typeof Gfx.landGround==='function'&&view.land.kind===trialSys().planet.kind?view.land.kind:null,trialLandOn=()=>trialLandKind()!=null;
+function trialLandAt(pos){const k=trialLandKind();if(k==null)return 0;const q=trialCityAt(pos);return Gfx.landGround(k,q[0],q[1],view.land);}
+// The way out of the ground at a place, felt over d metres.
+function trialLandUp(pos,d){const k=trialLandKind(),up=tv.norm(pos);if(k==null)return up;const [u,v]=trialCityAt(pos),q=trial.chart,h=(a,b)=>Gfx.landGround(k,u+a,v+b,view.land);return tv.norm(tv.add(tv.add(up,q.a,(h(-d,0)-h(d,0))/(2*d)),q.b,(h(0,-d)-h(0,d))/(2*d)));}
+// How far a hull (h: half its length, height and width) would have to rise to be `keep` m clear of the land everywhere under it, and where it is lowest over it: → {lift, at}; lift is negative while it is clear.
+function trialLandUnder(pos,R,h,keep){
+ const up=tv.norm(pos),f=trialCol(R,0),t=trialCol(R,1),r=trialCol(R,2),y=tv.len(pos)-trialSys().planet.radius,thick=Math.abs(tv.dot(t,up))*h[1],X=h[0]>12?[-1,-.5,0,.5,1]:[-1,0,1];let lift=-Infinity,at=pos;
+ for(const x of X)for(const z of [-1,0,1]){const o=tv.add(tv.scale(f,x*h[0]),r,z*h[2]*(1-.6*Math.abs(x))),p=tv.add(pos,o),l=trialLandAt(p)+keep-(y+tv.dot(o,up)-thick);if(l>lift){lift=l;at=p;}}return {lift,at};
+}
+// The flown ship: raised out of the slope it has come into; what it had of speed into the slope is lost. The ground is called out ten seconds ahead, and so is a mountain in its way.
+function trialLandHold(){
+ if(!trialLandOn())return;const b=trial.asset?.geometry?.bounds,box=b?[0,1,2].map(i=>(b[i+3]-b[i])/2):trialCityBox(trial.p),up=tv.norm(trial.P),keep=trialKeep(trial.p.len)*.5,q=trialLandUnder(trial.P,trial.R,box,keep);
+ if(q.lift>0){trial.P=tv.add(trial.P,up,q.lift);const n=trialLandUp(q.at,Math.max(8,box[0]*.5)),v=tv.dot(trial.V,n);if(v<0){trial.V=tv.add(trial.V,n,-v);if(trialSystemsUnit()?.out)trial.fell=Math.max(trial.fell||0,-v);if(v<-25)trialLandScrape(q.at,n,-v);}trial.warn=v<-25?'地形に衝突':'地表：これ以上は降下できません';return;}
+ const sink=-tv.dot(trial.V,up);if(-q.lift<Math.max(150,sink*10)){trial.warn='地表に接近中';if(sink>0||tv.len(trial.V)<30)return;}
+ if(tv.len(trial.V)>30)for(let t=1;t<=10;t++){const p=tv.add(trial.P,trial.V,t);if(trialLandAt(p)+keep+box[1]>tv.len(p)-trialSys().planet.radius){trial.warn='前方に地形：上昇してください';return;}}
+}
+// What a hull throws up where it strikes the land at v m/s: earth, or spray.
+function trialLandScrape(pos,n,v){if((trial.scrapeT||0)>trial.t)return;trial.scrapeT=trial.t+.25;const L=C.clamp(trial.p.len,8,900),at=tv.add(pos,n,-Math.max(0,tv.len(pos)-trialSys().planet.radius-trialLandAt(pos)));sndAt('explosion_small',at,{near:Math.max(400,L*4),far:2e4,gain:C.clamp(v/200,.2,.8)});
+ for(let k=10;k--;){const d=tv.norm(tv.add(n,rndDir(),1));fxPuff({hit:true,pos:tv.add(at,d,L*.05),vel:tv.scale(d,C.clamp(v*.25,4,40)),max:rnd(1.6,3.4),r0:L*.06,r1:L*rnd(.18,.4),heat:0,fire:0,drag:1.1,rise:.2,k:.5,col:trialLandDust(at)});}}
+// The colour of what a shot or a hull throws up there: spray over water, else of the ground.
+function trialLandDust(pos){const k=trialLandKind();if(k==null)return null;const q=trialCityAt(pos),h=Gfx.landAt(k,q[0],q[1],16),K=Gfx.LAND.kinds[k];if(!K.lava&&(K.sea>-5&&h<0||Math.abs(Gfx.landAt.river)<1))return [214,224,232];const c=h>K.snow?K.c[3]:K.c[1];return c.map((x,i)=>Math.round(255*Math.min(1,.18+.8*Math.pow(x*.5+[.27,.24,.2][i],.8))));}
+// A ship of the battle or an escort, after it was kept above the smooth ground (g).
+function trialLandKeep(g,pos,vel,p,R){
+ if(!trialLandOn())return g;const at=g?.pos||pos,V=g?g.vel:vel;if(tv.len(at)-trialSys().planet.radius>Gfx.landTop(trialLandKind())+p.len)return g;const q=trialLandUnder(at,R,trialCityBox(p),trialKeep(p.len)*.5);if(!(q.lift>0))return g;
+ const n=trialLandUp(q.at,Math.max(8,p.len*.25)),v=V?tv.dot(V,n):0;return {pos:tv.add(at,tv.norm(at),q.lift),vel:V&&v<0?tv.add(V,n,-v):V};
+}
+// Where a straight line first meets the land (m along it), given where it meets the smooth sphere (t0, or null).
+function trialLandHit(origin,axis,range,t0){
+ const R=trialSys().planet.radius,kind=trialLandKind(),l=Math.min(range,t0??range,6e4),end=tv.add(origin,axis,l),top=Gfx.landTop(kind);if(!(l>0)||tv.len(origin)-R>top&&tv.len(end)-R>top)return t0;
+ const k=Gfx.landStruck(kind,trialCityAt(origin),trialCityAt(end),view.land);return k==null?t0:k*l;
+}
+// In the air a flight begins over the land, not in it.
+function trialLandStart(s,P){
+ const kind=s.planet.kind,h=tv.len(P)-s.planet.radius;if(!view||typeof Gfx.landHeight!=='function'||!Gfx.LAND.kinds[kind]||h>TRIAL_AIR.low)return P;const R=s.planet.radius,u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R;let top=0;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)top=Math.max(top,Gfx.landHeight(kind,u+i*500,v+j*500,60));
+ return tv.scale(P,(R+Math.max(h,top+Math.min(h,900)))/tv.len(P));
 }
 // ---------- The city (Coruscant) is solid ----------
 // User 2026-12-25「コルサントは地表を覆うビル群や交通の光点を自動生成できるようにして」. What stands where is worked out by the renderer (Gfx.citySquare); where nothing is drawn (no 3D view), nothing stands in the way.
@@ -10699,7 +10738,7 @@ function trialStartAltitude(s){const st=trialStartOpt(),S=R.SPACE,r=s.planet.rad
 function trialPlanetReach(){const S=R.SPACE,r=trialSys().planet.radius||0,far=r>S.bigBody?Math.hypot(r+S.radius,r+S.half)-r:Math.hypot(S.radius,S.half);return Math.max(C.SW_COMBAT.slaser.planetRange||0,far);}
 function trialInitialPose(s){
  if(trial.ground){const up=[0,1,0],R=trialFrame([0,0,-1],up);return {P:tv.scale(up,s.planet.radius+trialGroundClear(R,up)),R};}/* #181 on the day side, the sun 24° up */
- const low=trialStartOpt().sun/* how high the sun stands (the sine, nearly) where one begins in the air */,far=trialStartFree()&&!(low!=null&&s.noBody)?trialStartAltitude(s):null;if(far&&low!=null){const sun=tv.norm(s.sun),base=Math.abs(sun[1])<.99?[0,1,0]:[0,0,1],up=tv.norm(tv.add(tv.norm(tv.add(base,sun,-tv.dot(base,sun))),sun,low));return {P:tv.scale(up,s.planet.radius+far),R:trialFrame(tv.norm(tv.cross(sun,up)),up)};}if(far)return trialStartOpt().k==='edge'?{P:[(s.noBody?0:s.planet.radius)+far,0,0],R:trialFrame([-1,0,0],[0,1,0])}/* 2026-12-04 the edge of the disc lies sideways (R.SPACE.half is only 20,000 km up) */:{P:[0,s.planet.radius+far,0],R:trialFrame([0,-1,0],[1,0,0])};
+ const low=trialStartOpt().sun/* how high the sun stands (the sine, nearly) where one begins in the air */,far=trialStartFree()&&!(low!=null&&s.noBody)?trialStartAltitude(s):null;if(far&&low!=null){const sun=tv.norm(s.sun),base=Math.abs(sun[1])<.99?[0,1,0]:[0,0,1],up=tv.norm(tv.add(tv.norm(tv.add(base,sun,-tv.dot(base,sun))),sun,low));return {P:trialLandStart(s,tv.scale(up,s.planet.radius+far)),R:trialFrame(tv.norm(tv.cross(sun,up)),up)};}if(far)return trialStartOpt().k==='edge'?{P:[(s.noBody?0:s.planet.radius)+far,0,0],R:trialFrame([-1,0,0],[0,1,0])}/* 2026-12-04 the edge of the disc lies sideways (R.SPACE.half is only 20,000 km up) */:{P:[0,s.planet.radius+far,0],R:trialFrame([0,-1,0],[1,0,0])};
  const radius=s.planet.radius+s.altitude;
  if(s.key!=='coruscant')return {P:[0,radius,0],R:[1,0,0,0,1,0,0,0,1]};
  // Begin above the evening/night side, with the sun four degrees below the
@@ -11638,8 +11677,8 @@ function spaceWreck(u,s=null/* the scene of its death, over now (deathStep) */){
  shotSoon('wreck',.5);
 }
 function trialWrecksStep(dt){
- const ws=trial.wrecks;if(!ws?.length)return;const R0=trialSys().noBody?null:trialSys().planet.radius;
- for(const q of ws){q.t+=dt;
+ const ws=trial.wrecks;if(!ws?.length)return;const R1=trialSys().noBody?null:trialSys().planet.radius,land=R1!=null&&typeof trialLandOn==='function'&&trialLandOn();
+ for(const q of ws){q.t+=dt;const R0=land?R1+trialLandAt(q.pos):R1;
   // Its own fall, and the ground where there is one: it strikes, tumbles and comes to lie (Core Motion.tumble). At its end it goes into the ground.
   const up=tv.norm(q.pos),near=R0!=null&&tv.len(q.pos)-R0<tv.len(q.e)+tv.len(q.vel)*dt+1,was=q.still,blow=C.Motion.tumble(q,dt,tv.scale(trialPull(q.pos),q.lift==null?1:Math.min(1,q.lift+q.t/C.GRAVITY.liftFade)),near?{n:up,d:R0}:null);
   if(blow>2&&!was&&(q.blowT=(q.blowT||0)-dt)<=0){q.blowT=.35;const at=tv.scale(up,R0);fxSlam(at,up,tv.len(q.e)*1.2,Math.min(blow,30)*.6);if(blow>60){fxBlast(at,[0,0,0],q.L*.6,{big:true,up});q.boomT=.1;}}
@@ -11751,7 +11790,7 @@ function fxHit(o){
  if(!full)return 2;fx.push({pos:tv.add(pos,n,D*.03),vel,life:2.8*slow,max:2.8*slow,size:D*.45,col:ion?[120,160,255]:[255,96,34]});// what glows on where it struck
  if(ion)return 3;let used=0;for(const p of trial.puffs||[])if(p.hit)used++;const most=HIT.puffs*fxLoad();if(used>=most||(trial.puffs?.length||0)>=DEATH.puffs-8)return 3;// never in the place of a dying unit's smoke
  for(let k=war?6:look==='ground'?2:4;k--;){const d=tv.norm(tv.add(n,rndDir(),.8));fxPuff({hit:true,pos:tv.add(pos,d,D*.1),vel:tv.add(vel,d,D*rnd(.35,.95)/slow),max:slow*rnd(.65,1.35)*(air>.05?1.6:1),r0:D*rnd(.1,.18),r1:D*rnd(.28,.5),cool:air>.05?rnd(.35,.55):rnd(.75,1),drag:air>.05?2.2:.6,rise:air>.05?1.4*air:0,k:Math.min(1,air*1.4)*.65});}
- if(look==='ground')for(let k=6;k--;){const d=tv.norm(tv.add(n,rndDir(),1.1));fxPuff({hit:true,pos,vel:tv.scale(tv.norm(tv.add(d,n,.6)),D*rnd(.5,1.5)),max:rnd(1.1,2.2),r0:D*.14,r1:D*rnd(.45,.85),heat:0,fire:0,drag:1.7,rise:.2,k:.45*Math.max(.25,air),col:[138,124,106]});}
+ if(look==='ground')for(let k=6;k--;){const d=tv.norm(tv.add(n,rndDir(),1.1));fxPuff({hit:true,pos,vel:tv.scale(tv.norm(tv.add(d,n,.6)),D*rnd(.5,1.5)),max:rnd(1.1,2.2),r0:D*.14,r1:D*rnd(.45,.85),heat:0,fire:0,drag:1.7,rise:.2,k:.45*Math.max(.25,air),col:o.col||[138,124,106]});}
  return 3;
 }
 // The strike point of a round of Core's (it says who was struck and by how many, m.hit, not where): along the round's last step, or beside a small craft whose fuse it set off.

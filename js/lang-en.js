@@ -6711,6 +6711,8 @@ root.KS_EN={
   "地表：これ以上は降下できません": "The ground: cannot descend further.",
   "雲の底：これ以上は降下できません": "The bottom of the clouds: cannot descend further.",
   "地表に接近中": "Approaching the ground",
+  "地形に衝突": "Hit the terrain",
+  "前方に地形：上昇してください": "Terrain ahead: pull up",
   "雲の底に接近中": "Approaching the bottom of the clouds",
   "大気圏突入：空気の抵抗で減速中": "Entering the atmosphere: slowed by the air",
   "ビルの上：これ以上は降下できません": "On a building: cannot descend further.",
