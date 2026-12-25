@@ -27,7 +27,7 @@ test('its faces hold a round body out of them, the shortest way, and a straight 
 test('a ship that flies into the ring is stopped at it, without going through at any speed, and is told so; its rounds end there',()=>{
  pose([0,R+2e5,0]);assert.ok(run('trialYardOf()'));pose([0,R+2e5,0],{sysKey:'bare'});assert.equal(run('trialYardOf()'),null);pose([0,R+2e5,0],{planetGone:'kuat'});assert.equal(run('trialYardOf()'),null,'gone with its planet');
  const Y=G.yardOf(KUAT),i=20,o=G.yardParts(Y,i).filter(o=>o.big&&!o.m&&!o.s).sort((a,b)=>b.h[0]*b.h[2]-a.h[0]*a.h[2])[0],F=G.yardFrame(Y,i),far=G.yardOut(Y,i,[o.p[0],70000,o.p[2]]);
- for(const speed of [300,8000,60000]){pose(far,{V:C.mul(F[1],-speed)});x.dt=1/30;let n=0;while(n++<9000/Math.max(1,speed/300)&&!trial.warn.includes('接触')){trial.warn='';trial.P=C.add(trial.P,trial.V,1/30);run('trialYardHold(dt)');}
+ for(const speed of [300,8000,60000]){pose(far,{V:C.mul(F[1],-speed)});x.dt=1/30;let n=0;while(n++<9000/Math.max(1,speed/300)&&!trial.warn.includes('接触')){trial.warn='';trial.P=C.add(trial.P,C.mul(trial.V,1/30));run('trialYardHold(dt)');}
   assert.equal(trial.warn,'造船リングに接触','at '+speed);assert.ok(G.yardIn(Y,i,trial.P)[1]>o.p[1],'not through it at '+speed);assert.ok(C.dot(trial.V,F[1])>-1,'its speed into it is gone');}
  x.b={prev:far,pos:G.yardOut(Y,i,[o.p[0],-70000,o.p[2]]),life:1,vel:C.mul(F[1],-1e5)};run('trialYardCut(b)');assert.equal(x.b.yard,true);assert.ok(G.yardIn(Y,i,x.b.pos)[1]>=o.p[1]-1);
  x.b={prev:[0,R+2e5,0],pos:[0,R+3e5,0],life:1,vel:[0,1e5,0]};run('trialYardCut(b)');assert.equal(x.b.yard,undefined);
@@ -44,6 +44,17 @@ test('a world with land has towns on ground made level; Coruscant and the desert
   for(let a=Math.floor((t.u-t.r)/1024);a<=(t.u+t.r)/1024;a++)for(let b=Math.floor((t.v-t.r)/1024);b<=(t.v+t.r)/1024;b++){const q=G.citySquare(a,b);if(q.bare)continue;for(const T of G.cityThings(q)){buildings++;tall=Math.max(tall,T.all);assert.ok(Math.hypot(T.u-t.u,T.v-t.v)<t.r*1.2,'within the town');assert.ok(T.all<1600);}}
   assert.equal(G.cityBase(t.u,t.v),t.level);assert.ok(G.citySquare(Math.floor((t.u+t.r*2)/1024),Math.floor(t.v/1024)).bare,'open country outside');}
  assert.ok(buildings>5000&&tall>200,buildings+' '+tall);
- const t=list[0],up=G.cityLine([t.u-40000,t.v+60,t.level+300],[t.u+40000,t.v+60,t.level+4],null,null);assert.ok(up>0&&up<1,'a flat path into it ends on a building');assert.equal(G.cityLine([t.u-40000,t.v+60,t.level+3000],[t.u+40000,t.v+60,t.level+3000],null,null),null);
+ // Paths 12 m over the streets, beside the avenues: nearly all of them end on a building; none 3 km up does.
+ let ends=0;for(const t of list){const at=h=>G.cityLine([t.u-9000,t.v+150,t.level+h],[t.u+9000,t.v+150,t.level+h],null,null),w=at(12);if(w!=null){ends++;assert.ok(w>0&&w<1);}assert.equal(at(3000),null);}assert.ok(ends>list.length*.85,ends+' of '+list.length);const t=list[0];
  G.cityWorld(0);assert.equal(G.cityBase(t.u,t.v),0);assert.ok(!G.citySquare(3,4).bare);
+});
+test('in a town a ship stops at a wall, one over its streets rests on no roof that is not there, and a round wounds the building it ends in',()=>{
+ G.cityWorld(1);let t=null;for(let i=-14;i<14&&!t;i++)for(let j=-14;j<14&&!t;j++)t=G.townIn(1,i,j);let T=null;const a0=Math.floor((t.u-t.r)/1024),b0=Math.floor((t.v-t.r)/1024);
+ // A block with an open way to its west wall, 60 m of it at least.
+ for(let a=a0;a<a0+12&&!T;a++)for(let b=b0;b<b0+12&&!T;b++){const q=G.citySquare(a,b);if(q.bare)continue;for(const B of G.cityThings(q))if(!B.tower&&B.all>45&&!G.cityPush(B.u-B.w/2-60,B.v,40,30,null,null)&&G.cityStruck([B.u-B.w/2-60,B.v,30],[B.u,B.v,30],null,null)!=null){T=B;break;}}
+ assert.ok(T,'a wall to fly at');const fly=(u,v,h,o={})=>{pose([0,R+t.level+h,0],{low:true,p:{len:60,height:16,width:30,mass:2e4,propulsion:{massKg:2e7}},asset:{geometry:{center:[0,0,0],bounds:[-30,-8,-15,30,8,15]}},ruins:null,cityThru:null,field:null,fx:[],puffs:[],...o});view.city={};view.land=null;const q=run('trialChart()');q.u=u;q.v=v;};
+ fly(T.u-T.w/2-24,T.v,30);assert.equal(run('trialCityOn()'),true);near([run('trialStreetAt(trial.P)')[2]],[30],1e-3,'over the street');trial.V=C.mul(run('trial.chart.a'),6);trial.R=run('trialFrame(trial.chart.a,[0,1,0])');run('trialCityHold()');assert.match(trial.warn,/ビルに接触/);assert.ok(C.dot(trial.V,trial.chart.a)<.01);assert.equal(trial.ruins,null);
+ fly(T.u-T.w/2-60,T.v,30);const q=trial.chart,b={prev:[...trial.P],pos:C.add(trial.P,C.mul(q.a,T.w/2+60)),vel:C.mul(q.a,9000),life:1,tt:200e-9,rule:{shotKt:200}};x.b=b;run('trialCityCut(b)');assert.ok(b.gnd||b.city,'it ends there: '+Object.keys(b));const end=run('trialStreetAt(b.pos)');assert.ok(Math.abs(end[0]-(T.u-T.w/2))<T.w*.5&&end[0]<T.u,'at the wall');
+ run('trialCityStrike(b)');assert.ok(trial.ruins?.own.length||trial.ruins?.squares.size,'the building has a wound');
+ pose([0,R+3000,0],{sysKey:'coruscant',low:true});view.city={};run('SYSTEMS.coruscant.key="coruscant";SYSTEMS.coruscant.planet.kind=0');assert.equal(run('trialCityOn()'),true);assert.ok(!G.citySquare(3,4).bare,'and Coruscant is all city');view.city=null;
 });
