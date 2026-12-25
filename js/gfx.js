@@ -1580,6 +1580,154 @@ function cityMesh(kind, fine, pick) {
   if (kind < 6 && kind !== 5) box(-.013, -.013, .013, .013, .985, 1.004, 3);
   return new Float32Array(V);
 }
+// ---------- The shipyard ring of Kuat ----------
+// User 2026-12-25「クアットの造船リングや都市地形も」, with two pictures (the ring about the planet; a stretch of it from near by). ★ all sizes and shares.
+// Nothing is stored: the ring is cut into stretches of about 109 km, and what stands in a stretch follows from its number; what stands on a face of it, from the face's and the square's. What is drawn is what a hull or a round meets.
+// In a stretch's own frame x runs along the ring, y along the planet's axis, z outward; its middle lies on the circle of radius r0.
+// rail: the two great beams (z); fit, fine: the squares (m) on which fittings stand; reach, close: how far off they are drawn; near: stretches to each side that are models in the ships' own picture, the rest is drawn behind them; from: nearer than this (m) to the ring there are such.
+const YARD = Object.freeze({long: 109000, wide: 104000, high: 52000, rail: [-68000, 60000], fit: 2048, fine: 512, reach: 26000, close: 5000, near: 3, from: 4.2e5, far: 7.5e5, tall: 1600/* no fitting is higher */});
+// The shapes: planes n·p ≤ d of a body in the cube −1 … 1, its own way up +y. 0 box, 1 blunt pyramid, 2 ramp, 3 drum, 4 a hull on the stocks.
+const YARD_TOP = .62, YARD_SHAPES = (() => { const box = [[1, 0, 0, 1], [-1, 0, 0, 1], [0, 1, 0, 1], [0, -1, 0, 1], [0, 0, 1, 1], [0, 0, -1, 1]], s = (1 - YARD_TOP) / 2, m = 1 - s;
+  return [box, [[1, s, 0, m], [-1, s, 0, m], [0, 1, 0, 1], [0, -1, 0, 1], [0, s, 1, m], [0, s, -1, m]], [[1, 0, 0, 1], [-1, 0, 0, 1], [0, 1, 0, 1], [0, -1, 0, 1], [0, 0, -1, 1], [0, .5, 1, .5]],
+    [...Array.from({length: 10}, (_, i) => [Math.cos(i * Math.PI / 5), 0, Math.sin(i * Math.PI / 5), 1]), [0, 1, 0, 1], [0, -1, 0, 1]], [[1, 0, .5, .5], [-1, 0, .5, .5], [0, 1, .42, .58], [0, -1, .42, .58], [0, 0, -1, 1]]]; })();
+// The ways a body can stand: 0 +y, 1 −y, 2 +z, 3 −z, 4 +x, 5 −x. Its own (x, y, z) → the stretch's, turns only.
+const yardTurn = (d, x, y, z) => d === 0 ? [x, y, z] : d === 1 ? [x, -y, -z] : d === 2 ? [x, -z, y] : d === 3 ? [x, z, -y] : d === 4 ? [y, -x, z] : [-y, x, z];
+let yardNow = null;
+// planet: {radius, axis, yard: the radius of the ring in planet radii}
+function yardOf(planet) {
+  if (!(planet?.yard > 1) || !(planet.radius > 0)) return null; const R = planet.radius, r0 = R * planet.yard, a = planet.axis || [0, 1, 0], key = [R, r0, ...a].join(); if (yardNow?.key === key) return yardNow;
+  const l = Math.hypot(...a), y = a.map(v => v / l), e = Math.abs(y[0]) < .9 ? [1, 0, 0] : [0, 0, 1], d = e[0] * y[0] + e[1] * y[1] + e[2] * y[2], q = e.map((v, i) => v - y[i] * d), m = Math.hypot(...q), e1 = q.map(v => v / m), e2 = [y[1] * e1[2] - y[2] * e1[1], y[2] * e1[0] - y[0] * e1[2], y[0] * e1[1] - y[1] * e1[0]], n = Math.max(12, Math.round(2 * Math.PI * r0 / YARD.long));
+  return yardNow = {key, R, r0, n, L: 2 * Math.PI * r0 / n, y, e1, e2, parts: [], fits: new Map()};
+}
+// The frame of stretch i: [x, y, z] ways about the planet's centre, its middle at z·r0.
+function yardFrame(Y, i) { const f = i * 2 * Math.PI / Y.n, c = Math.cos(f), s = Math.sin(f), z = [0, 1, 2].map(k => Y.e1[k] * c + Y.e2[k] * s), x = [0, 1, 2].map(k => Y.e2[k] * c - Y.e1[k] * s); return [x, Y.y, z]; }
+const yardDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const yardIndex = (Y, p) => { const f = Math.atan2(yardDot(p, Y.e2), yardDot(p, Y.e1)); return ((Math.round(f / (2 * Math.PI) * Y.n) % Y.n) + Y.n) % Y.n; };
+const yardIn = (Y, i, p) => { const F = yardFrame(Y, i); return [yardDot(p, F[0]), yardDot(p, F[1]), yardDot(p, F[2]) - Y.r0]; };
+const yardOut = (Y, i, q) => { const F = yardFrame(Y, i), z = q[2] + Y.r0; return [0, 1, 2].map(k => F[0][k] * q[0] + F[1][k] * q[1] + F[2][k] * z); };
+// How far a place is from the band the ring fills (0 in it).
+function yardOff(Y, p) { const y = yardDot(p, Y.y), r = Math.sqrt(Math.max(0, yardDot(p, p) - y * y)) - Y.r0; return Math.hypot(Math.max(0, Math.abs(y) - YARD.high), Math.max(0, Math.abs(r) - YARD.wide)); }
+// The bodies of a stretch: {p: middle, h: half sizes, s: shape, d: its way up, m: what it is made of (0 plating, 1 blue light, 2 yellow light, 3 a hull on the stocks), big: seen from space}.
+function yardParts(Y, i) {
+  i = ((i % Y.n) + Y.n) % Y.n; if (Y.parts[i]) return Y.parts[i]; let n = 0; const r = () => cityRand(i, n++, 900), L = Y.L / 2, out = [], put = (x, y, z, hx, hy, hz, o) => { const q = {p: [x, y, z], h: [hx, hy, hz], s: 0, d: 0, m: 0, big: false, seed: r(), ...o}; out.push(q); return q; }, B = {big: true}, [zi, zo] = YARD.rail, hub = i % 15 === 7, comb = !hub && cityRand(i, 1, 901) < .13;
+  for (const z of [zi, zo]) { const l = L * (1 + z / Y.r0); put(0, 0, z, l + 1200, 4300, 6200, B); let x = -l; while (x < l - 1) { let w = 9000 + 19000 * r(); if (l - (x + w) < 8000) w = l - x; const hy = 6200 + 6800 * r() ** 1.4, hz = 7600 + 5200 * r(), y = (r() - .5) * 3600, c = x + w / 2, zz = z + (r() - .5) * 2600, blunt = r() < .22;
+      put(c, y, zz, w / 2 - 300 - 900 * r(), hy, hz, {...B, s: blunt ? 1 : 0, d: r() < .5 ? 0 : 1});
+      for (const up of [1, -1]) { if (r() < .45) { const h = 1100 + 2300 * r(); put(c + (r() - .5) * w * .3, y + up * (hy + h - 60), zz + (r() - .5) * hz * .7, w * (.12 + .16 * r()), h, hz * (.25 + .3 * r()), {s: r() < .6 ? 1 : 0, d: up > 0 ? 0 : 1}); }
+        if (r() < .34) { const h = 3800 + 6200 * r(), t = 380 + 700 * r(); put(c + (r() - .5) * w * .7, y + up * (hy + h - 60), zz + (r() - .5) * hz * 1.2, t, h, t, {s: r() < .5 ? 3 : 1, d: up > 0 ? 0 : 1, big: h > 7000}); } }
+      x += w; } }
+  // The beams across, and two along between the rails.
+  const mid = (zi + zo) / 2, half = (zo - zi) / 2; for (let k = 0; k < 4; k++) put(-L + (k + .5) * L / 2, (r() - .5) * 2400, mid, 1400 + 1100 * r(), 1800 + 1300 * r(), half, B); for (const z of [-27000, 17000]) if (hub || r() < .8) put(0, (r() - .5) * 2000, z, L * (1 + z / Y.r0) + 500, 900 + 500 * r(), 1000 + 700 * r(), B);
+  // The decks between them.
+  for (let k = 0; k < 4; k++) { const x = -L + k * L / 2, a = zi + 14500, b = zo - 14500, cut = [a, a + (b - a) * (.24 + .16 * r()), a + (b - a) * (.6 + .16 * r()), b]; for (let j = 0; j < 3; j++) { if (r() > (hub ? 1 : .6)) continue; const hz = (cut[j + 1] - cut[j]) / 2 - 1200, z = (cut[j] + cut[j + 1]) / 2, hx = L / 4 - 2600 - 1500 * r(), hy = 1300 + 2100 * r(), y = (r() - .5) * 5200;
+      put(x, y, z, hx, hy, hz, B); for (const up of [1, -1]) if (r() < .5) { const h = 1500 + 3000 * r() * r(), sx = .3 + .45 * r(), sz = .3 + .45 * r(); put(x + (r() - .5) * hx * (1 - sx), y + up * (hy + h - 60), z + (r() - .5) * hz * (1 - sz), hx * sx, h, hz * sz, {s: r() < .5 ? 1 : 0, d: up > 0 ? 0 : 1, big: h > 2300}); }
+      if (r() < .3) put(x, y + hy + 30, z + hz * .9 * (r() < .5 ? 1 : -1), hx * .94, 90, 140, {m: 1}); } }
+  // The docks on the outer side: a deck over a deck, piers between, blue light under the lip, and hulls on the stocks.
+  if (comb) for (let k = 0; k < 9; k++) { const z = 14000 + 8000 * r(); put(-L + (k + .5) * L / 4.5, (r() - .5) * 1500, zo + 9000 + z, 1300 + 500 * r(), 2300 + 900 * r(), z, B); }
+  else for (let k = 0; k < 4; k++) { if (r() > .74) continue; const w = 9200 + 2600 * r(), x = (-L + (k + .5) * L / 2) * (1 + zo / Y.r0) + (r() - .5) * 1500, deep = 7000 + 4500 * r(), z = zo + 9000 + deep, y = (r() - .5) * 3000, gap = 1900 + 900 * r();
+    put(x, y + gap + 480, z, w, 480, deep, {...B, s: 0}); put(x, y + gap + 1500, z - deep * .35, w * .8, 640, deep * .5, {s: 1}); put(x, y - gap - 420, z - deep * .16, w * .97, 420, deep * .84, {}); put(x, y - gap - 1500, zo + 9000 + deep * .5, w * .9, 760, deep * .5, {s: 2, d: 1});
+    put(x, y + gap - 130, z + deep - 420, w * .98, 130, 160, {m: 1}); put(x, y - gap + 60, z + deep * .66 - 500, w * .95, 60, 110, {m: 1}); put(x, y + gap - 200, zo + 13400, w * .96, 90, 130, {m: 2});
+    const m = Math.max(2, Math.round(w / 2600)), s = 2 * w / m; for (let j = 0; j <= m; j++) put(x - w + j * s, y, z - deep * .2, 210, gap + 40, deep * .8 - 300, {}); for (let j = 0; j < m; j++) if (r() < .62) { const l = 600 + 350 * r(); put(x - w + (j + .5) * s, y + (r() - .5) * gap * .5, z + deep * .3 - 400, l * .56, l * .2, l, {s: 4, m: 3}); } }
+  // Masts toward the planet, some with a dish.
+  for (let k = 0; k < 3; k++) if (r() < .5) { const h = 5000 + 8000 * r(), t = 420 + 500 * r(), x = (r() - .5) * 1.8 * L; put(x, (r() - .5) * 3000, zi - 8500 - h, t, t, h, {s: 3, d: 3, big: h > 9000}); if (r() < .5) put(x, 0, zi - 8500 - 2 * h, t * 4.5, t * 4.5, t * .8, {s: 1, d: 2}); }
+  if (hub) { put(0, 8200, mid + 2000, 27000, 8800, 47000, {...B, s: 1}); put(0, -8200, mid + 2000, 27000, 8800, 47000, {...B, s: 1, d: 1}); put(0, 22000, mid, 12000, 5600, 21000, {...B, s: 1}); put(0, -21000, mid, 10000, 4600, 17000, {...B, s: 1, d: 1}); for (const [x, z, h] of [[0, mid, 11500], [-7000, mid + 14000, 7000], [6000, mid - 13000, 8000]]) put(x, 26000 + h, z, 1300, h, 1300, {...B, s: 3}); put(0, 0, zo + 24000, 15000, 7000, 16000, {...B, s: 1, d: 2}); }
+  return Y.parts[i] = out;
+}
+// The faces that carry fittings: [way, half along a, half along b, height of the face over the middle]; a and b: which of x, y, z they run along.
+const YARD_FACE = [[0, 2], [0, 2], [0, 1], [0, 1], [2, 1], [2, 1]];
+function yardFace(q, d) {
+  if (q.m || q.s === 3 || q.s === 4) return null; const up = d >> 1 === 0 ? 1 : d >> 1 === 1 ? 2 : 0, [a, b] = YARD_FACE[d], own = d === q.d; if (q.s && !own && (d ^ 1) !== q.d) return null; if (q.s === 2 && own) return null; const k = q.s === 1 && own ? YARD_TOP : 1;
+  const n = Math.floor(2 * q.h[a] * k / YARD.fit), m = Math.floor(2 * q.h[b] * k / YARD.fit); return n > 0 && m > 0 ? {d, up, a, b, n, m, top: q.p[up] + (d & 1 ? -1 : 1) * q.h[up], sign: d & 1 ? -1 : 1, a0: q.p[a] - n * YARD.fit / 2, b0: q.p[b] - m * YARD.fit / 2} : null;
+}
+const yardInside = (q, p, more = 0) => { for (const k of [0, 1, 2]) if (Math.abs(p[k] - q.p[k]) > q.h[k] + more) return false; return true; };
+// What stands on one square (j, k) of a face; fine: the small things on one of its sixteen parts (f).
+function yardFit(Y, i, e, d, j, k, f = -1) {
+  const key = (((i * 128 + e) * 6 + d) * 64 + j) * 64 + k, id = f < 0 ? key : -(key * 16 + f) - 1; let was = Y.fits.get(id); if (was) return was; if (Y.fits.size > 9000) Y.fits.clear();
+  const l = yardParts(Y, i), q = l[e], F = yardFace(q, d), S = f < 0 ? YARD.fit : YARD.fine, A = F.a0 + j * YARD.fit + (f < 0 ? 0 : (f & 3) * S) + S / 2, D = F.b0 + k * YARD.fit + (f < 0 ? 0 : (f >> 2) * S) + S / 2, at = (a, b, h) => { const p = [0, 0, 0]; p[F.a] = a; p[F.b] = b; p[F.up] = F.top + F.sign * h; return p; }, mid = at(A, D, 40), out = [];
+  if (!l.some((o, x) => x !== e && !o.m && yardInside(o, mid, -S * .2))) { let n = 0; const r = () => cityRand(key & 0x7fffffff, n++, 940 + f + Math.floor(key / 0x80000000) * 17), put = (a, b, ha, hb, h, o) => { const x = [0, 0, 0]; x[F.a] = ha; x[F.b] = hb; x[F.up] = h; out.push({p: at(a, b, h - 2), h: x, s: 0, d, m: 0, seed: r(), ...o}); };
+    if (f < 0) { const c = 2 + Math.floor(r() * 5); for (let z = 0; z < c; z++) { const ha = 90 + 330 * r() ** 1.5, hb = 90 + 330 * r() ** 1.5, a = A + (r() * 2 - 1) * (S / 2 - ha), b = D + (r() * 2 - 1) * (S / 2 - hb), h = 18 + 120 * r() ** 2.2, t = r(); put(a, b, ha, hb, h, {s: t < .2 ? 1 : 0}); if (t > .72) put(a + (r() - .5) * ha * .7, b + (r() - .5) * hb * .7, ha * .5, hb * .45, h + 12 + 70 * r(), {s: t > .9 ? 1 : 0}); }
+      const t = r(); if (t < .1) { const h = 170 + 560 * r() ** 2, w = 22 + 38 * r(); put(A + (r() - .5) * S * .7, D + (r() - .5) * S * .7, w, w, h, {s: r() < .5 ? 3 : 1}); } else if (t < .2) { const w = 70 + 130 * r(); put(A + (r() - .5) * S * .6, D + (r() - .5) * S * .6, w, w, 40 + 60 * r(), {s: 3}); } else if (t < .27) put(A, D + (r() - .5) * S * .5, S * .42, 9, 10, {m: r() < .6 ? 1 : 2}); }
+    else { const c = 1 + Math.floor(r() * 4.6); for (let z = 0; z < c; z++) { const ha = 7 + 46 * r() ** 2, hb = 7 + 46 * r() ** 2, t = r(); put(A + (r() * 2 - 1) * (S / 2 - ha), D + (r() * 2 - 1) * (S / 2 - hb), t > .93 ? 1.6 : ha, t > .93 ? 1.6 : hb, t > .93 ? 30 + 40 * r() : 2.5 + 11 * r() ** 2, {s: t < .12 ? 1 : t < .22 ? 3 : 0}); } } }
+  Y.fits.set(id, out); return out;
+}
+// All that stands within r of the place q (in stretch i): the bodies, and what is on their faces. fine: the small things too. each(body) → true to stop.
+function yardAbout(Y, i, lo, hi, fine, each) {
+  const l = yardParts(Y, i), T = YARD.tall; for (let e = 0; e < l.length; e++) { const q = l[e]; let near = true, wide = true; for (let k = 0; k < 3; k++) { const a = q.p[k] - q.h[k], b = q.p[k] + q.h[k]; if (lo[k] > b || hi[k] < a) near = false; if (lo[k] > b + T || hi[k] < a - T) wide = false; } if (near && each(q)) return true; if (!wide) continue;
+    for (let d = 0; d < 6; d++) { const F = yardFace(q, d); if (!F) continue; const h0 = (lo[F.up] - F.top) * F.sign, h1 = (hi[F.up] - F.top) * F.sign; if (Math.max(h0, h1) < 0 || Math.min(h0, h1) > T) continue; const S = YARD.fit, j0 = Math.max(0, Math.floor((lo[F.a] - F.a0) / S)), j1 = Math.min(F.n - 1, Math.floor((hi[F.a] - F.a0) / S)), k0 = Math.max(0, Math.floor((lo[F.b] - F.b0) / S)), k1 = Math.min(F.m - 1, Math.floor((hi[F.b] - F.b0) / S)); if ((j1 - j0 + 1) * (k1 - k0 + 1) > 900) continue;
+      for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) { for (const b of yardFit(Y, i, e, d, j, k)) if (each(b)) return true; if (fine && Math.min(h0, h1) < 90) for (let f = 0; f < 16; f++) { const a = F.a0 + j * S + (f & 3) * YARD.fine, c = F.b0 + k * S + (f >> 2) * YARD.fine; if (lo[F.a] > a + YARD.fine || hi[F.a] < a || lo[F.b] > c + YARD.fine || hi[F.b] < c) continue; for (const b of yardFit(Y, i, e, d, j, k, f)) if (each(b)) return true; } } } }
+  return false;
+}
+// The planes of a body in its stretch's frame: [n, d] with n a unit vector, n·(p − middle) ≤ d.
+const yardPlanes = q => q.planes || (q.planes = YARD_SHAPES[q.s].map(([x, y, z, d]) => { const n = yardTurn(q.d, x, y, z).map((v, k) => v / q.h[k]), l = Math.hypot(...n); return [n[0] / l, n[1] / l, n[2] / l, d / l]; }));
+// How a ball (radius r, about the planet's centre) gets out of what it stands in: the way out, or null when it is free.
+function yardPush(Y, pos, r) {
+  if (yardOff(Y, pos) > r + YARD.tall) return null; const i = yardIndex(Y, pos), p = yardIn(Y, i, pos), start = [...p], fine = r < 60, half = Y.L / 2; let any = false;
+  for (let n = 0; n < 6; n++) { let best = null; for (const [j, w] of [[i, p], ...(Math.abs(p[0]) + r > half - 3000 ? [[(i + (p[0] > 0 ? 1 : Y.n - 1)) % Y.n, null]] : [])]) { const own = w || yardIn(Y, j, yardOut(Y, i, p)); yardAbout(Y, j, own.map(v => v - r), own.map(v => v + r), fine, q => { let far = -Infinity, way = null; for (const k of yardPlanes(q)) { const d = k[0] * (own[0] - q.p[0]) + k[1] * (own[1] - q.p[1]) + k[2] * (own[2] - q.p[2]) - k[3]; if (d > far) { far = d; way = k; } if (d >= r) return; } if (far < r && (!best || r - far > best.by)) best = {by: r - far, way, j}; }); }
+    if (!best) break; any = true; const F = yardFrame(Y, i), G = yardFrame(Y, best.j), w = [0, 1, 2].map(k => G[0][k] * best.way[0] + G[1][k] * best.way[1] + G[2][k] * best.way[2]); for (let k = 0; k < 3; k++) p[k] += yardDot(w, F[k]) * (best.by + .02); }
+  if (!any) return null; const F = yardFrame(Y, i), d = p.map((v, k) => v - start[k]); return [0, 1, 2].map(k => F[0][k] * d[0] + F[1][k] * d[1] + F[2][k] * d[2]);
+}
+// Where a straight path a → b (about the planet's centre) first meets the ring: {t: its share of the way, n: the way out of what it struck}, or null.
+function yardStruck(Y, a, b, fine = false) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (!(l > 0) || Math.min(yardOff(Y, a), yardOff(Y, b)) > l + YARD.tall) return null; const steps = Math.max(1, Math.ceil(l / 9000)); let best = null;
+  for (let s = 0; s < steps && !best; s++) { const at = t => [0, 1, 2].map(k => a[k] + (b[k] - a[k]) * t), t0 = s / steps, t1 = (s + 1) / steps, A = at(t0), B = at(t1); if (Math.min(yardOff(Y, A), yardOff(Y, B)) > l / steps + YARD.tall) continue; const i0 = yardIndex(Y, A), i1 = yardIndex(Y, B);
+    for (const i of new Set([i0, i1])) { const p = yardIn(Y, i, A), q = yardIn(Y, i, B), d = q.map((v, k) => v - p[k]), lo = p.map((v, k) => Math.min(v, q[k])), hi = p.map((v, k) => Math.max(v, q[k]));
+      yardAbout(Y, i, lo, hi, fine, o => { let u0 = 0, u1 = 1, w = null; for (const k of yardPlanes(o)) { const e = k[0] * (p[0] - o.p[0]) + k[1] * (p[1] - o.p[1]) + k[2] * (p[2] - o.p[2]) - k[3], v = k[0] * d[0] + k[1] * d[1] + k[2] * d[2]; if (v === 0) { if (e > 0) return; continue; } const u = -e / v; if (v < 0) { if (u > u0) { u0 = u; w = k; } } else if (u < u1) u1 = u; if (u0 > u1) return; } const t = t0 + u0 * (t1 - t0); if (!best || t < best.t) { const F = yardFrame(Y, i); best = {t, n: w ? [0, 1, 2].map(k => F[0][k] * w[0] + F[1][k] * w[1] + F[2][k] * w[2]) : null, light: !!o.m && o.m < 3}; } }); } }
+  return best;
+}
+// One of the shapes as triangles: place and normal in the cube, six numbers a corner.
+function yardShape(s) {
+  const T = YARD_TOP, out = [], face = (...v) => { const e = v[1].map((x, k) => x - v[0][k]), f = v[2].map((x, k) => x - v[0][k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n); for (let k = 2; k < v.length; k++) for (const p of [v[0], v[k - 1], v[k]]) out.push(...p, n[0] / l, n[1] / l, n[2] / l); };
+  const prism = (lo, hi) => { const n = lo.length; for (let k = 0; k < n; k++) { const j = (k + 1) % n, a = hi[k], b = hi[j]; if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-9) face(lo[j], lo[k], a); else face(lo[j], lo[k], a, b); } face(...hi.slice().reverse()); face(...lo); };
+  const sq = (k, y) => [[-k, y, -k], [k, y, -k], [k, y, k], [-k, y, k]];
+  if (s === 0) prism(sq(1, -1), sq(1, 1)); else if (s === 1) prism(sq(1, -1), sq(T, 1)); else if (s === 2) prism(sq(1, -1), [[-1, 1, -1], [1, 1, -1], [1, 1, 0], [-1, 1, 0]].map(([x, y, z]) => [x, y, z])); else if (s === 3) { const c = y => Array.from({length: 10}, (_, i) => { const a = (i + .5) * Math.PI / 5, k = 1 / Math.cos(Math.PI / 10); return [Math.cos(a) * k, y, Math.sin(a) * k]; }); prism(c(-1), c(1)); }
+  else { const a = [[-1, 1], [1, -1]].map(([,]) => 0), H = y => [[-1, y, -1], [1, y, -1], [0, y * .16, 1]]; void a; const lo = H(-1), hi = H(1); face(lo[0], lo[1], lo[2]); face(hi[2], hi[1], hi[0]); face(lo[1], lo[0], hi[0], hi[1]); face(lo[0], lo[2], hi[2], hi[0]); face(lo[2], lo[1], hi[1], hi[2]); }
+  return new Float32Array(out);
+}
+// The fittings about the place q of stretch i0, the nearest stretches' too: put into l as [stretch, body, reach], a face at a time.
+function* yardSquares(Y, i0, q, l) {
+  const S = YARD.fit, half = Y.L / 2, turn = 2 * Math.PI / Y.n; let n = 0;
+  for (const k of [0, -1, 1]) { if (k && half - Math.abs(q[0]) > YARD.reach && k * q[0] <= 0 || k * q[0] < 0 && k) continue; const i = (i0 + k + Y.n) % Y.n, f = k * turn, c = Math.cos(f), s = Math.sin(f), z = q[2] + Y.r0, p = [q[0] * c - z * s, q[1], z * c + q[0] * s - Y.r0], list = yardParts(Y, i);
+    for (let e = 0; e < list.length; e++) { const o = list[e]; if (o.m || [0, 1, 2].some(x => Math.abs(p[x] - o.p[x]) > o.h[x] + YARD.reach)) continue;
+      for (let d = 0; d < 6; d++) { const F = yardFace(o, d); if (!F) continue; const over = (p[F.up] - F.top) * F.sign; if (over < -200 || over > YARD.reach) continue; const r = Math.sqrt(YARD.reach ** 2 - over * over), a = p[F.a] - F.a0, b = p[F.b] - F.b0;
+        for (let j = Math.max(0, Math.floor((a - r) / S)); j <= Math.min(F.n - 1, Math.floor((a + r) / S)); j++) for (let m = Math.max(0, Math.floor((b - r) / S)); m <= Math.min(F.m - 1, Math.floor((b + r) / S)); m++) { const away = Math.hypot((j + .5) * S - a, (m + .5) * S - b, over); if (away > YARD.reach) continue;
+          for (const x of yardFit(Y, i, e, d, j, m)) { const reach = Math.min(YARD.reach, 9000 + Math.max(...x.h) * 60); if (away < reach + S) l.push([i, x, reach]); } if (away < YARD.close + S) for (let g = 0; g < 16; g++) { if (Math.hypot(((g & 3) + .5) * YARD.fine + j * S - a, ((g >> 2) + .5) * YARD.fine + m * S - b, over) < YARD.close + 400) for (const x of yardFit(Y, i, e, d, j, m, g)) l.push([i, x, YARD.close]); }
+          if (++n % 40 === 0) yield; } } } }
+}
+// The picture of it. One body, one instance: aI its middle (from the anchor, m) and its way up, aJ its half sizes and its number, aK the turn of its stretch against the anchor's, what it is made of, and how far off it is drawn (0: always).
+const VS_YARD = `attribute vec3 aPos;attribute vec3 aNor;attribute vec4 aI;attribute vec4 aJ;attribute vec4 aK;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uX;uniform vec3 uY;uniform vec3 uZ;uniform vec3 uO;
+varying vec3 vP;varying vec3 vN;varying vec3 vL;varying vec3 vQ;varying vec3 vM;
+vec3 turn(float d,vec3 v){if(d<0.5)return v;if(d<1.5)return vec3(v.x,-v.y,-v.z);if(d<2.5)return vec3(v.x,-v.z,v.y);if(d<3.5)return vec3(v.x,v.z,-v.y);if(d<4.5)return vec3(v.y,-v.x,v.z);return vec3(-v.y,v.x,v.z);}
+vec3 stretch(vec3 v){return vec3(v.x*aK.x+v.z*aK.y,v.y,v.z*aK.x-v.x*aK.y);}
+void main(){vec3 h=aJ.xyz,o=aI.xyz;float k=1.0;if(aK.w>0.0){k=1.0-smoothstep(aK.w*0.82,aK.w*0.98,length(uO+uX*o.x+uY*o.y+uZ*o.z));}
+ vec3 l=turn(aI.w,vec3(aPos.x,k<1.0?(aPos.y+1.0)*k-1.0:aPos.y,aPos.z))*h,n=normalize(turn(aI.w,aNor)/h),q=o+stretch(l),w=stretch(n);if(k<=0.0)q=o;
+ vL=n;vQ=l+h;vM=vec3(aJ.w,aK.z,min(h.x,min(h.y,h.z)));vN=uX*w.x+uY*w.y+uZ*w.z;vP=uO+uX*q.x+uY*q.y+uZ*q.z;gl_Position=uVP*vec4(uEye+vP,1.0);}`;
+// uC: the eye about the planet's centre, in its radii. uAir: 0 in space; in the air, how much of the ring's light comes through the lit sky.
+const FS_YARD = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec3 uC;uniform float uR;uniform vec3 uSun;uniform vec3 uSunCol;uniform float uPix;uniform float uAir;varying vec3 vP;varying vec3 vN;varying vec3 vL;varying vec3 vQ;varying vec3 vM;
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+// A net of grooves w wide, and lamps w wide on one in so many of its places: narrower than a pixel they grow fainter, not finer.
+float net(vec2 g,vec2 c,float w,float f){vec2 e=(0.5-abs(fract(g/c)-0.5))*c;float a=max(w,f);return (1.0-smoothstep(a*0.35,a,min(e.x,e.y)))*w/a;}
+float lamps(vec2 g,vec2 c,float w,float p,float f,float s){float far=smoothstep(0.25,0.5,f/min(c.x,c.y)),a=max(w,f*0.8);vec2 q=abs(fract(g/c)-0.5)*c;return mix(step(1.0-p,h2(floor(g/c)+s))*(1.0-smoothstep(a*0.3,a*0.6,max(q.x,q.y)))*w*w/(a*a),p*w*w/(c.x*c.y),far);}
+float tone(vec2 g,vec2 c,float f,float s){return mix(h2(floor(g/c)+s),0.5,smoothstep(0.2,0.8,f/min(c.x,c.y)));}
+void main(){
+ vec3 d=vP/uR;float a=dot(d,d),b=dot(uC,d),q=b*b-a*max(1e-7,dot(uC,uC)-1.0);if(q>0.0&&b<0.0&&-b-sqrt(q)<a)discard;/* behind the planet */
+ float dist=length(vP);vec3 rd=vP/dist,N=normalize(vN),W=uC+d,up=normalize(W),n=abs(vL);float s=dot(W,uSun),sh=s>0.0?1.0:smoothstep(0.985,1.012,length(W-uSun*s)),foot=uPix*dist/max(0.16,abs(dot(N,rd))),sd=floor(vM.x*911.0);
+ vec2 g=n.y>0.6?vQ.xz:n.z>0.6?vQ.xy:vQ.zy;vec3 col,lamp=vec3(1.0,0.74,0.42);float lit=0.0;
+ if(vM.y<0.5||vM.y>2.5){
+  float yard=step(2.5,vM.y),big=tone(g,vec2(2100.0,1500.0),foot,sd),mid=tone(g+sd*7.0,vec2(540.0,360.0),foot,sd+3.0),small=tone(g,vec2(128.0,88.0),foot,sd+5.0),fine=tone(g,vec2(30.0,21.0),foot,sd+9.0);
+  float v=0.60+0.26*(big-0.5)+0.24*(mid-0.5)+0.16*(small-0.5)+0.12*(fine-0.5);v*=1.0-0.42*step(0.83,mid)*(1.0-smoothstep(70.0,300.0,foot));
+  v*=(1.0-0.55*net(g,vec2(2100.0,1500.0),42.0,foot))*(1.0-0.5*net(g+sd*7.0,vec2(540.0,360.0),12.0,foot))*(1.0-0.42*net(g,vec2(128.0,88.0),3.4,foot))*(1.0-0.34*net(g,vec2(30.0,21.0),0.9,foot));
+  col=mix(mix(vec3(0.55,0.56,0.58),vec3(0.52,0.50,0.47),fract(vM.x*37.0)),vec3(0.66,0.68,0.70),yard)*v;if(yard>0.5)col*=1.0-0.5*net(g,vec2(74.0,1e6),16.0,foot);
+  // Lit windows and working lights: rows on the walls, more of them where a yard is at work.
+  float busy=0.35+1.9*smoothstep(0.52,0.9,tone(g,vec2(3100.0,1700.0),foot*0.5,sd+21.0));vec2 row=vec2(1.0,step(0.45,h2(vec2(floor(g.y/42.0),sd))));
+  lit=lamps(g,vec2(9.0,6.0),2.6,0.10*busy*row.y,foot,sd)*0.9+lamps(g,vec2(64.0,42.0),8.0,0.16*busy,foot,sd+2.0)*1.3+lamps(g,vec2(430.0,290.0),26.0,0.22*busy,foot,sd+4.0)*2.2;lamp=mix(lamp,vec3(0.80,0.90,1.0),step(0.72,h2(floor(g/vec2(430.0,290.0))+sd)));lit*=1.0-0.7*yard;
+ }else{float on=mix(step(0.12,fract((vM.y<1.5?vQ.x:vQ.x)/310.0)),0.88,smoothstep(60.0,240.0,foot));lamp=vM.y<1.5?vec3(0.34,0.66,1.0):vec3(1.0,0.78,0.36);lit=2.6*on*mix(1.0,min(1.0,2.0*vM.z/foot),step(2.0*vM.z,foot));col=vec3(0.2);}
+ float day=smoothstep(-0.3,0.55,dot(up,uSun));vec3 l=uSunCol*vec3(1.95,1.88,1.76)*sh*max(0.0,dot(N,uSun))+uSunCol*vec3(0.20,0.30,0.42)*day*(0.5-0.5*dot(N,up))+vec3(0.012,0.014,0.018)+uSunCol*0.055*sh;
+ vec3 c=1.0-exp(-col*l*1.2);c=1.0-(1.0-c)*exp(-lamp*lit*mix(1.15,0.35,sh));
+ if(uAir>0.0){float e=max(0.03,dot(rd,normalize(uC)));gl_FragColor=vec4(c*uAir*exp(-0.16/e),1.0);}else gl_FragColor=vec4(c,1.0);}`;
 // ---------- The land of the other worlds: mountains, valleys, rivers, shores ----------
 // User 2026-12-25「他の星は山や川、谷等の地形も生成させて」. ★ every size and share. Nothing is stored: the height of the ground at u, v (metres on the map of app trialChart) follows from the two numbers, so a place always looks the same, and what is drawn is what a hull or a round meets.
 // Heights are metres over the planet's radius, which is the level of the sea. A world by its kind (FS_PLANET's PK; 0 is the city, 3 has no ground):
@@ -2061,7 +2209,7 @@ class Renderer {
     this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
     for(const B of [...(this.breaks?.keys()||[])])this.dropBreak(B);const sets=[this.meshes,this.lines,this.points,this.bars,this.puffs,this.shocks,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
     for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);
-    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck])if(p?.p)gl.deleteProgram(p.p);
+    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pyard,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
     this.dropWorld();
@@ -2365,7 +2513,7 @@ class Renderer {
     const e = m.eye;
     if (sky) this.drawStars(m, sky);
     else if (!opt.sky && !opt.noStars && !opt.hyper) this.drawPoints('stars', m, [e[0], e[1], e[2]], this.cam.r * 6 + 3000, 1, true);
-    this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.hyper) this.drawHyper(m, opt.hyper);
+    this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q); if (opt.planet?.yard) this.drawYard(m, opt.planet); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.hyper) this.drawHyper(m, opt.hyper);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if(opt.fleet){this.drawFleet(m,opt);this.shTile=null;if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
@@ -2542,7 +2690,7 @@ class Renderer {
     gl.useProgram(p.p);
     gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uEye, m.eye); gl.uniform3fv(p.u.uPC, planet.center); gl.uniform1f(p.u.uR, planet.radius);
     gl.uniform3fv(p.u.uSun, planet.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(planet)); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
-    gl.uniform1f(p.u.uKind, planet.kind || 0); gl.uniform3fv(p.u.uAxis, planet.axis || [0, 1, 0]); gl.uniform2fv(p.u.uRing, planet.ring || [0, 0]); if (p.u.uLook) gl.uniform4fv(p.u.uLook, planet.look || [0, 0, 0, 0]);
+    gl.uniform1f(p.u.uKind, planet.kind || 0); gl.uniform3fv(p.u.uAxis, planet.axis || [0, 1, 0]); gl.uniform2fv(p.u.uRing, !this.yardOn(planet) && planet.ring || [0, 0]); if (p.u.uLook) gl.uniform4fv(p.u.uLook, planet.look || [0, 0, 0, 0]);
     const cor = pk === 0 && this.corTex?.day && this.corTex?.aux;
     if (p.u.uCorOn) gl.uniform1f(p.u.uCorOn, cor ? 1 : 0);
     if (cor) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.corTex.day); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.corTex.aux); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(p.u.uCorDay, 6); gl.uniform1i(p.u.uCorAux, 7); }
@@ -2627,6 +2775,37 @@ class Renderer {
     const gl = this.gl; gl.uniform3fv(p.u.uUp, up); gl.uniform3fv(p.u.uA, S.a); gl.uniform3fv(p.u.uB, S.b); gl.uniform1f(p.u.uH, S.h); gl.uniform1f(p.u.uR, ground.R);
     if (p.u.uSun) { gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(ground)); } if (p.u.uGlow) gl.uniform3fv(p.u.uGlow, CITY_GLOW);
   }
+  // The shipyard ring about the planet, when it has one (planet.yard) and the context can draw many of one thing.
+  yardOn(planet) { if (!(planet?.yard > 1) || this.cam.ortho) return false; if (this.inst === undefined) this.inst = this.gl.getExtension?.('ANGLE_instanced_arrays') || null; return !!this.inst && this.pyard !== null; }
+  // In space: the whole of it behind everything, by depths of its own; then what is near, in the ships' picture. In the air (air > 0) only the first, as light added to the sky.
+  drawYard(m, planet, air = 0) {
+    if (!this.yardOn(planet)) return; const gl = this.gl, X = this.inst; if (this.pyard === undefined) { try { this.pyard = compile(gl, VS_YARD, FS_YARD); } catch (e) { console.error(e); this.pyard = null; } } const p = this.pyard, Y = yardOf(planet); if (!p || !Y) return;
+    const E = m.eye.map((v, i) => v - planet.center[i]), i0 = yardIndex(Y, E), off = yardOff(Y, E), Q = this.yard && this.yard.key === Y.key ? this.yard : (this.dropYard(), this.yard = {key: Y.key, mesh: YARD_SHAPES.map((_, s) => { const f = yardShape(s), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, f, gl.STATIC_DRAW); return {b, n: f.length / 6}; })});
+    if (!Q.whole) { const l = []; for (let i = 0; i < Y.n; i++) for (const q of yardParts(Y, i)) if (q.big && q.h[0] * q.h[1] * q.h[2] > 2.5e10) l.push([i, q, 0]); Q.whole = this.yardSet(Y, null, l); }
+    if (off < 4e6 && (!Q.mid || Math.min(Math.abs(Q.mid.at - i0), Y.n - Math.abs(Q.mid.at - i0)) > 6)) { const l = []; for (let k = -32; k <= 32; k++) { const i = (i0 + k + Y.n) % Y.n; for (const q of yardParts(Y, i)) if (q.big || Math.abs(k) < 13) l.push([i, q, 0]); } if (Q.mid) gl.deleteBuffer(Q.mid.b); Q.mid = this.yardSet(Y, i0, l); }
+    gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); const a = p.a, all = ['aPos', 'aNor', 'aI', 'aJ', 'aK'], many = ['aI', 'aJ', 'aK']; for (const k of all) gl.enableVertexAttribArray(a[k]); for (const k of many) X.vertexAttribDivisorANGLE(a[k], 1);
+    gl.uniform3fv(p.u.uEye, m.eye); gl.uniform3fv(p.u.uC, E.map(v => v / Y.R)); gl.uniform1f(p.u.uR, Y.R); gl.uniform3fv(p.u.uSun, planet.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(planet)); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uAir, air); this.yardDrawn = 0;
+    const put = S => { if (!S) return; const F = S.at == null ? [Y.e2, Y.y, Y.e1] : yardFrame(Y, S.at), o = S.at == null ? [0, 0, 0] : F[2].map(v => v * Y.r0); gl.uniform3fv(p.u.uX, F[0]); gl.uniform3fv(p.u.uY, F[1]); gl.uniform3fv(p.u.uZ, F[2]); gl.uniform3fv(p.u.uO, o.map((v, i) => v - E[i]));
+      for (const [s, first, n] of S.sets) { const M = Q.mesh[s]; gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, S.b); many.forEach((k, j) => gl.vertexAttribPointer(a[k], 4, gl.FLOAT, false, 48, first * 48 + j * 16)); X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, M.n, n); this.yardDrawn += M.n / 3 * n; } };
+    const P = M4.persp(this.cam.fov, this.canvas.width / Math.max(1, this.canvas.height), Math.max(1500, off * .4), Math.hypot(...E) + Y.r0 * 1.1), back = M4.mul(P, m.V); gl.uniformMatrix4fv(p.u.uVP, false, back); const whole = () => { put(Q.whole); if (off < 4e6) put(Q.mid); };
+    if (air > 0) { gl.colorMask(false, false, false, false); whole(); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); whole(); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); }
+    else { whole(); gl.clear(gl.DEPTH_BUFFER_BIT); if (off < YARD.from) { this.yardNear(Y, Q, E, i0, off); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); put(Q.near); put(Q.fit); } }
+    for (const k of many) X.vertexAttribDivisorANGLE(a[k], 0); for (const k of all) gl.disableVertexAttribArray(a[k]); gl.disable(gl.CULL_FACE);
+  }
+  // Bodies [stretch, body, reach] as one buffer, those of a shape together; about the middle of the stretch `at`, or (null) about the planet's centre.
+  yardSet(Y, at, l) {
+    const gl = this.gl, by = YARD_SHAPES.map(() => []); for (const q of l) by[q[1].s].push(q); const F = new Float32Array(l.length * 12), sets = [], turn = 2 * Math.PI / Y.n; let n = 0;
+    by.forEach((list, s) => { if (!list.length) return; sets.push([s, n, list.length]); for (const [i, q, reach] of list) { const f = (i - (at ?? 0)) * turn, c = Math.cos(f), v = Math.sin(f), z = q.p[2] + Y.r0; F.set([q.p[0] * c + z * v, q.p[1], z * c - q.p[0] * v - (at == null ? 0 : Y.r0), q.d, q.h[0], q.h[1], q.h[2], q.seed, c, v, q.m, reach], n * 12); n++; } });
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, F, gl.STATIC_DRAW); return {b, at, sets, n};
+  }
+  // What stands near by, bodies and fittings: gathered anew when the eye has gone a little way, a few milliseconds of each picture at the most.
+  yardNear(Y, Q, E, i0, off) {
+    const gl = this.gl; if (!Q.near || Q.near.at !== i0) { const l = []; for (let k = -YARD.near; k <= YARD.near; k++) { const i = (i0 + k + Y.n) % Y.n; for (const q of yardParts(Y, i)) l.push([i, q, 0]); } if (Q.near) gl.deleteBuffer(Q.near.b); Q.near = this.yardSet(Y, i0, l); }
+    if (off > YARD.reach) { if (Q.fit) { gl.deleteBuffer(Q.fit.b); Q.fit = null; } Q.work = null; return; }
+    if (!Q.work && (!Q.fit || Math.hypot(...E.map((v, k) => v - Q.fit.eye[k])) > 260)) { const l = []; Q.work = {l, eye: E, at: i0, go: yardSquares(Y, i0, yardIn(Y, i0, E), l)}; }
+    if (Q.work) { const t = performance.now(), w = Q.work; let done = false; while (!(done = w.go.next().done) && performance.now() - t < 4); if (done) { if (Q.fit) gl.deleteBuffer(Q.fit.b); Q.fit = this.yardSet(Y, w.at, w.l); Q.fit.eye = w.eye; Q.work = null; } }
+  }
+  dropYard() { const Q = this.yard, gl = this.gl; if (!Q) return; for (const M of [...Q.mesh, Q.whole, Q.mid, Q.near, Q.fit]) if (M) gl.deleteBuffer(M.b); this.yard = null; }
   // The land of the other worlds, tile by tile: the nearer, the finer. Q.leaf: the tiles that make up the ground now, on which hulls and rounds are felt too (landGround).
   drawLand(m, ground, E, h, shadow) {
     const kind = ground.kind || 0, K = LAND.kinds[kind]; if (!K || ground.air == null || h > LAND.from * 1.07) return; const gl = this.gl;
@@ -2654,7 +2833,7 @@ class Renderer {
   }
   // The flight is over: the ground and the city are made anew when one comes down again.
   dropCity() { const Q = this.city, gl = this.gl; if (!Q) return; for (const M of [...Object.values(Q.mesh), ...(Q.own?.values() || [])]) gl.deleteBuffer(M.b); gl.deleteBuffer(Q.buf); if (Q.cars) gl.deleteBuffer(Q.cars); this.city = null; }
-  dropWorld() { this.dropCity(); this.dropLand(); }
+  dropWorld() { this.dropCity(); this.dropLand(); this.dropYard(); }
   dropLand() { const Q = this.land, gl = this.gl; if (!Q) return; for (const t of Q.tiles.values()) gl.deleteBuffer(t.b); if (Q.grid) { gl.deleteBuffer(Q.grid); gl.deleteBuffer(Q.index); } this.land = null; }
   // The lights of the traffic, over what is drawn already.
   drawCars(m, ground) {
@@ -5236,6 +5415,6 @@ class CompatRenderer {
  }
 }
 
-return {CITY, RUIN, LAND, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSpans, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
+return {CITY, RUIN, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSpans, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
 })();
 
