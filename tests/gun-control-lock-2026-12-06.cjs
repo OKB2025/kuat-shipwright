@@ -13,9 +13,8 @@ let made=null;const design=()=>{if(made)return made;/* 2026-12-08: the Dreadnoug
 const unit=(id,team=0)=>C.fleetUnit(id,'nebulonb',design().profile,team);
 /* 2026-12-08 fixture changed (user「旧作例を使った試験はやめて」「旧作例は残さないで」): the old Nebulon-B carried its guns as surface mounts, which Core.mountFireGate reads.
    The Dreadnought-class the user rebuilt carries none (and has too many faces to take the surface mode), so the three tests of the gate itself
-   (the lock, the turbolasers' switch, the prospect) are given two mounts by hand on a copy of its profile: one gun directed, one not, the count
-   left to the mounts' own marks (no fireControlOrder). The gate reads only these fields of a mount (gun, ion, manualFire, controlled). */
-const gunUnit=(id,team=0)=>{const p=JSON.parse(JSON.stringify(design().profile));delete p.fireControlOrder;p.surface={...(p.surface||{}),mounts:[{id:'gate-directed',gun:1,controlled:true},{id:'gate-eye',gun:1,controlled:false}]};return C.fleetUnit(id,'nebulonb',p,team);};
+   (the lock, the turbolasers' switch, the prospect) are given two mounts by hand on a copy of its profile: one gun directed, one not. The gate reads only these fields of a mount (gun, ion, manualFire, controlled). */
+const gunUnit=(id,team=0)=>{const p=JSON.parse(JSON.stringify(design().profile));p.surface={...(p.surface||{}),mounts:[{id:'gate-directed',gun:1,controlled:true},{id:'gate-eye',gun:1,controlled:false,trenchAggregate:true/* 2026-12-25 (user「主砲管制枠の機能を無くす」, docs/main-gun-choice-2026-12-25.md): a gun laid by eye alone is a trench row now */}]};return C.fleetUnit(id,'nebulonb',p,team);};
 const mounts=u=>u.p.surface.mounts;
 test('a directed gun fires past eye range only with its lock held; within eye range, and an undirected gun within it, without one',()=>{
  const u=gunUnit('a'),t=unit('b',1),dir=mounts(u).find(m=>C.mountDirected(u,m)===true),eye=mounts(u).find(m=>C.mountDirected(u,m)===false);
@@ -108,13 +107,19 @@ test('the prospect counts a directed gun only at a target the ship may lock, whi
 // 2026-12-06 user「ロック可能なのはチャンネル枠数、敵として識別可能なのは枠数の2倍」「（ロックされた側は）艦、艦隊の戦力と規模、任務による」.
 const dome=v=>({k:'sensor',name:'dome (test fixture)',size:v*1.04,trackVol:v,share:1,at:.5,domain:'main'});
 const bare=()=>{const p=JSON.parse(JSON.stringify(design().profile));p.modules=p.modules.filter(m=>!(m.trackVol>0));return p;};
-test('a gun lock takes a tracking slot: none without one, none while anti-air work holds them all; it comes before the radar missiles',()=>{
- const t=unit('b',1),u0=C.fleetUnit('z','nebulonb',bare(),0);assert.equal(C.shipTrackSlots(u0),0);assert.equal(C.gunLockStep(u0,t,0),false);assert.equal(u0.gunLock,undefined,'no slot: no lock');
- const u=unit('a'),n=C.shipTrackSlots(u);assert.ok(n>=1);u.aaUsed=n;assert.equal(C.gunLockSlotFree(u),false);assert.equal(C.gunLockStep(u,t,0),false,'every slot on anti-air work');
- u.aaUsed=n-1;assert.equal(C.gunLockStep(u,t,0),false);assert.equal(C.gunLockStep(u,t,C.GUN_LOCK.acquireS),true,'one slot left: the lock holds');
- const b={time:C.GUN_LOCK.acquireS,missiles:[{from:'a',shipGuide:'radar',n:1,target:'c'}]};assert.deepEqual([...C.shipTrackKeep(b,u)],['b'],'the lock keeps the last slot; the missile on c loses its guidance');
- assert.deepEqual([...C.shipTracked(b,u)].sort(),['b','c'],'the slots in use count the lock');
+/* 2026-12-25 expectation changed (user「主砲管制枠の機能を無くす。今実装されてる「兵装を選べる」機能により同じTTごとに選んで射撃をする(それ以外は自動射撃)」, docs/main-gun-choice-2026-12-25.md):
+   a gun lock needs and takes no tracking slot. Before, a ship with no slot, or with every slot on anti-air work, could lock nothing and never fired past its sight. */
+test('a gun lock needs no tracking slot and takes none: a ship without an outside sensor locks, and the radar missiles keep every slot',()=>{
+ const t=unit('b',1),u0=C.fleetUnit('z','nebulonb',bare(),0);assert.equal(C.shipTrackSlots(u0),0);assert.equal(C.gunLockStep(u0,t,0),false,'the lock starts');assert.equal(u0.gunLock.target,'b');assert.equal(C.gunLockStep(u0,t,C.GUN_LOCK.acquireS),true,'held with no slot at all');
+ const u=unit('a'),n=C.shipTrackSlots(u);assert.ok(n>=1);u.aaUsed=n;assert.equal(C.gunLockStep(u,t,0),false);assert.equal(C.gunLockStep(u,t,C.GUN_LOCK.acquireS),true,'held with every slot on anti-air work');
+ u.aaUsed=n-1;const b={time:C.GUN_LOCK.acquireS,missiles:[{from:'a',shipGuide:'radar',n:1,target:'c'}]};assert.deepEqual([...C.shipTrackKeep(b,u)],['c'],'the last slot guides the missile');
+ assert.deepEqual([...C.shipTracked(b,u)],['c'],'the slots in use do not count the lock');
  assert.equal(C.identifyCapacity(u),2*C.shipTrackSlots(u),'it can identify twice its slots');assert.equal(C.identifyCapacity(u0),0);
+});
+test('2026-12-25: a lock from before the player took the ship over is let go of; back with its crew it locks anew',()=>{
+ const imperial=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/imperial/prepared.json.gz')))).profile/* a ship of guns that reach 8 km */,u=C.fleetUnit('a','imperial',imperial,0),t=C.fleetUnit('b','imperial',imperial,1);u.pos=[0,0,0];t.pos=[8000,0,0];for(const x of [u,t])x.order={...x.order,type:'hold',fire:x===u};const w=C.fleetBattle([u,t]);w.phase='run';const A=w.units[0],B=w.units[1];
+ for(let i=0;i<2;i++)C.fleetTick(w,.5);assert.equal(A.gunLock?.target,'b');A.manual=true;for(let i=0;i<8;i++)C.fleetTick(w,.5);assert.equal(A.gunLock,undefined);
+ A.manual=false;C.fleetTick(w,.5);assert.equal(A.gunLock?.target,'b');assert.equal(C.gunLockHeld(A,B),false,'not at once');for(let i=0;i<4;i++)C.fleetTick(w,.5);assert.equal(C.gunLockHeld(A,B),true);
 });
 test('on the strategic map a side identifies at most twice its ships\' slots; the rest stay at 追跡',()=>{
  const run=v=>{const p1={...bare(),modules:[...bare().modules,dome(v)]};

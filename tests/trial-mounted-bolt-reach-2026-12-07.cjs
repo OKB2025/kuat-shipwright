@@ -22,7 +22,7 @@ test('a gun whose rule reaches past its band flies and spreads by its own reach 
 });
 test('a gun whose rule reaches short of its band flies its own reach and spreads with the band as the floor (as surfaceFleetFire)',()=>{
  const b=reach({band:'mid',gun:5,rule:{kind:'laser',rangeM:3000}});assert.equal(b.life,3000);assert.equal(b.spread,R('mid'));
- const eye=reach({band:'mid',gun:5,controlled:false,rule:{kind:'laser',rangeM:3000}});assert.deepEqual({life:eye.life,spread:eye.spread},{life:b.life,spread:b.spread},'a gun fired by eye fires inside 2 km but its bolt still flies and spreads by its rule');
+ const eye=reach({band:'mid',gun:5,controlled:false,trenchAggregate:true/* 2026-12-25 (user「主砲管制枠の機能を無くす」, docs/main-gun-choice-2026-12-25.md): what fires by eye alone is a trench row */,rule:{kind:'laser',rangeM:3000}});assert.deepEqual({life:eye.life,spread:eye.spread},{life:b.life,spread:b.spread},'a gun fired by eye fires inside 2 km but its bolt still flies and spreads by its rule');
  assert.equal(eye.fire,0,'by eye: no fire control (Core eyeChance)');assert.equal(reach({band:'mid',gun:5,controlled:true,rule:{kind:'laser',rangeM:3000}}).fire,FIRE);assert.equal(b.fire,FIRE,'outside the count (controlled unset): the ship\'s fire control, as Core');
 });
 test('a mount with no rule keeps its band\'s nominal range and the ship\'s fire control (even by eye, as Core chance()); a mount band Core does not know is read as mid here (spaceShots never sends one: such a bolt draws its band)',()=>{
@@ -32,7 +32,7 @@ test('a mount with no rule keeps its band\'s nominal range and the ship\'s fire 
 test('an ion bolt: an ion mount with a rule flies its rule and spreads on the long band; otherwise the long band (as before)',()=>{
  assert.deepEqual(reach({band:'mid',ion:3,rule:{kind:'ion',rangeM:30000}},true),{life:30000,spread:R('long'),fire:FIRE});
  assert.deepEqual(reach({band:'mid',ion:3,rule:{kind:'ion',rangeM:55000}},true),{life:55000,spread:55000,fire:FIRE});
- assert.deepEqual(reach({band:'mid',ion:3,controlled:false,rule:{kind:'ion',rangeM:30000}},true),{life:30000,spread:R('long'),fire:0},'an ion gun by eye: Core eyeChance(rangeM, long)');
+ assert.deepEqual(reach({band:'mid',ion:3,controlled:false,trenchAggregate:true,rule:{kind:'ion',rangeM:30000}},true),{life:30000,spread:R('long'),fire:0},'an ion gun by eye: Core eyeChance(rangeM, long)');
  assert.deepEqual(reach({band:'mid',gun:3,rule:{kind:'laser',rangeM:3000}},true),{life:R('long'),spread:R('long'),fire:FIRE},'an ion bolt drawn from a gun mount keeps the long band');
  assert.deepEqual(reach(undefined,true),{life:R('long'),spread:R('long'),fire:FIRE});
 });

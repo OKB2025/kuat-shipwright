@@ -4689,7 +4689,6 @@ root.KS_EN={
   "{0}・{1}の船体を用意しました": "Prepared a {0} / {1} hull",
   "最弱断面：艦尾から {0}。質量を削るか、構造物を太くすると上がります。": "Weakest cross-section: {0} from the stern. Reduce mass or enlarge structures to strengthen it.",
   "{0} × {1} × {2} m · 指揮所を内蔵": "{0} × {1} × {2} m · Built-in Command Station",
-  "{0} × {1} × {2} m · 砲塔 {3} 基を管制": "{0} × {1} × {2} m · Directs {3} Turrets",
   "射撃管制装置（ISD 型）": "Fire-Control Device (ISD Type)",
   "第{0}飛行隊": "Air Wing {0}",
   "第{0}ストームトルーパー連隊": "Stormtrooper Regiment {0}",
@@ -11835,7 +11834,7 @@ Object.assign(root.KS_EN.terms,{
  "撃たない": "Hold",
  "ターボレーザー ON": "Turbolaser ON",
  "ターボレーザー OFF": "Turbolaser OFF",
- "撃たない：イオン砲だけで撃つときなど。管制砲は、2 km より遠い相手にはロックしてから撃ちます（ロックした相手にはこちらの位置が知られます）。": "Hold: to fire the ion cannons alone, for example. Directed guns fire at a target beyond 2 km only once they lock it (the locked ship learns where you are)."
+ "撃たない：イオン砲だけで撃つときなど。目視距離（艦橋が外壁に近いほど長く、1〜2 km）より遠い相手には、ロックしてから撃ちます（ロックした相手にはこちらの位置が知られます）。": "Hold: to fire the ion cannons alone, for example. At a target beyond visual range (1–2 km, longer the closer the bridge is to the outer wall) the guns fire only once the ship has locked it (the locked ship learns where you are)."
 });
 // </gun-control-2026-12-06>
 // <q20-2026-12-07> Q-20: the designer's power estimates removed; the heat warning at the reactor's full output; the battle's healthy acceleration
@@ -12413,7 +12412,7 @@ Object.assign(root.KS_EN.terms,{"充電区画の最大出力": "Charging Zones F
  "上部の「公試」でコルサント低軌道を操艦する。左のレバーでスロットル（0〜100%）、その下の◀▶で取舵・面舵（命令は保持）。右のスティックでピッチとロール（離すと中立）、右下の「射撃」で砲撃、その左の「ミサイル」で全発射管から発射する（1回に撃つ数と再装填の時間は発射管による）。砲塔は視点の中心（照準）へ旋回し、大きな砲塔ほど遅い。射線が船体・構造物・他の砲塔に掛かる砲は撃てない。標的に照準を重ねるとロックし、ターボレーザーとイオン砲は見越し位置（◇）へ撃ち、ミサイルは追尾する。砲は溜めた電力で撃ち、撃つたびに溜め直す。電力は、シールドと艦内設備、兵装、推進の順に回る（順番は固定）ので、撃ち続けると推進が弱まることがある。最高速度は、通常航行では設計の MGLT 値（1 MGLT は光速の100万分の1、約300 m/s）、停止力が入っている間は 1 MGLT につき 20 m/s。僚艦がいる時の通常航行は、いちばん遅い僚艦が付いてこられる速さまで。ターボレーザーとイオン砲は停止力が入っている間だけ撃てる（レーザー砲と点防御はいつでも撃てる）。停止力は、敵がいる間と、ターボレーザーかイオン砲の引き金を引いた時に入り、撃ち終えて30秒で切れる。「停止力」のボタンで入れたままにもできる。噴射は実際の推進出力に従う。キーボードは W/S スロットル、A/D 舵、R/F・Q/E を押している間ピッチ・ロール、Space 射撃、Y 武装を選ぶ、M ミサイル、Z 水平復帰、X 舵中央、V 視点": "Start a Trial using Flight Trial in the top bar to pilot in low Coruscant orbit. The lever on the left sets the throttle (0–100%); ◀▶ below it controls the rudder, retaining its order. The right stick controls pitch and roll, returning to neutral when released. Fire uses the guns; Missiles, to its left, launches from every tube (how many at once, and how long they reload, depends on the launcher). Turrets track the center reticle, with larger turrets turning more slowly. Hulls, structures, and other turrets block shots. Aim at a target to lock it: turbolasers and ion guns lead toward ◇ while missiles home. Guns fire on stored power and store it again after every shot. Power goes to the shields and onboard services first, then to the weapons, then to propulsion (the order is fixed), so propulsion can weaken while you keep firing. Top speed in normal travel is the design's MGLT rating (1 MGLT is a millionth of the speed of light, about 300 m/s); while the holding force is on it is 20 m/s per MGLT. With escorts, normal travel goes no faster than the slowest of them can keep up with. Turbolasers and ion cannons fire only while the holding force is on (laser cannons and point defense always can). It is on while an enemy is about, and comes on when you pull the trigger of a turbolaser or an ion cannon, going off 30 seconds after the last shot. The Holding Force button keeps it on. Exhaust follows actual supplied engine output. Keys: W/S throttle, A/D rudder, R/F pitch, Q/E roll, Space guns, Y choose weapon, M missiles, Z level, X center rudder, V camera.",
  "車両として始めた設計は、コルサントの地上で試験する。ノズルのある車両は地上から走る。関節（アクチュエーター）で組んだ脚が 2 本以上地面に届く車両は、脚で歩く。左のレバーが歩く速さ（0% に戻すと止まる）、その下の◀▶が左右の向き。歩けない時は、理由を画面に出す。車輪での走行はまだ計算しないため、車輪だけの車両は停止したまま砲塔と射撃を試す。標的は同じ車両 4 両。電源は充電区画（または反応炉）で、蓄えた電力を使い切ると砲も機関も脚も止まる。": "A design begun as a vehicle is tried on the ground of Coruscant. A vehicle with nozzles runs from the ground. A vehicle with two or more legs of joints (Actuators) that reach the ground walks on them: the lever on the left is its walking speed (0% stops it), ◀▶ below it turns it left and right. If it cannot walk, the screen says why. Driving on wheels is not calculated yet, so a vehicle with wheels alone stands still while you try its turrets and guns. The targets are four copies of the vehicle. Its power comes from charging zones (or a reactor); once the stored power is used up, guns, engines and legs stop.",
  "円形の「アクチュエーター」は、置いた面の向きを軸に回る関節。体から足まで 2 つ以上つなぎ、足だけを地面に付けた脚が 2 本以上あると、公試で歩く。歩く速さ、または歩けない理由は「点検」に出る。「旋回台」は、その上の首や砲を左右と上下へ向け、公試では照準の方を向く。関節や旋回台は、同じグループにまとめた部品と、その上に置いた部品を動かす。動かす部品と動く範囲は、編集の「関節の動き」「旋回台の動き」で変えられる。「歩く」のボタンで、歩く動きをその場で見られる": "The round Actuator is a joint: it turns about the direction it faces. Two or more legs, each with at least two joints in a row from the body down and only their feet on the ground, let the vehicle walk in its trial. Its walking speed, or the reason why it cannot walk, is shown under Inspection. A Traverse Mount turns the neck or the gun on it left, right, up and down; in the trial it follows your aim. A joint or a mount moves the parts in the same group and the parts placed on it. What it moves and how far it turns can be changed while editing it, under Joint Motion or Mount Motion. The Walk button shows the walk on the spot",
- "武装が 2 種類以上ある設計では、公試と操艦の画面に「武装」のボタンが出る。押すと一覧が開き、選んだ武装だけを「射撃」で撃つ。撃てる砲の数や、ミサイルの準備の状態も一覧で分かる。キーは Y で次の武装、0〜9 で一覧の上から順。砲の編集の「撃ち方」で引き金 2 にした砲は、何を選んでいても「射撃2」（U キー）で撃てる。ミサイルを選んだ時は、「射撃」を押すたびに発射する。点防御と超兵器は一覧に入らず、今までの操作のまま。ゲームパッドは A が射撃、B が射撃2、Back が次の武装": "In a design with two or more kinds of weapon, the trial and flight screens show a Weapons button. It opens a list; Fire then fires only the weapon you choose. The list also shows how many guns can fire and how ready the missiles are. Keys: Y for the next weapon, 0–9 for the rows of the list from the top. Guns put on Trigger 2 (under How It Fires, while editing the gun) always fire with Fire 2 (U key), whatever is chosen. With missiles chosen, each press of Fire launches. Point defense and superweapons are not in the list and work as before. Gamepad: A fires, B is Fire 2, Back is the next weapon",
+ "武装が 2 種類以上ある設計では、公試と操艦の画面に「武装」のボタンが出る。押すと一覧が開き、選んだ武装を「射撃」で撃つ。艦の砲は、1 発の威力（TT）が同じものが 1 組になる（ターボレーザーとイオン砲は別の組）。選んでいない組の砲は自動射撃で、射程と射界に入った敵艦を自分で狙って撃つ（主砲照準の「敵方固定」で固定した敵艦に向けられる砲は、その艦を先に狙う。小型機は点防御に任せる）。目視の距離（1〜2 km）より遠い敵艦は、ロックして 2 秒後に撃ち、相手に警告が出る。始めは、スイッチの入っている組のうち威力がいちばん大きい組が選ばれている。「すべて」を選ぶと、全部の砲を「射撃」で撃ち、自動射撃はしない。艦首砲とイオン砲は、自動射撃でもそれぞれのスイッチに従う（イオン砲の「自動」は、相手のシールドが破れているときなどだけ撃つ）。小型機と車両では、選んでいない武装は撃たない。撃てる砲の数や、ミサイルの準備の状態も一覧で分かる。キーは Y で次の武装、0〜9 で一覧の上から順。砲の編集の「撃ち方」で引き金 2 にした砲は、何を選んでいても「射撃2」（U キー）で撃てる。ミサイルを選んだ時は、「射撃」を押すたびに発射する。点防御と超兵器は一覧に入らず、今までの操作のまま。ゲームパッドは A が射撃、B が射撃2、Back が次の武装": "In a design with two or more kinds of weapon, the trial and flight screens show a Weapons button. It opens a list; Fire then fires the weapon you choose. A ship's guns form one group for each yield of a single shot (TT), turbolasers apart from ion cannons. The groups you have not chosen fire automatically at enemy ships within their range and arc (guns that bear on the enemy fixed with Target Lock take it first; small craft are left to point defense). At enemies beyond visual range (1–2 km) they fire after a 2 s lock, and the enemy is warned. At the start, the group with the greatest yield among those switched on is chosen. With All chosen, Fire fires every gun and nothing fires automatically. The bow gun and the ion cannons keep to their own switches when they fire automatically (ion cannons on Auto fire only when, for example, the target's shield is down). On small craft and vehicles, weapons you have not chosen do not fire. The list also shows how many guns can fire and how ready the missiles are. Keys: Y for the next weapon, 0–9 for the rows of the list from the top. Guns put on Trigger 2 (under How It Fires, while editing the gun) always fire with Fire 2 (U key), whatever is chosen. With missiles chosen, each press of Fire launches. Point defense and superweapons are not in the list and work as before. Gamepad: A fires, B is Fire 2, Back is the next weapon",
  "動く脚・首・砲": "Legs, Necks & Guns",
  "武装を選ぶ": "Choosing a Weapon",
 });})(typeof window==="undefined"?globalThis:window);
@@ -12608,3 +12607,58 @@ Object.assign(root.KS_EN.terms,{
  "構造物の形を計算中のため、選んだ中心線・中心面の上の取付面がまだ決まりません。計算が終わってから置いてください": "The mounting surface on the selected centerline or center plane is not known yet because the shape of a structure is still being calculated. Place it when the calculation is done.",
 });})(typeof window==="undefined"?globalThis:window);
 // </weapon-centre-2026-12-24>
+// <weapon-by-yield-2026-12-25>
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "射撃ボタンで撃つ武装（ほかの砲は自動射撃）": "What the Fire Button Fires (Other Guns Fire Automatically)",
+ "積んでいる砲をすべて撃つ（自動射撃なし）": "Fires every gun aboard (none fires automatically)",
+ "{0}PT 砲": "{0} PT Guns",
+ "{0}TT 砲": "{0} TT Guns",
+ "{0}GT 砲": "{0} GT Guns",
+ "{0}MT 砲": "{0} MT Guns",
+ "{0}PT イオン砲": "{0} PT Ion Cannons",
+ "{0}TT イオン砲": "{0} TT Ion Cannons",
+ "{0}GT イオン砲": "{0} GT Ion Cannons",
+ "{0}MT イオン砲": "{0} MT Ion Cannons",
+ "{0} ×{1} · 自動射撃中 {2}": "{0} × {1} · firing automatically {2}",
+ "{0} ×{1} · 自動・照準中 {2}": "{0} × {1} · automatic, aiming {2}",
+ "{0} ×{1} · 自動・撃てる敵なし": "{0} × {1} · automatic, no target",
+ "{0} ×{1} · スイッチ OFF": "{0} × {1} · Switched Off",
+ "{0} ×{1} · 射撃可 {2}": "{0} × {1} · {2} Can Fire",
+ "{0} ×{1} · 射界外": "{0} × {1} · Out of Arc",
+ "{0} ×{1} · 射線がふさがれています": "{0} × {1} · Line of Fire Blocked",
+ "{0} ×{1} · 準備中": "{0} × {1} · Getting Ready",
+ "{0} ×{1}・{2} ×{3} · 自動射撃中 {4}": "{0} × {1}, {2} × {3} · firing automatically {4}",
+ "{0} ×{1}・{2} ×{3} · 自動・照準中 {4}": "{0} × {1}, {2} × {3} · automatic, aiming {4}",
+ "{0} ×{1}・{2} ×{3} · 自動・撃てる敵なし": "{0} × {1}, {2} × {3} · automatic, no target",
+ "{0} ×{1}・{2} ×{3} · スイッチ OFF": "{0} × {1}, {2} × {3} · Switched Off",
+ "{0} ×{1}・{2} ×{3} · 射撃可 {4}": "{0} × {1}, {2} × {3} · {4} Can Fire",
+ "{0} ×{1}・{2} ×{3} · 射界外": "{0} × {1}, {2} × {3} · Out of Arc",
+ "{0} ×{1}・{2} ×{3} · 射線がふさがれています": "{0} × {1}, {2} × {3} · Line of Fire Blocked",
+ "{0} ×{1}・{2} ×{3} · 準備中": "{0} × {1}, {2} × {3} · Getting Ready",
+ "{0} ×{1}・{2} ×{3}・{4} ×{5} · 自動射撃中 {6}": "{0} × {1}, {2} × {3}, {4} × {5} · firing automatically {6}",
+ "{0} ×{1}・{2} ×{3}・{4} ×{5} · 自動・照準中 {6}": "{0} × {1}, {2} × {3}, {4} × {5} · automatic, aiming {6}",
+ "{0} ×{1}・{2} ×{3}・{4} ×{5} · 自動・撃てる敵なし": "{0} × {1}, {2} × {3}, {4} × {5} · automatic, no target",
+ "{0} ×{1}・{2} ×{3}・{4} ×{5} · スイッチ OFF": "{0} × {1}, {2} × {3}, {4} × {5} · Switched Off",
+ "{0} ×{1}・{2} ×{3}・{4} ×{5} · 射撃可 {6}": "{0} × {1}, {2} × {3}, {4} × {5} · {6} Can Fire",
+ "{0} ×{1}・{2} ×{3}・{4} ×{5} · 射界外": "{0} × {1}, {2} × {3}, {4} × {5} · Out of Arc",
+ "{0} ×{1}・{2} ×{3}・{4} ×{5} · 射線がふさがれています": "{0} × {1}, {2} × {3}, {4} × {5} · Line of Fire Blocked",
+ "{0} ×{1}・{2} ×{3}・{4} ×{5} · 準備中": "{0} × {1}, {2} × {3}, {4} × {5} · Getting Ready",
+ "自動射撃中 {0}": "Firing automatically {0}",
+ "自動・照準中 {0}": "Automatic, aiming {0}",
+ "自動・撃てる敵なし": "Automatic, no target",
+ "● 自動射撃": "● Auto Fire",
+ "艦首砲": "Bow Gun",
+ "{0}PT 艦首砲": "{0} PT Bow Gun",
+ "{0}TT 艦首砲": "{0} TT Bow Gun",
+ "艦首砲 ON": "Bow Gun ON",
+ "艦首砲 OFF": "Bow Gun OFF",
+ "イオン砲 自動": "Ion Cannon AUTO",
+ "{0}kt 砲": "{0} kt Guns",
+ "{0}kt イオン砲": "{0} kt Ion Cannons",
+ "通信のみの機器は、探知・追跡（迎撃の追跡枠）に数えません。航空隊の管制には数えます（名前では決まりません）。": "Communications-only equipment does not count toward detection and tracking (the tracking slots for interception). It does count toward controlling the air group (the name does not decide it)."
+});
+ // The sets of one yield that are told apart by where they stand, by a number or by the bore, in every unit (trialWeaponSets).
+ const M=root.KS_EN.messages,KIND={'砲':['Gun','Guns'],'イオン砲':['Ion Cannon','Ion Cannons'],'艦首砲':['Bow Gun','Bow Gun']},PLACE={'前の':'Front','後ろの':'Rear','上の':'Upper','下の':'Lower','中段の':'Middle','中ほどの':'Middle'};
+ for(const u of ['PT','TT','GT','MT','kt'])for(const [k,[one,many]] of Object.entries(KIND)){const ja=`{0}${u} ${k}`,en=`{0} ${u} ${many}`;M[ja]??=en;M[`${ja} {1}`]??=`{0} ${u} ${one} {1}`;for(const [a,b] of Object.entries(PLACE))M[a+ja]??=b+' '+en;}
+})(typeof window==="undefined"?globalThis:window);
+// </weapon-by-yield-2026-12-25>
