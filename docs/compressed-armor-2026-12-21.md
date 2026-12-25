@@ -160,7 +160,7 @@
 | Venator | 2.780e8 | 6.9% | 56.8% | 4,310 G | 62 MGLT | 1.00 h |
 | Victory | 3.144e8 | 8.3% | 51.3% | 4,222 G | 69 MGLT | 1.00 h |
 | Procursator | 6.395e8 | 49.8% | 27.6% | 2,008 G | 65 MGLT | 1.00 h |
-| Allegiance | 4.433e9 | 5.2% | 59.9% | 3,864 G | 53 MGLT | 1.00 h |
+| Allegiance | 4.434e9 | 5.2% | 59.9% | 3,864 G | 53 MGLT | 1.00 h |
 | Dreadnaught（2 種） | 2.059e8 | 7.1% | 66.5% | 1,289 G | 49 MGLT | 3.20 h |
 | Recusant | 6.990e7 | 4.9% | 49.0% | 4,703 G | 79 MGLT | 1.00 h |
 | Munificent | 3.125e7 | 7.0% | 33.6% | 3,019 G | 88 MGLT | 1.00 h |
