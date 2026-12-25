@@ -3,7 +3,7 @@
 //    (「むしろ構造物などは変えずに装甲側を複合装甲として軽量化するのはどうだろうか」)
 //  - structure and equipment weigh 8 times (「大重量の燃料タンクを支えられるレベルには艦内構造や設備なども重くして」, answer「8 倍」; craft too:「小型機は艦と同じ」)
 //  - the planned load is in the design's mass (「航空機の重量なども数えて」「想定搭載として組み込まれるものも重量として加算して」)
-//  - the bundled Imperial: plating 35 % of its mass (「その値の上で30〜40%程度になるように」), 2,300 G, nozzles taking 99 % of the reactor
+//  - the bundled Imperial: plating 35 % of its mass then, 37 % since 2026-12-24 (below) (「その値の上で30〜40%程度になるように」), 2,300 G, nozzles taking 99 % of the reactor
 //    (「ISDの大きさで99%出ると考える(原作サイズのため)」); the Dreadnaughts slower than it (「ドレッドノートはインペリアルより遅いはずだ」)
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), path = require('path'), fs = require('fs'), zlib = require('zlib');
