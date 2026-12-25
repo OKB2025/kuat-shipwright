@@ -1625,6 +1625,12 @@ function landAt(kind, u, v, fine = 6) {
 }
 // The height of what a hull or a round meets: the ground, or the water over it.
 function landHeight(kind, u, v, fine) { const h = landAt(kind, u, v, fine); return Math.max(h, LAND.kinds[kind]?.sea > -5 ? 0 : -1e4, Math.abs(landAt.river) < 1 ? landAt.water : -1e4); }
+// The bare ground under a foot, and what stands over it (its water, else the ground itself), always as finely as the ground is drawn next to the eye.
+function landFloor(kind, u, v, land) {
+  const n = LAND.cells, c = LAND.tile / n, x = u / c, z = v / c, a = Math.floor(x), b = Math.floor(z), p = x - a, q = z - b, i = Math.floor(a / n), j = Math.floor(b / n), t = land?.kind === kind ? land.tiles.get(landKey(0, i, j)) : null, sea = LAND.kinds[kind].sea > -5 ? 0 : -1e4;
+  const at = (k, l) => { if (t) { const e = a - i * n + k, f = b - j * n + l; return [t.H[(f + 1) * (n + 3) + e + 1], t.Y[f * (n + 1) + e]]; } const h = landAt(kind, (a + k) * c, (b + l) * c, c * .8); return [h, Math.max(h, sea, Math.abs(landAt.river) < 1.4 ? landAt.water : -1e4)]; }, A = at(0, 0), B = at(1, 0), C = at(0, 1), D = at(1, 1);
+  return [0, 1].map(e => (A[e] * (1 - p) + B[e] * p) * (1 - q) + (C[e] * (1 - p) + D[e] * p) * q);
+}
 // Where a straight path from [u, v, height] to another first goes into the land, `clear` m over it: its share of the way, or null. The steps are the longer the higher it is over the ground.
 function landStruck(kind, a, b, land, clear = 0) {
   const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), top = landTop(kind); if (!(l > 0) || a[2] > top && b[2] > top) return null; const gap = t => a[2] + d[2] * t - clear - landGround(kind, a[0] + d[0] * t, a[1] + d[1] * t, land);
@@ -1715,12 +1721,17 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec3 uSun;uniform vec3 uSunCol;uniform vec3 uHaze;uniform vec3 uZen;uniform float uH;uniform float uPix;uniform float uFade;uniform float uMist;uniform vec2 uCorner;uniform vec3 uC[6];uniform vec4 uKind;uniform vec2 uKind2;varying vec3 vN;varying vec3 vW;varying vec2 vG;varying vec3 vS;
+uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec3 uSun;uniform vec3 uSunCol;uniform vec3 uHaze;uniform vec3 uZen;uniform float uH;uniform float uPix;uniform float uFade;uniform float uMist;uniform vec2 uCorner;uniform vec3 uC[6];uniform vec4 uKind;uniform vec2 uKind2;uniform sampler2D uShadow;uniform mat4 uSM[${GROUND_SHADOWS}];uniform vec4 uST[${GROUND_SHADOWS}];uniform vec2 uSK[${GROUND_SHADOWS}];varying vec3 vN;varying vec3 vW;varying vec2 vG;varying vec3 vS;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 ${GLSL_LOWSKY}
 // Patches of one size, gone where they are smaller than a pixel: the value and its slopes.
 vec3 vd(vec2 g,float cell,float foot){vec2 q=g/cell,i=floor(q),f=q-i,u=f*f*(3.0-2.0*f),e=6.0*f*(1.0-f);float n=${GROUND_FAR}.0/cell,a=h2(mod(i,n)+cell*0.13),b=h2(mod(i+vec2(1.0,0.0),n)+cell*0.13),c=h2(mod(i+vec2(0.0,1.0),n)+cell*0.13),d=h2(mod(i+1.0,n)+cell*0.13),k=a-b-c+d,s=1.0-smoothstep(cell*0.25,cell*0.9,foot);
  return vec3(0.5+s*(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y-0.5),s*e*vec2(b-a+k*u.y,c-a+k*u.x)/cell);}
+float unpackD(vec4 v){return dot(v,(255.0/256.0)/vec4(16777216.0,65536.0,256.0,1.0));}
+float shade(mat4 M,vec4 T,vec2 K,vec3 p){if(K.x<=0.0)return 1.0;vec3 s=(M*vec4(p,1.0)).xyz*0.5+0.5;if(s.x<0.0||s.x>1.0||s.y<0.0||s.y>1.0||s.z<0.0)return 1.0;
+ float z=min(s.z,0.999)-K.y;vec2 t=(T.xy+s.xy*T.zw)/K.x-0.5,f=fract(t),b=(floor(t)+0.5)*K.x;float e=K.x;
+ float a0=step(z,unpackD(texture2D(uShadow,b))),a1=step(z,unpackD(texture2D(uShadow,b+vec2(e,0.0)))),a2=step(z,unpackD(texture2D(uShadow,b+vec2(0.0,e)))),a3=step(z,unpackD(texture2D(uShadow,b+vec2(e,e))));
+ return mix(mix(a0,a1,f.x),mix(a2,a3,f.x),f.y);}
 vec3 skyAt(vec3 r,float day){return mix(hazeAt(r,uUp,uSun,uSunCol,uHaze,day),uZen*uSunCol*mix(0.03,1.0,day),pow(clamp(dot(r,uUp),0.0,1.0),0.5));}
 void main(){
  float dist=length(vW),y=vS.x,go=uFade*(1.0-smoothstep(${(LAND.reach * .86).toFixed(1)},${LAND.reach.toFixed(1)},dist));if(go<0.999&&h2(floor(gl_FragCoord.xy))>=go)discard;
@@ -1736,7 +1747,8 @@ void main(){
  vec2 rough=(d.yz*64.0*0.10+e.yz*16.0*0.16+f.yz*4.0*0.16)*mix(0.35,1.5,max(rock,wood))*(1.0-0.6*snow);vec3 nb=normalize(vec3(nm.xz/max(0.05,nm.y)-rough,1.0)).xzy;
  vec2 rip=(e.yz*16.0*0.035+f.yz*4.0*0.05)*(1.0-uKind.w);nb=normalize(mix(nb,vec3(-rip.x,1.0,-rip.y),wet));vec3 N=uA*nb.x+uB*nb.z+uUp*nb.y;
  float shoal=abs(vS.z)<1.0?0.5*smoothstep(0.55,1.0,abs(vS.z)):exp(-max(0.0,vS.y)*0.4);vec3 sea=uC[5]*(0.8+0.4*b.x)+uC[4]*0.35*shoal;if(uKind.w>0.5)sea=mix(uC[5],uC[3],0.35*smoothstep(0.4,0.6,c.x*0.6+e.x*0.4))*(0.8+0.3*d.x);col=mix(col,sea,wet);
- float sun=max(0.0,dot(N,uSun))*smoothstep(-0.02,0.06,dot(uUp,uSun));col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.06,1.0,day)*(0.95+0.45*dot(N,uUp))+uSunCol*vec3(1.72,1.62,1.46)*sun;
+ float sh=1.0;for(int i=0;i<${GROUND_SHADOWS};i++)sh*=shade(uSM[i],uST[i],uSK[i],vW);
+ float sun=sh*max(0.0,dot(N,uSun))*smoothstep(-0.02,0.06,dot(uUp,uSun));col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.06,1.0,day)*(0.95+0.45*dot(N,uUp))+uSunCol*vec3(1.72,1.62,1.46)*sun;
  if(uKind.z>0.0){float crust=smoothstep(0.38,0.62,c.x*0.25+d.x*0.35+e.x*0.25+f.x*0.15),hot=wet*mix(1.35,0.16,crust);col=mix(col,vec3(0.02),wet*0.8)+vec3(1.7,0.46,0.07)*(hot+0.10*(1.0-wet)*exp(-max(0.0,abs(vS.z)-1.0)/3.0)*(1.0-0.6*day));}
  vec3 seen=1.0-exp(-col*1.25);if(uKind.z<=0.0&&wet>0.0){vec3 r=reflect(rd,N);r+=uUp*max(0.0,0.02-dot(r,uUp));float k=0.02+0.98*pow(1.0-clamp(-dot(rd,N),0.0,1.0),5.0),g=pow(max(0.0,dot(normalize(r),uSun)),mix(500.0,60.0,smoothstep(1.0,40.0,foot)));seen=mix(seen,skyAt(normalize(r),day),wet*k*(1.0-0.6*uKind.w))+uSunCol*vec3(1.0,0.9,0.72)*g*wet*0.8*smoothstep(-0.02,0.06,dot(uUp,uSun));}
  float x=(uH-y)/8000.0,thick=dist*exp(-max(0.0,y)/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-x))/x);gl_FragColor=vec4(mix(min(seen,1.0),hazeAt(rd,uUp,uSun,uSunCol,uHaze,day),1.0-exp(-thick/uMist)),1.0);}`;
@@ -2559,7 +2571,7 @@ class Renderer {
     if (S) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, S.t); gl.uniform1i(p.u.uShadow, 2); gl.activeTexture(gl.TEXTURE0); }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
-    gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); this.drawCity(m, ground, city); this.drawLand(m, ground, E, h);
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); this.drawCity(m, ground, city); this.drawLand(m, ground, E, h, [M, T, K]);
   }
   // What is needed of the city for this picture, or null: the eye's place on the map, how much of it is drawn at this height, the open field about the vehicles' trial.
   cityState(ground, E, h) {
@@ -2616,7 +2628,7 @@ class Renderer {
     if (p.u.uSun) { gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(ground)); } if (p.u.uGlow) gl.uniform3fv(p.u.uGlow, CITY_GLOW);
   }
   // The land of the other worlds, tile by tile: the nearer, the finer. Q.leaf: the tiles that make up the ground now, on which hulls and rounds are felt too (landGround).
-  drawLand(m, ground, E, h) {
+  drawLand(m, ground, E, h, shadow) {
     const kind = ground.kind || 0, K = LAND.kinds[kind]; if (!K || ground.air == null || h > LAND.from * 1.07) return; const gl = this.gl;
     if (this.pland === undefined) { try { this.pland = compile(gl, VS_LAND, FS_LAND); } catch (e) { console.error(e); this.pland = null; } } const p = this.pland; if (!p) return;
     const eye = m.eye, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], r = Math.hypot(...E), up = E.map(x => x / r), A = ground.a, B = ground.b, u = ground.uv[0] + dot(eye, A), v = ground.uv[1] + dot(eye, B), first = !this.land || this.land.kind !== kind;
@@ -2634,6 +2646,7 @@ class Renderer {
     const W = WORLD_GROUND[kind]; gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.uniformMatrix4fv(p.u.uVP, false, V); gl.uniform3fv(p.u.uEye, eye); this.cityLight(p, ground, {a: A, b: B, h}, up); gl.uniform3f(p.u.uGlow, 0, 0, 0);
     gl.uniform3fv(p.u.uHaze, W.haze || [.60, .72, .86]); gl.uniform3fv(p.u.uZen, W.zen || [.15, .33, .68]); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uMist, W.mist || 9000); gl.uniform1f(p.u.uFade, 1 - Math.max(0, Math.min(1, (h - LAND.from * .55) / (LAND.from * .5))));
     gl.uniform3fv(p.u.uC || p.u['uC[0]'], K.c.flat()); gl.uniform4f(p.u.uKind, K.snow, K.wood || 0, K.lava || 0, K.ice || 0); gl.uniform2f(p.u.uKind2, K.sea > -5 && !K.lava ? 1 : 0, K.steps ? 1 : 0);
+    for (const [k, v, n] of [['uSM', shadow[0], 0], ['uST', shadow[1], 4], ['uSK', shadow[2], 2]]) { const x = p.u[k] || p.u[k + '[0]']; if (x) { if (n) gl[`uniform${n}fv`](x, v); else gl.uniformMatrix4fv(x, false, v); } } if (this.sh) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.sh.t); gl.uniform1i(p.u.uShadow, 2); gl.activeTexture(gl.TEXTURE0); }
     const a = p.a, far = x => ((x % GROUND_FAR) + GROUND_FAR) % GROUND_FAR; for (const k of ['aG', 'aH', 'aN']) gl.enableVertexAttribArray(a[k]); gl.bindBuffer(gl.ARRAY_BUFFER, Q.grid); gl.vertexAttribPointer(a.aG, 3, gl.FLOAT, false, 12, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, Q.index); this.landDrawn = 0;
     for (const t of list.sort((a, b) => a.d - b.d)) { if (hides(t.l, t.i, t.j, t.lo, t.hi)) continue; const S = t.S, x = t.i * S - u, z = t.j * S - v;
       gl.uniform4f(p.u.uTile, x, z, S / LAND.cells, t.skirt); gl.uniform3f(p.u.uMorph, t.l < top ? LAND.split * S * 1.4 : 1e9, LAND.split * S * .6, over); gl.uniform2f(p.u.uCorner, far(t.i * S), far(t.j * S)); gl.bindBuffer(gl.ARRAY_BUFFER, t.b); gl.vertexAttribPointer(a.aH, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(a.aN, 4, gl.FLOAT, false, 32, 16); gl.drawElements(gl.TRIANGLES, Q.count, gl.UNSIGNED_SHORT, 0); this.landDrawn += Q.count / 3; }
@@ -5197,6 +5210,6 @@ class CompatRenderer {
  }
 }
 
-return {CITY, RUIN, LAND, landAt, landHeight, landGround, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSpans, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
+return {CITY, RUIN, LAND, landAt, landHeight, landGround, landFloor, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSpans, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
 })();
 

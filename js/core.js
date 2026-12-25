@@ -26600,13 +26600,13 @@ const Motion=(()=>{
  }
  function posture(w,dt,half){
   let off=Math.abs(half)*1.06,roll=0,pitch=0;w.feet.forEach((f,i)=>{if(f.p<0)off=Math.max(off,Math.hypot(f.x-w.home[i][0],f.z-w.home[i][1]));const x=2*Math.PI*(w.phi-w.phase[i]+w.swing/2);roll+=w.rig.legs[i].side*Math.cos(x);pitch+=Math.sign(w.home[i][0])*Math.cos(2*x)/2/* the two feet of one end are half a cycle apart */;});
-  const want=needAt(w,off)+(off>1e-3*w.h?W.margin*w.h:0),n=w.feet.length/2;w.drop+=(want-w.drop)*(1-Math.exp(-dt*3/Math.sqrt(w.h/13.6)));w.roll=-W.roll*RAD*w.amp*w.lean*roll/n;w.pitch=-W.pitch*RAD*w.amp*w.lean*pitch/n;
+  const want=needAt(w,off)+(off>1e-3*w.h?W.margin*w.h:0)-Math.min(0,...w.feet.map(f=>f.y||0))/* 2026-12-25 uneven ground: y is how high the ground under a foot lies over the plane the vehicle goes by */,n=w.feet.length/2;w.drop+=(want-w.drop)*(1-Math.exp(-dt*3/Math.sqrt(w.h/13.6)));w.roll=-W.roll*RAD*w.amp*w.lean*roll/n;w.pitch=-W.pitch*RAD*w.amp*w.lean*pitch/n;
  }
  // {body, links, ang, err}: the body's own lean and height over the ground, every link's placement in the body's frame, the joints' angles in degrees, and how far a standing sole is off its place (m).
  function pose(w){
   const rig=w.rig,T=new Array(rig.links.length).fill(null),ang=new Array(rig.links.length).fill(0),over=[w.c[0],w.c[1]+w.h,w.c[2]],R=mat(turn([0,0,1],w.pitch),turn([1,0,0],w.roll)),Ri=inv(R);let drop=w.drop,err,body;
   for(let pass=0;pass<6;pass++){body={R,t:add(sub(over,ap(R,over)),[0,-drop,0])};err=0;let short=0;
-   rig.legs.forEach((leg,i)=>{const f=w.feet[i],s=[w.c[0]+f.x,w.c[1]+f.up*W.lift*w.h,w.c[2]+f.z],e=legSolve(rig,leg,{R:mat(Ri,turn([0,1,0],f.yaw)),s:ap(Ri,sub(s,body.t))},T,ang,ease(f.bend)*W.flex*RAD,f.p>=0);f.off=f.p<0?e.err:0;if(f.p<0){err=Math.max(err,e.err);short=Math.max(short,e.short);}});
+   rig.legs.forEach((leg,i)=>{const f=w.feet[i],s=[w.c[0]+f.x,w.c[1]+(f.y||0)+f.up*W.lift*w.h,w.c[2]+f.z],e=legSolve(rig,leg,{R:mat(Ri,turn([0,1,0],f.yaw)),s:ap(Ri,sub(s,body.t))},T,ang,ease(f.bend)*W.flex*RAD,f.p>=0);f.off=f.p<0?e.err:0;if(f.p<0){err=Math.max(err,e.err);short=Math.max(short,e.short);}});
    if(short<1e-3||drop>.3*w.h)break;drop+=short*1.05+1e-4;}
   w.drop=Math.max(w.drop,Math.min(drop,.3*w.h));for(let i=0;i<T.length;i++)if(!T[i])T[i]=rig.links[i].parent>=0?T[rig.links[i].parent]:REST;return {body,links:T,ang,err};
  }
