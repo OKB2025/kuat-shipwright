@@ -24719,16 +24719,26 @@ function hullGeo(ship){
  // EDIT-003: cuts are plain CSG on the hull as it is, trench slots included.
  // Capping from a slotless copy left a sheet across each slot with open edges
  // at the slot mouth (a hole, and a back face seen from inside the trench).
- const tris=applySolidCuts(ship,g.tris);
+ // 2026-12-24: a hatch's doors stand apart from the hull's closed mesh (hullGeo's materialTris, the doors after it). Cut together with it they left the cut's own wall open beside the door
+ // (the Venator's docking well: 22 × 78 m of its ceiling); they are cut by themselves, as a structure's are.
+ const closed=g.materialTris,apart=closed&&closed!==g.tris&&g.tris.length>closed.length&&closed.every((v,i)=>v===g.tris[i]),cutClosed=apart?applySolidCuts(ship,closed):null;
+ let tris;if(apart){const doors=solidCutLoose(g.tris.subarray(closed.length),ship.solidCuts);tris=cutClosed===closed&&doors.length===g.tris.length-closed.length?g.tris:new Float32Array(cutClosed.length+doors.length);if(tris!==g.tris){tris.set(cutClosed);tris.set(doors,cutClosed.length);}}else tris=applySolidCuts(ship,g.tris);
  // Existing hulls report a station-integrated volume. Keep that baseline and
  // apply the remaining fraction from the same closed mesh before/after the cut.
- const material=g.materialTris||g.tris,cutMaterial=material===g.tris?tris:applySolidCuts(ship,material),remaining=meshVolume(cutMaterial)/Math.max(1e-9,meshVolume(material)),result=tris===g.tris?g:{...g,tris,materialTris:cutMaterial,area:solidMeshArea(tris),volume:g.volume*clamp(remaining,0,1),bvh:null};ship._solidHull={base:g,key,g:result};return result;
+ const material=g.materialTris||g.tris,cutMaterial=material===g.tris?tris:cutClosed||applySolidCuts(ship,material),remaining=meshVolume(cutMaterial)/Math.max(1e-9,meshVolume(material)),result=tris===g.tris?g:{...g,tris,materialTris:cutMaterial,area:solidMeshArea(tris),volume:g.volume*clamp(remaining,0,1),bvh:null};ship._solidHull={base:g,key,g:result};return result;
+}
+// What cuts leave of loose triangles (a hatch's doors): only pieces are taken away, no wall is made.
+function solidCutLoose(T,cuts){
+ const out=[];for(let i=0;i<T.length;i+=9){let polys=[[Array.from(T.slice(i,i+3)),Array.from(T.slice(i+3,i+6)),Array.from(T.slice(i+6,i+9))]];
+  for(const c of cuts)for(const q of compiledSolidCut(c).instances){const next=[];for(let poly of polys)for(const plane of q.planes){const outside=clipGeneral(poly,mul(plane.n,-1),-plane.d);if(outside.length>2)next.push(outside);poly=clipGeneral(poly,plane.n,plane.d);if(poly.length<3)break;}polys=next;}
+  for(const poly of polys)triangulateFan(poly,out);}
+ return out;
 }
 function structTriangles(p){
  const base=uncutSolidStructTriangles(p),ship=p._solidCutShip;if(isRoundPart(p)/* #178 a diameter and a width are all its shape: a cut goes round it, before and after it is baked */||!ship?.solidCuts?.some(c=>ship.hull.assembly||c.structures)){delete p._solidGeometry;return base;}
  const key=JSON.stringify([ship.hull.assembly,ship.solidCuts,ship.fits.filter(f=>isShipLauncher(f)&&shipLauncherConfig(f).embedded&&(f.host===p.id||f.host==='p'+p.id)).map(launcherStateKey)]),old=p._solidGeometry;if(old?.base===base&&old.key===key)return old.tris;
  const materialBase=p._apertures?.length?p._pierced.material:base,material=applySolidCuts(ship,materialBase,true);let tris=material;
- if(materialBase!==base){const doors=base.slice(materialBase.length),fragments=[];for(let i=0;i<doors.length;i+=9){let polys=[[Array.from(doors.slice(i,i+3)),Array.from(doors.slice(i+3,i+6)),Array.from(doors.slice(i+6,i+9))]];for(const c of ship.solidCuts){if(!ship.hull.assembly&&!c.structures)continue;for(const q of compiledSolidCut(c).instances){const next=[];for(let poly of polys)for(const plane of q.planes){const outside=clipGeneral(poly,mul(plane.n,-1),-plane.d);if(outside.length>2)next.push(outside);poly=clipGeneral(poly,plane.n,plane.d);if(poly.length<3)break;}polys=next;}}for(const poly of polys)triangulateFan(poly,fragments);}tris=new Float32Array(material.length+fragments.length);tris.set(material);tris.set(fragments,material.length);}
+ if(materialBase!==base){const fragments=solidCutLoose(base.subarray(materialBase.length),ship.solidCuts.filter(c=>ship.hull.assembly||c.structures));tris=new Float32Array(material.length+fragments.length);tris.set(material);tris.set(fragments,material.length);}
  p._solidGeometry={base,key,tris,material};return tris;
 }
 function solidStructVolume(p){const T=structTriangles(p);return meshVolume(p._solidGeometry?.material||(p._apertures?.length?p._pierced.material:T));}
