@@ -1,0 +1,89 @@
+// 2026-12-25 (user「撃破の破壊表現や(ATATは膝から崩れ落ちて爆発など)」): how a unit that is shot down is seen to end. Core decides that it is dead, as before; what is tested here is the picture: the fall of a
+// walker (Core Motion.fall, sink), the pieces of a wreck in flight and on the ground (Motion.tumble), the parts of a model a piece shows (Gfx), and the scenes with the page's own functions (js/app.js).
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{smallWalker,settled}=require('./helpers/small-walker.cjs'),trialOf=require('./helpers/walker-trial.cjs');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),flight=trialOf(root),{C,G,near}=flight,M=C.Motion,DEG=180/Math.PI,app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
+const plain=v=>JSON.parse(JSON.stringify(v)),made=()=>{const w=smallWalker(C);settled(C,w.s);return w;},corners=b=>Array.from({length:8},(_,k)=>[b[k&1?3:0],b[k&2?4:1],b[k&4?5:2]]);
+
+test('a walker falls on its knees: one end first, then the other, its feet where they stood, its body down on the ground and still',()=>{
+ const w=made(),g=G.fleetGeometry(w.s),k=M.walker(g.rig),body=G.bodyBox(g),points=corners(body),low=s=>Math.min(...points.map(p=>M.at(s.body,p)[1]))-k.c[1];
+ near(body,[0,4,-1.5,8,6.4,1.5],.01,'the body that no joint and no mount moves');
+ const fell=first=>{const s=M.fall(k,{points,first,seed:3}),seen=[];for(let i=0;i<60*6;i++){M.sink(s,1/60);seen.push({t:s.t,pitch:s.pitch*DEG,y:low(s),slam:s.slam,rest:s.rest,feet:s.feet.map(f=>f.x)});}return {s,seen};};
+ for(const first of [1,-1]){const {s,seen}=fell(first),blow=seen.find(q=>q.slam>0),end=seen[seen.length-1];
+  // The end that gives way first goes down first: nose down (pitch below 0) when it is the front.
+  const lean=seen.filter(q=>q.t<=blow.t).reduce((a,q)=>Math.abs(q.pitch)>Math.abs(a)?q.pitch:a,0);assert.equal(Math.sign(lean),-first,'leans to the end that went first: '+lean);assert.ok(Math.abs(lean)>8&&Math.abs(lean)<45,lean+'°');
+  // It comes down slower than it would fall freely and faster than it would be let down: 4 m of free fall end at 8.9 m/s after .9 s.
+  assert.ok(blow.t>.9&&blow.t<2.5,`strikes after ${blow.t} s`);assert.ok(blow.slam>2&&blow.slam<Math.sqrt(2*9.8*4),`at ${blow.slam} m/s`);assert.equal(seen.filter(q=>q.slam>0).length,1,'one blow is told');
+  assert.ok(seen.every(q=>q.y>-.15),'it does not go into the ground: '+Math.min(...seen.map(q=>q.y)));assert.ok(Math.abs(end.y)<.05&&Math.abs(end.pitch)<3&&end.rest>1,'it lies flat and still: '+JSON.stringify(end));
+  // Its feet stay under it: none leaves its place by more than half the height of its hips.
+  s.feet.forEach((f,i)=>assert.ok(Math.abs(f.x-k.feet[i].x)<k.h/2,'foot '+i));
+  // Every link of the legs is placed, each joint still where its leg and the body meet.
+  assert.equal(s.links.length,g.rig.links.length);for(const l of w.legs){const i=g.rig.links.findIndex(q=>q.id===l.hip),c=w.part(l.hip).c;near(M.at(s.links[i],c),c,1e-6,'a hip joint turns about itself on the body');}}
+ assert.deepEqual(plain(fell(1).s.links),plain(fell(1).s.links),'the same fall every time: no chance but the seed');
+});
+
+test('a piece of a wreck flies on in space, falls under a planet, strikes the ground, tumbles and comes to lie on it',()=>{
+ const piece=o=>({pos:[0,20,0],vel:[6,0,0],rot:[1,0,0,0,1,0,0,0,1],wv:[0,0,0],e:[3,1,.5],...o}),up={n:[0,1,0],d:0},g=[0,-9.8,0];
+ let q=piece({wv:[.4,.2,-.3]});for(let i=0;i<600;i++)assert.equal(M.tumble(q,1/60,[0,0,0]),0);near(q.pos,[60,20,0],1e-6,'nothing pulls it: straight on');near(q.wv,[.4,.2,-.3],1e-12);
+ q=piece();for(let i=0;i<60;i++)M.tumble(q,1/60,g);near([q.vel[1]],[-9.8],1e-9,'one second of fall');near([q.pos[1]],[20-4.9],.07);
+ for(const [vel,wv] of [[[6,0,0],[0,0,0]],[[15,8,-4],[2,-1,3]],[[0,-30,0],[0,4,0]]]){q=piece({vel,wv});let hard=0,first=0,most=0;const energy=()=>9.8*q.pos[1]+C.dot(q.vel,q.vel)/2;let e0=energy();
+  for(let i=0;i<60*20&&!q.still;i++){const b=M.tumble(q,1/60,g,up);if(b>0&&!first)first=b;hard=Math.max(hard,b);const y=Math.min(...corners([-3,-1,-.5,3,1,.5]).map(c=>q.pos[1]+M.ap(q.rot,c)[1]));most=Math.min(most,y);}
+  assert.equal(q.still,true,'it comes to rest');assert.ok(most>-.6,'and does not go into the ground: '+most);assert.ok(energy()<e0,'with less than it had');assert.ok(first>15&&hard<45,`${first} … ${hard} m/s`);
+  // It lies on one of its faces.
+  const side=[0,3,6].map(i=>Math.abs(q.rot[i+1]));assert.ok(Math.max(...side)>.98,'on a face: '+side);assert.ok(Math.min(Math.abs(q.pos[1]-3),Math.abs(q.pos[1]-1),Math.abs(q.pos[1]-.5))<.12,'at the height of that face: '+q.pos[1]);
+  const at=[...q.pos];M.tumble(q,1/60,g,up);near(q.pos,at,0);}
+});
+
+test('a piece shows only the links that go with it, and flames stand on the skin of the model where its links are now',()=>{
+ const w=made(),g=G.fleetGeometry(w.s),all=G.linkSet(g,g.links.map(()=>M.REST),{rot:[1,0,0,0,1,0,0,0,1],off:[0,0,0],center:g.center}),part=G.linkSet(g,g.links.map(()=>M.REST),{rot:[1,0,0,0,1,0,0,0,1],off:[0,0,0],center:g.center},[-1]);
+ assert.equal(all.only,undefined);assert.deepEqual([...part.only],[-1]);const skin=G.skinPoints(g),box=G.bodyBox(g),inside=(p,b)=>p.every((v,i)=>v>=b[i]-1e-3&&v<=b[i+3]+1e-3);assert.ok(skin.length>200&&skin.length<=400);
+ for(const s of skin)assert.ok(s.i<0?inside(s.p,box):inside(s.p,g.links[s.i].box),JSON.stringify(s));assert.ok(new Set(skin.map(s=>s.i)).size>8,'body, legs and head');assert.equal(G.skinPoints(g),skin,'worked out once');
+});
+
+// ---- the scenes, with the page's own functions ----
+const cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return app.slice(i,j)+'\n';};
+flight.run(`const sndPick=(...n)=>n[0],shotSoon=nothing,unitFoilDeployments=()=>({}),spaceSurfaceTurrets=()=>[],spaceMountPose=()=>null,spaceRotU=(E,u)=>u.R,spaceWorld=u=>u.at,requestIdle=nothing;view.fleetCache=new Map();fleet.assets=new Map();view.setPuffs=(n,l)=>{view.puffList=l;};
+${cut('function trialExplosion(','const spaceAtt=')}${cut('const fireAnchorCache','\n')}${cut('function fireAnchors(','// ---------- v21 superweapons in the 3D battle ----------')}`);
+const {trial,call,view,sounds,RADIUS}=flight,high=p=>C.len(p)-RADIUS,I9=[1,0,0,0,1,0,0,0,1];
+// One frame of what the page does with the dying and their wrecks.
+const frame=dt=>{flight.x.dt=dt;flight.run('trialFxStep(dt);trialWrecksStep(dt);deathStep(dt);trialPuffStep(dt);spaceDeaths();');},frames=(s,each)=>{for(let i=0;i<Math.round(s*60);i++){frame(1/60);each?.(i/60);}};
+// A battle on the ground of the trial (or up in space) with one other unit of the design, about to be lost.
+async function stage(s,{len,space=0,p={},...unit}={}){
+ const t=await flight.start(s),geometry=G.fleetGeometry(s,{trial:true}),b=geometry.bounds;flight.x.asset={key:'other',geometry};flight.run(`fleet.assets.set('other',asset);view.fleetCache.set('other',asset.geometry);view.fleetCache.set(trial.asset.key,trial.asset.geometry);`);
+ if(space){t.ground=false;t.P=[0,RADIUS+space,0];}sounds.length=t.fx.length=0;Object.assign(t,{dying:[],wrecks:[],puffs:[]});
+ const u={id:'u1',key:'other',name:'標的',p:{len:len||b[3]-b[0],...p},dead:false,fate:null,secLost:[],velocity:[0,0,0],R:I9,at:C.add(t.P,[150,space?0:geometry.center[1]-(high(t.P)),0]),...unit};
+ t.battle={E:I9,started:true,deadSeen:new Set(),b:{units:[u]},me:null};return {t,u,geometry};
+}
+
+test('a walking target shot down on the ground: its fall, the blow, then the blast and its legs, its head and its body as parts that come to lie there',async()=>{
+ const w=made(),{t,u}=await stage(w.s);frames(.1);assert.deepEqual([t.dying.length,t.wrecks.length],[0,0],'nothing happens to one that lives');u.dead=true;u.fate='hull';u.secLost=[4];frame(1/60);
+ assert.equal(t.dying.length,1);const s=t.dying[0];assert.equal(s.kind,'walker');assert.equal(s.fall.legs.filter(l=>l.give<Infinity).length,2,'two legs give way first');
+ const drawn=plain(call('deathDraw'))[0];assert.deepEqual([drawn.key,drawn.dead,drawn.links.length],['other',false,s.rig.links.length],'it is drawn as it falls, whole');
+ let burst=null,at=0;frames(8,now=>{if(!burst&&t.wrecks.length){burst=[...t.wrecks];at=now;}});assert.ok(at>1.5&&at<5,`it blows up after ${at} s`);assert.ok(sounds.some(q=>q.name==='walker_step'),'the blow is heard');assert.ok(sounds.some(q=>q.name==='explosion_large'));
+ // Four legs, the head with the guns on it, and the body in two.
+ const only=plain(burst.map(q=>[...q.only].sort((a,b)=>a-b)));assert.equal(burst.length,7);assert.equal(only.filter(o=>o.length===1&&o[0]===-1).length,2);const rest=only.filter(o=>o[0]!==-1).flat().sort((a,b)=>a-b);assert.deepEqual(rest,Array.from({length:s.rig.links.length},(_,i)=>i),'every link goes with one part');
+ frames(20);for(const q of t.wrecks){assert.equal(q.still,true,'it lies still');assert.ok(high(q.pos)>0&&high(q.pos)<3,'on the ground: '+high(q.pos));}assert.ok(t.puffs.some(q=>q.k>.1&&q.heat<1),'they smoke');
+ call('trialPuffSet');assert.ok(view.puffList.length>0&&view.puffList.every((q,i,l)=>!i||l[i-1].d>=q.d),'drawn from the farthest to the nearest');
+ // At last they are gone, and nothing of them is left to draw.
+ frames(80);assert.equal(t.wrecks.length,0);frames(9);assert.equal(t.puffs.length,0);flight.stop();assert.deepEqual([t.dying.length,t.wrecks.length,t.puffs.length],[0,0,0]);
+});
+
+test('a small craft goes in four parts, at once when two sections are gone, spinning on fire when it is one; there is no smoke in space',async()=>{
+ const w=made();for(const [lost,least,most] of [[[1,3],0,.2],[[4],.45,2.3]]){const {t,u}=await stage(w.s,{space:9e5,p:{len:9}});u.dead=true;u.fate='hull';u.secLost=lost;frame(1/60);const s=t.dying[0];assert.equal(s.kind,'craft');const R=[...s.R];let at=null;frames(3,now=>{if(at===null&&t.wrecks.length)at=now;if(at===null&&now>.2)assert.ok(C.dot(R.slice(3,6),s.R.slice(3,6))<.99,'it rolls');});
+  assert.ok(at>=least&&at<=most,`${lost}: ${at} s`);assert.equal(t.wrecks.length,4);assert.ok(t.wrecks.every(q=>q.lo&&!q.still));assert.ok(t.puffs.every(q=>q.k===0),'fire only');const P=t.wrecks.map(q=>[...q.pos]);frames(1);assert.ok(t.wrecks.every((q,i)=>C.len(C.sub(q.pos,P[i]))>1),'they fly apart');flight.stop();}
+});
+
+test('a ship burns along its length before it parts; one that falls out of the sky stays whole; one that is scuttled goes at once',async()=>{
+ const w=made();let {t,u}=await stage(w.s,{len:600,space:9e5});u.dead=true;u.fate='hull';u.secLost=[2];frame(1/60);const s=t.dying[0];assert.equal(s.kind,'ship');assert.ok(s.T>1.8&&s.T<3.2,s.T);let n=0,last=0;frames(s.T-.2,()=>{if(t.fx.length>last)n++;last=t.fx.length;});assert.ok(n>10,`${n} blasts on the way`);assert.equal(t.wrecks.length,0);frames(.5);assert.ok(t.wrecks.length>=2);flight.stop();
+ ({t,u}=await stage(w.s,{len:600,space:9e5}));u.dead=true;u.fate='fall';frame(1/60);assert.deepEqual([t.dying.length,t.wrecks.length],[0,1]);const q=t.wrecks[0],from=high(q.pos);assert.equal(q.lo,undefined,'whole');frames(10);assert.ok(from-high(q.pos)>300,'and falls: '+(from-high(q.pos)));flight.stop();
+ ({t,u}=await stage(w.s,{len:600,space:9e5}));u.dead=true;u.fate='scuttle';u.secLost=[2];frame(1/60);assert.equal(t.dying.length,0);assert.ok(t.wrecks.length>=2);flight.stop();
+});
+
+test('the flown unit is seen to end like any other, and the result waits for it',async()=>{
+ const w=made(),t=await flight.start(w.s);flight.run(`view.fleetCache.set(trial.asset.key,trial.asset.geometry);`);Object.assign(t,{dying:[],wrecks:[],puffs:[]});const me={id:'me',manual:true,key:t.asset.key,name:'自車',p:{...t.p},dead:true,fate:'hull',secLost:[3],velocity:[0,0,0]};t.battle={E:I9,started:true,deadSeen:new Set(),b:{units:[me]},me};
+ frame(1/60);assert.equal(t.dying.length,1);assert.equal(t.dying[0].own,true);assert.equal(t.dying[0].kind,'walker');near(t.dying[0].pos,t.P,.5);
+ let shown=0;const waits=[];flight.x.waits=waits;flight.x.show=()=>shown++;flight.run(`{const setTimeout=(f,ms)=>waits.push(f),spaceShowResult=show;${cut('function spaceResultSoon(','\n')}globalThis.soon=spaceResultSoon;}`);flight.run('soon()');assert.deepEqual([shown,waits.length],[0,1]);frames(7);assert.equal(t.dying.length,0);flight.run('soon()');assert.equal(shown,1);t.battle=null;flight.stop();
+});
+
+test('no more than ten scenes at once: the others part at once, as every unit did before',async()=>{
+ const w=made(),{t,u}=await stage(w.s,{len:600,space:9e5}),more=Array.from({length:14},(_,i)=>({...u,id:'v'+i,at:C.add(u.at,[0,0,700*i]),dead:true,fate:'hull',secLost:[2]}));t.battle.b.units=more;frame(1/60);assert.equal(t.dying.length,10);assert.ok(t.wrecks.length>=8);assert.ok(t.puffs.length<=480,'and no more puffs than a phone can draw: '+t.puffs.length);flight.stop();
+});
