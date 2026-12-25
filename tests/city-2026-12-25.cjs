@@ -82,7 +82,7 @@ const pack=a=>{let t='';for(let i=0;i<a.length;i+=6){let v=0;for(let j=0;j<6;j++
 test('the hull is felt where it is: the narrow bow of a wedge passes beside a tower, its stern does not; a heavy one goes through a square tower',()=>{
  // A wedge 1,600 m long and 900 m wide at the stern, by its outline from above.
  const nx=120,nz=72,bits=new Uint8Array(nx*nz);for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)if(Math.abs((j+.5)/nz*2-1)<1-(i+.5)/nx)bits[j*nx+i]=1;const p={len:1600,height:300,width:900,mass:1e9,propulsion:{massKg:1e12},outline:{nx,nz,ny:1,top:pack(bits),side:''}};
- x.p=p;const h=[800,150,450];x.h=h;const l=plain(run('trialCityHull(p,h)'));assert.ok(l.length>8&&l.length<=26);
+ x.p=p;const h=[800,150,450];x.h=h;const l=plain(run('trialCityHull(p,h)'));assert.ok(l.length>8&&l.length<=26);x.wide=[800,150,900];assert.notDeepEqual(plain(run('trialCityHull(p,wide)')),l,'the same outline on a wider hull has rounds of its own');assert.deepEqual(plain(run('trialCityHull(p,h)')),l);
  // Every place of the plan is felt, and nothing beyond it.
  let worst=0;for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)if(bits[j*nx+i]){const X=((i+.5)/nx*2-1)*800,Z=((j+.5)/nz*2-1)*450;worst=Math.max(worst,Math.min(...l.map(([a,b,r])=>Math.hypot(X-a*800,Z-b*450)-r*800)));}assert.ok(worst<40,'the farthest place it is not felt at: '+worst);
  for(const [a,b,r] of l)for(let q=0;q<24;q++){const X=a+Math.cos(q*Math.PI/12)*r,Z=(b*450+Math.sin(q*Math.PI/12)*r*800)/450;assert.ok(X>-1.02&&Math.abs(Z)<1-(X+1)/2+.05,`felt at ${X}, ${Z}`);}
