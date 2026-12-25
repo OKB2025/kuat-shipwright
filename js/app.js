@@ -14847,7 +14847,7 @@ function voyOrbatJSON(data){
  const squad=q=>{
   const design=q.design||R.CRAFT[q.craft]?.snapshot,key=design&&R.registerDesignCraft(design);if(!key)return q;
   const own=!R.CRAFT[key].example/* 2026-12-25 #225 a craft bundled with the game is kept by its key and name (Rts.storedDesignsOut) */;if(own)designs[key]=R.CRAFT[key].snapshot;
-  const row={...q,craft:key,...(own?{designRef:key}:{craftRef:R.CRAFT[key].example})};delete row.design;return row;
+  const row={...q,craft:key,...(own?{designRef:key,craftRef:undefined/* a name left by a craft that this version does not have */}:{craftRef:R.CRAFT[key].example})};delete row.design;return row;
  };
  for(const [f,ob] of Object.entries(data.factions||{})){
   const ctgs=(ob.ctgs||[]).map(c=>{

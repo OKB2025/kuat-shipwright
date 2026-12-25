@@ -42,6 +42,9 @@ test('the order of battle keeps a bundled craft by its name and a design of the 
  const mine=own('Mine'),data={version:1,factions:{empire:order([row(KEY.tie_d,R.CRAFT[KEY.tie_d].snapshot),row(mine.key,mine.design),row(mine.key,mine.design)])}},text=cx.out(data),disk=JSON.parse(text);
  assert.deepEqual(Object.keys(disk.embarkedDesigns),[mine.key]);assert.equal(airOf(disk.factions.empire)[0].craftRef,'tie_d');
  const back=cx.into(JSON.parse(text)),air=airOf(back.factions.empire);assert.deepEqual(air.map(q=>q.craft),[KEY.tie_d,mine.key,mine.key]);assert.ok(air.every(q=>q.design===R.CRAFT[q.craft].snapshot&&q.craftRef===undefined&&q.designRef===undefined));
+ // a craft bundled later keeps its name here; a design of the player's own put in its place goes by itself, also in a version that knows the name
+ const left=cx.out({version:1,factions:{empire:order([{craft:'dsnnew_1',craftRef:'new_craft',n:4},row(mine.key,mine.design,{craftRef:'tie_d'})])}}),rows=airOf(JSON.parse(left).factions.empire);assert.equal(rows[0].craftRef,'new_craft');assert.equal(rows[1].craftRef,undefined);
+ const again=airOf(cx.into(JSON.parse(left)).factions.empire);assert.equal(again[0].craftRef,'new_craft');assert.equal(again[1].craft,mine.key);assert.equal(again[1].design,R.CRAFT[mine.key].snapshot);
 });
 test('a scenario written out and read back has the same sides; the file of an earlier version, with the designs in the rows, reads the same',()=>{
  const mine=own('Mine'),sc=R.normalizeScenario({name:'N',seed:5,sides:[{faction:'empire',fleet:order([row(KEY.tie_d,R.CRAFT[KEY.tie_d].snapshot),row(mine.key,mine.design),row(mine.key,mine.design)])},{faction:'rebel'}]});
