@@ -10843,10 +10843,10 @@ function trialCityAt(pos){const R=trialSys().planet.radius;if(trial.ground){cons
 // The same with the height over the streets there: a town stands on the land, the city on the smooth sphere.
 const trialStreetAt=pos=>{const q=trialCityAt(pos);if(typeof Gfx.cityBase==='function')q[2]-=Gfx.cityBase(q[0],q[1]);return q;};
 // A hull is felt as upright rounds in a row along its length, h: its half sizes (length, height, width). → {by: the way out of what it stands in, up: whether it lies on a roof} or null.
-function trialCityRounds(pos,R,h){const [u,v,y]=trialStreetAt(pos);if(y-Math.hypot(...h)>Gfx.CITY.top)return null;const up=tv.norm(pos),q=trial.ground?{a:[1,0,0],b:[0,0,1]}:trial.chart,f=trialCol(R,0),r=Math.min(h[0],h[2])*.8,n=C.clamp(Math.ceil(h[0]/Math.max(.1,r)),1,7),low=Math.abs(tv.dot(trialCol(R,1),up))*h[1]+Math.abs(tv.dot(trialCol(R,2),up))*h[2]*.5;return {u,v,y,up,q,f,r,n,low};}
+function trialCityRounds(pos,R,h){const [u,v,y]=trialStreetAt(pos);if(y-Math.hypot(...h)>Gfx.CITY.top)return null;const up=tv.norm(pos),q=trial.ground?{a:[1,0,0],b:[0,0,1]}:trial.chart,f=trialCol(R,0),r=Math.min(h[0],h[2])*.8,n=C.clamp(Math.ceil(h[0]/Math.max(.1,r)),1,7),low=Math.abs(tv.dot(trialCol(R,1),up))*h[1]+Math.abs(tv.dot(trialCol(R,2),up))*h[2]*.5,base=typeof Gfx.cityBase==="function"?Gfx.cityBase:()=>0,b0=base(u,v),over=(a,b)=>b0-base(u+a,v+b);/* the street under another part of a long hull may lie higher or lower than under its middle */return {u,v,y,up,q,f,r,n,low,over};}
 function trialCityPush(pos,R,h,through){
- const o=trialCityRounds(pos,R,h);if(!o)return null;const {u,v,y,up,q,f,r,n,low}=o,out=[0,0,0];let any=false;
- for(let i=0;i<n;i++){const x=n===1?0:(i/(n-1)*2-1)*(h[0]-r),c=tv.scale(f,x),p=Gfx.cityPush(u+tv.dot(c,q.a)+out[0],v+tv.dot(c,q.b)+out[1],r,y+tv.dot(c,up)-low+out[2],trial.field,trialRuins(),through);if(p){any=true;for(let k=0;k<3;k++)out[k]+=p[k];}}
+ const o=trialCityRounds(pos,R,h);if(!o)return null;const {u,v,y,up,q,f,r,n,low,over}=o,out=[0,0,0];let any=false;
+ for(let i=0;i<n;i++){const x=n===1?0:(i/(n-1)*2-1)*(h[0]-r),c=tv.scale(f,x),p=Gfx.cityPush(u+tv.dot(c,q.a)+out[0],v+tv.dot(c,q.b)+out[1],r,y+over(tv.dot(c,q.a),tv.dot(c,q.b))+tv.dot(c,up)-low+out[2],trial.field,trialRuins(),through);if(p){any=true;for(let k=0;k<3;k++)out[k]+=p[k];}}
  return any?{by:tv.add(tv.add(tv.scale(q.a,out[0]),q.b,out[1]),up,out[2]),up:out[2]>Math.hypot(out[0],out[1])}:null;
 }
 // ---------- What is shot or driven down of it (2026-12-25, user「ビルは衝突判定を入れて、可能であれば破壊表現があるといいかも」; Gfx RUIN has the rules) ----------
@@ -10872,11 +10872,11 @@ function trialRuinsStep(dt){
 // loses that work; with less it is stopped (trialCityPush), and the wall is stove in as far as the work went. What is left of the building may come down. through: the buildings it is in just now. → its new way, or null when nothing changed.
 function trialCityRam(pos,V,R,h,M,through){
  if(!V||!(tv.len(V)>3)||!(M>0))return null;const o=trialCityRounds(pos,R,h);if(!o)return null;const r0=trialRuins(),seen=new Map();let W=V,any=false,done=0;
- for(let i=0;i<o.n;i++){const x=o.n===1?0:(i/(o.n-1)*2-1)*(h[0]-o.r),c=tv.scale(o.f,x);for(const t of Gfx.cityTouch(o.u+tv.dot(c,o.q.a),o.v+tv.dot(c,o.q.b),o.r,o.y+tv.dot(c,o.up)-o.low,2*o.low,trial.field,r0)){const id=t.T.q.key+'/'+t.T.id,w=seen.get(id);if(!w||w.volume<t.volume)seen.set(id,{...t,c});}}
+ for(let i=0;i<o.n;i++){const x=o.n===1?0:(i/(o.n-1)*2-1)*(h[0]-o.r),c=tv.scale(o.f,x),g=o.over(tv.dot(c,o.q.a),tv.dot(c,o.q.b));for(const t of Gfx.cityTouch(o.u+tv.dot(c,o.q.a),o.v+tv.dot(c,o.q.b),o.r,o.y+g+tv.dot(c,o.up)-o.low,2*o.low,trial.field,r0)){const id=t.T.q.key+'/'+t.T.id,w=seen.get(id);if(!w||w.volume<t.volume)seen.set(id,{...t,c,g});}}
  for(const id of through.keys())if(!seen.has(id))through.delete(id);
  for(const [id,t] of seen){if(through.has(id))continue;const n=tv.add(tv.add(tv.scale(o.q.a,t.n[0]),o.q.b,t.n[1]),o.up,t.n[2]),v=-tv.dot(W,n);if(!(v>8))continue;const E=.5*M*v*v,need=Gfx.RUIN.strength*t.volume,k=Math.min(1,E/need);any=true;
   if(E>need){W=tv.add(W,n,v-Math.sqrt(v*v-2*need/M));through.set(id,true);}
-  const y0=Math.max(0,o.y-o.low),y1=t.n[2]?Gfx.cityHeight(r0,t.T):o.y+o.low,B=Gfx.RUIN.band,bands=new Map(),gone=k*t.volume/Math.max(1,y1-y0),way=trialCityWay(tv.scale(n,-1)),at=tv.add(tv.add(pos,t.c),n,-o.r),p=trialStreetAt(at),r=trialRuins(true);for(let b=Math.floor(y0/B);b<=Math.floor(y1/B);b++)bands.set(b,gone);
+  const y0=Math.max(0,o.y+t.g-o.low),y1=t.n[2]?Gfx.cityHeight(r0,t.T):o.y+t.g+o.low,B=Gfx.RUIN.band,bands=new Map(),gone=k*t.volume/Math.max(1,y1-y0),way=trialCityWay(tv.scale(n,-1)),at=tv.add(tv.add(pos,t.c),n,-o.r),p=trialStreetAt(at),r=trialRuins(true);for(let b=Math.floor(y0/B);b<=Math.floor(y1/B);b++)bands.set(b,gone);
   Gfx.cityOwn(r,t.T,[p[0],p[1],Math.max(1,p[2]),Math.max(2,o.r*1.25*Math.cbrt(k)),trial.t]);const f=Gfx.cityHurt(r,t.T,bands,way);if(f)trialCityBreak(f);if(++done>10)continue;fxBlast(at,[0,0,0],C.clamp(Math.min(o.r*2,t.T.w*.6)*Math.cbrt(k),3,120),{small:true});sndAt('explosion_large',at,{near:1200,far:3e4,gain:.4+.5*k});}
  return any?W:null;
 }
@@ -10898,7 +10898,7 @@ function trialEntryGlow(now){
  if(k>0&&view)fireReentry(out,trial.asset?.key,trial.p,[0,0,0],trial.R,22000+35000*k,L,now);return out;
 }
 // The eye does not go into the ring: where one of its bodies stands between the ship and the eye, the view is drawn up to this side of it.
-function trialYardEye(c){const Y=trialYardOf();if(!Y||Gfx.yardOff(Y,trial.P)>c.r*2)return;const a=tv.add(trial.P,c.target),e=view.eye(),d=tv.sub(tv.add(trial.P,e),a),l=tv.len(d),q=l>0?Gfx.yardStruck(Y,a,tv.add(a,d,1+2/l)):null;if(q&&q.t<1)c.target=tv.add(c.target,d,-(1-q.t)-2/l);}
+function trialYardEye(c){const Y=trialYardOf();if(!Y||Gfx.yardOff(Y,trial.P)>c.r*2)return;const up=tv.len(c.target),t=up>0?Gfx.yardStruck(Y,trial.P,tv.add(trial.P,c.target,1+2/up)):null;if(t&&t.t<1)c.target=tv.scale(c.target,Math.max(0,t.t*(up+2)-2)/up);/* first the point the eye goes about, which is lifted over the ship: under a deck there may be no room for it */const a=tv.add(trial.P,c.target),e=view.eye(),d=tv.sub(tv.add(trial.P,e),a),l=tv.len(d),q=l>0?Gfx.yardStruck(Y,a,tv.add(a,d,1+2/l)):null;if(q&&q.t<1)c.target=tv.add(c.target,d,-(1-q.t)-2/l);}
 // ---------- The shipyard ring about the planet (2026-12-25, user「クアットの造船リングや都市地形も」; Gfx YARD has what stands there) ----------
 // Its circle in planet radii: the middle of the band the map shows; 0 where there is none. It is felt where it is drawn. Nothing of it can be shot away.
 const trialYardR=s=>Array.isArray(s?.planet?.ring)&&s.planet.ring[0]>1&&!s.noBody?(s.planet.ring[0]+s.planet.ring[1])/2:0;

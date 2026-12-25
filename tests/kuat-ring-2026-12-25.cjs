@@ -67,3 +67,35 @@ test('after a flight over another world Coruscant is itself again: a flight that
  // The renderer sets it with every picture, lets go of another world's city, and leaves Coruscant's behind when a flight ends.
  const text=fs.readFileSync(path.join(root,'js/gfx.js'),'utf8');assert.match(text,/cityWorld\(ground\.kind \|\| 0\); if \(this\.city && this\.cityOf !== cityLand\) this\.dropCity\(\);[^\n]*const city = this\.cityState\(/);assert.match(text,/dropWorld\(\) \{[^\n]*this\.dropYard\(\); cityWorld\(0\); \}/);delete view.gl;
 });
+// ---------- What a hunt for faults found (2026-12-25) ----------
+test('the shapes as they are drawn stay in their boxes and have the planes that are felt',()=>{
+ G.YARD_SHAPES.forEach((planes,s)=>{const f=G.yardShape(s),on=planes.map(()=>0);for(let i=0;i<f.length;i+=6)planes.forEach(([x,y,z,d],k)=>{const e=x*f[i]+y*f[i+1]+z*f[i+2]-d;assert.ok(e<1e-6,`shape ${s}: a corner stands out by ${e}`);if(e>-1e-6)on[k]++;});for(let i=0;i<f.length;i+=6)assert.ok([0,1,2].every(k=>Math.abs(f[i+k])<=1+1e-6));assert.ok(on.every(n=>n>=3),`shape ${s}: every plane is drawn`);});
+});
+test('what stands on a face and shows over its edge is there for an eye behind the face too',()=>{
+ G.yardOf(KUAT);let seen=0,gone=0;for(let i=2;i<Y.n&&seen<250;i+=11){const l=G.yardParts(Y,i),b=l.filter(q=>q.big&&!q.m&&q.s===0&&q.h[0]>5000&&q.h[2]>5000);for(const q of b.slice(0,3)){
+  // Below the upper face and out to the side of the body.
+  const c=[q.p[0],q.p[1]+q.h[1]-700,q.p[2]+q.h[2]+2500];if(l.some(o=>o!==q&&c.every((v,k)=>Math.abs(v-o.p[k])<o.h[k]+50)))continue;const E=G.yardOut(Y,i,c),list=[],have=new Set();for(const _ of G.yardSquares(Y,i,c,list));for(const x of list)have.add(x[1].p.join());
+  const F=G.yardFace(q,0);for(let j=0;j<F.n;j++)for(let k=0;k<F.m;k++)for(const x of G.yardFit(Y,i,l.indexOf(q),0,j,k)){if(x.h[1]<250)continue;const tip=[...x.p];tip[1]+=x.h[1]*.9;const P=G.yardOut(Y,i,tip),far=C.len(C.sub(P,E));if(far>11000)continue;const z=G.yardStruck(Y,E,P);if(z&&(1-z.t)*far>120)continue;seen++;if(!have.has(x.p.join()))gone++;}}}
+ assert.ok(seen>20,'masts in sight: '+seen);assert.equal(gone,0,`${gone} of ${seen} in sight are not drawn`);
+});
+test('close under a deck the eye stays out of it, and the aim is not taken at the eye',()=>{
+ let n=0;view.eye=function(){const c=this.cam,s=Math.sin(c.ph),d=[c.r*s*Math.cos(c.th),c.r*Math.cos(c.ph),c.r*s*Math.sin(c.th)];return C.add(c.target,run('(R,v)=>trialApply(R,v)')(c.frame,d));};
+ const within=P=>{const i=G.yardIndex(Y,P);return [i,(i+1)%Y.n,(i+Y.n-1)%Y.n].some(j=>{const p=G.yardIn(Y,j,P);return G.yardAbout(Y,j,p,p,false,q=>G.yardPlanes(q).every(k=>k[0]*(p[0]-q.p[0])+k[1]*(p[1]-q.p[1])+k[2]*(p[2]-q.p[2])<=k[3]));});};
+ for(let i=3;i<Y.n&&n<60;i+=5)for(const q of G.yardParts(Y,i).filter(q=>q.big&&!q.m&&q.s===0&&q.h[0]>3000&&q.h[2]>3000).slice(0,3)){const P=G.yardOut(Y,i,[q.p[0]+(rnd()-.5)*q.h[0],q.p[1]-q.h[1]-215,q.p[2]+(rnd()-.5)*q.h[2]]),F=G.yardFrame(Y,i);if(within(P))continue;n++;
+  pose(P,{R:run('trialFrame')(F[0],F[1]),p:{len:1600,height:430,width:900}});const r=2420,cam=view.cam={th:Math.PI,ph:1.54,r,frame:trial.R,target:C.mul(F[1],r*.2)};x.cam=cam;run('trialYardEye(cam)');const eye=C.add(trial.P,view.eye());assert.ok(!within(eye),'the eye is in the deck');x.at=eye;x.dir=F[0];assert.ok(run('trialYardAhead(at,dir,20000)')>1,'the aim');}
+ assert.ok(n>30,n+' places');delete view.eye;
+});
+test('no building of a town stands over a river, and a long hull feels a town that only its bow is over',()=>{
+ G.cityWorld(1);let towns=0,wet=0;for(let i=-60;i<60&&towns<60;i+=3)for(let j=-60;j<60&&towns<60;j+=3){const t=G.townIn(1,i,j);if(!t)continue;towns++;
+  for(let a=Math.floor((t.u-t.r)/1024);a<=(t.u+t.r)/1024;a++)for(let b=Math.floor((t.v-t.r)/1024);b<=(t.v+t.r)/1024;b++){const q=G.citySquare(a,b);if(q.bare)continue;let near=false;for(let k=0;k<25&&!near;k++){G.landAt(1,(a+(k%5)/4)*1024,(b+Math.floor(k/5)/4)*1024,400);near=Math.abs(G.landAt.river)<4;}if(!near)continue;
+   for(const T of G.cityThings(q))for(const [e,f] of [[0,0],[.5,.5],[-.5,.5],[.5,-.5],[-.5,-.5]]){G.landAt(1,T.u+e*T.w,T.v+f*T.d,16);if(Math.abs(G.landAt.river)<1)wet++;}}}
+ assert.ok(towns>=40);assert.equal(wet,0,'corners over the river');
+ let should=0,felt=0;const h=[4000,300,1000];for(let i=-14;i<14&&should<25;i++)for(let j=-14;j<14&&should<25;j++){const t=G.townIn(1,i,j);if(!t||t.r>8000)continue;const y=t.level+40;pose([0,R+y+h[1],0],{low:true,p:{len:8000,height:600,width:2000},ruins:null,cityThru:null,field:null});view.city={};view.land=null;const q=run('trialChart()');q.u=t.u-t.r*1.32;q.v=t.v;trial.R=run('trialFrame(trial.chart.a,[0,1,0])');x.bx=h;const o=run('trialCityRounds(trial.P,trial.R,bx)');let real=false;
+  for(let k=0;k<o.n;k++){const U=o.u+(k/(o.n-1)*2-1)*(h[0]-o.r);if(G.cityBase(U,o.v)===t.level&&G.cityPush(U,o.v,o.r,y+h[1]-t.level-o.low,null,null,new Map()))real=true;}if(real){should++;if(run('trialCityPush(trial.P,trial.R,bx,new Map())'))felt++;}}
+ assert.ok(should>10,'bows in buildings: '+should);assert.equal(felt,should);view.city=null;
+});
+test('a town is drawn for an eye lower than its streets, and stays razed from afar',()=>{
+ const text=fs.readFileSync(path.join(root,'js/gfx.js'),'utf8'),draw=/\n  drawTowns\(m, ground, E, h\) \{[\s\S]*?\n  \}\n/.exec(text)[0],drawn=[],me={townSets:null,inst:{},gl:{createBuffer:()=>({})},cityModels:{},townState:()=>({near:[{key:'a',level:200},{key:'b',level:10}]}),drawCity:(m,g,S)=>drawn.push(S.h),dropCitySet(){},dropCity(){}};
+ new Function('LAND','cityWorld','me','return ({'+draw+'}).drawTowns.call(me,{},{kind:1,air:1,a:[1,0,0]},[0,0,0],60)')(G.LAND,()=>true,me);assert.deepEqual(drawn,[-140,50],'the one 140 m over the eye as well');assert.ok(me.city);
+ const land=text.slice(text.indexOf('const FS_LAND'),text.indexOf('const VS_CARS'));assert.match(land,/uniform vec4 uBurn\[/);assert.match(land,/lampK\*=1\.0-burn\.x;/);assert.match(text,/if \(K\.towns\) \(ground\.ruins\?\.fields \|\| \[\]\)/);
+});
