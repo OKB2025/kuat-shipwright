@@ -31,6 +31,12 @@ test('the rudder stays a standing order, a new order turns the ship the other wa
  trial.rudder=0;steps(DT);assert.ok(trial.thrustWant>.9&&trial.turnUse>.9,'it asks for power');steps(6);assert.equal(trial.w[1],0);steps(DT);assert.equal(trial.thrustWant,0,'at rest it asks for none');assert.equal(trial.turnUse,0);
  const u=fly('imperial');trial.rudder=2;steps(8);const v=trial.w[1];u.p.modules.forEach((m,i)=>{if(m.k==='engine'){u.mods=u.mods||[];u.mods[i]=0;}});trial.rudder=0;steps(DT);const kept=trial.w[1];steps(3);assert.ok(kept>.9*v&&Math.abs(trial.w[1]-kept)<1e-9,'no engine, no force against the turn');
 });
+test('the thrusters have their own supply: with the S-foils shut the heat control leaves an X-wing a tenth of its engines in a turn, and it stops as quickly; a lever under what the heat allows is given in full',()=>{
+ const shut=throttle=>{const u=fly('x_wing_remodel',{throttle});assert.equal(u.p.foils.length,4);u.fo={d:[0,0,0,0]};return u;};
+ let u=shut(1);trial.stick.y=1;steps(5);within(C.propulsionMotion(u).turn,.05,.2,'the engines in the turn');within(C.attitudeFed(u),.999,1,'the thrusters have their power');within(trial.w[2]/rates()[2],.99,1.0001);trial.stick.y=0;steps(.3);assert.equal(trial.w[2],0);
+ u=shut(.15);steps(6);assert.ok(u.ht.runK<.9,'its heat is held in balance: '+u.ht.runK);within(u.propulsion.outputRatio,.145,.156,'15% on the lever');
+ assert.equal(C.attitudeFed({p:{grid:{attitude:5}}}),0,'before any power step');assert.equal(C.attitudeFed({p:{grid:{}},pw:{fixedFed:1}}),0,'a design without thrusters');assert.equal(C.attitudeFed({p:{grid:{attitude:5}},pw:{fixedFed:.4}}),.4,'short of power');assert.equal(C.attitudeFed({p:{grid:{attitude:5}},pw:{fixedFed:1},out:true}),0);
+});
 test('levelling comes to rest without swinging past the level',()=>{
  for(const [key,s] of [['tie_ln_remodel',6],['imperial',90]]){fly(key);trial.stick.x=1;steps(key==='imperial'?12:.3);trial.stick.x=0;steps(key==='imperial'?4:.3);const from=run('trialAttitude()').bank;assert.ok(Math.abs(from)>.2,key+' is banked: '+from);
   trial.level=true;let least=Infinity;for(let t=0;t<s;t+=DT){steps(DT);least=Math.min(least,run('trialAttitude()').bank*Math.sign(from));}assert.ok(Math.abs(run('trialAttitude()').bank)<.01,key);assert.ok(least>-.01,`${key} went past the level by ${least}`);}
