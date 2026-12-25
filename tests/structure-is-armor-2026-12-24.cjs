@@ -149,3 +149,27 @@ test('the battle has the shape the figures weigh: what of a shell stands out of 
   assert.deepEqual(J(rows.map(r=>r.host).sort()),J(S.solidArmor.map(r=>'p'+r.id).sort()),name);for(const r of S.solidArmor)near(volume(rows.find(q=>q.host==='p'+r.id).T),r.volume,1e-5,name+' p'+r.id);near(S.solidArmor.reduce((n,r)=>n+r.volume,0),want,1e-5,name);}
  assert.equal('solid' in profile(ship({side:3})).surface,false,'a design without such a body has none');
 });
+// 2026-12-25, after a third review: a shell that a larger body covers on every side has no face of its own to strike. The battle had no plate for it (it stopped shots all the same and never wore), and
+// where it was all the armor of the ship, a shot at that ship ended the battle's reckoning with an error.
+test('a shell covered on every side is a plate in battle all the same: it stops the shot and wears, also where it is the ship\'s only armor',()=>{
+ const took=cover=>{const {s,id}=deck(...[[40,4,60,30,true],...(cover?[[36,50,120,50]]:[])]),S=C.computeStats(s),p=C.fleetProfile(S,s.name,s),u=C.fleetUnit('t','t',p,0);u.pos=[0,0,0];u.yaw=0;assert.equal(S.solidArmor[0].area>0,!cover);const T=C.combatPlates(p),row=T.byId.get('p2:body');assert.ok(row,'its plate');near(row.vol,7200,1e-6);near(row.t,cover?row.t:4,1e-3);
+  const e=C.armorStopTT(4*RHO)*.5,inc=C.combatIncoming();C.combatAdd(inc,u,[0,5000,0],{direct:e,shot:e},null,'x');C.combatResolve(ctx(),u,inc,.25,C.fleetSystems(u));assert.ok(u.surfaceArmor?.['p2:body']?.integrity<1,'it wears, covered: '+cover);assert.equal(left(u,id),1,'and the reactor behind it is whole');return T.rows.length;};
+ assert.equal(took(true),took(false),'one plate either way');
+});
+// The same review: what stands through a shell opens it by the shell's own shape, not only where the shell's face is open to view.
+test('what stands through the shells opens each of them, also where another shell or a bare box lies on it; beside it they are whole',()=>{
+ for(const [name,list,room,top] of [['one of 4 m',[[40,4,60,30,true]],[41,10],46],['two of 2 m that touch',[[40,2,60,30,true],[42,2,60,30,true]],[41,10],46],['two of 2 m, one apart',[[40,2,60,30,true],[43,2,60,30,true]],[41,12],47],['under a bare box',[[40,4,60,30,true],[44,10,60,30]],[42,12],54]])for(const beside of [false,true]){
+  const {s,id}=deck(...list);s.parts.push({id:s.nextId++,k:'firecontrol',c:[100,room[0],0],d:6,room:[10,10,room[1]],s:[10,10,room[1]],placement:{mode:'direct'}});C.syncCompartments(s);const p=only(profile(s),id),o=p.surface.offset,e=C.armorStopTT(4*RHO)*8,u=shot(p,[100+(beside?20:0),top,1].map((v,i)=>v-o[i]),[0,-1,0],e),w=worn(u).filter(k=>/:body$/.test(k));
+  if(beside)assert.equal(w.length,list.filter(q=>q[4]).length,name+', beside the room: '+w);else assert.deepEqual(w,[],name+', through the room');}
+});
+test('the weight of a shell is that of the shape it has in battle, with others sunk into it at a slant too',()=>{
+ const volume=T=>{let v=0;for(let i=0;i<T.length;i+=9)v+=(T[i]*(T[i+4]*T[i+8]-T[i+5]*T[i+7])+T[i+1]*(T[i+5]*T[i+6]-T[i+3]*T[i+8])+T[i+2]*(T[i+3]*T[i+7]-T[i+4]*T[i+6]))/6;return v;};
+ for(const yaw of [0,20,45]){const {s}=deck([36,20,30,20],[41,4,80,40,true],[43,6,50,20,true]);s.parts[1].yaw=yaw;s.parts[3].yaw=-yaw;s.parts[3].pitch=yaw/9;s._cache=null;const S=C.computeStats(s),p=C.fleetProfile(S,s.name,s);assert.equal(S.solidArmor.length,2);for(const r of S.solidArmor)near(r.volume,volume(p.surface.solid.find(q=>q.host==='p'+r.id).T),1e-4,`turned ${yaw}°, p${r.id}`);}
+});
+// The Munificent's shells lie on each other at many angles; by the growth of the ship's whole body one of a mirrored pair weighed 5% less than its twin and than the body that stands in battle.
+test('the bundled Munificent and Recusant: the plate of every shell has the volume of its shape, and a mirrored pair the same',()=>{
+ const fs=require('node:fs'),zlib=require('node:zlib'),volume=T=>{let v=0;for(let i=0;i<T.length;i+=9)v+=(T[i]*(T[i+4]*T[i+8]-T[i+5]*T[i+7])+T[i+1]*(T[i+5]*T[i+6]-T[i+3]*T[i+8])+T[i+2]*(T[i+3]*T[i+7]-T[i+4]*T[i+6]))/6;return v;};
+ for(const [key,shells] of [['munificent',24],['recusant',22]]){const p=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,`data/examples/${key}/prepared.json.gz`)))).profile,T=C.combatPlates(p);assert.equal(p.surface.solid.length,shells,key);
+  for(const q of p.surface.solid)near(T.byId.get(q.host+':body').vol,volume(q.T),2e-3,key+' '+q.host);}
+ const m=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/munificent/prepared.json.gz')))).profile,T=C.combatPlates(m);near(T.byId.get('p2007:body').vol,T.byId.get('p2029:body').vol,2e-3,'the pair');
+});

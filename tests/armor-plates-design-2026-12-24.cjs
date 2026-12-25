@@ -50,9 +50,11 @@ test('on the page the faces wait for the Worker\'s survey of the skin; the plate
 });
 
 /* Two strips on each side of the Imperial's main hull share an id. The ship's armor (surfaceArmorBudget) took the area of the last for both, 56,828 m³ (0.14%) too much; since 2026-12-24 (#205) every strip counts with its own. */
+// 2026-12-25 #209 (user, KUAT_Fleet_R69.zip:「作例はこれを使って」): the delivered Imperial has four armored partitions (x 662, 686, 1,106 and 1,440 m), the one before it had five; and with #208 (user
+// 「装甲化するのは船体部と主要な雛壇型に積み上がる構造物だけでよく小さいパーツは非装甲でいい」) only its hull and main tiers have plating: 327 strips where it had 2,884.
 test('the bundled Imperial: every plate once, strips that share an id each with their own area, and the sums are the ship\'s',()=>{
  const o=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/imperial/design.json.gz')))),s=C.deserialize(J(o.design||o));C.syncCompartments(s);const S=C.computeStats(s);
- const {rows,volume,mass}=C.armorPlates(s,S),of=w=>rows.filter(r=>r.what===w).length;assert.deepEqual([of('cut'),of('citadel'),of('reactor')],[5,3,1]);assert.ok(of('face')>500);assert.equal(new Set(rows.map(r=>r.id)).size,rows.length);assert.ok(rows.every(r=>r.area>0&&r.mass>0));
+ const {rows,volume,mass}=C.armorPlates(s,S),of=w=>rows.filter(r=>r.what===w).length;assert.deepEqual([of('cut'),of('citadel'),of('reactor')],[4,3,1]);assert.ok(of('face')>=170,'faces '+of('face'));assert.equal(new Set(rows.map(r=>r.id)).size,rows.length);assert.ok(rows.every(r=>r.area>0&&r.mass>0));
  near(volume,S.armorInteriorVolume,1e-9,'volume');near(mass,S.armorMass,1e-9,'mass');
  const last=new Map(),patches=C.surfacePatches(s);for(const p of patches)last.set(p.id,p);const twice=patches.reduce((n,p)=>n+(last.get(p.id).exposedArea-p.exposedArea)*p.config.armor.thickness,0);assert.ok(twice>5e4&&twice<6e4,'what the ship counted too much by the shared ids: '+twice);
 });
@@ -317,4 +319,27 @@ test('no wall of a zone lies on the outside of the plates, on a rounded hull too
   // half a metre out of a wall on the skin one is outside the ship; out of a wall behind 2 m of plate one is in the plate
   for(let i=0;i+8<T.length;i+=9){const a=[T[i],T[i+1],T[i+2]],n=C.cross([T[i+3]-a[0],T[i+4]-a[1],T[i+5]-a[2]],[T[i+6]-a[0],T[i+7]-a[1],T[i+8]-a[2]]),l=Math.hypot(...n);if(!(l>1e-6))continue;const m=[0,1,2].map(k=>(T[i+k]+T[i+k+3]+T[i+k+6])/3+n[k]/l*.5);if(!C.insideOriginalEnvelope(s,m))on+=l/2;}
   assert.ok(skin>1000&&on<skin*.002,`${name}: ${on} of ${skin} m²`);assert.ok(areaOf(T)<skin,`${name}: one wall, further in`);}
+});
+// 2026-12-25, after a third review.
+test('while the figures of a sunk structure that is armor are awaited, or have failed, its window keeps the thickness of what stands out, as the list does',()=>{
+ const s=design(),t=page({ship:s,rays:RAYS}),box=()=>t.$('[data-structure-face-armor-editor]'),row=f=>/厚さ ([\d.,]+) m/.exec(box().querySelector(`[data-plate-face="${f}"]`).closest('.plate-row').textContent)?.[1];structureWindow(t,4);
+ t.run('ship.parts.find(p=>p.id===4).c=[150,85,0]');/* 40 m high, half of it in the hull */setSolid(t,4,true);t.worker();assert.equal(row('top'),'25');t.run('touch("parts");renderPanel()');assert.equal(row('top'),'25','awaited');t.run('eng.error="x";renderPanel()');assert.equal(row('top'),'25','failed');
+});
+test('an automatic step that finds nothing leaves the Worker\'s design as it was: its plates can be asked for',async()=>{
+ const cx=vm.createContext({console,setTimeout,clearTimeout,structuredClone,performance:require('node:perf_hooks').performance});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js','js/engine.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+ const {W,E}=vm.runInContext('({W:Core,E:YardEngine})',cx),got=[],scope={postMessage(m){got.push(m);}};E.listenWorker(scope);const send=data=>scope.onmessage({data:structuredClone(data)}),until=async(ok,ms=15000)=>{for(const end=Date.now()+ms;Date.now()<end;await new Promise(r=>setTimeout(r,10))){const m=got.find(ok);if(m)return m;}return null;};
+ const s=W.newShip({L:300,W:100,H:40,assembly:true},'t');s.parts=[];s.fits=[];s.nextId=1;s.hullStructureVersion=1;const a=W.placePart(s,'struct',[150,20,0],[200,40,80],{form:'box'},false);W.setPartFaceArmor(s,a.id,'top',.5,RHO);
+ send({type:'update',gen:1,designId:'d',state:W.publicJSON(s),what:['all'],reset:true,view:{deferSurfaces:true,structureFirst:true,plates:false},statsDelay:0});assert.ok(await until(m=>m.type==='stats'&&m.gen===1));
+ send({type:'op',id:'o1',gen:1,state:W.publicJSON(s),op:'fillHangars',args:[45,.9,.90001,true]});const op=await until(m=>m.type==='op');assert.ok(op&&!op.result,'no hangar to fill');
+ send({type:'hullPlates',gen:1});const m=await until(m=>m.type==='hullPlates'&&m.gen===1);assert.ok(m?.geo?.ni>0,'the plates come');
+});
+test('「元に戻す」 that brings the design before back takes the plates of the one just left with it, and no late answer puts them back',()=>{
+ const one=(id,L)=>{const s=C.newShip({L,W:60,H:30,assembly:true},id);s.parts=[];s.fits=[];s.nextId=1;s.hullStructureVersion=1;C.placePart(s,'struct',[L/2,15,0],[L,60,30],{form:'box'},false);C.setPartFaceArmor(s,1,'top',.5,RHO);s.saveId=id;return s;},B=one('B',300);B._client=true;
+ const cx=vm.createContext({C,console,structuredClone,ship:B,json:JSON.stringify({...JSON.parse(C.publicJSON(one('A',200))),format:'starship-yard',v:3,_historySaveId:'A'})}),run=code=>vm.runInContext(code,cx);
+ run(`let S={},prevS={};const st={sel:null},eng={ready:true,gen:7,designGen:7,geoGen:7,adoptedGen:7,platesAsked:7},view={meshes:{armorPlates:{count:99}},lines:{armorPlates:{count:24}},upload(k,g){this.meshes[k]={count:g?.ni||0};},setLines(k,l){this.lines[k]={count:l?.n||0};}},meshStore={geos:{armorPlates:{ni:99}},plates:{gen:7,ranges:[],byPart:{},lines:{}}};
+  const findSel=()=>null,reconcileSolidCutter=()=>{},previewHistory=()=>{},hideInspect=()=>{},updateName=()=>{},renderPanel=()=>{},scheduleStats=()=>{},updateUndo=()=>{},autosave=()=>{},newSaveId=()=>'n',refreshPlatePick=()=>{},refreshZoneFill=()=>{},refreshOverlay=()=>{},requestDraw=()=>{},previewInputBusy=()=>false,touch=()=>{eng.gen++;};`);
+ run(fn('restore')+'\n'+fn('onEngineHullPlates'));run('restore(json)');assert.equal(run('ship.saveId'),'A');assert.equal(run('meshStore.plates'),null);assert.deepEqual([run('view.meshes.armorPlates.count'),run('view.lines.armorPlates.count'),run('"armorPlates" in meshStore.geos')],[0,0,false]);
+ run('onEngineHullPlates({gen:7,geo:{ni:120},lines:{},ranges:[]})');assert.equal(run('meshStore.plates'),null,'an answer for the design before');assert.equal(run('view.meshes.armorPlates.count'),0);
+ // a step back within one design keeps them until the Worker's new ones are there
+ run('meshStore.plates={gen:8};view.meshes.armorPlates.count=50;restore(json)');assert.equal(run('view.meshes.armorPlates.count'),50);
 });

@@ -26,12 +26,13 @@ test('the strips of one face within one section are one plate, those of two sect
  const top=row('hull:top:2');near(top.area,400);near(top.vol,100*2+300*4);near(top.t,1400/400);near(top.dens,(200*5000+1200*1000)/1400);assert.equal(top.sec,2);assert.equal(top.face,3,'the way its biggest strip looks');near(top.at,(200*.45+1200*.55)/1400);near(top.y,3/5);near(top.z,-2/10);
  near(row('p7:top:2').dens,5000*1.25,1e-9,'the material counts');assert.equal(row('hull:fore:4').name,'艦首区画 艦首の装甲板');assert.equal(row('hull:top:4').name,'艦首区画 上面の装甲板');
 });
+// 2026-12-25 #209, #208 (user「作例はこれを使って」「装甲化するのは船体部と主要な雛壇型に積み上がる構造物だけでよく小さいパーツは非装甲でいい」): 173 plates of 331 strips; the Imperial before it had every small part plated, 930 of 2,884.
 test('the bundled Imperial: its strips are plates, one a structure\'s face and section, and hold the same volume',()=>{
- const p=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/imperial/prepared.json.gz')))).profile,T=C.combatPlates(p),strips=p.surface.patches.filter(q=>q.exposed&&q.area>0&&q.armor.thickness>0),faces=Array.from(T.rows).filter(r=>r.what==='face');
+ const p=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/imperial/prepared.json.gz')))).profile,T=C.combatPlates(p),size=q=>(q.plated?.area??(q.exposed?q.area:0))-(q.lost||0)/* its plating runs on under the bare parts that stand on it */,strips=p.surface.patches.filter(q=>size(q)>0&&q.armor.thickness>0),faces=Array.from(T.rows).filter(r=>r.what==='face');
  const cuts=p.sectionCuts,section=q=>cuts.filter(c=>q.center[0]/p.len+.5>=c).length;
- assert.equal(faces.length,new Set(strips.map(q=>[q.host,q.face,section(q)].join())).size);assert.ok(faces.length>600&&faces.length<strips.length/2,`${faces.length} plates of ${strips.length} strips (930 of 2,884 on 2026-12-24)`);
- near(faces.reduce((n,r)=>n+r.vol,0),strips.reduce((n,q)=>n+q.area*q.armor.thickness,0),1e-9,'volume');near(faces.reduce((n,r)=>n+r.area,0),strips.reduce((n,q)=>n+q.area,0),1e-9,'area');
- assert.deepEqual(Array.from(T.rows).filter(r=>r.what==='citadel').map(r=>[r.id,r.face]),[['cit:fore',0],['cit:port',3],['cit:stbd',2]]);near(Array.from(T.rows).filter(r=>r.what==='citadel').reduce((n,r)=>n+r.area,0),p.citadel.area);
+ assert.equal(faces.length,new Set(strips.map(q=>[q.host,q.face,section(q)].join())).size);assert.ok(faces.length>150&&faces.length<strips.length*.6,`${faces.length} plates of ${strips.length} strips (173 of 331 on 2026-12-25)`);
+ near(faces.reduce((n,r)=>n+r.vol,0),strips.reduce((n,q)=>n+size(q)*q.armor.thickness,0),1e-9,'volume');near(faces.reduce((n,r)=>n+r.area,0),strips.reduce((n,q)=>n+size(q),0),1e-9,'area');
+ assert.deepEqual(Array.from(T.rows).filter(r=>r.what==='citadel').map(r=>[r.id,r.face]),[['cit:fore',0],['cit:port',3],['cit:stbd',2]]);near(Array.from(T.rows).filter(r=>r.what==='citadel').reduce((n,r)=>n+r.area,0),p.citadel.area,1e-5/* each wall is written with six digits */);
  assert.deepEqual(Array.from(T.rows).filter(r=>r.what==='cut').map(r=>r.id),p.partitions.planes.map(q=>'cut:'+q.id));assert.equal(Array.from(T.rows).filter(r=>r.what==='reactor').length,p.modules.filter(m=>m.wall?.t>0).length);
  assert.equal(p.modules.some(m=>m.k==='plate'||/装甲板/.test(m.name)),false,'the plates are no modules of the profile: every loop over those stays as it was');
 });

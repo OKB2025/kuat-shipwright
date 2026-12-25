@@ -1096,6 +1096,7 @@ function handleOp(job) {
     case 'surfaceAuto': result = C.autoConfigureSurfaces(ship, job.args?.[0] || {}); break;
     default: throw new Error('unknown operation ' + job.op);
   }
+  if (!result) stateGen = job.gen; // nothing found, nothing changed: this is still the design of that generation, whose plates may be asked for next
   post({type: 'op', id: job.id, result, state: C.publicJSON(ship)});
 }
 

@@ -118,3 +118,11 @@ test('no plate stands across a hatch\'s way out to space: list, battle and pictu
   if(door){h.hullData.hatches=[{id:4,k:'open',a:[30,60,0],b:[90,60,0],n:[0,1,0],w:20,portal:true,face:'top',open:0,aperture:1,cut:[30,40,-10,90,75,10],motion:'slide'}];s.nextId=20;C.syncHullStructure(s,h);}const q=C.zoneSplit(s,1,0,60);assert.equal(C.zoneSetCutArmor(s,q.cut,2,RHO).ok,true);return s;};
  const a=make(false),b=make(true),r=cut(b);assert.equal(b.hatches.length,1);near(cut(a).area,6000,1e-6);near(r.area,5600,2e-3);near(drawn(b,r.id).A[0],5600,1e-3);const S=C.computeStats(b),P=C.fleetProfile(S,b.name,b).partitions.planes[0];near(S.partitionArmor[0].area,5600,2e-3);near(P.area,5600,2e-3);assert.ok(P.stand,'the battle knows the gap');
 });
+// 2026-12-25, after a third review: a well cut as one half and its mirror counted as ship on the seam of the two, the ship's middle plane, and a partition standing there had plating in the open well (the
+// Victory's: 71,232 m² for 68,422).
+test('a partition on the seam of a well cut as two mirrored halves has no plate in the well: as with the well cut in one',()=>{
+ const profile={plan:'rect',sec:'rect',L:400,W:200,H:60,bowW:1,bowH:1,stern:1,bowFree:true,stations:[[0,1,1],[1,1,1]]},make=cuts=>{const s=C.newShip({...profile,assembly:true},'well');s.zoning='decks';s.zoningVersion=1;s.fits=[];s.armor={hull:0,cit:0,hullDens:RHO,citDens:RHO};s.hullStructureVersion=1;
+  s.parts=[{id:1,k:'struct',form:'hull',yaw:0,pitch:0,roll:0,c:[200,30,0],s:[400,200,60],hullProfile:{...profile,assembly:false},hullData:{cuts:[],trenches:[],solidCuts:cuts,subs:[],hatches:[]},placement:{root:true}},{id:900,k:'gen',c:[60,40,0],d:20}];s.nextId=1000;C.zoneBounds(s);const r=C.zoneSplit(s,1,2,0);assert.equal(C.zoneSetCutArmor(s,r.cut,.2,RHO).ok,true);return s;};
+ const box=(c,size,mirror)=>({id:1,shape:'box',c,s:size,rotation:[0,0,0],...(mirror?{mirror:true}:{})}),whole=make([box([200,10,0],[100,44,30])]),halves=make([box([200,10,11],[100,22,30],true)]),a=cut(whole),b=cut(halves);
+ near(b.area,a.area,1e-6);near(b.mass,a.mass,1e-6);near(b.area,400*60-100*25,.02,'the section less the well');near(volume(C.zoneArmorSolids(halves)[0].tris),volume(C.zoneArmorSolids(whole)[0].tris),1e-6,'the drawn plate');
+});

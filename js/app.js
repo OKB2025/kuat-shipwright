@@ -2746,7 +2746,7 @@ function restore(json) {
   delete src.deckMigration; /* 2026-12-17 #135 regression review round 6: the load's notice record is setShip's, not the edited design's */
   delete src.consolidatedParts; /* 2026-12-05 save-format review: the load's conversion record is for setShip's notice, not a field of the edited design */
   src.saveId = state._historySaveId || newSaveId();
-  if (src.saveId !== ship.saveId) { S = null; prevS = null; }
+  if (src.saveId !== ship.saveId) { S = null; prevS = null; /* another design's plates go with it (as setShip), and none of its answers still under way is taken */eng.designGen = eng.gen + 1; meshStore.plates = null; delete meshStore.geos.armorPlates; if (view?.meshes?.armorPlates) view.meshes.armorPlates.count = 0; if (view?.lines?.armorPlates) view.lines.armorPlates.count = 0; }
   const nameChanged = ship.name !== src.name;
   C.patchShip(ship, src); ship._client = true; reconcileSolidCutter();
   const sel = st.sel; st.sel = sel && findSel(sel) ? sel : null; st.hatchA = null;
@@ -7942,7 +7942,7 @@ function structureFaceRows(p){
 // the thickness it really has. The faces' own fields come back when it is switched off.
 function solidArmorSwitch(p){return !C.setPartSolidArmor||C.isRoundPart?.(p)||p.form==='hull'?'':`<label class="check"><input type="checkbox" data-solid-armor="${p.id}"${C.solidArmorOf(p)>0?' checked':''}> <span>この構造物そのものを装甲にする</span></label>`;}
 function solidArmorControls(p){
- const dens=C.solidArmorOf(p),D=C.ARMOR_DENSITY,wait=armorPlatesWait(),mine=wait?null:S?.solidArmor?.find(r=>r.id===p.id)?.faces/* of what it adds to the ship, once the figures are there */,depths=mine?Object.fromEntries(Object.entries(mine).map(([k,t])=>[k,{t}])):C.solidArmorDepths(p),rows=structureFaceRows(p).filter(r=>r.open==null||plateOpen(r.open,r.area)),on=st.plateFace?.id===p.id?st.plateFace.face:null,q=armorPlatesNow().rows.find(r=>r.id==='body-'+p.id);
+ const dens=C.solidArmorOf(p),D=C.ARMOR_DENSITY,wait=armorPlatesWait(),mine=S?.solidArmor?.find(r=>r.id===p.id)?.faces/* of what it adds to the ship; while new figures are awaited those of the last, as in the list */,depths=mine?Object.fromEntries(Object.entries(mine).map(([k,t])=>[k,{t}])):C.solidArmorDepths(p),rows=structureFaceRows(p).filter(r=>r.open==null||plateOpen(r.open,r.area)),on=st.plateFace?.id===p.id?st.plateFace.face:null,q=armorPlatesNow().rows.find(r=>r.id==='body-'+p.id);
  const row=r=>`<div class="plate-row${on===r.face?' on':''}"><button type="button" class="zone-pick" data-plate-face="${r.face}" data-plate-host="${p.id}" aria-pressed="${on===r.face}"><span>${r.label}</span>${r.open==null?'':`<b>${num(r.open)} m²</b>`}</button><output><span>厚さ ${plateT(depths[r.face]?.t||0)} m</span> <span>正面から ${fTT(C.armorStopTT((depths[r.face]?.t||0)*dens))} まで止める</span></output></div>`;
  return `<div class="pgroup" data-structure-face-armor-editor><h4>面ごとの装甲</h4>${solidArmorSwitch(p)}<p class="note">全部が装甲です。厚さは形のとおりで、中に区画と甲板は作られません。戦闘では1枚の装甲板として扱い、抜けた弾は後ろの装甲に当たります。</p><div class="plate-row"><div class="plate-fields"><label>密度（t/m³）<input type="number" inputmode="decimal" data-solid-armor-dens="${p.id}" value="${plateD(dens)}" min="${D.min}" max="${D.max.toFixed(1)}" step="any" aria-label="装甲の密度（t/m³）"></label></div><output><span>体積 ${wait||!q?zonePending():num(q.volume,3)+' m³'}</span> <span>質量 ${wait||!q?zonePending():plateM(q.mass)}</span></output></div>${rows.length?`<div class="plate-list">${rows.map(row).join('')}</div>`:''}</div>`;
 }

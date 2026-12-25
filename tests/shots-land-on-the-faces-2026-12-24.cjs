@@ -68,3 +68,22 @@ test('two ships that touch: the blow meets the plates that touch, and only they 
    for(const [u,o,face] of [[a,z,faces[0]],[z,a,faces[1]]]){const inc=C.combatIncoming(),tt=C.hullImpact(inc,u,o,c);assert.ok(tt>0);C.combatResolve({ev(){},rand:()=>.5,time:0,damage:1,sunk(){},out(){},hit(){}},u,inc,.25,C.fleetSystems(u));const worn=Object.entries(u.surfaceArmor||{}).filter(([,v])=>v.integrity<1).map(([k])=>k.split(':')[1]);
     assert.equal(worn.length,1,`${form}, ${name}: ${worn}`);if(face)assert.equal(worn[0],face,`${form}, ${name}`);assert.equal(+u.surfaceLastHit.thickness.toFixed(6),.5,`${form}, ${name}: met with its plate`);}}}
 });
+// 2026-12-25, after a third review: two hulls touch at a place that is told a degree coarse and up to a step's flight deep. Behind a shell that stands off the hull, or within a nozzle, the blow met
+// the hull behind and passed over what had been struck.
+test('a blow whose place lies in the open behind a shell, or within a nozzle, meets what stands outermost there',()=>{
+ const s=C.newShip({L:200,W:60,H:40,assembly:true},'gap');s.parts=[];s.fits=[];s.nextId=1;s.hullStructureVersion=1;s.armor={hull:0,cit:0,hullDens:RHO,citDens:RHO};s.zoning='decks';s.zoningVersion=1;C.placePart(s,'struct',[100,20,0],[200,60,40],{form:'box'},false);C.placePart(s,'struct',[100,20,45],[120,4,30],{form:'box'},false);
+ assert.equal(C.setPartSolidArmor(s,2,RHO).ok,true);for(const f of ['top','bottom','fore','aft','port','stbd'])C.setPartFaceArmor(s,1,f,.5,RHO);s.parts.push({id:3,k:'gen',c:[100,20,0],d:18},{id:4,k:'engine',c:[-8,20,0],d:20,nozzleLength:16,dir:[-1,0,0]});s.nextId=5;C.syncCompartments(s);
+ const q=C.fleetProfile(C.computeStats(s),s.name,s),engine=q.modules.findIndex(m=>m.part===4),blow=(at,from)=>{const a=C.fleetUnit('a','a',q,0),z=C.fleetUnit('z','z',q,1);for(const u of [a,z]){u.shield=0;u.shieldMax=0;u.yaw=0;}a.pos=[0,0,0];z.pos=from;const inc=C.combatIncoming(),tt=C.hullImpact(inc,a,z,{a,z,point:at,vn:60,ma:1,mz:1});assert.ok(tt>0);
+   C.combatResolve({ev(){},rand:()=>.5,time:0,damage:1,sunk(){},out(){},hit(){}},a,inc,.25,C.fleetSystems(a));return {worn:Object.entries(a.surfaceArmor||{}).filter(([,v])=>v.integrity<1).map(([k])=>k),hit:a.surfaceLastHit,point:inc.hits?.[0]?.point};};
+ // the shell stands 13 m off the hull (z 43…47): places in the open behind it, in it and before it
+ const o=q.surface.offset;for(const z of [34,40,44.5,49]){const r=blow([10,0,z-o[2]],[10,0,90]);assert.ok(r.worn.includes('p2:body'),`z ${z}: ${r.worn}`);assert.ok(Math.abs(r.point[2]+o[2]-47)<.01,`z ${z}: struck at ${r.point}`);}
+ const nozzle=[-12-o[0],20-o[1],2-o[2]];for(const dx of [-6,0,4]){const r=blow([nozzle[0]+dx,nozzle[1],nozzle[2]],[-320,0,0]);assert.equal(r.hit.via,engine,`${dx} m: the nozzle first`);assert.ok(!r.worn.includes('p2:body'));}
+});
+// A step of a bolt's flight can begin within the ship, where the coarse map had not told it had struck: it is taken to have come in behind that place, not to strike what lies ahead of it.
+test('a flight that begins within the ship has struck where it came in: the skin behind it, or a part that stands out of the skin',()=>{
+ const o=p.surface.offset,u=unit(),at=(...v)=>v.map((x,i)=>x-o[i]),down=[0,-1,0],gen=p.modules.findIndex(m=>m.part===2);
+ // straight down into the wedge at x 110, where nothing stands in it: from 40 m above, and from 1, 6 and 15 m below its roof
+ const far=C.surfaceLineHit(u,at(110,100,3),at(110,0,3));assert.ok(far?.distance>0);for(const deep of [1,6,15]){const from=[far.point[0],far.point[1]-deep,far.point[2]],h=C.surfaceLineHit(u,from,[from[0],from[1]-60,from[2]]);assert.ok(h,`${deep} m deep`);assert.ok(Math.abs(h.distance+deep)<.02,`${deep} m deep: ${h.distance}`);assert.ok(Math.hypot(...h.point.map((v,i)=>v-far.point[i]))<.02);}
+ // and into the dome of the reactor (y 15.67…45.67), 9 m of which stand out of the roof
+ const dome=C.surfaceLineHit(u,at(80,100,2),at(80,0,2));for(const deep of [2,7,18]){const from=[dome.point[0],dome.point[1]-deep,dome.point[2]],h=C.surfaceLineHit(u,from,[from[0],from[1]-60,from[2]]);assert.ok(h&&Math.abs(h.distance+deep)<.02,`${deep} m into the reactor: ${h?.distance}`);const e=unit();C.surfaceHit({ev(){},rand:()=>.5,time:0,damage:1,sunk(){},out(){},hit(){}},e,h.point,1e-9,'shot',false,down);assert.equal(e.surfaceLastHit?.via,gen);}
+});

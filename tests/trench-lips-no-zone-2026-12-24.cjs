@@ -109,3 +109,11 @@ test('where a trench ends inside the hull the drawn zone has its wall across the
  // the strip as deep as the trench, on both sides, from the hull's underside to its roof or over the trench (its own end wall may lie some centimetres behind)
  for(const k of ['fore','aft'])assert.ok(across[k]>2*DEPTH*high*.99&&across[k]<2*DEPTH*high*1.25,name+', '+k+' '+across[k]);}
 });
+// 2026-12-25, after a third review: beside two trenches of different depth the drawn zone had an open slot behind the shallower one; of three trenches only the last rib was taken for the ribs' thickness.
+test('trenches of different depth, and three of them: the drawn zone is closed and holds what is measured',()=>{
+ for(const [name,H,trenches] of [['4 and 12 m deep',100,[trench({level:.45,height:4,depth:4}),trench({id:91,level:.55,height:4,depth:12})]],['8 and 12 m deep',100,[trench({level:.45,height:4,depth:8}),trench({id:91,level:.55,height:4,depth:12})]],['in a low hull',40,[trench({level:.35,height:4,depth:4}),trench({id:91,level:.65,height:4,depth:12})]],
+  ['three',60,[trench({level:.3,height:4}),trench({id:91,level:.5,height:4}),trench({id:92,level:.7,height:4})]]]){const s=ship(H,{trenches}),T=drawn(s)[0].tris,net=[0,0,0];
+  for(let i=0;i<T.length;i+=9){const u=[T[i+3]-T[i],T[i+4]-T[i+1],T[i+5]-T[i+2]],v=[T[i+6]-T[i],T[i+7]-T[i+1],T[i+8]-T[i+2]];net[0]+=(u[1]*v[2]-u[2]*v[1])/2;net[1]+=(u[2]*v[0]-u[0]*v[2])/2;net[2]+=(u[0]*v[1]-u[1]*v[0])/2;}
+  // the faces of a closed body cancel; a slot of 8 m along the 240 m on both sides would leave 3,840 m²
+  for(const v of net)assert.ok(Math.abs(v)<120,`${name}: open by ${net.map(v=>v.toFixed(0))} m²`);near(volume(T),all(s),.004,name);}
+});
