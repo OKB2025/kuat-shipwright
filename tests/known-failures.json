@@ -1,0 +1,1705 @@
+{
+ "acclamator-hangar-network.cjs": {
+  "every Acclamator hangar and service deck reaches the two side walls, as built and after save and load": "設計見本が見つかりません"
+ },
+ "acclamator-weapon-mounts.cjs": {
+  "Acclamator station columns install all bow launchers directly on the dorsal hull without lift": "Cannot read properties of undefined (reading '_testBuild')",
+  "Arquitens fitted presets install all four flush prong launchers": "Cannot read properties of undefined (reading '_testBuild')",
+  "MC30c presets migrate two flush torpedo tubes into surface VLS and retain six external launchers": "Cannot read properties of undefined (reading '_testBuild')",
+  "MC30c spherical replacements retain clear native seats and full physically allocated firing charges": "Cannot read properties of undefined (reading '_testBuild')",
+  "preset columns resolve dorsal, ventral and beam faces while local mounts, turrets and plate rejection retain their rules": "Cannot read properties of undefined (reading '_testStation')",
+  "the full Acclamator builder and current fleet profile complete with four usable launchers": "設計見本が見つかりません"
+ },
+ "apparatus-renderer.cjs": {
+  "the wedge slope is a real outward-facing mesh in every orientation and after an equipment skin replaces it": "Cannot read properties of undefined (reading 'field')"
+ },
+ "armor-skin-renderer.cjs": {
+  "only native armor receives the plating marker, with machinery backing, solar collectors, ports and coded colors isolated": "The expression evaluated to a falsy value: / assert.ok(ordinary.g[name].n > 0)",
+  "surface armor keeps its charged thickness and exact outer boundary while repaint changes only its color": "The expression evaluated to a falsy value: / assert.ok(first.ni > 0)"
+ },
+ "arquitens-engine-layout.cjs": {
+  "Arquitens places three independent ordinary bodies inside its three unchanged native pods": "Cannot read properties of undefined (reading 'build')",
+  "live native Arquitens structures omit only unsaved undefined keys in their public source projection": "Cannot read properties of undefined (reading 'build')"
+ },
+ "arquitens-model.cjs": {
+  "a normal structure can be moved and resized, and its changed physical surface survives saving": "設計見本が見つかりません",
+  "four independent main batteries form port/starboard pairs on the dorsal and ventral native decks": "設計見本が見つかりません",
+  "native bridge, crowned centreline, fork and round pods track the actual STL roof measurements": "設計見本が見つかりません",
+  "ordinary secondary armament and three independently supplied drives remain functional": "設計見本が見つかりません",
+  "ordinary solid cuts change the actual example structure and can restore its selectable roof": "設計見本が見つかりません",
+  "physical volume and deck rays preserve the open fork, three separate stern pods and raised bridge": "設計見本が見つかりません",
+  "saving and reloading preserves native structure parameters, main guns and independent propulsion fields": "設計見本が見つかりません",
+  "the 325 m Arquitens is assembled from normal editable hull structures and equipment": "設計見本が見つかりません",
+  "the built-in fleet cache matches the native construction and its medium quad main battery": "設計見本が見つかりません",
+  "the supplied STL remains source provenance rather than a required runtime hull": "設計見本が見つかりません"
+ },
+ "aviation-hatch-operations.cjs": {
+  "cancelled launch preparation and a stale old hatch timestamp cannot hold doors open": "\"undefined\" is not valid JSON",
+  "landing waits for its own closed door even when another mouth is fully open, then closes after docking": "\"undefined\" is not valid JSON",
+  "legacy mouths without stable hatch IDs retain timed launch and closing behavior": "\"undefined\" is not valid JSON",
+  "only the selected launch mouth opens and it closes after the final aircraft clears": "\"undefined\" is not valid JSON",
+  "recalling a launching squadron preserves its current mouth until the last aircraft clears": "\"undefined\" is not valid JSON",
+  "simultaneous mouths retain independent traffic and finish without duplicating aircraft": "\"undefined\" is not valid JSON",
+  "the abstract fleet clock closes idle doors after combat, disables launch while out, and stops at full deployment": "Cannot read properties of undefined (reading 'p')"
+ },
+ "ball-turret-placement-ui.cjs": {
+  "a native pitch drag produces one Undo and retains pose through Redo and blueprint loading": "designPlacementActive is not defined",
+  "copy into placement preserves pitch while templates cannot override a later chosen angle": "designPlacementActive is not defined",
+  "left-right and top-bottom copies retain relative pitch and reflect yaw in placement and live editing": "designPlacementActive is not defined",
+  "real preview and placement handlers use identical clamped angles, muzzles and unchanged mount normals": "designPlacementActive is not defined",
+  "rigid group rotations preserve aimed ball directions including pitch, mirrored followers and the fixed mounting normal": "designPlacementActive is not defined",
+  "stale pitch controls cannot rotate nonballs or surface ports and weapon replacement clears the ball pose": "designPlacementActive is not defined"
+ },
+ "battle-station-class.cjs": {
+  "(file)": "test timed out after 180000ms"
+ },
+ "boarding-core.cjs": {
+  "a Star Destroyer's stormtroopers take a disabled CR90: lock, reel in, dock alongside, fight, capture": "Cannot set properties of undefined (setting 'sys')",
+  "an undermanned party is thrown back and the survivors return aboard": "Cannot read properties of undefined (reading 'sys')",
+  "sabotage wrecks the systems of the compartments taken and the party withdraws": "Cannot set properties of undefined (setting 'sys')",
+  "the battle result waits for a boarding under way, and regiments shrink by the troops spent": "Cannot set properties of undefined (setting 'sys')",
+  "the enemy AI boards with troops and a tractor beam; the old 拿捕 order is a boarding with a default party": "Cannot read properties of undefined (reading 'sys')",
+  "the lock breaks when the projectors are destroyed mid-docking, or when the target's engines overpower them": "Cannot set properties of undefined (setting 'sys')"
+ },
+ "boarding-localization.cjs": {
+  "refusals, phases and goals translate": "Cannot set properties of undefined (setting 'sys')",
+  "the actual foe-card panel, progress rows and state phrases translate through a whole boarding": "Cannot set properties of undefined (setting 'sys')",
+  "the combat log and events of capture, repulse, droid shutdown, sabotage and a slipped beam translate": "Cannot set properties of undefined (setting 'sys')"
+ },
+ "broadside-battery-ui.cjs": {
+  "designer offers each new spherical gun once and omits retired windows and small ion guns": "editorCraftDesign is not defined"
+ },
+ "capital-turret-core.cjs": {
+  "pitched native ball guns carry their physical joint, energy, electrical demand and heat owner into the fleet profile": "The expression evaluated to a falsy value: / assert.ok(cleaned?.surface)",
+  "real profile10 saved designs rebuild the compact triple room, surface cache and embarked profile once": "Expected values to be strictly equal: / 0 !== 1",
+  "saved profile9 surface guns recompile their old physical footprint once under the new model catalog": "Expected values to be strictly equal: / 0 !== 1"
+ },
+ "capital-turret-trial.cjs": {
+  "a real RTS carrier spool keeps its manually piloted physical guns fireable before departure": "\"undefined\" is not valid JSON"
+ },
+ "catalog-max-performance-ui.cjs": {
+  "header, basic specifications, editor facts and reference card consistently show MAX while the operating section remains actual": "designUIMetrics is not defined"
+ },
+ "catalogue-reference-speed-ui.cjs": {
+  "catalogue copies use funded terminal speeds and published provenance without altering authenticated data": "1201.3525233477794 != 678.0945824185284",
+  "current example notes translate nozzle ownership and published speed without restoring obsolete performance claims": "Cannot read properties of undefined (reading 'note')",
+  "unpublished catalogue rows use the same funded equilibrium and ignore obsolete speed hints": "Cannot read properties of undefined (reading 'p')"
+ },
+ "craft-as-ships.cjs": {
+  "a battle with no craft units draws nothing from the battle's random sequence for these rules": "Cannot read properties of undefined (reading 'p')",
+  "a craft attacks in passes: it runs in, skims the hull, flies on, and comes round again without stopping": "設計見本が見つかりません",
+  "a craft breaks off over a tall target too (the pass is judged on the point it runs in on)": "設計見本が見つかりません",
+  "a craft design's profile is marked as a craft and a ship's is not": "設計見本が見つかりません",
+  "a craft lands in an unmodified Venator through a hangar mouth by the dock order, rides with it and is resupplied": "設計見本が見つかりません",
+  "a craft without a field falls to another craft's lasers by the damage they do; the same seed gives the same fight": "設計見本が見つかりません",
+  "a fleet-flown craft fires only on a firing solution and so keeps gas to finish the fight": "設計見本が見つかりません",
+  "a ship ordered to attack still stands off (the passes are for craft)": "Cannot read properties of undefined (reading 'p')",
+  "nothing carries a durability figure: what destroys a module or a section follows from its mass": "設計見本が見つかりません",
+  "point defence fires at craft as guns do: nearer craft are hit more, craft out of reach or with point defence off are not hit": "設計見本が見つかりません"
+ },
+ "craft-cost-parity.cjs": {
+  "generated prices declare their physical blueprint and model signature": "Cannot read properties of undefined (reading 'modelVersion')",
+  "scenario aircraft costs sum the shared price for standard and designed squadrons": "設計見本が見つかりません",
+  "table-only LAAT systems come from its estimated equipment list and have finite consumables": "Cannot read properties of undefined (reading 'systemsSource')"
+ },
+ "craft-example-systems.cjs": {
+  "loading an older example or removing a new system never silently reinstalls systems": "設計見本が見つかりません",
+  "new support systems preserve every example hull, visible structure, gun, and existing wing mechanism": "設計見本が見つかりません",
+  "the same opt-in installer supports a user copy without a reference flag and is idempotent": "設計見本が見つかりません"
+ },
+ "craft-fixed-gun-arc.cjs": {
+  "G-4 a craft's fixed guns bear where its nose points, climbing or diving, not where its heading does": "設計見本が見つかりません",
+  "an X-wing's fixed lasers bear ahead only, in the profile and in the battle's fire": "設計見本が見つかりません"
+ },
+ "craft-gas-return.cjs": {
+  "a fighter out of laser gas docks with its carrier, is refilled and leaves again": "Cannot read properties of undefined (reading 'tie_ln')"
+ },
+ "craft-laser-output.cjs": {
+  "a craft type sums every laser barrel of its fire-arc snapshot at its defined rate": "Cannot read properties of undefined (reading 'entries')",
+  "a version-1 design craft snapshot with aircraft lasers is rebuilt once with the per-second laser model": "設計見本が見つかりません",
+  "fleet battle craft attack scales with the per-craft laser output and is zero for unarmed craft": "Cannot read properties of undefined (reading 'p')",
+  "fleet profile per-craft air attack averages the deployable combat craft by their actual lasers": "mixed wing average: undefined != 1.4785000000000008e-8"
+ },
+ "craft-loadout-store-default.cjs": {
+  "a canon loadout carries its example design's mass: BTL-B 76.19 t, X-wing 27.77 t, and the Y-wing and B-wing now have one": "Cannot read properties of null (reading 'mass')"
+ },
+ "craft-lock-break.cjs": {
+  "a craft guiding its last radar round (no stores left) drops its lock within the tick a passive round comes close": "設計見本が見つかりません",
+  "a passive round closing on the locking craft: it drops its lock, the target is no longer warned, the passive round loses its light": "設計見本が見つかりません",
+  "a ship's tracking does not make a craft turn away; a craft's lock does": "設計見本が見つかりません",
+  "guiding its radar round the craft lights the target; with its lock off the round loses its guidance": "設計見本が見つかりません",
+  "it keeps its lock when its own guided round arrives first": "設計見本が見つかりません",
+  "the lock break and the reaction to a lock are off unless switched on": "設計見本が見つかりません",
+  "with KS_LOCK_BREAK=false the lock is kept": "設計見本が見つかりません"
+ },
+ "craft-missile-trial-rules.cjs": {
+  "KS_MSL_FF: a launcher holds fire while a wingman is in its line to the target": "設計見本が見つかりません",
+  "KS_MSL_FF: a missile bursts on a wingman that crosses its path before the target": "設計見本が見つかりません",
+  "a lock is ready only after the target has been held in the sight for the lock time": "設計見本が見つかりません",
+  "a torpedo is anti-ship: no proximity fuse against a craft, a quarter of a missile's turn, launched at its craft's speed": "設計見本が見つかりません",
+  "a trial missile turns at most ROUND_TRIAL.turn: fired head-on and passed, it cannot come back within its reach": "設計見本が見つかりません"
+ },
+ "craft-panel-loss.cjs": {
+  "a craft turns with the square root of its manoeuvring support still working": "設計見本が見つかりません",
+  "systems and fittings within a panel part are that panel's": "設計見本が見つかりません"
+ },
+ "craft-proximity-shield.cjs": {
+  "(file)": "Error: 設計見本が見つかりません"
+ },
+ "craft-pylons-bomb-bay.cjs": {
+  "a loadout in the other order keeps its bombs in the bay against the tube station": "設計見本が見つかりません",
+  "stock craft carry their canon loads in tubes and bays": "設計見本が見つかりません",
+  "the refit BTL-B carries its canon proton bombs on its pylons: three a pylon, twelve in all (the user loadout table), with its twelve torpedoes": "設計見本が見つかりません"
+ },
+ "craft-seats-feed-navigation.cjs": {
+  "a hyperdrive needs navigation for its class; bridges and astromechs supply it": "設計見本が見つかりません"
+ },
+ "craft-shield-generator-scale.cjs": {
+  "a strategic-map squad flies its craft with the generator rule, the same figure as a fleet unit": "設計見本が見つかりません",
+  "the examples: A-wing above, Z-95 below their length rule, X-wing at the X-wing point of the curve": "設計見本が見つかりません"
+ },
+ "craft-thermal-wings.cjs": {
+  "TIE collector panels keep one direct solar-and-heat device without a second thermal layer": "設計見本が見つかりません",
+  "X-wing heat devices keep the same four S-foil mechanisms and their mounted assemblies": "設計見本が見つかりません",
+  "craft_arc170 uses its original measured main-wing panels as heat-dissipating devices": "設計見本が見つかりません",
+  "craft_btlb uses its original measured main-wing panels as heat-dissipating devices": "設計見本が見つかりません",
+  "craft_hyena uses its original measured main-wing panels as heat-dissipating devices": "設計見本が見つかりません",
+  "craft_v19 uses its original measured main-wing panels as heat-dissipating devices": "設計見本が見つかりません",
+  "craft_vulture uses its original measured main-wing panels as heat-dissipating devices": "設計見本が見つかりません",
+  "craft_vwing uses its original measured main-wing panels as heat-dissipating devices": "設計見本が見つかりません",
+  "craft_xwing uses its original measured main-wing panels as heat-dissipating devices": "設計見本が見つかりません",
+  "craft_z95 uses its original measured main-wing panels as heat-dissipating devices": "設計見本が見つかりません",
+  "wing hubs, weapon housings, markings and A-wing stabilizers remain separate structural pieces": "設計見本が見つかりません"
+ },
+ "craft-weapon-charging.cjs": {
+  "weapons without a charging plant charge from the plant (capacitor factor 1, power requested)": "設計見本が見つかりません"
+ },
+ "custom-factions.cjs": {
+  "an AI side of a made faction fights with its own craft, doctrine and posture": "the AI seeks the enemy out"
+ },
+ "deathstar-example.cjs": {
+  "(file)": "Error: ENOENT: no such file or directory, open 'data/examples/deathstar/design.json.gz'"
+ },
+ "dedicated-aero-core.cjs": {
+  "baking a folded panel is pure and fits the complete shape into editable bounds": "all original surface vertices retain their world positions",
+  "editable stock designs use actual dedicated kinds and keep their S-foil or solar roles": "設計見本が見つかりません"
+ },
+ "design-edit-session-ui.cjs": {
+  "applying a parent graph deletion keeps its fitting removal in the same Undo and Redo command": "Expected values to be strictly equal: / 1 !== 0",
+  "conditional parent deletion hides structure and fitting descendants together and session cancel restores the whole graph": "Expected values to be strictly deep-equal: / + actual - expected"
+ },
+ "design-info-duplicate-carousel-ui.cjs": {
+  "information duplication uses the existing descendant copy operation, fresh IDs and one history entry": "Expected values to be strictly equal: / 3 !== 4"
+ },
+ "design-interior-host-ui.cjs": {
+  "battery direct uses the tapped mother through the real preview, immediate authoring and Worker solver": "Cannot read properties of undefined (reading 'shape')"
+ },
+ "design-stamp-queue-ui.cjs": {
+  "deleting a parent invalidates an older background packet without resurrecting either parent or pending child": "Expected values to be strictly deep-equal: / + actual - expected"
+ },
+ "dome-field.cjs": {
+  "the examples saved before the rule: the two 30 m generators under the Imperial domes become the domes' own at half the size": "Expected values to be strictly equal: / + actual - expected"
+ },
+ "drive-route-cache-held.cjs": {
+  "the drive route search holds the hull caches instead of rebuilding their key at every point": "ENOENT: no such file or directory, open 'data/examples/nebulonb/design.json.gz'"
+ },
+ "dual-purpose-weapons.cjs": {
+  "a ship-firing battery (OFF) never intercepts arriving aircraft; ON it is reserved from the first step and intercepts them": "Cannot read properties of undefined (reading 'p')",
+  "fleet role reservation removes only the shared battery while preserving other ship guns": "Cannot read properties of undefined (reading 'p')",
+  "real RTS missile interception: the battery is reserved while ON and returns to ship fire when switched OFF": "Cannot read properties of undefined (reading 'p')",
+  "surface runtime does not spend a reserved dual-purpose bank as ship fire": "Cannot read properties of undefined (reading 'p')",
+  "the real tactical fleet clock keeps the battery for aircraft defence while ON and gives it to ship fire when OFF": "Cannot read properties of undefined (reading 'p')",
+  "the real tactical fleet clock keeps the battery for missile defence while ON and gives it to ship fire when OFF": "Cannot read properties of undefined (reading 'p')",
+  "the shared battery is reserved while ON whatever the threat (independent AA still pays); OFF it fires on ships past ceased fire and empty magazines": "Cannot read properties of undefined (reading 'p')"
+ },
+ "editor-built-state-reuse.cjs": {
+  "a newly built example keeps its warmed worker state when the editor assigns a save identity": "作例の設計ファイルがありません：craft_tie_ln",
+  "removing editor identity from worker state does not suppress derivation after a real design change": "作例の設計ファイルがありません：craft_tie_ln"
+ },
+ "editor-pending-placement.cjs": {
+  "cold Mandator bounds and picking stay coarse until exact worker caches hydrate without rebuilding the hull": "Expected values to be strictly equal: / true !== false",
+  "cold authored dimensions are cached and saving never asks for physical bounds": "Expected values to be strictly equal: / 1 !== 0",
+  "selecting an unprepared owned hull displays pending volume without compiling it": "cold selected hull volume"
+ },
+ "electrical-transmission-loss.cjs": {
+  "shared outlets use actual received power once and keep line heat separate from machinery heat": "11194153967.372484 != 450000000"
+ },
+ "embarked-design-core.cjs": {
+  "invalid and cyclic blueprints fail without damaging a valid performance-only legacy snapshot": "Cannot read properties of undefined (reading 'shape')"
+ },
+ "embarked-design-rts.cjs": {
+  "complete design versions distinguish ordnance, heat, mass and blueprint changes": "a changed model or performance must never reuse stale registered data",
+  "legacy short craft keys rehydrate from the carrier complement before stow and battle creation": "The expression evaluated to a falsy value: / assert.ok(row.design?.blueprint)",
+  "registration caches unchanged snapshots while noticing mutations of the same input object": "Expected \"actual\" to be strictly unequal to: / 'dsno4fg6_1iv97nx'"
+ },
+ "embarked-design-storage.cjs": {
+  "a storage failure is reported once and a successful save clears the failure state": "設計見本が見つかりません",
+  "legacy inline snapshots reload and are registered before costs and capacity are displayed": "設計見本が見つかりません",
+  "repeated squadrons share one stored blueprint and restore after the registry is cleared": "設計見本が見つかりません"
+ },
+ "embedded-external-turbine.cjs": {
+  "a longer embedded turbine uses its buried casing without changing its skin, rating or finite body": "paid input rating: undefined != 0",
+  "rotated and mirrored embedded engines keep the same enclosing geometry contract": "rotated rating: undefined != undefined"
+ },
+ "empty-surface-ledger.cjs": {
+  "an empty equipment ledger does not survey every face to derive zero devices": "physical armor and final face reports still perform the real survey",
+  "authored face armor still surveys its real face and survives save/load": "a nonempty ledger follows the normal face path"
+ },
+ "engine-audit-geometry.cjs": {
+  "a blocked exterior connector cannot invent a terminal or free outside passage": "Expected values to be strictly equal: / true !== false",
+  "a cable detours around a real narrow hull opening between its source and receiver": "route.segments is not iterable",
+  "a full outside bulkhead still obstructs a paid-machinery seam": "Expected values to be strictly equal: / true !== false",
+  "a short hull-to-paid-machinery seam has real contact caps, loss, mass and cost": "Cannot read properties of undefined (reading 'filter')",
+  "a side-fed exterior body uses its real interior contact instead of an unusable axial turn": "Cannot read properties of null (reading 'verified')",
+  "an exterior electrical connector retains full capacity when its complete terminal cap fits": "Cannot read properties of undefined (reading 'length')",
+  "an oversized exterior connector is derated to a real cap instead of supporting itself": "Expected values to be strictly equal: / false !== true",
+  "hull coverage cannot replace a full electrical contact with the paid integrated body": "Expected values to be strictly equal: / false !== true"
+ },
+ "engine-bell-appearance.cjs": {
+  "catalog input and real machinery remain independent of appearance, with force set by density efficiency": "isd_engine_0 retained input"
+ },
+ "engine-body-shape.cjs": {
+  "a cylinder remains one attached external unit with finite source delivery and unchanged rating": "The expression evaluated to a falsy value: / assert.ok(route?.ok)",
+  "complete visual engine casings and bounds are independent of the actual machinery dimensions and rating": "Expected values to be strictly equal: / false !== true",
+  "cylinder and omitted legacy frustum occupy their actual different volumes and finite capacities": "5.110324049839397e+21 != 192265470399695360000",
+  "saving and side or vertical mirrors preserve cylinder shape, volume and rating": "5.110324049839397e+21 != 1000000000000000000"
+ },
+ "engine-core-port-contact.cjs": {
+  "an oblique finite feed connects the actual narrow Onager reactor room without changing either body": "Cannot read properties of undefined (reading 'length')",
+  "an offset physical nozzle receives a full shaft from a finite outgoing core cap": "the real shaft retains the owner output capacity: 2.0893581916040837e+24 != 2.1126265434675153e+24",
+  "decimal engine faces retain a nearby finite input contact across adjacent authored lengths": "Cannot read properties of undefined (reading 'length')",
+  "the actual Imperial source and enlarged engine offset retain full caps and conserve received energy": "Cannot read properties of undefined (reading 'length')",
+  "the independent audit rejects hull-covered missing contacts and a hard object crossing": "Cannot read properties of undefined (reading 'at')",
+  "the port correction cannot supply an engine across unoccupied exterior space": "Expected values to be strictly equal: / true !== false"
+ },
+ "engine-core-render.cjs": {
+  "electrical feeds stay invisible in exterior entries, diagnostic warnings, outlines and cached previews": "Cannot read properties of undefined (reading 'segments')",
+  "only machinery-to-nozzle housings are drawn; power feeds retain their physical circuits": "The expression evaluated to a falsy value: / assert.ok(electrical.parts.length>0&&drive.parts.length===2)"
+ },
+ "engine-core-snapshot.cjs": {
+  "a canonical shared internal body snapshot retains the body, ownership, shaft modules and loss-bearing circuits": "5.110324049839397e+21 != 1000000000000000000",
+  "a forged cylindrical descriptor cannot enlarge a canonical legacy frustum body": "5.110324049839397e+21 != 163273546489824840000",
+  "a partially retained body snapshot validates against the actual clipped solid in its saved blueprint": "5.110324049839397e+21 != 85390331786666640000",
+  "canonical blueprints cannot lose physical electrical efficiency or conduit damage through a forged saved grid": "the reference circuit contains real damageable electrical hardware",
+  "duplicate core or nozzle entries cannot multiply the saved hardware or its total input": "25076375321962.812 != 500000000",
+  "explicit cylindrical integrated body ratings survive canonical and standalone snapshot cleaning": "5.110324049839397e+21 != 205083168426341700000",
+  "missing body descriptors and forged owner references cannot fall back to duplicated per-nozzle propulsion": "25076375321962.812 != 500000000",
+  "snapshot-supplied ratings, volumes and shaft limits cannot inflate a canonical body": "The expression evaluated to a falsy value: / assert.ok(core.ratedInputW<=R)",
+  "the canonical cylinder input limit accepts real internal capacity above the older frustum approximation": "5.110324049839397e+21 != 205083168426341700000"
+ },
+ "engine-core-transmission.cjs": {
+  "a clipped internal body earns input capacity only for its actual retained solid": "5.110324049839397e+21 != 85390331786666640000",
+  "a shared internal manifold connects twelve full-capacity outlets with straight shafts": "0.03829053616339584 != 0.31026993484331367",
+  "an exterior integrated engine keeps one body and nozzle with the same received-power law": "5275505916.512397 != 499068720.30337983",
+  "damaging an individual shaft stops its outlet while destroying the common body stops all outlets": "5286518316.6430235 != 250000000",
+  "explicit shaft capacity edits limit one outlet in shaft watts without duplicating the engine input": "2.427403923673713e+21 != 475000000000000000",
+  "nozzle edits and additional outlets leave the independent engine body and its electrical connection fixed": "5.110324049839397e+21 != 1000000000000000000",
+  "one obstructed nozzle leaves the other outlet connected to the same real engine": "5286523949.536191 != 250000000",
+  "one real internal engine body has one electrical input and two distinct physical nozzle transmissions": "2.427403923673713e+21 != 475000000000000000",
+  "placing mirrored angled internal bodies permits their own real electrical terminals while rejecting unrelated equipment overlap": "8.623671834103982e+21 != 100000000000000000000",
+  "saved legacy shared-nozzle owners preserve their physical body, rating and source without duplicating the plant": "5.110324049839397e+21 != 1000000000000000000",
+  "shared nozzles consume one body input, conserving electrical loss, machine heat and delivered shaft power": "5.110324049839397e+21 != 1000000000000000000"
+ },
+ "engine-density-thermal.cjs": {
+  "a powered wing adds real finite heat rejection and consumes actual cooling electricity": "value: 811934063506.264 != 811745918521.9314",
+  "connected reactor output sets available input without an authored or volume-density acceptance limit": "existing profile efficiency: 0.8000387367547532 != 0.95",
+  "fresh machinery needs a reactor for power and old grades cannot create efficiency or input permissions": "value: 0.9041093309954958 != 0.95",
+  "supplied watts keep fixed-profile conversion, useful-power inversion and one-owner heat conservation above the old rating": "existing profile efficiency: 0.9000193683773766 != 0.95"
+ },
+ "engine-electrical-seams.cjs": {
+  "a large feed cannot bypass a full thin bulkhead with a short outside skirt in the same component": "a bounded casing cannot connect two sides of the same obstructed hull component",
+  "a short seam between different physical components installs a charged finite electrical casing": "Cannot read properties of undefined (reading 'filter')",
+  "an excessive gap cannot become an unbuilt electrical connection between separate components": "The expression evaluated to a falsy value: / assert.ok(network.routes.every(r=>!r.ok))"
+ },
+ "engine-mount-support-gfx.cjs": {
+  "saved Imperial auxiliary nozzle foundations use the same real triangles in full, coded, preview, ghost and selection meshes": "Cannot read properties of undefined (reading 'shape')"
+ },
+ "engine-mount-support-worker.cjs": {
+  "a persisted profile-20 blueprint rebuilds foundation mass and thermal data in the current profile without retuning its engine": "1806757.7718560547 != 40.13920755449217"
+ },
+ "engine-runtime-revision.cjs": {
+  "a helper that mutates shared Core lazily is rejected beyond the static source boundary": "The input did not match the regular expression /lazy compatibility functions mutated shared Core/. Input: / \"TypeError: Cannot read properties of undefined (reading 'size')\"",
+  "an unknown current source helper cannot use the recorded maintenance exception": "The input did not match the regular expression /support script is not the original or explicitly recorded maintenance supplement/. Input: / 'Error: RuntimeRevision: physical data source changed: data/",
+  "generation-script authority remains the original report even if a revision record tries to update it": "The input did not match the regular expression /script hashes were relabelled/. Input: / 'Error: RuntimeRevision: physical data source changed: data/reference.js'",
+  "the archived reviewed runtime verifies independently while all nine source hashes remain the authentic generation861": "RuntimeRevision: physical data source changed: data/reference.js",
+  "the historical capsule does not substitute current runtime or catalogue bytes for its earlier sources": "RuntimeRevision: physical data source changed: data/reference.js"
+ },
+ "engine-source-pole.cjs": {
+  "a shared spherical reactor supplies constrained axial and off-axis cores at full capacity without crossing outside its actual wall": "Expected values to be strictly equal: / 0 !== 5",
+  "heavy nearly axial branches receive distinct full-size ports from one finite spherical reactor": "Expected values to be strictly equal: / 0 !== 3"
+ },
+ "engine-speed-publication.cjs": {
+  "all nine fresh profiles use funded force balance and independent published reference metadata": "imperial / false !== true",
+  "the publication gate separates reactor-input migration from speed changes without mutating the old input": "Expected values to be strictly equal: / false !== true",
+  "the speed gate retains its physical invariants for runtimes without a reactor-input migrator": "Expected values to be strictly equal: / false !== true"
+ },
+ "equipment-allocation-review.cjs": {
+  "a local hit damages only the struck face habitation aggregate and crew through common quarters damage": "The expression evaluated to a falsy value: / assert.ok(a&&b)",
+  "aggregate composite mirroring and repeated reload retain equipment shares, explicit guns and stable devices": "The expression evaluated to a falsy value: / assert.ok(q)",
+  "equipment keeps remembered plate choices but applies zero plate mass and combat armor until restored": "Expected values to be strictly equal: / 0 !== 3",
+  "explicit guns and three equipment shares reserve one face and cosmetic density changes no capability": "weapons",
+  "global fit capacity rejects a new equipment layout atomically instead of silently dropping mounts": "Expected values to be strictly equal: / true !== false",
+  "native generated rooms match the reserved footprints and depth on all six rotated faces": "port",
+  "native part limits remain atomic for legacy device layouts while area facilities keep bounded shared adapters": "Expected values to be strictly equal: / true !== false",
+  "one Apply releases earlier-face depth reservations for later faces without requiring a second synchronization": "The expression evaluated to a falsy value: / assert.ok(count(a.id)>0)",
+  "opposite thin-plate faces and adjacent corners cannot install two devices in the same internal volume": "The expression evaluated to a falsy value: / assert.ok(byFace.flat().length>0)",
+  "partial overlap with an independent native room blocks placement even when the candidate center is outside it": "The expression evaluated to a falsy value: / assert.ok(seed)",
+  "splitting and rejoining a face reserves only each child area and restores its native equipment mass": "Expected values to be strictly equal: / + actual - expected",
+  "thin habitation rooms missed by the volume sampler reserve living capacity without crediting it twice": "The expression evaluated to a falsy value: / assert.ok(rooms.length>0)",
+  "v1 mixed faces and independently placed turrets survive a current save/load without redistribution": "Expected values to be strictly equal: / 'armor' !== 'legacy'",
+  "zero allocations remove real capabilities and sensors consume physical room, mass and power": "The expression evaluated to a falsy value: / assert.ok(sensors.length>0)"
+ },
+ "equipment-surface-renderer.cjs": {
+  "an unallocated equipment skin is a low-poly connected face with luminous service points": "Cannot read properties of undefined (reading 'devices')",
+  "bounded category cues use aggregate role identities while derived guns keep their own geometry": "Cannot read properties of undefined (reading 'devices')",
+  "common role adapters retain functional volumes and exterior batches have exactly one owner": "Cannot read properties of undefined (reading 'devices')",
+  "detail quality changes only bounded service subdetails and stable installed hardware survives save/load": "Cannot read properties of undefined (reading 'boxes')",
+  "shared field and local working faces stay inside the actual patch on all six faces and rotated walls": "Cannot read properties of undefined (reading 'devices')",
+  "very large and long narrow faces coarsen the actual relief grid to the visual budget": "Cannot read properties of undefined (reading 'gridCells')",
+  "zero allocations never acquire category hardware through decorative density or seed": "Cannot read properties of undefined (reading 'devices')"
+ },
+ "example-figures-regression.cjs": {
+  "acclamator: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "arquitens: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "cr90: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "craft_arc170: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "craft_awing: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "craft_btlb: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "craft_hyena: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "craft_tie_in: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "craft_tie_ln: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "craft_tie_ln: figures after moving the last structure equal a fresh computation": "設計見本が見つかりません",
+  "craft_tie_sa: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "craft_v19: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "craft_vulture: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "craft_vwing: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "craft_xwing: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "craft_z95: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "deathstar: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "dreadnaught: computeStats figures match the recorded ones": "dreadnaught / + actual - expected",
+  "executor: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "gozanti: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "gozanti: figures after moving the first structure equal a fresh computation": "設計見本が見つかりません",
+  "gozanti: figures after moving the last structure equal a fresh computation": "設計見本が見つかりません",
+  "gr75: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "hammerhead: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "heraklon: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "imperial2: computeStats figures match the recorded ones": "imperial2 / + actual - expected",
+  "imperial: computeStats figures match the recorded ones": "imperial / + actual - expected",
+  "lh3210: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "lucrehulk: computeStats figures match the recorded ones": "lucrehulk / + actual - expected",
+  "mandator2: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "mc30c: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "mc75: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "mc80home: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "mc80liberty: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "munificent: computeStats figures match the recorded ones": "munificent / + actual - expected",
+  "nebulonb: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "onager: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "providence: computeStats figures match the recorded ones": "providence / + actual - expected",
+  "providenceDn: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "recusant: computeStats figures match the recorded ones": "recusant / + actual - expected",
+  "recusantDn: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "reptransport: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "subjugator: computeStats figures match the recorded ones": "設計見本が見つかりません",
+  "venator: computeStats figures match the recorded ones": "venator / + actual - expected"
+ },
+ "example-point-defense-stations.cjs": {
+  "mc30c PD lasers carry a firing-gas compartment inside the gunhouse with a charging entry, and no charging part": "Cannot read properties of undefined (reading '_testBuild')",
+  "mc30c retains its curated full-size PD family on the native hull": "Cannot read properties of undefined (reading '_testBuild')",
+  "munificent PD lasers carry a firing-gas compartment inside the gunhouse with a charging entry, and no charging part": "Cannot read properties of undefined (reading '_testBuild')",
+  "munificent retains its curated full-size PD family on the native hull": "Cannot read properties of undefined (reading '_testBuild')"
+ },
+ "example-prepared-figures.cjs": {
+  "every catalogue ship with surface sections has its prepared figures, bound to its row and its design": "the capital ships: 14",
+  "prepared figures of another model key are not used: the figures are computed": "ENOENT: no such file or directory, open 'data/examples/cr90/prepared.json.gz'",
+  "the fleet battle request (lite) and its statsOnly request use the prepared figures": "Expected values to be strictly equal: / 'error' !== 'fleet'",
+  "the worker flies an example on its prepared figures without the performance calculation, and they are what it computes": "Expected values to be strictly equal: / 'error' !== 'fleet'"
+ },
+ "example-saved-designs.cjs": {
+  "a missing or damaged example file is an error, never a procedural rebuild": "The validation function is expected to return \"true\". Received false / Caught error:",
+  "an example key is cached by its verified design checksum, so a changed design file is never served old figures": "作例の設計ファイルがありません：craft_tie_ln",
+  "an example opens from its saved design, exactly like a user save": "作例の設計ファイルがありません：craft_tie_ln"
+ },
+ "example-weapon-families.cjs": {
+  "CR90 native light/heavy guns and the Dreadnaught armament from the user design retain their distinct rosters": "Cannot read properties of undefined (reading '_testBuild')",
+  "GR-75 carries exactly two small turrets from the user design": "Cannot read properties of undefined (reading '_testBuild')",
+  "Lucrehulk rapid quads use the full CIS model and the LH-3210 freighter removes every gun": "Cannot read properties of undefined (reading '_testBuild')",
+  "Sphyrna uses two native bow twin heavy lasers and one aft twin light turbolaser": "Cannot read properties of undefined (reading '_testBuild')",
+  "Subjugator keeps both fixed hyper-ion cannons alongside its spherical battery refit": "Cannot read properties of undefined (reading '_testBuild')",
+  "curated CIS model-cut gun yields, cadences and native variant branches are retained": "recProw",
+  "lucrehulk preserves its curated weapon roster and native spherical seats": "Cannot read properties of undefined (reading '_testBuild')",
+  "mc30c preserves its curated weapon roster and native spherical seats": "Cannot read properties of undefined (reading '_testBuild')",
+  "mc75 preserves its curated weapon roster and native spherical seats": "Cannot read properties of undefined (reading '_testBuild')",
+  "munificent preserves its curated weapon roster and native spherical seats": "Cannot read properties of undefined (reading '_testBuild')",
+  "providence preserves its curated weapon roster and native spherical seats": "Cannot read properties of undefined (reading '_testBuild')",
+  "providenceDn preserves its curated weapon roster and native spherical seats": "Cannot read properties of undefined (reading '_testBuild')",
+  "recusant preserves its curated weapon roster and native spherical seats": "Cannot read properties of undefined (reading '_testBuild')",
+  "recusantDn preserves its curated weapon roster and native spherical seats": "Cannot read properties of undefined (reading '_testBuild')",
+  "subjugator preserves its curated weapon roster and native spherical seats": "Cannot read properties of undefined (reading '_testBuild')"
+ },
+ "exposure-measured.cjs": {
+  "the examples: the ISD's domes and tractor beam director stand out; the CR-90's and MC80's command rooms are inside": "ISD-72x 複合センサドーム（右） 0.8913"
+ },
+ "exterior-equipment-parenting.cjs": {
+  "a catalogue structure keeps its real reference dimensions through ordinary mounting and parent rotation": "面同士が交差します / false !== true"
+ },
+ "fighter-air-superiority.cjs": {
+  "a departed auto-strike target is replaced by an enemy still in the fighter home system": "\"undefined\" is not valid JSON",
+  "air superiority pursues a distant enemy formation instead of orbiting the mother ship": "\"undefined\" is not valid JSON",
+  "an actual interception closes the range and fires nose guns while both formations keep flying": "\"undefined\" is not valid JSON",
+  "an automatic fighter anti-ship sortie skims the hull at speed and returns after its finite passes": "\"undefined\" is not valid JSON",
+  "an automatic strike escort actually flies with outbound bombers and answers threats near them": "\"undefined\" is not valid JSON",
+  "automatic fighter interception prioritizes an inbound bomber over a closer passing fighter": "\"undefined\" is not valid JSON",
+  "spare fighter wings split their interception effort between simultaneous incoming attacks": "\"undefined\" is not valid JSON",
+  "with the air clear an odd-numbered fighter wing attacks a ship, then finishes its pass before changing task": "\"undefined\" is not valid JSON"
+ },
+ "fighter-attack-runs.cjs": {
+  "a fighter initially facing exactly away turns around without a zero heading or zero-speed deadlock": "\"undefined\" is not valid JSON",
+  "a natural bow attack shoots while moving, passes the hull and returns after a finite gun-only sortie": "\"undefined\" is not valid JSON",
+  "a user-designed fighter follows a moving target through a stern pass and still returns home": "Cannot read properties of undefined (reading 'entries')",
+  "above and below attack runs leave along the hull on their original safe side": "\"undefined\" is not valid JSON",
+  "an attack that misses its firing window still clears the target and returns": "\"undefined\" is not valid JSON",
+  "an explicit recall stops firing and docks through the carrier mouth": "\"undefined\" is not valid JSON",
+  "an unpowered typed fighter cannot fire during an otherwise valid attack window": "\"undefined\" is not valid JSON",
+  "loss of the target ends the attack and loss of its carrier does not strand a hovering attacker": "\"undefined\" is not valid JSON"
+ },
+ "fighter-auto-integration.cjs": {
+  "a carrier jump recalls automatic wings before launch and cancellation lets automatic sorties resume": "\"undefined\" is not valid JSON",
+  "periodic automatic planning preserves explicit standby, CAP, escort and strike missions": "\"undefined\" is not valid JSON",
+  "the world clock assigns active interception to standard player-controlled wings of every faction": "\"undefined\" is not valid JSON"
+ },
+ "fighter-follow-integration.cjs": {
+  "a carrier withdrawal leaves an already travelling offensive raid under its own raid lifecycle": "\"undefined\" is not valid JSON",
+  "a disconnected route and a destroyed carrier cannot produce an invalid or immortal following flight": "\"undefined\" is not valid JSON",
+  "a faster fighter reaches the actual stop and waits in realspace for the carrier before physically landing": "\"undefined\" is not valid JSON",
+  "a fighter completes its first flight then plots another real leg when its carrier jumps again": "\"undefined\" is not valid JSON"
+ },
+ "fighter-hyper-retreat.cjs": {
+  "canceling the carrier jump never starts an independent fighter departure": "\"undefined\" is not valid JSON",
+  "custom aircraft use their own measured drive while drive-less blueprints cannot follow": "registration",
+  "mixed wings let drive-equipped aircraft follow while aircraft without drives are left behind": "\"undefined\" is not valid JSON",
+  "partial land preserves aboard aircraft and temporarily splits only the airborne cohort": "\"undefined\" is not valid JSON",
+  "partial launch preserves aboard aircraft and temporarily splits only the airborne cohort": "\"undefined\" is not valid JSON",
+  "resupply waits for split cohorts to rejoin and then replaces casualties without reusing reserved aircraft IDs": "\"undefined\" is not valid JSON",
+  "self-powered withdrawal follows real lanes at its own drive class and lands through carrier hatches": "\"undefined\" is not valid JSON",
+  "the battle continues and point defence can hit fighters while they spool after the last carrier departs": "\"undefined\" is not valid JSON"
+ },
+ "fighter-interiors.cjs": {
+  "craft_arc170: finite physical plant, complete systems and powered flight survive a 30 second firing run": "設計見本が見つかりません",
+  "craft_awing: finite physical plant, complete systems and powered flight survive a 30 second firing run": "設計見本が見つかりません",
+  "craft_btlb: finite physical plant, complete systems and powered flight survive a 30 second firing run": "設計見本が見つかりません",
+  "craft_hyena: finite physical plant, complete systems and powered flight survive a 30 second firing run": "設計見本が見つかりません",
+  "craft_tie_in: finite physical plant, complete systems and powered flight survive a 30 second firing run": "設計見本が見つかりません",
+  "craft_tie_ln: finite physical plant, complete systems and powered flight survive a 30 second firing run": "設計見本が見つかりません",
+  "craft_tie_sa: finite physical plant, complete systems and powered flight survive a 30 second firing run": "設計見本が見つかりません",
+  "craft_v19: finite physical plant, complete systems and powered flight survive a 30 second firing run": "設計見本が見つかりません",
+  "craft_vulture: finite physical plant, complete systems and powered flight survive a 30 second firing run": "設計見本が見つかりません",
+  "craft_vwing: finite physical plant, complete systems and powered flight survive a 30 second firing run": "設計見本が見つかりません",
+  "craft_xwing: finite physical plant, complete systems and powered flight survive a 30 second firing run": "設計見本が見つかりません",
+  "craft_z95: finite physical plant, complete systems and powered flight survive a 30 second firing run": "設計見本が見つかりません",
+  "loading a modified fighter preserves its authored machinery and does not refit it again": "設計見本が見つかりません",
+  "removing a saved fighter cooling bank leaves real thermal shortfall without automatic replacement": "設計見本が見つかりません"
+ },
+ "fighter-propulsion-planning.cjs": {
+  "stock fighter summaries and fleet profiles use the same planned acceleration": "設計見本が見つかりません"
+ },
+ "fire-control-devices.cjs": {
+  "load validation: only a whole count from 1 to 64 is kept": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "the CR-90 radar: two units of ordinary parts at the measured source bounds, one device directing one turret": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "the radar parts are exterior: the stock refit puts no machinery inside them, and the flag survives save and load": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "射撃管制装置（ISD 型）: the shape of structure #670, one size; the examples carry it where the structure stood": "Cannot read properties of undefined (reading 'v')"
+ },
+ "fire-distance-hull.cjs": {
+  "a TIE/ln 300 m off an Imperial I's bow fires on it, by what is left of its bolts over 300 m": "設計見本が見つかりません",
+  "the distance to the hull: off the bow, over the deck, from inside": "Cannot read properties of undefined (reading 'p')"
+ },
+ "fit-move-seat-ui.cjs": {
+  "Imperial-class reproduction: deck turrets cross steps and slopes without losing their surface": "#128 fitX-40: no lost-surface fittings / 1 !== 0"
+ },
+ "fit-placement-attachment.cjs": {
+  "real model pivots and muzzles stay where they are when the parent moves and turns (stage C), and return with it": "Expected values to be strictly equal: / false !== true"
+ },
+ "fleet-air-copy-orders.cjs": {
+  "a battle mission is applied to one selected wing and recall immediately clears its prior firing": "\"undefined\" is not valid JSON",
+  "a wing copy keeps its own group and copies every squad, with a free wing number and fresh runtime IDs": "\"undefined\" is not valid JSON",
+  "copied developed craft keep one model identity through fleet JSON while cost and occupied space grow": "設計見本が見つかりません",
+  "invalid wing mission targets and nonfinite CAP cannot mutate an existing valid order": "\"undefined\" is not valid JSON",
+  "the direct battle-list buttons select the intended wing for a mission without issuing one to its sibling": "\"undefined\" is not valid JSON"
+ },
+ "fleet-air-restraint.cjs": {
+  "(file)": "TypeError: Cannot read properties of undefined (reading 'ywing')"
+ },
+ "fleet-air-strike-flown.cjs": {
+  "a bomber that comes out after the strike's target was chosen is sent at it too": "Cannot read properties of undefined (reading 'ywing')"
+ },
+ "fleet-battle-determinism.cjs": {
+  "a fixed-seed fleet battle with hits, missiles, power loss and heat limits keeps its recorded state every tick": "ENOENT: no such file or directory, open 'data/examples/arquitens/design.json.gz'"
+ },
+ "fleet-commit-twice.cjs": {
+  "a unit's copy owns its ramming state, as it owns its pass": "Cannot read properties of undefined (reading 'p')",
+  "committing one plan twice gives the same turn and leaves the plan as it was": "Cannot read properties of undefined (reading 'p')",
+  "committing twice, a ship that rams: the same turn, the plan untouched": "Cannot read properties of undefined (reading 'p')",
+  "committing twice, an attack run from far apart: the same turn, the plan untouched": "Cannot read properties of undefined (reading 'p')",
+  "committing twice, the corvettes meeting within the turn: the same turn, the plan untouched": "Cannot read properties of undefined (reading 'p')"
+ },
+ "fleet-cost-refresh.cjs": {
+  "a 100 to 200 refresh blocks a 150-limit battle before any world is created": "REFERENCE_ASSETS is not defined",
+  "a 300 to 100 refresh permits a formerly over-limit quote and uses the updated price": "REFERENCE_ASSETS is not defined",
+  "a current over-limit price blocks immediately without asking a worker to rebuild it": "REFERENCE_ASSETS is not defined",
+  "an old carried-ship quote marks its carrier and fleet totals pending, then clears after refresh": "REFERENCE_ASSETS is not defined",
+  "current compact descriptors have current prices while still requiring a physical combat profile": "REFERENCE_ASSETS is not defined",
+  "old example prices retain their provenance and cannot decide an active cost limit": "REFERENCE_ASSETS is not defined",
+  "price-model changes invalidate same-profile-version examples until a fresh worker price arrives": "REFERENCE_ASSETS is not defined",
+  "the enemy independently blocks departure when its fresh price exceeds the same limit": "REFERENCE_ASSETS is not defined",
+  "the real English catalog translates the entire pending-price label and retains the amount": "REFERENCE_ASSETS is not defined",
+  "unchanged current examples enter synchronously without a refresh or pending label": "REFERENCE_ASSETS is not defined",
+  "unselected old examples do not rebuild or affect either side of the final cost check": "REFERENCE_ASSETS is not defined"
+ },
+ "fleet-ctg-formation.cjs": {
+  "joint pacing honours the speed selected for the slowest task group": "The expression evaluated to a falsy value: / assert.ok(slow>0&&slow<=700*.4*.85)",
+  "the live joint controller tracks separate centres and limits its leader to the slower group": "The expression evaluated to a falsy value: / assert.ok(info.speed>0&&info.speed<=700*.85)"
+ },
+ "fleet-gun-projectiles.cjs": {
+  "(file)": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:"
+ },
+ "fleet-independent-engagement.cjs": {
+  "a combined task group attack remains an explicit target instruction": "The expression evaluated to a falsy value: / assert.ok(f.own.every(u=>u.firingAt===f.foe[1].id))",
+  "ceasefire also stops missile launch and stored energy can fund moving shots while recharge is limited": "The expression evaluated to a falsy value: / assert.ok(v.lastShot?.gun>0)",
+  "explicit task-group and individual attack orders take precedence over automatic forward targets": "The expression evaluated to a falsy value: / assert.ok(f.own.every(u=>u.firingAt===f.foe[1].id))",
+  "forward targets are preferred but real gun arcs and fallback bearings still apply": "a nearer rear target must not steal the default forward engagement / 'u7' !== 'u6'",
+  "legacy tactical fleet battles use per-ship forward targeting and continue fire while moving": "Expected values to be strictly equal: / 'rear' !== 'b'",
+  "move, hold, course and escort orders keep firing at valid targets without needing to stop": "move",
+  "ships in one automatic task group engage the enemies ahead of their own bows independently": "Expected values to be strictly equal: / null !== 'u7'"
+ },
+ "fleet-loadout-separation.cjs": {
+  "all example definitions keep reference complements outside their blueprints and builds stay empty": "Cannot read properties of null (reading 'air')",
+  "every direct example ship builder returns an empty hull rather than hidden embarked forces": "The expression evaluated to a falsy value: / assert.ok(examples.length>=20)"
+ },
+ "fleet-localization.cjs": {
+  "built-in equipment names translate inside damage reports without changing design data": "ISD-72x 複合センサドーム（右） => ISD-72x 複合センサドーム（右）"
+ },
+ "fleet-missiles-arrive.cjs": {
+  "a launch strikes nothing until the salvo has flown to its target": "Cannot read properties of undefined (reading 'p')",
+  "a round that steps across the target's reach lands instead of circling it": "Cannot read properties of undefined (reading 'p')",
+  "a salvo carries the part its ship aims at and the range it aimed from": "Cannot read properties of undefined (reading 'p')",
+  "a salvo that runs out of range delivers nothing": "Cannot read properties of undefined (reading 'p')",
+  "a salvo whose target is gone is lost with it": "Cannot read properties of undefined (reading 'p')",
+  "an AI ship that aims at a large target's bridge sends its missiles there too": "Cannot read properties of undefined (reading 'p')",
+  "missiles at the trial's flown ship fly in the battle as at any other ship, and strike when they arrive": "Cannot read properties of undefined (reading 'p')",
+  "point defence shoots the salvo down in flight, not at the launch": "Cannot read properties of undefined (reading 'p')",
+  "salvos in flight carry over a committed turn of the fleet battle screen": "Cannot read properties of undefined (reading 'p')",
+  "the arriving salvo uses its launch range: without it the strike gathers on the bridge": "Cannot read properties of undefined (reading 'p')"
+ },
+ "fleet-orders-localization.cjs": {
+  "setup and battle CTG formation controls translate separately from internal task-force formations": "voyCostText is not defined",
+  "the actual design statistics show the same simultaneous engagement capacity used by combat": "Expected values to be strictly equal: / 0 !== 2"
+ },
+ "fleet-profile-refresh.cjs": {
+  "lite patrol and escort assets request full physical figures for compact catalogue rows": "Expected values to be strictly equal: / true !== false"
+ },
+ "fleet-ram-judge.cjs": {
+  "the Sphyrna example carries thicker plating on its hammer only": "設計見本が見つかりません"
+ },
+ "fleet-record-release.cjs": {
+  "(file)": "Error: ENOENT: no such file or directory, open 'data/examples/hammerhead/design.json.gz'"
+ },
+ "flight-controls-ui.cjs": {
+  "jump readiness shows the hyperdrive charge and the burst to half light speed instead of the old seventy-percent speed gate": "Cannot read properties of undefined (reading 'p')"
+ },
+ "floating-placed-warning.cjs": {
+  "the Munificent: two floating machinery paths, one warning that selects their nozzles": "two items placed with a part: / 0 !== 2"
+ },
+ "foil-pivot-ui.cjs": {
+  "background geometry updates preserve and rebuild an active stowed preview": "Expected values to be strictly equal: / 0 !== 1",
+  "removing or converting the last S-foil clears its stowed preview when the engine catches up": "Expected values to be strictly equal: / 'stow' !== null"
+ },
+ "ground-combat.cjs": {
+  "a designed vehicle registers as a vehicle type, rides in companies and survives a reload": "Cannot read properties of undefined (reading 'info')",
+  "a fleet battle landing needs space superiority and takes the world when won": "\"undefined\" is not valid JSON",
+  "landing craft that stay aboard in a fleet battle still carry its landings": "\"undefined\" is not valid JSON",
+  "landings still under way when the fleet battle ends are fought out at once": "\"undefined\" is not valid JSON",
+  "vehicle stats follow the design: armour, power, drive and weapon scale": "the fittings scale through Core.fitSpec"
+ },
+ "gun-feed-physics-review.cjs": {
+  "a gunhouse holds its share of the charge at the compartment's own density, never more than the whole": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "a mount carries its own input factor: a laser's is the plant's efficiency alone, a turbolaser's its charge factor over it": "ENOENT: no such file or directory, open 'data/examples/hammerhead/design.json.gz'",
+  "granted its rated input, each mount fills at its own rate and is charged its own input": "ENOENT: no such file or directory, open 'data/examples/hammerhead/design.json.gz'"
+ },
+ "gun-hit-in-space.cjs": {
+  "a ship holding its velocity sits on the aim point: it is hit exactly as a ship at rest": "Cannot read properties of undefined (reading 'p')",
+  "a ship not observed for more than a step starts a new track": "Cannot read properties of undefined (reading 'p')",
+  "a small offset changes the chance only a little: no jump from the formula used with no offset": "Cannot read properties of undefined (reading 'p')",
+  "a sudden change of speed, up or down, moves a small ship off the aim point": "Cannot read properties of undefined (reading 'p')",
+  "an aim point outside the hull but near its long side is integrated over every direction (checked against sampling)": "Cannot read properties of undefined (reading 'p')",
+  "the offset is the miss of a shot led on the old velocity, taken over the time of flight": "Cannot read properties of undefined (reading 'p')"
+ },
+ "gun-rule-rows.cjs": {
+  "a B-wing's ion guns keep each its own hold; one rule stays one row": "設計見本が見つかりません",
+  "a TIE/in's lasers of two barrels keep two rules: beyond the short ones' reach only the long ones' share is left": "設計見本が見つかりません"
+ },
+ "gun-stage1b.cjs": {
+  "a fast fed gun fires more than its one stored volley in a step, and its input is its charge plus its turret heat": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "a shield stays under fire for fireQuietS after a hit": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "a turbolaser's charging room only takes room: losing it does not stop the gun": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "the example profiles: fed mounts carry their turret heat, fed modules the input of a volley, rates held by the plant": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "the turret heat is the battle copy's own: a plan committed twice does not share it": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'"
+ },
+ "gunnery-accuracy.cjs": {
+  "surface mounts share the same accuracy and retain their physical firing arcs": "0.8103178979859151 != 0.8526071219354566",
+  "the production tactical and strategic fleet clocks apply the shared 50% law once": "93.4572933630179 != 21.315178048386414"
+ },
+ "hatch-open-area-roundtrip.cjs": {
+  "an invalid stored area is refused": "Cannot set properties of undefined (setting 'openArea')",
+  "resizing the hull structure scales the area with the opening": "Cannot read properties of undefined (reading 'hullData')",
+  "the measured opening area survives loading and saving again": "the Providence stores measured openings"
+ },
+ "heat-running.cjs": {
+  "a ship left to itself runs balanced: full running only on an order": "Cannot read properties of undefined (reading 'p')",
+  "a ship with enough cooling is not held back in either mode": "Cannot read properties of undefined (reading 'p')",
+  "balanced running counts the heat of hits: a ship taking hits holds back further than its own heat alone asks": "Cannot read properties of undefined (reading 'p')",
+  "balanced running holds the heat made within the rejection capacity of a ship with too little cooling": "Cannot read properties of undefined (reading 'p')",
+  "full running ignores heat until the store is half full, then warns and returns to balanced running": "Cannot read properties of undefined (reading 'p')"
+ },
+ "heat-wing-power-curve.cjs": {
+  "a stored profile without a converter rating falls back to 0.015; a stored rating is kept": "設計見本が見つかりません",
+  "on a small craft the wings draw 0.005 of their rating and the internal converters 0.015; the fleet profile keeps it": "設計見本が見つかりません"
+ },
+ "hud-localization.cjs": {
+  "every hyperspace phase translates its composed destination, speed and countdown": "Cannot read properties of undefined (reading 'p')",
+  "piloting HUD translates complete design names, controls, power menus and keyboard help": "trialStartFree is not defined"
+ },
+ "hull-outer-surface-contact.cjs": {
+  "(file)": "Error: 設計見本が見つかりません"
+ },
+ "hull-resize-statistics.cjs": {
+  "a resize at which a bevel or trench would leave the loader range is refused and changes nothing": "設計見本が見つかりません",
+  "after a resize the statistics of the reused object equal those of a fresh copy": "設計見本が見つかりません",
+  "doubling a hull with a metre bevel (frigate) or a proportional bevel (destroyer) multiplies its volume by 8": "設計見本が見つかりません",
+  "the editor resize shows the refusal instead of changing the hull": "設計見本が見つかりません"
+ },
+ "hull-strike-judgment.cjs": {
+  "M-8 a proximity burst that comes through carries the damage scale": "Cannot read properties of undefined (reading 'p')",
+  "M-9 on the strategic map: a warhead from astern wrecks the stern section, one from ahead the bow": "Cannot read properties of undefined (reading 'p')",
+  "a CR-90: a path 200 m clear of its plating is a miss (it was struck within 300 m of the centre)": "Cannot read properties of undefined (reading 'p')",
+  "a warhead from astern bursts on the stern section; with no strike point the draw stands": "Cannot read properties of undefined (reading 'p')",
+  "the hull turns with the ship (yaw), and a path that starts inside strikes at once": "Cannot read properties of undefined (reading 'p')"
+ },
+ "hyper-charge.cjs": {
+  "a profile with no hyperdrive needs no charge, whatever its mass; a Dj-less profile with a drive needs the burst": "Cannot read properties of undefined (reading 'p')",
+  "a stock Imperial charges at rest at the game step without heating its store past governStart": "Expected values to be strictly equal: / + actual - expected",
+  "a stock hull with a drive but no Dj (CR90) needs the burst term and charges to full at the game step, NaN-safe and below governStart": "Cannot read properties of undefined (reading 'p')",
+  "a stock ship's full charge is 10 s of Dj plus the kinetic energy at 0.5c of its mass, its load and its tow": "imperial scale: 1.9506271535059697e+28 vs 7.992e+26",
+  "charging is booked as reactor generation: its electrical energy, 4% reactor heat and the fuel for both": "Cannot read properties of undefined (reading 'p')",
+  "charging stops where the fuel runs out": "Cannot read properties of undefined (reading 'p')",
+  "design statistics count the whole design mass in the charge, wing conduits and actuators included, as the fleet profile does (X-wing)": "ENOENT: no such file or directory, open 'data/examples/craft_xwing/design.json.gz'",
+  "design statistics: the charge is the jump field plus the burst at the design mass, filled from the whole spare (A-wing; a TIE/ln has no drive)": "ENOENT: no such file or directory, open 'data/examples/craft_awing/design.json.gz'",
+  "the reactor heat of charging is governed: a hotter ship charges slower, none at governEnd; a hull that rejects nothing stops at its store's room": "Cannot read properties of undefined (reading 'p')"
+ },
+ "hyperspace-copy-ui.cjs": {
+  "actual rendered ship, group and spectator waiting states name power, charge and alignment, never speed": "Cannot read properties of undefined (reading 'p')"
+ },
+ "hyperspace-space-rules.cjs": {
+  "(file)": "TypeError: Cannot read properties of undefined (reading 'p')"
+ },
+ "imperial-2300g.cjs": {
+  "both 2300 G examples obtain their acceleration from enlarged ordinary engine volume and final physical mass": "RuntimeRevision: physical data source changed: data/reference.js"
+ },
+ "imperial-engine-bay.cjs": {
+  "actual indexed structure rendering has no horizontal sheet across the engine openings": "Cannot read properties of undefined (reading 'build')",
+  "both Imperial recipes remove the real engine-bay sheet by correcting only the upper opening lower edge": "Cannot read properties of undefined (reading 'build')"
+ },
+ "imperial-engine-layout.cjs": {
+  "renaming the actual Onager main body and outer nozzles preserves every physical shaft route": "Cannot read properties of undefined (reading 'shape')",
+  "saved actual ISD and Onager designs keep the complete auxiliary bodies between the actual main shaft paths": "p169>p51 / true !== false",
+  "the actual Onager machinery puts one engine body directly forward of each of its five nozzles": "Cannot read properties of undefined (reading 'build')",
+  "the ordinary ISD machinery recipe has one large main body and two independent paired auxiliary bodies": "1.007663622449847 != 1",
+  "three real electrical inputs feed seven independent mechanical routes and survive saving": "Expected values to be strictly equal: / 9 !== 3"
+ },
+ "imperial-i-ii-remodel.cjs": {
+  "インペリアルII級 is the user remodel with the bridge, sensors and tractor control made into parts": "Cannot read properties of undefined (reading 'build')",
+  "インペリアルI級 is the user remodel with the bridge, sensors and tractor control made into parts": "Cannot read properties of undefined (reading 'build')"
+ },
+ "imperial-layout-publication.cjs": {
+  "both source-stage constructors satisfy the independently archived uploaded layout": "IMPERIAL_USER_LAYOUT is not defined",
+  "the publication layout guard rejects a moved structure, gun, nozzle skin or wrong main battery": "IMPERIAL_USER_LAYOUT is not defined"
+ },
+ "imperial-selector-ui.cjs": {
+  "Imperial I and II have exactly one distinct native editor example each": "Expected values to be strictly equal: / + actual - expected",
+  "fleet selection retains separate canonical keys and names for the two Imperial variants": "The input did not match the regular expression /<option value=\"imperial\" >インペリアルI級<\\/option>/. Input: / '<option value=\"current\">現在の設計</option><optgroup label=\"作例\"><option value=\"allegiance\" >Allegian",
+  "modern Imperial metadata suppresses the obsolete model credit without hiding Executor provenance": "The \"string\" argument must be of type string. Received type undefined (undefined)",
+  "native editor example requests preserve the selected variant through the worker boundary": "Cannot read properties of null (reading 'reference')"
+ },
+ "interior-incremental.cjs": {
+  "an Imperial-style example keeps its engine foundations and rooms equal to a full recompute after moves": "ENOENT: no such file or directory, open 'data/examples/acclamator/design.json.gz'"
+ },
+ "interior-placement-modes.cjs": {
+  "a lost host is diagnosed without deleting the part or changing its original dimensions": "Expected values to be strictly equal: / false !== true",
+  "a small internal obstacle cannot hide between the aircraft clearance corner probes": "Expected values to be strictly equal: / + actual - expected",
+  "clip excludes fixed machinery from both effective volume and picking geometry": "形状の検証に失敗しました。位置または寸法を変更してください / false !== true",
+  "fixed power cells retain their real size and reject too-small hosts or other equipment": "Expected values to be strictly equal: / + actual - expected",
+  "fixed reactors and engines reject clip and volume-preserving deformation through Core": "Expected values to be strictly equal: / + actual - expected"
+ },
+ "launcher-line-machines.cjs": {
+  "a sensor dome, then an engine, set in a launcher's line close it; clear of the line they do not": "ENOENT: no such file or directory, open 'data/examples/acclamator/design.json.gz'"
+ },
+ "legacy-shield-attachment.cjs": {
+  "legacy localShield keeps its exterior attachment when the parent moves and rotates": "0,5.5,4 vs 5,5.5,4",
+  "legacy shield copying remaps references and keeps the compatibility attachment after reload": "50,5.5,4 vs 53,5.5,4",
+  "legacy shield keeps its exterior attachment when the parent moves and rotates": "0,5.5,4 vs 5,5.5,4"
+ },
+ "light-ship-engine-layout.cjs": {
+  "a thin imported surface cannot change the solid-side parity of an interior CR90 engine point": "Cannot read properties of undefined (reading 'build')",
+  "cr90 installs enlarged independent ordinary engines immediately inside every original nozzle": "Cannot read properties of undefined (reading 'build')",
+  "hammerhead installs enlarged independent ordinary engines immediately inside every original nozzle": "Cannot read properties of undefined (reading 'build')"
+ },
+ "link-cleanup.cjs": {
+  "removing a gun or a part drops the lines that end on it, and keeps the others": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'"
+ },
+ "load-cache.cjs": {
+  "a gfx-only source change invalidates prior persistent geometry identity": "作例の設計ファイルがありません：gozanti",
+  "a trial of the design on the drawing board reuses the figures the editor already has": "Expected values to be strictly equal: / 'built' !== 'editor'",
+  "an example built once is served from the disk cache on the next visit, with the same design and model": "作例の設計ファイルがありません：gozanti",
+  "records of other sources are not served: any change to the engine files starts afresh": "作例の設計ファイルがありません：gozanti",
+  "without IndexedDB everything is built as before": "作例の設計ファイルがありません：gozanti",
+  "without a verified startup snapshot no persistent records are read or overwritten": "作例の設計ファイルがありません：gozanti"
+ },
+ "lossy-cooling-reservation.cjs": {
+  "ordinary and partially used cooling loads on one lossy feed each accrue only their own actual loss": "275000000000000030 != 1000000000000000000"
+ },
+ "lowered-bays-capacity.cjs": {
+  "dreadnaught: the lowered bay holds at least 12 craft and opens at the skin": "The expression evaluated to a falsy value: / assert.ok(bottom.length>=1)",
+  "onager: the lowered bay holds at least 14 craft and opens at the skin": "ENOENT: no such file or directory, open 'data/examples/onager/design.json.gz'"
+ },
+ "machinery-own-reactor.cjs": {
+  "the TIE/ln design of 2026-11-27 reports its drives in its reactor; the user's fixed design, the example now, does not": "設計見本が見つかりません"
+ },
+ "mandator-battery-layout.cjs": {
+  "an obsolete twin ion or duplicated heavy emplacement cannot pass the current layout guard": "Expected values to be strictly equal: / true !== false",
+  "side ball pitch keeps the neutral pose in arc, valid rotation matrices and the same embedded centre after saving": "ball720 / false !== true",
+  "the actual published Mandator has clear batteries, compact foundations and balanced side ball mounts": "mainIonVolley, completeBaseFootprintsAboveStructure, neutralMuzzleRaysClear, sideSphericalIons, sideBallJointsAndEmbedding / false !== true",
+  "the archived v23 Mandator combines the batteries without changing main/ion or per-barrel PD energy": "pd / + actual - expected",
+  "the geometry survey rejects visible burial and real tall foundations on an independent flat hull": "Expected values to be strictly equal: / false !== true"
+ },
+ "mandator-example-refit.cjs": {
+  "Mandator II derives its requested output, shield storage and salvo from physical equipment": "ENOENT: no such file or directory, open 'data/examples/mandator2/design.json.gz'",
+  "Mandator declared battery is the user dorsal battery plus the filled ventral keel": "136800 != 132640",
+  "Mandator reactor volume and shield dissipation survive saving without reauthoring a custom design": "ENOENT: no such file or directory, open 'data/examples/mandator2/design.json.gz'",
+  "shield processing follows each physical device health, trips and granted input": "Expected values to be strictly equal: / + actual - expected"
+ },
+ "mandator-layout-publication.cjs": {
+  "earlier catalogue and figures remain authentic historical inputs rather than being relabelled as the new Mandator generation": "data/reference.js retained physical source for the historical runtime / + actual - expected",
+  "the battery history neither substitutes later live files nor accepts altered archived catalogue bytes": "data/reference.js retained physical source for the historical runtime / + actual - expected",
+  "the historical Mandator-only catalogue entry authenticates its actual battery-layout capture and original controls": "data/reference.js retained physical source for the historical runtime / + actual - expected",
+  "the historical fresh Mandator archive authenticates its battery geometry and complete physical audit": "data/reference.js retained physical source for the historical runtime / + actual - expected"
+ },
+ "mandator2-user-exterior.cjs": {
+  "(file)": "Error: ENOENT: no such file or directory, open 'data/examples/mandator2/design.json.gz'"
+ },
+ "map-craft-missile-fuse.cjs": {
+  "(file)": "Error: 設計見本が見つかりません"
+ },
+ "map-judgments.cjs": {
+  "(file)": "TypeError: Cannot read properties of undefined (reading 'p')"
+ },
+ "map-localization.cjs": {
+  "military hierarchy uses TF / CTF, with consistent air and formation terminology": "The input was expected to not match the regular expression /\\btask groups?\\b/i. Input: / 'Select <b>CTF-1</b> in the <b>Operations Map</b> list. Tapping a blue chevron on the map selects that one task"
+ },
+ "map-missile-guidance.cjs": {
+  "beyond the seeker's 10 km with no slot nothing is guided: the flown ship is told so": "\"undefined\" is not valid JSON",
+  "in flight: a radar round whose ship is lost turns heat-seeking within 10 km, and flies on unguided beyond it": "\"undefined\" is not valid JSON",
+  "the Venator (7 slots) launches radar-guided at a ship; the Arquitens (no slot) heat-seeking within 10 km": "\"undefined\" is not valid JSON"
+ },
+ "map-strafe-land.cjs": {
+  "C-6 a craft's ion bolt carries its whole charge to its reach, in the fleet battle as on the map": "設計見本が見つかりません",
+  "a pass at speed lands only while in reach; a slow approach reports when it first fires": "Cannot read properties of undefined (reading 'p')",
+  "a small ship is missed more: the spread on its shadow, the aim thrown off by the craft's own fire, and fire held below the least share": "Cannot read properties of undefined (reading 'p')",
+  "the bolts fade as in the fleet battle: the map's rule for each gun is its fleet profile's, and nearer lands more": "設計見本が見つかりません",
+  "the gas goes by the lasers' fire alone: with the laser gas spent, the Y-wing's ion guns fire and take no gas": "its ion guns fire"
+ },
+ "menu-consolidation.cjs": {
+  "inspection links never send the player to 系統": "設計見本が見つかりません",
+  "spacecraft have no keel; the framing carries the strength and its mass": "設計見本が見つかりません",
+  "the designer tabs: 表面 is a sub-menu of 編集, 搭載 and 地上部隊 are gone": "The input did not match the regular expression /const EDIT_SUB = \\[\\['edit', '部品'\\], \\['surface', '表面'\\]\\];/. Input: / '// ---- src/47_input.js ----\\n' +"
+ },
+ "military-acceleration-gates.cjs": {
+  "the baseline really contains twelve retained catalogue rows and twenty-four retained figures": "data/reference.js retained physical source for the historical runtime / + actual - expected"
+ },
+ "military-acceleration-publication.cjs": {
+  "downloadable canonical blueprints and their journals match the published catalogue and exact release": "ENOENT: no such file or directory, open 'docs/benchmarks/capital-examples-energy-refit.json'",
+  "military acceleration follows actual machinery and completed mass with finite structural, inertial and cooling limits": "ENOENT: no such file or directory, open 'docs/benchmarks/capital-examples-energy-refit.json'",
+  "the complete catalogue records actual measurements and distinguishes constructor calls from saved-layout replays": "ENOENT: no such file or directory, open 'docs/benchmarks/capital-examples-energy-refit.json'"
+ },
+ "military-engine-weapon-clearance.cjs": {
+  "the published military examples keep enlarged engines clear of actual gun meshes and neutral shots": "ENOENT: no such file or directory, open 'docs/benchmarks/capital-examples-energy-refit.json'"
+ },
+ "mirrored-engine-connection-ui.cjs": {
+  "an unselected nozzle automatically binds a unique declared core without duplicating its rated input": "two outlets share one core rating"
+ },
+ "missile-extend-return.cjs": {
+  "the fleet battle: a salvo at a ship 800 m abeam of the launcher now arrives": "Cannot read properties of undefined (reading 'p')"
+ },
+ "missile-launcher-ui.cjs": {
+  "all native angle-control text and the VLS choice translate to English": "designPlacementActive is not defined",
+  "bulk angle changes affect selected compact launchers and leave other fittings alone": "designPlacementActive is not defined",
+  "gamepad focus nudges the same native number field and completes the normal edit transaction": "designPlacementActive is not defined",
+  "invalid and stale angle inputs cannot alter unrelated or surface-only equipment": "designPlacementActive is not defined",
+  "pitch editing follows linked mirrors and groups a drag into one Undo transaction": "designPlacementActive is not defined",
+  "placement and carried settings preserve launch pitch while a new placement can use another angle": "designPlacementActive is not defined"
+ },
+ "missile-seekers-torpedo-flight.cjs": {
+  "a heat missile that bursts on a TIE takes the section of one of its engines; a blind anti-radiation round flies straight": "設計見本が見つかりません",
+  "a heat round holds to its target with 1 from dead astern and MISSILE_SEEK.heatBase head-on": "設計見本が見つかりません",
+  "a passive round is guided only while the track on its launcher stands": "設計見本が見つかりません",
+  "a radar-locked round is guided while the launcher keeps the target in its 30° cone and bursts on the structure; a passive one homes on the locker's sensor": "設計見本が見つかりません",
+  "a ship engaging a craft tracks it with its sensors: the craft may fire a passive round at that ship's sensor": "設計見本が見つかりません",
+  "a ship's torpedo leaves at a craft's speed, slows with distance and turning, steers by proportional navigation at a ship and flies straight at a craft": "Cannot read properties of undefined (reading 'p')",
+  "a strike carries one torpedo and one self-defence missile a tube (user「対艦攻撃も自衛用のミサイルを搭載して魚雷と混載」)": "設計見本が見つかりません",
+  "craftMissileChoice: passive at whatever tracks us (any direction), heat within 60° of the nose, radar fixed to the nose for a craft with a sensor": "設計見本が見つかりません",
+  "seeker aims: heat goes for structure, an engine or a weapon of a ship and an engine of a craft; radar for a sensor or a point-defence mount": "設計見本が見つかりません",
+  "the load follows the mission: air superiority missiles (radar-guided first on a craft with a sensor), sensor suppression radar-guided, strike torpedoes and bombs": "設計見本が見つかりません"
+ },
+ "missile-single-release.cjs": {
+  "a disabled round coasts: it keeps its speed and no longer speeds up (the fleet battle and the strategic battle)": "Cannot read properties of undefined (reading 'p')",
+  "a disabled torpedo no longer slows, and a disabled round's life reaches the end of its range": "Cannot read properties of undefined (reading 'p')"
+ },
+ "moncal-engine-acceleration.cjs": {
+  "mc30c buys its stock propulsion through installed ordinary bodies and preserves source output": "Cannot read properties of undefined (reading 'build')",
+  "mc75 buys its stock propulsion through installed ordinary bodies and preserves source output": "Cannot read properties of undefined (reading 'build')",
+  "mc80home buys its stock propulsion through installed ordinary bodies and preserves source output": "Cannot read properties of undefined (reading 'build')",
+  "mc80liberty buys its stock propulsion through installed ordinary bodies and preserves source output": "Cannot read properties of undefined (reading 'build')"
+ },
+ "moncal-reference-armament.cjs": {
+  "mc80home allocates the full firing charge for every diagram turbolaser and ion cannon, and none for its lasers": "Cannot read properties of undefined (reading 'build')",
+  "mc80home replaces the old broadside batteries with all annotated spherical mounts on both faces": "Cannot read properties of undefined (reading 'build')",
+  "mc80home seats every marked gun on the unchanged native ship surface near its plan position": "Cannot read properties of undefined (reading 'build')",
+  "mc80liberty allocates the full firing charge for every diagram turbolaser and ion cannon, and none for its lasers": "Cannot read properties of undefined (reading 'build')",
+  "mc80liberty replaces the old broadside batteries with all annotated spherical mounts on both faces": "Cannot read properties of undefined (reading 'build')",
+  "mc80liberty seats every marked gun on the unchanged native ship surface near its plan position": "Cannot read properties of undefined (reading 'build')"
+ },
+ "named-example-armament.cjs": {
+  "Acclamator has twelve 200 GT quads and twelve twin PD stations across both brim edges": "設計見本が見つかりません",
+  "ISD has six 175 TT twins, two ion twins, paired quad broadsides, nine triples and twin PD": "imperial neighbouring authored gun models have a physical gap: #107 / #109",
+  "Nebulon B uses exactly three 200 GT twins and five twin PD mounts": "設計見本が見つかりません",
+  "Venator preserves eight DBY twins, mounts the two 70TT×2 side guns and charged trench singles, and distributes PD": "140 != 139.9632495237873"
+ },
+ "navigation-itinerary.cjs": {
+  "ETA distinguishes the current segment from remaining travel and an unreachable destination is rejected atomically": "\"undefined\" is not valid JSON",
+  "a branch journey arrives in realspace and cannot continue until a new jump command recharges the drive": "\"undefined\" is not valid JSON",
+  "a coarse first update migrates an old in-flight route before advancing past its mandatory stop": "\"undefined\" is not valid JSON",
+  "an uninterrupted main route passes intermediate systems in one transit, while mixed routes stop at junctions": "\"undefined\" is not valid JSON",
+  "carrier-follow craft stop at each actual segment and start a new spool if the carrier has moved on": "\"undefined\" is not valid JSON",
+  "cross-system raids cannot bypass a mandatory intermediate stop, while a single continuous segment remains available": "\"undefined\" is not valid JSON",
+  "fine and coarse updates both end at the same mandatory stop without automatic continuation": "\"undefined\" is not valid JSON",
+  "legacy full-route spool and in-flight snapshots migrate to the next unpassed stop without moving the ship": "\"undefined\" is not valid JSON",
+  "native Galaxy and Rts paths share mandatory-stop rules while preserving each original graph": "\"undefined\" is not valid JSON"
+ },
+ "navigation-ui.cjs": {
+  "the actual fleet-card jump handler resumes the saved final destination through a fresh first-segment command": "Cannot read properties of undefined (reading 'key')"
+ },
+ "onager-fixed-axis-runtime.cjs": {
+  "the RTS result clock finishes the physical laser without moving ships, charging peers, or reopening the battle": "Expected values to be strictly equal: / 3 !== 36"
+ },
+ "onager-generated-profile.cjs": {
+  "generated Onager has two actual125PT profiles, a finite Venator plant and its long physical charging time": "Cannot read properties of undefined (reading 'p')",
+  "the actual generated Onager stores 250 PT and emits 98% of it over ten seconds in coarse and fine steps": "Cannot read properties of undefined (reading 'p')",
+  "the actual generated Subjugator can release one ion cannon without consuming its other charged store": "Cannot read properties of undefined (reading 'p')"
+ },
+ "onager-layout.cjs": {
+  "(file)": "TypeError: Cannot read properties of undefined (reading 'build')"
+ },
+ "paint-decals.cjs": {
+  "a decal is the hull surface inside its rectangle, lifted along the normal, mapped to its atlas slot": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "a painted gun and a painted equipment part take their colour; the alpha byte (material) is kept": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "broken decal data is refused on load": "The input did not match the regular expression /塗装・エンブレム/. Input: / \"Error: ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'\"",
+  "decals and their images survive a save and a load, and an unused image is not kept": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "decals stack in the order of the list, and the order survives a save and a load": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'"
+ },
+ "part-angle-wrap.cjs": {
+  "the BTL-A4 example keeps its ring braces turned": "設計見本が見つかりません"
+ },
+ "part-role-marks.cjs": {
+  "the examples carry the marks their names gave (ISD comms room; Lucrehulk and LH-3210 droid cores; tractor controllers by their equipment)": "Expected values to be strictly deep-equal: / + actual - expected"
+ },
+ "placement-no-fit.cjs": {
+  "refused placed engines on a powered example (cr90) give no rated thrust; unplaced example engines are unchanged": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'"
+ },
+ "placement-physics-preserved.cjs": {
+  "a real attachment diagnosis does not replace the retained framing and longitudinal calculations": "real contact area: undefined != 100",
+  "saved legacy hull retains framing, strength, propulsion and thermal budgets from main": "stats.mass: 226040.9490720924 != 28622.99519296067",
+  "saved owned hull retains framing, strength, propulsion and thermal budgets from main": "stats.mass: 226040.94907209204 != 28622.995192960658"
+ },
+ "placement-worker-integration.cjs": {
+  "a batch cannot hide an interior collision by reusing the first candidate ghost ID": "Expected values to be strictly equal: / + actual - expected"
+ },
+ "planet-gravity.cjs": {
+  "a craft trades height for speed: climbing it slows, diving it gains, ½v² + g·h kept": "設計見本が見つかりません",
+  "a ship that loses power loses its lift over GRAVITY.liftFade seconds (minutes), is counted shot down when it is gone, and its wreck strikes the planet with the potential energy it lost": "Cannot read properties of undefined (reading 'p')",
+  "a ship with power is held by its repulsorlift: it keeps its height": "Cannot read properties of undefined (reading 'p')",
+  "a thermal cut-out does not take the lift at once: it holds for GRAVITY.liftHold seconds, then fades; power back resets it": "Cannot read properties of undefined (reading 'p')",
+  "lift comes back with the power, and a ship out of action for another reason keeps its lift": "Cannot read properties of undefined (reading 'p')",
+  "once the lift is gone the fall is free: potential energy lost is speed gained": "Cannot read properties of undefined (reading 'p')",
+  "the wreck of a destroyed ship falls too, keeping the way it had": "Cannot read properties of undefined (reading 'p')",
+  "without a planet the earlier rule stands (a disabled ship sinks at HULL_FALL.g)": "Cannot read properties of undefined (reading 'p')"
+ },
+ "power-loss-stays-in-battle.cjs": {
+  "a highly automated ship that only lost power stays in the fight": "Cannot read properties of undefined (reading 'p')",
+  "a ship whose reactors are gone stops, loses its shield, makes no power and sinks, and is still fired on": "Cannot read properties of undefined (reading 'p')",
+  "a ship without power that then loses its bridge: out of action only if automation runs most of it": "Cannot read properties of undefined (reading 'p')"
+ },
+ "price-targets-2026-12-02.cjs": {
+  "the Imperial I example: 150,000,000 cr": "Expected values to be strictly equal: / + actual - expected",
+  "the catalogue rows are what the designs cost now": "設計見本が見つかりません",
+  "the craft catalogue: the X-wing 150,000 cr and the TIE/ln 60,000 cr": "C.craftCatalogPrice is not a function"
+ },
+ "procedural-render-budget.cjs": {
+  "(file)": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:"
+ },
+ "propulsion-motion.cjs": {
+  "the LH-3210 convoy freighter receives finite propulsion without an aircraft catalog entry": "The expression evaluated to a falsy value: / assert.ok(design)"
+ },
+ "propulsion-source-capacity.cjs": {
+  "proven stock-capital bus feeds discard only the old 1.3 nameplate copy": "The expression evaluated to a falsy value: / assert.ok(C.engineTransmission(s).engines[2].capacityW>.99*P)"
+ },
+ "providence-hangar-access.cjs": {
+  "Providence: every hangar compartment of the stored example reaches a hatch": "hangar compartments (1)",
+  "Providence: the side openings of the rear hangar deck are where the deck meets the skin": "Expected values to be strictly deep-equal: / + actual - expected"
+ },
+ "r24-turret-models-2026-12-17.cjs": {
+  "the source sheet is kept compressed with its hash and the registrations match the converter": "Traceback (most recent call last): / File \"scripts/build-r24-turrets.py\", line 1211, in <module>"
+ },
+ "raid-regressions.cjs": {
+  "(file)": "Error: 設計見本が見つかりません"
+ },
+ "recusant-munificent-guns.cjs": {
+  "the Recusant carries the three bow guns at the model positions, the flank ball ports, and its crew fits": "875.26263 != 906.9"
+ },
+ "reference-sublight-speeds.cjs": {
+  "built-in reference speed overlays preserve the catalogue and old physical profiles require regeneration": "\"undefined\" is not valid JSON",
+  "table-only estimated plants retain physical geometry, mass and paid cooling while input follows their finite sources": "lambda P / + actual - expected"
+ },
+ "refill-heat-warning.cjs": {
+  "the design screen warns exactly where the battle would not start a refill from a cold store": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'"
+ },
+ "refresh-examples-atomic.cjs": {
+  "one failed example leaves every stored example, the manifest and fleet.js untouched": "ENOENT: no such file or directory, open '/tmp/ks-atomic-S08aiw/data/examples/craft_awing/design.json.gz'"
+ },
+ "round-flight.cjs": {
+  "accel: the missile preset speeds up by its 1,300 m/s and then coasts; it no longer has a fixed top speed": "Cannot read properties of undefined (reading 'p')",
+  "physics review 2026-11-27: the main propellant burns in 1.74 s whatever the share (the acceleration grows as the round lightens)": "Cannot read properties of undefined (reading 'p')",
+  "physics review 2026-11-28: a craft-launched round pushes along the craft's launcher; a zero heading falls back": "Cannot read properties of undefined (reading 'p')",
+  "physics review 2026-11-28: a rear launcher of a ship at 600 m/s: the motor drives the round back, against the ship's way": "Cannot read properties of undefined (reading 'p')",
+  "physics review 2026-11-28: while it clears its tube the motor pushes along the launcher, the ship's velocity kept (fleet and strategic battle)": "Cannot read properties of undefined (reading 'p')",
+  "sustain: a torpedo's main propellant makes good what flight takes until it is spent; without any it slows as before": "Cannot read properties of undefined (reading 'p')",
+  "the launch: the carrier's velocity plus 200 m/s along the launcher": "Cannot read properties of undefined (reading 'p')",
+  "turning: full lateral acceleration while control propellant is left; straight on from the moment it is spent": "Cannot read properties of undefined (reading 'p')"
+ },
+ "runtime-foils-copy.cjs": {
+  "copy and scaled paste remap only included members and transform the explicit hinge in ship coordinates": "designEntityEditable is not defined",
+  "copying a foil without any carried children drops source references and keeps automatic roots automatic": "designEntityEditable is not defined",
+  "duplicate remaps foil assemblies and translates hinges while retaining hosts and mirrored twins": "Expected values to be strictly deep-equal: / + actual - expected"
+ },
+ "runtime-foils-core.cjs": {
+  "(file)": "TypeError: Cannot read properties of undefined (reading 'build')"
+ },
+ "save-review-2026-11-25.cjs": {
+  "a fixed laser with no saved facing, or one saved facing sideways, faces ahead": "ENOENT: no such file or directory, open 'data/examples/craft_arc170/design.json.gz'",
+  "the ARC-170 tail guns still face astern; its other fixed lasers face ahead": "ENOENT: no such file or directory, open 'data/examples/craft_arc170/design.json.gz'"
+ },
+ "screenshot-renderer.cjs": {
+  "WebGL point sizes follow export density while the normal star size is restored": "Cannot read properties of undefined (reading 'decals')",
+  "webgl: capture redraws at real output resolution and restores the normal frame and camera": "Cannot read properties of undefined (reading 'decals')",
+  "webgl: capture rejects missing frame or 2D context without changing the current image": "Cannot read properties of undefined (reading 'decals')",
+  "webgl: failed render and failed image copy restore dimensions, state and the last successful scene": "Cannot read properties of undefined (reading 'decals')"
+ },
+ "screenshot-ui.cjs": {
+  "screenshot quality and save controls keep native arrow/Space keys during a flight": "Expected values to be strictly equal: / 1 !== 2"
+ },
+ "sensor-lifecycle.cjs": {
+  "a remembered lock cannot launch tracked missiles or fire guns in the real RTS clock until a current fix returns": "Cannot read properties of undefined (reading 'p')",
+  "actual processed heat reaches each signature band once and idle capacity or foil deployment adds no heat": "Cannot read properties of undefined (reading 'p')",
+  "blackout removes active radar and stale exhaust while retaining real residual thermal bands": "Cannot read properties of undefined (reading 'p')",
+  "dead, departed, friendly or observerless contacts are removed rather than retained as enemy tracks": "Cannot read properties of undefined (reading 'p')",
+  "enumeration order and normal fixed-step choices preserve acquisition outcomes without touching combat randomness": "Cannot read properties of undefined (reading 'p')",
+  "equal-distance observers use stable IDs at the observation budget boundary": "Cannot read properties of undefined (reading 'p')",
+  "fresh strict ships never invent thermal signatures from rated power or a size estimate": "Cannot read properties of undefined (reading 'p')",
+  "lost contacts coast at their last finite estimate, widen uncertainty and expire without following hidden motion": "Cannot read properties of undefined (reading 'p')",
+  "real contact updates respect dwell and neutrino-only sensing never becomes identified or fire-control locked": "Cannot read properties of undefined (reading 'p')",
+  "restored sensing reacquires a faded contact through the same stages with finite estimates": "Cannot read properties of undefined (reading 'p')"
+ },
+ "sensor-orders.cjs": {
+  "an absent or invalid retained fix holds an explicit attack without mutating it": "Cannot read properties of undefined (reading 'p')",
+  "auto-group attack follows the retained fix instead of a counterfactual hidden enemy position": "Cannot read properties of undefined (reading 'p')",
+  "auto-individual attack follows the retained fix instead of a counterfactual hidden enemy position": "Cannot read properties of undefined (reading 'p')",
+  "group attack follows the retained fix instead of a counterfactual hidden enemy position": "Cannot read properties of undefined (reading 'p')",
+  "individual attack follows the retained fix instead of a counterfactual hidden enemy position": "Cannot read properties of undefined (reading 'p')",
+  "reacquisition resumes the original attack while sensor-free sandbox movement keeps its previous behavior": "Cannot read properties of undefined (reading 'p')"
+ },
+ "sensor-presentation.cjs": {
+  "actual tactical hit testing and sidebar centering select the retained contact position": "Cannot read properties of undefined (reading 'p')",
+  "attack-order lines end at observed estimates and disappear when no position is known": "Cannot read properties of undefined (reading 'p')",
+  "coasting contacts use finite last-known estimates while live, own and sensors-off positions stay current": "Cannot read properties of undefined (reading 'p')",
+  "fixed-axis events reveal real ray coordinates only for an observed or owned source": "Cannot read properties of undefined (reading 'p')",
+  "recent beam and expanding-ring events cannot expose a coasting source or target true position": "Cannot read properties of undefined (reading 'p')",
+  "tactical automatic framing cannot follow a hidden ship beyond its retained estimate": "Cannot read properties of undefined (reading 'p')",
+  "tactical drawing shows a coasting uncertainty ring and no hidden hull or superweapon arc": "Cannot read properties of undefined (reading 'p')"
+ },
+ "shield-cross-slow.cjs": {
+  "a ship the player flies keeps the way the player gives it, in the fleet battle and on the strategic map": "Cannot read properties of undefined (reading 'p')",
+  "the fleet battle: the hammerhead's pass over the CR-90 is slow, the fields keep facing, and neither is lost to it": "Cannot read properties of undefined (reading 'p')",
+  "the strategic map: the same pass; the fields keep facing and neither sinks": "\"undefined\" is not valid JSON"
+ },
+ "shield-judgments.cjs": {
+  "(file)": "TypeError: Cannot read properties of undefined (reading 'p')"
+ },
+ "shield-recharge-governor.cjs": {
+  "arquitens under light fire stays up: shield recharging is held within its rejection": "Cannot read properties of undefined (reading 'p')",
+  "cr90 under light fire stays up: shield recharging is held within its rejection": "Cannot read properties of undefined (reading 'p')",
+  "hammerhead under light fire stays up: shield recharging is held within its rejection": "Cannot read properties of undefined (reading 'p')",
+  "no stored design is shut down by heat while it holds fire under light fire": "Cannot read properties of undefined (reading 'p')",
+  "reptransport under light fire stays up: shield recharging is held within its rejection": "Cannot read properties of undefined (reading 'p')"
+ },
+ "shield-redesign.cjs": {
+  "a generator too small for its field destroys the ship when a refill fills the heat store": "Cannot read properties of undefined (reading 'p')",
+  "the field holds ten seconds of the plant's output, whatever its generators' size": "Cannot read properties of undefined (reading 'p')",
+  "the strategic map takes the shield order for a ship and a task group": "Cannot read properties of undefined (reading 'p')"
+ },
+ "shield-refill-threat.cjs": {
+  "(file)": "TypeError: Cannot read properties of undefined (reading 'p')"
+ },
+ "shield-shell-encloses-hull.cjs": {
+  "every example's shield shell holds its whole hull": "the examples"
+ },
+ "shield-stow-motion-2026-12-06.cjs": {
+  "each fleet judges that it enters combat when its side detects an enemy; its ships then deploy, and the field and the charging guns show": "a craft (by its class, as Core.craftUnit reads it) shows no field of this kind / + actual - expected",
+  "the rule: by order, or automatic — deployed when an enemy is detected, stowed otherwise; a craft never stows": "Expected values to be strictly equal: / true !== false"
+ },
+ "ship-dock.cjs": {
+  "a ship docks through a hangar mouth it fits; the mouth and bay turn with the host": "Cannot read properties of undefined (reading 'p')",
+  "a ship ordered to dock flies in through the mouth, docks, rides with its host, is resupplied, and leaves on a new order": "Cannot read properties of undefined (reading 'p')"
+ },
+ "ship-engineering-pass.cjs": {
+  "capital engineering enters the shared surface model once and retains its physical results": "C.baseComputeStats is not a function",
+  "engineering prepasses retain physical figures while the final pass surveys firing arcs": "C.baseComputeStats is not a function"
+ },
+ "ship-example-blueprint-sources.cjs": {
+  "all 27 portable factory snapshots contain authenticated geometry and equipment, without cached physics": "Expected values to be strictly deep-equal: / + actual - expected",
+  "the selected fresh Onager has its own authenticated current factory output, separate from both older archives": "Expected values to be strictly equal: / 17 !== 86"
+ },
+ "ship-example-catalog.cjs": {
+  "all current ship rows use the audited release while historical generation evidence remains unchanged": "ENOENT: no such file or directory, open 'docs/benchmarks/capital-examples-energy-refit.json'",
+  "the CR90 catalogue retains one positive internal engine body per nozzle": "Cannot read properties of undefined (reading 'p')",
+  "the Onager catalogue has one engine body for each of its five nozzles": "Cannot read properties of undefined (reading 'p')",
+  "the STL corvettes retain their historical audit and have complete current heat and power audits": "data/reference.js retained physical source for the historical runtime / + actual - expected",
+  "the nine earlier factory archives retain their authentic audit and figure digests": "data/reference.js retained physical source for the historical runtime / + actual - expected",
+  "the previous shared-core archives authenticate historical Onager metadata without claiming its later engine refit": "data/reference.js retained physical source for the historical runtime / + actual - expected",
+  "the retained hammerhead key displays the new Sphyrna corvette name in the builder and final catalogue": "Cannot read properties of undefined (reading 'name')"
+ },
+ "ship-extent-scale.cjs": {
+  "the Lucrehulk's arc rays reach past its whole ring": "ENOENT: no such file or directory, open 'data/examples/gr75/design.json.gz'"
+ },
+ "ship-launcher-core.cjs": {
+  "an unsupported external angle stops real firing without spending any cell ammunition": "the identical powered launcher fires when its physical block is cleared / 0 !== 1",
+  "new stock ships convert compact concussion choices before placement while saved player fittings stay compact": "設計見本が見つかりません"
+ },
+ "ship-launcher-rounds.cjs": {
+  "in a fleet battle: no rounds are spent without a launch; missiles go to a craft when the ship fired at is out of their reach": "設計見本が見つかりません"
+ },
+ "ship-launcher-ui.cjs": {
+  "bulk grid controls leave compact aircraft launchers untouched and reject invalid inputs": "designPlacementActive is not defined",
+  "editing a mirrored grid and heading is one undoable native drag": "designPlacementActive is not defined",
+  "native placement, carried settings and save/load preserve grid and independent pose": "designPlacementActive is not defined"
+ },
+ "ship-load-mass.cjs": {
+  "a loaded profile moves the same engines with the larger mass": "Cannot read properties of undefined (reading 'p')",
+  "a ship deployed without craft carries only its stores": "\"undefined\" is not valid JSON",
+  "a ship limited by its structure slows down under load as well": "recusantDn is limited by its structure:",
+  "embarked squadrons add their craft mass to the carrier; it accelerates less": "\"undefined\" is not valid JSON"
+ },
+ "ship-repulsorlift.cjs": {
+  "cr90 is built with no lift part and is carried for its mass": "設計見本が見つかりません",
+  "craft_xwing is built with no lift part and is carried for its mass": "設計見本が見つかりません",
+  "executor is built with no lift part and is carried for its mass": "設計見本が見つかりません"
+ },
+ "ship-runtime-refresh.cjs": {
+  "authoritative builtin complements replace the former cached manifest": "C.profileModelKey is not a function",
+  "catalogue coverage includes all selectable named capital examples and CIS families": "Expected values to be strictly deep-equal: / + actual - expected",
+  "generated compact entries keep the complete physical profile in the audit callback without mutation": "C.profileModelKey is not a function",
+  "generated fleet rows use the mounted physical model and retain fleet identity and optional complement": "C.profileModelKey is not a function",
+  "legacy full-surface patches merge to the same compact entry without false conflicts or patch mutation": "C.profileModelKey is not a function",
+  "patch merges refresh only named ships, with current version and exact source checks": "C.profileModelKey is not a function"
+ },
+ "ship-systems-refit.cjs": {
+  "a complete stock engineering refit preserves the original reactors and lets weapon demand compete for finite power": "introducing weapon demand leaves fewer watts for the engine",
+  "bus-fed engines receive only finite source-to-hub-to-engine power and preserve that wiring on load": "0 != 598897015057336000",
+  "bus-fed machinery keeps its own short body while the separate physical transmission follows the reactor": "The expression evaluated to a falsy value: / assert.ok(physical.volume>0)",
+  "ordinary reactor-fed engines retain automatic power and their authored rating through save/load": "Expected values to be strictly equal: / 1 !== 2"
+ },
+ "ship-thermal-refit.cjs": {
+  "a cooling-dominated hotel load reaches a bounded state and conserves its electrical heat": "Expected values to be strictly equal: / true !== false",
+  "cooling follows the finite plant budget while a real engine and shields compete for its output": "finite supply limits the engine while shields retain priority",
+  "physical cooling and wiring survive saving and a 30 second cold full-shield run": "0 != 1.7247343668207964e+22"
+ },
+ "solar-preset-core.cjs": {
+  "fresh stock TIE collectors are one native-braced panel per side, and old saves keep their separate frames": "設計見本が見つかりません"
+ },
+ "solid-cut-mirror-editor-ui.cjs": {
+  "Apply on the edited cut with 全体に適用 on keeps both halves at the hull mirror; switching it back joins them into one hull cut again": "YardEngineClient is not defined",
+  "a new mirrored hull-only cut on the off-centre hull: the overlay shows the hull mirror and Apply stores it there; with 全体に適用 on it mirrors about z=0": "YardEngineClient is not defined",
+  "editing one half of a split mirrored cut edits both: the overlay draws both halves and Apply mirrors the other half about the hull centreline": "YardEngineClient is not defined"
+ },
+ "solid-cut-mirror-pair-undo-ui.cjs": {
+  "a stale cutter hull (the primary hull) does not split the pair: switching a half back, from the list or by Apply, joins both on H2 and the figures are unchanged": "YardEngineClient is not defined",
+  "each paired operation is one Undo step and Undo restores serialize exactly: switch to all, edit one half, switch one half back, delete one half (both go)": "YardEngineClient is not defined",
+  "the 左右対称 switch is disabled on a linked half, and Apply with mirror on still leaves exactly the two plain halves": "YardEngineClient is not defined"
+ },
+ "sponson-ui.cjs": {
+  "actual wall clicks create editable left-right and vertical pairs in one Undo transaction and survive Redo": "designPlacementActive is not defined",
+  "horizontal faces and internal compartment hits cannot place a wall platform or consume Undo": "designPlacementActive is not defined",
+  "platform size controls affect both preview and placement, while normal structures retain their own settings": "trenchArmamentInput is not defined",
+  "point-defense ghost and committed placement both use the clicked sponson deck below higher structures": "designPlacementActive is not defined"
+ },
+ "stock-pod-engine-layout.cjs": {
+  "dreadnaught places a separate ordinary engine immediately inside every native nozzle housing": "Cannot read properties of undefined (reading 'build')",
+  "nebulonb places a separate ordinary engine immediately inside every native nozzle housing": "Cannot read properties of undefined (reading 'build')"
+ },
+ "strategic-ai-found-only.cjs": {
+  "a transport runs only from an enemy its side has found": "\"undefined\" is not valid JSON"
+ },
+ "strategic-ai-ui.cjs": {
+  "a forward task force card offers a convoy request with what would come, then shows it coming; English has no Japanese left": "The input did not match the regular expression /data-vact=\"convoy\"(?![^>]*disabled)/. Input: / ''"
+ },
+ "strategic-ai.cjs": {
+  "a convoy lost on the way takes its cargo with it and the fleet gets fewer repairs": "Expected values to be strictly equal: / 1 !== 28",
+  "a convoy on request is sized for the need, follows the lane rule, delivers to the dump and mends the ships": "The expression evaluated to a falsy value: / assert.ok(sd.supply.convoy)",
+  "an AI group stopped at a branch-line system goes on to its destination by itself": "Expected values to be strictly equal: / 1 !== 8",
+  "an outmatched AI side turns to raiding: raiders detached, main body kept together, no endless flight": "Cannot read properties of undefined (reading 'info')",
+  "big deliveries go in the LH-3210 freighter for the Separatists and the Alliance": "Cannot read properties of undefined (reading 'info')",
+  "task force roles travel from the order of battle into the battle; a convoy is not a player role": "Expected values to be strictly deep-equal: / + actual - expected"
+ },
+ "strategic-air-fight.cjs": {
+  "Core.craftFightStep is the fleet battle's dogfight step": "設計見本が見つかりません",
+  "a craft of a squadron forming up on its way home that flies into a hull is lost to it": "Cannot read properties of undefined (reading 'ind')",
+  "a craft shot down before its turn takes its share of the salvo with it; a second break on the same run lets nothing go twice": "Cannot read properties of undefined (reading 'id')",
+  "a craft that keeps its foe keeps its fight; the craft list follows losses, recalls and the loss of the carrier": "craft steps with the same foe: 0, of them across a new look: 0",
+  "a craft whose drive is shut down drifts; a view on a unit steps as the unit itself": "設計見本が見つかりません",
+  "a launch rail ends clear of its carrier's hull, for every example's every mouth; one whose plain end is clear is unchanged": "mouths looked at: 33",
+  "a raiding squadron recalled in pieces on its run is one formation at once, and comes home through hyperspace": "\"undefined\" is not valid JSON",
+  "a squadron forming up on its way home when its carrier jumps is one formation, and follows it": "\"undefined\" is not valid JSON",
+  "a squadron forming up that the enemy comes upon fights on from where its craft are; forming up ends at JOIN.maxS": "Cannot read properties of undefined (reading 'id')",
+  "a squadron in pieces on its run is one formation again when the wing is called off or its target is lost": "Cannot read properties of undefined (reading 'id')",
+  "a squadron on its attack run flies craft by craft, within each craft's turn rate and clear of the hull, and is a formation again after": "Cannot read properties of undefined (reading 'id')",
+  "bombers keep their formation under attack; past RULES.airFightMax craft a squadron fights as a formation": "Cannot read properties of undefined (reading 'n')",
+  "fast craft line up on a run from above or below in time, and fly it craft by craft": "Cannot read properties of undefined (reading 'id')",
+  "fighter squadrons that meet break into their craft, which turn within their rate, and are formations again afterwards": "they met and broke at null",
+  "on its run each craft releases its stores, strafes and drops its bombs by itself; the squadron's stores are spent once": "Cannot read properties of undefined (reading 'id')",
+  "squadrons launched by the Imperial I's recessed hangar door and the Subjugator's upper hangars are not lost to their own hull": "Cannot read properties of undefined (reading 'ops')"
+ },
+ "strategic-dock-order-ui.cjs": {
+  "every text of the dock command has an English form": "Cannot read properties of undefined (reading 'p')"
+ },
+ "strategic-dock-order.cjs": {
+  "a carrier's own ship called back by the recall still launches in a battle once the hold is lifted; a ship that docked by order stays": "Cannot read properties of undefined (reading 'p')",
+  "a corvette docks in a Venator's own hangar at peace, and the Venator stays where it is": "Cannot read properties of undefined (reading 'p')",
+  "a disabled host takes no ship": "Cannot read properties of undefined (reading 'p')",
+  "a docking ship that is disabled, taken in tow, or sets out on a jump gives up the lane and the order": "Cannot read properties of undefined (reading 'p')",
+  "a docking that cannot complete is given up and reported": "Cannot read properties of undefined (reading 'p')",
+  "a new order cancels the docking; a lost host ends it": "Cannot read properties of undefined (reading 'p')",
+  "a ship ordered to dock goes aboard through the mouth, is resupplied there, and leaves when the carrier launches it": "Cannot read properties of undefined (reading 'p')",
+  "a ship that docks during a battle stays aboard and is repaired": "Cannot read properties of undefined (reading 'p')",
+  "an order to dock is refused where the ship cannot enter or there is no room": "Cannot read properties of undefined (reading 'p')",
+  "ships pass a mouth one at a time; the second waits outside until the first is aboard": "Cannot read properties of undefined (reading 'p')",
+  "the carrier's recall sends its ships to dock instead of taking them aboard at once": "Cannot read properties of undefined (reading 'p')",
+  "two corvettes that start close in, facing away, both get aboard at peace": "Cannot read properties of undefined (reading 'p')"
+ },
+ "strategic-ram-pass.cjs": {
+  "a battle station does not ram: it holds its place and fights from it": "Cannot read properties of undefined (reading 'p')",
+  "a ship that judges it should ram runs in at the hull itself": "\"undefined\" is not valid JSON",
+  "a small ship ordered onto a small ship flies passes over or under it instead of stopping at gun range": "\"undefined\" is not valid JSON",
+  "a supply ship of a convoy is a transport whatever guns its design has; the same design without the load fights": "Cannot read properties of undefined (reading 'p')",
+  "a task group under way whose ships all go onto passes: its frame stops, it does not run on": "\"undefined\" is not valid JSON",
+  "a transport does not fight: ordered onto an enemy it runs from it at full speed, and never rams or flies passes": "Cannot read properties of undefined (reading 'p')",
+  "a transport told only to hold runs as well; one ordered to a place goes there": "\"undefined\" is not valid JSON",
+  "in the fleet battle a transport runs too (fleetTick), and neither a craft nor a battle station counts as one": "Cannot read properties of undefined (reading 'p')",
+  "ships that neither ram nor count as small keep their distance as before": "nearest 1786 m",
+  "the pass ends with the order: a ship told to hold forgets it": "\"undefined\" is not valid JSON"
+ },
+ "strategic-squad-flight.cjs": {
+  "a craft's catalogue profile carries the turn rate of the fleet profile's rule": "Cannot read properties of undefined (reading 'ywing')",
+  "a turn costs a squadron way; home with heavy losses it flies at its top speed, whole or lightly hurt at cruise": "Cannot read properties of undefined (reading 'powerProfile')",
+  "a wing goes out at cruise and turns no faster than its craft": "Cannot read properties of undefined (reading 'id')"
+ },
+ "strategic-turn-rules.cjs": {
+  "a ship at rest still turns at its hull rate": "\"undefined\" is not valid JSON",
+  "a ship keeping station in a task group that turns: the bound holds for the ship and for the group's frame": "\"undefined\" is not valid JSON",
+  "a ship under way on the strategic map turns no faster than its engines can bend its way": "\"undefined\" is not valid JSON",
+  "at the engines' limit the speed lost in a tick is TURN_BLEED and the drag, exactly": "\"undefined\" is not valid JSON",
+  "turning takes way: the speed after a tick of turning is at most what TURN_BLEED and the thrust left allow": "\"undefined\" is not valid JSON"
+ },
+ "stray-fire-craft.cjs": {
+  "(file)": "Error: 設計見本が見つかりません"
+ },
+ "structure-material-performance.cjs": {
+  "scalar volume sum is bit-identical to the original vector arithmetic": "C.__volume is not a function",
+  "surface pruning preserves first-plane epsilon when the first triangle is far from the occluder": "C.__expose is not a function",
+  "volume optimization preserves the reference physical union, ownership, cuts and surface rays": "referenceCore.__volume is not a function",
+  "volume optimization retains the exact oracle at supported large coordinates": "referenceCore.__volume is not a function"
+ },
+ "superweapon-idle-cooling.cjs": {
+  "onager: charging a superweapon with holding fire and superweapons does not shut the ship down from heat": "Cannot read properties of undefined (reading 'p')",
+  "onager: charging a superweapon with holding fire does not shut the ship down from heat": "Cannot read properties of undefined (reading 'p')",
+  "onager: charging a superweapon with no target in reach does not shut the ship down from heat": "Cannot read properties of undefined (reading 'p')",
+  "subjugator: charging a superweapon with holding fire and superweapons does not shut the ship down from heat": "Cannot read properties of undefined (reading 'p')",
+  "subjugator: charging a superweapon with holding fire does not shut the ship down from heat": "Cannot read properties of undefined (reading 'p')",
+  "subjugator: charging a superweapon with no target in reach does not shut the ship down from heat": "Cannot read properties of undefined (reading 'p')"
+ },
+ "superweapon-unit-controls.cjs": {
+  "RTS individual-fire row commands one Subjugator cannon and keeps the other ready": "function spaceStep(dt){",
+  "actual HUD exposes direct per-unit commands and B fires only its selected fixed beam": "function spaceStep(dt){",
+  "battle victory keeps spending an active beam in empty space and never starts its ready peer": "function spaceStep(dt){",
+  "beam sprites follow the current muzzle axis even when a named target moves or disappears": "function spaceStep(dt){",
+  "catalogue labels each 125 PT beam and its ten-second combined 250 PT shot without changing ordinary salvo": "function spaceStep(dt){",
+  "continuous beam cores use exactly two axis vertices per cannon and survive target loss until reset": "function spaceStep(dt){",
+  "destroying a practice target cannot shorten the fixed ten-second emission": "function spaceStep(dt){",
+  "fixed beam scanning rejects an off-axis target inside the retired aiming cone": "function spaceStep(dt){",
+  "manual pitch, roll and translated battle frames keep physical and visual muzzle axes identical": "function spaceStep(dt){",
+  "one practice beam emits exactly one 125 PT store over ten seconds while its peer stays charged": "function spaceStep(dt){",
+  "the keyboard selector cycles both individual cannons and explicit all-fire emits 250 PT": "function spaceStep(dt){"
+ },
+ "surface-aggregate-engine.cjs": {
+  "real fleet/trial worker derives virtual casemate guns and rigidly poses their mouths without editable gun parts": "Expected values to be strictly equal: / 0 !== 2",
+  "worker geometry and stats return one saved face ledger with lean UI reports and no native adapter leaks": "The expression evaluated to a falsy value: / assert.ok(saved.surfaces.patches.some(p=>p.aggregate?.cells.length))"
+ },
+ "surface-aggregate-renderer.cjs": {
+  "derived casemate ports appear in fleet and targeted preview while manual gun previews stay scoped": "Expected values to be strictly equal: / 0 !== 4",
+  "legacy mixed armor faces retain bounded common-role interfaces without restoring native devices": "Expected values to be strictly equal: / 0 !== 2",
+  "machinery coating and opened structure inherit red or blue parent paint with small brightness variation": "Cannot read properties of undefined (reading 'paint')",
+  "opening sliding doors in a render-only asset clone never recompiles the canonical face inventory": "counter must observe real canonical compilation",
+  "wholeface batches use bounded aggregate cues and cache independently of camera or native device expansion": "Cannot read properties of undefined (reading 'field')"
+ },
+ "surface-aggregate-review.cjs": {
+  "aggregate machinery damage uses common modules and leaves unrelated native hardware intact": "The expression evaluated to a falsy value: / assert.ok(device&&device.module>=0)",
+  "legacy logical port aliases retain summed manual power and heat links through the common network": "The expression evaluated to a falsy value: / assert.ok(sensor&&cooling)",
+  "mirrored aggregate templates preserve resources and reflected gun poses through repeated public saves": "Expected values to be strictly equal: / 428087 !== 430784",
+  "neutral machinery inherits the parent material hue while repainting preserves geometry and capacity": "Cannot read properties of undefined (reading 'field')",
+  "public occupancy and foil ownership include transient aggregate equipment without persisting it": "The expression evaluated to a falsy value: / assert.ok(roles.length>0&&roles.length<=6)",
+  "retained unplaced whole-face inventory keeps its mass and quote while contributing no active phantom systems": "mass: 1040857.7552168015 != 122504.16422626706",
+  "sparse derived gun geometry shares the real casemate mouths without repopulating persisted native arrays": "Expected values to be strictly equal: / 0 !== 2",
+  "the pinned372part design uses bounded common adapters and avoids the old quadratic collision scan": "372part baseline mass: 24607579.727316715 != 3095680.000000002",
+  "v3 sensor-band edits retain their native per-band contribution after face aggregation and reload": "a specialized radar cell cannot silently become a multiband sensor / + actual - expected",
+  "whole-face migration preserves pinned native resources and nonlinear equipment quotes without persistent individual devices": "mass: 1040857.7552168015 != 122504.16422626706"
+ },
+ "surface-allocation-core.cjs": {
+  "depth limits and incompatible merge preserve explicit settings": "The expression evaluated to a falsy value: / assert.ok(r.errors.length)",
+  "habitat reserves existing common living volume once, adds cost and uses localized quarters modules": "The expression evaluated to a falsy value: / assert.ok(h.explicitVolume>0)",
+  "large ships retain exact thin-room credit and bounded service counts": "The expression evaluated to a falsy value: / assert.ok(cells.length>0&&cells.length<=256)",
+  "surface rooms on a thin airfoil fit the shared envelope without expensive partial clipping": "The expression evaluated to a falsy value: / assert.ok(rooms.length>0)",
+  "three equipment allocations and an explicit gun count create bounded common face adapters": "The expression evaluated to a falsy value: / assert.ok(logical.length>=3&&logical.length<=C.SURFACE_LIMITS.devices)"
+ },
+ "surface-area-core.cjs": {
+  "a mirrored tall mixed-role wall preserves each physical reservation rather than reversing role bands": "The expression evaluated to a falsy value: / assert.ok(first&&second)",
+  "mirrored templates transform old logical alias ports and retain their manual link endpoints once": "Cannot read properties of undefined (reading 'aliases')",
+  "old face inventory stays exact for gun/cosmetic edits and an explicit upgrade preserves specialized sensor proportions": "Cannot read properties of undefined (reading 'cells')",
+  "pasting a genuine old face ledger preserves its capacity model until a deliberate functional edit": "Expected values to be strictly equal: / + actual - expected",
+  "split clips physical prisms immediately, gives child roles unique ports and merge preserves raw resource totals": "Cannot read properties of undefined (reading 'cells')",
+  "usable area replaces the old unit cap while native reference prices and physical resources remain extensive": "resource conservation: 0 != 1000000"
+ },
+ "surface-area-engine.cjs": {
+  "real worker uses area capacity beyond the old tile ceiling while preserving native hardware and lean packets": "Expected values to be strictly equal: / + actual - expected",
+  "worker reload and visual-depth changes reuse identical area resources, gun identities and cached common profiles": "\"undefined\" is not valid JSON"
+ },
+ "surface-area-review.cjs": {
+  "a million-square-metre wall receives area times depth capacity and density-priced common resources without256-device truncation": "cooling physical volume: 0 != 400000",
+  "an explicit functional upgrade replaces old active machinery once and matches an equivalent fresh area face": "Expected values to be strictly equal: / + actual - expected",
+  "area inventory survives low-nextId imports and mirrored composite placement without duplicating native or aggregate resources": "area sensors must use the existing common damage modules",
+  "pre-area v4 active and retained inventories remain exact on load, paint/style changes and gun-only edits": "mass: 1040857.7552168015 != 122504.16422626698",
+  "real native rooms, explicit gun reservations and opposing faces cannot claim the same internal volume": "at least one broad face must receive usable capacity",
+  "sensor area, aperture and installation cost scale extensively and survive semantic subdivision": "Cannot read properties of undefined (reading 'cells')",
+  "unsupported depth produces explicit underfill rather than active free systems or unbounded per-metre objects": "geometric underfill must be explicit"
+ },
+ "surface-boundary-tjunction.cjs": {
+  "native apparatus masking retains real aperture reveals without extruding triangulation T-junctions": "Cannot read properties of undefined (reading 'triangles')"
+ },
+ "surface-client-cache-core.cjs": {
+  "a same-size replacement worker buffer refreshes face centers and adopts the matching compiled gun anchors": "Cannot read properties of undefined (reading 'id')",
+  "explicit client split and merge refresh face identities and bound areas before the worker responds": "The expression evaluated to a falsy value: / assert.ok(before.volume>0)"
+ },
+ "surface-compat.cjs": {
+  "a copied host bakes its actual global cutter geometry rather than healing the cut in another design": "Expected values to be strictly equal: / 0 !== 2",
+  "a generated gun copied on its own becomes independent rather than retaining another host ownership": "Expected values to be strictly equal: / 0 !== 3",
+  "copying a surface host includes each real owned device once and retains its complete surface settings": "Expected values to be strictly equal: / 0 !== 3",
+  "copying an already orphaned patch retains its warning and unplaced devices instead of healing the ownership": "Expected values to be strictly equal: / 0 !== 3",
+  "in-range invalid surface records retain the existing sanitizing behavior": "Cannot read properties of null (reading 'aggregate')",
+  "placing a mirrored surface assembly remaps host IDs, faces, barrel directions and stable device cells": "Expected values to be strictly equal: / 0 !== 3",
+  "save and reload are idempotent and preserve surface equipment anchors without generated duplicates": "Expected values to be strictly equal: / 0 !== 3",
+  "split patch ranges and seeds survive mirrored user-part placement without duplicating the battery": "Expected values to be strictly equal: / 0 !== 3",
+  "surface composite parts retain internal power and heat links and expose external network ports": "Expected values to be strictly equal: / 0 !== 3",
+  "topology changes orphan the original equipment explicitly and do not silently assign it to a new face": "Expected values to be strictly equal: / 0 !== 3",
+  "user-part capture and repeated normalization preserve local surface IDs and real physical children": "Expected values to be strictly equal: / 0 !== 3",
+  "v4 imports reserve compact logical IDs and retain group port and foil ownership references": "Expected values to be strictly equal: / 0 !== 3"
+ },
+ "surface-continuous-field.cjs": {
+  "a bounded field budget covers every eligible face instead of starving later faces or distant corners": "Expected values to be strictly equal: / 0 !== 12",
+  "constrained structural budgets retain occupied bays without enormous unrefined plates": "Cannot read properties of undefined (reading 'field')",
+  "cross-cell field fragments keep actual gun, opening and nozzle projections clear": "The expression evaluated to a falsy value: / assert.ok(C.surfaceDerivedFits(ship).some(f=>f.surfacePatch===patch.id&&!f.surfaceUnplaced))",
+  "field and hardware index ranges have one real owner and move with an articulated foil exactly once": "Cannot read properties of undefined (reading 'devices')",
+  "pure-role interfaces follow installed equipment while service lamps remain neutral scenery": "Cannot read properties of undefined (reading 'field')",
+  "rendered field triangles stay on the actual patch and leave a small off-center through-hole empty": "surfaceDevices triangle leaves the clipped semantic patch",
+  "rotated equipment faces keep all foreground and secondary mesh vertices within the actual semantic face": "Cannot read properties of undefined (reading 'field')",
+  "seed and visual quality change no native IDs or functional values and preserve deterministic base geometry": "Cannot read properties of undefined (reading 'field')",
+  "the foreground field crosses logical cell seams with unequal spans rather than reproducing an 8m panel grid": "Cannot read properties of undefined (reading 'field')"
+ },
+ "surface-copy-ui.cjs": {
+  "surface-capacity rejection happens before paste mutates the design or consumes an undo step": "designEntityEditable is not defined",
+  "the real clipboard path carries face armor and the original skin through paste and undo/redo snapshots": "designEntityEditable is not defined"
+ },
+ "surface-embedded-core.cjs": {
+  "embedded design rays start at the actual flush mouth and do not skip a nearby thin obstruction": "Expected values to be strictly equal: / 0 !== 1",
+  "embedding preserves weapon definitions and native fixed flags while tracking guns retain outward geometry": "Expected values to be strictly equal: / 0 !== 1",
+  "generated port mouths and their saved surface points follow a posed S-foil exactly once": "Expected values to be strictly equal: / 0 !== 1",
+  "legacy armored ports retain their outer armor offset through mirrored templates and reload without duplicating capacity": "Expected values to be strictly equal: / 0 !== 1",
+  "native casemate limits follow the local port frame in design and runtime without limiting normal surface turrets": "Expected values to be strictly equal: / 0 !== 1"
+ },
+ "surface-embedded-manual.cjs": {
+  "actual manual-shot geometry emits at the compact port and keeps offset barrels in the wall plane": "fixture has no mounted gun",
+  "ordinary same-kind manual guns retain the original barrel advance and spread": "trialFireControlState is not defined",
+  "space battle representative streams use the same embedded mouth without a hidden turret length": "fixture has no mounted gun",
+  "wall and roof ports aim straight outward while native fixed and manual casemate limits remain distinct": "fixture has no mounted gun"
+ },
+ "surface-embedded-renderer.cjs": {
+  "embedded wall ports and depth-staggered machinery move exactly once with their S foil": "fits / 0 !== 1",
+  "fleet and preview paths keep port identity and muzzle without creating hidden animated turret meshes": "The expression evaluated to a falsy value: / assert.ok(fits.length>0)",
+  "larger machinery is staggered in wallnormal position and depth without changing the saved design": "Cannot read properties of undefined (reading 'field')",
+  "legacy surface batteries show their aperture on the outer armor face instead of behind the armor slab": "The expression evaluated to a falsy value: / assert.ok(f)",
+  "procedural and referenced surface weapons render only their shallow wall ports while manual guns remain": "pd"
+ },
+ "surface-embedded-review.cjs": {
+  "actual worker foil clearance keeps embedded mouths and full frames on the moving wall": "x pd",
+  "an embedded battery takes local common damage and disappears when its explicit gun count reaches zero": "The expression evaluated to a falsy value: / assert.ok(fits.length>=2)",
+  "legacy backing armor stays visible around the compact embrasure and an off-port hit does not damage an invisible turret": "Cannot read properties of undefined (reading 'module')",
+  "mirrored composite ports keep reflected mouths and compact bounds through repeated public reload": "Expected values to be strictly equal: / 0 !== 1",
+  "procedural and reference surface guns render only compact wall openings in every mesh entry point": "Expected values to be strictly equal: / 0 !== 2",
+  "static embedded ports move once with their S-foil and own the actual fitting index range": "The expression evaluated to a falsy value: / assert.ok(foil&&meta)",
+  "structural machinery banks have genuinely different back and front offsets while graphics preserve native capabilities": "Cannot read properties of undefined (reading 'field')",
+  "the real port mouth, compact bounds and combat profile agree on all six rotated mounting faces": "fore"
+ },
+ "surface-energy-review.cjs": {
+  "a hit on an electrically disconnected gun does not inject overload into its nominal main grid": "Cannot read properties of undefined (reading 'p')",
+  "a strict salvo cannot emit more energy than its actual cell banks spent": "Cannot read properties of undefined (reading 'p')",
+  "a widening pulse conserves one energy budget across four ships, coarse ticks and reversed unit order": "Cannot read properties of undefined (reading 'p')",
+  "an empty laser bank cannot borrow ion energy or change the damage type in the real fleet clock": "Cannot read properties of undefined (reading 'p')",
+  "an in-flight ion pulse is isolated during preview and survives the committed tactical turn": "Cannot read properties of undefined (reading 'p')",
+  "an isolated surviving reactor cannot power or charge a gun whose own source was physically destroyed": "Cannot read properties of undefined (reading 'p')",
+  "calculating a tactical turn preview cannot consume live cell charge or advance its protection state": "Cannot read properties of undefined (reading 'p')",
+  "salvo cooldown retains its cell charge while no shot is emitted": "Cannot read properties of undefined (reading 'p')"
+ },
+ "surface-engine-geometry.cjs": {
+  "live geometry updates replace and restore hull skin after equipment Apply, Undo and Redo": "Expected \"actual\" to be strictly unequal to: / '{\"pos\":[0,0,-30,0.4761904776096344,0,-30,0.4761904776096344,0,-27.5,0,0,-27.5,0,0,-27.5,0.4761904776096344,0,-27.5,0.4761904776096344,0,-25,0,0,-25,0,0,",
+  "moving a structure across an equipment hull face refreshes the live exposed-skin mask": "part edits can change hull equipment exposure",
+  "the background operation returns an automatic equipment plan without changing the caller design": "The expression evaluated to a falsy value: / assert.ok(rows.every(p=>p.config.functionMode==='equipment'&&p.config.battery.count===0))"
+ },
+ "surface-explicit-count-core.cjs": {
+  "a legacy shared budget exposes only its actual owned mount count when the user edits equipment ratios": "The expression evaluated to a falsy value: / assert.ok(count>0)",
+  "batched layout probes release their geometry snapshot before later shape edits and after a failed probe": "Expected values to be strictly equal: / 0 !== 1",
+  "three equipment ratios share exactly100 while explicit mounts retain count, IDs and native barrels": "Expected values to be strictly equal: / 0 !== 3"
+ },
+ "surface-exposure-core.cjs": {
+  "a real air gap stays exposed, selectable and usable instead of being closed by the old2.5cm probe": "real usable volume: 0 != 6000",
+  "clipped cooling uses its actual installed area once and buried stock remains physical through save and reveal": "exterior geometry differs: 0 != 4620"
+ },
+ "surface-exposure-engine.cjs": {
+  "worker geometry and capacity follow the exposed part when a covering structure moves and Undo reloads it": "0 != 3300"
+ },
+ "surface-exposure-large-results.cjs": {
+  "(file)": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:"
+ },
+ "surface-exposure-renderer.cjs": {
+  "partial armor overlays follow clipped exterior fragments instead of drawing across buried interiors": "The expression evaluated to a falsy value: / assert.ok(row)",
+  "partial exposure clips layered backing, machinery and highlights while retaining hidden native skin": "Cannot read properties of undefined (reading 'strata')"
+ },
+ "surface-exposure-review.cjs": {
+  "a narrow23percent occluder removes its exact footprint rather than sampling triangle centroids": "only genuinely exposed area receives a1m functional volume: 0 != 4620",
+  "burial charges only exclusive structural material and outer face armor while retaining independent facility stock": "shared bulk material and buried outer-skin armor are not charged twice: 981960.1822338733 != 39900",
+  "overlapping occluders subtract their two-dimensional union once and are independent of source order": "shared covered space must not be subtracted twice or restore hidden capacity: 0 != 2868",
+  "partitioned faces measure each spatial leaf so one covered half cannot lend exposure to its sibling": "only the exposed child supplies common machinery capacity: 0 != 3000",
+  "real normal and X-ray draw modes and different cameras do not change exposed area or functional capacity": "exercise the actual translucent structural draw path"
+ },
+ "surface-face-core.cjs": {
+  "imported face resource scalars remain bounded by their physical reserved room and native equipment price": "Cannot read properties of undefined (reading 'cells')",
+  "mirrored composites allocate disjoint logical identities and preserve their shared native network ports": "Cannot read properties of undefined (reading 'cells')",
+  "splitting and merging a face conserves every physical identity and budget without packing new equipment": "Cannot read properties of undefined (reading 'cells')"
+ },
+ "surface-integrated-renderer.cjs": {
+  "cutouts remain empty and every emitted machinery vertex stays inside its cut owner": "Cannot read properties of undefined (reading 'field')",
+  "equipment faces without installed cells retain only neutral structure scenery and add no capacity": "Cannot read properties of undefined (reading 'field')",
+  "equipment replaces the opaque host wall with recessed backing and retains the roof and underside caps": "Cannot read properties of undefined (reading 'field')",
+  "large staggered machinery and its working faces are inside their actual structure envelope": "Cannot read properties of undefined (reading 'field')",
+  "skin broadphase preserves exact clipped fragments and interpolated reference UVs": "The expression evaluated to a falsy value: / assert.ok(source.includes('return {meshPreview,'))",
+  "sloped armor seams use absolute ship coordinates instead of a diagonal local UV basis": "The expression evaluated to a falsy value: / assert.ok(g.ni>0)",
+  "split equipment patches uncover only their own region and keep adjacent armor": "The expression evaluated to a falsy value: / assert.ok(!equipmentHit||equipmentHit.t>20)"
+ },
+ "surface-layered-renderer.cjs": {
+  "automatic relief combines shallow machinery masses with broad horizontal runs": "Cannot read properties of undefined (reading 'functionalDepth')",
+  "block stacks mix short and medium decks with substantial thickness and depth steps": "a wide face needs multiple independent blocks, not full-width rails",
+  "deck blocks overlap recessed texture-backed machinery bays instead of full-width rails": "deck edges must have actual depth above recessed machinery",
+  "deck plates are thicker, staggered and set back independently without retiming on reload": "actual separate plate fronts must replace uninterrupted face-wide rails",
+  "explicit visual depth, cosmetic density and draw budgets do not alter the saved functional source": "Cannot read properties of undefined (reading 'visualDepth')",
+  "layered surfaces retain foil ownership exactly once and share cached whole-face meshes": "Cannot read properties of undefined (reading 'strata')",
+  "semantic siblings share floor levels and omit their artificial recessed divider": "Cannot read properties of undefined (reading 'strata')",
+  "tilted walls keep their relief along the face and inside their tapered host": "The expression evaluated to a falsy value: / assert.ok(T.length>20)"
+ },
+ "surface-layered-review.cjs": {
+  "a constrained multi-face budget preserves relief heights when one face is split": "the coarsened skin must cover every ray",
+  "semantic split and merge preserve relief height and omit an artificial wall divider": "every test ray must reach the face",
+  "the actual relief is one continuous outward-facing surface at cosmetic detail zero": "coarse face facets must replace the many closed boxes",
+  "the continuous face reaches both sides of an opening without bridging its empty volume": "machinery must remain on both sides of the opening",
+  "tilted tapered walls retain forward-facing relief inside their actual host envelope": "The expression evaluated to a falsy value: / assert.ok(T.length>20)",
+  "wide faces retain full coverage within a coarse budget independently of paint, save and capacity": "the bounded renderer cannot leave a wide face blank"
+ },
+ "surface-local-damage.cjs": {
+  "a surface turret is damaged before its thick backing armour and adjacent mounts remain healthy": "Expected values to be strictly equal: / 0 !== 2"
+ },
+ "surface-machinery-projections.cjs": {
+  "deep visual recesses cannot turn attached machinery into long normal pylons": "The expression evaluated to a falsy value: / assert.ok(m.rows.some(r=>r.reliefFaces?.length>0))",
+  "hull-host attachments have exact nonpart metadata and avoid a new opening at a former attachment site": "ordinary planar hull faces need the same actual attached machinery as structural blocks",
+  "many planar base faces share a global projection budget and retain multiple machinery kinds": "fractional per-base shares must not discard a useful global projection budget",
+  "only exact attachment index spans receive the projection exception, and their footprints avoid cutouts": "The expression evaluated to a falsy value: / assert.ok(spans.length>0)",
+  "projection budgets, semantic splits and reloads preserve attachment identities and functional resources": "a base face needs a fixed modest attachment triangle budget",
+  "round machinery has real radial facets and a horizontal turbine axis, and walks have floors, rails and brackets": "Expected values to be strictly deep-equal: / + actual - expected",
+  "the emitted neutral skin keeps gray material instead of baking broad black cavities into the paint": "The expression evaluated to a falsy value: / assert.ok(Math.abs(coverage-patch.exposedArea)<.01)"
+ },
+ "surface-model-core.cjs": {
+  "a flush radiator uses the exposed functional port rather than its hidden internal equipment box": "Cannot read properties of undefined (reading 'surfaceExposure')",
+  "battery packing uses real mount footprint and internal depth rather than area alone": "The expression evaluated to a falsy value: / assert.ok(r.installed>0&&r.installed<30)",
+  "geometry topology changes leave explicit orphan settings and never inherit weapons onto new cut faces": "The expression evaluated to a falsy value: / assert.ok(r.report.patches.every(p=>p.requested===0&&p.config.armor.thickness===0))",
+  "splitting and merging distributes requested devices and armour without multiplying them": "Expected values to be strictly equal: / 0 !== 2",
+  "surface devices are actual shared-network parts with stable IDs and save/load is idempotent": "Expected values to be strictly equal: / 0 !== 2"
+ },
+ "surface-proxy-adoption-ui.cjs": {
+  "a focused armor input defers proxy redraw until focus leaves while worker state stays current": "The expression evaluated to a falsy value: / assert.ok(a>=0&&b>a)",
+  "actual geometry adoption refreshes the selected structure armor and completes its client proxy": "The expression evaluated to a falsy value: / assert.ok(a>=0&&b>a)"
+ },
+ "surface-renderer.cjs": {
+  "Canvas2D fleet LOD also separates decorative meshes from the physical armor shell": "The expression evaluated to a falsy value: / assert.ok(drawn.includes('surfaceDetail'))",
+  "an independent turret on a surface-enabled foil moves without needing an aiming update": "webgl moving rest turret",
+  "both renderers retain embedded metadata and use the combat center for independent uncommanded turrets": "the common fit mesh is partitioned into pedestals and tracking bodies exactly once / + actual - expected",
+  "far surface assets omit cosmetic and turret meshes even when the ship supplies aiming poses": "webgl near detail",
+  "legacy role interfaces retain installed capacities without persistent devices at cosmetic detail zero": "Expected values to be strictly equal: / 0 !== 2",
+  "saving and loading the same design restores device anchors and seeded surface detail exactly": "the edited semantic patch must have a visual record",
+  "surface armor, equipment ports and actual guns remain attached to an animated S-foil": "The expression evaluated to a falsy value: / assert.ok(foil.partIds.includes(device))",
+  "surface ornament footprints keep clear of actual turret envelopes and remain bounded by the patch": "the edited semantic patch must have a visual record",
+  "surface visual seeds are reproducible and density changes preserve mount IDs, mass, crew and capacity": "the edited semantic patch must have a visual record"
+ },
+ "surface-revision-review.cjs": {
+  "a pinned real v2 save preserves installed devices and cost until an allocation or count edit": "Expected values to be strictly equal: / 0 !== 3",
+  "a vanished equipment face preserves explicitly counted guns as unplaced through reload": "Expected values to be strictly equal: / 0 !== 4",
+  "actual recessed machinery vertices stay in their own rotated tapered or cut host while its armor caps remain": "Cannot read properties of undefined (reading 'recessDepth')",
+  "armor texture coordinates stay in ship axes on tilted decks and horizontal courses on tilted walls": "port",
+  "automatic face setup skips hidden hosts and explicit armor or equipment settings and never invents guns": "Cannot convert undefined or null to object",
+  "explicit casemate counts and positions are independent of the three equipment shares and decorative density": "Expected values to be strictly equal: / 0 !== 4",
+  "face symmetry follows reflected centers and normals on every side of four rotated hosts": "Expected values to be strictly equal: / 0 !== 4",
+  "split and merge conserve the explicit gun count while an impossible count reports unplaced capacity": "Expected values to be strictly equal: / 0 !== 7"
+ },
+ "surface-unplaced-save-core.cjs": {
+  "active and retained unplaced surface sensors preserve physical rooms, cost and mass across repeated saves": "Expected values to be strictly equal: / 0 !== 1"
+ },
+ "surface-wedge-recess.cjs": {
+  "ordinary full-depth equipment walls retain their original backing tessellation": "Cannot read properties of undefined (reading 'backingTriangles')",
+  "shared-edge refinement gives the real wedge diagonal its supported recess and continuous horizontal floors": "Cannot read properties of undefined (reading 'triangles')"
+ },
+ "surface-worker-report-ui.cjs": {
+  "a deferred snapshot completes a current generation whose geometry packet reused previous meshes": "The expression evaluated to a falsy value: / assert.ok(a>=0&&b>a)",
+  "a deferred snapshot completes the displayed geometry and armor controls without a client report or duplicate meshes": "The expression evaluated to a falsy value: / assert.ok(a>=0&&b>a)",
+  "a geometry snapshot for an outdated design generation is never adopted by the editor": "The expression evaluated to a falsy value: / assert.ok(a>=0&&b>a)",
+  "late deferred surfaces cannot replace a newer design or interrupt a held edit": "The expression evaluated to a falsy value: / assert.ok(a>=0&&b>a)",
+  "missing or invalidated worker profiles use the current source-design fallback contract": "The expression evaluated to a falsy value: / assert.ok(a>=0&&b>a)",
+  "performance cards reuse the worker common profile without recalculating client modules": "The expression evaluated to a falsy value: / assert.ok(a>=0&&b>a)",
+  "real geometry and stats handlers adopt armor state and returned reports without rebuilding a client report": "The expression evaluated to a falsy value: / assert.ok(a>=0&&b>a)"
+ },
+ "surface-y-mirror.cjs": {
+  "vertical reflection preserves actual surface normals and fixed barrel directions on a rotated host": "Expected values to be strictly equal: / 0 !== 3",
+  "vertical reflection preserves real fixed and rotating barrel frames on every mounting side": "claser/top",
+  "vertical reflection retains split physical regions, requested counts and local seeds": "the split region must remain over the reflected physical portion of the host"
+ },
+ "sustained-cruise.cjs": {
+  "a refitted example holds a cruise of 60-80% of its shown maximum, measured against healthyMotionPlan": "設計見本が見つかりません"
+ },
+ "system-space.cjs": {
+  "a scene with no body: the disc is centred on the battle plane, one layer, no altitude bars a jump, no body bars the arrival line, a powerless ship does not fall": "Cannot read properties of undefined (reading 'p')",
+  "in the strategic battle: a move ordered beyond the edge ends at the edge, and a ship under way outward stops there": "Cannot read properties of undefined (reading 'p')"
+ },
+ "table-only-craft-thermal.cjs": {
+  "barge: paid ordinary machinery and cooling survive ten minutes without changing the original plant or nominal force": "P / + actual - expected",
+  "bwing: paid ordinary machinery and cooling survive ten minutes without changing the original plant or nominal force": "Cannot read properties of undefined (reading 'parts')",
+  "c9979: paid ordinary machinery and cooling survive ten minutes without changing the original plant or nominal force": "P / + actual - expected",
+  "laat: paid ordinary machinery and cooling survive ten minutes without changing the original plant or nominal force": "P / + actual - expected",
+  "laatc: paid ordinary machinery and cooling survive ten minutes without changing the original plant or nominal force": "P / + actual - expected",
+  "lambda: paid ordinary machinery and cooling survive ten minutes without changing the original plant or nominal force": "P / + actual - expected",
+  "sentinel: paid ordinary machinery and cooling survive ten minutes without changing the original plant or nominal force": "P / + actual - expected",
+  "the twelve native-backed profiles and prices remain exactly the authenticated pre-runtime revision values": "Cannot read properties of undefined (reading 'size')",
+  "tri: paid ordinary machinery and cooling survive ten minutes without changing the original plant or nominal force": "Cannot read properties of undefined (reading 'parts')",
+  "uwing: paid ordinary machinery and cooling survive ten minutes without changing the original plant or nominal force": "Cannot read properties of undefined (reading 'parts')",
+  "ywing: paid ordinary machinery and cooling survive ten minutes without changing the original plant or nominal force": "Cannot read properties of undefined (reading 'parts')"
+ },
+ "terminal-speed-calibration.cjs": {
+  "actual mass controls the common drag rate and nearly proportional drag force": ": 4483.884184219604 != 0.0001871066151118266",
+  "healthy planning reuses stable results and invalidates actual source power and whole-mass changes": ": 4789.072624266247 != 0.00009992086452687064",
+  "loaded squadron mass and expended stores follow the common law on the copied descriptor": ": 0.0005487029967423446 != 13149.298262151015",
+  "mass-only hulks still brake but invalid propulsion cannot invent a powered equilibrium": ": 4786.203683101456 != 0.00019972201189597254",
+  "more finite source power at the same mass raises equilibrium instead of recalibrating resistance": ": 0.0010974059934846891 != 26298.59652430203",
+  "obsolete speed options neither remove funded force nor clamp overspeed": ": 0.00399260762650186 != 0.00038023979686941045",
+  "old cached custom speed hints do not retune drag before adding store mass": ": 4786.203683101456 != 0.00019972201189597254",
+  "one common drag law meets both cold reference points after finite mandatory loads": "Expected values to be strictly equal: / + actual - expected",
+  "paid input gives full and quarter terminal speeds through the shared solver": ": 4786.203683101456 != 0.00019972201189597254",
+  "real structural limits reduce input and terminal speed without changing resistance": ": 0.0010974059934846891 != 26298.59652430203",
+  "reducing actual force to25percent decelerates from full equilibrium toward quarter equilibrium": ": 0.0019012417457952484 != 0.00019011558262171872",
+  "saved profiles replace old design-specific drag data and rebind the actual mass coefficient": "Expected values to be strictly equal: / + actual - expected",
+  "the exported calibration is read-only and never follows a design power or speed hint": "Expected values to be strictly equal: / + actual - expected"
+ },
+ "thermal-wing-ui.cjs": {
+  "changing the wing cooling mode records a normal undo step and keeps the geometry": "The expression evaluated to a falsy value: / assert.ok(run('S.wings[0].capOpen')>0)",
+  "normal catalogue cards and legacy recent selections place a dedicated wing without a structural host": "The expression evaluated to a falsy value: / assert.ok(run('refresh().wings[0].capOpen')>0)",
+  "preselecting low temperature cooling puts that function directly on the placed wing": "The expression evaluated to a falsy value: / assert.ok(run('refresh().wings[0].capOpen')>0)"
+ },
+ "tie-ln-reactor-calibration.cjs": {
+  "(file)": "Error: 設計見本が見つかりません"
+ },
+ "tie-ln-solar-wing.cjs": {
+  "(file)": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:"
+ },
+ "track-nozzle.cjs": {
+  "an ion gun has no tracking nozzle: the B-wing's ion cannons ask for one and carry none": "設計見本が見つかりません",
+  "stowed, each X-wing nozzle sits on the user's nozzle structures turned with the foil": "設計見本が見つかりません",
+  "the TIE Avenger example: its sixteen wing lasers fire three shots a second; the two heavy guns on the hubs fire two, the guns under the nose keep four": "設計見本が見つかりません",
+  "the X-wing example: its twelve nozzle structures give way to the part, whose pieces are where the structures were, at the same size and lean": "設計見本が見つかりません"
+ },
+ "trench-armament-combat.cjs": {
+  "actual strict Worker configuration and final cache packets preserve shared rows on the client without public fallback": "The expression evaluated to a falsy value: / assert.ok(source.includes('packCaches, restoreCaches, disk: DISK'))",
+  "odd mixed totals share one actual capacitor per side without duplicating its stored energy": "Expected values to be strictly equal: / 2 !== 1",
+  "one shared-row hit reduces both weapon shares once, while weapon destruction remains local to that group": "Expected values to be strictly equal: / 2 !== 1"
+ },
+ "trench-armament-manual-fire.cjs": {
+  "counted manual PD consumes TT once and combines charge-scaled independent shots in each bounded packet": "trialSystemsUnit is not defined",
+  "manual group PD count changes interception probability without expanding into per-gun projectiles": "trialSystemsUnit is not defined",
+  "real group descriptors fire at most eight manual packets while accounting for every actual barrel and one charged volley": "trialSystemsUnit is not defined"
+ },
+ "trial-craft-missiles-core.cjs": {
+  "a drone (not a unit of the battle) keeps the trial's flight": "Cannot read properties of undefined (reading 'p')",
+  "locked on a unit gone from the field (absent, in hyperspace or docked), the missile keeps the trial's flight": "Cannot read properties of undefined (reading 'p')",
+  "locked on a unit of the battle, a flown craft's missile goes into the battle's rounds, not the trial's flight": "Cannot read properties of undefined (reading 'p')",
+  "the round flies in the battle and strikes its target when it arrives": "Cannot read properties of undefined (reading 'p')"
+ },
+ "trial-guidance.cjs": {
+  "KS_LOCK_REACT: a warned craft evades with no round in flight, and the trial profile leaves rounds at ships alone": "設計見本が見つかりません",
+  "KS_MISSILE_EVADE: a craft with a round closing on it turns onto the beam (on by default, off with the switch false)": "設計見本が見つかりません",
+  "KS_MISSILE_LOCK: a lock broken in between starts again (physics review 2026-11-23)": "設計見本が見つかりません",
+  "KS_MISSILE_LOCK: a missile stays guided only while its launcher keeps the target in its sight": "設計見本が見つかりません",
+  "KS_MISSILE_LOCK: the lock is held for a second before a missile may go, and the target is warned at once": "設計見本が見つかりません",
+  "KS_ROUND_PROFILE: a missile boosts, then slows, and bursts at its reach": "設計見本が見つかりません",
+  "KS_TURN_MASS: a craft turns as its manoeuvring thrusters swing its mass (on by default, off with =false)": "設計見本が見つかりません",
+  "KS_TURN_VECTOR: a light craft reverses faster when its thrust is pointed off its way (on by default, off with =false)": "設計見本が見つかりません",
+  "a torpedo flies pure pursuit and a missile proportional navigation with KS_GUIDANCE=pn": "設計見本が見つかりません",
+  "a torpedo leaves at its craft's speed, only slows with distance, and flies straight at a craft": "設計見本が見つかりません",
+  "without the switch neither guidance runs (the game is unchanged)": "設計見本が見つかりません"
+ },
+ "trial-jump-bar.cjs": {
+  "a line through the ship in the way: the stopped ship and that ship both take the blow of a 400 m/s collision, once, in the battle's next step; a line beside it does not": "Cannot read properties of undefined (reading 'p')",
+  "a ship in the escort's way only: the escort stops among it, the flown ship goes back with its charge": "Cannot read properties of undefined (reading 'p')",
+  "a ship of another side on the flown ship's line: the flown ship stops level with it, the escort goes back with its charge": "Cannot read properties of undefined (reading 'p')",
+  "an escort whose line runs through the ship in its way takes the blow too; its unit keeps its own place afterwards": "Cannot read properties of undefined (reading 'p')",
+  "no cut: nothing ahead, a friend, a ship behind, one beyond 15 km of every line": "Cannot read properties of undefined (reading 'p')",
+  "the ships of our side that had begun to leave come back on the stop": "Cannot read properties of undefined (reading 'p')",
+  "the warning before the burst looks along each ship's line, the escorts' too; ships of the battle at their true place": "Cannot read properties of undefined (reading 'p')"
+ },
+ "trial-jump-departure-flow.cjs": {
+  "a cancel in the burst brings the ships of our side back; one in the spool finds none gone": "Cannot read properties of undefined (reading 'p')",
+  "a ship of another side 5 km beside the line: the stop without a blow": "Cannot read properties of undefined (reading 'p')",
+  "a ship of another side on the line: spool, burst, and 0.5 s into the burst the stop, flown through trialJumpStep": "Cannot read properties of undefined (reading 'p')",
+  "no ship in the way: the burst runs on to the tunnel and the ships of our side go": "Cannot read properties of undefined (reading 'p')"
+ },
+ "trial-manual-threat-targeting.cjs": {
+  "a coarse frame cannot extend a short-range bolt to a manually locked target supported by another gun": "Cannot read properties of undefined (reading 'cycle')",
+  "a distant RTS missile proxy removes one actual missile from the packet and preserves the rest": "trialSystemsUnit is not defined",
+  "a distant RTS squadron proxy takes one real craft casualty from a paid manual hit and retains only its remaining craft": "Cannot read properties of undefined (reading 'dims')",
+  "a distant craft unit of the battle is locked and struck by a paid manual hit, and stays the same threat while it lives": "trialSystemsUnit is not defined",
+  "a manually aimed capital cannon emits a paid physical shot and hits the distant craft": "trialSystemsUnit is not defined",
+  "a manually aimed capital cannon emits a paid physical shot and hits the distant missile": "trialSystemsUnit is not defined",
+  "dedicated point defence still fires autonomously while main batteries need an explicit trigger": "trialSystemsUnit is not defined",
+  "manual capital fire spends the actual local surface bank and cannot borrow unfunded or disconnected energy": "trialSystemsUnit is not defined",
+  "manual fire retains electrical, thermal, stored-energy, line-of-fire and traverse gates": "trialSystemsUnit is not defined",
+  "ordinary ship hits retain their existing bolt versus ion damage route": "trialSystemsUnit is not defined",
+  "ordinary traversing guns neither fire nor consume charge when the player has not pulled the trigger": "trialSystemsUnit is not defined",
+  "own gun reach and projectile lifetime still prevent a manually fired short-range gun from hitting a distant target": "Cannot read properties of undefined (reading 'cycle')"
+ },
+ "turret-compartment-volume.cjs": {
+  "an oversized exterior gunhouse retains the same finite bank and charges only through the shared power budget": "The expression evaluated to a falsy value: / assert.ok(p.grid.P>0)"
+ },
+ "turret-overlap-structure.cjs": {
+  "a design saved under the older rule keeps a turret that stood on an overlapping structure where it was": "ENOENT: no such file or directory, open 'data/examples/frigate/design.json.gz'",
+  "a structure over part of the footprint leaves the turret base where it was": "ENOENT: no such file or directory, open 'data/examples/frigate/design.json.gz'",
+  "a turret placed on a structure still stands on that structure": "ENOENT: no such file or directory, open 'data/examples/frigate/design.json.gz'"
+ },
+ "turret-rotation-transform.cjs": {
+  "fixed guns and casemates keep their existing heading metadata during generic edit rotation": "Expected values to be strictly equal: / true !== false",
+  "linked left-right and top-bottom turret followers keep the reflected heading after edit rotation": "0.9501484392334104,0,-0.31179792081140345 != 0.917060074385124,-0.26160292696996584,-0.30093974242279375",
+  "tilted turret mounts preserve their full transformed heading when changing rotation axes": "0,1,0 != 0,0.9659258262890683,0.25881904510252074"
+ },
+ "turret-rotation-ui.cjs": {
+  "actual placement keeps the requested yaw for procedural, craft and reference turret families": "designPlacementActive is not defined",
+  "copying a rotated turret into placement keeps its angle and permits a different new angle": "designPlacementActive is not defined",
+  "initial and edited left-right and vertical mirror turrets carry reflected yaw and can be edited individually": "designPlacementActive is not defined",
+  "selected yaw drags use one Undo transaction and survive Redo and blueprint loading": "designPlacementActive is not defined"
+ },
+ "unified-palette.cjs": {
+  "editing sub-metre equipment and rooms does not clamp them to capital-size minimums": "The input did not match the regular expression /data-sl=\"ed\"[^>]*value=\"1\\.25\"/. Input: / '<div class=\"editor\"><div class=\"ed-head\"><b>要員区画（座席）</b><button type=\"button\" class=\"btn sm ghost\" data-desel",
+  "surface placement follows each equipment kind and ignores retired placement preferences": "the shield dome sits outside the surface"
+ },
+ "vertex-polygon-ui.cjs": {
+  "Shift canvas taps add vertex handles without falling through to whole-part selection": "Identifier 'trial' has already been declared"
+ },
+ "volley-includes-launchers.cjs": {
+  "craft: launcher value is a 20-second rate and is not added": "ENOENT: no such file or directory, open 'data/examples/craft_xwing/design.json.gz'",
+  "ship: volley = guns + one salvo of the ship launchers (not the 20-second rate in mslSalvo)": "ENOENT: no such file or directory, open 'data/examples/mc30c/design.json.gz'"
+ },
+ "wall-batteries.cjs": {
+  "a battery line off any wall is refused with the reason": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "a wall battery is created, saved, loaded, changed and removed without a trench": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "broken battery data is refused on load": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",
+  "the Executor trench batteries become wall batteries with the same groups": "ENOENT: no such file or directory, open 'data/examples/executor/design.json.gz'"
+ },
+ "weapon-family-models.cjs": {
+  "packed surface inventory cannot activate the broadside quad on a deck": "Expected values to be strictly equal: / 0 !== 1",
+  "photo-sized cases retain Imperial native inventory and its forward dorsal ion pair after catalog consolidation": "consolidation can expose existing authored ion stations without duplicating the recipe",
+  "the quad70 wall-only rule rejects decks before mutation and preserves invalid saved inventory": "Expected values to be strictly equal: / true !== false"
+ },
+ "weapon-family-ui.cjs": {
+  "wall-only authoring keeps invalid requests repairable and strict validation rejects deck and bow mounts": "Expected values to be strictly equal: / + actual - expected",
+  "wall-only placement previews reject the same normal and mount controls retain the chosen side gun": "Expected values to be strictly equal: / + actual - expected"
+ },
+ "weapon-flush-bounds-core.cjs": {
+  "craft bounds enclose actual body/store vertices in every mounting frame without a spherical clearance box": "claser axis0 scale0.5 vertex-3.1317977905273438 outside 9.23,-3.194543814926567,2.3713550283644755,10.439,-3.137253871655518,2.4286449716355243"
+ },
+ "weapon-output-sizing.cjs": {
+  "point defense adopts the photographed side-carrier model at its native scale": "Expected values to be strictly equal: / + actual - expected"
+ },
+ "weapon-pedestal-ui.cjs": {
+  "accurate native bounds contain an extremal visible muzzle while both drag gates accept its actual geometry": "designPlacementActive is not defined",
+  "bulk clipboard paste normalizes old fixed supports and preserves explicit articulated supports": "designPlacementActive is not defined",
+  "new weapon placement starts at zero lift, and fixed or missile mounts never expose lift controls": "designPlacementActive is not defined",
+  "stale controls cannot lift fixed and missile weapons or seed lifted placement settings": "designPlacementActive is not defined",
+  "template and linked mirror edits strip unsupported supports while explicit articulated turret supports retain Undo": "designPlacementActive is not defined",
+  "upright slope placements preserve their automatic bases through mirrored placement, dragging and reuse": "designPlacementActive is not defined",
+  "weapon picking and both drag gates require visible geometry rather than an empty region of a padded box": "designPlacementActive is not defined"
+ },
+ "weapon-snapshot-migration.cjs": {
+  "a saved canonical point-defense snapshot refreshes combat figures from the pre-20 GT profile": "a current revision never recomputes engineering on repeated validation / 47 !== 46",
+  "retired surface batteries and retained ledgers refresh into zero-armor faces without ghost weapons": "Expected values to be strictly deep-equal: / + actual - expected",
+  "unaffected and already-current snapshots retain their cached performance": "claser / 5 !== 356"
+ },
+ "wedge-selection-review.cjs": {
+  "applying surface armor preserves the sloped roof and its exterior winding through public saves": "the diagonal roof must remain real emitted geometry"
+ },
+ "wing-localization.cjs": {
+  "fractional size guidance and metric fields retain exact decimal values in English": "The expression evaluated to a falsy value: / assert.ok(note)"
+ }
+}
