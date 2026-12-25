@@ -42,6 +42,13 @@ test('levelling comes to rest without swinging past the level',()=>{
  for(const [key,s] of [['tie_ln_remodel',6],['imperial',90]]){fly(key);trial.stick.x=1;steps(key==='imperial'?12:.3);trial.stick.x=0;steps(key==='imperial'?4:.3);const from=run('trialAttitude()').bank;assert.ok(Math.abs(from)>.2,key+' is banked: '+from);
   trial.level=true;let least=Infinity;for(let t=0;t<s;t+=DT){steps(DT);least=Math.min(least,run('trialAttitude()').bank*Math.sign(from));}assert.ok(Math.abs(run('trialAttitude()').bank)<.01,key);assert.ok(least>-.01,`${key} went past the level by ${least}`);}
 });
+// (review of 2026-12-26) The horizon turns away under a ship that runs on, v over its distance to the centre: held only against its own tilt, the ship hung high by a quarter of a degree and the levelling never ended.
+test('levelling comes to its end at the speeds of normal travel as well: a long ship, one under a kilometre and a fighter',()=>{
+ for(const [key,most] of [['imperial',8],['munificent',7],['tie_ln_remodel',3]])for(const part of [.4,1]){
+  const u=fly(key,{height:1.6e5});C.cruiseSet(u,true);const v=C.normalTopSpeed(u)*part;trial.V=[v,0,0];trial.vf=v;steps(10);within(run('trialAttitude()').pitch,.005,.2,`${key}: the horizon has turned away under it`);
+  trial.level=true;let t=0;for(;t<30&&trial.level;t+=DT)steps(DT);assert.equal(trial.level,false,`${key} at ${v} m/s`);within(t,.5,most,`${key} level after`);const a=run('trialAttitude()');assert.ok(Math.abs(a.pitch)<.004&&Math.abs(a.bank)<.004);steps(2*DT);assert.ok(trial.turnUse<.01,'the thrusters rest: '+trial.turnUse);
+ }
+});
 test('in the air a fighter has nearly all of its speed on a small part of its thrust, a big ship on about a third; the rest of the thrust adds little',()=>{
  const P={center:[0,0,0],radius:GROUND},at=(key,h=0)=>{const u={p:profile(key),pos:[0,GROUND+h,0],velocity:[0,0,0]};C.airMark(u,P);const a=C.healthyMotionPlan(u.p).accelerationMps2*C.FLEET_RULES.accelScale;return f=>C.propulsionTerminalSpeed(u,a*f)*3.6;};
  for(const key of ['x_wing_remodel','tie_ln_remodel']){const v=at(key);within(v(.1)/v(1),.84,.9,key+' at 10%');within(v(.25)/v(1),.92,.96,key+' at 25%');within(v(.5)/v(1),.96,.98,key+' at 50%');}
@@ -58,7 +65,7 @@ test('the resistance rises without a break, levels off above the speed of sound,
 test('craft that fly themselves in the air fight at a steady speed with any step, faster than when the air held every speed alike',()=>{
  for(const dt of [1/20,.25,1]){const us=['x_wing_remodel','tie_ln_remodel'].map((k,i)=>{const u=C.fleetUnit(k,k,JSON.parse(JSON.stringify(profile(k))),i);u.pos=[(i?1:-1)*3000,GROUND+1500,0];if(i)u.yaw=Math.PI;u.velocity=[i?-200:200,0,0];return u;});us.forEach((u,i)=>{u.order={...u.order,type:'attack',target:us[1-i].id,fire:false};});
   const b=C.fleetBattle(us,true),v=[[],[]];b.seed=3;for(let t=0;t<30;t+=dt){C.fleetTick(b,dt,{planet:{center:[0,0,0],radius:GROUND,air:true}});us.forEach((u,i)=>v[i].push(C.len(u.velocity)*3.6));}
-  us.forEach((u,i)=>{const late=v[i].slice(Math.floor(v[i].length/2)),jump=Math.max(...late.slice(1).map((w,j)=>Math.abs(w-late[j])));assert.ok(u.inAir&&!u.dead);within(Math.min(...late),700,1100,`${u.id} dt ${dt}`);within(Math.max(...late),700,1100,`${u.id} dt ${dt}`);let swings=0,last=0;for(let j=1;j<late.length;j++){const d=late[j]-late[j-1];if(Math.abs(d)>.03*late[j]&&d*last<0)swings++;last=Math.abs(d)>.03*late[j]?d:0;}assert.ok(swings<=1,`${u.id} dt ${dt} swings ${swings} times, by ${jump}`);});}
+  us.forEach((u,i)=>{const late=v[i].slice(Math.floor(v[i].length/2)),jump=Math.max(...late.slice(1).map((w,j)=>Math.abs(w-late[j])));assert.ok(u.inAir&&!u.dead);within(Math.min(...late),dt<1?700:650/* a step of a second answers a turn a second late */,1100,`${u.id} dt ${dt}`);within(Math.max(...late),700,1100,`${u.id} dt ${dt}`);let swings=0,last=0;for(let j=1;j<late.length;j++){const d=late[j]-late[j-1];if(Math.abs(d)>.03*late[j]&&d*last<0)swings++;last=Math.abs(d)>.03*late[j]?d:0;}assert.ok(swings<=1,`${u.id} dt ${dt} swings ${swings} times, by ${jump}`);});}
 });
 test('more thrust is energy in a turning fight: in the air a turn costs way, a small throttle loses its speed there and full throttle holds it; in space the flown ship turns as before',()=>{
  const turned=throttle=>{fly('x_wing_remodel',{height:5e3,throttle});steps(20);const level=kmh();trial.rudder=2;steps(12);const held=kmh();trial.rudder=0;let back=0;while(kmh()<.97*level&&back<60){steps(DT);back+=DT;}return {level,held:held/level,back};};
@@ -74,4 +81,36 @@ test('the display\'s cruise thrust is the share that holds nine tenths of the to
 test('the thrusters\' power leaves with their jets as the engines\' does: a fighter that turns keeps its engines',()=>{
  const p=profile('x_wing_remodel'),g=p.grid,W=C.HEAT.waste,u=fly('x_wing_remodel');u.turnUse=1;assert.ok(Math.abs(C.attitudeJetW(u,g)/(g.attitude*(W.hotel-W.engine))-1)<1e-9);u.turnUse=0;assert.equal(C.attitudeJetW(u,g),0);u.turnUse=.5;assert.ok(Math.abs(C.attitudeJetW(u,g)/(g.attitude*.5*(W.hotel-W.engine))-1)<1e-9);assert.equal(C.attitudeJetW(u,{fixed:5}),0,'none without thrusters');
  fly('x_wing_remodel',{throttle:1});trial.stick.y=1;steps(5);let sum=0;for(let i=0;i<60;i++){steps(DT);sum+=C.propulsionMotion(trial.systemsUnit).turn;}within(sum/60,.6,1,'its thrust in the turn');
+});
+// (review of 2026-12-26) A craft that flies itself asked its engines for everything in each turn, though its thrusters turn it on a supply of their own, and with a turn's heat gone the engines gave it: the tank was empty after three minutes.
+const pair=(height=null)=>{const us=['x_wing_remodel','tie_ln_remodel'].map((k,i)=>{const u=C.fleetUnit(k,k,JSON.parse(JSON.stringify(profile(k))),i);u.pos=[(i?1:-1)*2500,height==null?0:GROUND+height,(i?1:-1)*400];if(i)u.yaw=Math.PI;u.velocity=[i?-200:200,0,0];return u;});us.forEach((u,i)=>{u.order={...u.order,type:'attack',target:us[1-i].id,fire:false};});const b=C.fleetBattle(us,true);b.seed=3;return {us,b};};
+test('in a turning fight a craft that flies itself turns on its thrusters\' supply and asks its engines only for its speed: it has fuel for minutes',()=>{
+ for(const height of [null,1500]){const {us,b}=pair(height),opts=height==null?{}:{planet:{center:[0,0,0],radius:GROUND,air:true}},sum=us.map(()=>({turn:0,eng:0,man:0,v:0,n:0}));
+  for(let t=0;t<90;t+=.25){C.fleetTick(b,.25,opts);us.forEach((u,i)=>{const s=sum[i];s.turn+=u.turnUse;s.eng+=u.propulsion?.outputRatio||0;s.man+=u.maneuver;s.v+=C.len(u.velocity);s.n++;});}
+  us.forEach((u,i)=>{const s=sum[i],m=k=>s[k]/s.n;assert.ok(!u.dead&&!u.out);within(m('turn'),.4,1,`${u.id} turns`);within(m('eng'),.03,.45,`${u.id}: its engines`);within(m('v'),180,400,`${u.id}: its speed`);within(C.shipFuelGauge(u).share,.55,.9,`${u.id}: fuel after 90 s`);});}
+});
+test('the strategic map\'s step for one craft in a fight is the fleet battle\'s, and names apart what it asks of its engines and of its thrusters',()=>{
+ const {us,b}=pair();let turned=0,quiet=0;
+ for(let t=0;t<40;t+=.25){const old=us.map(u=>({u,o:{...u,pos:[...u.pos],velocity:[...u.velocity],att:u.att?{f:[...u.att.f],up:[...u.att.up]}:undefined},pass:u.pass?.phase==='dogfight'?JSON.parse(JSON.stringify(u.pass)):{target:us[u===us[0]?1:0].id,phase:'dogfight',side:0}}));
+  C.fleetTick(b,.25);old.forEach((x,i)=>{const r=C.craftFightStep({...x.o,pw:x.u.pw}/* powered for the step, as the caller's craft are */,old[1-i].o,x.pass,.25,C.propulsionMotion(x.u));assert.ok(C.len(C.sub(r.pos,x.u.pos))<1e-6&&C.len(C.sub(r.velocity,x.u.velocity))<1e-6&&Math.abs(r.yaw-x.u.yaw)<1e-9,`${x.u.id} at ${t} s`);if(r.angle>0){turned++;assert.ok(Math.abs(Math.min(1,r.jets)-x.u.turnUse)<1e-9,'the thrusters\' share');if(r.jets>.9&&r.need<.5)quiet++;}});}
+ assert.ok(turned>200,'steps with a turn: '+turned);assert.ok(quiet>20,'hard turns with the engines at less than half: '+quiet);
+ const [u,t]=us,step=o=>C.craftFightStep({...o,pos:[0,0,0],velocity:[250,0,0],yaw:0,att:{f:[1,0,0],up:[0,1,0]}},{...t,pos:[0,0,900],velocity:[0,0,250]},{target:t.id,phase:'dogfight',side:0},.25,{acc:C.propulsionMotion(u).acc0,acc0:C.propulsionMotion(u).acc0,turn:1});
+ const own=step(u),bare=step({...u,p:{...u.p,grid:{...u.p.grid,attitude:0}}});assert.ok(own.jets>.9);assert.equal(bare.jets,0);assert.ok(bare.need>.9,'a design without thrusters turns on its engines, as before: '+bare.need);
+});
+// (same review; the fault is older) An X-wing's jump takes 38 times what its tank holds, and the charge took every watt left over: a craft that only held its place lay dark after three to four minutes.
+test('without a jump ordered nothing is charged for one that the tank cannot fill; with one ordered, or with the fuel for it, it charges as before',()=>{
+ const hold=(key,s)=>{const u=C.fleetUnit(key,key,JSON.parse(JSON.stringify(profile(key))),0),z=C.fleetUnit('z','z',JSON.parse(JSON.stringify(profile('tie_ln_remodel'))),1);z.pos=[0,0,9e6];for(const x of [u,z])x.order={...x.order,type:'hold',fire:false};const b=C.fleetBattle([u,z],true);for(let t=0;t<s;t+=1)C.fleetTick(b,1,{});return u;};
+ let u=hold('x_wing_remodel',300);assert.ok(C.hyperUnitNeedJ(u)>10*u.fuelState.capacityJ);assert.ok(!u.out&&C.shipFuelGauge(u).share>.8,'an X-wing that holds its place for five minutes: '+C.shipFuelGauge(u).share);assert.equal(u.hyperE||0,0);
+ u=hold('imperial',60);assert.ok(C.hyperUnitNeedJ(u)<u.fuelState.capacityJ&&u.hyperE>0&&u.pw.hyper>0,'an Imperial has the fuel and charges');
+ const one=no=>{const q=C.fleetUnit('q','q',JSON.parse(JSON.stringify(profile('x_wing_remodel'))),0);C.heatInit(q);if(no!=null)q.noJump=no;return C.hyperChargeStep(q,1e15,0,1);};assert.equal(one(true),0);assert.ok(one(false)>0);assert.ok(one()>0,'nobody has said: as before');
+ for(const jump of [null,{phase:'spool',t:0}]){const q=fly('x_wing_remodel');trial.jump=jump;run('trialPowerStep(1/30,0)');assert.equal(q.noJump,!jump);assert.equal(q.pw.hyper>0,!!jump,'the flown craft');trial.jump=null;}
+});
+// (same review) Two craft that met head on dodged to the same side, each having the other's right hand on its left, and a roll of 3.2 s begun 3 s before they passed was back on the line as they passed: from most starts they ran into each other.
+test('craft that meet head on pass on opposite sides (user, 2026-11-24:「すれ違いはそれこそバレルロールやバンクで避けるようにして」)',()=>{
+ const meet=(ids,height,dt,off)=>{const us=ids.map((id,i)=>{const u=C.fleetUnit(id,id,JSON.parse(JSON.stringify(profile(['x_wing_remodel','tie_ln_remodel'][i]))),i);u.pos=[(i?1:-1)*2500,height==null?0:GROUND+height,(i?1:-1)*off];if(i)u.yaw=Math.PI;u.velocity=[i?-200:200,0,0];return u;});
+  us.forEach((u,i)=>{u.order={...u.order,type:'attack',target:us[1-i].id,fire:false};});const b=C.fleetBattle(us,true),rolls=new Set();b.seed=3;let least=Infinity,apart=null;
+  for(let t=0;t<20;t+=dt){C.fleetTick(b,dt,height==null?{}:{planet:{center:[0,0,0],radius:GROUND,air:true}});least=Math.min(least,C.len(C.sub(us[0].pos,us[1].pos)));us.forEach(u=>u.pass?.dodge&&rolls.add(u.pass.dodge.barrel));}
+  assert.ok(us.every(u=>!u.dead),`${ids} at ${height} m, step ${dt} s, ${off} m aside: they ran into each other`);return {least,rolls};};
+ const seen=new Set();for(const ids of [['a','b'],['b','a'],['a3','b3'],['a1','b3']])for(const [height,dt] of [[1500,.05],[1500,.25],[null,.25]])for(const off of [0,800,1500]){const m=meet(ids,height,dt,off);assert.ok(m.least>14,`${m.least} m apart`);m.rolls.forEach(x=>seen.add(x));}
+ assert.equal(seen.size,2,'some rolled, some banked');
 });
