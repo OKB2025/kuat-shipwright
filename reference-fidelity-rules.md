@@ -14,7 +14,7 @@ STL・図面・写真測定を基にした作例艦の形状、部品構成、�
 
 - 公式作例は、ユーザーが編集画面で扱える通常の編集可能パーツで組む。通常の編集可能パーツとは次の 2 つ。
   1. `Core.PARTS` に属し、`form` が `reference` や `mesh` でなく、`skinAsset` に依存しないもの。
-  2. **カタログの装備部品**：`Core.EQUIPMENT` の項目で、編集画面の一覧から置けるもの。`equipmentId` と `skinAsset` を持ち、見た目と当たり判定に `form:"reference"` のモデル（`data/reference.js` の `REFERENCE_ASSETS`）を使う。ユーザー決定 2026-12-04「作例の規則自体を修正して」（インペリアル級の射撃管制装置 #670 を装備部品 `isdFireDirector` にしたことを受けて）。例：大型統合艦橋（`isdBridge`）、ISD-72x 複合センサドーム（`isdSensor`）、トラクタービーム管制装置（`isdTractorI`・`isdTractorII`）、射撃管制装置（`isdFireDirector`）、ISD・ヴェネターの機関（`isdMain`・`isdAux`・`isdhMain`・`isdhAux`・`venInner` など）。
+  2. **カタログの装備部品**：`Core.EQUIPMENT` の項目で、編集画面の一覧から置けるもの。`equipmentId` と `skinAsset` を持ち、見た目と当たり判定に `form:"reference"` のモデル（`data/reference.js` の `REFERENCE_ASSETS`）を使う。ユーザー決定 2026-12-04「作例の規則自体を修正して」（インペリアル級の射撃管制装置 #670 を装備部品 `isdFireDirector` にしたことを受けて）。例：ISD-72x 複合センサドーム（`isdSensor`）、トラクタービーム管制装置（`isdTractorI`・`isdTractorII`）、射撃管制装置（`isdFireDirector`）、ISD・ヴェネターの機関（`isdMain`・`isdAux`・`isdhMain`・`isdhAux`・`venInner` など）。大型統合艦橋（`isdBridge`）は 2026-12-24 に廃止した（ユーザー「統合艦橋も廃止。」、[廃止の記録](docs/retire-integrated-bridge-2026-12-24.md)）。艦橋は構造物で組み、中を指揮区画にする。
 - 装備部品の条件：
   - モデルは、原本（STL、またはユーザー提供のリモデル設計の部品）のうち**その装置に当たる部位だけ**から作る（作る道具：`scripts/build-isd-remodel-equipment.cjs`。射撃管制装置は、ユーザーのインペリアル級設計の #670 だけから作った）。艦全体や、その装置以外の部位をモデルに含めない。
   - 原本上の対応箇所（部位の座標・寸法）を記録し、作例ではその位置と大きさに置く。原本にない装置を装備部品として足さない。

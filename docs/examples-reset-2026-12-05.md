@@ -31,6 +31,8 @@
 
 ## 作例が来るまで使えない機能
 
+（2026-12-05 の記録。2026-12-24 の時点で、艦艇 14 隻と航空機 18 機を同封している。公試の標的 CR-90 と反乱同盟の艦は、まだ無い。）
+
 どれもエラーにはならない（ブラウザで確認：`/tmp/ks-verify/20261205-empty-examples/`）。
 
 - 公試の標的（既定の CR-90）と、随伴機の既定（作例の航空機）：案内を出して止まる。
@@ -101,6 +103,49 @@
 ## 最初の作例（2026-12-11）
 
 ドレッドノート級（キー `dreadnaught`、帝国と共和国）。手順 1〜7 で受け取った。経緯と、同時に変えた計算（内部装置の要員、ハイパードライブのクラス）は [dreadnought-example-2026-12-11.md](dreadnought-example-2026-12-11.md)。
+
+## 艦艇 14 隻への差し替え（2026-12-24、#209）
+
+ユーザーが渡した `KUAT_Fleet_R69.zip` と `Procursator_R72.json`。指示の原文：「作例はこれを使って、統合艦橋も廃止。」「プロカセイターはこっちに」「違いは艦橋周り」。それまで同封していた艦艇 8 隻（同じ日より前に受け取った `KUAT_Fleet_R37.zip` の設計）は、同じキーの新しい設計に差し替えた。航空機 18 機は変わらない。統合艦橋の廃止は [retire-integrated-bridge-2026-12-24.md](retire-integrated-bridge-2026-12-24.md)。
+
+| キー | 受け取ったファイル | 元の名前 | 一覧の名前 | |
+| --- | --- | --- | --- | --- |
+| `imperial` | Imperial_I_R68.json | インペリアルI級スター・デストロイヤー R68 | Imperial I-class Star Destroyer | 差し替え |
+| `imperial2` | Imperial_II_R68.json | インペリアルII級スター・デストロイヤー R68 | Imperial II-class Star Destroyer | 差し替え |
+| `tector` | Tector_R68.json | テクター級スター・デストロイヤー R68 | Tector-class Star Destroyer | 新しい艦 |
+| `dreadnaught` | Dreadnaught_TIE-LN_R68.json | ドレッドノート級重巡洋艦・TIE/ln搭載型 R68 | Dreadnought-class Heavy Cruiser (TIE/ln) | 差し替え |
+| `dreadnaught_vwing` | Dreadnaught_V-wing_R68.json | ドレッドノート級重巡洋艦・Vウイング搭載型 R68 | Dreadnought-class Heavy Cruiser (V-wing) | 差し替え |
+| `venator` | Venator_R68.json | ヴェネター級スター・デストロイヤー R68 | Venator-class Star Destroyer | 差し替え |
+| `victory` | Victory_R69.json | ヴィクトリー級スター・デストロイヤー R69 | Victory-class Star Destroyer | 新しい艦 |
+| `procursator` | Procursator_R72.json（別に受け取ったもの） | プロカセイター級スター・デストロイヤー R72 | Procursator-class Star Destroyer | 新しい艦 |
+| `allegiance` | Allegiance_R69.json | アレジャンス級スター・デストロイヤー R69 | Allegiance-class Star Destroyer | 新しい艦 |
+| `lucrehulk` | Lucrehulk_R68.json | ルクレハルク級ドロイド司令船 R68 | Lucrehulk-class Droid Control Ship | 差し替え |
+| `munificent` | Munificent_R68.json | ミュニファセント級スター・フリゲート R68 | Munificent-class Star Frigate | 差し替え |
+| `recusant` | Recusant_R68.json | レキューザント級軽駆逐艦 R68 | Recusant-class Light Destroyer | 差し替え |
+| `providence` | Providence_Carrier_R68.json | プロヴィデンス級キャリアー／デストロイヤー（通常型） R68 | Providence-class Carrier/Destroyer | 新しい艦 |
+| `invisible_hand` | Invisible_Hand_Dreadnought_R68.json | プロヴィデンス級ドレッドノート《インヴィジブル・ハンド》 R68 | Providence-class Dreadnought (Invisible Hand) | 新しい艦 |
+
+### 受け取ったファイルから変えたところ
+
+形と部品は受け取ったまま。変えたのは次の項目だけで、どれも以前に同封の艦についてユーザーが決めたこと。
+
+- **名前**：英語名（ユーザー 2026-12-20「英語名を標準にして」）。想定搭載の TIE/ln の名前も英語にした。
+- **装甲**：船体・主要な雛壇・艦橋だけに持たせ、それ以外の構造物からは外した（ユーザー 2026-12-24 #208）。等級の決まっている艦は、外殻・仕切り・集中防御・反応炉の壁に等分した。Procursator・Allegiance・Providence・Invisible Hand の装甲の厚さと密度は、ファイルに入っていた値のまま。複合装甲の効率は 14 隻とも 247（Dreadnaught 2 種は半分の 123.5）。装甲を付ける面が減っても Imperial I が 2,300 G・60 MGLT になるように決め直した値。詳しい値は [compressed-armor-2026-12-21.md](compressed-armor-2026-12-21.md)。
+- **外殻そのものを装甲に**（#211）：Munificent・Recusant の外殻の板と、Providence・Invisible Hand の発進口の斜めの装甲。
+- **燃料**：全力運転 1 時間ぶん（Dreadnaught 2 種は 3.2 時間）になるよう、貯蔵庫の圧縮率だけを変えた。
+- **分離主義系の船体の構造物**：艦全体の区画割に従うようにした（受け取ったファイルでは「空き区画」。ユーザー「区画分けは基本的に船体で」）。
+- **Munificent**：艦首の白い隔壁（部品 8232）を外した（以前のユーザーの指示）。
+- **Dreadnaught 2 種**：機関 6 基を旧式機関にした（以前のユーザーの指示）。
+- **Lucrehulk**：貯蔵区画 2 つの圧縮を 25 倍にした（以前のユーザーの指示）。
+- **甲板の熱変換区画**：編集画面と同じ自動の規則で取り直した（9 隻）。Venator・Victory・Recusant・Munificent・Lucrehulk は、受け取ったファイルに熱変換装置が部品として入っているので、それをそのまま使い、甲板には取っていない。
+- **想定搭載の機体の性能の写し**：同封の機体の今の性能表に差し替えた（`build-user-examples.cjs --carried`）。
+
+受け取ったまま残した、遊び方に効く点（直すかはユーザーが決める）：
+
+- **Dreadnaught 2 種の格納区画は、昇降口のある甲板に届いていない。** 設計画面にも「発艦口のある運用甲板に格納区画が接していません」と出る。甲板で待機している機体（X-wing なら 4 機）が出ると、次の機体が上がってこない。甲板を囲む構造物 111 を「全体の区画割に従う」にし、艦尾から 329〜342.8 m の細い貯蔵区画を空き区画にすると、以前の作例と同じ補充の速さ（0.178）に戻る。
+- **Imperial I・II の艦橋は、船の外に出た部品ではなく、構造物の中の指揮区画だけになった。** 「艦橋を狙う」指示は船の外に出ている艦橋だけを弱点として扱うので（以前からの規則）、ほかの艦と同じく、狙っても船体全体への射撃になる。
+
+Providence と Invisible Hand のファイルに入っている原作モデルの作者表示（lolqeeeeeeeeee、CC BY 4.0）は、設計としては保存されない。同じモデルと作者は、`index.html` の使用素材の一覧に以前から載っている。
 
 ## テストへの影響
 
