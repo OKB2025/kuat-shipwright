@@ -1404,7 +1404,7 @@ void main(){
 const GROUND_SHADOWS = 5, GROUND_PERIOD = 4096;
 // 2026-12-25 The worlds seen from low down, by the kind of planet (FS_PLANET's PK) ★ all of it: the haze over the horizon, the sky overhead, the two colours of the ground, the water and how much of the ground it takes (0 none), what glows.
 // Coruscant's is the deck of the vehicles' trial, as it was.
-const CITY_GLOW = [.17, .115, .075]/* what the lamps give the air over the city at night */, GROUND_FAR = 262144, WORLD_GROUND = [
+const CITY_GLOW = [.085, .062, .055]/* what the lamps give the air over the city at night */, GROUND_FAR = 262144, WORLD_GROUND = [
   {city: 1}, {g: [[.17, .25, .11], [.33, .33, .19]], sea: [.05, .17, .27, .44]}, {g: [[.18, .27, .11], [.36, .34, .20]], sea: [.05, .17, .28, .47]},
   {g: [[.86, .72, .55], [.66, .46, .33]], haze: [.90, .75, .57], zen: [.42, .36, .46]}, {g: [[.84, .89, .95], [.60, .70, .81]], haze: [.78, .86, .94], zen: [.22, .40, .72]},
   {g: [[.42, .36, .31], [.26, .23, .21]], haze: [.60, .54, .48], zen: [.27, .27, .33]}, {g: [[.80, .64, .42], [.60, .42, .27]], haze: [.87, .77, .61], zen: [.28, .43, .68]},
@@ -1502,8 +1502,12 @@ function cityMesh(kind, fine) {
 // The light low over a world, the same for its ground, its sky and its city: twilight, the red about the sun when it stands low, and the glow of a city at night.
 const GLSL_LOWSKY = `uniform vec3 uGlow;
 float dayOf(vec3 up,vec3 sun){return smoothstep(-0.10,0.25,dot(up,sun));}
+// Lamps at any distance: cells of light that are kept a few pixels wide, fewer of them lit the larger they are. p: how many of the smallest are lit; x: the shape of the smallest.
+float lampH(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float lampsAt(vec2 g,vec2 cell,float l,float p,float x){float k=exp2(l);vec2 c=g/(cell*k),q=fract(c)-0.5;float on=step(1.0-p*pow(0.62,l),lampH(floor(c)+l*17.0));return l<0.5?on*x:on*(1.0-smoothstep(0.10,0.34,dot(q,q)))*1.25;}
+float lamps(vec2 g,vec2 cell,float foot,float p,float x){float l=clamp(log2(max(foot*2.4/cell.y,1.0)),0.0,9.0),f=floor(l);return mix(lampsAt(g,cell,f,p,x),lampsAt(g,cell,f+1.0,p,x),smoothstep(0.55,1.0,l-f));}
 vec3 hazeAt(vec3 rd,vec3 up,vec3 sun,vec3 sunCol,vec3 haze,float day){float s=dot(up,sun),tw=exp(-pow((s+0.01)/0.13,2.0)),c=max(0.0,dot(rd,up));vec3 f=normalize(sun-up*s+vec3(1e-5)),r=normalize(rd-up*dot(rd,up)+vec3(1e-5));float a=max(0.0,dot(f,r));
- return haze*sunCol*mix(0.06,1.0,day)+tw*sunCol*(vec3(0.05,0.12,0.22)*(1.0-0.6*day)+vec3(0.85,0.36,0.10)*a*a*a*exp(-c*7.0))+uGlow*(1.0-day)*exp(-c*9.0);}
+ return haze*sunCol*mix(vec3(0.035,0.05,0.085),vec3(1.0),day)+tw*sunCol*(vec3(0.05,0.13,0.25)*(1.0-0.6*day)+vec3(0.72,0.33,0.10)*a*a*exp(-c*5.0))+uGlow*(1.0-day)*exp(-c*16.0);}
 `;
 const VS_CITY = `attribute vec3 aPos;attribute vec3 aNor;attribute vec2 aWay;attribute vec4 aI;attribute vec4 aJ;
 uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec2 uAt;uniform float uH;uniform float uR;uniform float uFade;
@@ -1516,39 +1520,42 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec3 uUp;uniform vec3 uSun;uniform vec3 uSunCol;uniform vec3 uHaze;uniform float uH;uniform float uPix;varying vec3 vN;varying vec3 vW;varying vec4 vS;varying vec2 vF;
+uniform vec3 uUp;uniform vec3 uSun;uniform vec3 uSunCol;uniform vec3 uHaze;uniform float uH;uniform float uPix;uniform vec3 uA;uniform vec3 uB;uniform vec2 uAt;varying vec3 vN;varying vec3 vW;varying vec4 vS;varying vec2 vF;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 ${GLSL_LOWSKY}
 void main(){
  if(vF.x<0.999&&h2(floor(gl_FragCoord.xy))>=vF.x)discard;/* it comes and goes grain by grain */
  float dist=length(vW),y=vS.y,sd=vS.w,day=dayOf(uUp,uSun),night=1.0-day;vec3 N=normalize(vN),rd=vW/dist;float foot=uPix*dist/max(0.12,abs(dot(N,rd)));
- vec3 col=mix(vec3(0.60,0.565,0.50),vec3(0.42,0.44,0.47),fract(sd*7.31))*(0.62+0.5*fract(sd*13.7)),lamp=mix(vec3(1.0,0.66,0.30),vec3(0.80,0.90,1.0),step(0.82,fract(sd*31.7)));float lit=0.0;
+ vec3 col=mix(mix(vec3(0.66,0.58,0.47),vec3(0.56,0.51,0.45),fract(sd*3.17)),vec3(0.40,0.42,0.45),step(0.72,fract(sd*7.31)))*(0.66+0.5*fract(sd*13.7)),lamp=mix(vec3(1.0,0.62,0.26),vec3(1.0,0.86,0.62),fract(sd*17.3));float lit=0.0;
  if(vS.z<0.5){
-  // walls: storeys and bays, each gone where it is smaller than a pixel; lit rooms come in patches
-  vec2 g=vec2(vS.x+sd*50.0,y),w=fract(g/vec2(4.6,3.8)),b=floor(g/vec2(23.0,30.4));float k=smoothstep(1.0,3.2,foot),win=mix(step(0.28,w.x)*step(0.38,w.y),0.446,k);
-  float on=mix(step(0.42,h2(floor(g/vec2(4.6,3.8))+sd*91.0)),0.58,k),bay=mix(smoothstep(0.55,0.75,h2(b+floor(sd*977.0))),0.35,smoothstep(9.0,26.0,foot)),pier=smoothstep(0.42,0.46,abs(fract(g.x/23.0)-0.5));
-  float rib=step(0.80,h2(vec2(floor(g.x/46.0),floor(sd*577.0))))*mix(step(0.46,abs(fract(g.x/46.0)-0.5)),0.08,smoothstep(1.5,6.0,foot))*step(20.0,y);
-  col*=1.0-0.42*win*(1.0-0.6*pier);col*=mix(0.86,1.08,mix(h2(b*1.7+3.0),0.5,smoothstep(9.0,26.0,foot)));lit=(win*on*bay*(1.0-pier)*1.25+rib*0.9)*(0.5+0.8*fract(sd*5.3));
- }else if(vS.z<1.5){vec2 g=floor(vW.xz*0.0);col*=0.92;lit=0.0;}
- else if(vS.z<2.5){lit=1.6;col*=0.7;}else{col=vec3(0.25,0.03,0.02);lamp=vec3(1.0,0.12,0.06);lit=2.4;}
+  // Walls: storeys of 3.8 m and rooms of 4.6 m, each gone where it is smaller than a pixel. Lit rooms come in rows (a storey at work) and in patches; ribs of light run up some of the piers.
+  vec2 g=vec2(vS.x+sd*50.0,y),cell=vec2(4.6,3.8),w=fract(g/cell),n=floor(g/cell),b=floor(g/vec2(23.0,26.6));float k=smoothstep(0.9,3.0,foot),far=smoothstep(7.0,26.0,foot),win=mix(step(0.28,w.x)*step(0.42,w.y),0.418,k);
+  float row=step(0.70,h2(vec2(n.y+floor(sd*433.0),floor(g.x/92.0)))),patchy=h2(b+floor(sd*977.0)),busy=0.10+0.30*fract(sd*5.3),pier=1.0-smoothstep(0.42,0.46,abs(fract(g.x/23.0)-0.5));
+  float far1=mix(0.45+1.1*patchy,1.0,far),rib=step(0.84,h2(vec2(floor(g.x/46.0),floor(sd*577.0))))*mix(step(0.485,abs(fract(g.x/46.0)-0.5)),0.03,smoothstep(1.0,5.0,foot))*step(24.0,y)*step(0.25,fract(y/7.6));
+  float groove=mix(step(0.44,abs(fract(g.x/11.5)-0.5)),0.12,smoothstep(1.5,5.0,foot)),band=mix(step(0.90,fract(y/26.6)),0.10,smoothstep(2.0,8.0,foot));
+  col*=(1.0-0.40*win*pier)*(1.0-0.30*groove)*(1.0-0.35*band)*mix(0.84+0.32*h2(b*1.7+3.0),1.0,far);lit=lamps(g+floor(sd*91.0)*vec2(4.6,3.8),cell,foot,busy+(0.45*row+0.35*step(0.72,patchy))*(1.0-far),step(0.28,w.x)*step(0.42,w.y))*mix(pier,1.0,k)*mix(1.0,far1,k)*1.35+rib*1.3;
+ }else if(vS.z<1.5){
+  // Roofs: plant and hatches, a few lamps.
+  vec2 g=vec2(dot(vW,uA),dot(vW,uB))-uAt;float a=mix(h2(floor(g/9.0)),0.5,smoothstep(3.0,10.0,foot)),b=mix(h2(floor(g/27.0)+5.0),0.5,smoothstep(9.0,30.0,foot));col*=0.62+0.42*a*b+0.34*b;vec2 q=fract(g/31.0)-0.5;lit=mix(step(length(q)*31.0,1.3+foot*0.5)*step(0.62,h2(floor(g/31.0)+2.0)),0.004,smoothstep(3.0,9.0,foot))*1.6;
+ }
+ else if(vS.z<2.5){lit=1.5;col*=0.7;}else{col=vec3(0.25,0.03,0.02);lamp=vec3(1.0,0.12,0.06);lit=2.4;}
  float deep=smoothstep(-20.0,170.0,y),sun=max(0.0,dot(N,uSun))*smoothstep(-0.02,0.06,dot(uUp,uSun)),open=mix(0.30,1.0,deep);
- col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.07,1.0,day)*(0.72+0.28*dot(N,uUp))*open+uSunCol*vec3(1.6,1.6,1.6)*sun*mix(0.35,1.0,deep);
- col+=night*(vec3(0.95,0.48,0.17)*0.30*exp(-max(0.0,y)/42.0)+vec3(0.012,0.016,0.026));col+=lamp*lit*mix(vS.z>1.5?0.12:0.03,0.95,night);
- float x=(uH-y)/8000.0,thick=dist*exp(-max(0.0,y)/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-x))/x);
- gl_FragColor=vec4(mix(1.0-exp(-col*1.25),hazeAt(rd,uUp,uSun,uSunCol,uHaze,day),1.0-exp(-thick/9000.0)),1.0);}`;
+ col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.07,1.0,day)*(0.72+0.28*dot(N,uUp))*open+uSunCol*vec3(2.05,1.86,1.58)*sun*mix(0.30,1.0,deep);
+ col+=night*(vec3(1.0,0.44,0.13)*0.34*exp(-max(0.0,y)/34.0)+vec3(0.010,0.015,0.028)*(0.7+0.5*N.x));float x=(uH-y)/8000.0,thick=dist*exp(-max(0.0,y)/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-x))/x);
+ vec3 seen=mix(1.0-exp(-col*1.25),hazeAt(rd,uUp,uSun,uSunCol,uHaze,day),1.0-exp(-thick/9000.0));gl_FragColor=vec4(1.0-(1.0-min(seen,1.0))*exp(-lamp*lit*mix(vS.z>1.5?0.15:0.04,1.5,night)*exp(-thick/14000.0)),1.0);}`;
 // The traffic: streams along the avenues, one over the other, each light at its own pace; going away they are red, coming on white.
 const VS_CARS = `attribute vec4 aT;attribute vec2 aL;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec4 uAt;uniform vec2 uWay;uniform vec3 uClear;uniform float uH;uniform float uR;uniform float uTime;uniform float uFocal;uniform float uMin;varying vec4 vC;varying float vD;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 void main(){float ax=step(1.5,aT.y),dir=mod(aT.y,2.0)*2.0-1.0;vec2 sq=mix(uAt.xz,uAt.yw,ax);/* the number of the avenue under the eye, and how far past it the eye is */
  float n=mod(sq.x+aT.x,512.0),key=h2(vec2(n+ax*600.0,aL.x*17.0+dir*3.0)),L=${CITY.line}.0,along=mix(uWay.y,uWay.x,ax);
  float s=mod(aT.z*L+dir*uTime*(46.0+52.0*key)*(0.92+0.16*floor(aL.y*3.0)*0.5)-along+L*0.5,L)-L*0.5,cross=aT.x*${CITY.cell}.0-sq.y+dir*(13.0+9.0*aL.x)+(aL.y-0.5)*7.0;
- vec2 g=mix(vec2(cross,s),vec2(s,cross),ax);float y=70.0+aL.x*118.0+key*95.0+(aT.w-0.5)*9.0,l=length(g);
+ vec2 g=mix(vec2(cross,s),vec2(s,cross),ax);float y=60.0+aL.x*aL.x*70.0+aL.x*70.0+key*110.0+(aT.w-0.5)*10.0,l=length(g);
  vec3 w=uA*g.x+uB*g.y+uUp*(y-uH-l*l/(2.0*uR));vec3 f=(ax<0.5?uB:uA)*dir;vD=length(w);float to=dot(f,-w)/max(vD,1.0);
  vC=vec4(mix(vec3(1.0,0.20,0.08),mix(vec3(1.0,0.86,0.62),vec3(0.86,0.93,1.0),step(0.7,aT.w)),smoothstep(-0.15,0.15,to)),(1.0-smoothstep(L*0.36,L*0.49,l))*exp(-vD/9000.0));
- float px=5.5/max(vD,1.0)*uFocal;vC.a*=clamp(px/uMin,0.35,1.0);gl_PointSize=clamp(px,uMin,34.0);gl_Position=uVP*vec4(uEye+w,1.0);
+ float px=7.0/max(vD,1.0)*uFocal;vC.a*=clamp(px/uMin,0.55,1.0);gl_PointSize=clamp(px,uMin,uMin*9.0);vC.a*=smoothstep(25.0,90.0,vD);gl_Position=uVP*vec4(uEye+w,1.0);
  if(key>0.86||h2(vec2(aT.z*911.0,n+aL.x))>0.74||length(g-uClear.xy)<uClear.z)gl_Position=vec4(2.0,2.0,2.0,1.0);}`;
 const FS_CARS = `precision mediump float;varying vec4 vC;varying float vD;uniform float uDay;
-void main(){vec2 q=gl_PointCoord*2.0-1.0;float r=dot(q,q);if(r>1.0)discard;float k=1.0-r,a=vC.a*mix(0.35+0.65*k,k*0.9+0.1,step(400.0,vD));vec3 night=vC.rgb*(0.55+0.9*k*k)*a,day=mix(vec3(0.10,0.105,0.12),vC.rgb*0.9,0.25*k)*a;gl_FragColor=vec4(mix(night,day,uDay),a*mix(0.25,0.9,uDay));}`;
+void main(){vec2 q=gl_PointCoord*2.0-1.0;float r=dot(q,q);if(r>1.0)discard;float k=1.0-r,a=vC.a*mix(0.35+0.65*k,k*0.9+0.1,step(400.0,vD));vec3 night=vC.rgb*(0.9+0.9*k*k)*a,day=mix(vec3(0.10,0.105,0.12),vC.rgb*0.9,0.25*k)*a;gl_FragColor=vec4(mix(night,day,uDay),a*mix(0.25,0.9,uDay));}`;
 const FS_GROUND = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -1560,17 +1567,17 @@ float unpackD(vec4 v){return dot(v,(255.0/256.0)/vec4(16777216.0,65536.0,256.0,1
 // 2026-12-25 open country: patches of all sizes from 16 m to 64 km, each gone where it is smaller than a pixel.
 float vn(vec2 g,float cell,vec2 foot){vec2 q=g/cell,i=floor(q),f=q-i;f=f*f*(3.0-2.0*f);float n=${GROUND_FAR}.0/cell,a=h2(mod(i,n)+cell*0.13),b=h2(mod(i+vec2(1.0,0.0),n)+cell*0.13),c=h2(mod(i+vec2(0.0,1.0),n)+cell*0.13),d=h2(mod(i+1.0,n)+cell*0.13);
  return mix(mix(mix(a,b,f.x),mix(c,d,f.x),f.y),0.5,smoothstep(cell*0.25,cell*0.9,max(foot.x,foot.y)));}
+${GLSL_LOWSKY}
 // 2026-12-25 The city from above, where its blocks are no models: lots of 64 and 128 m with the light on one side of the higher ones, lanes, the avenues every 1,024 m. rgb, and in a the lamps of the night.
 float lot(vec2 w,float cell,vec2 foot){return mix(h2(mod(floor(w/cell),${GROUND_FAR}.0/cell)+cell*0.37),0.5,smoothstep(cell*0.35,cell*1.1,max(foot.x,foot.y)));}
-float avenue(vec2 w,vec2 foot){vec2 d=512.0-abs(fract(w/1024.0+0.5)-0.5)*1024.0,e=${CITY.cell/2}.0-d;float f=max(foot.x,foot.y),k=max(1.0-smoothstep(46.0-min(f,20.0),46.0+f,e.x),1.0-smoothstep(46.0-min(f,20.0),46.0+f,e.y));return k*mix(1.0,0.35,smoothstep(60.0,400.0,f));}
+float avenue(vec2 w,vec2 foot){vec2 d=512.0-abs(fract(w/1024.0+0.5)-0.5)*1024.0,e=${CITY.cell/2}.0-d;float f=max(foot.x,foot.y),k=max(1.0-smoothstep(46.0-min(f,20.0),46.0+f,e.x),1.0-smoothstep(46.0-min(f,20.0),46.0+f,e.y));return k*mix(1.0,0.12,smoothstep(12.0,90.0,f));}
 vec4 cityTop(vec2 w,vec2 foot,vec2 sun,float night){float f=max(foot.x,foot.y),a=lot(w,64.0,foot),b=lot(w+17.0,128.0,foot),h=a*0.55+b*0.45,o=lot(w+sun*30.0,64.0,foot)*0.55+lot(w+17.0+sun*30.0,128.0,foot)*0.45,big=vn(w,1024.0,foot)*0.4+vn(w,4096.0,foot)*0.35+vn(w,16384.0,foot)*0.25,st=avenue(w,foot);
- vec3 c=mix(vec3(0.42,0.41,0.39),vec3(0.60,0.56,0.49),lot(w+5.0,256.0,foot)*0.5+big*0.5)*(0.50+0.55*h)*(1.0-0.55*smoothstep(0.05,0.35,o-h));c*=1.0-0.45*(1.0-smoothstep(14.0,60.0,f))*max(1.0-smoothstep(3.0,9.0,(0.5-abs(fract(w.x/64.0)-0.5))*64.0),1.0-smoothstep(3.0,9.0,(0.5-abs(fract(w.y/64.0)-0.5))*64.0));c=mix(c,vec3(0.10),0.8*st);
- vec2 g=w/38.0,i=floor(g);float k=h2(mod(i,${GROUND_FAR}.0/38.0)+3.7),l=length(fract(g)-0.5-(vec2(h2(i+1.3),h2(i+9.1))-0.5)*0.6)*38.0,rr=max(2.2,f*0.75),dots=(1.0-smoothstep(rr*0.4,rr,l))*step(0.45,k)*min(1.0,9.0/(rr*rr)*3.0),mean=0.020;
- return vec4(c,night*(mix(dots*(0.4+1.6*fract(k*37.0)),mean,smoothstep(9.0,30.0,f))*(0.35+1.7*big*big*2.0)+st*mix(0.42,0.55,smoothstep(20.0,120.0,f))*(0.6+0.8*vn(w,1024.0,foot))));}
+ vec3 c=mix(vec3(0.42,0.40,0.37),vec3(0.66,0.58,0.47),lot(w+5.0,256.0,foot)*0.5+big*0.5)*(0.50+0.55*h)*(1.0-0.55*smoothstep(0.05,0.35,o-h));c*=1.0-0.45*(1.0-smoothstep(14.0,60.0,f))*max(1.0-smoothstep(3.0,9.0,(0.5-abs(fract(w.x/64.0)-0.5))*64.0),1.0-smoothstep(3.0,9.0,(0.5-abs(fract(w.y/64.0)-0.5))*64.0));c=mix(c,vec3(0.10),0.8*st);
+ float busy=0.05+1.5*big*big*big*vn(w+700.0,2048.0,foot)*2.0,way=st*mix(0.7,1.0,smoothstep(12.0,90.0,f))*(0.15+1.7*vn(w,2048.0,foot)*vn(w+900.0,8192.0,foot));
+ return vec4(c,night*(lamps(w,vec2(30.0),f,min(0.55,busy),1.0-smoothstep(0.02,0.09,dot(fract(w/30.0)-0.5,fract(w/30.0)-0.5)))*0.9+way*0.8));}
 // A seam between plates, kept a pixel wide at least and paler for it.
 float seam(vec2 g,float cell,float width,vec2 foot){vec2 d=(0.5-abs(fract(g/cell)-0.5))*cell,w=max(vec2(width),foot*0.8),k=(1.0-smoothstep(w*0.5,w,d))*width/w;return max(k.x,k.y);}
 float tone(vec2 g,float cell,vec2 foot){return mix(h2(mod(floor(g/cell),${GROUND_PERIOD}.0/cell)+cell),0.5,smoothstep(cell*0.3,cell,max(foot.x,foot.y)));}
-${GLSL_LOWSKY}
 float shade(mat4 M,vec4 T,vec2 K,vec3 p){if(K.x<=0.0)return 1.0;vec3 s=(M*vec4(p,1.0)).xyz*0.5+0.5;if(s.x<0.0||s.x>1.0||s.y<0.0||s.y>1.0||s.z<0.0)return 1.0;
  float z=min(s.z,0.999)-K.y;vec2 t=(T.xy+s.xy*T.zw)/K.x-0.5,f=fract(t),b=(floor(t)+0.5)*K.x;float e=K.x;
  float a0=step(z,unpackD(texture2D(uShadow,b))),a1=step(z,unpackD(texture2D(uShadow,b+vec2(e,0.0)))),a2=step(z,unpackD(texture2D(uShadow,b+vec2(0.0,e)))),a3=step(z,unpackD(texture2D(uShadow,b+vec2(e,e))));
@@ -1598,10 +1605,11 @@ void main(){
   col=mix(uG1,uG2,smoothstep(0.3,0.7,fine))*(0.8+0.4*vn(w,16.0,foot));col=mix(col,uSea.rgb*(0.9+0.2*vn(w,256.0,foot)),1.0-smoothstep(uSea.a-0.012,uSea.a+0.012,broad));lit=uLava*(1.0-smoothstep(0.0,0.05,abs(fine-0.5)));}
  else if(length(on-uClear.xy)>=uClear.z){vec2 w=uFar+on;vec2 sf=vec2(dot(uSun,uA),dot(uSun,uB));vec4 k=cityTop(w,foot,sf/max(0.05,length(sf)),1.0-day);if(roofs>0.5){col=k.rgb;lit=k.a;}else{col=mix(vec3(0.17,0.165,0.16),vec3(0.24,0.235,0.22),tone(g,64.0,foot))*mix(0.55,1.0,avenue(w,foot));lit=k.a*0.7;}}
  float sh=1.0;for(int i=0;i<${GROUND_SHADOWS};i++)sh*=shade(uSM[i],uST[i],uSK[i],p);
- float sun=max(0.0,dot(normalize(uUp+p/uR),uSun));col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.06,1.0,day)+uSunCol*(1.6*sun*sh);col+=(uLava>0.0?vec3(1.5,0.42,0.08):vec3(0.95,0.70,0.38))*lit;
+ float sun=max(0.0,dot(normalize(uUp+p/uR),uSun));col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.06,1.0,day)+uSunCol*(1.6*sun*sh);if(uLava>0.0)col+=vec3(1.5,0.42,0.08)*lit;
  // the haze lies along the part of the line that is in the air (thinning by e every 8 km)
  float x=uH/8000.0,thick=t*(x<0.01?1.0-x*0.5:(1.0-exp(-x))/x);
- gl_FragColor=vec4(mix(1.0-exp(-col*1.25),haze,1.0-exp(-thick/9000.0)),1.0-smoothstep(4000.0,40000.0,uH));}`;
+ vec3 seen=mix(1.0-exp(-col*1.25),haze,1.0-exp(-thick/9000.0));if(uCity>0.5)seen=1.0-(1.0-min(seen,1.0))*exp(-vec3(1.4,0.86,0.40)*lit*exp(-thick/14000.0));
+ gl_FragColor=vec4(seen,1.0-smoothstep(4000.0,40000.0,uH));}`;
 // Hyperspace: a tunnel of blue-white streaks around the direction of travel,
 // drawn over the whole screen behind the ship.
 const FS_HYPER = `#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -2388,7 +2396,7 @@ class Renderer {
   drawCars(m, ground) {
     const E = [0, 1, 2].map(i => ground.P[i] + m.eye[i]), r = Math.hypot(...E), S = this.cityState(ground, E, r - ground.R); if (!S?.on || !(S.low > 0)) return; const gl = this.gl, up = E.map(x => x / r);
     if (this.pcars === undefined) { try { this.pcars = compile(gl, VS_CARS, FS_CARS); } catch (e) { console.error(e); this.pcars = null; } } const p = this.pcars; if (!p) return; const Q = this.city; if (!Q) return;
-    if (!Q.cars) { const F = [], N = 84; let k = 0; for (let line = -5; line <= 6; line++) for (let way = 0; way < 4; way++) for (let y = 0; y < 3; y++) for (let i = 0; i < N; i++) F.push(line, way, (i + .8 * cityRand(k, 1, 9)) / N, cityRand(k, 2, 9), y, cityRand(k++, 3, 9)); Q.cars = gl.createBuffer(); Q.carN = F.length / 6; gl.bindBuffer(gl.ARRAY_BUFFER, Q.cars); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(F), gl.STATIC_DRAW); }
+    if (!Q.cars) { const F = [], N = 100; let k = 0; for (let line = -5; line <= 6; line++) for (let way = 0; way < 4; way++) for (let y = 0; y < 4; y++) for (let i = 0; i < N; i++) F.push(line, way, (i + .8 * cityRand(k, 1, 9)) / N, cityRand(k, 2, 9), y, cityRand(k++, 3, 9)); Q.cars = gl.createBuffer(); Q.carN = F.length / 6; gl.bindBuffer(gl.ARRAY_BUFFER, Q.cars); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(F), gl.STATIC_DRAW); }
     const T = CITY.cell, L = CITY.line, wrap = (x, n) => ((x % n) + n) % n, i = Math.floor(S.u / T), j = Math.floor(S.v / T), day = Math.max(0, Math.min(1, (up[0] * ground.sun[0] + up[1] * ground.sun[1] + up[2] * ground.sun[2] + .10) / .35)), dpr = this.dpr || (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1);
     gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); this.cityLight(p, ground, S, up);
     gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uEye, m.eye); gl.uniform4f(p.u.uAt, wrap(i, 512), wrap(j, 512), S.u - i * T, S.v - j * T); gl.uniform2f(p.u.uWay, wrap(S.u, L), wrap(S.v, L)); gl.uniform3fv(p.u.uClear, S.clear); gl.uniform1f(p.u.uTime, wrap(performance.now() / 1000, 86400)); gl.uniform1f(p.u.uFocal, this.canvas.height / (2 * Math.tan(this.cam.fov / 2))); gl.uniform1f(p.u.uMin, 1.15 * Math.min(2, dpr)); gl.uniform1f(p.u.uDay, day * day * (3 - 2 * day));
