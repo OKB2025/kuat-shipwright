@@ -12,6 +12,8 @@ test('a body with a ring has one, one without has none; its stretches close abou
  // The end of one stretch is the beginning of the next.
  const a=G.yardOut(Y,Y.n-1,[Y.L/2,0,0]),b=G.yardOut(Y,0,[-Y.L/2,0,0]);assert.ok(C.len(C.sub(a,b))<Y.L*.03);
  const first=plain(G.yardParts(Y,5));G.yardOf({radius:R,axis:[0,1,0],yard:1.3});const again=G.yardOf(KUAT);assert.deepEqual(plain(G.yardParts(again,5)),first);assert.ok(first.length>10);
+ // The things on a face are kept by its square (j, k), each below 64 (yardFit): no body may be longer than that, on any world with a ring.
+ for(const [r,k] of [[5.2e6,1.205],[5.7e6,1.17],[6.1e6,1.165],[4.4e6,1.18]]){const y=G.yardOf({radius:r,axis:[.2,.95,.24],yard:k});let most=0;for(let i=0;i<y.n;i++)for(const o of G.yardParts(y,i))most=Math.max(most,...o.h);assert.ok(2*most/G.YARD.fit<64,r+': '+most);}G.yardOf(KUAT);
  for(let i=0;i<Y.n;i+=7)for(const o of G.yardParts(again,i)){assert.ok([...o.p,...o.h].every(Number.isFinite)&&o.h.every(h=>h>0));assert.ok(Math.abs(o.p[1])+o.h[1]<=G.YARD.high*1.3&&Math.abs(o.p[2])<=G.YARD.wide,JSON.stringify(o));}
 });
 test('its faces hold a round body out of them, the shortest way, and a straight path ends on the first of them',()=>{
