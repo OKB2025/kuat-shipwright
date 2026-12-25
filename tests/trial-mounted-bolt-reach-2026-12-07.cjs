@@ -54,7 +54,7 @@ test('spaceShots: each damage bolt leaves a cell of its own kind and flies that 
  for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])go(fs.readFileSync(path.join(root,f),'utf8'));
  go(`const C=Core,I=[1,0,0,0,1,0,0,0,1],trial={battle:{b:{units:[]},E:I},vbolts:[],fx:[]},TRIAL_GUN={boltSpeed:4500},SPACE_RULES={step:.25};
   const tv={add:(a,b,k=1)=>a.map((v,i)=>v+k*b[i]),sub:(a,b)=>a.map((v,i)=>v-b[i]),scale:(a,k)=>a.map(v=>v*k),dot:(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),len:a=>Math.hypot(...a),norm:C.norm};
-  const spaceWorld=u=>u.pos,spaceVel=u=>u.velocity||[0,0,0],spaceHullPoint=u=>u.pos,sndAt=()=>{},sndGunRange=()=>({}),sndFac=()=>'',sndSalvo=()=>'',sndPick=()=>'',swShotFx=()=>{};
+  const spaceWorld=u=>u.pos,spaceAimWorld=(a,t)=>t.pos/* 2026-12-25 fixture changed (no expectation changed): where the guns are laid on a ship (js/app.js); without a hull's shape its middle */,spaceVel=u=>u.velocity||[0,0,0],spaceHullPoint=u=>u.pos,sndAt=()=>{},sndGunRange=()=>({}),sndFac=()=>'',sndSalvo=()=>'',sndPick=()=>'',swShotFx=()=>{};
   const spaceBoltBands=()=>()=>({life:40000,spread:40000}),calls=[];let muzzle=[0,0,0];
   const spaceShotEmitter=(a,t,index,ion)=>{calls.push(ion);return {pos:tv.add(a.pos,muzzle),dir:[0,0,1],fit:ion?2:1,cell:'c',unit:a.id};};
   let seed=11;Math.random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296;};`);
