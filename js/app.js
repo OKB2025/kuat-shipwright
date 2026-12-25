@@ -12712,11 +12712,9 @@ function spaceGunLink(a,id){const q=spaceMountPose(a),i=q?q.rig.links.findIndex(
 // by id once (the first mount with an id, as find() returned).
 const spaceMountIndex=new WeakMap();
 function spaceMountById(mounts,id){let x=spaceMountIndex.get(mounts);if(!x||x.length!==mounts.length){const at=new Map();for(const m of mounts)if(!at.has(m.id))at.set(m.id,m);x={length:mounts.length,at};spaceMountIndex.set(mounts,x);}return x.at.get(id);}
-// Where ship a's guns are laid on ship t (hullAimAt), in the world. The place on the ship is kept for the moment: every turret that is drawn asks for it.
-const spaceAims=new WeakMap();
-function spaceAimWorld(a,t){
- const w=spaceWorld(t);if(!t.p?.hf||!C.hullAim)return w;let q=spaceAims.get(a);if(!q||q.t!==t||q.at!==trial.t){const R=t.manual&&trial.R||spaceRotU(trial.battle.E,t);spaceAims.set(a,q={t,at:trial.t,off:tv.sub(hullAimAt(t,w,R,spaceWorld(a)),w)});}return tv.add(w,q.off);
-}
+// Where ship a's guns are laid on ship t (hullAimAt), in the world, from where both stand now. (2026-12-25 review: it was kept for the moment by the trial's clock, which stands still while a battle is watched and
+// at the end of a jump: the place then stayed where the first shot had found it while the ships turned. Core keeps the place on the hull for each direction, so little is left to save.)
+function spaceAimWorld(a,t){const w=spaceWorld(t);return t.p?.hf&&C.hullAim?hullAimAt(t,w,t.manual&&trial.R||spaceRotU(trial.battle.E,t),spaceWorld(a)):w;}
 function spaceSurfaceTurrets(a,target){
  if(!a.p?.surface)return undefined;const asset=a.key===trial.asset?.key?trial.asset:(typeof flightAsset==='function'?flightAsset(a.key):fleet.assets.get(a.key));if(!asset?.geometry?.turrets)return undefined;
  return asset.geometry.turrets.filter(t=>t.mesh).flatMap(rest=>{const mount=spaceMountById(a.p.surface.mounts,rest.id),p=mount?spaceSurfaceTurretPose(a,target,rest,mount,asset):rest.authored?{mesh:rest.mesh,pivot:rest.pivot,restPivot:rest.authored.elevationPivot,rot:[1,0,0,0,1,0,0,0,1],bodyMesh:rest.bodyMesh,bodyPivot:rest.bodyPivot,bodyRestPivot:rest.authored.yawPivot,bodyRot:[1,0,0,0,1,0,0,0,1],...(rest.baseMesh?{baseMesh:rest.baseMesh,basePivot:rest.basePivot,baseRot:[1,0,0,0,1,0,0,0,1]}:{})}:{mesh:rest.mesh,pivot:rest.pivot,rot:[1,0,0,0,1,0,0,0,1]};return p.authored||p.bodyMesh||p.baseMesh||rest.authored?[...(p.baseMesh?[{mesh:p.baseMesh,pivot:p.basePivot,restPivot:p.bodyRestPivot,rot:p.baseRot}]:[]),...(p.bodyMesh?[{mesh:p.bodyMesh,pivot:p.bodyPivot,restPivot:p.bodyRestPivot,rot:p.bodyRot}]:[]),{mesh:p.mesh,pivot:p.pivot,restPivot:p.restPivot,rot:p.rot}]:[p];});
