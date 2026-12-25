@@ -41,10 +41,27 @@ test('in a fleet battle: the enemies in the reach of its guns are locked, and a 
  A.order={...A.order,target:'e1'};C.fleetTick(w,.5);assert.equal(A.gunLock.target,'e1');assert.equal(C.gunLockHeld(A,w.units[2]),true,'at once');
  A.order={...A.order,fire:false};C.fleetTick(w,.5);assert.deepEqual(all(A),[],'a ship that holds its fire locks nothing');
 });
-test('on the strategic map: every locked enemy marks the ship that locks it, and stays identified first',()=>{
- const w=R.createWorld({region:'kuat',seed:13,designs:[{key:'own',name:'Own',p:profile(3),info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:profile(0),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[1,2,3,4].map(()=>({design:'enemy',air:[],ground:[],troops:0}))]});
+// A ship with n slots and `foes` ships that hold their fire, on the map; place() keeps them where they stand (left alone the groups open to 30 km).
+function mapBattle(n,foes){
+ const w=R.createWorld({region:'kuat',seed:13,designs:[{key:'own',name:'Own',p:profile(n),info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:profile(0),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],Array.from({length:foes},()=>({design:'enemy',air:[],ground:[],troops:0}))]});
  const u=[...w.units.values()].find(x=>x.side===0),F=[...w.units.values()].filter(x=>x.side===1);for(const f of F){Object.assign(f,{sys:u.sys,warp:null,jump:null});const g=w.groups.get(f.group);if(g){g.sys=u.sys;g.inbound=null;}R.orderUnit(w,f.id,{fire:false});}
- const place=()=>F.forEach((f,i)=>{f.pos=[u.pos[0]+6500+i*300,u.pos[1],u.pos[2]+i*900];f.velocity=[0,0,0];});/* they are kept there: left alone the groups open to 30 km */
+ const place=()=>F.forEach((f,i)=>{f.pos=[u.pos[0]+6500+i*300,u.pos[1],u.pos[2]+i*900];f.velocity=[0,0,0];});
+ return {w,u,F,place};
+}
+test('on the strategic map: every locked enemy marks the ship that locks it, and stays identified first',()=>{
+ const {w,u,F,place}=mapBattle(3,4);
  let most=0;for(let i=0;i<100;i++){place();R.tick(w,.25);most=Math.max(most,all(u).length);}assert.equal(most,3,'three slots');const on=all(u);assert.equal(on.length,3);assert.equal(on[0],u.firingAt);
  const c=R.contactOf(w,1,u.id);assert.ok(Number.isFinite(c?.lockMark)&&w.time-c.lockMark<=1);for(const id of on)assert.equal(w.units.get(id).gunWarn.from,u.id);
+});
+test('a lock that was not kept up for as long as a lock takes begins anew (a battle over, the same ships met again elsewhere)',()=>{
+ const u=ship('a',0,2,[0,0,0]),E=['b','c'].map((id,i)=>ship(id,1,0,[0,0,8000+i*500]));for(let t=0;t<=3;t+=.5)C.gunLockStep(u,E[0],t,true,E);assert.equal(C.gunLockHeld(u,E[0]),true);assert.equal(C.gunLockHeld(u,E[1]),true);
+ assert.equal(C.gunLockStep(u,E[0],300,true,E),false);assert.equal(u.gunLock.since,300);assert.equal(u.gunLocks[0].since,300);assert.equal(C.gunLockStep(u,E[1],300+HOLD,true,E),true);
+ // A clock set back (the battle begun again): not held from the future.
+ assert.equal(C.gunLockStep(u,E[1],0,true,E),false);assert.equal(u.gunLock.since,0);
+});
+test('fleet battle and strategic map lock the same: enemies in the reach of the guns, also where none can fire at them now',()=>{
+ const off={laser:'off',ion:'off',bow:'off'},E=[[8000,0,0],[8500,0,2500],[8500,0,-2500]].map((pos,i)=>ship('e'+i,1,0,pos,{fire:false})),u=ship('a',0,3,[0,0,0],off),w=C.fleetBattle([u,...E],true);C.fleetPrepareCollision?.(w.units);
+ const rows=C.fleetTargetCandidates(w.units[0],w.units.slice(1),C.fleetReach(u.p),null,false);assert.deepEqual([...rows].map(q=>q.armed),[false,false,false],'every switch is off');assert.equal(C.fleetTargetCandidates(w.units[0],w.units.slice(1),C.fleetReach(u.p),null).length,0);
+ for(let i=0;i<4;i++)C.fleetTick(w,.5);assert.equal(all(w.units[0]).length,3);
+ const m=mapBattle(3,3);R.orderUnit(m.w,m.u.id,off);for(let i=0;i<100;i++){m.place();R.tick(m.w,.25);}assert.equal(all(m.u).length,3);assert.equal(m.u.gunLock,undefined,'nothing to fire at');
 });

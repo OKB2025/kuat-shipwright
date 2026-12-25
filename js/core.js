@@ -9560,12 +9560,12 @@ const GUN_LOCK=Object.freeze({acquireS:2/* ★ seconds a lock takes before direc
 // A ship with no slot (no outside sensor: both Dreadnaughts, the Lucrehulk, Munificent, Recusant, Providence, Invisible Hand) locks the one it fires at. The locks take nothing from the
 // anti-air engagement and the radar-guided missiles, which count the same slots for themselves, nor from identification (identifyCapacity).
 function gunLockDrop(u){if(u?.gunLock)delete u.gunLock;if(u?.gunLocks)delete u.gunLocks;}
-// The target is told who locks it. The lock of a ship that does not fire at it does not take the place of a fresh one of a ship that does.
+// The target is told who locks it. The lock of a ship that does not fire at it does not take the place of a fresh one of another ship (which may be firing).
 function gunLockWarn(u,x,time,fires=true){const W=x.gunWarn;if(fires||!W||W.from===u.id||!(time-W.at<GUN_LOCK.acquireS))x.gunWarn={from:u.id,at:time};/* physics review 2026-12-06: its own field, so it never overwrites a missile's radar lock (u.lockWarn: passive guidance, lockLog) */}
 function gunLockStep(u,t,time,ok=true,seen=null){
  if(u?.handLocks)delete u.handLocks/* what the player's automatic guns held while the ship was flown (js/app.js trialLockFoes) */;
  if(!u||craftUnit(u)||u.manual||!Number.isFinite(time)){gunLockDrop(u);return false;}
- const had=new Map();for(const L of [u.gunLock,...(u.gunLocks||[])])if(L)had.set(L.target,L);const first=t&&ok?t:null,lock=x=>({target:x.id,since:had.get(x.id)?.since??time,at:time})/* new objects: fleetCommit's working copy shares the plan's (Opus review 2026-12-06) */;
+ const had=new Map();for(const L of [u.gunLock,...(u.gunLocks||[])])if(L&&time>=L.at&&time-L.at<=GUN_LOCK.acquireS+1e-9/* one that was not kept up for as long as a lock takes begins anew: the map steps a ship only while its system has a battle (review 2026-12-25) */)had.set(L.target,L);const first=t&&ok?t:null,lock=x=>({target:x.id,since:had.get(x.id)?.since??time,at:time})/* new objects: fleetCommit's working copy shares the plan's (Opus review 2026-12-06) */;
  const room=Math.max(0,shipTrackSlots(u)-(first?1:0)),others=room&&seen?seen.filter(x=>x!==first&&!craftUnit(x)):[],more=[...others.filter(x=>had.has(x.id)),...others.filter(x=>!had.has(x.id))].slice(0,room);
  gunLockDrop(u);if(first){u.gunLock=lock(first);gunLockWarn(u,first,time);}if(more.length){u.gunLocks=more.map(lock);for(const x of more)gunLockWarn(u,x,time,false);}
  return !!first&&time-u.gunLock.since>=GUN_LOCK.acquireS-1e-9;
@@ -11336,7 +11336,7 @@ function fleetTargetCandidates(u,pool,reach,priority,requireGun=true){
  const cy=Math.cos(u.yaw||0),sy=Math.sin(u.yaw||0),nose=unitFrame(u)?.f||[cy,0,sy]/* 2026-12-04 G-4: a craft's nose, climbing or diving */,rows=[],armed=new Map();let control;
  for(const target of pool){const d=sub(target.pos,u.pos),distance=len(d);if(distance-len(hullHalf(target.p))*1.5>reach)continue;const fire=fleetFireDistance(u,target,distance)/* G-6 */;if(fire>reach)continue;if(control===undefined&&!u.p.surface?.mounts)control=fleetSystems(u).fire/* P0 2026-12-20: the shooter's fire control is the same for every target in this pass */;const surface=!!u.p.surface?.mounts,F0=fleetFire(u,target,fire,control,!surface);if(requireGun&&!(F0.cost>0))continue;
   // P0 2026-12-20: the cost sorts the rows; the hit chances are worked out only for the row that is read (the target fired at), by the same call as before.
-  let full=surface?F0:null;const f=distance>1e-6?dot(d,nose)/distance:1;const row={target,distance,fire,get F(){return full||(full=fleetFire(u,target,fire,control));},ahead:f>=0,score:distance*(1+4*(1-f))*(u.firingAt===target.id? .9:1)};armed.set(row,F0.cost>0);rows.push(row);}
+  let full=surface?F0:null;const f=distance>1e-6?dot(d,nose)/distance:1;const row={target,distance,fire,get F(){return full||(full=fleetFire(u,target,fire,control));},ahead:f>=0,score:distance*(1+4*(1-f))*(u.firingAt===target.id? .9:1)};armed.set(row,row.armed=F0.cost>0);rows.push(row);}
  rows.sort((a,b)=>(b.target===priority)-(a.target===priority)||(armed.get(b)-armed.get(a))||(b.ahead-a.ahead)||a.score-b.score);return rows;
 }
 // The longest reach among the bands a ship actually carries.
@@ -25094,7 +25094,7 @@ function commandedTarget(w,u,o){
  return o.type==='escort'?w.units.get(o.target)||null:null;
 }
 function firingCandidates(u,pool,reach,priority){
- return C.fleetTargetCandidates(u,pool,reach,priority);
+ return C.fleetTargetCandidates(u,pool,reach,priority,false)/* 2026-12-25 with those no gun bears on (row.armed false): the ship can lock them */;
 }
 // Rebel doctrine: the enemy whose shields still stand, the nearest and most
 // dangerous first, favouring one already stripped part way (fire stays on it
@@ -25981,7 +25981,7 @@ function battleTick(w, sys, dt) {
   u.blocked = null;
   if (!u.out && !C.hyperspaceCommitted(u.jump) && u.order.fire !== false) {
    let priority=commandedTarget(w,u,o);if(o.type==='escort'&&priority?.side===u.side)priority=C.escortPick(u,priority,pool,reach);
-   const targets=priority&&foes.includes(priority)&&!pool.includes(priority)?[priority,...pool]:pool,candidates=C.withGunProspect(x=>!sensorsOn(w)||!!C.gunLockOf(u,x)||contactStage(w,u.side,x)>=C.GUN_LOCK.stage,()=>firingCandidates(u,targets,reach,priority));let blocked=null;seen=candidates.map(q=>q.target).filter(x=>!sensorsOn(w)||contactStage(w,u.side,x)>=C.GUN_LOCK.stage)/* 2026-12-25 what its side tracks in the reach of its guns */;
+   const targets=priority&&foes.includes(priority)&&!pool.includes(priority)?[priority,...pool]:pool,rows=C.withGunProspect(x=>!sensorsOn(w)||!!C.gunLockOf(u,x)||contactStage(w,u.side,x)>=C.GUN_LOCK.stage,()=>firingCandidates(u,targets,reach,priority)),candidates=rows.filter(q=>q.armed);let blocked=null;seen=rows.map(q=>q.target).filter(x=>!sensorsOn(w)||contactStage(w,u.side,x)>=C.GUN_LOCK.stage)/* 2026-12-25 what its side tracks in the reach of its guns, whether one bears on it now or not, as in the fleet battle */;
    for(const q of candidates){const obstruction=C.fireBlocker(lof,u,q.target);if(obstruction){blocked||=obstruction;continue;}t=q.target;distance=q.distance;F=q.F;raw=F.cost*(F.runtime?1:s.weapon);break;}
    // A move or course order never silences an available battery. If every
    // bearing is blocked, hold fire and move clear rather than shoot through it.
