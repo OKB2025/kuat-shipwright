@@ -51,10 +51,10 @@ test('each world the walkers are taken to begins on dry, gentle ground with heig
  for(const place of run('TRIAL_PLACES').slice(1)){const kind=run('SYSTEMS')[place].planet.kind,[u,v]=run(`trialPlaceSpot(${kind})`),h=(a,b)=>G.landHeight(kind,u+a,v+b,60),y=h(0,0);assert.ok(Math.abs(G.landAt.river)>=3,place+' a river');assert.ok(run(`TRIAL_SPOTS`)[kind],place+' has no place of its own');
   assert.ok(y>=4&&y<=900,place+' '+y);for(const [a,b] of [[90,0],[-90,0],[0,90],[0,-90],[0,-400],[0,-800]])assert.ok(Math.abs(h(a,b)-y)/Math.hypot(a,b,60)<=.16,place+' is steep');let top=0;for(const [a,b] of [[-1500,-4200],[0,-5200],[1500,-4200],[-700,-3000],[900,-3000]])top=Math.max(top,h(a,b)-y);assert.ok(top>200,place+': nothing to see ahead, '+top);}
 });
-test('on uneven ground a walker sets each foot on the ground under it, keeps it there while it stands, and leans no more than five degrees',async()=>{
+test('on uneven ground a walker sets each foot on the ground under it, keeps it there while it stands, and leans no more than ten degrees',async()=>{
  for(const place of ['tatooine','hoth','endor']){const t=await walk(place);assert.equal(t.sysKey,place);assert.ok(t.landUV);const w=t.walk.w,held=new Map();let bend=0,off=0,far=0;t.throttle=1;const from=[...t.P];
   flight.step(20,{each:()=>{const p=feet();w.feet.forEach((f,i)=>{if(f.p<0){const q=floor(p[i]);assert.ok(Math.abs(q[0]-q[1])<.02,`${place}: foot ${i} is ${q[0]-q[1]} m off the ground`);if(held.has(i))assert.ok(C.len(C.sub(held.get(i),p[i]))<.02,`foot ${i} stays where it stands: ${C.len(C.sub(held.get(i),p[i]))}`);held.set(i,p[i]);off=Math.max(off,f.off||0);}else held.delete(i);});bend=Math.max(bend,lean());}});
-  far=C.len(C.sub(t.P,from));assert.ok(far>15,`${place}: ${far} m on its way`);assert.ok(bend<5.6,'lean '+bend);assert.ok(off<.02*w.h,'its legs reach the ground: '+off);}
+  far=C.len(C.sub(t.P,from));assert.ok(far>15,`${place}: ${far} m on its way`);assert.ok(bend<10.6,'lean '+bend);assert.ok(off<.02*w.h,'its legs reach the ground: '+off);}
 });
 test('it stops before a slope its legs cannot take, says so, and may turn back',async()=>{
  // A step of the mesa country: level for 45 m ahead (its way at the start is −z, −v on the map), then a wall of 25 m.
@@ -73,4 +73,31 @@ test('on Coruscant it walks on the level deck as before, and the button takes it
 test('when the 3D view is lost on another world, the vehicle goes on on the level deck and not on hills nobody sees',async()=>{
  const t=await walk('tatooine');assert.ok(t.landUV);assert.ok(run('trialLandOn()'));view.pland=null;assert.equal(run('trialPlaceCan()'),false);run('trialPlaceLost()');assert.equal(t.sysKey,'coruscant');assert.equal(t.landUV,null);assert.equal(run('trialLandOn()'),false);assert.match(flight.notes.at(-1),/コルサントに戻しました/);
  const loop=fs.readFileSync(path.join(root,'js/app.js'),'utf8').split('function trialLoop(now){')[1].slice(0,900);assert.match(loop,/if\(trial\.ground&&trial\.landUV&&[^\n]*!trialPlaceCan\(\)\)trialPlaceLost\(\);/,'every picture looks for it');
+});
+
+// ---- the second bug hunt, 2026-12-25 ----
+test('the land stays fine under a ship however far it flies: the tiles just made are not the first to be thrown away',()=>{
+ const gl=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='getProgramParameter'||k==='getShaderParameter'?(p,q)=>q===gl.ACTIVE_UNIFORMS||q===gl.ACTIVE_ATTRIBUTES?0:1:/^[A-Z_0-9]+$/.test(k)?k.split('').reduce((a,c)=>(a*31+c.charCodeAt(0))%1e9,7):()=>({})}),r=Object.create(G.Renderer.prototype);
+ Object.assign(r,{gl,canvas:{height:720},cam:{fov:.8},land:null,cityLight(){}});r.pland={p:{},u:{},a:{aG:0,aH:1,aN:2}};const VP=new Float32Array(16);VP[15]=1e12;const shadow=[new Float32Array(32),new Float32Array(8),new Float32Array(4)],R=6.12e6,k=2;let u=17600,ms=0;x.clock=()=>ms;run('performance.now=clock');
+ const frame=()=>{ms=0;const h=Math.max(50,G.landHeight(k,u,3300,16)+400),P=[0,R+h,0];r.drawLand({eye:[0,0,0],VP},{kind:k,air:1,P,R,sun:[0,1,0],a:[1,0,0],b:[0,0,1],uv:[u,3300]},P,h,shadow);return r.land;};let Q=frame();assert.equal(Q.missing,0);
+ // Here no picture has a limit of time, only 100 m of way a picture: 22 km.
+ for(let i=0;i<220;i++){u+=100;Q=frame();}assert.ok(Q.tiles.size<=G.LAND.keep+40,'the store is full: '+Q.tiles.size);for(let i=0;i<30;i++)Q=frame();assert.equal(Q.missing,0,'nothing is left to make once it stands still');assert.ok(Q.leaf.has(G.landKey(0,Math.floor(u/512),Math.floor(3300/512))),'the finest tile under it');
+ run('performance.now=()=>0');
+});
+test('far from the eye the ground is felt as it is drawn there: going over into the coarser tile, by the two triangles of each cell, the water on top',()=>{
+ const k=2,l=1,S=G.LAND.tile*2,n=G.LAND.cells,N=n+1;let seen=0;for(const [i,j] of [[3,4],[9,-7],[14,2]]){const t=G.landTile(k,l,i,j,G.landTile(k,2,i>>1,j>>1));t.l=l;for(const far of [.5,1.7,2.4,3.4]){const eye=[(i-far)*S,(j+.3)*S,300],land={kind:k,eye,leaf:new Map([[G.landKey(l,i,j),t]]),tiles:new Map()};t.d=Math.hypot(Math.max(0,i*S-eye[0]),300);
+  // As the shader works it out (VS_LAND), corner by corner.
+  const y=(a,b)=>{const q=b*N+a,m=Math.min(1,Math.max(0,(Math.hypot((i+a/n)*S-eye[0],(j+b/n)*S-eye[1],300)-G.LAND.split*S*1.4)/(G.LAND.split*S*.6)));return Math.max(t.F[q*8]*(1-m)+t.F[q*8+1]*m,t.F[q*8+2]);};
+  for(let c=0;c<120;c++){const a=c*7%n,b=c*13%n,p=(c*.37)%1,q=(c*.61)%1,A=y(a,b),D=y(a+1,b+1),want=q>=p?A+(y(a,b+1)-A)*q+(D-y(a,b+1))*p:A+(y(a+1,b)-A)*p+(D-y(a+1,b))*q,got=G.landGround(k,(i+(a+p)/n)*S,(j+(b+q)/n)*S,land);assert.ok(Math.abs(got-want)<.02,`${far} tiles off: ${got} for ${want}`);if(Math.abs(want-(t.Y[b*N+a]*(1-p)*(1-q)+t.Y[b*N+a+1]*p*(1-q)+t.Y[(b+1)*N+a]*(1-p)*q+t.Y[(b+1)*N+a+1]*p*q))>1)seen++;}}}
+ assert.ok(seen>20,'it matters: '+seen);
+});
+test('on an even slope the body leans with it along its way too, the soles stand on the ground, and it stops where the legs could not hold them there',async()=>{
+ // User 2026-12-25「起伏のある地形でもウォーカーは動ける？」. The ground made for it: g metres up for each metre along, down or across its way.
+ const own=G.landFloor;try{for(const [way,g,stops] of [['up',.12,false],['down',.12,false],['across',.12,false],['up',.25,false],['down',.25,false],['up',.6,true],['down',.6,true]]){
+  const t=await walk('tatooine',[0,0]);G.landFloor=(k,u,v)=>{const h=300+(way==='up'?-v*g:way==='down'?v*g:u*g);return [h,h];};run('trialReset()');for(const q of t.turrets){q.clear=true;q.charge=1;}t.throttle=1;const w=t.walk.w;let off=0;
+  flight.step(6,{each:()=>{const c=t.asset.geometry.center;w.rig.legs.forEach((l,i)=>{if(!(w.feet[i].p<0))return;const id=l.ankle>=0?l.ankle:l.hinges[l.hinges.length-1],p=C.add(t.P,C.mul(t.R.slice(0,3),0));x.f=[id,l.foot.c,c];x.p0=p;const s=run('(()=>{const r=trial.rig,p=tv.add(trial.P,trialApply(trial.R,tv.sub(C.Motion.at(r.T[f[0]],f[1]),f[2]))),q=trialCityAt(p);return q[2]-Gfx.landFloor(trialLandKind(),q[0],q[1],view.land)[0];})()');off=Math.max(off,Math.abs(s));});}});
+  const f=t.walk.F,up=C.norm(t.walk.G),pitch=Math.asin(C.dot(f.slice(0,3),up))*DEG,roll=Math.asin(C.dot(f.slice(6,9),up))*DEG,most=Math.atan(g)*DEG,want=Math.min(10,most);if(!stops)assert.ok(off<.05,`${way} ${g}: a sole ${off} m off the ground`);/* one that was set down on a slope too steep for it does not reach the ground everywhere */
+  if(way==='across')assert.ok(Math.abs(pitch)<.2&&Math.abs(Math.abs(roll)-want)<.3,`${way} ${g}: ${pitch}°, ${roll}°`);else assert.ok(Math.abs(pitch-(way==='up'?want:-want))<.3&&Math.abs(roll)<.2,`${way} ${g}: ${pitch}° along its way`);assert.equal(t.warn==='斜面が急で進めません',stops,`${way} ${g}: ${t.warn}`);if(stops)assert.ok(C.len(t.V)<.3);}}finally{G.landFloor=own;}
+ // How much its legs can take up follows from the legs: more than a twentieth of their height, less than a sixth.
+ const w=(await walk('tatooine')).walk.w;assert.ok(w.rough>.05*w.h&&w.rough<.17*w.h,'of '+w.h+' m: '+w.rough);
 });

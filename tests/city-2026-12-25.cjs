@@ -1,6 +1,6 @@
 // 2026-12-25 (user「コルサントは地表を覆うビル群や交通の光点を自動生成できるようにして」「ビルは衝突判定を入れて、可能であれば破壊表現があるといいかも」; docs/atmosphere-2026-12-25.md): the city of Coruscant (js/gfx.js):
 // the same buildings every time, walls and roofs that hold a hull and end a round, and what is shot or driven down of it, there and in the trial (js/app.js).
-const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),trialOf=require('./helpers/walker-trial.cjs');
+const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),trialOf=require('./helpers/walker-trial.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),flight=trialOf(root),{C,G,run,x,trial,view,near,RADIUS}=flight,plain=v=>JSON.parse(JSON.stringify(v)),S=G.CITY.cell;
 run(`SYSTEMS.coruscant.key='coruscant';SYSTEMS.coruscant.planet.kind=0;`);
 // A block (id below 1000) and a tower standing free enough for a test, of the squares about the origin.
@@ -62,4 +62,49 @@ test('a round that ends in the city wounds the building, less so after much air,
  const T=find(false,T=>T.w>100&&T.d>100&&T.all-T.h<1&&T.h>60);const shot=(airT)=>{fly(T.u,T.v,T.h+400,[0,0,0]);x.b={prev:[0,RADIUS+T.h+60,0],pos:[0,RADIUS+T.h-60,0],vel:[0,-3000,0],tt:200e-9*1e0,airT,rule:{shotKt:200},life:1};run('trialCityCut(b)');assert.equal(x.b.bld,true);near([C.len(x.b.pos)-RADIUS],[T.h],14,'on the roof');run('trialCityStrike(b)');const e=trial.ruins.squares.get(T.q.key),o=e.own.get(T.id);return o.wounds[0][3];};
  const near0=shot(0),far=shot(8e3);assert.ok(near0>1&&far<near0*.75,`${near0} → ${far}`);assert.ok(run('trialRuins()'));// (2026-12-25, bug hunt: a climb of more than 20 km began the map anew, so the ship came back to another city. The map now goes along however far the way was; only another world, or the end of the flight, begins it anew.)
  const was=plain(run('trialChart()'));trial.P=C.mul(C.norm([1e6,RADIUS,2e5]),RADIUS+3e5);run('trialChart()');trial.P=was.P;const back=plain(run('trialChart()'));near([back.u,back.v],[was.u,was.v],.5,'back over the same place');assert.ok(run('trialRuins()'),'and over what was shot there');run("SYSTEMS.other={...SYSTEMS.coruscant,key:'other'};trial.sysKey='other';trialChart()");assert.equal(run('trialRuins()'),undefined,'a jump: another map, a whole city');trial.sysKey='coruscant';
+});
+
+// ---- the second bug hunt, 2026-12-25 ----
+run("var sndPick=a=>a,rnd=(a,b)=>(a+b)/2;");
+test('a house that has come down stays down: a shot or a hull into its rubble does not raise it again',()=>{
+ const T=find(false,T=>T.w>60&&T.d>60&&T.h>60&&T.h<150),r=G.cityRuins();G.cityFell(r,T,8,[0,0,-1]);for(let i=0;i<900&&r.falls.length;i++)G.cityFallStep(r,1/20);const left=G.cityHeight(r,T);assert.ok(left<14&&G.cityDown(r,T),'it lies: '+left);
+ for(let k=0;k<30;k++)G.cityHit(r,[T.u+(k%5-2)*6,T.v,2],[.6,0,-.8],43,false);assert.equal(r.squares.get(T.q.key).own.has(T.id),false,'not one of the damaged houses that are drawn');assert.equal(G.cityHeight(r,T),left);
+ fly(T.u-T.w/2-24,T.v,9,[0,0,0]);trial.ruins=Object.assign(r,{chart:trial.chart});trial.V=C.mul(run('trial.chart.a'),200);trial.R=run('trialFrame(trial.chart.a,[0,1,0])');run('trialCityHold()');assert.equal(r.squares.get(T.q.key).own.has(T.id),false,'nor by a hull');
+ // One that lost its top is drawn without it, whoever asks.
+ const B=find(false,T=>T.h>150&&T.all-T.h<1),q=G.cityRuins();G.cityFell(q,B,B.h-8,[0,1,0]);q.squares.get(B.q.key).own.clear();q.own=[];G.cityHit(q,[B.u,B.v,B.h-8],[0,0,-1],43,false);assert.ok(Math.abs(q.own.find(o=>o.T===B).cut-(B.h-8))<1e-9);
+});
+test('a shot that ends on a tower leaves its mark on it, at its corners too',()=>{
+ let none=0,all=0;for(let i=0;i<40&&all<500;i++)for(let j=0;j<40&&all<500;j++)for(const T of G.cityThings(G.citySquare(i,j))){if(!T.tower||all>=500)continue;const only=new Map([[T.q.key,{q:T.q,cut:new Map(G.cityThings(T.q).filter(o=>o!==T).map(o=>[o.id,0])),hurt:new Map(),own:new Map(),solids:null}]]);
+  for(let k=0;k<9;k++){const a=all*2.4,h=T.h*(.1+.08*k),o=((all*7%19)/19-.5)*T.w*1.2,dir=[Math.cos(a),Math.sin(a),0],from=[T.u-dir[0]*900-dir[1]*o,T.v-dir[1]*900+dir[0]*o,h],r=Object.assign(G.cityRuins(),{squares:new Map([...only].map(([k,e])=>[k,{...e,solids:null}]))}),t=G.cityStruck(from,[from[0]+dir[0]*1800,from[1]+dir[1]*1800,h],null,r);if(t==null||t*1800>900+T.w)continue;all++;if(!G.cityHit(r,[from[0]+dir[0]*1800*t,from[1]+dir[1]*1800*t,h],dir,43,false).hurt)none++;}}
+ assert.ok(all>300);assert.equal(none,0,`${none} of ${all} left nothing`);
+});
+const pack=a=>{let t='';for(let i=0;i<a.length;i+=6){let v=0;for(let j=0;j<6;j++)if(a[i+j])v|=1<<j;t+='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'[v];}return t;};// as Core shipOutline writes it
+test('the hull is felt where it is: the narrow bow of a wedge passes beside a tower, its stern does not; a heavy one goes through a square tower',()=>{
+ // A wedge 1,600 m long and 900 m wide at the stern, by its outline from above.
+ const nx=120,nz=72,bits=new Uint8Array(nx*nz);for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)if(Math.abs((j+.5)/nz*2-1)<1-(i+.5)/nx)bits[j*nx+i]=1;const p={len:1600,height:300,width:900,mass:1e9,propulsion:{massKg:1e12},outline:{nx,nz,ny:1,top:pack(bits),side:''}};
+ x.p=p;const h=[800,150,450];x.h=h;const l=plain(run('trialCityHull(p,h)'));assert.ok(l.length>8&&l.length<=26);
+ // Every place of the plan is felt, and nothing beyond it.
+ let worst=0;for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)if(bits[j*nx+i]){const X=((i+.5)/nx*2-1)*800,Z=((j+.5)/nz*2-1)*450;worst=Math.max(worst,Math.min(...l.map(([a,b,r])=>Math.hypot(X-a*800,Z-b*450)-r*800)));}assert.ok(worst<40,'the farthest place it is not felt at: '+worst);
+ for(const [a,b,r] of l)for(let q=0;q<24;q++){const X=a+Math.cos(q*Math.PI/12)*r,Z=(b*450+Math.sin(q*Math.PI/12)*r*800)/450;assert.ok(X>-1.02&&Math.abs(Z)<1-(X+1)/2+.05,`felt at ${X}, ${Z}`);}
+ // One lone square tower: 220 m beside the bow of a ship that flies past, and then across its way.
+ let T=null;for(let i=0;i<60&&!T;i++)for(let j=0;j<60&&!T;j++)T=G.cityThings(G.citySquare(i,j)).find(t=>t.tower?.kind===0&&t.h>700)||null;assert.ok(T);
+ const lone=()=>{const r=G.cityRuins(),C1=G.CITY.cell;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){const q=G.citySquare(T.q.i+i,T.q.j+j);if(q!==T.q)r.bare.add(q.key);}r.squares.set(T.q.key,{q:T.q,cut:new Map(G.cityThings(T.q).filter(o=>o!==T).map(o=>[o.id,0])),hurt:new Map(),own:new Map(),solids:null});assert.ok(C1);return r;};
+ const pass=(u,v,V,o)=>{fly(u,v,300,[0,0,0],{p,asset:{geometry:{center:[0,0,0],bounds:[-800,-150,-450,800,150,450]}},...o});trial.ruins=Object.assign(lone(),{chart:trial.chart});trial.R=run('trialFrame(trial.chart.a,[0,1,0])');trial.V=C.mul(run('trial.chart.a'),V);run('trialCityHold()');return C.dot(trial.V,trial.chart.a);};
+ assert.equal(pass(T.u-700,T.v-T.w-190,200),200,'the bow beside it');assert.equal(trial.warn,'');assert.ok(pass(T.u+600,T.v-T.w-190,200)<200,'the stern into it');
+ const left=pass(T.u-790,T.v,200);assert.match(trial.warn,/ビルに衝突/);assert.ok(left>199,'1 billion tonnes at 200 m/s: '+left);const n=run('trialCityPush(trial.P,trial.R,h,trial.cityThru,p)');assert.equal(n,null,'and nothing holds it');
+ // Over a flat roof with a box elsewhere on it nothing is struck.
+ const F=find(false,T=>T.w>120&&T.d>120&&T.all-T.h>12&&T.h>60),free=G.citySolids(F.q).filter(s=>s.id===F.id);let spot=null;for(let a=-.4;a<=.4&&!spot;a+=.1)for(let b=-.4;b<=.4&&!spot;b+=.1){const u=F.u+a*F.w,v=F.v+b*F.d;if(G.cityRoof(u,v)<=F.h+.01&&!free.slice(1).some(s=>u>s.u0-24&&u<s.u1+24&&v>s.v0-24&&v<s.v1+24))spot=[u,v];}
+ if(spot){fly(...spot,F.h+9.5,[0,0,0]);trial.V=C.mul(run('trial.chart.a'),60);trial.R=run('trialFrame(trial.chart.a,[0,1,0])');run('trialCityHold()');assert.equal(trial.warn,'');}
+});
+test('the reticle over the city looks from the ship, not from the eye behind it that may stand in a house',()=>{
+ const src=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),aim=src.slice(src.indexOf('function trialAim(){'),src.indexOf('\n}\n',src.indexOf('function trialAim(){'))+3);run('var trialUnseenFoe=()=>false;'+aim);
+ const T=find(false,T=>T.w>90&&T.d>90&&T.h>80);fly(T.u-T.w/2-60,T.v,40,[0,0,0]);trial.targets=[];trial.launchers=[];const a=run('trial.chart.a');
+ // The eye 100 m behind the ship … that is, on the other side of the wall: the ship looks away from the house, the eye is in it.
+ view.eye=()=>plain(C.mul(a,110));view.cam={target:[0,0,0]};const q=run('trialAim()');assert.ok(q.dist>=110-1e-6,'at least as far as the ship: '+q.dist);assert.ok(C.dot(q.point,C.mul(a,-1))>-1e-6,'before the ship, not behind the eye');
+});
+test('a great shot into the street clears the houses round it; into what is cleared already it makes no other field; the picture knows the nearest fields',()=>{
+ const C1=G.CITY.cell,r0=G.cityRuins();assert.deepEqual([...r0.burns],[]);fly(C1,C1*.5+3,5,[0,0,0]);// between two squares: the avenue
+ assert.equal(G.cityRoof(trial.chart.u,trial.chart.v),0);x.b={prev:[0,RADIUS+300,0],pos:[0,RADIUS-300,0],vel:[0,-3000,0],tt:40,life:1};run('trialGroundCut(b)');assert.ok(x.b.gnd&&!x.b.bld);run('trialGroundStrike(b)');assert.equal(trial.ruins.burns.length,1);assert.ok(trial.ruins.burns[0].r>1500);
+ for(let k=0;k<6;k++){x.b={prev:[k*9,RADIUS+300,0],pos:[k*9,RADIUS-300,0],vel:[0,-3000,0],tt:40,life:1};run('trialGroundCut(b);trialGroundStrike(b)');}assert.equal(trial.ruins.burns.length,1,'the same field');assert.equal(trial.ruins.fields.length,1);
+ const r=G.cityRuins();for(let k=0;k<7;k++)G.cityHit(r,[k*9000,500,5],[0,0,-1],1e10,false,k);assert.equal(r.burns.length,7);assert.ok(r.fields.length<=G.RUIN.fields);assert.deepEqual(plain(G.cityBurns(r,0,500).map(f=>f.u)),[0,9000,18000,27000]);assert.deepEqual(plain(G.cityBurns(r,60000,500).map(f=>f.u)),[54000,45000,36000,27000]);assert.match(fs.readFileSync(path.join(root,'js/gfx.js'),'utf8'),/cityBurns\(ground\.ruins, city\.u, city\.v\)\.forEach/);
 });

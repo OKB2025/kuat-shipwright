@@ -18804,8 +18804,8 @@ function planetFall(u,dt,P,rand=Math.random){
  // speed under way), so what it loses in potential energy it gains in speed. Velocity first, then place, for the energy to keep.
  u.velocity=add(u.velocity||[0,0,0],mul(planetGravity(P,u.pos),(1-lift)*dt));u.pos=add(u.pos,mul(u.velocity,dt));
  if(lift<1){f.pitch=Math.min(HULL_FALL.pitch,f.pitch+.006*dt);u.yaw=(u.yaw||0)+f.spin*dt;}
- const r=len(sub(u.pos,P.center));if(r>P.radius)return false;
- const m=hullMassKg(u),v=len(u.velocity);u.crash={speed:v,energyJ:.5*m*v*v,releasedJ:(f.pe0??0)-potentialEnergyJ(P,m,u.pos),startJ:f.ke0||0,seconds:f.t,massKg:m};u.pos=add(P.center,mul(norm(sub(u.pos,P.center)),P.radius));u.velocity=[0,0,0];return true;
+ const r=len(sub(u.pos,P.center)),R=P.radius+(P.ground?P.ground(u.pos)||0:0)/* 2026-12-25 where the land and the roofs are known (the trial low over a world): their height under it */;if(r>R)return false;
+ const m=hullMassKg(u),v=len(u.velocity);u.crash={speed:v,energyJ:.5*m*v*v,releasedJ:(f.pe0??0)-potentialEnergyJ(P,m,u.pos),startJ:f.ke0||0,seconds:f.t,massKg:m};u.pos=add(P.center,mul(norm(sub(u.pos,P.center)),Math.max(P.radius,Math.min(R,r+v*dt+1))/* at a wall it came against from the side, not on the roof */));u.velocity=[0,0,0];return true;
 }
 const crashText=u=>`${u.name}：惑星に墜落（${Math.round(u.crash.speed)} m/s、${(u.crash.energyJ/TT).toExponential(2)} TT 相当）`;
 // A ship turning carries its way round with its bow: the velocity turns with
@@ -27503,6 +27503,8 @@ const Motion=(()=>{
   w.far=far;w.need=[];for(let k=0;k<=10;k++){const x=far*k/10;w.need.push(Math.min(most,Math.max(...legs.flatMap(l=>k?[down(l,x),down(l,-x)]:[down(l,0)]))));}
   // It leans from step to step only as far as its legs can take it up: one whose knees hardly bend could not fold the leg under the lower corner, and its feet would leave the ground.
   const sways=k=>legs.every((l,i)=>{const d=2*k*RAD*(2*W.roll*Math.abs(home[i][1])+W.pitch*Math.abs(home[i][0]));return [0,.5,1].every(q=>{const y=needAt(w,q*far)+W.margin*h+d;return [-1,-.5,0,.5,1].every(x=>ok(l,x*q*far,y));});});w.lean=1;while(w.lean>0&&!sways(w.lean))w.lean=Math.max(0,w.lean-.25);
+  // 2026-12-25 Uneven ground: how far its feet may stand over and under the plane it goes by, all through the stride. The body comes down for the lowest foot (drops), so the leg on the highest one folds by twice as much.
+  const rough=a=>legs.every((l,i)=>{const d=2*w.lean*RAD*(2*W.roll*Math.abs(home[i][1])+W.pitch*Math.abs(home[i][0]));return [-1,-.5,0,.5,1].every(q=>{const y=needAt(w,q*far)+W.margin*h+d;return y+a<=.3*h&&ok(l,q*far,y+2*a);});});w.rough=0;for(let k=1;k<=30&&rough(k*.01*h);k++)w.rough=k*.01*h;
   return w;
  }
  const needAt=(w,x)=>{const q=clamp(Math.abs(x)/w.far,0,1)*10,i=Math.min(9,Math.floor(q));return w.need[i]+(w.need[i+1]-w.need[i])*(q-i);},spin=(a,x,z)=>[x*Math.cos(a)+z*Math.sin(a),-x*Math.sin(a)+z*Math.cos(a)],phaseOf=x=>((x%1)+1)%1;
