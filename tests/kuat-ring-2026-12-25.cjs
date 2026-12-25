@@ -58,3 +58,10 @@ test('in a town a ship stops at a wall, one over its streets rests on no roof th
  run('trialCityStrike(b)');assert.ok(trial.ruins?.own.length||trial.ruins?.squares.size,'the building has a wound');
  pose([0,R+3000,0],{sysKey:'coruscant',low:true});view.city={};run('SYSTEMS.coruscant.key="coruscant";SYSTEMS.coruscant.planet.kind=0');assert.equal(run('trialCityOn()'),true);assert.ok(!G.citySquare(3,4).bare,'and Coruscant is all city');view.city=null;
 });
+test('after a flight over another world Coruscant is itself again: a flight that begins there does so over the towers under it',()=>{
+ run('SYSTEMS.coruscant.key="coruscant";SYSTEMS.coruscant.planet.kind=0');const S=G.CITY.cell,RC=flight.RADIUS;G.cityWorld(0);let T=null;for(let i=0;i<200&&!T;i++)for(let j=0;j<40&&!T;j++)T=G.citySquare(i,j).towers.find(t=>t.h>1900)||null;assert.ok(T,'a tower of more than 1,900 m');
+ const lat=T.v/RC,lon=T.u/RC;x.p0=C.mul([Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon)],RC+1500);view.gl={};pose([0,RC,0],{sysKey:'coruscant'});G.cityWorld(1);assert.ok(G.citySquare(3,4).bare,'the towns of Kuat are asked for');
+ const at=run('trialLandStart(SYSTEMS.coruscant,p0)');assert.ok(C.len(at)-RC>T.h+40,`${C.len(at)-RC} over ${T.h}`);assert.ok(!G.citySquare(3,4).bare);
+ // The renderer sets it with every picture, lets go of another world's city, and leaves Coruscant's behind when a flight ends.
+ const text=fs.readFileSync(path.join(root,'js/gfx.js'),'utf8');assert.match(text,/cityWorld\(ground\.kind \|\| 0\); if \(this\.city && this\.cityOf !== cityLand\) this\.dropCity\(\);[^\n]*const city = this\.cityState\(/);assert.match(text,/dropWorld\(\) \{[^\n]*this\.dropYard\(\); cityWorld\(0\); \}/);delete view.gl;
+});

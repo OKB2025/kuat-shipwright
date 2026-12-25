@@ -1659,9 +1659,9 @@ const yardTurn = (d, x, y, z) => d === 0 ? [x, y, z] : d === 1 ? [x, -y, -z] : d
 let yardNow = null;
 // planet: {radius, axis, yard: the radius of the ring in planet radii}
 function yardOf(planet) {
-  if (!(planet?.yard > 1) || !(planet.radius > 0)) return null; const R = planet.radius, r0 = R * planet.yard, a = planet.axis || [0, 1, 0], key = [R, r0, ...a].join(); if (yardNow?.key === key) return yardNow;
+  if (!(planet?.yard > 1) || !(planet.radius > 0)) return null; const R = planet.radius, r0 = R * planet.yard; if (yardNow && yardNow.R === R && yardNow.r0 === r0 && yardNow.axis === planet.axis) return yardNow;/* asked for every round on its way */ const a = planet.axis || [0, 1, 0], key = [R, r0, ...a].join(); if (yardNow?.key === key) { yardNow.axis = planet.axis; return yardNow; }
   const l = Math.hypot(...a), y = a.map(v => v / l), e = Math.abs(y[0]) < .9 ? [1, 0, 0] : [0, 0, 1], d = e[0] * y[0] + e[1] * y[1] + e[2] * y[2], q = e.map((v, i) => v - y[i] * d), m = Math.hypot(...q), e1 = q.map(v => v / m), e2 = [y[1] * e1[2] - y[2] * e1[1], y[2] * e1[0] - y[0] * e1[2], y[0] * e1[1] - y[1] * e1[0]], n = Math.max(12, Math.round(2 * Math.PI * r0 / YARD.long));
-  return yardNow = {key, R, r0, n, L: 2 * Math.PI * r0 / n, y, e1, e2, parts: [], fits: new Map()};
+  return yardNow = {key, R, r0, n, axis: planet.axis, L: 2 * Math.PI * r0 / n, y, e1, e2, parts: [], fits: new Map()};
 }
 // The frame of stretch i: [x, y, z] ways about the planet's centre, its middle at z·r0.
 function yardFrame(Y, i) { const f = i * 2 * Math.PI / Y.n, c = Math.cos(f), s = Math.sin(f), z = [0, 1, 2].map(k => Y.e1[k] * c + Y.e2[k] * s), x = [0, 1, 2].map(k => Y.e2[k] * c - Y.e1[k] * s); return [x, Y.y, z]; }
@@ -2764,7 +2764,7 @@ class Renderer {
     gl.useProgram(p.p);
     gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uEye, m.eye); gl.uniform3fv(p.u.uPC, planet.center); gl.uniform1f(p.u.uR, planet.radius);
     gl.uniform3fv(p.u.uSun, planet.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(planet)); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
-    gl.uniform1f(p.u.uKind, planet.kind || 0); gl.uniform3fv(p.u.uAxis, planet.axis || [0, 1, 0]); gl.uniform2fv(p.u.uRing, !this.yardOn(planet) && planet.ring || [0, 0]); if (p.u.uLook) gl.uniform4fv(p.u.uLook, planet.look || [0, 0, 0, 0]);
+    gl.uniform1f(p.u.uKind, planet.kind || 0); gl.uniform3fv(p.u.uAxis, planet.axis || [0, 1, 0]); gl.uniform2fv(p.u.uRing, !(this.yardOn(planet) && this.yard?.whole) && planet.ring || [0, 0]); if (p.u.uLook) gl.uniform4fv(p.u.uLook, planet.look || [0, 0, 0, 0]);
     const cor = pk === 0 && this.corTex?.day && this.corTex?.aux;
     if (p.u.uCorOn) gl.uniform1f(p.u.uCorOn, cor ? 1 : 0);
     if (cor) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.corTex.day); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.corTex.aux); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(p.u.uCorDay, 6); gl.uniform1i(p.u.uCorAux, 7); }
@@ -2777,7 +2777,7 @@ class Renderer {
     const gl = this.gl;
     if (this.pground === undefined) { try { this.pground = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + FS_GROUND); } catch (e) { console.error(e); this.pground = null; } }
     const p = this.pground, inv = p && M4.inv(m.VP); if (!p || !inv) return;
-    const eye = m.eye, E = [0, 1, 2].map(i => ground.P[i] + eye[i]), r = Math.hypot(...E), h = r - ground.R; if (!(h > 0)) return; const city = this.cityState(ground, E, h);
+    const eye = m.eye, E = [0, 1, 2].map(i => ground.P[i] + eye[i]), r = Math.hypot(...E), h = r - ground.R; if (!(h > 0)) return; cityWorld(ground.kind || 0); if (this.city && this.cityOf !== cityLand) this.dropCity();/* the city of another world */ this.cityOf = cityLand; const city = this.cityState(ground, E, h);
     const wrap = x => ((x % GROUND_PERIOD) + GROUND_PERIOD) % GROUND_PERIOD, S = this.sh, M = new Float32Array(16 * GROUND_SHADOWS), T = new Float32Array(4 * GROUND_SHADOWS), K = new Float32Array(2 * GROUND_SHADOWS); let n = 0;
     if (S && shadows) for (const [u, t] of shadows) { if (n >= GROUND_SHADOWS) break; if (!t?.M) continue; const c = u.center || this.fleetCache?.get(u.key)?.center || [0, 0, 0];
       M.set(groundShadowMatrix(t.M, u.rot || yawMatrix(u.yaw || 0), [0, 1, 2].map(i => u.pos[i] - eye[i]), c), 16 * n); T.set(t.uv, 4 * n); K.set([1 / S.size, t.bias * 1.5], 2 * n); n++; }
@@ -2855,7 +2855,7 @@ class Renderer {
   drawYard(m, planet, air = 0) {
     if (!this.yardOn(planet)) return; const gl = this.gl, X = this.inst; if (this.pyard === undefined) { try { this.pyard = compile(gl, VS_YARD, FS_YARD); } catch (e) { console.error(e); this.pyard = null; } } const p = this.pyard, Y = yardOf(planet); if (!p || !Y) return;
     const E = m.eye.map((v, i) => v - planet.center[i]), i0 = yardIndex(Y, E), off = yardOff(Y, E), Q = this.yard && this.yard.key === Y.key ? this.yard : (this.dropYard(), this.yard = {key: Y.key, mesh: YARD_SHAPES.map((_, s) => { const f = yardShape(s), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, f, gl.STATIC_DRAW); return {b, n: f.length / 6}; })});
-    if (!Q.whole) { const l = []; for (let i = 0; i < Y.n; i++) for (const q of yardParts(Y, i)) if (q.big && q.h[0] * q.h[1] * q.h[2] > 2.5e10) l.push([i, q, 0]); for (let i = 0; i < Y.n; i++) l.push([i, {s: 0, d: 0, m: 0, seed: .5, p: [0, 0, 0], h: [Y.L * .505, 2500, YARD.wide * .4]}, -5e6]);/* from afar, where the gaps are finer than the picture, a floor under them */ Q.whole = this.yardSet(Y, null, l); }
+    if (!Q.whole) { const l = Q.begun || (Q.begun = Object.assign([], {i: 0})), t = performance.now(); for (; l.i < Y.n && performance.now() - t < 9; l.i++) for (const q of yardParts(Y, l.i)) if (q.big && q.h[0] * q.h[1] * q.h[2] > 2.5e10) l.push([l.i, q, 0]); if (l.i < Y.n) return;/* a few pictures long the painted ring stands in its place */ Q.begun = null; for (let i = 0; i < Y.n; i++) l.push([i, {s: 0, d: 0, m: 0, seed: .5, p: [0, 0, 0], h: [Y.L * .505, 2500, YARD.wide * .4]}, -5e6]);/* from afar, where the gaps are finer than the picture, a floor under them */ Q.whole = this.yardSet(Y, null, l); }
     if (off < 4e6 && (!Q.mid || Math.min(Math.abs(Q.mid.at - i0), Y.n - Math.abs(Q.mid.at - i0)) > 6)) { const l = []; for (let k = -32; k <= 32; k++) { const i = (i0 + k + Y.n) % Y.n; for (const q of yardParts(Y, i)) if (q.big || Math.abs(k) < 13) l.push([i, q, 0]); } if (Q.mid) gl.deleteBuffer(Q.mid.b); Q.mid = this.yardSet(Y, i0, l); }
     gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); const a = p.a, all = ['aPos', 'aNor', 'aI', 'aJ', 'aK'], many = ['aI', 'aJ', 'aK']; for (const k of all) gl.enableVertexAttribArray(a[k]); for (const k of many) X.vertexAttribDivisorANGLE(a[k], 1);
     gl.uniform3fv(p.u.uEye, m.eye); gl.uniform3fv(p.u.uC, E.map(v => v / Y.R)); gl.uniform1f(p.u.uR, Y.R); gl.uniform3fv(p.u.uSun, planet.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(planet)); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uAir, air); this.yardDrawn = 0;
@@ -2921,7 +2921,7 @@ class Renderer {
     for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) { const t = townIn(ground.kind, i, j); if (!t) continue; const d = Math.hypot(t.u - u, t.v - v) - t.r; if (d < TOWN.see) near.push([d, t]); } near.sort((p, q) => p[0] - q[0]);
     return {on: true, u, v, a, b, eye, h, low: 1 - Math.max(0, Math.min(1, (h - 6000) / 2500)), high: 1 - Math.max(0, Math.min(1, (h - 11000) / 5000)), clear: [0, 0, 0], near: near.map(q => q[1])};
   }
-  dropWorld() { this.dropCity(); this.dropLand(); this.dropYard(); }
+  dropWorld() { this.dropCity(); this.dropLand(); this.dropYard(); cityWorld(0); }
   dropLand() { const Q = this.land, gl = this.gl; if (!Q) return; for (const t of Q.tiles.values()) gl.deleteBuffer(t.b); if (Q.grid) { gl.deleteBuffer(Q.grid); gl.deleteBuffer(Q.index); } this.land = null; }
   // The lights of the traffic, over what is drawn already.
   drawCars(m, ground) {
