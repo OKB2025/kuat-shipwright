@@ -58,4 +58,8 @@ ${line('function hullAimAt(')}\n${line('function spaceAimWorld(')}\nvar trial;th
   back.forEach((v,i)=>assert.ok(Math.abs(v-w[i])<1e-6,`yaw ${yaw}: ${back.map(q=>q.toFixed(1))}, the computed battle ${w.map(q=>q.toFixed(1))}`));const l=C.worldToBody(t,w),s=C.hullShape(p),tb=C.hullTB(s,l);assert.ok(tb&&l[1]<=tb[0]+1e-6&&l[1]>=tb[1]-1e-6,'in the hull');seen.push(d);}
  assert.ok(Math.hypot(...seen[0].map((v,i)=>v-seen[1][i]))>300,'the place moved with the ship as it turned');
  assert.deepEqual([...T.aim(a,{...t,p:{...p,hf:null}})],[...T.world(t)],'a ship without a height field: its middle');
+ // The ship flown by hand has its place and its bearing in the trial, as the target and as the shooter.
+ const c=Math.cos(.3),s=Math.sin(.3),R=[c,s,0,-s,c,0,0,0,1]/* bow up */,P=[-9000,2500,4000],me={...C.fleetUnit('m','m',p,0),manual:true},up=(M,v)=>[0,1,2].map(i=>M[i]*v[0]+M[3+i]*v[1]+M[6+i]*v[2]),down=(M,v)=>[0,1,2].map(i=>M[3*i]*v[0]+M[3*i+1]*v[1]+M[3*i+2]*v[2]),same=(g,w)=>g.forEach((v,i)=>assert.ok(Math.abs(v-w[i])<1e-6,g+' '+w));
+ T.set({t:0,R,P,battle:{E,O,acc:0}});same(T.aim(t,me),C.add(P,up(R,C.hullAim(p,down(R,C.sub(T.world(t),P))))));
+ const B=[Math.cos(t.yaw),0,Math.sin(t.yaw),0,1,0,-Math.sin(t.yaw),0,Math.cos(t.yaw)];same(T.aim(me,t),C.add(T.world(t),up(E,up(B,C.hullAim(p,down(B,down(E,C.sub(P,T.world(t)))))))));
 });
