@@ -26603,7 +26603,7 @@ const Motion=(()=>{
  // feet stay where they stood. points: what may touch the ground, in the body's own frame (the corners of the body and the head); box: the body, whose middle is taken for its centre of mass. first: 1 the front goes first, -1 the hind legs. No chance in it but seed.
  const chance=(seed,i)=>{const x=Math.sin(seed*12.9898+i*78.233)*43758.5453;return x-Math.floor(x);};
  function fall(w,{points,box=null,first=1,seed=0,speed=0}){
-  const rig=w.rig,lo=[0,1,2].map(j=>box?box[j]:Math.min(...points.map(p=>p[j]))),hi=[0,1,2].map(j=>box?box[j+3]:Math.max(...points.map(p=>p[j]))),e=lo.map((v,j)=>(hi[j]-v)/2),C=lo.map((v,j)=>(v+hi[j])/2),now=pose(w),k=Math.sqrt(w.h/13.6),hips=rig.legs.map(l=>l.P[0]);
+  const rig=w.rig,lo=[0,1,2].map(j=>box?box[j]:Math.min(...points.map(p=>p[j]))),hi=[0,1,2].map(j=>box?box[j+3]:Math.max(...points.map(p=>p[j]))),C=lo.map((v,j)=>(v+hi[j])/2),far=[0,1,2].map(j=>Math.max(...[...points,...rig.legs.map(l=>l.P[0])].map(p=>Math.abs(p[j]-C[j])))),e=lo.map((v,j)=>Math.max((hi[j]-v)/2,far[j]*.3,.05*w.h))/* a body far smaller than what it carries turns no lighter than this */,now=pose(w),k=Math.sqrt(w.h/13.6),hips=rig.legs.map(l=>l.P[0]);
   // What each leg carries while the vehicle stands: loads that keep it level, as far as its legs stand round its middle.
   const n=hips.length,x=hips.map(p=>p[0]-C[0]),z=hips.map(p=>p[2]-C[2]),mx=x.reduce((a,b)=>a+b,0)/n,mz=z.reduce((a,b)=>a+b,0)/n,sx=x.reduce((a,b)=>a+(b-mx)**2,0),sz=z.reduce((a,b)=>a+(b-mz)**2,0),load=hips.map((_,i)=>Math.max(.05,1/n-(sx>1e-6?mx*(x[i]-mx)/sx:0)-(sz>1e-6?mz*(z[i]-mz)/sz:0))),sum=load.reduce((a,b)=>a+b,0);
   const ends=new Set(w.home.map(p=>Math.sign(Math.round(p[0]/(.1*w.h)))));
@@ -26612,7 +26612,7 @@ const Motion=(()=>{
  }
  // One step of it. slam: the speed (m/s) at which an end of the body struck the ground for the first time in this step (0: none did); rest: how long it has lain still (s).
  function sink(s,dt){
-  const {w,C}=s,rig=w.rig,F=MOTION.fall,g=9.8,n=Math.max(1,Math.ceil(dt*240/s.k)),h=dt/n,jp=(s.e[0]**2+s.e[1]**2)/3,jr=(s.e[1]**2+s.e[2]**2)/3,stiff=F.leg*g/w.h,ground=w.c[1],hard=F.ground*g/w.h;s.slam=0;let R;
+  const {w,C}=s,rig=w.rig,F=MOTION.fall,g=9.8,jp=(s.e[0]**2+s.e[1]**2)/3,jr=(s.e[1]**2+s.e[2]**2)/3,stiff=F.leg*g/w.h,ground=w.c[1],hard=F.ground*g/w.h,arm=Math.max(...s.points.map(p=>1+(p[0]-C[0])**2/jp+(p[2]-C[2])**2/jr)),n=Math.max(1,Math.ceil(dt*240/s.k),Math.ceil(dt*1.2*Math.sqrt(hard)*arm))/* steps fine enough for the ground's push at the longest arm */,h=dt/n;s.slam=0;let R;
   for(let q=0;q<n;q++){
    R=mat(turn([0,0,1],s.pitch),turn([1,0,0],s.roll));s.t+=h;let fy=-g,mp=0,mr=0,held=false;
    for(const l of s.legs){const r=ap(R,sub(l.leg.P[0],C)),v=s.vy+s.vp*r[0]-s.vr*r[2];let f;

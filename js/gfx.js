@@ -4318,7 +4318,7 @@ Renderer.prototype.drawFleet=function(m,opt){
   if(!lod&&a.decalTex&&a.meshes.decals){const keep=this.tex.decals;this.tex.decals=a.decalTex;gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-4);this.drawMesh('decals',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);this.tex.decals=keep;}
   // Each moving group is uploaded once in the deployed frame. Its hinge transform
   // rotates its surface normals with its vertices and is independent for every ship.
-  for(const foil of a.foils||[]){const pose=fleetFoilPose(a,u,foil,center),scale=this.unitScl,K=this.linkSet;if(K)this.linkSet=linkSet(a,u.links,pose);this.off=pose.off;this.modelCenter=pose.center;this.modelRot=pose.rot;this.unitScl=null;
+  for(const foil of a.foils||[]){const pose=fleetFoilPose(a,u,foil,center),scale=this.unitScl,K=this.linkSet;if(K)this.linkSet=linkSet(a,u.links,pose,u.only);this.off=pose.off;this.modelCenter=pose.center;this.modelRot=pose.rot;this.unitScl=null;
    for(const name of foil.meshes){const source=foil.kinds?.[name]||MESH_SOURCE[name]||name;if((lod?SHELL:u.noInner?OUTER:FULL).includes(source))this.drawMesh(name,m,1);}
    if(!lod){gl.disable(gl.CULL_FACE);for(const name of foil.meshes)if(['fits','refFits'].includes(foil.kinds?.[name]||MESH_SOURCE[name]))this.drawMesh(name,m,1);gl.enable(gl.CULL_FACE);}
    this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.unitScl=scale;this.linkSet=K;
@@ -4462,11 +4462,11 @@ class CompatRenderer {
    const px=(a.length||a.bounds?.[3]-a.bounds?.[0]||300)*focal/Math.max(1,C.len(C.sub(unit.pos,eye)));if(opt.lod&&px<2.2){this.lodSkipped++;continue;}const lod=opt.lod&&px<44&&(!unit.turrets||a.surfaceTurrets),names=lod?external.filter(n=>shell.has(n)):external;
    const R=unit.rot||yawMatrix(unit.yaw||0),sx=unit.stretch||1,center=sx!==1&&a.bounds?[a.center[0]+a.bounds[3]*(sx-1),a.center[1],a.center[2]]:unit.center||a.center;
    const base={off:unit.pos,center:[center[0]/sx,center[1],center[2]],rot:mat3Mul(R,[sx,0,0,0,1,0,0,0,1])};
-   const K=sx===1?linkSet(a,unit.links,{rot:R,off:unit.pos,center}):null;
+   const K=sx===1?linkSet(a,unit.links,{rot:R,off:unit.pos,center},unit.only):null;
    for(const name of names)this.rasterLinks(K,a.meshes[name]?.geo,name,name==='hatchRay'?.5:1,null,base);
    if(!lod)for(const e of a.extra||[]){const door=a.doors.find(d=>d.name===e.name),delta=[0,0,0];if(door){const opening=fleetHatchOpening(unit,door,opt.mode);if(door.from!=null&&(opening<door.from||opening>=door.to))continue;delta[door.axis]=door.side*door.travel*opening;}this.rasterMesh(e.geo,e.name.startsWith('ref')?'refFits':'hull',1,null,{...base,off:C.add(unit.pos,mat3Point(R,delta))});}
    if(!lod)for(const ray of a.rays||[])if(fleetHatchOpening(unit,ray,opt.mode)>0)this.rasterMesh(a.meshes[ray.name]?.geo,'hatchRay',.5,null,base);
-   for(const foil of a.foils||[]){const pose=fleetFoilPose(a,unit,foil,center);for(const name of foil.meshes){const source=foil.kinds?.[name]||name;if(names.includes(source))this.rasterLinks(K&&linkSet(a,unit.links,pose),a.meshes[name]?.geo,source,1,null,pose,name);}}
+   for(const foil of a.foils||[]){const pose=fleetFoilPose(a,unit,foil,center);for(const name of foil.meshes){const source=foil.kinds?.[name]||name;if(names.includes(source))this.rasterLinks(K&&linkSet(a,unit.links,pose,unit.only),a.meshes[name]?.geo,source,1,null,pose,name);}}
    if(!lod)for(const t of fleetTurretList(a,unit)){const v=C.sub(t.pivot,a.center),rest=t.restPivot||(a.turrets||[]).find(q=>q.mesh===t.mesh)?.pivot||t.pivot;
     this.rasterMesh(a.meshes[t.mesh]?.geo,t.mesh.startsWith('ref')?'refFits':'fits',1,null,{off:C.add(unit.pos,mat3Point(R,v)),center:rest,rot:mat3Mul(R,t.rot)});
    }
@@ -4494,8 +4494,8 @@ class CompatRenderer {
  }
  // One mesh of a unit whose links stand turned: without them, then each in its own place (as drawMesh).
  rasterLinks(K,g,name,alpha,clip,base,key=name){
-  if(!K?.moving[key])return this.rasterMesh(g,name,alpha,clip,base);const F=this._frame,own=F.hidden;
-  F.hidden={[name]:spanJoin(own?.[name],K.moving[key])};this.rasterMesh(g,name,alpha,clip,base);for(const l of K.list)if(l.rest[key]){F.hidden={[name]:spanJoin(own?.[name],l.rest[key])};this.rasterMesh(g,name,alpha,clip,l);}F.hidden=own;
+  const body=!K?.only||K.only.includes(-1);if(!K?.moving[key]){if(body)this.rasterMesh(g,name,alpha,clip,base);return;}const F=this._frame,own=F.hidden;
+  F.hidden={[name]:spanJoin(own?.[name],K.moving[key])};if(body)this.rasterMesh(g,name,alpha,clip,base);for(const l of K.list)if(l.rest[key]&&(!K.only||K.only.includes(l.i))){F.hidden={[name]:spanJoin(own?.[name],l.rest[key])};this.rasterMesh(g,name,alpha,clip,l);}F.hidden=own;
  }
  rasterMesh(g,name,alpha,clip,transform){
   if(!g?.ni)return;const colScale=REFERENCE_SHADED.has(name)||name==='refEngine'?2:1;const {w,h,m,pixels,depth}=this._frame,off=transform?.off||this.off,center=transform?.center||[0,0,0],R=transform?.rot||yawMatrix(transform?.yaw||0),M=m.VP;

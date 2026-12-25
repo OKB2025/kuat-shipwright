@@ -87,3 +87,25 @@ test('the flown unit is seen to end like any other, and the result waits for it'
 test('no more than ten scenes at once: the others part at once, as every unit did before',async()=>{
  const w=made(),{t,u}=await stage(w.s,{len:600,space:9e5}),more=Array.from({length:14},(_,i)=>({...u,id:'v'+i,at:C.add(u.at,[0,0,700*i]),dead:true,fate:'hull',secLost:[2]}));t.battle.b.units=more;frame(1/60);assert.equal(t.dying.length,10);assert.ok(t.wrecks.length>=8);assert.ok(t.puffs.length<=480,'and no more puffs than a phone can draw: '+t.puffs.length);flight.stop();
 });
+
+test('a scene does not outlive its flight: a restart clears it, and a lost craft\'s end stays where the craft was when its pilot is back in the ship',async()=>{
+ const w=made();let {t,u}=await stage(w.s);u.dead=true;u.fate='hull';u.secLost=[4];frame(1/60);frames(.5);assert.ok(t.dying.length===1&&t.puffs.length>0);flight.run('trialReset()');assert.deepEqual([t.dying.length,t.puffs.length,t.wrecks.length],[0,0,0]);flight.stop();assert.equal(view.puffList.length,0,'nothing left for the renderer either');
+ ({t}=await stage(w.s,{space:9e5}));const me={id:'me',manual:true,key:t.asset.key,name:'自機',p:{...t.p,len:9},dead:true,fate:'hull',secLost:[4],velocity:[0,0,0]};t.battle.b.units=[me];t.battle.me=me;frame(1/60);const s=t.dying[0],at=[...s.pos];
+ t.P=C.add(t.P,[3,0,0]);frame(1/60);near(s.pos,t.P,1e-6,'with the craft while it is flown');me.manual=false;t.battle.me={id:'ship',manual:true};t.P=C.add(t.P,[5000,0,0]);frames(.1);assert.ok(C.len(C.sub(s.pos,at))<30,'it stays with the craft: '+C.len(C.sub(s.pos,at)));flight.stop();
+});
+
+test('a vehicle without legs hit under way runs on, slowing, and does not hang in the air',async()=>{
+ const s=C.newShip({L:20,W:8,H:7,prof:'box'},'車','fighter');const {t,u}=await stage(made().s,{velocity:[40,0,0]}),geometry=G.fleetGeometry(s,{trial:true}),b=geometry.bounds;flight.x.asset={key:'other',geometry};flight.run(`fleet.assets.set('other',asset);view.fleetCache.set('other',asset.geometry);`);const rest=geometry.center[1]-b[1];u.at=C.add(C.mul(C.norm(u.at),RADIUS+rest+8),[0,0,0]);u.dead=true;u.fate='hull';u.secLost=[4];frame(1/60);const d=t.dying[0];assert.equal(d.kind,'vehicle');d.T=6;
+ const from=[...d.pos];frames(.5);assert.ok(d.pos[0]-from[0]>14,'it goes on: '+(d.pos[0]-from[0]));const fast=C.len(d.vel);frames(3);near([high(d.pos)],[rest],.06,'down on the ground');assert.ok(C.len(d.vel)<fast*.3,'and nearly stopped: '+C.len(d.vel));flight.stop();
+});
+
+test('a body far smaller than what it carries comes down without being thrown about',()=>{
+ const w=made(),g=G.fleetGeometry(w.s),k=M.walker(g.rig),c=[4,5.2,0];
+ for(const [box,reach] of [[[3.5,4.8,-.5,4.5,5.6,.5],4],[[4,5,0,4,5,0],4]])for(const dt of [1/144,1/60,.05,2]){const s=M.fall(k,{points:corners([c[0]-reach,4.6,-.9,c[0]+reach,6.2,.9]),box,first:1,seed:3});let up=-1e9,fast=0;for(let t=0;t<8;t+=dt){M.sink(s,dt);up=Math.max(up,s.d[1]);fast=Math.max(fast,Math.abs(s.vy));}
+  assert.ok(Number.isFinite(s.d[1])&&Number.isFinite(s.pitch),'a number');assert.ok(up<.3&&fast<12,`rises ${up} m, ${fast} m/s at dt ${dt}`);}
+});
+
+test('a patrol\'s fight is not cleared away while a ship still burns',()=>{
+ const step=app.split('\n').find(l=>/B\.patrolEnd != null && \(B\.patrolEnd -= dt\) <= 0/.test(l)),x={trial:{dying:[{}]},B:{patrolEnd:.1},dt:.2,n:0};require('node:vm').createContext(x);require('node:vm').runInContext(`function patrolBattleDissolve(){n++;}function go(){${step}\n}`.replace(/\}\s*$/,'}'),x);
+ require('node:vm').runInContext('go()',x);assert.equal(x.n,0);x.trial.dying=[];require('node:vm').runInContext('go()',x);assert.equal(x.n,1);
+});
