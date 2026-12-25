@@ -1267,7 +1267,8 @@ float kuatLamps(vec3 n,float foot,float land){
  vec3 a=abs(n);vec2 f=a.x>a.y&&a.x>a.z?n.yz/n.x:a.y>a.z?n.zx/n.y:n.xy/n.z;float face=a.x>a.y&&a.x>a.z?1.0+step(0.0,n.x):a.y>a.z?3.0+step(0.0,n.y):5.0+step(0.0,n.z);vec2 g=f*7.0,c=floor(g);float s=0.0;
  for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){vec2 k=c+vec2(float(i),float(j)),w=k+face*17.0;float r1=kh(w);if(r1>0.22)continue;vec2 q=g-k-0.5-0.35*vec2(kh(w+3.1)-0.5,kh(w+7.7)-0.5);float R=0.20+0.26*kh(w+1.3),l=length(q),o=l,t=kh(w+5.9)*1.05,cs=cos(t),sn=sin(t);if(l>R*1.5)continue;vec2 p=vec2(cs*q.x+sn*q.y,cs*q.y-sn*q.x),b=abs(p);if(kh(w+9.3)<0.5)o=max(b.x,b.x*0.5+b.y*0.866);o/=R;
   float e=max(0.022,foot*7.0*1.2/R),line=0.0;for(int m=1;m<4;m++){float x=abs(o-float(m)*0.33);line=max(line,(1.0-smoothstep(e*0.4,e,x))*0.022/e);}float ray=min(b.x,min(abs(p.x*0.5-p.y*0.866),abs(p.x*0.5+p.y*0.866)))/R;line=max(line,(1.0-smoothstep(e*0.3,e*0.8,ray))*0.7*0.022/e*step(o,1.0));s+=line*1.9+0.16*(1.0-smoothstep(0.5,1.1,o))*step(0.45,vn(n*900.0))+0.5*exp(-o*o*30.0);}
- float grain=smoothstep(0.62,0.80,vn(n*61.0+vec3(3.0)))*mix(smoothstep(0.66,0.78,vn(n*1400.0)),0.16,smoothstep(0.0003,0.0012,foot));return (s+grain*2.2)*land;}
+ float l=clamp(log2(0.42/max(foot,1e-6)),4.0,10.6),k=exp2(floor(l)),fine=mix(smoothstep(0.60,0.82,vn(n*k+k)),smoothstep(0.60,0.82,vn(n*k*2.0+k*2.0)),fract(l));/* grains as fine as the picture shows them, from any height */
+ float mass=smoothstep(0.50,0.78,vn(n*47.0+vec3(3.0))*0.62+vn(n*171.0+vec3(1.0))*0.38);return (s*(0.35+0.9*fine)+mass*(0.10+2.3*fine)+0.35*fine*smoothstep(0.80,0.95,fine)*smoothstep(0.35,0.6,vn(n*19.0)))*land;}
 // A gas giant: cloud bands by latitude, sheared into eddies, with pale storms.
 vec3 gasGiant(vec3 n,float sun){
  float lat=dot(n,uAxis),warp=fbm(n*3.0+vec3(2.0))-0.5;
@@ -1760,7 +1761,7 @@ const VS_YARD = `attribute vec3 aPos;attribute vec3 aNor;attribute vec4 aI;attri
 varying vec3 vP;varying vec3 vN;varying vec3 vL;varying vec3 vQ;varying vec3 vM;
 vec3 turn(float d,vec3 v){if(d<0.5)return v;if(d<1.5)return vec3(v.x,-v.y,-v.z);if(d<2.5)return vec3(v.x,-v.z,v.y);if(d<3.5)return vec3(v.x,v.z,-v.y);if(d<4.5)return vec3(v.y,-v.x,v.z);return vec3(-v.y,v.x,v.z);}
 vec3 stretch(vec3 v){return vec3(v.x*aK.x+v.z*aK.y,v.y,v.z*aK.x-v.x*aK.y);}
-void main(){vec3 h=aJ.xyz,o=aI.xyz;float k=1.0;if(aK.w>0.0){k=1.0-smoothstep(aK.w*0.82,aK.w*0.98,length(uO+uX*o.x+uY*o.y+uZ*o.z));}
+void main(){vec3 h=aJ.xyz,o=aI.xyz;float k=1.0;if(aK.w<0.0){k=step(-aK.w,length(uO+uX*o.x+uY*o.y+uZ*o.z));}else if(aK.w>0.0){k=1.0-smoothstep(aK.w*0.82,aK.w*0.98,length(uO+uX*o.x+uY*o.y+uZ*o.z));}
  vec3 l=turn(aI.w,vec3(aPos.x,k<1.0?(aPos.y+1.0)*k-1.0:aPos.y,aPos.z))*h,n=normalize(turn(aI.w,aNor)/h),q=o+stretch(l),w=stretch(n);if(k<=0.0)q=o;
  vL=n;vQ=l+h;vM=vec3(aJ.w,aK.z,min(h.x,min(h.y,h.z)));vN=uX*w.x+uY*w.y+uZ*w.z;vP=uO+uX*q.x+uY*q.y+uZ*q.z;gl_Position=uVP*vec4(uEye+vP,1.0);}`;
 // uC: the eye about the planet's centre, in its radii. uAir: 0 in space; in the air, how much of the ring's light comes through the lit sky.
@@ -1789,6 +1790,7 @@ void main(){
   float busy=0.35+1.9*smoothstep(0.52,0.9,tone(g,vec2(3100.0,1700.0),foot*0.5,sd+21.0));vec2 row=vec2(1.0,step(0.45,h2(vec2(floor(g.y/42.0),sd))));
   lit=lamps(g,vec2(9.0,6.0),2.6,0.10*busy*row.y,foot,sd)*0.9+lamps(g,vec2(64.0,42.0),8.0,0.16*busy,foot,sd+2.0)*1.3+lamps(g,vec2(430.0,290.0),26.0,0.22*busy,foot,sd+4.0)*2.2;lamp=mix(lamp,vec3(0.80,0.90,1.0),step(0.72,h2(floor(g/vec2(430.0,290.0))+sd)));lit*=1.0-0.7*yard;
  }else{float on=mix(step(0.12,fract((vM.y<1.5?vQ.x:vQ.x)/310.0)),0.88,smoothstep(60.0,240.0,foot));lamp=vM.y<1.5?vec3(0.34,0.66,1.0):vec3(1.0,0.78,0.36);lit=3.4*on*mix(1.0,min(1.0,2.0*vM.z/foot),step(2.0*vM.z,foot));col=vec3(0.2);}
+ lit+=0.16*smoothstep(1500.0,6000.0,foot);N=normalize(mix(N,up*0.35+uSun*0.65,0.75*smoothstep(0.6,2.5,foot/(2.0*vM.z))));/* bodies finer than the picture shine as their mean does */
  float day=smoothstep(-0.3,0.55,dot(up,uSun));vec3 l=uSunCol*vec3(1.95,1.88,1.76)*sh*max(0.0,dot(N,uSun))+uSunCol*vec3(0.20,0.30,0.42)*day*(0.5-0.5*dot(N,up))+vec3(0.012,0.014,0.018)+uSunCol*0.055*sh;
  vec3 c=1.0-exp(-col*l*1.2);c=1.0-(1.0-c)*exp(-lamp*lit*mix(1.15,0.35,sh));
  if(uAir>0.0){float e=max(0.03,dot(rd,normalize(uC)));gl_FragColor=vec4(c*uAir*exp(-0.16/e),1.0);}else gl_FragColor=vec4(c,1.0);}`;
@@ -2853,7 +2855,7 @@ class Renderer {
   drawYard(m, planet, air = 0) {
     if (!this.yardOn(planet)) return; const gl = this.gl, X = this.inst; if (this.pyard === undefined) { try { this.pyard = compile(gl, VS_YARD, FS_YARD); } catch (e) { console.error(e); this.pyard = null; } } const p = this.pyard, Y = yardOf(planet); if (!p || !Y) return;
     const E = m.eye.map((v, i) => v - planet.center[i]), i0 = yardIndex(Y, E), off = yardOff(Y, E), Q = this.yard && this.yard.key === Y.key ? this.yard : (this.dropYard(), this.yard = {key: Y.key, mesh: YARD_SHAPES.map((_, s) => { const f = yardShape(s), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, f, gl.STATIC_DRAW); return {b, n: f.length / 6}; })});
-    if (!Q.whole) { const l = []; for (let i = 0; i < Y.n; i++) for (const q of yardParts(Y, i)) if (q.big && q.h[0] * q.h[1] * q.h[2] > 2.5e10) l.push([i, q, 0]); Q.whole = this.yardSet(Y, null, l); }
+    if (!Q.whole) { const l = []; for (let i = 0; i < Y.n; i++) for (const q of yardParts(Y, i)) if (q.big && q.h[0] * q.h[1] * q.h[2] > 2.5e10) l.push([i, q, 0]); for (let i = 0; i < Y.n; i++) l.push([i, {s: 0, d: 0, m: 0, seed: .5, p: [0, 0, 0], h: [Y.L * .505, 2500, YARD.wide * .4]}, -2.2e6]);/* from afar, where the gaps are finer than the picture, a floor under them */ Q.whole = this.yardSet(Y, null, l); }
     if (off < 4e6 && (!Q.mid || Math.min(Math.abs(Q.mid.at - i0), Y.n - Math.abs(Q.mid.at - i0)) > 6)) { const l = []; for (let k = -32; k <= 32; k++) { const i = (i0 + k + Y.n) % Y.n; for (const q of yardParts(Y, i)) if (q.big || Math.abs(k) < 13) l.push([i, q, 0]); } if (Q.mid) gl.deleteBuffer(Q.mid.b); Q.mid = this.yardSet(Y, i0, l); }
     gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); const a = p.a, all = ['aPos', 'aNor', 'aI', 'aJ', 'aK'], many = ['aI', 'aJ', 'aK']; for (const k of all) gl.enableVertexAttribArray(a[k]); for (const k of many) X.vertexAttribDivisorANGLE(a[k], 1);
     gl.uniform3fv(p.u.uEye, m.eye); gl.uniform3fv(p.u.uC, E.map(v => v / Y.R)); gl.uniform1f(p.u.uR, Y.R); gl.uniform3fv(p.u.uSun, planet.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(planet)); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uAir, air); this.yardDrawn = 0;
