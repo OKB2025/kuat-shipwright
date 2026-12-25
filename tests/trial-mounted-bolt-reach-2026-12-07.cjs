@@ -54,7 +54,7 @@ test('spaceShots: each damage bolt leaves a cell of its own kind and flies that 
  for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])go(fs.readFileSync(path.join(root,f),'utf8'));
  go(`const C=Core,I=[1,0,0,0,1,0,0,0,1],trial={battle:{b:{units:[]},E:I},vbolts:[],fx:[]},TRIAL_GUN={boltSpeed:4500},SPACE_RULES={step:.25};
   const tv={add:(a,b,k=1)=>a.map((v,i)=>v+k*b[i]),sub:(a,b)=>a.map((v,i)=>v-b[i]),scale:(a,k)=>a.map(v=>v*k),dot:(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),len:a=>Math.hypot(...a),norm:C.norm};
-  const spaceWorld=u=>u.pos,spaceAimWorld=(a,t)=>t.pos/* 2026-12-25 fixture changed (no expectation changed): where the guns are laid on a ship (js/app.js); without a hull's shape its middle */,spaceVel=u=>u.velocity||[0,0,0],spaceHullPoint=u=>u.pos,sndAt=()=>{},sndGunRange=()=>({}),sndFac=()=>'',sndSalvo=()=>'',sndPick=()=>'',swShotFx=()=>{};
+  const spaceWorld=u=>u.pos,spaceAimWorld=(a,t)=>t.aimAt||t.pos/* 2026-12-25 fixture changed (no expectation changed): where the guns are laid on a ship (js/app.js); without a hull's shape its middle */,spaceVel=u=>u.velocity||[0,0,0],spaceHullPoint=u=>u.pos,sndAt=()=>{},sndGunRange=()=>({}),sndFac=()=>'',sndSalvo=()=>'',sndPick=()=>'',swShotFx=()=>{};
   const spaceBoltBands=()=>()=>({life:40000,spread:40000}),calls=[];let muzzle=[0,0,0];
   const spaceShotEmitter=(a,t,index,ion)=>{calls.push(ion);return {pos:tv.add(a.pos,muzzle),dir:[0,0,1],fit:ion?2:1,cell:'c',unit:a.id};};
   let seed=11;Math.random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296;};`);
@@ -69,4 +69,6 @@ test('spaceShots: each damage bolt leaves a cell of its own kind and flies that 
  const gunLed=JSON.parse(go("shoot({gun:2,ion:1})"));
  assert.deepEqual(gunLed.calls,[true,false,false],'gun-led: the ion bolt from an ion cell (before: from a gun cell, on the long band)');near(gunLed.bolts[0].reach,30000,'the ion bolt flies the ion mount\'s rule');near(gunLed.bolts[1].reach,42747.36,'gun bolt');
  const behind=JSON.parse(go("shoot({gun:1,ion:0},[0,0,-150])"));near(behind.bolts[0].reach,42747.36+150,'a muzzle 150 m behind the centre adds 150 m');
+ // 2026-12-25 (user「狙い定めるシルエットから1番大きい位置を狙う」): laid on a place farther off than the ship's middle the bolt flies that much farther; on a nearer one no less and no more.
+ go("t.aimAt=[0,0,41600]");near(JSON.parse(go("shoot({gun:1,ion:0})")).bolts[0].reach,42747.36+600,'600 m beyond the middle');go("t.aimAt=[0,0,40400]");near(JSON.parse(go("shoot({gun:1,ion:0})")).bolts[0].reach,42747.36,'600 m before it');
 });

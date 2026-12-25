@@ -109,6 +109,7 @@ const dome=v=>({k:'sensor',name:'dome (test fixture)',size:v*1.04,trackVol:v,sha
 const bare=()=>{const p=JSON.parse(JSON.stringify(design().profile));p.modules=p.modules.filter(m=>!(m.trackVol>0));return p;};
 /* 2026-12-25 expectation changed (user「主砲管制枠の機能を無くす。今実装されてる「兵装を選べる」機能により同じTTごとに選んで射撃をする(それ以外は自動射撃)」, docs/main-gun-choice-2026-12-25.md):
    a gun lock needs and takes no tracking slot. Before, a ship with no slot, or with every slot on anti-air work, could lock nothing and never fired past its sight. */
+// 2026-12-25 (user「チャンネル枠数の敵を検出してロックする。砲門数に制限は無くす」): the number of enemies locked at once now follows the slots (tests/gun-lock-slots-2026-12-25.cjs), but the locks are counted apart from the anti-air's and the radar missiles', and a ship without a slot still locks the one it fires at: what is asserted here holds.
 test('a gun lock needs no tracking slot and takes none: a ship without an outside sensor locks, and the radar missiles keep every slot',()=>{
  const t=unit('b',1),u0=C.fleetUnit('z','nebulonb',bare(),0);assert.equal(C.shipTrackSlots(u0),0);assert.equal(C.gunLockStep(u0,t,0),false,'the lock starts');assert.equal(u0.gunLock.target,'b');assert.equal(C.gunLockStep(u0,t,C.GUN_LOCK.acquireS),true,'held with no slot at all');
  const u=unit('a'),n=C.shipTrackSlots(u);assert.ok(n>=1);u.aaUsed=n;assert.equal(C.gunLockStep(u,t,0),false);assert.equal(C.gunLockStep(u,t,C.GUN_LOCK.acquireS),true,'held with every slot on anti-air work');
