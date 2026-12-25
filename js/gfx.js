@@ -1439,27 +1439,29 @@ const CITY_TOWERS = [
 const citySquares = new Map();
 function citySquare(i, j) {
   const key = i * 1048576 + j, was = citySquares.get(key); if (was) return was; if (citySquares.size > 24000) citySquares.clear();
-  const r = k => cityRand(i, j, k), core = cityCore(i, j), q = {i, j, core, plan: Math.floor(r(1) * CITY.plans), turn: Math.floor(r(2) * 4), rise: .7 + .55 * r(3) + .45 * core, seed: r(4), dome: r(5) < .014, towers: []}, x = (i + .5) * CITY.cell, z = (j + .5) * CITY.cell;
+  const r = k => cityRand(i, j, k), core = cityCore(i, j), q = {i, j, key, core, plan: Math.floor(r(1) * CITY.plans), turn: Math.floor(r(2) * 4), rise: .7 + .55 * r(3) + .45 * core, seed: r(4), dome: r(5) < .014, towers: []}, x = (i + .5) * CITY.cell, z = (j + .5) * CITY.cell;
   const add = (kind, h, k) => { const t = CITY_TOWERS[kind], w = Math.min(430, h / (t.ratio[0] + (t.ratio[1] - t.ratio[0]) * r(k))), free = CITY.cell / 2 - CITY.street - w * .55; q.towers.push({kind, u: x + (r(k + 1) * 2 - 1) * free, v: z + (r(k + 2) * 2 - 1) * free, w, d: w * t.flat, h, a: kind === 5 || r(k + 3) < .5 ? Math.floor(r(k + 4) * 4) * Math.PI / 2 : r(k + 4) * 6.283, seed: r(k + 5)}); };
   if (q.dome) { const dish = r(6) < .5, w = 780 + 120 * r(7), t = CITY_TOWERS[dish ? 7 : 6]; q.towers.push({kind: dish ? 7 : 6, u: x, v: z, w, d: w, h: w * t.ratio[0], a: 0, seed: r(8)}); }
   else { const n = Math.floor(core * 3.2 + r(9) * (1.1 + core * 1.4)); for (let k = 0; k < n; k++) { const c = r(20 + k * 10), kind = c < .24 ? 0 : c < .46 ? 1 : c < .64 ? 2 : c < .76 ? 3 : c < .93 ? 4 : 5, tall = r(21 + k * 10); add(kind, kind === 5 ? 320 + 420 * tall : (360 + 900 * tall ** 1.6) * (1 + 1.5 * core * r(22 + k * 10)), 23 + k * 10); } }
   citySquares.set(key, q); return q;
 }
 // clear {u, v, r}: a round field where nothing is built (the vehicles' trial).
-const cityOpen = (i, j, clear) => !!clear && Math.hypot((i + .5) * CITY.cell - clear.u, (j + .5) * CITY.cell - clear.v) < clear.r + CITY.cell * .72;
-// What is solid on a square: boxes {u0, v0, u1, v1, top} and round ones {u, v, r, top}.
-function citySolids(q) {
-  if (q.solids) return q.solids; const s = [], x = (q.i + .5) * CITY.cell, z = (q.j + .5) * CITY.cell, turn = (a, b) => q.turn === 0 ? [a, b] : q.turn === 1 ? [b, -a] : q.turn === 2 ? [-a, -b] : [-b, a];
-  if (!q.dome) for (const l of cityPlan(q.plan)) for (const b of [l, ...l.top]) { const p = turn(b.x0, b.z0), o = turn(b.x1, b.z1); s.push({u0: x + Math.min(p[0], o[0]), v0: z + Math.min(p[1], o[1]), u1: x + Math.max(p[0], o[0]), v1: z + Math.max(p[1], o[1]), top: b.h * q.rise}); }
-  for (const t of q.towers) for (const [y, r] of CITY_TOWERS[t.kind].hold) s.push({u: t.u, v: t.v, r: r * (t.w + t.d) / 4, top: y * t.h});
+const cityOpen = (i, j, clear, ruins) => !!clear && Math.hypot((i + .5) * CITY.cell - clear.u, (j + .5) * CITY.cell - clear.v) < clear.r + CITY.cell * .72 || !!ruins?.fields.some(f => Math.hypot((i + .5) * CITY.cell - f.u, (j + .5) * CITY.cell - f.v) < f.r - CITY.cell * .72)/* what was cleared by a great shot */;
+const cityTurn = (k, a, b) => k === 0 ? [a, b] : k === 1 ? [b, -a] : k === 2 ? [-a, -b] : [-b, a];
+// What is solid on a square: boxes {u0, v0, u1, v1, top} and round ones {u, v, r, top}; id: the building it belongs to (cityThings). ruins: without what was shot away.
+function citySolids(q, ruins) {
+  const e = ruins?.squares.get(q.key); if (e) return e.solids || (e.solids = citySolids(q).filter(s => !(e.cut.get(s.id) <= 0)).map(s => e.cut.get(s.id) < s.top ? {...s, top: e.cut.get(s.id)} : s));
+  if (q.solids) return q.solids; const s = [], x = (q.i + .5) * CITY.cell, z = (q.j + .5) * CITY.cell, turn = (a, b) => cityTurn(q.turn, a, b);
+  if (!q.dome) for (const [id, l] of cityPlan(q.plan).entries()) for (const b of [l, ...l.top]) { const p = turn(b.x0, b.z0), o = turn(b.x1, b.z1); s.push({id, u0: x + Math.min(p[0], o[0]), v0: z + Math.min(p[1], o[1]), u1: x + Math.max(p[0], o[0]), v1: z + Math.max(p[1], o[1]), top: b.h * q.rise}); }
+  for (const [k, t] of q.towers.entries()) for (const [y, r] of CITY_TOWERS[t.kind].hold) s.push({id: 1000 + k, u: t.u, v: t.v, r: r * (t.w + t.d) / 4, top: y * t.h});
   return q.solids = s;
 }
-// How a round body (radius r, its lowest point y over the street) gets out of what it stands in, the shortest way: [du, dv, dy], or null when it is free.
-function cityPush(u, v, r, y, clear) {
+// How a round body (radius r, its lowest point y over the street) gets out of what it stands in, the shortest way: [du, dv, dy], or null when it is free. through: buildings (key + id) it is driving through.
+function cityPush(u, v, r, y, clear, ruins, through) {
   if (!(y < CITY.top)) return null; const C1 = CITY.cell, out = [0, 0, 0]; let any = false;
   for (let n = 0; n < 4; n++) { const U = u + out[0], V = v + out[1], Y = y + out[2]; let best = null;
-    for (let i = Math.floor((U - r) / C1); i <= Math.floor((U + r) / C1); i++) for (let j = Math.floor((V - r) / C1); j <= Math.floor((V + r) / C1); j++) if (!cityOpen(i, j, clear)) for (const s of citySolids(citySquare(i, j))) {
-      const up = s.top - Y; if (!(up > 0)) continue; let x, z, d;
+    for (let i = Math.floor((U - r) / C1); i <= Math.floor((U + r) / C1); i++) for (let j = Math.floor((V - r) / C1); j <= Math.floor((V + r) / C1); j++) if (!cityOpen(i, j, clear, ruins)) for (const s of citySolids(citySquare(i, j), ruins)) {
+      const up = s.top - Y; if (!(up > 0) || through?.size && through.has((i * 1048576 + j) + '/' + s.id)) continue; let x, z, d;
       if (s.r) { x = U - s.u; z = V - s.v; const l = Math.hypot(x, z) || 1e-6; d = r + s.r - l; x /= l; z /= l; }
       else { const cu = Math.max(s.u0, Math.min(U, s.u1)), cv = Math.max(s.v0, Math.min(V, s.v1)); x = U - cu; z = V - cv; const l = Math.hypot(x, z);
         if (l > 0) { d = r - l; x /= l; z /= l; } else { const e = [U - s.u0, s.u1 - U, V - s.v0, s.v1 - V], k = e.indexOf(Math.min(...e)); d = r + e[k]; x = [-1, 1, 0, 0][k]; z = [0, 0, -1, 1][k]; } }
@@ -1468,14 +1470,90 @@ function cityPush(u, v, r, y, clear) {
   return any ? out : null;
 }
 // Where a straight path [u, v, height] → [u, v, height] first enters a building: its share of the way, or null. Felt for every 9 m.
-function cityStruck(a, b, clear) {
+function cityStruck(a, b, clear, ruins) {
   if (Math.min(a[2], b[2]) > CITY.top) return null; const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.min(400, Math.max(1, Math.ceil(l / 9)));
   for (let k = 1; k <= n; k++) { const t = k / n, y = a[2] + (b[2] - a[2]) * t; if (y > CITY.top) continue; const u = a[0] + (b[0] - a[0]) * t, v = a[1] + (b[1] - a[1]) * t;
-    const i = Math.floor(u / CITY.cell), j = Math.floor(v / CITY.cell); if (cityOpen(i, j, clear)) continue; for (const s of citySolids(citySquare(i, j))) if (y < s.top && (s.r ? Math.hypot(u - s.u, v - s.v) < s.r : u > s.u0 && u < s.u1 && v > s.v0 && v < s.v1)) return t; }
+    const i = Math.floor(u / CITY.cell), j = Math.floor(v / CITY.cell); if (cityOpen(i, j, clear, ruins)) continue; for (const s of citySolids(citySquare(i, j), ruins)) if (y < s.top && (s.r ? Math.hypot(u - s.u, v - s.v) < s.r : u > s.u0 && u < s.u1 && v > s.v0 && v < s.v1)) return t; }
   return null;
 }
-// The models. A vertex: place 3 (a tower's within ±.5 across and 0 … 1 up, a plan's in metres), normal 3, the way along the wall, what it is (0 wall, 1 roof, 2 a lit band, 3 a red lamp).
-function cityMesh(kind, fine) {
+// ---------- What is shot away of the city ----------
+// User 2026-12-25「ビルは衝突判定を入れて、可能であれば破壊表現があるといいかも」. ★ every value here.
+// A shot bores its way by the rule that holds inside a hull (Core PEN: a hole of (kt)^(2/3) m², a kiloton for each tonne): a building weighs rho t for each m³ of its room, so the hole is ∛kt wide and 4·∛kt deep. A warhead bursts: the same tonnes, in a ball.
+// What is gone is counted storey by storey (bands of `band` m). Where more than `share` of a storey is gone, what stands on it comes down: over the side when it is the smaller part of the building, down through it when it is the greater. strength (Pa): what
+// a hull that drives into the walls must overcome. raze: a hole of this radius (m) and more clears the ground: nothing in it is left standing. own: that many damaged buildings are drawn with their wounds.
+// Nothing of it is stored with a design or a voyage: `ruins` lives as long as the map of the flight (app trial.ruins). squares: by the square's key, {cut: what is left of the height of a building (m), hurt: by the storey, own: its wounds}.
+const RUIN = Object.freeze({rho: .25, share: .4, band: 8, strength: 5e6, raze: 240, most: 12000, own: 40, wounds: 5, fields: 4, heaps: 300, pull: 7});
+const cityRuins = () => ({squares: new Map(), fields: [], falls: [], own: [], heaps: [], n: 0});
+// The buildings of a square: middle u, v, width, depth, h the height of the walls, all: with what stands on the roof.
+function cityThings(q) {
+  if (q.things) return q.things; const x = (q.i + .5) * CITY.cell, z = (q.j + .5) * CITY.cell, l = [];
+  if (!q.dome) cityPlan(q.plan).forEach((p, id) => { const a = (p.x0 + p.x1) / 2, b = (p.z0 + p.z1) / 2, w = p.x1 - p.x0, d = p.z1 - p.z0, [u, v] = cityTurn(q.turn, a, b), odd = q.turn % 2 === 1; l.push({q, id, u: x + u, v: z + v, w: odd ? d : w, d: odd ? w : d, h: p.h * q.rise, all: Math.max(p.h, ...p.top.map(t => t.h)) * q.rise}); });
+  q.towers.forEach((t, k) => l.push({q, id: 1000 + k, u: t.u, v: t.v, w: t.w, d: t.d, h: t.h, all: t.h, tower: t})); return q.things = l;
+}
+// Half the width of a tower at the height y; the area of a storey there.
+const cityHalf = (T, y) => (CITY_TOWERS[T.tower.kind].hold.find(([k]) => y <= k * T.h)?.[1] || 0) * (T.w + T.d) / 4;
+const cityStorey = (T, y) => T.tower ? Math.max(20, Math.PI * cityHalf(T, y) ** 2) : T.w * T.d * (y < T.h ? 1 : .2);
+const cityRuinOf = (ruins, q) => { let e = ruins.squares.get(q.key); if (!e) ruins.squares.set(q.key, e = {q, cut: new Map(), hurt: new Map(), own: new Map(), solids: null}); return e; };
+const cityHeight = (ruins, T) => ruins?.squares.get(T.q.key)?.cut.get(T.id) ?? T.all;
+const cityCut = (ruins, T, y) => { const e = cityRuinOf(ruins, T.q); e.cut.set(T.id, y); e.solids = null; return e; };
+// A building drawn by itself from now on, with its wounds [u, v, y, r, when]; the oldest without a cut give way.
+function cityOwn(ruins, T, wound) {
+  const e = cityRuinOf(ruins, T.q); let o = e.own.get(T.id); if (!o) { e.own.set(T.id, o = {T, wounds: [], t: 0, cut: null}); ruins.own.push(o); ruins.n++; if (ruins.own.length > RUIN.own) { let k = ruins.own.findIndex(x => x.cut == null && x !== o); if (k < 0) k = 0; const x = ruins.own.splice(k, 1)[0]; cityRuinOf(ruins, x.T.q).own.delete(x.T.id); if (x.cut != null) cityHeap(ruins, x.T); } }
+  if (wound) { const near = o.wounds.find(w => Math.hypot(w[0] - wound[0], w[1] - wound[1], w[2] - wound[2]) < (w[3] + wound[3]) * .5); if (near) { near[3] = Math.cbrt(near[3] ** 3 + wound[3] ** 3); near[4] = wound[4]; } else { o.wounds.push(wound); if (o.wounds.length > RUIN.wounds) o.wounds.splice(o.wounds.reduce((b, w, i, l) => w[3] < l[b][3] ? i : b, 0), 1); } }
+  return o;
+}
+// What is left of a building at its foot: a heap, and nothing solid higher than it.
+function cityHeap(ruins, T) { const h = Math.min(26, 3 + T.all * .035); cityCut(ruins, T, h * .5); ruins.heaps.push({u: T.u, v: T.v, w: T.w * 1.25, d: T.d * 1.25, h, a: T.tower?.a || 0, seed: cityRand(T.q.i, T.q.j, T.id)}); if (ruins.heaps.length > RUIN.heaps) ruins.heaps.shift(); ruins.n++; }
+// A building breaks at the height y. way: where the blow went. → its fall, or null when there is nothing to fall.
+function cityFell(ruins, T, y, way = [0, 0, 0]) {
+  const top = cityHeight(ruins, T); y = Math.max(0, y); if (top - y < 3 || ruins.falls.some(f => f.T.id === T.id && f.T.q.key === T.q.key)) return null;
+  const l = Math.hypot(way[0], way[1]), a = cityRand(T.q.i, T.q.j, T.id + 40) * 6.283, lean = l > .05 ? [-way[0] / l, -way[1] / l] : [Math.cos(a), Math.sin(a)], over = y > top * .5 && top - y > 12, o = cityOwn(ruins, T);
+  const f = {T, o, from: y, top, over, lean, low: over ? y : Math.min(y, 2), t: 0, drop: 0, tilt: over ? .1 : 0, spin: over ? .06 : 0, side: 0, vy: 0, vx: 0, free: false, puff: 0, half: T.tower ? cityHalf(T, y) : Math.abs(lean[0]) * T.w / 2 + Math.abs(lean[1]) * T.d / 2};
+  o.cut = y; cityCut(ruins, T, over ? y : top); ruins.falls.push(f); return f;
+}
+// A shot of kt kilotons at [u, v, height], flying along `way` (a unit vector on the same axes). → {s: how wide the hole is, deep, hurt: how many buildings it touched, falls, field: the round field it cleared}
+function cityHit(ruins, at, way, kt, war, now = 0, clear) {
+  if (!(kt > 0)) return null; const s = war ? 2 * Math.cbrt(.75 * kt / (Math.PI * RUIN.rho)) : Math.cbrt(kt), deep = war ? s / 2 : s / RUIN.rho, out = {s, deep, hurt: 0, falls: [], field: null}, C1 = CITY.cell;
+  if (s / 2 >= RUIN.raze) { const f = {u: at[0], v: at[1], r: Math.min(RUIN.most, s / 2), t: now}; ruins.fields.push(f); if (ruins.fields.length > RUIN.fields) ruins.fields.shift();
+    for (let i = Math.floor((f.u - f.r) / C1); i <= Math.floor((f.u + f.r) / C1); i++) for (let j = Math.floor((f.v - f.r) / C1); j <= Math.floor((f.v + f.r) / C1); j++) { if (cityOpen(i, j, clear, ruins)) continue; for (const T of cityThings(citySquare(i, j))) if (Math.hypot(T.u - f.u, T.v - f.v) < f.r) { const e = cityCut(ruins, T, 0), o = e.own.get(T.id); if (o) { e.own.delete(T.id); ruins.own.splice(ruins.own.indexOf(o), 1); } } }
+    ruins.falls = ruins.falls.filter(x => Math.hypot(x.T.u - f.u, x.T.v - f.v) >= f.r); ruins.heaps = ruins.heaps.filter(x => Math.hypot(x.u - f.u, x.v - f.v) >= f.r); ruins.n++; out.field = f; return out; }
+  const n = Math.max(1, Math.min(40, Math.ceil(deep / Math.max(2, s / 2)))), step = deep / n, got = new Map();
+  for (let k = 0; k < n; k++) { const p = [0, 1, 2].map(i => at[i] + way[i] * (k + .5) * step); if (p[2] < -s / 2) break; if (p[2] - s / 2 > CITY.top) continue;
+    for (let i = Math.floor((p[0] - s / 2) / C1); i <= Math.floor((p[0] + s / 2) / C1); i++) for (let j = Math.floor((p[1] - s / 2) / C1); j <= Math.floor((p[1] + s / 2) / C1); j++) { if (cityOpen(i, j, clear, ruins)) continue;
+      for (const T of cityThings(citySquare(i, j))) { const top = cityHeight(ruins, T); if (p[2] - s / 2 > top) continue; const y = Math.max(0, Math.min(p[2], top - .1)), off = T.tower ? Math.hypot(p[0] - T.u, p[1] - T.v) - cityHalf(T, y) : Math.hypot(Math.max(0, Math.abs(p[0] - T.u) - T.w / 2), Math.max(0, Math.abs(p[1] - T.v) - T.d / 2)) || -Math.min(T.w / 2 - Math.abs(p[0] - T.u), T.d / 2 - Math.abs(p[1] - T.v)); if (off >= s / 2) continue;
+        let g = got.get(T); if (!g) got.set(T, g = {p, bands: new Map()}); const area = step * Math.min(s, s / 2 - off); for (let b = Math.max(0, Math.floor((p[2] - s / 2) / RUIN.band)); b <= Math.floor(Math.min(top, p[2] + s / 2) / RUIN.band); b++) g.bands.set(b, (g.bands.get(b) || 0) + area); } } }
+  for (const [T, g] of got) { out.hurt++; cityOwn(ruins, T, [g.p[0] - way[0] * step / 2, g.p[1] - way[1] * step / 2, g.p[2], Math.max(1.6, s * .75), now]); const f = cityHurt(ruins, T, g.bands, way); if (f) out.falls.push(f); }
+  return out;
+}
+// bands: storey → m² that are gone.
+function cityHurt(ruins, T, bands, way) {
+  const e = cityRuinOf(ruins, T.q); let h = e.hurt.get(T.id), low = Infinity; if (!h) e.hurt.set(T.id, h = new Map());
+  for (const [b, area] of bands) { const k = (h.get(b) || 0) + area / cityStorey(T, (b + .5) * RUIN.band); h.set(b, k); if (k >= RUIN.share) low = Math.min(low, b); }
+  return low < Infinity ? cityFell(ruins, T, low * RUIN.band, way) : null;
+}
+// The buildings a round body (radius r, from y to y + h over the street) stands in. → [{T, n: the way out of it [du, dv, dy], the shorter of over the roof and back from the wall, volume: m³ of the building that are in its way along that}]
+function cityTouch(u, v, r, y, h, clear, ruins) {
+  const l = []; if (!(y < CITY.top)) return l; const C1 = CITY.cell;
+  for (let i = Math.floor((u - r) / C1); i <= Math.floor((u + r) / C1); i++) for (let j = Math.floor((v - r) / C1); j <= Math.floor((v + r) / C1); j++) if (!cityOpen(i, j, clear, ruins)) for (const T of cityThings(citySquare(i, j))) { const top = cityHeight(ruins, T), up = top - y; if (!(up > 0)) continue;
+    const half = T.tower ? cityHalf(T, Math.max(0, y)) : 0; let x = u - T.u, z = v - T.v, d; if (T.tower) { const m = Math.hypot(x, z) || 1e-6; d = r + half - m; x /= m; z /= m; } else { const ex = Math.max(0, Math.abs(x) - T.w / 2), ez = Math.max(0, Math.abs(z) - T.d / 2), m = Math.hypot(ex, ez), ix = T.w / 2 - Math.abs(x), iz = T.d / 2 - Math.abs(z), s = [Math.sign(x) || 1, Math.sign(z) || 1];
+      if (m > 0) { d = r - m; x = s[0] * ex / m; z = s[1] * ez / m; } else if (ix < iz) { d = r + ix; x = s[0]; z = 0; } else { d = r + iz; x = 0; z = s[1]; } }
+    if (!(d > 0)) continue; const w = T.tower ? 2 * half : T.w, e = T.tower ? 2 * half : T.d, a = Math.min(2 * r, Math.min(w, e)); l.push(up <= d ? {T, n: [0, 0, 1], volume: a * Math.min(2 * r, Math.max(w, e)) * top} : {T, n: [x, z, 0], volume: a * Math.max(w, e) * Math.min(h, up)}); }
+  return l;
+}
+// One step of everything that is coming down. → [{k: 'dust' | 'crash', u, v, y, r}] for the clouds of it.
+function cityFallStep(ruins, dt) {
+  const out = []; if (!ruins?.falls.length) return out; const more = [];
+  for (const f of ruins.falls) { const T = f.T, part = f.top - f.from; f.t += dt; f.puff -= dt; let done = false;
+    if (f.over) { const g = 9.8; if (!f.free) { f.spin += 1.5 * g / Math.max(10, part) * Math.sin(f.tilt) * dt; f.tilt += f.spin * dt; if (f.tilt > .95) { f.free = true; f.vx = f.spin * part * .3; } } else { f.tilt += f.spin * dt; f.vy += g * dt; f.drop += f.vy * dt; f.side += f.vx * dt; }
+      const low = f.from - f.drop + Math.min(0, part * Math.cos(f.tilt)) - T.w * .3 * Math.abs(Math.sin(f.tilt)); if (low < 0 || f.t > 60) { done = true; const reach = f.half + f.side + part * .5 * Math.sin(Math.min(2.4, f.tilt)), u = T.u + f.lean[0] * reach, v = T.v + f.lean[1] * reach; out.push({k: 'crash', u, v, y: 0, r: Math.max(T.w * .6, part * .45)});
+        // What it falls on is crushed, unless it is a tower.
+        for (const q of cityTouch(u, v, Math.max(T.w * .4, part * .3), 0, 40, null, ruins)) if (!q.T.tower && q.T !== T) more.push([q.T, cityHeight(ruins, q.T) * .3]); ruins.heaps.push({u, v, w: part * .9 + T.w * .3, d: T.w * .9 + part * .3, h: Math.min(24, 4 + T.w * .1), a: -Math.atan2(f.lean[1], f.lean[0]), seed: cityRand(T.q.i, T.q.j, T.id + 9)}); ruins.n++; } }
+    else { f.drop = RUIN.pull * f.t * f.t / 2; f.tilt = Math.min(.12, .012 * f.t * f.t); f.o.cut = Math.max(f.low, f.from - f.drop); cityCut(ruins, T, Math.max(f.low, f.top - f.drop)); if (f.drop > f.top - f.low) { done = true; cityHeap(ruins, T); f.o.cut = 0; out.push({k: 'crash', u: T.u, v: T.v, y: 0, r: T.w * .8}); } }
+    if (f.puff <= 0) { f.puff = .22; out.push({k: 'dust', u: T.u, v: T.v, y: f.over ? f.from : Math.max(4, f.from - f.drop), r: T.w * .5}); } f.done = done; }
+  ruins.falls = ruins.falls.filter(f => !f.done); for (const o of ruins.own.filter(o => o.cut === 0)) { cityRuinOf(ruins, o.T.q).own.delete(o.T.id); ruins.own.splice(ruins.own.indexOf(o), 1); ruins.n++; } for (const [T, y] of more) cityFell(ruins, T, y); return out;
+}
+// The models. A vertex: place 3 (a tower's within ±.5 across and 0 … 1 up, a plan's in metres), normal 3, the way along the wall, what it is (0 wall, 1 roof, 2 a lit band, 3 a red lamp, 4 rubble). pick: of a plan only these lots.
+function cityMesh(kind, fine, pick) {
   const V = [], tri = (a, b, c) => V.push(...a, ...b, ...c), quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); };
   const box = (x0, z0, x1, z1, y0, y1, k = 0) => { let s = 0; for (const [ax, az, bx, bz, nx, nz] of [[x0, z1, x1, z1, 0, 1], [x1, z1, x1, z0, 1, 0], [x1, z0, x0, z0, 0, -1], [x0, z0, x0, z1, -1, 0]]) { const l = Math.hypot(bx - ax, bz - az), v = (x, y, z, t) => [x, y, z, nx, 0, nz, t, k]; quad(v(ax, y0, az, s), v(bx, y0, bz, s + l), v(bx, y1, bz, s + l), v(ax, y1, az, s)); s += l; }
     const t = (x, z) => [x, y1, z, 0, 1, 0, 0, k || 1]; quad(t(x0, z1), t(x1, z1), t(x1, z0), t(x0, z0)); };
@@ -1484,7 +1562,7 @@ function cityMesh(kind, fine) {
     for (let j = 0; j < n; j++) { const a = start + j / n * 2 * Math.PI, b = start + (j + 1) / n * 2 * Math.PI, m = (a + b) / 2, v = (r, y, t, s) => { const e = round ? t : m; return [cx + r * Math.cos(t), y, cz + r * Math.sin(t) * flat, ...(cap ? [0, 1, 0] : [Math.cos(e) * dy / l, dr * .2 / l, Math.sin(e) * dy / l]), s, cap ? 1 : w]; }, k = 2 * Math.PI * Math.max(r0, .02);
       const A = v(r0, y0, a, j / n * k), B = v(r0, y0, b, (j + 1) / n * k), C1 = v(r1, y1, b, (j + 1) / n * k), D = v(r1, y1, a, j / n * k); if (r1 > 0) quad(B, A, D, C1); else tri(B, A, D); } } };
   const arc = (r, y0, y1, n, e = 1) => Array.from({length: n + 1}, (_, i) => { const t = i / n * Math.PI / 2; return [i === n ? 0 : r * Math.cos(t) ** e, y0 + (y1 - y0) * Math.sin(t)]; }), N = (a, b) => fine ? a : b;
-  if (kind >= 100) for (const l of cityPlan(kind - 100)) { box(l.x0, l.z0, l.x1, l.z1, 0, l.h); if (fine) for (const t of l.top) box(t.x0, t.z0, t.x1, t.z1, l.h - .5, t.h); }
+  if (kind >= 100) for (const [id, l] of cityPlan(kind - 100).entries()) { if (pick && !pick(id)) continue; box(l.x0, l.z0, l.x1, l.z1, 0, l.h); if (fine) for (const t of l.top) box(t.x0, t.z0, t.x1, t.z1, l.h - .5, t.h); }
   else if (kind === 0) { lathe([[.707, 0], [.707, .28], [.6, .28], [.6, .5], [.47, .5], [.47, .7], [.33, .72], [.33, .83], [.14, .85], [.1, .9], [.02, .91], [.012, 1]], 4, false, {start: Math.PI / 4}); if (fine) for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { lathe([[.13, 0], [.13, .4], ...arc(.13, .4, .46, 3)], 8, true, {cx: x * .42, cz: z * .42}); box(x * .3 - .015, z * .425 - .01, x * .3 + .015, z * .425 + .01, .1, .49, 2); } }
   else if (kind === 1) { lathe([[.5, 0], [.5, .62], ...arc(.5, .62, 1, N(7, 3), .8)], N(18, 7), true, {flat: .72}); if (fine) for (const s of [1, -1]) { box(-.035, s * .36 - .012, .035, s * .36 + .012, .06, .8, 2); box(s * .5 - .012, -.03, s * .5 + .012, .03, .12, .7, 2); } }
   else if (kind === 2) { lathe([[.5, 0], [.46, .11], [.3, .13], [.24, .48], [.16, .5], [.12, .74], [.05, .76], [.03, 1]], N(10, 5), true); if (fine) { lathe([[.2, .5, 2], [.2, .515], [.13, .52]], 10, true); for (let i = 0; i < 4; i++) box(Math.cos(i * 1.571) * .34 - .05, Math.sin(i * 1.571) * .34 - .05, Math.cos(i * 1.571) * .34 + .05, Math.sin(i * 1.571) * .34 + .05, 0, .3 - .05 * i); } }
@@ -1495,6 +1573,9 @@ function cityMesh(kind, fine) {
     for (const f of [1, -1]) for (let i = 1; i + 1 < O.length; i++) { const v = p => [p[0], p[1], z * f, 0, 0, f, p[0] + .5, 0], a = v(O[0]), b = v(O[i]), c = v(O[i + 1]); f > 0 ? tri(a, b, c) : tri(a, c, b); }
     if (fine) for (const f of [1, -1]) { const q = f * z, w = .2, P = [[w, .02], [w, .4]]; for (let i = 1; i < 8; i++) { const t = i / 8 * Math.PI; P.push([w * Math.cos(t), .4 + .22 * Math.sin(t)]); } P.push([-w, .4], [-w, .02]); for (let i = 1; i + 1 < P.length; i++) { const v = p => [p[0], p[1], q + f * .006, 0, 0, f, p[0] + .5, 2], a = v(P[0]), b = v(P[i]), c = v(P[i + 1]); f > 0 ? tri(a, b, c) : tri(a, c, b); } } }
   else if (kind === 6) { lathe([[.5, 0], [.5, .42], [.475, .43, 2], [.475, .47], ...arc(.475, .47, .97, N(8, 4), .9)], N(36, 14), true); if (fine) lathe([[.06, .95], [.06, .99], [.05, 1], [0, 1]], 10, true); }
+  else if (kind === 8) { const N8 = N(16, 9), at = (i, j) => { if (!i) return [0, 1, 0]; const a = j % N8 / N8 * 6.2832 + i * .3, k = i / 5; return [Math.cos(a) * k * (.44 + .06 * cityRand(i, j % N8, 81)), i === 5 ? 0 : (1 - k) ** .8 * (.55 + .7 * cityRand(i, j % N8, 82)), Math.sin(a) * k * (.44 + .06 * cityRand(i, j % N8, 81))]; };// a heap of rubble, every face flat
+    const face = (a, b, c) => { const p = b.map((x, i) => x - a[i]), q = c.map((x, i) => x - a[i]), n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], l = Math.hypot(...n) || 1, v = x => [...x, n[0] / l, n[1] / l, n[2] / l, x[0], 4]; tri(v(a), v(b), v(c)); };
+    for (let i = 0; i < 5; i++) for (let j = 0; j < N8; j++) { const a = at(i, j), b = at(i, j + 1), c = at(i + 1, j + 1), d = at(i + 1, j); face(a, c, d); if (i) face(a, b, c); } }
   else { lathe([[.36, 0], [.3, .3], [.32, .34, 2], [.32, .38], [.5, .5], [.5, .6, 2], [.495, .64], ...arc(.495, .64, 1, N(8, 4), .9)], N(36, 14), true); }
   if (kind < 6 && kind !== 5) box(-.013, -.013, .013, .013, .985, 1.004, 3);
   return new Float32Array(V);
@@ -1510,21 +1591,26 @@ vec3 hazeAt(vec3 rd,vec3 up,vec3 sun,vec3 sunCol,vec3 haze,float day){float s=do
  return haze*sunCol*mix(vec3(0.035,0.05,0.085),vec3(1.0),day)+tw*sunCol*(vec3(0.05,0.13,0.25)*(1.0-0.6*day)+vec3(0.72,0.33,0.10)*a*a*exp(-c*5.0))+uGlow*(1.0-day)*exp(-c*16.0);}
 `;
 const VS_CITY = `attribute vec3 aPos;attribute vec3 aNor;attribute vec2 aWay;attribute vec4 aI;attribute vec4 aJ;
-uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec2 uAt;uniform float uH;uniform float uR;uniform float uFade;
+uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec2 uAt;uniform float uH;uniform float uR;uniform float uFade;uniform vec4 uTilt;uniform vec3 uPivot;uniform vec3 uDrop;
 varying vec3 vN;varying vec3 vW;varying vec4 vS;varying vec2 vF;
-void main(){float c=cos(aJ.y),s=sin(aJ.y);vec2 q=aPos.xz*aI.zw,g=vec2(c*q.x+s*q.y,c*q.y-s*q.x)+aI.xy+uAt;float y=aPos.y*aJ.x,l=length(g),mid=length(aI.xy+uAt);
- vec3 n=normalize(vec3(aNor.x/aI.z,aNor.y/aJ.x,aNor.z/aI.w));vN=uA*(c*n.x+s*n.z)+uB*(c*n.z-s*n.x)+uUp*n.y;
- vW=uA*g.x+uB*g.y+uUp*(y-uH-l*l/(2.0*uR));vS=vec4(aWay.x*(aI.z+aI.w)*0.5,y,aWay.y,aJ.z);vF=vec2(uFade*(1.0-smoothstep(aJ.w*0.88,aJ.w,mid)),aJ.x);gl_Position=uVP*vec4(uEye+vW,1.0);}`;
+void main(){float c=cos(aJ.y),s=sin(aJ.y);vec2 q=aPos.xz*aI.zw,g=vec2(c*q.x+s*q.y,c*q.y-s*q.x)+aI.xy+uAt;float y=aPos.y*aJ.x,l=length(g),mid=length(aI.xy+uAt),Y=y;
+ vec3 n=normalize(vec3(aNor.x/aI.z,aNor.y/aJ.x,aNor.z/aI.w));n=vec3(c*n.x+s*n.z,n.y,c*n.z-s*n.x);
+ // a part that is coming down leans over about uPivot (from the eye; its height over the street) towards uTilt.xy, and has sunk by uDrop
+ if(uTilt.z<1.0||uDrop.y!=0.0){vec3 q3=vec3(g.x,y,g.y)-uPivot;float k=dot(q3.xz,uTilt.xy),e=dot(n.xz,uTilt.xy);vec2 to=vec2(k*uTilt.z+q3.y*uTilt.w,q3.y*uTilt.z-k*uTilt.w);q3.xz+=uTilt.xy*(to.x-k);g=q3.xz+uPivot.xz+uDrop.xz;Y=to.y+uPivot.y+uDrop.y;n=vec3(n.x+uTilt.x*(e*uTilt.z+n.y*uTilt.w-e),n.y*uTilt.z-e*uTilt.w,n.z+uTilt.y*(e*uTilt.z+n.y*uTilt.w-e));}
+ vN=uA*n.x+uB*n.z+uUp*n.y;vW=uA*g.x+uB*g.y+uUp*(Y-uH-l*l/(2.0*uR));vS=vec4(aWay.x*(aI.z+aI.w)*0.5,y,aWay.y,aJ.z);vF=vec2(uFade*(1.0-smoothstep(aJ.w*0.88,aJ.w,mid)),Y);gl_Position=uVP*vec4(uEye+vW,1.0);}`;
 const FS_CITY = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec3 uUp;uniform vec3 uSun;uniform vec3 uSunCol;uniform vec3 uHaze;uniform float uH;uniform float uPix;uniform vec3 uA;uniform vec3 uB;uniform vec2 uAt;varying vec3 vN;varying vec3 vW;varying vec4 vS;varying vec2 vF;
+uniform vec3 uUp;uniform vec3 uSun;uniform vec3 uSunCol;uniform vec3 uHaze;uniform float uH;uniform float uPix;uniform vec3 uA;uniform vec3 uB;uniform vec2 uAt;uniform float uOwn;uniform vec3 uCut;uniform vec4 uWound[${RUIN.wounds}];uniform float uHot[${RUIN.wounds}];varying vec3 vN;varying vec3 vW;varying vec4 vS;varying vec2 vF;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 ${GLSL_LOWSKY}
 void main(){
  if(vF.x<0.999&&h2(floor(gl_FragCoord.xy))>=vF.x)discard;/* it comes and goes grain by grain */
+ // A building that was shot at: broken off above uCut.y (or below uCut.x, the part that falls), holes and soot about its wounds, embers while they are hot (uCut.z).
+ float soot=0.0,ember=0.0;if(uOwn>0.5){if(vF.y<-0.5)discard;float jag=(h2(vec2(floor(vS.x/5.3),3.0))-0.5)*9.0+(h2(vec2(floor(vS.x/1.9),7.0))-0.5)*4.0;if(vS.z<3.5&&(vS.y+jag>uCut.y||vS.y+jag<uCut.x))discard;float e=min(abs(vS.y+jag-uCut.y),abs(vS.y+jag-uCut.x));soot=0.75*exp(-e/9.0);ember=uCut.z*exp(-e/2.2);
+  vec3 at=vec3(dot(vW,uA),dot(vW,uB),vS.y);for(int i=0;i<${RUIN.wounds};i++){vec4 w=uWound[i];if(w.w<=0.0)continue;vec3 q=at-w.xyz;float d=length(q)/w.w+0.5*(h2(floor(vec2(vS.x,vS.y)*4.0/w.w))-0.5)+0.3*(h2(floor(vec2(vS.x,vS.y)*11.0/w.w))-0.5);if(d<0.55&&vS.z<3.5&&gl_FrontFacing)discard;soot=max(soot,1.0-smoothstep(0.7,2.6,d));ember=max(ember,uHot[i]*(1.0-smoothstep(0.55,1.05,d)));}}
  float dist=length(vW),y=vS.y,sd=vS.w,day=dayOf(uUp,uSun),night=1.0-day;vec3 N=normalize(vN),rd=vW/dist;float foot=uPix*dist/max(0.12,abs(dot(N,rd)));
  vec3 col=mix(mix(vec3(0.66,0.58,0.47),vec3(0.56,0.51,0.45),fract(sd*3.17)),vec3(0.40,0.42,0.45),step(0.72,fract(sd*7.31)))*(0.66+0.5*fract(sd*13.7)),lamp=mix(vec3(1.0,0.62,0.26),vec3(1.0,0.86,0.62),fract(sd*17.3));float lit=0.0;
  if(vS.z<0.5){
@@ -1538,11 +1624,13 @@ void main(){
   // Roofs: plant and hatches, a few lamps.
   vec2 g=vec2(dot(vW,uA),dot(vW,uB))-uAt;float a=mix(h2(floor(g/9.0)),0.5,smoothstep(3.0,10.0,foot)),b=mix(h2(floor(g/27.0)+5.0),0.5,smoothstep(9.0,30.0,foot));col*=0.62+0.42*a*b+0.34*b;vec2 q=fract(g/31.0)-0.5;lit=mix(step(length(q)*31.0,1.3+foot*0.5)*step(0.62,h2(floor(g/31.0)+2.0)),0.004,smoothstep(3.0,9.0,foot))*1.6;
  }
- else if(vS.z<2.5){lit=1.5;col*=0.7;}else{col=vec3(0.25,0.03,0.02);lamp=vec3(1.0,0.12,0.06);lit=2.4;}
+ else if(vS.z<2.5){lit=1.5;col*=0.7;}else if(vS.z<3.5){col=vec3(0.25,0.03,0.02);lamp=vec3(1.0,0.12,0.06);lit=2.4;}
+ else{vec2 g=vec2(dot(vW,uA),dot(vW,uB))-uAt;col=mix(vec3(0.27,0.25,0.23),vec3(0.46,0.42,0.37),h2(floor(g/2.6))*mix(1.0,0.5,smoothstep(1.5,6.0,foot)))*(0.7+0.5*h2(floor(g/7.0)));}
+ if(uOwn>0.5){if(!gl_FrontFacing){N=-N;lit=0.0;float fl=step(0.80,fract(y/3.8));col=mix(vec3(0.055,0.05,0.048),vec3(0.17,0.155,0.14),fl)*(0.6+0.8*h2(floor(vec2(vS.x/4.6,y/3.8))));}col*=1.0-0.88*soot;lit*=1.0-min(1.0,soot*1.6);}
  float deep=smoothstep(-20.0,170.0,y),sun=max(0.0,dot(N,uSun))*smoothstep(-0.02,0.06,dot(uUp,uSun)),open=mix(0.30,1.0,deep);
  col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.07,1.0,day)*(0.72+0.28*dot(N,uUp))*open+uSunCol*vec3(2.05,1.86,1.58)*sun*mix(0.30,1.0,deep);
  col+=night*(vec3(1.0,0.44,0.13)*0.34*exp(-max(0.0,y)/34.0)+vec3(0.010,0.015,0.028)*(0.7+0.5*N.x));float x=(uH-y)/8000.0,thick=dist*exp(-max(0.0,y)/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-x))/x);
- vec3 seen=mix(1.0-exp(-col*1.25),hazeAt(rd,uUp,uSun,uSunCol,uHaze,day),1.0-exp(-thick/9000.0));gl_FragColor=vec4(1.0-(1.0-min(seen,1.0))*exp(-lamp*lit*mix(vS.z>1.5?0.15:0.04,1.5,night)*exp(-thick/14000.0)),1.0);}`;
+ vec3 seen=mix(1.0-exp(-col*1.25),hazeAt(rd,uUp,uSun,uSunCol,uHaze,day),1.0-exp(-thick/9000.0));gl_FragColor=vec4(1.0-(1.0-min(seen,1.0))*exp(-lamp*lit*mix(vS.z>1.5?0.15:0.04,1.5,night)*exp(-thick/14000.0)),1.0);if(ember>0.0)gl_FragColor.rgb+=vec3(1.0,0.36,0.07)*ember*1.5*(0.55+0.9*h2(floor(vec2(vS.x,vS.y)/1.3)))*exp(-thick/14000.0);}`;
 // The traffic: streams along the avenues, one over the other, each light at its own pace; going away they are red, coming on white.
 const VS_CARS = `attribute vec4 aT;attribute vec2 aL;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec4 uAt;uniform vec2 uWay;uniform vec3 uClear;uniform float uH;uniform float uR;uniform float uTime;uniform float uFocal;uniform float uMin;varying vec4 vC;varying float vD;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -1561,7 +1649,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform mat4 uInv;uniform vec3 uUp;uniform float uH;uniform float uR;uniform float uPix;uniform vec2 uOff;uniform vec3 uSun;uniform vec3 uSunCol;uniform sampler2D uShadow;uniform mat4 uSM[${GROUND_SHADOWS}];uniform vec4 uST[${GROUND_SHADOWS}];uniform vec2 uSK[${GROUND_SHADOWS}];uniform vec3 uA;uniform vec3 uB;uniform vec2 uFar;uniform float uAir;uniform float uNight;uniform float uCity;uniform vec3 uHaze;uniform vec3 uZen;uniform vec3 uG1;uniform vec3 uG2;uniform vec4 uSea;uniform float uLava;uniform float uRoof;uniform float uLow;uniform vec3 uClear;varying vec2 vP;
+uniform mat4 uInv;uniform vec3 uUp;uniform float uH;uniform float uR;uniform float uPix;uniform vec2 uOff;uniform vec3 uSun;uniform vec3 uSunCol;uniform sampler2D uShadow;uniform mat4 uSM[${GROUND_SHADOWS}];uniform vec4 uST[${GROUND_SHADOWS}];uniform vec2 uSK[${GROUND_SHADOWS}];uniform vec3 uA;uniform vec3 uB;uniform vec2 uFar;uniform float uAir;uniform float uNight;uniform float uCity;uniform vec3 uHaze;uniform vec3 uZen;uniform vec3 uG1;uniform vec3 uG2;uniform vec4 uSea;uniform float uLava;uniform float uRoof;uniform float uLow;uniform vec3 uClear;uniform vec4 uBurn[${RUIN.fields}];varying vec2 vP;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float unpackD(vec4 v){return dot(v,(255.0/256.0)/vec4(16777216.0,65536.0,256.0,1.0));}
 // 2026-12-25 open country: patches of all sizes from 16 m to 64 km, each gone where it is smaller than a pixel.
@@ -1575,6 +1663,8 @@ vec4 cityTop(vec2 w,vec2 foot,vec2 sun,float night){float f=max(foot.x,foot.y),a
  vec3 c=mix(vec3(0.42,0.40,0.37),vec3(0.66,0.58,0.47),lot(w+5.0,256.0,foot)*0.5+big*0.5)*(0.50+0.55*h)*(1.0-0.55*smoothstep(0.05,0.35,o-h));c*=1.0-0.45*(1.0-smoothstep(14.0,60.0,f))*max(1.0-smoothstep(3.0,9.0,(0.5-abs(fract(w.x/64.0)-0.5))*64.0),1.0-smoothstep(3.0,9.0,(0.5-abs(fract(w.y/64.0)-0.5))*64.0));c=mix(c,vec3(0.10),0.8*st);
  float busy=0.05+1.5*big*big*big*vn(w+700.0,2048.0,foot)*2.0,way=st*mix(0.7,1.0,smoothstep(12.0,90.0,f))*(0.15+1.7*vn(w,2048.0,foot)*vn(w+900.0,8192.0,foot));
  return vec4(c,night*(lamps(w,vec2(30.0),f,min(0.55,busy),1.0-smoothstep(0.02,0.09,dot(fract(w/30.0)-0.5,fract(w/30.0)-0.5)))*0.9+way*0.8));}
+// The fields that great shots cleared (from the eye; radius; how hot they still are): how far inside (0 … 1), and the glow.
+vec2 burnt(vec2 on,vec2 w,vec2 foot){vec2 o=vec2(0.0);for(int i=0;i<${RUIN.fields};i++){vec4 b=uBurn[i];if(b.z<=0.0)continue;vec2 d=on-b.xy;float k=length(d)/b.z,a=1.0-smoothstep(0.97,1.03,k+0.10*(vn(w,256.0,foot)-0.5));o=max(o,vec2(a,a*b.w*pow(max(0.0,1.0-k),0.7)*smoothstep(0.45,0.75,vn(w,64.0,foot)*0.6+vn(w,16.0,foot)*0.4)));}return o;}
 // A seam between plates, kept a pixel wide at least and paler for it.
 float seam(vec2 g,float cell,float width,vec2 foot){vec2 d=(0.5-abs(fract(g/cell)-0.5))*cell,w=max(vec2(width),foot*0.8),k=(1.0-smoothstep(w*0.5,w,d))*width/w;return max(k.x,k.y);}
 float tone(vec2 g,float cell,vec2 foot){return mix(h2(mod(floor(g/cell),${GROUND_PERIOD}.0/cell)+cell),0.5,smoothstep(cell*0.3,cell,max(foot.x,foot.y)));}
@@ -1590,7 +1680,7 @@ void main(){
   sky+=uSunCol*vec3(1.0,0.94,0.84)*(smoothstep(0.99990,0.99996,sd)*3.0+pow(sd,900.0)*0.6+pow(sd,24.0)*0.16);gl_FragColor=vec4(min(sky,1.0),air*mix(uNight,1.0,day));return;}
  float t=uR*Q/(-B+sqrt(D));vec3 p=rd*t;vec2 on=vec2(dot(p,uA),dot(p,uB));float roofs=0.0;
  // where the city's blocks are no models, their roofs are the ground
- if(uCity>0.5&&uH>uRoof+4.0){float R1=uR+uRoof,q1=(uH-uRoof)/R1,B1=(1.0+q1)*c,Q1=q1*(2.0+q1),D1=B1*B1-Q1;if(D1>=0.0){float t1=R1*Q1/(-B1+sqrt(D1));vec3 p1=rd*t1;vec2 o1=vec2(dot(p1,uA),dot(p1,uB));if(length(o1)>uLow*0.94&&length(o1-uClear.xy)>uClear.z){roofs=1.0;t=t1;p=p1;on=o1;}}}
+ if(uCity>0.5&&uH>uRoof+4.0){float R1=uR+uRoof,q1=(uH-uRoof)/R1,B1=(1.0+q1)*c,Q1=q1*(2.0+q1),D1=B1*B1-Q1;if(D1>=0.0){float t1=R1*Q1/(-B1+sqrt(D1));vec3 p1=rd*t1;vec2 o1=vec2(dot(p1,uA),dot(p1,uB));if(length(o1)>uLow*0.94&&length(o1-uClear.xy)>uClear.z&&burnt(o1,uFar+o1,vec2(t1*uPix)).x<0.5){roofs=1.0;t=t1;p=p1;on=o1;}}}
  vec2 g=uOff+on;
 #ifdef PDERIV
  vec2 foot=min(fwidth(g),vec2(t*uPix/max(0.002,-c)));
@@ -1603,9 +1693,10 @@ void main(){
  float lit=0.0;
  if(uCity<0.5){vec2 w=uFar+on;float broad=vn(w,65536.0,foot)*0.34+vn(w,16384.0,foot)*0.28+vn(w,4096.0,foot)*0.18+vn(w,1024.0,foot)*0.12+vn(w,256.0,foot)*0.08,fine=vn(w,4096.0,foot)*0.3+vn(w,1024.0,foot)*0.25+vn(w,256.0,foot)*0.2+vn(w,64.0,foot)*0.15+vn(w,16.0,foot)*0.1;
   col=mix(uG1,uG2,smoothstep(0.3,0.7,fine))*(0.8+0.4*vn(w,16.0,foot));col=mix(col,uSea.rgb*(0.9+0.2*vn(w,256.0,foot)),1.0-smoothstep(uSea.a-0.012,uSea.a+0.012,broad));lit=uLava*(1.0-smoothstep(0.0,0.05,abs(fine-0.5)));}
- else if(length(on-uClear.xy)>=uClear.z){vec2 w=uFar+on;vec2 sf=vec2(dot(uSun,uA),dot(uSun,uB));vec4 k=cityTop(w,foot,sf/max(0.05,length(sf)),1.0-day);if(roofs>0.5){col=k.rgb;lit=k.a;}else{col=mix(vec3(0.17,0.165,0.16),vec3(0.24,0.235,0.22),tone(g,64.0,foot))*mix(0.55,1.0,avenue(w,foot));lit=k.a*0.7;}}
+ else if(length(on-uClear.xy)>=uClear.z){vec2 w=uFar+on;vec2 sf=vec2(dot(uSun,uA),dot(uSun,uB));vec4 k=cityTop(w,foot,sf/max(0.05,length(sf)),1.0-day);if(roofs>0.5){col=k.rgb;lit=k.a;}else{col=mix(vec3(0.17,0.165,0.16),vec3(0.24,0.235,0.22),tone(g,64.0,foot))*mix(0.55,1.0,avenue(w,foot));lit=k.a*0.7;}
+  vec2 burn=burnt(on,w,foot);if(burn.x>0.0){float rough=vn(w,128.0,foot)*0.4+vn(w,32.0,foot)*0.35+vn(w,16.0,foot)*0.25;col=mix(col,mix(vec3(0.055,0.05,0.047),vec3(0.24,0.21,0.18),rough*rough*1.7),burn.x);lit=mix(lit,burn.y*2.2,burn.x);}}
  float sh=1.0;for(int i=0;i<${GROUND_SHADOWS};i++)sh*=shade(uSM[i],uST[i],uSK[i],p);
- float sun=max(0.0,dot(normalize(uUp+p/uR),uSun));col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.06,1.0,day)+uSunCol*(1.6*sun*sh);if(uLava>0.0)col+=vec3(1.5,0.42,0.08)*lit;
+ float sun=max(0.0,dot(normalize(uUp+p/uR),uSun));col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.06,1.0,day)+uSunCol*(1.6*sun*sh);if(uLava>0.0)col+=vec3(1.5,0.42,0.08)*lit;if(uCity>0.5&&roofs<0.5&&length(on-uClear.xy)>=uClear.z)col+=(1.0-day)*(1.0-burnt(on,uFar+on,foot).x)*vec3(0.17,0.075,0.022);
  // the haze lies along the part of the line that is in the air (thinning by e every 8 km)
  float x=uH/8000.0,thick=t*(x<0.01?1.0-x*0.5:(1.0-exp(-x))/x);
  vec3 seen=mix(1.0-exp(-col*1.25),haze,1.0-exp(-thick/9000.0));if(uCity>0.5)seen=1.0-(1.0-min(seen,1.0))*exp(-vec3(1.4,0.86,0.40)*lit*exp(-thick/14000.0));
@@ -1852,7 +1943,7 @@ class Renderer {
     for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
-    if(this.city){for(const M of Object.values(this.city.mesh))gl.deleteBuffer(M.b);gl.deleteBuffer(this.city.buf);if(this.city.cars)gl.deleteBuffer(this.city.cars);}
+    if(this.city){for(const M of [...Object.values(this.city.mesh),...(this.city.own?.values()||[])])gl.deleteBuffer(M.b);gl.deleteBuffer(this.city.buf);if(this.city.cars)gl.deleteBuffer(this.city.cars);}
     if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);if(this.sh.prog?.p)gl.deleteProgram(this.sh.prog.p);}
     // 2026-11-24 The context itself is let go at once instead of when the canvas is collected: browsers keep only a few
     // (16 on desktop Chrome, fewer on phones) and lose the oldest, the 3D view's, past that.
@@ -2352,6 +2443,7 @@ class Renderer {
     gl.uniform3fv(p.u.uA, A); gl.uniform3fv(p.u.uB, B); gl.uniform2fv(p.u.uFar, on.map(x => ((x % GROUND_FAR) + GROUND_FAR) % GROUND_FAR)); gl.uniform1f(p.u.uAir, ground.air ?? Math.exp(-110 * h / ground.R)); gl.uniform1f(p.u.uNight, ground.air == null ? 1 : .4); gl.uniform1f(p.u.uCity, W.city ? 1 : 0);
     gl.uniform3fv(p.u.uHaze, W.haze || [.60, .72, .86]); gl.uniform3fv(p.u.uZen, W.zen || [.15, .33, .68]); gl.uniform3fv(p.u.uG1, W.g?.[0] || [0, 0, 0]); gl.uniform3fv(p.u.uG2, W.g?.[1] || [0, 0, 0]); gl.uniform4fv(p.u.uSea, W.sea || [0, 0, 0, -1]); gl.uniform1f(p.u.uLava, W.lava || 0);
     gl.uniform3fv(p.u.uGlow, city ? CITY_GLOW : [0, 0, 0]); gl.uniform1f(p.u.uRoof, CITY.roof); gl.uniform1f(p.u.uLow, city?.low ? CITY.low * Math.min(1, city.low * 1.2) : 0); gl.uniform3fv(p.u.uClear, city ? city.clear : [0, 0, 0]);
+    { const F = new Float32Array(4 * RUIN.fields); if (city) (ground.ruins?.fields || []).forEach((f, i) => F.set([f.u - city.u, f.v - city.v, f.r, Math.max(0, 1 - ((ground.now || 0) - f.t) / 90) ** 2], i * 4)); const x = p.u.uBurn || p.u['uBurn[0]']; if (x) gl.uniform4fv(x, F); }
     gl.uniform2fv(p.u.uOff, on.map(wrap)); gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(ground));
     for (const [k, v, set] of [['uSM', M, x => gl.uniformMatrix4fv(x, false, M)], ['uST', T, x => gl.uniform4fv(x, T)], ['uSK', K, x => gl.uniform2fv(x, K)]]) { const x = p.u[k] || p.u[k + '[0]']; if (x) set(x); }
     if (S) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, S.t); gl.uniform1i(p.u.uShadow, 2); gl.activeTexture(gl.TEXTURE0); }
@@ -2370,10 +2462,12 @@ class Renderer {
     if (this.pcity === undefined) { try { this.pcity = compile(gl, VS_CITY, FS_CITY); } catch (e) { console.error(e); this.pcity = null; } } const p = this.pcity; if (!p) return;
     const Q = this.city || (this.city = {mesh: {}, buf: gl.createBuffer(), list: null, sets: []}), step = 256, at = [Math.round(S.u / step), Math.round(S.v / step)], key = [...at, S.low > 0, ground.clear ? 1 : 0].join();
     // The squares within reach, when the eye has gone a quarter of a square: [what, x, z, w, d, height, turn, seed, reach] from the place `at`.
-    if (Q.key !== key) { Q.key = key; Q.at = [at[0] * step, at[1] * step]; Q.list = []; Q.look = null; const i0 = Math.floor(S.u / T), j0 = Math.floor(S.v / T), n = Math.ceil(CITY.reach / T);
-      for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) { const cu = (i + .5) * T, cv = (j + .5) * T, d = Math.hypot(cu - S.u, cv - S.v); if (d > CITY.reach || cityOpen(i, j, ground.clear)) continue; const q = citySquare(i, j);
-        if (S.low > 0 && d < CITY.low + 200 && !q.dome) Q.list.push([(d < 2300 ? 200 : 100) + q.plan, cu - Q.at[0], cv - Q.at[1], 1, 1, q.rise, q.turn * Math.PI / 2, q.seed, CITY.low, d]);
-        for (const t of q.towers) { const l = Math.hypot(t.u - S.u, t.v - S.v), reach = Math.min(CITY.reach, t.kind > 5 ? 16000 : 6000 + t.h * 13); if (l < reach) Q.list.push([(l < 5200 ? 10 : 0) + t.kind, t.u - Q.at[0], t.v - Q.at[1], t.w, t.d, t.h, t.a, t.seed, reach, l]); } }
+    if (Q.key !== key || Q.gone !== (ground.ruins?.n || 0)) { Q.gone = ground.ruins?.n || 0; Q.plans = []; const ruins = ground.ruins; Q.key = key; Q.at = [at[0] * step, at[1] * step]; Q.list = []; Q.look = null; const i0 = Math.floor(S.u / T), j0 = Math.floor(S.v / T), n = Math.ceil(CITY.reach / T);
+      for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) { const cu = (i + .5) * T, cv = (j + .5) * T, d = Math.hypot(cu - S.u, cv - S.v); if (d > CITY.reach || cityOpen(i, j, ground.clear, ruins)) continue; const q = citySquare(i, j), e = ruins?.squares.get(q.key), kept = id => !e || !e.cut.has(id) && !e.own.has(id);
+        if (S.low > 0 && d < CITY.low + 200 && !q.dome && e && [...e.cut.keys(), ...e.own.keys()].some(id => id < 1000)) Q.plans.push({q, kept});/* drawn without the lots that are gone */
+        else if (S.low > 0 && d < CITY.low + 200 && !q.dome) Q.list.push([(d < 2300 ? 200 : 100) + q.plan, cu - Q.at[0], cv - Q.at[1], 1, 1, q.rise, q.turn * Math.PI / 2, q.seed, CITY.low, d]);
+        for (const [k, t] of q.towers.entries()) { if (!kept(1000 + k)) continue; const l = Math.hypot(t.u - S.u, t.v - S.v), reach = Math.min(CITY.reach, t.kind > 5 ? 16000 : 6000 + t.h * 13); if (l < reach) Q.list.push([(l < 5200 ? 10 : 0) + t.kind, t.u - Q.at[0], t.v - Q.at[1], t.w, t.d, t.h, t.a, t.seed, reach, l]); } }
+      for (const t of ruins?.heaps || []) { const l = Math.hypot(t.u - S.u, t.v - S.v); if (l < CITY.low) Q.list.push([l < 3000 ? 18 : 8, t.u - Q.at[0], t.v - Q.at[1], t.w, t.d, t.h, t.a, t.seed, CITY.low, l]); }
       Q.list.sort((a, b) => a[9] - b[9]); }
     // Of these what may be in the picture, when the eye has turned a few degrees.
     const V = m.VP, look = [0, 1, 2].map(i => V[3 + 4 * i]), ll = Math.hypot(...look) || 1, flat = [S.a, S.b].map(a => (look[0] * a[0] + look[1] * a[1] + look[2] * a[2]) / ll), fl = Math.hypot(...flat), way = Math.atan2(flat[1], flat[0]), half = Math.atan(Math.tan(this.cam.fov / 2) * Math.max(1, this.canvas.width / Math.max(1, this.canvas.height))) * 1.25 + .3, all = fl < .8 || half > 2.6;
@@ -2382,12 +2476,31 @@ class Renderer {
       let n = 0; for (const l of by.values()) n += l.length; const F = new Float32Array(n); n = 0; Q.sets = []; for (const [k, l] of by) { F.set(l, n); Q.sets.push([k, n * 4, l.length / 8]); n += l.length; } gl.bindBuffer(gl.ARRAY_BUFFER, Q.buf); gl.bufferData(gl.ARRAY_BUFFER, F, gl.DYNAMIC_DRAW); }
     gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     gl.uniformMatrix4fv(p.u.uVP, false, V); gl.uniform3fv(p.u.uEye, m.eye); this.cityLight(p, ground, S, up); gl.uniform2f(p.u.uAt, Q.at[0] - S.u, Q.at[1] - S.v); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform3fv(p.u.uHaze, [.60, .72, .86]);
+    gl.uniform1f(p.u.uOwn, 0); gl.uniform4f(p.u.uTilt, 1, 0, 1, 0); gl.uniform3f(p.u.uPivot, 0, 0, 0); gl.uniform3f(p.u.uDrop, 0, 0, 0); gl.uniform3f(p.u.uCut, -1e6, 1e6, 0);
     const a = p.a; for (const k of ['aPos', 'aNor', 'aWay', 'aI', 'aJ']) gl.enableVertexAttribArray(a[k]); X.vertexAttribDivisorANGLE(a.aI, 1); X.vertexAttribDivisorANGLE(a.aJ, 1); this.cityDrawn = 0;
-    for (const [k, off, n] of Q.sets) { const low = k >= 100; let M = Q.mesh[k]; if (!M) { const f = low ? cityMesh(k % 100 + 100, k >= 200) : cityMesh(k % 10, k >= 10); M = Q.mesh[k] = {b: gl.createBuffer(), n: f.length / 8}; gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.bufferData(gl.ARRAY_BUFFER, f, gl.STATIC_DRAW); }
-      const fade = low ? S.low : S.high; gl.uniform1f(p.u.uFade, fade); gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(a.aWay, 2, gl.FLOAT, false, 32, 24);
+    for (const [k, off, n] of Q.sets) { const low = k >= 100, M = this.cityMeshOf(Q, k);
+      const fade = low || k % 10 === 8 ? S.low : S.high; gl.uniform1f(p.u.uFade, fade); gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(a.aWay, 2, gl.FLOAT, false, 32, 24);
       gl.bindBuffer(gl.ARRAY_BUFFER, Q.buf); gl.vertexAttribPointer(a.aI, 4, gl.FLOAT, false, 32, off); gl.vertexAttribPointer(a.aJ, 4, gl.FLOAT, false, 32, off + 16); X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, M.n, n); this.cityDrawn += M.n / 3 * n; }
-    X.vertexAttribDivisorANGLE(a.aI, 0); X.vertexAttribDivisorANGLE(a.aJ, 0); for (const k of ['aPos', 'aNor', 'aWay', 'aI', 'aJ']) gl.disableVertexAttribArray(a[k]);
+    X.vertexAttribDivisorANGLE(a.aI, 0); X.vertexAttribDivisorANGLE(a.aJ, 0); gl.disableVertexAttribArray(a.aI); gl.disableVertexAttribArray(a.aJ);
+    if (ground.ruins && (Q.plans.length || ground.ruins.own.length)) this.drawRuins(p, Q, S, ground.ruins, ground.now || 0); for (const k of ['aPos', 'aNor', 'aWay']) gl.disableVertexAttribArray(a[k]);
   }
+  // The damaged buildings, one by one: the squares without them, what still stands of them, the parts that are coming down.
+  drawRuins(p, Q, S, ruins, now) {
+    const gl = this.gl, a = p.a, U = p.u, own = Q.own || (Q.own = new Map()), seen = new Set(), wound = k => U[k] || U[k + '[0]'];
+    const mesh = (key, make) => { seen.add(key); let M = own.get(key); if (!M) { const f = make(); M = {b: gl.createBuffer(), n: f.length / 8}; gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.bufferData(gl.ARRAY_BUFFER, f, gl.STATIC_DRAW); own.set(key, M); } return M; };
+    const one = (M, u, v, w, d, h, turn, seed, reach) => { if (!M.n) return; gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(a.aWay, 2, gl.FLOAT, false, 32, 24); gl.vertexAttrib4f(a.aI, u - Q.at[0], v - Q.at[1], w, d); gl.vertexAttrib4f(a.aJ, h, turn, seed, reach); gl.drawArrays(gl.TRIANGLES, 0, M.n); this.cityDrawn += M.n / 3; };
+    gl.uniform1f(U.uFade, S.low); for (const {q, kept} of Q.plans) { const ids = cityPlan(q.plan).map((_, id) => id).filter(id => !kept(id)); one(mesh(`p${q.key}:${ids}`, () => cityMesh(100 + q.plan, true, kept)), (q.i + .5) * CITY.cell, (q.j + .5) * CITY.cell, 1, 1, q.rise, q.turn * Math.PI / 2, q.seed, CITY.low); }
+    gl.uniform1f(U.uOwn, 1); gl.disable(gl.CULL_FACE); const falls = new Map(ruins.falls.map(f => [f.o, f]));
+    for (const o of ruins.own) { const T = o.T, q = T.q, t = T.tower, l = Math.hypot(T.u - S.u, T.v - S.v), reach = t ? Math.min(CITY.reach, 6000 + T.h * 13) : CITY.low; if (l > reach || cityOpen(q.i, q.j, null, ruins)) continue; gl.uniform1f(U.uFade, t ? S.high : S.low);
+      const M = t ? this.cityMeshOf(Q, 10 + t.kind) : mesh(`l${q.plan}:${T.id}`, () => cityMesh(100 + q.plan, true, id => id === T.id)), put = () => t ? one(M, T.u, T.v, T.w, T.d, T.h, t.a, t.seed, reach) : one(M, (q.i + .5) * CITY.cell, (q.j + .5) * CITY.cell, 1, 1, q.rise, q.turn * Math.PI / 2, q.seed, reach);
+      const W = new Float32Array(4 * RUIN.wounds), H = new Float32Array(RUIN.wounds); o.wounds.forEach((w, i) => { W.set([w[0] - S.u, w[1] - S.v, w[2], w[3]], i * 4); H[i] = Math.max(0, 1 - (now - w[4]) / 25) ** 2; }); gl.uniform4fv(wound('uWound'), W); gl.uniform1fv(wound('uHot'), H);
+      const f = falls.get(o), hot = o.cut == null ? 0 : Math.max(0, 1 - ((o.t || (o.t = now)), now - o.t) / 40) ** 2; gl.uniform3f(U.uCut, -1e6, o.cut ?? 1e6, hot); put();
+      if (o.cut != null) { const half = t ? cityHalf(T, o.cut) : 0, h = Math.min(14, 3 + T.w * .06); gl.uniform4fv(wound('uWound'), new Float32Array(4 * RUIN.wounds)); gl.uniform3f(U.uCut, -1e6, 1e6, 0); gl.uniform3f(U.uDrop, 0, Math.max(0, o.cut - h * .8), 0); one(this.cityMeshOf(Q, 18), T.u, T.v, t ? half * 1.96 : T.w * 1.06, t ? half * 1.96 * T.d / T.w : T.d * 1.06, h, 0, T.id * .37 % 1, reach); }
+      if (f) { gl.uniform3f(U.uCut, f.from, 1e6, hot); gl.uniform4f(U.uTilt, f.lean[0], f.lean[1], Math.cos(f.tilt), Math.sin(f.tilt)); gl.uniform3f(U.uPivot, T.u - S.u + f.lean[0] * f.half * (f.over ? .9 : 0), f.from, T.v - S.v + f.lean[1] * f.half * (f.over ? .9 : 0)); gl.uniform3f(U.uDrop, f.lean[0] * f.side, -f.drop - .001, f.lean[1] * f.side); put(); }
+      gl.uniform4f(U.uTilt, 1, 0, 1, 0); gl.uniform3f(U.uPivot, 0, 0, 0); gl.uniform3f(U.uDrop, 0, 0, 0); }
+    gl.uniform1f(U.uOwn, 0); gl.enable(gl.CULL_FACE); for (const [k, M] of own) if (!seen.has(k)) { gl.deleteBuffer(M.b); own.delete(k); }
+  }
+  cityMeshOf(Q, k) { let M = Q.mesh[k]; if (!M) { const gl = this.gl, f = k >= 100 ? cityMesh(k % 100 + 100, k >= 200) : cityMesh(k % 10, k >= 10); M = Q.mesh[k] = {b: gl.createBuffer(), n: f.length / 8}; gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.bufferData(gl.ARRAY_BUFFER, f, gl.STATIC_DRAW); } return M; }
   cityLight(p, ground, S, up) {
     const gl = this.gl; gl.uniform3fv(p.u.uUp, up); gl.uniform3fv(p.u.uA, S.a); gl.uniform3fv(p.u.uB, S.b); gl.uniform1f(p.u.uH, S.h); gl.uniform1f(p.u.uR, ground.R);
     if (p.u.uSun) { gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(ground)); } if (p.u.uGlow) gl.uniform3fv(p.u.uGlow, CITY_GLOW);
@@ -4949,6 +5062,6 @@ class CompatRenderer {
  }
 }
 
-return {CITY, citySquare, citySolids, cityPush, cityStruck, cityMesh, linkSpans, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
+return {CITY, RUIN, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSpans, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
 })();
 
