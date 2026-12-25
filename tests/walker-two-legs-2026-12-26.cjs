@@ -99,3 +99,19 @@ test('in the trial, on a slope: a foot stays where it stands, its toe until it l
    assert.ok(slid<.02&&miss<.01,`${way}, rudder ${rudder}: a toe moves ${slid} m, a leg misses its foot by ${miss} m`);assert.equal(t.warn,'');}
   const far=C.len(C.sub(t.P,from));assert.ok(far>12,`${way}: ${far} m on its way`);}}finally{G.landFloor=own;run('trialStop()');}
 });
+// 2026-12-26 (review of this walk) What the walk is worked out from has to be what the body then does: legs whose joints turn less than an AT-ST's stopped in the middle of every step with a foot off its place, hardly turned the vehicle, or were told that they
+// could not walk at all, though the walk before this one took them along.
+test('legs of other builds with joints that turn little walk, turn and stay on their feet as they are said to',()=>{
+ // pts: the joints from the hip down [x, y] in metres, all of them turning by R degrees either way.
+ const made=(pts,R)=>{const s=C.newShip({...C.HULLS.block,L:2,W:1.92,H:1.2},'二脚','vehicle');s.zoning='parts';s.zoningVersion=1;C.ensurePrimaryHull(s,{newDesign:true}).c=[0,5.65,0];let id=s.nextId;
+  const legs=[1,-1].flatMap(z=>pts.map(([x,y],i)=>{const q=pts[i+1],joint=id++,seg=id++;s.parts.push({id:joint,k:'actuator',c:[x,y,.8*z],s:[i===pts.length-1?.35:.5,i===pts.length-1?.35:.5,.2],form:'cylinder',taper:0,exterior:true,surfaceNormal:[0,0,z],motion:{lo:-R,hi:R}},
+    {id:seg,k:'struct',c:q?[(x+q[0])/2,(y+q[1])/2,.8*z]:[.2,.15,.8*z],s:q?[Math.max(.3,Math.abs(x-q[0])*.98),.2,Math.abs(y-q[1])*.98]:[1.6,1,.3],form:'box',taper:0,exterior:true});return [joint,seg];}));
+  s.groups=legs.map(parts=>({id:id++,parts,fits:[],groups:[]}));s.nextId=id;return M.rig(s);};
+ const run=(w,seconds,go,turn)=>{const o={x:0,a:0,err:0,still:0};for(let t=0;t<seconds;t+=1/60){const d=M.step(w,1/60,go,turn);o.x+=d.ahead;o.a+=d.turn;o.err=Math.max(o.err,M.pose(w).err);if(Math.abs(d.ahead)<.02*w.speed/60&&Math.abs(d.turn)<.02*w.turn/60)o.still++;}o.x/=seconds;o.a/=seconds;return o;};
+ // the slowest it may walk (km/h) and turn (degrees a second), each a little under what these legs reach
+ for(const [name,pts,R,walk,turn] of [['straight legs, ±45°',[[0,5],[0,2.6],[0,.5]],45,6,25],['a long shin, ±60°',[[0,5],[0,3.8],[0,.5]],60,7,25],['a second joint on the shank, ±30°',[[0,5],[-1.2,4],[-.6,2],[0,.6]],30,7,25],
+  ['hip and knee alone, ±15°',[[0,5],[-.3,2.6]],15,3.5,20],['a knee behind the hip, ±15°',[[0,5],[-.8,2.7],[0,.5]],15,4,20],['a knee far behind the hip, ±15°',[[0,5],[-1.6,3.2],[0,.5]],15,4,20],['a knee far behind the hip, ±45°',[[0,5],[-1.6,3.2],[0,.5]],45,7,25]]){
+  const w=M.walker(made(pts,R));assert.ok(w,name+' walk');assert.ok(w.speed*3.6>walk,`${name}: ${w.speed*3.6} km/h`);assert.ok(w.turn/RAD>turn,`${name}: ${w.turn/RAD}°/s`);
+  for(const [way,go,to] of [['straight on',1,0],['on the spot',0,1],['in a bend',1,1]]){run(w,3*w.period,go,to);const o=run(w,6*w.period,go,to);assert.ok(o.err<.005,`${name}, ${way}: a standing foot is ${o.err} m off its place`);assert.equal(o.still,0,`${name}, ${way}: it stands still in ${o.still} frames`);
+   if(go&&!to)assert.ok(Math.abs(o.x/w.speed-1)<.02,`${name}: ${o.x} m/s, said to be ${w.speed}`);if(!go)assert.ok(Math.abs(o.a/w.turn-1)<.02,`${name}: ${o.a/RAD}°/s, said to be ${w.turn/RAD}`);}}
+});
