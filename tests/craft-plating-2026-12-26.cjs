@@ -2,7 +2,7 @@
 // 2026-12-26 (user「ATATはだいぶ重装甲にしておいて」; docs/walker-examples-2026-12-26.md) A craft or a vehicle was lost to the first shot that struck it, through any thickness of armor (the rule of
 // 2026-11-23 for fighters, which carry none). One with plating of its own is struck by what the plating lets by, on the shot's own line; one without any is as it was.
 const assert=require('node:assert/strict'),path=require('node:path'),test=require('node:test');
-const root=process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),{C}=require('../scripts/update-ship-examples.cjs').loadRuntime(root);
+const root=process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),{C,data}=require('../scripts/update-ship-examples.cjs').loadRuntime(root);
 const RHO=4990,KT=1e-9,X=152*KT/* one shot of an X-wing */;
 // A body of 16 × 4 × 4 m, 10 m over the ground of the drawing, a room of 2 m in its middle, a leg of 2 × 8 × 2 m under its bow. t: the plating of the body's six faces (m).
 // rooms: where across the body its rooms of 1 m³ stand (z), one behind the other as the shot comes. top: what stands on its back.
@@ -50,6 +50,13 @@ test('one number is drawn for a shot, for the first room it gets to; the rooms b
  const u=unit(profile(.6));shoot(u,...BODY,X,.999,{shotE:0,shotN:0});assert.equal(u.dead,false);
 });
 
+test('many shots at once are lost each for itself: the ones the worn plate stops count as well',()=>{
+ // a plate of which a part p is bored away: each of N shots comes in whole with the chance p (what the rest of the plate stops of the others is all of them)
+ const p=profile(1.2),lost=(open,N,rand,parts=1)=>{const u=unit(p),at=C.surfaceRayHit(u,[0,2.5,100],[0,2.5,-100]),row=u.p.surface.patches.find(q=>/^p1:stbd/.test(q.id)),E=N*X;u.sec.forEach(q=>{q.s=q.max=1;})/* the frames aside */;shoot(u,...BODY,X,.999);for(const a of Object.values(u.surfaceArmor))a.integrity=1-open;assert.ok(row);
+  shoot(u,...BODY,E,rand,{shotE:E,shotN:N,hits:Array.from({length:parts},()=>({point:at.slice(),dir:[0,0,-1],energy:E/parts,ion:0,hull:E/parts,direct:0,src:'x'}))});return u.dead;};
+ for(const [open,N,parts]of [[.5,3,1],[.5,1.9,1],[.05,19,1],[.05,21,1],[.4,1,2]/* a plate more than half gone falls off, so less than that */,[.3,3,5]]){const want=N>1?1-Math.pow(1-open,N):N*open;assert.equal(lost(open,N,want-.02,parts),true,`${open} ${N} ${parts} below ${want}`);assert.equal(lost(open,N,want+.02,parts),false,`${open} ${N} ${parts} above ${want}`);}
+});
+
 test('fire whose place is not known strikes a plate as well: it was the way round the armor',()=>{
  for(const rand of [0,.3,.6,.95]){const u=unit(profile(1.2,RHO));shoot(u,...BODY,X,rand,{hits:[]});assert.equal(u.dead,false,String(rand));assert.ok(Object.values(u.surfaceArmor).some(a=>a.integrity<1));}
  const bare=unit(profile(0));shoot(bare,...BODY,X,.5,{hits:[]});assert.equal(bare.dead,true);
@@ -62,4 +69,10 @@ test('a gun or a sensor on the line is no room: it is wrecked itself',()=>{
 test('what stands outside is struck itself: a sensor\'s dome is wrecked and nothing else, a cockpit without armor is a room',()=>{
  const first=unit(profile(1.2,0,[0],'sensor'));shoot(first,...TOP,X,0);assert.equal(first.dead,false,'no chance to lose it');const dome=unit(first.p);for(let i=0;i<40;i++)shoot(dome,...TOP,X,.999/* no fire breaks out */);assert.equal(dome.dead,false);assert.ok(dome.sec.every(q=>q.s===q.max));const m=dome.p.modules.findIndex(m=>m.k==='sensor');assert.equal(dome.mods[m],0);
  const seat=unit(profile(1.2,0,[0],'cockpit'));shoot(seat,...TOP,X,.999);assert.equal(seat.dead,true);
+});
+
+test('one battle gives the same result twice, and with a profile that came through a copy (as the worker gets it)',()=>{
+ const plain=v=>JSON.parse(JSON.stringify(v)),D=data.designs.dreadnaught.p,run=p=>{const {catalogOnly,...foe}=plain(D),a=C.fleetUnit('s','dreadnaught',foe,0),b=C.fleetUnit('w','walker',p,1);a.pos=[0,0,0];a.yaw=0;b.pos=[6000,0,0];b.yaw=Math.PI;const B=C.fleetBattle([a,b],true);B.seed=11;b.sec.forEach(q=>{q.s=q.max=1;})/* tough enough to be struck more than once */;
+  let t=0;while(!b.dead&&t<300){C.fleetCommit(B);const from=B.time;for(let i=0;i<4000&&B.phase!=='plan';i++)C.fleetTick(B,.1);if(B.time===from)break;t=B.time;}return plain({t:B.time,events:B.events,log:b.hitLog,sec:b.sec,mods:[...b.mods],armor:b.surfaceArmor,dead:b.dead,lost:b.secLost});};
+ const p=profile(1.2,RHO),one=run(p);assert.ok(Object.values(one.armor).some(a=>a.integrity<1),'the walker was struck');assert.deepEqual(run(p),one);assert.deepEqual(run(structuredClone(p)),one);assert.deepEqual(run(plain(p)),one);
 });
