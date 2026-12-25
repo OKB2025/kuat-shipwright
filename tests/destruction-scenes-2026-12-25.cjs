@@ -189,3 +189,19 @@ test('a patrol\'s fight is not cleared away while a ship still burns',()=>{
  const step=app.split('\n').find(l=>/B\.patrolEnd != null && \(B\.patrolEnd -= dt\) <= 0/.test(l)),x={trial:{dying:[{}]},B:{patrolEnd:.1},dt:.2,n:0};require('node:vm').createContext(x);require('node:vm').runInContext(`function patrolBattleDissolve(){n++;}function go(){${step}\n}`.replace(/\}\s*$/,'}'),x);
  require('node:vm').runInContext('go()',x);assert.equal(x.n,0);x.trial.dying=[];require('node:vm').runInContext('go()',x);assert.equal(x.n,1);
 });
+// ---------- What a hunt for faults found (2026-12-25) ----------
+test('a copy of the ship that is left for one of its craft still burns and parts like any other',async()=>{
+ const w=made(),ship=C.newShip({L:600,W:200,H:110,prof:'wedge'},'艦','cruiser'),geometry=G.fleetGeometry(ship,{trial:true}),{t,u}=await stage(w.s,{len:600,space:9e5});
+ // The controls are with a craft (trialFly): the ship's own asset is known to the flight only.
+ flight.x.home={key:'trial-home',geometry,p:{len:600}};flight.x.craft={key:'trial-craft',geometry:t.asset.geometry,p:{len:9}};
+ flight.run(`fleet.assets.clear();view.fleetCache.set('trial-home',home.geometry);view.fleetCache.set('trial-craft',craft.geometry);trial.asset=craft;trial.fly={assets:new Map([['me',{trial:home,plain:'park-home'}]]),homeAsset:home};`);
+ Object.assign(u,{key:'trial-home',p:{len:600},at:C.add(t.P,[3000,0,0]),dead:true,fate:'hull',secLost:[2]});frame(1/60);assert.equal(t.dying[0]?.kind,'ship');frames(6);assert.ok(t.wrecks.filter(q=>q.piece).length>3,'its pieces: '+t.wrecks.length);assert.ok(t.wrecks.every(q=>q.piece||q.only));
+ const B=geometry._break;assert.ok(B);const gone=[];view.breaks=new Map([[B,1]]);view.dropBreak=b=>{gone.push(b);view.breaks.delete(b);};t.wrecks=[];call('wreckSweep');assert.equal(gone.length,0,'the plan is kept while copies are about');call('wreckForget');assert.deepEqual([gone.length,geometry._break],[1,null]);delete view.breaks;delete view.dropBreak;
+ flight.run('trial.fly=null;');flight.stop();
+});
+test('a gun on the head of a walker goes with the head as it falls, and with the wreck of it',async()=>{
+ const w=smallWalker(C),id=w.s.nextId++;w.s.fits.push({id,k:'pd',p:[9.3,6.2,0],a:2,ped:0,base:0,low:0,slope:0,n:[0,1,0]});w.part(w.neck).motion.members.fits.push(id);settled(C,w.s);
+ for(const lost of [[4],[0],[2]]){const {t,u,geometry:g}=await stage(w.s),q=g.turrets.find(q=>q.id===id);assert.ok(q.link!=null);Object.assign(u,{dead:true,fate:'hull',secLost:lost});flight.x.gun=[{mesh:q.mesh,pivot:[...q.pivot],rot:[...I9]}];frame(0);
+  const s=t.dying[0];s.turrets=flight.x.gun;delete s.guns;let most=0,turned=0;for(let i=0;i<60*8&&t.dying.length;i++){frame(1/60);if(!t.dying.length)break;const d=plain(call('deathDraw'))[0],X=G.linkTransform(d.links[q.link]);most=Math.max(most,C.len(C.sub(X.point(q.pivot),d.turrets[0].pivot)));near(d.turrets[0].rot,X.rot,1e-6,'turned as the head is');turned=Math.max(turned,Math.abs(X.rot[1]));}
+  assert.ok(turned>.03,'the head moves: '+turned);assert.ok(most<1e-6,`${most} m off its place`);const k=t.wrecks.find(k=>k.turrets?.some(z=>z.mesh===q.mesh));assert.ok(k&&(!k.only||k.only.includes(q.link)));assert.ok(C.len(C.sub(G.linkTransform(k.links[q.link]).point(q.pivot),k.turrets[0].pivot))<1e-6);flight.stop();}
+});

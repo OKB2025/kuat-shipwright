@@ -91,7 +91,7 @@ test('no building of a town stands over a river, and a long hull feels a town th
    for(const T of G.cityThings(q))for(const [e,f] of [[0,0],[.5,.5],[-.5,.5],[.5,-.5],[-.5,-.5]]){G.landAt(1,T.u+e*T.w,T.v+f*T.d,16);if(Math.abs(G.landAt.river)<1)wet++;}}}
  assert.ok(towns>=40);assert.equal(wet,0,'corners over the river');
  let should=0,felt=0;const h=[4000,300,1000];for(let i=-14;i<14&&should<25;i++)for(let j=-14;j<14&&should<25;j++){const t=G.townIn(1,i,j);if(!t||t.r>8000)continue;const y=t.level+40;pose([0,R+y+h[1],0],{low:true,p:{len:8000,height:600,width:2000},ruins:null,cityThru:null,field:null});view.city={};view.land=null;const q=run('trialChart()');q.u=t.u-t.r*1.32;q.v=t.v;trial.R=run('trialFrame(trial.chart.a,[0,1,0])');x.bx=h;const o=run('trialCityRounds(trial.P,trial.R,bx)');let real=false;
-  for(let k=0;k<o.n;k++){const U=o.u+(k/(o.n-1)*2-1)*(h[0]-o.r);if(G.cityBase(U,o.v)===t.level&&G.cityPush(U,o.v,o.r,y+h[1]-t.level-o.low,null,null,new Map()))real=true;}if(real){should++;if(run('trialCityPush(trial.P,trial.R,bx,new Map())'))felt++;}}
+  for(const {c,r} of o.list){const U=o.u+C.dot(c,o.q.a),W=o.v+C.dot(c,o.q.b);if(G.cityBase(U,W)===t.level&&G.cityPush(U,W,r,40,null,null,new Map()))real=true;}if(real){should++;if(run('trialCityPush(trial.P,trial.R,bx,new Map())'))felt++;}}
  assert.ok(should>10,'bows in buildings: '+should);assert.equal(felt,should);view.city=null;
 });
 test('a town is drawn for an eye lower than its streets, and stays razed from afar',()=>{
