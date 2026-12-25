@@ -9696,7 +9696,7 @@ function trialAim(){
  // still require the trigger and their own range, traverse and energy budget.
  const reach=trial.craft?TRIAL_PILOT_HIT.range:Math.max(0,...(trial.turrets||[]).filter(t=>!t.dead).map(t=>t.reach||TRIAL_GUN.range),...(trial.launchers||[]).filter(t=>!t.dead).map(t=>C.missileRange(t)));
  for(const t of trialPilotThreats(reach)){const v=tv.sub(tv.sub(t.pos,trial.P),eye),d=tv.len(v),ang=Math.acos(C.clamp(tv.dot(v,dir)/d,-1,1)),radius=t.kind==='missile'?TRIAL_PILOT_HIT.radius.missile:TRIAL_PILOT_HIT.lock,cone=Math.atan(radius/d)+.006;if(ang<cone&&ang<best){best=ang;lock=t;dist=d;}}
- if((trial.ground||trial.low)&&!lock){const o=tv.add(trial.P,eye),t=trialSurfaceHit(o,dir,dist);if(t!=null)dist=t;if(typeof trialCityOn==='function'&&trialCityOn()){const w=Gfx.cityStruck(trialCityAt(o),trialCityAt(tv.add(o,dir,dist)),trial.field,trialRuins());if(w!=null)dist*=w;}}/* #181 aimed at the ground, not at what lies under it */
+ if((trial.ground||trial.low)&&!lock){const o=tv.add(trial.P,eye),t=trialSurfaceHit(o,dir,dist);if(t!=null)dist=t;if(typeof trialCityOn==='function'&&trialCityOn()){const w=Gfx.cityLine(trialCityAt(o),trialCityAt(tv.add(o,dir,dist)),trial.field,trialRuins());if(w!=null)dist*=w;}}/* #181 aimed at the ground, not at what lies under it */
  if(!lock&&typeof trialYardAhead==='function')dist=trialYardAhead(tv.add(trial.P,eye),dir,dist);
  return {eye,dir,dist,lock,point:tv.add(eye,dir,dist)};
 }
@@ -10694,7 +10694,7 @@ function trialKeepAbove(pos,vel,p){const s=trialSys(),r=s.planet.radius+(trialGa
 // The same, and out of the buildings.
 function trialKeepClear(pos,vel,p,R,who){
  const y=typeof trialYardKeep==='function'?trialYardKeep(pos,vel,p,R):null;if(y)return y;
- const g=trialKeepAbove(pos,vel,p);if(typeof trialCityOn!=='function'||!trialCityOn())return typeof trialLandKeep==='function'?trialLandKeep(g,pos,vel,p,R):g;const at=g?.pos||pos,box=trialCityBox(p),was=g?g.vel:vel,through=(who&&(cityThru.get(who)||cityThru.set(who,new Map()).get(who)))||new Map(),V=trialCityRam(at,was,R,box,trialCityMass(p),through)||was,q=trialCityPush(at,R,box,through);if(!q)return V===was?g:{pos:at,vel:V};
+ let g=trialKeepAbove(pos,vel,p);if(typeof trialLandKeep==='function')g=trialLandKeep(g,pos,vel,p,R);if(typeof trialCityOn!=='function'||!trialCityOn())return g;const at=g?.pos||pos,box=trialCityBox(p),was=g?g.vel:vel,through=(who&&(cityThru.get(who)||cityThru.set(who,new Map()).get(who)))||new Map(),V=trialCityRam(at,was,R,box,trialCityMass(p),through)||was,q=trialCityPush(at,R,box,through);if(!q)return V===was?g:{pos:at,vel:V};
  const n=tv.norm(q.by),v=V?tv.dot(V,n):0;return {pos:tv.add(at,q.by),vel:V&&v<0?tv.add(V,n,-v):V};
 }
 function trialGroundHoldBattle(){const B=trial.battle;if(trial.rts||!B?.b||trialSys().noBody||trial.ground)return;
@@ -10757,6 +10757,11 @@ function trialLandHit(origin,axis,range,t0){
  const k=Gfx.landStruck(kind,trialCityAt(origin),trialCityAt(end),view.land);return k==null?t0:k*l;
 }
 // In the air a flight begins over the land, not in it.
+// Where a world has towns, a flight that begins in the air has one ahead of it: the place P (its way f) is moved to 5 km before the edge of the nearest.
+function trialTownStart(s,P,f){
+ const kind=s.planet.kind,R=s.planet.radius,h=tv.len(P)-R;if(!view?.gl||typeof Gfx.townIn!=='function'||!Gfx.LAND.kinds[kind]?.towns||h>TRIAL_AIR.low)return P;const up=tv.norm(P),e=Math.abs(up[1])<.9?[0,1,0]:[1,0,0],a=tv.norm(tv.cross(e,up)),b=tv.cross(a,up),u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(up[1],-1,1))*R,S=Gfx.TOWN.cell,i=Math.floor(u/S),j=Math.floor(v/S);let best=null;
+ for(let x=-3;x<=3;x++)for(let y=-3;y<=3;y++){const t=Gfx.townIn(kind,i+x,j+y);if(!t)continue;const d=Math.hypot(t.u-u,t.v-v)-t.r*4/* rather a large one */;if(!best||d<best.d)best={d,t};}if(!best)return P;const w=[tv.dot(f,a),tv.dot(f,b)],l=Math.hypot(...w)||1,far=best.t.r+5000,U=best.t.u-w[0]/l*far,V=best.t.v-w[1]/l*far,lat=V/R,lon=U/R;return tv.scale([Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon)],R+h);
+}
 function trialLandStart(s,P){
  const kind=s.planet.kind,h=tv.len(P)-s.planet.radius;if(view?.gl&&kind===0&&h<TRIAL_AIR.low&&typeof Gfx.citySquare==='function'){const R=s.planet.radius,u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R,L=trial.p?.len||100,far=L*.5+400,K=Gfx.CITY.cell;let top=Gfx.CITY.roof*2.2;/* over the towers under the hull */for(let i=Math.floor((u-far)/K);i<=Math.floor((u+far)/K);i++)for(let j=Math.floor((v-far)/K);j<=Math.floor((v+far)/K);j++)for(const t of Gfx.citySquare(i,j).towers)if(Math.hypot(t.u-u,t.v-v)<far+t.w*.5)top=Math.max(top,t.h);return tv.scale(P,(R+Math.max(h,top+60+(trial.p?.height||L*.2)*.5))/tv.len(P));}
  if(!view||typeof Gfx.landHeight!=='function'||!Gfx.LAND.kinds[kind]||h>TRIAL_AIR.low)return P;const R=s.planet.radius,u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R;let top=0;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)top=Math.max(top,Gfx.landHeight(kind,u+i*500,v+j*500,60));
@@ -10805,11 +10810,13 @@ function trialWalkLand(landed,all){
 }
 // ---------- The city (Coruscant) is solid ----------
 // User 2026-12-25「コルサントは地表を覆うビル群や交通の光点を自動生成できるようにして」. What stands where is worked out by the renderer (Gfx.citySquare); where nothing is drawn (no 3D view), nothing stands in the way.
-const trialCityOn=()=>!!view?.city&&(trial.ground||trial.low)&&trialSys().planet.kind===0&&typeof Gfx.cityPush==='function';
+const trialCityOn=()=>!!view?.city&&(trial.ground||trial.low)&&typeof Gfx.cityPush==='function'&&(typeof Gfx.cityWorld==='function'?Gfx.cityWorld(trialSys().planet.kind):trialSys().planet.kind===0);// 2026-12-25 also the towns of a world with land (Gfx TOWN)
 // A place about the planet's centre → [u, v, height].
 function trialCityAt(pos){const R=trialSys().planet.radius;if(trial.ground){const o=trial.landUV||[0,0];return [pos[0]+o[0],pos[2]+o[1],tv.len(pos)-R];}const q=trialChart(),d=tv.sub(pos,q.P);return [q.u+tv.dot(d,q.a),q.v+tv.dot(d,q.b),tv.len(pos)-R];}
+// The same with the height over the streets there: a town stands on the land, the city on the smooth sphere.
+const trialStreetAt=pos=>{const q=trialCityAt(pos);if(typeof Gfx.cityBase==='function')q[2]-=Gfx.cityBase(q[0],q[1]);return q;};
 // A hull is felt as upright rounds in a row along its length, h: its half sizes (length, height, width). → {by: the way out of what it stands in, up: whether it lies on a roof} or null.
-function trialCityRounds(pos,R,h){const [u,v,y]=trialCityAt(pos);if(y-Math.hypot(...h)>Gfx.CITY.top)return null;const up=tv.norm(pos),q=trial.ground?{a:[1,0,0],b:[0,0,1]}:trial.chart,f=trialCol(R,0),r=Math.min(h[0],h[2])*.8,n=C.clamp(Math.ceil(h[0]/Math.max(.1,r)),1,7),low=Math.abs(tv.dot(trialCol(R,1),up))*h[1]+Math.abs(tv.dot(trialCol(R,2),up))*h[2]*.5;return {u,v,y,up,q,f,r,n,low};}
+function trialCityRounds(pos,R,h){const [u,v,y]=trialStreetAt(pos);if(y-Math.hypot(...h)>Gfx.CITY.top)return null;const up=tv.norm(pos),q=trial.ground?{a:[1,0,0],b:[0,0,1]}:trial.chart,f=trialCol(R,0),r=Math.min(h[0],h[2])*.8,n=C.clamp(Math.ceil(h[0]/Math.max(.1,r)),1,7),low=Math.abs(tv.dot(trialCol(R,1),up))*h[1]+Math.abs(tv.dot(trialCol(R,2),up))*h[2]*.5;return {u,v,y,up,q,f,r,n,low};}
 function trialCityPush(pos,R,h,through){
  const o=trialCityRounds(pos,R,h);if(!o)return null;const {u,v,y,up,q,f,r,n,low}=o,out=[0,0,0];let any=false;
  for(let i=0;i<n;i++){const x=n===1?0:(i/(n-1)*2-1)*(h[0]-r),c=tv.scale(f,x),p=Gfx.cityPush(u+tv.dot(c,q.a)+out[0],v+tv.dot(c,q.b)+out[1],r,y+tv.dot(c,up)-low+out[2],trial.field,trialRuins(),through);if(p){any=true;for(let k=0;k<3;k++)out[k]+=p[k];}}
@@ -10818,18 +10825,18 @@ function trialCityPush(pos,R,h,through){
 // ---------- What is shot or driven down of it (2026-12-25, user「ビルは衝突判定を入れて、可能であれば破壊表現があるといいかも」; Gfx RUIN has the rules) ----------
 // It lasts as long as the map under the flight; a jump, or another map, begins with a whole city.
 function trialRuins(make){let r=trial.ruins;if(r&&!trial.ground&&r.chart!==trial.chart)r=trial.ruins=null;if(!r&&make){r=trial.ruins=Gfx.cityRuins();r.chart=trial.chart;}return r||undefined;}
-// [u, v, height] → the place about the planet's centre.
-function trialCityWorld(u,v,y){const R=trialSys().planet.radius;if(trial.ground)return tv.scale(tv.norm([u,Math.sqrt(Math.max(0,R*R-u*u-v*v)),v]),R+y);const q=trial.chart;return tv.scale(tv.norm(tv.add(tv.add(q.P,q.a,(u-q.u)*tv.len(q.P)/R),q.b,(v-q.v)*tv.len(q.P)/R)),R+y);}
+// [u, v, height over the street] → the place about the planet's centre.
+function trialCityWorld(u,v,y){const R=trialSys().planet.radius;if(typeof Gfx.cityBase==='function')y+=Gfx.cityBase(u,v);if(trial.ground)return tv.scale(tv.norm([u,Math.sqrt(Math.max(0,R*R-u*u-v*v)),v]),R+y);const q=trial.chart;return tv.scale(tv.norm(tv.add(tv.add(q.P,q.a,(u-q.u)*tv.len(q.P)/R),q.b,(v-q.v)*tv.len(q.P)/R)),R+y);}
 const trialCityWay=w=>{const up=tv.norm(trial.P),q=trial.ground?{a:[1,0,0],b:[0,0,1]}:trial.chart;return [tv.dot(w,q.a),tv.dot(w,q.b),tv.dot(w,up)];};
 // A round that ended on a building (trialCityCut): what it bores or blasts away.
 function trialCityStrike(b){
- if(!(b.tt>0)||!b.vel)return;const at=trialCityAt(b.pos),o=Gfx.cityHit(trialRuins(true),at,trialCityWay(tv.norm(b.vel)),b.tt*C.KT_PER_TT*(b.rule&&b.age!=null?C.gunShotShare(b.rule,b.age*b.spd):1)*(b.airT>0?C.airShotShare(b.rule?.shotKt||b.tt*C.KT_PER_TT,b.airT):1),b.kind==='missile'||!!b.msl,trial.t,trial.field);if(!o)return;
+ if(!(b.tt>0)||!b.vel)return;const at=trialStreetAt(b.pos),o=Gfx.cityHit(trialRuins(true),at,trialCityWay(tv.norm(b.vel)),b.tt*C.KT_PER_TT*(b.rule&&b.age!=null?C.gunShotShare(b.rule,b.age*b.spd):1)*(b.airT>0?C.airShotShare(b.rule?.shotKt||b.tt*C.KT_PER_TT,b.airT):1),b.kind==='missile'||!!b.msl,trial.t,trial.field);if(!o)return;
  for(const f of o.falls)trialCityBreak(f);if(o.field){const pos=trialCityWorld(at[0],at[1],0);fxGreat(pos,[0,0,0],o.field.r*1.6,{up:tv.norm(pos)});for(let k=0;k<26;k++){const a=k/26*6.283,q=trialCityWorld(at[0]+Math.cos(a)*o.field.r*.9,at[1]+Math.sin(a)*o.field.r*.9,20);fxPuff({pos:q,vel:tv.scale(tv.norm(tv.sub(q,pos)),o.field.r*.06),max:rnd(9,16),r0:o.field.r*.08,r1:o.field.r*rnd(.22,.36),heat:.25,fire:.3,cool:.3,drag:.25,rise:3,k:.6,col:[92,82,72]});}}
 }
 function trialCityBreak(f){if(trial.brokeAt!==trial.t){trial.brokeAt=trial.t;trial.broke=0;}if(++trial.broke>10)return;/* a step's worth of noise and fire */const pos=trialCityWorld(f.T.u,f.T.v,f.from),w=f.T.w;sndAt(sndPick(f.top-f.from>120?'ship_breakup':'explosion_large','explosion_large'),pos,{near:Math.max(1200,w*6),far:4e4,gain:.9});fxBlast(pos,[0,0,0],C.clamp(w*.6,14,140),{small:w<60});}
 // Every step: what comes down raises dust; the wounds smoke for a while.
 function trialRuinsStep(dt){
- const r=trialRuins();if(!r||!view)return;for(const e of Gfx.cityFallStep(r,dt)){const pos=trialCityWorld(e.u,e.v,e.y),up=tv.norm(pos),n=e.k==='crash'?16:3;if(e.k==='crash')sndAt('explosion_large',pos,{near:1500,far:4e4,gain:.7,pitch:.6});
+ const r=trialRuins();if(!r||!view)return;if(typeof Gfx.cityWorld==='function')Gfx.cityWorld(trialSys().planet.kind);for(const e of Gfx.cityFallStep(r,dt)){const pos=trialCityWorld(e.u,e.v,e.y),up=tv.norm(pos),n=e.k==='crash'?16:3;if(e.k==='crash')sndAt('explosion_large',pos,{near:1500,far:4e4,gain:.7,pitch:.6});
   for(let k=0;k<n&&(trial.puffs?.length||0)<DEATH.puffs-60;k++){const a=Math.random()*6.283,f=trialFrame(tv.cross(up,Math.abs(up[1])<.9?[0,1,0]:[1,0,0]),up),d=tv.norm(tv.add(tv.add(tv.scale(trialCol(f,0),Math.cos(a)),trialCol(f,2),Math.sin(a)),up,e.k==='crash'?rnd(.05,.6):rnd(-.3,.3)));fxPuff({hit:true,pos:tv.add(pos,d,e.r*(e.k==='crash'?rnd(.2,.9):rnd(.85,1.15))),vel:tv.scale(d,e.r*rnd(.15,.4)),max:rnd(5,10),r0:e.r*rnd(.25,.45),r1:e.r*rnd(.8,1.5),heat:0,fire:0,drag:.45,rise:.15,k:.6,col:e.k==='crash'||k%2?[158,147,132]:[128,119,108]});}}
  r.smoke=(r.smoke||0)-dt;if(r.smoke>0)return;r.smoke=.16;const hot=[];for(const o of r.own)for(const w of o.wounds)if(trial.t-w[4]<34&&w[2]<Gfx.cityHeight(r,o.T))hot.push(w);if(!hot.length||(trial.puffs?.length||0)>DEATH.puffs-160)return;
  const w=hot[Math.floor(Math.random()*hot.length)],pos=trialCityWorld(w[0],w[1],w[2]),k=1-(trial.t-w[4])/34,up=tv.norm(pos),s=C.clamp(w[3]*1.1,4,20);fxPuff({hit:true,pos,vel:tv.add(tv.scale(up,s*.5),rndDir(),s*.12),max:rnd(5,9),r0:s*.4,r1:s*rnd(1.3,2.2),heat:.5*k,fire:.5*k,cool:.16,drag:.2,rise:.8,k:.26,col:[66,62,59]});
@@ -10842,7 +10849,7 @@ function trialCityRam(pos,V,R,h,M,through){
  for(const id of through.keys())if(!seen.has(id))through.delete(id);
  for(const [id,t] of seen){if(through.has(id))continue;const n=tv.add(tv.add(tv.scale(o.q.a,t.n[0]),o.q.b,t.n[1]),o.up,t.n[2]),v=-tv.dot(W,n);if(!(v>8))continue;const E=.5*M*v*v,need=Gfx.RUIN.strength*t.volume,k=Math.min(1,E/need);any=true;
   if(E>need){W=tv.add(W,n,v-Math.sqrt(v*v-2*need/M));through.set(id,true);}
-  const y0=Math.max(0,o.y-o.low),y1=t.n[2]?Gfx.cityHeight(r0,t.T):o.y+o.low,B=Gfx.RUIN.band,bands=new Map(),gone=k*t.volume/Math.max(1,y1-y0),way=trialCityWay(tv.scale(n,-1)),at=tv.add(tv.add(pos,t.c),n,-o.r),p=trialCityAt(at),r=trialRuins(true);for(let b=Math.floor(y0/B);b<=Math.floor(y1/B);b++)bands.set(b,gone);
+  const y0=Math.max(0,o.y-o.low),y1=t.n[2]?Gfx.cityHeight(r0,t.T):o.y+o.low,B=Gfx.RUIN.band,bands=new Map(),gone=k*t.volume/Math.max(1,y1-y0),way=trialCityWay(tv.scale(n,-1)),at=tv.add(tv.add(pos,t.c),n,-o.r),p=trialStreetAt(at),r=trialRuins(true);for(let b=Math.floor(y0/B);b<=Math.floor(y1/B);b++)bands.set(b,gone);
   Gfx.cityOwn(r,t.T,[p[0],p[1],Math.max(1,p[2]),Math.max(2,o.r*1.25*Math.cbrt(k)),trial.t]);const f=Gfx.cityHurt(r,t.T,bands,way);if(f)trialCityBreak(f);if(++done>10)continue;fxBlast(at,[0,0,0],C.clamp(Math.min(o.r*2,t.T.w*.6)*Math.cbrt(k),3,120),{small:true});sndAt('explosion_large',at,{near:1200,far:3e4,gain:.4+.5*k});}
  return any?W:null;
 }
@@ -10856,7 +10863,7 @@ function trialCityHold(){
 }
 // A round ends on the first wall or roof in its way.
 function trialCityCut(b){
- const p=trialCityAt(b.prev);if(p[2]>Gfx.CITY.top&&tv.dot(tv.sub(b.pos,b.prev),b.prev)>=0)return;const t=Gfx.cityStruck(p,trialCityAt(b.pos),trial.field,trialRuins());if(t==null)return;b.gnd=b.bld=true;b.pos=tv.add(b.prev,tv.sub(b.pos,b.prev),t);
+ const p=trialCityAt(b.prev);if(p[2]>Gfx.CITY.top&&tv.dot(tv.sub(b.pos,b.prev),b.prev)>=0)return;const t=Gfx.cityLine(p,trialCityAt(b.pos),trial.field,trialRuins());if(t==null)return;b.gnd=b.bld=true;b.pos=tv.add(b.prev,tv.sub(b.pos,b.prev),t);
 }
 // The glow of an entry: the heat that the air ahead gives the skin (Sutton and Graves: 1.74e-4 × √(density ÷ radius of the nose) × speed³, W/m²; the radius taken as a fiftieth of the length ★), as the temperature at which it is radiated away; it shows from 900 K.
 function trialEntryGlow(now){
@@ -10900,7 +10907,7 @@ function trialPlanetReach(){const S=R.SPACE,r=trialSys().planet.radius||0,far=r>
 function trialInitialPose(s){
  if(trial.ground){const up=[0,1,0],R=trialFrame([0,0,-1],up);return {P:tv.scale(up,s.planet.radius+trialGroundClear(R,up)+(trial.landUV?trialLandAt(tv.scale(up,s.planet.radius)):0)),R};}/* #181 on the day side, the sun 24° up */
  if(trialStartFree()&&trialStartOpt().ring){const q=trialYardStart(s);if(q)return q;}
- const low=trialStartOpt().sun/* how high the sun stands (the sine, nearly) where one begins in the air */,far=trialStartFree()&&!(low!=null&&s.noBody)?trialStartAltitude(s):null;if(far&&low!=null){const sun=tv.norm(s.sun),base=Math.abs(sun[1])<.99?[0,1,0]:[0,0,1],up=tv.norm(tv.add(tv.norm(tv.add(base,sun,-tv.dot(base,sun))),sun,low));return {P:trialLandStart(s,tv.scale(up,s.planet.radius+far)),R:trialFrame(tv.norm(tv.cross(sun,up)),up)};}if(far)return trialStartOpt().k==='edge'?{P:[(s.noBody?0:s.planet.radius)+far,0,0],R:trialFrame([-1,0,0],[0,1,0])}/* 2026-12-04 the edge of the disc lies sideways (R.SPACE.half is only 20,000 km up) */:{P:[0,s.planet.radius+far,0],R:trialFrame([0,-1,0],[1,0,0])};
+ const low=trialStartOpt().sun/* how high the sun stands (the sine, nearly) where one begins in the air */,far=trialStartFree()&&!(low!=null&&s.noBody)?trialStartAltitude(s):null;if(far&&low!=null){const sun=tv.norm(s.sun),base=Math.abs(sun[1])<.99?[0,1,0]:[0,0,1],up=tv.norm(tv.add(tv.norm(tv.add(base,sun,-tv.dot(base,sun))),sun,low));const ahead=tv.norm(tv.cross(sun,up)),at=typeof trialTownStart==='function'?trialTownStart(s,tv.scale(up,s.planet.radius+far),ahead):tv.scale(up,s.planet.radius+far),over=tv.norm(at);return {P:trialLandStart(s,at),R:trialFrame(tv.norm(tv.add(ahead,over,-tv.dot(ahead,over))),over)};}if(far)return trialStartOpt().k==='edge'?{P:[(s.noBody?0:s.planet.radius)+far,0,0],R:trialFrame([-1,0,0],[0,1,0])}/* 2026-12-04 the edge of the disc lies sideways (R.SPACE.half is only 20,000 km up) */:{P:[0,s.planet.radius+far,0],R:trialFrame([0,-1,0],[1,0,0])};
  const radius=s.planet.radius+s.altitude;
  if(s.key!=='coruscant')return {P:[0,radius,0],R:[1,0,0,0,1,0,0,0,1]};
  // Begin above the evening/night side, with the sun four degrees below the
