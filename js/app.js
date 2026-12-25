@@ -9386,7 +9386,7 @@ const trialEyeM=me=>(me&&C.shipEyeM?.(me))??C.FIRE_CONTROL.visualM;
 // sight they wait GUN_LOCK.acquireS from the moment one of them turns to that ship, and it is warned from then on. What the player aims and fires stays the player's own lock, as before. Whether they may fire at it now.
 const autoLocks=new WeakMap();
 function trialAutoLock(q){
- const me=trialSystemsUnit(),now=trial.t||0;if(tv.len(tv.sub(q.pos,trial.P))<=trialEyeM(me))return true;let l=autoLocks.get(q);if(!l||Math.abs(now-l.at)>C.GUN_LOCK.lapseS)autoLocks.set(q,l={since:now});const first=l.at!==now;l.at=now;
+ const me=trialSystemsUnit(),now=trial.t||0;if(tv.len(tv.sub(q.pos,trial.P))<=trialEyeM(me))return true;let l=autoLocks.get(q);if(!l||Math.abs(now-l.at)>.5/* ★ s: let go of for so long, it begins anew */)autoLocks.set(q,l={since:now});const first=l.at!==now;l.at=now;
  const B=trial.battle,w=B?.rts?trial.rts?.w:null,at=w?w.time:B?.b?.time;if(first&&me&&q.unit&&Number.isFinite(at)){q.unit.gunWarn={from:me.id,at};if(w)R.gunLockMark(w,me,q.unit,true);}
  return now-l.since>=C.GUN_LOCK.acquireS-1e-9;
 }

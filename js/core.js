@@ -9992,7 +9992,7 @@ function gunSwitchOn(u,kind,t){const o=u?.order?.[kind]||'auto';if(o==='on')retu
 // target is warned (u.gunWarn: counted as a threat for the shield, and a craft's shield turns to it, as a radar lock's u.lockWarn) and, on the strategic map, its side marks the locking ship
 // (gunLockMark). The turbolasers have a switch of their own (order.laser: 'auto'/'on' fire, 'off' holds), as the ion guns and the bow gun.
 // The ship a player flies (manual) aims by the player's own lock and is not gated here; its guns that fire by themselves take a lock of their own (js/app.js trialAutoLock, 2026-12-25).
-const GUN_LOCK=Object.freeze({acquireS:2/* ★ seconds a lock takes before directed fire */,stage:4/* ★ the contact stage a lock needs on the strategic map (追跡) */,markS:10/* ★ seconds the locked side keeps the lock's source marked after the last warning */,markStage:3/* the stage that mark gives (概略位置: where it is) */,lapseS:1.5/* ★ a lock nobody kept for so long begins anew (2026-12-25, review: a ship flown by hand for a while fired at once when it went back to its crew); more than a battle's step */});
+const GUN_LOCK=Object.freeze({acquireS:2/* ★ seconds a lock takes before directed fire */,stage:4/* ★ the contact stage a lock needs on the strategic map (追跡) */,markS:10/* ★ seconds the locked side keeps the lock's source marked after the last warning */,markStage:3/* the stage that mark gives (概略位置: where it is) */});
 // One step of a ship's gun lock on t (null: no target). ok: whether its sensors may lock (the strategic map: contact stage GUN_LOCK.stage).
 // Returns whether the lock is held (long enough to direct fire).
 // 2026-12-25 (user「主砲管制枠の機能を無くす」): a gun lock takes no slot any more. From 2026-12-06 it took one of the ship's tracking slots (shipTrackSlots),
@@ -10001,7 +10001,7 @@ const GUN_LOCK=Object.freeze({acquireS:2/* ★ seconds a lock takes before direc
 function gunLockStep(u,t,time,ok=true){
  if(!u||craftUnit(u)||u.manual){if(u?.gunLock)delete u.gunLock;return false;}
  if(!t||!ok||!Number.isFinite(time)){if(u.gunLock)delete u.gunLock;return false;}
- if(!u.gunLock||u.gunLock.target!==t.id||!(time-u.gunLock.at<=GUN_LOCK.lapseS))u.gunLock={target:t.id,since:time};
+ if(!u.gunLock||u.gunLock.target!==t.id)u.gunLock={target:t.id,since:time};
  u.gunLock={...u.gunLock,at:time}/* a new object: fleetCommit's working copy shares the plan's (Opus review 2026-12-06) */;t.gunWarn={from:u.id,at:time};/* physics review 2026-12-06: its own field, so it never overwrites a missile's radar lock (u.lockWarn: passive guidance, lockLog) */
  return time-u.gunLock.since>=GUN_LOCK.acquireS-1e-9;
 }
@@ -20308,7 +20308,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
  const threatReach=new Map(defenseThreats.map(x=>[x,x.air>0?0:missileMaxRange(x)]))/* P0 2026-12-20: a launcher's reach is the profile's, the same for every ship it is held against */;
  for(const u of alive)fleetDefense(u,defenseThreats.filter(x=>x.air>0||len(sub(x.pos,u.pos))<=threatReach.get(x)).map(x=>({team:x.team,pos:u.pos})).concat((b.missiles||[]).filter(m=>m.n>0&&m.team!==u.team&&(m.target===u.id||len(sub(m.pos,u.pos))<=MISSILE_FLIGHT.pdRange+u.p.len*.5)).map(m=>({team:m.team,pos:u.pos}))));
  for(const u of alive){const o=u.order,p=u.p,s=sys.get(u.id),crewEff=fleetCrewEff(u);
-  if(u.manual){if(fleetAirFlies(b,u))fleetAirDeck(b,u,s,crewEff,dt)/* 2026-12-18 #127 the flown ship's own craft come up its decks and out its doors by the same rules */;if((p.modules||[]).some(m=>m.k==='launcher'))fleetMissileStep(u,dt,false,{})/* physics review 2026-11-24: the flown ship's launchers reload with time as the fleet's do; it fires on the player's order (manualMissileFire) */;continue;}
+  if(u.manual){if(u.gunLock)delete u.gunLock/* 2026-12-25 (review): its crew's lock is let go while the player flies it, or it fired at once on a lock from before when it went back to them */;if(fleetAirFlies(b,u))fleetAirDeck(b,u,s,crewEff,dt)/* 2026-12-18 #127 the flown ship's own craft come up its decks and out its doors by the same rules */;if((p.modules||[]).some(m=>m.k==='launcher'))fleetMissileStep(u,dt,false,{})/* physics review 2026-11-24: the flown ship's launchers reload with time as the fleet's do; it fires on the player's order (manualMissileFire) */;continue;}
   let t=null,raw=0,F=null,distance=0;const enemies=alive.filter(x=>x.team!==u.team),live=enemies.filter(fleetEffective),pool=live.length?live:enemies,reach=Math.max(fleetReach(p),missileMaxRange(u));
   if(b.combat&&!u.out&&o.fire!==false){const explicit=o.type==='attack'?enemies.find(x=>x.id===o.target):null,priority=explicit||(o.type==='escort'&&byId.get(o.target)?escortPick(u,byId.get(o.target),pool,reach):null),targets=explicit&&!pool.includes(explicit)?[explicit,...pool]:pool;
    u.blocked=null;let blocked=null;for(const q of fleetTargetCandidates(u,targets,reach,priority,false)){const obstruction=fireBlocker(alive,u,q.target);if(obstruction){blocked||=obstruction;continue;}t=q.target;distance=q.distance;F=q.F;raw=F.cost*(F.runtime?1:s.weapon);break;}if(!t&&blocked)u.blocked=blocked.id;
@@ -30454,7 +30454,7 @@ function battleTick(w, sys, dt) {
  // here, so every field met fire from all round.
  {const faceB = {byId, units: us, missiles: w.missiles.filter(m => m.sys === sys), time: w.time};for (const u of us) {if (u.warp) continue;const ct = u.order && !u.manual/* a flown ship faces what its player tracks (trackId) */ ? commandedTarget(w, u, effectiveOrder(u, w)) : null;C.shieldFaceStep(faceB, u, dt, ct && alive(ct) && ct.sys === sys && ct.side !== u.side/* never a ward it escorts */ ? ct.pos : null);}}
  for (const u of us) {
-  if (u.manual || u.warp) continue;const o = effectiveOrder(u, w), p = u.p, s = sysOf.get(u.id), crewEff = C.fleetCrewEff(u), reach = C.fleetReach(p);
+  if (u.manual || u.warp) { if (u.gunLock) delete u.gunLock/* 2026-12-25 as in Core's fleetTick; nor is one kept through a jump */; continue; } const o = effectiveOrder(u, w), p = u.p, s = sysOf.get(u.id), crewEff = C.fleetCrewEff(u), reach = C.fleetReach(p);
   // v25 only what this side has located (概略位置 or better) can be fired at
   const foes = us.filter(x => x.side !== u.side && !x.warp && known(w, u.side, x, 3)), live = foes.filter(C.fleetEffective)/* 2026-12-04 a ship whose power is lost is still in the battle (fleetEffective, user decision 2026-11-16), as in the fleet battle; it was passed over while anything else was in range */, pool = live.length ? live : foes;
   // Guns fire by range band: a commanded target takes priority; otherwise each

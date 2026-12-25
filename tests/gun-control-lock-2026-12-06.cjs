@@ -116,6 +116,11 @@ test('a gun lock needs no tracking slot and takes none: a ship without an outsid
  assert.deepEqual([...C.shipTracked(b,u)],['c'],'the slots in use do not count the lock');
  assert.equal(C.identifyCapacity(u),2*C.shipTrackSlots(u),'it can identify twice its slots');assert.equal(C.identifyCapacity(u0),0);
 });
+test('2026-12-25: a lock from before the player took the ship over is let go of; back with its crew it locks anew',()=>{
+ const imperial=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/imperial/prepared.json.gz')))).profile/* a ship of guns that reach 8 km */,u=C.fleetUnit('a','imperial',imperial,0),t=C.fleetUnit('b','imperial',imperial,1);u.pos=[0,0,0];t.pos=[8000,0,0];for(const x of [u,t])x.order={...x.order,type:'hold',fire:x===u};const w=C.fleetBattle([u,t]);w.phase='run';const A=w.units[0],B=w.units[1];
+ for(let i=0;i<2;i++)C.fleetTick(w,.5);assert.equal(A.gunLock?.target,'b');A.manual=true;for(let i=0;i<8;i++)C.fleetTick(w,.5);assert.equal(A.gunLock,undefined);
+ A.manual=false;C.fleetTick(w,.5);assert.equal(A.gunLock?.target,'b');assert.equal(C.gunLockHeld(A,B),false,'not at once');for(let i=0;i<4;i++)C.fleetTick(w,.5);assert.equal(C.gunLockHeld(A,B),true);
+});
 test('on the strategic map a side identifies at most twice its ships\' slots; the rest stay at 追跡',()=>{
  const run=v=>{const p1={...bare(),modules:[...bare().modules,dome(v)]};
   const w=R.createWorld({region:'kuat',seed:13,designs:[{key:'own',name:'Own',p:p1,info:{capital:false,sensor:1}},{key:'enemy',name:'Enemy',p:bare(),info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'own',air:[],ground:[],troops:0}],[1,2,3,4].map(()=>({design:'enemy',air:[],ground:[],troops:0}))]});
