@@ -2089,14 +2089,14 @@ function posedRayFree({rays,T},f,start,dir,maxT){
 }
 // 2026-12-25 (user「Xウィング等の方は直して」) The barrel of a craft's fixed gun may go on in structures of its own: the X-wing's step collar, suppressor and antenna nozzle stand on its muzzles as parts of
 // the design. The trial read them as a wall and none of the four lasers ever fired. What stands on the bore line at the muzzle, starts there or on the barrel, is centred on the bore and slim (no wider
-// than BARREL_TIP.wide bores to a side, no longer than the barrel) is the barrel's own tip, piece after piece; the shot leaves at its end. Everything else ahead blocks the gun as before.
+// than BARREL_TIP.wide bores to a side, no longer than the barrel) is the barrel's own tip, piece after piece, all of them together no longer than the barrel either; the shot leaves at its end. Everything else ahead blocks the gun as before.
 const BARREL_TIP=Object.freeze({wide:3/* ★ bores from the axis: the X-wing's suppressor, the widest of the nozzle, reaches 2.6 */,gap:.5/* ★ bores between two pieces */,off:.5/* ★ bores off the axis */});
 function craftBarrelTip(ship,f){
  const d=fitSpec(f),fr=fitFrameOf(f),bore=d.gunRule?.boreM||Math.min(d.wm||0,d.hm||0),m=craftGunMuzzle(f),fw=fr.fw;let tip=0;if(!(bore>0))return tip;const list=[];
  for(const p of ship.parts){if(!isShapePart(p))continue;const r=Math.hypot(...p.s)/2+bore,o=sub(p.c,m),a=dot(o,fw);if(a+r<0||a-r>d.fm*3||Math.hypot(...sub(o,mul(fw,a)))>r)continue;
   const T=structTriangles(p);let lo=Infinity,hi=-Infinity,u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;for(let i=0;i<T.length;i+=3){const q=[T[i]-m[0],T[i+1]-m[1],T[i+2]-m[2]],x=dot(q,fw),y=dot(q,fr.up),z=dot(q,fr.rt);if(x<lo)lo=x;if(x>hi)hi=x;if(y<u0)u0=y;if(y>u1)u1=y;if(z<v0)v0=z;if(z>v1)v1=z;}
   if(hi>0&&lo>=-d.fm&&hi-lo<=d.fm&&Math.hypot(u0+u1,v0+v1)/2<=BARREL_TIP.off*bore&&Math.max(u1-u0,v1-v0)/2<=BARREL_TIP.wide*bore)list.push([lo,hi]);}
- for(const [lo,hi] of list.sort((a,b)=>a[0]-b[0]))if(lo<=tip+BARREL_TIP.gap*bore)tip=Math.max(tip,hi);
+ for(const [lo,hi] of list.sort((a,b)=>a[0]-b[0]))if(lo<=tip+BARREL_TIP.gap*bore&&hi<=d.fm)tip=Math.max(tip,hi);
  return tip;
 }
 function turretClear(ship,f,dir,ctx,posedMuzzles,posed=null){

@@ -19,7 +19,7 @@ test('a slim piece on the muzzle is barrel, piece after piece; a wall, a wide pl
  const gun=s=>lasers(s)[0],tip=s=>+C.craftBarrelTip(s,gun(s)).toFixed(3);let s=bare();assert.equal(tip(s),0);assert.ok(free(s,gun(s)));
  s=box(bare(),0,.3,.4);assert.equal(tip(s),.3);assert.ok(free(s,gun(s)),'a collar of our own');
  s=box(box(bare(),.3,.5,.1),0,.3,.4);assert.equal(tip(s),.8);assert.ok(free(s,gun(s)),'a collar and a tube before it');
- for(const [what,q] of [['a wall ahead',box(bare(),5,.5,4)],['a wide plate on the muzzle',box(bare(),0,.1,1.2)],['a spar longer than the barrel',box(bare(),0,6,.3)],['a rod with a gap before it',box(bare(),.5,.4,.2)],['a rod beside the bore',box(bare(),0,.4,.3,.12)],['a wall behind the nozzle',box(wing(),3,.5,4)]])assert.equal(free(q,gun(q)),false,what);
+ for(const [what,q] of [['a wall ahead',box(bare(),5,.5,4)],['a wide plate on the muzzle',box(bare(),0,.1,1.2)],['a spar longer than the barrel',box(bare(),0,6,.3)],['a rod with a gap before it',box(bare(),.5,.4,.2)],['a rod beside the bore',box(bare(),0,.4,.3,.12)],['a wall behind the nozzle',box(wing(),3,.5,4)],['three tubes in a row, longer than the barrel together',box(box(box(bare(),0,1.5,.2),1.5,1.5,.2),3,1.5,.2)],['a wall the muzzle stands in, from behind it to before it',box(bare(),-.4,1,4)]])assert.equal(free(q,gun(q)),false,what);
 });
 
 test('the line is free over the cone the tracking nozzle aims in, not only straight ahead',()=>{
