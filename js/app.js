@@ -10844,14 +10844,14 @@ function trialCityAt(pos){const R=trialSys().planet.radius;if(trial.ground){cons
 const cityHulls=new WeakMap();
 function trialCityHull(p,h){
  const o=p?.outline,row=()=>{const r=Math.min(h[0],h[2])*.8,n=C.clamp(Math.ceil(h[0]/Math.max(.1,r)),1,7);return Array.from({length:n},(_,i)=>[n===1?0:(i/(n-1)*2-1)*(1-r/h[0]),0,r/h[0]]);};
- if(!o?.top||!(o.nx>1&&o.nz>1)||!(h[0]>0&&h[2]>0))return row();const was=cityHulls.get(o);if(was)return was;
+ if(!o?.top||!(o.nx>1&&o.nz>1)||!(h[0]>0&&h[2]>0))return row();const w=h[2]/h[0]/* how far a round reaches is of the length, how wide the hull is of the width */,was=cityHulls.get(o);if(was&&Math.abs(was.w-w)<.01)return was.list;
  const {nx,nz}=o,on=C.unpackBits(o.top,nx*nz),dx=2/nx,dz=2/nz*h[2]/h[0],at=(i,j)=>i>=0&&i<nx&&j>=0&&j<nz&&on[j*nx+i],rim=[],full=[];
  for(let j=-1;j<=nz;j++)for(let i=-1;i<=nx;i++)if(at(i,j))full.push([i,j]);else if(at(i-1,j)||at(i+1,j)||at(i,j-1)||at(i,j+1))rim.push([i,j]);
  for(const q of full){let d=Infinity;for(const e of rim){const x=(e[0]-q[0])*dx,z=(e[1]-q[1])*dz,l=x*x+z*z;if(l<d)d=l;}q.push(Math.sqrt(d)-Math.min(dx,dz)*.5);}
  full.sort((a,b)=>b[2]-a[2]);const list=[],gap=new Map(full.map(q=>[q,Infinity])),far=(q,e)=>Math.hypot((q[0]-e[0])*dx,(q[1]-e[1])*dz);
  // The first six are the largest; each of the others is the largest that reaches the place farthest from all so far.
  for(let left=full;left.length>full.length*.02&&list.length<26;){let e=left[0];if(list.length>=6){for(const q of left)if(gap.get(q)>gap.get(e))e=q;if(gap.get(e)<.012)break;const t=e;e=full.find(q=>far(q,t)<=q[2])||t;}list.push([(e[0]+.5)*dx-1,(e[1]+.5)*2/nz-1,e[2]]);left=left.filter(q=>{const d=far(q,e)-e[2];if(d<gap.get(q))gap.set(q,d);return gap.get(q)>0;});}
- const out=list.length?list:row();cityHulls.set(o,out);return out;
+ const out=list.length?list:row();cityHulls.set(o,{w,list:out});return out;
 }
 function trialCityRounds(pos,R,h,p){
  const [u,v,y]=trialCityAt(pos);if(y-Math.hypot(...h)>Gfx.CITY.top)return null;const up=tv.norm(pos),q=trial.ground?{a:[1,0,0],b:[0,0,1]}:trial.chart,f=trialCol(R,0),s=trialCol(R,2),low=Math.abs(tv.dot(trialCol(R,1),up))*h[1],lean=Math.hypot(tv.dot(f,up),tv.dot(s,up));
