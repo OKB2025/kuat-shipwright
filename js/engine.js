@@ -641,8 +641,12 @@ const DERIVED = {open: null, db: null, off: typeof indexedDB === 'undefined', MA
 // The model key, plus the hash of the reference meshes the page loaded (data/reference.js; the bootstrap
 // hashes the exact bytes it runs). null when no key can be made: the derived cache is then not used.
 // The display projection made here (statsOut and the functions it calls) is part of the stored figures, so the
-// hash of its source joins the key. Both reference files are required: without the page's hashes (an inline
-// engine, a Worker started without them) the derived cache is not used (review 2026-11-12).
+// hash of its source joins the key. Without the page's hashes (an inline engine, a Worker started without them)
+// the derived cache is not used (review 2026-11-12).
+// 2026-12-25 The .i part was the hash of data/imperial2.js, whose old example designs are deleted now; no figure ever came from them. It stays
+// the text it was, so that the figures of the players' designs stored on their devices keep their key and are not all worked out again. Should
+// reference meshes come back into data/imperial2.js, this text must change (tests/example-saved-designs.cjs checks that the file is empty).
+const IMPERIAL2_KEY = 'e3b4ce3e6575fdea';
 let displayProjectionKey = null;
 function displayProjectionHash() {
   if (displayProjectionKey) return displayProjectionKey;
@@ -651,9 +655,9 @@ function displayProjectionHash() {
   return displayProjectionKey = a.toString(36);
 }
 const derivedModel = () => {
-  const key = C.profileModelKey(), hashes = globalThis.KS_SOURCE_SHA256, ref = hashes?.['data/reference.js'], imp = hashes?.['data/imperial2.js'];
-  if (!key || !ref || !imp) return null;
-  return 'm' + key + '.r' + ref.slice(0, 16) + '.i' + imp.slice(0, 16) + '.d' + displayProjectionHash() + '|';
+  const key = C.profileModelKey(), hashes = globalThis.KS_SOURCE_SHA256, ref = hashes?.['data/reference.js'];
+  if (!key || !ref) return null;
+  return 'm' + key + '.r' + ref.slice(0, 16) + '.i' + IMPERIAL2_KEY + '.d' + displayProjectionHash() + '|';
 };
 function derivedOpen() {
   if (DERIVED.off) return Promise.resolve(null);
