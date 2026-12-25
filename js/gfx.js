@@ -1402,14 +1402,24 @@ void main(){
 // city's deck lie on squares of 8, 64 and 512 m, laid out by the place on the ground (uOff, the eye's, within the 4,096 m they repeat in), so
 // they pass by as the vehicle moves. The shadows are the vehicles' own maps (shadowFleet).
 const GROUND_SHADOWS = 5, GROUND_PERIOD = 4096;
+// 2026-12-25 The worlds seen from low down, by the kind of planet (FS_PLANET's PK) ★ all of it: the haze over the horizon, the sky overhead, the two colours of the ground, the water and how much of the ground it takes (0 none), what glows.
+// Coruscant's is the deck of the vehicles' trial, as it was.
+const GROUND_FAR = 262144, WORLD_GROUND = [
+  {city: 1}, {g: [[.17, .25, .11], [.33, .33, .19]], sea: [.05, .17, .27, .44]}, {g: [[.18, .27, .11], [.36, .34, .20]], sea: [.05, .17, .28, .47]},
+  {g: [[.86, .72, .55], [.66, .46, .33]], haze: [.90, .75, .57], zen: [.42, .36, .46]}, {g: [[.84, .89, .95], [.60, .70, .81]], haze: [.78, .86, .94], zen: [.22, .40, .72]},
+  {g: [[.42, .36, .31], [.26, .23, .21]], haze: [.60, .54, .48], zen: [.27, .27, .33]}, {g: [[.80, .64, .42], [.60, .42, .27]], haze: [.87, .77, .61], zen: [.28, .43, .68]},
+  {g: [[.24, .30, .16], [.62, .56, .40]], sea: [.04, .16, .26, .70]}, {g: [[.09, .20, .07], [.19, .27, .11]], sea: [.05, .14, .18, .33], haze: [.62, .74, .78]}, {g: [[.09, .07, .07], [.21, .15, .12]], haze: [.46, .24, .16], zen: [.20, .10, .10], lava: 1}];
 const FS_GROUND = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-uniform mat4 uInv;uniform vec3 uUp;uniform float uH;uniform float uR;uniform float uPix;uniform vec2 uOff;uniform vec3 uSun;uniform vec3 uSunCol;uniform sampler2D uShadow;uniform mat4 uSM[${GROUND_SHADOWS}];uniform vec4 uST[${GROUND_SHADOWS}];uniform vec2 uSK[${GROUND_SHADOWS}];varying vec2 vP;
+uniform mat4 uInv;uniform vec3 uUp;uniform float uH;uniform float uR;uniform float uPix;uniform vec2 uOff;uniform vec3 uSun;uniform vec3 uSunCol;uniform sampler2D uShadow;uniform mat4 uSM[${GROUND_SHADOWS}];uniform vec4 uST[${GROUND_SHADOWS}];uniform vec2 uSK[${GROUND_SHADOWS}];uniform vec3 uA;uniform vec3 uB;uniform vec2 uFar;uniform float uAir;uniform float uNight;uniform float uCity;uniform vec3 uHaze;uniform vec3 uZen;uniform vec3 uG1;uniform vec3 uG2;uniform vec4 uSea;uniform float uLava;varying vec2 vP;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float unpackD(vec4 v){return dot(v,(255.0/256.0)/vec4(16777216.0,65536.0,256.0,1.0));}
+// 2026-12-25 open country: patches of all sizes from 16 m to 64 km, each gone where it is smaller than a pixel.
+float vn(vec2 g,float cell,vec2 foot){vec2 q=g/cell,i=floor(q),f=q-i;f=f*f*(3.0-2.0*f);float n=${GROUND_FAR}.0/cell,a=h2(mod(i,n)+cell*0.13),b=h2(mod(i+vec2(1.0,0.0),n)+cell*0.13),c=h2(mod(i+vec2(0.0,1.0),n)+cell*0.13),d=h2(mod(i+1.0,n)+cell*0.13);
+ return mix(mix(mix(a,b,f.x),mix(c,d,f.x),f.y),0.5,smoothstep(cell*0.25,cell*0.9,max(foot.x,foot.y)));}
 // A seam between plates, kept a pixel wide at least and paler for it.
 float seam(vec2 g,float cell,float width,vec2 foot){vec2 d=(0.5-abs(fract(g/cell)-0.5))*cell,w=max(vec2(width),foot*0.8),k=(1.0-smoothstep(w*0.5,w,d))*width/w;return max(k.x,k.y);}
 float tone(vec2 g,float cell,vec2 foot){return mix(h2(mod(floor(g/cell),${GROUND_PERIOD}.0/cell)+cell),0.5,smoothstep(cell*0.3,cell,max(foot.x,foot.y)));}
@@ -1419,11 +1429,11 @@ float shade(mat4 M,vec4 T,vec2 K,vec3 p){if(K.x<=0.0)return 1.0;vec3 s=(M*vec4(p
  return mix(mix(a0,a1,f.x),mix(a2,a3,f.x),f.y);}
 void main(){
  vec4 a=uInv*vec4(vP,-1.0,1.0),b=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(b.xyz/b.w-a.xyz/a.w);
- float c=dot(rd,uUp),q=uH/uR,B=(1.0+q)*c,Q=q*(2.0+q),D=B*B-Q,air=exp(-110.0*q),day=smoothstep(-0.10,0.25,dot(uUp,uSun)),sd=max(0.0,dot(rd,uSun));
- vec3 haze=vec3(0.60,0.72,0.86)*uSunCol*mix(0.06,1.0,day);
- if(c>=0.0||D<0.0){vec3 sky=mix(haze,vec3(0.15,0.33,0.68)*uSunCol*mix(0.03,1.0,day),pow(clamp(c,0.0,1.0),0.5));
-  sky+=uSunCol*vec3(1.0,0.94,0.84)*(smoothstep(0.99990,0.99996,sd)*3.0+pow(sd,900.0)*0.6+pow(sd,24.0)*0.16);gl_FragColor=vec4(min(sky,1.0),air);return;}
- float t=uR*Q/(-B+sqrt(D));vec3 p=rd*t;vec2 g=uOff+p.xz;
+ float c=dot(rd,uUp),q=uH/uR,B=(1.0+q)*c,Q=q*(2.0+q),D=B*B-Q,air=uAir,day=smoothstep(-0.10,0.25,dot(uUp,uSun)),sd=max(0.0,dot(rd,uSun));
+ vec3 haze=uHaze*uSunCol*mix(0.06,1.0,day);
+ if(c>=0.0||D<0.0){vec3 sky=mix(haze,uZen*uSunCol*mix(0.03,1.0,day),pow(clamp(c,0.0,1.0),0.5));
+  sky+=uSunCol*vec3(1.0,0.94,0.84)*(smoothstep(0.99990,0.99996,sd)*3.0+pow(sd,900.0)*0.6+pow(sd,24.0)*0.16);gl_FragColor=vec4(min(sky,1.0),air*mix(uNight,1.0,day));return;}
+ float t=uR*Q/(-B+sqrt(D));vec3 p=rd*t;vec2 on=vec2(dot(p,uA),dot(p,uB)),g=uOff+on;
 #ifdef PDERIV
  vec2 foot=min(fwidth(g),vec2(t*uPix/max(0.002,-c)));
 #else
@@ -1432,8 +1442,12 @@ void main(){
  float alb=0.50+0.10*(tone(g,8.0,foot)-0.5)+0.12*(tone(g,64.0,foot)-0.5)+0.10*(tone(g,512.0,foot)-0.5);
  vec3 col=vec3(alb)*vec3(1.0,0.985,0.96);
  col*=1.0-0.42*seam(g,8.0,0.05,foot)-0.45*seam(g,64.0,0.35,foot);col=mix(col,vec3(0.66,0.64,0.58),0.55*seam(g,512.0,3.0,foot));
+ float lit=0.0;
+ if(uCity<0.5){vec2 w=uFar+on;float broad=vn(w,65536.0,foot)*0.34+vn(w,16384.0,foot)*0.28+vn(w,4096.0,foot)*0.18+vn(w,1024.0,foot)*0.12+vn(w,256.0,foot)*0.08,fine=vn(w,4096.0,foot)*0.3+vn(w,1024.0,foot)*0.25+vn(w,256.0,foot)*0.2+vn(w,64.0,foot)*0.15+vn(w,16.0,foot)*0.1;
+  col=mix(uG1,uG2,smoothstep(0.3,0.7,fine))*(0.8+0.4*vn(w,16.0,foot));col=mix(col,uSea.rgb*(0.9+0.2*vn(w,256.0,foot)),1.0-smoothstep(uSea.a-0.012,uSea.a+0.012,broad));lit=uLava*(1.0-smoothstep(0.0,0.05,abs(fine-0.5)));}
+ else lit=(1.0-day)*smoothstep(0.80,0.84,tone(g+4.0,8.0,foot)*0.7+tone(g,64.0,foot)*0.3+0.12);
  float sh=1.0;for(int i=0;i<${GROUND_SHADOWS};i++)sh*=shade(uSM[i],uST[i],uSK[i],p);
- float sun=max(0.0,dot(normalize(uUp+p/uR),uSun));col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.06,1.0,day)+uSunCol*(1.6*sun*sh);
+ float sun=max(0.0,dot(normalize(uUp+p/uR),uSun));col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.06,1.0,day)+uSunCol*(1.6*sun*sh);col+=(uLava>0.0?vec3(1.5,0.42,0.08):vec3(0.95,0.70,0.38))*lit;
  // the haze lies along the part of the line that is in the air (thinning by e every 8 km)
  float x=uH/8000.0,thick=t*(x<0.01?1.0-x*0.5:(1.0-exp(-x))/x);
  gl_FragColor=vec4(mix(1.0-exp(-col*1.25),haze,1.0-exp(-thick/9000.0)),1.0-smoothstep(4000.0,40000.0,uH));}`;
@@ -2174,7 +2188,10 @@ class Renderer {
       M.set(groundShadowMatrix(t.M, u.rot || yawMatrix(u.yaw || 0), [0, 1, 2].map(i => u.pos[i] - eye[i]), c), 16 * n); T.set(t.uv, 4 * n); K.set([1 / S.size, t.bias * 1.5], 2 * n); n++; }
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p);
     gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uUp, E.map(x => x / r)); gl.uniform1f(p.u.uH, h); gl.uniform1f(p.u.uR, ground.R); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
-    gl.uniform2fv(p.u.uOff, [wrap(E[0]), wrap(E[2])]); gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(ground));
+    const W = WORLD_GROUND[ground.kind || 0] || WORLD_GROUND[0], A = ground.a || [1, 0, 0], B = ground.b || [0, 0, 1], on = [A, B].map(a => a[0] * E[0] + a[1] * E[1] + a[2] * E[2]);
+    gl.uniform3fv(p.u.uA, A); gl.uniform3fv(p.u.uB, B); gl.uniform2fv(p.u.uFar, on.map(x => ((x % GROUND_FAR) + GROUND_FAR) % GROUND_FAR)); gl.uniform1f(p.u.uAir, ground.air ?? Math.exp(-110 * h / ground.R)); gl.uniform1f(p.u.uNight, ground.air == null ? 1 : .4); gl.uniform1f(p.u.uCity, W.city ? 1 : 0);
+    gl.uniform3fv(p.u.uHaze, W.haze || [.60, .72, .86]); gl.uniform3fv(p.u.uZen, W.zen || [.15, .33, .68]); gl.uniform3fv(p.u.uG1, W.g?.[0] || [0, 0, 0]); gl.uniform3fv(p.u.uG2, W.g?.[1] || [0, 0, 0]); gl.uniform4fv(p.u.uSea, W.sea || [0, 0, 0, -1]); gl.uniform1f(p.u.uLava, W.lava || 0);
+    gl.uniform2fv(p.u.uOff, on.map(wrap)); gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(ground));
     for (const [k, v, set] of [['uSM', M, x => gl.uniformMatrix4fv(x, false, M)], ['uST', T, x => gl.uniform4fv(x, T)], ['uSK', K, x => gl.uniform2fv(x, K)]]) { const x = p.u[k] || p.u[k + '[0]']; if (x) set(x); }
     if (S) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, S.t); gl.uniform1i(p.u.uShadow, 2); gl.activeTexture(gl.TEXTURE0); }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0);
@@ -2249,7 +2266,7 @@ Renderer.prototype.pickLook = function (opt) {
  if (this.keyOverride && !(opt.fleet && (opt.planet || opt.sky || opt.hyper)) && opt.mode !== 'xray' && opt.mode !== 'cut') { const k = this.keyOverride.join(); if (this._kov?.k !== k) this._kov = {...LOOKS.studio, k, L1: C.norm(this.keyOverride)}; return this._kov; }
  if (!opt.fleet) return opt.mode === 'xray' || opt.mode === 'cut' ? LOOKS.flat : LOOKS.studio;
  if (!(opt.planet || opt.sky || opt.hyper)) return LOOKS.studio;
- const hk = opt.hyper ? (opt.hyper.k ?? 1) : 0, air = opt.ground && hk < 1 ? Math.round(20 * Math.exp(-110 * Math.max(0, Math.hypot(...opt.ground.P) / opt.ground.R - 1))) / 20 : 0, base = hk >= 1 ? LOOKS.tunnel : LOOKS.space, L = hk < 1 && opt.planet?.sun ? C.norm(opt.planet.sun) : LOOKS.studio.L1, sunColor=hk>=1?[1,1,1]:stellarLightColor(opt.planet),key = (base === LOOKS.tunnel ? 't' : L.map(v => v.toFixed(5)).join())+'|'+sunColor.join()+(air ? '|ground' + air : '');
+ const hk = opt.hyper ? (opt.hyper.k ?? 1) : 0, air = opt.ground && hk < 1 ? Math.round(20 * (opt.ground.air ?? Math.exp(-110 * Math.max(0, Math.hypot(...opt.ground.P) / opt.ground.R - 1)))) / 20 : 0, base = hk >= 1 ? LOOKS.tunnel : LOOKS.space, L = hk < 1 && opt.planet?.sun ? C.norm(opt.planet.sun) : LOOKS.studio.L1, sunColor=hk>=1?[1,1,1]:stellarLightColor(opt.planet),key = (base === LOOKS.tunnel ? 't' : L.map(v => v.toFixed(5)).join())+'|'+sunColor.join()+(air ? '|ground' + air : '');
  if (this._look?.key !== key) {const tint=a=>a.map((v,i)=>v*sunColor[i]);this._look = {...base,key,sunColor,L1:L,L2:C.norm([-L[0],-L[1]-.5,-L[2]]),C1:tint(base.C1),C2:tint(base.C2),...Object.fromEntries(['sky','gnd'].map(k=>[k,tint(base[k].map((v,i)=>v+(LOOKS.ground[k][i]-v)*air))]))};}
  return this._look;
 };
