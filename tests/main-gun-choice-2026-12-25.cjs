@@ -88,15 +88,17 @@ test('an automatic gun passes over an enemy behind the ship\'s own hull or behin
 test('low over a world an automatic gun passes over an enemy behind a hill or a building, where a round would end, and holds its fire on the only one (merge with the flight in the air, 2026-12-25)',async()=>{
  const t=await flown(),gun=at(12),was=run('trialSurfaceHit');
  // A ridge across the way 2 km ahead: the nearer enemy is behind it, the farther one stands over it.
- x.ridge={up:1600,asked:0};run("trialSurfaceHit=(o,d,r)=>{ridge.asked++;const k=(trial.P[0]+2000-o[0])/d[0];return d[0]>0&&k>0&&k<r&&o[1]+d[1]*k-trial.P[1]<ridge.up?k:null;}");
+ x.ridge={up:1600,asked:0};run("trialSurfaceHit=(o,d,r)=>{const k=(trial.P[0]+2000-o[0])/d[0];return d[0]>0&&k>0&&k<r&&o[1]+d[1]*k-trial.P[1]<ridge.up?k:null;}");x.lineOf=run('trialGroundOnLine');run('trialGroundOnLine=(p,d,r)=>{ridge.asked++;return lineOf(p,d,r);}');
  try{const a=foe('a',[2600,1300,0]),c=foe('c',[4200,3900,0]),look=[1,.6,0];t.low=true;
-  assert.ok(fight(8,{look}).includes(12));assert.equal(gun.autoFoe.id,'c');const asked=x.ridge.asked;fight(5,{look});assert.ok(x.ridge.asked-asked<=5*6*4*2,'five times a second for each gun and enemy: '+(x.ridge.asked-asked));
+  assert.ok(fight(8,{look}).includes(12));assert.equal(gun.autoFoe.id,'c');/* the guns stand at four places of the hull: an answer a second for each place and enemy, never more than two in a step */let asked=x.ridge.asked,most=0,last=asked;fight(5,{look,each(){most=Math.max(most,x.ridge.asked-last);last=x.ridge.asked;}});assert.ok(x.ridge.asked-asked<=6*4*2&&x.ridge.asked-asked>=5,'asked '+(x.ridge.asked-asked));assert.ok(most<=2,most+' in one step');
   t.targets=[a];for(const g of t.turrets)g.autoFoe=null;assert.deepEqual(fight(6,{look}).filter(id=>SMALL.includes(id)),[]);assert.equal(gun.autoFoe.id,'a','laid on it');x.ridge.up=0;assert.deepEqual(fight(1.5,{look}).filter(id=>SMALL.includes(id)),[],'beyond sight: it is locked from the moment it comes out');assert.ok(fight(1.5,{look}).includes(12),'and fired at when the lock stands');
   // It goes behind the ridge under fire: the gun lets go within a moment, and takes the other when there is one.
-  x.ridge.up=1600;fight(.5,{look});assert.ok(!fight(3,{look}).includes(12));t.targets=[a,c];fight(4,{look});assert.equal(gun.autoFoe.id,'c');
+  x.ridge.up=1600;fight(1.2,{look});assert.ok(!fight(3,{look}).includes(12));t.targets=[a,c];fight(4,{look});assert.equal(gun.autoFoe.id,'c');
+  // What lies at the enemy itself hides nothing: the ridge 1 m before a small one (no radius of its own).
+  {const q=foe('low',[2001,1300,0],{radius:0});t.targets=[q];x.ridge.up=1600;for(const g of t.turrets)g.autoFoe=null;assert.ok(fight(6,{look}).includes(12));t.targets=[a];}
   // In space nothing of it is asked.
   t.low=false;x.ridge.asked=0;t.targets=[a];for(const g of t.turrets)g.autoFoe=null;assert.ok(fight(6,{look}).includes(12));assert.equal(x.ridge.asked,0);
- }finally{x.was=was;run('trialSurfaceHit=was');t.low=false;}
+ }finally{x.was=was;run('trialSurfaceHit=was;trialGroundOnLine=lineOf');t.low=false;}
  // Over the city: what the gun takes for hidden is what a round flown along that line ends on.
  const {G,view,RADIUS}=flight,old={city:view.city,land:view.land,P:t.P,sysKey:t.sysKey,chart:t.chart};let seed=5;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
  run("Object.assign(SYSTEMS.coruscant,{key:'coruscant',name:'コルサント'});SYSTEMS.coruscant.planet.kind=0");Object.assign(t,{sysKey:'coruscant',low:true,P:[0,RADIUS+700,0],chart:null,ruins:null,field:null});view.city={};view.land=null;run('trialChart()');

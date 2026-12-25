@@ -9266,7 +9266,7 @@ function trialReset(){
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
  const bank=trial.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);trial.energy={E:bank,cap:bank};trial.engF=0;trial.thrustWant=0;trial.mainThrustShare=0;trial.steeringWant=0;trial.turnUse=0;trial.power=null;trial.propulsion=null;
  const L=trial.p.len;trialDust();
- for(const t of trial.turrets){t.yaw=0;t.el=0;t.reload=Math.random()*t.cycle;t.clear=false;t.clearDir=null;t.aimed=false;t.arc=true;t.dead=false;t.autoFoe=t.autoShut=t.autoHid=null;t.autoWait=t.autoHeldS=0;t.rot=trialAxisMatrix(t.axis,0,t.rot);}trialPilotFiringOrder();for(const l of trial.launchers)l.dead=false;
+ trial.landLines=null;for(const t of trial.turrets){t.yaw=0;t.el=0;t.reload=Math.random()*t.cycle;t.clear=false;t.clearDir=null;t.aimed=false;t.arc=true;t.dead=false;t.autoFoe=t.autoShut=null;t.autoWait=t.autoHeldS=0;t.rot=trialAxisMatrix(t.axis,0,t.rot);}trialPilotFiringOrder();for(const l of trial.launchers)l.dead=false;
  trial.targets=[];trial.battle=null;trial.wing=null;trial.deck=null;if(trial.rts)voyPilotInit();else if(trial.mode==='battle'&&trial.battlePlan){spaceBattleInit(trial.battlePlan);if(trial.battlePlan.targets)trialTargetsBattle();}else if(trial.returnTo==='title')patrolReset();else{trial.mode='trial';trial.battlePlan=null;trialTargetsBattle();}
  escortsInit();
  trial.swSelect='all';trial.swSolo=null;trial.systemsUnit=null;trial.surfaceTurretPoses=new Map();trial.swfx=[];trial.swPend=[];
@@ -9424,9 +9424,16 @@ function trialAutoLock(q){
 // Where an automatic gun is laid: at the locked ship if it bears on it within its reach, else at the one it is on already, else at the nearest it bears on. {foe, ty, te} or null. An ion gun set to 自動 waits for what
 // Core asks of it (gunSwitchOn: the field is down, a jump, a capture). A ship is passed over while something of ours stands in the line: our own hull, which stands still for the gun, so the directions found blocked
 // are remembered (trialRays tells of the line the gun points along alone; AUTO_LINE.shut), or a friendly ship, which is asked of before the gun turns (one crossing the line of the ship it is on already is given heldS).
-// So is one with the ground, a hill or a building before it (low over a world, trial.low: where a round ends on them, trialGroundCut): each gun asks lookS after it asked last, and holds its fire on a hidden one.
+// So is one with the ground, a hill or a building before it (low over a world, trial.low: where a round ends on them, trialGroundCut): trialAutoHid), and it holds its fire on a hidden one.
 // With every ship so hidden the gun stays laid on one of them and fires once the line is free.
-const AUTO_LINE={shut:Math.cos(12*Math.PI/180),open:Math.cos(3*Math.PI/180),now:Math.cos(1*Math.PI/180),near:Math.cos(1.5*Math.PI/180),heldS:3,lookS:.2}/* ★ ours; lookS: a gun with nothing to fire at looks for it five times a second */;
+const AUTO_LINE={shut:Math.cos(12*Math.PI/180),open:Math.cos(3*Math.PI/180),now:Math.cos(1*Math.PI/180),near:Math.cos(1.5*Math.PI/180),heldS:3,lookS:.2,landS:1,landM:200,landN:2}/* ★ ours; lookS: a gun with nothing to fire at looks for it five times a second; land…: trialAutoHid */;
+// Whether the land or the city hides an enemy (a: where the gun would be laid, trialAutoAim's lay) from a gun. A line of 20 km over hills or streets costs about a millisecond, so the guns that stand within landM of each other share an answer,
+// it is asked anew after landS, and no more than landN are asked in one step (trial.landAsked, set to 0 by trialGunnery): the last answer serves till then, and an enemy never asked of yet is not fired at.
+function trialAutoHid(t,a,oW){
+ if(!trial.low||typeof trialGroundOnLine!=='function')return false;const m=trial.landLines||(trial.landLines=new WeakMap()),now=trial.t||0,k=t.origin.map(v=>Math.round(v/AUTO_LINE.landM)).join();let by=m.get(a.foe);if(!by)m.set(a.foe,by=new Map());
+ const h=by.get(k);if(h&&Math.abs(now-h.at)<AUTO_LINE.landS)return h.v;if((trial.landAsked||0)>=AUTO_LINE.landN)return h?h.v:true;trial.landAsked=(trial.landAsked||0)+1;
+ const v=trialGroundOnLine(tv.add(trial.P,oW),tv.norm(a.line),tv.len(a.line)-(a.foe.radius||0)-2/* m: not the ground that a small one is close over */);by.set(k,{at:now,v});return v;
+}
 function trialAutoAim(t,oW,foes,lock,spdT,dt){
  const me=trialSystemsUnit(),lim=trialLimits(t),was=t.autoFoe&&foes.includes(t.autoFoe)?t.autoFoe:null;
  if(was&&t.aimed&&t.clearDir&&(t.clear||t.laid)){const d=trialBarrel(t,t.yaw,t.el);if(tv.dot(d,t.clearDir)>(t.clear?.9986:AUTO_LINE.now)/* the answer comes a little late: a blocked line of a moment ago is not this one (review 2026-12-25) */){if(t.clear){if(t.autoShut?.length)t.autoShut=t.autoShut.filter(x=>tv.dot(x,d)<AUTO_LINE.open);}else if(!t.autoShut?.some(x=>tv.dot(x,d)>AUTO_LINE.open))(t.autoShut||(t.autoShut=[])).push(d);}}
@@ -9436,11 +9443,10 @@ function trialAutoAim(t,oW,foes,lock,spdT,dt){
   const [ty,te]=t.authored?C.authoredTurretAngles(t.authored,t._foilTransform?trialApplyT(t._foilTransform.rot,dl):dl):[Math.atan2(tv.dot(dl,t.e2),tv.dot(dl,t.fw)),Math.asin(C.clamp(tv.dot(dl,t.axis),-1,1))];
   return lim.yaw!=null&&Math.abs(ty)>lim.yaw||te<lim.lo||te>lim.hi?null:{foe:q,ty,te,line};};
  const free=(q,shut=AUTO_LINE.shut)=>{const a=lay(q);if(!a)return null;if(t.autoShut?.length){const d=trialBarrel(t,a.ty,a.te);if(t.autoShut.some(x=>tv.dot(x,d)>shut))return null;}
-  return trial.battle&&(q!==was||t.autoHeldS>AUTO_LINE.heldS)&&trialAllyOnLine(tv.add(trial.P,oW),tv.norm(a.line),tv.len(a.line))||hid(a)?null:a;};
- const hid=a=>{if(!trial.low||typeof trialGroundOnLine!=='function')return false;const m=t.autoHid||(t.autoHid=new WeakMap()),now=trial.t||0,h=m.get(a.foe);if(h&&Math.abs(now-h.at)<AUTO_LINE.lookS)return h.v;const v=trialGroundOnLine(tv.add(trial.P,oW),tv.norm(a.line),tv.len(a.line)-(a.foe.radius||0));m.set(a.foe,{at:now,v});return v;};
+  return trial.battle&&(q!==was||t.autoHeldS>AUTO_LINE.heldS)&&trialAllyOnLine(tv.add(trial.P,oW),tv.norm(a.line),tv.len(a.line))||trialAutoHid(t,a,oW)?null:a;};
  let a=lock&&foes[0]===lock?free(lock):null;if(!a&&was&&was!==lock)a=free(was);
  if(!a&&!(t.autoWait>0)){t.autoWait=AUTO_LINE.lookS*(1+(t.id%6||0)*.1)/* not every gun in one frame */;for(const q of foes)if(q!==lock&&q!==was&&(a=free(q)))break;if(!a&&t.autoShut?.length)for(const q of was?[was,...foes]:foes)if(a=free(q,AUTO_LINE.near))break;/* none far from a blocked direction: one close beside it is tried too, before the gun waits on a hidden one */if(!a)for(const q of was?[was,...foes]:foes)if(a=lay(q))break;}else if(!a&&was)a=lay(was);
- t.autoFoe=a?.foe||null;if(a)a.hid=hid(a);return a;
+ t.autoFoe=a?.foe||null;if(a)a.hid=trialAutoHid(t,a,oW);return a;
 }
 // Sets of one name are told apart by where they stand: above or below, else ahead or behind, else by their bore.
 const WEAPON_PLACE=[[1,['下の','上の'],['下の','中段の','上の']],[0,['後ろの','前の'],['後ろの','中ほどの','前の']]];
@@ -9966,7 +9972,7 @@ function trialGunnery(dt){
  // Lead for the ship's centre (HUD marker); each turret solves its own below.
  trial.lead=null;if(lock){const t=trialIntercept(lockRel,u,spd);if(t)trial.lead=tv.add(lockRel,u,t);}
  if(trial.rig)trialRigAim(me?.out||me?.dead?0:dt,home?null:lock?trial.lead||lockRel:a.point);/* 2026-12-24 the mounts, before the guns that stand on them */
- let demand=0;const threats=trialThreats(),auto=t=>typeof trialGunAuto==='function'&&trialGunAuto(t),autoFree=free&&!home&&!trial.battle?.result&&me?.order?.fire!==false&&(trial.turrets||[]).some(auto),foes=autoFree?trialAutoFoes(autoLock):[];/* 2026-12-25 the guns that fire by themselves; the gun mode 初期位置固定 rests them too */
+ let demand=0;trial.landAsked=0;const threats=trialThreats(),auto=t=>typeof trialGunAuto==='function'&&trialGunAuto(t),autoFree=free&&!home&&!trial.battle?.result&&me?.order?.fire!==false&&(trial.turrets||[]).some(auto),foes=autoFree?trialAutoFoes(autoLock):[];/* 2026-12-25 the guns that fire by themselves; the gun mode 初期位置固定 rests them too */
  for(const t of trial.turrets){const spdT=t.rule?.boltMps||C.FITS[t.k]?.gunRule?.boltMps||spd/* 2026-12-17 R24: each gun its own bolt speed (Core r24GunBolt); TRIAL_GUN.boltSpeed without one */;
   const oW=trialApply(R,tv.sub(t.origin,center)),lim=trialLimits(t);let ty=0,te=0;t.arc=true;t.pdTarget=null;const q=autoPD&&t.pdCapable?trialPdPick(t,oW,threats):null;t.pdTarget=q;t.pd=!!t.pdCapable;/* user decision 2026-11-15: with automatic interception ON point defence only intercepts (craft, missiles, torpedoes). Q-3 (user 2026-12-05「A」): OFF, it is idle; it joined the gunfire on ships until then */t.far=false;
   if(t.pd){if(q){const rel=tv.sub(q.pos,trial.P),uv=tv.sub(q.vel,trial.V),tt=trialIntercept(tv.sub(rel,oW),uv,spdT),aimW=tt?tv.add(rel,uv,tt):rel,dl=trialApplyT(R,tv.norm(tv.sub(aimW,oW)));[ty,te]=t.authored?C.authoredTurretAngles(t.authored,t._foilTransform?trialApplyT(t._foilTransform.rot,dl):dl):[Math.atan2(tv.dot(dl,t.e2),tv.dot(dl,t.fw)),Math.asin(C.clamp(tv.dot(dl,t.axis),-1,1))];}}
