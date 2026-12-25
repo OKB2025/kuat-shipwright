@@ -5741,7 +5741,7 @@ root.KS_EN={
   "斉射：同じ種類の砲がそろって撃ちます。一度に当たるので装甲を破りやすく（大口径の砲ほど効きます）、最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません（敵のハイパードライブ充填が進みます）。": "Salvo: guns of the same type fire together, improving armor penetration, especially with large calibers. The first salvo can fire as soon as a target enters range. Waiting slightly reduces total shots and leaves gaps in incoming fire, allowing an enemy hyperdrive to charge.",
   "連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置いてハイパードライブの充填を止めます。": "Continuous Fire: each gun fires as soon as it reloads, maximizing shots and maintaining pressure to interrupt enemy hyperdrive charging.",
   "艦によって射撃の型が違います。": "Ships have different firing patterns.",
-  "自動：ふだんは艦全体を撃ちます。自艦の2.5倍以上の大きさの艦はシールドが弱まると艦橋を狙います。": "Auto: normally targets the whole ship. Against ships at least 2.5 times larger, it targets the bridge once shields weaken.",
+  "自動：ふだんは艦全体を撃ちます（撃つ艦から見える形の、いちばん大きい所を狙います）。自艦の2.5倍以上の大きさの艦はシールドが弱まると艦橋を狙います。": "Auto: normally targets the whole ship (at the largest place of its outline as the firing ship sees it). Against ships at least 2.5 times larger, it targets the bridge once shields weaken.",
   "艦橋・砲塔は装甲の外にあります。シールドが弱まると、狙いを保てた分（近いほど・的が大きいほど多い）が装甲を通さず直撃します。": "Bridges and turrets sit outside the armor. When shields weaken, sufficiently accurate shots hit them directly, bypassing armor; closer and larger targets are easier to hit.",
   "狙った部位のある区画に被弾が集まります。": "Hits concentrate on compartments containing the selected subsystem.",
   "充電中": "Charging",

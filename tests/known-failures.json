@@ -2,14 +2,6 @@
  "acclamator-hangar-network.cjs": {
   "every Acclamator hangar and service deck reaches the two side walls, as built and after save and load": "設計見本が見つかりません"
  },
- "acclamator-weapon-mounts.cjs": {
-  "Acclamator station columns install all bow launchers directly on the dorsal hull without lift": "Cannot read properties of undefined (reading '_testBuild')",
-  "Arquitens fitted presets install all four flush prong launchers": "Cannot read properties of undefined (reading '_testBuild')",
-  "MC30c presets migrate two flush torpedo tubes into surface VLS and retain six external launchers": "Cannot read properties of undefined (reading '_testBuild')",
-  "MC30c spherical replacements retain clear native seats and full physically allocated firing charges": "Cannot read properties of undefined (reading '_testBuild')",
-  "preset columns resolve dorsal, ventral and beam faces while local mounts, turrets and plate rejection retain their rules": "Cannot read properties of undefined (reading '_testStation')",
-  "the full Acclamator builder and current fleet profile complete with four usable launchers": "設計見本が見つかりません"
- },
  "apparatus-renderer.cjs": {
   "the wedge slope is a real outward-facing mesh in every orientation and after an equipment skin replaces it": "Cannot read properties of undefined (reading 'field')"
  },

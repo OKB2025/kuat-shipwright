@@ -24,9 +24,12 @@ function fakeIDB(){
 // The page passes the Worker the hashes of the data files it runs (KS_SOURCE_SHA256); the derived cache needs
 // those of the reference meshes (data/reference.js, data/imperial2.js) and is not used without them.
 const REF_HASHES=Object.fromEntries(['data/reference.js','data/imperial2.js'].map(f=>[f,createHash('sha256').update(fs.readFileSync(path.join(root,f))).digest('hex')]));
+// 2026-12-25 (user: 「ゲームを削ることなく不要な部分や軽量化して計算やシステムなどをさらに洗練させる」): the old example designs in data/imperial2.js
+// are deleted, and the key's .i part, the file's hash before, is fixed at that hash's text, so that stored figures stay valid (js/engine.js IMPERIAL2_KEY).
+const IMPERIAL2_KEY='e3b4ce3e6575fdea';
 // The derived-cache key starts with the model key and the reference files' hashes; the display-projection part
 // (a hash of engine.js's statsOut source) follows before the '|'.
-const modelPrefix=C=>'m'+C.profileModelKey()+'.r'+REF_HASHES['data/reference.js'].slice(0,16)+'.i'+REF_HASHES['data/imperial2.js'].slice(0,16)+'.d';
+const modelPrefix=C=>'m'+C.profileModelKey()+'.r'+REF_HASHES['data/reference.js'].slice(0,16)+'.i'+IMPERIAL2_KEY+'.d';
 function engine({idb=null,stamp='0123456789abcdef0123',reads=[],readAsset=null,refs=REF_HASHES}={}){
  const cx=vm.createContext({console,performance,setTimeout,clearTimeout,structuredClone,importScripts(){},...(idb?{indexedDB:idb}:{}),KS_SOURCE_STAMP:stamp,KS_SOURCE_SHA256:refs,...reader(root,{reads,read:readAsset})});
  for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(read(f),cx,{filename:f});
@@ -132,4 +135,10 @@ test('the model key changes with the Rts craft tables',()=>{
  /* 2026-11-26 test changed: the B-wing is a modelled example now too (the user's design), so the table change is made on the U-wing, which is still table-only *//* 2026-11-27 expectation changed (the user's refit of the craft, KUAT_18_Aircraft_Refit.zip, now the examples' sources: tests/craft-remodel-source.cjs): the U-wing is a modelled example too; the table change is made on the LAAT/i, still table-only */const plain=runtime(),changed=runtime();assert.ok(changed.R?.CRAFT?.laat,'Rts.CRAFT.laat');
  changed.R.CRAFT.laat.aa=(changed.R.CRAFT.laat.aa||0)+2;
  assert.notEqual(changed.C.profileModelKey(),plain.C.profileModelKey());
+});
+// 2026-12-25 The fixed .i part says that data/imperial2.js gives the calculation nothing. Meshes put back into it would change figures under an unchanged key.
+test('data/imperial2.js holds no reference mesh and no design, as the fixed part of the stored figures\' key says',()=>{
+ const cx=vm.createContext({}),src=read('data/imperial2.js');vm.runInContext(src,cx,{filename:'data/imperial2.js'});
+ assert.equal(vm.runInContext('JSON.stringify(YardImperial2Data)',cx),'{"assets":{}}');assert.deepEqual([...src.matchAll(/^(?:const|let|var|function)\s+(\w+)/gm)].map(m=>m[1]),['YardImperial2Data']);
+ assert.ok(read('js/engine.js').includes("const IMPERIAL2_KEY = '"+IMPERIAL2_KEY+"';"));
 });

@@ -25,7 +25,7 @@ MC30c は指定の500GT単装球16基を頭部の左右に8基ずつ配置し、
 
 ```sh
 node --test tests/moncal-reference-armament.cjs
-node --test --test-name-pattern='MC30c spherical replacements' tests/acclamator-weapon-mounts.cjs
+# 2026-12-25 に廃止（unused-heat-links-and-old-builders-2026-12-26.md）： node --test --test-name-pattern='MC30c spherical replacements' tests/acclamator-weapon-mounts.cjs
 ```
 
 検証では各艦100基の種類別内訳、背腹の対称基数とペア、実船体への接地、元図座標からの補正上限、球状砲塔の砲口数を確認する。

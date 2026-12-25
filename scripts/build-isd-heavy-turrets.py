@@ -289,6 +289,7 @@ def build(reference):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--reference-data', type=Path, default=ROOT / 'data/reference.js')
+    # 2026-12-25: meshes written into data/imperial2.js need a new IMPERIAL2_KEY in js/engine.js (the key of the stored figures)
     parser.add_argument('--destination', type=Path, default=ROOT / 'data/imperial2.js')
     parser.add_argument('--json-output', type=Path,
                         help='Optional unpackable generated asset JSON for previews')
