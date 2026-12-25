@@ -19,10 +19,10 @@ test('a mission of many squadrons is small, and comes back with the same rows an
 test('data saved before, with the designs in the rows, reads as it did; odd values are left alone',()=>{
  const a=own('Mine'),old=JSON.parse(JSON.stringify({ob:order([row(KEY.tie_d,R.CRAFT[KEY.tie_d].snapshot),row(a.key,a.design),{craft:'dsn_nobody',n:3}])})),copy=plain(old);
  assert.deepEqual(plain(R.storedDesignsIn(old)),copy);
- // read back from an old save the designs are separate objects: equal ones are still written once, a bundled craft's older record is kept as it is
- const twice=R.storedDesignsOut(JSON.parse(JSON.stringify({air:[row(a.key,a.design),row(a.key,a.design),row(KEY.tie_d,R.CRAFT[KEY.tie_d].snapshot)]})));assert.equal(twice.storedDesigns.length,2);assert.deepEqual(twice.air.map(q=>q.storedDesign),[0,0,1]);
+ // read back from an old save the designs are separate objects: equal ones are still written once, a copy of a bundled craft's record goes by the name, an older record of it is kept as it is
+ const twice=R.storedDesignsOut(JSON.parse(JSON.stringify({air:[row(a.key,a.design),row(a.key,a.design),row(KEY.tie_d,R.CRAFT[KEY.tie_d].snapshot),row(KEY.tie_d,{...R.CRAFT[KEY.tie_d].snapshot,mass:1})]})));assert.equal(twice.storedDesigns.length,2);assert.deepEqual(twice.air.map(q=>q.storedDesign),[0,0,undefined,1]);assert.deepEqual(twice.air.map(q=>q.craftRef),[undefined,undefined,'tie_d',undefined]);
  for(const v of [null,undefined,3,'x'])assert.equal(R.storedDesignsIn(R.storedDesignsOut(v)),v);for(const v of [[],{}])assert.deepEqual(plain(R.storedDesignsIn(R.storedDesignsOut(v))),v);
- const odd=R.storedDesignsIn({air:[{craft:'dsnx',storedDesign:7},{craft:'dsnx',storedDesign:'__proto__'},{craft:'constructor',craftRef:'constructor'}],storedDesigns:'x'});assert.deepEqual(plain(odd),{air:[{craft:'dsnx'},{craft:'dsnx'},{craft:'constructor'}]});
+ const odd=R.storedDesignsIn({air:[{craft:'dsnx',storedDesign:7},{craft:'dsnx',storedDesign:'__proto__'},{craft:'constructor',craftRef:'constructor'}],storedDesigns:'x'});assert.deepEqual(plain(odd),{air:[{craft:'dsnx'},{craft:'dsnx'},{craft:'constructor',craftRef:'constructor'}]});
  // a made faction's definition has lists under the same names
  const def={craft:[KEY.tie_d],craftRef:['tie_d']};assert.deepEqual(plain(R.storedDesignsIn(R.storedDesignsOut({factionDefs:[def]}))),{factionDefs:[def]});
 });
@@ -30,11 +30,21 @@ test('a bundled craft saved by another version flies as today’s design of the 
  const back=R.storedDesignsIn({air:[{craft:'dsnlater_1',craftRef:'tie_d',n:4},{craft:'dsn17sf4cj_1kn52xe',craftRef:'tie_d',n:4}]});
  for(const q of back.air){assert.equal(q.craft,KEY.tie_d);assert.equal(q.design,R.CRAFT[KEY.tie_d].snapshot);assert.equal(q.craftRef,undefined);}
 });
+test('a bundled craft that this version does not have keeps its name through reading and saving, for a version that has it',()=>{
+ const text=JSON.stringify({air:[{craft:'dsnnew_1',craftRef:'new_craft',n:4}]}),back=R.storedDesignsIn(JSON.parse(text));assert.equal(back.air[0].design,undefined);assert.equal(JSON.stringify(R.storedDesignsOut(back)),text);
+ // a row that has a design goes by that, whatever name was left on it
+ const a=own('Mine'),out=R.storedDesignsOut({air:[row(a.key,a.design,{craftRef:'new_craft'})]});assert.equal(out.air[0].craftRef,undefined);assert.equal(out.air[0].storedDesign,0);
+ // rows inside a design are the design's own: written and read as they stand
+ const inside={name:'S',design:{loadPreset:{air:[row(KEY.tie_d,R.CRAFT[KEY.tie_d].snapshot)]}}};assert.deepEqual(plain(R.storedDesignsIn(plain(R.storedDesignsOut(inside)))),plain(inside));
+});
 test('the order of battle keeps a bundled craft by its name and a design of the player once',()=>{
  const a=app.indexOf('function voyOrbatJSON('),b=app.indexOf('// 2026-12-23 (additional review) A mission keeps',a);assert.ok(a>0&&b>a);const cx=vm.createContext({C,R,console});vm.runInContext(app.slice(a,b)+';globalThis.out=voyOrbatJSON;globalThis.into=voyRestoreEmbarked;',cx);
  const mine=own('Mine'),data={version:1,factions:{empire:order([row(KEY.tie_d,R.CRAFT[KEY.tie_d].snapshot),row(mine.key,mine.design),row(mine.key,mine.design)])}},text=cx.out(data),disk=JSON.parse(text);
  assert.deepEqual(Object.keys(disk.embarkedDesigns),[mine.key]);assert.equal(airOf(disk.factions.empire)[0].craftRef,'tie_d');
  const back=cx.into(JSON.parse(text)),air=airOf(back.factions.empire);assert.deepEqual(air.map(q=>q.craft),[KEY.tie_d,mine.key,mine.key]);assert.ok(air.every(q=>q.design===R.CRAFT[q.craft].snapshot&&q.craftRef===undefined&&q.designRef===undefined));
+ // a craft bundled later keeps its name here; a design of the player's own put in its place goes by itself, also in a version that knows the name
+ const left=cx.out({version:1,factions:{empire:order([{craft:'dsnnew_1',craftRef:'new_craft',n:4},row(mine.key,mine.design,{craftRef:'tie_d'})])}}),rows=airOf(JSON.parse(left).factions.empire);assert.equal(rows[0].craftRef,'new_craft');assert.equal(rows[1].craftRef,undefined);
+ const again=airOf(cx.into(JSON.parse(left)).factions.empire);assert.equal(again[0].craftRef,'new_craft');assert.equal(again[1].craft,mine.key);assert.equal(again[1].design,R.CRAFT[mine.key].snapshot);
 });
 test('a scenario written out and read back has the same sides; the file of an earlier version, with the designs in the rows, reads the same',()=>{
  const mine=own('Mine'),sc=R.normalizeScenario({name:'N',seed:5,sides:[{faction:'empire',fleet:order([row(KEY.tie_d,R.CRAFT[KEY.tie_d].snapshot),row(mine.key,mine.design),row(mine.key,mine.design)])},{faction:'rebel'}]});

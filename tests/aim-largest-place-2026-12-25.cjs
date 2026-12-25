@@ -48,3 +48,18 @@ test('the trial lays guns on the same place',()=>{
  const p=D.venator.p,y=1.1,t=C.fleetUnit('t','t',p,1),from=[9000,800,-7000];t.pos=[500,-200,900];t.yaw=y;const rot=[Math.cos(y),0,Math.sin(y),0,1,0,-Math.sin(y),0,Math.cos(y)],a=T.trialAimAt({unit:t,pos:t.pos,rot},from),b=C.aimPoint(t,null,from);
  a.forEach((v,i)=>assert.ok(Math.abs(v-b[i])<1e-6,`${v} ${b[i]}`));assert.deepEqual([...T.trialAimAt({pos:[1,2,3]},from)],[1,2,3],'a drone');
 });
+test('the drawn guns follow both ships while a battle is watched: the trial\'s clock stands still there',()=>{
+ const app=read('js/app.js'),line=a=>{const i=app.indexOf(a);assert.ok(i>=0,a);return app.slice(i,app.indexOf('\n',i));},p=prepared('imperial'),T=vm.createContext({C,Math}),turn=.4,E=[Math.cos(turn),0,Math.sin(turn),0,1,0,-Math.sin(turn),0,Math.cos(turn)],O=[300,-50,7000];
+ vm.runInContext(`${line('const tv=')};\n${line('const trialCol=')}\n${line('const trialApply=')}\n${line('const trialApplyT=')}\nconst spaceAtt=new WeakMap();${line('const spaceRot=')}\n${line('function spaceWorld(')}\n${app.slice(app.indexOf('function spaceRotU('),app.indexOf('\n}',app.indexOf('function spaceRotU('))+2)}
+${line('function hullAimAt(')}\n${line('function spaceAimWorld(')}\nvar trial;this.set=v=>{trial=v;};this.aim=spaceAimWorld;this.world=spaceWorld;`,T);
+ T.set({t:0,spectate:true,battle:{E,O,acc:0}});const a=C.fleetUnit('a','a',p,0),t=C.fleetUnit('t','t',p,1),seen=[];a.pos=[0,400,0];t.pos=[14000,0,2000];
+ for(const [yaw,x,z] of [[0,0,0],[1.6,0,0],[1.6,26000,-9000],[3.9,14000,18000]]){t.yaw=yaw;a.pos=[x,400,z];
+  const at=T.aim(a,t),want=C.aimPoint(t,null,a.pos),w=C.sub(want,t.pos),d=[0,1,2].map(i=>at[i]-T.world(t)[i]),back=[0,1,2].map(i=>E[3*i]*d[0]+E[3*i+1]*d[1]+E[3*i+2]*d[2]);
+  back.forEach((v,i)=>assert.ok(Math.abs(v-w[i])<1e-6,`yaw ${yaw}: ${back.map(q=>q.toFixed(1))}, the computed battle ${w.map(q=>q.toFixed(1))}`));const l=C.worldToBody(t,w),s=C.hullShape(p),tb=C.hullTB(s,l);assert.ok(tb&&l[1]<=tb[0]+1e-6&&l[1]>=tb[1]-1e-6,'in the hull');seen.push(d);}
+ assert.ok(Math.hypot(...seen[0].map((v,i)=>v-seen[1][i]))>300,'the place moved with the ship as it turned');
+ assert.deepEqual([...T.aim(a,{...t,p:{...p,hf:null}})],[...T.world(t)],'a ship without a height field: its middle');
+ // The ship flown by hand has its place and its bearing in the trial, as the target and as the shooter.
+ const c=Math.cos(.3),s=Math.sin(.3),R=[c,s,0,-s,c,0,0,0,1]/* bow up */,P=[-9000,2500,4000],me={...C.fleetUnit('m','m',p,0),manual:true},up=(M,v)=>[0,1,2].map(i=>M[i]*v[0]+M[3+i]*v[1]+M[6+i]*v[2]),down=(M,v)=>[0,1,2].map(i=>M[3*i]*v[0]+M[3*i+1]*v[1]+M[3*i+2]*v[2]),same=(g,w)=>g.forEach((v,i)=>assert.ok(Math.abs(v-w[i])<1e-6,g+' '+w));
+ T.set({t:0,R,P,battle:{E,O,acc:0}});same(T.aim(t,me),C.add(P,up(R,C.hullAim(p,down(R,C.sub(T.world(t),P))))));
+ const B=[Math.cos(t.yaw),0,Math.sin(t.yaw),0,1,0,-Math.sin(t.yaw),0,Math.cos(t.yaw)];same(T.aim(me,t),C.add(T.world(t),up(E,up(B,C.hullAim(p,down(B,down(E,C.sub(P,T.world(t)))))))));
+});

@@ -23845,16 +23845,16 @@ function normalizeSquadRow(q,defaultCount=0){
  return row;
 }
 // 2026-12-25 #225: every squadron row carries its craft's whole design. Written out as it stood, a new mission came to 40 MB, and no browser could keep it (nor a scenario, a draft or
-// a fleet of that size). For storage a craft bundled with the game goes by its key and its name (craftRef), as today's design of that name is what flies anyway (registerDesignCraft);
-// every other design is written once, in storedDesigns. storedDesignsIn puts both back; data saved before, with the designs in the rows, reads as it did.
+// a fleet of that size). For storage a craft bundled with the game (the row's design is its record, or a copy of it) goes by its key and its name (craftRef) and flies as the design of that name when
+// it is read; every other design is written once, in storedDesigns. A name that this version does not know stays on the row, for one that does. storedDesignsIn puts both back; data saved before, with the designs in the rows, reads as it did.
 function storedDesignsOut(data){
- const list=[],byObject=new Map(),byText=new Map();
- const index=d=>{let i=byObject.get(d);if(i===undefined){const text=JSON.stringify(d);i=byText.get(text);if(i===undefined){i=list.length;list.push(d);byText.set(text,i);}byObject.set(d,i);}return i;};
+ const list=[],byObject=new Map(),byText=new Map(),texts=new Map(),textOf=d=>{let t=texts.get(d);if(t===undefined)texts.set(d,t=JSON.stringify(d));return t;};
+ const index=d=>{let i=byObject.get(d);if(i===undefined){const text=textOf(d);i=byText.get(text);if(i===undefined){i=list.length;list.push(d);byText.set(text,i);}byObject.set(d,i);}return i;};
  const walk=v=>{
   if(!v||typeof v!=='object')return v;if(Array.isArray(v))return v.map(walk);
   const design=typeof v.craft==='string'&&v.design&&typeof v.design==='object'?v.design:null,out={};
-  for(const k of Object.keys(v))if(!(design&&k==='design'))out[k]=walk(v[k]);
-  if(design){const c=Object.hasOwn(CRAFT,v.craft)?CRAFT[v.craft]:null;if(c?.example&&c.snapshot===design)out.craftRef=c.example;else out.storedDesign=index(design);}
+  for(const k of Object.keys(v))if(!(design&&(k==='design'||k==='craftRef')))out[k]=k==='design'?v[k]/* storedDesignsIn does not look into a design either */:walk(v[k]);
+  if(design){const c=Object.hasOwn(CRAFT,v.craft)?CRAFT[v.craft]:null;if(c?.example&&c.snapshot&&(c.snapshot===design||textOf(c.snapshot)===textOf(design)))out.craftRef=c.example;else out.storedDesign=index(design);}
   return out;
  };
  const out=walk(data);if(list.length)out.storedDesigns=list;return out;
@@ -23864,7 +23864,7 @@ function storedDesignsIn(data){
  const walk=v=>{
   if(!v||typeof v!=='object')return;if(Array.isArray(v)){for(const x of v)walk(x);return;}
   if(typeof v.craft==='string'){
-   if(typeof v.craftRef==='string'){const k=craftKeyNow(v.craft,v.craftRef),c=Object.hasOwn(CRAFT,k)?CRAFT[k]:null;if(c?.snapshot){v.craft=k;v.design=c.snapshot;}delete v.craftRef;}
+   if(typeof v.craftRef==='string'){const k=craftKeyNow(v.craft,v.craftRef),c=Object.hasOwn(CRAFT,k)?CRAFT[k]:null;if(c?.snapshot){v.craft=k;v.design=c.snapshot;delete v.craftRef;}}
    if(v.storedDesign!==undefined){const d=Number.isInteger(v.storedDesign)?list[v.storedDesign]:null;if(d&&typeof d==='object')v.design=d;delete v.storedDesign;}
   }
   for(const k of Object.keys(v))if(k!=='design')walk(v[k]);

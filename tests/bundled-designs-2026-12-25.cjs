@@ -13,6 +13,7 @@ test('the Allegiance: the roofs of the tiers carry the plate of the hull\'s top 
  const ROOF={1.8:[1038,1039,1068,1069,1074,1075,1080,1081,1086,1087,1102,1103,1108,1109,1110,1111],2.4:[1022,1023,1030,1031,1044,1045,1050,1051,1056,1057,1062,1063,1113,1114,1117,1118,2022,2023,2024,2025],6.5:[1014,1015]};
  for(const [t,ids] of Object.entries(ROOF))for(const id of ids)assert.deepEqual(by.get(id).faceArmor.top,{t:+t,d:DENSE},'roof '+id);const roofs=new Set(Object.values(ROOF).flat());
  for(const p of tiers)for(const [f,a] of Object.entries(p.faceArmor)){assert.ok(a.t>=.45,p.id+' '+f);if(a.d!==DENSE)assert.equal(a.t,.45,'thinner than 0.45 m only by its density: '+p.id+' '+f);if(f==='top'&&!roofs.has(p.id))assert.equal(a.t,.45,p.id+' top');}
+ assert.deepEqual(tiers.flatMap(p=>Object.entries(p.faceArmor).filter(([,a])=>a.d!==DENSE).map(([f])=>p.id+f)),['1034stbd','1035port','1110port','1111stbd'],'the only thinned ones: walls that lean by 0.5 and 0.8 degrees (docs/allegiance-tier-armor-2026-12-25.md); the great deck\'s long walls (1052, 1053), 0.1 degree, are plain sides');
  assert.deepEqual([1010,1014,1018,1022].map(id=>by.get(id).faceArmor.stbd.t),[17.45,13.31,9.98,9.34],'the steep front steps of the wedge');for(const [a,b] of [[1010,1011],[1014,1015],[1018,1019],[1022,1023]])assert.equal(by.get(a).faceArmor.stbd.t,by.get(b).faceArmor.port.t,'port as starboard');
  assert.equal(d.armor.composite,247);const p=D.allegiance.p;assert.ok(Math.abs(p.len-2200)<30);
 });
