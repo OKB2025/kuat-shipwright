@@ -49,7 +49,8 @@ function join(raw) {
 }
 
 // One line that names the failure without the parts that change from run to run.
-const firstLine = e => { const c = e?.cause ?? e; return String(c?.message ?? c ?? '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 2).join(' / ').replaceAll(root + '/', '').slice(0, 200); };
+const tidy = s => s.replaceAll(root + '/', '').replace(/(\/tmp\/[\w-]+-)\w{6}\b/g, '$1#').slice(0, 200);
+const firstLine = e => { const c = e?.cause ?? e; return String(c?.message ?? c ?? '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 2).join(' / '); };
 
 async function runFile(file, timeout, skip = []) {
   const { run } = require('node:test'), abs = path.join(root, 'tests', file), t0 = Date.now(), tests = [], top = {}, stack = [], seen = new Map();
@@ -64,7 +65,7 @@ async function runFile(file, timeout, skip = []) {
     let name = [...stack.slice(0, d.nesting), d.name === abs ? '(file)' : d.name].join(SEP);
     const n = (seen.get(name) || 0) + 1; seen.set(name, n); if (n > 1) name += ' #' + n;
     const r = { name, ms: Math.round(d.details?.duration_ms || 0) };
-    if (d.skip !== undefined) r.skip = 1; else if (type === 'test:fail' && d.todo === undefined) r.err = (d.name === abs && err?.failureType === 'testCodeFailure' && stderr.match(/^\w*Error\b.*$/m)?.[0].replaceAll(root + '/', '').slice(0, 200)) || firstLine(err) || 'failed';
+    if (d.skip !== undefined) r.skip = 1; else if (type === 'test:fail' && d.todo === undefined) r.err = tidy((d.name === abs && err?.failureType === 'testCodeFailure' && stderr.match(/^\w*Error\b.*$/m)?.[0]) || firstLine(err) || 'failed');
     tests.push(r);
   }
   return { ms: Date.now() - t0, top, tests };

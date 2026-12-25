@@ -982,7 +982,7 @@
   "the design screen warns exactly where the battle would not start a refill from a cold store": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'"
  },
  "refresh-examples-atomic.cjs": {
-  "one failed example leaves every stored example, the manifest and fleet.js untouched": "ENOENT: no such file or directory, open '/tmp/ks-atomic-S08aiw/data/examples/craft_awing/design.json.gz'"
+  "one failed example leaves every stored example, the manifest and fleet.js untouched": "ENOENT: no such file or directory, open '/tmp/ks-atomic-#/data/examples/craft_awing/design.json.gz'"
  },
  "round-flight.cjs": {
   "accel: the missile preset speeds up by its 1,300 m/s and then coasts; it no longer has a fixed top speed": "Cannot read properties of undefined (reading 'p')",
