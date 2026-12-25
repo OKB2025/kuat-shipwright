@@ -11708,7 +11708,7 @@ function fxGreat(pos,vel,L,{k=1,up=null,n=null,chain=8,spread=.35,pts=null}={}){
  fxLight(pos,vel,R*1.3,.17*slow);
  const q=trial.booms||(trial.booms=[]);if(pts?.length)for(const p of pts)q.push({t:tv.len(tv.sub(p,pos))/(L/(1.1*slow))+rnd(.05,.35),pos:p,vel,L:L*rnd(.12,.24)});else for(let i=0;i<chain;i++)q.push({t:(.1+.15*i)*rnd(.7,1.3)*Math.min(1.6,slow),pos:tv.add(pos,rndDir(),L*spread*rnd(.4,1.3)),vel,L:R*rnd(.16,.34)});if(q.length>80)q.splice(0,q.length-80);
 }
-function fxLight(pos,vel,R,T){trial.blasts=[...(trial.blasts||[]).filter(b=>b.t<b.T*3),{pos,vel,t:0,T,R}].slice(-6);}
+function fxLight(pos,vel,R,T){trial.blasts=[...(trial.blasts||[]).filter(b=>b.t<b.T*3),{pos,vel,t:0,T,R}].sort((a,b)=>b.R-a.R).slice(0,6);}
 function fxGreatStep(dt){
  const move=l=>l?.length?l.filter(q=>{q.t+=dt;q.pos=tv.add(q.pos,q.vel,dt);return q.t<q.T*(q.kind==null?3:1);}):l||[];trial.shocks=move(trial.shocks);trial.blasts=move(trial.blasts);
  if(trial.booms?.length)trial.booms=trial.booms.filter(b=>{b.t-=dt;b.pos=tv.add(b.pos,b.vel,dt);if(b.t>0)return true;fxBlast(b.pos,b.vel,b.L*1.7,{small:true});trial.fx.push({pos:b.pos,vel:b.vel,life:.2,max:.2,size:b.L*2,col:[255,240,205]});sndAt(b.L>60?'wreck_boom':'explosion_small',b.pos,{gain:.6,near:Math.max(300,b.L*6),far:Math.max(9e3,b.L*150)});return false;});
@@ -11748,7 +11748,7 @@ function deathBegin(u){
  const own=!!u.manual,key=own?trial.asset?.key:u.key,a=view.fleetCache?.get(key),g=(key===trial.asset?.key?trial.asset:fleet.assets.get(key))?.geometry;if(!a?.bounds||!g)return null;
  const pos=own?[...trial.P]:spaceWorld(u),L=u.p.len;if(tv.len(tv.sub(pos,trial.P))>Math.max(6e4,L*60))return null;
  const M=C.Motion,R=own?[...trial.R]:spaceRotU(B.E,u),vel=own?[...trial.V]:trialApply(B.E,spaceAtt.get(u)?.v||u.velocity||[0,0,0]),lost=[...(u.secLost||[])],boom=['reactor','fuel','magazine'].includes(u.fate),low=!trialSys().noBody&&trial.ground&&tv.len(pos)-trialSys().planet.radius<L*1.2,
-  s={u,own,key,p:u.p,g,a,L,pos,vel,R,lost,boom,t:0,T:0,char:0,flash:0,next:0,seed:Math.random()*1e3,turrets:own?trial.turrets.flatMap(trialTurretDrawParts):spaceSurfaceTurrets(u,null)||[],foils:own?trialFoilDeployments():unitFoilDeployments(u)};
+  s={u,own,key,p:u.p,g,a,L,pos,vel,R,lost,boom,t:0,T:0,char:0,next:0,seed:Math.random()*1e3,turrets:own?trial.turrets.flatMap(trialTurretDrawParts):spaceSurfaceTurrets(u,null)||[],foils:own?trialFoilDeployments():unitFoilDeployments(u)};
  if(g.rig?.links?.length){s.rig=g.rig;Object.assign(s,deathPose(u,g,own));}
  const w=low&&s.rig&&!trialDriven(u.p)?own&&trial.walk?trial.walk.w:M.walker(s.rig):null;
  if(w){const body=Gfx.bodyBox(g);if(body){s.kind='walker';s.w=w;s.F=own&&trial.walk?[...trial.walk.F]:[...R];s.G=own&&trial.walk?[...trial.walk.G]:tv.sub(pos,trialApply(s.F,tv.sub(g.center,w.c)));s.body=body;const keel=Gfx.bodyKeel(g);
@@ -11784,19 +11784,21 @@ function deathRoll(s,dt){
  const rest=trialSys().planet.radius-low,h=tv.len(s.pos)-rest;s.vel=tv.scale(s.vel,Math.exp(-dt*(h<.05?1.6:.2)));if(h>.05)s.vel=tv.add(s.vel,trialPull(s.pos),dt);s.pos=tv.add(s.pos,s.vel,dt);
  const n=tv.norm(s.pos);if(h>0&&tv.len(s.pos)<rest){s.pos=tv.scale(n,rest);const v=tv.dot(s.vel,n);if(v<0)s.vel=tv.add(s.vel,n,-v);}
 }
+// The light of one of the blasts on a dying hull falls on what lies near it and faces it. (2026-12-25, the user of a still: 「一瞬影が飛んでない？」: the whole hull was lifted toward white at each of them before, its shaded side too.)
+function deathLight(s,at,l){const o=tv.sub(at,s.pos),d=tv.len(o);fxLight(d>1e-6?tv.add(at,o,l*.5/d):at,s.vel,l*1.1,.05);}
 // A ship comes apart while it burns: from the middle of the scene on its tears glow, and its parts leave it one after another, those next to the wound first, each with a blast at its joint and with all that hangs on it.
 function deathCrack(s){
  const B=wreckPlan(s.g,false,4),k=s.t/Math.max(1e-6,s.T),w=s.g.wreck;if(!B||k<.5)return;
  if(!s.gone){s.gone=new Set();s.wound=tv.add(deathPoint(s,s.lost),s.g.center);let own=B.pieces.map((q,i)=>i).filter(i=>i>=w.seeds.length&&B.pieces[i]);if(own.length<3)/* one great hull with next to nothing on it: its ends break off */own=own.concat(B.pieces.map((q,i)=>i).filter(i=>i<w.seeds.length&&B.pieces[i]).sort((a,b)=>tv.len(tv.sub(B.pieces[b].mid,s.g.center))-tv.len(tv.sub(B.pieces[a].mid,s.g.center))).slice(0,3));const far=i=>tv.len(tv.sub(w.joint[i]?.p||B.pieces[i].mid,s.wound));own.sort((a,b)=>far(a)-far(b));s.go=own.slice(0,Math.ceil(own.length*.6)).map((i,j,l)=>({i,k:.55+.4*(j+rnd(0,.7))/l.length}));}
  s.crack=C.clamp((k-.5)/.4,0,1);
  for(const e of s.go){if(k<e.k||s.gone.has(e.i))continue;const all=[e.i];for(let n=0;n<all.length;n++)w.up.forEach((to,i)=>{if(to===all[n]&&i>=w.seeds.length&&B.pieces[i]&&!s.gone.has(i)&&!all.includes(i))all.push(i);});
-  const j=tv.add(s.pos,trialApply(s.R,tv.sub(w.joint[e.i]?.p||B.pieces[e.i].mid,s.g.center))),l=C.clamp(B.pieces[e.i].len*.6,s.L*.06,s.L*.26),list=[];fxBlast(j,s.vel,l,{});trial.fx.push({pos:j,vel:s.vel,life:.25,max:.25,size:l*1.7,col:[255,240,210]});sndAt(s.L>300?'explosion_large':'explosion_small',j,{gain:.7,near:Math.max(300,s.L*1.5),far:Math.max(9e3,s.L*30)});s.flash=Math.max(s.flash,.06);
+  const j=tv.add(s.pos,trialApply(s.R,tv.sub(w.joint[e.i]?.p||B.pieces[e.i].mid,s.g.center))),l=C.clamp(B.pieces[e.i].len*.6,s.L*.06,s.L*.26),list=[];fxBlast(j,s.vel,l,{});trial.fx.push({pos:j,vel:s.vel,life:.25,max:.25,size:l*1.7,col:[255,240,210]});sndAt(s.L>300?'explosion_large':'explosion_small',j,{gain:.7,near:Math.max(300,s.L*1.5),far:Math.max(9e3,s.L*30)});deathLight(s,j,l);
   for(const i of all){s.gone.add(i);wreckOff(s,B,i,{from:tv.add(s.pos,tv.sub(j,s.pos),.6),speed:C.clamp(s.L*.05,3,90),spin:.14,life:WRECK.life*.8,lift:1-(s.u.lift??1),seamT:WRECK.seamT,char:.5},list);}wreckKeep(list);}
 }
 function deathStep(dt){
  const list=trial.dying;if(!list?.length||!(dt>0))return;
  for(const s of list){
-  s.t+=dt;s.flash=Math.max(0,s.flash-dt*3);const M=C.Motion,flown=s.own&&trial.battle?.me===s.u;/* the scene goes with the flown unit while it is flown: a lost craft's pilot is back in the ship before it ends */let done=s.t>=s.T;
+  s.t+=dt;const M=C.Motion,flown=s.own&&trial.battle?.me===s.u;/* the scene goes with the flown unit while it is flown: a lost craft's pilot is back in the ship before it ends */let done=s.t>=s.T;
   if(s.kind==='walker'){
    // Gravity, its joints and the ground (Motion.sink) say how it falls.
    const f=M.sink(s.fall,dt);s.links=f.links;s.R=m3Mul(s.F,f.body.R);s.pos=tv.add(s.G,trialApply(s.F,tv.sub(M.at(f.body,s.g.center),s.w.c)));const up=tv.norm(s.pos);
@@ -11811,15 +11813,15 @@ function deathStep(dt){
   if((s.next-=dt)<=0&&!done){const ship=s.kind==='ship',k=C.clamp(s.t/s.T,0,1),at=tv.add(s.pos,trialApply(s.R,deathPoint(s,k<.45?s.lost:null)));
    s.next=s.kind==='craft'?.05:ship?Math.max(.04,s.T/(14+40*k)):rnd(.18,.5);
    if(s.kind==='craft'){const l=s.L;fxPuff({pos:tv.add(s.pos,rndDir(),l*.12),vel:tv.scale(s.vel,trialAirAt(s.pos)>.05?.2:.96),max:rnd(.8,1.7),r0:l*.07,r1:l*rnd(.2,.34),cool:.4,k:Math.min(1,trialAirAt(s.pos)*1.4)*.6});}
-   else{fxBlast(at,s.vel,ship?C.clamp(s.L*rnd(.07,.2),6,320):s.L*rnd(.14,.26),{small:true});s.flash=Math.max(s.flash,ship?.05:.12);sndAt(sndPick(s.L>300?'wreck_boom':'explosion_small'),at,{gain:.5,near:Math.max(300,s.L*1.5),far:Math.max(9e3,s.L*30)});}}
+   else{const l=ship?C.clamp(s.L*rnd(.07,.2),6,320):s.L*rnd(.14,.26);fxBlast(at,s.vel,l,{small:true});deathLight(s,at,l);sndAt(sndPick(s.L>300?'wreck_boom':'explosion_small'),at,{gain:.5,near:Math.max(300,s.L*1.5),far:Math.max(9e3,s.L*30)});}}
   if(done){s.done=true;if(flown)trial.flash=Math.max(trial.flash||0,.5);if(s.kind==='ship')spaceWreck(s.u,s);else deathPieces(s);}
  }
  trial.dying=list.filter(s=>!s.done);
 }
 // The dying as the renderer draws them, whole and as they stand.
-function deathDraw(){return (trial.dying||[]).flatMap(s=>s.crack>0&&s.g._break?deathPiecesDraw(s):[{key:s.key,id:'d'+s.seed,pos:tv.sub(s.pos,trial.P),rot:s.R,...(s.links?{links:s.links}:{}),foils:s.foils,turrets:s.turrets,char:s.char,flash:s.flash,glow:0,hatchOpen:0,dead:false,stretch:1}]);}
+function deathDraw(){return (trial.dying||[]).flatMap(s=>s.crack>0&&s.g._break?deathPiecesDraw(s):[{key:s.key,id:'d'+s.seed,pos:tv.sub(s.pos,trial.P),rot:s.R,...(s.links?{links:s.links}:{}),foils:s.foils,turrets:s.turrets,char:s.char,glow:0,hatchOpen:0,dead:false,stretch:1}]);}
 // A ship on the point of parting: its pieces where they were, the tears between them glowing.
-function deathPiecesDraw(s){const B=s.g._break,ids=s.links&&s.g.wreck.out;s.on=s.on||new Map(s.turrets.map(t=>[t,wreckTurret(s.g,B,t)]));return [...(ids?.length?[{key:s.key,pos:tv.sub(s.pos,trial.P),rot:s.R,links:s.links,only:ids,foils:s.foils,turrets:s.turrets.filter(t=>s.on.get(t)===null),char:s.char,wreck:true,flash:s.flash,glow:0,hatchOpen:0,dead:false,stretch:1}]:[])/* what hangs on it by joints */,...B.pieces.flatMap((q,i)=>!q||s.gone.has(i)?[]:[{key:s.key,pos:tv.add(tv.sub(s.pos,trial.P),trialApply(s.R,tv.sub(q.mid,s.g.center))),rot:s.R,center:q.mid,piece:{B,i,heat:s.crack},foils:s.foils,turrets:s.turrets.filter(t=>s.on.get(t)===i),char:s.char,wreck:true,flash:s.flash,glow:0,hatchOpen:0,dead:false,stretch:1}])];}
+function deathPiecesDraw(s){const B=s.g._break,ids=s.links&&s.g.wreck.out;s.on=s.on||new Map(s.turrets.map(t=>[t,wreckTurret(s.g,B,t)]));return [...(ids?.length?[{key:s.key,pos:tv.sub(s.pos,trial.P),rot:s.R,links:s.links,only:ids,foils:s.foils,turrets:s.turrets.filter(t=>s.on.get(t)===null),char:s.char,wreck:true,glow:0,hatchOpen:0,dead:false,stretch:1}]:[])/* what hangs on it by joints */,...B.pieces.flatMap((q,i)=>!q||s.gone.has(i)?[]:[{key:s.key,pos:tv.add(tv.sub(s.pos,trial.P),trialApply(s.R,tv.sub(q.mid,s.g.center))),rot:s.R,center:q.mid,piece:{B,i,heat:s.crack},foils:s.foils,turrets:s.turrets.filter(t=>s.on.get(t)===i),char:s.char,wreck:true,glow:0,hatchOpen:0,dead:false,stretch:1}])];}
 // The end of a walker, a vehicle or a small craft: the blast, and the parts it comes to. A walker's legs and head, and what turns on any vehicle, are parts of their own (the links of its model); a craft goes in its wings, nose and tail.
 function deathPieces(s){
  const up=tv.norm(s.pos),low=!trialSys().noBody&&tv.len(s.pos)-trialSys().planet.radius<s.L*1.5&&s.kind!=='craft',b=s.a.bounds,c=s.g.center,mid=tv.add(s.pos,trialApply(s.R,tv.sub(s.body?[(s.body[0]+s.body[3])/2,(s.body[1]+s.body[4])/2,(s.body[2]+s.body[5])/2]:c,c))),L=s.L,pieces=[];
