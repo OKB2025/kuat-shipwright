@@ -50,7 +50,7 @@ flight.run(`const sndPick=(...n)=>n[0],shotSoon=nothing,unitFoilDeployments=()=>
 ${cut('function trialExplosion(','const spaceAtt=')}${cut('const fireAnchorCache','\n')}${cut('function fireAnchors(','// ---------- v21 superweapons in the 3D battle ----------')}`);
 const {trial,call,view,sounds,RADIUS}=flight,high=p=>C.len(p)-RADIUS,I9=[1,0,0,0,1,0,0,0,1];
 // One frame of what the page does with the dying and their wrecks.
-const frame=dt=>{flight.x.dt=dt;flight.run('trialFxStep(dt);trialWrecksStep(dt);deathStep(dt);trialPuffStep(dt);spaceDeaths();');},frames=(s,each)=>{for(let i=0;i<Math.round(s*60);i++){frame(1/60);each?.(i/60);}};
+const frame=dt=>{flight.x.dt=dt;flight.run('trialFxStep(dt);trialWrecksStep(dt);deathStep(dt);trialPuffStep(dt);fxGreatStep(dt);fxHitStep(dt);fxWoundsQ(dt);spaceDeaths();');},frames=(s,each)=>{for(let i=0;i<Math.round(s*60);i++){frame(1/60);each?.(i/60);}};
 // A battle on the ground of the trial (or up in space) with one other unit of the design, about to be lost.
 async function stage(s,{len,space=0,p={},...unit}={}){
  const t=await flight.start(s),geometry=G.fleetGeometry(s,{trial:true}),b=geometry.bounds;flight.x.asset={key:'other',geometry};flight.run(`fleet.assets.set('other',asset);view.fleetCache.set('other',asset.geometry);view.fleetCache.set(trial.asset.key,trial.asset.geometry);`);
@@ -64,23 +64,47 @@ test('a walking target shot down on the ground: its fall, the blow, then the bla
  assert.equal(t.dying.length,1);const s=t.dying[0];assert.equal(s.kind,'walker');assert.deepEqual([...new Set(s.fall.joints.filter(j=>j.broken).map(j=>j.leg))].map(i=>s.rig.legs[i].foot.c[0]>4),[true,true],'the two fore legs, under the section that was lost, are gone');
  const drawn=plain(call('deathDraw'))[0];assert.deepEqual([drawn.key,drawn.dead,drawn.links.length],['other',false,s.rig.links.length],'it is drawn as it falls, whole');
  let burst=null,at=0;frames(8,now=>{if(!burst&&t.wrecks.length){burst=[...t.wrecks];at=now;}});assert.ok(at>1.5&&at<5,`it blows up after ${at} s`);assert.ok(sounds.some(q=>q.name==='walker_step'),'the blow is heard');assert.ok(sounds.some(q=>q.name==='explosion_large'));
- // Four legs, the head with the guns on it, and the body in two.
- const only=plain(burst.map(q=>[...q.only].sort((a,b)=>a-b)));assert.equal(burst.length,7);assert.equal(only.filter(o=>o.length===1&&o[0]===-1).length,2);const rest=only.filter(o=>o[0]!==-1).flat().sort((a,b)=>a-b);assert.deepEqual(rest,Array.from({length:s.rig.links.length},(_,i)=>i),'every link goes with one part');
+ // Four legs and the head with the guns on it by themselves, and the body in its own parts. 2026-12-25 (user「輪切りでは無くパーツごとに分裂」): it was 7 wrecks, the body cut in two.
+ const only=plain(burst.filter(q=>q.only).map(q=>[...q.only].sort((a,b)=>a-b))),body=burst.filter(q=>q.piece);assert.equal(only.length,5);assert.equal(only.length+body.length,burst.length);assert.ok(body.length>=2&&body.length<=18,'parts of the body: '+body.length);assert.equal(new Set(body.map(q=>q.piece.i)).size,body.length);const rest=only.flat().sort((a,b)=>a-b);assert.deepEqual(rest,Array.from({length:s.rig.links.length},(_,i)=>i),'every link goes with one part');
  frames(20);for(const q of t.wrecks){assert.equal(q.still,true,'it lies still');assert.ok(high(q.pos)>0&&high(q.pos)<3,'on the ground: '+high(q.pos));}assert.ok(t.puffs.some(q=>q.k>.1&&q.heat<1),'they smoke');
  call('trialPuffSet');assert.ok(view.puffList.length>0&&view.puffList.every((q,i,l)=>!i||l[i-1].d>=q.d),'drawn from the farthest to the nearest');
  // At last they are gone, and nothing of them is left to draw.
  frames(80);assert.equal(t.wrecks.length,0);frames(9);assert.equal(t.puffs.length,0);flight.stop();assert.deepEqual([t.dying.length,t.wrecks.length,t.puffs.length],[0,0,0]);
 });
 
-test('a small craft goes in four parts, at once when two sections are gone, spinning on fire when it is one; there is no smoke in space',async()=>{
+test('a small craft goes in its own parts, at once when two sections are gone, spinning on fire when it is one; there is no smoke in space',async()=>{
  const w=made();for(const [lost,least,most] of [[[1,3],0,.2],[[4],.45,2.3]]){const {t,u}=await stage(w.s,{space:9e5,p:{len:9}});u.dead=true;u.fate='hull';u.secLost=lost;frame(1/60);const s=t.dying[0];assert.equal(s.kind,'craft');const R=[...s.R];let at=null;frames(3,now=>{if(at===null&&t.wrecks.length)at=now;if(at===null&&now>.2)assert.ok(C.dot(R.slice(3,6),s.R.slice(3,6))<.99,'it rolls');});
-  assert.ok(at>=least&&at<=most,`${lost}: ${at} s`);assert.equal(t.wrecks.length,4);assert.ok(t.wrecks.every(q=>q.lo&&!q.still));assert.ok(t.puffs.every(q=>q.k===0),'fire only');const P=t.wrecks.map(q=>[...q.pos]);frames(1);assert.ok(t.wrecks.every((q,i)=>C.len(C.sub(q.pos,P[i]))>1),'they fly apart');flight.stop();}
+  assert.ok(at>=least&&at<=most,`${lost}: ${at} s`);assert.ok(t.wrecks.length>=3&&t.wrecks.every(q=>(q.piece||q.only)&&!q.still),'2026-12-25 it was four boxes cut out of it: '+t.wrecks.length);assert.ok(t.puffs.every(q=>q.k===0),'fire only');const P=t.wrecks.map(q=>[...q.pos]);frames(1);assert.ok(t.wrecks.every((q,i)=>C.len(C.sub(q.pos,P[i]))>1),'they fly apart');flight.stop();}
 });
 
 test('a ship burns along its length before it parts; one that falls out of the sky stays whole; one that is scuttled goes at once',async()=>{
- const w=made();let {t,u}=await stage(w.s,{len:600,space:9e5});u.dead=true;u.fate='hull';u.secLost=[2];frame(1/60);const s=t.dying[0];assert.equal(s.kind,'ship');assert.ok(s.T>1.8&&s.T<3.2,s.T);let n=0,last=0;frames(s.T-.2,()=>{if(t.fx.length>last)n++;last=t.fx.length;});assert.ok(n>10,`${n} blasts on the way`);assert.equal(t.wrecks.length,0);frames(.5);assert.ok(t.wrecks.length>=2);flight.stop();
- ({t,u}=await stage(w.s,{len:600,space:9e5}));u.dead=true;u.fate='fall';frame(1/60);assert.deepEqual([t.dying.length,t.wrecks.length],[0,1]);const q=t.wrecks[0],from=high(q.pos);assert.equal(q.lo,undefined,'whole');frames(10);assert.ok(from-high(q.pos)>300,'and falls: '+(from-high(q.pos)));flight.stop();
+ const w=made();let {t,u}=await stage(w.s,{len:600,space:9e5});u.dead=true;u.fate='hull';u.secLost=[2];frame(1/60);const s=t.dying[0];assert.equal(s.kind,'ship');assert.ok(s.T>1.8&&s.T<3.2,s.T);let n=0,last=0;frames(s.T-.2,()=>{if(t.fx.length>last)n++;last=t.fx.length;});assert.ok(n>10,`${n} blasts on the way`);
+ // 2026-12-25 (user「輪切りでは無くパーツごとに分裂や巨大な爆発」): parts of it leave it while it burns, the rest is drawn in its pieces with the tears glowing; at the end what is left parts, every piece once.
+ const plan=u.key&&flight.x.asset.geometry._break,own=plan.pieces.filter(Boolean).length,before=t.wrecks.map(q=>q.piece.i);assert.ok(before.length>0&&before.length<own,`${before.length} of ${own} gone before the end`);const left=plain(call('deathDraw')).filter(q=>q.piece);assert.equal(left.length,own-before.length);assert.ok(left.every(q=>q.piece.heat>0&&!before.includes(q.piece.i)));assert.equal(t.shocks.length,0);
+ frames(.5);assert.equal(t.dying.length,0);assert.deepEqual(plain(t.wrecks.map(q=>q.piece.i).sort((a,b)=>a-b)),plain(plan.pieces.map((q,i)=>q?i:-1).filter(i=>i>=0)));assert.ok(t.wrecks.every(q=>q.lo===undefined),'no slices');
+ assert.ok(t.shocks.some(q=>q.kind===1)&&t.shocks.some(q=>q.kind===2),'a shell and a ring of light run out');assert.ok(t.booms.length>0,'more blasts follow');assert.ok(call('fxBlastLight').r>0,'and it lights what is about it');frames(12);assert.deepEqual([t.shocks.length,t.booms.length,call('fxBlastLight')],[0,0,null],'and all of it is over');flight.stop();
+ ({t,u}=await stage(w.s,{len:600,space:9e5}));u.dead=true;u.fate='fall';frame(1/60);assert.deepEqual([t.dying.length,t.wrecks.length],[0,1]);const q=t.wrecks[0],from=high(q.pos);assert.deepEqual([q.piece,q.only],[undefined,undefined],'whole');frames(10);assert.ok(from-high(q.pos)>300,'and falls: '+(from-high(q.pos)));flight.stop();
  ({t,u}=await stage(w.s,{len:600,space:9e5}));u.dead=true;u.fate='scuttle';u.secLost=[2];frame(1/60);assert.equal(t.dying.length,0);assert.ok(t.wrecks.length>=2);flight.stop();
+});
+
+test('what a design comes apart into: every triangle belongs to one piece at every point of it, each part of the design to the same one; the plan is made once',()=>{
+ const w=made(),g=G.fleetGeometry(w.s,{trial:true}),plate=C.newShip({L:900,W:320,H:140,prof:'wedge'},'艦','cruiser'),ship=G.fleetGeometry(plate);
+ for(const a of [g,ship]){const q=G.wreckParts(a),B=G.breakUp(a,q),K=q.seeds.length;assert.ok(B.pieces.filter(Boolean).length>=2,'more than one: '+B.pieces.length);assert.equal(B.pieces.length,q.count);
+  let points=0;for(const [name,l] of Object.entries(B.lists)){const geo=a.meshes[name].geo,key=(i,j,k)=>i+','+j+','+k,by=new Map(),out=new Set(q.out.flatMap(i=>(a.links[i].spans[name]||[]).flatMap(([s,n])=>Array.from({length:n/3},(_,t)=>s/3+t))));
+   l.runs.forEach((r,p)=>{for(const [s,n,torn] of [[r[0],r[1],false],[r[2],r[3],true]])for(let i=s;i<s+n;i+=3){const k=key(l.idx[i],l.idx[i+1],l.idx[i+2]);if(!by.has(k))by.set(k,[]);by.get(k).push({p,torn});}});
+   const seen=new Map();for(let t=0;t<geo.ni/3;t++){const I=[geo.idx[t*3],geo.idx[t*3+1],geo.idx[t*3+2]],k=key(...I),rows=by.get(k)||[];if(out.has(t))continue;seen.set(k,(seen.get(k)||0)+1);assert.ok(rows.length>0,`${name} ${t} is in no piece`);if(rows.some(r=>!r.torn)){assert.equal(new Set(rows.map(r=>r.p)).size,1,`${name} ${t}`);continue;}
+    // A torn one: where the tear does not wander, the cell a point lies in is among those it is drawn with.
+    for(const [u,v] of [[.33,.33],[.02,.02],[.96,.02],[.02,.96],[.5,.48],[.1,.6]]){const P=[0,1,2].map(i=>geo.pos[I[0]*3+i]*(1-u-v)+geo.pos[I[1]*3+i]*u+geo.pos[I[2]*3+i]*v),at=B.cellOf(P).i;assert.ok(at<K&&rows.some(r=>r.p===at),`${name} ${t}: cell ${at} of ${rows.map(r=>r.p)}`);assert.equal(Array.from({length:K},(_,i)=>B.has(i,...P)).filter(Boolean).length,1);points++;}}}
+  assert.ok(points>0||!K,'great structures are torn');}
+ // Once for a design, a little at a time while there is time for it.
+ flight.x.g=ship;flight.run('g._break=null;globalThis.one=wreckPlan(g);globalThis.two=wreckPlan(g);');assert.ok(flight.run('one&&one===two'));
+});
+
+test('a hit is a blast where it struck, as great as the shot, thrown out from the skin; hits beyond the count are one flash; the smoke of the dying keeps its place',async()=>{
+ const w=made(),{t}=await stage(w.s,{space:9e5}),at=C.add(t.P,[60,0,0]),hit=o=>{t.fx.length=t.puffs.length=0;t.hitQuota=null;flight.x.o={pos:at,n:[-1,0,0],way:[1,0,0],L:900,look:'hull',...o};flight.run('fxHit(o)');return {fx:t.fx.length,puffs:t.puffs.length,size:Math.max(...t.fx.map(q=>q.size))};};
+ assert.ok(hit({E:1e-7}).size<4);const big=hit({E:200});assert.ok(big.size>50&&big.size<500);assert.ok(big.puffs>=4&&big.fx>10);assert.ok(t.puffs.every(q=>C.dot(q.vel,[-1,0,0])>0),'fire goes out, not into the hull');assert.equal(hit({E:200,look:'shield'}).puffs,0,'nothing burns on a field');assert.ok(hit({E:200,war:true}).size>big.size);
+ // 400 at once: no more than the limit in full, and what a dying unit smokes stays.
+ t.fx.length=0;t.hitQuota=null;t.puffs=Array.from({length:300},()=>({pos:[...at],vel:[0,0,0],r0:1,r1:2,max:9,life:9,seed:.5}));flight.run('for(let i=0;i<400;i++)fxHit(o)');assert.equal(t.puffs.filter(q=>!q.hit).length,300);assert.ok(t.puffs.length<=480&&t.fx.length<2500,`${t.puffs.length} ${t.fx.length}`);flight.stop();
 });
 
 test('the flown unit is seen to end like any other, and the result waits for it',async()=>{
