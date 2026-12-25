@@ -108,6 +108,22 @@ test('low over a world an automatic gun passes over an enemy behind a hill or a 
  assert.ok(hid>n*.15&&hid<n*.85,`${hid} of ${n} hidden`);assert.ok(odd<=n*.01,odd+' answers differ from the round');
  Object.assign(t,{low:false,P:old.P,sysKey:old.sysKey,chart:old.chart});view.city=old.city;view.land=old.land;
 });
+test('beside a shipyard ring an automatic gun passes over an enemy on the other side of it, where a round would end (merge with the ring of Kuat, 2026-12-25)',async()=>{
+ const t=await flown(),{G,view}=flight,old={P:t.P,sysKey:t.sysKey},R=5.2e6;let seed=9;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,by=(P,q)=>C.add(P,q);
+ run(`SYSTEMS.kuat={key:'kuat',name:'クワット',planet:{radius:${R},kind:1,axis:[.2,.95,.24],ring:[1.16,1.25]},sun:[-.384,.5,.776],altitude:180000};view.yardOn=p=>p.yard>1`);t.sysKey='kuat';
+ try{const Y=G.yardOf({radius:R,axis:[.2,.95,.24],yard:1.205}),A=[2600,1300,0],B=[4200,3900,0];
+  // A place in the open beside the ring, with a deck between it and the nearer enemy and none before the farther one.
+  const clear=(P,q)=>[-250,0,250].every(a=>[-150,150].every(b=>!G.yardStruck(Y,by(P,[a,0,b]),by(P,q),true))),shut=(P,q)=>[-250,0,250].every(a=>[-150,150].every(b=>{const k=G.yardStruck(Y,by(P,[a,0,b]),by(P,q),true);return k&&k.t<.85;}));
+  let P=null;for(let n=0;n<6000&&!P;n++){const o=G.yardOut(Y,Math.floor(rnd()*Y.n),[(rnd()-.5)*Y.L,(rnd()-.5)*12000,(rnd()-.5)*40000]);if(!G.yardPush(Y,o,700)&&shut(o,A)&&clear(o,B))P=o;}
+  assert.ok(P,'such a place');t.P=P;const a=foe('a',A),c=foe('c',B),look=[1,.6,0];assert.equal(!!t.low,false);
+  assert.ok(fight(8,{look}).includes(12));assert.equal(at(12).autoFoe.id,'c');t.targets=[a];for(const g of t.turrets)g.autoFoe=null;assert.deepEqual(fight(6,{look}).filter(id=>SMALL.includes(id)),[]);assert.equal(at(12).autoFoe.id,'a','laid on it');
+  // With the planet gone there is no ring, and it is fired at.
+  t.planetGone='kuat';assert.ok(fight(6,{look}).includes(12));t.planetGone=null;
+  // What it takes for hidden is what a round flown along that line ends on; far from the ring nothing is asked.
+  let hid=0,n=0,odd=0;for(let i=0;i<240;i++){const w=[rnd()-.5,rnd()-.5,rnd()-.5],d=C.norm(w),l=1500+rnd()*20000,says=call('trialGroundOnLine',t.P,d,l);x.b={pos:[...t.P],vel:d,life:9,tt:1};let ended=false;for(let k=0;k<l&&!ended;k+=150){x.b.prev=x.b.pos;x.b.pos=C.add(t.P,C.mul(d,Math.min(l,k+150)));run('trialYardCut(b)');ended=!!x.b.yard;}n++;if(says)hid++;if(says!==ended)odd++;}
+  assert.ok(hid>n*.1&&hid<n*.9,`${hid} of ${n} hidden`);assert.ok(odd<=n*.01,odd+' answers differ from the round');assert.equal(call('trialLandNear'),true);t.P=[0,R+180000,0];assert.equal(call('trialLandNear'),false);
+ }finally{Object.assign(t,{P:old.P,sysKey:old.sysKey,planetGone:null});view.yardOn=undefined;}
+});
 test('an enemy that can be hit is found close beside a hidden one, and is not written off by a late answer about the line of fire',async()=>{
  const t=await flown(),gun=at(12),dir=q=>call('tv.norm',q.map((v,i)=>v-t.P[i])),towards=(q,deg)=>(id,d)=>{const u=dir(q.pos);return d[0]*u[0]+d[1]*u[1]+d[2]*u[2]>Math.cos(deg*Math.PI/180);},turn=(deg,r)=>[r*Math.cos(deg*Math.PI/180),1300,r*Math.sin(deg*Math.PI/180)];
  // 8 degrees apart: nearer to the hidden one than the 12 degrees by which a gun at first keeps clear of a line found blocked.
