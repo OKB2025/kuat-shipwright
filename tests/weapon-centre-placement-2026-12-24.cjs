@@ -228,6 +228,12 @@ test('#217 a left/right pair moves as a pair and is not drawn into the middle',(
  y.run('st.fitPairEdit=false');assert.equal(m.drag(a,100,r*.5),'moved');near(a.p[2],r*.5,1e-6);assert.equal(b.p[0],90);y.run("st.alignment='vertical'");assert.equal(m.drag(a,100,9),'moved');assert.equal(a.p[2],0);near(b.p[2],-r*.5,1e-6);
 });
 
+test('#217 the alignment and the middle are for weapons: a bridge or window pod of an older save is seated at the pointer as before',()=>{
+ const y=yard(['deck'],{alignment:'vertical',mirror:true});y.down(60,4);const [f]=y.place();settled(f);const m=mover(y);y.run('let asked=0;const align0=alignFitPoint;alignFitPoint=(...a)=>{asked++;return align0(...a);};');
+ assert.equal(m.drag(f,90,5),'moved');assert.equal(y.run('asked'),1);assert.equal(f.p[2],0);
+ for(const k of ['brS','podBridge']){const g={id:90,k,p:[60,40,30],n:[0,1,0],a:2,base:0,ped:0};y.ship.fits.push(g);m.drag(g,90,5);assert.equal(y.run('asked'),1,k);y.ship.fits.pop();}
+});
+
 test('#217 a drag that ends where no face lies on the chosen plane says so once, as a new placement does',()=>{
  const run=results=>{const said=[],cx=vm.createContext({C,said,results});vm.runInContext(`let itemDrag={list:'fits',id:1,moving:true,pendingHit:null},dragSnap=null;const ship={fits:[{id:1,k:'twin55',p:[0,0,0]}]},toast=t=>said.push(t),fitAlignRefused=()=>'no face on the plane',touch=()=>{},endDrag=touch,scheduleStats=touch,renderPanel=touch,requestDraw=touch,fitInteriorNotice=touch,fitInteriorShort=()=>false,fitLinks=()=>[],seatFitMove=()=>results.shift();`+fn('dragSeatPending')+fn('dragItemEnd')+`while(results.length){itemDrag.pendingHit={p:[0,0,0],n:[0,1,0]};dragSeatPending(itemDrag);}dragItemEnd(false);`,cx);return [...said];};
  const moved={status:'moved',interior:[]},refused={status:'refused',interior:[]};

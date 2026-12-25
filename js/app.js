@@ -4734,7 +4734,7 @@ function fitInteriorShort(f) {
   } catch (e) { return false; }
 }
 // 2026-12-25 #217 (user「新規設置だと中央配置が行けるけど移動させると駄目になる」): a weapon that is moved takes the middle by the rules of a newly placed one (alignFitPoint): the plane chosen
-// under 配置位置を揃える, and with 左右対称 on the centreline where it reaches over it.
+// under 配置位置を揃える, and with 左右対称 on the centreline where it reaches over it. The bridges and window pods of older saves move as before: the alignment is offered for weapons only.
 function fitOnCentre(f) { return !!f && Math.abs(f.p[2]) <= 1e-3; }
 // A copy of f seated straight at a point with a face normal, as moveFitTo seats it; null where it does not stand.
 function fitSeatedAt(f, p, n) { const g = JSON.parse(JSON.stringify(f)); seatFit(g, p, C.FITS[f.k].cat === 'w' ? weaponPlacementNormal(f.k, n, fitMountMode(f)) : n); return g.float ? null : g; }
@@ -4747,7 +4747,7 @@ function fitCentredSeat(f, g) {
 // The shared seat step. target: {axis, value} for a slider, {hit} for a drag. Moves the fitting and its mirror
 // twins together or not at all. Returns {status:'moved'|'refused'|'legacy', interior:[ids], align: no face lies on the chosen plane}.
 function seatFitMove(f, target) {
-  const mode = fitSeatMode(f), given = target.hit, at = given ? alignFitPoint(given, f.k, f) : null;
+  const mode = fitSeatMode(f), given = target.hit, weapon = C.FITS[f.k].cat === 'w', at = given && weapon ? alignFitPoint(given, f.k, f) : given;
   if (given && !at) return {status: 'refused', interior: [], align: true};
   if (!mode) {
     if (given) moveFitTo(f, at.p, at.n);
@@ -4759,7 +4759,7 @@ function seatFitMove(f, target) {
   if (given && at !== given) { g = fitSeatedAt(f, at.p, at.n); centred = !!g && fitOnCentre(g); }
   if (g) ;
   else if (given) {
-    if (st.alignment && st.alignment !== 'none' && at !== given) return {status: 'refused', interior: []};
+    if (st.alignment && st.alignment !== 'none' && at !== given) return {status: 'refused', interior: [], align: true};
     const h = given;
     if (mode.surface) g = fitSeatNear(f, h.p, h.n ? (C.dot(h.n, h.n) > 0 ? C.norm(h.n) : null) : prev, null, 4);
     if (!g) g = fitSeatNear(f, h.p, mode.surface ? prev : null, null, fitSeatReach(f));
@@ -4772,7 +4772,7 @@ function seatFitMove(f, target) {
       if (Math.abs(den) > .2) { const t = -prev[ax] * d / den; for (let i = 0; i < 3; i++) if (i !== ax) q[i] += u[i] * t; }
     }
     g = fitSeatNear(f, q, prev, ax, fitSeatReach(f));
-    if (g && !ax && !f.float && fitOnCentre(f) && fitOnCentre(g)) { g = fitCentredSeat(f, g); centred = true; }
+    if (g && weapon && !ax && !f.float && fitOnCentre(f) && fitOnCentre(g)) { g = fitCentredSeat(f, g); centred = true; }
   }
   if (!g) return {status: 'refused', interior: []};
   const placed = [[f, g]];
@@ -6987,7 +6987,7 @@ function fitPositionSliders(f){
     const axis=side?['fitX','前後 X',0]:['fitZ','左右 Z',2],v=f.p[axis[2]];
     return `<h4>位置</h4><div class="sliders">${metreSlider(axis[0],axis[1],v,Math.floor(c[axis[2]]-span),Math.ceil(c[axis[2]]+span))}${metreSlider('fitY','高さ Y',f.p[1],Math.floor(y0),Math.ceil(y1))}</div><p class="note">取り付けた壁に沿って動きます。3D画面でポッドをドラッグしても動かせます。</p>`;
   }
-  return `<h4>位置</h4><div class="sliders">${metreSlider('fitX','前後 X',f.p[0],Math.min(f.p[0],pb[0]),Math.max(f.p[0],pb[3]))}${metreSlider('fitZ','左右 Z',f.p[2],Math.min(f.p[2],pb[2]),Math.max(f.p[2],pb[5]))}</div>${st.alignment&&st.alignment!=='none'?`<p class="note" data-fit-align-note>配置位置を揃える：${esc(C.ALIGNMENTS[st.alignment])}。ドラッグでもこの位置に揃います。 <button type="button" class="btn sm" data-placementalign="none">自由配置に戻す</button></p>`:''}<p class="note">面に沿って据え直します。3D画面で装備をドラッグしても動かせます。</p>${C.FITS[f.k].cat==='w'&&typeof alignmentControls==='function'?alignmentControls(true):''}`;
+  return `<h4>位置</h4><div class="sliders">${metreSlider('fitX','前後 X',f.p[0],Math.min(f.p[0],pb[0]),Math.max(f.p[0],pb[3]))}${metreSlider('fitZ','左右 Z',f.p[2],Math.min(f.p[2],pb[2]),Math.max(f.p[2],pb[5]))}</div>${C.FITS[f.k].cat==='w'&&st.alignment&&st.alignment!=='none'?`<p class="note" data-fit-align-note>配置位置を揃える：${esc(C.ALIGNMENTS[st.alignment])}。ドラッグでもこの位置に揃います。 <button type="button" class="btn sm" data-placementalign="none">自由配置に戻す</button></p>`:''}<p class="note">面に沿って据え直します。3D画面で装備をドラッグしても動かせます。</p>${C.FITS[f.k].cat==='w'&&typeof alignmentControls==='function'?alignmentControls(true):''}`;
 }
 function fitPairHTML(f){
   const find=id=>id==null?null:ship.fits.find(q=>q.id===id),tw=find(f.tw),vt=find(f.vt),vtw=(vt&&find(vt.tw))||(tw&&find(tw.vt)),n=[tw,vt,vtw].filter(Boolean).length;if(!n)return '';
