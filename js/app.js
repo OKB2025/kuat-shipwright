@@ -9169,7 +9169,7 @@ function trialCruiseHTML(u){
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
  trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
- if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,level:false,t:0,last:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,chart:null});if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
+ if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,level:false,t:0,last:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,chart:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:TRIAL_FIELD}:null});if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.rec={top:0,accel:null,run:null,turn:null,turnSpeed:0};trial.gun={shots:0,hits:0,kills:0,missiles:0};for(const l of trial.launchers){l.reload=0;l.queue=0;l.next=0;if(l.ammo0!=null)l.ammo=l.ammo0;}
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
  const bank=trial.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);trial.energy={E:bank,cap:bank};trial.engF=0;trial.thrustWant=0;trial.mainThrustShare=0;trial.steeringWant=0;trial.turnUse=0;trial.power=null;trial.propulsion=null;
@@ -9186,7 +9186,7 @@ function trialReset(){
 // vehicle takes place on Coruscant's surface. trial.ground: this trial is held there. trial.still: the vehicle has no acceleration of its own
 // (driving on wheels and legs is not worked out yet), so it stands where it was put and only its guns are tried. A vehicle with nozzles moves
 // by the same rules as every craft (「リパルサーは a」: 今の航空機と同じくノズルで進む); the ground only stops it from sinking.
-const TRIAL_GROUND_SYS='coruscant';
+const TRIAL_GROUND_SYS='coruscant',TRIAL_FIELD=7000/* m ★: the open field about the start of the vehicles' trial; the city begins beyond it */;
 const trialVehicle=()=>!!ship&&C.shipClassOf(ship).id==='vehicle';
 const trialReactorOn=()=>(trialProfile()?.grid?.P??S?.power??0)>0;/* W, of the reactors, the charging zones (2026-12-23 #192) or the panels; a design without power has nothing to try */
 // How far the lowest corner of the model's box lies below its centre (trial.P), along the local vertical, for the attitude given.
@@ -9212,6 +9212,7 @@ function trialSurfaceHit(origin,axis,range){
 function trialGroundCut(b){
  if(!(trial.ground||trial.low)||!(b.life>0))return;const s=tv.sub(b.pos,b.prev),l=tv.len(s),t=l>0?trialSurfaceHit(b.prev,tv.scale(s,1/l),l):null;
  b.gnd=t!=null;if(b.gnd)b.pos=tv.add(b.prev,s,t/l);
+ if(typeof trialCityOn==='function'&&trialCityOn())trialCityCut(b);
 }
 function trialGroundStrike(b){if(!b.gnd||!(b.life>0))return;b.life=0;spaceImpact(b.pos,[0,0,0],null,C.clamp(trial.p.len*.08,.6,8),b.vel&&b.tt>0?{E:b.tt,way:tv.norm(b.vel),n:tv.norm(b.pos),look:'ground',war:b.kind==='missile'||!!b.msl}:undefined);}
 // The marks stand within the reach of the vehicle's guns (of its missiles, when it has no gun; of a fighter's laser, when it has neither),
@@ -9578,6 +9579,7 @@ function trialStep(dt){
  const up=tv.norm(trial.P),floor=trialSys().planet.radius+(typeof trialLowest==='function'?trialLowest():trialSys().floor)/* 2026-12-25 down to the ground (it was held 34 to 300 km up) */;trial.warn='';if(unit?.out){trial.controlBrake=false;trial.controlSpeed=null;}/* 2026-12-09 #97 (regression review) a ship out of action is not under the governor (trialControlAccel is not run for it): its last state does not stay on the HUD */
  if(trial.ground)trialGroundHold(!!unit?.out&&lift<1);/* #181 */else if(trialSys().noBody);else if(tv.len(trial.P)<floor){trial.P=tv.scale(up,floor);const vr=tv.dot(trial.V,up);if(vr<0){trial.V=tv.add(trial.V,up,-vr);if(unit?.out)trial.fell=Math.max(trial.fell||0,-vr);}trial.warn=typeof trialGasWorld==='function'&&trialGasWorld()?'雲の底：これ以上は降下できません':'地表：これ以上は降下できません';}
  else if(typeof trialAirWarning==='function')trial.warn=trialAirWarning(up,tv.len(trial.P)-floor);
+ if(typeof trialCityHold==='function')trialCityHold();
  trialSpaceHold();
  trial.vf=tv.dot(trial.V,f);
  const d=trial.dust,H=d.H,mv=tv.scale(trial.V,dt);for(let i=0;i<d.pos.length;i+=3)for(let j=0;j<3;j++){let x=d.pos[i+j]-mv[j];if(x>H)x-=2*H*Math.ceil((x-H)/(2*H));else if(x<-H)x+=2*H*Math.ceil((-H-x)/(2*H));d.pos[i+j]=x;}
@@ -10097,7 +10099,7 @@ function trialLoop(now){
  // The stars stretch around the direction of travel; the tunnel covers them.
  const j=trial.jump,dir=j?.dir||trialCol(trial.R,0),hk=trialTunnelK(j);
  const hyper=tunnel?{dir,time:j.t,k:hk}:null,sky={dir,s:trialStreak(),k:1};
- if(view.draw({fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle,blast:typeof fxBlastLight==='function'?fxBlastLight():null,planet:hk>=1||trialSys().noBody?null:trialPlanet(),bodies:hk>=1?null:trialSceneBodies(),hyper,sky,noDust:trialFast()||tunnel||!!trial.ground||trial.air0>.01,ground:trial.ground?{P:trial.P,R:trialSys().planet.radius,sun:trialSys().sun}:hk>=1||typeof trialAirView!=='function'?null:trialAirView()/* #181; 2026-12-25 */})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
+ if(view.draw({fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle,blast:typeof fxBlastLight==='function'?fxBlastLight():null,planet:hk>=1||trialSys().noBody?null:trialPlanet(),bodies:hk>=1?null:trialSceneBodies(),hyper,sky,noDust:trialFast()||tunnel||!!trial.ground||trial.air0>.01,ground:trial.ground?{P:trial.P,R:trialSys().planet.radius,sun:trialSys().sun,clear:trial.field}:hk>=1||typeof trialAirView!=='function'?null:trialAirView()/* #181; 2026-12-25 */})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
  trialAdaptScale(real);if(dt>0)shotTick(now);
  const hud=$('#trialHud'),fl=hud?.querySelector('[data-th="flash"]'),hf=hud?.querySelector('[data-th="hit"]');if(fl)fl.style.opacity=trial.flash.toFixed(3);if(hf)hf.style.opacity=(trial.hitFlash*.8).toFixed(3);
  trialMarkers();try{voy3DOrderLayer();}catch(e){console.error(e);}/* the guides are not the renderer: their failure does not stop the view */trialCockpitHud();if(trial.battle)hitcamStep(now);
@@ -10603,9 +10605,14 @@ function trialAirWarning(up,h){
 }
 // The units of a battle, and the escorts: none goes into the ground; what it had of speed downward is lost. One that falls without power does (Core planetFall).
 function trialKeepAbove(pos,vel,p){const s=trialSys(),r=s.planet.radius+(trialGasWorld()?TRIAL_AIR.gas:(p.height||p.len*.2)*.5+trialKeep(p.len)),d=tv.len(pos);if(d>=r)return null;const up=tv.norm(pos),v=vel?tv.dot(vel,up):0;return {pos:tv.scale(up,r),vel:vel&&v<0?tv.add(vel,up,-v):vel};}
+// The same, and out of the buildings.
+function trialKeepClear(pos,vel,p,R){
+ const g=trialKeepAbove(pos,vel,p);if(typeof trialCityOn!=='function'||!trialCityOn())return g;const at=g?.pos||pos,V=g?g.vel:vel,q=trialCityPush(at,R,trialCityBox(p));if(!q)return g;
+ const n=tv.norm(q.by),v=V?tv.dot(V,n):0;return {pos:tv.add(at,q.by),vel:V&&v<0?tv.add(V,n,-v):V};
+}
 function trialGroundHoldBattle(){const B=trial.battle;if(trial.rts||!B?.b||trialSys().noBody||trial.ground)return;
- for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.warp||u.docked||u.fall||!Array.isArray(u.pos))continue;const q=trialKeepAbove(tv.add(B.O,trialApply(B.E,u.pos)),Array.isArray(u.velocity)?trialApply(B.E,u.velocity):null,u.p);if(!q)continue;u.pos=trialApplyT(B.E,tv.sub(q.pos,B.O));if(q.vel)u.velocity=trialApplyT(B.E,q.vel);}}
-function trialGroundHoldEscorts(){if(trial.rts||trial.ground||trialSys().noBody)return;for(const e of trial.escorts||[]){if(!Array.isArray(e.pos)||!e.p)continue;const q=trialKeepAbove(e.pos,e.V,e.p);if(q){e.pos=q.pos;if(q.vel)e.V=q.vel;}}}
+ for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.warp||u.docked||u.fall||!Array.isArray(u.pos))continue;const q=trialKeepClear(tv.add(B.O,trialApply(B.E,u.pos)),Array.isArray(u.velocity)?trialApply(B.E,u.velocity):null,u.p,spaceRotU(B.E,u));if(!q)continue;u.pos=trialApplyT(B.E,tv.sub(q.pos,B.O));if(q.vel)u.velocity=trialApplyT(B.E,q.vel);}}
+function trialGroundHoldEscorts(){if(trial.rts||trial.ground||trialSys().noBody)return;for(const e of trial.escorts||[]){if(!Array.isArray(e.pos)||!e.p)continue;const q=trialKeepClear(e.pos,e.V,e.p,e.R||trial.R);if(q){e.pos=q.pos;if(q.vel)e.V=q.vel;}}}
 // The air a bolt has come through (t/m²), step by step.
 function trialBoltAir(b){const a=trialAirAt(tv.scale(tv.add(b.prev,b.pos),.5));if(a>0)b.airT=(b.airT||0)+C.AIR.rho0*a*tv.len(tv.sub(b.pos,b.prev));}
 // The display: the density as a share of the ground's; and at the range shown, what the air takes from the shots of the guns that fire (the smallest of them), from one part in a hundred up.
@@ -10616,9 +10623,36 @@ function trialAirLossText(d){
 }
 // What the renderer draws the ground and the sky of this world from. chart: the plane its pattern is laid on, kept while the ship is low (it would jump); chosen anew above the height where the ground can be seen.
 function trialAirView(){
- const s=trialSys();if(s.noBody||trial.jump?.phase==='tunnel')return null;const R=s.planet.radius,h=tv.len(trial.P)-R;if(!(h<TRIAL_AIR.view))return null;const up=tv.norm(trial.P),q=trial.chart;
- if(!q||q.key!==s.key||tv.dot(q.up,up)<(h>4e4?.99999:.95)){const e=Math.abs(up[1])<.9?[0,1,0]:[1,0,0],a=tv.norm(tv.cross(e,up));trial.chart={key:s.key,up,a,b:tv.cross(a,up)};}
- return {P:trial.P,R,sun:s.sun,kind:s.planet.kind,a:trial.chart.a,b:trial.chart.b,air:Math.min(1,1.3*Math.pow(trialAirAt(trial.P),.3))};
+ const s=trialSys();if(s.noBody||trial.jump?.phase==='tunnel')return null;const R=s.planet.radius,h=tv.len(trial.P)-R;if(!(h<TRIAL_AIR.view))return null;const q=trialChart();
+ return {P:trial.P,R,sun:s.sun,kind:s.planet.kind,a:q.a,b:q.b,uv:[q.u,q.v],air:Math.min(1,1.3*Math.pow(trialAirAt(trial.P),.3))};
+}
+// The map under the flight: a and b, its two ways (level, at right angles), and u, v, how far along them the ship is (m). It is carried along with the ship, so what stands on the ground stays where it is; a jump begins it anew, from the place's longitude and latitude.
+function trialChart(){
+ const s=trialSys(),R=s.planet.radius,d=tv.len(trial.P),up=tv.scale(trial.P,1/d);let q=trial.chart;const go=q?.key===s.key?tv.sub(trial.P,q.P):null;
+ if(!go||tv.len(go)>2e4){const e=Math.abs(up[1])<.9?[0,1,0]:[1,0,0],a=tv.norm(tv.cross(e,up));return trial.chart={key:s.key,P:[...trial.P],a,b:tv.cross(a,up),u:Math.atan2(trial.P[2],trial.P[0])*R,v:Math.asin(C.clamp(up[1],-1,1))*R};}
+ if(go[0]||go[1]||go[2]){const k=R/d;q.u+=tv.dot(go,q.a)*k;q.v+=tv.dot(go,q.b)*k;q.a=tv.norm(tv.add(q.a,up,-tv.dot(q.a,up)));q.b=tv.cross(q.a,up);q.P=[...trial.P];}
+ return q;
+}
+// ---------- The city (Coruscant) is solid ----------
+// User 2026-12-25「コルサントは地表を覆うビル群や交通の光点を自動生成できるようにして」. What stands where is worked out by the renderer (Gfx.citySquare); where nothing is drawn (no 3D view), nothing stands in the way.
+const trialCityOn=()=>!!view?.city&&(trial.ground||trial.low)&&trialSys().planet.kind===0&&typeof Gfx.cityPush==='function';
+// A place about the planet's centre → [u, v, height].
+function trialCityAt(pos){const R=trialSys().planet.radius;if(trial.ground)return [pos[0],pos[2],tv.len(pos)-R];const q=trialChart(),d=tv.sub(pos,q.P);return [q.u+tv.dot(d,q.a),q.v+tv.dot(d,q.b),tv.len(pos)-R];}
+// A hull is felt as upright rounds in a row along its length, h: its half sizes (length, height, width). → {by: the way out of what it stands in, up: whether it lies on a roof} or null.
+function trialCityPush(pos,R,h){
+ const [u,v,y]=trialCityAt(pos);if(y-Math.hypot(...h)>Gfx.CITY.top)return null;const up=tv.norm(pos),q=trial.ground?{a:[1,0,0],b:[0,0,1]}:trial.chart,f=trialCol(R,0),r=Math.min(h[0],h[2])*.8,n=C.clamp(Math.ceil(h[0]/Math.max(.1,r)),1,7),low=Math.abs(tv.dot(trialCol(R,1),up))*h[1]+Math.abs(tv.dot(trialCol(R,2),up))*h[2]*.5,out=[0,0,0];let any=false;
+ for(let i=0;i<n;i++){const x=n===1?0:(i/(n-1)*2-1)*(h[0]-r),c=tv.scale(f,x),p=Gfx.cityPush(u+tv.dot(c,q.a)+out[0],v+tv.dot(c,q.b)+out[1],r,y+tv.dot(c,up)-low+out[2],trial.field);if(p){any=true;for(let k=0;k<3;k++)out[k]+=p[k];}}
+ return any?{by:tv.add(tv.add(tv.scale(q.a,out[0]),q.b,out[1]),up,out[2]),up:out[2]>Math.hypot(out[0],out[1])}:null;
+}
+const trialCityBox=p=>[p.len/2,(p.height||p.len*.2)/2,(p.width||p.len*.4)/2];
+// The flown ship: it is put back outside the wall or on the roof, and what it had of speed into it is lost.
+function trialCityHold(){
+ if(!trialCityOn())return;const b=trial.asset?.geometry?.bounds,q=trialCityPush(trial.P,trial.R,b?[0,1,2].map(i=>(b[i+3]-b[i])/2):trialCityBox(trial.p));if(!q)return;
+ const n=tv.norm(q.by),v=tv.dot(trial.V,n);if(trial.ground){const up=tv.norm(trial.P);q.by=tv.add(q.by,up,-tv.dot(q.by,up));}trial.P=tv.add(trial.P,q.by);if(v<0){trial.V=tv.add(trial.V,n,-v);if(trialSystemsUnit()?.out&&q.up)trial.fell=Math.max(trial.fell||0,-v);}trial.warn=q.up?'ビルの上：これ以上は降下できません':'ビルに接触';
+}
+// A round ends on the first wall or roof in its way.
+function trialCityCut(b){
+ const p=trialCityAt(b.prev);if(p[2]>Gfx.CITY.top&&tv.dot(tv.sub(b.pos,b.prev),b.prev)>=0)return;const t=Gfx.cityStruck(p,trialCityAt(b.pos),trial.field);if(t==null)return;b.gnd=true;b.pos=tv.add(b.prev,tv.sub(b.pos,b.prev),Math.max(0,t-.02));
 }
 // The glow of an entry: the heat that the air ahead gives the skin (Sutton and Graves: 1.74e-4 × √(density ÷ radius of the nose) × speed³, W/m²; the radius taken as a fiftieth of the length ★), as the temperature at which it is radiated away; it shows from 900 K.
 function trialEntryGlow(now){
