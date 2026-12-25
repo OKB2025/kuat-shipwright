@@ -76,9 +76,9 @@
   },
   "at_at": {
    "design": {
-    "sha256": "336dc53d86ac5e1542d35291f59668e6ec91518f3c9724e66d072497ee03af86",
-    "jsonSha256": "e6f2f09a98bc5a8698729f73730fd03262d3f27899fa64e6f9ad3edda04b7fbe",
-    "blueprintSha256": "71b8a1f05af12d99e4d016a47dcda7beb8957bf06a2a527ba365b9046b1b301b"
+    "sha256": "7805dc25ce081e79524e3f25ae68acdcebeed37bd8b860a700b820bb35f5d10d",
+    "jsonSha256": "849f677d2fa939bd65874cc9cc83832ce1576e202bc1336a27fd8e1f25314b29",
+    "blueprintSha256": "44f1591d151b735919747eee6bd232221ab2650260f78fd91be2ca60418909f3"
    },
    "listing": {
     "name": "AT-AT All Terrain Armored Transport",
