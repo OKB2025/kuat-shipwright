@@ -53,6 +53,9 @@ test('an automatic gun takes the ship the player has locked, else stays with its
  run("trial.gunTarget=trial.gunSighted=null");for(const g of SMALL)at(g).autoFoe=null;assert.deepEqual(fight(5,{look:[-1,.2,0]}),SMALL);assert.equal(t.heldLock.id,'fighter');assert.ok(on('ship'));run("trial.gunMode='free';trial.gunTarget=null");
  // So is a fighter the player had fixed on once, when the page takes it again by itself after another target (review 4, 2026-12-25).
  run("trial.gunMode='enemy';trial.gunTarget=null;trial.gunSighted=trial.targets[1]");for(const g of SMALL)at(g).autoFoe=null;assert.deepEqual(fight(5,{look:[-1,.2,0]}),SMALL);assert.equal(t.heldLock.id,'fighter');assert.equal(t.gunSighted,null);assert.ok(on('ship'));
+ // The whole way there: fixed on, out of sight (a map battle's fix is lost; the page holds the ship meanwhile), seen again as the nearest.
+ run("trial.gunTarget=trial.gunSighted=trial.targets[1]");fight(1,{look:[-1,.2,0]});assert.ok(on('fighter'));run("wasUnseen=trialUnseenFoe;trialUnseenFoe=t=>t.id==='fighter'");try{fight(1,{look:[-1,.2,0]});assert.equal(t.heldLock.id,'ship');}finally{run('trialUnseenFoe=wasUnseen');}
+ run('trial.gunTarget=null');fight(2,{look:[-1,.2,0]});assert.equal(t.heldLock.id,'fighter');assert.equal(t.gunSighted,null);assert.ok(on('ship'),'the page\'s choice, no longer the player\'s');
  // Another gun mode ends the order.
  run("trial.gunTarget=trial.gunSighted=trial.targets[1]");call('trialCommand','gun:free');assert.equal(t.gunMode,'free');assert.equal(t.gunTarget,null);assert.equal(t.gunSighted,null);
 });
