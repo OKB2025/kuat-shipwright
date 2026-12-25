@@ -1549,7 +1549,7 @@ function cityFallStep(ruins, dt) {
         // What it falls on is crushed, unless it is a tower.
         for (const q of cityTouch(u, v, Math.max(T.w * .4, part * .3), 0, 40, null, ruins)) if (!q.T.tower && q.T !== T) more.push([q.T, cityHeight(ruins, q.T) * .3]); ruins.heaps.push({u, v, w: part * .9 + T.w * .3, d: T.w * .9 + part * .3, h: Math.min(24, 4 + T.w * .1), a: -Math.atan2(f.lean[1], f.lean[0]), seed: cityRand(T.q.i, T.q.j, T.id + 9)}); ruins.n++; } }
     else { f.drop = RUIN.pull * f.t * f.t / 2; f.tilt = Math.min(.12, .012 * f.t * f.t); f.o.cut = Math.max(f.low, f.from - f.drop); cityCut(ruins, T, Math.max(f.low, f.top - f.drop)); if (f.drop > f.top - f.low) { done = true; cityHeap(ruins, T); f.o.cut = 0; out.push({k: 'crash', u: T.u, v: T.v, y: 0, r: T.w * .8}); } }
-    if (f.puff <= 0) { f.puff = .22; out.push({k: 'dust', u: T.u, v: T.v, y: f.over ? f.from : Math.max(4, f.from - f.drop), r: T.w * .5}); } f.done = done; }
+    if (f.puff <= 0) { f.puff = .22 * (f.over ? 1 + f.t * f.t * .5 : 1)/* thinner once the top is on its way */; out.push({k: 'dust', u: T.u, v: T.v, y: f.over ? f.from : Math.max(4, f.from - f.drop), r: T.w * .5}); } f.done = done; }
   ruins.falls = ruins.falls.filter(f => !f.done); while (ruins.heaps.length > RUIN.heaps) ruins.heaps.shift(); for (const o of ruins.own.filter(o => o.cut === 0)) { cityRuinOf(ruins, o.T.q).own.delete(o.T.id); ruins.own.splice(ruins.own.indexOf(o), 1); ruins.n++; } for (const [T, y] of more) cityFell(ruins, T, y); return out;
 }
 // The models. A vertex: place 3 (a tower's within ±.5 across and 0 … 1 up, a plan's in metres), normal 3, the way along the wall, what it is (0 wall, 1 roof, 2 a lit band, 3 a red lamp, 4 rubble). pick: of a plan only these lots.
@@ -1707,8 +1707,8 @@ void main(){
  else if(vS.z<2.5){lit=1.5;col*=0.7;}else if(vS.z<3.5){col=vec3(0.25,0.03,0.02);lamp=vec3(1.0,0.12,0.06);lit=2.4;}
  else{vec2 g=vec2(dot(vW,uA),dot(vW,uB))-uAt;col=mix(vec3(0.27,0.25,0.23),vec3(0.46,0.42,0.37),h2(floor(g/2.6))*mix(1.0,0.5,smoothstep(1.5,6.0,foot)))*(0.7+0.5*h2(floor(g/7.0)));}
  if(uOwn>0.5){if(!gl_FrontFacing){N=-N;lit=0.0;float fl=step(0.80,fract(y/3.8));col=mix(vec3(0.055,0.05,0.048),vec3(0.17,0.155,0.14),fl)*(0.6+0.8*h2(floor(vec2(vS.x/4.6,y/3.8))));}col*=1.0-0.88*soot;lit*=1.0-min(1.0,soot*1.6);}
- float deep=smoothstep(-20.0,170.0,y),sun=max(0.0,dot(N,uSun))*smoothstep(-0.02,0.06,dot(uUp,uSun)),open=mix(0.30,1.0,deep);
- col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.07,1.0,day)*(0.72+0.28*dot(N,uUp))*open+uSunCol*vec3(2.05,1.86,1.58)*sun*mix(0.30,1.0,deep);
+ float deep=smoothstep(-20.0,170.0,y),sun=max(0.0,dot(N,uSun))*smoothstep(-0.02,0.06,dot(uUp,uSun)),open=mix(0.44,1.0,deep);
+ col*=vec3(0.27,0.30,0.36)*uSunCol*mix(0.06,1.0,day)*(0.72+0.28*dot(N,uUp))*open+uSunCol*vec3(2.05,1.86,1.58)*sun*mix(0.30,1.0,deep);
  col+=night*(vec3(1.0,0.44,0.13)*0.34*exp(-max(0.0,y)/34.0)+vec3(0.010,0.015,0.028)*(0.7+0.5*N.x));float x=(uH-y)/8000.0,thick=dist*exp(-max(0.0,y)/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-x))/x);
  vec3 seen=mix(1.0-exp(-col*1.25),hazeAt(rd,uUp,uSun,uSunCol,uHaze,day),1.0-exp(-thick/9000.0));gl_FragColor=vec4(1.0-(1.0-min(seen,1.0))*exp(-lamp*lit*mix(vS.z>1.5?0.15:0.04,1.5,night)*exp(-thick/14000.0)),1.0);if(ember>0.0)gl_FragColor.rgb+=vec3(1.0,0.36,0.07)*ember*1.5*(0.55+0.9*h2(floor(vec2(vS.x,vS.y)/1.3)))*exp(-thick/14000.0);}`;
 // The picture of the land. aG: the point's column and row and 1 on the skirt; aH: height, height on the next coarser grid, water, river (landTile); aN: the slopes on both grids. Far from the eye a tile goes over into the coarser one, so nothing jumps when it is changed.

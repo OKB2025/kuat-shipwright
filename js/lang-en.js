@@ -5588,6 +5588,7 @@ root.KS_EN={
   "開始位置 {0}": "Start: {0}",
   "低軌道（既定）": "Low orbit (default)",
   "大気圏内": "In the atmosphere",
+  "{0} 大気圏内": "{0} Atmosphere",
   "大気圏内（夕暮れ）": "In the atmosphere (dusk)",
   "高度 1,000 km": "1,000 km up",
   "高度 10,000 km": "10,000 km up",
