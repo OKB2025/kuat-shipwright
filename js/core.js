@@ -26634,6 +26634,7 @@ const Motion=(()=>{
  // One step of it. slam: the speed (m/s) at which the body or the head struck the ground for the first time in this step (0: neither did), hit: where that was (in the frame the walker stands in), down: when the first of these
  // blows was; struck: which of them have come down (0 the body, 1 … the head); rest: how long it has lain still (s). Worked in flat arrays without a new object: some 600 small steps a second for 19 bodies, on a phone.
  function sink(s,dt){
+  if(!(dt>0))return s;
   const {w,bodies,joints,sim}=s,{x,q,v,o,R,x0,q0,R0,I,j:J,im}=sim,F=MOTION.fall,g=9.8,ground=w.c[1],n=Math.max(1,Math.ceil(dt*F.steps/s.k)),h=dt/n,hh=h*h,soft=F.soft*w.h/(s.M*g)/hh,N=bodies.length;s.slam=0;if(s.down!==null&&s.t-s.down>F.end*s.k){s.rest+=dt;return s;}/* it lies there */if(s.down===null){if(s.t>F.last*s.k)s.power??=s.t;/* what still stands on the legs it has left does not for long */if(s.power!==null&&(s.still&&x[1]<s.high-.1*w.h||s.t-s.power>F.sag*s.k))s.down=s.t;/* its body came down on its legs */}
   const U=new Float64Array(3);/* what rot and wide give back */
   const rot=(i,r)=>{const k=i*9,a=r[0],b=r[1],c=r[2];U[0]=R[k]*a+R[k+3]*b+R[k+6]*c;U[1]=R[k+1]*a+R[k+4]*b+R[k+7]*c;U[2]=R[k+2]*a+R[k+5]*b+R[k+8]*c;};

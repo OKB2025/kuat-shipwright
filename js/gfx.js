@@ -4223,7 +4223,7 @@ function* breakSteps(geometry,{seeds,whole=[],out=[],count=0},{amp=.034,glow=.00
 // are the same, are one; the smallest goes into the neighbour it lies against most until none is too small and there are at most `most` (an S-foil has a count of its own, moved). A piece that is longer than big or holds more
 // than share of the cells is no single part: its cells are shared out among the seeds (k-means). What of it lies nine tenths in one cell goes there whole; the rest is torn.
 // → {seeds, whole:[{to,spans}], out:[links], roots:[links that go by themselves], count, tur:{turret id: piece, -1 by the cell it stands in}, up, joint:[{p,r}]}: what each part piece hangs on, and where.
-function wreckParts(geometry,{cells=96,most=11,moved=2,min=.012,shell=.6,big=.5,share=.2,chunk=.085}={}){
+function wreckParts(geometry,{cells=96,most=geometry.length<60?7:11,moved=2,min=.012,shell=.6,big=.5,share=.2,chunk=geometry.length<60?.15:.085/* a small one in fewer, larger parts */}={}){
  const M={},B=geometry.bounds,links=geometry.links||[],N1=2048,N2=N1*N1,NEAR=[0,1,-1,N1,-N1,N2,-N2];for(const n in geometry.meshes){const g=geometry.meshes[n]?.geo;if(g?.ni)M[n]=g;}
  const rig=geometry.rig?.links||[],rootOf=i=>{while(rig[i].parent>=0)i=rig[i].parent;return i;},out=rig.map((_,i)=>i).filter(i=>rig[rootOf(i)].kind!=='gun'),roots=out.filter(i=>rig[i].parent<0),skip=/^(trialTarget|slide|refSlide|hatchRay|hatchOpen)/;
  // The items: each part (its id), by the foil it stands on, less what the links carry off; what has no part of its own by its mesh.

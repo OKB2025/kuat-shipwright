@@ -100,6 +100,33 @@ test('what a design comes apart into: every triangle belongs to one piece at eve
  flight.x.g=ship;flight.run('g._break=null;globalThis.one=wreckPlan(g);globalThis.two=wreckPlan(g);');assert.ok(flight.run('one&&one===two'));
 });
 
+// Regression review of 2026-12-25: a hull lost before its plan was worked out held the picture up until it was, up to two seconds for a great one.
+test('a hull lost before the plan of its break is ready goes on whole and comes apart from where it has got to; no picture waits for the plan, and one too far away to be seen stays whole until somebody is near',async()=>{
+ const w=made(),{t,u,geometry:g}=await stage(w.s,{len:600,space:9e5,velocity:[30,0,0]});g._break=g._breaking=null;let clock=0;flight.x.performance.now=()=>clock+=50;/* every look at the clock finds the time up: one small part of the work in a picture */try{
+ u.dead=true;u.fate='scuttle';u.secLost=[2];frame(1/60);assert.deepEqual([t.wrecks.length,!!t.wrecks[0].wait,!!g._break],[1,true,false],'whole, and waiting');assert.deepEqual(plain(call('spaceWreckDraw'))[0].piece,undefined);const at=[...t.wrecks[0].pos];
+ let n=0;for(;n<4000&&!g._break;n++){frame(1/60);flight.run('wreckReady()');}assert.ok(n>=2&&g._break,`worked out in ${n} pictures`);const all=g._break.pieces.filter(Boolean),mid=C.mul(t.wrecks.reduce((a,q)=>C.add(a,q.pos),[0,0,0]),1/t.wrecks.length);
+ assert.equal(t.wrecks.length,all.length);assert.ok(t.wrecks.every(q=>q.piece&&!q.wait));assert.ok(Math.abs(mid[0]-at[0]-30*n/60)<12,`from where the hull was by then: ${mid[0]-at[0]} m on`);flight.stop();
+ // Too far away to be seen: it stays whole, until somebody comes near.
+ const far=await stage(w.s,{len:20,space:9e5,at:[0,0,0]});far.u.at=C.add(far.t.P,[0,0,9e4]);far.geometry._break=far.geometry._breaking=null;far.u.dead=true;far.u.fate='scuttle';frame(1/60);for(let i=0;i<50;i++)flight.run('wreckReady()');
+ assert.deepEqual([far.t.wrecks.length,!!far.t.wrecks[0].wait],[1,true]);far.t.P=C.add(far.t.P,[0,0,8e4]);for(let i=0;i<50;i++)flight.run('wreckReady()');assert.ok(far.t.wrecks.length>1&&far.t.wrecks.every(q=>!q.wait));flight.stop();}finally{flight.x.performance.now=()=>0;}
+});
+
+test('a design whose parts cannot be told apart stays whole; the end of a flight clears the shocks, and gives back what the graphics card held for the breaks',async()=>{
+ const w=made(),{t,u,geometry:g}=await stage(w.s,{len:600,space:9e5}),error=console.error;g._break=g._breaking=g.wreck=null;g.parts={get bad(){throw Error('no parts');}};console.error=()=>{};try{u.dead=true;u.fate='scuttle';frame(1/60);}finally{console.error=error;}
+ assert.deepEqual([t.wrecks.length,g.wreck.count],[1,0]);frames(.3);flight.run('wreckReady()');assert.equal(t.wrecks.length,1);assert.ok(!t.wrecks[0].wait);
+ // Every break drawn is given back once: the ones nothing is drawn from any more when another is ready, the rest at the end.
+ const gone=[],one={},two={};view.breaks=new Map([[one,1],[two,1]]);view.dropBreak=B=>{view.breaks.delete(B);gone.push(B);};t.wrecks.push({piece:{B:two,i:0}});flight.run('wreckSweep()');assert.deepEqual([gone.length,gone[0]===one],[1,true]);t.wrecks.length=0;
+ const sent=[];view.setShocks=(n,l)=>sent.push([n,l.length]);t.shocks=[{}];t.shocksOn=true;t.hitQuota={n:0};t.puffCut=.2;flight.stop();assert.deepEqual(gone.length,2);assert.deepEqual(sent.slice(-2),[['trialShocks',0],['trialFlashes',0]]);
+ assert.deepEqual([t.shocksOn,t.hitQuota,t.puffCut,t.shocks.length],[false,null,1,0]);delete view.setShocks;delete view.breaks;delete view.dropBreak;
+});
+
+test('the engine works out what a design comes apart into, off the page, and its answer can be handed over',async()=>{
+ const vm=require('node:vm'),x=vm.createContext({console,performance,setTimeout,clearTimeout,structuredClone});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),x,{filename:f});
+ const source=fs.readFileSync(path.join(root,'js/engine.js'),'utf8');vm.runInContext(source.slice(0,source.indexOf('/* Interface-side connection')),x,{filename:'js/engine.js'});const engine=vm.runInContext('YardEngine',x),out=[],scope={postMessage:(m,o)=>out.push(m)};engine.listenWorker(scope);
+ scope.onmessage({data:{type:'fleet',id:1,design:plain(C.serialize(made().s)),trial:true}});for(let i=0;i<600&&!out.some(m=>m.id===1);i++)await new Promise(r=>setTimeout(r,50));const m=out.find(m=>m.id===1),g=m.geometry;assert.ok(g,JSON.stringify(m).slice(0,300));
+ assert.ok(g.wreck?.count>1,'its parts are told apart');assert.equal(g.parts,undefined,'what they were told apart by stays with the engine');assert.deepEqual(plain(structuredClone(g.wreck)),plain(g.wreck));assert.equal(plain(g.wreck).count,G.wreckParts(G.fleetGeometry(made().s,{trial:true})).count,'as the page does when it has to do it itself');
+});
+
 test('a hit is a blast where it struck, as great as the shot, thrown out from the skin; hits beyond the count are one flash; the smoke of the dying keeps its place',async()=>{
  const w=made(),{t}=await stage(w.s,{space:9e5}),at=C.add(t.P,[60,0,0]),hit=o=>{t.fx.length=t.puffs.length=0;t.hitQuota=null;flight.x.o={pos:at,n:[-1,0,0],way:[1,0,0],L:900,look:'hull',...o};flight.run('fxHit(o)');return {fx:t.fx.length,puffs:t.puffs.length,size:Math.max(...t.fx.map(q=>q.size))};};
  assert.ok(hit({E:1e-7}).size<4);const big=hit({E:200});assert.ok(big.size>50&&big.size<500);assert.ok(big.puffs>=4&&big.fx>10);assert.ok(t.puffs.every(q=>C.dot(q.vel,[-1,0,0])>0),'fire goes out, not into the hull');assert.equal(hit({E:200,look:'shield'}).puffs,0,'nothing burns on a field');assert.ok(hit({E:200,war:true}).size>big.size);
