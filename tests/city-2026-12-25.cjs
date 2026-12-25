@@ -43,5 +43,5 @@ test('a ship in the trial stops at a wall and rests on a roof; heavy and fast en
 });
 test('a round that ends in the city wounds the building, less so after much air, and nothing of it is kept on another map',()=>{
  const T=find(false,T=>T.w>100&&T.d>100&&T.all-T.h<1&&T.h>60);const shot=(airT)=>{fly(T.u,T.v,T.h+400,[0,0,0]);x.b={prev:[0,RADIUS+T.h+60,0],pos:[0,RADIUS+T.h-60,0],vel:[0,-3000,0],tt:200e-9*1e0,airT,rule:{shotKt:200},life:1};run('trialCityCut(b)');assert.equal(x.b.bld,true);near([C.len(x.b.pos)-RADIUS],[T.h],14,'on the roof');run('trialCityStrike(b)');const e=trial.ruins.squares.get(T.q.key),o=e.own.get(T.id);return o.wounds[0][3];};
- const near0=shot(0),far=shot(8);assert.ok(near0>1&&far<near0*.75,`${near0} → ${far}`);assert.ok(run('trialRuins()'));trial.P=[RADIUS+500,0,0];run('trialChart()');assert.equal(run('trialRuins()'),undefined,'a jump: another map, a whole city');
+ const near0=shot(0),far=shot(8e3);assert.ok(near0>1&&far<near0*.75,`${near0} → ${far}`);assert.ok(run('trialRuins()'));trial.P=[RADIUS+500,0,0];run('trialChart()');assert.equal(run('trialRuins()'),undefined,'a jump: another map, a whole city');
 });

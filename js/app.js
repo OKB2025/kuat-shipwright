@@ -9555,6 +9555,7 @@ function trialStop(){
  if(view){if(trial.designCamera){view.cam=trial.designCamera.cam;view.off=trial.designCamera.off;}delete view.cam.frame;delete view.cam.far;delete view.cam.near;}
  trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
  if(view)view.setLines('trialBeams',{pos:new Float32Array(0),col:new Uint8Array(0)});
+ Object.assign(trial,{air0:0,low:false,landUV:null,chart:null,ruins:null,cityThru:null,field:null});if(view)view.dropWorld?.();/* 2026-12-25 the ground, its city and their buffers go with the flight */
  if(view)view.setPuffs?.('trialPuffs',[]);
  if(typeof wreckForget==='function')wreckForget();
  if(view){view.setShocks?.('trialShocks',[]);view.setShocks?.('trialFlashes',[]);}
@@ -9950,7 +9951,7 @@ function trialGunnery(dt){
  /* 2026-11-24 what is left of a bolt where it lands (C.gunShotShare over the distance flown), as in the fleet battle */
  const boltTT=b=>(b.tt||0)*(b.rule&&b.age!=null?C.gunShotShare(b.rule,b.age*b.spd):1)*(b.airT>0?C.airShotShare(b.rule?.shotKt||(b.tt||0)*C.KT_PER_TT,b.airT):1)/* 2026-12-25 and of the air it came through */;
  const pq=trialPilotThreats(trial.craft?undefined:Math.max(0,...trial.turrets.map(t=>t.reach||TRIAL_GUN.range),...trial.missiles.map(m=>m.range||0)));
- for(const b of trial.bolts){const liveDt=Math.min(dt,Math.max(0,b.life));if(b.age!=null)b.age+=liveDt;b.prev=b.pos;b.pos=tv.add(b.pos,b.vel,dt);b.life-=dt;if(trial.ground||trial.low)trialGroundCut(b);/* #181 */if(b.rule&&trial.air0>0)trialBoltAir(b);
+ for(const b of trial.bolts){const liveDt=Math.min(dt,Math.max(0,b.life));if(b.age!=null)b.age+=liveDt;b.prev=b.pos;b.pos=tv.add(b.pos,b.vel,dt);b.life-=dt;if(trial.ground||trial.low)trialGroundCut(b);/* #181 */if(b.rule&&!trialSys().noBody)trialBoltAir(b);
   if(b.pd){trialPdBoltHit(b,liveDt<dt?tv.add(b.prev,b.vel,liveDt):b.pos,liveDt);continue;}
   if(!b.esc&&liveDt>0&&pq.length&&trialPilotHit(b.prev,liveDt<dt?tv.add(b.prev,b.vel,liveDt):b.pos,pq,b.weight,1,b.hitScale)){b.life=0;continue;}
   if(!b.esc&&trial.escorts?.length){let hitE=null;for(const e of trial.escorts){const sd=tv.sub(b.pos,b.prev),l=tv.len(sd);if(l>0&&trialBoxOnLine({pos:e.pos,rot:e.R,radius:e.p.len*.5,semi:[e.p.len*.5,(e.p.height||e.p.len*.2)*.5,(e.p.width||e.p.len*.5)*.5]},b.prev,tv.scale(sd,1/l),l,1)){hitE=e;break;}}if(hitE){b.life=0;spaceImpact(b.pos,hitE.V,{shield:1},10,{E:b.tt||0,way:tv.norm(b.vel),n:tv.norm(tv.scale(b.vel,-1)),L:hitE.p.len,look:'shield',ion:!!b.ion});if(performance.now()-(trial.ffToast||0)>4000){trial.ffToast=performance.now();toast(`誤射：随伴艦 ${esc(hitE.name)} に命中`);}continue;}}
@@ -10674,7 +10675,7 @@ const trialGasWorld=()=>trialSys().planet.kind===3;
 function trialAirStep(u){
  const s=trialSys(),h=s.noBody?Infinity:tv.len(trial.P)-s.planet.radius,a=trialAirAt(trial.P);trial.air0=a;trial.low=!trial.ground&&h<TRIAL_AIR.low;
  if(!u?.out)trial.fell=0;/* the speed at which a hull without power struck the ground */
- if(u){if(a>0)u.air=a;else if(u.air!==undefined)delete u.air;}
+ if(u&&typeof C.airMark==='function')C.airMark(u,s.noBody?null:{center:[0,0,0],radius:s.planet.radius},trial.P);/* a unit of the battle is marked anew, in the battle's own frame, by each of its steps */
 }
 // How high the middle of a hull must stay: its lowest corner as it lies now, and a little more, the more the longer it is ★. Nothing lands.
 const trialKeep=L=>C.clamp(L*.04,2,40);
@@ -10701,7 +10702,7 @@ function trialBoltAir(b){const a=trialAirAt(tv.scale(tv.add(b.prev,b.pos),.5));i
 function trialAirHud(hud,set){const a=trial.ground?0:trial.air0||0,e=hud.querySelector('[data-th-air]');if(e&&e.hidden===a>0)e.hidden=!(a>0);if(a>0)set('air',a<.001?'0.1%未満':a<.1?`${(a*100).toFixed(1)}%`:`${Math.round(a*100)}%`);}
 function trialAirLossText(d){
  const a=trial.air0;if(!(a>0)||!(d>0))return '';let kt=Infinity;for(const t of trial.turrets){const k=!t.pd&&!t.dead&&t.rule?.shotKt;if(k>0&&k<kt)kt=k;}if(!(kt<Infinity))return '';
- const loss=1-C.airShotShare(kt,C.airColumn(a,trial.aim?.lock?.pos?trialAirAt(trial.aim.lock.pos):a,d));return loss>=.01?` 空気で −${Math.round(loss*100)}%`:'';
+ const s=trialSys().planet,up=p=>tv.len(p)-s.radius,h=up(trial.P),loss=1-C.airShotShare(kt,C.airColumn(h,trial.aim?.lock?.pos?up(trial.aim.lock.pos):h,d));return loss>=.01?` 空気で −${Math.round(loss*100)}%`:'';
 }
 // What the renderer draws the ground and the sky of this world from. chart: the plane its pattern is laid on, kept while the ship is low (it would jump); chosen anew above the height where the ground can be seen.
 function trialAirView(){
@@ -10759,11 +10760,8 @@ function trialLandStart(s,P){
 // The trial begins on Coruscant's level deck; the button 「場所」 takes it to one of these. trial.landUV: the place on the map (m) where it begins there: dry and nearly level, with the highest ground of the country ahead of it. Without the 3D view, or with its program for the land missing, only the deck is there.
 const TRIAL_PLACES=['coruscant','tatooine','hoth','endor','naboo','geonosis'];
 const trialPlaceCan=()=>!!view?.gl&&typeof view.drawLand==='function'&&view.pland!==null&&typeof Gfx.landFloor==='function';
-function trialPlaceSpot(kind){
- const G=Gfx,h=(u,v)=>G.landHeight(kind,u,v,60);trialPlaceSpot.at||(trialPlaceSpot.at={});if(trialPlaceSpot.at[kind])return trialPlaceSpot.at[kind];let best=null;
- for(let i=-28;i<=28;i++)for(let j=-28;j<=28;j++){const u=i*1100,v=j*1100,y=h(u,v),river=Math.abs(G.landAt.river);if(y<4||y>900||river<3)continue;let rough=0;for(const [a,b] of [[90,0],[-90,0],[0,90],[0,-90],[0,-400],[0,-800]])rough=Math.max(rough,Math.abs(h(u+a,v+b)-y)/Math.hypot(a,b,60));if(rough>.16)continue;let top=0;for(const [a,b] of [[-1500,-4200],[0,-5200],[1500,-4200],[-700,-3000],[900,-3000]])top=Math.max(top,h(u+a,v+b)-y);const s=Math.min(top,1500)-rough*3000;if(!best||s>best.s)best={s,u,v};}
- return trialPlaceSpot.at[kind]=best?[best.u,best.v]:[0,0];
-}
+// Worked out once, from 3,249 places on a grid of 1,100 m (looking for them when the button was pressed held the picture up for seconds); tests/land-2026-12-25.cjs feels the ground there.
+const TRIAL_SPOTS={2:[17600,3300],4:[-5500,-6600],5:[-25300,-12100],6:[-28600,14300],8:[17600,3300]},trialPlaceSpot=kind=>TRIAL_SPOTS[kind]||[0,0];
 // Where the trial takes place (called when it begins and when the button is pressed).
 function trialPlaceSet(){const k=trial.place;trial.landUV=null;if(!trial.ground)return;if(k&&TRIAL_PLACES.includes(k)&&SYSTEMS[k]&&trialPlaceCan())trial.sysKey=k;const kind=trialSys().planet.kind;if(trialPlaceCan()&&Gfx.LAND.kinds[kind])trial.landUV=trialPlaceSpot(kind);}
 function trialPlaceNext(){
@@ -10819,7 +10817,7 @@ function trialCityWorld(u,v,y){const R=trialSys().planet.radius;if(trial.ground)
 const trialCityWay=w=>{const up=tv.norm(trial.P),q=trial.ground?{a:[1,0,0],b:[0,0,1]}:trial.chart;return [tv.dot(w,q.a),tv.dot(w,q.b),tv.dot(w,up)];};
 // A round that ended on a building (trialCityCut): what it bores or blasts away.
 function trialCityStrike(b){
- if(!(b.tt>0)||!b.vel)return;const at=trialCityAt(b.pos),o=Gfx.cityHit(trialRuins(true),at,trialCityWay(tv.norm(b.vel)),b.tt*1e9*(b.rule&&b.airT>0?C.airShotShare(b.rule.shotKt||0,b.airT):1),b.kind==='missile'||!!b.msl,trial.t,trial.field);if(!o)return;
+ if(!(b.tt>0)||!b.vel)return;const at=trialCityAt(b.pos),o=Gfx.cityHit(trialRuins(true),at,trialCityWay(tv.norm(b.vel)),b.tt*C.KT_PER_TT*(b.airT>0?C.airShotShare(b.rule?.shotKt||b.tt*C.KT_PER_TT,b.airT):1),b.kind==='missile'||!!b.msl,trial.t,trial.field);if(!o)return;
  for(const f of o.falls)trialCityBreak(f);if(o.field){const pos=trialCityWorld(at[0],at[1],0);fxGreat(pos,[0,0,0],o.field.r*1.6,{up:tv.norm(pos)});for(let k=0;k<26;k++){const a=k/26*6.283,q=trialCityWorld(at[0]+Math.cos(a)*o.field.r*.9,at[1]+Math.sin(a)*o.field.r*.9,20);fxPuff({pos:q,vel:tv.scale(tv.norm(tv.sub(q,pos)),o.field.r*.06),max:rnd(9,16),r0:o.field.r*.08,r1:o.field.r*rnd(.22,.36),heat:.25,fire:.3,cool:.3,drag:.25,rise:3,k:.6,col:[92,82,72]});}}
 }
 function trialCityBreak(f){const pos=trialCityWorld(f.T.u,f.T.v,f.from),w=f.T.w;sndAt(sndPick(f.top-f.from>120?'ship_breakup':'explosion_large','explosion_large'),pos,{near:Math.max(1200,w*6),far:4e4,gain:.9});fxBlast(pos,[0,0,0],C.clamp(w*.6,14,140),{small:w<60});}
@@ -11113,6 +11111,7 @@ function trialReversion(){
  trial.P=tv.add(j.to,j.dir,-trialRevDist(j));trial.V=tv.scale(j.dir,v);trial.vf=v;trial.w=[0,0,0];
 }
 function trialJumpStep(dt){
+ if(trial.air0&&trial.jump&&trial.jump.phase!=='spool'){trial.air0=0;trial.low=false;const u=trialSystemsUnit();if(u)delete u.inAir;}/* 2026-12-25 it leaves the air it was in behind */
  const j=trial.jump;if(!j||!(dt>0))return;const unit=trialSystemsUnit();if(unit)C.syncPowerLossDisabled(unit);
  const preparing=!j.follow&&j.phase==='spool',bursting=!j.follow&&j.phase==='enter';
  if((preparing||bursting)&&(unit?.out||unit?.dead||(trial.escorts||[]).some(e=>{const u=escortSystemsUnit(e);C.syncPowerLossDisabled(u);return u.out||u.dead;}))){trialCancelJump(true);return;}

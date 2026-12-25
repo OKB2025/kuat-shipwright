@@ -1478,7 +1478,7 @@ function cityStruck(a, b, clear, ruins) {
 }
 // ---------- What is shot away of the city ----------
 // User 2026-12-25「ビルは衝突判定を入れて、可能であれば破壊表現があるといいかも」. ★ every value here.
-// A shot bores its way by the rule that holds inside a hull (Core PEN: a hole of (kt)^(2/3) m², a kiloton for each tonne): a building weighs rho t for each m³ of its room, so the hole is ∛kt wide and 4·∛kt deep. A warhead bursts: the same tonnes, in a ball.
+// A shot is spent in the building it strikes: a kiloton for each tonne, as inside a hull (Core PEN). A building weighs rho t for each m³ of its room; the hole is ∛kt m wide (ours: in plating it has a thousandth of that area, #170) and so 4·∛kt m deep. A warhead bursts: the same tonnes, in a ball.
 // What is gone is counted storey by storey (bands of `band` m). Where more than `share` of a storey is gone, what stands on it comes down: over the side when it is the smaller part of the building, down through it when it is the greater. strength (Pa): what
 // a hull that drives into the walls must overcome. raze: a hole of this radius (m) and more clears the ground: nothing in it is left standing. own: that many damaged buildings are drawn with their wounds.
 // Nothing of it is stored with a design or a voyage: `ruins` lives as long as the map of the flight (app trial.ruins). squares: by the square's key, {cut: what is left of the height of a building (m), hurt: by the storey, own: its wounds}.
@@ -2064,8 +2064,7 @@ class Renderer {
     for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
-    if(this.city){for(const M of [...Object.values(this.city.mesh),...(this.city.own?.values()||[])])gl.deleteBuffer(M.b);gl.deleteBuffer(this.city.buf);if(this.city.cars)gl.deleteBuffer(this.city.cars);}
-    if(this.land)this.dropLand();
+    this.dropWorld();
     if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);if(this.sh.prog?.p)gl.deleteProgram(this.sh.prog.p);}
     // 2026-11-24 The context itself is let go at once instead of when the canvas is collected: browsers keep only a few
     // (16 on desktop Chrome, fewer on phones) and lose the oldest, the 3D view's, past that.
@@ -2653,6 +2652,9 @@ class Renderer {
       gl.uniform4f(p.u.uTile, x, z, S / LAND.cells, t.skirt); gl.uniform3f(p.u.uMorph, t.l < top ? LAND.split * S * 1.4 : 1e9, LAND.split * S * .6, over); gl.uniform2f(p.u.uCorner, far(t.i * S), far(t.j * S)); gl.bindBuffer(gl.ARRAY_BUFFER, t.b); gl.vertexAttribPointer(a.aH, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(a.aN, 4, gl.FLOAT, false, 32, 16); gl.drawElements(gl.TRIANGLES, Q.count, gl.UNSIGNED_SHORT, 0); this.landDrawn += Q.count / 3; }
     for (const k of ['aG', 'aH', 'aN']) gl.disableVertexAttribArray(a[k]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); gl.enable(gl.CULL_FACE);
   }
+  // The flight is over: the ground and the city are made anew when one comes down again.
+  dropCity() { const Q = this.city, gl = this.gl; if (!Q) return; for (const M of [...Object.values(Q.mesh), ...(Q.own?.values() || [])]) gl.deleteBuffer(M.b); gl.deleteBuffer(Q.buf); if (Q.cars) gl.deleteBuffer(Q.cars); this.city = null; }
+  dropWorld() { this.dropCity(); this.dropLand(); }
   dropLand() { const Q = this.land, gl = this.gl; if (!Q) return; for (const t of Q.tiles.values()) gl.deleteBuffer(t.b); if (Q.grid) { gl.deleteBuffer(Q.grid); gl.deleteBuffer(Q.index); } this.land = null; }
   // The lights of the traffic, over what is drawn already.
   drawCars(m, ground) {
