@@ -18757,7 +18757,7 @@ const GRAVITY=Object.freeze({g0:9.8,liftHold:300/* user decision 2026-11-20「�
 // ---------- air (2026-12-25, user「大気圏内に艦艇や航空機も下がれるように(大気の抵抗で速度が落ちる、レーザーの減衰も変わるなど、艦内密度と同様の計算値で)」; 2026-11-28「大気圏での計算は衝突に同じ、密度を切り裂きながら進む」) ----------
 // rho0: the density at the ground (t/m³, the unit of the density inside a hull); scaleM: the height (m) over which it falls to 1/e; topM: no air at all from there up. Every body is taken to have the same air ★.
 // reachM: the way (m) on which a hull that ploughs through the air of the ground loses its speed to 1/e ★. It is the one value fitted to the speeds the user gave (2026-11-28: Imperial 975, Venator 975, X-wing 1,050, TIE 1,200 km/h
-// at full thrust near the ground; it gives 866, 1,153, 1,057 and 1,173): the same for a ship and a craft, what differs is their thrust for their mass and their own resistance.
+// at full thrust near the ground; it gives 866, 1,142 and, for the last X-wing and TIE that were bundled, 1,042 and 1,173): the same for a ship and a craft, what differs is their thrust for their mass and their own resistance.
 // holdShare: from this density (a share of the ground's; about 58 km up) the holding force cannot be let go: the cruise is for empty space ★.
 const AIR=Object.freeze({rho0:1.225e-3,scaleM:8500,topM:1e5,reachM:320,holdShare:1e-3});
 const AIR_TOP=Math.exp(-AIR.topM/AIR.scaleM);
