@@ -2,6 +2,8 @@
 // below the mid-body, drawn as ordinary parts; the ISD's structure 670 directs 3 turrets). A part's fireControl gives its count; the parts of
 // one device share fireControlGroup and count once. A part without the value keeps the earlier name rule (the CR-90 hull rule is gone:
 // the hull asset no longer holds the radar).
+/* 2026-12-25 expectation changed (user「主砲管制枠の機能を無くす。今実装されてる「兵装を選べる」機能により同じTTごとに選んで射撃をする(それ以外は自動射撃)」, docs/main-gun-choice-2026-12-25.md): no device directs turrets any
+   more, so nothing here counts them. What stays tested: the device's shape, its one size, and that a saved design keeps the values it carries (part.fireControl, fireControlGroup), which nothing reads. */
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),context=vm.createContext({console:{log(){},warn(){},error(){}}});
 for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
@@ -17,7 +19,6 @@ test('the CR-90 radar: two units of ordinary parts at the measured source bounds
  // every part stays within its unit's source bounds (no swelling beyond the original)
  for(const u of manifest.detached_radar_units){const [lo,hi]=u.game_bounds_m,mine=radar.filter(p=>u.label==='dorsal'?p.c[1]>16:p.c[1]<16);assert.equal(mine.length,10);
   for(const p of mine){const b=C.partAABB(p);for(let i=0;i<3;i++){assert.ok(b[i]>=lo[i]-.02&&b[i+3]<=hi[i]+.02,`${p.label} ${i}: ${b[i]}..${b[i+3]} vs ${lo[i]}..${hi[i]}`);}}}
- assert.equal(C.fireControlTurrets(s),2,'bridge 1, radar 1 (user「CR-90 … 艦橋1、レーダー1」)');
  // each unit's parts form one connected piece standing on the hull's mid-body (reference review 2026-12-01: the panel stood apart before
  // its beams were added); the turntable touches the hub's end cap at the unit's source bound
  for(const flip of [false,true]){const mine=radar.filter(p=>flip?p.c[1]<16:p.c[1]>16),B=mine.map(p=>C.partAABB(p)),touch=(a,b)=>[0,1,2].every(i=>a[i]<=b[i+3]+.02&&b[i]<=a[i+3]+.02);
@@ -38,24 +39,19 @@ test('the radar units left the STL hull render; the payload is the one recorded'
  /* 2026-12-17 (user「データだけ残ってるものも消して」): the CR90 STL hull's packed mesh is removed from the reference data; old: its face count and payload hash were checked here. The radar detachment record above stays */
  assert.equal(vm.runInContext('YardReferenceData.assets.cr90_stl_hull',context),undefined);
 });
-test('the count follows the value, not the name: a renamed device keeps it; a part without the value counts only by the old name rule',()=>{
- // 2026-12-04 (expectation changed): the ISD's device #670 is no longer a structure carrying fireControl 3 but the equipment 射撃管制装置（ISD 型）, whose kind
- // gives the 3 (user「ISDの射撃管制装置はまだ部品化されてないの？」「固定の大きさで 3 門」). A design saved before, with the structure and its value, counts as before.
- const isd=stored('imperial');assert.equal(C.fireControlTurrets(isd),19);
- const fc=isd.parts.find(p=>p.id===670);assert.equal(fc.equipmentId,'isdFireDirector');assert.equal(fc.fireControl,undefined);assert.equal(C.fireDirectorTurrets(fc),3);fc.label='改名した装置';assert.equal(C.fireControlTurrets(isd),19,'renamed, still 3');
- const t=C.deserialize(copy(C.serialize(isd))),tf=t.parts.find(p=>p.id===670);assert.equal(tf.equipmentId,'isdFireDirector','kept through save and load');assert.equal(C.fireControlTurrets(t),19);
- const old=C.deserialize(JSON.parse(vm.runInContext('USER_EXAMPLES.imperial',context))),of=old.parts.find(p=>p.id===670);assert.equal(of.k,'struct');assert.equal(of.form,'mesh');assert.equal(of.fireControl,3);assert.equal(C.fireControlTurrets(old),19,'the design as the user saved it');
- of.label='改名した装置';assert.equal(C.fireControlTurrets(old),19);delete of.fireControl;assert.equal(C.fireControlTurrets(old),16,'neither the value nor the name');of.label='前部張出甲板・鍔付き中央円筒機器';assert.equal(C.fireControlTurrets(old),19,'the old name rule');
- const cr=stored('cr90');for(const p of cr.parts)if(p.fireControl)p.fireControlGroup='x'+p.id;assert.equal(C.fireControlTurrets(cr),3,'two separate devices would count twice');
- for(const p of cr.parts){delete p.fireControl;delete p.fireControlGroup;}assert.equal(C.fireControlTurrets(cr),1,'without the radar value only the bridge counts (the hull asset no longer holds the radar; the hull rule is gone)');
+test('the values of a device saved before stay in the design, and nothing counts them',()=>{
+ const isd=stored('imperial'),fc=isd.parts.find(p=>p.id===670);assert.equal(fc.equipmentId,'isdFireDirector');assert.equal(C.EQUIPMENT.isdFireDirector.fireControl,undefined);
+ const o=copy(C.serialize(isd)),q=o.parts.find(p=>p.k==='struct'&&p.id!==670&&!p.equipmentId);q.fireControl=3;q.fireControlGroup='x';const t=C.deserialize(o),p=t.parts.find(x=>x.id===q.id);
+ assert.equal(p.fireControl,3);assert.equal(p.fireControlGroup,'x');const again=copy(C.serialize(t)).parts.find(x=>x.id===q.id);assert.equal(again.fireControl,3);assert.equal(again.fireControlGroup,'x');
+ for(const f of ['fireControlTurrets','fireDirectorTurrets','isFireDirector'])assert.equal(C[f],undefined,f);
 });
 test('load validation: only a whole count from 1 to 64 is kept',()=>{
  const s=stored('cr90'),o=copy(C.serialize(s)),p=o.parts.find(q=>q.fireControl);for(const [v,keep] of [[2,true],[0,false],[1.5,false],[65,false],['3',false]]){p.fireControl=v;const t=C.deserialize(copy(o));assert.equal(t.parts.find(q=>q.id===p.id).fireControl,keep?v:undefined,String(v));}
 });
 
 // 2026-12-04 The ISD's fire-control device as a part to place (user「ISDの射撃管制装置はまだ部品化されてないの？」「固定の大きさで 3 門」).
-test('射撃管制装置（ISD 型）: the shape of structure #670, one size, 3 turrets each; the examples carry it where the structure stood',()=>{
- const E=C.EQUIPMENT.isdFireDirector,a=vm.runInContext('YardReferenceData.assets.isd_fire_director',context);assert.equal(E.k,'struct');assert.equal(E.group,'support');assert.ok(!E.catalogHidden);assert.equal(E.fireControl,3);
+test('射撃管制装置（ISD 型）: the shape of structure #670, one size; the examples carry it where the structure stood',()=>{
+ const E=C.EQUIPMENT.isdFireDirector,a=vm.runInContext('YardReferenceData.assets.isd_fire_director',context);assert.equal(E.k,'struct');assert.equal(E.group,'support');assert.ok(!E.catalogHidden);assert.equal(E.fireControl,undefined,'it directs no turrets (2026-12-25)');
  for(const key of ['imperial','imperial2']){
   const raw=C.deserialize(JSON.parse(vm.runInContext('USER_EXAMPLES.'+key,context))),was=raw.parts.find(p=>p.id===670),s=C.buildDesign(key),p=s.parts.find(q=>q.id===670);
   assert.equal(s.parts.length,raw.parts.length,'no part added or taken');assert.equal(p.k,'struct');assert.equal(p.form,'reference');assert.equal(p.equipmentId,'isdFireDirector');assert.equal(p.skinAsset,'isd_fire_director');assert.equal(p.mesh,undefined);
@@ -70,14 +66,11 @@ test('射撃管制装置（ISD 型）: the shape of structure #670, one size, 3 
   assert.ok(Math.abs(C.partVolume(p)-C.partVolume(was))<1e-3*C.partVolume(was),`volume ${C.partVolume(p)} vs ${C.partVolume(was)}`);
   // it stands as the structure stood: nothing floats, and the ship's figures are those of the design as saved
   const S=C.computeStats(s),S0=C.computeStats(raw);assert.ok(!(S.warnings||[]).some(w=>(w.targets||[]).some(t=>t.id===670)),'a warning names #670');assert.equal((S.warnings||[]).filter(w=>w.lv==='bad').length,(S0.warnings||[]).filter(w=>w.lv==='bad').length);
-  assert.ok(Math.abs(S.mass-S0.mass)<1,`mass ${S.mass} vs ${S0.mass}`);assert.equal(S.cost,S0.cost);assert.equal(S.crew,S0.crew);assert.equal(S.sensorVolume,S0.sensorVolume);assert.equal(S.trackSlots,S0.trackSlots);assert.equal(C.fireControlTurrets(s),19);assert.equal(C.fireControlTurrets(raw),19);
-  // one size: a changed size is put back on load, and the count does not follow it
-  const o=copy(C.serialize(s)),q=o.parts.find(x=>x.id===670);q.s=q.s.map(v=>v*3);const big=C.deserialize(o),bp=big.parts.find(x=>x.id===670);for(let i=0;i<3;i++)assert.ok(Math.abs(bp.s[i]-p.s[i])<1e-9,'size put back');assert.equal(C.fireControlTurrets(big),19);
-  // a second device placed on the deck directs 3 more; the part taken away, 3 fewer
-  const two=C.deserialize(copy(C.serialize(s))),n=C.placePart(two,'struct',[p.c[0]-60,p.c[1],p.c[2]],p.s.slice(),{...C.equipmentOptions('isdFireDirector')});assert.ok(n&&n.equipmentId==='isdFireDirector');assert.equal(C.fireControlTurrets(two),22);
-  // the device renamed to the structure's old name is still counted once (physics review 2026-12-04: the old name rule counted it again)
-  {const t=C.deserialize(copy(C.serialize(s))),q=t.parts.find(x=>x.equipmentId==='isdFireDirector');q.label='前部張出甲板・鍔付き中央円筒機器';assert.equal(C.fireControlTurrets(t),19);}
-  two.parts=two.parts.filter(x=>x.equipmentId!=='isdFireDirector');assert.equal(C.fireControlTurrets(two),16);
+  assert.ok(Math.abs(S.mass-S0.mass)<1,`mass ${S.mass} vs ${S0.mass}`);assert.equal(S.cost,S0.cost);assert.equal(S.crew,S0.crew);assert.equal(S.sensorVolume,S0.sensorVolume);assert.equal(S.trackSlots,S0.trackSlots);
+  // one size: a changed size is put back on load
+  const o=copy(C.serialize(s)),q=o.parts.find(x=>x.id===670);q.s=q.s.map(v=>v*3);const big=C.deserialize(o),bp=big.parts.find(x=>x.id===670);for(let i=0;i<3;i++)assert.ok(Math.abs(bp.s[i]-p.s[i])<1e-9,'size put back');
+  // a second device can be placed on the deck
+  const two=C.deserialize(copy(C.serialize(s))),n=C.placePart(two,'struct',[p.c[0]-60,p.c[1],p.c[2]],p.s.slice(),{...C.equipmentOptions('isdFireDirector')});assert.ok(n&&n.equipmentId==='isdFireDirector');
  }
  // the prepared designs (regenerated) carry the part
  for(const key of ['imperial','imperial2'])assert.equal(stored(key).parts.find(p=>p.id===670).equipmentId,'isdFireDirector');

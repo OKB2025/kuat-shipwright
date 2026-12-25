@@ -26,7 +26,8 @@ function hull2(points){
 function polygonArea(polygon){let sum=0;for(let i=0;i<polygon.length;i++){const a=polygon[i],b=polygon[(i+1)%polygon.length];sum+=a[0]*b[1]-b[0]*a[1];}return Math.abs(sum)/2;}
 function widestSection(){
  /* 2026-12-17 R24 turret swap (user「砲塔のモデル入れ替え」): was the midpoint of the old photo case's widest plan cross-section (24 m). The R24 model turns its whole traverse housing about the mount, so the attachment is the centre of that housing's plan extent, derived from the decoded housing vertices (not from asset.mount): 35.33 m long, 27.53 m wide */
- const b=bounds(pointsFor(caseRows)),x=(b[0]+b[3])/2,z=(b[2]+b[5])/2;
+ /* 2026-12-25 #216 (user「砲塔下のバスケットと指示台がずれる」), expectation changed: the attachment is the middle of the round fixed base that sinks into the hull (x 2.435 m), no longer the middle of the housing's plan extent, beside which that base and the round support stood 2.4 m off; still derived from the decoded vertices */
+ const b=bounds(pointsFor(caseRows)),B=bounds(pointsFor([baseRow])),x=(B[0]+B[3])/2,z=(B[2]+B[5])/2;assert.ok(Math.abs((B[3]-B[0])-(B[5]-B[2]))<.02*(B[3]-B[0]),'the fixed base is round');
  return {width:b[5]-b[2],midpoint:[x,0,z],ends:[[x,0,b[2]],[x,0,b[5]]]};
 }
 function triangles(row,points){const out=[];for(let i=row.firstIndex;i<row.firstIndex+row.indices;i+=3)out.push(Array.from(mesh.idx.subarray(i,i+3),j=>points[j]));return out;}
@@ -53,7 +54,7 @@ function surfacesTouch(left,right,points,eps=.012){
 }
 function uniqueRows(rows){return [...new Map(rows.map(row=>[row.firstIndex,row])).values()];}
 
-test('the 70 TT triple attachment is the actual widest-case cross-section midpoint',()=>{
+test('the 70 TT triple attachment is the actual middle of its round fixed base',()=>{
  /* 2026-12-17 R24: was caseRows.length>=4 (old photo case rows) and a 24 m case; the case is now the one traverse housing range, 27.53 m wide (the asset's own size) */
  assert.ok(caseRows[0].vertices>0&&baseRow.vertices>0&&cradleRow.vertices>0);
  const q=widestSection();near(q.width,asset.size[2],.01);

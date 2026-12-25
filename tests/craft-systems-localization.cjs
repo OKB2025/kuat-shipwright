@@ -44,7 +44,7 @@ section('function voyCraftPriceHTML(', 'function voySquadronsHTML(');
 section('function trialCraftSystemsSpec()', 'function trialReset()');
 // 2026-12-05 harness changed (no expectation changed; physics re-review F3, docs/parts-consolidation-2026-12-05.md): trialCraftGasNeed now takes the
 // shot's energy from trialShotEnergyTT, as for every other gun, so that function is extracted too.
-section('function trialShotEnergyTT(', '// 2026-11-29 gun stage 2: a gun the ship does not direct');
+section('function trialShotEnergyTT(', '// 2026-12-25 (user「主砲管制枠の機能を無くす」): every gun of the flown ship fires');/* 2026-12-25 #215: the comment that ended this piece told of the slots and was rewritten; no expectation changed */
 section('function trialDurText(', 'function trialHyperUpdate(');
 section('function voyCraftTally(', '// ---------- the 3D view:');
 

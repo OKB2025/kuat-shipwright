@@ -43,9 +43,9 @@ test('a turbolaser faster than a frame fires at its own rate at 60 and at 30 fra
  assert.ok(Math.abs(a-200)<=10,'about 200 a second at 60 fps (the period carries +0.5% of jitter): '+a);assert.ok(Math.abs(b-a)<=4,'the same at 30 fps: '+b);
  assert.ok(Math.abs(c-40)<=2,'a 0.025 s gun at 60 fps (once every 1.5 frames): '+c);assert.ok(Math.abs(d-c)<=2,'and at 30 fps: '+d);
 });
-test('the switched guns follow the flown ship\'s order and an undirected gun sees 2 km',()=>{
+test('the switched guns follow the flown ship\'s order and a trench row sees 2 km',()=>{
  run('globalThis.q=setup("ball720",{a:2},42);trial.systemsUnit={p:{modules:[]},order:{}}');
  assert.equal(run('trialGunSwitchOn({manualFire:true})'),false,'the bow gun starts off in the trial');assert.equal(run('trialGunSwitchOn({ionOnly:true})'),true,'the ion guns start on');
  run('trial.systemsUnit.order={heavy:"on",ion:"off"}');assert.equal(run('trialGunSwitchOn({manualFire:true})'),true);assert.equal(run('trialGunSwitchOn({ionOnly:true})'),false);
- run('trial.systemsUnit={p:{modules:[],surface:{mounts:[{id:7,controlled:false,gun:1,ion:0}]}},order:{}};trial.p=trial.systemsUnit.p');const st=plain(run('trialFireControlState({id:7},C.FITS.ball720,false)'));assert.equal(st.controlled,false);assert.equal(st.eyeM,run('C.FIRE_CONTROL.visualM'));
+ run('trial.systemsUnit={p:{modules:[],surface:{mounts:[{id:7,controlled:false,trenchAggregate:true/* 2026-12-25 (user「主砲管制枠の機能を無くす」, docs/main-gun-choice-2026-12-25.md): only a trench row is laid by eye alone */,gun:1,ion:0}]}},order:{}};trial.p=trial.systemsUnit.p');const st=plain(run('trialFireControlState({id:7},C.FITS.ball720,false)'));assert.equal(st.controlled,false);assert.equal(st.eyeM,run('C.FIRE_CONTROL.visualM'));
 });

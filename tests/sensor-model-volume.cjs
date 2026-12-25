@@ -37,30 +37,20 @@ test('E-7: a model sensor\'s volume is its union volume times its three sizes; a
  const plain=s.parts.find(q=>q.k==='sensor'&&!q.skinAsset);if(plain){const V=C.partVolume(plain);assert.ok(V>0);}
 });
 
-test('Q-14: a sensor counts towards fire control by its volume outside the hull; the share is the one computeStats measures',()=>{
- const s=stored('imperial');C.syncCompartments(s);const S=C.computeStats(s),src={},N=C.fireControlTurrets(s,src,S.info);assert.equal(N,19,'the ISD keeps its 19 (user: every gun but the point defence)');
- assert.equal(C.fireControlTurrets(s),19,'the same without the info (the share measured in place)');
- for(const [q,V] of src.sensors){const share=C.sensorOutsideShare(s,q,S.info);assert.ok(Math.abs(share-C.sensorOutsideShare(s,q))<1e-12,'measured as computeStats does');assert.ok(Math.abs(V-C.partVolume(q)*share)<1e-6*V,'the outside volume');}
- // a dome sunk into the hull (at a fire-control room's centre) counts nothing: it is the ISD-72x (always a fire-control sensor) but none of it is outside
- const sunk=C.deserialize(copy(C.serialize(s))),d=sunk.parts.find(q=>q.k==='sensor'&&q.skinAsset==='isd_sensor_port'),room=sunk.parts.find(q=>q.k==='firecontrol');assert.ok(room);d.c=room.c.slice();delete d.placement;
- const n=C.fireControlTurrets(sunk);assert.ok(n<19,`a sunk dome takes its slots away: ${n}`);assert.ok(C.sensorOutsideShare(sunk,d)<.05,'almost none of it outside');
+/* 2026-12-25 expectation changed (user「主砲管制枠の機能を無くす」, docs/main-gun-choice-2026-12-25.md): the two tests of how a sensor's outside volume gave turrets to the count of directed guns went with the count
+   (Core fireControlTurrets, sensorOutsideShare, FIRE_CONTROL.domeM3). What an outside sensor gives still is the ship's tracking slots (designTrackSlots). */
+test('Q-14: the count of directed guns by sensors, rooms and devices is gone; an outside dome gives its tracking slots',()=>{
+ for(const f of ['fireControlTurrets','fireControlSlotsNow','fireControlDirected','sensorOutsideShare','assignFireControl','gunLockSlotFree','isFireDirector'])assert.equal(C[f],undefined,f);
+ for(const k of ['base','fcRoomM3','domeM3','sensorSlack'])assert.equal(C.FIRE_CONTROL[k],undefined,k);
+ const s=stored('imperial');C.syncCompartments(s);const n=C.computeStats(s).trackSlots;assert.ok(n>0,'slots '+n);const bare=C.deserialize(copy(C.serialize(s)));bare.parts=bare.parts.filter(q=>q.k!=='sensor');assert.equal(C.computeStats(bare).trackSlots,0);
+ // only what stands outside the hull counts: a dome sunk to a reactor's centre gives nothing
+ const sunk=C.deserialize(copy(C.serialize(s))),d=sunk.parts.find(q=>q.k==='sensor'&&q.skinAsset==='isd_sensor_port'),room=sunk.parts.find(q=>q.k==='gen');assert.ok(d&&room);d.c=room.c.slice();delete d.placement;assert.ok(C.computeStats(sunk).trackSlots<n,'a sunk dome takes its slots away');
 });
-
-test('Q-14 (physics review 2026-12-04): no test of where a sensor\'s centre lies; the outside volume alone decides, read to 2 % of a dome',()=>{
- // Before the review a sensor counted only if its centre was outside the hull, so a mast half out with its centre inside counted nothing,
- // whatever stood out; and the slack was 1e-3 of a dome (the share is read from about 340 samples, about 0.3 % a sample).
- const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),gate=core.slice(core.indexOf('function fireControlSensor('),core.indexOf('\n',core.indexOf('function fireControlSensor(')));
- assert.ok(!/inHull|centre|insideOriginal|v3InHull/.test(gate),gate);assert.equal(C.FIRE_CONTROL.sensorSlack,.02);
- assert.ok(/k=Math\.floor\(v\/FIRE_CONTROL\.domeM3\+FIRE_CONTROL\.sensorSlack\)/.test(core),'the count');
- // the examples whose sensors have their centre inside and some of them out (arquitens, onager, the TIE/D) stay at 0: too little stands out
- // (docs/benchmarks/judgments-2026-12-04, Q-14)
-});
-test('Q-11: a trench row is never directed, however few its guns; the guns after it take the count; it fires by eye',()=>{
- const ship={parts:[{id:9,k:'struct',fireControl:4}],fits:[{id:1,k:'stl'},{id:2,k:'stl'},{id:3,k:'stl'}]};
- const mounts=[{id:1,gun:1,ion:0,volleyTT:5},{id:2,gun:1,ion:0,volleyTT:50,trenchAggregate:true,aggregateCount:2},{id:3,gun:1,ion:0,volleyTT:4}],p={surface:{mounts}};
- C.assignFireControl(ship,p);assert.equal(p.fireControlTurrets,5,'base 1 + the device\'s 4');
- assert.equal(mounts[1].controlled,false,'the row of 2 (it fitted in the 5 before Q-11) is not directed');assert.equal(mounts[0].controlled,true);assert.equal(mounts[2].controlled,true);
- assert.deepEqual(copy(p.fireControlOrder),[[0,1],[2,1]],'the order holds the guns only');assert.equal(p.fireControlDirected,2);
+test('Q-11: a trench row is never directed, however few its guns; it fires by eye; every other gun is directed',()=>{
+ // 2026-12-25 expectation changed (user「主砲管制枠の機能を無くす」, docs/main-gun-choice-2026-12-25.md): old: the guns took a count of 5 (base 1, a device's 4) and the row none of it.
+ const ship={parts:[],fits:[{id:1,k:'stl'},{id:2,k:'stl'},{id:3,k:'stl'},{id:4,k:'pd'}]};
+ const mounts=[{id:1,gun:1,ion:0,volleyTT:5},{id:2,gun:1,ion:0,volleyTT:50,trenchAggregate:true,aggregateCount:2},{id:3,gun:1,ion:0,volleyTT:4},{id:4,gun:1,ion:0}],p={surface:{mounts}};
+ C.markShipGuns(ship,p);assert.deepEqual(mounts.map(m=>m.controlled),[true,false,true,undefined],'the row is not directed, the point defence is not marked');
  const u={id:'u',p,pos:[0,0,0]},t={id:'t',pos:[3000,0,0]};assert.equal(C.mountDirected(u,mounts[1]),false);
  assert.equal(C.mountFireGate(u,t,mounts[1],3000),0,'past eye range: silent');assert.equal(C.mountFireGate(u,t,mounts[1],1500),1,'within 2 km: fires');assert.equal(C.mountFireGate({...u,gunLock:{target:'t',since:0,at:C.GUN_LOCK.acquireS}},t,mounts[0],3000),1,'a directed gun fires at range (with its lock held: 2026-12-06 gun control, docs/gun-control-lock-2026-12-06.md; this test first had no lock, an expectation change reviewed with the gun-control PR)');assert.equal(C.mountFireGate({...u,gunLock:{target:'t',since:0,at:C.GUN_LOCK.acquireS}},t,mounts[1],3000),0,'a lock does not lift eye range for the row');
 });

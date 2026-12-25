@@ -21,6 +21,9 @@ function profile(key){
  return copy(cache.get(key));
 }
 const near=(a,b,tol,msg)=>assert.ok(Math.abs(a-b)<=tol*Math.max(1,Math.abs(b)),`${msg||''} ${a} vs ${b}`);
+/* 2026-12-25 fixture changed (user「主砲管制枠の機能を無くす」, docs/main-gun-choice-2026-12-25.md): by eye alone fire the trench rows now, so the tests of the eye range mark the six triple turbolasers as such a row and make
+   the table again (before, the count of directed guns left them out: one slot, taken by the ion cannon). */
+const byEye=p=>{for(const m of p.surface.mounts)if(m.gun>0&&!C.pdMount({p},m)){m.controlled=false;m.trenchAggregate=true;}C.fleetFireTable(p,statsOf.get('armed'));return p;};
 const target=d=>({pos:[d,0,0],p:{len:100,width:50,height:20},yaw:0,shield:0,shieldMax:0});
 
 test('Q-3: a point-defence gun adds nothing to fire on a ship, automatic interception ON or OFF, surface or aggregate',()=>{
@@ -35,13 +38,14 @@ test('Q-3: a point-defence gun adds nothing to fire on a ship, automatic interce
  }
 });
 
-test('Q-9: the fleet table leaves point defence out, keeps undirected guns to 2 km and counts ion only on a downed field',()=>{
+test('Q-9: the fleet table leaves point defence out, keeps a trench row to 2 km and counts ion only on a downed field',()=>{
  const p=profile('armed'),ms=p.surface.mounts;assert.equal(p.fireTable,1);
- // This fixture: one fire-control slot, taken by the ion cannon (the largest volley first, assignFireControl); the six
- // triple turbolasers are outside the count (by eye); the point-defence gun is outside it by rule.
- assert.equal(ms.filter(m=>m.gun>0&&!C.pdMount({p},m)&&m.controlled===false).length,6);assert.equal(ms.find(m=>m.ion>0).controlled,true);
+ // First as the profile stands: the six triple turbolasers fire to their own reach (2026-12-25). Then laid by eye.
+ const guns=ms.filter(m=>m.gun>0&&!C.pdMount({p},m));assert.equal(guns.length,6);assert.ok([...guns,ms.find(m=>m.ion>0)].every(m=>m.controlled===true),'every gun but the point defence');
+ for(const r of Object.values(p.gunBandRules).flat())assert.equal(r.eyeM,undefined,'no sight limit');assert.ok(C.bandFireAt(p,2500)>0,'they fire beyond 2 km');assert.ok(p.gunRateBest>0);
+ byEye(p);
  assert.ok(p.gunBands.close.every(v=>v===0),'the point-defence gun is not in the ship-fire table');
- const rows=Object.values(p.gunBandRules).flat();assert.ok(rows.length>0);for(const r of rows)assert.equal(r.eyeM,2000,'an undirected row carries the eye range');
+ const rows=Object.values(p.gunBandRules).flat();assert.ok(rows.length>0);for(const r of rows)assert.equal(r.eyeM,2000,'a row laid by eye carries the eye range');
  assert.equal(C.gunShotShare(rows[0],2500),0);assert.ok(C.gunShotShare(rows[0],1500)>0);
  assert.ok(C.bandFireAt(p,1500)>0,'within 2 km the eye guns fire');assert.equal(C.bandFireAt(p,2500),0,'beyond 2 km no gun fires on a ship with its field up');
  assert.ok(C.bandFireAt(p,2500,{fieldDown:true})>0,'the directed ion cannon fires on a downed field');assert.ok(C.bandFireAt(p,1500,{fieldDown:true})>C.bandFireAt(p,1500));
@@ -80,7 +84,7 @@ test('M-4 facing share: point defence fires at a salvo the share of its guns tha
 // Physics review of J12-a (FAIL 2): the eye range ends where a row fires, not how its bolts scatter: inside 2 km the fire is the same as with no
 // eye range at all (the spread is set by the guns' own reach, fleetReach {spread:true}).
 test('Q-9: the spread is the guns\' own, the eye range only ends where a row fires',()=>{
- const p=profile('armed'),open=copy(p);for(const rows of Object.values(open.gunBandRules))for(const r of rows)delete r.eyeM;
+ const p=byEye(profile('armed')),open=copy(p);for(const rows of Object.values(open.gunBandRules))for(const r of rows)delete r.eyeM;
  near(C.bandFireAt(p,1500),C.bandFireAt(open,1500),1e-12,'inside the eye range');assert.equal(C.bandFireAt(p,2500),0);assert.ok(C.bandFireAt(open,2500)>0);
  assert.equal(C.fleetReach(p),Math.max(2000,...p.ionRules.map(r=>r.rangeM)));assert.ok(C.fleetReach(p,{spread:true})>=C.fleetReach(open));
  const eyeOnly=copy(p);eyeOnly.ionArcs=[0,0,0,0,0,0];assert.equal(C.fleetReach(eyeOnly),2000);assert.ok(C.fleetReach(eyeOnly,{spread:true})>2000);
@@ -89,7 +93,7 @@ test('Q-9: the spread is the guns\' own, the eye range only ends where a row fir
 // Physics review of J12-a (FAIL 3, note 11): the distances weighed end at a row's sight, and a ship whose guns fire only by eye closes to the floor the two
 // hulls keep when that is beyond its sight (two 2 km hulls: 2.8 km), rather than standing off at 14 km where nothing it carries fires.
 test('Q-9 standoff: an eye-only ship weighs no distance beyond its sight and closes to the hulls\' floor',()=>{
- const p=profile('armed');p.ionArcs=[0,0,0,0,0,0];p.ionRules=[];p.modules=p.modules.filter(m=>m.k!=='launcher');
+ const p=byEye(profile('armed'));p.ionArcs=[0,0,0,0,0,0];p.ionRules=[];p.modules=p.modules.filter(m=>m.k!=='launcher');
  const d=C.fleetStandoffDistances(p,p,10);assert.ok(d.every(x=>x<=2000*1.03+1),'every candidate within sight (or just outside theirs): '+d);assert.ok(d.some(x=>x<2000));
  const r=C.fleetStandoffJudge(p,p,10);assert.ok(r.distance>0&&r.distance<=2000,'a small pair fights inside its sight: '+r.distance);
  const big={...copy(p),len:2000};assert.equal(C.fleetStandoffJudge(big,big,(2000+2000)*.7).distance,2800,'the floor, not 14 km');
@@ -106,7 +110,7 @@ test('Q-3 estimates: the aggregate profile leaves the dual-purpose battery out o
 
 // Regression review of J12-a: a gun with no rule of its own still gets its row, at its band's range, so a gun fired by eye ends at sight.
 test('Q-9: a mount with no gun rule keeps a row at its band\'s range, with the eye range when it fires by eye',()=>{
- const p=profile('armed');for(const m of p.surface.mounts)if(!(m.ion>0))delete m.rule;C.fleetFireTable(p,statsOf.get('armed'));
+ const p=profile('armed');for(const m of p.surface.mounts)if(!(m.ion>0))delete m.rule;byEye(p);
  const rows=Object.values(p.gunBandRules).flat();assert.ok(rows.length>0);for(const r of rows){assert.equal(r.kind,'band');assert.equal(r.eyeM,2000);}
  assert.ok(C.bandFireAt(p,1500)>0);assert.equal(C.bandFireAt(p,2500),0);
 });

@@ -772,6 +772,35 @@ def mount_plane(number, fixed, trav, elev):
     return foot
 
 
+# 2026-12-25 #216 (user「砲塔下のバスケットと指示台がずれる」): the training axis is the middle of the round fixed base (円台, the basket that sinks into
+# the hull). On every sheet whose turning level has a round part of its own (a turntable, a skirt) that part shares the base's centre; the middle of the whole
+# turning level's box, taken before, lies up to 9.6 m beside it where the house reaches farther fore than aft, so the base stood beside its round support and
+# the house swung off its ring. Without a round fixed base (15) it is the widest round part of the turning level on the gun's mid-plane (its turntable);
+# a gun with neither (30, 34, 25, 41, 43, 44, 46) keep the origin; a ball turns about its own centre (ball_of). In the asset frame, plan only.
+def ball_of(shell):
+    """The ball of a ball gun among its shell pieces: the widest one as wide along all three axes (to 3%). (centre, radius) or None.
+    The box of the whole shell takes in the hood and the front plates, so its middle lies up to 1.7 m before the ball's (2026-12-25 #216)."""
+    rows = []
+    for V in shell:
+        lo, hi = bounds(V);w = [hi[k]-lo[k] for k in range(3)]
+        if max(w)-min(w) <= .03*max(w): rows.append((max(w), [(lo[k]+hi[k])/2 for k in range(3)]))
+    return (lambda w, c: (c, w/2))(*max(rows)) if rows else None
+
+
+def ring_centre(number, fixed, trav, sphere):
+    if number in WALL_BACK or sphere: return [0.0, 0.0]
+    rows = []
+    for level in (fixed, trav):
+        for V in level:
+            if not plan_round(V): continue
+            lo, hi = bounds(V);c = [(lo[k]+hi[k])/2 for k in (0, 2)]
+            if abs(c[1]) <= .05: rows.append((hi[0]-lo[0], c))
+        if rows: break
+    if not rows: return [0.0, 0.0]
+    x, z = max(rows, key=lambda r: r[0])[1]
+    return [round(x, 4)+0.0, round(z, 4)+0.0 if abs(z) > .005 else 0.0]
+
+
 def build_one(d, number, old):
     top, fixed_ids, trav_ids, elev_ids = group_levels(d, number)
     parts = {p['id']: p for p in d['parts']}
@@ -832,13 +861,18 @@ def build_one(d, number, old):
         forward = max(reach, key=reach.get)
     if number in FIXED_FORWARD: forward = FIXED_FORWARD[number]
     allpts = [p for V, T, _ in fixed+trav+elev for p in V]
-    # Yaw axis: the traverse level's plan centre, else the pivot's.
+    # The asset's origin: the traverse level's plan centre, else the pivot's. The gun is mounted and trains about ring_centre's point ('mount').
     if number not in WALL_BACK:
         yref = [p for V, T, _ in trav for p in V] or [p for V in ref for p in V]
         ylo, yhi = bounds(yref);ymin = mount_plane(number, fixed, trav, elev)
         frame = Frame(forward, [(ylo[0]+yhi[0])/2, ymin, (ylo[2]+yhi[2])/2])
     tf = lambda L: [([frame(p) for p in V], T, label) for V, T, label in L]
+    ring = ring_centre(number, *[[[frame(p) for p in part_mesh(parts[pid])[0]] for pid in ids] for ids in ([] if number in WALL_BACK else fixed_ids, [] if number in WALL_BACK else trav_ids)], bool(shell and not trav))
     fixed, trav, elev = tf(fixed), tf(trav), tf(elev);pivot = frame(pivot_w)
+    # A ball gun turns and elevates about the centre of its ball, as levelled above.
+    ball = ball_of([V for V, T, label in elev if '球殻' in label or '球形外板' in label or '内球面' in label]) if shell and not trav and not axle else None
+    if ball and max(abs(ball[0][k]-pivot[k]) for k in range(3)) <= .005: ball = None  # the shell's box has the same middle
+    if ball: pivot = [round(v, 6)+0.0 if abs(v) > .005 else 0.0 for v in ball[0]];ring = [round(pivot[k], 4) for k in (0, 2)]
     pod = None
     if number in POD_SHEETS and pod_ids:
         whole = tf(pieces(pod_ids));L = reduce_level(whole, POD_BUDGET);pts, idx, codes, pal = [], [], [], Palette()
@@ -930,7 +964,7 @@ def build_one(d, number, old):
                   'source': 'User-supplied R24 turret sheet KUAT_73_R24.json (2026-12-17), group ' + top['name'],
                   'sourceSha256': SOURCE_SHA256, 'sourceGroup': top['name'],
                   'polygonBudget': {'unit': 'triangles', 'maximum': packed['faces'], 'distantView': packed.get('lod', {}).get('faces'), 'countsAllFixedAndMovingGeometry': True, 'note': '2026-12-17: no budget; the visible source faces (flat faces merged within 2 mm), and a distant-view mesh'},
-                  **packed, 'mount': [0, 0, 0], 'forward': [1, 0, 0], 'up': [0, 1, 0],
+                  **packed, 'mount': [ring[0], 0, ring[1]], 'forward': [1, 0, 0], 'up': [0, 1, 0],
                   'barrels': len(rows), 'barrelCenters': rows, 'muzzlePoints': [r['muzzle'] for r in rows],
                   'barrelAxis': [1, 0, 0], 'elevationAxis': [0, 0, 1], 'elevationPivot': pivot,
                   'traverseVertexStart': tv, 'traverseIndexStart': ti,
@@ -953,6 +987,7 @@ def build_one(d, number, old):
     if shell and not trav:
         slo, shi = bounds([frame(p) for V in shell for p in V])
         asset['sphereCenterM'] = [(slo[k]+shi[k])/2 for k in range(3)];asset['sphereRadiusM'] = max(shi[k]-slo[k] for k in range(3))/2
+        if ball: asset['sphereCenterM'] = pivot[:];asset['sphereRadiusM'] = ball[1]
     report = {'podFaces': pod and pod['faces'], 'podSize': pod and pod['size'], 'droppedFixedParts': dropped_fixed, 'baseBelowMountM': round(-min([p[0 if number in WALL_BACK else 1] for V, T, _ in fixed for p in V], default=0), 3), 'reposeDeg': round(math.degrees(repose), 2), 'number': number, 'asset': MAPPING.get(number, POD_SHEETS.get(number)), 'group': top['name'], 'forward': forward,
               'sourceTriangles': sum(len(T) for V, T, _ in fixed+trav+elev), 'faces': packed['faces'], 'vertices': packed['n'],
               'size': packed['size'], 'oldSize': old.get('size'), 'oldFaces': old.get('faces'),

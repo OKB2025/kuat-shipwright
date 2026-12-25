@@ -31,6 +31,19 @@ test('the fixed base never turns: geometry and pose give it its own layer with a
   const a=C.REFERENCE_ASSETS[C.FITS[k].asset];if(a.traverseIndexStart>0){assert.equal(g.baseIndexStart,a.traverseIndexStart,k);const p=C.aimAuthoredTurret(g,.9,.3);assert.deepEqual(Array.from(p.baseRotation),[1,0,0,0,1,0,0,0,1],k);}}
 });
 
+// 2026-12-25 #216 (user「砲塔下のバスケットと指示台がずれる」): the round support under a gun is a circle about the training axis, so the axis has to be the middle of the gun's round base.
+test('every gun with a round base trains about the middle of that base, and its support stands under it',()=>{
+ let n=0;for(const [k,d] of Object.entries(C.FITS)){if(d.cat!=='w'||d.craft||!d.asset)continue;const a=C.REFERENCE_ASSETS[d.asset],row=a?.turretCompartment?.convexes?.find(c=>/round base/.test(c.label));if(!row&&!a?.mount?.some(v=>Math.abs(v)>1e-6))continue;/* the sheets without a labelled base whose axis was moved too (02, 15): by the foot they stand on */
+  const f={id:1,k,p:[0,0,0],a:2,ped:0,base:0,low:0},P=(row?.verticesM||[]).map(p=>C.referenceFitPoint(f,p.map((v,i)=>(v-a.c[i])/a.size[i]))),mid=i=>(Math.min(...P.map(p=>p[i]))+Math.max(...P.map(p=>p[i])))/2;
+  const foot=C.turretSupportFootprint(f,true),at=i=>(Math.min(...foot.map(p=>p[i]))+Math.max(...foot.map(p=>p[i])))/2;
+  /* a ball turns about its own centre; how far the user's sheets draw the middle of its base from it, fore and aft: 14 cm on 10, 1.4 cm on 35, nothing on 55A-55F */const drawn={quad40Ion:-.1412,ball720:-.0143}[k]||0;
+  for(const [what,x,z] of [...(row?[['round base',mid(0)-drawn,mid(2)]]:[]),['support',at(0),at(1)]])assert.ok(Math.hypot(x,z)<=.02,`${k}: the middle of its ${what} lies ${Math.hypot(x,z).toFixed(3)} m beside its place`);n++;}
+ assert.ok(n>=35,String(n));
+ // A ball gun's axis is its ball's centre: the ball's outline stays where it is while the gun turns.
+ const balls=Object.keys(C.FITS).filter(k=>C.isBallTurret({k})&&/KUAT_73_R24/.test(C.REFERENCE_ASSETS[C.FITS[k].asset]?.source||''));for(const k of ['ball720','quad40Ion','ball175Quad','ball175QuadIon','ball175TripleIon'])assert.ok(balls.includes(k),k);
+ for(const k of balls){const a=C.REFERENCE_ASSETS[C.FITS[k].asset];assert.ok(Math.abs(a.sphereCenterM[0]-a.mount[0])<=.001&&Math.abs(a.sphereCenterM[2]-a.mount[2])<=.001&&a.sphereRadiusM>0,`${k}: ${a.sphereCenterM} ${a.mount}`);}
+});
+
 test('R24 bolts: v = 180 (ion 144) km/s × (1 + √(L/20)), R = 5 v (ion 4 v), the sheet\'s values',()=>{
  for(const [no,k,L,kind,v,R] of SHEET){const g=C.FITS[k].gunRule;assert.ok(g,k);near(g.r24BarrelM,L,1e-9);const k1=C.MGLT.ms/299.792458/10/* 2026-12-21 #169 (expectation changed; user「1 MGLT = 20 m/s」, 「速度と同じ比率で縮める」, then「さらに 1/10」): the sheet's speeds and ranges are nominal; a battle takes them down by the ratio of the speeds and by ten */;near(g.boltMps/1000,v*k1,2e-4);near(g.halfM/1000,R*k1,2e-4);near(g.rangeM,g.halfM);assert.equal(g.holdM,0,no);
   assert.equal(g.kind==='ion',kind==='ion',no);}
