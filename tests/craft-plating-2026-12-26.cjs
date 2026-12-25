@@ -75,4 +75,7 @@ test('one battle gives the same result twice, and with a profile that came throu
  const plain=v=>JSON.parse(JSON.stringify(v)),D=data.designs.dreadnaught.p,run=p=>{const {catalogOnly,...foe}=plain(D),a=C.fleetUnit('s','dreadnaught',foe,0),b=C.fleetUnit('w','walker',p,1);a.pos=[0,0,0];a.yaw=0;b.pos=[6000,0,0];b.yaw=Math.PI;const B=C.fleetBattle([a,b],true);B.seed=11;b.sec.forEach(q=>{q.s=q.max=1;})/* tough enough to be struck more than once */;
   let t=0;while(!b.dead&&t<300){C.fleetCommit(B);const from=B.time;for(let i=0;i<4000&&B.phase!=='plan';i++)C.fleetTick(B,.1);if(B.time===from)break;t=B.time;}return plain({t:B.time,events:B.events,log:b.hitLog,sec:b.sec,mods:[...b.mods],armor:b.surfaceArmor,dead:b.dead,lost:b.secLost});};
  const p=profile(1.2,RHO),one=run(p);assert.ok(Object.values(one.armor).some(a=>a.integrity<1),'the walker was struck');assert.deepEqual(run(p),one);assert.deepEqual(run(structuredClone(p)),one);assert.deepEqual(run(plain(p)),one);
+ // and shots at known places, each at its own point (the trial's bolts)
+ const shots=p=>{const u=unit(p);let r=7;const rand=()=>(r=(r*48271)%2147483647)/2147483647,log=[];u.sec.forEach(q=>{q.s=q.max=1;});for(let i=0;i<30&&!u.dead;i++){const c=shoot(u,(rand()-.5)*6,2+rand()*2,2*X,rand());log.push(c.drawn,...c.events,c.rec||null);}return plain({log,sec:u.sec,mods:[...u.mods],armor:u.surfaceArmor,dead:u.dead,lost:u.secLost});};
+ const first=shots(p);assert.ok(first.log.length>6);for(const q of [p,structuredClone(p),plain(p)])assert.deepEqual(shots(q),first);
 });
