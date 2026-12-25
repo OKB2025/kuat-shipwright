@@ -7,7 +7,10 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error(){}}});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const C=vm.runInContext('Core',cx),D=vm.runInContext('YardFleetData',cx).designs,copy=x=>JSON.parse(JSON.stringify(x));
-const isd=(fields=true)=>{const p=copy(D.imperial.p);if(!fields)p.localFields=[];const u=C.fleetUnit('i','i',p,1);u.pos=[0,0,0];u.yaw=0;u.shield=0/* the main field down: all of it reaches the hull */;C.localFieldState(u);return u;};
+/* 2026-12-25 #209 (user「作例はこれを使って」,「統合艦橋も廃止」): the delivered Imperial has no bridge standing outside its hull, only command rooms inside a structure, which an aim cannot single out (Q-12, user「攻撃が通じるなら」).
+   out: the bridge that stood out of the former one, where it stood */
+const OUT={k:'bridge',w:113.832,hits:1,crew:16,size:1,at:.203,exp:.9969,y:.65,z:0,r:.005,share:7.959458048441438e-7,domain:'main',name:'艦橋'};
+const isd=(fields=true,out=false)=>{const p=copy(D.imperial.p);if(out)p.modules.push({...OUT});if(!fields)p.localFields=[];const u=C.fleetUnit('i','i',p,1);u.pos=[0,0,0];u.yaw=0;u.shield=0/* the main field down: all of it reaches the hull */;C.localFieldState(u);return u;};
 const ctx=()=>({time:0,rand:()=>.5,ev(){},sunk(){},out(){},hit(){},damage:1});
 const fire=(u,from,amt,aim=null)=>{const inc=C.combatIncoming();C.combatAdd(inc,u,from,amt,aim,'x');C.combatResolve(ctx(),u,inc,.25,C.fleetSystems(u));return inc;};
 const drop=u=>u.localFieldTT.map((v,i)=>u.p.localFields[i].capacityTT-v);
@@ -32,8 +35,9 @@ test('lasers with no point meet the fields from where they come; rounds and fire
 
 test('aimed fire at the bridge under the domes meets the field there',()=>{
  const spread=isd();fire(spread,[0,5000,0],{sf:1,hull:1,shot:1});
- const aimed=isd(),inc=fire(aimed,[0,5000,0],{sf:1,hull:1,shot:1},'bridge');assert.ok(inc.snipe?.bridge>0,'held on the bridge');
+ const aimed=isd(true,true),inc=fire(aimed,[0,5000,0],{sf:1,hull:1,shot:1},'bridge');assert.ok(inc.snipe?.bridge>0,'held on the bridge');
  assert.ok(drop(aimed).reduce((a,b)=>a+b,0)>drop(spread).reduce((a,b)=>a+b,0)*2,'more of it meets the field: '+drop(aimed)+' / '+drop(spread));
+ const inside=isd();fire(inside,[0,5000,0],{sf:1,hull:1,shot:1},'bridge');assert.deepEqual(drop(inside),drop(spread),'command rooms inside the hull: the fire goes at the ship as a whole');
 });
 
 test('a field at the top of a plain hull covers about its footprint over the outline',()=>{

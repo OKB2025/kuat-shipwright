@@ -42,7 +42,7 @@ test('the card speaks of the quarters on the decks',()=>{
 test('the free-volume X-ray is gone from the page, the worker and the renderer',()=>{
  /* 2026-12-16 #135 expectation changed (review item): the menu button reads 居住区画と乗員 (was 乗員区画と乗員) */
  assert.doesNotMatch(app,/showHabitation|habitationView|data-habitation-view|'空き容積を透視'|'空き容積の表示を隠す'/);assert.match(app,/data-habitation-menu>居住区画と乗員</);
- assert.match(app,/view: \{coded: st\.coded, deferSurfaces: true, structureFirst: true\}/);
+ assert.match(app,/view: \{coded: st\.coded, deferSurfaces: true, structureFirst: true, plates: st\.view === 'xray'\/\* 2026-12-24 #205 \*\/\}/);/* 2026-12-25 #205 (user「透視で見える装甲は区画の装甲だけじゃなく船体の装甲も」): the X-ray asks for the hull's plates too; still nothing about free volume */
  const engine=read('js/engine.js');assert.doesNotMatch(engine,/view\.habitation|habitation: false/);assert.doesNotMatch(read('js/gfx.js'),/opt\.habitation&&/);
  // Asked for anyway, the renderer adds nothing to the interior. (#135 fixture: the split stays; the crew kind it set is gone.)
  const s=mk(),a=C.zoneSplit(s,1,0,150);assert.ok(a.ok);s.parts=[{id:1,k:'gen',c:[150,0,0],d:10}];s.nextId=2;C.computeStats(s);

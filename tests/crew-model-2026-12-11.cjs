@@ -125,10 +125,10 @@ test('crewHousing: officers single rooms first, ratings two to a room in what is
 });
 
 // Physics review 2026-12-11: the removed per-volume factor must not be called anywhere (the surface report kept one call), and a room the
-// design makes itself (a window's command bay, a bridge body's rooms: not in ship.parts) follows the ship's profile.
+// design makes itself (a window's command bay: not in ship.parts) follows the ship's profile. (2026-12-25: the line on a bridge body's rooms went with the bridge body itself, #209, user「統合艦橋も廃止。」.)
 test('no call is left to the removed per-volume crew factor, and generated rooms follow the ship\'s profile',()=>{
  const src=require('node:fs').readFileSync(path.join(root,'js/core.js'),'utf8');assert.ok(!/internalCrewK\s*\(|(?<![A-Z_])WEAPON_CREW_K\s*[*,;)]|INTERNAL_CREW_K\s*[*=]/.test(src),'no per-volume crew factor is left in code');
  const s={parts:[],fits:[],hatches:[],crewProfile:'automated'},room={id:-100001,k:'command',c:[0,0,0],d:1,boxSize:[10,10,10],windowId:1},own={...room,id:5,windowId:undefined};
- near(C.partCrewBase(s,room).n,1000*A.commandPerM3,1e-9,'a window bay takes the ship\'s (automated) profile');near(C.partCrewBase(s,{...room,windowId:undefined,host:7,bridgeRoom:true}).n,1000*A.commandPerM3,1e-9,'a bridge body\'s room too');near(C.partCrewBase(s,{...room,id:6,windowId:undefined,host:7}).n,1000*M.commandPerM3,1e-9,'a surface patch\'s part (host only) is a part of its own');
+ near(C.partCrewBase(s,room).n,1000*A.commandPerM3,1e-9,'a window bay takes the ship\'s (automated) profile');near(C.partCrewBase(s,{...room,id:6,windowId:undefined,host:7}).n,1000*M.commandPerM3,1e-9,'a surface patch\'s part (host only) is a part of its own');
  near(C.partCrewBase(s,own).n,1000*M.commandPerM3,1e-9,'a part of its own keeps its own (manual) profile');
 });

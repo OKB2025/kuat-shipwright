@@ -61,7 +61,7 @@ test('the Executor and the Mandator II carry ISD-72x domes: each gets its two ge
 });
 test('the prepared designs carry the generators as built (no change on load)',()=>{
  for(const key of ['imperial','imperial2','executor','mandator2']){const file=path.join(root,'data/examples',key,'design.json.gz');if(!fs.existsSync(file))continue;
-  const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(file))),G=raw.parts.filter(p=>p.k==='localField');assert.equal(G.length,2,key+' prepared');for(const g of G){assert.equal(g.fieldRoot,true,key);near(g.d,15,1e-9);near(g.length,16.5,1e-9);}
+  const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(file))),G=raw.parts.filter(p=>p.k==='localField');assert.equal(G.length,2,key+' prepared');for(const g of G){assert.equal(g.fieldRoot,true,key);const d=key.startsWith('imperial')?14.715:15;/* 2026-12-25 #209 (user「作例はこれを使って」, KUAT_Fleet_R69.zip): the delivered Imperials' own generators are 14.715 m (was 15) */near(g.d,d,1e-9);near(g.length,d*1.1,1e-9);}
   const s=stored(key);assert.equal(s.parts.length,raw.parts.length,key);}
 });
 

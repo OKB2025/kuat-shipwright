@@ -131,5 +131,5 @@
 
 ### テスト
 
-`tests/trench-lips-no-zone-2026-12-24.cjs`（12 件）。
+`tests/trench-lips-no-zone-2026-12-24.cjs`（16 件）。
 
