@@ -57,7 +57,7 @@ test('the Separatists: ranks that dress, volleys all at once, disorder when the 
 
 test('the Republic: teams that are not seen until they fire, at several places at once, that break off when hurt', () => {
  const b = clash('republic', 'cis', 15, 2);let places = 0, n = 0, away = 0;
- play(b, b => { if (b.time % 20 || b.time < 200) return;const us = mine(b, 0);if (us.length < 6) return;n++;const near = b.map.objectives.filter(o => us.some(u => u.men === 'commando' && hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) < 620)).length;if (near >= 2) places++;if (us.some(u => u.off > b.time)) away++; });
+ play(b, b => { if (b.time % 20 || b.time < 200) return;const us = mine(b, 0);if (us.length < 6) return;n++;const near = b.map.objectives.filter(o => us.some(u => u.men === 'commando' && hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) < 620)).length;if (near >= 2) places++;if (us.some(u => u.rest > b.time)) away++; });
  assert.ok(places / n > .3, `at two objectives or more ${(places / n).toFixed(2)} of the time`);assert.ok(away > 0, 'hurt ones break off');
  // Sight: a commando team in the open that keeps still and quiet is made out from .4 of the distance.
  const c = clash('republic', 'cis', 15, 2);G.start(c);const u = c.units.find(u => u.men === 'commando'), e = c.units.find(q => q.side === 1 && q.kind === 'inf');for (const q of c.units) if (q !== u && q !== e) { q.n = 0;q.pending = 0;if (q.line) q.line = []; }
@@ -69,6 +69,18 @@ test('the Republic: teams that are not seen until they fire, at several places a
 test('the three ways differ in the same place against the same enemy, and none of them always wins', () => {
  const of = {};for (const a of ['empire', 'cis', 'republic']) { let t = 0, men = 0, cars = 0;for (const [s, k] of [[15, 2], [28, 2], [18, 5]]) { const r = play(clash(a, 'cis', s, k)).result;t += r.time;men += r.sides[0].troopsLost;cars += Object.values(r.sides[0].vehiclesLost).reduce((n, v) => n + v, 0); }of[a] = [t / 3, men / 3, cars / 3]; }
  assert.ok(of.cis[1] > 1.5 * of.empire[1] && of.cis[1] > 1.5 * of.republic[1], 'droids are spent, men are not: ' + JSON.stringify(of));
+});
+
+test('what a lead keeps on a unit does not leak into the landings, the later waves or the player\'s orders', () => {
+ // A unit that has broken off is not taken for one still to come when more are landed.
+ const b = clash('republic', 'cis', 15, 2);G.start(b);while (b.time < 1500 && !b.result && b.units.filter(u => u.rest > b.time).length < 1) G.step(b, 1);assert.ok(b.units.some(u => u.rest > b.time));const was = b.sides[0].initial;
+ G.reinforce(b, 0, {forces: [{kind: 'inf', name: 'x', troops: 10}], lift: {craft: [['laat', 1]]}});assert.ok(b.sides[0].initial - was < 60, `${was} => ${b.sides[0].initial}`);
+ // A headquarters that never came is not one that was lost.
+ const cfg = G.clashConfig('cis', 'republic', {seed: 15, kind: 2, land: landOf(2)});cfg.sides[0].forces = cfg.sides[0].forces.filter(f => !f.hq);const c = G.createBattle(cfg);G.start(c);while (c.time < 400) G.step(c, 1);assert.ok(!c.log.some(l => /指揮部隊を失った/.test(l.text)));assert.equal(c.sides[0].fog ?? 1, 1);
+ // No part of a platoon comes down a ramp aboard another vehicle.
+ const e = G.clashConfig('empire', 'cis', {seed: 15, kind: 2, land: landOf(2), guard: .4, craft: [['laat', 1], ['barge', 2]]}), d = G.createBattle(e);let ids = new Set(d.units.map(u => u.id));G.start(d);while (d.time < 2400 && !d.result) { G.step(d, 1);for (const u of d.units) if (!ids.has(u.id)) { ids.add(u.id);assert.ok(!u.in, `${u.id} at ${d.time}`); } }
+ // A unit the player sends goes the shortest way.
+ const p = clash('republic', 'cis', 15, 2, {lead: 'assist'});p.sides[0].ai = false;p.sides[0].assist = true;G.start(p);while (p.time < 1200 && !p.units.some(u => u.side === 0 && u.shade && u.n > 0)) G.step(p, 1);const u = p.units.find(u => u.side === 0 && u.shade && u.n > 0);assert.ok(u);G.order(p, [u.id], {type: 'move', to: [1500, 1000]});assert.equal(u.shade, null);
 });
 
 test('a big clash stays light', () => { const b = clash('cis', 'empire', 28, 2, {guard: 1});G.start(b);const t0 = performance.now();let s = 0;while (!b.result && b.time < 900) { G.step(b, 1);s++; }const ms = (performance.now() - t0) / s;assert.ok(b.units.length > 50);assert.ok(ms < 4, `${ms.toFixed(2)} ms a second of battle`); });

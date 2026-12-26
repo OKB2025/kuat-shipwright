@@ -20379,7 +20379,7 @@ function gdSetupRender() {
 const GD_WAYS = {deep: '兵は車両に乗って進み、第1梯団が開けた所を第2梯団が通り抜けます。', line: '中隊が横隊を組んで進み、止まって一斉に撃ちます。数は多く、戦術ドロイドを失うと乱れます。', raid: '小さな部隊に分かれて隠れて近づき、航空攻撃を呼び、弱い所をそろって襲って、傷つくと離れます。'};
 document.addEventListener('change', e => {
  const t = e.target;if (!t?.dataset || !GV.el?.contains(t)) return;
- if (t.dataset.gds) { GV.setup[t.dataset.gds] = ['kind', 'seed', 'guard'].includes(t.dataset.gds) ? Math.round(+t.value || 0) : t.value; gdSetupRender(); return; }
+ if (t.dataset.gds) { GV.setup[t.dataset.gds] = ['kind', 'seed', 'guard'].includes(t.dataset.gds) ? Math.round(+t.value || 0) : t.value; if (t.dataset.gds === 'faction') GV.setup.army = null; if (t.dataset.gds === 'foe') GV.setup.foeArmy = null;/* its own group first */ gdSetupRender(); return; }
 });
 document.addEventListener('click', e => {
  const t = e.target.closest?.('[data-gdsx]');if (!t) return;const a = t.dataset.gdsx, s = GV.setup;
