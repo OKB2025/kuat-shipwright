@@ -6,6 +6,7 @@ function section(start,end){const a=app.indexOf(start),b=app.indexOf(end,a+start
 function setup(){
  const writes=[],pending=[],ctx=vm.createContext({console,setTimeout:()=>1,clearTimeout:()=>{},Date,JSON,Math,writes,pending});
  vm.runInContext(`let MS={n:0};const MS_KEY='m',msUI={warned:false,cloud:{}};const msNormalize=()=>{},msCloudPush=()=>{},toast=m=>writes.push('toast:'+m);
+  const R={storedDesignsOut:x=>x};/* 2026-12-25 #225: the designs are taken out of the rows before a mission is written (tests/stored-designs-2026-12-25.cjs) */
   const LS={set:(k,v)=>{writes.push(v);return true;}};const pack=st=>new Promise(r=>pending.push(()=>r('packed:'+st.n)));`,ctx);
  vm.runInContext(section('let msSaveT = 0','// The artifact'),ctx);
  return {ctx,writes,pending,run:c=>vm.runInContext(c,ctx)};
