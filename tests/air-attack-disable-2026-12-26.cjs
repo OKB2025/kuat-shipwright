@@ -35,8 +35,8 @@ const strike=(v,seed=4,key='imperial',secs=75,craft='btl_a4')=>{const t=ship('t'
 // Before (e65f0c7b) the same strike let nothing go at a ship under way: the bombers drew level with it 17 km off and kept station there.
 test('a strike on a ship under way strikes it with its rounds, and at rest as well',()=>{
  for(const v of [1000,-1000]){const s=strike(v);assert.equal(s.torp.let_,24,'every torpedo is let go: '+s.torp.let_);assert.ok(s.torp.met>=20,`with no point defence they meet the hull: ${s.torp.met} of ${s.torp.let_}`);assert.ok(s.msl.met>=60,`the missiles too: ${s.msl.met} of ${s.msl.let_}`);assert.ok(s.lost<=2,'(before, none of it was let go) lost '+s.lost);}
- const s=strike(0);assert.equal(s.torp.let_,24);assert.ok(s.torp.met>=20,`at rest ${s.torp.met} of ${s.torp.let_}`);/* 2026-12-26 expectation changed (#231): was `lost<=3` of all the craft. What it asks is that they do not fly into the ship; those that are lost here (2 of the 12 before, 4 now, with every seed) run into
- each other 9 km from it, on their way home, and how many do hangs on a metre in their ways. */assert.equal(s.atShip,0,'(before, 8 of the 12 flew into its side on their way out) lost at the ship '+s.atShip);assert.ok(s.lost<=4,'lost in all '+s.lost);
+ const s=strike(0);assert.equal(s.torp.let_,24);assert.ok(s.torp.met>=20,`at rest ${s.torp.met} of ${s.torp.let_}`);/* 2026-12-26 expectation changed (#191, the regenerated data: the Y-wing's acceleration changed by .004 %): was `lost<=3` of all the craft. What it asks is that they do not
+ fly into the ship. Those that are lost here (2 of the 12 before, 4 now, with every seed; at a Venator 4 and 4, at a Munificent 2 and 0) run into each other 9 km from it, on their way home, and how many do hangs on a metre in their ways. */assert.equal(s.atShip,0,'(before, 8 of the 12 flew into its side on their way out) lost at the ship '+s.atShip);assert.ok(s.lost<=4,'lost in all '+s.lost);
 });
 // A ship faster than a gun pass is flown (some 900 m/s) and going away: the run is made as fast as it needs, and the lead is where the round and the ship meet.
 test('a fast ship running from the strike is caught and struck',()=>{

@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const {C,R,D}=vm.runInContext('({C:Core,R:Rts,D:YardFleetData.designs})',cx),plain=x=>JSON.parse(JSON.stringify(x)),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
-const BTL='dsn1wp6j37_poxb4s'/* BTL-A4: 4 torpedoes and 4 missiles a craft, no bombs */;
+const BTL=require('./helpers/bundled-craft.cjs').ywing/* BTL-A4: 4 torpedoes and 4 missiles a craft, no bombs. 2026-12-26 test code changed (#191): was the key itself, dsn1wp6j37_poxb4s, a hash of the design's figures, which the regenerated data changed */;
 const gun=m=>m.k==='weapon'&&!m.pd,engine=m=>m.k==='engine',wreck=(u,f)=>u.p.modules.forEach((m,i)=>{if(f(m))u.mods[i]=0;});
 // Wings of twelve against ships of side 1, aloft at `from`; no fire and no point defence, so only the flying and the letting go are seen.
 function scene({ships=['imperial'],v=null,approach='bow',from=[-45000,0,0],wings=1,steady=false,sides=['rebel','empire']}={}){

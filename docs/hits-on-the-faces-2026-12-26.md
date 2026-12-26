@@ -59,5 +59,4 @@
 
 - 新しい試験：`tests/hits-on-the-faces-2026-12-26.cjs`（4 件。公開中の版では 2 件が失敗する）。
 - 書き直した試験（どれも以前の形を直接見ていたもの）：`trial-hull-surface-hit.cjs`、`shots-land-on-the-faces-2026-12-24.cjs`、`hull-strike-judgment.cjs`、`craft-inside-shield.cjs`、`low-battle-2026-12-25.cjs`、`kuat-ring-2026-12-25.cjs`、`fleet-gun-projectiles.cjs`。
-- `air-attack-disable-2026-12-26.cjs`：止まった艦への攻撃で失う機数の上限 3 を、「艦のそばで失う機は 0、全部で 4 以下」に変えた。失うのは、標的から 9 km 離れた帰り道で爆撃機どうしが衝突する分だけ（公開中の版で 2 機、変更後 4 機。どの乱数でも同じ。Venator への攻撃ではどちらも 4 機、Munificent では 2 → 0 機）。
 - `pd-facing-fire-table-2026-12-07.cjs`：「上面の点防御は真下から来る弾を撃たない」の弾を、まっすぐ飛ぶ弾にした。この試験は弾が真下の線の上にあるときだけ成り立つ。1,434 m 下で 1 m ずれると、公開中の版でも 1 手順で撃ち落とされる。
