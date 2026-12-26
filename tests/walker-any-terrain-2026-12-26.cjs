@@ -77,3 +77,13 @@ test('in the ground battle a walker goes where its record says: up and down to i
  const u=of('atat');GD.order(b,[u.id],{type:'move',to:[1525,600]});let on=0,worst=0;for(let i=0;i<900&&Math.hypot(u.pos[0]-1525,u.pos[1]-600)>40;i++){foe.pos=[2995,5];foe.sight=1;const p=[...u.pos];GD.step(b,1);const c=Math.floor(u.pos[1]/50)*60+Math.floor(u.pos[0]/50);if(steep(c)){on++;const d=[u.pos[0]-p[0],u.pos[1]-p[1]],l=Math.hypot(...d);if(l>.05)worst=Math.max(worst,Math.abs(d[0])/l);}}
  assert.ok(Math.hypot(u.pos[0]-1525,u.pos[1]-600)<=60,'it is over the ridge: '+u.pos);assert.ok(on>20,'and went over it');assert.ok(worst<.62,'not across it: '+worst);
 });
+test('off the middle of a steep square, where every way on lies across the slope, a walker works its way on and does not stand there for good',()=>{
+ // Found on the land of Geonosis: the AT-AT kept its order and never moved again.
+ const uv=[15161,11248],made=new Map(),at=(x,y)=>{const k=x*1e4+y;let q=made.get(k);if(!q)made.set(k,q=[G.landFloor(5,uv[0]+x-1500,uv[1]+y-1000,null)[0],null]);return q;};let steep=0;
+ const b=GD.createBattle({seed:2,planet:{kind:5},land:{at},sides:[{faction:'empire',role:'attack',forces:[{kind:'veh',key:'atat',n:1,name:'a'}],lift:null},{faction:'cis',role:'defend',forces:[{kind:'inf',name:'守備',troops:10}]}]}),u=b.units.find(q=>q.key==='atat'),foe=b.units.find(q=>q.side===1);GD.start(b);
+ // From near the corners of every steep square it can be in, toward the middle of the map.
+ const can=GD.canGo(b,u),spots=[];for(let c=0;c<2400;c++)if(b.map.slope[c]>42&&b.map.slope[c]<=u.prof.climb&&can[c])spots.push(c);assert.ok(spots.length>10,'steep squares: '+spots.length);
+ for(const c of spots.filter((v,i)=>i%Math.ceil(spots.length/12)===0))for(const [dx,dy] of [[6,8],[44,41],[8,42]]){steep++;u.pos=[(c%60)*50+dx,Math.floor(c/60)*50+dy];u.heading=dx/9;u.path=null;GD.lineUp(b,true);const from=[...u.pos];GD.order(b,[u.id],{type:'move',to:[1525,975]});let far=0;for(let i=0;i<400&&far<30;i++){foe.pos=[2995,5];foe.sight=1;foe.sup=1;b.time=100;GD.step(b,1);far=Math.hypot(u.pos[0]-from[0],u.pos[1]-from[1]);}
+  assert.ok(far>=30||Math.hypot(u.pos[0]-1525,u.pos[1]-975)<80,`from ${from}: ${far} m in 400 s, a slope of ${b.map.slope[c].toFixed(1)}°`);}
+ assert.ok(steep>=30);
+});

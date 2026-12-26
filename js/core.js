@@ -29245,6 +29245,9 @@ const speedOn = (K, c, dx, dy) => { if (!K.up || !(K.v[c] > 0)) return K.v[c];co
 // Whether a unit of the table K may go the way dx, dy over the square c (goTable: lean); and whether it may be at x, y having come there by the way a.
 const along = (K, c, dx, dy) => { const l = K.lean?.[c];return !l || Math.abs(dx * K.fall[2 * c + 1] - dy * K.fall[2 * c]) <= l * hyp(dx, dy) + 1e-9; };
 const goes = (K, x, y, a) => { const c = navOf(x, y);return K.v[c] > 0 && (!K.lean?.[c] || along(K, c, Math.cos(a), Math.sin(a))); };
+// The ways a unit tries in turn, h: ahead, way: to where it is going, wide: how far off it turns at last. free: over ground that lies too steeply across for its strides (off the middle of a square the next one may lie so): there it works its way over
+// slowly, before it turns far off or stands there for good.
+const waysOn = (K, h, way, wide) => K.lean ? [[h, false], [way, false], [h + .5, false], [h - .5, false], [h, true], [way, true], ...wide.map(d => [h + d, false]), ...wide.map(d => [h + d, true])] : [h, way, h + .5, h - .5, ...wide.map(d => h + d)].map(a => [a, false]);
 // The table of a unit. A vehicle's own figures (prof.climb, wade, turn: Ground.vehicleProfile), or what its drive makes likely where the profile has none.
 function goer(b, u) {
  if (u.go) return u.go;const p = u.prof;
@@ -29356,8 +29359,8 @@ function stepLand(b, u, K, sp, dt, veh) {
  for (const L of hull) round(L.at, wu + hyp(L.dims[0], L.dims[1]) / 2, true);
  const to = way + clamp(side, -1, 1), left = turnTo(u, to, dt);u.moving = true;if (veh && Math.abs(left) > .9) return true/* it turns on the spot first */;
  const st = Math.min(d, sp * dt * (speedOn(K, navOf(u.pos[0], u.pos[1]), dx, dy) || .2) * (veh ? Math.max(.3, Math.cos(left)) : 1)), h = veh ? u.heading + clamp(left, -.45, .45) : to;
- for (const a of [h, way, h + .5, h - .5, h + 1, h - 1, h + 1.6, h - 1.6]) {
-  if (veh && Math.abs(angleOff(a - u.heading)) > 1.05) continue;const q = [u.pos[0] + Math.cos(a) * st, u.pos[1] + Math.sin(a) * st];if (q[0] < 5 || q[1] < 5 || q[0] > MAP.W - 5 || q[1] > MAP.H - 5 || !goes(K, q[0], q[1], a)) continue;
+ for (const [a, free] of waysOn(K, h, way, [1, -1, 1.6, -1.6])) {
+  if (veh && Math.abs(angleOff(a - u.heading)) > 1.05) continue;const sf = free ? st * .4 : st, q = [u.pos[0] + Math.cos(a) * sf, u.pos[1] + Math.sin(a) * sf];if (q[0] < 5 || q[1] < 5 || q[0] > MAP.W - 5 || q[1] > MAP.H - 5 || !(free ? K.v[navOf(q[0], q[1])] > 0 : goes(K, q[0], q[1], a))) continue;
   if (hull.some(L => { const r = hyp(L.dims[0], L.dims[1]) * .42, e = hyp(q[0] - L.at[0], q[1] - L.at[1]);return e < r && e < hyp(u.pos[0] - L.at[0], u.pos[1] - L.at[1]); })) continue;
   if (one && barred(b, one, body, q[0], q[1], hulls)) { if (d < 3 * body + 20 && u.path.length < 2 && u.order.type === 'move') { u.order = {type: 'hold'};return false; }continue; }/* as near as it gets: another one stands there */
   if (Math.abs(angleOff(a - way)) > .8 && ++u.stuck > 3) { u.stuck = 0; u.path = wayTo(b, u, u.goal, true) || []; }u.pos = q;if (one) { one.x = q[0];one.y = q[1]; }return true; }
@@ -29431,8 +29434,8 @@ function joinUp(b, u) {
 }
 // How fast the platoon goes: `pace` of what its slowest vehicle can where it is just now, less while one is behind or the formation wheels.
 function formPace(u, K, sp) {
- const f = u.form;if (u.line.length < 2) return sp;let slow = 1;for (const q of u.line) if (q.ok) slow = Math.min(slow, K.v[navOf(q.x, q.y)] || .1);
- const own = K.v[navOf(u.pos[0], u.pos[1])] || .2, wheel = f.kind === 'column' || f.dir == null ? 0 : Math.min(1, Math.abs(angleOff(f.dir - f.h)) / .1);
+ const f = u.form;if (u.line.length < 2) return sp;let slow = 1;for (const q of u.line) if (q.ok) slow = Math.min(slow, speedOn(K, navOf(q.x, q.y), Math.cos(q.h), Math.sin(q.h)) || .1);
+ const own = speedOn(K, navOf(u.pos[0], u.pos[1]), Math.cos(u.heading), Math.sin(u.heading)) || .2, wheel = f.kind === 'column' || f.dir == null ? 0 : Math.min(1, Math.abs(angleOff(f.dir - f.h)) / .1);
  return Math.min(sp, (FORM.pace - (FORM.pace - .5) * wheel) * u.prof.speedMs) * Math.min(1, slow / own) * Math.max(FORM.least, 1 - f.lag / FORM.lag);
 }
 // The way before it: the point d metres on, and the farthest of the next FORM.ahead metres at which the formation it is told to keep has a place no vehicle of it can be at (-1: none).
@@ -29483,7 +29486,7 @@ function goCar(b, u, q, K, p, v, dt, hulls) {
   let side = 0;for (const o of bodies(b)) { if (o.q === q) continue;const ex = o.q.x - q.x, ey = o.q.y - q.y, R0 = r + o.r + Math.max(8, r * .6), e2 = ex * ex + ey * ey;if (e2 >= R0 * R0) continue;const e = Math.sqrt(e2);if (e > near + R0 / 2) continue;const a = angleOff(Math.atan2(ey, ex) - way);if (Math.abs(a) < 1.6) side += (a > 0 ? -1 : 1) * (1 - e / R0) * 1.6; }
   const to = way + clamp(side, -1, 1), left = turn(to);if (Math.abs(left) > .9) continue;shut = true;
   const st = Math.min(rest ? near : Infinity, Math.min(go, V * (speedOn(K, navOf(q.x, q.y), Math.cos(way), Math.sin(way)) || .1)) * s * Math.max(.3, Math.cos(left))), h = q.h + clamp(left, -.45, .45);
-  for (const a of [h, way, h + .5, h - .5, h + 1, h - 1]) { if (Math.abs(angleOff(a - q.h)) > 1.05) continue;const x = q.x + Math.cos(a) * st, y = q.y + Math.sin(a) * st;if (x < 5 || y < 5 || x > MAP.W - 5 || y > MAP.H - 5 || !goes(K, x, y, a) || barred(b, q, r, x, y, hulls)) continue;q.x = x;q.y = y;shut = false;break; }
+  for (const [a, free] of waysOn(K, h, way, [1, -1])) { if (Math.abs(angleOff(a - q.h)) > 1.05) continue;const sf = free ? st * .4 : st, x = q.x + Math.cos(a) * sf, y = q.y + Math.sin(a) * sf;if (x < 5 || y < 5 || x > MAP.W - 5 || y > MAP.H - 5 || !(free ? K.v[navOf(x, y)] > 0 : goes(K, x, y, a)) || barred(b, q, r, x, y, hulls)) continue;q.x = x;q.y = y;shut = false;break; }
  }
  q.jam = shut ? (q.jam || 0) + dt : 0;
 }
