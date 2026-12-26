@@ -11953,7 +11953,7 @@ function spaceDamage(u,tt,kind,q,t,aimK,shotTT,way){const B=trial.battle;if(!B||
 // × k + m metres, widened where the hull's own shape stands outside it, S-16; a craft's hugs its hull). Small craft fly inside it to attack (spaceDamage); bolts burst on it (spaceShieldBurst) only
 // where the main field faces where they came from (2026-12-04, Core's hemisphere: shieldFieldMeets); elsewhere they go on to the hull.
 // (Was the whole shell with the trial's own half-dimensions, whatever the field's bearing.)
-function spaceShellFrame(u){const B=trial.battle;if(!B||!u?.p)return null;return {center:spaceWorld(u),R:u.manual&&trial.R||spaceRotU(B.E,u)/* 2026-12-24 the flown ship as it lies, with its pitch and roll (it was struck as if it flew level, and the place it was struck at then lay off its hull) */,semi:C.shieldShellSemi(u.p),hull:C.hullHalf(u.p)};}
+function spaceShellFrame(u){const B=trial.battle;if(!B||!u?.p)return null;return {center:spaceWorld(u),R:u.manual&&trial.R||spaceRotU(B.E,u)/* 2026-12-24 the flown ship as it lies, with its pitch and roll (it was struck as if it flew level, and the place it was struck at then lay off its hull) */,semi:C.shieldShellSemi(u.p)};}
 function spaceInShell(u,world){const f=spaceShellFrame(u);if(!f||!world)return false;const l=trialApplyT(f.R,tv.sub(world,f.center));return Math.hypot(l[0]/f.semi[0],l[1]/f.semi[1],l[2]/f.semi[2])<1;}
 // Where a segment a0→a1 (world) first meets a ship u that stands at center, turned by R: on the faces its damage is worked out with, as the fleet battle judges it (Core hullLineMeets), or null.
 // 2026-12-26 #231 (order of the calculation work, relayed 04:23 UTC: 「ミサイルなどの当たり判定を、方向ごとの距離の表やだ円体から、砲と同じ外面の三角形にそろえる」). Until then a table of distances by direction told whether
@@ -18727,13 +18727,8 @@ function patrolTraffic(dt) {
  if (!P.seeded) { P.seeded = true;patrolCivSpawn(keys, 'lane', true);P.nextCiv = trial.t + 4 + Math.random() * 5;return; }
  if (n < (P.want || PATROL.want) && trial.t >= P.nextCiv) { patrolCivSpawn(keys);P.nextCiv = trial.t + (n < 2 ? 5 : 14) + Math.random() * (n < 2 ? 8 : 20); }
 }
-// A bolt or missile of ours that strikes a civilian (it is an ellipsoid of its own size).
-function patrolSegHit(c, a0, a1) {
- const p = c.p, s = [p.len * .5, (p.height || p.len * .2) * .5, (p.width || p.len * .5) * .5], seg = tv.sub(a1, a0), l2 = tv.dot(seg, seg) || 1, k0 = C.clamp(tv.dot(tv.sub(c.pos, a0), seg) / l2, 0, 1);
- if (tv.len(tv.sub(tv.add(a0, seg, k0), c.pos)) > s[0] * 1.1) return null;
- const la = trialApplyT(c.R, tv.sub(a0, c.pos)), lb = trialApplyT(c.R, tv.sub(a1, c.pos)), pa = [la[0] / s[0], la[1] / s[1], la[2] / s[2]], dd = tv.sub([lb[0] / s[0], lb[1] / s[1], lb[2] / s[2]], pa), m2 = tv.dot(dd, dd) || 1, k = C.clamp(-tv.dot(pa, dd) / m2, 0, 1);
- return tv.len(tv.add(pa, dd, k)) < 1 ? tv.add(a0, seg, k) : null;
-}
+// A bolt or missile of ours that strikes a civilian ship: on its faces like any other, or, as the fleet's table gives none, on the ellipsoid of its size (#231).
+function patrolSegHit(c, a0, a1) { return hullSegmentHit(c, c.pos, c.R, a0, a1); }
 function patrolShots(dt) {
  const P = trial.pat, cs = P.civ.filter(c => c.kind === 'civ' && c.vis && c.jumpT == null);if (!cs.length) return;let hit = false;
  const test = (a0, a1, w, esc) => { for (const c of cs) { if (c.gone) continue; const q = patrolSegHit(c, a0, a1);if (q) { patrolCivHit(c, q, w, esc);return true; } } return false; };
