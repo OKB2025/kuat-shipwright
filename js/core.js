@@ -8977,6 +8977,8 @@ const VEHICLE_TYPES=Object.freeze({
  // 2026-12-26 (the armies of three factions, docs/three-armies-2026-12-26.md): heights from the databank (droideka 1.83 m, dwarf spider 1.98 m), the rest estimates.
  droideka:{name:'ドロイデカ',side:'cis',dims:[1.9,1.7,1.83],crew:0,approx:true},
  dsd1:{name:'DSD1 ドワーフ・スパイダー・ドロイド',side:'cis',dims:[2.4,2.4,1.98],crew:0,approx:true},
+ atap:{name:'AT-AP 全地形対応攻撃ポッド',side:'republic',dims:[15.3,10.3,11],crew:3,approx:true},
+ av7:{name:'AV-7 対車両砲',side:'republic',dims:[15.4,8.1,7.5],crew:1,approx:true},
  tx130:{name:'TX-130 ファイター・タンク',side:'republic',dims:[9,6.5,3],crew:2,approx:true},
  juggernaut:{name:'A6 ジャガーノート',side:'republic',dims:[49.4,13.5,30.6],crew:2,troops:50,approx:true},
  t47:{name:'T-47 エアスピーダー',side:'rebel',dims:[5.3,4.4,2.3],crew:2,approx:true},
@@ -8984,7 +8986,7 @@ const VEHICLE_TYPES=Object.freeze({
 });
 // Old rows carry only a name and a size; the name usually tells the type.
 const CRAFT_HINTS=[[/ラムダ/,'lambda'],[/センチネル/,'sentinel'],[/降下バージ/,'barge'],[/LAAT\/c/i,'laatc'],[/LAAT/i,'laat'],[/C-9979/i,'c9979']];
-const VEHICLE_HINTS=[[/AT-AT/i,'atat'],[/AT-TE/i,'atte'],[/AT-ST/i,'atst'],[/SPHA/i,'spha'],[/MTT/i,'mtt'],[/AAT/i,'aat'],[/ヘイルファイア|IG-227/i,'ig227'],[/DSD1|ドワーフ・スパイダー/i,'dsd1'],[/スパイダー|OG-9/i,'og9'],[/クラブ|LM-432/i,'lm432'],[/スピーダー・?バイク|74-Z/i,'speeder'],[/BARC/i,'barc'],[/ドロイデカ|droideka/i,'droideka'],[/AT-RT/i,'atrt'],[/ITT|帝国軍兵員輸送車/,'itt'],[/TX-130/i,'tx130'],[/ジャガーノート/,'juggernaut'],[/T-47|エアスピーダー|スノースピーダー/,'t47'],[/T2-B/i,'t2b'],[/装甲兵員輸送車/,'apc']];
+const VEHICLE_HINTS=[[/AT-AT/i,'atat'],[/AT-TE/i,'atte'],[/AT-ST/i,'atst'],[/SPHA/i,'spha'],[/MTT/i,'mtt'],[/AAT/i,'aat'],[/ヘイルファイア|IG-227/i,'ig227'],[/DSD1|ドワーフ・スパイダー/i,'dsd1'],[/スパイダー|OG-9/i,'og9'],[/クラブ|LM-432/i,'lm432'],[/スピーダー・?バイク|74-Z/i,'speeder'],[/BARC/i,'barc'],[/AT-?AP\b/i,'atap'],[/AV-?7/i,'av7'],[/ドロイデカ|droideka/i,'droideka'],[/AT-RT/i,'atrt'],[/ITT|帝国軍兵員輸送車/,'itt'],[/TX-130/i,'tx130'],[/ジャガーノート/,'juggernaut'],[/T-47|エアスピーダー|スノースピーダー/,'t47'],[/T2-B/i,'t2b'],[/装甲兵員輸送車/,'apc']];
 const hintType=(hints,name)=>{for(const [re,k] of hints)if(re.test(name||''))return k;return null;};
 const cleanDims=d=>Array.isArray(d)&&d.length===3&&d.every(v=>Number.isFinite(+v)&&+v>0)?d.map(v=>Math.round(clamp(+v,.1,DESIGN_LIMITS.length)*100)/100):null;
 // An old size-only aircraft row keeps its size and the old clear box (12 × 10 × 5 m at size 1).
@@ -29268,6 +29270,8 @@ const EXAMPLE_SPECS = Object.freeze({
  lm432: ['legs6', .5, [10, 8, 6], [['cturret', .8, 2, 'turret']]],
  droideka: ['legs4', .55, [6, 5, 4], [['cturret', .5, 4, 'chin']]],
  dsd1: ['legs4', .5, [7, 6, 5], [['claser', .8, 1, 'chin']]],
+ atap: ['legs2', .5, [30, 20, 14], [['ltl', .6, 1, 'hull'], ['claserH', 1, 1, 'turret'], ['cturret', .6, 1, 'chin']]],
+ av7: ['legs4', .5, [20, 12, 8], [['ltl', .7, 1, 'turret']]],
  spha: ['legs6', .6, [20, 15, 12], [['ltl', .6, 1, 'hull']]],
  tx130: ['repulsor', 0, [20, 14, 10], [['claserH', 1, 2, 'turret'], ['cmsl', .9, 2, 'hull']]],
  juggernaut: ['wheels', 0, [30, 20, 15], [['claserH', .8, 2, 'turret'], ['cturret', 1, 2, 'side'], ['cmsl', .9, 1, 'turret']]],
@@ -29871,18 +29875,23 @@ const WAYS = Object.freeze({deep: '縦深作戦', line: '戦列', raid: '特殊�
 // The battle groups: battalions of companies {name, troops, team (men to a unit), men (their kind: INFANTRY), vehicles, hq}. The Empire's after the user's 「銀河帝国軍 統合編制案」: a stormtrooper battalion of 500 (three combat companies of 120, fire and support 100,
 // headquarters 40) with 8 AT-ATs and 20 AT-STs; its 16 AT-SWs are infantry transports until there is a design of one. The other two ★.
 const ARMIES = Object.freeze({
- empire: {way: 'deep', name: '機械化ストームトルーパー大隊', air: 3, battalions: [
+ empire: {base: 'empire', way: 'deep', name: '機械化ストームトルーパー大隊', air: 3, battalions: [
   ['第1梯団', [['第1戦闘中隊', 120, 40, null, {atat: 3, atst: 4, itt: 4}], ['第2戦闘中隊', 120, 40, null, {atat: 1, atst: 4, itt: 4}]]],
   ['第2梯団', [['第3戦闘中隊', 120, 40, null, {atat: 3, atst: 4, itt: 4}], ['火力・支援中隊', 100, 40, null, {atat: 1, atst: 8, itt: 4}]]],
   ['大隊本部', [['本部中隊', 40, 40, null, {}, true], ['偵察隊', 0, 0, null, {speeder: 4}]]]]},
- cis: {way: 'line', name: 'バトル・ドロイド戦列連隊', air: 1, battalions: [
+ // The Empire's first years: the walkers and tanks of the Republic in the same organization (user「共和国でも使ってたウォーカーは…調整して」; /ground-parts/shared-vehicles).
+ empireEarly: {base: 'empire', way: 'deep', name: '帝国初期の機械化大隊', air: 3, battalions: [
+  ['第1梯団', [['第1戦闘中隊', 120, 40, null, {atte: 3, atrt: 4, itt: 4}], ['第2戦闘中隊', 120, 40, null, {atte: 3, atrt: 4, itt: 4}]]],
+  ['第2梯団', [['第3戦闘中隊', 120, 40, null, {atte: 4, atrt: 4, itt: 4}], ['火力・支援中隊', 100, 40, null, {tx130: 8, itt: 4}]]],
+  ['大隊本部', [['本部中隊', 40, 40, null, {}, true], ['偵察隊', 0, 0, null, {barc: 4}]]]]},
+ cis: {base: 'cis', way: 'line', name: 'バトル・ドロイド戦列連隊', air: 1, battalions: [
   ['第1戦列大隊', [1, 2, 3, 4, 5, 6].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['第2戦列大隊', [7, 8, 9, 10, 11, 12].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['第3戦列大隊', [13, 14, 15, 16, 17, 18].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['擲弾大隊', [['第1擲弾中隊', 56, 0, 'b2', {}], ['第2擲弾中隊', 56, 0, 'b2', {}], ['随伴火器隊', 0, 0, null, {dsd1: 8, droideka: 8}]]],
   ['装甲大隊', [['装甲強襲戦車隊', 0, 0, null, {aat: 16}], ['ヘイルファイア隊', 0, 0, null, {ig227: 4}]]],
   ['連隊本部', [['戦術ドロイド本部', 0, 0, null, {mtt: 1}, true]]]]},
- republic: {way: 'raid', name: '特殊作戦任務部隊', air: 12, battalions: [
+ republic: {base: 'republic', way: 'raid', name: '特殊作戦任務部隊', air: 12, battalions: [
   ['コマンドー隊', [['コマンドー分隊群', 96, 12, 'commando', {}]]],
   ['第1襲撃中隊', [['襲撃小隊', 144, 36, 'ranger', {atrt: 4}], ['機動隊', 0, 0, null, {tx130: 6, barc: 4}]]],
   ['第2襲撃中隊', [['襲撃小隊', 144, 36, 'ranger', {atrt: 4}], ['機動隊', 0, 0, null, {tx130: 6, barc: 4}]]],
@@ -29890,9 +29899,12 @@ const ARMIES = Object.freeze({
 });
 const teamsOf = c => { const n = Math.floor(c.troops), t = Math.floor(c.team || 0);if (!(t > 0) || n <= t) return [n];const out = [];for (let k = n; k > 0; k -= t) out.push(Math.min(t, k));return out; };
 // A battle group as a regiment (Rts.makeRegiment's form), so that it is carried, landed and written back like any other.
-function makeArmy(faction, name = null) {
- const A = ARMIES[R.factionBase(faction)];if (!A) return null;
- return {name: name || A.name, army: A.way, battalions: A.battalions.map(([n, cs]) => ({name: n, companies: cs.map(([m, troops, team, men, vehicles, hq]) => ({type: troops ? 'infantry' : 'armor', name: m, troops, vehicles: {...vehicles}, ...(team ? {team} : {}), ...(men ? {men} : {}), ...(hq ? {hq: true} : {})}))}))};
+// The groups a faction can raise, its own first; any side may lead one of another's.
+const armiesOf = faction => { const f = R.factionBase(faction);return Object.keys(ARMIES).sort((p, q) => (ARMIES[q].base === f) - (ARMIES[p].base === f)); };
+const armyOf = (faction, key) => ARMIES[Object.hasOwn(ARMIES, key) ? key : R.factionBase(faction)] || null;
+function makeArmy(faction, key = null, name = null) {
+ const A = armyOf(faction, key);if (!A) return null;
+ return {name: name || A.name, faction, army: A.way, battalions: A.battalions.map(([n, cs]) => ({name: n, companies: cs.map(([m, troops, team, men, vehicles, hq]) => ({type: troops ? 'infantry' : 'armor', name: m, troops, vehicles: {...vehicles}, ...(team ? {team} : {}), ...(men ? {men} : {}), ...(hq ? {hq: true} : {})}))}))};
 }
 const wayOfWar = s => Object.hasOwn(WAYS, s?.way) ? s.way : (s?.forces || []).find(f => Object.hasOwn(WAYS, f?.army))?.army || null;
 // ★ All of these are provisional.
@@ -30067,7 +30079,7 @@ function leadRaid(b, sd, mine, vis) {
 // guard: the share of its battle group that a defender has there (those that dig in are fewer than those that come).
 function clashConfig(a, d, opt = {}) {
  const part = (list, f) => { const n = {};return f >= 1 ? list : list.map(q => { const k = q.kind === 'veh' ? q.key : 'inf' + (q.men || ''), m = q.kind === 'veh' ? q.n : 1, was = n[k] || 0;n[k] = was + m;if (q.hq) return q;const more = Math.ceil(n[k] * f - 1e-9) - Math.ceil(was * f - 1e-9);return q.kind === 'veh' ? {...q, n: more} : more ? q : null; }).filter(q => q && (q.kind !== 'veh' || q.n > 0)); };
- const side = (faction, role, i) => { const A = ARMIES[R.factionBase(faction)], reg = makeArmy(faction), forces = part(forcesFromRegiments([reg], faction, 'clash' + i), role === 'defend' ? opt.guard ?? .6 : 1), list = role === 'attack' && opt.craft !== null ? opt.craft || drillCraft(faction, forces) : null, lift = list ? liftOf(list) : null;if (lift) lift.craft = liftCraft(list);return {faction, name: opt.names?.[i] || `${R.FACTIONS[faction].name} ${A.name}`, ai: true, role, forces, air: {sorties: A.air}, ...(lift ? {lift} : {})}; };
+ const side = (faction, role, i) => { const key = opt.armies?.[i], A = armyOf(faction, key) || ARMIES.empire, reg = makeArmy(faction, key) || makeArmy('empire'), forces = part(forcesFromRegiments([reg], faction, 'clash' + i), role === 'defend' ? opt.guard ?? .6 : 1), list = role === 'attack' && opt.craft !== null ? opt.craft || drillCraft(faction, forces) : null, lift = list ? liftOf(list) : null;if (lift) lift.craft = liftCraft(list);return {faction, name: opt.names?.[i] || `${R.FACTIONS[faction].name} · ${A.name}`, ai: true, role, forces, air: {sorties: A.air}, ...(lift ? {lift} : {})}; };
  return {seed: opt.seed ?? 24, planet: {kind: opt.kind ?? 2, name: opt.planetName || '演習場'}, timeLimit: RULES.timeLimit, land: opt.land, sides: [side(a, 'attack', 0), side(d, 'defend', 1)]};
 }
 
@@ -30185,7 +30197,7 @@ function makeUnit(b, sd, spec) {
  if (!spec || typeof spec !== 'object') return null;let u;
  const base = {id: 'u' + b.nextId++, side: sd.id, src: spec.src || null, name: str(spec.name, 80, ''), pos: [0, 0], heading: sd.role === 'defend' ? Math.PI / 2 : -Math.PI / 2, order: {type: 'hold'}, cd: [0, 0], sup: 0, dig: 0, landed: false, moving: false, kills: 0, obj: spec.obj};
  if (spec.kind === 'inf') { const n = Math.max(0, Math.floor(spec.troops || 0));if (!n) return null; const P = Object.hasOwn(MEN_NAME, spec.men) ? INFANTRY[spec.men] : spec.droid ? INFANTRY.droid : INFANTRY.trooper;
-  u = {...base, kind: 'inf', droid: !!spec.droid, n: 0, n0: n, pending: n, hpEach: 1, hp: 1, P, eye: 2, sight: P.sight, name: base.name || (spec.droid ? 'バトル・ドロイド中隊' : '歩兵中隊')};if (Object.hasOwn(MEN_NAME, spec.men)) u.men = spec.men; }
+  u = {...base, kind: 'inf', droid: !!spec.droid, n: 0, n0: n, pending: n, hpEach: 1, hp: 1, P, eye: 2, sight: P.sight, name: base.name || (spec.droid ? 'バトル・ドロイド中隊' : '歩兵中隊')};if (Object.hasOwn(MEN_NAME, spec.men)) { u.men = spec.men;u.droid = u.droid || spec.men === 'b1' || spec.men === 'b2'; } }
  else if (spec.kind === 'veh') { const prof = vehicleProfile(spec.key), n = Math.max(0, Math.floor(spec.n || 0));if (!prof || !n) return null;
   u = {...base, kind: 'veh', key: spec.key, prof, n: 0, n0: n, pending: n, hpEach: prof.hp, hp: prof.hp, eye: prof.dims[2], sight: prof.sight, cd: prof.weapons.map(() => 0), ammo: prof.weapons.map(w => w.ammo ? w.ammo * w.count * n : Infinity), name: base.name || R.VEHICLES[spec.key]?.name || spec.key}; }
  else if (spec.kind === 'fort') { const keep = spec.key === 'keep'/* 2026-12-26 the fortress of a siege */, F = keep ? SIEGE.keep : FORT, weapons = F.weapons.map(([k, s, c]) => ({...groundWeapon(k, s), count: c})), dims = (F.dims || [12, 12, 4]).slice(), prof = {hp: F.hp, armor: F.armor, weapons, dims, speedMs: 0, profile: F.profile || 1.2, sight: F.sight, rough: 0, slope: 0, water: 0};
@@ -30281,9 +30293,8 @@ function tick(b, dt) {
  if ((b.timers.ai -= dt) <= 0) { b.timers.ai = RULES.aiEvery; for (const sd of b.sides) if (sd.ai || sd.assist) think(b, sd); }
  for (const sd of b.sides) if (sd.lines) rankTick(b, sd, dt);
  for (const u of b.units) if (onField(u)) moveUnit(b, u, dt);
- if (b.rides) rideTick(b);
  for (const u of [...b.units]) if (onField(u)) fireUnit(b, u, dt);
- airTick(b);if (b.support || b.shells?.length) supportTick(b);
+ airTick(b);if (b.support || b.shells?.length) supportTick(b);if (b.rides) rideTick(b);
  for (const u of b.units) { if (u.sup > 0) u.sup = Math.max(0, u.sup - dt * .04); if (onField(u) && !u.moving && (u.order.type === 'hold' || u.order.type === 'capture')) u.dig = Math.min(1, u.dig + dt / 60); }
  objectivesTick(b, dt);
  b.fx = b.fx.filter(f => b.time - f.t < 3);if (b.falls.length) b.falls = b.falls.filter(f => b.time - f.t < 30);
@@ -30933,5 +30944,5 @@ const landingAt = (w, sys) => (w.landings || []).filter(L => L.sys === sys).slic
 
 return {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAPONS, VD_LIMITS, VD_K, EXAMPLE_KEYS, normalizeVehicleDesign, groundWeapon, vehicleStats, exampleDesign, vehicleKey, registerVehicleDesign, vehicleProfile,
  MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
- DRILL_STEPS, drillConfig, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, FLIGHT, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, makeArmy, clashConfig, MEN_NAME, DEEP, RANK, RAID, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
+ DRILL_STEPS, drillConfig, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, FLIGHT, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, MEN_NAME, DEEP, RANK, RAID, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
 })();
