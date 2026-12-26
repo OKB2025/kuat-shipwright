@@ -34,3 +34,14 @@ test('with twelve gunhouses the shape is written out as text a few times in a pa
  const p=s.parts.find(p=>p.k==='struct');p.s=[p.s[0],p.s[1]-1,p.s[2]];p.c=[p.c[0],p.c[1]-.5,p.c[2]];const now=pick(C.computeStats(s)),again=plain(C.serialize(s));delete again.structuralMaterial;
  assert.notEqual(now,before);const t=C.deserialize(again);assert.equal(C.computeStats(t).mass,JSON.parse(now).mass,'a structure made smaller after it: as a design opened that way');
 });
+test('the Worker takes the volumes with the record beside the state and sends them back; the editor\'s draft is known to hold them',async()=>{
+ const vm=require('node:vm'),cx=vm.createContext({console:{log(){},warn(){},error:console.error},performance,setTimeout,clearTimeout,structuredClone});
+ for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js','js/engine.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+ const {W,E}=vm.runInContext('({W:Core,E:YardEngine})',cx);let done,failed;const arrived=new Promise((a,b)=>{done=a;failed=b;}),scope={postMessage(m){const q=structuredClone(m);if(q.type==='error')failed(Error(q.message));else if(q.type==='stats')done(q.stats);}};E.listenWorker(scope);
+ const b=W.deserialize(plain(kept)),state=JSON.stringify(b,(k,v)=>k.startsWith('_')?undefined:v),marked=plain(kept.structuralMaterial);marked.supports.steps=marked.supports.steps.map(v=>v/2)/* the same key, other volumes: only a Worker that takes them returns these */;
+ scope.onmessage({data:structuredClone({type:'update',gen:1,designId:'supports',state,structuralRecord:marked,what:['all'],reset:true,statsDelay:0,view:{deferSurfaces:true}})});
+ assert.deepEqual(plain((await arrived).structuralRecord),marked);
+ // The key autosave reads out of the draft it has written (js/app.js), so that the draft is written again when the volumes come after it.
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),found=/autosavedSupportsKey=(\/.+?\/)\.exec\(draft\)/.exec(app);assert.ok(found);const read=new RegExp(found[1].slice(1,-1));
+ assert.equal(read.exec(JSON.stringify(kept))?.[1],kept.structuralMaterial.supports.key);assert.equal(read.exec(JSON.stringify(without(kept))),null);
+});

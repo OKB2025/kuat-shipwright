@@ -12,13 +12,15 @@ test('the density falls to 1/e every 8.5 km and ends 100 km up; a scene without 
  for(const h of [1e5,3e5,Infinity])assert.equal(C.airShare(P,h),0);assert.equal(C.airShare(null,0),0);assert.equal(C.airShare({radius:0},0),0);let last=1;for(let h=100;h<1e5;h+=700){const a=C.airShare(P,h);assert.ok(a<last&&a>0);last=a;}
  const u={p:{},pos:at(0),air:3};assert.equal(C.airMark(u,P),1);assert.equal(u.inAir.share,1);assert.equal(u.inAir.up,0);u.pos=at(2e5);C.airMark(u,P);assert.equal('inAir' in u,false,'in space the field is gone');u.pos=at(0);C.airMark(u,P);C.airMark(u,null);assert.equal('inAir' in u,false);assert.equal(u.air,3,'the number of its craft that are out is another thing');
 });
-test('the resistance of the air is its density × the speed ÷ the way of 320 m, on top of the hull\'s own; in space nothing is added',()=>{
- const u=unit('imperial',0);assert.ok(Math.abs(C.airDragRate(u,200)-200/320)<1e-12);u.inAir.share=.25;assert.ok(Math.abs(C.airDragRate(u,200)-.25*200/320)<1e-12);u.lift=.5;assert.ok(Math.abs(C.airDragRate(u,200)-.125*200/320)<1e-12,'a hull that has lost its lift falls as it did');delete u.lift;
- for(const v of [0,240,3e4]){const s=unit('imperial',3e5);assert.equal(C.massDragRate(s,[v,0,0]),C.massDragRate({p:s.p,pos:s.pos,velocity:s.velocity},[v,0,0]),'space at '+v);const a=unit('imperial',0);assert.ok(Math.abs(C.massDragRate(a,[v,0,0])-C.massDragRate({p:a.p,pos:a.pos,velocity:a.velocity},[v,0,0])-v/320)<1e-9,'air at '+v);}
+// 2026-12-26 changed (user「航空機はだいぶ少ない推力でも大気圏内で最高速度に達してもいいのでは？その後は推力を上げても抵抗でほぼ意味がない(空戦はエネルギー的に優位になる)という感じに」): the way of 320 m holds times the share airWall(v)
+// of the speed (little in smooth flow, all of it at 0.85 of the speed of sound, up to three times above); it was the plain square law. What the density and a lost lift do to it is as it was.
+test('the resistance of the air is its density × the speed ÷ the way of 320 m × what the speed makes of it, on top of the hull\'s own; in space nothing is added',()=>{
+ const w=C.airWall,u=unit('imperial',0);assert.ok(Math.abs(C.airDragRate(u,200)-200/320*w(200))<1e-12);u.inAir.share=.25;assert.ok(Math.abs(C.airDragRate(u,200)-.25*200/320*w(200))<1e-12);u.lift=.5;assert.ok(Math.abs(C.airDragRate(u,200)-.125*200/320*w(200))<1e-12,'a hull that has lost its lift falls as it did');delete u.lift;
+ for(const v of [0,240,3e4]){const s=unit('imperial',3e5);assert.equal(C.massDragRate(s,[v,0,0]),C.massDragRate({p:s.p,pos:s.pos,velocity:s.velocity},[v,0,0]),'space at '+v);const a=unit('imperial',0);assert.ok(Math.abs(C.massDragRate(a,[v,0,0])-C.massDragRate({p:a.p,pos:a.pos,velocity:a.velocity},[v,0,0])-v/320*w(v))<1e-9*Math.max(1,v),'air at '+v);}
 });
 test('at full thrust near the ground: a big ship and a fighter alike come to about 1,000 km/h, higher up to more, and that is where their motion ends',()=>{
- // User 2026-11-28: Imperial and Venator 975, X-wing 1,050 km/h; one value for all of them (320 m) gives these.
- const top=(k,h)=>C.propulsionTerminalSpeed(unit(k,h))*3.6;within(top('imperial',0),840,890,'Imperial');within(top('venator',0),1120,1180,'Venator');within(top('x_wing_remodel',0),1000,1090,'X-wing');
+ // User 2026-11-28: Imperial and Venator 975, X-wing 1,050 km/h; one law for all of them gives these. 2026-12-26 changed with the law (the user's words above): was Imperial 840-890, Venator 1,120-1,180, X-wing 1,000-1,090.
+ const top=(k,h)=>C.propulsionTerminalSpeed(unit(k,h))*3.6;within(top('imperial',0),1000,1040,'Imperial');within(top('venator',0),1025,1070,'Venator');within(top('x_wing_remodel',0),1015,1065,'X-wing');
  for(const k of ['imperial','venator','munificent','x_wing_remodel']){let last=0;for(const h of [0,1e3,5e3,1e4,2e4,4e4]){const v=top(k,h);assert.ok(v>last,`${k} at ${h} m`);last=v;}assert.ok(top(k,2e5)>last,k+' in space');}
  for(const [k,h] of [['imperial',0],['x_wing_remodel',0],['venator',1e4]]){const u=unit(k,h),a=150;let v=[0,0,0];for(let i=0;i<6000;i++)v=C.integratePropulsionMotion(u,v,[a,0,0],.05,{forward:[1,0,0]}).velocity;const t=C.propulsionTerminalSpeed(u,a);within(v[0]/t,.97,1.01,k);}
  // One that comes in fast is slowed down without being thrown back.

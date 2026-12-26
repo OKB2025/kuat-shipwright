@@ -10,7 +10,7 @@
 
 | ファイル | 内容 | 用途 |
 | --- | --- | --- |
-| `data/examples/<作例キー>/design.json.gz` | 作例の保存設計（gzip 圧縮した JSON）。艦艇 14 隻と航空機 18 機（2026-12-24） | 設計を開く・艦隊戦に出すときの読み込み |
+| `data/examples/<作例キー>/design.json.gz` | 作例の保存設計（gzip 圧縮した JSON）。艦艇 14 隻、航空機 18 機、地上車両 2 両（2026-12-26） | 設計を開く・艦隊戦に出すときの読み込み |
 | `data/examples/<作例キー>/combat.json` | 艦隊用プロファイル、諸元、価格（カタログの行）。艦艇だけ | 艦隊編成・出撃画面の表示、費用上限 |
 | `data/examples/manifest.json` | 船ごと・設計と戦闘ごとの SHA-256（schema 2。ソースのハッシュは持たない） | ファイルの検査 |
 | `data/fleet.js` | 上の 3 つから組み立てたカタログ（`YardFleetData.designs` と `blueprints`） | ゲームが読み込むファイル |

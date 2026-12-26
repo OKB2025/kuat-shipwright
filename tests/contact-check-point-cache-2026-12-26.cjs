@@ -24,7 +24,8 @@ test('an edit between two checks is seen: a cut made, moved and taken away again
 });
 test('a check that fails, and one within the statistics (which hold the whole cache), leave nothing held',()=>{
  const s=tower();s.solidCuts=[C.normalizeSolidCut({id:9,shape:'box',c:[0,200,0],s:[80,80,30],structures:true})];const before=check(s),parts=s.parts;
- Object.defineProperty(s,'fits',{configurable:true,get(){throw new Error('stopped (test fixture)');}});assert.throws(()=>C.groundingStats(s,{warnings:[]}),/stopped/);Object.defineProperty(s,'fits',{configurable:true,writable:true,enumerable:true,value:[]});
+ // It fails where the result is handed over, after its point tests have kept the hull's cache.
+ const S={warnings:[]};Object.defineProperty(S,'ungrounded',{get(){return undefined;},set(){throw new Error('stopped (test fixture)');}});assert.ok(keysWritten(()=>assert.throws(()=>C.groundingStats(s,S),/stopped/))>0,'the check asked for the cache before it failed');
  s.solidCuts[0]=C.normalizeSolidCut({id:9,shape:'box',c:[0,20,0],s:[80,80,30],structures:true});assert.ok(C.solidCutsContain(s,[0,20,0],true),'the point test after the failed check asks for the cut as it is now');assert.equal(s.parts,parts);assert.deepEqual(check(s).ungrounded.parts,[2,3]);
  s.solidCuts[0]=C.normalizeSolidCut({id:9,shape:'box',c:[0,200,0],s:[80,80,30],structures:true});assert.deepEqual(plain(C.computeStats(s).ungrounded),before.ungrounded);assert.equal(s._lockedCache,undefined);assert.deepEqual(check(s),before);
 });

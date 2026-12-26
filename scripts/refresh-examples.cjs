@@ -62,12 +62,14 @@ function worker(root,key,out){
  const cls=entry?.cls||loadedStats().S.cls?.name||'';
  // A ship's faction is its catalogue row's (G.rowSeed: a ship with none, or 全陣営, serves the Empire); a craft keeps its own, 全陣営 if none.
  const craft=C.isCraft(listed),own=Object.hasOwn(C.DESIGN_FACTIONS,listed.faction)?listed.faction:'any',faction=craft?own:entry?.faction||(own!=='any'?own:'empire');
- const listing={name:listed.name||key,faction,len:Math.round(len*1000)/1000,cls,craft};
+ // 2026-12-26 (user「AT-ATと合わせて作例として実装させてみて」): a design started as a vehicle says so. The rules that go by length count one under 60 m as a craft (craft, as Core.isCraft), but it
+ // does not fly: it gets no squadron figures (craft.json), so no carrier and no faction's air wing takes it, and the game lists it under its own heading.
+ const vehicle=listed.shipClass==='vehicle',listing={name:listed.name||key,faction,len:Math.round(len*1000)/1000,cls,craft,...(vehicle?{vehicle:true}:{})};
  fs.writeFileSync(path.join(out,key+'.listing.json'),JSON.stringify(listing));
  // 2026-12-20 (user: a faction's standard air wing is assigned「航空機の役割から各陣営の機体をコストや使用リソースを見て自動で割り振る」): a craft's
  // figures as a carrier's squadron row keeps them (Core.designCraftSnapshot of the design as the game loads it, less the design itself, which
  // stays in design.json.gz), so the game can offer the bundled craft of a faction without building them (Rts.exampleCraftKeys, factionCraftMix).
- if(craft){const {d,S}=loadedStats(),snap=C.designCraftSnapshot(d,S,key);if(!snap)throw Error('No craft figures for '+key);const {blueprint:_design,...figures}=snap;
+ if(craft&&!vehicle){const {d,S}=loadedStats(),snap=C.designCraftSnapshot(d,S,key);if(!snap)throw Error('No craft figures for '+key);const {blueprint:_design,...figures}=snap;
   fs.writeFileSync(path.join(out,key+'.craft.json'),JSON.stringify({...figures,blueprintSha256:F.sha(F.stable(blueprint))}));}
  if(G.stable(sources)!==G.stable(G.sourceHashes(root)))throw Error('Model sources changed while building '+key);
  fs.writeFileSync(path.join(out,key+'.blueprint.json'),JSON.stringify(blueprint));
