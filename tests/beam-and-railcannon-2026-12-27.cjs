@@ -45,19 +45,29 @@ async function armed(low,up){const w=smallWalker(C);for(const id of w.low)w.s.fi
 test('in the trial a beam charges, burns without a gap, cools and burns again; let go, it stops and cools for what it burned',async()=>{
  const {t,g:[a]}=await armed({mode:'beam',burnS:1,everyS:4,together:true,color:'blue'}),shots=[],bars=[];for(const q of t.turrets)q.reload=0;const from=t.t;t.fire=true;
  step(6,{dt:1/60,each:()=>{if(a.shotAt>=from&&a.shotAt!==shots.at(-1))shots.push(a.shotAt);bars.push([t.t-from,call('trialBeamBars',a).length,t.bolts.length]);}});
- const s=shots.map(v=>v-from),first=s.slice(0,4),second=s.slice(4,8);assert.equal(second.length,4,s.join());assert.ok(first[0]>=.66&&first[0]<.8,`it charges first (${first[0]})`);for(const l of [first,second])for(let i=1;i<4;i++)near([l[i]-l[i-1]],[.25],.02);near([second[0]-first[3]],[3+.7],.1,'cooling and charging');
+ const s=shots.map(v=>v-from),first=s.slice(0,4),second=s.slice(4,8);assert.equal(second.length,4,s.join());assert.ok(first[0]>=.66&&first[0]<.8,`it charges first (${first[0]})`);for(const l of [first,second])for(let i=1;i<4;i++)near([l[i]-l[i-1]],[.25],.02);near([second[0]-first[3]],[3.25],.06,'cooled, the last of it charging');
  const on=bars.filter(([x])=>x>first[0]+.02&&x<first[3]);assert.ok(on.length>20&&on.every(([,n])=>n>=5),'one line for as long as it burns');assert.ok(bars.every(([,,n])=>n===0),'no bolt is left flying');assert.ok(bars.filter(([x])=>x<.6).some(([,n])=>n===2),'a glow while it charges');
  // Let go in the middle.
- t.fire=false;step(5);const again=t.t,at=[];t.fire=true;step(1.05,{dt:1/60,each:()=>{if(a.shotAt>=again&&a.shotAt!==at.at(-1))at.push(a.shotAt);}});t.fire=false;step(.4,{dt:1/60});assert.ok(at.length>=1&&at.length<4);assert.ok(a.rechargeT>0&&a.rechargeT<=3*at.length/4,`${a.rechargeT}`);assert.equal(a.cartridge,a.cartridgeFull);assert.equal(call('trialBeamBars',a).length,0);flight.stop();
+ t.fire=false;step(5);const again=t.t,at=[];t.fire=true;step(1.05,{dt:1/60,each:()=>{if(a.shotAt>=again&&a.shotAt!==at.at(-1))at.push(a.shotAt);}});t.fire=false;step(.4,{dt:1/60});assert.ok(at.length>=1&&at.length<4);assert.ok(a.rechargeT>0&&a.rechargeT<=2.55*at.length/4,`${a.rechargeT}`);assert.equal(a.cartridge,a.cartridgeFull);assert.equal(call('trialBeamBars',a).length,0);flight.stop();
 });
 
 test('what a beam delivers does not go by the pictures a second',async()=>{
- const E=[];for(const fps of [20,60,144]){const {t,g}=await armed({mode:'beam',burnS:1,everyS:4,together:true});for(const q of t.turrets)q.reload=0;let n=0,last=null;t.fire=true;step(9,{dt:1/fps,each:()=>{if(g[0].shotAt!=null&&g[0].shotAt!==last){last=g[0].shotAt;n++;}}});E.push(n);flight.stop();}assert.deepEqual(E,[E[0],E[0],E[0]]);assert.equal(E[0],8);
+ const E=[];for(const fps of [20,60,144]){const {t,g}=await armed({mode:'beam',burnS:1,everyS:4,together:true});for(const q of t.turrets)q.reload=0;let n=0,last=null;t.fire=true;step(8,{dt:1/fps,each:()=>{if(g[0].shotAt!=null&&g[0].shotAt!==last){last=g[0].shotAt;n++;}}});E.push(n);flight.stop();}assert.deepEqual(E,[E[0],E[0],E[0]]);assert.equal(E[0],8);
 });
 
 test('a slug flies at its own speed, takes no gas, and shows a flash of its own',async()=>{
  const {t,g:[a]}=await armed({mode:'rail',everyS:2,together:true},{mode:'rail',everyS:2,together:true});for(const q of t.turrets)q.reload=0;const v=a.rule.rail.mps;assert.equal(call('trialCraftGasNeed',a),0);t.fire=true;let b=null;step(.1,{dt:1/120,each:()=>{b||=t.bolts.map(q=>({...q})).find(q=>q.slug&&Math.abs(q.spd-v)<1e-6);}});t.fire=false;
  assert.ok(b);near([b.spd],[v],1e-6);assert.equal(b.solid,2);assert.ok(t.fx.filter(e=>e.solid).length>=0);flight.stop();
+});
+
+test('a beam stops at the first thing on its way, whatever order the targets are listed in',async()=>{
+ const {t,g:[a]}=await armed({mode:'beam',burnS:1,everyS:4,together:true});for(const q of t.turrets)q.reload=0;const {trial}=flight;t.fire=true;step(.9,{dt:1/60});assert.ok(a.beamLen>0);
+ const dir=C.norm(flight.call('trialApply',t.R,flight.call('trialBarrel',a,a.yaw,a.el))),from=flight.call('trialShotGeometry',a,dir).base,put=d=>({id:d,alive:true,hits:0,pos:C.add(from,C.mul(dir,d)),vel:[0,0,0],spin:0,rot:[1,0,0,0,1,0,0,0,1]});const far=put(320),near_=put(70);near_.hits=-1e9;trial.targets.splice(0,trial.targets.length,far,near_);t.fire=false;step(5);t.fire=true;step(1.6,{dt:1/60});t.fire=false;assert.equal(far.hits,0);assert.ok(near_.hits>-1e9,'the near one is hit');flight.stop();
+});
+
+test('a burn is saved up whole, and a slug is no drain on the laser gas',()=>{
+ const w=smallWalker(C);for(const id of w.low)w.s.fits.find(f=>f.id===id).fire={mode:'beam',burnS:2,everyS:10};w.s.fits.find(f=>f.id===w.up[0]).fire={mode:'rail'};settled(C,w.s);const S=C.computeStats(w.s),p=C.fleetProfile(S,'x',w.s),m=p.surface?.mounts?.find(m=>m.id===w.low[0]),d=C.fitSpec(w.s.fits.find(f=>f.id===w.low[0]));
+ if(m)rel(m.capacity,d.tt*8,1e-6);const sys=S.craftSystems,rail=C.fitSpec(w.s.fits.find(f=>f.id===w.up[0]));rel(sys.railTTs,rail.tt/rail.cycle,1e-6);const all=sys.gasTTs+sys.railTTs,u={p:{systems:sys},laserGas:60};C.spendLaserGas(u,all*10,10);near([u.laserGas],[50],1e-6);
 });
 
 test('what is drawn: the two guns stay inside the tube a laser of the same bore has, and a beam is one line between its ends',()=>{
@@ -74,4 +84,12 @@ test('the droid control centre goes by its volume: one of 0.34 m is what it was,
  const back=s=>C.deserialize(JSON.parse(JSON.stringify(C.serialize(s)))).parts.find(p=>p.k==='droidbrain');near([back(big.s).d,back(small.s).d,back(a.s).d],[.68,.12,.34],1e-9);const o=JSON.parse(JSON.stringify(C.serialize(big.s)));for(const p of o.parts)delete p.sized;assert.equal(C.deserialize(o).parts.find(p=>p.k==='droidbrain').d,.34);
  // A machine of a man's height, and one of a metre, is a vehicle.
  for(const L of [.45,1,1.93])assert.equal(C.shipClassFor(L,'vehicle').id,'vehicle');
+});
+
+test('every new text reads in English',()=>{
+ const x=vm.createContext({console,navigator:{language:'en-US'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),x,{filename:f});const I=x.KSI18n,jp=/[぀-ヿ㐀-鿿]/,ok=s=>{const o=I.t(s);assert.doesNotMatch(o,jp,s+' => '+o);};
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j);},a=vm.createContext({C,num:(v,d=0)=>v.toLocaleString('en-US',{maximumFractionDigits:d}),esc:String,slider:(id,label,v,lo,hi,st,out)=>`<i>${label}</i><i>${out}</i>`,fireSwitch:(k,rows,cur,name)=>`<i>${name}</i>`+rows.map(r=>`<i>${r[1]}</i>`).join('')});
+ vm.runInContext(cut('const gunYieldText=','function craftLaserSummary(')+cut('function gunModeEditor(','function fireEditorHTML('),a);
+ for(const [boreM,barrelM,fire]of [[.1,1.6,{mode:'beam'}],[.675,40,{mode:'beam',burnS:3,everyS:15}],[.28,8,{mode:'rail'}],[.07,2,{mode:'rail',slugK:2.5}],[.2,2,{}]]){a.f={k:'claser',a:2,boreM,barrelM,fire};for(const t of vm.runInContext('gunModeEditor(f,f.fire)',a).split(/<[^>]*>/))if(t.trim())ok(t.trim());}
+ for(const m of Object.values(C.GUN_MODE_NAMES)){ok(m.name);ok(m.short);}ok(C.PARTS.droidbrain.desc);ok('ドロイド制御中枢が標準（一辺 0.34 m）より小さいため、命中が 35% に下がります。');ok('標準は一辺 0.34 m です。大きいほど、よく見え、砲の照準も受け持ち、電力を多く使います。小さいと命中が落ちます。');
 });
