@@ -2308,7 +2308,7 @@ class Renderer {
     for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pyard,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
-    this.dropWorld();
+    this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);
     if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);if(this.sh.prog?.p)gl.deleteProgram(this.sh.prog.p);}
     // 2026-11-24 The context itself is let go at once instead of when the canvas is collected: browsers keep only a few
     // (16 on desktop Chrome, fewer on phones) and lose the oldest, the 3D view's, past that.
@@ -2803,6 +2803,7 @@ class Renderer {
     const wrap = x => ((x % GROUND_PERIOD) + GROUND_PERIOD) % GROUND_PERIOD, S = this.sh, M = new Float32Array(16 * GROUND_SHADOWS), T = new Float32Array(4 * GROUND_SHADOWS), K = new Float32Array(2 * GROUND_SHADOWS); let n = 0;
     if (S && shadows) for (const [u, t] of shadows) { if (n >= GROUND_SHADOWS) break; if (!t?.M) continue; const c = u.center || this.fleetCache?.get(u.key)?.center || [0, 0, 0];
       M.set(groundShadowMatrix(t.M, u.rot || yawMatrix(u.yaw || 0), [0, 1, 2].map(i => u.pos[i] - eye[i]), c), 16 * n); T.set(t.uv, 4 * n); K.set([1 / S.size, t.bias * 1.5], 2 * n); n++; }
+    this.figShade = [M, T, K];/* for the figures that stand there (drawFigures) */
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p);
     gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uUp, E.map(x => x / r)); gl.uniform1f(p.u.uH, h); gl.uniform1f(p.u.uR, ground.R); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
     const W = WORLD_GROUND[ground.kind || 0] || WORLD_GROUND[0], A = ground.a || [1, 0, 0], B = ground.b || [0, 0, 1], on = city ? [city.u, city.v] : [A, B].map((a, i) => ground.uv ? ground.uv[i] + a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2] : a[0] * E[0] + a[1] * E[1] + a[2] * E[2]);
@@ -2943,7 +2944,7 @@ class Renderer {
     for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) { const t = townIn(ground.kind, i, j); if (!t) continue; const d = Math.hypot(t.u - u, t.v - v) - t.r; if (d < TOWN.see) near.push([d, t]); } near.sort((p, q) => p[0] - q[0]);
     return {on: true, u, v, a, b, eye, h, low: 1 - Math.max(0, Math.min(1, (h - 6000) / 2500)), high: 1 - Math.max(0, Math.min(1, (h - 11000) / 5000)), clear: [0, 0, 0], near: near.map(q => q[1])};
   }
-  dropWorld() { this.dropCity(); this.dropLand(); this.dropYard(); cityWorld(0); }
+  dropWorld() { this.dropCity(); this.dropLand(); this.dropYard(); this.dropFigures(); cityWorld(0); }
   dropLand() { const Q = this.land, gl = this.gl; if (!Q) return; for (const t of Q.tiles.values()) gl.deleteBuffer(t.b); if (Q.grid) { gl.deleteBuffer(Q.grid); gl.deleteBuffer(Q.index); } this.land = null; }
   // The lights of the traffic, over what is drawn already.
   drawCars(m, ground) {
@@ -4937,6 +4938,11 @@ function fleetFoilPose(asset,unit,foil,center=asset.center){
  const offset=mat3Point(R,[p[0]*sx-center[0],p[1]-center[1],p[2]-center[2]]);
  return {off:C.add(unit.pos,offset),center:p,rot:mat3Mul(R,mat3Mul(S,T.rot))};
 }
+// 2026-12-26 A flap door's leaf at an opening of 0 … 1, as Core.flapPoint turns its points: its normals turn with it. T: the same as a matrix in the model's own frame, for the light's map.
+function flapPose(place,flap,opening){
+ const at=v=>C.flapPoint(v,{...flap,u0:0,ax0:0},opening),D=[...at([1,0,0]),...at([0,1,0]),...at([0,0,1])],p=[0,0,0];p[flap.u]=flap.u0;p[flap.ax]=flap.ax0;const t=C.sub(p,mat3Point(D,p));
+ return {off:C.add(place.off,mat3Point(place.rot,C.sub(p,place.center))),center:p,rot:mat3Mul(place.rot,D),T:[D[0],D[1],D[2],0,D[3],D[4],D[5],0,D[6],D[7],D[8],0,...t,1]};
+}
 function fleetFoilMoving(asset,unit){return (asset.foils||[]).some(f=>Math.abs(((f.stow??0)-(f.open??15)))*(1-(Number.isFinite(unit.foils?.[f.id])?C.clamp(unit.foils[f.id],0,1):1))>1e-8);}
 // The box of what no link moves, as built (the body a walker's legs carry): null when every part of the model moves.
 function bodyBox(geometry){
@@ -5078,7 +5084,7 @@ function fleetGeometry(ship,opts){
   if(hatch.k==='ray'){const name='slideRay_'+hatch.id;put(name,meshHatches({...model,hatches:[{...hatch,_rayOnly:true,_rayInset:5}]}).ray,'ray',1);rays.push({name,hatchId:hatch.id});}
   if(hatch.skinAsset){for(const side of [-1,1]){const name='refSlideDoor_'+hatch.id+'_'+(side<0?'l':'r'),rest={open:0,_doorDetached:false,_slideSide:side},owner=hatch.hullOwner&&model.parts.find(p=>p.id===hatch.hullOwner),local=owner?.hullData?.hatches?.find(h=>h.id===hatch.hullHatch),source={...model,_referenceDoorOnly:true,hatches:[{...hatch,...rest}],...(local?{parts:[{...owner,hullData:{...owner.hullData,hatches:[{...local,...rest}]}}]}:{})};
    put(name,meshReferenceHatches(source),'reference',0);doors.push({name,hatchId:hatch.id,axis:spec.slideAxis,side,travel:spec.travel});}}
-  else for(const panel of C.slidingHatchPanels(model,hatch)){if(panel.flap){/* #87 the flap turns: the fleet view draws it at one of four set angles for the opening it is at */const N=4;for(let k=0;k<N;k++){const name='slideDoor_'+hatch.id+'_f'+k;put(name,meshSlidingHatchPanel(model,hatch,panel,k/(N-1)),null,0);doors.push({name,hatchId:hatch.id,axis:0,side:0,travel:0,from:k/N,to:k===N-1?2:(k+1)/N});}continue;}const name='slideDoor_'+hatch.id+'_'+(panel.side<0?'l':'r');put(name,meshSlidingHatchPanel(model,hatch,panel),null,0);doors.push({name,hatchId:hatch.id,axis:panel.axis,side:panel.side,travel:panel.travel});}
+  else for(const panel of C.slidingHatchPanels(model,hatch)){if(panel.flap){/* #87 the flap turns: one leaf, shut as it is built, which the fleet view turns about its hinge (flapPose; until 2026-12-26 one of four at set angles) */const name='slideDoor_'+hatch.id+'_f';put(name,meshSlidingHatchPanel(model,hatch,panel),null,0);doors.push({name,hatchId:hatch.id,axis:0,side:0,travel:0,flap:{...panel.flap}});continue;}const name='slideDoor_'+hatch.id+'_'+(panel.side<0?'l':'r');put(name,meshSlidingHatchPanel(model,hatch,panel),null,0);doors.push({name,hatchId:hatch.id,axis:panel.axis,side:panel.side,travel:panel.travel});}
  }
  for(const launcher of launchers||[]){const owner=owners.get(launcher.id);if(owner!=null)launcher.foilId=foils[owner].id;else if(carried.has(launcher.id))launcher.link=carried.get(launcher.id);}
  if(links)linkSpans(decalRanges,carried,linkSpans(ranges,carried,links));
@@ -5287,7 +5293,7 @@ Renderer.prototype.drawFleet=function(m,opt){
    this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.unitScl=scale;this.linkSet=K;
   }
   if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);this.linkSet=null;this.piece=null;/* 2026-12-25 the turrets that stood on this piece go with it */for(const t of u.turrets||[]){const q=rv([t.pivot[0]-center[0],t.pivot[1]-center[1],t.pivot[2]-center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-eye[0],this.off[1]-eye[1],this.off[2]-eye[2]),focal),m,1);}this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}this.linkSet=null;this.piece=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;gl.enable(gl.CULL_FACE);continue;}
-  for(const door of a.doors||[]){const delta=[0,0,0],opening=fleetHatchOpening(u,door,opt.mode);if(door.from!=null&&(opening<door.from||opening>=door.to))continue;delta[door.axis]=door.side*door.travel*opening;const q=rv(delta);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.drawMesh(door.name,m,1,0);}this.off=u.pos;
+  for(const door of a.doors||[]){const delta=[0,0,0],opening=fleetHatchOpening(u,door,opt.mode);if(door.flap&&opening>0){const F=flapPose({rot:R,off:u.pos,center},door.flap,opening),tile=this.shTile;this.off=F.off;this.modelCenter=F.center;this.modelRot=F.rot;if(tile?.M)this.shTile={...tile,M:M4.mul(tile.M,F.T)};this.drawMesh(door.name,m,1,0);this.shTile=tile;this.modelCenter=center;this.modelRot=u.rot||null;continue;}delta[door.axis]=door.side*door.travel*opening;const q=rv(delta);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.drawMesh(door.name,m,1,0);}this.off=u.pos;
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);this.drawMesh('hatchOpen',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);shields.push({u,a,names:['hatchRay',...(a.rays||[]).filter(r=>fleetHatchOpening(u,r,opt.mode)>0).map(r=>r.name)]});gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);
   this.linkSet=null;/* a turret comes with its whole pose */
   if(!lod&&sx<1.02){const tile=this.shTile,linkOf=n=>(a.turrets||[]).find(r=>r.mesh===n||r.bodyMesh===n||r.baseMesh===n)?.link,fe=this.eye(),ff=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2));for(const t of fleetTurretList(a,u)){const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);if(tile?.linkM){const M=tile.linkM[linkOf(t.mesh)];this.shTile=M?{...tile,M}:tile;}this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-fe[0],this.off[1]-fe[1],this.off[2]-fe[2]),ff),m,1);}this.shTile=tile;this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
@@ -5298,6 +5304,7 @@ Renderer.prototype.drawFleet=function(m,opt){
  // Shields go on after every hull so a translucent field never hides a ship behind it.
  for(const {u,a,names} of shields){if((u.stretch||1)!==1)continue;this.meshes=a.meshes;this.off=u.pos;this.modelCenter=a.center;this.modelYaw=u.yaw||0;this.modelRot=u.rot||null;this.drawRays(m,names,1);}
  }finally{this.piece=null;this.blast=null;this.linkSet=null;this.shTile=null;this.meshes=old;this.off=off;this.modelCenter=null;this.modelYaw=0;this.modelRot=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.engineTint=null;this.engineK=1;}
+ if(this.figs?.n)this.drawFigures(m,opt);/* 2026-12-26 */
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);if(!opt.planet){this.drawLines('fleetGrid',m,.65);gl.disable(gl.DEPTH_TEST);this.drawLines('fleetOrders',m,.8);gl.enable(gl.DEPTH_TEST);this.drawLines('fleetShots',m,1);}
  // Drive glow and the aft plume rise continuously from zero with actual
  // output. Removing idle floors also extinguishes a just-stopped drive.
@@ -5403,6 +5410,7 @@ class CompatRenderer {
  setPoints(name,pos,col,size){this.points[name]={pos,col,size};}
  setBars(){}
  setPuffs(){}
+ setFigures(){}
  setGlow(list,rgb){const c=rgb||[110,185,255],pos=[],col=[],size=[];for(let i=0;i<list.length;i+=4){pos.push(...list.slice(i,i+3));col.push(c[0],c[1],c[2],150);size.push(list[i+3]);}this.setPoints('glow',pos,col,size);}
  captureSize(scale=2){return captureDimensions(this.canvas.clientWidth,this.canvas.clientHeight,scale,typeof window!=='undefined'?window.devicePixelRatio:1,{maxPixels:4000000});}
  capture(scale=2){return rendererCapture(this,scale);}
@@ -5447,7 +5455,7 @@ class CompatRenderer {
    const K=sx===1?linkSet(a,unit.links,{rot:R,off:unit.pos,center},unit.only):null;
    if(unit.piece){const {B,i}=unit.piece;for(const name of names){const l=B.lists[name],q=l?.runs[i],g=a.meshes[name]?.geo;if(q&&g)for(const [s,n,cell]of [[q[0],q[1],null],[q[2],q[3],{B,i}]])if(n)this.rasterMesh({...g,idx:l.idx.subarray(s,s+n),ni:n},name,1,null,{...base,both:true,cell});}continue;}/* 2026-12-25 a piece of a wreck: straight tears, no glow */
    for(const name of names)this.rasterLinks(K,a.meshes[name]?.geo,name,name==='hatchRay'?.5:1,null,base);
-   if(!lod)for(const e of a.extra||[]){const door=a.doors.find(d=>d.name===e.name),delta=[0,0,0];if(door){const opening=fleetHatchOpening(unit,door,opt.mode);if(door.from!=null&&(opening<door.from||opening>=door.to))continue;delta[door.axis]=door.side*door.travel*opening;}this.rasterMesh(e.geo,e.name.startsWith('ref')?'refFits':'hull',1,null,{...base,off:C.add(unit.pos,mat3Point(R,delta))});}
+   if(!lod)for(const e of a.extra||[]){const door=a.doors.find(d=>d.name===e.name),delta=[0,0,0];if(door){const opening=fleetHatchOpening(unit,door,opt.mode);if(door.flap&&opening>0){this.rasterMesh(e.geo,'hull',1,null,flapPose(base,door.flap,opening));continue;}delta[door.axis]=door.side*door.travel*opening;}this.rasterMesh(e.geo,e.name.startsWith('ref')?'refFits':'hull',1,null,{...base,off:C.add(unit.pos,mat3Point(R,delta))});}
    if(!lod)for(const ray of a.rays||[])if(fleetHatchOpening(unit,ray,opt.mode)>0)this.rasterMesh(a.meshes[ray.name]?.geo,'hatchRay',.5,null,base);
    for(const foil of a.foils||[]){const pose=fleetFoilPose(a,unit,foil,center);for(const name of foil.meshes){const source=foil.kinds?.[name]||name;if(names.includes(source))this.rasterLinks(K&&linkSet(a,unit.links,pose,unit.only),a.meshes[name]?.geo,source,1,null,pose,name);}}
    if(!lod)for(const t of fleetTurretList(a,unit)){const v=C.sub(t.pivot,a.center),rest=t.restPivot||(a.turrets||[]).find(q=>q.mesh===t.mesh)?.pivot||t.pivot;
@@ -5525,6 +5533,222 @@ class CompatRenderer {
  }
 }
 
-return {linkSpans, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
+// ---------- light figures of the ground battle ----------
+// 2026-12-26 (user「抽象的な地上作戦を実際の地上での動きに繋げて、AT-ATとAT-STを使い、兵員は軽く描写」): soldiers, vehicles and works as low solids of our own, all of a kind in one instanced draw, with the light of the fleet's
+// models (pickLook), the ships' shadows and the haze of the land. view.setFigures([{m: name, n: count, d: Float32Array}]); [] clears.
+// d holds FIGURE_STRIDE numbers for each: 0–2 the place under it (from the view's origin, as a fleet unit's pos), 3–5 forward, 6–8 up (the ground's normal; need not be square to forward), 9–11 length, height, width (m;
+// FIGURES[m].size is the natural one), 12–14 colour (0…1), 15 phase (rad: figureStep says how far a round of it takes the figure), 16 swing (0 stands … 1 runs), 17 pose (1 kneels; a walker is let down on its legs),
+// 18 fall (1 lies on the ground; the way it falls follows from its phase: leave that as it is), 19 fade (1 there … 0 gone, grain by grain).
+// FIGURES[m]: {size, hip (its height, in shares of the figure's), legs: [{x, z, hip, off, amp}], n (points), tris, data: FIGURE_VERTEX numbers a point: x, y, z, shade, normal, how much of the colour it takes, then for a
+// leg: its place in the step (rad), how far it swings (rad; 0: no leg), its hip's height, how far its knee bends}, made when first asked for. The model stands in x −.5…+.5 (forward), y 0…1, z −.5…+.5 (right).
+const FIGURE_STRIDE = 20, FIGURE_VERTEX = 12, FIGURE_PIXELS = 2.6/* ★ no figure is drawn lower than this many pixels (up to 2.5 times its size), or soldiers far off would flicker away */;
+// The solids are given in metres. o: [shade, share of the colour]; swung: the leg what follows belongs to; shadow: a box that stands for a part in the figure's shadow (up to eight: x0, y0, z0, x1, y1, z1, the leg, how far it leans back for each metre up).
+function figureKit() {
+  const V = [], legs = [], under = []; let leg = null, hip = 0;
+  const tri = (a, b, c, o, from) => { const u = C.sub(b, a), v = C.sub(c, a), n = C.cross(u, v), l = C.len(n); if (!(l > 1e-9)) return; const m = C.mul(C.add(C.add(a, b), c), 1 / 3), out = C.dot(n, C.sub(m, from)) >= 0; for (const p of out ? [a, b, c] : [a, c, b]) V.push(p[0], p[1], p[2], o[0], ...C.mul(n, (out ? 1 : -1) / l), o[1], leg ? leg.off : 0, leg ? leg.amp : 0, leg ? leg.hip : hip, leg ? leg.bend : 0); };
+  // Eight corners, numbered x + 2y + 4z; skip: the sides left out (0 −x, 1 +x, 2 −y, 3 +y, 4 −z, 5 +z).
+  const hex = (P, o, skip = '') => { const m = C.mul(P.reduce(C.add), 1 / 8); [[0, 2, 6, 4], [1, 3, 7, 5], [0, 1, 5, 4], [2, 3, 7, 6], [0, 1, 3, 2], [4, 5, 7, 6]].forEach((f, i) => { if (skip.includes(i)) return; const [a, b, c, d] = f.map(k => P[k]); tri(a, b, c, o, m); tri(a, c, d, o, m); }); };
+  // Between two rectangles [x0, x1, z0, z1] at two heights; between two [y0, y1, z0, z1] at two places along.
+  const stack = (y0, a, y1, b, o, skip) => hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const q = k & 2 ? b : a; return [q[k & 1], k & 2 ? y1 : y0, q[k & 4 ? 3 : 2]]; }), o, skip);
+  const run = (x0, a, x1, b, o, skip) => hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const q = k & 1 ? b : a; return [k & 1 ? x1 : x0, q[k & 2 ? 1 : 0], q[k & 4 ? 3 : 2]]; }), o, skip);
+  // A round between two points, n sides; ends: which are closed (1 the first, 2 the second).
+  const round = (a, b, ra, rb, n, o, ends = 3) => { const w = C.norm(C.sub(b, a)), u = C.norm(C.cross(w, Math.abs(w[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), v = C.cross(w, u), at = (c, r, i) => C.add(c, C.add(C.mul(u, r * Math.cos((i + .5) * 2 * Math.PI / n)), C.mul(v, r * Math.sin((i + .5) * 2 * Math.PI / n)))), m = C.mul(C.add(a, b), .5);
+    for (let i = 0; i < n; i++) { const p = at(a, ra, i), q = at(a, ra, i + 1), r = at(b, rb, i + 1), s = at(b, rb, i); tri(p, q, r, o, m); tri(p, r, s, o, m); if (i > 1) { if (ends & 1) tri(at(a, ra, 0), at(a, ra, i - 1), at(a, ra, i), o, m); if (ends & 2) tri(at(b, rb, 0), at(b, rb, i - 1), at(b, rb, i), o, m); } } };
+  // A limb between two joints, three-sided, without ends.
+  const arm = (a, b, ra, rb, o) => { const w = C.norm(C.sub(b, a)), u = C.norm(C.cross(w, [0, 0, 1])), v = C.cross(u, w), m = C.mul(C.add(a, b), .5), at = (c, r, i) => C.add(c, C.add(C.mul(u, 1.3 * r * Math.sin(i * Math.PI / 1.5)), C.mul(v, 1.3 * r * Math.cos(i * Math.PI / 1.5)))); for (let i = 0; i < 3; i++) { tri(at(a, ra, i), at(a, ra, i + 1), at(b, rb, i + 1), o, m); tri(at(a, ra, i), at(b, rb, i + 1), at(b, rb, i), o, m); } };
+  const swung = (l, f) => { leg = l; legs.push(l); f(); leg = null; };
+  return {hex, stack, run, round, arm, swung, both: f => { f(1); f(-1); }, hips: h => { hip = h; }, shadow: (...q) => under.push(q), out: o => {
+    const lo = [Infinity, 0, Infinity], hi = [-Infinity, 0, -Infinity]; for (let i = 0; i < V.length; i += FIGURE_VERTEX) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], V[i + k]); hi[k] = Math.max(hi[k], V[i + k]); }
+    if (o.mid) for (const k of [0, 2]) { hi[k] = Math.max(hi[k], -lo[k]); lo[k] = -hi[k]; } const S = [0, 1, 2].map(k => hi[k] - (k === 1 ? 0 : lo[k])), mid = [(lo[0] + hi[0]) / 2, 0, (lo[2] + hi[2]) / 2], data = new Float32Array(V);
+    for (let i = 0; i < V.length; i += FIGURE_VERTEX) { const n = [0, 1, 2].map(k => V[i + 4 + k] * S[k]), l = C.len(n); for (let k = 0; k < 3; k++) { data[i + k] = Math.max(k === 1 ? 0 : -.5, Math.min(k === 1 ? 1 : .5, (V[i + k] - mid[k]) / S[k])); data[i + 4 + k] = n[k] / l; } data[i + 10] = V[i + 10] / S[1]; }
+    const near = new Float32Array(24), far = new Float32Array(24), away = new Float32Array(32); under.slice(0, 8).forEach((q, i) => { near.set([0, 1, 2].map(k => (q[k] - mid[k]) / S[k]), i * 3); far.set([0, 1, 2].map(k => (q[k + 3] - mid[k]) / S[k]), i * 3); const l = legs[q[6]], h = l ? l.hip : 0, k = q[7] || 0; near[i * 3] -= k * (h - (q[1] + q[4]) / 2) / S[0]; far[i * 3] -= k * (h - (q[1] + q[4]) / 2) / S[0]; away.set([l ? l.off : Math.PI / 2, l ? l.amp : 0, h / S[1], k], i * 4); });
+    return {size: S, hip: hip / S[1], legs: legs.map(l => ({x: (l.x - mid[0]) / S[0], z: (l.z - mid[2]) / S[2], hip: l.hip / S[1], off: l.off, amp: l.amp})), n: V.length / FIGURE_VERTEX, tris: V.length / FIGURE_VERTEX / 3, data, lo: near, hi: far, away, lift: o.lift || 0, drop: (o.drop || 0) / S[1], bob: (o.bob || 0) / S[1], lean: o.lean || 0, lie: [(o.lie?.[0] ?? S[0] * .35) / S[0], (o.lie?.[1] ?? S[2] * .4) / S[2]], back: !!o.back}; }};
+}
+const FIGURE_MAKERS = {
+  // A soldier in a helmet, the rifle held before him.
+  trooper(K) {
+    const W = [1, 1], S = [.86, 1], D = [.14, .05], P = Math.PI; K.hips(.93);
+    K.both(s => K.swung({x: 0, z: .11 * s, hip: .93, off: s > 0 ? 0 : P, amp: .56, bend: .20}, () => { K.stack(.50, [-.065, .075, s * .045, s * .165], .95, [-.095, .095, s * .012, s * .19], W, '23'); K.stack(.05, [-.075, .045, s * .05, s * .155], .52, [-.075, .085, s * .04, s * .17], S, '23'); K.run(-.10, [0, .12, s * .045, s * .165], .19, [0, .02, s * .045, s * .165], [.55, .8], '012'); K.shadow(-.09, 0, s * .1 - .07, .11, .93, s * .1 + .07, s > 0 ? 0 : 1); }));
+    K.stack(.89, [-.115, .12, -.185, .185], 1.10, [-.10, .10, -.15, .15], D, '23'); K.stack(1.08, [-.115, .125, -.165, .165], 1.50, [-.10, .10, -.225, .225], W, '2'); K.stack(1.16, [-.24, -.10, -.13, .13], 1.46, [-.21, -.09, -.12, .12], [.5, .75], '12');
+    K.stack(1.49, [-.085, .095, -.085, .085], 1.60, [-.135, .15, -.12, .12], D, '23'); K.stack(1.59, [-.14, .155, -.125, .125], 1.73, [-.145, .14, -.135, .135], W, '23'); K.stack(1.73, [-.145, .14, -.135, .135], 1.85, [-.08, .06, -.075, .075], W, '2'); K.run(.10, [1.655, 1.715, -.105, .105], .160, [1.66, 1.71, -.095, .095], D, '023');
+    // The right hand at the grip, the left under the barrel.
+    K.both(s => { const E = [s > 0 ? .01 : .10, 1.17, s * .27], H = s > 0 ? [.20, 1.23, .10] : [.40, 1.27, .05]; K.arm([-.02, 1.46, s * .25], E, .062, .052, W); K.arm(E, H, .052, .042, S); });
+    K.run(-.12, [1.20, 1.33, .045, .10], .36, [1.26, 1.35, .045, .105], D, '012'); K.arm([.34, 1.31, .075], [.70, 1.31, .075], .026, .022, D); K.shadow(-.2, .88, -.24, .12, 1.52, .24); K.shadow(-.14, 1.5, -.13, .15, 1.85, .13); K.shadow(.1, 1.2, .0, .7, 1.34, .12);
+    return K.out({mid: true, lift: .34, drop: .34, bob: .035, lean: .16, lie: [.13, .2], back: true});
+  },
+  // A thin machine of a soldier: a long bent head, a narrow chest, a pack.
+  droid(K) {
+    const W = [.95, 1], S = [.78, 1], D = [.16, .1], P = Math.PI; K.hips(.98);
+    K.both(s => K.swung({x: 0, z: .10 * s, hip: .98, off: s > 0 ? 0 : P, amp: .5, bend: .16}, () => { K.stack(.50, [-.045, .05, s * .065, s * .135], .98, [-.055, .055, s * .06, s * .145], S, '23'); K.stack(.04, [-.05, .02, s * .07, s * .13], .52, [-.05, .055, s * .06, s * .14], W, '23'); K.run(-.09, [0, .08, s * .055, s * .145], .19, [0, .015, s * .05, s * .15], S, '012'); K.shadow(-.05, 0, s * .1 - .05, .06, .98, s * .1 + .05, s > 0 ? 0 : 1); }));
+    K.stack(.93, [-.07, .07, -.155, .155], 1.06, [-.06, .06, -.09, .09], S, '2'); K.stack(1.05, [-.04, .04, -.05, .05], 1.20, [-.04, .04, -.05, .05], D, '23'); K.stack(1.18, [-.08, .09, -.10, .10], 1.50, [-.09, .11, -.19, .19], W); K.stack(1.20, [-.24, -.085, -.12, .12], 1.60, [-.22, -.085, -.10, .10], S, '1');
+    K.stack(1.49, [-.02, .05, -.03, .03], 1.70, [0, .07, -.03, .03], D, '23'); K.hex([[-.05, 1.70, -.055], [.30, 1.52, -.05], [-.03, 1.90, -.045], [.28, 1.60, -.035], [-.05, 1.70, .055], [.30, 1.52, .05], [-.03, 1.90, .045], [.28, 1.60, .035]], W);
+    K.both(s => { const E = [s > 0 ? -.02 : .08, 1.17, s * .24], H = s > 0 ? [.18, 1.23, .08] : [.40, 1.26, .04]; K.arm([-.01, 1.46, s * .21], E, .035, .032, W); K.arm(E, H, .032, .028, S); });
+    K.run(-.06, [1.21, 1.31, .035, .085], .33, [1.24, 1.33, .035, .085], D, '012'); K.arm([.32, 1.29, .06], [.68, 1.29, .06], .022, .018, D); K.shadow(-.2, .92, -.18, .1, 1.5, .18); K.shadow(-.04, 1.5, -.05, .3, 1.9, .05); K.shadow(.1, 1.22, .02, .68, 1.32, .1);
+    return K.out({mid: true, lift: .28, drop: .36, bob: .03, lean: .10, lie: [.12, .18], back: true});
+  },
+  // The heavy walker on four legs: a high long body, a short neck, a head that hangs before it.
+  walker4(K) {
+    const W = [1, 1], S = [.82, 1], T = [.62, 1], D = [.10, .1], J = [.5, .9], P = Math.PI; K.hips(13.4);
+    [[14.5, 1, P * .5], [14.5, -1, P * 1.5], [3.2, 1, 0], [3.2, -1, P]].forEach(([x, s, off], i) => K.swung({x, z: 2.7 * s, hip: 13.4, off, amp: .23, bend: .05}, () => { const z = 2.75 * s, w = (a, b) => [x - a, x + a, z - b, z + b];
+      K.stack(8.2, w(.9, .6), 14.4, w(1.2, .75), S, '23'); K.stack(6.4, w(1.3, .95), 8.5, w(1.3, .95), J, '23'); K.stack(2.0, w(1.05, .7), 6.6, w(.85, .55), W, '23'); K.stack(0, w(2.6, 2.61), 2.3, w(1.35, 1.2), T, '2'); K.shadow(x - 1.3, 0, z - .9, x + 1.3, 13.4, z + .9, i); }));
+    K.run(0, [14.4, 20.2, -2.5, 2.5], 4.8, [13.5, 22.3, -3.5, 3.5], S, '1'); K.run(4.8, [13.5, 22.3, -3.5, 3.5], 12.6, [13.5, 22.7, -3.5, 3.5], W, '01'); K.run(12.6, [13.5, 22.7, -3.5, 3.5], 17.4, [14.6, 20.2, -2.5, 2.5], S, '0'); K.run(1.4, [12.0, 14.6, -2.5, 2.5], 15.9, [12.0, 14.6, -2.5, 2.5], [.34, 1], '3');
+    K.run(17.4, [15.7, 18.9, -1.5, 1.5], 19.6, [15.7, 18.6, -1.5, 1.5], D, '01'); K.run(19.4, [15.0, 19.3, -2.1, 2.1], 23.2, [14.9, 19.2, -2.1, 2.1], W, '1'); K.run(23.2, [14.9, 19.2, -2.1, 2.1], 26, [14.7, 17.2, -1.55, 1.55], W, '0'); K.hex([[23.6, 18.15, -1.5], [25.6, 17.0, -1.3], [23.9, 18.85, -1.5], [25.9, 17.5, -1.3], [23.6, 18.15, 1.5], [25.6, 17.0, 1.3], [23.9, 18.85, 1.5], [25.9, 17.5, 1.3]], D, '02');
+    K.both(s => { K.run(21.2, [15.9, 17.3, s * 2.05, s * 2.85], 23.4, [16.1, 17.1, s * 2.05, s * 2.75], T, s > 0 ? '04' : '05'); K.run(23.4, [16.45, 16.8, s * 2.2, s * 2.6], 26.4, [16.5, 16.75, s * 2.25, s * 2.55], D, '01'); K.run(23.2, [14.0, 14.8, s * .5, s * 1.2], 27.4, [14.25, 14.6, s * .7, s * 1.0], D, '03'); }); K.shadow(0, 13, -3.3, 17.4, 22.3, 3.3); K.shadow(17.4, 14.8, -2.1, 26, 19.2, 2.1);
+    return K.out({lift: .10, drop: 5.5, lie: [4, 3.6]});
+  },
+  // A low walker on six legs with a cannon on its back.
+  walker6(K) {
+    const W = [1, 1], S = [.80, 1], T = [.6, 1], D = [.12, .1], P = Math.PI; K.hips(2.5);
+    [-4.3, 0, 4.3].forEach((x, i) => K.both(s => K.swung({x, z: 2 * s, hip: 2.5, off: (i + (s > 0 ? 0 : 1)) % 2 ? P : 0, amp: .30, bend: 0}, () => { K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const h = k & 2, a = k & 1 ? 1 : -1, o = k & 4 ? 1 : 0; return h ? [x + .55 * a, 3.0, s * (1.4 + .7 * o)] : [x + .38 * a, .5, s * (2.25 + .5 * o)]; }), S, '23'); K.stack(0, [x - .85, x + .85, s * 1.95, s * 3.05], .55, [x - .5, x + .5, s * 2.15, s * 2.85], T, '2'); K.shadow(x - .45, 0, s * 2.3 - .4, x + .45, 2.8, s * 2.3 + .4, i * 2 + (s > 0 ? 0 : 1)); })));
+    K.run(-6.2, [2.2, 3.7, -1.5, 1.5], -4.2, [1.7, 4.2, -1.9, 1.9], S, '1'); K.run(-4.2, [1.7, 4.2, -1.9, 1.9], 3.4, [1.7, 4.2, -1.9, 1.9], W, '01'); K.run(3.4, [1.7, 4.2, -1.9, 1.9], 6.2, [2.0, 3.1, -1.3, 1.3], W, '0'); K.hex([[3.9, 3.62, -1.35], [5.5, 3.0, -1.1], [3.9, 4.02, -1.35], [5.6, 3.35, -1.1], [3.9, 3.62, 1.35], [5.5, 3.0, 1.1], [3.9, 4.02, 1.35], [5.6, 3.35, 1.1]], D);
+    K.both(s => K.run(-3.6, [2.6, 3.3, s * 1.85, s * 2.0], 2.8, [2.6, 3.3, s * 1.85, s * 2.0], T)); K.stack(4.2, [-2.1, .5, -1.0, 1.0], 4.9, [-1.7, 0, -.7, .7], T, '2'); K.round([-1.6, 5.15, 0], [3.9, 5.35, 0], .32, .20, 6, S); K.both(s => K.round([5.4, 2.7, s * .9], [6.8, 2.7, s * .9], .12, .10, 4, D, 2)); K.shadow(-6.2, 1.8, -1.8, 6.0, 4.4, 1.8); K.shadow(-1.6, 4.8, -.4, 3.9, 5.4, .4);
+    return K.out({lift: .14, drop: 1.2, bob: .04});
+  },
+  // The scout on two legs that bend backward: a head on hips.
+  walker2(K) {
+    const W = [1, 1], S = [.80, 1], T = [.6, 1], D = [.10, .1], P = Math.PI; K.hips(5.3);
+    K.both(s => K.swung({x: 2.2, z: 1.2 * s, hip: 5.3, off: s > 0 ? 0 : P, amp: .33, bend: 0}, () => { const z = 1.2 * s;
+      K.run(1.55, [4.6, 5.9, z - .32, z + .32], 2.95, [4.5, 6.0, z - .32, z + .32], T); K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const h = k & 2, a = k & 1, o = k & 4 ? .26 : -.26; return h ? [a ? 2.75 : 1.85, 5.2, z + o] : [a ? 1.65 : .75, 2.55, z + o * .85]; }), S, '23'); K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const h = k & 2, a = k & 1, o = k & 4 ? .22 : -.22; return h ? [a ? 1.75 : .70, 2.75, z + o] : [a ? 3.0 : 2.3, .75, z + o]; }), W, '23');
+      K.stack(.42, [1.9, 3.3, z - .5, z + .5], .95, [2.25, 3.0, z - .32, z + .32], T, '2'); K.stack(0, [1.35, 4.35, z - .95, z + .95], .45, [1.65, 3.95, z - .75, z + .75], S, '2'); const l = s > 0 ? 0 : 1; K.shadow(1.3, 2.5, z - .26, 2.2, 5.6, z + .26, l, -.415); K.shadow(1.55, .5, z - .24, 2.4, 2.8, z + .24, l, .71); K.shadow(1.6, 0, z - .8, 4.1, .6, z + .8, l); }));
+    K.stack(5.0, [1.5, 3.1, -.95, .95], 6.3, [1.6, 3.3, -.75, .75], D); K.run(1.6, [6.5, 8.5, -1.15, 1.15], 2.5, [6.1, 9.0, -1.35, 1.35], S, '1'); K.run(2.5, [6.1, 9.0, -1.35, 1.35], 3.9, [6.1, 9.1, -1.35, 1.35], W, '01'); K.run(3.9, [6.1, 9.1, -1.35, 1.35], 4.9, [6.35, 7.7, -1.0, 1.0], W, '0'); K.both(s => K.hex([[4.12, 8.12, s * .28], [4.62, 7.55, s * .26], [4.22, 8.58, s * .28], [4.72, 7.95, s * .26], [4.12, 8.12, s * .92], [4.62, 7.55, s * .82], [4.22, 8.58, s * .92], [4.72, 7.95, s * .82]], D));
+    K.both(s => { K.run(2.6, [7.1, 7.9, s * 1.3, s * 1.75], 4.0, [7.2, 7.8, s * 1.3, s * 1.68], T); K.run(4.0, [7.4, 7.6, s * 1.4, s * 1.58], 4.9, [7.42, 7.58, s * 1.42, s * 1.56], D, '0'); }); K.run(4.3, [6.15, 6.75, -.35, .35], 5.0, [6.25, 6.7, -.28, .28], T, '0'); K.both(s => K.run(5.0, [6.42, 6.6, s * .08, s * .24], 5.9, [6.44, 6.58, s * .09, s * .23], D, '0')); K.shadow(1.6, 6.2, -1.3, 4.7, 8.9, 1.3); K.shadow(1.5, 5, -1.4, 3, 6.2, 1.4);
+    return K.out({lift: .20, drop: 1.7, bob: .12, lie: [1.5, 1.6]});
+  },
+  // A flat hull that floats over the ground, a turret on it.
+  tank(K) {
+    const W = [1, 1], S = [.78, 1], T = [.58, 1], D = [.12, .1];
+    K.run(-3.5, [.75, 1.55, -1.25, 1.25], -2.6, [.45, 1.75, -1.35, 1.35], S, '1'); K.run(-2.6, [.45, 1.75, -1.35, 1.35], 1.3, [.45, 1.65, -1.35, 1.35], W, '01'); K.run(1.3, [.45, 1.65, -1.35, 1.35], 3.6, [.55, .85, -1.0, 1.0], W, '0');
+    K.both(s => { K.run(-3.3, [.35, 1.15, s * 1.3, s * 1.95], 1.9, [.35, 1.15, s * 1.3, s * 1.95], S, '1'); K.run(1.9, [.35, 1.15, s * 1.3, s * 1.95], 3.4, [.45, .75, s * 1.35, s * 1.75], S, '0'); K.run(-3.0, [.22, .37, s * 1.4, s * 1.85], 1.7, [.22, .37, s * 1.4, s * 1.85], D, '3'); });
+    K.round([-.7, 1.7, 0], [-.7, 2.35, 0], 1.15, .8, 8, W, 2); K.stack(2.33, [-1.2, -.6, -.35, .35], 2.6, [-1.1, -.7, -.25, .25], T, '2'); K.run(.0, [1.85, 2.2, -.3, .3], .6, [1.9, 2.15, -.22, .22], T, '0'); K.round([.55, 2.03, 0], [3.2, 2.03, 0], .13, .10, 6, D, 2); K.round([3.1, 2.03, 0], [3.5, 2.03, 0], .16, .16, 6, S);
+    K.shadow(-3.5, .4, -1.95, 1.9, 1.3, 1.95); K.shadow(1.9, .5, -1.7, 3.5, .9, 1.7); K.shadow(-1.6, 1.3, -.95, .4, 2.4, .95); K.shadow(.4, 1.9, -.13, 3.5, 2.16, .13);
+    return K.out({lie: [2, 1.3]});
+  },
+  // Six wheels, a wedge of a hull, a small turret.
+  wheeled(K) {
+    const W = [1, 1], S = [.8, 1], T = [.58, 1], D = [.10, .05];
+    for (const x of [-2.5, -.2, 2.2]) K.both(s => { K.round([x, .68, s * 1.05], [x, .68, s * 1.60], .68, .68, 8, D, 3); K.round([x, .68, s * 1.60], [x, .68, s * 1.66], .34, .28, 6, T, 2); });
+    K.run(-3.6, [1.0, 2.1, -1.15, 1.15], -2.9, [.85, 2.35, -1.3, 1.3], S, '1'); K.run(-2.9, [.85, 2.35, -1.3, 1.3], 1.4, [.8, 2.25, -1.3, 1.3], W, '01'); K.run(1.4, [.8, 2.25, -1.3, 1.3], 3.6, [.95, 1.4, -1.0, 1.0], W, '0'); K.hex([[2.0, 1.98, -.8], [2.75, 1.68, -.75], [2.0, 2.14, -.8], [2.8, 1.82, -.75], [2.0, 1.98, .8], [2.75, 1.68, .75], [2.0, 2.14, .8], [2.8, 1.82, .75]], D);
+    K.round([-.9, 2.25, 0], [-.9, 2.8, 0], .85, .6, 8, W, 2); K.round([-.3, 2.52, 0], [2.0, 2.56, 0], .10, .08, 6, D, 2); K.shadow(-3.4, .8, -1.3, 1.6, 2.3, 1.3); K.shadow(1.6, .8, -1.15, 3.5, 1.7, 1.15); K.shadow(-3.1, 0, 1.0, 2.8, 1.0, 1.6); K.shadow(-3.1, 0, -1.6, 2.8, 1.0, -1.0); K.shadow(-1.6, 2.2, -.7, -.2, 2.8, .7); K.shadow(-.3, 2.44, -.1, 2, 2.64, .1);
+    return K.out({lie: [2, 1.2]});
+  },
+  // One that rides a long thin craft close over the ground.
+  speeder(K) {
+    const W = [1, 1], S = [.8, 1], T = [.5, .8], D = [.12, .05];
+    K.run(-1.35, [.55, .85, -.22, .22], -.5, [.45, .92, -.26, .26], T, '1'); K.run(-.5, [.45, .92, -.26, .26], .45, [.45, .8, -.17, .17], T, '0'); K.run(.45, [.52, .7, -.12, .12], .95, [.55, .68, -.1, .1], T, '0'); K.both(s => { K.run(.75, [.57, .65, s * .1, s * .17], 1.65, [.57, .64, s * .19, s * .25], S); K.run(1.2, [.35, .85, s * .17, s * .21], 1.62, [.42, .8, s * .21, s * .25], T); K.stack(.45, [-.2, .05, s * .2, s * .36], .62, [-.2, .05, s * .16, s * .3], D); });
+    K.both(s => { K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const f = k & 1, u = k & 2 ? 1 : 0, o = k & 4 ? 1 : 0; return f ? [.18, .72 + .17 * u, s * (.16 + .14 * o)] : [-.42, .88 + .2 * u, s * (.05 + .16 * o)]; }), W); K.stack(.45, [-.02, .12, s * .17, s * .29], .82, [.02, .2, s * .16, s * .29], W, '3'); K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const f = k & 1, u = k & 2 ? 1 : 0, o = k & 4 ? 1 : 0; return f ? [.46, .86 + .08 * u, s * (.17 + .08 * o)] : [-.02, 1.28 + .13 * u, s * (.17 + .1 * o)]; }), S, '01'); K.run(.36, [.8, .95, s * .12, s * .3], .42, [.8, .95, s * .12, s * .3], D); });
+    K.hex([[-.45, .92, -.17], [-.2, .9, -.17], [-.17, 1.42, -.22], [.07, 1.36, -.22], [-.45, .92, .17], [-.2, .9, .17], [-.17, 1.42, .22], [.07, 1.36, .22]], W); K.stack(1.42, [-.1, .16, -.125, .125], 1.57, [-.12, .15, -.135, .135], W, '3'); K.stack(1.57, [-.12, .15, -.135, .135], 1.69, [-.06, .07, -.075, .075], W, '2'); K.run(.12, [1.49, 1.55, -.1, .1], .168, [1.495, 1.545, -.09, .09], D, '0');
+    K.shadow(-1.35, .45, -.24, .45, .9, .24); K.shadow(.45, .5, -.22, 1.65, .75, .22); K.shadow(-.45, .9, -.2, .1, 1.4, .2); K.shadow(-.12, 1.4, -.13, .16, 1.69, .13);
+    return K.out({lie: [.5, .3]});
+  },
+  // A low work of eight sides with a slit about it and a turret with two barrels.
+  fort(K) {
+    const W = [1, 1], S = [.82, 1], T = [.6, 1], D = [.07, 0];
+    K.round([0, 0, 0], [0, 1.35, 0], 4.75, 4.1, 8, S, 0); K.round([0, 1.35, 0], [0, 1.68, 0], 3.75, 3.75, 8, D, 0); K.round([0, 1.68, 0], [0, 2.3, 0], 4.25, 3.3, 8, W); K.round([0, 2.3, 0], [0, 2.55, 0], 1.9, 1.8, 8, T, 0); K.round([0, 2.55, 0], [0, 3.6, 0], 1.65, 1.15, 8, W);
+    K.both(s => { K.run(.9, [2.85, 3.3, s * .3, s * .85], 1.8, [2.9, 3.22, s * .35, s * .78], T, '0'); K.round([1.7, 3.06, s * .56], [4.2, 3.12, s * .56], .16, .13, 6, D, 2); }); K.run(3.2, [0, 1.3, -.75, .75], 4.5, [0, 1.2, -.75, .75], T, '02');
+    K.shadow(-4.1, 0, -2, 4.1, 2.2, 2); K.shadow(-2, 0, -4.1, 2, 2.2, 4.1); K.shadow(-3.1, 0, -3.1, 3.1, 2.2, 3.1); K.shadow(-1.3, 2.2, -1.3, 1.3, 3.55, 1.3); K.shadow(1.3, 2.9, .4, 4.2, 3.25, .72); K.shadow(1.3, 2.9, -.72, 4.2, 3.25, -.4);
+    return K.out({mid: true});
+  },
+  // A landing craft: a box of a hold, a sloped bow with its windows, an engine on either side, four short legs.
+  shuttle(K) {
+    const W = [1, 1], S = [.8, 1], T = [.58, 1], D = [.09, .05], B = [.35, .2];
+    K.run(-6.2, [1.5, 4.4, -2.0, 2.0], -5.2, [1.1, 4.9, -2.3, 2.3], S, '1'); K.run(-5.2, [1.1, 4.9, -2.3, 2.3], 3.0, [1.1, 4.9, -2.3, 2.3], W, '01'); K.run(3.0, [1.1, 4.9, -2.3, 2.3], 7.4, [1.5, 2.5, -1.5, 1.5], W, '0'); K.hex([[3.6, 4.1, -1.7], [5.4, 3.15, -1.55], [3.6, 4.68, -1.7], [5.6, 3.65, -1.55], [3.6, 4.1, 1.7], [5.4, 3.15, 1.55], [3.6, 4.68, 1.7], [5.6, 3.65, 1.55]], D);
+    K.both(s => { K.run(-5.6, [2.6, 4.3, s * 2.9, s * 4.5], -1.8, [2.5, 4.5, s * 2.8, s * 4.6], S, '1'); K.run(-1.8, [2.5, 4.5, s * 2.8, s * 4.6], .8, [2.8, 4.1, s * 3.0, s * 4.3], S, '0'); K.run(.78, [2.9, 4.0, s * 3.1, s * 4.2], .86, [2.9, 4.0, s * 3.1, s * 4.2], D, '0'); K.run(-6.1, [2.8, 4.1, s * 3.1, s * 4.3], -5.6, [2.7, 4.2, s * 3.0, s * 4.4], B, '1'); K.run(-4.2, [3.1, 3.7, s * 2.2, s * 3.0], -1.2, [3.1, 3.7, s * 2.2, s * 3.0], T, '45');
+      for (const x of [-4.2, 3.0]) { K.stack(.18, [x - .16, x + .16, s * 1.75, s * 2.05], 1.3, [x - .25, x + .25, s * 1.5, s * 2.0], T, '23'); K.stack(0, [x - .6, x + .6, s * 1.45, s * 2.35], .2, [x - .45, x + .45, s * 1.55, s * 2.25], T, '2'); } K.shadow(-6.1, 2.6, s > 0 ? 2.8 : -4.6, .8, 4.4, s > 0 ? 4.6 : -2.8); });
+    K.stack(4.9, [-4.6, 1.8, -1.2, 1.2], 5.4, [-4.2, 1.0, -.8, .8], T, '2'); K.shadow(-6.1, 1.2, -2.3, 3.2, 4.9, 2.3); K.shadow(3.2, 1.4, -1.9, 5.4, 3.9, 1.9); K.shadow(5.4, 1.5, -1.6, 7.4, 2.8, 1.6); for (const x of [-4.2, 3.0]) K.shadow(x - .5, 0, -2.2, x + .5, .9, 2.2);
+    return K.out({lie: [3, 3]});
+  },
+  // A pole with a plate for a flag, where something is to be held.
+  mast(K) {
+    const D = [.55, 0], T = [.4, 0], F = [1, 1];
+    K.round([0, 0, 0], [0, .35, 0], .55, .35, 6, T, 2); K.round([0, .3, 0], [0, 8, 0], .085, .05, 5, D, 2); K.run(.04, [5.7, 7.8, -.035, .035], 1.5, [5.85, 7.75, .02, .08], F, '1'); K.run(1.5, [5.85, 7.75, .02, .08], 3.1, [6.05, 7.55, -.06, -.02], [.9, 1], '0'); K.shadow(-.08, 0, -.08, .08, 8, .08); K.shadow(0, 5.8, -.05, 3.1, 7.7, .07); K.shadow(-.45, 0, -.45, .45, .3, .45);
+    return K.out({mid: true, lie: [.1, .1]});
+  },
+  // What stands about on the field: a tree, a rock, a house (2026-12-26).
+  tree(K) { K.hips(0); K.round([0, 0, 0], [0, 4.5, 0], .32, .22, 5, [.5, .15], 0); K.round([0, 2.6, 0], [.1, 6.2, .1], 1.5, 3.1, 7, [.62, .95], 1); K.round([.1, 6.2, .1], [-.1, 9.2, 0], 3.1, 2.3, 7, [.86, 1], 0); K.round([-.1, 9.2, 0], [0, 12, 0], 2.3, .35, 7, [1, 1], 2); K.shadow(-.3, 0, -.3, .3, 4, .3); K.shadow(-2.2, 3, -2.2, 2.2, 10.4, 2.2); K.shadow(-3, 4.6, -2, 3, 8.6, 2); K.shadow(-2, 4.6, -3, 2, 8.6, 3); K.shadow(-1, 10, -1, 1, 11.8, 1); return K.out({mid: true}); },
+  rock(K) { K.hips(0); K.round([0, 0, 0], [.2, 1.5, .1], 2.6, 2.2, 6, [.8, 1], 0); K.round([.2, 1.5, .1], [.5, 2.7, -.2], 2.2, 1.0, 6, [1, 1], 2); K.round([-1.9, 0, 1.2], [-1.7, 1.1, 1.0], 1.2, .6, 5, [.86, 1], 2); K.shadow(-2.1, 0, -2.1, 2.3, 1.5, 2.1); K.shadow(-1.1, 1.4, -1.5, 1.7, 2.6, 1.2); return K.out({mid: true}); },
+  block(K) { K.hips(0); const W = [1, 1], D = [.42, .5]; K.stack(-1.2, [-7, 7, -6, 6], 7.4, [-7, 7, -6, 6], W, '2'); K.stack(7.4, [-7.25, 7.25, -6.25, 6.25], 7.9, [-7.25, 7.25, -6.25, 6.25], [.8, 1], '2'); K.stack(7.9, [-4, 1.5, -3.5, 2.5], 9.6, [-3.8, 1.3, -3.3, 2.3], [.9, 1], '2'); for (const y of [1.4, 4.4]) { K.stack(y, [-6.2, 6.2, -6.06, 6.06], y + 1.3, [-6.2, 6.2, -6.06, 6.06], D, '23'); K.stack(y, [-7.06, 7.06, -5.2, 5.2], y + 1.3, [-7.06, 7.06, -5.2, 5.2], D, '23'); } K.shadow(-7, 0, -6, 7, 7.9, 6); K.shadow(-4, 7.9, -3.5, 1.5, 9.6, 2.5); return K.out({mid: true}); }
+};
+const FIGURES = {}; for (const k of Object.keys(FIGURE_MAKERS)) { let made = null; Object.defineProperty(FIGURES, k, {enumerable: true, get: () => made || (made = Object.freeze(FIGURE_MAKERS[k](figureKit())))}); } Object.freeze(FIGURES);
+// How far (m) a figure of height H goes while its phase makes one round, when its feet are not to slide; 0: it has no legs.
+function figureStep(m, H = FIGURES[m]?.size[1], swing = 1) { const l = FIGURES[m]?.legs[0]; return l ? 4 * l.hip * H * Math.tan(l.amp * swing) : 0; }
+const GLSL_FIGURE = `attribute vec4 aI;attribute vec4 aJ;attribute vec4 aK;attribute vec4 aM;attribute vec4 aN;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uSun;uniform float uPix;uniform float uH;uniform float uR;uniform float uMist;uniform vec4 uGait;uniform vec4 uLie;
+// How it stands: its own ways (forward, up, right) and its size, a little larger where it would be lower than a few pixels.
+mat3 ways(){vec3 u=normalize(vec3(aJ.zw,aK.x)),f=vec3(aI.w,aJ.xy);f=normalize(f-u*dot(f,u));return mat3(f,u,cross(f,u));}
+vec3 size(){return aK.yzw*clamp(${FIGURE_PIXELS.toFixed(2)}*uPix*length(aI.xyz-uEye)/aK.z,1.0,2.5);}
+// The way it falls: a soldier on his back or side, a machine on one of its sides; t: the angle it has come to.
+vec3 fallen(){float t=fract(aM.w*0.7548777),a=uLie.z>0.5?3.14159+(t*2.0-1.0)*1.9:t<0.5?1.5708:-1.5708;return vec3(cos(a),sin(a),aN.z*1.5708);}
+float edge(vec3 S,vec3 w){return length(w.xy*uLie.xy*S.xz)*sin(w.z);}
+vec3 tip(vec3 p,vec3 w){float a=dot(p.xz,w.xy),c=cos(w.z),s=sin(w.z);return vec3(p.xz+w.xy*(a*c+p.y*s-a),p.y*c-a*s).xzy;}
+float swings(vec4 l){return tan(l.y*aN.x*sin(aM.w+l.x))+cos(l.x)*uLie.w*(aN.y+0.5*aN.z);}
+// The share of a place (from the eye) that the haze has taken, as the land has it.
+float hazed(vec3 w){float d=length(w),y=max(0.0,uH+dot(w,uUp)+dot(w,w)/(2.0*uR)),x=(uH-y)/8000.0;return uMist>0.0?1.0-exp(-d*exp(-y/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-x))/x)/uMist):0.0;}`;
+const VS_FIGURE = `attribute vec4 aPos;attribute vec4 aNor;attribute vec4 aLeg;${GLSL_FIGURE}
+uniform vec3 uL1;uniform vec3 uL2;uniform vec3 uC1;uniform vec3 uC2;uniform vec3 uSky;uniform vec3 uGnd;uniform vec3 uSunCol;uniform vec3 uHaze;uniform vec2 uDay;varying vec3 vA;varying vec3 vS;varying vec4 vH;varying vec4 vW;
+${GLSL_LOWSKY}
+void main(){vec3 S=size(),p=aPos.xyz*S,n=aNor.xyz/S;float h=aLeg.z*S.y,drop=uGait.y*S.y*aN.y;
+ // A leg swings about its hip, its foot level and at the ground while it goes back, lifted with a bent knee while it comes forward; the rest goes along, leaning into a run.
+ if(aLeg.y>0.0){float w=clamp(1.0-p.y/h,0.0,1.0),up=max(0.0,cos(aM.w+aLeg.x))*aN.x,k=swings(aLeg);p.x+=k*(h-p.y)+aLeg.w*(up+1.5*aN.y)*h*4.0*w*(1.0-w);n.y+=k*n.x;p.y+=uGait.x*h*up*w-drop*p.y/h;}
+ else{p.x+=uGait.w*aN.x*max(0.0,p.y-h);p.y-=drop+uGait.z*S.y*aN.x*(0.5-0.5*cos(2.0*aM.w));}
+ if(aN.z>0.0){vec3 w=fallen();p=tip(p,w);p.y+=edge(S,w);n=tip(n,w);}
+ mat3 B=ways();vec3 at=aI.xyz+B*p,N=normalize(B*n),b=mix(vec3(1.0),aM.rgb,aNor.w)*aPos.w;b*=b;vW=vec4(at-uEye,aN.w);
+ vA=b*(mix(uGnd,uSky,dot(N,uUp)*0.5+0.5)*uDay.x+uC2*max(dot(N,uL2),0.0));vS=b*uC1*max(dot(N,uL1),0.0)*uDay.y;
+ vH=uMist>0.0?vec4(hazeAt(normalize(vW.xyz),uUp,uSun,uSunCol,uHaze,dayOf(uUp,uSun)),hazed(vW.xyz)):vec4(0.0);gl_Position=uVP*vec4(at,1.0);}`;
+const GLSL_FIGURE_F = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uShadow;uniform mat4 uSM[${GROUND_SHADOWS}];uniform vec4 uST[${GROUND_SHADOWS}];uniform vec2 uSK[${GROUND_SHADOWS}];varying vec4 vW;
+float unpackD(vec4 v){return dot(v,(255.0/256.0)/vec4(16777216.0,65536.0,256.0,1.0));}
+// The ships' shadows, as they lie on the land.
+float shade(mat4 M,vec4 T,vec2 K,vec3 p){if(K.x<=0.0)return 1.0;vec3 s=(M*vec4(p,1.0)).xyz*0.5+0.5;if(s.x<0.0||s.x>1.0||s.y<0.0||s.y>1.0||s.z<0.0)return 1.0;return step(min(s.z,0.999)-K.y,unpackD(texture2D(uShadow,T.xy+s.xy*T.zw)));}
+float ships(){float s=1.0;for(int i=0;i<${GROUND_SHADOWS};i++)s*=shade(uSM[i],uST[i],uSK[i],vW.xyz);return s;}
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}`;
+const FS_FIGURE = GLSL_FIGURE_F + `varying vec3 vA;varying vec3 vS;varying vec4 vH;
+void main(){if(vW.w<0.999&&h2(floor(gl_FragCoord.xy))>=vW.w)discard;vec3 c=vA+vS*ships();c=sqrt((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14));gl_FragColor=vec4(mix(c,vH.rgb,vH.a),1.0);}`;
+// The shadow of a figure on the plane through its feet: one square, large enough, on which each point looks towards the sun for the few boxes that stand for the figure (nothing is darkened twice, whatever lies over what).
+const VS_FIGURE_SHADE = `attribute vec2 aC;${GLSL_FIGURE}
+uniform vec4 uAway[8];varying vec4 vW;varying vec3 vO;varying vec3 vD;varying vec4 vK;varying vec4 vL;varying float vS;
+void main(){vec3 S=size(),s=uSun*ways(),w=fallen();float q=1.0-uGait.y*aN.y,e=edge(S,w),on=smoothstep(0.0,0.10,s.y);s.y=max(s.y,0.27*length(s.xz));s=normalize(s);/* never longer than some four times its height */
+ vec2 a=length(s.xz)>0.001?-normalize(s.xz):vec2(1.0,0.0),b=vec2(-a.y,a.x),lo=vec2(1e9),hi=vec2(-1e9);
+ for(int i=0;i<8;i++){float j=float(i);vec3 c=tip(vec3(mod(j,2.0)-0.5,mod(floor(j*0.5),2.0)*q,floor(j*0.25)-0.5)*S*vec3(1.1,1.0,1.1),w);c.y+=e;vec2 g=c.xz-s.xz*(max(0.0,c.y)/s.y);g=vec2(dot(g,a),dot(g,b));lo=min(lo,g);hi=max(hi,g);}
+ vec2 m=mix(lo-0.05*S.y,hi+0.05*S.y,aC*0.5+0.5);vec3 p=vec3(a*m.x+b*m.y,0.0).xzy,to=aI.xyz-uEye;
+ vW=vec4(to+ways()*p,aN.w);vS=0.045*S.y;vW.w*=on*(1.0-hazed(vW.xyz));
+ w.z=-w.z;vO=tip(p-vec3(0.0,e,0.0),w)/(S*vec3(1.0,q,1.0));vD=tip(s,w)/(S*vec3(1.0,q,1.0));float k=S.y/S.x;
+ vK=vec4(swings(uAway[0])+uAway[0].w,swings(uAway[1])+uAway[1].w,swings(uAway[2])+uAway[2].w,swings(uAway[3])+uAway[3].w)*k;vL=vec4(swings(uAway[4])+uAway[4].w,swings(uAway[5])+uAway[5].w,swings(uAway[6])+uAway[6].w,swings(uAway[7])+uAway[7].w)*k;
+ // Drawn a little nearer to the eye than it lies, on the same line of sight, so that the ground's own unevenness does not cover it.
+ gl_Position=uVP*vec4(uEye+vW.xyz*(1.0-min(0.25,0.22*S.y/length(to)+0.002)),1.0);}`;
+const FS_FIGURE_SHADE = GLSL_FIGURE_F + `uniform vec3 uDark;uniform vec3 uLo[8];uniform vec3 uHi[8];uniform vec4 uAway[8];varying vec3 vO;varying vec3 vD;varying vec4 vK;varying vec4 vL;varying float vS;
+float through(vec3 lo,vec3 hi,float k,float hip){if(hi.y<=lo.y)return 0.0;vec3 o=vO,d=vD+vec3(1e-6);o.x-=k*(hip-o.y);d.x+=k*d.y;vec3 a=(lo-o)/d,b=(hi-o)/d,n=min(a,b),f=max(a,b);return min(f.x,min(f.y,f.z))-max(max(n.x,n.y),max(n.z,0.0));}
+void main(){float t=max(max(max(through(uLo[0],uHi[0],vK.x,uAway[0].z),through(uLo[1],uHi[1],vK.y,uAway[1].z)),max(through(uLo[2],uHi[2],vK.z,uAway[2].z),through(uLo[3],uHi[3],vK.w,uAway[3].z))),max(max(through(uLo[4],uHi[4],vL.x,uAway[4].z),through(uLo[5],uHi[5],vL.y,uAway[5].z)),max(through(uLo[6],uHi[6],vL.z,uAway[6].z),through(uLo[7],uHi[7],vL.w,uAway[7].z))));
+ if(t<=0.0)discard;gl_FragColor=vec4(mix(vec3(1.0),uDark,vW.w*smoothstep(0.0,vS,t)*ships()),1.0);}`;
+const FIGURE_WAYS = ['aI', 'aJ', 'aK', 'aM', 'aN'];
+Renderer.prototype.setFigures = function (list) {
+  const gl = this.gl, Q = this.figs; if (!gl || this.disposed || gl.isContextLost()) return; if (!list?.length) { if (Q) Q.n = 0; return; }
+  if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; if (!this.inst) return;
+  const F = Q || (this.figs = {n: 0, sets: [], mesh: {}, quad: null}); F.n = 0;
+  for (const {m, n, d} of list) { const k = Math.min(n | 0, Math.floor((d?.length || 0) / FIGURE_STRIDE)); if (!(k > 0) || !FIGURES[m]) continue; const S = F.sets[F.n] || (F.sets[F.n] = {b: gl.createBuffer()}); S.m = m; S.n = k; F.n++; gl.bindBuffer(gl.ARRAY_BUFFER, S.b); gl.bufferData(gl.ARRAY_BUFFER, d.length === k * FIGURE_STRIDE ? d : d.subarray(0, k * FIGURE_STRIDE), gl.DYNAMIC_DRAW); }
+};
+Renderer.prototype.dropFigures = function () { const F = this.figs, gl = this.gl; if (!F) return; for (const S of F.sets) gl.deleteBuffer(S.b); for (const M of Object.values(F.mesh)) gl.deleteBuffer(M); if (F.quad) gl.deleteBuffer(F.quad); this.figs = null; };
+// After the fleet's models and before what is seen through (drawFleet): first the shadows, then the figures, each kind in one draw.
+Renderer.prototype.drawFigures = function (m, opt) {
+  const F = this.figs, X = this.inst; if (!F?.n || !X) return; const gl = this.gl;
+  const program = (k, vs, fs) => { if (this[k] === undefined) { try { this[k] = compile(gl, vs, fs); } catch (e) { console.error(e); this[k] = null; } } return this[k]; }, p = program('pfig', VS_FIGURE, FS_FIGURE); if (!p) return;
+  const g = opt.ground || null, lk = this.look || LOOKS.studio, W = g && (WORLD_GROUND[g.kind || 0] || WORLD_GROUND[0]), E = g && [0, 1, 2].map(i => g.P[i] + m.eye[i]), r = g ? Math.hypot(...E) : 1, up = g ? E.map(x => x / r) : [0, 1, 0], sun = g?.sun || lk.L1, high = g ? C.dot(up, sun) : 1, ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, day = g ? ramp(-.10, .25, high) : 1, shine = ramp(-.02, .06, high);
+  const at = (q, k, f, ...v) => { const u = q.u[k] || q.u[k + '[0]']; if (u) gl[f](u, ...v); }, T = this.figShade; this.figShade = null;/* of this picture only */
+  const begin = q => { gl.useProgram(q.p); at(q, 'uVP', 'uniformMatrix4fv', false, m.VP); at(q, 'uEye', 'uniform3fv', m.eye); at(q, 'uUp', 'uniform3fv', up); at(q, 'uSun', 'uniform3fv', sun); at(q, 'uPix', 'uniform1f', 2 * Math.tan((this.cam.fov || .72) / 2) / Math.max(1, this.canvas.height)); at(q, 'uH', 'uniform1f', g ? r - g.R : 0); at(q, 'uR', 'uniform1f', g ? g.R : 1e7); at(q, 'uMist', 'uniform1f', g ? g.air == null ? 9000 : W.mist || 9000 : 0);
+    if (g && T && this.sh) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.sh.t); gl.activeTexture(gl.TEXTURE0); at(q, 'uSM', 'uniformMatrix4fv', false, T[0]); at(q, 'uST', 'uniform4fv', T[1]); at(q, 'uSK', 'uniform2fv', T[2]); } else at(q, 'uSK', 'uniform2fv', new Float32Array(2 * GROUND_SHADOWS)); at(q, 'uShadow', 'uniform1i', 2); for (const k of FIGURE_WAYS) { gl.enableVertexAttribArray(q.a[k]); X.vertexAttribDivisorANGLE(q.a[k], 1); } };
+  const each = (q, own, f) => { for (let i = 0; i < F.n; i++) { const S = F.sets[i], M = FIGURES[S.m]; at(q, 'uGait', 'uniform4f', M.lift, M.drop, M.bob, M.lean); at(q, 'uLie', 'uniform4f', M.lie[0], M.lie[1], M.back ? 1 : 0, M.back ? .42 : 0); gl.bindBuffer(gl.ARRAY_BUFFER, S.b); FIGURE_WAYS.forEach((k, j) => gl.vertexAttribPointer(q.a[k], 4, gl.FLOAT, false, FIGURE_STRIDE * 4, j * 16)); f(S, M); } for (const k of FIGURE_WAYS) { X.vertexAttribDivisorANGLE(q.a[k], 0); gl.disableVertexAttribArray(q.a[k]); } for (const k of own) gl.disableVertexAttribArray(q.a[k]); };
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  // What is left of a bright ground's light without the sun, as the land's picture has it (FS_LAND).
+  const dark = [[.31, 1.72], [.36, 1.62], [.46, 1.46]].map(([a, b]) => { a *= .06 + .94 * day; return (1 - Math.exp(-.7 * a)) / (1 - Math.exp(-.7 * (a + b * shine * Math.max(0, high)))); }), s = g && dark[0] < .97 && !this.noShadow ? program('pfigShade', VS_FIGURE_SHADE, FS_FIGURE_SHADE) : null;
+  if (s) { if (!F.quad) { F.quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, F.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW); } gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR); gl.depthMask(false); gl.disable(gl.CULL_FACE); begin(s); at(s, 'uDark', 'uniform3fv', dark); gl.enableVertexAttribArray(s.a.aC); gl.bindBuffer(gl.ARRAY_BUFFER, F.quad); gl.vertexAttribPointer(s.a.aC, 2, gl.FLOAT, false, 0, 0);
+    each(s, ['aC'], (S, M) => { at(s, 'uLo', 'uniform3fv', M.lo); at(s, 'uHi', 'uniform3fv', M.hi); at(s, 'uAway', 'uniform4fv', M.away); X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, 6, S.n); }); }
+  gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); begin(p); for (const [k, v] of [['uL1', g ? sun : lk.L1], ['uL2', lk.L2], ['uC1', lk.C1], ['uC2', lk.C2], ['uSky', lk.sky], ['uGnd', lk.gnd], ['uSunCol', g ? stellarLightColor(g) : [1, 1, 1]], ['uHaze', W?.haze || [.60, .72, .86]], ['uGlow', [0, 0, 0]]]) at(p, k, 'uniform3fv', v); at(p, 'uDay', 'uniform2f', .14 + .86 * day, shine);
+  for (const k of ['aPos', 'aNor', 'aLeg']) gl.enableVertexAttribArray(p.a[k]); this.figsDrawn = 0;
+  each(p, ['aPos', 'aNor', 'aLeg'], (S, M) => { let b = F.mesh[S.m]; if (!b) { b = F.mesh[S.m] = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, M.data, gl.STATIC_DRAW); } gl.bindBuffer(gl.ARRAY_BUFFER, b); ['aPos', 'aNor', 'aLeg'].forEach((k, j) => gl.vertexAttribPointer(p.a[k], 4, gl.FLOAT, false, FIGURE_VERTEX * 4, j * 16)); X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, M.n, S.n); this.figsDrawn += M.tris * S.n; });
+};
+
+return {linkSpans, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, flapPose};
 })();
 

@@ -87,6 +87,9 @@
     "cls": "車両",
     "craft": true,
     "vehicle": true
+   },
+   "ground": {
+    "sha256": "c40198aad57306f7b443ec9e903de24562bea0efb65c9c62fe9e7c76e1999535"
    }
   },
   "at_st": {
@@ -102,6 +105,9 @@
     "cls": "車両",
     "craft": true,
     "vehicle": true
+   },
+   "ground": {
+    "sha256": "0964cbcfc6844bb9e08c4bf33ae470caf770a3fa64cfcc824e3a65abe913e2ce"
    }
   },
   "btl_a4": {

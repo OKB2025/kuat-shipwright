@@ -963,6 +963,8 @@ const recShip = (rec) => rec.d || (rec.d = rehydrate(rec.state, rec.paint, rec.c
 // 3D model, so the performance figures (seconds for a large ship) are left until a request needs them; a design
 // with configured surfaces still gets its profile (its model is centred by it). job.statsOnly: the figures of a
 // design whose model the caller already has. A record holds the built ship (d) only once something needs it.
+// job.picture (2026-12-26): only what is seen of a design, for the ground battle's scene, also of a surface design or a vehicle: no figures are
+// worked out for it (they take some 40 s for an AT-AT, its model 5). Its middle is the ship's own, so the model is kept apart (|p) from the others.
 function handleCraftPrice(job){
  const d=C.deserialize(job.design);C.remount(d, {keepFitPose: true}); C.syncCompartments(d);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */
  const stats=C.computeStats(d);post({type:'craftPrice',id:job.id,price:{...C.designCost(stats),costBy:stats.costBy,crewCount:stats.crew,version:C.COST_MODEL.version}});
@@ -1029,7 +1031,7 @@ async function fleetJob(job) {
   let exampleProfile = false;
   if (!rec.profile && job.key && !job.paint && rec.surfaces) { const row = exampleRow(job.key); if (row?.p && row.model?.modelKey && row.model.modelKey === C.profileModelKey(C.storedKinds(row.model)) && row.model.surface) { const f = await loadPreparedFigures(job.key); if (f) { rec.profile = f.profile; rec.displayStats = f.displayStats; rec.stats = null; exampleProfile = 'prepared'; save = true; } } }
   if (!rec.profile && job.key && !job.paint && !rec.surfaces) { const row = exampleRow(job.key); if (row?.p && row.model?.modelKey && !row.model.surface && row.model.modelKey === C.profileModelKey(C.storedKinds(row.model))) { const {catalogOnly, ...p} = row.p; rec.profile = p; exampleProfile = true; } }
-  const lite = !!job.lite && !rec.surfaces && (!!job.ground || rec.serial.shipClass !== 'vehicle')/* #201 a vehicle in space needs figures of its own */;
+  const lite = !!job.picture || !!job.lite && !rec.surfaces && (!!job.ground || rec.serial.shipClass !== 'vehicle')/* #201 a vehicle in space needs figures of its own */;
   // Figures and profile: the derived-data cache (design content + model key) before computing them.
   let derived = null, profileSrc = lite ? null : exampleProfile === 'prepared' ? 'prepared' : 'record';
   if (!lite && (!rec.profile || !rec.stats && !rec.displayStats)) {
@@ -1045,15 +1047,15 @@ async function fleetJob(job) {
   if (!lite && (stats || rec.displayStats)) { if (!rec.displayStats) { rec.displayStats = statsOut(stats, recShip(rec)); save = true; } displayStats = rec.displayStats; }
   if (derived && displayStats && profile) await derivedPut(derived, profile, displayStats);
   if (!job.statsOnly) {
-    gid = 'g|' + rec.cacheId + (job.trial ? '|t' : '|m');
-    stored = await diskGet(gid);
+    gid = 'g|' + rec.cacheId + (job.trial ? '|t' : job.picture ? '|p' : '|m');
+    stored = await diskGet(gid) || (job.picture ? await diskGet('g|' + rec.cacheId + '|m') : null);
     if (stored?.identity !== identity) stored = null;
     geometry = stored && stored.geometry || null;
     if (geometry) { for (const m of Object.values(geometry.meshes)) if (m.geo) for (const k of ['pos', 'nor', 'uv', 'col', 'idx']) if (m.geo[k]) transfer.push(m.geo[k].buffer); }
     else {
       // A surface design's model and trial variants come from one build (they share their meshes); the other
       // variant is stored with this one, so flying the ship later does not build its whole model again.
-      const tg = now(), center = profile?.surface?.offset ? {center: profile.surface.offset} : {}, built = rec.surfaces ? G.fleetGeometry(recShip(rec), {variants: true, ...center}) : {model: null, trial: null};
+      const tg = now(), center = profile?.surface?.offset ? {center: profile.surface.offset} : {}, built = rec.surfaces && !job.picture ? G.fleetGeometry(recShip(rec), {variants: true, ...center}) : {model: null, trial: null};
       geometry = (job.trial ? built.trial : built.model) || G.fleetGeometry(recShip(rec), {trial: !!job.trial, ...center});
       for (const m of Object.values(geometry.meshes)) { m.geo = geoOut(m.geo, transfer); }
       // 2026-12-25 what it comes apart into when it is destroyed (Gfx.wreckParts), worked out here, off the page.
@@ -1084,7 +1086,7 @@ async function fleetJob(job) {
   else if (job.statsOnly) post({type: 'fleet', id: job.id, stats: inSpace?.displayStats || displayStats, profile: job.profileKnown ? null : inSpace?.profile || profile, design: serial, ms: now() - t0, src, cacheSaved, profileSrc});
   else {
   // Not for a preparation (a save prepares both models and discards the reply). The cache keeps the most recent models.
-  let radial = null; if (geometry && gid && !job.prepareOnly) { radial = radialCache.get(gid); if (radial === undefined) { radial = geometryRadial(geometry, (profile || rec.profile)?.len); radialCache.set(gid, radial); while (radialCache.size > RADIAL_CACHE_MAX) radialCache.delete(radialCache.keys().next().value); } else { radialCache.delete(gid); radialCache.set(gid, radial); } }
+  let radial = null; if (geometry && gid && !job.prepareOnly && !job.picture) { radial = radialCache.get(gid); if (radial === undefined) { radial = geometryRadial(geometry, (profile || rec.profile)?.len); radialCache.set(gid, radial); while (radialCache.size > RADIAL_CACHE_MAX) radialCache.delete(radialCache.keys().next().value); } else { radialCache.delete(gid); radialCache.set(gid, radial); } }
   post({type: 'fleet', id: job.id, radial, stats: job.statsKnown ? null : inSpace?.displayStats || displayStats, profile: lite && !exampleProfile || job.profileKnown ? null : inSpace?.profile || profile, exampleProfile, geometry, design: serial, ms: now() - t0, cached: src === 'memory', src, geoCached: !!stored, cacheSaved, profileSrc}, transfer); }
   // A trial also reuses its cached machinery graph for its turret-ray context.
   if (job.trial && !job.statsOnly && !job.prepareOnly) { const rays = trialSurfaceShip(recShip(rec)); trialHold = {ship: rays, ctx: C.turretRayContext(rays), fits: new Map(rays.fits.map(f => [f.id, f]))}; }
