@@ -222,7 +222,7 @@
   },
   "gozanti": {
    "combat": {
-    "sha256": "d78bc3d6feae8ac80a8549622e388e353ca6cdfde6b24355f8a22a2380ef330a"
+    "sha256": "5e1de430c1f9df41f83e4ce03c10d81508b267de9c603ca51b39bca26ce33ca9"
    },
    "design": {
     "sha256": "7b99113156e325380eeedd98ba6b0293146d602a36ed1149f6c104ecd539972a",
@@ -230,8 +230,8 @@
     "blueprintSha256": "573d30f8d9681bc6b3e503ebd629edd91227219c6f2116ecb6b2fc6ca27b12ff"
    },
    "prepared": {
-    "sha256": "026b245b8285c342cdc133e1ea875656249645b655f85f6833bd11c81547bca6",
-    "jsonSha256": "3cb4a5e56b4a1fc52e739ce660f7daba1337ff25b0ee41dd443028311916dcb1"
+    "sha256": "85168ac351449fb81933a0ecf5db9002e4f7c200919dad1b64fd624b4a3ec763",
+    "jsonSha256": "73aa8fd3fd4ce42e863bc814195b87e334334614cea5858335932a13cd13446a"
    },
    "listing": {
     "name": "ゴザンティ級クルーザー（帝国仕様）",

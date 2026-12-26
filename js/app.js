@@ -9568,9 +9568,9 @@ function trialTargetsOnly(){const B=trial.battle;return !!B?.plan?.targets&&!B.r
 // putting the battle away and building it again repaired and resupplied the ship): the targets are taken away for the jump, the
 // escorts keep their places about the ship, and the targets come again where it arrives. A jump refused or cancelled puts them back.
 function trialTargetsCarry(){if(!trialTargetsOnly())return false;const B=trial.battle;spaceSync();const me=B.me,offsets=new Map();
- for(const u of B.b.units)if(u!==me&&u.trialTarget==null&&!u.dead&&!u.absent)offsets.set(u.id,tv.sub(u.pos,me.pos));B.jumpCarry={offsets,E:B.E.slice(),R:trial.R.slice(),taken:false};return true;}
+ for(const u of B.b.units)if(u!==me&&u.trialTarget==null&&!u.sling&&!u.docked?.hung/* 2026-12-26 what hangs under the ship goes where it goes */&&!u.dead&&!u.absent)offsets.set(u.id,tv.sub(u.pos,me.pos));B.jumpCarry={offsets,E:B.E.slice(),R:trial.R.slice(),taken:false};return true;}
 // The targets are taken away as the ship enters hyperspace (they stay while the drive charges; high-effort review 2026-11-24).
-function trialTargetsTake(){const B=trial.battle;if(!B?.jumpCarry||B.jumpCarry.taken)return;B.jumpCarry.taken=true;for(const u of B.b.units)if(u.trialTarget!=null){u.dead=true;u.hidden=true;u.trialGone=true;}B.b.units=B.b.units.filter(u=>!u.trialGone);B.b.missiles=[];trial.targets=[];}
+function trialTargetsTake(){const B=trial.battle;if(!B?.jumpCarry||B.jumpCarry.taken)return;B.jumpCarry.taken=true;for(const u of B.b.units)if(u.trialTarget!=null||u.sling/* 2026-12-26 a walker that was set down stays behind */){u.dead=true;u.hidden=true;u.trialGone=true;}B.b.units=B.b.units.filter(u=>!u.trialGone);B.b.missiles=[];trial.targets=[];}
 // Refused or cancelled before the ship left: nothing was taken. Arrived: the battle's frame is set at the arrival point (its axes
 // follow the new place: high-effort review 2026-11-24), the escorts come out about the ship and the targets anew.
 function trialTargetsRestore(arrived){const B=trial.battle;if(!B?.jumpCarry)return;const c=B.jumpCarry;B.jumpCarry=null;if(!arrived||!c.taken){for(const u of B.b.units)if(c.offsets.has(u.id)&&!u.dead){u.absent=false;u.hidden=false;delete u.depart;}/* a jump refused or cancelled: the escorts that had begun to leave are back (high-effort review 2026-11-24) */return;}
@@ -11636,7 +11636,7 @@ function trialWingRow(){const a=trial.asset;let best=null;for(const {row,count} 
 function trialWingUnits(){const B=trial.battle,home=B?(trial.fly?.home??B.me?.id):null;return home!=null?B.b.units.filter(u=>u.wing&&u.wing.home===home&&!u.dead):[];}
 // Out of a mouth the craft fits (they are used in turn): just outside the opening, moving out along its axis with the ship's own way.
 function trialWingPlace(u,n){
- const B=trial.battle,me=B.me;spaceSync();const L=u.p.len||10,fit=(me.p.mouths||[]).filter(m=>{const probe={...u,pos:C.dockLocalToWorld(me,C.add(m.p,C.mul(m.n,L)))};return C.dockState(me,probe)?.mouth===m;});if(!fit.length)return false;
+ const B=trial.battle,me=B.me;spaceSync();const L=u.p.len||10,fit=(me.p.mouths||[]).filter(m=>{if(m.clamp)return false;const probe={...u,pos:C.dockLocalToWorld(me,C.add(m.p,C.mul(m.n,L)))};return C.dockState(me,probe)?.mouth===m;});if(!fit.length)return false;
  const m=fit[n%fit.length],out=C.bodyToWorld(me,m.n)/* X-2 2026-12-05 the mouth turns with the flown ship (pitch and roll too) */;
  u.pos=C.dockLocalToWorld(me,C.add(m.p,C.mul(m.n,L*.5+4)));u.velocity=C.add(me.velocity||[0,0,0],C.mul(out,TRIAL_WING.exit));u.yaw=Math.hypot(out[0],out[2])>.3?Math.atan2(out[2],out[0]):me.yaw;
  u.dockCorridor=true;u.wing.clear=TRIAL_WING.clear;delete u.docked;u.absent=false;u.hidden=false;return true;
@@ -11706,7 +11706,7 @@ function trialFlyAdopt(a,u,kept=null){
  Object.assign(trial,{P:spaceWorld(u),V:spaceVel(u),R:spaceRotU(B.E,u),w:[0,0,0],rudder:0,level:false,vf:0,thrust:0,camF:null,warn:'',aim:null,lead:null,mslOrder:false,gunTarget:null,heldLock:null,fire:false,fireKey:false,stick:{x:0,y:0},keyStick:{x:0,y:0},
   energy:{E:Math.min(bank,Number.isFinite(u.energy)?u.energy:bank),cap:bank},engF:0,thrustWant:0,mainThrustShare:0,steeringWant:0,turnUse:0,power:null,propulsion:null,systemsUnit:null,swSelect:'all',swSolo:null,surfaceTurretPoses:new Map(),fire2:false,fireKey2:false});if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.throttle=C.clamp(tv.len(trial.V)/Math.max(1,a.p.maxSpeed),0,1);
- u.manual=true;delete u.pass;delete u.trialParked;u.order={...u.order,power:trial.powerMode,volley:trial.volley==='salvo'?'salvo':'stream'};B.me=u;if(typeof trialWeaponKeep==='function')trialWeaponKeep();if(kept?.turrets)trialPilotFiringOrder(true);/* its guns kept the turns of what was chosen in it then */B.modIndex=new Map((a.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null));
+ u.manual=true;delete u.pass;delete u.trialParked;delete u.clampIn;u.order={...u.order,power:trial.powerMode,volley:trial.volley==='salvo'?'salvo':'stream'};B.me=u;if(typeof trialWeaponKeep==='function')trialWeaponKeep();if(kept?.turrets)trialPilotFiringOrder(true);/* its guns kept the turns of what was chosen in it then */B.modIndex=new Map((a.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null));
  if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((Math.max(L*1.35,(trial.walk?.w.h||0)*5)/* 2026-12-24 a walker's legs are in the picture too */+260*trialCamPad(L))*Math.max(1,.95/asp));if(trial.camMode==='cockpit')trial.chaseR=r;else view.cam.r=r;}
  for(const t of trial.turrets){const i=B.modIndex.get(t.id);t.dead=i!=null&&u.mods[i]<=0;}for(const l of trial.launchers){const i=B.modIndex.get(l.id);l.dead=i!=null&&u.mods[i]<=0;}
  trialDust();trialFoilReset();trialCraftSystemsReset();spaceSync();spaceOrders(B.b);spaceRefresh();trialHudRemount();
@@ -11755,7 +11755,7 @@ function trialWingStep(dt){
 // 2026-12-26 (user「ゴザンティを作って実際にAT-ATやTIEを吊るせるように」; docs/docking-clamps-2026-12-26.md). The button 吊り荷 hangs designs under the ship's clamps (Core clampTake: units of the battle that ride with their host, and
 // can be hit there), and lets them go: a craft falls clear and joins the ship's wing (it attacks; recalled, it comes back under the clamp), a walker is set down from a low hover: it falls the last metres, stands and walks clear.
 // The ship moves with the mass that hangs under it. What its repulsorlift cannot bear is not taken: a design carries the lift for its own mass and its planned load (Core REPULSORLIFT).
-const TRIAL_SLING={keep:.6/* ★ m of air under a load at the lowest */,drop:8/* ★ m: the most a walker falls onto its feet */,speed:15/* ★ m/s over the ground, at most, as it is let go */,sink:4/* ★ m/s */,tilt:.97/* ★ cosine: the ship hangs level */,wait:1.6/* s on its feet before it walks */,clear:35/* ★ m it walks beyond the ship's length */};
+const TRIAL_SLING={keep:.6/* ★ m of air under a load at the lowest */,drop:8/* ★ m: the most a walker falls onto its feet */,speed:15/* ★ m/s over the ground, at most, as it is let go */,sink:4/* ★ m/s */,tilt:.97/* ★ cosine: the ship hangs level */,wait:1.6/* s on its feet before it walks */,clear:35/* ★ m it walks beyond the ship's length */,gap:6/* ★ m it keeps behind another */};
 const trialSlingClamps=(p=trial.p)=>(p?.mouths||[]).filter(m=>m.clamp);
 const trialSlingCan=()=>trialCanSpawn()&&!trialFlyingCraft()&&trialSlingClamps().length>0;
 function trialSlingHeld(h=trial.battle?.me){return h&&trial.battle?trial.battle.b.units.filter(u=>!u.dead&&u.docked?.hung&&u.docked.host===h.id):[];}
@@ -11774,14 +11774,14 @@ function trialSlingUnder(q){for(const u of trialSlingHeld()){const w=trialSlingP
 // The ship moves with the mass it holds (its design's own mass counts what it plans to hang there: p.clamps.planT).
 const trialSlingBase=new WeakMap();
 function trialSlingMass(h){
- if(!h||!trialSlingClamps(h.p).length)return;const base=trialSlingBase.get(h)||h.p,t=trialSlingHeld(h).reduce((n,u)=>n+C.unitTonnes(u),0);trialSlingBase.set(h,base);if(h.slingT===t)return;h.slingT=t;h.p=C.loadedShipProfile(base,t-(base.clamps?.planT||0));if(h===trial.battle.me)trial.p=h.p;
+ if(!h||!trial.battle?.sandbox/* a fleet battle moves every ship by its design's figures, planned load and all, flown or not */||!trialSlingClamps(h.p).length)return;const base=trialSlingBase.get(h)||h.p,t=trialSlingHeld(h).reduce((n,u)=>n+C.unitTonnes(u),0);trialSlingBase.set(h,base);if(h.slingT===t)return;h.slingT=t;h.p=C.loadedShipProfile(base,t-(base.clamps?.planT||0));if(h===trial.battle.me)trial.p=h.p;
 }
 // What the ship may bear in all, and what it weighs without a load.
 function trialSlingLimit(h=trial.battle?.me){const p=h&&trialSlingBase.get(h)||h?.p||trial.p,own=C.motionMassKg(p)/1000-(p.clamps?.planT||0);return {own,most:p.clamps?.liftT??own*1.1};}
 const trialSlingState=()=>trial.slingUI||(trial.slingUI={source:(typeof YardFleetData!=='undefined'&&YardFleetData.designs?.at_at)?'at_at':'current',at:'all',busy:false,n:0});
 const trialSlingName=m=>trial.asset?.design?.parts?.find(p=>p.id===m.clamp)?.label||'クランプ';
 function trialSlingHTML(){
- const S=trialSlingState(),M=trialSlingClamps(),l=trialSlingHeld(),q=trialSlingLimit(),t=l.reduce((n,u)=>n+C.unitTonnes(u),0),acc=trial.p.accel,to=(b,v)=>b.replace(/ selected(?=>)/g,'').replace(`value="${String(v).replace(/"/g,'&quot;')}"`,m=>m+' selected');
+ const S=trialSlingState(),M=trialSlingClamps();if(!M.some(m=>String(m.clamp)===String(S.at)))S.at='all'/* another ship's */;const l=trialSlingHeld(),q=trialSlingLimit(),t=l.reduce((n,u)=>n+C.unitTonnes(u),0),acc=trial.p.accel,to=(b,v)=>b.replace(/ selected(?=>)/g,'').replace(`value="${String(v).replace(/"/g,'&quot;')}"`,m=>m+' selected');
  return `<div class="th-map-head"><b>吊り荷</b><button type="button" class="th-btn" data-trial-cmd="sling-close">閉じる</button></div>
  <label class="th-spawn-row"><span>吊るもの</span><select data-sling-source aria-label="吊る設計">${to(fleetOptions(true),S.source)}</select></label>
  <label class="th-spawn-row"><span>場所</span><select data-sling-at aria-label="使うクランプ">${to(`<option value="all">すべてのクランプ</option>${M.map(m=>`<option value="${m.clamp}">${esc(trialSlingName(m))}</option>`).join('')}`,S.at)}</select></label>
@@ -11839,16 +11839,16 @@ function trialSlingLegs(u,a,q=trialSlingPose(u)){
 // The ground under a foot: the land, a street or a roof, or the smooth sphere. → [height, height of the water over it]
 function trialSlingFloor(x,y){const k=trialLandKind(),q=k==null?[0,null]:Gfx.landFloor(k,x,y,view.land);if(!(typeof trialCityOn==='function'&&trialCityOn()))return q;const h=Gfx.cityRoof(x,y,trial.field,trialRuins())+(typeof Gfx.cityBase==='function'?Gfx.cityBase(x,y):0);return h>q[0]?[h,h]:q;}
 function trialSlingDrop(all){
- const me=trial.battle?.me,l=trialSlingHeld(me);if(!l.length){toast('吊り荷がありません');return;}let n=0,why='',name='';spaceSync();
- for(const u of l.slice().reverse()){const w=trialSlingWhy(u);if(w){why=w;if(!all)break;continue;}trialSlingFree(u);name=u.name;n++;if(!all)break;}
- if(n){trialSlingMass(me);spaceOrders(trial.battle.b);spaceRefresh();}toast(n?`${n>1?n+' つ':esc(name)+' '}を放しました${why?'。残りは'+why:''}`:why);trialSlingRender();
+ const me=trial.battle?.me,l=trialSlingHeld(me);if(!l.length){toast('吊り荷がありません');return;}if(trial.battle.result){toast('結果が出たあとは放せません。再開始してください');return;}let n=0,why='',name='';spaceSync();
+ for(const u of l.slice().sort((a,b)=>b.docked.local[0]-a.docked.local[0])/* the foremost first: a walker goes ahead, and would walk into one still hanging there */){const w=trialSlingWhy(u);if(w){why=w;if(!all)break;continue;}trialSlingFree(u);name=u.name;n++;if(!all)break;}
+ if(n){trialSlingMass(me);spaceOrders(trial.battle.b);spaceRefresh();}toast(n?`${n>1?n+' つ':esc(name)} を放しました${why?`（残り：${why}）`:''}`:why);trialSlingRender();
 }
 function trialSlingFree(u){
  const B=trial.battle,me=B.me,q=trialSlingPose(u),walks=trialSlingWalks(u);if(!C.clampRelease(me,u,walks?0:C.CLAMP_DROP))return;sndAt(walks?'dock':'launch',q.P,{gain:.5,near:200,far:4000});
  if(!walks){const W=trial.wing||(trial.wing={busy:false,n:0,recall:false});W.recall=false;u.wing={home:me.id,recall:false,aboard:null,clear:TRIAL_WING.clear};spaceLog('クランプから発進',u);return;}
  u.order={...u.order,type:'hold',target:null};u.trialStatic=true;const a=flightAsset(u.key),k=trialSlingLegs(u,a,q),s=u.sling={P:q.P,R:q.R,V:[...trial.V],h:0,t:0,state:'fall',walk:null};
  if(k){const G=a.geometry,state=[];s.asset=a;s.rig={rig:G.rig,state,T:C.Motion.place(G.rig,[],state),at:null};s.turrets=(G.turrets||[]).map(trialTurretState);s.launchers=[];s.walk=k;trialWalkLand([],true,k);trialWalkPose(s);}else{const up=tv.norm(q.P);s.stand=(u.p.height||0)/2;s.R=trialFrame(trialCol(q.R,0),up);s.P=tv.scale(up,trialSys().planet.radius+trialSlingGround(q.P)+s.stand);}
- const up=tv.norm(s.P);s.h=Math.max(0,tv.dot(tv.sub(q.P,s.P),up));s.v=Math.min(0,tv.dot(trial.V,up));s.on=[...s.P];s.P=tv.add(s.P,up,s.h);spaceLog('クランプから降ろす',u);
+ const up=tv.norm(s.P);s.h=Math.max(0,tv.dot(tv.sub(q.P,s.P),up));s.v=tv.dot(trial.V,up);s.on=[...s.P];s.P=tv.add(s.P,up,s.h);spaceLog('クランプから降ろす',u);
 }
 const trialSlingGround=p=>{const q=trialCityAt(p);return trialSlingFloor(q[0],q[1])[0];};
 // Every frame: a walker that was let go falls, stands, and walks clear of the ship; it stays there.
@@ -11856,15 +11856,20 @@ function trialSlingFrame(dt){
  const B=trial.battle;if(!B?.b||!(dt>0))return;for(const u of B.b.units){const s=u.sling;if(!s||u.dead||s.state==='still')continue;s.t+=dt;const k=s.walk;
   if(s.state==='fall'){
    // It keeps the ship's way over the ground until it is down.
-   const up0=tv.norm(s.on),V=tv.add(s.V,up0,-tv.dot(s.V,up0)),go=tv.scale(V,dt),g=tv.len(C.planetGravity({center:[0,0,0],radius:trialSys().planet.radius},s.on));s.v-=g*dt;s.h+=s.v*dt;const down=s.h<=0;if(down)s.h=0;
+   const up0=tv.norm(s.on),V=tv.add(s.V,up0,-tv.dot(s.V,up0)),go=tv.scale(V,dt),g=tv.len(C.planetGravity({center:[0,0,0],radius:trialSys().planet.radius},s.on));s.v-=g*dt;s.h+=s.v*dt;const down=s.h<=0&&s.v<=0;if(down)s.h=0;
    if(k){k.G=tv.add(k.G,go);trialWalkLand([],true,k);trialWalkPose(s);}else{const p=tv.add(s.on,go),up=tv.norm(p);s.P=tv.scale(up,trialSys().planet.radius+trialSlingGround(p)+s.stand);}
    s.on=[...s.P];s.P=tv.add(s.P,tv.norm(s.P),s.h);if(down){s.state='stand';s.t=0;s.from=[...s.P];s.hit=-s.v;if(k)k.w.feet.forEach((_,i)=>trialFootfall(i,k));u.velocity=[0,0,0];spaceLog('着地',u);}
   }else if(s.state==='stand'){if(s.t>=TRIAL_SLING.wait)s.state=k?'walk':'still';}
   else if(s.state==='walk'){
-   const far=tv.len(tv.sub(s.P,s.from)),stop=far>trial.p.len+TRIAL_SLING.clear||s.t>240,w=k.w;for(let left=Math.min(dt,.5);left>1e-9;){const d=Math.min(.1,left);left-=d;const r=C.Motion.step(w,d,stop?0:.8,0),f=trialCol(k.F,0),G=tv.add(tv.add(k.G,f,r.ahead),trialCol(k.F,2),r.side),up=tv.norm(G);
+   const far=tv.len(tv.sub(s.P,s.from)),stop=far>trial.p.len+TRIAL_SLING.clear||s.t>240,wait=!stop&&trialSlingAhead(u),w=k.w;for(let left=Math.min(dt,.5);left>1e-9;){const d=Math.min(.1,left);left-=d;const r=C.Motion.step(w,d,stop||wait?0:.8,0),f=trialCol(k.F,0),G=tv.add(tv.add(k.G,f,r.ahead),trialCol(k.F,2),r.side),up=tv.norm(G);
      k.G=tv.scale(up,trialSys().planet.radius);k.F=trialFrame(trialRot(f,trialCol(k.F,1),r.turn),up);if(trialLandKind()!=null){const n=trialWalkGround(k.G,trialCol(k.F,0),k);if(n.off>w.rough||n.deep>WALK_LAND.deep*w.h)s.t=1e9;}trialWalkLand(r.falls,false,k);for(const i of r.falls)trialFootfall(i,k);}
    trialWalkPose(s);if(stop&&w.go<=0&&w.amp<=0)s.state='still';}
   trialSlingSet(u);}
+}
+// Whether another load stands, or still hangs, close ahead of it: it waits there.
+function trialSlingAhead(u){
+ const s=u.sling,f=trialCol(s.R,0),z=trialCol(s.R,2),wide=x=>x.p.width||x.p.len*.5;return trial.battle.b.units.some(x=>{if(x===u||x.dead||!(x.sling||x.docked?.hung))return false;const q=trialSlingPose(x);if(!q)return false;const d=tv.sub(q.P,s.P),a=tv.dot(d,f);
+  return a>0&&a<(u.p.len+x.p.len)/2+TRIAL_SLING.gap&&Math.abs(tv.dot(d,z))<(wide(u)+wide(x))/2+1;});
 }
 // The battle knows it there.
 function trialSlingSet(u){const B=trial.battle,s=u.sling;u.pos=trialApplyT(B.E,tv.sub(s.P,B.O));const f=trialApplyT(B.E,trialCol(s.R,0));u.yaw=Math.atan2(f[2],f[0]);u.velocity=[0,0,0];u.trialAt={pos:u.pos.slice(),yaw:u.yaw};}
@@ -13011,7 +13016,7 @@ function spaceCineStart(){
 }
 function spaceCineEnd(){const k=trial.cine;if(!k)return;trial.cine=null;if(view)Object.assign(view.cam,k.save);$('#trialHud')?.classList.remove('cine');}
 // v20.6 The escorts jump one after another (the smallest first), not all at once: each waits its turn (depart.t below 0).
-function spaceDepartEscorts(){const B=trial.battle,us=B.b.units.filter(u=>u.team===0&&!u.manual&&!u.sortie/* 2026-12-18 #127 ships only */&&!u.dead&&!u.absent).sort((a,b)=>(a.p.len||0)-(b.p.len||0)),gap=us.length>1?Math.min(.6,2.4/(us.length-1)):0;us.forEach((u,i)=>{u.depart={t:-i*gap};});return us.map(u=>u.id);}
+function spaceDepartEscorts(){const B=trial.battle,us=B.b.units.filter(u=>u.team===0&&!u.manual&&!u.sortie/* 2026-12-18 #127 ships only */&&!u.docked?.hung&&!u.sling&&!u.dead&&!u.absent).sort((a,b)=>(a.p.len||0)-(b.p.len||0)),gap=us.length>1?Math.min(.6,2.4/(us.length-1)):0;us.forEach((u,i)=>{u.depart={t:-i*gap};});return us.map(u=>u.id);}
 function spaceWithdraw(){const B=trial.battle;B.result={kind:'withdrew',dest:trial.jump?.dest};B.left=true;trial.targets=[];}
 function spaceEnd(kind,why){const B=trial.battle;if(B.result)return;if(B.patrol&&patrolBattleEnd(kind))return;B.result={kind,fate:B.me.fate,why:why??B.me.out};trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(!trial.jump)setTimeout(spaceResultSoon,kind==='win'?1500:2600);}
 // The card waits until the flown ship's own end has been seen.
@@ -14747,7 +14752,7 @@ function bindSound() {
 const PAD_LOOK = 2.4, PAD_ZOOM = 1.6, PAD_PAN = 700;   // provisional: rad/s, e-folds/s of zoom, px/s of map pan at full deflection
 const padIn = {stick: false, hit: 0};
 function padVis(el) { return !!el && !el.hidden && el.getClientRects().length > 0; }
-function padHudMenu() { for (const s of ['#thSpawn', '#thMenu', '#thPower', '#thMap', '#thWeapons'/* 2026-12-24 */, '#trialHud [data-th="result"]']) { const e = $(s); if (padVis(e)) return e; } return null; }
+function padHudMenu() { for (const s of ['#thSpawn', '#thSling', '#thMenu', '#thPower', '#thMap', '#thWeapons'/* 2026-12-24 */, '#trialHud [data-th="result"]']) { const e = $(s); if (padVis(e)) return e; } return null; }
 function padContext() {
   if (document.getElementById('splash') || document.body.classList.contains('title-open')) return 'title';
   if (!$('#sheet').hidden) return 'sheet';
@@ -18656,9 +18661,9 @@ function waitStats() { return new Promise(res => { const t0 = performance.now(),
 // as fleet units; the traffic is no part of it and scatters); once the enemy is
 // beaten or has withdrawn, the escorts take station again and the patrol goes
 // on, the flagship and escorts keeping their damage for the next fight.
-const PATROL_CIV = {gr75: {tag: 'GR-75', role: '中型輸送船'}, heraklon: {tag: 'ヘラクロン級', role: '貨客船'}, gozanti: {tag: 'ゴザンティ級', role: '貨物船'}, reptransport: {tag: '輸送船', role: '輸送船'}, cr90: {tag: 'CR90', role: '外交船'}};
+const PATROL_CIV = {gr75: {tag: 'GR-75', role: '中型輸送船'}, heraklon: {tag: 'ヘラクロン級', role: '貨客船'}, reptransport: {tag: '輸送船', role: '輸送船'}, cr90: {tag: 'CR90', role: '外交船'}};
 // The traffic of each era (the Clone Wars or the Empire), the models quickest to prepare first.
-const PATROL_TRAFFIC = {old: ['reptransport', 'gozanti', 'cr90', 'heraklon'], new: ['gozanti', 'cr90', 'gr75', 'heraklon']};
+const PATROL_TRAFFIC = {old: ['reptransport', 'cr90', 'heraklon'], new: ['cr90', 'gr75', 'heraklon']}/* 2026-12-26 the Gozanti of the examples is the Imperial Navy's, not a freighter */;
 // Who comes out of hyperspace against each side, and with what.
 const PATROL_ENEMY = {republic: 'cis', cis: 'republic', empire: 'rebel', rebel: 'empire'};
 // FACTION-001 A made faction met on patrol sails the example classes of its fleet doctrine lists, else its base's.

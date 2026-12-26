@@ -47,10 +47,27 @@ test('it hangs as the ship lies, whatever its attitude',()=>{
 });
 test('craft that come back near under a clamp hover in, two at a time beside each other, and are held',()=>{
  const q=scene(),tie=craftP(...TIE,54),us=[q.add('a',tie,[60,-70,-20]),q.add('b',tie,[70,-60,30]),q.add('c',tie,[-60,-80,0]),q.add('d',tie,[-70,-70,10])],b={time:0,events:[]};let least=Infinity;
- for(let i=0;i<120&&us.some(u=>!u.docked);i++){C.dockStep(q.us,b,.25);for(const u of us)if(u.clampIn)assert.ok(Math.hypot(...C.sub(u.velocity,q.h.velocity))<=C.CLAMP_IN.speed+1e-6,'no faster than it may');for(let k=0;k<us.length;k++)for(let l=0;l<k;l++)least=Math.min(least,Math.hypot(...C.sub(us[k].pos,us[l].pos)));}
+ for(let i=0;i<120&&us.some(u=>!u.docked);i++){
+  // the ship flies on at 200 m/s in a turn, and its craft about it do
+  const v=[Math.cos(q.h.yaw)*200,0,Math.sin(q.h.yaw)*200];q.h.velocity=v;q.h.pos=C.add(q.h.pos,C.mul(v,.25));q.h.yaw+=.02;for(const u of us)if(!u.clampIn&&!u.docked){u.velocity=v;u.pos=C.add(u.pos,C.mul(v,.25));}
+  C.dockStep(q.us,b,.25);for(const u of us)if(u.clampIn)assert.ok(Math.hypot(...C.sub(u.velocity,q.h.velocity))<=C.CLAMP_IN.speed+1e-6,'no faster than it may');for(let k=0;k<us.length;k++)for(let l=0;l<k;l++)least=Math.min(least,Math.hypot(...C.sub(us[k].pos,us[l].pos)));}
  assert.ok(us.every(u=>u.docked?.hung),us.map(u=>u.id+':'+!!u.docked).join(' '));assert.deepEqual(us.map(u=>u.docked.hatch+'.'+u.docked.slot).sort(),['1.0','1.1','2.0','2.1']);assert.ok(least>6.6,'none passes through another: '+least.toFixed(2));assert.equal(b.events.length,4);
 });
-test('what hangs under a ship that is lost is lost with it',()=>{const q=scene(),u=q.add('a',craftP(...TIE,54)),b={time:3,events:[]};C.clampTake(q.us,q.h,q.h.p.mouths[0],u);q.h.dead=true;q.h.fate='reactor';C.dockStep(q.us,b,.25);assert.equal(u.dead,true);assert.equal(u.fate,'reactor');});
+test('what hangs under a ship that is lost is lost with it, and what hangs under one that jumps away goes and comes with it',()=>{
+ // the step sees only the units still there (fleetTick): the ship was lost after the last one
+ const q=scene(),u=q.add('a',craftP(...TIE,54)),b={time:3,events:[],units:q.us},step=()=>C.dockStep(b.units.filter(x=>!x.dead&&!x.absent),b,.25);C.clampTake(q.us,q.h,q.h.p.mouths[0],u);
+ q.h.absent=true;step();assert.equal(u.absent,true);assert.ok(u.docked.hung);step();q.h.absent=false;step();assert.equal(u.absent,false);step();assert.ok(u.docked.hung&&!u.dead);
+ q.h.dead=true;q.h.fate='reactor';step();assert.equal(u.dead,true);assert.equal(u.fate,'reactor');
+});
+test('a craft that comes back makes for a clamp that has room for it: not one that holds another kind',()=>{
+ const q=scene(),w=q.add('w',craftP(...ATAT,17934)),u=q.add('a',craftP(...TIE,54),[40,-60,0]),b={time:0,events:[],units:q.us};C.clampTake(q.us,q.h,q.h.p.mouths[0],w);assert.equal(C.dockState(q.h,u),null,'nothing keeps count of the clamps yet');
+ C.dockStep(q.us,b,.25);assert.equal(C.dockState(q.h,u).mouth.clamp,2);for(let i=0;i<160&&!u.docked;i++)C.dockStep(q.us,b,.25);assert.equal(u.docked?.hatch,2);
+ assert.deepEqual(J(C.launchMouths(q.h.p).map(m=>m.clamp)),[1,2]);assert.deepEqual(J(C.launchMouths({mouths:[{hatchId:5},mouth(1,0)]})),[{hatchId:5}],'a hangar\'s craft leave by the hangar');
+});
+test('the planned load: one kind to a clamp, and nothing heavier than it bears',()=>{
+ const bays=()=>[{id:1,hung:{jaws:2,limitT:100},capacity:1e3,connected:true,dims:box,vol:0,doors:[[30,20]]}],row=(id,dims,massT,count)=>({id,kind:'vehicle',dims,size:1,massT,count});
+ assert.deepEqual(J(C.stowLoad(bays(),[],[row('a',TIE,40,1),row('b',[5,6,9],40,1)]).vehicles.map(r=>r.stowed)),[1,0]);assert.deepEqual(J(C.stowLoad(bays(),[],[row('a',TIE,60,2)]).vehicles.map(r=>r.stowed)),[1]);assert.deepEqual(J(C.stowLoad(bays(),[],[row('a',TIE,160,2)]).vehicles.map(r=>r.stowed)),[0]);
+});
 
 // ---- the trial ----
 x.D={gozanti:design('gozanti'),at_at:design('at_at'),tie:design('tie_ln_remodel')};x.said=[];
@@ -70,7 +87,7 @@ test('trial: two AT-ATs hang, are carried through a turn, are refused from high 
  const feet=run('Math.min(...trialSlingHeld().map(trialSlingHeight))');assert.ok(feet>0&&feet<run('TRIAL_SLING.drop'),'the ship stops with the feet over the ground: '+feet);
  run(`trial.V=tv.scale(trialCol(trial.R,0),40);`);assert.match(run('trialSlingWhy(trialSlingHeld()[0])'),/速すぎます/);run('trial.V=[0,0,0];trialSlingDrop(false);');assert.equal(run('trialSlingHeld().length'),1);assert.ok(Math.abs(mass()-own-17934)<1,'lighter by the one that is gone');
  step(3);const s=J(run('trial.battle.b.units.filter(u=>u.sling).map(u=>({state:u.sling.state,h:trialSlingHeight(u),hit:u.sling.hit}))'))[0];assert.ok(['stand','walk'].includes(s.state),s.state);assert.ok(Math.abs(s.h)<.4,'its feet are on the ground: '+s.h);assert.ok(Math.abs(s.hit-Math.sqrt(2*9.8*feet))<1.5,`it came down as things fall from there: ${s.hit}`);
- run('trialSlingDrop(true)');step(12);const w=J(run('trial.battle.b.units.filter(u=>u.sling).map(u=>tv.len(tv.sub(u.sling.P,u.sling.from)))'));assert.equal(w.length,2);assert.ok(w.every(d=>d>5),'they walk clear: '+w);assert.ok(Math.abs(mass()-own)<1);
+ run('trialSlingDrop(true)');{let least=Infinity;for(let i=0;i<24;i++){step(1);const [p,q]=J(run('trial.battle.b.units.filter(u=>u.sling).map(u=>u.sling.P)'));least=Math.min(least,Math.hypot(...C.sub(p,q)));}assert.ok(least>27.4,'neither walks into the other: '+least);}const w=J(run('trial.battle.b.units.filter(u=>u.sling).map(u=>tv.len(tv.sub(u.sling.P,u.sling.from)))'));assert.equal(w.length,2);assert.ok(w.every(d=>d>5),'they walk clear: '+w);assert.ok(Math.abs(mass()-own)<1);
  assert.ok(run('spaceDrawUnits().filter(q=>q.key==="at_at").every(q=>q.links?.length>0)'),'drawn on their own moving legs');
 });
 test('trial: a design whose lift was not made for the load refuses it, and says what to do',()=>{
