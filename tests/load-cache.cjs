@@ -41,21 +41,21 @@ function tiny(C){const s=C.deserialize(C.serialize(C.newShip({L:160,W:100,H:80,a
 
 test('an example built once is served from the disk cache on the next visit, with the same design and model',async()=>{
  const idb=fakeIDB(),a=engine(idb);
- const first=await a.request({type:'fleet',key:'gozanti',lite:true});assert.equal(first.src,'built');assert.equal(first.stats,null);await settle();
- assert.ok([...idb.stores.get('rec').keys()].includes('k:gozanti'),'the build is stored under the example key');
- const b=engine(idb),second=await b.request({type:'fleet',key:'gozanti',lite:true});
+ const first=await a.request({type:'fleet',key:'walker_landing_craft',lite:true});assert.equal(first.src,'built');assert.ok(first.stats===null,'a lite model of a design without configured surfaces brings no figures');await settle();
+ assert.ok([...idb.stores.get('rec').keys()].includes('k:walker_landing_craft'),'the build is stored under the example key');
+ const b=engine(idb),second=await b.request({type:'fleet',key:'walker_landing_craft',lite:true});
  assert.equal(second.src,'disk');assert.deepEqual(plain(second.design),plain(first.design));assert.equal(meshSig(second.geometry),meshSig(first.geometry));
- const built=await engine(idb).request({type:'build',key:'gozanti'});assert.equal(built.src,'disk');
+ const built=await engine(idb).request({type:'build',key:'walker_landing_craft'});assert.equal(built.src,'disk');
 });
 
 test('records of other sources are not served: any change to the engine files starts afresh',async()=>{
- const idb=fakeIDB();await engine(idb).request({type:'fleet',key:'gozanti',lite:true});await settle();
- const r=await engine(idb,{'js/core.js':read('js/core.js')+'\n// changed\n'}).request({type:'fleet',key:'gozanti',lite:true});
+ const idb=fakeIDB();await engine(idb).request({type:'fleet',key:'walker_landing_craft',lite:true});await settle();
+ const r=await engine(idb,{'js/core.js':read('js/core.js')+'\n// changed\n'}).request({type:'fleet',key:'walker_landing_craft',lite:true});
  assert.equal(r.src,'built');
 });
 
 test('without IndexedDB everything is built as before',async()=>{
- const e=engine(null),a=await e.request({type:'fleet',key:'gozanti',lite:true}),b=await engine(null).request({type:'fleet',key:'gozanti',lite:true});
+ const e=engine(null),a=await e.request({type:'fleet',key:'walker_landing_craft',lite:true}),b=await engine(null).request({type:'fleet',key:'walker_landing_craft',lite:true});
  assert.equal(a.src,'built');assert.equal(b.src,'built');assert.equal(e.E.disk.off,true);
 });
 
@@ -77,15 +77,15 @@ test('a trial of the design on the drawing board reuses the figures the editor a
 
 
 test('without a verified startup snapshot no persistent records are read or overwritten',async()=>{
- const idb=fakeIDB();await engine(idb).request({type:'fleet',key:'gozanti',lite:true});await settle();
+ const idb=fakeIDB();await engine(idb).request({type:'fleet',key:'walker_landing_craft',lite:true});await settle();
  const before=structuredClone([...idb.stores.get('rec')]);
- const e=engine(idb,{}, {noStamp:true}),r=await e.request({type:'fleet',key:'gozanti',lite:true});await settle();
+ const e=engine(idb,{}, {noStamp:true}),r=await e.request({type:'fleet',key:'walker_landing_craft',lite:true});await settle();
  assert.equal(r.src,'built');assert.equal(e.E.disk.off,true);
  assert.deepEqual([...idb.stores.get('rec')],before);
 });
 
 test('a gfx-only source change invalidates prior persistent geometry identity',async()=>{
- const idb=fakeIDB();await engine(idb).request({type:'fleet',key:'gozanti',lite:true});await settle();
- const r=await engine(idb,{'js/gfx.js':read('js/gfx.js')+'\n// new renderer release\n'}).request({type:'fleet',key:'gozanti',lite:true});
+ const idb=fakeIDB();await engine(idb).request({type:'fleet',key:'walker_landing_craft',lite:true});await settle();
+ const r=await engine(idb,{'js/gfx.js':read('js/gfx.js')+'\n// new renderer release\n'}).request({type:'fleet',key:'walker_landing_craft',lite:true});
  assert.equal(r.src,'built');
 });
