@@ -968,7 +968,7 @@ function segEnter(rm, az, ay, bz, by) {   // first point on segment a->b where i
 function secAt(ship, x) {
   const c = pointCache(ship), key = Math.round(x / ship.hull.L * 4000);
   let s = c.sec.get(key);
-  if (!s) { const xx = key / 4000 * ship.hull.L; const sb = sectionBase(ship.hull, xx); s = {sb, rem: removersAt(ship, xx, sb)}; c.sec.set(key, s); }
+  if (!s) { const xx = key / 4000 * ship.hull.L; const sb = sectionBase(ship.hull, xx); s = {x: xx, sb, rem: removersAt(ship, xx, sb)}; c.sec.set(key, s); }
   return s;
 }
 function radiusDir(s, dz, dy) {
@@ -979,13 +979,21 @@ function radiusDir(s, dz, dy) {
   for (const rm of s.rem) { r = clampRem(rm, 0, sb.yc, dz, dy, r); if (r <= 0) return 0; }
   return r;
 }
+// The outline of a trenched hull's section, kept with its station (secAt): that of the station's own place, not of the first point asked there, or the answers hang on the order of the questions
+// (2026-12-26: an Imperial weighed 866 t more or less by it, docs/hull-section-station-2026-12-26.md). A trench counts in the stations it runs right through: where it begins or ends within one the
+// hull is still whole there, so the zones' walls at its ends find their room.
+function stationOutline(ship,s){
+  if(s.profile)return s.profile;
+  const L=ship.hull.L,h=L/8000,x0=Math.max(0,s.x-h)+L*1e-9,x1=Math.min(L,s.x+h)-L*1e-9,ends=t=>!(t.from*L<=x0&&t.to*L>=x1)&&s.x>=t.from*L&&s.x<=t.to*L;
+  return s.profile=sampleSection(ship.trenches.some(ends)?Object.create(ship,{trenches:{value:ship.trenches.map(t=>ends(t)?{...t,from:2,to:2}/* not here; one in the list still, for a 'split' one moves the hull apart along its whole length */:t)}}):ship,s.x);
+}
 function v3InHull(ship,p) {
   if(ship.hullStructureVersion===1)return ship.parts.some(q=>isHullStructure(q)&&unpiercedInStruct(q,p));
   if(ship.hull.assembly)return false;
   if(p[0]<(ship.hull.start||0)*ship.hull.L||p[0]>ship.hull.L)return false;
   const s=secAt(ship,p[0]);
   if(!(ship.trenches||[]).length){const vz=p[2],vy=p[1]-s.sb.yc,rho=Math.hypot(vz,vy);if(rho<1e-9)return radiusDir(s,0,1)>0;return rho<=radiusDir(s,vz/rho,vy/rho);}
-  if(!s.profile)s.profile=sampleSection(ship,p[0]);const {Z,Y}=s.profile;
+  const {Z,Y}=stationOutline(ship,s);
   let inside=false;for(let i=0,j=Z.length-1;i<Z.length;j=i++){if((Y[i]>p[1])!==(Y[j]>p[1])&&p[2]<(Z[j]-Z[i])*(p[1]-Y[i])/(Y[j]-Y[i])+Z[i])inside=!inside;}return inside;
 }
 
