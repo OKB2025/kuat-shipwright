@@ -1,5 +1,5 @@
 'use strict';
-// #191 (2026-12-26, user「#191として、設計の「重なりを除いた体積」と「外に出ている面」の計算をManifoldにまとめる」): puts the solid library Manifold (npm package manifold-3d, Apache-2.0) into js/core.js.
+// #191 (2026-12-26, the order of the calculation work, put into words by Claude and allowed by the user: 「#191として、設計の「重なりを除いた体積」と「外に出ている面」の計算をManifoldにまとめる」): puts the solid library Manifold (npm package manifold-3d, Apache-2.0) into js/core.js.
 //   node scripts/embed-solid-library.cjs <unpacked package directory>            writes the block between the two marks at the top of js/core.js and the licence file
 //   node scripts/embed-solid-library.cjs <unpacked package directory> --check    says whether the block is that of the package (exit code 1: it is not)
 // Core is run synchronously by the page, the Workers and several hundred tests and scripts, each of which reads js/core.js by itself. So the library is inside that file, and is made ready synchronously

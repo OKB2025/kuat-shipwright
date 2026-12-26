@@ -3480,7 +3480,7 @@ function solidVolumeOf(T,counted){const s=solidMesh(T);return s!==SOLID_NONE&&Ma
 // intact, but hull-first / stable-ID ownership charges common material once.
 // Independently installed wings, panels and equipment are not fused hardware.
 // ------------------------------------------------------------ Solids
-// 2026-12-26 #191 (user「#191として、設計の「重なりを除いた体積」と「外に出ている面」の計算をManifoldにまとめる。体積の数え間違いもここで一緒に直す。」): what the bodies of a ship take of space together, and which of their
+// 2026-12-26 #191 (the order of the calculation work, put into words by Claude and allowed by the user: 「#191として、設計の「重なりを除いた体積」と「外に出ている面」の計算をManifoldにまとめる。体積の数え間違いもここで一緒に直す。」): what the bodies of a ship take of space together, and which of their
 // faces lie outside, is asked of one kind of solid (the library Manifold, SolidLibrary at the top of this file). A body's triangles T become a solid in two steps. solidMesh closes them for the calculation, kept with T as plain
 // arrays: corners that are one but for rounding are made one; an edge on which the corner of another triangle lies is divided there; what is still open is a hole (the cut of a hatch's mouth can leave some) and gets a lid, which is no
 // face of the body; bodies of one mesh that overlap are one, and one turned inside out is turned back unless it lies in another, where it is a hollow. T itself, the shape that is drawn and touched, is not changed.
