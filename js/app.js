@@ -2502,7 +2502,7 @@ const LOAD_TIPS=[
  '味方艦が射線上にいると主砲は撃てません。艦どうしの間隔に注意しましょう。',
  '艦どうしがぶつかると船体が損傷します。軽い艦ほど大きな傷を負います。',
  '母艦がハイパースペースに入るまでに戻れなかった艦載機は失われます。',
- '航行不能の艦は惑星の重力に引かれて落ちていきます。牽引ビームで捕まえれば止められます。',
+ '航行不能の艦は惑星の重力に引かれて落ちていきます。トラクター・ビームで捕まえれば止められます。',
  '戦術図で艦をタップすると、1回目でその任務群、2回目でその艦を選びます。',
  '「命令」で艦隊指揮の窓を開きます。窓の「作戦マップ」で宙域全体の地図に替わります。',
  'ハイパードライブを余剰電力で満充電すると、ドライブが自動で光速の50%まで加速してから突入します。通常航行の速度は問いません。準備中も砲撃でき、被弾だけで準備が止まることはありません。突入前の加速中は操縦と射撃を固定します。',
@@ -3533,7 +3533,7 @@ function partInfoHTML(pt) {
   if (pt.k === 'automation') { const V2 = C.partVolume(pt); h += `<div class="ins-row" data-auto-output>受け持てる持ち場 ${num(Math.floor(V2 / C.AUTO_M3_PER_CREW))} 名分 · 消費電力 ${fW(V2 / C.AUTO_M3_PER_CREW * C.AUTO_W_PER_CREW)}${S && S.autoCrew ? `<br>艦全体で ${num(S.autoCrew)} 名分を受け持ち中（全持ち場の ${fPct(S.autoCrew / Math.max(1, S.crewBase))}）` : ''}</div>`; }
   if (pt.k === 'battery') { const ci = S && S.feedCellInfo && S.feedCellInfo[pt.id], cap = ci ? ci[0] : V * C.CELL_ENERGY_DENSITY / C.CELL_DISCHARGE_S; h += `<div class="ins-row" data-cell-output>蓄電量 ${sci(V * C.CELL_ENERGY_DENSITY)} J · 武装へ出せる電力 ${fW(cap)}${ci ? `<br>近くの武装へ給電中 ${fW(ci[1])}（${fPct(ci[1] / Math.max(1, cap))}）` : ''}</div>`; }
   if (['shield','localShield'].includes(pt.k)) h += `<div class="ins-row" data-equipment-performance>シールド出力（体積換算） ${fW(V * C.K.shieldW)}<br>蓄積容量 ${sci(C.shieldLoad(pt))} J${Number.isFinite(pt.shieldDissipationW)?`<br>シールド散逸（一時蓄積の外部放出） ${fW(pt.shieldDissipationW)}`:''}</div>`;
-  if (pt.k === 'hyper') h += `<div class="ins-row" data-equipment-performance>有効容量 ${ja(C.hyperCapacity(pt))} m³・跳躍消費 ${fW(C.hyperCapacity(pt) * C.K.hyperW)}</div>${S ? `<div class="ins-row">艦全体の主機クラス ${S.hyperClass == null ? 'なし' : num(S.hyperClass, 1)}</div>` : ''}`;
+  if (pt.k === 'hyper') h += `<div class="ins-row" data-equipment-performance>有効容量 ${ja(C.hyperCapacity(pt))} m³・ジャンプ消費 ${fW(C.hyperCapacity(pt) * C.K.hyperW)}</div>${S ? `<div class="ins-row">艦全体の主機クラス ${S.hyperClass == null ? 'なし' : num(S.hyperClass, 1)}</div>` : ''}`;
   if (['engine','engineCore'].includes(pt.k)) h += `<div class="ins-row" data-equipment-performance>${enginePerformance(pt)}</div>`;
   if (pt.k === 'hangar') h += `<div class="ins-row">${esc(C.AVIATION_ROLES[pt.airRole]||'格納・発着兼用')} · 容量 ${C.hangarCapacity(pt).toFixed(2)} サイズ${inf ? (inf.acc ? '・発着路接続' : '・発着路未接続') : ''}</div>`;
   if (pt.k === 'hangar' && !pt._zone) h += `<label class="field-label"><input type="checkbox" data-troop-seats="${pt.id}" ${pt.troopSeats ? 'checked' : ''}> 兵員を乗せる（船体内の ${C.TROOP_SEAT_M3} m³ に 1 名 · ${num(Math.floor(V / C.TROOP_SEAT_M3 + 1e-9))} 名）</label>${pt.troopSeats ? `<div class="ins-row">${S && S.troopRamp ? 'フラップドアのハッチから兵員と車両を降ろせます' : 'フラップドアのハッチが無いと、兵員と車両を自分で降ろせません'}</div>` : ''}`;
@@ -3605,7 +3605,7 @@ function scores(S) {
     {k: '防御', v: cl(40 * Math.min(1, (S.shieldCapacity || 0) / (C.SHIELD_FIELD.capacityS * C.ISD_W) / 1.5)/* 2026-12-11 (physics review): the shield's capacity against an ISD's (ten seconds of 1e25 W); was shieldPct, the retired area × target strength */ + 35 * Math.min(1, S.armorHull / 1.5) + 25 * S.protectedFrac)},
     {k: '速力', v: cl(100 * Math.min(1, S.accelG / C.THRUST_SCALE /* 2026-12-09 #97 D: the bar keeps its scale from before the thrust was doubled */ / 4000))},
     {k: '航空', v: cl(100 * Math.min(1, (S.cls.hangarFrac || 0) / 0.3))},
-    {k: '超空間', v: S.hyperClass ? cl(100 * (6 - S.hyperClass) / 5.5) : 0},
+    {k: 'ジャンプ', v: S.hyperClass ? cl(100 * (6 - S.hyperClass) / 5.5) : 0},
     {k: '耐久', v: cl(60 + 40 * (1 - S.vuln))/* 2026-12-05 the longitudinal strength is abolished; its term is the full 60 it gave a hull that was not held back */},
   ];
 }
@@ -3647,7 +3647,7 @@ function specHTML(S, opt = {}) {
     <div><dt>最大加速</dt><dd>${fG(S.accelG)}<small>推力の上限</small></dd></div>
     ${/* 2026-12-06 the 7-day cruise where the design screen shows figures (the systems list that held these rows is not reachable in the design screen) */wakeCruiseRows(operating).map(([k, v]) => `<div data-wake-cruise><dt>${k}</dt><dd>${v}</dd></div>`).join('')}
     ${/* 2026-12-07 (user「全力運転時に何時間持つかも表示して」) */fullPowerFuelRows(operating).map(([k, v]) => `<div data-full-power-fuel><dt>${k}</dt><dd>${v}</dd></div>`).join('')}
-    <div><dt>ハイパードライブ</dt><dd>${S.hyperClass ? 'クラス ' + S.hyperClass.toFixed(1) : 'なし'}<small>${S.hyperClass ? (S.jumpOK ? (S.jumpChargeS!=null ? `余剰電力で充電 ${S.jumpChargeS<100?`${num(S.jumpChargeS,1)} 秒`:trialDurText(S.jumpChargeS)}（光速の50%までの加速分を含む）` : '跳躍電力 可') : '充電用の余剰電力なし') : ''}</small></dd></div>
+    <div><dt>ハイパードライブ</dt><dd>${S.hyperClass ? 'クラス ' + S.hyperClass.toFixed(1) : 'なし'}<small>${S.hyperClass ? (S.jumpOK ? (S.jumpChargeS!=null ? `余剰電力で充電 ${S.jumpChargeS<100?`${num(S.jumpChargeS,1)} 秒`:trialDurText(S.jumpChargeS)}（光速の50%までの加速分を含む）` : 'ジャンプ電力 可') : '充電用の余剰電力なし') : ''}</small></dd></div>
     <div><dt>シールド容量</dt><dd>${sci(S.shieldCapacity)} J<small>反応炉出力の 10 秒分（発生器の大きさによらない）</small></dd></div>${S.refillHeat?`<div><dt>再充填の熱</dt><dd>充填の ${Math.round((S.refillHeat.share+(C.HEAT?.waste?.reactor||0))*100)}%<small>発生器が小さいほど熱い · 余裕の ${(S.refillHeat.J/Math.max(1e-30,S.refillHeat.roomJ)).toFixed(2)} 倍</small></dd></div>`:''}
     <div><dt>装甲</dt><dd>外殻 ${S.armorHull.toFixed(2)} m<small>集中防御 ${S.armorCit.toFixed(1)} m${S.plateArea>0?` · 装甲外板 ${S.armorPlate.toFixed(1)} m（表面の ${fPct(S.plateShare||0)}）`:''}</small></dd></div>
     <div><dt>格納容量</dt><dd>${(S.aviation?.capacity||0).toFixed(2)} サイズ<small>小型機（7.24×6.4×8.82 m）約 ${num(Math.floor((S.aviation?.capacity||0)/Math.max(.05,C.stowSize(C.DECK_REF_CRAFT_DIMS))))} 機分 · 搭載は編成画面で</small></dd></div>
@@ -4503,11 +4503,11 @@ async function renderSaves() {
   $('#saveWhere').textContent = Store.ready ? where : '保存先を確認中…';
   let list = [];
   try { list = await Store.list(); } catch (e) { box.innerHTML = '<li class="muted">一覧を読めませんでした。</li>'; return; }
-  box.innerHTML = list.length ? list.map(r => `<li><div><b>${esc(r.name)}</b><span>${esc(r.cls || '')}・${fLen(r.len || 0)}・${new Date(r.savedAt).toLocaleString(I18N?.locale||'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span></div><button type="button" class="btn sm" data-load="${esc(r.id)}">開く</button><button type="button" class="btn sm ghost" data-del="${esc(r.id)}">${delConfirm === r.id ? '本当に削除' : '削除'}</button></li>`).join('') : '<li class="muted">保存した設計はまだありません。</li>';
+  box.innerHTML = list.length ? list.map(r => `<li><div><b>${esc(r.name)}</b><span>${esc(classWord(r.cls))}・${fLen(r.len || 0)}・${new Date(r.savedAt).toLocaleString(I18N?.locale||'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span></div><button type="button" class="btn sm" data-load="${esc(r.id)}">開く</button><button type="button" class="btn sm ghost" data-del="${esc(r.id)}">${delConfirm === r.id ? '本当に削除' : '削除'}</button></li>`).join('') : '<li class="muted">保存した設計はまだありません。</li>';
   const exBox = $('#exampleSaves'); if (!exBox) return;
   const examples = (await LocalExamples.list()).sort((a, b) => (a.len || 0) - (b.len || 0)), total = LocalExamples.rows().length;
   const note = $('#exampleWhere'); if (note) note.textContent = `この端末に保存済み ${examples.length} / ${total}${LocalExamples.seeding ? '（取得中）' : ''}`;
-  exBox.innerHTML = examples.length ? examples.map(r => `<li><div><b>${esc(r.name)}</b><span>${esc(r.cls || '')}・${fLen(r.len || 0)}・${esc(r.side || '')}</span></div><button type="button" class="btn sm" data-exopen="${esc(r.key)}">開く</button><button type="button" class="btn sm ghost" data-excopy="${esc(r.key)}">複製して保存</button></li>`).join('') : '<li class="muted">作例はまだこの端末にありません。取得が終わると並びます。</li>';
+  exBox.innerHTML = examples.length ? examples.map(r => `<li><div><b>${esc(r.name)}</b><span>${esc(classWord(r.cls))}・${fLen(r.len || 0)}・${esc(r.side || '')}</span></div><button type="button" class="btn sm" data-exopen="${esc(r.key)}">開く</button><button type="button" class="btn sm ghost" data-excopy="${esc(r.key)}">複製して保存</button></li>`).join('') : '<li class="muted">作例はまだこの端末にありません。取得が終わると並びます。</li>';
 }
 const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredCraftRows', 'deckMigration', 'retiredRooms', 'vehicleBays', 'troopBays'];
 async function loadSaved(id) {
@@ -6433,7 +6433,9 @@ const EXAMPLES = Object.entries((typeof YardFleetData !== 'undefined' && YardFle
   purpose: l.cls || ''}));
 // v21 Example craft (starfighters, small craft) are listed apart from the ships, once craft are open in the designer.
 const exampleList = craft => EXAMPLES.filter(e => craft === 'vehicle' ? e.vehicle : !e.vehicle && !!e.craft === craft && (!craft || CRAFT_OPEN));
-const examplePurpose = (key, fallback = '') => EXAMPLES.find(e => e.key === key)?.purpose || fallback;
+const examplePurpose = (key, fallback = '') => EXAMPLES.find(e => e.key === key)?.purpose || classWord(fallback);
+// 2026-12-26 a class kept in a saved list before the Star Wars terms (docs/star-wars-terms-2026-12-26.md) reads as today's; the record stays as it is.
+function classWord(cls) { return String(cls || '').replace(/(^|／)巡洋戦艦$/, '$1バトルクルーザー'); }
 const exampleLine = e => `${fLen(e.len)} · ${e.purpose}`;
 const titleState = {mode: 'top', panel: null, cls: 'destroyer', hull: 'wedge', zoning: 'decks'/* 2026-12-22 with zones or without: the designer's pick for a design of any size */, L: 1600, W: 785, H: 262, name: '新設計艦'};
 // 2026-12-22 #178 (user「車両設計はメニューで作り大きさも300メートルくらいはありにする」): the ship's and the vehicle's start values are kept apart and swapped with the panel.
@@ -6568,7 +6570,7 @@ async function renderTitleSaves() {
   const box = $('#titleSaves'); if (!box) return;
   let list = [];
   try { list = await Store.list(); } catch (e) { box.innerHTML = '<li class="muted">一覧を読めませんでした。</li>'; return; }
-  box.innerHTML = list.length ? list.map(r => `<li><div><b>${esc(r.name)}</b><span>${esc(r.cls || '')}・${fLen(r.len || 0)}・${new Date(r.savedAt).toLocaleString(I18N?.locale||'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span></div><button type="button" class="btn sm" data-title-saved="${esc(r.id)}">開く</button></li>`).join('') : '<li class="muted">保存した設計はまだありません。</li>';
+  box.innerHTML = list.length ? list.map(r => `<li><div><b>${esc(r.name)}</b><span>${esc(classWord(r.cls))}・${fLen(r.len || 0)}・${new Date(r.savedAt).toLocaleString(I18N?.locale||'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span></div><button type="button" class="btn sm" data-title-saved="${esc(r.id)}">開く</button></li>`).join('') : '<li class="muted">保存した設計はまだありません。</li>';
 }
 function titleStartNew() {
   const t = titleState, P = C.HULLS[t.hull] || C.HULLS.wedge;
@@ -10483,7 +10485,7 @@ function trialJumpReadinessText(r=trialJumpReadiness()){const j=trial.jump;if(j&
  // v27 No speed gate: the drive is ready once powered and charged; it then takes the ship to half light speed itself.
  const charges=r.escort?(r.escorts||[]).map(x=>x.charge??1):[r.charge??1],pct=Math.floor(Math.max(0,Math.min(1,Math.min(...charges)))*100);
  if(r.reason==='hyper-charging')return `${r.escort?'随伴艦のハイパードライブ充電中':'ハイパードライブ充電中'} · ${pct}%`;
- const reason={'disabled':'航行不能','hyper-unpowered':'ハイパードライブ給電停止','hyper-unavailable':'ハイパードライブなし','aligning':'針路合わせ中','cannot-come-about':'針路を合わせられない'/* 2026-12-10 #97 g */,'jump-exclusion':'跳躍禁止圏から離脱中'/* 2026-12-09 #97 B */,'low-altitude':'高度 80 km 以下ではジャンプ不可','primary-side':'主星の側の半分ではジャンプ不可'}[r.reason];return reason||(r.ready?(r.foeAhead?'ジャンプ準備完了 · 進路上に敵艦（緊急停止になります）':'ジャンプ準備完了'):'ジャンプ待機');}
+ const reason={'disabled':'航行不能','hyper-unpowered':'ハイパードライブ給電停止','hyper-unavailable':'ハイパードライブなし','aligning':'針路合わせ中','cannot-come-about':'針路を合わせられない'/* 2026-12-10 #97 g */,'jump-exclusion':'ジャンプ禁止圏から離脱中'/* 2026-12-09 #97 B */,'low-altitude':'高度 80 km 以下ではジャンプ不可','primary-side':'主星の側の半分ではジャンプ不可'}[r.reason];return reason||(r.ready?(r.foeAhead?'ジャンプ準備完了 · 進路上に敵艦（緊急停止になります）':'ジャンプ準備完了'):'ジャンプ待機');}
 function trialFlightReadouts(hud){
  const unit=trialSystemsUnit(),heat=C.heatStatus(unit),el=hud.querySelector('[data-th="heat"]');if(el){const ok=heat&&Number.isFinite(heat.qJ)&&heat.capacityJ>0,frac=ok?C.clamp(heat.qJ/heat.capacityJ,0,1):0,text=ok?`蓄熱 ${Math.round(frac*100)}%`:'蓄熱 —',full=storedHeatText(heat);if(sourceText(el)!==text)el.textContent=text;el.dataset.heatJ=String(heat?.qJ??'');el.dataset.capacityJ=String(heat?.capacityJ??'');
   // The gauge beside the reactor-load meter: the bar is the stored heat's share of the ship's capacity, the full figures are its title.
@@ -11244,7 +11246,7 @@ function trialJump(dest){
  if(trialSystemsUnit()?.out||trialSystemsUnit()?.dead||(trial.escorts||[]).some(e=>{const u=escortSystemsUnit(e);C.syncPowerLossDisabled(u);return u.out||u.dead;})){toast('戦闘不能のためジャンプできません');return;}
  const plan=Galaxy.itinerary(trial.sysKey,dest);if(!plan?.segments.length){toast('航路がありません');return;}trial.navigation={version:1,final:dest,stop:plan.next,remaining:plan.stops.slice(1),waiting:false};dest=plan.next;
  spaceCineEnd();trial.jump={phase:'spool',t:0,priorThrottle:C.clamp(trialThrottleCommand(),0,1),dest,final:plan.final,from:trial.sysKey,tunnel:trialJumpSecs(hc,trial.sysKey,dest),dir:trialCol(trial.R,0)};
- trialMapShow(false);const way=Galaxy.path(trial.sysKey,dest);toast(`ハイパードライブ起動 — ${SYSTEMS[dest].name}へ（超空間 ${trialDurText(trial.jump.tunnel)}${way&&way.legs.length>1?`・${way.legs.length - 1} 星系経由`:''}）`);
+ trialMapShow(false);const way=Galaxy.path(trial.sysKey,dest);toast(`ハイパードライブ起動 — ${SYSTEMS[dest].name}へ（ハイパースペース ${trialDurText(trial.jump.tunnel)}${way&&way.legs.length>1?`・${way.legs.length - 1} 星系経由`:''}）`);
  /* X-3 (regression review 2026-12-04): the ships of our side in the battle leave as the burst begins (trialJumpStep), not here: a jump held by the bar or still charging took them away, and a cancel left them gone */
 }
 // Seconds left in the tunnel (known for a flight; for a ship followed in a
@@ -14374,7 +14376,7 @@ const TUT_STEPS=[
   focus:['[data-part="engine"]','#chipMirror'],
   setup(){chooseEquipment('internalTurbine');st.mirror=true;st.vmirror=false;st.engineDir=[-1,0,0];st.view='normal';syncHud();tutCam('back');},
   done:()=>tutCount(p=>p.k==='engine')>=2,auto:()=>{tutTap(...tutStern(TUT_HULL.H*.5,150));tutTap(...tutStern(TUT_HULL.H*.5,0));}},
- tutPartStep({title:'ハイパードライブを積む',group:'power',text:'<b>ハイパードライブ</b>がないと超空間へ跳べません。ハイパーマター貯蔵庫より前の<b>甲板の中心線</b>をタップして船内に収めます。',
+ tutPartStep({title:'ハイパードライブを積む',group:'power',text:'<b>ハイパードライブ</b>がないとハイパースペースへ入れません。ハイパーマター貯蔵庫より前の<b>甲板の中心線</b>をタップして船内に収めます。',
   items:[{k:'hyper',size:60,mirror:false,at:()=>tutDeck(TUT_HULL.L*.48,0)}]}),
  tutPartStep({title:'シールド発生器を据える',group:'support',view:'normal',text:'<b>シールド発生器</b>を選んであります。<b>艦橋の上</b>を中心から少しずらしてタップすると、左右一対の球形ドームが据わります。インペリアル級の艦橋の上にある、あの2つの球です。',
   items:[{k:'shield',size:34,at:()=>{const b=tutBridge();return tutDeck(b?b.c[0]-b.s[0]*.25:TUT_HULL.L*.2,b?b.s[1]*.28:80);}}]}),
@@ -14384,7 +14386,7 @@ const TUT_STEPS=[
   done:()=>ship&&ship.fits.filter(f=>C.FITS[f.k].cat==='w').length>=4,auto:()=>{for(const [x,z] of [[.22,300],[.36,230],[.5,160]])tutTap(...tutDeck(TUT_HULL.L*x,z));}},
  tutPartStep({title:'運用甲板を設ける',group:'air',cam:'bottom',text:'<b>運用甲板</b>を選び、下から見る視点にしました。<b>船底の中央</b>をタップすると船内に収まります。運用甲板の下面は滑走路で、発着口は上面か前後左右の面に開けます。続けて「腹面を切り抜いて発着口を開ける」を押すと、甲板の前の腹面を切り抜き、切り抜いた後ろの壁にシールド式の発着口を開けます。機体をしまう場所は「区画割」の格納区画、航空隊の編成は艦隊の画面で決めます。',
   items:[{k:'hangar',room:[240,120,40],mirror:false,at:()=>tutBelly(TUT_HULL.L*.42,0)}],extra:{label:'腹面を切り抜いて発着口を開ける',show:()=>!!tutClosedHangar(),run:()=>tutOpenHangar()},after:()=>tutOpenHangar()}),
- {title:'着艦補助のトラクター・ビーム',text:'「配置 → 武装」で<b>トラクター・ビーム投射機</b>を選んであります。<b>切り抜いた凹みの側面の壁</b>をタップしてください。左右対称なので 1 回で両側に付きます。戻ってくる機体を捉えて発着口へ導く、着艦補助の装備です。',
+ {title:'着艦補助のトラクター・ビーム',text:'「配置 → 武装」で<b>トラクター・ビーム投射装置</b>を選んであります。<b>切り抜いた凹みの側面の壁</b>をタップしてください。左右対称なので 1 回で両側に付きます。戻ってくる機体を捉えて発着口へ導く、着艦補助の装備です。',
   focus:['[data-group="weapons"]','[data-fit="trc"]'],
   setup(){st.tab='mod';st.group='weapons';st.fit='trc';st.fitTool='place';st.weaponMount='auto';st.mirror=true;st.sel=null;st.view='normal';syncHud();tutCam('bottom');tutCamBay();},
   done:()=>!!ship&&ship.fits.some(f=>f.k==='trc'),auto:()=>{/* from inside the cut, toward its starboard wall (found from the deck: the cut's own mark does not survive a reload) */const p=ship.parts.find(p=>p.k==='hangar'&&p.aviationSurfaces?.fore==='ray');if(p){const r=p.room||[p.d,p.d,p.d];tutTap([p.c[0]+r[0]/2+40,p.c[1],p.c[2]],[0,0,1]);}}},
@@ -14408,7 +14410,7 @@ function tutGo(i,first){
 function tutSummary(){
  if(!S)return '<p class="tut-wait">性能を計算中…</p>';
  const warn=(S.warnings||[]).filter(w=>w.lv!=='info').length;
- return `<dl class="tut-sum"><div><dt>艦橋</dt><dd>${S.bridges} 基</dd></div><div><dt>計画最大加速</dt><dd>${fG(designAccelerationG(S))}</dd></div><div><dt>一斉射</dt><dd>${fTT(totalVolleyTT(catalogStats(S)))}</dd></div><div><dt>超空間</dt><dd>${S.hyperClass?'クラス '+S.hyperClass.toFixed(1):'なし'}</dd></div></dl><p class="tut-note">${warn?`注意点が ${warn} 件あります。画面下の「点検」から該当する部品へ移動できます。`:'大きな問題はありません。'}</p>`;
+ return `<dl class="tut-sum"><div><dt>艦橋</dt><dd>${S.bridges} 基</dd></div><div><dt>計画最大加速</dt><dd>${fG(designAccelerationG(S))}</dd></div><div><dt>一斉射</dt><dd>${fTT(totalVolleyTT(catalogStats(S)))}</dd></div><div><dt>ハイパードライブ</dt><dd>${S.hyperClass?'クラス '+S.hyperClass.toFixed(1):'なし'}</dd></div></dl><p class="tut-note">${warn?`注意点が ${warn} 件あります。画面下の「点検」から該当する部品へ移動できます。`:'大きな問題はありません。'}</p>`;
 }
 function tutRender(){
  let box=$('#tut');
@@ -15786,7 +15788,7 @@ const FACTION_KEY = 'yard.factions.v1';
 const FAC_PAINT_NAMES = {'': '各設計の塗装のまま', neutral: '無塗装', republic: '共和国の赤帯', dark: '暗色', cis: '分離主義の青灰色'};
 const FAC_NAME_POOLS = {imperial: '帝国式（艦名・英国海軍・ローマ軍団）', rn: '英国海軍式', roman: 'ローマ軍団式', rebel: '同盟式（理念の名）', cis: '企業用語（分離主義式）'};
 const FAC_REL_NAMES = [['enemy', '敵対'], ['neutral', '中立'], ['ally', '友好']];
-const FAC_LISTS = [['caps', '主力（戦列艦）'], ['escorts', '護衛'], ['recon', '偵察']];
+const FAC_LISTS = [['caps', '主力艦'], ['escorts', '護衛'], ['recon', '偵察']];
 // Emblems are plain geometric glyphs drawn here (no real-world or film insignia), in the faction's colour.
 const FAC_EMBLEM_PATHS = {
  star: () => { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 3.8 : 9; d += (i ? 'L' : 'M') + (Math.cos(a) * r).toFixed(2) + ' ' + (Math.sin(a) * r).toFixed(2); } return `<path d="${d}Z"/>`; },
@@ -15862,7 +15864,7 @@ function voyFactionHTML(s) {
   <section class="voy-card voy-wide fac-card"><h3>艦隊の編成（お任せ編成）</h3>${FAC_LISTS.map(([k, name]) => `<p class="field-label">${esc(name)}</p>${chips(k)}`).join('')}
    <div class="voy-row"><label>任務群あたりの主力艦<select data-fx="perTg"><option value="0" ${!d.fleet.perTg ? 'selected' : ''}>2隻（標準）</option>${[3, 4, 5, 6].map(n => `<option value="${n}" ${d.fleet.perTg === n ? 'selected' : ''}>${n}隻</option>`).join('')}</select></label></div>
    <p class="note">お任せ編成は、戦列の任務群に主力の艦級を順に2隻ずつ、残りを護衛で埋めます。任務群の役割（戦列・偵察・襲撃・護衛・威力偵察）の順番と襲撃・護衛の艦級は元にする陣営のものを使い、偵察任務群はこの陣営の偵察の一覧から作ります。この陣営に所属させた自作の設計（全陣営の設計も）は、例の艦と同じく一覧とお任せ編成に加わります。</p></section>
-  <section class="voy-card fac-card"><h3>艦載機</h3><div class="voy-row fac-craft">${[0, 1, 2, 3, 4, 5].map(i => `<select data-fxcraft="${i}" aria-label="飛行隊 ${i + 1}"><option value="">—</option>${(o => `${o(([, c]) => !c.design)}${Object.values(R.CRAFT).some(c => c.example) ? `<optgroup label="同封の機体">${o(([, c]) => c.design && c.example)}</optgroup>` : ''}`)(f => Object.entries(R.CRAFT).filter(f).map(([k, c]) => `<option value="${k}" ${d.craft[i] === k ? 'selected' : ''}>${esc(c.name)}</option>`).join(''))}</select>`).join('')}</div><p class="note">空母の格納庫を埋める飛行隊の機種（6個中隊で1個飛行隊）。設計に艦載機の定めがある艦はそちらを積みます。</p></section>
+  <section class="voy-card fac-card"><h3>艦載機</h3><div class="voy-row fac-craft">${[0, 1, 2, 3, 4, 5].map(i => `<select data-fxcraft="${i}" aria-label="飛行隊 ${i + 1}"><option value="">—</option>${(o => `${o(([, c]) => !c.design)}${Object.values(R.CRAFT).some(c => c.example) ? `<optgroup label="同封の機体">${o(([, c]) => c.design && c.example)}</optgroup>` : ''}`)(f => Object.entries(R.CRAFT).filter(f).map(([k, c]) => `<option value="${k}" ${d.craft[i] === k ? 'selected' : ''}>${esc(c.name)}</option>`).join(''))}</select>`).join('')}</div><p class="note">キャリアの格納庫を埋める飛行隊の機種（6個中隊で1個飛行隊）。設計に艦載機の定めがある艦はそちらを積みます。</p></section>
   <section class="voy-card fac-card"><h3>地上部隊</h3><div class="voy-row"><label>連隊の名前<input data-fx="gname" maxlength="30" value="${esc(d.ground.name)}"></label></div><div class="voy-row">${d.ground.companies.map((t, i) => `<select data-fxco="${i}" aria-label="${'ABCD'[i]}中隊">${Object.entries(R.COMPANY_TYPES).map(([k, v]) => `<option value="${k}" ${t === k ? 'selected' : ''}>${'ABCD'[i]}：${esc(v)}</option>`).join('')}</select>`).join('')}</div>
    ${types.map(t => `<p class="field-label">${esc(R.COMPANY_TYPES[t])}の車両</p>${vehChips(t)}`).join('')}</section>
   <section class="voy-card voy-wide fac-card"><h3>友好・敵対</h3><div class="fac-rels">${others.map(([k, f]) => { const r = d.allies.includes(k) ? 'ally' : d.enemies.includes(k) ? 'enemy' : 'neutral'; return `<div class="fac-rel"><span${f.custom ? ' data-l10n-skip' : ''}>${f.custom ? '★ ' : ''}${esc(voyFacName(k))}</span><div class="seg" role="group" aria-label="${esc(f.name)}">${FAC_REL_NAMES.map(([v, n]) => `<button type="button" data-fxb="rel:${k}:${v}" aria-pressed="${r === v}">${n}</button>`).join('')}</div></div>`; }).join('')}</div>
@@ -16288,7 +16290,7 @@ function voyDrawTac(ctx, W, H) {
   if (!scene.noBody) for (const l of scene.layers) if (Number.isFinite(l.top)) ring(Math.sqrt(Math.max(0, (scene.bodyRadius + l.top) ** 2 - scene.center[1] ** 2)), 'rgba(150,190,220,.24)', [5, 6], `${l.name}の上端 ${kmText(l.top / 1000)} km`);
   ring(scene.radius, 'rgba(240,170,70,.5)', [10, 6], '宙域の端');
   // 2026-12-09 #97 the jump-exclusion zone on the battle plane (C.jumpExclusionRings): no jump begins inside it, and a stowed ship keeps to the controlled speed there
-  for (const z of C.jumpExclusionRings(scene, 0)) { if (z.kind === 'body') { ring(z.radius, 'rgba(235,120,120,.5)', [3, 5], '跳躍禁止圏'); continue; } const q = P([z.center[0], 0, z.center[1]]), rr = z.radius * k; if (rr < 3 || rr > 8 * Math.max(W, H)) continue; ctx.strokeStyle = 'rgba(235,120,120,.5)'; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(q[0], q[1], rr, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+  for (const z of C.jumpExclusionRings(scene, 0)) { if (z.kind === 'body') { ring(z.radius, 'rgba(235,120,120,.5)', [3, 5], 'ジャンプ禁止圏'); continue; } const q = P([z.center[0], 0, z.center[1]]), rr = z.radius * k; if (rr < 3 || rr > 8 * Math.max(W, H)) continue; ctx.strokeStyle = 'rgba(235,120,120,.5)'; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(q[0], q[1], rr, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
   for (const m of scene.moons) { const q = P(m.pos), rr = Math.max(3, m.radius * k); if (q[0] < -rr || q[0] > W + rr || q[1] < -rr || q[1] > H + rr) continue; ctx.fillStyle = 'rgba(170,185,200,.5)'; ctx.beginPath(); ctx.arc(q[0], q[1], rr, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(190,210,225,.8)'; ctx.font = `600 ${(10 * voy.fz).toFixed(1)}px ` + font; ctx.fillText(m.name, q[0] + rr + 4, q[1] + 4); } }
  const fr = voyFree(W, H), sc = `1目盛 ${kmText(step / 1000)} km`;ctx.fillStyle = 'rgba(160,200,220,.55)';ctx.font = `600 ${(11 * voy.fz).toFixed(1)}px ` + font;ctx.fillText(sc, 10, fr.y0 + 16 * voy.fz);label.block(8, fr.y0 + 2, 14 + ctx.measureText(sc).width, fr.y0 + 20 * voy.fz);
  // (ships whose turn to come out of hyperspace has not yet come are not there to see)
@@ -16488,7 +16490,7 @@ function voyTgStatus(g) {
  const w = voy.w, S = w.sector;
  if (g.transit) return `ハイパースペース → ${S.systems[g.transit.to].name}（${voyClock(g.transit.t1 - w.time)}）`;
  if(g.spool&&g.units?.some(id=>w.units.get(id)?.hyperBurst))return `ハイパードライブ加速 → ${S.systems[g.spool.dest].name}`;
- if (g.spool) { const sp = g.spool, to = S.systems[sp.dest].name, rd = sp.readiness; if (sp.blocked) return `発進準備（給電待ち）→ ${to}`; if (rd?.units?.some(u => u.barred && u.barred !== 'jump-exclusion')) return `発進できません（${rd.units.some(u => u.barred === 'low-altitude') ? '高度 80 km 以下' : '主星の側の半分'}ではジャンプ不可）→ ${to}`;/* 2026-12-01 handoff 2026-11-20 §4.3 */ if (sp.t >= sp.need && rd?.reason === 'hyper-charging') return `発進準備 · ハイパードライブ充電 ${voyGroupChargePct(w, g)}% → ${to}`; if (sp.t >= sp.need && rd?.reason === 'jump-exclusion') return `発進準備 · 跳躍禁止圏から離脱中 → ${to}`;/* 2026-12-09 #97 B: charged, the group runs out of the zone (the ships leave by themselves: not a refusal) */ if (rd?.reason === 'cannot-come-about') return `発進できません（針路を合わせられない艦があります：分離か自沈を）→ ${to}`;/* 2026-12-10 #97 g */ if (sp.t >= sp.need && rd?.reason === 'aligning') return `発進準備 · 針路合わせ中 → ${to}`; return `発進準備 あと ${Math.ceil(sp.need - sp.t)} 秒 → ${to}`; }
+ if (g.spool) { const sp = g.spool, to = S.systems[sp.dest].name, rd = sp.readiness; if (sp.blocked) return `発進準備（給電待ち）→ ${to}`; if (rd?.units?.some(u => u.barred && u.barred !== 'jump-exclusion')) return `発進できません（${rd.units.some(u => u.barred === 'low-altitude') ? '高度 80 km 以下' : '主星の側の半分'}ではジャンプ不可）→ ${to}`;/* 2026-12-01 handoff 2026-11-20 §4.3 */ if (sp.t >= sp.need && rd?.reason === 'hyper-charging') return `発進準備 · ハイパードライブ充電 ${voyGroupChargePct(w, g)}% → ${to}`; if (sp.t >= sp.need && rd?.reason === 'jump-exclusion') return `発進準備 · ジャンプ禁止圏から離脱中 → ${to}`;/* 2026-12-09 #97 B: charged, the group runs out of the zone (the ships leave by themselves: not a refusal) */ if (rd?.reason === 'cannot-come-about') return `発進できません（針路を合わせられない艦があります：分離か自沈を）→ ${to}`;/* 2026-12-10 #97 g */ if (sp.t >= sp.need && rd?.reason === 'aligning') return `発進準備 · 針路合わせ中 → ${to}`; return `発進準備 あと ${Math.ceil(sp.need - sp.t)} 秒 → ${to}`; }
  if (g.waitJump) return `出発待ち ${voyClock(g.waitJump.at - w.time)} → ${S.systems[g.waitJump.dest].name}`;
  if(g.navigation?.waiting)return `${S.systems[g.sys]?.name||''} · 必須停止・次航程指示待ち`;
  const at = S.systems[g.sys]?.name || '', held = R.groupDisabled(w, g).length;return w.battles.has(g.sys) ? `${at} · 交戦中 · ${voyGroupOrderText(g)}${held ? ` · 航行不能 ${held}` : ''}` : held ? `${at} · 航行不能艦あり（回収か自沈を）` : `${at} · 待機中`;
@@ -16813,7 +16815,7 @@ const VOY_LASER_SWITCH=[['auto','撃つ'],['off','撃たない']];
 function voyGunSwitchHTML(list){const has=(u,f)=>!!u.p?.surface?.mounts?.some(f),ion=list.some(u=>has(u,m=>m.ion>0&&!(m.gun>0))),heavy=list.some(u=>has(u,m=>m.manualFire)),laser=list.some(u=>has(u,m=>m.gun>0&&!(m.ion>0)&&!m.manualFire));let h='';
  // 2026-12-06 gun control (user 2026-11-25「撃つ砲を種類ごとに選べるように」): the turbolasers have a switch of their own (C.laserSwitchOn).
  if(laser){const v=voyCommon(list,u=>u.order.laser==='off'?'off':'auto');h+=`<p class="vs-sub">ターボレーザー</p><div class="vs-acts">${VOY_LASER_SWITCH.map(([k,n])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vlaser="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</div><p class="note">撃たない：イオン砲だけで撃つときなど。目視距離（艦橋が外壁に近いほど長く、1〜2 km）より遠い相手には、ロックしてから撃ちます（ロックした相手にはこちらの位置が知られます）。</p>`;}
- if(ion){const v=voyCommon(list,u=>u.order.ion||'auto');h+=`<p class="vs-sub">イオン砲</p><div class="vs-acts">${VOY_GUN_SWITCH.map(([k,n])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vion="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</div><p class="note">自動：相手が跳躍して逃げようとするとき、拿捕を試みるとき、相手のシールドが明らかに破れているとき（最大の 1 割未満）だけ撃ちます。撃たないイオン砲は電力を取りません。</p>`;}
+ if(ion){const v=voyCommon(list,u=>u.order.ion||'auto');h+=`<p class="vs-sub">イオン砲</p><div class="vs-acts">${VOY_GUN_SWITCH.map(([k,n])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vion="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</div><p class="note">自動：相手がジャンプして逃げようとするとき、拿捕を試みるとき、相手のシールドが明らかに破れているとき（最大の 1 割未満）だけ撃ちます。撃たないイオン砲は電力を取りません。</p>`;}
  if(heavy){const v=voyCommon(list,u=>u.order.heavy||'auto');h+=`<p class="vs-sub">艦首砲</p><div class="vs-acts">${VOY_GUN_SWITCH.map(([k,n])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vheavy="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</div><p class="note">自動砲撃はありません。自動：艦を狙うときだけオンにします。オフのあいだは電力を取りません。</p>`;}
  // 2026-11-29 shield redesign (user「シールド回復の時は一度シールドを消してから10秒かけて再充填する形」): the field does not come back in battle;
  // a refill drops it and fills it with what the engines leave. 自動: when quiet (ships 30 s, under 90 %; craft under 50 % with nobody locking them).
@@ -16832,7 +16834,7 @@ function voyStowHTML(list){let h='';
  {const ships=list.filter(u=>!C.craftUnit?.(u));if(ships.length){const v=voyCommon(ships,u=>u.order.stow||'auto'),n=ships.filter(u=>u.stowed).length,nb=ships.filter(u=>C.shieldStowState?.(u)==='braking').length/* 2026-12-09 #97 C: stowed, slowing to deploy */;
   h+=`<p class="vs-sub">シールドの収納</p><div class="vs-acts">${VOY_STOW.map(([k,t])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vstow="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div><p class="note"><span data-vstow-state>${nb?(nb===ships.length?'今：減速中（減速してから展開）':`今：減速中 ${nb} 隻／収納中 ${n-nb} 隻／展開中 ${ships.length-n} 隻`):n===ships.length?'今：収納中':n?`今：収納中 ${n} 隻／展開中 ${ships.length-n} 隻`:'今：展開中'}</span><br><span>自動：敵を探知したら展開し、いなければ収納します。巡航の速さから戦闘に入るときは、減速してから展開します（被弾したとき、敵が 14 km 以内のときはすぐ展開）。収納中のシールドは攻撃を受け止めません。収納しても展開しても艦の速さは変わりません。</span></p>`;
   const nh=ships.filter(u=>C.holdingState?.(u)==='holding').length,ns=ships.filter(u=>C.holdingState?.(u)==='braking').length,nc=ships.length-nh-ns;
-  h+=`<p class="vs-sub">停止力</p><p class="note"><span data-vholding-state>${nh===ships.length?'今：入':nc===ships.length?'今：切（巡航）':ns===ships.length?'今：減速中（減速してから入ります）':`今：入 ${nh} 隻／減速中 ${ns} 隻／切 ${nc} 隻`}</span><br><span>ターボレーザーとイオン砲の射撃の反動を抑える力です。戦闘に入ると働き、巨大な抵抗で艦を大きく減速させます（1 MGLT あたり 20 m/s）。通常航行と跳躍の間は切れ、艦は MGLT の値（1 MGLT＝光速の 100 万分の 1）まで出せますが、そのあいだターボレーザーとイオン砲は撃てません。</span></p>`;}}/* 2026-12-22 #184 */
+  h+=`<p class="vs-sub">停止力</p><p class="note"><span data-vholding-state>${nh===ships.length?'今：入':nc===ships.length?'今：切（巡航）':ns===ships.length?'今：減速中（減速してから入ります）':`今：入 ${nh} 隻／減速中 ${ns} 隻／切 ${nc} 隻`}</span><br><span>ターボレーザーとイオン砲の射撃の反動を抑える力です。戦闘に入ると働き、巨大な抵抗で艦を大きく減速させます（1 MGLT あたり 20 m/s）。通常航行とジャンプの間は切れ、艦は MGLT の値（1 MGLT＝光速の 100 万分の 1）まで出せますが、そのあいだターボレーザーとイオン砲は撃てません。</span></p>`;}}/* 2026-12-22 #184 */
  return h;}
 function voyPowerAimHTML(list) { const autoPD = voyCommon(list, u => C.automaticPointDefenseEnabled(u)), aim = voyCommon(list, u => u.order.aim || 'auto'), vol = voyCommon(list, u => C.volleyMode(u)); return `<p class="vs-sub">射撃</p><div class="vs-acts">${VOY_VOLLEY.map(([k, n]) => `<button type="button" class="btn sm${vol === k ? ' on' : ''}" data-vvol="${k}">${n}</button>`).join('')}</div><p class="note">${vol === 'salvo' ? '斉射：同じ種類の砲がそろって撃ちます。装甲を貫けるかは1発ごとに決まるので、そろえて撃っても貫きやすくはなりません。最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません。' : vol === 'stream' ? '連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。' : '艦によって射撃の型が違います。'}</p><p class="vs-sub">給電優先順</p><p class="note">シールド・艦内設備 → 兵装 → 航行</p><p class="vs-sub">点防御の自動迎撃</p><div class="vs-acts">${[[true,'自動迎撃 ON'],[false,'自動迎撃 OFF']].map(([enabled,label])=>`<button type="button" class="btn sm${autoPD===enabled?' on':''}" data-vpd="${enabled?1:0}" aria-pressed="${autoPD===enabled}">${label}</button>`).join('')}</div>${voyGunSwitchHTML(list)}${voyStowHTML(list)}${voyMainFeedHTML(list)}<p class="vs-sub">照準部位</p><div class="vs-acts">${VOY_AIM.map(([k, n]) => `<button type="button" class="btn sm${aim === k ? ' on' : ''}" data-vaim="${k}">${n}</button>`).join('')}</div><p class="note">${aim === 'auto' ? '自動：ふだんは艦全体を撃ちます（撃つ艦から見える形の、いちばん大きい所を狙います）。自艦の2.5倍以上の大きさの艦はシールドが弱まると艦橋を狙います。' : aim === 'bridge' || aim === 'weapon' ? '艦橋・砲塔は装甲の外にあります。シールドが弱まると、狙いを保てた分（近いほど・的が大きいほど多い）が装甲を通さず直撃します。' : '狙った部位のある区画に被弾が集まります。'}</p>`; }
 // v25 Emission management and S-foils of the ships chosen (SENS-005, WING-003/004), and what they radiate now.
@@ -18208,7 +18210,7 @@ function voySpectateHyperText(f) {
   return {phase: j.phase, text: trialHyperText(j, d, Infinity)};
  }
  if(f?.hyperBurst)return {phase:'enter',text:`ハイパードライブ加速 · 光速の ${(tv.len(f.velocity||[0,0,0])/LIGHT*100).toFixed(1)}% — ハイパースペースへ突入`};
- if (f && f.side === 0 && f.jump && g?.spool) { const sp = g.spool; const left = Math.max(0, sp.need - sp.t), charging = left <= 0 && sp.readiness?.reason === 'hyper-charging', chargeLeft = charging ? Math.max(0, ...g.units.map(id => w.units.get(id)).filter(u => R.alive(u) && u.sys != null).map(u => C.hyperChargeLeftS(u))) : 0; if (left <= 0 && sp.readiness?.reason === 'jump-exclusion') return {phase: 'spool', text: `跳躍禁止圏から離脱中 · ${S[sp.dest]?.name || ''}へ`};/* 2026-12-09 #97 B (regression review): it said 充填中 · あと 0 秒 */ return {phase: 'spool', text: charging ? `ハイパードライブ充電 ${voyGroupChargePct(w, g)}% · ${S[sp.dest]?.name || ''}へ あと約 ${Number.isFinite(chargeLeft) ? trialDurText(chargeLeft) : '—'}` : `ハイパードライブ充填中 · ${S[sp.dest]?.name || ''}へ あと ${Math.ceil(left)} 秒${sp.blocked ? '（給電待ち）' : ''}`}; }
+ if (f && f.side === 0 && f.jump && g?.spool) { const sp = g.spool; const left = Math.max(0, sp.need - sp.t), charging = left <= 0 && sp.readiness?.reason === 'hyper-charging', chargeLeft = charging ? Math.max(0, ...g.units.map(id => w.units.get(id)).filter(u => R.alive(u) && u.sys != null).map(u => C.hyperChargeLeftS(u))) : 0; if (left <= 0 && sp.readiness?.reason === 'jump-exclusion') return {phase: 'spool', text: `ジャンプ禁止圏から離脱中 · ${S[sp.dest]?.name || ''}へ`};/* 2026-12-09 #97 B (regression review): it said 充填中 · あと 0 秒 */ return {phase: 'spool', text: charging ? `ハイパードライブ充電 ${voyGroupChargePct(w, g)}% · ${S[sp.dest]?.name || ''}へ あと約 ${Number.isFinite(chargeLeft) ? trialDurText(chargeLeft) : '—'}` : `ハイパードライブ充填中 · ${S[sp.dest]?.name || ''}へ あと ${Math.ceil(left)} 秒${sp.blocked ? '（給電待ち）' : ''}`}; }
  return null;
 }
 function voySpectateWhereHTML(f,w=voy.w){return `${esc(R.FACTIONS[w.sides[f.side].faction]?.short||'')} · ${voyUnitState(f,true)} · ${esc(`シールド ${Math.round(f.shield/Math.max(1,f.shieldMax)*100)}%${f.side===0&&crewShare(f)!=null?` · 乗員 ${crewPct(crewShare(f))}%`:''}${voySwBrief(f)}`)}`;}

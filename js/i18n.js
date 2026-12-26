@@ -6,6 +6,13 @@ let saved;try{saved=root.localStorage?.getItem(storageKey);}catch(_){}
 let language=supported.has(saved)?saved:/^ja\b/i.test(root.navigator?.language||'ja')?'ja':'en';
 const cache=new Map(),originals=new WeakMap(),attributes=new WeakMap(),contexts=new WeakSet();
 const hasJapanese=/[\u3040-\u30ff\u3400-\u9fff]/,escapeRE=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+// 2026-12-26 (user「巡洋戦艦ではなく「バトルクルーザー」その辺のスターウォーズ用語などを確認して直して」): names the game gave until then are
+// kept in saved designs, saved lists and the example files. Those files stay as they are; on the screen the old name reads as today's.
+// The words of the part and fitting tables (PARTS, FITS) are here too, not changed in js/core.js: the whole tables are hashed into
+// Core.profileModelKey, so one letter there makes every stored figure of the examples and of the player's designs be worked out again.
+// Only names the game itself gave (with their model number or as it wrote them), so a name the player typed is left alone.
+const RENAMED=Object.freeze({'／巡洋戦艦':'／バトルクルーザー','歩行機降下バージ':'ウォーカー降下バージ','LAAT/c 歩行機輸送':'LAAT/c ウォーカー輸送','センチネル級揚陸艇':'センチネル級上陸艇','AT-AT 全地形装甲トランスポート':'AT-AT 全地形対応装甲トランスポート','AT-ST 全地形偵察トランスポート':'AT-ST 全地形対応偵察トランスポート','AT-RT 全地形偵察トランスポート':'AT-RT 全地形対応偵察トランスポート','AT-TE 全地形戦術攻撃トランスポート':'AT-TE 全地形対応戦術攻撃兵器','74-Z スピーダーバイク':'74-Z スピーダー・バイク','OG-9 ホームワールド・スパイダー・ドロイド':'OG-9 ホーミング・スパイダー・ドロイド','IG-227 ヘイルファイア級ドロイド戦車':'IG-227 ヘイルファイア級ドロイド・タンク','T2-B 反重力戦車':'T2-B リパルサー・タンク','TX-130 ホバータンク':'TX-130 ファイター・タンク','トラクタービーム管制装置（ISD':'トラクター・ビーム管制装置（ISD','トラクター・ビーム投射機':'トラクター・ビーム投射装置','（歩行機中隊）':'（ウォーカー中隊）','円筒形の超空間航行装置':'円筒形のハイパースペース航行装置','超空間の航路を計算':'ハイパースペースの航路を計算','弩級艦向け':'ドレッドノート向け','航法が足りないと跳躍できません':'航法が足りないとジャンプできません','跳躍に必要な電力':'ジャンプに必要な電力','）。跳躍できません。制御':'）。ジャンプできません。制御','を牽引ビームで捕捉':'をトラクター・ビームで捕捉','：牽引ビームを解除':'：トラクター・ビームを解除','：牽引ビームで':'：トラクター・ビームで'});
+const renamedRE=new RegExp(Object.keys(RENAMED).map(escapeRE).join('|'),'g'),today=s=>s.replace(renamedRE,k=>RENAMED[k]);
 // The English catalog (js/lang-en.js, ~0.9 MB) is only fetched by the page when English is chosen; in Japanese the
 // page starts without it and it is loaded the first time the player switches. The lookup tables are built from
 // whichever catalog is present and rebuilt once if it arrives later.
@@ -25,7 +32,7 @@ function loadCatalog(){
  return catalogLoad||(catalogLoad=new Promise(resolve=>{const s=root.document.createElement('script');s.src=root.KS_EN_SRC||'js/lang-en.js';s.onload=s.onerror=()=>{s.remove();if(!root.KS_EN)catalogLoad=null;resolve();};(root.document.head||root.document.documentElement).appendChild(s);}));
 }
 const englishMemo=new Map();
-function english(value,depth=0){prepare();if(depth)return englishRaw(value,depth);const k=String(value??'');let v=englishMemo.get(k);if(v===undefined){v=englishRaw(k,0);if(englishMemo.size>20000)englishMemo.clear();englishMemo.set(k,v);}return v;}
+function english(value,depth=0){prepare();if(depth)return englishRaw(value,depth);const k=today(String(value??''));let v=englishMemo.get(k);if(v===undefined){v=englishRaw(k,0);if(englishMemo.size>20000)englishMemo.clear();englishMemo.set(k,v);}return v;}
 function englishRaw(value,depth=0){
  const s=String(value??'');if(!hasJapanese.test(s))return s;
  if(Object.hasOwn(exact,s))return exact[s];
@@ -44,7 +51,7 @@ function englishRaw(value,depth=0){
  if(depth<8&&s.includes(' · ')){const out=s.split(' · ').map(p=>english(p,depth+1)).join(' · ');if(consider(out))return out;}
  return partial;
 }
-function t(value){const s=String(value??'');if(language==='ja'||!hasJapanese.test(s))return s;if(cache.has(s))return cache.get(s);const out=english(s);if(cache.size>=4096)cache.clear();cache.set(s,out);return out;}
+function t(value){const raw=String(value??'');if(!hasJapanese.test(raw))return raw;const s=today(raw);if(language==='ja')return s;if(cache.has(s))return cache.get(s);const out=english(s);if(cache.size>=4096)cache.clear();cache.set(s,out);return out;}
 const skip='script,style,[translate="no"],[data-l10n-skip],[contenteditable]:not([contenteditable="false"])';
 function ignored(n){return !!(n.nodeType===1?n:n.parentElement)?.closest?.(skip);}
 function textNode(n){if(ignored(n)||n.parentElement?.closest('textarea'))return;const prev=originals.get(n),current=n.nodeValue,source=prev&&current===prev.shown?prev.source:current,shown=t(source);originals.set(n,{source,shown});if(current!==shown)n.nodeValue=shown;}
@@ -67,7 +74,7 @@ function refresh(){const doc=root.document;if(!doc)return;observer?.disconnect()
 function announce(){root.dispatchEvent?.(new root.CustomEvent('ks-language-change',{detail:{language}}));}
 function apply(){refresh();announce();if(language==='en'&&!root.KS_EN)loadCatalog().then(()=>{if(language==='en'&&root.KS_EN){cache.clear();refresh();announce();}});}
 function setLanguage(value){if(!supported.has(value))return false;language=value;cache.clear();try{root.localStorage?.setItem(storageKey,value);}catch(_){}apply();return true;}
-root.KSI18n={t,english,setLanguage,localize,sourceText,sourceHTML,canvas,refresh,get language(){return language;},get locale(){return language==='en'?'en-US':'ja-JP';}};
+root.KSI18n={t,english,today,setLanguage,localize,sourceText,sourceHTML,canvas,refresh,get language(){return language;},get locale(){return language==='en'?'en-US':'ja-JP';}};
 if(root.document){
  const init=()=>{
   if(root.MutationObserver)observer=new root.MutationObserver(records=>{observer.disconnect();const nodes=new Set();for(const r of records){if(r.type==='childList')for(const n of r.addedNodes)nodes.add(n);else nodes.add(r.target);}for(const n of nodes)if(n.isConnected)localize(n);watch();});
