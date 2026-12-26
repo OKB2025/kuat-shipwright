@@ -62,12 +62,15 @@ between the turrets. Plates take no fittings, so the turrets hang from small mou
 ## Rebuilding
 
 ```sh
-python3 scripts/build-recusant-guns.py --check      # source: assets/source/recusant-s3e2/
+python3 scripts/build-recusant-guns.py --check      # source: assets/source/recusant-s3e2/ (deleted on 2026-12-26: no longer runs)
 python3 scripts/build-munificent-guns.py --check    # source: assets/source/munificent/ (place the supplied model there)
 node --test tests/recusant-munificent-guns.cjs
 ```
 
 The Munificent source model (19 MB) is not kept in the repository. The registered asset records its SHA-256.
+The Recusant source model (`assets/source/recusant-s3e2/`) was deleted on 2026-12-26 at the user's word: the bundled
+Recusant is the user's own rebuild from official pictures, and the guns cut from the model have since been replaced by
+the shapes of the R24 sheets. It can still be found in the repository's history.
 
 ## Bow guns without a room, and the Munificent's bow bulkhead (2026-12-22)
 
