@@ -7234,7 +7234,7 @@ function wingControls(p){
   const row=(a,b)=>`<div><dt>${a}</dt><dd>${b}</dd></div>`;
   if(!W.solar)h+=`<h4>翼の放出面の方式</h4>${seg('wingthermal',[['high','標準の変換放出面'],['low','低出力の変換放出面']],W.thermal||'high')}<p class="note">翼の表面そのものが熱エネルギー変換・放出装置です。どちらの方式もすべての廃熱（反応炉・武装・推進・生活設備）を扱えます。通常型は能力が低い代わりの方式です。能力は露出した放出面の面積に比例し、Sフォイルを畳むと下がります。変換した熱に比例して電力を使います。</p>`;
   h+=`<div class="sliders">${slider('wingFeed','エネルギー伝達（付け根）',Math.round((W.feed??1)*100),0,200,5,fPct(W.feed??1))}${slider('wingReinf','補強',Math.round((W.reinf||0)*100),0,100,5,fPct(W.reinf||0))}</div>`;
-  if(W.foil)h+=`<h4>Sフォイル機構</h4>${seg('foilaxis',FOIL_AXIS_ROWS,W.axis||'x')}${foilPivotControls(p)}<div class="sliders">${slider('foilStow','収納角',W.stow,-150,150,1,deg(W.stow))}${slider('foilOpen','展開角',W.open,-150,150,1,deg(W.open))}${slider('foilT','展開時間',W.T,.1,120,.1,num(W.T,1)+' 秒')}</div>`;
+  if(W.foil)h+=`<h4>Sフォイル機構</h4>${seg('foiluse',[['battle','戦闘で開く'],['land','着陸で畳む']],W.land?'land':'battle')}${seg('foilaxis',FOIL_AXIS_ROWS,W.axis||'x')}${foilPivotControls(p)}<div class="sliders">${slider('foilStow','収納角',W.stow,-150,150,1,deg(W.stow))}${slider('foilOpen','展開角',W.open,-150,150,1,deg(W.open))}${slider('foilT','展開時間',W.T,.1,120,.1,num(W.T,1)+' 秒')}</div>`;
   if(x&&!W.solar)h+=`<dl class="engineering-stats">${row('翼面積（片面）',num(x.area,3)+' m²')}</dl>`;
   if(x&&W.solar)h+=`<dl class="engineering-stats">${row('パネル面積',num(x.area,3)+' m²')}${row('集電出力',fW(x.solarP))}${row('放熱能力（両面）',fW(x.capOpen))}</dl><p class="note">TIE の太陽電池翼のように、片面で集電して艦の発電に加わり、翼そのものの両面が熱エネルギー変換・放出面です（架空技術）。外に出ているので被弾すると失われます。面積に比例します。</p>`;
   if(x){h+=`<dl class="engineering-stats">${row('翼内の設備',num(parts.length))}${row('最大散熱能力（展開）',fW(x.capOpen))}${W.foil?row('最大散熱能力（収納）',fW(x.capStow)):''}${row('主翼の質量',fMass(x.mass))}${row('伝達路・補強の質量',fMass(x.feedMass+x.reinfMass))}${W.foil?row('作動機構の質量',fMass(x.act))+row('固着する損傷',`区画の骨組み ${fPct(1-x.jamAt)} 損失`):''}</dl>`;
@@ -7317,6 +7317,7 @@ function bindWing(){
         else if(d.foilpivot==='anchor')foilWritePivot(anchor);
       },'parts');refreshFoilEditor();renderPanel();return;
     }
+    if(d.foiluse){mutate('可動翼の使い方',()=>editSel(p=>{if(C.isFoil(p)){if(d.foiluse==='land')p.wing.land=true;else delete p.wing.land;}}),'parts');refreshFoilEditor();renderPanel();return;}
     if(d.foilaxis){mutate('Sフォイルの回転軸',()=>editSel(p=>{if(C.isFoil(p))p.wing.axis=d.foilaxis;}),'parts');refreshFoilEditor();renderPanel();return;}
     if(d.foilview){foilPreview(d.foilview==='stow');renderPanel();return;}
     if(d.sensuse){mutate('センサーの働き',()=>editSel(p=>{if((p.k==='sensor'||p.k==='scanner')&&!C.isTractorControl(p)){if(d.sensuse==='comms')p.comms=true;else delete p.comms;}}),'parts');renderPanel();return;}
@@ -9134,7 +9135,20 @@ function trialFoilUnit(){
  if(trial.spectate)return null;const me=trial.battle?.me;
  return me?.p?.foils?.length?me:trial.foilUnit||null;
 }
-function trialHasFoils(){return !trial.spectate&&!!trial.asset?.geometry?.foils?.length;}
+function trialHasFoils(){return !trial.spectate&&!!trial.asset?.geometry?.foils?.some(f=>!f.land);}
+// 2026-12-26 landing wings (wing.land): deployed in flight, they fold by themselves low and slow over the ground, so that the hull can come down to it.
+const TRIAL_LANDING={high:1.2/* ★ × the ship's length over the ground */,speed:90/* ★ m/s */,hold:1.25/* ★ they open again beyond this times either */,keep:.6/* ★ m of air under a ship that has folded them */};
+function trialFoilLanding(was){
+ if(!(trialSys()?.planet?.radius>0)||trialSys().noBody)return false;const k=was?TRIAL_LANDING.hold:1,L=trial.p?.len||0;
+ return trialOver(trial.P)<Math.max(40,L*TRIAL_LANDING.high)*k&&tv.len(trial.V)<TRIAL_LANDING.speed*k;
+}
+// How far the ship's lowest point has risen as its landing wings fold (m), and half its width then.
+function trialFoilFold(k){
+ const q=trial.asset?.geometry?.landRise?.[k],u=q&&trialFoilUnit();if(!u?.fo)return q?.[0]??null;const x=(1-C.clamp(Math.max(...u.p.foils.map((f,j)=>f.land?u.fo.d[j]:0)),0,1))*8,a=Math.floor(x),b=Math.min(8,a+1);return q[a]+(q[b]-q[a])*(x-a);
+}
+const trialFoilRise=()=>trialFoilFold('y')||0;
+// The ship as a box for the ground under it: half its length, height and width, less what its folded wings have freed.
+function trialLandBox(){const b=trial.asset?.geometry?.bounds,box=b?[0,1,2].map(i=>(b[i+3]-b[i])/2):trialCityBox(trial.p);box[1]=Math.max(.5,box[1]-trialFoilRise());box[2]=trialFoilFold('z')??box[2];return box;}
 function unitFoilDeployments(u){
  if(!u?.p?.foils?.length)return undefined;const out={};
  for(let i=0;i<u.p.foils.length;i++)out[u.p.foils[i].id]=C.clamp(u.fo?.d?.[i]??1,0,1);
@@ -9142,13 +9156,13 @@ function unitFoilDeployments(u){
 }
 function trialFoilDeployments(){return unitFoilDeployments(trialFoilUnit());}
 function trialFoilReset(){
- const F=trial.asset?.geometry?.foils||[],p=trial.p?.foils?.length?trial.p:{...trial.p,foils:F.map(f=>({id:f.id,T:f.T||1,sec:0,jam:0,n:'Sフォイル #'+f.id}))};
+ const F=trial.asset?.geometry?.foils||[],p=trial.p?.foils?.length?trial.p:{...trial.p,foils:F.map(f=>({id:f.id,T:f.T||1,...(f.land?{land:true}:{}),sec:0,jam:0,n:'Sフォイル #'+f.id}))};
  trial.foilUnit=F.length?{p,order:{foil:'close'}}:null;if(trial.foilUnit)C.foilInit(trial.foilUnit);
- const u=trialFoilUnit();if(u&&!u.fo)C.foilInit(u);trialPoseFoilMounts();
+ const u=trialFoilUnit();if(u&&!u.fo)C.foilInit(u);if(u?.p.foils?.some(f=>f.land)){const d=trialFoilLanding()?0:1;u.p.foils.forEach((f,i)=>{if(f.land)u.fo.d[i]=u.fo.want[i]=d;});}trialPoseFoilMounts();
 }
 function trialFoilTarget(u=trialFoilUnit()){
  if(!u)return 0;if(u.order?.foil==='open')return 1;if(u.order?.foil==='close')return 0;
- return u.fo?.want?.some(v=>v>.5)?1:0;
+ return u.fo?.want?.some((v,i)=>v>.5&&!u.p.foils?.[i]?.land)?1:0;
 }
 function trialFoilProgress(){
  const u=trialFoilUnit(),s=u?.fo,n=s?.d?.length||0,d=n?s.d.reduce((a,b)=>a+b,0)/n:1,jam=s?.jam?.filter(Boolean).length||0;
@@ -9165,14 +9179,17 @@ function trialFoilUpdateControls(){
 function trialFoilCommand(mode){
  if(!trialHasFoils()){toast('この艦にはSフォイルがありません');return;}
  const u=trialFoilUnit();if(!u)return;const open=mode==='open'?1:mode==='close'?0:1-trialFoilTarget(u);
- u.order={...u.order,foil:open?'open':'close'};if(!u.fo)C.foilInit(u);for(let i=0;i<u.fo.want.length;i++)u.fo.want[i]=open;
+ u.order={...u.order,foil:open?'open':'close'};if(!u.fo)C.foilInit(u);for(let i=0;i<u.fo.want.length;i++)if(!u.p.foils?.[i]?.land)u.fo.want[i]=open;
  trialFoilUpdateControls();toast(open?'Sフォイル：展開を指示':'Sフォイル：収納を指示');
 }
 function trialFoilStep(dt){
  const u=trialFoilUnit();if(!u)return;
  // Rts.foilTick already advances a flown voyage ship. Free flight and the
  // standalone battle need their own single update, using simulation time.
- if(!(trial.rts&&u===trial.battle?.me)&&dt>0)C.foilStep(u,dt,()=>trialFoilTarget(u),text=>toast(text));
+ const land=u.p.foils?.some(f=>f.land)?+!trialFoilLanding(u.p.foils.some((f,i)=>f.land&&u.fo?.want?.[i]===0)):1;
+ if(u.p.foils?.some((f,i)=>f.land&&u.fo&&u.fo.want[i]!==land&&!u.fo.jam[i]))toast(land?'翼を広げます':'着陸に備えて翼を畳みます');
+ if(trial.rts&&u===trial.battle?.me)u.p.foils?.forEach((f,i)=>{if(f.land&&u.fo)u.fo.want[i]=land;});
+ else if(dt>0)C.foilStep(u,dt,i=>u.p.foils[i].land?land:trialFoilTarget(u),text=>toast(text));
  trialPoseFoilMounts();
 }
 function trialFoilBase(t){
@@ -9295,7 +9312,7 @@ const trialReactorOn=()=>(trialProfile()?.grid?.P??S?.power??0)>0;/* W, of the r
 // How far the lowest corner of the model's box lies below its centre (trial.P), along the local vertical, for the attitude given.
 function trialGroundClear(R=trial.R,up=tv.norm(trial.P)){
  const g=trial.asset?.geometry,b=g?.bounds,c=g?.center||[0,0,0];if(!b)return 0;const u=trialApplyT(R,up);let low=0;
- for(let j=0;j<3;j++)low+=Math.min((b[j]-c[j])*u[j],(b[j+3]-c[j])*u[j]);return Math.max(0,-low);
+ for(let j=0;j<3;j++)low+=Math.min((b[j]-c[j])*u[j],(b[j+3]-c[j])*u[j]);return Math.max(0,-low-trialFoilRise()*Math.max(0,u[1]));
 }
 // The height of that lowest corner over the ground.
 const trialGroundHeight=()=>Math.max(0,tv.len(trial.P)-trialSys().planet.radius-trialGroundClear()-(trial.landUV?trialLandAt(trial.P):0));
@@ -9309,7 +9326,7 @@ function trialGroundHold(fallen){
 }
 // The same on the land of another world: raised out of the slope under it; what it had of speed into the slope is lost.
 function trialGroundLand(fallen){
- const b=trial.asset?.geometry?.bounds,box=b?[0,1,2].map(i=>(b[i+3]-b[i])/2):trialCityBox(trial.p),q=trialLandUnder(trial.P,trial.R,box,0),up=tv.norm(trial.P);trial.grounded=q.lift>-.05;if(!(q.lift>0))return;
+ const box=trialLandBox(),q=trialLandUnder(trial.P,trial.R,box,0),up=tv.norm(trial.P);trial.grounded=q.lift>-.05;if(!(q.lift>0))return;
  trial.P=tv.add(trial.P,up,q.lift);if(fallen){trial.V=[0,0,0];return;}const n=trialLandUp(q.at,Math.max(4,box[0]*.5)),v=tv.dot(trial.V,n);if(v<0)trial.V=tv.add(trial.V,n,-v);
 }
 // Where a straight line first meets the surface (metres along it), or null within the range.
@@ -10865,7 +10882,7 @@ function trialLandUnder(pos,R,h,keep){
 // The speed at which a hull that is out of action has struck: with all it had when it falls (its lift is going), as Core counts the others; v: what went into the ground.
 function trialStruck(v){const u=trialSystemsUnit();if(u?.out)trial.fell=Math.max(trial.fell||0,(u.lift??1)<1?tv.len(trial.V):v);}
 function trialLandHold(){
- if(trial.ground||!trialLandOn())return;const b=trial.asset?.geometry?.bounds,box=b?[0,1,2].map(i=>(b[i+3]-b[i])/2):trialCityBox(trial.p),up=tv.norm(trial.P),keep=trialKeep(trial.p.len)*.5;let q=trialLandUnder(trial.P,trial.R,box,keep);if(typeof trialSlingUnder==='function')q=trialSlingUnder(q);/* 2026-12-26 what hangs under it must stay clear of the ground too */
+ if(trial.ground||!trialLandOn())return;const box=trialLandBox(),up=tv.norm(trial.P),keep=trialFoilRise()>0?Math.min(TRIAL_LANDING.keep,trialKeep(trial.p.len)*.5):trialKeep(trial.p.len)*.5;let q=trialLandUnder(trial.P,trial.R,box,keep);if(typeof trialSlingUnder==='function')q=trialSlingUnder(q);/* 2026-12-26 what hangs under it must stay clear of the ground too */
  if(q.lift>0){trial.P=tv.add(trial.P,up,q.lift);const n=trialLandUp(q.at,Math.max(8,box[0]*.5)),v=tv.dot(trial.V,n);if(v<0){trialStruck(-v);trial.V=tv.add(trial.V,n,-v);if(v<-25)trialLandScrape(q.at,n,-v);}trial.warn=v<-25?'地形に衝突':'地表：これ以上は降下できません';return;}
  const sink=-tv.dot(trial.V,up);if(-q.lift<Math.max(150,sink*10)){trial.warn='地表に接近中';if(sink>0||tv.len(trial.V)<30)return;}
  if(tv.len(trial.V)>30)for(let t=1;t<=10;t++){const p=tv.add(trial.P,trial.V,t);if(trialLandAt(p)+keep+box[1]>tv.len(p)-trialSys().planet.radius){trial.warn='前方に地形：上昇してください';return;}}
@@ -11755,7 +11772,7 @@ function trialWingStep(dt){
 // 2026-12-26 (user「ゴザンティを作って実際にAT-ATやTIEを吊るせるように」; docs/docking-clamps-2026-12-26.md). The button 吊り荷 hangs designs under the ship's clamps (Core clampTake: units of the battle that ride with their host, and
 // can be hit there), and lets them go: a craft falls clear and joins the ship's wing (it attacks; recalled, it comes back under the clamp), a walker is set down from a low hover: it falls the last metres, stands and walks clear.
 // The ship moves with the mass that hangs under it. What its repulsorlift cannot bear is not taken: a design carries the lift for its own mass and its planned load (Core REPULSORLIFT).
-const TRIAL_SLING={keep:.6/* ★ m of air under a load at the lowest */,drop:8/* ★ m: the most a walker falls onto its feet */,speed:15/* ★ m/s over the ground, at most, as it is let go */,sink:4/* ★ m/s */,tilt:.97/* ★ cosine: the ship hangs level */,wait:1.6/* s on its feet before it walks */,clear:35/* ★ m it walks beyond the ship's length */,gap:6/* ★ m it keeps behind another */};
+const TRIAL_SLING={keep:.6/* ★ m of air under a load at the lowest */,drop:8/* ★ m: the most a walker falls onto its feet */,speed:15/* ★ m/s over the ground, at most, as it is let go */,sink:4/* ★ m/s */,tilt:.97/* ★ cosine: the ship hangs level */,wait:1.6/* s on its feet before it walks */,clear:35/* ★ m it walks beyond the ship's length */,gap:6/* ★ m it keeps behind another */,inside:.25/* ★ of a walker's height: a ship whose hull or legs reach lower than that beside it holds it in: it waits for the ship to rise */};
 const trialSlingClamps=(p=trial.p)=>(p?.mouths||[]).filter(m=>m.clamp);
 const trialSlingCan=()=>trialCanSpawn()&&!trialFlyingCraft()&&trialSlingClamps().length>0;
 function trialSlingHeld(h=trial.battle?.me){return h&&trial.battle?trial.battle.b.units.filter(u=>!u.dead&&u.docked?.hung&&u.docked.host===h.id):[];}
@@ -11767,7 +11784,7 @@ function trialSlingPose(u){
 }
 // How far what hangs under the ship reaches below its own hull (m).
 function trialSlingReach(){
- const b=trial.asset?.geometry?.bounds,c=trial.asset?.geometry?.center,l=trialSlingHeld();if(!l.length||!b)return 0;let y=0;for(const u of l)y=Math.max(y,(u.p.height||u.p.len*.2)/2-(u.docked.local?.[1]||0));return Math.max(0,y-(c[1]-b[1]));
+ const b=trial.asset?.geometry?.bounds,c=trial.asset?.geometry?.center,l=trialSlingHeld();if(!l.length||!b)return 0;let y=0;for(const u of l)y=Math.max(y,(u.p.height||u.p.len*.2)/2-(u.docked.local?.[1]||0));return Math.max(0,y-(c[1]-b[1]-trialFoilRise()));
 }
 // The same over uneven ground: how far the ship must rise for its loads (q: for its hull, trialLandUnder).
 function trialSlingUnder(q){for(const u of trialSlingHeld()){const w=trialSlingPose(u),l=w&&trialLandUnder(w.P,w.R,[u.p.len/2,(u.p.height||u.p.len*.2)/2,(u.p.width||u.p.len*.5)/2],TRIAL_SLING.keep);if(l&&l.lift>q.lift)q=l;}return q;}
@@ -11844,9 +11861,9 @@ function trialSlingDrop(all){
  if(n){trialSlingMass(me);spaceOrders(trial.battle.b);spaceRefresh();}toast(n?`${n>1?n+' つ':esc(name)} を放しました${why?`（残り：${why}）`:''}`:why);trialSlingRender();
 }
 function trialSlingFree(u){
- const B=trial.battle,me=B.me,q=trialSlingPose(u),walks=trialSlingWalks(u);if(!C.clampRelease(me,u,walks?0:C.CLAMP_DROP))return;sndAt(walks?'dock':'launch',q.P,{gain:.5,near:200,far:4000});
+ const B=trial.battle,me=B.me,q=trialSlingPose(u),walks=trialSlingWalks(u),m=trialSlingClamps(me.p).find(m=>m.clamp===u.docked.hatch),geo=trial.asset?.geometry,inside=!!(m&&geo?.bounds)&&m.p[1]+m.box[2]+geo.center[1]-geo.bounds[1]>(u.p.height||0)*TRIAL_SLING.inside;if(!C.clampRelease(me,u,walks?0:C.CLAMP_DROP))return;sndAt(walks?'dock':'launch',q.P,{gain:.5,near:200,far:4000});
  if(!walks){const W=trial.wing||(trial.wing={busy:false,n:0,recall:false});W.recall=false;u.wing={home:me.id,recall:false,aboard:null,clear:TRIAL_WING.clear};spaceLog('クランプから発進',u);return;}
- u.order={...u.order,type:'hold',target:null};u.trialStatic=true;const a=flightAsset(u.key),k=trialSlingLegs(u,a,q),s=u.sling={P:q.P,R:q.R,V:[...trial.V],h:0,t:0,state:'fall',walk:null};
+ u.order={...u.order,type:'hold',target:null};u.trialStatic=true;const a=flightAsset(u.key),k=trialSlingLegs(u,a,q),s=u.sling={P:q.P,R:q.R,V:[...trial.V],h:0,t:0,state:'fall',walk:null,inside,host:me.id};
  if(k){const G=a.geometry,state=[];s.asset=a;s.rig={rig:G.rig,state,T:C.Motion.place(G.rig,[],state),at:null};s.turrets=(G.turrets||[]).map(trialTurretState);s.launchers=[];s.walk=k;trialWalkLand([],true,k);trialWalkPose(s);}else{const up=tv.norm(q.P);s.stand=(u.p.height||0)/2;s.R=trialFrame(trialCol(q.R,0),up);s.P=tv.scale(up,trialSys().planet.radius+trialSlingGround(q.P)+s.stand);}
  const up=tv.norm(s.P);s.h=Math.max(0,tv.dot(tv.sub(q.P,s.P),up));s.v=tv.dot(trial.V,up);s.on=[...s.P];s.P=tv.add(s.P,up,s.h);spaceLog('クランプから降ろす',u);
 }
@@ -11858,13 +11875,18 @@ function trialSlingFrame(dt){
    // It keeps the ship's way over the ground until it is down.
    const up0=tv.norm(s.on),V=tv.add(s.V,up0,-tv.dot(s.V,up0)),go=tv.scale(V,dt),g=tv.len(C.planetGravity({center:[0,0,0],radius:trialSys().planet.radius},s.on));s.v-=g*dt;s.h+=s.v*dt;const down=s.h<=0&&s.v<=0;if(down)s.h=0;
    if(k){k.G=tv.add(k.G,go);trialWalkLand([],true,k);trialWalkPose(s);}else{const p=tv.add(s.on,go),up=tv.norm(p);s.P=tv.scale(up,trialSys().planet.radius+trialSlingGround(p)+s.stand);}
-   s.on=[...s.P];s.P=tv.add(s.P,tv.norm(s.P),s.h);if(down){s.state='stand';s.t=0;s.from=[...s.P];s.hit=-s.v;if(k)k.w.feet.forEach((_,i)=>trialFootfall(i,k));u.velocity=[0,0,0];spaceLog('着地',u);}
-  }else if(s.state==='stand'){if(s.t>=TRIAL_SLING.wait)s.state=k?'walk':'still';}
+   s.on=[...s.P];s.P=tv.add(s.P,tv.norm(s.P),s.h);if(down){s.state='stand';s.t=0;s.from=[...s.P];s.hit=-s.v;if(k)k.w.feet.forEach((_,i)=>trialFootfall(i,k));u.velocity=[0,0,0];spaceLog('着地',u);if(s.inside)toast('着地しました。船が上がると、歩いて離れます');}
+  }else if(s.state==='stand'){if(s.t>=TRIAL_SLING.wait&&!trialSlingInside(u))s.state=k?'walk':'still';}
   else if(s.state==='walk'){
    const far=tv.len(tv.sub(s.P,s.from)),stop=far>trial.p.len+TRIAL_SLING.clear||s.t>240,wait=!stop&&trialSlingAhead(u),w=k.w;for(let left=Math.min(dt,.5);left>1e-9;){const d=Math.min(.1,left);left-=d;const r=C.Motion.step(w,d,stop||wait?0:.8,0),f=trialCol(k.F,0),G=tv.add(tv.add(k.G,f,r.ahead),trialCol(k.F,2),r.side),up=tv.norm(G);
      k.G=tv.scale(up,trialSys().planet.radius);k.F=trialFrame(trialRot(f,trialCol(k.F,1),r.turn),up);if(trialLandKind()!=null){const n=trialWalkGround(k.G,trialCol(k.F,0),k);if(n.off>w.rough||n.deep>WALK_LAND.deep*w.h)s.t=1e9;}trialWalkLand(r.falls,false,k);for(const i of r.falls)trialFootfall(i,k);}
    trialWalkPose(s);if(stop&&w.go<=0&&w.amp<=0)s.state='still';}
   trialSlingSet(u);}
+}
+// Whether the ship it hung in (a barge with walls about it, a carryall's legs) still stands round it: it waits until the ship has risen off it, or gone.
+function trialSlingInside(u){
+ const s=u.sling,B=trial.battle,b=trial.asset?.geometry?.bounds,c=trial.asset?.geometry?.center;if(!s?.inside||!b||B.me?.id!==s.host||B.me.dead)return false;const up=tv.norm(s.P),d=tv.sub(trial.P,s.P),h=tv.dot(d,up);
+ return h-(c[1]-b[1]-trialFoilRise())<(u.p.height||0)/2+.5&&tv.len(tv.add(d,up,-h))<(u.p.len+trial.p.len)/2;
 }
 // Whether another load stands, or still hangs, close ahead of it: it waits there.
 function trialSlingAhead(u){
@@ -16981,7 +17003,7 @@ const VOY_EMIT = [['normal', '通常'], ['low', '低放射'], ['high', '高出�
 const VOY_EMIT_NOTE = {normal: '通常：散逸装置を通常に運転し、能動センサーを使います。', low: '低放射：散逸装置を絞って出力を抑え、能動センサーを止めます。廃熱は蓄熱され、蓄熱が限界に近づくと通常運転に戻ります。', high: '高出力：炉を過負荷気味に回し、能動センサーを強めます。廃熱と放射が増えます。', emerg: '緊急散逸：散逸装置を過駆動して蓄熱を一気に放出します。最も目立ちます。蓄熱が抜けると通常に戻ります。'};
 function liveHeatHTML(u){const h=C.heatStatus(u);if(!h)return '';return `<p class="vs-sub">全艦蓄熱 ${Number(h.qJ).toExponential(3)} / ${Number(h.capacityJ).toExponential(3)} J（${Math.round(h.peak*100)}%） · 出力上限 ${Math.round(h.outputFactor*100)}%</p>${!h.online?`<p class="note warn">全艦停電 · 復旧作業 ${Math.round(h.restartWork*100)}% · 乗員充足率 ${Math.round(h.crewFraction*100)}%（蓄熱90%以下で再起動）</p>`+(u.heatGov?.active?`<p class="vs-sub">熱制御中 · 推力 ${Math.round(u.heatGov.engine*100)}% · 砲の充電 ${Math.round(u.heatGov.weapon*100)}%</p>`:''):''}${h.damageLimit<1?'<p class="note warn">熱損傷の出力制限は修理完了まで継続します。</p>':''}`;}
 function voySensHTML(list) {
- if (!list.length) return '';const em = voyCommon(list, u => C.emconOf(u)), foils = list.filter(u => u.p.foils?.length), fm = voyCommon(foils, u => u.order.foil || 'auto');
+ if (!list.length) return '';const em = voyCommon(list, u => C.emconOf(u)), foils = list.filter(u => u.p.foils?.some(f => !f.land)), fm = voyCommon(foils, u => u.order.foil || 'auto');
  let h = `<p class="vs-sub">放射管理</p><div class="vs-acts">${VOY_EMIT.map(([k, n]) => `<button type="button" class="btn sm${em === k ? ' on' : ''}" data-vemit="${k}">${n}</button>`).join('')}</div>`;
  if (list.length === 1) { const u = list[0], sg = R.unitSig(u), hs = C.heatStatus(u); h += `<p class="vs-sub">放射：ニュートリノ ${fW(sg.nu)} · 赤外 ${fW(sg.ir)} · 電磁 ${fW(sg.em)}</p>${hs ? liveHeatHTML(u) : ''}`; }
  if (em) h += `<p class="note">${VOY_EMIT_NOTE[em]}</p>`;

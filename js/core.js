@@ -12579,7 +12579,7 @@ function fleetProfile(S,name,ship){
  // v23 The power + heat network, grouped onto the combat modules (heatProfileOf; old profiles: heatLegacy).
  if(ship&&S.heat){const H=heatProfileOf(out,S);if(H)out.heat=H;}
  // v25 S-foils (hull section of the hinge, deploy time, jam threshold), the sensor suite and the radar cross-section
- if(ship&&S.wings?.length){const [X0,X1]=shipSpan(ship),cuts=hullSectionShares(ship).cuts,fs=S.wings.filter(x=>x.foil);if(fs.length)out.foils=fs.map(x=>({id:x.id,n:x.name+' #'+x.id,T:x.T,sec:heatSec(x.pivot?.[0]??(X0+X1)/2,X0,Math.max(1,X1-X0),cuts),jam:+x.jamAt.toFixed(3)}));}
+ if(ship&&S.wings?.length){const [X0,X1]=shipSpan(ship),cuts=hullSectionShares(ship).cuts,fs=S.wings.filter(x=>x.foil);if(fs.length)out.foils=fs.map(x=>({id:x.id,n:x.name+' #'+x.id,T:x.T,...(x.land?{land:true}:{}),sec:heatSec(x.pivot?.[0]??(X0+X1)/2,X0,Math.max(1,X1-X0),cuts),jam:+x.jamAt.toFixed(3)}));}
  if(S.sens)out.sens={...S.sens};if(S.dims)out.sigma=Math.round((S.dims[0]*S.dims[2]+S.dims[1]*S.dims[2]+S.dims[0]*S.dims[1])/3);
  return referenceSpeedProfile(out,ship?.reference||S.reference||'');
 }
@@ -19821,7 +19821,7 @@ function craftCombat(ship,S,options={}){
 function craftPowerProfile(ship,S){
  if(ship?._client)adoptStorePlant(ship,S?.storePlant);if(storePassOpen(ship)){try{return craftPowerProfile(ship,S);}finally{storePassClose(ship);}}/* 2026-12-23 #192 */
  const p={name:ship.name||'設計機',modules:fleetModules(ship,S),energyModel:{version:ship.surfaces?.mode==='strict'?1:0,eta:ENERGY_MODEL.eta},D:Math.max(0,S.shieldP||0)/TT*K.deflect,shieldBuffer:Math.max(0,S.shieldCapacity||0)/TT,...(Number.isFinite(S.shieldDissipationW)?{shieldDissipationW:Math.max(0,S.shieldDissipationW)}:{}),wCap:0,fuel:fuelProfileFromStats(S),crewCapacity:Math.max(0,S.crew||0),crewNeed:Math.max(0,S.crew||0),crewMax:Math.max(0,S.crew||0)/* 2026-12-06 same rule as fleetProfile (physics review): the needed crew is aboard */,crewHoused:Math.max(0,S.crewInLiving??S.crewAboard??S.crew??0),troopSeats:Math.max(0,S.seatTroops||0)/* 2026-12-16 #135 physics review round 5 */,hp:Math.max(1,S.hp||1),len:S.dims?.[0]||ship.hull.L,width:S.dims?.[1]||ship.hull.W,height:S.dims?.[2]||ship.hull.H};
- if(S.wings?.some(x=>x.foil))p.foils=S.wings.filter(x=>x.foil).map(x=>({id:x.id,n:x.name||'S-foil',T:x.T,sec:-1,jam:Math.max(0,x.jamAt||0)}));
+ if(S.wings?.some(x=>x.foil))p.foils=S.wings.filter(x=>x.foil).map(x=>({id:x.id,n:x.name||'S-foil',T:x.T,...(x.land?{land:true}:{}),sec:-1,jam:Math.max(0,x.jamAt||0)}));
  if(ship._referencePhysicalRevision)p.referencePhysicalRevision={...ship._referencePhysicalRevision};
  attachShipPowerProfile(p,ship,S);if(S.storeRun)p.fuel.parts=storeFuelParts(S,p.modules)/* #192 */;p.profileVersion=FLEET_PROFILE_VERSION;p.tankContentKg=Math.max(0,S.tankContentT||0)*1000/* as fleetProfile: what a craft's tanks hold is no structure (regression re-review 2026-12-05) */;const planning=Math.max(0,Math.min(p.propulsion?.ratedAccelMps2||0,p.propulsion?.accelerationLimitMps2||0))/G0;p.maxSpeed=planning>0?sublightMGLT(planning,engineDepthRatio(ship))*MGLT.ms/* 2026-12-16 J12-c-0 第2弾 (user「まず小型機の出力制限等を無くすところなど設計上同じにするところから」): the ships' rule (was craftSpeed for a craft) */:0;p.turnRate=planning>0?designTurnRate(S,p.len,planning):0;/* 2026-12-03 the fleet profile's rule (designTurnRate) */const H=heatProfileOf(p,S);if(H)p.heat=H;return referenceSpeedProfile(p,ship.reference||'');
 }
@@ -22432,7 +22432,7 @@ function heatStatus(u){const H=heatProfile(u?.p),h=shipHeatUpdate(u);if(!h)retur
 const CRAFT_HEAT={burst:1,throttleAt:.70,floor:.60,max:1,strafeS:4,minDown:.01,def:{up:0,upS:0,down:.05,T:0}};
 function craftHeat(S){
  const N=S?.heat?.net;if(!N?.src?.length)return null;const capacityJ=heatMassT(S)*1000*HEAT.qAllowJPerKg;if(!(capacityJ>0))return null;
- const D=N.src.map(x=>x.rated?.combat||0),gen=D.reduce((a,b)=>a+b,0),L=N.links.filter(l=>l.s>=0&&l.d>=0),left=caps=>Math.max(0,gen-heatSolve(D,caps,L).used.reduce((a,b)=>a+b,0)),foil=(S.wings||[]).filter(w=>w.foil),T=foil.length?Math.max(...foil.map(w=>w.T||0)):0;
+ const D=N.src.map(x=>x.rated?.combat||0),gen=D.reduce((a,b)=>a+b,0),L=N.links.filter(l=>l.s>=0&&l.d>=0),left=caps=>Math.max(0,gen-heatSolve(D,caps,L).used.reduce((a,b)=>a+b,0)),foil=(S.wings||[]).filter(w=>w.foil&&!w.land),T=foil.length?Math.max(...foil.map(w=>w.T||0)):0;
  return {capacityModel:'whole-ship-mass',capacityJ,massKg:heatMassT(S)*1000/* regression review 2026-12-05: the same mass the capacity is made from */,up:left(N.dis.map(d=>d.cap))/capacityJ,upS:left(N.dis.map(d=>d.cap*(d.fo>=0?d.cs:1)))/capacityJ,down:0,T};
 }
 function cleanCraftHeat(h){if(!h||typeof h!=='object')return null;const n=(v,hi)=>Number.isFinite(v)?clamp(v,0,hi):0;const o={up:n(h.up,10),upS:n(h.upS,10),down:Math.max(CRAFT_HEAT.minDown,n(h.down,10)),T:n(h.T,600)};if(o.upS<o.up)o.upS=o.up;return o;}
@@ -22464,6 +22464,8 @@ function squadHeatStep(s,H,firing,battle,dt){H=H||CRAFT_HEAT.def;s.foil=H.T>0?cl
 // are masked (WING.stowK: lower maximum capacity) and their IR/EM is partly hidden (WING.shade). The flow
 // through them at a load they can carry either way does not change, so deploying does not in itself
 // raise the signature (§11).
+// Landing wings (wing.land, 2026-12-26: the Chi-class dropship, the Lambda and Sentinel shuttles): the same hinge, but flight
+// is its deployed pose, in battle or out of it, and it folds only to come down on the ground (js/app.js trialFoilLanding).
 // ============================================================
 const WING={
  expose:.85,
@@ -22768,7 +22770,7 @@ function mirrorWingMembers(w,ship,key){remapWingMembers(w,id=>ship.parts?.find(p
 function normalizeWing(w){
  if(!w||typeof w!=='object')return undefined;const f=(v,lo,hi,d)=>Number.isFinite(v)?clamp(v,lo,hi):d;
  const o={thermal:w.thermal==='low'?'low':'high',feed:f(w.feed,0,2,1),reinf:f(w.reinf,0,1,0)};if(w.solar===true)o.solar=true;
- if(w.foil===true){o.foil=true;o.axis=Object.hasOwn(FOIL_AXES,w.axis)?w.axis:'x';o.stow=f(w.stow,-WING.maxAngle,WING.maxAngle,0);o.open=f(w.open,-WING.maxAngle,WING.maxAngle,15);o.T=f(w.T,.1,600,WING.actT);
+ if(w.foil===true){o.foil=true;o.axis=Object.hasOwn(FOIL_AXES,w.axis)?w.axis:'x';o.stow=f(w.stow,-WING.maxAngle,WING.maxAngle,0);o.open=f(w.open,-WING.maxAngle,WING.maxAngle,15);o.T=f(w.T,.1,600,WING.actT);if(w.land===true)o.land=true;
   if(Array.isArray(w.pivot)&&w.pivot.length===3&&w.pivot.every(Number.isFinite))o.pivot=w.pivot.map(v=>clamp(v,-DESIGN_LIMITS.coordinate,DESIGN_LIMITS.coordinate));const members=normalizeWingMembers(w.members);if(members)o.members=members;}
  return o;
 }
@@ -22849,13 +22851,13 @@ function wingSamples(p,max=240){
 function foilSweep(ship,w){
  if(!isFoil(w))return null;const W=w.wing,F=foilFrame(ship,w),M=wingMembers(ship,w),movers=new Set([w,...M.structs,...M.parts]);
  const b=wingBounds(w),span=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2]),tol=Math.max(WING.rootTol*span,.02);
- const others=ship.parts.filter(q=>isShapePart(q)&&!movers.has(q)&&!(isFoil(q))),otherFoils=ship.parts.filter(q=>q!==w&&isFoil(q)).map(q=>({q,F:foilFrame(ship,q),b:partAABB(q)}));
+ const otherFoils=ship.parts.filter(q=>q!==w&&isFoil(q)).flatMap(q=>{const F=foilFrame(ship,q);return [q,...wingMembers(ship,q).structs.filter(s=>!movers.has(s))].map(s=>({q:s,w:q.wing,F,b:partAABB(s)}));}),carried=new Set(otherFoils.map(o=>o.q))/* 2026-12-26 what another foil carries moves with it */,others=ship.parts.filter(q=>isShapePart(q)&&!movers.has(q)&&!carried.has(q));
  const boxes=others.map(q=>({q,b:partAABB(q)})),fitB=ship.fits.filter(f=>!M.fits.includes(f)&&!f.float).map(f=>{try{return {f,b:fitAABB(f)};}catch(e){return null;}}).filter(Boolean);
  const inBox=(q,bb)=>q[0]>=bb[0]&&q[0]<=bb[3]&&q[1]>=bb[1]&&q[1]<=bb[4]&&q[2]>=bb[2]&&q[2]<=bb[5];
  const hit=(q,t)=>{if(!ship.hull.assembly&&v3InHull(ship,q)&&!solidCutsContain(ship,q))return {k:'hull',name:'船体'};
   for(const {q:s,b:bb} of boxes)if(inBox(q,bb)&&unpiercedInStruct(s,q))return {k:'struct',id:s.id,name:partLabel(s)+' #'+s.id};
   for(const {f,b:bb} of fitB)if(inBox(q,bb))return {k:'fit',id:f.id,name:(FITS[f.k]?.short||FITS[f.k]?.name)+' #'+f.id};
-  for(const o of otherFoils){const a=o.q.wing.stow+(o.q.wing.open-o.q.wing.stow)*t,back=foilAt(o.F,o.q,q,o.q.wing.open-(a-o.q.wing.open));if(inBox(back,o.b)&&unpiercedInStruct(o.q,back))return {k:'foil',id:o.q.id,name:partLabel(o.q)+' #'+o.q.id};}
+  for(const o of otherFoils){const a=o.w.stow+(o.w.open-o.w.stow)*t,back=foilAt(o.F,{wing:o.w},q,o.w.open-(a-o.w.open));if(inBox(back,o.b)&&unpiercedInStruct(o.q,back))return {k:'foil',id:o.q.id,name:partLabel(o.q)+' #'+o.q.id};}
   return null;};
  const pts=[];for(const m of movers)for(const s of wingSamples(m,m===w?240:24))if(len(sub(s,F.pv))>tol&&!hit(s,1))pts.push(s);
  const out={hits:[],steps:WING.sweep,points:pts.length};
@@ -22887,7 +22889,7 @@ function wingStatsRaw(ship,S){
   const Tref=WING.actT*Math.sqrt(Math.max(.1,span)/10),act=W.foil?(m0+mCarry)*WING.actK*Math.sqrt(Tref/Math.max(.1,W.T)):0,sweep=W.foil?foilSweep(ship,w):null;
   const convM3=wingConverterM3(w),convMass=convM3*(PARTS.hdis?.dens||0)*STRUCTURE_MASS_FACTOR/* 2026-12-21 #170: equipment, as the converter part itself */;
   extra+=feed+reinf+act+convMass;
-  out.push({id:w.id,name:partLabel(w),foil:!!W.foil,solar:!!W.solar,solarP:solarPower(w),area:solarArea(w),vol:V,mass:m0,converterM3:convM3,converterMass:convMass,feed:W.feed,feedMass:feed,reinf:W.reinf,reinfMass:reinf,act,T:W.foil?W.T:0,axis:W.axis||null,stow:W.stow??null,open:W.open??null,
+  out.push({id:w.id,name:partLabel(w),foil:!!W.foil,...(W.foil&&W.land?{land:true}:{}),solar:!!W.solar,solarP:solarPower(w),area:solarArea(w),vol:V,mass:m0,converterM3:convM3,converterMass:convMass,feed:W.feed,feedMass:feed,reinf:W.reinf,reinfMass:reinf,act,T:W.foil?W.T:0,axis:W.axis||null,stow:W.stow??null,open:W.open??null,
    pivot:W.foil?wingPivot(ship,w).map(v=>+v.toFixed(2)):null,span,jamAt:WING.jamAt*(1-.5*W.reinf),dis:ds.map(d=>({id:d.part,k:d.k,cap:d.cap,capS:d.cap*(d.cs??1)})),capOpen:capO,capStow:capS,
    parts:M.parts.map(q=>q.id),structs:M.structs.map(q=>q.id),fits:M.fits.map(f=>f.id),hits:sweep?.hits||[]});}
  S.wings=out;S.wingMass=extra;
@@ -23449,7 +23451,7 @@ function mountedFireShare(u,key){const M=u?.p?.surface?.rig?u.p.surface.mounts:n
 // ---------- S-foils in battle ----------
 // A profile carries its S-foils (p.foils: hull section, deploy time, jam threshold); a unit keeps each one's
 // deploy state u.fo.d[i] (0 stowed … 1 deployed) and whether it is jammed. want(i) → 0/1.
-function foilInit(u){const n=u.p?.foils?.length||0;if(!n)return null;return u.fo={d:new Array(n).fill(0),jam:new Array(n).fill(false),want:new Array(n).fill(0)};}
+function foilInit(u){const n=u.p?.foils?.length||0;if(!n)return null;const d=u.p.foils.map(f=>f.land?1:0)/* landing wings fly deployed */;return u.fo={d,jam:new Array(n).fill(false),want:d.slice()};}
 function foilStep(u,dt,want,ev){
  const F=u.p?.foils;if(!F?.length)return;const s=u.fo||foilInit(u);
  for(let i=0;i<F.length;i++){const f=F[i];if(s.jam[i])continue;const sec=u.sec?.[f.sec];if(sec&&(sec.s<sec.max*f.jam||u.secLost?.includes(f.sec))){s.jam[i]=true;ev?.(`${f.n}：Sフォイル駆動部が損傷・固着（${Math.round(s.d[i]*100)}% 展開）`);continue;}
@@ -24244,7 +24246,7 @@ if(world&&cached?.world===world&&cached.time===time)return C.propulsionMotion(u)
  const wing=world?.wings?.get(s.wing),firing=s.weaponDemand===true||(!!s.ind&&!s.indRun&&s.indJoin==null)/* 2026-12-03 its craft are in an air fight (airFight); on an attack run the wing's phase and the strafe decide, as for a formation */||wing?.phase==='run'||!!wing?.engaged||(s.dogfight!=null&&Number.isFinite(time)&&s.dogfight>=time-Math.max(0,dt))||(s.strafeT>time),g=u.p.grid,weapons=firing?Math.max(0,g.Dw||0)*squadLaserK(s):0;
  const gov=C.heatGovernor(u);u.heatGov=gov;const allocation=C.allocateShipPower(u,C.fleetSystems(u),{throttle:u.maneuver,motionScale:C.motionScaleOf(u)/* 2026-12-16 J12-c-0 第4弾: stowed, the physical scale, as fleetPowerStep asks */,shields:(profile.shieldBuffer>0||g.Ds>0)&&u.shield<u.shieldMax*.999?g.Ds:0,shieldGovernor:gov.shield/* 2026-12-11 (physics review): the thermal governor, as the fleet step, the trial and the escorts (grid.Ds is now the whole output) */,weapons,weaponFireW:weapons},dt,'balanced');s.weaponPowerK=weapons>0?clamp((allocation.got.weapons||0)/weapons,0,1):0;
  if(dt>0){const cooling=allocation.cooling||{};u.noJump=!s.hyperPreparing;/* 2026-12-26 */C.hyperChargeStep(u,allocation.P,(allocation.got?.draw||0)+(cooling.sourceDraw??cooling.draw??0),dt);s.hyperE=u.hyperE;}
- const H=C.heatProfile(u.p),nf=Math.max(Math.min(C.DESIGN_LIMITS.parts,u.p.foils?.length||0),...(H?.dis||[]).map(d=>Number.isInteger(d.fo)&&d.fo>=0&&d.fo<C.DESIGN_LIMITS.parts?d.fo+1:0));if(nf>0){u.fo=u.fo||{d:new Array(nf).fill(0),jam:new Array(nf).fill(false),want:new Array(nf).fill(0)};for(let i=0;i<nf;i++)u.fo.d[i]=u.fo.want[i]=Number.isFinite(s.foil)?clamp(s.foil,0,1):0;}
+ const H=C.heatProfile(u.p),nf=Math.max(Math.min(C.DESIGN_LIMITS.parts,u.p.foils?.length||0),...(H?.dis||[]).map(d=>Number.isInteger(d.fo)&&d.fo>=0&&d.fo<C.DESIGN_LIMITS.parts?d.fo+1:0));if(nf>0){u.fo=u.fo||{d:new Array(nf).fill(0),jam:new Array(nf).fill(false),want:new Array(nf).fill(0)};for(let i=0;i<nf;i++)u.fo.d[i]=u.fo.want[i]=u.p.foils?.[i]?.land?1:Number.isFinite(s.foil)?clamp(s.foil,0,1):0;}
  if(dt>0){if(u.shield<u.shieldMax){const J=(allocation.got.shields||0)*dt;u.shield=Math.min(u.shieldMax,u.shield+J/C.TT*C.K.deflect);}C.heatTick(null,u,dt);C.powerTick(u,dt);}squadPowerLossState(s,u);const motion=C.propulsionMotion(u);if(prepare&&world)SQUAD_POWER_TICKS.set(u,{world,time});s.propulsion=u.propulsion;return motion;
 }
 // v21 Craft of the player's own design fly beside the types above: a carrier's air wing row carries the
@@ -25566,7 +25568,7 @@ function searchOrder(w, side, from) {
 function foilTick(w, sys, us, dt) {
  const fighting = new Map();for (const sd of w.sides) { let on = false; if (!sensorsOn(w)) on = us.some(u => u.side !== sd.id && !u.warp); else for (const c of sd.tc?.values() || []) if (c.sys === sys && markedSt(w, c) >= 2) { on = true; break; } fighting.set(sd.id, on); }
  for (const u of us) { if (!u.p.foils?.length || u.warp) continue; const m = u.order.foil || 'auto', hot = (u.ht?.peak || 0) > .3 || ['high', 'emerg'].includes(C.emconOf(u));
-  C.foilStep(u, dt, () => m === 'open' ? 1 : m === 'close' ? 0 : (!u.out && (fighting.get(u.side) || hot)) ? 1 : 0, text => blog(w, sys, `${u.name}：${text}`, u)); }
+  C.foilStep(u, dt, i => u.p.foils[i].land ? (u.manual ? u.fo?.want?.[i] ?? 1 : 1)/* landing wings: the flown ship's helm folds them */ : m === 'open' ? 1 : m === 'close' ? 0 : (!u.out && (fighting.get(u.side) || hot)) ? 1 : 0, text => blog(w, sys, `${u.name}：${text}`, u)); }
 }
 const EMIT_MODES = ['normal', 'low', 'high', 'emerg'], FOIL_MODES = ['auto', 'open', 'close'];
 

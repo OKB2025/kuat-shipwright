@@ -144,6 +144,27 @@
     "sha256": "c87a9addfe025c977ad52198d19fc7b79a235db67923d24f1ae7449a893acc33"
    }
   },
+  "chi_dropship": {
+   "combat": {
+    "sha256": "02d5445b471c80a03397c1ed37727395ba59ce4fc22f5293519100d4c242c18d"
+   },
+   "design": {
+    "sha256": "df810a209461bf174d29e2119cddee64a5c9097b77b30cd15c961125dd65f502",
+    "jsonSha256": "3495cae5b95aecdfb6f672b26d04b1764b62ff829eef816f77448dd204457471",
+    "blueprintSha256": "d2444b19e4edd338b171b5d0e09765ac6573e1d3cab6d4228fc5e336159c825f"
+   },
+   "prepared": {
+    "sha256": "2cbb38dc261a68f5f27d036d333692193a824d7ec24740c933b47d788c2425b4",
+    "jsonSha256": "59051dc02ba9dd563703fdd3eac93297b9d78fba989176e8127f23abeabb8890"
+   },
+   "listing": {
+    "name": "カイ級重降下艇",
+    "faction": "empire",
+    "len": 148.85,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
   "clone_z_95_remodel": {
    "design": {
     "sha256": "db755092bfff3a8cb2d53fe54fd24aed5139056eb693ffa87638a64214525295",
@@ -321,6 +342,40 @@
     "craft": false
    }
   },
+  "laav_i": {
+   "design": {
+    "sha256": "7272aa2d517dcbca3f4a195c37edb8de3b809af71db536c04c60fe66682ec38a",
+    "jsonSha256": "1845b6e7a546060032beabc75e9370a5f37339830689d4565fccc3c546452c6b",
+    "blueprintSha256": "f28327b2c04c2c00dee9edb2ee3cfebdc3ce80e31bf6134fa366a6e902491a43"
+   },
+   "listing": {
+    "name": "LAAV/i 軽大気圏強襲艇",
+    "faction": "empire",
+    "len": 17.89,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "a01535ff4195fd0bc5406e435aaf23d35573b0e9cb566a9e502aba02523be9a7"
+   }
+  },
+  "lambda_shuttle": {
+   "design": {
+    "sha256": "6d1e1fffbc8896ec67dc7b58e39c1516ef6a89e081044f75ffd796985b06e996",
+    "jsonSha256": "4987810e6a589cc5d9941a18f84dafa4a65717a92366e66aa30c88dcf81fdab5",
+    "blueprintSha256": "24a7f6ba5f1b9c98f70e397eaebae8cd97c3ec4f5a8bd74b01dbfb08896762ec"
+   },
+   "listing": {
+    "name": "ラムダ級T-4aシャトル",
+    "faction": "empire",
+    "len": 20.168,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "5f8cab6da972a2b3b71ef039352f3d42bed72195dfcd5afb8db0a12ea82a9eaa"
+   }
+  },
   "lucrehulk": {
    "combat": {
     "sha256": "169f3a26eb6876739ac532f9737862514b7934e4d7e8b1051087e386269d5a99"
@@ -426,6 +481,23 @@
     "jsonSha256": "6f691b3ca470793e3d55138c68f0743daa3dfd2aa0e2d5f35fee78964a1508a9"
    }
   },
+  "sentinel_lander": {
+   "design": {
+    "sha256": "a84fac4247c40b6349715a6b81c991c8de858a2fdc17d712d80fb0307627225d",
+    "jsonSha256": "fd10fc60e54733c4125ddbe1f646cd0080a90fad12fbe1a11002e29d1f4f755b",
+    "blueprintSha256": "792e3522b7fbc7295d96b4154b0b2d54ca726c444a41e7345805102047889673"
+   },
+   "listing": {
+    "name": "センチネル級上陸艇",
+    "faction": "empire",
+    "len": 38.12,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "62f1efc9d45dfe35e59c95251feee56d37d4431624a7a67e962b9eadbf2f8494"
+   }
+  },
   "tector": {
    "combat": {
     "sha256": "f179d35a390f6173c4c72c6b4aaac906bf9c5846417583fba62a819f5cd36518"
@@ -445,6 +517,23 @@
     "len": 1600,
     "cls": "重スター・デストロイヤー",
     "craft": false
+   }
+  },
+  "theta_barge": {
+   "design": {
+    "sha256": "1d03cae7dea1f71e25bac2ca286bd51c73bc02337fdfed696920330189cd2c36",
+    "jsonSha256": "cc9f28473c9d42c685986ca5cb2a654f37889e4c801430404889ae9b9dc519d6",
+    "blueprintSha256": "e996bbc1a8daf6a6c7e30886d5d02f9ea81cf6198bf9ff1e13eed482599c5470"
+   },
+   "listing": {
+    "name": "シータ級AT-AT降下バージ",
+    "faction": "empire",
+    "len": 54.046,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "6962ef5f9b68dfe86baac29d529a366eb67b9ffc32f131c21ba7ac126ad6cee6"
    }
   },
   "tie_avenger_prototype": {
@@ -674,6 +763,23 @@
    },
    "craft": {
     "sha256": "cdb038757ab737a463522b0128af17d455f0e35558faa07a47dabfc05fb507fd"
+   }
+  },
+  "zeta_carryall": {
+   "design": {
+    "sha256": "f6888dfb421034e1202644698b5ce9809961f6b927ecd3b2e703424a46435079",
+    "jsonSha256": "6ed545509d91aa5c6f8cea5d59cf9dbdfbca734b66b99cd35a4b24e9f9e2fd5e",
+    "blueprintSha256": "f3ca300284197061c4661a4b947d3cc765f7f68e3bacd4c0a6950ca3c3cf534d"
+   },
+   "listing": {
+    "name": "ゼータ級戦術輸送艇",
+    "faction": "empire",
+    "len": 20.636,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "c61f25e41516806cefac45eb9934dcfc614280d4c0010cee5c9012396c78961c"
    }
   }
  }
