@@ -51,7 +51,8 @@ test('the motion reads each solve on the scale it was asked on, also across a ch
 test('the sources: the fleet step, the trial and the boarding pull use the solve\'s own scale',()=>{
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
  assert.match(core,/const want=\{throttle,motionScale:motionScaleOf\(u\),/);assert.match(core,/throttle=hb\?Math\.min\(man\*gov\.engine,hb\.cap\(\)\):man\*gov\.engine/,'the throttle as ordered (2026-12-08)');assert.match(core,/slope=motionScaleOf\(u\)===1&&last\?\.motionScale===1/,'the holding share off the last solve');assert.match(core,/t\.propulsion\?\.motionScale/);
- assert.match(app,/throttle:me\.maneuver\*gov\.engine,motionScale:C\.motionScaleOf\(me\)/);assert.ok(!/stowedEngineThrottle/.test(core+app),'the rule is gone, by name');
+ // 2026-12-26 (user「航空機はだいぶ少ない推力でも大気圏内で最高速度に達してもいいのでは」): the heat governor's factor is the throttle at which the heat balances, so the trial's lever is held to it (the lower of the two) and no longer cut by it; it was throttle:me.maneuver*gov.engine. The scale, which this test is about, is the solve's own as before.
+ assert.match(app,/throttle:Math\.min\(me\.maneuver,C\.clamp\(gov\.engine,0,1\)\)(?:\/\*[^*]*\*\/)?,motionScale:C\.motionScaleOf\(me\)/);assert.ok(!/stowedEngineThrottle/.test(core+app),'the rule is gone, by name');
 });
 // 2026-12-07 user「シールドの回復再展開＝シールドのオンオフ。なのでシールド展開までは最大出力を使って10秒かかる」: stowing switches the field
 // off; deploying switches it on, a refill from 0 on the plant's output (10 s at the whole output, longer when the engines take some).
