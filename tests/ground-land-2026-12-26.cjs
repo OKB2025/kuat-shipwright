@@ -94,10 +94,17 @@ test('no unit goes where it cannot, a vehicle turns at its own rate and goes the
   const land = landOf(kind), sq = squares(land), b = battle({seed: kind * 7, planet: {kind}, land, sides: [{faction: 'empire', ai: true, role: 'attack', forces: [...inf(4), veh('atat', 4), veh('atst', 4), veh('atst', 4)], lift: {craft: [BARGE, SHUTTLE]}}, {faction: 'cis', ai: true, role: 'defend', forces: [...foes, ...inf(3, '予備')]}]}), was = new Map(), all = b.units.filter(u => u.side === 0).reduce((n, u) => n + u.n0, 0);let walked = 0, shots = 0;G.start(b);
   while (!b.result) {
    G.step(b, 1);
+   // 2026-12-26 (user「航空機の編隊をまとめるのと同じ仕組みが車両、ウォーカーの小隊に使えないか」, docs/ground-platoon-2026-12-26.md): the vehicles of a platoon go each by itself (u.line), so it is each of them that is held to this,
+   // and no longer the platoon's own place (u.pos), which moves to the vehicle that is left when only one is.
    for (const u of b.units) {
-    if (!u.landed || !(u.n > 0)) continue;const q = sq[cellAt(u.pos)], p = was.get(u.id);if (u.kind !== 'fort') assert.ok(q.slope <= (u.prof?.climb ?? 35) + 1e-6 && q.deep <= (u.prof?.wade ?? 1) + 1e-6, `${kind}: ${u.id} ${u.key} at ${b.time} s on ${q.slope.toFixed(1)} degrees, ${q.deep.toFixed(1)} m of water`);
-    if (p && u.kind === 'veh') { const d = hyp(u.pos[0] - p[0], u.pos[1] - p[1]), turn = Math.abs(Math.atan2(Math.sin(u.heading - p[2]), Math.cos(u.heading - p[2]))) / RAD, way = Math.atan2(u.pos[1] - p[1], u.pos[0] - p[0]) - u.heading;assert.ok(d <= u.prof.speedMs * 1.001, 'no faster than it walks');assert.ok(turn <= u.prof.turn * 1.001, `${u.key} turned ${turn}`);if (d > .3) { walked++;assert.ok(Math.cos(way) > .4, `${kind}: ${u.key} goes ${way / RAD} degrees off its heading`); } }
-    was.set(u.id, [...u.pos, u.heading]);
+    if (!u.landed || !(u.n > 0)) continue;
+    if (u.kind !== 'veh') { const q = sq[cellAt(u.pos)];if (u.kind !== 'fort') assert.ok(q.slope <= 35 + 1e-6 && q.deep <= 1 + 1e-6, `${kind}: ${u.id} at ${b.time} s on ${q.slope.toFixed(1)} degrees, ${q.deep.toFixed(1)} m of water`);continue; }
+    assert.equal(u.line.length, u.n);
+    for (const car of u.line) {
+     const q = sq[cellAt([car.x, car.y])], p = was.get(car.id);assert.ok(q.slope <= u.prof.climb + 1e-6 && q.deep <= u.prof.wade + 1e-6, `${kind}: ${car.id} ${u.key} at ${b.time} s on ${q.slope.toFixed(1)} degrees, ${q.deep.toFixed(1)} m of water`);
+     if (p) { const d = hyp(car.x - p[0], car.y - p[1]), turn = Math.abs(Math.atan2(Math.sin(car.h - p[2]), Math.cos(car.h - p[2]))) / RAD, way = Math.atan2(car.y - p[1], car.x - p[0]) - car.h;assert.ok(d <= u.prof.speedMs * 1.001, 'no faster than it walks');assert.ok(turn <= u.prof.turn * 1.001, `${u.key} turned ${turn}`);if (d > .3) { walked++;assert.ok(Math.cos(way) > .4, `${kind}: ${u.key} goes ${way / RAD} degrees off its heading`); } }
+     was.set(car.id, [car.x, car.y, car.h]);
+    }
    }
    for (const f of b.fx) if (f.t === b.time && f.k !== 'air') { shots++;const u = b.units.find(x => x.id === f.u), v = b.units.find(x => x.id === f.v);assert.ok(u && v && u.side === f.side && v.side !== f.side && f.n > 0 && typeof f.hit === 'boolean' && Number.isInteger(f.w) && f.w >= -2, JSON.stringify(f)); }
    for (const f of b.falls) assert.ok(['veh', 'inf', 'fort', 'lander'].includes(f.k) && f.n > 0 && f.pos.length === 2 && f.from.length === 2 && b.time - f.t <= 30);
@@ -116,7 +123,7 @@ test('a landing by the clock: in sight, down, the ramp, men and vehicles out one
  while (!b.result && b.time < 1600 && b.units.some(u => u.side === 0 && u.pending > 0)) {
   G.step(b, 1);
   for (const L of b.landers) { if (!seen.has(L.id)) seen.set(L.id, plain(L));assert.ok(b.time <= L.t4 + 6); }
-  for (const u of b.units) if (u.side === 0) { const n = out.get(u.id) || 0;assert.ok(u.n >= n, 'they come out, none goes back');if (u.n > n && !n) { const L = [...seen.values()].find(L => b.time >= L.t2 && b.time <= L.t3 + 1 && L.cargo.some(c => c.u === u.id) && hyp(L.at[0] + Math.cos(L.heading) * (L.dims[0] / 2 + 6) - u.pos[0], L.at[1] + Math.sin(L.heading) * (L.dims[0] / 2 + 6) - u.pos[1]) < 5);assert.ok(L, 'at the foot of a ramp that is down'); }out.set(u.id, u.n); }
+  for (const u of b.units) if (u.side === 0) { const n = out.get(u.id) || 0;assert.ok(u.n >= n, 'they come out, none goes back');if (u.n > n && !n) { const L = [...seen.values()].find(L => b.time >= L.t2 && b.time <= L.t3 + 1 && L.cargo.some(c => c.u === u.id) && hyp(L.at[0] + Math.cos(L.heading) * (L.dims[0] / 2 + 6) - u.pos[0], L.at[1] + Math.sin(L.heading) * (L.dims[0] / 2 + 6) - u.pos[1]) < (u.key === 'atst' ? 25 : 5)/* 2026-12-26 beside the AT-AT before it, which has not walked its own length yet: no two bodies in one place (docs/ground-platoon-2026-12-26.md) */);assert.ok(L, 'at the foot of a ramp that is down'); }out.set(u.id, u.n); }
  }
  const list = [...seen.values()];assert.ok(list.length >= 4, 'two craft fly more than once: ' + list.length);assert.ok(b.units.every(u => !(u.pending > 0)));
  for (const L of list) { const c = Object.fromEntries(L.cargo.map(q => [b.units.find(u => u.id === q.u).key || 'inf', q.m]));assert.equal(L.side, 0);assert.equal(L.key, 'c9979');assert.equal(L.ref, 'x');assert.equal(L.lost, null);assert.ok(Math.abs(L.t1 - L.t0 - 40) < 1e-9 && Math.abs(L.t2 - L.t1 - 8) < 1e-9 && Math.abs(L.t4 - L.t3 - 30) < 1e-9);assert.ok((c.atat || 0) <= 1 && L.cargo.filter(q => !b.units.find(u => u.id === q.u).key).reduce((n, q) => n + q.m, 0) <= 100 + 40 * (c.atat || 0), 'no more than its deck, its seats and those of the AT-AT hold');
