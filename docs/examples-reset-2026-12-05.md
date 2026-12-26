@@ -177,7 +177,7 @@ Providence と Invisible Hand のファイルに入っている原作モデル�
 
 ## シャトルとガンシップ（2026-12-27）
 
-ユーザー「シャトルやガンシップなども製作して」「フラクタルの船があれば追加して」。`theta_barge`・`zeta_carryall`・`chi_dropship`・`laav_i`・`sentinel_lander`・`lambda_shuttle` の 6 隻は、ユーザーの指示でこちらが設計した。詳しくは [shuttles-gunships-2026-12-27.md](shuttles-gunships-2026-12-27.md)。
+ユーザー「シャトルやガンシップなども製作して」「フラクタルの船があれば追加して」。`theta_barge`・`zeta_carryall`・`chi_dropship`・`laav_i`・`sentinel_lander`・`lambda_shuttle`・`jv7_shuttle`・`gamma_transport` の 8 隻は、ユーザーの指示でこちらが設計した。詳しくは [shuttles-gunships-2026-12-27.md](shuttles-gunships-2026-12-27.md)。
 
 ## テストへの影響
 

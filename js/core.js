@@ -19429,7 +19429,7 @@ function craftCrew(ship,S){
  Object.assign(S,{craft:true,weaponCrew:S.weaponCrew||0,droidCrewed:droid&&!crew});
  S.ground=groundStatus(ship,S);
  const bombs=ship.fits.some(f=>f.k==='cbomb'||f.k==='cdrop')||(craftLoadout(ship)?.load||[]).some(l=>l.k==='bomb'&&l.n>0)/* 2026-12-20 #163 (user「爆弾＋重い対艦装備」): a craft that carries bombs is a bomber, whether they drop from a chute (cdrop, the TIE/sa) or ride in its launchers (the Hyena); was the bomb bay (cbomb) alone, so every bundled bomber read as a fighter */,heavy=S.alphaTot+(S.ionTot||0)/3,L=ship.hull.L;
- const role=troops>0?(heavy>=.4?'ガンシップ':L>30?'揚陸艇':'シャトル'):bombs?'爆撃機':droid&&!seats?'ドロイド戦闘機':S.accelG>=4000/* 2026-12-10 #97 a (user「推力に合わせて変える」): follows the thrust (THRUST_SCALE) */&&seats<=1?'迎撃機':seats>=2||heavy>=.3?'重戦闘機':heavy>0?'戦闘機':'非武装艇';
+ const role=troops>0?(heavy>=.4?'ガンシップ':L>30?'揚陸艇':'シャトル'):clampList(ship).length?'揚陸艇'/* 2026-12-27 what hangs vehicles or craft under itself carries them: no fighter of an air wing */:bombs?'爆撃機':droid&&!seats?'ドロイド戦闘機':S.accelG>=4000/* 2026-12-10 #97 a (user「推力に合わせて変える」): follows the thrust (THRUST_SCALE) */&&seats<=1?'迎撃機':seats>=2||heavy>=.3?'重戦闘機':heavy>0?'戦闘機':'非武装艇';
  S.cls={name:shipClassFor(L,ship.shipClass).name,role,hangarFrac:0,craft:true};
   /* 2026-12-16 J12-c-0 第2弾 (user「設計上同じにする」): a craft's warnings are a ship's: no rewrite of the shield warning to info, no craft wording, and no second
     「操縦席がありません」 (the bridge warning counts a cockpit and a droid brain as a bridge for every design, computeStats). */
