@@ -1228,7 +1228,7 @@
   "turning takes way: the speed after a tick of turning is at most what TURN_BLEED and the thrust left allow": "\"undefined\" is not valid JSON"
  },
  "stray-fire-craft.cjs": {
-  "(file)": "Error: 設計見本が見つかりません"
+  "a craft that keeps close to a ship its own side is firing on is not lost to that fire as a matter of course": "thirty seconds beside the target in four battles: lost in 4 (it was lost in all of them within seconds)"
  },
  "structure-material-performance.cjs": {
   "scalar volume sum is bit-identical to the original vector arithmetic": "C.__volume is not a function",
