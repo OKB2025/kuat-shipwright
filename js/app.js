@@ -9333,6 +9333,8 @@ function trialGroundMark(i,first){
 }
 // The height read on the ground: the lowest corner's, in metres up to 10 km.
 function trialGroundText(){const h=trialGroundHeight();return trial.grounded?'接地':h<1e4?`${h<10?h.toFixed(1):num(Math.round(h))} m`:`${(h/1000).toFixed(1)} km`;}
+// 2026-12-26 What stands on its legs or wheels is never off the ground: how the ground lies ahead stands there in the place of the height.
+function trialSlopeText(pitch){const d=Math.round(pitch*180/Math.PI);return !d?'水平':`${d>0?'上り':'下り'} ${Math.abs(d)}°`;}
 // Distances on the ground are read in metres up to a kilometre.
 const trialDistText=d=>trial.ground&&d<1000?`${Math.round(d)} m`:`${(d/1000).toFixed(1)} km`;
 // ---- joints and mounts that move, and walking ----
@@ -9357,12 +9359,18 @@ function trialWalkPose(u=trial/* 2026-12-26 or a vehicle of the ground battle (g
 }
 // One step on foot: the lever is the pace, the rudder turns the vehicle, and a foot stays where it was set down until it is lifted again.
 function trialWalkMove(dt,disabled){
- const k=trial.walk,w=k.w,old=trial.P,lever=typeof trialWalkLever==='function'?(trial.warn='',trialWalkLever(trialThrottleCommand())):trialThrottleCommand(),stop=trial.warn;if(trial.drive&&!lever&&trial.throttle)trial.throttle=0;/* what stops it lets the pace go too: it does not start at full pace once it is turned away */const d=C.Motion.step(w,dt,disabled?0:lever,disabled?0:-trial.rudder/2),f=trialCol(k.F,0),G=tv.add(tv.add(k.G,f,d.ahead),trialCol(k.F,2),d.side),up=tv.norm(G);
+ const k=trial.walk,w=k.w,old=trial.P,cmd=trialThrottleCommand(),q=trial.drive&&Math.abs(cmd)<.02?trialPedals():null,ask=q&&(trial.drive.back||q.go>.05&&!(q.brake>.05))?(trial.drive.back?-.02:.02):cmd/* 2026-12-26 a pedal held against what stops it: why it stands stays on the screen */,lever=typeof trialWalkLever==='function'?(trial.warn='',trialWalkLever(ask)):cmd,stop=trial.warn;if(trial.drive&&!lever&&trial.throttle)trial.throttle=0;/* what stops it lets the pace go too: it does not start at full pace once it is turned away */const d=C.Motion.step(w,dt,disabled?0:lever,disabled?0:-trial.rudder/2),f=trialCol(k.F,0),G=tv.add(tv.add(k.G,f,d.ahead),trialCol(k.F,2),d.side),up=tv.norm(G);
  k.G=tv.scale(up,trialSys().planet.radius);k.F=trialFrame(trialRot(f,trialCol(k.F,1),d.turn),up);if(typeof trialWalkLand==='function')trialWalkLand(d.falls);trialWalkPose();trialPoseLinkMounts();
  trial.V=tv.scale(tv.sub(trial.P,old),1/dt);trial.vf=w.go*w.speed;trial.w=[0,-d.turn/dt,0];trial.t+=dt;trial.thrust=trial.engF=0;trial.warn=typeof trialWalkLever==='function'?stop:'';trial.grounded=true;if(C.aimMotion)trial.aimMotion=C.aimMotion(Math.abs(w.om),0);
- for(const i of d.falls)trialFootfall(i);if(w.wheels)trialRollDust(dt);
+ for(const i of d.falls)trialFootfall(i);if(w.wheels){trialRollCity();trialRollDust(dt);}
  const r=trial.rec,go=trialThrottleCommand();r.top=Math.max(r.top,trial.vf);if(go>0&&!r.run&&w.go<.02)r.run={t0:trial.t,go:0};if(r.run&&(go<r.run.go||go<.999&&go===r.run.go&&w.go>=go-1e-6)/* let back, or left at less than the full lever */)r.run=null;if(r.run){r.run.go=go;if(go>=.999&&w.go>=.98){r.accel=trial.t-r.run.t0;r.run=null;}}
  if(Math.abs(trial.rudder)===2&&w.go>.05&&Math.abs(w.om)>.97){r.turn=2*Math.abs(trial.vf/(w.om*w.turn));r.turnSpeed=trial.vf;}
+}
+// 2026-12-26 On wheels it is soon in the city: the buildings hold it, as they hold a vehicle on its nozzles, and it loses the pace it had into them.
+function trialRollCity(){
+ if(!(typeof trialCityOn==='function'&&trialCityOn()))return;const k=trial.walk,w=k.w,P=trial.P;trialCityHold();const by=tv.sub(trial.P,P);if(!(tv.len(by)>1e-9))return;
+ const v=tv.dot(trial.V,trialCol(k.F,0));k.G=tv.scale(tv.norm(tv.add(k.G,by)),trialSys().planet.radius);if(typeof trialWalkLand==='function')trialWalkLand([],true);trialWalkPose();trialPoseLinkMounts();
+ w.go=w.go>0?C.clamp(v/w.speed,0,w.go):C.clamp(v/w.speed,w.go,0);trial.vf=w.go*w.speed;if(trial.drive&&Math.abs(trial.throttle)>Math.abs(w.go))trial.throttle=w.go;
 }
 // 2026-12-26 On wheels it raises dust behind them, the more the faster it goes.
 function trialRollDust(dt,k=trial.walk){
@@ -9735,10 +9743,10 @@ function trialDriveStep(dt){
  if(w){
   const k=dt/(w.wheels?w.speed:w.period),rate=w.wheels?{up:w.law.accel*k,out:W.roll*k,brake:w.law.brake*k}:{up:k/W.walk.up,out:k/W.walk.out,brake:k/W.walk.brake},aim=d.back?-W.back[w.wheels?'roll':'walk']*q.brake:braking?0:going?q.go:0;
   if(!going||t*q.go<0)t=Math.sign(t)*Math.min(Math.abs(t),d.back?1:Math.abs(w.go)+rate.brake);/* let go before it had the pace it was asked for */
-  t=to(t,aim,aim&&aim*t>=0&&Math.abs(aim)>Math.abs(t)?rate.up:braking?rate.brake*(d.back?1:q.brake):going&&t<0?rate.brake:rate.out);
+  t=to(t,aim,aim&&aim*t>=0&&Math.abs(aim)>Math.abs(t)?rate.up:braking?Math.max(rate.out,rate.brake*(d.back?1:q.brake))/* the brake a little down slows it no less than no pedal */:going&&t<0?rate.brake:rate.out);
  }else{
   // Nozzles: against the way it goes to brake, and gently so with no pedal down, no harder than brings it to a stand within the step.
-  const acc=Math.max(1e-6,trialPropulsionMotion().acc0),stop=k=>-Math.sign(v)*Math.min(k,Math.abs(v)/(acc*dt)),aim=d.back?-W.back.jet*q.brake:braking?stop(q.brake):going?q.go:stop(W.jet.out);t=going||d.back?to(t,aim,W.jet.up*dt):aim;
+  const acc=Math.max(1e-6,trialPropulsionMotion().acc0),stop=k=>-Math.sign(v)*Math.min(k,Math.abs(v)/(acc*dt)),aim=d.back?-W.back.jet*q.brake:braking?stop(Math.max(W.jet.out,q.brake)):going?q.go:stop(W.jet.out);t=going||d.back?to(t,aim,W.jet.up*dt):aim;
   const a=trialAttitude(),s=trialStickInput(),free=Math.abs(s.x)>.05||Math.abs(s.y)>.05;if(!free&&Math.max(Math.abs(a.pitch),Math.abs(a.bank))>.02)trial.level=true;/* it keeps itself level */
   d.sink=trial.grounded||free?0:Math.min(W.sink[1],(d.sink||0)+W.sink[0]*dt);if(d.sink>0)trial.P=tv.add(trial.P,tv.norm(trial.P),-d.sink*dt);/* over a slope that falls away it comes down to its height over the ground again */
  }
@@ -10542,7 +10550,7 @@ function trialMissileStateOf(launchers){/* 2026-12-24 also of the launchers of o
 function trialHudHTML(){
  const G=!!trial.ground,still=!!trial.still,walk=!!trial.walk,sea=x=>G?'':x,moving=x=>still?'':x,drive=!!G&&!still,fly=x=>still||walk?'':x,air=x=>drive?'':fly(x),lever=x=>drive?'':moving(x),own=typeof trialWeaponSets==='function',second=own&&trialWeaponSets().some(s=>s.second),many=own&&trialWeaponMany();/* #181 on the ground: no orbit, star map or other ships; a vehicle that cannot move has no helm */
  return `<div class="th-canopy" aria-hidden="true"></div><div class="th-top"><div class="th-card th-bar"><div class="th-id"><b>${esc(trial.p?.name||ship?.name||'設計艦')}</b><small><span data-th="where">${trialWhere()}</span> <span data-th="clock">T+0:00</span></small></div>
- <dl class="th-read">${moving(`<div><dt>${G?'速度':'速力'}</dt><dd data-th="speed">0</dd></div>`)}<div><dt>方位</dt><dd data-th="head">090°</dd></div><div><dt>高度</dt><dd data-th="alt">160 km</dd></div><div data-th-air hidden><dt>大気</dt><dd data-th="air">0%</dd></div><div data-th-air hidden title="この推力で、ここでの最高速度の9割に届きます。それ以上の推力は、旋回や上昇で失う速さを取り戻すのに効きます。"><dt>巡航推力</dt><dd data-th="aircruise">0%</dd></div><div class="th-att"><dt>ピッチ</dt><dd data-th="pitch">0.0°</dd></div><div class="th-att"><dt>ロール</dt><dd data-th="bank">0.0°</dd></div></dl></div>
+ <dl class="th-read">${moving(`<div><dt>${G?'速度':'速力'}</dt><dd data-th="speed">0</dd></div>`)}<div><dt>方位</dt><dd data-th="head">090°</dd></div><div><dt>${!G?'高度':trial.walk?'傾き':'地面から'}</dt><dd data-th="alt">160 km</dd></div><div data-th-air hidden><dt>大気</dt><dd data-th="air">0%</dd></div><div data-th-air hidden title="この推力で、ここでの最高速度の9割に届きます。それ以上の推力は、旋回や上昇で失う速さを取り戻すのに効きます。"><dt>巡航推力</dt><dd data-th="aircruise">0%</dd></div><div class="th-att"><dt>ピッチ</dt><dd data-th="pitch">0.0°</dd></div><div class="th-att"><dt>ロール</dt><dd data-th="bank">0.0°</dd></div></dl></div>
  <div class="th-actions">${trialFoilButtonHTML()}${trial.rts||G?'':'<button type="button" class="th-btn th-mapbtn" data-trial-cmd="map" aria-expanded="false" aria-controls="thMap" aria-label="星図とハイパードライブ">星図</button>'}<button type="button" class="th-btn th-cambtn" data-trial-cmd="cam" aria-label="視点の切り替え（V）" title="視点の切り替え（V）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span data-th="camq">${trialCamName(trial.camMode)}</span></button><button type="button" class="th-btn snd-btn" data-trial-cmd="mute" data-sound-toggle aria-pressed="false" aria-label="音を切る"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="snd-wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="snd-x" d="M16 9l5 6M21 9l-5 6"/></svg></button><button type="button" class="th-btn th-more" data-trial-cmd="menu" aria-expanded="false" aria-controls="thMenu" aria-label="その他の操作">⋯</button>
  <button type="button" class="th-btn th-exit" data-trial-cmd="exit">${trial.rts?'操艦終了':trial.mode==='battle'&&!trialSandbox()?'戦闘終了':trial.returnTo==='title'?'帰還':'公試終了'}</button>
  <div class="th-card th-menu th-map" id="thMap" hidden></div>
@@ -10618,7 +10626,7 @@ const trialSpeedText=v=>Math.abs(v)>=1e5?`${num(Math.round(v/1000))} km/s`:Math.
 function trialHudUpdate(full){
  const hud=$('#trialHud');if(!hud||!trial.on&&!full)return;trialFoilUpdateControls();const a=trialAttitude(),q=k=>hud.querySelector(`[data-th="${k}"]`),set=(k,v)=>{const e=q(k);if(e&&sourceText(e) !== String(v))e.textContent=v;};
  const v=trial.vf,p=trial.p,max=trialMaxRates(),deg=x=>x*180/Math.PI;
- if(trial.walk)set('speed',trialWalkText(v));else set('speed',trialSpeedText(v));if(typeof trialWeaponHud==='function')trialWeaponHud();set('head',String(Math.round(a.heading)%360).padStart(3,'0')+'°');set('alt',trial.ground?trialGroundText():trialSys().noBody?'—':trial.low&&a.alt<1e4?`${num(Math.round(a.alt))} m`:`${(a.alt/1000).toFixed(1)} km`);if(typeof trialAirHud==='function')trialAirHud(hud,set);
+ if(trial.walk)set('speed',trialWalkText(v));else set('speed',trialSpeedText(v));if(typeof trialWeaponHud==='function')trialWeaponHud();set('head',String(Math.round(a.heading)%360).padStart(3,'0')+'°');set('alt',trial.walk?trialSlopeText(a.pitch):trial.ground?trialGroundText():trialSys().noBody?'—':trial.low&&a.alt<1e4?`${num(Math.round(a.alt))} m`:`${(a.alt/1000).toFixed(1)} km`);if(typeof trialAirHud==='function')trialAirHud(hud,set);
  set('pitch',`${deg(a.pitch)>=0?'+':''}${deg(a.pitch).toFixed(1)}°`);const b=deg(a.bank);set('bank',Math.abs(b)<.05?'0.0°':`${b>0?'右':'左'} ${Math.abs(b).toFixed(1)}°`);
  set('where',trialWhere());trialSelfUpdate(hud);trialHyperUpdate(hud);trialFlightReadouts(hud);
  const s=Math.floor(trial.t);set('clock',`T+${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`);set('cam','視点 '+trialCamName(trial.camMode));set('camq',trialCamName(trial.camMode));
@@ -11619,7 +11627,7 @@ const trialSpawnJumping=()=>!!trial.jump;
 function trialHudRemount(){const hud=$('#trialHud');if(!hud||!trial.on||trial.spectate)return;
  // The controls being held belong to the elements that go away: their release would never arrive.
  /* 2026-11-26 the spawn card stays open over a remount: the trial's targets arrive a few seconds into the flight and remount the HUD, which closed a card the player had just opened (its buttons went away under the finger) */const spawnOpen=!!$('#thSpawn')&&!$('#thSpawn').hidden,weaponsOpen=!!$('#thWeapons')&&!$('#thWeapons').hidden/* 2026-12-24 and so does the weapon list */;
- trial.stick={x:0,y:0};trial.fire=trial.fire2=false;hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);if(spawnOpen){const c=$('#thSpawn');if(c){c.hidden=false;trialSpawnRender();}}if(weaponsOpen)trialWeaponList(true);}
+ trial.stick={x:0,y:0};trial.pedal=null;trial.fire=trial.fire2=false;hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);if(spawnOpen){const c=$('#thSpawn');if(c){c.hidden=false;trialSpawnRender();}}if(weaponsOpen)trialWeaponList(true);}
 function trialSandboxEnd(){const put=!!trial.battle?.b?.units?.some(u=>u.trialSpawned||u.wing)/* ships or craft put out */;trial.mode='trial';trial.battlePlan=null;trial.hitcam=null;trialReset();trialHudRemount();toast(put?'出した艦を片づけ、公試を再開始しました':'公試を再開始しました');}
 // A stationary target holds still and fires nothing: guns, launchers, superweapons (which Core fires and turns the
 // bow for unless order.sw is false) and automatic point defence.
@@ -19729,10 +19737,17 @@ function gsRaise(f) {
 const gsPose = f => { trialWalkPose(f); trialPoseLinkMounts(f); };
 // The ground under one foot of it: [height, height of what stands over it].
 function gsStand(f, x, y) { const q = gs.land.site.uv ? gsFloor(gs.land, x, y) : [0, null], r = f.from ? gsRampAt(f.from, x, y) : null, h = r == null ? q[0] : Math.max(q[0], r); return [h, r == null && q[1] != null ? q[1] : h]; }
+// 2026-12-26 On wheels it goes where Core has the vehicle, which turns there on the spot too: a wheelbase that cannot would circle about its place. The wheels turn round and over as far as it goes.
+function gsRoll(f, dx, dy, d, dir, dt, v) {
+ const k = f.walk, w = k.w, h = Math.atan2(k.F[2], k.F[0]), s = f.from ? Math.min(d, w.speed * .3, 8) * dt : Math.min(d * (1 - Math.exp(-dt * 8)), Math.max(v * 1.5 + 1, d > 8 ? w.speed * 1.3 : 0) * dt), most = Math.max(w.turn, (f.g.u.prof?.turn || 0) * Math.PI / 180 * 1.6) * dt, t = C.clamp(-gsWrap(dir - h), -most, most), f0 = trialCol(k.F, 0), G = k.G; if (!(s > 1e-4) && Math.abs(t) < 1e-5 && !w.on && !f.aims) { f.v = 0; return; }
+ if (d > 1e-4) k.G = tv.scale(tv.norm(gsAt(f.x + dx / d * s, f.y + dy / d * s, 0)), gsR()); k.F = trialFrame(trialRot(f0, trialCol(k.F, 1), t), tv.norm(k.G)); C.Motion.rolled(w, dt, tv.dot(tv.sub(k.G, tv.scale(tv.norm(G), gsR())), f0), t); trialWalkLand([], true, k);
+ [f.x, f.y] = gsMap(k.G); f.h = Math.atan2(k.F[2], k.F[0]); f.v = s / Math.max(dt, 1e-6); gsPose(f);
+}
 // v: how fast its vehicle goes in Core just now, the way dir. Near its place it keeps that pace and only makes up what it is off; farther off it heads for the place.
 function gsWalk(f, tx, ty, dir, dt, v = 0) {
  const k = f.walk, w = k.w, M = C.Motion, [x, y] = gsMap(k.G), dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy), stop = Math.max(2, w.h * .28); if (d > 400) { f.x = tx; f.y = ty; f.h = dir; gsRaise(f); return; }
- const go = v > .05 || d > stop, with1 = v > .05 && d < 15, c = Math.cos(dir), s0 = Math.sin(dir), to = !go ? dir : with1 ? dir + C.clamp((dy * c - dx * s0) / Math.max(6, v * 5), -.6, .6) : Math.atan2(dy, dx), h = Math.atan2(k.F[2], k.F[0]), e = gsWrap(to - h), turn = Math.abs(e) > (go ? .03 : .2) ? C.clamp(-e * 3, -1, 1) * (w.wheels && !w.spot && !go ? 0 : 1) : 0, lever = !go ? 0 : (with1 ? C.clamp((v + (dx * c + dy * s0) / 3) / w.speed, 0, 1) : C.clamp(d / (w.speed * 2.5), .3, 1)) * (w.wheels && !w.spot ? C.clamp(1.25 - Math.abs(e) * .8, .25, 1)/* wheels turn it only on the way */ : C.clamp(1.25 - Math.abs(e) * 1.2, 0, 1)); if (!w.on && !turn && !lever && w.amp <= 0 && !f.aims) { f.v = 0; return; }
+ if (w.wheels) { gsRoll(f, dx, dy, d, dir, dt, v); return; }
+ const go = v > .05 || d > stop, with1 = v > .05 && d < 15, c = Math.cos(dir), s0 = Math.sin(dir), to = !go ? dir : with1 ? dir + C.clamp((dy * c - dx * s0) / Math.max(6, v * 5), -.6, .6) : Math.atan2(dy, dx), h = Math.atan2(k.F[2], k.F[0]), e = gsWrap(to - h), turn = Math.abs(e) > (go ? .03 : .2) ? C.clamp(-e * 3, -1, 1) : 0, lever = !go ? 0 : (with1 ? C.clamp((v + (dx * c + dy * s0) / 3) / w.speed, 0, 1) : C.clamp(d / (w.speed * 2.5), .3, 1)) * C.clamp(1.25 - Math.abs(e) * 1.2, 0, 1); if (!w.on && !turn && !lever && w.amp <= 0 && !f.aims) { f.v = 0; return; }
  const all = dt * (with1 ? 1 + C.clamp((d - 1.5) / 25, 0, .35) : d > 30 ? 1.35 : d > 12 ? 1.12 : 1), n = Math.min(54, Math.ceil(all / .1)), s = all / n; for (let i = 0; i < n; i++) { const r = M.step(w, s, lever, turn), fw = trialCol(k.F, 0), G = tv.add(tv.add(k.G, fw, r.ahead), trialCol(k.F, 2), r.side), up = tv.norm(G); k.G = tv.scale(up, gsR()); k.F = trialFrame(trialRot(fw, trialCol(k.F, 1), r.turn), up); trialWalkLand(r.falls, false, k); for (const j of r.falls) if (gs.speed <= 4 && tv.len(tv.sub(k.G, trial.P)) < 900) trialFootfall(j, k); }
  [f.x, f.y] = gsMap(k.G); f.h = Math.atan2(k.F[2], k.F[0]); f.v = w.go * w.speed; gsPose(f);
 }

@@ -2936,7 +2936,7 @@ function turnKOf(ratio){return Number.isFinite(ratio)?Math.max(.2,Math.sqrt(Math
 // 2026-12-22 #178 (user「脚は円形のアクチュエーターパーツと構造物パーツで作られ、車輪は車輪パーツを作る」): two round parts of the structure's material (all four figures are PARTS.struct's), [diameter, diameter, thickness or width].
 // They are structure: they carry other parts, take armour and weigh as a cylinder of the same size. What they bear, draw and give on the ground is not worked out yet (no rule given).
 addComp('actuator','アクチュエーター','box',PARTS.struct.dens,[150,158,168],'shape','円形の関節。構造物とつないで脚を組み、公試では軸を中心に回って歩く。向きは回転で変える。支えられる重さ・使う電力はまだ計算しない。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
-addComp('wheel','車輪','box',PARTS.struct.dens,[86,90,96],'shape','車体や脚の先に付ける車輪。車軸は常に車体の左右方向。ノズルも歩ける脚もない車両は、3 つ以上の車輪か、左右 1 つずつの車輪で走る。速さは車輪の大きさで決まる。支えられる重さと使う電力はまだ計算しない。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
+addComp('wheel','車輪','box',PARTS.struct.dens,[86,90,96],'shape','車体や脚の先に付ける車輪。車軸は常に車体の左右方向。支えられる重さ・使う電力・地上での速さはまだ計算しない。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
 // 2026-12-24 (user「砲旋回用のパーツを作って」): the mount guns, necks and heads turn on, of the structure's material as the two above.
 addComp('traverse','旋回台','box',PARTS.struct.dens,[164,156,140],'shape','載せた砲・首・頭を、左右と上下に振って狙う円形の台。別の旋回台や関節の上にも置ける。載せられる重さ・使う電力はまだ計算しない。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
 const ROUND_PARTS=Object.freeze({actuator:Object.freeze({defaultSize:Object.freeze([1,1,.6])}),wheel:Object.freeze({defaultSize:Object.freeze([1,1,.4])}),traverse:Object.freeze({defaultSize:Object.freeze([1,1,.3])})});
@@ -8317,7 +8317,9 @@ const storeRunProfile=p=>p?.fuel?.basis==='charge-zone';
 // What the list of parts says of a part. The rows of PARTS are part of the key of the stored figures (profileModelKey), so a sentence added to one would put every
 // bundled figure out of use: what #192 adds stands here.
 const PART_NOTES=Object.freeze({chargeStore:'反応炉のない設計では電源（バッテリー）になり、全出力で 1 時間分の電力を全ての設備へ送ります。',zoneCharge:'反応炉のない設計では電源（バッテリー）になります。'});
-const partDescription=k=>(PARTS[k]?.desc||'')+(PART_NOTES[k]||'');
+// 2026-12-26 A row's sentence that no longer holds is replaced here, for the same reason: vehicles now drive on their wheels.
+const PART_TEXTS=Object.freeze({wheel:'車体や脚の先に付ける車輪。車軸は常に車体の左右方向。ノズルも歩ける脚もない車両は、3 つ以上の車輪か、左右 1 つずつの車輪で走る。速さは車輪の大きさで決まる。支えられる重さと使う電力はまだ計算しない。'});
+const partDescription=k=>(PART_TEXTS[k]??PARTS[k]?.desc??'')+(PART_NOTES[k]||'');
 function plantWasteK(p){return storeRunProfile(p)?0:HEAT.waste.reactor;}/* the heat of making one joule for the grid: a reactor's conversion loss; a store's discharge has none (#156) */
 function storeFuelParts(S,mods){return (S?.mainCharge?.rooms||[]).map(r=>[(mods||[]).findIndex(m=>m.part===r.id&&m.k==='capacitor')/* a box's room can have the number of a deck's heat converter room */,r.tt*TT]);}
 // In battle: a broken room takes its share of what the store held; one that is repaired comes back empty (as mainStoreSync).
@@ -22996,10 +22998,15 @@ const Motion=(()=>{
   const q=rig.roll,W=MOTION.roll,P=q.wheels.map(i=>rig.links[i]),mid=a=>(Math.max(...P.map(l=>l.o[a]))+Math.min(...P.map(l=>l.o[a])))/2,c=[mid(0),rig.ground,mid(2)],home=P.map(l=>[l.o[0]-c[0],l.o[2]-c[2]]),speed=W.speed*Math.sqrt(q.drive),spot=q.two?Math.min(W.spot*RAD,2*W.pivot*speed/q.track):0,bend=q.two?0:2*Math.tan(W.steer*RAD)/q.base,hoop=P.some(l=>l.hoop);
   return {rig,wheels:true,law:W,h:2*q.r,c,home,far:0,speed,bend,spot,turn:spot||Math.min(speed*bend,Math.sqrt(W.side*bend)),climb:Math.tan(W.lean*RAD),rough:W.play*q.r,wade:(hoop?.5/* the body hangs low in its rings */:W.wade)*q.r,period:1,phi:0,on:false,go:0,om:0,amp:0,steer:0,spun:rig.links.map(()=>0),feet:home.map(p=>({x:p[0],z:p[1],yaw:0,up:0,bend:0,p:-1,from:null}))};
  }
+ const roundBy=(w,ahead,t)=>{for(const [i,l]of w.rig.links.entries())if(l.kind==='wheel')w.spun[i]=wrap(w.spun[i]+(ahead+t*(l.o[2]-w.c[2]))/l.r);};
+ // Its wheels where something else moves it (the pictures of the ground battle, which go where the battle has the vehicle): ahead m and turn radians within dt. They turn round and over as they would for that.
+ function rolled(w,dt,ahead,t){
+  if(!(dt>0))return;const v=ahead/dt,most=Math.abs(v)>.3?t/(ahead*w.bend||1e-9):0;w.steer+=clamp((w.spot?0:clamp(most,-1,1))-w.steer,-dt/w.law.lag,dt/w.law.lag);w.go=v/w.speed;w.om=t/dt/w.turn;w.on=ahead!==0||t!==0;w.bent=w.spot?0:w.steer*w.bend;roundBy(w,ahead,t);
+ }
  function rollStep(w,dt,go,turning){
   const W=w.law,out={ahead:0,side:0,turn:0,falls:[]};if(!(dt>0))return out;const u=Math.abs(go||0)>.02?clamp(go,-W.back,1):0,r=Math.abs(turning||0)>.02?clamp(turning,-1,1):0,v0=w.go*w.speed,to=u*w.speed,a=(Math.abs(to)>Math.abs(v0)&&to*v0>=0?W.accel:W.brake)*dt,v1=v0+clamp(to-v0,-a,a),v=(v0+v1)/2;
   w.steer+=clamp(r-w.steer,-dt/W.lag,dt/W.lag);const most=W.side/Math.max(1e-6,v*v),k=clamp(w.steer*w.bend,-most,most),om=w.spot?w.steer*Math.min(w.spot,W.side/Math.max(1e-6,Math.abs(v))):v*k,t=om*dt;w.go=v1/w.speed;w.om=om/w.turn;w.on=v1!==0||v0!==0||om!==0;
-  out.turn=t;out.ahead=v*dt*Math.cos(t/2);out.side=-v*dt*Math.sin(t/2);w.bent=w.spot?0:k;for(const [i,l]of w.rig.links.entries())if(l.kind==='wheel')w.spun[i]=wrap(w.spun[i]+(v*dt+t*(l.o[2]-w.c[2]))/l.r);
+  out.turn=t;out.ahead=v*dt*Math.cos(t/2);out.side=-v*dt*Math.sin(t/2);w.bent=w.spot?0:k;roundBy(w,v*dt,t);
   if(!w.on&&!r)w.steer=Math.abs(w.steer)<1e-3?0:w.steer;return out;
  }
  // Every wheel turned over for the bend and round its axle, and as far up or down as the ground under it lies off the plane the vehicle goes by.
@@ -23278,7 +23285,7 @@ const Motion=(()=>{
  }
  // Why no walker comes of a rig (WALK_WHY): what the rig says itself, a leg with a single hinge, or joints that turn too little.
  const whyNot=rig=>rig?.why||(rig?.legs?.some(l=>l.hinges.length<2)?'knee':'range');
- return Object.freeze({RAD,REST,turn,mat,ap,back,inv,at,hinge,owners,rig,walker,whyNot,step,pose,place,aim,kick,fall,sink,tumble});
+ return Object.freeze({RAD,REST,turn,mat,ap,back,inv,at,hinge,owners,rig,walker,whyNot,step,rolled,pose,place,aim,kick,fall,sink,tumble});
 })();
 // What the joints and mounts among src ({parts, fits}: some of the design's, or copies under their numbers) move by way of the edit group they stand in, as lists to write down where that group does not come along
 // (whole: it does, if all of it is there): a Map from the number of the joint to {parts, fits}.

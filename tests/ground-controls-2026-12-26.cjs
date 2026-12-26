@@ -38,3 +38,24 @@ test('on the ground the panel has the wheel and the pedals in place of the lever
  for(const s of [tank,walker])assert.deepEqual(has(s,'data-th-handle','data-th-go','data-th-brake','data-th-throttle','data-th-rudderbar','data-th-stick','スロットル','アクセル'),[true,true,true,false,false,false,false,true]);
  assert.deepEqual(has(ship,'data-th-handle','data-th-go','data-th-brake','data-th-throttle','data-th-rudderbar','data-th-stick','アクセル'),[false,false,false,true,true,true,false]);assert.deepEqual(has(still,'data-th-handle','data-th-go','data-th-throttle','data-th-stick'),[false,false,false,false]);
 });
+
+// 2026-12-27 what an independent review of the change found
+test('a brake a little down slows it no less than no pedal; a pedal held against what stops it leaves the reason on the screen',async()=>{
+ const loss=async b=>{const t=await wheels();t.pedal={go:1};step(12);const v=t.vf;t.pedal=null;t.pad={go:0,brake:b,steer:0};step(2);const d=v-t.vf;flight.stop();return d;},none=await loss(0);near([none],[.8],.01);assert.ok(await loss(.06)>=none-1e-6);near([await loss(.3)],[3],.05);
+ const {G,run,view,trial}=flight;for(const make of [()=>car(C).s,()=>smallWalker(C).s]){
+  G.landFloor=(k,u,v)=>{const r=Math.hypot(u,v),h=300+(r>30?(r-30)*3:0);return [h,h];};Object.assign(view,{gl:{},drawLand:()=>{},pland:{},land:{kind:6,leaf:new Map(),tiles:new Map()},city:null});
+  try{trial.place='tatooine';const t=await flight.start(settled(C,make()));trial.place=null;t.landUV=[0,0];run('trialReset()');look([1,0,0]);t.pedal={go:1};step(35);let n=0,said=0;step(3,{each:()=>{n++;if(/進めません/.test(t.warn))said++;}});assert.equal(t.vf,0);assert.equal(said,n);}finally{flight.stop();trial.place=null;G.landFloor=undefined;view.land=null;view.gl=null;}
+ }
+});
+test('on wheels the buildings of the city hold it: it is put back out of the wall and loses the pace it had into it',async()=>{
+ const t=await wheels(),{run,x}=flight,world=run('Gfx.cityWorld');t.pedal={go:1};step(4);const fw=[...call('trialCol',t.walk.F,0)],at=C.dot(t.P,fw)+5;x.wall={fw,at};
+ // a wall across its way, in the place of the city's own answer
+ run("var cityHold=trialCityHold;view.city={};Gfx.cityWorld=()=>true;trialCityHold=()=>{const n=C.dot(trial.P,wall.fw)-wall.at;if(n>0){trial.P=C.sub(trial.P,C.mul(wall.fw,n));const v=C.dot(trial.V,wall.fw);if(v>0)trial.V=C.sub(trial.V,C.mul(wall.fw,v));trial.warn='ビルに接触';}}");step(4);
+ assert.ok(C.dot(t.P,fw)<=at+1e-3,'not through the wall');assert.ok(t.vf<1,'and it stands: '+t.vf);assert.equal(t.warn,'ビルに接触');x.world=world;run('trialCityHold=cityHold;view.city=null;Gfx.cityWorld=world');flight.stop();
+});
+test('a pedal under the finger is let go when the panel is made anew',()=>{
+ const cut=(a,b)=>{const i=app.indexOf(a);return app.slice(i,app.indexOf(b,i)+(b==='\n}\n'?2:0));},el=()=>{const l={};return {addEventListener:(e,f)=>(l[e]||=[]).push(f),fire(e){for(const f of l[e]||[])f({preventDefault(){},pointerId:1,clientX:0});},setPointerCapture(){},classList:{add(){},remove(){}},getBoundingClientRect:()=>({left:0,width:100}),hidden:true};};
+ const hud={els:{},set innerHTML(v){this.els={handle:el(),go:el(),brake:el()};},querySelector(s){const m=/data-th-(\w+)/.exec(s);return m?this.els[m[1]]||null:null;}},x=vm.createContext({hud,trial:{on:true,pedal:null},$:s=>s==='#trialHud'?hud:null,C:{clamp:(a,b,c)=>Math.max(b,Math.min(c,a))},trialHudHTML:()=>'',trialHudUpdate(){},trialDriveHud(){}});
+ vm.runInContext(cut('function trialBindDrive(','\n}\n')+';function trialBindHud(h){trialBindDrive(h);}'+cut('function trialHudRemount(','function trialSandboxEnd'),x);const again=()=>vm.runInContext('trialHudRemount()',x);
+ again();hud.els.go.fire('pointerdown');assert.equal(x.trial.pedal.go,1);const old=hud.els.go;again();assert.equal(x.trial.pedal,null);old.fire('pointerup');assert.ok(!x.trial.pedal?.go);
+});
