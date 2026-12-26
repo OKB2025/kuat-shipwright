@@ -175,6 +175,10 @@ Providence と Invisible Hand のファイルに入っている原作モデル�
 
 ユーザー「ゴザンティを作って実際にAT-ATやTIEを吊るせるように」。`gozanti` は、ユーザーの指示でこちらが設計した。詳しくは [docking-clamps-2026-12-26.md](docking-clamps-2026-12-26.md)。
 
+## シャトルとガンシップ（2026-12-27）
+
+ユーザー「シャトルやガンシップなども製作して」「フラクタルの船があれば追加して」。`theta_barge`・`zeta_carryall`・`chi_dropship`・`laav_i`・`sentinel_lander`・`lambda_shuttle`・`jv7_shuttle`・`gamma_transport` の 8 隻は、ユーザーの指示でこちらが設計した。詳しくは [shuttles-gunships-2026-12-27.md](shuttles-gunships-2026-12-27.md)。
+
 ## テストへの影響
 
 作例のキー（`cr90`・`imperial` など）や `YardFleetData` を使うテストは、作例が来るまで失敗する。失敗は作例が 0 隻であることによるもので、テストは飛ばさず、そのまま記録する（記録は PR #139 の説明と `/tmp/ks-verify/20261205-empty-examples/` の全テストの結果）。

@@ -4871,7 +4871,7 @@ Renderer.prototype.prepareFleet=function(key,ship){
 // The same transform is used by the renderers and by the trial's weapon aiming code.
 function foilTransform(foil,d){
  const fraction=Number.isFinite(d)?C.clamp(d,0,1):1,a=((foil.stow??0)-(foil.open??15))*(1-fraction)*(foil.sg??1)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),axis=foil.axis||'x';
- const rot=axis==='y'?[c,0,-s,0,1,0,s,0,c]:axis==='z'?[c,s,0,-s,c,0,0,0,1]:[1,0,0,0,c,s,0,-s,c],pivot=foil.pivot||[0,0,0];
+ const rot=Array.isArray(axis)?[[1,0,0],[0,1,0],[0,0,1]].flatMap(e=>C.rotAxis(axis,a,e)):axis==='y'?[c,0,-s,0,1,0,s,0,c]:axis==='z'?[c,s,0,-s,c,0,0,0,1]:[1,0,0,0,c,s,0,-s,c],pivot=foil.pivot||[0,0,0];
  const direction=v=>mat3Point(rot,v),point=v=>C.add(pivot,direction(C.sub(v,pivot)));
  return {rot,point,direction};
 }
@@ -5050,6 +5050,14 @@ function geoIndices(source,indices){
  for(const old of indices){let next=vertices.get(old);if(next==null){out.room(1,1);next=out.n++;vertices.set(old,next);out.pos.set(source.pos.subarray(old*3,old*3+3),next*3);out.nor.set(source.nor.subarray(old*3,old*3+3),next*3);out.uv.set(source.uv.subarray(old*2,old*2+2),next*2);out.col.set(source.col.subarray(old*4,old*4+4),next*4);}else out.room(0,1);out.idx[out.ni++]=next;}
  return out;
 }
+// A ship as its landing wings fold, at 0, 1/8 … 1 of the way from deployed to folded: how much higher its lowest point lies (y, m) and half its width (z, m).
+function foilLandRise(meshes,foils,b){
+ const moving=foils.filter(f=>f.land),own=new Set(moving.flatMap(f=>f.meshes)),mid=(b[2]+b[5])/2;
+ const box=(g,X)=>{let y=Infinity,z=0;for(let i=0;i<g.ni;i++){const v=g.idx[i]*3,p=[g.pos[v],g.pos[v+1],g.pos[v+2]],q=X?X.point(p):p;y=Math.min(y,q[1]);z=Math.max(z,Math.abs(q[2]-mid));}return [y,z];};
+ const still=Object.entries(meshes).filter(([n,m])=>!own.has(n)&&n!=='trialTarget'&&m?.geo?.ni&&m.geo.pos).map(([,m])=>box(m.geo)),out={y:[],z:[]};
+ for(let i=0;i<=8;i++){const l=still.concat(moving.flatMap(f=>{const X=foilTransform(f,1-i/8);return f.meshes.filter(n=>meshes[n]?.geo?.ni).map(n=>box(meshes[n].geo,X));}));out.y.push(Math.max(0,Math.min(...l.map(q=>q[0]))-b[1]));out.z.push(Math.max(...l.map(q=>q[1])));}
+ return out;
+}
 function splitFoilGeometry(meshes,ranges,foils,owners,links){
  const byMesh=new Map();
  for(const [id,rows] of Object.entries(ranges)){const owner=owners.get(Number(id));if(owner==null)continue;for(const [name,start,count] of rows){if(!meshes[name]?.geo?.ni)continue;if(!byMesh.has(name))byMesh.set(name,[]);byMesh.get(name).push({owner,start,count});}}
@@ -5071,7 +5079,7 @@ function fleetGeometry(ship,opts){
   const local=h.hullOwner&&model.parts.find(p=>p.id===h.hullOwner)?.hullData?.hatches?.find(q=>q.id===h.hullHatch);if(local){local.open=1;local._doorDetached=true;}
  }
  const meshes={},b=shipBounds(ship),center=Array.isArray(opts?.center)&&opts.center.length===3&&opts.center.every(Number.isFinite)?opts.center.slice():[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2],doors=[],rays=[],put=(name,geo,tex,emi)=>{meshes[name]={geo,tex,emi};};
- const owners=new Map(),foils=model.parts.filter(C.isFoil).map((wing,i)=>{const members=C.wingMembers(model,wing),frame=C.foilFrame(model,wing),partIds=[],fitIds=[];for(const p of [wing,...members.structs,...members.parts])if(!owners.has(p.id)){owners.set(p.id,i);partIds.push(p.id);}for(const f of members.fits)if(!owners.has(f.id)){owners.set(f.id,i);fitIds.push(f.id);}return {id:wing.id,pivot:frame.pv,axis:frame.ax,sg:frame.sg,open:wing.wing.open,stow:wing.wing.stow,T:wing.wing.T,partIds,fitIds,meshes:[],kinds:{},glow:[]};});
+ const owners=new Map(),foils=model.parts.filter(C.isFoil).map((wing,i)=>{const members=C.wingMembers(model,wing),frame=C.foilFrame(model,wing),partIds=[],fitIds=[];for(const p of [wing,...members.structs,...members.parts])if(!owners.has(p.id)){owners.set(p.id,i);partIds.push(p.id);}for(const f of members.fits)if(!owners.has(f.id)){owners.set(f.id,i);fitIds.push(f.id);}return {id:wing.id,pivot:frame.pv,axis:frame.ax,sg:frame.sg,open:wing.wing.open,stow:wing.wing.stow,T:wing.wing.T,...(wing.wing.land?{land:true}:{}),partIds,fitIds,meshes:[],kinds:{},glow:[]};});
  if(model.surfaces?.patches?.length&&typeof C.surfacePatches==='function'){const patches=new Map(C.surfacePatches(model).map(p=>[p.id,p]));for(const [kind,list]of [['part',model.parts],['fit',surfaceRenderFits(model)]])for(const q of list){const host=patches.get(q.surfacePatch)?.host,owner=/^p\d+$/.test(host||'')?owners.get(+host.slice(1)):null;if(owner==null||owners.has(q.id))continue;owners.set(q.id,owner);foils[owner][kind==='part'?'partIds':'fitIds'].push(q.id);}}
  for(const row of surfaceVisualPlan(model)){const owner=/^p\d+$/.test(row.host)?owners.get(+row.host.slice(1)):null;if(owner==null)continue;for(const item of row.devices){if(owners.has(item.id))continue;owners.set(item.id,owner);foils[owner].partIds.push(item.id);}}
  // 2026-12-24 what each joint and traverse mount moves (Core.Motion.rig), with the devices that stand on it. A part of an S-foil stays with its foil.
@@ -5093,7 +5101,8 @@ function fleetGeometry(ship,opts){
  for(const l of links||[])for(const name in l.spans){const g=meshes[name]?.geo;if(!g?.ni){delete l.spans[name];continue;}const q=l.box||(l.box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]);for(const [s,n]of l.spans[name])for(let i=s;i<s+n;i++)for(let a=0,v=g.idx[i]*3;a<3;a++){const x=g.pos[v+a];if(x<q[a])q[a]=x;if(x>q[a+3])q[a+3]=x;}}
  const glowOwners=new Int32Array(parts.glow.length);for(const [id,[start,count]] of Object.entries(parts.glowRanges||{})){const owner=owners.get(Number(id));if(owner!=null)glowOwners.fill(owner+1,start,start+count);else if(carried.has(+id))glowOwners.fill(-1-carried.get(+id),start,start+count);}
  const glow=[];for(let i=0;i<parts.glow.length;i+=4)(glowOwners[i]>0?foils[glowOwners[i]-1].glow:glowOwners[i]<0?links[-1-glowOwners[i]].glow:glow).push(...parts.glow.slice(i,i+4));
- const out={parts:parts_,meshes,doors,rays,foils,...(links?{links,rig}:{}),center,glow,bounds:b,paint:ship.paint,...(ship.decals?.length&&ship.decalImages?{decalImages:ship.decalImages}:{}),lights:C.hullLights(ship),engine:ship.engineGlow||null,reference:ship.reference,length:b[3]-b[0],turrets,surfaceTurrets,launchers,targetRadius,eyes};
+ const landRise=foils.some(f=>f.land)?foilLandRise(meshes,foils,b):null;
+ const out={parts:parts_,meshes,doors,rays,foils,...(landRise?{landRise}:{}),...(links?{links,rig}:{}),center,glow,bounds:b,paint:ship.paint,...(ship.decals?.length&&ship.decalImages?{decalImages:ship.decalImages}:{}),lights:C.hullLights(ship),engine:ship.engineGlow||null,reference:ship.reference,length:b[3]-b[0],turrets,surfaceTurrets,launchers,targetRadius,eyes};
  // opts.variants: the plain model and the trial model of a surface design differ only in the launchers and the
  // eye points (both carry the turret meshes), so one build serves both; they share the same mesh objects.
  if(opts?.variants)return both?{model:{...out,launchers:null,eyes:null},trial:out}:{model:out,trial:null};
