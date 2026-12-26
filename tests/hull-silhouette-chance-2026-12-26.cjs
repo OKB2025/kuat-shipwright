@@ -58,6 +58,10 @@ test('a profile without a skin is judged by its height field; craft, rounds and 
  // By the ellipse the share does not go by the hull's shape: the rule of the gun's spread is left as it was (GUN_ACCURACY; tests/gunnery-accuracy.cjs).
  assert.ok(e>chance(p,n,40000));
 });
+test('two designs that share a height field but not a skin each keep their own outline',()=>{
+ const long=boxes([[-800,-100,-100,800,100,100]]),short={...long,surface:boxes([[-60,-100,-100,60,100,100]]).surface},n=[0,0,1],a=chance(long,n),b=chance(short,n);assert.ok(b<a-.05,`${a} ${b}`);
+ for(let i=0;i<3;i++){assert.equal(chance(long,n),a);assert.equal(chance(short,n),b);}
+});
 test('the ship is measured once per type, before the battle, and what is drawn of it is kept within bounds',()=>{
  const p=profile('dreadnaught'),u=C.fleetUnit('a','dreadnaught',p,0),w=C.fleetUnit('b','dreadnaught',p,1);assert.ok(!X.hullSkins.has(p.surface));C.fleetPrepareCollision([u]);assert.ok(X.hullSkins.has(p.surface),'made before the first shot');const skin=X.hullSkin(u.p);assert.notEqual(u.p,w.p,'each unit has a copy of the profile');assert.equal(X.hullSkin(w.p),skin);assert.equal(X.hullView(u.p,[0,0,1]),X.hullView(w.p,[0,0,1]),'units of one type share the views');
  const n=[0,0,1],one=chance(p,n),view=X.hullView(p,n),line=X.hullOutline(p,view);assert.equal(X.hullOutline(p,view),line,'drawn once');
