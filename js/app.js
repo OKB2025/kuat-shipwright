@@ -15718,7 +15718,7 @@ function voyOrbatSheet() {
   body = `${R.factionBase(voyEdFac(voy.setup)) === 'cis' ? voyBar('ドロイド格納（空き容積）', troops, R.troopRoom(d.info, 'cis'), x => num(Math.round(x)) + ' 体') : voyBar('兵員枠（空き容積から定員を除く）', troops, R.troopRoom(d.info, voyEdFac(voy.setup)), x => num(Math.round(x)) + ' 名')}${stow ? `<div class="vo-wing"><h4>車両と降下</h4>${vehRows ? `<ul class="vo-veh-fit">${vehRows}</ul>` : '<p class="muted">車両はありません。</p>'}<p class="note">${L && L.transports.length ? `1回の降下：兵員 ${num(L.troops)} 名${L.vehicleSize > 0 ? `・車両 ${num(L.vehicleSize, 1)} サイズ` : ''}（${Object.entries(L.transports.reduce((m, x) => { const k = R.CRAFT[x.type]?.name || x.name || x.type; m[k] = (m[k] || 0) + x.n; return m; }, {})).map(([k, n]) => `${esc(k)} ${num(n)} 機`).join('・')}）` : '輸送機（シャトル・揚陸艇）が搭載されていません。地上部隊は輸送機で降ろします（「航空隊」で輸送機の中隊を加えてください）。'}</p></div>` : voyBar('車両（車両区画・貨物区画）', veh, d.info.vehicleCap || 0, x => num(x, 1))}
   ${(e.ground || []).map((r, ri) => { const t = R.regimentTotals(r); return `<details class="vo-reg"><summary><b>${esc(r.name)}</b><span>${num(t.troops)} 名${Object.keys(t.vehicles).length ? ' · ' + Object.entries(t.vehicles).map(([k, n]) => `${R.VEHICLES[k]?.name || k} ${n}`).join('・') : ''}</span><button type="button" class="btn sm ghost" data-regdel="${ri}" aria-label="連隊を外す">×</button></summary>
    ${r.battalions.map((b, bi) => `<div class="vo-bat"><h5>${esc(b.name)}</h5>${b.companies.map((c, ci) => `<div class="vo-co"><span>${esc(c.name)}</span><label>兵員<input type="number" data-co="${ri}.${bi}.${ci}" data-cok="troops" value="${c.troops}" min="0" max="600"></label>${voyVehicleSelect(ri, bi, ci, c, voyEdFac(voy.setup))}</div>`).join('')}</div>`).join('')}</details>`; }).join('') || '<p class="muted">連隊がありません。</p>'}
-  <div class="voy-row"><button type="button" class="btn sm" data-vo="regadd">連隊を追加（${esc(R.REGIMENT_TEMPLATES[voyEdFac(voy.setup)]?.name || '連隊')}）</button><button type="button" class="btn sm ghost" data-vo="grdefault">お任せ（史実の陸戦隊）</button><button type="button" class="btn sm ghost" data-vo="grclear">すべて降ろす</button></div>
+  <div class="voy-row"><button type="button" class="btn sm" data-vo="regadd">連隊を追加（${esc(R.REGIMENT_TEMPLATES[voyEdFac(voy.setup)]?.name || '連隊')}）</button>${GD.armiesOf(voyEdFac(voy.setup)).filter(k => GD.ARMIES[k].base === R.factionBase(voyEdFac(voy.setup))).map(k => `<button type="button" class="btn sm" data-vo="armyadd" data-army="${k}">戦闘団を追加（${esc(GD.ARMIES[k].name)}）</button>`).join('')}<button type="button" class="btn sm ghost" data-vo="grdefault">お任せ（史実の陸戦隊）</button><button type="button" class="btn sm ghost" data-vo="grclear">すべて降ろす</button></div>
   <p class="note">連隊は4個大隊、大隊は4個中隊（144名）。乗艦した陸戦隊は拿捕のときに移乗攻撃の兵力になります。車両は輸送機の積載区画か格納庫（航空機と共用）に寸法で入ります。</p>`;
  }
  el.innerHTML = `<div class="voy-sheet-card" role="dialog" aria-label="編成の詳細"><div class="voy-sheet-head"><div><span class="eyebrow">${voyNameHTML(e)} · ${esc(voyShort(d.name))}</span><h3>${tab === 'air' ? '航空隊・搭載艦' : '陸戦隊'}の編成</h3>${voyShipCostHTML(e)}</div><div class="seg" role="group"><button type="button" data-vo="tab:air" aria-pressed="${tab === 'air'}">航空隊</button><button type="button" data-vo="tab:ground" aria-pressed="${tab === 'ground'}">陸戦隊</button></div><button type="button" class="btn sm" data-vo="close">閉じる</button></div><div class="voy-sheet-body">${body}</div></div>`;
@@ -15879,6 +15879,7 @@ function voyBindSetup() {
    if (d.vo === 'airdefault') { x.air = R.defaultAir(des.info, fac, des.loadPreset?.air, x.ground); x.carried = voyDefaultCarried(des); }
    if (d.vo === 'grdefault') x.ground = voyAutoGround(des, fac);
    if (d.vo === 'airclear') x.air = [];
+   if (d.vo === 'armyadd') { const r = GD.makeArmy(fac, d.army); if (r) (x.ground ||= []).push(r); }
    if (d.vo === 'regadd') { const tpl = R.REGIMENT_TEMPLATES[fac] || R.REGIMENT_TEMPLATES.empire; x.ground = x.ground || []; x.ground.push(R.makeRegiment(fac, `第${x.ground.length + 1}${tpl.name}`)); }
    if (d.vo === 'grclear') x.ground = [];
    if (d.vo === 'embadd') { const v = $('#voyEmbarkSel')?.value || '';
@@ -19686,7 +19687,11 @@ const GS_SKIN = {empire: [.90, .91, .93], republic: [.88, .90, .95], cis: [.74, 
 const GS_HULL = {empire: [.55, .57, .60], republic: [.72, .72, .70], cis: [.55, .47, .38], rebel: [.50, .47, .38]};
 const gsFac = f => R.isCustomFaction?.(f) ? R.factionBase(f) : f;
 // How a vehicle without a design is drawn.
-function gsShape(u) { if (u.kind === 'fort') return u.key === 'keep' ? 'keep' : 'fort'; const p = u.prof, legs = p?.legs ?? +(/legs(\d)/.exec(p?.drive || '')?.[1] || 0); return legs >= 6 ? 'walker6' : legs >= 3 ? 'walker4' : legs ? 'walker2' : p?.drive === 'wheels' ? 'wheeled' : p?.drive === 'repulsor' && (p.dims?.[0] || 6) < 6.5 ? 'speeder' : 'tank'; }
+// 2026-12-26 The light figures of the types that have one of their own (docs/three-armies-2026-12-26.md); a design that stands for a type goes by that type's.
+const GS_SHAPE = {aat: 'aat', mtt: 'mtt', ig227: 'hoop', dsd1: 'orb4', og9: 'orb4', lm432: 'crab', droideka: 'tridroid', tx130: 'tx130', atrt: 'scout2', barc: 'bike', atte: 'atte', atap: 'atap', av7: 'gun4', spha: 'spha'};
+// The OG-9 of the table is 15 × 15 m over its feet; its figure keeps the proportions of the ball on legs, by its height.
+const GS_DIMS = {og9: [8.26, 6.48, 7.32]};
+function gsShape(u) { if (u.kind === 'fort') return u.key === 'keep' ? 'keep' : 'fort'; const own = GS_SHAPE[u.key]; if (own && Gfx.FIGURES?.[own]) return own; const p = u.prof, legs = p?.legs ?? +(/legs(\d)/.exec(p?.drive || '')?.[1] || 0); return legs >= 6 ? 'walker6' : legs >= 3 ? 'walker4' : legs ? 'walker2' : p?.drive === 'wheels' ? 'wheeled' : p?.drive === 'repulsor' && (p.dims?.[0] || 6) < 6.5 ? 'speeder' : 'tank'; }
 // How many men one soldier stands for: one, until there are more than the picture holds. It changes in steps, not with every man lost.
 function gsShare(need) { if (!(gs.share >= need) || need < .95 || need < gs.share / 1.25) gs.share = need <= 1 ? 1 : need * 1.08; return gs.share; }
 // Every unit's figures follow its strength: those that are gone fall where they stand, new ones come from where the unit is being set down.
@@ -19694,7 +19699,7 @@ function gsCount() {
  if (gs.soldiers && view.pman === null) { gs.soldiers = false; for (const [id, g] of gs.figs) if (g.u.kind === 'inf') gs.figs.delete(id); }/* a page that came back without them */
  const b = gs.b, phone = gsPhone(), all = b.units.reduce((n, u) => n + (u.kind === 'inf' && u.landed ? u.n : 0), 0), per = gs.soldiers ? gsShare(all / gs.cap) : Math.max(GS.men[phone ? 1 : 0], all / GS.most[phone ? 1 : 0]);
  for (const u of b.units) {
-  let g = gs.figs.get(u.id); if (!u.landed && !g) continue; if (!g) gs.figs.set(u.id, g = {u, list: [], at: [...u.pos], h: u.heading, v: 0, n: u.kind === 'fort' ? 1 : null, shape: u.kind === 'inf' ? u.droid ? 'droid' : 'trooper' : gsShape(u), dims: u.kind === 'inf' ? [.5, .6, u.droid ? 1.93 : 1.83] : u.kind === 'fort' ? u.key === 'keep' ? [60, 60, 18] : [14, 14, 6] : u.prof.dims || R.VEHICLES[u.key]?.dims || [6, 3, 3], vmax: u.kind === 'inf' ? u.P.speed : u.kind === 'fort' ? 0 : u.prof.speedMs || u.prof.speed / 3.6}); if (gs.soldiers && u.kind === 'inf' && !g.army) g.army = gsArmy(u);
+  let g = gs.figs.get(u.id); if (!u.landed && !g) continue; if (u.in) { if (g) { g.list = []; g.at = [...u.pos]; } continue; }/* 2026-12-26 aboard a vehicle */ if (!g) gs.figs.set(u.id, g = {u, list: [], at: [...u.pos], h: u.heading, v: 0, n: u.kind === 'fort' ? 1 : null, shape: u.kind === 'inf' ? u.droid ? 'droid' : 'trooper' : gsShape(u), dims: u.kind === 'inf' ? [.5, .6, u.droid ? 1.93 : 1.83] : u.kind === 'fort' ? u.key === 'keep' ? [60, 60, 18] : [14, 14, 6] : GS_DIMS[u.key] || u.prof.dims || R.VEHICLES[u.key]?.dims || [6, 3, 3], vmax: u.kind === 'inf' ? u.P.speed : u.kind === 'fort' ? 0 : u.prof.speedMs || u.prof.speed / 3.6}); if (gs.soldiers && u.kind === 'inf' && !g.army) g.army = gsArmy(u);
   if (u.line) { gsCars(g); continue; }
   const want = u.kind === 'inf' ? Math.ceil(u.n / per - 1e-9) : u.kind === 'fort' ? u.n > 0 ? 1 : 0 : u.n, lost = g.lost ?? 0; let fell = g.army && g.per && g.per !== per ? Math.round(((g.men ?? u.n) - u.n) / per) : Infinity;/* of those that go when the share changes, only as many fall as were lost */
   while (g.list.length > want) { const k = u.kind === 'inf' ? Math.floor(Math.random() * g.list.length) : 0, f = g.list.splice(k, 1)[0]; if (fell-- > 0) gsFall(g, f); else { f.gone = trial.t; f.quiet = true; gs.dead.push(f); } }
@@ -20270,7 +20275,7 @@ function gdWhy(ctx, q) {
 }
 // What a unit is doing (Ground.doing), in words.
 const gdCountUnits = us => us.filter(u => u.order.type !== 'join').length || us.length;/* those that catch up with their platoon are part of it */
-const GD_DOING = {move: '移動中', form: '隊形を待っている', join: '小隊を追っている', fight: '交戦中', take: '目標にいる', land: '未着', hold: '待機中', noway: '道がない', shut: '前がふさがれている', lame: '脚を失い動けない'};
+const GD_DOING = {move: '移動中', form: '隊形を待っている', join: '小隊を追っている', fight: '交戦中', take: '目標にいる', land: '未着', hold: '待機中', noway: '道がない', shut: '前がふさがれている', lame: '脚を失い動けない', ride: '乗車中', rank: '戦列で前進中', volley: '一斉射撃中'};
 const gdDoes = (b, u) => u.kind === 'fort' ? '' : GD_DOING[b.map.land ? GD.doing(b, u) : !u.landed || !(u.n > 0) ? 'land' : u.moving ? 'move' : u.order.type === 'attack' ? 'fight' : 'hold'];
 // 2026-12-26 a gun position or a fortress is one thing with a strength of its own; any other unit counts its men or vehicles.
 const gdWait = u => Math.max(0, u.pending - (u.back || 0))/* on their way or to come; not those no craft has a seat for */;
@@ -20411,27 +20416,36 @@ document.addEventListener('click', e => {
 
 // ---------- the drill and the sandbox ground battle (PLAN-025 stage 7) ----------
 function gdDrillSetup(opt = {}) {
- const el = gdOpen('setup');if (!el) return;gdBodies();GV.setup = {faction: opt.faction || GV.setup?.faction || 'republic', kind: opt.kind ?? GV.setup?.kind ?? 2, seed: GV.setup?.seed ?? 24, extra: {...(GV.setup?.extra || {}), ...(opt.extra || {})}};
+ const el = gdOpen('setup');if (!el) return;gdBodies();GV.setup = {game: opt.game || GV.setup?.game || 'drill', foe: GV.setup?.foe || 'cis', army: GV.setup?.army || '', foeArmy: GV.setup?.foeArmy || '', guard: GV.setup?.guard || 60, lead: GV.setup?.lead || 'assist', faction: opt.faction || GV.setup?.faction || 'republic', kind: opt.kind ?? GV.setup?.kind ?? 2, seed: GV.setup?.seed ?? 24, extra: {...(GV.setup?.extra || {}), ...(opt.extra || {})}};
  gdSetupRender();
 }
 const GD_KINDS = {2: '温帯（草原と森）', 8: '密林', 6: '砂漠', 4: '氷原', 5: '岩石', 0: '都市惑星', 7: '海と島', 9: '火山'}/* 2026-12-26 the two were the wrong way round: Kamino and Scarif are 7, Mustafar is 9 */;
 function gdSetupRender() {
  const el = GV.el, s = GV.setup;if (!el || GV.mode !== 'setup') return;
  for (const k of Object.keys(s.extra)) if (!R.VEHICLES[k]) delete s.extra[k];
- el.innerHTML = `<header class="gnd-top"><div class="gnd-t"><h2>地上戦演習</h2><small>大隊を揚陸艇で降ろし、仮想敵が守る3つの目標を奪う</small></div><button type="button" class="gnd-b" data-gdsx="close">閉じる</button></header>
-  <div class="gnd-body"><div class="gnd-grid"><label>陣営<select data-gds="faction">${Object.entries(R.FACTIONS).map(([k, f]) => `<option value="${k}" ${s.faction === k ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label><label>地形<select data-gds="kind">${Object.entries(GD_KINDS).map(([k, n]) => `<option value="${k}" ${+k === +s.kind ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label>乱数シード<input type="number" data-gds="seed" value="${s.seed}" min="1" max="999999"></label></div>
-  <p class="note">演習部隊：${esc(R.REGIMENT_TEMPLATES[s.faction].name)}の1個大隊（4個中隊と所属車両）。LAAT/i 12機・LAAT/c 2機で降下し、航空支援は3回。仮想敵は3個中隊・戦車2両・陣地1か所。手順（展開・移動・攻撃・車両への命令・航空支援・目標奪取）を順に試します。</p>
+ const clash = s.game === 'clash', opts = (list, at) => list.map(([k, n]) => `<option value="${esc(String(k))}" ${String(k) === String(at) ? 'selected' : ''}>${esc(n)}</option>`).join(''), facs = Object.entries(R.FACTIONS).map(([k, f]) => [k, f.name]);
+ // 2026-12-26 Two battle groups against each other, each with its faction's way of war (Ground.ARMIES; docs/three-armies-2026-12-26.md).
+ const groups = f => GD.armiesOf(f).map(k => [k, `${GD.ARMIES[k].name}（${GD.wayName(GD.ARMIES[k].way)}）`]), pick = (f, k) => GD.ARMIES[k] ? k : GD.armiesOf(f)[0];if (clash) { s.army = pick(s.faction, s.army);s.foeArmy = pick(s.foe, s.foeArmy); }
+ const tell = k => { const r = GD.makeArmy('empire', k), n = {};let men = 0;for (const b of r.battalions) for (const c of b.companies) { men += c.troops;for (const [v, m] of Object.entries(c.vehicles)) n[v] = (n[v] || 0) + m; }return `<b>${esc(GD.ARMIES[k].name)}</b><br>${esc(GD_WAYS[GD.ARMIES[k].way])}<br>${esc(`兵員 ${num(men)} 名 · 車両 · ${Object.entries(n).map(([v, m]) => `${R.VEHICLES[v]?.name || v} ${m}`).join(' · ')}`)}`; };
+ el.innerHTML = `<header class="gnd-top"><div class="gnd-t"><h2>地上戦演習</h2><small>${clash ? '戦闘団どうしの戦い。攻撃側が揚陸艇で降り、3つの目標を奪う' : '大隊を揚陸艇で降ろし、仮想敵が守る3つの目標を奪う'}</small></div><button type="button" class="gnd-b" data-gdsx="close">閉じる</button></header>
+  <div class="gnd-body"><div class="gnd-grid"><label>演習の種類<select data-gds="game">${opts([['drill', '基本の演習'], ['clash', '戦闘団どうしの戦い']], s.game)}</select></label><label>${clash ? '攻撃側の陣営' : '陣営'}<select data-gds="faction">${opts(facs, s.faction)}</select></label>${clash ? `<label>攻撃側の戦闘団<select data-gds="army">${opts(groups(s.faction), s.army)}</select></label><label>防御側の陣営<select data-gds="foe">${opts(facs, s.foe)}</select></label><label>防御側の戦闘団<select data-gds="foeArmy">${opts(groups(s.foe), s.foeArmy)}</select></label><label>防御側の規模<select data-gds="guard">${opts([[40, '4割'], [60, '6割'], [100, '全部']], s.guard)}</select></label><label>自軍の指揮<select data-gds="lead">${opts([['assist', '命じない部隊はAIが動かす'], ['ai', 'すべてAIに任せる'], ['hand', 'すべて自分で命じる']], s.lead)}</select></label>` : ''}<label>地形<select data-gds="kind">${opts(Object.entries(GD_KINDS), s.kind)}</select></label><label>乱数シード<input type="number" data-gds="seed" value="${s.seed}" min="1" max="999999"></label></div>
+  ${clash ? `<p class="note">${tell(s.army)}</p><p class="note">${tell(s.foeArmy)}</p>` : `<p class="note">演習部隊：${esc(R.REGIMENT_TEMPLATES[s.faction].name)}の1個大隊（4個中隊と所属車両）。LAAT/i 12機・LAAT/c 2機で降下し、航空支援は3回。仮想敵は3個中隊・戦車2両・陣地1か所。手順（展開・移動・攻撃・車両への命令・航空支援・目標奪取）を順に試します。</p>`}
   <div class="gnd-acts"><button type="button" class="gnd-b pri" data-gdsx="play">演習を始める</button><button type="button" class="gnd-b" data-gdsx="auto">自動で決着</button></div></div>`;
 }
+const GD_WAYS = {deep: '兵は車両に乗って進み、第1梯団が開けた所を第2梯団が通り抜けます。', line: '中隊が横隊を組んで進み、止まって一斉に撃ちます。数は多く、戦術ドロイドを失うと乱れます。', raid: '小さな部隊に分かれて隠れて近づき、航空攻撃を呼び、弱い所をそろって襲って、傷つくと離れます。'};
 document.addEventListener('change', e => {
  const t = e.target;if (!t?.dataset || !GV.el?.contains(t)) return;
- if (t.dataset.gds) { GV.setup[t.dataset.gds] = t.dataset.gds === 'faction' ? t.value : Math.round(+t.value || 0); gdSetupRender(); return; }
+ if (t.dataset.gds) { GV.setup[t.dataset.gds] = ['kind', 'seed', 'guard'].includes(t.dataset.gds) ? Math.round(+t.value || 0) : t.value; if (t.dataset.gds === 'faction') GV.setup.army = null; if (t.dataset.gds === 'foe') GV.setup.foeArmy = null;/* its own group first */ gdSetupRender(); return; }
 });
 document.addEventListener('click', e => {
  const t = e.target.closest?.('[data-gdsx]');if (!t) return;const a = t.dataset.gdsx, s = GV.setup;
  if (a === 'close') { gdClose(); return; }
  gdWhenBuilt(() => {
  const land = typeof gsLand === 'function' ? gsLand(+s.kind, s.seed) : null, cfg = GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra, planetName: GD_KINDS[s.kind] + 'の演習場', ...(land ? {land} : {})});
+  if (s.game === 'clash') {
+  const c = GD.clashConfig(s.faction, s.foe, {seed: s.seed, kind: s.kind, armies: [s.army, s.foeArmy], guard: s.guard / 100, planetName: GD_KINDS[s.kind] + 'の演習場', land}), me = c.sides[0];me.ai = s.lead === 'ai';me.assist = s.lead === 'assist';
+  const b = gdBattle(c, {title: '戦闘団どうしの戦い'});if (b && a === 'auto') GD.autoResolve(b);return;
+ }
  const b = gdBattle(cfg, {drill: true, title: '地上戦演習'});if (b && a === 'auto') { GD.autoResolve(b); }
  }, () => GV.mode === 'setup' && GV.setup === s);
 });
