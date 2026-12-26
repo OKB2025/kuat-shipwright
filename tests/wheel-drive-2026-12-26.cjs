@@ -1,0 +1,30 @@
+// 2026-12-26 (user「地上車両などを作る上で足りない装置などは新しく追加していい」; docs/wheel-drive-2026-12-26.md): a vehicle on wheels drives in its trial, by Core Motion (rollOf, roller, rollStep, rollPose) and the trial's own functions (js/app.js).
+const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),car=require('./helpers/small-car.cjs'),{smallWalker,settled}=require('./helpers/small-walker.cjs'),trialOf=require('./helpers/walker-trial.cjs');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),flight=trialOf(root),{C,near,call,step,look}=flight,M=C.Motion,W=C.MOTION.roll,plain=v=>JSON.parse(JSON.stringify(v));
+const made=o=>{const c=car(C,o);settled(C,c.s);return c;};
+
+test('its speed goes by the size of its wheels, its turning by its length; with too few wheels, or its belly on the ground, it says why it does not drive',()=>{
+ const a=C.rollFigures(made().s),b=C.rollFigures(made({tyre:1}).s);assert.equal(a.wheels,4);near([a.speedMps,b.speedMps],[22.8,22.8*Math.SQRT1_2],1e-3);near([a.circleM],[5/Math.tan(20*Math.PI/180)],1e-6,'both axles turned 20°');
+ near([C.Motion.walker(M.rig({...made().s},true)).turn],[Math.sqrt(3*2*Math.tan(20*Math.PI/180)/5)],1e-6);assert.equal(22.8*Math.sqrt(3.8)*3.6>159.5&&22.8*Math.sqrt(3.8)*3.6<160.5,true,'the A6 Juggernaut\'s 160 km/h on wheels of 3.8 m radius');
+ assert.deepEqual(plain(C.rollFigures(made({wheels:[0,1]}).s)),{why:'few'});assert.deepEqual(plain(C.rollFigures(made({low:0}).s)),{why:'other'});assert.ok(C.ROLL_WHY.few&&C.ROLL_WHY.other);
+ assert.equal(C.rollFigures(made({cls:'fighter'}).s),null,'only a vehicle');assert.equal(C.rollFigures(settled(C,smallWalker(C).s)),null);
+});
+test('its figures and its record for the ground battle carry the drive',()=>{
+ const {s}=made(),S=C.computeStats(s),f=C.rollFigures(s);assert.deepEqual(plain(S.roll),plain(f));assert.equal(S.engN,0);const r=C.groundRecord(s,S);near([r.speed,r.turn,r.climb,r.wade],[22.8,f.turnDegS,22,.9],.06);assert.deepEqual([r.legs,r.wheels],[0,true]);
+ assert.ok(C.inspect?!JSON.stringify(C.inspect(s,S)||[]).includes('まだ計算しない'):true);
+});
+test('what lies round the axle in the wheel\'s group turns with it, the arm does not; the editor\'s list and a walker\'s are as before',()=>{
+ const {s,made:w}=made(),rig=M.rig(s,true),on=id=>rig.links.find(l=>l.parts.includes(id));for(const m of w){assert.equal(on(m.wheel).id,m.wheel);assert.equal(on(m.tyre).id,m.wheel);assert.equal(on(m.arm),undefined);near([on(m.wheel).r],[1],1e-6,'with its tyre');}
+ assert.equal(M.rig(s),null);const v=settled(C,smallWalker(C).s);assert.deepEqual(plain(M.rig(v,true)),plain(M.rig(v)));assert.equal(M.walker(M.rig(v,true)).wheels,undefined);
+});
+test('it drives by the lever, its wheels roll without slipping, and it brakes to a stand',async()=>{
+ const {s,made:w}=made(),t=await flight.start(s),k=t.walk?.w;assert.ok(k?.wheels);assert.equal(t.still,false);look([1,0,0]);step(1);let p=[...t.P];step(1);near(t.P,p,0,'it stands');
+ t.throttle=1;const i=t.rig.rig.links.findIndex(l=>l.id===w[0].wheel);let turned=0,was=k.spun[i];p=[...t.P];step(4,{each:()=>{let d=k.spun[i]-was;if(d<-Math.PI)d+=2*Math.PI;turned+=d;was=k.spun[i];}});near([turned*t.rig.rig.links[i].r],[C.len(C.sub(t.P,p))],.01);near([t.vf],[W.accel*4],1e-6);
+ const top=M.ap(t.rig.T[i].R,[0,1,0]);near(top,[Math.sin(k.spun[i]),Math.cos(k.spun[i]),0],1e-6,'the top of the wheel goes ahead');step(8);near([t.vf],[k.speed],1e-6,'full speed');
+ t.throttle=0;p=[...t.P];step(6);assert.equal(t.vf,0);near([C.len(C.sub(t.P,p))],[k.speed**2/(2*W.brake)],.5);p=[...t.P];step(1);near(t.P,p,0,'it stands again');flight.stop();
+});
+test('it turns only on the way, no tighter than its axles allow and, when it is fast, no harder than it is pushed sideways',async()=>{
+ const {s}=made(),t=await flight.start(s),k=t.walk.w;look([1,0,0]);t.rudder=2;const F=[...t.walk.F];step(2);near(t.walk.F,F,1e-9,'standing it keeps its way');
+ const bend=()=>Math.abs(t.w[1])/Math.abs(t.vf);t.throttle=.15;step(4);near([bend()],[k.bend],1e-6);const h=call('trialAttitude').heading;step(.5);assert.ok(((call('trialAttitude').heading-h+540)%360-180)>0,'to the right');
+ t.throttle=1;step(12);near([Math.abs(t.w[1])*t.vf],[W.side],1e-3,'m/s² sideways');assert.ok(Math.abs(t.w[1])<=k.turn+1e-9);flight.stop();
+});
