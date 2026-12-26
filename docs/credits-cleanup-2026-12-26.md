@@ -1,0 +1,87 @@
+# クレジットの整理と、地上車両の出典の追加（2026-12-26）
+
+## ユーザーの指示
+
+- 「クレジットに入れる形にして。」：Fractalsponge（Ansel Hsiao）の画像から作る地上車両の出典を載せる。作者の許可はユーザーが得ている（ユーザーの言葉「本人の許可は得てる」）。
+- 「すでに使ってないもののクレジットは削除して」
+
+場所はタイトル画面の「使用素材とライセンス」（`index.html` の `#licenseSources`、英語は `js/lang-en.js`）。計算・データ・模型は変えていない。
+
+## 判断の基準
+
+消すのは、その作品から作ったものがゲームに何も残っていないと、コードとデータで確かめられたものだけ。CC BY の表示を誤って消すほうが、余分に残すより悪いので、決められないものは残した。次を調べた。
+
+- `data/reference.js`・`data/imperial2.js` の模型と、その `source`
+- `data/textures.js` のテクスチャ（今の UV と、2026-10-21・2026-12-04 の版の UV から、どの区画が誰の模型のものかを求めた）
+- `data/bgm_*.js`
+- 同封の設計 35 件（`assets/source/examples/`）の部品・`credits`・`reference`。`docs/handoff-2026-11-20/refs/` の出典つきの設計、`assets/source/ship-example-blueprints/` の旧作例と、部品の形・大きさを数えて比べた
+- `js/core.js`・`js/gfx.js`・`js/app.js` に残る寸法
+
+## 消したもの
+
+| 作品 | 作者 | ライセンス | 残っていない根拠 |
+| --- | --- | --- | --- |
+| [Star Wars: CR-90](https://sketchfab.com/3d-models/star-wars-cr-90-60e26a508ca84126b30f01461f60086e) | Daniel | CC BY 4.0 | 同封の設計に無い（`data/examples/manifest.json`）。旧作例の CR-90 も、消える前にユーザー提供の STL へ替わっていた（[old-example-builders-notes](old-example-builders-notes-2026-12-26.md) の cr90「this source replaces the previous model and its attribution」） |
+| [Star Wars: Nebulon B Frigate](https://sketchfab.com/3d-models/star-wars-nebulon-b-frigate-1986f7b0dee647b3b2374eb80dbd1faf) | Daniel | CC BY 4.0 | 同封の設計に無い。組み立てコードは 2026-12-25 に削除。`js/core.js` に残るのは名前、乗員数、呼ばれない関数の中の艦内機関の大きさ（ゲームの式で決めた値で、模型には無い）だけ |
+| [Star Wars: GR-75 Medium Transport](https://sketchfab.com/3d-models/star-wars-gr-75-medium-transport-071b158d02c044ee9b431aeb28b85b6a) | Daniel | CC BY 4.0 | 同上。残るのは名前と乗員数だけ |
+| [Star Wars: Gozanti-Class Cruiser](https://sketchfab.com/3d-models/star-wars-gozanti-class-cruiser-6a587e545b1c48bea95480b49458ac63) | Daniel | CC BY 4.0 | 同上。残るのは名前、乗員数、呼ばれない関数の中の艦内機関の大きさ（ゲームの式で決めた値で、模型には無い）だけ |
+| [Star Wars: Heraklon-class Transport](https://sketchfab.com/3d-models/star-wars-heraklon-class-transport-c1d686a791194ab680524094813cde17) | Daniel | CC BY 4.0 | 同上。残るのは名前だけ |
+| [Star Wars: Republic Transport](https://sketchfab.com/3d-models/star-wars-republic-transport-f12eab9e4a7b47e4b3a2fe9c61d8b8e1) | Daniel | CC BY 4.0 | 同上。残るのは名前だけ |
+| [クラシック名曲サウンドライブラリー](http://classical-sound.seesaa.net/)の録音と曲名 8 曲 | — | — | 2026-11-05 にユーザー提供の曲（Gemini で制作）へ差し替え済み（`js/app.js` の `SND_TRACKS` の前の注記、`docs/audio.md`）。今の `data/bgm_*.js` 11 個は、どれも 1 行目に「Gemini で制作（プレイヤー提供）」とある |
+
+作品は残し、もう当てはまらない説明だけを消したもの：
+
+| 作品 | 消した説明 | 根拠 |
+| --- | --- | --- |
+| Venator-Class（A308 Digital） | 船体断面・指揮塔、艦橋 | 旧作例と艦橋部品は廃止。`ven_bridge_*`・`ven_tower_*` は `REMOVED_MODEL_IDS` |
+| Imperial-Class（Heataker） | 船体断面・段状甲板、艦橋・標的追跡ドーム・通信アンテナ・八連装砲塔 | `isdh_bridge`・`isdh_sensor_*`・`isdh_mast`・`isdh_turret` は `REMOVED_MODEL_IDS`。残る模型は `isdh_engine_main`・`isdh_engine_aux` |
+| Imperial I-class（LarsH.） | 船体・段状甲板・指揮塔、通信マスト、旧設計とチュートリアル | `isd_mast` ほかは `REMOVED_MODEL_IDS` |
+| Star Wars Imperial II（Daniel）の「追加素材」 | 八連装砲・砲座の抽出 | `isd2_octuple`・`isd2_casemate` は 2026-12-17 に削除（`data/imperial2.js`）。作品と作者は「機材搭載面の外観参考」に残る |
+| Executor（Admiral_Forever）の「追加素材」 | 船体・機関・艦橋などの説明 | `exe_*` は削除済み。作品は「以前の作例」の段へ移した（下の「決められなかったもの」） |
+
+消した作品の題名・作者・リンク・ライセンスは、上の表に残す。`assets/source/ship-example-blueprints/` に旧作例の設計が記録として残っているため（ゲームは読まない）。
+
+## 残したもの（使っているもの）
+
+| 作品 | 使っている所 |
+| --- | --- |
+| Fractalsponge の設計ノート | 性能モデルの考え方（`js/core.js` の冒頭、`WEAPON_NOTES`） |
+| Venator-Class（A308 Digital） | 機関の模型 `ven_outer/inner/upper/aux_*` 8 個とテクスチャ。同封のヴェネター級とタービン露出型エンジン |
+| Imperial-Class（Heataker） | 機関の模型 `isdh_engine_main`・`_aux` とテクスチャ。同封のインペリアル I・II 級、テクター級、プロカーセイター級 |
+| Imperial I-class（LarsH.） | 砲塔の塗装 `TURRET_PAINT_UV`（`js/gfx.js`）が読むテクスチャの位置は、LarsH. の模型だけが使っていた区画にある。`data/reference.js` の 1 行目には、旧 `isd_bridge`・`isd_sensor_*` の形状データも残る（読み込み時に 13 行目の新しい形で上書きされる） |
+| CW- Providence "Invisible Hand"（lolqeeeeeeeeee） | 同封の `providence`・`invisible_hand` の設計ファイルの `credits` に明記 |
+| 小型機 11 作品 | 同封の機体の外形部品が、同じ作品を `credits` に書いた 2026-11-27 の設計と、形も大きさも全部一致した：X-Wing 112/112、Z-95 59/59、TIE/ln 31/31、TIE/in 41/41、TIE/sa 100/100、BTL-B 98/98（BTL-A4 は 115/115）、Vulture 51/51、Hyena 58/58、V-wing 38/38、ARC-170 94/94、V-19 54/54 |
+| Imperator Redux（Fractalsponge）・Imperial II（Daniel） | 装甲板と機材面の外観 |
+| ユーザー提供の STL | オナガー級（`SUPERWEAPONS.sbeam`）、サブジュゲイター級（`SUPERWEAPONS.hion`）、マンデイター II 級（`HEAVY_LAUNCHER.cell`）、RZ-1 Aウイング（同封の機体。外形部品 66/66 が一致） |
+
+## 決められなかったもの（残した）
+
+| 作品 | 理由 |
+| --- | --- |
+| Star Wars - Executor Super Star Destroyer（Admiral_Forever） | 作例も模型も無いが、`EXECUTOR_BLUEPRINT.interiorFrame`（`js/core.js`）の 2・3 列目が、この模型から測った船体の下端と上端そのもの（2026-10-21 の版の測点から計算した値と、x 500・2,000・5,000・9,000・13,000 m で一致。例：733.6／929.3 m）。使うのは、もう呼ばれない `executorDesign` だけ |
+| MC80 Home One・MC80 Liberty（Daniel）、MC75（Snickett／Warb Null） | 作例は無いが、もう呼ばれない `MONCAL_ENGINE_LAYOUTS`（`js/core.js`）の重みが、作例のノズル直径の 2 乗（例：30² = 900、22² = 484）。MC30c（ユーザーの STL）も同じ |
+| Dreadnaught-Class（flannelandfilm）、Munificent（SomeGuyUsingBlender）、Recusant（lolqeeeeeeeeee）、Lucrehulk（Professor E12^2） | 同封の設計はユーザーが渡した新しい JSON で、出典の欄が無い。旧作例と同じ部品は無いに等しい（Lucrehulk の 1 個だけ）が、同じ模型を見て作ったかどうかは、このリポジトリからは分からない。Munificent・Recusant の砲は、部品の説明（`evidence`）にも「提供モデル」とある |
+| The Clone Wars Providence（lolqeeeeeeeeee、CC BY-NC） | 今の設計が挙げるのは別の作品（CW- Providence）だが、`SEPARATIST_EXAMPLES.providence` にこの作品の寸法とリンクが残り、古い保存設計で表示される |
+| ユーザー提供のカットアウェイ図 | 今の設計の機関配置に使われたかを示す記録が無い |
+
+`executorDesign` と、それだけが使う定数、`MONCAL_ENGINE_LAYOUTS` とそれを読む組み立て関数を `js/core.js` から消せば、「以前の作例」の段は丸ごと消せる。今回はコードを変えない依頼なので消していない。
+
+## 足りないかもしれない表示（足していない）
+
+- 録音の BGM（ユーザー提供、Gemini で制作）：音の設定の画面には書いてあるが、この一覧には無い。
+- コルサントの地表（`data/coruscant.js`）：ユーザー提供、作者とライセンスの表記なし（[coruscant-texture.md](coruscant-texture.md)）。
+- スーパーレーザーの寸法（`SUPERWEAPONS.slaser`）：ユーザー提供のデス・スターの STL。作者の表記なし（[deathstar-source-notes.md](deathstar-source-notes.md)）。
+- 小型機の砲口の寸法：旧設計の `credits` に、FlyCasual（GitHub の Sandrem/FlyCasual）の模型を測ったとある（A-wing、TIE/D など）。
+- R24 の砲塔（`KUAT_73_R24.json`）：ユーザー提供。元にした模型や写真の記録が無い。
+
+## 追加したもの
+
+`data-credit="ground-vehicles-fractalsponge"` の段。車両の設計はまだリポジトリに無いので、「車両モード用に配布する地上車両の設計」と書いた。サイトの画像と 3D モデルは含まない。
+
+## 確認
+
+- `node scripts/update-asset-manifest.cjs --check`：合格。
+- 関係する試験 21 ファイル（i18n・英語表示・マニフェスト・読み込み量・BGM・設計の読み込み）：121 件中 107 件成功、14 件失敗。失敗は変更前（723bda3）と同じ 14 件。
+- 画面の「使用素材とライセンス」と同じ手順（`js/i18n.js` と `js/lang-en.js`）を jsdom で動かした：日本語・英語とも 9 段、リンク 77 本。英語に日本語の文字は残らない。途中で言語を切り替えても同じ。
+- 実際のブラウザの画面は未確認。この環境ではブラウザを入手できなかった。
+- 期待値の変更：`scripts/browser-compact-design-ui.cjs` の段の数を 8 → 9（出典の段が 1 つ増えたため）。このスクリプトはブラウザが要るので動かしていない。
