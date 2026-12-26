@@ -189,6 +189,28 @@ test('a patrol\'s fight is not cleared away while a ship still burns',()=>{
  const step=app.split('\n').find(l=>/B\.patrolEnd != null && \(B\.patrolEnd -= dt\) <= 0/.test(l)),x={trial:{dying:[{}]},B:{patrolEnd:.1},dt:.2,n:0};require('node:vm').createContext(x);require('node:vm').runInContext(`function patrolBattleDissolve(){n++;}function go(){${step}\n}`.replace(/\}\s*$/,'}'),x);
  require('node:vm').runInContext('go()',x);assert.equal(x.n,0);x.trial.dying=[];require('node:vm').runInContext('go()',x);assert.equal(x.n,1);
 });
+// 2026-12-26 (user, from the filming: with craft shot down and small blasts all about, the great fireball of a ship was gone from one picture to the next. 「大火球は最後まで残す。上限480は増やさず、小さい粒や消えかけの粒から捨てる」)
+test('the great fireball of a lost ship burns out by itself, however many craft are lost about it',async()=>{
+ const w=made(),{t}=await stage(w.s,{len:1600,space:9e5}),seed=(n=>()=>{n=(n*1103515245+12345)%2147483648;return n/2147483648;})(7),fixed=flight.run('Math.random');flight.x.seeded=seed;flight.run('Math.random=seeded;');
+ try{
+  const at=C.add(t.P,[6000,0,0]),cap=flight.run('DEATH.puffs');assert.equal(cap,480,'no more of them than before');t.puffs=[];
+  call('fxGreat',at,[0,0,0],1600,{});const great=[...t.puffs];assert.equal(great.length,20);assert.ok(great.every(q=>q.r1>300));
+  // Every sixtieth of a second a craft burns a few hundred meters off, and the ship's own small blasts come on top.
+  let most=0,full=0,early=0,seconds=0;for(let i=0;i<60*20&&great.some(q=>q.life>0);i++){call('fxBlast',C.add(at,[300,(i%7)*90,(i%5)*120]),[0,0,0],12,{});if(i%4===0)call('fxBlast',C.add(at,[0,(i%3)*200,0]),[0,0,0],300,{small:true});
+   most=Math.max(most,t.puffs.length);if(t.puffs.length===cap)full++;frame(1/60);seconds+=1/60;const on=new Set(t.puffs);early+=great.filter(q=>q.life>0&&!on.has(q)).length;}
+  assert.equal(most,cap,'the scene fills the list, and never goes past it');assert.ok(full>60,'and it stays full: '+full);assert.equal(early,0,'every puff of the fireball is there until its life is over');assert.ok(seconds>3&&seconds<20,'it did burn out: '+seconds);
+  // Two ships at once: the second is not pushed out by the first, nor the first by the second.
+  t.puffs=[];const both=[];for(const p of [at,C.add(at,[0,3000,0])]){call('fxGreat',p,[0,0,0],1600,{});both.push(...t.puffs.filter(q=>q.r1>300&&!both.includes(q)));for(let i=0;i<60;i++)call('fxBlast',at,[0,0,0],12,{});}assert.equal(t.puffs.length,cap);assert.equal(both.length,40);assert.ok(both.every(q=>t.puffs.includes(q)));
+  // What goes is the small and the fading: of the rest, the one all but out before the fresh one, and the small before the large.
+  t.puffs=[];const puff=(r1,left)=>{call('fxPuff',{pos:[...at],max:10,r0:1,r1});const q=t.puffs.at(-1);q.life=10*left;return q;},large=puff(200,.9),faint=puff(200,.01),small=puff(5,.9);for(let i=t.puffs.length;i<cap;i++)puff(40,.9);
+  puff(40,.9);assert.deepEqual([large,faint,small].map(q=>t.puffs.includes(q)),[true,false,true]);puff(40,.9);assert.deepEqual([large,small].map(q=>t.puffs.includes(q)),[true,false]);assert.equal(t.puffs.length,cap);
+  // What is drawn has its own budget (puffCap, screens painted; not raised): near a great blast the small fires give way to it. A puff right before the eye paints one screen.
+  const drawn=big=>Array.from({length:30},(_,i)=>({p:[0,0,0],r:500,d:10,seed:(i*7%30)/30,k:1,fire:1,src:{big:i%6===0&&big}})),count=(l,f)=>l.filter(f).length;t.puffCut=1;const mixed=drawn(true),out=call('puffCap',mixed,1),plainOut=(t.puffCut=1,call('puffCap',drawn(false),1));
+  assert.equal(count(out,q=>q.src.big),5,'all of the great blast');assert.ok(out.length<=10&&out.length===plainOut.length,`no more is painted than before: ${out.length} and ${plainOut.length}`);t.puffCut=1;
+  // Only fires of a great blast left: the list still holds no more than before.
+  t.puffs=[];for(let i=0;i<30;i++)call('fxGreat',at,[0,0,0],1600,{});assert.equal(t.puffs.length,cap);
+ }finally{flight.x.fixed=fixed;flight.run('Math.random=fixed;');t.puffs=[];t.booms=[];flight.stop();}
+});
 // ---------- What a hunt for faults found (2026-12-25) ----------
 test('a copy of the ship that is left for one of its craft still burns and parts like any other',async()=>{
  const w=made(),ship=C.newShip({L:600,W:200,H:110,prof:'wedge'},'艦','cruiser'),geometry=G.fleetGeometry(ship,{trial:true}),{t,u}=await stage(w.s,{len:600,space:9e5});

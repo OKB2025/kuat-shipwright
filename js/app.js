@@ -12086,7 +12086,12 @@ const rndDir=()=>tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),r
 function trialAirAt(pos){if(trialSys().noBody||trialBodyGone())return 0;return typeof C.airShare==='function'?C.airShare(trialSys().planet,tv.len(pos)-trialSys().planet.radius):trial.ground?1:0;}
 function trialPull(pos){return trialSys().noBody?[0,0,0]:C.planetGravity({center:[0,0,0],radius:trialSys().planet.radius},pos);}
 // One puff of fire and smoke: from r0 to r1 across its life; heat 1 white … 0 out, gone by cool; k: how far its smoke covers.
-function fxPuff(o){const l=trial.puffs||(trial.puffs=[]);if(l.length>=DEATH.puffs)l.splice(0,l.length-DEATH.puffs+1);l.push({vel:[0,0,0],life:o.max,heat:1,fire:1,cool:.6,k:0,col:[52,48,45],seed:Math.random(),drag:0,rise:0,...o});}
+// 2026-12-26 (user, from the filming: the great fireball of a ship was gone from one picture to the next) With DEATH.puffs of them burning, the smallest and the faintest makes room for a new one, not the
+// oldest: the great fireball is the first thing a loss shows, and the fires of what comes after it (its own small blasts, craft shot down) pushed it out. A puff counts by the size it grows to, less as it fades
+// (from .55 of its life, as trialPuffSet draws it); those of a great blast (big, fxBlast) go only when nothing else burns.
+const puffWeight=q=>(q.big?1e9:1)*q.r1*Math.min(1,q.life/q.max/.45);
+function fxPuffRoom(l){while(l.length>=DEATH.puffs){let k=0,least=Infinity;for(let i=0;i<l.length;i++){const w=puffWeight(l[i]);if(w<least){least=w;k=i;}}l.splice(k,1);}}
+function fxPuff(o){const l=trial.puffs||(trial.puffs=[]);fxPuffRoom(l);l.push({vel:[0,0,0],life:o.max,heat:1,fire:1,cool:.6,k:0,col:[52,48,45],seed:Math.random(),drag:0,rise:0,...o});}
 function trialPuffStep(dt){
  const l=trial.puffs;if(!l?.length)return;for(const q of l){q.life-=dt;if(q.life<=0)continue;if(q.rise)q.vel=tv.add(q.vel,tv.norm(q.pos),q.rise*dt);const s=q.drag?Math.exp(-q.drag*dt):1;q.pos=tv.add(q.pos,q.vel,q.drag?(1-s)/q.drag:dt);if(q.drag)q.vel=tv.scale(q.vel,s);}
  trial.puffs=l.filter(q=>q.life>0);
@@ -12099,7 +12104,7 @@ function trialPuffSet(){
 // A blast of size L (m): its fireball, sparks, and in air the smoke it leaves; on the ground (up: which way that is) the dust it drives out.
 function fxBlast(pos,vel,L,o={}){
  const air=trialAirAt(pos),slow=C.clamp(Math.pow(L/30,.3),.6,3),n=o.big?20:o.small?5:12,near=tv.len(tv.sub(pos,trial.P))<Math.max(4e4,L*60);if(!near)return;
- for(let i=0;i<n;i++){const d=rndDir(),out=L*rnd(.05,.42);fxPuff({pos:tv.add(pos,d,L*rnd(0,.16)),vel:tv.add(vel,d,out*(air>.05?2.2:1)/slow),max:slow*rnd(.7,1.5)*(air>.05?1.9:1),r0:L*rnd(.05,.1),r1:L*rnd(.2,.42)*(o.big?1.15:1),cool:air>.05?rnd(.3,.5):rnd(.75,1),drag:air>.05?1.9/slow:.5/slow,rise:air>.05?1.6*air:0,k:Math.min(1,air*1.4)*.7});}
+ for(let i=0;i<n;i++){const d=rndDir(),out=L*rnd(.05,.42);fxPuff({...(o.big?{big:true}:{}),pos:tv.add(pos,d,L*rnd(0,.16)),vel:tv.add(vel,d,out*(air>.05?2.2:1)/slow),max:slow*rnd(.7,1.5)*(air>.05?1.9:1),r0:L*rnd(.05,.1),r1:L*rnd(.2,.42)*(o.big?1.15:1),cool:air>.05?rnd(.3,.5):rnd(.75,1),drag:air>.05?1.9/slow:.5/slow,rise:air>.05?1.6*air:0,k:Math.min(1,air*1.4)*.7});}
  const g=trialSys().noBody?0:9.8;for(let i=0;i<(o.big?46:o.small?7:22);i++){const life=slow*rnd(.5,1.5);trial.fx.push({pos,vel:tv.add(vel,rndDir(),L*rnd(.3,o.big?1.9:1.2)/Math.sqrt(slow)),life,max:life,size:L*rnd(.012,.035),col:[255,170+(Math.random()*70|0),90],g,drag:air*1.2});}
  if(o.up)for(let i=0;i<(o.small?6:18);i++){const a=(i+Math.random())/18*Math.PI*2,f=trialFrame(Math.abs(o.up[1])<.9?tv.cross(o.up,[0,1,0]):tv.cross(o.up,[1,0,0]),o.up),out=tv.add(tv.scale(trialCol(f,0),Math.cos(a)),trialCol(f,2),Math.sin(a));fxPuff({pos:tv.add(tv.add(pos,out,L*.12),o.up,L*.03),vel:tv.add(tv.scale(out,L*rnd(.45,.95)/slow),o.up,L*.05),max:slow*rnd(1.8,3.2),r0:L*.07,r1:L*rnd(.22,.4),heat:0,fire:0,drag:1.6/slow,rise:.25,k:.42,col:[138,124,106]});}
 }
@@ -12196,12 +12201,14 @@ function fxGreatDraw(){
 // The strongest of their lights at the hulls near the eye (one, as the shader takes).
 function fxBlastLight(){let best=null,most=0;for(const b of trial.blasts||[]){const E=1/(1+(b.t/b.T)**2),r=b.R*Math.sqrt(E)*Math.max(0,1-b.t/(b.T*3)),d=tv.len(tv.sub(b.pos,trial.P)),k=r/Math.max(b.R,d);if(k>most){most=k;best={p:tv.sub(b.pos,trial.P),r,col:[1,.8,.55]};}}return best;}
 // Puffs cover the screen again and again when a great blast is near: beyond the budget (screens painted) the later ones by their own number fade out, and come back as others go.
+// 2026-12-26 Those of a great blast (big) are counted first: within the same budget the small fires about it give way to it.
 function puffCap(list,dt){
+ const rank=q=>q.src.big?q.seed-1:q.seed;
  const cv=view?.canvas,W=cv?.width||1280,H=cv?.height||800,F=H/(2*Math.tan((view?.cam?.fov||.72)/2)),phone=typeof matchMedia==='function'&&!!matchMedia('(pointer:coarse)')?.matches,budget=(phone?6:10)*fxLoad();let all=0;
  for(const q of list){const px=q.r*F/Math.max(1,q.d);q.a=Math.min(1,Math.min(W,2*px)*Math.min(H,2*px)/(W*H));all+=q.a;}
- let cut=1;if(all>budget){let sum=0;for(const q of [...list].sort((a,b)=>a.seed-b.seed)){sum+=q.a;if(sum>budget){cut=q.seed;break;}}}
+ let cut=1;if(all>budget){let sum=0;for(const q of [...list].sort((a,b)=>rank(a)-rank(b))){sum+=q.a;if(sum>budget){cut=rank(q);break;}}}
  const was=trial.puffCut??1;cut=trial.puffCut=cut<was?cut:Math.min(cut,was+dt*.5);
- for(const q of list){const to=cut>=1||q.seed<cut?1:0,w=q.src.w;q.src.w=w==null?to:to>w?Math.min(to,w+dt/.3):Math.max(to,w-dt/.12);q.k*=q.src.w;q.fire*=q.src.w;}
+ for(const q of list){const to=cut>=1||rank(q)<cut?1:0,w=q.src.w;q.src.w=w==null?to:to>w?Math.min(to,w+dt/.3):Math.max(to,w-dt/.12);q.k*=q.src.w;q.fire*=q.src.w;}
  return list.filter(q=>q.src.w>0);
 }
 // The dust and the blow where something heavy comes down: speed in m/s, L the size of what fell.
