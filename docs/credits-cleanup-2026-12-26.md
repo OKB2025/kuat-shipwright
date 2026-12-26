@@ -67,7 +67,7 @@
 | MC30c（ユーザー提供の STL） | 表記なし | 同上 |
 | [Dreadnaught-Class Heavy Cruiser](https://sketchfab.com/3d-models/star-wars-dreadnaught-class-heavy-cruiser-14e6ad1266104dec96541b17000925f2)（flannelandfilm） | CC BY 4.0 | 同封の設計はユーザーの R68 の設計。出典の欄は無い |
 | [Munificent Class Star Frigate](https://sketchfab.com/3d-models/munificent-class-star-frigate-966265e37e61433b919ba640a12a33f5)（SomeGuyUsingBlender） | CC BY 4.0 | 同上。模型から切り出した砲 `munBow`・`munTwin` の形は、2026-12-17 にユーザーの R24 図面（`data/reference.js` の `source`、41・42 番）へ替わっている |
-| [The Clone Wars Recusant (S3E2 style)](https://sketchfab.com/3d-models/star-wars-the-clone-wars-recusant-s3e2-style-c0abad60cab44d9197589a69e78fb6c5)（lolqeeeeeeeeee） | CC BY-NC 4.0 | 同上。砲 `recProw`・`recKeel` の形も R24 図面（43・44 番）へ替わっている。**模型のファイルそのものは `assets/source/recusant-s3e2/` に残る**（ゲームは読まない）。作者とライセンスは同じフォルダの `license.txt` にあり、消していない |
+| [The Clone Wars Recusant (S3E2 style)](https://sketchfab.com/3d-models/star-wars-the-clone-wars-recusant-s3e2-style-c0abad60cab44d9197589a69e78fb6c5)（lolqeeeeeeeeee） | CC BY-NC 4.0 | 同上。砲 `recProw`・`recKeel` の形も R24 図面（43・44 番）へ替わっている。模型のファイル `assets/source/recusant-s3e2/`（ゲームは読まない）は、ユーザーの「マージして模型も消す」で **2026-12-26 に削除**した。今のレキューザント級は、公式の画像をもとにユーザーが作り直したもので、この模型とは関係がない。読んでいたのは `scripts/build-recusant-guns.py` だけで、もう流し直せない（作っていた砲は今は使われていない） |
 | [Lucrehulk](https://sketchfab.com/3d-models/lucrehulk-8bb11e0ad31e4b23b1783e10242c5115)（Professor E12^2） | CC BY 4.0 | 同封の設計はユーザーの R68 の設計。出典の欄は無い |
 | [The Clone Wars Providence](https://sketchfab.com/3d-models/star-wars-the-clone-wars-providence-8d27764a7d254fd7948557daf6d7ccdc)（lolqeeeeeeeeee） | CC BY-NC 4.0 | 今の設計が挙げるのは別の作品（CW- Providence、残した） |
 | ユーザー提供のカットアウェイ図 | — | 使った記録は無い |
