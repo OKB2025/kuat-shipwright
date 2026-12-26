@@ -5400,15 +5400,15 @@ function surfaceCollisionRay(bvh,o,d,maxT=Infinity,any=false){
  }
  return found?best:null;
 }
-const surfaceIncomingRays=new WeakMap(),surfaceOcclusionRays=new WeakMap(),SURFACE_RAY_CACHE_MAX=1024;
-function surfaceCachedRay(bvh,o,d,maxT=Infinity,any=false,mount=null){
+const surfaceIncomingRays=new WeakMap(),SURFACE_RAY_CACHE_MAX=1024;
+function surfaceCachedRay(bvh,o,d,maxT=Infinity){
  // Profiles contain immutable local triangles. Memoize geometry only, using
  // every actual ray coordinate and limit; combat health/power/heat/crew are
  // evaluated on each fire query. A replacement mesh creates a new BVH key.
- if(!o.every(Number.isFinite)||!d.every(Number.isFinite))return surfaceCollisionRay(bvh,o,d,maxT,any);
- const cache=any?surfaceOcclusionRays:surfaceIncomingRays;let map=cache.get(bvh);if(!map){map=new Map();cache.set(bvh,map);}
+ if(!o.every(Number.isFinite)||!d.every(Number.isFinite))return surfaceCollisionRay(bvh,o,d,maxT);
+ let map=surfaceIncomingRays.get(bvh);if(!map){map=new Map();surfaceIncomingRays.set(bvh,map);}
  const key=o.join(',')+'|'+d.join(',')+'|'+maxT,old=map.get(key);if(old!==undefined)return old;
- const hit=surfaceCollisionRay(bvh,o,d,maxT,any);if(map.size>=SURFACE_RAY_CACHE_MAX)map.delete(map.keys().next().value);map.set(key,hit);return hit;
+ const hit=surfaceCollisionRay(bvh,o,d,maxT);if(map.size>=SURFACE_RAY_CACHE_MAX)map.delete(map.keys().next().value);map.set(key,hit);return hit;
 }
 function surfaceFireQuery(u,t){
  const c=Math.cos(u.yaw||0),s=Math.sin(u.yaw||0),dx=t.pos[0]-u.pos[0],dy=t.pos[1]-u.pos[1],dz=t.pos[2]-u.pos[2];
@@ -5421,7 +5421,20 @@ function surfaceFireQuery(u,t){
  const x=dx*c+dz*s,z=-dx*s+dz*c,ax=Math.abs(x),az=Math.abs(z),ay=Math.abs(dy);
  return {c,s,x,y:dy,z,ax,ay,az,sum:ax+az+ay,ix:x>=0?0:1,iz:z>=0?2:3,iy:dy>=0?4:5};
 }
+// 2026-12-26 (user「軽量化のマージ後に内部計算へ」): how much of a gun bears is a matter of the ship's type (its surface: the gun, the hull before it) and of where the target stands from it, in the ship's
+// own frame; one step asks for it several times over (which targets to fire at, the power the guns ask for, the charge, the shot). The answers for the last SURFACE_ARC_PLACES places are kept by type.
+// Not kept: a gun that points where the ship does (m.fixed: it looks at the target's hull and its attitude too) and the cells of a trench battery (their muzzles are asked one by one).
+const SURFACE_ARC_PLACES=24,surfaceArcPlaces=new WeakMap();
+function surfaceArcPlace(p,q){
+ const shell=surfaceShellBVH(p),S=p.surface;let K=surfaceArcPlaces.get(S);if(!K||K.shell!==shell||K.patches!==S.patches||K.rig!==S.rig)surfaceArcPlaces.set(S,K={shell,patches:S.patches,rig:S.rig,rows:[],next:0});
+ for(const r of K.rows)if(r.x===q.x&&r.y===q.y&&r.z===q.z)return r.arcs;
+ const row={x:q.x,y:q.y,z:q.z,arcs:new WeakMap()};if(K.rows.length<SURFACE_ARC_PLACES)K.rows.push(row);else{K.rows[K.next]=row;K.next=(K.next+1)%SURFACE_ARC_PLACES;}return row.arcs;
+}
 function surfaceMountArc(u,t,m,d,query){
+ if(m.fixed||m.trenchAggregate||m.trenchArc)return surfaceMountArcRaw(u,t,m,d,query);
+ const q=query||surfaceFireQuery(u,t),arcs=q.arcs||(q.arcs=surfaceArcPlace(u.p,q));let a=arcs.get(m);if(a===undefined)arcs.set(m,a=surfaceMountArcRaw(u,t,m,d,q));return a;
+}
+function surfaceMountArcRaw(u,t,m,d,query){
  if(m.trenchAggregate){
   const points=(m.muzzles||[]).slice(0,8),q=query||surfaceFireQuery(u,t);let visible=0,total=0;
   for(let i=0;i<points.length;i++){const weight=Math.max(0,m.muzzleWeights?.[i]??1);if(!(weight>0))continue;total+=weight;visible+=weight*surfaceMountArc(u,t,{...m,trenchAggregate:false,trenchArc:true,muzzle:points[i],center:points[i],normal:m.muzzleNormals?.[i]||m.normal},d,q);}
@@ -5432,8 +5445,14 @@ function surfaceMountArc(u,t,m,d,query){
  if(m.embedded&&m.casemate&&!surfaceBatteryInArc({normal:m.normal||m.dir,v:m.v},dir,m.trenchArc?TRENCH_BATTERY_ARC.yawDeg:65))return 0;
  if(m.fixed){const fixed=norm(on?Motion.ap(on.R,m.dir):m.dir||[1,0,0]),gate=Math.cos(craftFixedConeDeg(m.rule?.nozzle)*Math.PI/180)/* 2026-11-30 a tracking nozzle holds its target over a wider cone */;if(dot(fixed,dir)<gate){const X=q.axes,toW=v=>X?add(add(mul(X.f,v[0]),mul(X.up,v[1])),mul(X.z,v[2])):[v[0]*q.c-v[2]*q.s,v[1],v[0]*q.s+v[2]*q.c],world=add(u.pos,toW(origin)),forward=toW(fixed);if(!hullSegment(t,world,surfaceAdd(world,forward,distance+Math.max(t.p.len||1,t.p.width||1)),.98))return 0;}dir=fixed;}
  if(on)return turnedShellFree(u.p,turned,surfaceAdd(origin,dir,.05),dir,Math.max(.1,distance-.1))?1:0;/* it bears whole or not at all: the shares by sector are those of the gun as built */
- const shell=surfaceShellBVH(u.p);if(m.authored){const want=sub([q.x,q.y,q.z],m.authored.elevationPivot);if(!authoredTurretInArc(m.authored,want))return 0;const pose=aimAuthoredTurretAt(m.authored,want);if(shell&&pose.muzzles.some(p=>surfaceCachedRay(shell,surfaceAdd(p,pose.fw,.02),pose.fw,Math.max(.1,len(sub([q.x,q.y,q.z],p))-.1),true,m)!=null))return 0;}else if(shell&&surfaceCachedRay(shell,surfaceAdd(origin,dir,m.embedded?.001:.05),dir,Math.max(.1,distance-.1),true,m)!=null)return 0;
+ const shell=surfaceShellBVH(u.p);if(m.authored){const want=sub([q.x,q.y,q.z],m.authored.elevationPivot);if(!authoredTurretInArc(m.authored,want))return 0;const pose=aimAuthoredTurretAt(m.authored,want);if(shell&&pose.muzzles.some(p=>surfaceCollisionRay(shell,surfaceAdd(p,pose.fw,.02),pose.fw,Math.max(.1,len(sub([q.x,q.y,q.z],p))-.1),true)!=null))return 0;}else if(shell&&surfaceCollisionRay(shell,surfaceAdd(origin,dir,m.embedded?.001:.05),dir,Math.max(.1,distance-.1),true)!=null)return 0;
  return q.sum>0?(q.ax*(m.arcs[q.ix]||0)+q.az*(m.arcs[q.iz]||0)+q.ay*(m.arcs[q.iy]||0))/q.sum:0;
+}
+// Whether any gun of u can fire at t (surfaceFleetFire's cost over 0): it ends at the first that can. For sorting the targets; the fire itself is worked out for the one that is fired at.
+function surfaceCanFire(u,t,d){
+ const query=surfaceFireQuery(u,t),shared={};
+ for(const m of u.p.surface.mounts){if(pdMount(u,m))continue;const gate=mountFireGate(u,t,m,d,true);if(!(gate>0))continue;const k=surfaceMountState(u,m,shared).operable*gate;if(!(k>0))continue;const a=surfaceMountArc(u,t,m,d,query);if((m.gun+m.ion)*a*k*(m.inputK>0?m.inputK:weaponInputFactor(u.p))>0)return true;}
+ return false;
 }
 function surfaceFleetFire(u,t,d){
  const air=airBetween(u,t,d),query=surfaceFireQuery(u,t),control=fleetSystems(u).fire,hits={},shared={};let gun=0,ion=0,gunLanded=0,ionLanded=0;
@@ -5658,12 +5677,17 @@ function surfaceArmorZones(u,count){
  const rows=[],plates=combatPlates(u.p).byPatch;for(const p of patches){const g=platingOf(p);if(!g)continue;const n=p.normal,axis=Math.abs(n[0])>=Math.abs(n[1])&&Math.abs(n[0])>=Math.abs(n[2])?0:Math.abs(n[1])>=Math.abs(n[2])?1:2,f=axis===0?n[0]>0?0:1:axis===1?n[1]>0?4:5:n[2]>0?2:3,min=(g.xRange?.[0]??Math.min(...p.polygon.map(v=>v[0])))+L/2,max=(g.xRange?.[1]??Math.max(...p.polygon.map(v=>v[0])))+L/2,zones=[];
   for(let si=0;si<cuts.length-1;si++){const fraction=max-min>.001?Math.max(0,Math.min(max,cuts[si+1]*L)-Math.max(min,cuts[si]*L))/(max-min):min>=cuts[si]*L-.001&&min<=cuts[si+1]*L+.001?1:0,z=si*6+f,w=platingVolume(p,g)*SURFACE_MATERIALS[p.armor.material].resistance*fraction;if(z>=count)continue;zones.push(z,w,fraction);}
   rows.push({id:p.id,plate:plates.get(p)?.id,weight:platingVolume(p,g)*SURFACE_MATERIALS[p.armor.material].resistance,zones});}
- const x={key,length:patches.length,rows};surfaceArmorZoneCache.set(patches,x);return x;
+ const x={key,length:patches.length,rows,plates:[...new Set(rows.map(r=>r.plate))]};surfaceArmorZoneCache.set(patches,x);return x;
 }
-function surfaceArmorSync(u){if(!u.p?.surface)return;const count=(u.sec?.length||HULL_SECTIONS)*6,weights=new Array(count).fill(0),left=new Array(count).fill(0),Z=surfaceArmorZones(u,count);let weight=0,leftAll=0;
+// 2026-12-26 (user「軽量化のマージ後に内部計算へ」): the sums are made again only when what is left of a plate has changed since they were made for this unit (every step asks, few are hit).
+const surfaceArmorSums=new WeakMap();
+function surfaceArmorSync(u){if(!u.p?.surface)return;const count=(u.sec?.length||HULL_SECTIONS)*6,Z=surfaceArmorZones(u,count),kept=surfaceArmorSums.get(u),A=u.surfaceArmor;
+ if(kept?.Z===Z&&kept.count===count){let same=true;for(let i=0;i<Z.plates.length;i++)if(kept.left[i]!==(A?.[Z.plates[i]]?.integrity??1)){same=false;break;}if(same){u.zi=kept.zi.slice();u.zl=new Array(count).fill(0);u.zq=new Array(count).fill(0);u.armor=kept.armor;u.armorLoad=0;u.hot=false;return;}}
+ const weights=new Array(count).fill(0),left=new Array(count).fill(0);let weight=0,leftAll=0;
  for(const row of Z.rows){const whole=u.surfaceArmor?.[row.plate]?.integrity??1/* #205 what is left of the plate this patch is of */,q=row.zones;for(let j=0;j<q.length;j+=3){const z=q[j],w=q[j+1];weights[z]+=w;left[z]+=w*whole;}weight+=row.weight;leftAll+=row.weight*whole;}
  // u.armor is surfaceArmorStatus(u).integrity, accumulated in the same loop order.
- u.zi=weights.map((w,i)=>w>0?left[i]/w:0);u.zl=new Array(count).fill(0);u.zq=new Array(count).fill(0);u.armor=weight>0?leftAll/weight:0;u.armorLoad=0;u.hot=false;/* the plating holds no load since v30 */}
+ u.zi=weights.map((w,i)=>w>0?left[i]/w:0);u.zl=new Array(count).fill(0);u.zq=new Array(count).fill(0);u.armor=weight>0?leftAll/weight:0;u.armorLoad=0;u.hot=false;/* the plating holds no load since v30 */
+ surfaceArmorSums.set(u,{Z,count,left:Z.plates.map(id=>A?.[id]?.integrity??1),zi:u.zi.slice(),armor:u.armor});}
 function surfaceArmorTick(u,dt,time){if(!u.p?.surface||!(dt>0))return;for(const s of Object.values(u.surfaceArmor||{})){const now=Number.isFinite(time)?time:(s.at||0)+dt,elapsed=Number.isFinite(s.at)?Math.max(0,now-s.at):dt;s.load=Math.max(0,s.load||0)*Math.exp(-elapsed/COMBAT.tau);s.at=now;}surfaceArmorSync(u);}
 // deferSync: the caller (combatResolve) applies several hits to this unit and
 // syncs its derived armour zones (zi/zl/zq/armor/armorLoad/hot) itself once
@@ -11352,9 +11376,9 @@ function fleetFireDistance(u,t,d=len(sub(t.pos,u.pos))){if(!Number.isFinite(d))r
 // unit (fleetTick and the strategic map read it right after fireBlocker); one that changed a unit in between would get another F.
 function fleetTargetCandidates(u,pool,reach,priority,requireGun=true){
  const cy=Math.cos(u.yaw||0),sy=Math.sin(u.yaw||0),nose=unitFrame(u)?.f||[cy,0,sy]/* 2026-12-04 G-4: a craft's nose, climbing or diving */,rows=[],armed=new Map();let control;
- for(const target of pool){const d=sub(target.pos,u.pos),distance=len(d);if(distance-len(hullHalf(target.p))*1.5>reach)continue;const fire=fleetFireDistance(u,target,distance)/* G-6 */;if(fire>reach)continue;if(control===undefined&&!u.p.surface?.mounts)control=fleetSystems(u).fire/* P0 2026-12-20: the shooter's fire control is the same for every target in this pass */;const surface=!!u.p.surface?.mounts,F0=fleetFire(u,target,fire,control,!surface);if(requireGun&&!(F0.cost>0))continue;
+ for(const target of pool){const d=sub(target.pos,u.pos),distance=len(d);if(distance-len(hullHalf(target.p))*1.5>reach)continue;const fire=fleetFireDistance(u,target,distance)/* G-6 */;if(fire>reach)continue;if(control===undefined&&!u.p.surface?.mounts)control=fleetSystems(u).fire/* P0 2026-12-20: the shooter's fire control is the same for every target in this pass */;const surface=!!u.p.surface?.mounts,bears=surface?surfaceCanFire(u,target,fire):fleetFire(u,target,fire,control,true).cost>0;if(requireGun&&!bears)continue;
   // P0 2026-12-20: the cost sorts the rows; the hit chances are worked out only for the row that is read (the target fired at), by the same call as before.
-  let full=surface?F0:null;const f=distance>1e-6?dot(d,nose)/distance:1;const row={target,distance,fire,get F(){return full||(full=fleetFire(u,target,fire,control));},ahead:f>=0,score:distance*(1+4*(1-f))*(u.firingAt===target.id? .9:1)};armed.set(row,row.armed=F0.cost>0);rows.push(row);}
+  const prospect=gunProspect/* 2026-12-26 the fire read later is asked under the same prospect as the sorting */;let full=null;const f=distance>1e-6?dot(d,nose)/distance:1;const row={target,distance,fire,get F(){return full||(full=surface?withGunProspect(prospect,()=>fleetFire(u,target,fire,control)):fleetFire(u,target,fire,control));},ahead:f>=0,score:distance*(1+4*(1-f))*(u.firingAt===target.id? .9:1)};armed.set(row,row.armed=bears);rows.push(row);}
  rows.sort((a,b)=>(b.target===priority)-(a.target===priority)||(armed.get(b)-armed.get(a))||(b.ahead-a.ahead)||a.score-b.score);return rows;
 }
 // The longest reach among the bands a ship actually carries.
@@ -11509,10 +11533,14 @@ function powerDomainProfile(ship,S,mods){
 // 2026-12-10 #104 the share of its fuel a reactor module gets through its feed pipes (the best of them; 1 with none, as for a reactor
 // that touches its tank or a ship from before the pipes).
 function reactorFeedK(u,m){return m?.feeds?.length?m.feeds.reduce((n,i)=>Math.max(n,clamp(u?.mods?.[i]??1,0,1)),0):1;}
+// 2026-12-26 (user「軽量化のマージ後に内部計算へ」): which modules are of a kind, once per ship type (a type's modules keep their kinds); what they have left, their size and their domain are read as they are.
+const MODULE_KINDS=new WeakMap(),NO_MODULES=Object.freeze([]);
+function modulesOfKind(mods,k){let x=MODULE_KINDS.get(mods);if(!x||x.length!==mods.length){x={length:mods.length,kinds:new Map()};for(let i=0;i<mods.length;i++){const m=mods[i];if(!m)continue;const a=x.kinds.get(m.k);if(a)a.push(i);else x.kinds.set(m.k,[i]);}MODULE_KINDS.set(mods,x);}return x.kinds.get(k)||NO_MODULES;}
 function powerDomainWatts(u,id,physicalOnly=false){
  const d=u.p?.grid?.domains?.find(d=>d.id===id);if(!d)return id==='main'?Math.max(0,u.p?.grid?.P||0)*(physicalOnly||!(u.gridState?.domains?.main?.trip>0)?1:0):0;
- const mods=u.p.modules||[],sources=d.sources?.length?d.sources:mods.map((m,i)=>({m,i})).filter(x=>x.m.k==='reactor'&&(x.m.domain||'main')===id).map(x=>({moduleIndex:x.i,P:d.P*Math.max(0,x.m.size||x.m.share||1)/Math.max(1e-30,mods.filter(m=>m.k==='reactor'&&(m.domain||'main')===id).reduce((a,m)=>a+Math.max(0,m.size||m.share||1),0))}));
- if(!physicalOnly&&u.gridState?.domains?.[id]?.trip>0)return 0;if(!sources.length)return Math.max(0,d.P||0);
+ if(!physicalOnly&&u.gridState?.domains?.[id]?.trip>0)return 0;const mods=u.p.modules||[];let sources=d.sources;
+ if(!sources?.length){const own=modulesOfKind(mods,'reactor').filter(i=>(mods[i].domain||'main')===id),size=own.reduce((a,i)=>a+Math.max(0,mods[i].size||mods[i].share||1),0);sources=own.map(i=>({moduleIndex:i,P:d.P*Math.max(0,mods[i].size||mods[i].share||1)/Math.max(1e-30,size)}));}
+ if(!sources.length)return Math.max(0,d.P||0);
  return sources.reduce((a,s)=>a+s.P*(s.moduleIndex>=0?Math.max(0,u.mods?.[s.moduleIndex]??1)*reactorFeedK(u,mods[s.moduleIndex]):1)*(physicalOnly||!(u.gridState?.local?.[s.moduleIndex]>0)?1:0),0);
 }
 const POWER_CUT_KINDS=['weapon','shield','engine','superweapon'],POWER_FREE_KINDS=['reactor','hull','quarters','other'];
@@ -11525,7 +11553,7 @@ function powerFactor(u,kind,moduleIndex){
  const available=(m,i)=>{const name=m?.domain||'main',d=st?.domains?.[name],rated=ds.find(d=>d.id===name);if(d?.trip>0||st?.local?.[i]>0||rated&&!domainUp(name))return 0;if(m?.powerConnected===false&&(POWER_CUT_KINDS.includes(m.k)||m.k==='quarters'&&m.part!=null||u.p.energyModel?.version===1&&!POWER_FREE_KINDS.includes(m.k)))return 0;return 1;};
  if(Number.isInteger(moduleIndex)&&moduleIndex>=0)return available(mods[moduleIndex],moduleIndex);
  if(kind==='reactor'&&ds.length){const physical=ds.reduce((a,d)=>a+powerDomainWatts(u,d.id,true),0);return physical>0?ds.reduce((a,d)=>a+powerDomainWatts(u,d.id),0)/physical:0;}
- {let n=0,t=0,any=false;for(let i=0;i<mods.length;i++){const m=mods[i];if(!m||m.k!==kind)continue;any=true;const w=Math.max(1e-9,m.size||m.share||1);n+=w*available(m,i);t+=w;}if(any)return n/t;}
+ {const own=modulesOfKind(mods,kind);if(own.length){let n=0,t=0;for(const i of own){const m=mods[i],w=Math.max(1e-9,m.size||m.share||1);n+=w*available(m,i);t+=w;}return n/t;}}
  if(st?.domains?.main?.trip>0)return 0;return 1;
 }
 function powerStatus(u){
@@ -11938,7 +11966,14 @@ function allocateConnectedPower({sources=[],links=[],loads=[],mode='balanced',en
  // Requests and grants are received watts. Each upstream edge and source
  // supplies the larger input needed to cover all downstream electrical loss.
  const available=(s,kind)=>kind==='engines'&&s.engineLeft!=null?Math.min(s.left,s.engineLeft):s.left;
+ // 2026-12-26 (user「軽量化のマージ後に内部計算へ」): the way found for a kind of load at a port is taken again as long as every piece of it still carries: the search below takes the first source by the
+ // number of pieces and then by their order, and what is left only becomes less in one allocation, so no other way can come before the one found.
+ const routes=new Map(),open=(r,kind,epsilon)=>available(source[r.si],kind)>epsilon&&r.flow.every(f=>left[f.e]>epsilon)&&r.flow.every(f=>edgeGroups[f.e]<0||groupLeft[edgeGroups[f.e]]>epsilon);
  const route=(load,epsilon)=>{
+  if(!links.length||!load.port)return routeSearch(load,epsilon);const key=load.kind+'|'+load.port,old=routes.get(key);if(old&&old.epsilon===epsilon&&(old.r===null||open(old.r,load.kind,epsilon)))return old.r;
+  const r=routeSearch(load,epsilon);if(r!==false)routes.set(key,{epsilon,r});return r;
+ };
+ const routeSearch=(load,epsilon)=>{
   let si=-1,path=[];
   if(!links.length)si=source.findIndex(s=>available(s,load.kind)>epsilon&&(s.domain||'main')===(load.domain||'main'));
   else if(load.port){
@@ -11951,7 +11986,7 @@ function allocateConnectedPower({sources=[],links=[],loads=[],mode='balanced',en
   }
   if(si<0)return null;
   let sourceScale=1;const flow=[];
-  for(let i=path.length-1;i>=0;i--){const e=path[i],outputScale=sourceScale;sourceScale/=efficiencies[e];if(!Number.isFinite(sourceScale))return null;flow.unshift({e,inputScale:sourceScale,outputScale});}
+  for(let i=path.length-1;i>=0;i--){const e=path[i],outputScale=sourceScale;sourceScale/=efficiencies[e];if(!Number.isFinite(sourceScale))return false/* a way that carries nothing: not kept, another may be found once it is closed */;flow.unshift({e,inputScale:sourceScale,outputScale});}
   const groupScales=new Map();for(const f of flow){const gi=edgeGroups[f.e];if(gi>=0)groupScales.set(gi,Math.max(groupScales.get(gi)||0,f.inputScale));}
   return {si,flow,sourceScale,groupScales};
  };
@@ -21948,7 +21983,7 @@ function heatAccrueInner(u,got,fixed,dt,h,H){
  if(u.surfaceWeaponHeatBooked)u.surfaceWeaponHeatBooked=false;/* 2026-11-29 stage 1b: the surface mounts booked their own firing heat (surfacePowerStep: the turrets' shedding, a laser's input × heatFrac) */else e.weapon=(e.weapon||0)+(u.p?.weaponWaste??W.weapon)/* the guns' own firing heat (gun rules), the figure the budget and the design use */*Math.max(0,got.weapons||0)*dt;e.shield=(e.shield||0)+(u.shieldRefill?shieldRefillHeatShare(u.p)/* 2026-11-29 a refill's heat is its generator-size share of what goes in, through the shield's own heat source so the cooling meets it */:W.shield)*Math.max(0,got.shields||0)*dt;
  if(got.propulsion?.engines||got.propulsion?.cores){for(const engine of got.propulsion.cores||got.propulsion.engines){const spec=u.p.propulsion?.cores?.find(s=>s.id===engine.id)||u.p.propulsion?.engines?.find(s=>s.id===engine.id),i=H.src.findIndex(s=>s.k==='engine'&&(s.id===(engine.heatNode||spec?.heatNode||'p'+engine.id)||s.m?.includes(spec?.moduleIndex))),Q=Math.max(0,engine.wasteHeatW||0)*dt;if(i>=0)h.engineE[i]=(h.engineE[i]||0)+Q;else e.engine=(e.engine||0)+Q;}}
  else {const specs=[...new Map((u.p.propulsion?.cores||u.p.propulsion?.engines||[]).map(s=>[s.machineryId??s.id,s])).values()],input=Math.max(0,got.engines||0),rated=specs.reduce((n,s)=>n+Math.max(0,s.ratedInputW||0),0),waste=specs.reduce((n,s)=>n+(typeof engineOperatingPoint==='function'?engineOperatingPoint(s,input*Math.max(0,s.ratedInputW||0)/Math.max(1e-30,rated)).wasteHeatW:input*Math.max(0,s.ratedInputW||0)/Math.max(1e-30,rated)*W.engine),0);e.engine=(e.engine||0)+(specs.length?waste:input*W.engine)*dt;}
- e.hotel=(e.hotel||0)+W.hotel*Math.max(0,Math.min(fixed||0,got.draw||0))*dt;const losses=power?.edgeLosses?.map(loss=>{if(!loss.byConsumer)return loss;let heatW=0;for(const [id,W]of Object.entries(loss.byConsumer)){const load=power.consumers.find(l=>l.id===id);if(load?.kind!=='cooling')heatW+=W*(acceptedRatios[id]??1);}return {...loss,heatW,byKind:{}};});accrueFeedHeat(h,H,losses,dt);shipFuelSyncThermalLedger(u);
+ e.hotel=(e.hotel||0)+W.hotel*Math.max(0,Math.min(fixed||0,got.draw||0))*dt;let loads=null;const loadOf=id=>{if(!loads){loads=new Map();for(const l of power.consumers)if(!loads.has(l.id))loads.set(l.id,l);}return loads.get(id);},losses=power?.edgeLosses?.map(loss=>{if(!loss.byConsumer)return loss;let heatW=0;for(const [id,W]of Object.entries(loss.byConsumer)){const load=loadOf(id);if(load?.kind!=='cooling')heatW+=W*(acceptedRatios[id]??1);}return {...loss,heatW,byKind:{}};});accrueFeedHeat(h,H,losses,dt);shipFuelSyncThermalLedger(u);
 }
 const heatLim=(u,k)=>u?.ht?.online===false?0:1,heatSwLim=(u,i)=>heatLim(u,'sw');
 // Automatic thermal governor. Before the whole-ship store reaches the band
