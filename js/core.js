@@ -29124,7 +29124,7 @@ function wounds(b, t, q, from, at) {
 function leaveBehind(b, u, q) {
  logB(b, `${u.name}：1両が脚を失い、その場で撃ち続けます`, u.side);let v = u;
  if (u.n > 1 || u.pending > 0) {
-  v = {...u, id: 'u' + b.nextId++, src: q.src || u.src, n: 1, n0: 1, pending: 0, aboard: 0, back: 0, off: 0, hp: u.hpEach, worn: 0, cd: [...u.cd], ammo: u.ammo.map((a, i) => Number.isFinite(a) ? Math.min(a, Math.ceil(a / u.n)) : a), kills: 0, line: [q], wait: [], gone: [], form: {...newForm(), want: u.form.want}, heading: q.h};
+  v = {...u, id: 'u' + b.nextId++, src: q.src || u.src, n: 1, n0: 1, pending: 0, aboard: 0, back: 0, off: 0, hp: u.hpEach, worn: 0, cd: [...u.cd], ammo: u.ammo.map((a, i) => Number.isFinite(a) ? Math.min(a, Math.ceil(a / (u.n + u.pending))/* those still to come have theirs */, u.prof.weapons[i].ammo * u.prof.weapons[i].count) : a), kills: 0, line: [q], wait: [], gone: [], form: {...newForm(), want: u.form.want}, heading: q.h};
   u.ammo = u.ammo.map((a, i) => Number.isFinite(a) ? a - v.ammo[i] : a);u.n--;u.n0--;u.line.splice(u.line.indexOf(q), 1);b.units.push(v);b.bodies = null;if (u.line.length === 1) alone(u);else if (u.line.length) refit(u);alone(v);
  }
  Object.assign(v, {fixed: true, order: {type: 'hold'}, byHand: false, join: null, path: null, goal: null, face: null, moving: false, noway: false});

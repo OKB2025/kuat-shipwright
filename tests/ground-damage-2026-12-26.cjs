@@ -115,7 +115,7 @@ test('the losses go to the companies the vehicles came from', () => {
 // A siege: the vehicles come down from the ships a few at a time. Whenever one stands there alone and the rest of its platoon is still to come, the test takes a leg of it away.
 test('in a siege one that loses a leg before its platoon is down stays behind, the rest comes after it, and every vehicle is accounted for', () => {
  const {R} = on, D = on.F.designs, cars = regs => { const n = {};for (const r of regs) for (const B of r.battalions) for (const c of B.companies) for (const [k, v] of Object.entries(c.vehicles || {})) if (v) n[k] = (n[k] || 0) + v;return n; }, sum = (a, b) => { const o = {...a};for (const [k, v] of Object.entries(b)) o[k] = (o[k] || 0) + v;for (const k of Object.keys(o)) if (!o[k]) delete o[k];return o; };
- const design = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info}), had = R.groundHooks.land;let alone = 0, stood = 0, after = 0;
+ const design = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info}), had = R.groundHooks.land;let alone = 0, stood = 0, after = 0, rounds = 0;
  try {
   R.groundHooks.land = () => ({kind: 6, land: FLAT});
   for (const seed of [3, 4, 5]) {
@@ -123,12 +123,36 @@ test('in a siege one that loses a leg before its platoon is down stays behind, t
    for (const u of w.units.values()) delete u.warp;const g = [...w.groups.values()].find(g => g.side === 0), of = () => cars([...w.units.values()].filter(u => u.side === 0).flatMap(u => u.ground || [])), before = of(), r = G.orderLanding(w, g.id);assert.ok(r.ok, r.why);const b = r.landing.b, marked = new Map();assert.ok(b.built.size === 2 && b.units.some(u => u.body && u.pending > 0));
    for (let t = 0; t < 4500 && !b.result; t++) {
     w.time += 1;R.groundHooks.landing(w, 1);
-    for (const u of b.units) if (u.side === 0 && u.body && u.landed && u.n === 1 && u.pending > 0 && !u.fixed && !marked.has(u.line[0].id) && marked.size < 3) { const q = u.line[0];q.v ||= C.fleetUnit(q.id, u.prof.ref, u.body, 0);C.legFrames(q.v)[0].s = 0;marked.set(q.id, u.id);alone++; }
+    for (const u of b.units) if (u.side === 0 && u.body && u.landed && u.n === 1 && u.pending > 0 && !u.fixed && !marked.has(u.line[0].id) && [...marked.values()].filter(id => b.units.find(x => x.id === id).key === u.key).length < 2) { const q = u.line[0];q.v ||= C.fleetUnit(q.id, u.prof.ref, u.body, 0);C.legFrames(q.v)[0].s = 0;marked.set(q.id, u.id);alone++; }
+    // It keeps the rounds of one, no more: those of the others, still to come, are theirs.
+    for (const u of b.units) if (u.fixed && u.line.length && marked.has(u.line[0].id) && marked.get(u.line[0].id) !== u.id) u.prof.weapons.forEach((w, i) => { if (w.ammo) { rounds++;assert.ok(u.ammo[i] <= w.ammo * w.count, `${u.ammo[i]} of ${w.ammo * w.count}`); } });
     for (const u of b.units) if (u.line) { assert.equal(u.n, u.line.length);assert.ok(!(u.fixed && (u.pending > 0 || u.n > 1)), 'nobody is still to come to one that stands');if (u.fixed && marked.has(u.line[0]?.id)) { stood++;const p = b.units.find(x => x.id === marked.get(u.line[0].id));assert.notEqual(p, u);if (p.n > 0) after++; } }
    }
    assert.ok(b.result, 'it ends');while (w.landings?.some(l => !l.done)) { w.time += 1;R.groundHooks.landing(w, 1); }
    assert.deepEqual(sum(plain(of()), plain(b.sides[0].lost.vehicles)), plain(before), `seed ${seed}: what is left and what is lost are what there was`);
   }
  } finally { R.groundHooks.land = had; }
- assert.ok(alone > 0 && stood > 0 && after > 0, `alone ${alone}, stood ${stood}, the rest came ${after}`);
+ assert.ok(alone > 0 && stood > 0 && after > 0 && rounds > 0, `alone ${alone}, stood ${stood}, the rest came ${after}`);
+});
+
+// The page's own functions, on a clock and a store of the test's: the records are on their way when a landing or an exercise is asked for.
+function waiting(reply) {
+ const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'), cut = (a, z) => { const i = app.indexOf(a), j = app.indexOf(z, i);assert.ok(i >= 0 && j > i, a);return app.slice(i, j); }, F = {at_at: 'A', at_st: 'B'};
+ const x = vm.createContext({console: {warn() {}}, URL, Response: class { constructor(q) { this.q = q; } async text() { return JSON.stringify(this.q); } }, DecompressionStream: class {}, document: {baseURI: 'http://x/'}, clock: [], reply: (url, sha) => reply(url, sha), designs: F});
+ vm.runInContext(`let now = 0;const setTimeout = (f, ms = 0) => { clock.push({at: now + ms, f}); }, T = s => s, said = [], made = [], asked = [], toast = s => said.push(s), GV = {mode: null, setup: null}, titleState = {panel: 'msn'}, page = {title: true}, titleVisible = () => page.title, voy = {screen: null, w: null}, bodies = [], GD = {body: k => bodies.push(k)};let MS = {};
+ const KSAssetCache = {getBlob: async (url, sha) => { asked.push(url);const q = await reply(url, sha);return {stream: () => ({pipeThrough: () => q})}; }}, YardFleetData = {blueprints: Object.fromEntries(Object.entries(designs).map(([k, v]) => [k, {blueprintSha256: v, battle: {url: k, sha256: k}}]))}, msLandingGo = (...a) => made.push(a);
+ const go = async ms => { const end = now + ms;for (;;) { for (let i = 0; i < 20; i++) await null;clock.sort((a, b) => a.at - b.at);if (!clock.length || clock[0].at > end) break;const q = clock.shift();now = q.at;q.f(); }now = end; };`, x);
+ vm.runInContext(cut('const gdBuilt = ', 'const gdF = ') + cut('function msLandingStart(', 'function msLandingGo('), x);return s => vm.runInContext(s, x);
+}
+const record = url => { const key = url.split('/').pop();return {format: 'ks-vehicle-battle', v: 1, key, blueprintSha256: {at_at: 'A', at_st: 'B'}[key]}; };
+test('a landing that waits for the records does not break into what the player has gone on to', async () => {
+ let run = waiting(() => new Promise(() => {}));run("msLandingStart('x', false)");run("msLandingStart('x', false)");await run('go(600)');assert.deepEqual(plain(run('said')), ['車両の設計を読み込んでいます', '車両の設計を読み込んでいます']);assert.equal(run('made.length'), 0);
+ run('page.title = false');await run('go(9000)');assert.equal(run('made.length'), 0, 'a fleet battle has begun: the title is hidden, its panel is what it was');
+ for (const gone of ["voy.screen = 'ops'", 'voy.w = {}', "titleState.panel = 'home'", 'MS = {}', "GV.mode = 'battle'"]) { run = waiting(() => new Promise(() => {}));run("msLandingStart('x', false)");await run('go(100)');run(gone);await run('go(9000)');assert.deepEqual(plain(run('[made.length, said.length]')), [0, 0], gone); }
+ run = waiting(() => new Promise(() => {}));run("msLandingStart('x', true)");await run('go(3900)');assert.equal(run('made.length'), 0);await run('go(200)');assert.deepEqual(plain(run('made')), [['x', true]], 'after four seconds without them');
+ run = waiting(async url => record(url));run("msLandingStart('x', false)");await run('go(50)');assert.deepEqual(plain(run('[made, bodies, said]')), [[['x', false]], ['at_at', 'at_st'], []]);run("msLandingStart('y', false)");assert.equal(run('made.length'), 2, 'at once when they are there');
+});
+test('records that do not come, or are of another design, are asked for again', async () => {
+ let dead = true, run = waiting(url => dead ? new Promise(() => {}) : Promise.resolve(record(url)));run('gdBodies()');await run('go(29000)');run('gdBodies()');assert.equal(run('asked.length'), 2);await run('go(2000)');dead = false;run('gdBodies()');await run('go(50)');assert.deepEqual(plain(run('[asked.length, bodies]')), [4, ['at_at', 'at_st']]);
+ let old = true;run = waiting(async url => old && /at_st/.test(url) ? {...record(url), blueprintSha256: 'old'} : record(url));run('gdBodies()');await run('go(50)');assert.deepEqual(plain(run('bodies')), ['at_at']);old = false;run('gdBodies()');await run('go(50)');assert.deepEqual(plain(run('bodies')), ['at_at', 'at_st']);
 });

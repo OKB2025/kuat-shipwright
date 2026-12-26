@@ -19898,16 +19898,16 @@ function gdClose() {
 // vehicle whose record has not come is struck by hit points. What failed is asked for again the next time.
 const gdBuilt = new Set(), gdUnbuilt = () => Object.entries(YardFleetData.blueprints || {}).filter(([k, e]) => e.battle && !gdBuilt.has(k));let gdBuilding = null;
 const gdBodies = () => gdBuilding ||= (async () => {
- await Promise.all(gdUnbuilt().map(async ([key, {battle: q}]) => {
+ await Promise.all(gdUnbuilt().map(async ([key, {battle: q, blueprintSha256: design}]) => {
   try {
-   const blob = await KSAssetCache.getBlob(new URL(q.url, document.baseURI).href, q.sha256), rec = JSON.parse(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text());
-   if (rec.format !== 'ks-vehicle-battle' || rec.v !== 1 || rec.key !== key) throw Error('no battle record of this design');await new Promise(k => setTimeout(k));/* a picture between: to read it and to make it ready take a while each */ GD.body(key, rec);gdBuilt.add(key);
+   const blob = await Promise.race([KSAssetCache.getBlob(new URL(q.url, document.baseURI).href, q.sha256), new Promise((_, no) => setTimeout(() => no(Error('no answer')), 30000))/* else no later battle would ask again */]), rec = JSON.parse(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text());
+   if (rec.format !== 'ks-vehicle-battle' || rec.v !== 1 || rec.key !== key || rec.blueprintSha256 !== design) throw Error('no battle record of this design');await new Promise(k => setTimeout(k));/* a picture between: to read it and to make it ready take a while each */ GD.body(key, rec);gdBuilt.add(key);
   } catch (e) { console.warn('ground battle: no battle record', key, e?.message || e); }
  }));
  gdBuilding = null;
 })();
-// go() at once where all of it is there, else when it has come, or after four seconds without it.
-const gdWhenBuilt = go => { if (!gdUnbuilt().length) return go();let done = false;const once = () => { if (!done) { done = true; go(); } };gdBodies().then(once);setTimeout(() => { if (!done) toast(T('車両の設計を読み込んでいます')); }, 500);setTimeout(once, 4000); };
+// go() at once where all of it is there, else when it has come, or after four seconds without it; not at all where still() says no by then: the player has gone elsewhere meanwhile.
+const gdWhenBuilt = (go, still) => { if (!gdUnbuilt().length) return still() ? go() : undefined;let done = false;const once = () => { if (!done) { done = true; if (still()) go(); } };gdBodies().then(once);setTimeout(() => { if (!done && still()) toast(T('車両の設計を読み込んでいます')); }, 500);setTimeout(once, 4000); };
 const gdF = f => R.FACTIONS[f]?.name || '惑星防衛軍';
 const gdT = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -20249,9 +20249,9 @@ document.addEventListener('click', e => {
  const t = e.target.closest?.('[data-gdsx]');if (!t) return;const a = t.dataset.gdsx, s = GV.setup;
  if (a === 'close') { gdClose(); return; }
  gdWhenBuilt(() => {
- if (GV.mode !== 'setup' || GV.setup !== s) return;const land = typeof gsLand === 'function' ? gsLand(+s.kind, s.seed) : null, cfg = GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra, planetName: GD_KINDS[s.kind] + 'の演習場', ...(land ? {land} : {})});
+ const land = typeof gsLand === 'function' ? gsLand(+s.kind, s.seed) : null, cfg = GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra, planetName: GD_KINDS[s.kind] + 'の演習場', ...(land ? {land} : {})});
  const b = gdBattle(cfg, {drill: true, title: '地上戦演習'});if (b && a === 'auto') { GD.autoResolve(b); }
- });
+ }, () => GV.mode === 'setup' && GV.setup === s);
 });
 
 // ---------- PLAN-007 landings in a mission ----------
@@ -20277,7 +20277,7 @@ function msLandingForces(st, L) {
   for (const q of sh.air || []) { const c = R.CRAFT[q.craft]; if (c && (c.role === 'bomber' || c.role === 'gunship' || c.role === 'transport' && c.strike >= 12)) air += q.n || 0; } }
  return {forces, lift, craft, air: Math.min(12, Math.ceil(air / 4))};
 }
-function msLandingStart(sys, auto) { const st = MS, at = titleState.panel;if (st) gdWhenBuilt(() => { if (MS === st && titleState.panel === at && !GV.mode) msLandingGo(sys, auto); }); }
+function msLandingStart(sys, auto) { const seen = () => [MS, titleState.panel, titleVisible(), voy.screen, voy.w]/* a fleet battle hides the title and leaves its panel as it was */, was = seen();if (MS) gdWhenBuilt(() => msLandingGo(sys, auto), () => !GV.mode && seen().every((q, i) => q === was[i])); }
 function msLandingGo(sys, auto) {
  const st = MS;if (!st) return;const L = msLandingInfo(st, sys);if (!L.can) { toast(esc(L.why || '揚陸できません')); return; }
  const F = msLandingForces(st, L), g = Galaxy.BY[sys], foe = L.owner && R.FACTIONS[L.owner] ? L.owner : 'neutral';
