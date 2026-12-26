@@ -679,7 +679,12 @@ function craftWeaponMesh(g,f,ship){
  if(k==='claser'||k==='claserL'||k==='claserH'){
   /* 2026-11-24 (user「航空レーザーは円柱部品で」): a straight cylinder of the gun's bore and length. */
   if(d.ionBoxM3>0){/* 2026-11-26 an ion gun's charging compartment (the SW-7a kind): a cylinder behind the barrel on the barrel's line (user「充電区画は円筒になるようにして」), 2.5 times as long as it is across (★ ours), of the compartment's volume, with a collar at each end */const dia=Math.cbrt(4*d.ionBoxM3/(2.5*Math.PI)),len=2.5*dia,r=dia/2,cx=-L*.4-len*.5;cyl(g,M,o,cx,h*.5,0,r,r,len,0,Bd,16);for(const q of [-.46,.46])cyl(g,M,o,cx+len*q,h*.5,0,r*1.06,r*1.06,len*.06,0,R,16);}
-  const bore=d.gunRule?.boreM;if(bore>0){const rm=W*(d.laserTube&&d.fixed?.5/* 2026-11-26 the gun's body is the tube itself (bore ÷ 0.75 across) */:.42)/* the gun's own box (fitAABB) is 0.84 of its width: the drawn tube stays inside it, at any scale */,ro=Math.min(bore*(C.CRAFT_LASER_YIELD?.outerK||1/.75)/2,rm)/* 2026-11-25 (user「外径＝口径 ÷ 0.75で」): the bore is the inside diameter, the tube bore ÷ 0.75 across (it was bore ÷ 0.6, then the bore itself) */,rc=Math.min(rm,ro*1.3)/* the three collars, a little proud of the tube */,rb=Math.min(bore/2,ro*.9)/* the muzzle's hole: the bore */;cyl(g,M,o,L*.065,h*.5,0,ro,ro,L*.93,0,B,10);for(const q of [-.3,.02,.24])cyl(g,M,o,L*q,h*.5,0,rc,rc,L*.05,0,R,10);cyl(g,M,o,L*.5,h*.5,0,rb,rb,L*.06,0,D,10);if(d.gunRule.nozzle==='track'){/* 2026-11-27 the tracking nozzle part: the user's X-wing nozzle (collar, suppressor, antenna) at this bore (C.trackNozzlePieces), drawn as the structures it was made of, carried into the gun's frame */const fr=C.fitFrameOf(f),lean=ship?C.trackNozzleLean(ship,f):0;for(const q of C.trackNozzlePieces(f,lean)){let T;try{T=C.structTriangles(q);}catch(e){continue;}if(!T?.length)continue;const W2=new Float32Array(T.length);for(let i=0;i<T.length;i+=3){const x=T[i],y=T[i+1],z=T[i+2];for(let a=0;a<3;a++)W2[i+a]=o[a]+fr.fw[a]*x+fr.up[a]*y+fr.rt[a]*z;}triangleMesh(g,W2,q.paint?hex(q.paint):R);}}return;}
+  const bore=d.gunRule?.boreM;if(bore>0){const rm=W*(d.laserTube&&d.fixed?.5/* 2026-11-26 the gun's body is the tube itself (bore ÷ 0.75 across) */:.42)/* the gun's own box (fitAABB) is 0.84 of its width: the drawn tube stays inside it, at any scale */,ro=Math.min(bore*(C.CRAFT_LASER_YIELD?.outerK||1/.75)/2,rm)/* 2026-11-25 (user「外径＝口径 ÷ 0.75で」): the bore is the inside diameter, the tube bore ÷ 0.75 across (it was bore ÷ 0.6, then the bore itself) */,rc=Math.min(rm,ro*1.3)/* the three collars, a little proud of the tube */,rb=Math.min(bore/2,ro*.9)/* the muzzle's hole: the bore */;
+   /* 2026-12-27 a railcannon: two square rails with the slug's way open between them, held by frames, and a breech block; it stays inside the tube a laser of this bore has */
+   if(d.gunMode==='rail'){const a=ro*.7,t=a*.62;for(const z of [-1,1])box(g,M,o,L*.03,h*.5,z*(a-t*.5),L*.94,a*1.7,t,B);for(const y of [-1,1])box(g,M,o,L*.02,h*.5+y*(a*.92),0,L*.9,a*.16,a*.9,D);const n=Math.max(4,Math.min(12,Math.round(L/Math.max(.2,bore*4))));for(let i=0;i<n;i++)box(g,M,o,-L*.36+L*.82*i/(n-1),h*.5,0,Math.min(L*.03,bore*.5),ro*1.38,ro*1.38,R);box(g,M,o,-L*.45,h*.5,0,L*.1,ro*1.4,ro*1.4,Bd);return;}
+   /* a sustained beam: the tube, with a ring of lenses standing round the mouth */
+   if(d.gunMode==='beam')for(let i=0;i<6;i++){const q=i*Math.PI/3,c=rc*.86;box(g,M,o,L*.44,h*.5+Math.sin(q)*c,Math.cos(q)*c,L*.09,ro*.24,ro*.24,R);}
+   cyl(g,M,o,L*.065,h*.5,0,ro,ro,L*.93,0,B,10);for(const q of [-.3,.02,.24])cyl(g,M,o,L*q,h*.5,0,rc,rc,L*.05,0,R,10);cyl(g,M,o,L*.5,h*.5,0,rb,rb,L*.06,0,D,10);if(d.gunRule.nozzle==='track'){/* 2026-11-27 the tracking nozzle part: the user's X-wing nozzle (collar, suppressor, antenna) at this bore (C.trackNozzlePieces), drawn as the structures it was made of, carried into the gun's frame */const fr=C.fitFrameOf(f),lean=ship?C.trackNozzleLean(ship,f):0;for(const q of C.trackNozzlePieces(f,lean)){let T;try{T=C.structTriangles(q);}catch(e){continue;}if(!T?.length)continue;const W2=new Float32Array(T.length);for(let i=0;i<T.length;i+=3){const x=T[i],y=T[i+1],z=T[i+2];for(let a=0;a<3;a++)W2[i+a]=o[a]+fr.fw[a]*x+fr.up[a]*y+fr.rt[a]*z;}triangleMesh(g,W2,q.paint?hex(q.paint):R);}}return;}
   cyl(g,M,o,L*.065,h*.5,0,W*.34,W*.24,L*.93,0,B,8);for(const q of [-.3,.02,.24])cyl(g,M,o,L*q,h*.5,0,W*.42,W*.42,L*.05,0,R,8);cyl(g,M,o,L*.5,h*.5,0,W*.34,W*.34,L*.06,0,D,8);return;}
  if(k==='cion'){box(g,M,o,-L*.18,h*.5,0,L*.5,h,W,Bd);ionBarrel(g,M,o,-L*.03,L*.47,h*.5,0,W*.21,B);return;}
  if(k==='cturret'&&d.ionBoxM3>0){/* 2026-11-26 an ion turret's feed compartment under the mount (the SW-4 kind): an upright cylinder as tall as it is across (★ ours), of the compartment's volume */const dia=Math.cbrt(4*d.ionBoxM3/Math.PI),r=dia/2;cyl(g,M,o,0,-dia*.5,0,r,r,dia,1,Bd,16);}
@@ -5666,6 +5671,134 @@ const FIGURE_MAKERS = {
       for (const x of [-4.2, 3.0]) { K.stack(.18, [x - .16, x + .16, s * 1.75, s * 2.05], 1.3, [x - .25, x + .25, s * 1.5, s * 2.0], T, '23'); K.stack(0, [x - .6, x + .6, s * 1.45, s * 2.35], .2, [x - .45, x + .45, s * 1.55, s * 2.25], T, '2'); } K.shadow(-6.1, 2.6, s > 0 ? 2.8 : -4.6, .8, 4.4, s > 0 ? 4.6 : -2.8); });
     K.stack(4.9, [-4.6, 1.8, -1.2, 1.2], 5.4, [-4.2, 1.0, -.8, .8], T, '2'); K.shadow(-6.1, 1.2, -2.3, 3.2, 4.9, 2.3); K.shadow(3.2, 1.4, -1.9, 5.4, 3.9, 1.9); K.shadow(5.4, 1.5, -1.6, 7.4, 2.8, 1.6); for (const x of [-4.2, 3.0]) K.shadow(x - .5, 0, -2.2, x + .5, .9, 2.2);
     return K.out({lie: [3, 3]});
+  },
+  // 2026-12-27 The machines of the Clone Wars armies, each at the size of its design (the two longest at half of it): from afar a platoon is told by its outline, the designs themselves are drawn close by.
+  // The droids' tank: a broad shovel of a foot, a body that leans back from it, a round turret behind with a long gun, a gun on either arm.
+  aat(K) {
+    const W = [1, 1], S = [.82, 1], T = [.6, 1], D = [.12, .1];
+    K.both(s => { const cut = [[0, .5, 4.88, .5, 1.85, 1.0], [2.3, .45, 4.15, .5, 1.6, .95], [3.9, .45, 1.9, .6, 1.25, .9]], at = i => { const [z, x0, x1, lo, back, nose] = cut[i]; return [[x0, lo, s * z], [x1, lo, s * z], [x0, back, s * z], [x1 - .25, nose, s * z]]; }; K.hex([...at(0), ...at(1)], S, '45'); K.hex([...at(1), ...at(2)], S, '4'); });
+    K.run(-2.5, [2.85, 3.9, -1.0, 1.0], 1.2, [1.2, 3.9, -1.2, 1.2], W, '01'); K.run(1.2, [1.2, 3.9, -1.2, 1.2], 3.4, [1.2, 1.7, -.6, .6], W, '0'); K.hex([[1.9, 3.1, -.5], [2.7, 2.25, -.45], [1.9, 3.5, -.5], [2.85, 2.5, -.45], [1.9, 3.1, .5], [2.7, 2.25, .45], [1.9, 3.5, .5], [2.85, 2.5, .45]], T, '02'); K.stack(3.88, [-1.6, 1.1, -1.0, 1.0], 4.25, [-1.2, .5, -.6, .6], S, '2');
+    K.run(-4.5, [3.0, 3.8, -.95, .95], -2.4, [2.75, 3.95, -1.2, 1.2], T, '1'); K.round([-3.35, 3.92, 0], [-3.35, 4.68, 0], 1.62, 1.4, 8, W, 1); K.round([-3.35, 4.68, 0], [-3.35, 5.13, 0], 1.4, .6, 8, S, 2);
+    K.run(-2.1, [4.1, 4.8, -.55, .55], -.1, [4.3, 4.7, -.28, .28], W, '0'); K.round([-.15, 4.5, 0], [3.95, 4.5, 0], .15, .13, 5, D, 2);
+    K.both(s => { K.arm([-2.2, 3.4, s * 1.35], [.7, 1.65, s * 1.75], .42, .36, T); K.round([-.6, 3.45, s * 1.0], [-.6, 3.47, s * 2.5], .42, .28, 5, S, 0); K.run(-1.1, [3.2, 3.75, s * 2.4, s * 2.95], .2, [3.3, 3.7, s * 2.45, s * 2.9], W); K.arm([.2, 3.5, s * 2.68], [1.6, 3.5, s * 2.68], .11, .08, D); });
+    K.shadow(.4, .5, -3.8, 2.4, 1.4, 3.8); K.shadow(2.4, .5, -2.3, 4.5, 1.2, 2.3); K.shadow(-1.2, 1.8, -1.1, 2, 3.9, 1.1); K.shadow(-4.6, 2.9, -1.4, -2, 4.9, 1.4); K.shadow(-2, 4.3, -.2, 3.9, 4.7, .2); K.shadow(-1.1, 3.2, -2.95, .4, 3.75, 2.95);
+    return K.out({lie: [3, 2.6]});
+  },
+  // The droids' carrier, at half its size: broad flanks behind, a high rounded back over the front, a round hatch in its face and a gun on either side of it.
+  mtt(K) {
+    const W = [1, 1], S = [.84, 1], T = [.62, 1], D = [.12, .1];
+    K.stack(.36, [-7.75, 1.7, -2.66, 2.66], 1.2, [-7.5, .9, -2.6, 2.6], T, '3'); K.stack(1.2, [-7.5, .9, -2.6, 2.6], 3.6, [-6.2, -2.1, -1.6, 1.6], S, '2'); K.stack(3.55, [-6.1, -.8, -1.45, 1.45], 4.45, [-5.6, -.8, -1.1, 1.1], T, '2');
+    K.stack(.5, [-1.5, 4.3, -1.2, 1.2], 4.5, [-1.2, 4.7, -1.4, 1.4], W, '3'); K.stack(4.5, [-1.2, 4.7, -1.4, 1.4], 5.55, [-.7, 4.3, -1.15, 1.15], W, '23'); K.stack(5.55, [-.7, 4.3, -1.15, 1.15], 6.17, [-.1, 3.4, -.55, .55], W, '2'); K.stack(4.25, [4.4, 4.95, -1.2, 1.2], 4.55, [4.4, 4.85, -1.2, 1.2], D, '0');
+    K.round([4.2, 2.85, 0], [5.2, 2.7, 0], 1.6, 1.55, 8, D, 2); K.round([5.2, 2.7, 0], [6.0, 2.6, 0], 1.38, .75, 8, W, 2); K.stack(.4, [3.6, 5.6, -1.0, 1.0], 1.4, [3.6, 5.2, -1.2, 1.2], S, '3');
+    K.both(s => { K.round([4.0, 2.2, s * 1.5], [6.4, .88, s * 2.12], .4, .5, 6, S); K.arm([6.3, .95, s * 2.12], [7.75, .95, s * 2.12], .16, .1, D); K.stack(.55, [1.2, 3.9, s * 1.1, s * 1.95], 1.55, [1.2, 3.9, s * 1.1, s * 1.8], D, '2'); });
+    K.shadow(-7.6, .4, -2.6, 1.2, 1.7, 2.6); K.shadow(-6.8, 1.7, -2, -1, 3.3, 2); K.shadow(-6, 3.3, -1.3, -.8, 4.4, 1.3); K.shadow(-1.2, .5, -1.35, 4.9, 5, 1.35); K.shadow(-.6, 5, -.9, 4, 6.1, .9); K.shadow(4.9, 1, -1.2, 5.7, 3.6, 1.2); K.shadow(4.3, .5, 1.5, 6.6, 1.7, 2.4); K.shadow(4.3, .5, -2.4, 6.6, 1.7, -1.5);
+    return K.out({lie: [3, 1.9]});
+  },
+  // Two hoops of wheels that lean apart, their cases, and a small body slung between them under two racks of missiles.
+  hoop(K) {
+    const W = [1, 1], S = [.8, 1], T = [.55, .9], D = [.14, .1], B = [.42, .6], n = 12, R = 4.322, Y = R * Math.cos(Math.PI / n);
+    K.both(s => { const z = y => 3.45 + .19 * y; for (let i = 0; i < n; i++) K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const a = (i + (k & 1) + .5) * 2 * Math.PI / n, r = k & 2 ? R : R - .72, y = Y - r * Math.cos(a); return [r * Math.sin(a), y, s * (z(y) + (k & 2 ? k & 4 ? .3 : -.3 : 0))]; }), B, '01');
+      for (const f of [1, -1]) K.run(f * 4.47, [1.35, 2.75, s * 3.4, s * 4.4], f * 2.7, [.75, 2.9, s * 3.2, s * 4.6], S, '1'); K.run(-2.7, [.75, 2.9, s * 3.2, s * 4.6], 2.7, [.75, 2.9, s * 3.2, s * 4.6], W, '01'); K.arm([-.3, 2.2, s * .7], [-.3, 1.9, s * 3.4], .22, .22, D);
+      K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const u = k & 2 ? .55 : -.55, v = k & 4 ? .55 : -.55; return [k & 1 ? -.7 : -2.2, 4.2 + (u + v) * .72, s * (1.35 + (u - v) * .72)]; }), T); });
+    K.run(-2.6, [2.6, 3.0, -.35, .35], -.6, [1.8, 3.7, -.95, .95], W, '1'); K.run(-.6, [1.8, 3.7, -.95, .95], 1.1, [1.7, 2.7, -.5, .5], W, '0');
+    K.shadow(-4.2, .8, 3.3, 4.2, 2.8, 4.5); K.shadow(-4.2, .8, -4.5, 4.2, 2.8, -3.3); K.shadow(-2.2, 1.8, -.9, 1, 3.5, .9); K.shadow(-2.2, 3.7, -2.1, -.7, 5, 2.1); K.shadow(-2.6, 7.4, 4.6, 2.6, 8.3, 5.2); K.shadow(-2.6, 7.4, -5.2, 2.6, 8.3, -4.6); K.shadow(-.6, 1.8, -3.4, 0, 2.2, 3.4);
+    return K.out({lie: [2.6, 3.6]});
+  },
+  // A ball on four legs, two large eyes, a gun beneath them.
+  orb4(K) {
+    const W = [1, 1], S = [.8, 1], T = [.55, .9], D = [.12, .1], P = Math.PI, Q = [1, 1.62]; K.hips(1.62);
+    [[1, 1, 0], [1, -1, P], [-1, 1, P], [-1, -1, 0]].forEach(([f, s, off], i) => { const at = (r, y) => [f * r * .74, y, s * r * .72]; K.arm(at(.45, 1.25), at(1.05, .98), .12, .13, T); K.arm(at(1.05, .98), at(1.72, 1.55), .12, .1, T);
+      K.swung({x: f * 1.27, z: s * 1.24, hip: 1.62, off, amp: .3, bend: 0}, () => { const x = f * 1.3, z = s * 1.27; K.stack(.72, [x - .1, x + .1, z - .1, z + .1], 1.7, [x - .15, x + .15, z - .15, z + .15], S, '2'); K.stack(.2, [x - .15, x + .15, z - .13, z + .13], .74, [x - .1, x + .1, z - .1, z + .1], T, '23'); K.stack(0, [x - .2, x + .36, z - .24, z + .24], .22, [x - .12, x + .15, z - .12, z + .12], T, '2'); K.shadow(x - .13, 0, z - .13, x + .13, 1.65, z + .13, i); }); });
+    K.round([0, 1.0, 0], [0, 1.35, 0], .42, .7, 7, D, 1); K.round([0, 1.35, 0], [0, 1.8, 0], .74, .72, 7, W, 0); K.round([0, 1.8, 0], [0, 2.25, 0], .72, .3, 7, W, 2);
+    K.both(s => K.run(.45, [1.62, 1.98, s * .12, s * .5], .82, [1.64, 1.92, s * .16, s * .46], D, '0')); K.run(.5, [1.22, 1.5, -.14, .14], 1.35, [1.28, 1.44, -.09, .09], T, '01'); K.arm([1.3, 1.36, 0], [2.35, 1.36, 0], .06, .045, D); K.arm([-.1, 2.2, 0], [-.45, 3.4, 0], .035, .02, D);
+    K.shadow(-.65, 1.2, -.65, .65, 2.1, .65); K.shadow(.6, 1.28, -.08, 2.3, 1.44, .08);
+    return K.out({lift: .14, drop: .5, bob: .02, lie: [1, 1.1]});
+  },
+  // A low shell between four high bent legs.
+  crab(K) {
+    const W = [1, 1], S = [.82, 1], T = [.55, .4], D = [.12, .1], P = Math.PI; K.hips(1.95);
+    [[1, 1, 0], [1, -1, P], [-1, 1, P], [-1, -1, 0]].forEach(([f, s, off], i) => { K.arm([f * .45, 1.15, s * .4], [f * .72, .82, s * .85], .11, .13, T); K.arm([f * .72, .82, s * .85], [f * .95, 1.72, s * 1.3], .13, .11, T);
+      K.swung({x: f * 1, z: s * 1.4, hip: 1.95, off, amp: .2, bend: 0}, () => { const seg = (a, b, c, o, skip) => K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const [x, y, z, w, d] = k & 2 ? a : b; return [f * x + (k & 1 ? w : -w), y - (k & 4 ? c : 0), s * (z + (k & 4 ? d : -d))]; }), o, skip); seg([.96, 1.99, 1.28, .12, .12], [1.2, 1.2, 1.85, .27, .3], .1, W, ''); seg([1.24, 1.32, 1.92, .2, .17], [1.44, .12, 2.1, .09, .1], 0, S, '3'); K.stack(0, [f * 1.46 - .17, f * 1.46 + .17, s * 1.9, s * 2.23], .3, [f * 1.42 - .08, f * 1.42 + .08, s * 1.96, s * 2.16], T, '2'); K.shadow(f * 1.2 - .2, 0, s * 1.85 - .25, f * 1.2 + .2, 1.85, s * 1.85 + .25, i); }); });
+    K.round([-.05, 1.0, 0], [-.05, 1.24, 0], .45, .84, 8, T, 1); K.round([-.05, 1.24, 0], [-.05, 1.5, 0], .84, .6, 8, W, 0); K.round([-.05, 1.5, 0], [-.05, 1.64, 0], .6, .25, 8, W, 2); K.run(.55, [1.0, 1.42, -.28, .28], .86, [1.1, 1.38, -.2, .2], D, '0'); K.both(s => { K.arm([.3, .96, s * .2], [1.05, .92, s * .2], .06, .045, D); });
+    K.shadow(-.75, 1, -.75, .7, 1.55, .75); K.shadow(-1, .85, -1.3, 1, 1.1, 1.3);
+    return K.out({lift: .12, drop: .55, bob: .01, lie: [1, 1.5]});
+  },
+  // A gun machine on three legs: a slim body under a square hood, a gun on each side.
+  tridroid(K) {
+    const W = [1, 1], S = [.8, 1], T = [.58, 1], D = [.12, .1], P = Math.PI; K.hips(.92);
+    [[.78, 0, 0], [-.5, .62, P * 2 / 3], [-.5, -.62, P * 4 / 3]].forEach(([x, z, off], i) => { const hx = x * .32, hz = z * .32, kx = x * .82, kz = z * .82; K.arm([hx, .82, hz], [kx, .92, kz], .085, .075, T); K.swung({x: kx, z: kz, hip: .92, off, amp: .34, bend: 0}, () => { const w = (a, c, b) => [a - b, a + b, c - b, c + b]; K.stack(.08, w(x, z, .05), 1.0, w(kx, kz, .085), S, '2'); K.stack(0, [x - .13, x + .17, z - .11, z + .11], .12, [x - .06, x + .06, z - .06, z + .06], T, '2'); K.shadow((x + kx) / 2 - .08, 0, (z + kz) / 2 - .08, (x + kx) / 2 + .08, .95, (z + kz) / 2 + .08, i); }); });
+    K.stack(.68, [-.24, .22, -.2, .2], .98, [-.28, .28, -.28, .28], D); K.stack(.98, [-.2, .22, -.2, .2], 1.6, [-.36, .1, -.26, .26], W, '2'); K.run(.1, [1.32, 1.52, -.13, .13], .3, [1.34, 1.46, -.1, .1], D, '0');
+    K.run(-.62, [1.15, 1.62, -.3, .3], -.3, [1.45, 1.92, -.42, .42], S, '1'); K.run(-.3, [1.6, 1.92, -.42, .42], .3, [1.66, 1.78, -.3, .3], W, '0');
+    K.both(s => { K.arm([-.1, 1.36, s * .22], [.02, 1.2, s * .56], .075, .075, T); K.run(-.12, [1.08, 1.32, s * .5, s * .74], .5, [1.12, 1.28, s * .53, s * .71], S); K.arm([.5, 1.2, s * .62], [1.0, 1.2, s * .62], .05, .04, D); });
+    K.shadow(-.28, .7, -.26, .25, 1.5, .26); K.shadow(-.6, 1.45, -.4, .3, 1.88, .4); K.shadow(-.1, 1.1, .52, .95, 1.3, .72); K.shadow(-.1, 1.1, -.72, .95, 1.3, -.52);
+    return K.out({lift: .16, drop: .3, bob: .02, lie: [.4, .5]});
+  },
+  // A tank with two long prongs, a cabin between them, a long gun on either side of it and an open hatch.
+  tx130(K) {
+    const W = [1, 1], S = [.82, 1], T = [.5, 1], D = [.12, .1];
+    K.both(s => { K.run(-4.18, [.4, .75, s * 1.75, s * 2.8], -3.0, [.2, 1.15, s * 1.6, s * 2.95], T, '1'); K.run(-3.0, [.2, 1.15, s * 1.6, s * 2.95], -1.0, [.2, 1.15, s * 1.6, s * 3.02], W, '0'); K.run(-1.0, [.25, .85, s * 1.6, s * 2.85], 1.6, [.25, .85, s * 1.6, s * 2.8], S, '01'); K.run(1.6, [.25, .85, s * 1.6, s * 2.8], 4.18, [.35, .6, s * 2.05, s * 2.55], W, '0');
+      K.run(-3.0, [1.4, 2.0, s * 1.3, s * 1.8], -1.85, [1.45, 1.95, s * 1.3, s * 1.8], T); K.arm([-1.9, 1.7, s * 1.55], [-.6, 1.7, s * 1.55], .19, .12, D); K.arm([-.6, 1.7, s * 1.55], [1.6, 1.7, s * 1.55], .1, .09, D); });
+    K.run(-3.1, [.45, 1.1, -1.65, 1.65], 2.3, [.6, .95, -1.0, 1.0], T); K.run(-3.2, [.7, 2.2, -.9, .9], -.9, [.9, 2.35, -1.05, 1.05], W, '1'); K.hex([[-.9, .9, -1.05], [2.1, .9, -.5], [-.9, 2.35, -1.05], [-.3, 1.95, -.95], [-.9, .9, 1.05], [2.1, .9, .5], [-.9, 2.35, 1.05], [-.3, 1.95, .95]], S, '0'); K.hex([[-.62, 1.95, -.8], [-.2, 1.7, -.75], [-.55, 2.22, -.8], [-.1, 1.92, -.75], [-.62, 1.95, .8], [-.2, 1.7, .75], [-.55, 2.22, .8], [-.1, 1.92, .75]], D, '02');
+    K.round([-2, 2.25, 0], [-2, 2.5, 0], .65, .6, 6, S, 2); K.hex([[-2.75, 2.45, -.35], [-2.62, 2.45, -.35], [-3.05, 3.28, -.35], [-2.92, 3.28, -.35], [-2.75, 2.45, .35], [-2.62, 2.45, .35], [-3.05, 3.28, .35], [-2.92, 3.28, .35]], T); K.run(-1.7, [2.5, 2.8, -.2, .2], -.7, [2.58, 2.72, -.07, .07], D);
+    K.shadow(-4.1, .25, 1.6, 2.2, 1, 2.95); K.shadow(-4.1, .25, -2.95, 2.2, 1, -1.6); K.shadow(2.2, .3, 1.8, 4.1, .75, 2.7); K.shadow(2.2, .3, -2.7, 4.1, .75, -1.8); K.shadow(-3.1, .5, -1.6, 1.4, 1.1, 1.6); K.shadow(-3.2, 1.1, -1, -.3, 2.3, 1); K.shadow(-3, 1.45, -1.8, -1.8, 1.95, 1.8); K.shadow(-3.05, 2.4, -.35, -2.6, 3.28, .35);
+    return K.out({lie: [2.6, 2.1]});
+  },
+  // The open scout on two legs, one astride it behind a tall shield.
+  scout2(K) {
+    const W = [1, 1], S = [.8, 1], T = [.55, 1], D = [.12, .1], P = Math.PI, H = [1, .35]; K.hips(1.86);
+    K.both(s => K.swung({x: -.26, z: .5 * s, hip: 1.86, off: s > 0 ? 0 : P, amp: .35, bend: 0}, () => { const z = .55 * s, seg = (a, b, r, o) => K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const p = k & 2 ? a : b; return [p[0] + (k & 1 ? p[2] : -p[2]), p[1], z + (k & 4 ? r : -r)]; }), o, '23'); seg([-.22, 1.98, .15], [-.86, 1.5, .12], .11, T); seg([-.86, 1.6, .13], [-1.12, .74, .1], .085, S); seg([-1.12, .82, .11], [-.74, .12, .09], .08, S); K.stack(0, [-.95, .2, z - .19, z + .19], .22, [-.85, -.5, z - .1, z + .1], T, '2'); K.shadow(-1.05, 0, z - .1, -.75, 1.9, z + .1, s > 0 ? 0 : 1); }));
+    K.run(-.45, [1.7, 2.0, -.5, .5], -.05, [1.7, 2.0, -.5, .5], T); K.run(-1.14, [1.95, 2.6, -.22, .22], -.5, [1.95, 2.5, -.28, .28], S); K.run(-.5, [2.0, 2.4, -.2, .2], .1, [1.95, 2.3, -.2, .2], T, '01'); K.hex([[.0, 1.95, -.25], [.6, 1.8, -.16], [-.12, 3.02, -.2], [.05, 3.08, -.1], [.0, 1.95, .25], [.6, 1.8, .16], [-.12, 3.02, .2], [.05, 3.08, .1]], S); K.run(.1, [2.1, 2.7, -.34, .34], .62, [2.0, 2.45, -.18, .18], S, '0'); K.arm([.1, 1.78, 0], [1.38, 1.78, 0], .08, .04, D);
+    K.both(s => { K.arm([-.6, 2.6, s * .12], [-.1, 2.5, s * .28], .11, .09, H); K.arm([-.1, 2.5, s * .28], [.05, 1.98, s * .28], .085, .06, H); K.arm([-.52, 3.2, s * .24], [-.02, 2.98, s * .2], .07, .05, H); }); K.stack(2.5, [-.78, -.46, -.17, .17], 3.32, [-.72, -.44, -.25, .25], H, '2'); K.stack(3.32, [-.72, -.42, -.14, .14], 3.62, [-.73, -.42, -.15, .15], H, '23'); K.stack(3.62, [-.73, -.42, -.15, .15], 3.79, [-.65, -.5, -.08, .08], H, '2'); K.run(-.43, [3.45, 3.54, -.12, .12], -.4, [3.45, 3.54, -.11, .11], D, '0');
+    K.shadow(-1.1, 1.75, -.3, .55, 2.6, .3); K.shadow(-.1, 2.6, -.2, .15, 3.05, .2); K.shadow(-.75, 2.6, -.22, -.45, 3.35, .22); K.shadow(-.72, 3.3, -.15, -.42, 3.79, .15);
+    return K.out({lift: .16, drop: .55, bob: .05, lie: [.7, .6]});
+  },
+  // A long heavy bike close over the ground, an engine on either side behind the rider.
+  bike(K) {
+    const W = [1, 1], S = [.82, 1], T = [.55, .9], D = [.12, .05], H = [1, .3];
+    K.run(-2.04, [.52, .66, -.12, .12], -1.45, [.36, .98, -.24, .24], S); K.run(-1.45, [.36, .98, -.24, .24], -.85, [.3, .9, -.24, .24], W, '0'); K.run(-.85, [.3, .62, -.2, .2], .0, [.34, .7, -.18, .18], T, '01'); K.run(.0, [.34, .76, -.2, .2], .9, [.32, .68, -.19, .19], W, '1'); K.run(.9, [.32, .68, -.19, .19], 1.95, [.24, .46, -.15, .15], S, '0'); K.run(1.94, [.27, .43, -.12, .12], 2.04, [.24, .4, -.12, .12], D, '0');
+    K.both(s => { K.round([-1.75, .6, s * .42], [-.9, .58, s * .46], .07, .16, 5, S); K.run(-1.4, [.52, .66, s * .2, s * .4], -1.05, [.5, .64, s * .2, s * .4], T, '45'); K.arm([-1.3, .8, s * .48], [-.55, .74, s * .52], .035, .03, D); K.arm([.95, .4, s * .24], [1.7, .28, s * .24], .09, .05, T); });
+    K.both(s => { K.arm([-.68, .84, s * .1], [-.2, .72, s * .25], .1, .08, H); K.arm([-.2, .72, s * .25], [-.12, .16, s * .27], .08, .055, H); K.arm([-.6, 1.16, s * .22], [-.05, 1.05, s * .22], .06, .045, H); }); K.stack(.62, [-.84, -.52, -.16, .16], 1.24, [-.72, -.46, -.22, .22], H, '2'); K.stack(1.23, [-.72, -.44, -.12, .12], 1.4, [-.73, -.43, -.13, .13], H, '23'); K.stack(1.4, [-.73, -.43, -.13, .13], 1.5, [-.66, -.5, -.07, .07], H, '2'); K.run(-.44, [1.29, 1.36, -.1, .1], -.41, [1.295, 1.355, -.09, .09], D, '0');
+    K.shadow(-2, .35, -.22, -.8, .9, .22); K.shadow(-.8, .32, -.2, .95, .7, .2); K.shadow(.95, .25, -.18, 2, .55, .18); K.shadow(-.8, .65, -.2, -.45, 1.22, .2); K.shadow(-.72, 1.22, -.13, -.43, 1.5, .13); K.shadow(-1.7, .45, -.6, -.9, .72, .6);
+    return K.out({lie: [.6, .3]});
+  },
+  // The low walker on six legs: two blocks of a hull with a joint between them, ball guns fore and aft, a long gun on top.
+  atte(K) {
+    const W = [1, 1], S = [.82, 1], T = [.55, 1], D = [.12, .1], P = Math.PI; K.hips(5.4);
+    [[-7.9, 4.75, 4.3], [-2.2, 5.35, 5.4], [4.3, 4.75, 4.3]].forEach(([x, z, h], i) => K.both(s => K.swung({x, z: z * s, hip: 5.4, off: (i + (s > 0 ? 0 : 1)) % 2 ? P : 0, amp: .28, bend: 0}, () => { const u = s * (z - 1.05), v = s * z; K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const a = k & 1 ? 1 : -1, o = k & 4 ? s : -s; return k & 2 ? [x + .85 * a, h + .75, u + .42 * o] : [x + .5 * a, 1.3, v + .42 * o]; }), S, '2'); K.stack(0, [x - 1.3, x + 1.3, v - 1.1, v + 1.1], 1.5, [x - .85, x + .85, v - .75, v + .75], T, '2'); K.shadow(x - .85, 0, v - s * .3 - .7, x + .85, 5.4, v - s * .3 + .7, i * 2 + (s > 0 ? 0 : 1)); })));
+    K.run(-11.05, [5.3, 6.8, -2.7, 2.7], -8.8, [4.8, 8.1, -3.4, 3.4], S, '1'); K.run(-8.8, [4.8, 8.1, -3.4, 3.4], -3.9, [4.6, 8.7, -3.7, 3.7], W, '0'); K.run(-3.9, [4.4, 8.3, -3.1, 3.1], -1.5, [4.4, 8.3, -3.1, 3.1], D, '01'); K.run(-1.5, [3.7, 8.7, -3.8, 3.8], 2.6, [3.9, 8.5, -3.7, 3.7], W, '1'); K.run(2.6, [3.9, 8.5, -3.7, 3.7], 6.9, [4.6, 5.7, -2.7, 2.7], W, '0'); K.run(3.4, [5.2, 8.4, -1.0, 1.0], 7.3, [5.0, 7.9, -.85, .85], [.45, 1], '0');
+    K.run(-1.4, [8.6, 9.9, -.7, .7], 2.0, [8.5, 10.2, -.95, .95], S); K.run(2.0, [8.5, 10.2, -.95, .95], 3.7, [9.1, 9.7, -.45, .45], S, '0'); K.round([3.5, 9.42, 0], [11.05, 9.42, 0], .34, .26, 5, D, 2);
+    K.both(s => { K.run(4.6, [6.0, 7.6, s * 1.1, s * 2.7], 6.2, [6.3, 7.3, s * 1.4, s * 2.4], T, '0'); K.arm([6.2, 6.8, s * 1.9], [8.4, 6.8, s * 1.9], .17, .12, D); K.arm([6.4, 4.7, s * 1.9], [8.4, 4.6, s * 1.9], .24, .12, D); });
+    K.shadow(-10.6, 4.4, -3.4, 6, 8.4, 3.4); K.shadow(-1.3, 9, -.6, 11, 9.9, .6);
+    return K.out({lift: .14, drop: 2.4, bob: .1, lie: [6, 3.8]});
+  },
+  // Three legs, two behind and one before, under a leaning hull with a long gun in its bow and another in the turret.
+  atap(K) {
+    const W = [1, 1], S = [.82, 1], T = [.55, 1], D = [.12, .1], P = Math.PI; K.hips(7.4);
+    [[-6.4, -4.3, 3.55, 3.15, 2.0, 0], [-6.4, -4.3, -3.55, -3.15, 2.0, P * 2 / 3], [-2.0, -.5, 0, 0, 1.35, P * 4 / 3]].forEach(([x, fx, hz, z, r, off], i) => K.swung({x, z: hz, hip: 7.4, off, amp: .27, bend: 0}, () => { const front = i > 1, top = front ? 6.4 : 7.5, kx = front ? -.7 : -5.6, sz = z + (hz - z) * .6; const seg = (a, ya, za, b, yb, zb, w, v, d, o, skip) => K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => k & 2 ? [a + (k & 1 ? w : -w), ya, za + (k & 4 ? d : -d)] : [b + (k & 1 ? v : -v), yb, zb + (k & 4 ? d : -d)]), o, skip);
+      seg(x, top, hz, kx, 3.3, sz, .75, .6, .45, S, '23'); seg(kx, 3.35, sz, fx, 1.3, z, .5, .45, .36, T, '23'); K.stack(0, [fx - r, fx + r, z - r, z + r], 1.4, [fx - r * .5, fx + r * .5, z - r * .5, z + r * .5], T, '2'); K.shadow(kx - .7, 0, sz - .5, kx + .7, 7, sz + .5, i); }));
+    K.both(s => K.round([-6.5, 7.5, s * 2.7], [-6.5, 7.5, s * 4.1], 1.05, 1.05, 6, T, 2)); K.run(-6.9, [6.3, 8.9, -1.9, 1.9], -5.2, [6.0, 9.2, -2.2, 2.2], T, '1'); K.run(-5.3, [6.0, 9.6, -2.5, 2.5], -1.6, [6.3, 9.4, -2.9, 2.9], W); K.run(-1.6, [6.3, 9.4, -2.9, 2.9], 1.9, [6.5, 7.2, -2.0, 2.0], W, '0'); K.both(s => K.stack(5.0, [-4.0, -2.9, s * 2.4, s * 2.8], 6.8, [-4.6, -1.9, s * 2.5, s * 2.95], S, '3'));
+    K.run(-5.2, [9.75, 10.4, -.8, .8], -2.7, [9.75, 11.3, -.95, .95], S); K.run(-2.7, [9.75, 11.3, -.95, .95], -.6, [9.8, 10.4, -.45, .45], S, '0'); K.round([-.7, 10.1, 0], [3.6, 10.1, 0], .3, .2, 5, D, 2); K.round([-1.0, 8.5, 0], [7.64, 8.5, 0], .55, .28, 6, D, 2); K.arm([.2, 5.9, 0], [2.4, 5.9, 0], .16, .1, D);
+    K.shadow(-6.8, 6.2, -2.6, 0, 9.4, 2.6); K.shadow(0, 6.5, -2.2, 1.8, 7.8, 2.2); K.shadow(-5, 9.6, -.8, -.8, 11, .8); K.shadow(-.8, 9.9, -.2, 3.5, 10.3, .2); K.shadow(0, 8.15, -.4, 7.6, 8.85, .4);
+    return K.out({lift: .12, drop: 2.6, bob: .15, lie: [3.2, 3.4]});
+  },
+  // A great gun on a drum between four legs.
+  gun4(K) {
+    const W = [1, 1], S = [.8, 1], T = [.55, 1], D = [.12, .1], P = Math.PI; K.hips(3.5);
+    [[-1.95, -.55, 1, 0], [-1.95, -.55, -1, P], [-5.15, -6.55, 1, P], [-5.15, -6.55, -1, 0]].forEach(([x, fx, s, off], i) => K.swung({x, z: 2.0 * s, hip: 3.5, off, amp: .24, bend: 0}, () => { const f = fx > x ? 1 : -1; K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const a = k & 1 ? .5 : -.5, o = s * (k & 4 ? .42 : -.42); return k & 2 ? [x + a, 3.75, 1.7 * s + o] : [fx - f * .15 + a * .9, 1.0, 3.35 * s + o * .9]; }), S, '2'); K.stack(0, [fx - .72, fx + .72, s * 2.95, s * 4.05], 1.25, [fx - .3, fx + .3, s * 3.05, s * 3.55], T, '2'); K.shadow((x + fx) / 2 - .45, 0, s * 2.8 - .7, (x + fx) / 2 + .45, 3.6, s * 2.8 + .7, i); }));
+    K.run(-5.6, [2.5, 3.6, -1.7, 1.7], -1.5, [2.5, 3.6, -1.7, 1.7], T); K.round([-3.55, 3.75, -1.3], [-3.55, 3.75, 1.3], 1.75, 1.75, 10, W); K.stack(5.3, [-4.2, -2.6, -.6, .6], 5.7, [-4.2, -2.6, -.6, .6], D, '23');
+    K.run(-7.5, [5.5, 6.9, -.7, .7], -6.7, [5.35, 7.4, -.8, .8], S, '1'); K.run(-6.7, [5.35, 7.4, -.8, .8], -2.5, [5.5, 7.48, -.8, .8], S, '0'); K.round([-2.5, 6.8, 0], [3.9, 6.8, 0], .62, .5, 7, W, 0); K.round([3.9, 6.8, 0], [6.4, 6.8, 0], .46, .36, 7, D, 1); K.round([6.4, 6.8, 0], [8.14, 6.8, 0], .3, .28, 6, T, 2); K.arm([-1.9, 4.3, .2], [-.6, 3.9, .2], .16, .16, D);
+    K.shadow(-5.5, 2.5, -1.5, -1.6, 4.6, 1.5); K.shadow(-4.9, 4.5, -1.3, -2.2, 5.5, 1.3); K.shadow(-7.4, 5.4, -.8, -2.5, 7.45, .8); K.shadow(-2.5, 6.35, -.45, 8.1, 7.25, .45);
+    return K.out({lift: .16, drop: 1.3, bob: .03, lie: [2.6, 2.4]});
+  },
+  // The great gun that goes on twelve legs, at half its size: a hull, a deck with the bridge, and the raised gun with its shield.
+  spha(K) {
+    const W = [1, 1], S = [.82, 1], T = [.58, 1], D = [.14, .1], P = Math.PI, up = (x, d = 0) => 8.62 + .165 * x + d; K.hips(2.1);
+    [-9.4, -6.6, -3.8, -1.0, 1.8, 4.6].forEach((x, i) => K.both(s => K.swung({x, z: 4.9 * s, hip: 2.1, off: (i + (s > 0 ? 0 : 3)) % 6 * P / 3, amp: .24, bend: 0}, () => K.stack(0, [x - .95, x + .95, s * 4.35, s * 6.29], 2.2, [x - .45, x + .45, s * 4.3, s * 5.0], T, '23'))));
+    K.stack(1.7, [-12, 7.6, -5.0, 5.0], 2.7, [-12, 8.1, -5.0, 5.0], T, '3'); K.stack(2.7, [-12, 8.1, -5.0, 5.0], 3.9, [-11, 6.6, -3.6, 3.6], W, '23'); K.stack(3.9, [-10, 6.9, -3.0, 3.0], 5.3, [-10.6, 7.4, -3.2, 3.2], S, '23'); K.hex([[-14.86, 5.35, -2.2], [2.5, 5.0, -4.3], [-14.86, 5.65, -2.2], [2.5, 5.35, -4.3], [-14.86, 5.35, 2.2], [2.5, 5.0, 4.3], [-14.86, 5.65, 2.2], [2.5, 5.35, 4.3]], T);
+    K.run(-.8, [5.2, 7.9, -2.9, 2.9], 3.6, [5.2, 7.7, -2.9, 2.9], W, '1'); K.run(3.6, [5.2, 7.7, -2.9, 2.9], 7.9, [5.2, 6.7, -1.5, 1.5], W, '0'); K.run(4.2, [5.3, 6.1, -2.75, 2.75], 8.0, [5.3, 6.1, -1.55, 1.55], D, '0');
+    K.stack(5.3, [-7.4, -3.4, -1.5, 1.5], 7.7, [-6.4, -4.4, -1.0, 1.0], D, '23'); K.round([-13, up(-13), 0], [-6.5, up(-6.5), 0], .3, 1.1, 6, S, 0); K.round([-6.5, up(-6.5), 0], [4.2, up(4.2), 0], 1.1, .85, 6, W, 0); K.run(4.1, [up(4.1, -1.4), up(4.1, 1.4), -1.4, 1.4], 9.1, [up(9.1, -1.4), up(9.1, 1.4), -1.4, 1.4], S); K.round([9.1, up(9.1), 0], [12.6, up(12.6), 0], .42, .42, 5, D, 0); K.round([12.3, up(12.3), 0], [12.95, up(12.95), 0], .7, 1.8, 8, S); K.round([12.9, up(12.9), 0], [14.8, up(14.8), 0], .4, .34, 5, D, 2);
+    K.shadow(-11.8, 1.7, -4.9, 7.6, 3.4, 4.9); K.shadow(-9.4, 0, 4.4, 5, 1.7, 5.8); K.shadow(-9.4, 0, -5.8, 5, 1.7, -4.4); K.shadow(-14.5, 3.4, -3.3, 6.8, 5.6, 3.3); K.shadow(-.8, 5.6, -2.7, 6.5, 7.6, 2.7); K.shadow(-12, 6.4, -.9, 4, 8.8, .9); K.shadow(4.1, 8.2, -1.4, 9.1, 11.2, 1.4); K.shadow(12.4, 9, -1.7, 12.9, 12.2, 1.7);
+    return K.out({lift: .3, drop: 1.0, bob: .02, lie: [8, 4.6]});
   },
   // A pole with a plate for a flag, where something is to be held.
   mast(K) {
