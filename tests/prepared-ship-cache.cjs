@@ -35,11 +35,12 @@ function savedAssets(saved) {
   for (const [key, design] of Object.entries(saved || {})) { const raw = Buffer.from(JSON.stringify(design)), gz = zlib.gzipSync(raw), url = 'fixtures/' + key + '/design.json.gz'; files[url] = gz; rows[key] = {url, sha256: createHash('sha256').update(gz).digest('hex'), jsonSha256: createHash('sha256').update(raw).digest('hex')}; }
   return {files, rows};
 }
-function engine(idb, {changedSource = false, transfer = false, saved = null} = {}) {
+function engine(idb, {changedSource = false, transfer = false, saved = null, noLibrary = false} = {}) {
   const assets = savedAssets(saved);
   const cx = vm.createContext({console, performance, setTimeout, clearTimeout, structuredClone, URL, crypto: globalThis.crypto, ...(idb ? {indexedDB: idb} : {}), importScripts() {}, Blob, Response, DecompressionStream, TextDecoder, TextEncoder, KS_READ_ASSET: async url => new Blob([assets.files[url]])});
   const files = ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/gfx.js'];
   cx.KS_SOURCE_STAMP = createHash('sha256').update(files.map(read).join('') + read('js/engine.js') + (changedSource ? 'changed' : '')).digest('hex').slice(0, 20);
+  if (noLibrary) vm.runInContext('delete globalThis.WebAssembly;', cx); // the library for solids cannot run (js/core.js solidApi)
   for (const f of files) vm.runInContext(read(f), cx, {filename: f});
   cx.__savedRows = assets.rows; vm.runInContext('YardFleetData.blueprints = Object.assign(YardFleetData.blueprints || {}, __savedRows);', cx);
   vm.runInContext(read('js/engine.js').split('/* Interface-side connection')[0], cx, {filename: 'js/engine.js'});
@@ -84,6 +85,25 @@ test('completed figures and every mesh survive a new Worker without any physics 
   assert.equal(third.src, 'memory'); assert.equal(third.geoCached, true); assert.equal(meshDigest(third.geometry), digest, 'transferred buffers must not detach the saved model');
   const figures = await warm.request({type: 'fleet', design: input, statsOnly: true});
   assert.deepEqual(plain(figures.profile), plain(first.profile)); assert.equal(figures.geometry, undefined);
+});
+
+// 2026-12-26 #191 (review): the figures of a session in which the library for solids cannot be used come from the older calculation. Both stores kept them as current ones, and a later session with the library took them from there.
+test('figures worked out without the library for solids serve their session and are stored nowhere; the next one with the library works them out itself', async () => {
+  const db = database(), warn = console.warn; console.warn = () => {};
+  try {
+    const old = engine(db, {noLibrary: true}), input = design(old.C), first = await old.request({type: 'fleet', design: input});
+    assert.ok(first.profile && first.stats && Object.keys(first.geometry.meshes).length, 'the ship can be used'); assert.equal(first.stats.olderSolids, true); assert.equal(first.cacheSaved, false);
+    assert.equal(old.C.solidFault(), true); assert.equal((await old.request({type: 'fleet', design: input})).src, 'memory');
+    assert.equal((await old.request({type: 'craftPrice', design: input})).price.olderSolids, true);
+    const derived = await new Promise(resolve => { const q = db.open('ks-derived'); q.onsuccess = () => { const r = q.result.transaction().objectStore('rec').getAll(); r.onsuccess = () => resolve(r.result); }; });
+    assert.equal([...(db.stores.get('rec')?.values() || [])].length, 0); assert.equal(derived.length, 0);
+    const now = engine(db), next = await now.request({type: 'fleet', design: input});
+    assert.equal(next.src, 'built'); assert.equal(next.profileSrc, 'computed'); assert.equal(next.cacheSaved, true); assert.equal('olderSolids' in next.stats, false);
+    assert.equal('olderSolids' in (await now.request({type: 'craftPrice', design: input})).price, false);
+    const third = await engine(db).request({type: 'fleet', design: input}); assert.equal(third.src, 'disk');
+    // What was stored with the library is used where it cannot run.
+    const kept = await engine(db, {noLibrary: true}).request({type: 'fleet', design: input}); assert.equal(kept.src, 'disk'); assert.deepEqual(plain(kept.profile), plain(next.profile));
+  } finally { console.warn = warn; }
 });
 
 test('canonical blueprint aliases reuse the original profile and geometry instead of rebuilding another copy', async () => {
