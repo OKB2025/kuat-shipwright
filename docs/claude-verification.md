@@ -1,10 +1,10 @@
 # Claude Code 用 検証手順
 
-CLAUDE.md から参照する、変更内容ごとの検証方法です。ここに書いたのは 2026-11-10 時点（基準 `main` = `dbe9ff9`）でリポジトリに実在する方法です。新しい検査スクリプトや CI は作っていません（「未実装の検査」を参照）。
+CLAUDE.md から参照する、変更内容ごとの検証方法です。ここに書いたのは 2026-11-10 時点（基準 `main` = `dbe9ff9`）でリポジトリに実在する方法です。全試験の自動実行だけは、あとから加えました（[ci-all-tests.md](ci-all-tests.md)）。
 
 ## 共通事項
 
-- ビルド工程・`package.json`・CI 設定（`.github/`）はない。テストは Node 組み込みの `node:test` を `node --test <file>` で直接実行する。外部 npm 依存はない（ブラウザスクリプトの `playwright` を除く）。
+- ビルド工程・`package.json` はない。全試験は GitHub Actions が push ごとに走らせる（[ci-all-tests.md](ci-all-tests.md)）。テストは Node 組み込みの `node:test` を `node --test <file>` で直接実行する。外部 npm 依存はない（ブラウザスクリプトの `playwright` を除く）。
 - 単体テスト（`tests/*.cjs`、456 件）は `vm` で `data/reference.js`、`data/imperial2.js`、`data/fleet.js`、`js/core.js` を読み込んで Core を直接呼ぶ。ブラウザ不要。
 - `KS_TEST_ROOT=<別のチェックアウト>` で、別の版（例：`git worktree add /tmp/ks-base <基準コミット>`）を同じテストで検査できる。変更前後の比較に使う。
 - 確認した環境：Node v22.23.4、Python 3.13.18（numpy あり、trimesh なし）、Playwright とヘッドレス Chromium（`/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`）。
@@ -98,7 +98,7 @@ node -e "const fs=require('fs'),z=require('zlib');for(const k of fs.readdirSync(
 | --- | --- |
 | 自動化済み | Core の計算・保存・Worker 世代管理の単体テスト、作例の計算値ダイジェスト、生成物マニフェストの整合、arquitens/cr90/sphyrna の一部寸法照合、ブラウザ操作スクリプト（手動起動） |
 | 目視が必要 | 作例の全体シルエットと局所形状、支持材が原本にあるかの判断、継ぎ目と余計な外形の区別、タッチ操作の感触 |
-| 未実装 | 汎用の STL 対 作例の形状比較（断面・空隙・ハウスドルフ距離など）、比較画像の固定視点撮影、`bridgeLooseStructures`（2026-12-25 に削除）の追加物を一覧・差分化する検査、CI による強制実行（`.github/workflows/` なし）、全テストを一度に回す入口 |
+| 未実装 | 汎用の STL 対 作例の形状比較（断面・空隙・ハウスドルフ距離など）、比較画像の固定視点撮影、`bridgeLooseStructures`（2026-12-25 に削除）の追加物を一覧・差分化する検査 |
 
 ## 今回（設定導入時）の実行結果
 
