@@ -26728,7 +26728,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   // (shuttles, landing craft) stay aboard in a fleet battle, as the order of battle says.
   const ready = list.filter(s => s.state === 'docked' && !(s.t > 0) && s.n > 0 && !s.followParent && !s.followSplit && !CRAFT[s.craft]?.stay && !s.keep/* 2026-12-26 it waits for the landing of a siege */ && !s.landing/* 2026-12-26 it lands troops (Ground.orderLanding) */);
   if (ready.length && !all.length && wing.phase !== 'form') { wing.phase = 'form'; wing.formT = w.time; }
-  for (const s of ready) { if (airCtlRoom(w, home) + (lifting(w, s) ? 1 : 0) < 1) { s.wait = 'ctl'; continue; } s.wait = null; if (!launchSquad(w, home, s, hk)) { if (s.wait === 'deck' || s.wait === 'lift') continue;/* its deck holds it, or it is lifting off; another squadron may still go */ break; } }
+  for (const s of liftFirst(w, ready)) { if (airCtlRoom(w, home) + (lifting(w, s) ? 1 : 0) < 1) { s.wait = 'ctl'; continue; } s.wait = null; if (!launchSquad(w, home, s, hk)) { if (s.wait === 'deck' || s.wait === 'lift') continue;/* its deck holds it, or it is lifting off; another squadron may still go */ break; } }
   const out = list.filter(s => s.state === 'out' && s.n > 0 && !s.ops);
   if (!out.length) continue;
   // Form up off the carrier's beam until the wing is out (or a minute and a half has passed); squadrons with no
@@ -27138,8 +27138,16 @@ function airCtlCap(w, u) {
  u._ctl = {t: w.time, cap};return cap;
 }
 function airCtlUsed(w, u) { let n = 0;for (const id of u.squads) { const s = w.squads.get(id); if (s && s.n > 0 && s.sys === u.sys && (s.state === 'out' || s.state === 'return' || lifting(w, s))) n++; } return n; }
-// 2026-12-27 A docked squadron whose craft are lifting off its carrier's deck (deckLaunch): it is aboard until its first craft is at the mouth, and settles back if nobody asks for it any more.
-const lifting = (w, s) => s.state === 'docked' && !!s.lift && w.time - s.lift.at < 2 && w.time < s.lift.t0 + 5;
+// 2026-12-27 A docked squadron whose craft are lifting off its carrier's deck (deckLaunch): it is aboard until its first craft is at the mouth. Asked for at every step; when nobody asks for it any more (recalled, the carrier
+// jumping, no control free) it settles back on its places, and the mouth's time and the feed's that were kept for it are free again (deckSettle).
+const LIFT_HOLD = 2.4/* ★ steps */, lifting = (w, s) => s.state === 'docked' && !!s.lift && w.time - s.lift.at <= LIFT_HOLD * (w.stepDt || TICK) + 1e-9;
+// Those already lifting off are asked first: one before them in the wing that has to wait for the mouth ends the asking.
+const liftFirst = (w, list) => list.some(s => lifting(w, s)) ? [...list.filter(s => lifting(w, s)), ...list.filter(s => !lifting(w, s))] : list;
+function deckSettle(w, u) {
+ for (const id of u.squads || []) { const s = w.squads.get(id), L = s?.lift;if (!L || lifting(w, s)) continue;s.lift = null;if (!(s.n > 0) || !Array.isArray(u.mq)) continue;
+  let free = w.time;for (const x of u.squads) { const o = w.squads.get(x), l = o && (o.ops?.u === u.id && o.ops.k !== 'hold' ? o.ops : lifting(w, o) ? o.lift : null);if (l && l.m === L.m) free = Math.max(free, l.t0 + l.n * l.per); }
+  if (u.mq[L.m] > free) u.mq[L.m] = free;if (u.board && L.feed > 0) u.board.t = Math.max(w.time, u.board.t - L.feed); }
+}
 // {cap, used, borrow: its squadrons out on the flagship's control, lent: (flagship) squadrons it controls for others,
 // room: how many more it can launch now, flag: the flagship lending}
 function airCtlOf(w, u) {
@@ -27226,7 +27234,7 @@ const deckTake = (D, bi, rows) => { D.bays[bi].rows = D.bays[bi].rows.filter(r =
 const deckSpot = (B, bi, row, k) => { const o = deckRowAt(B, bi, row), q = C.deckPlace(B.bays[bi], o, row.at, k);return [+q[0].toFixed(1), +q[1].toFixed(1), +q[2].toFixed(1), o.turn ? 1 : 0]; };
 // What stands on the decks for the view, which only reads the board (the battle keeps it up: deckKeepUp): [{craft, sq, id, at: [x, y, z], turn, hang, bay, t: since when}].
 const DECK_LOOK = 2;/* ★ s between looks */
-function deckKeepUp(w, us) { for (const u of us) if (u.squads?.length && alive(u) && !(w.time - (u.board?.at ?? -Infinity) < DECK_LOOK) && deckBaysOf(u)) deckBoard(w, u, C.fleetSystems(u).hangar ?? 1); }
+function deckKeepUp(w, us) { for (const u of us) if (u.squads?.length) deckSettle(w, u);for (const u of us) if (u.squads?.length && alive(u) && !(w.time - (u.board?.at ?? -Infinity) < DECK_LOOK) && deckBaysOf(u)) deckBoard(w, u, C.fleetSystems(u).hangar ?? 1); }
 function deckParked(w, u) { const B = deckBaysOf(u), D = B && u.board, out = [];if (!D) return out;D.bays.forEach((b, bi) => { for (const r of b.rows) r.sl.forEach((x, i) => { if (!x || w.squads.get(x.s)?.state !== 'docked' || lifting(w, w.squads.get(x.s)) || !w.squads.get(x.s).slots?.includes(x.i) && x.i >= w.squads.get(x.s).n) return;const q = deckSpot(B, bi, r, i);out.push({craft: r.key, sq: x.s, id: x.i, at: q.slice(0, 3), turn: q[3], hang: B.bays[bi].hang, s: B.bays[bi].s, ax: B.bays[bi].ax, bay: bi, t: x.t}); }); });return out; }
 function launchSquad(w, u, s, k = 1) {
  if(s.followParent||s.followSplit)return false;
@@ -27254,8 +27262,8 @@ function launchGo(w, u, s, m, best, t0, per, deck = null) {
 // places left and follow. A mouth still busy is approached so that the first is there when it is free. Where craft cannot fly over what stands before them (a low deck), those of other squadrons in the way are taken below
 // first. Until its first craft is at the mouth the squadron is aboard (s.lift, asked for again every step); then it is out, on the mouth's rails (launchGo).
 function deckLaunch(w, u, s, k) {
- const B = deckBaysOf(u), D = deckBoard(w, u, k), ms = B.ms, c = CRAFT[s.craft], dims = c.dims || [10, 8, 3], q = u.mq || (u.mq = []), L = s.lift;
- if (L && w.time < L.t0 + 5 && ms[L.m]) { L.at = w.time;s.wait = 'lift';requestHatch(w, u, ms[L.m], L.m);if (w.time < L.t0 - 1e-9) return false;s.lift = null;
+ deckSettle(w, u);const B = deckBaysOf(u), D = deckBoard(w, u, k), ms = B.ms, c = CRAFT[s.craft], dims = c.dims || [10, 8, 3], q = u.mq || (u.mq = []), L = s.lift;
+ if (L && ms[L.m] && L.u === u.id && L.n === s.n && !(ms[L.m].sl && mouthOpen(u, ms[L.m], L.m) < .999)) { L.at = w.time;s.wait = 'lift';requestHatch(w, u, ms[L.m], L.m);if (w.time < L.t0 - 1e-9) return false;s.lift = null;
   for (const x of D.bays) for (const r of x.rows) r.sl = r.sl.map(x => x && x.s === s.id ? 0 : x);deckSweep(D);launchGo(w, u, s, ms[L.m], L.m, L.t0, L.per, L.sp ? {bay: L.bay, up: L.up, sp: L.sp} : null);return true; }
  s.lift = null;const fit = ms.some(m => fitsMouth(c, m)), feed = Math.max(0, u.p.deckFeed || 0) * k, hand = Math.max(feed, C.DECK_OPS.strike), stand = B.bays.map((b, i) => deckOf(D, i, s.id)), below0 = s.n - stand.reduce((n, l) => n + l.length, 0);
  if (below0 > 0 && !(feed > 0)) { s.wait = 'deck';return false; }
@@ -27274,7 +27282,7 @@ function deckLaunch(w, u, s, k) {
  if ((q[best] || 0) > w.time + lead) return false;/* it lifts off so as to be there when the mouth is free */
  for (const r of take.rows) r.sl = r.sl.map(x => x && x.s !== s.id ? 0 : x);if (take.rows.length) deckSweep(D);if (rest + take.moved > 0) D.t = Math.max(D.t, w.time) + (rest + take.moved) / hand;/* what comes up meanwhile is this squadron's */
  const t0 = Math.max(w.time + lead, q[best] || 0);q[best] = t0 + s.n * per;for (let i = sp.length; o && i < s.n; i++) sp.push(mine.length ? sp[(i - mine.length) % mine.length] : [...near.map(v => +v.toFixed(1)), o.turn ? 1 : 0]);
- s.lift = {k: 'launch', u: u.id, m: best, t0, per, n: s.n, at: w.time, bay: bi, up: mine.length, ...(sp.length === s.n ? {sp} : {})/* too tall to stand there: it comes up and goes straight out */};s.wait = 'lift';return false;
+ s.lift = {k: 'launch', u: u.id, m: best, t0, per, n: s.n, at: w.time, bay: bi, up: mine.length, feed: (rest + take.moved) / hand, ...(sp.length === s.n ? {sp} : {})/* too tall to stand there: it comes up and goes straight out */};s.wait = 'lift';return false;
 }
 function launchStep(w, s, u) { if (!u || !alive(u) || u.sys !== s.sys) { s.ops = null; return; } opsPlace(w, s, u); if (w.time >= s.ops.t1) s.ops = null; }
 // Where a squadron on a mouth's rails is, in its carrier's frame (it moves and turns with it): launching, out along the
@@ -28223,7 +28231,7 @@ function step(w, dt, maxN = 4000) {
 }
 function tick(w, dt) {
  if(w.result){resultBeamTail(w,dt);return;}
- const navigationTime=w.time;w.time += dt;
+ const navigationTime=w.time;w.time += dt;w.stepDt = dt;
  for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));C.crewShortOut(u,combatCtx(w,u.sys))/* 2026-12-06 a ship short of crew from the start is out of action at once */;u.hyperTowKg=hyperTowMassKg(w,u);{const g=w.groups.get(u.group);u.noJump=!g?.spool&&!g?.waitJump;}/* 2026-12-26 (hyperChargeStep) */if(!u.manual&&u.sys!=null){const det=stowDetected(w,u);if(u.arriveFast&&(!C.cruising(u)||!(len(u.velocity||[0,0,0])>Math.max(0,u.p.maxSpeed||0))))delete u.arriveFast/* 2026-12-09 #97 C (review round 2): the mark ends when the way it came out with is gone, detected or not */;C.shieldStowUpdate(u,det/* 2026-12-10 #97 f (physics review): no longer stowed for a run once the control is lifted — there is no run (answer e); the shield goes off as the drive starts (shieldStowUpdate) */,!det||stowUrgent(w,u)/* judged only with an enemy detected: it looks through the system's ships */);if(det)u.readied=true;else delete u.readied;}else delete u.readied;/* a flown ship (the trial decides its state) or one between systems carries no old judgment (reviews 2026-12-06) *//* 2026-12-06 every ship, every tick — a ship lying still in a quiet system is stowed too (its field would show: unitSig) */}/* v27 a tower's charge covers the hull it tows */
  for (const g of w.groups.values()) {
   const towed=towedIn(w,g),powerLost=g.units.some(id=>{const u=w.units.get(id);return alive(u)&&u.powerLossDisabled&&!towed.has(id);});
@@ -28623,7 +28631,7 @@ function raidTick(w, dt = TICK) {
    // v23 The raid's squadrons launch through the hatches as the carrier's air control has room (launchSquad), form up
    // out along their jump line beyond its hull (below), and jump together once the last is out and with them (or after a minute more).
    HULLS = hullsFor(w, r.from);
-   for (const s of sq) if (s.state === 'docked' && !(s.t > 0)) { if (airCtlRoom(w, home) + (lifting(w, s) ? 1 : 0) < 1) { s.wait = 'ctl'; continue; } s.wait = null; if (!launchSquad(w, home, s, C.fleetSystems(home).hangar ?? 1/* 2026-12-07 #68: a raid's deck refill follows the hangar's condition as the battle's does (was always full rate) */)) { if (s.wait === 'deck' || s.wait === 'lift') continue; break; } s.raid = wing.id; r.last = w.time; }
+   for (const s of liftFirst(w, sq)) if (s.state === 'docked' && !(s.t > 0)) { if (airCtlRoom(w, home) + (lifting(w, s) ? 1 : 0) < 1) { s.wait = 'ctl'; continue; } s.wait = null; if (!launchSquad(w, home, s, C.fleetSystems(home).hangar ?? 1/* 2026-12-07 #68: a raid's deck refill follows the hangar's condition as the battle's does (was always full rate) */)) { if (s.wait === 'deck' || s.wait === 'lift') continue; break; } s.raid = wing.id; r.last = w.time; }
    // 2026-12-20 #167 (user: 「母艦の脇に集合する動作の方を直した方がいいのでは」): the wing forms up out along its jump line, beyond
    // its carrier's hull (C.hullShape R, RULES.hullM spare) and 3,500 m more, so the line on from where it gathers is clear of
    // the carrier. It formed off the carrier's beam, and its line from there could run back across the hull.

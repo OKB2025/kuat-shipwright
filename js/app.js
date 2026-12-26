@@ -17593,8 +17593,8 @@ function deckDraw(w, hulls, eye, focal, cand) {
    const at = tv.add(x.c, trialApply(x.R, rise < 1 ? tv.add(p.at, [0, deckRiseY(b, dims[2], rise), 0]) : p.at)), d = Math.hypot(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]), px = dims[0] * focal / Math.max(1, d);voyCraftWant(mk, d);if (px < 4) continue;
    cand.push({q: {pos: at, ...deckAtt(x, b, [0, 0, 0], p.turn, 0), sq: p.sq, team: 0, parked: true}, mk, d, pri: 3, px}); }
   // those lifting off, until the first is at the mouth and the squadron is out (craftRail)
-  for (const id of u.squads) { const s = w.squads.get(id);if (!s || !R.lifting(w, s) || !s.lift.sp) continue;const mk = voyCraftModel(s.craft), rail = mk && craftRail(w, s, u, s.lift);if (!rail) continue;const L = R.CRAFT[s.craft].dims?.[0] || 10;
-   for (let i = 0; i < s.n; i++) { const r = rail(i);if (r.hide) continue;const d = Math.hypot(r.p[0] - eye[0], r.p[1] - eye[1], r.p[2] - eye[2]), px = L * focal / Math.max(1, d);if (px >= 4) cand.push({q: {pos: r.p, h: r.h, up: r.up, sq: id, team: 0, parked: true}, mk, d, pri: 3, px}); } }
+  for (const id of u.squads) { const s = w.squads.get(id);if (!s || !R.lifting(w, s) || !s.lift.sp || w.time > s.lift.t0) continue;/* past it the squadron is out, or stays */const mk = voyCraftModel(s.craft), rail = mk && craftRail(w, s, u, s.lift);if (!rail) continue;const L = R.CRAFT[s.craft].dims?.[0] || 10;
+   for (let i = 0; i < s.n; i++) { const r = rail(i);if (r.hide) continue;const d = Math.hypot(r.p[0] - eye[0], r.p[1] - eye[1], r.p[2] - eye[2]), px = L * focal / Math.max(1, d);if (px >= 4) cand.push({q: {pos: r.p, ...(r.h ? r : deckAtt(x, B.bays[s.lift.bay], [0, 0, 0], 0, 0)), sq: id, team: 0, parked: true}, mk, d, pri: 3, px}); } }
  }
 }
 // The craft's attitude from how it moves on screen: nose along its path (the squadron's heading at screen pace plus

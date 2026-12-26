@@ -38,6 +38,14 @@ test('the wing is out about as soon as by the count alone, and home again on pla
   for(let t=0;t<10;t+=.25)R.tick(w,.25);for(const g of w.wings.values())g.recall=true;let home=null;for(let t=0;t<300&&home==null;t+=.25){R.tick(w,.25);if(S.every(s=>s.state==='docked'))home=t;}if(board){R.deckBoard(w,u);const P=R.deckParked(w,u);assert.equal(P.length,20);clear(P);}else assert.equal(u.board,undefined,'no places without measures');return {out,home};};
  const a=time(true),z=time(false);assert.ok(a.out-z.out>=0&&a.out-z.out<6,`out ${a.out} s, by the count ${z.out} s`);assert.ok(a.home-z.home<15,`home ${a.home} s, by the count ${z.home} s`);
 });
+test('a lift nobody asks for any more is over: the squadron is on its places, the mouth is free at once, and a new order starts it afresh with the doors open',()=>{
+ for(const later of [2,8]){const {w,u,S}=world('dreadnaught',wing(X,1));go(w);for(let t=0;t<30&&!S[0].lift;t+=.25)R.tick(w,.25);assert.ok(u.mq[0]>w.time+100,'its mouth is kept for it');go(w,'standby');for(let t=0;t<later;t+=.25)R.tick(w,.25);
+  assert.equal(S[0].lift,null);assert.ok(u.mq[0]<=w.time,'and free again');assert.equal(R.deckParked(w,u).length,4,'as many as the deck holds');go(w);const t0=w.time;while(S[0].state==='docked'&&w.time-t0<60){R.tick(w,.25);}
+  assert.equal(S[0].state,'out');assert.ok(w.time-t0<12,`out ${w.time-t0} s after the new order`);assert.ok(S[0].ops.t0>w.time-.26,'its launch time is now');assert.ok(R.mouthOpen(u,R.mouthsOf(u)[0],0)>.99,'through open doors');}
+});
+test('a squadron earlier in the wing that gets ready does not end the lift of one behind it',()=>{
+ const {w,u,S}=world('dreadnaught',wing(X,2));S[0].t=5;go(w);for(let t=0;t<30&&!S[1].lift;t+=.25)R.tick(w,.25);assert.ok(S[1].lift);S[0].t=0;const at=S[1].lift.t0;while(S[1].state==='docked'&&w.time<at+20)R.tick(w,.25);assert.equal(S[1].state,'out');assert.equal(S[1].ops.t0,at);
+});
 const doors=u=>{u.hatchOpen=1;u.hatchOpenById=Object.fromEntries(u.p.mouths.map((m,i)=>[String(m.hatchId??'mouth:'+i),1]));};
 test('a deck full of others is cleared below at the feed\'s rate before a squadron comes up on it',()=>{
  // 9 X-wings fill the deck of a Procursator: of two squadrons of 9 one stands; the other goes first
@@ -67,6 +75,7 @@ test('a craft drawn on its way out leaves from its place and passes the mouth wi
  for(const [ship,craft] of [['imperial',TIE],['tector',TIE],['venator',X],['invisible_hand',VULTURE]]){const {w,u,S}=world(ship,wing(craft,1));go(w);const s=S[0];for(let t=0;t<30&&s.state==='docked';t+=.25)R.tick(w,.25);assert.equal(s.ops?.k,'launch',ship);
   const run=(o,ends)=>{for(const i of [0,11]){let was=null;for(let t=o.t0-20;t<=o.t1+20;t+=.02){w.time=t;const r=cx.rail(w,s,u)(i);if(r.hide){assert.equal(was,null);continue;}if(was){const d=Math.hypot(...r.p.map((v,j)=>v-was.p[j]));assert.ok(d<=R.RULES.hatchV*.02*1.6+.2,`${ship} ${o.k} ${i} jumps ${d} m at ${(t-o.t0).toFixed(2)} s`);if(r.h&&was.h)assert.ok(turn(r.h,was.h)<.12,`${ship} ${o.k} ${i} turns ${turn(r.h,was.h)} rad at once at ${(t-o.t0).toFixed(2)} s`);}was=r;}
     w.time=ends==='start'?o.t0-20:o.t1+20;const r=cx.rail(w,s,u)(i),p=r.p;assert.equal(r.inside,true,'aboard: nothing to aim at');for(let j=0;j<3;j++)assert.ok(Math.abs(p[j]-o.sp[i][j])<.05,`${ship} ${o.k} ${i}: on its place ${o.sp[i]}, at ${p}`);}};
+  {/* recalled at the last moment before the mouth: every craft drawn has an attitude */const {w,u,S}=world(ship,wing(craft,1));go(w);for(let t=0;t<30&&!S[0].lift;t+=.25)R.tick(w,.25);while(w.time+.25<S[0].lift.t0)R.tick(w,.25);go(w,'standby');for(let t=0;t<4;t+=.25){doors(u);for(const q of parked(w,u).values())assert.ok(q.h?.length===3&&q.up?.length===3&&q.pos.every(Number.isFinite),ship);R.tick(w,.25);}assert.equal(S[0].n,12);}
   const now=w.time;run(s.ops,'start');w.time=now;for(let t=0;t<40;t+=.25)R.tick(w,.25);for(const g of w.wings.values())g.recall=true;for(let t=0;t<200&&s.ops?.k!=='land';t+=.25)R.tick(w,.25);assert.equal(s.ops?.k,'land',ship);const o=s.ops,then=w.time;run(o,'end');
   w.time=then;while(s.state!=='docked')R.tick(w,.25);doors(u);const P=[...parked(w,u).values()];for(const q of o.sp)assert.ok(P.some(p=>Math.hypot(p.pos[0]-q[0],p.pos[1]-q[1],p.pos[2]-q[2])<.1),`${ship}: aboard it stands where it came down`);}
 });
