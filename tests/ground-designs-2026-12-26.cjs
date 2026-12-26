@@ -25,7 +25,7 @@ test('the walkers\' records say what the designs are',()=>{
  near(s.dims[2],9.09,.05,'height');near(s.mass,171,2,'mass');near(s.speed,2.3,.03,'speed');near(s.turn,16.6,.1,'turn');assert.deepEqual([s.legs,s.crew,s.seats],[2,2,0]);
  assert.deepEqual(plain(a.guns).map(g=>[g.n,Math.round(g.kt),g.range]),[[2,522,2972],[2,173,3406]]);assert.equal(s.guns.reduce((n,g)=>n+(g.ammo?0:g.n),0),5);assert.ok(s.guns.some(g=>g.ammo>0&&g.kt===0));
  // 2026-12-26 (user「ウォーカーの地形走破力はもっと高くしてほしい」; docs/walker-any-terrain-2026-12-26.md): what they climb was 10–35° and their depth of water under half their height; both follow from the legs now (Motion.limits, wade), with the slope across and the pace on slopes beside them.
- for(const g of [a,s]){assert.ok(g.climb>=40&&g.climb<60,'climb '+g.climb);assert.ok(g.side>25&&g.side<g.climb,'side '+g.side);assert.ok(g.wade>.4*g.dims[2]&&g.wade<.6*g.dims[2],'wade '+g.wade);assert.ok(g.pace.length>=4&&g.pace[0]===1&&g.pace.every((v,i)=>v>0&&(!i||v<=g.pace[i-1]))&&g.pace[2]>.9,'pace '+g.pace);}
+ for(const g of [a,s]){assert.ok(g.climb>=40&&g.climb<60,'climb '+g.climb);assert.ok(g.side>25&&g.side<g.climb,'side '+g.side);assert.ok(g.wade>.4*g.dims[2]&&g.wade<.6*g.dims[2],'wade '+g.wade);for(const l of [g.pace.up,g.pace.down,g.pace.side])assert.ok(l.length>=4&&l[0]===1&&l.every((v,i)=>v>0&&(!i||v<=l[i-1]))&&l[4]>.9,'pace '+l);}
  // Its front is its strongest wall and its sides the weakest; the scout is thin all round.
  assert.ok(a.armor.front>a.armor.rear&&a.armor.rear>a.armor.side&&a.armor.side>90,JSON.stringify(a.armor));for(const v of Object.values(s.armor))assert.ok(v>=8&&v<=20,JSON.stringify(s.armor));
 });

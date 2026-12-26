@@ -21,8 +21,8 @@ function look(t){
 test('level ground, and all it always walked: no stance of a slope comes into it',async()=>{
  const w=walker();assert.equal(M.hill(w,0,0).e,0);assert.equal(M.hill(w,.1,.1).e,0);assert.equal(M.hill(w,0,0),M.hill(w,-.17,0));const {w:v,t,gone}=await over(()=>300,20);assert.equal(v.hill??null,null);assert.ok(Math.abs(t.vf-v.speed)<1e-9);assert.ok(gone>v.speed*17);
 });
-test('the stance on a slope keeps every foot within reach and its weight over them; the steepest it finds none for is its limit, not an angle set down',()=>{
- const w=walker(),l=M.limits(w);assert.ok(l.up>=.7&&l.down>=.7&&l.side>=.17,JSON.stringify(l));/* its legs have no play to the side, so across a slope it takes what it always did */assert.equal(M.hill(w,3,0),null);assert.equal(M.hill(w,0,1.5),null);assert.equal(l.pace[0],1);for(let i=1;i<l.pace.length;i++)assert.ok(l.pace[i]<=l.pace[i-1]&&l.pace[i]>0);
+test('the stance on a slope keeps every foot within reach and its weight over them; that is what limits it, up to the steepest looked at',()=>{
+ const w=walker(),l=M.limits(w);assert.ok(l.up>=.7&&l.down>=.7&&l.side>=.17,JSON.stringify(l));/* its legs have no play to the side, so across a slope it takes what it always did */assert.equal(M.hill(w,3,0),null);assert.equal(M.hill(w,0,1.5),null);for(const p of [l.pace.up,l.pace.down,l.pace.side]){assert.equal(p[0],1);for(let i=1;i<p.length;i++)assert.ok(p[i]<=p[i-1]&&p[i]>0);}
  // Up a slope it brings its weight forward, down a slope back, and it crouches the lower the steeper it is.
  const a=M.hill(w,.6,0),b=M.hill(w,-.6,0);assert.ok(a.x>.3&&b.x<-.3,`${a.x}, ${b.x}`);assert.ok(a.pitch<=0&&b.pitch>=0,'held back toward the level');assert.ok(M.hill(w,l.up,0).drop>=a.drop&&a.drop>0);assert.equal(M.hill(w,.6,0),a,'worked out once');
  // Joints that turn less take less: the limit is the legs' own.
@@ -41,20 +41,39 @@ test('over the foot of a hill, its crest and a ditch it goes on, and no joint ju
  for(const [name,high] of [['foot',a=>300+Math.max(0,a-12)*.55],['crest',a=>330-Math.abs(a-12)*.5],['ditch',a=>300+Math.abs(a-12)*.5]]){let last=null,jump=0;const {gone,t}=await over(high,18,{each:t=>{const q=M.pose(t.walk.w);if(last)q.ang.forEach((v,i)=>jump=Math.max(jump,Math.abs(v-last[i])));last=[...q.ang];}});
   assert.ok(gone>12,`${name}: ${gone} m, ${t.warn}`);assert.ok(jump<60,`${name}: a joint turned ${jump}° in a thirtieth of a second`);}
 });
-test('two legs that only just reach a foot on a slope walk on, and do not tread on the spot',()=>{
- // Found while steering the AT-ST over Hoth: the wait for a foot out of reach (held) never ended.
- const src=require('node:fs').readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(src,/const held=w\.two\?clamp\(1-Math\.max\(0,Math\.max\(0,[^;]*w\.hill\?\.3:0/);
+// The bundled AT-ST, for what only two legs do.
+const scout=(()=>{const zlib=require('node:zlib'),fs=require('node:fs');let d;return ()=>{if(!d){const q=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/at_st/design.json.gz'))));d=q.parts?q:q.design||q.ship;}return d;};})();
+test('two legs that only just reach a foot on a slope walk on, and do not tread on the spot',async()=>{
+ // Found while steering the AT-ST over Hoth (u −8308, v −7824): the wait for a foot out of reach (held) never ended on this way down.
+ const made=new Map();Object.assign(view,{gl:{},drawLand(){},pland:{},land:{kind:4,leaf:new Map(),tiles:{get:q=>{if(!made.has(q)){const j=q%262144-131072,i=(q-j-131072)/262144-131072;made.set(q,G.landTile(4,0,i,j));}return made.get(q);}}},city:null});run(`SYSTEMS.hoth={key:'hoth',name:'hoth',planet:{radius:${RADIUS},kind:4},sun:[.787,.407,.463],floor:0};`);trial.place='hoth';const t=await flight.start(scout(),{len:6,width:9}),uv=[-8308,-7824],to=[-8264,-7800];t.landUV=uv;run('trialReset()');
+ for(let i=0;i<200;i++){const F=t.walk.F,p=[t.P[0]+uv[0],t.P[2]+uv[1]],e=Math.atan2(to[1]-p[1],to[0]-p[0])-Math.atan2(F[2],F[0]),q=Math.atan2(Math.sin(e),Math.cos(e));t.rudder=Math.max(-1,Math.min(1,q*2.5));t.throttle=Math.abs(q)>.7?0:1;flight.step(.2,{dt:1/10});}
+ const left=Math.hypot(to[0]-t.P[0]-uv[0],to[1]-t.P[2]-uv[1]);assert.ok(left<20,`still ${left} m from where it was going`);
+});
+test('on two legs up and down 35 degrees at its full stride, the weight between its feet',async()=>{
+ for(const g of [.7,-.7]){const own=G.landFloor;try{G.landFloor=(k,u,v)=>[600-v*g,600-v*g];Object.assign(view,{gl:{},drawLand(){},pland:{},land:{kind:6,leaf:new Map(),tiles:new Map()},city:null});trial.place='tatooine';const t=await flight.start(scout(),{len:6,width:9});t.landUV=[0,0];run('trialReset()');t.throttle=1;let n=0,off=0,out=0;flight.step(12,{each:()=>{if(n++<90)return;const s=look(t);off=Math.max(off,s.err);out=Math.max(out,s.out);}});
+  assert.equal(t.warn,'');assert.ok(off<.05,'a foot '+off+' m out of reach');assert.ok(out<2.4,'its weight '+out+' m outside the foot that stands: no further than between its feet');assert.ok(Math.abs(t.vf-t.walk.w.speed)<.02,'at its full stride: '+t.vf);
+  // From the seat the view is held as the body is, not laid on the slope.
+  const F=[...t.camF||[]],b=C.norm(turned(t.walk.F,t.walk.body.R.slice(3,6)));run("globalThis.eyeWas=trialCockpitEye;trialCockpitEye=()=>({pos:[0,0,0],near:.1,kind:'cockpit'})");try{t.camF=null;run('trialCamera(1/30)');const d=Math.acos(Math.min(1,C.dot(C.norm(t.camF.slice(3,6)),b)))*DEG;assert.ok(d<6,`the seat's view is ${d}° off the body`);}finally{run('trialCockpitEye=eyeWas');t.camF=F.length?F:null;}}finally{G.landFloor=own;}}
+});
+test('turned too far across a steep slope it says why it turns no further, and from the steepest place it still finds a way back',async()=>{
+ let said=false;await over(a=>300+a*1,20,{lever:0,each:t=>{t.rudder=2;if(t.warn==='横の傾きが急で、これ以上は曲がれません')said=true;}});assert.ok(said,'the warning stands at the end of a step');trial.rudder=0;
+ // A slope that grows steeper and steeper: up it as far as it goes, then back.
+ const own=G.landFloor;try{G.landFloor=(k,u,v)=>{const a=-v,h=300+(a>0?a*a*.03:0)+u*.004;return [h,h];};trial.place='tatooine';const t=await flight.start(small);t.landUV=[0,0];run('trialReset()');t.rudder=0;t.throttle=1;flight.step(60,{dt:1/10});assert.ok(C.len(t.V)<.2,'it has come to its limit');const at=[...t.P];t.throttle=null;t.tele=run('TRIAL_TELEGRAPH.findIndex(q=>q[1]<0)');flight.step(25,{dt:1/10});assert.ok(C.len(C.sub(t.P,at))>3,`back down: ${C.len(C.sub(t.P,at))} m, ${t.warn}`);}finally{G.landFloor=own;}
+});
+test('shot down on a slope it falls the way of the real gravity: down the slope, not off it',()=>{
+ const w=walker(),up=C.norm([.6,1,0]),box=[0,3.4,-1.5,10,6.6,1.5],go=u=>{const s=M.fall(w,{box,hurt:{power:false},seed:3,up:u});for(let i=0;i<120;i++)M.sink(s,1/30);return s.sim.x[0]-s.bodies[0].x[0];};
+ const level=go([0,1,0]),slope=go(up);assert.ok(slope<level-.2,`its body went ${slope} m along its way, ${level} m on the level`);
 });
 
 // ---- the ground battle ----
 test('in the ground battle a walker goes where its record says: up and down to its climb, across only to its side, at the pace of its strides; wheels and repulsors as before',()=>{
- const a=GD.vehicleProfile('atat'),s=GD.vehicleProfile('atst');for(const p of [a,s]){assert.ok(p.climb>=40&&p.side<p.climb&&p.pace[0]===1);}
+ const a=GD.vehicleProfile('atat'),s=GD.vehicleProfile('atst');for(const p of [a,s]){assert.ok(p.climb>=40&&p.side<p.climb&&p.pace.up[0]===1);}
  for(const k of ['aat','speeder']){const p=GD.vehicleProfile(k);if(!p||p.legs)continue;assert.equal(p.side,undefined,k);assert.equal(p.pace,undefined,k);assert.ok(p.climb<=30,k);}
  // A ridge of 39° right across the way: 200 m of level ground, up 80 m over 100 m, down again. South to north is up and down it.
  const ridge=(x,y)=>[100+Math.max(0,100-Math.abs(y-1000))*.8,null],inf=n=>Array.from({length:n},(_,i)=>({kind:'inf',name:'隊'+i,troops:144})),veh=(key,n)=>({kind:'veh',key,n,name:key});
  const b=GD.createBattle({seed:4,planet:{kind:6},land:{at:ridge},sides:[{faction:'empire',role:'attack',forces:[...inf(1),veh('atat',1),veh('atst',1),veh('speeder',1)],lift:null},{faction:'cis',role:'defend',forces:[{kind:'inf',name:'守備',troops:10}]}]}),of=k=>b.units.find(u=>u.key===k),steep=c=>b.map.slope[c]>30;
  assert.ok([...b.map.slope].some((v,c)=>steep(c)),'the ridge is on the map');GD.start(b);const foe=b.units.find(u=>u.side===1);
- for(const [k,over] of [['atat',true],['atst',true],['speeder',false]]){const u=of(k);if(!u)continue;u.pos=[1525,1400];u.heading=-Math.PI/2;u.path=null;GD.lineUp(b,true);const way=GD.wayFor?GD.wayFor(b,u,[1525,600]):null,can=GD.canGo?GD.canGo(b,u):null;if(can)assert.equal(!!can[Math.floor(600/50)*60+30],over,k+' beyond the ridge');}
+ for(const [k,over] of [['atat',true],['atst',true],['speeder',false]]){const u=of(k);if(!u)continue;u.pos=[1525,1400];u.heading=-Math.PI/2;u.path=null;GD.lineUp(b,true);const can=GD.canGo(b,u);assert.equal(!!can[Math.floor(600/50)*60+30],over,k+' beyond the ridge');}
  const u=of('atat');GD.order(b,[u.id],{type:'move',to:[1525,600]});let on=0,worst=0;for(let i=0;i<900&&Math.hypot(u.pos[0]-1525,u.pos[1]-600)>40;i++){foe.pos=[2995,5];foe.sight=1;const p=[...u.pos];GD.step(b,1);const c=Math.floor(u.pos[1]/50)*60+Math.floor(u.pos[0]/50);if(steep(c)){on++;const d=[u.pos[0]-p[0],u.pos[1]-p[1]],l=Math.hypot(...d);if(l>.05)worst=Math.max(worst,Math.abs(d[0])/l);}}
  assert.ok(Math.hypot(u.pos[0]-1525,u.pos[1]-600)<=60,'it is over the ridge: '+u.pos);assert.ok(on>20,'and went over it');assert.ok(worst<.62,'not across it: '+worst);
 });

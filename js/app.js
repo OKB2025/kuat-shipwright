@@ -9357,7 +9357,7 @@ function trialWalkPose(u=trial/* 2026-12-26 or a vehicle of the ground battle (g
 }
 // One step on foot: the lever is the pace, the rudder turns the vehicle, and a foot stays where it was set down until it is lifted again.
 function trialWalkMove(dt,disabled){
- const k=trial.walk,w=k.w,old=trial.P,lever=typeof trialWalkLever==='function'?(trial.warn='',trialWalkLever(trialThrottleCommand())):trialThrottleCommand(),stop=trial.warn,turn=typeof trialWalkTurn==='function'?trialWalkTurn(-trial.rudder/2):-trial.rudder/2,d=C.Motion.step(w,dt,disabled?0:lever,disabled?0:turn),f=trialCol(k.F,0),G=tv.add(tv.add(k.G,f,d.ahead),trialCol(k.F,2),d.side),up=tv.norm(G);
+ const k=trial.walk,w=k.w,old=trial.P,lever=typeof trialWalkLever==='function'?(trial.warn='',trialWalkLever(trialThrottleCommand())):trialThrottleCommand(),turn=typeof trialWalkTurn==='function'?trialWalkTurn(-trial.rudder/2):-trial.rudder/2,stop=trial.warn,d=C.Motion.step(w,dt,disabled?0:lever,disabled?0:turn),f=trialCol(k.F,0),G=tv.add(tv.add(k.G,f,d.ahead),trialCol(k.F,2),d.side),up=tv.norm(G);
  k.G=tv.scale(up,trialSys().planet.radius);k.F=trialFrame(trialRot(f,trialCol(k.F,1),d.turn),up);if(typeof trialWalkLand==='function')trialWalkLand(d.falls,false,k,dt);trialWalkPose();trialPoseLinkMounts();
  trial.V=tv.scale(tv.sub(trial.P,old),1/dt);trial.vf=w.go*w.speed*(w.hill?w.hill.k:1);trial.w=[0,-d.turn/dt,0];trial.t+=dt;trial.thrust=trial.engF=0;trial.warn=typeof trialWalkLever==='function'?stop:'';trial.grounded=true;if(C.aimMotion)trial.aimMotion=C.aimMotion(Math.abs(w.om),0);
  for(const i of d.falls)trialFootfall(i);
@@ -10241,7 +10241,7 @@ function trialSetCam(mode){
 }
 function trialCamera(dt){
  const a=trialAttitude(),eye=trialCockpitEye();let F;
- if(trial.walk){F=trial.walk.F;/* 2026-12-24 the view does not sway with the body */if(trial.landUV&&!eye)F=trialFrame(tv.add(trialCol(F,0),a.up,-tv.dot(trialCol(F,0),a.up)),a.up);/* 2026-12-25 and from outside it stands level: one sees the slope, and the lean on it */}
+ if(trial.walk){F=trial.walk.F;/* 2026-12-24 the view does not sway with the body */if(eye&&trial.walk.w.hill){const h=trial.walk.w.hill,M=C.Motion;F=m3Mul(F,M.mat(M.turn([0,0,1],h.pitch),M.turn([1,0,0],h.roll)));}/* 2026-12-26 from the seat it leans as the body is held on the slope, without the sway of the walk */if(trial.landUV&&!eye)F=trialFrame(tv.add(trialCol(F,0),a.up,-tv.dot(trialCol(F,0),a.up)),a.up);/* 2026-12-25 and from outside it stands level: one sees the slope, and the lean on it */}
  else if(trial.camMode==='ship'||eye)F=trial.R;
  else{let fh=tv.add(a.f,a.up,-tv.dot(a.f,a.up));if(tv.len(fh)<.25&&trial.camF){const old=trialCol(trial.camF,0);fh=tv.add(old,a.up,-tv.dot(old,a.up));}F=trialFrame(fh,a.up);}
  // While coasting out of the system and in the tunnel the camera keeps the frame it had.
@@ -10909,7 +10909,7 @@ function trialMarksStand(){
 }
 // ---- on foot over uneven ground ----
 // The vehicle goes by the plane of the ground under its feet (trial.walk.F: ahead, off the ground, to starboard). How its body stands over that — how far it is held back toward the level, crouches and brings its weight up the slope — and how long a stride it takes
-// there follow from its own joints and weight (Core Motion.hill); each foot lies as flat on its own ground as its ankle lets it, looks for an even place to come down on, and stays where it was set down. There is no angle at which it stops: it stands
+// there follow from its own joints and weight (Core Motion.hill); each foot lies as flat on its own ground as its ankle lets it, looks for an even place to come down on, and stays where it was set down. No angle is set down at which it stops (short of 61°, the steepest looked at): it stands
 // still only before ground on which its legs would not reach or its weight would lie beyond its feet, or before water that would come over the underside of its body. (2026-12-26, docs/walker-any-terrain-2026-12-26.md; it had stopped at some 17°.)
 // The ground at a place over the middle of the planet: its height over what is there, along the way up.
 const trialWalkGap=(k,q)=>{const m=trialCityAt(q),h=k.floor?k.floor(m[0],m[1])/* 2026-12-26 the ramp it comes down */:Gfx.landFloor(trialLandKind(),m[0],m[1],view.land);return [h[0]-m[2],h[1]-h[0]];};
@@ -10932,11 +10932,11 @@ function trialWalkBar(G,f,k=trial.walk){
 }
 // How far the lever may go: not toward ground it cannot stand on, unless it is worse where it is, nor into deeper water than it wades. On a side slope too steep to cross it first turns its front to the slope (trial.walk.face).
 function trialWalkLever(go){
- const k=trial.walk,w=k.w;k.face=0;if(!trial.landUV||Math.abs(go)<.02){k.gate=null;return go;}const way=Math.sign(go);
+ const k=trial.walk,w=k.w,steep=q=>Math.hypot(...q.g);k.face=0;if(!trial.landUV||Math.abs(go)<.02){k.gate=null;return go;}const way=Math.sign(go);
  if(!k.gate||k.gate.way!==way||trial.t-k.gate.t>.2||trial.t<k.gate.t){/* looked at five times a second */
   const f=trialCol(k.F,0),here=trialWalkBar(k.G,f),level=tv.norm(tv.add(f,tv.norm(k.G),-tv.dot(f,tv.norm(k.G))));let stop='',face=0;
   const see=d=>trialWalkBar(tv.add(k.G,level,way*d*w.h*here.cos),f);
-  for(const d of [.35,.8]){let o=see(d);if(o.bar>0&&o.bar<100&&!o.wet&&[.06,-.06].some(e=>!see(d+e).bar))continue;/* its feet need not come down just so */if(o.wet&&o.deep>here.deep){stop='水が深くて進めません';break;}if(!(o.bar>0&&(o.bar>here.bar+1e-6||o.bar>=100&&o.g[0]*way>=0/* off ground on which it could not stand it goes down, not on up */)))continue;
+  for(const d of [.35,.8]){let o=see(d);if(o.bar>0&&o.bar<100&&!o.wet&&[.06,-.06].some(e=>!see(d+e).bar))continue;/* its feet need not come down just so */if(o.wet&&o.deep>here.deep){stop='水が深くて進めません';break;}if(!(o.bar>0&&(o.bar>here.bar+1e-6||o.bar>=100&&o.g[0]*way>=0/* off ground on which it could not stand it goes down, not on up */)))continue;if(o.bar>=100&&steep(o)<steep(here)-1e-3&&Math.abs(o.g[1])<=Math.abs(here.g[1])+.03)continue;/* a way to gentler ground is always open: at the very limit of what it takes it must be able to go back */
    const g=o.g,t=Math.sign(g[1])*(g[0]*way>=0?-1:1)*way,to=C.Motion.hill(w,Math.hypot(...g)*(g[0]*way>=0?way:-way),0);if(o.bar>=100&&Math.abs(g[1])>.1&&to){face=t;stop='急な斜面に向き直しています';}else stop='斜面が急で進めません';break;}
   k.gate={way,t:trial.t,stop,face};}
  if(k.gate.stop){trial.warn=k.gate.stop;k.face=k.gate.face;return 0;}return go;
@@ -10950,7 +10950,7 @@ function trialWalkTurn(to){
 function trialWalkLand(landed,all,k=trial.walk,dt=0){
  const w=k.w,M=C.Motion;if(!trial.landUV&&!k.floor)return;const o=trialWalkPlane(k.G,trialCol(k.F,0),k),at=(x,z)=>trialWalkOff(o,x,z);k.G=o.G;k.F=o.F;k.slope=o.g;
  // What of its body stands out over its feet keeps clear of the ground: the bow is held up over a wall it comes to.
- let rear=0;const X=Math.max(...w.home.map(p=>p[0])),B=k.body;if(B&&!all)for(const q of w.rig.keel||[]){const x=q[0]-w.c[0];if(x<X)continue;const p=tv.sub(M.at(B,[q[0],q[1],w.c[2]]),w.c),low=C.MOTION.hill.clear*w.h-(p[1]-at(p[0],p[2]));rear=Math.max(rear,(w.hill?.rear||0)+low/x);}
+ let rear=0;const X=Math.max(...w.home.map(p=>p[0])),B=k.body;if(B&&!all)for(const q of w.rig.keel||[]){const x=q[0]-w.c[0];if(x<X)continue;const p=tv.sub(M.at(B,[q[0],q[1],w.c[2]]),w.c),low=C.MOTION.hill.clear*w.h-(p[1]-at(p[0],p[2]));rear=Math.max(rear,(w.hill?.rear||0)+low/Math.max(x,.3*w.h));}
  M.settle(w,M.hill(w,...o.g),all?Infinity:dt,Math.min(.55,rear));
  w.feet.forEach((q,i)=>{
   if(q.p<0&&q.ground&&!all&&!landed.includes(i)){const l=trialApplyT(k.F,tv.sub(q.ground,k.G));q.x=l[0];q.y=l[1];q.z=l[2];q.n=trialApplyT(k.F,q.face);return;}
@@ -12265,7 +12265,7 @@ function deathBegin(u){
  if(g.rig?.links?.length){s.rig=g.rig;Object.assign(s,deathPose(u,g,own));}
  const w=low&&s.rig&&!trialDriven(u.p)?own&&trial.walk?trial.walk.w:M.walker(s.rig):null;
  if(w){const body=Gfx.bodyBox(g);if(body){s.kind='walker';s.w=w;s.F=own&&trial.walk?[...trial.walk.F]:[...R];s.G=own&&trial.walk?[...trial.walk.G]:tv.sub(pos,trialApply(s.F,tv.sub(g.center,w.c)));s.body=body;const keel=Gfx.bodyKeel(g);
-   s.fall=M.fall({...w,feet:w.feet.map(f=>({...f}))},{links:s.links,box:body,keel:keel.points,boxes:g.links.map(l=>l.box),areas:keel.areas,hurt:deathHurt(s,w),seed:s.seed,speed:w.go*w.speed||0});s.T=9*Math.sqrt(w.h/13.6);}}
+   s.fall=M.fall({...w,feet:w.feet.map(f=>({...f}))},{links:s.links,box:body,keel:keel.points,boxes:g.links.map(l=>l.box),areas:keel.areas,hurt:deathHurt(s,w),seed:s.seed,speed:w.go*w.speed*(w.hill?w.hill.k:1)||0,up:trialApplyT(s.F,tv.norm(s.G))});s.T=9*Math.sqrt(w.h/13.6);}}
  if(!s.kind){s.kind=low?'vehicle':C.craftUnit(u)||L<40?'craft':'ship';s.T=low?rnd(.35,.9):s.kind==='craft'?boom||lost.length>1?rnd(0,.12):rnd(...DEATH.craft):C.clamp(.9*Math.pow(L/100,.55),...DEATH.ship)*(boom?.55:1)*rnd(.85,1.15);
   s.spin=s.kind==='craft'?tv.add(tv.scale(trialCol(R,0),rnd(2,6)*(Math.random()<.5?-1:1)),rndDir(),rnd(.4,1.6)):s.kind==='ship'?tv.add(tv.scale(trialCol(R,2),rnd(-.012,.004)),trialCol(R,0),rnd(-.012,.012)):[0,0,0];}
  fxBlast(tv.add(pos,trialApply(R,deathPoint(s,lost))),vel,s.kind==='ship'?C.clamp(L*.12,8,260):L*.35,{small:L<300});sndAt(sndPick(L>150?'explosion_large':'explosion_craft','explosion_small'),pos,{gain:.8,near:Math.max(600,L*2),far:Math.max(2e4,L*30)});
@@ -19642,7 +19642,7 @@ function gsDie(f) {
  const q = f, g = q.asset.geometry, M = C.Motion, w = q.walk.w, body = Gfx.bodyBox(g), keel = Gfx.bodyKeel(g), a = view.fleetCache?.get(q.asset.key); if (!body || !a) return; const L = q.asset.p?.len || a.bounds[3] - a.bounds[0], links = q.rig.T.map(t => ({R: [...t.R], t: [...t.t]})), n = w.rig.legs.length, seed = Math.random() * 1e3, side = Math.random(), xs = w.rig.legs.map(l => l.foot.c[0]), mid = (Math.min(...xs) + Math.max(...xs)) / 2;
  const legs = w.rig.legs.map((l, i) => side < .55 ? n < 3 || xs[i] >= mid ? i : -1 : side < .8 ? l.side > 0 ? i : -1 : -1).filter(i => i >= 0), hurt = {legs: n < 3 ? [Math.floor(side * n) % n] : legs, power: !legs.length, kick: q.hitWay || null};
  const s = {u: {p: q.asset.p || {len: L}, id: 'g' + q.id}, own: false, key: q.asset.key, p: q.asset.p || {len: L}, g, a, L, pos: [...q.P], vel: [0, 0, 0], R: [...q.R], lost: [], boom: !legs.length, t: 0, char: 0, next: 0, seed, turrets: q.turrets.flatMap(trialTurretDrawParts), foils: undefined, rig: g.rig, state: q.rig.state.map(v => v && typeof v === 'object' ? {...v} : v), links, kind: 'walker', w, F: [...q.walk.F], G: [...q.walk.G], body};
- s.fall = M.fall({...w, feet: w.feet.map(v => ({...v}))}, {links, box: body, keel: keel.points, boxes: g.links.map(l => l.box), areas: keel.areas, hurt, seed, speed: w.go * w.speed || 0}); s.T = 9 * Math.sqrt(w.h / 13.6);
+ s.fall = M.fall({...w, feet: w.feet.map(v => ({...v}))}, {links, box: body, keel: keel.points, boxes: g.links.map(l => l.box), areas: keel.areas, hurt, seed, speed: w.go * w.speed * (w.hill ? w.hill.k : 1) || 0, up: trialApplyT(s.F, tv.norm(s.G))}); s.T = 9 * Math.sqrt(w.h / 13.6);
  fxBlast(tv.add(q.P, trialCol(q.R, 1), w.h * .1), [0, 0, 0], L * .35, {small: true}); sndAt('explosion_small', q.P, {gain: .8, near: 300, far: 9000}); trial.dying.push(s);
 }
 // ---- movement ----

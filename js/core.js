@@ -23128,12 +23128,12 @@ const Motion=(()=>{
  }
  // ---- on a slope ----
  // 2026-12-26 (docs/walker-any-terrain-2026-12-26.md) The vehicle goes by the plane of the ground under its feet (its frame: x ahead, y off the ground, z to starboard); gx, gz: how steeply that rises ahead and to starboard (tangents). How it stands there is worked out
- // from its own joints and weight: no angle at which it stops is written down. hill: that stance for one slope, or null where none holds — the longest stride, and with it the most level body and the least crouch, with which every foot that stands is reached all
+ // from its own joints and weight, and so is the slope at which it stops (short of MOTION.hill.most, the steepest that is looked at: 61°). hill: that stance for one slope, or null where none holds — the longest stride, and with it the most level body and the least crouch, with which every foot that stands is reached all
  // through the stride (joints within their stops, knees off the ground) and the weight lies over the feet that stand. Kept for each rig on a grid of slopes (some ms each).
  const hills=new WeakMap(),LEVEL=Object.freeze({e:0,k:1,pitch:0,roll:0,x:0,z:0,drop:0,wide:0,sway:null});
  function hill(w,gx,gz){
-  const H=MOTION.hill,q=v=>Math.sign(v)*Math.ceil(Math.abs(v)/H.grid-.05),i=q(gx),j=q(gz),key=i*4096+j;if(Math.hypot(i,j)*H.grid<=Math.tan(H.lean*RAD)+1e-9||Math.hypot(gx,gz)<=Math.tan(H.lean*RAD))return LEVEL;
-  let m=hills.get(w.rig);if(!m)hills.set(w.rig,m=new Map());let p=m.get(key);if(p===undefined)m.set(key,p=hillAt(w,i*H.grid,j*H.grid));return p||(Math.hypot(gx,gz)<=Math.tan(H.lean*RAD)+w.rough/(Math.max(w.h*.3,...w.home.map(q=>Math.abs(q[0])))+w.far)?LEVEL/* what any walker was let go on before there were stances, some 17°, it still takes: its legs may have no play sideways at all */:null);
+  const H=MOTION.hill,q=v=>Math.sign(v)*Math.ceil(Math.abs(v)/H.grid-.05),near=v=>Math.sign(v)*Math.ceil(Math.abs(v)/H.grid-.3),i=q(gx),j=q(gz);if(Math.hypot(i,j)*H.grid<=Math.tan(H.lean*RAD)+1e-9||Math.hypot(gx,gz)<=Math.tan(H.lean*RAD))return LEVEL;
+  let m=hills.get(w.rig);if(!m)hills.set(w.rig,m=new Map());const node=(i,j)=>{const key=i*4096+j;let p=m.get(key);if(p===undefined)m.set(key,p=hillAt(w,i*H.grid,j*H.grid));return p;};let p=node(i,j);if(!p){const a=near(gx),b=near(gz);if((a!==i||b!==j)&&(p=node(a,b)))return p;}/* at the edge of what it takes a hair's breadth across the way must not count as a whole step of the grid */return p||(Math.hypot(gx,gz)<=Math.tan(H.lean*RAD)+w.rough/(Math.max(w.h*.3,...w.home.map(q=>Math.abs(q[0])))+w.far)?LEVEL/* what any walker was let go on before there were stances, some 17°, it still takes: its legs may have no play sideways at all */:null);
  }
  // The turn that lays a level sole on ground whose upward normal is n.
  const soleTurn=n=>{const s=Math.hypot(n[0],n[2]);return s<1e-9?I3:turn([n[2]/s,0,-n[0]/s],Math.atan2(s,n[1]));};
@@ -23222,11 +23222,12 @@ const Motion=(()=>{
   for(const k of [.5,1])for(let j=0;j<8;j+=w.two?4:1){const dx=Math.cos(j*Math.PI/4)*H.seek*w.h*k,dz=Math.sin(j*Math.PI/4)*H.seek*w.h*k*(w.two?0:.25)/* its legs lean over only a little to the side, two of them not at all under a body that leans itself */;const o=sole(w,i,at,x0+dx,z+dz),c=o.off+.06*Math.hypot(dx,dz)+.3*Math.max(0,Math.abs(o.y)-Math.max(y0,.1*w.h));if(c<best.c)best={dx:back+dx,dz,c};}
   return best;
  }
- // How steep a slope it takes (tangents): up and down: straight up and straight down it, side: across it; and pace: the share of its speed on level ground it makes over the map straight up and down slopes of 0, 10, 20 … °, the slower of the two.
+ // How steep a slope it takes (tangents): up and down: straight up and straight down it, side: across it; and pace {up, down, side}: the share of its speed on level ground it makes over the map going so on slopes of 0, 5, 10 … °.
+ // (Slopes over MOTION.hill.most are not looked at, whatever its joints could do there.)
  function limits(w){
-  const H=MOTION.hill,n=Math.floor(H.most/H.grid+1e-9),far=f=>{let i=0;while(i<n&&f((i+1)*H.grid))i++;return Math.max(i*H.grid,Math.tan(H.lean*RAD));},up=far(g=>hill(w,g,0)),down=far(g=>hill(w,-g,0)),side=far(g=>hill(w,0,g)&&hill(w,0,-g)),pace=[];
-  for(let d=0;d<=60;d+=10){const g=Math.tan(d*RAD);if(g>Math.min(up,down)+1e-9)break;pace.push(Math.cos(d*RAD)*Math.min(...[hill(w,g,0),hill(w,-g,0)].map(a=>1-(1-a.k)*a.e)));}
-  return {up,down,side,pace};
+  const H=MOTION.hill,n=Math.floor(H.most/H.grid+1e-9),far=f=>{let i=0;while(i<n&&f((i+1)*H.grid))i++;return Math.max(i*H.grid,Math.tan(H.lean*RAD));},up=far(g=>hill(w,g,0)),down=far(g=>hill(w,-g,0)),side=far(g=>hill(w,0,g)&&hill(w,0,-g)),
+   list=(top,f)=>{const l=[];for(let d=0;d<=60;d+=5){const g=Math.tan(d*RAD);if(g>top+1e-9)break;l.push(f(g,d));}return l;},k=(x,z)=>{const p=hill(w,x,z);return p?1-(1-p.k)*p.e:0;};
+  return {up,down,side,pace:{up:list(up,(g,d)=>Math.cos(d*RAD)*k(g,0)),down:list(down,(g,d)=>Math.cos(d*RAD)*k(-g,0)),side:list(side,g=>Math.min(k(0,g),k(0,-g)))}};
  }
  // How deep it wades (m): the underside of its body stays dry.
  const wade=w=>{const k=w.rig.keel;return k?.length?Math.max(0,Math.min(...k.map(q=>q[1]))-w.c[1])*MOTION.hill.dip:.45*w.h;};
@@ -23257,8 +23258,8 @@ const Motion=(()=>{
  const qOf=R=>{const t=R[0]+R[4]+R[8];let q;if(t>0){const s=2*Math.sqrt(1+t);q=[(R[5]-R[7])/s,(R[6]-R[2])/s,(R[1]-R[3])/s,s/4];}else if(R[0]>R[4]&&R[0]>R[8]){const s=2*Math.sqrt(1+R[0]-R[4]-R[8]);q=[s/4,(R[3]+R[1])/s,(R[6]+R[2])/s,(R[5]-R[7])/s];}
   else if(R[4]>R[8]){const s=2*Math.sqrt(1+R[4]-R[0]-R[8]);q=[(R[3]+R[1])/s,s/4,(R[7]+R[5])/s,(R[6]-R[2])/s];}else{const s=2*Math.sqrt(1+R[8]-R[0]-R[4]);q=[(R[6]+R[2])/s,(R[7]+R[5])/s,s/4,(R[1]-R[3])/s];}const n=Math.hypot(...q);return q.map(v=>v/n);};
  // links: where every link stands on the body now (none: as the walk has them); box, keel: the body and its underside; boxes, areas: those of the links, the body's own area last (the plating is most of the mass).
- // hurt: {legs: the numbers of the legs that were shot through, power: false when its power is gone, kick: [x, y, z] the way the shot went}. speed: m/s it walks at. No chance in it but seed.
- function fall(w,{links=null,box,keel=null,boxes=[],areas=null,hurt={},seed=0,speed=0}){
+ // hurt: {legs: the numbers of the legs that were shot through, power: false when its power is gone, kick: [x, y, z] the way the shot went}. speed: m/s it walks at; up: which way is up in its frame (2026-12-26: on a slope that lies aslant). No chance in it but seed.
+ function fall(w,{links=null,box,keel=null,boxes=[],areas=null,hurt={},seed=0,speed=0,up=[0,1,0]}){
   const rig=w.rig,F=MOTION.fall,L=rig.links,now=pose(w),k=Math.sqrt(w.h/13.6),ground=w.c[1],T=place(rig,links?links.slice():now.links,links?L.map(()=>null):[]),all=links||T,mid=b=>[0,1,2].map(j=>(b[j]+b[j+3])/2),half=(b,least)=>[0,1,2].map(j=>Math.max(least,(b[j+3]-b[j])/2)),corners=(b,low=1,top=1)=>{const c=mid(b),e=half(b,0);return Array.from({length:8},(_,i)=>{const s=i&2?top:low;return [c[0]+(i&1?1:-1)*e[0]*s,c[1]+(i&2?1:-1)*e[1],c[2]+(i&4?1:-1)*e[2]*s];});};
   const world=i=>i<0?now.body:{R:mat(now.body.R,all[i].R),t:at(now.body,all[i].t)},area=b=>{const e=half(b,.01*w.h);return 8*(e[0]*e[1]+e[1]*e[2]+e[0]*e[2]);},bodies=[],of=new Array(L.length).fill(0),rel=new Array(L.length).fill(null);
   const make=(i,b,pts,m)=>{const W=world(i),c=mid(b),e=half(b,.03*w.h).map((v,j)=>Math.max(v,...L.filter(l=>l.parent===i&&(l.leg||l.kind==='mount')).map(l=>.45*Math.abs(l.o[j]-c[j]))))/* turns no lighter than what hangs on it */,x=at(W,c);bodies.push({i,c,x,q:qOf(W.R),v:[speed,0,0],o:[0,0,0],m,j:[(e[1]**2+e[2]**2)/3,(e[0]**2+e[2]**2)/3,(e[0]**2+e[1]**2)/3].map(v=>1/(m*v)),e,far:Math.max(...pts.map(p=>len(sub(p,c)))),pts:pts.map(p=>({r:sub(p,c),low:Math.min(0,at(W,p)[1]-ground)})),hit:false});return bodies.length-1;};
@@ -23276,13 +23277,13 @@ const Motion=(()=>{
   // What of a leg may not go through the body: the corners of its segments, against the body's box a little drawn in.
   const inner=half(box,0).map(v=>v*.92),centre=mid(box),press=[];joints.forEach(j=>{if(j.leg<0)return;const b=bodies[j.B];b.pts.forEach(p=>{const q=back(now.body.R,sub(add(b.x,ap(qMat(b.q),p.r)),now.body.t));press.push({b:j.B,r:p.r,at:p,free:[0,1,2].some(i=>Math.abs(q[i]-centre[i])>inner[i])});});});
   const N=bodies.length,flat=f=>Float64Array.from(bodies.flatMap(f)),sim={x:flat(b=>b.x),q:flat(b=>b.q),v:flat(b=>b.v),o:new Float64Array(3*N),R:flat(b=>qMat(b.q)),x0:new Float64Array(3*N),q0:new Float64Array(4*N),R0:new Float64Array(9*N),I:new Float64Array(6*N),j:flat(b=>b.j),im:flat(b=>1/b.m)};
-  return {w,k,M,bodies,sim,joints,press,inner,centre:sub(centre,bodies[0].c),of,rel,t:0,power:hurt.power===false?0:null/* when its power went */,high:bodies[0].x[1],still:false,rest:0,slam:0,hit:null,down:null,struck:[],pitch:w.pitch,body:now.body,links:all};
+  return {w,k,M,up,bodies,sim,joints,press,inner,centre:sub(centre,bodies[0].c),of,rel,t:0,power:hurt.power===false?0:null/* when its power went */,high:bodies[0].x[1],still:false,rest:0,slam:0,hit:null,down:null,struck:[],pitch:w.pitch,body:now.body,links:all};
  }
  // One step of it. slam: the speed (m/s) at which the body or the head struck the ground for the first time in this step (0: neither did), hit: where that was (in the frame the walker stands in), down: when the first of these
  // blows was; struck: which of them have come down (0 the body, 1 … the head); rest: how long it has lain still (s). Worked in flat arrays without a new object: some 600 small steps a second for 19 bodies, on a phone.
  function sink(s,dt){
   if(!(dt>0))return s;
-  const {w,bodies,joints,sim}=s,{x,q,v,o,R,x0,q0,R0,I,j:J,im}=sim,F=MOTION.fall,g=9.8,ground=w.c[1],n=Math.max(1,Math.ceil(dt*F.steps/s.k)),h=dt/n,hh=h*h,soft=F.soft*w.h/(s.M*g)/hh,N=bodies.length;s.slam=0;if(s.down!==null&&s.t-s.down>F.end*s.k){s.rest+=dt;return s;}/* it lies there */if(s.down===null){if(s.t>F.last*s.k)s.power??=s.t;/* what still stands on the legs it has left does not for long */if(s.power!==null&&(s.still&&x[1]<s.high-.1*w.h||s.t-s.power>F.sag*s.k))s.down=s.t;/* its body came down on its legs */}
+  const {w,bodies,joints,sim}=s,[W0,W1,W2]=s.up,{x,q,v,o,R,x0,q0,R0,I,j:J,im}=sim,F=MOTION.fall,g=9.8,ground=w.c[1],n=Math.max(1,Math.ceil(dt*F.steps/s.k)),h=dt/n,hh=h*h,soft=F.soft*w.h/(s.M*g)/hh,N=bodies.length;s.slam=0;if(s.down!==null&&s.t-s.down>F.end*s.k){s.rest+=dt;return s;}/* it lies there */if(s.down===null){if(s.t>F.last*s.k)s.power??=s.t;/* what still stands on the legs it has left does not for long */if(s.power!==null&&(s.still&&x[1]<s.high-.1*w.h||s.t-s.power>F.sag*s.k))s.down=s.t;/* its body came down on its legs */}
   const U=new Float64Array(3);/* what rot and wide give back */
   const rot=(i,r)=>{const k=i*9,a=r[0],b=r[1],c=r[2];U[0]=R[k]*a+R[k+3]*b+R[k+6]*c;U[1]=R[k+1]*a+R[k+4]*b+R[k+7]*c;U[2]=R[k+2]*a+R[k+5]*b+R[k+8]*c;};
   const wide=(i,a,b,c)=>{const k=i*6;U[0]=I[k]*a+I[k+1]*b+I[k+2]*c;U[1]=I[k+1]*a+I[k+3]*b+I[k+4]*c;U[2]=I[k+2]*a+I[k+4]*b+I[k+5]*c;};
@@ -23295,7 +23296,7 @@ const Motion=(()=>{
   for(let step=0;step<n;step++){
    s.t+=h;const slack=s.power===null?1:F.slack+(1-F.slack)*Math.exp(-(s.t-s.power)/(F.fade*s.k));
    x0.set(x);q0.set(q);R0.set(R);
-   for(let i=0;i<N;i++){const k=i*3,r=i*9,a=J[k],b=J[k+1],c=J[k+2],m=i*6;v[k+1]-=g*h;x[k]+=v[k]*h;x[k+1]+=v[k+1]*h;x[k+2]+=v[k+2]*h;
+   for(let i=0;i<N;i++){const k=i*3,r=i*9,a=J[k],b=J[k+1],c=J[k+2],m=i*6;v[k]-=g*h*W0;v[k+1]-=g*h*W1;v[k+2]-=g*h*W2;x[k]+=v[k]*h;x[k+1]+=v[k+1]*h;x[k+2]+=v[k+2]*h;
     I[m]=R[r]*R[r]*a+R[r+3]*R[r+3]*b+R[r+6]*R[r+6]*c;I[m+1]=R[r]*R[r+1]*a+R[r+3]*R[r+4]*b+R[r+6]*R[r+7]*c;I[m+2]=R[r]*R[r+2]*a+R[r+3]*R[r+5]*b+R[r+6]*R[r+8]*c;I[m+3]=R[r+1]*R[r+1]*a+R[r+4]*R[r+4]*b+R[r+7]*R[r+7]*c;I[m+4]=R[r+1]*R[r+2]*a+R[r+4]*R[r+5]*b+R[r+7]*R[r+8]*c;I[m+5]=R[r+2]*R[r+2]*a+R[r+5]*R[r+5]*b+R[r+8]*R[r+8]*c;
     spin(i,o[k]*h,o[k+1]*h,o[k+2]*h);bodies[i].on=false;}
    for(const j of joints){const A=j.A,B=j.B;
@@ -23380,8 +23381,8 @@ function groundPlating(p,dirs){
 }
 // What the ground battle needs of a vehicle design, worked out once (a design's figures take some 16 s) and kept beside it (scripts/refresh-examples.cjs, data/fleet.js blueprints[key].ground): sizes, how it walks, what it stands and what
 // it fires, all by the rules the trial and the battles use. null for a design that is no vehicle. S and p: its figures and battle profile, when they are at hand.
-// climb, side, pace and wade are the trial's own answers for a walker (Motion.limits, wade; 2026-12-26 docs/walker-any-terrain-2026-12-26.md): the slope it takes both up and down, and across it (degrees); the share of its speed it makes over the map on slopes of 0,
-// 10, 20 … °, the slower of the two ways; the water that leaves the underside of its body dry. hp goes by the volume as a vehicle type's does.
+// climb, side, pace and wade are the trial's own answers for a walker (Motion.limits, wade; 2026-12-26 docs/walker-any-terrain-2026-12-26.md): the slope it takes both up and down, and across it (degrees); the share of its speed it makes over the map going up, down and
+// across slopes of 0, 5, 10 … °; the water that leaves the underside of its body dry. hp goes by the volume as a vehicle type's does.
 function groundRecord(ship,S=null,p=null){
  if(!ship?.hull||!isVehicle(ship))return null;S=S||computeStats(ship);p=p||fleetProfile(S,ship.name,ship);const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,G=GROUND_FIRE,walk=S.walk?.legs?S.walk:null,w=walk?Motion.walker(Motion.rig(ship._surfaceSource||ship)):null,D=Math.PI/180,turned=(d,a)=>[d[0]*Math.cos(a)-d[2]*Math.sin(a),d[1],d[0]*Math.sin(a)+d[2]*Math.cos(a)],fan=(...ds)=>ds.flatMap(d=>[-G.slew,0,G.slew].map(a=>turned(d,a*D)));
  const faces={front:fan([-1,0,0]),side:fan([0,0,-1],[0,0,1]),rear:fan([1,0,0]),top:[[0,-1,0]]},plated=p?.surface?.patches?.length>0,armor=Object.fromEntries(Object.entries(faces).map(([k,ds])=>[k,plated?groundPlating(p,ds):r1(100*(ship.armor?.hull||0))])),guns=[];
@@ -23389,7 +23390,7 @@ function groundRecord(ship,S=null,p=null){
  for(const m of p?.surface?.mounts||[]){if(m.missile||!(m.boltTT>0||m.ion>0))continue;const bolts=Math.max(1,m.barrels||1),ion=!(m.boltTT>0),b=groundBolt(ion?m.ion/bolts:m.boltTT,bolts);put({name:m.name,kt:r1((ion?m.ion/bolts:m.boltTT)*KT_PER_TT),cycle:Math.round((m.cycle||1)*1000)/1000,range:Math.round(m.rule?.rangeM||0),n:1,pen:ion?0:b.pen,dmg:b.dmg,...(ion?{ion:true}:{}),...(bolts>1?{bolts}:{})});}
  for(const f of ship.fits){const s=FITS[f.k]?.store;if(!s||f.surfaceUnplaced||f.float||S.info?.[f.id]?.overlap)continue;const q=groundRound((s.bore||.3)*(f.scale||1));put({name:FITS[f.k].name,kt:0,cycle:q.cycle,range:q.range,n:1,pen:q.pen,dmg:q.dmg,ammo:s.slots||6});}
  guns.sort((a,b)=>b.dmg*b.n-a.dmg*a.n||b.pen-a.pen);const go=w?Motion.limits(w):null,deg=t=>Math.floor(Math.atan(t)/D*10)/10;
- return {v:1,dims:(S.dims||[ship.hull.L,ship.hull.W,ship.hull.H]).map(r2),mass:r1(S.mass),crew:Math.round(S.crew||0),seats:Math.round(S.seatTroops||0),legs:walk?walk.legs:0,speed:walk?r2(walk.speedMps):0,turn:walk?r1(walk.turnDegS):0,climb:w?deg(Math.min(go.up,go.down)):0,...(w?{side:deg(go.side),pace:go.pace.map(r2)}:{}),wade:w?r1(Motion.wade(w)):0,
+ return {v:1,dims:(S.dims||[ship.hull.L,ship.hull.W,ship.hull.H]).map(r2),mass:r1(S.mass),crew:Math.round(S.crew||0),seats:Math.round(S.seatTroops||0),legs:walk?walk.legs:0,speed:walk?r2(walk.speedMps):0,turn:walk?r1(walk.turnDegS):0,climb:w?deg(Math.min(go.up,go.down)):0,...(w?{side:deg(go.side),pace:Object.fromEntries(Object.entries(go.pace).map(([k,l])=>[k,l.map(r2)]))}:{}),wade:w?r1(Motion.wade(w)):0,
   hp:Math.round(20+8*Math.pow(Math.max(0,S.volume||0),2/3)),armor,guns,...(S.runningGear?.wheel>0&&!walk?{wheels:true}:{}),...(S.shieldCapacity>0?{shield:true}:{})};
 }
 // ---------- guns on a mount in a computed battle ----------
@@ -29123,7 +29124,7 @@ function standsFor(key) {
 }
 // How a vehicle without a design turns (degrees a second), climbs (degrees) and wades (m), by its drive (★; the walkers' about as the bundled ones', a repulsor craft goes over water). A walker (2026-12-26, docs/walker-any-terrain-2026-12-26.md): the slope it takes up and
 // down, how deep it wades in shares of the height of its legs, and the slope it takes across; its speed on a slope is WALK_PACE.
-const WALK_PACE = Object.freeze([1, .98, .94, .87, .7, .4]);
+const WALK_PACE = Object.freeze({up: Object.freeze([1, 1, .98, .97, .94, .91, .87, .82, .77, .6, .4]), down: Object.freeze([1, 1, .98, .97, .94, .91, .87, .8, .5, .25, .2]), side: Object.freeze([1, 1, 1, 1, .9, .7, .5])});
 const HANDLING = Object.freeze({legs2: [16, 45, .8, 35], legs4: [5, 50, .8, 30], legs6: [6, 50, .8, 35], tracks: [30, 30, 1.2], wheels: [25, 22, .8], repulsor: [45, 30, 1000]});
 // The type's profile with the design's own figures in it: its guns, plating, size and gait (Core.groundRecord). A gun's rate goes by its cycle as a type's does (.25 a second at one shot a second, .5 at the most).
 function designProfile(s, m) {
@@ -29227,18 +29228,20 @@ function landMap(seed, kind, land) {
 }
 // Where a unit of this climb and wade can be, and how fast it goes in each square of 50 m (v: the share of its speed on open level ground, 0: not there at all); comp: the number of the
 // connected country a square belongs to, size: the squares each has; nb: the squares one can step to from each (four straight, four across a corner that is not barred; −1 none). Units alike
-// share one table. 2026-12-26 walk {side, pace}: a walker's (Core.groundRecord). It slows on a slope only by what its strides lose there, and on one steeper than `side` it goes up or down but not across: lean, the sine of the most it may turn off the way the square rises (0: any way).
+// share one table. 2026-12-26 walk {side, pace}: a walker's (Core.groundRecord). It slows on a slope only by what its strides lose there on the way it goes (up, down, side: speedOn), and on one steeper than `side` it goes up or down but not across: lean, the sine of the most it may turn off the way the square rises (0: any way).
 function goTable(m, climb, wade, rough, wet, walk = null) {
- const key = [climb, wade, rough, wet, ...(walk ? [walk.side, ...walk.pace] : [])].join();let K = m.goers.get(key);if (K) return K;
- const v = new Float32Array(NN), comp = new Int16Array(NN), size = [0], q = [], nb = new Int16Array(NN * 8).fill(-1), lean = walk ? new Float32Array(NN) : null, fall = m.fall;
- for (let c = 0; c < NN; c++) if (m.slope[c] <= climb && m.deep[c] <= wade) { const [x, y] = navMid(c);if (lean && m.slope[c] > walk.side) { const s = Math.tan(m.slope[c] * RAD) ** 2, A = s / Math.tan(climb * RAD) ** 2;lean[c] = Math.max(1e-3, Math.sqrt(Math.max(0, 1 - A) / Math.max(1e-9, s / Math.tan(walk.side * RAD) ** 2 - A))); }/* the slopes it stands on, ahead and across, fill about an ellipse */v[c] = Math.max(.1, (walk ? paceAt(walk.pace, m.slope[c]) : 1 - .6 * m.slope[c] / climb) * (terrainAt(m, x, y) === 1 ? rough : 1) * (m.deep[c] > .1 ? wet : 1)); }
- K = {lean, fall};
+ const key = [climb, wade, rough, wet, ...(walk ? [walk.side, JSON.stringify(walk.pace)] : [])].join();let K = m.goers.get(key);if (K) return K;
+ const v = new Float32Array(NN), comp = new Int16Array(NN), size = [0], q = [], nb = new Int16Array(NN * 8).fill(-1), [lean, up, down, side] = [0, 0, 0, 0].map(() => walk ? new Float32Array(NN) : null), fall = m.fall;
+ for (let c = 0; c < NN; c++) if (m.slope[c] <= climb && m.deep[c] <= wade) { const [x, y] = navMid(c);if (lean && m.slope[c] > walk.side) { const s = Math.tan(m.slope[c] * RAD) ** 2, A = s / Math.tan(climb * RAD) ** 2;lean[c] = Math.max(1e-3, Math.sqrt(Math.max(0, 1 - A) / Math.max(1e-9, s / Math.tan(walk.side * RAD) ** 2 - A))); }/* the slopes it stands on, ahead and across, fill about an ellipse */const ease = (terrainAt(m, x, y) === 1 ? rough : 1) * (m.deep[c] > .1 ? wet : 1);if (walk) { for (const [l, p] of [[up, walk.pace.up], [down, walk.pace.down], [side, walk.pace.side]]) l[c] = Math.max(.1, paceAt(p, m.slope[c]) * ease);v[c] = 2 / (1 / up[c] + 1 / down[c]); }else v[c] = Math.max(.1, (1 - .6 * m.slope[c] / climb) * ease); }
+ K = {lean, up, down, side, fall};
  for (let y = 0; y < NR; y++) for (let x = 0; x < NC; x++) { const a = y * NC + x;if (v[a] > 0) [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([dx, dy], i) => { const X = x + dx, Y = y + dy, z = Y * NC + X;if (X >= 0 && Y >= 0 && X < NC && Y < NR && v[z] > 0 && (i < 4 || v[y * NC + X] > 0 && v[Y * NC + x] > 0) && along(K, a, dx, dy) && along(K, z, dx, dy)) nb[a * 8 + i] = z; }); }
  Object.assign(K, {key, climb, wade, v, comp, size, nb, flows: new Map()});
  for (let c = 0; c < NN; c++) { if (!(v[c] > 0) || comp[c]) continue;const id = size.length;let n = 0;comp[c] = id;q.push(c);while (q.length) { const a = q.pop();n++;for (let i = a * 8; i < a * 8 + 8; i++) if (nb[i] >= 0 && !comp[nb[i]]) { comp[nb[i]] = id; q.push(nb[i]); } }size.push(n); }
  m.goers.set(key, K);return K;
 }
-const paceAt = (pace, deg) => { const x = clamp(deg / 10, 0, pace.length - 1), i = Math.min(pace.length - 2, Math.floor(x));return i < 0 ? pace[0] : pace[i] + (pace[i + 1] - pace[i]) * (x - i); };
+const paceAt = (pace, deg) => { const x = clamp(deg / 5, 0, pace.length - 1), i = Math.min(pace.length - 2, Math.floor(x));return i < 0 ? pace[0] : pace[i] + (pace[i + 1] - pace[i]) * (x - i); };
+// The share of its speed a unit of the table K makes over the square c on the way dx, dy: a walker's own up, down or across the way the square rises, and between these by the angle; any other's is K.v.
+const speedOn = (K, c, dx, dy) => { if (!K.up || !(K.v[c] > 0)) return K.v[c];const l = dx * dx + dy * dy, q = dx * K.fall[2 * c] + dy * K.fall[2 * c + 1], a = l > 0 ? q * q / l : 0;return a * (q > 0 ? K.up : K.down)[c] + (1 - a) * K.side[c]; };
 // Whether a unit of the table K may go the way dx, dy over the square c (goTable: lean); and whether it may be at x, y having come there by the way a.
 const along = (K, c, dx, dy) => { const l = K.lean?.[c];return !l || Math.abs(dx * K.fall[2 * c + 1] - dy * K.fall[2 * c]) <= l * hyp(dx, dy) + 1e-9; };
 const goes = (K, x, y, a) => { const c = navOf(x, y);return K.v[c] > 0 && (!K.lean?.[c] || along(K, c, Math.cos(a), Math.sin(a))); };
@@ -29246,7 +29249,7 @@ const goes = (K, x, y, a) => { const c = navOf(x, y);return K.v[c] > 0 && (!K.le
 function goer(b, u) {
  if (u.go) return u.go;const p = u.prof;
  return u.go = u.kind === 'inf' ? goTable(b.map, LAND.manClimb, LAND.manWade, .7, .5)
-  : goTable(b.map, p.climb > 0 ? p.climb : 25, Number.isFinite(p.wade) ? p.wade : p.water > 0 ? DRIVES[p.drive]?.hover ? 1e4 : .2 * p.dims[2] : 0, p.rough || 1, p.water || .5, p.legs && p.pace?.length ? p : null);
+  : goTable(b.map, p.climb > 0 ? p.climb : 25, Number.isFinite(p.wade) ? p.wade : p.water > 0 ? DRIVES[p.drive]?.hover ? 1e4 : .2 * p.dims[2] : 0, p.rough || 1, p.water || .5, p.legs && p.pace?.up ? p : null);
 }
 const turnRate = u => (u.kind === 'inf' ? 120 : u.prof.turn > 0 ? u.prof.turn : 30) * RAD;
 // The way of every square to the square g, for units of one table: next, the square to go to; dist, the way (m, longer where one is slower). Kept: many units make for one place.
@@ -29256,7 +29259,7 @@ function flowTo(K, g) {
  const push = (k, c) => { let i = hk.length;hk.push(k);hv.push(c);while (i > 0) { const p = (i - 1) >> 1;if (hk[p] <= k) break;hk[i] = hk[p];hv[i] = hv[p];i = p; }hk[i] = k;hv[i] = c; };
  const pop = () => { const c = hv[0], k = hk.pop(), q = hv.pop(), n = hk.length;if (n) { let i = 0;for (;;) { let l = 2 * i + 1;if (l >= n) break;if (l + 1 < n && hk[l + 1] < hk[l]) l++;if (hk[l] >= k) break;hk[i] = hk[l];hv[i] = hv[l];i = l; }hk[i] = k;hv[i] = q; }return c; };
  dist[g] = 0;push(0, g);const done = new Uint8Array(NN);
- while (hk.length) { const c = pop();if (done[c]) continue;done[c] = 1;const w = 1 / (v[c] || 1);for (let i = 0; i < 8; i++) { const z = nb[c * 8 + i];if (z < 0 || done[z]) continue;const n = dist[c] + (i < 4 ? S : S * 1.41421) * (w + 1 / v[z]);if (n < dist[z]) { dist[z] = n; next[z] = c; push(n, z); } } }
+ while (hk.length) { const c = pop();if (done[c]) continue;done[c] = 1;const w = 1 / (v[c] || 1);for (let i = 0; i < 8; i++) { const z = nb[c * 8 + i];if (z < 0 || done[z]) continue;const dx = c % NC - z % NC, dy = (c - c % NC - z + z % NC) / NC/* the way it is gone: from z on to c */, n = dist[c] + (i < 4 ? S : S * 1.41421) * (K.up ? 1 / (speedOn(K, c, dx, dy) || 1) + 1 / speedOn(K, z, dx, dy) : w + 1 / v[z]);if (n < dist[z]) { dist[z] = n; next[z] = c; push(n, z); } } }
  f = {dist, next};K.flows.set(g, f);return f;
 }
 // The nearest place to p where a unit of this table can stand; near: a place it must be able to go to from there.
@@ -29266,7 +29269,7 @@ function fitTo(K, p, near = null) {
  return best || [x, y];
 }
 // What a straight line costs (m, as flowTo counts), Infinity where it leaves the ground the unit can be on.
-function lineCost(K, a, z) { const d = hyp(z[0] - a[0], z[1] - a[1]), n = Math.max(1, Math.ceil(d / 10));let t = 0;for (let i = 0; i <= n; i++) { const c = navOf(a[0] + (z[0] - a[0]) * i / n, a[1] + (z[1] - a[1]) * i / n), v = K.v[c];if (!(v > 0) || !along(K, c, z[0] - a[0], z[1] - a[1])) return Infinity;t += 1 / v; }return t / (n + 1) * d; }
+function lineCost(K, a, z) { const d = hyp(z[0] - a[0], z[1] - a[1]), n = Math.max(1, Math.ceil(d / 10));let t = 0;for (let i = 0; i <= n; i++) { const c = navOf(a[0] + (z[0] - a[0]) * i / n, a[1] + (z[1] - a[1]) * i / n), v = speedOn(K, c, z[0] - a[0], z[1] - a[1]);if (!(v > 0) || !along(K, c, z[0] - a[0], z[1] - a[1])) return Infinity;t += 1 / v; }return t / (n + 1) * d; }
 // The waypoints of a unit to a place (null: no way there): square by square, and straight across wherever that costs no more. exact: every square's middle, for one that got stuck on a corner.
 function wayTo(b, u, to, exact = false) {
  const K = goer(b, u), s = navOf(u.pos[0], u.pos[1]), g = navOf(to[0], to[1]);if (s === g || !exact && lineCost(K, u.pos, to) <= hyp(to[0] - u.pos[0], to[1] - u.pos[1]) * 1.3/* nearly level all the way */) return [[...to]];
@@ -29352,7 +29355,7 @@ function stepLand(b, u, K, sp, dt, veh) {
  if (u.kind === 'inf') u.shy = side !== 0;
  for (const L of hull) round(L.at, wu + hyp(L.dims[0], L.dims[1]) / 2, true);
  const to = way + clamp(side, -1, 1), left = turnTo(u, to, dt);u.moving = true;if (veh && Math.abs(left) > .9) return true/* it turns on the spot first */;
- const st = Math.min(d, sp * dt * (K.v[navOf(u.pos[0], u.pos[1])] || .2) * (veh ? Math.max(.3, Math.cos(left)) : 1)), h = veh ? u.heading + clamp(left, -.45, .45) : to;
+ const st = Math.min(d, sp * dt * (speedOn(K, navOf(u.pos[0], u.pos[1]), dx, dy) || .2) * (veh ? Math.max(.3, Math.cos(left)) : 1)), h = veh ? u.heading + clamp(left, -.45, .45) : to;
  for (const a of [h, way, h + .5, h - .5, h + 1, h - 1, h + 1.6, h - 1.6]) {
   if (veh && Math.abs(angleOff(a - u.heading)) > 1.05) continue;const q = [u.pos[0] + Math.cos(a) * st, u.pos[1] + Math.sin(a) * st];if (q[0] < 5 || q[1] < 5 || q[0] > MAP.W - 5 || q[1] > MAP.H - 5 || !goes(K, q[0], q[1], a)) continue;
   if (hull.some(L => { const r = hyp(L.dims[0], L.dims[1]) * .42, e = hyp(q[0] - L.at[0], q[1] - L.at[1]);return e < r && e < hyp(u.pos[0] - L.at[0], u.pos[1] - L.at[1]); })) continue;
@@ -29479,7 +29482,7 @@ function goCar(b, u, q, K, p, v, dt, hulls) {
   if (q.round) { if (b.time > q.round.t) q.round = null;else { way = q.round.h;go = Math.min(V, 3 * r / 4);near = 3 * r; } }
   let side = 0;for (const o of bodies(b)) { if (o.q === q) continue;const ex = o.q.x - q.x, ey = o.q.y - q.y, R0 = r + o.r + Math.max(8, r * .6), e2 = ex * ex + ey * ey;if (e2 >= R0 * R0) continue;const e = Math.sqrt(e2);if (e > near + R0 / 2) continue;const a = angleOff(Math.atan2(ey, ex) - way);if (Math.abs(a) < 1.6) side += (a > 0 ? -1 : 1) * (1 - e / R0) * 1.6; }
   const to = way + clamp(side, -1, 1), left = turn(to);if (Math.abs(left) > .9) continue;shut = true;
-  const st = Math.min(rest ? near : Infinity, Math.min(go, V * (K.v[navOf(q.x, q.y)] || .1)) * s * Math.max(.3, Math.cos(left))), h = q.h + clamp(left, -.45, .45);
+  const st = Math.min(rest ? near : Infinity, Math.min(go, V * (speedOn(K, navOf(q.x, q.y), Math.cos(way), Math.sin(way)) || .1)) * s * Math.max(.3, Math.cos(left))), h = q.h + clamp(left, -.45, .45);
   for (const a of [h, way, h + .5, h - .5, h + 1, h - 1]) { if (Math.abs(angleOff(a - q.h)) > 1.05) continue;const x = q.x + Math.cos(a) * st, y = q.y + Math.sin(a) * st;if (x < 5 || y < 5 || x > MAP.W - 5 || y > MAP.H - 5 || !goes(K, x, y, a) || barred(b, q, r, x, y, hulls)) continue;q.x = x;q.y = y;shut = false;break; }
  }
  q.jam = shut ? (q.jam || 0) + dt : 0;
