@@ -15937,7 +15937,7 @@ function fleetMissilesFly(b,alive,incoming,dt,DMG,pdStep,sys){
   if(!(m.n>1e-9)){m.n=0;continue;}const tt=m.n*m.tt*DMG,inc=incoming.get(t.id),prox=craftRoundProx(t,m)/* 2026-11-24 user: 「近接信管なんだから当たる前に爆発するべきでは？」: the fuse fires as the round comes within its reach, before it can touch a craft smaller than that reach, so every fused round bursts beside it (was: only those whose path passed outside the body) */;if(prox){const lg=log();lg.prox=(lg.prox||0)+m.n;}
   if(inc&&prox)craftProxBlastAdd(inc,t,m,from);else if(inc){if(m.ion){combatAdd(inc,t,from,{ionDirect:tt},m.aim||null,m.from);inc.ionHits=(inc.ionHits||0)+m.n;if(typeof m.aim==='string'&&m.aim!=='auto')(inc.ionRounds||(inc.ionRounds=[])).push({n:m.n,tt:m.n>0?tt/m.n:0/* each round's energy as it is booked in ionDirect */,aim:m.aim,...(m.aimRange>0?{aimRange:m.aimRange}:{})});}else combatBlastAdd(inc,m.n*DMG/* 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) the battle's damage scale counts as for the guns, the ion rounds, the craft's stores, a
    proximity burst (combatResolve) and the strategic map's warheads: it was left out here, so a ship's warhead in the space battle (DMG .7) struck 1/.7 times as hard */,m.tt,m.from,typeof m.aim==='string'?m.aim:null,m.aimRange,at);}
-  log().hit+=m.n;m.hit=m.n;m.n=0;
+  log().hit+=m.n;m.hit=m.n;if(at)m.hitAt=at;/* for its picture (hitRound) */m.n=0;
  }
  b.missiles=b.missiles.filter(m=>m.n>1e-9&&m.life>0);
 }
@@ -15998,12 +15998,12 @@ function fleetAirLead(u,t){const v=t.velocity||[0,0,0],s=Math.max(300,len(u.velo
 // round, which is let go and flown by an older rule: not judged here.
 function roundReleaseMeets(u,t,kind,ion=false,range=Infinity){const torp=isTorpedoRound(kind),rd=ion?null:roundDesignOfKind(kind,{torp});if(!rd)return null;const V=t.velocity||[0,0,0],L=sub(t.pos,u.pos),f=u.att?.f&&len(u.att.f)>1e-9?u.att.f:norm(L)/* as fleetAirRelease */,vel=roundLaunchVelocity(launchCarrierVelocity(u),f);if(!(dot(L,sub(vel,V))>0))return false;
  const dt=.25,near=len(hullHalf(t.p)),wide=roundExtendReach(t),m={rd:roundFlightState(rd),hd:norm(f),vel,s:len(vel)};let pos=u.pos,at=t.pos,last=Infinity,gone=0;const reach=torp?Infinity:range;
- for(let i=0;i<AIR_LEAD.fly/dt;i++){const from=pos;at=add(at,mul(V,dt))/* the ships move first (fleetTick) */;if(!torp)roundThrustStep(m,dt);const aim=sub(at,pos),r=len(aim);if(r>1e-6&&!m.unguided){const was=norm(m.vel);let dir=norm(add(aim,mul(V,r/Math.max(300,m.s))));
+ for(let i=0;i<AIR_LEAD.fly/dt;i++){const from=pos,stood=at;at=add(at,mul(V,dt))/* the ships move first (fleetTick) */;if(!torp)roundThrustStep(m,dt);const aim=sub(aimPoint({...t,pos:at},null,pos)/* #231 as in fleetMissilesFly */,pos),r=len(aim);if(r>1e-6&&!m.unguided){const was=norm(m.vel);let dir=norm(add(aim,mul(V,r/Math.max(300,m.s))));
    if(torp){const vm=m.vel,vr=sub(V,vm),e=mul(aim,1/r),w=mul(cross(aim,vr),1/(r*r)),vc=-dot(vr,e);dir=!(vc>0)||Math.acos(clamp(dot(was,e),-1,1))>TORPEDO_FLIGHT.pnCone?e:norm(add(vm,mul(cross(w,e),TORPEDO_FLIGHT.pnN*vc*dt)));}
    else dir=roundExtendDir(m,aim,dir,m.rd.ctl>0?m.rd.lat/Math.max(1,m.s):0,wide);
    m.hd=dir;dir=roundTurnToward(was,dir,roundTurnMax(m,dt));const turned=Math.acos(clamp(dot(was,dir),-1,1));roundTurnSpend(m,turned);if(torp)m.s*=Math.pow(1-TORPEDO_FLIGHT.perRad,turned);m.vel=mul(dir,m.s);}
   pos=add(pos,mul(m.vel,dt));gone+=m.s*dt;if(gone>=reach)return false;if(torp){m.s*=Math.pow(1-TORPEDO_FLIGHT.perKm,m.s*dt/1000);if(m.s<TORPEDO_FLIGHT.stopSpeed)return false;}
-  const d=len(sub(at,pos));if(d<near+m.s*dt&&roundMeetsHull({...t,pos:at},from,pos)!=null)return true;if(d>last&&d>near)return false;/* past it */last=d;}
+  const d=len(sub(at,pos));if(d<near+m.s*dt&&roundMeetsHull({...t,pos:at},from,pos,stood)!=null)return true;if(d>last&&d>near)return false;/* past it */last=d;}
  return false;}
 // The part a squadron's rounds go for (it was dealt craft by craft over engine, bridge, main guns and sensors): the squadrons striking a ship take its main
 // guns and its engines in turn, and go over to the other when theirs is already shot away (fleetLoss). fallback: the craft's own (a ship with nothing left of both).
