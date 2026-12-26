@@ -27212,10 +27212,11 @@ function airCtlUsed(w, u) { let n = 0;for (const id of u.squads) { const s = w.s
 const LIFT_HOLD = 2.4/* ★ steps */, lifting = (w, s) => s.state === 'docked' && !!s.lift && w.time - s.lift.at <= LIFT_HOLD * (w.stepDt || TICK) + 1e-9;
 // Those already lifting off are asked first: one before them in the wing that has to wait for the mouth ends the asking.
 const liftFirst = (w, list) => list.some(s => lifting(w, s)) ? [...list.filter(s => lifting(w, s)), ...list.filter(s => !lifting(w, s))] : list;
-function deckSettle(w, u) {
- for (const id of u.squads || []) { const s = w.squads.get(id), L = s?.lift;if (!L || lifting(w, s)) continue;s.lift = null;if (!(s.n > 0) || !Array.isArray(u.mq)) continue;
-  let free = w.time;for (const x of u.squads) { const o = w.squads.get(x), l = o && (o.ops?.u === u.id && o.ops.k !== 'hold' ? o.ops : lifting(w, o) ? o.lift : null);if (l && l.m === L.m) free = Math.max(free, l.t0 + l.n * l.per); }
-  if (u.mq[L.m] > free) u.mq[L.m] = free;if (u.board && L.feed > 0) u.board.t = Math.max(w.time, u.board.t - L.feed); }
+function deckSettle(w, u) { for (const id of u.squads || []) { const s = w.squads.get(id);if (s?.lift && !lifting(w, s)) liftDrop(w, u, s); } }
+function liftDrop(w, u, s) {
+ const L = s.lift;s.lift = null;if (!Array.isArray(u.mq)) return;
+ let free = w.time;for (const x of u.squads) { const o = w.squads.get(x), l = o && (o.ops?.u === u.id && o.ops.k !== 'hold' ? o.ops : lifting(w, o) ? o.lift : null);if (l && l.m === L.m) free = Math.max(free, l.t0 + l.n * l.per); }
+ if (u.mq[L.m] > free) u.mq[L.m] = free;if (u.board && L.feed > 0) u.board.t = Math.max(w.time, u.board.t - L.feed);
 }
 // {cap, used, borrow: its squadrons out on the flagship's control, lent: (flagship) squadrons it controls for others,
 // room: how many more it can launch now, flag: the flagship lending}
@@ -27334,7 +27335,7 @@ function deckLaunch(w, u, s, k) {
  deckSettle(w, u);const B = deckBaysOf(u), D = deckBoard(w, u, k), ms = B.ms, c = CRAFT[s.craft], dims = c.dims || [10, 8, 3], q = u.mq || (u.mq = []), L = s.lift;
  if (L && ms[L.m] && L.u === u.id && L.n === s.n && !(ms[L.m].sl && mouthOpen(u, ms[L.m], L.m) < .999)) { L.at = w.time;s.wait = 'lift';requestHatch(w, u, ms[L.m], L.m);if (w.time < L.t0 - 1e-9) return false;s.lift = null;
   for (const x of D.bays) for (const r of x.rows) r.sl = r.sl.map(x => x && x.s === s.id ? 0 : x);deckSweep(D);launchGo(w, u, s, ms[L.m], L.m, L.t0, L.per, L.sp ? {bay: L.bay, up: L.up, sp: L.sp} : null);return true; }
- s.lift = null;const fit = ms.some(m => fitsMouth(c, m)), feed = Math.max(0, u.p.deckFeed || 0) * k, hand = Math.max(feed, C.DECK_OPS.strike), stand = B.bays.map((b, i) => deckOf(D, i, s.id)), below0 = s.n - stand.reduce((n, l) => n + l.length, 0);
+ if (L) liftDrop(w, u, s);const fit = ms.some(m => fitsMouth(c, m)), feed = Math.max(0, u.p.deckFeed || 0) * k, hand = Math.max(feed, C.DECK_OPS.strike), stand = B.bays.map((b, i) => deckOf(D, i, s.id)), below0 = s.n - stand.reduce((n, l) => n + l.length, 0);
  if (below0 > 0 && !(feed > 0)) { s.wait = 'deck';return false; }
  const rate = rest => rest > 0 ? 1 / (below0 > 0 ? feed : hand) : 0;let best = -1, bt = Infinity;ms.forEach((m, i) => { if (fit && !fitsMouth(c, m)) return;const l = B.of[i] < 0 ? [] : stand[B.of[i]], rest = s.n - l.length;
   const door = m.sl ? (1 - mouthOpen(u, m, i)) * (u.p.hatchOpenSeconds || 4) : 0, t = Math.max(w.time + Math.max(door, l.length ? C.deckWay(B.bays[B.of[i]], m, deckSpot(B, B.of[i], l[0].row, l[0].k), dims).t : 0), q[i] || 0) + s.n * c.size / Math.max(.02, m.r * k) + rest * rate(rest);if (t < bt) { bt = t;best = i; } });
@@ -27346,12 +27347,12 @@ function deckLaunch(w, u, s, k) {
   if (way.some(r => r.sl.some(x => x && x.s !== s.id && (w.squads.get(x.s)?.state !== 'docked' || lifting(w, w.squads.get(x.s)))))) return false;/* craft are landing there, or going out before it */take = {rows: way, moved: way.reduce((n, r) => n + r.sl.filter(x => x && x.s !== s.id).length, 0)}; }
  else if (o) { take = deckClear(w, B, D, bi, s.craft, 1, s.id);if (!(take.room > 0)) { s.wait = 'deck';return false; } }
  // when the first can be at the mouth, and what keeps the others from arriving later than their turn
- const slow = rest > 0 ? Math.max(per0, rate(rest)) : 0, per = (mine.length * per0 + rest * slow) / s.n, near = o ? C.deckPlace(b, o, 0, Math.floor(o.across / 2)) : null, ways = sp.map(a => C.deckWay(b, m, a, dims).t);let lead = take.moved / hand + (mine.length ? 0 : near ? C.deckWay(b, m, near, dims).t : 0);
+ const slow = rest > 0 ? Math.max(per0, rate(rest)) : 0, per = (mine.length * per0 + rest * slow) / s.n, near = o ? C.deckPlace(b, o, 0, Math.floor(o.across / 2)) : null, ways = sp.map(a => C.deckWay(b, m, a, dims).t);const D0 = bi < 0 ? {} : D.bays[bi], gone = Math.max(take.moved / hand, mine.length && !take.moved ? 0 : (D0.clear || 0) - w.time)/* what was sent below, by this order or one taken back, is on its way there until then */;let lead = gone + (mine.length ? 0 : near ? C.deckWay(b, m, near, dims).t : 0);
  {const base = lead;ways.forEach((t, i) => { lead = Math.max(lead, base + t - i * per); });}
  if ((q[best] || 0) > w.time + lead) return false;/* it lifts off so as to be there when the mouth is free */
- for (const r of take.rows) r.sl = r.sl.map(x => x && x.s !== s.id ? 0 : x);if (take.rows.length) deckSweep(D);if (rest + take.moved > 0) D.t = Math.max(D.t, w.time) + (rest + take.moved) / hand;/* what comes up meanwhile is this squadron's */
+ for (const r of take.rows) r.sl = r.sl.map(x => x && x.s !== s.id ? 0 : x);if (take.rows.length) deckSweep(D);if (take.moved) D0.clear = w.time + gone;if (rest + take.moved > 0) D.t = Math.max(D.t, w.time) + (rest + take.moved) / hand;/* what comes up meanwhile is this squadron's */
  const t0 = Math.max(w.time + lead, q[best] || 0);q[best] = t0 + s.n * per;for (let i = sp.length; o && i < s.n; i++) sp.push(mine.length ? sp[(i - mine.length) % mine.length] : [...near.map(v => +v.toFixed(1)), o.turn ? 1 : 0]);
- s.lift = {k: 'launch', u: u.id, m: best, t0, per, n: s.n, at: w.time, bay: bi, up: mine.length, feed: (rest + take.moved) / hand, ...(sp.length === s.n ? {sp} : {})/* too tall to stand there: it comes up and goes straight out */};s.wait = 'lift';return false;
+ s.lift = {k: 'launch', u: u.id, m: best, t0, per, n: s.n, at: w.time, bay: bi, up: mine.length, feed: rest / hand, ...(sp.length === s.n ? {sp} : {})/* too tall to stand there: it comes up and goes straight out */};s.wait = 'lift';return false;
 }
 function launchStep(w, s, u) { if (!u || !alive(u) || u.sys !== s.sys) { s.ops = null; return; } opsPlace(w, s, u); if (w.time >= s.ops.t1) s.ops = null; }
 // Where a squadron on a mouth's rails is, in its carrier's frame (it moves and turns with it): launching, out along the
@@ -27406,7 +27407,7 @@ function squadHome(w, s, u, dt, k = 1) {
  // A recall cannot redirect aircraft already passing a launch mouth to
  // a different landing mouth. Preserve their actual rail progress until the
  // final departure can split aboard and airborne aircraft by their IDs.
- if(s.ops?.k==='launch'&&s.ops.u===u.id){launchStep(w,s,u);return;}
+ deckSettle(w,u);if(s.ops?.k==='launch'&&s.ops.u===u.id){launchStep(w,s,u);return;}
  if (s.ops?.k === 'land') { opsPlace(w, s, u); if (w.time >= s.ops.t1) dockSquad(w, s, u); return; }
  const ms = mouthsOf(u), c = CRAFT[s.craft], q = u.mq || (u.mq = []), fit = ms.some(m => fitsMouth(c, m)), gateOf = m => add(add(u.pos, shipToWorld(u, m.p)), shipToWorld(u, m.n), RULES.gateD);
  if (s.landM == null || !ms[s.landM]) { let bt = Infinity;ms.forEach((m, i) => { if (fit && !fitsMouth(c, m)) return; const t = Math.max(len(sub(gateOf(m), s.pos)) / Math.max(100, c.speed), (q[i] || 0) - w.time) + s.n * c.size / Math.max(.02, m.r * k); if (t < bt) { bt = t; s.landM = i; } }); }
