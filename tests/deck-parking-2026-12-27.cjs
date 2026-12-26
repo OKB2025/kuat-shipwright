@@ -23,30 +23,50 @@ test('craft of several types stand together without one in another, and craft lo
  S[0].n=7;S[0].slots=R.squadSlots?R.squadSlots(S[0]).slice(0,7):undefined;w.time+=1;R.deckBoard(w,u);assert.equal(R.deckParked(w,u).filter(q=>q.sq===S[0].id).length,7);
 });
 test('a squadron goes out from where it stands: the first is at the mouth after its lift and its way across, the rest at the mouth\'s rate as before',()=>{
- const {w,u,S}=world('imperial',wing(TIE,6));go(w);let s=null;for(let t=0;t<30&&!s;t+=.25){R.tick(w,.25);s=S.find(s=>s.ops?.k==='launch');}
- const o=s.ops,m=R.mouthsOf(u)[o.m],b=R.deckBaysOf(u).bays[o.bay],way=C.deckWay(b,m,o.sp[0],R.CRAFT[s.craft].dims);assert.equal(o.up,12,'the whole squadron stood ready');assert.equal(o.sp.length,12);
- const lead=o.t0-w.time;assert.ok(lead>=way.t-.26&&lead<=way.t+4,`lead ${lead}, its way ${way.t}`);assert.ok(Math.abs(o.per-R.CRAFT[s.craft].size/(m.r*(C.fleetSystems(u).hangar??1)))<1e-9,'the mouth\'s rate');
- assert.ok(!R.deckParked(w,u).some(q=>q.sq===s.id),'its places are free');
- o.sp.forEach((q,i)=>assert.ok(C.deckWay(b,m,q,R.CRAFT[s.craft].dims).t<=lead+i*o.per+1e-6,'each has the time its own way takes'));
+ const {w,u,S}=world('imperial',wing(TIE,6));go(w);let s=null;for(let t=0;t<30&&!s;t+=.25){R.tick(w,.25);s=S.find(s=>s.lift);}
+ const o=s.lift,m=R.mouthsOf(u)[o.m],b=R.deckBaysOf(u).bays[o.bay],dims=R.CRAFT[s.craft].dims,way=C.deckWay(b,m,o.sp[0],dims);assert.equal(s.state,'docked','aboard until it is at the mouth');assert.equal(o.up,12,'the whole squadron stood ready');assert.equal(o.sp.length,12);
+ const lead=o.t0-o.at;assert.ok(lead>=way.t-1e-6&&lead<=way.t+4,`lead ${lead}, its way ${way.t}`);assert.ok(Math.abs(o.per-R.CRAFT[s.craft].size/(m.r*(C.fleetSystems(u).hangar??1)))<1e-9,'the mouth\'s rate');
+ o.sp.forEach((q,i)=>assert.ok(C.deckWay(b,m,q,dims).t<=lead+i*o.per+1e-6,'each has the time its own way takes'));
+ while(s.state==='docked')R.tick(w,.25);assert.ok(w.time>=o.t0&&w.time<o.t0+.26);assert.equal(s.ops.t0,o.t0);assert.ok(!R.deckParked(w,u).some(q=>q.sq===s.id),'its places are free');
+});
+test('recalled, or its carrier ordered to jump, while it lifts off: the squadron is still aboard and none of it is lost',()=>{
+ for(const [ship,craft] of [['procursator',TIE],['dreadnaught',X],['imperial',TIE]])for(const how of ['recall','jump']){const {w,u,S}=world(ship,wing(craft,1));go(w);for(let t=0;t<30&&!S[0].lift;t+=.25)R.tick(w,.25);assert.ok(S[0].lift,ship);
+  if(how==='recall')for(const g of w.wings.values())g.recall=true;else u.jump={phase:'spool'};for(let t=0;t<20;t+=.25)R.tick(w,.25);assert.equal(S[0].n,12,`${ship} ${how}`);assert.equal(S[0].state,'docked');}
 });
 test('the wing is out about as soon as by the count alone, and home again on places of its own',()=>{
  const time=board=>{const {w,u,S}=world('procursator',wing(TIE,2));if(!board)for(const m of u.p.mouths=u.p.mouths.map(m=>({...m})))delete m.bs;go(w);let out=null;for(let t=0;t<90&&out==null;t+=.25){R.tick(w,.25);if(S.every(s=>s.state==='out'&&w.time>=s.ops?.t1-1e-9||s.state==='out'&&!s.ops))out=t;}
   for(let t=0;t<10;t+=.25)R.tick(w,.25);for(const g of w.wings.values())g.recall=true;let home=null;for(let t=0;t<300&&home==null;t+=.25){R.tick(w,.25);if(S.every(s=>s.state==='docked'))home=t;}if(board){R.deckBoard(w,u);const P=R.deckParked(w,u);assert.equal(P.length,20);clear(P);}else assert.equal(u.board,undefined,'no places without measures');return {out,home};};
  const a=time(true),z=time(false);assert.ok(a.out-z.out>=0&&a.out-z.out<6,`out ${a.out} s, by the count ${z.out} s`);assert.ok(a.home-z.home<15,`home ${a.home} s, by the count ${z.home} s`);
 });
-test('a deck full of others is cleared below at the feed\'s rate before a squadron lands or comes up on it',()=>{
+const doors=u=>{u.hatchOpen=1;u.hatchOpenById=Object.fromEntries(u.p.mouths.map((m,i)=>[String(m.hatchId??'mouth:'+i),1]));};
+test('a deck full of others is cleared below at the feed\'s rate before a squadron comes up on it',()=>{
  // 9 X-wings fill the deck of a Procursator: of two squadrons of 9 one stands; the other goes first
  const {w,u,S}=world('procursator',[{craft:X,n:9,wingNo:1},{craft:X,n:9,wingNo:2}],{deckFeed:.5});R.deckBoard(w,u);assert.deepEqual([...new Set(R.deckParked(w,u).map(q=>q.sq))],[S[0].id]);
- u.hatchOpen=1;u.hatchOpenById=Object.fromEntries(u.p.mouths.map((m,i)=>[String(m.hatchId??'mouth:'+i),1]));assert.equal(R.launchSquad(w,u,S[1],1),true);const o=S[1].ops;assert.equal(o.up,0,'none of it stood ready');
- assert.ok(o.t0-w.time>=(o.sp?1:0)&&o.per>=1/.5-1e-9,'one after another as the zones bring them up');assert.ok(R.deckParked(w,u).length<9,'some went below to make room');
- assert.ok(S[1].ops.t0-w.time>=1/.5,'which takes its time');
+ doors(u);assert.equal(R.launchSquad(w,u,S[1],1),false);const o=S[1].lift;assert.ok(o,'it is on its way');assert.equal(o.up,0,'none of it stood ready');const gone=9-R.deckParked(w,u).length;
+ assert.ok(gone>0,'some went below to make room');assert.ok(o.t0-w.time>=gone/.5,'which takes its time');assert.ok(o.per>=1/.5-1e-9,'one after another as the zones bring them up');
+});
+test('squadrons at the gate each wait for what was taken below for them, and all come aboard: a tapered deck with craft of several types, and a deck with no feed',()=>{
+ for(const [ship,air,land,edit] of [['venator',[...wing(X,16),...wing(key(/^ARC-170/),8),...wing(key(/^BTL-B/),10)],34,{}],['venator',[...wing(key(/^ARC-170/),3),...wing(X,20)],3,{}],['procursator',wing(TIE,4),4,{deckFeed:.1}],['procursator',wing(TIE,4),4,{deckFeed:0}],['recusant',wing(key(/^Droid Tri/),3),3,{}]]){
+  const {w,u,S}=world(ship,air,edit);doors(u);for(const s of S.slice(0,land)){const m=R.mouthsOf(u)[0];s.state='return';s.sys=u.sys;s.landM=null;s.ops=null;s.vel=[0,0,0];s.pos=[...u.pos];}R.deckBoard(w,u);
+  const back=S.slice(0,land),M=R.mouthsOf(u);let t=0;for(;t<6000&&back.some(s=>s.state!=='docked');t++){w.time+=1;doors(u);for(const s of back){if(s.state==='docked')continue;if(!s.ops){const i=s.landM??0;s.pos=C.add(u.pos,C.add(R.shipToWorld(u,M[i].p),C.mul(R.shipToWorld(u,M[i].n),R.RULES.gateD)));}R.squadHome(w,s,u,1,1);}}
+  assert.ok(back.every(s=>s.state==='docked'&&s.n===12),`${ship} ${land} squadrons: ${back.filter(s=>s.state!=='docked').length} still outside after ${t} s`);R.deckBoard(w,u);const P=R.deckParked(w,u);clear(P.slice(0,300));assert.equal(new Set(P.map(q=>q.sq+':'+q.id)).size,P.length,'no craft in two places');}
+});
+test('with nothing coming up from below, every squadron that stands goes out, also one that stands in two bays',()=>{
+ const {w,u,S}=world('imperial',wing(X,2,14),{deckFeed:0});R.deckBoard(w,u);assert.equal(R.deckParked(w,u).length,28,'both stand');let t=0;for(;t<200&&S.some(s=>s.state==='docked');t+=.25){w.time+=.25;doors(u);for(const s of S)if(s.state==='docked')R.launchSquad(w,u,s,1);}assert.ok(S.every(s=>s.state==='out'),'out by '+t);
+});
+test('on a low deck open at both ends only what stands between a squadron and its own mouth goes below',()=>{
+ const {w,u,S}=world('providence',wing(TIE,4),{});u.p={...u.p,deckFloors:[{length:60,width:60,height:16,area:3600}],mouths:u.p.mouths.map(m=>({...m,p:[m.in[0],m.p[1],m.in[2]+30*Math.sign(m.n[2])],bs:[60,16,60]}))};R.deckBoard(w,u);
+ const B=R.deckBaysOf(u),n=R.deckParked(w,u).length,mine=R.deckParked(w,u).filter(q=>q.sq===S[1].id);assert.equal(mine.length,12);assert.ok(mine.some(q=>(q.at[2]-B.bays[0].c[2])*B.bays[0].s<0),'the second stands at the far end');assert.equal(R.launchSquad(w,u,S[1],1),false);assert.ok(S[1].lift);
+ assert.equal(R.deckParked(w,u).length,n-12,'nobody went below for it');
 });
 test('a craft drawn on its way out leaves from its place and passes the mouth without a jump, and one coming in ends on its place',()=>{
  const src=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cut=(a,b)=>{const i=src.indexOf(a);assert.ok(i>=0,a);return src.slice(i,src.indexOf(b,i));};
- const cx=vm.createContext({Core:C,C,R,Math,trialApply:(M,v)=>v.slice(),craftShip:()=>({c:[0,0,0],R:null}),smoothstep:x=>x<=0?0:x>=1?1:x*x*(3-2*x),tv:{add:(a,b,k=1)=>a.map((v,i)=>v+b[i]*k),sub:(a,b)=>a.map((v,i)=>v-b[i]),scale:(a,k)=>a.map(v=>v*k),len:a=>Math.hypot(...a),norm:a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l);},dot:(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0),cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}});
- vm.runInContext(cut('function trialFrame(','\n')+'\n'+cut('function craftRail(','// 2026-12-27 (user')+cut('const DECK_RISE','// The craft standing on the decks of the ships near')+';this.rail=craftRail;',cx);
- for(const [ship,craft] of [['imperial',TIE],['tector',TIE],['venator',X],['invisible_hand',VULTURE]]){const {w,u,S}=world(ship,wing(craft,1));go(w);const s=S[0];for(let t=0;t<30&&s.ops?.k!=='launch';t+=.25)R.tick(w,.25);assert.equal(s.ops?.k,'launch',ship);
-  const run=(o,ends,rail=i=>cx.rail(w,s,u)(i))=>{for(const i of [0,11]){let was=null;for(let t=o.t0-20;t<=o.t1+20;t+=.05){w.time=t;const r=rail(i);if(r.hide){assert.equal(was,null);continue;}if(was)assert.ok(Math.hypot(...r.p.map((v,j)=>v-was[j]))<=R.RULES.hatchV*.05*1.6+.2,`${ship} ${o.k} ${i} jumps ${Math.hypot(...r.p.map((v,j)=>v-was[j]))} m at ${(t-o.t0).toFixed(2)} s`);was=r.p;}
-    w.time=ends==='start'?o.t0-20:o.t1+20;const p=rail(i).p;if(p)for(let j=0;j<3;j++)assert.ok(Math.abs(p[j]-o.sp[i][j])<.05,`${ship} ${o.k} ${i}: on its place ${o.sp[i]}, at ${p}`);}};
-  const now=w.time;run(s.ops,'start');w.time=now;for(let t=0;t<40;t+=.25)R.tick(w,.25);for(const g of w.wings.values())g.recall=true;for(let t=0;t<200&&s.ops?.k!=='land';t+=.25)R.tick(w,.25);assert.equal(s.ops?.k,'land',ship);run(s.ops,'end');}
+ const cx=vm.createContext({Core:C,C,R,Math,Object,voyCraftModel:c=>c,voyCraftWant(){},trialApply:(M,v)=>v.slice(),craftShip:()=>({c:[0,0,0],R:null}),smoothstep:x=>x<=0?0:x>=1?1:x*x*(3-2*x),tv:{add:(a,b,k=1)=>a.map((v,i)=>v+b[i]*k),sub:(a,b)=>a.map((v,i)=>v-b[i]),scale:(a,k)=>a.map(v=>v*k),len:a=>Math.hypot(...a),norm:a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l);},dot:(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0),cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}});
+ vm.runInContext(cut('function trialFrame(','\n')+'\n'+cut('function craftRail(','// 2026-12-27 (user')+cut('const DECK_RISE',"// The craft's attitude from how it moves on screen")+';this.rail=craftRail;this.deck=deckDraw;',cx);
+ const parked=(w,u)=>{const cand=[];cx.deck(w,[{u,c:[0,0,0],R:null,H:{R:900}}],[0,0,0],1e6,cand);return new Map(cand.map(c=>[c.q.sq+':'+c.q.pos.map(v=>Math.round(v)).join(),c.q]));},turn=(a,b)=>Math.acos(Math.max(-1,Math.min(1,a.reduce((n,v,i)=>n+v*b[i],0))));
+ for(const [ship,craft] of [['imperial',TIE],['tector',TIE],['venator',X],['invisible_hand',VULTURE]]){const {w,u,S}=world(ship,wing(craft,1));go(w);const s=S[0];for(let t=0;t<30&&s.state==='docked';t+=.25)R.tick(w,.25);assert.equal(s.ops?.k,'launch',ship);
+  const run=(o,ends)=>{for(const i of [0,11]){let was=null;for(let t=o.t0-20;t<=o.t1+20;t+=.02){w.time=t;const r=cx.rail(w,s,u)(i);if(r.hide){assert.equal(was,null);continue;}if(was){const d=Math.hypot(...r.p.map((v,j)=>v-was.p[j]));assert.ok(d<=R.RULES.hatchV*.02*1.6+.2,`${ship} ${o.k} ${i} jumps ${d} m at ${(t-o.t0).toFixed(2)} s`);if(r.h&&was.h)assert.ok(turn(r.h,was.h)<.12,`${ship} ${o.k} ${i} turns ${turn(r.h,was.h)} rad at once at ${(t-o.t0).toFixed(2)} s`);}was=r;}
+    w.time=ends==='start'?o.t0-20:o.t1+20;const r=cx.rail(w,s,u)(i),p=r.p;assert.equal(r.inside,true,'aboard: nothing to aim at');for(let j=0;j<3;j++)assert.ok(Math.abs(p[j]-o.sp[i][j])<.05,`${ship} ${o.k} ${i}: on its place ${o.sp[i]}, at ${p}`);}};
+  const now=w.time;run(s.ops,'start');w.time=now;for(let t=0;t<40;t+=.25)R.tick(w,.25);for(const g of w.wings.values())g.recall=true;for(let t=0;t<200&&s.ops?.k!=='land';t+=.25)R.tick(w,.25);assert.equal(s.ops?.k,'land',ship);const o=s.ops,then=w.time;run(o,'end');
+  w.time=then;while(s.state!=='docked')R.tick(w,.25);doors(u);const P=[...parked(w,u).values()];for(const q of o.sp)assert.ok(P.some(p=>Math.hypot(p.pos[0]-q[0],p.pos[1]-q[1],p.pos[2]-q[2])<.1),`${ship}: aboard it stands where it came down`);}
 });
