@@ -33,10 +33,11 @@ test('the Empire: men ride to the fight, the second echelon follows and goes thr
  for (const [s, k] of [[15, 2], [18, 5], [32, 6]]) {
   const b = play(clash('empire', 'republic', s, k), b => { if (b.time % 20) return;const men = mine(b, 0).filter(u => u.kind === 'inf');for (const u of men) { if (u.in) { const v = b.units.find(q => q.id === u.in);assert.ok(v && v.n > 0 && v.side === 0 && hyp(v.pos[0] - u.pos[0], v.pos[1] - u.pos[1]) < 60, 'he is where his vehicle is'); } }
    const by = new Map();for (const u of men) if (u.in) by.set(u.in, (by.get(u.in) || 0) + u.n);for (const [id, m] of by) { const v = b.units.find(q => q.id === id);assert.ok(m <= v.n * (v.prof.seats ?? v.prof.troops), 'no more than there are seats'); }
-   if (men.some(u => u.in)) ridden += men.filter(u => u.in).length;foot += men.length;const o = b.map.objectives[b.sides[0].focus];if (!o || !b.sides[0].off) return;if (b.sides[0].went) return;const d = e => { const l = mine(b, 0).filter(u => u.kind === 'veh' && u.ech === e).map(u => hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1])).sort((p, q) => p - q);return l[Math.floor(l.length / 2)]; }, f = d(b.sides[0].first), r = d(1 - b.sides[0].first);if (f > 0 && r > 0) gap.push(r - f); });
+   if (men.some(u => u.in)) ridden += men.filter(u => u.in).length;foot += men.length;const S = b.sides[0], o = b.map.objectives[S.focus];if (!o || !S.off) return;const to = u => hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]), F = mine(b, 0).filter(u => u.kind === 'veh' && u.ech === S.first).map(to).sort((p, q) => p - q), van = F[Math.floor(F.length / 2)];
+   if (van > 0) for (const u of mine(b, 0)) if (u.kind === 'veh' && u.ech === 1 - S.first && u.order.type === 'capture') gap.push(to(u) - van); });
   twice += b.log.filter(l => /第2梯団/.test(l.text) && /：第2梯団/.test(l.text)).length;share += b.result.winner === 0 ? 1 : 0;n++;
  }
- assert.ok(ridden / foot > .15, `men ride (${(ridden / foot).toFixed(2)} of the time)`);assert.ok(twice >= 2, `the second echelon goes in (${twice})`);gap.sort((p, q) => p - q);assert.ok(gap[Math.floor(gap.length / 2)] > 60, `it follows behind (${Math.round(gap[Math.floor(gap.length / 2)])} m)`);
+ assert.ok(ridden / foot > .15, `men ride (${(ridden / foot).toFixed(2)} of the time)`);assert.ok(twice >= 2, `the second echelon goes in (${twice})`);gap.sort((p, q) => p - q);assert.ok(gap.length > 20 && gap[Math.floor(gap.length / 4)] > 100, `what of it is on the move follows behind (${gap.length} times, ${Math.round(gap[Math.floor(gap.length / 4)])} m for three in four)`);
 });
 
 test('men in a vehicle that is lost are lost in part, the others get out', () => {
@@ -76,6 +77,6 @@ test('every new text reads in English', () => {
  const jp = /[぀-ヿ㐀-鿿]/, ok = s => { const o = I.t(s);assert.doesNotMatch(o, jp, s + ' => ' + o); };
  for (const k of Object.keys(G.ARMIES)) { const r = G.makeArmy('empire', k);ok(r.name);ok(`${r.name}（${G.wayName(r.army)}）`);ok(`戦闘団を追加（${r.name}）`);for (const f of G.forcesFromRegiments([r], 'empire', 't')) ok(f.name); }
  for (const [a, d] of [['empire', 'republic'], ['cis', 'empire'], ['republic', 'cis']]) { const b = play(clash(a, d, 15, 2));for (const l of b.log) ok(l.text);for (const u of b.units) ok(u.name);for (const s of b.sides) ok(s.name); }
- ok('兵員 1,234 名 · 車両：AT-AT 8 · DSD1 ドワーフ・スパイダー・ドロイド 8');
+ for (const k of Object.keys(G.ARMIES)) ok('兵員 1,234 名 · 車両 · ' + Object.entries(R.regimentTotals(G.makeArmy('empire', k)).vehicles).map(([v, n]) => `${R.VEHICLES[v].name} ${n}`).join(' · '));
  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'), ways = vm.runInNewContext('(' + /const GD_WAYS = (\{.*?\});/.exec(app)[1] + ')');for (const w of Object.values(ways)) ok(w);for (const t of ['演習の種類', '基本の演習', '戦闘団どうしの戦い', '攻撃側の陣営', '攻撃側の戦闘団', '防御側の陣営', '防御側の戦闘団', '防御側の規模', '4割', '6割', '全部', '自軍の指揮', '命じない部隊はAIが動かす', 'すべてAIに任せる', 'すべて自分で命じる', '戦闘団どうしの戦い。攻撃側が揚陸艇で降り、3つの目標を奪う', '乗車中', '戦列で前進中', '一斉射撃中']) ok(t);
 });

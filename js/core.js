@@ -9237,8 +9237,8 @@ const SEPARATIST_EXAMPLES={
  providence:{name:'プロヴィデンス級',role:'キャリア／デストロイヤー',length:1088,width:202.7,height:373.9,author:'lolqeeeeeeeeee',source:'https://sketchfab.com/3d-models/star-wars-the-clone-wars-providence-8d27764a7d254fd7948557daf6d7ccdc',license:'CC BY-NC 4.0'},
  lucrehulk:{name:'ルクレハルク級',role:'環状母艦',length:3170,width:2806.7,height:735.1,author:'Professor E12^2',source:'https://sketchfab.com/3d-models/lucrehulk-8bb11e0ad31e4b23b1783e10242c5115',license:'CC BY 4.0'}
 };
-// These provenance records also cover the model-measured Separatist examples
-// registered below, and preserve credits for older saved designs.
+// These records are the credits of older saved designs, whose hulls were measured on the models: the card with the author shows only on a
+// design that carries `reference`. The bundled Recusant, Munificent and Lucrehulk of today carry none (2026-12-27).
 
 // Measured layout, not source triangle meshes. See README for attribution.
 // v21.2 Behind each of the inner eleven nozzles the turbine section is this share of the engine block's measured depth
@@ -9304,9 +9304,12 @@ for(const [key,asset,name,short,barrels,boltTT,cycle,mass,crew,cost,aa,dualPurpo
  const c=REFERENCE_ASSETS.cis_rapid_quad1;
  FITS.quad1Rapid={...FITS.quad500,key:'quad1Rapid',asset:'cis_rapid_quad1',name:'CIS 1TT 4連装ラピッドファイア',short:'CIS 1TT 4連装速射砲',barrels:4,boltTT:1,tt:4,ion:0,cycle:.2,power:4*TT/.2,fm:c.size[0],hm:c.size[1],wm:c.size[2],r:Math.max(c.size[0],c.size[2])/2,mass:3200,crew:10,cost:300000,aa:.5,dualPurpose:false,nativeCalibration:'cis-photo-family',exposedSurfaceTurret:true,source:null,evidence:'ユーザー指定1TT×4・7枚目のCIS艦用4連装砲参考画像',rateEvidence:'連射間隔・質量・乗員・費用はゲーム用仮定',desc:'500GT4連装と同等以上の寸法のCIS用速射砲。左右の大きな円形砲基部に上下2門ずつを持ち、砲身・揺架が一体で俯仰する。1門1TT、一斉射4TT、連射間隔0.2秒。'};
 }
-// v22.1 The Recusant's three ventral bow guns, cut from the supplied model the example is measured from
-// ("Star Wars: The Clone Wars Recusant (S3E2 style)" by lolqeeeeeeeeee, CC BY-NC 4.0; scripts/build-recusant-guns.py):
-// the model's own triangles at the ship's scale, never resized by output. Outputs are the user's (2026-11-05): the
+// The Recusant's bow guns. Their shapes are the user's R24 sheets 43 and 44 (assets/source/turrets-r24/) since 2026-12-17. Until then
+// (v22.1) they were cut from a supplied model ("Star Wars: The Clone Wars Recusant (S3E2 style)" by lolqeeeeeeeeee, CC BY-NC 4.0);
+// nothing of that model is left in them or in the bundled Recusant, which the user rebuilt from official pictures (checked 2026-12-27,
+// docs/recusant-munificent-guns.md). The words of `evidence` and `nativeCalibration` below still name the model: they are shown nowhere,
+// and the rows of FITS are part of the key of the stored figures (profileModelKey), so they are to be put right together with the next
+// change that has the stored rows made again anyway. Outputs are the user's (2026-11-05): the
 // prow heavy turbolaser is an ordinary gun of 2 PT in one barrel on a fixed mount; the pod under the nose is a turning
 // twin of 360 TT a barrel; the two barrels in the nose keel above it are a fixed twin of 360 TT a barrel. Fixed mounts
 // fire along the bow (the ship aims them). Mass, crew and cost are provisional game settings.

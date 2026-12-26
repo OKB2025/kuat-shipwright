@@ -12933,7 +12933,9 @@ Object.assign(root.KS_EN.terms,{
  "兵は車両に乗って進み、第1梯団が開けた所を第2梯団が通り抜けます。": "The men ride in their vehicles, and the 2nd echelon goes through where the 1st has broken in.",
  "中隊が横隊を組んで進み、止まって一斉に撃ちます。数は多く、戦術ドロイドを失うと乱れます。": "Companies advance in ranks, halt and fire by volley. There are many of them, and they fall into disorder when their tactical droid is lost.",
  "小さな部隊に分かれて隠れて近づき、航空攻撃を呼び、弱い所をそろって襲って、傷つくと離れます。": "Small units come up unseen, call in air strikes, fall together on the weak place, and break off when hurt.",
- "車両：{0}": "Vehicles: {0}"
+ "全部": "All of it"
 });
+ // A vehicle's name with a number after it (the list of what a battle group has).
+ const M=root.KS_EN.messages;for(const k of ["DSD1 ドワーフ・スパイダー・ドロイド","ドロイデカ","AAT 装甲強襲戦車","IG-227 ヘイルファイア級ドロイド・タンク","MTT 兵員輸送車","TX-130 ファイター・タンク"])if(M[k])M[k+" {0}"]??=M[k]+" {0}";
 })(typeof window==="undefined"?globalThis:window);
 // </three-armies-2026-12-26>
