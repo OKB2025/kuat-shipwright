@@ -9147,8 +9147,8 @@ function trialFoilFold(k){
  const q=trial.asset?.geometry?.landRise?.[k],u=q&&trialFoilUnit();if(!u?.fo)return q?.[0]??null;const x=(1-C.clamp(Math.max(...u.p.foils.map((f,j)=>f.land?u.fo.d[j]:0)),0,1))*8,a=Math.floor(x),b=Math.min(8,a+1);return q[a]+(q[b]-q[a])*(x-a);
 }
 const trialFoilRise=()=>trialFoilFold('y')||0;
-// The ship as a box for the ground under it: half its length, height and width, less what its folded wings have freed.
-function trialLandBox(){const b=trial.asset?.geometry?.bounds,box=b?[0,1,2].map(i=>(b[i+3]-b[i])/2):trialCityBox(trial.p);box[1]=Math.max(.5,box[1]-trialFoilRise());box[2]=trialFoilFold('z')??box[2];return box;}
+// What its folded wings free of the ship's box over the ground (half its length, height and width).
+function trialLandFold(box){box[1]=Math.max(.5,box[1]-trialFoilRise());box[2]=trialFoilFold('z')??box[2];return box;}
 function unitFoilDeployments(u){
  if(!u?.p?.foils?.length)return undefined;const out={};
  for(let i=0;i<u.p.foils.length;i++)out[u.p.foils[i].id]=C.clamp(u.fo?.d?.[i]??1,0,1);
@@ -9326,7 +9326,7 @@ function trialGroundHold(fallen){
 }
 // The same on the land of another world: raised out of the slope under it; what it had of speed into the slope is lost.
 function trialGroundLand(fallen){
- const box=trialLandBox(),q=trialLandUnder(trial.P,trial.R,box,0),up=tv.norm(trial.P);trial.grounded=q.lift>-.05;if(!(q.lift>0))return;
+ const b=trial.asset?.geometry?.bounds,box=b?[0,1,2].map(i=>(b[i+3]-b[i])/2):trialCityBox(trial.p),up=tv.norm(trial.P);if(typeof trialLandFold==='function')trialLandFold(box);const q=trialLandUnder(trial.P,trial.R,box,0);trial.grounded=q.lift>-.05;if(!(q.lift>0))return;
  trial.P=tv.add(trial.P,up,q.lift);if(fallen){trial.V=[0,0,0];return;}const n=trialLandUp(q.at,Math.max(4,box[0]*.5)),v=tv.dot(trial.V,n);if(v<0)trial.V=tv.add(trial.V,n,-v);
 }
 // Where a straight line first meets the surface (metres along it), or null within the range.
@@ -10944,7 +10944,7 @@ function trialLandUnder(pos,R,h,keep){
 // The speed at which a hull that is out of action has struck: with all it had when it falls (its lift is going), as Core counts the others; v: what went into the ground.
 function trialStruck(v){const u=trialSystemsUnit();if(u?.out)trial.fell=Math.max(trial.fell||0,(u.lift??1)<1?tv.len(trial.V):v);}
 function trialLandHold(){
- if(trial.ground||!trialLandOn())return;const box=trialLandBox(),up=tv.norm(trial.P),keep=trialFoilRise()>0?Math.min(TRIAL_LANDING.keep,trialKeep(trial.p.len)*.5):trialKeep(trial.p.len)*.5;let q=trialLandUnder(trial.P,trial.R,box,keep);if(typeof trialSlingUnder==='function')q=trialSlingUnder(q);/* 2026-12-26 what hangs under it must stay clear of the ground too */
+ if(trial.ground||!trialLandOn())return;const b=trial.asset?.geometry?.bounds,box=b?[0,1,2].map(i=>(b[i+3]-b[i])/2):trialCityBox(trial.p),up=tv.norm(trial.P);let keep=trialKeep(trial.p.len)*.5;if(typeof trialLandFold==='function'){trialLandFold(box);if(trialFoilRise()>0)keep=Math.min(TRIAL_LANDING.keep,keep);}let q=trialLandUnder(trial.P,trial.R,box,keep);if(typeof trialSlingUnder==='function')q=trialSlingUnder(q);/* 2026-12-26 what hangs under it must stay clear of the ground too */
  if(q.lift>0){trial.P=tv.add(trial.P,up,q.lift);const n=trialLandUp(q.at,Math.max(8,box[0]*.5)),v=tv.dot(trial.V,n);if(v<0){trialStruck(-v);trial.V=tv.add(trial.V,n,-v);if(v<-25)trialLandScrape(q.at,n,-v);}trial.warn=v<-25?'地形に衝突':'地表：これ以上は降下できません';return;}
  const sink=-tv.dot(trial.V,up);if(-q.lift<Math.max(150,sink*10)){trial.warn='地表に接近中';if(sink>0||tv.len(trial.V)<30)return;}
  if(tv.len(trial.V)>30)for(let t=1;t<=10;t++){const p=tv.add(trial.P,trial.V,t);if(trialLandAt(p)+keep+box[1]>tv.len(p)-trialSys().planet.radius){trial.warn='前方に地形：上昇してください';return;}}
@@ -16530,7 +16530,7 @@ function voyOrderLine(ctx, P, from, o, byId, faint) {
  if (o.type === 'move' && o.point) { const q = P(o.point); ctx.strokeStyle = 'rgba(127,211,255,.8)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(q[0], q[1], 5, 0, Math.PI * 2); ctx.stroke(); }
  else if (o.type === 'attack' && byId.get(o.target)) { const at = voyContactPos(byId.get(o.target));if (!at) return;const q = P(at); ctx.strokeStyle = faint ? 'rgba(255,190,110,.4)' : 'rgba(255,190,110,.85)'; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.setLineDash([]); }
 }
-const voyTagSuffix = u => u.out ? (u.towedBy ? '（戦闘不能・被牽引）' : '（戦闘不能）') : u.jump ? (u.jump.blocked ? '（離脱準備・停止）' : '（離脱準備）') : u.tractor?.lock ? (u.tractor.mode === 'capture' ? `（拿捕 ${Math.round((u.tractor.progress || 0) * 100)}%）` : '（牽引中）') : u.manual ? '（操艦中）' : '';
+const voyTagSuffix = u => u.out ? (u.towedBy ? '（戦闘不能・被牽引）' : '（戦闘不能）') : u.jump ? (u.jump.blocked ? '（離脱準備・停止）' : '（離脱準備）') : u.tractor?.lock ? (u.tractor.mode === 'capture' ? `（拿捕 ${Math.round((u.tractor.progress || 0) * 100)}%）` : '（牽引中）') : u.manual ? '（操艦中）' : (t => t ? '（' + t.replace(/（.*$/, '') + '）' : '')(C.fleetLossText(u));
 // Superweapon reach to scale, from each muzzle: fixed composite-beam axes and hyper-ion side arcs, ours
 // and the enemy's (theirs fainter, in red, unless selected); brightest while a shot is ready or the beam holds,
 // fainter while it charges, dashed while it cools. A ship picked on its own (or a selected enemy) has the weapon and
@@ -16700,7 +16700,7 @@ function voyUnitState(u,html=false) {
  if (u.warp) return 'ハイパースペースから出現';
  if (u.sys == null) return 'ハイパースペース';
  const tr = u.tractor ? (u.tractor.mode === 'capture' ? voyBoardBrief(u) : u.tractor.lock ? ' · 牽引中' : ' · 牽引へ接近') : '';
- const g = w.groups.get(u.group);return cap + (u.order.type === 'group' ? (g ? voyGroupOrderText(g,html) : '待機') : '個別：' + voyOrderText(u.order,html)) + tr + (u.boarding ? voyBoardBrief(u) : '');
+ const g = w.groups.get(u.group), lost = C.fleetLossText(u);return cap + (lost ? lost + ' · ' : '') + (u.order.type === 'group' ? (g ? voyGroupOrderText(g,html) : '待機') : '個別：' + voyOrderText(u.order,html)) + tr + (u.boarding ? voyBoardBrief(u) : '');
 }
 // ---- v26 boarding (接舷・移乗攻撃) ----
 // One phrase on a boarding: the attacker's (phase and progress) or the boarded ship's (compartments, troops a side).
@@ -17500,7 +17500,7 @@ function voyShowResult() {
 const win = r.winner === 0, el = $('#voySheet');
  // Over the 3D view the result comes with the maps.
  if (voy3D() && !voy.orders) voyOrdersOpen('ops');el.hidden = false;
- const side = i => { const us = [...w.units.values()].filter(u => (u.origSide ?? u.side) === i), sq = [...w.squads.values()].filter(s => s.side === i), taken = us.filter(u => u.captured).length; return `<dt>${esc(w.sides[i].name)}</dt><dd>${us.length} 隻中 撃沈 ${us.filter(u => u.dead).length} · 戦闘不能 ${us.filter(u => !u.dead && u.out && !u.captured).length}${taken ? ` · 拿捕された ${taken}` : ''}${w.sides[i].captured ? ` · 敵艦を拿捕 ${w.sides[i].captured}` : ''} · 艦載機 ${Math.round(sq.reduce((n, s) => n + s.n, 0))} / ${sq.reduce((n, s) => n + s.n0, 0)} 機${voyCraftTally(w, i, us, sq)}</dd>`; };
+ const side = i => { const us = [...w.units.values()].filter(u => (u.origSide ?? u.side) === i), sq = [...w.squads.values()].filter(s => s.side === i), taken = us.filter(u => u.captured).length; return `<dt>${esc(w.sides[i].name)}</dt><dd>${us.length} 隻中 撃沈 ${us.filter(u => u.dead).length} · 戦闘不能 ${us.filter(u => !u.dead && u.out && !u.captured).length} · 無力化 ${us.filter(u => shipNeutral(u) && !u.captured).length}${taken ? ` · 拿捕された ${taken}` : ''}${w.sides[i].captured ? ` · 敵艦を拿捕 ${w.sides[i].captured}` : ''} · 艦載機 ${Math.round(sq.reduce((n, s) => n + s.n, 0))} / ${sq.reduce((n, s) => n + s.n0, 0)} 機${voyCraftTally(w, i, us, sq)}</dd>`; };
  el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-label="艦隊戦の結果"><b class="vr-big ${win ? 'win' : 'lose'}">${r.winner < 0 ? '痛み分け' : win ? '勝利' : '敗北'}</b><p class="note">${typeof voySiegeSaid === 'function' && voySiegeSaid(w, r) || (win ? '敵艦隊の戦闘力の4分の3以上を失わせました。' : r.winner < 0 ? '両軍とも戦闘力を失いました。' : '自軍が戦闘力の4分の3以上を失いました。')} 経過 ${voyClock(r.time)}</p><dl class="vr-dl">${side(0)}${side(1)}</dl><div class="vs-acts"><button type="button" class="btn primary" data-vresult="setup">編成画面へ</button><button type="button" class="btn" data-vresult="title">任務マップへ</button><button type="button" class="btn ghost" data-vresult="stay">${voy3D() ? '3D視点で戦場を見る' : '戦場を見る'}</button></div>${typeof voyLandingAfter === 'function' ? voyLandingAfter(w) : ''}</div>`;
  if (voy.msn) msBattleSheet(el, true);
 }
@@ -18204,7 +18204,7 @@ function voyPilotStep(dt) {
  spaceBumps(R.systemUnits(w, sys).map(u => u.lastBump));spaceBump(me);if (w.time > t0) spaceSweepMark(w.time);/* 2026-12-07 #64 only after a strategic step ran */voyBoardFx(w, sys, dt);
  for (const t of trial.turrets) { const i = B.modIndex.get(t.id); t.dead = i != null && me.mods[i] <= 0; }
  for (const l of trial.launchers) { const i = B.modIndex.get(l.id); l.dead = i != null && me.mods[i] <= 0; }
- const log = w.battles.get(sys)?.log || [];let li = log.length;while (li > 0 && log[li - 1].n > B.seen) li--;for (; li < log.length; li++) { const e = log[li];B.seen = e.n;const u = w.units.get(e.id), text = e.text.replace(/^[^：]*：/, ''); spaceLog(text, u ? {...u, team: u.side === me.side ? 0 : 1, manual: u === me} : null); if (u === me && /破壊|停止|誘爆|消失|喪失|戦闘不能|撃沈|崩壊/.test(text)) toast('自艦：' + esc(text)); }
+ const log = w.battles.get(sys)?.log || [];let li = log.length;while (li > 0 && log[li - 1].n > B.seen) li--;for (; li < log.length; li++) { const e = log[li];B.seen = e.n;const u = w.units.get(e.id), text = e.text.replace(/^[^：]*：/, ''); spaceLog(text, u ? {...u, team: u.side === me.side ? 0 : 1, manual: u === me} : null); if (u === me && /破壊|停止|誘爆|消失|喪失|戦闘不能|撃沈|崩壊|^(主砲沈黙|航行不能|無力化)/.test(text)) toast('自艦：' + esc(text)); }
  voyPilotThreats();
  if (me.dead || C.outOfAction(me)) { spaceEnd(me.dead ? 'sunk' : 'out'); return; }/* power loss is not out of action (user decision 2026-11-16) */
  // Flying in a quiet system is just flying; a battle that began (or was on) and is over ends the sortie.
