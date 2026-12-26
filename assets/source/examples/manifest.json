@@ -27,9 +27,9 @@
   },
   "at_at": {
    "file": "assets/source/examples/at_at.json.gz",
-   "gzip_sha256": "c16efb59e31a58560d70d2032a9c3e689a4ac0396a2c22b26ac06920930d66df",
-   "source_sha256": "57b4b1ebcb4421814531eb6accc6238575c00b23c681e45759462064b322d6a4",
-   "source_bytes": 909207
+   "gzip_sha256": "daf076cf42e0c1dfac63ee80ee96ab8fb55ccdf912f628e79be2016ba07fed70",
+   "source_sha256": "53e770030cc3029d8bd5006cfc7fdd5ddd36b7dfaee9a8d9b7e5a4ff8961bc2f",
+   "source_bytes": 909205
   },
   "at_st": {
    "file": "assets/source/examples/at_st.json.gz",

@@ -156,7 +156,7 @@ Providence と Invisible Hand のファイルに入っている原作モデル�
 | `at_at` | ユーザーが 2026-12-24 に貼り付けた AT-AT の設計（関節・旋回台を足して渡し済みのもの） | AT-AT All Terrain Armored Transport |
 | `at_st` | AT-ST.json | AT-ST All Terrain Scout Transport |
 
-変えたのは、名前と、AT-AT の装甲の値だけ（部品は動かしていない）。「車両」として一覧に出し、航空隊には入れない。くわしくは [walker-examples-2026-12-26.md](walker-examples-2026-12-26.md)。
+変えたのは、名前と、AT-AT の装甲の値、AT-AT の物資庫の位置だけ（1.1 m 前へ。同じ日のユーザー「物資庫を1.1m前へずらして」）。「車両」として一覧に出し、航空隊には入れない。くわしくは [walker-examples-2026-12-26.md](walker-examples-2026-12-26.md)。
 
 ## テストへの影響
 
