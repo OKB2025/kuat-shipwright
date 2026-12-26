@@ -1,0 +1,104 @@
+'use strict';
+// 2026-12-26 (user「段Bを始めて」,「モジュール貫通式は単体で出して撃破させる」, the draft's stage B; docs/ground-damage-2026-12-26.md) On real land a hit on a vehicle that has a design is worked out with the fleet battle's armour and
+// modules, on that one vehicle: which of the platoon is struck, and where, goes by what the shooter sees of it; guns and legs that are lost stay lost; one that has lost a leg fights on where it stands. The records it takes
+// are made beforehand (Core.vehicleBattleRecord, data/examples/<key>/battle.json.gz) and handed to Ground.body; without them the vehicles have hit points as before.
+const {test} = require('node:test'), assert = require('node:assert/strict'), crypto = require('node:crypto'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), zlib = require('node:zlib');
+const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), KEYS = ['at_at', 'at_st'], gz = f => zlib.gunzipSync(fs.readFileSync(path.join(root, 'data/examples', f))).toString();
+function game(records = true) {
+ const context = vm.createContext({console, structuredClone, performance});for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
+ const x = vm.runInContext('({C:Core,R:Rts,G:Ground,F:YardFleetData})', context);x.parse = vm.runInContext('JSON.parse', context);x.body = k => x.G.body(k, x.parse(gz(k + '/battle.json.gz')));if (records) x.bodies = Object.fromEntries(KEYS.map(k => [k, x.body(k)]));return x;
+}
+const on = game(), {C, G} = on, plain = v => JSON.parse(JSON.stringify(v)), dice = s => () => { s = s + 0x6D2B79F5 | 0;let t = Math.imul(s ^ s >>> 15, 1 | s);t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const FLAT = {at: () => [0, null]}, veh = (key, n, more = {}) => ({kind: 'veh', key, n, name: key + more.name, ...more});
+const start = (x, seed, a, d, land = FLAT) => { const b = x.G.createBattle({seed, planet: {kind: 6}, land, sides: [{faction: 'empire', ai: true, role: 'attack', forces: a}, {faction: 'cis', ai: true, role: 'defend', forces: d}]});x.G.start(b);return b; };
+const state = b => crypto.createHash('sha256').update(JSON.stringify([G.summary(b), b.falls, b.log, b.units.map(u => [u.id, u.hp, u.n, u.cd, u.ammo, u.pos, !!u.fixed, (u.line || []).map(q => [q.id, q.x, q.y, q.h, q.sore])]), b.rand()])).digest('hex');
+const TANKS = [veh('aat', 3, {obj: 0}), veh('aat', 3, {obj: 1}), veh('aat', 3, {obj: 2})], WALKERS = [veh('atat', 4), veh('atst', 4)];
+
+test('every vehicle with a ground record has its battle record, of its present design and by the present rules', () => {
+ const E = Object.entries(on.F.blueprints).filter(([, e]) => e.ground);assert.deepEqual(E.map(([k]) => k).sort(), KEYS);
+ for (const [k, e] of E) {
+  const raw = fs.readFileSync(path.join(root, 'data/examples', k, 'battle.json.gz')), text = zlib.gunzipSync(raw).toString(), rec = JSON.parse(text), sha = b => crypto.createHash('sha256').update(b).digest('hex');
+  assert.equal(e.battle.sha256, sha(raw));assert.equal(e.battle.jsonSha256, sha(text));assert.ok(raw.length < 6e5, `${k}: ${raw.length} bytes`);assert.equal(rec.format + rec.v, 'ks-vehicle-battle1');assert.equal(rec.key, k);
+  assert.equal(rec.modelKey, C.profileModelKey());assert.equal(rec.blueprintSha256, JSON.parse(fs.readFileSync(path.join(root, 'data/examples', k, 'ground.json'), 'utf8')).blueprintSha256);
+  const p = on.bodies[k], own = G.vehicleProfile(k === 'at_at' ? 'atat' : 'atst');assert.equal(own.ref, k);assert.equal(p.legs.length, own.legs);assert.deepEqual(plain(p.guns.map(g => g.length)), plain(own.weapons.map(w => w.count)));
+ }
+});
+
+test('the record of the small walker is what is worked out of its design now', () => {
+ const rec = on.parse(gz('at_st/battle.json.gz')), now = C.vehicleBattleRecord(C.deserialize(on.parse(gz('at_st/design.json.gz'))));assert.deepEqual(plain(now), plain({profile: rec.profile, V: rec.V}));
+});
+
+test('without the records the vehicles have hit points, and a record that comes during a battle changes nothing in it', () => {
+ const off = game(false), b = start(off, 5, WALKERS, TANKS), late = start(off, 5, WALKERS, TANKS);assert.ok(b.units.every(u => !u.body));
+ for (let i = 0; i < 12; i++) { off.G.step(b, 1);off.G.step(late, 1); }for (const k of KEYS) off.body(k);assert.equal(state(b), state(late));const twin = start(game(false), 5, WALKERS, TANKS);for (let i = 0; i < 12; i++) G.step(twin, 1);
+ for (let i = 0; i < 60; i++) { off.G.step(b, 1);G.step(twin, 1); }assert.equal(off.G.summary(b).units.length, G.summary(twin).units.length);assert.equal(b.units.some(u => u.fixed || u.body), false);assert.ok(b.units.some(u => u.kind === 'veh' && u.n > 0 && u.hp < u.hpEach), 'they wear');
+ assert.ok(start(off, 5, WALKERS, TANKS).units.filter(u => u.body).length > 0, 'the next battle has them');
+});
+
+test('of two vehicles the one of which more is seen is struck more often, and one behind a hill is not', () => {
+ const p = on.bodies.at_at, S = [1000, 6, 0], N = 1500, rows = cut => [{pos: [0, p.height / 2, -20], yaw: 0, cut: -Infinity}, {pos: [0, p.height / 2, 20], yaw: Math.PI / 2, cut}], share = (r, seed) => { const rand = dice(seed);let k = 0, n = 0;for (let i = 0; i < N; i++) { const h = C.outlineHit(p, r, S, null, rand);if (h) { n++;if (h.row === r[1]) k++; } }return [k / n, n]; };
+ // What is seen of each: the share of lines through its outline that strike it, times the outline.
+ const seen = r => { let n = 0;const M = 60, y0 = p.height / 2;for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) { const z = r.pos[2] + (i + .5 - M / 2) / M * 30, y = (j + .5) / M * p.height, u = {p, pos: r.pos, yaw: r.yaw, ship: null};if (C.surfaceRayHit(u, [200, y, z], [-200, y, z])) n++; }return n; };
+ const r = rows(-Infinity), [front, side] = r.map(seen), [k, n] = share(r, 1);assert.equal(n, N);assert.ok(side > front * 1.5, `${side} against ${front}`);assert.ok(Math.abs(k - side / (side + front)) < .05, `struck ${k.toFixed(3)}, seen ${(side / (side + front)).toFixed(3)}`);
+ assert.deepEqual(share(rows(p.height), 2), [0, N]);
+ // Behind a rise that hides its legs it is struck over the rise only.
+ const rand = dice(3), half = rows(0);for (let i = 0; i < 200; i++) { const h = C.outlineHit(p, [half[1]], S, null, rand);assert.ok(h.point[1] > -1.5, `${h.point[1]}`); }
+});
+
+test('guns and legs that are lost stay lost, and one without a leg fights on where it stands', () => {
+ let guns = 0, legs = 0, shots = 0, falls = 0;
+ for (let seed = 1; seed <= 6; seed++) {
+  const b = start(on, seed, WALKERS, TANKS), stands = new Map(), up = new Map(), key = new Map();
+  while (!b.result && b.time < 900) {
+   G.step(b, 1);const all = [];
+   for (const u of b.units) {
+    if (!u.body) continue;if (u.n > 0) assert.equal(u.hp, u.hpEach, 'no hit points');assert.equal(u.n, u.line.length);assert.equal(u.join && b.units.find(x => x.id === u.join)?.fixed || false, false, 'nobody follows one that stands');key.set(u.id, u.key);
+    for (const q of u.line) {
+     if (!q.v) continue;all.push(q);const l = C.legFrames(q.v).filter(l => !(l.s > 0)).length, n = G.gunsOf(u);assert.equal(q.v.dead || q.v.out || false, false, 'what stands is not lost');assert.ok(l * 2 <= u.body.legs.length && !(l && !q.v.p.guns.flat().some(m => q.v.mods[m] > 0)));
+     const k = q.v.p.guns.flat().filter(m => q.v.mods[m] > 0).length;assert.ok(k <= (up.get(q.id) ?? k), 'no gun comes back');if (k < (up.get(q.id) ?? q.v.p.guns.flat().length)) guns++;up.set(q.id, k);assert.ok(n.up <= n.all);
+     if (l) { assert.ok(u.fixed && u.n === 1, 'it is a unit of its own');if (!stands.has(q.id)) { legs++;stands.set(q.id, [q.x, q.y, q.h]); }assert.deepEqual([q.x, q.y, q.h], stands.get(q.id));assert.equal(G.doing(b, u), 'lame');assert.equal(G.order(b, [u.id], {type: 'move', to: [1500, 1000]}), 0); }
+     for (const p of q.sore || []) assert.ok(p.every((v, i) => Math.abs(v) < Math.max(u.prof.dims[0], u.prof.dims[2]) * .75));
+    }
+   }
+   for (const f of b.fx) if (f.on && !f.seen) { f.seen = true;assert.ok(f.on.length > 0);for (const h of f.on) assert.ok(typeof h.c === 'string' && h.p.length === 3 && h.p.every(Number.isFinite)); }
+   shots += b.fx.filter(f => b.units.some(u => u.fixed && u.id === f.u && f.t === b.time)).length;
+  }
+  for (const s of [0, 1]) { const lost = b.sides[s].lost.vehicles, gone = {};for (const u of b.units) if (u.side === s && u.line) for (const q of u.left ? [...u.gone, ...u.line] : u.gone) gone[u.key] = (gone[u.key] || 0) + 1;assert.deepEqual(plain(gone), plain(lost), `seed ${seed}`); }falls += b.falls?.length || 0;
+ }
+ assert.ok(guns > 2, `guns lost ${guns}`);assert.ok(legs > 2, `legs lost ${legs}`);assert.ok(falls > 6);
+});
+
+test('a battle is the same twice and at every step size', () => {
+ const run = size => { const b = start(on, 11, WALKERS, TANKS);while (!b.result && b.time < 600) G.step(b, size);return state(b); }, a = run(1);assert.equal(run(1), a);assert.equal(run(60), a);
+});
+
+// A battle in which a walker comes under light fire, and of which the test takes a part away; the next hit makes the count.
+const hurt = (what, n = 2) => {
+ const b = start(on, 21, [veh('atat', n)], [veh('ig227', 2, {obj: 0}), veh('ig227', 2, {obj: 1})]), u = b.units.find(u => u.key === 'atat' && u.n === n), q = u.line[0], v = q.v = C.fleetUnit(q.id, u.prof.ref, u.body, 0);what(v, u);const was = u.id;
+ for (let i = 0; i < 400 && !b.result; i++) { G.step(b, 1);if (b.units.some(x => x.fixed && x.line[0] === q) || q.gone != null || q.hurt) break; }return {b, q, v, u: b.units.find(x => x.line?.includes(q)) || null, home: b.units.find(x => x.id === was)};
+};
+const noGuns = v => { for (const m of v.p.guns.flat()) v.mods[m] = 0; }, noLegs = (v, l) => { const f = C.legFrames(v);for (const i of l) f[i].s = 0; };
+
+test('what a loss leaves: a leg, a leg and the guns, the guns, more than half of the legs', () => {
+ const one = hurt(v => noLegs(v, [1]));assert.equal(one.u.fixed, true);assert.notEqual(one.u.id, one.home.id);assert.equal(one.u.n, 1);
+ const two = hurt(v => noLegs(v, [0, 3]));assert.equal(two.u?.fixed, true, 'half of them');assert.ok(hurt(v => noLegs(v, [0, 1, 2])).q.gone != null, 'three of four');assert.ok(hurt(v => { noGuns(v);noLegs(v, [2]); }).q.gone != null, 'nothing left to fight with');
+ const bare = hurt(noGuns);if (bare.q.gone == null) { assert.ok(!bare.u.fixed);assert.deepEqual(plain(G.gunsOf(bare.u)), {up: 4 * (bare.u.n - 1), all: 4 * bare.u.n}); }
+});
+
+test('a gun that is lost does not fire: the platoon\'s fire and its strength go by the guns it has', () => {
+ const b = start(on, 31, [veh('atat', 2)], [veh('aat', 1, {obj: 0})]), u = b.units.find(u => u.body), full = G.strengthOf(u);assert.deepEqual(plain(G.gunsOf(u)), {up: 8, all: 8});
+ for (const q of u.line) q.v = C.fleetUnit(q.id, u.prof.ref, u.body, 0);const G0 = u.body.guns[0];for (const m of G0) u.line[0].v.mods[m] = 0;const half = G.strengthOf(u);assert.equal(G.gunsOf(u).up, 8 - G0.length);assert.ok(half < full && half > 0, `${half} of ${full}`);for (const q of u.line) noGuns(q.v);assert.equal(G.gunsOf(u).up, 0);assert.equal(G.strengthOf(u), 0);
+ const n = b.fx.filter(f => f.u === u.id).length;for (let i = 0; i < 60 && !b.result; i++) G.step(b, 1);assert.equal(b.fx.filter(f => f.u === u.id).length, n, 'it does not fire');
+});
+
+test('who gives up the field leaves behind on it what cannot walk; the winner brings it home', () => {
+ for (const loser of [0, 1]) {
+  const {b, u} = hurt(v => noLegs(v, [1])), before = b.sides[0].lost.vehicles.atat || 0;assert.ok(u.fixed && !b.result);G.withdraw(b, loser);const now = b.sides[0].lost.vehicles.atat || 0, stood = b.units.filter(x => x.fixed && x.side === 0 && x.n > 0 && x.key === 'atat').length;
+  assert.equal(now - before, loser === 0 ? stood : 0);assert.equal(b.result.sides[0].vehiclesLost.atat || 0, now);
+ }
+});
+
+test('the losses go to the companies the vehicles came from', () => {
+ const reg = on.R.makeRegiment('empire', '第1連隊');reg.battalions = reg.battalions.slice(0, 1);const b = start(on, 41, G.forcesFromRegiments([reg], 'empire', 'A'), TANKS);
+ while (!b.result && b.time < 1200) G.step(b, 60);G.withdraw(b, 0);const all = k => reg.battalions.flatMap(q => q.companies).reduce((n, c) => n + (c.vehicles?.[k] || 0), 0), had = {atat: all('atat'), atst: all('atst')}, lost = plain(b.sides[0].lost.vehicles), out = G.applyLosses(b, 0, [reg], 'A');assert.ok(lost.atat || lost.atst);assert.deepEqual(plain(out.vehicles), lost);for (const k of ['atat', 'atst']) assert.equal(all(k), had[k] - (lost[k] || 0));
+});
