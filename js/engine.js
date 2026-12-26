@@ -1166,6 +1166,9 @@ function receive(msg) {
     else queue.push(msg);
     // An edit should not wait for the previous generation's stats debounce.
     if (wakeStats) wakeStats();
+  } else if (msg.type === 'fleet' && msg.picture) {
+    // 2026-12-26 a vehicle or landing craft for the ground battle (seconds each) goes ahead of the ships' models that wait (up to minutes each): somebody is about to look at it.
+    const i = queue.findIndex(j => j.type === 'fleet' && !j.picture); if (i < 0) queue.push(msg); else queue.splice(i, 0, msg);
   } else queue.push(msg);
   pump();
 }
