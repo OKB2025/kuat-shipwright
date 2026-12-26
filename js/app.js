@@ -15390,7 +15390,7 @@ function voySiegeGo(w) {
 }
 function voySiegeHud(w) {
  const q = voySiegeInfo(w); if (!q) return ''; const on = q.landing && !q.landing.done, b = voySiegeButton(w), g = q.garrison || {};
- return `<div class="vh-siege"><span>${q.own === 'attack' ? '攻略目標' : '防衛目標'}</span><b>${esc(q.name)}</b><small>${on ? `地上戦 ${voySiegeMarks(q)} · ` : ''}守備隊 ${num(g.troops || 0)} 名${g.vehicles ? ` · ${num(g.vehicles)} 両` : ''} · ${q.own === 'attack' ? `艦内 ${num(q.aboard?.troops ?? 0)} 名` : `敵の上陸 ${num(q.ashore?.troops ?? 0)} 名`}</small>${b ? `<button type="button" class="btn sm warn" data-vgo="siege">${esc(b)}</button>` : ''}${on && q.support?.hold > 40 ? `<em>上陸前の${q.support.ships ? '艦砲射撃' : '航空攻撃'}中。降下まで ${gdT(q.support.hold)}</em>` : ''}${b && !on && q.contested ? q.support && !q.support.ships && q.support.busy ? '<em>敵艦と交戦中。艦砲射撃ができず、降下中に撃たれます</em>' : '<em>上空に敵艦。いま降ろすと降下中に撃たれます</em>' : ''}</div>`;
+ return `<div class="vh-siege"><span>${q.own === 'attack' ? '攻略目標' : '防衛目標'}</span><b>${esc(q.name)}</b><small>${on ? `地上戦 ${voySiegeMarks(q)} · ` : ''}守備隊 ${num(g.troops || 0)} 名${g.vehicles ? ` · ${num(g.vehicles)} 両` : ''} · ${q.own === 'attack' ? `艦内 ${num(q.aboard?.troops ?? 0)} 名` : `敵の上陸 ${num(q.ashore?.troops ?? 0)} 名`}</small>${b ? `<button type="button" class="btn sm warn" data-vgo="siege">${esc(b)}</button>` : ''}${on && q.support?.hold > 40 ? `<em>上陸前の${q.support.ships ? '艦砲射撃' : '航空攻撃'}中。降下まで ${gdT(q.support.hold)}</em>` : ''}${b && !on && q.contested ? q.support && !q.support.ships && q.support.busy ? '<em>敵艦と交戦中。艦砲射撃ができず、降下中に撃たれます</em>' : '<em>上空に敵艦。いま降ろすと降下中に撃たれます</em>' : ''}${q.unfit && q.own === 'attack' ? '<em>降ろせる陸戦隊と揚陸艇がありません。敵艦隊を破っても、惑星は攻略できません</em>' : ''}</div>`;
 }
 // What goes on overhead, for the ground battle's panel.
 function voySiegeSky(w) { if (!w?.siege) return ''; const us = R.systemUnits(w, w.siege.sys).filter(R.fighting), own = us.filter(u => u.side === 0).length, q = voySiegeInfo(w); const F = q.support; return `上空：自軍 ${own} 隻 · 敵 ${us.length - own} 隻${F?.ships ? ` · ${q.own === 'attack' ? '艦砲射撃' : '敵の艦砲射撃'} ${F.ships} 隻` : ''}${F?.cover ? ` · ${q.own === 'attack' ? '援護' : '敵の援護'} ${num(F.cover)} 機` : ''} · ${q.own === 'attack' ? `艦内 ${num(q.aboard?.troops ?? 0)} 名` : `敵の上陸 ${num(q.ashore?.troops ?? 0)} 名`}`; }
@@ -20028,7 +20028,7 @@ function gdDrillSetup(opt = {}) {
  const el = gdOpen('setup');if (!el) return;GV.setup = {faction: opt.faction || GV.setup?.faction || 'republic', kind: opt.kind ?? GV.setup?.kind ?? 2, seed: GV.setup?.seed ?? 24, extra: {...(GV.setup?.extra || {}), ...(opt.extra || {})}};
  gdSetupRender();
 }
-const GD_KINDS = {2: '温帯（草原と森）', 8: '密林', 6: '砂漠', 4: '氷原', 5: '岩石', 0: '都市惑星', 7: '火山', 9: '海と島'};
+const GD_KINDS = {2: '温帯（草原と森）', 8: '密林', 6: '砂漠', 4: '氷原', 5: '岩石', 0: '都市惑星', 7: '海と島', 9: '火山'}/* 2026-12-26 the two were the wrong way round: Kamino and Scarif are 7, Mustafar is 9 */;
 function gdSetupRender() {
  const el = GV.el, s = GV.setup;if (!el || GV.mode !== 'setup') return;
  for (const k of Object.keys(s.extra)) if (!R.VEHICLES[k]) delete s.extra[k];

@@ -4457,6 +4457,7 @@ root.KS_EN={
  "上陸前の航空攻撃中。降下まで {0}": "Air strikes before the landing. Landing in {0}",
  "{0}へ艦砲射撃を始めました。守備を叩いてから、揚陸艇が降ります": "Bombardment of {0} begun. The landing craft go down once the defences have been hit",
  "{0}へ航空攻撃を始めました。守備を叩いてから、揚陸艇が降ります": "Air strikes on {0} begun. The landing craft go down once the defences have been hit",
+ "降ろせる陸戦隊と揚陸艇がありません。敵艦隊を破っても、惑星は攻略できません": "No troops with landing craft to bring them down: even with the enemy fleet beaten the planet cannot be taken",
  "敵艦と交戦中。艦砲射撃ができず、降下中に撃たれます": "Engaged with enemy ships: no bombardment, and landing craft will be shot at on the way down",
  "{0}：艦砲射撃（{1} 隻）を開始": "{0}: bombardment begun ({1} ships)",
  "{0}：航空攻撃を開始": "{0}: air strikes begun",
