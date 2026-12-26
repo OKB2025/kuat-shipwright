@@ -19689,12 +19689,14 @@ const gsFac = f => R.isCustomFaction?.(f) ? R.factionBase(f) : f;
 // How a vehicle without a design is drawn.
 // 2026-12-26 The light figures of the types that have one of their own (docs/three-armies-2026-12-26.md); a design that stands for a type goes by that type's.
 const GS_SHAPE = {aat: 'aat', mtt: 'mtt', ig227: 'hoop', dsd1: 'orb4', og9: 'orb4', lm432: 'crab', droideka: 'tridroid', tx130: 'tx130', atrt: 'scout2', barc: 'bike', atte: 'atte', atap: 'atap', av7: 'gun4', spha: 'spha'};
+// The OG-9 of the table is 15 × 15 m over its feet; its figure keeps the proportions of the ball on legs, by its height.
+const GS_DIMS = {og9: [8.26, 6.48, 7.32]};
 function gsShape(u) { if (u.kind === 'fort') return u.key === 'keep' ? 'keep' : 'fort'; const own = GS_SHAPE[u.key]; if (own && Gfx.FIGURES?.[own]) return own; const p = u.prof, legs = p?.legs ?? +(/legs(\d)/.exec(p?.drive || '')?.[1] || 0); return legs >= 6 ? 'walker6' : legs >= 3 ? 'walker4' : legs ? 'walker2' : p?.drive === 'wheels' ? 'wheeled' : p?.drive === 'repulsor' && (p.dims?.[0] || 6) < 6.5 ? 'speeder' : 'tank'; }
 // Every unit's figures follow its strength: those that are gone fall where they stand, new ones come from where the unit is being set down.
 function gsCount() {
  const b = gs.b, phone = gsPhone(), all = b.units.reduce((n, u) => n + (u.kind === 'inf' && u.landed ? u.n : 0), 0), per = Math.max(GS.men[phone ? 1 : 0], all / GS.most[phone ? 1 : 0]);
  for (const u of b.units) {
-  let g = gs.figs.get(u.id); if (!u.landed && !g) continue; if (u.in) { if (g) { g.list = []; g.at = [...u.pos]; } continue; }/* 2026-12-26 aboard a vehicle */ if (!g) gs.figs.set(u.id, g = {u, list: [], at: [...u.pos], h: u.heading, v: 0, n: u.kind === 'fort' ? 1 : null, shape: u.kind === 'inf' ? u.droid ? 'droid' : 'trooper' : gsShape(u), dims: u.kind === 'inf' ? [.5, .6, u.droid ? 1.93 : 1.83] : u.kind === 'fort' ? u.key === 'keep' ? [60, 60, 18] : [14, 14, 6] : u.prof.dims || R.VEHICLES[u.key]?.dims || [6, 3, 3], vmax: u.kind === 'inf' ? u.P.speed : u.kind === 'fort' ? 0 : u.prof.speedMs || u.prof.speed / 3.6});
+  let g = gs.figs.get(u.id); if (!u.landed && !g) continue; if (u.in) { if (g) { g.list = []; g.at = [...u.pos]; } continue; }/* 2026-12-26 aboard a vehicle */ if (!g) gs.figs.set(u.id, g = {u, list: [], at: [...u.pos], h: u.heading, v: 0, n: u.kind === 'fort' ? 1 : null, shape: u.kind === 'inf' ? u.droid ? 'droid' : 'trooper' : gsShape(u), dims: u.kind === 'inf' ? [.5, .6, u.droid ? 1.93 : 1.83] : u.kind === 'fort' ? u.key === 'keep' ? [60, 60, 18] : [14, 14, 6] : GS_DIMS[u.key] || u.prof.dims || R.VEHICLES[u.key]?.dims || [6, 3, 3], vmax: u.kind === 'inf' ? u.P.speed : u.kind === 'fort' ? 0 : u.prof.speedMs || u.prof.speed / 3.6});
   if (u.line) { gsCars(g); continue; }
   const want = u.kind === 'inf' ? Math.ceil(u.n / per - 1e-9) : u.kind === 'fort' ? u.n > 0 ? 1 : 0 : u.n, lost = g.lost ?? 0;
   while (g.list.length > want) { const k = u.kind === 'inf' ? Math.floor(Math.random() * g.list.length) : 0; gsFall(g, g.list.splice(k, 1)[0]); }
