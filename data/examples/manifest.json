@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-25",
+ "built": "2026-12-26",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
@@ -72,6 +72,36 @@
    },
    "craft": {
     "sha256": "1d04323874e2289fd006f3f86a40ba87398cdb57e07529d02ca37e8c9096acf5"
+   }
+  },
+  "at_at": {
+   "design": {
+    "sha256": "336dc53d86ac5e1542d35291f59668e6ec91518f3c9724e66d072497ee03af86",
+    "jsonSha256": "e6f2f09a98bc5a8698729f73730fd03262d3f27899fa64e6f9ad3edda04b7fbe",
+    "blueprintSha256": "71b8a1f05af12d99e4d016a47dcda7beb8957bf06a2a527ba365b9046b1b301b"
+   },
+   "listing": {
+    "name": "AT-AT All Terrain Armored Transport",
+    "faction": "empire",
+    "len": 27.401,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   }
+  },
+  "at_st": {
+   "design": {
+    "sha256": "a368563da43f75aa43ba688bfb05add88a561920ab0f22477e6242eec3d7d9a4",
+    "jsonSha256": "b534765bd8b193c4096b3a4b4d8c482e29927307442bffe3c60cc5b6d7672c80",
+    "blueprintSha256": "376ed4f3636b7f8bf7f0d456479b08e382bf28e141fac76cd2b4cf001c5ce30f"
+   },
+   "listing": {
+    "name": "AT-ST All Terrain Scout Transport",
+    "faction": "empire",
+    "len": 5.226,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
    }
   },
   "btl_a4": {
