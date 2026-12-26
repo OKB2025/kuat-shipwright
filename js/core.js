@@ -5422,7 +5422,8 @@ function surfaceFireQuery(u,t){
  return {c,s,x,y:dy,z,ax,ay,az,sum:ax+az+ay,ix:x>=0?0:1,iz:z>=0?2:3,iy:dy>=0?4:5};
 }
 // 2026-12-26 (user「軽量化のマージ後に内部計算へ」): how much of a gun bears is a matter of the ship's type (its surface: the gun, the hull before it) and of where the target stands from it, in the ship's
-// own frame; one step asks for it several times over (which targets to fire at, the power the guns ask for, the charge, the shot). The answers for the last SURFACE_ARC_PLACES places are kept by type.
+// own frame; one step asks for it several times over (which targets to fire at, the power the guns ask for, the charge, the shot). The answers for the last SURFACE_ARC_PLACES places are kept by type,
+// each with the gun's data it was worked out from (surfaceArcSame): a gun whose data are no longer those is asked anew.
 // Not kept: a gun that points where the ship does (m.fixed: it looks at the target's hull and its attitude too) and the cells of a trench battery (their muzzles are asked one by one).
 const SURFACE_ARC_PLACES=24,surfaceArcPlaces=new WeakMap();
 function surfaceArcPlace(p,q){
@@ -5432,8 +5433,11 @@ function surfaceArcPlace(p,q){
 }
 function surfaceMountArc(u,t,m,d,query){
  if(m.fixed||m.trenchAggregate||m.trenchArc)return surfaceMountArcRaw(u,t,m,d,query);
- const q=query||surfaceFireQuery(u,t),arcs=q.arcs||(q.arcs=surfaceArcPlace(u.p,q));let a=arcs.get(m);if(a===undefined)arcs.set(m,a=surfaceMountArcRaw(u,t,m,d,q));return a;
+ const q=query||surfaceFireQuery(u,t),arcs=q.arcs||(q.arcs=surfaceArcPlace(u.p,q)),old=arcs.get(m);if(old&&surfaceArcSame(old,m))return old.a;
+ const a=surfaceMountArcRaw(u,t,m,d,q),r=m.arcs;arcs.set(m,{a,trav:m.trav,band:m.band,gun:m.gun,ion:m.ion,range:m.rule?.rangeM,muzzle:m.muzzle,center:m.center,embedded:m.embedded,casemate:m.casemate,normal:m.normal,dir:m.dir,v:m.v,authored:m.authored,arcs:r,a0:r?.[0],a1:r?.[1],a2:r?.[2],a3:r?.[3],a4:r?.[4],a5:r?.[5]});return a;
 }
+function surfaceArcSame(o,m){const r=m.arcs;return o.casemate===m.casemate&&o.embedded===m.embedded&&o.gun===m.gun&&o.ion===m.ion&&o.band===m.band&&o.range===m.rule?.rangeM&&o.trav===m.trav&&o.muzzle===m.muzzle&&o.center===m.center&&o.normal===m.normal&&o.dir===m.dir&&o.v===m.v&&o.authored===m.authored
+ &&o.arcs===r&&o.a0===r?.[0]&&o.a1===r?.[1]&&o.a2===r?.[2]&&o.a3===r?.[3]&&o.a4===r?.[4]&&o.a5===r?.[5];}
 function surfaceMountArcRaw(u,t,m,d,query){
  if(m.trenchAggregate){
   const points=(m.muzzles||[]).slice(0,8),q=query||surfaceFireQuery(u,t);let visible=0,total=0;
@@ -5451,7 +5455,7 @@ function surfaceMountArcRaw(u,t,m,d,query){
 // Whether any gun of u can fire at t (surfaceFleetFire's cost over 0): it ends at the first that can. For sorting the targets; the fire itself is worked out for the one that is fired at.
 function surfaceCanFire(u,t,d){
  const query=surfaceFireQuery(u,t),shared={};
- for(const m of u.p.surface.mounts){if(pdMount(u,m))continue;const gate=mountFireGate(u,t,m,d,true);if(!(gate>0))continue;const k=surfaceMountState(u,m,shared).operable*gate;if(!(k>0))continue;const a=surfaceMountArc(u,t,m,d,query);if((m.gun+m.ion)*a*k*(m.inputK>0?m.inputK:weaponInputFactor(u.p))>0)return true;}
+ for(const m of u.p.surface.mounts){if(pdMount(u,m))continue;if(!u.surfaceBanks)surfaceBanks(u)/* the banks are made at the first question, whatever the gates say, as surfaceFleetFire makes them */;const gate=mountFireGate(u,t,m,d,true);if(!(gate>0))continue;const k=surfaceMountState(u,m,shared).operable*gate;if(!(k>0))continue;const a=surfaceMountArc(u,t,m,d,query);if((m.gun+m.ion)*a*k*(m.inputK>0?m.inputK:weaponInputFactor(u.p))>0)return true;}
  return false;
 }
 function surfaceFleetFire(u,t,d){
