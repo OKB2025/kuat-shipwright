@@ -597,7 +597,7 @@ const SHIP_CLASSES = Object.freeze([
 ]);
 // 2026-12-22 #178 (user「艦と同じような感じでリパルサーやウォーカー、装輪の車両を作れるモードを追加してみて」「車両設計はメニューで作り大きさも300メートルくらいはありにする」): a class of its own
 // outside SHIP_CLASSES, taken only by a design started as a vehicle; no length makes a ship one. The rules that go by length (under 60 m: the small craft's) stay as they are.
-const VEHICLE_CLASS = Object.freeze({id: 'vehicle', name: '車両', min: .3/* 2026-12-27 a droid of a man's size or less (was 1.5) */, max: 300, def: 9.75, note: 'AT-ST 級 6.4 m・AAT 級 9.75 m・AT-AT 級 20 m・SPHA 級 140 m。脚（アクチュエーター）・車輪・ノズルと構造物で組む'});
+const VEHICLE_CLASS = Object.freeze({id: 'vehicle', name: '車両', min: 1.5, max: 300, def: 9.75, note: 'AT-ST 級 6.4 m・AAT 級 9.75 m・AT-AT 級 20 m・SPHA 級 140 m。脚（アクチュエーター）・車輪・ノズルと構造物で組む'});
 const VEHICLE_CRAFT = Object.freeze({...VEHICLE_CLASS, craft: true});
 const shipClassRow = id => SHIP_CLASSES.find(c => c.id === id) || (id === VEHICLE_CLASS.id ? VEHICLE_CLASS : null);
 function shipClassFor(L, prefer) {
