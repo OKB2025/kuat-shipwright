@@ -45,3 +45,10 @@ test('the engine makes a model for the ground before the ships that wait, and no
  for(const m of [{type:'update',id:0,gen:1},{type:'fleet',id:1},{type:'fleet',id:2},{type:'fleet',id:3,picture:true},{type:'build',id:4},{type:'fleet',id:5,picture:true}]){e.m=m;vm.runInContext('receive(m)',e);}
  assert.deepEqual(plain(e.queue.map(q=>q.id)),[0,3,5,1,2,4]);
 });
+test('the texts of the bombardment before a landing read in English',()=>{
+ const y=vm.createContext({console,performance,navigator:{language:'en-US'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(read(f),y,{filename:f});y.t='';const en=t=>{y.t=t;return vm.runInContext('KSI18n.t(t)',y);},jp=/[ぁ-んァ-ヶ一-龠]/;
+ for(const t of ['上陸前の艦砲射撃中。降下まで 2:54','上陸前の航空攻撃中。降下まで 0:12','艦砲射撃','すぐ降ろす','艦砲射撃の地点をタップ（味方も巻き込みます）','艦砲射撃の目標を指定しました（約1分間、ここを撃ちます）','揚陸艇を降ろします','敵艦と交戦中。艦砲射撃ができず、降下中に撃たれます'])assert.doesNotMatch(en(t),jp,t);
+ const was=x.R;for(const [own,sup] of [['attack',{ships:2,busy:0,cover:36}],['attack',{ships:0,busy:1,cover:0}],['defend',{ships:1,busy:0,cover:12}]]){
+  x.R={...was,systemUnits:()=>[],siegeInfo:()=>({own,support:sup,aboard:{troops:1200},ashore:{troops:300}})};x.w={time:0,sector:{systems:[{name:'Kuat'}]},siege:{sys:0,attacker:0,state:own}};let line;try{line=run('voySiegeSky(w)');}finally{x.R=was;}
+  assert.match(line,sup.ships?/艦砲射撃 \d 隻 · /:/上空/);assert.doesNotMatch(en(line),jp,line+' → '+en(line));}
+});

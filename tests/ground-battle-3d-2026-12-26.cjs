@@ -53,3 +53,14 @@ test('a shot of the battle flies from the one who fired to where it hit, once',(
  const b=x.b=battle(8);run('GD.start(b);gsOpen(b);gsCount();fxCount.fxHit=0');const own=b.units.find(q=>q.side===0&&q.kind==='veh'),foe=b.units.find(q=>q.side===1&&q.landed!==false);foe.landed=true;run('gsCount()');b.fx=[{k:'g',a:[...own.pos],z:[...foe.pos],t:b.time,side:0,u:own.id,v:foe.id,w:0,hit:true,n:1}];for(let i=0;i<100&&!trial.bolts.length;i++)run('gsFire(.01)');assert.equal(trial.bolts.length,1);const q=trial.bolts[0],p=plain(run('gsMap(trial.bolts[0].pos)'));assert.ok(Math.hypot(p[0]-own.pos[0],p[1]-own.pos[1])<60);x.to=q.to;const z=plain(run('gsMap(to)'));assert.ok(Math.hypot(z[0]-foe.pos[0],z[1]-foe.pos[1])<60);
  for(let i=0;i<200;i++)run('gsFire(.05)');assert.equal(trial.bolts.length,0);assert.equal(run('fxCount.fxHit'),1,'it was fired once and burst once');run('gsClose()');
 });
+// 2026-12-26 user「艦砲射撃と航空機の援護で上陸を始める形に」
+test('a shot of a ship overhead comes out of the sky by the battle’s clock and bursts where the battle says, once',()=>{
+ const b=x.b=battle(8);run('GD.start(b);gsOpen(b);gsCount();fxCount.fxBlast=0');x.sh={side:0,ship:'s',dir:1,at:[1400,700],t0:b.time,t:b.time+6};b.shells=[x.sh];run('gs.time=sh.t0;gsShells();gsShells()');assert.equal(trial.bolts.length,1);
+ const high=()=>C.len(trial.bolts[0].pos)-flight.RADIUS;assert.ok(high()>9000);run('gs.time=sh.t0+3');assert.equal(run('gsShell(trial.bolts[0])'),true);const mid=high();assert.ok(mid>4000&&mid<7000,'half way after half the time: '+mid);
+ const to=plain(run('gsMap(trial.bolts[0].to)'));near(to[0],1400,1);near(to[1],700,1);run('gs.time=sh.t+.1');assert.equal(run('gsShell(trial.bolts[0])'),false);assert.equal(run('fxCount.fxBlast'),1);trial.bolts=[];b.shells=[];run('gsShells()');assert.equal(trial.bolts.length,0);run('gsClose()');
+});
+test('the aircraft of the support fly low over the place at the time of their attack, and are gone again',()=>{
+ const b=x.b=battle(8);run('GD.start(b);gsOpen(b);gsCount()');b.support={side:0,ships:[],busy:0,strike:12,cover:12,craft:{strike:null,cover:null}};b.airs=[{side:0,at:[1500,900],t:b.time+8}];run('gs.time=b.time;gsBombers()');assert.equal(run('gs.flights.length'),0,'not yet');run('gs.time=b.time+2;gsBombers();gsBombers()');assert.equal(run('gs.flights.length'),1);
+ const over=()=>{run('gs.figs2=[];');const was=run('gsPut');x.seen=[];run('gsPut=(k,p)=>{if(k==="speeder")seen.push(gsMap(p));}');run('gsFlights()');x.was=was;run('gsPut=was');return plain(x.seen);};
+ run('gs.time=b.airs[0].t');const at=over();assert.equal(at.length,3);assert.ok(at.some(p=>Math.hypot(p[0]-1500,p[1]-900)<20),JSON.stringify(at));run('gs.time=b.airs[0].t-5');const before=over();assert.ok(before.every(p=>Math.hypot(p[0]-1500,p[1]-900)>800&&Math.hypot(p[0]-1500,p[1]-900)<1300));run('gs.time=b.airs[0].t+20');assert.equal(over().length,0);assert.equal(run('gs.flights.length'),0);run('gsClose()');
+});

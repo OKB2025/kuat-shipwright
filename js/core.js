@@ -24591,7 +24591,7 @@ function siegeInfo(w) {
  const Z = w?.siege;if (!Z) return null;const L = Z.landing, b = L?.b, ashore = {troops: 0, vehicles: 0}, aboard = {troops: 0, vehicles: 0}, garrison = {troops: 0, vehicles: 0, forts: 0, keep: false}, ships = new Set();let contested = false;
  for (const u of w.units.values()) { if (!fighting(u)) continue;if (u.side === Z.defender) contested ||= u.sys === Z.sys && !u.convoy;else if (u.ground?.length) { ships.add(u.id);for (const r of u.ground) { const t = regimentTotals(r);aboard.troops += t.troops;for (const n of Object.values(t.vehicles)) aboard.vehicles += n; } } }
  const add = (o, kind, key, n) => { if (kind === 'inf') o.troops += n;else if (kind === 'veh') o.vehicles += n;else { o.forts += n;if (key === 'keep' && n > 0) o.keep = true; } };
- if (b) for (const u of b.units) { if (u.side === Z.defender) add(garrison, u.kind, u.key, u.n);else { add(ashore, u.kind, u.key, u.n);if (ships.has(u.src?.tag)) add(aboard, u.kind, u.key, u.pending - u.n0); } }
+ if (b) for (const u of b.units) { if (u.side === Z.defender) add(garrison, u.kind, u.key, u.n);else { add(ashore, u.kind, u.key, u.n);add(aboard, u.kind, u.key, ships.has(u.src?.tag) ? u.pending - u.n0 : u.aboard || 0/* on their way down from a ship that is lost */); } }
  else for (const q of Z.force) add(garrison, q.kind, q.key, q.kind === 'inf' ? q.troops : q.kind === 'veh' ? q.n : 1);
  return {sys: Z.sys, name: w.sector.systems[Z.sys].name, attacker: Z.attacker, defender: Z.defender, own: Z.attacker === 0 ? 'attack' : 'defend', state: Z.state, fort: Z.fort, landing: L, ashore, aboard: {troops: Math.max(0, aboard.troops), vehicles: Math.max(0, aboard.vehicles)}, garrison,
   objectives: b ? b.map.objectives.map(o => o.owner) : null, contested, support: supportInfo(w, Z), unfit: Z.unfit, tries: Z.tries, timeLimit: Z.timeLimit, left: Math.max(0, Z.timeLimit - w.time)};
@@ -24784,7 +24784,7 @@ function deployGroup(w, g, fromSys, slot = null) {
  else if (fromSys != null) { const a = S[fromSys].pos, b = sys.pos, d = norm([a[0] - b[0], 0, a[1] - b[1]]); dir = d; }
  else if (sideBearing(w, g.side, sys.pos)) { const b = sideBearing(w, g.side, sys.pos); dir = norm([b[0], 0, b[1]]); }
  else { const nb = sys.links.map(ei => w.sector.edges[ei]).map(e => S[e.a === sys.id ? e.b : e.a]).sort((p, q) => routeCost(w.sector, q.id, w.sides[g.side === 0 ? 1 : 0].start) - routeCost(w.sector, p.id, w.sides[g.side === 0 ? 1 : 0].start))[0], c = nb ? nb.pos : [w.sector.size / 2, w.sector.size / 2], d = norm([c[0] - sys.pos[0], 0, c[1] - sys.pos[1]]); dir = len(d) > 0 ? d : [1, 0, 0]; }
- const us = g.units.map(id => w.units.get(id)).filter(alive), fw = scale(dir, -1), side = [-dir[2], 0, dir[0]], dist = fromSys != null ? RULES.arrive : 30000;
+ const us = g.units.map(id => w.units.get(id)).filter(alive), fw = scale(dir, -1), side = [-dir[2], 0, dir[0]], dist = fromSys != null || w.siege?.attacker === g.side && dp?.heading != null && dp.sys == null/* 2026-12-26 a siege: from the side the scenario says, as far off as the others that arrive, not among the defenders */ ? RULES.arrive : 30000;
  if (slot == null) { slot = 0; for (const h of w.groups.values()) if (h !== g && h.side === g.side && h.sys === g.sys && !h.transit) slot++; }
  const offs = us.length ? groupSlots(w, g, us).offs : [], span = us.length ? Math.max(...offs.map(o => Math.abs(o[2]))) * 2 + formationGaps(us).gz : 0, width = Math.max(4000, span), shift = (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * (width + 3000);
  // 2026-12-01 Out of hyperspace (fromSys): the line may be shifted and the stop chosen (g.arrive, setArrival); the stop is kept short of
@@ -29330,7 +29330,7 @@ function tick(b, dt) {
 function landTick(b) {
  for (const sd of b.sides) {
   if (sd.lift?.craft) { flightTick(b, sd); continue; }
-  if (!sd.lift || b.time < sd.nextSortie) continue;const wait = b.units.filter(u => u.side === sd.id && u.pending > 0);if (!wait.length) continue;
+  if (!sd.lift || b.time < sd.nextSortie) continue;const wait = b.units.filter(u => u.side === sd.id && u.pending > 0 && !sd.away?.has(u.src?.tag)/* 2026-12-26 a siege: its ship is over the planet */);if (!wait.length) continue;
   // 2026-12-16 #95 (physics review): designed landers' decks (sharedSize, seatSize a seat) are shared each sortie — troops and vehicles take the deck
   // in turn — while catalogue transports' troops and holds stay apart. The sharing starts again with every sortie.
   const ss = sd.lift.seatSize > 0 ? sd.lift.seatSize : 0;let T = ss ? Math.max(0, sd.lift.troops - (sd.lift.sharedTroops || 0)) : sd.lift.troops, P = ss ? Math.max(0, sd.lift.sharedSize || 0) : 0, Q = ss ? Math.floor(sd.lift.sharedTroops || 0) : 0, S = Math.max(0, sd.lift.size - P), k = 0;/* the shared decks unrounded (lift.size is rounded to 0.01 for display: physics review round 2) */
@@ -29554,6 +29554,8 @@ function notYet(b, side, forces) {
  for (const q of forces || []) { const k = key(q), all = q.kind === 'inf' ? q.troops : q.n || 1, twice = k ? Math.min(all, had.get(k) || 0) : 0, n = all - twice;if (twice) had.set(k, had.get(k) - twice);if (n > 0) out.push(q.kind === 'inf' ? {...q, troops: n} : {...q, n}); }
  return out;
 }
+// How many more units a side may have (RULES.maxUnits): those that are gone make room for others.
+const roomFor = (b, side) => RULES.maxUnits - b.units.reduce((n, u) => n + (u.side === side && u.n + u.pending > 0 ? 1 : 0), 0);
 // More forces, landing craft and air strikes for a side whose landing is under way (add: {forces, craft, lift, air} as createBattle takes them), less what it has had (notYet);
 // what no craft was left for before may come down with the new ones. Returns how many units are new.
 function reinforce(b, side, add = {}) {
@@ -29561,10 +29563,9 @@ function reinforce(b, side, add = {}) {
  sd.lift ||= {troops: 0, size: 0, boxes: []};const craft = flightOf(add.craft);
  if (craft.length) { (sd.lift.craft ||= []).push(...craft);for (const c of craft) C.liftMerge(Object.assign(sd.lift, {boxes: sd.lift.boxes || []}), {troops: c.troops, size: c.size, box: c.box, ...(c.seat ? {seatSize: c.seat} : {})}); }
  else if (add.lift && !sd.lift.craft) C.liftMerge(Object.assign(sd.lift, {boxes: sd.lift.boxes || []}), {...add.lift, boxes: add.lift.boxes || []});
- for (const spec of notYet(b, side, add.forces)) {
-  if (b.units.filter(u => u.side === side).length >= RULES.maxUnits) { sd.stranded.push(spec);continue; }const u = makeUnit(b, sd, spec);if (u) fresh.push(u);
- }
- const veh = u => u.kind === 'veh' && !(sd.lift.boxes || []).some(bx => C.boxFits(stowDims(u), bx));let left = new Set();
+ const more = notYet(b, side, add.forces), of = q => q.src ? [q.src.tag, q.src.ri, q.src.bi, q.src.ci].join('/') : null, again = new Set(more.map(of));sd.stranded = sd.stranded.filter(q => !q.src || !again.has(of(q)));/* those that stayed behind before are among them once more */
+ const live = sd.lift.craft?.filter(c => c.lost == null && !c.gone), veh = u => u.kind === 'veh' && !(live ? live.some(c => takesVeh(c, u)) : (sd.lift.boxes || []).some(bx => C.boxFits(stowDims(u), bx)));let left = new Set(), room = roomFor(b, side);
+ for (const spec of more) { if (room <= 0) { sd.stranded.push(spec);continue; }const u = makeUnit(b, sd, spec);if (!u) continue;if (veh(u)) { b.units.pop();sd.stranded.push(spec);continue; }/* what no craft takes does not use up the room */fresh.push(u);room--; }
  if (sd.lift.craft) { for (const u of b.units) if (u.side === side) u.back = 0;flightLeft(b, sd);left = new Set(fresh.filter(u => u.back > 0)); }else left = new Set(fresh.filter(u => veh(u) || u.kind === 'inf' && !(sd.lift.troops > 0)));
  for (const u of left) sd.stranded.push({kind: u.kind, name: u.name, src: u.src, ...(u.kind === 'veh' ? {key: u.key, n: u.n0} : {troops: u.n0, droid: u.droid})});
  if (left.size) b.units = b.units.filter(u => !left.has(u));const come = fresh.filter(u => !left.has(u));sd.initial += come.reduce((s, u) => s + unitValue(u, u.n0), 0);sd.air.sorties = Math.min(12, sd.air.sorties + Math.max(0, Math.floor(+add.air?.sorties || 0)));
@@ -29827,13 +29828,13 @@ function landingCheck(w, groupId) {
  const Z = w.siege?.sys === sys ? w.siege : null, on = Z?.landing;if (Z && w.result) return {ok: false, why: 'over'};
  if (!on && (w.landings || []).some(L => L.sys === sys && !L.done)) return {ok: false, why: 'busy'};
  const foes = !won && R.systemUnits(w, sys).some(u => u.side !== g.side && R.fighting(u));if (foes && !Z) return {ok: false, why: 'enemy'};
- const units = g.units.map(id => w.units.get(id)).filter(u => R.fighting(u) && Array.isArray(u.ground) && u.ground.length);let {troops, vehicles, kinds} = landForces(units);
+ const units = g.units.map(id => w.units.get(id)).filter(u => R.fighting(u) && Array.isArray(u.ground) && u.ground.length && !(w.siege && w.landings?.some(L => !L.done && L.sys !== sys && L.units.includes(u.id)))/* its men are down on another planet */);let {troops, vehicles, kinds} = landForces(units);
  if (!units.length || !(troops > 0 || vehicles > 0)) return {ok: false, why: 'troops'};
  const lift = liftSum(w, on ? units.filter(u => !on.units.includes(u.id) || w.designs.get(u.design)?.info?.stow)/* one whose hangar is not on record lends its seats once */ : units, u => landingAir(w, u, won));let all = lift;
  if (on) {
   const side = on.b.sides[on.att], more = notYet(on.b, on.att, units.flatMap(u => forcesFromRegiments(u.ground, side.faction, u.id)));troops = vehicles = 0;kinds = new Set();for (const q of more) if (q.kind === 'inf') troops += q.troops;else { vehicles += q.n; kinds.add(q.key); }
-  const craft = lift.troops > 0 || lift.size > 0, wait = craft && on.b.units.some(u => u.side === on.att && aloft(u) > 0);if (!(troops > 0 || vehicles > 0) && !wait) return {ok: false, why: 'busy'};
-  if (wait) return {ok: true, sys, units, troops, vehicles, lift, join: on, contested: foes};all = {troops: 0, size: 0, boxes: []};for (const x of [lift, side.lift]) if (x) C.liftMerge(all, {...x, boxes: x.boxes || []});
+  const craft = lift.troops > 0 || lift.size > 0, wait = craft && on.b.units.some(u => u.side === on.att && aloft(u) + (u.back || 0) > 0);if (!wait && (!(troops > 0 || vehicles > 0) || !(roomFor(on.b, on.att) > 0))) return {ok: false, why: 'busy'};
+  if (wait) return {ok: true, sys, units, troops, vehicles, lift, join: on, contested: foes};all = {troops: 0, size: 0, boxes: []};for (const x of [lift, ...(side.lift?.craft ? side.lift.craft.filter(c => c.lost == null && !c.gone).map(c => ({troops: c.troops, size: c.size, boxes: c.box ? [c.box] : [], ...(c.seat ? {seatSize: c.seat} : {})})) : [side.lift])]) if (x) C.liftMerge(all, {...x, boxes: x.boxes || []});
  }
  if (!(troops > 0 && all.troops > 0 || liftHolds(all, kinds))) return {ok: false, why: all.troops > 0 || all.size > 0 ? 'hold' : 'lift'};
  return {ok: true, sys, units, troops, vehicles, lift, ...(Z ? {contested: foes} : {}), ...(on ? {join: on} : {})};
@@ -29914,9 +29915,11 @@ function siegeShips(w, L) {
 }
 // Whether the attacker of a siege has anything left that he could land: men (SIEGE.least) or vehicles on his ships that still fight, wherever they are, and craft on those ships that take them.
 function siegeForce(w) {
- const units = [...w.units.values()].filter(u => u.side === w.siege.attacker && R.fighting(u) && u.ground?.length);if (!units.length) return false;const f = landForces(units);if (!(f.troops >= SIEGE.least || f.vehicles > 0)) return false;
+ const units = [...w.units.values()].filter(u => u.side === w.siege.attacker && R.fighting(u) && u.ground?.length), f = landForces(units);if (!(f.troops >= SIEGE.least || f.vehicles > 0)) return false;
  const by = new Map();for (const q of w.squads.values()) if (q.n > 0 && q.state !== 'lost') { if (!by.has(q.home)) by.set(q.home, []);by.get(q.home).push({craft: q.craft, n: q.n}); }
- const lift = liftSum(w, units, u => [...(by.get(u.id) || []), ...(u.landers || []).map(q => ({craft: q.craft, n: q.n}))]);return f.troops >= SIEGE.least && lift.troops > 0 || liftHolds(lift, f.kinds);
+ const can = us => { const f = landForces(us), lift = liftSum(w, us, u => [...(by.get(u.id) || []), ...(u.landers || []).map(q => ({craft: q.craft, n: q.n}))]);return f.troops >= SIEGE.least && lift.troops > 0 || liftHolds(lift, f.kinds); };
+ // Men in one group and craft in another: a player can put the two together (Rts.mergeGroups), the AI does not.
+ return w.sides[w.siege.attacker].ai ? [...new Set(units.map(u => u.group))].some(id => can(units.filter(u => u.group === id))) : can(units);
 }
 // The landings of the attacking AI (Rts.aiSiege): once its ships are over the planet and the odds up there allow (SIEGE.ai) it lands what it has, all of it together, and sends after whatever comes later.
 function siegeLead(w) {
