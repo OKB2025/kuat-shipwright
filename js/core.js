@@ -6010,7 +6010,7 @@ function surfaceRecordsOn(s,o,id){const on=v=>typeof v==='string'&&v.startsWith(
 // A mesh saved with the open seams an earlier bake left, joined as a bake joins them now; null when it needs nothing or is open for another reason
 // (a missing face stays missing: only corners within BAKED_SEAM_M are joined, and the volume must stay what it was).
 function closeBakedSeams(p,m){
- if(p.k!=='struct'||m.cellFaces||meshTopology(m.f).closed||meshAcceptedSolid(p,m))return null;const q={k:'struct',form:'mesh',c:[0,0,0],s:p.s,mesh:m};
+ if(p.k!=='struct'||m.cellFaces||m.f.length>12000/* about 1.4 s at 10,000 faces, on every load of a mesh that cannot be joined */||meshTopology(m.f).closed||meshAcceptedSolid(p,m))return null;const q={k:'struct',form:'mesh',c:[0,0,0],s:p.s,mesh:m};
  const r=bakedMeshFromTriangles(q,meshLocalTris(q).T);return r.mesh&&meshTopology(r.mesh.f).closed?r.mesh:null;
 }
 // Faces joined through shared points: the separate pieces of a mesh.
