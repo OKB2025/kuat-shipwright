@@ -26,6 +26,9 @@ test('every vehicle with a ground record has its battle record, of its present d
 
 test('the record of the small walker is what is worked out of its design now', () => {
  const rec = on.parse(gz('at_st/battle.json.gz')), now = C.vehicleBattleRecord(C.deserialize(on.parse(gz('at_st/design.json.gz'))));assert.deepEqual(plain(now), plain({profile: rec.profile, V: rec.V}));
+ // JSON has no infinity: what is endless in it (the hull's hits, which Core.vehicleBody puts back) is that and nothing else.
+ const endless = new Set(), look = (o, p) => { if (typeof o === 'number') { if (!Number.isFinite(o)) endless.add(p); } else if (o && typeof o === 'object') for (const k of Object.keys(o)) look(o[k], Array.isArray(o) ? p + '[]' : p ? p + '.' + k : k); };
+ look(now, '');assert.deepEqual([...endless], ['profile.modules[].hits']);assert.equal(C.vehicleBody(on.parse(gz('at_st/battle.json.gz'))).modules.find(m => m.k === 'hull').hits, Infinity);
 });
 
 test('without the records the vehicles have hit points, and a record that comes during a battle changes nothing in it', () => {
@@ -45,6 +48,12 @@ test('of two vehicles the one of which more is seen is struck more often, and on
  const rand = dice(3), half = rows(0);for (let i = 0; i < 200; i++) { const h = C.outlineHit(p, [half[1]], S, null, rand);assert.ok(h.point[1] > -1.5, `${h.point[1]}`); }
 });
 
+test('what comes from ahead strikes the end the guns are at, what comes from behind the other', () => {
+ for (const key of ['at_at', 'at_st']) {
+  const p = C.vehicleBody(on.parse(gz(`${key}/battle.json.gz`))), guns = p.modules.filter(m => m.k === 'weapon'), mean = x => { const r = dice(5);let n = 0, sum = 0;for (let i = 0; i < 200; i++) { const h = C.outlineHit(p, [{pos: [0, 0, 0], yaw: 0, cut: -Infinity}], [x, 2, 0], null, r);if (h) { n++;sum += h.point[0]; } }assert.ok(n > 150);return sum / n; };
+  assert.ok(guns.length && guns.every(m => m.at > .5), key);const a = mean(800), z = mean(-800);assert.ok(a > z + .1 * p.len, `${key}: ${a} ahead, ${z} behind`);
+ }
+});
 test('guns and legs that are lost stay lost, and one without a leg fights on where it stands', () => {
  let guns = 0, legs = 0, shots = 0, falls = 0;
  for (let seed = 1; seed <= 6; seed++) {

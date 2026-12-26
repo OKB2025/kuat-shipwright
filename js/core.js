@@ -13581,7 +13581,7 @@ function craftPlated(p){const P=p?.surface?.patches;return !!P?.length&&(!!surfa
 function craftShotOn(ctx,u,o,hit,L,E,shot,Q){
  const p=u.p,e=shot>0?shot:L.energy||E,A=holeArea(e),PT=combatPlates(p),sec=u.sec[L.section],mods=p.modules||[],FR=p.partitions?.frame||[Math.max(1,p.len||1),hullHalf(p)[1],hullHalf(p)[2]],back=Math.max(.03,Math.max(p.len||1,p.width||1)*1e-6);
  const at=L.point/* a thin plate that lies on a thicker one may end within it: both are met from the struck point on */,d=norm(Array.isArray(hit.dir)?hit.dir:L.before?.dir||mul(p.surface.patches.find(q=>q.id===L.patch)?.normal||L.point,-1)/* not known: square on */),line=[],path=[],plates=[];let n=L.shots>0?L.shots:E/e,left=E/n,frame=0,armor=0,armorLeft=1,chance=null,fire=false,boom=null;const shots=(L.energy||E)/e;
- const skin=surfacePlatedSkin(p.surface.patches),solids=surfaceSolids(p),legs=p.legs?legsOnWay(p,surfaceAdd(at,d,-back),d,line):null;
+ const skin=surfacePlatedSkin(p.surface.patches),solids=surfaceSolids(p),legs=p.legs?legsOnWay(p,surfaceAdd(at,d,-back),d,line):null;for(const x of line)x.t-=back;/* from the struck point on, like the rest */
  if(skin.bvh){let from=L.before?0:back,k=0;for(;k<64;k++){const h=rayBVH(skin.bvh,surfaceAdd(at,d,from),d);if(!h)break;const t=from+h.t,g=skin.rows[skin.own[h.i]][0];from=t+1e-3;const cos=-dot(h.n,d);if(g.body||!(cos>1e-9))continue;const open=g.open?plateOpeningAt(g.open,h.p):null,row=PT.byPatch.get(g);if(row)line.push({t,row,l:g.armor.thickness*(1-(open?.k||0))/cos});}}
  if(solids)for(const x of surfaceSolidWays(solids,at,d,Infinity)){if(x.host===L.before?.own&&!(x.from>back))continue;/* bored as the struck skin */const row=PT.byId.get(x.host+':body');if(row)line.push({t:x.from,row,l:(x.to-x.from)*(1-(surfaceSolidOpening(solids,x.i,surfaceAdd(at,d,x.from),surfaceAdd(at,d,x.to))?.k||0))});}
  const outside=new Set((p.surface.devices||[]).filter(q=>q.external).map(q=>q.module));mods.forEach((m,i)=>{if(m.k==='weapon'||m.k==='sensor')outside.add(i);});if(L.via>=0)line.push({t:0,i:L.via})/* the struck part itself */;let body=(!legs||legs.body)&&!(L.via>=0&&L.patch==null&&outside.has(L.via))/* not a dome that stands clear of the skin; a shot into a gun's opening is in the hull */;
@@ -23327,7 +23327,7 @@ function outlineHit(p,rows,S,way,rand,most=400){
  const shell=surfaceShellBVH(p);if(!shell)return null;const {b:B,far}=surfaceReach(p,shell),R=[];let sum=0;
  for(const row of rows){const u={yaw:row.yaw},n=norm(worldToBody(u,way?mul(way,-1):sub(S,row.pos))),h=Math.hypot(n[0],n[2]),e=h>1e-6?[n[2]/h,0,-n[0]/h]:[0,0,1],up=cross(n,e),lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];
   for(let i=0;i<8;i++){const w=[B[i&1?3:0],B[i&2?4:1],B[i&4?5:2]];[dot(w,e),dot(w,up)].forEach((v,k)=>{lo[k]=Math.min(lo[k],v);hi[k]=Math.max(hi[k],v);});}
-  if(row.cut>=B[4])continue;if(row.cut>B[1])lo[1]=Math.max(lo[1],row.cut*up[1]-Math.abs(n[1])*Math.hypot(B[3],B[5]));if(!(hi[1]>lo[1]))continue;const w=(hi[0]-lo[0])*(hi[1]-lo[1]);sum+=w;R.push({row,n,d:mul(n,-1),e,up,lo,hi,w});}
+  if(row.cut>=B[4])continue;if(row.cut>B[1])lo[1]=Math.max(lo[1],row.cut*up[1]-Math.abs(n[1])*Math.hypot(Math.max(-B[0],B[3]),Math.max(-B[2],B[5])));if(!(hi[1]>lo[1]))continue;const w=(hi[0]-lo[0])*(hi[1]-lo[1]);sum+=w;R.push({row,n,d:mul(n,-1),e,up,lo,hi,w});}
  for(let k=0;k<most&&sum>0;k++){let r=rand()*sum,i=0;while(i<R.length-1&&r>=R[i].w)r-=R[i++].w;const c=R[i],x=c.lo[0]+(c.hi[0]-c.lo[0])*rand(),y=c.lo[1]+(c.hi[1]-c.lo[1])*rand(),o=[0,1,2].map(j=>c.e[j]*x+c.up[j]*y+c.n[j]*far*1.01),a=surfaceCollisionRay(shell,o,c.d),t=surfaceBareRay(p,o,c.d,a??Infinity)?.t??a;
   if(t==null)continue;const point=surfaceAdd(o,c.d,t);if(!(point[1]>=c.row.cut))continue;return {row:c.row,point,dir:c.d};}
  return null;
@@ -30188,7 +30188,7 @@ function objectivesTick(b, dt) {
   o.by = s;o.prog += dt / CAPTURE_S;if (o.prog >= 1) { o.owner = s; o.prog = 0; o.by = null; logB(b, `${b.sides[s].name}が${o.name}を確保`, s); }
  }
 }
-function strength(b, side, withPending = true) { return b.units.filter(u => u.side === side).reduce((n, u) => n + unitValue(u, u.n - unfit(u) + (withPending ? u.pending - (u.back || 0) : 0)), 0); }
+function strength(b, side, withPending = true) { return b.units.filter(u => u.side === side && !u.left/* left behind on the field (finish) */).reduce((n, u) => n + unitValue(u, u.n - unfit(u) + (withPending ? u.pending - (u.back || 0) : 0)), 0); }
 // 2026-12-26 An attack goes on with what can still go forward: the vehicles that have lost a leg do not count for it.
 function checkEnd(b) {
  const A = b.sides.find(s => s.role === 'attack'), D = b.sides.find(s => s.role === 'defend');if (!A || !D) return;
