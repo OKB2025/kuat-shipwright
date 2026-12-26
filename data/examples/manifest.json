@@ -74,6 +74,36 @@
     "sha256": "1d04323874e2289fd006f3f86a40ba87398cdb57e07529d02ca37e8c9096acf5"
    }
   },
+  "at_at": {
+   "design": {
+    "sha256": "7805dc25ce081e79524e3f25ae68acdcebeed37bd8b860a700b820bb35f5d10d",
+    "jsonSha256": "849f677d2fa939bd65874cc9cc83832ce1576e202bc1336a27fd8e1f25314b29",
+    "blueprintSha256": "44f1591d151b735919747eee6bd232221ab2650260f78fd91be2ca60418909f3"
+   },
+   "listing": {
+    "name": "AT-AT All Terrain Armored Transport",
+    "faction": "empire",
+    "len": 27.401,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   }
+  },
+  "at_st": {
+   "design": {
+    "sha256": "a368563da43f75aa43ba688bfb05add88a561920ab0f22477e6242eec3d7d9a4",
+    "jsonSha256": "b534765bd8b193c4096b3a4b4d8c482e29927307442bffe3c60cc5b6d7672c80",
+    "blueprintSha256": "376ed4f3636b7f8bf7f0d456479b08e382bf28e141fac76cd2b4cf001c5ce30f"
+   },
+   "listing": {
+    "name": "AT-ST All Terrain Scout Transport",
+    "faction": "empire",
+    "len": 5.226,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   }
+  },
   "btl_a4": {
    "design": {
     "sha256": "7cedbb0464be8cf165436d0c03a240a5c336af01ee4b0ad6cbb628d5f291a005",
