@@ -6894,6 +6894,8 @@ root.KS_EN={
   "地形に衝突": "Hit the terrain",
   "水が深くて進めません": "The water is too deep to go on",
   "斜面が急で進めません": "The slope is too steep to go on",
+  "急な斜面に向き直しています": "Turning to face the steep slope",
+  "横の傾きが急で、これ以上は曲がれません": "Too steep across to turn any further",
   "この端末では場所を変えられません": "The place cannot be changed on this device",
   "3D表示が切り替わったため、場所をコルサントに戻しました": "The 3D view has changed: back to Coruscant",
   "場所 {0}": "Place: {0}",
