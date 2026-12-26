@@ -5373,7 +5373,7 @@ function surfaceMeet(p,shell,o,d){const t=surfaceCachedRay(shell,o,d);return sur
 // The first shot or fire-arc query of a battle otherwise builds each hull's
 // collision tree mid-battle (about a second for a capital ship). Building it
 // at battle start fills the same cache with the same tree; results are unchanged.
-function fleetPrepareCollision(units){let built=0;for(const u of units||[])if(surfaceShellBVH(u?.p))built++;return built;}
+function fleetPrepareCollision(units){let built=0;for(const u of units||[])if(surfaceShellBVH(u?.p)){built++;if(u.p.hf&&!u.p.cls?.craft)hullSkin(u.p);/* 2026-12-26 the columns the hit chance draws the ship's outline from */}return built;}
 function surfaceRayBox(B,k,o,d,inv,maxT){
  let near=0,far=maxT;for(let a=0;a<3;a++){
   if(d[a]>-1e-12&&d[a]<1e-12){if(o[a]<B[k+a]||o[a]>B[k+a+3])return Infinity;continue;}
@@ -11216,9 +11216,11 @@ function gunControl(p,fireState=1){
  return clamp((p.acc??GUN_ACCURACY.reference.acc)/GUN_ACCURACY.reference.acc,.15,1.25)*(GUN_ACCURACY.uncontrolled+(1-GUN_ACCURACY.uncontrolled)*fc);
 }
 function gunDispersion(p,range=GUN_BANDS.long.range,fireState=1){return GUN_ACCURACY.spreadScale*GUN_REFERENCE_SPREAD/Math.max(1,range)/gunControl(p,fireState);}
+// A direction of the world in a target's own frame (its turned frame rot where it has one).
+function targetLocal(t,v){const rot=t.rot;if(rot?.length===9)return [v[0]*rot[0]+v[1]*rot[3]+v[2]*rot[6],v[0]*rot[1]+v[1]*rot[4]+v[2]*rot[7],v[0]*rot[2]+v[1]*rot[5]+v[2]*rot[8]];return worldToBody(t,v);/* X-2 */}
 function gunTargetEllipse(target,direction){
- const p=target.p||target,n=norm(direction),right=norm(cross(Math.abs(n[1])>.99?[1,0,0]:[0,1,0],n)),up=cross(n,right),rot=target.rot;
- const local=v=>{if(rot?.length===9)return [v[0]*rot[0]+v[1]*rot[3]+v[2]*rot[6],v[0]*rot[1]+v[1]*rot[4]+v[2]*rot[7],v[0]*rot[2]+v[1]*rot[5]+v[2]*rot[8]];return worldToBody(target,v);/* X-2 */},r=local(right),u=local(up),size=target.semi||[(p.len||1)/2,(p.height||p.len*.2||1)/2,(p.width||p.len*.5||1)/2];
+ const p=target.p||target,n=norm(direction),right=norm(cross(Math.abs(n[1])>.99?[1,0,0]:[0,1,0],n)),up=cross(n,right);
+ const r=targetLocal(target,right),u=targetLocal(target,up),size=target.semi||[(p.len||1)/2,(p.height||p.len*.2||1)/2,(p.width||p.len*.5||1)/2];
  let a=0,b=0,c=0;for(let i=0;i<3;i++){const s=size[i]*size[i];a+=r[i]*r[i]*s;b+=r[i]*u[i]*s;c+=u[i]*u[i]*s;}const d=Math.hypot(a-c,2*b);return [Math.sqrt(Math.max(1e-12,(a+c+d)/2)),Math.sqrt(Math.max(1e-12,(a+c-d)/2))];
 }
 // v27 Hits are decided in space, not on the ship (user decisions 2026-11-17「速度の出てる艦が…避けようとしてて弾も逸れてるのに当たった
@@ -11247,13 +11249,15 @@ function pointDefenseHitChance(x,t,d,range){return gunHitChance({pos:x?.pos||[0,
 function pdHitShares(chances){const c=(chances||[]).map(v=>v>0&&Number.isFinite(v)?v:0),S=c.reduce((a,v)=>a+v,0),n=c.length;return S>0?c.map(v=>v/S):c.map(()=>n?1/n:0);}
 function gunHitChance(u,t,d,range=GUN_BANDS.long.range,fireState,spreadRange/* 2026-11-24 the range the spread is set by, when it is not the gun's own reach (an aircraft's short laser) */,boltMps/* 2026-12-17 R24: the bolt's speed, for its time of flight (GUN_BOLT_MPS without one) */){
  if(d>range)return 0;if(!(d>0))return 1;const direction=sub(t.pos||[d,0,0],u.pos||[0,0,0]),state=fireState??(u.p?.modules?fleetSystems(u).fire:1),sigma=d*gunDispersion(u.p||u,spreadRange>0?spreadRange:range,state)*aimFactor(u),off=gunAimOffset(t,d,boltMps);
+ // 2026-12-26: a ship is met where its hull really is (hullShadowChance: its outline from the shooter's side, about the place the guns are laid on). The ellipse below stands for what has no height field: craft, rounds, bare sizes.
+ {const view=t.p?.hf&&!t.semi?hullView(t.p,targetLocal(t,[-direction[0],-direction[1],-direction[2]])):null;if(view)return hullShadowChance(t.p,view,sigma,off&&targetLocal(t,off));}
  if(off){const n=norm(direction),right=norm(cross(Math.abs(n[1])>.99?[1,0,0]:[0,1,0],n)),up=cross(n,right),ox=dot(off,right),oy=dot(off,up);
   if(Math.hypot(ox,oy)>1e-6*Math.max(1,t.p?.len||1)){
    // The hull's shadow across the line of fire is the ellipse q.M^-1.q<=1 in (right, up), M=[[A,B],[B,C]]. The spread is integrated in
    // polar coordinates about the aim point: along each direction the Rayleigh integral over the chord inside the ellipse is exact
    // (exp(-r1^2/2s^2)-exp(-r2^2/2s^2)); only the angle is sampled (the whole circle when the aim point is inside the hull, the
    // span between the two tangents when it is outside). With no offset this is gunEllipseChance (physics review 2026-11-17).
-   const rot=t.rot,local=v=>{if(rot?.length===9)return [v[0]*rot[0]+v[1]*rot[3]+v[2]*rot[6],v[0]*rot[1]+v[1]*rot[4]+v[2]*rot[7],v[0]*rot[2]+v[1]*rot[5]+v[2]*rot[8]];return worldToBody(t,v);/* X-2 */},p=t.p||t,r=local(right),w=local(up),size=t.semi||[(p.len||1)/2,(p.height||p.len*.2||1)/2,(p.width||p.len*.5||1)/2];
+   const p=t.p||t,r=targetLocal(t,right),w=targetLocal(t,up),size=t.semi||[(p.len||1)/2,(p.height||p.len*.2||1)/2,(p.width||p.len*.5||1)/2];
    let A=0,B=0,Cc=0;for(let i=0;i<3;i++){const q=size[i]*size[i];A+=r[i]*r[i]*q;B+=r[i]*w[i]*q;Cc+=w[i]*w[i]*q;}const det=Math.max(1e-12,A*Cc-B*B),Q=(x,y,x2,y2)=>(Cc*x*x2-B*(x*y2+y*x2)+A*y*y2)/det,ax=-ox,ay=-oy,qc=Q(ax,ay,ax,ay)-1,inside=qc<=1e-12/* on the edge counts as inside: the tangents are ill-conditioned there */;
    if(!(sigma>0))return inside?1:0;const N=64,k2=1/(2*sigma*sigma);let lo=-Math.PI,hi=Math.PI;
    if(!inside){
@@ -12599,12 +12603,14 @@ function hullShape(p){
 // of the largest circle that fits into its outline as the shooter sees it. The middle of the ship's box, which they were laid on before, is open
 // space above the deck of a wedge seen from its own height. Of places as large as each other (to one cell of the drawing) the one nearest the
 // box's middle. d: from the ship to the shooter, in the ship's frame; the answer is a point in that frame, in the hull that is first met there.
-const HULL_AIM={n:180/* cells across the outline; with 120 the place sprang to and fro on long hulls as the view turned */,dir:32/* directions this fine (1.8 deg) share an answer */},hullAims=new WeakMap();
-function hullAim(p,d){
- const l=Math.hypot(d[0],d[1],d[2]);if(!p?.hf||p.cls?.craft||!(l>1e-6))return [0,0,0];const k=HULL_AIM.dir,a=Math.round(d[0]/l*k),b=Math.round(d[1]/l*k),c=Math.round(d[2]/l*k),key=(a+k)*(2*k+1)**2+(b+k)*(2*k+1)+c+k;
- let m=hullAims.get(p);if(!m)hullAims.set(p,m=new Map());let r=m.get(key);if(!r){if(m.size>=8192)m.clear();m.set(key,r=hullAimAt(hullShape(p),norm([a,b,c])));}return r;
+const HULL_AIM={n:180/* cells across the outline; with 120 the place sprang to and fro on long hulls as the view turned */,dir:32/* directions this fine (1.8 deg) share an answer */},hullViews=new WeakMap();
+function hullAim(p,d){return hullView(p,d)?.at||[0,0,0];}
+// The view of a ship from one side: at, the place the guns are laid on (hullAim); right, up, the picture's axes; u, v, where that place is in it; outline: drawn when it is asked for (hullOutline). null: a craft, or no height field.
+function hullView(p,d){
+ const l=Math.hypot(d[0],d[1],d[2]);if(!p?.hf||p.cls?.craft||!(l>1e-6))return null;const k=HULL_AIM.dir,a=Math.round(d[0]/l*k),b=Math.round(d[1]/l*k),c=Math.round(d[2]/l*k),key=(a+k)*(2*k+1)**2+(b+k)*(2*k+1)+c+k;
+ let m=hullViews.get(p.hf);if(!m)hullViews.set(p.hf,m=new Map());/* by the height field, which the units of one type share: each unit's profile is a copy of its own */let r=m.get(key);if(!r){if(m.size>=8192)m.clear();m.set(key,r=hullViewAt(hullShape(p),norm([a,b,c])));}return r;
 }
-function hullAimAt(s,n){
+function hullViewAt(s,n){
  const h=Math.hypot(n[0],n[2]),right=h>1e-6?[n[2]/h,0,-n[0]/h]:[0,0,1]/* always level: the columns of the height field stand on one line of the picture */,up=cross(n,right),dx=2*s.hx/s.nx,dz=2*s.hz/s.nz,ext=v=>Math.abs(v[0])*s.hx+Math.abs(v[1])*s.hy+Math.abs(v[2])*s.hz,eu=ext(right),ev=ext(up),g=2*Math.max(eu,ev)/HULL_AIM.n;
  // The outline: every column of the hull's height field, drawn as it is seen, with an empty cell all round.
  const W=Math.max(1,Math.ceil(2*eu/g))+2,H=Math.max(1,Math.ceil(2*ev/g))+2,D=new Float64Array(W*H),ax=right[0]*dx/2,az=right[2]*dz/2,bx=up[0]*dx/2,bz=up[2]*dz/2,hu=Math.abs(ax)+Math.abs(az);
@@ -12619,8 +12625,70 @@ function hullAimAt(s,n){
  let top=0;for(let i=0;i<D.length;i++)if(D[i]>top)top=D[i];const least=Math.max(1,Math.sqrt(top)-1)**2;let u=0,v=0,best=Infinity;
  for(let b=1;b<H-1;b++)for(let a=1;a<W-1;a++)if(D[b*W+a]>=least){const x=(a-.5)*g-eu,y=(b-.5)*g-ev,e=x*x+y*y;if(e<best-1e-6){best=e;u=x;v=y;}}
  const at=[0,1,2].map(i=>right[i]*u+up[i]*v),step=s.R/64;let from=null,to=0;for(let r=s.R;r>=-s.R;r-=step){const c=at.map((w,i)=>w+n[i]*r),tb=hullTB(s,c);if(tb&&c[1]<=tb[0]&&c[1]>=tb[1]){if(from==null)from=r;to=r;}else if(from!=null)break;}
- const mid=from==null?0:(from+to)/2;return at.map((w,i)=>w+n[i]*mid);
+ const mid=from==null?0:(from+to)/2;return {at:at.map((w,i)=>w+n[i]*mid),u,v,right,up,outline:null};
 }
+// 2026-12-26 (user, to「艦隊戦の命中率：実際のシルエットで計算する」:「ABAで」,「進めて」; docs/gunnery-accuracy.md) The share of a Gaussian spread (sigma, m) about the place the guns are laid on
+// (view: hullView) that meets the ship's outline. off: how far the ship has left the place it was aimed at (gunAimOffset), in the ship's frame. Over each run of filled cells the spread is
+// integrated exactly (normalBelow).
+function hullShadowChance(p,view,sigma,off=null){
+ const {right,up}=view,{g,eu,ev,rows,runs}=hullOutline(p,view),cu=(off?view.u-dot(off,right):view.u)+eu,cv=(off?view.v-dot(off,up):view.v)+ev;
+ if(!(sigma>0)){const a=Math.floor(cu/g),b=Math.floor(cv/g);for(let i=0;i<runs.length;i+=3)if(runs[i]===a&&b>=runs[i+1]&&b<runs[i+2])return 1;return 0;}
+ const k=1/sigma,V=new Float64Array(rows+1);for(let b=0;b<=rows;b++)V[b]=normalBelow((b*g-cv)*k);
+ let sum=0,col=-2,w=0,edge=0;for(let i=0;i<runs.length;i+=3){const a=runs[i];if(a!==col){const lo=a===col+1?edge:normalBelow((a*g-cu)*k);col=a;edge=normalBelow(((a+1)*g-cu)*k);w=edge-lo;}if(w>0)sum+=w*(V[runs[i+2]]-V[runs[i+1]]);}
+ return clamp(sum,0,1);
+}
+// The outline in a view, drawn from the ship's columns (hullSkin): runs of filled cells, [column, first row, row after the last]. Column a covers (a..a+1) g - eu of the picture, row b (b..b+1) g - ev.
+function hullOutline(p,view){
+ const skin=hullSkin(p);if(view.outline?.skin===skin)return view.outline;
+ const {right,up}=view,{box:R,columns:K,drawn}=skin,r0=Math.abs(right[0]),r2=Math.abs(right[2]),p0=Math.abs(up[0]),p2=Math.abs(up[2]);let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;for(let q=0;q<8;q++){const w=[R[q&1?3:0],R[q&2?4:1],R[q&4?5:2]],a=dot(w,right),b=dot(w,up);u0=Math.min(u0,a);u1=Math.max(u1,a);v0=Math.min(v0,b);v1=Math.max(v1,b);}
+ const g=Math.max(u1-u0,v1-v0)/HULL_AIM.n,W=Math.max(1,Math.ceil((u1-u0)/g)),H=Math.max(1,Math.ceil((v1-v0)/g)),L=H+1,D=new Int32Array(W*L),runs=[];
+ // A cell of the picture is filled where its middle is covered (e0, e1: a middle on the line between two columns belongs to both, whatever the rounding: the bow-on view of a box had empty lines in it). Only the ends of each stretch are marked (one more there, one less beyond), and added up along the column.
+ const e0=.5+1e-4,e1=.5-1e-4;
+ for(let i=0;i<K.length;i+=6){const x=K[i],z=K[i+1],hu=r0*K[i+4]+r2*K[i+5],hv=p0*K[i+4]+p2*K[i+5],a=x*right[0]+z*right[2]-u0,b=x*up[0]+z*up[2]-v0,lo=up[1]*K[i+2],hi=up[1]*K[i+3],a0=Math.max(0,Math.ceil((a-hu)/g-e0)),a1=Math.min(W-1,Math.floor((a+hu)/g-e1)),b0=Math.max(0,Math.ceil((b+Math.min(lo,hi)-hv)/g-e0)),b1=Math.min(H-1,Math.floor((b+Math.max(lo,hi)+hv)/g-e1));
+  if(b1>=b0)for(let e=a0;e<=a1;e++){D[e*L+b0]++;D[e*L+b1+1]--;}}
+ for(let a=0;a<W;a++)for(let b=0,n=0,from=-1;b<L;b++){n+=D[a*L+b];if(n>0){if(from<0)from=b;}else if(from>=0){runs.push(a,from,b);from=-1;}}
+ if(drawn.length>=1024){for(const v of drawn)v.outline=null;drawn.length=0;}drawn.push(view);return view.outline={skin,g,eu:-u0,ev:-v0,rows:H,runs:Int16Array.from(runs)};
+}
+// The ship as columns, once per type: its plan in cells, each with the stretches of height the ship takes up there and how much of the cell they take up. columns: [middle x, z, height from, to, half its
+// extent in x, in z, ...], ship-centred. Of its skin (the triangles the
+// trial's bolts meet: surfaceShell, surface.bare) in square cells, HULL_AIM.n along the longer side; where the profile carries no skin, of its height field, whose cells of a 48th of the length draw the
+// ship larger (at 40 km 0 to 4 points more of the shots, 7 on the Providence and 12 on the Invisible Hand).
+const hullSkins=new WeakMap();
+function hullSkin(p){
+ const shell=surfaceShell(p.surface);if(!shell?.length){let r=hullSkins.get(p.hf);if(!r){const s=hullShape(p),cx=2*s.hx/s.nx,cz=2*s.hz/s.nz,K=[];for(let i=0;i<s.nx;i++)for(let j=0;j<s.nz;j++){const k=i*s.nz+j;if(s.top[k]>=s.bot[k])K.push((i+.5)*cx-s.hx,(j+.5)*cz-s.hz,s.bot[k],s.top[k],cx/2,cz/2);}
+  hullSkins.set(p.hf,r={box:[-s.hx,-s.hy,-s.hz,s.hx,s.hy,s.hz],columns:Float32Array.from(K),drawn:[]});}return r;}
+ const old=hullSkins.get(p.surface);if(old?.shell===shell&&old.length===shell.length)return old;
+ const sets=[shell];for(const b of p.surface.bare||[]){const T=b.r>0?bareTriangles(b):b.T||(b.shape?structTriangles(b.shape):null);if(T?.length)sets.push(T);}
+ const R=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const T of sets)for(let i=0;i<T.length;i++){const a=i%3,v=T[i];if(v<R[a])R[a]=v;if(v>R[a+3])R[a+3]=v;}
+ const c=Math.max(1e-3,R[3]-R[0],R[5]-R[2])/HULL_AIM.n,nx=Math.max(1,Math.ceil((R[3]-R[0])/c)),nz=Math.max(1,Math.ceil((R[5]-R[2])/c)),cells=new Array(nx*nz);
+ // Stretches closer together than a cell are one. Each keeps the extent of what lies in it: a cell that the skin only grazes is not drawn whole (the thin neck of a Munificent seen from above aslant took in
+ // up to 6 points more of the shots).
+ const at=(i,j,lo,hi,x0,x1,z0,z1)=>{const k=i*nz+j,q=cells[k];if(!q){cells[k]=[lo,hi,x0,x1,z0,z1];return;}let n=0;
+  for(let e=0;e<q.length;e+=6){if(lo<=q[e+1]+c&&hi>=q[e]-c){if(q[e]<lo)lo=q[e];if(q[e+1]>hi)hi=q[e+1];if(q[e+2]<x0)x0=q[e+2];if(q[e+3]>x1)x1=q[e+3];if(q[e+4]<z0)z0=q[e+4];if(q[e+5]>z1)z1=q[e+5];}else{if(n!==e)for(let m=0;m<6;m++)q[n+m]=q[e+m];n+=6;}}
+  q[n]=lo;q[n+1]=hi;q[n+2]=x0;q[n+3]=x1;q[n+4]=z0;q[n+5]=z1;q.length=n+6;};
+ // What lies between two lines across an axis (s: 1 beyond v, -1 before it) of a flat piece.
+ const cut=(P,ax,v,s)=>{const out=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],da=(a[ax]-v)*s,db=(b[ax]-v)*s;if(da>=0)out.push(a);if(da>0&&db<0||da<0&&db>0){const t=da/(da-db);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]);}}return out;};
+ for(const T of sets)for(let e=0;e+8<T.length;e+=9){
+  const ax=(T[e]-R[0])/c,ay=T[e+1],az=(T[e+2]-R[2])/c,bx=(T[e+3]-R[0])/c,by=T[e+4],bz=(T[e+5]-R[2])/c,dx=(T[e+6]-R[0])/c,dy=T[e+7],dz=(T[e+8]-R[2])/c,i0=Math.min(nx-1,Math.floor(Math.min(ax,bx,dx))),i1=Math.min(nx-1,Math.floor(Math.max(ax,bx,dx))),j0=Math.min(nz-1,Math.floor(Math.min(az,bz,dz))),j1=Math.min(nz-1,Math.floor(Math.max(az,bz,dz)));
+  if(i0>=i1&&j0>=j1){at(i1,j1,Math.min(ay,by,dy),Math.max(ay,by,dy),Math.min(ax,bx,dx),Math.max(ax,bx,dx),Math.min(az,bz,dz),Math.max(az,bz,dz));continue;}
+  const P=[[ax,ay,az],[bx,by,bz],[dx,dy,dz]];
+  for(let i=i0;i<=i1;i++){const S=cut(cut(P,0,i,1),0,i===nx-1?Infinity:i+1,-1);/* the last cell holds its far edge, whatever the rounding */if(S.length)for(let j=j0;j<=j1;j++){const Q=cut(cut(S,2,j,1),2,j===nz-1?Infinity:j+1,-1);if(!Q.length)continue;let lo=Infinity,hi=-Infinity,x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;for(const [x,y,z] of Q){if(y<lo)lo=y;if(y>hi)hi=y;if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z;}at(i,j,lo,hi,x0,x1,z0,z1);}}
+ }
+ const columns=[];for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const q=cells[i*nz+j];if(q)for(let e=0;e<q.length;e+=6)columns.push(R[0]+(q[e+2]+q[e+3])/2*c,R[2]+(q[e+4]+q[e+5])/2*c,q[e],q[e+1],(q[e+3]-q[e+2])/2*c,(q[e+5]-q[e+4])/2*c);}
+ const s={shell,length:shell.length,box:R,columns:Float32Array.from(columns),drawn:[]};hullSkins.set(p.surface,s);return s;
+}
+// A part without a skin (surface.bare) as triangles: a ball, a cylinder or a capsule of twelve sides.
+function bareTriangles(b){
+ const n=12,a=b.h>0?norm(b.a):[0,1,0],u=norm(cross(Math.abs(a[1])>.9?[1,0,0]:[0,1,0],a)),w=cross(a,u),h=b.h>0?b.h:0,ball=!(b.h>0)||b.round,rings=ball?[]:[[-h,0],[-h,b.r],[h,b.r],[h,0]],T=[];
+ if(ball)for(let i=0;i<=n;i++){const f=-Math.PI/2+Math.PI*i/n,x=Math.sin(f)*b.r,r=Math.cos(f)*b.r;if(i<=n/2)rings.push([x-h,r]);if(i>=n/2)rings.push([x+h,r]);}
+ const at=([x,r],i)=>{const f=2*Math.PI*i/n;return add(b.c,add(mul(a,x),add(mul(u,r*Math.cos(f)),mul(w,r*Math.sin(f)))));};
+ for(let q=1;q<rings.length;q++)for(let i=0;i<n;i++){const A=at(rings[q-1],i),B=at(rings[q-1],i+1),D=at(rings[q],i),E=at(rings[q],i+1);T.push(...A,...B,...E,...A,...E,...D);}
+ return T;
+}
+// The share of a normal distribution below z standard deviations, from a table in steps of 1/256 (to a millionth; reckoned out it took a twentieth of a fleet battle's step). The table is filled from the
+// complementary error function's rational Chebyshev fit (relative error under 1.2e-7).
+const NORMAL_BELOW=Float64Array.from({length:4098},(_,i)=>{const z=i/256-8,x=Math.abs(z)*Math.SQRT1_2,t=1/(1+.5*x),e=.5*t*Math.exp(-x*x-1.26551223+t*(1.00002368+t*(.37409196+t*(.09678418+t*(-.18628806+t*(.27886807+t*(-1.13520398+t*(1.48851587+t*(-.82215223+t*.17087277)))))))));return z>0?1-e:e;});
+function normalBelow(z){if(!(z>-8))return 0;if(z>=8)return 1;const q=(z+8)*256,i=Math.floor(q);return NORMAL_BELOW[i]+(NORMAL_BELOW[i+1]-NORMAL_BELOW[i])*(q-i);}
 const hullCell=(s,x,z)=>{const i=Math.floor((x+s.hx)/(2*s.hx)*s.nx),j=Math.floor((z+s.hz)/(2*s.hz)*s.nz);return i<0||i>=s.nx||j<0||j>=s.nz?-1:i*s.nz+j;};
 // The hull's top and bottom over a point of its frame, widened by m (the cells m to either side count too): [top,
 // bottom], or null over open space.
