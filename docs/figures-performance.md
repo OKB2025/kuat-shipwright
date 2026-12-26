@@ -2,6 +2,9 @@
 
 `Core.computeStats` (the design figures every designer open, trial without a cached record and fleet build of a
 custom design waits for) became 10–50× slower when the structural-material and exposed-surface systems landed.
+**2026-12-26 (#191):** `structuralMaterial` and the exposed surfaces are worked out from closed solids (Manifold) now; what is said below about
+their passes is the calculation of before, which stands in only where a body has no solid ([solids-2026-12-26.md](solids-2026-12-26.md)).
+
 The time is in three passes over the same geometry:
 
 - `structuralMaterial`: the incremental union of every structure with the hull. Each join clips the accumulated

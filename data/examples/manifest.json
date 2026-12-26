@@ -163,12 +163,12 @@
   },
   "dreadnaught": {
    "combat": {
-    "sha256": "f8a78083fe7bbf2dcfb0f7b2b07485b77e1df55f7f8aeacaa981de442f5d976c"
+    "sha256": "b864afbe28d78b182f49c72ce42ce9ac782094ab9d1db78144c38a6abbbefd57"
    },
    "design": {
-    "sha256": "cba8dbcf628e7116fbf069cdfc8f3f3f1f3abbc2853290f7ad9c0ff4ab61e189",
-    "jsonSha256": "c8b012c1b3b6baab8516eb5362ac7b3407db7a2c5b2a9d0f80cc9f432688b4ff",
-    "blueprintSha256": "e2ae87f3ac81006dffaa08e0fdf658a68a2ae2d0d7daf74c07b05b94112fc386"
+    "sha256": "786a08ad0aa24f65fe5d9db2dfac1caaec09bff4d45fa36d82ae601fca7ef9e3",
+    "jsonSha256": "f35049315e50e03cb073115d22441478cc225f02bacfc4d9de72fa451b4dda92",
+    "blueprintSha256": "e262dd33e0de90bfb618b852fdb2b6d049eb95b62b78a4e2ab1663110ebd1c77"
    },
    "listing": {
     "name": "Dreadnought-class Heavy Cruiser (TIE/ln)",
@@ -178,18 +178,18 @@
     "craft": false
    },
    "prepared": {
-    "sha256": "6604611d13b59d77ab3058279e93c26bfb1eb47d0e87238416a4b280d39f5658",
-    "jsonSha256": "040276019bae754d5571b3430f1390efdce17588eabb0c0f03afb2417731eeaa"
+    "sha256": "374241c66c76769c489b53fd89a4fc1ed9da33ef2ed167fb6b219f5c05fe0ebb",
+    "jsonSha256": "658b3f6bc3559a79f6e1d744d88aae99b676dc136804ee159463824427a06009"
    }
   },
   "dreadnaught_vwing": {
    "combat": {
-    "sha256": "32fa0d3ca8be77f66b6f0b80d4b43f214896b76dd0d859e8fa07fd661dd7c8f1"
+    "sha256": "45aa6ca5f667115137354a23cd73e007a1dd574046313ff271be84e330bce9f1"
    },
    "design": {
-    "sha256": "dc0efdce58692aaa91ba4c50f2741f6ccbd1b85dcd3fb422a1bb07cec4807d91",
-    "jsonSha256": "951ee06fc1cec8bb599eb6976cf8f02586a0c127795473928e8558cc8717708f",
-    "blueprintSha256": "5a68f92d4c35a68426a3d693f0b632f1351b4aa34d957aaa87132ca0e15ab5a2"
+    "sha256": "114b017e59c3260d24e4925cdd4259d06b054ebd903434f410ae83e3c58e5647",
+    "jsonSha256": "8951ca7962704023dc95bcbf5097dfd2b4fb102fe03532d8ca0b0adeb912a6e1",
+    "blueprintSha256": "15c08407c869e1998edf72ae03f12c315a09ef657c7e6ed6fb3423c90afa7cee"
    },
    "listing": {
     "name": "Dreadnought-class Heavy Cruiser (V-wing)",
@@ -199,8 +199,8 @@
     "craft": false
    },
    "prepared": {
-    "sha256": "de686a4c9043d4e1050cd370ae995e2dda8a56a89545ae24e6fd6d397fb910ee",
-    "jsonSha256": "149ab19a0e6370520360f6f5eddb79c5093c9092f88be2ac7cfcef418810561e"
+    "sha256": "1791f5a87d5921073b255236d46664997781ba68f07a7355abf59d428602e5e5",
+    "jsonSha256": "8a8c56885f38e6384ba3ca0a47972569d4aad5bf860105aa3d67780d271a2dd4"
    }
   },
   "droid_tri_fighter": {
@@ -247,8 +247,8 @@
     "blueprintSha256": "a3c7cd49f8dffb4056bc5dbe91e682519966e7a338c52f8b758c3bc7628a1fa0"
    },
    "prepared": {
-    "sha256": "4eedf96a8c6d7e1872e4e10d94d1e962d90ca3c63b0b1ca08fd2abd75e95266c",
-    "jsonSha256": "1a80aaca06f9a87a6e090ee01dc151a0cbf0b90176e7eeb65351007f8366242a"
+    "sha256": "f75376548e8f8a45650edd19d04769f1dcd18b011ad4d476dfb16b0d61816834",
+    "jsonSha256": "dd1f8fa4495085b0c0b25523931a9457148b0cf41b6897d96364fdfbcb61a55b"
    },
    "listing": {
     "name": "Imperial I-class Star Destroyer",
@@ -415,8 +415,8 @@
     "blueprintSha256": "630b0b8bf46f611bc7f2f5c3782780e193c7d70436982df8ade4b88b0de18644"
    },
    "prepared": {
-    "sha256": "ee444498fcf11b0145dcc760f12b8a55ca3f14d7f82200ac34be16d47c11cb6e",
-    "jsonSha256": "f54bb938e8af26f9a0a1192336e2596a10568b12040e538b56cd897860f118b7"
+    "sha256": "5680d118c7f897623642d493c8ca6dd8c7e9b1632b3021a5bf24b0a401e6a154",
+    "jsonSha256": "2f0d3948b2d9f54ca788606b05f17f29f4b5e1395e3238682bafc50a5fe08919"
    },
    "listing": {
     "name": "Tector-class Star Destroyer",

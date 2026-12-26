@@ -21,8 +21,8 @@ test('every bundled vehicle has its record, of its present design and by the pre
 });
 test('the walkers\' records say what the designs are',()=>{
  const a=bundled('at_at'),s=bundled('at_st');
- near(a.dims[0],27.4,.05,'length');near(a.dims[2],22.72,.05,'height');near(a.mass,17934,20,'mass');near(a.speed,2.05,.03,'speed');near(a.turn,5.3,.1,'turn');assert.deepEqual([a.legs,a.crew,a.seats],[4,5,40]);
- near(s.dims[2],9.09,.05,'height');near(s.mass,171,2,'mass');near(s.speed,2.3,.03,'speed');near(s.turn,16.6,.1,'turn');assert.deepEqual([s.legs,s.crew,s.seats],[2,2,0]);
+ near(a.dims[0],27.4,.05,'length');near(a.dims[2],22.72,.05,'height');near(a.mass,17904,20,'mass')/* 2026-12-26 #191 (expectation changed; the order of the calculation work, put into words by Claude and allowed by the user: 「体積の数え間違いもここで一緒に直す」): was 17,934 t; faces one body hides from another inside the same structure carry no armour any more */;near(a.speed,2.05,.03,'speed');near(a.turn,5.3,.1,'turn');assert.deepEqual([a.legs,a.crew,a.seats],[4,5,40]);
+ near(s.dims[2],9.09,.05,'height');near(s.mass,163,2,'mass')/* 2026-12-26 #191: was 171 t, for the same reason: 153.7 → 140.3 m² of outer faces, armour 96.6 → 88.2 t */;near(s.speed,2.3,.03,'speed');near(s.turn,16.6,.1,'turn');assert.deepEqual([s.legs,s.crew,s.seats],[2,2,0]);
  assert.deepEqual(plain(a.guns).map(g=>[g.n,Math.round(g.kt),g.range]),[[2,522,2972],[2,173,3406]]);assert.equal(s.guns.reduce((n,g)=>n+(g.ammo?0:g.n),0),5);assert.ok(s.guns.some(g=>g.ammo>0&&g.kt===0));
  for(const g of [a,s]){assert.ok(g.climb>10&&g.climb<35);assert.ok(g.wade>0&&g.wade<g.dims[2]/2);}
  // Its front is its strongest wall and its sides the weakest; the scout is thin all round.

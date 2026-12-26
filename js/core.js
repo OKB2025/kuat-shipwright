@@ -3529,6 +3529,18 @@ function solidFrom(api,id,V,F,S,turned=false){
 function solidMeshSum(V,F,o){let v=0;for(let i=0;i<F.length;i+=3){const a=F[i]*3,b=F[i+1]*3,c=F[i+2]*3,ax=V[a]-o[0],ay=V[a+1]-o[1],az=V[a+2]-o[2],bx=V[b]-o[0],by=V[b+1]-o[1],bz=V[b+2]-o[2],cx=V[c]-o[0],cy=V[c+1]-o[1],cz=V[c+2]-o[2];v+=ax*(by*cz-bz*cy)+ay*(bz*cx-bx*cz)+az*(bx*cy-by*cx);}return v/6;}
 function solidArraysBox(V,F){const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const n of F)for(let k=0;k<3;k++){const x=V[n*3+k];if(x<b[k])b[k]=x;if(x>b[k+3])b[k+3]=x;}return b;}
 const solidBoxesMeet=(a,b)=>a[0]<=b[3]&&b[0]<=a[3]&&a[1]<=b[4]&&b[1]<=a[4]&&a[2]<=b[5]&&b[2]<=a[5];
+// The triangles that meet at one edge, more than two of them (o: their places in F, where the edge starts), in pairs that bound the same matter: going round the edge, one comes into matter at a triangle on which the edge runs
+// back and leaves it at one on which it runs on. Where one body ends and another begins in the same plane, the first is left before the second is entered: two that touch there are two bodies, whose faces between them the union
+// takes away, and not one with a double wall inside.
+function solidEdgePairs(m,o){
+ const {V,F,N,eps}=m,turn=q=>q-q%3+(q+1)%3,first=F[o[0]],second=F[turn(o[0])],a=Math.min(first,second),b=Math.max(first,second),at=n=>[V[n*3],V[n*3+1],V[n*3+2]],A=at(a),f=frameAxis(sub(at(b),A));
+ const rows=o.map(q=>{const c=sub(at(F[turn(turn(q))]),A),x=dot(c,f.v),y=dot(c,f.w);return {q,on:F[q]===a,g:Math.atan2(y,x),h:Math.hypot(x,y)};});rows.sort((p,q)=>p.g-q.g||p.q-q.q);
+ // One plane: within the rounding of the corners. The round starts behind the widest gap, so that no such plane lies across its ends.
+ let start=0,wide=-1;rows.forEach((r,i)=>{const p=rows[(i+rows.length-1)%rows.length],d=i?r.g-p.g:r.g-p.g+2*Math.PI;if(d>wide){wide=d;start=i;}});const L=[...rows.slice(start),...rows.slice(0,start)],G=[];
+ L.forEach((r,i)=>{const p=L[i-1],d=p?(r.g-p.g+4*Math.PI)%(2*Math.PI):Infinity;if(p&&d<=Math.max(1e-6,4*eps/Math.max(eps,Math.min(r.h,p.h))))G[G.length-1].push(r);else G.push([r]);});
+ const way=G.flatMap(g=>[...g.filter(r=>r.on),...g.filter(r=>!r.on)]),open=[],late=[],out=[];for(const r of way)if(!r.on)open.push(r.q);else if(open.length)out.push([open.pop(),r.q]);else late.push(r.q);
+ for(const q of late)if(open.length)out.push([open.pop(),q]);return out;
+}
 // T as a closed mesh {V, F, S, b: its box, volume, area: of each triangle of T as it is in the mesh, holes: the lids it was given}; SOLID_NONE where none can be made (the caller then takes the older way for this body).
 function solidMesh(T){
  const kept=SOLID_MESHES.get(T);if(kept)return kept;const api=solidApi();if(!api)return SOLID_NONE;let out=SOLID_NONE;try{out=solidMeshMade(api,T);}catch(e){out=SOLID_NONE;}SOLID_MESHES.set(T,out);return out;
@@ -3540,7 +3552,8 @@ function solidMeshMade(api,T){
  for(const eps of [first,first*10,Math.max(first*10,size*1e-5)]){const q=solidWeld(T,eps),left=solidDivideEdges(q,eps);if(!m||left.length<open.length){m=q;open=left;m.eps=eps;}if(!open.length)break;}
  if(open.length&&!solidLids(api,m,open))return SOLID_NONE;
  // Bodies: what hangs together by edges.
- const {V,N}=m,n=m.S.length,area=new Float64Array(T.length/9);for(let i=0;i<n;i++)if(m.S[i]>=0){const [a,b,c]=[0,1,2].map(j=>m.F[i*3+j]*3);area[m.S[i]]+=Math.hypot((V[b+1]-V[a+1])*(V[c+2]-V[a+2])-(V[b+2]-V[a+2])*(V[c+1]-V[a+1]),(V[b+2]-V[a+2])*(V[c]-V[a])-(V[b]-V[a])*(V[c+2]-V[a+2]),(V[b]-V[a])*(V[c+1]-V[a+1])-(V[b+1]-V[a+1])*(V[c]-V[a]))/2;}const up=Int32Array.from({length:n},(_,i)=>i),find=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i;},edge=new Map();for(let i=0;i<n;i++)for(let j=0;j<3;j++){const a=m.F[i*3+j],b=m.F[i*3+(j+1)%3],k=a<b?a*N+b:b*N+a,o=edge.get(k);if(o===undefined)edge.set(k,i);else up[find(i)]=find(o);}
+ const {V,N}=m,n=m.S.length,area=new Float64Array(T.length/9);for(let i=0;i<n;i++)if(m.S[i]>=0){const [a,b,c]=[0,1,2].map(j=>m.F[i*3+j]*3);area[m.S[i]]+=Math.hypot((V[b+1]-V[a+1])*(V[c+2]-V[a+2])-(V[b+2]-V[a+2])*(V[c+1]-V[a+1]),(V[b+2]-V[a+2])*(V[c]-V[a])-(V[b]-V[a])*(V[c+2]-V[a+2]),(V[b]-V[a])*(V[c+1]-V[a+1])-(V[b+1]-V[a+1])*(V[c]-V[a]))/2;}const up=Int32Array.from({length:n},(_,i)=>i),find=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i;},edge=new Map();for(let i=0;i<n;i++)for(let j=0;j<3;j++){const a=m.F[i*3+j],b=m.F[i*3+(j+1)%3],k=a<b?a*N+b:b*N+a,o=edge.get(k);if(o===undefined)edge.set(k,[i*3+j]);else o.push(i*3+j);}
+ for(const o of edge.values())if(o.length===2)up[find(o[0]/3|0)]=find(o[1]/3|0);else for(const [p,q] of solidEdgePairs(m,o))up[find(p/3|0)]=find(q/3|0);
  const groups=new Map();for(let i=0;i<n;i++){const r=find(i);let g=groups.get(r);if(!g)groups.set(r,g={F:[],S:[]});g.F.push(m.F[i*3],m.F[i*3+1],m.F[i*3+2]);g.S.push(m.S[i]);}
  const bodies=[...groups.values()];for(const g of bodies){g.b=solidArraysBox(V,g.F);g.v=solidMeshSum(V,g.F,g.b);}const grown=bodies.filter(g=>g.v>0),sunk=bodies.filter(g=>g.v<0);if(!grown.length&&!sunk.length)return SOLID_NONE;
  let whole=null;if(sunk.length||grown.some((a,i)=>grown.some((b,j)=>j>i&&solidBoxesMeet(a.b,b.b))))whole=solidScope(keep=>{

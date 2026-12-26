@@ -31,6 +31,13 @@ test('a body made of bodies: their common room counts once, one turned inside ou
  near(v([box([0,0,0],[10,10,10]),box([10,0,0],[20,10,10])]),2000,'two side by side');
  near(v([box([0,0,0],[10,10,10]).slice(9)]),1000,'a face with a triangle missing is closed');assert.equal(K.solidMesh(own(K,SHEET)),K.SOLID_NONE,'a sheet is no body');
 });
+test('bodies of one mesh that touch, side by side with the edges of their ends in common, have no wall between them',()=>{
+ const area=T=>{const m=K.solidMesh(own(K,...T));let s=0;for(let i=0;i<m.F.length;i+=3){const [a,b,c]=[0,1,2].map(j=>[0,1,2].map(k=>m.V[m.F[i+j]*3+k])),e=b.map((v,k)=>v-a[k]),f=c.map((v,k)=>v-a[k]);s+=Math.hypot(e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0])/2;}return s;};
+ // The second one's end with its other diagonal: its triangles are not those of the first one's.
+ const A=box([0,0,0],[10,10,10]),B=box([10,0,0],[20,10,10]),end=t=>[0,3,6].every(o=>t[o]===10),rows=T=>Array.from({length:T.length/9},(_,i)=>T.slice(i*9,i*9+9)),rest=rows(B).filter(t=>!end(t)),other=[[10,0,0,10,10,10,10,10,0],[10,0,0,10,0,10,10,10,10]].flat();assert.equal(rest.length,10);
+ near(area([A]),600,'one');near(area([A,B]),1000,'two');near(area([A,rest.flat(),other]),1000,'two, their ends divided differently');near(area([A,B,box([20,0,0],[30,10,10])]),1400,'three');
+ near(area([A,box([10,10,0],[20,20,10])]),1200,'two that share an edge alone');near(area([box([0,0,0],[10,10,10]),box([10,2,2],[20,8,8])]),600+4*60,'a smaller one on a side');
+});
 test('what a body adds is what neither of two bodies before it holds, whichever of them covers which part',()=>{
  const A=own(K,box([0,0,0],[10,10,10])),B=own(K,box([10,0,0],[20,10,10])),T=own(K,box([5,2,2],[15,8,8])),U=own(K,box([5,2,2],[25,8,8])),far=own(K,box([50,0,0],[60,10,10])),row=(T,V=K.solidMesh(T).volume)=>({T,V});
  const r=added(K,[A],[row(B),row(T),row(U),row(far)]);near(r[0],1000);assert.equal(r[1],0,'inside the two together');near(r[2],5*36,'what stands out of them');assert.equal(r[3],1000,'far off: its own volume, unrounded');

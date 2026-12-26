@@ -22,7 +22,7 @@ test('any change of the geometry works the material out again; a record with ano
  assert.equal(C.cleanStructuralRecord({v:C.STRUCTURAL_RECORD_VERSION,key:'k',steps:[1,2]}).steps.length,2);
 });
 // Save-format review 2026-11-27: version 1 fed the words straight into FNV, so two sign flips, or a coordinate doubled, could keep the key.
-test('the key tells apart two sign flips and a doubled coordinate (since version 2)',()=>{
+test('the key tells apart two sign flips and a doubled coordinate (version 2)',()=>{
  const T=[1,2,3,4,5,6,7,8,9],k=t=>C.structuralRecordKey([],[{p:{id:1},T:t,bulk:true}]);assert.equal(C.STRUCTURAL_RECORD_VERSION,3)/* 2026-12-26 #191 (expectation changed; the order of the calculation work, put into words by Claude and allowed by the user: 「#191として、設計の「重なりを除いた体積」と「外に出ている面」の計算をManifoldにまとめる。体積の数え間違いもここで一緒に直す。」): was 2; the volumes are worked out from closed solids, so a record of version 2 is not used */;
  const flip=T.slice();flip[0]=-flip[0];flip[4]=-flip[4];assert.notEqual(k(flip),k(T),'two sign flips');assert.notEqual(k(T.map(v=>v*2)),k(T),'doubled');
  const swapped=T.map((v,i)=>i%3===2?-v:v);assert.notEqual(C.structuralRecordKey(swapped,[{p:{id:1},T,bulk:true}]),C.structuralRecordKey(T,[{p:{id:1},T:swapped,bulk:true}]),'the hull and a part mirrored in turn');
