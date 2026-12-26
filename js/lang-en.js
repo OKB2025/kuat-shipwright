@@ -161,6 +161,7 @@ root.KS_EN={
  "接続状態": "Attachment",
  "接続済み": "Connected",
  "接続済み（装備と重なり）": "Connected (overlaps equipment)",
+ "接続済み（形に問題あり）": "Connected (shape needs repair)",
  "付属の区画": "Attached compartments",
  "浮いている": "Detached",
  "未接続": "Disconnected",
