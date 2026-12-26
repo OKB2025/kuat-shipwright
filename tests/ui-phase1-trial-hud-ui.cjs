@@ -9,7 +9,7 @@ const hudSource=extract('trialHudHTML');
 // The pad is the markup from its opening tag up to the next top-level HUD element.
 // 2026-12-22 #181 (user「車両の試験は地上で行って。」): a vehicle's trial on the ground shares this markup. The pad takes a class when a vehicle without nozzles
 // has no throttle to show, and the words of the rudder and of the level button are the vehicle's there; a ship's stay as they were.
-const PAD=`<div class="th-left" data-th-left><div class="th-card th-pad\${still?' still':''}">`;
+const PAD=`<div class="th-left" data-th-left><div class="th-card th-pad\${still?' still':drive?' drive':''}">`;/* 2026-12-26 and a class where the lever is gone */
 const padMarkup=hudSource.slice(hudSource.indexOf(PAD),hudSource.indexOf('<div class="th-stick"'));
 
 test('4a the rudder gauge sits in its own bar under the helm pad, in the left helm column',()=>{
