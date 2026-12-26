@@ -16,8 +16,8 @@ function boxes(list){const T=[];for(const [x0,y0,z0,x1,y1,z1] of list){const v=(
  const lo=[0,1,2].map(i=>Math.min(...list.map(b=>b[i]))),hi=[0,1,2].map(i=>Math.max(...list.map(b=>b[i+3]))),s=[0,1,2].map(i=>2*Math.max(-lo[i],hi[i])),nx=48,nz=12;
  return {len:s[0],height:s[1],width:s[2],cls:{},hf:{nx,nz,s,t:'/'.repeat(nx*nz),b:'B'.repeat(nx*nz)},surface:{shell:Float32Array.from(T),patches:[]}};}
 const D0=20000,gun={acc:.7041666666666667,fireControl:true},spread=(d=D0)=>d*C.gunDispersion(gun,40000,1)*C.aimSpread(.5),chance=(p,n,d=D0,t={})=>C.gunHitChance({pos:n.map(v=>v*d),p:gun,aim:.5},{p,pos:[0,0,0],yaw:0,...t},d,40000,1);
-test('the normal distribution the shares are taken from is right to a ten-millionth',()=>{
- for(const z of [-6,-3.3,-2,-1,-.4,-.01,0,.01,.7,1.5,2.6,5])near(X.normalBelow(z),below(z),2e-7,'below '+z);assert.equal(X.normalBelow(-40),0);assert.equal(X.normalBelow(40),1);
+test('the normal distribution the shares are taken from is right to a millionth',()=>{
+ for(const z of [-6,-3.3012,-2,-1.0017,-.4,-.01,0,.01,.7,1.5,2.6,5])near(X.normalBelow(z),below(z),6e-7,'below '+z);assert.equal(X.normalBelow(-40),0);assert.equal(X.normalBelow(40),1);
 });
 test('a box is hit as its own rectangle is: the product of the two shares, from the side, the bow, above and aslant',()=>{
  const L=1000,H=200,W=400,p=boxes([[-L/2,-H/2,-W/2,L/2,H/2,W/2]]),s=spread(),share=w=>2*below(w/2/s)-1;

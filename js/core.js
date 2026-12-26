@@ -12641,12 +12641,12 @@ function hullShadowChance(p,view,sigma,off=null){
 function hullOutline(p,view){
  const skin=hullSkin(p);if(view.outline?.skin===skin)return view.outline;
  const {right,up}=view,{box:R,cx,cz,columns:K,drawn}=skin;let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;for(let q=0;q<8;q++){const w=[R[q&1?3:0],R[q&2?4:1],R[q&4?5:2]],a=dot(w,right),b=dot(w,up);u0=Math.min(u0,a);u1=Math.max(u1,a);v0=Math.min(v0,b);v1=Math.max(v1,b);}
- const g=Math.max(u1-u0,v1-v0)/HULL_AIM.n,W=Math.max(1,Math.ceil((u1-u0)/g)),H=Math.max(1,Math.ceil((v1-v0)/g)),D=new Uint8Array(W*H),hu=(Math.abs(right[0])*cx+Math.abs(right[2])*cz)/2,hv=(Math.abs(up[0])*cx+Math.abs(up[2])*cz)/2,runs=[];
- // A cell of the picture is filled where its middle is covered (e0, e1: a middle on the line between two columns belongs to both, whatever the rounding: the bow-on view of a box had empty lines in it).
+ const g=Math.max(u1-u0,v1-v0)/HULL_AIM.n,W=Math.max(1,Math.ceil((u1-u0)/g)),H=Math.max(1,Math.ceil((v1-v0)/g)),L=H+1,D=new Int32Array(W*L),hu=(Math.abs(right[0])*cx+Math.abs(right[2])*cz)/2,hv=(Math.abs(up[0])*cx+Math.abs(up[2])*cz)/2,runs=[];
+ // A cell of the picture is filled where its middle is covered (e0, e1: a middle on the line between two columns belongs to both, whatever the rounding: the bow-on view of a box had empty lines in it). Only the ends of each stretch are marked (one more there, one less beyond), and added up along the column.
  const e0=.5+1e-4,e1=.5-1e-4;
  for(let i=0;i<K.length;i+=4){const x=K[i],z=K[i+1],a=x*right[0]+z*right[2]-u0,b=x*up[0]+z*up[2]-v0,lo=up[1]*K[i+2],hi=up[1]*K[i+3],a0=Math.max(0,Math.ceil((a-hu)/g-e0)),a1=Math.min(W-1,Math.floor((a+hu)/g-e1)),b0=Math.max(0,Math.ceil((b+Math.min(lo,hi)-hv)/g-e0)),b1=Math.min(H-1,Math.floor((b+Math.max(lo,hi)+hv)/g-e1));
-  for(let e=a0;e<=a1;e++)for(let q=e*H+b0,z=e*H+b1;q<=z;q++)D[q]=1;}
- for(let a=0;a<W;a++)for(let b=0;b<H;b++)if(D[a*H+b]){const from=b;while(b<H&&D[a*H+b])b++;runs.push(a,from,b);}
+  if(b1>=b0)for(let e=a0;e<=a1;e++){D[e*L+b0]++;D[e*L+b1+1]--;}}
+ for(let a=0;a<W;a++)for(let b=0,n=0,from=-1;b<L;b++){n+=D[a*L+b];if(n>0){if(from<0)from=b;}else if(from>=0){runs.push(a,from,b);from=-1;}}
  if(drawn.length>=1024){for(const v of drawn)v.outline=null;drawn.length=0;}drawn.push(view);return view.outline={skin,g,eu:-u0,ev:-v0,rows:H,runs:Int16Array.from(runs)};
 }
 // The ship as columns, once per type: its plan in cells of cx by cz, each with the stretches of height the ship takes up there. columns: [x, z, from, to, ...], ship-centred. Of its skin (the triangles the
@@ -12681,8 +12681,10 @@ function bareTriangles(b){
  for(let q=1;q<rings.length;q++)for(let i=0;i<n;i++){const A=at(rings[q-1],i),B=at(rings[q-1],i+1),D=at(rings[q],i),E=at(rings[q],i+1);T.push(...A,...B,...E,...A,...E,...D);}
  return T;
 }
-// The share of a normal distribution below z standard deviations (the complementary error function's rational Chebyshev fit, relative error under 1.2e-7).
-function normalBelow(z){if(z<-8)return 0;if(z>8)return 1;const x=Math.abs(z)*Math.SQRT1_2,t=1/(1+.5*x),e=.5*t*Math.exp(-x*x-1.26551223+t*(1.00002368+t*(.37409196+t*(.09678418+t*(-.18628806+t*(.27886807+t*(-1.13520398+t*(1.48851587+t*(-.82215223+t*.17087277)))))))));return z>0?1-e:e;}
+// The share of a normal distribution below z standard deviations, from a table in steps of 1/256 (to a millionth; reckoned out it took a twentieth of a fleet battle's step). The table is filled from the
+// complementary error function's rational Chebyshev fit (relative error under 1.2e-7).
+const NORMAL_BELOW=Float64Array.from({length:4098},(_,i)=>{const z=i/256-8,x=Math.abs(z)*Math.SQRT1_2,t=1/(1+.5*x),e=.5*t*Math.exp(-x*x-1.26551223+t*(1.00002368+t*(.37409196+t*(.09678418+t*(-.18628806+t*(.27886807+t*(-1.13520398+t*(1.48851587+t*(-.82215223+t*.17087277)))))))));return z>0?1-e:e;});
+function normalBelow(z){if(!(z>-8))return 0;if(z>=8)return 1;const q=(z+8)*256,i=Math.floor(q);return NORMAL_BELOW[i]+(NORMAL_BELOW[i+1]-NORMAL_BELOW[i])*(q-i);}
 const hullCell=(s,x,z)=>{const i=Math.floor((x+s.hx)/(2*s.hx)*s.nx),j=Math.floor((z+s.hz)/(2*s.hz)*s.nz);return i<0||i>=s.nx||j<0||j>=s.nz?-1:i*s.nz+j;};
 // The hull's top and bottom over a point of its frame, widened by m (the cells m to either side count too): [top,
 // bottom], or null over open space.
