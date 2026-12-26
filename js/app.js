@@ -19648,14 +19648,14 @@ function gsOpen(b, o = {}) {
  const was = {cam: JSON.parse(JSON.stringify(view.cam)), off: [...view.off], scale: view.renderScale, sys: SYSTEMS.gs, trial: Object.fromEntries(GS_BORROWS.map(k => [k, trial[k]]))}, like = Object.values(SYSTEMS).find(s => s.key !== 'gs' && !s.noBody && s.planet?.kind === kind && !s.planet.ring);
  const S = o.sys || like || SYSTEMS.coruscant, sun = tv.norm(Array.isArray(S.sun) ? S.sun : S.sun?.dir || [-.384, .5, .776]);
  SYSTEMS.gs = {...S, key: 'gs', noBody: false, planet: {...S.planet, kind, look: S.planet.kind === kind ? S.planet.look : null}, sun: sun[1] > .25 ? sun : tv.norm([sun[0], .42, sun[2]])/* a battle is fought by day */};
- Object.assign(gs, {on: true, b, land, was, time: b.time + (b.acc || 0), last: 0, hud: 0, seen: new WeakSet(b.fx || []), fell: new WeakSet(b.falls || []), figs: new Map(), cars: new Map(), downed: new Map(), dead: [], flights: [], assets: new Map(), landers: new Map(), pend: [], buf: {}, focus: [1500, 1300], h: null, touched: 0, follow: null, prey: null, trees: null, frameMs: 0});
+ Object.assign(gs, {on: true, b, land, was, time: b.time + (b.acc || 0), last: 0, hud: 0, seen: new WeakSet(b.fx || []), fell: new WeakSet(b.falls || []), figs: new Map(), cars: new Map(), downed: new Map(), dead: [], flights: [], assets: new Map(), landers: new Map(), pend: [], buf: {}, focus: [1500, 1300], h: null, touched: 0, follow: null, prey: null, trees: null, frameMs: 0, soldiers: !!view.canSoldiers?.(), ...gsAmple()});
  Object.assign(trial, {ground: true, landUV: land.site.uv, sysKey: 'gs', P: gsAt(1500, 1300, 0), t: 0, fx: [], puffs: [], dying: [], wrecks: [], blasts: [], shocks: [], bolts: [], vbolts: [], cbolts: [], missiles: [], battle: null, asset: null, field: land.site.uv ? null : {u: 0, v: 0, r: TRIAL_FIELD}, ruins: null, air0: 0, low: false, turrets: [], booms: [], wounds: [], chart: null, foeCraft: [], ownCraft: [], foeMissiles: [], craftGhosts: [], cord: [], targets: [], drones: []});
  view.off = [0, 0, 0]; view.renderScale = 1; view.cam = {...view.cam, target: [0, 0, 0], ortho: false, th: Math.PI / 2, ph: 1.12, r: 620}; delete view.cam.near; view.dropWorld?.(); document.body.classList.add('gnd-3d');
  gsModels(); gsStart(); return true;
 }
 function gsClose() {
  if (!gs.on) return; gs.on = false; document.body.classList.remove('gnd-3d'); const w = gs.was;
- if (view) { view.setFigures?.([]); for (const n of ['trialBolts', 'trialFx', 'trialPuff', 'trialCraft']) view.setPoints?.(n, new Float32Array(0), new Uint8Array(0), new Float32Array(0)); view.setPuffs?.('trialPuffs', []); view.setShocks?.('trialShocks', []); view.setShocks?.('trialFlashes', []); view.dropWorld?.(); view.cam = w.cam; view.off = w.off; view.renderScale = w.scale; }
+ if (view) { view.setFigures?.([]); view.setSoldiers?.([]); for (const n of ['trialBolts', 'trialFx', 'trialPuff', 'trialCraft']) view.setPoints?.(n, new Float32Array(0), new Uint8Array(0), new Float32Array(0)); view.setPuffs?.('trialPuffs', []); view.setShocks?.('trialShocks', []); view.setShocks?.('trialFlashes', []); view.dropWorld?.(); view.cam = w.cam; view.off = w.off; view.renderScale = w.scale; }
  Object.assign(trial, {fx: [], puffs: [], dying: [], wrecks: [], blasts: [], shocks: []}); if (typeof wreckForget === 'function') wreckForget(); Object.assign(trial, w.trial); if (w.sys) SYSTEMS.gs = w.sys; else delete SYSTEMS.gs;
  for (const k of Object.keys(gs)) if (k !== 'on') delete gs[k]; fleetPrune(); if (view?.fleetCache) view.pruneFleet(new Set([...view.fleetCache.keys()].filter(k => !String(k).startsWith('gs:')))); requestDraw();
 }
@@ -19687,17 +19687,20 @@ const GS_HULL = {empire: [.55, .57, .60], republic: [.72, .72, .70], cis: [.55, 
 const gsFac = f => R.isCustomFaction?.(f) ? R.factionBase(f) : f;
 // How a vehicle without a design is drawn.
 function gsShape(u) { if (u.kind === 'fort') return u.key === 'keep' ? 'keep' : 'fort'; const p = u.prof, legs = p?.legs ?? +(/legs(\d)/.exec(p?.drive || '')?.[1] || 0); return legs >= 6 ? 'walker6' : legs >= 3 ? 'walker4' : legs ? 'walker2' : p?.drive === 'wheels' ? 'wheeled' : p?.drive === 'repulsor' && (p.dims?.[0] || 6) < 6.5 ? 'speeder' : 'tank'; }
+// How many men one soldier stands for: one, until there are more than the picture holds. It changes in steps, not with every man lost.
+function gsShare(need) { if (!(gs.share >= need) || need < .95 || need < gs.share / 1.25) gs.share = need <= 1 ? 1 : need * 1.08; return gs.share; }
 // Every unit's figures follow its strength: those that are gone fall where they stand, new ones come from where the unit is being set down.
 function gsCount() {
- const b = gs.b, phone = gsPhone(), all = b.units.reduce((n, u) => n + (u.kind === 'inf' && u.landed ? u.n : 0), 0), per = Math.max(GS.men[phone ? 1 : 0], all / GS.most[phone ? 1 : 0]);
+ if (gs.soldiers && view.pman === null) { gs.soldiers = false; for (const [id, g] of gs.figs) if (g.u.kind === 'inf') gs.figs.delete(id); }/* a page that came back without them */
+ const b = gs.b, phone = gsPhone(), all = b.units.reduce((n, u) => n + (u.kind === 'inf' && u.landed ? u.n : 0), 0), per = gs.soldiers ? gsShare(all / gs.cap) : Math.max(GS.men[phone ? 1 : 0], all / GS.most[phone ? 1 : 0]);
  for (const u of b.units) {
-  let g = gs.figs.get(u.id); if (!u.landed && !g) continue; if (!g) gs.figs.set(u.id, g = {u, list: [], at: [...u.pos], h: u.heading, v: 0, n: u.kind === 'fort' ? 1 : null, shape: u.kind === 'inf' ? u.droid ? 'droid' : 'trooper' : gsShape(u), dims: u.kind === 'inf' ? [.5, .6, u.droid ? 1.93 : 1.83] : u.kind === 'fort' ? u.key === 'keep' ? [60, 60, 18] : [14, 14, 6] : u.prof.dims || R.VEHICLES[u.key]?.dims || [6, 3, 3], vmax: u.kind === 'inf' ? u.P.speed : u.kind === 'fort' ? 0 : u.prof.speedMs || u.prof.speed / 3.6});
+  let g = gs.figs.get(u.id); if (!u.landed && !g) continue; if (!g) gs.figs.set(u.id, g = {u, list: [], at: [...u.pos], h: u.heading, v: 0, n: u.kind === 'fort' ? 1 : null, shape: u.kind === 'inf' ? u.droid ? 'droid' : 'trooper' : gsShape(u), dims: u.kind === 'inf' ? [.5, .6, u.droid ? 1.93 : 1.83] : u.kind === 'fort' ? u.key === 'keep' ? [60, 60, 18] : [14, 14, 6] : u.prof.dims || R.VEHICLES[u.key]?.dims || [6, 3, 3], vmax: u.kind === 'inf' ? u.P.speed : u.kind === 'fort' ? 0 : u.prof.speedMs || u.prof.speed / 3.6}); if (gs.soldiers && u.kind === 'inf' && !g.army) g.army = gsArmy(u);
   if (u.line) { gsCars(g); continue; }
-  const want = u.kind === 'inf' ? Math.ceil(u.n / per - 1e-9) : u.kind === 'fort' ? u.n > 0 ? 1 : 0 : u.n, lost = g.lost ?? 0;
-  while (g.list.length > want) { const k = u.kind === 'inf' ? Math.floor(Math.random() * g.list.length) : 0; gsFall(g, g.list.splice(k, 1)[0]); }
+  const want = u.kind === 'inf' ? Math.ceil(u.n / per - 1e-9) : u.kind === 'fort' ? u.n > 0 ? 1 : 0 : u.n, lost = g.lost ?? 0; let fell = g.army && g.per && g.per !== per ? Math.round(((g.men ?? u.n) - u.n) / per) : Infinity;/* of those that go when the share changes, only as many fall as were lost */
+  while (g.list.length > want) { const k = u.kind === 'inf' ? Math.floor(Math.random() * g.list.length) : 0, f = g.list.splice(k, 1)[0]; if (fell-- > 0) gsFall(g, f); else { f.gone = trial.t; f.quiet = true; gs.dead.push(f); } }
   // (soldiers fall one by one as the count goes down, and the ranks close up behind them)
   if (g.list.length < want) { const out = gsExit(u); while (g.list.length < want) { const f = gsNew(g, g.list.length, out); g.list.push(f); if (out?.n > 0) out.n++; } }
-  g.per = per; g.lost = lost;
+  g.per = per; g.men = u.n; g.lost = lost;
  }
  for (const [id, f] of gs.cars) if (f.car.gone != null) { gs.cars.delete(id); gs.downed.set(id, f); gsFall(f.g, f); }
  for (const [id, f] of gs.downed) if (trial.t - f.gone > GS.lie) gs.downed.delete(id);/* the shots that were on their way to it have come */
@@ -19713,8 +19716,8 @@ function gsCars(g) {
 }
 let gsIds = 0;
 function gsNew(g, i, out, car = null) {
- const u = g.u, s = gsSlot(u, i, g.dims), c = Math.cos(g.h), d = Math.sin(g.h), at = out ? out.place(gs.outs = (gs.outs || 0) + 1, g.dims) : car ? [car.x, car.y] : [g.at[0] + s[0] * c - s[1] * d, g.at[1] + s[0] * d + s[1] * c], f = {id: ++gsIds, g, x: at[0], y: at[1], h: out ? out.h : car ? car.h : g.h, v: 0, ph: Math.random() * 6.28, jx: gsRnd(-1.6, 1.6), jy: gsRnd(-1.6, 1.6), fall: 0, fade: 1, up: null, hy: null, seed: Math.random(), wait: out && u.kind === 'inf' ? Math.random() * 2 : 0};
- if (out?.L) f.from = out.L; return f;
+ const u = g.u, s = g.army ? gsRank(g, i) : gsSlot(u, i, g.dims), c = Math.cos(g.h), d = Math.sin(g.h), at = out ? out.place(gs.outs = (gs.outs || 0) + 1, g.dims) : car ? [car.x, car.y] : [g.at[0] + s[0] * c - s[1] * d, g.at[1] + s[0] * d + s[1] * c], f = {id: ++gsIds, g, x: at[0], y: at[1], h: out ? out.h : car ? car.h : g.h, v: 0, ph: Math.random() * 6.28, jx: gsRnd(-1.6, 1.6), jy: gsRnd(-1.6, 1.6), fall: 0, fade: 1, up: null, hy: null, seed: Math.random(), wait: out && u.kind === 'inf' ? Math.random() * 2 : 0};
+ if (g.army) gsEnlist(g, f, i); if (out?.L) f.from = out.L; return f;
 }
 // The landing craft a unit comes out of just now: its men and vehicles start in its hold and walk down the ramp.
 function gsExit(u, at = null) {
@@ -19722,7 +19725,7 @@ function gsExit(u, at = null) {
  return {L, h: l.heading, n: 1, place: (k, d) => { const a = back - (d[0] > 4 ? 0 : (k * 1.7) % 9), b = d[0] > 4 ? 0 : ((k * 2.399) % 1 - .5) * Math.min(5, (L?.wide || 6) * .6); return [l.at[0] + a * c - b * s, l.at[1] + a * s + b * c]; }};
 }
 function gsFall(g, f) {
- const u = g.u; f.gone = trial.t; if (u.kind === 'inf') { f.fall = 1e-3; gs.dead.push(f); return; }
+ const u = g.u; f.gone = trial.t; if (u.kind === 'inf') { f.fall = 1e-3; if (f.man) f.die = gsDeath(f); gs.dead.push(f); return; }
  const p = gsAt(f.x, f.y, (f.hy ?? 0) + g.dims[2] * .5), up = tv.norm(p), L = Math.max(g.dims[0], g.dims[2]);
  if (f.walk && !f.walk.w.wheels && f.asset && trial.dying.length < DEATH.most) { gsDie(f); return; }
  fxGreat(p, [0, 0, 0], L, {k: 1, up, chain: 4, spread: .3}); sndAt('explosion_large', p, {gain: .8, near: 300, far: 9000}); f.fall = 1e-3; f.wreck = true; gs.dead.push(f);
@@ -19743,14 +19746,14 @@ function gsMove(dt) {
   const u = g.u, dx = u.pos[0] - g.at[0], dy = u.pos[1] - g.at[1], d = Math.hypot(dx, dy);
   // The unit's middle, moved by Core once a second, glides after it; its front turns the way it goes.
   if (d > 200) g.at = [...u.pos]; else if (d > 1e-3) { const s = Math.min(d, Math.max(g.vmax * 1.15, d * .8) * dt); g.at[0] += dx / d * s; g.at[1] += dy / d * s; g.v = s / Math.max(1e-6, dt); } else g.v = 0;
-  const foe = u.kind !== 'fort' && !u.moving && u.target && b.units.find(x => x.id === u.target), to = d > 1.5 ? Math.atan2(dy, dx) : foe ? Math.atan2(foe.pos[1] - g.at[1], foe.pos[0] - g.at[0]) : u.heading; g.h += C.clamp(gsWrap(to - g.h), -.9 * dt, .9 * dt); const c = Math.cos(g.h), s = Math.sin(g.h);
+  const foe = u.kind !== 'fort' && !u.moving && u.target && b.units.find(x => x.id === u.target), to = d > 1.5 ? Math.atan2(dy, dx) : foe ? Math.atan2(foe.pos[1] - g.at[1], foe.pos[0] - g.at[0]) : u.heading; g.h += C.clamp(gsWrap(to - g.h), -.9 * dt, .9 * dt); const c = Math.cos(g.h), s = Math.sin(g.h), hide = g.army && gsHides(g);
   g.list.forEach((f, i) => {
-   const q = gsSlot(u, i, g.dims); let tx = g.at[0] + (q[0] + f.jx) * c - (q[1] + f.jy) * s, ty = g.at[1] + (q[0] + f.jx) * s + (q[1] + f.jy) * c, dir = g.h; if (u.kind === 'fort') { f.x = u.pos[0]; f.y = u.pos[1]; f.h = u.heading; return; }
-   if (f.from) { const r = gsRampWay(f, tx, ty); if (r) { [tx, ty] = r; dir = f.from.l.heading; } }
+   const q = g.army ? gsRank(g, i) : gsSlot(u, i, g.dims); let tx = g.at[0] + (q[0] + f.jx) * c - (q[1] + f.jy) * s, ty = g.at[1] + (q[0] + f.jx) * s + (q[1] + f.jy) * c, dir = g.h; if (u.kind === 'fort') { f.x = u.pos[0]; f.y = u.pos[1]; f.h = u.heading; return; }
+   if (hide && !f.from) { const h = gsBehind(hide, i); if (h) [tx, ty, dir] = h; } if (f.from) { const r = gsRampWay(f, tx, ty); if (r) { [tx, ty] = r; dir = f.from.l.heading; } }
    if (f.walk) gsWalk(f, tx, ty, dir, dt); else gsGo(f, tx, ty, dir, dt);
   });
  }
- for (const f of gs.dead) { const age = trial.t - f.gone; f.fall = Math.min(1, age / (f.wreck ? 2.2 : .55)); f.fade = C.clamp((f.wreck ? 200 : GS.lie) + 6 - age, 0, 6) / 6; f.v = 0; if (f.wreck && age < 60 && (f.smoke = (f.smoke || 0) - dt) <= 0) { f.smoke = .5; const L = f.g.dims[0], p = gsAt(f.x, f.y, (f.hy ?? 0) + f.g.dims[2] * .4); fxPuff({pos: p, vel: tv.scale(tv.norm(p), 2.5), max: gsRnd(3, 5), r0: L * .12, r1: L * gsRnd(.35, .6), heat: .3, fire: .4, cool: .2, drag: .6, rise: 1.4, k: .5}); } }
+ for (const f of gs.dead) { const age = trial.t - f.gone; f.fall = Math.min(1, age / (f.wreck ? 2.2 : .55)); f.fade = f.quiet ? Math.max(0, 1 - age) : C.clamp((f.wreck ? 200 : GS.lie) + 6 - age, 0, 6) / 6; f.v = 0; if (f.quiet) { f.fall = 0; continue; } if (f.wreck && age < 60 && (f.smoke = (f.smoke || 0) - dt) <= 0) { f.smoke = .5; const L = f.g.dims[0], p = gsAt(f.x, f.y, (f.hy ?? 0) + f.g.dims[2] * .4); fxPuff({pos: p, vel: tv.scale(tv.norm(p), 2.5), max: gsRnd(3, 5), r0: L * .12, r1: L * gsRnd(.35, .6), heat: .3, fire: .4, cool: .2, drag: .6, rise: 1.4, k: .5}); } }
  gs.dead = gs.dead.filter(f => f.fade > 0);
 }
 // A platoon's vehicles, between where Core had them a second ago and where it has them now (by the clock of the picture, which runs that second behind). g.at, their middle, is where the platoon's mark stands.
@@ -19767,12 +19770,12 @@ function gsPlatoon(g, dt) {
 // The battle has gone on without the picture for a while: every vehicle stands where it is now.
 function gsSettle() { for (const f of gs.cars.values()) { f.x = f.car.x; f.y = f.car.y; f.h = f.car.h; f.v = 0; f.hy = f.from = null; f.walk = f.stands = f.asset = f.rig = null; } }
 // Out of the hold: straight down the ramp, then to its place.
-function gsRampWay(f, tx, ty) { const l = f.from.l, c = Math.cos(l.heading), s = Math.sin(l.heading), a = (f.x - l.at[0]) * c + (f.y - l.at[1]) * s, end = f.from.foot + f.g.dims[0] * .6; if (a >= end || gs.time > l.t3 + 60) { f.from = null; return null; } const side = f.g.dims[0] > 4 ? 0 : C.clamp(-(f.x - l.at[0]) * s + (f.y - l.at[1]) * c, -f.from.wide * .4, f.from.wide * .4), go = a + 30; return [l.at[0] + go * c - side * s, l.at[1] + go * s + side * c]; }
+function gsRampWay(f, tx, ty) { const l = f.from.l, c = Math.cos(l.heading), s = Math.sin(l.heading), a = (f.x - l.at[0]) * c + (f.y - l.at[1]) * s, end = f.from.foot + f.g.dims[0] * .6; if (a >= end || gs.time > l.t3 + 60) { f.from = null; if (f.man && f.seed < .3) { f.hop = trial.t; f.wait = .9; f.v = 0; }/* some jump the last step */ return null; } const side = f.g.dims[0] > 4 ? 0 : C.clamp(-(f.x - l.at[0]) * s + (f.y - l.at[1]) * c, -f.from.wide * .4, f.from.wide * .4), go = a + 30; return [l.at[0] + go * c - side * s, l.at[1] + go * s + side * c]; }
 // A light figure: it runs at its own pace and turns as fast as it may.
 function gsGo(f, tx, ty, dir, dt) {
  const g = f.g, inf = g.u.kind === 'inf', dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy); if (f.wait > 0) { f.wait -= dt; return; } if (d > 260) { f.x = tx; f.y = ty; f.hy = null; return; }
  const stop = inf ? 1.2 : Math.max(2, g.dims[0] * .25), go = d > stop, to = go ? Math.atan2(dy, dx) : dir, turn = inf ? 5 : (g.u.prof?.turn || 40) * Math.PI / 180, e = gsWrap(to - f.h); f.h += C.clamp(e, -turn * dt, turn * dt); const top = Math.max(g.vmax, inf ? 1.4 : .5) * (d > 25 ? 1.35 : 1.1), v = go ? Math.min(top, d / 1.2 + .3) * (inf ? Math.max(.2, Math.cos(e)) : Math.max(0, Math.cos(e)) ** 2) : 0;
- f.v += C.clamp(v - f.v, -dt * (inf ? 6 : 2), dt * (inf ? 4 : 1.5)); const s = Math.min(f.v * dt, d); f.x += Math.cos(f.h) * s; f.y += Math.sin(f.h) * s; const st = Gfx.figureStep?.(g.shape, g.dims[2], Math.max(.25, Math.min(1, f.v / top))) || g.dims[2] * 1.2; f.ph += 2 * Math.PI * s / st;
+ f.v += C.clamp(v - f.v, -dt * (inf ? 6 : 2), dt * (inf ? 4 : 1.5)); const s = Math.min(f.v * dt, d); f.x += Math.cos(f.h) * s; f.y += Math.sin(f.h) * s; const st = f.man ? gsStride(f) : Gfx.figureStep?.(g.shape, g.dims[2], Math.max(.25, Math.min(1, f.v / top))) || g.dims[2] * 1.2; f.ph += 2 * Math.PI * s / st;
 }
 // ---- the designs' own legs ----
 function gsRaise(f) {
@@ -19855,7 +19858,7 @@ function gsShoot(q) {
  const war = f.k === 'r' || gun?.k === 'store';
  // The mounts of the design that are this weapon of the battle (Core.groundRecord puts guns alike together): they bore through as much.
  if (a?.walk && a.turrets.length && !q.men && !war) { const v = a.car?.v, l = a.turrets.filter(t => t.origin && !(v && v.p.modules.some((m, i) => m.fit === t.id && !(v.mods[i] > 0))/* shot away */) && (!gun || t.k === gun.k && Math.abs((C.groundBolt?.(t.tt)?.pen ?? gun.pen) - gun.pen) <= 1)); turret = l[(q.i + (a.shots = (a.shots || 0) + 1)) % Math.max(1, l.length)] || a.turrets[0]; from = tv.add(a.P, trialApply(a.R, tv.sub(turret.origin || turret.pivot, a.asset.geometry.center))); turret.shotAt = trial.t; }
- else { const x = a ? a.x : f.a[0], y = a ? a.y : f.a[1], h = q.men ? 1.35 : (A?.dims[2] || 4) * .75; from = gsAt(x, y, (a?.hy ?? gsGround(x, y)) + h); }
+ else { if (a?.man) a.shot = trial.t; const m = a?.man ? .75 : 0, x = a ? a.x + Math.cos(a.h) * m : f.a[0], y = a ? a.y + Math.sin(a.h) * m : f.a[1], h = q.men ? a?.man ? [1.42, 1.02, .34][Math.round(a.st)] : 1.35 : (A?.dims[2] || 4) * .75; from = gsAt(x, y, (a?.hy ?? gsGround(x, y)) + h); }
  const hit = f.on ? !!struck : f.hit ?? Math.random() < .6, big = Z && Z.u.kind !== 'inf', x = z ? z.x : f.z[0], y = z ? z.y : f.z[1], miss = hit ? big ? Z.dims[1] * .3 : 1.5 : gsRnd(6, 18), w = Math.random() * 6.28, X = x + Math.cos(w) * miss, Y = y + Math.sin(w) * miss, on = hit && big, to = struck ? gsMark(struck, q.on.p) : gsAt(X, Y, gsGround(X, Y) + (on ? (Z.dims[2] || 4) * gsRnd(.45, .85) : hit ? .9 : .1)), way = tv.norm(tv.sub(to, from)), d = tv.len(tv.sub(to, from)), spd = war ? 190 : q.men ? GS.shot : GS.bolt, E = turret?.tt || (q.men ? 1e-9 : 2e-7);
  trial.bolts.push({pos: from, vel: tv.scale(way, spd), len: q.men ? 3 : 9, size: q.men ? .5 : 1.5, col: war ? [255, 210, 140] : gun?.ion ? [185, 215, 255] : col, age: 0, spd, left: d, to, way, men: q.men && !war, war, ion: gun?.ion, on, E, L: Z ? Math.max(...Z.dims) : 0, Z: on ? z : null, life: 9});
  if (!q.men) { trial.fx.push({pos: from, vel: [0, 0, 0], life: .12, max: .12, size: 4, col}); sndAt(({empire: 'gun_tie', rebel: 'gun_rebel', cis: 'gun_droid'})[gsFac(side)] || 'gun_rebel', from, {gain: .55, pitch: .62, near: 220, far: 5000}); } else if (Math.random() < .3) sndAt(gsFac(side) === 'cis' ? 'gun_droid' : 'gun_rebel', from, {gain: .16, pitch: 1.5, near: 60, far: 900});
@@ -19882,6 +19885,58 @@ function gsFlights() {
 }
 function gsStrike(f) { for (let i = 0; i < 7; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 60, x = f.at[0] + Math.cos(a) * r, y = f.at[1] + Math.sin(a) * r, p = gsAt(x, y, gsGround(x, y) + 1); fxBlast(p, [0, 0, 0], gsRnd(14, 26), {small: i > 1, up: tv.norm(p)}); } const p = gsAt(f.at[0], f.at[1], gsGround(...f.at)); fxLight(p, [0, 0, 0], 60, .3); sndAt('explosion_large', p, {gain: 1, near: 500, far: 9000}); }
 
+// ---------- the soldiers ----------
+// 2026-12-27 (user「遠距離や普通の戦闘ではしっかり数百描写できるように簡略化も車両と同様の式で行う」; docs/ground-soldiers-2026-12-27.md) Where the device can draw them (Gfx SOLDIERS), every man of a company is a figure of his own; else the light figures above stand for four or five each.
+// All of this is the picture's own: where a man stands, kneels or lies has no part in the battle's reckoning. An army is known by what its men wear, how they are ranked and how they fight.
+const GS_ARMY = {shock: {rank: 'wedge', up: [.40, .92]}, line: {rank: 'files', up: [.22, .62]}, ranger: {rank: 'teams', up: [.10, .50]}, partisan: {rank: 'loose', up: [.30, .72]}, droid: {rank: 'line', up: [.88, 1.01], march: true, calm: true}}/* up: of men that fight on the spot, the share that stands, and that stands or kneels; the rest lie */;
+const GS_MARK = {empire: [.62, .20, .16], republic: [.22, .45, .80], cis: [.25, .45, .62], rebel: [.82, .45, .16]}/* an army's colour on its men */;
+const GS_MEN = Object.freeze({cap: [1200, 600]/* figures at most: else, on a phone */, least: [260, 170]/* as many as there are light figures */, coarse: [1, 1.5]/* how many times half a pixel a level may be off */, turn: .20/* s from one bearing to the next */, look: 4.5/* s between two choices */, hide: 45/* m to a vehicle that gives cover */, high: .35});
+const gsAmple = () => { const k = gsPhone() ? 1 : 0; return {cap: GS_MEN.cap[k], coarse: GS_MEN.coarse[k], eased: 0}; };
+// The ship's own assault troops land; the army holds worlds. u.man: a kind that the battle itself names (Gfx SOLDIERS).
+const gsArmy = u => u.man && GS_ARMY[u.man] ? u.man : u.droid ? 'droid' : ({empire: gs.b.sides[u.side].role === 'attack' ? 'shock' : 'line', republic: 'ranger'})[gsFac(gs.b.sides[u.side].faction)] || 'partisan';
+// The first leads, one in twelve carries the heavy weapon.
+function gsEnlist(g, f, i) { const a = g.army; f.man = a + (i % 48 === 0 ? 'Lead' : i % 12 === 5 ? a === 'droid' ? 'Heavy' : 'Gun' : ''); f.st = 0; f.shot = -9; f.look = 0; f.goal = 0; f.el = 0; f.row = null; f.jx *= a === 'droid' ? .10 : .35; f.jy *= a === 'droid' ? .10 : .35; }
+// Where the i-th of a company has his place beside its middle (m ahead, m to the right): assault troops in wedges of nine, the line in two ranks of five to a section, the republic's men in teams of four well apart, droids in three close ranks, partisans anyhow.
+function gsRank(g, i) {
+ const n = Math.max(1, Math.ceil(g.u.n0 / (g.per || 1))), k = Math.min(1.9, Math.sqrt(g.per || 1)), way = GS_ARMY[g.army].rank, block = (size, w, d) => { const s = Math.floor(i / size), all = Math.ceil(n / size), cols = Math.max(1, Math.ceil(Math.sqrt(all * 1.7))), rows = Math.ceil(all / cols), c = s % cols, r = Math.floor(s / cols); return [((rows - 1) / 2 - r) * d * k, (c - (Math.min(cols, all - r * cols) - 1) / 2) * w * k]; };
+ if (way === 'line') { const files = Math.ceil(n / 3), f = Math.floor(i / 3), r = i % 3; return [(1 - r) * 2.3 * k, (f - (files - 1) / 2) * 1.55 * k + (Math.floor(f / 12) - (Math.ceil(files / 12) - 1) / 2) * 2.4]; }
+ if (way === 'wedge') { const q = block(9, 17, 13), j = i % 9, a = Math.ceil(j / 2); return [q[0] + (3 - a * 1.9) * k, q[1] + (j % 2 ? 1 : -1) * a * 1.9 * k]; } if (way === 'files') { const q = block(10, 18, 9), j = i % 10; return [q[0] + (j < 5 ? 1.6 : -1.6) * k, q[1] + ((j % 5) - 2) * 3.1 * k]; }
+ if (way === 'teams') { const s = Math.floor(i / 4), q = block(4, 14, 13), j = i % 4; return [q[0] + ([3.4, 0, .4, -3.6][j] + ((s * 5) % 7 - 3) * 1.1) * k, q[1] + ([0, 3.6, -3.4, .6][j] + ((s * 3) % 5 - 2) * 1.2) * k]; } const r = 3.3 * Math.sqrt(i + .3) * k, a = i * 2.399963; return [r * Math.cos(a) * .8, r * Math.sin(a) * 1.5];
+}
+// Vehicles of their own side close by, without legs, that men under fire or in a fight keep behind (up to eight to each), and where the fire comes from.
+function gsHides(g) {
+ const u = g.u, foe = u.target && gs.b.units.find(q => q.id === u.target && q.n > 0); if (GS_ARMY[g.army].calm || !(foe || u.sup > .15)) return null; const a = foe ? Math.atan2(foe.pos[1] - g.at[1], foe.pos[0] - g.at[0]) : g.h, l = []; for (const o of gs.figs.values()) if (o.u.side === u.side && o.u.kind === 'veh' && !(o.u.prof.legs > 0) && !/legs/.test(o.u.prof.drive || '') && o.dims[2] > 1.8) for (const f of o.list) if (!f.walk && Math.hypot(f.x - g.at[0], f.y - g.at[1]) < GS_MEN.hide) l.push({x: f.x, y: f.y, L: Math.max(o.dims[0], o.dims[1]) / 2, w: o.dims[1], v: f.v}); return l.length ? {l: l.slice(0, 4), a} : null;
+}
+const gsBehind = (h, i) => { const q = h.l[Math.floor(i / 8)]; if (!q) return null; const k = i % 8, back = q.L + 1.6 + Math.floor(k / 4) * 1.7, side = ((k % 4) - 1.5) * Math.max(1, q.w / 4.5), c = Math.cos(h.a), s = Math.sin(h.a); return [q.x - c * back - s * side, q.y - s * back + c * side, h.a]; };
+// How a man bears himself just now. f.st: 0 stands, 1 kneels, 2 lies, and the way between; f.gait, f.v: his step.
+const gsStride = f => { const g = f.g, a = GS_ARMY[g.army], c = Gfx.soldierPoses().at; f.gait = a.march ? 'march' : g.u.sup > .22 || g.u.target && f.v < 2.6 ? 'creep' : f.v > (f.gait === 'walk' ? 1.75 : 1.5) ? 'run' : 'walk'; return c[f.gait].L * Gfx.SOLDIERS[f.man].size / 1.83; };
+const gsDeath = f => f.st > 1.5 ? 'face' : f.st > .5 ? 'sink' : ['back', 'side', 'face', 'sink', 'back', 'side'][Math.floor(f.seed * 997) % 6];
+function gsBear(f, dt) {
+ const T = Gfx.soldierPoses().at, now = trial.t, u = f.g.u, A = GS_ARMY[f.g.army], row = (k, t) => T[k].row + T[k].n * (T[k].loop ? t - Math.floor(t) : C.clamp(t, 0, 1)), fight = !f.die && (u.target || u.sup > .15 || now - f.shot < 3); let k, t;
+ if (f.die) { k = f.die; const s = f.dieAt ?? (f.dieAt = f.st > 1.5 ? .85 : f.st > .5 ? .45 : 0); t = s + (now - f.gone) / T[k].s; }
+ else {
+  const moves = f.v > .3; if (!f.quiet && now > f.look) { f.look = now + GS_MEN.look * (.6 + .8 * Math.random()); const r = (f.seed * 7.13 + Math.floor(now / 11 + f.seed * 5) * .381) % 1, low = A.calm || f.man === 'droidHeavy' ? 1 : 1 - .75 * C.clamp(u.sup || 0, 0, 1); f.goal = fight ? r < A.up[0] * low ? 0 : r < A.up[1] * low || A.calm ? 1 : 2 : u.dig > .3 && !A.calm && r > .45 ? 1 : 0; if (/Lead|Heavy/.test(f.man)) f.goal = Math.min(1, f.goal) * (f.man === 'droidHeavy' ? 0 : 1);
+   const foe = fight && u.target && gs.b.units.find(q => q.id === u.target); f.elTo = foe ? C.clamp(Math.atan2(gsGround(...foe.pos) - (f.hy ?? 0), Math.max(20, Math.hypot(foe.pos[0] - f.x, foe.pos[1] - f.y))), -GS_MEN.high, GS_MEN.high) : 0; }
+  const to = moves || f.from || f.hop != null ? 0 : f.goal, rate = dt / (f.st > 1 || f.st === 1 && to > 1 ? T.prone.s : T.kneel.s); f.st = f.st < to ? Math.min(to, f.st + rate) : Math.max(to, f.st - rate * 1.3); const shoots = now - f.shot < T.shoot.s;
+  if (f.hop != null) { k = 'hop'; t = 1 - Math.max(0, f.wait) / .9; if (t >= 1) f.hop = null; } else if (f.st > 0 && f.st < 1) { k = 'kneel'; t = f.st; } else if (f.st > 1 && f.st < 2) { k = 'prone'; t = f.st - 1; }
+  else if (f.st >= 1) { const l = f.st >= 2; k = shoots ? l ? 'lieShoot' : 'lowShoot' : l ? 'lie' : 'low'; t = shoots ? (now - f.shot) / T.shoot.s : now / 4 + f.seed; } else if (moves) { k = f.gait || 'walk'; t = f.ph / (2 * Math.PI); }
+  else if (fight) { k = shoots ? 'shoot' : 'aim'; t = shoots ? (now - f.shot) / T.shoot.s : now / 4 + f.seed; } else { const e = now / 16 + f.seed, s = (e - Math.floor(e)) * 16; k = /Lead/.test(f.man) && s < T.point.s ? 'point' : 'idle'; t = k === 'point' ? s / T.point.s : now / T.idle.s * (.8 + .4 * f.seed) + f.seed; }
+ }
+ const at = row(k, t), kin = {shoot: 'aim', lowShoot: 'low', lieShoot: 'lie'}; if (f.row == null) f.row = at; else if (k !== f.clip && kin[k] !== f.clip && kin[f.clip] !== k) { f.was = f.row; f.turned = now; } f.clip = k; f.row = at; f.mix = f.was != null ? C.clamp(1 - (now - f.turned) / GS_MEN.turn, 0, 1) : 0; const el = f.die || f.v > .3 || !fight ? 0 : (f.elTo || 0) * (f.st > 1.5 ? .4 : 1); f.el += (el - f.el) * (1 - Math.exp(-dt * 6));
+}
+// What the eye sees of the field: men behind it or well beside the picture are not handed over.
+function gsMusterSight(eye) { const v = view.canvas; return {eye, VP: view.matrices().VP, focal: v.height / (2 * Math.tan((view.cam.fov || .72) / 2)), dt: Math.max(0, gs.dt || 0)}; }
+function gsManPut(f, g, V) {
+ const P0 = gsAt(f.x, f.y, f.hy ?? 0), d = tv.len(tv.sub(P0, V.eye)), far = d > 620; gsBear(f, V.dt); const q = tv.sub(P0, trial.P), m = V.VP, w = m[3] * q[0] + m[7] * q[1] + m[11] * q[2] + m[15], e = w + 6; if (f.hy != null && (w < -3 || Math.abs(m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12]) > e * 1.1 || Math.abs(m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13]) > e * 1.1)) return;
+ if (f.hy == null || f.far !== far || far && gs.moved || Math.abs(f.x - f.sx) + Math.abs(f.y - f.sy) > .15 || f.from || d < 260 && !f.N) { f.far = far; f.sx = f.x; f.sy = f.y; let h = gsGround(f.x, f.y, far); const r = f.from ? gsRampAt(f.from, f.x, f.y) : null; f.N = null; if (r != null && r > h) h = r; else if (d < 260) { const s = .6; f.N = tv.norm([(gsGround(f.x - s, f.y) - gsGround(f.x + s, f.y)) / (2 * s), 1, (gsGround(f.x, f.y - s) - gsGround(f.x, f.y + s)) / (2 * s)]); } f.hy = h; }
+ const P = gsAt(f.x, f.y, f.hy), up = tv.norm(P), l = f.lv = Gfx.soldierLevel(f.man, d, V.focal, f.lv, gs.coarse), fac = gsFac(gs.b.sides[g.u.side].faction); gsPut(f.man + ':' + l, P, [Math.cos(f.h), 0, Math.sin(f.h)], f.N || up, [Gfx.SOLDIERS[f.man].size * (.97 + .06 * f.seed), f.el, 0], GS_MARK[fac] || [.60, .60, .55], f.row, f.was ?? f.row, f.mix, 0, f.fade);
+}
+// Where pictures take too long, men are drawn coarser first, then fewer (never fewer than the light figures would be); with time to spare it goes back, and a device that is held at 30 pictures a second tries again now and then.
+function gsEase(real) {
+ if (!((gs.eased += real) > 1.6)) return; gs.eased = 0; const t = trial.frameMs, q = gsAmple(); gs.calm = t > 38 ? 0 : (gs.calm || 0) + 1;
+ if (t > 38) { if (gs.coarse < 3) gs.coarse = Math.min(3, gs.coarse * 1.4); else gs.cap = Math.max(GS_MEN.least[gsPhone() ? 1 : 0], Math.round(gs.cap * .75)); } else if (t < 21 || t < 36 && gs.calm % 8 === 0) { if (gs.cap < q.cap) gs.cap = Math.min(q.cap, Math.round(gs.cap * 1.2)); else gs.coarse = Math.max(q.coarse, gs.coarse / 1.25); }
+}
+
 // ---------- the picture ----------
 // The light figures of this picture, by model: [place, forward, up, size …] (Gfx FIGURE_STRIDE).
 function gsPut(m, P, f, up, S, col, ph = 0, swing = 0, pose = 0, fall = 0, fade = 1, dy = 0) {
@@ -19889,13 +19944,14 @@ function gsPut(m, P, f, up, S, col, ph = 0, swing = 0, pose = 0, fall = 0, fade 
 }
 function gsFigures() {
  for (const B of Object.values(gs.buf)) B.n = 0; const b = gs.b, eye = tv.add(trial.P, view.eye()), units = [], hide = u => !gdUnitVisible(b, u);
- const put = (f, g) => {
+ const men = gs.soldiers && gsMusterSight(eye), put = (f, g) => {
+  if (f.man) { gsManPut(f, g, men); return; }
   const inf = g.u.kind === 'inf', p0 = gsAt(f.x, f.y, f.hy ?? 0), far = tv.len(tv.sub(p0, eye)) > 620; if (f.hy == null || f.far !== far || far && gs.moved || Math.abs(f.x - f.sx) + Math.abs(f.y - f.sy) > .5 || f.from) { f.far = far; f.sx = f.x; f.sy = f.y; let h = gsGround(f.x, f.y, far); const r = f.from ? gsRampAt(f.from, f.x, f.y) : null; if (r != null) h = Math.max(h, r); if (!inf && !far) { const e = Math.max(1.5, g.dims[0] * .4), gx = (gsGround(f.x + e, f.y) - gsGround(f.x - e, f.y)) / (2 * e), gz = (gsGround(f.x, f.y + e) - gsGround(f.x, f.y - e)) / (2 * e); f.up = r == null ? tv.norm([-gx, 1, -gz]) : null; } f.hy = h; }
   const P = gsAt(f.x, f.y, f.hy), up = f.up || tv.norm(P), kneel = inf && !f.gone && f.v < .25 && (g.u.dig > .3 || g.u.sup > .3) ? 1 : 0, col = (inf ? GS_SKIN : GS_HULL)[gsFac(b.sides[g.u.side].faction)] || (inf ? [.55, .60, .66] : [.56, .58, .58]), k = f.wreck ? .3 : 1; gsPut(g.shape, P, [Math.cos(f.h), 0, Math.sin(f.h)], up, [g.dims[0], g.dims[2], g.dims[1]], col.map(v => v * k), f.ph, Math.min(1, f.v / Math.max(.8, g.vmax)), kneel, f.fall, f.fade);
  };
  for (const g of gs.figs.values()) { if (hide(g.u)) continue; for (const f of g.list) { if (f.walk) units.push({key: f.asset.key, id: 'g' + f.id, links: trialRigLinks(f.rig), pos: tv.sub(f.P, trial.P), rot: f.R, foils: undefined, turrets: f.turrets.flatMap(trialTurretDrawParts), glow: 0, hatchOpen: 0, dead: false, stretch: 1}); else put(f, g); } } for (const f of gs.dead) put(f, f.g);
  for (const o of b.map.objectives) { const P = gsAt(o.pos[0], o.pos[1], gsGround(o.pos[0], o.pos[1], tv.len(tv.sub(gsAt(o.pos[0], o.pos[1], 0), eye)) > 620)); gsPut('mast', P, [1, 0, 0], tv.norm(P), [3, 16, 3], o.owner === 0 ? [.3, .72, .86] : o.owner === 1 ? [.9, .35, .3] : [.8, .8, .8], trial.t); }
- gsScenery(eye); units.push(...gsLanders(gs.dt), ...gsFlights()); view.setFigures(Object.entries(gs.buf).filter(([, B]) => B.n > 0).map(([m, B]) => ({m, n: B.n, d: B.d}))); return units;
+ gsScenery(eye); units.push(...gsLanders(gs.dt), ...gsFlights()); const l = Object.entries(gs.buf).filter(([, B]) => B.n > 0); view.setFigures(l.filter(([m]) => !m.includes(':')).map(([m, B]) => ({m, n: B.n, d: B.d}))); if (gs.soldiers) view.setSoldiers(l.filter(([m]) => m.includes(':')).map(([m, B]) => ({m: m.slice(0, -2), l: +m.slice(-1), n: B.n, d: B.d}))); return units;
 }
 // What the woods and the blocks of the map look like: trees, rocks where nothing grows, and houses, placed once by the battle's own seed.
 function gsScenery(eye) {
@@ -19939,7 +19995,7 @@ function gsFrame(now, real, speed) {
  if (fx > 0) { gsFire(fx); trialFxStep(fx); trialWrecksStep(fx); if (trial.ruins) trialRuinsStep(fx); deathStep(fx); trialPuffStep(fx); fxGreatStep(fx); fxHitStep(fx); wreckReady(); }
  const units = gsFigures(); trialRenderSets(); units.push(...spaceWreckDraw(), ...deathDraw());
  if (view.draw({fleet: units, mode: 'trial', lod: gsPhone(), blast: fxBlastLight(), planet: trialPlanet(), bodies: null, hyper: null, sky: {dir: [1, 0, 0], s: 0, k: 1}, noDust: true, ground: trial.landUV ? trialPlaceView() : {P: trial.P, R: gsR(), sun: trialSys().sun, clear: trial.field, ruins: trial.ruins, now: trial.t}}) !== false) { renderHealth.frames++; renderHealth.lastFrame = now; renderHealth.failures = 0; gs.bad = 0; } else if (gs.bad = (gs.bad || 0) + 1, gs.bad > 30) throw new Error('nothing was drawn');
- trialAdaptScale(real);
+ trialAdaptScale(real); if (gs.soldiers) gsEase(real);
 }
 // ---------- over the picture ----------
 function gsOverlay(ctx, V) {
