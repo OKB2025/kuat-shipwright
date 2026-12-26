@@ -189,8 +189,12 @@ test('forty companies and more at one objective all come to a stand, each at its
  for (const [n, one] of [[24, 24], [40, 4], [60, 60]]) {
   const b = G.createBattle({seed: 5, planet: {kind: 2}, land: flat, sides: [{faction: 'empire', role: 'attack', forces: Array.from({length: n}, (_, i) => ({kind: 'inf', name: `中隊${i + 1}`, troops: 144})), lift: null}, {faction: 'cis', role: 'defend', forces: [{kind: 'inf', name: '守備', troops: 10}]}]}), foe = b.units.find(u => u.side === 1), us = own(b), go = s => { for (let i = 0; i < s; i++) { foe.pos = [2995, 5];foe.sight = foe.sup = 1;foe.n = 10;b.holdT = 0;b.map.objectives[0].owner = 1;G.step(b, 1); } };
   G.start(b);for (let i = 0; i < n; i += one) { G.order(b, us.slice(i, i + one).map(u => u.id), {type: 'capture', obj: 1});go(5); }go(1800);assert.ok(!b.result);for (const u of us) { assert.ok(!u.moving, `${n}: ${u.name} still walks`);assert.ok(hyp(u.pos[0] - u.goal[0], u.pos[1] - u.goal[1]) <= 15, `${n}: ${u.name}`); }
+  // Those that had to go through the others do so no more under the AI's lead.
+  if (n === 40) { const through = us.filter(u => u.vain > G.FORM.vain);assert.ok(through.length);b.sides[0].assist = true;G.order(b, us.map(u => u.id), {type: 'auto'});b.map.objectives[1].owner = 0;go(60);assert.ok(through.some(u => u.moving) && through.every(u => !(u.moving && u.vain > 0))); }
   if (n === 24) { G.order(b, us.slice(0, 12).map(u => u.id), {type: 'move', to: [1500, 900]});go(5);G.order(b, us.slice(12).map(u => u.id), {type: 'move', to: [1500, 900]});go(1500);assert.ok(us.every(u => !u.moving && u.order.type === 'hold')); }
  }
+ // A way round a lake is long, but nobody stands in it.
+ const b = regiment({at: (x, y) => Math.abs(x - 1500) < 900 && Math.abs(y - 900) < 150 ? [60, 100] : [100, null]});G.start(b);const u = own(b).find(u => u.kind === 'inf');for (const v of own(b)) if (v !== u) v.pos = [60, 1950];u.pos = [1500, 1150];G.order(b, [u.id], {type: 'move', to: [1500, 600]});let most = 0;for (let i = 0; i < 1500 && u.order.type === 'move'; i++) { b.go(1);most = Math.max(most, u.vain || 0); }assert.equal(u.order.type, 'hold');assert.ok(hyp(u.pos[0] - 1500, u.pos[1] - 600) < 10);assert.equal(most, 0);
 });
 test('at the edge of water and cliffs they stand beside one another too', () => {
  for (const [name, at, to] of [['a lake', (x, y) => hyp(x - 1500, y - 1000) < 400 ? [60, 100] : [100, null], [1500, 1000]], ['a pond', (x, y) => hyp(x - 1500, y - 1000) < 120 ? [60, 100] : [100, null], [1480, 1010]]]) {
