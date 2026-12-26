@@ -15668,8 +15668,8 @@ function voySquadFitHTML(q,status){
 function voyBattleWingListHTML(wings,w){
  const groups=new Map();for(const x of wings){const key=x.home+':'+(x.groupNo||1);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x);}
  return [...groups.values()].map(rows=>{const first=rows[0],home=w.units.get(first.home),gn=first.groupNo||1;return `<li class="vs-airgroup"><b>${esc(home?.name||'')} 第${gn}飛行団</b></li>`+rows.sort((a,b)=>(a.no||1)-(b.no||1)).map(x=>{
-  const sq=x.squads.map(id=>w.squads.get(id)).filter(Boolean),n=sq.reduce((a,q)=>a+q.n,0),n0=sq.reduce((a,q)=>a+q.n0,0),out=sq.filter(q=>q.state==='out').length,wait=sq.filter(q=>q.state==='docked'&&q.wait==='ctl').length,deckWait=sq.filter(q=>q.state==='docked'&&q.wait==='deck').length/* 2026-12-07 #68: squadrons waiting for craft to come up to the operations deck (Rts.launchSquad s.wait='deck') */;
-  return `<li class="${voy.sel.wing===x.id?'on':''}"><button type="button" data-vwsel="${x.id}"><b>${esc(x.name)}</b><small>${esc(voyWingStateText(x))}</small><span>${esc(voyWingOrderText(x))} · ${Math.round(n)} / ${n0} 機 · 発艦 ${out}/${sq.length} 中隊${wait?` · 管制容量待ち ${wait}`:''}${deckWait?` · 甲板待ち ${deckWait}`:''}</span><span>${sq.map(q=>`${esc(q.name)} ${Math.round(q.n)}機`).join('・')}</span>${voyWingFollowText(x)?`<span>${esc(voyWingFollowText(x))}</span>`:''}</button>${voyWingMissionButtons(x)}</li>`;
+  const sq=x.squads.map(id=>w.squads.get(id)).filter(Boolean),n=sq.reduce((a,q)=>a+q.n,0),n0=sq.reduce((a,q)=>a+q.n0,0),out=sq.filter(q=>q.state==='out').length,wait=sq.filter(q=>q.state==='docked'&&q.wait==='ctl').length,hatchWait=sq.filter(q=>q.state==='docked'&&q.wait==='hatch').length,deckWait=sq.filter(q=>q.state==='docked'&&q.wait==='deck').length/* 2026-12-07 #68: squadrons waiting for craft to come up to the operations deck (Rts.launchSquad s.wait='deck') */;
+  return `<li class="${voy.sel.wing===x.id?'on':''}"><button type="button" data-vwsel="${x.id}"><b>${esc(x.name)}</b><small>${esc(voyWingStateText(x))}</small><span>${esc(voyWingOrderText(x))} · ${Math.round(n)} / ${n0} 機 · 発艦 ${out}/${sq.length} 中隊${wait?` · 管制容量待ち ${wait}`:''}${deckWait?` · 甲板待ち ${deckWait}`:''}${hatchWait?` · ハッチ使用中 ${hatchWait}`:''}</span><span>${sq.map(q=>`${esc(q.name)} ${Math.round(q.n)}機`).join('・')}</span>${voyWingFollowText(x)?`<span>${esc(voyWingFollowText(x))}</span>`:''}</button>${voyWingMissionButtons(x)}</li>`;
  }).join('');}).join('')||'<li class="muted">この星系に飛行隊はいません</li>';
 }
 function voyWingMissionButtons(x){
@@ -17035,9 +17035,22 @@ function voyShipCard(sel) {
   ${one && !u.out ? `<button type="button" class="btn primary vs-pilot" data-vpilot="${u.id}">この艦を3Dで操艦</button>` : ''}${one ? `<button type="button" class="btn sm ghost vs-pilot" data-vspectate="${voy.tac.sys}" data-vfollow="${u.id}">${voy3D() ? '3D視点でこの艦を追う' : 'この艦を追って観戦'}</button>` : ''}</div>`;
 }
 // A carrier's small ships: aboard or out with the task group.
-function voyCarriedTacHTML(u) {
+// What a ship carries besides its squadrons: the small ships in its hangar and the ground vehicles for its hatches.
+function voyCarriedTacHTML(u) { return voyCarriedShipsHTML(u) + voyHatchHTML(u); }
+function voyCarriedShipsHTML(u) {
  const w = voy.w, aboard = R.carriedOf(w, u), out = R.carriedOf(w, u, false).filter(x => R.alive(x));if (!aboard.length && !out.length) return '';
  return `<p class="vs-sub">搭載艦：艦内 ${aboard.length} 隻 · 発進中 ${out.length} 隻${u.holdCarried ? '（戦闘でも艦内に待機）' : ''}</p><div class="vs-acts">${aboard.length ? `<button type="button" class="btn sm" data-vcarry="launch:${u.id}">搭載艦を発進</button>` : ''}${out.length ? `<button type="button" class="btn sm" data-vcarry="recover:${u.id}">搭載艦を呼び戻す（格納庫へ入渠）</button>` : ''}</div>`;
+}
+// 2026-12-27 (user「地上兵器は艦隊戦でもサイズ的に展開できればハッチに配置して射撃とかも出来るようにして(航空機とは干渉する)」) The ground vehicles aboard and the openings they can stand in (R.orderHatch): what is there, what it costs the aircraft.
+const HATCH_HOLD = {move: '移動中', fire: '射撃を止めています', door: '扉を開けています', air: '機体の発着を待っています', none: '目標を待っています', arc: '目標が射界の外です'};
+const hatchSide = m => Math.abs(m.n[1]) > .7 ? (m.n[1] > 0 ? '上面' : '下面') : Math.abs(m.n[0]) >= Math.abs(m.n[2]) ? (m.n[0] > 0 ? '前向き' : '後ろ向き') : m.n[2] > 0 ? '右舷' : '左舷';
+function voyHatchHTML(u) {
+ const w = voy.w, kinds = R.hatchKinds(u), on = R.hatchInfo(w, u);if (u.side !== 0 || !kinds.length && !on.length || u.out) return '';const ms = R.builtMouths(u), rows = [], pct = v => Math.round(v * 100);
+ for (const e of on) rows.push(`<p class="vs-sub"><b>ハッチ ${e.m + 1}（${hatchSide(ms[e.m])}）</b><span>${esc(e.name)} ${e.n || e.to} 両 · ${e.t != null ? (e.to < e.n || !e.to ? '撤収中' : '展開中') + `（あと ${Math.ceil(e.left)} 秒）` : e.shot ? 'ハッチから射撃中' : HATCH_HOLD[e.hold] || '待機中'}</span>${e.back ? '' : ` · <span>発着の速さ ${pct(e.gap)}%</span>`}${e.ray ? ' · <span>光線シールドで守られています</span>' : ''}</p>${e.t == null ? `<div class="vs-acts"><button type="button" class="btn sm" data-vhatch="${u.id}:${e.m}:0:0:${esc(e.key)}">撤収</button></div>` : ''}`);
+ for (const k of kinds) { const left = k.aboard - k.out;if (left <= 0) continue;const all = R.hatchOpenings(u, k.key), at = all.filter(o => o.room && !o.by);
+  if (!at.length) { if (!all.some(o => o.room)) rows.push(`<p class="vs-sub"><b>${esc(k.name)}</b><span>${R.HATCH_WHY[all.map(o => o.why).find(x => x && x !== 'floor') || all[0]?.why] || ''}</span></p>`);continue; }
+  for (const o of at.slice(0, 6)) { const n = Math.min(left, o.room), half = Math.floor(n / 2), id = (q, b) => `${u.id}:${o.m}:${q}:${b}:${esc(k.key)}`;rows.push(`<p class="vs-sub"><b>${esc(k.name)}</b><span>ハッチ ${o.m + 1}（${hatchSide(ms[o.m])}）に ${n} 両まで</span> · <span>発着の速さ ${pct(1 - (n >= o.room ? o.all : o.one * n))}%</span>${o.ray ? ' · <span>光線シールドで守られます</span>' : ''}</p><div class="vs-acts"><button type="button" class="btn sm" data-vhatch="${id(n, 0)}">${n} 両を展開</button>${half ? `<button type="button" class="btn sm" data-vhatch="${id(half, 0)}">${half} 両を展開</button>` : ''}${o.back ? `<button type="button" class="btn sm ghost" data-vhatch="${id(n, 1)}">奥に展開（開口を空ける）</button>` : ''}</div>`); } }
+ return rows.length ? `<p class="vs-sub">ハッチの地上兵器</p>${rows.join('')}` : '';
 }
 function voyFoeCard(fs) {
  const s = voyTacSel(), st = voyStage(fs), ct = voyContact(fs), idd = st >= 5;
@@ -17204,6 +17217,7 @@ function voySidebarClick(e) {
  if (d.vboard) { voyBoardCmd(d.vboard); return; }
  if (d.vtrq) { const [mode, id] = d.vtrq.split(':'), t = w.units.get(id); if (t) voyTractorOrder(mode, t); voyRenderSide(); return; }
  if (d.vcarry) { const [what, id] = d.vcarry.split(':'), u = w.units.get(id), r = R.orderCarried(w, id, what); toast(r.ok ? (what === 'launch' ? `${esc(u?.name || '')}から搭載艦 ${r.n} 隻が発進` : `搭載艦 ${r.n} 隻を呼び戻しました（格納庫へ入渠します）`) : esc(r.why)); voyRenderSide(); return; }
+ if (d.vhatch) { const [id, i, n, back, ...k] = d.vhatch.split(':'), key = k.join(':')/* a design of the player's has a colon in its name */, r = R.orderHatch(w, id, +i, key, +n, back === '1');toast(r.ok ? (+n ? `${esc(R.VEHICLES[key]?.name || '')} ${r.n} 両をハッチに展開（あと ${Math.ceil(r.t)} 秒）${r.below ? `。機体 ${r.below} 機を格納へ下げます` : ''}` : `ハッチの地上兵器を撤収（あと ${Math.ceil(r.t)} 秒）`) : esc(r.why));voyRenderSide();return; }
  if (d.vrec) { const u = w.units.get(d.vrec), r = R.orderRecover(w, d.vrec); toast(r.ok ? `${esc(u?.name || '')}を後方へ回収（約 ${Math.round(r.eta / 60)} 分で修理を終えて母港に復帰）` : esc(r.why)); if (r.ok) voy.sel.units = voy.sel.units.filter(x => x !== d.vrec); voyRenderSide(); return; }
  if (d.vdetach) { const u = w.units.get(d.vdetach), r = R.orderDetach(w, d.vdetach); toast(r.ok ? `${esc(u?.name || '')}を分離しました（この艦だけの任務群として残ります）` : esc(r.why)); if (r.ok) voy.sel.units = voy.sel.units.filter(x => x !== d.vdetach); voyRenderSide(); return; }/* 2026-12-10 #97 g */
  if (d.vscuttle) { const id = d.vscuttle, u = w.units.get(id); if (voy.scuttleArm === id && performance.now() < (voy.scuttleAt || 0)) { voy.scuttleArm = null; const r = R.orderScuttle(w, id); toast(r.ok ? `${esc(u?.name || '')}：乗員を退艦させて自沈させました` : esc(r.why)); if (r.ok) voy.sel.units = voy.sel.units.filter(x => x !== id); } else { voy.scuttleArm = id; voy.scuttleAt = performance.now() + 4000; toast('もう一度押すと自沈させます'); } voyRenderSide(); return; }
@@ -17714,6 +17728,34 @@ function deckDraw(w, hulls, eye, focal, cand) {
    for (let i = 0; i < s.n; i++) { const r = rail(i);if (r.hide) continue;const d = Math.hypot(r.p[0] - eye[0], r.p[1] - eye[1], r.p[2] - eye[2]), px = L * focal / Math.max(1, d);if (px >= 4) cand.push({q: {pos: r.p, ...(r.h ? r : deckAtt(x, B.bays[s.lift.bay], [0, 0, 0], 0, 0)), sq: id, team: 0, parked: true}, mk, d, pri: 3, px}); } }
  }
 }
+// 2026-12-27 The vehicles that stand in the hatches (u.hatchGuns), as they are built, on the deck behind the opening; on the move they walk between their place and the back of the deck. Where each stands is the battle's (Core.hatchSpot, hatchBack).
+const hatchBudget = () => voyCraftBudget().deck ?? 0/* as many as the craft standing on the decks */;
+// The renderer drops these models when a ground battle closes, when it is made anew (a lost context) or when the fleet is put away: they are asked for again; after a failure not before 20 s.
+function hatchModel(ref) {
+ const M = voy.hatchModels || (voy.hatchModels = new Map()), q = M.get(ref), has = k => !!view?.fleetCache?.has(k);if (q?.key && has(q.key)) return q.key;
+ if (!view || q?.asking || q && performance.now() < q.again) return null;const e = {asking: true, again: 0};M.set(ref, e);
+ gsModel(ref).then(a => { if (view && a.geometry && !has(a.key)) view.loadFleet(a.key, a.geometry);e.key = a.key;e.again = 0; }).catch(x => { e.again = performance.now() + 20000;console.warn('hatch vehicle model', ref, x?.message || x); }).finally(() => { e.asking = false; });return null;
+}
+function hatchPlaces(u, e, t) {
+ const m = R.builtMouths(u)[e.m], d = R.hatchDesign(e.key), b = m && Core.hatchBay(m);if (!d || !b || b.why) return null;const far = Math.max(0, b.depth - d.dims[0]), at = Core.hatchBack(b, d.dims, e.back), go = Math.max(1, b.depth / (d.g.speed || Core.HATCH_GUN.pace)), k = e.t == null ? 1 : e.to > e.n ? 1 - Math.min(1, Math.max(0, e.t - t) / go) : Math.min(1, Math.max(0, e.t - t) / go), out = [];
+ for (let i = 0, n = Math.max(e.n, e.t != null ? e.to : 0); i < n; i++) { const moves = e.t != null && i >= Math.min(e.n, e.to), set = moves ? far + (at - far) * k : at, p = tv.add(b.p, tv.add(tv.scale(b.n, -(set + d.dims[0] / 2)), tv.scale(b.z, Core.hatchSpot(b, d.dims[1], i))));p[1] = b.floor + d.dims[2] / 2;if (!moves || e.t == null || !(e.to > e.n && k <= 0)) out.push({i, p}); }
+ return {ref: d.ref, b, d, list: out};
+}
+function hatchDraw(w, hulls, eye, B) {
+ let left = hatchBudget();const t = w.time + (w.acc || 0);
+ for (const x of hulls) { const u = x.u;if (!u.hatchGuns?.length || !voy3DSeen(u) || Math.hypot(x.c[0] - eye[0], x.c[1] - eye[1], x.c[2] - eye[2]) > x.H.R + 9000) continue;
+  for (const e of u.hatchGuns) { const m = R.builtMouths(u)[e.m];if (!m || !(R.mouthOpen(u, m, e.m) > .02)) continue;const q = hatchPlaces(u, e, t), mk = q && hatchModel(q.ref);if (!mk) continue;const h = trialApply(x.R, q.b.n), up = trialApply(x.R, [0, 1, 0]);
+   for (const v of q.list) { if (left-- <= 0) return;B.cfDraw.push({key: mk, pos: tv.sub(tv.add(x.c, trialApply(x.R, v.p)), trial.P), rot: trialFrame(h, up), glow: 0, hatchOpen: 0, dead: false}); } } }
+}
+// Their fire as the battle has it (e.shot: who fired at what in its last step), a bolt now and then from one of their guns.
+function hatchFire(B, w, hulls, cf, fdt, eye) {
+ if (B.result || w.time !== cf.hatchAt) { cf.hatchAt = w.time;cf.hatchFor = 0; }cf.hatchFor += fdt;if (B.result || w.result || cf.hatchFor > .6/* the battle's clock stands still */) return;
+ for (const x of hulls) { const u = x.u;if (!u.hatchGuns?.length || !voy3DSeen(u) || Math.hypot(x.c[0] - eye[0], x.c[1] - eye[1], x.c[2] - eye[2]) > x.H.R + 15000) continue;
+  for (const e of u.hatchGuns) { if (!e.shot || w.time - e.shot.t > .6) continue;const q = hatchPlaces(u, e, w.time);if (!q) continue;const set = Core.hatchBack(q.b, q.d.dims, e.back), col = voyBoltCol(w, u.side);
+   for (const s of e.shot.list) { if ((trial.cbolts?.length || 0) >= 1100) return;if (Math.random() > fdt * 4) continue;const g = q.d.guns[Math.floor(Math.random() * q.d.guns.length)], a = g.at[Math.floor(Math.random() * g.at.length)], from = tv.add(x.c, trialApply(x.R, Core.hatchMuzzle(q.b, q.d.dims, Core.hatchSpot(q.b, q.d.dims[1], s.k), a, set)));
+    let to = null, vel = [0, 0, 0];if (s.unit) { const t = w.units.get(s.unit);if (t) to = spaceHullPoint(t, .3); } else { const l = cf.sq.get(s.sq)?.list, c = l?.find(c => c.cid === s.id) || l?.[Math.floor(Math.random() * l.length)] || cf.leads.get(s.sq);if (c) { to = c.pos;vel = c.vel || vel; } }if (!to) continue;
+    const miss = s.unit ? 0 : 12, d = tv.sub(tv.add(to, [(Math.random() - .5) * miss, (Math.random() - .5) * miss, (Math.random() - .5) * miss]), from), L = tv.len(d);if (!(L > 1)) continue;const tof = Math.min(1.4, L / 3400);(trial.cbolts || (trial.cbolts = [])).push({pos: from, vel: tv.add(vel, tv.scale(d, 1 / Math.max(.05, tof))), life: tof, len: 22, size: 2.4, col}); } } }
+}
 // The craft's attitude from how it moves on screen: nose along its path (the squadron's heading at screen pace plus
 // its own manoeuvre), banked into the turn (the sideways pull against a little "lift"), then any roll.
 function craftAttitude(q, p, fr, S, cdt, ct, fk) {
@@ -17843,7 +17885,7 @@ function voyPilotThreats() {
  // the camera riding with the squadron it follows (set before the models are placed relative to it)
  if (B.spectate && B.followSq != null && !trial.jump) voySqCamera(B, w, cf);
  deckDraw(w, hulls, eye, focal, cand);
- voyCraftDraw(B, cand);
+ voyCraftDraw(B, cand);if (view) hatchDraw(w, hulls, eye, B);if (!trial.paused) hatchFire(B, w, hulls, cf, fdt, eye);
  voyCraftFire(B, w, sys, cf, fdt, eye);
 }
 // The craft view's state for this battle view: each squadron's craft (formation place, position) and those drawn
@@ -19584,6 +19626,7 @@ function msBattleDone(w, how) {
   const drop = e.carried.filter(c => { const x = w.units.get(c.uid); return !x || x.dead || x.side !== 0 || x.out && !win && enemyIn(x.sys); }).map(c => c.idx).sort((p, q) => q - p);
   for (const i of drop) { const x = sh.carried?.[i]; if (x) { sunk.push(x.name); sh.carried.splice(i, 1); } }
   // v26 troops that did not come back from a boarding (killed, taken, or left aboard a prize) leave its regiments
+  if (u?.groundOwn) sh.ground = u.ground;/* 2026-12-27 vehicles lost in its hatches (core.js hatchDrop) */
   if (u?.troopsSpent > 0 && sh.ground?.length) { R.groundTrim(sh.ground, u.troopsSpent); spent += Math.round(u.troopsSpent); }
   const secs = msRepairSecs(u, fate !== 'ok');if (secs > 0) { msDockShip(st, sh, secs); dock.push(`${sh.name}（${msDur(secs)}）`); }
  }
