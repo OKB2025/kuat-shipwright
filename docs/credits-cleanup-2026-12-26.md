@@ -4,6 +4,7 @@
 
 - 「クレジットに入れる形にして。」：Fractalsponge（Ansel Hsiao）の画像から作る地上車両の出典を載せる。作者の許可はユーザーが得ている（ユーザーの言葉「本人の許可は得てる」）。
 - 「すでに使ってないもののクレジットは削除して」
+- 「残したものは使ってない」（下の「決められなかったもの」を挙げて、もう使っていないものがあるか尋ねた答え）。2 回目の PR で全部外した。
 
 場所はタイトル画面の「使用素材とライセンス」（`index.html` の `#licenseSources`、英語は `js/lang-en.js`）。計算・データ・模型は変えていない。
 
@@ -37,9 +38,9 @@
 | Imperial-Class（Heataker） | 船体断面・段状甲板、艦橋・標的追跡ドーム・通信アンテナ・八連装砲塔 | `isdh_bridge`・`isdh_sensor_*`・`isdh_mast`・`isdh_turret` は `REMOVED_MODEL_IDS`。残る模型は `isdh_engine_main`・`isdh_engine_aux` |
 | Imperial I-class（LarsH.） | 船体・段状甲板・指揮塔、通信マスト、旧設計とチュートリアル | `isd_mast` ほかは `REMOVED_MODEL_IDS` |
 | Star Wars Imperial II（Daniel）の「追加素材」 | 八連装砲・砲座の抽出 | `isd2_octuple`・`isd2_casemate` は 2026-12-17 に削除（`data/imperial2.js`）。作品と作者は「機材搭載面の外観参考」に残る |
-| Executor（Admiral_Forever）の「追加素材」 | 船体・機関・艦橋などの説明 | `exe_*` は削除済み。作品は「以前の作例」の段へ移した（下の「決められなかったもの」） |
+| Executor（Admiral_Forever）の「追加素材」 | 船体・機関・艦橋などの説明 | `exe_*` は削除済み。作品は 2 回目の PR で外した |
 
-消した作品の題名・作者・リンク・ライセンスは、上の表に残す。`assets/source/ship-example-blueprints/` に旧作例の設計が記録として残っているため（ゲームは読まない）。
+消した作品の題名・作者・リンク・ライセンスは、この文書の表に残す。`assets/source/ship-example-blueprints/` に旧作例の設計が記録として残っているため（ゲームは読まない）。
 
 ## 残したもの（使っているもの）
 
@@ -54,17 +55,24 @@
 | Imperator Redux（Fractalsponge）・Imperial II（Daniel） | 装甲板と機材面の外観 |
 | ユーザー提供の STL | オナガー級（`SUPERWEAPONS.sbeam`）、サブジュゲイター級（`SUPERWEAPONS.hion`）、マンデイター II 級（`HEAVY_LAUNCHER.cell`）、RZ-1 Aウイング（同封の機体。外形部品 66/66 が一致） |
 
-## 決められなかったもの（残した）
+## 決められず、ユーザーの言葉で外したもの（2 回目の PR）
 
-| 作品 | 理由 |
-| --- | --- |
-| Star Wars - Executor Super Star Destroyer（Admiral_Forever） | 作例も模型も無いが、`EXECUTOR_BLUEPRINT.interiorFrame`（`js/core.js`）の 2・3 列目が、この模型から測った船体の下端と上端そのもの（2026-10-21 の版の測点から計算した値と、x 500・2,000・5,000・9,000・13,000 m で一致。例：733.6／929.3 m）。使うのは、もう呼ばれない `executorDesign` だけ |
-| MC80 Home One・MC80 Liberty（Daniel）、MC75（Snickett／Warb Null） | 作例は無いが、もう呼ばれない `MONCAL_ENGINE_LAYOUTS`（`js/core.js`）の重みが、作例のノズル直径の 2 乗（例：30² = 900、22² = 484）。MC30c（ユーザーの STL）も同じ |
-| Dreadnaught-Class（flannelandfilm）、Munificent（SomeGuyUsingBlender）、Recusant（lolqeeeeeeeeee）、Lucrehulk（Professor E12^2） | 同封の設計はユーザーが渡した新しい JSON で、出典の欄が無い。旧作例と同じ部品は無いに等しい（Lucrehulk の 1 個だけ）が、同じ模型を見て作ったかどうかは、このリポジトリからは分からない。Munificent・Recusant の砲は、部品の説明（`evidence`）にも「提供モデル」とある |
-| The Clone Wars Providence（lolqeeeeeeeeee、CC BY-NC） | 今の設計が挙げるのは別の作品（CW- Providence）だが、`SEPARATIST_EXAMPLES.providence` にこの作品の寸法とリンクが残り、古い保存設計で表示される |
-| ユーザー提供のカットアウェイ図 | 今の設計の機関配置に使われたかを示す記録が無い |
+1 回目は決められずに残した。ユーザーが「残したものは使ってない」と答えたので、全部外した。外す前に、今も使っている証拠（読み込まれる素材、そこから作ったデータの出所の記録）が無いかを調べ直した。
 
-`executorDesign` と、それだけが使う定数、`MONCAL_ENGINE_LAYOUTS` とそれを読む組み立て関数を `js/core.js` から消せば、「以前の作例」の段は丸ごと消せる。今回はコードを変えない依頼なので消していない。
+| 作品 | ライセンス | 調べた結果 |
+| --- | --- | --- |
+| [Star Wars - Executor Super Star Destroyer](https://sketchfab.com/3d-models/star-wars-executor-super-star-destroyer-df018bc2cecc4a5182fde06ddc9b1496)（Admiral_Forever） | CC BY 4.0 | 模型も作例も無い。`EXECUTOR_BLUEPRINT.interiorFrame`（`js/core.js`）に測った高さの数字が残るが、呼ばれない `executorDesign` だけが使う |
+| [MC80 Home One](https://sketchfab.com/3d-models/star-wars-mc80-home-one-type-star-cruiser-9b5e5e5192f64a7faad93a3bfd2efaf2)・[MC80 Liberty](https://sketchfab.com/3d-models/star-wars-mc80-liberty-7cfe7d5cd8f44db9a0e6095b0f007472)（Daniel） | CC BY 4.0 | 作例は無い。呼ばれない `MONCAL_ENGINE_LAYOUTS` に、ノズルの大きさから決めた重みが残る |
+| [MC75 Star Cruiser (Profundity)](https://www.thingiverse.com/thing:2806900)（Snickett、原作 Warb Null） | CC BY-NC | 同上 |
+| MC30c（ユーザー提供の STL） | 表記なし | 同上 |
+| [Dreadnaught-Class Heavy Cruiser](https://sketchfab.com/3d-models/star-wars-dreadnaught-class-heavy-cruiser-14e6ad1266104dec96541b17000925f2)（flannelandfilm） | CC BY 4.0 | 同封の設計はユーザーの R68 の設計。出典の欄は無い |
+| [Munificent Class Star Frigate](https://sketchfab.com/3d-models/munificent-class-star-frigate-966265e37e61433b919ba640a12a33f5)（SomeGuyUsingBlender） | CC BY 4.0 | 同上。模型から切り出した砲 `munBow`・`munTwin` の形は、2026-12-17 にユーザーの R24 図面（`data/reference.js` の `source`、41・42 番）へ替わっている |
+| [The Clone Wars Recusant (S3E2 style)](https://sketchfab.com/3d-models/star-wars-the-clone-wars-recusant-s3e2-style-c0abad60cab44d9197589a69e78fb6c5)（lolqeeeeeeeeee） | CC BY-NC 4.0 | 同上。砲 `recProw`・`recKeel` の形も R24 図面（43・44 番）へ替わっている。模型のファイル `assets/source/recusant-s3e2/`（ゲームは読まない）は、ユーザーの「マージして模型も消す」で **2026-12-26 に削除**した。今のレキューザント級は、公式の画像をもとにユーザーが作り直したもので、この模型とは関係がない。読んでいたのは `scripts/build-recusant-guns.py` だけで、もう流し直せない（作っていた砲は今は使われていない） |
+| [Lucrehulk](https://sketchfab.com/3d-models/lucrehulk-8bb11e0ad31e4b23b1783e10242c5115)（Professor E12^2） | CC BY 4.0 | 同封の設計はユーザーの R68 の設計。出典の欄は無い |
+| [The Clone Wars Providence](https://sketchfab.com/3d-models/star-wars-the-clone-wars-providence-8d27764a7d254fd7948557daf6d7ccdc)（lolqeeeeeeeeee） | CC BY-NC 4.0 | 今の設計が挙げるのは別の作品（CW- Providence、残した） |
+| ユーザー提供のカットアウェイ図 | — | 使った記録は無い |
+
+変えていないもの：`SEPARATIST_EXAMPLES`（`js/core.js`）は Munificent・Recusant・Providence・Lucrehulk の寸法と作者を持ち、設計画面の「作例」の欄に出る。砲 4 種の `evidence` の文も「提供モデル」のまま。どちらもクレジットの一覧ではなく、今回はコードを変えていない。CC BY-NC の作品が一覧から無くなったので、非営利に限る旨の文も外した。
 
 ## 足りないかもしれない表示（足していない）
 

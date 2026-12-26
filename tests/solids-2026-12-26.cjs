@@ -129,17 +129,18 @@ test("a small hull's door has walls: the U-wing's hull is closed, and its solid 
  const zlib=require('node:zlib'),d=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/u_wing/design.json.gz'))));delete d.structuralMaterial;const s=K.C.deserialize(vm.runInContext('('+JSON.stringify(d)+')',K.cx));K.C.remount(s);
  const p=s.parts.find(q=>q.primaryHull),g=K.hullStructureGeometry(s,p),m=K.solidMesh(g.materialTris);assert.equal(p.hullData.hatches.length,1);assert.ok(m.holes.every(h=>h.area<1e-6),'no lid worth the name');near(m.volume,g.volume,'solid against sections',1e-4);near(g.volume,85.42,'the hull less the mouth',1e-4);
 });
-// The library of k fails: at the calls to union, difference and intersection for which when(n) is true (n: their number from now on); of: 'solid' at the making of a solid from a mesh, 'mesh' at the reading of one's mesh. made: every solid it hands out.
-function faulty(k,when=()=>false,of='cut'){const made=[],state={calls:0,libraries:0,made,of};k.cx.__f={when:n=>when(n),state};vm.runInContext(`{const F=__f,get=SolidLibrary.get;let last=null;SolidLibrary.get=function(){const m=get.call(SolidLibrary);if(m===last)return m;last=m;F.state.libraries++;
+// The library of k fails: at the calls to union, difference and intersection for which when(n) is true (n: their number from now on); of: 'solid' at the making of a solid from a mesh, 'mesh' at the reading of one's mesh. made: every solid it hands out; twice: how many were to be deleted that were gone already.
+function faulty(k,when=()=>false,of='cut'){const made=[],state={calls:0,libraries:0,twice:0,made,of};k.cx.__f={when:n=>when(n),state};vm.runInContext(`{const F=__f,get=SolidLibrary.get;let last=null;SolidLibrary.get=function(){const m=get.call(SolidLibrary);if(m===last)return m;last=m;F.state.libraries++;
   for(const n of ['union','difference','intersection']){const f=m.Manifold[n];m.Manifold[n]=function(...a){if(F.state.of==='cut'&&F.when(F.state.calls++))throw new WebAssembly.RuntimeError('unreachable');const r=f.apply(this,a);F.state.made.push(r);return r;};}
   const holder=n=>{let p=m.Manifold.prototype;while(!Object.hasOwn(p,n))p=Object.getPrototypeOf(p);return p;}/* the solids it hands out are of the class beneath */,cuts=holder('splitByPlane'),split=cuts.splitByPlane;cuts.splitByPlane=function(...a){const r=split.apply(this,a);F.state.made.push(...r);return r;};
+  const ends=holder('delete'),end=ends.delete;ends.delete=function(){if(this.isDeleted())F.state.twice++;return end.call(this);};
   const reads=holder('getMesh64'),read=reads.getMesh64;reads.getMesh64=function(...a){if(F.state.of==='mesh'&&F.when(F.state.calls++))throw new WebAssembly.RuntimeError('unreachable');return read.apply(this,a);};
   m.Manifold=new Proxy(m.Manifold,{construct(t,a){if(F.state.of==='solid'&&F.when(F.state.calls++))throw new WebAssembly.RuntimeError('unreachable');const r=new t(...a);F.state.made.push(r);return r;}});return m;};}`,k.cx);return state;}
 const NO_WASM='delete globalThis.WebAssembly;',figures=(k,s)=>{const st=k.C.computeStats(s);return [st.volume,st.mass,st.hullArea,outside(k,s)];};
 const several=k=>{const s=design(k);for(const [c,z] of [[[100,100,0],[20,20,20]],[[110,104,3],[20,20,20]],[[140,100,0],[20,20,20]],[[122,97,-4],[24,12,12]],[[133,106,6],[14,18,9]]])assert.ok(k.C.placePart(s,'struct',c,z,{form:'box'},false)?.id);return s;};
 test('the library fails in the middle: made anew once it gives the same figures; where it fails for good the older calculation does, nothing is recorded with the design, and no solid is left behind',()=>{
  const A=several(K),a=figures(K,A);assert.ok(K.C.serialize(A).structuralMaterial?.key,'a record');
- let calls=0;{const k=load(),f=faulty(k),s=several(k),b=figures(k,s);assert.deepEqual(b,a);assert.equal(f.libraries,1);calls=f.calls;assert.ok(calls>=5,'calls: '+calls);assert.ok(f.made.length>5&&f.made.every(m=>m.isDeleted()),'every solid of a calculation is deleted');}
+ let calls=0;{const k=load(),f=faulty(k),s=several(k),b=figures(k,s);assert.deepEqual(b,a);assert.equal(f.libraries,1);assert.equal(f.twice,0,'each solid is deleted once: one used after its deletion would throw, and not pass for a failure of the library');calls=f.calls;assert.ok(calls>=5,'calls: '+calls);assert.ok(f.made.length>5&&f.made.every(m=>m.isDeleted()),'every solid of a calculation is deleted');}
  for(let at=0;at<calls;at++){const k=load(),f=faulty(k,n=>n===at),s=several(k),b=figures(k,s);assert.ok(f.calls>at&&f.libraries===2,'failed once, at call '+at);assert.deepEqual(b,a);assert.ok(k.solidSound());assert.equal(k.C.serialize(s).structuralMaterial?.key,K.C.serialize(A).structuralMaterial.key);assert.ok(f.made.every(m=>m.isDeleted()));}
  for(let from=0;from<calls;from++){const said=[],k=load();k.cx.console.warn=(...x)=>said.push(x.join(' '));const f=faulty(k,n=>n>=from),s=several(k),b=figures(k,s);k.cx.console=console;b.forEach((v,i)=>near(v,a[i],`failing from call ${from}, figure ${i}`,1e-5));
   assert.ok(!k.solidSound());assert.equal(said.length,1,'said once');const r=k.C.serialize(s).structuralMaterial;if(!from)assert.equal(r,undefined,'no record');else assert.ok(!r||JSON.stringify(r)===JSON.stringify(K.C.serialize(A).structuralMaterial),'none, or the one made before the failure');assert.ok(f.made.every(m=>m.isDeleted()));
@@ -163,8 +164,20 @@ test('without the library neither the engine mounts\' supports nor the armour be
 });
 test("a hangar's end flush with the hull's shut door is the door's face, not a second one (Walker Landing Craft)",()=>{
  // Its fore face of 514.80 m2 stood 509.03 m2 open behind the 489.06 m2 of the door: the sheets of a door are no part of the hull's solid.
- const s=bundled(K,'walker_landing_craft'),bay=s.parts.find(p=>p.k==='hangar'&&K.surfacePatches(s).some(q=>q.host==='p'+p.id&&q.area>500&&q.normal[0]>.99));assert.ok(bay);const of=(h,f)=>K.surfacePatches(s).filter(q=>q.host===h&&q.normal[0]>.99&&f(q)).reduce((a,q)=>a+q.exposedArea,0);
- near(of('p'+bay.id,q=>q.area>500),19.97,'what the frame of the mouth leaves of it',1e-3);const hull=s.parts.find(p=>p.primaryHull);assert.ok(of('p'+hull.id,()=>true)>489,'the door itself is open to view');
+ const craft=()=>bundled(K,'walker_landing_craft'),of=(s,h,f)=>K.surfacePatches(s).filter(q=>q.host===h&&f(q)).reduce((a,q)=>a+q.exposedArea,0),fore=q=>q.normal[0]>.99,end=q=>fore(q)&&q.area>500;
+ const s=craft(),bay=s.parts.find(p=>p.k==='hangar'&&K.surfacePatches(s).some(q=>q.host==='p'+p.id&&end(q)));assert.ok(bay);const B='p'+bay.id,H='p'+s.parts.find(p=>p.primaryHull).id;
+ near(of(s,B,end),19.97,'what the frame of the mouth leaves of it',1e-3);near(of(s,H,fore),585.61,'the door itself is open to view, with the hull around it',1e-3);
+ // Off by the rounding of its numbers, before the door or behind it, the face still counts once. (Where it stood 4 micrometres before the door, neither of the two was counted until 2026-12-26.)
+ for(const d of [-1e-5,1e-6,4e-6,1e-5]){const t=craft();t.parts.find(p=>p.id===bay.id).c[0]+=d;near(of(t,B,end)+of(t,H,fore),605.58,'moved by '+d,1e-3);}
+ // Behind the open door it is open to view. (It was not: 19.97 m2 with the door open as with the door shut.)
+ {const t=craft(),h=t.hatches.find(q=>K.C.isSlidingHatch(t,q));h.open=1;near(of(t,B,end),509.03,'with the door open',1e-3);near(of(t,H,fore),96.55,'the hull around it',1e-3);}
+ // A body pressed against the shut door from outside covers as much of it, and its own face there is not outside either.
+ {const t=craft(),q=K.surfacePatches(t).find(p=>p.host===B&&end(p)),x=Math.max(...Array.from(q.triangles).filter((_,i)=>i%3===0)),p=K.C.placePart(t,'struct',[x+2,q.center[1],q.center[2]],[4,4,4],{form:'box'},false);assert.ok(p?.id);
+  near(of(t,'p'+p.id,()=>true),80,'five faces of the six',1e-6);near(of(t,H,fore),585.61-16,'the door less what the box covers',1e-3);}
+});
+test('what stands behind the leaf of a shut door, in the mouth, counts as if the door were not there (U-wing)',()=>{
+ // Points spread over its skin: 80.29 +- 0.35 m2 of structure 2008 lie outside the bodies. The older way of cutting hid 3.55 m2 of it some centimetres behind the door.
+ const s=bundled(K,'u_wing');near(K.surfacePatches(s).filter(q=>q.host==='p2008').reduce((a,q)=>a+q.exposedArea,0),80.84,'structure 2008',1e-3);
 });
 test('after each edit the figures are those of the same design worked out afresh: moving, resizing, removing and putting back, and a hatch in the hull',()=>{
  const zlib=require('node:zlib'),fresh=s=>{const d=JSON.parse(JSON.stringify(K.C.serialize(s)));delete d.structuralMaterial;delete d.armoredMaterial;const q=K.C.deserialize(vm.runInContext('('+JSON.stringify(d)+')',K.cx));K.C.remount(q);return q;},same=(s,why)=>{const anew=figures(K,fresh(s));figures(K,s).forEach((v,i)=>near(v,anew[i],why+', figure '+i,1e-9));};
