@@ -15,7 +15,7 @@ const near=(a,b,e,t)=>assert.ok(Math.abs(a-b)<=e,`${t||''}: ${a} ≠ ${b}`);
 test('every world with a ground has fields that are dry and can be walked over; a gas giant has none and the city its level deck',()=>{
  assert.equal(run('gsLand(3,5)'),null);assert.deepEqual(plain(run('gsLand(0,5).at(700,900)')),[0,null]);
  for(const k of [1,2,4,5,6,7,8,9]){const n=run(`GS_SITES[${k}].length`);assert.ok(n>=4,'fields on '+k);
-  for(let s=0;s<n;s++){x.k=k;x.s=s;const q=plain(run('(()=>{const g=gsLand(k,s);let wet=0,steep=0,n=0;for(let a=125;a<3000;a+=250)for(let b=125;b<2000;b+=250){const p=g.at(a,b),e=g.at(a+16,b)[0]-p[0],f=g.at(a,b+16)[0]-p[0];n++;if(p[1]!=null)wet++;if(Math.hypot(e,f)/16>Math.tan(.42))steep++;}return [wet/n,steep/n];})()'));assert.ok(q[0]<.03,`${k}/${s}: ${q[0]} under water`);assert.ok(q[1]<.12,`${k}/${s}: ${q[1]} too steep`);}
+  for(let s=0;s<n;s++){x.k=k;x.s=s;const q=plain(run('(()=>{const g=gsLand(k,s);let wet=0,steep=0,n=0;for(let a=100;a<3000;a+=200)for(let b=100;b<2000;b+=200){const p=g.at(a,b),e=g.at(a+16,b)[0]-p[0],f=g.at(a,b+16)[0]-p[0];n++;if(p[1]!=null)wet++;if(Math.hypot(e,f)/16>Math.tan(.42))steep++;}return [wet/n,steep/n];})()'));assert.ok(q[0]<.03,`${k}/${s}: ${q[0]} under water`);assert.ok(q[1]<.12,`${k}/${s}: ${q[1]} too steep`);}
   // On the corners of its grid the ground is the land's own, and it is the same every time.
   const uv=plain(run(`gsLand(${k},1).site.uv`)),X=Math.ceil(uv[0]/16)*16,Z=Math.ceil(uv[1]/16)*16;near(run(`gsLand(${k},1).at(${X-uv[0]+1500},${Z-uv[1]+1000})[0]`),G.landAt(k,X,Z,16*.8),1e-6,'land '+k);}
 });

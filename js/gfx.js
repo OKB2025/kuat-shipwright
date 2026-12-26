@@ -5641,6 +5641,15 @@ const FIGURE_MAKERS = {
     return K.out({lie: [.5, .3]});
   },
   // A low work of eight sides with a slit about it and a turret with two barrels.
+  // 2026-12-26 The fortress a siege is fought for (user「惑星の要塞を守っていて」): a square bastion with sloping walls and four corner towers, the keep in the middle and its gun. Drawn at half its size (60 m square).
+  keep(K) {
+    const W = [1, 1], S = [.82, 1], T = [.6, 1], D = [.09, 0];
+    K.stack(0, [-14.5, 14.5, -14.5, 14.5], 3.3, [-12.4, 12.4, -12.4, 12.4], S); K.stack(3.3, [-12.6, 12.6, -12.6, 12.6], 4, [-12.6, 12.6, -12.6, 12.6], W); K.stack(4, [-7, 5, -6, 6], 5, [-6.6, 4.6, -5.6, 5.6], D); K.stack(5, [-7.6, 5.6, -6.6, 6.6], 6.9, [-5.8, 3.8, -4.8, 4.8], W);
+    for (const x of [-10.4, 10.4]) K.both(s => { K.stack(3.6, [x - 2.7, x + 2.7, s * 10.4 - 2.7, s * 10.4 + 2.7], 5.6, [x - 2.1, x + 2.1, s * 10.4 - 2.1, s * 10.4 + 2.1], T); });
+    K.round([-1, 6.9, 0], [-1, 9, 0], 2.7, 1.9, 8, T); K.both(s => K.round([.6, 8, s * .75], [8, 8.3, s * .75], .32, .24, 6, D)); K.run(13.3, [0, 2.6, -2, 2], 14.6, [0, 2.2, -1.7, 1.7], D);
+    K.shadow(-14, 0, -14, 14, 3.9, 14); K.shadow(-7, 4, -6, 5, 6.9, 6); K.shadow(-13, 3.9, -13, -8, 5.6, -8); K.shadow(8, 3.9, -13, 13, 5.6, -8); K.shadow(-13, 3.9, 8, -8, 5.6, 13); K.shadow(8, 3.9, 8, 13, 5.6, 13); K.shadow(-3, 6.9, -2, 1, 9, 2);
+    return K.out({mid: true});
+  },
   fort(K) {
     const W = [1, 1], S = [.82, 1], T = [.6, 1], D = [.07, 0];
     K.round([0, 0, 0], [0, 1.35, 0], 4.75, 4.1, 8, S, 0); K.round([0, 1.35, 0], [0, 1.68, 0], 3.75, 3.75, 8, D, 0); K.round([0, 1.68, 0], [0, 2.3, 0], 4.25, 3.3, 8, W); K.round([0, 2.3, 0], [0, 2.55, 0], 1.9, 1.8, 8, T, 0); K.round([0, 2.55, 0], [0, 3.6, 0], 1.65, 1.15, 8, W);
