@@ -9351,13 +9351,13 @@ function trialRigReset(){
 // Where the walker's parts stand now: its body and legs from Core, then what is mounted on it. calm: from the body's middle to where it would be without its sway (the view follows that).
 function trialWalkPose(u=trial/* 2026-12-26 or a vehicle of the ground battle (gsRaise) */){
  const k=u.walk,r=u.rig,c=u.asset.geometry.center,q=C.Motion.pose(k.w),at=v=>tv.add(k.G,trialApply(k.F,tv.sub(v,k.w.c)));
- r.T=C.Motion.place(r.rig,q.links,r.state);u.R=m3Mul(k.F,q.body.R);u.P=at(C.Motion.at(q.body,c));k.calm=tv.sub(at(c),u.P);
+ r.T=C.Motion.place(r.rig,q.links,r.state);k.body=q.body;u.R=m3Mul(k.F,q.body.R);u.P=at(C.Motion.at(q.body,c));k.calm=tv.sub(at(c),u.P);
 }
 // One step on foot: the lever is the pace, the rudder turns the vehicle, and a foot stays where it was set down until it is lifted again.
 function trialWalkMove(dt,disabled){
- const k=trial.walk,w=k.w,old=trial.P,lever=typeof trialWalkLever==='function'?(trial.warn='',trialWalkLever(trialThrottleCommand())):trialThrottleCommand(),stop=trial.warn,d=C.Motion.step(w,dt,disabled?0:lever,disabled?0:-trial.rudder/2),f=trialCol(k.F,0),G=tv.add(tv.add(k.G,f,d.ahead),trialCol(k.F,2),d.side),up=tv.norm(G);
- k.G=tv.scale(up,trialSys().planet.radius);k.F=trialFrame(trialRot(f,trialCol(k.F,1),d.turn),up);if(typeof trialWalkLand==='function')trialWalkLand(d.falls);trialWalkPose();trialPoseLinkMounts();
- trial.V=tv.scale(tv.sub(trial.P,old),1/dt);trial.vf=w.go*w.speed;trial.w=[0,-d.turn/dt,0];trial.t+=dt;trial.thrust=trial.engF=0;trial.warn=typeof trialWalkLever==='function'?stop:'';trial.grounded=true;if(C.aimMotion)trial.aimMotion=C.aimMotion(Math.abs(w.om),0);
+ const k=trial.walk,w=k.w,old=trial.P,lever=typeof trialWalkLever==='function'?(trial.warn='',trialWalkLever(trialThrottleCommand())):trialThrottleCommand(),stop=trial.warn,turn=typeof trialWalkTurn==='function'?trialWalkTurn(-trial.rudder/2):-trial.rudder/2,d=C.Motion.step(w,dt,disabled?0:lever,disabled?0:turn),f=trialCol(k.F,0),G=tv.add(tv.add(k.G,f,d.ahead),trialCol(k.F,2),d.side),up=tv.norm(G);
+ k.G=tv.scale(up,trialSys().planet.radius);k.F=trialFrame(trialRot(f,trialCol(k.F,1),d.turn),up);if(typeof trialWalkLand==='function')trialWalkLand(d.falls,false,k,dt);trialWalkPose();trialPoseLinkMounts();
+ trial.V=tv.scale(tv.sub(trial.P,old),1/dt);trial.vf=w.go*w.speed*(w.hill?w.hill.k:1);trial.w=[0,-d.turn/dt,0];trial.t+=dt;trial.thrust=trial.engF=0;trial.warn=typeof trialWalkLever==='function'?stop:'';trial.grounded=true;if(C.aimMotion)trial.aimMotion=C.aimMotion(Math.abs(w.om),0);
  for(const i of d.falls)trialFootfall(i);
  const r=trial.rec,go=trialThrottleCommand();r.top=Math.max(r.top,trial.vf);if(go>0&&!r.run&&w.go<.02)r.run={t0:trial.t,go:0};if(r.run&&(go<r.run.go||go<.999&&go===r.run.go&&w.go>=go-1e-6)/* let back, or left at less than the full lever */)r.run=null;if(r.run){r.run.go=go;if(go>=.999&&w.go>=.98){r.accel=trial.t-r.run.t0;r.run=null;}}
  if(Math.abs(trial.rudder)===2&&w.go>.05&&Math.abs(w.om)>.97){r.turn=2*Math.abs(trial.vf/(w.om*w.turn));r.turnSpeed=trial.vf;}
@@ -10906,28 +10906,58 @@ function trialMarksStand(){
  const B=trial.battle;if(!trial.landUV||!B?.b)return;for(const u of B.b.units){if(u.trialTarget==null||u.dead||!Array.isArray(u.pos))continue;const w=spaceWorld(u),up=tv.norm(w),p=tv.scale(up,trialSys().planet.radius+trialLandAt(w)+trialGroundClear(spaceRotU(B.E,u),up));u.pos=trialApplyT(B.E,tv.sub(p,B.O));if(u.trialAt)u.trialAt.pos=u.pos.slice();}
 }
 // ---- on foot over uneven ground ----
-// The vehicle goes by a plane laid through the ground under its feet, leaned over with it as far as WALK_LAND.lean; what the ground differs from that plane the legs take up, foot by foot (Core pose: f.y), so the body stays nearly level and over its feet.
-// A foot stays where it was set down. It does not go where the ground differs more than its legs can take up, nor into water deeper than its legs are at home in.
-const WALK_LAND={lean:Math.tan(10*Math.PI/180)/* ★ the most the body leans with the ground (5° at first: hills of 17° were then too steep for the legs) */,deep:.45/* ★ of the hips' height: the deepest water */};
-// The ground about a place G (its way f): the plane's lean along and across, its height, how far the ground differs from it between the feet's places and the ends of their stride, and the depth of water there. How much of that the legs can take up follows from the legs (Core walker: rough).
-function trialWalkGround(G,f,k=trial.walk){
- const w=k.w,kind=trialLandKind(),up=tv.norm(G),X=Math.max(w.h*.3,...w.home.map(p=>Math.abs(p[0]))),Z=Math.max(w.h*.2,...w.home.map(p=>Math.abs(p[1]))),fw=tv.norm(tv.add(f,up,-tv.dot(f,up))),rt=tv.cross(fw,up),at=(x,z)=>{const q=trialCityAt(tv.add(tv.add(G,fw,x),rt,z));return k.floor?k.floor(q[0],q[1])/* 2026-12-26 the ramp it comes down */:Gfx.landFloor(kind,q[0],q[1],view.land);};
- const far=X+w.far,c=[[X,Z],[X,-Z],[-X,Z],[-X,-Z],[far,Z],[far,-Z],[-far,Z],[-far,-Z]].map(q=>[...at(...q),...q]),h=c.map(q=>q[0]),mean=(h[0]+h[1]+h[2]+h[3])/4,gx=(h[0]+h[1]-h[2]-h[3])/(4*X),gz=(h[0]-h[1]+h[2]-h[3])/(4*Z),s=Math.min(1,WALK_LAND.lean/Math.max(1e-9,Math.hypot(gx,gz))),off=Math.max(...c.map(q=>Math.abs(q[0]-mean-s*(gx*q[2]+gz*q[3]))));
- return {up,fw,rt,mean,gx,gz,s,off,deep:Math.max(...c.slice(0,4).map(q=>q[1]-q[0]))};
+// The vehicle goes by the plane of the ground under its feet (trial.walk.F: ahead, off the ground, to starboard). How its body stands over that — how far it is held back toward the level, crouches and brings its weight up the slope — and how long a stride it takes
+// there follow from its own joints and weight (Core Motion.hill); each foot lies as flat on its own ground as its ankle lets it, looks for an even place to come down on, and stays where it was set down. There is no angle at which it stops: it stands
+// still only before ground on which its legs would not reach or its weight would lie beyond its feet, or before water that would come over the underside of its body. (2026-12-26, docs/walker-any-terrain-2026-12-26.md; it had stopped at some 17°.)
+// The ground at a place over the middle of the planet: its height over what is there, along the way up.
+const trialWalkGap=(k,q)=>{const m=trialCityAt(q),h=k.floor?k.floor(m[0],m[1])/* 2026-12-26 the ramp it comes down */:Gfx.landFloor(trialLandKind(),m[0],m[1],view.land);return [h[0]-m[2],h[1]-h[0]];};
+// The ground under a vehicle that stands at G and looks along f: the plane through what is under the four corners of its feet; deep: the water there. lean: how far apart on the map those are on this slope (the cosines ahead and to starboard).
+function trialWalkGround(G,f,k=trial.walk,lean=[1,1]){
+ const w=k.w,up=tv.norm(G),X=Math.max(w.h*.3,...w.home.map(p=>Math.abs(p[0])))*lean[0],Z=Math.max(w.h*.2,...w.home.map(p=>Math.abs(p[1])))*lean[1],fw=tv.norm(tv.add(f,up,-tv.dot(f,up))),rt=tv.cross(fw,up),c=[[X,Z],[X,-Z],[-X,Z],[-X,-Z]].map(([x,z])=>trialWalkGap(k,tv.add(tv.add(G,fw,x),rt,z))),h=c.map(q=>q[0]);
+ return {up,mean:(h[0]+h[1]+h[2]+h[3])/4,gx:(h[0]+h[1]-h[2]-h[3])/(4*X),gz:(h[0]-h[1]+h[2]-h[3])/(4*Z),fw,rt,deep:Math.max(...c.map(q=>q[1]))};
 }
-// How far the lever may go: not toward ground that is worse than here and too steep, or under too much water. Uphill it goes slower.
+// Its frame there: {G, F}, and g, how steeply it rises ahead and to starboard as Core takes it.
+function trialWalkPlane(G,f,k=trial.walk){
+ let g=trialWalkGround(G,f,k),lean;for(let n=0;n<2;n++){lean=[1/Math.hypot(1,g.gx),1/Math.hypot(1,g.gz)];if(Math.max(Math.abs(g.gx),Math.abs(g.gz))>.03)g=trialWalkGround(G,f,k,lean);}
+ const F=trialFrame(tv.add(g.fw,g.up,g.gx),tv.norm(tv.add(tv.add(g.up,g.fw,-g.gx),g.rt,-g.gz))),u=[0,1,2].map(i=>tv.dot(trialCol(F,i),g.up));return {G:tv.scale(g.up,tv.len(G)+g.mean),F,g:[u[0]/u[1],u[2]/u[1]],cos:u[1],deep:g.deep,k};
+}
+// How far off that plane the ground lies at x, z of it.
+function trialWalkOff(o,x,z){const n=trialCol(o.F,1),p=tv.add(o.G,trialApply(o.F,[x,0,z]));let y=0;for(let i=0;i<4;i++){const d=trialWalkGap(o.k,tv.add(p,n,y))[0]*o.cos;y+=d;if(Math.abs(d)<.002)break;}return y;}
+// Whether it can stand and stride at G, looking along f: 0, or by how much not (worse: larger).
+function trialWalkBar(G,f,k=trial.walk){
+ const w=k.w,M=C.Motion,o=trialWalkPlane(G,f,k);o.wet=o.deep>M.wade(w);const p=M.hill(w,...o.g);if(!p){o.bar=100+Math.hypot(...o.g);return o;}
+ const at=(x,z)=>trialWalkOff(o,x,z),X=w.far;let off=0;for(const q of w.home)for(const x of [X,-X])off=Math.max(off,Math.abs(at(q[0]+x,q[1])));o.bar=off<.02*w.h||M.strides(w,p,at)?0:1+off;return o;
+}
+// How far the lever may go: not toward ground it cannot stand on, unless it is worse where it is, nor into deeper water than it wades. On a side slope too steep to cross it first turns its front to the slope (trial.walk.face).
 function trialWalkLever(go){
- const k=trial.walk,w=k.w;if(!trial.landUV||Math.abs(go)<.02)return go;const f=trialCol(k.F,0),here=trialWalkGround(k.G,f);let least=1;
- for(const d of [.35,.8]){const g=trialWalkGround(tv.add(k.G,f,Math.sign(go)*d*w.h),f);if(g.deep>WALK_LAND.deep*w.h&&g.deep>here.deep){trial.warn='水が深くて進めません';return 0;}if(g.off>w.rough&&g.off>here.off){trial.warn='斜面が急で進めません';return 0;}least=Math.min(least,1-.55*C.clamp(Math.sign(go)*g.gx/.45,0,1));}
- return go*least;
+ const k=trial.walk,w=k.w;k.face=0;if(!trial.landUV||Math.abs(go)<.02){k.gate=null;return go;}const way=Math.sign(go);
+ if(!k.gate||k.gate.way!==way||trial.t-k.gate.t>.2||trial.t<k.gate.t){/* looked at five times a second */
+  const f=trialCol(k.F,0),here=trialWalkBar(k.G,f),level=tv.norm(tv.add(f,tv.norm(k.G),-tv.dot(f,tv.norm(k.G))));let stop='',face=0;
+  const see=d=>trialWalkBar(tv.add(k.G,level,way*d*w.h*here.cos),f);
+  for(const d of [.35,.8]){let o=see(d);if(o.bar>0&&o.bar<100&&!o.wet&&[.06,-.06].some(e=>!see(d+e).bar))continue;/* its feet need not come down just so */if(o.wet&&o.deep>here.deep){stop='水が深くて進めません';break;}if(!(o.bar>0&&(o.bar>here.bar+1e-6||o.bar>=100&&o.g[0]*way>=0/* off ground on which it could not stand it goes down, not on up */)))continue;
+   const g=o.g,t=Math.sign(g[1])*(g[0]*way>=0?-1:1)*way,to=C.Motion.hill(w,Math.hypot(...g)*(g[0]*way>=0?way:-way),0);if(o.bar>=100&&Math.abs(g[1])>.1&&to){face=t;stop='急な斜面に向き直しています';}else stop='斜面が急で進めません';break;}
+  k.gate={way,t:trial.t,stop,face};}
+ if(k.gate.stop){trial.warn=k.gate.stop;k.face=k.gate.face;return 0;}return go;
 }
-// After a step (or at the start: all): the plane anew under the vehicle, and each foot on its ground.
-function trialWalkLand(landed,all,k=trial.walk){
- const w=k.w;if(!trial.landUV&&!k.floor)return;const kind=trialLandKind(),R=trialSys().planet.radius,g=trialWalkGround(k.G,trialCol(k.F,0),k);
- k.G=tv.scale(g.up,R+g.mean);k.F=trialFrame(tv.add(g.fw,g.up,g.gx*g.s),tv.norm(tv.add(tv.add(g.up,g.fw,-g.gx*g.s),g.rt,-g.gz*g.s)));
+// How it turns: as it is told (to port positive), or to face a slope it cannot cross; not further round where it could not stand across the slope it is on.
+function trialWalkTurn(to){
+ const k=trial.walk,w=k.w;if(!trial.landUV)return to;if(k.face&&!to)to=k.face*.6;const g=k.slope;if(!g||Math.abs(to)<.02||!C.Motion.hill(w,...g))return to;const a=.12*Math.sign(to),n=[g[0]*Math.cos(a)-g[1]*Math.sin(a),g[1]*Math.cos(a)+g[0]*Math.sin(a)];
+ if(Math.abs(n[1])>Math.abs(g[1])&&!C.Motion.hill(w,...n)){trial.warn||='横の傾きが急で、これ以上は曲がれません';return 0;}return to;
+}
+// After a step of dt seconds (or at the start: all): the plane anew under the vehicle, its body over it, and each foot on its ground.
+function trialWalkLand(landed,all,k=trial.walk,dt=0){
+ const w=k.w,M=C.Motion;if(!trial.landUV&&!k.floor)return;const o=trialWalkPlane(k.G,trialCol(k.F,0),k),at=(x,z)=>trialWalkOff(o,x,z);k.G=o.G;k.F=o.F;k.slope=o.g;
+ // What of its body stands out over its feet keeps clear of the ground: the bow is held up over a wall it comes to.
+ let rear=0;const X=Math.max(...w.home.map(p=>p[0])),B=k.body;if(B&&!all)for(const q of w.rig.keel||[]){const x=q[0]-w.c[0];if(x<X)continue;const p=tv.sub(M.at(B,[q[0],q[1],w.c[2]]),w.c),low=C.MOTION.hill.clear*w.h-(p[1]-at(p[0],p[2]));rear=Math.max(rear,(w.hill?.rear||0)+low/x);}
+ M.settle(w,M.hill(w,...o.g),all?Infinity:dt,Math.min(.55,rear));
  w.feet.forEach((q,i)=>{
-  if(q.p<0&&q.ground&&!all&&!landed.includes(i)){const l=trialApplyT(k.F,tv.sub(q.ground,k.G));q.x=l[0];q.y=l[1];q.z=l[2];return;}
-  const p=tv.add(k.G,trialApply(k.F,[q.x,0,q.z])),m=trialCityAt(p);q.y=(k.floor?k.floor(m[0],m[1]):Gfx.landFloor(kind,m[0],m[1],view.land))[0]-m[2];q.ground=q.p<0?tv.add(p,trialCol(k.F,1),q.y):null;});
+  if(q.p<0&&q.ground&&!all&&!landed.includes(i)){const l=trialApplyT(k.F,tv.sub(q.ground,k.G));q.x=l[0];q.y=l[1];q.z=l[2];q.n=trialApplyT(k.F,q.face);return;}
+  if(q.p<0){const s=M.sole(w,i,at,q.x,q.z);q.y=s.y;q.n=s.n;q.ground=tv.add(k.G,trialApply(k.F,[q.x,q.y,q.z]));q.face=trialApply(k.F,s.n);q.dx=q.dz=0;q.next=q.land=null;return;}
+  // In the air: once, where it will come down (footing); then from where it stood to there, over all that is under it on its way, turning from the one ground to the other.
+  if(!q.to)return;if(!q.next){const d=M.footing(w,i,at,q.to[0],q.to[1]);q.dx=d.dx;q.dz=d.dz;q.next=true;q.was=q.ground;q.left=q.face;q.ground=null;}
+  const x=q.to[0]+(q.dx||0),z=q.to[1]+(q.dz||0),s=M.sole(w,i,at,x,z),r=w.rig.legs[i].foot.r||0,e=C.clamp(q.p,0,1),a=e*e*(3-2*e),y0=q.was?trialApplyT(k.F,tv.sub(q.was,k.G))[1]:s.y;q.land=[x,s.y,z,s.n];
+  q.y=Math.max(y0+(s.y-y0)*a,Math.max(at(q.x,q.z),at(q.x+r,q.z),at(q.x-r,q.z))-(1-q.up)*r*.5);q.n=tv.norm(tv.add(tv.scale(q.left?trialApplyT(k.F,q.left):s.n,1-a),s.n,a));
+ });
 }
 // ---------- The city (Coruscant) is solid ----------
 // User 2026-12-25「コルサントは地表を覆うビル群や交通の光点を自動生成できるようにして」. What stands where is worked out by the renderer (Gfx.citySquare); where nothing is drawn (no 3D view), nothing stands in the way.
@@ -19664,9 +19694,9 @@ function gsStand(f, x, y) { const q = gs.land.site.uv ? gsFloor(gs.land, x, y) :
 // v: how fast its vehicle goes in Core just now, the way dir. Near its place it keeps that pace and only makes up what it is off; farther off it heads for the place.
 function gsWalk(f, tx, ty, dir, dt, v = 0) {
  const k = f.walk, w = k.w, M = C.Motion, [x, y] = gsMap(k.G), dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy), stop = Math.max(2, w.h * .28); if (d > 400) { f.x = tx; f.y = ty; f.h = dir; gsRaise(f); return; }
- const go = v > .05 || d > stop, with1 = v > .05 && d < 15, c = Math.cos(dir), s0 = Math.sin(dir), to = !go ? dir : with1 ? dir + C.clamp((dy * c - dx * s0) / Math.max(6, v * 5), -.6, .6) : Math.atan2(dy, dx), h = Math.atan2(k.F[2], k.F[0]), e = gsWrap(to - h), turn = Math.abs(e) > (go ? .03 : .2) ? C.clamp(-e * 3, -1, 1) : 0, lever = !go ? 0 : (with1 ? C.clamp((v + (dx * c + dy * s0) / 3) / w.speed, 0, 1) : C.clamp(d / (w.speed * 2.5), .3, 1)) * C.clamp(1.25 - Math.abs(e) * 1.2, 0, 1); if (!w.on && !turn && !lever && w.amp <= 0 && !f.aims) { f.v = 0; return; }
- const all = dt * (with1 ? 1 + C.clamp((d - 1.5) / 25, 0, .35) : d > 30 ? 1.35 : d > 12 ? 1.12 : 1), n = Math.min(54, Math.ceil(all / .1)), s = all / n; for (let i = 0; i < n; i++) { const r = M.step(w, s, lever, turn), fw = trialCol(k.F, 0), G = tv.add(tv.add(k.G, fw, r.ahead), trialCol(k.F, 2), r.side), up = tv.norm(G); k.G = tv.scale(up, gsR()); k.F = trialFrame(trialRot(fw, trialCol(k.F, 1), r.turn), up); trialWalkLand(r.falls, false, k); for (const j of r.falls) if (gs.speed <= 4 && tv.len(tv.sub(k.G, trial.P)) < 900) trialFootfall(j, k); }
- [f.x, f.y] = gsMap(k.G); f.h = Math.atan2(k.F[2], k.F[0]); f.v = w.go * w.speed; gsPose(f);
+ const go = v > .05 || d > stop, with1 = v > .05 && d < 15, c = Math.cos(dir), s0 = Math.sin(dir), to = !go ? dir : with1 ? dir + C.clamp((dy * c - dx * s0) / Math.max(6, v * 5), -.6, .6) : Math.atan2(dy, dx), h = Math.atan2(k.F[2], k.F[0]), e = gsWrap(to - h), turn = Math.abs(e) > (go ? .03 : .2) ? C.clamp(-e * 3, -1, 1) : 0, sp = w.speed * (w.hill ? w.hill.k : 1) * Math.max(.4, tv.dot(trialCol(k.F, 1), tv.norm(k.G)))/* over the map, on a slope */, lever = !go ? 0 : (with1 ? C.clamp((v + (dx * c + dy * s0) / 3) / sp, 0, 1) : C.clamp(d / (sp * 2.5), .3, 1)) * C.clamp(1.25 - Math.abs(e) * 1.2, 0, 1); if (!w.on && !turn && !lever && w.amp <= 0 && !f.aims) { f.v = 0; return; }
+ const all = dt * (with1 ? 1 + C.clamp((d - 1.5) / 25, 0, .35) : d > 30 ? 1.35 : d > 12 ? 1.12 : 1), n = Math.min(54, Math.ceil(all / .1)), s = all / n; for (let i = 0; i < n; i++) { const r = M.step(w, s, lever, turn), fw = trialCol(k.F, 0), G = tv.add(tv.add(k.G, fw, r.ahead), trialCol(k.F, 2), r.side), up = tv.norm(G); k.G = tv.scale(up, gsR()); k.F = trialFrame(trialRot(fw, trialCol(k.F, 1), r.turn), up); trialWalkLand(r.falls, false, k, s); for (const j of r.falls) if (gs.speed <= 4 && tv.len(tv.sub(k.G, trial.P)) < 900) trialFootfall(j, k); }
+ [f.x, f.y] = gsMap(k.G); f.h = Math.atan2(k.F[2], k.F[0]); f.v = w.go * w.speed * (w.hill ? w.hill.k : 1); gsPose(f);
 }
 // Its mounts turn toward what it fires at.
 function gsAim(f, dt) {
