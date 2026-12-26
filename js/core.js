@@ -29761,9 +29761,12 @@ R.groundHooks.design = standsFor;
 const PROFILE_CACHE = new Map();
 // 2026-12-26 (the walkers bundled as examples) A vehicle design of the same side with as many legs as a type and about its height (within 15%, the nearest) stands for that type: in the ground battle the type has
 // the design's figures and is drawn as it. What it takes in a hold stays the type's. {ref, name, g: the design's record (Core.groundRecord)}, or null.
+// 2026-12-27 A bundled design made as one type of the table stands for that type alone (a crab droid is no dwarf spider, though as tall as one with its aerial); a type that has such a design goes by no other.
+const OWN_TYPE = Object.freeze({aat: 'aat', mtt: 'mtt', ig_227: 'ig227', tx_130: 'tx130', barc_speeder: 'barc', at_te: 'atte', at_rt: 'atrt', at_ap: 'atap', av_7: 'av7', spha_t: 'spha', og_9: 'og9', lm_432: 'lm432', dsd1: 'dsd1'});
 function standsFor(key) {
  const v = R.VEHICLES[key], t = C.VEHICLE_TYPES[key], legs = DRIVES[EXAMPLE_SPECS[key]?.[0]]?.legs;if (v?.ground) return {ref: v.ref, name: v.name, g: v.ground};if (!v || !t || !legs) return null;
- const off = x => Math.abs(x.ground.dims[2] - t.dims[2]) / t.dims[2], best = Object.values(R.VEHICLES).filter(x => x.ground && x.side === v.side && x.ground.legs === legs && off(x) <= .15).sort((a, b) => off(a) - off(b) || (a.ref < b.ref ? -1 : 1))[0];
+ const mine = Object.values(R.VEHICLES).find(x => x.ground && Object.hasOwn(OWN_TYPE, x.ref) && OWN_TYPE[x.ref] === key);if (mine) return {ref: mine.ref, name: mine.name, g: mine.ground};
+ const off = x => Math.abs(x.ground.dims[2] - t.dims[2]) / t.dims[2], best = Object.values(R.VEHICLES).filter(x => x.ground && !Object.hasOwn(OWN_TYPE, x.ref) && x.side === v.side && x.ground.legs === legs && off(x) <= .15).sort((a, b) => off(a) - off(b) || (a.ref < b.ref ? -1 : 1))[0];
  return best ? {ref: best.ref, name: best.name, g: best.ground} : null;
 }
 // How a vehicle without a design turns (degrees a second), climbs (degrees) and wades (m), by its drive (★; the walkers' about as the bundled ones', a repulsor craft goes over water). A walker (2026-12-26, docs/walker-any-terrain-2026-12-26.md): the slope it takes up and
@@ -29788,7 +29791,7 @@ const BODIES = new Map(), STRIKE = Object.freeze({step: 10, least: .15, pass: 95
 const none = () => {}, strike = (v, h, tt, n, rand, time) => { const inc = C.combatIncoming();C.combatAdd(inc, v, null, {direct: n * tt, shot: tt, hit: {point: h.point, dir: h.dir}}, null, null);C.combatResolve({rand, time, damage: 1, ev: none, sunk: none, out: none}, v, inc, 0, C.fleetSystems(v)); };
 // A design's battle record (Core.vehicleBattleRecord) is there for the battles that begin from now on. A strike on a body of it that is thrown away builds the search trees, which the first one in a battle would have to wait for.
 function body(ref, rec) {
- let s = 7;const p = C.vehicleBody(rec), rand = () => (s = s * 16807 % 2147483647) / 2147483647, h = C.outlineHit(p, [{pos: [0, 0, 0], yaw: 0, cut: -Infinity}], [0, 0, 1000], null, rand);
+ if (!rec) { BODIES.delete(ref);return null; }/* 2026-12-27 let go: no battle to come needs it */let s = 7;const p = C.vehicleBody(rec), rand = () => (s = s * 16807 % 2147483647) / 2147483647, h = C.outlineHit(p, [{pos: [0, 0, 0], yaw: 0, cut: -Infinity}], [0, 0, 1000], null, rand);
  if (h) strike(C.fleetUnit('', ref, p, 0), h, 5e-7/* 500 kt: it goes in */, 1, rand, 0);BODIES.set(ref, p);return p;
 }
 // The guns of a platoon's weapon that can still fire, and the sum of f over all its guns.
@@ -29836,6 +29839,8 @@ function leaveBehind(b, u, q) {
  }
  Object.assign(v, {fixed: true, order: {type: 'hold'}, byHand: false, join: null, path: null, goal: null, face: null, moving: false, noway: false});
 }
+// The designs whose battle records a battle between these forces needs (forces: [{kind, key}], or the types' keys).
+const recordsFor = list => [...new Set((list || []).map(f => typeof f === 'string' ? f : f?.kind === 'veh' ? f.key : null).filter(Boolean).map(k => vehicleProfile(k)?.ref).filter(Boolean))];
 // The ground profile of a vehicle type (built-in, or a registered design). ref: the design that stands for it, or null; legs; turn (degrees a second), climb (degrees), wade (m); a walker's side and pace as well (Core.groundRecord).
 function vehicleProfile(key) {
  if (PROFILE_CACHE.has(key)) return PROFILE_CACHE.get(key);
@@ -31399,6 +31404,6 @@ Object.assign(R.groundHooks, {support: supportOver, landing: landingTick, garris
 const landingAt = (w, sys) => (w.landings || []).filter(L => L.sys === sys).slice(-1)[0] || null;
 
 return {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAPONS, VD_LIMITS, VD_K, EXAMPLE_KEYS, normalizeVehicleDesign, groundWeapon, vehicleStats, exampleDesign, vehicleKey, registerVehicleDesign, vehicleProfile,
- MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
+ recordsFor, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
  DRILL_STEPS, drillConfig, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, FLIGHT, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, MEN_NAME, DEEP, RANK, RAID, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
 })();
