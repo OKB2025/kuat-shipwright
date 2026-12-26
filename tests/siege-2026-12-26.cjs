@@ -108,7 +108,7 @@ test('the way down is what flies and shoots there: safe in a quiet orbit, more i
 
 test('another group joins the landing under way; nobody comes down twice', () => {
  const w = landed(world([[troopShip('P1')], [troopShip('P2', 8, 3)]], [[ship('munificent', 'M')]])), [g1, g2] = groups(w, 0), L = G.orderLanding(w, g1.id).landing, b = L.b, mine = () => b.units.filter(of(0)), sum = k => mine().reduce((n, u) => n + (u.kind === k ? u.n0 : 0), 0), one = [sum('inf'), sum('veh')], before = b.sides[0].initial;
- assert.equal(G.landingCheck(w, g1.id).why, 'busy', 'the first group has nothing more');run(w, 120);assert.ok(mine().some(u => u.n > 0));const c = G.landingCheck(w, g2.id);assert.ok(c.ok && c.join === L);assert.equal(c.troops, one[0]);
+ assert.equal(G.landingCheck(w, g1.id).why, 'busy', 'the first group has nothing more');assert.ok(G.landNow(b, 0));/* 2026-12-26 user「艦砲射撃と航空機の援護で上陸を始める形に」: else three minutes of it first */run(w, 120);assert.ok(mine().some(u => u.n > 0));const c = G.landingCheck(w, g2.id);assert.ok(c.ok && c.join === L);assert.equal(c.troops, one[0]);
  const r = G.orderLanding(w, g2.id, {live: true});assert.ok(r.ok && r.landing === L && r.joined > 0 && L.live && w.siege.tries === 1 && w.landings.length === 1);assert.deepEqual([sum('inf'), sum('veh')], one.map(n => n * 2));assert.ok(b.sides[0].initial > before * 1.9);assert.equal(b.sides[0].lift.craft.length, 7);assert.equal(L.units.length, 2);
  assert.equal(G.landingCheck(w, g2.id).why, 'busy');assert.equal(G.reinforce(b, 0, {forces: G.forcesFromRegiments(units(w, 0)[1].ground, 'empire', units(w, 0)[1].id)}), 0);assert.deepEqual([sum('inf'), sum('veh')], one.map(n => n * 2));
  assert.ok([...w.squads.values()].every(q => q.landing === L.id));assert.ok(texts(w).some(t => t.includes('揚陸部隊に増援')));
@@ -166,6 +166,39 @@ test('the attacking AI comes from afar, stays, lands, and takes a lightly held p
 test('what the page is told of a siege', () => {
  const w = landed(world([[troopShip('P')]], [[ship('munificent', 'M')]])), i = R.siegeInfo(w), g = groups(w, 0)[0];assert.equal(R.siegeInfo(world([[troopShip('P')]], [[ship('munificent', 'M')]], {siege: undefined})), null);
  assert.deepEqual([i.sys, i.name, i.attacker, i.defender, i.own, i.state, i.fort, i.landing, i.objectives, i.contested, i.unfit], [w.siege.sys, w.sector.systems[w.siege.sys].name, 0, 1, 'attack', 'open', 1, null, null, true, false]);assert.equal(i.aboard.troops, men(w, 0));assert.deepEqual(plain(i.ashore), {troops: 0, vehicles: 0});assert.ok(i.garrison.troops > 0 && i.garrison.vehicles > 0 && i.garrison.forts === 3 && i.garrison.keep);
- const L = G.orderLanding(w, g.id).landing;run(w, 200);const k = R.siegeInfo(w), lost = L.b.sides[0].lost;assert.equal(k.landing, L);assert.equal(k.state, 'fight');assert.deepEqual(plain(k.objectives), [1, 1, 1]);assert.ok(k.ashore.troops > 0);assert.equal(k.ashore.troops + k.aboard.troops + lost.troops, i.aboard.troops);assert.equal(k.ashore.vehicles + k.aboard.vehicles + Object.values(lost.vehicles).reduce((n, v) => n + v, 0), i.aboard.vehicles);
+ const L = G.orderLanding(w, g.id).landing;assert.ok(G.landNow(L.b, 0));/* 2026-12-26 as above */run(w, 200);const k = R.siegeInfo(w), lost = L.b.sides[0].lost;assert.equal(k.landing, L);assert.equal(k.state, 'fight');assert.deepEqual(plain(k.objectives), [1, 1, 1]);assert.ok(k.ashore.troops > 0);assert.equal(k.ashore.troops + k.aboard.troops + lost.troops, i.aboard.troops);assert.equal(k.ashore.vehicles + k.aboard.vehicles + Object.values(lost.vehicles).reduce((n, v) => n + v, 0), i.aboard.vehicles);
  for (const u of units(w, 1)) u.dead = true;assert.equal(R.siegeInfo(w).contested, false);const t = performance.now();for (let n = 0; n < 200; n++) R.siegeInfo(w);assert.ok((performance.now() - t) / 200 < 5);
+});
+
+// ---------- 2026-12-26 user「艦砲射撃と航空機の援護で上陸を始める形に」 ----------
+const FOE = [[ship('munificent', 'M', {air: []})]], BOMBER = Object.keys(R.CRAFT).find(k => R.CRAFT[k].role === 'bomber' && /TIE/.test(R.CRAFT[k].name)), forts = b => b.units.filter(u => u.side === 1 && u.kind === 'fort'), hpOf = b => forts(b).reduce((n, u) => n + (u.n > 0 ? u.hp : 0), 0);
+test('a landing starts with the guns of the ships overhead and the aircraft; the craft come down when they have done their work', () => {
+ const w = landed(world([[troopShip('P', 16, 6, {air: [{craft: WLC, n: 6}, {craft: ESCORT, n: 24}, {craft: BOMBER, n: 12}]}), ship('imperial2', 'I', {air: []})]], FOE)), L = G.orderLanding(w, groups(w, 0)[0].id).landing, b = L.b, sd = b.sides[0], K = G.SUPPORT, before = hpOf(b), men0 = b.units.filter(u => u.side === 1 && u.kind === 'inf').reduce((n, u) => n + u.n, 0);
+ assert.equal(b.support.ships.length, 2);assert.ok(b.support.ships.every(q => q.guns > 5 && q.sigma > 100 && q.sigma < 250 && q.fall > 3 && q.fall < 9), JSON.stringify(b.support.ships));assert.equal(b.support.cover, 24);assert.equal(b.support.craft.strike, BOMBER);assert.equal(sd.hold, K.prep);assert.equal(b.timeLimit, G.RULES.timeLimit + K.prep, 'the battle is longer by it');
+ assert.equal(R.siegeInfo(w).support.hold, K.prep);assert.match(b.log.map(l => l.text).join(), /艦砲射撃（2 隻）と航空攻撃を開始/);
+ run(w, 100);assert.equal(b.landers.length, 0, 'nobody is on the way yet');assert.ok(hpOf(b) < before * .97, `${hpOf(b)} of ${before}`);assert.ok(sd.air.used > 0 && sd.air.used <= Math.ceil(sd.air.sorties / 2), 'half of the sorties are kept');assert.ok(forts(b).some(u => u.sup > .2), 'they keep their heads down');assert.equal(sd.lost.troops, 0);
+ run(w, 130);assert.ok(b.landers.some(q => q.t1 >= K.prep && q.t1 < K.prep + 70) || sd.sorties > 0);assert.ok(b.units.some(u => u.side === 0 && u.n > 0), 'and down they come');
+ const men1 = b.units.filter(u => u.side === 1 && u.kind === 'inf').reduce((n, u) => n + u.n, 0);assert.ok(men1 > men0 * .6, 'the garrison is not wiped out from orbit');
+ // the same again, to the digit
+ const twice = () => { const w = landed(world([[troopShip('P', 16, 6), ship('imperial2', 'I')]], FOE)), b = G.orderLanding(w, groups(w, 0)[0].id).landing.b;run(w, 300);return JSON.stringify(b.units.map(u => [u.key, u.n, u.hp, u.pos])); };assert.equal(twice(), twice());
+});
+
+test('no guns for the ground while an enemy ship is near; without anything to prepare it with the landing starts at once', () => {
+ const w = landed(world([[troopShip('P', 16, 6, {air: [{craft: WLC, n: 6}]})]], FOE)), [p] = units(w, 0), [m] = units(w, 1), g = groups(w, 0)[0], look = () => G.supportOver(w, {sys: w.siege.sys, side: 0, att: 0});
+ m.pos = [p.pos[0] + 2e4, p.pos[1], p.pos[2]];assert.deepEqual([look().ships.length, look().busy], [0, 1]);assert.equal(R.siegeInfo(w).support.busy, 1);const L = G.orderLanding(w, g.id).landing;assert.equal(L.b.sides[0].hold, undefined);assert.equal(L.b.timeLimit, G.RULES.timeLimit);R.groundHooks.landing(w, 2);assert.ok(L.b.landers.length > 0, 'they go at once');
+ assert.equal(G.bombard(L.b, 0, [1500, 700]), false, 'no ship has the time');m.pos = [p.pos[0] + 2e5, 0, 0];R.groundHooks.landing(w, 2);assert.equal(L.b.support.ships.length, 1, 'the sky is clear again');assert.equal(G.bombard(L.b, 1, [1500, 700]), false);assert.ok(G.bombard(L.b, 0, [1500, 700]));
+ run(w, 20);assert.ok(L.b.shells.length, 'under fire');const mid = L.b.shells.reduce((n, s) => [n[0] + s.at[0] / L.b.shells.length, n[1] + s.at[1] / L.b.shells.length], [0, 0]);assert.ok(hyp(mid[0] - 1500, mid[1] - 700) < 250, 'where it was told to');
+ // a ship whose guns are gone gives none, and one whose fire control is gone scatters its shots
+ const sigma = look().ships[0].sigma;p.p.modules.forEach((x, i) => { if (x.k === 'fire') p.mods[i] = 0; });assert.ok(look().ships[0].sigma > sigma * 1.2);p.p.modules.forEach((x, i) => { if (x.k === 'weapon') p.mods[i] = 0; });assert.equal(look().ships.length, 0);
+});
+
+test('the shots fall among friend and foe; by itself the fire keeps away from the own men', () => {
+ const b = G.createBattle({seed: 6, planet: {kind: 2}, sides: [{faction: 'empire', role: 'attack', ai: true, forces: [{kind: 'inf', troops: 144, name: '歩兵'}], lift: null}, {faction: 'cis', role: 'defend', ai: true, forces: [{kind: 'fort', name: '陣地', obj: 0}, {kind: 'inf', troops: 144, name: '守備', obj: 0}]}]}), [own, fort] = b.units;
+ G.start(b);b.support = {side: 0, ships: [{id: 's', name: '甲', guns: 20, sigma: 60, fall: 6}], busy: 0, cover: 0, craft: {}};for (const u of b.units) u.order = {type: 'hold'};own.pos = [fort.pos[0], fort.pos[1] + 150];
+ G.command(b, 0, 'hand');b.sides[0].ai = false;b.sides[0].assist = true;for (let i = 0; i < 30; i++) G.step(b, 1);assert.ok(!b.shells?.length, 'too near to its own men');assert.ok(G.bombard(b, 0, fort.pos));const n = own.n, hp = fort.hp;for (let i = 0; i < 40; i++) G.step(b, 1);assert.ok(own.n < n && (fort.n === 0 || fort.hp < hp), 'told to, it fires all the same, and hits both');
+});
+
+test('an aircraft shot down over the ground is one less in its squadron', () => {
+ const w = landed(world([[troopShip('P', 16, 6, {air: [{craft: WLC, n: 6}, {craft: ESCORT, n: 24}, {craft: BOMBER, n: 12}]})]], FOE)), count = k => [...w.squads.values()].filter(q => q.craft === k).reduce((n, q) => n + q.n, 0), had = [count(ESCORT), count(BOMBER)], L = G.orderLanding(w, groups(w, 0)[0].id).landing, sd = L.b.sides[0];sd.air.lost = 2;sd.coverLost = 3;G.landingEnd(w, L);
+ assert.deepEqual([count(ESCORT), count(BOMBER)], [had[0] - sd.coverLost, had[1] - sd.air.lost]);assert.ok(sd.coverLost >= 3 && sd.air.lost >= 2);
 });
