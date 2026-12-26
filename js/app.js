@@ -11958,9 +11958,14 @@ function trialSlingWhy(u){
  if(trialSys().noBody||trialBodyGone()||trialGasWorld())return 'ここには降ろせる地面がありません';const h=trialSlingHeight(u),up=tv.norm(trial.P),v=tv.dot(trial.V,up),go=tv.len(tv.add(trial.V,up,-v));
  if(h>TRIAL_SLING.drop)return `高すぎます：足から地面まで ${h<1000?Math.round(h)+' m':(h/1000).toFixed(1)+' km'}（${TRIAL_SLING.drop} m 以内まで降りてください${trial.warn.includes('これ以上')?'。ここは起伏が大きいので、平らな場所へ動いてください':''}）`;
  if(go>TRIAL_SLING.speed)return `速すぎます：対地速度 ${Math.round(go)} m/s（${TRIAL_SLING.speed} m/s 以下に落としてください）`;if(-v>TRIAL_SLING.sink)return '降下が速すぎます';if(tv.dot(trialCol(trial.R,1),up)<TRIAL_SLING.tilt)return '艦が傾いています（水平に戻してください）';
- const a=flightAsset(u.key),k=trialSlingLegs(u,a);if(k&&trialLandKind()!=null){const g=trialWalkGround(k.G,trialCol(k.F,0),k);if(g.deep>WALK_LAND.deep*k.w.h)return '下の水が深すぎます';if(g.off>k.w.rough)return '下の斜面が急すぎます';}return '';
+ const a=flightAsset(u.key),k=trialSlingLegs(u,a);if(k&&trialLandKind()!=null){const g=trialSlingBar(k);if(g)return g;}return '';
 }
 // Its legs on the ground under it (Core walker), null for a design without them.
+// Whether a vehicle can stand where it is, as its own trial has it (docs/walker-any-terrain-2026-12-26.md): '' or why not. Its feet need not come down just so.
+function trialSlingBar(k){
+ const w=k.w,f=trialCol(k.F,0);if(w.wheels){const g=trialRollGround(k.G,f,k);return g.deep>w.wade?'下の水が深すぎます':Math.hypot(g.gx,g.gz)>w.climb||g.off>w.rough?'下の斜面が急すぎます':'';}
+ const o=trialWalkBar(k.G,f,k);return o.wet?'下の水が深すぎます':o.bar>0&&(o.bar>=100||[.06,-.06].every(e=>trialWalkBar(tv.add(k.G,f,e*w.h),f,k).bar))?'下の斜面が急すぎます':'';
+}
 function trialSlingLegs(u,a,q=trialSlingPose(u)){
  const G=a?.geometry,w=G?.rig?.links?.length?C.Motion.walker(G.rig):null;if(!w||!q)return null;const up=tv.norm(q.P),F=trialFrame(trialCol(q.R,0),up);
  return {w,F,G:tv.scale(tv.norm(tv.sub(q.P,trialApply(F,tv.sub(G.center,w.c)))),trialSys().planet.radius),floor:trialSlingFloor};
@@ -11991,7 +11996,7 @@ function trialSlingFrame(dt){
   }else if(s.state==='stand'){if(s.t>=TRIAL_SLING.wait&&!trialSlingInside(u))s.state=k?'walk':'still';}
   else if(s.state==='walk'){
    const far=tv.len(tv.sub(s.P,s.from)),stop=far>trial.p.len+TRIAL_SLING.clear||s.t>240,wait=!stop&&trialSlingAhead(u),w=k.w;for(let left=Math.min(dt,.5);left>1e-9;){const d=Math.min(.1,left);left-=d;const r=C.Motion.step(w,d,stop||wait?0:.8,0),f=trialCol(k.F,0),G=tv.add(tv.add(k.G,f,r.ahead),trialCol(k.F,2),r.side),up=tv.norm(G);
-     k.G=tv.scale(up,trialSys().planet.radius);k.F=trialFrame(trialRot(f,trialCol(k.F,1),r.turn),up);if(trialLandKind()!=null){const n=trialWalkGround(k.G,trialCol(k.F,0),k);if(n.off>w.rough||n.deep>WALK_LAND.deep*w.h)s.t=1e9;}trialWalkLand(r.falls,false,k);for(const i of r.falls)trialFootfall(i,k);}
+     k.G=tv.scale(up,trialSys().planet.radius);k.F=trialFrame(trialRot(f,trialCol(k.F,1),r.turn),up);if(trialLandKind()!=null&&!(s.t<s.look)){s.look=s.t+.5;if(trialSlingBar(k))s.t=1e9;}trialWalkLand(r.falls,false,k,d);for(const i of r.falls)trialFootfall(i,k);}
    trialWalkPose(s);if(stop&&w.go<=0&&w.amp<=0)s.state='still';}
   trialSlingSet(u);}
 }

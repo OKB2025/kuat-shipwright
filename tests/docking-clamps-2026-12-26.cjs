@@ -89,6 +89,9 @@ test('trial: two AT-ATs hang, are carried through a turn, are refused from high 
  step(3);const s=J(run('trial.battle.b.units.filter(u=>u.sling).map(u=>({state:u.sling.state,h:trialSlingHeight(u),hit:u.sling.hit}))'))[0];assert.ok(['stand','walk'].includes(s.state),s.state);assert.ok(Math.abs(s.h)<.4,'its feet are on the ground: '+s.h);assert.ok(Math.abs(s.hit-Math.sqrt(2*9.8*feet))<1.5,`it came down as things fall from there: ${s.hit}`);
  run('trialSlingDrop(true)');{let least=Infinity;for(let i=0;i<24;i++){step(1);const [p,q]=J(run('trial.battle.b.units.filter(u=>u.sling).map(u=>u.sling.P)'));least=Math.min(least,Math.hypot(...C.sub(p,q)));}assert.ok(least>27.4,'neither walks into the other: '+least);}const w=J(run('trial.battle.b.units.filter(u=>u.sling).map(u=>tv.len(tv.sub(u.sling.P,u.sling.from)))'));assert.equal(w.length,2);assert.ok(w.every(d=>d>5),'they walk clear: '+w);assert.ok(Math.abs(mass()-own)<1);
  assert.ok(run('spaceDrawUnits().filter(q=>q.key==="at_at").every(q=>q.links?.length>0)'),'drawn on their own moving legs');
+ // it is set down, and walks, only where its own trial would have it stand (docs/walker-any-terrain-2026-12-26.md)
+ const bar=floor=>run(`(()=>{const k=trial.battle.b.units.find(u=>u.sling?.walk).sling.walk,was=k.floor;let x0;k.floor=${floor};try{return trialSlingBar(k);}finally{k.floor=was;}})()`);
+ assert.equal(bar('()=>[0,0]'),'');assert.match(bar('()=>[0,20]'),/水が深すぎます/);assert.match(bar('a=>{x0??=a;return [(a-x0)*2,(a-x0)*2];}'),/急すぎます/);
 });
 test('trial: a design whose lift was not made for the load refuses it, and says what to do',()=>{
  const r=J(run(`(()=>{const h=trial.battle.me,b=trialSlingBase.get(h);trialSlingBase.set(h,{...b,clamps:{...b.clamps,liftT:7e4}});const r=trialSlingLoad(fleet.assets.get('at_at'));trialSlingBase.set(h,b);return r;})()`));assert.equal(r.n,0);assert.match(r.why,/リパルサーリフトが支えられません.*想定搭載/);
