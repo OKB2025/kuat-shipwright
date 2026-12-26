@@ -3597,8 +3597,8 @@ function solidMeshMade(api,T){
 }
 // The triangles of a solid of the library as arrays: corners V, triangles F, and S, the triangle each comes from (-1: a lid).
 function solidArrays(s){const g=s.getMesh64(),p=g.numProp,W=g.vertProperties,n=W.length/p,V=p===3?W:new Float64Array(n*3);if(p!==3)for(let i=0;i<n;i++)for(let k=0;k<3;k++)V[i*3+k]=W[i*p+k];return {V,F:Uint32Array.from(g.triVerts),S:Int32Array.from(g.faceID,f=>f===SOLID_LID?-1:f)};}
-// fn(keep): every solid handed to keep is deleted when fn has returned.
-function solidScope(fn){const made=[],keep=s=>{made.push(s);return s;};try{return fn(keep);}finally{for(const s of made)try{s.delete();}catch(e){/* its library has failed: its memory goes with it */}}}
+// fn(keep): every solid handed to keep is deleted when fn has returned; keep.drop(s) deletes one before that. One used after its deletion throws (tests/solids-2026-12-26.cjs asks that no deletion fails while the library stands).
+function solidScope(fn){const made=new Set(),keep=s=>{made.add(s);return s;};keep.drop=s=>{if(made.delete(s))s.delete();};try{return fn(keep);}finally{for(const s of made)try{s.delete();}catch(e){/* its library has failed: its memory goes with it */}}}
 // What fn(keep) works out with the library; null where it cannot: the library refuses what it was given (ManifoldError), or it fails (no memory left, a trap) and fails again when it is made anew.
 // Any other error counts as the library's too: it is named in the warning, the older calculation gives the figures and no record is written, so a fault of this file here shows there and spoils no design.
 function solidWork(fn){for(let again=false;solidApi();again=true)try{return solidScope(fn);}catch(e){if(e?.name==='ManifoldError')return null;SolidLibrary.drop();SOLID_API=undefined;if(again){solidLost(e);return null;}}return null;}
@@ -3675,10 +3675,10 @@ function solidUntouched(t,N,on,taken=null){
   let next=null;for(let k=0;k<L.length;k++){const p=L[k];if(apart(p)){if(next)next.push(p);continue;}if(!next)next=L.slice(0,k);let rest=p;const cut=[];for(let i=0;rest&&i<3;i++){const out=part(rest,q[i],M[i],-way);rest=part(rest,q[i],M[i],way);if(out)cut.push(out);}
    if(rest&&rest.every(v=>Math.abs(dot(n,v)-d)<=gap)){next.push(...cut);if(taken)taken(row,rest);}else next.push(p);}if(next)L=next;}
  return L.flatMap(solidFanOf);}
-// The triangles t less what lies on the sheets S (triangles) that look the same way.
-function solidOffSheets(t,S,gap){
- const P=solidFacePlanes(t,null,t.length/9),Q=solidFacePlanes(S,null,S.length/9),out=[];let changed=false;
- for(let i=0,a=0;i<t.length;i+=9,a+=10){let T=Array.from(t.slice(i,i+9));const on=[];for(let o=0,b=0;o<S.length;o+=9,b+=10)if(P[a]*Q[b]+P[a+1]*Q[b+1]+P[a+2]*Q[b+2]>.9&&[4,5,6].every(k=>P[a+k]<=Q[b+k+3]+gap&&Q[b+k]<=P[a+k+3]+gap))on.push([[S[o],S[o+1],S[o+2]],[S[o+3],S[o+4],S[o+5]],[S[o+6],S[o+7],S[o+8]],[Q[b],Q[b+1],Q[b+2]],Q[b+3],gap]);
+// The triangles t less what lies on the sheets S (triangles) that look the same way (way 1) or the other way (-1).
+function solidOffSheets(t,S,gap,way){
+ if(!S.length)return t;const P=solidFacePlanes(t,null,t.length/9),Q=solidFacePlanes(S,null,S.length/9),B=solidMeshBounds(S),out=[];let changed=false;
+ for(let i=0,a=0;i<t.length;i+=9,a+=10){let T=Array.from(t.slice(i,i+9));const on=[];if([0,1,2].every(k=>P[a+4+k]<=B[k+3]+gap&&B[k]<=P[a+7+k]+gap))for(let o=0,b=0;o<S.length;o+=9,b+=10)if(way*(P[a]*Q[b]+P[a+1]*Q[b+1]+P[a+2]*Q[b+2])>.9&&[4,5,6].every(k=>P[a+k]<=Q[b+k+3]+gap&&Q[b+k]<=P[a+k+3]+gap))on.push([[S[o],S[o+1],S[o+2]],[S[o+3],S[o+4],S[o+5]],[S[o+6],S[o+7],S[o+8]],[Q[b],Q[b+1],Q[b+2]],Q[b+3],gap]);
   if(on.length){const left=solidUntouched(T,[P[a],P[a+1],P[a+2]],on);if(left.length!==9||left.some((v,k)=>v!==T[k])){T=left;changed=true;}}for(const v of T)out.push(v);}
  return changed?out:t;
 }
@@ -3709,15 +3709,15 @@ function solidSkin(s,T){let k=SOLID_SKIN.get(s);if(k)return k;SOLID_SKIN.set(s,k
 }
 const SOLID_OUTER=new WeakMap();/* the last answer, by the triangles of the first body asked for, for each use (tag) */
 function solidOuter(ship,meshes,hosts,tag=''){
- if(!solidApi())return null;const wanted=meshes.filter(m=>hosts.has(m.host));if(!wanted.length)return {map:new Map(),missing:[],doors:[]};
- const rank=m=>m.bare?2:!m.part||isStructuralPart(m.part)?0:1,all=meshes.filter(m=>hosts.has(m.host)||wanted.some(w=>solidBoxesMeet(m.b,w.b))).map(m=>{const T=solidShared(ship,m.host,solidClosedPart(ship,m));const s=solidMesh(T);return {m,T,s,k:s===SOLID_NONE?s:solidSkin(s,T),r:rank(m)};}).sort((a,b)=>a.r-b.r||(a.m.part?.id??-1)-(b.m.part?.id??-1)),list=all.filter(e=>e.s!==SOLID_NONE),missing=all.filter(e=>e.s===SOLID_NONE).map(e=>e.m),doors=list.filter(e=>e.T.length<e.m.T.length).map(e=>{const T=e.m.T.slice(e.T.length);return {m:e.m,T,b:solidMeshBounds(T),gap:2*e.s.fine};}),map=new Map(),key=all.map(e=>e.r+(hosts.has(e.m.host)?'!':'')+e.m.host+':'+surfaceMeshId(e.T)+':'+e.m.T.length).join();
- const by=all.find(e=>e.m===wanted[0]).T;let kept=SOLID_OUTER.get(by);if(!kept)SOLID_OUTER.set(by,kept=new Map());if(kept.get(tag)?.key===key)return {map:kept.get(tag).map,missing,doors};
- if(!solidWork(keep=>{map.clear();if(!list.length)return true;const api=solidApi(),first=api.Manifold.reserveIDs(list.length),both=(a,b,last=false)=>{if(!a||!b)return a||b;const u=keep(api.Manifold.union(a,b));u.numTri()/* now, not later: a union of unions would choose an order of its own */;if(last){a.delete();b.delete();}/* what goes on in the union alone is let go of at once: the library's memory never shrinks again */return u;};
+ if(!solidApi())return null;const wanted=meshes.filter(m=>hosts.has(m.host));if(!wanted.length)return {map:new Map(),missing:[],doors:[],fine:new Map()};
+ const rank=m=>m.bare?2:!m.part||isStructuralPart(m.part)?0:1,all=meshes.filter(m=>hosts.has(m.host)||wanted.some(w=>solidBoxesMeet(m.b,w.b))).map(m=>{const T=solidShared(ship,m.host,solidClosedPart(ship,m));const s=solidMesh(T);return {m,T,s,k:s===SOLID_NONE?s:solidSkin(s,T),r:rank(m)};}).sort((a,b)=>a.r-b.r||(a.m.part?.id??-1)-(b.m.part?.id??-1)),list=all.filter(e=>e.s!==SOLID_NONE),missing=all.filter(e=>e.s===SOLID_NONE).map(e=>e.m),doors=list.filter(e=>e.T.length<e.m.T.length).map(e=>{const T=e.m.T.slice(e.T.length);return {m:e.m,T,b:solidMeshBounds(T),fine:e.s.fine};}),fine=new Map(list.map(e=>[e.m.host,e.s.fine])),map=new Map(),key=all.map(e=>e.r+(hosts.has(e.m.host)?'!':'')+e.m.host+':'+surfaceMeshId(e.T)+':'+e.m.T.length).join();
+ const by=all.find(e=>e.m===wanted[0]).T;let kept=SOLID_OUTER.get(by);if(!kept)SOLID_OUTER.set(by,kept=new Map());if(kept.get(tag)?.key===key)return {map:kept.get(tag).map,missing,doors,fine};
+ if(!solidWork(keep=>{map.clear();if(!list.length)return true;const api=solidApi(),first=api.Manifold.reserveIDs(list.length),both=(a,b,last=false)=>{if(!a||!b)return a||b;const u=keep(api.Manifold.union(a,b));u.numTri()/* now, not later: a union of unions would choose an order of its own */;if(last){keep.drop(a);keep.drop(b);}/* what goes on in the union alone is let go of at once: the library's memory never shrinks again */return u;};
   const join=(a,b)=>{if(b<=a)return null;if(b-a===1)return solidMake(keep,list[a].s,first+a);const c=a+b>>1;return both(join(a,c),join(c,b),true);},at=k=>{const i=list.findIndex(e=>e.r>=k);return i<0?list.length:i;},structures=join(0,at(1)),rooms=join(at(1),at(2)),bare=join(at(2),list.length);
   const L=Math.max(1,...list.map(e=>Math.max(...e.s.b.map(Math.abs)))),planes=new Map(),facesOf=(e,own)=>{const k=(own?'t':'s')+e.m.host;let p=planes.get(k);if(!p)planes.set(k,p=own?solidFacePlanes(e.T,null,e.T.length/9):solidFacePlanes(e.k.V,e.k.F,e.k.F.length/3));return p;};
   // What the bodies of rank k show in this union; ranks: in which order of them the union was made.
   const read=(union,k,ranks)=>{const own=e=>e.r===k&&hosts.has(e.m.host);if(!list.some(own))return;const pieces=list.map(e=>new Array(e.T.length/9).fill(null)),order=list.map((e,i)=>i).sort((a,b)=>ranks.indexOf(list[a].r)-ranks.indexOf(list[b].r)||a-b),place=[];order.forEach((i,n)=>place[i]=n);
-   {const U=union(),g=U.getMesh64();if(![structures,rooms,bare].includes(U))U.delete();const P=g.vertProperties,n=g.numProp,F=g.triVerts,faces=g.faceID;for(let q=0;q<g.runOriginalID.length;q++){const at=pieces[g.runOriginalID[q]-first];if(at)for(let j=Number(g.runIndex[q]),end=Number(g.runIndex[q+1]);j<end;j+=3){const f=faces[j/3];if(f===SOLID_LID)continue;const a=F[j]*n,b=F[j+1]*n,c=F[j+2]*n;(at[f]||(at[f]=[])).push(P[a],P[a+1],P[a+2],P[b],P[b+1],P[b+2],P[c],P[c+1],P[c+2]);}}}
+   {const U=union(),g=U.getMesh64();if(![structures,rooms,bare].includes(U))keep.drop(U);const P=g.vertProperties,n=g.numProp,F=g.triVerts,faces=g.faceID;for(let q=0;q<g.runOriginalID.length;q++){const at=pieces[g.runOriginalID[q]-first];if(at)for(let j=Number(g.runIndex[q]),end=Number(g.runIndex[q+1]);j<end;j+=3){const f=faces[j/3];if(f===SOLID_LID)continue;const a=F[j]*n,b=F[j+1]*n,c=F[j+2]*n;(at[f]||(at[f]=[])).push(P[a],P[a+1],P[a+2],P[b],P[b+1],P[b+2],P[c],P[c+1],P[c+2]);}}}
    list.forEach((e,i)=>{if(e.k.fold){const P=facesOf(e,true);pieces[i]=solidUnfold(pieces[i],e.k.fold,f=>[P[f*10],P[f*10+1],P[f*10+2]],2*e.s.fine);}});
    const given=list.map(()=>[]);
    list.forEach((e,i)=>{const at=pieces[i],mine=own(e),near=new Map();
@@ -3732,8 +3732,8 @@ function solidOuter(ship,meshes,hosts,tag=''){
    for(let j=0;j<t.length;j+=9){const q=cross([t[j+3]-t[j],t[j+4]-t[j+1],t[j+5]-t[j+2]],[t[j+6]-t[j],t[j+7]-t[j+1],t[j+8]-t[j+2]]),l=len(q);sum+=l/2;if(!(l>1e-10))continue;
     if(dot(q,N)<0)out.push(t[j],t[j+1],t[j+2],t[j+6],t[j+7],t[j+8],t[j+3],t[j+4],t[j+5]);/* the face of a body that was turned back keeps its own side */else for(let k=0;k<9;k++)out.push(t[j+k]);}
    return sum>=whole[f]-slack?true:sum<=slack||!out.length?null:out;})});});};
-  const all3=(a,b)=>{const u=both(a,b),w=both(u,bare);if(u!==w&&u!==a&&u!==b)u.delete();return w;};read(()=>all3(structures,rooms),0,[0,1,2]);read(()=>all3(rooms,structures),1,[1,0,2]);return true;}))return null;
- kept.set(tag,{key,map});return {map,missing,doors};
+  const all3=(a,b)=>{const u=both(a,b),w=both(u,bare);if(u!==w&&u!==a&&u!==b)keep.drop(u);return w;};read(()=>all3(structures,rooms),0,[0,1,2]);read(()=>all3(rooms,structures),1,[1,0,2]);return true;}))return null;
+ kept.set(tag,{key,map});return {map,missing,doors,fine};
 }
 // ------------------------------------------------------------ (end of the solids)
 const STRUCTURAL_MATERIAL_CACHE=new WeakMap();
@@ -5156,10 +5156,10 @@ function surfaceOpenRows(ship,rows,from,hostT,meshes,tag=''){
   g.of.forEach((n,i)=>{if(n>=o.closed){for(let k=0;k<9;k++)sheets.push(T[i*9+k]);return;}const t=o.open[n];if(t===true)for(let k=0;k<9;k++)out.push(T[i*9+k]);else if(t!==undefined){all=false;if(t)for(const x of t)out.push(x);}});
   if(sheets.length){const S=structuralCoincidentTriangles(ship,p,surfaceExposedTriangles(sheets,p._part,meshes));if(S!==sheets)all=false;for(const x of S)out.push(x);}
   E=all&&out.length?T:out;for(const m of outer.missing)if(E.length&&m.part!==p._part&&solidBoxesMeet(m.b,solidMeshBounds(E)))E=hide(E,p,m);
-  // The sheets of a shut door hide what lies on them or within the leaf: a hangar's end flush with its door (Walker Landing Craft, 489 m2) is the door's face, not a second one. With the whole boundary of
-  // the body, as before, for the triangles beside the sheets alone. What stands behind the leaf in the mouth stays open, as in the ships' mouths before.
-  for(const {m,T:S,b,gap} of outer.doors)if(E.length&&m.part!==p._part&&solidBoxesMeet(b,solidMeshBounds(E))){const near=[],far=[];for(let i=0;i<E.length;i+=9){const at=[0,1,2].every(k=>Math.min(E[i+k],E[i+3+k],E[i+6+k])<=b[k+3]+1e-6&&Math.max(E[i+k],E[i+3+k],E[i+6+k])>=b[k]-1e-6)?near:far;for(let k=0;k<9;k++)at.push(E[i+k]);}
-   if(near.length){let left=hide(near,p,m);if(p._part&&(!m.part||!isStructuralPart(p._part)||before(m,p)))left=solidOffSheets(left,S,gap);if(left!==near)E=[...far,...left];}}
+  // A face that lies on a door's sheet: where it looks the same way it is the sheet's own (a hangar's end flush with its shut door, Walker Landing Craft, 489 m2), as far as the sheet itself is open to view; one that is pressed
+  // against the sheet from outside is not outside either. Apart from that nothing is counted differently for a door: what stands behind the leaf in the mouth stays open, as before.
+  for(const d of outer.doors)if(E.length&&d.m.part!==p._part){const gap=d.fine+(outer.fine.get(p.host)??d.fine);if(!solidBoxesMeet(d.b.map((v,k)=>k<3?v-gap:v+gap),solidMeshBounds(E)))continue;
+   d.open??=structuralCoincidentTriangles(ship,{_part:d.m.part},surfaceExposedTriangles(d.T,d.m.part,meshes));E=solidOffSheets(solidOffSheets(E,d.open,gap,1),d.T,gap,-1);}
   done.set(g,E);return E;};
  return rows.map((p,i)=>{if(!p)return null;const o=outer?.map.get(p.host),f=from[i];if(!o||!f)return old(p);const E=face(f.g,p,o);return E===f.g.triangles?p.triangles:f.cut?f.cut(E):E;});
 }
