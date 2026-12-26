@@ -675,6 +675,12 @@ const nid = (ship) => ship.nextId++;
 // Point queries share the same immutable local profile cache for one geometry
 // or stats pass. Restore prior locks on every exit so later edits re-key normally.
 let HULL_CACHE_SCOPE=null;
+// 2026-12-26 (user「軽量化のマージ後に内部計算へ」): a ship's hull and structures written out as text (the keys turretGeometryKey, habitationShapeKey, heightfield and aviationEnvelope tell a changed shape by; 0.3–1
+// million characters) are written once in a pass in which they stay as they are, and not again at every question (over 150 times in one pass of a Munificent's figures). The texts are the same ones;
+// only the ship the pass is for has them held, and only the kinds named (all when none is).
+let HELD_TEXTS=null;
+function withHeldTexts(ship,kinds,fn){const old=HELD_TEXTS;HELD_TEXTS={ship,kinds,texts:new Map()};try{return fn();}finally{HELD_TEXTS=old;}}
+function heldText(ship,kind,write){const h=HELD_TEXTS;if(!h||h.ship!==ship||h.kinds&&!h.kinds.includes(kind))return write();let t=h.texts.get(kind);if(t===undefined)h.texts.set(kind,t=write());return t;}
 function withHullCacheScope(fn){
  if(HULL_CACHE_SCOPE)return fn();const scope=new Map();HULL_CACHE_SCOPE=scope;
  try{return fn();}finally{for(const [local,old]of scope){if(old.had)local._lockedCache=old.value;else delete local._lockedCache;}HULL_CACHE_SCOPE=null;}
@@ -956,7 +962,7 @@ function segEnter(rm, az, ay, bz, by) {   // first point on segment a->b where i
 }
 // cached station lookup for point queries
 function secAt(ship, x) {
-  const c = cache(ship), key = Math.round(x / ship.hull.L * 4000);
+  const c = pointCache(ship), key = Math.round(x / ship.hull.L * 4000);
   let s = c.sec.get(key);
   if (!s) { const xx = key / 4000 * ship.hull.L; const sb = sectionBase(ship.hull, xx); s = {sb, rem: removersAt(ship, xx, sb)}; c.sec.set(key, s); }
   return s;
@@ -1282,6 +1288,16 @@ function cache(ship) {
   const key = JSON.stringify([ship.hull, ship.cuts, ship.subs, ship.trenches, ship.solidCuts, ship.hatches.filter(h=>h.portal),ship.fits.filter(f=>isShipLauncher(f)&&shipLauncherConfig(f).embedded||assetLauncherSunk(f)).map(launcherRecessKey)/* 2026-12-17 a sunk R24 launcher's recess too */, ship.parts.filter(p=>ship.hatches.some(h=>h.bay===p.id)).map(p=>[p.c,p.room,p.yaw,p.foreWidth,p.aftWidth,p._clip?.tris?surfaceMeshId(p._clip.tris):null])],(k,v)=>k.startsWith('_')&&k!=='_doorDetached'?undefined:v);
   if (!ship._cache || ship._cache.key !== key) ship._cache = {key, sec: new Map(), geo: null, hf: null, hfKey: ''};
   return ship._cache;
+}
+// 2026-12-26 (user「軽量化のマージ後に内部計算へ」): to find its cache a hull writes itself out as text (the key above). A contact check (groundingStats) asks for some half a million points, and nearly all of
+// the 24 s an Imperial, an Imperial II or a Tector took to be read went into that text. While such a check runs, the tests of a point ask for the text once and then go on with the same cache, as long as the hull
+// still holds it. Only these tests do so: a held cache (_lockedCache) would also stop the hangars' openings from being brought up to date, which goes on inside the check.
+let POINT_CACHES=null;
+function withPointCaches(fn){if(POINT_CACHES)return fn();POINT_CACHES=new WeakMap();try{return fn();}finally{POINT_CACHES=null;}}
+function pointCache(ship){
+  if(!POINT_CACHES||ship._lockedCache)return cache(ship);
+  const held=POINT_CACHES.get(ship);if(held&&held===ship._cache)return held;
+  const data=cache(ship);POINT_CACHES.set(ship,data);return data;
 }
 function v3HullGeo(ship, flat = false) {
   const c = cache(ship), slot = flat ? 'geoFlat' : 'geo'; if (c[slot]) return c[slot];
@@ -1939,7 +1955,7 @@ function v3HatchGrid(ship, h) {
 
 // ---------- heightfield (fast occupancy for fire arcs and bridge view) ----------
 function heightfield(ship) {
-  const c = cache(ship), key = JSON.stringify(ship.parts.filter(p => isShapePart(p)).map(p => [p.k,p.c,p.s,p.taper,p.form,p.angles,p.surfaceNormal,p.pitch,p.roll,p.yaw,p.offsetX,p.offsetZ,p.skinAsset,p.arcInner,p.arcStart,p.arcSweep,p.loft,p.outline,p.mesh,p.panelFold,p.panelKnee,p.deckSlope,p.ridge,p.foreWidth,p.aftWidth,p._apertures,p.hullProfile,p.hullData,p.hullMirrorZ]));
+  const c = cache(ship), key = heldText(ship,'heightfield',() => JSON.stringify(ship.parts.filter(p => isShapePart(p)).map(p => [p.k,p.c,p.s,p.taper,p.form,p.angles,p.surfaceNormal,p.pitch,p.roll,p.yaw,p.offsetX,p.offsetZ,p.skinAsset,p.arcInner,p.arcStart,p.arcSweep,p.loft,p.outline,p.mesh,p.panelFold,p.panelKnee,p.deckSlope,p.ridge,p.foreWidth,p.aftWidth,p._apertures,p.hullProfile,p.hullData,p.hullMirrorZ])));
   if (c.hf && c.hfKey === key) return c.hf;
   const g = hullGeo(ship), hp = ship.hull;
   let zmax = hp.W / 2, x0 = 0, x1 = hp.L,z0;
@@ -3452,29 +3468,28 @@ function structuralOverlapKind(p){return isStructuralPart(p)?'structure':'other'
 function structuralSurfaceOrder(a,b){return a.id-b.id;}
 function structuralMaterialOrder(a,b){return STRUCTURAL_OVERLAP_PRIORITY[structuralOverlapKind(a)]-STRUCTURAL_OVERLAP_PRIORITY[structuralOverlapKind(b)]||a.id-b.id;}
 function structuralMeshVolume(T){if(!T.length)return 0;const cached=STRUCTURAL_VOLUME_CACHE.get(T);if(cached!==undefined)return cached;const b=solidMeshBounds(T),o=[0,1,2].map(i=>(b[i]+b[i+3])/2);let value=0;const o0=o[0],o1=o[1],o2=o[2];for(let i=0;i<T.length;i+=9){/* dot(a,cross(b,c)) about o, the same operations without the temporary arrays */const a0=T[i]-o0,a1=T[i+1]-o1,a2=T[i+2]-o2,b0=T[i+3]-o0,b1=T[i+4]-o1,b2=T[i+5]-o2,c0=T[i+6]-o0,c1=T[i+7]-o1,c2=T[i+8]-o2;value+=a0*(b1*c2-b2*c1)+a1*(b2*c0-b0*c2)+a2*(b0*c1-b1*c0);}const result=Math.abs(value/6);STRUCTURAL_VOLUME_CACHE.set(T,result);return result;}
-// v13 LOAD A clip asks for the coplanar section of the same accumulated mesh once per plane of the other solid,
-// and each ask walked every triangle (planes x triangles: most of a Gozanti's 100 s of figures). The triangles are
-// binned once per mesh by their unit normal (cells of 1e-3): a triangle can pass the test below only if its normal
-// is within 4.5e-4 of n per component, i.e. in n's cell or a neighbour, so only those 27 cells are walked, in the
-// original order and with the unchanged test, giving the identical section.
-const COPLANAR_BINS=new WeakMap(),COPLANAR_CELL=1e3,coplanarKey=(x,y,z)=>((x+2048)*4096+(y+2048))*4096+(z+2048);
-function coplanarBins(T){
- let bins=COPLANAR_BINS.get(T);if(bins)return bins;bins=new Map();
- // v13 PERF: norm() and the cell indices in scalars; the three indices (|i| ≤ 1000) packed into one exact number.
- for(let i=0;i<T.length;i+=9){const ax=T[i+3]-T[i],ay=T[i+4]-T[i+1],az=T[i+5]-T[i+2],bx=T[i+6]-T[i],by=T[i+7]-T[i+1],bz=T[i+8]-T[i+2],r0=ay*bz-az*by,r1=az*bx-ax*bz,r2=ax*by-ay*bx,l=Math.hypot(r0,r1,r2);if(l<1e-12)continue;const unit=Math.abs(l-1)<1e-12,key=coplanarKey(Math.floor((unit?r0:r0/l)*COPLANAR_CELL),Math.floor((unit?r1:r1/l)*COPLANAR_CELL),Math.floor((unit?r2:r2/l)*COPLANAR_CELL));let list=bins.get(key);if(!list)bins.set(key,list=[]);list.push(i);}
- COPLANAR_BINS.set(T,bins);return bins;
-}
-function coplanarCandidates(T,n){
- const bins=coplanarBins(T),c=n.map(x=>Math.floor(x*COPLANAR_CELL)),out=[];
- for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const list=bins.get(coplanarKey(c[0]+x,c[1]+y,c[2]+z));if(list)for(const i of list)out.push(i);}
- return out.sort((a,b)=>a-b);
+// The triangles of a mesh that may lie in a plane (n of length 1, within tol of it), in the mesh's order: those of the runs whose box the plane goes through (solidSliceIndex), or all of a small mesh.
+// 2026-12-26 (user「軽量化のマージ後に内部計算へ」): instead of an index by the triangles' normals, which was made anew for every joined boundary. The caller tests every triangle itself (all three corners in
+// the plane, the normals within 4.5e-4 of one another; the index gave those of the cells of 1e-3 around the normal), so it is left with the same ones either way.
+function coplanarRuns(T,n,d,tol){
+ const ix=solidSliceIndex(T),out=[];if(!ix){for(let i=0;i<T.length;i+=9)out.push(i);return out;}
+ const {B,size,tris}=ix,n0=n[0],n1=n[1],n2=n[2],stack=[1];
+ while(stack.length){
+  const k=stack.pop(),o=k*6,x0=B[o],y0=B[o+1],z0=B[o+2],x1=B[o+3],y1=B[o+4],z1=B[o+5];if(!(x0<=x1))continue;
+  const lo=n0*(n0<0?x1:x0)+n1*(n1<0?y1:y0)+n2*(n2<0?z1:z0),hi=n0*(n0<0?x0:x1)+n1*(n1<0?y0:y1)+n2*(n2<0?z0:z1);
+  const margin=(Math.abs(n0)*Math.max(Math.abs(x0),Math.abs(x1))+Math.abs(n1)*Math.max(Math.abs(y0),Math.abs(y1))+Math.abs(n2)*Math.max(Math.abs(z0),Math.abs(z1))+Math.abs(d)+tol)*1e-10;
+  if(hi-d+margin<-tol||lo-d-margin>tol)continue;
+  if(k<size){stack.push(k*2+1,k*2);continue;}
+  const first=(k-size)*SOLID_SLICE_LEAF,last=Math.min(tris,first+SOLID_SLICE_LEAF);for(let t=first;t<last;t++)out.push(t*9);
+ }
+ return out;
 }
 function structuralCoplanarSection(T,n,d,u,v,origin,eps){
  const edges=new Map(),pointKey=p=>p.map(x=>Math.round(x/eps)).join(','),n0=n[0],n1=n[1],n2=n[2],tolerance=eps*4;
- for(const i of coplanarCandidates(T,n)){
+ for(const i of coplanarRuns(T,n,d,tolerance)){
   if(Math.abs(n0*T[i]+n1*T[i+1]+n2*T[i+2]-d)>tolerance||Math.abs(n0*T[i+3]+n1*T[i+4]+n2*T[i+5]-d)>tolerance||Math.abs(n0*T[i+6]+n1*T[i+7]+n2*T[i+8]-d)>tolerance)continue;
   const ax=T[i+3]-T[i],ay=T[i+4]-T[i+1],az=T[i+5]-T[i+2],bx=T[i+6]-T[i],by=T[i+7]-T[i+1],bz=T[i+8]-T[i+2],raw=[ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx];
-  if(len(raw)<1e-12||dot(norm(raw),n)<1-1e-7)continue;
+  if(!(len(raw)>=1e-12)||!(dot(norm(raw),n)>=1-1e-7))continue;/* 2026-12-26 written so that a triangle that is no number stays out, as the index by normals left it out (review) */
   const Q=[0,3,6].map(j=>{const p=[T[i+j]-origin[0],T[i+j+1]-origin[1],T[i+j+2]-origin[2]];return [dot(p,u),dot(p,v)];});
   for(let j=0;j<3;j++){const a=Q[j],b=Q[(j+1)%3],ka=pointKey(a),kb=pointKey(b),key=ka<kb?ka+'|'+kb:kb+'|'+ka;if(edges.has(key))edges.delete(key);else edges.set(key,[a,b]);}
  }
@@ -3511,11 +3526,12 @@ function surfaceFarVerdict(P,plane,sources){
   if(state)inside=true;}
  return inside?-1:1;
 }
+let STRUCTURAL_CLIP_BUFFER=null;/* 2026-12-26 one buffer for all the joins of a union (it was made anew, as long as the whole boundary, for each); let go of when the union is done */
 function structuralClipBoundary(T,other,coplanar=false,onlyCoplanar=false,keepInside=false){
  if(!T.length||!other.length)return keepInside?new Float64Array():T;const a=solidMeshBounds(T),b=solidMeshBounds(other),pad=1e-6;if([0,1,2].some(i=>a[i+3]<b[i]-pad||a[i]>b[i+3]+pad))return keepInside?new Float64Array():T;
  // v13 PERF The output is written into a growing typed buffer (kept triangles copied as they are), and T itself is
  // returned when no triangle was dropped or cut, as the former element-wise comparison found.
- let buf=new Float64Array(T.length+1024),size=0,changed=false;const room=k=>{if(size+k>buf.length){const next=new Float64Array(Math.max(buf.length*2,size+k));next.set(buf.subarray(0,size));buf=next;}},keep=i=>{room(9);for(let j=0;j<9;j++)buf[size+j]=T[i+j];size+=9;};
+ let buf=STRUCTURAL_CLIP_BUFFER?.length>=T.length+1024?STRUCTURAL_CLIP_BUFFER:STRUCTURAL_CLIP_BUFFER=new Float64Array(T.length+1024),size=0,changed=false;const room=k=>{if(size+k>buf.length){const next=new Float64Array(Math.max(buf.length*2,size+k));next.set(buf.subarray(0,size));buf=STRUCTURAL_CLIP_BUFFER=next;}},keep=i=>{room(9);for(let j=0;j<9;j++)buf[size+j]=T[i+j];size+=9;};
  const mesh={T:other,sections:new Map()},planes=new Map(),trianglePad=Math.max(pad,4e-8,...a.map(x=>Math.abs(x)*1.2e-7)),lazy=!onlyCoplanar&&other.length>=9*STRUCTURAL_DEFER_TRIS;
  for(let i=0;i<T.length;i+=9){
   // A distant component of the accumulated union cannot meet this solid.
@@ -3541,6 +3557,8 @@ function structuralSameTriangles(a,b){if(a===b)return true;if(!a||!b||a.length!=
 // hull or of the order changes the key, and the material is worked out again as before. The record is only a store of what this
 // function works out: the figures are the same either way.
 // The whole joined boundary is not kept (it is large); the engine mount supports, which ask for it, have it made when they ask.
+// 2026-12-26 (user「軽量化のマージ後に内部計算へ」): so the supports made a record of little use to a ship that has them (everything was joined again: 52 of the 105 s of a Munificent). What each support adds is
+// kept beside the steps (record.supports: a key of the record's own key and the supports' triangles, and the volumes); a record without them, or with another key, has them worked out as before (engineSupportMaterial).
 // The version is raised whenever the structures' material is worked out differently (structuralJoinBoundary, structuralMeshVolume, the
 // order or the bounds): a record of an older version is not used. 2026-11-27 version 2 (save-format review): each 32-bit word of the
 // coordinates is mixed through the murmur3 finaliser into two lanes (64 bits); version 1 fed words straight into FNV, whose high bits
@@ -3552,11 +3570,11 @@ function structuralRecordKey(hull,entries){
  num(STRUCTURAL_RECORD_VERSION);list(hull||[]);num(entries.length);for(const e of entries){num(+e.p.id||0);num(e.bulk?1:0);list(e.T||[]);const r=podUnionScale(e.p);if(r!==1)num(r)/* #149 a record made with the pod's mesh volume is not reused */;}
  return STRUCTURAL_RECORD_VERSION+':'+entries.length+':'+a.toString(36).padStart(7,'0')+b.toString(36).padStart(7,'0')/* fixed width (physics review 2026-11-27: '1'+'23' and '12'+'3' were one key) */;
 }
-function cleanStructuralRecord(r){if(!r||typeof r!=='object'||r.v!==STRUCTURAL_RECORD_VERSION||typeof r.key!=='string'||r.key.length>80||!Array.isArray(r.steps)||r.steps.length>DESIGN_LIMITS.parts||!r.steps.every(v=>Number.isFinite(v)&&v>=0))return null;return {v:r.v,key:r.key,steps:r.steps.slice()};}
+function cleanStructuralRecord(r){if(!r||typeof r!=='object'||r.v!==STRUCTURAL_RECORD_VERSION||typeof r.key!=='string'||r.key.length>80||!Array.isArray(r.steps)||r.steps.length>DESIGN_LIMITS.parts||!r.steps.every(v=>Number.isFinite(v)&&v>=0))return null;const u=r.supports,supports=u&&typeof u==='object'&&typeof u.key==='string'&&u.key.length<=160&&Array.isArray(u.steps)&&u.steps.length<=DESIGN_LIMITS.parts&&u.steps.every(v=>Number.isFinite(v)&&v>=0);return {v:r.v,key:r.key,steps:r.steps.slice(),...(supports?{supports:{key:u.key,steps:u.steps.slice()}}:{})/* 2026-12-26 engineSupportMaterial */};}
 function structuralMaterialFromRecord(hull,entries,steps){
  const volumes=new Map(),envelopeVolumes=new Map();let extension=0;entries.forEach((e,i)=>{const V=partVolume(e.p),c=clamp(steps[i],0,V),v=c<Math.max(1e-8,V*1e-10)?0:c/* 2026-11-27 (reviews) within the bounds the computation keeps (a stored value cannot exceed the structure's own volume) */;envelopeVolumes.set(e.p.id,v);if(e.bulk)volumes.set(e.p.id,v);extension+=v;});
  const result={hull,entries,volumes,envelopeVolumes,extension,fromRecord:true};let whole=null;
- Object.defineProperty(result,'boundary',{enumerable:false,get(){if(!whole){whole=hull;for(const e of entries)whole=structuralJoinBoundary(whole,e.T);}return whole;}});return result;
+ Object.defineProperty(result,'boundary',{enumerable:false,get(){if(!whole){whole=hull;for(const e of entries)whole=structuralJoinBoundary(whole,e.T);STRUCTURAL_CLIP_BUFFER=null;}return whole;}});return result;
 }
 function structuralMaterial(ship){
  const bulk=p=>isStructuralPart(p)&&!p.plate,g=hullMaterialGeometry(ship),hull=g.materialTris||g.tris,parts=ship.parts.filter(p=>isShapePart(p)&&!isHullStructure(p)).slice().sort(structuralMaterialOrder),entries=parts.map(p=>{const T=structTriangles(p);return {p,bulk:bulk(p),T:p._solidGeometry?.material||(p._apertures?.length?p._pierced?.material:T)||T};}),old=STRUCTURAL_MATERIAL_CACHE.get(ship);
@@ -3586,7 +3604,7 @@ function structuralMaterial(ship){
   let grown=next-previous;if(r!==1||open){const o=r!==1?p.c:(b=>[0,1,2].map(k=>(b[k]+b[k+3])/2))(solidMeshBounds(joined));grown=meshVolumeAbout(joined,o)-meshVolumeAbout(boundary,o);if(r!==1)open=true;}
   const added=clamp(grown*r/* #149 a pod adds the union's share of what its mesh adds */,0,V),volume=added<Math.max(1e-8,V*1e-10)?0:added;steps.push(volume);envelopeVolumes.set(p.id,volume);if(bulk)volumes.set(p.id,volume);extension+=volume;boundary=joined;previous=next;
   if((i+1)%stride===0){stored.set(i+1,{boundary,previous,open});bytes+=boundary.length*8;while(bytes>STRUCTURAL_PREFIX_BYTES&&stored.size>1){stride*=2;bytes=0;for(const [j,cp] of stored){if(j%stride){stored.delete(j);continue;}bytes+=cp.boundary.length*8;}}}}
- Object.assign(STRUCTURAL_PREFIX,{owner,hull,entries,steps,stored,stride});
+ Object.assign(STRUCTURAL_PREFIX,{owner,hull,entries,steps,stored,stride});STRUCTURAL_CLIP_BUFFER=null;
  const result={hull,entries,volumes,envelopeVolumes,extension,boundary,record:{v:STRUCTURAL_RECORD_VERSION,key,steps}};recordOwner._structuralRecord=result.record;STRUCTURAL_MATERIAL_CACHE.set(ship,result);return result;
 }
 function structuralCoincidentTriangles(ship,patch,T){
@@ -5751,7 +5769,7 @@ function computeStats(ship){if(!ship._surfaceWorking){surfaceSync(ship);const wo
  migrateLegacyPropulsion(ship);
  surfaceSync(ship);
  clearDesignLoadouts(ship);syncCompartments(ship);ship._lockedCache=cache(ship);ship._boundsPass={};
- try{
+ try{return withHeldTexts(ship,null,()=>{
   const s=v3ComputeStats(ship);s.sensorVolume=ship.parts.filter(p=>(p.k==='sensor'&&!isTractorControl(p)||p.k==='scanner')&&!p.surfaceUnplaced&&!s.info?.[p.id]?.overlap).reduce((n,p)=>n+partVolume(p),0);
   for(const stage of [outfittingStats,superweaponStats,groundingStats,layoutStats,hatchMotionStats,solarStats,craftSystemsStats,heatStats,wingStats,shieldRefillHeatStats,sensorSuite,shapeStats,surfaceStats])stage(ship,s);s.repulsorSupport=repulsorliftOf(s.mass).support/* the stages above add mass (wings): the support shown is for the whole of it. Physics review 2026-11-26: the lift's own mass, price and power (S.repulsorlift) and the craft systems' landingSupport were worked out before those stages and do not include the lift for that added mass (the added mass x 0.128%); not corrected here */;
   s.propulsion=propulsionPreview(ship,s);s.actualThrustN=s.propulsion.actualThrustN;s.actualInputW=s.propulsion.actualInputW;s.actualAccelMps2=s.propulsion.actualAccelMps2;s.freeAccelerationMps2=s.propulsion.freeAccelerationMps2;
@@ -5770,7 +5788,7 @@ function computeStats(ship){if(!ship._surfaceWorking){surfaceSync(ship);const wo
     if(L.missing.rounds.length)s.warnings.push({lv:'info',code:'planned-missing',text:`想定搭載のうち、弾（ミサイル・爆弾・魚雷）の数がない機体は、予備弾を数えていません：${list([...new Set(L.missing.rounds)])}。`});
     if(w.length)s.warnings.push({lv:'info',code:'planned-missing',text:`想定搭載のうち、質量の値がない機体・車両は想定満載の質量に数えていません：${list(w)}。`});}}
   return s;
- }finally{delete ship._boundsPass;delete ship._lockedCache;}
+ });}finally{delete ship._boundsPass;delete ship._lockedCache;}
 });}
 // Shape inspection (EDIT-003, PLAN-010/013, USERPART-004/006): thin walls left
 // by cuts, editable meshes that are not closed solids, and user-part instances.
@@ -8324,7 +8342,7 @@ INTERNAL_PARTS.add('gunTrunk');PARTS.gunTrunk.catalogHidden=true;
 // Prepared for a targeted Core integration. Gunhouse solids are asset-owned,
 // closed, convex compartment geometry; fitting envelopes are not usable volume.
 const TURRET_COMPARTMENT_ASSETS=new WeakMap(),TURRET_COMPARTMENT_SHIPS=new WeakMap();
-function turretGeometryKey(ship){return JSON.stringify([ship.hull,ship.cuts,ship.subs,ship.trenches,ship.solidCuts,ship.hatches,ship.parts.filter(isShapePart)],(k,v)=>k.startsWith('_')?undefined:v);}
+function turretGeometryKey(ship){return heldText(ship,'turret',()=>JSON.stringify([ship.hull,ship.cuts,ship.subs,ship.trenches,ship.solidCuts,ship.hatches,ship.parts.filter(isShapePart)],(k,v)=>k.startsWith('_')?undefined:v));}
 function turretAllocationReady(ship){if(!ship?._interiorKey||ship._client)return false;const clean=(k,v)=>k.startsWith('_')?undefined:v,envelope=JSON.stringify([ship.hull,ship.cuts,ship.subs,ship.trenches,ship.solidCuts,ship.parts.filter(isShapePart)],clean);return ship._interiorKey===envelope+JSON.stringify([ship.parts,ship.fits,ship.hatches],clean);}
 function turretEnvelopeGeometry(ship,bounds){
  const overlaps=b=>[0,1,2].every(i=>Math.min(b[i+3],bounds[i+3])-Math.max(b[i],bounds[i])>1e-7),sources=[];
@@ -16459,7 +16477,11 @@ function syncEngineMountSupports(ship){if(!ship||ship._client)return;const key=s
   buildEngineMountSupport(ship,p);p._engineMountSupportLocal=local==null?null:{key:local,support:p.engineMountSupport};
  }
  ship._engineMountSupportsKey=key;}
-function engineSupportMaterial(ship){const entries=ship.parts.filter(p=>p.engineMountSupport).map(p=>({part:p,geometry:engineMountSupportGeometry(null,p)})).filter(e=>e.geometry?.volume>0);if(!entries.length)return [];let boundary=structuralMaterial(ship).boundary,previous=structuralMeshVolume(boundary);const out=[];for(const e of entries){const joined=structuralJoinBoundary(boundary,e.geometry.tris),next=structuralMeshVolume(joined),volume=clamp(next-previous,0,e.geometry.volume);out.push({...e,volume});boundary=joined;previous=next;}return out;}
+function engineSupportMaterial(ship){const entries=ship.parts.filter(p=>p.engineMountSupport).map(p=>({part:p,geometry:engineMountSupportGeometry(null,p)})).filter(e=>e.geometry?.volume>0);if(!entries.length)return [];
+ const material=structuralMaterial(ship),record=material.record,key=record?record.key+'/'+structuralRecordKey(null,entries.map(e=>({p:{id:e.part.id},T:e.geometry.tris}))):null,kept=record?.supports;
+ if(kept&&kept.key===key&&kept.steps.length===entries.length)return entries.map((e,i)=>({...e,volume:clamp(kept.steps[i],0,e.geometry.volume)}));
+ let boundary=material.boundary,previous=structuralMeshVolume(boundary);const out=[];for(const e of entries){const joined=structuralJoinBoundary(boundary,e.geometry.tris),next=structuralMeshVolume(joined),volume=clamp(next-previous,0,e.geometry.volume);out.push({...e,volume});boundary=joined;previous=next;}STRUCTURAL_CLIP_BUFFER=null;
+ if(record){record.supports={key,steps:out.map(e=>e.volume)};const own=(ship._surfaceSource||ship)._structuralRecord;if(own&&own!==record&&own.key===record.key)own.supports=record.supports;}return out;}
 function placementEquipmentPose(parent,part,anchor){
  const frame=part.k==='engine'?engineVisualFrame(part):structFrame(part),local=v=>placementLocalNormal(parent,v);
  const direction=part.dir||(['cyl','engine'].includes(PARTS[part.k]?.shape)||capsulePart(part)?(part.k==='engine'?[-1,0,0]:[1,0,0]):null);
@@ -17443,7 +17465,8 @@ function rehostFitPlacement(ship,fit,parent){
 // 2026-12-24 #212 On a ridge no single face looks the way the weapon stands. Its seat is then judged by the attachment's own rule (fitAttachmentSurface: upright
 // on the highest point under it), as it already is where the tapped face is known.
 function fitPendingSurface(ship,parent,point,normal,metadata){const s=placementPendingSurface(ship,parent,point,normal,metadata);return !s.ok&&s.code==='surface-missing'&&fitAttachmentSurface(ship,parent,point,normal).ok?{ok:true,hit:{p:point,n:normal}}:s;}
-function refreshFitPlacementAttachments(ship){
+function refreshFitPlacementAttachments(ship){return withHeldTexts(ship,['aviation']/* only the fittings are put in their places here: the hull and the structures stay (63 of the 76 s a Lucrehulk took to open) */,()=>refreshFitPlacementAttachmentsRaw(ship));}
+function refreshFitPlacementAttachmentsRaw(ship){
  const updated=[],failed=[],severed=[],resolvedFits=[];for(const fit of ship.fits||[]){if(!isAnchoredFit(fit))continue;
   /* 2026-11-21: no body is saved; a weapon that names none (a loaded design) takes the structure under its seat */if(placementParent(ship,fit.host)==null&&!fit.trenchRef){const any=fitSeatAnyStructure(ship,fit);if(any)bindFitBody(ship,fit,any.part,any);}
   if(fit.placement.validationFailed){const parent=placementParent(ship,fit.host);if(fit.placement.validationSourceKey!==placementPendingSourceKey(fit)||parent&&fit.placement.parentGeometryKey!==placementDependencyKey(parent)){fit.placement.pendingGeometry=true;delete fit.placement.validationFailed;delete fit.placement.repairRequired;delete fit.placement.repairReason;}}
@@ -17683,7 +17706,7 @@ function commandStatus(ship,invalid=new Set()){
 // structures, exterior shapes) — not the equipment placed in it. Fields starting with '_' are caches (apertures included: the
 // envelope test is the unpierced one).
 const HABITATION_INSIDE=new WeakMap();
-function habitationShapeKey(ship,b,ns){return JSON.stringify([b,ns,ship.hull,ship.cuts,ship.subs,ship.trenches,ship.solidCuts,ship.hullStructureVersion??null,ship.parts.filter(p=>isShapePart(p))],(k,v)=>k.startsWith('_')?undefined:v);}
+function habitationShapeKey(ship,b,ns){return JSON.stringify([b,ns]).slice(0,-1)+','+heldText(ship,'habitation',()=>JSON.stringify([ship.hull,ship.cuts,ship.subs,ship.trenches,ship.solidCuts,ship.hullStructureVersion??null,ship.parts.filter(p=>isShapePart(p))],(k,v)=>k.startsWith('_')?undefined:v)).slice(1);}
 function habitationSpace(ship){
  if(ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION)return habitationSpace(surfaceWorkingShip(ship));
  const key=JSON.stringify([ship.hull,ship.cuts,ship.subs,ship.trenches,ship.solidCuts,ship.parts,ship.fits,ship.hatches],(k,v)=>k.startsWith('_')?undefined:v);
@@ -19759,7 +19782,8 @@ function layoutStats(ship,S){
 // Every part must touch the hull, or touch a chain of parts that does. Contact
 // is tested with surface samples pushed slightly outward (into whatever the
 // part rests on). Fittings follow the surface they were mounted on.
-function groundingStats(ship,S){
+function groundingStats(ship,S){return withPointCaches(()=>groundingStatsRaw(ship,S));}
+function groundingStatsRaw(ship,S){
  // E-10 (2026-12-05): the contact tolerance scales with the parts' whole extent, not hull.L alone, which for an assembled ship is its main
  // hull (the Lucrehulk's 651 m of 3,234 m: 1.5 m where 3.2 m is due).
  const parts=ship.parts.filter(p=>p.id>0),hullOK=!ship.hull.assembly,raw=new Map(),all=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
@@ -20069,7 +20093,7 @@ function solidCutsHold(list,p){
 function solidCutContains(c,p){return solidCutsHold(compiledSolidCut(c).instances,p);}
 function solidCutsContain(ship,p,structures=false){
  if(!ship.solidCuts?.length)return false;
- const data=cache(ship);if(!data.solidCutInstances)data.solidCutInstances=ship.solidCuts.flatMap(c=>compiledSolidCut(c).instances.map(q=>({...q,structures:c.structures})));
+ const data=pointCache(ship);if(!data.solidCutInstances)data.solidCutInstances=ship.solidCuts.flatMap(c=>compiledSolidCut(c).instances.map(q=>({...q,structures:c.structures})));
  const all=!structures||ship.hull.assembly;return solidCutsHold(all?data.solidCutInstances:data.solidCutStructures||(data.solidCutStructures=data.solidCutInstances.filter(q=>q.structures)),p);
 }
 function solidPartCutContains(p,q){if(isRoundPart(p))return false;/* #178 a cut goes round it (structTriangles) */const s=p._solidCutShip;return !!s&&solidCutsContain(s,q,true);}
@@ -20453,7 +20477,7 @@ function adoptAviationHullHatch(ship,h){
 }
 function aviationEnvelope(ship){
  const locked=ship._lockedCache&&AVIATION_ENVELOPE_CACHE.get(ship);if(locked)return locked;
- const structures=ship.parts.filter(p=>isShapePart(p)),key=aviationPublicJSON([ship.hull,ship.cuts,ship.subs,ship.trenches,ship.solidCuts,structures]);
+ const structures=ship.parts.filter(p=>isShapePart(p)),key=heldText(ship,'aviation',()=>aviationPublicJSON([ship.hull,ship.cuts,ship.subs,ship.trenches,ship.solidCuts,structures]));
  const old=AVIATION_ENVELOPE_CACHE.get(ship);if(old?.key===key)return old;
  const raw={};for(const [k,v] of Object.entries(ship))if(!k.startsWith('_'))raw[k]=v;raw.hatches=[];raw.parts=[];
  let hull=v3HullGeo(raw).tris;for(const c of ship.subs||[])hull=subtractBoxMesh(hull,c.b);hull=applySolidCuts(raw,hull);
