@@ -82,7 +82,6 @@ test('the droid control centre goes by its volume: one of 0.34 m is what it was,
  rel(C.partVolume(big.p),8*C.partVolume(a.p),1e-6);assert.equal(a.sys.targetCapacity,same.sys.targetCapacity);assert.ok(big.sys.targetCapacity>a.sys.targetCapacity);near([small.sys.fireK/(.65+.35*small.sys.targetRatio)],[Math.cbrt((.12/.34)**3)],1e-6);assert.ok(big.S.sensor>a.S.sensor&&a.S.sensor>small.S.sensor,[big.S.sensor,a.S.sensor,small.S.sensor].join());
  // Saved and loaded; an old save's size is not taken for its own.
  const back=s=>C.deserialize(JSON.parse(JSON.stringify(C.serialize(s)))).parts.find(p=>p.k==='droidbrain');near([back(big.s).d,back(small.s).d,back(a.s).d],[.68,.12,.34],1e-9);const o=JSON.parse(JSON.stringify(C.serialize(big.s)));for(const p of o.parts)delete p.sized;assert.equal(C.deserialize(o).parts.find(p=>p.k==='droidbrain').d,.34);
- // A machine of a man's height, and one of a metre, is a vehicle.
 });
 
 test('every new text reads in English',()=>{
