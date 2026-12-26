@@ -90,6 +90,10 @@
    },
    "ground": {
     "sha256": "762e39bbf790dd4851a2d641d8aafe045fbed2d1dacafaa4c3132157327a73e8"
+   },
+   "battle": {
+    "sha256": "807871a9bcec371877b57503f768865c55ded6dbfc7fa8a39ddf82c476af0935",
+    "jsonSha256": "2c96960c2c64e7b35986ae3b07982cfe811d7d63b65a0f4f1dd6d376a871a5c3"
    }
   },
   "at_st": {
@@ -108,6 +112,10 @@
    },
    "ground": {
     "sha256": "61ad1f15efdeec4ee38a2aa91f940aa5051378e477d8816a8c81a248a7fefc9a"
+   },
+   "battle": {
+    "sha256": "ba70666c9d509d0b993f67e846acc59976e5e4c03786cc4f0027214f1cc382b1",
+    "jsonSha256": "2d7a862fce62142fd06a1e26004b8e21b35f08833f67fcaaf465eb94c311e58c"
    }
   },
   "btl_a4": {
