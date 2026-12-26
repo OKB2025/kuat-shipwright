@@ -27610,7 +27610,7 @@ function hatchGunTick(w, sys, us, inc, dt) {
   const H = u.hatchGuns;if (!H?.length) continue;const sig = hatchSig(u);
   const built = builtMouths(u), aboard = hatchAboard(u), gone = hatchLanded(w, u);
   for (const e of H.slice()) {
-   e.open = false;e.hold = null;const m = built[e.m], d = hatchDesign(e.key);
+   e.open = false;e.hold = null;e.shot = null;const m = built[e.m], d = hatchDesign(e.key);
    if (gone || u.dead || !m || !d) { H.splice(H.indexOf(e), 1); continue; }/* its vehicles go down with the landing craft */
    const have = Math.max(0, aboard[e.key] || 0);aboard[e.key] = have - Math.min(have, hatchN(e));if (hatchN(e) > have) { e.n = Math.min(e.n, have);if (e.t != null) e.to = Math.min(e.to, have); }
    if (e.t != null) { if (w.time < e.t) { e.hold = 'move'; continue; } const was = e.n;e.n = e.to;e.t = null;delete e.to;if (e.n !== was) blog(w, sys, e.n > was ? `${u.name}：${VEHICLES[e.key].name} ${e.n} 両がハッチに展開` : `${u.name}：${VEHICLES[e.key].name}${e.n > 0 ? `をハッチに ${e.n} 両残して撤収` : 'がハッチから撤収'}`, u); }
