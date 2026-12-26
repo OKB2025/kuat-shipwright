@@ -46,6 +46,8 @@ test('an Imperial regiment forms one platoon of four AT-ATs and two of four AT-S
  const own = G.platoons([{kind: 'veh', key: 'aat', n: 2, obj: 0}, {kind: 'veh', key: 'aat', n: 1, obj: 0}, {kind: 'veh', key: 'aat', n: 1, obj: 1}, {kind: 'veh', key: 'aat', n: 7}]);assert.deepEqual(plain(own.map(q => [q.n, q.obj ?? null])), [[3, 0], [1, 1], [4, null], [3, null]]);
  const cfg = land => ({seed: 3, ...(land ? {land} : {}), sides: [{faction: 'empire', role: 'attack', forces: specs, lift: null}, {faction: 'cis', role: 'defend', forces: inf(1)}]}), no = G.createBattle(cfg(null)), yes = G.createBattle(cfg(flat));
  assert.equal(no.units.filter(u => u.key === 'atat').length, 4);assert.ok(no.units.every(u => !u.line));assert.equal(yes.units.filter(u => u.key === 'atat').length, 1);assert.equal(yes.sides[0].initial, no.sides[0].initial, 'and they are worth the same');
+ // Before the start a platoon can be given to another battalion of its regiment, or to the regiment itself; not to one that is not there, and not later.
+ const w = yes.units.find(u => u.key === 'atat');assert.equal(w.bn, null);assert.equal(G.attach(yes, w.id, 1), true);assert.equal(w.bn, 1);assert.equal(G.attach(yes, w.id, 7), false);assert.equal(w.bn, 1);assert.equal(G.attach(yes, w.id, null), true);assert.equal(G.attach(yes, yes.units.find(u => u.kind === 'inf').id, 1), false);G.start(yes);assert.equal(G.attach(yes, w.id, 1), false);assert.equal(w.bn, null);
 });
 
 test('what a platoon loses is taken from the companies its vehicles are of, and the totals agree', () => {

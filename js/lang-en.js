@@ -4523,6 +4523,9 @@ root.KS_EN={
  "戦闘開始": "Battle begins",
  "{0}守備隊 第{1}中隊": "{0} Garrison Company {1}",
  "仮想敵 第{0}中隊": "OPFOR Company {0}",
+ // 2026-12-26 platoons on the ground
+ "{0} 第{1}小隊": "{0} Platoon {1}",
+ "{0}小隊": "{0} Platoon",
  "仮想敵 {0}": "OPFOR {0}",
  "防御陣地（目標{0}）": "Strongpoint (Objective {0})",
  "第1{0}（演習）": "{0} 1 (Exercise)",
