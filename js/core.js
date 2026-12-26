@@ -5962,28 +5962,56 @@ function decalInstances(d){const one=[{...d}];if(d.mirror)one.push({...d,c:[d.c[
 // Cuts leave T-junctions: a point of one face lying on an edge of its neighbour, so the edge is used once on each side
 // and the solid reads as open (its volume only approximate). Each face with such points on its open edges is split at
 // them (a fan from its centre), which closes the seam without moving any point.
-function repairTJunctions(v,f){
+function repairTJunctions(v,f,tol=1e-7){
  const key=(a,b)=>a<b?a+','+b:b+','+a;let open=0;
  for(let pass=0;pass<4;pass++){
-  const use=new Map();for(const t of f)for(let k=0;k<t.length;k++){const e=key(t[k],t[(k+1)%t.length]);use.set(e,(use.get(e)||0)+1);}
-  const edges=new Set();for(const [e,n] of use)if(n===1)edges.add(e);open=edges.size;if(!open)break;
+  const use=new Map();for(const t of f)for(let k=0;k<t.length;k++){const a=t[k],b=t[(k+1)%t.length],e=key(a,b);use.set(e,(use.get(e)||0)+(a<b?1:-1));}
+  const edges=new Set();for(const [e,n] of use)if(n)edges.add(e);/* used more one way than the other */open=edges.size;if(!open)break;
   const cand=new Set();for(const e of edges){const [a,b]=e.split(',').map(Number);cand.add(a);cand.add(b);}const list=[...cand].sort((a,b)=>v[a][0]-v[b][0]),xs=list.map(i=>v[i][0]);
-  const lower=x=>{let lo=0,hi=xs.length;while(lo<hi){const m=(lo+hi)>>1;if(xs[m]<x)lo=m+1;else hi=m;}return lo;},tol=1e-7;
+  const lower=x=>{let lo=0,hi=xs.length;while(lo<hi){const m=(lo+hi)>>1;if(xs[m]<x)lo=m+1;else hi=m;}return lo;};
   const next=[];let changed=false;
   for(const t of f){const poly=[];let split=false;
    for(let k=0;k<t.length;k++){const a=t[k],b=t[(k+1)%t.length];poly.push(a);if(!edges.has(key(a,b)))continue;const A=v[a],B=v[b],d=sub(B,A),L2=dot(d,d);if(!(L2>0))continue;const on=[];
     for(let i=lower(Math.min(A[0],B[0])-tol);i<list.length&&xs[i]<=Math.max(A[0],B[0])+tol;i++){const c=list[i];if(c===a||c===b)continue;const w=sub(v[c],A),u=dot(w,d)/L2;if(u<=1e-9||u>=1-1e-9)continue;const e=sub(w,mul(d,u));if(dot(e,e)<=tol*tol)on.push([u,c]);}
     if(on.length){on.sort((p,q)=>p[0]-q[0]);for(const [,c] of on)poly.push(c);split=true;}}
-   if(!split){next.push(t);continue;}changed=true;const c=v.length;v.push([0,1,2].map(k=>poly.reduce((n,i)=>n+v[i][k],0)/poly.length));for(let k=0;k<poly.length;k++)next.push([c,poly[k],poly[(k+1)%poly.length]]);}
+   if(!split){next.push(t);continue;}changed=true;placementRemoveRingSpurs(poly);if(poly.length<3)continue;/* a needle whose corner lies on its own far edge encloses nothing */
+   /* points on one edge only: a fan from the corner opposite needs no new point */if(t.length===3&&poly.length>3){const corner=t.map(i=>poly.indexOf(i)),n=poly.length,far=corner.findIndex((at,k)=>at>=0&&corner[(k+1)%3]===(at+1)%n&&corner[(k+2)%3]===(at+n-1)%n);if(far>=0){for(let k=1;k+1<n;k++)next.push([poly[corner[far]],poly[(corner[far]+k)%n],poly[(corner[far]+k+1)%n]]);continue;}}
+   const c=v.length;v.push([0,1,2].map(k=>poly.reduce((n,i)=>n+v[i][k],0)/poly.length));for(let k=0;k<poly.length;k++)next.push([c,poly[k],poly[(k+1)%poly.length]]);}
   f.length=0;f.push(...next);if(!changed)break;
  }
  return open;
 }
+// 2026-12-26 (user「接触バグがまた起きてるみたい」, the 金剛型 turret with three round barrel holes cut into its dome; docs/baked-cut-seams-2026-12-26.md): a cut
+// drops slivers of about 1 mm² (solidFan) and its corners are Float32, so the skin round a hole can be left with gaps of up to about a millimetre. Joined
+// only where corners agree to 1e-8, such a shape was saved open, and the next time the structure was solved it was refused (geometry-open). A shape whose
+// edges do not all find their partner that way is joined again with corners up to BAKED_SEAM_M apart taken as one.
+const BAKED_SEAM_M=Object.freeze([5e-4,2.5e-4,1e-3,2e-3]);/* tried in this order: at one width two walls can meet along an edge, at the next they do not */
 function bakedMeshFromTriangles(p,T){
- const sc=meshScale(p),v=[],f=[],index=new Map(),id=w=>{const l=localStruct(p,w).map((x,i)=>x/sc[i]),k=l.map(x=>Math.round(x*1e8)).join(',');let i=index.get(k);if(i==null){i=v.length;index.set(k,i);v.push(l);}return i;};
- for(let i=0;i+8<T.length;i+=9){const t=[id([T[i],T[i+1],T[i+2]]),id([T[i+3],T[i+4],T[i+5]]),id([T[i+6],T[i+7],T[i+8]])];if(new Set(t).size===3)f.push(t);}
- repairTJunctions(v,f);
- const r=normalizeStructMesh({v,f},{primitive:true});return r.mesh?{mesh:primitiveMeshPolygons(r.mesh),issues:r.issues,closed:r.closed}:{mesh:null,issues:r.issues};
+ const sc=meshScale(p),local=[];for(let i=0;i+2<T.length;i+=3)local.push(localStruct(p,[T[i],T[i+1],T[i+2]]));
+ const join=(weld,id,v,tol)=>{const f=[];for(let i=0;i+2<local.length;i+=3){const t=[id(local[i]),id(local[i+1]),id(local[i+2])];if(new Set(t).size===3)f.push(t);}
+  if(weld){/* a needle thinner than the seam goes; its neighbour across the long edge takes its third corner below */const thin=([a,b,c])=>{const A=v[a],B=v[b],D=v[c];return len(cross(sub(B,A),sub(D,A)))<=tol*Math.max(len(sub(B,A)),len(sub(D,A)),len(sub(D,B)));};f.splice(0,f.length,...f.filter(t=>!thin(t)));}
+  repairTJunctions(v,f,tol);
+  if(weld){/* the hole a dropped sliver left (a ring of open edges round no more than 10 mm², or no wider than two seams) is filled; a missing face of the user's own shape is not */
+   const next=new Map(),use=new Map();for(const t of f)for(let k=0;k<t.length;k++){const a=t[k],b=t[(k+1)%t.length];use.set(a+','+b,(use.get(a+','+b)||0)+1);}
+   for(const [e,n] of use){const [a,b]=e.split(',').map(Number);if(n>(use.get(b+','+a)||0))next.set(b,a);}
+   while(next.size){const start=next.keys().next().value,ring=[];let at=start;while(next.has(at)&&ring.length<16){ring.push(at);const to=next.get(at);next.delete(at);at=to;}if(at!==start||ring.length<3)continue;if(len(ring.reduce((n,a,k)=>add(n,cross(v[a],v[ring[(k+1)%ring.length]])),[0,0,0]))<=Math.max(2e-5,2*tol*ring.reduce((n,a,k)=>n+len(sub(v[ring[(k+1)%ring.length]],v[a])),0)))for(let k=1;k+1<ring.length;k++)f.push([ring[0],ring[k],ring[k+1]]);}}
+  const r=normalizeStructMesh({v:weld?v.map(q=>q.map((x,i)=>x/sc[i])):v,f},{primitive:true});return r.mesh?weld&&!r.closed?{mesh:null}:{mesh:primitiveMeshPolygons(r.mesh),issues:r.issues,closed:r.closed}:{mesh:null,issues:r.issues};};
+ const v=[],index=new Map(),first=join(0,w=>{const l=w.map((x,i)=>x/sc[i]),k=l.map(x=>Math.round(x*1e8)).join(',');let i=index.get(k);if(i==null){i=v.length;index.set(k,i);v.push(l);}return i;},v);
+ if(!first.mesh||meshTopology(first.mesh.f).closed)return first;
+ const whole=meshLocalVolume(first.mesh.v,first.mesh.f);
+ for(const seam of BAKED_SEAM_M){const tol=Math.max(seam,solidEps(solidMeshBounds(T))*2),v=[],cells=new Map(),r=join(tol,w=>{const c=w.map(x=>Math.floor(x/tol));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++)for(const i of cells.get((c[0]+x)+','+(c[1]+y)+','+(c[2]+z))||[])if(len(sub(v[i],w))<=tol)return i;const k=c.join(',');if(!cells.has(k))cells.set(k,[]);cells.get(k).push(v.length);v.push(w);return v.length-1;},v,tol);
+  if(r.mesh&&meshTopology(r.mesh.f).closed&&Math.abs(meshLocalVolume(r.mesh.v,r.mesh.f)-whole)<=Math.abs(whole)*1e-3/* joining seams leaves the volume as it was */&&JSON.stringify(r.mesh).length<15e5/* a saved request takes 2e6 characters (normalizePlacementMetadata) */)return r;}
+ return first;
+}
+// Whether the placement's own check (placementValidateSolid) takes this mesh, at the size of p, as a solid.
+function meshAcceptedSolid(p,m){try{return placementValidateSolid({k:'struct',form:'mesh',c:[0,0,0],s:p.s,mesh:m}).ok;}catch(e){return false;}}
+// Whether the design keeps anything set on single faces of this part (armour, a divided face, a room or weapon laid on one).
+function surfaceRecordsOn(s,o,id){const on=v=>typeof v==='string'&&v.startsWith('p'+id+':');return (s.surfaces?.patches||[]).some(x=>on(x.id))||(s.surfaces?.partitions||[]).some(x=>on(x.baseId))||[...(o.parts||[]),...(o.fits||[])].some(a=>on(a?.surfacePatch));}
+// A mesh saved with the open seams an earlier bake left, joined as a bake joins them now; null when it needs nothing or is open for another reason
+// (a missing face stays missing: only corners within BAKED_SEAM_M are joined, and the volume must stay what it was).
+function closeBakedSeams(p,m){
+ if(p.k!=='struct'||m.cellFaces||m.f.length>12000/* about 1.4 s at 10,000 faces, on every load of a mesh that cannot be joined */||meshTopology(m.f).closed||meshAcceptedSolid(p,m))return null;const q={k:'struct',form:'mesh',c:[0,0,0],s:p.s,mesh:m};
+ const r=bakedMeshFromTriangles(q,meshLocalTris(q).T);return r.mesh&&meshTopology(r.mesh.f).closed?r.mesh:null;
 }
 // Faces joined through shared points: the separate pieces of a mesh.
 function meshPieces(m){
@@ -6101,7 +6129,7 @@ function settleSavedZoning(s,o,internalOptions,last=false){
   const boxes=(s.parts||[]).filter(p=>ZONE_BOX_PARTS[p.k]).length,fills=(s.parts||[]).filter(p=>p.zoneFill&&!['empty','none'].includes(p.zoneFill)&&!ZONE_RETIRED_KINDS[p.zoneFill]).length,stores=o.zoneContents&&typeof o.zoneContents==='object'?Object.keys(o.zoneContents).length:0;
   if(zones||boxes||fills||stores)s.deckMigration={...(s.deckMigration||{}),craftParts:{zones,boxes,fills,stores}};
 }
-function deserialize(o,internalOptions=null){let meshRetoken=null;
+function deserialize(o,internalOptions=null){let meshRetoken=null,sealedMeshes=null;
   // 2026-12-06 (user「読み込み時のエラーをなくす」): an entry of the parts list that is not an object (null, a number) stopped the whole load
   // (「Cannot read properties of null」); such an entry is dropped before anything reads it.
   if(o&&typeof o==='object'&&Object.hasOwn(o,'_consolidated')){o={...o};delete o._consolidated;}/* the load note is made here, never read from the file (save-format review 2026-12-06: it reached the page as text) */if(Array.isArray(o?.parts)&&o.parts.some(p=>!p||typeof p!=='object'))o={...o,parts:o.parts.filter(p=>p&&typeof p==='object')};
@@ -6171,7 +6199,7 @@ function deserialize(o,internalOptions=null){let meshRetoken=null;
     if(Array.isArray(q.stripes)&&q.stripes.length<=8&&q.stripes.every(a=>Array.isArray(a)&&a.length===2&&a.every(Number.isFinite)&&a[0]>=0&&a[1]<=1&&a[0]<a[1]))p.stripes=q.stripes.map(a=>a.slice());
     if((p.bands||p.arcBands||p.stripes)&&/^#[0-9a-f]{6}$/i.test(q.bandPaint))p.bandPaint=q.bandPaint;
     // Editable meshes: cleaned on load; an unusable mesh falls back to a box of the same size.
-    if(p.form==='mesh'){const r=normalizeStructMesh(q.mesh);if(r.mesh){p.mesh=r.mesh;if(q.imported===true)p.imported=true;/* 2026-12-10: the faces changed on reading (repeated faces dropped): its surface records are carried over below */if(s.surfaces&&q.mesh&&(r.mesh.v.length!==q.mesh.v?.length||JSON.stringify(r.mesh.f)!==JSON.stringify(q.mesh.f)))(meshRetoken||(meshRetoken=[])).push([p,q.mesh]);}else{p.form='box';s.meshRepairs=(s.meshRepairs||0)+1;}}
+    if(p.form==='mesh'){const r=normalizeStructMesh(q.mesh);if(r.mesh){/* not on Undo (what it restores was read once already), and not where the user set faces of this part: their ids number the pieces of each side, which joining changes (regression review) */const sealed=internalOptions?.history||surfaceRecordsOn(s,o,p.id)?null:closeBakedSeams(p,r.mesh);if(sealed){(sealedMeshes||(sealedMeshes=new Map())).set(p,JSON.stringify(r.mesh));r.mesh=sealed;}p.mesh=r.mesh;if(q.imported===true)p.imported=true;/* 2026-12-10: the faces changed on reading (repeated faces dropped): its surface records are carried over below */if(s.surfaces&&q.mesh&&(r.mesh.v.length!==q.mesh.v?.length||JSON.stringify(r.mesh.f)!==JSON.stringify(q.mesh.f)))(meshRetoken||(meshRetoken=[])).push([p,q.mesh]);}else{p.form='box';s.meshRepairs=(s.meshRepairs||0)+1;}}
     /* 2026-11-22 a hull structure's baked shape (bakeStructure): checked as a free mesh; a broken one is refused */if(q.bakedMesh!=null){if(p.k!=='struct'||p.form!=='hull')throw new Error('焼き込んだ形は船体構造物だけが持てます');const r=normalizeStructMesh(q.bakedMesh,{primitive:true});if(!r.mesh)throw new Error('船体構造物の焼き込んだ形が不正です');p.bakedMesh=r.mesh;if(q.bakedSections!=null){if(!Array.isArray(q.bakedSections)||q.bakedSections.length>4096||!q.bakedSections.every(r=>Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)&&r[1]>=0&&r[0]>=-1&&r[0]<=2))throw new Error('船体構造物の焼き込んだ断面が不正です');p.bakedSections=q.bakedSections.map(r=>r.slice());}}else{delete p.bakedMesh;delete p.bakedSections;}
     if(p.k==='thruster')normalizeThruster(p);/* 2026-12-08 #81: one height, a plain box */if(isRoundPart(p)){if(q.motion)p.motion=q.motion;normalizeRoundPart(p);}
     if(isShapePart(p)&&q.wing&&p.k!=='thruster'&&!isRoundPart(p)){const w=normalizeWing(q.wing);if(w)p.wing=w;}if(isAeroPart(p)){if(p.k==='wing'&&(q.wingTipSide===1||q.wingTipSide===-1))p.wingTipSide=q.wingTipSide;for(const k of ['panelFrame','panelRib','panelFold','panelKnee','panelSparX'])if(Number.isFinite(q[k]))p[k]=q[k];if(['radial','spar','none'].includes(q.panelBracing))p.panelBracing=q.panelBracing;normalizeAeroPart(p);}if((p.k==='sensor'||p.k==='scanner')&&Object.hasOwn(SENSOR_BANDS,q.band)&&q.band!=='multi')p.band=q.band;
@@ -6211,7 +6239,7 @@ function deserialize(o,internalOptions=null){let meshRetoken=null;
   if(Number.isSafeInteger(o.nextId)&&o.nextId>0)s.nextId=Math.max(s.nextId,o.nextId);
   for(const h of s.hatches){const q=o.hatches?.find(q=>q.id===h.id),owner=s.parts.find(p=>p.id===q?.hullOwner&&isHullStructure(p));if(owner&&Number.isInteger(q.hullHatch)&&owner.hullData.hatches.some(a=>a.id===q.hullHatch)){h.hullOwner=owner.id;h.hullHatch=q.hullHatch;}}
   for(const p of s.parts.filter(isHullStructure))syncHullStructure(s,p,false);
-  for(const key of ['parts','fits'])for(const p of s[key]){const raw=o[key].find(q=>q.id===p.id);if(raw?.placement)p.placement=normalizePlacementMetadata(raw.placement,p);if(raw?.engineMountSupport&&p.k==='engine')p.engineMountSupport=normalizeEngineMountSupport(raw.engineMountSupport);}
+  for(const key of ['parts','fits'])for(const p of s[key]){const raw=o[key].find(q=>q.id===p.id);if(raw?.placement){let pl=raw.placement;const g=pl.requestedGeometry;/* 2026-12-26 the request of a mesh whose seams were joined on reading holds the same mesh */if(sealedMeshes?.has(p)&&g?.mesh&&JSON.stringify(normalizeStructMesh(g.mesh).mesh)===sealedMeshes.get(p))pl={...pl,requestedGeometry:{...g,mesh:p.mesh}};p.placement=normalizePlacementMetadata(pl,p);}if(raw?.engineMountSupport&&p.k==='engine')p.engineMountSupport=normalizeEngineMountSupport(raw.engineMountSupport);}
   dropBodylessStructureRefusals(s);
   /* 2026-11-21: a body named by an older file is read only to find the part's own seat, then dropped (after the stored refusals were judged with it, as before) */for(const p of s.parts)if(p.placement?.parentStructureId!=null||p.placement?.unresolvedParentId!=null)forgetPlacementBody(s,p,p.placement);
   migrateInteriorAnchors(s);
@@ -16241,6 +16269,9 @@ function placementValidateSolid(part){
  // structure, and the load of its saved state, failed with geometry-complex, and it was shown not grounded while it overlapped the hull.
  const conforming=placementConformingSolid(T);
  if(!conforming.ok&&conforming.code==='geometry-complex'&&part.k==='struct'&&part.form==='hull')return {ok:true,unverifiedFaces:true};
+ // 2026-12-26 A free mesh whose every edge has its partner is closed by its own numbers (round holes cut into a dome). The check above has a face limit, and it
+ // leaves out faces narrower than its own tolerance, which can open such a mesh again; neither says that the shape is open.
+ if(!conforming.ok&&(conforming.code==='geometry-complex'||conforming.code==='geometry-open')&&part.form==='mesh'&&part.mesh?.f&&meshTopology(part.mesh.f).closed)return {ok:true,unverifiedFaces:true};
  // 2026-12-18 #148 (user: the Dreadnought's 性能表 showed 「計算失敗」): a Mon Calamari pod is the R24 sheet's non-round fixed plates as they
  // are drawn, separate pieces that touch and overlap, never one closed solid; every pod placed failed here with geometry-open and the
  // design's figures were shown as failed. Its shape is the sheet's, not a user-shaped solid: it is taken unverified, as a hull section is.
@@ -16786,7 +16817,8 @@ function structureHeldEquipment(ship,q,cache){
 function structureEquipmentInterference(ship,part){return structureEquipmentClashes(ship,part).length>0;}
 // 2026-12-15 #113: refusals that say nothing about contact. A structure refused for one of these still touches what it touches:
 // it stays in the connection check and holds its interior. Only a missing or broken contact disconnects.
-const PLACEMENT_KEEPS_CONTACT=new Set(['placement-interference']);
+// 2026-12-26 the same for a refusal about the structure's own shape (open, too many faces to check, too thin): what it touches is measured on the shape it has.
+const PLACEMENT_SHAPE_CODES=Object.freeze(['geometry-open','geometry-invalid','geometry-complex','geometry-volume','minimum-thickness']),PLACEMENT_KEEPS_CONTACT=new Set(['placement-interference',...PLACEMENT_SHAPE_CODES]);
 function placementDisconnects(p){return !!p?._placementError&&!(PLACEMENT_KEEPS_CONTACT.has(p._placementError)&&isShapePart(p)&&!p.placement?.validationFailed);}/* 2026-12-15 physics and high reviews: equipment refused for any reason does not work (2026-11-13 decision), and a structure whose own placement failed (validationFailed: a refused draft or edit) is not part of the ship; only a placed structure that runs through equipment keeps its contact */
 function dropBodylessStructureRefusals(ship){
  for(const p of ship.parts){const m=p.placement;if(!m||m.root||!(m.repairRequired||m.validationFailed)||placementCapability(p).kind!=='structure'||placementCapability(p).space!=='exterior')continue;
@@ -19942,6 +19974,7 @@ function groundingStatsRaw(ship,S){
   S.warnings=S.warnings.filter(w=>!/浮いている区画/.test(w.text));
   if(placed.length){const seen=new Set(),targets=S.floatingPlacedWith.map(x=>x.owner).filter(t=>{const k=t.list+t.id;return !seen.has(k)&&seen.add(k);});S.warnings.unshift({lv:'bad',code:'floating-placed',text:`部品に付いて置かれる区画（機関の動力路・砲の充電区画・指揮区画）が ${placed.length} 個、船体から離れて浮いています。元の部品を船体か構造物の中へ動かしてください。`,targets});}
   if(n)S.warnings.unshift({lv:'bad',text:`船体から離れて浮いている区画が ${n} 個あります。`,targets:floatingParts.map(p=>({list:'parts',id:p.id}))});}
+ {const odd=parts.filter(p=>isShapePart(p)&&PLACEMENT_SHAPE_CODES.includes(p._placementError)&&!placementDisconnects(p)&&!(p.form==='mesh'&&p.mesh&&!meshTopology(p.mesh.f).closed&&!meshClosedAsSolid(p))/* that one has its own warning (mesh-open) */);/* 2026-12-26 a structure refused for its shape stays connected; the refusal is reported here */if(odd.length)S.warnings.push({lv:'warn',code:'structure-shape',text:`形に問題のある構造物が ${odd.length} 個あります（閉じていない・薄すぎる・面が交差しているなど）。接続には影響しません。寸法か頂点を直してください。`,targets:odd.map(p=>({list:'parts',id:p.id}))});}
  {const over=parts.filter(p=>isShapePart(p)&&p._placementError==='placement-interference').map(p=>({id:p.id,with:structureEquipmentClashes(ship,p)}));S.structureOverlaps=over;/* 2026-12-15 #113 a structure refused for running through equipment stays connected; the refusal is reported here */if(over.length)S.warnings.push({lv:'warn',code:'structure-equipment-overlap',text:`外側の装備に重なっている構造物が ${over.length} 個あります。接続には影響しませんが、装備が構造物に埋まっています。構造物か装備を動かしてください。`,targets:[...new Set(over.flatMap(o=>[o.id,...o.with]))].map(id=>({list:'parts',id}))});}
  if(loose.length)S.warnings.unshift({lv:'bad',code:'ungrounded',text:`接地していない部品が ${loose.length} 個あります。船体にも、船体につながる構造物・区画にも接していません。動かして接するようにしてください。`});
  if(looseFits.length)S.warnings.unshift({lv:'bad',code:'ungrounded',text:`接地していない構造物の上に取り付けた装備が ${looseFits.length} 基あります。`});
@@ -23268,7 +23301,7 @@ return {exampleSourceKeys,hullLights,worksInAir,spaceStats,solidCutsReach,BROADS
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
   newShip, shipClassRow, ROUND_PARTS, isRoundPart, isGearPart, isMoverPart, normalizeRoundPart, MOTION, Motion, normalizeMotion, mirrorMotion, remapMotionMembers, motionGroupLists, walkFigures, WALK_WHY, gunMounts, gunMount, mountsAt, mountPoint, BOLT_COLORS, craftLaserHz, normalizeFire, designEnvelope, designPlacementBounds, shipBounds, shipDimensions, shipClassOf, sectionBase, sampleSection, planW, planH, hullGeo, heightfield, inHull, inEnv, inPart, partDims, partVolume, partArea, partAABB, structBox,
   solveFitPlacement,acceptFitPlacementResult,refreshFitPlacementAttachments,fitPlacementShapeKey,normalizeFitPlacementMetadata,placementFitContact,rehostFitPlacement,remapFitPlacementCopy,
-  combatModuleDamage, convertArmorPlates, PLACEMENT_MODEL_VERSION, PLACEMENT_TOLERANCES,placementCapability,interiorAnchorHostId,clipCompartmentByMesh,clipCompartmentMesh,interiorConnectedSolid,aviationEnvelope,aviationSkinOverlap,interiorEnvelopeHostIds,structureEquipmentClashes,placementDisconnects,placementFailureRecord,convertStructToMesh,PLACEMENT_BODY_KEYS,placementDeriveBody,preparePlacementDraft,placementPendingInputKey,placementDraftStatus,authoredStateDrift,AUTHORED_DRIFT_NOISE,AUTHORED_SOLVE_KEYS,placementSinkToSurface,placementSameShape,placementEquipmentContact,placementEquipmentAnyContact,hullMirrorIsWorldMirror,solidCutWorldPieces,sameSolidCut,mergeHullMirrorHalves,solidCutMirrorPartner,solidCutMirrorOf,structuralConnectivity,severingCuts,structuralJoinBoundary,structuralMeshVolume,structuralMaterial,structuralRecordKey,cleanStructuralRecord,STRUCTURAL_RECORD_VERSION,armoredRecordKey,cleanArmoredRecord,ARMORED_RECORD_VERSION,armoredMaterialArea,solidCutScope,setSolidCutScope,solidCutEquipmentHits,placementLocalParentHash,placementPositionKey,placementCachedGeometryInputCurrent,placementCachedGeometryCurrent,resizeStructureHeightAtContact,solvePlacement,commitPlacement,acceptPlacementResult,placementDiagnostics,placementContact,updatePlacementChildren,refreshPlacementGeometry,solveInteriorPlacement,normalizePlacementMetadata,remapPlacementCopy,placementCopyClosure,removeParts,syncEngineMountSupports,buildEngineMountSupport,engineMountSupportGeometry,engineMountSupportContact,normalizeEngineMountSupport,
+  combatModuleDamage, convertArmorPlates, PLACEMENT_MODEL_VERSION, PLACEMENT_TOLERANCES,placementCapability,interiorAnchorHostId,clipCompartmentByMesh,clipCompartmentMesh,interiorConnectedSolid,aviationEnvelope,aviationSkinOverlap,interiorEnvelopeHostIds,structureEquipmentClashes,placementDisconnects,PLACEMENT_SHAPE_CODES,placementFailureRecord,convertStructToMesh,PLACEMENT_BODY_KEYS,placementDeriveBody,preparePlacementDraft,placementPendingInputKey,placementDraftStatus,authoredStateDrift,AUTHORED_DRIFT_NOISE,AUTHORED_SOLVE_KEYS,placementSinkToSurface,placementSameShape,placementEquipmentContact,placementEquipmentAnyContact,hullMirrorIsWorldMirror,solidCutWorldPieces,sameSolidCut,mergeHullMirrorHalves,solidCutMirrorPartner,solidCutMirrorOf,structuralConnectivity,severingCuts,structuralJoinBoundary,structuralMeshVolume,structuralMaterial,structuralRecordKey,cleanStructuralRecord,STRUCTURAL_RECORD_VERSION,armoredRecordKey,cleanArmoredRecord,ARMORED_RECORD_VERSION,armoredMaterialArea,solidCutScope,setSolidCutScope,solidCutEquipmentHits,placementLocalParentHash,placementPositionKey,placementCachedGeometryInputCurrent,placementCachedGeometryCurrent,resizeStructureHeightAtContact,solvePlacement,commitPlacement,acceptPlacementResult,placementDiagnostics,placementContact,updatePlacementChildren,refreshPlacementGeometry,solveInteriorPlacement,normalizePlacementMetadata,remapPlacementCopy,placementCopyClosure,removeParts,syncEngineMountSupports,buildEngineMountSupport,engineMountSupportGeometry,engineMountSupportContact,normalizeEngineMountSupport,
   rayEnv, rayPart, rayAABB, raySphere, mountFit, remount, fitFrame, fitOrigin, fitAABB, fitHasPedestal, normalizeFitMount, turretSupportFootprint, turretSupportMassRatio, turretSupportGeometry, fitClash, fireArcs, placePart, placeFit, removeItem, twinOf,
   hatchGrid, hatchFrame, fillHangars, computeStats, normalizeGroups, GROUP_DEPTH, serialize, deserialize, isTractorControl, PART_ROLE_VERSION, legacyCommsLabel, commsOnlyPart, droidControlPart, occupiedOwner, bodyToWorld, worldToBody, modelSensorPart, modelSensorHitsBox, modelSensorHitsSegment, arcReach, syncDomeFields, DOME_FIELD, sensorShape, normalizeBatteries, batteryRail, batteryLayout, bakeTrenchBatteries, configureBattery, bakeStructure, bakeAllCuts, bakeTargets, BATTERY_LIMITS, normalizeDecals, decalFrame, decalInstances, DECAL_LIMITS, DECAL_KINDS, buildDesign, profile, simulate,
   clamp, lerp, add, sub, mul, dot, cross, norm, len, mirrorP};
