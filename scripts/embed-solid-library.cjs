@@ -6,6 +6,20 @@
 // at its first use. The package's own loader (manifold.js) is an ES module that is ready only later; it is changed at the places listed below and nowhere else, which the block's head says too.
 const fs=require('fs'),path=require('path');
 const ROOT=path.join(__dirname,'..'),BEGIN='/* solid library: begin',END='/* solid library: end */';
+// What of the block is no part of the package: how the library is made and dropped. tests/solids-2026-12-26.cjs compares it with js/core.js (the package itself is not in the repository).
+function tail(){return `let made=null,compiled=null;
+// A plain decoder: the bare contexts of the tests have no atob.
+function bytes(){const at=new Uint8Array(128),abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';for(let i=0;i<64;i++)at[abc.charCodeAt(i)]=i;const pad=WASM.endsWith('==')?2:WASM.endsWith('=')?1:0,out=new Uint8Array(WASM.length/4*3-pad);
+ for(let i=0,o=0;i<WASM.length;i+=4){const v=at[WASM.charCodeAt(i)]<<18|at[WASM.charCodeAt(i+1)]<<12|at[WASM.charCodeAt(i+2)]<<6|at[WASM.charCodeAt(i+3)];out[o++]=v>>16;if(o<out.length)out[o++]=v>>8&255;if(o<out.length)out[o++]=v&255;}return out;}
+return {
+ // The library, made at the first call. Throws where the program cannot be compiled at once.
+ get(){if(!made){compiled=compiled||new WebAssembly.Module(bytes());const m=Module({compiled});m.setup();made=m;}return made;},
+ // After a failure in use (no memory left, a trap): the next get makes it anew.
+ drop(){made=null;},
+ // A page may compile the program beforehand, off its own thread: some browsers refuse to compile a program of this size at once there.
+ async prepare(){if(!compiled&&!made){const m=await WebAssembly.compile(bytes());compiled=compiled||m;}return true;}
+};})();
+`;}
 function block(dir){
  const meta=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));let glue=fs.readFileSync(path.join(dir,'manifold.js'),'utf8');const wasm=fs.readFileSync(path.join(dir,'manifold.wasm'));
  if(meta.name!=='manifold-3d'||meta.license!=='Apache-2.0')throw Error('not the package manifold-3d: '+meta.name+' '+meta.license);
@@ -21,17 +35,7 @@ function block(dir){
 const SolidLibrary=(()=>{'use strict';
 const WASM='${wasm.toString('base64')}';
 ${glue.trim()}
-let made=null,compiled=null;
-// A plain decoder: the bare contexts of the tests have no atob.
-function bytes(){const at=new Uint8Array(128),abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';for(let i=0;i<64;i++)at[abc.charCodeAt(i)]=i;const pad=WASM.endsWith('==')?2:WASM.endsWith('=')?1:0,out=new Uint8Array(WASM.length/4*3-pad);
- for(let i=0,o=0;i<WASM.length;i+=4){const v=at[WASM.charCodeAt(i)]<<18|at[WASM.charCodeAt(i+1)]<<12|at[WASM.charCodeAt(i+2)]<<6|at[WASM.charCodeAt(i+3)];out[o++]=v>>16;if(o<out.length)out[o++]=v>>8&255;if(o<out.length)out[o++]=v&255;}return out;}
-return {
- // The library, made at the first call. Throws where the program cannot be compiled at once.
- get(){if(!made){compiled=compiled||new WebAssembly.Module(bytes());const m=Module({compiled});m.setup();made=m;}return made;},
- // A page may compile the program beforehand, off its own thread: some browsers refuse to compile a program of this size at once there.
- async prepare(){if(!compiled&&!made){const m=await WebAssembly.compile(bytes());compiled=compiled||m;}return true;}
-};})();
-${END}
+${tail()}${END}
 `;
 }
 function place(source,made){const a=source.indexOf(BEGIN);if(a<0)return made+source;const b=source.indexOf(END,a);if(b<0)throw Error('js/core.js: the end mark of the solid library is missing');return source.slice(0,a)+made+source.slice(b+END.length+1);}
@@ -41,4 +45,4 @@ if(require.main===module){
  if(flag==='--check'){const same=next===source&&fs.existsSync(licence)&&fs.readFileSync(licence,'utf8')===text;console.log(same?'the solid library is that of the package':'the solid library differs from the package');process.exit(same?0:1);}
  fs.mkdirSync(path.dirname(licence),{recursive:true});fs.writeFileSync(licence,text);fs.writeFileSync(file,next);console.log(`js/core.js ${source.length} -> ${next.length} characters`);
 }
-module.exports={block,place,BEGIN,END};
+module.exports={block,place,tail,BEGIN,END};

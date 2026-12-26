@@ -178,8 +178,8 @@
     "craft": false
    },
    "prepared": {
-    "sha256": "23da087e84fc82d66b84e686a88ec833f90f616d37474c61d9b56299fab76612",
-    "jsonSha256": "177ad968786ccba679ba217115f0433e5d0bd1723d7d487a5e97f57756ab4dc7"
+    "sha256": "d4557174ffa315ec688d81e9f24108d16854c46dd7e16d3375ca76220351684d",
+    "jsonSha256": "2d35dd34ceb316bd9fbbad984401118e2911199616d912d1de7490d561fccc85"
    }
   },
   "dreadnaught_vwing": {
@@ -199,8 +199,8 @@
     "craft": false
    },
    "prepared": {
-    "sha256": "ab00284e9be3b5f0199b291bbea0615969e25454b60a0dd6e3d974c1c8d8e12d",
-    "jsonSha256": "725aa9e2edc2aa1eab6351685ad853f403ee0e331b130d31958bf1248fd94755"
+    "sha256": "5c987b58a1a0c6eb46e5051e332833bd84d3c7246b9b2d502c2e4a0cde7b2021",
+    "jsonSha256": "764d856b232ac52094fba37b27689b94252c0c967826dca3e6ae3a39e26b1f60"
    }
   },
   "droid_tri_fighter": {
@@ -344,7 +344,7 @@
   },
   "procursator": {
    "combat": {
-    "sha256": "bc495c611d9627b83a42d6aae4778739444d7b4ab305d21b9a3ee94ad723d13c"
+    "sha256": "4b62415af12ebc66c555ff1a897683d10904812672df86c209038c66cda8b92f"
    },
    "design": {
     "sha256": "17ddbfffa7d6c0ff85f378f9579d2d89880c944dc2ec5b533ae7b082dbe917a5",
@@ -352,8 +352,8 @@
     "blueprintSha256": "7155edb5e2a3af5faf81e295007f7564a00240085c649ce1d1f53d9b959d77e2"
    },
    "prepared": {
-    "sha256": "a38e511926ce338345fad2ac433c5fa43496451e8aa1aebb32c6b4d4e7853b8f",
-    "jsonSha256": "caacb1c30b4bd96e93e74aaebb439a2401a0ba380361d49a97ef7f49ed955b3a"
+    "sha256": "32cd3059435272fa85a79137cd5f72cb082cce2c5f8c7c0db4a038daa7ce7d9f",
+    "jsonSha256": "5be8ac1fcd94667a2fd66641999297b2af3f6a02b9637ff501d466e667e35c79"
    },
    "listing": {
     "name": "Procursator-class Star Destroyer",
@@ -525,7 +525,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "830c50e5b893660cae260925c8857c5da28b8c1095b4b85ed71ae6ff0ecdf7ce"
+    "sha256": "67150843455c19281dd29a18d62c47142f4fa254487f5e36422cff1f0737eb54"
    }
   },
   "v_19_torrent_remodel": {
@@ -572,8 +572,8 @@
     "blueprintSha256": "054b55cc27cf80aeae05c1d7376e2b9f3e1854589c59217216cd0af0a5e5b259"
    },
    "prepared": {
-    "sha256": "a94a699b0672c9b7ea215fae36c3f6d1b8b696781b89693943aecadcd2275a3e",
-    "jsonSha256": "55670f2258bc14b35ff140d0419556f9093891faa910edbcfb3e9c22fb5a03e9"
+    "sha256": "c524d96ed8605a12c3b2de72f0755b768da5cee7545cd651d98e3c04c91160f6",
+    "jsonSha256": "c3006685d93bba1b9c8f5102c30c6b50eefe20a72ae8df3c26d38de2b95e4939"
    },
    "listing": {
     "name": "Venator-class Star Destroyer",
