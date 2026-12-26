@@ -38,7 +38,7 @@
   },
   "allegiance": {
    "combat": {
-    "sha256": "e6f5ba37e736b5b09d18b1415c76899137f29a166f35e9f9547d29aba95db966"
+    "sha256": "ab1773715585356b0378d6da46354415aa1a1dae9ef9127f9bcc632eea18d19a"
    },
    "design": {
     "sha256": "6f80a6d9d29f47126c975b12002badbe6f941393dfc813e618e29819d2a5064f",
@@ -46,14 +46,14 @@
     "blueprintSha256": "4b61f200d00a933b4d76e7b73dfda49bb89209961e8ec509e231ffed4905da2b"
    },
    "prepared": {
-    "sha256": "1e464c4803b769a6742c1c1b5e950f7d6e1724ed189ad5d646c24931a6724cb4",
-    "jsonSha256": "19a3f75ad92c39f8aded813a866e3b0f63c296a0bca06e0e86d54b90c69a4820"
+    "sha256": "168a1085ed13211105fac7db101f99633a7bf91e9b32d5eb0450baeefae413cb",
+    "jsonSha256": "a4360729d68c148000b6d326cc18ffdcff480132fb2796aa5281e4062405ff29"
    },
    "listing": {
     "name": "Allegiance-class Star Destroyer",
     "faction": "empire",
     "len": 2200,
-    "cls": "巡洋戦艦",
+    "cls": "バトルクルーザー",
     "craft": false
    }
   },
