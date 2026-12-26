@@ -37,6 +37,12 @@
    "source_sha256": "f6b413dc547e2da1b81d9690b40a4787d5f11999d2d849038444891c4388a262",
    "source_bytes": 1017532
   },
+  "blade_wing": {
+   "file": "assets/source/examples/blade_wing.json.gz",
+   "gzip_sha256": "89d46aaa7edd95a24e2fa1bef57cb37ec66166f1384416ce9564313d21c656a0",
+   "source_sha256": "00a1e9cd43bf5df39a72d86ee14d377d7d2016e5137a306e441997a9f64419f8",
+   "source_bytes": 632153
+  },
   "btl_a4": {
    "file": "assets/source/examples/btl_a4.json.gz",
    "gzip_sha256": "3b948765d7dd6baa9dadd0ebe8585dab8b3953f77b6fccd7c751a28d53536ef0",

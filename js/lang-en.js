@@ -12997,4 +12997,59 @@ Object.assign(root.KS_EN.terms,{
  // A vehicle's name with a number after it (the list of what a battle group has).
  const M=root.KS_EN.messages;for(const k of ["DSD1 ドワーフ・スパイダー・ドロイド","ドロイデカ","AAT 装甲強襲戦車","IG-227 ヘイルファイア級ドロイド・タンク","MTT 兵員輸送車","TX-130 ファイター・タンク"])if(M[k])M[k+" {0}"]??=M[k]+" {0}";
 })(typeof window==="undefined"?globalThis:window);
-// </three-armies-2026-12-26>
+// <beam-and-railcannon-2026-12-27> A sustained beam, a railcannon and a droid control center of any size (docs/beam-and-railcannon-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "ビーム砲": "Beam Cannon",
+ "レーザー": "Laser",
+ "レールキャノン": "Railcannon",
+ "砲の種類": "Kind of Gun",
+ "照射の長さ": "Burn Time",
+ "照射の間隔": "Time Between Burns",
+ "撃つ間隔": "Time Between Shots",
+ "弾の重さ": "Slug Mass",
+ "制御中枢の大きさ": "Control Center Size",
+ "大きさ": "Size",
+ "間隔のあいだに溜めた電力を、照射のあいだに 1 本の光線として流し続けます。当たっている間ずっと削ります。間隔を長くすると、1 回の照射が強くなります。": "The power saved up between burns pours out as one beam for as long as it burns. It keeps cutting for as long as it is on the target. A longer time between burns makes each burn stronger.",
+ "口径 0.45 m 以上で砲身が 10 m より長いと、その先が充電室になり、艦の砲と同じ割合で威力が増えます（19 m まで）。": "With a bore of 0.45 m or more and a barrel longer than 10 m, the rest of the barrel (up to 19 m) is a charging chamber, which adds yield at the same rate as a ship's gun.",
+ "実体弾なので、艦のシールドを通り、距離で弱まらず、ガスも使いません。撃つ時の電力の損失は、レーザーより大きな熱になります。軽い弾は速く遠くへ届き、重い弾は威力が増えます。": "Its solid slugs pass a ship's shields, do not weaken with distance and take no gas. The power lost in firing makes more heat than a laser does. A light slug is faster and reaches farther; a heavy one hits harder.",
+ "1回の照射 {0}": "{0} per Burn",
+ "{0} 秒照射・{1} 秒冷却": "Burns {0} s, cools {1} s",
+ "充電室 {0} m": "Charging Chamber {0} m",
+ "充電室なし": "No Charging Chamber",
+ "1発 {0} 相当": "Equal to {0} per Shot",
+ "弾 {0} kg": "Slug {0} kg",
+ "初速 {0} km/s": "Muzzle Velocity {0} km/s",
+ "損失 {0}%": "Loss {0}%",
+ "標準は一辺 0.34 m です。大きいほど、よく見え、砲の照準も受け持ち、電力を多く使います。小さいと命中が落ちます。": "The standard one is 0.34 m a side. A larger one sees better, lays guns as well and draws more power. A smaller one is less accurate.",
+ "固定寸法：幅0.7 m・高さ1.2 m・奥行1.1 m": "Fixed size: 0.7 m wide, 1.2 m high, 1.1 m deep",
+ "一辺0.34 mで置きます。大きさは置いた後に変えられます。": "Placed at 0.34 m a side. Its size can be changed afterwards.",
+ "ドロイド制御中枢が標準（一辺 0.34 m）より小さいため、命中が {0}% に下がります。": "The droid control center is smaller than the standard one (0.34 m a side), so accuracy falls to {0}%.",
+ "ドロイド戦闘機の頭脳（標準は一辺0.34 m）。乗員なしで操縦と射撃を行います。能力と消費電力は大きさ（容積）で決まります。標準より大きいと砲の照準も受け持ち、小さいと見える範囲と命中が落ちます。電力は 1 m³ あたり 8×10¹⁶ W です。ドロイドだけで飛ぶ機体はハイパードライブを使えません。": "The brain of a droid fighter (0.34 m a side as standard). It flies and fires without a crew. Its ability and its power draw go by its size (volume): a larger one lays the guns as well, a smaller one sees less and is less accurate. It draws 8×10¹⁶ W per m³. A craft flown by droids alone cannot use a hyperdrive."
+});
+})(typeof window==="undefined"?globalThis:window);
+// </beam-and-railcannon-2026-12-27>
+// <composite-laser-2026-12-27> The composite laser of a craft (docs/composite-laser-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "合成レーザー": "Composite Laser",
+ "加えない": "Not Included",
+ "束ねる": "Combined",
+ "束ねる砲を {0} 門以上にすると、細い光線が機体の前の 1 点で合わさり、1 本の強い光線になります。公試では引き金 2 で撃ちます。どの砲も、ふだんはこれまでどおり撃てます。": "Combine {0} or more guns and their thin beams meet at one point ahead of the craft to form one powerful beam. In trials, fire it with Trigger 2. Each gun still fires as usual the rest of the time.",
+ "ハイパードライブに溜めた電力を 1 回で使い切ります。母艦で充電し直すまで、ジャンプも次の照射もできません。": "One burn uses all the power stored in the hyperdrive. The craft cannot jump or burn again until it recharges aboard its carrier.",
+ "1回の照射 {0} · {1} 秒溜めて {2} 秒照射 · 射程 {3} · 砲 {4} 門": "{0} per Burn · {1} s Charge, {2} s Burn · Range {3} · {4} Guns",
+ "あと {0} 門以上の砲を加えると撃てます。": "Add at least {0} more gun(s) to fire it.",
+ "砲の向きがそろっていないため撃てません。": "Cannot fire: the guns do not point the same way.",
+ "ハイパードライブがないため撃てません。": "Cannot fire: no hyperdrive.",
+ "合成レーザーがハイパードライブの電力を使い切りました。充電し直すまで、ジャンプと次の照射はできません。": "The composite laser has used all of the hyperdrive's power. No jump or further burn until it recharges.",
+ "ハイパードライブの電力がないため、合成レーザーを撃てません。": "Cannot fire the composite laser: the hyperdrive has no power stored.",
+ "合成レーザーを撃っている間は、ミサイルを撃てません。": "Missiles cannot be fired while the composite laser is firing.",
+ "合成レーザーは今は撃てません。": "The composite laser cannot fire right now.",
+ "ハイパードライブの電力がありません（充電 {0}%）": "Hyperdrive Not Charged ({0}%)",
+ "照射中": "Burning",
+ "溜めています": "Charging",
+ "射撃可 · {0} · 1 回分": "Ready · {0} · One Burn",
+ "{0}が{1}へ合成レーザーを照射": "{0} fired composite lasers at {1}",
+ "ブレードウィング": "Blade Wing"
+ });
+})(typeof window!=='undefined'?window:globalThis);
