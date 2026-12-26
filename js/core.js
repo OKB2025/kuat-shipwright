@@ -956,7 +956,7 @@ function segEnter(rm, az, ay, bz, by) {   // first point on segment a->b where i
 }
 // cached station lookup for point queries
 function secAt(ship, x) {
-  const c = cache(ship), key = Math.round(x / ship.hull.L * 4000);
+  const c = pointCache(ship), key = Math.round(x / ship.hull.L * 4000);
   let s = c.sec.get(key);
   if (!s) { const xx = key / 4000 * ship.hull.L; const sb = sectionBase(ship.hull, xx); s = {sb, rem: removersAt(ship, xx, sb)}; c.sec.set(key, s); }
   return s;
@@ -1282,6 +1282,16 @@ function cache(ship) {
   const key = JSON.stringify([ship.hull, ship.cuts, ship.subs, ship.trenches, ship.solidCuts, ship.hatches.filter(h=>h.portal),ship.fits.filter(f=>isShipLauncher(f)&&shipLauncherConfig(f).embedded||assetLauncherSunk(f)).map(launcherRecessKey)/* 2026-12-17 a sunk R24 launcher's recess too */, ship.parts.filter(p=>ship.hatches.some(h=>h.bay===p.id)).map(p=>[p.c,p.room,p.yaw,p.foreWidth,p.aftWidth,p._clip?.tris?surfaceMeshId(p._clip.tris):null])],(k,v)=>k.startsWith('_')&&k!=='_doorDetached'?undefined:v);
   if (!ship._cache || ship._cache.key !== key) ship._cache = {key, sec: new Map(), geo: null, hf: null, hfKey: ''};
   return ship._cache;
+}
+// 2026-12-26 (user「軽量化のマージ後に内部計算へ」): to find its cache a hull writes itself out as text (the key above). A contact check (groundingStats) asks for some half a million points, and nearly all of
+// the 24 s an Imperial, an Imperial II or a Tector took to be read went into that text. While such a check runs, the tests of a point ask for the text once and then go on with the same cache, as long as the hull
+// still holds it. Only these tests do so: a held cache (_lockedCache) would also stop the hangars' openings from being brought up to date, which goes on inside the check.
+let POINT_CACHES=null;
+function withPointCaches(fn){if(POINT_CACHES)return fn();POINT_CACHES=new WeakMap();try{return fn();}finally{POINT_CACHES=null;}}
+function pointCache(ship){
+  if(!POINT_CACHES||ship._lockedCache)return cache(ship);
+  const held=POINT_CACHES.get(ship);if(held&&held===ship._cache)return held;
+  const data=cache(ship);POINT_CACHES.set(ship,data);return data;
 }
 function v3HullGeo(ship, flat = false) {
   const c = cache(ship), slot = flat ? 'geoFlat' : 'geo'; if (c[slot]) return c[slot];
@@ -19759,7 +19769,8 @@ function layoutStats(ship,S){
 // Every part must touch the hull, or touch a chain of parts that does. Contact
 // is tested with surface samples pushed slightly outward (into whatever the
 // part rests on). Fittings follow the surface they were mounted on.
-function groundingStats(ship,S){
+function groundingStats(ship,S){return withPointCaches(()=>groundingStatsRaw(ship,S));}
+function groundingStatsRaw(ship,S){
  // E-10 (2026-12-05): the contact tolerance scales with the parts' whole extent, not hull.L alone, which for an assembled ship is its main
  // hull (the Lucrehulk's 651 m of 3,234 m: 1.5 m where 3.2 m is due).
  const parts=ship.parts.filter(p=>p.id>0),hullOK=!ship.hull.assembly,raw=new Map(),all=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
@@ -20069,7 +20080,7 @@ function solidCutsHold(list,p){
 function solidCutContains(c,p){return solidCutsHold(compiledSolidCut(c).instances,p);}
 function solidCutsContain(ship,p,structures=false){
  if(!ship.solidCuts?.length)return false;
- const data=cache(ship);if(!data.solidCutInstances)data.solidCutInstances=ship.solidCuts.flatMap(c=>compiledSolidCut(c).instances.map(q=>({...q,structures:c.structures})));
+ const data=pointCache(ship);if(!data.solidCutInstances)data.solidCutInstances=ship.solidCuts.flatMap(c=>compiledSolidCut(c).instances.map(q=>({...q,structures:c.structures})));
  const all=!structures||ship.hull.assembly;return solidCutsHold(all?data.solidCutInstances:data.solidCutStructures||(data.solidCutStructures=data.solidCutInstances.filter(q=>q.structures)),p);
 }
 function solidPartCutContains(p,q){if(isRoundPart(p))return false;/* #178 a cut goes round it (structTriangles) */const s=p._solidCutShip;return !!s&&solidCutsContain(s,q,true);}
