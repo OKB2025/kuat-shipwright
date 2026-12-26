@@ -1,0 +1,171 @@
+// 2026-12-26 (user「艦隊戦と並行して攻略戦を行う形」「片方の陣営が防御、惑星の要塞を守っていて片方の陣営が攻撃、惑星の攻略を目指す。」; docs/ground-combat.md): a siege. A fleet battle and a ground battle over one planet
+// at the same time: the scenario, the world, the garrison, landings under fire, what a lost ship takes with it, how it ends, both AIs. Without a siege everything is what it was.
+const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), crypto = require('node:crypto');
+const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), context = vm.createContext({console, structuredClone, performance, navigator: {language: 'en-US'}});
+for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/lang-en.js', 'js/i18n.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
+const {C, R, G, D, T} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs,T:KSI18n.t})', context), plain = v => JSON.parse(JSON.stringify(v)), hyp = Math.hypot;
+const design = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info}), of = side => u => u.side === side;
+// n companies of a faction's regiment (more than one regiment where one has not so many)
+function force(faction, n) { const out = [];while (n > 0) { const r = R.makeRegiment(faction, `第${out.length + 1}連隊`);r.battalions = r.battalions.map(b => ({...b, companies: b.companies.filter(() => n-- > 0)})).filter(b => b.companies.length);out.push(r); }return out; }
+const ship = (key, name, o = {}) => ({design: key, name, air: o.air || [], ground: o.ground || [], troops: 0, landers: o.landers || []});
+const WLC = R.exampleCraftKeys.walker_landing_craft, FIGHTER = R.exampleCraftKeys.vulture_droid_remodel, ESCORT = R.exampleCraftKeys.tie_ln_remodel;
+const troopShip = (name, companies = 8, craft = 4, more = {}) => ship('procursator', name, {ground: force('empire', companies), air: [{craft: WLC, n: craft}], ...more});
+// Two sides with a list of task groups each (a group: its ships).
+function world(a, b, o = {}) {
+ const fleet = (list, n) => ({ctgs: list.length ? [{name: `${n}艦隊`, tgs: list.map((q, i) => ({name: `${n}${i + 1}群`, ships: q.ships || q, ...(q.deploy ? {deploy: q.deploy} : {})}))}] : []}), keys = new Set([...a, ...b].flatMap(q => q.ships || q).map(s => s.design));
+ return R.createWorld({region: 'kuat', seed: o.seed ?? 7, designs: [...keys].map(design), victory: o.victory, siege: 'siege' in o ? o.siege : {attacker: 0, fort: 1}, sides: [{faction: o.fa || 'empire', ai: !!o.aiA, start: o.startA}, {faction: o.fb || 'cis', ai: !!o.aiB, start: o.startB}, ...(o.third ? [{faction: 'rebel', ai: true}] : [])], fleets: [fleet(a, '甲'), fleet(b, '乙'), ...(o.third ? [fleet([], '丙')] : [])]});
+}
+const units = (w, side) => [...w.units.values()].filter(of(side)), groups = (w, side) => [...w.groups.values()].filter(of(side)), landed = w => { for (const u of w.units.values()) delete u.warp;return w; };
+const men = (w, side) => units(w, side).reduce((n, u) => n + (u.ground || []).reduce((m, r) => m + R.regimentTotals(r).troops, 0), 0), texts = w => w.events.map(e => e.text);
+// The fleet battle's clock without the fleets: only the landings and the result (R.tick's last lines), dt at a time.
+function run(w, seconds, dt = 2) { for (let t = 0; t < seconds && !w.result; t += dt) { w.time += dt;R.groundHooks.landing(w, dt);R.checkResult(w);if (w.result) R.groundHooks.landing(w, Infinity); } }
+
+test('a scenario keeps its siege, cleaned; one without is what it was', () => {
+ const n = v => plain(R.normalizeSiege(v));
+ assert.equal(n(null), null);assert.equal(n('x'), null);assert.equal(n({}), null);assert.equal(n({attacker: 2}), null);
+ assert.deepEqual(n({attacker: 0}), {attacker: 0, sys: null, fort: 2});assert.deepEqual(n({attacker: 1, sys: 4, fort: 9, more: 1}), {attacker: 1, sys: 4, fort: 3});assert.deepEqual(n({attacker: 1, sys: 'a', fort: -1}), {attacker: 1, sys: null, fort: 1});
+ const plainOne = R.normalizeScenario({name: 'x', sides: [{}, {}]}), one = R.normalizeScenario({name: 'x', sides: [{}, {}], siege: {attacker: 1, sys: 3, fort: 3}});
+ assert.equal('siege' in plainOne, false);assert.equal('siege' in R.normalizeScenario({sides: [{}, {}], siege: {attacker: 5}}), false);assert.deepEqual(plain(one.siege), {attacker: 1, sys: 3, fort: 3});assert.equal(one.version, plainOne.version);
+ const {siege, ...rest} = plain(one);assert.deepEqual(rest, plain(plainOne));assert.deepEqual(plain(R.scenarioFromJSON(R.scenarioJSON(one)).siege), siege);
+ assert.equal('siege' in R.normalizeScenario({sides: [{}, {}, {}], siege: {attacker: 0}}), false, 'two sides only');
+ const w = R.scenarioWorld(one, [], () => null);assert.equal(w.siege.attacker, 1);assert.equal(w.siege.defender, 0);assert.equal('siege' in R.scenarioWorld(plainOne, [], () => null), false);
+});
+
+// Taken from js/core.js as it was before the siege (0dce7d55) with this very test: KS_PRINT=1 KS_TEST_ROOT=<that tree> node --test tests/siege-2026-12-26.cjs.
+const BEFORE = {fleet: '45 b3b9fcaca7bbb4b6 0.28707066', landing: '200 ce29743ab7c00e4a 0.219663871'};
+test('a fleet battle without a siege, and an ordinary landing, are what they were, second by second', () => {
+ const f = v => typeof v === 'number' ? +v.toFixed(3) : Array.isArray(v) ? v.map(f) : v, out = {};
+ const state = w => JSON.stringify([f(w.time), [...w.units.values()].map(u => [u.id, u.sys, f(u.pos), !!u.dead, f(R.unitStruct(u))]), [...w.squads.values()].map(s => [s.id, s.n, s.state, s.sys, f(s.pos || [])]), [...w.groups.values()].map(g => [g.id, g.sys, !!g.transit]), w.result, texts(w).length, (w.landings || []).map(L => [L.b.time, L.b.units.map(u => [u.n, u.pending, f(u.pos)])])]);
+ for (const [name, seconds] of [['fleet', 45], ['landing', 200]]) {
+  const land = name === 'landing', w = world([[troopShip('P', 8, 4, {air: [{craft: WLC, n: 4}, {craft: ESCORT, n: 12}]})]], [[ship('recusant', 'R', {air: [{craft: FIGHTER, n: 12}]})]], {siege: undefined, seed: 9, startA: 3, startB: land ? 5 : 3, aiA: !land, aiB: true}), h = crypto.createHash('sha1');
+  if (land) { const s = w.sector.systems.find(s => s.pop > 0 && s.planet && s.planet.kind !== 3 && s.id !== 5), g = groups(w, 0)[0];g.sys = s.id;for (const id of g.units) w.units.get(id).sys = s.id;assert.ok(G.orderLanding(w, g.id).ok); }
+  for (let t = 0; t < seconds && !w.result; t++) { R.step(w, 1);h.update(state(w)); }out[name] = [f(w.time), h.digest('hex').slice(0, 16), +w.rand().toFixed(9)].join(' ');
+ }
+ if (process.env.KS_PRINT) console.log(JSON.stringify(out));assert.deepEqual(out, BEFORE);
+});
+
+test('the world: the defender on his planet, the attacker just out of hyperspace over it, its craft kept for the landing', () => {
+ const w = world([[troopShip('P1')], [troopShip('P2')]], [[ship('munificent', 'M1')], [ship('munificent', 'M2')]]), Z = w.siege, s = w.sector.systems[Z.sys];
+ assert.deepEqual([Z.attacker, Z.defender, Z.fort, Z.landing, Z.tries, Z.state, Z.unfit], [0, 1, 1, null, 0, 'open', false]);assert.ok(s.pop > 0 && s.planet && s.planet.kind !== 3 && s.held === 1);assert.equal(Z.timeLimit, R.SIEGE.timeLimit);
+ assert.equal(w.sides[1].start, Z.sys);assert.notEqual(w.sides[0].start, Z.sys);assert.ok(!w.sides[0].home.includes(Z.sys));assert.ok([...w.units.values()].every(u => u.sys === Z.sys));
+ const far = (a, b) => hyp(...a.pos.map((v, i) => v - b.pos[i])), [p1, p2] = units(w, 0), [m1, m2] = units(w, 1);assert.ok(far(p1, p2) > 3000 && far(m1, m2) > 3000, 'the groups stand side by side');
+ for (const p of [p1, p2]) { assert.ok(hyp(...p.pos) > hyp(...m1.pos) + 2e4 && far(p, m1) > 4e4);assert.ok(p.warp, 'it drops out now'); }
+ assert.ok([...w.squads.values()].every(q => q.keep));w.sides[0].ai = true;landed(w);for (let i = 0; i < 20; i++) R.step(w, 1);assert.ok([...w.squads.values()].filter(q => q.n > 0).every(q => q.state === 'docked'), 'they do not fly as a squadron');
+ // which planet: the one asked for if one can land there, else the defender's start, else the nearest to it
+ const S = w.sector.systems, ok = S.filter(x => x.pop > 0 && x.planet && x.planet.kind !== 3 && !R.sysNoBody(w, x.id)), not = S.find(x => !ok.includes(x)), at = o => world([[troopShip('P')]], [[ship('munificent', 'M')]], o).siege.sys;
+ for (const x of ok.slice(0, 3)) assert.equal(at({siege: {attacker: 0, sys: x.id}, startB: ok[3].id}), x.id);assert.equal(at({startB: ok[3].id}), ok[3].id);assert.equal(at({siege: {attacker: 0, sys: 9999}, startB: ok[3].id}), ok[3].id);
+ if (not) { const near = ok.map(x => R.routeCost(w.sector, not.id, x.id)), got = at({siege: {attacker: 0, sys: not.id}, startB: not.id});assert.equal(R.routeCost(w.sector, not.id, got), Math.min(...near)); }
+ const same = world([[troopShip('P')]], [[ship('munificent', 'M')]], {siege: {attacker: 0, sys: ok[0].id}, startA: ok[0].id});assert.notEqual(same.sides[0].start, ok[0].id);
+ // a group the scenario gives a place of its own starts there
+ const other = S.find(x => x.id !== Z.sys).id, own = world([[troopShip('P1')], {ships: [troopShip('P2')], deploy: {sys: other}}], [[ship('munificent', 'M')]], {siege: {attacker: 0, sys: Z.sys}});assert.deepEqual(groups(own, 0).map(g => g.sys), [Z.sys, other]);
+ assert.equal(world([[troopShip('P')]], [[ship('munificent', 'M')]], {third: true}).siege, undefined, 'three sides: no siege');
+});
+
+test('the garrison: a fortress on the middle objective, and more of everything by its level; the ordinary one as before', () => {
+ const count = l => ({men: l.filter(q => q.kind === 'inf').reduce((n, q) => n + q.troops, 0), veh: l.filter(q => q.kind === 'veh').reduce((n, q) => n + q.n, 0), guns: l.filter(q => q.kind === 'fort' && q.key !== 'keep').length, keep: l.filter(q => q.key === 'keep').length});
+ for (const f of ['empire', 'republic', 'cis', 'rebel']) {
+  const [one, two, three] = [1, 2, 3].map(fort => G.garrison(f, 2, {fort})), c = [one, two, three].map(count);assert.ok(c.every(q => q.keep === 1));for (const k of ['men', 'veh', 'guns']) assert.ok(c[0][k] > 0 && c[1][k] > c[0][k] && c[2][k] > c[1][k], `${f} ${k}`);
+  const types = new Set(Object.values(R.REGIMENT_TEMPLATES[f].vehicles).flatMap(v => Object.keys(v)));for (const q of three) if (q.kind === 'veh') assert.ok(types.has(q.key));assert.equal(count(G.garrison(f, 2)).keep, 0);
+ }
+ const b = G.createBattle({seed: 3, planet: {kind: 2}, sides: [{faction: 'empire', ai: true, role: 'attack', forces: [{kind: 'inf', troops: 144}], lift: null}, {faction: 'cis', ai: true, role: 'defend', forces: G.garrison('cis', 2, {fort: 3})}]}), keep = b.units.find(u => u.key === 'keep'), gun = b.units.find(u => u.key === 'fort'), mid = b.map.objectives[1].pos;
+ assert.equal(keep.name, '要塞');assert.deepEqual(plain(keep.pos), plain(mid));assert.ok(keep.hpEach > gun.hpEach * 5 && keep.prof.armor.front > gun.prof.armor.front && keep.prof.weapons.every(q => q.dmg > 0));assert.ok(G.unitValue(keep) > G.unitValue(gun));assert.equal(G.order(b, [keep.id], {type: 'move', to: [10, 10]}), 0, 'it does not move');
+ const at = keep.pos.slice();G.start(b);G.step(b, 60);assert.deepEqual(plain(keep.pos), plain(at));
+ for (const u of b.units) if (u.kind === 'fort') assert.ok(hyp(u.pos[0] - b.map.objectives[u.home].pos[0], u.pos[1] - b.map.objectives[u.home].pos[1]) < 160);
+});
+
+test('the attacker lands while the fleets fight; what is left of the garrison waits for the next attempt, the dead stay dead', () => {
+ const w = landed(world([[troopShip('P')], [ship('imperial2', 'I')]], [[ship('munificent', 'M')]])), Z = w.siege, [g, escort] = groups(w, 0), foe = groups(w, 1)[0], c = G.landingCheck(w, g.id);
+ assert.ok(c.ok, c.why);assert.equal(c.contested, true);assert.equal(G.landingCheck(w, escort.id).why, 'troops');assert.equal(G.landingCheck(w, foe.id).why, 'held');
+ const calls = [];R.groundHooks.land = (W, sys, seed) => { calls.push(seed);return null; };const r = G.orderLanding(w, g.id), L = r.landing;assert.ok(r.ok && Z.landing === L && Z.tries === 1 && Z.state === 'fight');assert.deepEqual([L.att, L.own], [0, 0]);
+ assert.deepEqual(plain(L.b.sides.map(s => [s.role, s.ai, s.assist])), [['attack', false, true], ['defend', false, true]], 'who is no AI in the fleet battle has his orders on the ground');assert.equal(L.b.sides[0].lift.craft.length, 4, 'the craft fly on any land');
+ const had = Z.force.reduce((n, q) => n + (q.troops || 0), 0), first = men(w, 0);run(w, 1500);assert.ok(L.done || L.b.time > 1000);if (!L.done) { G.withdraw(L.b, 0);run(w, 4); }
+ assert.equal(L.b.result.winner, 1);assert.deepEqual([Z.landing, Z.state, w.sector.systems[Z.sys].held], [null, 'open', 1]);const left = Z.force.reduce((n, q) => n + (q.troops || 0), 0);assert.ok(left < had && left === L.b.units.filter(u => u.side === 1 && u.kind === 'inf').reduce((n, u) => n + u.n, 0));
+ assert.equal(first - men(w, 0), L.b.result.sides[0].troopsLost, 'the losses are written back');const keep = L.b.units.find(u => u.key === 'keep'), waits = Z.force.find(q => q.key === 'keep');assert.equal(!!waits, keep.n > 0);if (waits) assert.equal(waits.hp, keep.hp);
+ assert.ok(w.events.some(e => /撃退/.test(e.text)));assert.equal(w.result, null, 'a landing thrown back is no end');
+ if (G.landingCheck(w, g.id).ok) { const again = G.orderLanding(w, g.id).landing;assert.notEqual(again, L);assert.equal(Z.tries, 2);assert.equal(calls[1], calls[0], 'on the same ground');assert.equal(again.b.units.filter(u => u.side === 1 && u.kind === 'inf').reduce((n, u) => n + u.n0, 0), left); }
+ R.groundHooks.land = null;
+ // an ordinary battle: no landing under the guns of the enemy, side 0 of the ground battle lands
+ const o = landed(world([[troopShip('P')]], [[ship('munificent', 'M')]], {siege: undefined, startA: Z.sys, startB: Z.sys})), og = groups(o, 0)[0];og.sys = Z.sys;for (const id of og.units) o.units.get(id).sys = Z.sys;const e = units(o, 1)[0];e.sys = Z.sys;assert.equal(G.landingCheck(o, og.id).why, 'enemy');e.dead = true;
+ const oc = G.landingCheck(o, og.id);assert.ok(oc.ok && !('contested' in oc));const ol = G.orderLanding(o, og.id).landing;assert.deepEqual([ol.att, ol.own], [0, 0]);
+});
+
+// Losses of landing craft on their way down and up, out of n landings of ten: only what flies and shoots up there differs (the garrison has no anti-air).
+function descent(n, set) {
+ let lost = 0, flown = 0, sky = null;
+ for (let i = 0; i < n; i++) {
+  const w = landed(world([[troopShip('P', 16, 10, {air: [{craft: WLC, n: 10}, ...Array.from({length: set.own || 0}, () => ({craft: ESCORT, n: 12}))]})]], [[ship('munificent', 'M', {air: Array.from({length: set.foe || 0}, () => ({craft: FIGHTER, n: 12}))})]], {seed: 50 + i})), [p] = units(w, 0), [m] = units(w, 1);
+  w.siege.force = [{kind: 'inf', name: '守備隊', troops: 100, obj: 1}];m.pos = [p.pos[0] + (set.near ?? 3e5), 0, p.pos[2]];for (const q of w.squads.values()) if (!q.keep) Object.assign(q, {state: 'out', pos: [p.pos[0] + 5000, 0, p.pos[2]]}, set.busy ? {dogfight: 1e9} : {});
+  const L = G.orderLanding(w, p.group).landing, craft = L.b.sides[0].lift.craft;while (L.b.time < 700 && !L.b.result && !(L.b.time > 50 && !L.b.landers.some(q => q.wave === 1 && q.lost == null))) R.groundHooks.landing(w, 2);
+  flown += craft.filter(c => c.trips).length;lost += craft.filter(c => c.lost != null).length;sky = L.b.sky;
+ }
+ return {share: lost / flown, sky};
+}
+test('the way down is what flies and shoots there: safe in a quiet orbit, more is lost under enemy fighters and guns, less with an escort', () => {
+ const quiet = descent(3, {}), few = descent(12, {foe: 1}), many = descent(12, {foe: 4}), kept = descent(12, {foe: 1, own: 2}), guns = descent(12, {near: 15000});
+ assert.equal(quiet.share, 0);assert.deepEqual([quiet.sky.craft, quiet.sky.guns], [0, 0]);assert.ok(many.share > few.share && few.share > kept.share, `${few.share} ${many.share} ${kept.share}`);assert.ok(many.share > .2 && many.share < .6, `${many.share}`);assert.ok(kept.share < .06, `${kept.share}`);assert.ok(guns.share > .03 && guns.share < .35 && guns.sky.guns > 0 && guns.sky.craft === 0, `${guns.share}`);
+ assert.equal(descent(3, {foe: 4, busy: true}).share, 0, 'fighters in a dogfight have no time for them');assert.deepEqual(descent(3, {foe: 4}), descent(3, {foe: 4}), 'the same again with the same seed');
+});
+
+test('another group joins the landing under way; nobody comes down twice', () => {
+ const w = landed(world([[troopShip('P1')], [troopShip('P2', 8, 3)]], [[ship('munificent', 'M')]])), [g1, g2] = groups(w, 0), L = G.orderLanding(w, g1.id).landing, b = L.b, mine = () => b.units.filter(of(0)), sum = k => mine().reduce((n, u) => n + (u.kind === k ? u.n0 : 0), 0), one = [sum('inf'), sum('veh')], before = b.sides[0].initial;
+ assert.equal(G.landingCheck(w, g1.id).why, 'busy', 'the first group has nothing more');run(w, 120);assert.ok(mine().some(u => u.n > 0));const c = G.landingCheck(w, g2.id);assert.ok(c.ok && c.join === L);assert.equal(c.troops, one[0]);
+ const r = G.orderLanding(w, g2.id, {live: true});assert.ok(r.ok && r.landing === L && r.joined > 0 && L.live && w.siege.tries === 1 && w.landings.length === 1);assert.deepEqual([sum('inf'), sum('veh')], one.map(n => n * 2));assert.ok(b.sides[0].initial > before * 1.9);assert.equal(b.sides[0].lift.craft.length, 7);assert.equal(L.units.length, 2);
+ assert.equal(G.landingCheck(w, g2.id).why, 'busy');assert.equal(G.reinforce(b, 0, {forces: G.forcesFromRegiments(units(w, 0)[1].ground, 'empire', units(w, 0)[1].id)}), 0);assert.deepEqual([sum('inf'), sum('veh')], one.map(n => n * 2));
+ assert.ok([...w.squads.values()].every(q => q.landing === L.id));assert.ok(texts(w).some(t => t.includes('揚陸部隊に増援')));
+ const total = men(w, 0);G.landingEnd(w, L);assert.equal(total - men(w, 0), b.result.sides[0].troopsLost);assert.ok([...w.squads.values()].every(q => !q.landing));
+ // ships whose hangar is not on record land by their seats, and lend them once
+ const n = landed(world([[troopShip('P1', 8, 0, {air: []})], [troopShip('P2', 8, 0, {air: []})]], [[ship('munificent', 'M')]])), d = n.designs.get('procursator');d.info = {...d.info, stow: undefined};const [n1, n2] = groups(n, 0), nl = G.orderLanding(n, n1.id).landing;assert.ok(!nl.b.sides[0].lift.craft);const seats = nl.b.sides[0].lift.troops;assert.equal(G.landingCheck(n, n1.id).why, 'hold', 'only the vehicles are left, which no craft takes');
+ assert.ok(G.orderLanding(n, n2.id).joined > 0);assert.equal(nl.b.sides[0].lift.troops, seats * 2);assert.equal(G.landingCheck(n, n2.id).why, 'hold');run(n, 60);assert.ok(nl.b.units.some(u => u.side === 0 && u.n > 0));
+ // what had no craft to take it comes with a later one
+ const veh = {kind: 'veh', key: 'atst', n: 2, name: '車両', src: {tag: 'a', ri: 0, bi: 0, ci: 1}}, inf = {kind: 'inf', troops: 100, name: '兵', src: {tag: 'a', ri: 0, bi: 0, ci: 0}}, q = G.createBattle({seed: 4, planet: {kind: 2}, sides: [{faction: 'empire', role: 'attack', forces: [inf, veh], lift: {craft: [{key: 'sentinel', n: 2, troops: 54, size: 0, box: null}]}}, {faction: 'cis', role: 'defend', forces: G.garrison('cis', 1)}]});
+ assert.equal(q.sides[0].stranded.length, 1);assert.equal(G.reinforce(q, 0, {forces: [inf, veh], craft: [{key: WLC, n: 1}]}), 1, 'what had stayed behind comes with a craft that takes it');assert.equal(q.units.filter(u => u.side === 0).length, 2);
+});
+
+test('a ship that is lost takes what is aboard with it; one that is away waits', () => {
+ const w = landed(world([[troopShip('P1', 24, 2)], [troopShip('P2', 24, 2)]], [[ship('munificent', 'M')]])), [g1, g2] = groups(w, 0), [p1, p2] = units(w, 0);w.siege.force = [{kind: 'inf', name: '守備隊', troops: 4000, obj: 1}];const L = G.orderLanding(w, g1.id).landing;G.orderLanding(w, g2.id);const b = L.b;for (const s of [0, 1]) G.command(b, s, 'hand');/* nobody goes anywhere: only the landing is looked at */const of1 = u => u.src?.tag === p1.id, aboard = f => b.units.filter(f).reduce((n, u) => n + (u.kind === 'inf' ? u.pending : 0), 0), ashore = f => b.units.filter(f).reduce((n, u) => n + (u.kind === 'inf' ? u.n : 0), 0);
+ run(w, 150);const down = ashore(of1), up = aboard(of1), had = men(w, 0);assert.ok(down > 0 && up > 0);
+ p1.dead = true;run(w, 2);assert.equal(aboard(of1), b.landers.filter(q => q.lost == null).flatMap(q => q.cargo).reduce((n, c) => { const u = b.units.find(x => x.id === c.u);return n + (u.kind === 'inf' && of1(u) ? c.m - c.out : 0); }, 0), 'only those already on their way still come');assert.ok(ashore(of1) >= down);
+ assert.ok(b.log.some(l => /母艦とともに/.test(l.text)));for (const c of b.sides[0].lift.craft) if (c.src.unit === p1.id) assert.ok(c.gone || c.lost != null);
+ // away: nothing more comes down from it until it is back
+ p2.sys = (w.siege.sys + 1) % w.sector.systems.length;run(w, 450);// (the ramps are clear by then)
+ const wait = aboard(u => u.src?.tag === p2.id), trips = b.sides[0].lift.craft.reduce((n, c) => n + c.trips, 0);assert.ok(wait > 0);run(w, 500);assert.ok(aboard(u => u.src?.tag === p2.id) === wait && trips === b.sides[0].lift.craft.reduce((n, c) => n + c.trips, 0));
+ p2.sys = w.siege.sys;run(w, 420);assert.ok(b.sides[0].lift.craft.reduce((n, c) => n + c.trips, 0) > trips, 'back again its craft fly');
+ G.landingEnd(w, L);assert.equal(had - men(w, 0), b.result.sides[0].troopsLost, 'the regiments of the lost ship too');
+});
+
+test('how it ends: taken, broken, spent, held; the defender\'s broken fleet ends nothing', () => {
+ const fresh = (o = {}) => landed(world([[troopShip('P')], [ship('imperial2', 'I')]], [[ship('munificent', 'M')]], o)), check = w => { w.time += 6;R.checkResult(w);return w.result && [w.result.winner, w.result.reason]; }, last = w => { const t = texts(w).slice(-1)[0], en = T(t);assert.doesNotMatch(en.replace(/[甲乙]\S*/g, ''), /[\u3040-\u30ff\u3400-\u9fff]/, en);return t; };
+ for (const [reason, t] of Object.entries(R.SIEGE_REASONS)) assert.doesNotMatch(T(t), /[\u3040-\u30ff\u3400-\u9fff]/, reason);
+ { const w = fresh();for (const u of units(w, 1)) u.dead = true;assert.equal(check(w), null, 'the planet must be taken');w.siege.force = [{kind: 'inf', name: '守備隊', troops: 40, obj: 1}];const L = G.orderLanding(w, groups(w, 0)[0].id).landing;run(w, 3000);assert.equal(L.b.result?.winner, 0);
+  assert.deepEqual([w.result.winner, w.result.reason, w.siege.state, w.sector.systems[w.siege.sys].held], [0, 'taken', 'taken', 0]);assert.match(last(w), /攻略した/);assert.equal(G.landingCheck(w, groups(w, 0)[0].id).why, 'held'); }
+ { const w = fresh();for (const u of units(w, 0)) u.dead = true;assert.deepEqual(plain(check(w)), [1, 'break']);assert.equal(w.siege.state, 'held');assert.match(last(w), /艦隊が壊滅.*守り抜いた/); }
+ { const w = fresh(), L = G.orderLanding(w, groups(w, 0)[0].id).landing;run(w, 100);for (const u of units(w, 0)) u.dead = true;assert.equal(check(w), null, 'those on the ground fight on');run(w, 4000);assert.ok(L.done);assert.ok(['taken', 'break'].includes(w.result.reason)); }
+ { const w = fresh(), p = units(w, 0)[0];assert.equal(check(w), null);for (const q of w.squads.values()) if (q.home === p.id) { q.n = 0;q.state = 'lost'; }assert.deepEqual(plain(check(w)), [1, 'spent'], 'no landing craft');assert.match(last(w), /陸戦兵力が尽きた/); }
+ { const w = fresh(), p = units(w, 0)[0];p.ground = [];assert.deepEqual(plain(check(w)), [1, 'spent'], 'no troops'); }
+ { const w = fresh({victory: {timeLimit: 900}});assert.equal(w.siege.timeLimit, 900);w.time = 890;assert.equal(check(w), null);const L = G.orderLanding(w, groups(w, 0)[0].id, {live: true}).landing;run(w, 30);assert.deepEqual([w.result.winner, w.result.reason, w.siege.state], [1, 'held', 'held']);assert.ok(L.done && L.b.result.winner === 1 && w.siege.landing === null);assert.ok(texts(w).some(t => /制限時間に達しました。.*守り抜いた/.test(t)));assert.equal(G.landingCheck(w, groups(w, 0)[0].id).why, 'over'); }
+ { const w = landed(world([[ship('imperial2', 'I')]], [[ship('munificent', 'M')]]));assert.equal(w.siege.unfit, true);w.time = 600;assert.equal(check(w), null, 'without any landing force it is not over at once');for (const u of units(w, 0)) u.dead = true;assert.deepEqual(plain(check(w)), [1, 'break']); }
+});
+
+test('a player who defends is side 0 of the ground battle and leads his garrison', () => {
+ const w = landed(world([[ship('imperial2', 'I')]], [[ship('venator', 'V', {ground: force('republic', 8), air: [{craft: 'laat', n: 24}], landers: [{craft: 'laatc', n: 4}]})]], {fb: 'republic', siege: {attacker: 1, fort: 2}, aiB: true})), g = groups(w, 1)[0], r = G.orderLanding(w, g.id);assert.ok(r.ok, r.why);const L = r.landing, b = L.b;
+ assert.deepEqual([L.att, L.own, R.siegeInfo(w).own], [1, 0, 'defend']);assert.deepEqual(plain(b.sides.map(s => [s.role, s.faction, s.ai, s.assist])), [['defend', 'empire', false, true], ['attack', 'republic', true, false]]);
+ const u = b.units.find(u => u.side === 0 && u.kind === 'inf'), to = [u.pos[0] < 1500 ? u.pos[0] + 300 : u.pos[0] - 300, u.pos[1]], home = b.map.objectives[u.home].pos, from = u.pos.slice();run(w, 10);assert.equal(G.order(b, [u.id], {type: 'move', to}), 1);run(w, 120);assert.ok(hyp(u.pos[0] - from[0], u.pos[1] - from[1]) > 100 && u.byHand, 'he goes where he is told');
+ assert.equal(G.order(b, [u.id], {type: 'auto'}), 1);assert.equal(u.byHand, false);run(w, 200);assert.ok(!u.n || hyp(u.pos[0] - home[0], u.pos[1] - home[1]) < 260 || u.order.type === 'attack', 'and back to his place');
+ assert.ok(b.units.some(q => q.side === 1 && q.n > 0), 'the AI has landed');G.landingEnd(w, L);assert.equal(b.sides[1].role, 'attack');assert.equal(w.sector.systems[w.siege.sys].held, b.result.winner === 1 ? 1 : 0);
+});
+
+test('the attacking AI comes from afar, stays, lands, and takes a lightly held planet; the defending AI goes back to it', () => {
+ const probe = world([[troopShip('P')]], [[ship('munificent', 'M')]]), sys = probe.siege.sys, near = probe.sector.systems.map(s => s.id).filter(id => id !== sys).sort((a, b) => R.routeCost(probe.sector, a, sys) - R.routeCost(probe.sector, b, sys));
+ const w = world([{ships: [troopShip('P', 16, 6)], deploy: {sys: near[0]}}], [{ships: [ship('munificent', 'M')], deploy: {sys: near[1]}}], {siege: {attacker: 0, sys, fort: 1}, aiA: true, aiB: true});w.siege.force = w.siege.force.filter(q => q.kind === 'inf').slice(0, 1);const p = units(w, 0)[0];
+ const g = groups(w, 0)[0], e = groups(w, 1)[0];assert.deepEqual([g.sys, e.sys], [near[0], near[1]]);for (let t = 0; t < 40; t += 4) R.step(w, 4);for (const x of [g, e]) assert.equal((x.spool || x.transit || x.waitJump)?.dest, sys, 'both make for the planet');
+ for (const u of units(w, 1)) u.dead = true; Object.assign(g, {spool: null, waitJump: null, sys, arrivedAt: w.time});p.sys = sys;delete p.jump;for (const q of w.squads.values()) if (q.home === p.id) q.sys = sys;/* (charging the drive takes this ship 40 minutes) */for (let t = 0; !w.siege.landing && t < 120; t += 4) R.step(w, 4);assert.ok(w.siege.landing && w.siege.landing.b.sides[0].ai, 'and lands');run(w, 3400);assert.deepEqual([w.result?.winner, w.result?.reason], [0, 'taken']);
+ // against odds it waits a while with its landing; the defender does not go after an enemy elsewhere
+ const o = landed(world([[troopShip('P')]], [[ship('invisible_hand', 'H')]], {aiA: true, aiB: true})), c = () => { o.sides[0].tc = new Map();for (const u of units(o, 1)) o.sides[0].tc.set(u.id, {st: 5, cap: 5, sys: o.siege.sys, pos: u.pos, t: 0, time: 0}); };o.time = 100;c();R.groundHooks.siege(o);const first = !!o.siege.landing;o.time = R.SIEGE.ai.wait + 100;c();R.groundHooks.siege(o);assert.ok(!first && o.siege.landing);
+});
+
+test('what the page is told of a siege', () => {
+ const w = landed(world([[troopShip('P')]], [[ship('munificent', 'M')]])), i = R.siegeInfo(w), g = groups(w, 0)[0];assert.equal(R.siegeInfo(world([[troopShip('P')]], [[ship('munificent', 'M')]], {siege: undefined})), null);
+ assert.deepEqual([i.sys, i.name, i.attacker, i.defender, i.own, i.state, i.fort, i.landing, i.objectives, i.contested, i.unfit], [w.siege.sys, w.sector.systems[w.siege.sys].name, 0, 1, 'attack', 'open', 1, null, null, true, false]);assert.equal(i.aboard.troops, men(w, 0));assert.deepEqual(plain(i.ashore), {troops: 0, vehicles: 0});assert.ok(i.garrison.troops > 0 && i.garrison.vehicles > 0 && i.garrison.forts === 3 && i.garrison.keep);
+ const L = G.orderLanding(w, g.id).landing;run(w, 200);const k = R.siegeInfo(w), lost = L.b.sides[0].lost;assert.equal(k.landing, L);assert.equal(k.state, 'fight');assert.deepEqual(plain(k.objectives), [1, 1, 1]);assert.ok(k.ashore.troops > 0);assert.equal(k.ashore.troops + k.aboard.troops + lost.troops, i.aboard.troops);assert.equal(k.ashore.vehicles + k.aboard.vehicles + Object.values(lost.vehicles).reduce((n, v) => n + v, 0), i.aboard.vehicles);
+ for (const u of units(w, 1)) u.dead = true;assert.equal(R.siegeInfo(w).contested, false);const t = performance.now();for (let n = 0; n < 200; n++) R.siegeInfo(w);assert.ok((performance.now() - t) / 200 < 5);
+});
