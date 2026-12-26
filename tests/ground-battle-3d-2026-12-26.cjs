@@ -90,3 +90,10 @@ test('the aircraft of the support fly low over the place at the time of their at
  const over=()=>{run('gs.figs2=[];');const was=run('gsPut');x.seen=[];run('gsPut=(k,p)=>{if(k==="speeder")seen.push(gsMap(p));}');run('gsFlights()');x.was=was;run('gsPut=was');return plain(x.seen);};
  run('gs.time=b.airs[0].t');const at=over();assert.equal(at.length,3);assert.ok(at.some(p=>Math.hypot(p[0]-1500,p[1]-900)<20),JSON.stringify(at));run('gs.time=b.airs[0].t-5');const before=over();assert.ok(before.every(p=>Math.hypot(p[0]-1500,p[1]-900)>800&&Math.hypot(p[0]-1500,p[1]-900)<1300));run('gs.time=b.airs[0].t+20');assert.equal(over().length,0);assert.equal(run('gs.flights.length'),0);run('gsClose()');
 });
+test('2026-12-26 a finger whose end is lost does not stay on the ground: the next tap is a tap, the next drag moves the view and two fingers draw it nearer',()=>{
+ const b=x.b=battle(8);run('GD.start(b);gsOpen(b);gsCount()');const on={},box={addEventListener:(k,f)=>{on[k]=f;},getBoundingClientRect:()=>({left:0,top:0,width:900,height:600}),setPointerCapture(){}};x.box=box;x.taps=[];run('gsBind(box);var gdTap=(...p)=>taps.push(p)');
+ const e=(type,id,X,Y,isPrimary=id===1)=>on[type]({type,pointerId:id,isPrimary,clientX:X,clientY:Y,button:0,target:{tagName:'CANVAS'},stopImmediatePropagation(){},preventDefault(){}}),look=()=>({r:view.cam.r,at:plain(run('gs.focus'))});
+ e('pointerdown',1,300,300);/* its pointerup never comes */e('pointerdown',2,200,200,true);e('pointerup',2,200,200,true);assert.deepEqual(plain(x.taps),[[200,200]]);
+ e('pointerdown',1,300,300);let was=look();e('pointerdown',3,200,200,true);for(let i=1;i<6;i++)e('pointermove',3,200+i*12,200,true);e('pointerup',3,260,200,true);assert.equal(view.cam.r,was.r,'one finger does not draw it nearer');assert.notDeepEqual(look().at,was.at,'it moves over the ground');assert.equal(x.taps.length,1);
+ was=look();e('pointerdown',4,200,200,true);e('pointerdown',5,300,200,false);for(let i=1;i<6;i++)e('pointermove',5,300+i*12,200,false);e('pointerup',5,360,200,false);e('pointerup',4,200,200,true);assert.ok(view.cam.r<was.r,'two draw it nearer');assert.equal(x.taps.length,1);run('gsClose()');
+});
