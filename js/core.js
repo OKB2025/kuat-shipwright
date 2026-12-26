@@ -3595,7 +3595,7 @@ function solidJoined(list){if(!list.length||list.some(T=>solidMesh(T)===SOLID_NO
 function solidTriangles(s){const {V,F}=solidArrays(s),T=new Float64Array(F.length*3);for(let i=0;i<F.length;i++)for(let k=0;k<3;k++)T[i*3+k]=V[F[i]*3+k];return T;}
 // ---- Which faces lie outside
 // The closed part of a body of surfaceExposureMeshes: without the sheets of the doors, which follow it in its triangles.
-function solidClosedPart(ship,m){const T=m.T,g=m.part?null:hullGeo(ship),C=m.part?isShapePart(m.part)?solidMaterialTriangles(m.part):T:g.tris===T&&g.materialTris||T;if(C===T||!C?.length||C.length>T.length)return T;for(let i=0;i<C.length;i++)if(C[i]!==T[i])return T;return C;}
+function solidClosedPart(ship,m){const T=m.T,g=m.part?null:hullGeo(ship),closed=p=>isHullStructure(p)&&!p._solidGeometry&&!p._apertures?.length?hullStructureGeometry(ship,p).materialTris||T:solidMaterialTriangles(p),C=m.part?isShapePart(m.part)?closed(m.part):T:g.tris===T&&g.materialTris||T;if(C===T||!C?.length||C.length>T.length)return T;for(let i=0;i<C.length;i++)if(C[i]!==T[i])return T;return C;}
 // All bodies as one (their union), and what of each triangle of the bodies `hosts` is on its outside: a map from host to {closed: how many of its triangles are of its closed part, open: for each of them true (all of it),
 // a list of what is left (9 numbers a triangle), or null (nothing); undefined for one too thin to be a face}. A face that touches another body is not outside, on either side. Where faces of two bodies lie in one another
 // and look the same way, the structure that comes first keeps them: the hull, then the others by their number (structuralSurfaceOrder); a room or a wing keeps its own beside the structure's, as ever. A union gives such
