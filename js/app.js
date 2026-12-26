@@ -14967,7 +14967,7 @@ function voyCarryRoom(sh, d) { if (!voyHasStow(d)) return Math.max(0, (d.info?.h
 // Optional fleet-editor お任せ presets are separate from the ship's blueprint.
 // New manual fleet rows are empty; only the explicit autofill command uses these.
 function voyAutoGround(d, faction) { return R.canonGround(d.loadPreset?.ground, faction, R.troopRoom(d.info, faction)); }
-function voyAutoLoad(d, faction) { return {air: R.defaultAir(d.info, faction, d.loadPreset?.air), carried: voyDefaultCarried(d), ground: voyAutoGround(d, faction)}; }
+function voyAutoLoad(d, faction) { const ground = voyAutoGround(d, faction);return {air: R.defaultAir(d.info, faction, d.loadPreset?.air, ground)/* 2026-12-26 with what lands that ground force */, carried: voyDefaultCarried(d), ground}; }
 // 2026-12-11 #112 §4 (user「既定値は設計の想定搭載」): a ship added to the ORBAT starts with its design's planned load (its craft in squadrons,
 // the ships it carries, its troops and vehicles); a design with none starts empty. The rows may then be changed freely.
 function voyPlannedLoad(d, faction) {
@@ -15655,7 +15655,7 @@ function voyBindSetup() {
    if (d.vo.startsWith('tab:')) { s.sheetTab = d.vo.slice(4); voyOrbatSheet(); return; }
    if (!x || !des) return;
    if (d.vo === 'sqadd') { const mix=R.CRAFT_MIX[fac]||R.CRAFT_MIX.empire;voyAddStockSquad(x,mix[x.air.length%mix.length]); }
-   if (d.vo === 'airdefault') { x.air = R.defaultAir(des.info, fac, des.loadPreset?.air); x.carried = voyDefaultCarried(des); }
+   if (d.vo === 'airdefault') { x.air = R.defaultAir(des.info, fac, des.loadPreset?.air, x.ground); x.carried = voyDefaultCarried(des); }
    if (d.vo === 'grdefault') x.ground = voyAutoGround(des, fac);
    if (d.vo === 'airclear') x.air = [];
    if (d.vo === 'regadd') { const tpl = R.REGIMENT_TEMPLATES[fac] || R.REGIMENT_TEMPLATES.empire; x.ground = x.ground || []; x.ground.push(R.makeRegiment(fac, `第${x.ground.length + 1}${tpl.name}`)); }
@@ -19558,9 +19558,9 @@ function gsLanders(dt) {
  }
  return out;
 }
-// The floor of its hold and the ramp, about its middle: hold (m ahead: where the load stands), sill, foot (the ends of the ramp), high (the floor over the ground), wide.
+// The floor of its hold and the ramp, about its middle: hold (m ahead: where the load stands), sill, foot (the ends of the ramp), high (the floor over the ground), wide. A design's bow flap is its ramp, as far as the leaf reaches.
 function gsLanderShape(L, a, box) {
- L.shape = true; const l = L.l, c = a?.geometry.center, D = l.ramp || null; L.stand = box ? c[1] - box[1] : l.dims[2] / 2; const nose = box ? box[3] - c[0] : l.dims[0] / 2; L.high = D?.high ?? Math.min(2, l.dims[2] * .15); L.sill = D?.sill ?? nose; L.foot = D?.foot ?? L.sill + L.high * 3; L.hold = D?.hold ?? L.sill - Math.max(8, l.dims[0] * .3); L.wide = D?.wide ?? l.dims[1] * .6;
+ L.shape = true; const l = L.l, c = a?.geometry.center, flap = box && a.geometry.doors?.find(d => d.flap?.u === 1 && d.flap.ax === 0 && d.flap.sign > 0), leaf = flap && a.design?.hatches?.find(h => h.id === flap.hatchId), tip = leaf && C.flapPoint([flap.flap.ax0, flap.flap.u0 + leaf.w, 0], flap.flap, 1), D = l.ramp || (tip ? {high: flap.flap.u0 - box[1], sill: flap.flap.ax0 - c[0], foot: tip[0] - c[0], wide: Math.abs(leaf.a[2] - leaf.b[2])} : null); L.stand = box ? c[1] - box[1] : l.dims[2] / 2; const nose = box ? box[3] - c[0] : l.dims[0] / 2; L.high = D?.high ?? Math.min(2, l.dims[2] * .15); L.sill = D?.sill ?? nose; L.foot = D?.foot ?? L.sill + L.high * 3; L.hold = D?.hold ?? L.sill - Math.max(8, l.dims[0] * .3); L.wide = D?.wide ?? l.dims[1] * .6;
 }
 function gsRampAt(L, x, y) { const l = L.l, c = Math.cos(l.heading), s = Math.sin(l.heading), a = (x - l.at[0]) * c + (y - l.at[1]) * s, b = -(x - l.at[0]) * s + (y - l.at[1]) * c; if (a > L.foot || Math.abs(b) > L.wide / 2 + 1 || a < L.sill - l.dims[0] || gs.time > l.t3 + 8) return null; const g = gsGround(...l.at), e = gsGround(l.at[0] + L.foot * c, l.at[1] + L.foot * s); return a <= L.sill ? g + L.high : g + L.high + (e - g - L.high) * (a - L.sill) / Math.max(.1, L.foot - L.sill); }
 
@@ -19577,10 +19577,12 @@ function gsFire(dt) {
 const gsNear = (p, side) => { let best = null, d = 1e9; for (const g of gs.figs.values()) if (g.u.side === side) { const e = Math.hypot(g.at[0] - p[0], g.at[1] - p[1]); if (e < d) { d = e; best = g; } } return d < 120 ? best : null; };
 function gsShoot(q) {
  const f = q.f, A = q.A, Z = q.Z, a = A?.list.length ? A.list[(q.i + Math.floor(Math.random() * (q.men ? A.list.length : 1))) % A.list.length] : null, z = Z?.list.length ? Z.list[Math.floor(Math.random() * Z.list.length)] : null, side = gs.b.sides[f.side].faction, col = VOY_BOLT[gsFac(side)] || VOY_BOLT.neutral, gun = A?.u.prof?.weapons?.[f.w] || null; let from, turret = null;
- if (a?.walk && a.turrets.length && !q.men) { const l = a.turrets.filter(t => t.origin && !(f.w >= 0 && t.group != null && t.group !== f.w)); turret = l[(q.i + (a.shots = (a.shots || 0) + 1)) % Math.max(1, l.length)] || a.turrets[0]; from = tv.add(a.P, trialApply(a.R, tv.sub(turret.origin || turret.pivot, a.asset.geometry.center))); turret.shotAt = trial.t; }
+ const war = f.k === 'r' || gun?.k === 'store';
+ // The mounts of the design that are this weapon of the battle (Core.groundRecord puts guns alike together): they bore through as much.
+ if (a?.walk && a.turrets.length && !q.men && !war) { const l = a.turrets.filter(t => t.origin && (!gun || t.k === gun.k && Math.abs((C.groundBolt?.(t.tt)?.pen ?? gun.pen) - gun.pen) <= 1)); turret = l[(q.i + (a.shots = (a.shots || 0) + 1)) % Math.max(1, l.length)] || a.turrets[0]; from = tv.add(a.P, trialApply(a.R, tv.sub(turret.origin || turret.pivot, a.asset.geometry.center))); turret.shotAt = trial.t; }
  else { const x = a ? a.x : f.a[0], y = a ? a.y : f.a[1], h = q.men ? 1.35 : (A?.dims[2] || 4) * .75; from = gsAt(x, y, (a?.hy ?? gsGround(x, y)) + h); }
- const hit = f.hit ?? Math.random() < .6, big = Z && Z.u.kind !== 'inf', x = z ? z.x : f.z[0], y = z ? z.y : f.z[1], miss = hit ? big ? Z.dims[1] * .3 : 1.5 : gsRnd(6, 18), w = Math.random() * 6.28, X = x + Math.cos(w) * miss, Y = y + Math.sin(w) * miss, on = hit && big, to = gsAt(X, Y, gsGround(X, Y) + (on ? (Z.dims[2] || 4) * gsRnd(.45, .85) : hit ? .9 : .1)), way = tv.norm(tv.sub(to, from)), d = tv.len(tv.sub(to, from)), spd = q.men ? f.k === 'r' ? 190 : GS.shot : GS.bolt, E = gun?.kt > 0 ? gun.kt * 1e-9 : q.men ? 1e-9 : 2e-7;
- trial.bolts.push({pos: from, vel: tv.scale(way, spd), len: q.men ? 3 : 9, size: q.men ? .5 : 1.5, col: f.k === 'r' ? [255, 210, 140] : gun?.ion ? [185, 215, 255] : col, age: 0, spd, left: d, to, way, men: q.men && f.k !== 'r', war: f.k === 'r', ion: gun?.ion, on, E, L: Z ? Math.max(...Z.dims) : 0, Z: on ? z : null, life: 9});
+ const hit = f.hit ?? Math.random() < .6, big = Z && Z.u.kind !== 'inf', x = z ? z.x : f.z[0], y = z ? z.y : f.z[1], miss = hit ? big ? Z.dims[1] * .3 : 1.5 : gsRnd(6, 18), w = Math.random() * 6.28, X = x + Math.cos(w) * miss, Y = y + Math.sin(w) * miss, on = hit && big, to = gsAt(X, Y, gsGround(X, Y) + (on ? (Z.dims[2] || 4) * gsRnd(.45, .85) : hit ? .9 : .1)), way = tv.norm(tv.sub(to, from)), d = tv.len(tv.sub(to, from)), spd = war ? 190 : q.men ? GS.shot : GS.bolt, E = turret?.tt || (q.men ? 1e-9 : 2e-7);
+ trial.bolts.push({pos: from, vel: tv.scale(way, spd), len: q.men ? 3 : 9, size: q.men ? .5 : 1.5, col: war ? [255, 210, 140] : gun?.ion ? [185, 215, 255] : col, age: 0, spd, left: d, to, way, men: q.men && !war, war, ion: gun?.ion, on, E, L: Z ? Math.max(...Z.dims) : 0, Z: on ? z : null, life: 9});
  if (!q.men) { trial.fx.push({pos: from, vel: [0, 0, 0], life: .12, max: .12, size: 4, col}); sndAt(({empire: 'gun_tie', rebel: 'gun_rebel', cis: 'gun_droid'})[gsFac(side)] || 'gun_rebel', from, {gain: .55, pitch: .62, near: 220, far: 5000}); } else if (Math.random() < .3) sndAt(gsFac(side) === 'cis' ? 'gun_droid' : 'gun_rebel', from, {gain: .16, pitch: 1.5, near: 60, far: 900});
 }
 function gsStrike(f) { for (let i = 0; i < 7; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 60, x = f.at[0] + Math.cos(a) * r, y = f.at[1] + Math.sin(a) * r, p = gsAt(x, y, gsGround(x, y) + 1); fxBlast(p, [0, 0, 0], gsRnd(14, 26), {small: i > 1, up: tv.norm(p)}); } const p = gsAt(f.at[0], f.at[1], gsGround(...f.at)); fxLight(p, [0, 0, 0], 60, .3); sndAt('explosion_large', p, {gain: 1, near: 500, far: 9000}); }
@@ -19603,8 +19605,8 @@ function gsFigures() {
 // What the woods and the blocks of the map look like: trees, rocks where nothing grows, and houses, placed once by the battle's own seed.
 function gsScenery(eye) {
  const m = gs.b.map; if (!gs.trees) { const l = gs.trees = [], rand = R.rng(gs.b.seed * 131 + 5), most = GS.trees[gsPhone() ? 1 : 0], cells = []; m.t.forEach((c, i) => { if (c === 1) cells.push(i); }); const houses = m.urban || m.kind === 0, bare = [4, 5, 6, 9].includes(m.kind), each = Math.max(2, Math.min(houses ? 4 : bare ? 6 : 14, Math.floor(most / Math.max(1, cells.length))));
-  for (const i of cells) for (let k = 0; k < each; k++) { const x = (i % m.cols + rand()) * m.cell, y = (Math.floor(i / m.cols) + rand()) * m.cell, s = rand(); l.push(houses ? {m: 'block', x, y, S: [14 + s * 16, 8 + rand() * 13, 14 + rand() * 16], a: Math.floor(rand() * 4) * Math.PI / 2, c: [.46 + s * .12, .46 + s * .1, .46 + s * .08]} : bare ? {m: 'rock', x, y, S: [5 + s * 9, 3 + s * 9, 5 + rand() * 8], a: rand() * 6.28, c: ({4: [.62, .68, .76], 6: [.60, .42, .28], 9: [.16, .13, .12]})[m.kind] || [.34, .30, .27]} : {m: 'tree', x, y, S: [6 + s * 5, 11 + s * 9, 6 + s * 5], a: rand() * 6.28, c: m.kind === 8 ? [.10 + s * .05, .22 + s * .08, .07] : [.15 + s * .08, .26 + s * .08, .10]}); } }
- for (const t of gs.trees) { const d = Math.hypot(t.x - gs.focus[0], t.y - gs.focus[1]); if (d > 2300) continue; const far = d > 420; if (t.h == null || t.far !== far || far && gs.moved) { t.h = gsGround(t.x, t.y, far) - .4; t.far = far; } const P = gsAt(t.x, t.y, t.h); gsPut(t.m, P, [Math.cos(t.a), 0, Math.sin(t.a)], tv.norm(P), t.S, t.c); }
+  for (const i of cells) for (let k = 0; k < each; k++) { const x = (i % m.cols + rand()) * m.cell, y = (Math.floor(i / m.cols) + rand()) * m.cell, s = rand(); l.push(houses ? {m: 'block', x, y, S: [14 + s * 16, 10 + rand() * 13, 14 + rand() * 16], a: Math.floor(rand() * 4) * Math.PI / 2, c: [.46 + s * .12, .46 + s * .1, .46 + s * .08]} : bare ? {m: 'rock', x, y, S: [5 + s * 9, 3 + s * 9, 5 + rand() * 8], a: rand() * 6.28, c: ({4: [.62, .68, .76], 6: [.60, .42, .28], 9: [.16, .13, .12]})[m.kind] || [.34, .30, .27]} : {m: 'tree', x, y, S: [6 + s * 5, 11 + s * 9, 6 + s * 5], a: rand() * 6.28, c: m.kind === 8 ? [.10 + s * .05, .22 + s * .08, .07] : [.15 + s * .08, .26 + s * .08, .10]}); } }
+ for (const t of gs.trees) { const d = Math.hypot(t.x - gs.focus[0], t.y - gs.focus[1]); if (d > 2300) continue; const far = d > 420; if (t.h == null || t.far !== far || far && gs.moved) { t.h = gsGround(t.x, t.y, far) - (t.m === 'block' ? 2.6 : .4)/* a house stands into the slope */; t.far = far; } const P = gsAt(t.x, t.y, t.h); gsPut(t.m, P, [Math.cos(t.a), 0, Math.sin(t.a)], tv.norm(P), t.S, t.c); }
 }
 // ---- the eye ----
 function gsCamera(dt) {
@@ -19911,8 +19913,7 @@ document.addEventListener('change', e => {
 document.addEventListener('click', e => {
  const t = e.target.closest?.('[data-gdsx]');if (!t) return;const a = t.dataset.gdsx, s = GV.setup;
  if (a === 'close') { gdClose(); return; }
- const cfg = GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra, planetName: GD_KINDS[s.kind] + 'の演習場'});
- const land = typeof gsLand === 'function' ? gsLand(+s.kind, cfg.seed) : null;if (land) cfg.land = land;
+ const land = typeof gsLand === 'function' ? gsLand(+s.kind, s.seed) : null, cfg = GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra, planetName: GD_KINDS[s.kind] + 'の演習場', ...(land ? {land} : {})});
  const b = gdBattle(cfg, {drill: true, title: '地上戦演習'});if (b && a === 'auto') { GD.autoResolve(b); }
 });
 
@@ -19933,24 +19934,26 @@ function msLandingHTML(st, sys) {
  return `<p class="gm-mission"><b>地上</b>${L.can ? `陸戦兵力 ${num(L.troops)} 名 · ${esc(L.owner ? gdF(L.owner) : '独立勢力')}の守備隊` : esc(L.why || '')}</p>${L.can ? `<button type="button" class="btn sm" data-msn="land:${esc(sys)}">揚陸作戦</button> <button type="button" class="btn sm ghost" data-msn="landauto:${esc(sys)}">自動で決着</button>` : ''}`;
 }
 function msLandingForces(st, L) {
- const forces = [], lift = {troops: 0, size: 0, boxes: []};let air = 0;
+ const forces = [], lift = {troops: 0, size: 0, boxes: []}, craft = [];let air = 0;
  for (const sh of L.ships) { const d = voyShipDesign(sh); forces.push(...GD.forcesFromRegiments(sh.ground, st.faction, sh.id));
-  const lf = d && voyHasStow(d) ? voyStow(sh, d).lift : null; if (lf) C.liftMerge(lift, lf)/* 2026-12-16 #95 with the designed landers' shared decks */; else { lift.troops += 200; lift.size += 2; }
+  const sw = d && voyHasStow(d) ? voyStow(sh, d) : null, lf = sw ? sw.lift : null; if (GD.liftCraft) craft.push(...GD.liftCraft((sh.air || []).map((q, i) => ({craft: q.craft, n: sw ? Math.min(q.n || 0, sw.wings?.[i]?.deployable ?? 0) : q.n, src: {ship: sh.id, row: q}}))))/* 2026-12-26 on the real land they fly down themselves (cfg.land) */; if (lf) C.liftMerge(lift, lf)/* 2026-12-16 #95 with the designed landers' shared decks */; else { lift.troops += 200; lift.size += 2; }
   for (const q of sh.air || []) { const c = R.CRAFT[q.craft]; if (c && (c.role === 'bomber' || c.role === 'gunship' || c.role === 'transport' && c.strike >= 12)) air += q.n || 0; } }
- return {forces, lift, air: Math.min(12, Math.ceil(air / 4))};
+ return {forces, lift, craft, air: Math.min(12, Math.ceil(air / 4))};
 }
 function msLandingStart(sys, auto) {
  const st = MS;if (!st) return;const L = msLandingInfo(st, sys);if (!L.can) { toast(esc(L.why || '揚陸できません')); return; }
  const F = msLandingForces(st, L), g = Galaxy.BY[sys], foe = L.owner && R.FACTIONS[L.owner] ? L.owner : 'neutral';
  if (!(F.lift.troops > 0)) { toast('揚陸艇がありません'); return; }
  const seed = 1 + (Math.random() * 1e6) | 0, land = typeof gsLand === 'function' ? gsLand(g.v?.k ?? 2, seed) : null;
- const cfg = {seed, planet: {kind: g.v?.k ?? 2, name: msSysName(sys)}, ...(land ? {land} : {}), sides: [{faction: st.faction, name: gdF(st.faction), ai: false, role: 'attack', forces: F.forces, air: {sorties: F.air}, lift: F.lift}, {faction: foe, name: foe === 'neutral' ? `${msSysName(sys)}防衛軍` : gdF(foe), ai: true, role: 'defend', forces: GD.garrison(foe, g.pop || 2)}]};
+ const cfg = {seed, planet: {kind: g.v?.k ?? 2, name: msSysName(sys)}, ...(land ? {land} : {}), sides: [{faction: st.faction, name: gdF(st.faction), ai: false, role: 'attack', forces: F.forces, air: {sorties: F.air}, lift: land && F.craft.length ? {...F.lift, craft: F.craft} : F.lift}, {faction: foe, name: foe === 'neutral' ? `${msSysName(sys)}防衛軍` : gdF(foe), ai: true, role: 'defend', forces: GD.garrison(foe, g.pop || 2)}]};
  const done = b => msLandingDone(st, sys, L, b);
  const b = gdBattle(cfg, {title: `${msSysName(sys)}揚陸作戦`, done, sys: SYSTEMS[sys]});if (b && !auto) GD.command?.(b, 0, 'assist');if (b && auto) GD.autoResolve(b);
 }
 function msLandingDone(st, sys, L, b) {
  const r = b.result;if (!r) return;msAdvance(st, Math.round(b.time));let lost = 0;
  for (const sh of L.ships) { const x = GD.applyLosses(b, 0, sh.ground, sh.id); lost += x.troops; }
+ for (const c of b.sides[0].lift?.craft || []) if (c.lost != null && c.src?.row?.n > 0) c.src.row.n--;/* a landing craft shot down is gone from its ship */
+ for (const sh of L.ships) if (sh.air?.some(q => !(q.n > 0))) sh.air = sh.air.filter(q => q.n > 0);
  const win = r.winner === 0;if (win) { st.held = st.held || {}; st.held[sys] = st.faction; }
  st.stats.landings = (st.stats.landings || 0) + 1;if (win) st.stats.taken = (st.stats.taken || 0) + 1;
  msLog(st, `${msSysName(sys)}への揚陸作戦：${win ? '惑星を確保' : '撃退された'}（損害 ${lost} 名）`);

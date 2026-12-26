@@ -2944,7 +2944,7 @@ class Renderer {
     for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) { const t = townIn(ground.kind, i, j); if (!t) continue; const d = Math.hypot(t.u - u, t.v - v) - t.r; if (d < TOWN.see) near.push([d, t]); } near.sort((p, q) => p[0] - q[0]);
     return {on: true, u, v, a, b, eye, h, low: 1 - Math.max(0, Math.min(1, (h - 6000) / 2500)), high: 1 - Math.max(0, Math.min(1, (h - 11000) / 5000)), clear: [0, 0, 0], near: near.map(q => q[1])};
   }
-  dropWorld() { this.dropCity(); this.dropLand(); this.dropYard(); this.dropFigures(); cityWorld(0); }
+  dropWorld() { this.dropCity(); this.dropLand(); this.dropFigures(); this.dropYard(); cityWorld(0); }
   dropLand() { const Q = this.land, gl = this.gl; if (!Q) return; for (const t of Q.tiles.values()) gl.deleteBuffer(t.b); if (Q.grid) { gl.deleteBuffer(Q.grid); gl.deleteBuffer(Q.index); } this.land = null; }
   // The lights of the traffic, over what is drawn already.
   drawCars(m, ground) {
@@ -5665,8 +5665,8 @@ const FIGURE_MAKERS = {
   },
   // What stands about on the field: a tree, a rock, a house (2026-12-26).
   tree(K) { K.hips(0); K.round([0, 0, 0], [0, 4.5, 0], .32, .22, 5, [.5, .15], 0); K.round([0, 2.6, 0], [.1, 6.2, .1], 1.5, 3.1, 7, [.62, .95], 1); K.round([.1, 6.2, .1], [-.1, 9.2, 0], 3.1, 2.3, 7, [.86, 1], 0); K.round([-.1, 9.2, 0], [0, 12, 0], 2.3, .35, 7, [1, 1], 2); K.shadow(-.3, 0, -.3, .3, 4, .3); K.shadow(-2.2, 3, -2.2, 2.2, 10.4, 2.2); K.shadow(-3, 4.6, -2, 3, 8.6, 2); K.shadow(-2, 4.6, -3, 2, 8.6, 3); K.shadow(-1, 10, -1, 1, 11.8, 1); return K.out({mid: true}); },
-  rock(K) { K.hips(0); K.round([0, 0, 0], [.2, 1.5, .1], 2.6, 2.2, 6, [.8, 1], 0); K.round([.2, 1.5, .1], [.5, 2.7, -.2], 2.2, 1.0, 6, [1, 1], 2); K.round([-1.9, 0, 1.2], [-1.7, 1.1, 1.0], 1.2, .6, 5, [.86, 1], 2); K.shadow(-2.1, 0, -2.1, 2.3, 1.5, 2.1); K.shadow(-1.1, 1.4, -1.5, 1.7, 2.6, 1.2); return K.out({mid: true}); },
-  block(K) { K.hips(0); const W = [1, 1], D = [.42, .5]; K.stack(-1.2, [-7, 7, -6, 6], 7.4, [-7, 7, -6, 6], W, '2'); K.stack(7.4, [-7.25, 7.25, -6.25, 6.25], 7.9, [-7.25, 7.25, -6.25, 6.25], [.8, 1], '2'); K.stack(7.9, [-4, 1.5, -3.5, 2.5], 9.6, [-3.8, 1.3, -3.3, 2.3], [.9, 1], '2'); for (const y of [1.4, 4.4]) { K.stack(y, [-6.2, 6.2, -6.06, 6.06], y + 1.3, [-6.2, 6.2, -6.06, 6.06], D, '23'); K.stack(y, [-7.06, 7.06, -5.2, 5.2], y + 1.3, [-7.06, 7.06, -5.2, 5.2], D, '23'); } K.shadow(-7, 0, -6, 7, 7.9, 6); K.shadow(-4, 7.9, -3.5, 1.5, 9.6, 2.5); return K.out({mid: true}); }
+  rock(K) { K.hips(0); K.round([0, 0, 0], [0, 1.5, 0], 2.6, 2.2, 6, [.8, 1], 1); K.round([0, 1.5, 0], [.3, 2.7, -.2], 2.2, 1.0, 6, [1, 1], 2); K.round([-1.9, 0, 1.2], [-1.9, 1.1, 1.2], 1.2, .6, 5, [.86, 1]); K.shadow(-2.1, 0, -2.1, 2.3, 1.5, 2.1); K.shadow(-1.1, 1.4, -1.5, 1.7, 2.6, 1.2); return K.out({mid: true}); },
+  block(K) { K.hips(0); const W = [1, 1], D = [.42, .5]; K.stack(0, [-7, 7, -6, 6], 7.4, [-7, 7, -6, 6], W); K.stack(7.4, [-7.25, 7.25, -6.25, 6.25], 7.9, [-7.25, 7.25, -6.25, 6.25], [.8, 1]); K.stack(7.9, [-4, 1.5, -3.5, 2.5], 9.6, [-3.8, 1.3, -3.3, 2.3], [.9, 1], '2'); for (const y of [1.4, 4.4]) { K.stack(y, [-6.2, 6.2, -6.06, 6.06], y + 1.3, [-6.2, 6.2, -6.06, 6.06], D, '23'); K.stack(y, [-7.06, 7.06, -5.2, 5.2], y + 1.3, [-7.06, 7.06, -5.2, 5.2], D, '23'); } K.shadow(-7, 0, -6, 7, 7.9, 6); K.shadow(-4, 7.9, -3.5, 1.5, 9.6, 2.5); return K.out({mid: true}); }
 };
 const FIGURES = {}; for (const k of Object.keys(FIGURE_MAKERS)) { let made = null; Object.defineProperty(FIGURES, k, {enumerable: true, get: () => made || (made = Object.freeze(FIGURE_MAKERS[k](figureKit())))}); } Object.freeze(FIGURES);
 // How far (m) a figure of height H goes while its phase makes one round, when its feet are not to slide; 0: it has no legs.

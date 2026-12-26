@@ -5,7 +5,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),x=vm.createContext({console,performance});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),x,{filename:f});
 const {C,G}=vm.runInContext('({C:Core,G:Gfx})',x),F=G.FIGURES,N=G.FIGURE_STRIDE,W=G.FIGURE_VERTEX,near=(a,b,e=1e-6,m='')=>assert.ok(Math.abs(a-b)<=e,`${m}: ${a} vs ${b}`);
-const BUDGET={trooper:[60,140],droid:[60,140],walker4:[120,260],walker6:[120,260],walker2:[120,260],tank:[60,260],wheeled:[60,350],speeder:[60,260],fort:[60,260],shuttle:[60,260],mast:[12,80]},LEGS={trooper:2,droid:2,walker4:4,walker6:6,walker2:2};
+const BUDGET={trooper:[60,140],droid:[60,140],walker4:[120,260],walker6:[120,260],walker2:[120,260],tank:[60,260],wheeled:[60,350],speeder:[60,260],fort:[60,260],shuttle:[60,260],mast:[12,80],tree:[40,120],rock:[30,90],block:[40,120]},LEGS={trooper:2,droid:2,walker4:4,walker6:6,walker2:2};
 
 test('every figure is a low solid in its unit box with its normals outward, within its budget of triangles',()=>{
  assert.deepEqual([...Object.keys(F)].sort(),Object.keys(BUDGET).sort());assert.equal(N,20);assert.equal(W,12);
