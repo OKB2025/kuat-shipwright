@@ -12977,3 +12977,26 @@ Object.assign(root.KS_EN.terms,{
 });
 })(typeof window==="undefined"?globalThis:window);
 // </beam-and-railcannon-2026-12-27>
+// <composite-laser-2026-12-27> The composite laser of a craft (docs/composite-laser-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "合成レーザー": "Composite Laser",
+ "加えない": "Not Included",
+ "束ねる": "Combined",
+ "束ねる砲を {0} 門以上にすると、細い光線が機体の前の 1 点で合わさり、1 本の強い光線になります。公試では引き金 2 で撃ちます。どの砲も、ふだんはこれまでどおり撃てます。": "Combine {0} or more guns and their thin beams meet at one point ahead of the craft to form one powerful beam. In trials, fire it with Trigger 2. Each gun still fires as usual the rest of the time.",
+ "ハイパードライブに溜めた電力を 1 回で使い切ります。母艦で充電し直すまで、ジャンプも次の照射もできません。": "One burn uses all the power stored in the hyperdrive. The craft cannot jump or burn again until it recharges aboard its carrier.",
+ "1回の照射 {0} · {1} 秒溜めて {2} 秒照射 · 射程 {3} · 砲 {4} 門": "{0} per Burn · {1} s Charge, {2} s Burn · Range {3} · {4} Guns",
+ "あと {0} 門以上の砲を加えると撃てます。": "Add at least {0} more gun(s) to fire it.",
+ "砲の向きがそろっていないため撃てません。": "Cannot fire: the guns do not point the same way.",
+ "ハイパードライブがないため撃てません。": "Cannot fire: no hyperdrive.",
+ "合成レーザーがハイパードライブの電力を使い切りました。充電し直すまで、ジャンプと次の照射はできません。": "The composite laser has used all of the hyperdrive's power. No jump or further burn until it recharges.",
+ "ハイパードライブの電力がないため、合成レーザーを撃てません。": "Cannot fire the composite laser: the hyperdrive has no power stored.",
+ "合成レーザーは今は撃てません。": "The composite laser cannot fire right now.",
+ "ハイパードライブの電力がありません（充電 {0}%）": "Hyperdrive Not Charged ({0}%)",
+ "照射中": "Burning",
+ "溜めています": "Charging",
+ "射撃可 · {0} · 1 回分": "Ready · {0} · One Burn",
+ "{0}が{1}へ合成レーザーを照射": "{0} fired composite lasers at {1}",
+ "ブレードウィング": "Blade Wing"
+ });
+})(typeof window!=='undefined'?window:globalThis);

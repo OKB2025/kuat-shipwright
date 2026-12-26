@@ -6327,7 +6327,7 @@ function gunModeEditor(f,w){
 }
 // 2026-12-27 The composite beam (Core CRAFT_COMPOSITE; docs/composite-laser-2026-12-27.md): whether this gun burns together with the others so marked, and what the whole of them makes.
 function mergeEditor(f,w){
- if(!C.FITS[f.k]?.fixed)return '';const A=C.CRAFT_COMPOSITE,n=(ship?.fits||[]).filter(C.mergesBeam).length,b=n?C.compositeBeam(ship,S||{}):null,on=w.merge===true;
+ if(!C.FITS[f.k]?.fixed||w.mode==='rail')return '';const A=C.CRAFT_COMPOSITE,n=(ship?.fits||[]).filter(C.mergesBeam).length,b=n?C.compositeBeam(ship,S||{}):null,on=w.merge===true;
  const say=b?`1回の照射 ${gunYieldText(b.burnTT*C.KT_PER_TT)} · ${num(b.warmS,1)} 秒溜めて ${num(b.burnS,1)} 秒照射 · 射程 ${gunReachText(b.rangeM)} · 砲 ${b.guns.length} 門`:n&&n<A.minGuns?`あと ${A.minGuns-n} 門以上の砲を加えると撃てます。`:n?(S?.jumpChargeJ>0?'砲の向きがそろっていないため撃てません。':'ハイパードライブがないため撃てません。'):'';
  return `<p class="motion-head2">合成レーザー</p>${fireSwitch('merge',[['0','加えない'],['1','束ねる']],on?'1':'0','合成レーザー')}<p class="note">束ねる砲を ${A.minGuns} 門以上にすると、細い光線が機体の前の 1 点で合わさり、1 本の強い光線になります。公試では引き金 2 で撃ちます。どの砲も、ふだんはこれまでどおり撃てます。</p>${on||n?`<p class="note">ハイパードライブに溜めた電力を 1 回で使い切ります。母艦で充電し直すまで、ジャンプも次の照射もできません。</p>`:''}${say?`<p class="note" data-merge-summary>${esc(say)}</p>`:''}`;
 }
@@ -9295,7 +9295,7 @@ function trialReset(){
  trial.landLines=trial.landQueue=null;for(const t of trial.turrets){t.yaw=0;t.el=0;t.reload=Math.random()*t.cycle;t.clear=false;t.clearDir=null;t.aimed=false;t.arc=true;t.dead=false;t.autoFoe=t.autoShut=null;t.autoWait=t.autoHeldS=0;t.rot=trialAxisMatrix(t.axis,0,t.rot);}trialPilotFiringOrder();for(const l of trial.launchers)l.dead=false;
  trial.targets=[];trial.battle=null;trial.wing=null;trial.deck=null;if(trial.rts)voyPilotInit();else if(trial.mode==='battle'&&trial.battlePlan){spaceBattleInit(trial.battlePlan);if(trial.battlePlan.targets)trialTargetsBattle();}else if(trial.returnTo==='title')patrolReset();else{trial.mode='trial';trial.battlePlan=null;trialTargetsBattle();}
  escortsInit();
- trial.swSelect='all';trial.swSolo=null;trial.systemsUnit=null;trial.surfaceTurretPoses=new Map();trial.swfx=[];trial.swPend=[];
+ trial.swSelect='all';trial.swSolo=null;trial.systemsUnit=null;trial.surfaceTurretPoses=new Map();trial.swfx=[];trial.craftBeams=[];trial.swPend=[];
  if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((Math.max(L*1.35,(trial.walk?.w.h||0)*5)/* 2026-12-24 a walker's legs are in the picture too */+260*trialCamPad(L))*Math.max(1,.95/asp));view.cam.th=Math.PI;if(trial.camMode==='cockpit'){trial.chaseR=r;view.cam.ph=Math.PI/2;}else{view.cam.ph=TRIAL_CAM_PH;view.cam.r=r;}}
  trialFoilReset();trialCraftSystemsReset();if(typeof trialWeaponKeep==='function')trialWeaponKeep();
 }
@@ -9652,8 +9652,8 @@ function trialTurretState(t){const fw=tv.norm(t.fw),axis=tv.norm(t.axis),spec=C.
 // (trialBeamStep, its packets). It is fed by the hyperdrive's charge and by nothing else; while it glows and burns no other gun or launcher fires. It is on the second trigger, or chosen from the list for the first.
 const COMPOSITE_ID=-2701;
 function trialCompositeTurret(a){
- const c=a?.p?.composite;if(!c||!(a.geometry?.eyes?.craft||trial.craft))return [];const A=C.CRAFT_COMPOSITE,per=C.CRAFT_BEAM.perS,dir=tv.norm(c.dir),up=tv.norm(tv.cross(tv.cross(dir,Math.abs(dir[1])<.9?[0,1,0]:[1,0,0]),dir)),tt=c.burnTT/c.packets,shotKt=tt*C.KT_PER_TT,color=(a.geometry?.turrets||[]).find(t=>t.fire?.merge)?.fire.color||'red';
- return [trialTurretState({id:COMPOSITE_ID,k:'claser',name:'合成レーザー',composite:c,mesh:null,pivot:c.focus.slice(),origin:c.focus.slice(),axis:up,fw:dir,mount:up,r:.05,hm:0,embedded:true,fixed:true,barrels:1,cycle:1/per,tt,yieldTT:tt,rate:0,power:0,cap:false,fire:{group:2,color},
+ const c=a?.p?.composite;if(!c||!(a.geometry?.eyes?.craft||trial.craft))return [];const A=C.CRAFT_COMPOSITE,per=C.CRAFT_BEAM.perS,dir=tv.norm(c.dir),up=tv.norm(tv.cross(tv.cross(dir,Math.abs(dir[1])<.9?[0,1,0]:[1,0,0]),dir)),tt=c.burnTT/c.packets,shotKt=tt*C.KT_PER_TT,at=tv.add(c.focus,a.geometry.center||[0,0,0]);
+ return [trialTurretState({id:COMPOSITE_ID,k:'claser',name:'合成レーザー',composite:c,mesh:null,pivot:at,origin:at.slice(),axis:up,fw:dir,mount:up,r:.05,hm:0,embedded:true,fixed:true,barrels:1,cycle:1/per,tt,yieldTT:tt,rate:0,power:0,cap:false,fire:{group:2,color:c.color||'red'},
   rule:{kind:'laser',mode:'beam',boreM:c.boreM,barrelM:1,rateHz:per,shotKt,rangeM:c.rangeM,holdM:c.rangeM,fadeM:1e12/* it keeps its strength to the end of its reach */,cycle:1/per,hitK:1,beam:{packets:c.packets,burnS:c.packets/per,everyS:c.packets/per+A.coolS,coolS:A.coolS,burnKt:c.burnTT*C.KT_PER_TT,chamberM:0,warmS:c.warmS}}})];
 }
 // Its drive leaves the hangar charged, as a squadron's does.
@@ -10267,16 +10267,30 @@ function beamBars(a,b,r,col,k=1,hit=true){const f=.9+Math.random()*.2,white=col.
 // The composite beam: while it charges, a glow at each of its muzzles, then a thin beam from each that reaches for the point ahead where they meet, which swells; as it burns, all of them and the thick beam from there, white and yellow in a glow
 // of its guns' color, with small sparks jumping round the point. m: the muzzles; f: the point; d: its way; len: how far; k: how far charged; on: burning.
 function compositeBars(m,f,d,len,c,col,k,on,hit){
- const out=[],R=c.boreM/2,hot=[255,232,150],white=[255,252,240],dot=(p,r,q,a)=>({a:p,b:p,ra:r,rb:r,ka:a,kb:a,col:q}),fl=.9+Math.random()*.2,go=on?1:Math.max(0,Math.min(1,(k-.55)/.4));
- m.forEach((p,i)=>{const r=Math.max(.03,(c.guns[i]?.boreM||.1)/2),e=on?1:k;out.push(dot(p,r*(1.5+6*e)*fl,col,.75*e),dot(p,r*(1+2*e),white,e));if(go>0){const q=tv.add(p,tv.sub(f,p),go);out.push({a:p,b:q,ra:r*2.4*fl,rb:r*2.4*fl,ka:.5,kb:.5,col},{a:p,b:q,ra:r*.8,rb:r*.8,ka:1,kb:1,col:white});}});
+ const out=[],R=c.boreM/2,hot=[255,220,110],white=[255,252,240],dot=(p,r,q,a)=>({a:p,b:p,ra:r,rb:r,ka:a,kb:a,col:q}),fl=.9+Math.random()*.2,go=on?1:Math.max(0,Math.min(1,(k-.55)/.4));
+ m.forEach((p,i)=>{const r=Math.max(.03,(c.guns[i]?.boreM||.1)/2),e=on?1:k;out.push(dot(p,r*(1.5+6*e)*fl,col,.75*e),dot(p,r*(1+2*e),white,e));if(go>0){const q=tv.add(p,tv.sub(f,p),go);out.push({a:p,b:q,ra:r*3*fl,rb:r*3*fl,ka:.55,kb:.55,col},{a:p,b:q,ra:r*1.1,rb:r*1.1,ka:.95,kb:.95,col});}});
  if(go>=1||on){const g=on?1:Math.max(0,(k-.9)/.1);out.push(dot(f,R*(5+7*g)*fl,col,.7),dot(f,R*(2.5+3*g)*fl,hot,.95),dot(f,R*(1.5+1.5*g),white,1));}
- if(on){const e=tv.add(f,d,len);out.push({a:f,b:e,ra:R*8*fl,rb:R*8*fl,ka:.34,kb:.34,col},{a:f,b:e,ra:R*4.2*fl,rb:R*4.2*fl,ka:.75,kb:.75,col:[255,170,70]},{a:f,b:e,ra:R*2.3,rb:R*2.3,ka:1,kb:1,col:hot},{a:f,b:e,ra:R*1.2,rb:R*1.2,ka:1,kb:1,col:white});if(hit)out.push(dot(e,R*26*fl,col,.75),dot(e,R*13*fl,hot,.95),dot(e,R*7,white,1));
-  const w=()=>tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]);for(let i=0;i<5;i++){let p=tv.add(f,w(),R*2);const v=w();for(let j=0;j<3;j++){const q=tv.add(tv.add(p,v,R*(2+4*Math.random())),w(),R*2.4);out.push({a:p,b:q,ra:R*.2,rb:R*.12,ka:.95,kb:.7,col:[255,225,215]});p=q;}}}
+ if(on){const e=tv.add(f,d,len);out.push({a:f,b:e,ra:R*13*fl,rb:R*17*fl,ka:.4,kb:.4,col},{a:f,b:e,ra:R*6.5*fl,rb:R*9*fl,ka:.7,kb:.7,col:[255,150,60]},{a:f,b:e,ra:R*4.4,rb:R*6,ka:.9,kb:.9,col:hot},{a:f,b:e,ra:R*1.6,rb:R*2.2,ka:1,kb:1,col:white});if(hit)out.push(dot(e,R*26*fl,col,.75),dot(e,R*13*fl,hot,.95),dot(e,R*7,white,1));
+  // small lightning that leaps along its first part
+  const span=2*Math.max(...m.map(p=>tv.len(tv.sub(p,f)))),x=tv.norm(tv.cross(d,Math.abs(d[1])<.9?[0,1,0]:[1,0,0])),y=tv.cross(d,x);for(let i=0;i<5;i++){let at=Math.random()*span*.8,an=Math.random()*6.283,p=tv.add(f,d,at);const n=4+Math.floor(Math.random()*4);for(let j=1;j<=n;j++){at+=span*(.03+.05*Math.random());an+=Math.random()-.5;const h=R*(5+7*Math.sin(Math.PI*j/n)+5*Math.random())*(j<n?1:0),q=tv.add(tv.add(tv.add(f,d,at),x,Math.cos(an)*h),y,Math.sin(an)*h);out.push({a:p,b:q,ra:R*.9,rb:R*.9,ka:.6,kb:.6,col},{a:p,b:q,ra:R*.32,rb:R*.32,ka:.95,kb:.95,col:[255,205,190]});p=q;}}}
  return out;
 }
 function trialCompositeBars(t){
- const c=t.composite,O=trial.asset.geometry.center,at=p=>trialApply(trial.R,tv.sub(p,O)),burn=trial.t-(t.beamAt??-9)<=1/C.CRAFT_BEAM.perS*1.2&&!(t.rechargeT>0&&trial.t-t.beamAt>1/C.CRAFT_BEAM.perS);if(!burn&&!(t.warm>0))return [];
+ const c=t.composite,at=p=>trialApply(trial.R,p),burn=trial.t-(t.beamAt??-9)<=1/C.CRAFT_BEAM.perS*1.2&&!(t.rechargeT>0&&trial.t-t.beamAt>1/C.CRAFT_BEAM.perS);if(!burn&&!(t.warm>0))return [];
  return compositeBars(c.guns.map(g=>at(g.pos)),at(c.focus),tv.norm(trialApply(trial.R,c.dir)),t.beamLen||c.rangeM,c,C.BOLT_COLORS[t.fire?.color]?.rgb||[255,70,50],Math.min(1,(t.warm||0)/t.beam.warmS),burn,t.beamHit);
+}
+// The composite beams of the craft that fly themselves, in both battles (trial.craftBeams, compositeBeamAdd): {c: Core's composite, place(): the craft's {pos, h, up or R}, or null once it is gone, u: the ship it burns on, vel, warm, left, len, hit}. A beam is drawn from where the craft is drawn; one that burns on a ship
+// is turned onto it, as the battle has it strike, and ends at its hull. They run by the trial's own time.
+function compositeBeamAdd(e){const l=trial.craftBeams||(trial.craftBeams=[]);if(l.length<24)l.push({t:trial.t,warm:0,left:e.c.burnS,...e});return e;}
+function compositeBeamsStep(){
+ const l=trial.craftBeams;if(!l?.length)return;for(const e of l){const dt=Math.max(0,trial.t-e.t);e.t=trial.t;if(e.glow>0){e.warm=Math.min(1,e.warm+dt/e.glow);if(e.warm>=1)e.glow=0;}else e.left-=dt;}
+ trial.craftBeams=l.filter(e=>e.left>0);
+}
+function compositeBeamBars(){
+ const out=[],P=trial.P;for(const e of trial.craftBeams||[]){const q=e.place();if(!q)continue;const R=q.R||trialFrame(q.h||[1,0,0],q.up||[0,1,0]),at=p=>tv.add(q.pos,trialApply(R,p)),f=at(e.c.focus);let d=tv.norm(trialApply(R,e.c.dir)),len=e.c.rangeM,hit=false;
+  if(e.u){const to=tv.sub(tv.add(spaceWorld(e.u),e.off||[0,0,0]),f),L=tv.len(to);if(!(e.glow>0)&&tv.dot(tv.norm(to),d)<.5)continue;/* it has broken away */if(!(e.glow>0)){d=tv.norm(to);const h=craftBoltHullHit(e.u,f,tv.add(f,d,L+e.u.p.len*.5));len=h?tv.len(tv.sub(h,f)):L;hit=true;}}
+  out.push(...compositeBars(e.c.guns.map(g=>tv.sub(at(g.pos),P)),tv.sub(f,P),d,len,e.c,C.BOLT_COLORS[e.c.color]?.rgb||[255,70,50],e.warm,!(e.glow>0),hit));}
+ return out;
 }
 function trialBeamBars(t){
  if(t.composite)return trialCompositeBars(t);
@@ -10289,8 +10303,8 @@ function trialRenderSets(){
  const b=trial.vbolts?.length||trial.cbolts?.length?[...trial.bolts,...(trial.vbolts||[]).filter(x=>!(x.delay>0)),...(trial.cbolts||[])]:trial.bolts,P=trial.P,K=7,bs=b.filter(q=>!q.solid),pos=new Float32Array(bs.length*K*3),col=new Uint8Array(bs.length*K*4),size=new Float32Array(bs.length*K);
  bs.forEach((q,i)=>{const d=tv.norm(q.vel);for(let k=0;k<K;k++){const j=i*K+k,s=k/(K-1),p=tv.add(tv.sub(q.pos,P),d,-q.len*s);pos.set(p,j*3);col.set([q.col[0],q.col[1],q.col[2],Math.round(235*(1-s*.7))],j*4);size[j]=q.size*(1-s*.55);}});
  view.setPoints('trialBolts',pos,col,size);
- const solid=b.filter(q=>q.solid),glow=trial.fx.filter(e=>e.solid);const beams=(trial.turrets||[]).filter(t=>t.beam&&!t.dead&&(t.warm>0||trial.t-(t.beamAt??-9)<1.2/C.CRAFT_BEAM.perS));if(solid.length||glow.length||beams.length||trial.standing?.length||trial.solidOn)trialSolidBars(solid,glow,beams,trial.standing);
- const now=performance.now()/1000,swDt=trial.swAt?Math.min(.1,now-trial.swAt):0;trial.swAt=now;
+ const solid=b.filter(q=>q.solid),glow=trial.fx.filter(e=>e.solid);const beams=(trial.turrets||[]).filter(t=>t.beam&&!t.dead&&(t.warm>0||trial.t-(t.beamAt??-9)<1.2/C.CRAFT_BEAM.perS));if(solid.length||glow.length||beams.length||trial.standing?.length||trial.craftBeams?.length||trial.solidOn)trialSolidBars(solid,glow,beams,trial.standing);
+ compositeBeamsStep();const now=performance.now()/1000,swDt=trial.swAt?Math.min(.1,now-trial.swAt):0;trial.swAt=now;
  const fires=[...(trial.battle?spaceFires(now):[]),...(trial.air0>0?trialEntryGlow(now):[]),...swFxPoints(trial.paused?0:swDt),...trialSwArcPoints(),...(trial.cord?.length?craftOrdPoints(P):[])],f=trial.ground||glow.length?trial.fx.filter(e=>!e.puff&&!e.solid):trial.fx,ms0=trial.battle?[...trial.missiles,...spaceMissileView()]:trial.missiles,nf=f.length+ms0.length*2+fires.length,fp=new Float32Array(nf*3),fc=new Uint8Array(nf*4),fs=new Float32Array(nf);
  fires.forEach((q,j)=>{const i=f.length+ms0.length*2+j;fp.set(q[0],i*3);fc.set(q[1],i*4);fs[i]=q[2];});
  f.forEach((e,i)=>{const k=e.life/e.max;fp.set(tv.sub(e.pos,P),i*3);fc.set([e.col[0],e.col[1],e.col[2],Math.round(255*Math.min(1,k*1.4)*(e.col[0]===150?.45:1))],i*4);fs[i]=e.size*(e.max>1?1.4-k*.6:e.col[0]===150?1.6-k*.8:1);});
@@ -10308,7 +10322,7 @@ function trialRenderSets(){
 // 2026-12-24 Bolts and muzzle glows with a color of their own are bars of light (gfx setBars). A heavy bolt covers all it has flown since the last picture. A short one is drawn where it was one picture
 // ago, so that the first one shows it leaving its muzzle. None begins behind its muzzle.
 function trialSolidBars(solid,glow,beams=[],standing=null){
- const P=trial.P,eye=view.eye(),bars=[];trial.solidOn=solid.length+glow.length+beams.length+(standing?.length||0)>0;for(const t of beams)bars.push(...trialBeamBars(t));for(const q of standing||[])bars.push(...beamBars(tv.sub(q.a,P),tv.sub(q.b,P),q.r,q.col,Math.min(1,q.left*5)));
+ const P=trial.P,eye=view.eye(),bars=[];trial.solidOn=solid.length+glow.length+beams.length+(standing?.length||0)>0;for(const t of beams)bars.push(...trialBeamBars(t));if(trial.craftBeams?.length){trial.solidOn=true;bars.push(...compositeBeamBars());}for(const q of standing||[])bars.push(...beamBars(tv.sub(q.a,P),tv.sub(q.b,P),q.r,q.col,Math.min(1,q.left*5)));
  for(const q of solid){const d=tv.norm(q.vel),gone=Math.max(.5,q.age*q.spd),one=q.spd*(trial.frameS||0),late=q.solid>1?0:gone-Math.max(Math.min(gone,q.len),gone-one),a=tv.add(tv.sub(q.pos,P),d,-late),tail=Math.min(q.solid>1?Math.max(q.len,one):q.len,gone-late);bars.push({a,b:tv.add(a,d,-tail),ra:q.size*.5,rb:q.size*.4,ka:1,kb:.7,col:q.col});}
  for(const e of glow){const c=tv.sub(e.pos,P),E=tv.sub(c,eye),p=tv.add(c,E,-.2*e.size/Math.max(1,tv.len(E)))/* a little toward the eye: the edge of the barrel does not cut into it */,k=Math.min(1,e.life/e.max*1.4);bars.push({a:p,b:p,ra:e.size*.5,rb:e.size*.5,ka:k,kb:k,col:e.col});}
  view.setBars?.('trialBars',bars);
@@ -12572,6 +12586,13 @@ function trialSwFire(selection=trial.swSelect??'all'){
 function trialSwBeamCheck(){trialSwSyncFrame();}
 
 // The views' record of superweapon shots: a beam is renewed each step it holds; the others fade on their own.
+// A craft's composite beam in the computed battle (Core compositeStep): one event a step while it glows and while it burns. What is drawn runs on between the steps.
+function compositeShotFx(s,byId){
+ const a=byId.get(s.from),c=a?.p?.composite;if(!c||a.manual)return;const l=trial.craftBeams||(trial.craftBeams=[]);let e=l.find(e=>e.from===a.id);
+ if(!e){e={c,from:a.id,glow:s.mode==='warm'?c.warmS:0,warm:s.mode==='warm'?0:1,place:()=>a.dead?null:{pos:spaceWorld(a),R:spaceRotU(trial.battle.E,a)}};e=l[l.push({t:trial.t,left:SPACE_RULES.step*1.6,...e})-1];}
+ if(s.mode==='warm')return;if(e.glow>0||!e.lit){e.lit=true;const at=spaceWorld(a);sndAt(sndPick('superlaser','turbolaser_heavy'),at,{gain:.9,pitch:1.5,near:900,far:24000});}
+ e.glow=0;e.warm=1;e.left=SPACE_RULES.step*1.6;e.u=s.to?.length?byId.get(s.to[0])||null:null;
+}
 function swShotFx(s,byId){
  const a=byId.get(s.from),w=a?.p?.sw?.[s.i];if(!a||!w)return;trial.swfx=trial.swfx||[];
  if(s.mode==='beam'){const e=trial.swfx.find(e=>e.from===a.id&&e.i===s.i&&e.mode==='beam');if(e){e.life=SPACE_RULES.step*1.6;e.to=s.to[0];e.free=!s.to.length;e.distance=s.distance;e.axis=s.axis;return;}}
@@ -12944,8 +12965,8 @@ function spaceShotEmitter(a,t,index,ion=false,sourceFit,sourceMuzzle){
 function spaceShots(shots){
  shots=shots.flatMap(s=>s.packets?.length?s.packets.map(p=>({...s,...p,packets:undefined})):s);
  const B=trial.battle,byId=new Map(B.b.units.map(u=>[u.id,u]));
- for(const s of shots)if(s.sw)swShotFx(s,byId);
- for(const s of shots){if(s.sw)continue;const a=byId.get(s.from),t=byId.get(s.to);if(!a||!t||a.manual)continue;
+ for(const s of shots)if(s.sw)swShotFx(s,byId);else if(s.composite)compositeShotFx(s,byId);
+ for(const s of shots){if(s.sw||s.composite)continue;const a=byId.get(s.from),t=byId.get(s.to);if(!a||!t||a.manual)continue;
   // v20.6 A salvo: the whole broadside leaves the ship at once (many bolts within a moment, and a heavier report).
   const sv=!!s.salvo&&!s.ff,n0=sv?C.clamp(Math.round((s.gun||0)/30),6,48):C.clamp(Math.round((s.gun||0)/30),s.gun>0?1:0,6),n=s.bolt?Math.max(1,n0):n0;if(n){const at=spaceWorld(a),o={gain:sv?.95:.7,...sndGunRange(a.p.len)};o.fac=sndFac(a);sndAt(sndSalvo(s,a.p.len),at,o);if(sv&&a.p.len>250)sndAt(sndPick('turbolaser_heavy','turbolaser'),at,{...o,pitch:.85});}
   // v27 A damage-carrying bolt scatters as its own gun band does: Core's hit chance is the band-weighted mix (fleetFire), so each
@@ -16521,6 +16542,8 @@ function voyDrawTac(ctx, W, H) {
   if(x.mode==='beam'&&(x.k==='sbeam'||x.k==='slaser')){if(!voyContactFix(a))continue;const w0=a.p.sw?.[x.i],origin=x.origin||C.swMuzzle(a,w0),axis=x.axis||C.swAxis(a,w0),end=x.end||C.add(origin,C.mul(axis,x.distance??C.swRange(a,w0))),p0=P(origin),p1=P(end);ctx.strokeStyle=x.k==='slaser'?`rgba(110,255,140,${al.toFixed(2)})`:`rgba(255,120,90,${al.toFixed(2)})`;ctx.lineWidth=x.k==='slaser'?5:4;if(x.k==='slaser'){/* the tributaries: from the dish (drawn at the ship's mark) to the focus */const q=P(origin),dx=q[0]-pa[0],dy=q[1]-pa[1],l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,h=Math.max(5,l*.9);ctx.lineWidth=1.5;ctx.beginPath();for(const k of [-1,-.5,.5,1]){ctx.moveTo(pa[0]+nx*h*k,pa[1]+ny*h*k);ctx.lineTo(q[0],q[1]);}ctx.stroke();ctx.lineWidth=5;}ctx.beginPath();ctx.moveTo(...p0);ctx.lineTo(...p1);ctx.stroke();ctx.lineWidth=1;continue;}
   for (const id of x.to || []) { const b = byId.get(id), bt = voyContactPos(b); if (!b || !bt) continue; const pb = P(bt); ctx.strokeStyle = ion ? `rgba(170,150,255,${al.toFixed(2)})` : `rgba(255,${x.mode === 'pulse' ? 230 : 120},90,${al.toFixed(2)})`; ctx.lineWidth = x.mode === 'pulse' ? 6 : 4; ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke(); ctx.lineWidth = 1; }
  }
+ // 2026-12-27 A squadron's composite beams.
+ for (const x of w.craftBeams || []) { const age = w.time - x.t;if (x.sys !== sys || !(age >= 0 && age <= 1.5)) continue;const p0 = P(x.pos), p1 = P(x.end), al = 1 - age / 1.5; for (const [lw, c] of [[5, '255,90,60'], [2, '255,240,190']]) { ctx.strokeStyle = `rgba(${c},${al.toFixed(2)})`; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.stroke(); } ctx.lineWidth = 1; }
  // Missiles.
  for (const m of w.missiles) { if (m.sys !== sys || m.n <= 0) continue; const p = P(m.pos); ctx.fillStyle = m.ion ? '#d8ecff' : m.side === 0 ? '#bdf3ff' : '#ffd2a8'; ctx.beginPath(); ctx.arc(p[0], p[1], 1.6 + Math.min(2, m.n / 6), 0, Math.PI * 2); ctx.fill(); }
  // Ships: a wedge along the heading, sized by length (never smaller than a mark).
@@ -17890,7 +17913,7 @@ function voyPilotThreats() {
 // The craft view's state for this battle view: each squadron's craft (formation place, position) and those drawn
 // last frame, kills already drawn (the gunnery's own), attack runs being flown, the craft still falling, ordnance.
 function voyCf(B, w) {
- if (!B.cf) B.cf = {sq: new Map(), leads: new Map(), iv: new Map(), done: new Set(), ghosts: [], runs: [], ord: [], runT: w?.time ?? 0, t: performance.now(), f: 0, snd: 0, ct: 0};
+ if (!B.cf) B.cf = {sq: new Map(), leads: new Map(), iv: new Map(), done: new Set(), ghosts: [], runs: [], ord: [], runT: w?.time ?? 0, beamT: w?.time ?? 0, t: performance.now(), f: 0, snd: 0, ct: 0};
  trial.cbolts = trial.cbolts || [];trial.cord = B.cf.ord;return B.cf;
 }
 // v22 The squadron selected in the view: the one the camera follows, else the one last tapped (for a while).
@@ -17948,6 +17971,13 @@ function voySqCamera(B, w, cf) {
 // Fire as the battle has it: squadrons in a dogfight shoot at the squadron they fight, squadrons on an attack run
 // strafe (and bombers drop their torpedoes and bombs on) the ship they attack as the battle lands it, and ships
 // whose point defence is on craft fire at them.
+// 2026-12-27 The composite beams a squadron's craft burn on a ship (Core w.craftBeams), each from the craft as it is drawn: a short glow, then the burn. The battle lands all of a burn in the step it lights.
+function voyCompositeFx(B, w, sys, cf) {
+ const since = cf.beamT;for (const x of w.craftBeams || []) { if (x.sys !== sys || x.t <= since) continue;cf.beamT = Math.max(cf.beamT, x.t);const s = w.squads.get(x.sq), u = w.units.get(x.to), m = cf.sq.get(x.sq)?.list, c = R.CRAFT[s?.craft]?.composite;if (!c || !u || !m?.length) continue;
+  const n = Math.min(x.n, m.length, 12);
+  for (let i = 0; i < n; i++) { const a = m[(i + (cf.beamN || 0)) % m.length], k = a.cid || i, r = u.p.len * .12;compositeBeamAdd({c, u, glow: .5 + (i % 4) * .15, off: [((k * 7) % 5 - 2) / 2 * r, ((k * 3) % 3 - 1) * r * .2, ((k * 11) % 5 - 2) / 2 * r], place: () => a.alive === false || a.f !== cf.f ? null : {pos: a.pos, h: a.h, up: a.up}}); }
+  cf.beamN = (cf.beamN || 0) + n;sndAt(sndPick('superlaser', 'turbolaser_heavy'), m[0].pos, {gain: .9, pitch: 1.5, near: 900, far: 24000}); }
+}
 function voyCraftFire(B, w, sys, cf, fdt, eye) {
  if (trial.paused) return;
  const jobs = {df: [], runs: [], pd: []};
@@ -17962,6 +17992,7 @@ function voyCraftFire(B, w, sys, cf, fdt, eye) {
  for (const x of w.craftRuns || []) if (x.sys === sys && x.t > since) { cf.runs.push({sq: x.sq, to: x.to, left: 1.6, first: true, noOrd: Array.isArray(x.ord) || 'ord' in x}); cf.runT = Math.max(cf.runT, x.t); }
  for (const r of cf.runs) { r.left -= fdt;const s = w.squads.get(r.sq), u = w.units.get(r.to), m = cf.sq.get(r.sq)?.list;if (!s || !u || !m?.length || r.left <= 0) { r.left = 0; continue; } jobs.runs.push({s, r, m, u, fire: false, c: R.CRAFT[s.craft], key: s.craft, col: voyBoltCol(w, s.side), gun: craftGun(w, s)}); }
  cf.runs = cf.runs.filter(r => r.left > 0);
+ voyCompositeFx(B, w, sys, cf);
  // point defence at craft from every ship firing it (the flown ship's own batteries are its turrets)
  for (const u of R.systemUnits(w, sys)) { if (u.manual || !R.alive(u) || u.out || w.time - (u.pdAt ?? -99) > 1 || !u.pdOn) continue; const m = cf.sq.get(u.pdOn)?.list;if (m?.length) jobs.pd.push({u, m, col: voyBoltCol(w, u.side)}); }
  craftFx(B, cf, fdt, eye, jobs);
