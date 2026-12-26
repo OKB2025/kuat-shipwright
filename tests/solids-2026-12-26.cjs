@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),cryp
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),read=f=>fs.readFileSync(path.join(root,f),'utf8'),MARK='surfaceCopyIdentity, surfaceCaptureConfig,';
 function load(before=''){
  const cx=vm.createContext({console});if(before)vm.runInContext(before,cx);for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js'])vm.runInContext(read(f),cx,{filename:f});
- const src=read('js/core.js');assert.equal(src.split(MARK).length,2);vm.runInContext(src.replace(MARK,MARK+' SOLIDS:{solidMesh,SOLID_NONE,solidCommon,solidJoined,solidLeft,structuralAdded,meshVolume,structuralMaterial,surfacePatches,solidMeshArea},'),cx,{filename:'js/core.js'});
+ const src=read('js/core.js');assert.equal(src.split(MARK).length,2);vm.runInContext(src.replace(MARK,MARK+' SOLIDS:{solidMesh,SOLID_NONE,solidCommon,solidJoined,solidLeft,structuralAdded,meshVolume,structuralMaterial,engineSupportMaterial,surfacePatches,solidMeshArea},'),cx,{filename:'js/core.js'});
  return {C:vm.runInContext('Core',cx),cx,...vm.runInContext('Core.SOLIDS',cx)};
 }
 const K=load(),near=(a,b,why='',e=1e-6)=>assert.ok(Math.abs(a-b)<=Math.max(e,Math.abs(b)*e),`${why}: ${a} against ${b}`);
@@ -50,6 +50,11 @@ test('a structure of overlapping bodies weighs and shows its one outside; faces 
  const s=design(K),p=mesh(K,s,[100,100,0],[20,20,20],[[[-.5,-.5,-.5],[.1,.5,.5]],[[-.1,-.5,-.5],[.5,.5,.5]]]);near(K.C.partVolume(p),8000,'its volume',1e-5);
  const st=K.C.computeStats(s);near(st.volume,8000,'the ship',1e-5);near(outside(K,s),2400,'its outside',1e-5);
  const q=K.C.placePart(s,'struct',[120,100,0],[20,20,20],{form:'box'},false);assert.ok(q?.id);const two=K.C.computeStats(s);near(two.volume,16000,'a second beside it',1e-5);near(outside(K,s),4000,'the faces they touch by are not outside',1e-5);
+});
+test('the bundled Dreadnaught: two structures that were counted as nothing, and engine mount supports that all stand free',()=>{
+ const zlib=require('node:zlib'),d=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/dreadnaught/design.json.gz'))));delete d.structuralMaterial;
+ const s=K.C.deserialize(vm.runInContext('('+JSON.stringify(d)+')',K.cx));K.C.remount(s);const M=K.structuralMaterial(s);for(const id of [487,493])near(M.envelopeVolumes.get(id),548.16,'structure '+id,1e-4);
+ const E=K.engineSupportMaterial(s);assert.equal(E.length,5);for(const e of E)near(e.volume,e.geometry.volume,'support '+e.part.id,1e-7);near(E.reduce((n,e)=>n+e.volume,0),111554.38,'together',1e-6);
 });
 test('where WebAssembly cannot run, the older calculation stands in with the same figures',()=>{
  const old=load('delete globalThis.WebAssembly;');const A=own(old,box([0,0,0],[10,10,10]));assert.equal(old.solidMesh(A),old.SOLID_NONE);
