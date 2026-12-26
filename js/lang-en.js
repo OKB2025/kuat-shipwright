@@ -7116,6 +7116,7 @@ root.KS_EN={
   "設計図の文字列を貼り付ける": "Paste design data",
   "見本は全区画を編集できます。大型艦は準備に時間がかかります。": "All example compartments are editable. Large ships take longer to prepare.",
   "小型機の見本（スターファイター・小型艇）": "Small Craft Examples (Starfighters and Small Vessels)",
+  "地上車両の見本": "Ground Vehicle Examples",
   "もう1隻": "Add Another Ship",
   "随伴艦をすべて外す": "Remove All Escorts",
   "設計中の艦": "Current Design",

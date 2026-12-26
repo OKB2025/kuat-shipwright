@@ -147,6 +147,17 @@
 
 Providence と Invisible Hand のファイルに入っている原作モデルの作者表示（lolqeeeeeeeeee、CC BY 4.0）は、設計としては保存されない。同じモデルと作者は、`index.html` の使用素材の一覧に以前から載っている。
 
+## 地上車両 2 両（2026-12-26）
+
+ユーザー「AT-ATと合わせて作例として実装させてみて。ATATはだいぶ重装甲にしておいて」。
+
+| キー | 受け取ったファイル | 名前（英語） |
+| --- | --- | --- |
+| `at_at` | ユーザーが 2026-12-24 に貼り付けた AT-AT の設計（関節・旋回台を足して渡し済みのもの） | AT-AT All Terrain Armored Transport |
+| `at_st` | AT-ST.json | AT-ST All Terrain Scout Transport |
+
+変えたのは、名前と、AT-AT の装甲の値だけ（部品は動かしていない）。「車両」として一覧に出し、航空隊には入れない。くわしくは [walker-examples-2026-12-26.md](walker-examples-2026-12-26.md)。
+
 ## テストへの影響
 
 作例のキー（`cr90`・`imperial` など）や `YardFleetData` を使うテストは、作例が来るまで失敗する。失敗は作例が 0 隻であることによるもので、テストは飛ばさず、そのまま記録する（記録は PR #139 の説明と `/tmp/ks-verify/20261205-empty-examples/` の全テストの結果）。

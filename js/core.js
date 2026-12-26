@@ -13435,6 +13435,40 @@ function localFieldCoverOf(p){
 function localFieldMeetSpread(u,E,fw,ctx){if(!(E>0)||!localFieldState(u))return 0;const T=localFieldCoverOf(u.p);let kept=0;
  for(let f=0;f<6;f++){if(!(fw[f]>0))continue;for(const g of T[f]){let e=E*fw[f]*g.share;for(const i of g.fields){if(!(e>0))break;const r=localFieldMeet(u,i,e,ctx);kept+=e-r;e=r;}}}
  return kept;}
+// 2026-12-26 (user「ATATはだいぶ重装甲にしておいて」) A shot on a craft that has plating of its own (one on a craft without any takes the section it strikes, as before; the same was true of one with
+// a metre of armor). What is left behind the struck skin goes on in the shot's own direction and meets what lies on that line: the plating and the bodies that are armor themselves (worn as a
+// ship's) and the modules. The section is lost with the chance that is the share of the shot's energy that gets to the first module inside. What is left behind the last plate tears the frames of
+// the section (hullStructure's toughness, half of the section's mass, its plating with it as in a ship: about 1,750 kt in a section of the AT-AT, 15 kt in one of the AT-ST), and when they are gone
+// the section is too: a small one goes with the first shot that gets in, as before. (In a ship of 60 m and more a shot bores a narrow way through the frames instead: combatPenetrate.) A gun or a sensor struck by itself is only wrecked. A craft has no vital box and no armored partitions on that line.
+function craftPlated(p){const P=p?.surface?.patches;return !!P?.length&&(!!surfacePlatedSkin(P).bvh||!!surfaceSolids(p));}
+// L: how the shot met the skin (surfaceLastHit), E: what is left of it. Returns {n: how many shots of that size it is, chance: of losing the section by what got inside, gone: the frames are}.
+function craftShotOn(ctx,u,o,hit,L,E,shot,Q){
+ const p=u.p,e=shot>0?shot:L.energy||E,A=holeArea(e),PT=combatPlates(p),sec=u.sec[L.section],mods=p.modules||[],FR=p.partitions?.frame||[Math.max(1,p.len||1),hullHalf(p)[1],hullHalf(p)[2]],back=Math.max(.03,Math.max(p.len||1,p.width||1)*1e-6);
+ const at=L.point/* a thin plate that lies on a thicker one may end within it: both are met from the struck point on */,d=norm(Array.isArray(hit.dir)?hit.dir:L.before?.dir||mul(p.surface.patches.find(q=>q.id===L.patch)?.normal||L.point,-1)/* not known: square on */),line=[],path=[],plates=[];let n=L.shots>0?L.shots:E/e,left=E/n,frame=0,armor=0,armorLeft=1,chance=null,fire=false,boom=null;const shots=(L.energy||E)/e;
+ const skin=surfacePlatedSkin(p.surface.patches),solids=surfaceSolids(p);
+ if(skin.bvh){let from=L.before?0:back,k=0;for(;k<64;k++){const h=rayBVH(skin.bvh,surfaceAdd(at,d,from),d);if(!h)break;const t=from+h.t,g=skin.rows[skin.own[h.i]][0];from=t+1e-3;const cos=-dot(h.n,d);if(g.body||!(cos>1e-9))continue;const open=g.open?plateOpeningAt(g.open,h.p):null,row=PT.byPatch.get(g);if(row)line.push({t,row,l:g.armor.thickness*(1-(open?.k||0))/cos});}}
+ if(solids)for(const x of surfaceSolidWays(solids,at,d,Infinity)){if(x.host===L.before?.own&&!(x.from>back))continue;/* bored as the struck skin */const row=PT.byId.get(x.host+':body');if(row)line.push({t:x.from,row,l:(x.to-x.from)*(1-(surfaceSolidOpening(solids,x.i,surfaceAdd(at,d,x.from),surfaceAdd(at,d,x.to))?.k||0))});}
+ const outside=new Set((p.surface.devices||[]).filter(q=>q.external).map(q=>q.module));mods.forEach((m,i)=>{if(m.k==='weapon'||m.k==='sensor')outside.add(i);});if(L.via>=0)line.push({t:0,i:L.via})/* the struck part itself */;let body=!(L.via>=0&&L.patch==null&&outside.has(L.via))/* not a dome that stands clear of the skin; a shot into a gun's opening is in the hull */;
+ mods.forEach((m,i)=>{if(m.k==='hull'||i===L.via)return;const c=[((m.at??.5)-.5)*FR[0],(m.y??0)*FR[1],(m.z??0)*FR[2]],h=Math.cbrt(modVol(p,m))/2;let a=0,b=Infinity;for(let k=0;k<3;k++){const q=c[k]-at[k];if(Math.abs(d[k])<1e-9){if(Math.abs(q)>h)return;continue;}const s=(q-h)/d[k],r=(q+h)/d[k];a=Math.max(a,Math.min(s,r));b=Math.min(b,Math.max(s,r));}if(a<b)line.push({t:a,i});});
+ for(const x of line.sort((a,b)=>a.t-b.t)){if(!(left>0)||!(n>0))break;
+  if(x.row){const s=plateState(u,x.row.id,ctx.time),was=s?.integrity;body=true;if(!(was>0)||!(x.l>0))continue;const met=n*was,r=boreLayer(left,met,A,x.row.dens,x.l,x.row.vol*was);s.integrity=plateWorn(ctx,u,x.row,was,Math.max(0,was-r.volume/x.row.vol));s.at=ctx.time;armor+=x.l;armorLeft=s.integrity;plates.push({id:x.row.id,name:x.row.name,before:+was.toFixed(3),after:+s.integrity.toFixed(3)});
+   if(r.left>0)left=((n-met)*left+met*r.left)/n;else if(n>met)n-=met;else left=0;continue;}
+  const m=mods[x.i],V=modVol(p,m),before=u.mods[x.i],enter=left*n,crew=u.crew;if(chance==null&&!outside.has(x.i)){const f=clamp(left*n/(e*shots),0,1)/* of each shot that struck, those the plates stopped among them */;chance=shots>1?1-Math.pow(1-f,shots):shots*f;body=true;}const b=boreLayer(left,n,A,modDens(m),Math.cbrt(V),V*(1-PEN.destroyed*(1-before))),res=combatModuleDamage(ctx,u,x.i,b.absorbed,Q,'shot',enter,n);if(res?.fire)fire=true;if(res?.boom)boom=res.boom;
+  path.push({i:x.i,name:m.name,k:m.k,dmg:b.absorbed,enter,crewLost:Math.max(0,Math.round(crew-u.crew)),before:+before.toFixed(3),after:+u.mods[x.i].toFixed(3),y:m.y??0,z:m.z??0,at:m.at??.5});left=b.left;}
+ if(body&&left>0&&n>0&&sec.s>0){frame=Math.min(sec.s,left*n);sec.s-=frame;}
+ return {n:shots,chance:chance??0,gone:!(sec.s>0),rec:path.length?{sec:L.section,face:L.face,E,frame,path,fire,boom,out:left*n-frame,...(armor>0?{armor,armorLeft}:{}),...(plates.length?{plates}:{})}:null};
+}
+// o: the step's fire, hits: those of its hits that struck the hull (none: fire whose place is not known comes in square on to one plate, drawn by the faces it comes from and their areas), face: the shares of
+// the six faces. Returns the section that is lost, or -1. One number is drawn for the step, for all its shots together: parts of one shot are its possible places (their chances
+// add up; parts that make more than one shot count as that many of their mean), whole shots each have their own chance.
+function craftPlatingMet(ctx,u,o,hits,hullHit,shot,Q,face){
+ if(!hits.length){const rows=u.p.surface.patches.filter(q=>q.exposed&&q.triangles?.length>=9),w=q=>q.area*(Math.max(0,q.normal[0])*face[0]+Math.max(0,-q.normal[0])*face[1]+Math.max(0,q.normal[2])*face[2]+Math.max(0,-q.normal[2])*face[3]+Math.max(0,q.normal[1])*face[4]+Math.max(0,-q.normal[1])*face[5]),all=rows.reduce((n,q)=>n+w(q),0);
+  let r=ctx.rand()*all,q=rows[0];for(const x of rows){if(!(w(x)>0))continue;q=x;r-=w(x);if(r<0)break;}if(q){const d=mul(q.normal,-1),shell=surfaceShellBVH(u.p);let point=[0,1,2].map(i=>(q.triangles[i]+q.triangles[i+3]+q.triangles[i+6])/3);if(shell){const a=surfaceAdd(point,d,-2*surfaceReach(u.p,shell).far),t=surfaceWayIn(u.p,shell,a,d)??surfaceMeet(u.p,shell,a,d);if(t!=null)point=surfaceAdd(a,d,t);}/* what stands before the place is struck first (the head and the neck before the breast) */hits=[{point,dir:d,direct:hullHit}];}}
+ const w=h=>Math.max(0,h.direct||0)+Math.max(0,(h.energy||h.hull||0)-(h.ion||0)),all=hits.reduce((n,h)=>n+w(h),0);let gone=-1,safe=1,part=0,parts=0,at=-1,most=0,recs=0;
+ for(const hit of hits){const E=all>0?hullHit*w(hit)/all:0;if(!(E>0))continue;u.surfaceLastHit=null;const left=surfaceHit(ctx,u,hit.point,E,'shot',false,hit.dir);let L=u.surfaceLastHit;if(!(left>0))continue;
+  if(!L?.handled)L={...surfaceHitSide(u,hit.point,mul(hit.dir||hit.point,-1)),point:hit.point.slice(),energy:E,thickness:0,integrity:1,before:{from:hit.point.slice(),dir:hit.dir}}/* no skin was found there: it is struck without any */;
+  const q=craftShotOn(ctx,u,o,hit,L,left,shot,Q);if(q.rec&&recs++<3)combatHitRecord(ctx,u,o,q.rec,L);if(q.gone&&gone<0)gone=L.section;if(q.chance>most){most=q.chance;at=L.section;}if(q.n<1){part+=q.chance;parts+=q.n;}else safe*=1-q.chance;}
+ const lost=1-safe*(1-(parts>1?1-Math.pow(1-part/parts,parts):part));if(gone<0&&lost>0&&ctx.rand()<lost)gone=at;return gone;}
 function combatResolve(ctx,u,o,dt,s){
  const p=u.p,DMG=ctx.damage??1,N=u.sec.length,Z=combatZones(p,N),Q=hullBreakTT(p)*COMBAT.quantum;
  heatTick(ctx,u,dt);
@@ -13487,9 +13521,10 @@ function combatResolve(ctx,u,o,dt,s){
  // face it does not stand, and fire from inside it or a round meets none. A shot that came through there takes the section as with no field
  // up (the share `bare`; a whole shot is drawn by it). It asked only whether the field was up, so a craft struck from behind with its field
  // facing ahead took the armour's spread.
- if(hullHit>0&&!u.dead&&craftUnit(u)&&(!(u.shield>0)||bare>=1-1e-9||bare>0&&ctx.rand()<bare)){const struck=h=>h.point&&((h.direct||0)>0||(h.energy||h.hull||0)>(h.ion||0)),lk=received.leakByKey||{},came=h=>(h.direct||0)>0||h.shieldKey==null||!(u.shield>0)||(lk[h.shieldKey]??1)>0/* physics re-review 2026-12-04: a hit the field kept is not where the shot struck */,pointHit=o.hits?.find(h=>struck(h)&&came(h))||o.hits?.find(struck);let si;
-  if(pointHit)si=Math.floor(combatZoneAt(p,pointHit.point,hullHalf(p))/6);else{const weights=oh.zw?.some(w=>w>0)?oh.zw:Z.A;let pick=ctx.rand()*weights.reduce((n,w)=>n+w,0);const zone=weights.findIndex(w=>(pick-=w)<0);si=Math.floor(Math.max(0,zone)/6);}
-  si=clamp(si|0,0,N-1);if(!u.secLost.includes(si)){ctx.ev(u,`${SECTION_NAMES[si]||'区画'}に被弾`);combatSectionLost(ctx,u,si);combatStatus(ctx,u);}return;}
+ if(hullHit>0&&!u.dead&&craftUnit(u)&&(!(u.shield>0)||bare>=1-1e-9||bare>0&&ctx.rand()<bare)){const struck=h=>h.point&&((h.direct||0)>0||(h.energy||h.hull||0)>(h.ion||0)),lk=received.leakByKey||{},came=h=>(h.direct||0)>0||h.shieldKey==null||!(u.shield>0)||(lk[h.shieldKey]??1)>0/* physics re-review 2026-12-04: a hit the field kept is not where the shot struck */,met=o.hits?.some(h=>struck(h)&&came(h))?h=>struck(h)&&came(h):struck,pointHit=o.hits?.find(met);let si;
+  const plated=typeof craftPlated==='function'&&craftPlated(p);/* 2026-12-26 */if(plated){si=craftPlatingMet(ctx,u,o,(o.hits||[]).filter(met),hullHit,shot,Q,oh.face?.some(v=>v>0)?oh.face:Z.faceShare);if(u.dead)return;}
+  else if(pointHit)si=Math.floor(combatZoneAt(p,pointHit.point,hullHalf(p))/6);else{const weights=oh.zw?.some(w=>w>0)?oh.zw:Z.A;let pick=ctx.rand()*weights.reduce((n,w)=>n+w,0);const zone=weights.findIndex(w=>(pick-=w)<0);si=Math.floor(Math.max(0,zone)/6);}
+  if(plated&&si<0){hullHit=0;o={...o,hits:[]};}/* its armor has taken the step's fire; fires, crew and the rest go on as in any step */else{si=clamp(si|0,0,N-1);if(!u.secLost.includes(si)){ctx.ev(u,`${SECTION_NAMES[si]||'区画'}に被弾`);combatSectionLost(ctx,u,si);combatStatus(ctx,u);}else if(plated)combatStatus(ctx,u);return;}}
  const surfaceZones=!!p.surface?.patches?.length;let recs=0;
  // S-18: the energy share of hullHit when no hit carries a point (the fire that leaked through the main field, and the energy fire from inside
  // it within direct); those meet the local fields by where they land (below), not by a point.
@@ -22653,6 +22688,13 @@ const MOTION=Object.freeze({
  // knee bent by some 25°, and straightens under the load. The body stays level, leans a little away from the raised leg, and goes about half again as fast while a front leg swings as after it has landed.
  // ★ Another size: the same share of the hips' height, and the cycle by its square root (as a pendulum's).
  walk:Object.freeze({stride:.6,period:4/Math.sqrt(13.6),swing:.18,swingLegs:.72,lift:.075,flex:24,hold:.38,surge:.42,roll:.8,pitch:.3,start:1.4,stop:.35/* cycles to come to the full walk, and to stop from it */,slow:.55,turn:3.6,near:.02,margin:.004}),
+ // 2026-12-26 (user「AT-STのこの歩き方も出来るようにして」, with a recording of a walking AT-ST): how a walker on two legs goes, for every design with two. Measured from that recording, the hips taken as 5.89 m up, as in the user's design:
+ // a cycle of 2.0 s (1.8 to 2.05 in four shots), some .24 of it from the heel's rising to the landing, so both feet stand for half of the time and never both are in the air; a stride of about .78 of the hips' height; the shank lands some 23° ahead
+ // of the plumb line and leaves some 22° behind it. The heel rises first, over a toe that stays (toe: until this share of the step), the foot droops most at tipped (tip: °) and is flat again before it lands (flat). The body rises and falls with
+ // every step by .07 of the height (bob: half of it), highest at high in the step and lowest soon after the landing (falls: share of the way from top to top); it goes over to the foot that has just landed (sway, after: cycles later);
+ // the hip of the leg behind stands higher (roll: °) and the head stays level. It goes on in surges, slowest after the landing (surge).
+ // ★ By eye: tip and lift, how deep it walks (crouch) and how far it leans ahead (pitch), how near above its knees it goes (over), how soon it comes over its feet again (settle: cycles), how far out a foot may go round the other (wide) and how soon after its toe has left the ground (aside: 1 / share of its way).
+ pair:Object.freeze({stride:.78,period:2/Math.sqrt(5.89),swing:.24,swingLegs:.48,lift:.03,flex:24,hold:.38,surge:.35,roll:4.2,pitch:5,start:1.4,stop:.35,slow:.55,turn:3.6,near:.02,margin:.004,wide:.09,aside:4,toe:.36,tip:40,tipped:.5,flat:.92,over:.85,crouch:.06,bob:.036,high:.62,falls:.37,sway:.045,after:.12,settle:.3}),
  leg:Object.freeze({ankle:.35/* a last joint lower than this share of the leg's height is the foot's */,parallel:.984/* cos 10.3°: the side a hip is set on may slope a little */,one:.02/* hinges nearer to each other than this share of the leg's height are one */,play:8/* ★ a hinge gives this many degrees sideways: legs that swing only fore and aft can still turn the vehicle */,ground:.03/* what comes this near the lowest point, in shares of the joints' height, stands on the ground */}),
  // A barrel that runs back at each shot (f.fire.recoil), measured from the recording's heavy guns: by about .35 of its length, and out again within .43 s (sooner when the next shot comes sooner).
  kick:Object.freeze({back:.35,time:.43,curve:.7}),
@@ -22682,7 +22724,7 @@ function mirrorMotion(q,ship,key,axis){
  remapMotionMembers(q,id=>ship.parts?.find(p=>p.id===id)?.[key],id=>ship.fits?.find(f=>f.id===id)?.[key]);
 }
 const Motion=(()=>{
- const RAD=Math.PI/180,W=MOTION.walk,I3=Object.freeze([1,0,0,0,1,0,0,0,1]),REST=Object.freeze({R:I3,t:Object.freeze([0,0,0])}),wrap=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<=-Math.PI)a+=2*Math.PI;return a;},ease=x=>x*x*x*(10-15*x+6*x*x);
+ const RAD=Math.PI/180,I3=Object.freeze([1,0,0,0,1,0,0,0,1]),REST=Object.freeze({R:I3,t:Object.freeze([0,0,0])}),wrap=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<=-Math.PI)a+=2*Math.PI;return a;},ease=x=>x*x*x*(10-15*x+6*x*x);
  const turn=(a,th)=>{const c=Math.cos(th),s=Math.sin(th),t=1-c,[x,y,z]=a;return [t*x*x+c,t*x*y+s*z,t*x*z-s*y,t*x*y-s*z,t*y*y+c,t*y*z+s*x,t*x*z+s*y,t*y*z-s*x,t*z*z+c];};
  const mat=(A,B)=>{const o=new Array(9);for(let c=0;c<3;c++)for(let r=0;r<3;r++)o[c*3+r]=A[r]*B[c*3]+A[3+r]*B[c*3+1]+A[6+r]*B[c*3+2];return o;};
  const ap=(R,v)=>[R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]],back=(R,v)=>[R[0]*v[0]+R[1]*v[1]+R[2]*v[2],R[3]*v[0]+R[4]*v[1]+R[5]*v[2],R[6]*v[0]+R[7]*v[1]+R[8]*v[2]],inv=R=>[R[0],R[3],R[6],R[1],R[4],R[7],R[2],R[5],R[8]];
@@ -22754,8 +22796,8 @@ const Motion=(()=>{
   const sole=links.map(l=>l.kind==='joint'&&l.parts.some(id=>{const p=byId.get(id);return isShapePart(p)&&box(p)[1]<=floor;})),down=links.map((_,i)=>!!kids[i]/* a barrel that recoils is none */&&beyond(i).some(j=>sole[j])),next=i=>sole[i]?[]:kids[i].filter(j=>links[j].kind==='joint'&&down[j]),deep=i=>{const n=next(i);return 1+(n.length?Math.min(...n.map(deep)):0);},chains=[];
   const way=(ids,i)=>{const n=next(i);if(n.length===1)way([...ids,i],n[0]);else if(n.length&&n.every(j=>deep(j)>1))for(const j of n)way([],j);else chains.push([...ids,i]);};links.forEach((l,i)=>{if(l.kind==='joint'&&l.parent<0&&down[i])way([],i);});
   chains.forEach(ids=>{const l={parts:beyond(ids[ids.length-1]).flatMap(j=>links[j].parts)};
-   const e=[Infinity,-Infinity,Infinity,-Infinity];let low=Infinity;for(const id of l.parts){const p=byId.get(id);if(!isShapePart(p)||box(p)[1]>floor)continue;let T;try{T=structTriangles(p);}catch(err){continue;}for(let k=0;k<T.length;k+=3)if(T[k+1]<=floor){low=Math.min(low,T[k+1]);e[0]=Math.min(e[0],T[k]);e[1]=Math.max(e[1],T[k]);e[2]=Math.min(e[2],T[k+2]);e[3]=Math.max(e[3],T[k+2]);}}
-   if(!(low<=floor))return;const leg=legOf(out,ids,{c:[(e[0]+e[1])/2,low,(e[2]+e[3])/2],r:Math.max(e[1]-e[0],e[3]-e[2])/2});if(!leg){flat++;return;}out.legs.push(leg);for(const id of l.parts)legParts.add(id);for(const j of ids){links[j].leg=true;for(const id of links[j].parts)legParts.add(id);}});
+   const e=[Infinity,-Infinity,Infinity,-Infinity],rim=[];let low=Infinity;for(const id of l.parts){const p=byId.get(id);if(!isShapePart(p)||box(p)[1]>floor)continue;let T;try{T=structTriangles(p);}catch(err){continue;}for(let k=0;k<T.length;k+=3)if(T[k+1]<=floor){low=Math.min(low,T[k+1]);e[0]=Math.min(e[0],T[k]);e[1]=Math.max(e[1],T[k]);e[2]=Math.min(e[2],T[k+2]);e[3]=Math.max(e[3],T[k+2]);rim.push([T[k],T[k+2]]);}}
+   if(!(low<=floor))return;const leg=legOf(out,ids,{c:[(e[0]+e[1])/2,low,(e[2]+e[3])/2],r:Math.max(e[1]-e[0],e[3]-e[2])/2,toe:(e[1]-e[0])/2,rim:outline(rim,(e[0]+e[1])/2,(e[2]+e[3])/2)});if(!leg){flat++;return;}out.legs.push(leg);for(const id of l.parts)legParts.add(id);for(const j of ids){links[j].leg=true;for(const id of links[j].parts)legParts.add(id);}});
   if(out.legs.length<2)out.why=flat?'axis':out.legs.length?'one':'ground';else if(ship.parts.some(p=>!legParts.has(p.id)&&!p.surfaceUnplaced&&box(p)[1]<=floor))out.why='other';
   return out;
  }
@@ -22794,94 +22836,143 @@ const Motion=(()=>{
  // Sets one leg's links so that its foot stands as F ({R,s}: the foot's turn and the place of its sole, in the body's own frame). Returns {err: how far off the sole stays, short: how much longer the leg would have to be (m), over: how far the
  // foot, kept level, turns past its joint's stop (°)}; loose (a foot in the air): the foot tips at the stop instead.
  function legSolve(rig,leg,F,T,ang,flex=0,loose=false){
-  let over=0;const E=leg.ankle>=0?add(F.s,ap(F.R,sub(leg.end,leg.foot.c))):F.s;let B=REST,goal=E;
+  let over=0,bent=0/* ° its ankle would have to turn to keep the foot so */;const E=leg.ankle>=0?add(F.s,ap(F.R,sub(leg.end,leg.foot.c))):F.s;let B=REST,goal=E;
   leg.lead.forEach((id,i)=>{const l=rig.links[id];let th=0;if(i===leg.lead.length-1){const d=sub(goal,l.o),along=mul(l.a,dot(d,l.a)),x=sub(d,along),A=dot(leg.n,x),C=dot(leg.n,cross(x,l.a)),h=Math.hypot(A,C);if(h>1e-9){const m=Math.atan2(C,A),s=Math.acos(clamp((dot(leg.n,sub(leg.end,l.o))-dot(leg.n,along))/h,-1,1)),a=wrap(m+s),b=wrap(m-s);th=clamp(Math.abs(a)<Math.abs(b)?a:b,l.lo*RAD,l.hi*RAD);}}
    const Q=turn(l.a,th);B=hinge(B,l.o,Q);goal=add(l.o,back(Q,sub(goal,l.o)));T[id]=B;ang[id]=th/RAD;});
   const d=sub(goal,leg.P[0]),dv=dot(d,leg.v),dw=dot(d,leg.n),play=MOTION.leg.play*RAD,v=(leg.P[leg.P.length-1][1]>leg.P[0][1]?1:-1)*Math.sqrt(Math.max(0,dv*dv+dw*dw-leg.w*leg.w)),tilt=leg.lead.length?0:clamp(wrap(Math.atan2(dw,dv)-Math.atan2(leg.w,v)),-play,play);
   const r=solveChain(leg.bones,leg.lim,[dot(d,leg.u),v],flex,leg.first);let A=tilt?hinge(B,leg.P[0],turn(leg.u,tilt)):B;leg.hinges.forEach((id,i)=>{A=hinge(A,leg.P[i],turn(leg.n,r.th[i]));T[id]=A;ang[id]=r.th[i]*leg.sign[i]/RAD;});
-  const tip=at(A,leg.end);if(leg.ankle>=0){const l=rig.links[leg.ankle],f=ap(F.R,leg.u),s=dot(l.a,leg.n)<0?-1:1,a=wrap(Math.atan2(dot(leg.v,f),dot(leg.u,f))-r.th.reduce((a,b)=>a+b,0))*s/RAD,b=clamp(a,l.lo,l.hi),Q=loose&&a!==b?mat(turn(leg.n,(b-a)*s*RAD),F.R):F.R;over=Math.abs(a-b);T[leg.ankle]={R:Q,t:sub(tip,ap(Q,leg.end))};ang[leg.ankle]=loose?b:a;}
-  return {err:len(sub(tip,E)),short:r.short,over};
+  const tip=at(A,leg.end);if(leg.ankle>=0){const l=rig.links[leg.ankle],f=ap(F.R,leg.u),s=dot(l.a,leg.n)<0?-1:1,a=wrap(Math.atan2(dot(leg.v,f),dot(leg.u,f))-r.th.reduce((a,b)=>a+b,0))*s/RAD,b=clamp(a,l.lo,l.hi),Q=loose&&a!==b?mat(turn(leg.n,(b-a)*s*RAD),F.R):F.R;over=Math.abs(a-b);bent=a;T[leg.ankle]={R:Q,t:sub(tip,ap(Q,leg.end))};ang[leg.ankle]=loose?b:a;}
+  return {err:len(sub(tip,E)),short:r.short,over,bent};
+ }
+ // 2026-12-26 The outline of a sole from above: its outermost points, one for every 10° round its middle x, z; and how far it reaches ahead, aft, to starboard and to port once it is turned by yaw.
+ const outline=(p,x,z)=>Array.from({length:36},(_,i)=>{const a=Math.cos(i*10*RAD),b=Math.sin(i*10*RAD);let best=null,far=-Infinity;for(const q of p){const d=q[0]*a+q[1]*b;if(d>far){far=d;best=q;}}return [best[0]-x,best[1]-z];});
+ const spread=(rim,yaw)=>{const c=Math.cos(yaw),s=Math.sin(yaw),o=[0,0,0,0];for(const [x,z]of rim){const a=x*c+z*s,b=z*c-x*s;o[0]=Math.max(o[0],a);o[1]=Math.max(o[1],-a);o[2]=Math.max(o[2],b);o[3]=Math.max(o[3],-b);}return o;};
+ // 2026-12-26 A foot of a two-legged walker with its heel raised by tip (radians) over its toe, which stays where it is; higher yet where its ankle, at its stop, asks for that (a leg far behind). F: the foot as it would stand flat.
+ function tread(rig,leg,F,tip,T,ang,flex=0,loose=false){
+  if(leg.ankle<0||!(leg.foot.toe>0))return legSolve(rig,leg,F,T,ang,flex,loose);const at0=[leg.foot.toe,0,0],most=60*RAD,go=(a,l=false)=>{const Q=turn([0,0,-1],a),R=mat(F.R,Q);return legSolve(rig,leg,a?{R,s:add(F.s,ap(F.R,sub(at0,ap(Q,at0))))}:F,T,ang,flex,l);};
+  let r=go(tip,false);const l=rig.links[leg.ankle];
+  if(tip>0&&(r.over>1e-6||r.err>1e-3)){/* its ankle or its knee does not turn so far: as high as they go */const q=go(0),less=Math.sign(r.bent-q.bent),far=o=>o.err>q.err+1e-3||(less>0?o.bent>l.hi+1e-6:o.bent<l.lo-1e-6);if(far(r)&&!far(q)){let a=0,b=tip;for(let i=0;i<14;i++){const m=(a+b)/2;if(far(go(m)))b=m;else a=m;}r=go(a);tip=a;}else r=go(tip);}
+  if(!(r.over>1e-6))return r;
+  const side=r.bent>l.hi?1:-1,past=q=>side>0?q.bent-l.hi:l.lo-q.bent/* ° beyond its stop, below 0 short of it */;
+  let a=tip,g=past(r),b,v=g,q=null;for(let i=0;i<8&&v>1e-6&&(i?b:a)<most;i++){if(i){a=b;g=v;}b=Math.min(most,a+(g*1.05+1e-3)*RAD);q=go(b);v=past(q);}
+  for(let i=0;i<20&&v<=-1e-3;i++){const c=i%3===2?(a+b)/2:a+(b-a)*clamp((g+5e-4)/(g-v),.02,.98),o=go(c),x=past(o);if(x>1e-6){a=c;g=x;}else{b=c;v=x;q=o;}}
+  if(v<=1e-6&&q.err<=r.err+1e-4)return go(b);
+  return go(tip,loose);
  }
  // ---- the walk ----
  // What a walk goes by follows from the rig alone and is worked out once for each (some 30 ms for the AT-AT); where a vehicle is in its walk is its own.
  const gaits=new WeakMap();
- function walker(rig){if(!rig||rig.why||!(rig.legs?.length>=2))return null;let g=gaits.get(rig);if(g===undefined){g=gait(rig);
+ function walker(rig){if(!rig||rig.why||!(rig.legs?.length>=2))return null;let g=gaits.get(rig);if(g===undefined){g=paced(rig);
   // A knee that turns further forward than back and has little room to bend back bends forward where that makes the longer stride.
-  const legs=rig.legs.filter(l=>!l.first&&l.lim.some(([a,b],i)=>i&&-a<45*RAD&&b>-a));if(legs.length){for(const l of legs)l.first=1;const f=gait(rig);if(f&&f.stride>(g?.stride||0)*1.001)g=f;else for(const l of legs)delete l.first;}gaits.set(rig,g);}return g&&{...g,feet:g.home.map(p=>({x:p[0],z:p[1],yaw:0,up:0,bend:0,p:-1,from:null}))};}
- function gait(rig){
-  const legs=rig.legs,N=legs.length,h=legs.reduce((a,l)=>a+l.top,0)/N,c=[legs.reduce((a,l)=>a+l.foot.c[0],0)/N,rig.ground,0],period=W.period*Math.sqrt(h),swing=Math.max(W.swing,W.swingLegs/N),aft=(a,b)=>legs[b].foot.c[0]-legs[a].foot.c[0];
+  const legs=rig.legs.filter(l=>!l.first&&l.lim.some(([a,b],i)=>i&&-a<45*RAD&&b>-a));if(legs.length){for(const l of legs)l.first=1;const f=paced(rig);if(f&&f.stride>(g?.stride||0)*1.001)g=f;else for(const l of legs)delete l.first;}gaits.set(rig,g);}return g&&{...g,feet:g.home.map(p=>({x:p[0],z:p[1],yaw:0,up:0,bend:0,p:-1,from:null}))};}
+ // 2026-12-26 Two legs whose joints turn too little for the full lead over their feet (shift) go less far ahead of them, rather than with a short stride, hardly turning, or not at all: the furthest that costs them little of either.
+ function paced(rig){const g=gait(rig);if(rig.legs.length!==2||g&&(!(g.shift>0)||g.free))return g;const least=gait(rig,0),good=q=>q&&q.stride>=.95*(least?.stride||0)&&q.turn>=.5*(least?.turn||0);if(good(g))return g;
+  const all=[g,...[.75,.5,.25].map(k=>gait(rig,k)),least].filter(Boolean);if(!all.length)return null;const far=Math.max(...all.map(q=>q.stride)),quick=Math.max(...all.map(q=>q.turn));
+  return all.find(q=>q.stride>=.95*far&&q.turn>=.5*quick)||all.reduce((a,b)=>b.stride/far+b.turn/quick>a.stride/far+a.turn/quick?b:a);}
+ function gait(rig,lead=1){
+  const legs=rig.legs,N=legs.length,W=N===2?MOTION.pair:MOTION.walk,two=N===2,h=legs.reduce((a,l)=>a+l.top,0)/N,c=[legs.reduce((a,l)=>a+l.foot.c[0],0)/N,rig.ground,0],period=W.period*Math.sqrt(h),swing=Math.max(W.swing,W.swingLegs/N),aft=(a,b)=>legs[b].foot.c[0]-legs[a].foot.c[0];
   const sides=[1,-1].map(s=>legs.map((_,i)=>i).filter(i=>legs[i].side===s).sort(aft));if(!sides[0].length||!sides[1].length){const all=legs.map((_,i)=>i).sort(aft);sides[0]=all.filter((_,i)=>i%2===0);sides[1]=all.filter((_,i)=>i%2===1);}
   const phase=new Array(N);sides.forEach((s,k)=>s.forEach((i,j)=>{phase[i]=k*.5+j*.5/s.length;}));const home=legs.map(l=>[l.foot.c[0]-c[0],l.foot.c[2]-c[2]]);
   // How far the body has to come down for a leg to reach a foot this far ahead of or behind its place (Infinity: not at all). Joints that turn too little for the full stride take a shorter one.
-  const T=[],A=[],most=.3*h,ahead=(1-swing)/2*1.12,ok=(leg,x,y)=>{const r=legSolve(rig,leg,{R:I3,s:add(leg.foot.c,[x,y,0])},T,A);return r.err<1e-4&&r.over<1e-6;};
-  const rung=i=>most*(i/24)**2,down=(leg,x)=>{let i=0;while(i<=24&&!ok(leg,x,rung(i)))i++;if(i>24)return Infinity;if(!i)return 0;let a=rung(i-1),b=rung(i);for(let j=0;j<16;j++){const m=(a+b)/2;if(ok(leg,x,m))b=m;else a=m;}return b;},reach=v=>{const x=v*1.1;let y=0;for(const l of legs)for(const s of [x,-x]){y=Math.max(y,down(l,s));if(!(y<Infinity))return false;}y=y>0?Math.min(most,y+W.margin*h*2):0;return [-1,-.75,-.5,-.25,0,.25,.5,.75,1].every(k=>legs.every(l=>ok(l,x*k,y)));};
+  // 2026-12-26 Two legs whose knees stand behind their feet (they bend forward, as a bird's): in the walk the body goes so far ahead of its feet that the middle of a stand lies under the knee, and the shank swings as far ahead as back
+  // (the recording: 25° and 22°). shift: how far that is; ahead of its feet by it (o) or as built (0), the leg has to reach.
+  const T=[],A=[],most=.3*h,ahead=(1-swing)/2*1.12,shift=two?lead*Math.min(.35*h,W.over*legs.reduce((a,l)=>a+Math.max(0,dot(sub(l.P[l.P.length-1],l.P[1]),l.u)),0)/N):0,both=shift>0?[shift,0]:[0],ok=(leg,x,y,o=0)=>{const F={R:I3,s:add(leg.foot.c,[x-o,y,0])},r=two?tread(rig,leg,F,0,T,A):legSolve(rig,leg,F,T,A);return r.err<1e-4&&r.over<1e-6;};
+  const rung=i=>most*(i/24)**2,down=(leg,x,o=0)=>{let i=0;while(i<=24&&!ok(leg,x,rung(i),o))i++;if(i>24)return Infinity;if(!i)return 0;let a=rung(i-1),b=rung(i);for(let j=0;j<16;j++){const m=(a+b)/2;if(ok(leg,x,m,o))b=m;else a=m;}return b;},reach=v=>both.every(o=>{const x=v*1.1;let y=0;for(const l of legs)for(const s of [x,-x]){y=Math.max(y,down(l,s,o));if(!(y<Infinity))return false;}y=y>0?Math.min(most,y+W.margin*h*2):0;return [-1,-.75,-.5,-.25,0,.25,.5,.75,1].every(k=>legs.every(l=>ok(l,x*k,y,o)));});
   let far=W.stride*h*ahead;if(!reach(far)){let a=0,b=far;for(let i=0;i<8;i++){const m=(a+b)/2;if(reach(m))a=m;else b=m;}far=a;}if(!(far>.03*h))return null;const stride=far/ahead;
-  const w={rig,h,c,period,swing,stride,speed:stride/period,phase,home,phi:0,on:false,go:0,om:0,drop:0,roll:0,pitch:0,amp:0,surge:.5-swing/2+phase[sides[0][0]]};
+  const w={rig,law:W,h,c,period,swing,stride,speed:stride/period,phase,home,phi:0,on:false,go:0,om:0,drop:0,roll:0,pitch:0,amp:0,surge:.5-swing/2+phase[sides[0][0]],...(two?{two,shift,gap:gapOf(legs,home,h),lead:0,fore:0,side:0,bob:0,full:0,sway:0}:{})};
   w.turn=2*Math.min(...legs.map(l=>l.top))*Math.sin(W.turn*RAD)/(Math.max(h*.1,...home.map(p=>Math.abs(p[0])))*period*(1-swing));/* rad/s at full rudder: as far as a foot may stand beside its leg's plane, and no faster than every leg reaches its foot through the whole of a stand, walking on at full speed (a two-legged walker with its feet wide apart) */
   // (each foot is tried a fifth further off than half a stand takes it: that much further out it may land, while the way changes. Without it six- and eight-legged walkers slid by up to 13 cm; physics review 2026-12-24)
-  const stands=k=>{const t=(1-swing)/2*period*1.2,a=w.turn*k*t;return legs.every((l,i)=>[1,-1].every(s=>{const g=[w.speed*t*s*Math.cos(s*a/2),-w.speed*t*s*Math.sin(s*a/2)],q=spin(s*a,home[i][0],home[i][1]),x=g[0]+q[0]-home[i][0],z=g[1]+q[1]-home[i][1];for(let j=0;j<=12;j++)if(legSolve(rig,l,{R:turn([0,1,0],s*a),s:add(l.foot.c,[x,most*j/12,z])},T,A).err<1e-3)return true;return false;}));};let slow=1;while(slow>1e-3&&!stands(slow))slow=slow>.11?slow-.05:slow/2;w.turn*=slow;
-  w.far=far;w.need=[];for(let k=0;k<=10;k++){const x=far*k/10;w.need.push(Math.min(most,Math.max(...legs.flatMap(l=>k?[down(l,x),down(l,-x)]:[down(l,0)]))));}
+  // (Two feet that would meet as they turn stand wider: by wide, which their legs have to reach as well.)
+  const out=legs.map((_,i)=>two&&w.gap!=null?Math.sign(home[i][1]-home[1-i][1]):0),wideAt=(a,b)=>w.gap==null?0:Math.max(0,...[a,-a].map(a=>abreast(w,0,a,a-Math.sign(a)*b)-Math.abs(home[0][1]-home[1][1])));
+  const stands=k=>{const reached=(more,mid)=>{const t=(1-swing)/2*period*more,a=w.turn*k*t,wide=two?wideAt(a,w.turn*k*period/2):0;return legs.every((l,i)=>[1,-1].every(s=>{const g=[w.speed*t*s*Math.cos(s*a/2),-w.speed*t*s*Math.sin(s*a/2)],q=spin(s*a,home[i][0],home[i][1]),x=g[0]+q[0]-home[i][0],z=g[1]+q[1]-home[i][1];return both.every(o=>{const miss=y=>{const F={R:turn([0,1,0],s*a),s:add(l.foot.c,[x-o,y,z+wide*out[i]])};return (two?tread(rig,l,F,0,T,A):legSolve(rig,l,F,T,A)).err;};const low=mid?Math.min(most,needAt({...w,fore:o?1:0},Math.hypot(x,z))+W.margin*h)/* as low as the body goes for it (posture) at the least */:0,rise=(most-low)/12,under=y=>!mid||[.5,0].every(q=>tread(rig,l,{R:I3,s:add(l.foot.c,[x*q-o,y,0])},0,T,A).err<1e-3*h)/* and there the leg has to fold as far when the foot is under the body */;let least=Infinity,at=0;for(let j=0;j<=12;j++){const e=miss(low+(most-low)*j/12);if(e<1e-3&&under(low+(most-low)*j/12))return true;if(e<least){least=e;at=j;}}
+   if(two&&least<1.5*rise)/* legs that turn little reach it from a narrow band of heights only: looked for between those about the least miss */for(let j=-19;j<20;j++){const y=low+rise*(at+j/20);if(j&&y>low&&y<most&&miss(y)<1e-3&&under(y))return true;}return false;});}));};return reached(1.2)&&(!two||reached(1.06,true));};
+  w.far=far;const needs=o=>{const need=[];for(let k=0;k<=10;k++){const x=far*k/10;need.push(Math.min(most,Math.max(...legs.flatMap(l=>k?[down(l,x,o),down(l,-x,o)]:[down(l,0,o)]))));}return need;};w.need=needs(0);if(two)w.walked=shift>0?needs(shift):w.need;/* what it needs as far ahead of its feet as it walks */
+  let slow=1;while(slow>1e-3&&!stands(slow))slow=slow>.11?slow-.05:slow/2;w.turn*=slow;if(two)w.free=stride>.999*W.stride*h&&slow>.25;
   // It leans from step to step only as far as its legs can take it up: one whose knees hardly bend could not fold the leg under the lower corner, and its feet would leave the ground.
-  const sways=k=>legs.every((l,i)=>{const d=2*k*RAD*(2*W.roll*Math.abs(home[i][1])+W.pitch*Math.abs(home[i][0]));return [0,.5,1].every(q=>{const y=needAt(w,q*far)+W.margin*h+d;return [-1,-.5,0,.5,1].every(x=>ok(l,x*q*far,y));});});w.lean=1;while(w.lean>0&&!sways(w.lean))w.lean=Math.max(0,w.lean-.25);
+  const sways=two?k=>held(k,0):k=>legs.every((l,i)=>{const d=2*k*RAD*(2*W.roll*Math.abs(home[i][1])+W.pitch*Math.abs(home[i][0]));return [0,.5,1].every(q=>{const y=needAt(w,q*far)+W.margin*h+d;return [-1,-.5,0,.5,1].every(x=>ok(l,x*q*far,y));});});
+  // Two legs: k of all that the body does in the walk (posture), on ground that lies up to a over and under the plane; to: walking on or going back.
+  // (The body stays as low all through the stride as its end needs, so each place is tried from there. bend: what its knee is bent by as it lands, MOTION.pair.flex.)
+  const held=(k,a,bend=0)=>legs.every(l=>[[shift,1],[0,0]].every(([o,on])=>[1,.5,0].every(q=>[-1,1].every(e=>{const b=k*W.bob*h,x=e*q*far,D=Math.max(needAt({...w,fore:o?1:0},far)+b,on?k*W.crouch*h:0)+W.margin*h;return D+a<=.3*h&&[1,-1].every(to=>{
+   const s=to*l.side*Math.sign(x),R=mat(turn([0,0,1],on?-k*W.pitch*RAD:0),turn([1,0,0],s*k*W.roll*RAD)),Ri=inv(R),over=[c[0],c[1]+h,c[2]],t=add(sub(over,ap(R,over)),[o,0,s*k*W.sway*h]);
+   return [D-b+k*W.roll*RAD*Math.abs(l.P[0][2]-c[2]),D+b].every(y=>{const r=tread(rig,l,{R:Ri,s:ap(Ri,sub(add(l.foot.c,[x,y+2*a,0]),t))},0,T,A,bend);return r.err<1e-3&&r.over<1e-6;});});}))));
+  w.lean=1;while(w.lean>0&&!sways(w.lean))w.lean=Math.max(0,w.lean-.25);w.flex=W.flex;if(two)while(w.flex>0&&!held(w.lean,0,w.flex*RAD))w.flex=Math.max(0,w.flex-3);/* degrees */
   // 2026-12-25 Uneven ground: how far its feet may stand over and under the plane it goes by, all through the stride. The body comes down for the lowest foot (drops), so the leg on the highest one folds by twice as much.
-  const rough=a=>legs.every((l,i)=>{const d=2*w.lean*RAD*(2*W.roll*Math.abs(home[i][1])+W.pitch*Math.abs(home[i][0]));return [-1,-.5,0,.5,1].every(q=>{const y=needAt(w,q*far)+W.margin*h+d;return y+a<=.3*h&&ok(l,q*far,y+2*a);});});w.rough=0;for(let k=1;k<=30&&rough(k*.01*h);k++)w.rough=k*.01*h;
+  const rough=two?a=>held(0,a):a=>legs.every((l,i)=>{const d=2*w.lean*RAD*(2*W.roll*Math.abs(home[i][1])+W.pitch*Math.abs(home[i][0]));return [-1,-.5,0,.5,1].every(q=>{const y=needAt(w,q*far)+W.margin*h+d;return y+a<=.3*h&&ok(l,q*far,y+2*a);});});w.rough=0;for(let k=1;k<=30&&rough(k*.01*h);k++)w.rough=k*.01*h;
+  if(two){w.even=0;while(w.even<w.rough-1e-9&&held(w.lean,w.even+.01*h))w.even+=.01*h;}/* so far with all that its body does; beyond it that comes to rest */
   return w;
  }
- const needAt=(w,x)=>{const q=clamp(Math.abs(x)/w.far,0,1)*10,i=Math.min(9,Math.floor(q));return w.need[i]+(w.need[i+1]-w.need[i])*(q-i);},spin=(a,x,z)=>[x*Math.cos(a)+z*Math.sin(a),-x*Math.sin(a)+z*Math.cos(a)],phaseOf=x=>((x%1)+1)%1;
+ const needAt=(w,x)=>{const q=clamp(Math.abs(x)/w.far,0,1)*10,i=Math.min(9,Math.floor(q)),of=n=>n[i]+(n[i+1]-n[i])*(q-i);return w.fore>0?of(w.need)+(of(w.walked)-of(w.need))*w.fore:of(w.need);},spin=(a,x,z)=>[x*Math.cos(a)+z*Math.sin(a),-x*Math.sin(a)+z*Math.cos(a)],phaseOf=x=>((x%1)+1)%1;
  // One step in time. go: 0…1 of the full walk (down to -1/2: backwards); turn: -1…1, to port positive. Returns what the vehicle did in its own frame, about the middle of its feet, and the feet that landed.
  // A standing foot does not move over the ground: it is carried back in the body's frame by exactly what the body did.
  // The lever back: the foot in the air is set down and the vehicle runs out over the others, which stay where they stand (as an animal stops, in the middle of its stride): only a leg that could not reach
  // so far takes one more step. The walk's clock waits at the foot whose turn it is by then (late), and the walk goes on with that foot. (2026-12-24: it had set every foot under the body first, 7.5 s for the AT-AT.)
- const atHome=(w,f,i)=>Math.hypot(f.x-w.home[i][0],f.z-w.home[i][1])<=W.near*w.h*1.05&&Math.abs(f.yaw)<=1.6*RAD;
- function runsOut(w,i,v,om){const f=w.feet[i],T=w.period*W.stop/2,a=om*Math.abs(w.om)*T,q=spin(-a,f.x-v*Math.abs(w.go)*T,f.z),off=Math.hypot(q[0]-w.home[i][0],q[1]-w.home[i][1]);
-  return off<=w.far&&legSolve(w.rig,w.rig.legs[i],{R:turn([0,1,0],f.yaw-a),s:[w.c[0]+q[0],w.c[1]+needAt(w,off)+W.margin*w.h,w.c[2]+q[1]]},[],[]).err<1e-3;}
+ const atHome=(w,f,i)=>Math.hypot(f.x-w.home[i][0],f.z-w.home[i][1])<=w.law.near*w.h*1.05&&Math.abs(f.yaw)<=1.6*RAD;
+ function runsOut(w,i,v,om){const W=w.law,f=w.feet[i],T=w.period*W.stop/2,a=om*Math.abs(w.om)*T,q=spin(-a,f.x-v*Math.abs(w.go)*T,f.z),off=Math.hypot(q[0]-w.home[i][0],q[1]-w.home[i][1]);
+  return off<=w.far&&stood(w,i,q[0],q[1],f.yaw-a,off).err<1e-3;}
+ // The leg on a foot that stands at x, z, turned by yaw, off from its place, with the body as built over the middle of the feet (where a walker comes to stand).
+ const stood=(w,i,x,z,yaw,off)=>{const F={R:turn([0,1,0],yaw),s:[w.c[0]+x,w.c[1]+needAt(w.two?{...w,fore:0}:w,off)+w.law.margin*w.h,w.c[2]+z]};return w.two?tread(w.rig,w.rig.legs[i],F,0,[],[]):legSolve(w.rig,w.rig.legs[i],F,[],[]);};
  // From a stand in the middle of a stride the walk goes on with the foot that the way asked for needs first: of all the places in the cycle to begin at, the one where no foot stands further off when its turn comes.
  function resume(w,u,r){
-  let best=w.phi,least=Infinity;const h=.04;for(const from of [w.phi,...w.phase.map(p=>p-w.swing)]){
+  let best=w.phi,least=Infinity;const h=.04,W=w.law;for(const from of [w.phi,...w.phase.map(p=>p-w.swing)]){
    const feet=w.feet.map(f=>({x:f.x,z:f.z,yaw:f.yaw}));let phi=from,go=0,om=0,worst=0,left=feet.length;for(let n=0;n<60&&left;n++){const d=h*clamp(Math.sqrt(Math.max(Math.abs(go),Math.abs(om))),W.slow,1);
-    feet.forEach((f,i)=>{if(f.up)return;if(phaseOf(phi-w.phase[i]+w.swing+1e-9)<d){f.up=true;left--;const off=Math.hypot(f.x-w.home[i][0],f.z-w.home[i][1]);worst=Math.max(worst,off+10*legSolve(w.rig,w.rig.legs[i],{R:turn([0,1,0],f.yaw),s:[w.c[0]+f.x,w.c[1]+needAt(w,off)+W.margin*w.h,w.c[2]+f.z]},[],[]).err);}});
+    feet.forEach((f,i)=>{if(f.up)return;if(phaseOf(phi-w.phase[i]+w.swing+1e-9)<d){f.up=true;left--;const off=Math.hypot(f.x-w.home[i][0],f.z-w.home[i][1]);worst=Math.max(worst,off+10*stood(w,i,f.x,f.z,f.yaw,off).err);}});
     phi+=d;go+=clamp(u-go,-h/W.start,h/W.start);om+=clamp(r-om,-h/W.start,h/W.start);const a=om*w.turn*h*w.period;for(const f of feet){const q=spin(-a,f.x-go*w.speed*h*w.period,f.z);f.x=q[0];f.z=q[1];f.yaw-=a;}}
    if(worst<least-1e-3*w.h){least=worst;best=from;}}
   if(best!==w.phi){w.phi=phaseOf(best);for(const f of w.feet)f.late=false;}
  }
+ // The two feet of a two-legged walker do not run into each other: where the one in the air comes beside the one that stands it passes and lands clear of it, by as much as they are apart as built or .01 of the height (gap; null: they meet as built,
+ // or do not stand side by side), as far out as its leg can lean for it (wide).
+ const abreast=(w,i,yaw,other)=>{const s=w.home[i][1]>w.home[1-i][1],f=spread(w.rig.legs[i].foot.rim,yaw),o=spread(w.rig.legs[1-i].foot.rim,other);return f[s?3:2]+o[s?2:3]+w.gap;};
+ const gapOf=(legs,home,h)=>{const d=Math.abs(home[0][1]-home[1][1])-abreast({home,rig:{legs},gap:0},0,0,0);return d>0?Math.min(.01*h,d):null;};
+ function past(w,f,k=1){
+  if(w.gap==null)return;const i=w.feet.indexOf(f),o=w.feet[1-i],s=Math.sign(w.home[i][1]-w.home[1-i][1]),lack=abreast(w,i,f.yaw,o.yaw)-s*(f.z-o.z);if(!(lack>0))return;
+  const a=spread(w.rig.legs[i].foot.rim,f.yaw),b=spread(w.rig.legs[1-i].foot.rim,o.yaw),x=f.x-o.x,free=x>0?x-a[1]-b[0]:-x-a[0]-b[1];f.z+=s*Math.max(0,Math.min(lack,w.law.wide*w.h-s*(f.z-w.home[i][1])))*ease(clamp(1-free/(.15*w.h),0,1))*k;
+ }
  function step(w,dt,go=0,turning=0){
-  const u=clamp(go||0,-.5,1),r=clamp(turning||0,-1,1),want=Math.abs(u)>.02||Math.abs(r)>.02,out={ahead:0,side:0,turn:0,falls:[]};if(!(dt>0))return out;
+  const W=w.law,u=clamp(go||0,-.5,1),r=clamp(turning||0,-1,1),want=Math.abs(u)>.02||Math.abs(r)>.02,out={ahead:0,side:0,turn:0,falls:[]};if(!(dt>0))return out;
   if(!w.on){if(!want){for(const f of w.feet)f.bend=Math.max(0,f.bend-dt/w.period/W.hold);w.amp=Math.max(0,w.amp-dt/w.period*3);posture(w,dt,0);return out;}w.on=true;if(w.feet.every((f,i)=>atHome(w,f,i))){w.phi=phaseOf(Math.min(...w.phase)-w.swing-.01);for(const f of w.feet)f.late=false;}else if(w.amp<.2/* else the body's lean would jump with the clock */)resume(w,u,r);}
   const toward=(x,to)=>{const k=dt/w.period/(Math.abs(to)>Math.abs(x)&&to*x>=0?W.start:W.stop);return x+clamp(to-x,-k,k);};w.go=toward(w.go,u);w.om=toward(w.om,r);
   const v=w.go*w.speed,om=w.om*w.turn,rate=clamp(Math.sqrt(Math.max(Math.abs(w.go),Math.abs(w.om))),W.slow,1)/w.period,d=dt*rate,a=W.surge*Math.min(1,4/w.feet.length)*Math.min(1,Math.abs(w.go)),S=x=>Math.sin(4*Math.PI*(x-w.surge)),run=(p,q)=>v/rate*(q-p+a/(4*Math.PI)*(S(q)-S(p)));
-  const turned=om*dt,mid=spin(turned/2,run(w.phi,w.phi+d),0),move=f=>{const q=spin(-turned,f.x-mid[0],f.z-mid[1]);f.x=q[0];f.z=q[1];f.yaw-=turned;};out.ahead=mid[0];out.side=mid[1];out.turn=turned;const k=1+a*Math.cos(4*Math.PI*(w.phi-w.surge));if(want||!w.feet.some(f=>f.late)||w.feet.some(f=>f.p>=0))w.phi=phaseOf(w.phi+d);let air=0;const free=want&&w.feet.every(f=>f.p<0);
+  const held=w.two?clamp(1-Math.max(0,...w.feet.map(f=>f.p<0&&f.off||0))/(.001*w.h),0,1):1;/* 2026-12-26 two legs: one that only just reaches its foot, after a change of way, holds the body back until the other foot is down */
+  const turned=om*dt*held,mid=spin(turned/2,run(w.phi,w.phi+d)*held,0),move=f=>{const q=spin(-turned,f.x-mid[0],f.z-mid[1]);f.x=q[0];f.z=q[1];f.yaw-=turned;};out.ahead=mid[0];out.side=mid[1];out.turn=turned;const k=1+a*Math.cos(4*Math.PI*(w.phi-w.surge));if(want||!w.feet.some(f=>f.late)||w.feet.some(f=>f.p>=0))w.phi=phaseOf(w.phi+d);let air=0;const free=want&&w.feet.every(f=>f.p<0);
   w.feet.forEach((f,i)=>{move(f);if(f.from)move(f.from);let since=phaseOf(w.phi-(f.p>=0?f.at:w.phase[i]-w.swing));/* share of the cycle since this foot's turn to swing began (at: where its swing did); it lands where its place under the body will be half its stand later */
    const land=left=>{const m=left+(1-w.swing)/2,t=m/rate,g=spin(om*t/2,run(w.phi,w.phi+m),0),q=spin(om*t,w.home[i][0],w.home[i][1]);return {x:g[0]+q[0],z:g[1]+q[1],yaw:om*t};};
    const mine=since<d+1e-12;if(f.p<0&&(mine||f.late||free&&!air&&f.off>1e-3/* after a change of way its leg may not reach it any longer (pose), long before its turn */)){if(!want&&runsOut(w,i,v*k,om)||w.feet.every((o,j)=>j===i||o.p>=0)/* one foot always stands */)f.late=true;else{if(!mine)since=0;f.at=w.phi-since;f.late=false;f.from={x:f.x,z:f.z,yaw:f.yaw};f.p=0;}}
-   if(f.p>=0){const p=since/w.swing;if(p>=1||p<f.p){Object.assign(f,land(0),{up:0,p:-1,from:null});out.falls.push(i);}else{const q=land(w.swing-since),e=ease(p);f.p=p;f.x=f.from.x+(q.x-f.from.x)*e;f.z=f.from.z+(q.z-f.from.z)*e;f.yaw=f.from.yaw+(q.yaw-f.from.yaw)*e;f.up=Math.sin(Math.PI*p)**2;air++;}}
+   if(f.p>=0){const p=since/w.swing;if(p>=1||p<f.p){Object.assign(f,land(0),{up:0,p:-1,from:null},w.two?{tip:0}:null);if(w.two)past(w,f);out.falls.push(i);}else{const q=land(w.swing-since),a=w.two?clamp((p-W.toe)/(1-W.toe),0,1)/* its toe has yet to leave the ground */:p,e=ease(a);f.p=p;f.x=f.from.x+(q.x-f.from.x)*e;f.z=f.from.z+(q.z-f.from.z)*e;f.yaw=f.from.yaw+(q.yaw-f.from.yaw)*e;f.up=Math.sin(Math.PI*a)**2;if(w.two)f.tip=W.tip*RAD*(.4+.6*w.fore*clamp(w.go*3,0,1))/* a short step, a turn or a way back raises the heel less */*ease(p<W.tipped?p/W.tipped:clamp((W.flat-p)/(W.flat-W.tipped),0,1));if(w.two&&a>0)past(w,f,ease(clamp(a*W.aside,0,1)));air++;}}
    f.bend=f.p>=0?ease(Math.min(1,f.p*2)):Math.max(0,f.bend-d/W.hold);});
   w.amp+=clamp((want?1:0)-w.amp,-dt/w.period*3,dt/w.period*2);
   if(!want&&!air&&Math.abs(w.go)<.01&&Math.abs(w.om)<.01){w.on=false;w.go=w.om=0;}
   posture(w,dt,v/rate*(1-w.swing)/2);return out;
  }
  function posture(w,dt,half){
-  let off=Math.abs(half)*1.06,roll=0,pitch=0;w.feet.forEach((f,i)=>{if(f.p<0)off=Math.max(off,Math.hypot(f.x-w.home[i][0],f.z-w.home[i][1]));const x=2*Math.PI*(w.phi-w.phase[i]+w.swing/2);roll+=w.rig.legs[i].side*Math.cos(x);pitch+=Math.sign(w.home[i][0])*Math.cos(2*x)/2/* the two feet of one end are half a cycle apart */;});
-  const want=needAt(w,off)+(off>1e-3*w.h?W.margin*w.h:0)-Math.min(0,...w.feet.map(f=>f.y||0))/* 2026-12-25 uneven ground: y is how high the ground under a foot lies over the plane the vehicle goes by */,n=w.feet.length/2;w.drop+=(want-w.drop)*(1-Math.exp(-dt*3/Math.sqrt(w.h/13.6)));w.roll=-W.roll*RAD*w.amp*w.lean*roll/n;w.pitch=-W.pitch*RAD*w.amp*w.lean*pitch/n;
+  const W=w.law;let off=Math.abs(half)*1.06,roll=0,pitch=0;w.feet.forEach((f,i)=>{if(f.p<0)off=Math.max(off,Math.hypot(f.x-w.home[i][0],f.z-w.home[i][1]));const x=2*Math.PI*(w.phi-w.phase[i]+w.swing/2);roll+=w.rig.legs[i].side*Math.cos(x);pitch+=Math.sign(w.home[i][0])*Math.cos(2*x)/2/* the two feet of one end are half a cycle apart */;});
+  // Two legs. at: how much of the full walk this is; the rest as the recording has it (MOTION.pair): how far ahead of its feet, and leaning into the walk; over the foot that has landed; up and down with every step; the hip of the leg behind higher.
+  const at=w.two?w.amp*Math.sqrt(Math.min(1,Math.max(Math.abs(w.go),Math.abs(w.om)))):0;
+  if(w.two){const k=1-Math.exp(-dt/w.period/W.settle);const y=Math.max(...w.feet.map(f=>Math.abs(f.y||0)));w.full+=(w.lean*(y>w.even?clamp((w.rough-y)/(w.rough-w.even),0,1):1)-w.full)*k;w.sway+=((1-Math.abs(w.om))*clamp(1-2*(Math.abs(w.feet[0].z-w.feet[1].z)-Math.abs(w.home[0][1]-w.home[1][1]))/(W.wide*w.h),0,1)-w.sway)*k;/* from side to side it goes less in a turn and on feet that stand wide, where its legs lean sideways as it is */
+   w.lead+=(Math.sqrt(Math.abs(w.go))*w.amp-w.lead)*k;w.fore+=(w.lead-w.fore)*k;if(!w.on&&w.fore<1e-4)w.lead=w.fore=0;
+   {const q=phaseOf(2*(w.phi-w.phase[0]+(1-W.high)*w.swing));w.bob=-W.bob*w.h*at*w.full*(q<W.falls?Math.cos(Math.PI*q/W.falls):-Math.cos(Math.PI*(q-W.falls)/(1-W.falls)));}w.side=W.sway*w.h*at*w.full*w.sway*w.rig.legs.reduce((a,l,i)=>a+l.side*Math.cos(2*Math.PI*(w.phi-w.phase[i]-W.after)),0)/2;}
+  const want=(w.two?Math.max(needAt(w,off)+W.bob*w.h*at*w.full,W.crouch*w.h*at*w.full):needAt(w,off))+(off>1e-3*w.h?W.margin*w.h:0)-Math.min(0,...w.feet.map(f=>f.y||0))/* 2026-12-25 uneven ground: y is how high the ground under a foot lies over the plane the vehicle goes by */,n=w.feet.length/2;w.drop+=(want-w.drop)*(1-Math.exp(-dt*3/Math.sqrt(w.h/13.6)));if(w.two){const q=2*phaseOf(w.phi-w.phase[0]+w.swing),s=w.rig.legs[0].side*(q<1?1:-1)*(2*ease(Math.min(1,q%1/2/w.swing))-1);w.roll=W.roll*RAD*w.full*w.sway*at*clamp(w.go*2,-1,1)*s;w.pitch=-W.pitch*RAD*w.full*w.fore;return;}w.roll=-W.roll*RAD*w.amp*w.lean*roll/n;w.pitch=-W.pitch*RAD*w.amp*w.lean*pitch/n;
  }
  // {body, links, ang, err}: the body's own lean and height over the ground, every link's placement in the body's frame, the joints' angles in degrees, and how far a standing sole is off its place (m).
  function pose(w){
-  const rig=w.rig,T=new Array(rig.links.length).fill(null),ang=new Array(rig.links.length).fill(0),over=[w.c[0],w.c[1]+w.h,w.c[2]],R=mat(turn([0,0,1],w.pitch),turn([1,0,0],w.roll)),Ri=inv(R);let drop=w.drop,err,body;
-  for(let pass=0;pass<6;pass++){body={R,t:add(sub(over,ap(R,over)),[0,-drop,0])};err=0;let short=0;
-   rig.legs.forEach((leg,i)=>{const f=w.feet[i],s=[w.c[0]+f.x,w.c[1]+(f.y||0)+f.up*W.lift*w.h,w.c[2]+f.z],e=legSolve(rig,leg,{R:mat(Ri,turn([0,1,0],f.yaw)),s:ap(Ri,sub(s,body.t))},T,ang,ease(f.bend)*W.flex*RAD,f.p>=0);f.off=f.p<0?e.err:0;if(f.p<0){err=Math.max(err,e.err);short=Math.max(short,e.short);}});
+  const W=w.law,ahead=w.two?w.fore*w.shift:0,aside=w.two?w.side:0,rise=w.two?w.bob:0,rig=w.rig,T=new Array(rig.links.length).fill(null),ang=new Array(rig.links.length).fill(0),over=[w.c[0],w.c[1]+w.h,w.c[2]],R=mat(turn([0,0,1],w.pitch),turn([1,0,0],w.roll)),Ri=inv(R);let drop=w.drop+rise,err,body;
+  for(let pass=0;pass<6;pass++){body={R,t:add(sub(over,ap(R,over)),[ahead,-drop,aside])};err=0;let short=0;
+   rig.legs.forEach((leg,i)=>{const f=w.feet[i],s=[w.c[0]+f.x,w.c[1]+(f.y||0)+f.up*W.lift*w.h,w.c[2]+f.z],F={R:mat(Ri,turn([0,1,0],f.yaw)),s:ap(Ri,sub(s,body.t))},bend=ease(f.bend)*w.flex*RAD,e=w.two?tread(rig,leg,F,f.tip||0,T,ang,bend,f.p>=0):legSolve(rig,leg,F,T,ang,bend,f.p>=0);f.off=f.p<0?e.err:0;if(f.p<0){err=Math.max(err,e.err);short=Math.max(short,e.short);}});
    if(short<1e-3||drop>.3*w.h)break;drop+=short*1.05+1e-4;}
-  w.drop=Math.max(w.drop,Math.min(drop,.3*w.h));for(let i=0;i<T.length;i++)if(!T[i])T[i]=rig.links[i].parent>=0?T[rig.links[i].parent]:REST;return {body,links:T,ang,err};
+  w.drop=Math.max(w.drop,Math.min(drop-rise,.3*w.h));if(w.two&&w.roll)T.level=turn([1,0,0],-w.roll);for(let i=0;i<T.length;i++)if(!T[i])T[i]=stand(rig.links[i],T);return {body,links:T,ang,err};
  }
  // ---- mounts ----
  const mountTurn=(l,s)=>mat(turn(l.a,s.yaw),turn(l.b,s.el));
  // Places every link beyond the legs (those keep what the walk gave them). T: the placements so far; state: [{yaw,el}] (radians) for mounts, or a joint's angle in degrees (the editor's trial of one joint).
- function place(rig,T,state=[]){rig.links.forEach((l,i)=>{const up=l.parent>=0?T[l.parent]:REST,s=state[i];if(l.kind==='mount')T[i]=hinge(up,l.o,mountTurn(l,s||{yaw:0,el:0}));else if(l.kind==='gun')T[i]=slide(up,l,s);else if(Number.isFinite(s))T[i]=hinge(up,l.o,turn(l.a,s*RAD));else if(!T[i]||!l.leg)T[i]=up;});return T;}
+ const stand=(l,T)=>l.parent>=0?T[l.parent]:T.level&&l.kind==='mount'?hinge(REST,l.o,T.level):REST;/* 2026-12-26 what stands on a mount on the body of a two-legged walker, its head, stays level while the hips lean (T.level, pose) */
+ function place(rig,T,state=[]){rig.links.forEach((l,i)=>{const up=stand(l,T),s=state[i];if(l.kind==='mount')T[i]=hinge(up,l.o,mountTurn(l,s||{yaw:0,el:0}));else if(l.kind==='gun')T[i]=slide(up,l,s);else if(Number.isFinite(s))T[i]=hinge(up,l.o,turn(l.a,s*RAD));else if(!T[i]||!l.leg)T[i]=up;});return T;}
  // A barrel x metres back along its own line; and how far back it stands t seconds after a shot when the next one comes cycle seconds after it (0: run out again).
  function slide(T,l,x){return x>0?{R:T.R,t:sub(T.t,ap(T.R,mul(l.f,x)))}:T;}
  function kick(l,t,cycle=1){const k=clamp(1-t/Math.min(MOTION.kick.time,.75*cycle),0,1);return k>0?l.kick*Math.pow(k,MOTION.kick.curve):0;}
  // Turns every mount toward the point its guns are to hit (a point in the body's frame; null: back to rest) by what it can turn in dt, and places it. s.left: how far it still has to turn, s.off: how far
  // the point lies outside its reach (degrees). Each mount sees the point from where the one it stands on points now, so a gun makes up at once for what its head has not turned yet.
  function aim(rig,T,state,goal,dt){
-  rig.links.forEach((l,i)=>{const up=l.parent>=0?T[l.parent]:REST;if(l.kind==='gun'){T[i]=slide(up,l,state[i]);return;}if(l.kind!=='mount'){if(!T[i]||!l.leg)T[i]=up;return;}const s=state[i]||(state[i]={yaw:0,el:0,left:0,off:0});let y=0,e=0;
+  rig.links.forEach((l,i)=>{const up=stand(l,T);if(l.kind==='gun'){T[i]=slide(up,l,state[i]);return;}if(l.kind!=='mount'){if(!T[i]||!l.leg)T[i]=up;return;}const s=state[i]||(state[i]={yaw:0,el:0,left:0,off:0});let y=0,e=0;
    if(goal){let g=back(up.R,sub(goal,at(up,l.o)));const d=sub(l.s,l.o);if(len(g)>4*len(d))g=sub(g,ap(mountTurn(l,s),d));const x=dot(g,l.f),u=dot(g,l.a),z=dot(g,l.b);y=Math.atan2(-z,x);e=Math.atan2(u,Math.hypot(x,z));
     if(l.next>=0){const n=rig.links[l.next],share=(a,b)=>a+b>0?a/(a+b):0;y*=y>0?share(l.yaw[1],n.yaw[1]):share(-l.yaw[0],-n.yaw[0]);e*=e>0?share(l.el[1],n.el[1]):share(-l.el[0],-n.el[0]);}}
    const Y=clamp(y,l.yaw[0]*RAD,l.yaw[1]*RAD),E=clamp(e,l.el[0]*RAD,l.el[1]*RAD),k=l.rate*RAD*dt;s.off=l.next>=0?0:Math.max(Math.abs(y-Y),Math.abs(e-E))/RAD;const near=l.yaw[1]-l.yaw[0]>=360-1e-6?wrap:x=>x/* one that goes all the way round takes the shorter way */;s.yaw=near(s.yaw+clamp(near(Y-s.yaw),-k,k));s.el+=clamp(E-s.el,-k,k);s.left=Math.max(Math.abs(near(Y-s.yaw)),Math.abs(E-s.el))/RAD;T[i]=hinge(up,l.o,mountTurn(l,s));});return T;
@@ -22899,7 +22990,7 @@ const Motion=(()=>{
  // links: where every link stands on the body now (none: as the walk has them); box, keel: the body and its underside; boxes, areas: those of the links, the body's own area last (the plating is most of the mass).
  // hurt: {legs: the numbers of the legs that were shot through, power: false when its power is gone, kick: [x, y, z] the way the shot went}. speed: m/s it walks at. No chance in it but seed.
  function fall(w,{links=null,box,keel=null,boxes=[],areas=null,hurt={},seed=0,speed=0}){
-  const rig=w.rig,F=MOTION.fall,L=rig.links,now=pose(w),k=Math.sqrt(w.h/13.6),ground=w.c[1],T=place(rig,(links||now.links).slice(),links?L.map(()=>null):[]),all=links||T,mid=b=>[0,1,2].map(j=>(b[j]+b[j+3])/2),half=(b,least)=>[0,1,2].map(j=>Math.max(least,(b[j+3]-b[j])/2)),corners=(b,low=1,top=1)=>{const c=mid(b),e=half(b,0);return Array.from({length:8},(_,i)=>{const s=i&2?top:low;return [c[0]+(i&1?1:-1)*e[0]*s,c[1]+(i&2?1:-1)*e[1],c[2]+(i&4?1:-1)*e[2]*s];});};
+  const rig=w.rig,F=MOTION.fall,L=rig.links,now=pose(w),k=Math.sqrt(w.h/13.6),ground=w.c[1],T=place(rig,links?links.slice():now.links,links?L.map(()=>null):[]),all=links||T,mid=b=>[0,1,2].map(j=>(b[j]+b[j+3])/2),half=(b,least)=>[0,1,2].map(j=>Math.max(least,(b[j+3]-b[j])/2)),corners=(b,low=1,top=1)=>{const c=mid(b),e=half(b,0);return Array.from({length:8},(_,i)=>{const s=i&2?top:low;return [c[0]+(i&1?1:-1)*e[0]*s,c[1]+(i&2?1:-1)*e[1],c[2]+(i&4?1:-1)*e[2]*s];});};
   const world=i=>i<0?now.body:{R:mat(now.body.R,all[i].R),t:at(now.body,all[i].t)},area=b=>{const e=half(b,.01*w.h);return 8*(e[0]*e[1]+e[1]*e[2]+e[0]*e[2]);},bodies=[],of=new Array(L.length).fill(0),rel=new Array(L.length).fill(null);
   const make=(i,b,pts,m)=>{const W=world(i),c=mid(b),e=half(b,.03*w.h).map((v,j)=>Math.max(v,...L.filter(l=>l.parent===i&&(l.leg||l.kind==='mount')).map(l=>.45*Math.abs(l.o[j]-c[j]))))/* turns no lighter than what hangs on it */,x=at(W,c);bodies.push({i,c,x,q:qOf(W.R),v:[speed,0,0],o:[0,0,0],m,j:[(e[1]**2+e[2]**2)/3,(e[0]**2+e[2]**2)/3,(e[0]**2+e[1]**2)/3].map(v=>1/(m*v)),e,far:Math.max(...pts.map(p=>len(sub(p,c)))),pts:pts.map(p=>({r:sub(p,c),low:Math.min(0,at(W,p)[1]-ground)})),hit:false});return bodies.length-1;};
   const small=[-.1,-.1,-.1,.1,.1,.1].map(v=>v*w.h);make(-1,box,keel||corners(box),(areas?.[L.length]||area(box))*F.load);
