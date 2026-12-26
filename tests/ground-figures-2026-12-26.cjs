@@ -5,7 +5,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),x=vm.createContext({console,performance});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),x,{filename:f});
 const {C,G}=vm.runInContext('({C:Core,G:Gfx})',x),F=G.FIGURES,N=G.FIGURE_STRIDE,W=G.FIGURE_VERTEX,near=(a,b,e=1e-6,m='')=>assert.ok(Math.abs(a-b)<=e,`${m}: ${a} vs ${b}`);
-const BUDGET={trooper:[60,140],droid:[60,140],walker4:[120,260],walker6:[120,260],walker2:[120,260],tank:[60,260],wheeled:[60,350],speeder:[60,260],fort:[60,260],keep:[60,320],shuttle:[60,260],mast:[12,80],tree:[40,120],rock:[30,90],block:[40,120]},LEGS={trooper:2,droid:2,walker4:4,walker6:6,walker2:2};
+const BUDGET={trooper:[60,140],droid:[60,140],walker4:[120,260],walker6:[120,260],walker2:[120,260],tank:[60,260],wheeled:[60,350],speeder:[60,260],fort:[60,260],keep:[60,320],shuttle:[60,260],mast:[12,80],tree:[40,120],rock:[30,90],block:[40,120],aat:[110,260],mtt:[110,260],hoop:[110,260],orb4:[110,260],crab:[110,260],tridroid:[110,260],tx130:[110,260],scout2:[110,260],bike:[110,260],atte:[110,260],atap:[110,260],gun4:[110,260],spha:[110,260]},LEGS={trooper:2,droid:2,walker4:4,walker6:6,walker2:2,orb4:4,crab:4,tridroid:3,scout2:2,atte:6,atap:3,gun4:4,spha:12},FLOATS=['tank','speeder','aat','mtt','tx130','bike'];
 
 test('every figure is a low solid in its unit box with its normals outward, within its budget of triangles',()=>{
  assert.deepEqual([...Object.keys(F)].sort(),Object.keys(BUDGET).sort());assert.equal(N,20);assert.equal(W,12);
@@ -15,11 +15,13 @@ test('every figure is a low solid in its unit box with its normals outward, with
    for(let j=0;j<3;j++){const v=m.data.subarray(i+j*W,i+j*W+W);assert.ok(v.every(Number.isFinite));for(let q=0;q<3;q++){min[q]=Math.min(min[q],v[q]);max[q]=Math.max(max[q],v[q]);}assert.ok(v[3]>0&&v[3]<=1&&v[7]>=0&&v[7]<=1,'shade and share of the colour');near(Math.hypot(v[4],v[5],v[6]),1,1e-5,k+' normal');
     // The normal is the unit box's: taken to the figure's own size it stands on the side the corners go round.
     const n=C.norm([v[4]/m.size[0],v[5]/m.size[1],v[6]/m.size[2]]);assert.ok(C.dot(n,c)/l>.9999,k+' winding');}}
-  if(k==='tank'||k==='speeder')assert.ok(min[1]>.05&&min[1]<.3,k+' floats close over the ground');else near(min[1],0,k==='wheeled'?.02:1e-6,k+' stands on the ground');near(max[1],1,1e-6,k+' top');for(const q of [0,2]){assert.ok(min[q]>=-.5-1e-6&&max[q]<=.5+1e-6,k);assert.ok(max[q]-min[q]>.5,k+' fills its box');}
+  if(FLOATS.includes(k))assert.ok(min[1]>.05&&min[1]<.3,k+' floats close over the ground');else near(min[1],0,k==='wheeled'?.02:1e-6,k+' stands on the ground');near(max[1],1,1e-6,k+' top');for(const q of [0,2]){assert.ok(min[q]>=-.5-1e-6&&max[q]<=.5+1e-6,k);assert.ok(max[q]-min[q]>.5,k+' fills its box');}
   // Only sides that nobody sees are left out (soles, joints inside another part): the rest closes.
   assert.ok(C.len(sum)/area<.16,`${k}: open by ${(C.len(sum)/area).toFixed(3)}`);assert.ok(m.lo.length===24&&m.hi.length===24&&m.away.length===32);}
  // Of the sizes that they stand in for.
  near(F.trooper.size[1],1.85,.01);near(F.walker4.size[0],27.4,.1);near(F.walker4.size[1],22.7,.1);near(F.walker4.size[2],10.7,.1);near(F.walker2.size[1],9.1,.05);
+ // The Clone Wars machines: length, height, width of their designs (the two longest at half of them).
+ for(const [k,S] of Object.entries({aat:[9.76,5.13,7.79],mtt:[15.52,6.17,5.32],hoop:[8.95,8.35,10.66],crab:[3.33,2,4.47],tx130:[8.36,3.28,6.04],scout2:[2.53,3.79,1.48],bike:[4.08,1.5,1.26],atte:[22.1,10.2,12.95],atap:[15.27,11.3,10.27],gun4:[15.64,7.48,8.11],spha:[29.73,12.46,12.59]}))S.forEach((v,q)=>near(F[k].size[q]/v,1,.1,k+' size'));
 });
 
 test('its legs hang from its hips, step in turn and carry it on without sliding',()=>{
