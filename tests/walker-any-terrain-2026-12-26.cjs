@@ -55,6 +55,15 @@ test('on two legs up and down 35 degrees at its full stride, the weight between 
   // From the seat the view is held as the body is, not laid on the slope.
   const F=[...t.camF||[]],b=C.norm(turned(t.walk.F,t.walk.body.R.slice(3,6)));run("globalThis.eyeWas=trialCockpitEye;trialCockpitEye=()=>({pos:[0,0,0],near:.1,kind:'cockpit'})");try{t.camF=null;run('trialCamera(1/30)');const d=Math.acos(Math.min(1,C.dot(C.norm(t.camF.slice(3,6)),b)))*DEG;assert.ok(d<6,`the seat's view is ${d}° off the body`);}finally{run('trialCockpitEye=eyeWas');t.camF=F.length?F:null;}}finally{G.landFloor=own;}}
 });
+// 2026-12-27 (user「脚の構造で耐荷重量を決める。AT-ATは3本ついてないと無理」): a walker of four legs never has fewer than three on the ground, whatever it is told to do on whatever ground.
+test('four legs: three of them stand at every moment, in hard turns, stops and astern on slopes, ridges, steps and rough ground too, and hold it',async()=>{
+ const made=[['level',()=>300],['up 35',a=>300+a*.7],['down 35',a=>600-a*.7],['ridge',a=>300-Math.abs(a-8)*.6],['valley',a=>300+Math.abs(a-8)*.6],['steps',a=>300+.9*Math.floor(a/5)],['rough',(a,b)=>300+.8*Math.sin(a/3)*Math.cos(b/2.4)+.4*Math.sin(a/1.4+b/1.7)]];let all=0,held=0;
+ for(const [name,high] of made){let n=0,few=9,T=0;const orders=[[1,0,4],[1,1,3],[1,-2,3],[0,2,3],[0,0,2],[null,0,3],[1,0,2],[.3,.5,3],[0,-2,2],[1,0,3]];
+  await over(high,28,{each:(t,w)=>{T+=1/30;let u=0;const [lever,rudder]=(orders.find(o=>(u+=o[2])>T)||orders[orders.length-1]);t.throttle=lever;if(lever===null)t.tele=run('TRIAL_TELEGRAPH.findIndex(q=>q[1]<0)');t.rudder=rudder;M.pose(w);n++;const on=w.feet.filter(f=>f.p<0);few=Math.min(few,on.length);all++;if(on.filter(f=>!(f.off>.05)).length>=3)held++;}});
+  assert.ok(n>800,name);assert.ok(few>=3,`${name}: only ${few} feet on the ground`);
+ }
+ assert.ok(held/all>.97,`three soles or more within 5 cm of their ground ${(100*held/all).toFixed(1)} % of the time`);
+});
 test('turned too far across a steep slope it says why it turns no further, and from the steepest place it still finds a way back',async()=>{
  let said=false;await over(a=>300+a*1,20,{lever:0,each:t=>{t.rudder=2;if(t.warn==='横の傾きが急で、これ以上は曲がれません')said=true;}});assert.ok(said,'the warning stands at the end of a step');trial.rudder=0;
  // A slope that grows steeper and steeper: up it as far as it goes, then back.
