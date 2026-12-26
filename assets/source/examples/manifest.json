@@ -73,6 +73,12 @@
    "source_sha256": "5f7fb5e31384ed7e77492f10c23dbc9b3b707fb21b02f210e661e5e9f0932ff7",
    "source_bytes": 250753
   },
+  "gozanti": {
+   "file": "assets/source/examples/gozanti.json.gz",
+   "gzip_sha256": "ab4c4a9d5c2e51abc91e3a90276e662e14163db08bb4c3e44ec155638c5e10a1",
+   "source_sha256": "ed133bccb3ad7af367e7087c33d95a035f7b86e1f1eedcb9020064227ca45eb0",
+   "source_bytes": 537851
+  },
   "hyena_bomber_remodel": {
    "file": "assets/source/examples/hyena_bomber_remodel.json.gz",
    "gzip_sha256": "b601c14cd392b4953649b706ae37595d492ca1f7001b8c6df0139ca2441e47fb",

@@ -6973,7 +6973,7 @@ function engineCoreControls(p,selected,multiple=false){
 }
 function v3PartEditor(){
   let h=basePartEditor(),p=selItem();if(!p||st.sel.list!=='parts')return h;
-  let extra=isAeroKind(p.k)?aeroShapeControls(p,true)+wingControls(p):C.isRoundPart?.(p)?(typeof motionEditorHTML==='function'?motionEditorHTML(p):'')/* 2026-12-24 */+structureFaceArmorControls(p):C.isStructuralPart(p)?structureControls(p,true)+structureZoneFillHTML(p)+structureFaceArmorControls(p):['engine','engineCore'].includes(p.k)?engineControls(p,true):sensorBandControls(p);
+  let extra=isAeroKind(p.k)?aeroShapeControls(p,true)+wingControls(p):C.isRoundPart?.(p)?(typeof motionEditorHTML==='function'?motionEditorHTML(p):'')/* 2026-12-24 */+structureFaceArmorControls(p):C.isStructuralPart(p)?structureControls(p,true)+structureZoneFillHTML(p)+structureFaceArmorControls(p)+(typeof clampControls==='function'?clampControls(p):''):['engine','engineCore'].includes(p.k)?engineControls(p,true):sensorBandControls(p);
   if(C.isSuperweapon(p))extra+=superweaponControls(p);
   else if(C.CAPSULE_KINDS.has(p.k)&&!p.room)extra+=`<div class="pgroup"><h4>カプセルの向き</h4>${seg('partaxis',[['x','前後'],['y','上下'],['z','左右']],Math.abs(p.dir?.[1]||0)>.9?'y':Math.abs(p.dir?.[2]||0)>.9?'z':'x')}</div>`;
   else if(C.PARTS[p.k].shape==='cyl')extra+=`<div class="pgroup"><h4>円筒の向き</h4>${seg('partaxis',[['x','前後'],['y','上下'],['z','左右']],Math.abs(p.dir?.[1]||0)>.9?'y':Math.abs(p.dir?.[2]||0)>.9?'z':'x')}</div>`;
@@ -8267,6 +8267,12 @@ function solidArmorControls(p){
  const row=r=>`<div class="plate-row${on===r.face?' on':''}"><button type="button" class="zone-pick" data-plate-face="${r.face}" data-plate-host="${p.id}" aria-pressed="${on===r.face}"><span>${r.label}</span>${r.open==null?'':`<b>${num(r.open)} m²</b>`}</button><output><span>厚さ ${plateT(depths[r.face]?.t||0)} m</span> <span>正面から ${fTT(C.armorStopTT((depths[r.face]?.t||0)*dens))} まで止める</span></output></div>`;
  return `<div class="pgroup" data-structure-face-armor-editor><h4>面ごとの装甲</h4>${solidArmorSwitch(p)}<p class="note">全部が装甲です。厚さは形のとおりで、中に区画と甲板は作られません。戦闘では1枚の装甲板として扱い、抜けた弾は後ろの装甲に当たります。</p><div class="plate-row"><div class="plate-fields"><label>密度（t/m³）<input type="number" inputmode="decimal" data-solid-armor-dens="${p.id}" value="${plateD(dens)}" min="${D.min}" max="${D.max.toFixed(1)}" step="any" aria-label="装甲の密度（t/m³）"></label></div><output><span>体積 ${wait||!q?zonePending():num(q.volume,3)+' m³'}</span> <span>質量 ${wait||!q?zonePending():plateM(q.mass)}</span></output></div>${rows.length?`<div class="plate-list">${rows.map(row).join('')}</div>`:''}</div>`;
 }
+// 2026-12-26 (user「ゴザンティを作って実際にAT-ATやTIEを吊るせるように」; docs/docking-clamps-2026-12-26.md): the switch that makes the structure a docking clamp, what it holds, and the room kept free under it.
+function clampControls(p){
+ if(!C.canClamp?.(p))return '';const c=C.clampOf(p),l=c&&C.clampList(ship).find(q=>q.id===p.id),f=(k,name,v,lo,hi,step)=>`<label>${name}<input type="number" inputmode="decimal" data-clamp-set="${k}" data-clamp-host="${p.id}" value="${v}" min="${lo}" max="${hi}" step="${step}"></label>`;
+ return `<div class="pgroup" data-clamp-editor><h4>ドッキング・クランプ</h4><label class="check"><input type="checkbox" data-clamp-on="${p.id}"${c?' checked':''}> <span>この構造物の下に機体や歩行兵器を吊る</span></label>${c?`<p class="note">いちばん低い面の下に、空き（長さ・幅・高さ）に入る大きさのものを横に並べて吊ります。公試の「吊り荷」で吊り、飛びながら放せます。</p><div class="plate-fields">${f('jaws','つかみの数',c.jaws,1,C.CLAMP.jaws,1)}${f('0','空きの長さ（m）',c.box[0],.5,C.CLAMP.maxBox,'any')}${f('1','空きの幅（m）',c.box[1],.5,C.CLAMP.maxBox,'any')}${f('2','空きの高さ（m）',c.box[2],.5,C.CLAMP.maxBox,'any')}${f('off','空きを前へずらす（m）',c.off||0,-c.box[0]/2,c.box[0]/2,'any')}</div><p class="note">${l?`支えられる重さ：${num(l.limitT)} t`:'船体につながっていないため使えません。'}</p>`:''}</div>`;
+}
+function setClamp(p,spec){return mutate('ドッキング・クランプ',()=>{for(const [q] of facePlatingLinks(p,'top')){const r=C.setPartClamp(ship,q.id,spec);if(!r.ok)throw Error(r.why);}},'none');}
 function structureFaceArmorControls(p){
  if(!C.isStructuralPart(p))return '';if(C.solidArmorOf?.(p)>0)return solidArmorControls(p);
  const rows=structureFaceRows(p),max=C.SURFACE_LIMITS?.armorThickness??100,D=C.ARMOR_DENSITY,on=st.plateFace?.id===p.id?st.plateFace.face:null;
@@ -8306,6 +8312,8 @@ function refreshPlatePick(){
 }
 function bindStructureFaceArmor(){
  const panel=$('#panel');
+ panel.addEventListener('change',e=>{const t=e.target,on=t.dataset.clampOn,key=t.dataset.clampSet;if(!on&&!key)return;const p=ship.parts.find(p=>p.id===+(on||t.dataset.clampHost)),v=Number(t.value);if(!p)return;if(key&&(t.value===''||!Number.isFinite(v))){t.reportValidity?.();return;}
+  if(typeof designEntityEditable==='function'&&!designEntityEditable('parts',p)){renderPanel();return;}const c=C.clampOf(p);setClamp(p,on?t.checked?{}:null:key==='jaws'||key==='off'?{[key]:v}:{box:c.box.map((x,i)=>i===+key?v:x)});renderPanel();});
  panel.addEventListener('change',e=>{const t=e.target,on=t.dataset.solidArmor,dens=t.dataset.solidArmorDens;if(!on&&!dens)return;const p=ship.parts.find(p=>p.id===+(on||dens)),v=Number(t.value);if(!p)return;if(dens&&(t.value===''||!(v>0))){t.reportValidity?.();return;}
   if(typeof designEntityEditable==='function'&&!designEntityEditable('parts',p)){renderPanel();return;}setSolidArmor(p,on?t.checked?C.armorDensity(ship,'hull'):null:C.clamp(v,C.ARMOR_DENSITY.min,C.ARMOR_DENSITY.max));renderPanel();});
  panel.addEventListener('change',e=>{const t=e.target,face=t.dataset.structureFaceArmor||t.dataset.structureFaceDens;if(!face)return;const dens=!!t.dataset.structureFaceDens,p=ship.parts.find(p=>p.id===+t.dataset.structureArmorHost),v=Number(t.value);

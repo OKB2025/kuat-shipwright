@@ -220,6 +220,27 @@
     "sha256": "3832eef8d7c98764ddcc090063a7faaf18f08c9ab57864163cb0cec8f39bbf2b"
    }
   },
+  "gozanti": {
+   "combat": {
+    "sha256": "d78bc3d6feae8ac80a8549622e388e353ca6cdfde6b24355f8a22a2380ef330a"
+   },
+   "design": {
+    "sha256": "7b99113156e325380eeedd98ba6b0293146d602a36ed1149f6c104ecd539972a",
+    "jsonSha256": "912a49ade14c706344d08c35959fc561ef96196dc1490e31e106dcb0ad3a27e8",
+    "blueprintSha256": "573d30f8d9681bc6b3e503ebd629edd91227219c6f2116ecb6b2fc6ca27b12ff"
+   },
+   "prepared": {
+    "sha256": "026b245b8285c342cdc133e1ea875656249645b655f85f6833bd11c81547bca6",
+    "jsonSha256": "3cb4a5e56b4a1fc52e739ce660f7daba1337ff25b0ee41dd443028311916dcb1"
+   },
+   "listing": {
+    "name": "ゴザンティ級クルーザー（帝国仕様）",
+    "faction": "empire",
+    "len": 63.964,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
   "hyena_bomber_remodel": {
    "design": {
     "sha256": "5e89a5b4a28797f1e5a15671763254982e80b35865bd6119d3f1c2389f064ba3",
