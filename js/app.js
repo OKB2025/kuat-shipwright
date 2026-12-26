@@ -5002,13 +5002,13 @@ function craftLaserHTML(part){
  return `<div class="pgroup" data-craft-laser><h4>${esc(T('レーザー砲身（円柱）'))}</h4>${C.FITS[part.k]?.fixed&&!(src.ionBoxM3>0)/* 2026-11-27 user「イオン砲はノズルの対象外で」 */?`<label class="field-label">${esc(T('ノズル'))}<select data-claser-nozzle><option value=""${r.nozzle?'':' selected'}>${esc(T('そのまま（連射できる）'))}</option><option value="track"${r.nozzle==='track'?' selected':''}>${esc(T('追尾ノズル（Xウイング型）'))}</option></select></label>`:''}${slider('boreM','口径（内径）',Y.minBore,Y.maxBore,.005,r.boreM,v=>num(v,3)+' m')}${slider('barrelM','長さ',.2,C.CRAFT_LASER_YIELD.maxBarrel,.05,r.barrelM,v=>num(v,2)+' m')}<p class="note" data-claser-rate>${esc(T('連射は最大 4 発/秒（どの機体も同じ）。実際の速さは、エンジンに回した残りの電力で決まります。スロットルを戻すほど速く撃てます。'))}</p>${C.CRAFT_ION?slider('ionBoxM3','イオン充電区画',0,C.CRAFT_ION.maxBoxM3,.05,src.ionBoxM3>0?src.ionBoxM3:0,craftIonBoxText):''}<p class="note" data-claser-summary>${esc(src.ionBoxM3>0?craftIonSummary(src):craftLaserSummary(r))}</p>${C.CRAFT_ION?`<p class="note">${esc(T('イオン充電区画を 0 より大きくすると、この砲はイオン砲になります。1発は区画に1秒で溜まる量で、毎秒1発です。レーザーガスは使いません。当たったイオンは周りの機材へ広がり、許容量を超えた機材をしばらく止めます。'))}</p>`:''}<p class="note">${esc(T('正面（機首方向）に向けて取り付けます。旋回台に載せると、台と一緒に左右・上下へ向きます。1発は口径（内径）で、射程は長さで決まります。砲身の外径は口径 ÷ 0.75 です。追尾ノズルはロックオンした標的へ数度だけ向きを変えて当てますが、毎秒1発より速く撃てません。そのままのノズルは連射できますが、速くするほど命中が下がり、電力・ガス・発熱が増えます。'))}</p></div>`;
 }
 // 2026-11-29 stage 1b: the rule as the craft fires it (Core.craftLaserSpec: the rate held to what the tube sheds).
-function craftLaserRuleHeat(src){const base=C.craftLaserRule(src);if(!base||!src?.k||!C.FITS[src.k])return base;try{return C.fitSpec({...src}).gunRule||base;}catch(e){return base;}}
+function craftLaserRuleHeat(src){if(src?.fire?.feed)C.syncBeamFeed(ship,typeof S==='object'?S:null);const base=C.craftLaserRule(src);if(!base||!src?.k||!C.FITS[src.k])return base;try{return C.fitSpec({...src}).gunRule||base;}catch(e){return base;}}
 function craftIonBoxText(v){return v>0?num(v,2)+' m³':T('なし（レーザー砲）');}
 function craftIonSummary(src){const kt=C.craftIonShotTT(src.ionBoxM3)*1e9;return `${T('イオン砲')}：1発 ${kt>=1000?num(kt/1000,2)+' MT':num(kt,0)+' kt'}・毎秒1発`;}
 // 2026-12-27 A beam and a railcannon (Core CRAFT_BEAM, CRAFT_RAIL; docs/beam-and-railcannon-2026-12-27.md).
 const gunYieldText=kt=>kt>=1e9?num(kt/1e9,2)+' TT':kt>=1e6?num(kt/1e6,1)+' GT':kt>=1000?num(kt/1000,1)+' MT':num(kt,0)+' kt',gunReachText=m=>m>=1000?num(m/1000,1)+' km':num(m,0)+' m';
 function gunModeSummary(r){
- if(r.beam){const b=r.beam;return [`1回の照射 ${gunYieldText(b.burnKt)}`,`${num(b.burnS,2)} 秒照射・${num(b.coolS,1)} 秒${b.feed?'充電':'冷却'}`,`射程 ${gunReachText(r.rangeM)}`,b.feed?'反応炉から充電':b.chamberM>0?`充電室 ${num(b.chamberM,1)} m`:'充電室なし'].join(' · ');}
+ if(r.beam){const b=r.beam;return [`1回の照射 ${gunYieldText(b.feed?b.feed.tt*C.KT_PER_TT:b.burnKt)}`,`${num(b.burnS,2)} 秒照射・${num(b.coolS,1)} 秒${b.feed?'充電':'冷却'}`,`射程 ${gunReachText(r.rangeM)}`,b.feed?'反応炉から充電':b.chamberM>0?`充電室 ${num(b.chamberM,1)} m`:'充電室なし'].join(' · ');}
  const q=r.rail;return [`1発 ${gunYieldText(r.shotKt)} 相当`,`弾 ${num(q.slugKg,q.slugKg<10?1:0)} kg`,`初速 ${num(q.mps/1000,1)} km/s`,`射程 ${gunReachText(r.rangeM)}`,`損失 ${num((1/q.eff-1)*100,0)}%`].join(' · ');
 }
 function craftLaserSummary(r){if(r.mode)return gunModeSummary(r);const kt=r.shotKt;return `1発 ${kt>=1000?num(kt/1000,2)+' MT':num(kt,0)+' kt'}・射程 ${r.rangeM>=1000?num(r.rangeM/1000,2)+' km':num(r.rangeM,0)+' m'}・定格入力 ${num(kt*r.rateHz,0)} kt/秒（1門）・命中 ${num((r.hitK??1)*100,0)}%${r.nozzle==='track'?'（追尾 ±'+num(r.trackDeg,0)+'°）':''}`;}
@@ -6326,7 +6326,7 @@ function gunModeEditor(f,w){
  return `<p class="motion-head2">砲の種類</p>${fireSwitch('mode',[['','レーザー'],['beam','ビーム砲'],['rail','レールキャノン']],m,'砲の種類')}${more}${m?`<p class="note" data-gun-mode-summary>${esc(gunModeSummary(r))}</p>`:''}`;
 }
 function fireEditorHTML(f){
- if(!FIRE_KINDS(f?.k))return '';C.syncBeamFeed(ship);const w=f.fire||{},ion=f.ionBoxM3>0,hz=C.craftLaserHz(w),group=w.group===2?2:1,dot=rgb=>`<i class="fire-dot" style="background:rgb(${rgb})" aria-hidden="true"></i>`;
+ if(!FIRE_KINDS(f?.k))return '';if(f.fire?.feed)C.syncBeamFeed(ship,typeof S==='object'?S:null);const w=f.fire||{},ion=f.ionBoxM3>0,hz=C.craftLaserHz(w),group=w.group===2?2:1,dot=rgb=>`<i class="fire-dot" style="background:rgb(${rgb})" aria-hidden="true"></i>`;
  return `<div class="pgroup" id="fire-editor" data-fold-value="${`引き金 ${group}`}"><h4>撃ち方</h4><p class="motion-head2">引き金</p>${fireSwitch('group',[[1,'引き金 1'],[2,'引き金 2']],group,'引き金')}<p class="note">引き金 2 の砲は、公試の「射撃2」ボタン（キーボードは U）で別に撃てます。</p><p class="motion-head2">同じ引き金の砲</p>${fireSwitch('together',[['0','順番に撃つ'],['1','同時に撃つ']],w.together?'1':'0','同じ引き金の砲')}${ion?'<p class="motion-head2">撃つ速さ</p><p class="note">イオン砲は 1 秒に 1 発です。</p>':w.mode?'':`<p class="motion-head2">撃つ速さ</p><div class="sliders">${slider('fireHz','発／秒',+hz.toFixed(2),.2,C.CRAFT_LASER_HEAT.maxHz,.1,String(+hz.toFixed(1)))}</div><p class="note">${`最大は 1 秒に ${C.CRAFT_LASER_HEAT.maxHz} 発です。減らすと、使う電力と発熱もその分だけ減ります。`}</p>`}${ion?'':gunModeEditor(f,w)}<p class="motion-head2">弾の色</p><div class="chips fire-colors" role="group" aria-label="弾の色"><button type="button" class="chip" data-fire-set="color" data-fire-value="" aria-pressed="${!w.color}">標準</button>${Object.entries(C.BOLT_COLORS).map(([k,c])=>`<button type="button" class="chip" data-fire-set="color" data-fire-value="${k}" aria-pressed="${w.color===k}">${dot(c.rgb)}<span>${c.name}</span></button>`).join('')}</div>${C.FITS[f.k]?.fixed?`<p class="motion-head2">反動</p>${fireSwitch('recoil',[['0','動かない'],['1','砲身が下がる']],w.recoil?'1':'0','反動')}<p class="note">撃つたびに砲身が下がって戻ります。見た目だけで、性能は変わりません。</p>`:''}</div>`;
 }
 function fireSet(key,value,ids){
@@ -9684,7 +9684,7 @@ function trialStop(){
  if(typeof wreckForget==='function')wreckForget();
  if(view){view.setShocks?.('trialShocks',[]);view.setShocks?.('trialFlashes',[]);}
  trial.shocksOn=trial.wreckWarm=false;trial.hitQuota=null;trial.puffCut=1;
- trial.fly=null;trial.wing=null;trial.deck=null;trial.asset=null;trial.turrets=[];trial.launchers=[];trial.bolts=[];trial.standing=null;trial.missiles=[];trial.fx=[];trial.wrecks=[];trial.dying=[];trial.puffs=[];trial.shocks=[];trial.blasts=[];trial.booms=[];trial.wounds=[];trial.vbolts=[];trial.targets=[];trial.battle=null;trial.jump=null;trial.navigation=null;trial.cine=null;trial.pat=null;
+ trial.fly=null;trial.wing=null;trial.deck=null;trial.asset=null;trial.turrets=[];trial.launchers=[];trial.bolts=[];trial.standing=null;trial.hatchBeams=null;trial.missiles=[];trial.fx=[];trial.wrecks=[];trial.dying=[];trial.puffs=[];trial.shocks=[];trial.blasts=[];trial.booms=[];trial.wounds=[];trial.vbolts=[];trial.targets=[];trial.battle=null;trial.jump=null;trial.navigation=null;trial.cine=null;trial.pat=null;
  const back=trial.returnTo,wasRts=!!trial.rts;trial.spectate=false;trial.returnTo=null;trial.battlePlan=null;trial.rts=null;trial.mode='trial';if(trial.beforeGround)Object.assign(trial,trial.beforeGround);trial.ground=trial.still=trial.grounded=false;trial.beforeGround=null;/* #181 */trial.foeCraft=[];trial.ownCraft=[];trial.foeMissiles=[];trial.cbolts=[];trial.craftGhosts=[];trial.cord=[];fleetPrune();renderPanel();renderSpecTargets();syncHud();requestDraw();if(back==='tactical')fleetSetMode('tactical');if(back==='voyage'||wasRts)voyPilotEnd();else if(back==='title'){if(msp)msPatrolDone(msp);else showTitle('missions');}
 }
 function trialAttitude(){
@@ -17102,7 +17102,7 @@ function hatchFedHTML(u, e) {
 const hatchSide = m => Math.abs(m.n[1]) > .7 ? (m.n[1] > 0 ? '上面' : '下面') : Math.abs(m.n[0]) >= Math.abs(m.n[2]) ? (m.n[0] > 0 ? '前向き' : '後ろ向き') : m.n[2] > 0 ? '右舷' : '左舷';
 function voyHatchHTML(u) {
  const w = voy.w, kinds = R.hatchKinds(u), on = R.hatchInfo(w, u);if (u.side !== 0 || !kinds.length && !on.length || u.out) return '';const ms = R.builtMouths(u), rows = [], pct = v => Math.round(v * 100);
- for (const e of on) rows.push(`<p class="vs-sub"><b>ハッチ ${e.m + 1}（${hatchSide(ms[e.m])}）</b><span>${esc(e.name)}</span> <span>${e.n || e.to} 両 · ${e.t != null ? (e.to < e.n || !e.to ? '撤収中' : '展開中') + `（あと ${Math.ceil(e.left)} 秒）` : e.fed?.burning ? `${e.fed.burning} 両が照射中` : e.shot ? 'ハッチから射撃中' : HATCH_HOLD[e.hold] || '待機中'}</span>${e.back ? '' : ` · <span>発着の速さ ${pct(e.gap)}%</span>`}${e.out ? ` · <span>砲身が開口から ${Math.round(e.out)} m 出ています</span>` : e.ray ? ' · <span>光線シールドで守られています</span>' : ''}</p>${e.t == null ? `${hatchFedHTML(u, e)}<div class="vs-acts"><button type="button" class="btn sm" data-vhatch="${u.id}:${e.m}:0:0:${esc(e.key)}">撤収</button></div>` : ''}`);
+ for (const e of on) rows.push(`<p class="vs-sub"><b>ハッチ ${e.m + 1}（${hatchSide(ms[e.m])}）</b><span>${esc(e.name)}</span> <span>${e.n || e.to} 両</span> · <span>${e.t != null ? (e.to < e.n || !e.to ? '撤収中' : '展開中') + `（あと ${Math.ceil(e.left)} 秒）` : e.fed?.burning ? `${e.fed.burning} 両が照射中` : e.shot ? 'ハッチから射撃中' : HATCH_HOLD[e.hold] || '待機中'}</span>${e.back ? '' : ` · <span>発着の速さ ${pct(e.gap)}%</span>`}${e.out ? ` · <span>砲身が開口から ${Math.round(e.out)} m 出ています</span>` : e.ray ? ' · <span>光線シールドで守られています</span>' : ''}</p>${e.t == null ? `${hatchFedHTML(u, e)}<div class="vs-acts"><button type="button" class="btn sm" data-vhatch="${u.id}:${e.m}:0:0:${esc(e.key)}">撤収</button></div>` : ''}`);
  for (const k of kinds) { const left = k.aboard - k.out;if (left <= 0) continue;const all = R.hatchOpenings(u, k.key), at = all.filter(o => o.room && !o.by);
   if (!at.length) { if (!all.some(o => o.room)) rows.push(`<p class="vs-sub"><b>${esc(k.name)}</b><span>${R.HATCH_WHY[all.map(o => o.why).find(x => x && x !== 'floor') || all[0]?.why] || ''}</span></p>`);continue; }
   for (const o of at.slice(0, 6)) { const n = Math.min(left, o.room), half = Math.floor(n / 2), id = (q, b) => `${u.id}:${o.m}:${q}:${b}:${esc(k.key)}`;rows.push(`<p class="vs-sub"><b>${esc(k.name)}</b><span>ハッチ ${o.m + 1}（${hatchSide(ms[o.m])}）に ${n} 両まで</span> · <span>発着の速さ ${pct(1 - (n >= o.room ? o.all : o.one * n))}%</span>${o.out ? ` · <span>砲身が開口から ${Math.round(o.out)} m 出ます</span>` : o.ray ? ' · <span>光線シールドで守られます</span>' : ''}</p><div class="vs-acts"><button type="button" class="btn sm" data-vhatch="${id(n, 0)}">${n} 両を展開</button>${half ? `<button type="button" class="btn sm" data-vhatch="${id(half, 0)}">${half} 両を展開</button>` : ''}${o.back ? `<button type="button" class="btn sm ghost" data-vhatch="${id(n, 1)}">奥に展開（開口を空ける）</button>` : ''}</div>`); } }
@@ -17587,7 +17587,7 @@ function voyPilotInit() {
  trial.V = trialApply(E, me.velocity || [0, 0, 0]);trial.vf = tv.dot(trial.V, trialCol(trial.R, 0));
  const B = {rts: true, O, E, acc: 0, extra: new Map(), seen: w.battles.get(sys)?.log.at(-1)?.n || 0, result: null, orderT: 0, me, plan: null, ticker: [], kills: 0, disabled: 0, cined: true, hadBattle: w.battles.has(sys), arrive: new Map(), ghosts: [],
   modIndex: new Map((me.p.modules || []).map((m, i) => [m.fit, i]).filter(([f]) => f != null)), b: {get units() { return R.systemUnits(w, sys); }, get time() { return w.time; }, get ionBolts() { return (w.ionBolts || []).filter(b => b.sys === sys); }}};
- trial.battle = B;trial.targets = [];trial.vbolts = [];trial.foeCraft = [];trial.foeMissiles = [];trial.ownCraft = [];spaceRefresh();
+ trial.battle = B;trial.targets = [];trial.vbolts = [];trial.hatchBeams = null;trial.foeCraft = [];trial.foeMissiles = [];trial.ownCraft = [];spaceRefresh();
  let near = null, nd = Infinity;for (const u of R.systemUnits(w, sys)) { if (u.side === me.side || !R.fighting(u)) continue; const d = Math.hypot(u.pos[0] - me.pos[0], u.pos[1] - me.pos[1], u.pos[2] - me.pos[2]); if (d < nd) { nd = d; near = u; } }
  trial.lookAt = near;
 }
@@ -18202,7 +18202,7 @@ function voyPilotStep(dt) {
 // there is no 3D view to go back to.
 function voyPilotEnd() {
  const p = voy.pilot;voy.pilot = null;if (voy.w && p && p.uid != null) { const u = voy.w.units.get(p.uid); if (u) { u.manual = false; u.extra = null; delete u.trackId;/* the player's lock goes with the player (regression review 2026-12-04) */ delete u.inAir;/* 2026-12-25 (extra review) nor the air it was flown in: the strategic step never marks a unit anew */ trialHoldingLeave(u); } }
- trial.foeCraft = [];trial.ownCraft = [];trial.foeMissiles = [];trial.cbolts = [];trial.craftGhosts = [];trial.cord = [];voy.orders = false, voyOver3D(false);
+ trial.hatchBeams = null;trial.foeCraft = [];trial.ownCraft = [];trial.foeMissiles = [];trial.cbolts = [];trial.craftGhosts = [];trial.cord = [];voy.orders = false, voyOver3D(false);
  if (!voy.w || voy.quiet) return;
  if (p && !p.spectate && voyCan3D()) { const u = voy.w.units.get(p.uid), ok = u && R.alive(u) && u.sys != null; voyEnter3D(ok ? u.sys : null, ok ? u.id : null).then(r => { if (!r && !trial.on) voyShowMaps(p); }); return; }
  voyShowMaps(p);
@@ -18254,7 +18254,7 @@ function voySpectateInit(snap = true) {
  const B = {rts: true, spectate: true, hadBattle: w.battles.has(sys), O, E, acc: 0, extra: new Map(), seen: w.battles.get(sys)?.log.at(-1)?.n || 0, result: null, me: null, follow: f.id, ticker: [], kills: 0, disabled: 0, cined: true, modIndex: new Map(), arrive: new Map(), ghosts: [], b: {get units() { return R.systemUnits(w, sys); }, get time() { return w.time; }, get ionBolts() { return (w.ionBolts || []).filter(b => b.sys === sys); }}};
  // Ships still coming out of hyperspace as the view opens arrive as seen from outside.
  for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0) B.arrive.set(u.id, {t: Math.min(.9, u.warp.t), run: u.warp.run || 0});
- trial.battle = B;trial.targets = [];trial.vbolts = [];trial.foeCraft = [];trial.ownCraft = [];trial.foeMissiles = [];
+ trial.battle = B;trial.targets = [];trial.vbolts = [];trial.hatchBeams = null;trial.foeCraft = [];trial.ownCraft = [];trial.foeMissiles = [];
  voySpectateFollow(f, snap);spaceRefresh();
  if (snap) voyFleetCam();/* 2026-12-02 the battle opens on the whole fleet (handoff 2026-11-20 §10) */
 }
@@ -18425,7 +18425,7 @@ function voySpectateStep(dt) {
   if (f && !f.dead && f.sys === trial.rts.sys && !trial.jump) voySpectateFollow(f, false);
   }
  }
- if (trial.jump?.follow && !trial.jump.arrived) { trial.foeCraft = []; trial.ownCraft = []; trial.foeMissiles = []; } else voyPilotThreats();
+ if (trial.jump?.follow && !trial.jump.arrived) { trial.foeCraft = []; trial.ownCraft = []; trial.foeMissiles = [];  trial.hatchBeams = null; } else voyPilotThreats();
  spaceRefresh();
  const B2 = trial.battle, s2 = trial.rts.sys;
  if (w.battles.has(s2)) B2.hadBattle = true;
