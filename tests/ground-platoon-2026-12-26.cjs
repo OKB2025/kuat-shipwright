@@ -82,15 +82,18 @@ test('through a narrow place in column, and into its formation again behind it',
 });
 
 test('a vehicle that is lost is the one nearest the shot, it falls where it stands, and the others close up: the next takes over from the command vehicle', () => {
+ // Just come to a stand, and after a minute there (2026-12-26: those that had stood for 25 s did not close up any more).
+ for (const stood of [5, 60]) {
  // One tank with a heavy gun, set down where the shot is to come from, and away again.
  const b = battle({seed: 5, land: {...flat, cover: () => 0}, sides: [{faction: 'empire', role: 'attack', forces: [veh('atst', 4), ...inf(8)/* far off: their side is not beaten yet */], lift: null}, {faction: 'cis', role: 'defend', forces: [veh('aat', 1), {kind: 'inf', name: '守備', troops: 10}]}]}, {atst: {weapons: []}, aat: {weapons: [gun({pen: 200, dmg: 60, range: 1200, rof: 1, count: 1, mount: 'turret'})], speedMs: .01, sight: 1200}}), u = b.units[0], foe = b.units.find(x => x.key === 'aat'), men = b.units.find(x => x.side === 1 && x.kind === 'inf'), was = new Map();
  const away = p => { foe.pos = [...p];foe.line[0].x = p[0];foe.line[0].y = p[1];foe.order = {type: 'hold'};men.pos = [5, 5];men.sight = 1;men.order = {type: 'hold'};for (const x of b.units) if (x.side === 0 && x !== u) x.pos = [2990, 1990]; }, step = p => { away(p);G.step(b, 1); };
  const hit = p => { const n = u.n;for (let i = 0; i < 400 && u.n === n; i++) { foe.heading = foe.line[0].h = Math.atan2(u.pos[1] - p[1], u.pos[0] - p[0]);u.hp = Math.min(u.hp, 1);step(p); }return n - u.n; };
- put(b, u, [1500, 1500], -Math.PI / 2);G.start(b);for (let i = 0; i < 5; i++) step([2990, 5]);const [a, second] = u.line, at = [a.x, a.y];
+ put(b, u, [1500, 1500], -Math.PI / 2);G.start(b);for (let i = 0; i < stood; i++) step([2990, 5]);const [a, second] = u.line, at = [a.x, a.y];
  // From the north it meets the command vehicle at the point of the wedge first.
  assert.equal(hit([1500, 1000]), 1);assert.equal(u.line.length, 3);assert.equal(u.gone[0].id, a.id);assert.equal(u.line[0].id, second.id, 'the next one is the command vehicle now');const f = b.falls.find(f => f.c === a.id);assert.ok(f && f.n === 1 && f.k === 'veh' && f.u === u.id);assert.ok(hyp(f.pos[0] - at[0], f.pos[1] - at[1]) < 3, 'it falls at its own place');
  for (let i = 0; i < 120; i++) { step([2990, 5]);sound({...b, units: [u]}, was, 'closing up'); }assert.ok(u.line.every(q => q.off < 3), 'they have closed up: ' + u.line.map(q => q.off));assert.equal(u.form.offs.length, 3);
  const west = u.line.reduce((p, q) => q.x < p.x ? q : p);assert.equal(hit([west.x - 500, west.y]), 1);assert.equal(u.gone[1].id, west.id);assert.equal(hit([u.line[0].x, u.line[0].y - 500]), 1);assert.equal(u.line.length, 1);assert.deepEqual([u.pos[0], u.pos[1]], [u.line[0].x, u.line[0].y], 'the last one is where the platoon is');
+ }
 });
 
 test('a platoon that comes down in several flights forms up from those that are there and is complete at last; those lost with a craft are taken from their own companies', () => {

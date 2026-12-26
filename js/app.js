@@ -19807,17 +19807,17 @@ function gsOverlay(ctx, V) {
  const line = (pts, close) => { ctx.beginPath(); let pen = false; for (const q of pts) { const p = V.p(...q); if (p[0] < -9e4) { pen = false; continue; } if (pen) ctx.lineTo(p[0], p[1]); else { ctx.moveTo(p[0], p[1]); pen = true; } } if (close) ctx.closePath(); ctx.stroke(); };
  const A = b.sides.find(s => s.role === 'attack'); if (A?.lift && b.phase === 'deploy') { const y0 = m.H - GD.LZ_ROWS * m.cell + 10, y1 = m.H - 10, x0 = Math.max(0, A.lz - 350), x1 = Math.min(m.W, A.lz + 350), pts = []; for (let i = 0; i <= 10; i++) pts.push([x0 + (x1 - x0) * i / 10, y0]); for (let i = 0; i <= 5; i++) pts.push([x1, y0 + (y1 - y0) * i / 5]); for (let i = 10; i >= 0; i--) pts.push([x0 + (x1 - x0) * i / 10, y1]); for (let i = 5; i >= 0; i--) pts.push([x0, y0 + (y1 - y0) * i / 5]); ctx.setLineDash([6, 5]); ctx.lineWidth = 1.6; ctx.strokeStyle = A.id === 0 ? GD_COL.own : GD_COL.foe; line(pts); ctx.setLineDash([]); }
  for (const o of m.objectives) { const col = o.owner === 0 ? GD_COL.own : o.owner === 1 ? GD_COL.foe : '#c9c9c9', ring = []; for (let i = 0; i <= 28; i++) ring.push([o.pos[0] + GD.OBJ_RADIUS * Math.cos(i * Math.PI / 14), o.pos[1] + GD.OBJ_RADIUS * Math.sin(i * Math.PI / 14)]); ctx.globalAlpha = .55; ctx.strokeStyle = col; ctx.lineWidth = 1.5; line(ring); ctx.globalAlpha = 1; const p = V.p(o.pos[0], o.pos[1], 21); if (!on(p)) continue; ctx.beginPath(); ctx.arc(p[0], p[1], 11, 0, 7); ctx.fillStyle = 'rgba(6,12,16,.8)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke(); if (o.prog > 0 && o.by != null && o.by !== 'contested') { ctx.beginPath(); ctx.arc(p[0], p[1], 14, -Math.PI / 2, -Math.PI / 2 + o.prog * Math.PI * 2); ctx.strokeStyle = o.by === 0 ? GD_COL.own : GD_COL.foe; ctx.lineWidth = 3; ctx.stroke(); } ctx.fillStyle = '#fff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ABC'[o.id], p[0], p[1]); }
- const V2 = {...V, p: (x, y) => { const u = V2.u, g = gs.figs.get(u?.id), h = u?.kind === 'veh' ? (u.prof.dims?.[2] || 4) + 3 : u?.kind === 'fort' ? 9 : 4; return V.p(g ? g.at[0] : x, g ? g.at[1] : y, h + view.cam.r * .012); }}, put = (u, q) => { V2.u = u; if (on(V2.p(q[0], q[1]))) gdUnit(ctx, V2, u, q); }; gs.V2 = V2;
- for (const [id, s] of b.sides[0].seen) { if (b.sides[0].vis.has(id) || GV.spectate || b.result) continue; const u = b.units.find(x => x.id === id); if (!u || u.n <= 0 || b.time - s.t > 120) continue; ctx.globalAlpha = .35; const p = V.p(s.pos[0], s.pos[1], 4); if (on(p)) gdUnit(ctx, {...V, p: () => p}, u, s.pos); ctx.globalAlpha = 1; }
- for (const u of b.units) if (u.landed && u.n > 0 && gdUnitVisible(b, u)) put(u, u.pos);
- for (const id of GV.sel) { const u = b.units.find(x => x.id === id); if (!u || u.n <= 0 || !u.landed) continue; const to = u.order.type === 'move' ? u.order.to : u.order.type === 'capture' ? m.objectives[u.order.obj]?.pos : u.order.type === 'attack' ? b.units.find(x => x.id === u.order.target)?.pos : null; if (!to) continue; const a = gs.figs.get(id)?.at || u.pos, pts = []; for (let i = 0; i <= 16; i++) pts.push([a[0] + (to[0] - a[0]) * i / 16, a[1] + (to[1] - a[1]) * i / 16, 1]); ctx.strokeStyle = u.order.type === 'attack' ? 'rgba(255,140,120,.85)' : 'rgba(150,230,255,.8)'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]); line(pts); ctx.setLineDash([]); }
+ const V2 = {...V, p: (x, y) => { const u = V2.u, g = gs.figs.get(u?.id), h = u?.kind === 'veh' ? (u.prof.dims?.[2] || 4) + 3 : u?.kind === 'fort' ? 9 : 4; const l = g?.list?.length ? g.list : null, mid = k => l.reduce((n, f) => n + f[k], 0) / l.length;return V.p(l ? mid('x') : g ? g.at[0] : x, l ? mid('y') : g ? g.at[1] : y, h + view.cam.r * .012); }}; gs.V2 = V2;
+ // 2026-12-26 the ways of the chosen along the ground, and the same symbols as on the flat map (gdMark).
+ for (const u of gdChosen(b)) { const w = gdWay(b, u); if (!w) continue; const pts = [], a = gs.figs.get(u.id)?.at || u.pos; [a, ...w.slice(1)].forEach((q, i, l) => { if (!i) { pts.push([q[0], q[1], 1]); return; } const p = l[i - 1], n = Math.min(40, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 25)); for (let k = 1; k <= n; k++) pts.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n, 1]); }); ctx.strokeStyle = u.order.type === 'attack' ? 'rgba(255,140,120,.85)' : 'rgba(150,230,255,.8)'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]); line(pts); ctx.setLineDash([]); }
+ GV.marks = gdMarks(b, (u, q) => { let p; if (q === u.pos) { V2.u = u; p = V2.p(q[0], q[1]); } else p = V.p(q[0], q[1], 4); return on(p) ? p : null; }); gdSigns(ctx);
 }
-function gsPick(b, px, py) { const V = GV.v; if (!V) return null; let best = null, bd = 26; const try1 = (u, p) => { const d = Math.hypot(p[0] - px, p[1] - py); if (d < bd) { bd = d; best = u; } }; for (const u of b.units) { if (!u.landed || u.n <= 0 || !gdUnitVisible(b, u)) continue; gs.V2.u = u; try1(u, gs.V2.p(u.pos[0], u.pos[1])); for (const f of gs.figs.get(u.id)?.list || []) try1(u, V.p(f.x, f.y, (u.prof?.dims?.[2] || 2) * .5)); } return best; }
+function gsPick(b, px, py) { const V = GV.v; if (!V) return null; const sign = gdPickMark(px, py); if (sign) return sign; let best = null, bd = 26; const try1 = (u, p) => { const d = Math.hypot(p[0] - px, p[1] - py); if (d < bd) { bd = d; best = u; } }; for (const u of b.units) { if (!u.landed || u.n <= 0 || !gdUnitVisible(b, u)) continue; for (const f of gs.figs.get(u.id)?.list || []) try1(u, V.p(f.x, f.y, (u.prof?.dims?.[2] || 2) * .5)); } return best && {us: [best], side: best.side, key: GD.groupOf(best)}; }
 // Fingers and mouse: one finger moves the view over the ground, two draw it nearer, turn it and tip it; the right button turns.
 function gsBind(box) {
  const T = new Map(); let mid = null, still = null; const hand = () => { gs.touched = 1; }, own = e => gs.on && e.target.tagName === 'CANVAS';
  const pan = (dx, dy) => { const c = view.cam, s = 2 * c.r * Math.tan(c.fov / 2) / view.canvas.getBoundingClientRect().height, r = -dx * s, f = dy * s / Math.max(.32, Math.cos(c.ph)), t = c.th, fx = -Math.cos(t), fy = -Math.sin(t); gs.focus[0] += fx * f - fy * r; gs.focus[1] += fy * f + fx * r; gs.follow = null; };
- box.addEventListener('pointerdown', e => { if (!own(e)) return; e.stopImmediatePropagation(); T.set(e.pointerId, [e.clientX, e.clientY, e.button]); box.setPointerCapture?.(e.pointerId); if (T.size === 1) still = [e.clientX, e.clientY]; else { still = null; mid = null; } }, true);
+ box.addEventListener('pointerdown', e => { if (!own(e)) return; e.stopImmediatePropagation(); if (e.isPrimary) { T.clear(); mid = null; }/* the first finger: none is left from before */ T.set(e.pointerId, [e.clientX, e.clientY, e.button]); box.setPointerCapture?.(e.pointerId); if (T.size === 1) still = [e.clientX, e.clientY]; else { still = null; mid = null; } }, true);
  box.addEventListener('pointermove', e => { const q = T.get(e.pointerId); if (!gs.on || !q) return; e.stopImmediatePropagation(); const x = e.clientX, y = e.clientY; if (still && Math.hypot(x - still[0], y - still[1]) < 8) return; still = null; if (T.size === 1) { if (q[2] === 2 || e.shiftKey) { view.cam.th += (x - q[0]) * .006; view.cam.ph -= (y - q[1]) * .005; } else pan(x - q[0], y - q[1]); hand(); q[0] = x; q[1] = y; return; }
   q[0] = x; q[1] = y; const [a, b] = [...T.values()], m = {x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: Math.atan2(b[1] - a[1], b[0] - a[0])}; if (mid) { view.cam.r *= C.clamp(mid.d / Math.max(20, m.d), .8, 1.25); view.cam.th -= gsWrap(m.a - mid.a); view.cam.ph -= (m.y - mid.y) * .004; pan(m.x - mid.x, 0); hand(); } mid = m; }, true);
  const up = e => { if (!T.delete(e.pointerId)) return; mid = null; if (!gs.on) return; e.stopImmediatePropagation(); if (e.type === 'pointerup' && still && !T.size) { const r = box.getBoundingClientRect(); still = null; gdTap(e.clientX - r.left, e.clientY - r.top); } }; box.addEventListener('pointerup', up, true); box.addEventListener('pointercancel', up, true);
@@ -19835,7 +19835,7 @@ if (R.groundHooks) R.groundHooks.land = (w, sys, seed) => { let d = null; try { 
 // the 3D view); phone first: the map fills the screen, the orders and units are a strip along the bottom.
 // ============================================================
 const GD = window.Ground || (typeof Ground !== 'undefined' ? Ground : null);
-const GV = {el: null, mode: null, b: null, ctx: null, sel: new Set(), multi: false, cmd: 'move', speed: 4, paused: false, raf: 0, last: 0, hudT: 0, z: 1, pan: [0, 0], spectate: false, done: null, setup: null, design: null, dtab: 'body', saves: null, toastHome: null, drill: false};
+const GV = {forms: false, hit: null, relief: null, sheet: null, marks: [], near: new Map(), el: null, mode: null, b: null, ctx: null, sel: new Set(), multi: false, cmd: 'move', speed: 4, paused: false, raf: 0, last: 0, hudT: 0, z: 1, pan: [0, 0], spectate: false, done: null, setup: null, design: null, dtab: 'body', saves: null, toastHome: null, drill: false};
 const GD_SPEEDS = [1, 4, 16];
 
 // ---------- the layer ----------
@@ -19851,9 +19851,11 @@ function gdStyle() {
 .gnd-map{position:relative;flex:1;min-height:0;min-width:0;border-radius:8px;overflow:hidden;background:#0b161d;touch-action:none}.gnd-map canvas{position:absolute;inset:0;width:100%;height:100%}
 .gnd-banner{position:absolute;left:8px;right:8px;top:8px;padding:8px 10px;border-radius:8px;background:rgba(8,14,19,.84);border:1px solid #2b4250;font-size:12.5px;pointer-events:none}
 .gnd-drill{position:absolute;right:8px;top:8px;width:min(240px,46%);padding:6px 8px;border-radius:8px;background:rgba(8,14,19,.82);border:1px solid #2b4250;font-size:11.5px;pointer-events:none}.gnd-drill ol{margin:2px 0 0;padding-left:18px}.gnd-drill li.done{color:var(--ok);text-decoration:line-through}
+.gnd-banner:not([hidden])~.gnd-drill{top:64px}
 .gnd-orders{display:flex;gap:5px;flex-wrap:wrap;overflow-x:auto;padding-bottom:2px}.gnd-orders .gnd-b{white-space:nowrap}.gnd-units{display:flex;gap:5px;overflow-x:auto;padding-bottom:2px;min-height:44px}
-.gnd-u{flex:0 0 auto;max-width:150px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;padding:3px 8px;min-height:40px}.gnd-u b{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:134px}.gnd-u small{font-size:10.5px;color:var(--muted)}.gnd-u i{display:block;height:3px;background:#5fc48a;border-radius:2px;margin-top:2px}
-.gnd-sel{font-size:11.5px;color:#cfe0e6;min-height:16px}
+.gnd-u{flex:0 0 auto;max-width:150px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;padding:3px 8px;min-height:40px}.gnd-u b{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:134px}.gnd-u small{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:134px}.gnd-side .gnd-u small{white-space:normal;max-width:none}.gnd-u i{display:block;height:3px;background:#5fc48a;border-radius:2px;margin-top:2px}
+.gnd-g{flex:0 0 auto;display:flex;gap:4px;padding-left:5px;border-left:2px solid #35505f}.gnd-gh{flex:0 0 auto;flex-direction:column;align-items:flex-start;padding:3px 8px;min-height:44px;min-width:44px;background:#1a3442}.gnd-gh b{font-size:12px;white-space:nowrap}.gnd-gh small{font-size:10.5px;color:var(--muted);white-space:nowrap}.gnd-side .gnd-g{flex-direction:column}.gnd-side .gnd-gh{width:100%}.gnd-units .gnd-u{min-height:44px}.gnd-more{display:flex;gap:5px;flex-wrap:wrap;align-items:center;flex-basis:100%;font-size:11.5px;color:var(--muted)}
+.gnd-sel{font-size:11.5px;color:#cfe0e6;min-height:16px}@media (max-width:720px){.gnd:not(.gnd-side) .gnd-sel[data-gv="selinfo"]{line-height:1.4;height:2.8em;overflow:hidden}}
 .gnd-sheet{position:absolute;left:8px;right:8px;bottom:8px;max-height:70%;overflow:auto;padding:10px 12px;border-radius:10px;background:rgba(9,16,22,.96);border:1px solid #35505f}.gnd-sheet ul{margin:4px 0;padding-left:18px;font-size:12.5px}.gnd-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .gnd-body{flex:1;min-height:0;overflow:auto}.gnd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.gnd-grid label{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted);gap:2px}
 .gnd input,.gnd select{font:inherit;font-size:13px;color:#eef4f7;background:#14232c;border:1px solid #34505e;border-radius:6px;padding:6px;min-height:36px;min-width:0}.gnd input[type=checkbox]{min-height:0}
@@ -19871,12 +19873,12 @@ body.gnd-3d .gnd{background:none}body.gnd-3d .gnd-map{background:none;border-col
 function gdOpen(mode) {
  if (!GD) { toast('地上戦を読み込めません'); return null; }
  gdStyle();let el = $('#gndView');if (!el) { el = document.createElement('section'); el.id = 'gndView'; el.className = 'gnd'; el.setAttribute('aria-label', '地上戦'); document.body.appendChild(el); }
- el.hidden = false;GV.el = el;GV.mode = mode;document.body.classList.add('gnd-on');
+ el.hidden = false;GV.el = el;GV.mode = mode;document.body.classList.add('gnd-on');gdTurn();
  return el;
 }
 function gdClose() {
  cancelAnimationFrame(GV.raf);GV.raf = 0;if (typeof gsClose === 'function') gsClose();const el = GV.el;if (el) { el.hidden = true; el.innerHTML = ''; }
- document.body.classList.remove('gnd-on');GV.b = null;GV.mode = null;GV.sel.clear();
+ document.body.classList.remove('gnd-on', 'gnd-up');GV.b = null;GV.mode = null;GV.sel.clear();GV.relief = GV.sheet = null;GV.marks = [];GV.near = new Map();
 }
 const gdF = f => R.FACTIONS[f]?.name || '惑星防衛軍';
 const gdT = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -19889,8 +19891,8 @@ const GD_PAL = {0: ['#2b3136', '#3d454c', '#4a4f53', '#1d3a4f'], 1: ['#34402f', 
 function gdBattle(cfg, opt = {}) {
  const el = gdOpen('battle');if (!el) return null;let b;
  try { b = opt.battle || GD.createBattle(cfg); } catch (e) { toast(esc(e.message || '地上戦を始められません')); gdClose(); return null; }
- GV.b = b;GV.fleet = !!opt.fleet;GV.spectate = !!opt.spectate;GV.done = opt.done || null;GV.title = opt.title || '';GV.drill = !!opt.drill;GV.sel.clear();GV.cmd = 'move';GV.paused = false;GV.speed = 4;GV.z = 1;GV.pan = [0, 0];GV.resultShown = false;
- el.innerHTML = `<header class="gnd-top"><div class="gnd-t"><h2 data-gv="title"></h2><small data-gv="sub"></small></div><span data-gv="speed"></span><button type="button" class="gnd-b" data-gv="view3d" hidden></button><button type="button" class="gnd-b" data-gv="zoom" aria-label="拡大">拡大</button>${GV.spectate || GV.fleet && voy.w?.siege && !voy.w.result/* 2026-12-26 a siege goes by the fleet battle's clock to its end */ ? '' : '<button type="button" class="gnd-b" data-gv="auto">自動で決着</button>'}<button type="button" class="gnd-b" data-gv="quit">${GV.fleet ? '艦隊へ戻る' : GV.spectate ? '閉じる' : '終了'}</button></header>
+ GV.b = b;GV.fleet = !!opt.fleet;GV.spectate = !!opt.spectate;GV.done = opt.done || null;GV.title = opt.title || '';GV.drill = !!opt.drill;GV.sel.clear();GV.multi = GV.forms = false;GV.hit = null;GV.cmd = 'move';GV.paused = false;GV.speed = 4;GV.z = 1;GV.pan = [0, 0];GV.resultShown = false;
+ el.innerHTML = `<header class="gnd-top"><div class="gnd-t"><h2 data-gv="title"></h2><small data-gv="sub"></small></div><span data-gv="speed"></span><button type="button" class="gnd-b" data-gv="view3d" hidden></button><button type="button" class="gnd-b" data-gv="zoom" aria-label="拡大">拡大</button><button type="button" class="gnd-b" data-gv="turn" hidden></button>${GV.spectate || GV.fleet && voy.w?.siege && !voy.w.result/* 2026-12-26 a siege goes by the fleet battle's clock to its end */ ? '' : '<button type="button" class="gnd-b" data-gv="auto">自動で決着</button>'}<button type="button" class="gnd-b" data-gv="quit">${GV.fleet ? '艦隊へ戻る' : GV.spectate ? '閉じる' : '終了'}</button></header>
   <div class="gnd-main"><div class="gnd-map" data-gv="map"><canvas></canvas><div class="gnd-banner" data-gv="banner" hidden></div><div class="gnd-drill" data-gv="drill" hidden></div><div class="gnd-sheet" data-gv="sheet" hidden></div></div>
   <div class="gnd-ctl">${GV.spectate ? '<p class="note" data-gv="spec">艦隊戦の進行にあわせて自動で戦われています（観戦）。</p>' : `<p class="gnd-sel gnd-sky" data-gv="sky" hidden></p><div class="gnd-sel" data-gv="selinfo"></div><div class="gnd-orders" data-gv="orders"></div><div class="gnd-units" data-gv="units"></div>`}</div></div>`;
  gdLayout();
@@ -19902,11 +19904,14 @@ function gdBattle(cfg, opt = {}) {
 const gd3 = () => typeof gsOn === 'function' && gsOn();
 function gd3D(on) {
  const b = GV.b, el = GV.el;if (typeof gsOpen !== 'function' || !b || !el) return;let can = !!gsSite(b.map.kind, b.seed);
- if (on && can && !gd3()) { try { can = gsOpen(b, {sys: GV.sys}); } catch (e) { console.error(e); gsClose(); can = false; }/* what it borrowed goes back */ if (can && !b.time) GV.speed = 1; } else if (!on) gsClose();
+ if (on && can && !gd3()) { try { can = gsOpen(b, {sys: GV.sys}); } catch (e) { console.error(e); gsClose(); can = false; }/* what it borrowed goes back */ if (can && !b.time) GV.speed = 1; else if (can) { const s = gdChosen(b);if (s.length && gs) { const m = [0, 1].map(k => s.reduce((n, u) => n + u.pos[k], 0) / s.length), d = u => Math.hypot(u.pos[0] - m[0], u.pos[1] - m[1]);gs.focus = [...s.reduce((p, u) => d(u) < d(p) ? u : p).pos];gs.h = null;gs.touched = 1; } } } else if (!on) gsClose();
  const t = el.querySelector('[data-gv="view3d"]'), z = el.querySelector('[data-gv="zoom"]');t.hidden = !can;t.textContent = T(gd3() ? '地図' : '3D');z.hidden = gd3();GV.z = 1;GV.pan = [0, 0];
 }
+// 2026-12-26 A phone held upright shows the ground battle upright (the rest of the game stands sideways on it: KSRotate, index.html), unless the player has it turned with the others.
+function gdTurn(side) { if (side != null) LS.set('gndSide', side ? '1' : '0');document.body.classList.toggle('gnd-up', LS.get('gndSide') !== '1');window.KSRotate?.update(); }
+const gdUpright = () => !!window.matchMedia?.('(pointer: coarse)').matches && (!!window.KSRotate?.on || window.innerHeight > window.innerWidth && window.innerWidth < 700);
 // A short screen (a phone on its side, or turned by KSRotate) puts the orders and units in a column beside the map.
-function gdLayout() { const el = GV.el;if (el) el.classList.toggle('gnd-side', window.innerHeight < 560 && window.innerWidth > window.innerHeight); }
+function gdLayout() { const el = GV.el;if (!el) return;el.classList.toggle('gnd-side', window.innerHeight < 560 && window.innerWidth > window.innerHeight);const t = el.querySelector('[data-gv="turn"]');if (t) { t.hidden = !gdUpright(); t.textContent = T(window.KSRotate?.on ? '縦向き' : '横向き'); } }
 window.addEventListener('resize', () => { if (GV.mode === 'battle') gdLayout(); });
 function gdLoop(now) {
  const b = GV.b;if (!b || GV.mode !== 'battle') return;const dt = Math.min(.25, (now - GV.last) / 1000);GV.last = now;
@@ -19928,13 +19933,48 @@ function gdView(cv) {
  return {W, H, dpr, k, rot, p: rot ? (x, y) => [ox + (M.H - y) * k, oy + x * k] : (x, y) => [ox + x * k, oy + y * k], w: rot ? (px, py) => [(py - oy) / k, M.H - (px - ox) / k] : (px, py) => [(px - ox) / k, (py - oy) / k]};
 }
 function gdUnitVisible(b, u) { return u.side === 0 || b.sides[0].vis.has(u.id) || GV.spectate || !!b.result; }
+// ---------- the ground of the flat map on real land (2026-12-26, docs/ground-platoon-2026-12-26.md) ----------
+// Its heights shaded, contour lines, water: worked out once for a battle, in metres of the map.
+const GD_REL = {step: 25, lines: 14, by: [2, 5, 10, 20, 25, 50, 100]};
+function gdRelief(b) {
+ if (GV.relief?.b === b) return GV.relief;if (!b.map.land || typeof Path2D !== 'function') return null;
+ const m = b.map, M = GD.MAP, S = GD_REL.step, nx = M.W / S + 1, ny = M.H / S + 1, h = new Float32Array(nx * ny), w = new Float32Array(nx * ny);let lo = Infinity, hi = -Infinity;
+ for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = Math.min(M.W - .01, i * S), y = Math.min(M.H - .01, j * S), k = j * nx + i, l = m.water(x, y);h[k] = m.height(x, y);w[k] = l == null ? -3 : l - h[k];if (l == null) { lo = Math.min(lo, h[k]); hi = Math.max(hi, h[k]); } }
+ const by = GD_REL.by.find(v => (hi - lo) / v <= GD_REL.lines) || 200, line = new Path2D(), bold = new Path2D(), sea = new Path2D(), shore = new Path2D();
+ // Marching squares: where v crosses the level, in each square of the grid.
+ const cross = (path, v, level) => { for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const k = j * nx + i, q = [v[k], v[k + 1], v[k + nx + 1], v[k + nx]], up = q.map(e => e >= level), at = [];if (up[0] === up[1] && up[1] === up[2] && up[2] === up[3]) continue;for (let e = 0; e < 4; e++) { const f = (e + 1) % 4;if (up[e] === up[f]) continue;const r = (level - q[e]) / (q[f] - q[e]), A = [[0, 0], [1, 0], [1, 1], [0, 1]], a = A[e], z = A[f];at.push([(i + a[0] + (z[0] - a[0]) * r) * S, (j + a[1] + (z[1] - a[1]) * r) * S]); }for (let e = 0; e + 1 < at.length; e += 2) { path.moveTo(...at[e]);path.lineTo(...at[e + 1]); } } };
+ if (hi > lo) for (let l = Math.ceil(lo / by) * by; l < hi; l += by) cross(Math.round(l / by) % 5 ? line : bold, h, l);
+ cross(shore, w, 0);for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const k = j * nx + i, A = [[0, 0, w[k]], [1, 0, w[k + 1]], [1, 1, w[k + nx + 1]], [0, 1, w[k + nx]]], poly = [];if (A.every(q => q[2] < 0)) continue;A.forEach((q, e) => { const n = A[(e + 1) % 4];if (q[2] >= 0) poly.push([q[0], q[1]]);if (q[2] >= 0 !== n[2] >= 0) { const r = q[2] / (q[2] - n[2]);poly.push([q[0] + (n[0] - q[0]) * r, q[1] + (n[1] - q[1]) * r]); } });poly.forEach((q, e) => sea[e ? 'lineTo' : 'moveTo']((i + q[0]) * S, (j + q[1]) * S));sea.closePath(); }
+ // The light comes from the upper left of the map; the woods, hills and open ground keep their colours.
+ const cv = document.createElement('canvas'), c = cv.getContext('2d'), pal = (GD_PAL[m.kind] || GD_PAL[2]).map(q => [1, 3, 5].map(i => parseInt(q.slice(i, i + 2), 16)));cv.width = nx - 1;cv.height = ny - 1;const im = c.createImageData(nx - 1, ny - 1);
+ for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const k = j * nx + i, t = m.t[Math.min(m.rows - 1, Math.floor((j + .5) * S / m.cell)) * m.cols + Math.min(m.cols - 1, Math.floor((i + .5) * S / m.cell))], col = pal[t === 3 ? 0 : t] || pal[0], gx = (h[k + 1] - h[k]) / S, gy = (h[k + nx] - h[k]) / S, lit = Math.max(.55, Math.min(1.5, 1 + (gx + gy) * 1.6 + ((h[k] - lo) / Math.max(1, hi - lo) - .5) * .3)), o = (j * (nx - 1) + i) * 4;for (let e = 0; e < 3; e++) im.data[o + e] = Math.min(255, col[e] * lit);im.data[o + 3] = 255; }
+ const woods = new Path2D(), q = m.cell;for (let i = 0; i < m.t.length; i++) if (m.t[i] === 1) { const x = i % m.cols * q, y = Math.floor(i / m.cols) * q;if (m.urban) { woods.rect(x + q * .15, y + q * .15, q * .3, q * .3);woods.rect(x + q * .55, y + q * .5, q * .3, q * .35); } else for (const [a, d] of [[.25, .3], [.7, .25], [.45, .7]]) { woods.moveTo(x + q * (a + .13), y + q * d);woods.arc(x + q * a, y + q * d, q * .13, 0, 7); } }
+ c.putImageData(im, 0, 0);return GV.relief = {b, by, line, bold, sea, shore, woods, cv, hatch: new Map(), id: (GV.reliefs = (GV.reliefs || 0) + 1)};
+}
+// The squares the chosen units cannot get to, hatched (one line through each square of LAND.step metres).
+function gdHatch(b, rel, sel) {
+ const go = sel.filter(u => u.kind !== 'fort' && u.n > 0 && u.landed).map(u => GD.canGo(b, u)), key = [...new Set(go)];if (!key.length) return null;let at = rel.hatch;for (const a of key) { if (!at.has(a)) at.set(a, new Map());at = at.get(a); }if (at.path) return at.path;
+ const S = GD.LAND.step, nc = GD.MAP.W / S, path = new Path2D();for (let i = 0; i < key[0].length; i++) if (key.some(a => !a[i])) { const x = i % nc * S, y = Math.floor(i / nc) * S;path.moveTo(x + S, y);path.lineTo(x, y + S);path.moveTo(x + S / 2, y);path.lineTo(x, y + S / 2);path.moveTo(x + S, y + S / 2);path.lineTo(x + S / 2, y + S); }
+ path.id = GV.hatches = (GV.hatches || 0) + 1;return at.path = path;
+}
+// The whole ground as one picture, made anew only when the map is moved or other units are chosen.
+function gdSheet(b, V, rel, sel) {
+ const hatch = gdHatch(b, rel, sel), o = V.p(0, 0), key = [rel.id, V.W, V.H, V.dpr, V.k, V.rot, ...o, hatch?.id || 0].join(), S = GV.sheet ||= {cv: document.createElement('canvas'), key: ''};if (S.key === key) return S.cv;S.key = key;
+ const cv = S.cv, c = cv.getContext('2d'), m = b.map, M = GD.MAP, X = V.p(1000, 0), Y = V.p(0, 1000), k = V.k, on = () => c.setTransform(V.dpr * (X[0] - o[0]) / 1000, V.dpr * (X[1] - o[1]) / 1000, V.dpr * (Y[0] - o[0]) / 1000, V.dpr * (Y[1] - o[1]) / 1000, V.dpr * o[0], V.dpr * o[1]);cv.width = Math.round(V.W * V.dpr);cv.height = Math.round(V.H * V.dpr);
+ c.setTransform(1, 0, 0, 1, 0, 0);c.fillStyle = '#05090c';c.fillRect(0, 0, cv.width, cv.height);on();c.save();c.beginPath();c.rect(0, 0, M.W, M.H);c.clip();c.imageSmoothingEnabled = true;c.drawImage(rel.cv, 0, 0, M.W, M.H);
+ c.fillStyle = 'rgba(0,0,0,.2)';c.fill(rel.woods);
+ c.fillStyle = (GD_PAL[m.kind] || GD_PAL[2])[3];c.strokeStyle = c.fillStyle;c.lineWidth = .7 / k;c.fill(rel.sea);c.stroke(rel.sea);c.strokeStyle = 'rgba(170,215,240,.6)';c.lineWidth = 1.1 / k;c.stroke(rel.shore);
+ c.strokeStyle = 'rgba(255,240,205,.2)';c.lineWidth = .8 / k;c.stroke(rel.line);c.strokeStyle = 'rgba(255,240,205,.4)';c.lineWidth = 1.2 / k;c.stroke(rel.bold);
+ if (hatch) { c.strokeStyle = 'rgba(255,120,95,.34)';c.lineWidth = 1 / k;c.stroke(hatch); }c.restore();return cv;
+}
 function gdDraw() {
- const b = GV.b, ctx = GV.ctx, cv = ctx?.canvas;if (!b || !cv) return;if (gd3()) { GV.v = gsView(cv); gsOverlay(ctx, GV.v); return; }const V = gdView(cv), m = b.map, pal = GD_PAL[m.kind] || GD_PAL[2];GV.v = V;
- ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);ctx.fillStyle = '#05090c';ctx.fillRect(0, 0, V.W, V.H);
+ const b = GV.b, ctx = GV.ctx, cv = ctx?.canvas;if (!b || !cv) return;if (gd3()) { GV.v = gsView(cv); gsOverlay(ctx, GV.v); return; }const V = gdView(cv), m = b.map, pal = GD_PAL[m.kind] || GD_PAL[2], rel = gdRelief(b);GV.v = V;
+ if (rel) { ctx.setTransform(1, 0, 0, 1, 0, 0);ctx.drawImage(gdSheet(b, V, rel, gdChosen(b)), 0, 0);ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); }
+ else { ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);ctx.fillStyle = '#05090c';ctx.fillRect(0, 0, V.W, V.H);
  const cs = m.cell * V.k;
  for (let r = 0; r < m.rows; r++) for (let c = 0; c < m.cols; c++) { const t = m.t[r * m.cols + c], [cx0, cy0] = V.p((c + .5) * m.cell, (r + .5) * m.cell), x = cx0 - cs / 2, y = cy0 - cs / 2; ctx.fillStyle = pal[t]; ctx.fillRect(x, y, cs + .6, cs + .6);
   if (t === 1) { ctx.fillStyle = 'rgba(0,0,0,.22)'; if (m.urban) { ctx.fillRect(x + cs * .15, y + cs * .15, cs * .3, cs * .3); ctx.fillRect(x + cs * .55, y + cs * .5, cs * .3, cs * .35); } else for (const [a, d] of [[.25, .3], [.7, .25], [.45, .7]]) { ctx.beginPath(); ctx.arc(x + cs * a, y + cs * d, cs * .16, 0, 7); ctx.fill(); } }
-  if (t === 2) { ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, cs * .34, 0, 7); ctx.stroke(); } }
+  if (t === 2) { ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, cs * .34, 0, 7); ctx.stroke(); } } }
  // the landing zone
  const A = b.sides.find(s => s.role === 'attack');
  if (A?.lift) { const p1 = V.p(Math.max(0, A.lz - 350), m.H - GD.LZ_ROWS * m.cell + 10), p2 = V.p(Math.min(m.W, A.lz + 350), m.H - 10), rx = Math.min(p1[0], p2[0]), ry = Math.min(p1[1], p2[1]), rw = Math.abs(p2[0] - p1[0]), rh = Math.abs(p2[1] - p1[1]);
@@ -19943,35 +19983,85 @@ function gdDraw() {
  for (const o of m.objectives) { const [x, y] = V.p(o.pos[0], o.pos[1]), R0 = GD.OBJ_RADIUS * V.k, col = o.owner === 0 ? GD_COL.own : o.owner === 1 ? GD_COL.foe : '#c9c9c9';
   ctx.beginPath(); ctx.arc(x, y, R0, 0, 7); ctx.fillStyle = o.owner === 0 ? GD_COL.ownSoft : o.owner === 1 ? GD_COL.foeSoft : 'rgba(255,255,255,.06)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke();
   if (o.prog > 0 && o.by != null && o.by !== 'contested') { ctx.beginPath(); ctx.arc(x, y, R0 + 4, -Math.PI / 2, -Math.PI / 2 + o.prog * Math.PI * 2); ctx.strokeStyle = o.by === 0 ? GD_COL.own : GD_COL.foe; ctx.lineWidth = 3; ctx.stroke(); }
-  ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.max(11, Math.min(16, R0 * .5))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ABC'[o.id], x, y); }
+  ctx.beginPath(); ctx.arc(x, y - R0, 9, 0, 7); ctx.fillStyle = 'rgba(6,12,16,.9)'; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = col; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ABC'[o.id], x, y - R0 + .5)/* on its ring: units stand in the middle */; }
  // fire and air strikes
  for (const f of b.fx) { const age = b.time - f.t, a = Math.max(0, 1 - age / 2.5);
   if (f.k === 'air') { ctx.beginPath(); ctx.arc(...V.p(f.at[0], f.at[1]), (70 + age * 30) * V.k, 0, 7); ctx.fillStyle = `rgba(255,170,60,${.35 * a})`; ctx.fill(); continue; } if (f.k === 'n' || f.k === 's') { ctx.beginPath(); ctx.arc(...V.p(f.at[0], f.at[1]), (f.k === 'n' ? 34 + age * 14 : 60) * V.k, 0, 7); ctx.fillStyle = f.k === 'n' ? `rgba(255,210,130,${.5 * a})` : `rgba(150,220,255,${.22 * a})`; ctx.fill(); continue; }
   if (!gdUnitVisible(b, {side: f.side, id: null}) && f.side !== 0 && !GV.spectate) { /* the muzzle gives the shooter away: shown */ }
   ctx.strokeStyle = f.side === 0 ? `rgba(120,220,255,${.55 * a})` : `rgba(255,120,100,${.55 * a})`; ctx.lineWidth = f.k === 'h' ? 2 : 1; ctx.beginPath(); ctx.moveTo(...V.p(f.a[0], f.a[1])); ctx.lineTo(...V.p(f.z[0], f.z[1])); ctx.stroke(); }
  for (const a of b.airs) { const [x, y] = V.p(a.at[0], a.at[1]); ctx.strokeStyle = a.side === 0 ? GD_COL.own : GD_COL.foe; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, 70 * V.k, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
- // units (ghosts of enemies last seen)
- for (const [id, s] of b.sides[0].seen) { if (b.sides[0].vis.has(id) || GV.spectate || b.result) continue; const u = b.units.find(x => x.id === id); if (!u || u.n <= 0 || b.time - s.t > 120) continue; ctx.globalAlpha = .35; gdUnit(ctx, V, u, s.pos); ctx.globalAlpha = 1; }
- for (const u of b.units) { if (!u.landed || u.n <= 0 || !gdUnitVisible(b, u)) continue; gdUnit(ctx, V, u, u.pos); }
- // the selection's orders
- for (const id of GV.sel) { const u = b.units.find(x => x.id === id); if (!u || u.n <= 0 || !u.landed) continue; const to = u.order.type === 'move' ? u.order.to : u.order.type === 'capture' ? m.objectives[u.order.obj]?.pos : u.order.type === 'attack' ? b.units.find(x => x.id === u.order.target)?.pos : null;
-  if (to) { ctx.strokeStyle = u.order.type === 'attack' ? 'rgba(255,140,120,.8)' : 'rgba(150,230,255,.7)'; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(...V.p(u.pos[0], u.pos[1])); ctx.lineTo(...V.p(to[0], to[1])); ctx.stroke(); ctx.setLineDash([]); } }
+ // the ways of the chosen, then the symbols (faint: enemies where they were last seen)
+ for (const u of gdChosen(b)) { const w = gdWay(b, u);if (!w) continue;ctx.strokeStyle = u.order.type === 'attack' ? 'rgba(255,140,120,.85)' : 'rgba(150,230,255,.8)';ctx.lineWidth = 1.6;ctx.setLineDash([5, 4]);ctx.beginPath();w.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](...V.p(q[0], q[1])));ctx.stroke();ctx.setLineDash([]);const z = V.p(...w[w.length - 1]);ctx.beginPath();ctx.arc(z[0], z[1], 3, 0, 7);ctx.stroke(); }
+ GV.marks = gdMarks(b, (u, p) => V.p(p[0], p[1]));gdSigns(ctx);
+ if (rel) { ctx.fillStyle = 'rgba(230,240,245,.6)';ctx.font = '10px system-ui';ctx.textAlign = 'left';ctx.textBaseline = 'bottom';ctx.fillText(T(`等高線 ${rel.by} m`), 6, V.H - 5); }
 }
-function gdUnit(ctx, V, u, p) {
- const [x, y] = V.p(p[0], p[1]), own = u.side === 0, col = own ? GD_COL.own : GD_COL.foe, sel = GV.sel.has(u.id);
- const w = u.kind === 'inf' ? 18 : u.kind === 'fort' ? 16 : 20, h = u.kind === 'inf' ? 12 : 14;
- ctx.fillStyle = 'rgba(6,12,16,.85)';ctx.strokeStyle = sel ? '#fff' : col;ctx.lineWidth = sel ? 2.4 : 1.6;ctx.fillRect(x - w / 2, y - h / 2, w, h);ctx.strokeRect(x - w / 2, y - h / 2, w, h);
- ctx.strokeStyle = col;ctx.lineWidth = 1.4;ctx.beginPath();
- if (u.kind === 'inf') { ctx.moveTo(x - w / 2, y - h / 2); ctx.lineTo(x + w / 2, y + h / 2); ctx.moveTo(x + w / 2, y - h / 2); ctx.lineTo(x - w / 2, y + h / 2); }
- else if (u.kind === 'fort') { ctx.moveTo(x - 5, y + 4); ctx.lineTo(x, y - 4); ctx.lineTo(x + 5, y + 4); ctx.closePath(); }
- else if (u.prof?.platform === 'walker') { ctx.moveTo(x - 6, y + 4); ctx.lineTo(x - 3, y - 3); ctx.lineTo(x, y + 4); ctx.lineTo(x + 3, y - 3); ctx.lineTo(x + 6, y + 4); }
+const gdChosen = b => b.units.filter(u => GV.sel.has(u.id) && u.n > 0 && u.landed);
+// The way of a chosen unit, as Core has it go (u.path); on ground without heights the straight line to what it is ordered to.
+function gdWay(b, u) {
+ if (b.map.land) { if (u.path && u.moving && u.way?.o !== u.order) return u.way = {o: u.order, pts: null}, GD.wayOn(b, u);if (u.moving) return GD.wayOn(b, u);if (u.way?.o !== u.order || u.way.t !== b.time) u.way = {o: u.order, t: b.time, pts: GD.wayOn(b, u)};return u.way.pts; }
+ const o = u.order, to = o.type === 'move' ? o.to : o.type === 'capture' ? b.map.objectives[o.obj]?.pos : o.type === 'attack' ? GD.aimOf(b, u) : null;return to ? [u.pos, to] : null;
+}
+// ---------- the symbols ----------
+// This game's own signs, not a service's: ours a blue box, the enemy's a red diamond; above it the size (three dots a platoon, one stroke a company, two a battalion), in it the kind (crossed lines: on foot; a body on two legs: walkers;
+// an ellipse: other vehicles; a triangle: a gun position). hit: half of the 44 pixels a finger finds it in. join, part: how near two signs are when those of each battalion among them become one, and how far when they are two again.
+// room: signs still nearer than this give way to one another, up to `off` pixels, with a line to where the unit is.
+const GD_SIGN = {w: 24, h: 15, d: 14, hit: 22, join: [20, 17], part: 1.35, room: [36, 28], off: 40};
+// What stands on the map: [{x, y, side, us: its units, key: its battalion, faint, at: where it is, if its sign gave way}], the units of one battalion as one sign where signs would lie on one another. at(u, place): where that is on the screen (null: not on it).
+function gdMarks(b, at) {
+ const out = [], near = new Map(), all = b.units.filter(u => u.landed && u.n > 0 && gdUnitVisible(b, u)), own = [[], []];
+ for (const [id, s] of b.sides[0].seen) { if (b.sides[0].vis.has(id) || GV.spectate || b.result) continue;const u = b.units.find(x => x.id === id);if (!u || s.over || u.n <= 0 && s.n == null || b.time - s.t > 120) continue;const p = at(u, s.pos);if (p) out.push({x: p[0], y: p[1], side: u.side, us: [u], key: null, faint: true, n: s.n, f: s.f})/* as many and as strong as it was then: what has become of it since is not known */; }
+ // A unit chosen by itself keeps its own sign while its battalion is one.
+ const some = new Map();for (const u of all) { const k = GD.groupOf(u), v = some.get(k) || [0, 0];v[+GV.sel.has(u.id)]++;some.set(k, v); }
+ for (const u of all) { const key = GD.groupOf(u), p = at(u, u.pos);if (p) own[u.side].push({u, key, p, alone: u.kind === 'fort' || GV.sel.has(u.id) && some.get(key)[0] > 0, k: -1}); }
+ for (const q of own) {
+  q.forEach((e, i) => { if (e.k >= 0) return;e.k = i;if (e.alone) return;const todo = [e];while (todo.length) { const a = todo.pop();for (const z of q) { if (z.k >= 0 || z.alone) continue;const f = GV.near.get(a.u.id) != null && GV.near.get(a.u.id) === GV.near.get(z.u.id) ? GD_SIGN.part : 1;if (Math.abs(a.p[0] - z.p[0]) < GD_SIGN.join[0] * f && Math.abs(a.p[1] - z.p[1]) < GD_SIGN.join[1] * f) { z.k = i;todo.push(z); } } } });
+  const m = new Map(), big = new Map();for (const e of q) { big.set(e.k, (big.get(e.k) || 0) + 1);const k = `${e.k}|${e.key}`;if (!m.has(k)) m.set(k, []);m.get(k).push(e); }
+  for (const l of m.values()) { out.push({x: l.reduce((n, e) => n + e.p[0], 0) / l.length, y: l.reduce((n, e) => n + e.p[1], 0) / l.length, side: l[0].u.side, us: l.map(e => e.u), key: l[0].key});if (big.get(l[0].k) > 1) for (const e of l) near.set(e.u.id, l[0].k + '/' + q[l[0].k].u.id); }
+ }
+ gdRoom(out);GV.near = near;return out.sort((p, q) => !!q.faint - !!p.faint || q.side - p.side || p.us.some(u => GV.sel.has(u.id)) - q.us.some(u => GV.sel.has(u.id)));
+}
+// Signs that would lie on one another give way, each by half; a gun position stays.
+function gdRoom(out) {
+ const [w, h] = GD_SIGN.room, fixed = q => q.us[0].kind === 'fort' && !q.faint, from = out.map(q => [q.x, q.y]);
+ for (let n = 0; n < 12; n++) { let moved = false;for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) { const a = out[i], z = out[j], dx = z.x - a.x, dy = z.y - a.y, ox = w - Math.abs(dx), oy = h - Math.abs(dy);if (ox <= .5 || oy <= .5 || fixed(a) && fixed(z)) continue;
+  const side = ox / w < oy / h, s = side ? Math.sign(dx) || 1 : Math.sign(dy) || 1, by = side ? ox : oy, ka = fixed(a) ? 0 : fixed(z) ? 1 : .5, k = side ? 'x' : 'y';a[k] -= s * by * ka;z[k] += s * by * (1 - ka);moved = true; }if (!moved) break; }
+ out.forEach((q, i) => { const dx = q.x - from[i][0], dy = q.y - from[i][1], d = Math.hypot(dx, dy);if (d > GD_SIGN.off) { q.x = from[i][0] + dx * GD_SIGN.off / d; q.y = from[i][1] + dy * GD_SIGN.off / d; }if (d > 8) q.at = from[i]; });
+}
+const gdKind = u => u.kind === 'inf' ? 'foot' : u.kind === 'fort' ? 'fort' : u.prof?.legs || u.prof?.platform === 'walker' ? 'walk' : 'veh';
+function gdMark(ctx, q) {
+ const {x, y, us} = q, S = GD_SIGN, u = us[0], own = q.side === 0, col = own ? GD_COL.own : GD_COL.foe, sel = us.some(v => GV.sel.has(v.id)), many = us.length > 1, kinds = us.map(gdKind), kind = many ? ['foot', 'walk', 'veh'].map(k => [kinds.filter(v => v === k).length, k]).sort((a, z) => z[0] - a[0])[0][1] : kinds[0], w = S.w, h = S.h, top = own ? h / 2 : S.d;
+ ctx.globalAlpha = q.faint ? .35 : 1;if (q.at) { ctx.strokeStyle = ctx.fillStyle = col;ctx.lineWidth = 1;ctx.beginPath();ctx.moveTo(x, y);ctx.lineTo(...q.at);ctx.stroke();ctx.beginPath();ctx.arc(...q.at, 2, 0, 7);ctx.fill(); }
+ ctx.beginPath();if (own) ctx.rect(x - w / 2, y - h / 2, w, h);else { ctx.moveTo(x, y - S.d);ctx.lineTo(x + S.d * 1.15, y);ctx.lineTo(x, y + S.d);ctx.lineTo(x - S.d * 1.15, y);ctx.closePath(); }
+ ctx.fillStyle = own ? 'rgba(20,62,96,.92)' : 'rgba(104,26,22,.92)';ctx.fill();if (sel) { ctx.strokeStyle = 'rgba(255,255,255,.95)';ctx.lineWidth = 4;ctx.stroke(); }ctx.strokeStyle = col;ctx.lineWidth = 1.7;ctx.stroke();
+ ctx.strokeStyle = '#eaf4f8';ctx.lineWidth = 1.3;ctx.beginPath();
+ if (kind === 'foot') { const a = own ? w / 2 : 7, c = own ? h / 2 : 6;ctx.moveTo(x - a, y - c);ctx.lineTo(x + a, y + c);ctx.moveTo(x + a, y - c);ctx.lineTo(x - a, y + c); }
+ else if (kind === 'fort') { ctx.moveTo(x - 5, y + 4);ctx.lineTo(x, y - 4);ctx.lineTo(x + 5, y + 4);ctx.closePath(); }
+ else if (kind === 'walk') { ctx.ellipse(x, y - 2, 6.5, 2.7, 0, 0, 7);ctx.moveTo(x - 3, y + .4);ctx.lineTo(x - 4.2, y + 5.4);ctx.moveTo(x + 3, y + .4);ctx.lineTo(x + 4.2, y + 5.4); }
  else ctx.ellipse(x, y, 7, 3.6, 0, 0, 7);
  ctx.stroke();
- // strength
- const f = u.n0 > 0 ? (u.n + (u.kind !== 'inf' && u.n > 0 ? u.hp / u.hpEach - 1 : 0)) / u.n0 : 0;ctx.fillStyle = f > .6 ? '#5fc48a' : f > .3 ? '#e7b34d' : '#ec6a5c';ctx.fillRect(x - w / 2, y + h / 2 + 2, w * Math.max(0, Math.min(1, f)), 2.5);
- if (u.kind === 'veh' && u.n > 1) { ctx.fillStyle = '#fff'; ctx.font = '9px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText('×' + u.n, x + w / 2 + 1, y - h / 2 + 2); }
- if (u.dig > .5 && !u.moving) { ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(x, y, w * .75, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+ // its size, above it
+ const y0 = y - top - 3.5;ctx.strokeStyle = ctx.fillStyle = col;ctx.lineWidth = 1.6;if (many || kind === 'foot') { ctx.beginPath();for (const d of many ? [-2, 2] : [0]) { ctx.moveTo(x + d, y0 - 2.6);ctx.lineTo(x + d, y0 + 1.6); }ctx.stroke(); } else if (kind !== 'fort') for (const d of [-4.5, 0, 4.5]) { ctx.beginPath();ctx.arc(x + d, y0, 1.35, 0, 7);ctx.fill(); }
+ // its strength, below it
+ const f = q.f ?? us.reduce((n, v) => n + (v.n0 > 0 ? (v.n + (v.kind !== 'inf' && v.n > 0 ? v.hp / v.hpEach - 1 : 0)) / v.n0 : 0), 0) / us.length;ctx.fillStyle = 'rgba(4,10,14,.75)';ctx.fillRect(x - w / 2, y + top + 2, w, 3);ctx.fillStyle = f > .6 ? '#5fc48a' : f > .3 ? '#e7b34d' : '#ec6a5c';ctx.fillRect(x - w / 2, y + top + 2, w * Math.max(0, Math.min(1, f)), 3);
+ if (!many && !q.faint && u.dig > .5 && !u.moving) { ctx.strokeStyle = 'rgba(255,255,255,.4)';ctx.lineWidth = 1.4;ctx.beginPath();ctx.arc(x, y, w * .8, Math.PI * 1.15, Math.PI * 1.85);ctx.stroke(); }
+ ctx.globalAlpha = 1;
 }
+// How many there are, over all of the signs: the units of a battalion's sign, the vehicles of a platoon.
+function gdTally(ctx, q) {
+ const u = q.us[0], many = q.us.length > 1, n = q.n ?? u.n;if (!many && !(u.kind === 'veh' && n > 1)) return;const x = q.x + GD_SIGN.w / 2 + 3, y = q.y - (q.side === 0 ? GD_SIGN.h / 2 : GD_SIGN.d);ctx.globalAlpha = q.faint ? .35 : 1;ctx.textBaseline = 'middle';
+ if (many) { ctx.fillStyle = '#eaf4f8';ctx.beginPath();ctx.arc(x, y, 6.5, 0, 7);ctx.fill();ctx.fillStyle = '#0b161d';ctx.font = 'bold 9.5px system-ui';ctx.textAlign = 'center';ctx.fillText(String(gdCountUnits(q.us)), x, y + .5); }
+ else { ctx.font = '9px system-ui';ctx.textAlign = 'left';ctx.lineWidth = 2.5;ctx.strokeStyle = 'rgba(4,10,14,.85)';ctx.strokeText('×' + n, x, y + 1);ctx.fillStyle = '#fff';ctx.fillText('×' + n, x, y + 1); }ctx.globalAlpha = 1;
+}
+const gdSigns = ctx => { for (const draw of [gdMark, gdTally, gdWhy]) for (const q of GV.marks) draw(ctx, q); };
+// Why one that is chosen stands: under its sign, over all of the others.
+function gdWhy(ctx, q) {
+ if (q.side !== 0 || q.us.length > 1 || !GV.b?.map.land || !GV.sel.has(q.us[0].id) || q.x < 0 || q.y < 0 || q.x > (GV.v?.W || 1e4) || q.y > (GV.v?.H || 1e4)/* its sign is off the screen */) return;const d = GD.doing(GV.b, q.us[0]);if (!['form', 'noway', 'shut'].includes(d)) return;
+ ctx.font = '10px system-ui';ctx.textAlign = 'center';ctx.textBaseline = 'top';const t = T(GD_DOING[d]), w = ctx.measureText(t).width + 6, x = Math.max(w / 2 + 2, Math.min((GV.v?.W || 1e4) - w / 2 - 2, q.x)), y = q.y + GD_SIGN.h / 2 + 7;ctx.fillStyle = 'rgba(4,10,14,.78)';ctx.fillRect(x - w / 2, y - 1.5, w, 14);ctx.fillStyle = '#ffd59a';ctx.fillText(t, x, y);
+}
+// What a unit is doing (Ground.doing), in words.
+const gdCountUnits = us => us.filter(u => u.order.type !== 'join').length || us.length;/* those that catch up with their platoon are part of it */
+const GD_DOING = {move: '移動中', form: '隊形を待っている', join: '小隊を追っている', fight: '交戦中', take: '目標にいる', land: '未着', hold: '待機中', noway: '道がない', shut: '前がふさがれている'};
+const gdDoes = (b, u) => u.kind === 'fort' ? '' : GD_DOING[b.map.land ? GD.doing(b, u) : !u.landed || !(u.n > 0) ? 'land' : u.moving ? 'move' : u.order.type === 'attack' ? 'fight' : 'hold'];
 // 2026-12-26 a gun position or a fortress is one thing with a strength of its own; any other unit counts its men or vehicles.
 const gdWait = u => Math.max(0, u.pending - (u.back || 0))/* on their way or to come; not those no craft has a seat for */;
 const gdShare = u => u.kind === 'fort' ? u.hp / u.hpEach : (u.n + u.pending) / Math.max(1, u.n0), gdCount = u => u.kind === 'fort' ? `耐久 ${Math.max(1, Math.round(100 * gdShare(u)))}%` : u.kind === 'inf' ? `${u.n} 名` : `${u.n} 両`;
@@ -19981,6 +20071,17 @@ const gdHold = b => { const h = b?.sides.find(s => s.role === 'attack')?.hold; r
 const gdAirReady = b => { const A = b.sides[0].air; return A.used < A.sorties && b.time >= A.ready && (b.support?.side !== 0 || b.support.strike > 0); };
 // 2026-12-26 Vehicles that have joined their platoon are chosen as that platoon.
 const gdJoined = b => { for (const id of [...GV.sel]) if (b.merged?.[id]) { GV.sel.delete(id); GV.sel.add(b.merged[id]); } };
+// The battalions of its regiment a platoon can go with (Ground.attach), until its first vehicle is down: [[number or null, name]].
+function gdHosts(b, u) {
+ const s = u?.src;if (!u?.line || !s || u.side !== 0 || b.phase !== 'deploy' && (u.landed || u.n > 0)) return [];
+ const g = GD.groups(b, 0), at = [...new Set(b.units.filter(x => x.side === 0 && x.src && x.src.tag === s.tag && x.src.ri === s.ri && x.src.bi != null).map(x => x.src.bi))].sort((p, q) => p - q);
+ return at.length ? [...at.map(bi => [bi, g.find(x => x.tag === s.tag && x.ri === s.ri && x.bi === bi)?.name || `第${bi + 1}大隊`]), [null, '連隊直轄']] : [];
+}
+// The rows under the orders: the formation of the chosen platoons, and the battalion of the one that is chosen before it lands.
+function gdMore(b, sel) {
+ const l = sel.filter(u => u.form && u.line), host = sel.length === 1 ? gdHosts(b, sel[0]) : [];
+ return `${GV.forms && (l.length || b.phase !== 'deploy')/* it stays open, whatever is chosen: the map keeps its size under the finger */ ? `<div class="gnd-more" role="group" aria-label="隊形"><span>隊形</span>${Object.entries(GD.FORMS).map(([k, t]) => `<button type="button" class="gnd-b" data-gv="form:${k}" aria-pressed="${l.length > 0 && l.every(u => u.form.want === k)}" ${l.length ? '' : 'disabled'}>${t}</button>`).join('')}</div>` : ''}${host.length ? `<div class="gnd-more" role="group" aria-label="付ける大隊"><span>付ける大隊</span>${host.map(([bi, t]) => `<button type="button" class="gnd-b" data-gv="host:${bi ?? ''}" aria-pressed="${(sel[0].bn ?? null) === bi}">${esc(t)}</button>`).join('')}</div>` : ''}`;
+}
 function gdHud(full) {
  const b = GV.b, el = GV.el;if (!b || !el) return;const own = b.sides[0], foe = b.sides[1], q = s => el.querySelector(`[data-gv="${s}"]`);
  q('title').textContent = GV.title || `${b.planet.name || '惑星'}の地上戦`;
@@ -19999,44 +20100,66 @@ function gdHud(full) {
  if (GV.spectate) { const sp2 = q('spec'); if (sp2 && b.result) sp2.textContent = GD.resultText(b); return; }
  gdJoined(b);
  const sel = [...GV.sel].map(id => b.units.find(u => u.id === id)).filter(u => u && u.n + u.pending > 0), si = q('selinfo');
- si.textContent = sel.length === 1 ? `${sel[0].name} · ${gdCount(sel[0])}${gdWait(sel[0]) ? `（未着 ${gdWait(sel[0])}）` : ''} · ${GD.ORDER_TYPES[sel[0].order.type] || ''}${sel[0].kind === 'veh' ? ` · ${num(sel[0].prof.speed)} km/h · 射程 ${num(sel[0].prof.range)} m` : ''}` : sel.length ? `${sel.length} 部隊を選択中` : own.assist ? T('部隊はAIが動かします。部隊をタップして選び、地面をタップすると自分で動かせます。') : T('部隊をタップして選び、地図をタップして移動。敵をタップで攻撃。');
- const follow = gd3() ? sel.length === 1 && gs.follow === sel[0].id : null/* only the 3D view has an eye that goes with a unit */, or = q('orders'), dep = b.phase === 'deploy' && mineAttack, k = `${b.phase}|${GV.cmd}|${sel.length}|${GV.multi}|${own.air.used}|${gdAirReady(b)}|${!!b.result}|${b.support?.side === 0 ? b.support.ships.length > 0 : ''}|${gdHold(b) > 0}${own.assist ? '|' + sel.map(u => !!u.byHand).join() : ''}${follow == null ? '' : `|${follow}${sel.map(u => u.id + u.landed)}`}`;
- if (or && (full || or.dataset.k !== k)) { or.dataset.k = k; const has = sel.length > 0;
-  or.innerHTML = dep ? `<button type="button" class="gnd-b pri" data-gv="start">作戦開始</button><button type="button" class="gnd-b" data-gv="auto">自動で決着</button>` : b.phase === 'deploy' ? `<button type="button" class="gnd-b pri" data-gv="start">作戦開始</button>` :
-   `<button type="button" class="gnd-b" data-gv="cmd:move" aria-pressed="${GV.cmd === 'move'}" ${has ? '' : 'disabled'}>移動</button><button type="button" class="gnd-b" data-gv="cmd:attack" aria-pressed="${GV.cmd === 'attack'}" ${has ? '' : 'disabled'}>攻撃</button><button type="button" class="gnd-b" data-gv="hold" ${has ? '' : 'disabled'}>待機</button><button type="button" class="gnd-b" data-gv="cmd:capture" aria-pressed="${GV.cmd === 'capture'}" ${has ? '' : 'disabled'}>目標奪取</button>
-   <button type="button" class="gnd-b" data-gv="cmd:air" aria-pressed="${GV.cmd === 'air'}" ${gdAirReady(b) ? '' : 'disabled'}>航空支援</button>${b.support?.side === 0 ? `<button type="button" class="gnd-b" data-gv="cmd:guns" aria-pressed="${GV.cmd === 'guns'}" ${b.support.ships.length ? '' : 'disabled'}>艦砲射撃</button>` : ''}${own.role === 'attack' && gdHold(b) ? '<button type="button" class="gnd-b" data-gv="landnow">すぐ降ろす</button>' : ''}<button type="button" class="gnd-b" data-gv="all">全部隊</button>${own.assist ? `<button type="button" class="gnd-b" data-gv="lead" ${sel.some(u => u.byHand) ? '' : 'disabled'}>AIに任せる</button>` : ''}<button type="button" class="gnd-b" data-gv="multi" aria-pressed="${GV.multi}">複数選択</button>${follow == null ? '' : `<button type="button" class="gnd-b" data-gv="follow" aria-pressed="${follow}" ${sel.length === 1 && sel[0].landed ? '' : 'disabled'}>視点を合わせる</button>`}`; }
- const un = q('units');if (un) { const list = b.units.filter(u => u.side === 0 && (u.n > 0 || u.pending > 0)).sort((x, y) => (x.kind === 'fort') - (y.kind === 'fort')), k2 = list.map(u => `${u.id}${u.kind === 'fort' ? gdCount(u) : u.n}${u.pending}${GV.sel.has(u.id)}${u.landed}`).join('|');
-  if (full || un.dataset.k !== k2) { un.dataset.k = k2; un.innerHTML = list.map(u => `<button type="button" class="gnd-b gnd-u" data-gvu="${u.id}" aria-pressed="${GV.sel.has(u.id)}"><b>${esc(gdShortName(u))}</b><small>${gdCount(u)}${gdWait(u) ? ` · 未着 ${gdWait(u)}` : ''}</small><i style="width:${Math.round(100 * Math.min(1, gdShare(u)))}%"></i></button>`).join('') || `<p class="note">${esc(T('部隊がありません'))}</p>`; } }
+ const does = [...new Set(sel.map(u => gdDoes(b, u)).filter(Boolean))].slice(0, 3), bat = sel.length > 1 ? GD.groups(b, 0).find(g => gdCountUnits(g.units) === gdCountUnits(sel) && g.units.every(u => u.order.type === 'join' || GV.sel.has(u.id)) && sel.every(u => g.units.includes(u))) : null;
+ const what = sel.length === 1 ? GD.ORDER_TYPES[sel[0].order.type] || '' : '', home = sel.length === 1 && sel[0].src ? GD.groups(b, 0).find(g => g.units.includes(sel[0])) : null;/* two lines hold it: its regiment is over the list, and an order that is only what it is doing is not said twice */
+ si.textContent = sel.length === 1 ? `${home ? `${home.name} · ` : ''}${gdShortName(sel[0])} · ${gdCount(sel[0])}${gdWait(sel[0]) ? `（未着 ${gdWait(sel[0])}）` : ''}${sel[0].form && sel[0].line ? ` · ${GD.FORMS[sel[0].form.want]}` : ''}${what && (!does[0] || ['attack', 'capture'].includes(sel[0].order.type)) ? ` · ${what}` : ''}${does[0] && does[0] !== what ? ` · ${does[0]}` : ''}${sel[0].kind === 'veh' ? ` · ${num(sel[0].prof.speed)} km/h · 射程 ${num(sel[0].prof.range)} m` : ''}` : sel.length ? `${bat ? `${bat.reg ? bat.reg + ' · ' : ''}${bat.name} · ` : ''}${gdCountUnits(sel)} 部隊を選択中${does.length ? ` · ${does.join(' · ')}` : ''}` : (b.phase === 'deploy' || !b.units.some(u => u.side === 0 && u.landed && u.kind !== 'fort')) && b.units.some(u => gdHosts(b, u).length) ? T('下の一覧で小隊を選ぶと、付ける大隊と隊形を変えられます。') : own.assist ? T('部隊はAIが動かします。部隊をタップして選び（もう一度で大隊全体）、地面をタップすると自分で動かせます。') : T('部隊をタップして選び（もう一度で大隊全体）、地図をタップして移動。敵をタップで攻撃。');
+ const follow = gd3() ? sel.length === 1 && gs.follow === sel[0].id : null/* only the 3D view has an eye that goes with a unit */, or = q('orders'), dep = b.phase === 'deploy' && mineAttack, k = `${b.phase}|${GV.cmd}|${sel.length}|${GV.multi}|${own.air.used}|${gdAirReady(b)}|${!!b.result}|${b.support?.side === 0 ? b.support.ships.length > 0 : ''}|${gdHold(b) > 0}${own.assist ? '|' + sel.map(u => !!u.byHand).join() : ''}${follow == null ? '' : `|${follow}${sel.map(u => u.id + u.landed)}`}|${GV.forms}${sel.map(u => `${u.id}${u.form?.want || ''}${u.bn ?? ''}${gdHosts(b, u).length}`)}`;
+ if (or && (full || or.dataset.k !== k)) { or.dataset.k = k; const has = sel.length > 0, lined = sel.filter(u => u.form && u.line), more = gdMore(b, sel), form = lined.length || b.phase !== 'deploy' && b.units.some(u => u.side === 0 && u.line)/* the same buttons whatever is chosen: the map keeps its size under the finger */ ? `<button type="button" class="gnd-b" data-gv="forms" aria-expanded="${!!GV.forms}" ${lined.length || GV.forms ? '' : 'disabled'}>隊形</button>`/* one width; which it is: in the row, and in the words above */ : '';
+  or.innerHTML = dep ? `<button type="button" class="gnd-b pri" data-gv="start">作戦開始</button><button type="button" class="gnd-b" data-gv="auto">自動で決着</button>${form}${more}` : b.phase === 'deploy' ? `<button type="button" class="gnd-b pri" data-gv="start">作戦開始</button>${form}${more}` :
+   `<button type="button" class="gnd-b" data-gv="cmd:move" aria-pressed="${GV.cmd === 'move'}" ${has ? '' : 'disabled'}>移動</button><button type="button" class="gnd-b" data-gv="cmd:attack" aria-pressed="${GV.cmd === 'attack'}" ${has ? '' : 'disabled'}>攻撃</button><button type="button" class="gnd-b" data-gv="hold" ${has ? '' : 'disabled'}>待機</button><button type="button" class="gnd-b" data-gv="cmd:capture" aria-pressed="${GV.cmd === 'capture'}" ${has ? '' : 'disabled'}>目標奪取</button>${form}
+   <button type="button" class="gnd-b" data-gv="cmd:air" aria-pressed="${GV.cmd === 'air'}" ${gdAirReady(b) ? '' : 'disabled'}>航空支援</button>${b.support?.side === 0 ? `<button type="button" class="gnd-b" data-gv="cmd:guns" aria-pressed="${GV.cmd === 'guns'}" ${b.support.ships.length ? '' : 'disabled'}>艦砲射撃</button>` : ''}${own.role === 'attack' && gdHold(b) ? '<button type="button" class="gnd-b" data-gv="landnow">すぐ降ろす</button>' : ''}<button type="button" class="gnd-b" data-gv="all">全部隊</button>${own.assist ? `<button type="button" class="gnd-b" data-gv="lead" ${sel.some(u => u.byHand) ? '' : 'disabled'}>AIに任せる</button>` : ''}<button type="button" class="gnd-b" data-gv="multi" aria-pressed="${GV.multi}">複数選択</button>${follow == null ? '' : `<button type="button" class="gnd-b" data-gv="follow" aria-pressed="${follow}" ${sel.length === 1 && sel[0].landed ? '' : 'disabled'}>視点を合わせる</button>`}${more}`; }
+ const un = q('units');if (un) { const gs1 = GD.groups(b, 0), regs = new Set(gs1.filter(g => g.ri != null).map(g => `${g.tag}/${g.ri}`)).size, k2 = gs1.map(g => g.key + ':' + g.units.map(u => `${u.id}${u.kind === 'fort' ? gdCount(u) : u.n}${u.pending}${GV.sel.has(u.id)}${u.landed}${gdDoes(b, u)}`).join('|')).join('/');
+  if (full || un.dataset.k !== k2) { un.dataset.k = k2; un.innerHTML = gs1.map(g => `<div class="gnd-g" role="group">${g.units[0].kind === 'fort' ? '' : `<button type="button" class="gnd-b gnd-gh" data-gvg="${esc(g.key)}" aria-pressed="${g.units.every(u => GV.sel.has(u.id))}"><b>${esc(g.name)}</b><small>${regs > 1 && g.reg ? `${esc(g.reg)} · ` : ''}${gdCountUnits(g.units)} 部隊</small></button>`}${g.units.map(u => `<button type="button" class="gnd-b gnd-u" data-gvu="${u.id}" aria-pressed="${GV.sel.has(u.id)}"><b>${esc(gdShortName(u))}</b><small>${gdCount(u)}${gdWait(u) ? ` · 未着 ${gdWait(u)}` : ''}${u.kind !== 'fort' && u.landed && u.n > 0 ? ` · ${gdDoes(b, u)}` : ''}</small><i style="width:${Math.round(100 * Math.min(1, gdShare(u)))}%"></i></button>`).join('')}</div>`).join('') || `<p class="note">${esc(T('部隊がありません'))}</p>`; } }
 }
 function gdDrillState(b) { const o = b.orders || {};return {deploy: !!o.deploy || b.phase === 'battle', move: !!o.move, attack: !!o.attack, vehicle: !!o.vehicle, air: !!o.air, capture: b.map.objectives.some(x => x.owner === 0)}; }
-function gdPick(b, px, py) {
- const V = GV.v;if (V?.m3 && gd3()) return gsPick(b, px, py);if (!V) return null;let best = null, bd = 24;
- for (const u of b.units) { if (!u.landed || u.n <= 0 || !gdUnitVisible(b, u)) continue; const q = V.p(u.pos[0], u.pos[1]), d = Math.hypot(q[0] - px, q[1] - py); if (d < bd) { bd = d; best = u; } }
- return best;
+// The sign a finger is on: the nearest of those whose 44 pixels it is in.
+function gdPickMark(px, py) { let best = null, bd = Infinity;for (const q of GV.marks) { if (q.faint) continue;const dx = Math.abs(q.x - px), dy = Math.abs(q.y - py), d = Math.hypot(dx, dy);if (dx <= GD_SIGN.hit && dy <= GD_SIGN.hit && d < bd) { bd = d; best = q; } }return best; }
+const gdPick = (b, px, py) => !GV.v ? null : GV.v.m3 && gd3() ? gsPick(b, px, py) : gdPickMark(px, py);
+// One tap takes the unit, a second on the same sign its whole battalion (a third the unit again); the sign of a battalion takes all of it.
+const gdGroup = (b, key) => b.units.filter(u => u.side === 0 && u.kind !== 'fort' && u.n + u.pending > 0 && GD.groupOf(u) === key).map(u => u.id);
+function gdChoose(b, ids, key) {
+ const all = key == null ? ids : gdGroup(b, key), has = l => l.length === GV.sel.size && l.every(id => GV.sel.has(id));
+ if (GV.multi) { const l = ids.length > 1 ? all : ids, off = l.every(id => GV.sel.has(id));for (const id of l) off ? GV.sel.delete(id) : GV.sel.add(id);return; }
+ GV.sel = new Set(ids.length > 1 || has(ids) && all.length > 1 ? all : ids);
+}
+// Several of the enemy under one sign: each of the chosen takes the one nearest to it.
+function gdAttack(b, ids, foes) {
+ const at = new Map();for (const id of ids) { const u = b.units.find(v => v.id === id);if (!u) continue;const d = v => Math.hypot(v.pos[0] - u.pos[0], v.pos[1] - u.pos[1]), t = foes.reduce((p, v) => d(v) < d(p) ? v : p);if (!at.has(t.id)) at.set(t.id, []);at.get(t.id).push(id); }
+ for (const [target, l] of at) GD.order(b, l, {type: 'attack', target});
+}
+// The list goes to the unit that was chosen on the map (its battalion's heading, where all of it is chosen).
+function gdListTo(u) {
+ if (!GV.sel.has(u.id)) return;const un = GV.el?.querySelector('[data-gv="units"]'), row = un?.querySelector(`[data-gvu="${u.id}"]`), g = row?.closest('.gnd-g'), to = g && GV.sel.size > 1 && [...g.querySelectorAll('[data-gvu]')].every(e => GV.sel.has(e.dataset.gvu)) ? g : row;if (!to) return;const a = un.getBoundingClientRect(), z = to.getBoundingClientRect();un.scrollLeft += z.left - a.left;un.scrollTop += z.top - a.top;
 }
 function gdTap(px, py) {
  const b = GV.b, V = GV.v;if (!b || !V || GV.spectate || b.result) return;gdJoined(b);const [x, y] = V.w(px, py), att = b.sides.find(s => s.role === 'attack');
  if (b.phase === 'deploy') { if (att?.id === 0) { GD.deploy(b, 0, x); gdHud(true); } return; }
  if (GV.cmd === 'guns') { if (GD.bombard(b, 0, [x, y])) toast(T('艦砲射撃の目標を指定しました（約1分間、ここを撃ちます）')); GV.cmd = 'move'; gdHud(true); return; }
  if (GV.cmd === 'air') { if (GD.airStrike(b, 0, [x, y])) toast(T('航空攻撃を要請しました（約20秒後に到着）')); GV.cmd = 'move'; gdHud(true); return; }
- const u = gdPick(b, px, py), ids = [...GV.sel];
- if (u && u.side === 0) { if (GV.multi) { if (GV.sel.has(u.id)) GV.sel.delete(u.id); else GV.sel.add(u.id); } else { GV.sel.clear(); GV.sel.add(u.id); } if (GV.cmd !== 'move') GV.cmd = 'move'; gdHud(true); return; }
+ const ids = [...GV.sel], obj = b.map.objectives.find(o => Math.hypot(o.pos[0] - x, o.pos[1] - y) < GD.OBJ_RADIUS), late = () => { const n = ids.filter(id => { const v = b.units.find(w => w.id === id);return v && !(v.n > 0) && v.pending > 0; }).length;if (n) toast(T(`まだ降りていない ${n} 部隊には届いていません`)); };
+ // An objective to be taken is its ring, whoever stands in it.
+ if (GV.cmd === 'capture' && ids.length && obj) { GD.order(b, ids, {type: 'capture', obj: obj.id});late();GV.cmd = 'move';GV.hit = null;gdHud(true);return; }
+ // A second tap soon after the first and on the same place is on the same sign, also where the map has moved under the finger; not where the finger has gone over to another that stood there all the time.
+ const hit = GV.hit, now = hit && gdPickMark(px, py), over = now && Math.hypot(px - hit.x, py - hit.y) > 6 && !now.us.some(v => hit.ids.includes(v.id)) && hit.marks.some(m => m.side === now.side && Math.hypot(m.x - now.x, m.y - now.y) < 12/* the signs give way to one another anew when another is chosen */ && m.us.length === now.us.length && m.us[0].id === now.us[0].id), again = hit && !over && GV.cmd === 'move' && Date.now() - hit.t < 1000 && Math.hypot(px - hit.x, py - hit.y) <= 14 ? hit.ids.filter(id => b.units.some(v => v.id === id && v.n + v.pending > 0)) : [], q = again.length ? null : gdPick(b, px, py), u = again.length ? b.units.find(v => v.id === again[0]) : q?.us[0];GV.hit = null;
+ if (u && u.side === 0) { const l = q ? q.us.map(v => v.id) : again, key = q ? q.key : hit.key;gdChoose(b, l, key);GV.hit = {x: px, y: py, t: Date.now(), ids: l, key, marks: GV.marks};if (GV.cmd !== 'move') GV.cmd = 'move'; gdHud(true); gdListTo(u); return; }
  if (!ids.length) return;
- if (u && u.side !== 0) { GD.order(b, ids, {type: 'attack', target: u.id}); GV.cmd = 'move'; gdHud(true); return; }
- const obj = b.map.objectives.find(o => Math.hypot(o.pos[0] - x, o.pos[1] - y) < GD.OBJ_RADIUS);
- if (GV.cmd === 'capture' || obj && GV.cmd !== 'attack') { if (obj) { GD.order(b, ids, {type: 'capture', obj: obj.id}); GV.cmd = 'move'; } gdHud(true); return; }
+ if (u && u.side !== 0) { gdAttack(b, ids, q.us);late();GV.cmd = 'move'; gdHud(true); return; }
+ if (GV.cmd === 'capture' || obj && GV.cmd !== 'attack') { if (obj) { GD.order(b, ids, {type: 'capture', obj: obj.id});late();GV.cmd = 'move'; } gdHud(true); return; }
  if (GV.cmd === 'attack') return;
- GD.order(b, ids, {type: 'move', to: [x, y]});gdHud(true);
+ GD.order(b, ids, {type: 'move', to: [x, y]});if (ids.some(id => b.units.find(v => v.id === id)?.order.short)) toast(T('そこまでは行けません。手前まで進みます'));else late();GV.cmd = 'move';gdHud(true);
 }
 function gdBindMap(box) {
- let down = null;
+ let down = null, two = null;const on = new Map(), mid = () => { const [a, z] = [...on.values()], r = box.getBoundingClientRect();return {x: (a[0] + z[0]) / 2 - r.left, y: (a[1] + z[1]) / 2 - r.top, d: Math.max(20, Math.hypot(a[0] - z[0], a[1] - z[1]))}; };
+ // The map grows about the place under the fingers (or the pointer) and stays over the screen.
+ const zoom = (z, x, y) => { if (!GV.v || GV.v.m3) return;const V = gdView(GV.ctx.canvas)/* as it is now: two fingers move more than once in a frame */;const at = V.w(x, y);GV.z = Math.max(1, Math.min(6, z));if (GV.z <= 1.001) { GV.z = 1; GV.pan = [0, 0]; } else { const p = gdView(GV.ctx.canvas).p(...at);GV.pan = [GV.pan[0] + x - p[0], GV.pan[1] + y - p[1]]; }gdZoomText(); };
  // Only the map itself takes taps and drags (the result sheet's buttons above it keep their own clicks).
- box.addEventListener('pointerdown', e => { if (e.target.tagName !== 'CANVAS') return; down = {x: e.clientX, y: e.clientY, pan: [...GV.pan], moved: false}; if (GV.z > 1) box.setPointerCapture?.(e.pointerId); });
- box.addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > 8) down.moved = true; if (down.moved && GV.z > 1) { GV.pan = [down.pan[0] + dx, down.pan[1] + dy]; } });
- box.addEventListener('pointerup', e => { if (!down) return; const r = box.getBoundingClientRect(), d = down; down = null; if (!d.moved) gdTap(e.clientX - r.left, e.clientY - r.top); });
- box.addEventListener('pointercancel', () => { down = null; });
- box.addEventListener('wheel', e => { e.preventDefault(); GV.z = Math.max(1, Math.min(3, GV.z * (e.deltaY < 0 ? 1.2 : 1 / 1.2))); if (GV.z === 1) GV.pan = [0, 0]; }, {passive: false});
+ box.addEventListener('pointerdown', e => { if (e.target.tagName !== 'CANVAS') return; if (e.isPrimary) { on.clear(); two = null; }/* the first finger: none is left from before */ on.set(e.pointerId, [e.clientX, e.clientY]); if (on.size > 1) { two = mid(); down = null; box.setPointerCapture?.(e.pointerId); return; } down = {x: e.clientX, y: e.clientY, pan: [...GV.pan], moved: false}; if (GV.z > 1) box.setPointerCapture?.(e.pointerId); });
+ box.addEventListener('pointermove', e => { if (on.has(e.pointerId)) on.set(e.pointerId, [e.clientX, e.clientY]); if (two && on.size > 1) { const m = mid(); zoom(GV.z * m.d / two.d, m.x, m.y); if (GV.z > 1) GV.pan = [GV.pan[0] + m.x - two.x, GV.pan[1] + m.y - two.y]; two = m; return; } if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > 8) down.moved = true; if (down.moved && GV.z > 1) { GV.pan = [down.pan[0] + dx, down.pan[1] + dy]; } });
+ box.addEventListener('pointerup', e => { on.delete(e.pointerId); if (two) { if (!on.size) two = null; return; } if (!down) return; const r = box.getBoundingClientRect(), d = down; down = null; if (!d.moved) gdTap(e.clientX - r.left, e.clientY - r.top); });
+ box.addEventListener('pointercancel', e => { on.delete(e.pointerId); if (!on.size) two = null; down = null; });
+ box.addEventListener('wheel', e => { e.preventDefault(); const r = box.getBoundingClientRect(); zoom(GV.z * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
 }
+const gdZoomText = () => { const t = GV.el?.querySelector('[data-gv="zoom"]');if (t) t.textContent = T(GV.z >= 3 ? '縮小' : '拡大'); };
 function gdResult() {
  const b = GV.b, r = b.result, el = GV.el;if (!r || !el) return;const sh = el.querySelector('[data-gv="sheet"]');if (!sh) return;const own = r.sides[0], foe = r.sides[1], win = r.winner === 0;
  const veh = v => Object.entries(v).map(([k, n]) => `${R.VEHICLES[k]?.name || k} ${n}`).join('・') || 'なし';
@@ -20045,18 +20168,23 @@ function gdResult() {
 }
 function gdFinish() { const b = GV.b, done = GV.done;gdClose();if (done && b) done(b); }
 document.addEventListener('click', e => {
- const t = e.target.closest?.('[data-gv],[data-gvu],[data-gnd]');if (!t || t.disabled) return;
+ const t = e.target.closest?.('[data-gv],[data-gvu],[data-gvg],[data-gnd]');if (!t || t.disabled) return;
  if (t.dataset.gnd) { e.preventDefault(); if (t.dataset.gnd === 'drill') gdDrillSetup(); return; }
  if (t.dataset.gdsetup) return;
  const b = GV.b;if (!b && t.dataset.gv !== 'setupclose') return;
- if (t.dataset.gvu) { const id = t.dataset.gvu; if (GV.multi) { if (GV.sel.has(id)) GV.sel.delete(id); else GV.sel.add(id); } else { GV.sel.clear(); GV.sel.add(id); } gdHud(true); return; }
+ if (t.dataset.gvu) { const id = t.dataset.gvu, u = b.units.find(x => x.id === id);if (u) gdChoose(b, [id], u.kind === 'fort' ? null : GD.groupOf(u));gdHud(true); return; }
+ if (t.dataset.gvg) { const l = gdGroup(b, t.dataset.gvg), off = GV.multi && l.every(id => GV.sel.has(id));if (GV.multi) for (const id of l) off ? GV.sel.delete(id) : GV.sel.add(id);else GV.sel = new Set(l);gdHud(true); return; }
  const a = t.dataset.gv;
  if (a === 'start') { GD.start(b); gdHud(true); return; }
  if (a === 'pause') { GV.paused = !GV.paused; gdHud(true); return; }
  if (a?.startsWith('spd:')) { GV.speed = +a.slice(4) || 4; GV.paused = false; gdHud(true); return; }
+ if (a === 'turn') { gdTurn(!window.KSRotate?.on); gdLayout(); return; }
  if (a === 'view3d') { gd3D(!gd3()); return; }
- if (a === 'zoom') { GV.z = GV.z >= 3 ? 1 : GV.z + 1; if (GV.z === 1) GV.pan = [0, 0]; t.textContent = T(GV.z === 1 ? '拡大' : '縮小'); return; }
+ if (a === 'zoom') { const z = GV.z >= 3 ? 1 : Math.floor(GV.z) + 1; GV.pan = z === 1 ? [0, 0] : GV.pan.map(v => v * z / GV.z); GV.z = z; gdZoomText(); return; }
  if (a?.startsWith('cmd:')) { const c = a.slice(4); GV.cmd = GV.cmd === c ? 'move' : c; gdHud(true); return; }
+ if (a === 'forms') { GV.forms = !GV.forms; gdHud(true); return; }
+ if (a?.startsWith('form:')) { GD.formation(b, [...GV.sel], a.slice(5)); gdHud(true); return; }
+ if (a?.startsWith('host:')) { const id = [...GV.sel][0], bi = a.slice(5); GD.attach(b, id, bi === '' ? null : +bi); gdHud(true); return; }
  if (a === 'hold') { GD.order(b, [...GV.sel], {type: 'hold'}); gdHud(true); return; }
  if (a === 'follow') { const id = [...GV.sel][0]; if (gd3() && id) { gs.follow = gs.follow === id ? null : id; gs.touched = 1; if (gs.follow) view.cam.r = Math.min(view.cam.r, 260); } gdHud(true); return; }
  if (a === 'landnow') { if (GD.landNow(b, 0)) toast(T('揚陸艇を降ろします')); gdHud(true); return; }
@@ -20189,7 +20317,7 @@ function voyLandingAfter(w) {
  return said + (on.length + can.length ? `<p class="note">制宙権を得ました。地上へ降りられます。</p><div class="vs-acts">${on.join('')}${can.join('')}</div>` : '');
 }
 // (tests) the ground screens from outside
-window.__gnd = {GV, show3D: gd3D, landing: voyLandingShow, scene: () => typeof gs === 'undefined' ? null : gs, drill: gdDrillSetup, battle: gdBattle, close: gdClose, landingInfo: msLandingInfo, landingStart: msLandingStart};
+window.__gnd = {GV, show3D: gd3D, draw: gdDraw, landing: voyLandingShow, scene: () => typeof gs === 'undefined' ? null : gs, drill: gdDrillSetup, battle: gdBattle, close: gdClose, landingInfo: msLandingInfo, landingStart: msLandingStart};
 
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
