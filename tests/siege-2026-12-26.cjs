@@ -32,7 +32,7 @@ test('a scenario keeps its siege, cleaned; one without is what it was', () => {
 });
 
 // Taken from js/core.js as it was before the siege (0dce7d55) with this very test: KS_PRINT=1 KS_TEST_ROOT=<that tree> node --test tests/siege-2026-12-26.cjs.
-const BEFORE = {fleet: '45 b3b9fcaca7bbb4b6 0.28707066', landing: '200 ce29743ab7c00e4a 0.219663871'};
+const BEFORE = {fleet: '45 80286065669b3e84 0.28707066'/* 2026-12-27 (user「直して2つともマージ」) b3b9fcaca7bbb4b6 before: a craft crosses the deck it stands on before it is out, about 2 s later (docs/deck-parking-2026-12-27.md) */, landing: '200 ce29743ab7c00e4a 0.219663871'};
 test('a fleet battle without a siege, and an ordinary landing, are what they were, second by second', () => {
  const f = v => typeof v === 'number' ? +v.toFixed(3) : Array.isArray(v) ? v.map(f) : v, out = {};
  const state = w => JSON.stringify([f(w.time), [...w.units.values()].map(u => [u.id, u.sys, f(u.pos), !!u.dead, f(R.unitStruct(u))]), [...w.squads.values()].map(s => [s.id, s.n, s.state, s.sys, f(s.pos || [])]), [...w.groups.values()].map(g => [g.id, g.sys, !!g.transit]), w.result, texts(w).length, (w.landings || []).map(L => [L.b.time, L.b.units.map(u => [u.n, u.pending, f(u.pos)])])]);
