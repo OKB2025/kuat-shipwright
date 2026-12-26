@@ -2,6 +2,8 @@
 // Regenerate the example files (scripts/example-files.cjs) with the authoring tool.
 //
 //   node scripts/refresh-examples.cjs [--keys a,b] [--jobs 3]
+//   node scripts/refresh-examples.cjs --ground-records [--keys a,b]   only the vehicles' ground records (Core.groundRecord) from
+//                                                                      the stored designs; every other file stays as it is
 //
 // The examples are saved designs: the game opens data/examples/<key>/design.json.gz like a user's
 // save and never rebuilds them. This script is how an author changes them on purpose (a new or
@@ -18,13 +20,27 @@ const F=require('./example-files.cjs'),G=require('./update-ship-examples.cjs');
 // The largest ships first, so the long builds overlap the short ones.
 const HEAVY=['subjugator','executor','mandator2','lucrehulk','lh3210','mc80liberty','recusant','recusantDn','providenceDn','providence','munificent'];
 function parse(args){
- const o={keys:[],jobs:3,worker:null,out:null};
+ const o={keys:[],jobs:3,worker:null,out:null,ground:false};
  for(let i=0;i<args.length;i++){const a=args[i];
   if(a==='--keys')o.keys.push(...String(args[++i]||'').split(',').filter(Boolean));
   else if(a==='--jobs')o.jobs=Math.max(1,Math.floor(Number(args[++i])||1));
+  else if(a==='--ground-records')o.ground=true;
   else if(a==='--worker')o.worker=args[++i];else if(a==='--out')o.out=args[++i];
   else throw Error('Unknown option: '+a);}
  return o;
+}
+// A vehicle's ground record as it is stored: of the design as the game loads it (ready: {d,S} of that, when at hand).
+function groundRaw(C,blueprint,ready){
+ let d=ready?.d;if(!d){d=C.deserialize(JSON.parse(JSON.stringify(blueprint)));C.remount(d,{keepFitPose:true});C.syncCompartments(d);}
+ const record=C.groundRecord(d,ready?.S);if(!record)throw Error('No ground record');return JSON.stringify({...record,blueprintSha256:F.sha(F.stable(blueprint))});
+}
+// 2026-12-26 --ground-records: the narrow step after a change of the ground battle's rules or for designs stored before it.
+function groundRecords(root,keys){
+ const manifest=F.readManifest(root),{C}=G.loadRuntime(root),all=Object.keys(manifest.ships).filter(k=>manifest.ships[k].listing?.vehicle),done=[];
+ for(const key of keys)if(!all.includes(key))throw Error('Not a bundled vehicle: '+key);
+ for(const key of keys.length?keys:all)done.push([key,groundRaw(C,JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,F.designPath(key))))))]);
+ for(const [key,raw] of done)console.log(`${key.padEnd(14)} ground ${F.storeShip(root,manifest,key,{groundRaw:raw}).ground}`);
+ F.writeManifest(root,manifest);F.assemble(root);
 }
 // Build one ship and leave its row and blueprint in out/<key>.row.json and out/<key>.blueprint.json.
 function worker(root,key,out){
@@ -71,6 +87,7 @@ function worker(root,key,out){
  // stays in design.json.gz), so the game can offer the bundled craft of a faction without building them (Rts.exampleCraftKeys, factionCraftMix).
  if(craft&&!vehicle){const {d,S}=loadedStats(),snap=C.designCraftSnapshot(d,S,key);if(!snap)throw Error('No craft figures for '+key);const {blueprint:_design,...figures}=snap;
   fs.writeFileSync(path.join(out,key+'.craft.json'),JSON.stringify({...figures,blueprintSha256:F.sha(F.stable(blueprint))}));}
+ if(vehicle)fs.writeFileSync(path.join(out,key+'.ground.json'),groundRaw(C,blueprint,loadedStats()));
  if(G.stable(sources)!==G.stable(G.sourceHashes(root)))throw Error('Model sources changed while building '+key);
  fs.writeFileSync(path.join(out,key+'.blueprint.json'),JSON.stringify(blueprint));
  fs.writeFileSync(path.join(out,key+'.row.json'),JSON.stringify({entry,sources}));
@@ -80,6 +97,7 @@ function run(root,key,out){return new Promise(resolve=>{const started=Date.now()
 async function main(){
  const o=parse(process.argv.slice(2)),root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));
  if(o.worker){worker(root,o.worker,o.out);return;}
+ if(o.ground){groundRecords(root,o.keys);return;}
  const sources=G.sourceHashes(root),{C,data}=G.loadRuntime(root),all=[...G.exampleKeys(C,data),...G.designOnlyKeys(C,data)],keys=o.keys.length?o.keys:all;
  for(const key of keys)if(!all.includes(key))throw Error('Unknown example key: '+key);
  const order=[...keys].sort((a,b)=>(HEAVY.indexOf(a)<0?99:HEAVY.indexOf(a))-(HEAVY.indexOf(b)<0?99:HEAVY.indexOf(b))),out=fs.mkdtempSync(path.join(os.tmpdir(),'ks-refresh-')),manifest=F.readManifest(root),report=[],failed=[];
@@ -87,8 +105,8 @@ async function main(){
   if(r.code!==0){failed.push(key+': '+r.err);console.error(`${key} failed: ${r.err}`);continue;}
   const {entry}=JSON.parse(fs.readFileSync(path.join(out,key+'.row.json'),'utf8')),raw=fs.readFileSync(path.join(out,key+'.blueprint.json'));
   if(entry&&F.sha(F.stable(JSON.parse(raw.toString('utf8'))))!==entry.model.blueprintSha256){failed.push(key+': Blueprint does not match its catalogue row');console.error(`${key} failed: blueprint does not match its row`);continue;}
-  const pf=path.join(out,key+'.prepared.json'),preparedRaw=fs.existsSync(pf)?fs.readFileSync(pf):entry?null:undefined,listing=JSON.parse(fs.readFileSync(path.join(out,key+'.listing.json'),'utf8')),cf=path.join(out,key+'.craft.json'),craftRaw=fs.existsSync(cf)?fs.readFileSync(cf):null;
-  built.push({key,entry,raw,preparedRaw,listing,craftRaw,ms:r.ms});console.log(`${key.padEnd(14)} built ${Math.round(r.ms/1000)} s`);}};
+  const pf=path.join(out,key+'.prepared.json'),preparedRaw=fs.existsSync(pf)?fs.readFileSync(pf):entry?null:undefined,listing=JSON.parse(fs.readFileSync(path.join(out,key+'.listing.json'),'utf8')),cf=path.join(out,key+'.craft.json'),craftRaw=fs.existsSync(cf)?fs.readFileSync(cf):null,gf=path.join(out,key+'.ground.json'),groundRaw=fs.existsSync(gf)?fs.readFileSync(gf,'utf8'):null;
+  built.push({key,entry,raw,preparedRaw,listing,craftRaw,groundRaw,ms:r.ms});console.log(`${key.padEnd(14)} built ${Math.round(r.ms/1000)} s`);}};
  // Audit 2026-11-16: nothing is written until every selected example has built and the model sources are unchanged.
  // Writing each example as it finished left data/examples rewritten without data/fleet.js and the manifest when a
  // later example failed (the stored files and their hashes then disagreed). On a failure the repository is untouched.
@@ -96,7 +114,7 @@ async function main(){
  try{await Promise.all(Array.from({length:Math.min(o.jobs,order.length)},lane));}finally{fs.rmSync(out,{recursive:true,force:true});}
  if(G.stable(sources)!==G.stable(G.sourceHashes(root)))throw Error('Model sources changed during the refresh; nothing was written. Run it again once they are stable');
  if(failed.length)throw Error('Failed (nothing was written): '+failed.join(' | '));
- for(const {key,entry,raw,preparedRaw,listing,craftRaw,ms} of built.sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key))){const changed=F.storeShip(root,manifest,key,{row:entry,blueprintRaw:raw,preparedRaw,listing,craftRaw});
+ for(const {key,entry,raw,preparedRaw,listing,craftRaw,groundRaw,ms} of built.sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key))){const changed=F.storeShip(root,manifest,key,{row:entry,blueprintRaw:raw,preparedRaw,listing,craftRaw,groundRaw});
   report.push({key,...changed,seconds:Math.round(ms/1000)});console.log(`${key.padEnd(14)} design ${changed.design.padEnd(9)} combat ${String(changed.combat||'-').padEnd(9)} prepared ${String(changed.prepared||'-').padEnd(9)} craft ${String(changed.craft||'-')}`);}
  manifest.built=new Date().toISOString().slice(0,10);F.writeManifest(root,manifest);F.assemble(root);
  console.log(`Refreshed ${report.length} examples: ${report.filter(r=>r.design==='updated').length} design and ${report.filter(r=>r.combat==='updated').length} combat files rewritten, the rest unchanged`);
