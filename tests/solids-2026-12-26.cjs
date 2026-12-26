@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),cryp
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),read=f=>fs.readFileSync(path.join(root,f),'utf8'),MARK='surfaceCopyIdentity, surfaceCaptureConfig,';
 function load(before=''){
  const cx=vm.createContext({console});if(before)vm.runInContext(before,cx);for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js'])vm.runInContext(read(f),cx,{filename:f});
- const src=read('js/core.js');assert.equal(src.split(MARK).length,2);vm.runInContext(src.replace(MARK,MARK+' SOLIDS:{solidMesh,SOLID_NONE,solidCommon,solidJoined,solidLeft,structuralAdded,meshVolume,structuralMaterial,engineSupportMaterial,surfacePatches,solidMeshArea},'),cx,{filename:'js/core.js'});
+ const src=read('js/core.js');assert.equal(src.split(MARK).length,2);vm.runInContext(src.replace(MARK,MARK+' SOLIDS:{solidMesh,SOLID_NONE,solidCommon,solidJoined,solidLeft,structuralAdded,meshVolume,structuralMaterial,engineSupportMaterial,surfacePatches,solidMeshArea,hullStructureGeometry},'),cx,{filename:'js/core.js'});
  return {C:vm.runInContext('Core',cx),cx,...vm.runInContext('Core.SOLIDS',cx)};
 }
 const K=load(),near=(a,b,why='',e=1e-6)=>assert.ok(Math.abs(a-b)<=Math.max(e,Math.abs(b)*e),`${why}: ${a} against ${b}`);
@@ -62,6 +62,11 @@ test('the bundled Dreadnaught: two structures that were counted as nothing, and 
  const zlib=require('node:zlib'),d=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/dreadnaught/design.json.gz'))));delete d.structuralMaterial;
  const s=K.C.deserialize(vm.runInContext('('+JSON.stringify(d)+')',K.cx));K.C.remount(s);const M=K.structuralMaterial(s);for(const id of [487,493])near(M.envelopeVolumes.get(id),548.16,'structure '+id,1e-4);
  const E=K.engineSupportMaterial(s);assert.equal(E.length,5);for(const e of E)near(e.volume,e.geometry.volume,'support '+e.part.id,1e-7);near(E.reduce((n,e)=>n+e.volume,0),111554.38,'together',1e-6);
+});
+test("a small hull's door has walls: the U-wing's hull is closed, and its solid holds what its sections do",()=>{
+ // The mouth is one face of 3.0 x 2.6 m whose corners all lie outside the hull; its walls were left out, and the hull stood open there by 7.7 m².
+ const zlib=require('node:zlib'),d=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/u_wing/design.json.gz'))));delete d.structuralMaterial;const s=K.C.deserialize(vm.runInContext('('+JSON.stringify(d)+')',K.cx));K.C.remount(s);
+ const p=s.parts.find(q=>q.primaryHull),g=K.hullStructureGeometry(s,p),m=K.solidMesh(g.materialTris);assert.equal(p.hullData.hatches.length,1);assert.ok(m.holes.every(h=>h.area<1e-6),'no lid worth the name');near(m.volume,g.volume,'solid against sections',1e-4);near(g.volume,85.42,'the hull less the mouth',1e-4);
 });
 test('where WebAssembly cannot run, the older calculation stands in with the same figures',()=>{
  const old=load('delete globalThis.WebAssembly;');const A=own(old,box([0,0,0],[10,10,10]));assert.equal(old.solidMesh(A),old.SOLID_NONE);

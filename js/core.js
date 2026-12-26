@@ -4733,7 +4733,7 @@ function uncutSolidHullGeo(ship,flat=false){
   if(!bs.length)return g;
   const key=JSON.stringify([cache(ship).key,bs,flat]),slot=flat?'_portalGeoFlat':'_portalGeo';if(ship[slot]?.key===key)return ship[slot].g;
   let T=g.tris;
-  for(const b of bs){const cuts=subtractBoxMesh(T,b),walls=openingInterior(ship,b),joined=new Float32Array(cuts.length+walls.length);joined.set(cuts);joined.set(walls,cuts.length);T=joined;}
+  for(const b of bs){const cuts=subtractBoxMesh(T,b),walls=solidFacesInside(hatchMouthBody(b),T)/* 2026-12-26 #191: as the mouths in structures have them. openingInterior makes them of cells up to 18 m wide and leaves out a cell whose corners all lie outside the hull: a craft's mouth got no walls at all (U-wing: its hull stood open by 7.7 m²) */||openingInterior(ship,b),joined=new Float32Array(cuts.length+walls.length);joined.set(cuts);joined.set(walls,cuts.length);T=joined;}
   if(!ship.trenches?.some(t=>t.mode==='split'))for(const cut of ship.subs)T=subtractBoxMesh(T,cut.b);
   let area=0;for(let i=0;i<T.length;i+=9)area+=len(cross(sub(Array.from(T.slice(i+3,i+6)),Array.from(T.slice(i,i+3))),sub(Array.from(T.slice(i+6,i+9)),Array.from(T.slice(i,i+3)))))/2;
   const secs=g.secs.map((s,i)=>{let poly=Array.from(s.Z,(z,j)=>[g.xs[i],s.Y[j],z]),removed=0;for(const b of bs){if(g.xs[i]<b[0]||g.xs[i]>b[3])continue;const p=clipOpening(poly,b);let ar=0;for(let j=0;j<p.length;j++){const n=p[(j+1)%p.length];ar+=p[j][2]*n[1]-n[2]*p[j][1];}removed+=Math.abs(ar)/2;}return {...s,area:Math.max(0,s.area-removed)};});
