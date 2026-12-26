@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
-const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cx=vm.createContext({navigator:{language:'en-US'}});
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cx=vm.createContext({navigator:{language:'en-US'},C:{fleetLossText:()=>''}/* 2026-12-27 voyUnitState asks Core whether the ship has lost its main guns or engines: none has here */});
 for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const run=s=>vm.runInContext(s,cx),order=app.match(/^const VOY_ORDER = .*;$/m);assert.ok(order);run(order[0]);
 function section(a,b){const start=app.indexOf(a),end=app.indexOf(b,start);assert.ok(start>=0&&end>start,a);run(app.slice(start,end));}
