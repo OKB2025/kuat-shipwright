@@ -3561,7 +3561,7 @@ function solidMeshMade(api,T){
   for(const g of sunk){const s=make(g,true),v=-g.v;if(grown.some((q,i)=>q.v>v&&solidBoxesMeet(q.b,g.b)&&keep(api.Manifold.intersection(outer[i].m,s)).volume()>v*(1-1e-6)))hollow.push(s);else outer.push({g,m:s});}
   let r=outer.length===1?outer[0].m:keep(api.Manifold.union(outer.map(o=>o.m)));if(hollow.length)r=keep(api.Manifold.difference([r,...hollow]));return solidArrays(r);});
  if(!whole){const F=Uint32Array.from(m.F),S=Int32Array.from(m.S);whole={V,F,S};solidScope(keep=>keep(solidFrom(api,0,V,F,S)).numTri());}
- return {V:whole.V,F:whole.F,S:whole.S,b:solidArraysBox(whole.V,whole.F),volume:solidMeshSum(whole.V,whole.F,[0,1,2].map(i=>(box[i]+box[i+3])/2)),area,holes:m.holes||[],eps:m.eps,bodies:bodies.length};
+ return {V:whole.V,F:whole.F,S:whole.S,b:solidArraysBox(whole.V,whole.F),volume:solidMeshSum(whole.V,whole.F,[0,1,2].map(i=>(box[i]+box[i+3])/2)),area,holes:m.holes||[],eps:m.eps,fine:first,bodies:bodies.length};
 }
 // The triangles of a solid of the library as arrays: corners V, triangles F, and S, the triangle each comes from (-1: a lid).
 function solidArrays(s){const g=s.getMesh64(),p=g.numProp,W=g.vertProperties,n=W.length/p,V=p===3?W:new Float64Array(n*3);if(p!==3)for(let i=0;i<n;i++)for(let k=0;k<3;k++)V[i*3+k]=W[i*p+k];return {V,F:Uint32Array.from(g.triVerts),S:Int32Array.from(g.faceID,f=>f===SOLID_LID?-1:f)};}
@@ -3618,6 +3618,21 @@ function solidClosedPart(ship,m){const T=m.T,g=m.part?null:hullGeo(ship),closed=
 // a list of what is left (9 numbers a triangle), or null (nothing); undefined for one too thin to be a face}. A face that touches another body is not outside, on either side. Where faces of two bodies lie in one another
 // and look the same way, the structure that comes first keeps them: the hull, then the others by their number (structuralSurfaceOrder); a room or a wing keeps its own beside the structure's, as ever. A union gives such
 // faces to the first of two bodies, so it is made in pairs in this order, and once more with the rooms and wings before the structures for their faces. missing: the bodies that have no solid; they are not in the union and not in the map. null where the library cannot be used.
+// Two faces of different bodies that lie on one another touch only within the rounding of their corners (32-bit numbers): the union then leaves both outside, with a gap of a ten-thousandth of a millimetre between them (TIE/in:
+// each wing's panel and its frame, 9.9 m2 on each side, 11 % of the craft; Allegiance 0.9 %). Such faces touch like the others: what a face has in common with one that looks at it from no further than the finest weld
+// distances of the two solids (solidMesh, fine: the distance within which their corners are first counted as one) is taken from it.
+function solidFacePlanes(C,F,n){// normal (3), distance, box (6) of each of n triangles; F: their corners in C, or null where C holds nine numbers a triangle
+ const P=new Float64Array(n*10);for(let i=0;i<n;i++){const o=i*10,a=F?F[i*3]*3:i*9,b=F?F[i*3+1]*3:i*9+3,c=F?F[i*3+2]*3:i*9+6,e0=C[b]-C[a],e1=C[b+1]-C[a+1],e2=C[b+2]-C[a+2],f0=C[c]-C[a],f1=C[c+1]-C[a+1],f2=C[c+2]-C[a+2],x=e1*f2-e2*f1,y=e2*f0-e0*f2,z=e0*f1-e1*f0,l=Math.hypot(x,y,z);
+  if(!(l>0)){P.fill(Infinity,o+4,o+7);P.fill(-Infinity,o+7,o+10);continue;}P[o]=x/l;P[o+1]=y/l;P[o+2]=z/l;P[o+3]=(x*C[a]+y*C[a+1]+z*C[a+2])/l;for(let k=0;k<3;k++){P[o+4+k]=Math.min(C[a+k],C[b+k],C[c+k]);P[o+7+k]=Math.max(C[a+k],C[b+k],C[c+k]);}}
+ return P;}
+function solidFacesNear(P,b,gap,pick){const out=[];for(let o=4,i=0;o<P.length;o+=10,i++)if(P[o]<=b[3]+gap&&P[o+3]>=b[0]-gap&&P[o+1]<=b[4]+gap&&P[o+4]>=b[1]-gap&&P[o+2]<=b[5]+gap&&P[o+5]>=b[2]-gap&&(!pick||pick[i]))out.push(o-4);return out;}
+// Of the triangles t (nine numbers each) of one face with the normal N, what no triangle of `on` ([corner, corner, corner, normal, distance, gap], looking the other way) lies on.
+function solidUntouched(t,N,on){
+ let L=[];for(let j=0;j<t.length;j+=9)L.push([[t[j],t[j+1],t[j+2]],[t[j+3],t[j+4],t[j+5]],[t[j+6],t[j+7],t[j+8]]]);
+ const part=(p,a,m,side)=>{const out=[];for(let i=0;i<p.length;i++){const u=p[i],v=p[(i+1)%p.length],x=side*dot(sub(u,a),m),y=side*dot(sub(v,a),m);if(x>=0)out.push(u);if(x>0&&y<0||x<0&&y>0)out.push(add(u,mul(sub(v,u),x/(x-y))));}return out.length>2?out:null;};
+ for(const [a,b,c,n,d,gap] of on){const q=[a,b,c],next=[];for(const p of L){let rest=p;const off=[];for(let i=0;rest&&i<3;i++){const m=cross(sub(q[(i+1)%3],q[i]),N);/* towards the third corner: q runs the other way round than N */const out=part(rest,q[i],m,-1);rest=part(rest,q[i],m,1);if(out)off.push(out);}
+   if(rest&&rest.every(v=>Math.abs(dot(n,v)-d)<=gap))next.push(...off);else next.push(p);}L=next;}
+ const out=[];for(const p of L)for(let i=1;i+1<p.length;i++)out.push(...p[0],...p[i],...p[i+1]);return out;}
 const SOLID_OUTER=new WeakMap();/* the last answer, by the triangles of the first body asked for, for each use (tag) */
 function solidOuter(ship,meshes,hosts,tag=''){
  const api=solidApi();if(!api)return null;const wanted=meshes.filter(m=>hosts.has(m.host));if(!wanted.length)return {map:new Map(),missing:[]};
@@ -3628,8 +3643,13 @@ function solidOuter(ship,meshes,hosts,tag=''){
   const L=Math.max(1,...list.map(e=>Math.max(...e.s.b.map(Math.abs)))),pieces=new Map(),read=(solid,k)=>{const own=list.map((e,i)=>e.r===k&&hosts.has(e.m.host)?i:-1).filter(i=>i>=0);if(!own.length)return;for(const i of own)pieces.set(first+i,new Array(list[i].T.length/9).fill(null));
    const g=solid().getMesh64(),P=g.vertProperties,n=g.numProp,F=g.triVerts,faces=g.faceID;for(let q=0;q<g.runOriginalID.length;q++){const id=g.runOriginalID[q],at=list[id-first]?.r===k?pieces.get(id):null;if(at)for(let j=Number(g.runIndex[q]),end=Number(g.runIndex[q+1]);j<end;j+=3){const f=faces[j/3];if(f===SOLID_LID)continue;const a=F[j]*n,b=F[j+1]*n,c=F[j+2]*n;(at[f]||(at[f]=[])).push(P[a],P[a+1],P[a+2],P[b],P[b+1],P[b+2],P[c],P[c+1],P[c+2]);}}};
   read(()=>both(both(structures,rooms),bare),0);read(()=>both(both(rooms,structures),bare),1);
-  list.forEach((e,i)=>{const at=pieces.get(first+i);if(!at)return;const T=e.T,whole=e.s.area;map.set(e.m.host,{closed:at.length,open:at.map((t,f)=>{
-   if(!(whole[f]>0))return undefined;if(!t)return null;const o=f*9,e1=[T[o+3]-T[o],T[o+4]-T[o+1],T[o+5]-T[o+2]],e2=[T[o+6]-T[o],T[o+7]-T[o+1],T[o+8]-T[o+2]],N=cross(e1,e2),slack=whole[f]*1e-9+(len(e1)+len(e2))*L*8e-12;let sum=0;const out=[];
+  const planes=new Map(),facesOf=(e,own)=>{const k=(own?'t':'s')+e.m.host;let p=planes.get(k);if(!p)planes.set(k,p=own?solidFacePlanes(e.T,null,e.T.length/9):solidFacePlanes(e.s.V,e.s.F,e.s.F.length/3));return p;};
+  list.forEach((e,i)=>{const at=pieces.get(first+i);if(!at)return;const T=e.T,whole=e.s.area,touch=new Map();
+   for(const o of list){const gap=e.s.fine+o.s.fine;if(o===e||[0,1,2].some(k=>o.s.b[k]>e.s.b[k+3]+gap||e.s.b[k]>o.s.b[k+3]+gap))continue;const P=facesOf(e,true),Q=facesOf(o,false),A=solidFacesNear(P,o.s.b,gap,at);if(!A.length)continue;const B=solidFacesNear(Q,e.s.b,gap);
+    for(const a of A)for(const b of B)if(Math.abs(P[a]*Q[b]+P[a+1]*Q[b+1]+P[a+2]*Q[b+2])>.9&&P[a+4]<=Q[b+7]+gap&&Q[b+4]<=P[a+7]+gap&&P[a+5]<=Q[b+8]+gap&&Q[b+5]<=P[a+8]+gap&&P[a+6]<=Q[b+9]+gap&&Q[b+6]<=P[a+9]+gap){
+     const c=[0,1,2].map(k=>{const v=o.s.F[b/10*3+k]*3;return [o.s.V[v],o.s.V[v+1],o.s.V[v+2]];}),f=a/10;if(!touch.has(f))touch.set(f,[]);touch.get(f).push([...c,[Q[b],Q[b+1],Q[b+2]],Q[b+3],gap]);}}
+   map.set(e.m.host,{closed:at.length,open:at.map((t,f)=>{
+   if(!(whole[f]>0))return undefined;if(!t)return null;if(touch.has(f)){let n=[0,0,0];for(let j=0;j<t.length;j+=9)n=add(n,cross([t[j+3]-t[j],t[j+4]-t[j+1],t[j+5]-t[j+2]],[t[j+6]-t[j],t[j+7]-t[j+1],t[j+8]-t[j+2]]));const on=touch.get(f).filter(q=>dot(q[3],n)<0);if(on.length)t=solidUntouched(t,n,on);if(!t.length)return null;}const o=f*9,e1=[T[o+3]-T[o],T[o+4]-T[o+1],T[o+5]-T[o+2]],e2=[T[o+6]-T[o],T[o+7]-T[o+1],T[o+8]-T[o+2]],N=cross(e1,e2),slack=whole[f]*1e-9+(len(e1)+len(e2))*L*8e-12;let sum=0;const out=[];
    for(let j=0;j<t.length;j+=9){const q=cross([t[j+3]-t[j],t[j+4]-t[j+1],t[j+5]-t[j+2]],[t[j+6]-t[j],t[j+7]-t[j+1],t[j+8]-t[j+2]]),l=len(q);sum+=l/2;if(!(l>1e-10))continue;
     if(dot(q,N)<0)out.push(t[j],t[j+1],t[j+2],t[j+6],t[j+7],t[j+8],t[j+3],t[j+4],t[j+5]);/* the face of a body that was turned back keeps its own side */else for(let k=0;k<9;k++)out.push(t[j+k]);}
    return sum>=whole[f]-slack?true:sum<=slack||!out.length?null:out;})});});});}catch(e){return null;}

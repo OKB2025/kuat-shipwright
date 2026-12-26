@@ -63,6 +63,16 @@ test('the bundled Dreadnaught: two structures that were counted as nothing, and 
  const s=K.C.deserialize(vm.runInContext('('+JSON.stringify(d)+')',K.cx));K.C.remount(s);const M=K.structuralMaterial(s);for(const id of [487,493])near(M.envelopeVolumes.get(id),548.16,'structure '+id,1e-4);
  const E=K.engineSupportMaterial(s);assert.equal(E.length,5);for(const e of E)near(e.volume,e.geometry.volume,'support '+e.part.id,1e-7);near(E.reduce((n,e)=>n+e.volume,0),111554.38,'together',1e-6);
 });
+test('faces that lie on one another but for the rounding of their corners are not outside either; with a gap that can be seen they are',()=>{
+ // Turned boxes, each written in its own box: the corners they share differ in the last digits of a 32-bit number (as the TIE/in's panels and their frames do, 11 % of its outside).
+ const turn=([x,y,z])=>{const a=.7,b=.4,u=x*Math.cos(a)-y*Math.sin(a),v=x*Math.sin(a)+y*Math.cos(a);return [u*Math.cos(b)+z*Math.sin(b)+103.7,v+97.3,z*Math.cos(b)-u*Math.sin(b)+11.9];};
+ const put=(s,lo,hi)=>{const W=corners(lo,hi).map(turn),l=[0,1,2].map(k=>Math.min(...W.map(w=>w[k]))),h=[0,1,2].map(k=>Math.max(...W.map(w=>w[k]))),c=l.map((v,k)=>(v+h[k])/2),z=l.map((v,k)=>h[k]-v),p=mesh(K,s,c,[z[0],z[2],z[1]],[[[-.5,-.5,-.5],[.5,.5,.5]]]),C=corners(lo,hi),T=box(lo,hi),f=[];
+  for(let i=0;i<T.length;i+=9)f.push([0,3,6].map(j=>C.findIndex(q=>q.every((x,n)=>x===T[i+j+n]))));p.mesh=vm.runInContext('('+JSON.stringify({v:W.map(w=>w.map((v,k)=>(v-c[k])/z[k])),f})+')',K.cx);delete p._shape;return p;};
+ const seen=list=>{const s=design(K);for(const [lo,hi] of list)put(s,lo,hi);K.C.computeStats(s);return outside(K,s);};
+ near(seen([[[0,0,0],[7,11,13]]]),622,'one',1e-5);near(seen([[[0,0,0],[7,11,13]],[[7,0,0],[16,11,13]]]),622+2*(9*11+9*13),'side by side',1e-5);
+ near(seen([[[0,0,0],[7,11,13]],[[7,3,4],[16,8,9]]]),622+4*9*5,'a smaller one on a side: the rest of the side stays outside',1e-5);
+ near(seen([[[0,0,0],[7,11,13]],[[7.001,0,0],[16.001,11,13]]]),2*(7*11+7*13+11*13)+2*(9*11+9*13+11*13),'a millimetre apart',1e-5);
+});
 test("a small hull's door has walls: the U-wing's hull is closed, and its solid holds what its sections do",()=>{
  // The mouth is one face of 3.0 x 2.6 m whose corners all lie outside the hull; its walls were left out, and the hull stood open there by 7.7 m².
  const zlib=require('node:zlib'),d=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/u_wing/design.json.gz'))));delete d.structuralMaterial;const s=K.C.deserialize(vm.runInContext('('+JSON.stringify(d)+')',K.cx));K.C.remount(s);
