@@ -52,3 +52,21 @@ test('the texts of the bombardment before a landing read in English',()=>{
   x.R={...was,systemUnits:()=>[],siegeInfo:()=>({own,support:sup,aboard:{troops:1200},ashore:{troops:300}})};x.w={time:0,sector:{systems:[{name:'Kuat'}]},siege:{sys:0,attacker:0,state:own}};let line;try{line=run('voySiegeSky(w)');}finally{x.R=was;}
   assert.match(line,sup.ships?/艦砲射撃 \d 隻 · /:/上空/);assert.doesNotMatch(en(line),jp,line+' → '+en(line));}
 });
+test('a mission’s landing begins the same way: the ships over the planet fire, their aircraft fly, and what is shot down is missing afterwards',()=>{
+ run(`var msReadyShips=t=>t.ships,msSysName=k=>k,msAdvance=()=>{},msSave=()=>{},msLog=()=>{},msScreenRender=()=>{},msUI={},gdT=s=>String(s),T=s=>s;`);run(cut('// What the task groups over the planet give a landing','\n}\n\n// ---------- PLAN-007 landings in the fleet battle')+'}');
+ const crafts=plain(run('Object.entries(R.CRAFT).map(([k,c])=>[k,c.role,c.strike,c.gun>0,!!(c.role==="transport"&&C.craftLift(k))])')),bomber=crafts.find(c=>c[1]==='bomber'&&c[2]>=12)[0],fighter=crafts.find(c=>c[1]==='fighter'&&c[3])[0],boat=run('R.exampleCraftKeys.walker_landing_craft');
+ const troops=ship('procursator',1),guns=ship('imperial',2);troops.air=[{craft:boat,n:4},{craft:fighter,n:2}];troops.ground=[];guns.air=[{craft:bomber,n:2},{craft:fighter,n:1}];x.L={tgs:[{ships:[troops,guns]}],ships:[troops]};
+ const F=plain(run('msLandingSupport(L)'));assert.equal(F.side,0);assert.deepEqual(F.ships.map(q=>q.id),[troops.id,guns.id]);assert.ok(F.ships.every(q=>q.guns>5&&q.sigma>100&&q.sigma<250&&Math.abs(q.fall-run('GD.SUPPORT.altM/2060'))<1),JSON.stringify(F.ships));assert.deepEqual([F.strike,F.cover,F.craft],[2,3,{strike:bomber,cover:fighter}],'the landing craft themselves count for neither');
+ x.b=run(`(()=>{const b=GD.createBattle({seed:5,planet:{kind:2},sides:[{faction:'empire',role:'attack',forces:[{kind:'inf',troops:144,name:'A'}],air:{sorties:4},lift:{craft:GD.liftCraft([[R.exampleCraftKeys.walker_landing_craft,1]])}},{faction:'cis',role:'defend',ai:true,forces:GD.garrison('cis',2)}]});b.support=msLandingSupport(L);GD.start(b);return b;})()`);
+ assert.equal(x.b.sides[0].hold,run('GD.SUPPORT.open'),'the craft wait for the guns (no gun position there: the shorter fire on the places the enemy holds)');run('for(let i=0;i<30;i++)GD.step(b,1)');assert.equal(x.b.landers.length,0);assert.equal(x.b.shells?.length>0||x.b.sides[0].air.used>0,false,'a side led by hand alone fires where it is told to');assert.ok(run('GD.bombard(b,0,[1500,700])'));run('for(let i=0;i<8;i++)GD.step(b,1)');assert.ok(x.b.shells.length>0);assert.ok(run('GD.landNow(b,0)'));
+ x.b.result={winner:0,reason:'objectives',sides:[{troopsLost:0},{troopsLost:0}]};x.b.sides[0].air.lost=1;x.b.sides[0].coverLost=2;x.st={stats:{}};run('msLandingDone(st,"kuat",L,b)');
+ assert.deepEqual([...troops.air,...guns.air].map(q=>[q.craft,q.n]),[[boat,4],[bomber,1],[fighter,1]],'one bomber and two of the three fighters are gone');
+});
+
+test('where the enemy has no gun position the ships fire on the places he holds, and the craft come down after the shorter time',()=>{
+ for(const [pop,time] of [[2,'open'],[4,'prep']]){
+  x.pop=pop;x.b=run(`(()=>{const b=GD.createBattle({seed:5,planet:{kind:2},sides:[{faction:'empire',ai:true,role:'attack',forces:[{kind:'inf',troops:144,name:'A'}],air:{sorties:4},lift:{craft:GD.liftCraft([[R.exampleCraftKeys.walker_landing_craft,1]])}},{faction:'cis',role:'defend',ai:true,forces:GD.garrison('cis',pop)}]});b.support={side:0,ships:[{id:'a',name:'a',guns:17,sigma:160,fall:6}],busy:0,strike:2,cover:3,craft:{}};GD.start(b);return b;})()`);
+  assert.equal(x.b.sides[0].hold,run('GD.SUPPORT.'+time),'garrison '+pop);x.shots=new Set();run('for(let i=0;i<45;i++){GD.step(b,1);for(const s of b.shells||[])shots.add(s);}');assert.ok(x.shots.size>=17*3,'garrison '+pop+': the guns fire ('+x.shots.size+')');assert.equal(x.b.landers.length,0);
+  if(time==='open'){const near=plain(run('b.map.objectives.map(o=>[...shots].filter(s=>Math.hypot(s.at[0]-o.pos[0],s.at[1]-o.pos[1])<450).length)'));assert.ok(near.every(n=>n>=12),'at every place he holds: '+near);}
+ }
+});

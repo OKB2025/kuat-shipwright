@@ -15222,7 +15222,7 @@ function voyOpen(screen = 'setup', tab, msn = null) {
 function voyMsnLeave() { if (!voy.msn) return; voy.msn = null; voy.setup = voy.custom || null; voy.custom = null; }
 function voyClose() {
  if (fed.open) voyFedClose();
- vtutStop();voyMsnLeave();voy.open = false;voy.screen = null;$('#voyage').hidden = true;document.body.classList.remove('voy-on');voyToast(false);requestDraw();
+ if (typeof gsCool === 'function') gsCool();vtutStop();voyMsnLeave();voy.open = false;voy.screen = null;$('#voyage').hidden = true;document.body.classList.remove('voy-on');voyToast(false);requestDraw();
 }
 function voyShow(screen) {
  if (screen === 'setup' || (screen === 'ops' && !voy.opsWin)) voyOver3D(false);/* 2026-12-02 over the 3D view: the command panel of the watched system, or the operational map as a window (voy.opsWin); every other screen takes the whole display (regression review) */
@@ -19489,7 +19489,7 @@ const gsWrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a <= -Math.PI
 const gsRnd = (a, b) => a + Math.random() * (b - a);
 // Where a battle on this kind of world is fought: {kind, uv: the land under the middle of its map} (uv null: the city's level deck); null: no such ground is drawn (a gas giant, or no 3D view).
 function gsSite(kind, seed) {
- if (!view?.gl || typeof Gfx.landAt !== 'function' || typeof view.setFigures !== 'function') return null; if (kind === 0) return {kind, uv: null};
+ if (!view?.gl || typeof Gfx.landAt !== 'function' || typeof view.setFigures !== 'function' || view.canFigures?.() === false) return null; if (kind === 0) return {kind, uv: null};
  const l = GS_SITES[kind]; return l && Gfx.LAND.kinds[kind] && trialPlaceCan() ? {kind, uv: l[(seed >>> 0) % l.length]} : null;
 }
 // The ground as Core asks for it (cfg.land): [height of the ground, of the water over it or null] at a place of the battle's map. What was worked out for a site is kept.
@@ -19527,7 +19527,7 @@ function gsOpen(b, o = {}) {
 }
 function gsClose() {
  if (!gs.on) return; gs.on = false; document.body.classList.remove('gnd-3d'); const w = gs.was;
- if (view) { view.setFigures?.([]); for (const n of ['trialBolts', 'trialFx', 'trialPuff', 'trialCraft']) view.setPoints(n, new Float32Array(0), new Uint8Array(0), new Float32Array(0)); view.setPuffs?.('trialPuffs', []); view.setShocks?.('trialShocks', []); view.setShocks?.('trialFlashes', []); view.dropWorld?.(); view.cam = w.cam; view.off = w.off; view.renderScale = w.scale; }
+ if (view) { view.setFigures?.([]); for (const n of ['trialBolts', 'trialFx', 'trialPuff', 'trialCraft']) view.setPoints?.(n, new Float32Array(0), new Uint8Array(0), new Float32Array(0)); view.setPuffs?.('trialPuffs', []); view.setShocks?.('trialShocks', []); view.setShocks?.('trialFlashes', []); view.dropWorld?.(); view.cam = w.cam; view.off = w.off; view.renderScale = w.scale; }
  Object.assign(trial, {fx: [], puffs: [], dying: [], wrecks: [], blasts: [], shocks: []}); if (typeof wreckForget === 'function') wreckForget(); Object.assign(trial, w.trial); if (w.sys) SYSTEMS.gs = w.sys; else delete SYSTEMS.gs;
  for (const k of Object.keys(gs)) if (k !== 'on') delete gs[k]; fleetPrune(); if (view?.fleetCache) view.pruneFleet(new Set([...view.fleetCache.keys()].filter(k => !String(k).startsWith('gs:')))); requestDraw();
 }
@@ -19535,7 +19535,8 @@ function gsClose() {
 const gsCraft = c => c.ref || (R.CRAFT[c.key]?.blueprint ? c.key : null), gsPlane = k => k && R.CRAFT[k] ? gsCraft({key: k, ref: R.CRAFT[k].example || R.CRAFT[k].ref}) : null/* an aircraft by its type */;
 const gsKept = new Map(), gsAsk = k => { const craft = R.CRAFT[k]?.blueprint; return YardEngineClient.request('fleet', {...(craft ? {design: craft}/* a craft of the player's own */ : {key: k}), picture: true}); };
 // 2026-12-26 The models a coming landing needs are asked for while the fleets fight and kept until that battle is left (on: is it still that battle?).
-async function gsWarm(keys, on) { gsKept.clear(); const jobs = [], mine = []; for (const k of keys) { if (fleet.assets.get(k)?.geometry || gsKept.has(k)) continue; const p = gsAsk(k); gsKept.set(k, p); mine.push([k, p]); jobs.push(p.catch(e => { if (gsKept.get(k) === p) gsKept.delete(k); console.warn('ground battle: no model', k, e?.message || e); })); } await Promise.all(jobs); if (!on()) for (const [k, p] of mine) if (gsKept.get(k) === p) gsKept.delete(k); }
+const gsCool = () => gsKept.clear();
+async function gsWarm(keys, on) { gsCool(); const jobs = [], mine = []; for (const k of keys) { if (fleet.assets.get(k)?.geometry || gsKept.has(k)) continue; const p = gsAsk(k); gsKept.set(k, p); mine.push([k, p]); jobs.push(p.catch(e => { if (gsKept.get(k) === p) gsKept.delete(k); console.warn('ground battle: no model', k, e?.message || e); })); } await Promise.all(jobs); if (!on()) for (const [k, p] of mine) if (gsKept.get(k) === p) gsKept.delete(k); }
 async function gsModel(k) {
  const own = fleet.assets.get(k), craft = R.CRAFT[k]?.blueprint; if (own?.geometry) return own; if (!craft && !fleetExampleData(k) && !Object.hasOwn(YardFleetData.blueprints || {}, k)) return fleetAsset(k, {lite: true});
  const r = await (gsKept.get(k) || gsAsk(k)), key = 'gs:' + k; if (view) view.loadFleet(key, r.geometry); return {key, design: r.design, geometry: r.geometry, p: null, stats: null};
@@ -19687,7 +19688,7 @@ function gsShoot(q) {
  if (!q.men) { trial.fx.push({pos: from, vel: [0, 0, 0], life: .12, max: .12, size: 4, col}); sndAt(({empire: 'gun_tie', rebel: 'gun_rebel', cis: 'gun_droid'})[gsFac(side)] || 'gun_rebel', from, {gain: .55, pitch: .62, near: 220, far: 5000}); } else if (Math.random() < .3) sndAt(gsFac(side) === 'cis' ? 'gun_droid' : 'gun_rebel', from, {gain: .16, pitch: 1.5, near: 60, far: 900});
 }
 // 2026-12-26 (user「艦砲射撃と航空機の援護で上陸を始める形に」) The shots of the ships overhead (b.shells: at, t0 fired, t down, dir where in the sky the ship stands) fall by the battle's clock, steeply, from 12 km off.
-function gsShells() { for (const s of gs.b.shells || []) { if (gs.seen.has(s) || gs.time < s.t0) continue; gs.seen.add(s); const g = gsAt(s.at[0], s.at[1], gsGround(s.at[0], s.at[1])), up = tv.norm(g), side = tv.sub(gsAt(s.at[0] + Math.cos(s.dir), s.at[1] + Math.sin(s.dir), 0), gsAt(s.at[0], s.at[1], 0)), from = tv.add(tv.add(g, up, 11000), tv.norm(side), 4800), way = tv.norm(tv.sub(g, from)), spd = tv.len(tv.sub(g, from)) / Math.max(.5, s.t - s.t0); trial.bolts.push({shell: s, pos: from, from, to: g, way, vel: tv.scale(way, spd), len: 220, size: 7, solid: 2/* one bar of light, as the heavy bolts of a trial */, col: VOY_BOLT[gsFac(gs.b.sides[s.side].faction)] || VOY_BOLT.neutral, age: 0, spd, left: 1, life: 99}); } }
+function gsShells() { for (const s of gs.b.shells || []) { if (gs.seen.has(s) || gs.time < s.t0) continue; gs.seen.add(s); const g = gsAt(s.at[0], s.at[1], gsGround(s.at[0], s.at[1])), up = tv.norm(g), side = tv.sub(gsAt(s.at[0] + Math.cos(s.dir), s.at[1] + Math.sin(s.dir), 0), gsAt(s.at[0], s.at[1], 0)), from = tv.add(tv.add(g, up, GD.SUPPORT.altM * .92), tv.norm(side), GD.SUPPORT.altM * .39), way = tv.norm(tv.sub(g, from)), spd = tv.len(tv.sub(g, from)) / Math.max(.5, s.t - s.t0); trial.bolts.push({shell: s, pos: from, from, to: g, way, vel: tv.scale(way, spd), len: 220, size: 7, solid: 2/* one bar of light, as the heavy bolts of a trial */, col: VOY_BOLT[gsFac(gs.b.sides[s.side].faction)] || VOY_BOLT.neutral, age: 0, spd, left: 1, life: 99}); } }
 function gsShell(q) {
  const s = q.shell, k = (gs.time - s.t0) / Math.max(.5, s.t - s.t0); if (k < 1) { q.age = Math.max(0, gs.time - s.t0); q.pos = tv.add(q.from, tv.sub(q.to, q.from), Math.max(0, k)); return true; } const up = tv.norm(q.to), near = tv.len(tv.sub(q.to, trial.P)) < 1600;
  fxBlast(q.to, [0, 0, 0], gsRnd(70, 95)/* as wide as it does harm: Ground.SUPPORT.blast */, {small: !near, up}); fxHit({pos: q.to, way: q.way, n: up, E: 2e-5, L: 0, look: 'ground', col: trialLandDust(q.to) || undefined}); fxLight(q.to, [0, 0, 0], 80, .35); if (Math.random() < .5) sndAt('explosion_large', q.to, {gain: .8, pitch: gsRnd(.7, .95), near: 500, far: 9000}); return false;
@@ -19757,7 +19758,7 @@ function gsFrame(now, real, speed) {
  gsCount(); gsNearest(); if (dt > 0) { gsMove(dt); for (const g of gs.figs.values()) for (const f of g.list) if (f.walk) gsAim(f, dt); } gsCamera(real || .016);
  if (fx > 0) { gsFire(fx); trialFxStep(fx); trialWrecksStep(fx); if (trial.ruins) trialRuinsStep(fx); deathStep(fx); trialPuffStep(fx); fxGreatStep(fx); fxHitStep(fx); wreckReady(); }
  const units = gsFigures(); trialRenderSets(); units.push(...spaceWreckDraw(), ...deathDraw());
- if (view.draw({fleet: units, mode: 'trial', lod: gsPhone(), blast: fxBlastLight(), planet: trialPlanet(), bodies: null, hyper: null, sky: {dir: [1, 0, 0], s: 0, k: 1}, noDust: true, ground: trial.landUV ? trialPlaceView() : {P: trial.P, R: gsR(), sun: trialSys().sun, clear: trial.field, ruins: trial.ruins, now: trial.t}}) !== false) { renderHealth.frames++; renderHealth.lastFrame = now; renderHealth.failures = 0; }
+ if (view.draw({fleet: units, mode: 'trial', lod: gsPhone(), blast: fxBlastLight(), planet: trialPlanet(), bodies: null, hyper: null, sky: {dir: [1, 0, 0], s: 0, k: 1}, noDust: true, ground: trial.landUV ? trialPlaceView() : {P: trial.P, R: gsR(), sun: trialSys().sun, clear: trial.field, ruins: trial.ruins, now: trial.t}}) !== false) { renderHealth.frames++; renderHealth.lastFrame = now; renderHealth.failures = 0; gs.bad = 0; } else if (gs.bad = (gs.bad || 0) + 1, gs.bad > 30) throw new Error('nothing was drawn');
  trialAdaptScale(real);
 }
 // ---------- over the picture ----------
@@ -19861,7 +19862,7 @@ function gdBattle(cfg, opt = {}) {
 const gd3 = () => typeof gsOn === 'function' && gsOn();
 function gd3D(on) {
  const b = GV.b, el = GV.el;if (typeof gsOpen !== 'function' || !b || !el) return;let can = !!gsSite(b.map.kind, b.seed);
- if (on && can && !gd3()) { can = gsOpen(b, {sys: GV.sys}); if (can && !b.time) GV.speed = 1; } else if (!on) gsClose();
+ if (on && can && !gd3()) { try { can = gsOpen(b, {sys: GV.sys}); } catch (e) { console.error(e); gsClose(); can = false; }/* what it borrowed goes back */ if (can && !b.time) GV.speed = 1; } else if (!on) gsClose();
  const t = el.querySelector('[data-gv="view3d"]'), z = el.querySelector('[data-gv="zoom"]');t.hidden = !can;t.textContent = T(gd3() ? '地図' : '3D');z.hidden = gd3();GV.z = 1;GV.pan = [0, 0];
 }
 // A short screen (a phone on its side, or turned by KSRotate) puts the orders and units in a column beside the map.
@@ -19871,6 +19872,7 @@ function gdLoop(now) {
  const b = GV.b;if (!b || GV.mode !== 'battle') return;const dt = Math.min(.25, (now - GV.last) / 1000);GV.last = now;
  if (GV.fleet) gdFleetStep(dt);
  else if (!GV.spectate && !GV.paused && b.phase === 'battle' && !b.result) GD.step(b, dt * GV.speed);
+ if (gd3() && (renderHealth.lost || renderRetryTimer || !view?.gl)) { gd3D(false); toast(T('3Dの表示が止まったため、地図に切り替えました')); }/* the picture's context is gone: the map needs none */
  if (gd3()) { try { gsFrame(now, Math.min(.1, dt), GV.paused || b.phase === 'deploy' ? 0 : b.result ? 1 : GV.speed); } catch (e) { console.error(e); gd3D(false); toast(T('3Dの表示が止まったため、地図に切り替えました')); } }
  gdDraw();if (now - GV.hudT > 250) { GV.hudT = now; gdHud(); }
  if (b.result && !GV.resultShown && !GV.spectate) { GV.resultShown = true; gdResult(); }
@@ -19931,6 +19933,7 @@ function gdUnit(ctx, V, u, p) {
  if (u.dig > .5 && !u.moving) { ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(x, y, w * .75, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
 }
 // 2026-12-26 a gun position or a fortress is one thing with a strength of its own; any other unit counts its men or vehicles.
+const gdWait = u => Math.max(0, u.pending - (u.back || 0))/* on their way or to come; not those no craft has a seat for */;
 const gdShare = u => u.kind === 'fort' ? u.hp / u.hpEach : (u.n + u.pending) / Math.max(1, u.n0), gdCount = u => u.kind === 'fort' ? `耐久 ${Math.max(1, Math.round(100 * gdShare(u)))}%` : u.kind === 'inf' ? `${u.n} 名` : `${u.n} 両`;
 function gdShortName(u) { const n = u.name || '';const m = /([A-D]中隊（[^）]*）|第\d+中隊)/.exec(n);const v = u.kind === 'veh' ? (R.VEHICLES[u.key]?.name || u.key) : '';return (u.kind === 'veh' ? v : m ? m[1] : n).slice(0, 22); }
 // 2026-12-26 a landing begins with the guns of the ships overhead and the aircraft (Ground.SUPPORT): seconds until the first craft touch down (0: they are on their way, or nothing of the kind).
@@ -19953,14 +19956,14 @@ function gdHud(full) {
  const sk = q('sky');if (sk) { const t = GV.fleet && typeof voySiegeSky === 'function' ? voySiegeSky(voy.w) : '';sk.hidden = !t;if (t && sourceText(sk) !== t) sk.textContent = t; }
  if (GV.spectate) { const sp2 = q('spec'); if (sp2 && b.result) sp2.textContent = GD.resultText(b); return; }
  const sel = [...GV.sel].map(id => b.units.find(u => u.id === id)).filter(u => u && u.n + u.pending > 0), si = q('selinfo');
- si.textContent = sel.length === 1 ? `${sel[0].name} · ${gdCount(sel[0])}${sel[0].pending ? `（未着 ${sel[0].pending}）` : ''} · ${GD.ORDER_TYPES[sel[0].order.type] || ''}${sel[0].kind === 'veh' ? ` · ${num(sel[0].prof.speed)} km/h · 射程 ${num(sel[0].prof.range)} m` : ''}` : sel.length ? `${sel.length} 部隊を選択中` : own.assist ? T('部隊はAIが動かします。部隊をタップして選び、地面をタップすると自分で動かせます。') : T('部隊をタップして選び、地図をタップして移動。敵をタップで攻撃。');
+ si.textContent = sel.length === 1 ? `${sel[0].name} · ${gdCount(sel[0])}${gdWait(sel[0]) ? `（未着 ${gdWait(sel[0])}）` : ''} · ${GD.ORDER_TYPES[sel[0].order.type] || ''}${sel[0].kind === 'veh' ? ` · ${num(sel[0].prof.speed)} km/h · 射程 ${num(sel[0].prof.range)} m` : ''}` : sel.length ? `${sel.length} 部隊を選択中` : own.assist ? T('部隊はAIが動かします。部隊をタップして選び、地面をタップすると自分で動かせます。') : T('部隊をタップして選び、地図をタップして移動。敵をタップで攻撃。');
  const follow = gd3() ? sel.length === 1 && gs.follow === sel[0].id : null/* only the 3D view has an eye that goes with a unit */, or = q('orders'), dep = b.phase === 'deploy' && mineAttack, k = `${b.phase}|${GV.cmd}|${sel.length}|${GV.multi}|${own.air.used}|${gdAirReady(b)}|${!!b.result}|${b.support?.side === 0 ? b.support.ships.length > 0 : ''}|${gdHold(b) > 0}${own.assist ? '|' + sel.map(u => !!u.byHand).join() : ''}${follow == null ? '' : `|${follow}${sel.map(u => u.id + u.landed)}`}`;
  if (or && (full || or.dataset.k !== k)) { or.dataset.k = k; const has = sel.length > 0;
   or.innerHTML = dep ? `<button type="button" class="gnd-b pri" data-gv="start">作戦開始</button><button type="button" class="gnd-b" data-gv="auto">自動で決着</button>` : b.phase === 'deploy' ? `<button type="button" class="gnd-b pri" data-gv="start">作戦開始</button>` :
    `<button type="button" class="gnd-b" data-gv="cmd:move" aria-pressed="${GV.cmd === 'move'}" ${has ? '' : 'disabled'}>移動</button><button type="button" class="gnd-b" data-gv="cmd:attack" aria-pressed="${GV.cmd === 'attack'}" ${has ? '' : 'disabled'}>攻撃</button><button type="button" class="gnd-b" data-gv="hold" ${has ? '' : 'disabled'}>待機</button><button type="button" class="gnd-b" data-gv="cmd:capture" aria-pressed="${GV.cmd === 'capture'}" ${has ? '' : 'disabled'}>目標奪取</button>
    <button type="button" class="gnd-b" data-gv="cmd:air" aria-pressed="${GV.cmd === 'air'}" ${gdAirReady(b) ? '' : 'disabled'}>航空支援</button>${b.support?.side === 0 ? `<button type="button" class="gnd-b" data-gv="cmd:guns" aria-pressed="${GV.cmd === 'guns'}" ${b.support.ships.length ? '' : 'disabled'}>艦砲射撃</button>` : ''}${own.role === 'attack' && gdHold(b) ? '<button type="button" class="gnd-b" data-gv="landnow">すぐ降ろす</button>' : ''}<button type="button" class="gnd-b" data-gv="all">全部隊</button>${own.assist ? `<button type="button" class="gnd-b" data-gv="lead" ${sel.some(u => u.byHand) ? '' : 'disabled'}>AIに任せる</button>` : ''}<button type="button" class="gnd-b" data-gv="multi" aria-pressed="${GV.multi}">複数選択</button>${follow == null ? '' : `<button type="button" class="gnd-b" data-gv="follow" aria-pressed="${follow}" ${sel.length === 1 && sel[0].landed ? '' : 'disabled'}>視点を合わせる</button>`}`; }
  const un = q('units');if (un) { const list = b.units.filter(u => u.side === 0 && (u.n > 0 || u.pending > 0)).sort((x, y) => (x.kind === 'fort') - (y.kind === 'fort')), k2 = list.map(u => `${u.id}${u.kind === 'fort' ? gdCount(u) : u.n}${u.pending}${GV.sel.has(u.id)}${u.landed}`).join('|');
-  if (full || un.dataset.k !== k2) { un.dataset.k = k2; un.innerHTML = list.map(u => `<button type="button" class="gnd-b gnd-u" data-gvu="${u.id}" aria-pressed="${GV.sel.has(u.id)}"><b>${esc(gdShortName(u))}</b><small>${gdCount(u)}${u.pending ? ` · 未着 ${u.pending}` : ''}</small><i style="width:${Math.round(100 * Math.min(1, gdShare(u)))}%"></i></button>`).join('') || `<p class="note">${esc(T('部隊がありません'))}</p>`; } }
+  if (full || un.dataset.k !== k2) { un.dataset.k = k2; un.innerHTML = list.map(u => `<button type="button" class="gnd-b gnd-u" data-gvu="${u.id}" aria-pressed="${GV.sel.has(u.id)}"><b>${esc(gdShortName(u))}</b><small>${gdCount(u)}${gdWait(u) ? ` · 未着 ${gdWait(u)}` : ''}</small><i style="width:${Math.round(100 * Math.min(1, gdShare(u)))}%"></i></button>`).join('') || `<p class="note">${esc(T('部隊がありません'))}</p>`; } }
 }
 function gdDrillState(b) { const o = b.orders || {};return {deploy: !!o.deploy || b.phase === 'battle', move: !!o.move, attack: !!o.attack, vehicle: !!o.vehicle, air: !!o.air, capture: b.map.objectives.some(x => x.owner === 0)}; }
 function gdPick(b, px, py) {
@@ -20078,13 +20081,22 @@ function msLandingStart(sys, auto) {
  const seed = 1 + (Math.random() * 1e6) | 0, land = typeof gsLand === 'function' ? gsLand(g.v?.k ?? 2, seed) : null;
  const cfg = {seed, planet: {kind: g.v?.k ?? 2, name: msSysName(sys)}, ...(land ? {land} : {}), sides: [{faction: st.faction, name: gdF(st.faction), ai: false, role: 'attack', forces: F.forces, air: {sorties: F.air}, lift: land && F.craft.length ? {...F.lift, craft: F.craft} : F.lift}, {faction: foe, name: foe === 'neutral' ? `${msSysName(sys)}防衛軍` : gdF(foe), ai: true, role: 'defend', forces: GD.garrison(foe, g.pop || 2)}]};
  const done = b => msLandingDone(st, sys, L, b);
- const b = gdBattle(cfg, {title: `${msSysName(sys)}揚陸作戦`, done, sys: SYSTEMS[sys]});if (b && !auto) GD.command?.(b, 0, 'assist');if (b && auto) GD.autoResolve(b);
+ const b = gdBattle(cfg, {title: `${msSysName(sys)}揚陸作戦`, done, sys: SYSTEMS[sys]});if (b?.sides[0].lift?.craft) b.support = msLandingSupport(L);/* 2026-12-26 user「艦砲射撃と航空機の援護で上陸を始める形に」 */if (b && !auto) GD.command?.(b, 0, 'assist');if (b && auto) GD.autoResolve(b);
 }
+// What the task groups over the planet give a landing: every ship's guns (nobody disturbs them there), the attack craft and fighters aboard.
+function msLandingSupport(L) {
+ const F = {side: 0, ships: [], busy: 0, strike: 0, cover: 0, craft: {strike: null, cover: null}};if (!GD.supportShip) return null;
+ for (const t of L.tgs) for (const sh of msReadyShips(t)) { const d = voyShipDesign(sh), q = d?.p && GD.supportShip({id: sh.id, name: sh.name, p: d.p}); if (q) F.ships.push(q);
+  for (const r of sh.air || []) { const k = msLandingAir(r.craft); if (k && r.n > 0) { F[k] += r.n; F.craft[k] ||= r.craft; } } }
+ return F;
+}
+const msLandingAir = k => { const c = R.CRAFT[k]; return !c ? null : c.role === 'fighter' && c.gun > 0 ? 'cover' : c.strike >= 12 && !(c.role === 'transport' && C.craftLift(k)) ? 'strike' : null; };
 function msLandingDone(st, sys, L, b) {
  const r = b.result;if (!r) return;msAdvance(st, Math.round(b.time));let lost = 0;
  for (const sh of L.ships) { const x = GD.applyLosses(b, 0, sh.ground, sh.id); lost += x.troops; }
  for (const c of b.sides[0].lift?.craft || []) if (c.lost != null && c.src?.row?.n > 0) c.src.row.n--;/* a landing craft shot down is gone from its ship */
- for (const sh of L.ships) if (sh.air?.some(q => !(q.n > 0))) sh.air = sh.air.filter(q => q.n > 0);
+ const flown = L.tgs.flatMap(t => msReadyShips(t)); if (b.support) for (const [k, n] of [['strike', b.sides[0].air.lost], ['cover', b.sides[0].coverLost || 0]]) for (let i = 0; i < n; i++) { const q = flown.flatMap(sh => sh.air || []).filter(q => q.n > 0 && msLandingAir(q.craft) === k).sort((p, z) => z.n - p.n)[0]; if (q) q.n--; }/* and an aircraft shot down over the ground */
+ for (const sh of new Set([...L.ships, ...flown])) if (sh.air?.some(q => !(q.n > 0))) sh.air = sh.air.filter(q => q.n > 0);
  const win = r.winner === 0;if (win) { st.held = st.held || {}; st.held[sys] = st.faction; }
  st.stats.landings = (st.stats.landings || 0) + 1;if (win) st.stats.taken = (st.stats.taken || 0) + 1;
  msLog(st, `${msSysName(sys)}への揚陸作戦：${win ? '惑星を確保' : '撃退された'}（損害 ${lost} 名）`);

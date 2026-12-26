@@ -180,3 +180,22 @@ test('the way down is by the craft\'s own engine and the air; a type without one
  // What the log and the page say of it is known in English.
  for (const f of ['js/lang-en.js', 'js/i18n.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});const I = vm.runInContext('globalThis.KSI18n', context);for (const t of ['銀河帝国：揚陸艇が対空砲火で撃墜された', '銀河帝国：揚陸艇 第2波が着地', ...Object.values(G.LANDING_WHY)]) assert.doesNotMatch(I.t(t), /[぀-ヿ㐀-鿿]/, t);
 });
+
+// 2026-12-26 (physics review) a craft with a hold and no deck for men: they ride in the vehicles' seats. Those who find none stay aboard the ship and do not count as still to come, so the battle ends.
+test('men without a deck of their own come down in the seats of the vehicles, the others stay aboard and nobody waits for them', () => {
+ const run = (inf0, vehs, craft, seed = 3) => { const b = G.createBattle({seed, planet: {kind: 2}, land: flat, sides: [{faction: 'empire', ai: true, role: 'attack', forces: [...inf(inf0), ...vehs], lift: {craft: G.liftCraft(craft)}}, {faction: 'cis', ai: true, role: 'defend', forces: foes}]});return b; };
+ const own = (b, k) => b.units.filter(u => u.side === 0 && u.kind === k), sum = (l, f) => l.reduce((n, u) => n + f(u), 0), seats = G.vehicleProfile('atat').seats ?? G.vehicleProfile('atat').troops;
+ assert.ok(G.liftCraft([['barge', 1]])[0].troops === 0 && seats > 0 && seats < 144, 'the case itself');
+ const a = run(1, [veh('atat', 1)], [['barge', 1]]);assert.equal(sum(own(a, 'inf'), u => u.back || 0), 144 - seats);assert.equal(a.sides[0].stranded.length, 0);
+ const c = run(3, [veh('atat', 2)], [['barge', 1]]);assert.deepEqual([own(c, 'inf').length, sum(own(c, 'inf'), u => u.pending - (u.back || 0)), c.sides[0].stranded.reduce((n, s) => n + s.troops, 0)], [1, 2 * seats, 288]);
+ // more kinds of vehicles than companies: their seats are used as well
+ const d = run(1, [veh('atat', 1), veh('atat', 1), veh('atat', 1)], [['barge', 3]]);G.start(d);for (let i = 0; i < 5; i++) G.step(d, 1);assert.equal(sum(own(d, 'inf'), u => u.aboard || 0), Math.min(144, 3 * seats));
+ for (const b of [a, c, d]) { G.start(b);for (let i = 0; i < 3700 && !b.result; i++) G.step(b, 1);assert.ok(b.result);assert.notEqual(b.result.reason, 'time', 'it ends when those who came are beaten, or have won');assert.equal(sum(own(b, 'inf'), u => u.pending - (u.back || 0)), 0); }
+});
+
+test('guns and aircraft alone take no planet: a garrison broken from above is beaten only when somebody has come down', () => {
+ const b = G.createBattle({seed: 4, planet: {kind: 2}, land: flat, sides: [{faction: 'empire', ai: true, role: 'attack', forces: inf(2), lift: {craft: G.liftCraft([['lambda', 6]])}}, {faction: 'cis', ai: true, role: 'defend', forces: foes}]});
+ b.support = {side: 0, ships: [{id: 'a', name: 'A', guns: 10, sigma: 140, fall: 19}], busy: 0, strike: 0, cover: 0, craft: {}};G.start(b);for (let i = 0; i < 5; i++) G.step(b, 1);assert.ok(b.sides[0].hold > 60);
+ for (const u of b.units) if (u.side === 1) u.n = 0;G.step(b, 1);assert.equal(b.result, null);assert.ok(b.sides[0].hold <= b.time + 41, 'nothing is left to fire at: the craft are sent down at once');
+ for (let i = 0; i < 120 && !b.result; i++) G.step(b, 1);assert.deepEqual([b.result?.winner, b.result?.reason], [0, 'annihilation']);assert.ok(b.units.some(u => u.side === 0 && u.n > 0));
+});

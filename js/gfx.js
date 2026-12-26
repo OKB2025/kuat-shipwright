@@ -5738,6 +5738,11 @@ Renderer.prototype.setFigures = function (list) {
   const F = Q || (this.figs = {n: 0, sets: [], mesh: {}, quad: null}); F.n = 0;
   for (const {m, n, d} of list) { const k = Math.min(n | 0, Math.floor((d?.length || 0) / FIGURE_STRIDE)); if (!(k > 0) || !FIGURES[m]) continue; const S = F.sets[F.n] || (F.sets[F.n] = {b: gl.createBuffer()}); S.m = m; S.n = k; F.n++; gl.bindBuffer(gl.ARRAY_BUFFER, S.b); gl.bufferData(gl.ARRAY_BUFFER, d.length === k * FIGURE_STRIDE ? d : d.subarray(0, k * FIGURE_STRIDE), gl.DYNAMIC_DRAW); }
 };
+// Can this device draw figures? (instanced drawing and the two programs; asked once)
+Renderer.prototype.canFigures = function () {
+  const gl = this.gl; if (!gl || this.disposed || gl.isContextLost()) return false; if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; if (!this.inst) return false;
+  if (this.pfig === undefined) { try { this.pfig = compile(gl, VS_FIGURE, FS_FIGURE); } catch (e) { console.error(e); this.pfig = null; } } return !!this.pfig;
+};
 Renderer.prototype.dropFigures = function () { const F = this.figs, gl = this.gl; if (!F) return; for (const S of F.sets) gl.deleteBuffer(S.b); for (const M of Object.values(F.mesh)) gl.deleteBuffer(M); if (F.quad) gl.deleteBuffer(F.quad); this.figs = null; };
 // After the fleet's models and before what is seen through (drawFleet): first the shadows, then the figures, each kind in one draw.
 Renderer.prototype.drawFigures = function (m, opt) {

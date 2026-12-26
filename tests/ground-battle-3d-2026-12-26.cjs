@@ -56,7 +56,7 @@ test('a shot of the battle flies from the one who fired to where it hit, once',(
 // 2026-12-26 user「艦砲射撃と航空機の援護で上陸を始める形に」
 test('a shot of a ship overhead comes out of the sky by the battle’s clock and bursts where the battle says, once',()=>{
  const b=x.b=battle(8);run('GD.start(b);gsOpen(b);gsCount();fxCount.fxBlast=0');x.sh={side:0,ship:'s',dir:1,at:[1400,700],t0:b.time,t:b.time+6};b.shells=[x.sh];run('gs.time=sh.t0;gsShells();gsShells()');assert.equal(trial.bolts.length,1);
- const high=()=>C.len(trial.bolts[0].pos)-flight.RADIUS;assert.ok(high()>9000);run('gs.time=sh.t0+3');assert.equal(run('gsShell(trial.bolts[0])'),true);const mid=high();assert.ok(mid>4000&&mid<7000,'half way after half the time: '+mid);
+ const high=()=>C.len(trial.bolts[0].pos)-flight.RADIUS;const top=high();assert.ok(top>.85*run('GD.SUPPORT.altM'),'from where the ship stands');run('gs.time=(sh.t0+sh.t)/2');assert.equal(run('gsShell(trial.bolts[0])'),true);const mid=high();assert.ok(Math.abs(mid/top-.5)<.04,'half way after half the time: '+mid);
  const to=plain(run('gsMap(trial.bolts[0].to)'));near(to[0],1400,1);near(to[1],700,1);run('gs.time=sh.t+.1');assert.equal(run('gsShell(trial.bolts[0])'),false);assert.equal(run('fxCount.fxBlast'),1);trial.bolts=[];b.shells=[];run('gsShells()');assert.equal(trial.bolts.length,0);run('gsClose()');
 });
 test('the aircraft of the support fly low over the place at the time of their attack, and are gone again',()=>{
