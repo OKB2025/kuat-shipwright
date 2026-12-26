@@ -11977,14 +11977,7 @@ function allocateConnectedPower({sources=[],links=[],loads=[],mode='balanced',en
  // Requests and grants are received watts. Each upstream edge and source
  // supplies the larger input needed to cover all downstream electrical loss.
  const available=(s,kind)=>kind==='engines'&&s.engineLeft!=null?Math.min(s.left,s.engineLeft):s.left;
- // 2026-12-26 (user「軽量化のマージ後に内部計算へ」): the way found for a kind of load at a port is taken again as long as every piece of it still carries: the search below takes the first source by the
- // number of pieces and then by their order, and what is left only becomes less in one allocation, so no other way can come before the one found.
- const routes=new Map(),open=(r,kind,epsilon)=>available(source[r.si],kind)>epsilon&&r.flow.every(f=>left[f.e]>epsilon)&&r.flow.every(f=>edgeGroups[f.e]<0||groupLeft[edgeGroups[f.e]]>epsilon);
  const route=(load,epsilon)=>{
-  if(!links.length||!load.port)return routeSearch(load,epsilon);const key=load.kind+'|'+load.port,old=routes.get(key);if(old&&old.epsilon===epsilon&&(old.r===null||open(old.r,load.kind,epsilon)))return old.r;
-  const r=routeSearch(load,epsilon);if(r!==false)routes.set(key,{epsilon,r});return r;
- };
- const routeSearch=(load,epsilon)=>{
   let si=-1,path=[];
   if(!links.length)si=source.findIndex(s=>available(s,load.kind)>epsilon&&(s.domain||'main')===(load.domain||'main'));
   else if(load.port){
@@ -11997,7 +11990,7 @@ function allocateConnectedPower({sources=[],links=[],loads=[],mode='balanced',en
   }
   if(si<0)return null;
   let sourceScale=1;const flow=[];
-  for(let i=path.length-1;i>=0;i--){const e=path[i],outputScale=sourceScale;sourceScale/=efficiencies[e];if(!Number.isFinite(sourceScale))return false/* a way that carries nothing: not kept, another may be found once it is closed */;flow.unshift({e,inputScale:sourceScale,outputScale});}
+  for(let i=path.length-1;i>=0;i--){const e=path[i],outputScale=sourceScale;sourceScale/=efficiencies[e];if(!Number.isFinite(sourceScale))return null;flow.unshift({e,inputScale:sourceScale,outputScale});}
   const groupScales=new Map();for(const f of flow){const gi=edgeGroups[f.e];if(gi>=0)groupScales.set(gi,Math.max(groupScales.get(gi)||0,f.inputScale));}
   return {si,flow,sourceScale,groupScales};
  };
